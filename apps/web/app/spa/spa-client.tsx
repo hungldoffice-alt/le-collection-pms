@@ -4,11 +4,11 @@ import { useEffect, useState, useTransition } from 'react';
 import { vnd, type InHouseGuest, type SpaAppointment, type SpaServiceItem, type SpaSlot, type SpaTherapist } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { bookSpa, completeSpa, payCashAndClose, setSpaStatus, spaSlots, vietQr } from './actions';
+import { ui } from '@/lib/ui';
 
-const input = 'w-full rounded-md border border-border bg-white px-3 py-2 text-sm';
-const btn = 'rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-50';
-const primary = cn(btn, 'bg-brand text-brand-fg');
-const ghost = cn(btn, 'border border-border');
+const input = ui.input;
+const primary = ui.primary;
+const ghost = ui.ghost;
 
 const CATEGORY: Record<string, string> = { FOOT: 'A · Foot care', BODY: 'B · Body treatment', FACE_HAIR: 'C · Face & hair', ORIENTAL: 'D · Oriental wellness', SIGNATURE: 'E · Combos & signature' };
 
@@ -135,8 +135,8 @@ export function BookingForm({ propertyId, date, services, therapists, inHouse }:
         {service && <div className="text-right">Khách trả <b>{vnd(String((BigInt(service.price) * BigInt(100 - discountPct)) / 100n))} ₫</b>{discountPct > 0 && <span className="ml-1 text-muted-foreground line-through">{vnd(service.price)}</span>}</div>}
       </div>
       <button disabled={pending || !time || (guestKind === 'inhouse' && !reservationId) || (discountPct > 0 && discountNote.trim().length < 3)} className={cn(primary, 'w-full py-2')}>{pending ? 'Đang đặt…' : time ? `Đặt lịch ${time}` : 'Chọn giờ'}</button>
-      {msg.ok && <p className="text-sm text-emerald-700">{msg.ok}</p>}
-      {msg.error && <p className="text-sm text-red-700">{msg.error}</p>}
+      {msg.ok && <p className="text-sm text-success">{msg.ok}</p>}
+      {msg.error && <p className="text-sm text-destructive">{msg.error}</p>}
     </form>
   );
 }
@@ -175,7 +175,7 @@ function AppointmentRow({ a }: { a: SpaAppointment }) {
       </div>
       <div className="mt-0.5 text-sm text-muted-foreground">
         {a.service.name} · {a.therapist.name} · {a.resource.name} · {vnd(a.price)} ₫
-        {a.discountBp > 0 && <span className="ml-1 rounded bg-amber-100 px-1.5 text-xs text-amber-900">−{a.discountBp / 100}% {a.discountNote}</span>}
+        {a.discountBp > 0 && <span className="ml-1 rounded bg-warning/10 px-1.5 text-xs text-warning">−{a.discountBp / 100}% {a.discountNote}</span>}
         {a.note ? ` · ${a.note}` : ''}
       </div>
       <div className="mt-2 flex flex-wrap gap-2">
@@ -207,7 +207,7 @@ function AppointmentRow({ a }: { a: SpaAppointment }) {
           </span>
         )}
       </div>
-      {error && <p className="mt-1 text-sm text-red-700">{error}</p>}
+      {error && <p className="mt-1 text-sm text-destructive">{error}</p>}
     </li>
   );
 }

@@ -2,9 +2,10 @@
 import { useState, useTransition } from 'react';
 import type { PrivacyGuest } from '@/lib/api';
 import { anonymize, retention, setConsent } from './actions';
+import { ui } from '@/lib/ui';
 
-const ghost = 'rounded-md border border-border px-3 py-1.5 text-sm disabled:opacity-50';
-const danger = 'rounded-md bg-red-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50';
+const ghost = ui.ghost;
+const danger = ui.danger;
 const dmy = (s: string) => s.split('-').reverse().join('/');
 
 export function GuestRow({ g }: { g: PrivacyGuest }) {
@@ -35,8 +36,8 @@ export function GuestRow({ g }: { g: PrivacyGuest }) {
         )}
       </div>
       {erase && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-red-50 p-2">
-          <span className="text-xs text-red-900">Không hoàn tác được. Tên, điện thoại, email, giấy tờ của khách và người đi cùng sẽ bị gỡ.</span>
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-destructive/5 p-2">
+          <span className="text-xs text-destructive">Không hoàn tác được. Tên, điện thoại, email, giấy tờ của khách và người đi cùng sẽ bị gỡ.</span>
           <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do, vd: khách gửi email yêu cầu xoá ngày …" className="min-w-64 flex-1 rounded-md border border-border px-2 py-1 text-sm" />
           <button className={danger} disabled={pending || reason.trim().length < 5} onClick={() => act(() => anonymize(g.id, reason.trim()), 'Đã ẩn danh')}>Xác nhận ẩn danh</button>
         </div>

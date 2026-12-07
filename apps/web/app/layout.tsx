@@ -1,41 +1,48 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+import { Be_Vietnam_Pro, Lora } from 'next/font/google';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
+import { LogOut } from 'lucide-react';
+import { BottomNav, PropertyStripe, TopNav } from '@/components/pms/app-shell';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { logoutAction } from './login/actions';
 import './globals.css';
 
-export const metadata: Metadata = { title: 'Le Collection PMS', description: 'Hệ thống quản lý chuỗi Le Collection' };
-export const viewport = { width: 'device-width', initialScale: 1 };
+// Be Vietnam Pro: chữ giao diện, thiết kế cho tiếng Việt, chữ số đều. Lora: tiêu đề, nét boutique.
+const sans = Be_Vietnam_Pro({ subsets: ['latin', 'vietnamese'], weight: ['400', '500', '600', '700'], variable: '--font-sans', display: 'swap' });
+const display = Lora({ subsets: ['latin', 'vietnamese'], weight: ['500', '600', '700'], variable: '--font-display', display: 'swap' });
+
+export const metadata: Metadata = { title: 'Le Collection PMS', description: 'Hệ thống quản lý chuỗi Le Collection', appleWebApp: { capable: true, title: 'Le Collection', statusBarStyle: 'black-translucent' } };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#17534F' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const user = cookies().get('lc_user')?.value;
   return (
-    <html lang="vi">
-      <body className="min-h-screen">
-        <header className="flex flex-wrap items-center gap-x-6 gap-y-2 bg-brand px-4 py-3 text-brand-fg sm:px-6">
-          <Link href="/" className="font-semibold tracking-wide">Le Collection PMS</Link>
-          {user && (
-            <nav className="flex flex-wrap gap-x-4 gap-y-1 whitespace-nowrap text-sm opacity-90">
-            <Link href="/tape-chart">Lịch phòng</Link>
-            <Link href="/night-audit">Night Audit</Link>
-            <Link href="/hk">Buồng phòng</Link>
-            <Link href="/spa">Spa</Link>
-            <Link href="/fnb">Nhà hàng</Link>
-            <Link href="/sc">Quỹ SC</Link>
-            <Link href="/sales">Kinh doanh</Link>
-            <Link href="/accounting">Kế toán</Link>
-            <Link href="/residence">Lưu trú</Link>
-            <Link href="/privacy">Dữ liệu khách</Link>
-          </nav>
-          )}
-          {user && (
-            <form action={logoutAction} className="ml-auto flex items-center gap-3 text-sm">
-              <span className="hidden opacity-80 sm:inline">{user}</span>
-              <button type="submit" className="rounded-md border border-white/30 px-2 py-0.5 hover:bg-white/10">Đăng xuất</button>
-            </form>
-          )}
-        </header>
-        <main className="p-4 sm:p-6">{children}</main>
+    <html lang="vi" className={`${sans.variable} ${display.variable}`}>
+      <body className="min-h-dvh">
+        <TooltipProvider>
+          <header className="sticky top-0 z-40 bg-primary pt-[env(safe-area-inset-top)] text-primary-foreground">
+            <div className="flex h-14 items-center gap-4 px-4 sm:px-6">
+              <Link href="/" className="flex shrink-0 items-baseline gap-1.5">
+                <span className="font-display text-lg font-semibold">Le Collection</span>
+                <span className="text-xs text-white/60">PMS</span>
+              </Link>
+              {user && <TopNav />}
+              {user && (
+                <form action={logoutAction} className="ml-auto flex shrink-0 items-center gap-2 text-sm">
+                  <span className="hidden max-w-40 truncate text-white/70 sm:inline">{user}</span>
+                  <button type="submit" className="inline-flex size-10 items-center justify-center rounded-md text-white/80 hover:bg-white/10 hover:text-white sm:size-9" aria-label="Đăng xuất" title="Đăng xuất">
+                    <LogOut className="size-4" />
+                  </button>
+                </form>
+              )}
+            </div>
+            <PropertyStripe />
+          </header>
+          {/* Chừa chỗ cho thanh điều hướng đáy (60px) và thanh hành động (khi có) trên điện thoại */}
+          <main className={user ? 'px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:pb-10' : 'px-4 py-6 sm:px-6'}>{children}</main>
+          {user && <BottomNav />}
+        </TooltipProvider>
       </body>
     </html>
   );

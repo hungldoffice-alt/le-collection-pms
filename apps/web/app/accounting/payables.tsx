@@ -64,7 +64,7 @@ export async function Partners(p: { from: string; to: string; pid: string; accou
                 <tr key={`${r.partnerType}:${r.partnerId}`} className="border-t border-border">
                   <td className="px-3 py-1"><Link className="hover:underline" href={p.link({ account: p.account, partnerType: r.partnerType, partnerId: r.partnerId ?? '' })}>{r.name}</Link> <span className="text-xs text-muted-foreground">{TYPE_VI[r.partnerType]}</span></td>
                   <td className="text-right text-xs">{r.termDays} ngày</td>
-                  {cols.map(([k]) => <td key={k} className={cn('px-2 text-right tabular-nums', (k === 'd61_90' || k === 'over90') && r[k] !== '0' && 'text-red-700')}>{n(r[k])}</td>)}
+                  {cols.map(([k]) => <td key={k} className={cn('px-2 text-right tabular-nums', (k === 'd61_90' || k === 'over90') && r[k] !== '0' && 'text-destructive')}>{n(r[k])}</td>)}
                 </tr>
               ))}
               <tr className="border-t-2 border-border font-semibold"><td className="px-3 py-2" colSpan={2}>Tổng cộng</td>{cols.map(([k]) => <td key={k} className="px-2 text-right tabular-nums">{n(a.total[k] ?? '0')}</td>)}</tr>

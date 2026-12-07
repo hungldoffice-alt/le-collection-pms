@@ -34,7 +34,7 @@ export default async function AccountingPage({ searchParams }: { searchParams: {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Sổ kế toán</h1>
+          <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Sổ kế toán</h1>
           <p className="text-sm text-muted-foreground">Chế độ kế toán doanh nghiệp theo Thông tư 99/2025/TT-BTC, hình thức Nhật ký chung. Chứng từ đã ghi không sửa, không xoá: sai thì lập chứng từ đảo.</p>
         </div>
         {tab !== 'periods' && tab !== 'accounts' && tab !== 'vat' && (
@@ -136,7 +136,7 @@ async function Tb({ qs, csv, ledgerLink }: { qs: string; csv: string; ledgerLink
   const ok = t.totals.period.debit === t.totals.period.credit && t.totals.closing.debit === t.totals.closing.credit;
   return (
     <div className="space-y-2">
-      <div className="flex justify-between text-sm"><span className={ok ? 'text-emerald-700' : 'text-red-700'}>{ok ? 'Cân: tổng Nợ = tổng Có' : 'Không cân, cần kiểm tra'}</span><a className="rounded-md border border-border px-3 py-1.5" href={csv}>Xuất CSV</a></div>
+      <div className="flex justify-between text-sm"><span className={ok ? 'text-success' : 'text-destructive'}>{ok ? 'Cân: tổng Nợ = tổng Có' : 'Không cân, cần kiểm tra'}</span><a className="rounded-md border border-border px-3 py-1.5" href={csv}>Xuất CSV</a></div>
       <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-sm">
           <thead className="bg-muted text-xs text-muted-foreground">
@@ -171,7 +171,7 @@ async function Periods({ canClose, isAdmin }: { canClose: boolean; isAdmin: bool
             <tr key={p.month} className="border-b border-border">
               <td className="py-2">{p.month.slice(5)}/{p.month.slice(0, 4)}</td>
               <td>{p.entries}</td>
-              <td>{p.status === 'CLOSED' ? <span className="text-emerald-700">Đã khoá · {p.closedBy}</span> : 'Đang mở'}</td>
+              <td>{p.status === 'CLOSED' ? <span className="text-success">Đã khoá · {p.closedBy}</span> : 'Đang mở'}</td>
               <td className="text-right"><PeriodActions month={p.month} status={p.status} canClose={canClose} isAdmin={isAdmin} /></td>
             </tr>
           ))}

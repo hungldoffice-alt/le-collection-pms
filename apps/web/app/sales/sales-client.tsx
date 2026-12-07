@@ -3,10 +3,11 @@ import { useState, useTransition } from 'react';
 import { vnd, type CommissionRow, type SalesAgent, type SalesContract } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { accrue, bookForContract, createAgent, createContract, freeRooms, hardBlockStatement, payCommissions, setAllotment, updateAgent, updateContract } from './actions';
+import { ui } from '@/lib/ui';
 
-const input = 'w-full rounded-md border border-border bg-white px-2 py-1.5 text-sm';
-const primary = 'rounded-md bg-brand px-3 py-1.5 text-sm font-medium text-brand-fg disabled:opacity-50';
-const ghost = 'rounded-md border border-border px-3 py-1.5 text-sm disabled:opacity-50';
+const input = ui.input;
+const primary = ui.primary;
+const ghost = ui.ghost;
 const addDays = (s: string, n: number) => new Date(new Date(s + 'T00:00:00Z').getTime() + n * 86400_000).toISOString().slice(0, 10);
 
 function useAct() {
@@ -21,7 +22,7 @@ function useAct() {
       if (r.error) setErr(r.error);
       else setMsg(ok(r.data as T));
     });
-  const note = (msg || err) && <p className={cn('text-xs', err ? 'text-red-700' : 'text-emerald-700')}>{err || msg}</p>;
+  const note = (msg || err) && <p className={cn('text-xs', err ? 'text-destructive' : 'text-success')}>{err || msg}</p>;
   return { act, pending, note };
 }
 
@@ -139,7 +140,7 @@ export function BookingForm({ contract, defaultFrom }: { contract: SalesContract
       {rooms && (
         <div className="flex flex-wrap gap-2">
           {rooms.map((r) => (
-            <label key={r.id} className={cn('cursor-pointer rounded border px-2 py-1', sel.includes(r.id) ? 'border-brand bg-brand text-brand-fg' : 'border-border bg-white')}>
+            <label key={r.id} className={cn('cursor-pointer rounded border px-2 py-1', sel.includes(r.id) ? 'border-brand bg-brand text-brand-fg' : 'border-border bg-card')}>
               <input type="checkbox" className="hidden" checked={sel.includes(r.id)} onChange={() => setSel((s) => (s.includes(r.id) ? s.filter((x) => x !== r.id) : [...s, r.id]))} />{r.number} · {r.type}
             </label>
           ))}
@@ -208,7 +209,7 @@ export function HardBlockStatement({ contract, businessDate }: { contract: Sales
   const [st, setSt] = useState<{ lines: { night: string; roomType: string; rooms: number; used: number; unused: number; amount: string }[]; unusedNights: number; total: string } | null>(null);
   const { act, pending, note } = useAct();
   return (
-    <div className="w-full space-y-2 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs">
+    <div className="w-full space-y-2 rounded-md border border-warning/30 bg-warning/5 p-2 text-xs">
       <div className="flex flex-wrap items-end gap-2">
         <span className="font-medium">Phòng mua đứt không dùng</span>
         <label>Từ đêm<input type="date" className={input} value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></label>

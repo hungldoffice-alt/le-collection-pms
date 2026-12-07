@@ -3,10 +3,11 @@ import { useState, useTransition } from 'react';
 import { vnd, type LedgerAccountRow, type Property, type SalesAgent, type Supplier } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { cancelPurchaseInvoice, createPurchaseInvoice, createSupplier, settle, updateSupplier } from './actions';
+import { ui } from '@/lib/ui';
 
-const input = 'w-full rounded-md border border-border bg-white px-2 py-1.5 text-sm';
-const primary = 'rounded-md bg-brand px-3 py-1.5 text-sm font-medium text-brand-fg disabled:opacity-50';
-const ghost = 'rounded-md border border-border px-2 py-1 text-xs disabled:opacity-50';
+const input = ui.input;
+const primary = ui.primary;
+const ghost = ui.ghost;
 const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 const digits = (v: string) => v.replace(/\D/g, '');
 const PURCHASE_PREFIXES = ['152', '153', '154', '156', '211', '213', '241', '242', '621', '622', '627', '632', '641', '642', '811'];
@@ -27,7 +28,7 @@ function useAct() {
         after?.();
       }
     });
-  const note = (msg || err) && <p className={cn('text-xs', err ? 'text-red-700' : 'text-emerald-700')}>{err || msg}</p>;
+  const note = (msg || err) && <p className={cn('text-xs', err ? 'text-destructive' : 'text-success')}>{err || msg}</p>;
   return { act, pending, note };
 }
 
@@ -103,7 +104,7 @@ export function CancelInvoiceButton({ id }: { id: string }) {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ postingDate: today(), reason: '' });
   const { act, pending, note } = useAct();
-  if (!open) return <button className="text-xs text-red-700 hover:underline" onClick={() => setOpen(true)}>Huỷ</button>;
+  if (!open) return <button className="text-xs text-destructive hover:underline" onClick={() => setOpen(true)}>Huỷ</button>;
   return (
     <div className="flex flex-wrap items-center gap-1">
       <input type="date" className="rounded border border-border px-1 py-0.5 text-xs" value={f.postingDate} onChange={(e) => setF({ ...f, postingDate: e.target.value })} />

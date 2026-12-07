@@ -1,6 +1,6 @@
-import Link from 'next/link';
 import type { Me, Property, ResidenceReport } from '@/lib/api';
 import { api } from '@/lib/server-api';
+import { PropertyChips } from '@/components/pms/property';
 import { cn } from '@/lib/utils';
 import { ResidenceBoard } from './residence-client';
 
@@ -18,14 +18,10 @@ export default async function ResidencePage({ searchParams }: { searchParams: { 
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        {allowed.map((p) => (
-          <Link key={p.id} href={`/residence?property=${p.id}`} className={cn('rounded-full border px-3 py-1 text-xs', p.id === prop.id ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>{p.name}</Link>
-        ))}
-      </div>
+      <PropertyChips items={allowed} active={prop.id} href={(id) => `/residence?property=${id}`} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Khai báo lưu trú</h1>
+          <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Khai báo lưu trú</h1>
           <p className="text-sm text-muted-foreground">Khách đang ở đêm {date.split('-').reverse().join('/')} · ngày kinh doanh {prop.businessDate.slice(0, 10).split('-').reverse().join('/')}</p>
         </div>
         <form className="flex items-center gap-2 text-sm">
@@ -37,9 +33,9 @@ export default async function ResidencePage({ searchParams }: { searchParams: { 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {[
           ['Người lưu trú', s.people, ''],
-          ['Đã khai báo', s.declared, 'text-emerald-700'],
-          ['Sẵn sàng khai', s.ready, 'text-sky-700'],
-          ['Thiếu thông tin', s.incomplete, s.incomplete ? 'text-red-700' : ''],
+          ['Đã khai báo', s.declared, 'text-success'],
+          ['Sẵn sàng khai', s.ready, 'text-info'],
+          ['Thiếu thông tin', s.incomplete, s.incomplete ? 'text-destructive' : ''],
           ['Khách nước ngoài', s.foreign, ''],
         ].map(([k, v, c]) => (
           <div key={k as string} className="rounded-lg bg-muted p-3">

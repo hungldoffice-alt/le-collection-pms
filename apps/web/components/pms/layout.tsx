@@ -1,0 +1,60 @@
+import { cn } from '@/lib/utils';
+
+/**
+ * Đầu trang: tiêu đề chữ có chân (font-display), mô tả ngắn, hành động phụ bên phải trên desktop.
+ * Trên điện thoại hành động chính không đặt ở đây mà đặt trong <ActionBar> ở đáy màn hình (tầm ngón cái).
+ */
+export function PageHeader({ title, description, actions, meta, className }: { title: string; description?: React.ReactNode; actions?: React.ReactNode; meta?: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn('flex flex-wrap items-end justify-between gap-3', className)}>
+      <div className="min-w-0 space-y-1">
+        {meta && <div className="text-xs text-muted-foreground">{meta}</div>}
+        <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">{title}</h1>
+        {description && <p className="max-w-prose text-sm text-muted-foreground">{description}</p>}
+      </div>
+      {actions && <div className="hidden flex-wrap items-center gap-2 sm:flex">{actions}</div>}
+    </div>
+  );
+}
+
+/**
+ * Thanh hành động vùng ngón cái: trên điện thoại cố định ở đáy (trên thanh điều hướng), nút chính bên phải, kéo giãn đều;
+ * từ sm trở lên trở về dòng nút bình thường trong trang.
+ */
+export function ActionBar({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn('fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 flex gap-2 border-t bg-card/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80 [&>*]:flex-1', 'sm:static sm:z-auto sm:justify-end sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none sm:[&>*]:flex-none', className)}>
+      {children}
+    </div>
+  );
+}
+
+/** Chỉ số tổng quan: số lớn, nhãn nhỏ, chênh lệch so với kỳ trước (nếu có). */
+export function Stat({ label, value, sub, tone, className }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: 'up' | 'down'; className?: string }) {
+  return (
+    <div className={cn('rounded-xl border bg-card p-4', className)}>
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>
+      {sub && <div className={cn('mt-0.5 text-xs', tone === 'up' ? 'text-success' : tone === 'down' ? 'text-destructive' : 'text-muted-foreground')}>{sub}</div>}
+    </div>
+  );
+}
+
+/** Màn hình trống: nói điều gì đang trống và việc nên làm tiếp. */
+export function EmptyState({ title, description, action, className }: { title: string; description?: string; action?: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn('flex flex-col items-center gap-2 rounded-xl border border-dashed px-6 py-10 text-center', className)}>
+      <p className="font-medium">{title}</p>
+      {description && <p className="max-w-sm text-sm text-muted-foreground">{description}</p>}
+      {action && <div className="mt-2">{action}</div>}
+    </div>
+  );
+}
+
+/** Số tiền VND: căn phải, chữ số đều; âm hiển thị trong ngoặc theo thông lệ kế toán khi `accounting`. */
+export function Money({ value, accounting, className }: { value: string | bigint | number; accounting?: boolean; className?: string }) {
+  const s = String(value);
+  const neg = s.startsWith('-');
+  const n = (neg ? s.slice(1) : s).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return <span className={cn('tabular-nums', neg && 'text-destructive', className)}>{neg ? (accounting ? `(${n})` : `-${n}`) : n}</span>;
+}

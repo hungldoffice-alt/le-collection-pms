@@ -88,7 +88,7 @@ export function BookingFlow({ properties }: { properties: { id: string; name: st
         <Button className="sm:col-span-4" disabled={busy} onClick={search}>Tìm phòng trống</Button>
       </div>
 
-      {err && <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">{err}</p>}
+      {err && <p className="rounded-md bg-warning/5 p-3 text-sm text-warning">{err}</p>}
 
       {!hold && list && (list.length === 0 ? <p className="text-sm">Hết phòng cho ngày đã chọn.</p> : (
         <ul className="space-y-3">
@@ -111,7 +111,7 @@ export function BookingFlow({ properties }: { properties: { id: string; name: st
         <form action={confirm} className="space-y-3 rounded-lg border border-border p-4">
           <div className="flex items-center justify-between">
             <div className="font-medium">{hold.roomType} · {hold.nights} đêm · {vnd(hold.total)} ₫</div>
-            <div className={left < 60 ? 'text-red-700' : 'text-muted-foreground'}>Giữ phòng còn {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</div>
+            <div className={left < 60 ? 'text-destructive' : 'text-muted-foreground'}>Giữ phòng còn {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</div>
           </div>
           <input name="fullName" required minLength={2} placeholder="Họ và tên" className={input + ' w-full'} />
           <input name="phone" required placeholder="Số điện thoại" className={input + ' w-full'} />

@@ -22,7 +22,7 @@ export function RunAuditButton({ propertyId, ready, pendingArrivals }: { propert
       {pendingArrivals > 0 && (
         <Button variant="outline" disabled={busy} onClick={() => run(true)}>Chốt ngày, đánh {pendingArrivals} khách không đến là no-show</Button>
       )}
-      {err && <span className="text-sm text-red-700">{err}</span>}
+      {err && <span className="text-sm text-destructive">{err}</span>}
     </div>
   );
 }

@@ -3,10 +3,11 @@ import { useState, useTransition } from 'react';
 import type { Occupant, OccupantForm, ResidenceReport, ResidenceStay } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { loadOccupants, markDeclared, saveOccupants } from './actions';
+import { ui } from '@/lib/ui';
 
-const input = 'w-full rounded-md border border-border bg-white px-2 py-1.5 text-sm';
-const primary = 'rounded-md bg-brand px-3 py-1.5 text-sm font-medium text-brand-fg disabled:opacity-50';
-const ghost = 'rounded-md border border-border px-3 py-1.5 text-sm disabled:opacity-50';
+const input = ui.input;
+const primary = ui.primary;
+const ghost = ui.ghost;
 
 export function ResidenceBoard({ report }: { report: ResidenceReport }) {
   const ready = report.stays.flatMap((s) => s.occupants).filter((o) => !o.declaredAt && o.missing.length === 0 && !o.anonymized);
@@ -42,12 +43,12 @@ function StayCard({ stay, sel, toggle }: { stay: ResidenceStay; sel: Set<string>
   const [pending, start] = useTransition();
   const bad = stay.short > 0 || stay.occupants.some((o) => o.missing.length > 0);
   return (
-    <div className={cn('rounded-lg border p-3', bad ? 'border-red-300' : 'border-border')}>
+    <div className={cn('rounded-lg border p-3', bad ? 'border-destructive/30' : 'border-border')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <span className="font-medium">Phòng {stay.rooms.join(', ')}</span>
           <span className="ml-2 text-sm text-muted-foreground">{stay.code} · {stay.guest} · {stay.checkIn.split('-').reverse().join('/')} → {stay.checkOut.split('-').reverse().join('/')} · {stay.headcount} khách</span>
-          {stay.short > 0 && <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-800">thiếu {stay.short} người</span>}
+          {stay.short > 0 && <span className="ml-2 rounded bg-destructive/10 px-1.5 py-0.5 text-xs text-destructive">thiếu {stay.short} người</span>}
         </div>
         {!form && (
           <button className={ghost} disabled={pending} onClick={() => start(async () => {
@@ -57,7 +58,7 @@ function StayCard({ stay, sel, toggle }: { stay: ResidenceStay; sel: Set<string>
           })}>{stay.occupants.length ? 'Sửa giấy tờ' : 'Nhập giấy tờ'}</button>
         )}
       </div>
-      {err && <p className="text-sm text-red-700">{err}</p>}
+      {err && <p className="text-sm text-destructive">{err}</p>}
       {form ? (
         <OccupantEditor form={form} onDone={() => setForm(null)} />
       ) : (
@@ -84,9 +85,9 @@ function OccupantRow({ o, checked, toggle }: { o: Occupant; checked: boolean; to
       <td>{o.kind === 'VN' ? 'Việt Nam' : o.nationality}</td>
       <td className="font-mono text-xs">{o.idNumber ?? '—'}</td>
       <td className="text-right text-xs">
-        {o.declaredAt ? <span className="text-emerald-700">Đã khai {new Date(o.declaredAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</span>
-          : o.missing.length ? <span className="text-red-700">Thiếu: {o.missing.join(', ')}</span>
-          : <span className="text-sky-700">Sẵn sàng khai</span>}
+        {o.declaredAt ? <span className="text-success">Đã khai {new Date(o.declaredAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</span>
+          : o.missing.length ? <span className="text-destructive">Thiếu: {o.missing.join(', ')}</span>
+          : <span className="text-info">Sẵn sàng khai</span>}
       </td>
     </tr>
   );
@@ -136,7 +137,7 @@ function OccupantEditor({ form, onDone }: { form: OccupantForm; onDone: () => vo
             )}
             <div className="flex items-end gap-3 text-xs sm:col-span-6">
               <label className="flex items-center gap-1"><input type="radio" checked={d.isPrimary} onChange={() => set(i, 'isPrimary', true)} /> Khách chính</label>
-              <button className="text-red-700" onClick={() => setRows((r) => r.filter((_, j) => j !== i))}>Xoá người này</button>
+              <button className="text-destructive" onClick={() => setRows((r) => r.filter((_, j) => j !== i))}>Xoá người này</button>
             </div>
           </div>
         );
@@ -152,7 +153,7 @@ function OccupantEditor({ form, onDone }: { form: OccupantForm; onDone: () => vo
         <button className={ghost} onClick={onDone}>Huỷ</button>
         <span className="text-xs text-muted-foreground">{form.reservation.adults} người lớn, {form.reservation.children} trẻ em trên đặt phòng</span>
       </div>
-      {err && <p className="text-sm text-red-700">{err}</p>}
+      {err && <p className="text-sm text-destructive">{err}</p>}
     </div>
   );
 }

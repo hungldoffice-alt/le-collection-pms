@@ -5,10 +5,10 @@ import { cn } from '@/lib/utils';
 import { AppointmentList, BookingForm } from './spa-client';
 
 const STATUS_CLS: Record<string, string> = {
-  BOOKED: 'bg-sky-100 border-sky-300 text-sky-900',
-  CHECKED_IN: 'bg-amber-100 border-amber-300 text-amber-900',
-  IN_PROGRESS: 'bg-violet-100 border-violet-300 text-violet-900',
-  COMPLETED: 'bg-emerald-100 border-emerald-300 text-emerald-900',
+  BOOKED: 'bg-info/10 border-info/30 text-info',
+  CHECKED_IN: 'bg-warning/10 border-warning/30 text-warning',
+  IN_PROGRESS: 'bg-property-harmony/10 border-property-harmony/30 text-property-harmony',
+  COMPLETED: 'bg-success/10 border-success/30 text-success',
 };
 const HOUR_PX = 88;
 
@@ -38,7 +38,7 @@ export default async function SpaPage({ searchParams }: { searchParams: { proper
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Spa · {name}</h1>
+          <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Spa · {name}</h1>
           <p className="text-sm text-muted-foreground">{live.length} lịch hẹn · đã xong {day.summary.completed} · doanh thu {vnd(day.summary.revenue)} ₫</p>
         </div>
         <div className="flex items-center gap-2 text-sm">

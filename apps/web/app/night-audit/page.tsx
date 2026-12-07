@@ -1,7 +1,6 @@
-import Link from 'next/link';
 import { vnd, type AuditPreview, type NightAuditRow, type Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
-import { cn } from '@/lib/utils';
+import { PropertyChips } from '@/components/pms/property';
 import { RunAuditButton } from './run-button';
 
 const USALI_VI: Record<string, string> = { ROOMS: 'Phòng', FB: 'Ẩm thực', SPA: 'Spa', MINIBAR: 'Minibar', OOD: 'Dịch vụ khác', MISC: 'Thu nhập khác' };
@@ -18,25 +17,21 @@ export default async function NightAuditPage({ searchParams }: { searchParams: {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">Night Audit</h1>
-        {properties.map((p) => (
-          <Link key={p.id} href={`/night-audit?property=${p.id}`} className={cn('rounded-md border px-3 py-1 text-sm', p.id === pid ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>
-            {p.name}
-          </Link>
-        ))}
+      <div className="space-y-3">
+        <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Night Audit</h1>
+        <PropertyChips items={properties} active={pid} href={(id) => `/night-audit?property=${id}`} />
       </div>
 
       {!preview ? (
-        <p className="text-red-700">Không tải được dữ liệu. Kiểm tra API đang chạy.</p>
+        <p className="text-destructive">Không tải được dữ liệu. Kiểm tra API đang chạy.</p>
       ) : (
         <section className="space-y-3 rounded-lg border border-border p-4">
           <h2 className="text-lg font-semibold">Ngày kinh doanh {vnDate(preview.businessDate)}</h2>
           <ol className="list-decimal space-y-1 pl-5 text-sm">
             <li>
               Kiểm tra khách đến, khách đi:{' '}
-              {preview.ready ? <span className="text-emerald-700">không còn tồn</span> : (
-                <span className="text-amber-700">
+              {preview.ready ? <span className="text-success">không còn tồn</span> : (
+                <span className="text-warning">
                   {preview.pendingArrivals.length > 0 && `${preview.pendingArrivals.length} khách đến chưa nhận phòng (${preview.pendingArrivals.map((a) => a.code).join(', ')}). `}
                   {preview.pendingDepartures.length > 0 && `${preview.pendingDepartures.length} khách đến hạn chưa trả phòng (${preview.pendingDepartures.map((a) => a.code).join(', ')}).`}
                 </span>
@@ -47,7 +42,7 @@ export default async function NightAuditPage({ searchParams }: { searchParams: {
             <li>Lập báo cáo và bút toán tổng hợp (TT99 + USALI) cho MISA</li>
             <li>Chuyển sang ngày {vnDate(new Date(Date.parse(preview.businessDate + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10))}</li>
           </ol>
-          {preview.pendingDepartures.length > 0 && <p className="text-sm text-red-700">Cần làm thủ tục trả phòng hoặc gia hạn trước khi chốt ngày.</p>}
+          {preview.pendingDepartures.length > 0 && <p className="text-sm text-destructive">Cần làm thủ tục trả phòng hoặc gia hạn trước khi chốt ngày.</p>}
           <RunAuditButton propertyId={pid} ready={preview.ready} pendingArrivals={preview.pendingDepartures.length ? 0 : preview.pendingArrivals.length} />
         </section>
       )}

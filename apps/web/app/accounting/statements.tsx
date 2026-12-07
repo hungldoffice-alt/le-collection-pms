@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { vnd, type B01Report, type B02Report, type VatPreview, type VatReturnRow } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
+import { ui } from '@/lib/ui';
 import { VatActions } from './statements-client';
 
 const dmy = (s: string) => s.slice(0, 10).split('-').reverse().join('/');
@@ -14,7 +15,7 @@ export async function Statements({ from, to, pid, view, link }: { from: string; 
   const sub = (
     <div className="flex items-center gap-2 text-sm">
       {[['b01', 'B01-DN Tình hình tài chính'], ['b02', 'B02-DN Kết quả kinh doanh']].map(([k, l]) => <Link key={k} href={link({ view: k })} className={cn('rounded-full border px-3 py-1 text-xs', view === k ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>{l}</Link>)}
-      {pid && <span className="text-xs text-amber-700">Đang lọc theo cơ sở {pid}: báo cáo quản trị nội bộ, không phải báo cáo pháp lý.</span>}
+      {pid && <span className="text-xs text-warning">Đang lọc theo cơ sở {pid}: báo cáo quản trị nội bộ, không phải báo cáo pháp lý.</span>}
     </div>
   );
   if (view === 'b02') {
@@ -37,8 +38,8 @@ export async function Statements({ from, to, pid, view, link }: { from: string; 
     <div className="space-y-3">
       {sub}
       <div className="flex items-center justify-between"><div><h2 className="font-semibold">Báo cáo tình hình tài chính</h2><p className="text-xs text-muted-foreground">Mẫu số B01-DN (Thông tư 99/2025/TT-BTC) · tại ngày {dmy(b.asOf)} · đơn vị tính: đồng</p></div><a className="rounded-md border border-border px-3 py-1.5 text-sm" href={`/accounting/export/b01?${qs}`}>Xuất CSV</a></div>
-      <p className={cn('text-sm', b.check.balanced ? 'text-emerald-700' : 'text-red-700')}>{b.check.balanced ? `Cân: tổng tài sản = tổng nguồn vốn = ${vnd(b.check.assets)} đ` : `Không cân: tài sản ${vnd(b.check.assets)} khác nguồn vốn ${vnd(b.check.sources)}`}</p>
-      {b.unmapped.length > 0 && <p className="text-sm text-red-700">Tài khoản có số dư chưa đưa vào chỉ tiêu nào: {b.unmapped.map((u) => `${u.account} (${vnd(u.balance)})`).join(', ')}</p>}
+      <p className={cn('text-sm', b.check.balanced ? 'text-success' : 'text-destructive')}>{b.check.balanced ? `Cân: tổng tài sản = tổng nguồn vốn = ${vnd(b.check.assets)} đ` : `Không cân: tài sản ${vnd(b.check.assets)} khác nguồn vốn ${vnd(b.check.sources)}`}</p>
+      {b.unmapped.length > 0 && <p className="text-sm text-destructive">Tài khoản có số dư chưa đưa vào chỉ tiêu nào: {b.unmapped.map((u) => `${u.account} (${vnd(u.balance)})`).join(', ')}</p>}
       <table className="w-full max-w-4xl text-sm">
         <thead className="bg-muted text-xs text-muted-foreground"><tr><th className="px-3 py-2 text-left">Chỉ tiêu</th><th>Mã số</th><th className="text-right">Số cuối kỳ</th><th className="px-3 text-right">Số đầu năm</th></tr></thead>
         <tbody>
@@ -88,8 +89,8 @@ export async function VatReturn({ period, link, canFile, isAdmin }: { period: st
         <form className="flex items-center gap-2 text-sm">
           <input type="hidden" name="tab" value="vat" />
           <label className="text-muted-foreground">Kỳ khai</label>
-          <input name="period" defaultValue={period} className="w-28 rounded-md border border-border px-2 py-1.5 font-mono" placeholder="2026-12" />
-          <button className="rounded-md border border-border px-3 py-1.5">Xem</button>
+          <input name="period" defaultValue={period} className={cn(ui.input, "w-32 font-mono")} placeholder="2026-12" />
+          <button className={ui.ghost}>Xem</button>
           <span className="text-xs text-muted-foreground">tháng YYYY-MM hoặc quý YYYY-Q1…Q4</span>
           <a className="ml-auto rounded-md border border-border px-3 py-1.5" href={`/accounting/export/vat?period=${period}`}>Xuất CSV để nhập HTKK</a>
         </form>
@@ -97,8 +98,8 @@ export async function VatReturn({ period, link, canFile, isAdmin }: { period: st
           <h2 className="font-semibold">Tờ khai thuế GTGT mẫu 01/GTGT · kỳ {period}</h2>
           <p className="text-xs text-muted-foreground">Từ {dmy(p.from)} đến {dmy(p.to)} · bán ra lấy từ folio đã qua Night Audit, mua vào lấy từ hoá đơn đầu vào đã ghi sổ{p.previous ? ` · [22] lấy từ tờ khai ${p.previous.period}` : ''}{filed ? ` · đã chốt ${dmy(p.filed!.filedAt)} bởi ${p.filed!.filedBy}` : ''}</p>
         </div>
-        {p.blockers.map((w) => <p key={w} className="text-sm text-red-700">Chưa chốt được: {w}</p>)}
-        {p.warnings.map((w) => <p key={w} className="text-sm text-amber-700">{w}</p>)}
+        {p.blockers.map((w) => <p key={w} className="text-sm text-destructive">Chưa chốt được: {w}</p>)}
+        {p.warnings.map((w) => <p key={w} className="text-sm text-warning">{w}</p>)}
         <table className="w-full max-w-3xl text-sm">
           <thead className="bg-muted text-xs text-muted-foreground"><tr><th className="px-3 py-2 text-left">Chỉ tiêu</th><th>Mã</th><th className="px-3 text-right">Số tiền</th></tr></thead>
           <tbody>{ROWS.map(([k, name, bold]) => <tr key={k} className={cn('border-t border-border', bold && 'font-semibold')}><td className="px-3 py-1.5">{name}</td><td className="text-center font-mono text-xs">[{k}]</td><td className="px-3 text-right tabular-nums">{vnd(p.rows[k] ?? '0')}</td></tr>)}</tbody>
