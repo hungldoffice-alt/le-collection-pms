@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEmail, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
-import { AgentKind, ContractRateType } from '@lc/db';
+import { AgentKind, AllotmentKind, ContractRateType } from '@lc/db';
 import { GuestInput } from '../reservations/dto';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -38,6 +38,7 @@ export class CreateContractDto {
   @IsUUID() agentId: string;
   @IsOptional() @Matches(/^[A-Z0-9-]{3,30}$/) code?: string;
   @IsEnum(ContractRateType) rateType: ContractRateType;
+  @IsOptional() @IsEnum(AllotmentKind) allotmentKind?: AllotmentKind;
   @IsOptional() @Type(() => Number) @Min(0) @Max(50) commissionPct?: number;
   @Matches(DATE) validFrom: string;
   @Matches(DATE) validTo: string;
@@ -61,6 +62,8 @@ export class SetAllotmentDto {
   @Matches(DATE) from: string;
   @Matches(DATE) to: string;
   @IsInt() @Min(0) @Max(500) rooms: number;
+  /** bắt buộc khi giảm allotment của hợp đồng mua đứt (chỉ quản lý) */
+  @IsOptional() @IsString() @MinLength(5) @MaxLength(300) reason?: string;
 }
 
 export class RangeQuery {

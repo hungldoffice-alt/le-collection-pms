@@ -32,3 +32,5 @@ export async function freeRooms(propertyId: string, checkIn: string, checkOut: s
     return g.rooms.filter((r) => roomTypeIds.includes(r.roomType.id) && r.nights.every((n) => n.state === 'FREE')).map((r) => ({ id: r.id, number: r.number, type: r.roomType.code, roomTypeId: r.roomType.id }));
   });
 }
+export const hardBlockStatement = (id: string, from: string, to: string) =>
+  run(() => api<{ lines: { night: string; roomType: string; rooms: number; used: number; unused: number; rate: string; amount: string }[]; unusedNights: number; total: string }>(`/contracts/${id}/hard-block-statement?from=${from}&to=${to}`));

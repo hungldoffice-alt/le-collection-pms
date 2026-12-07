@@ -857,6 +857,11 @@ enum ContractRateType {
   COMMISSION // khách trả giá hợp đồng, khách sạn trả hoa hồng cho đại lý
 }
 
+enum AllotmentKind {
+  SOFT // giữ mềm: phần chưa bán tự nhả khi qua cut-off, đối tác không trả tiền
+  HARD // mua đứt (hard block): không tự nhả, đối tác trả tiền cả phòng không dùng
+}
+
 enum CommissionStatus {
   ACCRUED
   PAID
@@ -886,23 +891,24 @@ model SalesAgent {
 
 /// Hợp đồng giá của một đối tác tại một cơ sở: giá theo hạng phòng, allotment và hạn nhả phòng (cut-off).
 model SalesContract {
-  id           String           @id @default(uuid()) @db.Uuid
-  code         String           @unique
-  agentId      String           @map("agent_id") @db.Uuid
-  propertyId   String           @map("property_id")
-  rateType     ContractRateType @map("rate_type")
-  commissionBp Int              @default(0) @map("commission_bp")
-  validFrom    DateTime         @map("valid_from") @db.Date
-  validTo      DateTime         @map("valid_to") @db.Date // ngày lưu trú cuối được áp dụng (tính theo đêm)
-  cutoffDays   Int              @default(7) @map("cutoff_days") // allotment chưa bán tự nhả khi còn ít hơn số ngày này
-  isActive     Boolean          @default(true) @map("is_active")
-  note         String?
-  createdAt    DateTime         @default(now()) @map("created_at")
-  createdBy    String?          @map("created_by")
-  agent        SalesAgent       @relation(fields: [agentId], references: [id])
-  rates        ContractRate[]
-  allotments   Allotment[]
-  reservations Reservation[]
+  id            String           @id @default(uuid()) @db.Uuid
+  code          String           @unique
+  agentId       String           @map("agent_id") @db.Uuid
+  propertyId    String           @map("property_id")
+  rateType      ContractRateType @map("rate_type")
+  commissionBp  Int              @default(0) @map("commission_bp")
+  validFrom     DateTime         @map("valid_from") @db.Date
+  validTo       DateTime         @map("valid_to") @db.Date // ngày lưu trú cuối được áp dụng (tính theo đêm)
+  allotmentKind AllotmentKind    @default(SOFT) @map("allotment_kind")
+  cutoffDays    Int              @default(7) @map("cutoff_days") // allotment SOFT chưa bán tự nhả khi còn ít hơn số ngày này
+  isActive      Boolean          @default(true) @map("is_active")
+  note          String?
+  createdAt     DateTime         @default(now()) @map("created_at")
+  createdBy     String?          @map("created_by")
+  agent         SalesAgent       @relation(fields: [agentId], references: [id])
+  rates         ContractRate[]
+  allotments    Allotment[]
+  reservations  Reservation[]
 
   @@index([propertyId])
   @@map("sales_contracts")

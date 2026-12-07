@@ -70,6 +70,12 @@ export class SalesController {
     return this.sales.allotments(id, q.from, q.to);
   }
 
+  @Allow([...VIEW], 'contract')
+  @Get('contracts/:id/hard-block-statement')
+  hardBlock(@Param('id', ParseUUIDPipe) id: string, @Query() q: RangeQuery) {
+    return this.sales.hardBlockStatement(id, q.from, q.to);
+  }
+
   @Allow(VIEW, 'param:propertyId')
   @Get('properties/:propertyId/allotment-board')
   board(@Param('propertyId') pid: string, @Query() q: RangeQuery) {

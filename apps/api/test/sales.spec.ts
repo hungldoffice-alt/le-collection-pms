@@ -125,4 +125,39 @@ describe('Kinh doanh B2B', () => {
     expect(csv.text).toContain('VTR,Vietravel Phú Quốc');
     expect(csv.text).toContain('3000000,15,450000,Đã chi,UNC-001');
   });
+
+  it('hợp đồng mua đứt (hard block): không tự nhả, chỉ quản lý nhả bớt có lý do, phòng không dùng tính tiền đối tác', async () => {
+    await ctx.http().post('/api/users').send({ username: 'ql.gd', fullName: 'Quản lý', password: PW, roles: [{ role: 'MANAGER', propertyId: P }] }).expect(201);
+    const mgr = client(ctx.app, await login(ctx.app, 'ql.gd', PW));
+    const w2 = window(2);
+    const hard = await sales.post(`/api/properties/${P}/contracts`).send({ agentId: toId, code: 'HANA-GDN-HARD', rateType: 'NET', allotmentKind: 'HARD', validFrom: addDays(w2.checkIn, -5), validTo: addDays(w2.checkIn, 30), cutoffDays: 7, rates: [{ roomTypeId: bgl, rate: '2500000' }] }).expect(201);
+    expect(hard.body.allotmentKind).toBe('HARD');
+    const id = hard.body.id;
+    await sales.put(`/api/contracts/${id}/allotments`).send({ roomTypeId: bgl, from: w2.checkIn, to: addDays(w2.checkOut, -1), rooms: 2 }).expect(200);
+    const sellable = async () => (await ctx.anon().get(`/api/booking/availability?propertyId=${P}&checkIn=${w2.checkIn}&checkOut=${w2.checkOut}`).expect(200)).body.find((t: { roomTypeId: string }) => t.roomTypeId === bgl)?.available ?? 0;
+    expect(await sellable()).toBe(0);
+
+    // Qua cut-off vẫn giữ nguyên
+    const prop = await ctx.prisma.property.findUniqueOrThrow({ where: { id: P } });
+    const setBd = (d: string) => ctx.prisma.property.update({ where: { id: P }, data: { businessDate: new Date(`${d}T00:00:00Z`) } });
+    await setBd(addDays(w2.checkIn, -2));
+    expect(await sellable()).toBe(0);
+
+    // Nhả bớt: kinh doanh không được, quản lý phải có lý do
+    const body = { roomTypeId: bgl, from: w2.checkIn, to: addDays(w2.checkOut, -1), rooms: 1 };
+    await sales.put(`/api/contracts/${id}/allotments`).send(body).expect(403);
+    await mgr.put(`/api/contracts/${id}/allotments`).send(body).expect(400);
+    await mgr.put(`/api/contracts/${id}/allotments`).send({ ...body, reason: 'Đối tác xin nhả, GM đồng ý qua email' }).expect(200);
+    expect(await sellable()).toBe(1);
+
+    // Đối tác dùng 1 phòng đêm đầu; sau khi các đêm đã qua: bảng kê tính 1 đêm không dùng (đêm thứ hai)
+    const b2 = await room(ctx.prisma, P, 'B02');
+    await fo.post(`/api/contracts/${id}/reservations`).send({ guest: { fullName: 'Đoàn Hana' }, checkIn: w2.checkIn, checkOut: addDays(w2.checkIn, 1), roomIds: [b2.id] }).expect(201);
+    await setBd(w2.checkOut);
+    const st = await acc.get(`/api/contracts/${id}/hard-block-statement?from=${w2.checkIn}&to=${w2.checkOut}`).expect(200);
+    expect(st.body).toMatchObject({ unusedNights: 1, total: '2500000', lines: [{ night: addDays(w2.checkIn, 1), rooms: 1, used: 0, unused: 1, amount: '2500000' }] });
+    await mgr.put(`/api/contracts/${id}/allotments`).send({ ...body, rooms: 0, reason: 'Nhả đêm đã qua' }).expect(409);
+    await acc.get(`/api/contracts/${taContract}/hard-block-statement?from=${w2.checkIn}&to=${w2.checkOut}`).expect(400);
+    await ctx.prisma.property.update({ where: { id: P }, data: { businessDate: prop.businessDate } });
+  });
 });
