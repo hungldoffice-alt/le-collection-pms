@@ -264,7 +264,22 @@ Tab **Công nợ** và **Mua vào** trong `/accounting`.
 - **Hoá đơn đầu vào**: `POST /accounting/purchase-invoices` ghi Nợ TK chi phí/vật tư (152, 153, 156, 242, 627, 632, 641, 642…) + Nợ 1331, Có 331 theo nhà cung cấp. Thuế tự tính theo thuế suất 0/5/8/10% hoặc không chịu thuế; được nhập tiền thuế in trên hoá đơn nếu lệch làm tròn tối đa 1.000 đ. Một hoá đơn (NCC, ký hiệu, số) chỉ nhập một lần. Huỷ = bút toán đảo. Bảng kê `purchase-invoices.csv`.
 - **Thu/trả công nợ**: `POST /accounting/settlements` lập phiếu thu/báo có (Nợ 111/112, Có 131 đối tác) hoặc phiếu chi/báo nợ (Nợ 331 NCC, Có 111/112).
 - **Báo cáo**: tổng hợp công nợ theo đối tượng `GET /accounting/partners?account=131|331|334|3388|1388|141`, sổ chi tiết công nợ `GET /accounting/partner-ledger`, tuổi nợ `GET /accounting/aging?account=131|331&asOf=` (khoản thu/trả trừ vào khoản nợ cũ nhất trước, quá hạn tính từ ngày chứng từ + hạn thanh toán). Có bản CSV.
-- Còn lại: báo cáo tài chính B01/B02, tờ khai thuế GTGT 01/GTGT.
+
+### Báo cáo tài chính và tờ khai thuế GTGT
+
+Tab **Báo cáo tài chính** và **Thuế GTGT** trong `/accounting`.
+
+- **B01-DN Báo cáo tình hình tài chính** (`GET /accounting/statements/b01?asOf=`): đủ mã số chỉ tiêu theo Phụ lục IV TT99 (280 tổng tài sản, 440 tổng nguồn vốn), cột số đầu năm. Ánh xạ tài khoản trong `apps/api/src/accounting/statements.ts`. Công nợ 131/331 tách dư Nợ / dư Có theo từng đối tượng (người mua trả trước 312, trả trước người bán 132). Lãi lỗ chưa kết chuyển vào 420b. Báo tài khoản có số dư chưa thuộc chỉ tiêu nào. Mọi khoản đang trình bày ngắn hạn.
+- **B02-DN Báo cáo kết quả hoạt động kinh doanh** (`GET /accounting/statements/b02?from&to`): mã 01–60, cột cùng kỳ năm trước. Không tính bút toán kết chuyển; bút toán đảo trừ vào bên gốc.
+- Lọc theo cơ sở được (báo cáo quản trị nội bộ). Báo cáo pháp lý là toàn công ty. Có CSV.
+- **Tờ khai 01/GTGT** (`GET /accounting/vat-returns/:period`, kỳ `2026-12` hoặc `2026-Q4`):
+  - Bán ra lấy từ dòng folio đã qua Night Audit, theo thuế suất. 8% kê cùng dòng 10% kèm phụ lục giảm thuế (2%). Dòng 0% thuế suất vào [29]; dòng không tính thuế vào [32a].
+  - Mua vào lấy từ hoá đơn đầu vào.
+  - [22] lấy từ [43] của tờ khai đã chốt gần nhất.
+  - Đối chiếu với sổ 33311 / 133.
+  - Chặn chốt khi còn cơ sở chưa Night Audit hết kỳ.
+  - `POST .../file` chốt và ghi bù trừ Nợ 33311 / Có 1331. `POST .../revoke` (ADMIN) huỷ chốt, đảo bút toán.
+  - CSV để nhập HTKK / eTax.
 
 ## Quy tắc lập trình bắt buộc
 
@@ -290,7 +305,7 @@ Tab **Công nợ** và **Mua vào** trong `/accounting`.
 - [x] LC-SALES B2B: đối tác, hợp đồng TA/TO, allotment tự nhả, đặt phòng theo hợp đồng, hoa hồng
 - [x] Sổ kế toán TT99 phần 1: sổ nhật ký chung, sổ cái, sổ quỹ, cân đối phát sinh, khoá sổ kết chuyển
 - [x] Công nợ theo đối tượng, city ledger, nhà cung cấp, hoá đơn đầu vào, tuổi nợ
-- [ ] Báo cáo tài chính B01/B02, tờ khai VAT 01/GTGT
+- [x] Báo cáo tài chính B01-DN/B02-DN theo TT99, tờ khai 01/GTGT, chốt và bù trừ thuế
 - [ ] MICE/BEO: sự kiện, hội nghị, phiếu BEO
 - [x] Khai báo lưu trú (file khách Việt Nam + NA17), quyền của khách và ẩn danh dữ liệu cá nhân
 - [ ] MCP server cho OpenClaw
