@@ -2,7 +2,7 @@
 import { useState, useTransition } from 'react';
 import { vnd, type CommissionRow, type SalesAgent, type SalesContract } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { accrue, bookForContract, createAgent, createContract, freeRooms, payCommissions, setAllotment, updateAgent, updateContract } from './actions';
+import { accrue, bookForContract, createAgent, createContract, freeRooms, hardBlockStatement, payCommissions, setAllotment, updateAgent, updateContract } from './actions';
 
 const input = 'w-full rounded-md border border-border bg-white px-2 py-1.5 text-sm';
 const primary = 'rounded-md bg-brand px-3 py-1.5 text-sm font-medium text-brand-fg disabled:opacity-50';
@@ -62,7 +62,7 @@ export function ContractToggle({ id, active }: { id: string; active: boolean }) 
 
 export function ContractForm({ propertyId, agents, roomTypes }: { propertyId: string; agents: SalesAgent[]; roomTypes: { id: string; code: string; name: string; baseRate: string }[] }) {
   const year = new Date().getUTCFullYear() + 1;
-  const [f, setF] = useState({ agentId: agents[0]?.id ?? '', rateType: 'COMMISSION', commissionPct: 10, validFrom: `${year}-01-01`, validTo: `${year}-12-31`, cutoffDays: 7 });
+  const [f, setF] = useState({ agentId: agents[0]?.id ?? '', rateType: 'COMMISSION', allotmentKind: 'SOFT', commissionPct: 10, validFrom: `${year}-01-01`, validTo: `${year}-12-31`, cutoffDays: 7 });
   const [rates, setRates] = useState<Record<string, string>>({});
   const { act, pending, note } = useAct();
   const set = (k: string, v: string | number) => setF((x) => ({ ...x, [k]: v }));
@@ -79,6 +79,10 @@ export function ContractForm({ propertyId, agents, roomTypes }: { propertyId: st
         <label>Từ ngày<input type="date" className={input} value={f.validFrom} onChange={(e) => set('validFrom', e.target.value)} /></label>
         <label>Đến ngày<input type="date" className={input} value={f.validTo} onChange={(e) => set('validTo', e.target.value)} /></label>
       </div>
+      <select className={input} value={f.allotmentKind} onChange={(e) => set('allotmentKind', e.target.value)}>
+        <option value="SOFT">Allotment giữ mềm (tự nhả khi qua cut-off)</option>
+        <option value="HARD">Mua đứt (hard block): không nhả, tính tiền phòng không dùng</option>
+      </select>
       <label className="flex items-center gap-2 text-xs">Nhả allotment trước <input type="number" min={0} max={90} className={cn(input, 'w-16')} value={f.cutoffDays} onChange={(e) => set('cutoffDays', +e.target.value || 0)} /> ngày</label>
       <div className="space-y-1 text-xs">
         <div className="text-muted-foreground">Giá mỗi đêm (đã gồm phí, VAT); để trống = không bán hạng này</div>
@@ -96,7 +100,7 @@ export function ContractForm({ propertyId, agents, roomTypes }: { propertyId: st
 
 export function AllotmentForm({ contract, defaultFrom }: { contract: SalesContract; defaultFrom: string }) {
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ roomTypeId: contract.rates[0]?.roomTypeId ?? '', from: defaultFrom, to: addDays(defaultFrom, 29), rooms: 2 });
+  const [f, setF] = useState({ roomTypeId: contract.rates[0]?.roomTypeId ?? '', from: defaultFrom, to: addDays(defaultFrom, 29), rooms: 2, reason: '' });
   const { act, pending, note } = useAct();
   if (!open) return <button className={ghost} onClick={() => setOpen(true)}>Đặt allotment</button>;
   return (
@@ -105,7 +109,8 @@ export function AllotmentForm({ contract, defaultFrom }: { contract: SalesContra
       <label>Từ đêm<input type="date" className={input} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
       <label>Đến đêm<input type="date" className={input} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
       <label>Số phòng<input type="number" min={0} className={cn(input, 'w-20')} value={f.rooms} onChange={(e) => setF({ ...f, rooms: +e.target.value || 0 })} /></label>
-      <button className={primary} disabled={pending} onClick={() => act(() => setAllotment(contract.id, f), (d: { nights: number }) => `Đã đặt ${f.rooms} phòng cho ${d.nights} đêm`)}>Lưu</button>
+      {contract.allotmentKind === 'HARD' && <label className="min-w-48 flex-1">Lý do (khi nhả bớt, chỉ quản lý)<input className={input} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></label>}
+      <button className={primary} disabled={pending} onClick={() => act(() => setAllotment(contract.id, { ...f, reason: f.reason || undefined }), (d: { nights: number }) => `Đã đặt ${f.rooms} phòng cho ${d.nights} đêm`)}>Lưu</button>
       <button className={ghost} onClick={() => setOpen(false)}>Đóng</button>
       {note}
     </div>
@@ -194,6 +199,33 @@ export function CommissionTable({ propertyId, rows, canPay }: { propertyId: stri
           {rows.length === 0 && <tr><td colSpan={9} className="py-4 text-muted-foreground">Chưa có hoa hồng.</td></tr>}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+export function HardBlockStatement({ contract, businessDate }: { contract: SalesContract; businessDate: string }) {
+  const [range, setRange] = useState({ from: addDays(businessDate, -30), to: businessDate });
+  const [st, setSt] = useState<{ lines: { night: string; roomType: string; rooms: number; used: number; unused: number; amount: string }[]; unusedNights: number; total: string } | null>(null);
+  const { act, pending, note } = useAct();
+  return (
+    <div className="w-full space-y-2 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs">
+      <div className="flex flex-wrap items-end gap-2">
+        <span className="font-medium">Phòng mua đứt không dùng</span>
+        <label>Từ đêm<input type="date" className={input} value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></label>
+        <label>Đến trước<input type="date" className={input} value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></label>
+        <button className={ghost} disabled={pending} onClick={() => act(async () => {
+          const r = await hardBlockStatement(contract.id, range.from, range.to);
+          if (r.data) setSt(r.data);
+          return r;
+        }, () => '')}>Lập bảng kê</button>
+      </div>
+      {st && (
+        <div>
+          {st.lines.map((l) => <div key={l.night + l.roomType}>{l.night.split('-').reverse().join('/')} · {l.roomType}: giữ {l.rooms}, ở {l.used}, không dùng {l.unused} → {vnd(l.amount)} ₫</div>)}
+          <div className="font-semibold">Tổng {st.unusedNights} đêm phòng: {vnd(st.total)} ₫ (thu của đối tác)</div>
+        </div>
+      )}
+      {note}
     </div>
   );
 }

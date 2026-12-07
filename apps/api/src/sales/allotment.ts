@@ -10,18 +10,24 @@ export interface AllotmentCell {
   rooms: number;
   picked: number;
   released: boolean;
+  hard: boolean;
+  /** đêm đã qua (trước ngày kinh doanh) */
+  past: boolean;
   /** phòng còn giữ cho đối tác: chưa bán và chưa tới hạn nhả */
   outstanding: number;
 }
 
 /**
  * Tình trạng allotment của cơ sở trong khoảng đêm [from, to). Đã bán = số đêm phòng của các đặt phòng thuộc hợp đồng
- * (đọc từ room_nights nên huỷ hay trả sớm tự trừ). Phần chưa bán tự nhả khi ngày kinh doanh + cut-off > đêm đó.
+ * (đọc từ room_nights nên huỷ hay trả sớm tự trừ). Allotment SOFT: phần chưa bán tự nhả khi ngày kinh doanh + cut-off > đêm đó.
+ * Allotment HARD (mua đứt): không tự nhả; phần không dùng tính tiền cho đối tác.
  */
 export async function allotmentCells(db: Db, propertyId: string, from: IsoDate, to: IsoDate, contractId?: string): Promise<AllotmentCell[]> {
-  const rows = await db.$queryRaw<{ contract_id: string; room_type_id: string; night: Date; rooms: number; released: boolean; picked: number }[]>`
+  const rows = await db.$queryRaw<{ contract_id: string; room_type_id: string; night: Date; rooms: number; released: boolean; hard: boolean; past: boolean; picked: number }[]>`
     SELECT a.contract_id, a.room_type_id, a.night, a.rooms,
-           (p.business_date + c.cutoff_days > a.night) AS released,
+           (c.allotment_kind = 'SOFT' AND p.business_date + c.cutoff_days > a.night) AS released,
+           (c.allotment_kind = 'HARD') AS hard,
+           (a.night < p.business_date) AS past,
            (SELECT count(*) FROM room_nights rn
               JOIN reservation_rooms rr ON rr.id = rn.reservation_room_id
               JOIN reservations r ON r.id = rr.reservation_id
@@ -41,7 +47,9 @@ export async function allotmentCells(db: Db, propertyId: string, from: IsoDate, 
     rooms: r.rooms,
     picked: r.picked,
     released: r.released,
-    outstanding: r.released ? 0 : Math.max(0, r.rooms - r.picked),
+    hard: r.hard,
+    past: r.past,
+    outstanding: r.released || r.past ? 0 : Math.max(0, r.rooms - r.picked),
   }));
 }
 

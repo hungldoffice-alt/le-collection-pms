@@ -243,6 +243,7 @@ export interface SalesContract {
   code: string;
   propertyId: string;
   rateType: 'NET' | 'COMMISSION';
+  allotmentKind: 'SOFT' | 'HARD';
   commissionBp: number;
   validFrom: string;
   validTo: string;

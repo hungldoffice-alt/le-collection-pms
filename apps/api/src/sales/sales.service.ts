@@ -1,5 +1,5 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { CommissionStatus, ContractRateType, FolioStatus, ReservationStatus } from '@lc/db';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { AllotmentKind, CommissionStatus, ContractRateType, FolioStatus, ReservationStatus, Role } from '@lc/db';
 import { addDays, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
@@ -87,6 +87,7 @@ export class SalesService {
           agentId: agent.id,
           propertyId,
           rateType: dto.rateType,
+          allotmentKind: dto.allotmentKind ?? AllotmentKind.SOFT,
           commissionBp: bp,
           validFrom: toDbDate(dto.validFrom),
           validTo: toDbDate(dto.validTo),
@@ -96,7 +97,7 @@ export class SalesService {
           rates: { create: dto.rates.map((r) => ({ roomTypeId: r.roomTypeId, rate: BigInt(r.rate) })) },
         },
       });
-      await this.audit.log(tx, { actor: u.username, propertyId, action: 'sales.contract.create', entity: 'sales_contract', entityId: c.id, after: { code, agent: agent.code, rateType: dto.rateType, commissionBp: bp, rates: dto.rates } });
+      await this.audit.log(tx, { actor: u.username, propertyId, action: 'sales.contract.create', entity: 'sales_contract', entityId: c.id, after: { code, agent: agent.code, rateType: dto.rateType, allotmentKind: dto.allotmentKind ?? 'SOFT', commissionBp: bp, rates: dto.rates } });
       return c.id;
     });
     return this.contract(id);
@@ -140,6 +141,12 @@ export class SalesService {
       for (const n of nights) {
         const mine = cells.find((x) => x.contractId === contractId && x.roomTypeId === dto.roomTypeId && x.night === n);
         if (mine && mine.picked > dto.rooms) throw new ConflictException(`Đêm ${n} đối tác đã bán ${mine.picked} phòng, không giảm xuống ${dto.rooms} được`);
+        if (mine && c.allotmentKind === AllotmentKind.HARD && dto.rooms < mine.rooms) {
+          // Mua đứt: giảm là nhả phòng đối tác đã cam kết trả tiền, chỉ quản lý làm được và phải ghi lý do
+          if (!u.roles.some((r) => r.role === Role.ADMIN || (r.role === Role.MANAGER && (r.propertyId === null || r.propertyId === c.propertyId)))) throw new ForbiddenException('Hợp đồng mua đứt: chỉ quản lý được nhả bớt phòng');
+          if (!dto.reason) throw new BadRequestException('Hợp đồng mua đứt: cần ghi lý do khi nhả bớt phòng');
+          if (mine.past) throw new ConflictException(`Đêm ${n} đã qua, không nhả được`);
+        }
         const others = cells.filter((x) => x.contractId !== contractId && x.roomTypeId === dto.roomTypeId && x.night === n).reduce((a, x) => a + x.rooms, 0);
         if (others + dto.rooms > physical) throw new ConflictException(`Đêm ${n}: tổng allotment ${others + dto.rooms} vượt số phòng thật của hạng (${physical})`);
       }
@@ -151,6 +158,23 @@ export class SalesService {
       await this.audit.log(tx, { actor: u.username, propertyId: c.propertyId, action: 'sales.allotment.set', entity: 'sales_contract', entityId: contractId, after: dto });
       return { nights: nights.length, rooms: dto.rooms };
     });
+  }
+
+  /**
+   * Bảng kê phòng mua đứt không dùng: các đêm đã qua trong khoảng [from, to), phòng giữ trừ phòng đã ở, nhân giá hợp đồng.
+   * Dùng để xuất hoá đơn cho đối tác; ghi công nợ tự động sẽ làm cùng module công nợ.
+   */
+  async hardBlockStatement(contractId: string, from: string, to: string) {
+    const c = await this.contract(contractId);
+    if (c.allotmentKind !== AllotmentKind.HARD) throw new BadRequestException('Hợp đồng không phải mua đứt');
+    const rate = new Map(c.rates.map((r) => [r.roomTypeId, r]));
+    const cells = (await allotmentCells(this.prisma, c.propertyId, from, to, contractId)).filter((x) => x.past && x.rooms > x.picked);
+    const lines = cells.map((x) => {
+      const r = rate.get(x.roomTypeId);
+      const unused = x.rooms - x.picked;
+      return { night: x.night, roomType: r?.roomType.name ?? x.roomTypeId, rooms: x.rooms, used: x.picked, unused, rate: r?.rate ?? 0n, amount: (r?.rate ?? 0n) * BigInt(unused) };
+    });
+    return { contract: { id: c.id, code: c.code, agent: c.agent.name, taxCode: c.agent.taxCode }, from, to, lines, unusedNights: lines.reduce((a, l) => a + l.unused, 0), total: lines.reduce((a, l) => a + l.amount, 0n) };
   }
 
   async allotments(contractId: string, from: string, to: string) {
