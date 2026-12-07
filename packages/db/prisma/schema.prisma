@@ -1125,3 +1125,31 @@ model PurchaseInvoice {
   @@index([postingDate])
   @@map("purchase_invoices")
 }
+
+// ---------------------------------------------------------------- Tờ khai thuế GTGT
+
+enum VatReturnStatus {
+  FILED
+  REVOKED
+}
+
+/// Tờ khai 01/GTGT đã chốt: lưu số liệu đã nộp, chỉ tiêu [43] chuyển kỳ sau, bút toán bù trừ 33311/1331.
+model VatReturn {
+  id            String          @id @default(uuid()) @db.Uuid
+  period        String          @unique // 2026-12 hoặc 2026-Q4
+  fromDate      DateTime        @map("from_date") @db.Date
+  toDate        DateTime        @map("to_date") @db.Date
+  data          Json
+  carryForward  BigInt          @default(0) @map("carry_forward") // [43]
+  payable       BigInt          @default(0) // [40]
+  status        VatReturnStatus @default(FILED)
+  offsetEntryId String?         @map("offset_entry_id") @db.Uuid
+  filedBy       String          @map("filed_by")
+  filedAt       DateTime        @default(now()) @map("filed_at")
+  revokedBy     String?         @map("revoked_by")
+  revokedAt     DateTime?       @map("revoked_at")
+  revokeReason  String?         @map("revoke_reason")
+
+  @@index([toDate])
+  @@map("vat_returns")
+}

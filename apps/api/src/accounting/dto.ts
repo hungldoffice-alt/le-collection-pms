@@ -138,3 +138,8 @@ export class UpdateSupplierDto {
   @IsOptional() @IsInt() @Min(0) @Max(365) paymentTermDays?: number;
   @IsOptional() @IsBoolean() isActive?: boolean;
 }
+
+export class AsOfQuery {
+  @Matches(DATE) asOf: string;
+  @IsOptional() @IsString() propertyId?: string;
+}
