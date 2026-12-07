@@ -52,6 +52,26 @@ Kiểm thử: `pnpm test`. Test API tự tạo một CSDL tạm `lcpms_test_<th�
 | GET | `/api/folios/:id` | Folio và tổng tiền |
 | POST | `/api/folios/:id/charges` | Ghi doanh thu (tách Net / SC 5% / VAT) |
 | POST | `/api/folio-lines/:id/rebate` | Giảm trừ (Rebate) hoặc điều chỉnh (Adjustment) |
+| POST | `/api/folios/:id/payments` | Thu tiền (số âm = hoàn tiền) |
+| POST | `/api/reservations/:id/check-in` | Nhận phòng (đúng ngày đến) |
+| POST | `/api/reservations/:id/check-out` | Trả phòng (folio phải hết số dư) |
+| GET | `/api/properties/:id/night-audit/preview` | Việc còn tồn trước khi chốt ngày |
+| POST | `/api/properties/:id/night-audit` | Chạy Night Audit 5 bước (`markNoShows`) |
+| GET | `/api/properties/:id/night-audits` | Lịch sử chốt ngày |
+| GET | `/api/night-audits/:id` | Báo cáo và bút toán của một ngày |
+| GET | `/api/night-audits/:id/misa.csv` | File bút toán tổng hợp nhập MISA |
+
+## Night Audit 5 bước
+
+1. Kiểm tra: khách đến chưa nhận phòng (cho phép đánh no-show), khách đến hạn chưa trả phòng (chặn).
+2. Ghi tiền phòng đêm nay cho mọi phòng có khách, chống ghi trùng bằng `source_key`.
+3. Chốt sổ: gắn `night_audit_id` cho mọi dòng folio và thanh toán đến hết ngày.
+4. Thống kê (công suất, ADR, RevPAR, doanh thu theo USALI) và bút toán tổng hợp.
+5. Chuyển ngày kinh doanh.
+
+Cả 5 bước chạy trong một transaction, khoá độc quyền dòng cơ sở. Ghi tiền, thu tiền, nhận và trả phòng khoá chia sẻ cùng dòng đó, nên thao tác đến giữa lúc chốt sẽ chờ rồi ghi vào ngày mới.
+
+Bút toán mặc định (sửa ở `packages/shared/src/journal.ts`): doanh thu Nợ 131 / Có 511x hoặc 711; phí phục vụ Nợ 131 / Có 3388; VAT Nợ 131 / Có 33311; thu tiền Nợ 1111 hoặc 1121 / Có 131. Mã thống kê là bộ phận USALI.
 
 ## Quy tắc lập trình bắt buộc
 
@@ -66,7 +86,7 @@ Kiểm thử: `pnpm test`. Test API tự tạo một CSDL tạm `lcpms_test_<th�
 ## Lộ trình
 
 - [x] PR1: monorepo, CSDL, đặt phòng chống overbooking, Linked Room, folio tách thuế phí, tape chart
-- [ ] Night Audit 5 bước, chuyển ngày kinh doanh, xuất bút toán MISA
+- [x] Night Audit 5 bước, chuyển ngày kinh doanh, xuất bút toán MISA, nhận/trả phòng, thu tiền
 - [ ] VietQR động theo `payment_ref` + webhook ngân hàng + WebSocket
 - [ ] Giữ phòng online 10 phút bằng Redis, đăng nhập và phân quyền
 - [ ] Buồng phòng (mobile), Spa, F&B

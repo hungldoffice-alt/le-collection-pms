@@ -1,4 +1,5 @@
-import { IsIn, IsInt, IsOptional, IsString, Matches, Max, Min, MinLength } from 'class-validator';
+import { PaymentMethod } from '@lc/db';
+import { IsEnum, IsIn, IsInt, IsOptional, IsString, Matches, Max, Min, MinLength } from 'class-validator';
 import { DEPARTMENTS } from '@lc/shared';
 
 export class PostChargeDto {
@@ -13,4 +14,11 @@ export class RebateDto {
   @IsString() @MinLength(3) reason: string;
   /** Bỏ trống = hoàn toàn bộ dòng */
   @IsOptional() @Matches(/^\d{1,15}$/) amount?: string;
+}
+
+export class PaymentDto {
+  @IsEnum(PaymentMethod) method: PaymentMethod;
+  /** Số nguyên VND; âm = hoàn tiền */
+  @Matches(/^-?\d{1,15}$/, { message: 'amount phải là số nguyên VND' }) amount: string;
+  @IsOptional() @IsString() reference?: string;
 }

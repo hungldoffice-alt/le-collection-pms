@@ -244,6 +244,7 @@ model FolioLine {
   serviceChargeBp Int          @map("service_charge_bp")
   vatBp          Int           @map("vat_bp")
   reversalOfId   String?       @map("reversal_of_id") @db.Uuid
+  sourceKey      String?       @unique @map("source_key") // khoá chống ghi trùng, vd ROOM:<reservation_room_id>:2026-12-08
   nightAuditId   String?       @map("night_audit_id") @db.Uuid // khác null = đã chốt, không được sửa
   createdAt      DateTime      @default(now()) @map("created_at")
   createdBy      String?       @map("created_by")
@@ -271,6 +272,7 @@ model Payment {
   method       PaymentMethod
   amount       BigInt
   reference    String?
+  nightAuditId String?       @map("night_audit_id") @db.Uuid // khác null = đã chốt
   createdAt    DateTime      @default(now()) @map("created_at")
   createdBy    String?       @map("created_by")
   folio        Folio         @relation(fields: [folioId], references: [id])
@@ -298,9 +300,31 @@ model NightAudit {
   startedBy    String?          @map("started_by")
   summary      Json?
   property     Property         @relation(fields: [propertyId], references: [id])
+  journal      JournalLine[]
 
   @@unique([propertyId, businessDate])
   @@map("night_audits")
+}
+
+/// Bút toán tổng hợp của một ngày kinh doanh, dạng cặp Nợ/Có như mẫu nhập chứng từ của MISA.
+/// Kế toán song song: tài khoản theo TT99/2025 và mã bộ phận USALI 12 (cột thống kê).
+model JournalLine {
+  id            String     @id @default(uuid()) @db.Uuid
+  nightAuditId  String     @map("night_audit_id") @db.Uuid
+  propertyId    String     @map("property_id")
+  businessDate  DateTime   @map("business_date") @db.Date
+  voucherNo     String     @map("voucher_no")
+  lineNo        Int        @map("line_no")
+  description   String
+  debitAccount  String     @map("debit_account")
+  creditAccount String     @map("credit_account")
+  amount        BigInt
+  usaliDept     String?    @map("usali_dept")
+  nightAudit    NightAudit @relation(fields: [nightAuditId], references: [id], onDelete: Cascade)
+
+  @@unique([nightAuditId, lineNo])
+  @@index([propertyId, businessDate])
+  @@map("journal_lines")
 }
 
 model AuditLog {

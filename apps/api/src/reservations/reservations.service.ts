@@ -1,8 +1,10 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { ReservationStatus } from '@lc/db';
+import { FolioStatus, HousekeepingStatus, ReservationStatus } from '@lc/db';
 import { nightsBetween, toDbDate, fromDbDate } from '@lc/shared';
 import { randomBytes } from 'crypto';
 import { AuditService } from '../common/audit.service';
+import { lockPropertyShared } from '../common/property-lock';
+import { FolioService } from '../folio/folio.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateReservationDto } from './dto';
 import { InventoryService } from './inventory.service';
@@ -15,6 +17,7 @@ export class ReservationsService {
     private readonly prisma: PrismaService,
     private readonly inventory: InventoryService,
     private readonly audit: AuditService,
+    private readonly folio: FolioService,
   ) {}
 
   async create(dto: CreateReservationDto, actor?: string) {
@@ -66,6 +69,44 @@ export class ReservationsService {
       const freed = await this.inventory.release(tx, res.rooms.map((r) => r.id));
       const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CANCELLED } });
       await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.cancel', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, reason, freedNights: freed }, sensitive: true });
+      return out;
+    });
+  }
+
+  /** Nhận phòng: chỉ đúng ngày đến (theo ngày kinh doanh của cơ sở). */
+  async checkIn(id: string, actor?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const res = await tx.reservation.findUnique({ where: { id }, include: { rooms: true } });
+      if (!res) throw new NotFoundException('Không có đặt phòng');
+      const prop = await lockPropertyShared(tx, res.propertyId);
+      if (res.status !== ReservationStatus.CONFIRMED) throw new ConflictException(`Không nhận phòng được ở trạng thái ${res.status}`);
+      if (fromDbDate(res.checkIn) !== fromDbDate(prop.businessDate)) throw new ConflictException(`Ngày đến ${fromDbDate(res.checkIn)} khác ngày kinh doanh ${fromDbDate(prop.businessDate)}`);
+      const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CHECKED_IN } });
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.check_in', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status } });
+      return out;
+    });
+  }
+
+  /**
+   * Trả phòng: folio phải hết số dư. Trả sớm thì nhả các đêm từ ngày kinh doanh hiện tại trở đi.
+   * Phòng chuyển sang DIRTY để buồng phòng dọn.
+   */
+  async checkOut(id: string, actor?: string) {
+    return this.prisma.serializable(async (tx) => {
+      const res = await tx.reservation.findUnique({ where: { id }, include: { rooms: true, folios: true } });
+      if (!res) throw new NotFoundException('Không có đặt phòng');
+      const prop = await lockPropertyShared(tx, res.propertyId);
+      await this.inventory.lockRooms(tx, res.rooms.map((r) => r.roomId));
+      if (res.status !== ReservationStatus.CHECKED_IN) throw new ConflictException(`Không trả phòng được ở trạng thái ${res.status}`);
+      for (const f of res.folios) {
+        const bal = await this.folio.balanceTx(tx, f.id);
+        if (bal !== 0n) throw new ConflictException(`Folio "${f.label}" còn số dư ${bal} VND`);
+      }
+      const freed = await tx.roomNight.deleteMany({ where: { reservationRoomId: { in: res.rooms.map((r) => r.id) }, night: { gte: prop.businessDate } } });
+      await tx.folio.updateMany({ where: { reservationId: id }, data: { status: FolioStatus.CLOSED } });
+      await tx.room.updateMany({ where: { id: { in: res.rooms.map((r) => r.roomId) } }, data: { hkStatus: HousekeepingStatus.DIRTY } });
+      const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CHECKED_OUT } });
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.check_out', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, freedNights: freed.count } });
       return out;
     });
   }

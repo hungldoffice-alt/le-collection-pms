@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
+import { FolioModule } from '../folio/folio.module';
 import { InventoryService } from './inventory.service';
 import { ReservationsController } from './reservations.controller';
 import { ReservationsService } from './reservations.service';
 
-@Module({ controllers: [ReservationsController], providers: [ReservationsService, InventoryService], exports: [InventoryService] })
+@Module({ imports: [FolioModule], controllers: [ReservationsController], providers: [ReservationsService, InventoryService], exports: [InventoryService] })
 export class ReservationsModule {}

@@ -27,6 +27,16 @@ export class ReservationsController {
     return this.reservations.cancel(id, dto.reason);
   }
 
+  @Post('reservations/:id/check-in')
+  checkIn(@Param('id', ParseUUIDPipe) id: string) {
+    return this.reservations.checkIn(id);
+  }
+
+  @Post('reservations/:id/check-out')
+  checkOut(@Param('id', ParseUUIDPipe) id: string) {
+    return this.reservations.checkOut(id);
+  }
+
   /** Tape Chart: GET /properties/LE_JARDIN/grid?from=2026-12-20&to=2026-12-27 */
   @Get('properties/:propertyId/grid')
   grid(@Param('propertyId') propertyId: string, @Query('from') from: string, @Query('to') to: string) {

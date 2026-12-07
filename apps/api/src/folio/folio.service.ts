@@ -1,8 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { FolioLineType, FolioStatus } from '@lc/db';
+import { FolioLineType, FolioStatus, PaymentMethod, Property } from '@lc/db';
 import { DEPARTMENTS, DepartmentCode, DepartmentDef, isDepartment, splitInclusive } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
-import { PrismaService } from '../prisma/prisma.service';
+import { lockPropertyShared } from '../common/property-lock';
+import { PrismaService, Tx } from '../prisma/prisma.service';
 
 /**
  * Folio: mọi dòng phát sinh lưu tách net / phí phục vụ / VAT và mang ngày kinh doanh của cơ sở.
@@ -18,45 +19,80 @@ export class FolioService {
 
   async postCharge(folioId: string, input: { department: string; gross: string; description: string; quantity?: number }, actor?: string) {
     if (!isDepartment(input.department)) throw new BadRequestException('Bộ phận không hợp lệ');
-    const dep: DepartmentDef = DEPARTMENTS[input.department as DepartmentCode];
     const gross = BigInt(input.gross);
     if (gross <= 0n) throw new BadRequestException('Số tiền phải lớn hơn 0');
     return this.prisma.$transaction(async (tx) => {
-      const folio = await tx.folio.findUnique({ where: { id: folioId }, include: { property: true } });
+      const folio = await tx.folio.findUnique({ where: { id: folioId } });
       if (!folio) throw new NotFoundException('Không có folio');
+      const property = await lockPropertyShared(tx, folio.propertyId);
       if (folio.status === FolioStatus.CLOSED) throw new ConflictException('Folio đã đóng');
-      const scBp = dep.serviceCharge === false ? 0 : folio.property.serviceChargeBp;
-      const vatBp = dep.vatBp ?? folio.property.defaultVatBp;
-      const s = splitInclusive(gross, { serviceChargeBp: scBp, vatBp });
-      const line = await tx.folioLine.create({
-        data: {
-          folioId,
-          propertyId: folio.propertyId,
-          businessDate: folio.property.businessDate,
-          type: FolioLineType.CHARGE,
-          department: input.department,
-          usaliDept: dep.usali,
-          revenueAccount: dep.revenueAccount,
-          description: input.description,
-          quantity: input.quantity ?? 1,
-          net: s.net,
-          serviceCharge: s.serviceCharge,
-          vat: s.vat,
-          gross: s.gross,
-          serviceChargeBp: scBp,
-          vatBp,
-          createdBy: actor,
-        },
-      });
+      const line = await this.chargeTx(tx, { folioId, property, department: input.department as DepartmentCode, gross, description: input.description, quantity: input.quantity, actor });
       await this.audit.log(tx, { actor, propertyId: folio.propertyId, action: 'folio.charge', entity: 'folio_line', entityId: line.id, after: line });
       return line;
     });
   }
 
+  /**
+   * Ghi một dòng phát sinh trong transaction có sẵn (dùng chung cho lễ tân và Night Audit).
+   * Người gọi phải đã khoá cơ sở. sourceKey chống ghi trùng khi chạy lại.
+   */
+  async chargeTx(tx: Tx, a: { folioId: string; property: Property; department: DepartmentCode; gross: bigint; description: string; quantity?: number; sourceKey?: string; actor?: string }) {
+    const dep: DepartmentDef = DEPARTMENTS[a.department];
+    const scBp = dep.serviceCharge === false ? 0 : a.property.serviceChargeBp;
+    const vatBp = dep.vatBp ?? a.property.defaultVatBp;
+    const s = splitInclusive(a.gross, { serviceChargeBp: scBp, vatBp });
+    return tx.folioLine.create({
+      data: {
+        folioId: a.folioId,
+        propertyId: a.property.id,
+        businessDate: a.property.businessDate,
+        type: FolioLineType.CHARGE,
+        department: a.department,
+        usaliDept: dep.usali,
+        revenueAccount: dep.revenueAccount,
+        description: a.description,
+        quantity: a.quantity ?? 1,
+        net: s.net,
+        serviceCharge: s.serviceCharge,
+        vat: s.vat,
+        gross: s.gross,
+        serviceChargeBp: scBp,
+        vatBp,
+        sourceKey: a.sourceKey,
+        createdBy: a.actor,
+      },
+    });
+  }
+
+  /** Thu tiền (số dương) hoặc hoàn tiền (số âm) vào folio, ghi theo ngày kinh doanh hiện tại. */
+  async pay(folioId: string, input: { method: PaymentMethod; amount: string; reference?: string }, actor?: string) {
+    const amount = BigInt(input.amount);
+    if (amount === 0n) throw new BadRequestException('Số tiền phải khác 0');
+    return this.prisma.$transaction(async (tx) => {
+      const folio = await tx.folio.findUnique({ where: { id: folioId } });
+      if (!folio) throw new NotFoundException('Không có folio');
+      const property = await lockPropertyShared(tx, folio.propertyId);
+      if (folio.status === FolioStatus.CLOSED) throw new ConflictException('Folio đã đóng');
+      const p = await tx.payment.create({ data: { folioId, propertyId: property.id, businessDate: property.businessDate, method: input.method, amount, reference: input.reference, createdBy: actor } });
+      await this.audit.log(tx, { actor, propertyId: property.id, action: amount > 0n ? 'folio.payment' : 'folio.refund', entity: 'payment', entityId: p.id, after: p, sensitive: amount < 0n });
+      return p;
+    });
+  }
+
+  /** Số dư còn phải thu của folio (tổng phát sinh trừ đã thu). */
+  async balanceTx(tx: Tx, folioId: string) {
+    const [l, p] = await Promise.all([
+      tx.folioLine.aggregate({ where: { folioId }, _sum: { gross: true } }),
+      tx.payment.aggregate({ where: { folioId }, _sum: { amount: true } }),
+    ]);
+    return (l._sum.gross ?? 0n) - (p._sum.amount ?? 0n);
+  }
+
   async rebate(lineId: string, reason: string, amount?: string, actor?: string) {
     return this.prisma.$transaction(async (tx) => {
-      const orig = await tx.folioLine.findUnique({ where: { id: lineId }, include: { folio: { include: { property: true } } } });
+      const orig = await tx.folioLine.findUnique({ where: { id: lineId }, include: { folio: true } });
       if (!orig) throw new NotFoundException('Không có dòng folio');
+      const property = await lockPropertyShared(tx, orig.propertyId);
       if (orig.type !== FolioLineType.CHARGE) throw new BadRequestException('Chỉ giảm trừ được dòng phát sinh gốc');
       if (orig.folio.status === FolioStatus.CLOSED) throw new ConflictException('Folio đã đóng');
       const already = await tx.folioLine.aggregate({ where: { reversalOfId: orig.id }, _sum: { gross: true } });
@@ -69,7 +105,7 @@ export class FolioService {
         data: {
           folioId: orig.folioId,
           propertyId: orig.propertyId,
-          businessDate: orig.folio.property.businessDate,
+          businessDate: property.businessDate,
           type: audited ? FolioLineType.ADJUSTMENT : FolioLineType.REBATE,
           department: orig.department,
           usaliDept: orig.usaliDept,
