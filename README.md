@@ -181,6 +181,25 @@ Màn hình `/fnb` cho máy tính bảng: sơ đồ bàn, thực đơn dạng nú
 | POST | `/api/fnb-check-items/:id/void` | Huỷ món `{ reason }` |
 | GET | `/api/properties/:propertyId/fnb/in-house?q=` | Khách đang lưu trú trong chuỗi |
 
+## Quỹ phí phục vụ 5% (SC) và nhân viên
+
+Màn hình `/sc` (quản lý, kế toán): tab Chia quỹ phí phục vụ và tab Nhân viên.
+
+- Quỹ tháng = tổng `service_charge` trên các dòng folio của cơ sở có `night_audit_id` (đã chốt sổ) trong tháng, gồm giảm trừ/điều chỉnh; trừ phần giữ lại (%, vd quỹ đền bù hư hỏng).
+- Điểm = hệ số bậc × ngày công (bước 0,5) × KPI %; tiền = quỹ × điểm ÷ tổng điểm, chia theo số dư lớn nhất nên tổng khớp từng đồng.
+- Kỳ mới tự đưa nhân viên đang làm (kể cả nghỉ phép, nghỉ việc trong tháng) với ngày công mặc định theo thời gian làm việc trong tháng.
+- Duyệt (MANAGER) chỉ khi cả tháng đã qua Night Audit; duyệt xong khoá. Xuất CSV (UTF-8 BOM) cho kế toán lương, bút toán gợi ý Nợ 3388 / Có 334.
+- Bậc mẫu B1–B5 (hệ số 0,8–2,0) trong seed: chỉnh theo quy chế lương của công ty.
+
+| Phương thức | Đường dẫn | Ghi chú |
+|---|---|---|
+| GET | `/api/sc-grades` | Bậc, hệ số |
+| GET/POST | `/api/properties/:propertyId/employees` · PATCH `/api/employees/:id` | Hồ sơ nhân viên (sửa: MANAGER) |
+| GET/POST | `/api/properties/:propertyId/sc-periods` | Kỳ chia theo tháng `{ month, retainPct? }` |
+| GET | `/api/sc-periods/:id` · `/export.csv` | Bảng chia, file lương |
+| PATCH | `/api/sc-periods/:id/entries` | `{ entries: [{ employeeId, workDays, kpiPct, note? }] }` |
+| POST | `/api/sc-periods/:id/recompute` · `/approve` | Cập nhật quỹ, duyệt và khoá |
+
 ## Quy tắc lập trình bắt buộc
 
 1. **Tiền tệ**: chỉ dùng `BigInt` (VNĐ nguyên) trong DB và mã. Cấm `Float`/`Double`. Chia tiền bằng `splitInclusive` / `allocate` trong `@lc/shared` (phần lẻ dồn vào Net).
@@ -201,7 +220,7 @@ Màn hình `/fnb` cho máy tính bảng: sơ đồ bàn, thực đơn dạng nú
 - [x] Buồng phòng: màn hình điện thoại `/hk`, phân phòng, OOO/OOS, realtime
 - [x] Spa: lịch hẹn theo kỹ thuật viên/phòng trị liệu, chống trùng lịch trong CSDL, ghi vào phòng hoặc thu tại spa
 - [x] F&B: gọi món theo bàn (máy tính bảng), báo bếp, huỷ món có kiểm soát, giảm giá, ghi vào phòng hoặc thu tại quầy
-- [ ] Chia quỹ phí phục vụ 5%, nhân sự
+- [x] Chia quỹ phí phục vụ 5% theo tháng, hồ sơ nhân viên (tối thiểu)
 - [ ] LC-SALES B2B: hợp đồng TA/TO, allotment tự nhả, MICE/BEO, hoa hồng
 - [ ] Khai báo lưu trú, ẩn danh dữ liệu cá nhân
 - [ ] MCP server cho OpenClaw

@@ -699,3 +699,88 @@ model FnbCheckItem {
   @@index([checkId])
   @@map("fnb_check_items")
 }
+
+// ---------------------------------------------------------------- Nhân sự, quỹ phí phục vụ (SC 5%)
+
+/// Bậc nhân viên và hệ số chia quỹ SC (phần vạn: 10000 = hệ số 1,0).
+model ScGrade {
+  id        String     @id @default(uuid()) @db.Uuid
+  code      String     @unique
+  name      String
+  coefBp    Int        @map("coef_bp")
+  employees Employee[]
+
+  @@map("sc_grades")
+}
+
+enum EmploymentStatus {
+  ACTIVE
+  ON_LEAVE
+  TERMINATED
+}
+
+/// Hồ sơ nhân viên (tối thiểu cho chia SC; mở rộng HR sau). Dữ liệu cá nhân: chỉ quản lý, kế toán xem.
+model Employee {
+  id         String           @id @default(uuid()) @db.Uuid
+  code       String           @unique
+  fullName   String           @map("full_name")
+  propertyId String           @map("property_id") // cơ sở làm việc chính, quỹ SC của cơ sở này
+  department String // FO, HK, FB, SPA, KITCHEN, ENG, ADMIN…
+  position   String
+  gradeId    String           @map("grade_id") @db.Uuid
+  phone      String?
+  startDate  DateTime         @map("start_date") @db.Date
+  endDate    DateTime?        @map("end_date") @db.Date
+  status     EmploymentStatus @default(ACTIVE)
+  userId     String?          @unique @map("user_id") @db.Uuid
+  createdAt  DateTime         @default(now()) @map("created_at")
+  grade      ScGrade          @relation(fields: [gradeId], references: [id])
+  scEntries  ScEntry[]
+
+  @@index([propertyId, status])
+  @@map("employees")
+}
+
+enum ScPeriodStatus {
+  DRAFT
+  APPROVED // đã duyệt, khoá số liệu
+}
+
+/// Kỳ chia quỹ SC theo tháng của một cơ sở. Quỹ = tổng phí phục vụ trên các dòng folio đã qua Night Audit trong tháng.
+model ScPeriod {
+  id          String         @id @default(uuid()) @db.Uuid
+  propertyId  String         @map("property_id")
+  month       String // YYYY-MM
+  status      ScPeriodStatus @default(DRAFT)
+  collected   BigInt         @default(0) // phí phục vụ thu được trong tháng (đã chốt sổ)
+  retainBp    Int            @default(0) @map("retain_bp") // phần giữ lại (quỹ đền bù hư hỏng…), phần vạn
+  pool        BigInt         @default(0) // phần đem chia = collected - giữ lại
+  totalPoints BigInt         @default(0) @map("total_points")
+  computedAt  DateTime?      @map("computed_at")
+  approvedAt  DateTime?      @map("approved_at")
+  approvedBy  String?        @map("approved_by")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  createdBy   String?        @map("created_by")
+  entries     ScEntry[]
+
+  @@unique([propertyId, month])
+  @@map("sc_periods")
+}
+
+/// Dòng chia SC cho một nhân viên: điểm = hệ số bậc × ngày công × KPI; tiền = quỹ × điểm / tổng điểm (chia số dư lớn nhất).
+model ScEntry {
+  id         String   @id @default(uuid()) @db.Uuid
+  periodId   String   @map("period_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  coefBp     Int      @map("coef_bp") // chụp hệ số lúc tính
+  workDays   Decimal  @map("work_days") @db.Decimal(5, 1)
+  kpiBp      Int      @default(10000) @map("kpi_bp") // 10000 = 100%
+  points     BigInt   @default(0)
+  amount     BigInt   @default(0)
+  note       String?
+  period     ScPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  employee   Employee @relation(fields: [employeeId], references: [id])
+
+  @@unique([periodId, employeeId])
+  @@map("sc_entries")
+}

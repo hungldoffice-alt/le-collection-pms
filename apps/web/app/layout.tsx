@@ -21,6 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/hk">Buồng phòng</Link>
             <Link href="/spa">Spa</Link>
             <Link href="/fnb">Nhà hàng</Link>
+            <Link href="/sc">Quỹ SC</Link>
           </nav>
           )}
           {user && (
