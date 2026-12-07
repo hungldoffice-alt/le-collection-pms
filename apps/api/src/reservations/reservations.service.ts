@@ -1,0 +1,76 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ReservationStatus } from '@lc/db';
+import { nightsBetween, toDbDate, fromDbDate } from '@lc/shared';
+import { randomBytes } from 'crypto';
+import { AuditService } from '../common/audit.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateReservationDto } from './dto';
+import { InventoryService } from './inventory.service';
+
+const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD', LE_HARMONY: 'HMN' };
+
+@Injectable()
+export class ReservationsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly inventory: InventoryService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async create(dto: CreateReservationDto, actor?: string) {
+    nightsBetween(dto.checkIn, dto.checkOut); // kiểm tra ngày
+    if (new Set(dto.rooms.map((r) => r.roomId)).size !== dto.rooms.length) throw new BadRequestException('Một phòng được chọn hai lần');
+    const prop = await this.prisma.property.findUnique({ where: { id: dto.propertyId } });
+    if (!prop) throw new NotFoundException('Không có cơ sở ' + dto.propertyId);
+    if (prop.kind === 'SPA') throw new BadRequestException('Cơ sở spa không bán phòng lưu trú');
+    if (dto.checkIn < fromDbDate(prop.businessDate)) throw new BadRequestException('Ngày đến trước ngày kinh doanh hiện tại của cơ sở');
+
+    return this.prisma.serializable(async (tx) => {
+      await this.inventory.lockRooms(tx, dto.rooms.map((r) => r.roomId));
+      const guest = await tx.guest.create({ data: { fullName: dto.guest.fullName, phone: dto.guest.phone, email: dto.guest.email, nationality: dto.guest.nationality } });
+      const code = `${SHORT[prop.id] ?? 'LC'}-${randomBytes(4).toString('hex').toUpperCase()}`;
+      const res = await tx.reservation.create({
+        data: {
+          code,
+          propertyId: prop.id,
+          guestId: guest.id,
+          status: ReservationStatus.CONFIRMED,
+          channel: dto.channel ?? 'DIRECT',
+          checkIn: toDbDate(dto.checkIn),
+          checkOut: toDbDate(dto.checkOut),
+          adults: dto.adults ?? 2,
+          children: dto.children ?? 0,
+          note: dto.note,
+          createdBy: actor,
+        },
+      });
+      for (const line of dto.rooms) {
+        const room = await tx.room.findFirst({ where: { id: line.roomId, propertyId: prop.id }, include: { roomType: true } });
+        if (!room) throw new NotFoundException('Không tìm thấy phòng trong cơ sở này');
+        const rr = await tx.reservationRoom.create({ data: { reservationId: res.id, roomId: room.id, ratePerNight: line.ratePerNight !== undefined ? BigInt(line.ratePerNight) : room.roomType.baseRate } });
+        await this.inventory.hold(tx, { propertyId: prop.id, roomId: room.id, reservationRoomId: rr.id, checkIn: dto.checkIn, checkOut: dto.checkOut });
+      }
+      await tx.folio.create({ data: { propertyId: prop.id, reservationId: res.id, label: 'Khách' } });
+      await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.create', entity: 'reservation', entityId: res.id, after: { code, checkIn: dto.checkIn, checkOut: dto.checkOut, rooms: dto.rooms } });
+      return tx.reservation.findUniqueOrThrow({ where: { id: res.id }, include: { guest: true, rooms: { include: { room: { select: { number: true, kind: true } } } }, folios: true } });
+    });
+  }
+
+  async cancel(id: string, reason: string, actor?: string) {
+    return this.prisma.serializable(async (tx) => {
+      const res = await tx.reservation.findUnique({ where: { id }, include: { rooms: true } });
+      if (!res) throw new NotFoundException('Không có đặt phòng');
+      await this.inventory.lockRooms(tx, res.rooms.map((r) => r.roomId));
+      if (res.status === ReservationStatus.CANCELLED) return res;
+      if (res.status === ReservationStatus.CHECKED_IN || res.status === ReservationStatus.CHECKED_OUT) throw new ConflictException('Khách đã nhận phòng, không huỷ được; dùng trả phòng sớm');
+      const freed = await this.inventory.release(tx, res.rooms.map((r) => r.id));
+      const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CANCELLED } });
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.cancel', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, reason, freedNights: freed }, sensitive: true });
+      return out;
+    });
+  }
+
+  get(id: string) {
+    return this.prisma.reservation.findUnique({ where: { id }, include: { guest: true, rooms: { include: { room: { select: { number: true, kind: true } } } }, folios: true } });
+  }
+}

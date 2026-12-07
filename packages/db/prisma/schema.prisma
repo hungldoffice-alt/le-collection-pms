@@ -1,0 +1,321 @@
+// Le Collection Multi-Property PMS — lược đồ dữ liệu lõi
+// Quy tắc: tiền là BigInt (VND nguyên), không dùng Float. created_at lưu UTC, business_date là ngày
+// kinh doanh của từng cơ sở (chỉ đổi sau Night Audit). Dòng đã chốt không sửa, chỉ điều chỉnh bằng dòng mới.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------- Cơ sở, phòng
+
+enum PropertyKind {
+  HOTEL
+  RESORT
+  GLAMPING
+  VILLA
+  SPA
+}
+
+model Property {
+  id              String       @id // LE_BOUTIQUE, LE_GARDEN, LE_LODGE, LE_JARDIN, LE_HARMONY
+  name            String
+  kind            PropertyKind
+  timezone        String       @default("Asia/Ho_Chi_Minh")
+  businessDate    DateTime     @map("business_date") @db.Date
+  serviceChargeBp Int          @default(500) @map("service_charge_bp")
+  defaultVatBp    Int          @default(800) @map("default_vat_bp")
+  address         String?
+  createdAt       DateTime     @default(now()) @map("created_at")
+
+  roomTypes    RoomType[]
+  rooms        Room[]
+  reservations Reservation[]
+  folios       Folio[]
+  nightAudits  NightAudit[]
+
+  @@map("properties")
+}
+
+model RoomType {
+  id         String   @id @default(uuid()) @db.Uuid
+  propertyId String   @map("property_id")
+  code       String
+  name       String
+  maxAdults  Int      @default(2) @map("max_adults")
+  baseRate   BigInt   @map("base_rate") // giá đã gồm phí phục vụ và VAT, VND
+  property   Property @relation(fields: [propertyId], references: [id])
+  rooms      Room[]
+
+  @@unique([propertyId, code])
+  @@map("room_types")
+}
+
+enum RoomKind {
+  STANDARD
+  WHOLE_VILLA // phòng cha: bán nguyên căn
+  VILLA_ROOM // phòng ngủ lẻ trong biệt thự
+}
+
+enum HousekeepingStatus {
+  CLEAN
+  DIRTY
+  CLEANING
+  INSPECTED
+  OUT_OF_ORDER
+  OUT_OF_SERVICE
+}
+
+model Room {
+  id         String             @id @default(uuid()) @db.Uuid
+  propertyId String             @map("property_id")
+  roomTypeId String             @map("room_type_id") @db.Uuid
+  number     String
+  kind       RoomKind           @default(STANDARD)
+  hkStatus   HousekeepingStatus @default(CLEAN) @map("hk_status")
+  isActive   Boolean            @default(true) @map("is_active")
+  property   Property           @relation(fields: [propertyId], references: [id])
+  roomType   RoomType           @relation(fields: [roomTypeId], references: [id])
+
+  parents       RoomRelationship[] @relation("child")
+  children      RoomRelationship[] @relation("parent")
+  nights        RoomNight[]
+  stays         ReservationRoom[]
+
+  @@unique([propertyId, number])
+  @@map("rooms")
+}
+
+enum RoomRelationshipKind {
+  COMBO // nguyên căn ⇄ phòng lẻ, loại trừ nhau theo từng đêm
+}
+
+model RoomRelationship {
+  parentRoomId String               @map("parent_room_id") @db.Uuid
+  childRoomId  String               @map("child_room_id") @db.Uuid
+  kind         RoomRelationshipKind @default(COMBO)
+  parent       Room                 @relation("parent", fields: [parentRoomId], references: [id])
+  child        Room                 @relation("child", fields: [childRoomId], references: [id])
+
+  @@id([parentRoomId, childRoomId])
+  @@index([childRoomId])
+  @@map("room_relationships")
+}
+
+enum RoomNightKind {
+  OCCUPIED // có đặt phòng
+  VIRTUAL_BLOCK // phòng con bị khoá vì nguyên căn đã bán
+  OUT_OF_ORDER
+}
+
+/// Chiếm dụng phòng theo từng đêm. UNIQUE(room_id, night) là hàng rào cuối cùng chống overbooking.
+model RoomNight {
+  id                String           @id @default(uuid()) @db.Uuid
+  propertyId        String           @map("property_id")
+  roomId            String           @map("room_id") @db.Uuid
+  night             DateTime         @db.Date
+  kind              RoomNightKind
+  reservationRoomId String?          @map("reservation_room_id") @db.Uuid
+  room              Room             @relation(fields: [roomId], references: [id])
+  reservationRoom   ReservationRoom? @relation(fields: [reservationRoomId], references: [id], onDelete: Cascade)
+  createdAt         DateTime         @default(now()) @map("created_at")
+
+  @@unique([roomId, night])
+  @@index([propertyId, night])
+  @@index([reservationRoomId])
+  @@map("room_nights")
+}
+
+// ---------------------------------------------------------------- Khách, đặt phòng
+
+model Guest {
+  id           String    @id @default(uuid()) @db.Uuid
+  fullName     String    @map("full_name")
+  phone        String?
+  email        String?
+  nationality  String?
+  idType       String?   @map("id_type") // CCCD, PASSPORT
+  idNumber     String?   @map("id_number")
+  dateOfBirth  DateTime? @map("date_of_birth") @db.Date
+  consentAt    DateTime? @map("consent_at") // đồng ý xử lý dữ liệu (Luật BVDLCN 2025)
+  anonymizedAt DateTime? @map("anonymized_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  reservations Reservation[]
+
+  @@index([phone])
+  @@map("guests")
+}
+
+enum ReservationStatus {
+  TENTATIVE
+  CONFIRMED
+  CHECKED_IN
+  CHECKED_OUT
+  CANCELLED
+  NO_SHOW
+}
+
+model Reservation {
+  id         String            @id @default(uuid()) @db.Uuid
+  code       String            @unique
+  propertyId String            @map("property_id")
+  guestId    String            @map("guest_id") @db.Uuid
+  status     ReservationStatus @default(CONFIRMED)
+  channel    String            @default("DIRECT")
+  checkIn    DateTime          @map("check_in") @db.Date
+  checkOut   DateTime          @map("check_out") @db.Date
+  adults     Int               @default(2)
+  children   Int               @default(0)
+  note       String?
+  createdAt  DateTime          @default(now()) @map("created_at")
+  createdBy  String?           @map("created_by")
+  property   Property          @relation(fields: [propertyId], references: [id])
+  guest      Guest             @relation(fields: [guestId], references: [id])
+  rooms      ReservationRoom[]
+  folios     Folio[]
+
+  @@index([propertyId, checkIn])
+  @@map("reservations")
+}
+
+model ReservationRoom {
+  id            String      @id @default(uuid()) @db.Uuid
+  reservationId String      @map("reservation_id") @db.Uuid
+  roomId        String      @map("room_id") @db.Uuid
+  ratePerNight  BigInt      @map("rate_per_night") // giá khách trả mỗi đêm, đã gồm phí và VAT
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  room          Room        @relation(fields: [roomId], references: [id])
+  nights        RoomNight[]
+
+  @@index([reservationId])
+  @@map("reservation_rooms")
+}
+
+// ---------------------------------------------------------------- Folio, thanh toán
+
+enum FolioStatus {
+  OPEN
+  CLOSED
+}
+
+model Folio {
+  id            String       @id @default(uuid()) @db.Uuid
+  propertyId    String       @map("property_id")
+  reservationId String?      @map("reservation_id") @db.Uuid
+  label         String       @default("Khách")
+  status        FolioStatus  @default(OPEN)
+  createdAt     DateTime     @default(now()) @map("created_at")
+  property      Property     @relation(fields: [propertyId], references: [id])
+  reservation   Reservation? @relation(fields: [reservationId], references: [id])
+  lines         FolioLine[]
+  payments      Payment[]
+
+  @@index([reservationId])
+  @@map("folios")
+}
+
+enum FolioLineType {
+  CHARGE
+  REBATE // giảm trừ sau Night Audit
+  ADJUSTMENT // điều chỉnh sau Night Audit
+}
+
+/// Một dòng phát sinh. Luôn tách net / service charge / VAT để hạch toán và chia quỹ SC.
+model FolioLine {
+  id             String        @id @default(uuid()) @db.Uuid
+  folioId        String        @map("folio_id") @db.Uuid
+  propertyId     String        @map("property_id")
+  businessDate   DateTime      @map("business_date") @db.Date
+  type           FolioLineType @default(CHARGE)
+  department     String // mã bộ phận nội bộ: ROOM, FB_FOOD, FB_BEVERAGE, SPA, MINIBAR, LAUNDRY…
+  usaliDept      String        @map("usali_dept") // ROOMS, FB, SPA, MINIBAR, OOD, MISC
+  revenueAccount String        @map("revenue_account") // TK doanh thu theo TT99: 5113, 5111…
+  description    String
+  quantity       Int           @default(1)
+  net            BigInt
+  serviceCharge  BigInt        @map("service_charge")
+  vat            BigInt
+  gross          BigInt
+  serviceChargeBp Int          @map("service_charge_bp")
+  vatBp          Int           @map("vat_bp")
+  reversalOfId   String?       @map("reversal_of_id") @db.Uuid
+  nightAuditId   String?       @map("night_audit_id") @db.Uuid // khác null = đã chốt, không được sửa
+  createdAt      DateTime      @default(now()) @map("created_at")
+  createdBy      String?       @map("created_by")
+  folio          Folio         @relation(fields: [folioId], references: [id])
+
+  @@index([propertyId, businessDate])
+  @@index([folioId])
+  @@map("folio_lines")
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  CARD
+  EWALLET
+  VIETQR
+  CITY_LEDGER
+}
+
+model Payment {
+  id           String        @id @default(uuid()) @db.Uuid
+  folioId      String        @map("folio_id") @db.Uuid
+  propertyId   String        @map("property_id")
+  businessDate DateTime      @map("business_date") @db.Date
+  method       PaymentMethod
+  amount       BigInt
+  reference    String?
+  createdAt    DateTime      @default(now()) @map("created_at")
+  createdBy    String?       @map("created_by")
+  folio        Folio         @relation(fields: [folioId], references: [id])
+
+  @@index([propertyId, businessDate])
+  @@map("payments")
+}
+
+// ---------------------------------------------------------------- Night Audit, nhật ký
+
+enum NightAuditStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+model NightAudit {
+  id           String           @id @default(uuid()) @db.Uuid
+  propertyId   String           @map("property_id")
+  businessDate DateTime         @map("business_date") @db.Date
+  status       NightAuditStatus @default(RUNNING)
+  step         Int              @default(0)
+  startedAt    DateTime         @default(now()) @map("started_at")
+  completedAt  DateTime?        @map("completed_at")
+  startedBy    String?          @map("started_by")
+  summary      Json?
+  property     Property         @relation(fields: [propertyId], references: [id])
+
+  @@unique([propertyId, businessDate])
+  @@map("night_audits")
+}
+
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  at         DateTime @default(now())
+  actor      String?
+  propertyId String?  @map("property_id")
+  action     String
+  entity     String
+  entityId   String?  @map("entity_id")
+  before     Json?
+  after      Json?
+  sensitive  Boolean  @default(false)
+
+  @@index([entity, entityId])
+  @@index([at])
+  @@map("audit_logs")
+}
