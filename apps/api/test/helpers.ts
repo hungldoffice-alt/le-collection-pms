@@ -1,5 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { existsSync, readFileSync, writeFileSync } from 'fs';
+import { join } from 'path';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -36,12 +38,16 @@ export async function room(prisma: PrismaService, propertyId: string, number: st
   return prisma.room.findFirstOrThrow({ where: { propertyId, number } });
 }
 
-/** Ngày trong tương lai, cách nhau để mỗi test dùng khoảng ngày riêng. */
-let offset = 30;
+/**
+ * Ngày trong tương lai, cách nhau để mỗi test dùng khoảng ngày riêng. Bộ đếm lưu ở file (global-setup khởi tạo)
+ * vì jest tách module và process.env theo từng file test; chạy --runInBand nên đọc-ghi tuần tự là an toàn.
+ */
+const COUNTER = join(__dirname, '.test-day-offset');
 export function window(nights = 2) {
+  const offset = existsSync(COUNTER) ? +readFileSync(COUNTER, 'utf8') : 30;
+  writeFileSync(COUNTER, String(offset + nights + 3));
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + offset);
-  offset += nights + 3;
   const ci = d.toISOString().slice(0, 10);
   d.setUTCDate(d.getUTCDate() + nights);
   return { checkIn: ci, checkOut: d.toISOString().slice(0, 10) };

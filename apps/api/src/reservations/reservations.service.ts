@@ -5,7 +5,7 @@ import { randomBytes } from 'crypto';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
 import { FolioService } from '../folio/folio.service';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService, Tx } from '../prisma/prisma.service';
 import { CreateReservationDto } from './dto';
 import { InventoryService } from './inventory.service';
 
@@ -21,14 +21,22 @@ export class ReservationsService {
   ) {}
 
   async create(dto: CreateReservationDto, actor?: string) {
+    return this.prisma.serializable((tx) => this.createTx(tx, dto, { actor }));
+  }
+
+  /**
+   * Tạo đặt phòng trong transaction SERIALIZABLE có sẵn. status TENTATIVE + holdExpiresAt dùng cho giữ phòng online.
+   */
+  async createTx(tx: Tx, dto: CreateReservationDto, opts: { actor?: string; status?: ReservationStatus; holdExpiresAt?: Date } = {}) {
+    const actor = opts.actor;
     nightsBetween(dto.checkIn, dto.checkOut); // kiểm tra ngày
     if (new Set(dto.rooms.map((r) => r.roomId)).size !== dto.rooms.length) throw new BadRequestException('Một phòng được chọn hai lần');
-    const prop = await this.prisma.property.findUnique({ where: { id: dto.propertyId } });
+    const prop = await tx.property.findUnique({ where: { id: dto.propertyId } });
     if (!prop) throw new NotFoundException('Không có cơ sở ' + dto.propertyId);
     if (prop.kind === 'SPA') throw new BadRequestException('Cơ sở spa không bán phòng lưu trú');
     if (dto.checkIn < fromDbDate(prop.businessDate)) throw new BadRequestException('Ngày đến trước ngày kinh doanh hiện tại của cơ sở');
 
-    return this.prisma.serializable(async (tx) => {
+    {
       await this.inventory.lockRooms(tx, dto.rooms.map((r) => r.roomId));
       const guest = await tx.guest.create({ data: { fullName: dto.guest.fullName, phone: dto.guest.phone, email: dto.guest.email, nationality: dto.guest.nationality } });
       const code = `${SHORT[prop.id] ?? 'LC'}-${randomBytes(4).toString('hex').toUpperCase()}`;
@@ -37,7 +45,8 @@ export class ReservationsService {
           code,
           propertyId: prop.id,
           guestId: guest.id,
-          status: ReservationStatus.CONFIRMED,
+          status: opts.status ?? ReservationStatus.CONFIRMED,
+          holdExpiresAt: opts.holdExpiresAt,
           channel: dto.channel ?? 'DIRECT',
           checkIn: toDbDate(dto.checkIn),
           checkOut: toDbDate(dto.checkOut),
@@ -56,7 +65,7 @@ export class ReservationsService {
       await tx.folio.create({ data: { propertyId: prop.id, reservationId: res.id, label: 'Khách' } });
       await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.create', entity: 'reservation', entityId: res.id, after: { code, checkIn: dto.checkIn, checkOut: dto.checkOut, rooms: dto.rooms } });
       return tx.reservation.findUniqueOrThrow({ where: { id: res.id }, include: { guest: true, rooms: { include: { room: { select: { number: true, kind: true } } } }, folios: true } });
-    });
+    }
   }
 
   async cancel(id: string, reason: string, actor?: string) {

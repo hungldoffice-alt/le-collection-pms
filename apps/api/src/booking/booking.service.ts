@@ -1,0 +1,165 @@
+import { BadRequestException, ConflictException, GoneException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { ReservationStatus } from '@lc/db';
+import { fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
+import { createHash, randomBytes } from 'crypto';
+import { AuditService } from '../common/audit.service';
+import { PaymentsService } from '../payments/payments.service';
+import { PrismaService, Tx } from '../prisma/prisma.service';
+import { RedisService } from '../redis/redis.service';
+import { InventoryService } from '../reservations/inventory.service';
+import { ReservationsService } from '../reservations/reservations.service';
+
+const HOLD_SECONDS = () => +(process.env.ONLINE_HOLD_SECONDS ?? 600);
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+
+/**
+ * Đặt phòng online (booking engine trên website). Khi khách chọn hạng phòng, hệ thống GIỮ một phòng cụ thể
+ * 10 phút (TENTATIVE + room_nights thật trong PostgreSQL nên không thể bán trùng), và cấp một mã giữ chỗ.
+ * Redis lưu mã → đặt phòng với TTL bằng thời gian giữ, giới hạn tần suất theo IP, và khoá cho tác vụ dọn hold.
+ * Quá hạn mà chưa xác nhận thì tác vụ nền nhả phòng (huỷ TENTATIVE). PostgreSQL vẫn là nguồn sự thật.
+ */
+@Injectable()
+export class BookingService implements OnModuleInit, OnModuleDestroy {
+  private readonly log = new Logger('Booking');
+  private timer?: NodeJS.Timeout;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly reservations: ReservationsService,
+    private readonly inventory: InventoryService,
+    private readonly payments: PaymentsService,
+    private readonly redis: RedisService,
+    private readonly audit: AuditService,
+  ) {}
+
+  onModuleInit() {
+    const every = +(process.env.HOLD_SWEEP_INTERVAL_MS ?? 30_000);
+    if (every > 0) this.timer = setInterval(() => void this.sweep().catch((e) => this.log.error(e)), every);
+  }
+  onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  /** Hạng phòng còn bán được cho cả kỳ lưu trú, kèm giá. */
+  async availability(propertyId: string, checkIn: string, checkOut: string) {
+    const nights = nightsBetween(checkIn, checkOut);
+    const inv = await this.inventory.inventory(propertyId, checkIn, checkOut);
+    const types = await this.prisma.roomType.findMany({ where: { propertyId }, select: { id: true, code: true, name: true, baseRate: true, maxAdults: true } });
+    return types
+      .map((t) => {
+        const row = inv.find((i) => i.roomTypeId === t.id);
+        const available = row ? Math.min(...nights.map((n) => row.available[n] ?? 0)) : 0;
+        return { roomTypeId: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, ratePerNight: t.baseRate, nights: nights.length, total: t.baseRate * BigInt(nights.length), available };
+      })
+      .filter((t) => t.available > 0);
+  }
+
+  async hold(dto: { propertyId: string; roomTypeId: string; checkIn: string; checkOut: string; adults?: number }, clientIp: string) {
+    if (!(await this.redis.rateLimit(`hold:${clientIp}`, +(process.env.HOLD_RATE_LIMIT ?? 20), 60))) throw new ConflictException('Quá nhiều yêu cầu giữ phòng, vui lòng thử lại sau ít phút');
+    const type = await this.prisma.roomType.findFirst({ where: { id: dto.roomTypeId, propertyId: dto.propertyId } });
+    if (!type) throw new NotFoundException('Không có hạng phòng này');
+    const token = randomBytes(24).toString('base64url');
+    const expiresAt = new Date(Date.now() + HOLD_SECONDS() * 1000);
+
+    const res = await this.prisma.serializable(async (tx) => {
+      const roomId = await this.pickFreeRoom(tx, dto.propertyId, dto.roomTypeId, dto.checkIn, dto.checkOut);
+      if (!roomId) throw new ConflictException('Hạng phòng này vừa hết cho ngày đã chọn');
+      return this.reservations.createTx(
+        tx,
+        { propertyId: dto.propertyId, guest: { fullName: 'Khách đặt online (đang giữ chỗ)' }, checkIn: dto.checkIn, checkOut: dto.checkOut, rooms: [{ roomId }], channel: 'WEB', adults: dto.adults, note: `hold:${sha(token).slice(0, 16)}` },
+        { actor: 'booking-engine', status: ReservationStatus.TENTATIVE, holdExpiresAt: expiresAt },
+      );
+    });
+    await this.redis.client.set(`hold:${sha(token)}`, res.id, 'EX', HOLD_SECONDS());
+    const rate = res.rooms[0].ratePerNight;
+    const nights = nightsBetween(dto.checkIn, dto.checkOut).length;
+    return { holdToken: token, expiresAt, reservationCode: res.code, roomType: type.name, nights, ratePerNight: rate, total: rate * BigInt(nights) };
+  }
+
+  /** Khoá mọi phòng của hạng (theo id) rồi chọn phòng đầu tiên trống cả kỳ, kể cả phòng liên kết (villa). */
+  private async pickFreeRoom(tx: Tx, propertyId: string, roomTypeId: string, checkIn: string, checkOut: string) {
+    const rooms = await tx.room.findMany({ where: { propertyId, roomTypeId, isActive: true }, orderBy: { number: 'asc' }, select: { id: true } });
+    if (!rooms.length) return null;
+    const links = await this.inventory.lockRooms(tx, rooms.map((r) => r.id));
+    const dates = nightsBetween(checkIn, checkOut).map(toDbDate);
+    for (const r of rooms) {
+      const l = links.get(r.id);
+      const ids = l ? [l.id, ...l.parents, ...l.children] : [r.id];
+      const busy = await tx.roomNight.findFirst({ where: { roomId: { in: ids }, night: { in: dates } }, select: { id: true } });
+      if (!busy) return r.id;
+    }
+    return null;
+  }
+
+  private async resolve(token: string) {
+    const id = await this.redis.client.get(`hold:${sha(token)}`);
+    const res = id ? await this.prisma.reservation.findUnique({ where: { id }, include: { rooms: true, folios: true } }) : null;
+    if (!res || res.status !== ReservationStatus.TENTATIVE || !res.holdExpiresAt || res.holdExpiresAt < new Date()) throw new GoneException('Hết thời gian giữ phòng, vui lòng chọn lại');
+    return res;
+  }
+
+  async status(token: string) {
+    const r = await this.resolve(token);
+    return { reservationCode: r.code, expiresAt: r.holdExpiresAt, checkIn: fromDbDate(r.checkIn), checkOut: fromDbDate(r.checkOut) };
+  }
+
+  /** Khách điền thông tin và xác nhận: TENTATIVE → CONFIRMED, tạo mã VietQR cho tổng tiền nếu đã cấu hình tài khoản. */
+  async confirm(token: string, dto: { guest: { fullName: string; phone: string; email?: string; nationality?: string }; consent: boolean; note?: string }) {
+    if (dto.consent !== true) throw new BadRequestException('Cần đồng ý chính sách xử lý dữ liệu cá nhân để đặt phòng');
+    const held = await this.resolve(token);
+    const out = await this.prisma.serializable(async (tx) => {
+      await this.inventory.lockRooms(tx, held.rooms.map((r) => r.roomId));
+      const r = await tx.reservation.findUniqueOrThrow({ where: { id: held.id } });
+      if (r.status !== ReservationStatus.TENTATIVE || !r.holdExpiresAt || r.holdExpiresAt < new Date()) throw new GoneException('Hết thời gian giữ phòng, vui lòng chọn lại');
+      await tx.guest.update({ where: { id: r.guestId }, data: { fullName: dto.guest.fullName, phone: dto.guest.phone, email: dto.guest.email, nationality: dto.guest.nationality, consentAt: new Date() } });
+      const upd = await tx.reservation.update({ where: { id: r.id }, data: { status: ReservationStatus.CONFIRMED, holdExpiresAt: null, note: dto.note ?? null } });
+      await this.audit.log(tx, { actor: 'booking-engine', propertyId: r.propertyId, action: 'reservation.online_confirm', entity: 'reservation', entityId: r.id, before: { status: 'TENTATIVE' }, after: { status: 'CONFIRMED' } });
+      return upd;
+    });
+    await this.redis.client.del(`hold:${sha(token)}`);
+    const total = held.rooms.reduce((a, rr) => a + rr.ratePerNight * BigInt(nightsBetween(fromDbDate(held.checkIn), fromDbDate(held.checkOut)).length), 0n);
+    let payment: { paymentRef: string; amount: bigint; qrPayload: string } | null = null;
+    if (process.env.VIETQR_ACCOUNT_NO && held.folios[0] && total > 0n) {
+      const pr = await this.payments.createRequest(held.folios[0].id, total.toString(), 'booking-engine');
+      payment = { paymentRef: pr.paymentRef, amount: pr.amount, qrPayload: pr.qrPayload };
+    }
+    return { reservationCode: out.code, status: out.status, total, payment };
+  }
+
+  async release(token: string) {
+    const r = await this.resolve(token);
+    await this.expire([r.id], 'Khách huỷ giữ chỗ');
+    await this.redis.client.del(`hold:${sha(token)}`);
+    return { released: true };
+  }
+
+  /** Dọn hold quá hạn. Chạy định kỳ; khoá Redis để nhiều tiến trình API không cùng chạy. */
+  async sweep(now = new Date()) {
+    const unlock = await this.redis.tryLock('hold-sweeper', 25_000);
+    if (!unlock) return 0;
+    try {
+      const due = await this.prisma.reservation.findMany({ where: { status: ReservationStatus.TENTATIVE, holdExpiresAt: { lt: now } }, select: { id: true }, take: 200 });
+      return due.length ? await this.expire(due.map((d) => d.id), 'Hết thời gian giữ phòng online') : 0;
+    } finally {
+      await unlock();
+    }
+  }
+
+  private async expire(ids: string[], reason: string) {
+    let n = 0;
+    for (const id of ids) {
+      await this.prisma.serializable(async (tx) => {
+        const r = await tx.reservation.findUnique({ where: { id }, include: { rooms: true } });
+        if (!r || r.status !== ReservationStatus.TENTATIVE) return;
+        await this.inventory.lockRooms(tx, r.rooms.map((x) => x.roomId));
+        const again = await tx.reservation.findUniqueOrThrow({ where: { id } });
+        if (again.status !== ReservationStatus.TENTATIVE) return; // vừa được xác nhận
+        const freed = await this.inventory.release(tx, r.rooms.map((x) => x.id));
+        await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CANCELLED, holdExpiresAt: null } });
+        await this.audit.log(tx, { actor: 'booking-engine', propertyId: r.propertyId, action: 'reservation.hold_released', entity: 'reservation', entityId: id, after: { reason, freedNights: freed } });
+        n++;
+      });
+    }
+    return n;
+  }
+}
