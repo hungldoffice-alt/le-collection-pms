@@ -1,0 +1,85 @@
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Res } from '@nestjs/common';
+import { Role } from '@lc/db';
+import type { Response } from 'express';
+import type { AuthUser } from '../auth/auth.types';
+import { Allow, CurrentUser } from '../auth/decorators';
+import { CreateEmployeeDto, CreatePeriodDto, UpdateEmployeeDto, UpdateEntriesDto } from './dto';
+import { HrService } from './hr.service';
+
+/** Hồ sơ nhân viên và chia SC: quản lý cơ sở thao tác, kế toán xem và xuất file lương. */
+const VIEW = [Role.MANAGER, Role.ACCOUNTANT];
+const EDIT = [Role.MANAGER];
+
+@Controller()
+export class HrController {
+  constructor(private readonly hr: HrService) {}
+
+  @Allow(VIEW, 'any')
+  @Get('sc-grades')
+  grades() {
+    return this.hr.grades();
+  }
+
+  @Allow(VIEW, 'param:propertyId')
+  @Get('properties/:propertyId/employees')
+  employees(@Param('propertyId') pid: string) {
+    return this.hr.employees(pid);
+  }
+
+  @Allow(EDIT, 'param:propertyId')
+  @Post('properties/:propertyId/employees')
+  createEmployee(@Param('propertyId') pid: string, @Body() dto: CreateEmployeeDto, @CurrentUser() u: AuthUser) {
+    return this.hr.createEmployee(pid, dto, u);
+  }
+
+  @Allow(EDIT, 'employee')
+  @Patch('employees/:id')
+  updateEmployee(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateEmployeeDto, @CurrentUser() u: AuthUser) {
+    return this.hr.updateEmployee(id, dto, u);
+  }
+
+  @Allow(VIEW, 'param:propertyId')
+  @Get('properties/:propertyId/sc-periods')
+  periods(@Param('propertyId') pid: string) {
+    return this.hr.periods(pid);
+  }
+
+  @Allow(EDIT, 'param:propertyId')
+  @Post('properties/:propertyId/sc-periods')
+  createPeriod(@Param('propertyId') pid: string, @Body() dto: CreatePeriodDto, @CurrentUser() u: AuthUser) {
+    return this.hr.createPeriod(pid, dto, u);
+  }
+
+  @Allow(VIEW, 'scPeriod')
+  @Get('sc-periods/:id')
+  get(@Param('id', ParseUUIDPipe) id: string) {
+    return this.hr.get(id);
+  }
+
+  @Allow(EDIT, 'scPeriod')
+  @Patch('sc-periods/:id/entries')
+  entries(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateEntriesDto, @CurrentUser() u: AuthUser) {
+    return this.hr.updateEntries(id, dto, u);
+  }
+
+  @Allow(EDIT, 'scPeriod')
+  @Post('sc-periods/:id/recompute')
+  recompute(@Param('id', ParseUUIDPipe) id: string) {
+    return this.hr.recompute(id);
+  }
+
+  @Allow(EDIT, 'scPeriod')
+  @Post('sc-periods/:id/approve')
+  approve(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
+    return this.hr.approve(id, u);
+  }
+
+  @Allow(VIEW, 'scPeriod')
+  @Get('sc-periods/:id/export.csv')
+  async csv(@Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
+    const f = await this.hr.exportCsv(id);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${f.filename}"`);
+    res.send(f.body);
+  }
+}

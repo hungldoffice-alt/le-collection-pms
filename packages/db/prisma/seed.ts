@@ -164,6 +164,17 @@ async function main() {
       await prisma.fnbMenuItem.upsert({ where: { outletId_code: { outletId: o.id, code: c } }, update: {}, create: { outletId: o.id, code: c, name: n, category, department, price: BigInt(k) * 1000n, sort: i } });
     }
   }
+  /* Bậc nhân viên và hệ số chia quỹ phí phục vụ (mẫu, chỉnh theo quy chế lương của công ty) */
+  const GRADES: [string, string, number][] = [
+    ['B1', 'Thử việc, thời vụ', 8000],
+    ['B2', 'Nhân viên', 10000],
+    ['B3', 'Nhân viên lâu năm, ca trưởng', 12000],
+    ['B4', 'Giám sát', 15000],
+    ['B5', 'Trưởng bộ phận', 20000],
+  ];
+  for (const [code, name, coefBp] of GRADES) {
+    await prisma.scGrade.upsert({ where: { code }, update: {}, create: { code, name, coefBp } });
+  }
   /* Tài khoản quản trị đầu tiên: chỉ tạo khi chưa có. Mật khẩu lấy từ SEED_ADMIN_PASSWORD, không có thì sinh ngẫu nhiên và in ra một lần. */
   if (!(await prisma.user.findUnique({ where: { username: 'admin' } }))) {
     const pw = process.env.SEED_ADMIN_PASSWORD ?? randomBytes(9).toString('base64url');

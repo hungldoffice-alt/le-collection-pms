@@ -12,7 +12,7 @@ export const ALLOW = 'lc:allow';
  * - "body:folioId": tra cơ sở của folio trong body
  * - "any": có vai trò này ở bất kỳ cơ sở nào
  */
-export type Scope = 'param:propertyId' | 'body:propertyId' | 'folio' | 'reservation' | 'folioLine' | 'nightAudit' | 'paymentRequest' | 'room' | 'outOfOrder' | 'spaAppointment' | 'spaService' | 'fnbOutlet' | 'fnbCheck' | 'fnbCheckItem' | 'fnbMenuItem' | 'body:folioId' | 'any';
+export type Scope = 'param:propertyId' | 'body:propertyId' | 'folio' | 'reservation' | 'folioLine' | 'nightAudit' | 'paymentRequest' | 'room' | 'outOfOrder' | 'spaAppointment' | 'spaService' | 'fnbOutlet' | 'fnbCheck' | 'fnbCheckItem' | 'fnbMenuItem' | 'employee' | 'scPeriod' | 'body:folioId' | 'any';
 
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 export const Allow = (roles: Role[], scope: Scope) => SetMetadata(ALLOW, { roles, scope });

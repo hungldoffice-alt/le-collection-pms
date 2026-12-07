@@ -156,3 +156,9 @@ export interface FnbCheck {
   items: FnbCheckItem[];
   totals: { subtotal: string; discount: string; total: string; departments: { department: string; total: string }[] };
 }
+
+export interface ScGrade { id: string; code: string; name: string; coefBp: number }
+export interface Employee { id: string; code: string; fullName: string; department: string; position: string; status: 'ACTIVE' | 'ON_LEAVE' | 'TERMINATED'; startDate: string; endDate: string | null; grade: ScGrade }
+export interface ScPeriodRow { id: string; month: string; status: 'DRAFT' | 'APPROVED'; pool: string; collected: string }
+export interface ScEntry { id: string; employeeId: string; coefBp: number; workDays: number; kpiBp: number; points: string; amount: string; note: string | null; employee: { code: string; fullName: string; department: string; position: string; status: string; grade: { code: string; name: string } } }
+export interface ScPeriod extends ScPeriodRow { propertyId: string; retainBp: number; retained: string; totalPoints: string; approvedAt: string | null; approvedBy: string | null; computedAt: string | null; entries: ScEntry[] }
