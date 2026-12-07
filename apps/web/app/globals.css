@@ -1,0 +1,12 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 0 0% 100%;
+  --foreground: 192 48% 12%;
+  --muted: 180 14% 95%;
+  --muted-foreground: 192 10% 40%;
+  --border: 180 10% 86%;
+}
+body { @apply bg-background text-foreground; }
