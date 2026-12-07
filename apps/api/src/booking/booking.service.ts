@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, GoneException, Injectable, Logg
 import { ReservationStatus } from '@lc/db';
 import { fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
 import { createHash, randomBytes } from 'crypto';
+import { protectedRooms } from '../sales/allotment';
 import { AuditService } from '../common/audit.service';
 import { PaymentsService } from '../payments/payments.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
@@ -44,11 +45,12 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
   async availability(propertyId: string, checkIn: string, checkOut: string) {
     const nights = nightsBetween(checkIn, checkOut);
     const inv = await this.inventory.inventory(propertyId, checkIn, checkOut);
+    const held = await protectedRooms(this.prisma, propertyId, checkIn, checkOut); // allotment giữ cho đại lý
     const types = await this.prisma.roomType.findMany({ where: { propertyId }, select: { id: true, code: true, name: true, baseRate: true, maxAdults: true } });
     return types
       .map((t) => {
         const row = inv.find((i) => i.roomTypeId === t.id);
-        const available = row ? Math.min(...nights.map((n) => row.available[n] ?? 0)) : 0;
+        const available = row ? Math.max(0, Math.min(...nights.map((n) => (row.available[n] ?? 0) - (held.get(`${t.id}|${n}`) ?? 0)))) : 0;
         return { roomTypeId: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, ratePerNight: t.baseRate, nights: nights.length, total: t.baseRate * BigInt(nights.length), available };
       })
       .filter((t) => t.available > 0);
@@ -58,6 +60,8 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     if (!(await this.redis.rateLimit(`hold:${clientIp}`, +(process.env.HOLD_RATE_LIMIT ?? 20), 60))) throw new ConflictException('Quá nhiều yêu cầu giữ phòng, vui lòng thử lại sau ít phút');
     const type = await this.prisma.roomType.findFirst({ where: { id: dto.roomTypeId, propertyId: dto.propertyId } });
     if (!type) throw new NotFoundException('Không có hạng phòng này');
+    const sellable = (await this.availability(dto.propertyId, dto.checkIn, dto.checkOut)).find((t) => t.roomTypeId === dto.roomTypeId);
+    if (!sellable) throw new ConflictException('Hạng phòng này đã hết cho ngày đã chọn');
     const token = randomBytes(24).toString('base64url');
     const expiresAt = new Date(Date.now() + HOLD_SECONDS() * 1000);
 

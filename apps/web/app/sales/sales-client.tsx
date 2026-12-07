@@ -1,0 +1,199 @@
+'use client';
+import { useState, useTransition } from 'react';
+import { vnd, type CommissionRow, type SalesAgent, type SalesContract } from '@/lib/api';
+import { cn } from '@/lib/utils';
+import { accrue, bookForContract, createAgent, createContract, freeRooms, payCommissions, setAllotment, updateAgent, updateContract } from './actions';
+
+const input = 'w-full rounded-md border border-border bg-white px-2 py-1.5 text-sm';
+const primary = 'rounded-md bg-brand px-3 py-1.5 text-sm font-medium text-brand-fg disabled:opacity-50';
+const ghost = 'rounded-md border border-border px-3 py-1.5 text-sm disabled:opacity-50';
+const addDays = (s: string, n: number) => new Date(new Date(s + 'T00:00:00Z').getTime() + n * 86400_000).toISOString().slice(0, 10);
+
+function useAct() {
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const [pending, start] = useTransition();
+  const act = <T,>(fn: () => Promise<{ error?: string; data?: T }>, ok: (d: T) => string) =>
+    start(async () => {
+      setMsg('');
+      setErr('');
+      const r = await fn();
+      if (r.error) setErr(r.error);
+      else setMsg(ok(r.data as T));
+    });
+  const note = (msg || err) && <p className={cn('text-xs', err ? 'text-red-700' : 'text-emerald-700')}>{err || msg}</p>;
+  return { act, pending, note };
+}
+
+export function AgentForm() {
+  const [f, setF] = useState({ code: '', name: '', kind: 'TA', taxCode: '', contactName: '', phone: '', email: '', paymentTermDays: 0 });
+  const { act, pending, note } = useAct();
+  const set = (k: string, v: string | number) => setF((x) => ({ ...x, [k]: v }));
+  return (
+    <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
+      <div className="font-medium">Thêm đối tác</div>
+      <input className={input} placeholder="Mã (VD: VIETRAVEL)" value={f.code} onChange={(e) => set('code', e.target.value.toUpperCase())} />
+      <input className={input} placeholder="Tên đối tác" value={f.name} onChange={(e) => set('name', e.target.value)} />
+      <select className={input} value={f.kind} onChange={(e) => set('kind', e.target.value)}>
+        <option value="TA">Đại lý lữ hành (TA)</option><option value="TO">Công ty lữ hành, giá net (TO)</option><option value="OTA">OTA</option><option value="CORPORATE">Doanh nghiệp</option>
+      </select>
+      <input className={input} placeholder="Mã số thuế" value={f.taxCode} onChange={(e) => set('taxCode', e.target.value)} />
+      <input className={input} placeholder="Người liên hệ" value={f.contactName} onChange={(e) => set('contactName', e.target.value)} />
+      <div className="grid grid-cols-2 gap-2">
+        <input className={input} placeholder="Điện thoại" value={f.phone} onChange={(e) => set('phone', e.target.value)} />
+        <input className={input} placeholder="Email" value={f.email} onChange={(e) => set('email', e.target.value)} />
+      </div>
+      <label className="flex items-center gap-2 text-xs">Hạn thanh toán <input type="number" min={0} max={365} className={cn(input, 'w-20')} value={f.paymentTermDays} onChange={(e) => set('paymentTermDays', +e.target.value || 0)} /> ngày</label>
+      <button className={cn(primary, 'w-full')} disabled={pending || !f.code || !f.name} onClick={() => act(() => createAgent(Object.fromEntries(Object.entries(f).filter(([, v]) => v !== ''))), () => 'Đã thêm đối tác')}>Thêm</button>
+      {note}
+    </div>
+  );
+}
+
+export function AgentToggle({ id, active }: { id: string; active: boolean }) {
+  const { act, pending, note } = useAct();
+  return <span><button className="text-xs underline disabled:opacity-50" disabled={pending} onClick={() => act(() => updateAgent(id, { isActive: !active }), () => '')}>{active ? 'Ngừng' : 'Mở lại'}</button>{note}</span>;
+}
+
+export function ContractToggle({ id, active }: { id: string; active: boolean }) {
+  const { act, pending } = useAct();
+  return <button className="text-xs underline disabled:opacity-50" disabled={pending} onClick={() => act(() => updateContract(id, { isActive: !active }), () => '')}>{active ? 'Ngừng hợp đồng' : 'Mở lại'}</button>;
+}
+
+export function ContractForm({ propertyId, agents, roomTypes }: { propertyId: string; agents: SalesAgent[]; roomTypes: { id: string; code: string; name: string; baseRate: string }[] }) {
+  const year = new Date().getUTCFullYear() + 1;
+  const [f, setF] = useState({ agentId: agents[0]?.id ?? '', rateType: 'COMMISSION', commissionPct: 10, validFrom: `${year}-01-01`, validTo: `${year}-12-31`, cutoffDays: 7 });
+  const [rates, setRates] = useState<Record<string, string>>({});
+  const { act, pending, note } = useAct();
+  const set = (k: string, v: string | number) => setF((x) => ({ ...x, [k]: v }));
+  const list = Object.entries(rates).filter(([, v]) => /^\d+$/.test(v)).map(([roomTypeId, rate]) => ({ roomTypeId, rate }));
+  return (
+    <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
+      <div className="font-medium">Hợp đồng mới</div>
+      <select className={input} value={f.agentId} onChange={(e) => set('agentId', e.target.value)}>{agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+      <div className="grid grid-cols-2 gap-2">
+        <select className={input} value={f.rateType} onChange={(e) => set('rateType', e.target.value)}><option value="COMMISSION">Có hoa hồng</option><option value="NET">Giá net</option></select>
+        {f.rateType === 'COMMISSION' && <label className="flex items-center gap-1 text-xs"><input type="number" min={0} max={50} step={0.5} className={input} value={f.commissionPct} onChange={(e) => set('commissionPct', +e.target.value || 0)} />%</label>}
+      </div>
+      <div className="grid grid-cols-2 gap-2 text-xs">
+        <label>Từ ngày<input type="date" className={input} value={f.validFrom} onChange={(e) => set('validFrom', e.target.value)} /></label>
+        <label>Đến ngày<input type="date" className={input} value={f.validTo} onChange={(e) => set('validTo', e.target.value)} /></label>
+      </div>
+      <label className="flex items-center gap-2 text-xs">Nhả allotment trước <input type="number" min={0} max={90} className={cn(input, 'w-16')} value={f.cutoffDays} onChange={(e) => set('cutoffDays', +e.target.value || 0)} /> ngày</label>
+      <div className="space-y-1 text-xs">
+        <div className="text-muted-foreground">Giá mỗi đêm (đã gồm phí, VAT); để trống = không bán hạng này</div>
+        {roomTypes.map((t) => (
+          <label key={t.id} className="flex items-center justify-between gap-2">{t.name} <span className="text-muted-foreground">({vnd(t.baseRate)})</span>
+            <input className={cn(input, 'w-32 text-right')} inputMode="numeric" value={rates[t.id] ?? ''} onChange={(e) => setRates((r) => ({ ...r, [t.id]: e.target.value.replace(/\D/g, '') }))} />
+          </label>
+        ))}
+      </div>
+      <button className={cn(primary, 'w-full')} disabled={pending || !f.agentId || list.length === 0} onClick={() => act(() => createContract(propertyId, { ...f, commissionPct: f.rateType === 'NET' ? 0 : f.commissionPct, rates: list }), () => 'Đã tạo hợp đồng')}>Tạo hợp đồng</button>
+      {note}
+    </div>
+  );
+}
+
+export function AllotmentForm({ contract, defaultFrom }: { contract: SalesContract; defaultFrom: string }) {
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ roomTypeId: contract.rates[0]?.roomTypeId ?? '', from: defaultFrom, to: addDays(defaultFrom, 29), rooms: 2 });
+  const { act, pending, note } = useAct();
+  if (!open) return <button className={ghost} onClick={() => setOpen(true)}>Đặt allotment</button>;
+  return (
+    <div className="flex w-full flex-wrap items-end gap-2 rounded-md bg-muted p-2 text-xs">
+      <label>Hạng<select className={input} value={f.roomTypeId} onChange={(e) => setF({ ...f, roomTypeId: e.target.value })}>{contract.rates.map((r) => <option key={r.roomTypeId} value={r.roomTypeId}>{r.roomType.name}</option>)}</select></label>
+      <label>Từ đêm<input type="date" className={input} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
+      <label>Đến đêm<input type="date" className={input} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
+      <label>Số phòng<input type="number" min={0} className={cn(input, 'w-20')} value={f.rooms} onChange={(e) => setF({ ...f, rooms: +e.target.value || 0 })} /></label>
+      <button className={primary} disabled={pending} onClick={() => act(() => setAllotment(contract.id, f), (d: { nights: number }) => `Đã đặt ${f.rooms} phòng cho ${d.nights} đêm`)}>Lưu</button>
+      <button className={ghost} onClick={() => setOpen(false)}>Đóng</button>
+      {note}
+    </div>
+  );
+}
+
+export function BookingForm({ contract, defaultFrom }: { contract: SalesContract; defaultFrom: string }) {
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ checkIn: defaultFrom, checkOut: addDays(defaultFrom, 2), fullName: '', phone: '', agentRef: '', adults: 2 });
+  const [rooms, setRooms] = useState<{ id: string; number: string; type: string }[] | null>(null);
+  const [sel, setSel] = useState<string[]>([]);
+  const { act, pending, note } = useAct();
+  if (!open) return <button className={ghost} onClick={() => setOpen(true)}>Đặt phòng theo hợp đồng</button>;
+  const types = contract.rates.map((r) => r.roomTypeId);
+  return (
+    <div className="w-full space-y-2 rounded-md bg-muted p-2 text-xs">
+      <div className="flex flex-wrap items-end gap-2">
+        <label>Đến<input type="date" className={input} value={f.checkIn} onChange={(e) => { setF({ ...f, checkIn: e.target.value }); setRooms(null); }} /></label>
+        <label>Đi<input type="date" className={input} value={f.checkOut} onChange={(e) => { setF({ ...f, checkOut: e.target.value }); setRooms(null); }} /></label>
+        <button className={ghost} disabled={pending} onClick={() => act(async () => {
+          const r = await freeRooms(contract.propertyId, f.checkIn, f.checkOut, types);
+          if (r.data) { setRooms(r.data); setSel([]); }
+          return r;
+        }, (d: unknown[]) => `${d.length} phòng trống`)}>Tìm phòng trống</button>
+      </div>
+      {rooms && (
+        <div className="flex flex-wrap gap-2">
+          {rooms.map((r) => (
+            <label key={r.id} className={cn('cursor-pointer rounded border px-2 py-1', sel.includes(r.id) ? 'border-brand bg-brand text-brand-fg' : 'border-border bg-white')}>
+              <input type="checkbox" className="hidden" checked={sel.includes(r.id)} onChange={() => setSel((s) => (s.includes(r.id) ? s.filter((x) => x !== r.id) : [...s, r.id]))} />{r.number} · {r.type}
+            </label>
+          ))}
+        </div>
+      )}
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="min-w-48 flex-1">Tên khách<input className={input} value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} /></label>
+        <label>Điện thoại<input className={input} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
+        <label>Mã voucher đối tác<input className={input} value={f.agentRef} onChange={(e) => setF({ ...f, agentRef: e.target.value })} /></label>
+        <label>Người lớn<input type="number" min={1} className={cn(input, 'w-16')} value={f.adults} onChange={(e) => setF({ ...f, adults: +e.target.value || 1 })} /></label>
+        <button className={primary} disabled={pending || !sel.length || f.fullName.length < 2} onClick={() => act(() => bookForContract(contract.id, { guest: { fullName: f.fullName, phone: f.phone || undefined }, checkIn: f.checkIn, checkOut: f.checkOut, roomIds: sel, adults: f.adults, agentRef: f.agentRef || undefined }), (d: { code: string; allotment: { covered: boolean } }) => `Đã đặt ${d.code}${d.allotment.covered ? ' (trong allotment)' : ' (ngoài allotment)'}`)}>Đặt phòng</button>
+        <button className={ghost} onClick={() => setOpen(false)}>Đóng</button>
+      </div>
+      {note}
+    </div>
+  );
+}
+
+const ST: Record<string, string> = { ACCRUED: 'Chờ chi', PAID: 'Đã chi', VOID: 'Huỷ' };
+export function CommissionTable({ propertyId, rows, canPay }: { propertyId: string; rows: CommissionRow[]; canPay: boolean }) {
+  const [sel, setSel] = useState<string[]>([]);
+  const [ref, setRef] = useState('');
+  const { act, pending, note } = useAct();
+  const due = rows.filter((r) => r.status === 'ACCRUED');
+  const total = due.reduce((a, r) => a + BigInt(r.amount), 0n);
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span>Chờ chi: <b>{vnd(total.toString())} ₫</b> ({due.length} đặt phòng)</span>
+        {canPay && <button className={ghost} disabled={pending} onClick={() => act(() => accrue(propertyId), (d: { accrued: number }) => `Ghi nhận thêm ${d.accrued} dòng`)}>Ghi nhận hoa hồng mới</button>}
+        <a className={ghost} href={`/sales/commissions.csv?property=${propertyId}`}>Xuất bảng kê (CSV)</a>
+        {canPay && sel.length > 0 && (
+          <>
+            <input className="rounded-md border border-border px-2 py-1.5" placeholder="Số chứng từ chi (UNC…)" value={ref} onChange={(e) => setRef(e.target.value)} />
+            <button className={primary} disabled={pending || ref.length < 3} onClick={() => act(() => payCommissions(propertyId, sel, ref), (d: { paid: number }) => { setSel([]); return `Đã chi ${d.paid} dòng`; })}>Đánh dấu đã chi ({sel.length})</button>
+          </>
+        )}
+      </div>
+      {note}
+      <p className="text-xs text-muted-foreground">Hoa hồng chỉ ghi nhận khi khách đã trả phòng và mọi folio đã đóng, tính trên doanh thu phòng trước phí phục vụ và VAT. Hợp đồng giá net không có hoa hồng.</p>
+      <table className="w-full text-sm">
+        <thead className="text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th className="w-6" /><th className="py-2">Đối tác</th><th>Đặt phòng</th><th>Khách</th><th>Lưu trú</th><th className="text-right">Doanh thu phòng</th><th className="text-right">%</th><th className="text-right">Hoa hồng</th><th className="px-2">Trạng thái</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id} className="border-b border-border">
+              <td>{canPay && r.status === 'ACCRUED' && <input type="checkbox" checked={sel.includes(r.id)} onChange={() => setSel((s) => (s.includes(r.id) ? s.filter((x) => x !== r.id) : [...s, r.id]))} />}</td>
+              <td className="py-2">{r.agent.name}</td>
+              <td className="font-mono text-xs">{r.reservation.code}{r.reservation.agentRef && <div className="text-muted-foreground">{r.reservation.agentRef}</div>}</td>
+              <td>{r.reservation.guest.fullName}</td>
+              <td className="text-xs">{r.reservation.checkIn.slice(0, 10).split('-').reverse().join('/')} → {r.reservation.checkOut.slice(0, 10).split('-').reverse().join('/')}</td>
+              <td className="text-right tabular-nums">{vnd(r.base)}</td>
+              <td className="text-right">{r.bp / 100}</td>
+              <td className="text-right font-medium tabular-nums">{vnd(r.amount)}</td>
+              <td className="px-2 text-xs">{ST[r.status]}{r.paidRef && ` · ${r.paidRef}`}</td>
+            </tr>
+          ))}
+          {rows.length === 0 && <tr><td colSpan={9} className="py-4 text-muted-foreground">Chưa có hoa hồng.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+  );
+}

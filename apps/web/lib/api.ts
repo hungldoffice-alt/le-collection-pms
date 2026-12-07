@@ -224,3 +224,48 @@ export interface PrivacyGuest {
   stays: { code: string; propertyId: string; checkIn: string; checkOut: string; status: string }[];
   active: boolean;
 }
+
+export interface SalesAgent {
+  id: string;
+  code: string;
+  name: string;
+  kind: 'TA' | 'TO' | 'OTA' | 'CORPORATE';
+  taxCode: string | null;
+  contactName: string | null;
+  email: string | null;
+  phone: string | null;
+  paymentTermDays: number;
+  isActive: boolean;
+  _count: { contracts: number; reservations: number };
+}
+export interface SalesContract {
+  id: string;
+  code: string;
+  propertyId: string;
+  rateType: 'NET' | 'COMMISSION';
+  commissionBp: number;
+  validFrom: string;
+  validTo: string;
+  cutoffDays: number;
+  isActive: boolean;
+  note: string | null;
+  agent: { id: string; code: string; name: string; kind: string };
+  rates: { roomTypeId: string; rate: string; roomType: { code: string; name: string; baseRate: string } }[];
+  _count: { reservations: number };
+}
+export interface AllotmentBoard {
+  nights: string[];
+  contracts: { id: string; code: string; agent: { name: string } }[];
+  types: { roomTypeId: string; code: string; name: string; nights: { night: string; free: number; held: number; publicSellable: number; allotted: number; picked: number }[] }[];
+}
+export interface CommissionRow {
+  id: string;
+  base: string;
+  bp: number;
+  amount: string;
+  status: 'ACCRUED' | 'PAID' | 'VOID';
+  paidRef: string | null;
+  accruedAt: string;
+  agent: { code: string; name: string };
+  reservation: { code: string; agentRef: string | null; checkIn: string; checkOut: string; guest: { fullName: string } };
+}

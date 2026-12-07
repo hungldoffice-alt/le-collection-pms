@@ -42,14 +42,16 @@ model Property {
 }
 
 model RoomType {
-  id         String   @id @default(uuid()) @db.Uuid
-  propertyId String   @map("property_id")
-  code       String
-  name       String
-  maxAdults  Int      @default(2) @map("max_adults")
-  baseRate   BigInt   @map("base_rate") // giá đã gồm phí phục vụ và VAT, VND
-  property   Property @relation(fields: [propertyId], references: [id])
-  rooms      Room[]
+  id            String         @id @default(uuid()) @db.Uuid
+  propertyId    String         @map("property_id")
+  code          String
+  name          String
+  maxAdults     Int            @default(2) @map("max_adults")
+  baseRate      BigInt         @map("base_rate") // giá đã gồm phí phục vụ và VAT, VND
+  property      Property       @relation(fields: [propertyId], references: [id])
+  rooms         Room[]
+  contractRates ContractRate[]
+  allotments    Allotment[]
 
   @@unique([propertyId, code])
   @@map("room_types")
@@ -177,6 +179,9 @@ model Reservation {
   children        Int               @default(0)
   note            String?
   holdExpiresAt   DateTime?         @map("hold_expires_at") // giữ phòng online (TENTATIVE): quá hạn thì tự nhả
+  agentId         String?           @map("agent_id") @db.Uuid // đặt qua đại lý / công ty
+  contractId      String?           @map("contract_id") @db.Uuid
+  agentRef        String?           @map("agent_ref") // mã voucher / booking của đại lý
   createdAt       DateTime          @default(now()) @map("created_at")
   createdBy       String?           @map("created_by")
   property        Property          @relation(fields: [propertyId], references: [id])
@@ -186,8 +191,12 @@ model Reservation {
   spaAppointments SpaAppointment[]
   fnbChecks       FnbCheck[]
   occupants       StayOccupant[]
+  agent           SalesAgent?       @relation(fields: [agentId], references: [id])
+  contract        SalesContract?    @relation(fields: [contractId], references: [id])
+  commission      Commission?
 
   @@index([propertyId, checkIn])
+  @@index([contractId])
   @@index([status, holdExpiresAt])
   @@map("reservations")
 }
@@ -424,6 +433,7 @@ enum Role {
   HOUSEKEEPING // buồng phòng
   SPA // lễ tân spa, kỹ thuật viên
   FNB // phục vụ, thu ngân nhà hàng, bar
+  SALES // kinh doanh: đại lý, hợp đồng, allotment
 }
 
 model User {
@@ -831,4 +841,117 @@ model StayOccupant {
   @@index([reservationId])
   @@index([idNumber])
   @@map("stay_occupants")
+}
+
+// ---------------------------------------------------------------- LC-SALES B2B
+
+enum AgentKind {
+  TA // đại lý lữ hành bán lẻ
+  TO // công ty lữ hành gửi khách đoàn, giá net
+  OTA
+  CORPORATE // khách hàng doanh nghiệp
+}
+
+enum ContractRateType {
+  NET // đại lý trả giá net, không hoa hồng
+  COMMISSION // khách trả giá hợp đồng, khách sạn trả hoa hồng cho đại lý
+}
+
+enum CommissionStatus {
+  ACCRUED
+  PAID
+  VOID
+}
+
+/// Đối tác bán phòng dùng chung cho cả chuỗi.
+model SalesAgent {
+  id              String          @id @default(uuid()) @db.Uuid
+  code            String          @unique
+  name            String
+  kind            AgentKind
+  taxCode         String?         @map("tax_code")
+  contactName     String?         @map("contact_name")
+  email           String?
+  phone           String?
+  address         String?
+  paymentTermDays Int             @default(0) @map("payment_term_days")
+  isActive        Boolean         @default(true) @map("is_active")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  contracts       SalesContract[]
+  reservations    Reservation[]
+  commissions     Commission[]
+
+  @@map("sales_agents")
+}
+
+/// Hợp đồng giá của một đối tác tại một cơ sở: giá theo hạng phòng, allotment và hạn nhả phòng (cut-off).
+model SalesContract {
+  id           String           @id @default(uuid()) @db.Uuid
+  code         String           @unique
+  agentId      String           @map("agent_id") @db.Uuid
+  propertyId   String           @map("property_id")
+  rateType     ContractRateType @map("rate_type")
+  commissionBp Int              @default(0) @map("commission_bp")
+  validFrom    DateTime         @map("valid_from") @db.Date
+  validTo      DateTime         @map("valid_to") @db.Date // ngày lưu trú cuối được áp dụng (tính theo đêm)
+  cutoffDays   Int              @default(7) @map("cutoff_days") // allotment chưa bán tự nhả khi còn ít hơn số ngày này
+  isActive     Boolean          @default(true) @map("is_active")
+  note         String?
+  createdAt    DateTime         @default(now()) @map("created_at")
+  createdBy    String?          @map("created_by")
+  agent        SalesAgent       @relation(fields: [agentId], references: [id])
+  rates        ContractRate[]
+  allotments   Allotment[]
+  reservations Reservation[]
+
+  @@index([propertyId])
+  @@map("sales_contracts")
+}
+
+model ContractRate {
+  id         String        @id @default(uuid()) @db.Uuid
+  contractId String        @map("contract_id") @db.Uuid
+  roomTypeId String        @map("room_type_id") @db.Uuid
+  rate       BigInt // giá mỗi đêm, đã gồm phí phục vụ và VAT
+  contract   SalesContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  roomType   RoomType      @relation(fields: [roomTypeId], references: [id])
+
+  @@unique([contractId, roomTypeId])
+  @@map("contract_rates")
+}
+
+/// Số phòng giữ cho đối tác theo hạng phòng và đêm. Phần chưa bán tự nhả khi ngày kinh doanh qua hạn cut-off.
+model Allotment {
+  id         String        @id @default(uuid()) @db.Uuid
+  contractId String        @map("contract_id") @db.Uuid
+  roomTypeId String        @map("room_type_id") @db.Uuid
+  night      DateTime      @db.Date
+  rooms      Int
+  contract   SalesContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  roomType   RoomType      @relation(fields: [roomTypeId], references: [id])
+
+  @@unique([contractId, roomTypeId, night])
+  @@index([roomTypeId, night])
+  @@map("allotments")
+}
+
+/// Hoa hồng đại lý: ghi nhận khi khách đã trả phòng và folio đã quyết toán; một đặt phòng một dòng.
+model Commission {
+  id            String           @id @default(uuid()) @db.Uuid
+  reservationId String           @unique @map("reservation_id") @db.Uuid
+  agentId       String           @map("agent_id") @db.Uuid
+  propertyId    String           @map("property_id")
+  base          BigInt // doanh thu phòng trước phí phục vụ và VAT (net)
+  bp            Int
+  amount        BigInt
+  status        CommissionStatus @default(ACCRUED)
+  accruedAt     DateTime         @default(now()) @map("accrued_at")
+  paidAt        DateTime?        @map("paid_at")
+  paidRef       String?          @map("paid_ref")
+  paidBy        String?          @map("paid_by")
+  reservation   Reservation      @relation(fields: [reservationId], references: [id])
+  agent         SalesAgent       @relation(fields: [agentId], references: [id])
+
+  @@index([propertyId, status])
+  @@map("commissions")
 }

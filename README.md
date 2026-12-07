@@ -200,6 +200,32 @@ Màn hình `/sc` (quản lý, kế toán): tab Chia quỹ phí phục vụ và t
 | PATCH | `/api/sc-periods/:id/entries` | `{ entries: [{ employeeId, workDays, kpiPct, note? }] }` |
 | POST | `/api/sc-periods/:id/recompute` · `/approve` | Cập nhật quỹ, duyệt và khoá |
 
+## Kinh doanh B2B (LC-SALES)
+
+Màn hình `/sales`, vai trò mới `SALES`.
+
+- **Đối tác** (`/sales/agents`): đại lý lữ hành (TA), công ty lữ hành giá net (TO), OTA, doanh nghiệp, dùng chung cả chuỗi. Có mã số thuế, người liên hệ, hạn thanh toán.
+- **Hợp đồng** (`/properties/:id/contracts`): mỗi hợp đồng thuộc một cơ sở và có:
+  - thời hạn hiệu lực;
+  - giá theo hạng phòng (đã gồm phí phục vụ và VAT);
+  - loại giá: `NET` (không có hoa hồng) hoặc `COMMISSION` (có % hoa hồng);
+  - số ngày cut-off để nhả allotment.
+- **Allotment** (`PUT /contracts/:id/allotments`): số phòng giữ cho đối tác theo hạng phòng và theo đêm.
+  - Tổng allotment của các hợp đồng không được vượt số phòng thật của hạng.
+  - Không giảm được xuống dưới số phòng đối tác đã bán.
+  - Phần chưa bán tự nhả khi ngày kinh doanh cộng số ngày cut-off vượt qua đêm đó. Mốc này tính từ ngày kinh doanh nên không cần tác vụ chạy nền.
+  - Kênh bán online (`/booking`) không bán phần đang giữ cho đối tác.
+- **Đặt phòng theo hợp đồng** (`POST /contracts/:id/reservations`):
+  - Lấy giá hợp đồng, ghi đối tác và mã voucher vào đặt phòng.
+  - Không được lấn vào allotment đang giữ cho đối tác khác.
+  - Báo đặt phòng nằm trong hay ngoài allotment.
+- **Bảng allotment** (`/properties/:id/allotment-board`): theo hạng phòng và đêm, gồm phòng trống, phòng đang giữ, phòng đã bán trên tổng allotment, và phòng còn bán công khai.
+- **Hoa hồng**:
+  - `POST /properties/:id/commissions/accrue` ghi nhận hoa hồng cho các đặt phòng đã trả phòng mà mọi folio đã đóng. Cơ sở tính là doanh thu phòng net (bộ phận ROOM). Chạy lại nhiều lần không ghi trùng.
+  - Kế toán đánh dấu đã chi kèm số chứng từ.
+  - Có xuất bảng kê CSV.
+  - Quản lý huỷ được dòng hoa hồng chưa chi.
+
 ## Khai báo lưu trú và dữ liệu cá nhân khách
 
 Màn hình `/residence` (lễ tân, quản lý) và `/privacy` (quản lý).
@@ -238,7 +264,9 @@ Màn hình `/residence` (lễ tân, quản lý) và `/privacy` (quản lý).
 - [x] Spa: lịch hẹn theo kỹ thuật viên/phòng trị liệu, chống trùng lịch trong CSDL, ghi vào phòng hoặc thu tại spa
 - [x] F&B: gọi món theo bàn (máy tính bảng), báo bếp, huỷ món có kiểm soát, giảm giá, ghi vào phòng hoặc thu tại quầy
 - [x] Chia quỹ phí phục vụ 5% theo tháng, hồ sơ nhân viên (tối thiểu)
-- [ ] LC-SALES B2B: hợp đồng TA/TO, allotment tự nhả, MICE/BEO, hoa hồng
+- [x] LC-SALES B2B: đối tác, hợp đồng TA/TO, allotment tự nhả, đặt phòng theo hợp đồng, hoa hồng
+- [ ] Sổ kế toán pháp lý trong PMS (TT99): sổ cái, sổ quỹ, công nợ, khoá sổ, báo cáo tài chính, tờ khai VAT
+- [ ] MICE/BEO: sự kiện, hội nghị, phiếu BEO
 - [x] Khai báo lưu trú (file khách Việt Nam + NA17), quyền của khách và ẩn danh dữ liệu cá nhân
 - [ ] MCP server cho OpenClaw
 - [ ] Giai đoạn 2: QR Concierge trong phòng, Zalo ZNS

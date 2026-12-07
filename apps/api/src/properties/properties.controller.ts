@@ -7,13 +7,13 @@ export class PropertiesController {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Mọi tài khoản đã đăng nhập */
-  @Allow(['MANAGER', 'FRONT_OFFICE', 'ACCOUNTANT', 'HOUSEKEEPING'], 'any')
+  @Allow(['MANAGER', 'FRONT_OFFICE', 'ACCOUNTANT', 'HOUSEKEEPING', 'SALES'], 'any')
   @Get()
   list() {
     return this.prisma.property.findMany({ orderBy: { id: 'asc' } });
   }
 
-  @Allow(['MANAGER', 'FRONT_OFFICE', 'ACCOUNTANT', 'HOUSEKEEPING'], 'param:propertyId')
+  @Allow(['MANAGER', 'FRONT_OFFICE', 'ACCOUNTANT', 'HOUSEKEEPING', 'SALES'], 'param:propertyId')
   @Get(':propertyId')
   async get(@Param('propertyId') id: string) {
     const p = await this.prisma.property.findUnique({ where: { id }, include: { roomTypes: true, rooms: { orderBy: { number: 'asc' } } } });
