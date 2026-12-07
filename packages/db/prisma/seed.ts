@@ -76,7 +76,7 @@ async function main() {
     }
   }
   /* Le Harmony Spa: menu chính thức (12/2026). Mỗi dịch vụ × thời lượng là một dòng giá, mã <code>_<phút>.
-     Giá niêm yết, coi là đã gồm phí phục vụ 5% và VAT. resourceKind: FOOT ghế massage chân, HAIR giường gội, ROOM phòng trị liệu. */
+     Giá niêm yết đã gồm phí phục vụ 5% và VAT (anh HungLD xác nhận 08/12/2026). resourceKind: FOOT ghế massage chân, HAIR giường gội, ROOM phòng trị liệu. */
   const SPA = 'LE_HARMONY';
   const MENU: [string, string, string, string, [number, number][]][] = [
     ['F1', 'FOOT', 'FOOT', 'Herbal Foot Soak & Foot Treatment', [[60, 450], [90, 580]]],
