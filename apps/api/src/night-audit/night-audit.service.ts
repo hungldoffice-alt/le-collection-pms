@@ -114,7 +114,7 @@ export class NightAuditService {
 
     // ---- Bước 4: thống kê và bút toán tổng hợp
     const lines = await tx.folioLine.findMany({ where: { nightAuditId: na.id }, select: { usaliDept: true, revenueAccount: true, net: true, serviceCharge: true, vat: true, gross: true, sourceKey: true } });
-    const payments = await tx.payment.findMany({ where: { nightAuditId: na.id }, select: { method: true, amount: true } });
+    const payments = await tx.payment.findMany({ where: { nightAuditId: na.id }, select: { method: true, amount: true, agentId: true } });
 
     const roomsAvailable = BigInt(await tx.room.count({ where: { propertyId, isActive: true, kind: { not: RoomKind.WHOLE_VILLA } } }));
     // Phòng có khách đêm nay: đêm OCCUPIED/VIRTUAL_BLOCK của đặt phòng đang ở, không đếm phòng cha nguyên căn (đã đếm qua phòng con).
@@ -159,9 +159,9 @@ export class NightAuditService {
       await tx.journalLine.createMany({
         data: journal.map((j, i) => ({ nightAuditId: na.id, propertyId, businessDate: bd, voucherNo, lineNo: i + 1, description: j.description, debitAccount: j.debitAccount, creditAccount: j.creditAccount, amount: j.amount, usaliDept: j.usaliDept })),
       });
-      // Ghi sổ cái pháp lý (TT99) trong cùng transaction: kỳ đã khoá thì Night Audit không chạy được
-      await postNightAuditTx(this.ledger, tx, { id: na.id, propertyId, businessDate: bdIso, actor }, journal);
     }
+    // Ghi sổ cái pháp lý (TT99) trong cùng transaction: kỳ đã khoá thì Night Audit không chạy được
+    await postNightAuditTx(this.ledger, tx, { id: na.id, propertyId, businessDate: bdIso, actor }, journal, payments);
 
     // ---- Bước 5: chuyển ngày kinh doanh
     const next = addDays(bdIso, 1);

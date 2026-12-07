@@ -65,19 +65,27 @@ export class FolioService {
   }
 
   /** Thu tiền (số dương) hoặc hoàn tiền (số âm) vào folio, ghi theo ngày kinh doanh hiện tại. */
-  async pay(folioId: string, input: { method: PaymentMethod; amount: string; reference?: string }, actor?: string) {
+  async pay(folioId: string, input: { method: PaymentMethod; amount: string; reference?: string; agentId?: string }, actor?: string) {
     const amount = BigInt(input.amount);
     if (amount === 0n) throw new BadRequestException('Số tiền phải khác 0');
-    return this.prisma.$transaction((tx) => this.payTx(tx, { folioId, method: input.method, amount, reference: input.reference, actor }));
+    return this.prisma.$transaction((tx) => this.payTx(tx, { folioId, method: input.method, amount, reference: input.reference, agentId: input.agentId, actor }));
   }
 
   /** Ghi thanh toán trong transaction có sẵn: tự khoá chia sẻ cơ sở, chặn folio đã đóng. */
-  async payTx(tx: Tx, a: { folioId: string; method: PaymentMethod; amount: bigint; reference?: string; actor?: string }) {
-    const folio = await tx.folio.findUnique({ where: { id: a.folioId } });
+  async payTx(tx: Tx, a: { folioId: string; method: PaymentMethod; amount: bigint; reference?: string; agentId?: string; actor?: string }) {
+    const folio = await tx.folio.findUnique({ where: { id: a.folioId }, include: { reservation: { select: { agentId: true } } } });
     if (!folio) throw new NotFoundException('Không có folio');
     const property = await lockPropertyShared(tx, folio.propertyId);
     if (folio.status === FolioStatus.CLOSED) throw new ConflictException('Folio đã đóng');
-    const p = await tx.payment.create({ data: { folioId: a.folioId, propertyId: property.id, businessDate: property.businessDate, method: a.method, amount: a.amount, reference: a.reference, createdBy: a.actor } });
+    // Chuyển công nợ (city ledger): số tiền chuyển từ công nợ khách sang công nợ đối tác (TK 131 chi tiết theo đối tác)
+    let agentId: string | null = null;
+    if (a.method === PaymentMethod.CITY_LEDGER) {
+      agentId = a.agentId ?? folio.reservation?.agentId ?? null;
+      if (!agentId) throw new BadRequestException('Chuyển công nợ cần chọn đối tác');
+      const agent = await tx.salesAgent.findUnique({ where: { id: agentId } });
+      if (!agent?.isActive) throw new BadRequestException('Đối tác không tồn tại hoặc đã ngừng');
+    } else if (a.agentId) throw new BadRequestException('Chỉ chọn đối tác khi chuyển công nợ');
+    const p = await tx.payment.create({ data: { folioId: a.folioId, propertyId: property.id, businessDate: property.businessDate, method: a.method, amount: a.amount, reference: a.reference, agentId, createdBy: a.actor } });
     await this.audit.log(tx, { actor: a.actor, propertyId: property.id, action: a.amount > 0n ? 'folio.payment' : 'folio.refund', entity: 'payment', entityId: p.id, after: p, sensitive: a.amount < 0n });
     return p;
   }

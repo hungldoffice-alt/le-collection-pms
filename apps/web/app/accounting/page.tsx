@@ -3,8 +3,9 @@ import { vnd, type GlEntryRow, type LedgerAccountRow, type LedgerBook, type Me, 
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { AccountForm, EntryForm, PeriodActions, ReverseButton } from './accounting-client';
+import { Partners, Purchases } from './payables';
 
-const TABS = [['journal', 'Nhật ký chung'], ['ledger', 'Sổ cái / sổ quỹ'], ['tb', 'Cân đối phát sinh'], ['periods', 'Khoá sổ'], ['accounts', 'Hệ thống tài khoản']] as const;
+const TABS = [['journal', 'Nhật ký chung'], ['ledger', 'Sổ cái / sổ quỹ'], ['partners', 'Công nợ'], ['purchases', 'Mua vào'], ['tb', 'Cân đối phát sinh'], ['periods', 'Khoá sổ'], ['accounts', 'Hệ thống tài khoản']] as const;
 const TYPE_VI: Record<string, string> = { PT: 'Phiếu thu', PC: 'Phiếu chi', BC: 'Báo có', BN: 'Báo nợ', NA: 'Night Audit', KC: 'Kết chuyển', TH: 'Tổng hợp' };
 const dmy = (s: string) => s.slice(0, 10).split('-').reverse().join('/');
 const n = (s: string) => (s === '0' ? '' : vnd(s));
@@ -12,7 +13,7 @@ const thisMonth = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(
 const monthEnd = (m: string) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10);
 
 /** Sổ kế toán pháp lý theo Thông tư 99/2025 (hình thức Nhật ký chung). */
-export default async function AccountingPage({ searchParams }: { searchParams: { tab?: string; from?: string; to?: string; account?: string; property?: string } }) {
+export default async function AccountingPage({ searchParams }: { searchParams: { tab?: string; from?: string; to?: string; account?: string; property?: string; view?: string; partnerType?: string; partnerId?: string } }) {
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const book = (r: { role: string }) => ['ADMIN', 'ACCOUNTANT', 'MANAGER'].includes(r.role);
   const chainWide = me.roles.some((r) => r.propertyId === null && book(r));
@@ -56,6 +57,8 @@ export default async function AccountingPage({ searchParams }: { searchParams: {
       </div>
       {tab === 'journal' && <Journal qs={apiQs()} csv={`/accounting/export/journal?${apiQs()}`} props={scopeProps} chainWide={chainWide} defaultProperty={pid} />}
       {tab === 'ledger' && <Ledger qs={apiQs({ account: searchParams.account ?? '111' })} account={searchParams.account ?? '111'} link={(a) => `/accounting?${q({ account: a })}`} csv={`/accounting/export/ledger?${apiQs({ account: searchParams.account ?? '111' })}`} />}
+      {tab === 'partners' && <Partners from={from} to={to} pid={pid} account={['131', '331', '334', '3388', '1388', '141'].includes(searchParams.account ?? '') ? (searchParams.account as string) : '131'} view={searchParams.view ?? 'summary'} partnerType={searchParams.partnerType} partnerId={searchParams.partnerId} link={(x) => `/accounting?${new URLSearchParams({ tab: 'partners', from, to, ...(pid ? { property: pid } : {}), ...x })}`} props={scopeProps} chainWide={chainWide} />}
+      {tab === 'purchases' && <Purchases from={from} to={to} pid={pid} props={scopeProps} chainWide={chainWide} />}
       {tab === 'tb' && <Tb qs={apiQs()} csv={`/accounting/export/trial-balance?${apiQs()}`} ledgerLink={(a) => `/accounting?${q({ tab: 'ledger', account: a })}`} />}
       {tab === 'periods' && <Periods canClose={chainWide} isAdmin={isAdmin} />}
       {tab === 'accounts' && <Accounts canEdit={chainWide} />}

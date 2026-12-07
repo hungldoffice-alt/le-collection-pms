@@ -5,7 +5,7 @@ import { AuthUser, can } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAccountDto, ManualEntryDto } from './dto';
-import { LedgerService } from './ledger.service';
+import { LedgerService, type PostLine } from './ledger.service';
 
 export const BOOK_ROLES = [Role.ACCOUNTANT, Role.MANAGER];
 const monthEnd = (month: string) => {
@@ -281,12 +281,23 @@ export class AccountingService {
 }
 
 /** Bút toán tổng hợp Night Audit → sổ cái: mỗi cặp Nợ/Có thành hai dòng. */
-export function postNightAuditTx(
+export async function postNightAuditTx(
   ledger: LedgerService,
   tx: Prisma.TransactionClient,
   na: { id: string; propertyId: string; businessDate: string; actor?: string },
   pairs: { description: string; debitAccount: string; creditAccount: string; amount: bigint; usaliDept: string | null }[],
+  payments: { method: string; amount: bigint; agentId: string | null }[] = [],
 ) {
+  // City ledger: chuyển phải thu từ khách (131 chung) sang 131 chi tiết theo đối tác
+  const cl = new Map<string, bigint>();
+  for (const p of payments) if (p.method === 'CITY_LEDGER' && p.agentId) cl.set(p.agentId, (cl.get(p.agentId) ?? 0n) + p.amount);
+  const clLines = [...cl].filter(([, a]) => a !== 0n).flatMap(([agentId, a]): PostLine[] => {
+    const d = 'Chuyển công nợ khách sang đối tác';
+    return a > 0n
+      ? [{ account: '131', debit: a, description: d, partnerType: 'AGENT', partnerId: agentId }, { account: '131', credit: a, description: d }]
+      : [{ account: '131', credit: -a, description: d, partnerType: 'AGENT', partnerId: agentId }, { account: '131', debit: -a, description: d }];
+  });
+  if (!pairs.length && !clLines.length) return null;
   return ledger.postTx(tx, {
     voucherType: 'NA',
     postingDate: na.businessDate,
@@ -298,6 +309,6 @@ export function postNightAuditTx(
     lines: pairs.flatMap((p) => [
       { account: p.debitAccount, debit: p.amount, description: p.description, usaliDept: p.usaliDept },
       { account: p.creditAccount, credit: p.amount, description: p.description, usaliDept: p.usaliDept },
-    ]),
+    ] as PostLine[]).concat(clLines),
   });
 }

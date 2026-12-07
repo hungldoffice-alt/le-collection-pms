@@ -20,3 +20,8 @@ export const reverseEntry = (id: string, postingDate: string, reason: string) =>
 export const closePeriod = (month: string) => run(() => send(`/accounting/periods/${month}/close`, 'POST'));
 export const reopenPeriod = (month: string, reason: string) => run(() => send(`/accounting/periods/${month}/reopen`, 'POST', { reason }));
 export const createAccount = (body: Record<string, unknown>) => run(() => send('/accounting/accounts', 'POST', body));
+export const createSupplier = (body: Record<string, unknown>) => run(() => send<{ code: string }>('/accounting/suppliers', 'POST', body));
+export const updateSupplier = (id: string, body: Record<string, unknown>) => run(() => send(`/accounting/suppliers/${id}`, 'PATCH', body));
+export const createPurchaseInvoice = (body: Record<string, unknown>) => run(() => send<{ total: string }>('/accounting/purchase-invoices', 'POST', body));
+export const cancelPurchaseInvoice = (id: string, postingDate: string, reason: string) => run(() => send(`/accounting/purchase-invoices/${id}/cancel`, 'POST', { postingDate, reason }));
+export const settle = (body: Record<string, unknown>) => run(() => send<{ voucherNo: string }>('/accounting/settlements', 'POST', body));

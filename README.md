@@ -254,7 +254,17 @@ Màn hình `/accounting` (kế toán, quản lý): Sổ nhật ký chung, Sổ c
 - **Tự động ghi sổ**: Night Audit ghi chứng từ NA trong cùng giao dịch; duyệt quỹ SC ghi Nợ 3388 / Có 334; hoa hồng đối tác ghi Nợ 6417 / Có 331 khi phát sinh và chứng từ BN khi chi. Mỗi nguồn chỉ ghi một lần (`source_ref`). `POST /accounting/backfill-night-audits` (ADMIN) ghi bù các Night Audit cũ.
 - **Khoá sổ tháng**: `POST /accounting/periods/:yyyy-mm/close` kết chuyển doanh thu, chi phí sang 911 theo từng cơ sở rồi 911 sang 4212. Chỉ khoá khi mọi cơ sở đã qua Night Audit hết tháng và các tháng trước đã khoá. ADMIN mở lại được, bút toán kết chuyển bị đảo.
 - **Báo cáo**: `GET /accounting/journal`, `/ledger?account=`, `/trial-balance?from&to`, đều có bản `.csv` mở bằng Excel.
-- Phần 2: công nợ phải thu/phải trả theo đối tượng, báo cáo tài chính B01/B02, tờ khai thuế GTGT 01/GTGT.
+
+### Công nợ, nhà cung cấp, hoá đơn đầu vào
+
+Tab **Công nợ** và **Mua vào** trong `/accounting`.
+
+- **Chuyển công nợ (city ledger)**: thu folio bằng `CITY_LEDGER` phải có đối tác (mặc định đối tác của đặt phòng, hoặc `agentId`). Night Audit ghi Nợ 131 chi tiết theo đối tác / Có 131 khách lẻ.
+- **Nhà cung cấp**: `GET/POST /accounting/suppliers`, `PATCH /accounting/suppliers/:id` (mã số thuế, hạn thanh toán, tài khoản ngân hàng).
+- **Hoá đơn đầu vào**: `POST /accounting/purchase-invoices` ghi Nợ TK chi phí/vật tư (152, 153, 156, 242, 627, 632, 641, 642…) + Nợ 1331, Có 331 theo nhà cung cấp. Thuế tự tính theo thuế suất 0/5/8/10% hoặc không chịu thuế; được nhập tiền thuế in trên hoá đơn nếu lệch làm tròn tối đa 1.000 đ. Một hoá đơn (NCC, ký hiệu, số) chỉ nhập một lần. Huỷ = bút toán đảo. Bảng kê `purchase-invoices.csv`.
+- **Thu/trả công nợ**: `POST /accounting/settlements` lập phiếu thu/báo có (Nợ 111/112, Có 131 đối tác) hoặc phiếu chi/báo nợ (Nợ 331 NCC, Có 111/112).
+- **Báo cáo**: tổng hợp công nợ theo đối tượng `GET /accounting/partners?account=131|331|334|3388|1388|141`, sổ chi tiết công nợ `GET /accounting/partner-ledger`, tuổi nợ `GET /accounting/aging?account=131|331&asOf=` (khoản thu/trả trừ vào khoản nợ cũ nhất trước, quá hạn tính từ ngày chứng từ + hạn thanh toán). Có bản CSV.
+- Còn lại: báo cáo tài chính B01/B02, tờ khai thuế GTGT 01/GTGT.
 
 ## Quy tắc lập trình bắt buộc
 
@@ -279,7 +289,8 @@ Màn hình `/accounting` (kế toán, quản lý): Sổ nhật ký chung, Sổ c
 - [x] Chia quỹ phí phục vụ 5% theo tháng, hồ sơ nhân viên (tối thiểu)
 - [x] LC-SALES B2B: đối tác, hợp đồng TA/TO, allotment tự nhả, đặt phòng theo hợp đồng, hoa hồng
 - [x] Sổ kế toán TT99 phần 1: sổ nhật ký chung, sổ cái, sổ quỹ, cân đối phát sinh, khoá sổ kết chuyển
-- [ ] Sổ kế toán TT99 phần 2: công nợ, báo cáo tài chính, tờ khai VAT
+- [x] Công nợ theo đối tượng, city ledger, nhà cung cấp, hoá đơn đầu vào, tuổi nợ
+- [ ] Báo cáo tài chính B01/B02, tờ khai VAT 01/GTGT
 - [ ] MICE/BEO: sự kiện, hội nghị, phiếu BEO
 - [x] Khai báo lưu trú (file khách Việt Nam + NA17), quyền của khách và ẩn danh dữ liệu cá nhân
 - [ ] MCP server cho OpenClaw
