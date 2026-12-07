@@ -269,3 +269,10 @@ export interface CommissionRow {
   agent: { code: string; name: string };
   reservation: { code: string; agentRef: string | null; checkIn: string; checkOut: string; guest: { fullName: string } };
 }
+
+export interface LedgerAccountRow { code: string; name: string; parentCode: string | null; kind: string; normalSide: 'DEBIT' | 'CREDIT'; isPostable: boolean; isCustom: boolean; isActive: boolean }
+export interface GlLineRow { id: string; lineNo: number; accountCode: string; debit: string; credit: string; description: string | null; propertyId: string | null; account: { name: string } }
+export interface GlEntryRow { id: string; voucherNo: string; voucherType: string; postingDate: string; docDate: string; propertyId: string | null; description: string; counterparty: string | null; source: string; createdBy: string | null; lines: GlLineRow[]; reversedBy: { voucherNo: string } | null; reversalOfId: string | null }
+export interface TrialBalance { from: string; to: string; lines: { code: string; name: string; level: number; opening: { debit: string; credit: string }; period: { debit: string; credit: string }; closing: { debit: string; credit: string } }[]; totals: { opening: { debit: string; credit: string }; period: { debit: string; credit: string }; closing: { debit: string; credit: string } } }
+export interface LedgerBook { account: { code: string; name: string; normalSide: string }; opening: string; closing: string; totals: { debit: string; credit: string }; rows: { date: string; voucherNo: string; entryId: string; description: string; account: string; contra: string[]; debit: string; credit: string; balance: string }[] }
+export interface PeriodRow { month: string; status: 'OPEN' | 'CLOSED'; closedAt: string | null; closedBy: string | null; entries: number }

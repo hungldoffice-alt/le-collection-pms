@@ -6,6 +6,8 @@ import { lockPropertyExclusive } from '../common/property-lock';
 import { FolioService } from '../folio/folio.service';
 import { PrismaService, Tx, isUniqueViolation } from '../prisma/prisma.service';
 import { InventoryService } from '../reservations/inventory.service';
+import { postNightAuditTx } from '../accounting/accounting.service';
+import { LedgerService } from '../accounting/ledger.service';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD', LE_HARMONY: 'HMN' };
 const pct = (num: bigint, den: bigint) => (den === 0n ? 0 : Number((num * 10000n) / den) / 100);
@@ -33,6 +35,7 @@ export class NightAuditService {
     private readonly folio: FolioService,
     private readonly inventory: InventoryService,
     private readonly audit: AuditService,
+    private readonly ledger: LedgerService,
   ) {}
 
   private async issues(tx: Tx | PrismaService, propertyId: string, bd: Date): Promise<AuditIssues> {
@@ -156,6 +159,8 @@ export class NightAuditService {
       await tx.journalLine.createMany({
         data: journal.map((j, i) => ({ nightAuditId: na.id, propertyId, businessDate: bd, voucherNo, lineNo: i + 1, description: j.description, debitAccount: j.debitAccount, creditAccount: j.creditAccount, amount: j.amount, usaliDept: j.usaliDept })),
       });
+      // Ghi sổ cái pháp lý (TT99) trong cùng transaction: kỳ đã khoá thì Night Audit không chạy được
+      await postNightAuditTx(this.ledger, tx, { id: na.id, propertyId, businessDate: bdIso, actor }, journal);
     }
 
     // ---- Bước 5: chuyển ngày kinh doanh

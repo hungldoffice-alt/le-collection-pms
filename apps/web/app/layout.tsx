@@ -23,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/fnb">Nhà hàng</Link>
             <Link href="/sc">Quỹ SC</Link>
             <Link href="/sales">Kinh doanh</Link>
+            <Link href="/accounting">Kế toán</Link>
             <Link href="/residence">Lưu trú</Link>
             <Link href="/privacy">Dữ liệu khách</Link>
           </nav>
