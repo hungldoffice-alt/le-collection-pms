@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { NightAuditStatus, Prisma, ReservationStatus, RoomKind } from '@lc/db';
+import { HousekeepingStatus, NightAuditStatus, Prisma, ReservationStatus, RoomKind } from '@lc/db';
 import { addDays, buildJournal, fromDbDate, journalToMisaCsv, toDbDate } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyExclusive } from '../common/property-lock';
@@ -101,6 +101,10 @@ export class NightAuditService {
       }
     }
 
+    // Phòng có khách qua đêm nay cần dọn vào sáng mai (kể cả phòng con của villa nguyên căn).
+    const stayRooms = await tx.roomNight.findMany({ where: { propertyId, night: bd, reservationRoom: { reservation: { status: ReservationStatus.CHECKED_IN } } }, select: { roomId: true } });
+    const markedDirty = (await tx.room.updateMany({ where: { id: { in: stayRooms.map((r) => r.roomId) }, hkStatus: { in: [HousekeepingStatus.CLEAN, HousekeepingStatus.INSPECTED] } }, data: { hkStatus: HousekeepingStatus.DIRTY } })).count;
+
     // ---- Bước 3: chốt sổ mọi phát sinh đến hết ngày
     const lockedLines = await tx.folioLine.updateMany({ where: { propertyId, businessDate: { lte: bd }, nightAuditId: null }, data: { nightAuditId: na.id } });
     const lockedPayments = await tx.payment.updateMany({ where: { propertyId, businessDate: { lte: bd }, nightAuditId: null }, data: { nightAuditId: na.id } });
@@ -127,6 +131,7 @@ export class NightAuditService {
       businessDate: bdIso,
       noShows,
       roomChargesPosted,
+      roomsMarkedDirty: markedDirty,
       lockedLines: lockedLines.count,
       lockedPayments: lockedPayments.count,
       roomsAvailable,

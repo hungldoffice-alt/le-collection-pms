@@ -68,3 +68,26 @@ export interface PaymentRequest {
 }
 /** Gốc của API (bỏ /api) cho socket.io */
 export const API_ORIGIN = API_URL.replace(/\/api\/?$/, '');
+
+export interface Me {
+  id: string;
+  username: string;
+  fullName: string;
+  roles: { role: string; propertyId: string | null }[];
+}
+export interface HkRoom {
+  id: string;
+  number: string;
+  roomType: string;
+  hkStatus: 'DIRTY' | 'CLEANING' | 'CLEAN' | 'INSPECTED' | 'OUT_OF_ORDER' | 'OUT_OF_SERVICE';
+  frontStatus: 'VACANT' | 'OCCUPIED' | 'ARRIVAL' | 'DUE_OUT' | 'DUE_OUT_ARRIVAL' | 'OUT_OF_ORDER';
+  guest: string | null;
+  assignedTo: { id: string; name: string } | null;
+  priority: number;
+}
+export interface HkBoard {
+  propertyId: string;
+  businessDate: string;
+  summary: { dirty: number; cleaning: number; clean: number; inspected: number; outOfOrder: number };
+  rooms: HkRoom[];
+}

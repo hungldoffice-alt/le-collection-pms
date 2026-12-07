@@ -123,6 +123,21 @@ Cả 5 bước chạy trong một transaction, khoá độc quyền dòng cơ s�
 
 Bút toán mặc định (sửa ở `packages/shared/src/journal.ts`): doanh thu Nợ 131 / Có 511x hoặc 711; phí phục vụ Nợ 131 / Có 3388; VAT Nợ 131 / Có 33311; thu tiền Nợ 1111 hoặc 1121 / Có 131. Mã thống kê là bộ phận USALI.
 
+## Buồng phòng (Housekeeping)
+
+Màn hình điện thoại cho nhân viên: `/hk`. Night Audit tự chuyển phòng khách ở tiếp sang **Bẩn**.
+
+Luồng trạng thái: `DIRTY → CLEANING → CLEAN → INSPECTED`, CLEAN/INSPECTED có thể trả về DIRTY (kiểm chưa đạt). `INSPECTED` chỉ HOUSEKEEPING/MANAGER; `OUT_OF_SERVICE` chỉ MANAGER/lễ tân. `OUT_OF_ORDER` chỉ đặt qua lệnh OOO (khóa phòng khỏi bán bằng `room_nights`, từ chối nếu phòng hoặc phòng liên kết đang có khách).
+
+| Phương thức | Đường dẫn | Ghi chú |
+|---|---|---|
+| GET | `/api/properties/:propertyId/housekeeping?mine=1` | Bảng phòng: trạng thái dọn, trạng thái lễ tân (trống, có khách, khách đến, sắp trả…), độ ưu tiên, người được giao |
+| POST | `/api/rooms/:id/hk-status` | `{ status }`, phát sự kiện `room.status` qua WebSocket |
+| POST | `/api/properties/:propertyId/housekeeping/assign` | Phân phòng cho nhân viên trong ngày kinh doanh |
+| POST | `/api/rooms/:id/out-of-order` | `{ from, to, reason }` (to không tính) |
+| POST | `/api/out-of-orders/:id/return` | Trả phòng về sử dụng, phòng chuyển Bẩn |
+| GET | `/api/properties/:propertyId/out-of-orders` | Danh sách phòng hỏng |
+
 ## Quy tắc lập trình bắt buộc
 
 1. **Tiền tệ**: chỉ dùng `BigInt` (VNĐ nguyên) trong DB và mã. Cấm `Float`/`Double`. Chia tiền bằng `splitInclusive` / `allocate` trong `@lc/shared` (phần lẻ dồn vào Net).
@@ -140,7 +155,8 @@ Bút toán mặc định (sửa ở `packages/shared/src/journal.ts`): doanh thu
 - [x] VietQR động theo `payment_ref` + webhook ngân hàng (SePay, Casso) + WebSocket
 - [x] Đăng nhập và phân quyền theo cơ sở
 - [x] Đặt phòng online: giữ phòng 10 phút (Redis + PostgreSQL), tự nhả khi hết hạn, xác nhận ra mã VietQR
-- [ ] Buồng phòng (mobile), Spa, F&B
+- [x] Buồng phòng: màn hình điện thoại `/hk`, phân phòng, OOO/OOS, realtime
+- [ ] Spa, F&B
 - [ ] Chia quỹ phí phục vụ 5%, nhân sự
 - [ ] LC-SALES B2B: hợp đồng TA/TO, allotment tự nhả, MICE/BEO, hoa hồng
 - [ ] Khai báo lưu trú, ẩn danh dữ liệu cá nhân
