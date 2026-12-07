@@ -12,7 +12,7 @@ export default async function PrivacyPage({ searchParams }: { searchParams: { q?
   return (
     <div className="max-w-5xl space-y-4">
       <div>
-        <h1 className="text-xl font-semibold">Dữ liệu cá nhân của khách</h1>
+        <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Dữ liệu cá nhân của khách</h1>
         <p className="text-sm text-muted-foreground">Xử lý yêu cầu của khách: xem và xuất dữ liệu PMS đang giữ, rút lại đồng ý, xoá (ẩn danh). Ẩn danh giữ lại số tiền, ngày ở và quốc tịch vì chứng từ kế toán phải lưu đủ thời hạn; mọi thao tác đều ghi nhật ký.</p>
       </div>
       <form className="flex gap-2">

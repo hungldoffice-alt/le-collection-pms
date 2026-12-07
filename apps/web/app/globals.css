@@ -2,11 +2,97 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: 0 0% 100%;
-  --foreground: 192 48% 12%;
-  --muted: 180 14% 95%;
-  --muted-foreground: 192 10% 40%;
-  --border: 180 10% 86%;
+/*
+ * Token màu Le Collection PMS. Giá trị HSL không có hsl() để Tailwind ghép độ trong suốt (bg-primary/10).
+ * Đổi màu ở đây, không viết mã màu trực tiếp trong component (trừ màu cơ sở và trạng thái phòng trong tailwind.config).
+ */
+@layer base {
+  :root {
+    --background: 140 11% 97%;        /* sương sớm #F6F8F6 */
+    --foreground: 178 45% 13%;        /* mực lagoon #12302F */
+    --card: 0 0% 100%;
+    --card-foreground: 178 45% 13%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 178 45% 13%;
+    --primary: 176 56% 21%;           /* lagoon #17534F */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 40 34% 89%;          /* cát #EDE6D8 */
+    --secondary-foreground: 36 24% 20%;
+    --accent: 165 39% 91%;            /* kính biển #DFF0EB */
+    --accent-foreground: 176 56% 21%;
+    --muted: 150 12% 94%;
+    --muted-foreground: 172 8% 38%;
+    --destructive: 8 62% 47%;         /* san hô #C2412D */
+    --destructive-foreground: 0 0% 100%;
+    --success: 145 45% 34%;           /* lá dừa #2F7D4F */
+    --success-foreground: 0 0% 100%;
+    --warning: 36 71% 42%;            /* hoàng hôn #B7791F */
+    --warning-foreground: 0 0% 100%;
+    --info: 207 70% 41%;              /* biển sâu #1F6FB2 */
+    --info-foreground: 0 0% 100%;
+    --border: 154 11% 87%;
+    --input: 154 11% 82%;
+    --ring: 177 51% 36%;              /* #2E8C86 */
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 178 36% 8%;
+    --foreground: 150 14% 92%;
+    --card: 178 32% 11%;
+    --card-foreground: 150 14% 92%;
+    --popover: 178 32% 11%;
+    --popover-foreground: 150 14% 92%;
+    --primary: 174 40% 51%;
+    --primary-foreground: 178 45% 10%;
+    --secondary: 36 14% 20%;
+    --secondary-foreground: 40 34% 89%;
+    --accent: 176 30% 17%;
+    --accent-foreground: 165 39% 88%;
+    --muted: 178 22% 15%;
+    --muted-foreground: 160 8% 65%;
+    --destructive: 8 62% 55%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 145 40% 45%;
+    --success-foreground: 178 45% 8%;
+    --warning: 38 70% 55%;
+    --warning-foreground: 178 45% 8%;
+    --info: 207 65% 58%;
+    --info-foreground: 178 45% 8%;
+    --border: 178 18% 20%;
+    --input: 178 18% 26%;
+    --ring: 174 40% 51%;
+  }
+
+  * { @apply border-border; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-background font-sans text-foreground antialiased; font-feature-settings: 'tnum' 1, 'cv11' 1; }
+  h1, h2, h3 { text-wrap: balance; }
+  /* Tiêu đề trang dùng chữ có chân; trong bảng, form vẫn dùng chữ không chân */
+  .font-display { font-optical-sizing: auto; letter-spacing: -0.01em; }
+  :focus-visible { @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
 }
-body { @apply bg-background text-foreground; }
+
+@layer components {
+  /* Số tiền, số phòng: căn phải, cùng độ rộng chữ số */
+  .num { @apply text-right tabular-nums; }
+}
+
+/*
+ * Adaptive mobile-first: trên thiết bị cảm ứng mọi ô bấm tối thiểu 44×44px (Apple HIG / Material 48dp),
+ * ô nhập chữ 16px để iOS không tự phóng to khi chạm vào.
+ */
+@media (pointer: coarse) {
+  button, [role='button'], select, input:not([type='checkbox']):not([type='radio']):not([type='hidden']), summary { min-height: 44px; }
+  input, select, textarea { font-size: 16px !important; }
+  input[type='checkbox'], input[type='radio'] { width: 1.25rem; height: 1.25rem; }
+}
+@layer utilities {
+  /* Cuộn ngang bảng rộng trên điện thoại, cột đầu đứng yên */
+  .scroll-table { @apply overflow-x-auto overscroll-x-contain; -webkit-overflow-scrolling: touch; }
+  .scroll-table :where(th, td):first-child { @apply sticky left-0 z-[1] bg-card; }
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+}

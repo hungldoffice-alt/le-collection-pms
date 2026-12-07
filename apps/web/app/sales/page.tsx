@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { vnd, type AllotmentBoard, type CommissionRow, type Me, type Property, type SalesAgent, type SalesContract } from '@/lib/api';
 import { api } from '@/lib/server-api';
+import { PropertyChips } from '@/components/pms/property';
 import { cn } from '@/lib/utils';
 import { AgentForm, AgentToggle, AllotmentForm, BookingForm, CommissionTable, ContractForm, ContractToggle, HardBlockStatement } from './sales-client';
 
@@ -25,11 +26,7 @@ export default async function SalesPage({ searchParams }: { searchParams: { prop
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        {allowed.map((p) => (
-          <Link key={p.id} href={href(tab as string, p.id)} className={cn('rounded-full border px-3 py-1 text-xs', p.id === prop.id ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>{p.name}</Link>
-        ))}
-      </div>
+      <PropertyChips items={allowed} active={prop.id} href={(id) => href(tab as string, id)} />
       <div className="flex gap-2 border-b border-border">
         {TABS.map(([k, label]) => (
           <Link key={k} href={href(k)} className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium', tab === k ? 'border-brand' : 'border-transparent text-muted-foreground')}>{label}</Link>
@@ -65,9 +62,9 @@ async function Board({ pid, from }: { pid: string; from: string }) {
               <tr key={t.roomTypeId} className="border-t border-border">
                 <td className="px-3 py-2 font-medium">{t.name}</td>
                 {t.nights.map((n) => (
-                  <td key={n.night} className={cn('px-1 py-2 text-center tabular-nums', n.publicSellable === 0 && 'bg-red-50')}>
+                  <td key={n.night} className={cn('px-1 py-2 text-center tabular-nums', n.publicSellable === 0 && 'bg-destructive/5')}>
                     <div className="font-semibold">{n.publicSellable}</div>
-                    {n.allotted > 0 && <div className="text-[11px] text-amber-700">{n.held} giữ ({n.picked}/{n.allotted})</div>}
+                    {n.allotted > 0 && <div className="text-[11px] text-warning">{n.held} giữ ({n.picked}/{n.allotted})</div>}
                   </td>
                 ))}
               </tr>
@@ -90,7 +87,7 @@ async function Contracts({ pid, canSell, canBook }: { pid: string; canSell: bool
               <div>
                 <span className="font-medium">{c.agent.name}</span>
                 <span className="ml-2 font-mono text-xs text-muted-foreground">{c.code}</span>
-                {c.allotmentKind === 'HARD' && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">Mua đứt</span>}
+                {c.allotmentKind === 'HARD' && <span className="ml-2 rounded bg-warning/10 px-1.5 py-0.5 text-xs text-warning">Mua đứt</span>}
                 <div className="text-xs text-muted-foreground">
                   {c.rateType === 'NET' ? 'Giá net' : `Hoa hồng ${c.commissionBp / 100}%`} · hiệu lực {dmy(c.validFrom)} → {dmy(c.validTo)} · {c.allotmentKind === 'HARD' ? 'không tự nhả, tính tiền phòng không dùng' : `nhả allotment trước ${c.cutoffDays} ngày`} · {c._count.reservations} đặt phòng
                 </div>

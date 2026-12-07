@@ -1,0 +1,107 @@
+# Quy chuẩn giao diện Le Collection PMS
+
+Phong cách: **Tropical Boutique Hospitality meets Modern SaaS**. Sang và ấm như một khách sạn boutique ở Phú Quốc, nhưng thao tác nhanh, gọn như một phần mềm SaaS hiện đại. Xem trực tiếp tại `/styleguide`.
+
+Nguyên tắc chung:
+
+1. **Dữ liệu trước, trang trí sau.** Màu chỉ dùng để mang thông tin (cơ sở, trạng thái). Không dùng gradient hay hoạ tiết để trang trí.
+2. **Một điểm nhấn.** Dải 5 màu cơ sở dưới thanh đầu trang là chữ ký của chuỗi. Gold chỉ xuất hiện tối đa một chỗ trên mỗi màn hình.
+3. **Một tay trên điện thoại.** Đọc ở nửa trên, thao tác ở nửa dưới (vùng ngón cái).
+
+## Kỹ thuật
+
+- Next.js 14 App Router, Tailwind 3.4, shadcn/ui (Radix + `class-variance-authority`), icon `lucide-react`.
+- Token màu là biến CSS HSL trong `apps/web/app/globals.css` (sáng và tối). Tailwind đọc qua `tailwind.config.ts`.
+- Component gốc: `apps/web/components/ui/*`. Component nghiệp vụ: `apps/web/components/pms/*`.
+- Lớp dùng chung cho form cũ: `lib/ui.ts` (`ui.input`, `ui.primary`, `ui.ghost`, `ui.danger`, `ui.small`). Màn hình mới dùng component.
+- Định dạng: `lib/format.ts` (`money`, `dmy`, `dm`, `weekday`). Tiền luôn là số nguyên VND.
+
+## Màu
+
+| Token | Giá trị | Dùng cho |
+|---|---|---|
+| `primary` (lagoon-700) | #17534F | Nút chính, thanh đầu trang, liên kết |
+| `secondary` (sand) | #EDE6D8 | Nền phụ, cột cuối tuần, vùng nhóm |
+| `accent` (sea glass) | xanh nhạt | Hover, mục đang chọn trong menu |
+| `gold` | #C8932A | VIP, ưu tiên, số lượng trong giỏ. Hiếm. |
+| `background` | xám xanh rất nhạt | Nền trang, dịu mắt khi trực đêm |
+| `card` | trắng | Thẻ, bảng, hộp thoại |
+| `success` / `warning` / `destructive` / `info` | | Trạng thái. Không dùng `red-*`, `emerald-*`, `sky-*`… trực tiếp. |
+
+Bảng màu đầy đủ: `lagoon-50…900`, `sand-50…500`, `bougainvillea`.
+
+### Màu cơ sở
+
+| Cơ sở | Token | Hex |
+|---|---|---|
+| Le Boutique Hotel | `property-boutique` | #17534F |
+| Le Garden Resort & Spa | `property-garden` | #3F7D3A |
+| Le Lodge & Glamping | `property-lodge` | #8A5A35 |
+| Le Boutique Villa Jardin | `property-jardin` | #B8336A |
+| Le Harmony Spa | `property-harmony` | #6E5BA8 |
+
+Dùng qua `propertyStyle(id)` (`dot`, `border`, `soft`, `text`), `<PropertyTag>`, `<PropertyChips>`. Ô "có khách" trên lịch phòng tô màu cơ sở.
+
+### Màu trạng thái phòng
+
+`room-clean`, `room-dirty`, `room-inspected`, `room-occupied`, `room-ooo`, `room-oos`. Dùng `<RoomStatusBadge>`. **Luôn có chữ đi kèm màu**, không để người dùng đoán bằng màu.
+
+Trạng thái đặt phòng, folio, chứng từ: `<StatusBadge status="CHECKED_IN" />`.
+
+## Chữ
+
+- **Lora** (có chân) cho tiêu đề trang và khối: `font-display`. Gợi chất boutique.
+- **Be Vietnam Pro** cho mọi thứ còn lại: thiết kế cho tiếng Việt, dấu không chồng.
+- Thang tỉ lệ 1.2: `2xs` 11, `xs` 12, `sm` 14, `base` 16, `lg` 18, `xl` 20, `2xl` 24, `3xl` 30.
+- Số liệu và tiền: `tabular-nums` (hoặc `<Money>`), căn phải trong bảng. Số âm kế toán trong ngoặc: `<Money value accounting />`.
+- Tiêu đề trang: `<PageHeader title description actions />`.
+
+## Khoảng cách, bo góc, bóng
+
+- Lưới 4px. Khoảng giữa khối trên trang `space-y-5`/`space-y-6`; trong thẻ `p-4` (điện thoại) và `p-5` (máy tính).
+- Bo góc gốc `--radius` = 12px: thẻ `rounded-xl`, nút và ô nhập `rounded-lg`, chip `rounded-full`, bottom sheet `rounded-t-2xl`.
+- Bóng: thẻ `shadow-sm`. `shadow-float` (ánh xanh lagoon) chỉ cho lớp nổi: hộp thoại, menu, giỏ món đang dính đáy.
+
+## Component
+
+| Component | File | Ghi chú |
+|---|---|---|
+| Button | `ui/button.tsx` | `default`, `secondary`, `outline`, `ghost`, `gold`, `destructive`, `link`; cỡ `sm`, `default`, `lg`, `icon`, `touch` (48px) |
+| Badge | `ui/badge.tsx` | `success`, `warning`, `destructive`, `info`, `gold`… |
+| Card | `ui/card.tsx` | Header, Title, Description, Content, Footer |
+| Input, MoneyInput, Textarea, NativeSelect | `ui/input.tsx` | MoneyInput tự chấm phân cách nghìn |
+| Field, Label | `ui/label.tsx` | Nhãn + gợi ý + lỗi |
+| Table | `ui/table.tsx` | Bọc trong `.scroll-table` để cột đầu dính khi cuộn ngang |
+| Tabs, LinkTabs | `ui/tabs.tsx`, `ui/link-tabs.tsx` | LinkTabs giữ tab trên URL |
+| Dialog | `ui/dialog.tsx` | Điện thoại: bottom sheet. Máy tính: giữa màn hình |
+| DropdownMenu, Tooltip, Separator, Skeleton, Alert | `ui/*` | |
+| PageHeader, ActionBar, Stat, EmptyState, Money | `pms/layout.tsx` | |
+| PropertyTag, PropertyChips | `pms/property.tsx` | |
+| RoomStatusBadge, StatusBadge | `pms/status.tsx` | |
+| TopNav, BottomNav, PropertyStripe | `pms/app-shell.tsx` | |
+
+## Điện thoại: Adaptive Mobile-First, một tay
+
+- **Thiết kế cho 390px trước**, mở rộng lên `sm` (640), `lg` (1024). Máy tính bảng dọc dùng giao diện điện thoại.
+- **Thanh điều hướng đáy** (`BottomNav`, dưới `lg`): Tổng quan, Lịch phòng, Buồng phòng, Nhà hàng, Thêm. "Thêm" mở bottom sheet chứa các mục còn lại. Từ `lg` trở lên dùng `TopNav` trên đầu (7 mục + menu "Thêm").
+- **Nút chính ở đáy**: đặt trong `<ActionBar>`, dính ngay trên thanh đáy trên điện thoại, trở về dòng nút thường từ `sm`. `PageHeader.actions` bị ẩn trên điện thoại nên hành động chính không được chỉ nằm ở đó.
+- **Vùng chạm tối thiểu 44×44px** (Apple HIG; Android 48dp): quy tắc `@media (pointer: coarse)` trong `globals.css` áp cho mọi nút, liên kết dạng nút, ô nhập. Nút hành động một chạm (buồng phòng) dùng `size="touch"` (48px).
+- **Ô nhập chữ 16px** trên cảm ứng để iOS không tự phóng to. Dùng `inputMode="numeric"` cho số tiền, `autoCapitalize="none"` cho tên đăng nhập.
+- **Vùng an toàn**: `viewport-fit=cover` + `env(safe-area-inset-bottom)` cho thanh đáy, ActionBar, bottom sheet.
+- **Chip lọc cuộn ngang** trên điện thoại (`PropertyChips`), xuống dòng trên máy tính.
+- **Bảng rộng** cuộn ngang, cột đầu dính (`.scroll-table`), tràn sát mép màn hình (`-mx-4`).
+- **Giảm chuyển động** khi máy yêu cầu (`prefers-reduced-motion`). Chuyển động chỉ để trả lời thao tác: mở sheet, mở hộp thoại.
+- Trang dài có `padding-bottom` đủ cho thanh đáy + ActionBar (đã cấu hình trong `layout.tsx`).
+
+## Viết chữ trên giao diện
+
+- Tiếng Việt, câu thường (không viết hoa toàn bộ), động từ rõ: "Nhận phòng", "Lưu folio", "Huỷ đặt phòng".
+- Một hành động giữ một tên từ đầu đến cuối: nút "Chốt tờ khai" thì thông báo là "Đã chốt tờ khai".
+- Lỗi nói rõ chuyện gì xảy ra và cách sửa, không xin lỗi: "Le Lodge chưa chạy Night Audit đến 30/11."
+- Màn hình trống là lời mời hành động: "Chưa có lịch hẹn spa hôm nay. Đặt lịch mới hoặc chọn ngày khác."
+- Ngày `dd/mm/yyyy`, tiền `1.250.000` (dấu chấm phân cách nghìn), đơn vị VND hoặc ₫ nhất quán trong một màn hình.
+
+## Kiểm tra trước khi mở PR
+
+- Không còn màu Tailwind gốc (`red-*`, `emerald-*`, `sky-*`, `slate-*`…) trong `app/` và `components/`: `grep -rnE "(bg|text|border)-(red|emerald|sky|slate|amber)-[0-9]" apps/web/app apps/web/components`.
+- Chụp màn hình iPhone 14 (Playwright `devices['iPhone 14']`) cho màn hình đã sửa: nút chính phải nằm trong nửa dưới màn hình.

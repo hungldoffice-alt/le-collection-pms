@@ -3,10 +3,11 @@ import { useState, useTransition } from 'react';
 import { vnd, type LedgerAccountRow, type Property } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { closePeriod, createAccount, createEntry, reopenPeriod, reverseEntry } from './actions';
+import { ui } from '@/lib/ui';
 
-const input = 'w-full rounded-md border border-border bg-white px-2 py-1.5 text-sm';
-const primary = 'rounded-md bg-brand px-3 py-1.5 text-sm font-medium text-brand-fg disabled:opacity-50';
-const ghost = 'rounded-md border border-border px-3 py-1.5 text-sm disabled:opacity-50';
+const input = ui.input;
+const primary = ui.primary;
+const ghost = ui.ghost;
 const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 
 function useAct() {
@@ -24,7 +25,7 @@ function useAct() {
         after?.();
       }
     });
-  const note = (msg || err) && <p className={cn('text-xs', err ? 'text-red-700' : 'text-emerald-700')}>{err || msg}</p>;
+  const note = (msg || err) && <p className={cn('text-xs', err ? 'text-destructive' : 'text-success')}>{err || msg}</p>;
   return { act, pending, note };
 }
 
@@ -67,7 +68,7 @@ export function EntryForm({ accounts, props, chainWide, defaultProperty }: { acc
               <td className="w-24 pr-1"><input list="acct-list" className={input} value={l.accountCode} onChange={(e) => set(i, 'accountCode', e.target.value)} title={accounts.find((a) => a.code === l.accountCode)?.name} /></td>
               <td className="pr-1"><input inputMode="numeric" className={cn(input, 'text-right')} value={l.debit} onChange={(e) => set(i, 'debit', e.target.value)} disabled={!!l.credit} /></td>
               <td className="pr-1"><input inputMode="numeric" className={cn(input, 'text-right')} value={l.credit} onChange={(e) => set(i, 'credit', e.target.value)} disabled={!!l.debit} /></td>
-              <td><button className="text-red-700" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>×</button></td>
+              <td><button className="text-destructive" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>×</button></td>
             </tr>
           ))}
           <tr className="font-medium"><td>Cộng</td><td className="text-right">{vnd(dr.toString())}</td><td className="text-right">{vnd(cr.toString())}</td><td /></tr>
@@ -75,7 +76,7 @@ export function EntryForm({ accounts, props, chainWide, defaultProperty }: { acc
       </table>
       <div className="flex items-center gap-2">
         <button className={ghost} onClick={() => setLines((ls) => [...ls, { accountCode: '', debit: '', credit: '', description: '' }])}>+ Dòng</button>
-        <span className={cn('text-xs', dr === cr && dr > 0n ? 'text-emerald-700' : 'text-red-700')}>{dr === cr && dr > 0n ? 'Cân' : `Lệch ${vnd((dr - cr).toString())}`}</span>
+        <span className={cn('text-xs', dr === cr && dr > 0n ? 'text-success' : 'text-destructive')}>{dr === cr && dr > 0n ? 'Cân' : `Lệch ${vnd((dr - cr).toString())}`}</span>
         <button className={cn(primary, 'ml-auto')} disabled={pending || dr !== cr || dr === 0n || head.description.length < 3} onClick={() => act(() => createEntry({ voucherType: type, postingDate: head.postingDate, description: head.description, counterparty: head.counterparty || undefined, propertyId: head.propertyId || undefined, lines: lines.filter((l) => l.debit || l.credit).map((l) => ({ accountCode: l.accountCode, debit: l.debit || undefined, credit: l.credit || undefined })) }), (d: { voucherNo: string }) => `Đã ghi sổ ${d.voucherNo}`, () => setLines(TEMPLATES[type].lines))}>Ghi sổ</button>
       </div>
       {note}

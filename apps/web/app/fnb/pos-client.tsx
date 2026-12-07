@@ -4,14 +4,14 @@ import { useState, useTransition } from 'react';
 import { vnd, type FnbCheck, type FnbMenuItem, type FnbTable, type InHouseGuest } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { addItems, openCheck, payCashAndClose, sendKitchen, setDiscount, settleCheck, vietQr, voidItem } from './actions';
+import { ui } from '@/lib/ui';
 
-const btn = 'rounded-md px-3 py-2 text-sm font-medium disabled:opacity-50';
-const primary = cn(btn, 'bg-brand text-brand-fg');
-const ghost = cn(btn, 'border border-border');
-const input = 'w-full rounded-md border border-border bg-white px-3 py-2 text-sm';
+const primary = ui.primary;
+const ghost = ui.ghost;
+const input = ui.input;
 
 function Err({ msg }: { msg?: string }) {
-  return msg ? <p className="text-sm text-red-700">{msg}</p> : null;
+  return msg ? <p className="text-sm text-destructive">{msg}</p> : null;
 }
 
 export function TableButton({ propertyId, outletId, table }: { propertyId: string; outletId: string; table: FnbTable }) {
@@ -25,7 +25,7 @@ export function TableButton({ propertyId, outletId, table }: { propertyId: strin
         if (r?.error) setErr(r.error);
       })}
       title={err || 'Mở order'}
-      className={cn('rounded-lg border-2 border-dashed border-border p-2 text-left hover:border-brand', err && 'border-red-400')}
+      className={cn('rounded-lg border-2 border-dashed border-border p-2 text-left hover:border-brand', err && 'border-destructive/30')}
     >
       <div className="font-semibold">{table.name}</div>
       <div className="text-xs text-muted-foreground">{pending ? 'Đang mở…' : `Trống · ${table.seats} chỗ`}</div>
@@ -68,29 +68,30 @@ export function MenuPad({ checkId, menu }: { checkId: string; menu: FnbMenuItem[
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        {cats.map((c) => <button key={c} onClick={() => setCat(c)} className={cn('rounded-full border px-3 py-1 text-sm', c === cat ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>{c}</button>)}
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+        {cats.map((c) => <button key={c} onClick={() => setCat(c)} className={cn('h-11 shrink-0 rounded-full border px-4 text-sm font-medium sm:h-9', c === cat ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card')}>{c}</button>)}
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {menu.filter((m) => m.category === cat).map((m) => (
-          <button key={m.id} onClick={() => bump(m.id, 1)} className="relative rounded-lg border border-border bg-white p-3 text-left hover:border-brand active:scale-[0.98]">
+          <button key={m.id} onClick={() => bump(m.id, 1)} className="relative min-h-20 rounded-xl border border-border bg-card p-3 text-left hover:border-primary active:scale-[0.98] motion-reduce:active:scale-100">
             <div className="text-sm font-medium leading-tight">{m.name}</div>
             <div className="mt-1 text-xs text-muted-foreground">{vnd(m.price)} ₫{m.department === 'FB_ALCOHOL' ? ' · VAT 10%' : ''}</div>
-            {cart[m.id]?.qty ? <span className="absolute right-2 top-2 rounded-full bg-brand-gold px-2 text-xs font-bold text-white">{cart[m.id].qty}</span> : null}
+            {cart[m.id]?.qty ? <span className="absolute right-2 top-2 rounded-full bg-gold px-2 text-xs font-bold text-white">{cart[m.id].qty}</span> : null}
           </button>
         ))}
       </div>
       {lines.length > 0 && (
-        <div className="space-y-2 rounded-lg border border-brand/30 bg-muted p-3">
+        /* Giỏ món dính đáy màn hình trên điện thoại: nút "Thêm món" luôn trong tầm ngón cái. */
+        <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-20 max-h-[55vh] space-y-2 overflow-y-auto rounded-xl border border-primary/30 bg-card p-3 shadow-float lg:static lg:max-h-none lg:shadow-none">
           {lines.map(([id, v]) => {
             const m = menu.find((x) => x.id === id)!;
             return (
               <div key={id} className="flex items-center gap-2 text-sm">
-                <button className={cn(ghost, 'px-2 py-0.5')} onClick={() => bump(id, -1)}>−</button>
+                <button aria-label="Bớt một" className={cn(ghost, 'min-w-11 px-2 py-0.5 sm:min-w-8')} onClick={() => bump(id, -1)}>−</button>
                 <span className="w-5 text-center tabular-nums">{v.qty}</span>
-                <button className={cn(ghost, 'px-2 py-0.5')} onClick={() => bump(id, 1)}>+</button>
+                <button aria-label="Thêm một" className={cn(ghost, 'min-w-11 px-2 py-0.5 sm:min-w-8')} onClick={() => bump(id, 1)}>+</button>
                 <span className="flex-1 truncate">{m.name}</span>
-                <input value={v.note} onChange={(e) => setCart((c) => ({ ...c, [id]: { ...c[id], note: e.target.value } }))} placeholder="Ghi chú" className="w-32 rounded border border-border px-2 py-0.5 text-xs" />
+                <input value={v.note} onChange={(e) => setCart((c) => ({ ...c, [id]: { ...c[id], note: e.target.value } }))} placeholder="Ghi chú" className={cn(input, 'w-24 sm:w-32 sm:text-xs')} />
               </div>
             );
           })}
@@ -134,7 +135,7 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref }: { check: Fnb
           <div className="text-lg font-semibold">{check.table ? `Bàn ${check.table.name}` : check.guestName ?? 'Không bàn'}</div>
           <div className="text-xs text-muted-foreground">{check.number} · {check.covers} khách{check.inHouse ? ` · ${check.inHouse.propertyId} phòng ${check.inHouse.rooms.join(', ')}` : ''}</div>
         </div>
-        <span className={cn('rounded px-2 py-0.5 text-xs', isOpen ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900')}>{isOpen ? 'Đang phục vụ' : check.status === 'VOID' ? 'Đã huỷ' : check.settlement === 'ROOM' ? 'Đã ghi vào phòng' : folioOpen ? 'Chờ thu tiền' : 'Đã thu'}</span>
+        <span className={cn('rounded px-2 py-0.5 text-xs', isOpen ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success')}>{isOpen ? 'Đang phục vụ' : check.status === 'VOID' ? 'Đã huỷ' : check.settlement === 'ROOM' ? 'Đã ghi vào phòng' : folioOpen ? 'Chờ thu tiền' : 'Đã thu'}</span>
       </div>
 
       <ul className="divide-y divide-border text-sm">
@@ -144,15 +145,15 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref }: { check: Fnb
             <div className="flex items-center gap-2">
               <span className="w-6 tabular-nums">{i.quantity}×</span>
               <span className="flex-1">{i.name}{i.note && <span className="ml-1 text-xs text-muted-foreground">({i.note})</span>}</span>
-              {!i.voidedAt && !i.sentAt && <span className="rounded bg-red-100 px-1 text-[10px] text-red-700">chưa báo bếp</span>}
+              {!i.voidedAt && !i.sentAt && <span className="rounded bg-destructive/10 px-1 text-2xs text-destructive">chưa báo bếp</span>}
               <span className="tabular-nums">{vnd(String(BigInt(i.unitPrice) * BigInt(i.quantity)))}</span>
-              {isOpen && !i.voidedAt && <button className="text-xs text-red-700" onClick={() => { setVoiding(i.id); setReason(''); }}>Huỷ</button>}
+              {isOpen && !i.voidedAt && <button className="text-xs text-destructive" onClick={() => { setVoiding(i.id); setReason(''); }}>Huỷ</button>}
             </div>
             {i.voidedAt && i.voidReason && <div className="pl-8 text-xs no-underline">Huỷ: {i.voidReason}</div>}
             {voiding === i.id && (
               <div className="mt-1 flex gap-2 pl-8">
                 <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder={i.sentAt ? 'Lý do (cần quản lý)' : 'Lý do'} className="flex-1 rounded border border-border px-2 py-1 text-xs" />
-                <button disabled={pending || reason.trim().length < 3} className="rounded bg-red-700 px-2 text-xs text-white disabled:opacity-50" onClick={() => act(() => voidItem(i.id, reason), () => setVoiding(null))}>Huỷ món</button>
+                <button disabled={pending || reason.trim().length < 3} className="rounded bg-destructive px-2 text-xs text-white disabled:opacity-50" onClick={() => act(() => voidItem(i.id, reason), () => setVoiding(null))}>Huỷ món</button>
                 <button className="text-xs" onClick={() => setVoiding(null)}>Thôi</button>
               </div>
             )}
@@ -162,7 +163,7 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref }: { check: Fnb
 
       <div className="space-y-1 border-t border-border pt-2 text-sm">
         <div className="flex justify-between"><span>Tạm tính</span><span className="tabular-nums">{vnd(check.totals.subtotal)} ₫</span></div>
-        {check.discountBp > 0 && <div className="flex justify-between text-amber-800"><span>Giảm {check.discountBp / 100}% {check.discountNote}</span><span className="tabular-nums">−{vnd(check.totals.discount)} ₫</span></div>}
+        {check.discountBp > 0 && <div className="flex justify-between text-warning"><span>Giảm {check.discountBp / 100}% {check.discountNote}</span><span className="tabular-nums">−{vnd(check.totals.discount)} ₫</span></div>}
         <div className="flex justify-between text-base font-semibold"><span>Tổng (đã gồm phí, VAT)</span><span className="tabular-nums">{vnd(check.totals.total)} ₫</span></div>
       </div>
 

@@ -3,10 +3,11 @@ import { useState, useTransition } from 'react';
 import { vnd, type ScGrade, type ScPeriod } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { approve, createEmployee, createPeriod, recompute, saveEntries, updateEmployee } from './actions';
+import { ui } from '@/lib/ui';
 
-const input = 'w-full rounded-md border border-border bg-white px-3 py-2 text-sm';
-const primary = 'rounded-md bg-brand px-3 py-2 text-sm font-medium text-brand-fg disabled:opacity-50';
-const ghost = 'rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50';
+const input = ui.input;
+const primary = ui.primary;
+const ghost = ui.ghost;
 
 export function NewPeriod({ propertyId, defaultMonth }: { propertyId: string; defaultMonth: string }) {
   const [month, setMonth] = useState(defaultMonth);
@@ -22,7 +23,7 @@ export function NewPeriod({ propertyId, defaultMonth }: { propertyId: string; de
         const r = await createPeriod(propertyId, month, retain);
         if (r?.error) setErr(r.error);
       })}>Tạo và tính quỹ</button>
-      {err && <p className="text-red-700">{err}</p>}
+      {err && <p className="text-destructive">{err}</p>}
     </div>
   );
 }
@@ -81,8 +82,8 @@ export function PeriodTable({ period, canEdit }: { period: ScPeriod; canEdit: bo
           <button disabled={pending || dirty} className={cn(ghost, 'ml-auto border-brand text-brand')} onClick={() => act(() => approve(period.id), 'Đã duyệt và khoá kỳ chia')}>Duyệt và khoá</button>
         </div>
       )}
-      {msg && <p className="text-sm text-emerald-700">{msg}</p>}
-      {err && <p className="text-sm text-red-700">{err}</p>}
+      {msg && <p className="text-sm text-success">{msg}</p>}
+      {err && <p className="text-sm text-destructive">{err}</p>}
     </div>
   );
 }
@@ -117,7 +118,7 @@ export function EmployeeForm({ propertyId, grades }: { propertyId: string; grade
       </div>
       <input name="phone" placeholder="Điện thoại (không bắt buộc)" className={input} />
       <button disabled={pending} className={cn(primary, 'w-full')}>Thêm</button>
-      {err && <p className="text-red-700">{err}</p>}
+      {err && <p className="text-destructive">{err}</p>}
     </form>
   );
 }
@@ -138,7 +139,7 @@ export function EmployeeStatus({ id, status }: { id: string; status: string }) {
         <option value="ON_LEAVE">Nghỉ phép</option>
         <option value="TERMINATED">Đã nghỉ việc</option>
       </select>
-      {err && <span className="text-xs text-red-700" title={err}>!</span>}
+      {err && <span className="text-xs text-destructive" title={err}>!</span>}
     </span>
   );
 }

@@ -12,7 +12,7 @@ export default async function BookPage() {
   ];
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <h1 className="text-2xl font-semibold">Đặt phòng Le Collection</h1>
+      <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Đặt phòng Le Collection</h1>
       <BookingFlow properties={props} />
     </div>
   );
