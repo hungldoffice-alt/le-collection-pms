@@ -28,3 +28,31 @@ export interface Property {
   kind: string;
   businessDate: string;
 }
+
+export interface AuditPreview {
+  businessDate: string;
+  ready: boolean;
+  pendingArrivals: { id: string; code: string; guest: string }[];
+  pendingDepartures: { id: string; code: string; guest: string; checkOut: string }[];
+}
+export interface NightAuditSummary {
+  businessDate: string;
+  noShows: string[];
+  roomChargesPosted: number;
+  roomsAvailable: string;
+  roomsOccupied: string;
+  occupancyPct: number;
+  adr: string;
+  revpar: string;
+  revenueByUsali: Record<string, { net: string; serviceCharge: string; vat: string; gross: string }>;
+  paymentsByMethod: Record<string, string>;
+  totals: { net: string; serviceCharge: string; vat: string; gross: string; paid: string };
+}
+export interface NightAuditRow {
+  id: string;
+  businessDate: string;
+  status: string;
+  completedAt: string | null;
+  summary: NightAuditSummary | null;
+}
+export const vnd = (s: string | number) => Number(s).toLocaleString('vi-VN');

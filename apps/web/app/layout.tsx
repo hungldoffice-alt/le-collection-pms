@@ -12,6 +12,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Link href="/" className="font-semibold tracking-wide">Le Collection PMS</Link>
           <nav className="flex gap-4 text-sm opacity-90">
             <Link href="/tape-chart">Lịch phòng</Link>
+            <Link href="/night-audit">Night Audit</Link>
           </nav>
         </header>
         <main className="p-6">{children}</main>

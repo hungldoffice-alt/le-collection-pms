@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
-import { PostChargeDto, RebateDto } from './dto';
+import { PaymentDto, PostChargeDto, RebateDto } from './dto';
 import { FolioService } from './folio.service';
 
 @Controller()
@@ -14,6 +14,11 @@ export class FolioController {
   @Post('folios/:id/charges')
   charge(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PostChargeDto) {
     return this.folio.postCharge(id, dto);
+  }
+
+  @Post('folios/:id/payments')
+  pay(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PaymentDto) {
+    return this.folio.pay(id, dto);
   }
 
   @Post('folio-lines/:id/rebate')

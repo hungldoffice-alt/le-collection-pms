@@ -1,0 +1,96 @@
+/**
+ * Bút toán tổng hợp cuối ngày cho MISA (sổ pháp lý). PMS ghi kép song song: tài khoản theo
+ * Thông tư 99/2025/TT-BTC và mã bộ phận USALI 12 làm mã thống kê.
+ *
+ * Quy ước mặc định (kế toán có thể đổi trong LEDGER_ACCOUNTS):
+ * - Doanh thu net:   Nợ 131 / Có 511x (hoặc 711) theo bộ phận
+ * - Phí phục vụ 5%:  Nợ 131 / Có 3388 (quỹ phí phục vụ, chia cho nhân viên)
+ * - VAT đầu ra:      Nợ 131 / Có 33311
+ * - Thu tiền:        Nợ 1111 / 1121 / Có 131
+ * Số âm (giảm trừ, hoàn tiền) được đảo chiều Nợ/Có để mọi dòng xuất ra đều dương.
+ */
+export const LEDGER_ACCOUNTS = {
+  RECEIVABLE: '131',
+  SERVICE_CHARGE: '3388',
+  VAT_OUTPUT: '33311',
+  PAYMENT: {
+    CASH: '1111',
+    BANK_TRANSFER: '1121',
+    CARD: '1121',
+    EWALLET: '1121',
+    VIETQR: '1121',
+  } as Record<string, string>,
+};
+
+/** Chuyển công nợ sang City Ledger chỉ đổi đối tượng công nợ trong cùng TK 131, không sinh bút toán. */
+export const NON_POSTING_METHODS = new Set(['CITY_LEDGER']);
+
+export interface JournalChargeInput {
+  usaliDept: string;
+  revenueAccount: string;
+  net: bigint;
+  serviceCharge: bigint;
+  vat: bigint;
+}
+export interface JournalPaymentInput {
+  method: string;
+  amount: bigint;
+}
+export interface JournalPair {
+  description: string;
+  debitAccount: string;
+  creditAccount: string;
+  amount: bigint;
+  usaliDept: string | null;
+}
+
+const USALI_VI: Record<string, string> = {
+  ROOMS: 'Phòng', FB: 'Ẩm thực', SPA: 'Spa', MINIBAR: 'Minibar', OOD: 'Dịch vụ khác', MISC: 'Thu nhập khác',
+};
+const METHOD_VI: Record<string, string> = {
+  CASH: 'tiền mặt', BANK_TRANSFER: 'chuyển khoản', CARD: 'thẻ', EWALLET: 'ví điện tử', VIETQR: 'VietQR',
+};
+
+function pair(description: string, debit: string, credit: string, amount: bigint, usaliDept: string | null): JournalPair | null {
+  if (amount === 0n) return null;
+  return amount > 0n
+    ? { description, debitAccount: debit, creditAccount: credit, amount, usaliDept }
+    : { description: description + ' (giảm trừ)', debitAccount: credit, creditAccount: debit, amount: -amount, usaliDept };
+}
+
+export function buildJournal(charges: JournalChargeInput[], payments: JournalPaymentInput[], accounts = LEDGER_ACCOUNTS): JournalPair[] {
+  const rev = new Map<string, { dept: string; acct: string; amt: bigint }>();
+  const sc = new Map<string, bigint>();
+  const vat = new Map<string, bigint>();
+  for (const c of charges) {
+    const k = `${c.usaliDept}|${c.revenueAccount}`;
+    const r = rev.get(k) ?? { dept: c.usaliDept, acct: c.revenueAccount, amt: 0n };
+    r.amt += c.net;
+    rev.set(k, r);
+    sc.set(c.usaliDept, (sc.get(c.usaliDept) ?? 0n) + c.serviceCharge);
+    vat.set(c.usaliDept, (vat.get(c.usaliDept) ?? 0n) + c.vat);
+  }
+  const pay = new Map<string, bigint>();
+  for (const p of payments) {
+    if (NON_POSTING_METHODS.has(p.method)) continue;
+    const acct = accounts.PAYMENT[p.method];
+    if (!acct) throw new RangeError(`Chưa khai báo tài khoản cho phương thức ${p.method}`);
+    pay.set(p.method, (pay.get(p.method) ?? 0n) + p.amount);
+  }
+  const byKey = <T>(m: Map<string, T>) => [...m.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const out: (JournalPair | null)[] = [];
+  for (const [, r] of byKey(rev)) out.push(pair(`Doanh thu ${USALI_VI[r.dept] ?? r.dept}`, accounts.RECEIVABLE, r.acct, r.amt, r.dept));
+  for (const [d, a] of byKey(sc)) out.push(pair(`Phí phục vụ ${USALI_VI[d] ?? d}`, accounts.RECEIVABLE, accounts.SERVICE_CHARGE, a, d));
+  for (const [d, a] of byKey(vat)) out.push(pair(`VAT đầu ra ${USALI_VI[d] ?? d}`, accounts.RECEIVABLE, accounts.VAT_OUTPUT, a, d));
+  for (const [m, a] of byKey(pay)) out.push(pair(`Thu tiền khách bằng ${METHOD_VI[m] ?? m}`, accounts.PAYMENT[m], accounts.RECEIVABLE, a, null));
+  return out.filter((x): x is JournalPair => x !== null);
+}
+
+/** Xuất CSV theo cột của mẫu nhập "Chứng từ nghiệp vụ khác" trên MISA. UTF-8 có BOM để Excel đọc đúng tiếng Việt. */
+export function journalToMisaCsv(rows: { businessDate: string; voucherNo: string; description: string; debitAccount: string; creditAccount: string; amount: bigint; usaliDept: string | null; propertyId: string }[]): string {
+  const vnDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+  const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const head = ['Ngày hạch toán', 'Ngày chứng từ', 'Số chứng từ', 'Diễn giải', 'TK Nợ', 'TK Có', 'Số tiền', 'Mã thống kê', 'Đơn vị'];
+  const lines = rows.map((r) => [vnDate(r.businessDate), vnDate(r.businessDate), r.voucherNo, r.description, r.debitAccount, r.creditAccount, r.amount.toString(), r.usaliDept ?? '', r.propertyId].map(esc).join(','));
+  return '﻿' + [head.join(','), ...lines].join('\r\n') + '\r\n';
+}
