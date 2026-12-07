@@ -181,6 +181,7 @@ model Reservation {
   rooms           ReservationRoom[]
   folios          Folio[]
   spaAppointments SpaAppointment[]
+  fnbChecks       FnbCheck[]
 
   @@index([propertyId, checkIn])
   @@index([status, holdExpiresAt])
@@ -418,6 +419,7 @@ enum Role {
   ACCOUNTANT // kế toán, thu ngân
   HOUSEKEEPING // buồng phòng
   SPA // lễ tân spa, kỹ thuật viên
+  FNB // phục vụ, thu ngân nhà hàng, bar
 }
 
 model User {
@@ -577,4 +579,208 @@ model SpaAppointment {
   @@index([propertyId, startsAt])
   @@index([reservationId])
   @@map("spa_appointments")
+}
+
+// ---------------------------------------------------------------- F&B: nhà hàng, bar, room service
+
+enum OutletKind {
+  RESTAURANT
+  BAR
+  ROOM_SERVICE
+  BEACH_CLUB
+}
+
+/// Điểm bán F&B thuộc một cơ sở.
+model FnbOutlet {
+  id         String        @id @default(uuid()) @db.Uuid
+  propertyId String        @map("property_id")
+  code       String
+  name       String
+  kind       OutletKind    @default(RESTAURANT)
+  isActive   Boolean       @default(true) @map("is_active")
+  createdAt  DateTime      @default(now()) @map("created_at")
+  tables     FnbTable[]
+  items      FnbMenuItem[]
+  checks     FnbCheck[]
+
+  @@unique([propertyId, code])
+  @@map("fnb_outlets")
+}
+
+model FnbTable {
+  id       String     @id @default(uuid()) @db.Uuid
+  outletId String     @map("outlet_id") @db.Uuid
+  name     String
+  seats    Int        @default(4)
+  sort     Int        @default(0)
+  isActive Boolean    @default(true) @map("is_active")
+  outlet   FnbOutlet  @relation(fields: [outletId], references: [id])
+  checks   FnbCheck[]
+
+  @@unique([outletId, name])
+  @@map("fnb_tables")
+}
+
+/// Món trong thực đơn. price đã gồm phí phục vụ và VAT. department quyết định USALI, TK doanh thu, VAT (rượu 10%).
+model FnbMenuItem {
+  id         String    @id @default(uuid()) @db.Uuid
+  outletId   String    @map("outlet_id") @db.Uuid
+  code       String
+  name       String
+  category   String // Khai vị, Món chính, Đồ uống…
+  department String    @default("FB_FOOD") // FB_FOOD, FB_BEVERAGE, FB_ALCOHOL
+  price      BigInt
+  isActive   Boolean   @default(true) @map("is_active")
+  sort       Int       @default(0)
+  createdAt  DateTime  @default(now()) @map("created_at")
+  outlet     FnbOutlet @relation(fields: [outletId], references: [id])
+
+  @@unique([outletId, code])
+  @@map("fnb_menu_items")
+}
+
+enum FnbCheckStatus {
+  OPEN
+  SETTLED // đã ghi tiền (vào phòng hoặc folio thu tại quầy)
+  VOID // huỷ cả order chưa có món nào đã báo bếp
+}
+
+enum FnbSettlement {
+  ROOM
+  DIRECT
+}
+
+/// Order (hoá đơn bàn). Mỗi bàn chỉ có tối đa một order đang mở (partial unique index trong migration).
+model FnbCheck {
+  id            String         @id @default(uuid()) @db.Uuid
+  number        String         @unique // mã ngắn in trên phiếu, vd BST-000123
+  propertyId    String         @map("property_id")
+  outletId      String         @map("outlet_id") @db.Uuid
+  tableId       String?        @map("table_id") @db.Uuid
+  status        FnbCheckStatus @default(OPEN)
+  covers        Int            @default(1)
+  guestName     String?        @map("guest_name")
+  reservationId String?        @map("reservation_id") @db.Uuid
+  discountBp    Int            @default(0) @map("discount_bp")
+  discountNote  String?        @map("discount_note")
+  settlement    FnbSettlement?
+  folioId       String?        @map("folio_id") @db.Uuid
+  openedAt      DateTime       @default(now()) @map("opened_at")
+  openedBy      String?        @map("opened_by")
+  settledAt     DateTime?      @map("settled_at")
+  settledBy     String?        @map("settled_by")
+  outlet        FnbOutlet      @relation(fields: [outletId], references: [id])
+  table         FnbTable?      @relation(fields: [tableId], references: [id])
+  reservation   Reservation?   @relation(fields: [reservationId], references: [id])
+  items         FnbCheckItem[]
+
+  @@index([outletId, status])
+  @@map("fnb_checks")
+}
+
+/// Món đã gọi. Món đã báo bếp (sentAt) không xoá, chỉ huỷ có lý do và người duyệt.
+model FnbCheckItem {
+  id         String    @id @default(uuid()) @db.Uuid
+  checkId    String    @map("check_id") @db.Uuid
+  menuItemId String    @map("menu_item_id") @db.Uuid
+  name       String // chụp tên, giá lúc gọi
+  department String
+  unitPrice  BigInt    @map("unit_price")
+  quantity   Int
+  note       String?
+  sentAt     DateTime? @map("sent_at")
+  voidedAt   DateTime? @map("voided_at")
+  voidedBy   String?   @map("voided_by")
+  voidReason String?   @map("void_reason")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  createdBy  String?   @map("created_by")
+  check      FnbCheck  @relation(fields: [checkId], references: [id], onDelete: Cascade)
+
+  @@index([checkId])
+  @@map("fnb_check_items")
+}
+
+// ---------------------------------------------------------------- Nhân sự, quỹ phí phục vụ (SC 5%)
+
+/// Bậc nhân viên và hệ số chia quỹ SC (phần vạn: 10000 = hệ số 1,0).
+model ScGrade {
+  id        String     @id @default(uuid()) @db.Uuid
+  code      String     @unique
+  name      String
+  coefBp    Int        @map("coef_bp")
+  employees Employee[]
+
+  @@map("sc_grades")
+}
+
+enum EmploymentStatus {
+  ACTIVE
+  ON_LEAVE
+  TERMINATED
+}
+
+/// Hồ sơ nhân viên (tối thiểu cho chia SC; mở rộng HR sau). Dữ liệu cá nhân: chỉ quản lý, kế toán xem.
+model Employee {
+  id         String           @id @default(uuid()) @db.Uuid
+  code       String           @unique
+  fullName   String           @map("full_name")
+  propertyId String           @map("property_id") // cơ sở làm việc chính, quỹ SC của cơ sở này
+  department String // FO, HK, FB, SPA, KITCHEN, ENG, ADMIN…
+  position   String
+  gradeId    String           @map("grade_id") @db.Uuid
+  phone      String?
+  startDate  DateTime         @map("start_date") @db.Date
+  endDate    DateTime?        @map("end_date") @db.Date
+  status     EmploymentStatus @default(ACTIVE)
+  userId     String?          @unique @map("user_id") @db.Uuid
+  createdAt  DateTime         @default(now()) @map("created_at")
+  grade      ScGrade          @relation(fields: [gradeId], references: [id])
+  scEntries  ScEntry[]
+
+  @@index([propertyId, status])
+  @@map("employees")
+}
+
+enum ScPeriodStatus {
+  DRAFT
+  APPROVED // đã duyệt, khoá số liệu
+}
+
+/// Kỳ chia quỹ SC theo tháng của một cơ sở. Quỹ = tổng phí phục vụ trên các dòng folio đã qua Night Audit trong tháng.
+model ScPeriod {
+  id          String         @id @default(uuid()) @db.Uuid
+  propertyId  String         @map("property_id")
+  month       String // YYYY-MM
+  status      ScPeriodStatus @default(DRAFT)
+  collected   BigInt         @default(0) // phí phục vụ thu được trong tháng (đã chốt sổ)
+  retainBp    Int            @default(0) @map("retain_bp") // phần giữ lại (quỹ đền bù hư hỏng…), phần vạn
+  pool        BigInt         @default(0) // phần đem chia = collected - giữ lại
+  totalPoints BigInt         @default(0) @map("total_points")
+  computedAt  DateTime?      @map("computed_at")
+  approvedAt  DateTime?      @map("approved_at")
+  approvedBy  String?        @map("approved_by")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  createdBy   String?        @map("created_by")
+  entries     ScEntry[]
+
+  @@unique([propertyId, month])
+  @@map("sc_periods")
+}
+
+/// Dòng chia SC cho một nhân viên: điểm = hệ số bậc × ngày công × KPI; tiền = quỹ × điểm / tổng điểm (chia số dư lớn nhất).
+model ScEntry {
+  id         String   @id @default(uuid()) @db.Uuid
+  periodId   String   @map("period_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  coefBp     Int      @map("coef_bp") // chụp hệ số lúc tính
+  workDays   Decimal  @map("work_days") @db.Decimal(5, 1)
+  kpiBp      Int      @default(10000) @map("kpi_bp") // 10000 = 100%
+  points     BigInt   @default(0)
+  amount     BigInt   @default(0)
+  note       String?
+  period     ScPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  employee   Employee @relation(fields: [employeeId], references: [id])
+
+  @@unique([periodId, employeeId])
+  @@map("sc_entries")
 }

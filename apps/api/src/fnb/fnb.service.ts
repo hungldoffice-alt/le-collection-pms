@@ -1,0 +1,276 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { FnbCheck, FnbCheckItem, FnbCheckStatus as C, FnbSettlement, FolioStatus, Prisma, PropertyKind, ReservationStatus, Role } from '@lc/db';
+import { allocate, DEPARTMENTS, DepartmentCode } from '@lc/shared';
+import { randomBytes } from 'crypto';
+import { AuthUser, can } from '../auth/auth.types';
+import { AuditService } from '../common/audit.service';
+import { lockPropertyShared } from '../common/property-lock';
+import { FolioService } from '../folio/folio.service';
+import { PrismaService, Tx } from '../prisma/prisma.service';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { AddItemsDto, CreateMenuItemDto, CreateOutletDto, DiscountDto, OpenCheckDto, SettleDto, UpdateMenuItemDto } from './dto';
+
+/** Phục vụ, thu ngân được giảm tối đa 20%; cao hơn (tới 50%) cần quản lý */
+export const FNB_STAFF_MAX_DISCOUNT_PCT = 20;
+const DEPT_LABEL: Record<string, string> = { FB_FOOD: 'Đồ ăn', FB_BEVERAGE: 'Đồ uống', FB_ALCOHOL: 'Bia, rượu' };
+
+type ItemLike = Pick<FnbCheckItem, 'department' | 'unitPrice' | 'quantity' | 'voidedAt'>;
+
+/** Tổng tiền order: giảm giá chia theo bộ phận bằng phương pháp số dư lớn nhất để tổng luôn khớp. */
+export function checkTotals(items: ItemLike[], discountBp: number) {
+  const live = items.filter((i) => !i.voidedAt);
+  const byDept = new Map<string, bigint>();
+  for (const i of live) byDept.set(i.department, (byDept.get(i.department) ?? 0n) + i.unitPrice * BigInt(i.quantity));
+  const depts = [...byDept.keys()].sort();
+  const subtotal = depts.reduce((a, d) => a + byDept.get(d)!, 0n);
+  const discount = (subtotal * BigInt(discountBp)) / 10000n;
+  const cut = allocate(discount, depts.map((d) => byDept.get(d)!));
+  const departments = depts.map((d, i) => ({ department: d, subtotal: byDept.get(d)!, discount: cut[i], total: byDept.get(d)! - cut[i] }));
+  return { subtotal, discount, total: subtotal - discount, departments };
+}
+
+@Injectable()
+export class FnbService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly folio: FolioService,
+    private readonly audit: AuditService,
+    private readonly rt: RealtimeGateway,
+  ) {}
+
+  // ------------------------------------------------------------ điểm bán, thực đơn
+
+  /** Điểm bán của cơ sở kèm sơ đồ bàn và order đang mở của từng bàn */
+  async outlets(propertyId: string) {
+    const outlets = await this.prisma.fnbOutlet.findMany({
+      where: { propertyId, isActive: true },
+      include: { tables: { where: { isActive: true }, orderBy: { sort: 'asc' } }, checks: { where: { status: C.OPEN }, include: { items: true } } },
+      orderBy: { name: 'asc' },
+    });
+    return outlets.map(({ checks, ...o }) => ({
+      ...o,
+      openChecks: checks.map((c) => ({ id: c.id, number: c.number, tableId: c.tableId, covers: c.covers, guestName: c.guestName, openedAt: c.openedAt, total: checkTotals(c.items, c.discountBp).total, pending: c.items.filter((i) => !i.sentAt && !i.voidedAt).length })),
+    }));
+  }
+
+  async createOutlet(propertyId: string, dto: CreateOutletDto) {
+    if (await this.prisma.fnbOutlet.findUnique({ where: { propertyId_code: { propertyId, code: dto.code } } })) throw new ConflictException('Mã điểm bán đã có');
+    return this.prisma.fnbOutlet.create({ data: { propertyId, ...dto } });
+  }
+
+  async menu(outletId: string) {
+    const o = await this.prisma.fnbOutlet.findUnique({ where: { id: outletId }, include: { items: { orderBy: [{ sort: 'asc' }, { name: 'asc' }] } } });
+    if (!o) throw new NotFoundException('Không có điểm bán');
+    return o.items;
+  }
+
+  async createItem(outletId: string, dto: CreateMenuItemDto, u: AuthUser) {
+    return this.prisma.$transaction(async (tx) => {
+      const o = await tx.fnbOutlet.findUnique({ where: { id: outletId } });
+      if (!o) throw new NotFoundException('Không có điểm bán');
+      if (await tx.fnbMenuItem.findUnique({ where: { outletId_code: { outletId, code: dto.code } } })) throw new ConflictException(`Mã món ${dto.code} đã có`);
+      const it = await tx.fnbMenuItem.create({ data: { outletId, code: dto.code, name: dto.name, category: dto.category, department: dto.department, price: BigInt(dto.price) } });
+      await this.audit.log(tx, { actor: u.username, propertyId: o.propertyId, action: 'fnb.item.create', entity: 'fnb_menu_item', entityId: it.id, after: it });
+      return it;
+    });
+  }
+
+  async updateItem(id: string, dto: UpdateMenuItemDto, u: AuthUser) {
+    return this.prisma.$transaction(async (tx) => {
+      const before = await tx.fnbMenuItem.findUnique({ where: { id }, include: { outlet: true } });
+      if (!before) throw new NotFoundException('Không có món');
+      const it = await tx.fnbMenuItem.update({ where: { id }, data: { ...dto, price: dto.price === undefined ? undefined : BigInt(dto.price) } });
+      await this.audit.log(tx, { actor: u.username, propertyId: before.outlet.propertyId, action: 'fnb.item.update', entity: 'fnb_menu_item', entityId: id, before: { ...before, outlet: undefined }, after: it });
+      return it;
+    });
+  }
+
+  // ------------------------------------------------------------ order
+
+  async open(outletId: string, dto: OpenCheckDto, u: AuthUser) {
+    const o = await this.prisma.fnbOutlet.findUnique({ where: { id: outletId } });
+    if (!o || !o.isActive) throw new NotFoundException('Không có điểm bán');
+    if (dto.tableId && !(await this.prisma.fnbTable.findFirst({ where: { id: dto.tableId, outletId, isActive: true } }))) throw new NotFoundException('Bàn không thuộc điểm bán này');
+    let guestName = dto.guestName;
+    if (dto.reservationId) {
+      const r = await this.inHouseReservation(dto.reservationId);
+      guestName ||= r.guest.fullName;
+    }
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const c = await tx.fnbCheck.create({
+          data: { number: `${o.code}-${randomBytes(3).toString('hex').toUpperCase()}`, propertyId: o.propertyId, outletId, tableId: dto.tableId, covers: dto.covers ?? 1, guestName, reservationId: dto.reservationId, openedBy: u.username },
+        });
+        await this.audit.log(tx, { actor: u.username, propertyId: o.propertyId, action: 'fnb.check.open', entity: 'fnb_check', entityId: c.id, after: c });
+        return c;
+      });
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new ConflictException('Bàn này đang có order mở');
+      throw e;
+    }
+  }
+
+  async get(id: string) {
+    const c = await this.prisma.fnbCheck.findUnique({
+      where: { id },
+      include: { items: { orderBy: { createdAt: 'asc' } }, table: { select: { name: true } }, outlet: { select: { name: true, code: true, propertyId: true } }, reservation: { select: { code: true, propertyId: true, rooms: { select: { room: { select: { number: true } } } } } } },
+    });
+    if (!c) throw new NotFoundException('Không có order');
+    const { reservation, ...rest } = c;
+    return { ...rest, inHouse: reservation ? { code: reservation.code, propertyId: reservation.propertyId, rooms: reservation.rooms.map((r) => r.room.number) } : null, totals: checkTotals(c.items, c.discountBp) };
+  }
+
+  async addItems(id: string, dto: AddItemsDto, u: AuthUser) {
+    await this.prisma.$transaction(async (tx) => {
+      const c = await this.lockOpen(tx, id);
+      const menu = await tx.fnbMenuItem.findMany({ where: { id: { in: dto.items.map((i) => i.menuItemId) }, outletId: c.outletId, isActive: true } });
+      const byId = new Map(menu.map((m) => [m.id, m]));
+      for (const line of dto.items) {
+        const m = byId.get(line.menuItemId);
+        if (!m) throw new BadRequestException('Món không có trong thực đơn của điểm bán này');
+        await tx.fnbCheckItem.create({ data: { checkId: id, menuItemId: m.id, name: m.name, department: m.department, unitPrice: m.price, quantity: line.quantity, note: line.note, createdBy: u.username } });
+      }
+    });
+    return this.get(id);
+  }
+
+  /** Báo bếp/bar: đánh dấu các món chưa gửi và phát phiếu qua WebSocket cho màn hình bếp. */
+  async send(id: string, u: AuthUser) {
+    const ticket = await this.prisma.$transaction(async (tx) => {
+      const c = await this.lockOpen(tx, id);
+      const pending = await tx.fnbCheckItem.findMany({ where: { checkId: id, sentAt: null, voidedAt: null }, orderBy: { createdAt: 'asc' } });
+      if (!pending.length) throw new ConflictException('Không có món mới để báo bếp');
+      const now = new Date();
+      await tx.fnbCheckItem.updateMany({ where: { id: { in: pending.map((p) => p.id) } }, data: { sentAt: now } });
+      const table = c.tableId ? await tx.fnbTable.findUnique({ where: { id: c.tableId } }) : null;
+      return { checkId: id, number: c.number, outletId: c.outletId, table: table?.name ?? null, sentAt: now, by: u.username, items: pending.map((p) => ({ name: p.name, quantity: p.quantity, note: p.note, department: p.department })) };
+    });
+    this.rt.emit([`property:${(await this.prisma.fnbCheck.findUniqueOrThrow({ where: { id }, select: { propertyId: true } })).propertyId}`], 'fnb.ticket', ticket);
+    return ticket;
+  }
+
+  /** Huỷ món: món chưa báo bếp thì phục vụ tự huỷ; món đã báo bếp cần quản lý và lý do. */
+  async voidItem(itemId: string, reason: string, u: AuthUser) {
+    return this.prisma.$transaction(async (tx) => {
+      const it = await tx.fnbCheckItem.findUnique({ where: { id: itemId } });
+      if (!it) throw new NotFoundException('Không có món');
+      const c = await this.lockOpen(tx, it.checkId);
+      if (it.voidedAt) throw new ConflictException('Món đã huỷ');
+      if (it.sentAt && !can(u, [Role.MANAGER], c.propertyId)) throw new ForbiddenException('Món đã báo bếp, cần quản lý huỷ');
+      const v = await tx.fnbCheckItem.update({ where: { id: itemId }, data: { voidedAt: new Date(), voidedBy: u.username, voidReason: reason } });
+      await this.audit.log(tx, { actor: u.username, propertyId: c.propertyId, action: 'fnb.item.void', entity: 'fnb_check_item', entityId: itemId, before: { name: it.name, quantity: it.quantity, sent: !!it.sentAt }, after: { reason }, sensitive: !!it.sentAt });
+      return v;
+    });
+  }
+
+  async discount(id: string, dto: DiscountDto, u: AuthUser) {
+    await this.prisma.$transaction(async (tx) => {
+      const c = await this.lockOpen(tx, id);
+      if (dto.pct > FNB_STAFF_MAX_DISCOUNT_PCT && !can(u, [Role.MANAGER], c.propertyId)) throw new ForbiddenException(`Giảm trên ${FNB_STAFF_MAX_DISCOUNT_PCT}% cần quản lý duyệt`);
+      await tx.fnbCheck.update({ where: { id }, data: { discountBp: dto.pct * 100, discountNote: dto.pct ? dto.note : null } });
+      await this.audit.log(tx, { actor: u.username, propertyId: c.propertyId, action: 'fnb.check.discount', entity: 'fnb_check', entityId: id, before: { discountBp: c.discountBp }, after: { discountBp: dto.pct * 100, note: dto.note } });
+    });
+    return this.get(id);
+  }
+
+  async transfer(id: string, tableId: string, u: AuthUser) {
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const c = await this.lockOpen(tx, id);
+        if (!(await tx.fnbTable.findFirst({ where: { id: tableId, outletId: c.outletId, isActive: true } }))) throw new NotFoundException('Bàn không thuộc điểm bán này');
+        await tx.fnbCheck.update({ where: { id }, data: { tableId } });
+        await this.audit.log(tx, { actor: u.username, propertyId: c.propertyId, action: 'fnb.check.transfer', entity: 'fnb_check', entityId: id, before: { tableId: c.tableId }, after: { tableId } });
+      });
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new ConflictException('Bàn mới đang có order mở');
+      throw e;
+    }
+    return this.get(id);
+  }
+
+  /** Huỷ cả order: chỉ khi không còn món nào đã báo bếp mà chưa huỷ. */
+  async voidCheck(id: string, reason: string, u: AuthUser) {
+    return this.prisma.$transaction(async (tx) => {
+      const c = await this.lockOpen(tx, id);
+      if (await tx.fnbCheckItem.count({ where: { checkId: id, sentAt: { not: null }, voidedAt: null } })) throw new ConflictException('Order còn món đã báo bếp, cần huỷ từng món trước');
+      await tx.fnbCheckItem.updateMany({ where: { checkId: id, voidedAt: null }, data: { voidedAt: new Date(), voidedBy: u.username, voidReason: reason } });
+      const v = await tx.fnbCheck.update({ where: { id }, data: { status: C.VOID, settledAt: new Date(), settledBy: u.username } });
+      await this.audit.log(tx, { actor: u.username, propertyId: c.propertyId, action: 'fnb.check.void', entity: 'fnb_check', entityId: id, after: { reason } });
+      return v;
+    });
+  }
+
+  /**
+   * Tính tiền: ghi mỗi bộ phận (đồ ăn, đồ uống, rượu) một dòng folio, đã trừ giảm giá, đúng một lần (sourceKey FNB:<order>:<bộ phận>).
+   * ROOM: vào folio đang mở của khách đang lưu trú (cơ sở nào trong chuỗi cũng được). DIRECT: folio vãng lai tại cơ sở của điểm bán.
+   */
+  async settle(id: string, dto: SettleDto, u: AuthUser) {
+    const out = await this.prisma.$transaction(async (tx) => {
+      const c = await this.lockOpen(tx, id);
+      const items = await tx.fnbCheckItem.findMany({ where: { checkId: id } });
+      const t = checkTotals(items, c.discountBp);
+      if (t.subtotal === 0n) throw new ConflictException('Order chưa có món');
+      const outlet = await tx.fnbOutlet.findUniqueOrThrow({ where: { id: c.outletId } });
+      let folioId: string;
+      let property;
+      let reservationId = c.reservationId;
+      if (dto.settlement === FnbSettlement.ROOM) {
+        reservationId = dto.reservationId ?? c.reservationId;
+        if (!reservationId) throw new BadRequestException('Cần chọn khách đang lưu trú để ghi vào phòng');
+        const r = await tx.reservation.findUnique({ where: { id: reservationId }, include: { folios: { where: { status: FolioStatus.OPEN }, orderBy: { createdAt: 'asc' } } } });
+        if (!r) throw new NotFoundException('Không có đặt phòng');
+        if (r.status !== ReservationStatus.CHECKED_IN) throw new ConflictException('Khách chưa nhận phòng hoặc đã trả phòng, không ghi vào phòng được');
+        if (!r.folios.length) throw new ConflictException('Đặt phòng không có folio đang mở');
+        property = await lockPropertyShared(tx, r.propertyId);
+        folioId = r.folios[0].id;
+      } else {
+        property = await lockPropertyShared(tx, c.propertyId);
+        folioId = (await tx.folio.create({ data: { propertyId: c.propertyId, label: `${outlet.name} ${c.number}` } })).id;
+      }
+      // món chưa báo bếp coi như phục vụ luôn lúc tính tiền
+      await tx.fnbCheckItem.updateMany({ where: { checkId: id, sentAt: null, voidedAt: null }, data: { sentAt: new Date() } });
+      const lines = [];
+      for (const d of t.departments) {
+        if (d.total <= 0n) continue;
+        const desc = `${outlet.name} ${c.number}: ${DEPT_LABEL[d.department] ?? DEPARTMENTS[d.department as DepartmentCode].name}${c.discountBp ? ` · giảm ${c.discountBp / 100}% ${c.discountNote ?? ''}`.trimEnd() : ''}`;
+        lines.push(await this.folio.chargeTx(tx, { folioId, property, department: d.department as DepartmentCode, gross: d.total, description: desc, sourceKey: `FNB:${id}:${d.department}`, actor: u.username }));
+      }
+      const done = await tx.fnbCheck.update({ where: { id }, data: { status: C.SETTLED, settlement: dto.settlement, folioId, reservationId, settledAt: new Date(), settledBy: u.username } });
+      await this.audit.log(tx, { actor: u.username, propertyId: c.propertyId, action: 'fnb.check.settle', entity: 'fnb_check', entityId: id, after: { settlement: dto.settlement, folioId, total: t.total, chargedProperty: property.id } });
+      return { check: done, folioId, lines, totals: t };
+    });
+    return out;
+  }
+
+  /** Khách đang lưu trú trong chuỗi (trừ spa), khách của chính cơ sở lên trước. Chỉ trả tên và số phòng. */
+  async inHouse(propertyId: string, q?: string) {
+    const term = q?.trim();
+    const rs = await this.prisma.reservation.findMany({
+      where: {
+        status: ReservationStatus.CHECKED_IN,
+        property: { kind: { not: PropertyKind.SPA } },
+        ...(term ? { OR: [{ guest: { fullName: { contains: term, mode: Prisma.QueryMode.insensitive } } }, { rooms: { some: { room: { number: { equals: term, mode: Prisma.QueryMode.insensitive } } } } }, { code: term.toUpperCase() }] } : {}),
+      },
+      include: { guest: { select: { fullName: true } }, rooms: { select: { room: { select: { number: true } } } } },
+      take: 200,
+    });
+    return rs
+      .map((r) => ({ reservationId: r.id, code: r.code, propertyId: r.propertyId, rooms: r.rooms.map((x) => x.room.number), guestName: r.guest.fullName }))
+      .sort((a, b) => Number(b.propertyId === propertyId) - Number(a.propertyId === propertyId) || a.propertyId.localeCompare(b.propertyId) || (a.rooms[0] ?? '').localeCompare(b.rooms[0] ?? ''));
+  }
+
+  private async inHouseReservation(id: string) {
+    const r = await this.prisma.reservation.findUnique({ where: { id }, include: { guest: true, property: true } });
+    if (!r || r.property.kind === PropertyKind.SPA) throw new NotFoundException('Không có đặt phòng');
+    if (r.status !== ReservationStatus.CHECKED_IN) throw new ConflictException('Khách chưa nhận phòng hoặc đã trả phòng');
+    return r;
+  }
+
+  private async lockOpen(tx: Tx, id: string): Promise<FnbCheck> {
+    await tx.$queryRaw`SELECT id FROM fnb_checks WHERE id = ${id}::uuid FOR UPDATE`;
+    const c = await tx.fnbCheck.findUnique({ where: { id } });
+    if (!c) throw new NotFoundException('Không có order');
+    if (c.status !== C.OPEN) throw new ConflictException('Order đã đóng');
+    return c;
+  }
+}

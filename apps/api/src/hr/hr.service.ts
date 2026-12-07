@@ -1,0 +1,198 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { EmploymentStatus, Prisma, ScPeriodStatus } from '@lc/db';
+import { allocate, fromDbDate } from '@lc/shared';
+import type { AuthUser } from '../auth/auth.types';
+import { AuditService } from '../common/audit.service';
+import { PrismaService, Tx } from '../prisma/prisma.service';
+import { CreateEmployeeDto, CreatePeriodDto, UpdateEmployeeDto, UpdateEntriesDto } from './dto';
+
+const day = (s: string) => new Date(`${s}T00:00:00Z`);
+function monthRange(month: string) {
+  const [y, m] = month.split('-').map(Number);
+  const from = new Date(Date.UTC(y, m - 1, 1));
+  const to = new Date(Date.UTC(y, m, 1)); // ngày đầu tháng sau (không tính)
+  return { from, to, days: Math.round((to.getTime() - from.getTime()) / 86400_000) };
+}
+/** Số ngày làm việc tối đa của nhân viên trong tháng (giao giữa thời gian làm việc và tháng) */
+function eligibleDays(e: { startDate: Date; endDate: Date | null }, from: Date, to: Date) {
+  const a = Math.max(e.startDate.getTime(), from.getTime());
+  const b = Math.min(e.endDate ? e.endDate.getTime() + 86400_000 : to.getTime(), to.getTime());
+  return Math.max(0, Math.round((b - a) / 86400_000));
+}
+const tenths = (d: Prisma.Decimal | number) => BigInt(Math.round(Number(d) * 10));
+
+/**
+ * Nhân sự tối thiểu và chia quỹ phí phục vụ 5% theo tháng:
+ * quỹ = phí phục vụ trên các dòng folio của cơ sở đã qua Night Audit trong tháng (gồm cả giảm trừ, điều chỉnh),
+ * trừ phần giữ lại; điểm mỗi người = hệ số bậc × ngày công × KPI; tiền = quỹ × điểm / tổng điểm, chia theo số dư lớn nhất nên tổng khớp từng đồng.
+ */
+@Injectable()
+export class HrService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  // ------------------------------------------------------------ nhân viên
+
+  grades() {
+    return this.prisma.scGrade.findMany({ orderBy: { coefBp: 'asc' } });
+  }
+
+  employees(propertyId: string) {
+    return this.prisma.employee.findMany({ where: { propertyId }, include: { grade: true }, orderBy: [{ status: 'asc' }, { department: 'asc' }, { fullName: 'asc' }] });
+  }
+
+  async createEmployee(propertyId: string, dto: CreateEmployeeDto, u: AuthUser) {
+    const grade = await this.prisma.scGrade.findUnique({ where: { code: dto.gradeCode } });
+    if (!grade) throw new BadRequestException('Không có bậc ' + dto.gradeCode);
+    if (await this.prisma.employee.findUnique({ where: { code: dto.code } })) throw new ConflictException('Mã nhân viên đã có');
+    return this.prisma.$transaction(async (tx) => {
+      const e = await tx.employee.create({
+        data: { code: dto.code, fullName: dto.fullName, propertyId, department: dto.department, position: dto.position, gradeId: grade.id, phone: dto.phone, startDate: day(dto.startDate), userId: dto.userId },
+        include: { grade: true },
+      });
+      await this.audit.log(tx, { actor: u.username, propertyId, action: 'hr.employee.create', entity: 'employee', entityId: e.id, after: { code: e.code, department: e.department, position: e.position, grade: grade.code }, sensitive: true });
+      return e;
+    });
+  }
+
+  async updateEmployee(id: string, dto: UpdateEmployeeDto, u: AuthUser) {
+    return this.prisma.$transaction(async (tx) => {
+      const before = await tx.employee.findUnique({ where: { id }, include: { grade: true } });
+      if (!before) throw new NotFoundException('Không có nhân viên');
+      let gradeId: string | undefined;
+      if (dto.gradeCode) {
+        const g = await tx.scGrade.findUnique({ where: { code: dto.gradeCode } });
+        if (!g) throw new BadRequestException('Không có bậc ' + dto.gradeCode);
+        gradeId = g.id;
+      }
+      const { gradeCode: _g, endDate, ...rest } = dto;
+      const e = await tx.employee.update({ where: { id }, data: { ...rest, gradeId, endDate: endDate ? day(endDate) : undefined }, include: { grade: true } });
+      await this.audit.log(tx, { actor: u.username, propertyId: e.propertyId, action: 'hr.employee.update', entity: 'employee', entityId: id, before: { grade: before.grade.code, status: before.status, department: before.department, position: before.position }, after: { grade: e.grade.code, status: e.status, department: e.department, position: e.position, endDate }, sensitive: true });
+      return e;
+    });
+  }
+
+  // ------------------------------------------------------------ kỳ chia SC
+
+  periods(propertyId: string) {
+    return this.prisma.scPeriod.findMany({ where: { propertyId }, orderBy: { month: 'desc' } });
+  }
+
+  async createPeriod(propertyId: string, dto: CreatePeriodDto, u: AuthUser) {
+    if (!(await this.prisma.property.findUnique({ where: { id: propertyId } }))) throw new NotFoundException('Không có cơ sở');
+    const { from, to } = monthRange(dto.month);
+    try {
+      const id = await this.prisma.$transaction(async (tx) => {
+        const p = await tx.scPeriod.create({ data: { propertyId, month: dto.month, retainBp: Math.round((dto.retainPct ?? 0) * 100), createdBy: u.username } });
+        const staff = await tx.employee.findMany({
+          where: { propertyId, status: { not: EmploymentStatus.TERMINATED }, startDate: { lt: to }, OR: [{ endDate: null }, { endDate: { gte: from } }] },
+          include: { grade: true },
+        });
+        // nhân viên đã nghỉ việc nhưng còn làm trong tháng vẫn được chia
+        const left = await tx.employee.findMany({ where: { propertyId, status: EmploymentStatus.TERMINATED, startDate: { lt: to }, endDate: { gte: from } }, include: { grade: true } });
+        for (const e of [...staff, ...left]) {
+          await tx.scEntry.create({ data: { periodId: p.id, employeeId: e.id, coefBp: e.grade.coefBp, workDays: eligibleDays(e, from, to), kpiBp: 10000 } });
+        }
+        await this.compute(tx, p.id);
+        await this.audit.log(tx, { actor: u.username, propertyId, action: 'sc.period.create', entity: 'sc_period', entityId: p.id, after: { month: dto.month, retainBp: p.retainBp, staff: staff.length + left.length } });
+        return p.id;
+      });
+      return this.get(id);
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new ConflictException(`Đã có kỳ chia SC tháng ${dto.month}`);
+      throw e;
+    }
+  }
+
+  async updateEntries(id: string, dto: UpdateEntriesDto, u: AuthUser) {
+    await this.prisma.$transaction(async (tx) => {
+      const p = await this.lockDraft(tx, id);
+      for (const e of dto.entries) {
+        if (Math.round(e.workDays * 2) !== e.workDays * 2) throw new BadRequestException('Ngày công theo bước 0,5');
+        const r = await tx.scEntry.updateMany({ where: { periodId: id, employeeId: e.employeeId }, data: { workDays: e.workDays, kpiBp: e.kpiPct * 100, note: e.note } });
+        if (!r.count) throw new BadRequestException('Nhân viên không thuộc kỳ chia này');
+      }
+      await this.compute(tx, id);
+      await this.audit.log(tx, { actor: u.username, propertyId: p.propertyId, action: 'sc.entries.update', entity: 'sc_period', entityId: id, after: dto.entries });
+    });
+    return this.get(id);
+  }
+
+  async recompute(id: string) {
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockDraft(tx, id);
+      await this.compute(tx, id);
+    });
+    return this.get(id);
+  }
+
+  /** Duyệt: chỉ khi mọi ngày trong tháng đã qua Night Audit, để quỹ không còn thay đổi. */
+  async approve(id: string, u: AuthUser) {
+    await this.prisma.$transaction(async (tx) => {
+      const p = await this.lockDraft(tx, id);
+      const prop = await tx.property.findUniqueOrThrow({ where: { id: p.propertyId } });
+      const { to } = monthRange(p.month);
+      if (prop.businessDate < to) throw new ConflictException(`Tháng ${p.month} chưa chốt sổ hết (ngày kinh doanh hiện tại ${fromDbDate(prop.businessDate)}), chưa duyệt được`);
+      const c = await this.compute(tx, id);
+      if (c.pool > 0n && c.totalPoints === 0n) throw new ConflictException('Chưa có ngày công nào để chia');
+      await tx.scPeriod.update({ where: { id }, data: { status: ScPeriodStatus.APPROVED, approvedAt: new Date(), approvedBy: u.username } });
+      await this.audit.log(tx, { actor: u.username, propertyId: p.propertyId, action: 'sc.period.approve', entity: 'sc_period', entityId: id, after: { pool: c.pool, collected: c.collected } });
+    });
+    return this.get(id);
+  }
+
+  async get(id: string) {
+    const p = await this.prisma.scPeriod.findUnique({
+      where: { id },
+      include: { entries: { include: { employee: { select: { code: true, fullName: true, department: true, position: true, status: true, grade: { select: { code: true, name: true } } } } }, orderBy: [{ employee: { department: 'asc' } }, { employee: { fullName: 'asc' } }] } },
+    });
+    if (!p) throw new NotFoundException('Không có kỳ chia');
+    return { ...p, retained: p.collected > 0n ? p.collected - p.pool : 0n, entries: p.entries.map((e) => ({ ...e, workDays: Number(e.workDays) })) };
+  }
+
+  /** File chia SC cho kế toán lương: UTF-8 có BOM để Excel đọc đúng tiếng Việt, kèm bút toán gợi ý Nợ 3388 / Có 334. */
+  async exportCsv(id: string) {
+    const p = await this.get(id);
+    const esc = (v: unknown) => {
+      const s = String(v ?? '');
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const rows = [
+      ['Mã NV', 'Họ tên', 'Bộ phận', 'Chức danh', 'Bậc', 'Hệ số', 'Ngày công', 'KPI %', 'Điểm', 'Số tiền SC (VND)', 'Ghi chú'],
+      ...p.entries.map((e) => [e.employee.code, e.employee.fullName, e.employee.department, e.employee.position, e.employee.grade.code, (e.coefBp / 10000).toFixed(2), e.workDays, e.kpiBp / 100, e.points, e.amount, e.note ?? '']),
+      [],
+      ['Phí phục vụ thu trong tháng', '', '', '', '', '', '', '', '', p.collected],
+      ['Giữ lại', `${p.retainBp / 100}%`, '', '', '', '', '', '', '', p.retained],
+      ['Tổng chia', '', '', '', '', '', '', '', p.totalPoints, p.pool],
+      ['Bút toán gợi ý', 'Nợ 3388 / Có 334', '', '', '', '', '', '', '', p.pool],
+    ];
+    return {
+      filename: `SC_${p.propertyId}_${p.month}${p.status === ScPeriodStatus.DRAFT ? '_NHAP' : ''}.csv`,
+      body: '﻿' + rows.map((r) => r.map(esc).join(',')).join('\r\n') + '\r\n',
+    };
+  }
+
+  private async compute(tx: Tx, id: string) {
+    const p = await tx.scPeriod.findUniqueOrThrow({ where: { id }, include: { entries: { orderBy: { id: 'asc' } } } });
+    const { from, to } = monthRange(p.month);
+    const agg = await tx.folioLine.aggregate({ where: { propertyId: p.propertyId, businessDate: { gte: from, lt: to }, nightAuditId: { not: null } }, _sum: { serviceCharge: true } });
+    const collected = agg._sum.serviceCharge ?? 0n;
+    const pool = collected > 0n ? collected - (collected * BigInt(p.retainBp)) / 10000n : 0n;
+    const points = p.entries.map((e) => BigInt(e.coefBp) * tenths(e.workDays) * BigInt(e.kpiBp));
+    const totalPoints = points.reduce((a, b) => a + b, 0n);
+    const amounts = totalPoints > 0n ? allocate(pool, points) : points.map(() => 0n);
+    for (const [i, e] of p.entries.entries()) await tx.scEntry.update({ where: { id: e.id }, data: { points: points[i], amount: amounts[i] } });
+    await tx.scPeriod.update({ where: { id }, data: { collected, pool, totalPoints, computedAt: new Date() } });
+    return { collected, pool, totalPoints };
+  }
+
+  private async lockDraft(tx: Tx, id: string) {
+    await tx.$queryRaw`SELECT id FROM sc_periods WHERE id = ${id}::uuid FOR UPDATE`;
+    const p = await tx.scPeriod.findUnique({ where: { id } });
+    if (!p) throw new NotFoundException('Không có kỳ chia');
+    if (p.status !== ScPeriodStatus.DRAFT) throw new ConflictException('Kỳ chia đã duyệt, không sửa được');
+    return p;
+  }
+}

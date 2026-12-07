@@ -125,6 +125,56 @@ async function main() {
       { propertyId: SPA, name: 'Minh', gender: 'M' },
     ] });
   }
+  /* F&B: điểm bán, bàn, thực đơn MẪU (giá đã gồm phí phục vụ và VAT). Thay bằng thực đơn thật của từng điểm bán. */
+  const FNB_MENU: [string, string, string, string, number][] = [
+    ['APP01', 'Khai vị', 'FB_FOOD', 'Gỏi cuốn tôm thịt', 120],
+    ['APP02', 'Khai vị', 'FB_FOOD', 'Chả giò hải sản', 140],
+    ['APP03', 'Khai vị', 'FB_FOOD', 'Gỏi xoài khô mực', 150],
+    ['MAIN01', 'Món chính', 'FB_FOOD', 'Phở bò', 150],
+    ['MAIN02', 'Món chính', 'FB_FOOD', 'Bún quậy Phú Quốc', 120],
+    ['MAIN03', 'Món chính', 'FB_FOOD', 'Cơm chiên hải sản', 180],
+    ['MAIN04', 'Món chính', 'FB_FOOD', 'Cá mú hấp Hồng Kông', 450],
+    ['MAIN05', 'Món chính', 'FB_FOOD', 'Mì Ý sốt bò bằm', 190],
+    ['DES01', 'Tráng miệng', 'FB_FOOD', 'Chè khúc bạch', 80],
+    ['DES02', 'Tráng miệng', 'FB_FOOD', 'Đĩa trái cây nhiệt đới', 120],
+    ['DRK01', 'Đồ uống', 'FB_BEVERAGE', 'Cà phê sữa đá', 60],
+    ['DRK02', 'Đồ uống', 'FB_BEVERAGE', 'Nước dừa tươi', 70],
+    ['DRK03', 'Đồ uống', 'FB_BEVERAGE', 'Sinh tố xoài', 80],
+    ['DRK04', 'Đồ uống', 'FB_BEVERAGE', 'Nước suối', 30],
+    ['BAR01', 'Bia, rượu', 'FB_ALCOHOL', 'Bia Saigon Special', 50],
+    ['BAR02', 'Bia, rượu', 'FB_ALCOHOL', 'Bia Heineken', 60],
+    ['BAR03', 'Bia, rượu', 'FB_ALCOHOL', 'Rượu sim Phú Quốc (ly)', 90],
+    ['BAR04', 'Bia, rượu', 'FB_ALCOHOL', 'Mojito', 150],
+    ['BAR05', 'Bia, rượu', 'FB_ALCOHOL', 'Vang đỏ (ly)', 180],
+  ];
+  const OUTLETS: [string, string, string, 'RESTAURANT' | 'BAR' | 'ROOM_SERVICE', string[]][] = [
+    ['LE_BOUTIQUE', 'BISTRO', 'Le Bistro', 'RESTAURANT', ['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8']],
+    ['LE_GARDEN', 'GARDEN', 'Garden Restaurant', 'RESTAURANT', ['G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'G9', 'G10']],
+    ['LE_GARDEN', 'POOLBAR', 'Pool Bar', 'BAR', ['P1', 'P2', 'P3', 'P4', 'P5', 'P6']],
+    ['LE_LODGE', 'BBQ', 'Lodge BBQ', 'RESTAURANT', ['L1', 'L2', 'L3', 'L4', 'L5', 'L6']],
+    ['LE_JARDIN', 'INVILLA', 'In-villa Dining', 'ROOM_SERVICE', []],
+  ];
+  for (const [pid, code, name, kind, tables] of OUTLETS) {
+    const o = await prisma.fnbOutlet.upsert({ where: { propertyId_code: { propertyId: pid, code } }, update: { name, kind }, create: { propertyId: pid, code, name, kind } });
+    for (const [i, t] of tables.entries()) {
+      await prisma.fnbTable.upsert({ where: { outletId_name: { outletId: o.id, name: t } }, update: {}, create: { outletId: o.id, name: t, sort: i, seats: kind === 'BAR' ? 2 : 4 } });
+    }
+    for (const [i, [c, category, department, n, k]] of FNB_MENU.entries()) {
+      if (kind === 'BAR' && department === 'FB_FOOD' && category !== 'Khai vị') continue;
+      await prisma.fnbMenuItem.upsert({ where: { outletId_code: { outletId: o.id, code: c } }, update: {}, create: { outletId: o.id, code: c, name: n, category, department, price: BigInt(k) * 1000n, sort: i } });
+    }
+  }
+  /* Bậc nhân viên và hệ số chia quỹ phí phục vụ (mẫu, chỉnh theo quy chế lương của công ty) */
+  const GRADES: [string, string, number][] = [
+    ['B1', 'Thử việc, thời vụ', 8000],
+    ['B2', 'Nhân viên', 10000],
+    ['B3', 'Nhân viên lâu năm, ca trưởng', 12000],
+    ['B4', 'Giám sát', 15000],
+    ['B5', 'Trưởng bộ phận', 20000],
+  ];
+  for (const [code, name, coefBp] of GRADES) {
+    await prisma.scGrade.upsert({ where: { code }, update: {}, create: { code, name, coefBp } });
+  }
   /* Tài khoản quản trị đầu tiên: chỉ tạo khi chưa có. Mật khẩu lấy từ SEED_ADMIN_PASSWORD, không có thì sinh ngẫu nhiên và in ra một lần. */
   if (!(await prisma.user.findUnique({ where: { username: 'admin' } }))) {
     const pw = process.env.SEED_ADMIN_PASSWORD ?? randomBytes(9).toString('base64url');

@@ -12,7 +12,7 @@ export const ALLOW = 'lc:allow';
  * - "body:folioId": tra cơ sở của folio trong body
  * - "any": có vai trò này ở bất kỳ cơ sở nào
  */
-export type Scope = 'param:propertyId' | 'body:propertyId' | 'folio' | 'reservation' | 'folioLine' | 'nightAudit' | 'paymentRequest' | 'room' | 'outOfOrder' | 'spaAppointment' | 'spaService' | 'body:folioId' | 'any';
+export type Scope = 'param:propertyId' | 'body:propertyId' | 'folio' | 'reservation' | 'folioLine' | 'nightAudit' | 'paymentRequest' | 'room' | 'outOfOrder' | 'spaAppointment' | 'spaService' | 'fnbOutlet' | 'fnbCheck' | 'fnbCheckItem' | 'fnbMenuItem' | 'employee' | 'scPeriod' | 'body:folioId' | 'any';
 
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 export const Allow = (roles: Role[], scope: Scope) => SetMetadata(ALLOW, { roles, scope });
@@ -23,7 +23,7 @@ export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionConte
 /** Các nhóm vai trò dùng chung */
 export const R = {
   FRONT: [Role.FRONT_OFFICE, Role.MANAGER],
-  CASHIER: [Role.FRONT_OFFICE, Role.ACCOUNTANT, Role.MANAGER, Role.SPA], // SPA: thu tiền folio vãng lai tại spa của mình
+  CASHIER: [Role.FRONT_OFFICE, Role.ACCOUNTANT, Role.MANAGER, Role.SPA, Role.FNB], // SPA, FNB: thu tiền folio vãng lai tại cơ sở của mình
   FINANCE: [Role.ACCOUNTANT, Role.MANAGER],
   AUDIT: [Role.FRONT_OFFICE, Role.ACCOUNTANT, Role.MANAGER],
   VIEW_ROOMS: [Role.FRONT_OFFICE, Role.MANAGER, Role.HOUSEKEEPING, Role.ACCOUNTANT],
