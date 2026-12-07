@@ -39,10 +39,31 @@ pnpm dev            # API http://localhost:4000/api, web http://localhost:3000
 
 Kiểm thử: `pnpm test`. Test API tự tạo một CSDL tạm `lcpms_test_<thời gian>` nên không đụng dữ liệu thật (cần `psql` trong PATH).
 
+## Đăng nhập và phân quyền
+
+- Lần đầu chạy `pnpm db:seed` tạo tài khoản `admin` (mật khẩu theo `SEED_ADMIN_PASSWORD`, hoặc in ra màn hình). Đổi mật khẩu ngay sau khi đăng nhập.
+- Đăng nhập `POST /api/auth/login` trả JWT (mặc định 12 giờ). Mọi API cần `Authorization: Bearer <token>`, trừ webhook ngân hàng và trang QR thanh toán của khách.
+- Vai trò gán theo từng cơ sở (hoặc toàn chuỗi): `ADMIN`, `MANAGER`, `FRONT_OFFICE`, `ACCOUNTANT`, `HOUSEKEEPING`. Quyền được kiểm theo cơ sở của dữ liệu (đặt phòng, folio, Night Audit…), nên lễ tân Le Boutique không xem được folio Le Garden.
+- Route chưa khai báo quyền mặc định chỉ ADMIN dùng được. Mọi thao tác ghi `audit_logs` kèm tên người làm.
+
+| Chức năng | Lễ tân | Kế toán | Quản lý | Buồng phòng |
+|---|---|---|---|---|
+| Đặt, huỷ, nhận, trả phòng | ✓ | | ✓ | |
+| Xem folio, ghi phát sinh, thu tiền, tạo QR | ✓ | ✓ | ✓ | |
+| Giảm trừ / điều chỉnh | | ✓ | ✓ | |
+| Night Audit | ✓ | ✓ | ✓ | |
+| File MISA, giao dịch ngân hàng | | ✓ | ✓ | |
+| Sơ đồ phòng | ✓ | ✓ | ✓ | ✓ |
+| Quản lý tài khoản | chỉ ADMIN | | | |
+
 ## API hiện có (PR1)
 
 | Phương thức | Đường dẫn | Việc |
 |---|---|---|
+| POST | `/api/auth/login` | Đăng nhập, nhận JWT |
+| GET | `/api/auth/me` | Tài khoản đang đăng nhập |
+| POST | `/api/auth/change-password` | Đổi mật khẩu |
+| GET/POST/PATCH | `/api/users` | Quản lý tài khoản, vai trò (ADMIN) |
 | GET | `/api/properties` | Danh sách cơ sở và ngày kinh doanh |
 | GET | `/api/properties/:id/grid?from&to` | Sơ đồ phòng theo đêm |
 | GET | `/api/properties/:id/inventory?from&to` | Số phòng trống theo loại phòng |
@@ -103,7 +124,8 @@ Bút toán mặc định (sửa ở `packages/shared/src/journal.ts`): doanh thu
 - [x] PR1: monorepo, CSDL, đặt phòng chống overbooking, Linked Room, folio tách thuế phí, tape chart
 - [x] Night Audit 5 bước, chuyển ngày kinh doanh, xuất bút toán MISA, nhận/trả phòng, thu tiền
 - [x] VietQR động theo `payment_ref` + webhook ngân hàng (SePay, Casso) + WebSocket
-- [ ] Giữ phòng online 10 phút bằng Redis, đăng nhập và phân quyền
+- [x] Đăng nhập và phân quyền theo cơ sở
+- [ ] Giữ phòng online 10 phút bằng Redis
 - [ ] Buồng phòng (mobile), Spa, F&B
 - [ ] Chia quỹ phí phục vụ 5%, nhân sự
 - [ ] LC-SALES B2B: hợp đồng TA/TO, allotment tự nhả, MICE/BEO, hoa hồng

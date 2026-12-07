@@ -1,0 +1,90 @@
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { JwtService } from '@nestjs/jwt';
+import type { Request } from 'express';
+import { PrismaService } from '../prisma/prisma.service';
+import { AuthUser, can } from './auth.types';
+import { ALLOW, IS_PUBLIC, Scope } from './decorators';
+
+/**
+ * Chốt chặn chung cho mọi API: bắt buộc đăng nhập (trừ route @Public), rồi kiểm vai trò theo cơ sở của dữ liệu
+ * mà route chạm tới. Route không khai báo @Allow chỉ dành cho ADMIN, để quên khai báo thì an toàn.
+ */
+@Injectable()
+export class AuthGuard implements CanActivate {
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly jwt: JwtService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  async canActivate(ctx: ExecutionContext): Promise<boolean> {
+    if (ctx.getType() !== 'http') return true;
+    const targets = [ctx.getHandler(), ctx.getClass()];
+    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) return true;
+    const req = ctx.switchToHttp().getRequest<Request & { user?: AuthUser }>();
+    const user = await this.authenticate(req.headers.authorization);
+    req.user = user;
+    const rule = this.reflector.getAllAndOverride<{ roles: AuthUser['roles'][number]['role'][]; scope: Scope } | undefined>(ALLOW, targets);
+    if (!rule) {
+      if (can(user, [], null)) return true;
+      throw new ForbiddenException('Chỉ quản trị viên được dùng chức năng này');
+    }
+    const propertyId = rule.scope === 'any' ? null : await this.resolveProperty(rule.scope, req);
+    if (!can(user, rule.roles, propertyId)) throw new ForbiddenException(propertyId ? `Bạn không có quyền thao tác này tại ${propertyId}` : 'Bạn không có quyền thao tác này');
+    return true;
+  }
+
+  async authenticate(header?: string): Promise<AuthUser> {
+    const m = header?.match(/^Bearer\s+(.+)$/i);
+    if (!m) throw new UnauthorizedException('Chưa đăng nhập');
+    let sub: string;
+    try {
+      sub = (await this.jwt.verifyAsync<{ sub: string }>(m[1])).sub;
+    } catch {
+      throw new UnauthorizedException('Phiên đăng nhập không hợp lệ hoặc đã hết hạn');
+    }
+    const u = await this.prisma.user.findUnique({ where: { id: sub }, include: { roles: true } });
+    if (!u || !u.isActive) throw new UnauthorizedException('Tài khoản không còn hoạt động');
+    return { id: u.id, username: u.username, fullName: u.fullName, roles: u.roles.map((r) => ({ role: r.role, propertyId: r.propertyId })) };
+  }
+
+  private async resolveProperty(scope: Exclude<Scope, 'any'>, req: Request): Promise<string> {
+    const p = (req.params ?? {}) as Record<string, string>;
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    const uuid = (v: unknown) => (typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v) ? v : null);
+    let pid: string | null | undefined;
+    switch (scope) {
+      case 'param:propertyId':
+        pid = p.propertyId;
+        break;
+      case 'body:propertyId':
+        pid = typeof b.propertyId === 'string' ? b.propertyId : null;
+        break;
+      case 'folio':
+        pid = uuid(p.id) && (await this.prisma.folio.findUnique({ where: { id: p.id as string }, select: { propertyId: true } }))?.propertyId;
+        break;
+      case 'reservation':
+        pid = uuid(p.id) && (await this.prisma.reservation.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
+        break;
+      case 'folioLine':
+        pid = uuid(p.id) && (await this.prisma.folioLine.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
+        break;
+      case 'nightAudit':
+        pid = uuid(p.id) && (await this.prisma.nightAudit.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
+        break;
+      case 'paymentRequest':
+        pid = (await this.prisma.paymentRequest.findUnique({ where: { paymentRef: String(p.ref ?? '').toUpperCase() }, select: { propertyId: true } }))?.propertyId;
+        break;
+      case 'body:folioId':
+        pid = uuid(b.folioId) && (await this.prisma.folio.findUnique({ where: { id: b.folioId as string }, select: { propertyId: true } }))?.propertyId;
+        break;
+    }
+    if (!pid) {
+      // Không tra được cơ sở: để controller trả 400/404 như bình thường, nhưng chỉ khi người dùng có quyền ở đâu đó.
+      if (scope.startsWith('body:') || scope === 'param:propertyId') throw new NotFoundException('Không xác định được cơ sở');
+      throw new NotFoundException('Không tìm thấy dữ liệu');
+    }
+    return pid;
+  }
+}

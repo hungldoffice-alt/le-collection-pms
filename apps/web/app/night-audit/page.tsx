@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { api, API_URL, vnd, type AuditPreview, type NightAuditRow, type Property } from '@/lib/api';
+import { vnd, type AuditPreview, type NightAuditRow, type Property } from '@/lib/api';
+import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { RunAuditButton } from './run-button';
 
@@ -97,7 +98,7 @@ export default async function NightAuditPage({ searchParams }: { searchParams: {
                   <td className="p-2">{vnDate(a.businessDate.slice(0, 10))}</td>
                   <td className="p-2">{a.status === 'COMPLETED' ? 'Đã chốt' : a.status}</td>
                   <td className="p-2 text-right tabular-nums">{a.summary ? vnd(a.summary.totals.gross) : ''}</td>
-                  <td className="p-2"><a className="text-brand underline" href={`${API_URL}/night-audits/${a.id}/misa.csv`}>Tải CSV</a></td>
+                  <td className="p-2"><a className="text-brand underline" href={`/night-audit/${a.id}/misa.csv`}>Tải CSV</a></td>
                 </tr>
               ))}
             </tbody>

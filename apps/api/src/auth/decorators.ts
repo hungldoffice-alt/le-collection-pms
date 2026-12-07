@@ -1,0 +1,31 @@
+import { createParamDecorator, ExecutionContext, SetMetadata } from '@nestjs/common';
+import { Role } from '@lc/db';
+import type { AuthUser } from './auth.types';
+
+export const IS_PUBLIC = 'lc:public';
+export const ALLOW = 'lc:allow';
+
+/**
+ * Cách xác định cơ sở của yêu cầu để kiểm quyền:
+ * - "param:propertyId" / "body:propertyId": mã cơ sở nằm trực tiếp trong URL hoặc body
+ * - "folio" / "reservation" / "folioLine" / "nightAudit" / "paymentRequest": tra cơ sở từ :id (hoặc :ref) trong URL
+ * - "body:folioId": tra cơ sở của folio trong body
+ * - "any": có vai trò này ở bất kỳ cơ sở nào
+ */
+export type Scope = 'param:propertyId' | 'body:propertyId' | 'folio' | 'reservation' | 'folioLine' | 'nightAudit' | 'paymentRequest' | 'body:folioId' | 'any';
+
+export const Public = () => SetMetadata(IS_PUBLIC, true);
+export const Allow = (roles: Role[], scope: Scope) => SetMetadata(ALLOW, { roles, scope });
+
+/** Người dùng đã đăng nhập; dùng username làm actor trong audit_logs. */
+export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionContext): AuthUser | undefined => ctx.switchToHttp().getRequest().user);
+
+/** Các nhóm vai trò dùng chung */
+export const R = {
+  FRONT: [Role.FRONT_OFFICE, Role.MANAGER],
+  CASHIER: [Role.FRONT_OFFICE, Role.ACCOUNTANT, Role.MANAGER],
+  FINANCE: [Role.ACCOUNTANT, Role.MANAGER],
+  AUDIT: [Role.FRONT_OFFICE, Role.ACCOUNTANT, Role.MANAGER],
+  VIEW_ROOMS: [Role.FRONT_OFFICE, Role.MANAGER, Role.HOUSEKEEPING, Role.ACCOUNTANT],
+  ADMIN: [] as Role[],
+};

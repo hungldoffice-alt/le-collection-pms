@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
-import { api, type PaymentRequest } from '@/lib/api';
+import { type PaymentRequest } from '@/lib/api';
+import { api } from '@/lib/server-api';
 import { LiveStatus } from './live-status';
 
 const BANKS: Record<string, string> = { '970422': 'MB Bank', '970436': 'Vietcombank', '970407': 'Techcombank', '970418': 'BIDV', '970416': 'ACB', '970432': 'VPBank' };
