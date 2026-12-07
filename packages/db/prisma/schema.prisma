@@ -343,3 +343,64 @@ model AuditLog {
   @@index([at])
   @@map("audit_logs")
 }
+
+// ---------------------------------------------------------------- VietQR, giao dịch ngân hàng
+
+enum PaymentRequestStatus {
+  PENDING
+  PARTIAL // đã nhận một phần
+  PAID
+  CANCELLED
+}
+
+/// Yêu cầu thanh toán VietQR động: mỗi lần tạo mã QR có một payment_ref in vào nội dung chuyển khoản.
+model PaymentRequest {
+  id           String               @id @default(uuid()) @db.Uuid
+  paymentRef   String               @unique @map("payment_ref")
+  folioId      String               @map("folio_id") @db.Uuid
+  propertyId   String               @map("property_id")
+  amount       BigInt
+  received     BigInt               @default(0)
+  status       PaymentRequestStatus @default(PENDING)
+  bankBin      String               @map("bank_bin")
+  accountNo    String               @map("account_no")
+  accountName  String               @map("account_name")
+  qrPayload    String               @map("qr_payload")
+  expiresAt    DateTime             @map("expires_at")
+  paidAt       DateTime?            @map("paid_at")
+  createdAt    DateTime             @default(now()) @map("created_at")
+  createdBy    String?              @map("created_by")
+  transactions BankTransaction[]
+
+  @@index([folioId])
+  @@map("payment_requests")
+}
+
+enum BankTransactionStatus {
+  MATCHED // đã gạch nợ vào folio
+  UNMATCHED // không tìm thấy mã hoặc folio đã đóng: kế toán xử lý tay
+  IGNORED // tiền ra hoặc không thuộc tài khoản thu
+}
+
+/// Biến động số dư nhận từ webhook. UNIQUE(provider, provider_txn_id) chống xử lý trùng khi nhà cung cấp gửi lại.
+model BankTransaction {
+  id               String                @id @default(uuid()) @db.Uuid
+  provider         String // SEPAY, CASSO, MB
+  providerTxnId    String                @map("provider_txn_id")
+  accountNumber    String?               @map("account_number")
+  amount           BigInt
+  content          String
+  bankReference    String?               @map("bank_reference")
+  occurredAt       DateTime?             @map("occurred_at")
+  status           BankTransactionStatus
+  note             String?
+  paymentRequestId String?               @map("payment_request_id") @db.Uuid
+  paymentId        String?               @unique @map("payment_id") @db.Uuid
+  raw              Json
+  receivedAt       DateTime              @default(now()) @map("received_at")
+  paymentRequest   PaymentRequest?       @relation(fields: [paymentRequestId], references: [id])
+
+  @@unique([provider, providerTxnId])
+  @@index([status])
+  @@map("bank_transactions")
+}

@@ -68,15 +68,18 @@ export class FolioService {
   async pay(folioId: string, input: { method: PaymentMethod; amount: string; reference?: string }, actor?: string) {
     const amount = BigInt(input.amount);
     if (amount === 0n) throw new BadRequestException('Số tiền phải khác 0');
-    return this.prisma.$transaction(async (tx) => {
-      const folio = await tx.folio.findUnique({ where: { id: folioId } });
-      if (!folio) throw new NotFoundException('Không có folio');
-      const property = await lockPropertyShared(tx, folio.propertyId);
-      if (folio.status === FolioStatus.CLOSED) throw new ConflictException('Folio đã đóng');
-      const p = await tx.payment.create({ data: { folioId, propertyId: property.id, businessDate: property.businessDate, method: input.method, amount, reference: input.reference, createdBy: actor } });
-      await this.audit.log(tx, { actor, propertyId: property.id, action: amount > 0n ? 'folio.payment' : 'folio.refund', entity: 'payment', entityId: p.id, after: p, sensitive: amount < 0n });
-      return p;
-    });
+    return this.prisma.$transaction((tx) => this.payTx(tx, { folioId, method: input.method, amount, reference: input.reference, actor }));
+  }
+
+  /** Ghi thanh toán trong transaction có sẵn: tự khoá chia sẻ cơ sở, chặn folio đã đóng. */
+  async payTx(tx: Tx, a: { folioId: string; method: PaymentMethod; amount: bigint; reference?: string; actor?: string }) {
+    const folio = await tx.folio.findUnique({ where: { id: a.folioId } });
+    if (!folio) throw new NotFoundException('Không có folio');
+    const property = await lockPropertyShared(tx, folio.propertyId);
+    if (folio.status === FolioStatus.CLOSED) throw new ConflictException('Folio đã đóng');
+    const p = await tx.payment.create({ data: { folioId: a.folioId, propertyId: property.id, businessDate: property.businessDate, method: a.method, amount: a.amount, reference: a.reference, createdBy: a.actor } });
+    await this.audit.log(tx, { actor: a.actor, propertyId: property.id, action: a.amount > 0n ? 'folio.payment' : 'folio.refund', entity: 'payment', entityId: p.id, after: p, sensitive: a.amount < 0n });
+    return p;
   }
 
   /** Số dư còn phải thu của folio (tổng phát sinh trừ đã thu). */
