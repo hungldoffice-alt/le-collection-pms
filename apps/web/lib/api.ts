@@ -56,3 +56,21 @@ export interface NightAuditRow {
   summary: NightAuditSummary | null;
 }
 export const vnd = (s: string | number) => Number(s).toLocaleString('vi-VN');
+
+export interface PaymentRequest {
+  id: string;
+  paymentRef: string;
+  folioId: string;
+  propertyId: string;
+  amount: string;
+  received: string;
+  status: 'PENDING' | 'PARTIAL' | 'PAID' | 'CANCELLED';
+  bankBin: string;
+  accountNo: string;
+  accountName: string;
+  qrPayload: string;
+  expiresAt: string;
+  expired: boolean;
+}
+/** Gốc của API (bỏ /api) cho socket.io */
+export const API_ORIGIN = API_URL.replace(/\/api\/?$/, '');

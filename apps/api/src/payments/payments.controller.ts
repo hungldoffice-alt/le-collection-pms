@@ -1,0 +1,60 @@
+import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Query, Req, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import type { RawBodyRequest } from '@nestjs/common';
+import { BankTransactionStatus } from '@lc/db';
+import type { Request } from 'express';
+import { CreatePaymentRequestDto, ManualMatchDto } from './dto';
+import { PaymentsService } from './payments.service';
+import { parseCasso, parseSepay, verifyCasso, verifySepay } from './providers';
+
+@Controller()
+export class PaymentsController {
+  constructor(private readonly payments: PaymentsService) {}
+
+  /** Tạo mã VietQR động cho folio. Bỏ trống amount = toàn bộ số dư. */
+  @Post('folios/:id/payment-requests')
+  create(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreatePaymentRequestDto) {
+    return this.payments.createRequest(id, dto.amount);
+  }
+
+  @Get('payment-requests/:ref')
+  get(@Param('ref') ref: string) {
+    return this.payments.getByRef(ref.toUpperCase());
+  }
+
+  @Post('payment-requests/:ref/cancel')
+  cancel(@Param('ref') ref: string) {
+    return this.payments.cancelRequest(ref.toUpperCase());
+  }
+
+  @Get('bank-transactions')
+  list(@Query('status') status?: BankTransactionStatus) {
+    return this.payments.listTransactions(status && status in BankTransactionStatus ? status : undefined);
+  }
+
+  @Post('bank-transactions/:id/match')
+  match(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ManualMatchDto) {
+    return this.payments.matchManually(id, dto.folioId);
+  }
+
+  /** Webhook SePay: cấu hình URL https://<api>/api/webhooks/sepay, xác thực API Key hoặc HMAC. */
+  @Post('webhooks/sepay')
+  @HttpCode(200)
+  async sepay(@Req() req: RawBodyRequest<Request>, @Body() body: Record<string, unknown>, @Headers('authorization') authorization?: string, @Headers('x-sepay-signature') signature?: string, @Headers('x-sepay-timestamp') timestamp?: string) {
+    const cfg = { apiKey: process.env.SEPAY_WEBHOOK_API_KEY, secret: process.env.SEPAY_WEBHOOK_SECRET };
+    if (!cfg.apiKey && !cfg.secret) throw new ServiceUnavailableException('Chưa cấu hình webhook SePay');
+    if (!verifySepay({ authorization, signature, timestamp }, req.rawBody ?? Buffer.from(JSON.stringify(body)), cfg)) throw new UnauthorizedException('Sai xác thực webhook');
+    const r = await this.payments.ingest(parseSepay(body));
+    return { success: true, status: r.transaction.status, duplicate: r.duplicate };
+  }
+
+  /** Webhook Casso v2: URL https://<api>/api/webhooks/casso, khoá bảo mật đặt ở CASSO_WEBHOOK_SECRET. */
+  @Post('webhooks/casso')
+  @HttpCode(200)
+  async casso(@Body() body: Record<string, unknown>, @Headers('x-casso-signature') signature?: string) {
+    const secret = process.env.CASSO_WEBHOOK_SECRET;
+    if (!secret) throw new ServiceUnavailableException('Chưa cấu hình webhook Casso');
+    if (!verifyCasso(signature, body, secret)) throw new UnauthorizedException('Sai chữ ký webhook');
+    const r = await this.payments.ingest(parseCasso(body));
+    return { error: 0, status: r.transaction.status, duplicate: r.duplicate };
+  }
+}

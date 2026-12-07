@@ -3,3 +3,4 @@ export * from './business-date';
 export * from './constants';
 export * from './departments';
 export * from './journal';
+export * from './vietqr';

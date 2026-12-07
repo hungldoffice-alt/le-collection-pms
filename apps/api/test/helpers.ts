@@ -7,7 +7,7 @@ import { setupApp } from '../src/setup-app';
 
 export async function makeApp() {
   const mod = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  const app: INestApplication = setupApp(mod.createNestApplication());
+  const app: INestApplication = setupApp(mod.createNestApplication({ rawBody: true }));
   await app.init();
   const prisma = app.get(PrismaService);
   return { app, prisma, http: () => request(app.getHttpServer()) };

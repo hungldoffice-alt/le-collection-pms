@@ -60,6 +60,21 @@ Kiểm thử: `pnpm test`. Test API tự tạo một CSDL tạm `lcpms_test_<th�
 | GET | `/api/properties/:id/night-audits` | Lịch sử chốt ngày |
 | GET | `/api/night-audits/:id` | Báo cáo và bút toán của một ngày |
 | GET | `/api/night-audits/:id/misa.csv` | File bút toán tổng hợp nhập MISA |
+| POST | `/api/folios/:id/payment-requests` | Tạo mã VietQR động (mặc định = số dư folio) |
+| GET | `/api/payment-requests/:ref` | Trạng thái một mã thanh toán |
+| POST | `/api/webhooks/sepay` | Webhook SePay (API Key hoặc HMAC-SHA256) |
+| POST | `/api/webhooks/casso` | Webhook Casso v2 (X-Casso-Signature) |
+| GET | `/api/bank-transactions?status=UNMATCHED` | Giao dịch ngân hàng chưa khớp |
+| POST | `/api/bank-transactions/:id/match` | Kế toán gán tay giao dịch vào folio |
+
+WebSocket (socket.io) ở namespace `/realtime`: gửi `subscribe` với `{ rooms: ["pay:<ref>", "folio:<id>", "property:<id>"] }`, nhận sự kiện `payment.received`.
+
+## Thanh toán VietQR
+
+1. Lễ tân tạo mã: hệ thống sinh `payment_ref` dạng `LCxxxxxxxx` và chuỗi VietQR chuẩn NAPAS (số tiền, nội dung) cho tài khoản trong `VIETQR_ACCOUNT_NO`.
+2. Khách quét QR ở trang `/pay/<ref>` (quầy, gửi Zalo, hoặc QR trong phòng).
+3. Ngân hàng báo tiền vào qua SePay hoặc Casso → `/api/webhooks/...`. Hệ thống tìm mã trong nội dung, ghi Payment VIETQR vào folio, cập nhật PAID/PARTIAL và đẩy sự kiện realtime.
+4. Mỗi giao dịch ngân hàng chỉ xử lý một lần (`UNIQUE(provider, provider_txn_id)`). Giao dịch không có mã hoặc folio đã đóng nằm ở `UNMATCHED` để kế toán gán tay.
 
 ## Night Audit 5 bước
 
@@ -87,7 +102,7 @@ Bút toán mặc định (sửa ở `packages/shared/src/journal.ts`): doanh thu
 
 - [x] PR1: monorepo, CSDL, đặt phòng chống overbooking, Linked Room, folio tách thuế phí, tape chart
 - [x] Night Audit 5 bước, chuyển ngày kinh doanh, xuất bút toán MISA, nhận/trả phòng, thu tiền
-- [ ] VietQR động theo `payment_ref` + webhook ngân hàng + WebSocket
+- [x] VietQR động theo `payment_ref` + webhook ngân hàng (SePay, Casso) + WebSocket
 - [ ] Giữ phòng online 10 phút bằng Redis, đăng nhập và phân quyền
 - [ ] Buồng phòng (mobile), Spa, F&B
 - [ ] Chia quỹ phí phục vụ 5%, nhân sự
