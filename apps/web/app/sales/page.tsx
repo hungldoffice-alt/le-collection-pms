@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { vnd, type AllotmentBoard, type CommissionRow, type Me, type Property, type SalesAgent, type SalesContract } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
-import { AgentForm, AgentToggle, AllotmentForm, BookingForm, CommissionTable, ContractForm, ContractToggle } from './sales-client';
+import { AgentForm, AgentToggle, AllotmentForm, BookingForm, CommissionTable, ContractForm, ContractToggle, HardBlockStatement } from './sales-client';
 
 const dmy = (s: string) => s.slice(0, 10).split('-').reverse().join('/');
 const addDays = (s: string, n: number) => new Date(new Date(s.slice(0, 10) + 'T00:00:00Z').getTime() + n * 86400_000).toISOString().slice(0, 10);
@@ -90,8 +90,9 @@ async function Contracts({ pid, canSell, canBook }: { pid: string; canSell: bool
               <div>
                 <span className="font-medium">{c.agent.name}</span>
                 <span className="ml-2 font-mono text-xs text-muted-foreground">{c.code}</span>
+                {c.allotmentKind === 'HARD' && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">Mua đứt</span>}
                 <div className="text-xs text-muted-foreground">
-                  {c.rateType === 'NET' ? 'Giá net' : `Hoa hồng ${c.commissionBp / 100}%`} · hiệu lực {dmy(c.validFrom)} → {dmy(c.validTo)} · nhả allotment trước {c.cutoffDays} ngày · {c._count.reservations} đặt phòng
+                  {c.rateType === 'NET' ? 'Giá net' : `Hoa hồng ${c.commissionBp / 100}%`} · hiệu lực {dmy(c.validFrom)} → {dmy(c.validTo)} · {c.allotmentKind === 'HARD' ? 'không tự nhả, tính tiền phòng không dùng' : `nhả allotment trước ${c.cutoffDays} ngày`} · {c._count.reservations} đặt phòng
                 </div>
               </div>
               {canSell && <ContractToggle id={c.id} active={c.isActive} />}
@@ -103,6 +104,7 @@ async function Contracts({ pid, canSell, canBook }: { pid: string; canSell: bool
               <div className="flex flex-wrap gap-2">
                 {canSell && <AllotmentForm contract={c} defaultFrom={prop.businessDate.slice(0, 10)} />}
                 {canBook && <BookingForm contract={c} defaultFrom={prop.businessDate.slice(0, 10)} />}
+                {c.allotmentKind === 'HARD' && <HardBlockStatement contract={c} businessDate={prop.businessDate.slice(0, 10)} />}
               </div>
             )}
           </div>

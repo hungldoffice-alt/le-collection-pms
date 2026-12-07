@@ -215,6 +215,7 @@ Màn hình `/sales`, vai trò mới `SALES`.
   - Không giảm được xuống dưới số phòng đối tác đã bán.
   - Phần chưa bán tự nhả khi ngày kinh doanh cộng số ngày cut-off vượt qua đêm đó. Mốc này tính từ ngày kinh doanh nên không cần tác vụ chạy nền.
   - Kênh bán online (`/booking`) không bán phần đang giữ cho đối tác.
+  - **Mua đứt (hard block)**: hợp đồng `allotmentKind: HARD` không tự nhả. Chỉ quản lý được nhả bớt, phải ghi lý do, và không nhả được đêm đã qua. `GET /contracts/:id/hard-block-statement` lập bảng kê đêm phòng không dùng nhân giá hợp đồng để thu của đối tác.
 - **Đặt phòng theo hợp đồng** (`POST /contracts/:id/reservations`):
   - Lấy giá hợp đồng, ghi đối tác và mã voucher vào đặt phòng.
   - Không được lấn vào allotment đang giữ cho đối tác khác.
