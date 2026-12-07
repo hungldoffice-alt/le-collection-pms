@@ -1,0 +1,164 @@
+import Link from 'next/link';
+import { vnd, type Aging, type LedgerAccountRow, type PartnerBalances, type PartnerLedger, type Property, type PurchaseInvoiceRow, type SalesAgent, type Supplier } from '@/lib/api';
+import { api } from '@/lib/server-api';
+import { cn } from '@/lib/utils';
+import { CancelInvoiceButton, PurchaseInvoiceForm, SettlementForm, SupplierForm } from './payables-client';
+
+const dmy = (s: string) => s.slice(0, 10).split('-').reverse().join('/');
+const n = (s: string) => (s === '0' ? '' : vnd(s));
+const ACCOUNTS = [['131', 'Phải thu khách hàng'], ['331', 'Phải trả người bán'], ['334', 'Phải trả người lao động'], ['3388', 'Phải trả khác (SC)'], ['1388', 'Phải thu khác'], ['141', 'Tạm ứng']] as const;
+const TYPE_VI: Record<string, string> = { AGENT: 'Đối tác', SUPPLIER: 'Nhà cung cấp', EMPLOYEE: 'Nhân viên', GUEST: 'Khách', NONE: '' };
+
+/** Tab Công nợ: tổng hợp theo đối tượng, sổ chi tiết một đối tượng, tuổi nợ; thu/trả công nợ. */
+export async function Partners(p: { from: string; to: string; pid: string; account: string; view: string; partnerType?: string; partnerId?: string; link: (x: Record<string, string>) => string; props: Property[]; chainWide: boolean }) {
+  const scope: Record<string, string> = p.pid ? { propertyId: p.pid } : {};
+  const qs = new URLSearchParams({ account: p.account, from: p.from, to: p.to, ...scope }).toString();
+  const [agents, suppliers] = await Promise.all([api<SalesAgent[]>('/sales/agents'), api<Supplier[]>('/accounting/suppliers')]);
+  const chips = (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      {ACCOUNTS.map(([a, label]) => <Link key={a} href={p.link({ account: a, view: p.view })} className={cn('rounded-full border px-3 py-1 text-xs', a === p.account ? 'border-brand bg-brand text-brand-fg' : 'border-border')} title={label}>{a} {label}</Link>)}
+      <span className="mx-1 text-muted-foreground">|</span>
+      <Link href={p.link({ account: p.account, view: 'summary' })} className={cn('text-xs', p.view !== 'aging' ? 'font-semibold' : 'text-muted-foreground')}>Tổng hợp</Link>
+      {(p.account === '131' || p.account === '331') && <Link href={p.link({ account: p.account, view: 'aging' })} className={cn('text-xs', p.view === 'aging' ? 'font-semibold' : 'text-muted-foreground')}>Tuổi nợ</Link>}
+    </div>
+  );
+  let body: React.ReactNode;
+  if (p.partnerType) {
+    const lq = new URLSearchParams({ account: p.account, from: p.from, to: p.to, partnerType: p.partnerType, ...(p.partnerId ? { partnerId: p.partnerId } : {}), ...scope }).toString();
+    const b = await api<PartnerLedger>(`/accounting/partner-ledger?${lq}`);
+    body = (
+      <div className="space-y-2">
+        <div className="flex items-center justify-between text-sm">
+          <h2 className="font-medium">Sổ chi tiết công nợ TK {b.account.code}: {b.partner.name}</h2>
+          <div className="flex gap-2"><Link className="rounded-md border border-border px-3 py-1.5" href={p.link({ account: p.account })}>← Tổng hợp</Link><a className="rounded-md border border-border px-3 py-1.5" href={`/accounting/export/partner-ledger?${lq}`}>Xuất CSV</a></div>
+        </div>
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Ngày</th><th>Số CT</th><th>Diễn giải</th><th>Đối ứng</th><th className="text-right">Nợ</th><th className="text-right">Có</th><th className="px-3 text-right">Số dư</th></tr></thead>
+            <tbody>
+              <tr className="border-t border-border font-medium"><td className="px-3 py-1.5" colSpan={6}>Số dư đầu kỳ</td><td className="px-3 text-right tabular-nums">{vnd(b.opening)}</td></tr>
+              {b.rows.map((r, i) => (
+                <tr key={i} className="border-t border-border">
+                  <td className="px-3 py-1 text-xs">{dmy(r.date)}</td><td className="font-mono text-xs">{r.voucherNo}</td><td className="text-xs">{r.description}</td><td className="font-mono text-xs">{r.contra.join(', ')}</td>
+                  <td className="text-right tabular-nums">{n(r.debit)}</td><td className="text-right tabular-nums">{n(r.credit)}</td><td className="px-3 text-right tabular-nums">{vnd(r.balance)}</td>
+                </tr>
+              ))}
+              <tr className="border-t-2 border-border font-medium"><td className="px-3 py-1.5" colSpan={4}>Cộng phát sinh</td><td className="text-right tabular-nums">{vnd(b.totals.debit)}</td><td className="text-right tabular-nums">{vnd(b.totals.credit)}</td><td /></tr>
+              <tr className="font-semibold"><td className="px-3 py-1.5" colSpan={6}>Số dư cuối kỳ ({b.account.normalSide === 'DEBIT' ? 'dư Nợ' : 'dư Có'})</td><td className="px-3 text-right tabular-nums">{vnd(b.closing)}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  } else if (p.view === 'aging' && (p.account === '131' || p.account === '331')) {
+    const a = await api<Aging>(`/accounting/aging?${new URLSearchParams({ account: p.account, asOf: p.to, ...scope })}`);
+    const cols = [['current', 'Trong hạn'], ['d1_30', '1–30 ngày'], ['d31_60', '31–60'], ['d61_90', '61–90'], ['over90', 'Trên 90'], ['balance', 'Còn nợ'], ['advance', 'Trả trước']] as const;
+    body = (
+      <div className="space-y-2">
+        <p className="text-sm text-muted-foreground">Tuổi nợ đến {dmy(a.asOf)}, tính quá hạn từ ngày chứng từ cộng hạn thanh toán của đối tượng. Khoản thu/trả được trừ vào khoản nợ cũ nhất trước.</p>
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted text-xs text-muted-foreground"><tr><th className="px-3 py-2 text-left">Đối tượng</th><th className="text-right">Hạn</th>{cols.map(([, h]) => <th key={h} className="px-2 text-right">{h}</th>)}</tr></thead>
+            <tbody>
+              {a.rows.map((r) => (
+                <tr key={`${r.partnerType}:${r.partnerId}`} className="border-t border-border">
+                  <td className="px-3 py-1"><Link className="hover:underline" href={p.link({ account: p.account, partnerType: r.partnerType, partnerId: r.partnerId ?? '' })}>{r.name}</Link> <span className="text-xs text-muted-foreground">{TYPE_VI[r.partnerType]}</span></td>
+                  <td className="text-right text-xs">{r.termDays} ngày</td>
+                  {cols.map(([k]) => <td key={k} className={cn('px-2 text-right tabular-nums', (k === 'd61_90' || k === 'over90') && r[k] !== '0' && 'text-red-700')}>{n(r[k])}</td>)}
+                </tr>
+              ))}
+              <tr className="border-t-2 border-border font-semibold"><td className="px-3 py-2" colSpan={2}>Tổng cộng</td>{cols.map(([k]) => <td key={k} className="px-2 text-right tabular-nums">{n(a.total[k] ?? '0')}</td>)}</tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  } else {
+    const t = await api<PartnerBalances>(`/accounting/partners?${qs}`);
+    body = (
+      <div className="space-y-2">
+        <div className="flex justify-between text-sm"><h2 className="font-medium">Tổng hợp công nợ TK {t.account.code} – {t.account.name}</h2><a className="rounded-md border border-border px-3 py-1.5" href={`/accounting/export/partners?${qs}`}>Xuất CSV</a></div>
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted text-xs text-muted-foreground">
+              <tr><th className="px-3 py-2 text-left" rowSpan={2}>Đối tượng</th><th colSpan={2}>Đầu kỳ</th><th colSpan={2}>Phát sinh</th><th colSpan={2} className="px-3">Cuối kỳ</th></tr>
+              <tr>{['Nợ', 'Có', 'Nợ', 'Có', 'Nợ', 'Có'].map((h, i) => <th key={i} className="px-2 text-right font-normal">{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {t.lines.length === 0 && <tr><td colSpan={7} className="px-3 py-4 text-center text-muted-foreground">Không có phát sinh</td></tr>}
+              {t.lines.map((l) => (
+                <tr key={`${l.partnerType}:${l.partnerId}`} className="border-t border-border">
+                  <td className="px-3 py-1"><Link className="hover:underline" href={p.link({ account: p.account, partnerType: l.partnerType, partnerId: l.partnerId ?? '' })}>{l.code ? `${l.code} · ` : ''}{l.name}</Link> <span className="text-xs text-muted-foreground">{TYPE_VI[l.partnerType]}</span></td>
+                  {[l.opening.debit, l.opening.credit, l.period.debit, l.period.credit, l.closing.debit, l.closing.credit].map((v, i) => <td key={i} className="px-2 text-right tabular-nums">{n(v)}</td>)}
+                </tr>
+              ))}
+              <tr className="border-t-2 border-border font-semibold"><td className="px-3 py-2">Tổng cộng</td>{[t.totals.opening.debit, t.totals.opening.credit, t.totals.period.debit, t.totals.period.credit, t.totals.closing.debit, t.totals.closing.credit].map((v, i) => <td key={i} className="px-2 text-right tabular-nums">{vnd(v)}</td>)}</tr>
+            </tbody>
+          </table>
+        </div>
+        {p.account === '131' && <p className="text-xs text-muted-foreground">Dòng “Khách lẻ” là công nợ của khách đang ở và folio chưa thu đủ; chi tiết theo từng folio xem ở màn hình lễ tân. Chuyển công nợ (city ledger) trên folio sẽ chuyển sang đúng đối tác sau Night Audit.</p>}
+      </div>
+    );
+  }
+  return (
+    <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
+      <div className="space-y-3">{chips}{body}</div>
+      <SettlementForm agents={agents} suppliers={suppliers} props={p.props} chainWide={p.chainWide} defaultProperty={p.pid} />
+    </div>
+  );
+}
+
+/** Tab Mua vào: hoá đơn đầu vào và danh mục nhà cung cấp. */
+export async function Purchases(p: { from: string; to: string; pid: string; props: Property[]; chainWide: boolean }) {
+  const qs = new URLSearchParams({ from: p.from, to: p.to, ...(p.pid ? { propertyId: p.pid } : {}) }).toString();
+  const [list, suppliers, accounts] = await Promise.all([api<PurchaseInvoiceRow[]>(`/accounting/purchase-invoices?${qs}`), api<Supplier[]>('/accounting/suppliers'), api<LedgerAccountRow[]>('/accounting/accounts')]);
+  const live = list.filter((i) => i.status === 'POSTED');
+  const sum = (f: (i: PurchaseInvoiceRow) => string) => live.reduce((a, i) => a + BigInt(f(i)), 0n).toString();
+  return (
+    <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
+      <div className="space-y-4">
+        <div className="flex justify-between text-sm"><span className="text-muted-foreground">{live.length} hoá đơn · tiền hàng {vnd(sum((i) => i.net))} · thuế {vnd(sum((i) => i.vat))}</span><a className="rounded-md border border-border px-3 py-1.5" href={`/accounting/export/purchase-invoices?${qs}`}>Xuất bảng kê CSV</a></div>
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Ngày HĐ</th><th>Ký hiệu / số</th><th>Nhà cung cấp</th><th>Nội dung</th><th>TK</th><th className="text-right">Tiền hàng</th><th className="text-right">Thuế</th><th className="text-right">Tổng</th><th className="px-3">Hạn trả</th><th /></tr></thead>
+            <tbody>
+              {list.length === 0 && <tr><td colSpan={10} className="px-3 py-4 text-center text-muted-foreground">Chưa có hoá đơn trong kỳ</td></tr>}
+              {list.map((i) => (
+                <tr key={i.id} className={cn('border-t border-border', i.status === 'CANCELLED' && 'text-muted-foreground line-through decoration-1')}>
+                  <td className="px-3 py-1 text-xs">{dmy(i.invoiceDate)}</td>
+                  <td className="font-mono text-xs">{i.serial}/{i.invoiceNo}</td>
+                  <td className="text-xs">{i.supplier.name}<div className="text-muted-foreground">{i.supplier.taxCode}</div></td>
+                  <td className="text-xs">{i.description}<div className="text-muted-foreground">{i.propertyId}</div></td>
+                  <td className="font-mono text-xs">{i.expenseAccount}</td>
+                  <td className="text-right tabular-nums">{vnd(i.net)}</td>
+                  <td className="text-right tabular-nums">{i.vatRateBp === null ? 'KCT' : n(i.vat)}</td>
+                  <td className="text-right tabular-nums">{vnd(i.total)}</td>
+                  <td className="px-3 text-xs">{dmy(i.dueDate)}</td>
+                  <td className="pr-3 text-right">{i.status === 'POSTED' ? <CancelInvoiceButton id={i.id} /> : <span className="text-xs no-underline">Đã huỷ</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <h2 className="font-medium">Nhà cung cấp</h2>
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Mã</th><th>Tên</th><th>MST</th><th>Hạn</th><th>Liên hệ</th><th className="px-3" /></tr></thead>
+            <tbody>
+              {suppliers.map((s) => (
+                <tr key={s.id} className={cn('border-t border-border align-top', !s.isActive && 'text-muted-foreground')}>
+                  <td className="px-3 py-1 font-mono text-xs">{s.code}</td><td className="text-xs">{s.name}{!s.isActive && ' (ngừng)'}</td><td className="text-xs">{s.taxCode}</td><td className="text-xs">{s.paymentTermDays} ngày</td><td className="text-xs">{[s.phone, s.email].filter(Boolean).join(' · ')}</td>
+                  <td className="px-3 py-1"><SupplierForm supplier={s} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div className="space-y-4">
+        <PurchaseInvoiceForm suppliers={suppliers} accounts={accounts} props={p.props} defaultProperty={p.pid} />
+        <SupplierForm />
+      </div>
+    </div>
+  );
+}

@@ -32,11 +32,12 @@ model Property {
   address         String?
   createdAt       DateTime     @default(now()) @map("created_at")
 
-  roomTypes    RoomType[]
-  rooms        Room[]
-  reservations Reservation[]
-  folios       Folio[]
-  nightAudits  NightAudit[]
+  roomTypes        RoomType[]
+  rooms            Room[]
+  reservations     Reservation[]
+  folios           Folio[]
+  nightAudits      NightAudit[]
+  purchaseInvoices PurchaseInvoice[]
 
   @@map("properties")
 }
@@ -293,7 +294,9 @@ model Payment {
   nightAuditId String?       @map("night_audit_id") @db.Uuid // khác null = đã chốt
   createdAt    DateTime      @default(now()) @map("created_at")
   createdBy    String?       @map("created_by")
+  agentId      String?       @map("agent_id") @db.Uuid // CITY_LEDGER: chuyển công nợ sang đối tác
   folio        Folio         @relation(fields: [folioId], references: [id])
+  agent        SalesAgent?   @relation(fields: [agentId], references: [id])
 
   @@index([propertyId, businessDate])
   @@map("payments")
@@ -885,6 +888,7 @@ model SalesAgent {
   contracts       SalesContract[]
   reservations    Reservation[]
   commissions     Commission[]
+  payments        Payment[]
 
   @@map("sales_agents")
 }
@@ -1065,4 +1069,59 @@ model GlLine {
   @@index([accountCode, postingDate])
   @@index([partnerType, partnerId])
   @@map("gl_lines")
+}
+
+// ---------------------------------------------------------------- Công nợ phải trả: nhà cung cấp, hoá đơn đầu vào
+
+model Supplier {
+  id              String            @id @default(uuid()) @db.Uuid
+  code            String            @unique
+  name            String
+  taxCode         String?           @map("tax_code")
+  address         String?
+  phone           String?
+  email           String?
+  bankAccount     String?           @map("bank_account")
+  paymentTermDays Int               @default(0) @map("payment_term_days")
+  isActive        Boolean           @default(true) @map("is_active")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  invoices        PurchaseInvoice[]
+
+  @@map("suppliers")
+}
+
+enum PurchaseInvoiceStatus {
+  POSTED
+  CANCELLED
+}
+
+/// Hoá đơn mua vào: ghi Nợ chi phí/vật tư + Nợ 1331, Có 331 theo nhà cung cấp. Huỷ = bút toán đảo.
+model PurchaseInvoice {
+  id             String                @id @default(uuid()) @db.Uuid
+  supplierId     String                @map("supplier_id") @db.Uuid
+  propertyId     String                @map("property_id")
+  serial         String // ký hiệu hoá đơn
+  invoiceNo      String                @map("invoice_no")
+  invoiceDate    DateTime              @map("invoice_date") @db.Date
+  postingDate    DateTime              @map("posting_date") @db.Date
+  dueDate        DateTime              @map("due_date") @db.Date
+  description    String
+  expenseAccount String                @map("expense_account")
+  usaliDept      String?               @map("usali_dept")
+  net            BigInt
+  vatRateBp      Int?                  @map("vat_rate_bp") // null = không chịu thuế
+  vat            BigInt                @default(0)
+  total          BigInt
+  status         PurchaseInvoiceStatus @default(POSTED)
+  glEntryId      String?               @map("gl_entry_id") @db.Uuid
+  cancelEntryId  String?               @map("cancel_entry_id") @db.Uuid
+  cancelReason   String?               @map("cancel_reason")
+  createdBy      String?               @map("created_by")
+  createdAt      DateTime              @default(now()) @map("created_at")
+  supplier       Supplier              @relation(fields: [supplierId], references: [id])
+  property       Property              @relation(fields: [propertyId], references: [id])
+
+  @@unique([supplierId, serial, invoiceNo])
+  @@index([postingDate])
+  @@map("purchase_invoices")
 }

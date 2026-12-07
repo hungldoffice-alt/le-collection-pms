@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { API_URL } from '@/lib/api';
 import { TOKEN_COOKIE } from '@/lib/server-api';
 
-const KINDS: Record<string, string> = { journal: 'journal.csv', 'trial-balance': 'trial-balance.csv', ledger: 'ledger.csv' };
+const KINDS: Record<string, string> = { journal: 'journal.csv', 'trial-balance': 'trial-balance.csv', ledger: 'ledger.csv', partners: 'partners.csv', 'partner-ledger': 'partner-ledger.csv', 'purchase-invoices': 'purchase-invoices.csv' };
 
 /** Tải sổ sách dạng CSV qua máy chủ web để gắn token đăng nhập. */
 export async function GET(req: Request, { params }: { params: { kind: string } }) {

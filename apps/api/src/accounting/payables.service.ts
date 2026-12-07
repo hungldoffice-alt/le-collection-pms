@@ -1,0 +1,320 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { NormalSide, Prisma, PurchaseInvoiceStatus } from '@lc/db';
+import { addDays, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
+import type { AuthUser } from '../auth/auth.types';
+import { AuditService } from '../common/audit.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { AccountingService } from './accounting.service';
+import { CancelInvoiceDto, PurchaseInvoiceDto, SettlementDto, SupplierDto, UpdateSupplierDto } from './dto';
+import { LedgerService } from './ledger.service';
+
+/** Tài khoản được ghi Nợ từ hoá đơn mua vào: vật tư, hàng hoá, TSCĐ, XDCB, chi phí trả trước, chi phí SXKD, chi phí khác. */
+const PURCHASE_PREFIXES = ['152', '153', '154', '156', '211', '213', '241', '242', '621', '622', '627', '632', '641', '642', '811'];
+const CASH = { CASH: '1111', BANK: '1121' } as const;
+export const NO_PARTNER = 'NONE';
+
+type PartnerKey = { partnerType: string | null; partnerId: string | null };
+const key = (p: PartnerKey) => `${p.partnerType ?? NO_PARTNER}:${p.partnerId ?? ''}`;
+
+/**
+ * Công nợ theo đối tượng (sổ chi tiết TK 131, 331, 334…), nhà cung cấp, hoá đơn đầu vào và thu/chi thanh toán công nợ.
+ * Mọi bút toán đi qua LedgerService nên vẫn chịu các ràng buộc của sổ cái (cân, không sửa, không ghi vào kỳ đã khoá).
+ */
+@Injectable()
+export class PayablesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly ledger: LedgerService,
+    private readonly acc: AccountingService,
+    private readonly audit: AuditService,
+  ) {}
+
+  // ------------------------------------------------------------ nhà cung cấp
+
+  suppliers() {
+    return this.prisma.supplier.findMany({ orderBy: { code: 'asc' } });
+  }
+
+  async createSupplier(dto: SupplierDto, u: AuthUser) {
+    if (await this.prisma.supplier.findUnique({ where: { code: dto.code } })) throw new ConflictException('Mã nhà cung cấp đã có');
+    return this.prisma.$transaction(async (tx) => {
+      const s = await tx.supplier.create({ data: dto });
+      await this.audit.log(tx, { actor: u.username, action: 'supplier.create', entity: 'supplier', entityId: s.id, after: s });
+      return s;
+    });
+  }
+
+  async updateSupplier(id: string, dto: UpdateSupplierDto, u: AuthUser) {
+    const before = await this.prisma.supplier.findUnique({ where: { id } });
+    if (!before) throw new NotFoundException('Không có nhà cung cấp');
+    return this.prisma.$transaction(async (tx) => {
+      const s = await tx.supplier.update({ where: { id }, data: dto });
+      await this.audit.log(tx, { actor: u.username, action: 'supplier.update', entity: 'supplier', entityId: id, before, after: s });
+      return s;
+    });
+  }
+
+  // ------------------------------------------------------------ hoá đơn đầu vào
+
+  invoices(from: string, to: string, propertyId?: string, supplierId?: string) {
+    return this.prisma.purchaseInvoice.findMany({
+      where: { postingDate: { gte: toDbDate(from), lte: toDbDate(to) }, propertyId, supplierId },
+      include: { supplier: { select: { code: true, name: true, taxCode: true } } },
+      orderBy: [{ postingDate: 'asc' }, { createdAt: 'asc' }],
+      take: 2000,
+    });
+  }
+
+  async createInvoice(dto: PurchaseInvoiceDto, u: AuthUser) {
+    this.acc.assertScope(u, dto.propertyId);
+    const supplier = await this.prisma.supplier.findUnique({ where: { id: dto.supplierId } });
+    if (!supplier?.isActive) throw new BadRequestException('Nhà cung cấp không tồn tại hoặc đã ngừng');
+    if (!PURCHASE_PREFIXES.some((p) => dto.expenseAccount.startsWith(p))) throw new BadRequestException(`TK ghi Nợ phải thuộc nhóm ${PURCHASE_PREFIXES.join(', ')}`);
+    const net = BigInt(dto.net);
+    if (net <= 0n) throw new BadRequestException('Tiền hàng phải lớn hơn 0');
+    const rate = dto.vatRateBp ?? null;
+    const calc = rate === null ? 0n : (net * BigInt(rate) + 5000n) / 10000n;
+    const vat = dto.vat !== undefined ? BigInt(dto.vat) : calc;
+    if (rate === null && vat !== 0n) throw new BadRequestException('Hàng không chịu thuế thì tiền thuế bằng 0');
+    // Hoá đơn có thể làm tròn khác cách tính của PMS một chút; lệch nhiều là nhập sai
+    if (vat - calc > 1000n || calc - vat > 1000n) throw new BadRequestException(`Tiền thuế ${vat} lệch quá xa ${calc} (tiền hàng × thuế suất)`);
+    const postingDate = (dto.postingDate ?? dto.invoiceDate) as IsoDate;
+    if (postingDate < dto.invoiceDate) throw new BadRequestException('Ngày ghi sổ không trước ngày hoá đơn');
+    const dueDate = dto.dueDate ?? addDays(dto.invoiceDate as IsoDate, supplier.paymentTermDays);
+    const total = net + vat;
+    const id = randomUUID();
+    const serial = dto.serial.trim().toUpperCase();
+
+    const dup = await this.prisma.purchaseInvoice.findUnique({ where: { supplierId_serial_invoiceNo: { supplierId: supplier.id, serial, invoiceNo: dto.invoiceNo } } });
+    if (dup) throw new ConflictException(`Hoá đơn ${serial} số ${dto.invoiceNo} của ${supplier.name} đã nhập`);
+
+    await this.prisma.$transaction(async (tx) => {
+      const desc = `${dto.description} (HĐ ${serial}/${dto.invoiceNo})`;
+      const e = await this.ledger.postTx(tx, {
+        voucherType: 'TH',
+        postingDate,
+        docDate: dto.invoiceDate as IsoDate,
+        propertyId: dto.propertyId,
+        description: `Mua hàng ${supplier.name}: ${desc}`,
+        counterparty: supplier.name,
+        source: 'PURCHASE',
+        sourceRef: `PI:${id}`,
+        actor: u.username,
+        lines: [
+          { account: dto.expenseAccount, debit: net, description: desc, usaliDept: dto.usaliDept ?? null },
+          { account: '1331', debit: vat, description: `Thuế GTGT đầu vào ${desc}` },
+          { account: '331', credit: total, description: desc, partnerType: 'SUPPLIER', partnerId: supplier.id },
+        ],
+      });
+      await tx.purchaseInvoice.create({
+        data: { id, supplierId: supplier.id, propertyId: dto.propertyId, serial, invoiceNo: dto.invoiceNo, invoiceDate: toDbDate(dto.invoiceDate), postingDate: toDbDate(postingDate), dueDate: toDbDate(dueDate), description: dto.description, expenseAccount: dto.expenseAccount, usaliDept: dto.usaliDept ?? null, net, vatRateBp: rate, vat, total, glEntryId: e.id, createdBy: u.username },
+      });
+      await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'purchase_invoice.create', entity: 'purchase_invoice', entityId: id, after: { supplier: supplier.code, serial, invoiceNo: dto.invoiceNo, total, voucherNo: e.voucherNo } });
+    });
+    return this.invoice(id);
+  }
+
+  async invoice(id: string) {
+    const i = await this.prisma.purchaseInvoice.findUnique({ where: { id }, include: { supplier: { select: { code: true, name: true, taxCode: true } } } });
+    if (!i) throw new NotFoundException('Không có hoá đơn');
+    return i;
+  }
+
+  /** Huỷ hoá đơn đã nhập: lập bút toán đảo ở ngày chỉ định (kỳ cũ đã khoá thì ghi vào kỳ đang mở). */
+  async cancelInvoice(id: string, dto: CancelInvoiceDto, u: AuthUser) {
+    const inv = await this.invoice(id);
+    this.acc.assertScope(u, inv.propertyId);
+    if (inv.status === PurchaseInvoiceStatus.CANCELLED) throw new ConflictException('Hoá đơn đã huỷ');
+    if (dto.postingDate < fromDbDate(inv.postingDate)) throw new BadRequestException('Ngày huỷ không trước ngày ghi sổ hoá đơn');
+    await this.prisma.$transaction(async (tx) => {
+      const r = await this.ledger.reverseTx(tx, inv.glEntryId as string, dto.postingDate as IsoDate, `huỷ hoá đơn ${inv.serial}/${inv.invoiceNo}: ${dto.reason}`, u.username);
+      const n = await tx.purchaseInvoice.updateMany({ where: { id, status: PurchaseInvoiceStatus.POSTED }, data: { status: PurchaseInvoiceStatus.CANCELLED, cancelEntryId: r.id, cancelReason: dto.reason } });
+      if (n.count !== 1) throw new ConflictException('Hoá đơn đã huỷ');
+      await this.audit.log(tx, { actor: u.username, propertyId: inv.propertyId, action: 'purchase_invoice.cancel', entity: 'purchase_invoice', entityId: id, after: { reason: dto.reason, reversal: r.voucherNo }, sensitive: true });
+    });
+    return this.invoice(id);
+  }
+
+  // ------------------------------------------------------------ thu / trả công nợ
+
+  /** Thu tiền đối tác: Nợ 111/112, Có 131 (đối tác). Trả nhà cung cấp: Nợ 331 (NCC), Có 111/112. */
+  async settle(dto: SettlementDto, u: AuthUser) {
+    this.acc.assertScope(u, dto.propertyId);
+    const amount = BigInt(dto.amount);
+    const p = dto.partnerType === 'AGENT' ? await this.prisma.salesAgent.findUnique({ where: { id: dto.partnerId } }) : await this.prisma.supplier.findUnique({ where: { id: dto.partnerId } });
+    const name = p?.name;
+    if (!name) throw new BadRequestException('Không có đối tượng công nợ');
+    const cash = CASH[dto.method];
+    const receive = dto.partnerType === 'AGENT';
+    const voucherType = receive ? (dto.method === 'CASH' ? 'PT' : 'BC') : dto.method === 'CASH' ? 'PC' : 'BN';
+    const description = dto.description?.trim() || (receive ? `Thu tiền công nợ ${name}` : `Trả tiền ${name}`);
+    const partner = { partnerType: dto.partnerType, partnerId: dto.partnerId };
+    const id = await this.prisma.$transaction(async (tx) => {
+      const e = await this.ledger.postTx(tx, {
+        voucherType,
+        postingDate: dto.postingDate as IsoDate,
+        propertyId: dto.propertyId ?? null,
+        description,
+        counterparty: name,
+        source: 'SETTLEMENT',
+        actor: u.username,
+        lines: receive
+          ? [{ account: cash, debit: amount, description }, { account: '131', credit: amount, description, ...partner }]
+          : [{ account: '331', debit: amount, description, ...partner }, { account: cash, credit: amount, description }],
+      });
+      await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'gl.settlement', entity: 'gl_entry', entityId: e.id, after: { voucherNo: e.voucherNo, partner: name, amount } });
+      return e.id;
+    });
+    return this.acc.entry(id);
+  }
+
+  // ------------------------------------------------------------ báo cáo công nợ
+
+  /** Tên hiển thị của đối tượng công nợ */
+  async partnerName(type: string | null, id: string | null): Promise<string | null> {
+    const m = await this.partnerNames([{ partnerType: type, partnerId: id }]);
+    return m.get(key({ partnerType: type, partnerId: id }))?.name ?? null;
+  }
+
+  private async partnerNames(keys: PartnerKey[]) {
+    const ids = (t: string) => [...new Set(keys.filter((k) => k.partnerType === t && k.partnerId).map((k) => k.partnerId as string))];
+    const uuid = (xs: string[]) => xs.filter((x) => /^[0-9a-f-]{36}$/i.test(x));
+    const [agents, suppliers, employees] = await Promise.all([
+      this.prisma.salesAgent.findMany({ where: { id: { in: uuid(ids('AGENT')) } }, select: { id: true, code: true, name: true, paymentTermDays: true } }),
+      this.prisma.supplier.findMany({ where: { id: { in: uuid(ids('SUPPLIER')) } }, select: { id: true, code: true, name: true, paymentTermDays: true } }),
+      this.prisma.employee.findMany({ where: { id: { in: uuid(ids('EMPLOYEE')) } }, select: { id: true, code: true, fullName: true } }),
+    ]);
+    const out = new Map<string, { code: string; name: string; termDays: number }>();
+    for (const a of agents) out.set(`AGENT:${a.id}`, { code: a.code, name: a.name, termDays: a.paymentTermDays });
+    for (const s of suppliers) out.set(`SUPPLIER:${s.id}`, { code: s.code, name: s.name, termDays: s.paymentTermDays });
+    for (const e of employees) out.set(`EMPLOYEE:${e.id}`, { code: e.code, name: e.fullName, termDays: 0 });
+    for (const k of keys) {
+      if (out.has(key(k))) continue;
+      if (!k.partnerType) out.set(key(k), { code: '', name: 'Khách lẻ / không theo dõi đối tượng', termDays: 0 });
+      else out.set(key(k), { code: k.partnerId ?? '', name: `${k.partnerType} ${k.partnerId ?? ''}`.trim(), termDays: 0 });
+    }
+    return out;
+  }
+
+  /** Bảng tổng hợp công nợ: đầu kỳ, phát sinh, cuối kỳ theo từng đối tượng của một tài khoản (gồm tài khoản con). */
+  async partnerBalances(account: string, from: string, to: string, propertyId?: string) {
+    const acct = await this.prisma.ledgerAccount.findUnique({ where: { code: account } });
+    if (!acct) throw new NotFoundException('Không có tài khoản');
+    const prop = propertyId ? Prisma.sql`AND property_id = ${propertyId}` : Prisma.empty;
+    const rows = await this.prisma.$queryRaw<{ partner_type: string | null; partner_id: string | null; ob: bigint; dr: bigint; cr: bigint }[]>`
+      SELECT partner_type, partner_id,
+             coalesce(sum(debit - credit) FILTER (WHERE posting_date < ${toDbDate(from)}::date), 0)::bigint AS ob,
+             coalesce(sum(debit) FILTER (WHERE posting_date >= ${toDbDate(from)}::date), 0)::bigint AS dr,
+             coalesce(sum(credit) FILTER (WHERE posting_date >= ${toDbDate(from)}::date), 0)::bigint AS cr
+        FROM gl_lines
+       WHERE account_code LIKE ${account + '%'} AND posting_date <= ${toDbDate(to)}::date ${prop}
+       GROUP BY 1, 2`;
+    const names = await this.partnerNames(rows.map((r) => ({ partnerType: r.partner_type, partnerId: r.partner_id })));
+    const split = (n: bigint) => (n >= 0n ? { debit: n, credit: 0n } : { debit: 0n, credit: -n });
+    const lines = rows
+      .filter((r) => r.ob !== 0n || r.dr !== 0n || r.cr !== 0n)
+      .map((r) => {
+        const n = names.get(key({ partnerType: r.partner_type, partnerId: r.partner_id }))!;
+        return { partnerType: r.partner_type ?? NO_PARTNER, partnerId: r.partner_id, code: n.code, name: n.name, opening: split(r.ob), period: { debit: r.dr, credit: r.cr }, closing: split(r.ob + r.dr - r.cr) };
+      })
+      .sort((a, b) => a.partnerType.localeCompare(b.partnerType) || a.code.localeCompare(b.code) || a.name.localeCompare(b.name));
+    const sum = (f: (l: (typeof lines)[number]) => bigint) => lines.reduce((x, l) => x + f(l), 0n);
+    return {
+      account: { code: acct.code, name: acct.name },
+      from,
+      to,
+      lines,
+      totals: {
+        opening: { debit: sum((l) => l.opening.debit), credit: sum((l) => l.opening.credit) },
+        period: { debit: sum((l) => l.period.debit), credit: sum((l) => l.period.credit) },
+        closing: { debit: sum((l) => l.closing.debit), credit: sum((l) => l.closing.credit) },
+      },
+    };
+  }
+
+  /** Sổ chi tiết công nợ một đối tượng, số dư lũy kế theo bên phát sinh tăng của tài khoản. */
+  async partnerLedger(account: string, from: string, to: string, partnerType: string | undefined, partnerId: string | undefined, propertyId?: string) {
+    const acct = await this.prisma.ledgerAccount.findUnique({ where: { code: account } });
+    if (!acct) throw new NotFoundException('Không có tài khoản');
+    const none = !partnerType || partnerType === NO_PARTNER;
+    const where: Prisma.GlLineWhereInput = { accountCode: { startsWith: account }, propertyId, partnerType: none ? null : partnerType, partnerId: none ? null : partnerId ?? null };
+    const ob = await this.prisma.glLine.aggregate({ where: { ...where, postingDate: { lt: toDbDate(from) } }, _sum: { debit: true, credit: true } });
+    const lines = await this.prisma.glLine.findMany({
+      where: { ...where, postingDate: { gte: toDbDate(from), lte: toDbDate(to) } },
+      include: { entry: { select: { id: true, voucherNo: true, docDate: true, description: true, lines: { select: { accountCode: true, debit: true, credit: true } } } } },
+      orderBy: [{ postingDate: 'asc' }, { entry: { voucherNo: 'asc' } }, { lineNo: 'asc' }],
+      take: 5000,
+    });
+    const sign = acct.normalSide === NormalSide.DEBIT ? 1n : -1n;
+    let bal = ((ob._sum.debit ?? 0n) - (ob._sum.credit ?? 0n)) * sign;
+    const opening = bal;
+    const rows = lines.map((l) => {
+      bal += (l.debit - l.credit) * sign;
+      const mine = l.debit > 0n ? 'debit' : 'credit';
+      const contra = [...new Set(l.entry.lines.filter((x) => !x.accountCode.startsWith(account) && x[mine === 'debit' ? 'credit' : 'debit'] > 0n).map((x) => x.accountCode))];
+      return { date: fromDbDate(l.postingDate), voucherNo: l.entry.voucherNo, entryId: l.entry.id, docDate: fromDbDate(l.entry.docDate), description: l.description ?? l.entry.description, contra, debit: l.debit, credit: l.credit, balance: bal };
+    });
+    const name = none ? 'Khách lẻ / không theo dõi đối tượng' : await this.partnerName(partnerType, partnerId ?? null);
+    return {
+      account: { code: acct.code, name: acct.name, normalSide: acct.normalSide },
+      partner: { partnerType: partnerType ?? NO_PARTNER, partnerId: partnerId ?? null, name },
+      from,
+      to,
+      opening,
+      rows,
+      totals: { debit: rows.reduce((a, r) => a + r.debit, 0n), credit: rows.reduce((a, r) => a + r.credit, 0n) },
+      closing: bal,
+    };
+  }
+
+  /**
+   * Phân tích tuổi nợ đến ngày asOf: phát sinh tăng được trừ dần bởi phát sinh giảm theo thứ tự cũ trước (FIFO),
+   * phần còn lại tính quá hạn từ ngày chứng từ + hạn thanh toán của đối tượng.
+   */
+  async aging(account: '131' | '331', asOf: string, propertyId?: string) {
+    const acct = await this.prisma.ledgerAccount.findUnique({ where: { code: account } });
+    if (!acct) throw new NotFoundException('Không có tài khoản');
+    const incSide = acct.normalSide === NormalSide.DEBIT ? 'debit' : 'credit';
+    const lines = await this.prisma.glLine.findMany({
+      where: { accountCode: { startsWith: account }, propertyId, postingDate: { lte: toDbDate(asOf) }, partnerType: { not: null } },
+      select: { partnerType: true, partnerId: true, debit: true, credit: true, postingDate: true, entry: { select: { docDate: true } } },
+      orderBy: [{ postingDate: 'asc' }, { id: 'asc' }],
+    });
+    const groups = new Map<string, { k: PartnerKey; items: { date: string; open: bigint }[]; decrease: bigint }>();
+    for (const l of lines) {
+      const k = { partnerType: l.partnerType, partnerId: l.partnerId };
+      const g = groups.get(key(k)) ?? { k, items: [], decrease: 0n };
+      const inc = l[incSide];
+      const dec = l[incSide === 'debit' ? 'credit' : 'debit'];
+      if (inc > 0n) g.items.push({ date: fromDbDate(l.entry.docDate), open: inc });
+      g.decrease += dec;
+      groups.set(key(k), g);
+    }
+    const names = await this.partnerNames([...groups.values()].map((g) => g.k));
+    const BUCKETS = ['current', 'd1_30', 'd31_60', 'd61_90', 'over90'] as const;
+    type Row = { partnerType: string; partnerId: string | null; code: string; name: string; termDays: number; balance: bigint; advance: bigint } & Record<(typeof BUCKETS)[number], bigint>;
+    const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+    const rows: Row[] = [];
+    for (const g of groups.values()) {
+      const n = names.get(key(g.k))!;
+      let dec = g.decrease;
+      const row: Row = { partnerType: g.k.partnerType as string, partnerId: g.k.partnerId, code: n.code, name: n.name, termDays: n.termDays, balance: 0n, advance: 0n, current: 0n, d1_30: 0n, d31_60: 0n, d61_90: 0n, over90: 0n };
+      for (const it of g.items) {
+        const used = dec < it.open ? dec : it.open;
+        dec -= used;
+        const open = it.open - used;
+        if (open === 0n) continue;
+        const late = days(addDays(it.date as IsoDate, n.termDays), asOf);
+        const b = late <= 0 ? 'current' : late <= 30 ? 'd1_30' : late <= 60 ? 'd31_60' : late <= 90 ? 'd61_90' : 'over90';
+        row[b] += open;
+        row.balance += open;
+      }
+      row.advance = dec; // trả/thu trước vượt số nợ
+      if (row.balance !== 0n || row.advance !== 0n) rows.push(row);
+    }
+    rows.sort((a, b) => (b.balance > a.balance ? 1 : b.balance < a.balance ? -1 : a.name.localeCompare(b.name)));
+    const total = Object.fromEntries((['current', 'd1_30', 'd31_60', 'd61_90', 'over90', 'balance', 'advance'] as const).map((b) => [b, rows.reduce((x, r) => x + r[b], 0n)]));
+    return { account: { code: acct.code, name: acct.name }, asOf, rows, total };
+  }
+}

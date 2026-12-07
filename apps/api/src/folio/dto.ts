@@ -1,5 +1,5 @@
 import { PaymentMethod } from '@lc/db';
-import { IsEnum, IsIn, IsInt, IsOptional, IsString, Matches, Max, Min, MinLength } from 'class-validator';
+import { IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, Min, MinLength } from 'class-validator';
 import { DEPARTMENTS } from '@lc/shared';
 
 export class PostChargeDto {
@@ -21,4 +21,6 @@ export class PaymentDto {
   /** Số nguyên VND; âm = hoàn tiền */
   @Matches(/^-?\d{1,15}$/, { message: 'amount phải là số nguyên VND' }) amount: string;
   @IsOptional() @IsString() reference?: string;
+  /** CITY_LEDGER: đối tác nhận công nợ; bỏ trống = đối tác của đặt phòng */
+  @IsOptional() @IsUUID() agentId?: string;
 }

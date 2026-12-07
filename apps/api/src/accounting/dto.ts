@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const VND = /^\d{1,15}$/;
@@ -51,4 +51,90 @@ export class LedgerQuery extends RangeQuery {
 
 export class ReopenDto {
   @IsString() @MinLength(5) @MaxLength(300) reason: string;
+}
+
+// ------------------------------------------------------------ công nợ
+
+const PARTNER_ACCOUNTS = ['131', '331', '334', '1388', '3388', '141'];
+
+export class SupplierDto {
+  @Matches(/^[A-Z0-9_-]{2,20}$/, { message: 'Mã NCC: chữ in hoa, số, _ -' }) code: string;
+  @IsString() @MinLength(2) @MaxLength(200) name: string;
+  @IsOptional() @Matches(/^\d{10}(-\d{3})?$/, { message: 'MST 10 số hoặc 10-3 số' }) taxCode?: string;
+  @IsOptional() @IsString() @MaxLength(300) address?: string;
+  @IsOptional() @IsString() @MaxLength(30) phone?: string;
+  @IsOptional() @IsString() @MaxLength(120) email?: string;
+  @IsOptional() @IsString() @MaxLength(120) bankAccount?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(365) paymentTermDays?: number;
+  @IsOptional() @IsBoolean() isActive?: boolean;
+}
+
+export class PurchaseInvoiceDto {
+  @IsUUID() supplierId: string;
+  @IsString() propertyId: string;
+  @IsString() @MinLength(1) @MaxLength(20) serial: string;
+  @Matches(/^\d{1,10}$/, { message: 'Số hoá đơn chỉ gồm chữ số' }) invoiceNo: string;
+  @Matches(DATE) invoiceDate: string;
+  @IsOptional() @Matches(DATE) postingDate?: string;
+  @IsOptional() @Matches(DATE) dueDate?: string;
+  @IsString() @MinLength(3) @MaxLength(300) description: string;
+  @Matches(/^\d{3,10}$/) expenseAccount: string;
+  @IsOptional() @IsString() @MaxLength(20) usaliDept?: string;
+  @Matches(VND, { message: 'net là số nguyên VND' }) net: string;
+  /** 0, 500, 800, 1000 (‰ x10); bỏ trống = không chịu thuế */
+  @IsOptional() @IsIn([0, 500, 800, 1000]) vatRateBp?: number;
+  /** Tiền thuế ghi trên hoá đơn; bỏ trống = tự tính */
+  @IsOptional() @Matches(VND) vat?: string;
+}
+
+export class CancelInvoiceDto {
+  @Matches(DATE) postingDate: string;
+  @IsString() @MinLength(5) @MaxLength(300) reason: string;
+}
+
+export class InvoiceQuery {
+  @Matches(DATE) from: string;
+  @Matches(DATE) to: string;
+  @IsOptional() @IsString() propertyId?: string;
+  @IsOptional() @IsUUID() supplierId?: string;
+}
+
+/** Thu tiền đối tác (giảm 131) hoặc trả tiền nhà cung cấp (giảm 331) */
+export class SettlementDto {
+  @IsIn(['AGENT', 'SUPPLIER']) partnerType: 'AGENT' | 'SUPPLIER';
+  @IsUUID() partnerId: string;
+  @IsIn(['CASH', 'BANK']) method: 'CASH' | 'BANK';
+  @Matches(/^[1-9]\d{0,14}$/, { message: 'Số tiền là số nguyên VND dương' }) amount: string;
+  @Matches(DATE) postingDate: string;
+  @IsOptional() @IsString() propertyId?: string;
+  @IsOptional() @IsString() @MaxLength(300) description?: string;
+}
+
+export class PartnerQuery {
+  @IsIn(PARTNER_ACCOUNTS) account: string;
+  @Matches(DATE) from: string;
+  @Matches(DATE) to: string;
+  @IsOptional() @IsString() propertyId?: string;
+}
+
+export class PartnerLedgerQuery extends PartnerQuery {
+  @IsOptional() @IsIn(['AGENT', 'EMPLOYEE', 'GUEST', 'SUPPLIER', 'NONE']) partnerType?: string;
+  @IsOptional() @IsString() partnerId?: string;
+}
+
+export class AgingQuery {
+  @IsIn(['131', '331']) account: string;
+  @Matches(DATE) asOf: string;
+  @IsOptional() @IsString() propertyId?: string;
+}
+
+export class UpdateSupplierDto {
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(200) name?: string;
+  @IsOptional() @Matches(/^\d{10}(-\d{3})?$/, { message: 'MST 10 số hoặc 10-3 số' }) taxCode?: string;
+  @IsOptional() @IsString() @MaxLength(300) address?: string;
+  @IsOptional() @IsString() @MaxLength(30) phone?: string;
+  @IsOptional() @IsString() @MaxLength(120) email?: string;
+  @IsOptional() @IsString() @MaxLength(120) bankAccount?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(365) paymentTermDays?: number;
+  @IsOptional() @IsBoolean() isActive?: boolean;
 }
