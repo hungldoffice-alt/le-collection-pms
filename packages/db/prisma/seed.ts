@@ -75,6 +75,30 @@ async function main() {
       });
     }
   }
+  /* Le Harmony Spa: dịch vụ mẫu (giá đã gồm phí phục vụ và VAT), kỹ thuật viên, phòng trị liệu. Sửa theo bảng giá thật. */
+  const SPA = 'LE_HARMONY';
+  const SPA_SERVICES: { code: string; name: string; category: string; durationMin: number; price: bigint; resourceKind?: string }[] = [
+    { code: 'MSG_VN60', name: 'Massage Việt Nam truyền thống 60 phút', category: 'MASSAGE', durationMin: 60, price: 590_000n },
+    { code: 'MSG_STONE90', name: 'Massage đá nóng 90 phút', category: 'MASSAGE', durationMin: 90, price: 890_000n },
+    { code: 'FOOT45', name: 'Massage chân thảo dược 45 phút', category: 'MASSAGE', durationMin: 45, price: 390_000n, resourceKind: 'FOOT' },
+    { code: 'FACIAL60', name: 'Chăm sóc da mặt 60 phút', category: 'FACIAL', durationMin: 60, price: 690_000n },
+    { code: 'HARMONY150', name: 'Gói Harmony thư giãn 150 phút', category: 'PACKAGE', durationMin: 150, price: 1_690_000n },
+  ];
+  for (const sv of SPA_SERVICES) {
+    await prisma.spaService.upsert({ where: { propertyId_code: { propertyId: SPA, code: sv.code } }, update: { resourceKind: sv.resourceKind ?? 'ROOM' }, create: { propertyId: SPA, ...sv } });
+  }
+  const RES: [string, string][] = [['Phòng đơn 1', 'ROOM'], ['Phòng đơn 2', 'ROOM'], ['Phòng đôi A', 'ROOM'], ['Phòng đôi B', 'ROOM'], ['Khu massage chân', 'FOOT']];
+  for (const [name, kind] of RES) {
+    await prisma.spaResource.upsert({ where: { propertyId_name: { propertyId: SPA, name } }, update: { kind }, create: { propertyId: SPA, name, kind } });
+  }
+  if ((await prisma.spaTherapist.count({ where: { propertyId: SPA } })) === 0) {
+    await prisma.spaTherapist.createMany({ data: [
+      { propertyId: SPA, name: 'Linh', gender: 'F' },
+      { propertyId: SPA, name: 'Hương', gender: 'F' },
+      { propertyId: SPA, name: 'Trang', gender: 'F' },
+      { propertyId: SPA, name: 'Minh', gender: 'M' },
+    ] });
+  }
   /* Tài khoản quản trị đầu tiên: chỉ tạo khi chưa có. Mật khẩu lấy từ SEED_ADMIN_PASSWORD, không có thì sinh ngẫu nhiên và in ra một lần. */
   if (!(await prisma.user.findUnique({ where: { username: 'admin' } }))) {
     const pw = process.env.SEED_ADMIN_PASSWORD ?? randomBytes(9).toString('base64url');

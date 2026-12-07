@@ -81,10 +81,10 @@ model Room {
   property   Property           @relation(fields: [propertyId], references: [id])
   roomType   RoomType           @relation(fields: [roomTypeId], references: [id])
 
-  parents       RoomRelationship[] @relation("child")
-  children      RoomRelationship[] @relation("parent")
-  nights        RoomNight[]
-  stays         ReservationRoom[]
+  parents  RoomRelationship[] @relation("child")
+  children RoomRelationship[] @relation("parent")
+  nights   RoomNight[]
+  stays    ReservationRoom[]
 
   @@unique([propertyId, number])
   @@map("rooms")
@@ -162,24 +162,25 @@ enum ReservationStatus {
 }
 
 model Reservation {
-  id         String            @id @default(uuid()) @db.Uuid
-  code       String            @unique
-  propertyId String            @map("property_id")
-  guestId    String            @map("guest_id") @db.Uuid
-  status     ReservationStatus @default(CONFIRMED)
-  channel    String            @default("DIRECT")
-  checkIn    DateTime          @map("check_in") @db.Date
-  checkOut   DateTime          @map("check_out") @db.Date
-  adults     Int               @default(2)
-  children   Int               @default(0)
-  note       String?
-  holdExpiresAt DateTime?      @map("hold_expires_at") // giữ phòng online (TENTATIVE): quá hạn thì tự nhả
-  createdAt  DateTime          @default(now()) @map("created_at")
-  createdBy  String?           @map("created_by")
-  property   Property          @relation(fields: [propertyId], references: [id])
-  guest      Guest             @relation(fields: [guestId], references: [id])
-  rooms      ReservationRoom[]
-  folios     Folio[]
+  id              String            @id @default(uuid()) @db.Uuid
+  code            String            @unique
+  propertyId      String            @map("property_id")
+  guestId         String            @map("guest_id") @db.Uuid
+  status          ReservationStatus @default(CONFIRMED)
+  channel         String            @default("DIRECT")
+  checkIn         DateTime          @map("check_in") @db.Date
+  checkOut        DateTime          @map("check_out") @db.Date
+  adults          Int               @default(2)
+  children        Int               @default(0)
+  note            String?
+  holdExpiresAt   DateTime?         @map("hold_expires_at") // giữ phòng online (TENTATIVE): quá hạn thì tự nhả
+  createdAt       DateTime          @default(now()) @map("created_at")
+  createdBy       String?           @map("created_by")
+  property        Property          @relation(fields: [propertyId], references: [id])
+  guest           Guest             @relation(fields: [guestId], references: [id])
+  rooms           ReservationRoom[]
+  folios          Folio[]
+  spaAppointments SpaAppointment[]
 
   @@index([propertyId, checkIn])
   @@index([status, holdExpiresAt])
@@ -230,28 +231,28 @@ enum FolioLineType {
 
 /// Một dòng phát sinh. Luôn tách net / service charge / VAT để hạch toán và chia quỹ SC.
 model FolioLine {
-  id             String        @id @default(uuid()) @db.Uuid
-  folioId        String        @map("folio_id") @db.Uuid
-  propertyId     String        @map("property_id")
-  businessDate   DateTime      @map("business_date") @db.Date
-  type           FolioLineType @default(CHARGE)
-  department     String // mã bộ phận nội bộ: ROOM, FB_FOOD, FB_BEVERAGE, SPA, MINIBAR, LAUNDRY…
-  usaliDept      String        @map("usali_dept") // ROOMS, FB, SPA, MINIBAR, OOD, MISC
-  revenueAccount String        @map("revenue_account") // TK doanh thu theo TT99: 5113, 5111…
-  description    String
-  quantity       Int           @default(1)
-  net            BigInt
-  serviceCharge  BigInt        @map("service_charge")
-  vat            BigInt
-  gross          BigInt
-  serviceChargeBp Int          @map("service_charge_bp")
-  vatBp          Int           @map("vat_bp")
-  reversalOfId   String?       @map("reversal_of_id") @db.Uuid
-  sourceKey      String?       @unique @map("source_key") // khoá chống ghi trùng, vd ROOM:<reservation_room_id>:2026-12-08
-  nightAuditId   String?       @map("night_audit_id") @db.Uuid // khác null = đã chốt, không được sửa
-  createdAt      DateTime      @default(now()) @map("created_at")
-  createdBy      String?       @map("created_by")
-  folio          Folio         @relation(fields: [folioId], references: [id])
+  id              String        @id @default(uuid()) @db.Uuid
+  folioId         String        @map("folio_id") @db.Uuid
+  propertyId      String        @map("property_id")
+  businessDate    DateTime      @map("business_date") @db.Date
+  type            FolioLineType @default(CHARGE)
+  department      String // mã bộ phận nội bộ: ROOM, FB_FOOD, FB_BEVERAGE, SPA, MINIBAR, LAUNDRY…
+  usaliDept       String        @map("usali_dept") // ROOMS, FB, SPA, MINIBAR, OOD, MISC
+  revenueAccount  String        @map("revenue_account") // TK doanh thu theo TT99: 5113, 5111…
+  description     String
+  quantity        Int           @default(1)
+  net             BigInt
+  serviceCharge   BigInt        @map("service_charge")
+  vat             BigInt
+  gross           BigInt
+  serviceChargeBp Int           @map("service_charge_bp")
+  vatBp           Int           @map("vat_bp")
+  reversalOfId    String?       @map("reversal_of_id") @db.Uuid
+  sourceKey       String?       @unique @map("source_key") // khoá chống ghi trùng, vd ROOM:<reservation_room_id>:2026-12-08
+  nightAuditId    String?       @map("night_audit_id") @db.Uuid // khác null = đã chốt, không được sửa
+  createdAt       DateTime      @default(now()) @map("created_at")
+  createdBy       String?       @map("created_by")
+  folio           Folio         @relation(fields: [folioId], references: [id])
 
   @@index([propertyId, businessDate])
   @@index([folioId])
@@ -416,6 +417,7 @@ enum Role {
   FRONT_OFFICE // lễ tân, night auditor
   ACCOUNTANT // kế toán, thu ngân
   HOUSEKEEPING // buồng phòng
+  SPA // lễ tân spa, kỹ thuật viên
 }
 
 model User {
@@ -461,17 +463,115 @@ model HkAssignment {
 
 /// Phòng hỏng / bảo trì có thời hạn. Các đêm trong khoảng được ghi room_nights OUT_OF_ORDER nên không bán được.
 model RoomOutOfOrder {
-  id          String    @id @default(uuid()) @db.Uuid
-  propertyId  String    @map("property_id")
-  roomId      String    @map("room_id") @db.Uuid
-  fromDate    DateTime  @map("from_date") @db.Date
-  toDate      DateTime  @map("to_date") @db.Date // không gồm ngày này
-  reason      String
-  createdBy   String?   @map("created_by")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  releasedAt  DateTime? @map("released_at")
-  releasedBy  String?   @map("released_by")
+  id         String    @id @default(uuid()) @db.Uuid
+  propertyId String    @map("property_id")
+  roomId     String    @map("room_id") @db.Uuid
+  fromDate   DateTime  @map("from_date") @db.Date
+  toDate     DateTime  @map("to_date") @db.Date // không gồm ngày này
+  reason     String
+  createdBy  String?   @map("created_by")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  releasedAt DateTime? @map("released_at")
+  releasedBy String?   @map("released_by")
 
   @@index([roomId])
   @@map("room_out_of_orders")
+}
+
+// ---------------------------------------------------------------- Spa (LE_HARMONY và spa trong khu nghỉ dưỡng)
+
+/// Dịch vụ spa. price là giá khách trả, đã gồm phí phục vụ và VAT (VND).
+model SpaService {
+  id          String   @id @default(uuid()) @db.Uuid
+  propertyId  String   @map("property_id")
+  code        String
+  name        String
+  category    String   @default("MASSAGE") // MASSAGE, FACIAL, BODY, PACKAGE…
+  durationMin Int      @map("duration_min")
+  bufferMin   Int      @default(15) @map("buffer_min") // dọn phòng trị liệu sau mỗi ca
+  resourceKind String  @default("ROOM") @map("resource_kind") // loại phòng trị liệu cần: ROOM, FOOT, HAMMAM…
+  price       BigInt
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  appointments SpaAppointment[]
+
+  @@unique([propertyId, code])
+  @@map("spa_services")
+}
+
+/// Kỹ thuật viên trị liệu.
+model SpaTherapist {
+  id         String   @id @default(uuid()) @db.Uuid
+  propertyId String   @map("property_id")
+  name       String
+  gender     String? // F, M: khách có thể yêu cầu
+  userId     String?  @map("user_id") @db.Uuid
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  appointments SpaAppointment[]
+
+  @@map("spa_therapists")
+}
+
+/// Phòng / giường trị liệu.
+model SpaResource {
+  id         String   @id @default(uuid()) @db.Uuid
+  propertyId String   @map("property_id")
+  name       String
+  kind       String   @default("ROOM") // ROOM (giường massage), FOOT (ghế massage chân)…
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  appointments SpaAppointment[]
+
+  @@unique([propertyId, name])
+  @@map("spa_resources")
+}
+
+enum SpaAppointmentStatus {
+  BOOKED
+  CHECKED_IN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum SpaSettlement {
+  ROOM // ghi vào folio phòng của khách đang lưu trú (mọi cơ sở trong chuỗi)
+  SPA // thu tại spa: folio vãng lai của spa
+}
+
+/// Lịch hẹn spa. Chống trùng lịch kỹ thuật viên và phòng trị liệu bằng exclusion constraint (btree_gist)
+/// trên khoảng [starts_at, blocked_until) cho các lịch chưa huỷ, xem migration.
+model SpaAppointment {
+  id            String               @id @default(uuid()) @db.Uuid
+  propertyId    String               @map("property_id")
+  serviceId     String               @map("service_id") @db.Uuid
+  therapistId   String               @map("therapist_id") @db.Uuid
+  resourceId    String               @map("resource_id") @db.Uuid
+  startsAt      DateTime             @map("starts_at") @db.Timestamptz(3)
+  endsAt        DateTime             @map("ends_at") @db.Timestamptz(3)
+  blockedUntil  DateTime             @map("blocked_until") @db.Timestamptz(3) // endsAt + buffer
+  status        SpaAppointmentStatus @default(BOOKED)
+  guestName     String               @map("guest_name")
+  guestPhone    String?              @map("guest_phone")
+  reservationId String?              @map("reservation_id") @db.Uuid // khách đang lưu trú tại một cơ sở của chuỗi
+  price         BigInt
+  note          String?
+  settlement    SpaSettlement?
+  folioId       String?              @map("folio_id") @db.Uuid
+  folioLineId   String?              @unique @map("folio_line_id") @db.Uuid
+  createdAt     DateTime             @default(now()) @map("created_at")
+  createdBy     String?              @map("created_by")
+  service       SpaService           @relation(fields: [serviceId], references: [id])
+  therapist     SpaTherapist         @relation(fields: [therapistId], references: [id])
+  resource      SpaResource          @relation(fields: [resourceId], references: [id])
+  reservation   Reservation?         @relation(fields: [reservationId], references: [id])
+
+  @@index([propertyId, startsAt])
+  @@index([reservationId])
+  @@map("spa_appointments")
 }

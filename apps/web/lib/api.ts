@@ -91,3 +91,41 @@ export interface HkBoard {
   summary: { dirty: number; cleaning: number; clean: number; inspected: number; outOfOrder: number };
   rooms: HkRoom[];
 }
+
+export type SpaStatus = 'BOOKED' | 'CHECKED_IN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
+export interface SpaServiceItem { id: string; code: string; name: string; category: string; durationMin: number; price: string; isActive: boolean }
+export interface SpaTherapist { id: string; name: string; gender: string | null; isActive: boolean }
+export interface SpaResource { id: string; name: string; isActive: boolean }
+export interface SpaAppointment {
+  id: string;
+  serviceId: string;
+  therapistId: string;
+  resourceId: string;
+  start: string;
+  end: string;
+  status: SpaStatus;
+  guestName: string;
+  guestPhone: string | null;
+  reservationId: string | null;
+  price: string;
+  note: string | null;
+  settlement: 'ROOM' | 'SPA' | null;
+  folioId: string | null;
+  folioStatus: 'OPEN' | 'CLOSED' | null;
+  service: { name: string; durationMin: number };
+  therapist: { name: string };
+  resource: { name: string };
+  inHouse: { code: string; propertyId: string; rooms: string[] } | null;
+}
+export interface SpaDay {
+  date: string;
+  open: string;
+  close: string;
+  services: SpaServiceItem[];
+  therapists: SpaTherapist[];
+  resources: SpaResource[];
+  appointments: SpaAppointment[];
+  summary: { booked: number; completed: number; revenue: string; cancelled: number };
+}
+export interface InHouseGuest { reservationId: string; code: string; propertyId: string; propertyName: string; rooms: string[]; guestName: string; checkOut: string }
+export interface SpaSlot { time: string; therapistIds: string[]; resources: number }

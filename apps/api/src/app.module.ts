@@ -3,6 +3,7 @@ import { AuthModule } from './auth/auth.module';
 import { BookingModule } from './booking/booking.module';
 import { CommonModule } from './common/common.module';
 import { HousekeepingModule } from './housekeeping/housekeeping.module';
+import { SpaModule } from './spa/spa.module';
 import { RedisModule } from './redis/redis.module';
 import { FolioModule } from './folio/folio.module';
 import { NightAuditModule } from './night-audit/night-audit.module';
@@ -12,5 +13,5 @@ import { RealtimeModule } from './realtime/realtime.module';
 import { PropertiesController } from './properties/properties.controller';
 import { ReservationsModule } from './reservations/reservations.module';
 
-@Module({ imports: [PrismaModule, CommonModule, AuthModule, ReservationsModule, FolioModule, NightAuditModule, RealtimeModule, PaymentsModule, RedisModule, BookingModule, HousekeepingModule], controllers: [PropertiesController] })
+@Module({ imports: [PrismaModule, CommonModule, AuthModule, ReservationsModule, FolioModule, NightAuditModule, RealtimeModule, PaymentsModule, RedisModule, BookingModule, HousekeepingModule, SpaModule], controllers: [PropertiesController] })
 export class AppModule {}

@@ -130,6 +130,22 @@ export class FolioService {
     });
   }
 
+  /** Đóng folio vãng lai (spa, nhà hàng) khi đã thu đủ. Folio của đặt phòng đóng lúc trả phòng. */
+  async close(folioId: string, actor?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const f = await tx.folio.findUnique({ where: { id: folioId } });
+      if (!f) throw new NotFoundException('Không có folio');
+      await lockPropertyShared(tx, f.propertyId);
+      if (f.reservationId) throw new ConflictException('Folio của đặt phòng đóng khi trả phòng');
+      if (f.status === FolioStatus.CLOSED) throw new ConflictException('Folio đã đóng');
+      const bal = await this.balanceTx(tx, folioId);
+      if (bal !== 0n) throw new ConflictException(`Folio còn số dư ${bal} VND`);
+      const c = await tx.folio.update({ where: { id: folioId }, data: { status: FolioStatus.CLOSED } });
+      await this.audit.log(tx, { actor, propertyId: f.propertyId, action: 'folio.close', entity: 'folio', entityId: folioId });
+      return c;
+    });
+  }
+
   async get(folioId: string) {
     const f = await this.prisma.folio.findUnique({ where: { id: folioId }, include: { lines: { orderBy: { createdAt: 'asc' } }, payments: { orderBy: { createdAt: 'asc' } } } });
     if (!f) throw new NotFoundException('Không có folio');
