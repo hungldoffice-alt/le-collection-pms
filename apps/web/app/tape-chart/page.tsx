@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { api, type Grid, type NightState, type Property } from '@/lib/api';
+import { type Grid, type NightState, type Property } from '@/lib/api';
+import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 
 const STATE: Record<NightState, { cls: string; label: string }> = {

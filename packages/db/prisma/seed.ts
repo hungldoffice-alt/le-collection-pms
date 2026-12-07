@@ -1,6 +1,8 @@
 /* Dữ liệu nền: 5 cơ sở của chuỗi Le Collection, hạng phòng và phòng mẫu.
    LE_JARDIN có biệt thự bán nguyên căn hoặc từng phòng (Linked Room). Chạy lại nhiều lần không sinh trùng. */
-import { PrismaClient, PropertyKind, RoomKind } from '@prisma/client';
+import { PrismaClient, PropertyKind, Role, RoomKind } from '@prisma/client';
+import { randomBytes } from 'crypto';
+import { hashPassword } from '../src/password';
 
 const prisma = new PrismaClient();
 const today = new Date(new Date().toLocaleString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).slice(0, 10) + 'T00:00:00Z');
@@ -72,6 +74,12 @@ async function main() {
         create: { parentRoomId: parent.id, childRoomId: child.id },
       });
     }
+  }
+  /* Tài khoản quản trị đầu tiên: chỉ tạo khi chưa có. Mật khẩu lấy từ SEED_ADMIN_PASSWORD, không có thì sinh ngẫu nhiên và in ra một lần. */
+  if (!(await prisma.user.findUnique({ where: { username: 'admin' } }))) {
+    const pw = process.env.SEED_ADMIN_PASSWORD ?? randomBytes(9).toString('base64url');
+    await prisma.user.create({ data: { username: 'admin', fullName: 'Quản trị hệ thống', passwordHash: hashPassword(pw), roles: { create: [{ role: Role.ADMIN }] } } });
+    if (!process.env.SEED_ADMIN_PASSWORD) console.log('Tài khoản admin, mật khẩu (đổi ngay sau khi đăng nhập):', pw);
   }
   console.log('Đã tạo dữ liệu nền cho', PROPERTIES.length, 'cơ sở');
 }

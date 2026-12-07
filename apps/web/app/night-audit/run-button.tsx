@@ -2,7 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { API_URL } from '@/lib/api';
+import { runNightAudit } from './actions';
 
 export function RunAuditButton({ propertyId, ready, pendingArrivals }: { propertyId: string; ready: boolean; pendingArrivals: number }) {
   const router = useRouter();
@@ -11,9 +11,9 @@ export function RunAuditButton({ propertyId, ready, pendingArrivals }: { propert
   const run = async (markNoShows: boolean) => {
     setBusy(true);
     setErr(null);
-    const r = await fetch(`${API_URL}/properties/${propertyId}/night-audit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ markNoShows }) });
+    const r = await runNightAudit(propertyId, markNoShows);
     setBusy(false);
-    if (!r.ok) setErr((await r.json().catch(() => ({})))?.message ?? `Lỗi ${r.status}`);
+    if (r.error) setErr(r.error);
     else router.refresh();
   };
   return (

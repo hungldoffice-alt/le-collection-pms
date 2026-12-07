@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { api, type Property } from '@/lib/api';
+import { type Property } from '@/lib/api';
+import { api } from '@/lib/server-api';
 
 export default async function Home() {
   let props: Property[] = [];

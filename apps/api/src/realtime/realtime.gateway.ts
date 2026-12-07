@@ -1,5 +1,9 @@
 import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
+import { Role } from '@lc/db';
+import { AuthGuard } from '../auth/auth.guard';
+import { can, type AuthUser } from '../auth/auth.types';
+import { PrismaService } from '../prisma/prisma.service';
 
 /**
  * Kênh realtime (socket.io, namespace /realtime). Màn hình lễ tân, màn hình QR của khách và app buồng phòng
@@ -10,11 +14,32 @@ import type { Server, Socket } from 'socket.io';
 export class RealtimeGateway {
   @WebSocketServer() server?: Server;
 
+  constructor(
+    private readonly auth: AuthGuard,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  /**
+   * Phòng "pay:<ref>" công khai (trang QR của khách). Phòng "folio:" và "property:" cần token đăng nhập
+   * (socket.io auth: { token }) và vai trò tại cơ sở đó.
+   */
   @SubscribeMessage('subscribe')
-  subscribe(@ConnectedSocket() socket: Socket, @MessageBody() body: { rooms?: string[] }) {
-    const rooms = (body?.rooms ?? []).filter((r) => typeof r === 'string' && /^(folio|pay|property):[A-Za-z0-9_-]{1,64}$/.test(r)).slice(0, 10);
-    void socket.join(rooms);
-    return { joined: rooms };
+  async subscribe(@ConnectedSocket() socket: Socket, @MessageBody() body: { rooms?: string[] }) {
+    const wanted = (body?.rooms ?? []).filter((r) => typeof r === 'string' && /^(folio|pay|property):[A-Za-z0-9_-]{1,64}$/.test(r)).slice(0, 10);
+    let user: AuthUser | null | undefined;
+    const joined: string[] = [];
+    for (const room of wanted) {
+      const [kind, id] = room.split(':');
+      if (kind !== 'pay') {
+        if (user === undefined) user = await this.auth.authenticate(socket.handshake.auth?.token ? `Bearer ${socket.handshake.auth.token}` : undefined).catch(() => null);
+        if (!user) continue;
+        const pid = kind === 'property' ? id : (await this.prisma.folio.findUnique({ where: { id }, select: { propertyId: true } }).catch(() => null))?.propertyId;
+        if (!pid || !can(user, [Role.FRONT_OFFICE, Role.ACCOUNTANT, Role.MANAGER], pid)) continue;
+      }
+      joined.push(room);
+    }
+    await socket.join(joined);
+    return { joined };
   }
 
   emit(rooms: string[], event: string, payload: unknown) {

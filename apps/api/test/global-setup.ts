@@ -11,7 +11,7 @@ export default function () {
   const name = `lcpms_test_${Date.now()}`;
   execSync(`psql "${admin}" -c "CREATE DATABASE ${name}"`, { stdio: 'pipe' });
   const url = admin.replace(/\/[^/?]+(\?|$)/, `/${name}$1`) + (admin.includes('?') ? '&' : '?') + 'schema=public';
-  const env = { ...process.env, DATABASE_URL: url };
+  const env = { ...process.env, DATABASE_URL: url, SEED_ADMIN_PASSWORD: 'Admin@Test2026' };
   const cwd = join(__dirname, '../../../packages/db');
   execSync('npx prisma migrate deploy', { cwd, env, stdio: 'pipe' });
   execSync('npx tsx prisma/seed.ts', { cwd, env, stdio: 'pipe' });

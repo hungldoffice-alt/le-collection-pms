@@ -1,3 +1,5 @@
+import type { AuthUser } from '../auth/auth.types';
+import { Allow, CurrentUser, Public, R } from '../auth/decorators';
 import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Query, Req, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
 import { BankTransactionStatus } from '@lc/db';
@@ -11,32 +13,41 @@ export class PaymentsController {
   constructor(private readonly payments: PaymentsService) {}
 
   /** Tạo mã VietQR động cho folio. Bỏ trống amount = toàn bộ số dư. */
+  @Allow(R.CASHIER, 'folio')
   @Post('folios/:id/payment-requests')
-  create(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreatePaymentRequestDto) {
-    return this.payments.createRequest(id, dto.amount);
+  create(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreatePaymentRequestDto, @CurrentUser() u?: AuthUser) {
+    return this.payments.createRequest(id, dto.amount, u?.username);
   }
 
+  /** Công khai: trang QR của khách đọc trạng thái theo mã */
+  @Public()
   @Get('payment-requests/:ref')
-  get(@Param('ref') ref: string) {
-    return this.payments.getByRef(ref.toUpperCase());
+  async get(@Param('ref') ref: string) {
+    const r = await this.payments.getByRef(ref.toUpperCase());
+    const { paymentRef, amount, received, status, bankBin, accountNo, accountName, qrPayload, expiresAt, expired } = r;
+    return { paymentRef, amount, received, status, bankBin, accountNo, accountName, qrPayload, expiresAt, expired };
   }
 
+  @Allow(R.CASHIER, 'paymentRequest')
   @Post('payment-requests/:ref/cancel')
-  cancel(@Param('ref') ref: string) {
-    return this.payments.cancelRequest(ref.toUpperCase());
+  cancel(@Param('ref') ref: string, @CurrentUser() u?: AuthUser) {
+    return this.payments.cancelRequest(ref.toUpperCase(), u?.username);
   }
 
+  @Allow(R.FINANCE, 'any')
   @Get('bank-transactions')
   list(@Query('status') status?: BankTransactionStatus) {
     return this.payments.listTransactions(status && status in BankTransactionStatus ? status : undefined);
   }
 
+  @Allow(R.FINANCE, 'body:folioId')
   @Post('bank-transactions/:id/match')
-  match(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ManualMatchDto) {
-    return this.payments.matchManually(id, dto.folioId);
+  match(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ManualMatchDto, @CurrentUser() u?: AuthUser) {
+    return this.payments.matchManually(id, dto.folioId, u?.username);
   }
 
   /** Webhook SePay: cấu hình URL https://<api>/api/webhooks/sepay, xác thực API Key hoặc HMAC. */
+  @Public()
   @Post('webhooks/sepay')
   @HttpCode(200)
   async sepay(@Req() req: RawBodyRequest<Request>, @Body() body: Record<string, unknown>, @Headers('authorization') authorization?: string, @Headers('x-sepay-signature') signature?: string, @Headers('x-sepay-timestamp') timestamp?: string) {
@@ -48,6 +59,7 @@ export class PaymentsController {
   }
 
   /** Webhook Casso v2: URL https://<api>/api/webhooks/casso, khoá bảo mật đặt ở CASSO_WEBHOOK_SECRET. */
+  @Public()
   @Post('webhooks/casso')
   @HttpCode(200)
   async casso(@Body() body: Record<string, unknown>, @Headers('x-casso-signature') signature?: string) {
