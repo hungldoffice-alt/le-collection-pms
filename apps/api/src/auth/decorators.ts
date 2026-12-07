@@ -10,9 +10,10 @@ export const ALLOW = 'lc:allow';
  * - "param:propertyId" / "body:propertyId": mã cơ sở nằm trực tiếp trong URL hoặc body
  * - "folio" / "reservation" / "folioLine" / "nightAudit" / "paymentRequest": tra cơ sở từ :id (hoặc :ref) trong URL
  * - "body:folioId": tra cơ sở của folio trong body
+ * - "guest": cơ sở của lần đặt phòng gần nhất của khách
  * - "any": có vai trò này ở bất kỳ cơ sở nào
  */
-export type Scope = 'param:propertyId' | 'body:propertyId' | 'folio' | 'reservation' | 'folioLine' | 'nightAudit' | 'paymentRequest' | 'room' | 'outOfOrder' | 'spaAppointment' | 'spaService' | 'fnbOutlet' | 'fnbCheck' | 'fnbCheckItem' | 'fnbMenuItem' | 'employee' | 'scPeriod' | 'body:folioId' | 'any';
+export type Scope = 'param:propertyId' | 'body:propertyId' | 'folio' | 'reservation' | 'folioLine' | 'nightAudit' | 'paymentRequest' | 'room' | 'outOfOrder' | 'spaAppointment' | 'spaService' | 'fnbOutlet' | 'fnbCheck' | 'fnbCheckItem' | 'fnbMenuItem' | 'employee' | 'scPeriod' | 'guest' | 'body:folioId' | 'any';
 
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 export const Allow = (roles: Role[], scope: Scope) => SetMetadata(ALLOW, { roles, scope });

@@ -162,3 +162,65 @@ export interface Employee { id: string; code: string; fullName: string; departme
 export interface ScPeriodRow { id: string; month: string; status: 'DRAFT' | 'APPROVED'; pool: string; collected: string }
 export interface ScEntry { id: string; employeeId: string; coefBp: number; workDays: number; kpiBp: number; points: string; amount: string; note: string | null; employee: { code: string; fullName: string; department: string; position: string; status: string; grade: { code: string; name: string } } }
 export interface ScPeriod extends ScPeriodRow { propertyId: string; retainBp: number; retained: string; totalPoints: string; approvedAt: string | null; approvedBy: string | null; computedAt: string | null; entries: ScEntry[] }
+
+export interface Occupant {
+  id: string;
+  isPrimary: boolean;
+  roomId: string | null;
+  room: string | null;
+  kind: 'VN' | 'FOREIGN';
+  fullName: string;
+  gender: string | null;
+  genderCode: 'MALE' | 'FEMALE' | 'OTHER' | null;
+  dateOfBirth: string;
+  dateOfBirthIso: string | null;
+  nationality: string;
+  idType: 'CCCD' | 'PASSPORT' | 'OTHER' | null;
+  idTypeLabel: string | null;
+  idNumber: string | null;
+  address: string | null;
+  visaType: string | null;
+  entryDate: string;
+  entryDateIso: string | null;
+  entryPort: string | null;
+  declaredAt: string | null;
+  declaredBy: string | null;
+  missing: string[];
+  anonymized: boolean;
+}
+export interface ResidenceStay {
+  id: string;
+  code: string;
+  guest: string;
+  status: string;
+  checkIn: string;
+  checkOut: string;
+  rooms: string[];
+  headcount: number;
+  occupants: Occupant[];
+  short: number;
+}
+export interface ResidenceReport {
+  propertyId: string;
+  date: string;
+  stays: ResidenceStay[];
+  summary: { stays: number; people: number; declared: number; ready: number; incomplete: number; foreign: number };
+}
+export interface OccupantForm {
+  reservation: { id: string; code: string; status: string; adults: number; children: number };
+  rooms: { id: string; number: string }[];
+  occupants: Occupant[];
+  suggested: Record<string, unknown>[];
+}
+export interface PrivacyGuest {
+  id: string;
+  fullName: string;
+  phone: string | null;
+  email: string | null;
+  idNumber: string | null;
+  nationality: string | null;
+  consentAt: string | null;
+  anonymizedAt: string | null;
+  stays: { code: string; propertyId: string; checkIn: string; checkOut: string; status: string }[];
+  active: boolean;
+}

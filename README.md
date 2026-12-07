@@ -200,6 +200,23 @@ Màn hình `/sc` (quản lý, kế toán): tab Chia quỹ phí phục vụ và t
 | PATCH | `/api/sc-periods/:id/entries` | `{ entries: [{ employeeId, workDays, kpiPct, note? }] }` |
 | POST | `/api/sc-periods/:id/recompute` · `/approve` | Cập nhật quỹ, duyệt và khoá |
 
+## Khai báo lưu trú và dữ liệu cá nhân khách
+
+Màn hình `/residence` (lễ tân, quản lý) và `/privacy` (quản lý).
+
+- **Người lưu trú**: mỗi đặt phòng có danh sách người ở thực tế (`stay_occupants`): họ tên, giới tính, ngày sinh, quốc tịch (mã ISO 2 chữ), CCCD 12 số hoặc hộ chiếu, nơi thường trú; khách nước ngoài thêm loại thị thực, ngày và cửa khẩu nhập cảnh. `GET/PUT /reservations/:id/occupants`. Khách chính được điền sẵn từ hồ sơ khách, và giấy tờ khách chính được lưu lại vào hồ sơ.
+- **Danh sách theo ngày**: `GET /properties/:id/residence?date=` gồm mọi đặt phòng đã nhận phòng có đêm đó, báo người thiếu thông tin và phòng còn thiếu người so với số khách trên đặt phòng.
+- **File khai báo**: `GET /properties/:id/residence.csv?date=&kind=VN|FOREIGN&pending=1`, CSV có BOM mở bằng Excel. Khách Việt Nam theo các trường thông báo lưu trú, khách nước ngoài theo mẫu NA17. Chỉ người đủ thông tin mới vào file; header `X-Skipped` cho biết số người bị bỏ qua. Mỗi lần xuất được ghi nhật ký.
+- **Đánh dấu đã khai**: `POST /properties/:id/residence/declare`. Sửa bất kỳ thông tin nào của một người sau khi đã khai thì người đó quay về trạng thái chưa khai.
+- Nhận phòng không bị chặn khi thiếu giấy tờ; danh sách báo đỏ cho tới khi khai xong.
+- **Quyền của khách (Luật BVDLCN 2025)**:
+  - `GET /privacy/guests?q=`: tìm khách, kết quả đã che bớt, chỉ trong các cơ sở người dùng quản lý.
+  - `GET /privacy/guests/:id/export`: xuất toàn bộ dữ liệu của một khách (JSON).
+  - `PUT /privacy/guests/:id/consent`: ghi nhận hoặc rút đồng ý.
+  - `POST /privacy/guests/:id/anonymize`: ẩn danh, bắt buộc ghi lý do.
+- **Ẩn danh**: gỡ tên, điện thoại, email, giấy tờ, ngày sinh, địa chỉ của khách và người đi cùng, cả trên lịch spa và phiếu F&B. Giữ lại số tiền, ngày ở và quốc tịch vì chứng từ kế toán phải lưu đủ thời hạn. Không ẩn danh được khi khách còn đặt phòng hiệu lực hoặc folio chưa đóng.
+- **Hết thời hạn lưu trữ**: `POST /privacy/retention` (chỉ ADMIN, có `dryRun`) ẩn danh hàng loạt khách có lần ở cuối trước mốc `GUEST_RETENTION_MONTHS` (mặc định 36 tháng).
+
 ## Quy tắc lập trình bắt buộc
 
 1. **Tiền tệ**: chỉ dùng `BigInt` (VNĐ nguyên) trong DB và mã. Cấm `Float`/`Double`. Chia tiền bằng `splitInclusive` / `allocate` trong `@lc/shared` (phần lẻ dồn vào Net).
@@ -222,6 +239,6 @@ Màn hình `/sc` (quản lý, kế toán): tab Chia quỹ phí phục vụ và t
 - [x] F&B: gọi món theo bàn (máy tính bảng), báo bếp, huỷ món có kiểm soát, giảm giá, ghi vào phòng hoặc thu tại quầy
 - [x] Chia quỹ phí phục vụ 5% theo tháng, hồ sơ nhân viên (tối thiểu)
 - [ ] LC-SALES B2B: hợp đồng TA/TO, allotment tự nhả, MICE/BEO, hoa hồng
-- [ ] Khai báo lưu trú, ẩn danh dữ liệu cá nhân
+- [x] Khai báo lưu trú (file khách Việt Nam + NA17), quyền của khách và ẩn danh dữ liệu cá nhân
 - [ ] MCP server cho OpenClaw
 - [ ] Giai đoạn 2: QR Concierge trong phòng, Zalo ZNS

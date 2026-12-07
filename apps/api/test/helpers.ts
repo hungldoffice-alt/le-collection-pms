@@ -17,6 +17,7 @@ export function client(app: INestApplication, token?: string) {
     get: (u: string) => auth(s().get(u)),
     post: (u: string) => auth(s().post(u)),
     patch: (u: string) => auth(s().patch(u)),
+    put: (u: string) => auth(s().put(u)),
   };
 }
 
