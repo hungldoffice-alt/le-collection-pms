@@ -482,17 +482,17 @@ model RoomOutOfOrder {
 
 /// Dịch vụ spa. price là giá khách trả, đã gồm phí phục vụ và VAT (VND).
 model SpaService {
-  id          String   @id @default(uuid()) @db.Uuid
-  propertyId  String   @map("property_id")
-  code        String
-  name        String
-  category    String   @default("MASSAGE") // MASSAGE, FACIAL, BODY, PACKAGE…
-  durationMin Int      @map("duration_min")
-  bufferMin   Int      @default(15) @map("buffer_min") // dọn phòng trị liệu sau mỗi ca
-  resourceKind String  @default("ROOM") @map("resource_kind") // loại phòng trị liệu cần: ROOM, FOOT, HAMMAM…
-  price       BigInt
-  isActive    Boolean  @default(true) @map("is_active")
-  createdAt   DateTime @default(now()) @map("created_at")
+  id           String   @id @default(uuid()) @db.Uuid
+  propertyId   String   @map("property_id")
+  code         String
+  name         String
+  category     String   @default("MASSAGE") // MASSAGE, FACIAL, BODY, PACKAGE…
+  durationMin  Int      @map("duration_min")
+  bufferMin    Int      @default(15) @map("buffer_min") // dọn phòng trị liệu sau mỗi ca
+  resourceKind String   @default("ROOM") @map("resource_kind") // loại phòng trị liệu cần: ROOM, FOOT, HAMMAM…
+  price        BigInt
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
 
   appointments SpaAppointment[]
 
@@ -559,7 +559,10 @@ model SpaAppointment {
   guestName     String               @map("guest_name")
   guestPhone    String?              @map("guest_phone")
   reservationId String?              @map("reservation_id") @db.Uuid // khách đang lưu trú tại một cơ sở của chuỗi
-  price         BigInt
+  listPrice     BigInt               @map("list_price") // giá niêm yết của dịch vụ lúc đặt
+  discountBp    Int                  @default(0) @map("discount_bp") // giảm giá, phần vạn (2000 = 20%)
+  discountNote  String?              @map("discount_note") // tên chương trình / lý do giảm
+  price         BigInt // giá khách trả = listPrice trừ giảm giá, đã gồm phí phục vụ và VAT
   note          String?
   settlement    SpaSettlement?
   folioId       String?              @map("folio_id") @db.Uuid

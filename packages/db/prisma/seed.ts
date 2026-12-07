@@ -75,19 +75,45 @@ async function main() {
       });
     }
   }
-  /* Le Harmony Spa: dịch vụ mẫu (giá đã gồm phí phục vụ và VAT), kỹ thuật viên, phòng trị liệu. Sửa theo bảng giá thật. */
+  /* Le Harmony Spa: menu chính thức (12/2026). Mỗi dịch vụ × thời lượng là một dòng giá, mã <code>_<phút>.
+     Giá niêm yết, coi là đã gồm phí phục vụ 5% và VAT. resourceKind: FOOT ghế massage chân, HAIR giường gội, ROOM phòng trị liệu. */
   const SPA = 'LE_HARMONY';
-  const SPA_SERVICES: { code: string; name: string; category: string; durationMin: number; price: bigint; resourceKind?: string }[] = [
-    { code: 'MSG_VN60', name: 'Massage Việt Nam truyền thống 60 phút', category: 'MASSAGE', durationMin: 60, price: 590_000n },
-    { code: 'MSG_STONE90', name: 'Massage đá nóng 90 phút', category: 'MASSAGE', durationMin: 90, price: 890_000n },
-    { code: 'FOOT45', name: 'Massage chân thảo dược 45 phút', category: 'MASSAGE', durationMin: 45, price: 390_000n, resourceKind: 'FOOT' },
-    { code: 'FACIAL60', name: 'Chăm sóc da mặt 60 phút', category: 'FACIAL', durationMin: 60, price: 690_000n },
-    { code: 'HARMONY150', name: 'Gói Harmony thư giãn 150 phút', category: 'PACKAGE', durationMin: 150, price: 1_690_000n },
+  const MENU: [string, string, string, string, [number, number][]][] = [
+    ['F1', 'FOOT', 'FOOT', 'Herbal Foot Soak & Foot Treatment', [[60, 450], [90, 580]]],
+    ['F2', 'FOOT', 'FOOT', 'Herbal Foot Soak & Reflexology Therapy', [[60, 500], [90, 630]]],
+    ['B1', 'BODY', 'ROOM', 'Aroma Oil Massage', [[60, 540], [90, 720], [120, 850]]],
+    ['B2', 'BODY', 'ROOM', 'Hot Stone Massage', [[60, 590], [90, 770], [120, 900]]],
+    ['B3', 'BODY', 'ROOM', 'Prenatal Treatment', [[60, 540], [90, 720], [120, 850]]],
+    ['B4', 'BODY', 'ROOM', 'Tiger Balm Massage (Non-oil)', [[60, 590], [90, 770], [120, 900]]],
+    ['B5', 'BODY', 'ROOM', 'Sun Burn Care', [[60, 540], [90, 720], [120, 850]]],
+    ['B6', 'BODY', 'ROOM', 'Kids Treatment (ages 3-10)', [[60, 450], [90, 580], [120, 700]]],
+    ['B7', 'BODY', 'ROOM', 'Body Scrub (Exfoliation)', [[60, 750]]],
+    ['H1', 'FACE_HAIR', 'HAIR', 'Therapeutic Hair Wash', [[30, 250], [60, 400], [90, 550]]],
+    ['H2', 'FACE_HAIR', 'ROOM', 'Relaxing Facial Care', [[30, 300], [60, 450]]],
+    ['H3', 'FACE_HAIR', 'ROOM', 'Aloe After-Sun Skin Recovery', [[30, 350], [60, 450]]],
+    ['H4', 'FACE_HAIR', 'HAIR', 'Combo: Healing Head Spa + Relaxing Facial', [[60, 550], [90, 650]]],
+    ['H5', 'FACE_HAIR', 'HAIR', 'Shaving & Ear Cleaning', [[30, 350], [60, 550]]],
+    ['H6', 'FACE_HAIR', 'HAIR', "Men's Grooming Combo (Shaving, Ear Cleaning, Facial, Hair Wash)", [[90, 750], [120, 950]]],
+    ['D1', 'ORIENTAL', 'ROOM', 'Neck & Shoulder Acupressure Therapy', [[60, 540], [90, 720]]],
+    ['D2', 'ORIENTAL', 'ROOM', 'Cupping Therapy + Therapeutic Back', [[60, 540], [90, 720]]],
+    ['D3', 'ORIENTAL', 'ROOM', 'Full-Body Therapeutic Wellness', [[90, 820], [120, 1000]]],
+    ['S1', 'SIGNATURE', 'ROOM', 'Le Harmony Signature', [[120, 950]]],
+    ['S2', 'SIGNATURE', 'ROOM', 'Le Harmony Premium Signature', [[150, 1290]]],
+    ['S3', 'SIGNATURE', 'ROOM', 'East-West Fusion', [[120, 950]]],
+    ['S4', 'SIGNATURE', 'ROOM', 'Le Harmony Balance', [[120, 990]]],
   ];
-  for (const sv of SPA_SERVICES) {
-    await prisma.spaService.upsert({ where: { propertyId_code: { propertyId: SPA, code: sv.code } }, update: { resourceKind: sv.resourceKind ?? 'ROOM' }, create: { propertyId: SPA, ...sv } });
+  const menuCodes: string[] = [];
+  for (const [code, category, resourceKind, name, prices] of MENU) {
+    for (const [min, k] of prices) {
+      const c = `${code}_${min}`;
+      menuCodes.push(c);
+      const data = { name: `${code} ${name} · ${min}'`, category, resourceKind, durationMin: min, price: BigInt(k) * 1000n, isActive: true };
+      await prisma.spaService.upsert({ where: { propertyId_code: { propertyId: SPA, code: c } }, update: data, create: { propertyId: SPA, code: c, ...data } });
+    }
   }
-  const RES: [string, string][] = [['Phòng đơn 1', 'ROOM'], ['Phòng đơn 2', 'ROOM'], ['Phòng đôi A', 'ROOM'], ['Phòng đôi B', 'ROOM'], ['Khu massage chân', 'FOOT']];
+  // Dịch vụ cũ không còn trong menu: ngừng bán (giữ lại vì lịch hẹn cũ còn tham chiếu)
+  await prisma.spaService.updateMany({ where: { propertyId: SPA, code: { notIn: menuCodes } }, data: { isActive: false } });
+  const RES: [string, string][] = [['Phòng đơn 1', 'ROOM'], ['Phòng đơn 2', 'ROOM'], ['Phòng đôi A', 'ROOM'], ['Phòng đôi B', 'ROOM'], ['Khu massage chân', 'FOOT'], ['Giường gội đầu dưỡng sinh', 'HAIR']];
   for (const [name, kind] of RES) {
     await prisma.spaResource.upsert({ where: { propertyId_name: { propertyId: SPA, name } }, update: { kind }, create: { propertyId: SPA, name, kind } });
   }

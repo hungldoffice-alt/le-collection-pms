@@ -107,6 +107,9 @@ export interface SpaAppointment {
   guestName: string;
   guestPhone: string | null;
   reservationId: string | null;
+  listPrice: string;
+  discountBp: number;
+  discountNote: string | null;
   price: string;
   note: string | null;
   settlement: 'ROOM' | 'SPA' | null;

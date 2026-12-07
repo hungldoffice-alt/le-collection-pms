@@ -145,6 +145,7 @@ Màn hình `/spa`: dòng thời gian theo kỹ thuật viên, đặt lịch theo
 - Chống trùng lịch: exclusion constraint (btree_gist) trên khoảng `[starts_at, blocked_until)` cho từng kỹ thuật viên và từng phòng trị liệu, cộng khoá advisory theo spa để nhiều người đặt cùng lúc không bị deadlock.
 - Tự xếp: chọn kỹ thuật viên rảnh ít lịch nhất trong ngày (theo giới tính nếu khách yêu cầu) và phòng trị liệu đúng loại (`resource_kind`: ROOM, FOOT…).
 - Hoàn tất `ROOM`: ghi dòng bộ phận SPA (USALI SPA, TK 5113) vào folio đang mở của khách đang lưu trú ở bất kỳ cơ sở nào, theo ngày kinh doanh của cơ sở đó. `SPA`: mở folio vãng lai tại spa, thu tiền mặt/VietQR, thu đủ thì `POST /api/folios/:id/close`.
+- Khuyến mãi: `discountPct` + `discountNote` khi đặt lịch; lễ tân tối đa 20%, cao hơn cần MANAGER.
 - Vai trò mới `SPA` (lễ tân spa): đặt lịch, ghi tiền, thu tiền folio của spa; không xem được folio khách sạn.
 
 | Phương thức | Đường dẫn | Ghi chú |

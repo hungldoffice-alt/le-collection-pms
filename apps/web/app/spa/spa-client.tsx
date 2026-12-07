@@ -10,6 +10,8 @@ const btn = 'rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-50';
 const primary = cn(btn, 'bg-brand text-brand-fg');
 const ghost = cn(btn, 'border border-border');
 
+const CATEGORY: Record<string, string> = { FOOT: 'A · Foot care', BODY: 'B · Body treatment', FACE_HAIR: 'C · Face & hair', ORIENTAL: 'D · Oriental wellness', SIGNATURE: 'E · Combos & signature' };
+
 const STATUS: Record<SpaAppointment['status'], string> = {
   BOOKED: 'Đã đặt',
   CHECKED_IN: 'Đã đón',
@@ -28,6 +30,10 @@ export function BookingForm({ propertyId, date, services, therapists, inHouse }:
   const [guestKind, setGuestKind] = useState<'inhouse' | 'walkin'>(inHouse.length ? 'inhouse' : 'walkin');
   const [reservationId, setReservationId] = useState('');
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
+  const [discountPct, setDiscountPct] = useState(0);
+  const [discountNote, setDiscountNote] = useState('');
+  const service = services.find((s) => s.id === serviceId);
+  const groups = Object.entries(services.reduce<Record<string, SpaServiceItem[]>>((g, s) => ((g[s.category] ??= []).push(s), g), {}));
   const [pending, start] = useTransition();
 
   useEffect(() => {
@@ -43,6 +49,7 @@ export function BookingForm({ propertyId, date, services, therapists, inHouse }:
   function submit(fd: FormData) {
     setMsg({});
     const body: Record<string, unknown> = { serviceId, startsAt: `${date}T${time}:00+07:00`, note: fd.get('note') || undefined };
+    if (discountPct > 0) Object.assign(body, { discountPct, discountNote });
     if (therapistId) body.therapistId = therapistId;
     else if (gender) body.therapistGender = gender;
     if (guestKind === 'inhouse') body.reservationId = reservationId;
@@ -66,7 +73,11 @@ export function BookingForm({ propertyId, date, services, therapists, inHouse }:
       <h2 className="font-semibold">Đặt lịch</h2>
       <label className="block text-sm">Dịch vụ
         <select className={input} value={serviceId} onChange={(e) => setServiceId(e.target.value)}>
-          {services.map((s) => <option key={s.id} value={s.id}>{s.name} · {vnd(s.price)} ₫</option>)}
+          {groups.map(([cat, list]) => (
+            <optgroup key={cat} label={CATEGORY[cat] ?? cat}>
+              {list.map((s) => <option key={s.id} value={s.id}>{s.name} · {vnd(s.price)} ₫</option>)}
+            </optgroup>
+          ))}
         </select>
       </label>
       <label className="block text-sm">Kỹ thuật viên
@@ -112,7 +123,18 @@ export function BookingForm({ propertyId, date, services, therapists, inHouse }:
         </div>
       )}
       <input name="note" placeholder="Ghi chú (dị ứng, lực massage…)" className={input} />
-      <button disabled={pending || !time || (guestKind === 'inhouse' && !reservationId)} className={cn(primary, 'w-full py-2')}>{pending ? 'Đang đặt…' : time ? `Đặt lịch ${time}` : 'Chọn giờ'}</button>
+      <div className="space-y-2 rounded-md bg-muted p-3 text-sm">
+        <div className="flex items-center justify-between gap-2">
+          <span>Khuyến mãi</span>
+          <button type="button" onClick={() => { setDiscountPct(20); setDiscountNote('Christmas & New Year'); }} className="rounded border border-brand-gold px-2 py-0.5 text-xs text-brand">Christmas & New Year −20%</button>
+        </div>
+        <div className="grid grid-cols-[80px_1fr] gap-2">
+          <input type="number" min={0} max={50} value={discountPct} onChange={(e) => setDiscountPct(Math.max(0, Math.min(50, +e.target.value || 0)))} className={input} aria-label="Phần trăm giảm" />
+          <input value={discountNote} onChange={(e) => setDiscountNote(e.target.value)} placeholder="Tên chương trình" className={input} disabled={!discountPct} />
+        </div>
+        {service && <div className="text-right">Khách trả <b>{vnd(String((BigInt(service.price) * BigInt(100 - discountPct)) / 100n))} ₫</b>{discountPct > 0 && <span className="ml-1 text-muted-foreground line-through">{vnd(service.price)}</span>}</div>}
+      </div>
+      <button disabled={pending || !time || (guestKind === 'inhouse' && !reservationId) || (discountPct > 0 && discountNote.trim().length < 3)} className={cn(primary, 'w-full py-2')}>{pending ? 'Đang đặt…' : time ? `Đặt lịch ${time}` : 'Chọn giờ'}</button>
       {msg.ok && <p className="text-sm text-emerald-700">{msg.ok}</p>}
       {msg.error && <p className="text-sm text-red-700">{msg.error}</p>}
     </form>
@@ -151,7 +173,11 @@ function AppointmentRow({ a }: { a: SpaAppointment }) {
         </div>
         <span className="text-xs text-muted-foreground">{STATUS[a.status]}{a.settlement === 'ROOM' ? ' · đã ghi vào phòng' : a.settlement === 'SPA' ? (a.folioStatus === 'CLOSED' ? ' · đã thu' : ' · chờ thu tiền') : ''}</span>
       </div>
-      <div className="mt-0.5 text-sm text-muted-foreground">{a.service.name} · {a.therapist.name} · {a.resource.name} · {vnd(a.price)} ₫{a.note ? ` · ${a.note}` : ''}</div>
+      <div className="mt-0.5 text-sm text-muted-foreground">
+        {a.service.name} · {a.therapist.name} · {a.resource.name} · {vnd(a.price)} ₫
+        {a.discountBp > 0 && <span className="ml-1 rounded bg-amber-100 px-1.5 text-xs text-amber-900">−{a.discountBp / 100}% {a.discountNote}</span>}
+        {a.note ? ` · ${a.note}` : ''}
+      </div>
       <div className="mt-2 flex flex-wrap gap-2">
         {a.status === 'BOOKED' && <button disabled={pending} className={primary} onClick={() => act(() => setSpaStatus(a.id, 'CHECKED_IN'))}>Đón khách</button>}
         {a.status === 'CHECKED_IN' && <button disabled={pending} className={ghost} onClick={() => act(() => setSpaStatus(a.id, 'IN_PROGRESS'))}>Bắt đầu</button>}

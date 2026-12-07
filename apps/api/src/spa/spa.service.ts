@@ -1,6 +1,6 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { FolioStatus, Prisma, PropertyKind, ReservationStatus, SpaAppointment, SpaAppointmentStatus as S, SpaSettlement } from '@lc/db';
-import type { AuthUser } from '../auth/auth.types';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { FolioStatus, Prisma, PropertyKind, Role, ReservationStatus, SpaAppointment, SpaAppointmentStatus as S, SpaSettlement } from '@lc/db';
+import { AuthUser, can } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
 import { FolioService } from '../folio/folio.service';
@@ -13,6 +13,8 @@ export const SPA_CLOSE = '22:00';
 const SLOT_MIN = 15;
 const TZ = '+07:00';
 const MIN = 60_000;
+/** Lễ tân spa được giảm tối đa 20%; cao hơn (tới 50%) cần quản lý */
+export const SPA_STAFF_MAX_DISCOUNT_PCT = 20;
 const HOLDING: S[] = [S.BOOKED, S.CHECKED_IN, S.IN_PROGRESS, S.COMPLETED];
 
 /** Chuyển trạng thái hợp lệ (hoàn tất đi qua complete() vì phải ghi tiền) */
@@ -174,6 +176,11 @@ export class SpaService {
     if (startsAt < at(date, SPA_OPEN) || endsAt > at(date, SPA_CLOSE)) throw new BadRequestException(`Spa nhận khách từ ${SPA_OPEN}, dịch vụ phải xong trước ${SPA_CLOSE}`);
     if (startsAt.getTime() < Date.now() - 10 * MIN) throw new BadRequestException('Không đặt lịch vào giờ đã qua');
 
+    const pct = dto.discountPct ?? 0;
+    if (pct > SPA_STAFF_MAX_DISCOUNT_PCT && !can(u, [Role.MANAGER], propertyId)) throw new ForbiddenException(`Giảm trên ${SPA_STAFF_MAX_DISCOUNT_PCT}% cần quản lý duyệt`);
+    const discountBp = pct * 100;
+    const price = (service.price * BigInt(10000 - discountBp)) / 10000n;
+
     let guestName = dto.guestName;
     if (dto.reservationId) {
       const r = await this.prisma.reservation.findUnique({ where: { id: dto.reservationId }, include: { guest: true, property: true } });
@@ -208,7 +215,7 @@ export class SpaService {
             // Xếp hàng các lượt đặt của cùng một spa: hai ràng buộc exclusion kiểm tra song song dễ gây deadlock
             await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'spa:' + propertyId}))`;
             const a = await tx.spaAppointment.create({
-              data: { propertyId, serviceId: service.id, therapistId: t.id, resourceId: r.id, startsAt, endsAt, blockedUntil, guestName: guestName!, guestPhone: dto.guestPhone, reservationId: dto.reservationId, price: service.price, note: dto.note, createdBy: u.username },
+              data: { propertyId, serviceId: service.id, therapistId: t.id, resourceId: r.id, startsAt, endsAt, blockedUntil, guestName: guestName!, guestPhone: dto.guestPhone, reservationId: dto.reservationId, listPrice: service.price, discountBp, discountNote: pct ? dto.discountNote : null, price, note: dto.note, createdBy: u.username },
             });
             await this.audit.log(tx, { actor: u.username, propertyId, action: 'spa.book', entity: 'spa_appointment', entityId: a.id, after: a });
             return { ...a, therapistName: t.name, resourceName: r.name, serviceName: service.name, start: localTime(startsAt), end: localTime(endsAt) };
@@ -253,7 +260,7 @@ export class SpaService {
       if (a.folioLineId) throw new ConflictException('Lịch này đã ghi tiền');
       const service = await tx.spaService.findUniqueOrThrow({ where: { id: a.serviceId } });
       const therapist = await tx.spaTherapist.findUniqueOrThrow({ where: { id: a.therapistId } });
-      const description = `Spa: ${service.name} (${therapist.name})`;
+      const description = `Spa: ${service.name} (${therapist.name})${a.discountBp ? ` · giảm ${a.discountBp / 100}% ${a.discountNote ?? ''}`.trimEnd() : ''}`;
       let folioId: string;
       let property;
       if (dto.settlement === SpaSettlement.ROOM) {

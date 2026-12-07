@@ -1,5 +1,5 @@
 import { SpaAppointmentStatus, SpaSettlement } from '@lc/db';
-import { IsBoolean, IsEnum, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsEnum, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 
 const MONEY = /^\d{1,12}$/;
 
@@ -45,6 +45,9 @@ export class BookSpaDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(120) guestName?: string;
   @IsOptional() @Matches(/^[0-9+ ]{8,15}$/, { message: 'Số điện thoại không hợp lệ' }) guestPhone?: string;
   @IsOptional() @IsString() @MaxLength(500) note?: string;
+  /** Giảm giá phần trăm (khuyến mãi). Trên 20% chỉ quản lý được duyệt. */
+  @IsOptional() @IsInt() @Min(0) @Max(50) discountPct?: number;
+  @ValidateIf((o) => (o.discountPct ?? 0) > 0) @IsString() @MinLength(3) @MaxLength(120) discountNote?: string;
 }
 
 export class SpaStatusDto {
