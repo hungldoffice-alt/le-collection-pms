@@ -1,0 +1,77 @@
+# Le Collection Multi-Property PMS
+
+Hệ thống quản lý khách sạn (PMS) cho chuỗi Le Collection tại Phú Quốc, một pháp nhân, 5 cơ sở:
+
+| Mã | Cơ sở |
+|---|---|
+| `LE_BOUTIQUE` | Le Boutique Hotel Phú Quốc |
+| `LE_GARDEN` | Le Garden Resort & Spa |
+| `LE_LODGE` | Le Lodge & Glamping Cây Sao |
+| `LE_JARDIN` | Le Boutique Villa Jardin Phú Quốc (villa nguyên căn / theo phòng) |
+| `LE_HARMONY` | Le Harmony Spa & Wellness (spa độc lập, liên kết mọi phòng) |
+
+## Kiến trúc
+
+```
+apps/
+  api/   NestJS + TypeScript + Prisma: REST, WebSocket (sắp có), MCP server cho OpenClaw (sắp có)
+  web/   Next.js 14 App Router + Tailwind + shadcn/ui: lễ tân, sơ đồ phòng (tape chart)
+packages/
+  db/      Prisma schema, migration, seed 5 cơ sở
+  shared/  Tiền tệ (bigint), ngày kinh doanh, mã bộ phận USALI, tài khoản TT99
+```
+
+Hạ tầng: PostgreSQL 16 và Redis 7 (`docker-compose.yml`).
+
+## Chạy trên máy
+
+Yêu cầu: Node 22+, pnpm 10, Docker.
+
+```bash
+cp .env.example .env
+cp .env.example packages/db/.env
+docker compose up -d
+pnpm install
+pnpm db:deploy      # áp dụng migration
+pnpm db:seed        # tạo 5 cơ sở, loại phòng, phòng
+pnpm dev            # API http://localhost:4000/api, web http://localhost:3000
+```
+
+Kiểm thử: `pnpm test`. Test API tự tạo một CSDL tạm `lcpms_test_<thời gian>` nên không đụng dữ liệu thật (cần `psql` trong PATH).
+
+## API hiện có (PR1)
+
+| Phương thức | Đường dẫn | Việc |
+|---|---|---|
+| GET | `/api/properties` | Danh sách cơ sở và ngày kinh doanh |
+| GET | `/api/properties/:id/grid?from&to` | Sơ đồ phòng theo đêm |
+| GET | `/api/properties/:id/inventory?from&to` | Số phòng trống theo loại phòng |
+| POST | `/api/reservations` | Đặt phòng (chống overbooking) |
+| GET | `/api/reservations/:id` | Xem đặt phòng |
+| POST | `/api/reservations/:id/cancel` | Hủy và trả phòng về kho |
+| GET | `/api/folios/:id` | Folio và tổng tiền |
+| POST | `/api/folios/:id/charges` | Ghi doanh thu (tách Net / SC 5% / VAT) |
+| POST | `/api/folio-lines/:id/rebate` | Giảm trừ (Rebate) hoặc điều chỉnh (Adjustment) |
+
+## Quy tắc lập trình bắt buộc
+
+1. **Tiền tệ**: chỉ dùng `BigInt` (VNĐ nguyên) trong DB và mã. Cấm `Float`/`Double`. Chia tiền bằng `splitInclusive` / `allocate` trong `@lc/shared` (phần lẻ dồn vào Net).
+2. **Ngày kinh doanh**: `created_at` lưu UTC; `properties.business_date` chỉ tăng sau khi Night Audit 5 bước hoàn tất. Không đặt phòng trước ngày kinh doanh.
+3. **Không sửa dòng folio**: hủy hoặc sửa là thêm dòng âm. Trước audit là `REBATE`, sau audit là `ADJUSTMENT` ở ngày mới, kèm `audit_logs`.
+4. **Chống overbooking**: bảng `room_nights` có `UNIQUE(room_id, night)`; giao dịch `SERIALIZABLE` có thử lại; khóa `SELECT … FOR UPDATE` các phòng liên quan (theo thứ tự id) ngay đầu giao dịch.
+5. **Linked Room (LE_JARDIN)**: đặt nguyên villa sinh dòng `VIRTUAL_BLOCK` cho các phòng con; đặt phòng con làm villa `LINKED_UNAVAILABLE`.
+6. **Kế toán**: MISA giữ sổ pháp lý. PMS ghi kép song song tài khoản TT99/2025 và mã bộ phận USALI 12; Night Audit xuất bút toán tổng hợp sang MISA.
+7. **Pháp lý 2026**: xuất file khai báo lưu trú (tbltkbtt.bocongan.gov.vn), hóa đơn điện tử từ máy tính tiền (NĐ 70/2025), ẩn danh/xóa dữ liệu cá nhân (Luật BVDLCN 2025).
+
+## Lộ trình
+
+- [x] PR1: monorepo, CSDL, đặt phòng chống overbooking, Linked Room, folio tách thuế phí, tape chart
+- [ ] Night Audit 5 bước, chuyển ngày kinh doanh, xuất bút toán MISA
+- [ ] VietQR động theo `payment_ref` + webhook ngân hàng + WebSocket
+- [ ] Giữ phòng online 10 phút bằng Redis, đăng nhập và phân quyền
+- [ ] Buồng phòng (mobile), Spa, F&B
+- [ ] Chia quỹ phí phục vụ 5%, nhân sự
+- [ ] LC-SALES B2B: hợp đồng TA/TO, allotment tự nhả, MICE/BEO, hoa hồng
+- [ ] Khai báo lưu trú, ẩn danh dữ liệu cá nhân
+- [ ] MCP server cho OpenClaw
+- [ ] Giai đoạn 2: QR Concierge trong phòng, Zalo ZNS
