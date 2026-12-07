@@ -4,5 +4,5 @@ import { InventoryService } from './inventory.service';
 import { ReservationsController } from './reservations.controller';
 import { ReservationsService } from './reservations.service';
 
-@Module({ imports: [FolioModule], controllers: [ReservationsController], providers: [ReservationsService, InventoryService], exports: [InventoryService] })
+@Module({ imports: [FolioModule], controllers: [ReservationsController], providers: [ReservationsService, InventoryService], exports: [InventoryService, ReservationsService] })
 export class ReservationsModule {}

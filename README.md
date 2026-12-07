@@ -90,6 +90,20 @@ Kiểm thử: `pnpm test`. Test API tự tạo một CSDL tạm `lcpms_test_<th�
 
 WebSocket (socket.io) ở namespace `/realtime`: gửi `subscribe` với `{ rooms: ["pay:<ref>", "folio:<id>", "property:<id>"] }`, nhận sự kiện `payment.received`.
 
+## Đặt phòng online (booking engine)
+
+API công khai cho website, trang mẫu ở `/book`:
+
+| Phương thức | Đường dẫn | Việc |
+|---|---|---|
+| GET | `/api/booking/availability?propertyId&checkIn&checkOut` | Hạng phòng còn trống cả kỳ, kèm giá |
+| POST | `/api/booking/holds` | Giữ một phòng của hạng đã chọn trong `ONLINE_HOLD_SECONDS` (mặc định 600 giây) |
+| GET | `/api/booking/holds/:token` | Còn giữ hay đã hết hạn |
+| POST | `/api/booking/holds/:token/confirm` | Khách điền thông tin, đồng ý xử lý dữ liệu, xác nhận; trả mã VietQR tổng tiền |
+| POST | `/api/booking/holds/:token/release` | Khách huỷ giữ chỗ |
+
+Phòng giữ là đặt phòng `TENTATIVE` có đêm thật trong `room_nights`, nên không thể bán trùng với lễ tân hay OTA. Redis lưu mã giữ chỗ (băm SHA-256) với TTL, giới hạn số lần giữ theo IP (`HOLD_RATE_LIMIT`/phút), và khoá phân tán để chỉ một tiến trình chạy tác vụ dọn. Tác vụ dọn chạy mỗi `HOLD_SWEEP_INTERVAL_MS` (mặc định 30 giây), huỷ các hold quá hạn và nhả phòng.
+
 ## Thanh toán VietQR
 
 1. Lễ tân tạo mã: hệ thống sinh `payment_ref` dạng `LCxxxxxxxx` và chuỗi VietQR chuẩn NAPAS (số tiền, nội dung) cho tài khoản trong `VIETQR_ACCOUNT_NO`.
@@ -125,7 +139,7 @@ Bút toán mặc định (sửa ở `packages/shared/src/journal.ts`): doanh thu
 - [x] Night Audit 5 bước, chuyển ngày kinh doanh, xuất bút toán MISA, nhận/trả phòng, thu tiền
 - [x] VietQR động theo `payment_ref` + webhook ngân hàng (SePay, Casso) + WebSocket
 - [x] Đăng nhập và phân quyền theo cơ sở
-- [ ] Giữ phòng online 10 phút bằng Redis
+- [x] Đặt phòng online: giữ phòng 10 phút (Redis + PostgreSQL), tự nhả khi hết hạn, xác nhận ra mã VietQR
 - [ ] Buồng phòng (mobile), Spa, F&B
 - [ ] Chia quỹ phí phục vụ 5%, nhân sự
 - [ ] LC-SALES B2B: hợp đồng TA/TO, allotment tự nhả, MICE/BEO, hoa hồng

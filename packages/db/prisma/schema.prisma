@@ -172,6 +172,7 @@ model Reservation {
   adults     Int               @default(2)
   children   Int               @default(0)
   note       String?
+  holdExpiresAt DateTime?      @map("hold_expires_at") // giữ phòng online (TENTATIVE): quá hạn thì tự nhả
   createdAt  DateTime          @default(now()) @map("created_at")
   createdBy  String?           @map("created_by")
   property   Property          @relation(fields: [propertyId], references: [id])
@@ -180,6 +181,7 @@ model Reservation {
   folios     Folio[]
 
   @@index([propertyId, checkIn])
+  @@index([status, holdExpiresAt])
   @@map("reservations")
 }
 

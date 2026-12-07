@@ -16,4 +16,5 @@ export default function () {
   execSync('npx prisma migrate deploy', { cwd, env, stdio: 'pipe' });
   execSync('npx tsx prisma/seed.ts', { cwd, env, stdio: 'pipe' });
   writeFileSync(join(__dirname, '.test-db-url'), url);
+  writeFileSync(join(__dirname, '.test-day-offset'), '30');
 }
