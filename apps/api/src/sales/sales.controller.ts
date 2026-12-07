@@ -1,0 +1,120 @@
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res } from '@nestjs/common';
+import { Role } from '@lc/db';
+import type { Response } from 'express';
+import type { AuthUser } from '../auth/auth.types';
+import { Allow, CurrentUser } from '../auth/decorators';
+import { AgentBookingDto, CommissionQuery, CreateAgentDto, CreateContractDto, PayCommissionsDto, RangeQuery, SetAllotmentDto, UpdateAgentDto, UpdateContractDto, VoidCommissionDto } from './dto';
+import { SalesService } from './sales.service';
+
+/** Kinh doanh quản lý đối tác, hợp đồng, allotment; lễ tân xem và đặt phòng theo hợp đồng; kế toán chi hoa hồng. */
+const SALES = [Role.SALES, Role.MANAGER];
+const VIEW = [Role.SALES, Role.MANAGER, Role.FRONT_OFFICE, Role.ACCOUNTANT];
+const BOOK = [Role.SALES, Role.MANAGER, Role.FRONT_OFFICE];
+const PAY = [Role.ACCOUNTANT, Role.MANAGER];
+
+@Controller()
+export class SalesController {
+  constructor(private readonly sales: SalesService) {}
+
+  @Allow(VIEW, 'any')
+  @Get('sales/agents')
+  agents() {
+    return this.sales.agents();
+  }
+
+  @Allow(SALES, 'any')
+  @Post('sales/agents')
+  createAgent(@Body() dto: CreateAgentDto, @CurrentUser() u: AuthUser) {
+    return this.sales.createAgent(dto, u);
+  }
+
+  @Allow(SALES, 'any')
+  @Patch('sales/agents/:id')
+  updateAgent(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateAgentDto, @CurrentUser() u: AuthUser) {
+    return this.sales.updateAgent(id, dto, u);
+  }
+
+  @Allow(VIEW, 'param:propertyId')
+  @Get('properties/:propertyId/contracts')
+  contracts(@Param('propertyId') pid: string) {
+    return this.sales.contracts(pid);
+  }
+
+  @Allow(SALES, 'param:propertyId')
+  @Post('properties/:propertyId/contracts')
+  createContract(@Param('propertyId') pid: string, @Body() dto: CreateContractDto, @CurrentUser() u: AuthUser) {
+    return this.sales.createContract(pid, dto, u);
+  }
+
+  @Allow(VIEW, 'contract')
+  @Get('contracts/:id')
+  contract(@Param('id', ParseUUIDPipe) id: string) {
+    return this.sales.contract(id);
+  }
+
+  @Allow(SALES, 'contract')
+  @Patch('contracts/:id')
+  updateContract(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateContractDto, @CurrentUser() u: AuthUser) {
+    return this.sales.updateContract(id, dto, u);
+  }
+
+  @Allow(SALES, 'contract')
+  @Put('contracts/:id/allotments')
+  setAllotment(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SetAllotmentDto, @CurrentUser() u: AuthUser) {
+    return this.sales.setAllotment(id, dto, u);
+  }
+
+  @Allow(VIEW, 'contract')
+  @Get('contracts/:id/allotments')
+  allotments(@Param('id', ParseUUIDPipe) id: string, @Query() q: RangeQuery) {
+    return this.sales.allotments(id, q.from, q.to);
+  }
+
+  @Allow(VIEW, 'param:propertyId')
+  @Get('properties/:propertyId/allotment-board')
+  board(@Param('propertyId') pid: string, @Query() q: RangeQuery) {
+    return this.sales.board(pid, q.from, q.to);
+  }
+
+  @Allow(BOOK, 'contract')
+  @Post('contracts/:id/reservations')
+  book(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AgentBookingDto, @CurrentUser() u: AuthUser) {
+    return this.sales.book(id, dto, u);
+  }
+
+  @Allow([...PAY, Role.SALES], 'param:propertyId')
+  @Get('properties/:propertyId/commissions')
+  commissions(@Param('propertyId') pid: string, @Query() q: CommissionQuery) {
+    return this.sales.commissions(pid, q.status);
+  }
+
+  @Allow([...PAY, Role.SALES], 'param:propertyId')
+  @Get('properties/:propertyId/commissions.csv')
+  async commissionsCsv(@Param('propertyId') pid: string, @Query() q: CommissionQuery, @Res() res: Response) {
+    const f = await this.sales.commissionsCsv(pid, q.status);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${f.filename}"`);
+    res.send(f.body);
+  }
+
+  @Allow(PAY, 'param:propertyId')
+  @Post('properties/:propertyId/commissions/accrue')
+  @HttpCode(200)
+  accrue(@Param('propertyId') pid: string, @CurrentUser() u: AuthUser) {
+    return this.sales.accrue(pid, u.username);
+  }
+
+  @Allow(PAY, 'param:propertyId')
+  @Post('properties/:propertyId/commissions/pay')
+  @HttpCode(200)
+  pay(@Param('propertyId') pid: string, @Body() dto: PayCommissionsDto, @CurrentUser() u: AuthUser) {
+    return this.sales.pay(pid, dto.ids, dto.paidRef, u.username);
+  }
+
+  @Allow([Role.MANAGER], 'commission')
+  @Post('commissions/:id/void')
+  @HttpCode(200)
+  voidCommission(@Param('id', ParseUUIDPipe) id: string, @Body() dto: VoidCommissionDto, @CurrentUser() u: AuthUser) {
+    return this.sales.voidCommission(id, dto.reason, u.username);
+  }
+}
