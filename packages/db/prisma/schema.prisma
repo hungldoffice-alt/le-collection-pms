@@ -38,21 +38,24 @@ model Property {
   folios           Folio[]
   nightAudits      NightAudit[]
   purchaseInvoices PurchaseInvoice[]
+  functionSpaces   FunctionSpace[]
+  events           Event[]
 
   @@map("properties")
 }
 
 model RoomType {
-  id            String         @id @default(uuid()) @db.Uuid
-  propertyId    String         @map("property_id")
+  id            String           @id @default(uuid()) @db.Uuid
+  propertyId    String           @map("property_id")
   code          String
   name          String
-  maxAdults     Int            @default(2) @map("max_adults")
-  baseRate      BigInt         @map("base_rate") // giá đã gồm phí phục vụ và VAT, VND
-  property      Property       @relation(fields: [propertyId], references: [id])
+  maxAdults     Int              @default(2) @map("max_adults")
+  baseRate      BigInt           @map("base_rate") // giá đã gồm phí phục vụ và VAT, VND
+  property      Property         @relation(fields: [propertyId], references: [id])
   rooms         Room[]
   contractRates ContractRate[]
   allotments    Allotment[]
+  eventBlocks   EventRoomBlock[]
 
   @@unique([propertyId, code])
   @@map("room_types")
@@ -195,10 +198,13 @@ model Reservation {
   agent           SalesAgent?       @relation(fields: [agentId], references: [id])
   contract        SalesContract?    @relation(fields: [contractId], references: [id])
   commission      Commission?
+  eventId         String?           @map("event_id") @db.Uuid // đặt phòng thuộc khối phòng của sự kiện (MICE, đoàn)
+  event           Event?            @relation(fields: [eventId], references: [id])
 
   @@index([propertyId, checkIn])
   @@index([contractId])
   @@index([status, holdExpiresAt])
+  @@index([eventId])
   @@map("reservations")
 }
 
@@ -233,6 +239,7 @@ model Folio {
   reservation   Reservation? @relation(fields: [reservationId], references: [id])
   lines         FolioLine[]
   payments      Payment[]
+  event         Event?
 
   @@index([reservationId])
   @@map("folios")
@@ -436,7 +443,7 @@ enum Role {
   HOUSEKEEPING // buồng phòng
   SPA // lễ tân spa, kỹ thuật viên
   FNB // phục vụ, thu ngân nhà hàng, bar
-  SALES // kinh doanh: đại lý, hợp đồng, allotment
+  SALES // kinh doanh: đại lý, hợp đồng, allotment, sự kiện MICE
 }
 
 model User {
@@ -889,6 +896,7 @@ model SalesAgent {
   reservations    Reservation[]
   commissions     Commission[]
   payments        Payment[]
+  events          Event[]
 
   @@map("sales_agents")
 }
@@ -1152,4 +1160,158 @@ model VatReturn {
 
   @@index([toDate])
   @@map("vat_returns")
+}
+
+// ---------------------------------------------------------------- MICE, tiệc, sự kiện (BEO)
+
+enum FunctionSetup {
+  THEATRE // kiểu rạp hát
+  CLASSROOM // lớp học
+  BANQUET // bàn tròn tiệc
+  U_SHAPE // chữ U
+  BOARDROOM // bàn họp
+  COCKTAIL // tiệc đứng
+}
+
+enum EventStatus {
+  INQUIRY // mới hỏi, chưa giữ chỗ
+  TENTATIVE // giữ chỗ có hạn (option date)
+  DEFINITE // đã chốt: có folio tổng, BEO phát hành cho các bộ phận
+  COMPLETED
+  CANCELLED // huỷ sau khi đã giữ chỗ hoặc chốt
+  LOST // không chốt được
+}
+
+enum BeoCategory {
+  FOOD
+  BEVERAGE
+  ALCOHOL
+  ROOM_RENTAL
+  AV
+  DECOR
+  OTHER
+}
+
+/// Không gian tổ chức sự kiện của một cơ sở: phòng họp, sảnh tiệc, bãi cỏ, bãi biển.
+model FunctionSpace {
+  id          String         @id @default(uuid()) @db.Uuid
+  propertyId  String         @map("property_id")
+  code        String
+  name        String
+  areaM2      Int?           @map("area_m2")
+  capacity    Json // sức chứa theo kiểu bố trí: { "THEATRE": 120, "BANQUET": 80 }
+  halfDayRate BigInt         @default(0) @map("half_day_rate") // giá thuê nửa ngày, đã gồm phí phục vụ và VAT
+  fullDayRate BigInt         @default(0) @map("full_day_rate")
+  outdoor     Boolean        @default(false)
+  isActive    Boolean        @default(true) @map("is_active")
+  property    Property       @relation(fields: [propertyId], references: [id])
+  sessions    EventSession[]
+
+  @@unique([propertyId, code])
+  @@map("function_spaces")
+}
+
+/// Sự kiện / đoàn MICE: hội nghị, tiệc cưới, gala, incentive. Gồm các buổi (session) dùng không gian và khối phòng.
+model Event {
+  id              String           @id @default(uuid()) @db.Uuid
+  code            String           @unique
+  propertyId      String           @map("property_id")
+  name            String
+  kind            String           @default("MEETING") // MEETING, CONFERENCE, WEDDING, GALA, INCENTIVE, TEAM_BUILDING, OTHER
+  status          EventStatus      @default(INQUIRY)
+  agentId         String?          @map("agent_id") @db.Uuid // công ty / đại lý đặt sự kiện (thu công nợ)
+  contactName     String           @map("contact_name")
+  contactPhone    String?          @map("contact_phone")
+  contactEmail    String?          @map("contact_email")
+  pax             Int
+  startDate       DateTime         @map("start_date") @db.Date
+  endDate         DateTime         @map("end_date") @db.Date
+  optionDate      DateTime?        @map("option_date") @db.Date // hạn giữ chỗ TENTATIVE
+  blockCutoff     DateTime?        @map("block_cutoff") @db.Date // sau ngày này khối phòng chưa đặt tự nhả
+  depositRequired BigInt           @default(0) @map("deposit_required")
+  folioId         String?          @unique @map("folio_id") @db.Uuid // folio tổng, mở khi DEFINITE
+  beoVersion      Int              @default(0) @map("beo_version")
+  note            String?
+  lostReason      String?          @map("lost_reason")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  createdBy       String?          @map("created_by")
+  property        Property         @relation(fields: [propertyId], references: [id])
+  agent           SalesAgent?      @relation(fields: [agentId], references: [id])
+  folio           Folio?           @relation(fields: [folioId], references: [id])
+  sessions        EventSession[]
+  blocks          EventRoomBlock[]
+  beos            BeoVersion[]
+  reservations    Reservation[]
+
+  @@index([propertyId, startDate])
+  @@index([status])
+  @@map("events")
+}
+
+/// Một buổi của sự kiện tại một không gian. Buổi đang giữ chỗ (holds_space) không được chồng giờ trên cùng không gian.
+model EventSession {
+  id         String        @id @default(uuid()) @db.Uuid
+  eventId    String        @map("event_id") @db.Uuid
+  spaceId    String        @map("space_id") @db.Uuid
+  title      String
+  date       DateTime      @db.Date // ngày kinh doanh ghi doanh thu buổi này
+  startsAt   DateTime      @map("starts_at") @db.Timestamptz(6)
+  endsAt     DateTime      @map("ends_at") @db.Timestamptz(6)
+  setup      FunctionSetup
+  pax        Int
+  holdsSpace Boolean       @default(false) @map("holds_space") // TENTATIVE/DEFINITE và buổi chưa huỷ
+  cancelled  Boolean       @default(false)
+  note       String? // ghi chú vận hành chung
+  event      Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  space      FunctionSpace @relation(fields: [spaceId], references: [id])
+  items      EventItem[]
+
+  @@index([eventId])
+  @@index([spaceId, startsAt])
+  @@map("event_sessions")
+}
+
+/// Một dòng BEO: món ăn, đồ uống, thuê phòng, thiết bị, trang trí. Giá đã gồm phí phục vụ và VAT.
+model EventItem {
+  id          String       @id @default(uuid()) @db.Uuid
+  sessionId   String       @map("session_id") @db.Uuid
+  category    BeoCategory
+  description String
+  quantity    Int
+  unitPrice   BigInt       @map("unit_price")
+  note        String? // ghi chú cho bếp / bộ phận thực hiện
+  folioLineId String?      @unique @map("folio_line_id") @db.Uuid // đã ghi vào folio tổng
+  session     EventSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("event_items")
+}
+
+/// Khối phòng giữ cho sự kiện theo hạng phòng và đêm, với giá đoàn. Phần chưa đặt tự nhả sau block_cutoff.
+model EventRoomBlock {
+  id         String   @id @default(uuid()) @db.Uuid
+  eventId    String   @map("event_id") @db.Uuid
+  roomTypeId String   @map("room_type_id") @db.Uuid
+  night      DateTime @db.Date
+  rooms      Int
+  rate       BigInt // giá đoàn mỗi đêm, đã gồm phí phục vụ và VAT
+  event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  roomType   RoomType @relation(fields: [roomTypeId], references: [id])
+
+  @@unique([eventId, roomTypeId, night])
+  @@map("event_room_blocks")
+}
+
+/// Bản BEO đã phát hành: ảnh chụp toàn bộ chi tiết tại thời điểm phát hành để các bộ phận đối chiếu thay đổi.
+model BeoVersion {
+  id       String   @id @default(uuid()) @db.Uuid
+  eventId  String   @map("event_id") @db.Uuid
+  version  Int
+  snapshot Json
+  issuedBy String   @map("issued_by")
+  issuedAt DateTime @default(now()) @map("issued_at")
+  event    Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, version])
+  @@map("beo_versions")
 }

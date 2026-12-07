@@ -1,0 +1,29 @@
+'use server';
+import { revalidatePath } from 'next/cache';
+import { api, ApiError } from '@/lib/server-api';
+
+type Result<T = unknown> = { error?: string; data?: T };
+async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
+  try {
+    const data = await fn();
+    revalidatePath('/mice', 'layout');
+    return { data };
+  } catch (e) {
+    if (e instanceof ApiError) return { error: Array.isArray(e.message) ? e.message.join(', ') : e.message };
+    throw e;
+  }
+}
+const send = <T>(path: string, method: string, body?: unknown) => api<T>(path, { method, body: JSON.stringify(body ?? {}) });
+
+export const createEvent = (propertyId: string, body: Record<string, unknown>) => run(() => send<{ id: string; code: string }>(`/properties/${propertyId}/events`, 'POST', body));
+export const updateEvent = (id: string, body: Record<string, unknown>) => run(() => send(`/events/${id}`, 'PATCH', body));
+export const setEventStatus = (id: string, status: string, reason?: string) => run(() => send(`/events/${id}/status`, 'POST', { status, reason }));
+export const addSession = (id: string, body: Record<string, unknown>) => run(() => send(`/events/${id}/sessions`, 'POST', body));
+export const updateSession = (id: string, body: Record<string, unknown>) => run(() => send(`/event-sessions/${id}`, 'PUT', body));
+export const cancelSession = (id: string) => run(() => send(`/event-sessions/${id}/cancel`, 'POST'));
+export const addItem = (sessionId: string, body: Record<string, unknown>) => run(() => send(`/event-sessions/${sessionId}/items`, 'POST', body));
+export const deleteItem = (id: string) => run(() => send(`/event-items/${id}`, 'DELETE'));
+export const setBlock = (id: string, body: Record<string, unknown>) => run(() => send(`/events/${id}/blocks`, 'PUT', body));
+export const bookFromBlock = (id: string, body: Record<string, unknown>) => run(() => send<{ code: string; block: { overNights: string[] } }>(`/events/${id}/reservations`, 'POST', body));
+export const postCharges = (id: string) => run(() => send<{ lines: number; gross: string }>(`/events/${id}/post`, 'POST'));
+export const issueBeo = (id: string) => run(() => send<{ version: number }>(`/events/${id}/beo`, 'POST'));

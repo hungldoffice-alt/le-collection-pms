@@ -34,7 +34,7 @@ export function Stat({ label, value, sub, tone, className }: { label: string; va
   return (
     <div className={cn('rounded-xl border bg-card p-4', className)}>
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>
+      <div className="mt-1 break-words text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">{value}</div>
       {sub && <div className={cn('mt-0.5 text-xs', tone === 'up' ? 'text-success' : tone === 'down' ? 'text-destructive' : 'text-muted-foreground')}>{sub}</div>}
     </div>
   );

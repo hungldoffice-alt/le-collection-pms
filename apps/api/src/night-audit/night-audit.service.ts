@@ -8,6 +8,7 @@ import { PrismaService, Tx, isUniqueViolation } from '../prisma/prisma.service';
 import { InventoryService } from '../reservations/inventory.service';
 import { postNightAuditTx } from '../accounting/accounting.service';
 import { LedgerService } from '../accounting/ledger.service';
+import { postEventChargesTx } from '../mice/posting';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD', LE_HARMONY: 'HMN' };
 const pct = (num: bigint, den: bigint) => (den === 0n ? 0 : Number((num * 10000n) / den) / 100);
@@ -104,6 +105,9 @@ export class NightAuditService {
       }
     }
 
+    // Doanh thu tiệc, sự kiện (BEO) của các buổi hôm nay chưa ghi: vào folio tổng của sự kiện đã chốt
+    const events = await postEventChargesTx(tx, this.folio, prop, actor ?? 'night-audit');
+
     // Phòng có khách qua đêm nay cần dọn vào sáng mai (kể cả phòng con của villa nguyên căn).
     const stayRooms = await tx.roomNight.findMany({ where: { propertyId, night: bd, reservationRoom: { reservation: { status: ReservationStatus.CHECKED_IN } } }, select: { roomId: true } });
     const markedDirty = (await tx.room.updateMany({ where: { id: { in: stayRooms.map((r) => r.roomId) }, hkStatus: { in: [HousekeepingStatus.CLEAN, HousekeepingStatus.INSPECTED] } }, data: { hkStatus: HousekeepingStatus.DIRTY } })).count;
@@ -134,6 +138,8 @@ export class NightAuditService {
       businessDate: bdIso,
       noShows,
       roomChargesPosted,
+      eventChargesPosted: events.lines,
+      eventRevenue: events.gross,
       roomsMarkedDirty: markedDirty,
       lockedLines: lockedLines.count,
       lockedPayments: lockedPayments.count,

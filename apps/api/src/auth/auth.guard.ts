@@ -115,6 +115,18 @@ export class AuthGuard implements CanActivate {
       case 'commission':
         pid = uuid(p.id) && (await this.prisma.commission.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
         break;
+      case 'event':
+        pid = uuid(p.id) && (await this.prisma.event.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
+        break;
+      case 'eventSession':
+        pid = uuid(p.id) && (await this.prisma.eventSession.findUnique({ where: { id: p.id }, select: { event: { select: { propertyId: true } } } }))?.event.propertyId;
+        break;
+      case 'eventItem':
+        pid = uuid(p.id) && (await this.prisma.eventItem.findUnique({ where: { id: p.id }, select: { session: { select: { event: { select: { propertyId: true } } } } } }))?.session.event.propertyId;
+        break;
+      case 'functionSpace':
+        pid = uuid(p.id) && (await this.prisma.functionSpace.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
+        break;
       case 'body:folioId':
         pid = uuid(b.folioId) && (await this.prisma.folio.findUnique({ where: { id: b.folioId as string }, select: { propertyId: true } }))?.propertyId;
         break;

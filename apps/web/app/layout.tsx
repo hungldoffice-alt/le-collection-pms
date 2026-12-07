@@ -21,7 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="vi" className={`${sans.variable} ${display.variable}`}>
       <body className="min-h-dvh">
         <TooltipProvider>
-          <header className="sticky top-0 z-40 bg-primary pt-[env(safe-area-inset-top)] text-primary-foreground">
+          <header className="sticky top-0 z-40 print:hidden bg-primary pt-[env(safe-area-inset-top)] text-primary-foreground">
             <div className="flex h-14 items-center gap-4 px-4 sm:px-6">
               <Link href="/" className="flex shrink-0 items-baseline gap-1.5">
                 <span className="font-display text-lg font-semibold">Le Collection</span>
@@ -40,8 +40,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <PropertyStripe />
           </header>
           {/* Chừa chỗ cho thanh điều hướng đáy (60px) và thanh hành động (khi có) trên điện thoại */}
-          <main className={user ? 'px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:pb-10' : 'px-4 py-6 sm:px-6'}>{children}</main>
-          {user && <BottomNav />}
+          <main className={user ? 'px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:pb-10 print:p-0' : 'px-4 py-6 sm:px-6'}>{children}</main>
+          {user && <div className="print:hidden"><BottomNav /></div>}
         </TooltipProvider>
       </body>
     </html>
