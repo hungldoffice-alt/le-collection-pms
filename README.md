@@ -138,6 +138,28 @@ Luồng trạng thái: `DIRTY → CLEANING → CLEAN → INSPECTED`, CLEAN/INSPE
 | POST | `/api/out-of-orders/:id/return` | Trả phòng về sử dụng, phòng chuyển Bẩn |
 | GET | `/api/properties/:propertyId/out-of-orders` | Danh sách phòng hỏng |
 
+## Spa (Le Harmony)
+
+Màn hình `/spa`: dòng thời gian theo kỹ thuật viên, đặt lịch theo giờ trống, đón khách, hoàn tất và thu tiền. Giờ mở cửa mặc định 09:00–22:00 (giờ Việt Nam); mỗi dịch vụ có thời gian dọn phòng (buffer) sau ca.
+
+- Chống trùng lịch: exclusion constraint (btree_gist) trên khoảng `[starts_at, blocked_until)` cho từng kỹ thuật viên và từng phòng trị liệu, cộng khoá advisory theo spa để nhiều người đặt cùng lúc không bị deadlock.
+- Tự xếp: chọn kỹ thuật viên rảnh ít lịch nhất trong ngày (theo giới tính nếu khách yêu cầu) và phòng trị liệu đúng loại (`resource_kind`: ROOM, FOOT…).
+- Hoàn tất `ROOM`: ghi dòng bộ phận SPA (USALI SPA, TK 5113) vào folio đang mở của khách đang lưu trú ở bất kỳ cơ sở nào, theo ngày kinh doanh của cơ sở đó. `SPA`: mở folio vãng lai tại spa, thu tiền mặt/VietQR, thu đủ thì `POST /api/folios/:id/close`.
+- Khuyến mãi: `discountPct` + `discountNote` khi đặt lịch; lễ tân tối đa 20%, cao hơn cần MANAGER.
+- Vai trò mới `SPA` (lễ tân spa): đặt lịch, ghi tiền, thu tiền folio của spa; không xem được folio khách sạn.
+
+| Phương thức | Đường dẫn | Ghi chú |
+|---|---|---|
+| GET | `/api/properties/:propertyId/spa/catalog` | Dịch vụ, kỹ thuật viên, phòng trị liệu |
+| POST | `/api/properties/:propertyId/spa/services` · `PATCH /api/spa-services/:id` | Quản lý bảng giá (MANAGER) |
+| POST | `/api/properties/:propertyId/spa/therapists` · `.../spa/resources` | MANAGER |
+| GET | `/api/properties/:propertyId/spa/appointments?date=` | Lịch trong ngày + tổng doanh thu |
+| GET | `/api/properties/:propertyId/spa/availability?serviceId=&date=&gender=` | Giờ trống mỗi 15 phút |
+| POST | `/api/properties/:propertyId/spa/appointments` | `{ serviceId, startsAt, therapistId?, therapistGender?, reservationId? hoặc guestName }` |
+| GET | `/api/properties/:propertyId/spa/in-house?q=` | Khách đang lưu trú (tên, số phòng) |
+| POST | `/api/spa-appointments/:id/status` | CHECKED_IN, IN_PROGRESS, CANCELLED (cần lý do), NO_SHOW |
+| POST | `/api/spa-appointments/:id/complete` | `{ settlement: ROOM \| SPA }`, ghi tiền đúng một lần |
+
 ## Quy tắc lập trình bắt buộc
 
 1. **Tiền tệ**: chỉ dùng `BigInt` (VNĐ nguyên) trong DB và mã. Cấm `Float`/`Double`. Chia tiền bằng `splitInclusive` / `allocate` trong `@lc/shared` (phần lẻ dồn vào Net).
@@ -156,7 +178,8 @@ Luồng trạng thái: `DIRTY → CLEANING → CLEAN → INSPECTED`, CLEAN/INSPE
 - [x] Đăng nhập và phân quyền theo cơ sở
 - [x] Đặt phòng online: giữ phòng 10 phút (Redis + PostgreSQL), tự nhả khi hết hạn, xác nhận ra mã VietQR
 - [x] Buồng phòng: màn hình điện thoại `/hk`, phân phòng, OOO/OOS, realtime
-- [ ] Spa, F&B
+- [x] Spa: lịch hẹn theo kỹ thuật viên/phòng trị liệu, chống trùng lịch trong CSDL, ghi vào phòng hoặc thu tại spa
+- [ ] F&B
 - [ ] Chia quỹ phí phục vụ 5%, nhân sự
 - [ ] LC-SALES B2B: hợp đồng TA/TO, allotment tự nhả, MICE/BEO, hoa hồng
 - [ ] Khai báo lưu trú, ẩn danh dữ liệu cá nhân

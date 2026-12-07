@@ -26,6 +26,12 @@ export class FolioController {
     return this.folio.pay(id, dto, u?.username);
   }
 
+  @Allow(R.CASHIER, 'folio')
+  @Post('folios/:id/close')
+  close(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u?: AuthUser) {
+    return this.folio.close(id, u?.username);
+  }
+
   /** Giảm trừ, điều chỉnh: chỉ kế toán và quản lý */
   @Allow(R.FINANCE, 'folioLine')
   @Post('folio-lines/:id/rebate')

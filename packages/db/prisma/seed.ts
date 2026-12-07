@@ -75,6 +75,56 @@ async function main() {
       });
     }
   }
+  /* Le Harmony Spa: menu chính thức (12/2026). Mỗi dịch vụ × thời lượng là một dòng giá, mã <code>_<phút>.
+     Giá niêm yết đã gồm phí phục vụ 5% và VAT (anh HungLD xác nhận 08/12/2026). resourceKind: FOOT ghế massage chân, HAIR giường gội, ROOM phòng trị liệu. */
+  const SPA = 'LE_HARMONY';
+  const MENU: [string, string, string, string, [number, number][]][] = [
+    ['F1', 'FOOT', 'FOOT', 'Herbal Foot Soak & Foot Treatment', [[60, 450], [90, 580]]],
+    ['F2', 'FOOT', 'FOOT', 'Herbal Foot Soak & Reflexology Therapy', [[60, 500], [90, 630]]],
+    ['B1', 'BODY', 'ROOM', 'Aroma Oil Massage', [[60, 540], [90, 720], [120, 850]]],
+    ['B2', 'BODY', 'ROOM', 'Hot Stone Massage', [[60, 590], [90, 770], [120, 900]]],
+    ['B3', 'BODY', 'ROOM', 'Prenatal Treatment', [[60, 540], [90, 720], [120, 850]]],
+    ['B4', 'BODY', 'ROOM', 'Tiger Balm Massage (Non-oil)', [[60, 590], [90, 770], [120, 900]]],
+    ['B5', 'BODY', 'ROOM', 'Sun Burn Care', [[60, 540], [90, 720], [120, 850]]],
+    ['B6', 'BODY', 'ROOM', 'Kids Treatment (ages 3-10)', [[60, 450], [90, 580], [120, 700]]],
+    ['B7', 'BODY', 'ROOM', 'Body Scrub (Exfoliation)', [[60, 750]]],
+    ['H1', 'FACE_HAIR', 'HAIR', 'Therapeutic Hair Wash', [[30, 250], [60, 400], [90, 550]]],
+    ['H2', 'FACE_HAIR', 'ROOM', 'Relaxing Facial Care', [[30, 300], [60, 450]]],
+    ['H3', 'FACE_HAIR', 'ROOM', 'Aloe After-Sun Skin Recovery', [[30, 350], [60, 450]]],
+    ['H4', 'FACE_HAIR', 'HAIR', 'Combo: Healing Head Spa + Relaxing Facial', [[60, 550], [90, 650]]],
+    ['H5', 'FACE_HAIR', 'HAIR', 'Shaving & Ear Cleaning', [[30, 350], [60, 550]]],
+    ['H6', 'FACE_HAIR', 'HAIR', "Men's Grooming Combo (Shaving, Ear Cleaning, Facial, Hair Wash)", [[90, 750], [120, 950]]],
+    ['D1', 'ORIENTAL', 'ROOM', 'Neck & Shoulder Acupressure Therapy', [[60, 540], [90, 720]]],
+    ['D2', 'ORIENTAL', 'ROOM', 'Cupping Therapy + Therapeutic Back', [[60, 540], [90, 720]]],
+    ['D3', 'ORIENTAL', 'ROOM', 'Full-Body Therapeutic Wellness', [[90, 820], [120, 1000]]],
+    ['S1', 'SIGNATURE', 'ROOM', 'Le Harmony Signature', [[120, 950]]],
+    ['S2', 'SIGNATURE', 'ROOM', 'Le Harmony Premium Signature', [[150, 1290]]],
+    ['S3', 'SIGNATURE', 'ROOM', 'East-West Fusion', [[120, 950]]],
+    ['S4', 'SIGNATURE', 'ROOM', 'Le Harmony Balance', [[120, 990]]],
+  ];
+  const menuCodes: string[] = [];
+  for (const [code, category, resourceKind, name, prices] of MENU) {
+    for (const [min, k] of prices) {
+      const c = `${code}_${min}`;
+      menuCodes.push(c);
+      const data = { name: `${code} ${name} · ${min}'`, category, resourceKind, durationMin: min, price: BigInt(k) * 1000n, isActive: true };
+      await prisma.spaService.upsert({ where: { propertyId_code: { propertyId: SPA, code: c } }, update: data, create: { propertyId: SPA, code: c, ...data } });
+    }
+  }
+  // Dịch vụ cũ không còn trong menu: ngừng bán (giữ lại vì lịch hẹn cũ còn tham chiếu)
+  await prisma.spaService.updateMany({ where: { propertyId: SPA, code: { notIn: menuCodes } }, data: { isActive: false } });
+  const RES: [string, string][] = [['Phòng đơn 1', 'ROOM'], ['Phòng đơn 2', 'ROOM'], ['Phòng đôi A', 'ROOM'], ['Phòng đôi B', 'ROOM'], ['Khu massage chân', 'FOOT'], ['Giường gội đầu dưỡng sinh', 'HAIR']];
+  for (const [name, kind] of RES) {
+    await prisma.spaResource.upsert({ where: { propertyId_name: { propertyId: SPA, name } }, update: { kind }, create: { propertyId: SPA, name, kind } });
+  }
+  if ((await prisma.spaTherapist.count({ where: { propertyId: SPA } })) === 0) {
+    await prisma.spaTherapist.createMany({ data: [
+      { propertyId: SPA, name: 'Linh', gender: 'F' },
+      { propertyId: SPA, name: 'Hương', gender: 'F' },
+      { propertyId: SPA, name: 'Trang', gender: 'F' },
+      { propertyId: SPA, name: 'Minh', gender: 'M' },
+    ] });
+  }
   /* Tài khoản quản trị đầu tiên: chỉ tạo khi chưa có. Mật khẩu lấy từ SEED_ADMIN_PASSWORD, không có thì sinh ngẫu nhiên và in ra một lần. */
   if (!(await prisma.user.findUnique({ where: { username: 'admin' } }))) {
     const pw = process.env.SEED_ADMIN_PASSWORD ?? randomBytes(9).toString('base64url');
