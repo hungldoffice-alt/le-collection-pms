@@ -1,0 +1,78 @@
+import Link from 'next/link';
+import { vnd, type FnbCheck, type FnbMenuItem, type FnbOutlet, type InHouseGuest, type Me, type Property } from '@/lib/api';
+import { api } from '@/lib/server-api';
+import { cn } from '@/lib/utils';
+import { CheckPanel, MenuPad, TableButton, WalkInButton } from './pos-client';
+
+/** Màn hình gọi món cho máy tính bảng: sơ đồ bàn, thực đơn, order hiện tại, tính tiền. */
+export default async function FnbPage({ searchParams }: { searchParams: { property?: string; outlet?: string; check?: string } }) {
+  const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
+  const global = me.roles.some((r) => r.propertyId === null);
+  const mine = props.filter((p) => p.kind !== 'SPA' && (global || me.roles.some((r) => r.propertyId === p.id)));
+  const pid = searchParams.property ?? mine[0]?.id;
+  if (!pid) return <p>Tài khoản chưa được gán cơ sở nào.</p>;
+  const outlets = await api<FnbOutlet[]>(`/properties/${pid}/fnb/outlets`);
+  const outlet = outlets.find((o) => o.id === searchParams.outlet) ?? outlets[0];
+  if (!outlet) return <p>Cơ sở này chưa có điểm bán F&B.</p>;
+  const [menu, check, inHouse] = await Promise.all([
+    api<FnbMenuItem[]>(`/fnb-outlets/${outlet.id}/menu`),
+    searchParams.check ? api<FnbCheck>(`/fnb-checks/${searchParams.check}`) : Promise.resolve(null),
+    api<InHouseGuest[]>(`/properties/${pid}/fnb/in-house`),
+  ]);
+  const folioOpen = check?.settlement === 'DIRECT' && check.folioId ? (await api<{ status: string }>(`/folios/${check.folioId}`)).status === 'OPEN' : false;
+  const base = `/fnb?property=${pid}&outlet=${outlet.id}`;
+  const byTable = new Map(outlet.openChecks.filter((c) => c.tableId).map((c) => [c.tableId!, c]));
+  const noTable = outlet.openChecks.filter((c) => !c.tableId);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        {mine.length > 1 && mine.map((p) => (
+          <Link key={p.id} href={`/fnb?property=${p.id}`} className={cn('rounded-full border px-3 py-1 text-xs', p.id === pid ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>{p.name}</Link>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {outlets.map((o) => (
+          <Link key={o.id} href={`/fnb?property=${pid}&outlet=${o.id}`} className={cn('rounded-md border px-3 py-1.5 text-sm font-medium', o.id === outlet.id ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>{o.name}</Link>
+        ))}
+        <span className="ml-auto text-sm text-muted-foreground">{outlet.openChecks.length} order đang mở · {vnd(outlet.openChecks.reduce((a, c) => a + Number(c.total), 0))} ₫</span>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[260px_1fr_360px]">
+        <section className="space-y-3">
+          <h2 className="text-sm font-semibold text-muted-foreground">Bàn</h2>
+          <div className="grid grid-cols-3 gap-2 lg:grid-cols-2">
+            {outlet.tables.map((t) => {
+              const c = byTable.get(t.id);
+              return c ? (
+                <Link key={t.id} href={`${base}&check=${c.id}`} className={cn('rounded-lg border-2 p-2 text-left', check?.id === c.id ? 'border-brand bg-brand text-brand-fg' : 'border-amber-400 bg-amber-50')}>
+                  <div className="font-semibold">{t.name}</div>
+                  <div className="text-xs opacity-80">{c.covers} khách · {vnd(c.total)}</div>
+                  {c.pending > 0 && <div className={cn('text-xs font-medium', check?.id === c.id ? 'text-amber-200' : 'text-red-600')}>{c.pending} món chưa báo bếp</div>}
+                </Link>
+              ) : (
+                <TableButton key={t.id} propertyId={pid} outletId={outlet.id} table={t} />
+              );
+            })}
+          </div>
+          <WalkInButton propertyId={pid} outletId={outlet.id} inHouse={inHouse} roomService={outlet.kind === 'ROOM_SERVICE'} />
+          {noTable.map((c) => (
+            <Link key={c.id} href={`${base}&check=${c.id}`} className={cn('block rounded-lg border p-2 text-sm', check?.id === c.id ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>
+              {c.number} · {c.guestName ?? 'Không bàn'} · {vnd(c.total)}
+            </Link>
+          ))}
+        </section>
+
+        <section>
+          {check?.status === 'OPEN' ? <MenuPad checkId={check.id} menu={menu.filter((m) => m.isActive)} /> : (
+            <div className="flex h-full min-h-64 items-center justify-center rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+              Chọn bàn trống để mở order, hoặc chọn bàn đang phục vụ để gọi thêm món, báo bếp, tính tiền.
+            </div>
+          )}
+        </section>
+
+        <section>{check && <CheckPanel check={check} inHouse={inHouse} folioOpen={folioOpen} backHref={base} />}</section>
+      </div>
+    </div>
+  );
+}

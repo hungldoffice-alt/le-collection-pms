@@ -1,0 +1,208 @@
+'use client';
+import { useRouter } from 'next/navigation';
+import { useState, useTransition } from 'react';
+import { vnd, type FnbCheck, type FnbMenuItem, type FnbTable, type InHouseGuest } from '@/lib/api';
+import { cn } from '@/lib/utils';
+import { addItems, openCheck, payCashAndClose, sendKitchen, setDiscount, settleCheck, vietQr, voidItem } from './actions';
+
+const btn = 'rounded-md px-3 py-2 text-sm font-medium disabled:opacity-50';
+const primary = cn(btn, 'bg-brand text-brand-fg');
+const ghost = cn(btn, 'border border-border');
+const input = 'w-full rounded-md border border-border bg-white px-3 py-2 text-sm';
+
+function Err({ msg }: { msg?: string }) {
+  return msg ? <p className="text-sm text-red-700">{msg}</p> : null;
+}
+
+export function TableButton({ propertyId, outletId, table }: { propertyId: string; outletId: string; table: FnbTable }) {
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState('');
+  return (
+    <button
+      disabled={pending}
+      onClick={() => start(async () => {
+        const r = await openCheck(propertyId, outletId, { tableId: table.id, covers: Math.min(2, table.seats) });
+        if (r?.error) setErr(r.error);
+      })}
+      title={err || 'Mở order'}
+      className={cn('rounded-lg border-2 border-dashed border-border p-2 text-left hover:border-brand', err && 'border-red-400')}
+    >
+      <div className="font-semibold">{table.name}</div>
+      <div className="text-xs text-muted-foreground">{pending ? 'Đang mở…' : `Trống · ${table.seats} chỗ`}</div>
+    </button>
+  );
+}
+
+/** Order không bàn: room service, mang đi, hoặc khách lưu trú gọi tại quầy */
+export function WalkInButton({ propertyId, outletId, inHouse, roomService }: { propertyId: string; outletId: string; inHouse: InHouseGuest[]; roomService: boolean }) {
+  const [open, setOpen] = useState(roomService);
+  const [reservationId, setReservationId] = useState('');
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState('');
+  if (!open) return <button className={cn(ghost, 'w-full')} onClick={() => setOpen(true)}>+ Order không bàn</button>;
+  return (
+    <div className="space-y-2 rounded-lg border border-border p-2">
+      <select className={input} value={reservationId} onChange={(e) => setReservationId(e.target.value)}>
+        <option value="">Khách vãng lai</option>
+        {inHouse.map((g) => <option key={g.reservationId} value={g.reservationId}>{g.propertyId} · {g.rooms.join(', ')} · {g.guestName}</option>)}
+      </select>
+      <button disabled={pending} className={cn(primary, 'w-full')} onClick={() => start(async () => {
+        const r = await openCheck(propertyId, outletId, reservationId ? { reservationId } : { guestName: 'Khách vãng lai' });
+        if (r?.error) setErr(r.error);
+      })}>{roomService ? 'Mở order room service' : 'Mở order'}</button>
+      <Err msg={err} />
+    </div>
+  );
+}
+
+/** Thực đơn dạng nút bấm: chạm để thêm vào giỏ, gửi một lần */
+export function MenuPad({ checkId, menu }: { checkId: string; menu: FnbMenuItem[] }) {
+  const cats = [...new Set(menu.map((m) => m.category))];
+  const [cat, setCat] = useState(cats[0] ?? '');
+  const [cart, setCart] = useState<Record<string, { qty: number; note: string }>>({});
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState('');
+  const lines = Object.entries(cart).filter(([, v]) => v.qty > 0);
+  const total = lines.reduce((a, [id, v]) => a + Number(menu.find((m) => m.id === id)!.price) * v.qty, 0);
+  const bump = (id: string, d: number) => setCart((c) => ({ ...c, [id]: { qty: Math.max(0, (c[id]?.qty ?? 0) + d), note: c[id]?.note ?? '' } }));
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        {cats.map((c) => <button key={c} onClick={() => setCat(c)} className={cn('rounded-full border px-3 py-1 text-sm', c === cat ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>{c}</button>)}
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {menu.filter((m) => m.category === cat).map((m) => (
+          <button key={m.id} onClick={() => bump(m.id, 1)} className="relative rounded-lg border border-border bg-white p-3 text-left hover:border-brand active:scale-[0.98]">
+            <div className="text-sm font-medium leading-tight">{m.name}</div>
+            <div className="mt-1 text-xs text-muted-foreground">{vnd(m.price)} ₫{m.department === 'FB_ALCOHOL' ? ' · VAT 10%' : ''}</div>
+            {cart[m.id]?.qty ? <span className="absolute right-2 top-2 rounded-full bg-brand-gold px-2 text-xs font-bold text-white">{cart[m.id].qty}</span> : null}
+          </button>
+        ))}
+      </div>
+      {lines.length > 0 && (
+        <div className="space-y-2 rounded-lg border border-brand/30 bg-muted p-3">
+          {lines.map(([id, v]) => {
+            const m = menu.find((x) => x.id === id)!;
+            return (
+              <div key={id} className="flex items-center gap-2 text-sm">
+                <button className={cn(ghost, 'px-2 py-0.5')} onClick={() => bump(id, -1)}>−</button>
+                <span className="w-5 text-center tabular-nums">{v.qty}</span>
+                <button className={cn(ghost, 'px-2 py-0.5')} onClick={() => bump(id, 1)}>+</button>
+                <span className="flex-1 truncate">{m.name}</span>
+                <input value={v.note} onChange={(e) => setCart((c) => ({ ...c, [id]: { ...c[id], note: e.target.value } }))} placeholder="Ghi chú" className="w-32 rounded border border-border px-2 py-0.5 text-xs" />
+              </div>
+            );
+          })}
+          <div className="flex items-center gap-2">
+            <button disabled={pending} className={cn(primary, 'flex-1')} onClick={() => start(async () => {
+              setErr('');
+              const r = await addItems(checkId, lines.map(([menuItemId, v]) => ({ menuItemId, quantity: v.qty, note: v.note || undefined })));
+              if (r.error) return setErr(r.error);
+              setCart({});
+            })}>Thêm {lines.reduce((a, [, v]) => a + v.qty, 0)} món · {vnd(total)} ₫</button>
+            <button className={ghost} onClick={() => setCart({})}>Xoá</button>
+          </div>
+          <Err msg={err} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function CheckPanel({ check, inHouse, folioOpen, backHref }: { check: FnbCheck; inHouse: InHouseGuest[]; folioOpen: boolean; backHref: string }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState('');
+  const [voiding, setVoiding] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const [disc, setDisc] = useState({ open: false, pct: check.discountBp / 100 || 20, note: check.discountNote ?? '' });
+  const [roomRes, setRoomRes] = useState(check.reservationId ?? '');
+  const act = (fn: () => Promise<{ error?: string }>, after?: () => void) => start(async () => {
+    setErr('');
+    const r = await fn();
+    if (r.error) setErr(r.error);
+    else after?.();
+  });
+  const isOpen = check.status === 'OPEN';
+  const pendingCount = check.items.filter((i) => !i.sentAt && !i.voidedAt).length;
+
+  return (
+    <div className="space-y-3 rounded-lg border border-border p-4">
+      <div className="flex items-baseline justify-between">
+        <div>
+          <div className="text-lg font-semibold">{check.table ? `Bàn ${check.table.name}` : check.guestName ?? 'Không bàn'}</div>
+          <div className="text-xs text-muted-foreground">{check.number} · {check.covers} khách{check.inHouse ? ` · ${check.inHouse.propertyId} phòng ${check.inHouse.rooms.join(', ')}` : ''}</div>
+        </div>
+        <span className={cn('rounded px-2 py-0.5 text-xs', isOpen ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900')}>{isOpen ? 'Đang phục vụ' : check.status === 'VOID' ? 'Đã huỷ' : check.settlement === 'ROOM' ? 'Đã ghi vào phòng' : folioOpen ? 'Chờ thu tiền' : 'Đã thu'}</span>
+      </div>
+
+      <ul className="divide-y divide-border text-sm">
+        {check.items.length === 0 && <li className="py-2 text-muted-foreground">Chưa có món.</li>}
+        {check.items.map((i) => (
+          <li key={i.id} className={cn('py-1.5', i.voidedAt && 'text-muted-foreground line-through')}>
+            <div className="flex items-center gap-2">
+              <span className="w-6 tabular-nums">{i.quantity}×</span>
+              <span className="flex-1">{i.name}{i.note && <span className="ml-1 text-xs text-muted-foreground">({i.note})</span>}</span>
+              {!i.voidedAt && !i.sentAt && <span className="rounded bg-red-100 px-1 text-[10px] text-red-700">chưa báo bếp</span>}
+              <span className="tabular-nums">{vnd(String(BigInt(i.unitPrice) * BigInt(i.quantity)))}</span>
+              {isOpen && !i.voidedAt && <button className="text-xs text-red-700" onClick={() => { setVoiding(i.id); setReason(''); }}>Huỷ</button>}
+            </div>
+            {i.voidedAt && i.voidReason && <div className="pl-8 text-xs no-underline">Huỷ: {i.voidReason}</div>}
+            {voiding === i.id && (
+              <div className="mt-1 flex gap-2 pl-8">
+                <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder={i.sentAt ? 'Lý do (cần quản lý)' : 'Lý do'} className="flex-1 rounded border border-border px-2 py-1 text-xs" />
+                <button disabled={pending || reason.trim().length < 3} className="rounded bg-red-700 px-2 text-xs text-white disabled:opacity-50" onClick={() => act(() => voidItem(i.id, reason), () => setVoiding(null))}>Huỷ món</button>
+                <button className="text-xs" onClick={() => setVoiding(null)}>Thôi</button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <div className="space-y-1 border-t border-border pt-2 text-sm">
+        <div className="flex justify-between"><span>Tạm tính</span><span className="tabular-nums">{vnd(check.totals.subtotal)} ₫</span></div>
+        {check.discountBp > 0 && <div className="flex justify-between text-amber-800"><span>Giảm {check.discountBp / 100}% {check.discountNote}</span><span className="tabular-nums">−{vnd(check.totals.discount)} ₫</span></div>}
+        <div className="flex justify-between text-base font-semibold"><span>Tổng (đã gồm phí, VAT)</span><span className="tabular-nums">{vnd(check.totals.total)} ₫</span></div>
+      </div>
+
+      {isOpen && (
+        <div className="space-y-2">
+          <button disabled={pending || pendingCount === 0} className={cn(primary, 'w-full')} onClick={() => act(() => sendKitchen(check.id))}>Báo bếp{pendingCount ? ` (${pendingCount} món)` : ''}</button>
+          {disc.open ? (
+            <div className="grid grid-cols-[70px_1fr_auto] gap-2">
+              <input type="number" min={0} max={50} value={disc.pct} onChange={(e) => setDisc({ ...disc, pct: Math.max(0, Math.min(50, +e.target.value || 0)) })} className={input} aria-label="Phần trăm giảm" />
+              <input value={disc.note} onChange={(e) => setDisc({ ...disc, note: e.target.value })} placeholder="Tên chương trình" className={input} />
+              <button disabled={pending || (disc.pct > 0 && disc.note.trim().length < 3)} className={primary} onClick={() => act(() => setDiscount(check.id, disc.pct, disc.note), () => setDisc({ ...disc, open: false }))}>OK</button>
+            </div>
+          ) : (
+            <button className={cn(ghost, 'w-full')} onClick={() => setDisc({ ...disc, open: true })}>Giảm giá</button>
+          )}
+          <div className="space-y-2 rounded-md bg-muted p-2">
+            <select className={input} value={roomRes} onChange={(e) => setRoomRes(e.target.value)}>
+              <option value="">Chọn khách để ghi vào phòng</option>
+              {inHouse.map((g) => <option key={g.reservationId} value={g.reservationId}>{g.propertyId} · {g.rooms.join(', ')} · {g.guestName}</option>)}
+            </select>
+            <div className="grid grid-cols-2 gap-2">
+              <button disabled={pending || !roomRes || check.items.every((i) => i.voidedAt)} className={primary} onClick={() => act(() => settleCheck(check.id, 'ROOM', roomRes))}>Ghi vào phòng</button>
+              <button disabled={pending || check.items.every((i) => i.voidedAt)} className={primary} onClick={() => act(() => settleCheck(check.id, 'DIRECT'))}>Thu tại quầy</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {check.settlement === 'DIRECT' && check.folioId && folioOpen && (
+        <div className="grid grid-cols-2 gap-2">
+          <button disabled={pending} className={primary} onClick={() => act(() => payCashAndClose(check.folioId!), () => router.push(backHref))}>Tiền mặt</button>
+          <button disabled={pending} className={ghost} onClick={() => start(async () => {
+            const r = await vietQr(check.folioId!);
+            if (r.error) return setErr(r.error);
+            router.push(`/pay/${r.data!.paymentRef}`);
+          })}>VietQR</button>
+        </div>
+      )}
+      {!isOpen && !folioOpen && <button className={cn(ghost, 'w-full')} onClick={() => router.push(backHref)}>Về sơ đồ bàn</button>}
+      <Err msg={err} />
+    </div>
+  );
+}

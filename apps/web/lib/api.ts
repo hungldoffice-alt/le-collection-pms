@@ -132,3 +132,27 @@ export interface SpaDay {
 }
 export interface InHouseGuest { reservationId: string; code: string; propertyId: string; propertyName: string; rooms: string[]; guestName: string; checkOut: string }
 export interface SpaSlot { time: string; therapistIds: string[]; resources: number }
+
+export interface FnbTable { id: string; name: string; seats: number }
+export interface FnbOpenCheck { id: string; number: string; tableId: string | null; covers: number; guestName: string | null; openedAt: string; total: string; pending: number }
+export interface FnbOutlet { id: string; code: string; name: string; kind: string; propertyId: string; tables: FnbTable[]; openChecks: FnbOpenCheck[] }
+export interface FnbMenuItem { id: string; code: string; name: string; category: string; department: string; price: string; isActive: boolean }
+export interface FnbCheckItem { id: string; name: string; department: string; unitPrice: string; quantity: number; note: string | null; sentAt: string | null; voidedAt: string | null; voidReason: string | null }
+export interface FnbCheck {
+  id: string;
+  number: string;
+  status: 'OPEN' | 'SETTLED' | 'VOID';
+  covers: number;
+  guestName: string | null;
+  reservationId: string | null;
+  discountBp: number;
+  discountNote: string | null;
+  settlement: 'ROOM' | 'DIRECT' | null;
+  folioId: string | null;
+  openedAt: string;
+  table: { name: string } | null;
+  outlet: { name: string; code: string; propertyId: string };
+  inHouse: { code: string; propertyId: string; rooms: string[] } | null;
+  items: FnbCheckItem[];
+  totals: { subtotal: string; discount: string; total: string; departments: { department: string; total: string }[] };
+}
