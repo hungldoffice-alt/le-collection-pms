@@ -81,10 +81,11 @@ model Room {
   property   Property           @relation(fields: [propertyId], references: [id])
   roomType   RoomType           @relation(fields: [roomTypeId], references: [id])
 
-  parents  RoomRelationship[] @relation("child")
-  children RoomRelationship[] @relation("parent")
-  nights   RoomNight[]
-  stays    ReservationRoom[]
+  parents   RoomRelationship[] @relation("child")
+  children  RoomRelationship[] @relation("parent")
+  nights    RoomNight[]
+  stays     ReservationRoom[]
+  occupants StayOccupant[]
 
   @@unique([propertyId, number])
   @@map("rooms")
@@ -142,6 +143,8 @@ model Guest {
   idType       String?   @map("id_type") // CCCD, PASSPORT
   idNumber     String?   @map("id_number")
   dateOfBirth  DateTime? @map("date_of_birth") @db.Date
+  gender       Gender?
+  address      String? // nơi thường trú (khách Việt Nam)
   consentAt    DateTime? @map("consent_at") // đồng ý xử lý dữ liệu (Luật BVDLCN 2025)
   anonymizedAt DateTime? @map("anonymized_at")
   createdAt    DateTime  @default(now()) @map("created_at")
@@ -182,6 +185,7 @@ model Reservation {
   folios          Folio[]
   spaAppointments SpaAppointment[]
   fnbChecks       FnbCheck[]
+  occupants       StayOccupant[]
 
   @@index([propertyId, checkIn])
   @@index([status, holdExpiresAt])
@@ -783,4 +787,48 @@ model ScEntry {
 
   @@unique([periodId, employeeId])
   @@map("sc_entries")
+}
+
+// ---------------------------------------------------------------- Khai báo lưu trú, bảo vệ dữ liệu cá nhân
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum IdDocType {
+  CCCD // căn cước / CCCD / số định danh cá nhân
+  PASSPORT
+  OTHER // giấy tờ khác (giấy khai sinh cho trẻ em…)
+}
+
+/// Từng người lưu trú thực tế của một đặt phòng (khách chính và người đi cùng), dùng để khai báo lưu trú với công an.
+/// Khách Việt Nam khai báo lưu trú; khách nước ngoài khai báo tạm trú (mẫu NA17). Sửa sau khi đã khai báo thì phải khai lại.
+model StayOccupant {
+  id            String      @id @default(uuid()) @db.Uuid
+  reservationId String      @map("reservation_id") @db.Uuid
+  roomId        String?     @map("room_id") @db.Uuid
+  isPrimary     Boolean     @default(false) @map("is_primary")
+  fullName      String      @map("full_name")
+  gender        Gender?
+  dateOfBirth   DateTime?   @map("date_of_birth") @db.Date
+  nationality   String      @default("VN") // ISO 3166-1 alpha-2
+  idType        IdDocType?  @map("id_type")
+  idNumber      String?     @map("id_number")
+  address       String? // nơi thường trú (khách Việt Nam)
+  visaType      String?     @map("visa_type") // khách nước ngoài: loại thị thực / miễn thị thực
+  entryDate     DateTime?   @map("entry_date") @db.Date
+  entryPort     String?     @map("entry_port") // cửa khẩu nhập cảnh
+  declaredAt    DateTime?   @map("declared_at")
+  declaredBy    String?     @map("declared_by")
+  anonymizedAt  DateTime?   @map("anonymized_at")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  room          Room?       @relation(fields: [roomId], references: [id])
+
+  @@index([reservationId])
+  @@index([idNumber])
+  @@map("stay_occupants")
 }

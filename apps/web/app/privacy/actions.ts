@@ -1,0 +1,19 @@
+'use server';
+import { revalidatePath } from 'next/cache';
+import { api, ApiError } from '@/lib/server-api';
+
+type Result<T = unknown> = { error?: string; data?: T };
+async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
+  try {
+    const data = await fn();
+    revalidatePath('/privacy');
+    return { data };
+  } catch (e) {
+    if (e instanceof ApiError) return { error: Array.isArray(e.message) ? e.message.join(', ') : e.message };
+    throw e;
+  }
+}
+
+export const anonymize = (id: string, reason: string) => run(() => api(`/privacy/guests/${id}/anonymize`, { method: 'POST', body: JSON.stringify({ reason }) }));
+export const setConsent = (id: string, consent: boolean) => run(() => api(`/privacy/guests/${id}/consent`, { method: 'PUT', body: JSON.stringify({ consent }) }));
+export const retention = (months: number, dryRun: boolean) => run(() => api<{ cutoff: string; candidates: number; anonymized: number }>('/privacy/retention', { method: 'POST', body: JSON.stringify({ months, dryRun }) }));

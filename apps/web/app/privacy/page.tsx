@@ -1,0 +1,32 @@
+import type { Me, PrivacyGuest } from '@/lib/api';
+import { api } from '@/lib/server-api';
+import { GuestRow, RetentionPanel } from './privacy-client';
+
+/** Quyền của khách theo Luật Bảo vệ dữ liệu cá nhân: tra cứu, xuất dữ liệu, đồng ý, ẩn danh. Dành cho quản lý. */
+export default async function PrivacyPage({ searchParams }: { searchParams: { q?: string } }) {
+  const me = await api<Me>('/auth/me');
+  const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
+  if (!isAdmin && !me.roles.some((r) => r.role === 'MANAGER')) return <p>Chỉ quản lý xử lý yêu cầu về dữ liệu cá nhân.</p>;
+  const q = searchParams.q?.trim() ?? '';
+  const guests = q.length >= 2 ? await api<PrivacyGuest[]>(`/privacy/guests?q=${encodeURIComponent(q)}`) : null;
+  return (
+    <div className="max-w-5xl space-y-4">
+      <div>
+        <h1 className="text-xl font-semibold">Dữ liệu cá nhân của khách</h1>
+        <p className="text-sm text-muted-foreground">Xử lý yêu cầu của khách: xem và xuất dữ liệu PMS đang giữ, rút lại đồng ý, xoá (ẩn danh). Ẩn danh giữ lại số tiền, ngày ở và quốc tịch vì chứng từ kế toán phải lưu đủ thời hạn; mọi thao tác đều ghi nhật ký.</p>
+      </div>
+      <form className="flex gap-2">
+        <input name="q" defaultValue={q} placeholder="Tên, số điện thoại, email, số giấy tờ hoặc mã đặt phòng" className="w-full max-w-md rounded-md border border-border px-3 py-2 text-sm" />
+        <button className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-fg">Tìm</button>
+      </form>
+      {guests && (
+        guests.length ? (
+          <div className="space-y-2">{guests.map((g) => <GuestRow key={g.id} g={g} />)}</div>
+        ) : (
+          <p className="text-sm text-muted-foreground">Không tìm thấy khách nào trong các cơ sở anh/chị quản lý.</p>
+        )
+      )}
+      {isAdmin && <RetentionPanel />}
+    </div>
+  );
+}
