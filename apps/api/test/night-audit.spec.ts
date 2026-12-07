@@ -59,7 +59,8 @@ describe('Night Audit 5 bước và bút toán MISA', () => {
     expect(await ctx.prisma.payment.count({ where: { folioId: stay.folioId, nightAuditId: auditId } })).toBe(1);
 
     const s = r.body.summary;
-    expect(s).toMatchObject({ businessDate: bd, noShows: [expect.stringMatching(/^GDN-/)], roomChargesPosted: 1, roomsOccupied: '1', adr: '1000000' });
+    expect(s).toMatchObject({ businessDate: bd, noShows: [expect.stringMatching(/^GDN-/)], roomChargesPosted: 1, roomsMarkedDirty: 1, roomsOccupied: '1', adr: '1000000' });
+    expect((await ctx.prisma.room.findUniqueOrThrow({ where: { id: stay.roomId } })).hkStatus).toBe('DIRTY'); // phòng khách ở tiếp cần dọn
     expect(s.revenueByUsali.ROOMS).toEqual({ net: '1000000', serviceCharge: '50000', vat: '84000', gross: '1134000' });
 
     const j = (await ctx.http().get(`/api/night-audits/${auditId}`).expect(200)).body.journal as { debitAccount: string; creditAccount: string; amount: string; usaliDept: string | null }[];

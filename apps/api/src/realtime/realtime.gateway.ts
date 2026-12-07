@@ -34,7 +34,7 @@ export class RealtimeGateway {
         if (user === undefined) user = await this.auth.authenticate(socket.handshake.auth?.token ? `Bearer ${socket.handshake.auth.token}` : undefined).catch(() => null);
         if (!user) continue;
         const pid = kind === 'property' ? id : (await this.prisma.folio.findUnique({ where: { id }, select: { propertyId: true } }).catch(() => null))?.propertyId;
-        if (!pid || !can(user, [Role.FRONT_OFFICE, Role.ACCOUNTANT, Role.MANAGER], pid)) continue;
+        if (!pid || !can(user, kind === 'property' ? [Role.FRONT_OFFICE, Role.ACCOUNTANT, Role.MANAGER, Role.HOUSEKEEPING] : [Role.FRONT_OFFICE, Role.ACCOUNTANT, Role.MANAGER], pid)) continue;
       }
       joined.push(room);
     }

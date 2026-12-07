@@ -1,0 +1,51 @@
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Role } from '@lc/db';
+import type { AuthUser } from '../auth/auth.types';
+import { Allow, CurrentUser } from '../auth/decorators';
+import { AssignDto, OutOfOrderDto, SetHkStatusDto } from './dto';
+import { HousekeepingService } from './housekeeping.service';
+
+const HK = [Role.HOUSEKEEPING, Role.MANAGER, Role.FRONT_OFFICE];
+
+@Controller()
+export class HousekeepingController {
+  constructor(private readonly hk: HousekeepingService) {}
+
+  /** Bảng phòng cho buồng phòng; ?mine=1 chỉ phòng được phân công cho mình */
+  @Allow(HK, 'param:propertyId')
+  @Get('properties/:propertyId/housekeeping')
+  board(@Param('propertyId') propertyId: string, @CurrentUser() u: AuthUser, @Query('mine') mine?: string) {
+    return this.hk.board(propertyId, u, mine === '1' || mine === 'true');
+  }
+
+  @Allow(HK, 'room')
+  @Post('rooms/:id/hk-status')
+  setStatus(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SetHkStatusDto, @CurrentUser() u: AuthUser) {
+    return this.hk.setStatus(id, dto.status, u, dto.note);
+  }
+
+  /** Phân công: quản lý hoặc lễ tân */
+  @Allow([Role.MANAGER, Role.FRONT_OFFICE], 'param:propertyId')
+  @Post('properties/:propertyId/housekeeping/assign')
+  assign(@Param('propertyId') propertyId: string, @Body() dto: AssignDto, @CurrentUser() u: AuthUser) {
+    return this.hk.assign(propertyId, dto.roomIds, dto.userId, u);
+  }
+
+  @Allow([Role.MANAGER, Role.FRONT_OFFICE], 'room')
+  @Post('rooms/:id/out-of-order')
+  ooo(@Param('id', ParseUUIDPipe) id: string, @Body() dto: OutOfOrderDto, @CurrentUser() u: AuthUser) {
+    return this.hk.outOfOrder(id, dto, u);
+  }
+
+  @Allow([Role.MANAGER, Role.FRONT_OFFICE], 'outOfOrder')
+  @Post('out-of-orders/:id/return')
+  back(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
+    return this.hk.returnToService(id, u);
+  }
+
+  @Allow(HK, 'param:propertyId')
+  @Get('properties/:propertyId/out-of-orders')
+  listOoo(@Param('propertyId') propertyId: string) {
+    return this.hk.listOutOfOrder(propertyId);
+  }
+}

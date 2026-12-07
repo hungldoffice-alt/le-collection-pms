@@ -120,6 +120,7 @@ model RoomNight {
   night             DateTime         @db.Date
   kind              RoomNightKind
   reservationRoomId String?          @map("reservation_room_id") @db.Uuid
+  outOfOrderId      String?          @map("out_of_order_id") @db.Uuid
   room              Room             @relation(fields: [roomId], references: [id])
   reservationRoom   ReservationRoom? @relation(fields: [reservationRoomId], references: [id], onDelete: Cascade)
   createdAt         DateTime         @default(now()) @map("created_at")
@@ -439,4 +440,38 @@ model UserRole {
 
   @@unique([userId, role, propertyId])
   @@map("user_roles")
+}
+
+// ---------------------------------------------------------------- Buồng phòng
+
+/// Phân công dọn phòng theo ngày kinh doanh: mỗi phòng một người phụ trách mỗi ngày.
+model HkAssignment {
+  id           String   @id @default(uuid()) @db.Uuid
+  propertyId   String   @map("property_id")
+  businessDate DateTime @map("business_date") @db.Date
+  roomId       String   @map("room_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  assignedBy   String?  @map("assigned_by")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@unique([roomId, businessDate])
+  @@index([propertyId, businessDate, userId])
+  @@map("hk_assignments")
+}
+
+/// Phòng hỏng / bảo trì có thời hạn. Các đêm trong khoảng được ghi room_nights OUT_OF_ORDER nên không bán được.
+model RoomOutOfOrder {
+  id          String    @id @default(uuid()) @db.Uuid
+  propertyId  String    @map("property_id")
+  roomId      String    @map("room_id") @db.Uuid
+  fromDate    DateTime  @map("from_date") @db.Date
+  toDate      DateTime  @map("to_date") @db.Date // không gồm ngày này
+  reason      String
+  createdBy   String?   @map("created_by")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  releasedAt  DateTime? @map("released_at")
+  releasedBy  String?   @map("released_by")
+
+  @@index([roomId])
+  @@map("room_out_of_orders")
 }
