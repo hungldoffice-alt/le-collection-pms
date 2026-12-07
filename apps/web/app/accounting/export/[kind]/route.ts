@@ -1,0 +1,15 @@
+import { cookies } from 'next/headers';
+import { API_URL } from '@/lib/api';
+import { TOKEN_COOKIE } from '@/lib/server-api';
+
+const KINDS: Record<string, string> = { journal: 'journal.csv', 'trial-balance': 'trial-balance.csv', ledger: 'ledger.csv' };
+
+/** Tải sổ sách dạng CSV qua máy chủ web để gắn token đăng nhập. */
+export async function GET(req: Request, { params }: { params: { kind: string } }) {
+  const file = KINDS[params.kind];
+  if (!file) return new Response('Không có', { status: 404 });
+  const qs = new URL(req.url).searchParams.toString();
+  const token = cookies().get(TOKEN_COOKIE)?.value;
+  const r = await fetch(`${API_URL}/accounting/${file}?${qs}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: 'no-store' });
+  return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('content-type') ?? 'text/csv', 'Content-Disposition': r.headers.get('content-disposition') ?? 'attachment' } });
+}

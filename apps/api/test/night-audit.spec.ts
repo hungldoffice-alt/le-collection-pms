@@ -72,6 +72,14 @@ describe('Night Audit 5 bước và bút toán MISA', () => {
     expect(find('1111', '131', null)).toBe('500000');
     const debit131 = j.filter((x) => x.debitAccount === '131').reduce((a, x) => a + BigInt(x.amount), 0n);
     expect(debit131).toBe(1134000n + 567000n);
+
+    // Sổ cái pháp lý: một chứng từ NA cân Nợ/Có, mỗi cặp thành hai dòng
+    const gl = await ctx.prisma.glEntry.findUniqueOrThrow({ where: { sourceRef: `NA:${auditId}` }, include: { lines: true } });
+    expect(gl).toMatchObject({ voucherType: 'NA', propertyId: P });
+    expect(gl.voucherNo).toMatch(/^NA\d{4}-\d{4}$/);
+    expect(gl.lines).toHaveLength(j.length * 2);
+    expect(gl.lines.reduce((a, l) => a + l.debit, 0n)).toBe(gl.lines.reduce((a, l) => a + l.credit, 0n));
+    expect(gl.lines.filter((l) => l.accountCode === '5113').reduce((a, l) => a + l.credit, 0n)).toBe(1500000n);
   });
 
   it('không chạy lại được ngày đã chốt; ngày kế tiếp ghi đêm thứ hai, không ghi trùng', async () => {

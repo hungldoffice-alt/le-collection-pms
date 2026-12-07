@@ -4,6 +4,7 @@ import { allocate, fromDbDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
+import { LedgerService } from '../accounting/ledger.service';
 import { CreateEmployeeDto, CreatePeriodDto, UpdateEmployeeDto, UpdateEntriesDto } from './dto';
 
 const day = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -31,6 +32,7 @@ export class HrService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly ledger: LedgerService,
   ) {}
 
   // ------------------------------------------------------------ nhân viên
@@ -138,6 +140,20 @@ export class HrService {
       const c = await this.compute(tx, id);
       if (c.pool > 0n && c.totalPoints === 0n) throw new ConflictException('Chưa có ngày công nào để chia');
       await tx.scPeriod.update({ where: { id }, data: { status: ScPeriodStatus.APPROVED, approvedAt: new Date(), approvedBy: u.username } });
+      // Ghi sổ: quỹ phí phục vụ chuyển thành khoản phải trả người lao động, ngày cuối tháng
+      if (c.pool > 0n) {
+        const last = new Date(to.getTime() - 86400_000).toISOString().slice(0, 10);
+        await this.ledger.postTx(tx, {
+          voucherType: 'TH',
+          postingDate: last,
+          propertyId: p.propertyId,
+          description: `Phân bổ quỹ phí phục vụ tháng ${p.month.slice(5)}/${p.month.slice(0, 4)} cho nhân viên`,
+          source: 'SC_POOL',
+          sourceRef: `SC:${id}`,
+          actor: u.username,
+          lines: [{ account: '3388', debit: c.pool }, { account: '334', credit: c.pool }],
+        });
+      }
       await this.audit.log(tx, { actor: u.username, propertyId: p.propertyId, action: 'sc.period.approve', entity: 'sc_period', entityId: id, after: { pool: c.pool, collected: c.collected } });
     });
     return this.get(id);

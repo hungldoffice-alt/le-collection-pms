@@ -3,6 +3,7 @@
 import { PrismaClient, PropertyKind, Role, RoomKind } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import { hashPassword } from '../src/password';
+import { CHART_TT99, parentOf } from '../../shared/src/accounts';
 
 const prisma = new PrismaClient();
 const today = new Date(new Date().toLocaleString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).slice(0, 10) + 'T00:00:00Z');
@@ -174,6 +175,17 @@ async function main() {
   ];
   for (const [code, name, coefBp] of GRADES) {
     await prisma.scGrade.upsert({ where: { code }, update: {}, create: { code, name, coefBp } });
+  }
+  /* Hệ thống tài khoản TT99: tài khoản có tài khoản con thì không hạch toán trực tiếp. Không ghi đè tài khoản kế toán đã sửa tên. */
+  const codes = new Set(CHART_TT99.map((a) => a.code));
+  const KIND = { A: 'ASSET', L: 'LIABILITY', E: 'EQUITY', R: 'REVENUE', X: 'EXPENSE', Z: 'RESULT' } as const;
+  for (const a of [...CHART_TT99].sort((x, y) => x.code.length - y.code.length)) {
+    const hasChild = CHART_TT99.some((b) => b.code !== a.code && parentOf(b.code, codes) === a.code);
+    await prisma.ledgerAccount.upsert({
+      where: { code: a.code },
+      update: {},
+      create: { code: a.code, name: a.name, parentCode: parentOf(a.code, codes), kind: KIND[a.kind], normalSide: a.side === 'D' ? 'DEBIT' : 'CREDIT', isPostable: !hasChild, isCustom: !!a.custom },
+    });
   }
   /* Tài khoản quản trị đầu tiên: chỉ tạo khi chưa có. Mật khẩu lấy từ SEED_ADMIN_PASSWORD, không có thì sinh ngẫu nhiên và in ra một lần. */
   if (!(await prisma.user.findUnique({ where: { username: 'admin' } }))) {

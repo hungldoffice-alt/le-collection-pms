@@ -244,6 +244,18 @@ Màn hình `/residence` (lễ tân, quản lý) và `/privacy` (quản lý).
 - **Ẩn danh**: gỡ tên, điện thoại, email, giấy tờ, ngày sinh, địa chỉ của khách và người đi cùng, cả trên lịch spa và phiếu F&B. Giữ lại số tiền, ngày ở và quốc tịch vì chứng từ kế toán phải lưu đủ thời hạn. Không ẩn danh được khi khách còn đặt phòng hiệu lực hoặc folio chưa đóng.
 - **Hết thời hạn lưu trữ**: `POST /privacy/retention` (chỉ ADMIN, có `dryRun`) ẩn danh hàng loạt khách có lần ở cuối trước mốc `GUEST_RETENTION_MONTHS` (mặc định 36 tháng).
 
+## Sổ kế toán TT99 (phần 1: sổ cái)
+
+Màn hình `/accounting` (kế toán, quản lý): Sổ nhật ký chung, Sổ cái / sổ quỹ / sổ tiền gửi, Bảng cân đối phát sinh, Kỳ kế toán, Hệ thống tài khoản.
+
+- **Hệ thống tài khoản** theo TT99/2025 (`CHART_TT99` trong `@lc/shared`), seed sẵn, kế toán mở thêm tài khoản chi tiết. Tài khoản cha có con thì không hạch toán trực tiếp.
+- **Chứng từ**: PT, PC (tiền mặt), BC, BN (ngân hàng), TH (tổng hợp), NA (Night Audit), KC (kết chuyển). Số chứng từ `PT2612-0001` theo loại và tháng, không trùng, không nhảy số.
+- **Không sửa, không xoá**: trigger PostgreSQL chặn UPDATE/DELETE, chặn bút toán lệch Nợ/Có, chặn ghi vào kỳ đã khoá. Sai thì lập bút toán đảo (`POST /accounting/entries/:id/reverse`).
+- **Tự động ghi sổ**: Night Audit ghi chứng từ NA trong cùng giao dịch; duyệt quỹ SC ghi Nợ 3388 / Có 334; hoa hồng đối tác ghi Nợ 6417 / Có 331 khi phát sinh và chứng từ BN khi chi. Mỗi nguồn chỉ ghi một lần (`source_ref`). `POST /accounting/backfill-night-audits` (ADMIN) ghi bù các Night Audit cũ.
+- **Khoá sổ tháng**: `POST /accounting/periods/:yyyy-mm/close` kết chuyển doanh thu, chi phí sang 911 theo từng cơ sở rồi 911 sang 4212. Chỉ khoá khi mọi cơ sở đã qua Night Audit hết tháng và các tháng trước đã khoá. ADMIN mở lại được, bút toán kết chuyển bị đảo.
+- **Báo cáo**: `GET /accounting/journal`, `/ledger?account=`, `/trial-balance?from&to`, đều có bản `.csv` mở bằng Excel.
+- Phần 2: công nợ phải thu/phải trả theo đối tượng, báo cáo tài chính B01/B02, tờ khai thuế GTGT 01/GTGT.
+
 ## Quy tắc lập trình bắt buộc
 
 1. **Tiền tệ**: chỉ dùng `BigInt` (VNĐ nguyên) trong DB và mã. Cấm `Float`/`Double`. Chia tiền bằng `splitInclusive` / `allocate` trong `@lc/shared` (phần lẻ dồn vào Net).
@@ -251,7 +263,7 @@ Màn hình `/residence` (lễ tân, quản lý) và `/privacy` (quản lý).
 3. **Không sửa dòng folio**: hủy hoặc sửa là thêm dòng âm. Trước audit là `REBATE`, sau audit là `ADJUSTMENT` ở ngày mới, kèm `audit_logs`.
 4. **Chống overbooking**: bảng `room_nights` có `UNIQUE(room_id, night)`; giao dịch `SERIALIZABLE` có thử lại; khóa `SELECT … FOR UPDATE` các phòng liên quan (theo thứ tự id) ngay đầu giao dịch.
 5. **Linked Room (LE_JARDIN)**: đặt nguyên villa sinh dòng `VIRTUAL_BLOCK` cho các phòng con; đặt phòng con làm villa `LINKED_UNAVAILABLE`.
-6. **Kế toán**: MISA giữ sổ pháp lý. PMS ghi kép song song tài khoản TT99/2025 và mã bộ phận USALI 12; Night Audit xuất bút toán tổng hợp sang MISA.
+6. **Kế toán**: sổ pháp lý giữ ngay trong PMS theo TT99/2025, kèm mã bộ phận USALI 12. Chứng từ đã ghi không sửa, chỉ đảo. File MISA chỉ còn là tuỳ chọn xuất.
 7. **Pháp lý 2026**: xuất file khai báo lưu trú (tbltkbtt.bocongan.gov.vn), hóa đơn điện tử từ máy tính tiền (NĐ 70/2025), ẩn danh/xóa dữ liệu cá nhân (Luật BVDLCN 2025).
 
 ## Lộ trình
@@ -266,7 +278,8 @@ Màn hình `/residence` (lễ tân, quản lý) và `/privacy` (quản lý).
 - [x] F&B: gọi món theo bàn (máy tính bảng), báo bếp, huỷ món có kiểm soát, giảm giá, ghi vào phòng hoặc thu tại quầy
 - [x] Chia quỹ phí phục vụ 5% theo tháng, hồ sơ nhân viên (tối thiểu)
 - [x] LC-SALES B2B: đối tác, hợp đồng TA/TO, allotment tự nhả, đặt phòng theo hợp đồng, hoa hồng
-- [ ] Sổ kế toán pháp lý trong PMS (TT99): sổ cái, sổ quỹ, công nợ, khoá sổ, báo cáo tài chính, tờ khai VAT
+- [x] Sổ kế toán TT99 phần 1: sổ nhật ký chung, sổ cái, sổ quỹ, cân đối phát sinh, khoá sổ kết chuyển
+- [ ] Sổ kế toán TT99 phần 2: công nợ, báo cáo tài chính, tờ khai VAT
 - [ ] MICE/BEO: sự kiện, hội nghị, phiếu BEO
 - [x] Khai báo lưu trú (file khách Việt Nam + NA17), quyền của khách và ẩn danh dữ liệu cá nhân
 - [ ] MCP server cho OpenClaw

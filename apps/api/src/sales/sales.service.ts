@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { InventoryService } from '../reservations/inventory.service';
 import { ReservationsService } from '../reservations/reservations.service';
 import { allotmentCells, protectedRooms } from './allotment';
+import { LedgerService } from '../accounting/ledger.service';
 import { AgentBookingDto, CreateAgentDto, CreateContractDto, SetAllotmentDto, UpdateAgentDto, UpdateContractDto } from './dto';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD' };
@@ -23,6 +24,7 @@ export class SalesService {
     private readonly audit: AuditService,
     private readonly inventory: InventoryService,
     private readonly reservations: ReservationsService,
+    private readonly ledger: LedgerService,
   ) {}
 
   // ------------------------------------------------------------ đối tác
@@ -269,6 +271,19 @@ export class SalesService {
         const exists = await tx.commission.findUnique({ where: { reservationId: r.id } });
         if (exists) return false;
         const cm = await tx.commission.create({ data: { reservationId: r.id, agentId: r.agentId as string, propertyId, base, bp, amount } });
+        if (amount > 0n) {
+          const prop = await tx.property.findUniqueOrThrow({ where: { id: propertyId } });
+          await this.ledger.postTx(tx, {
+            voucherType: 'TH',
+            postingDate: fromDbDate(prop.businessDate),
+            propertyId,
+            description: `Hoa hồng đại lý đặt phòng ${r.code}`,
+            source: 'COMMISSION',
+            sourceRef: `CM:${cm.id}`,
+            actor: actor ?? 'system',
+            lines: [{ account: '6417', debit: amount, usaliDept: 'ROOMS' }, { account: '331', credit: amount, partnerType: 'AGENT', partnerId: r.agentId as string }],
+          });
+        }
         await this.audit.log(tx, { actor: actor ?? 'system', propertyId, action: 'sales.commission.accrue', entity: 'commission', entityId: cm.id, after: { reservation: r.code, base: String(base), bp, amount: String(amount) } });
         return true;
       });
@@ -285,6 +300,21 @@ export class SalesService {
       const now = new Date();
       await tx.commission.updateMany({ where: { id: { in: ids } }, data: { status: CommissionStatus.PAID, paidAt: now, paidRef, paidBy: actor } });
       const total = list.reduce((a, c) => a + c.amount, 0n);
+      // Ghi sổ chi hoa hồng qua ngân hàng, mỗi đối tác một dòng công nợ
+      const byAgent = new Map<string, bigint>();
+      for (const c of list) byAgent.set(c.agentId, (byAgent.get(c.agentId) ?? 0n) + c.amount);
+      if (total > 0n) {
+        const prop = await tx.property.findUniqueOrThrow({ where: { id: propertyId } });
+        await this.ledger.postTx(tx, {
+          voucherType: 'BN',
+          postingDate: fromDbDate(prop.businessDate),
+          propertyId,
+          description: `Chi hoa hồng đại lý, chứng từ ${paidRef}`,
+          source: 'COMMISSION',
+          actor,
+          lines: [...[...byAgent].filter(([, a]) => a > 0n).map(([agentId, a]) => ({ account: '331', debit: a, partnerType: 'AGENT', partnerId: agentId })), { account: '1121', credit: total }],
+        });
+      }
       await this.audit.log(tx, { actor, propertyId, action: 'sales.commission.pay', entity: 'commission', after: { ids, paidRef, total: String(total) } });
       return { paid: list.length, total, paidAt: now };
     });

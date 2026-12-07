@@ -961,3 +961,108 @@ model Commission {
   @@index([propertyId, status])
   @@map("commissions")
 }
+
+// ---------------------------------------------------------------- Sổ kế toán pháp lý (Thông tư 99/2025)
+
+enum AccountKind {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+  RESULT // 911
+}
+
+enum NormalSide {
+  DEBIT
+  CREDIT
+}
+
+/// Hệ thống tài khoản. Chỉ tài khoản không có tài khoản con mới hạch toán được (isPostable).
+model LedgerAccount {
+  code       String          @id
+  name       String
+  parentCode String?         @map("parent_code")
+  kind       AccountKind
+  normalSide NormalSide      @map("normal_side")
+  isPostable Boolean         @default(true) @map("is_postable")
+  isCustom   Boolean         @default(false) @map("is_custom") // tài khoản chi tiết do công ty mở thêm
+  isActive   Boolean         @default(true) @map("is_active")
+  parent     LedgerAccount?  @relation("AccountTree", fields: [parentCode], references: [code])
+  children   LedgerAccount[] @relation("AccountTree")
+  lines      GlLine[]
+
+  @@map("ledger_accounts")
+}
+
+enum PeriodStatus {
+  OPEN
+  CLOSED
+}
+
+/// Kỳ kế toán theo tháng của pháp nhân. Kỳ đã khoá thì CSDL chặn mọi bút toán có ngày hạch toán trong kỳ.
+model AccountingPeriod {
+  month          String       @id // YYYY-MM
+  status         PeriodStatus @default(OPEN)
+  closedAt       DateTime?    @map("closed_at")
+  closedBy       String?      @map("closed_by")
+  closingEntryId String?      @map("closing_entry_id") @db.Uuid
+
+  @@map("accounting_periods")
+}
+
+enum VoucherType {
+  PT // phiếu thu
+  PC // phiếu chi
+  BC // giấy báo có
+  BN // giấy báo nợ
+  NA // tổng hợp doanh thu, thu tiền cuối ngày (Night Audit)
+  KC // kết chuyển cuối kỳ
+  TH // chứng từ tổng hợp, nghiệp vụ khác
+}
+
+/// Chứng từ kế toán. Đã ghi là không sửa, không xoá: sai thì lập chứng từ đảo (reversal).
+model GlEntry {
+  id           String      @id @default(uuid()) @db.Uuid
+  voucherNo    String      @unique @map("voucher_no")
+  voucherType  VoucherType @map("voucher_type")
+  postingDate  DateTime    @map("posting_date") @db.Date
+  docDate      DateTime    @map("doc_date") @db.Date
+  propertyId   String?     @map("property_id")
+  description  String
+  counterparty String? // người nộp / người nhận / đối tác
+  source       String      @default("MANUAL") // MANUAL, NIGHT_AUDIT, CLOSING, SC_POOL, COMMISSION, REVERSAL
+  sourceRef    String?     @unique @map("source_ref")
+  reversalOfId String?     @unique @map("reversal_of_id") @db.Uuid
+  createdBy    String?     @map("created_by")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  lines        GlLine[]
+  reversalOf   GlEntry?    @relation("Reversal", fields: [reversalOfId], references: [id])
+  reversedBy   GlEntry?    @relation("Reversal")
+
+  @@index([postingDate])
+  @@index([propertyId, postingDate])
+  @@map("gl_entries")
+}
+
+model GlLine {
+  id          String        @id @default(uuid()) @db.Uuid
+  entryId     String        @map("entry_id") @db.Uuid
+  lineNo      Int           @map("line_no")
+  accountCode String        @map("account_code")
+  debit       BigInt        @default(0)
+  credit      BigInt        @default(0)
+  description String?
+  propertyId  String?       @map("property_id")
+  usaliDept   String?       @map("usali_dept")
+  partnerType String?       @map("partner_type") // AGENT, EMPLOYEE, GUEST, SUPPLIER
+  partnerId   String?       @map("partner_id")
+  postingDate DateTime      @map("posting_date") @db.Date // chép từ chứng từ để lập sổ nhanh
+  entry       GlEntry       @relation(fields: [entryId], references: [id])
+  account     LedgerAccount @relation(fields: [accountCode], references: [code])
+
+  @@unique([entryId, lineNo])
+  @@index([accountCode, postingDate])
+  @@index([partnerType, partnerId])
+  @@map("gl_lines")
+}
