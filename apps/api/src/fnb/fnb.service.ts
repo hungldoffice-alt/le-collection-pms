@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { routeFolioTx } from '../folio/routing';
 import { FnbCheck, FnbCheckItem, FnbCheckStatus as C, FnbSettlement, FolioStatus, Prisma, PropertyKind, ReservationStatus, Role } from '@lc/db';
 import { allocate, DEPARTMENTS, DepartmentCode } from '@lc/shared';
 import { randomBytes } from 'crypto';
@@ -213,6 +214,7 @@ export class FnbService {
       const outlet = await tx.fnbOutlet.findUniqueOrThrow({ where: { id: c.outletId } });
       let folioId: string;
       let property;
+      let routedPrefix = '';
       let reservationId = c.reservationId;
       if (dto.settlement === FnbSettlement.ROOM) {
         reservationId = dto.reservationId ?? c.reservationId;
@@ -222,7 +224,10 @@ export class FnbService {
         if (r.status !== ReservationStatus.CHECKED_IN) throw new ConflictException('Khách chưa nhận phòng hoặc đã trả phòng, không ghi vào phòng được');
         if (!r.folios.length) throw new ConflictException('Đặt phòng không có folio đang mở');
         property = await lockPropertyShared(tx, r.propertyId);
-        folioId = r.folios[0].id;
+        // Đoàn chọn "mọi khoản vào folio tổng": ghi thẳng vào folio tổng của sự kiện
+        const to = await routeFolioTx(tx, r.id, 'FB_FOOD', r.folios[0].id);
+        folioId = to.folioId;
+        routedPrefix = to.prefix;
       } else {
         property = await lockPropertyShared(tx, c.propertyId);
         folioId = (await tx.folio.create({ data: { propertyId: c.propertyId, label: `${outlet.name} ${c.number}` } })).id;
@@ -232,7 +237,7 @@ export class FnbService {
       const lines = [];
       for (const d of t.departments) {
         if (d.total <= 0n) continue;
-        const desc = `${outlet.name} ${c.number}: ${DEPT_LABEL[d.department] ?? DEPARTMENTS[d.department as DepartmentCode].name}${c.discountBp ? ` · giảm ${c.discountBp / 100}% ${c.discountNote ?? ''}`.trimEnd() : ''}`;
+        const desc = `${routedPrefix}${outlet.name} ${c.number}: ${DEPT_LABEL[d.department] ?? DEPARTMENTS[d.department as DepartmentCode].name}${c.discountBp ? ` · giảm ${c.discountBp / 100}% ${c.discountNote ?? ''}`.trimEnd() : ''}`;
         lines.push(await this.folio.chargeTx(tx, { folioId, property, department: d.department as DepartmentCode, gross: d.total, description: desc, sourceKey: `FNB:${id}:${d.department}`, actor: u.username }));
       }
       const done = await tx.fnbCheck.update({ where: { id }, data: { status: C.SETTLED, settlement: dto.settlement, folioId, reservationId, settledAt: new Date(), settledBy: u.username } });

@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { routeFolioTx } from '../folio/routing';
 import { FolioStatus, Prisma, PropertyKind, Role, ReservationStatus, SpaAppointment, SpaAppointmentStatus as S, SpaSettlement } from '@lc/db';
 import { AuthUser, can } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
@@ -263,6 +264,7 @@ export class SpaService {
       const description = `Spa: ${service.name} (${therapist.name})${a.discountBp ? ` · giảm ${a.discountBp / 100}% ${a.discountNote ?? ''}`.trimEnd() : ''}`;
       let folioId: string;
       let property;
+      let routedPrefix = '';
       if (dto.settlement === SpaSettlement.ROOM) {
         const reservationId = dto.reservationId ?? a.reservationId;
         if (!reservationId) throw new BadRequestException('Cần chọn đặt phòng để ghi vào phòng');
@@ -271,12 +273,15 @@ export class SpaService {
         if (r.status !== ReservationStatus.CHECKED_IN) throw new ConflictException('Khách chưa nhận phòng hoặc đã trả phòng, không ghi vào phòng được');
         if (!r.folios.length) throw new ConflictException('Đặt phòng không có folio đang mở');
         property = await lockPropertyShared(tx, r.propertyId);
-        folioId = r.folios[0].id;
+        // Đoàn chọn "mọi khoản vào folio tổng": ghi thẳng vào folio tổng của sự kiện
+        const to = await routeFolioTx(tx, r.id, 'SPA', r.folios[0].id);
+        folioId = to.folioId;
+        routedPrefix = to.prefix;
       } else {
         property = await lockPropertyShared(tx, a.propertyId);
         folioId = (await tx.folio.create({ data: { propertyId: a.propertyId, label: `Spa: ${a.guestName}` } })).id;
       }
-      const line = await this.folio.chargeTx(tx, { folioId, property, department: 'SPA', gross: a.price, description, sourceKey: `SPA:${a.id}`, actor: u.username });
+      const line = await this.folio.chargeTx(tx, { folioId, property, department: 'SPA', gross: a.price, description: routedPrefix + description, sourceKey: `SPA:${a.id}`, actor: u.username });
       const done = await tx.spaAppointment.update({ where: { id }, data: { status: S.COMPLETED, settlement: dto.settlement, folioId, folioLineId: line.id, reservationId: dto.settlement === SpaSettlement.ROOM ? (dto.reservationId ?? a.reservationId) : a.reservationId } });
       await this.audit.log(tx, { actor: u.username, propertyId: a.propertyId, action: 'spa.complete', entity: 'spa_appointment', entityId: id, before: { status: a.status }, after: { status: S.COMPLETED, settlement: dto.settlement, folioId, folioLineId: line.id, chargedProperty: property.id } });
       return { appointment: done, folioId, line };

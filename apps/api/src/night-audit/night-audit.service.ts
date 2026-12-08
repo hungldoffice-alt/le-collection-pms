@@ -1,4 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { routeFolioTx } from '../folio/routing';
 import { HousekeepingStatus, NightAuditStatus, Prisma, ReservationStatus, RoomKind } from '@lc/db';
 import { addDays, buildJournal, fromDbDate, journalToMisaCsv, toDbDate } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
@@ -90,7 +91,7 @@ export class NightAuditService {
     // ---- Bước 2: ghi tiền phòng đêm nay
     const inHouse = await tx.reservation.findMany({
       where: { propertyId, status: ReservationStatus.CHECKED_IN, checkIn: { lte: bd }, checkOut: { gt: bd } },
-      include: { rooms: { include: { room: true } }, folios: { orderBy: { createdAt: 'asc' }, take: 1 } },
+      include: { rooms: { include: { room: true } }, folios: { orderBy: { createdAt: 'asc' }, take: 1 }, guest: { select: { fullName: true } } },
       orderBy: { code: 'asc' },
     });
     let roomChargesPosted = 0;
@@ -100,7 +101,9 @@ export class NightAuditService {
         const sourceKey = `ROOM:${rr.id}:${bdIso}`;
         if (await tx.folioLine.findUnique({ where: { sourceKey } })) continue;
         if (rr.ratePerNight <= 0n) continue; // phòng miễn phí (complimentary)
-        await this.folio.chargeTx(tx, { folioId: folio.id, property: prop, department: 'ROOM', gross: rr.ratePerNight, description: `Tiền phòng ${rr.room.number} đêm ${bdIso.slice(8, 10)}/${bdIso.slice(5, 7)}`, sourceKey, actor: actor ?? 'night-audit' });
+        // Phòng đoàn chọn chuyển tiền phòng: ghi vào folio tổng của sự kiện
+        const to = await routeFolioTx(tx, r.id, 'ROOM', folio.id);
+        await this.folio.chargeTx(tx, { folioId: to.folioId, property: prop, department: 'ROOM', gross: rr.ratePerNight, description: `${to.routed ? `${r.guest.fullName}: ` : ''}Tiền phòng ${rr.room.number} đêm ${bdIso.slice(8, 10)}/${bdIso.slice(5, 7)}`, sourceKey, actor: actor ?? 'night-audit' });
         roomChargesPosted++;
       }
     }

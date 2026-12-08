@@ -11,8 +11,8 @@ import type { Me } from '@/lib/api';
 import { dm, dmy, weekday } from '@/lib/format';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
-import { type EventDetail, type FunctionSpace, CATEGORY_LABEL, KIND_LABEL, SETUP_LABEL, STATUS_LABEL } from '../types';
-import { BlockForm, BookFromBlock, CancelSessionButton, DeleteItemButton, IssueBeoButton, ItemForm, PostChargesButton, SessionForm, StatusActions } from './event-client';
+import { type EventDetail, type FunctionSpace, BILLING_LABEL, CATEGORY_LABEL, KIND_LABEL, SETUP_LABEL, STATUS_LABEL } from '../types';
+import { BillingForm, BlockForm, BookFromBlock, CancelSessionButton, ReservationBillingSelect, DeleteItemButton, IssueBeoButton, ItemForm, PostChargesButton, SessionForm, StatusActions } from './event-client';
 
 interface RoomType { id: string; code: string; name: string }
 
@@ -161,6 +161,11 @@ export default async function EventPage({ params }: { params: { id: string } }) 
           {canEdit && <BlockForm eventId={e.id} types={types} defaults={{ from: e.startDate.slice(0, 10), to: e.endDate.slice(0, 10) }} />}
           {canBook && e.blocks.length > 0 && <BookFromBlock eventId={e.id} propertyId={e.propertyId} checkIn={nights[0]} types={blockTypes.map(([id, rt]) => ({ id, name: rt?.name ?? '' }))} />}
         </div>
+        {canEdit ? (
+          <BillingForm eventId={e.id} current={e.roomBilling} reservations={e.reservations.filter((r) => ['TENTATIVE', 'CONFIRMED', 'CHECKED_IN'].includes(r.status)).length} hasFolio={!!e.folio} />
+        ) : (
+          <p className="text-sm text-muted-foreground">Thanh toán phòng đoàn: {BILLING_LABEL[e.roomBilling]}</p>
+        )}
         {e.reservations.length > 0 && (
           <Card>
             <CardHeader><CardTitle>Đặt phòng của đoàn ({e.reservations.length})</CardTitle></CardHeader>
@@ -169,7 +174,11 @@ export default async function EventPage({ params }: { params: { id: string } }) 
                 {e.reservations.map((r) => (
                   <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <span><span className="font-medium">{r.guest.fullName}</span> <span className="text-muted-foreground">{r.code}, phòng {r.rooms.map((x) => x.room.number).join(', ')}</span></span>
-                    <span className="flex items-center gap-2 text-muted-foreground">{dm(r.checkIn)} đến {dm(r.checkOut)}<StatusBadge status={r.status} /></span>
+                    <span className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                      {dm(r.checkIn)} đến {dm(r.checkOut)}
+                      <StatusBadge status={r.status} />
+                      {canBook && ['TENTATIVE', 'CONFIRMED', 'CHECKED_IN'].includes(r.status) ? <ReservationBillingSelect id={r.id} value={r.billingRoute} /> : r.billingRoute !== 'GUEST' && <Badge variant="outline">{BILLING_LABEL[r.billingRoute]}</Badge>}
+                    </span>
                   </li>
                 ))}
               </ul>

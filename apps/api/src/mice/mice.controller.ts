@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Param, ParseIntPipe, ParseUUIDPipe, Patc
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser } from '../auth/decorators';
-import { BlockDto, CreateEventDto, CreateSpaceDto, DiaryQuery, EventBookingDto, EventListQuery, EventStatusDto, ItemDto, SessionDto, UpdateEventDto, UpdateSpaceDto } from './dto';
+import { BlockDto, CreateEventDto, CreateSpaceDto, DiaryQuery, EventBillingDto, EventBookingDto, ReservationBillingDto, EventListQuery, EventStatusDto, ItemDto, SessionDto, UpdateEventDto, UpdateSpaceDto } from './dto';
 import { MiceService } from './mice.service';
 
 /** Kinh doanh lập và sửa sự kiện; các bộ phận vận hành xem BEO; lễ tân, kế toán ghi doanh thu vào folio tổng. */
@@ -115,6 +115,19 @@ export class MiceController {
   @Put('events/:id/blocks')
   setBlock(@Param('id', ParseUUIDPipe) id: string, @Body() dto: BlockDto, @CurrentUser() u: AuthUser) {
     return this.mice.setBlock(id, dto, u);
+  }
+
+  /** Ai trả cho phòng đoàn: khách, tiền phòng vào folio tổng, hay mọi khoản vào folio tổng */
+  @Allow(EDIT, 'event')
+  @Put('events/:id/billing')
+  billing(@Param('id', ParseUUIDPipe) id: string, @Body() dto: EventBillingDto, @CurrentUser() u: AuthUser) {
+    return this.mice.setBilling(id, dto, u);
+  }
+
+  @Allow(BOOK, 'reservation')
+  @Put('reservations/:id/billing')
+  reservationBilling(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ReservationBillingDto, @CurrentUser() u: AuthUser) {
+    return this.mice.setReservationBilling(id, dto, u);
   }
 
   @Allow(BOOK, 'event')

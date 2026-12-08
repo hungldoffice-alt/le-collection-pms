@@ -295,6 +295,7 @@ Màn hình `/mice`: pipeline sự kiện, lịch không gian (function diary) 7 
 - **BEO**: dòng theo buổi, giá đã gồm phí phục vụ 5% và VAT. Bộ phận doanh thu: đồ ăn, đồ uống `BANQUET`, bia rượu `BANQUET_ALCOHOL` (VAT 10%), thuê không gian `FUNCTION_ROOM`, thiết bị `BANQUET_AV`, trang trí `BANQUET_OTHER`, đều thuộc USALI F&B. Phát hành BEO lưu ảnh chụp có số phiên bản; màn hình báo khi BEO thay đổi sau bản đã phát hành.
 - **Ghi doanh thu**: Night Audit tự ghi các dòng BEO của buổi có ngày ≤ ngày kinh doanh vào folio tổng (`EVT:<item>`, không ghi trùng). Thu ngân có thể ghi sớm khi tiệc kết thúc. Dòng đã ghi không sửa ở BEO, muốn giảm thì giảm trừ trên folio. Dòng giá 0 (tặng kèm) chỉ để vận hành.
 - **Khối phòng đoàn**: giữ theo hạng phòng và đêm với giá đoàn; khi sự kiện giữ chỗ hoặc đã chốt, khối trừ vào phòng bán online và phòng bán theo hợp đồng đại lý; qua hạn nhả khối thì phần chưa đặt tự nhả. Đặt phòng cho khách trong đoàn lấy giá khối, gắn `event_id`, kênh `GROUP`.
+- **Ai trả cho phòng đoàn**: mỗi sự kiện chọn Khách tự trả, Tiền phòng vào folio tổng (phòng, giường phụ, nhận sớm, trả muộn), hoặc Mọi khoản vào folio tổng (cả nhà hàng, spa ghi vào phòng). Từng phòng đổi riêng được (trưởng đoàn, VIP). Night Audit, F&B và spa ghi thẳng vào folio tổng, mô tả kèm tên khách và số phòng; khi sự kiện chưa chốt hoặc folio tổng đã đóng thì về folio của khách. Khoản đã ghi trước khi đổi quy tắc giữ nguyên chỗ cũ.
 - Không gian, sức chứa, giá thuê trong seed là dữ liệu mẫu.
 
 ## QR concierge trong phòng

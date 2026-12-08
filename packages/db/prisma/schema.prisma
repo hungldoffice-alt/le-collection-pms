@@ -202,6 +202,7 @@ model Reservation {
   contract        SalesContract?    @relation(fields: [contractId], references: [id])
   commission      Commission?
   eventId         String?           @map("event_id") @db.Uuid // đặt phòng thuộc khối phòng của sự kiện (MICE, đoàn)
+  billingRoute    BillingRoute      @default(GUEST) @map("billing_route") // chuyển phát sinh vào folio tổng của sự kiện
   event           Event?            @relation(fields: [eventId], references: [id])
   guestRequests   GuestRequest[]
   stayFeedback    StayFeedback[]
@@ -1220,6 +1221,13 @@ model FunctionSpace {
 }
 
 /// Sự kiện / đoàn MICE: hội nghị, tiệc cưới, gala, incentive. Gồm các buổi (session) dùng không gian và khối phòng.
+/// Ai trả cho phòng đoàn: khách tự trả, tiền phòng vào folio tổng, hay mọi khoản vào folio tổng
+enum BillingRoute {
+  GUEST
+  ROOM // tiền phòng, giường phụ, nhận sớm, trả muộn
+  ALL // cả nhà hàng, spa ghi vào phòng
+}
+
 model Event {
   id              String           @id @default(uuid()) @db.Uuid
   code            String           @unique
@@ -1238,6 +1246,7 @@ model Event {
   blockCutoff     DateTime?        @map("block_cutoff") @db.Date // sau ngày này khối phòng chưa đặt tự nhả
   depositRequired BigInt           @default(0) @map("deposit_required")
   folioId         String?          @unique @map("folio_id") @db.Uuid // folio tổng, mở khi DEFINITE
+  roomBilling     BillingRoute     @default(GUEST) @map("room_billing") // mặc định cho phòng đoàn đặt mới
   beoVersion      Int              @default(0) @map("beo_version")
   note            String?
   lostReason      String?          @map("lost_reason")
