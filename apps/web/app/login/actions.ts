@@ -14,7 +14,7 @@ export async function loginAction(_: { error?: string } | undefined, form: FormD
   if (!r) return { error: 'Không kết nối được máy chủ API' };
   if (!r.ok) return { error: (await r.json().catch(() => ({})))?.message ?? 'Đăng nhập thất bại' };
   const { accessToken, user } = (await r.json()) as { accessToken: string; user: { fullName: string } };
-  const opts = { httpOnly: true, sameSite: 'lax' as const, secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 12 * 3600 };
+  const opts = { httpOnly: true, sameSite: 'lax' as const, secure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === '1' : process.env.NODE_ENV === 'production', path: '/', maxAge: 12 * 3600 };
   cookies().set(TOKEN_COOKIE, accessToken, opts);
   cookies().set('lc_user', user.fullName, { ...opts, httpOnly: false });
   const next = String(form.get('next') ?? '/');

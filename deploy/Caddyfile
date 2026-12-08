@@ -1,0 +1,21 @@
+# SITE_ADDRESS trong deploy/.env:
+#   :80                    chạy http trong mạng nội bộ (vào bằng http://<IP máy>)
+#   pms.lecollection.vn    tên miền thật trỏ về máy: Caddy tự lấy chứng chỉ HTTPS (mở cổng 80, 443)
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	@api path /api/* /socket.io/*
+	handle @api {
+		reverse_proxy api:4000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+	request_body {
+		max_size 20MB
+	}
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}

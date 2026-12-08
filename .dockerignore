@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/coverage
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+**/dump.rdb
+**/tsconfig.tsbuildinfo
+.git
+deploy/backups
+deploy/.env
+apps/api/test/.test-*
