@@ -176,6 +176,22 @@ async function main() {
   for (const [code, name, coefBp] of GRADES) {
     await prisma.scGrade.upsert({ where: { code }, update: {}, create: { code, name, coefBp } });
   }
+  /* Không gian sự kiện (MICE): dữ liệu mẫu, kinh doanh cập nhật diện tích, sức chứa, giá thuê thật. Không ghi đè dữ liệu đã sửa. */
+  const SPACES: [string, string, string, number | null, Record<string, number>, number, number, boolean][] = [
+    ['LE_BOUTIQUE', 'MTG1', 'Phòng họp Lagoon', 60, { BOARDROOM: 16, U_SHAPE: 20, CLASSROOM: 24, THEATRE: 40 }, 3_500_000, 6_000_000, false],
+    ['LE_GARDEN', 'BALL', 'Sảnh Garden Ballroom', 220, { THEATRE: 200, CLASSROOM: 120, BANQUET: 150, U_SHAPE: 50, COCKTAIL: 220 }, 12_000_000, 20_000_000, false],
+    ['LE_GARDEN', 'LAWN', 'Bãi cỏ trung tâm', 600, { BANQUET: 250, COCKTAIL: 350, THEATRE: 300 }, 15_000_000, 25_000_000, true],
+    ['LE_GARDEN', 'POOL', 'Khu hồ bơi', null, { COCKTAIL: 120 }, 8_000_000, 12_000_000, true],
+    ['LE_LODGE', 'CAMP', 'Khu lửa trại Cây Sao', null, { BANQUET: 80, COCKTAIL: 120, THEATRE: 100 }, 6_000_000, 10_000_000, true],
+    ['LE_JARDIN', 'GARD', 'Vườn villa Jardin', 300, { BANQUET: 60, COCKTAIL: 80 }, 8_000_000, 12_000_000, true],
+  ];
+  for (const [propertyId, code, name, areaM2, capacity, half, full, outdoor] of SPACES) {
+    await prisma.functionSpace.upsert({
+      where: { propertyId_code: { propertyId, code } },
+      update: {},
+      create: { propertyId, code, name, areaM2, capacity, halfDayRate: BigInt(half), fullDayRate: BigInt(full), outdoor },
+    });
+  }
   /* Hệ thống tài khoản TT99: tài khoản có tài khoản con thì không hạch toán trực tiếp. Không ghi đè tài khoản kế toán đã sửa tên. */
   const codes = new Set(CHART_TT99.map((a) => a.code));
   const KIND = { A: 'ASSET', L: 'LIABILITY', E: 'EQUITY', R: 'REVENUE', X: 'EXPENSE', Z: 'RESULT' } as const;

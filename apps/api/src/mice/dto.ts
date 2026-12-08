@@ -1,0 +1,114 @@
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEmail, IsEnum, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { BeoCategory, EventStatus, FunctionSetup } from '@lc/db';
+import { GuestInput } from '../reservations/dto';
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const VND = /^\d{1,12}$/;
+export const EVENT_KINDS = ['MEETING', 'CONFERENCE', 'WEDDING', 'GALA', 'INCENTIVE', 'TEAM_BUILDING', 'OTHER'] as const;
+
+export class CreateSpaceDto {
+  @Matches(/^[A-Z0-9-]{2,20}$/, { message: 'Mã không gian: chữ in hoa, số, gạch ngang' }) code: string;
+  @IsString() @MinLength(2) @MaxLength(100) name: string;
+  @IsOptional() @IsInt() @Min(1) areaM2?: number;
+  @IsObject() capacity: Partial<Record<FunctionSetup, number>>;
+  @IsOptional() @Matches(VND) halfDayRate?: string;
+  @IsOptional() @Matches(VND) fullDayRate?: string;
+  @IsOptional() @IsBoolean() outdoor?: boolean;
+}
+
+export class UpdateSpaceDto {
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(100) name?: string;
+  @IsOptional() @IsInt() @Min(1) areaM2?: number;
+  @IsOptional() @IsObject() capacity?: Partial<Record<FunctionSetup, number>>;
+  @IsOptional() @Matches(VND) halfDayRate?: string;
+  @IsOptional() @Matches(VND) fullDayRate?: string;
+  @IsOptional() @IsBoolean() outdoor?: boolean;
+  @IsOptional() @IsBoolean() isActive?: boolean;
+}
+
+export class CreateEventDto {
+  @IsString() @MinLength(2) @MaxLength(150) name: string;
+  @IsOptional() @IsIn(EVENT_KINDS) kind?: string;
+  @IsOptional() @IsUUID() agentId?: string;
+  @IsString() @MinLength(2) @MaxLength(100) contactName: string;
+  @IsOptional() @IsString() @MaxLength(30) contactPhone?: string;
+  @IsOptional() @IsEmail() contactEmail?: string;
+  @IsInt() @Min(1) @Max(5000) pax: number;
+  @Matches(DATE) startDate: string;
+  @Matches(DATE) endDate: string;
+  @IsOptional() @Matches(DATE) optionDate?: string;
+  @IsOptional() @Matches(DATE) blockCutoff?: string;
+  @IsOptional() @Matches(VND) depositRequired?: string;
+  @IsOptional() @IsString() @MaxLength(2000) note?: string;
+}
+
+export class UpdateEventDto {
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(150) name?: string;
+  @IsOptional() @IsIn(EVENT_KINDS) kind?: string;
+  @IsOptional() @IsUUID() agentId?: string;
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(100) contactName?: string;
+  @IsOptional() @IsString() @MaxLength(30) contactPhone?: string;
+  @IsOptional() @IsEmail() contactEmail?: string;
+  @IsOptional() @IsInt() @Min(1) @Max(5000) pax?: number;
+  @IsOptional() @Matches(DATE) startDate?: string;
+  @IsOptional() @Matches(DATE) endDate?: string;
+  @IsOptional() @Matches(DATE) optionDate?: string;
+  @IsOptional() @Matches(DATE) blockCutoff?: string;
+  @IsOptional() @Matches(VND) depositRequired?: string;
+  @IsOptional() @IsString() @MaxLength(2000) note?: string;
+}
+
+export class EventStatusDto {
+  @IsEnum(EventStatus) status: EventStatus;
+  @IsOptional() @IsString() @MinLength(5) @MaxLength(500) reason?: string;
+}
+
+export class SessionDto {
+  @IsUUID() spaceId: string;
+  @IsString() @MinLength(2) @MaxLength(120) title: string;
+  @Matches(DATE) date: string;
+  @Matches(TIME, { message: 'Giờ dạng HH:MM' }) start: string;
+  @Matches(TIME, { message: 'Giờ dạng HH:MM' }) end: string; // nhỏ hơn giờ bắt đầu = kết thúc sau nửa đêm
+  @IsEnum(FunctionSetup) setup: FunctionSetup;
+  @IsInt() @Min(1) @Max(5000) pax: number;
+  @IsOptional() @IsString() @MaxLength(2000) note?: string;
+}
+
+export class ItemDto {
+  @IsEnum(BeoCategory) category: BeoCategory;
+  @IsString() @MinLength(2) @MaxLength(200) description: string;
+  @IsInt() @Min(1) @Max(100000) quantity: number;
+  @Matches(VND, { message: 'Đơn giá là số nguyên VND' }) unitPrice: string;
+  @IsOptional() @IsString() @MaxLength(1000) note?: string;
+}
+
+export class BlockDto {
+  @IsUUID() roomTypeId: string;
+  @Matches(DATE) from: string; // đêm đầu
+  @Matches(DATE) to: string; // đêm cuối (gồm)
+  @IsInt() @Min(0) @Max(500) rooms: number; // 0 = bỏ khối các đêm này
+  @Matches(VND) rate: string;
+}
+
+export class EventBookingDto {
+  @ValidateNested() @Type(() => GuestInput) guest: GuestInput;
+  @Matches(DATE) checkIn: string;
+  @Matches(DATE) checkOut: string;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @IsUUID('4', { each: true }) roomIds: string[];
+  @IsOptional() @IsInt() @Min(1) @Max(10) adults?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(10) children?: number;
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
+}
+
+export class EventListQuery {
+  @IsOptional() @IsEnum(EventStatus) status?: EventStatus;
+  @IsOptional() @Matches(DATE) from?: string;
+  @IsOptional() @Matches(DATE) to?: string;
+}
+
+export class DiaryQuery {
+  @Matches(DATE) from: string;
+  @Matches(DATE) to: string; // gồm
+}

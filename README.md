@@ -281,6 +281,17 @@ Tab **Báo cáo tài chính** và **Thuế GTGT** trong `/accounting`.
   - `POST .../file` chốt và ghi bù trừ Nợ 33311 / Có 1331. `POST .../revoke` (ADMIN) huỷ chốt, đảo bút toán.
   - CSV để nhập HTKK / eTax.
 
+## Sự kiện, MICE và BEO
+
+Màn hình `/mice`: pipeline sự kiện, lịch không gian (function diary) 7 ngày, danh mục không gian. Chi tiết `/mice/:id`, bản in BEO `/mice/:id/beo` (`?prices=0` ẩn giá cho bản phát xuống bộ phận, `?v=` xem bản đã phát hành).
+
+- **Trạng thái**: Mới hỏi (INQUIRY, chưa giữ gì) → Giữ chỗ (TENTATIVE, có hạn giữ chỗ) → Đã chốt (DEFINITE, mở folio tổng) → Hoàn tất. Huỷ hoặc Không chốt được cần lý do, nhả không gian và khối phòng ngay.
+- **Không gian**: sức chứa theo kiểu bố trí (rạp hát, lớp học, bàn tròn, chữ U, bàn họp, tiệc đứng). Buổi đang giữ chỗ không chồng giờ trên cùng không gian: ràng buộc `EXCLUDE USING gist` trong CSDL, không chỉ kiểm ở ứng dụng.
+- **BEO**: dòng theo buổi, giá đã gồm phí phục vụ 5% và VAT. Bộ phận doanh thu: đồ ăn, đồ uống `BANQUET`, bia rượu `BANQUET_ALCOHOL` (VAT 10%), thuê không gian `FUNCTION_ROOM`, thiết bị `BANQUET_AV`, trang trí `BANQUET_OTHER`, đều thuộc USALI F&B. Phát hành BEO lưu ảnh chụp có số phiên bản; màn hình báo khi BEO thay đổi sau bản đã phát hành.
+- **Ghi doanh thu**: Night Audit tự ghi các dòng BEO của buổi có ngày ≤ ngày kinh doanh vào folio tổng (`EVT:<item>`, không ghi trùng). Thu ngân có thể ghi sớm khi tiệc kết thúc. Dòng đã ghi không sửa ở BEO, muốn giảm thì giảm trừ trên folio. Dòng giá 0 (tặng kèm) chỉ để vận hành.
+- **Khối phòng đoàn**: giữ theo hạng phòng và đêm với giá đoàn; khi sự kiện giữ chỗ hoặc đã chốt, khối trừ vào phòng bán online và phòng bán theo hợp đồng đại lý; qua hạn nhả khối thì phần chưa đặt tự nhả. Đặt phòng cho khách trong đoàn lấy giá khối, gắn `event_id`, kênh `GROUP`.
+- Không gian, sức chứa, giá thuê trong seed là dữ liệu mẫu.
+
 ## Quy tắc lập trình bắt buộc
 
 1. **Tiền tệ**: chỉ dùng `BigInt` (VNĐ nguyên) trong DB và mã. Cấm `Float`/`Double`. Chia tiền bằng `splitInclusive` / `allocate` trong `@lc/shared` (phần lẻ dồn vào Net).
@@ -306,7 +317,7 @@ Tab **Báo cáo tài chính** và **Thuế GTGT** trong `/accounting`.
 - [x] Sổ kế toán TT99 phần 1: sổ nhật ký chung, sổ cái, sổ quỹ, cân đối phát sinh, khoá sổ kết chuyển
 - [x] Công nợ theo đối tượng, city ledger, nhà cung cấp, hoá đơn đầu vào, tuổi nợ
 - [x] Báo cáo tài chính B01-DN/B02-DN theo TT99, tờ khai 01/GTGT, chốt và bù trừ thuế
-- [ ] MICE/BEO: sự kiện, hội nghị, phiếu BEO
+- [x] MICE/BEO: sự kiện, hội nghị, tiệc cưới, lịch không gian, khối phòng đoàn, phiếu BEO có phiên bản
 - [x] Khai báo lưu trú (file khách Việt Nam + NA17), quyền của khách và ẩn danh dữ liệu cá nhân
 - [ ] MCP server cho OpenClaw
 - [ ] Giai đoạn 2: QR Concierge trong phòng, Zalo ZNS

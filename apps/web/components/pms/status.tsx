@@ -33,6 +33,10 @@ const STATUS: Record<string, { label: string; variant: BadgeProps['variant'] }> 
   UNPAID: { label: 'Chưa thu', variant: 'warning' },
   OVERDUE: { label: 'Quá hạn', variant: 'destructive' },
   VIP: { label: 'VIP', variant: 'gold' },
+  INQUIRY: { label: 'Mới hỏi', variant: 'secondary' },
+  DEFINITE: { label: 'Đã chốt', variant: 'success' },
+  COMPLETED: { label: 'Hoàn tất', variant: 'info' },
+  LOST: { label: 'Không chốt được', variant: 'outline' },
 };
 export function StatusBadge({ status, label, className }: { status: string; label?: string; className?: string }) {
   const s = STATUS[status] ?? { label: status, variant: 'secondary' as const };

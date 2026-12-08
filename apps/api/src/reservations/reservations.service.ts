@@ -27,7 +27,7 @@ export class ReservationsService {
   /**
    * Tạo đặt phòng trong transaction SERIALIZABLE có sẵn. status TENTATIVE + holdExpiresAt dùng cho giữ phòng online.
    */
-  async createTx(tx: Tx, dto: CreateReservationDto, opts: { actor?: string; status?: ReservationStatus; holdExpiresAt?: Date; sales?: { agentId: string; contractId: string; agentRef?: string } } = {}) {
+  async createTx(tx: Tx, dto: CreateReservationDto, opts: { actor?: string; status?: ReservationStatus; holdExpiresAt?: Date; sales?: { agentId: string; contractId: string; agentRef?: string }; event?: { eventId: string; agentId?: string | null } } = {}) {
     const actor = opts.actor;
     nightsBetween(dto.checkIn, dto.checkOut); // kiểm tra ngày
     if (new Set(dto.rooms.map((r) => r.roomId)).size !== dto.rooms.length) throw new BadRequestException('Một phòng được chọn hai lần');
@@ -47,7 +47,8 @@ export class ReservationsService {
           guestId: guest.id,
           status: opts.status ?? ReservationStatus.CONFIRMED,
           holdExpiresAt: opts.holdExpiresAt,
-          agentId: opts.sales?.agentId,
+          agentId: opts.sales?.agentId ?? opts.event?.agentId ?? undefined,
+          eventId: opts.event?.eventId,
           contractId: opts.sales?.contractId,
           agentRef: opts.sales?.agentRef,
           channel: dto.channel ?? 'DIRECT',

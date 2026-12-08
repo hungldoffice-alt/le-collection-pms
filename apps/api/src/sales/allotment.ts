@@ -1,5 +1,6 @@
 import { Prisma } from '@lc/db';
 import { fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
+import { blockCells } from '../mice/blocks';
 
 type Db = { $queryRaw<T = unknown>(q: TemplateStringsArray | Prisma.Sql, ...v: unknown[]): Prisma.PrismaPromise<T> };
 
@@ -53,13 +54,19 @@ export async function allotmentCells(db: Db, propertyId: string, from: IsoDate, 
   }));
 }
 
-/** Số phòng đang giữ cho đối tác theo hạng phòng và đêm; kênh bán công khai phải chừa lại. Bỏ qua một hợp đồng khi chính nó đặt. */
-export async function protectedRooms(db: Db, propertyId: string, from: IsoDate, to: IsoDate, exceptContractId?: string) {
+/**
+ * Số phòng đang giữ theo hạng phòng và đêm: allotment của đối tác và khối phòng của sự kiện MICE.
+ * Kênh bán công khai phải chừa lại. Bỏ qua chính hợp đồng / sự kiện đang đặt.
+ */
+export async function protectedRooms(db: Db, propertyId: string, from: IsoDate, to: IsoDate, except: string | { contractId?: string; eventId?: string } = {}) {
+  const ex = typeof except === 'string' ? { contractId: except } : except;
   const out = new Map<string, number>(); // `${roomTypeId}|${night}`
-  for (const c of await allotmentCells(db, propertyId, from, to)) {
-    if (c.contractId === exceptContractId || c.outstanding === 0) continue;
-    const k = `${c.roomTypeId}|${c.night}`;
-    out.set(k, (out.get(k) ?? 0) + c.outstanding);
-  }
+  const add = (roomTypeId: string, night: string, n: number) => {
+    if (n === 0) return;
+    const k = `${roomTypeId}|${night}`;
+    out.set(k, (out.get(k) ?? 0) + n);
+  };
+  for (const c of await allotmentCells(db, propertyId, from, to)) if (c.contractId !== ex.contractId) add(c.roomTypeId, c.night, c.outstanding);
+  for (const b of await blockCells(db, propertyId, from, to)) if (b.eventId !== ex.eventId) add(b.roomTypeId, b.night, b.outstanding);
   return out;
 }
