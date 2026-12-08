@@ -83,6 +83,9 @@ export class AuthGuard implements CanActivate {
       case 'nightAudit':
         pid = uuid(p.id) && (await this.prisma.nightAudit.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
         break;
+      case 'einvoice':
+        pid = uuid(p.id) && (await this.prisma.eInvoice.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
+        break;
       case 'paymentRequest':
         pid = (await this.prisma.paymentRequest.findUnique({ where: { paymentRef: String(p.ref ?? '').toUpperCase() }, select: { propertyId: true } }))?.propertyId;
         break;

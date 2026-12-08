@@ -242,12 +242,14 @@ model Folio {
   reservationId String?      @map("reservation_id") @db.Uuid
   label         String       @default("Khách")
   status        FolioStatus  @default(OPEN)
+  closedAt      DateTime?    @map("closed_at") // mốc để tự xuất hoá đơn máy tính tiền
   createdAt     DateTime     @default(now()) @map("created_at")
   property      Property     @relation(fields: [propertyId], references: [id])
   reservation   Reservation? @relation(fields: [reservationId], references: [id])
   lines         FolioLine[]
   payments      Payment[]
   event         Event?
+  einvoices     EInvoice[]
 
   @@index([reservationId])
   @@map("folios")
@@ -315,6 +317,122 @@ model Payment {
 
   @@index([propertyId, businessDate])
   @@map("payments")
+}
+
+// ---------------------------------------------------------------- Hoá đơn điện tử khởi tạo từ máy tính tiền (NĐ 70/2025, NĐ 254/2026)
+
+/// Thông tin người bán (một pháp nhân cho cả chuỗi). Một dòng duy nhất id = "company".
+model CompanyProfile {
+  id        String   @id @default("company")
+  name      String
+  taxCode   String   @map("tax_code")
+  address   String
+  phone     String?
+  email     String?
+  bankInfo  String?  @map("bank_info")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  updatedBy String?  @map("updated_by")
+
+  @@map("company_profile")
+}
+
+/// Ký hiệu hoá đơn của từng cơ sở: mẫu số 1 (GTGT) + C + năm + M + 2 chữ tự đặt, ví dụ 1C26MGD.
+model EInvoiceSeries {
+  propertyId String   @id @map("property_id")
+  template   String   @default("1")
+  suffix     String // 2 chữ in hoa
+  provider   String   @default("DEMO") // DEMO hoặc tên nhà cung cấp hoá đơn
+  isActive   Boolean  @default(true) @map("is_active")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+  updatedBy  String?  @map("updated_by")
+
+  @@map("einvoice_series")
+}
+
+enum EInvoiceKind {
+  ORIGINAL
+  REPLACEMENT // thay thế hoá đơn sai
+  ADJUSTMENT // điều chỉnh tăng/giảm
+}
+
+enum EInvoiceStatus {
+  PENDING // chờ gửi nhà cung cấp/cơ quan thuế
+  ISSUED // đã có mã của cơ quan thuế
+  FAILED
+  REPLACED // đã bị hoá đơn khác thay thế
+}
+
+enum BuyerType {
+  CONSUMER // Bán cho người tiêu dùng (không lấy thông tin)
+  INDIVIDUAL // cá nhân cung cấp tên, số định danh hoặc hộ chiếu
+  BUSINESS // tổ chức, hộ kinh doanh có mã số thuế
+}
+
+model EInvoice {
+  id               String         @id @default(uuid()) @db.Uuid
+  propertyId       String         @map("property_id")
+  folioId          String?        @map("folio_id") @db.Uuid
+  kind             EInvoiceKind   @default(ORIGINAL)
+  status           EInvoiceStatus @default(PENDING)
+  relatedId        String?        @map("related_id") @db.Uuid // hoá đơn bị thay thế / được điều chỉnh
+  template         String
+  symbol           String
+  number           Int?
+  issuedAt         DateTime?      @map("issued_at")
+  taxAuthorityCode String?        @map("tax_authority_code")
+  lookupCode       String         @unique @map("lookup_code") // mã tra cứu cho khách (bản thể hiện)
+  lookupUrl        String?        @map("lookup_url")
+  provider         String
+  providerRef      String?        @map("provider_ref")
+  error            String?
+  attempts         Int            @default(0)
+  buyerType        BuyerType      @map("buyer_type")
+  buyerName        String?        @map("buyer_name")
+  buyerCompany     String?        @map("buyer_company")
+  buyerTaxCode     String?        @map("buyer_tax_code")
+  buyerAddress     String?        @map("buyer_address")
+  buyerIdNumber    String?        @map("buyer_id_number") // số định danh cá nhân
+  buyerPassport    String?        @map("buyer_passport")
+  buyerNationality String?        @map("buyer_nationality")
+  buyerBudgetCode  String?        @map("buyer_budget_code") // mã đơn vị có quan hệ với ngân sách
+  buyerEmail       String?        @map("buyer_email")
+  paymentMethod    String         @map("payment_method") // TM, CK, TM/CK, Công nợ
+  currency         String         @default("VND")
+  net              BigInt // cộng tiền chưa thuế (gồm phí phục vụ)
+  vat              BigInt
+  total            BigInt
+  excluded         BigInt         @default(0) // khoản trên folio không thuộc hoá đơn (bồi thường…)
+  note             String?
+  reason           String? // lý do thay thế/điều chỉnh
+  auto             Boolean        @default(false) // hệ thống tự xuất "Bán cho người tiêu dùng"
+  sentToBuyerAt    DateTime?      @map("sent_to_buyer_at")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  createdBy        String?        @map("created_by")
+  folio            Folio?         @relation(fields: [folioId], references: [id])
+  lines            EInvoiceLine[]
+
+  @@unique([template, symbol, number])
+  @@index([propertyId, createdAt])
+  @@index([folioId])
+  @@map("einvoices")
+}
+
+model EInvoiceLine {
+  id        String   @id @default(uuid()) @db.Uuid
+  invoiceId String   @map("invoice_id") @db.Uuid
+  lineNo    Int      @map("line_no")
+  name      String
+  unit      String
+  quantity  Int
+  unitPrice BigInt   @map("unit_price") // đơn giá chưa thuế
+  net       BigInt
+  vatBp     Int      @map("vat_bp")
+  vat       BigInt
+  amount    BigInt // net + vat
+  invoice   EInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@unique([invoiceId, lineNo])
+  @@map("einvoice_lines")
 }
 
 // ---------------------------------------------------------------- Night Audit, nhật ký

@@ -117,7 +117,7 @@ export class ReservationsService {
         if (bal !== 0n) throw new ConflictException(`Folio "${f.label}" còn số dư ${bal} VND`);
       }
       const freed = await tx.roomNight.deleteMany({ where: { reservationRoomId: { in: res.rooms.map((r) => r.id) }, night: { gte: prop.businessDate } } });
-      await tx.folio.updateMany({ where: { reservationId: id }, data: { status: FolioStatus.CLOSED } });
+      await tx.folio.updateMany({ where: { reservationId: id, status: FolioStatus.OPEN }, data: { status: FolioStatus.CLOSED, closedAt: new Date() } });
       await tx.room.updateMany({ where: { id: { in: res.rooms.map((r) => r.roomId) } }, data: { hkStatus: HousekeepingStatus.DIRTY } });
       const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CHECKED_OUT } });
       await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.check_out', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, freedNights: freed.count } });

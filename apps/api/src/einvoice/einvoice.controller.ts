@@ -1,0 +1,117 @@
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Res } from '@nestjs/common';
+import { Role } from '@lc/db';
+import type { Response } from 'express';
+import type { AuthUser } from '../auth/auth.types';
+import { Allow, CurrentUser, Public, R, Sensitive } from '../auth/decorators';
+import { AdjustDto, BuyerDto, CompanyDto, ListQuery, ReplaceDto, SeriesDto } from './dto';
+import { EInvoiceService } from './einvoice.service';
+
+const csv = (rows: unknown[][]) => '﻿' + rows.map((r) => r.map((v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n') + '\r\n';
+
+/** Hoá đơn điện tử khởi tạo từ máy tính tiền */
+@Controller()
+export class EInvoiceController {
+  constructor(private readonly e: EInvoiceService) {}
+
+  // ---- khách tra cứu (không đăng nhập)
+  @Public()
+  @Get('invoice-lookup/:code')
+  lookup(@Param('code') code: string) {
+    return this.e.publicView(code.toUpperCase());
+  }
+
+  // ---- người bán, ký hiệu
+  @Allow([...R.CASHIER], 'any')
+  @Get('company')
+  company() {
+    return this.e.company();
+  }
+
+  @Allow(R.ADMIN, 'any')
+  @Put('company')
+  saveCompany(@Body() dto: CompanyDto, @CurrentUser() u: AuthUser) {
+    return this.e.saveCompany(dto, u);
+  }
+
+  @Allow(R.FINANCE, 'any')
+  @Get('einvoice-series')
+  series() {
+    return this.e.series();
+  }
+
+  @Allow(R.FINANCE, 'param:propertyId')
+  @Put('properties/:propertyId/einvoice-series')
+  saveSeries(@Param('propertyId') propertyId: string, @Body() dto: SeriesDto, @CurrentUser() u: AuthUser) {
+    return this.e.saveSeries(propertyId, dto, u);
+  }
+
+  // ---- lập hoá đơn
+  @Allow(R.CASHIER, 'folio')
+  @Get('folios/:id/einvoice-preview')
+  preview(@Param('id', ParseUUIDPipe) id: string) {
+    return this.e.preview(id);
+  }
+
+  @Allow(R.CASHIER, 'folio')
+  @Post('folios/:id/einvoice')
+  issue(@Param('id', ParseUUIDPipe) id: string, @Body() dto: BuyerDto, @CurrentUser() u: AuthUser) {
+    return this.e.issue(id, dto, u);
+  }
+
+  @Allow(R.CASHIER, 'param:propertyId')
+  @Get('properties/:propertyId/einvoices/pending')
+  pending(@Param('propertyId') propertyId: string) {
+    return this.e.pending(propertyId);
+  }
+
+  @Allow([...R.CASHIER], 'param:propertyId')
+  @Get('properties/:propertyId/einvoices')
+  list(@Param('propertyId') propertyId: string, @Query() q: ListQuery) {
+    return this.e.list(propertyId, q.from, q.to, q.status);
+  }
+
+  @Allow(R.FINANCE, 'param:propertyId')
+  @Get('properties/:propertyId/einvoices.csv')
+  async csv(@Param('propertyId') propertyId: string, @Query() q: ListQuery, @Res() res: Response) {
+    const rows = await this.e.csvRows(propertyId, q.from, q.to);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="HOA_DON_BAN_RA_${propertyId}_${q.from}_${q.to}.csv"`);
+    res.send(csv(rows));
+  }
+
+  /** Quản lý chạy ngay tác vụ tự xuất và gửi (bình thường chạy mỗi 5 phút) */
+  @Allow([Role.MANAGER, Role.ACCOUNTANT], 'param:propertyId')
+  @Post('properties/:propertyId/einvoices/run')
+  @HttpCode(200)
+  run(@Param('propertyId') propertyId: string) {
+    return this.e.run(new Date(), propertyId);
+  }
+
+  @Sensitive()
+  @Allow(R.CASHIER, 'einvoice')
+  @Get('einvoices/:id')
+  get(@Param('id', ParseUUIDPipe) id: string) {
+    return this.e.get(id);
+  }
+
+  @Allow(R.CASHIER, 'einvoice')
+  @Post('einvoices/:id/retry')
+  @HttpCode(200)
+  retry(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
+    return this.e.retry(id, u);
+  }
+
+  /** Thay thế: lễ tân làm được (khách xin thêm thông tin công ty sau khi đã xuất cho người tiêu dùng) */
+  @Allow(R.CASHIER, 'einvoice')
+  @Post('einvoices/:id/replace')
+  replace(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ReplaceDto, @CurrentUser() u: AuthUser) {
+    return this.e.replace(id, dto, u);
+  }
+
+  /** Điều chỉnh số tiền: chỉ kế toán, quản lý */
+  @Allow(R.FINANCE, 'einvoice')
+  @Post('einvoices/:id/adjust')
+  adjust(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AdjustDto, @CurrentUser() u: AuthUser) {
+    return this.e.adjust(id, dto, u);
+  }
+}
