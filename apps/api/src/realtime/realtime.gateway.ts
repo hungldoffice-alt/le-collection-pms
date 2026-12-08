@@ -20,18 +20,18 @@ export class RealtimeGateway {
   ) {}
 
   /**
-   * Phòng "pay:<ref>" công khai (trang QR của khách). Phòng "folio:" và "property:" cần token đăng nhập
+   * Phòng "pay:<ref>" và "stay:<mã QR phòng>" công khai (trang QR của khách; mã đủ dài để không đoán được). Phòng "folio:" và "property:" cần token đăng nhập
    * (socket.io auth: { token }) và vai trò tại cơ sở đó.
    */
   @SubscribeMessage('subscribe')
   async subscribe(@ConnectedSocket() socket: Socket, @MessageBody() body: { rooms?: string[] }) {
-    const wanted = (body?.rooms ?? []).filter((r) => typeof r === 'string' && /^(folio|pay|property):[A-Za-z0-9_-]{1,64}$/.test(r)).slice(0, 10);
+    const wanted = (body?.rooms ?? []).filter((r) => typeof r === 'string' && /^(folio|pay|property|stay):[A-Za-z0-9_-]{1,64}$/.test(r)).slice(0, 10);
     let user: AuthUser | null | undefined;
     const joined: string[] = [];
     for (const room of wanted) {
       const [kind, id] = room.split(':');
-      if (kind !== 'pay') {
-        if (user === undefined) user = await this.auth.authenticate(socket.handshake.auth?.token ? `Bearer ${socket.handshake.auth.token}` : undefined).catch(() => null);
+      if (kind !== 'pay' && kind !== 'stay') {
+        if (user === undefined) user = await this.auth.authenticate(socket.handshake.auth?.token ? `Bearer ${socket.handshake.auth.token}` : undefined, true).catch(() => null);
         if (!user) continue;
         const pid = kind === 'property' ? id : (await this.prisma.folio.findUnique({ where: { id }, select: { propertyId: true } }).catch(() => null))?.propertyId;
         if (!pid || !can(user, kind === 'property' ? [Role.FRONT_OFFICE, Role.ACCOUNTANT, Role.MANAGER, Role.HOUSEKEEPING, Role.FNB, Role.SPA] : [Role.FRONT_OFFICE, Role.ACCOUNTANT, Role.MANAGER], pid)) continue;

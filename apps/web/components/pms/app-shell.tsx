@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ChevronDown, BedDouble, BookOpen, Briefcase, CalendarRange, Flower2, HandCoins, Home, LayoutGrid, MoonStar, Palette, PartyPopper, ShieldCheck, Sparkles, UtensilsCrossed, X } from 'lucide-react';
+import { ChevronDown, BedDouble, ConciergeBell, BookOpen, Briefcase, CalendarRange, Flower2, HandCoins, Home, LayoutGrid, MoonStar, Palette, PartyPopper, ShieldCheck, Sparkles, UtensilsCrossed, X } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
@@ -10,6 +10,7 @@ export const NAV = [
   { href: '/', label: 'Tổng quan', icon: Home },
   { href: '/tape-chart', label: 'Lịch phòng', icon: CalendarRange },
   { href: '/hk', label: 'Buồng phòng', icon: Sparkles },
+  { href: '/requests', label: 'Yêu cầu khách', icon: ConciergeBell },
   { href: '/fnb', label: 'Nhà hàng', icon: UtensilsCrossed },
   { href: '/spa', label: 'Spa', icon: Flower2 },
   { href: '/mice', label: 'Sự kiện', icon: PartyPopper },
@@ -36,7 +37,7 @@ export function PropertyStripe({ className }: { className?: string }) {
 }
 
 /** Desktop: 7 mục vận hành hằng ngày hiện thẳng, phần còn lại (kế toán, pháp lý, cấu hình) gom vào "Thêm". */
-const TOP_DIRECT = 7;
+const TOP_DIRECT = 8;
 export function TopNav() {
   const path = usePathname();
   const direct = NAV.slice(0, TOP_DIRECT);

@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Be_Vietnam_Pro, Lora } from 'next/font/google';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import Link from 'next/link';
 import { LogOut } from 'lucide-react';
 import { BottomNav, PropertyStripe, TopNav } from '@/components/pms/app-shell';
@@ -17,6 +17,14 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, view
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const user = cookies().get('lc_user')?.value;
+  // Trang khách quét QR trong phòng: không có giao diện PMS
+  if (headers().get('x-lc-guest') === '1') {
+    return (
+      <html lang="vi" className={`${sans.variable} ${display.variable}`}>
+        <body className="min-h-dvh">{children}</body>
+      </html>
+    );
+  }
   return (
     <html lang="vi" className={`${sans.variable} ${display.variable}`}>
       <body className="min-h-dvh">

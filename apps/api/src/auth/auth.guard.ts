@@ -39,12 +39,18 @@ export class AuthGuard implements CanActivate {
     throw new ForbiddenException(propertyId ? `Bạn không có quyền thao tác này tại ${propertyId}` : 'Bạn không có quyền thao tác này');
   }
 
-  async authenticate(header?: string): Promise<AuthUser> {
+  /**
+   * @param allowSocketTicket vé WebSocket (typ "ws", sống 2 phút) chỉ dùng được để mở kết nối realtime, không gọi được REST.
+   * Nhờ vậy trình duyệt không cần cầm token đăng nhập (cookie httpOnly) để nghe sự kiện.
+   */
+  async authenticate(header?: string, allowSocketTicket = false): Promise<AuthUser> {
     const m = header?.match(/^Bearer\s+(.+)$/i);
     if (!m) throw new UnauthorizedException('Chưa đăng nhập');
     let sub: string;
     try {
-      sub = (await this.jwt.verifyAsync<{ sub: string }>(m[1])).sub;
+      const p = await this.jwt.verifyAsync<{ sub: string; typ?: string }>(m[1]);
+      if (p.typ === 'ws' && !allowSocketTicket) throw new Error('vé WebSocket');
+      sub = p.sub;
     } catch {
       throw new UnauthorizedException('Phiên đăng nhập không hợp lệ hoặc đã hết hạn');
     }
@@ -79,6 +85,9 @@ export class AuthGuard implements CanActivate {
         break;
       case 'paymentRequest':
         pid = (await this.prisma.paymentRequest.findUnique({ where: { paymentRef: String(p.ref ?? '').toUpperCase() }, select: { propertyId: true } }))?.propertyId;
+        break;
+      case 'stayFeedback':
+        pid = uuid(p.id) && (await this.prisma.stayFeedback.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
         break;
       case 'room':
         pid = uuid(p.id) && (await this.prisma.room.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
