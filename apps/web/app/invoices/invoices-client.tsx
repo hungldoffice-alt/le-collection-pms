@@ -1,6 +1,6 @@
 'use client';
 import { useState, useTransition } from 'react';
-import { ExternalLink, FilePlus2, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { ExternalLink, FilePlus2, Mail, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -9,7 +9,7 @@ import { Input, MoneyInput, NativeSelect, Textarea } from '@/components/ui/input
 import { Field } from '@/components/ui/label';
 import { vnd } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { adjustInvoice, issueInvoice, previewFolio, replaceInvoice, retryInvoice, runNow, saveCompany, saveSeries } from './actions';
+import { adjustInvoice, emailInvoice, issueInvoice, previewFolio, replaceInvoice, retryInvoice, runNow, saveCompany, saveSeries } from './actions';
 import { BUYER_LABEL, KIND_LABEL, STATUS_LABEL, type Buyer, type BuyerType, type Company, type InvoiceRow, type Preview, type Series } from './types';
 
 const vnTime = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -28,7 +28,7 @@ export function RunNowButton({ propertyId }: { propertyId: string }) {
             const r = await runNow(propertyId);
             if (r.error) return setNote(r.error);
             const d = r.data!;
-            setNote(d.busy ? 'Đang có lượt xuất khác chạy, thử lại sau ít phút' : `Tự xuất ${d.created}, cấp mã ${d.issued}, lỗi ${d.failed}`);
+            setNote(d.busy ? 'Đang có lượt xuất khác chạy, thử lại sau ít phút' : `Tự xuất ${d.created}, cấp số ${d.issued}, lỗi ${d.failed}, gửi email ${d.emailed}`);
           })
         }
       >
@@ -254,8 +254,9 @@ export function InvoiceRowView({ r, canAct, isFinance }: { r: InvoiceRow; canAct
         </p>
         <p className="truncate text-xs text-muted-foreground">
           {vnTime(r.issuedAt ?? r.createdAt)}
-          {r.taxAuthorityCode && ` · ${r.taxAuthorityCode}`}
+          {r.taxAuthorityCode ? ` · ${r.taxAuthorityCode}` : r.provider === 'VNPT' && r.number ? ' · VNPT (mã CQT xem trên cổng VNPT)' : ''}
         </p>
+        {r.emailedAt ? <p className="text-xs text-muted-foreground">Đã gửi email {vnTime(r.emailedAt)}</p> : r.emailError ? <p className="text-xs text-destructive">Email: {r.emailError}</p> : null}
         {r.error && <p className="text-xs text-destructive">{r.error}</p>}
         {err && <p role="alert" className="text-xs text-destructive">{err}</p>}
       </div>
@@ -270,6 +271,7 @@ export function InvoiceRowView({ r, canAct, isFinance }: { r: InvoiceRow; canAct
         {canAct && r.status === 'FAILED' && (
           <Button size="sm" variant="outline" disabled={pending} onClick={() => start(async () => setErr((await retryInvoice(r.id)).error ?? null))}><RotateCcw /> Gửi lại</Button>
         )}
+        {canAct && r.status === 'ISSUED' && <EmailDialog r={r} />}
         {canAct && r.status === 'ISSUED' && r.kind !== 'ADJUSTMENT' && <ReplaceDialog r={r} />}
         {isFinance && r.status === 'ISSUED' && r.kind !== 'ADJUSTMENT' && <AdjustDialog r={r} />}
       </div>
@@ -304,22 +306,58 @@ export function CompanyForm({ company, editable }: { company: Company | null; ed
   );
 }
 
+function EmailDialog({ r }: { r: InvoiceRow }) {
+  const [open, setOpen] = useState(false);
+  const [to, setTo] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <Dialog open={open} onOpenChange={(v) => { setOpen(v); setErr(null); }}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="ghost"><Mail /> {r.emailedAt ? 'Gửi lại email' : 'Gửi email'}</Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Gửi hoá đơn qua email</DialogTitle>
+          <DialogDescription>Khách nhận liên kết xem, in hoá đơn{r.provider === 'VNPT' ? ' và bản PDF của VNPT' : ''}.</DialogDescription>
+        </DialogHeader>
+        <Field label={r.hasEmail ? 'Gửi tới email khác (để trống: email đã lưu)' : 'Email người nhận'} htmlFor={`em-${r.id}`}>
+          <Input id={`em-${r.id}`} type="email" inputMode="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="khach@example.com" />
+        </Field>
+        {err && <Alert variant="destructive">{err}</Alert>}
+        <DialogFooter>
+          <Button disabled={pending || (!r.hasEmail && !to.trim())} onClick={() => start(async () => { const x = await emailInvoice(r.id, to.trim() || undefined); if (x.error) setErr(x.error); else setOpen(false); })}>Gửi email</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function SeriesRow({ s, name }: { s: Series; name: string }) {
   const [suffix, setSuffix] = useState(s.suffix);
+  const [provider, setProvider] = useState(s.provider);
+  const [pattern, setPattern] = useState(s.providerPattern ?? '');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   const yy = String(new Date().getFullYear() % 100);
-  const save = (active: boolean) => start(async () => { const r = await saveSeries(s.propertyId, suffix, active); setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: 'Đã lưu' }); });
+  const save = (active: boolean) => start(async () => { const r = await saveSeries(s.propertyId, { suffix, isActive: active, provider, providerPattern: provider === 'VNPT' ? pattern : '' }); setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: 'Đã lưu' }); });
   return (
-    <li className="flex flex-wrap items-center gap-2 py-2">
-      <div className="min-w-0 flex-1">
+    <li className="flex flex-col gap-2 py-3">
+      <div className="min-w-0">
         <p className="font-medium">{name}</p>
-        <p className="text-xs text-muted-foreground">Ký hiệu năm nay: <span className="tabular-nums">{s.template}C{yy}M{suffix}</span> · {s.provider === 'DEMO' ? 'chế độ thử nghiệm' : s.provider}</p>
+        <p className="text-xs text-muted-foreground">Ký hiệu năm nay: <span className="tabular-nums">{s.template}C{yy}M{suffix}</span> · {s.provider === 'DEMO' ? 'chế độ thử nghiệm' : `phát hành qua ${s.provider}${s.providerPattern ? `, mẫu số ${s.providerPattern}` : ''}`}</p>
         {msg && <p role="status" className={cn('text-xs', msg.ok ? 'text-success' : 'text-destructive')}>{msg.text}</p>}
       </div>
+      <div className="flex flex-wrap items-center gap-2">
+      <NativeSelect aria-label={`Nhà cung cấp hoá đơn của ${name}`} className="w-36" value={provider} onChange={(e) => setProvider(e.target.value)}>
+        <option value="DEMO">Thử nghiệm</option>
+        <option value="VNPT" disabled={!s.vnptConfigured && s.provider !== 'VNPT'}>VNPT{!s.vnptConfigured && s.provider !== 'VNPT' ? ' (chưa cấu hình)' : ''}</option>
+      </NativeSelect>
+      {provider === 'VNPT' && <Input aria-label={`Mẫu số trên VNPT của ${name}`} className="w-24" value={pattern} onChange={(e) => setPattern(e.target.value)} placeholder="1/001" />}
       <Input aria-label={`Hai chữ cuối ký hiệu của ${name}`} className="w-16 text-center uppercase" maxLength={2} value={suffix} onChange={(e) => setSuffix(e.target.value.toUpperCase())} />
       <Button size="sm" variant="outline" disabled={pending || !/^[A-Z]{2}$/.test(suffix)} onClick={() => save(s.isActive)}>Lưu</Button>
       <Button size="sm" variant={s.isActive ? 'ghost' : 'default'} disabled={pending} onClick={() => save(!s.isActive)}>{s.isActive ? 'Tắt' : 'Bật'}</Button>
+      </div>
     </li>
   );
 }
@@ -328,7 +366,8 @@ export function SeriesForm({ series, names }: { series: Series[]; names: Record<
   return (
     <section className="space-y-2 rounded-xl border bg-card p-4">
       <h2 className="font-display text-lg font-semibold">Ký hiệu hoá đơn</h2>
-      <p className="text-sm text-muted-foreground">Mẫu số 1 (hoá đơn GTGT), C là có mã của cơ quan thuế, 2 số năm, M là máy tính tiền, 2 chữ cuối do công ty đặt cho từng cơ sở. Đăng ký ký hiệu với cơ quan thuế trước khi dùng.</p>
+      <p className="text-sm text-muted-foreground">Mẫu số 1 (hoá đơn GTGT), C là có mã của cơ quan thuế, 2 số năm, M là máy tính tiền, 2 chữ cuối do công ty đặt cho từng cơ sở. Đăng ký ký hiệu với cơ quan thuế trước khi dùng. Chọn VNPT khi ký hiệu đã khai báo trên hệ thống VNPT; mẫu số nhập đúng như VNPT cấp.</p>
+      {!series.some((s) => s.vnptConfigured) && <p className="text-sm text-muted-foreground">Kết nối VNPT chưa bật: quản trị nhập tài khoản VNPT vào cấu hình máy chủ (VNPT_URL, VNPT_ACCOUNT, VNPT_ACPASS, VNPT_USERNAME, VNPT_PASSWORD).</p>}
       <ul className="divide-y">{series.map((s) => <SeriesRow key={s.propertyId} s={s} name={names[s.propertyId] ?? s.propertyId} />)}</ul>
     </section>
   );

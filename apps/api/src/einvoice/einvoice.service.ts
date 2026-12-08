@@ -4,9 +4,12 @@ import { randomBytes } from 'crypto';
 import { can, type AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
+import { EmailProvider } from '../messaging/providers';
 import { RedisService } from '../redis/redis.service';
 import { buildLines, paymentLabel, symbolFor, vatNote, type InvLine } from './build';
 import type { AdjustDto, BuyerDto, CompanyDto, ReplaceDto, SeriesDto } from './dto';
+import { VnptClient, vnptConfig, VnptTransportError, type VnptInvoice, type VnptResult } from './providers/vnpt';
+import { vndWords } from './words';
 
 const TZ_MS = 7 * 3_600_000;
 const vnDay = (d: string, add = 0) => new Date(Date.parse(`${d}T00:00:00Z`) - TZ_MS + add * 86_400_000);
@@ -17,13 +20,16 @@ const webUrl = () => (process.env.PUBLIC_WEB_URL ?? 'http://localhost:3000').rep
  * (trả phòng, thanh toán spa, nhà hàng). Khách không lấy thông tin thì hệ thống tự lập "Bán cho người tiêu dùng" sau
  * EINVOICE_AUTO_DELAY_MIN phút. Hoá đơn đã có mã không sửa, không huỷ: sai thì lập hoá đơn thay thế hoặc điều chỉnh.
  *
- * Nhà cung cấp: hiện có DEMO (cấp số và mã thử nghiệm trong PMS). Nhà cung cấp thật (VNPT, Viettel, MISA, BKAV…)
- * thêm bằng một lớp cài issue() và khai báo trong PROVIDERS.
+ * Nhà cung cấp theo từng cơ sở: DEMO (cấp số và mã thử nghiệm trong PMS) hoặc VNPT (providers/vnpt.ts, cấu hình VNPT_* trong .env).
+ * Hoá đơn có email người mua được gửi cho khách sau khi có số (kèm PDF của VNPT nếu lấy được).
  */
 @Injectable()
 export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('EInvoice');
   private timer?: NodeJS.Timeout;
+  private readonly mailer = new EmailProvider();
+  /** Số lần gửi VNPT tối đa khi lỗi mạng trước khi chuyển "Lỗi" để nhân viên xem */
+  private static readonly MAX_ATTEMPTS = 5;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -60,15 +66,20 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  series() {
-    return this.prisma.eInvoiceSeries.findMany({ orderBy: { propertyId: 'asc' } });
+  async series() {
+    const rows = await this.prisma.eInvoiceSeries.findMany({ orderBy: { propertyId: 'asc' } });
+    const vnptConfigured = !!vnptConfig();
+    return rows.map((r) => ({ ...r, vnptConfigured }));
   }
 
   async saveSeries(propertyId: string, dto: SeriesDto, user: AuthUser) {
     if (!(await this.prisma.property.findUnique({ where: { id: propertyId } }))) throw new NotFoundException('Không có cơ sở');
     return this.prisma.$transaction(async (tx) => {
       const before = await tx.eInvoiceSeries.findUnique({ where: { propertyId } });
-      const data = { suffix: dto.suffix, provider: dto.provider ?? before?.provider ?? 'DEMO', isActive: dto.isActive ?? before?.isActive ?? true, updatedBy: user.username };
+      const provider = dto.provider ?? before?.provider ?? 'DEMO';
+      if (provider === 'VNPT' && before?.provider !== 'VNPT' && !vnptConfig()) throw new BadRequestException('Chưa cấu hình kết nối VNPT (VNPT_URL, VNPT_ACCOUNT, VNPT_ACPASS, VNPT_USERNAME, VNPT_PASSWORD trong .env của API)');
+      const providerPattern = dto.providerPattern !== undefined ? dto.providerPattern.trim() || null : (before?.providerPattern ?? null);
+      const data = { suffix: dto.suffix, provider, providerPattern, isActive: dto.isActive ?? before?.isActive ?? true, updatedBy: user.username };
       const out = await tx.eInvoiceSeries.upsert({ where: { propertyId }, create: { propertyId, ...data }, update: data });
       await this.audit.log(tx, { actor: user.username, propertyId, action: 'einvoice_series.update', entity: 'einvoice_series', entityId: propertyId, before, after: out });
       return out;
@@ -102,7 +113,8 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
   private suggestBuyer(f: Awaited<ReturnType<EInvoiceService['folioSource']>>): BuyerDto {
     const agent = f.payments.find((p) => p.method === 'CITY_LEDGER' && p.agent?.taxCode)?.agent;
     if (agent) return { buyerType: BuyerType.BUSINESS, buyerCompany: agent.name, buyerTaxCode: agent.taxCode!, buyerAddress: agent.address ?? undefined, buyerEmail: agent.email ?? undefined };
-    return { buyerType: BuyerType.CONSUMER };
+    // Khách không lấy thông tin vẫn nhận bản hoá đơn qua email đã để lại khi đặt phòng
+    return { buyerType: BuyerType.CONSUMER, buyerEmail: f.reservation?.guest.email ?? undefined };
   }
 
   private buyerData(dto: BuyerDto) {
@@ -170,6 +182,7 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
       throw e;
     }
     await this.dispatch(inv.id);
+    await this.emailIfDue(inv.id);
     return this.get(inv.id);
   }
 
@@ -190,6 +203,7 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
       return out;
     });
     await this.dispatch(inv.id);
+    await this.emailIfDue(inv.id);
     return this.get(inv.id);
   }
 
@@ -216,6 +230,7 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
       return out;
     });
     await this.dispatch(inv.id);
+    await this.emailIfDue(inv.id);
     return this.get(inv.id);
   }
 
@@ -225,42 +240,205 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
     if (o.status !== S.FAILED) throw new ConflictException('Chỉ gửi lại hoá đơn lỗi');
     const s = await this.prisma.eInvoiceSeries.findUnique({ where: { propertyId: o.propertyId } });
     await this.prisma.$transaction(async (tx) => {
-      await tx.eInvoice.update({ where: { id }, data: { status: S.PENDING, error: null, attempts: 0, provider: s?.provider ?? o.provider } });
+      // Đã gửi VNPT ít nhất một lần thì giữ VNPT: lần gửi lại sẽ hỏi VNPT trước để không phát hành trùng
+      const provider = o.providerRef?.startsWith('vnpt:') ? o.provider : (s?.provider ?? o.provider);
+      await tx.eInvoice.update({ where: { id }, data: { status: S.PENDING, error: null, attempts: 0, provider } });
       await this.audit.log(tx, { actor: user.username, propertyId: o.propertyId, action: 'einvoice.retry', entity: 'einvoice', entityId: id });
     });
     await this.dispatch(id);
+    await this.emailIfDue(id);
     return this.get(id);
   }
 
   // ------------------------------------------------------------ gửi nhà cung cấp, cấp số, mã
 
-  /** Cấp số và mã. DEMO: số liên tục theo ký hiệu (khoá theo ký hiệu để không trùng, không nhảy số). */
+  /** Gửi hoá đơn đang chờ cho nhà cung cấp để cấp số (DEMO cấp ngay trong PMS, VNPT qua web service) */
   async dispatch(id: string) {
-    const inv = await this.prisma.eInvoice.findUnique({ where: { id }, include: { lines: true } });
+    const inv = await this.prisma.eInvoice.findUnique({ where: { id }, include: { lines: { orderBy: { lineNo: 'asc' } } } });
     if (!inv || inv.status !== S.PENDING) return inv?.status;
-    if (inv.provider !== 'DEMO') {
-      await this.prisma.eInvoice.update({ where: { id }, data: { status: S.FAILED, attempts: { increment: 1 }, error: `Chưa kết nối nhà cung cấp hoá đơn ${inv.provider}` } });
-      return S.FAILED;
-    }
+    if (inv.provider === 'DEMO') return this.dispatchDemo(inv);
+    if (inv.provider === 'VNPT') return this.dispatchVnpt(inv);
+    await this.prisma.eInvoice.update({ where: { id }, data: { status: S.FAILED, attempts: { increment: 1 }, error: `Chưa kết nối nhà cung cấp hoá đơn ${inv.provider}` } });
+    return S.FAILED;
+  }
+
+  /** DEMO: số liên tục theo ký hiệu (khoá theo ký hiệu để không trùng, không nhảy số) */
+  private async dispatchDemo(inv: { id: string; template: string; symbol: string }) {
+    const id = inv.id;
     await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'einvoice:' + inv.template + inv.symbol}))`;
       const fresh = await tx.eInvoice.findUniqueOrThrow({ where: { id } });
       if (fresh.status !== S.PENDING) return;
       const last = await tx.eInvoice.aggregate({ where: { template: inv.template, symbol: inv.symbol }, _max: { number: true } });
       const number = (last._max.number ?? 0) + 1;
-      const issuedAt = new Date();
       const code = `DEMO-M${inv.template}-${inv.symbol.slice(1, 3)}-${inv.symbol.slice(4)}${randomBytes(2).toString('hex').toUpperCase()}-${String(number).padStart(11, '0')}`;
-      await tx.eInvoice.update({ where: { id }, data: { status: S.ISSUED, number, issuedAt, taxAuthorityCode: code, providerRef: `demo:${inv.symbol}:${number}`, lookupUrl: `${webUrl()}/invoice/${inv.lookupCode}`, attempts: { increment: 1 }, error: null } });
-      if (inv.kind === K.REPLACEMENT && inv.relatedId) await tx.eInvoice.update({ where: { id: inv.relatedId }, data: { status: S.REPLACED } });
-      await this.audit.log(tx, { propertyId: inv.propertyId, action: 'einvoice.issued', entity: 'einvoice', entityId: id, after: { symbol: inv.symbol, number, taxAuthorityCode: code } });
+      await this.markIssued(tx, fresh, { number, taxAuthorityCode: code, providerRef: `demo:${inv.symbol}:${number}` });
     });
     return S.ISSUED;
+  }
+
+  private async markIssued(tx: Tx, inv: { id: string; propertyId: string; kind: K; relatedId: string | null; symbol: string; lookupCode: string }, r: { number: number; taxAuthorityCode: string | null; providerRef: string }) {
+    await tx.eInvoice.update({ where: { id: inv.id }, data: { status: S.ISSUED, number: r.number, issuedAt: new Date(), taxAuthorityCode: r.taxAuthorityCode, providerRef: r.providerRef, lookupUrl: `${webUrl()}/invoice/${inv.lookupCode}`, attempts: { increment: 1 }, error: null } });
+    if (inv.kind === K.REPLACEMENT && inv.relatedId) await tx.eInvoice.update({ where: { id: inv.relatedId }, data: { status: S.REPLACED } });
+    await this.audit.log(tx, { propertyId: inv.propertyId, action: 'einvoice.issued', entity: 'einvoice', entityId: inv.id, after: { symbol: inv.symbol, number: r.number, taxAuthorityCode: r.taxAuthorityCode, providerRef: r.providerRef } });
+  }
+
+  /**
+   * VNPT: mã tra cứu (lookupCode) làm fkey. Trước mỗi lần gửi lại hỏi VNPT xem fkey đã được phát hành chưa (lần trước có thể
+   * mất kết nối sau khi VNPT đã cấp số), nên không phát hành trùng. Lỗi mạng: giữ "Chờ", thử lại ở lượt sau, quá 5 lần thì "Lỗi".
+   * Lỗi dữ liệu, tài khoản, hết số: "Lỗi" ngay, nhân viên sửa cấu hình rồi bấm "Gửi lại".
+   */
+  private async dispatchVnpt(inv: NonNullable<Awaited<ReturnType<EInvoiceService['loadForSend']>>>) {
+    const id = inv.id;
+    const cfg = vnptConfig();
+    if (!cfg) return this.failSend(id, 'Chưa cấu hình kết nối VNPT (VNPT_URL, VNPT_ACCOUNT, VNPT_ACPASS, VNPT_USERNAME, VNPT_PASSWORD)', true);
+    const unlock = await this.redis.tryLock(`einvoice:${id}`, 120_000);
+    if (!unlock) return S.PENDING;
+    try {
+      const s = await this.prisma.eInvoiceSeries.findUnique({ where: { propertyId: inv.propertyId } });
+      const pattern = s?.providerPattern || inv.template;
+      const client = new VnptClient(cfg);
+      const sentBefore = inv.providerRef?.startsWith('vnpt:') ?? false;
+      const ref = `vnpt:${pattern};${inv.symbol};${inv.lookupCode}`;
+      if (!sentBefore) await this.prisma.eInvoice.update({ where: { id }, data: { providerRef: ref } });
+      let res: VnptResult | null = null;
+      try {
+        if (sentBefore) {
+          const found = await client.findNumber(inv.lookupCode, new Date(inv.createdAt.getTime() - 86_400_000), new Date(Date.now() + 86_400_000));
+          if (found) res = { ok: true, pattern, serial: inv.symbol, number: found.number, raw: 'found' };
+        }
+        if (!res) {
+          const body = await this.vnptBody(inv);
+          if (inv.kind === K.ORIGINAL) res = await client.publish(body, pattern, inv.symbol);
+          else {
+            const orig = await this.prisma.eInvoice.findUniqueOrThrow({ where: { id: inv.relatedId! }, select: { lookupCode: true, provider: true } });
+            if (orig.provider !== 'VNPT') return this.failSend(id, 'Hoá đơn gốc không lập trên VNPT (chế độ thử nghiệm), không thay thế hoặc điều chỉnh qua VNPT được', true);
+            res = await client.change(inv.kind, body, orig.lookupCode);
+          }
+        }
+      } catch (e) {
+        if (!(e instanceof VnptTransportError)) throw e;
+        return this.failSend(id, e.message, inv.attempts + 1 >= EInvoiceService.MAX_ATTEMPTS);
+      }
+      if (!res.ok) return this.failSend(id, res.error, res.permanent || inv.attempts + 1 >= EInvoiceService.MAX_ATTEMPTS);
+      if (res.serial && res.serial !== inv.symbol) this.log.warn(`VNPT trả ký hiệu ${res.serial} khác ${inv.symbol} (hoá đơn ${id})`);
+      const number = res.number;
+      try {
+        await this.prisma.$transaction(async (tx) => {
+          const fresh = await tx.eInvoice.findUniqueOrThrow({ where: { id } });
+          if (fresh.status !== S.PENDING) return;
+          await this.markIssued(tx, fresh, { number, taxAuthorityCode: null, providerRef: ref });
+        });
+      } catch (e) {
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')
+          return this.failSend(id, `VNPT đã cấp số ${number} nhưng ký hiệu ${inv.symbol} trong PMS đã có hoá đơn số này (thường do hoá đơn chế độ thử nghiệm cùng ký hiệu). Cần kế toán đối chiếu với VNPT.`, true);
+        throw e;
+      }
+      return S.ISSUED;
+    } finally {
+      await unlock();
+    }
+  }
+
+  private loadForSend(id: string) {
+    return this.prisma.eInvoice.findUnique({ where: { id }, include: { lines: { orderBy: { lineNo: 'asc' } } } });
+  }
+
+  private async failSend(id: string, error: string, final: boolean) {
+    await this.prisma.eInvoice.update({ where: { id }, data: { status: final ? S.FAILED : S.PENDING, attempts: { increment: 1 }, error } });
+    if (final) this.log.warn(`Hoá đơn ${id}: ${error}`);
+    return final ? S.FAILED : S.PENDING;
+  }
+
+  /** Dữ liệu gửi VNPT. Điều chỉnh giảm: gửi số dương kèm loại "giảm" như cách VNPT quy định */
+  private async vnptBody(inv: NonNullable<Awaited<ReturnType<EInvoiceService['loadForSend']>>>): Promise<VnptInvoice> {
+    const decrease = inv.kind === K.ADJUSTMENT && inv.total < 0n;
+    const sign = (v: bigint) => (decrease ? -v : v);
+    return {
+      fkey: inv.lookupCode,
+      issuedAt: new Date(),
+      buyerType: inv.buyerType,
+      buyerName: inv.buyerName,
+      buyerCompany: inv.buyerCompany,
+      buyerTaxCode: inv.buyerTaxCode,
+      buyerAddress: inv.buyerAddress,
+      buyerIdNumber: inv.buyerIdNumber,
+      buyerPassport: inv.buyerPassport,
+      buyerBudgetCode: inv.buyerBudgetCode,
+      buyerEmail: inv.buyerEmail,
+      paymentMethod: inv.paymentMethod,
+      currency: inv.currency,
+      net: sign(inv.net),
+      vat: sign(inv.vat),
+      total: sign(inv.total),
+      amountInWords: vndWords(String(sign(inv.total))),
+      note: [inv.note, inv.reason].filter(Boolean).join('. ') || null,
+      adjustType: inv.kind === K.ADJUSTMENT ? (decrease ? 3 : 2) : undefined,
+      lines: inv.lines.map((l) => ({ name: l.name, unit: l.unit, quantity: l.quantity, unitPrice: sign(l.unitPrice), net: sign(l.net), vatBp: l.vatBp, vat: sign(l.vat), amount: sign(l.amount) })),
+    };
+  }
+
+  // ------------------------------------------------------------ gửi hoá đơn cho khách qua email
+
+  /** Gửi tự động sau khi có số, nếu có email người mua và đã cấu hình SMTP */
+  private async emailIfDue(id: string) {
+    if (!this.mailer.configured()) return;
+    const inv = await this.prisma.eInvoice.findUnique({ where: { id } });
+    if (inv && inv.status === S.ISSUED && inv.buyerEmail && !inv.sentToBuyerAt && inv.emailAttempts < 3) await this.deliver(inv, inv.buyerEmail);
+  }
+
+  /** Nhân viên gửi (lại) hoá đơn qua email; nhập email khác thì lưu làm email người mua */
+  async sendEmail(id: string, to: string | undefined, user: AuthUser) {
+    const inv = await this.prisma.eInvoice.findUnique({ where: { id } });
+    if (!inv) throw new NotFoundException('Không có hoá đơn');
+    if (inv.status !== S.ISSUED) throw new ConflictException('Chỉ gửi hoá đơn đã có số, chưa bị thay thế');
+    const email = to?.trim() || inv.buyerEmail;
+    if (!email) throw new BadRequestException('Nhập email người nhận');
+    if (!this.mailer.configured()) throw new ConflictException('Chưa cấu hình máy chủ gửi email (SMTP_URL)');
+    if (email !== inv.buyerEmail) await this.prisma.eInvoice.update({ where: { id }, data: { buyerEmail: email } });
+    const r = await this.deliver(inv, email);
+    await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: user.username, propertyId: inv.propertyId, action: 'einvoice.email', entity: 'einvoice', entityId: id, after: { ok: r.ok, error: r.ok ? undefined : r.error } }));
+    if (!r.ok) throw new ConflictException(`Gửi email không được: ${r.error}`);
+    return this.get(id);
+  }
+
+  private async deliver(inv: { id: string; provider: string; lookupCode: string; lookupUrl: string | null; template: string; symbol: string; number: number | null; issuedAt: Date | null; total: bigint; kind: K; propertyId: string }, to: string) {
+    const [seller, prop] = await Promise.all([this.company(), this.prisma.property.findUnique({ where: { id: inv.propertyId }, select: { name: true } })]);
+    const day = inv.issuedAt ? new Date(inv.issuedAt.getTime() + TZ_MS).toISOString().slice(0, 10).split('-').reverse().join('/') : '';
+    const money = `${inv.total.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')} đ`;
+    const kind = inv.kind === K.REPLACEMENT ? 'hoá đơn thay thế' : inv.kind === K.ADJUSTMENT ? 'hoá đơn điều chỉnh' : 'hoá đơn điện tử';
+    const url = inv.lookupUrl ?? `${webUrl()}/invoice/${inv.lookupCode}`;
+    const portal = inv.provider === 'VNPT' ? process.env.VNPT_PORTAL_URL : undefined;
+    const subject = `Hoá đơn ${inv.template}${inv.symbol}-${inv.number} | E-invoice from ${prop?.name ?? seller?.name ?? 'Le Collection'}`;
+    const text = [
+      'Kính gửi Quý khách,',
+      '',
+      `${seller?.name ?? 'Le Collection'} gửi Quý khách ${kind}:`,
+      `- Mẫu số, ký hiệu: ${inv.template}${inv.symbol}`,
+      `- Số: ${inv.number}`,
+      `- Ngày: ${day}`,
+      `- Tổng thanh toán: ${money}`,
+      '',
+      `Xem và in hoá đơn: ${url}`,
+      ...(portal ? [`Tra cứu trên cổng VNPT: ${portal} (mã tra cứu: ${inv.lookupCode})`] : []),
+      '',
+      'Dear guest, thank you for staying with us. Your Vietnamese e-invoice is available at the link above.',
+      '',
+      'Trân trọng / Best regards,',
+      prop?.name ?? seller?.name ?? 'Le Collection',
+    ].join('\n');
+    let pdf: Buffer | null = null;
+    const cfg = inv.provider === 'VNPT' ? vnptConfig() : null;
+    if (cfg) pdf = await new VnptClient(cfg).pdf(inv.lookupCode).catch(() => null);
+    const r = await this.mailer.send(to, subject, text, pdf ? [{ filename: `hoa-don-${inv.symbol}-${inv.number}.pdf`, content: pdf }] : undefined);
+    await this.prisma.eInvoice.update({ where: { id: inv.id }, data: r.ok ? { sentToBuyerAt: new Date(), emailError: null, emailAttempts: { increment: 1 } } : { emailError: r.error ?? 'Lỗi gửi email', emailAttempts: { increment: 1 } } });
+    return r;
   }
 
   /** Tác vụ nền: tự lập hoá đơn "Bán cho người tiêu dùng" cho folio đã đóng quá hạn chờ, rồi gửi các hoá đơn đang chờ */
   async run(now = new Date(), propertyId?: string) {
     const unlock = await this.redis.tryLock('einvoice', 120_000);
-    if (!unlock) return { created: 0, issued: 0, failed: 0, busy: true };
+    if (!unlock) return { created: 0, issued: 0, failed: 0, emailed: 0, busy: true };
     try {
       let created = 0;
       if (await this.company()) {
@@ -296,7 +474,12 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
         if (st === S.ISSUED) issued++;
         else if (st === S.FAILED) failed++;
       }
-      return { created, issued, failed };
+      let emailed = 0;
+      if (this.mailer.configured()) {
+        const due = await this.prisma.eInvoice.findMany({ where: { status: S.ISSUED, buyerEmail: { not: null }, sentToBuyerAt: null, emailAttempts: { lt: 3 }, issuedAt: { gte: new Date(now.getTime() - 7 * 86_400_000) }, ...(propertyId ? { propertyId } : {}) }, take: 100 });
+        for (const inv of due) if ((await this.deliver(inv, inv.buyerEmail!)).ok) emailed++;
+      }
+      return { created, issued, failed, emailed };
     } finally {
       await unlock();
     }
@@ -346,6 +529,7 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
       items: rows.map((r) => ({
         id: r.id, kind: r.kind, status: r.status, symbol: r.symbol, template: r.template, number: r.number, issuedAt: r.issuedAt, createdAt: r.createdAt, taxAuthorityCode: r.taxAuthorityCode,
         buyerType: r.buyerType, buyer: r.buyerCompany ?? r.buyerName ?? 'Người tiêu dùng', buyerTaxCode: r.buyerTaxCode, net: r.net, vat: r.vat, total: r.total, error: r.error, auto: r.auto, folioId: r.folioId, relatedId: r.relatedId, lookupUrl: r.lookupUrl,
+        provider: r.provider, hasEmail: !!r.buyerEmail, emailedAt: r.sentToBuyerAt, emailError: r.emailError,
       })),
     };
   }
@@ -381,6 +565,7 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
       seller, store: inv.folio?.property ?? null,
       invoice: {
         kind: inv.kind, status: inv.status, template: inv.template, symbol: inv.symbol, number: inv.number, issuedAt: inv.issuedAt, taxAuthorityCode: inv.taxAuthorityCode, demo: inv.provider === 'DEMO',
+        provider: inv.provider, providerPortal: inv.provider === 'VNPT' ? (process.env.VNPT_PORTAL_URL ?? null) : null, lookupCode: inv.provider === 'VNPT' ? inv.lookupCode : null,
         buyerType: inv.buyerType, buyerName: inv.buyerName, buyerCompany: inv.buyerCompany, buyerTaxCode: inv.buyerTaxCode, buyerAddress: inv.buyerAddress, buyerBudgetCode: inv.buyerBudgetCode,
         buyerIdNumber: inv.buyerIdNumber ? `********${inv.buyerIdNumber.slice(-4)}` : null, buyerPassport: inv.buyerPassport ? `****${inv.buyerPassport.slice(-3)}` : null, buyerNationality: inv.buyerNationality,
         paymentMethod: inv.paymentMethod, currency: inv.currency, net: inv.net, vat: inv.vat, total: inv.total, note: inv.note, reason: inv.reason,

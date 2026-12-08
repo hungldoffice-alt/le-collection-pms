@@ -3,7 +3,7 @@ import { Role } from '@lc/db';
 import type { Response } from 'express';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Public, R, Sensitive } from '../auth/decorators';
-import { AdjustDto, BuyerDto, CompanyDto, ListQuery, ReplaceDto, SeriesDto } from './dto';
+import { AdjustDto, BuyerDto, CompanyDto, EmailDto, ListQuery, ReplaceDto, SeriesDto } from './dto';
 import { EInvoiceService } from './einvoice.service';
 
 const csv = (rows: unknown[][]) => '﻿' + rows.map((r) => r.map((v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n') + '\r\n';
@@ -99,6 +99,14 @@ export class EInvoiceController {
   @HttpCode(200)
   retry(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
     return this.e.retry(id, u);
+  }
+
+  /** Gửi (lại) hoá đơn cho khách qua email */
+  @Allow(R.CASHIER, 'einvoice')
+  @Post('einvoices/:id/email')
+  @HttpCode(200)
+  email(@Param('id', ParseUUIDPipe) id: string, @Body() dto: EmailDto, @CurrentUser() u: AuthUser) {
+    return this.e.sendEmail(id, dto.to, u);
   }
 
   /** Thay thế: lễ tân làm được (khách xin thêm thông tin công ty sau khi đã xuất cho người tiêu dùng) */

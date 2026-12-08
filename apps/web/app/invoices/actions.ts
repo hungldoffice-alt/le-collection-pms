@@ -27,6 +27,7 @@ export const issueInvoice = async (folioId: string, buyer: Buyer) => run(() => p
 export const replaceInvoice = async (id: string, buyer: Buyer & { reason: string }) => run(() => post(`/einvoices/${id}/replace`, buyer));
 export const adjustInvoice = async (id: string, body: { reason: string; lines: { name: string; quantity: number; unitPrice: string; vatBp: number }[] }) => run(() => post(`/einvoices/${id}/adjust`, body));
 export const retryInvoice = async (id: string) => run(() => post(`/einvoices/${id}/retry`));
-export const runNow = async (propertyId: string) => run(() => api<{ created: number; issued: number; failed: number; busy?: boolean }>(`/properties/${propertyId}/einvoices/run`, { method: 'POST' }));
+export const emailInvoice = async (id: string, to?: string) => run(() => post(`/einvoices/${id}/email`, to ? { to } : {}));
+export const runNow = async (propertyId: string) => run(() => api<{ created: number; issued: number; failed: number; emailed: number; busy?: boolean }>(`/properties/${propertyId}/einvoices/run`, { method: 'POST' }));
 export const saveCompany = async (c: Omit<Company, 'phone' | 'email' | 'bankInfo'> & { phone?: string; email?: string; bankInfo?: string }) => run(() => api('/company', { method: 'PUT', body: JSON.stringify(c) }));
-export const saveSeries = async (propertyId: string, suffix: string, isActive: boolean) => run(() => api(`/properties/${propertyId}/einvoice-series`, { method: 'PUT', body: JSON.stringify({ suffix, isActive }) }));
+export const saveSeries = async (propertyId: string, body: { suffix: string; isActive: boolean; provider: string; providerPattern: string }) => run(() => api(`/properties/${propertyId}/einvoice-series`, { method: 'PUT', body: JSON.stringify(body) }));

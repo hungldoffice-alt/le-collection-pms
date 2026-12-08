@@ -324,8 +324,19 @@ Màn hình `/invoices` (NĐ 70/2025; NĐ 254/2026 và TT 91/2026 từ 01/7/2026)
 - Ký hiệu `1C26M` + 2 chữ của cơ sở (mặc định BT, GD, LD, JD, HM; sửa ở tab Cài đặt). Số liên tục theo ký hiệu.
 - Hoá đơn đã có mã không sửa, không xoá (trigger CSDL). Sai người mua thì lập hoá đơn thay thế; sai tiền thì kế toán lập hoá đơn điều chỉnh.
 - Bản thể hiện cho khách: `/invoice/<mã tra cứu>` có QR, số tiền bằng chữ, in được. Kế toán tải bảng kê hoá đơn bán ra (CSV) để đối chiếu 01/GTGT.
-- Nhà cung cấp hoá đơn: hiện chạy chế độ thử nghiệm `DEMO` (mã cơ quan thuế giả, ghi rõ "không có giá trị pháp lý").
-  Kết nối nhà cung cấp thật (VNPT, Viettel, MISA, BKAV…) là bước tiếp theo khi công ty chọn nhà cung cấp.
+- Nhà cung cấp chọn theo từng cơ sở ở tab Cài đặt: `DEMO` (thử nghiệm, mã cơ quan thuế giả, ghi rõ "không có giá trị pháp lý") hoặc `VNPT`.
+- **VNPT Invoice**: nhập vào `.env` của API các thông tin VNPT cấp khi ký hợp đồng: `VNPT_URL` (địa chỉ web service,
+  vd `https://<mst>-tt78admin.vnpt-invoice.com.vn`), `VNPT_ACCOUNT`, `VNPT_ACPASS` (tài khoản quản trị), `VNPT_USERNAME`, `VNPT_PASSWORD`
+  (tài khoản gọi dịch vụ), `VNPT_PORTAL_URL` (trang tra cứu cho khách). Sau đó chọn VNPT cho cơ sở và nhập mẫu số đúng như VNPT cấp.
+  - Phát hành bằng `ImportAndPublishInvMTT` (đặt `VNPT_MTT=0` để dùng `ImportAndPublishInv`), thay thế `replaceInv`, điều chỉnh `adjustInv`;
+    mã tra cứu của PMS dùng làm `fkey`. Số hoá đơn do VNPT cấp; mã của cơ quan thuế khách xem trên cổng VNPT.
+  - Mất kết nối giữa chừng: lượt sau PMS hỏi VNPT theo `fkey` trước khi gửi lại, nên không phát hành trùng. Lỗi mạng thử lại tối đa 5 lần;
+    lỗi tài khoản, sai mẫu số/ký hiệu, hết số hoá đơn thì báo "Lỗi" kèm lý do để nhân viên sửa rồi bấm "Gửi lại".
+  - Tên thẻ XML theo tài liệu tích hợp VNPT công khai, nằm gọn trong `apps/api/src/einvoice/providers/vnpt.ts`.
+    **Trước khi bật thật**: đối chiếu với bộ tài liệu VNPT gửi kèm hợp đồng và phát hành thử vài hoá đơn trên tài khoản thử nghiệm của VNPT.
+- **Gửi hoá đơn cho khách qua email** (dùng `SMTP_URL` chung với tin nhắn khách): hoá đơn có email người mua được gửi ngay khi có số,
+  kèm liên kết xem/in và bản PDF của VNPT. Khách không lấy thông tin vẫn nhận qua email đã để lại khi đặt phòng.
+  Lỗi thì thử lại ở lượt sau (tối đa 3 lần, trong 7 ngày); nhân viên có nút "Gửi email" để gửi lại hoặc gửi tới địa chỉ khác.
 
 ## Tin nhắn khách: Zalo ZNS, WhatsApp, email
 
@@ -380,5 +391,5 @@ Hướng dẫn cài đặt: [apps/mcp/README.md](apps/mcp/README.md).
 - [x] MCP server cho OpenClaw (chỉ đọc, vai trò VIEWER)
 - [x] QR concierge trong phòng (yêu cầu, đánh giá giữa kỳ lưu trú)
 - [x] Tin nhắn khách: Zalo ZNS, WhatsApp, email trước khi đến và sau khi đi, kèm khảo sát
-- [ ] Hoá đơn điện tử khởi tạo từ máy tính tiền (NĐ 70/2025)
-- [ ] Chuyển tiền phòng đoàn MICE vào folio tổng của sự kiện
+- [x] Hoá đơn điện tử khởi tạo từ máy tính tiền (NĐ 70/2025), kết nối VNPT Invoice, gửi hoá đơn qua email
+- [x] Chuyển tiền phòng đoàn MICE vào folio tổng của sự kiện

@@ -1,4 +1,5 @@
 const D = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
+// Bản sao ở apps/api/src/einvoice/words.ts (gửi VNPT); sửa thì sửa cả hai.
 
 function triple(n: number, full: boolean): string {
   const h = Math.floor(n / 100);
