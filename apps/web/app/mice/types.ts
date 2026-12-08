@@ -1,5 +1,12 @@
 export type EventStatus = 'INQUIRY' | 'TENTATIVE' | 'DEFINITE' | 'COMPLETED' | 'CANCELLED' | 'LOST';
 export type Setup = 'THEATRE' | 'CLASSROOM' | 'BANQUET' | 'U_SHAPE' | 'BOARDROOM' | 'COCKTAIL';
+export type BillingRoute = 'GUEST' | 'ROOM' | 'ALL';
+export const BILLING_LABEL: Record<BillingRoute, string> = { GUEST: 'Khách tự trả', ROOM: 'Tiền phòng vào folio tổng', ALL: 'Mọi khoản vào folio tổng' };
+export const BILLING_HINT: Record<BillingRoute, string> = {
+  GUEST: 'Mỗi phòng tự thanh toán khi trả phòng.',
+  ROOM: 'Tiền phòng, giường phụ, nhận sớm, trả muộn ghi vào folio tổng; nhà hàng, spa, minibar khách tự trả.',
+  ALL: 'Mọi khoản kể cả nhà hàng, spa ghi vào phòng đều vào folio tổng; khách trả phòng không phải thanh toán.',
+};
 export type BeoCategory = 'FOOD' | 'BEVERAGE' | 'ALCOHOL' | 'ROOM_RENTAL' | 'AV' | 'DECOR' | 'OTHER';
 
 export interface FunctionSpace { id: string; code: string; name: string; areaM2: number | null; capacity: Partial<Record<Setup, number>>; halfDayRate: string; fullDayRate: string; outdoor: boolean; isActive: boolean }
@@ -16,7 +23,8 @@ export interface EventDetail extends Omit<EventRow, 'sessionCount' | 'roomNights
   agent: { id: string; code: string; name: string } | null;
   sessions: EventSession[]; blocks: BlockCell[];
   beos: { version: number; issuedAt: string; issuedBy: string }[]; changedSinceIssue: boolean | null;
-  reservations: { id: string; code: string; status: string; checkIn: string; checkOut: string; guest: { fullName: string }; rooms: { room: { number: string } }[] }[];
+  roomBilling: BillingRoute;
+  reservations: { id: string; code: string; status: string; checkIn: string; checkOut: string; billingRoute: BillingRoute; guest: { fullName: string }; rooms: { room: { number: string } }[] }[];
   folio: { id: string; status: string; charged: string; paid: string; balance: string } | null;
   estimate: { byCategory: Partial<Record<BeoCategory, string>>; beo: string; rooms: string; total: string };
   nextStatuses: EventStatus[];

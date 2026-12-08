@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEmail, IsEnum, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
-import { BeoCategory, EventStatus, FunctionSetup } from '@lc/db';
+import { BeoCategory, BillingRoute, EventStatus, FunctionSetup } from '@lc/db';
 import { GuestInput } from '../reservations/dto';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -111,4 +111,14 @@ export class EventListQuery {
 export class DiaryQuery {
   @Matches(DATE) from: string;
   @Matches(DATE) to: string; // gồm
+}
+
+export class EventBillingDto {
+  @IsIn(Object.values(BillingRoute)) roomBilling: BillingRoute;
+  /** Áp dụng cho các phòng của đoàn đã đặt (chưa trả phòng) */
+  @IsOptional() @IsBoolean() applyToExisting?: boolean;
+}
+
+export class ReservationBillingDto {
+  @IsIn(Object.values(BillingRoute)) billingRoute: BillingRoute;
 }

@@ -1,4 +1,5 @@
 import { addDays, fromDbDate } from '@lc/shared';
+import { routeFolioTx } from '../src/folio/routing';
 import { client, login, makeApp, room, window } from './helpers';
 
 /** MICE / BEO: không gian, pipeline sự kiện, chống trùng giờ, khối phòng đoàn, folio tổng, phát hành BEO, Night Audit ghi doanh thu. */
@@ -132,9 +133,37 @@ describe('MICE và BEO', () => {
     await sales.post(`/api/event-sessions/${s}/items`).send({ category: 'ALCOHOL', description: 'Bia Heineken', quantity: 48, unitPrice: '55000' }).expect(201);
     const def = (await sales.post(`/api/events/${e}/status`).send({ status: 'DEFINITE' }).expect(201)).body;
 
+    // Phòng đoàn: A chuyển tiền phòng vào folio tổng, B khách tự trả
+    const mk = async (num: string, name: string) => {
+      const r = await ctx.http().post('/api/reservations').send({ propertyId: J, guest: { fullName: name }, checkIn: bd, checkOut: addDays(bd, 1), rooms: [{ roomId: (await room(ctx.prisma, J, num)).id, ratePerNight: '2000000' }] }).expect(201);
+      return { id: r.body.id as string, folioId: r.body.folios[0].id as string };
+    };
+    const A = await mk('V1-R1', 'Trưởng đoàn Hoa');
+    const B = await mk('V1-R3', 'Khách đoàn Bình');
+    await sales.put(`/api/reservations/${A.id}/billing`).send({ billingRoute: 'ROOM' }).expect(409); // chưa thuộc sự kiện
+    await expect(ctx.prisma.reservation.update({ where: { id: A.id }, data: { billingRoute: 'ALL' } })).rejects.toThrow(); // CHECK trong CSDL
+    await ctx.prisma.reservation.updateMany({ where: { id: { in: [A.id, B.id] } }, data: { eventId: e, status: 'CHECKED_IN' } });
+    const bill = await sales.put(`/api/events/${e}/billing`).send({ roomBilling: 'ROOM', applyToExisting: true }).expect(200);
+    expect(bill.body).toMatchObject({ roomBilling: 'ROOM', reservationsChanged: 2 });
+    await sales.put(`/api/reservations/${B.id}/billing`).send({ billingRoute: 'GUEST' }).expect(200);
+    await fnb.put(`/api/reservations/${B.id}/billing`).send({ billingRoute: 'ALL' }).expect(403);
+    const ev2 = (await sales.get(`/api/events/${e}`).expect(200)).body;
+    expect(ev2.roomBilling).toBe('ROOM');
+    expect(Object.fromEntries(ev2.reservations.map((r: { id: string; billingRoute: string }) => [r.id, r.billingRoute]))).toEqual({ [A.id]: 'ROOM', [B.id]: 'GUEST' });
+    // ROOM: chỉ tiền phòng đi folio tổng; ALL: cả spa
+    const route = (id: string, dept: string, f: string) => ctx.prisma.$transaction((tx) => routeFolioTx(tx, id, dept, f));
+    expect(await route(A.id, 'SPA', A.folioId)).toMatchObject({ folioId: A.folioId, routed: false });
+    expect(await route(A.id, 'LATE_CHECKOUT', A.folioId)).toMatchObject({ folioId: def.folioId, routed: true, prefix: 'P.V1-R1 Trưởng đoàn Hoa: ' });
+
     const na = await ctx.http().post(`/api/properties/${J}/night-audit`).send({ markNoShows: true }).expect(201);
     expect(na.body.summary).toMatchObject({ eventChargesPosted: 2, eventRevenue: String(26_000_000 + 2_640_000) });
-    const lines = await ctx.prisma.folioLine.findMany({ where: { folioId: def.folioId }, orderBy: { department: 'asc' } });
+    const roomLines = await ctx.prisma.folioLine.findMany({ where: { department: 'ROOM', folioId: { in: [A.folioId, B.folioId, def.folioId] } } });
+    expect(roomLines.map((l) => [l.folioId, l.gross])).toEqual(expect.arrayContaining([[def.folioId, 2_000_000n], [B.folioId, 2_000_000n]]));
+    expect(roomLines.find((l) => l.folioId === def.folioId)!.description).toMatch(/^Trưởng đoàn Hoa: Tiền phòng V1-R1/);
+    expect(roomLines.some((l) => l.folioId === A.folioId)).toBe(false);
+    await ctx.prisma.reservation.updateMany({ where: { id: { in: [A.id, B.id] } }, data: { billingRoute: 'ALL' } });
+    expect(await route(B.id, 'SPA', B.folioId)).toMatchObject({ folioId: def.folioId, routed: true });
+    const lines = await ctx.prisma.folioLine.findMany({ where: { folioId: def.folioId, department: { not: 'ROOM' } }, orderBy: { department: 'asc' } });
     expect(lines.map((l) => [l.department, l.usaliDept, l.vatBp, l.gross])).toEqual([
       ['BANQUET', 'FB', prop.defaultVatBp, 26_000_000n],
       ['BANQUET_ALCOHOL', 'FB', 1000, 2_640_000n],

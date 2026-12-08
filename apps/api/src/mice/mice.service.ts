@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { EventStatus, FolioStatus, FunctionSetup, Prisma } from '@lc/db';
+import { EventStatus, FolioStatus, FunctionSetup, Prisma, ReservationStatus } from '@lc/db';
 import { addDays, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
@@ -10,7 +10,7 @@ import { InventoryService } from '../reservations/inventory.service';
 import { ReservationsService } from '../reservations/reservations.service';
 import { protectedRooms } from '../sales/allotment';
 import { blockCells } from './blocks';
-import { BlockDto, CreateEventDto, CreateSpaceDto, EventBookingDto, EventStatusDto, ItemDto, SessionDto, UpdateEventDto, UpdateSpaceDto } from './dto';
+import { BlockDto, CreateEventDto, CreateSpaceDto, EventBillingDto, EventBookingDto, ReservationBillingDto, EventStatusDto, ItemDto, SessionDto, UpdateEventDto, UpdateSpaceDto } from './dto';
 import { BEO_DEPARTMENT, postEventChargesTx } from './posting';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD', LE_HARMONY: 'HMN' };
@@ -456,11 +456,43 @@ export class MiceService {
       this.reservations.createTx(
         tx,
         { propertyId: e.propertyId, guest: dto.guest, checkIn: dto.checkIn, checkOut: dto.checkOut, rooms: rooms.map((r) => ({ roomId: r.id, ratePerNight: String(rate.get(r.roomTypeId)) })), channel: 'GROUP', adults: dto.adults, children: dto.children, note: dto.note ?? `Đoàn ${e.code}` },
-        { actor: u.username, event: { eventId, agentId: e.agentId } },
+        { actor: u.username, event: { eventId, agentId: e.agentId, billingRoute: e.roomBilling } },
       ),
     );
     const after = await blockCells(this.prisma, e.propertyId, dto.checkIn, dto.checkOut, eventId);
     return { ...res, block: { overNights: [...new Set(after.filter((x) => x.picked > x.rooms).map((x) => x.night))] } };
+  }
+
+  // ------------------------------------------------------------ chuyển phát sinh phòng đoàn vào folio tổng
+
+  /**
+   * Quy tắc thanh toán của phòng đoàn: GUEST khách tự trả, ROOM tiền phòng vào folio tổng, ALL mọi khoản (kể cả nhà hàng,
+   * spa ghi vào phòng) vào folio tổng. Áp dụng cho khoản ghi từ nay; khoản đã ghi giữ nguyên ở folio cũ.
+   */
+  async setBilling(eventId: string, dto: EventBillingDto, u: AuthUser) {
+    return this.prisma.$transaction(async (tx) => {
+      const e = await this.load(eventId, tx);
+      this.editable(e);
+      await tx.event.update({ where: { id: eventId }, data: { roomBilling: dto.roomBilling } });
+      const changed = dto.applyToExisting
+        ? (await tx.reservation.updateMany({ where: { eventId, status: { in: [ReservationStatus.TENTATIVE, ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN] } }, data: { billingRoute: dto.roomBilling } })).count
+        : 0;
+      await this.audit.log(tx, { actor: u.username, propertyId: e.propertyId, action: 'mice.billing', entity: 'event', entityId: eventId, before: { roomBilling: e.roomBilling }, after: { roomBilling: dto.roomBilling, reservationsChanged: changed } });
+      return { roomBilling: dto.roomBilling, reservationsChanged: changed };
+    });
+  }
+
+  /** Đổi riêng một phòng của đoàn (ví dụ trưởng đoàn, VIP được công ty trả mọi khoản) */
+  async setReservationBilling(reservationId: string, dto: ReservationBillingDto, u: AuthUser) {
+    return this.prisma.$transaction(async (tx) => {
+      const r = await tx.reservation.findUnique({ where: { id: reservationId }, select: { id: true, code: true, propertyId: true, status: true, eventId: true, billingRoute: true } });
+      if (!r) throw new NotFoundException('Không có đặt phòng');
+      if (!r.eventId) throw new ConflictException('Đặt phòng không thuộc đoàn, sự kiện nào');
+      if (r.status === ReservationStatus.CHECKED_OUT || r.status === ReservationStatus.CANCELLED || r.status === ReservationStatus.NO_SHOW) throw new ConflictException('Đặt phòng đã kết thúc');
+      const out = await tx.reservation.update({ where: { id: reservationId }, data: { billingRoute: dto.billingRoute }, select: { id: true, code: true, billingRoute: true } });
+      await this.audit.log(tx, { actor: u.username, propertyId: r.propertyId, action: 'reservation.billing', entity: 'reservation', entityId: reservationId, before: { billingRoute: r.billingRoute }, after: { billingRoute: dto.billingRoute } });
+      return out;
+    });
   }
 
   // ------------------------------------------------------------ ghi folio, BEO
@@ -545,7 +577,7 @@ export class MiceService {
         agent: { select: { id: true, code: true, name: true } },
         sessions: { include: { space: { select: { id: true, code: true, name: true } }, items: { orderBy: [{ category: 'asc' }, { description: 'asc' }] } }, orderBy: { startsAt: 'asc' } },
         beos: { select: { version: true, issuedAt: true, issuedBy: true, snapshot: true }, orderBy: { version: 'desc' } },
-        reservations: { select: { id: true, code: true, status: true, checkIn: true, checkOut: true, guest: { select: { fullName: true } }, rooms: { select: { room: { select: { number: true } } } } }, orderBy: { checkIn: 'asc' } },
+        reservations: { select: { id: true, code: true, status: true, checkIn: true, checkOut: true, billingRoute: true, guest: { select: { fullName: true } }, rooms: { select: { room: { select: { number: true } } } } }, orderBy: { checkIn: 'asc' } },
         folio: { select: { id: true, status: true, lines: { select: { gross: true } }, payments: { select: { amount: true } } } },
       },
     });

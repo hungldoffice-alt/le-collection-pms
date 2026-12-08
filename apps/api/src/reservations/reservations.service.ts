@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { FolioStatus, HousekeepingStatus, ReservationStatus } from '@lc/db';
+import { FolioStatus, HousekeepingStatus, ReservationStatus, BillingRoute } from '@lc/db';
 import { nightsBetween, toDbDate, fromDbDate } from '@lc/shared';
 import { randomBytes } from 'crypto';
 import { AuditService } from '../common/audit.service';
@@ -27,7 +27,7 @@ export class ReservationsService {
   /**
    * Tạo đặt phòng trong transaction SERIALIZABLE có sẵn. status TENTATIVE + holdExpiresAt dùng cho giữ phòng online.
    */
-  async createTx(tx: Tx, dto: CreateReservationDto, opts: { actor?: string; status?: ReservationStatus; holdExpiresAt?: Date; sales?: { agentId: string; contractId: string; agentRef?: string }; event?: { eventId: string; agentId?: string | null } } = {}) {
+  async createTx(tx: Tx, dto: CreateReservationDto, opts: { actor?: string; status?: ReservationStatus; holdExpiresAt?: Date; sales?: { agentId: string; contractId: string; agentRef?: string }; event?: { eventId: string; agentId?: string | null; billingRoute?: BillingRoute } } = {}) {
     const actor = opts.actor;
     nightsBetween(dto.checkIn, dto.checkOut); // kiểm tra ngày
     if (new Set(dto.rooms.map((r) => r.roomId)).size !== dto.rooms.length) throw new BadRequestException('Một phòng được chọn hai lần');
@@ -49,6 +49,7 @@ export class ReservationsService {
           holdExpiresAt: opts.holdExpiresAt,
           agentId: opts.sales?.agentId ?? opts.event?.agentId ?? undefined,
           eventId: opts.event?.eventId,
+          billingRoute: opts.event?.billingRoute,
           contractId: opts.sales?.contractId,
           agentRef: opts.sales?.agentRef,
           channel: dto.channel ?? 'DIRECT',

@@ -11,8 +11,8 @@ import { Field } from '@/components/ui/label';
 import { money } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { freeRooms } from '../../sales/actions';
-import { addItem, addSession, bookFromBlock, cancelSession, deleteItem, issueBeo, postCharges, setBlock, setEventStatus } from '../actions';
-import { type BeoCategory, type EventStatus, type FunctionSpace, type Setup, CATEGORY_LABEL, SETUP_LABEL, STATUS_ACTION } from '../types';
+import { addItem, addSession, bookFromBlock, cancelSession, deleteItem, issueBeo, postCharges, setBlock, setEventBilling, setEventStatus, setReservationBilling } from '../actions';
+import { type BeoCategory, type BillingRoute, type EventStatus, type FunctionSpace, type Setup, BILLING_HINT, BILLING_LABEL, CATEGORY_LABEL, SETUP_LABEL, STATUS_ACTION } from '../types';
 
 type R = { error?: string };
 /** Chạy một thao tác máy chủ, hiện lỗi tại chỗ, làm mới trang khi xong */
@@ -255,5 +255,55 @@ export function BookFromBlock({ eventId, propertyId, checkIn, types }: { eventId
         </Button>
       </CardContent>
     </Card>
+  );
+}
+
+const ROUTES: BillingRoute[] = ['GUEST', 'ROOM', 'ALL'];
+
+/** Quy tắc thanh toán của phòng đoàn: chọn cho cả đoàn, có thể áp dụng lại cho phòng đã đặt */
+export function BillingForm({ eventId, current, reservations, hasFolio }: { eventId: string; current: BillingRoute; reservations: number; hasFolio: boolean }) {
+  const [route, setRoute] = useState<BillingRoute>(current);
+  const [apply, setApply] = useState(true);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <Card>
+      <CardHeader><CardTitle>Ai trả tiền phòng đoàn</CardTitle></CardHeader>
+      <CardContent className="space-y-3">
+        <div role="radiogroup" aria-label="Quy tắc thanh toán phòng đoàn" className="grid gap-2 sm:grid-cols-3">
+          {ROUTES.map((r) => (
+            <button key={r} type="button" role="radio" aria-checked={route === r} onClick={() => setRoute(r)} className={cn('min-h-11 rounded-lg border p-3 text-left text-sm', route === r ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'bg-card hover:bg-muted')}>
+              <span className="block font-medium">{BILLING_LABEL[r]}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{BILLING_HINT[r]}</span>
+            </button>
+          ))}
+        </div>
+        {reservations > 0 && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4 accent-primary" checked={apply} onChange={(e) => setApply(e.target.checked)} />
+            Áp dụng cho {reservations} phòng đã đặt (khoản đã ghi giữ nguyên ở folio cũ)
+          </label>
+        )}
+        {!hasFolio && route !== 'GUEST' && <p className="text-xs text-muted-foreground">Folio tổng mở khi chốt sự kiện; trước đó khoản phát sinh vẫn ghi vào folio của khách.</p>}
+        <div className="flex items-center gap-3">
+          <Button disabled={pending || (route === current && !apply)} onClick={() => start(async () => { const r = await setEventBilling(eventId, route, apply); setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: `Đã lưu${r.data?.reservationsChanged ? `, đổi ${r.data.reservationsChanged} phòng` : ''}` }); })}>Lưu quy tắc</Button>
+          {msg && <span role="status" className={cn('text-sm', msg.ok ? 'text-success' : 'text-destructive')}>{msg.text}</span>}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Đổi riêng một phòng (trưởng đoàn, VIP) */
+export function ReservationBillingSelect({ id, value, disabled }: { id: string; value: BillingRoute; disabled?: boolean }) {
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <span className="flex flex-col items-end">
+      <NativeSelect aria-label="Ai trả cho phòng này" className="h-9 w-auto text-xs" value={value} disabled={disabled || pending} onChange={(e) => start(async () => setErr((await setReservationBilling(id, e.target.value)).error ?? null))}>
+        {ROUTES.map((r) => <option key={r} value={r}>{BILLING_LABEL[r]}</option>)}
+      </NativeSelect>
+      {err && <span role="alert" className="text-xs text-destructive">{err}</span>}
+    </span>
   );
 }

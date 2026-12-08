@@ -27,3 +27,5 @@ export const setBlock = (id: string, body: Record<string, unknown>) => run(() =>
 export const bookFromBlock = (id: string, body: Record<string, unknown>) => run(() => send<{ code: string; block: { overNights: string[] } }>(`/events/${id}/reservations`, 'POST', body));
 export const postCharges = (id: string) => run(() => send<{ lines: number; gross: string }>(`/events/${id}/post`, 'POST'));
 export const issueBeo = (id: string) => run(() => send<{ version: number }>(`/events/${id}/beo`, 'POST'));
+export const setEventBilling = (id: string, roomBilling: string, applyToExisting: boolean) => run(() => send<{ reservationsChanged: number }>(`/events/${id}/billing`, 'PUT', { roomBilling, applyToExisting }));
+export const setReservationBilling = (id: string, billingRoute: string) => run(() => send(`/reservations/${id}/billing`, 'PUT', { billingRoute }));
