@@ -4,6 +4,7 @@ import type { AuthUser } from './auth.types';
 
 export const IS_PUBLIC = 'lc:public';
 export const ALLOW = 'lc:allow';
+export const SENSITIVE = 'lc:sensitive';
 
 /**
  * Cách xác định cơ sở của yêu cầu để kiểm quyền:
@@ -17,6 +18,11 @@ export type Scope = 'param:propertyId' | 'body:propertyId' | 'folio' | 'reservat
 
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 export const Allow = (roles: Role[], scope: Scope) => SetMetadata(ALLOW, { roles, scope });
+/**
+ * Route đọc dữ liệu nhạy cảm (giấy tờ tuỳ thân, lương, xuất dữ liệu cá nhân): vai trò VIEWER không được dùng,
+ * dù là GET. VIEWER mặc định đọc được mọi route GET có @Allow tại cơ sở của mình.
+ */
+export const Sensitive = () => SetMetadata(SENSITIVE, true);
 
 /** Người dùng đã đăng nhập; dùng username làm actor trong audit_logs. */
 export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionContext): AuthUser | undefined => ctx.switchToHttp().getRequest().user);

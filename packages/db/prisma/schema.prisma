@@ -444,6 +444,7 @@ enum Role {
   SPA // lễ tân spa, kỹ thuật viên
   FNB // phục vụ, thu ngân nhà hàng, bar
   SALES // kinh doanh: đại lý, hợp đồng, allotment, sự kiện MICE
+  VIEWER // chỉ xem (GET) mọi báo cáo của cơ sở, trừ dữ liệu nhạy cảm; dùng cho trợ lý AI OpenClaw qua MCP, ban giám đốc
 }
 
 model User {

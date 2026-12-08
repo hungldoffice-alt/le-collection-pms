@@ -14,7 +14,8 @@ Hệ thống quản lý khách sạn (PMS) cho chuỗi Le Collection tại Phú 
 
 ```
 apps/
-  api/   NestJS + TypeScript + Prisma: REST, WebSocket (sắp có), MCP server cho OpenClaw (sắp có)
+  api/   NestJS + TypeScript + Prisma: REST, WebSocket
+  mcp/   MCP server chỉ đọc cho OpenClaw và trợ lý AI (xem apps/mcp/README.md)
   web/   Next.js 14 App Router + Tailwind + shadcn/ui: lễ tân, sơ đồ phòng (tape chart)
 packages/
   db/      Prisma schema, migration, seed 5 cơ sở
@@ -55,6 +56,10 @@ Kiểm thử: `pnpm test`. Test API tự tạo một CSDL tạm `lcpms_test_<th�
 | File MISA, giao dịch ngân hàng | | ✓ | ✓ | |
 | Sơ đồ phòng | ✓ | ✓ | ✓ | ✓ |
 | Quản lý tài khoản | chỉ ADMIN | | | |
+
+Vai trò `VIEWER` (chỉ xem, dành cho trợ lý AI OpenClaw và ban giám đốc): đọc được mọi API `GET` của cơ sở được gán,
+mọi thao tác ghi đều bị chặn. Không đọc được các route đánh dấu `@Sensitive()` (hồ sơ khách đầy đủ, khai báo lưu trú,
+nhân sự, chia phí phục vụ, xuất dữ liệu cá nhân) và không đọc được sổ sách kế toán.
 
 ## API hiện có (PR1)
 
@@ -292,6 +297,13 @@ Màn hình `/mice`: pipeline sự kiện, lịch không gian (function diary) 7 
 - **Khối phòng đoàn**: giữ theo hạng phòng và đêm với giá đoàn; khi sự kiện giữ chỗ hoặc đã chốt, khối trừ vào phòng bán online và phòng bán theo hợp đồng đại lý; qua hạn nhả khối thì phần chưa đặt tự nhả. Đặt phòng cho khách trong đoàn lấy giá khối, gắn `event_id`, kênh `GROUP`.
 - Không gian, sức chứa, giá thuê trong seed là dữ liệu mẫu.
 
+## MCP server cho OpenClaw
+
+Thư mục `apps/mcp`: 10 công cụ chỉ đọc (báo cáo nhanh, khách đến/đi, buồng phòng, phòng trống, dự báo công suất,
+Night Audit, lịch spa, sự kiện, allotment). Chạy qua stdio (OpenClaw tự khởi chạy) hoặc HTTP có token Bearer.
+API mới `GET /api/properties/:id/movements?date=` trả khách đến, đi, ở tiếp của một ngày (chỉ họ tên khách).
+Hướng dẫn cài đặt: [apps/mcp/README.md](apps/mcp/README.md).
+
 ## Quy tắc lập trình bắt buộc
 
 1. **Tiền tệ**: chỉ dùng `BigInt` (VNĐ nguyên) trong DB và mã. Cấm `Float`/`Double`. Chia tiền bằng `splitInclusive` / `allocate` trong `@lc/shared` (phần lẻ dồn vào Net).
@@ -319,5 +331,5 @@ Màn hình `/mice`: pipeline sự kiện, lịch không gian (function diary) 7 
 - [x] Báo cáo tài chính B01-DN/B02-DN theo TT99, tờ khai 01/GTGT, chốt và bù trừ thuế
 - [x] MICE/BEO: sự kiện, hội nghị, tiệc cưới, lịch không gian, khối phòng đoàn, phiếu BEO có phiên bản
 - [x] Khai báo lưu trú (file khách Việt Nam + NA17), quyền của khách và ẩn danh dữ liệu cá nhân
-- [ ] MCP server cho OpenClaw
+- [x] MCP server cho OpenClaw (chỉ đọc, vai trò VIEWER)
 - [ ] Giai đoạn 2: QR Concierge trong phòng, Zalo ZNS

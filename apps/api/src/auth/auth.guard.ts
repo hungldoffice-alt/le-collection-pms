@@ -4,7 +4,8 @@ import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser, can } from './auth.types';
-import { ALLOW, IS_PUBLIC, Scope } from './decorators';
+import { Role } from '@lc/db';
+import { ALLOW, IS_PUBLIC, SENSITIVE, Scope } from './decorators';
 
 /**
  * Chốt chặn chung cho mọi API: bắt buộc đăng nhập (trừ route @Public), rồi kiểm vai trò theo cơ sở của dữ liệu
@@ -31,8 +32,11 @@ export class AuthGuard implements CanActivate {
       throw new ForbiddenException('Chỉ quản trị viên được dùng chức năng này');
     }
     const propertyId = rule.scope === 'any' ? null : await this.resolveProperty(rule.scope, req);
-    if (!can(user, rule.roles, propertyId)) throw new ForbiddenException(propertyId ? `Bạn không có quyền thao tác này tại ${propertyId}` : 'Bạn không có quyền thao tác này');
-    return true;
+    if (can(user, rule.roles, propertyId)) return true;
+    // VIEWER: chỉ đọc. Mọi phương thức ghi, route chỉ ADMIN và route @Sensitive đều bị chặn.
+    const readOnly = req.method === 'GET' || req.method === 'HEAD';
+    if (readOnly && !this.reflector.getAllAndOverride<boolean>(SENSITIVE, targets) && can(user, [Role.VIEWER], propertyId)) return true;
+    throw new ForbiddenException(propertyId ? `Bạn không có quyền thao tác này tại ${propertyId}` : 'Bạn không có quyền thao tác này');
   }
 
   async authenticate(header?: string): Promise<AuthUser> {

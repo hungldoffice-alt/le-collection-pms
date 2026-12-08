@@ -1,5 +1,5 @@
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, R } from '../auth/decorators';
+import { Allow, CurrentUser, R, Sensitive } from '../auth/decorators';
 import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { CancelReservationDto, CreateReservationDto } from './dto';
 import { InventoryService } from './inventory.service';
@@ -19,6 +19,7 @@ export class ReservationsController {
   }
 
   @Allow(R.CASHIER, 'reservation')
+  @Sensitive() // trả cả hồ sơ khách (giấy tờ, ngày sinh)
   @Get('reservations/:id')
   async get(@Param('id', ParseUUIDPipe) id: string) {
     const r = await this.reservations.get(id);
@@ -49,6 +50,13 @@ export class ReservationsController {
   @Get('properties/:propertyId/grid')
   grid(@Param('propertyId') propertyId: string, @Query('from') from: string, @Query('to') to: string) {
     return this.inventory.grid(propertyId, from, to);
+  }
+
+  /** Khách đến, khách đi và khách đang ở của một ngày (mặc định ngày kinh doanh). Không trả giấy tờ tuỳ thân. */
+  @Allow(R.VIEW_ROOMS, 'param:propertyId')
+  @Get('properties/:propertyId/movements')
+  movements(@Param('propertyId') propertyId: string, @Query('date') date?: string) {
+    return this.reservations.movements(propertyId, date);
   }
 
   /** Tồn phòng theo hạng để đẩy lên OTA */
