@@ -45,6 +45,10 @@ export interface InvoiceRow {
   folioId: string | null;
   relatedId: string | null;
   lookupUrl: string | null;
+  provider: string;
+  hasEmail: boolean;
+  emailedAt: string | null;
+  emailError: string | null;
 }
 export interface InvoiceList {
   summary: Record<InvStatus, number> & { net: string; vat: string; total: string };
@@ -76,7 +80,9 @@ export interface Series {
   template: string;
   suffix: string;
   provider: string;
+  providerPattern: string | null;
   isActive: boolean;
+  vnptConfigured: boolean;
 }
 
 export const STATUS_LABEL: Record<InvStatus, string> = { PENDING: 'Chờ cấp mã', ISSUED: 'Đã cấp mã', FAILED: 'Lỗi', REPLACED: 'Đã bị thay thế' };

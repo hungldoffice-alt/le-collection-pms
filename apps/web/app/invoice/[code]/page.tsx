@@ -17,8 +17,11 @@ interface View {
     symbol: string;
     number: number;
     issuedAt: string;
-    taxAuthorityCode: string;
+    taxAuthorityCode: string | null;
     demo: boolean;
+    provider: string;
+    providerPortal: string | null;
+    lookupCode: string | null;
     buyerType: 'CONSUMER' | 'INDIVIDUAL' | 'BUSINESS';
     buyerName: string | null;
     buyerCompany: string | null;
@@ -98,7 +101,12 @@ export default async function InvoiceView({ params }: { params: { code: string }
           <p className="text-sm">
             Ký hiệu <span className="font-medium">{i.template}{i.symbol}</span> · Số <span className="font-medium tabular-nums">{i.number}</span> · {date(i.issuedAt)}
           </p>
-          <p className="break-all text-sm">Mã của cơ quan thuế: <span className="font-medium tabular-nums">{i.taxAuthorityCode}</span></p>
+          {i.taxAuthorityCode && <p className="break-all text-sm">Mã của cơ quan thuế: <span className="font-medium tabular-nums">{i.taxAuthorityCode}</span></p>}
+          {i.providerPortal && i.lookupCode && (
+            <p className="break-all text-sm">
+              Tra cứu bản gốc tại <a className="font-medium underline underline-offset-2" href={i.providerPortal} target="_blank" rel="noreferrer">{i.providerPortal.replace(/^https?:\/\//, '')}</a>, mã tra cứu <span className="font-medium tabular-nums">{i.lookupCode}</span>
+            </p>
+          )}
           {i.related && (
             <p className="text-sm">
               {i.kind === 'REPLACEMENT' ? 'Thay thế' : 'Điều chỉnh'} cho hoá đơn ký hiệu {i.related.template}{i.related.symbol} số {i.related.number} ngày {date(i.related.issuedAt).split(' ').pop()}

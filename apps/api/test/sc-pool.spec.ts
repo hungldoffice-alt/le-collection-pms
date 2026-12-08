@@ -35,7 +35,7 @@ describe('Quỹ phí phục vụ (SC) và nhân viên', () => {
     await line(500_000n, '2025-11-20', true);
     await line(-100_000n, '2025-11-21', true); // giảm trừ
     await line(300_000n, '2025-11-30', false); // chưa chốt sổ: không tính
-    await line(999_000n, '2025-12-01', true); // tháng sau: không tính
+    await line(999_000n, '2026-01-01', true); // sau tháng chia: không tính (không dùng 12/2025, tháng riêng của statements.spec)
   });
   afterAll(async () => ctx.app.close());
 

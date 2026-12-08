@@ -338,13 +338,14 @@ model CompanyProfile {
 
 /// Ký hiệu hoá đơn của từng cơ sở: mẫu số 1 (GTGT) + C + năm + M + 2 chữ tự đặt, ví dụ 1C26MGD.
 model EInvoiceSeries {
-  propertyId String   @id @map("property_id")
-  template   String   @default("1")
-  suffix     String // 2 chữ in hoa
-  provider   String   @default("DEMO") // DEMO hoặc tên nhà cung cấp hoá đơn
-  isActive   Boolean  @default(true) @map("is_active")
-  updatedAt  DateTime @updatedAt @map("updated_at")
-  updatedBy  String?  @map("updated_by")
+  propertyId      String   @id @map("property_id")
+  template        String   @default("1")
+  suffix          String // 2 chữ in hoa
+  provider        String   @default("DEMO") // DEMO hoặc VNPT
+  providerPattern String?  @map("provider_pattern") // mẫu số đăng ký trên hệ thống nhà cung cấp (VNPT), trống = template
+  isActive        Boolean  @default(true) @map("is_active")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  updatedBy       String?  @map("updated_by")
 
   @@map("einvoice_series")
 }
@@ -406,6 +407,8 @@ model EInvoice {
   reason           String? // lý do thay thế/điều chỉnh
   auto             Boolean        @default(false) // hệ thống tự xuất "Bán cho người tiêu dùng"
   sentToBuyerAt    DateTime?      @map("sent_to_buyer_at")
+  emailError       String?        @map("email_error")
+  emailAttempts    Int            @default(0) @map("email_attempts")
   createdAt        DateTime       @default(now()) @map("created_at")
   createdBy        String?        @map("created_by")
   folio            Folio?         @relation(fields: [folioId], references: [id])

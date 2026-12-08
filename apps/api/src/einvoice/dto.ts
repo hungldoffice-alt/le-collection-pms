@@ -54,6 +54,12 @@ export class CompanyDto {
 
 export class SeriesDto {
   @Matches(/^[A-Z]{2}$/, { message: 'Hai chữ cái in hoa, ví dụ GD' }) suffix: string;
-  @IsOptional() @IsIn(['DEMO']) provider?: string;
+  @IsOptional() @IsIn(['DEMO', 'VNPT']) provider?: string;
+  /** Mẫu số đăng ký trên VNPT (vd 1/001); để trống thì dùng mẫu số 1 */
+  @IsOptional() @IsString() @MaxLength(20) @Matches(/^[0-9A-Za-z/]*$/, { message: 'Mẫu số chỉ gồm chữ, số và dấu /' }) providerPattern?: string;
   @IsOptional() @IsBoolean() isActive?: boolean;
+}
+
+export class EmailDto {
+  @IsOptional() @IsEmail() to?: string;
 }

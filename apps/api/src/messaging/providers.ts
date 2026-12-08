@@ -115,10 +115,10 @@ export class EmailProvider {
     return this.transporter;
   }
 
-  async send(to: string, subject: string, text: string): Promise<SendResult> {
+  async send(to: string, subject: string, text: string, attachments?: { filename: string; content: Buffer }[]): Promise<SendResult> {
     if (!this.configured()) return { ok: false, error: 'Chưa cấu hình SMTP_URL', permanent: true };
     try {
-      const info = await this.tx().sendMail({ from: process.env.MAIL_FROM ?? 'Le Collection <no-reply@lecollection.vn>', replyTo: process.env.MAIL_REPLY_TO || undefined, to, subject, text });
+      const info = await this.tx().sendMail({ from: process.env.MAIL_FROM ?? 'Le Collection <no-reply@lecollection.vn>', replyTo: process.env.MAIL_REPLY_TO || undefined, to, subject, text, attachments });
       return { ok: true, providerId: info.messageId };
     } catch (e) {
       return { ok: false, error: e instanceof Error ? e.message : String(e) };
