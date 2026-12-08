@@ -66,6 +66,8 @@ export class PrivacyService {
             fnbChecks: { select: { number: true, guestName: true, openedAt: true, status: true } },
             guestRequests: { select: { createdAt: true, kind: true, preset: true, message: true, status: true } },
             stayFeedback: { select: { businessDate: true, rating: true, comment: true } },
+            survey: { select: { submittedAt: true, rating: true, recommend: true, comment: true } },
+            guestMessages: { select: { kind: true, channel: true, recipient: true, status: true, sentAt: true } },
             folios: { select: { label: true, status: true, lines: { select: { businessDate: true, department: true, description: true, gross: true, type: true } }, payments: { select: { method: true, amount: true, createdAt: true } } } },
           },
           orderBy: { checkIn: 'asc' },
@@ -159,6 +161,10 @@ export class PrivacyService {
     // Lời nhắn khách gõ ở QR concierge có thể chứa thông tin cá nhân: xoá nội dung, giữ loại yêu cầu và điểm đánh giá để thống kê
     const reqs = await tx.guestRequest.updateMany({ where: { reservationId: { in: resIds } }, data: { message: null, staffNote: null } });
     await tx.stayFeedback.updateMany({ where: { reservationId: { in: resIds } }, data: { comment: null, handleNote: null } });
+    await tx.staySurvey.updateMany({ where: { reservationId: { in: resIds } }, data: { comment: null, handleNote: null } });
+    // Hộp thư đi: xoá số điện thoại/email đã dùng, tin chưa gửi thì huỷ
+    await tx.guestMessage.updateMany({ where: { reservationId: { in: resIds }, status: 'QUEUED' }, data: { status: 'SKIPPED', error: 'Khách đã được ẩn danh' } });
+    await tx.guestMessage.updateMany({ where: { reservationId: { in: resIds } }, data: { recipient: null } });
     await this.audit.log(tx, {
       actor,
       propertyId: g.reservations[0]?.propertyId,

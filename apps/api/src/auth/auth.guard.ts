@@ -86,6 +86,12 @@ export class AuthGuard implements CanActivate {
       case 'paymentRequest':
         pid = (await this.prisma.paymentRequest.findUnique({ where: { paymentRef: String(p.ref ?? '').toUpperCase() }, select: { propertyId: true } }))?.propertyId;
         break;
+      case 'guestMessage':
+        pid = uuid(p.id) && (await this.prisma.guestMessage.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
+        break;
+      case 'staySurvey':
+        pid = uuid(p.id) && (await this.prisma.staySurvey.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
+        break;
       case 'stayFeedback':
         pid = uuid(p.id) && (await this.prisma.stayFeedback.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
         break;
