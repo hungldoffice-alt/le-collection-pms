@@ -91,7 +91,7 @@ describe('Công cụ MCP', () => {
 
   it('mọi công cụ đều khai báo chỉ đọc', async () => {
     const { tools } = await c.listTools();
-    expect(tools.length).toBeGreaterThanOrEqual(10);
+    expect(tools.length).toBeGreaterThanOrEqual(11);
     for (const t of tools) expect(t.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
   });
 

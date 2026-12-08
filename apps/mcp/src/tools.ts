@@ -171,6 +171,16 @@ export class PmsTools {
     };
   }
 
+  async guestRequests(pid: string, includeFeedback: boolean, bd: string) {
+    const b = await this.pms.get<{ summary: { open: number; new: number; byKind: Record<string, number> }; items: { room: string; kind: string; label: string; message: string | null; preferredTime: string | null; status: string; minutesOpen: number | null; acknowledgedBy: string | null; propertyId: string }[] }>(`/properties/${pid}/guest-requests`, { status: 'open' });
+    const fb = includeFeedback ? await part(this.pms.get<{ summary: Record<string, unknown>; items: { room: string; rating: number; comment: string | null; needsAttention: boolean; handledAt: string | null; businessDate: string }[] }>(`/properties/${pid}/stay-feedback`, { from: addDays(bd, -6), to: bd })) : undefined;
+    return {
+      propertyId: pid, summary: b.summary,
+      openRequests: b.items.map((r) => ({ room: r.room, property: r.propertyId !== pid ? r.propertyId : undefined, request: r.label, kind: r.kind, note: r.message ?? undefined, at: r.preferredTime ?? undefined, status: r.status, waitingMinutes: r.minutesOpen, handledBy: r.acknowledgedBy ?? undefined })),
+      feedback7Days: fb === undefined ? undefined : isErr(fb) ? fb : { summary: fb.summary, lowUnhandled: fb.items.filter((f) => f.needsAttention && !f.handledAt).map((f) => ({ room: f.room, date: f.businessDate, rating: f.rating, comment: f.comment })) },
+    };
+  }
+
   async flash(p: Property, date?: string) {
     const d = date ?? isoDate(p.businessDate)!;
     const head = { propertyId: p.id, name: p.name, businessDate: isoDate(p.businessDate), date: d };
@@ -286,6 +296,16 @@ export function buildServer(pms: PmsClient, version = '0.1.0'): McpServer {
     const p = await t.property(propertyId);
     const f = await bd(p.id, from);
     return t.events(p.id, f, to ?? addDays(f, 30));
+  }));
+
+  server.registerTool('guest_requests', {
+    title: 'Yêu cầu khách từ QR trong phòng',
+    description: 'Yêu cầu khách đang chờ xử lý (khăn, dọn phòng, sửa chữa, trả phòng muộn, đặt spa…) kèm số phút đã chờ và người đang xử lý; đánh giá giữa kỳ lưu trú 7 ngày gần nhất và các đánh giá dưới 4 sao chưa xử lý. Với LE_HARMONY là yêu cầu đặt spa của cả chuỗi.',
+    inputSchema: { propertyId: propArg },
+    annotations: READ_ONLY,
+  }, ({ propertyId }) => run(async () => {
+    const p = await t.property(propertyId);
+    return t.guestRequests(p.id, p.kind !== 'SPA', isoDate(p.businessDate)!);
   }));
 
   server.registerTool('allotment_board', {

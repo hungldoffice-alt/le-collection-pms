@@ -64,6 +64,8 @@ export class PrivacyService {
             occupants: true,
             spaAppointments: { select: { startsAt: true, guestName: true, guestPhone: true, price: true, status: true, service: { select: { name: true } } } },
             fnbChecks: { select: { number: true, guestName: true, openedAt: true, status: true } },
+            guestRequests: { select: { createdAt: true, kind: true, preset: true, message: true, status: true } },
+            stayFeedback: { select: { businessDate: true, rating: true, comment: true } },
             folios: { select: { label: true, status: true, lines: { select: { businessDate: true, department: true, description: true, gross: true, type: true } }, payments: { select: { method: true, amount: true, createdAt: true } } } },
           },
           orderBy: { checkIn: 'asc' },
@@ -154,13 +156,16 @@ export class PrivacyService {
     const occ = await tx.stayOccupant.updateMany({ where: { reservationId: { in: resIds } }, data: { fullName: 'Ẩn danh', gender: null, dateOfBirth: null, idType: null, idNumber: null, address: null, visaType: null, entryDate: null, entryPort: null, anonymizedAt: now } });
     const spa = await tx.spaAppointment.updateMany({ where: { reservationId: { in: resIds } }, data: { guestName: alias, guestPhone: null } });
     const fnb = await tx.fnbCheck.updateMany({ where: { reservationId: { in: resIds }, guestName: { not: null } }, data: { guestName: alias } });
+    // Lời nhắn khách gõ ở QR concierge có thể chứa thông tin cá nhân: xoá nội dung, giữ loại yêu cầu và điểm đánh giá để thống kê
+    const reqs = await tx.guestRequest.updateMany({ where: { reservationId: { in: resIds } }, data: { message: null, staffNote: null } });
+    await tx.stayFeedback.updateMany({ where: { reservationId: { in: resIds } }, data: { comment: null, handleNote: null } });
     await this.audit.log(tx, {
       actor,
       propertyId: g.reservations[0]?.propertyId,
       action: 'privacy.anonymize',
       entity: 'guest',
       entityId: guestId,
-      after: { reason, reservations: resIds.length, occupants: occ.count, spa: spa.count, fnb: fnb.count },
+      after: { reason, reservations: resIds.length, occupants: occ.count, spa: spa.count, fnb: fnb.count, guestRequests: reqs.count },
       sensitive: true,
     });
     return { id: guestId, anonymizedAt: now, alias, reservations: resIds.length, occupants: occ.count };

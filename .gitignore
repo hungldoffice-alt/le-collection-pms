@@ -8,3 +8,4 @@ coverage
 *.log
 apps/api/test/.test-db-url
 apps/api/test/.test-day-offset
+dump.rdb

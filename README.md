@@ -297,10 +297,23 @@ Màn hình `/mice`: pipeline sự kiện, lịch không gian (function diary) 7 
 - **Khối phòng đoàn**: giữ theo hạng phòng và đêm với giá đoàn; khi sự kiện giữ chỗ hoặc đã chốt, khối trừ vào phòng bán online và phòng bán theo hợp đồng đại lý; qua hạn nhả khối thì phần chưa đặt tự nhả. Đặt phòng cho khách trong đoàn lấy giá khối, gắn `event_id`, kênh `GROUP`.
 - Không gian, sức chứa, giá thuê trong seed là dữ liệu mẫu.
 
+## QR concierge trong phòng
+
+Mỗi phòng có một mã QR riêng (màn hình `/requests` → tab "Mã QR phòng" để in, quản lý bấm "Đổi mã" khi QR bị lộ).
+Khách quét mở `/stay/<mã>` (tiếng Việt/Anh, không cần đăng nhập): gọi khăn, dọn phòng, báo hỏng, gọi món,
+đặt spa, trả phòng muộn, taxi, báo thức, và chấm sao kỳ nghỉ trong ngày.
+
+- Chỉ nhận khi phòng (hoặc villa nguyên căn chứa phòng) đang có khách đã nhận phòng; trả phòng xong QR không gửi được gì.
+  Trang khách không hiện tên khách. Giới hạn 12 yêu cầu/10 phút mỗi phòng, bấm trùng không tạo thêm.
+- Nhân viên (lễ tân, buồng phòng, F&B, spa, quản lý) thấy ở `/requests`, có thông báo realtime; "Nhận việc" và "Xong"
+  hiện ngay trên điện thoại khách. Yêu cầu đặt spa hiện ở bảng Le Harmony cho cả chuỗi.
+- Đánh giá dưới 4 sao báo ngay cho lễ tân/quản lý, phải ghi cách xử lý. Ẩn danh hoá khách xoá cả lời nhắn và bình luận.
+- Trình duyệt nghe realtime bằng vé WebSocket 2 phút (`POST /api/auth/socket-ticket`), không cầm token đăng nhập.
+
 ## MCP server cho OpenClaw
 
-Thư mục `apps/mcp`: 10 công cụ chỉ đọc (báo cáo nhanh, khách đến/đi, buồng phòng, phòng trống, dự báo công suất,
-Night Audit, lịch spa, sự kiện, allotment). Chạy qua stdio (OpenClaw tự khởi chạy) hoặc HTTP có token Bearer.
+Thư mục `apps/mcp`: 11 công cụ chỉ đọc (báo cáo nhanh, khách đến/đi, buồng phòng, phòng trống, dự báo công suất,
+Night Audit, lịch spa, sự kiện, allotment, yêu cầu khách từ QR). Chạy qua stdio (OpenClaw tự khởi chạy) hoặc HTTP có token Bearer.
 API mới `GET /api/properties/:id/movements?date=` trả khách đến, đi, ở tiếp của một ngày (chỉ họ tên khách).
 Hướng dẫn cài đặt: [apps/mcp/README.md](apps/mcp/README.md).
 
@@ -332,4 +345,5 @@ Hướng dẫn cài đặt: [apps/mcp/README.md](apps/mcp/README.md).
 - [x] MICE/BEO: sự kiện, hội nghị, tiệc cưới, lịch không gian, khối phòng đoàn, phiếu BEO có phiên bản
 - [x] Khai báo lưu trú (file khách Việt Nam + NA17), quyền của khách và ẩn danh dữ liệu cá nhân
 - [x] MCP server cho OpenClaw (chỉ đọc, vai trò VIEWER)
-- [ ] Giai đoạn 2: QR Concierge trong phòng, Zalo ZNS
+- [x] QR concierge trong phòng (yêu cầu, đánh giá giữa kỳ lưu trú)
+- [ ] Giai đoạn 2: Zalo ZNS (trước khi đến, sau khi đi)

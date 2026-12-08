@@ -32,6 +32,7 @@ Nhân viên (Zalo / Telegram) → OpenClaw → MCP server (apps/mcp) → PMS RES
 | `spa_schedule` | Lịch hẹn spa trong ngày, doanh thu đã hoàn thành |
 | `events_and_functions` | Sự kiện MICE/tiệc, hạn option, hạn trả khối phòng, lịch sảnh |
 | `allotment_board` | Phòng giữ cho đại lý và đã lấy theo đêm |
+| `guest_requests` | Yêu cầu khách từ QR trong phòng đang chờ, số phút chờ; đánh giá dưới 4 sao chưa xử lý |
 
 Mã cơ sở nhận cả tên gần đúng ("garden", "jardin"). Bỏ trống ngày nghĩa là ngày kinh doanh hiện tại của cơ sở.
 

@@ -13,6 +13,11 @@ export class AuthService {
     private readonly audit: AuditService,
   ) {}
 
+  /** Vé ngắn hạn để trình duyệt mở WebSocket realtime (không gọi REST được) */
+  async socketTicket(user: AuthUser) {
+    return { ticket: await this.jwt.signAsync({ sub: user.id, typ: 'ws' }, { expiresIn: '2m' }), expiresIn: 120 };
+  }
+
   async login(username: string, password: string) {
     const u = await this.prisma.user.findUnique({ where: { username: username.trim().toLowerCase() }, include: { roles: true } });
     // Luôn chạy scrypt kể cả khi không có tài khoản để thời gian phản hồi không lộ tên đăng nhập.

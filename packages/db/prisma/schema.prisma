@@ -77,15 +77,18 @@ enum HousekeepingStatus {
 }
 
 model Room {
-  id         String             @id @default(uuid()) @db.Uuid
-  propertyId String             @map("property_id")
-  roomTypeId String             @map("room_type_id") @db.Uuid
-  number     String
-  kind       RoomKind           @default(STANDARD)
-  hkStatus   HousekeepingStatus @default(CLEAN) @map("hk_status")
-  isActive   Boolean            @default(true) @map("is_active")
-  property   Property           @relation(fields: [propertyId], references: [id])
-  roomType   RoomType           @relation(fields: [roomTypeId], references: [id])
+  id            String             @id @default(uuid()) @db.Uuid
+  propertyId    String             @map("property_id")
+  roomTypeId    String             @map("room_type_id") @db.Uuid
+  number        String
+  kind          RoomKind           @default(STANDARD)
+  hkStatus      HousekeepingStatus @default(CLEAN) @map("hk_status")
+  isActive      Boolean            @default(true) @map("is_active")
+  /// Mã bí mật in trên QR trong phòng (trang /stay/<mã>); đổi mã khi QR bị lộ
+  qrToken       String             @unique @default(dbgenerated("substr(md5(random()::text || clock_timestamp()::text), 1, 20)")) @map("qr_token")
+  property      Property           @relation(fields: [propertyId], references: [id])
+  roomType      RoomType           @relation(fields: [roomTypeId], references: [id])
+  guestRequests GuestRequest[]
 
   parents   RoomRelationship[] @relation("child")
   children  RoomRelationship[] @relation("parent")
@@ -200,6 +203,8 @@ model Reservation {
   commission      Commission?
   eventId         String?           @map("event_id") @db.Uuid // đặt phòng thuộc khối phòng của sự kiện (MICE, đoàn)
   event           Event?            @relation(fields: [eventId], references: [id])
+  guestRequests   GuestRequest[]
+  stayFeedback    StayFeedback[]
 
   @@index([propertyId, checkIn])
   @@index([contractId])
@@ -1315,4 +1320,69 @@ model BeoVersion {
 
   @@unique([eventId, version])
   @@map("beo_versions")
+}
+
+// ---------------------------------------------------------------- QR concierge trong phòng
+
+enum GuestRequestKind {
+  HOUSEKEEPING // khăn, dọn phòng, vật dụng
+  MAINTENANCE // điều hoà, nước, điện, wifi
+  FNB // gọi món tại phòng (nhân viên gọi lại xác nhận)
+  SPA // đặt lịch spa
+  FRONT_DESK // trả phòng muộn, taxi, khác
+}
+
+enum GuestRequestStatus {
+  NEW
+  ACKNOWLEDGED // đã nhận, đang xử lý
+  DONE
+  CANCELLED
+}
+
+/// Yêu cầu khách gửi từ QR trong phòng. Chỉ nhận khi phòng đang có khách đã nhận phòng.
+model GuestRequest {
+  id             String             @id @default(uuid()) @db.Uuid
+  propertyId     String             @map("property_id")
+  roomId         String             @map("room_id") @db.Uuid
+  reservationId  String             @map("reservation_id") @db.Uuid
+  kind           GuestRequestKind
+  preset         String? // mã yêu cầu nhanh, vd TOWELS, CLEAN_ROOM, LATE_CHECKOUT
+  message        String?
+  preferredTime  String?            @map("preferred_time") // "HH:MM" giờ địa phương hoặc null = càng sớm càng tốt
+  language       String             @default("vi")
+  status         GuestRequestStatus @default(NEW)
+  staffNote      String?            @map("staff_note")
+  acknowledgedAt DateTime?          @map("acknowledged_at")
+  acknowledgedBy String?            @map("acknowledged_by")
+  doneAt         DateTime?          @map("done_at")
+  doneBy         String?            @map("done_by")
+  createdAt      DateTime           @default(now()) @map("created_at")
+  room           Room               @relation(fields: [roomId], references: [id])
+  reservation    Reservation        @relation(fields: [reservationId], references: [id])
+
+  @@index([propertyId, status, createdAt])
+  @@index([reservationId])
+  @@map("guest_requests")
+}
+
+/// Đánh giá giữa kỳ lưu trú (in-stay pulse): mỗi đặt phòng một lần mỗi ngày kinh doanh, dưới 4 sao báo quản lý.
+model StayFeedback {
+  id             String      @id @default(uuid()) @db.Uuid
+  propertyId     String      @map("property_id")
+  reservationId  String      @map("reservation_id") @db.Uuid
+  roomNumber     String      @map("room_number")
+  businessDate   DateTime    @map("business_date") @db.Date
+  rating         Int
+  comment        String?
+  needsAttention Boolean     @default(false) @map("needs_attention")
+  handledAt      DateTime?   @map("handled_at")
+  handledBy      String?     @map("handled_by")
+  handleNote     String?     @map("handle_note")
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+  reservation    Reservation @relation(fields: [reservationId], references: [id])
+
+  @@unique([reservationId, businessDate])
+  @@index([propertyId, needsAttention])
+  @@map("stay_feedback")
 }

@@ -22,6 +22,14 @@ export class AuthController {
     return user;
   }
 
+  /** Vé 2 phút để mở WebSocket từ trình duyệt; mọi tài khoản đã đăng nhập */
+  @Allow(['ADMIN', 'MANAGER', 'FRONT_OFFICE', 'ACCOUNTANT', 'HOUSEKEEPING', 'SPA', 'FNB', 'SALES', 'VIEWER'], 'any')
+  @Post('auth/socket-ticket')
+  @HttpCode(200)
+  socketTicket(@CurrentUser() user: AuthUser) {
+    return this.auth.socketTicket(user);
+  }
+
   @Allow(['ADMIN', 'MANAGER', 'FRONT_OFFICE', 'ACCOUNTANT', 'HOUSEKEEPING'], 'any')
   @Post('auth/change-password')
   @HttpCode(200)
