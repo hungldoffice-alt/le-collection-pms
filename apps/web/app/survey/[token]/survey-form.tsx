@@ -1,0 +1,132 @@
+'use client';
+import { useState, useTransition } from 'react';
+import { Star } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { PropertyStripe } from '@/components/pms/app-shell';
+import { propertyStyle } from '@/components/pms/property';
+import { cn } from '@/lib/utils';
+import { submitSurvey } from './actions';
+
+export interface SurveyView {
+  property: { id: string; name: string };
+  stay: { checkIn: string; checkOut: string };
+  language: 'vi' | 'en';
+  expired: boolean;
+  submitted: boolean;
+}
+
+const T = {
+  vi: {
+    title: 'Kỳ nghỉ của quý khách thế nào?', stars: (n: number) => `${n} sao`,
+    recommend: 'Quý khách có giới thiệu chúng tôi cho bạn bè, người thân?', low: 'Chắc chắn không', high: 'Chắc chắn có',
+    comment: 'Điều quý khách thích nhất, hoặc điều chúng tôi nên làm tốt hơn', send: 'Gửi khảo sát',
+    thanks: 'Cảm ơn quý khách! Hẹn gặp lại tại Phú Quốc.', sorry: 'Cảm ơn quý khách đã chia sẻ. Quản lý sẽ liên hệ để lắng nghe thêm.',
+    done: 'Quý khách đã gửi khảo sát này. Cảm ơn quý khách!', expired: 'Khảo sát đã hết hạn. Cảm ơn quý khách đã lưu trú cùng chúng tôi.',
+  },
+  en: {
+    title: 'How was your stay?', stars: (n: number) => `${n} star${n > 1 ? 's' : ''}`,
+    recommend: 'How likely are you to recommend us to friends and family?', low: 'Not at all', high: 'Extremely likely',
+    comment: 'What did you enjoy most, or what could we do better?', send: 'Send',
+    thanks: 'Thank you! We hope to welcome you back to Phu Quoc.', sorry: 'Thank you for telling us. A manager will reach out to hear more.',
+    done: 'You have already completed this survey. Thank you!', expired: 'This survey has closed. Thank you for staying with us.',
+  },
+};
+
+const dmy = (d: string, lang: 'vi' | 'en') => new Date(d + 'T00:00:00Z').toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+export function SurveyForm({ token, view }: { token: string; view: SurveyView }) {
+  const [lang, setLang] = useState(view.language);
+  const t = T[lang];
+  const [rating, setRating] = useState(0);
+  const [recommend, setRecommend] = useState<number | null>(null);
+  const [comment, setComment] = useState('');
+  const [result, setResult] = useState<'thanks' | 'sorry' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const accent = propertyStyle(view.property.id);
+  const closed = view.submitted ? t.done : view.expired ? t.expired : result === 'thanks' ? t.thanks : result === 'sorry' ? t.sorry : null;
+
+  return (
+    <div lang={lang} className="mx-auto min-h-dvh max-w-md bg-background pb-[env(safe-area-inset-bottom)]">
+      <header className="bg-primary px-5 pb-7 pt-[calc(1rem+env(safe-area-inset-top))] text-primary-foreground">
+        <div className="flex items-center justify-between gap-3">
+          <p className="flex min-w-0 items-center gap-2 text-sm text-white/80">
+            <span className={cn('size-2 shrink-0 rounded-full', accent.dot)} aria-hidden />
+            <span className="truncate">{view.property.name}</span>
+          </p>
+          <div role="group" aria-label="Language" className="flex shrink-0 rounded-full bg-white/10 p-0.5 text-xs font-medium">
+            {(['vi', 'en'] as const).map((l) => (
+              <button key={l} type="button" onClick={() => setLang(l)} aria-pressed={lang === l} className={cn('h-9 min-w-11 rounded-full px-3', lang === l ? 'bg-white text-primary' : 'text-white/80')}>
+                {l === 'vi' ? 'Tiếng Việt' : 'English'}
+              </button>
+            ))}
+          </div>
+        </div>
+        <h1 className="mt-6 font-display text-3xl font-semibold leading-tight">{t.title}</h1>
+        <p className="mt-2 text-sm text-white/75">{dmy(view.stay.checkIn, lang)} – {dmy(view.stay.checkOut, lang)}</p>
+      </header>
+      <PropertyStripe />
+
+      {closed ? (
+        <p className="px-5 py-12 text-center text-lg">{closed}</p>
+      ) : (
+        <form
+          className="space-y-8 px-5 py-6"
+          onSubmit={(e) => {
+            e.preventDefault();
+            start(async () => {
+              const r = await submitSurvey(token, { rating, recommend: recommend ?? undefined, comment: comment.trim() || undefined });
+              if (r.error) return setError(r.error);
+              setResult(r.needsAttention ? 'sorry' : 'thanks');
+            });
+          }}
+        >
+          <fieldset className="space-y-2">
+            <legend className="sr-only">{t.title}</legend>
+            <div role="radiogroup" aria-label={t.title} className="flex gap-1">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={t.stars(n)} onClick={() => setRating(n)} className="flex size-12 items-center justify-center rounded-md">
+                  <Star className={cn('size-9', n <= rating ? 'fill-gold text-gold' : 'text-muted-foreground/40')} aria-hidden />
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset className="space-y-3">
+            <legend className="font-display text-lg font-semibold leading-snug">{t.recommend}</legend>
+            <div role="radiogroup" aria-label={t.recommend} className="grid grid-cols-11 gap-1">
+              {Array.from({ length: 11 }, (_, n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={recommend === n}
+                  onClick={() => setRecommend(n)}
+                  className={cn('h-11 rounded-md border text-sm font-medium tabular-nums transition-colors', recommend === n ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:bg-accent')}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <div className="flex justify-between text-xs text-muted-foreground">
+              <span>{t.low}</span>
+              <span>{t.high}</span>
+            </div>
+          </fieldset>
+
+          <label className="block space-y-2">
+            <span className="font-display text-lg font-semibold leading-snug">{t.comment}</span>
+            <textarea value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} rows={4} className="w-full rounded-md border border-input bg-card px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+          </label>
+
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <Button type="submit" size="touch" className="w-full" disabled={pending || rating === 0}>{t.send}</Button>
+        </form>
+      )}
+
+      <footer className="px-5 pb-8 pt-2 text-center">
+        <p className="font-display text-sm">Le Collection</p>
+      </footer>
+    </div>
+  );
+}

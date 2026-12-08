@@ -205,6 +205,8 @@ model Reservation {
   event           Event?            @relation(fields: [eventId], references: [id])
   guestRequests   GuestRequest[]
   stayFeedback    StayFeedback[]
+  guestMessages   GuestMessage[]
+  survey          StaySurvey?
 
   @@index([propertyId, checkIn])
   @@index([contractId])
@@ -1385,4 +1387,101 @@ model StayFeedback {
   @@unique([reservationId, businessDate])
   @@index([propertyId, needsAttention])
   @@map("stay_feedback")
+}
+
+// ---------------------------------------------------------------- Tin nhắn khách: Zalo ZNS, email
+
+enum MessageChannel {
+  ZNS // Zalo Notification Service, khách Việt Nam
+  WHATSAPP // WhatsApp Cloud API (Meta), khách quốc tế
+  EMAIL
+}
+
+enum MessageKind {
+  PRE_ARRIVAL // trước ngày đến
+  POST_STAY // sau khi trả phòng, kèm khảo sát
+}
+
+enum MessageStatus {
+  QUEUED
+  SENT
+  FAILED
+  SKIPPED // không gửi: khách chưa đồng ý, thiếu số/email, chưa cấu hình kênh
+}
+
+/// Mẫu tin theo loại, kênh, ngôn ngữ. propertyId "*" = dùng chung toàn chuỗi; mẫu riêng của cơ sở ưu tiên hơn.
+/// ZNS/WhatsApp chỉ cần mã/tên mẫu đã được Zalo/Meta duyệt (tham số theo tên biến hoặc thứ tự); email dùng subject/body có {{biến}}.
+model MessageTemplate {
+  id               String         @id @default(uuid()) @db.Uuid
+  kind             MessageKind
+  channel          MessageChannel
+  propertyId       String         @default("*") @map("property_id")
+  language         String         @default("vi")
+  /// ZNS: template_id; WhatsApp: tên mẫu đã duyệt (vd pre_arrival_vi)
+  providerTemplate String?        @map("provider_template")
+  subject          String?
+  body             String?
+  isActive         Boolean        @default(true) @map("is_active")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+  updatedBy        String?        @map("updated_by")
+
+  @@unique([kind, channel, propertyId, language])
+  @@map("message_templates")
+}
+
+/// Hộp thư đi: mỗi đặt phòng tối đa một tin mỗi loại mỗi kênh (chống gửi trùng khi tác vụ chạy lại)
+model GuestMessage {
+  id            String         @id @default(uuid()) @db.Uuid
+  propertyId    String         @map("property_id")
+  reservationId String         @map("reservation_id") @db.Uuid
+  kind          MessageKind
+  channel       MessageChannel
+  recipient     String?
+  language      String         @default("vi")
+  status        MessageStatus  @default(QUEUED)
+  providerId    String?        @map("provider_id")
+  error         String?
+  attempts      Int            @default(0)
+  scheduledFor  DateTime       @default(now()) @map("scheduled_for")
+  sentAt        DateTime?      @map("sent_at")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  reservation   Reservation    @relation(fields: [reservationId], references: [id])
+
+  @@unique([reservationId, kind, channel])
+  @@index([status, scheduledFor])
+  @@index([propertyId, createdAt])
+  @@map("guest_messages")
+}
+
+/// Khảo sát sau kỳ lưu trú (link trong tin POST_STAY), mỗi đặt phòng một phiếu
+model StaySurvey {
+  id             String      @id @default(uuid()) @db.Uuid
+  propertyId     String      @map("property_id")
+  reservationId  String      @unique @map("reservation_id") @db.Uuid
+  token          String      @unique
+  expiresAt      DateTime    @map("expires_at")
+  rating         Int?
+  recommend      Int? // 0..10 (NPS)
+  comment        String?
+  submittedAt    DateTime?   @map("submitted_at")
+  needsAttention Boolean     @default(false) @map("needs_attention")
+  handledAt      DateTime?   @map("handled_at")
+  handledBy      String?     @map("handled_by")
+  handleNote     String?     @map("handle_note")
+  createdAt      DateTime    @default(now()) @map("created_at")
+  reservation    Reservation @relation(fields: [reservationId], references: [id])
+
+  @@index([propertyId, submittedAt])
+  @@map("stay_surveys")
+}
+
+/// Token Zalo OA (access token sống ~25 giờ, refresh token đổi mới mỗi lần làm mới)
+model ZaloToken {
+  id           String   @id @default("oa")
+  accessToken  String   @map("access_token")
+  refreshToken String   @map("refresh_token")
+  expiresAt    DateTime @map("expires_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("zalo_tokens")
 }

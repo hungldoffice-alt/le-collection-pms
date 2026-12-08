@@ -310,6 +310,22 @@ Khách quét mở `/stay/<mã>` (tiếng Việt/Anh, không cần đăng nhập)
 - Đánh giá dưới 4 sao báo ngay cho lễ tân/quản lý, phải ghi cách xử lý. Ẩn danh hoá khách xoá cả lời nhắn và bình luận.
 - Trình duyệt nghe realtime bằng vé WebSocket 2 phút (`POST /api/auth/socket-ticket`), không cầm token đăng nhập.
 
+## Tin nhắn khách: Zalo ZNS, WhatsApp, email
+
+Màn hình `/messages`. Hệ thống tự chạy mỗi 10 phút (quản lý có nút "Chạy ngay"):
+
+- **Trước khi đến**: đặt phòng đã xác nhận, nhận phòng trong 2 ngày tới (`PRE_ARRIVAL_DAYS`).
+- **Sau khi đi**: khách trả phòng trong 3 ngày gần nhất, kèm liên kết khảo sát `/survey/<mã>` (5 sao, điểm giới thiệu 0–10, góp ý; hạn 30 ngày).
+  Chỉ gửi khi khách đã đồng ý nhận tin (luật bảo vệ dữ liệu cá nhân); chưa đồng ý thì ghi "Bỏ qua".
+- Kênh: khách Việt có số di động → Zalo ZNS; khách quốc tế có số → WhatsApp; có email → thêm email.
+  Zalo và WhatsApp chỉ gửi từ 8 giờ đến 21 giờ; tin ngoài giờ chờ đến sáng.
+- Mỗi đặt phòng chỉ nhận một tin mỗi loại mỗi kênh. Lỗi tạm thời thử lại 3 lần; lễ tân bấm "Gửi lại" sau khi sửa số/email.
+- Khảo sát dưới 4 sao hoặc điểm giới thiệu từ 6 trở xuống báo ngay cho lễ tân, quản lý và phải ghi cách xử lý. Có điểm trung bình và NPS 30 ngày.
+- Mẫu tin (tab "Mẫu tin", quản lý): email soạn trực tiếp có biến `{{guest_name}}`, `{{survey_url}}`...;
+  ZNS và WhatsApp chỉ nhập mã mẫu đã được Zalo, Meta duyệt (tên tham số trùng tên biến). Mẫu ZNS/WhatsApp mặc định đang tắt.
+- Cấu hình trong `.env`: `ZALO_APP_ID`, `ZALO_APP_SECRET`, `ZALO_REFRESH_TOKEN` (token tự làm mới), `WHATSAPP_PHONE_NUMBER_ID`,
+  `WHATSAPP_TOKEN`, `SMTP_URL`, `MAIL_FROM`, `PUBLIC_WEB_URL`, `GUEST_HOTLINE`.
+
 ## MCP server cho OpenClaw
 
 Thư mục `apps/mcp`: 11 công cụ chỉ đọc (báo cáo nhanh, khách đến/đi, buồng phòng, phòng trống, dự báo công suất,
@@ -346,4 +362,6 @@ Hướng dẫn cài đặt: [apps/mcp/README.md](apps/mcp/README.md).
 - [x] Khai báo lưu trú (file khách Việt Nam + NA17), quyền của khách và ẩn danh dữ liệu cá nhân
 - [x] MCP server cho OpenClaw (chỉ đọc, vai trò VIEWER)
 - [x] QR concierge trong phòng (yêu cầu, đánh giá giữa kỳ lưu trú)
-- [ ] Giai đoạn 2: Zalo ZNS (trước khi đến, sau khi đi)
+- [x] Tin nhắn khách: Zalo ZNS, WhatsApp, email trước khi đến và sau khi đi, kèm khảo sát
+- [ ] Hoá đơn điện tử khởi tạo từ máy tính tiền (NĐ 70/2025)
+- [ ] Chuyển tiền phòng đoàn MICE vào folio tổng của sự kiện
