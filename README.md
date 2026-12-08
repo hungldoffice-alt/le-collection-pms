@@ -310,6 +310,22 @@ Khách quét mở `/stay/<mã>` (tiếng Việt/Anh, không cần đăng nhập)
 - Đánh giá dưới 4 sao báo ngay cho lễ tân/quản lý, phải ghi cách xử lý. Ẩn danh hoá khách xoá cả lời nhắn và bình luận.
 - Trình duyệt nghe realtime bằng vé WebSocket 2 phút (`POST /api/auth/socket-ticket`), không cầm token đăng nhập.
 
+## Hoá đơn điện tử khởi tạo từ máy tính tiền
+
+Màn hình `/invoices` (NĐ 70/2025; NĐ 254/2026 và TT 91/2026 từ 01/7/2026):
+
+- Lập cho từng lần thanh toán khi folio đóng (trả phòng, spa, nhà hàng vãng lai). Lễ tân nhập thông tin người mua nếu khách cần:
+  công ty (tên, MST, địa chỉ, mã ĐVQHNS nếu có), cá nhân (họ tên + số định danh, hoặc hộ chiếu + quốc tịch), hoặc "Bán cho người tiêu dùng".
+- Khách không lấy thông tin thì sau `EINVOICE_AUTO_DELAY_MIN` (30) phút hệ thống tự xuất cho người tiêu dùng;
+  folio chuyển công nợ cho đối tác có MST thì tự xuất cho đối tác.
+- Dòng hoá đơn gộp theo bộ phận và thuế suất (giá chưa thuế), phí phục vụ 5% là dòng riêng chịu thuế; bồi thường (TK 711) không đưa vào.
+  Có dòng 8% thì ghi chú giảm thuế theo NQ 204/2025/QH15.
+- Ký hiệu `1C26M` + 2 chữ của cơ sở (mặc định BT, GD, LD, JD, HM; sửa ở tab Cài đặt). Số liên tục theo ký hiệu.
+- Hoá đơn đã có mã không sửa, không xoá (trigger CSDL). Sai người mua thì lập hoá đơn thay thế; sai tiền thì kế toán lập hoá đơn điều chỉnh.
+- Bản thể hiện cho khách: `/invoice/<mã tra cứu>` có QR, số tiền bằng chữ, in được. Kế toán tải bảng kê hoá đơn bán ra (CSV) để đối chiếu 01/GTGT.
+- Nhà cung cấp hoá đơn: hiện chạy chế độ thử nghiệm `DEMO` (mã cơ quan thuế giả, ghi rõ "không có giá trị pháp lý").
+  Kết nối nhà cung cấp thật (VNPT, Viettel, MISA, BKAV…) là bước tiếp theo khi công ty chọn nhà cung cấp.
+
 ## MCP server cho OpenClaw
 
 Thư mục `apps/mcp`: 11 công cụ chỉ đọc (báo cáo nhanh, khách đến/đi, buồng phòng, phòng trống, dự báo công suất,

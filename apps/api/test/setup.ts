@@ -6,3 +6,4 @@ process.env.DATABASE_URL = readFileSync(join(__dirname, '.test-db-url'), 'utf8')
 // Mỗi lần chạy test dùng tiền tố Redis riêng; tắt tác vụ dọn hold chạy nền (test gọi trực tiếp).
 process.env.REDIS_PREFIX = `lc-test:${process.env.DATABASE_URL.match(/lcpms_test_\d+/)?.[0] ?? 'x'}:`;
 process.env.HOLD_SWEEP_INTERVAL_MS = '0';
+process.env.EINVOICE_INTERVAL_MS = '0';

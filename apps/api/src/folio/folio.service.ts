@@ -148,7 +148,7 @@ export class FolioService {
       if (f.status === FolioStatus.CLOSED) throw new ConflictException('Folio đã đóng');
       const bal = await this.balanceTx(tx, folioId);
       if (bal !== 0n) throw new ConflictException(`Folio còn số dư ${bal} VND`);
-      const c = await tx.folio.update({ where: { id: folioId }, data: { status: FolioStatus.CLOSED } });
+      const c = await tx.folio.update({ where: { id: folioId }, data: { status: FolioStatus.CLOSED, closedAt: new Date() } });
       await this.audit.log(tx, { actor, propertyId: f.propertyId, action: 'folio.close', entity: 'folio', entityId: folioId });
       return c;
     });

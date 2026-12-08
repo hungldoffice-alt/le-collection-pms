@@ -1,0 +1,335 @@
+'use client';
+import { useState, useTransition } from 'react';
+import { ExternalLink, FilePlus2, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Input, MoneyInput, NativeSelect, Textarea } from '@/components/ui/input';
+import { Field } from '@/components/ui/label';
+import { vnd } from '@/lib/api';
+import { cn } from '@/lib/utils';
+import { adjustInvoice, issueInvoice, previewFolio, replaceInvoice, retryInvoice, runNow, saveCompany, saveSeries } from './actions';
+import { BUYER_LABEL, KIND_LABEL, STATUS_LABEL, type Buyer, type BuyerType, type Company, type InvoiceRow, type Preview, type Series } from './types';
+
+const vnTime = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const STATUS_TONE = { ISSUED: 'success', PENDING: 'warning', FAILED: 'destructive', REPLACED: 'secondary' } as const;
+
+export function RunNowButton({ propertyId }: { propertyId: string }) {
+  const [pending, start] = useTransition();
+  const [note, setNote] = useState<string | null>(null);
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <Button
+        variant="outline"
+        disabled={pending}
+        onClick={() =>
+          start(async () => {
+            const r = await runNow(propertyId);
+            if (r.error) return setNote(r.error);
+            const d = r.data!;
+            setNote(d.busy ? 'Đang có lượt xuất khác chạy, thử lại sau ít phút' : `Tự xuất ${d.created}, cấp mã ${d.issued}, lỗi ${d.failed}`);
+          })
+        }
+      >
+        <Play /> Chạy ngay
+      </Button>
+      {note && <p role="status" className="text-xs text-muted-foreground">{note}</p>}
+    </div>
+  );
+}
+
+/** Ô nhập thông tin người mua theo 3 trường hợp của NĐ 254/2026 */
+function BuyerFields({ b, set }: { b: Buyer; set: (b: Buyer) => void }) {
+  const f = (k: keyof Buyer) => (e: React.ChangeEvent<HTMLInputElement>) => set({ ...b, [k]: e.target.value });
+  return (
+    <div className="space-y-3">
+      <div role="radiogroup" aria-label="Người mua" className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+        {(Object.keys(BUYER_LABEL) as BuyerType[]).map((t) => (
+          <button key={t} type="button" role="radio" aria-checked={b.buyerType === t} onClick={() => set({ ...b, buyerType: t })} className={cn('min-h-11 rounded-md px-2 text-sm font-medium', b.buyerType === t ? 'bg-card shadow-sm' : 'text-muted-foreground')}>
+            {BUYER_LABEL[t]}
+          </button>
+        ))}
+      </div>
+      {b.buyerType === 'CONSUMER' && <p className="text-sm text-muted-foreground">Hoá đơn ghi "Bán cho người tiêu dùng". Khách không dùng được để hạch toán chi phí.</p>}
+      {b.buyerType === 'BUSINESS' && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Mã số thuế" htmlFor="b-tax"><Input id="b-tax" inputMode="numeric" value={b.buyerTaxCode ?? ''} onChange={f('buyerTaxCode')} placeholder="0312345678" /></Field>
+          <Field label="Mã ĐV quan hệ ngân sách" hint="Chỉ đơn vị nhà nước" htmlFor="b-budget"><Input id="b-budget" inputMode="numeric" value={b.buyerBudgetCode ?? ''} onChange={f('buyerBudgetCode')} /></Field>
+          <Field label="Tên đơn vị" htmlFor="b-company" className="sm:col-span-2"><Input id="b-company" value={b.buyerCompany ?? ''} onChange={f('buyerCompany')} /></Field>
+          <Field label="Địa chỉ" htmlFor="b-addr" className="sm:col-span-2"><Input id="b-addr" value={b.buyerAddress ?? ''} onChange={f('buyerAddress')} /></Field>
+          <Field label="Người mua hàng" hint="Không bắt buộc" htmlFor="b-name"><Input id="b-name" value={b.buyerName ?? ''} onChange={f('buyerName')} /></Field>
+        </div>
+      )}
+      {b.buyerType === 'INDIVIDUAL' && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Họ tên" htmlFor="b-name" className="sm:col-span-2"><Input id="b-name" value={b.buyerName ?? ''} onChange={f('buyerName')} /></Field>
+          <Field label="Số định danh (CCCD)" hint="Khách Việt Nam" htmlFor="b-id"><Input id="b-id" inputMode="numeric" value={b.buyerIdNumber ?? ''} onChange={f('buyerIdNumber')} /></Field>
+          <Field label="Số hộ chiếu" hint="Khách nước ngoài" htmlFor="b-pp"><Input id="b-pp" value={b.buyerPassport ?? ''} onChange={f('buyerPassport')} /></Field>
+          <Field label="Quốc tịch" hint="Mã 2 chữ: US, KR…" htmlFor="b-nat"><Input id="b-nat" maxLength={2} value={b.buyerNationality ?? ''} onChange={(e) => set({ ...b, buyerNationality: e.target.value.toUpperCase() })} /></Field>
+          <Field label="Địa chỉ" hint="Không bắt buộc" htmlFor="b-addr"><Input id="b-addr" value={b.buyerAddress ?? ''} onChange={f('buyerAddress')} /></Field>
+        </div>
+      )}
+      <Field label="Email nhận hoá đơn" hint="Không bắt buộc" htmlFor="b-email"><Input id="b-email" type="email" value={b.buyerEmail ?? ''} onChange={f('buyerEmail')} /></Field>
+    </div>
+  );
+}
+
+/** Bỏ ô trống trước khi gửi để không vướng kiểm tra định dạng */
+const clean = (b: Buyer): Buyer => Object.fromEntries(Object.entries(b).filter(([, v]) => typeof v === 'string' && v.trim() !== '').map(([k, v]) => [k, (v as string).trim()])) as unknown as Buyer;
+
+export function IssueButton({ folioId, title }: { folioId: string; title: string }) {
+  const [open, setOpen] = useState(false);
+  const [pv, setPv] = useState<Preview | null>(null);
+  const [b, setB] = useState<Buyer>({ buyerType: 'CONSUMER' });
+  const [err, setErr] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const onOpen = (o: boolean) => {
+    setOpen(o);
+    if (o && !pv)
+      start(async () => {
+        const r = await previewFolio(folioId);
+        if (r.error) return setErr(r.error);
+        setPv(r.data!);
+        setB(r.data!.suggestedBuyer);
+      });
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpen}>
+      <DialogTrigger asChild>
+        <Button size="sm"><FilePlus2 /> Xuất hoá đơn</Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Xuất hoá đơn: {title}</DialogTitle>
+          <DialogDescription>Kiểm tra thông tin trước khi xuất. Hoá đơn đã có mã không sửa được, chỉ lập hoá đơn thay thế.</DialogDescription>
+        </DialogHeader>
+        {pv && (
+          <div className="overflow-x-auto rounded-lg border">
+            <table className="w-full text-sm">
+              <thead className="bg-muted text-left text-xs text-muted-foreground">
+                <tr><th className="px-2 py-1.5">Hàng hoá, dịch vụ</th><th className="px-2 py-1.5 text-right">SL</th><th className="px-2 py-1.5 text-right">Chưa thuế</th><th className="px-2 py-1.5 text-right">Thuế</th></tr>
+              </thead>
+              <tbody className="divide-y">
+                {pv.lines.map((l) => (
+                  <tr key={l.lineNo}>
+                    <td className="px-2 py-1.5">{l.name}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums">{l.quantity} {l.unit.toLowerCase()}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums">{vnd(l.net)}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums">{vnd(l.vat)} <span className="text-xs text-muted-foreground">({l.vatBp / 100}%)</span></td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="border-t font-medium">
+                <tr><td className="px-2 py-1.5" colSpan={2}>Tổng thanh toán ({pv.paymentMethod})</td><td className="px-2 py-1.5 text-right tabular-nums" colSpan={2}>{vnd(pv.total)} ₫</td></tr>
+              </tfoot>
+            </table>
+            {Number(pv.excluded) > 0 && <p className="border-t px-2 py-1.5 text-xs text-muted-foreground">Không đưa vào hoá đơn: bồi thường {vnd(pv.excluded)} ₫</p>}
+          </div>
+        )}
+        <BuyerFields b={b} set={setB} />
+        {err && <Alert variant="destructive">{err}</Alert>}
+        <DialogFooter>
+          <Button
+            size="touch"
+            className="w-full sm:h-9 sm:w-auto"
+            disabled={pending || !pv}
+            onClick={() =>
+              start(async () => {
+                const r = await issueInvoice(folioId, clean(b));
+                if (r.error) return setErr(r.error);
+                setOpen(false);
+              })
+            }
+          >
+            Xuất hoá đơn
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ReplaceDialog({ r }: { r: InvoiceRow }) {
+  const [open, setOpen] = useState(false);
+  const [b, setB] = useState<Buyer>({ buyerType: 'BUSINESS' });
+  const [reason, setReason] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="ghost">Thay thế</Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Lập hoá đơn thay thế cho số {r.number}</DialogTitle>
+          <DialogDescription>Giữ nguyên hàng hoá và số tiền, sửa thông tin người mua. Hoá đơn cũ chuyển sang "Đã bị thay thế" khi hoá đơn mới có mã.</DialogDescription>
+        </DialogHeader>
+        <BuyerFields b={b} set={setB} />
+        <Field label="Lý do thay thế" htmlFor="rp-reason"><Textarea id="rp-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Khách cần hoá đơn công ty" /></Field>
+        {err && <Alert variant="destructive">{err}</Alert>}
+        <DialogFooter>
+          <Button size="touch" className="w-full sm:h-9 sm:w-auto" disabled={pending || reason.trim().length < 5} onClick={() => start(async () => { const x = await replaceInvoice(r.id, { ...clean(b), reason }); if (x.error) return setErr(x.error); setOpen(false); })}>
+            Lập hoá đơn thay thế
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type AdjLine = { name: string; quantity: string; unitPrice: string; vatBp: string; sign: '-' | '+' };
+function AdjustDialog({ r }: { r: InvoiceRow }) {
+  const [open, setOpen] = useState(false);
+  const [lines, setLines] = useState<AdjLine[]>([{ name: '', quantity: '1', unitPrice: '', vatBp: '800', sign: '-' }]);
+  const [reason, setReason] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const upd = (i: number, k: keyof AdjLine, v: string) => setLines(lines.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
+  const total = lines.reduce((a, l) => a + (l.sign === '-' ? -1 : 1) * (Number(l.unitPrice) || 0) * (Number(l.quantity) || 0) * (1 + Number(l.vatBp) / 10000), 0);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="ghost">Điều chỉnh</Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Lập hoá đơn điều chỉnh cho số {r.number}</DialogTitle>
+          <DialogDescription>Dùng khi sai số tiền, giảm giá sau khi đã xuất. Đơn giá là giá chưa thuế.</DialogDescription>
+        </DialogHeader>
+        <ul className="space-y-2">
+          {lines.map((l, i) => (
+            <li key={i} className="grid grid-cols-[auto_1fr_auto] gap-2 sm:grid-cols-[auto_1fr_4rem_8rem_5rem_auto]">
+              <NativeSelect aria-label="Tăng hay giảm" value={l.sign} onChange={(e) => upd(i, 'sign', e.target.value)}><option value="-">Giảm</option><option value="+">Tăng</option></NativeSelect>
+              <Input aria-label="Nội dung" value={l.name} onChange={(e) => upd(i, 'name', e.target.value)} placeholder="Giảm giá tiền phòng" />
+              <Input aria-label="Số lượng" inputMode="numeric" value={l.quantity} onChange={(e) => upd(i, 'quantity', e.target.value)} />
+              <MoneyInput aria-label="Đơn giá chưa thuế" value={l.unitPrice} onValueChange={(v) => upd(i, 'unitPrice', v)} />
+              <NativeSelect aria-label="Thuế suất" value={l.vatBp} onChange={(e) => upd(i, 'vatBp', e.target.value)}><option value="800">8%</option><option value="1000">10%</option><option value="500">5%</option><option value="0">0%</option></NativeSelect>
+              <Button variant="ghost" size="icon" aria-label="Bỏ dòng" disabled={lines.length === 1} onClick={() => setLines(lines.filter((_, j) => j !== i))}><Trash2 /></Button>
+            </li>
+          ))}
+        </ul>
+        <div className="flex items-center justify-between">
+          <Button variant="outline" size="sm" onClick={() => setLines([...lines, { name: '', quantity: '1', unitPrice: '', vatBp: '800', sign: '-' }])}><Plus /> Thêm dòng</Button>
+          <p className="text-sm">Chênh lệch khoảng <span className="font-semibold tabular-nums">{vnd(Math.round(total))} ₫</span></p>
+        </div>
+        <Field label="Lý do điều chỉnh" htmlFor="adj-reason"><Textarea id="adj-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+        {err && <Alert variant="destructive">{err}</Alert>}
+        <DialogFooter>
+          <Button
+            size="touch"
+            className="w-full sm:h-9 sm:w-auto"
+            disabled={pending || reason.trim().length < 5 || lines.some((l) => l.name.trim().length < 2 || !Number(l.unitPrice) || !Number(l.quantity))}
+            onClick={() =>
+              start(async () => {
+                const x = await adjustInvoice(r.id, { reason, lines: lines.map((l) => ({ name: l.name, quantity: Number(l.quantity), unitPrice: `${l.sign === '-' ? '-' : ''}${l.unitPrice}`, vatBp: Number(l.vatBp) })) });
+                if (x.error) return setErr(x.error);
+                setOpen(false);
+              })
+            }
+          >
+            Lập hoá đơn điều chỉnh
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function InvoiceRowView({ r, canAct, isFinance }: { r: InvoiceRow; canAct: boolean; isFinance: boolean }) {
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <li className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-4">
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-center gap-x-2 font-medium">
+          <span className="tabular-nums">{r.template}{r.symbol} · {r.number ? `số ${r.number}` : 'chưa có số'}</span>
+          {r.kind !== 'ORIGINAL' && <Badge variant="outline">{KIND_LABEL[r.kind]}</Badge>}
+          {r.auto && <Badge variant="outline">Tự xuất</Badge>}
+        </p>
+        <p className="truncate text-sm">
+          {r.buyer}
+          {r.buyerTaxCode && <span className="text-muted-foreground"> · MST {r.buyerTaxCode}</span>}
+        </p>
+        <p className="truncate text-xs text-muted-foreground">
+          {vnTime(r.issuedAt ?? r.createdAt)}
+          {r.taxAuthorityCode && ` · ${r.taxAuthorityCode}`}
+        </p>
+        {r.error && <p className="text-xs text-destructive">{r.error}</p>}
+        {err && <p role="alert" className="text-xs text-destructive">{err}</p>}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+        <span className={cn('font-medium tabular-nums', Number(r.total) < 0 && 'text-destructive')}>{vnd(r.total)} ₫</span>
+        <Badge variant={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
+        {r.lookupUrl && r.status !== 'PENDING' && (
+          <Button asChild size="sm" variant="ghost">
+            <a href={r.lookupUrl} target="_blank" rel="noreferrer"><ExternalLink /> Xem</a>
+          </Button>
+        )}
+        {canAct && r.status === 'FAILED' && (
+          <Button size="sm" variant="outline" disabled={pending} onClick={() => start(async () => setErr((await retryInvoice(r.id)).error ?? null))}><RotateCcw /> Gửi lại</Button>
+        )}
+        {canAct && r.status === 'ISSUED' && r.kind !== 'ADJUSTMENT' && <ReplaceDialog r={r} />}
+        {isFinance && r.status === 'ISSUED' && r.kind !== 'ADJUSTMENT' && <AdjustDialog r={r} />}
+      </div>
+    </li>
+  );
+}
+
+export function CompanyForm({ company, editable }: { company: Company | null; editable: boolean }) {
+  const [c, setC] = useState({ name: company?.name ?? '', taxCode: company?.taxCode ?? '', address: company?.address ?? '', phone: company?.phone ?? '', email: company?.email ?? '', bankInfo: company?.bankInfo ?? '' });
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, start] = useTransition();
+  const f = (k: keyof typeof c) => (e: React.ChangeEvent<HTMLInputElement>) => setC({ ...c, [k]: e.target.value });
+  return (
+    <section className="space-y-3 rounded-xl border bg-card p-4">
+      <h2 className="font-display text-lg font-semibold">Người bán</h2>
+      <p className="text-sm text-muted-foreground">Một pháp nhân cho cả chuỗi; in trên mọi hoá đơn. {!editable && 'Chỉ quản trị hệ thống được sửa.'}</p>
+      <fieldset disabled={!editable} className="grid gap-3 sm:grid-cols-2">
+        <Field label="Tên công ty" htmlFor="c-name" className="sm:col-span-2"><Input id="c-name" value={c.name} onChange={f('name')} /></Field>
+        <Field label="Mã số thuế" htmlFor="c-tax"><Input id="c-tax" inputMode="numeric" value={c.taxCode} onChange={f('taxCode')} /></Field>
+        <Field label="Điện thoại" htmlFor="c-phone"><Input id="c-phone" type="tel" value={c.phone} onChange={f('phone')} /></Field>
+        <Field label="Địa chỉ" htmlFor="c-addr" className="sm:col-span-2"><Input id="c-addr" value={c.address} onChange={f('address')} /></Field>
+        <Field label="Email" htmlFor="c-email"><Input id="c-email" type="email" value={c.email} onChange={f('email')} /></Field>
+        <Field label="Tài khoản ngân hàng" htmlFor="c-bank"><Input id="c-bank" value={c.bankInfo} onChange={f('bankInfo')} placeholder="0123456789 - MB Bank" /></Field>
+      </fieldset>
+      {editable && (
+        <div className="flex items-center gap-3">
+          <Button disabled={pending} onClick={() => start(async () => { const r = await saveCompany({ name: c.name, taxCode: c.taxCode, address: c.address, ...(c.phone ? { phone: c.phone } : {}), ...(c.email ? { email: c.email } : {}), ...(c.bankInfo ? { bankInfo: c.bankInfo } : {}) }); setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: 'Đã lưu' }); })}>Lưu</Button>
+          {msg && <span role="status" className={cn('text-sm', msg.ok ? 'text-success' : 'text-destructive')}>{msg.text}</span>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function SeriesRow({ s, name }: { s: Series; name: string }) {
+  const [suffix, setSuffix] = useState(s.suffix);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, start] = useTransition();
+  const yy = String(new Date().getFullYear() % 100);
+  const save = (active: boolean) => start(async () => { const r = await saveSeries(s.propertyId, suffix, active); setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: 'Đã lưu' }); });
+  return (
+    <li className="flex flex-wrap items-center gap-2 py-2">
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">{name}</p>
+        <p className="text-xs text-muted-foreground">Ký hiệu năm nay: <span className="tabular-nums">{s.template}C{yy}M{suffix}</span> · {s.provider === 'DEMO' ? 'chế độ thử nghiệm' : s.provider}</p>
+        {msg && <p role="status" className={cn('text-xs', msg.ok ? 'text-success' : 'text-destructive')}>{msg.text}</p>}
+      </div>
+      <Input aria-label={`Hai chữ cuối ký hiệu của ${name}`} className="w-16 text-center uppercase" maxLength={2} value={suffix} onChange={(e) => setSuffix(e.target.value.toUpperCase())} />
+      <Button size="sm" variant="outline" disabled={pending || !/^[A-Z]{2}$/.test(suffix)} onClick={() => save(s.isActive)}>Lưu</Button>
+      <Button size="sm" variant={s.isActive ? 'ghost' : 'default'} disabled={pending} onClick={() => save(!s.isActive)}>{s.isActive ? 'Tắt' : 'Bật'}</Button>
+    </li>
+  );
+}
+
+export function SeriesForm({ series, names }: { series: Series[]; names: Record<string, string> }) {
+  return (
+    <section className="space-y-2 rounded-xl border bg-card p-4">
+      <h2 className="font-display text-lg font-semibold">Ký hiệu hoá đơn</h2>
+      <p className="text-sm text-muted-foreground">Mẫu số 1 (hoá đơn GTGT), C là có mã của cơ quan thuế, 2 số năm, M là máy tính tiền, 2 chữ cuối do công ty đặt cho từng cơ sở. Đăng ký ký hiệu với cơ quan thuế trước khi dùng.</p>
+      <ul className="divide-y">{series.map((s) => <SeriesRow key={s.propertyId} s={s} name={names[s.propertyId] ?? s.propertyId} />)}</ul>
+    </section>
+  );
+}

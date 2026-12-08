@@ -6,6 +6,12 @@ import { NextResponse, type NextRequest } from 'next/server';
  */
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
+  // Bản thể hiện hoá đơn điện tử cho khách tra cứu (QR, email): công khai, không có thanh điều hướng PMS
+  if (pathname.startsWith('/invoice/')) {
+    const headers = new Headers(req.headers);
+    headers.set('x-lc-guest', '1');
+    return NextResponse.next({ request: { headers } });
+  }
   if (pathname.startsWith('/stay/')) {
     const headers = new Headers(req.headers);
     headers.set('x-lc-guest', '1');

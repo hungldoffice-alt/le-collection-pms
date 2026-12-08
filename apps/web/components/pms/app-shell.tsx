@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ChevronDown, BedDouble, ConciergeBell, BookOpen, Briefcase, CalendarRange, Flower2, HandCoins, Home, LayoutGrid, MoonStar, Palette, PartyPopper, ShieldCheck, Sparkles, UtensilsCrossed, X } from 'lucide-react';
+import { ChevronDown, BedDouble, ConciergeBell, BookOpen, Briefcase, CalendarRange, Flower2, HandCoins, Home, LayoutGrid, MoonStar, Palette, PartyPopper, ShieldCheck, Sparkles, UtensilsCrossed, X, ReceiptText } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
@@ -19,6 +19,7 @@ export const NAV = [
   { href: '/sc', label: 'Quỹ SC', icon: HandCoins },
   { href: '/accounting', label: 'Kế toán', icon: BookOpen },
   { href: '/residence', label: 'Lưu trú', icon: BedDouble },
+  { href: '/invoices', label: 'Hoá đơn', icon: ReceiptText },
   { href: '/privacy', label: 'Dữ liệu khách', icon: ShieldCheck },
   { href: '/styleguide', label: 'Giao diện', icon: Palette },
 ] as const;

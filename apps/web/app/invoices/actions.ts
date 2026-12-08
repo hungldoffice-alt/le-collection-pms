@@ -1,0 +1,32 @@
+'use server';
+import { revalidatePath } from 'next/cache';
+import { api, ApiError } from '@/lib/server-api';
+import type { Buyer, Company, Preview } from './types';
+
+async function run<T>(fn: () => Promise<T>): Promise<{ error?: string; data?: T }> {
+  try {
+    const data = await fn();
+    revalidatePath('/invoices');
+    return { data };
+  } catch (e) {
+    if (e instanceof ApiError) return { error: e.message };
+    throw e;
+  }
+}
+const post = (path: string, body?: unknown) => api(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
+
+export async function previewFolio(folioId: string): Promise<{ error?: string; data?: Preview }> {
+  try {
+    return { data: await api<Preview>(`/folios/${folioId}/einvoice-preview`) };
+  } catch (e) {
+    if (e instanceof ApiError) return { error: e.message };
+    throw e;
+  }
+}
+export const issueInvoice = async (folioId: string, buyer: Buyer) => run(() => post(`/folios/${folioId}/einvoice`, buyer));
+export const replaceInvoice = async (id: string, buyer: Buyer & { reason: string }) => run(() => post(`/einvoices/${id}/replace`, buyer));
+export const adjustInvoice = async (id: string, body: { reason: string; lines: { name: string; quantity: number; unitPrice: string; vatBp: number }[] }) => run(() => post(`/einvoices/${id}/adjust`, body));
+export const retryInvoice = async (id: string) => run(() => post(`/einvoices/${id}/retry`));
+export const runNow = async (propertyId: string) => run(() => api<{ created: number; issued: number; failed: number; busy?: boolean }>(`/properties/${propertyId}/einvoices/run`, { method: 'POST' }));
+export const saveCompany = async (c: Omit<Company, 'phone' | 'email' | 'bankInfo'> & { phone?: string; email?: string; bankInfo?: string }) => run(() => api('/company', { method: 'PUT', body: JSON.stringify(c) }));
+export const saveSeries = async (propertyId: string, suffix: string, isActive: boolean) => run(() => api(`/properties/${propertyId}/einvoice-series`, { method: 'PUT', body: JSON.stringify({ suffix, isActive }) }));

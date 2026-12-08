@@ -14,7 +14,7 @@ export const SENSITIVE = 'lc:sensitive';
  * - "guest": cơ sở của lần đặt phòng gần nhất của khách
  * - "any": có vai trò này ở bất kỳ cơ sở nào
  */
-export type Scope = 'param:propertyId' | 'body:propertyId' | 'folio' | 'reservation' | 'folioLine' | 'nightAudit' | 'paymentRequest' | 'room' | 'outOfOrder' | 'spaAppointment' | 'spaService' | 'fnbOutlet' | 'fnbCheck' | 'fnbCheckItem' | 'fnbMenuItem' | 'employee' | 'scPeriod' | 'guest' | 'contract' | 'commission' | 'event' | 'eventSession' | 'eventItem' | 'functionSpace' | 'stayFeedback' | 'body:folioId' | 'any';
+export type Scope = 'param:propertyId' | 'body:propertyId' | 'folio' | 'reservation' | 'folioLine' | 'nightAudit' | 'einvoice' | 'paymentRequest' | 'room' | 'outOfOrder' | 'spaAppointment' | 'spaService' | 'fnbOutlet' | 'fnbCheck' | 'fnbCheckItem' | 'fnbMenuItem' | 'employee' | 'scPeriod' | 'guest' | 'contract' | 'commission' | 'event' | 'eventSession' | 'eventItem' | 'functionSpace' | 'stayFeedback' | 'body:folioId' | 'any';
 
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 export const Allow = (roles: Role[], scope: Scope) => SetMetadata(ALLOW, { roles, scope });
