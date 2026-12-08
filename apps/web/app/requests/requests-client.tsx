@@ -26,7 +26,9 @@ export function LiveRefresh({ propertyId }: { propertyId: string }) {
     };
     sock.on('guest.request', (e: { room: string; label: string }) => ping(`Phòng ${e.room}: ${e.label}`));
     sock.on('guest.request.updated', () => router.refresh());
-    sock.on('guest.alert', (e: { room: string; rating: number }) => ping(`Phòng ${e.room} chấm ${e.rating} sao`));
+    sock.on('guest.alert', (e: { kind?: string; room?: string; rating: number; reservationCode?: string }) =>
+      ping(e.kind === 'survey' ? `Khảo sát sau lưu trú ${e.reservationCode}: ${e.rating} sao` : `Phòng ${e.room} chấm ${e.rating} sao`),
+    );
     const t = setInterval(() => router.refresh(), 60_000); // dự phòng khi mất kết nối
     return () => {
       sock.close();
