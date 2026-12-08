@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query
 import { Role } from '@lc/db';
 import type { Response } from 'express';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, R } from '../auth/decorators';
+import { Allow, CurrentUser, R, Sensitive } from '../auth/decorators';
 import { AnonymizeDto, ConsentDto, DeclareDto, GuestSearchQuery, ResidenceCsvQuery, ResidenceQuery, RetentionDto, SetOccupantsDto } from './dto';
 import { PrivacyService } from './privacy.service';
 import { ResidenceService } from './residence.service';
@@ -19,6 +19,7 @@ export class ComplianceController {
   // ------------------------------------------------------------ khai báo lưu trú (lễ tân)
 
   @Allow(R.FRONT, 'reservation')
+  @Sensitive()
   @Get('reservations/:id/occupants')
   occupants(@Param('id', ParseUUIDPipe) id: string) {
     return this.residence.occupants(id);
@@ -31,12 +32,14 @@ export class ComplianceController {
   }
 
   @Allow(R.FRONT, 'param:propertyId')
+  @Sensitive()
   @Get('properties/:propertyId/residence')
   report(@Param('propertyId') pid: string, @Query() q: ResidenceQuery) {
     return this.residence.report(pid, q.date);
   }
 
   @Allow(R.FRONT, 'param:propertyId')
+  @Sensitive()
   @Get('properties/:propertyId/residence.csv')
   async csv(@Param('propertyId') pid: string, @Query() q: ResidenceCsvQuery, @CurrentUser() u: AuthUser, @Res() res: Response) {
     const f = await this.residence.csv(pid, q.date, q.kind, q.pending === '1', u.username);
@@ -62,6 +65,7 @@ export class ComplianceController {
   }
 
   @Allow(PRIVACY, 'guest')
+  @Sensitive()
   @Get('privacy/guests/:id/export')
   exportData(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
     return this.privacy.exportData(id, u.username);

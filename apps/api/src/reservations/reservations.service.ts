@@ -127,4 +127,47 @@ export class ReservationsService {
   get(id: string) {
     return this.prisma.reservation.findUnique({ where: { id }, include: { guest: true, rooms: { include: { room: { select: { number: true, kind: true } } } }, folios: true } });
   }
+
+  /**
+   * Bảng đến/đi của một ngày: đến = check-in đúng ngày, đi = check-out đúng ngày, đang ở = qua đêm ngày đó.
+   * Không có đặt giữ chỗ online (TENTATIVE) và đặt đã huỷ. Chỉ trả họ tên khách, không trả liên hệ hay giấy tờ.
+   */
+  async movements(propertyId: string, date?: string) {
+    const prop = await this.prisma.property.findUnique({ where: { id: propertyId }, select: { businessDate: true } });
+    if (!prop) throw new NotFoundException('Không có cơ sở');
+    const d = date ?? fromDbDate(prop.businessDate);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new BadRequestException('date phải dạng YYYY-MM-DD');
+    const day = toDbDate(d);
+    const live = [ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN, ReservationStatus.CHECKED_OUT];
+    const rows = await this.prisma.reservation.findMany({
+      where: { propertyId, status: { in: [...live, ReservationStatus.NO_SHOW] }, OR: [{ checkIn: day }, { checkOut: day }, { checkIn: { lt: day }, checkOut: { gt: day } }] },
+      select: {
+        id: true, code: true, status: true, channel: true, checkIn: true, checkOut: true, adults: true, children: true, note: true, agentRef: true,
+        guest: { select: { fullName: true, nationality: true } },
+        agent: { select: { code: true, name: true } },
+        event: { select: { code: true, name: true } },
+        rooms: { select: { room: { select: { number: true } } } },
+      },
+      orderBy: { code: 'asc' },
+    });
+    const view = (r: (typeof rows)[number]) => ({
+      id: r.id, code: r.code, status: r.status, channel: r.channel, guest: r.guest.fullName, nationality: r.guest.nationality,
+      checkIn: fromDbDate(r.checkIn), checkOut: fromDbDate(r.checkOut), nights: nightsBetween(fromDbDate(r.checkIn), fromDbDate(r.checkOut)).length,
+      adults: r.adults, children: r.children, rooms: r.rooms.map((x) => x.room.number), agent: r.agent?.name ?? null, agentRef: r.agentRef, event: r.event?.name ?? null, note: r.note,
+    });
+    const isDay = (x: Date) => fromDbDate(x) === d;
+    const arrivals = rows.filter((r) => isDay(r.checkIn)).map(view);
+    const departures = rows.filter((r) => isDay(r.checkOut) && r.status !== ReservationStatus.NO_SHOW).map(view);
+    const stayover = rows.filter((r) => !isDay(r.checkIn) && !isDay(r.checkOut) && r.status !== ReservationStatus.NO_SHOW).map(view);
+    const count = (xs: ReturnType<typeof view>[], st?: string) => (st ? xs.filter((x) => x.status === st).length : xs.length);
+    return {
+      propertyId, date: d, businessDate: fromDbDate(prop.businessDate),
+      summary: {
+        arrivals: count(arrivals), arrivalsCheckedIn: count(arrivals, 'CHECKED_IN') + count(arrivals, 'CHECKED_OUT'), noShows: count(arrivals, 'NO_SHOW'),
+        departures: count(departures), departuresCheckedOut: count(departures, 'CHECKED_OUT'),
+        stayovers: stayover.length, guestsTonight: [...arrivals.filter((a) => a.status !== 'NO_SHOW' && a.checkOut > d), ...stayover].reduce((a, r) => a + r.adults + r.children, 0),
+      },
+      arrivals, departures, stayovers: stayover,
+    };
+  }
 }

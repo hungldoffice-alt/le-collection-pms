@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Res } from '@
 import { Role } from '@lc/db';
 import type { Response } from 'express';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser } from '../auth/decorators';
+import { Allow, CurrentUser, Sensitive } from '../auth/decorators';
 import { CreateEmployeeDto, CreatePeriodDto, UpdateEmployeeDto, UpdateEntriesDto } from './dto';
 import { HrService } from './hr.service';
 
@@ -21,6 +21,7 @@ export class HrController {
   }
 
   @Allow(VIEW, 'param:propertyId')
+  @Sensitive()
   @Get('properties/:propertyId/employees')
   employees(@Param('propertyId') pid: string) {
     return this.hr.employees(pid);
@@ -51,6 +52,7 @@ export class HrController {
   }
 
   @Allow(VIEW, 'scPeriod')
+  @Sensitive()
   @Get('sc-periods/:id')
   get(@Param('id', ParseUUIDPipe) id: string) {
     return this.hr.get(id);
@@ -75,6 +77,7 @@ export class HrController {
   }
 
   @Allow(VIEW, 'scPeriod')
+  @Sensitive()
   @Get('sc-periods/:id/export.csv')
   async csv(@Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
     const f = await this.hr.exportCsv(id);
