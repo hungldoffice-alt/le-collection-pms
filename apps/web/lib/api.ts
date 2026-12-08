@@ -1,5 +1,10 @@
 /* Gọi API NestJS. Số tiền trả về dạng chuỗi, đổi sang BigInt khi cần tính. */
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
+const PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
+/**
+ * Trình duyệt gọi NEXT_PUBLIC_API_URL (có thể là "/api" khi web và API chung tên miền sau Caddy).
+ * Máy chủ Next.js gọi thẳng API trong mạng nội bộ qua INTERNAL_API_URL (vd http://api:4000/api trong Docker).
+ */
+export const API_URL = typeof window === 'undefined' ? (process.env.INTERNAL_API_URL ?? PUBLIC_API_URL) : PUBLIC_API_URL;
 
 export type NightState = 'FREE' | 'OCCUPIED' | 'VIRTUAL_BLOCK' | 'OUT_OF_ORDER' | 'LINKED_UNAVAILABLE';
 export interface GridRoom {

@@ -1,0 +1,134 @@
+# Le Collection PMS: máy chủ chạy thử / vận hành bằng Docker.
+# Cài và chạy: xem deploy/README.md. Lệnh chạy trong thư mục deploy/:
+#   docker compose up -d --build
+name: lcpms
+
+x-app-env: &app-env
+  TZ: Asia/Ho_Chi_Minh
+  NODE_ENV: production
+  DATABASE_URL: postgresql://lcpms:${POSTGRES_PASSWORD:?Đặt POSTGRES_PASSWORD trong deploy/.env}@postgres:5432/lcpms
+  REDIS_URL: redis://redis:6379
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      POSTGRES_USER: lcpms
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: lcpms
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U lcpms -d lcpms]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    command: [redis-server, --appendonly, "yes"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Chạy migration mỗi lần khởi động rồi thoát; API chỉ chạy khi migration xong
+  migrate:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: api }
+    image: lcpms-api
+    environment:
+      <<: *app-env
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+    working_dir: /app/packages/db
+    command: [node_modules/.bin/prisma, migrate, deploy]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    image: lcpms-api
+    restart: unless-stopped
+    env_file: [.env]
+    environment:
+      <<: *app-env
+      API_PORT: "4000"
+      TRUST_PROXY: "1"
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL}
+      WEB_ORIGIN: ${PUBLIC_WEB_URL}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  web:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: web }
+    image: lcpms-web
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      NODE_ENV: production
+      INTERNAL_API_URL: http://api:4000/api
+      # 0 khi chạy http trong mạng nội bộ (trình duyệt bỏ cookie "secure" trên http), 1 khi có HTTPS
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+    depends_on: [api]
+
+  # Cổng vào duy nhất: /api và /socket.io tới API, còn lại tới web
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    depends_on: [web, api]
+
+  # Sao lưu CSDL hằng ngày (giờ BACKUP_HOUR), giữ BACKUP_KEEP_DAYS ngày, ra thư mục BACKUP_DIR trên máy
+  backup:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      PGHOST: postgres
+      PGUSER: lcpms
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: lcpms
+      BACKUP_HOUR: ${BACKUP_HOUR:-2}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ${BACKUP_DIR:-./backups}:/backups
+      - ./backup:/scripts:ro
+    entrypoint: [sh, /scripts/backup.sh]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # MCP server cho OpenClaw (tuỳ chọn): docker compose --profile ai up -d
+  mcp:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: mcp }
+    image: lcpms-mcp
+    profiles: [ai]
+    restart: unless-stopped
+    environment:
+      PMS_API_URL: http://api:4000/api
+      PMS_USERNAME: ${MCP_PMS_USERNAME:-openclaw}
+      PMS_PASSWORD: ${MCP_PMS_PASSWORD:-}
+      MCP_TRANSPORT: http
+      MCP_HTTP_HOST: 0.0.0.0
+      MCP_HTTP_PORT: "4100"
+      MCP_HTTP_TOKEN: ${MCP_HTTP_TOKEN:-}
+    ports:
+      - "127.0.0.1:4100:4100" # chỉ máy này (OpenClaw cài cùng máy) gọi được
+    depends_on: [api]
+
+volumes:
+  pgdata: {}
+  redisdata: {}
+  caddydata: {}
+  caddyconfig: {}

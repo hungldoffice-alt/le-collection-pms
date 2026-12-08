@@ -15,7 +15,9 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (r.status === 401 && token) redirect('/login?expired=1');
   if (!r.ok) throw new ApiError(r.status, (await r.json().catch(() => ({})))?.message ?? `Lỗi ${r.status}`);
-  return r.json() as Promise<T>;
+  // API trả null (ví dụ chưa có thông tin công ty) thành thân rỗng: coi là null thay vì lỗi đọc JSON
+  const text = await r.text();
+  return (text ? JSON.parse(text) : null) as T;
 }
 
 export class ApiError extends Error {

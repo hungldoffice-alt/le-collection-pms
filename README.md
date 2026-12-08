@@ -24,6 +24,11 @@ packages/
 
 Hạ tầng: PostgreSQL 16 và Redis 7 (`docker-compose.yml`).
 
+## Cài máy chủ chạy thử (Docker)
+
+Bộ cài đầy đủ cho Windows (Docker Desktop) hoặc Linux nằm ở [`deploy/README.md`](deploy/README.md):
+`cd deploy && docker compose up -d --build`. Gồm PostgreSQL, Redis, API, web, cổng vào Caddy, sao lưu hằng đêm, MCP tuỳ chọn.
+
 ## Chạy trên máy
 
 Yêu cầu: Node 22+, pnpm 10, Docker.
