@@ -1,0 +1,110 @@
+import Link from 'next/link';
+import { Plus, Search } from 'lucide-react';
+import type { MovementRow, Movements, Property } from '@/lib/api';
+import { api } from '@/lib/server-api';
+import { PropertyChips } from '@/components/pms/property';
+import { EmptyState, PageHeader, Stat } from '@/components/pms/layout';
+import { StatusBadge } from '@/components/pms/status';
+import { LinkTabs } from '@/components/ui/link-tabs';
+import { buttonVariants } from '@/components/ui/button';
+import { Alert } from '@/components/ui/alert';
+import { dm, dmy, weekday } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { RowActions } from './row-actions';
+
+const TABS = [
+  ['arrivals', 'Khách đến'],
+  ['departures', 'Khách đi'],
+  ['stayovers', 'Đang ở'],
+] as const;
+type Tab = (typeof TABS)[number][0];
+
+/** Bàn lễ tân: khách đến, khách đi, khách đang ở của một ngày, thao tác nhận/trả phòng ngay trên dòng. */
+export default async function FrontDesk({ searchParams }: { searchParams: { property?: string; tab?: string; date?: string } }) {
+  const properties = (await api<Property[]>('/properties').catch(() => [] as Property[])).filter((p) => p.kind !== 'SPA');
+  const pid = properties.find((p) => p.id === searchParams.property)?.id ?? properties[0]?.id;
+  if (!pid) return <EmptyState title="Chưa có cơ sở nào bạn được giao" description="Nhờ quản trị cấp quyền lễ tân cho cơ sở của bạn." />;
+  const tab: Tab = TABS.some(([k]) => k === searchParams.tab) ? (searchParams.tab as Tab) : 'arrivals';
+  const m = await api<Movements>(`/properties/${pid}/movements${searchParams.date ? `?date=${searchParams.date}` : ''}`).catch(() => null);
+  if (!m) return <Alert variant="destructive">Không tải được dữ liệu lễ tân. Kiểm tra máy chủ API rồi tải lại trang.</Alert>;
+  const isToday = m.date === m.businessDate;
+  const href = (o: { tab?: string; property?: string; date?: string | null }) => {
+    const p = new URLSearchParams({ property: o.property ?? pid, tab: o.tab ?? tab });
+    const d = o.date === undefined ? searchParams.date : o.date;
+    if (d) p.set('date', d);
+    return `/front-desk?${p}`;
+  };
+  const rows = m[tab];
+  const s = m.summary;
+
+  return (
+    <div className="space-y-4 pb-24 sm:pb-0">
+      <PageHeader
+        title="Lễ tân"
+        meta={<>Ngày kinh doanh {dmy(m.businessDate)}{!isToday && <> · đang xem {weekday(m.date)} {dmy(m.date)}</>}</>}
+        actions={
+          <>
+            <Link className={buttonVariants({ variant: 'outline' })} href={`/reservations?property=${pid}`}><Search className="size-4" />Tìm đặt phòng</Link>
+            <Link className={buttonVariants({ variant: 'outline' })} href={`/reservations/new?property=${pid}&walkIn=1`}>Khách vãng lai</Link>
+            <Link className={buttonVariants()} href={`/reservations/new?property=${pid}`}><Plus className="size-4" />Đặt phòng mới</Link>
+          </>
+        }
+      />
+      <PropertyChips items={properties} active={pid} href={(id) => href({ property: id })} />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Khách đến" value={`${s.arrivalsCheckedIn}/${s.arrivals}`} sub={s.noShows ? `${s.noShows} không đến` : 'đã nhận / tổng'} />
+        <Stat label="Khách đi" value={`${s.departuresCheckedOut}/${s.departures}`} sub="đã trả / tổng" />
+        <Stat label="Ở tiếp" value={s.stayovers} sub="đặt phòng" />
+        <Stat label="Khách qua đêm" value={s.guestsTonight} sub="người lớn và trẻ em" />
+      </div>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <LinkTabs className="sm:flex-1" active={tab} items={TABS.map(([k, label]) => ({ key: k, label, href: href({ tab: k }), count: m[k].length }))} />
+        <form className="flex items-center gap-2 text-sm" action="/front-desk">
+          <input type="hidden" name="property" value={pid} />
+          <input type="hidden" name="tab" value={tab} />
+          <label className="sr-only" htmlFor="fd-date">Ngày</label>
+          <input id="fd-date" type="date" name="date" defaultValue={m.date} className="h-9 rounded-md border border-input bg-card px-2" />
+          <button className={buttonVariants({ variant: 'outline', size: 'sm' })}>Xem</button>
+          {!isToday && <Link className="text-xs underline" href={href({ date: null })}>Về hôm nay</Link>}
+        </form>
+      </div>
+      {rows.length === 0 ? (
+        <EmptyState title={tab === 'arrivals' ? 'Không có khách đến ngày này' : tab === 'departures' ? 'Không có khách đi ngày này' : 'Không có khách ở tiếp'} description="Đặt phòng mới hoặc nhận khách vãng lai bằng các nút phía trên." />
+      ) : (
+        <ul className="divide-y rounded-xl border bg-card">
+          {rows.map((r) => (
+            <Row key={r.id} r={r} tab={tab} canAct={isToday} />
+          ))}
+        </ul>
+      )}
+      <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 flex gap-2 border-t bg-card/95 px-4 py-3 backdrop-blur sm:hidden">
+        <Link className={cn(buttonVariants({ variant: 'outline' }), 'h-11 flex-1')} href={`/reservations/new?property=${pid}&walkIn=1`}>Vãng lai</Link>
+        <Link className={cn(buttonVariants(), 'h-11 flex-1')} href={`/reservations/new?property=${pid}`}><Plus className="size-4" />Đặt phòng</Link>
+      </div>
+    </div>
+  );
+}
+
+function Row({ r, tab, canAct }: { r: MovementRow; tab: Tab; canAct: boolean }) {
+  const pax = `${r.adults} NL${r.children ? ` · ${r.children} TE` : ''}`;
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 sm:flex-nowrap">
+      <div className="w-16 shrink-0 text-center">
+        <div className="text-lg font-semibold tabular-nums">{r.rooms.join(', ') || '–'}</div>
+        <div className="text-2xs text-muted-foreground">phòng</div>
+      </div>
+      <Link href={`/reservations/${r.id}`} className="min-w-0 flex-1 hover:underline">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="truncate font-medium">{r.guest}</span>
+          <StatusBadge status={r.status} />
+        </div>
+        <div className="truncate text-xs text-muted-foreground">
+          {r.code} · {dm(r.checkIn)} → {dm(r.checkOut)} ({r.nights} đêm) · {pax} · {r.agent ?? r.channel}
+          {r.event && ` · ${r.event}`}
+        </div>
+        {r.note && <div className="truncate text-xs text-muted-foreground">Ghi chú: {r.note}</div>}
+      </Link>
+      {canAct && <RowActions id={r.id} code={r.code} status={r.status} tab={tab} />}
+    </li>
+  );
+}

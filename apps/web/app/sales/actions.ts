@@ -34,3 +34,5 @@ export async function freeRooms(propertyId: string, checkIn: string, checkOut: s
 }
 export const hardBlockStatement = (id: string, from: string, to: string) =>
   run(() => api<{ lines: { night: string; roomType: string; rooms: number; used: number; unused: number; rate: string; amount: string }[]; unusedNights: number; total: string }>(`/contracts/${id}/hard-block-statement?from=${from}&to=${to}`));
+export const upsertSource = (propertyId: string, body: Record<string, unknown>) => run(() => send(`/properties/${propertyId}/booking-sources`, 'POST', body));
+export const upsertSegment = (propertyId: string, body: Record<string, unknown>) => run(() => send(`/properties/${propertyId}/market-segments`, 'POST', body));

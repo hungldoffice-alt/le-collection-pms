@@ -1,8 +1,9 @@
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Sensitive } from '../auth/decorators';
 import { Role } from '@lc/db';
-import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
-import { CancelReservationDto, CreateReservationDto } from './dto';
+import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { CancelReservationDto, ChangeDatesDto, CreateReservationDto, ListReservationsQuery, MoveRoomDto, NoShowDto, SetRateDto, UpdateReservationDto } from './dto';
+import { FrontDeskService } from './front-desk.service';
 import { DashboardService } from './dashboard.service';
 import { InventoryService } from './inventory.service';
 import { ReservationsService } from './reservations.service';
@@ -13,7 +14,60 @@ export class ReservationsController {
     private readonly reservations: ReservationsService,
     private readonly inventory: InventoryService,
     private readonly dashboard: DashboardService,
+    private readonly desk: FrontDeskService,
   ) {}
+
+  /** Danh sách đặt phòng: tìm theo mã, mã đại lý/OTA, tên khách, số phòng; lọc theo ngày, trạng thái, nguồn. */
+  @Allow([Role.FRONT_OFFICE, Role.MANAGER, Role.SALES, Role.ACCOUNTANT], 'param:propertyId')
+  @Get('properties/:propertyId/reservations')
+  list(@Param('propertyId') propertyId: string, @Query() q: ListReservationsQuery) {
+    return this.desk.list(propertyId, q);
+  }
+
+  /** Phòng trống mọi đêm trong khoảng, theo hạng phòng, kèm giá gốc (để tạo đặt phòng). */
+  @Allow([Role.FRONT_OFFICE, Role.MANAGER, Role.SALES], 'param:propertyId')
+  @Get('properties/:propertyId/availability')
+  availability(@Param('propertyId') propertyId: string, @Query('from') from: string, @Query('to') to: string) {
+    return this.desk.availability(propertyId, from, to);
+  }
+
+  /** Chi tiết cho lễ tân: liên hệ khách (không giấy tờ), phòng, đêm, số dư folio, thao tác được phép. */
+  @Allow([Role.FRONT_OFFICE, Role.MANAGER, Role.SALES, Role.ACCOUNTANT], 'reservation')
+  @Sensitive() // có số điện thoại, email của khách
+  @Get('reservations/:id/overview')
+  overview(@Param('id', ParseUUIDPipe) id: string) {
+    return this.desk.overview(id);
+  }
+
+  @Allow(R.FRONT, 'reservation')
+  @Patch('reservations/:id')
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateReservationDto, @CurrentUser() u?: AuthUser) {
+    return this.desk.update(id, dto, u?.username);
+  }
+
+  @Allow(R.FRONT, 'reservation')
+  @Post('reservations/:id/move-room')
+  moveRoom(@Param('id', ParseUUIDPipe) id: string, @Body() dto: MoveRoomDto, @CurrentUser() u?: AuthUser) {
+    return this.desk.moveRoom(id, dto, u?.username);
+  }
+
+  @Allow(R.FRONT, 'reservation')
+  @Post('reservations/:id/change-dates')
+  changeDates(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ChangeDatesDto, @CurrentUser() u?: AuthUser) {
+    return this.desk.changeDates(id, dto, u?.username);
+  }
+
+  @Allow(R.FRONT, 'reservation')
+  @Post('reservations/:id/rate')
+  setRate(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SetRateDto, @CurrentUser() u?: AuthUser) {
+    return this.desk.setRate(id, dto, u?.username);
+  }
+
+  @Allow(R.FRONT, 'reservation')
+  @Post('reservations/:id/no-show')
+  noShow(@Param('id', ParseUUIDPipe) id: string, @Body() dto: NoShowDto, @CurrentUser() u?: AuthUser) {
+    return this.desk.noShow(id, dto.reason, u?.username);
+  }
 
   @Allow(R.FRONT, 'body:propertyId')
   @Post('reservations')

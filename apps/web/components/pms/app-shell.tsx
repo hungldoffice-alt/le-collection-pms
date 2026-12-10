@@ -2,16 +2,18 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ChevronDown, BedDouble, ConciergeBell, Send, BookOpen, Briefcase, CalendarRange, Flower2, HandCoins, Home, LayoutGrid, MoonStar, Palette, PartyPopper, ShieldCheck, Sparkles, UtensilsCrossed, X, ReceiptText, BarChart3 } from 'lucide-react';
+import { ChevronDown, BedDouble, ConciergeBell, Send, BookOpen, Briefcase, CalendarRange, Flower2, HandCoins, Home, LayoutGrid, MoonStar, Palette, PartyPopper, ShieldCheck, Sparkles, UtensilsCrossed, X, ReceiptText, BarChart3, ClipboardList, MessageSquareText } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
 export const NAV = [
   { href: '/', label: 'Tổng quan', icon: Home },
-  { href: '/dashboard', label: 'Báo cáo', icon: BarChart3 },
+  { href: '/front-desk', label: 'Lễ tân', icon: ConciergeBell },
   { href: '/tape-chart', label: 'Lịch phòng', icon: CalendarRange },
+  { href: '/reservations', label: 'Đặt phòng', icon: ClipboardList },
+  { href: '/dashboard', label: 'Báo cáo', icon: BarChart3 },
   { href: '/hk', label: 'Buồng phòng', icon: Sparkles },
-  { href: '/requests', label: 'Yêu cầu khách', icon: ConciergeBell },
+  { href: '/requests', label: 'Yêu cầu khách', icon: MessageSquareText },
   { href: '/fnb', label: 'Nhà hàng', icon: UtensilsCrossed },
   { href: '/spa', label: 'Spa', icon: Flower2 },
   { href: '/mice', label: 'Sự kiện', icon: PartyPopper },
@@ -26,7 +28,7 @@ export const NAV = [
   { href: '/styleguide', label: 'Giao diện', icon: Palette },
 ] as const;
 /** 4 mục hay dùng nhất nằm ở thanh đáy (vùng ngón cái); còn lại trong "Thêm". */
-const BOTTOM = ['/', '/tape-chart', '/hk', '/fnb'];
+const BOTTOM = ['/', '/front-desk', '/tape-chart', '/hk'];
 
 const isActive = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
 

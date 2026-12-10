@@ -30,9 +30,33 @@ const ROOM_TYPES: Record<string, { code: string; name: string; rate: bigint; roo
   LE_JARDIN: [],
 };
 
+const DEFAULT_SOURCES: [string, 'DIRECT' | 'WALK_IN' | 'OTA' | 'AGENT' | 'OTHER', string, number][] = [
+  ['DIRECT', 'DIRECT', 'Retail', 1],
+  ['Walk-in', 'WALK_IN', 'Retail', 2],
+  ['Website', 'DIRECT', 'Retail', 3],
+  ['WEB', 'DIRECT', 'Retail', 4],
+  ['Booking.com', 'OTA', 'Retail', 10],
+  ['Agoda', 'OTA', 'Retail', 11],
+  ['Expedia', 'OTA', 'Retail', 12],
+  ['Traveloka', 'OTA', 'Retail', 13],
+  ['Trip.com', 'OTA', 'Retail', 14],
+  ['Airbnb', 'OTA', 'Retail', 15],
+  ['GROUP', 'OTHER', 'Tour group', 20],
+  ['TA', 'AGENT', 'Wholesale', 30],
+  ['TO', 'AGENT', 'Tour group', 31],
+  ['CORPORATE', 'AGENT', 'Corporate', 32],
+  ['OTA', 'OTA', 'Retail', 33],
+];
+
 async function main() {
   for (const p of PROPERTIES) {
     await prisma.property.upsert({ where: { id: p.id }, update: { name: p.name, kind: p.kind }, create: { ...p, businessDate: today } });
+    if (p.kind === 'SPA') continue;
+    // Danh mục nguồn đặt và phân khúc mặc định (giống migration 20261216010000_front_office_sales)
+    for (const [i, name] of ['Retail', 'Corporate', 'Corporate group', 'Contract', 'Tour group', 'Wholesale', 'MICE', 'Complimentary', 'House use'].entries())
+      await prisma.marketSegment.upsert({ where: { propertyId_name: { propertyId: p.id, name } }, update: {}, create: { propertyId: p.id, name, sortOrder: i + 1 } });
+    for (const [name, kind, defaultSegment, sortOrder] of DEFAULT_SOURCES)
+      await prisma.bookingSource.upsert({ where: { propertyId_name: { propertyId: p.id, name } }, update: {}, create: { propertyId: p.id, name, kind, defaultSegment, sortOrder } });
   }
   for (const [pid, types] of Object.entries(ROOM_TYPES)) {
     for (const t of types) {
