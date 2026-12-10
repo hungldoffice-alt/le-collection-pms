@@ -1,0 +1,749 @@
+{
+ "source": "ASTA Cloud PMS (app.astacloud.vn), đọc ngày 11/12/2026, chỉ đọc (GET). Không có dữ liệu khách.",
+ "note": "Giá = gói 'Giá chuẩn' (có ăn sáng), không đổi từ 11/12/2026 đến 10/01/2027. Phụ thu người lớn/trẻ em thêm theo đêm.",
+ "properties": {
+  "LE_BOUTIQUE": {
+   "astaCode": "LB",
+   "astaName": "Le Boutique Hotel",
+   "openedOn": "2026-11-26",
+   "address": "Căn MP 156 - MP 157, khu phức hợp Bãi Trường, khu phố Đường Bào, đặc khu Phú Quốc, tỉnh An Giang",
+   "checkinTime": "14:00",
+   "checkoutTime": "12:00",
+   "nightAuditTime": "04:00",
+   "lateCheckoutGraceMinutes": 120,
+   "lateCheckoutCapTime": "18:00",
+   "currency": "VND",
+   "timezone": "Asia/Ho_Chi_Minh",
+   "phone": "0792 932 666",
+   "ratePlans": [
+    {
+     "name": "Giá chuẩn",
+     "kind": "SOLD",
+     "default": true,
+     "meal": "BREAKFAST",
+     "postingInterval": "NIGHTLY"
+    },
+    {
+     "name": "Nội bộ",
+     "kind": "HOUSE_USE",
+     "meal": "NONE"
+    },
+    {
+     "name": "Miễn phí",
+     "kind": "COMPLIMENTARY",
+     "meal": "NONE"
+    }
+   ],
+   "paymentMethods": [
+    [
+     "CASH",
+     "Cash"
+    ],
+    [
+     "CARD",
+     "Card"
+    ],
+    [
+     "TRANSFER",
+     "Bank transfer"
+    ]
+   ],
+   "marketSegments": [
+    "Contract",
+    "Corporate",
+    "Corporate group",
+    "Retail",
+    "Tour group",
+    "Wholesale"
+   ],
+   "expenseCategories": [
+    "Goods",
+    "OTA commission",
+    "Repairs",
+    "Staff",
+    "Utilities"
+   ],
+   "roomTypes": [
+    {
+     "code": "DLX",
+     "name": "Deluxe Double Room",
+     "standardOccupancy": 2,
+     "maxAdults": 2,
+     "maxChildren": 1,
+     "rate": 1000000
+    },
+    {
+     "code": "SUP",
+     "name": "Superior Double Room",
+     "standardOccupancy": 2,
+     "maxAdults": 2,
+     "maxChildren": 1,
+     "rate": 1000000
+    },
+    {
+     "code": "STD",
+     "name": "Standard Double Room",
+     "standardOccupancy": 2,
+     "maxAdults": 2,
+     "maxChildren": 1,
+     "rate": 1000000
+    },
+    {
+     "code": "FAM",
+     "name": "Family Room",
+     "standardOccupancy": 2,
+     "maxAdults": 2,
+     "maxChildren": 2,
+     "rate": 1200000
+    },
+    {
+     "code": "HU",
+     "name": "Nội bộ",
+     "standardOccupancy": 2,
+     "maxAdults": 2,
+     "maxChildren": 1,
+     "rate": 0,
+     "houseUse": true
+    }
+   ],
+   "rooms": [
+    {
+     "number": "A201",
+     "floor": 2,
+     "type": "DLX"
+    },
+    {
+     "number": "A202",
+     "floor": 2,
+     "type": "FAM"
+    },
+    {
+     "number": "A203",
+     "floor": 2,
+     "type": "STD"
+    },
+    {
+     "number": "A204",
+     "floor": 2,
+     "type": "SUP"
+    },
+    {
+     "number": "A205",
+     "floor": 2,
+     "type": "SUP"
+    },
+    {
+     "number": "A301",
+     "floor": 3,
+     "type": "DLX"
+    },
+    {
+     "number": "A302",
+     "floor": 3,
+     "type": "FAM"
+    },
+    {
+     "number": "A303",
+     "floor": 3,
+     "type": "STD"
+    },
+    {
+     "number": "A304",
+     "floor": 3,
+     "type": "SUP"
+    },
+    {
+     "number": "A305",
+     "floor": 3,
+     "type": "SUP"
+    },
+    {
+     "number": "A401",
+     "floor": 4,
+     "type": "DLX"
+    },
+    {
+     "number": "A402",
+     "floor": 4,
+     "type": "FAM"
+    },
+    {
+     "number": "A403",
+     "floor": 4,
+     "type": "STD"
+    },
+    {
+     "number": "A404",
+     "floor": 4,
+     "type": "SUP"
+    },
+    {
+     "number": "A405",
+     "floor": 4,
+     "type": "SUP"
+    },
+    {
+     "number": "A501",
+     "floor": 5,
+     "type": "DLX"
+    },
+    {
+     "number": "A502",
+     "floor": 5,
+     "type": "FAM"
+    },
+    {
+     "number": "A503",
+     "floor": 5,
+     "type": "STD"
+    },
+    {
+     "number": "A504",
+     "floor": 5,
+     "type": "SUP"
+    },
+    {
+     "number": "A505",
+     "floor": 5,
+     "type": "SUP"
+    },
+    {
+     "number": "A601",
+     "floor": 6,
+     "type": "DLX"
+    },
+    {
+     "number": "A602",
+     "floor": 6,
+     "type": "FAM"
+    },
+    {
+     "number": "A603",
+     "floor": 6,
+     "type": "STD"
+    },
+    {
+     "number": "A604",
+     "floor": 6,
+     "type": "SUP"
+    },
+    {
+     "number": "A605",
+     "floor": 6,
+     "type": "SUP"
+    },
+    {
+     "number": "A701",
+     "floor": 7,
+     "type": "HU"
+    },
+    {
+     "number": "A702",
+     "floor": 7,
+     "type": "HU"
+    },
+    {
+     "number": "A703",
+     "floor": 7,
+     "type": "HU"
+    },
+    {
+     "number": "B201",
+     "floor": 2,
+     "type": "DLX"
+    },
+    {
+     "number": "B202",
+     "floor": 2,
+     "type": "DLX"
+    },
+    {
+     "number": "B203",
+     "floor": 2,
+     "type": "FAM"
+    },
+    {
+     "number": "B204",
+     "floor": 2,
+     "type": "FAM"
+    },
+    {
+     "number": "B301",
+     "floor": 3,
+     "type": "DLX"
+    },
+    {
+     "number": "B302",
+     "floor": 3,
+     "type": "DLX"
+    },
+    {
+     "number": "B303",
+     "floor": 3,
+     "type": "FAM"
+    },
+    {
+     "number": "B304",
+     "floor": 3,
+     "type": "FAM"
+    },
+    {
+     "number": "B401",
+     "floor": 4,
+     "type": "DLX"
+    },
+    {
+     "number": "B402",
+     "floor": 4,
+     "type": "DLX"
+    },
+    {
+     "number": "B403",
+     "floor": 4,
+     "type": "FAM"
+    },
+    {
+     "number": "B404",
+     "floor": 4,
+     "type": "FAM"
+    },
+    {
+     "number": "B501",
+     "floor": 5,
+     "type": "DLX"
+    },
+    {
+     "number": "B502",
+     "floor": 5,
+     "type": "DLX"
+    },
+    {
+     "number": "B503",
+     "floor": 5,
+     "type": "FAM"
+    },
+    {
+     "number": "B504",
+     "floor": 5,
+     "type": "FAM"
+    },
+    {
+     "number": "B601",
+     "floor": 6,
+     "type": "DLX"
+    },
+    {
+     "number": "B602",
+     "floor": 6,
+     "type": "DLX"
+    },
+    {
+     "number": "B603",
+     "floor": 6,
+     "type": "FAM"
+    },
+    {
+     "number": "B604",
+     "floor": 6,
+     "type": "FAM"
+    },
+    {
+     "number": "B701",
+     "floor": 7,
+     "type": "DLX"
+    },
+    {
+     "number": "B702",
+     "floor": 7,
+     "type": "DLX"
+    },
+    {
+     "number": "B703",
+     "floor": 7,
+     "type": "HU"
+    }
+   ],
+   "products": [
+    [
+     "Phụ thu ăn sáng",
+     200000
+    ]
+   ],
+   "sources": [
+    "Agoda",
+    "Airbnb",
+    "ANEX TOUR",
+    "Booking.com",
+    "Crystal Bay Việt Nam",
+    "Direct",
+    "Expedia",
+    "Hotels.com",
+    "Klook",
+    "Other OTA",
+    "Traveloka",
+    "Trip.com",
+    "Walk-in"
+   ]
+  },
+  "LE_GARDEN": {
+   "astaCode": "LG",
+   "astaName": "Le Garden Resort & Spa",
+   "openedOn": "2026-11-25",
+   "address": "Tổ 3, khu phố Cửa Lấp, đặc khu Phú Quốc, tỉnh An Giang",
+   "checkinTime": "14:00",
+   "checkoutTime": "12:00",
+   "nightAuditTime": "04:00",
+   "lateCheckoutGraceMinutes": 120,
+   "lateCheckoutCapTime": "18:00",
+   "currency": "VND",
+   "timezone": "Asia/Ho_Chi_Minh",
+   "phone": "0792 932 666",
+   "ratePlans": [
+    {
+     "name": "Giá chuẩn",
+     "kind": "SOLD",
+     "default": true,
+     "meal": "BREAKFAST",
+     "postingInterval": "NIGHTLY"
+    },
+    {
+     "name": "Nội bộ",
+     "kind": "HOUSE_USE",
+     "meal": "NONE"
+    },
+    {
+     "name": "Miễn phí",
+     "kind": "COMPLIMENTARY",
+     "meal": "NONE"
+    }
+   ],
+   "paymentMethods": [
+    [
+     "CASH",
+     "Cash"
+    ],
+    [
+     "CARD",
+     "Card"
+    ],
+    [
+     "TRANSFER",
+     "Bank transfer"
+    ]
+   ],
+   "marketSegments": [
+    "Contract",
+    "Corporate",
+    "Corporate group",
+    "Retail",
+    "Tour group",
+    "Wholesale"
+   ],
+   "expenseCategories": [
+    "Goods",
+    "OTA commission",
+    "Repairs",
+    "Staff",
+    "Utilities"
+   ],
+   "roomTypes": [
+    {
+     "code": "DK",
+     "name": "Deluxe King",
+     "standardOccupancy": 2,
+     "maxAdults": 3,
+     "maxChildren": 1,
+     "rate": 1200000,
+     "extraAdult": 200000,
+     "extraChild": 100000
+    },
+    {
+     "code": "DLT",
+     "name": "Deluxe Triple",
+     "standardOccupancy": 3,
+     "maxAdults": 4,
+     "maxChildren": 1,
+     "rate": 1500000,
+     "extraAdult": 200000,
+     "extraChild": 100000
+    },
+    {
+     "code": "FAM",
+     "name": "Deluxe Family 02 Bedroom",
+     "standardOccupancy": 4,
+     "maxAdults": 5,
+     "maxChildren": 2,
+     "rate": 2400000,
+     "extraAdult": 200000,
+     "extraChild": 100000
+    }
+   ],
+   "rooms": [
+    {
+     "number": "A101",
+     "floor": 1,
+     "type": "DK"
+    },
+    {
+     "number": "A102",
+     "floor": 1,
+     "type": "DK"
+    },
+    {
+     "number": "A103",
+     "floor": 1,
+     "type": "DK"
+    },
+    {
+     "number": "A104",
+     "floor": 1,
+     "type": "DK"
+    },
+    {
+     "number": "A105",
+     "floor": 1,
+     "type": "DK"
+    },
+    {
+     "number": "A106",
+     "floor": 1,
+     "type": "DK"
+    },
+    {
+     "number": "A107",
+     "floor": 1,
+     "type": "DK"
+    },
+    {
+     "number": "A108",
+     "floor": 1,
+     "type": "DLT"
+    },
+    {
+     "number": "A201",
+     "floor": 2,
+     "type": "DK"
+    },
+    {
+     "number": "A202",
+     "floor": 2,
+     "type": "DK"
+    },
+    {
+     "number": "A203",
+     "floor": 2,
+     "type": "DK"
+    },
+    {
+     "number": "A204",
+     "floor": 2,
+     "type": "DLT"
+    },
+    {
+     "number": "A205",
+     "floor": 2,
+     "type": "DK"
+    },
+    {
+     "number": "A206",
+     "floor": 2,
+     "type": "DK"
+    },
+    {
+     "number": "A207",
+     "floor": 2,
+     "type": "DK"
+    },
+    {
+     "number": "A208",
+     "floor": 2,
+     "type": "DK"
+    },
+    {
+     "number": "B101",
+     "floor": 1,
+     "type": "DK"
+    },
+    {
+     "number": "B102",
+     "floor": 1,
+     "type": "DK"
+    },
+    {
+     "number": "B103",
+     "floor": 1,
+     "type": "DK"
+    },
+    {
+     "number": "B104",
+     "floor": 1,
+     "type": "DK"
+    },
+    {
+     "number": "B105",
+     "floor": 1,
+     "type": "DLT"
+    },
+    {
+     "number": "B106",
+     "floor": 1,
+     "type": "FAM"
+    },
+    {
+     "number": "B107",
+     "floor": 1,
+     "type": "DLT"
+    },
+    {
+     "number": "B108",
+     "floor": 1,
+     "type": "DLT"
+    },
+    {
+     "number": "B109",
+     "floor": 1,
+     "type": "DLT"
+    },
+    {
+     "number": "B110",
+     "floor": 1,
+     "type": "DK"
+    },
+    {
+     "number": "B111",
+     "floor": 1,
+     "type": "DLT"
+    },
+    {
+     "number": "B112",
+     "floor": 1,
+     "type": "DK"
+    },
+    {
+     "number": "B201",
+     "floor": 2,
+     "type": "DK"
+    },
+    {
+     "number": "B202",
+     "floor": 2,
+     "type": "DK"
+    },
+    {
+     "number": "B203",
+     "floor": 2,
+     "type": "FAM"
+    },
+    {
+     "number": "B204",
+     "floor": 2,
+     "type": "FAM"
+    },
+    {
+     "number": "B205",
+     "floor": 2,
+     "type": "DK"
+    },
+    {
+     "number": "B206",
+     "floor": 2,
+     "type": "FAM"
+    },
+    {
+     "number": "B207",
+     "floor": 2,
+     "type": "FAM"
+    },
+    {
+     "number": "B208",
+     "floor": 2,
+     "type": "FAM"
+    },
+    {
+     "number": "B209",
+     "floor": 2,
+     "type": "FAM"
+    },
+    {
+     "number": "B210",
+     "floor": 2,
+     "type": "FAM"
+    },
+    {
+     "number": "C101",
+     "floor": 1,
+     "type": "DK"
+    },
+    {
+     "number": "C102",
+     "floor": 1,
+     "type": "DK"
+    },
+    {
+     "number": "C103",
+     "floor": 1,
+     "type": "DK"
+    },
+    {
+     "number": "C104",
+     "floor": 1,
+     "type": "DK"
+    },
+    {
+     "number": "C105",
+     "floor": 1,
+     "type": "DK"
+    },
+    {
+     "number": "C106",
+     "floor": 1,
+     "type": "DK"
+    },
+    {
+     "number": "C201",
+     "floor": 2,
+     "type": "FAM"
+    },
+    {
+     "number": "C202",
+     "floor": 2,
+     "type": "FAM"
+    },
+    {
+     "number": "C203",
+     "floor": 2,
+     "type": "FAM"
+    },
+    {
+     "number": "C204",
+     "floor": 2,
+     "type": "FAM"
+    }
+   ],
+   "products": [
+    [
+     "Extra Bed",
+     400000
+    ],
+    [
+     "Phụ thu ăn sáng",
+     200000
+    ]
+   ],
+   "sources": [
+    "Agoda",
+    "Airbnb",
+    "Booking.com",
+    "CÔNG TY TNHH TRUST JOURNEY",
+    "Direct",
+    "Expedia",
+    "Hotels.com",
+    "Klook",
+    "Other OTA",
+    "Traveloka",
+    "Trip.com",
+    "Walk-in"
+   ]
+  }
+ }
+}
