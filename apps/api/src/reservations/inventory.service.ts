@@ -102,7 +102,7 @@ export class InventoryService {
     });
     const occ = await this.prisma.roomNight.findMany({
       where: { propertyId, night: { gte: toDbDate(from), lt: toDbDate(to) } },
-      select: { roomId: true, night: true, kind: true, reservationRoom: { select: { reservation: { select: { id: true, code: true, guest: { select: { fullName: true } } } } } } },
+      select: { roomId: true, night: true, kind: true, reservationRoom: { select: { ratePerNight: true, reservation: { select: { id: true, code: true, status: true, channel: true, checkIn: true, checkOut: true, adults: true, children: true, guest: { select: { fullName: true } }, agent: { select: { name: true } } } } } } },
     });
     const at = new Map<string, (typeof occ)[number]>();
     for (const o of occ) at.set(o.roomId + '|' + fromDbDate(o.night), o);
@@ -114,7 +114,16 @@ export class InventoryService {
       roomType: r.roomType,
       nights: nights.map((d) => {
         const o = at.get(r.id + '|' + d);
-        if (o) return { date: d, state: o.kind as NightState, reservation: o.reservationRoom?.reservation ? { id: o.reservationRoom.reservation.id, code: o.reservationRoom.reservation.code, guest: o.reservationRoom.reservation.guest.fullName } : null };
+        if (o) {
+          const res = o.reservationRoom?.reservation;
+          return {
+            date: d,
+            state: o.kind as NightState,
+            reservation: res
+              ? { id: res.id, code: res.code, guest: res.guest.fullName, status: res.status, source: res.agent?.name ?? res.channel, checkIn: fromDbDate(res.checkIn), checkOut: fromDbDate(res.checkOut), pax: res.adults + res.children, ratePerNight: o.reservationRoom!.ratePerNight.toString() }
+              : null,
+          };
+        }
         if (r.kind === RoomKind.WHOLE_VILLA && r.children.some((c) => at.has(c.childRoomId + '|' + d))) return { date: d, state: 'LINKED_UNAVAILABLE' as NightState, reservation: null };
         return { date: d, state: 'FREE' as NightState, reservation: null };
       }),

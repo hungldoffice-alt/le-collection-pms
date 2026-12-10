@@ -1,7 +1,9 @@
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Sensitive } from '../auth/decorators';
+import { Role } from '@lc/db';
 import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { CancelReservationDto, CreateReservationDto } from './dto';
+import { DashboardService } from './dashboard.service';
 import { InventoryService } from './inventory.service';
 import { ReservationsService } from './reservations.service';
 
@@ -10,6 +12,7 @@ export class ReservationsController {
   constructor(
     private readonly reservations: ReservationsService,
     private readonly inventory: InventoryService,
+    private readonly dashboard: DashboardService,
   ) {}
 
   @Allow(R.FRONT, 'body:propertyId')
@@ -50,6 +53,13 @@ export class ReservationsController {
   @Get('properties/:propertyId/grid')
   grid(@Param('propertyId') propertyId: string, @Query('from') from: string, @Query('to') to: string) {
     return this.inventory.grid(propertyId, from, to);
+  }
+
+  /** Tổng quan cơ sở: công suất tối nay và N ngày tới (mặc định 30), ADR, RevPAR, nguồn khách, hạng phòng. Số tiền là giá gộp. */
+  @Allow([Role.FRONT_OFFICE, Role.MANAGER, Role.ACCOUNTANT, Role.SALES], 'param:propertyId')
+  @Get('properties/:propertyId/dashboard')
+  dashboardOf(@Param('propertyId') propertyId: string, @Query('days') days?: string) {
+    return this.dashboard.property(propertyId, days ? Number(days) : 30);
   }
 
   /** Khách đến, khách đi và khách đang ở của một ngày (mặc định ngày kinh doanh). Không trả giấy tờ tuỳ thân. */
