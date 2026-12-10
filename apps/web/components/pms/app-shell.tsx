@@ -2,12 +2,13 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ChevronDown, BedDouble, ConciergeBell, Send, BookOpen, Briefcase, CalendarRange, Flower2, HandCoins, Home, LayoutGrid, MoonStar, Palette, PartyPopper, ShieldCheck, Sparkles, UtensilsCrossed, X, ReceiptText } from 'lucide-react';
+import { ChevronDown, BedDouble, ConciergeBell, Send, BookOpen, Briefcase, CalendarRange, Flower2, HandCoins, Home, LayoutGrid, MoonStar, Palette, PartyPopper, ShieldCheck, Sparkles, UtensilsCrossed, X, ReceiptText, BarChart3 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
 export const NAV = [
   { href: '/', label: 'Tổng quan', icon: Home },
+  { href: '/dashboard', label: 'Báo cáo', icon: BarChart3 },
   { href: '/tape-chart', label: 'Lịch phòng', icon: CalendarRange },
   { href: '/hk', label: 'Buồng phòng', icon: Sparkles },
   { href: '/requests', label: 'Yêu cầu khách', icon: ConciergeBell },

@@ -13,7 +13,18 @@ export interface GridRoom {
   kind: 'STANDARD' | 'WHOLE_VILLA' | 'VILLA_ROOM';
   hkStatus: string;
   roomType: { id: string; code: string; name: string };
-  nights: { date: string; state: NightState; reservation: { id: string; code: string; guest: string } | null }[];
+  nights: { date: string; state: NightState; reservation: GridReservation | null }[];
+}
+export interface GridReservation {
+  id: string;
+  code: string;
+  guest: string;
+  status: 'TENTATIVE' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED' | 'NO_SHOW';
+  source: string;
+  checkIn: string;
+  checkOut: string;
+  pax: number;
+  ratePerNight: string;
 }
 export interface Grid {
   propertyId: string;
@@ -295,3 +306,16 @@ export interface B01Report { asOf: string; openingDate: string; lines: { code: s
 export interface B02Report { from: string; to: string; prior: { from: string; to: string }; lines: { code: string; name: string; level: number; value: string; prior: string }[] }
 export interface VatPreview { period: string; from: string; to: string; rows: Record<string, string>; reducedRateAppendix: { rate: number; value: string; tax: string; reduction: string }[]; previous: { period: string; carryForward: string } | null; reconciliation: { outputLedger: string; outputReturn: string; inputLedger: string; inputReturn: string }; blockers: string[]; warnings: string[]; filed: { status: 'FILED' | 'REVOKED'; filedAt: string; filedBy: string; offsetEntryId: string | null } | null }
 export interface VatReturnRow { period: string; status: 'FILED' | 'REVOKED'; payable: string; carryForward: string; filedAt: string; filedBy: string; revokeReason: string | null }
+
+export interface Dashboard {
+  propertyId: string;
+  name: string;
+  businessDate: string;
+  days: number;
+  rooms: number;
+  today: { occupied: number; available: number; occupancy: number; adr: string; revpar: string; revenue: string; arrivals: number; arrivalsDone: number; departures: number; departuresDone: number; guests: number };
+  period: { from: string; to: string; occupancy: number; roomNights: number; revenue: string; adr: string; revpar: string };
+  forecast: { date: string; available: number; occupied: number; occupancy: number; revenue: string; adr: string }[];
+  roomTypes: { code: string; name: string; rooms: number; occupancy: number; roomNights: number; revenue: string }[];
+  sources: { source: string; roomNights: number; share: number; revenue: string }[];
+}

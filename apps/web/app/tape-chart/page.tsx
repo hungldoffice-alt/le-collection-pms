@@ -1,90 +1,196 @@
 import Link from 'next/link';
-import { type Grid, type NightState, type Property } from '@/lib/api';
+import { BarChart3, ChevronLeft, ChevronRight } from 'lucide-react';
+import { type Grid, type GridReservation, type GridRoom, type NightState, type Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { PropertyChips, propertyStyle } from '@/components/pms/property';
 import { Alert } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
-import { dmy } from '@/lib/format';
+import { dmy, money } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-/** Ô đêm: có khách = màu của cơ sở (truyền vào), các trạng thái khác dùng token. */
-const STATE: Record<NightState, { cls: string; label: string }> = {
-  FREE: { cls: 'bg-card', label: 'Trống' },
-  OCCUPIED: { cls: 'text-white', label: 'Có khách' },
+/** Ô không có khách: trống hoặc các trạng thái khoá. */
+const EMPTY: Record<Exclude<NightState, 'OCCUPIED'>, { cls: string; label: string }> = {
+  FREE: { cls: '', label: 'Trống' },
   VIRTUAL_BLOCK: { cls: 'bg-[repeating-linear-gradient(45deg,hsl(var(--muted)),hsl(var(--muted))_4px,hsl(var(--card))_4px,hsl(var(--card))_8px)]', label: 'Khoá do bán nguyên căn' },
   LINKED_UNAVAILABLE: { cls: 'bg-warning/15', label: 'Nguyên căn không bán được (phòng con đã có khách)' },
   OUT_OF_ORDER: { cls: 'bg-room-ooo/20', label: 'Hỏng, không bán' },
 };
 const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+const RANGES = [14, 30];
 
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const nightsOf = (r: GridReservation) => Math.round((Date.parse(r.checkOut) - Date.parse(r.checkIn)) / 864e5);
+/** Tên hiển thị trên thanh: bỏ danh xưng và mã đoàn dán kèm tên. */
+/** Bỏ loại hình doanh nghiệp cho gọn: CÔNG TY TNHH TRUST JOURNEY -> TRUST JOURNEY. */
+const shortSource = (s: string) => s.replace(/^(CÔNG TY|CTY)\s+(TNHH|CỔ PHẦN|CP)(\s+MTV)?\s+/i, '');
+const shortName = (g: string) => g.replace(/^(MRS?\.?|MS\.?|MISS|MR)\s+/i, '').replace(/\s+-\s+\S+$/, '').replace(/\s+\+\s*EB$/i, '').trim();
 
-export default async function TapeChart({ searchParams }: { searchParams: { property?: string; from?: string } }) {
+type Segment = { start: number; span: number; state: NightState; reservation: GridReservation | null };
+
+/** Gộp các đêm liền nhau của cùng một đặt phòng thành một thanh. */
+function segments(room: GridRoom): Segment[] {
+  const out: Segment[] = [];
+  room.nights.forEach((n, i) => {
+    const last = out[out.length - 1];
+    if (last && n.state === 'OCCUPIED' && last.state === 'OCCUPIED' && last.reservation && n.reservation?.id === last.reservation.id) last.span++;
+    else out.push({ start: i, span: 1, state: n.state, reservation: n.reservation });
+  });
+  return out;
+}
+
+export default async function TapeChart({ searchParams }: { searchParams: { property?: string; from?: string; days?: string; type?: string } }) {
   const properties = await api<Property[]>('/properties').catch(() => [] as Property[]);
   const pid = searchParams.property ?? properties.find((p) => p.kind !== 'SPA')?.id ?? 'LE_BOUTIQUE';
   const prop = properties.find((p) => p.id === pid);
-  const from = searchParams.from ?? prop?.businessDate.slice(0, 10) ?? new Date().toISOString().slice(0, 10);
-  const to = addDays(from, 14);
   const bd = prop?.businessDate.slice(0, 10);
+  const from = searchParams.from ?? (bd ? addDays(bd, -1) : new Date().toISOString().slice(0, 10));
+  const days = RANGES.includes(Number(searchParams.days)) ? Number(searchParams.days) : 14;
+  const to = addDays(from, days);
   const ps = propertyStyle(pid);
   const grid = await api<Grid>(`/properties/${pid}/grid?from=${from}&to=${to}`).catch(() => null);
+  const q = (o: { from?: string; days?: number; type?: string | null }) => {
+    const p = new URLSearchParams({ property: pid, from: o.from ?? from, days: String(o.days ?? days) });
+    const t = o.type === undefined ? searchParams.type : o.type;
+    if (t) p.set('type', t);
+    return `/tape-chart?${p}`;
+  };
+
+  // Nhóm phòng theo hạng, mỗi nhóm có dòng số phòng trống từng đêm
+  const allRooms = grid?.rooms ?? [];
+  const typeList = [...new Map(allRooms.map((r) => [r.roomType.code, r.roomType])).values()];
+  const rooms = searchParams.type ? allRooms.filter((r) => r.roomType.code === searchParams.type) : allRooms;
+  const groups = typeList.filter((t) => rooms.some((r) => r.roomType.code === t.code)).map((t) => ({ type: t, rooms: rooms.filter((r) => r.roomType.code === t.code) }));
+  const dates = allRooms[0]?.nights.map((n) => n.date) ?? [];
+  const sellable = allRooms.filter((r) => r.kind !== 'WHOLE_VILLA');
+  const occ = dates.map((_, i) => sellable.filter((r) => r.nights[i].state === 'OCCUPIED').length);
+  const free = (list: GridRoom[], i: number) => list.filter((r) => r.nights[i].state === 'FREE').length;
+
+  const cellW = days > 14 ? 'min-w-10' : 'min-w-14 sm:min-w-16';
 
   return (
     <div className="space-y-4">
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Lịch phòng</h1>
-          <p className="text-sm text-muted-foreground">{dmy(from)} đến {dmy(addDays(to, -1))}</p>
+          <p className="text-sm text-muted-foreground">{dmy(from)} đến {dmy(addDays(to, -1))} · {sellable.length} phòng</p>
         </div>
-        <span className="flex gap-1">
-          <Link aria-label="Lùi 7 ngày" className={buttonVariants({ variant: 'outline', size: 'icon' })} href={`/tape-chart?property=${pid}&from=${addDays(from, -7)}`}><ChevronLeft className="size-4" /></Link>
-          <Link className={cn(buttonVariants({ variant: 'outline' }), 'hidden sm:inline-flex')} href={`/tape-chart?property=${pid}`}>Hôm nay</Link>
-          <Link aria-label="Tới 7 ngày" className={buttonVariants({ variant: 'outline', size: 'icon' })} href={`/tape-chart?property=${pid}&from=${addDays(from, 7)}`}><ChevronRight className="size-4" /></Link>
-        </span>
+        <div className="flex flex-wrap gap-1">
+          <Link aria-label="Lùi 7 ngày" className={buttonVariants({ variant: 'outline', size: 'icon' })} href={q({ from: addDays(from, -7) })}><ChevronLeft className="size-4" /></Link>
+          <Link className={buttonVariants({ variant: 'outline' })} href={q({ from: bd ? addDays(bd, -1) : undefined })}>Hôm nay</Link>
+          <Link aria-label="Tới 7 ngày" className={buttonVariants({ variant: 'outline', size: 'icon' })} href={q({ from: addDays(from, 7) })}><ChevronRight className="size-4" /></Link>
+          {RANGES.map((n) => (
+            <Link key={n} href={q({ days: n })} aria-current={n === days ? 'page' : undefined} className={cn(buttonVariants({ variant: n === days ? 'default' : 'outline' }))}>{n} ngày</Link>
+          ))}
+          <Link className={cn(buttonVariants({ variant: 'outline' }), 'hidden sm:inline-flex')} href={`/dashboard?property=${pid}`}><BarChart3 className="size-4" />Báo cáo</Link>
+        </div>
       </div>
-      <PropertyChips items={properties.filter((p) => p.kind !== 'SPA')} active={pid} href={(id) => `/tape-chart?property=${id}&from=${from}`} />
+      <PropertyChips items={properties.filter((p) => p.kind !== 'SPA')} active={pid} href={(id) => `/tape-chart?property=${id}&days=${days}`} />
+      {typeList.length > 1 && (
+        <nav aria-label="Lọc hạng phòng" className="-mx-4 flex gap-2 overflow-x-auto px-4 text-sm [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+          <Link href={q({ type: null })} aria-current={!searchParams.type ? 'page' : undefined} className={cn('inline-flex h-9 shrink-0 items-center rounded-full border px-3', !searchParams.type ? 'border-foreground font-medium' : 'bg-card hover:bg-muted')}>Tất cả hạng</Link>
+          {typeList.map((t) => (
+            <Link key={t.code} href={q({ type: t.code })} aria-current={searchParams.type === t.code ? 'page' : undefined} className={cn('inline-flex h-9 shrink-0 items-center rounded-full border px-3', searchParams.type === t.code ? 'border-foreground font-medium' : 'bg-card hover:bg-muted')}>{t.name}</Link>
+          ))}
+        </nav>
+      )}
       {!grid ? (
         <Alert variant="destructive">Không tải được lịch phòng. Kiểm tra máy chủ API đang chạy rồi tải lại trang.</Alert>
       ) : (
-        <div className="scroll-table -mx-4 overflow-x-auto border-y bg-card sm:mx-0 sm:rounded-xl sm:border">
-          <table className="w-full border-collapse text-xs">
-            <thead>
-              <tr className="bg-muted/60">
-                <th className="sticky left-0 z-10 bg-muted p-2 text-left font-medium">Phòng</th>
-                {grid.rooms[0]?.nights.map((n) => {
-                  const wd = new Date(n.date + 'T00:00:00Z').getUTCDay();
+        <div className="scroll-table -mx-4 max-h-[75vh] overflow-auto border-y bg-card sm:mx-0 sm:rounded-xl sm:border">
+          <table className="w-full table-fixed border-separate border-spacing-0 text-xs" style={{ minWidth: 96 + dates.length * (days > 14 ? 44 : 64) }}>
+            <colgroup>
+              <col className="w-24 sm:w-40" />
+              {dates.map((d) => <col key={d} />)}
+            </colgroup>
+            <thead className="sticky top-0 z-20">
+              <tr className="bg-muted">
+                <th className="sticky left-0 z-30 border-b bg-muted p-2 text-left font-medium">Phòng</th>
+                {dates.map((d) => {
+                  const wd = new Date(d + 'T00:00:00Z').getUTCDay();
+                  const isToday = d === bd;
                   return (
-                    <th key={n.date} className={cn('min-w-12 p-1.5 font-normal sm:min-w-16', (wd === 0 || wd === 6) && 'bg-secondary', n.date === bd && 'text-primary')}>
-                      <div className="text-2xs text-muted-foreground">{WD[wd]}</div>
-                      <div className={cn('tabular-nums', n.date === bd && 'font-semibold')}>{n.date.slice(8)}/{n.date.slice(5, 7)}</div>
+                    <th key={d} className={cn(cellW, 'border-b border-l p-1 font-normal', (wd === 0 || wd === 6) && 'bg-secondary', isToday && 'bg-primary text-primary-foreground')}>
+                      <div className={cn('text-2xs', isToday ? 'opacity-90' : 'text-muted-foreground')}>{isToday && days <= 14 ? 'Hôm nay' : WD[wd]}</div>
+                      <div className="font-medium tabular-nums">{d.slice(8)}/{d.slice(5, 7)}</div>
+                    </th>
+                  );
+                })}
+              </tr>
+              <tr className="bg-card">
+                <th className="sticky left-0 z-30 border-b bg-card p-2 text-left text-2xs font-medium text-muted-foreground">Công suất</th>
+                {dates.map((d, i) => {
+                  const pct = sellable.length ? Math.round((occ[i] / sellable.length) * 100) : 0;
+                  return (
+                    <th key={d} title={`${occ[i]}/${sellable.length} phòng có khách`} className={cn('border-b border-l px-1 py-1 text-2xs font-medium tabular-nums', d === bd && 'bg-primary/5')}>
+                      <div className="mx-auto mb-0.5 h-1 w-full rounded-full bg-muted"><div className={cn('h-1 rounded-full', ps.dot)} style={{ width: `${pct}%` }} /></div>
+                      {pct}%
                     </th>
                   );
                 })}
               </tr>
             </thead>
             <tbody>
-              {grid.rooms.map((r) => (
-                <tr key={r.id} className="border-t border-border">
-                  <th className={cn('sticky left-0 z-10 max-w-[7.5rem] truncate border-l-4 bg-card p-2 text-left font-medium sm:max-w-none', ps.border, r.kind === 'VILLA_ROOM' && 'pl-5 font-normal')}>
-                    <span className="tabular-nums">{r.number}</span> <span className="hidden font-normal text-muted-foreground sm:inline">{r.roomType.name}</span>
-                  </th>
-                  {r.nights.map((n) => (
-                    <td key={n.date} title={STATE[n.state].label + (n.reservation ? ` · ${n.reservation.code} · ${n.reservation.guest}` : '')} className={cn('h-11 border-l border-border px-1 text-center text-2xs font-medium sm:h-9 sm:text-xs', STATE[n.state].cls, n.state === 'OCCUPIED' && ps.dot)}>
-                      {n.reservation && n.state === 'OCCUPIED' ? n.reservation.guest.split(' ').slice(-1)[0].replace(/[()]/g, '') : ''}
-                    </td>
-                  ))}
-                </tr>
+              {groups.map((g) => (
+                <Group key={g.type.code} name={g.type.name} rooms={g.rooms} dates={dates} bd={bd} free={free} ps={ps} />
               ))}
             </tbody>
           </table>
         </div>
       )}
-      <ul className="flex flex-wrap gap-4 text-xs text-muted-foreground">
-        {Object.entries(STATE).map(([k, v]) => (
-          <li key={k} className="flex items-center gap-2"><span className={cn('inline-block h-3 w-5 rounded-sm border border-border', v.cls, k === 'OCCUPIED' && ps.dot)} />{v.label}</li>
+      <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground" aria-label="Chú thích">
+        <li className="flex items-center gap-2"><span className={cn('inline-block h-3 w-6 rounded', ps.dot)} />Đang ở</li>
+        <li className="flex items-center gap-2"><span className={cn('inline-block h-3 w-6 rounded border-l-4', ps.soft, ps.border)} />Sắp đến (đã xác nhận)</li>
+        <li className="flex items-center gap-2"><span className="inline-block h-3 w-6 rounded bg-muted" />Đã trả phòng</li>
+        {(['VIRTUAL_BLOCK', 'OUT_OF_ORDER'] as const).map((k) => (
+          <li key={k} className="flex items-center gap-2"><span className={cn('inline-block h-3 w-6 rounded border', EMPTY[k].cls)} />{EMPTY[k].label}</li>
         ))}
+        <li>Di chuột hoặc chạm vào thanh để xem mã, ngày ở, nguồn và giá.</li>
       </ul>
     </div>
+  );
+}
+
+function Group({ name, rooms, dates, bd, free, ps }: { name: string; rooms: GridRoom[]; dates: string[]; bd?: string; free: (l: GridRoom[], i: number) => number; ps: ReturnType<typeof propertyStyle> }) {
+  return (
+    <>
+      <tr className="bg-muted/50">
+        <th className="sticky left-0 z-10 border-b bg-muted p-2 text-left text-xs font-semibold">
+          <span className="block truncate">{name}</span>
+          <span className="block text-2xs font-normal text-muted-foreground">{rooms.length} phòng · số còn trống</span>
+        </th>
+        {dates.map((d, i) => {
+          const f = free(rooms, i);
+          return <td key={d} className={cn('border-b border-l text-center text-2xs font-medium tabular-nums', f === 0 ? 'text-destructive' : 'text-muted-foreground', d === bd && 'bg-primary/5')}>{f}</td>;
+        })}
+      </tr>
+      {rooms.map((r) => (
+        <tr key={r.id} className="group/row">
+          <th className={cn('sticky left-0 z-10 border-b border-l-4 bg-card p-2 text-left font-medium group-hover/row:bg-muted', ps.border, r.kind === 'VILLA_ROOM' && 'pl-5 font-normal')}>
+            <span className="tabular-nums">{r.number}</span>
+          </th>
+          {segments(r).map((s) => {
+            const d = dates[s.start];
+            const today = bd && dates.slice(s.start, s.start + s.span).includes(bd);
+            if (s.state !== 'OCCUPIED' || !s.reservation) {
+              const st = EMPTY[s.state as Exclude<NightState, 'OCCUPIED'>] ?? EMPTY.FREE;
+              return <td key={d} colSpan={s.span} title={st.label} className={cn('h-11 border-b border-l sm:h-10', st.cls, today && s.state === 'FREE' && 'bg-primary/5')} />;
+            }
+            const res = s.reservation;
+            const cut = { left: res.checkIn < d, right: res.checkOut > addDays(dates[s.start + s.span - 1], 1) };
+            const tip = [`${res.code} · ${res.guest}`, `${dmy(res.checkIn)} → ${dmy(res.checkOut)} (${nightsOf(res)} đêm) · ${res.pax} khách`, `Nguồn: ${res.source}`, `Giá/đêm: ${money(res.ratePerNight)}`].join('\n');
+            const look =
+              res.status === 'CHECKED_IN' ? cn(ps.dot, 'text-white') : res.status === 'CHECKED_OUT' ? 'bg-muted text-muted-foreground' : cn(ps.soft, ps.border, 'border-l-4 text-foreground');
+            return (
+              <td key={d} colSpan={s.span} className={cn('h-11 border-b border-l p-0.5 sm:h-10', today && 'bg-primary/5')}>
+                <div title={tip} tabIndex={0} aria-label={tip.replace(/\n/g, '. ')} className={cn('flex h-full min-w-0 flex-col justify-center overflow-hidden px-1.5 leading-tight', look, cut.left ? 'rounded-r-md' : 'rounded-md', cut.right && 'rounded-r-none')}>
+                  <span className="truncate font-medium">{cut.left && '‹ '}{shortName(res.guest)}</span>
+                  {s.span > 1 && <span className="hidden truncate text-2xs opacity-80 sm:block">{shortSource(res.source)} · {res.pax} khách</span>}
+                </div>
+              </td>
+            );
+          })}
+        </tr>
+      ))}
+    </>
   );
 }
