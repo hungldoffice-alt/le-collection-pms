@@ -13,3 +13,4 @@
 deploy/backups
 deploy/.env
 apps/api/test/.test-*
+deploy/import
