@@ -61,6 +61,8 @@ Lần đầu mất khoảng 5–10 phút (tải và dựng ứng dụng). Sau đ
 
 ```powershell
 docker compose run --rm migrate node_modules/.bin/tsx prisma/seed.ts   # tạo 5 cơ sở, loại phòng, tài khoản admin
+docker compose run --rm migrate node_modules/.bin/tsx prisma/import-astacloud.ts   # phòng, hạng phòng, giá thật của Le Boutique và Le Garden
+docker compose run --rm -v ${PWD}/import:/import migrate node_modules/.bin/tsx prisma/import-astacloud-bookings.ts /import/astacloud-bookings.tsv   # đặt phòng + khách (file deploy\import, không đưa vào git)
 docker compose ps                                                      # các dịch vụ đều "Up"
 ```
 
