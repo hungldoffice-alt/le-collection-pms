@@ -226,6 +226,7 @@ export class FnbService {
         const r = await tx.reservation.findUnique({ where: { id: reservationId }, include: { folios: { where: { status: FolioStatus.OPEN }, orderBy: { createdAt: 'asc' } } } });
         if (!r) throw new NotFoundException('Không có đặt phòng');
         if (r.status !== ReservationStatus.CHECKED_IN) throw new ConflictException('Khách chưa nhận phòng hoặc đã trả phòng, không ghi vào phòng được');
+        if (r.noPost) throw new ConflictException('Đặt phòng này không cho ghi nợ vào phòng (No-Post): thu tiền ngay');
         if (!r.folios.length) throw new ConflictException('Đặt phòng không có folio đang mở');
         property = await lockPropertyShared(tx, r.propertyId);
         // Đoàn chọn "mọi khoản vào folio tổng": ghi thẳng vào folio tổng của sự kiện

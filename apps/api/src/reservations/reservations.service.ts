@@ -8,6 +8,7 @@ import { FolioService } from '../folio/folio.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
 import { CreateReservationDto } from './dto';
 import { InventoryService } from './inventory.service';
+import { assertPlan, planNightlyRates, stayNights } from '../rates/pricing';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD', LE_HARMONY: 'HMN' };
 
@@ -37,6 +38,7 @@ export class ReservationsService {
     if (dto.checkIn < fromDbDate(prop.businessDate)) throw new BadRequestException('Ngày đến trước ngày kinh doanh hiện tại của cơ sở');
     if (dto.walkIn && dto.checkIn !== fromDbDate(prop.businessDate)) throw new BadRequestException(`Khách vãng lai phải đến đúng ngày kinh doanh ${fromDbDate(prop.businessDate)}`);
     const channel = dto.channel ?? 'DIRECT';
+    const plan = dto.ratePlanId ? await assertPlan(tx, dto.ratePlanId, prop.id) : null;
     const segment = dto.segment ?? (await tx.bookingSource.findUnique({ where: { propertyId_name: { propertyId: prop.id, name: channel } }, select: { defaultSegment: true } }))?.defaultSegment ?? undefined;
 
     {
@@ -72,6 +74,8 @@ export class ReservationsService {
           pickup: dto.pickup ?? false,
           dropoff: dto.dropoff ?? false,
           copiedFromId: opts.copiedFromId,
+          ratePlanId: plan?.id ?? null,
+          noPost: dto.noPost ?? false,
           createdBy: actor,
         },
       });
@@ -79,14 +83,17 @@ export class ReservationsService {
         const room = await tx.room.findFirst({ where: { id: line.roomId, propertyId: prop.id }, include: { roomType: true } });
         if (!room) throw new NotFoundException('Không tìm thấy phòng trong cơ sở này');
         const extraBeds = line.extraBeds ?? 0;
+        // Có mã giá và không nhập giá tay: giá từng đêm theo mùa của mã giá
+        const nightly = plan && line.ratePerNight === undefined ? await planNightlyRates(tx, plan.id, room.roomTypeId, stayNights(dto.checkIn, dto.checkOut)) : null;
         const rr = await tx.reservationRoom.create({
           data: {
             reservationId: res.id, roomId: room.id,
-            ratePerNight: line.ratePerNight !== undefined ? BigInt(line.ratePerNight) : room.roomType.baseRate,
+            ratePerNight: line.ratePerNight !== undefined ? BigInt(line.ratePerNight) : nightly?.length ? nightly[0].rate : room.roomType.baseRate,
             extraBeds,
             extraBedRate: extraBeds ? (line.extraBedRate !== undefined ? BigInt(line.extraBedRate) : room.roomType.extraBedRate) : 0n,
           },
         });
+        if (nightly?.length) await tx.reservationNightRate.createMany({ data: nightly.map((n) => ({ reservationRoomId: rr.id, night: toDbDate(n.night), rate: n.rate })) });
         await this.inventory.hold(tx, { propertyId: prop.id, roomId: room.id, reservationRoomId: rr.id, checkIn: dto.checkIn, checkOut: dto.checkOut });
       }
       await tx.folio.create({ data: { propertyId: prop.id, reservationId: res.id, label: 'Khách' } });

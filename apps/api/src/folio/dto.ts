@@ -1,6 +1,6 @@
 import { PaymentMethod } from '@lc/db';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { DEPARTMENTS } from '@lc/shared';
 
 export class PostChargeDto {
@@ -17,10 +17,20 @@ export class RebateDto {
   @IsOptional() @Matches(/^\d{1,15}$/) amount?: string;
 }
 
+/** Ngoại tệ nhận thanh toán */
+export const FOREIGN_CURRENCIES = ['USD', 'EUR', 'KRW', 'CNY', 'JPY', 'AUD'] as const;
+
 export class PaymentDto {
   @IsEnum(PaymentMethod) method: PaymentMethod;
-  /** Số nguyên VND; âm = hoàn tiền */
-  @Matches(/^-?\d{1,15}$/, { message: 'amount phải là số nguyên VND' }) amount: string;
+  /** Số nguyên VND; âm = hoàn tiền. Thu ngoại tệ thì bỏ trống: máy chủ quy đổi theo tỷ giá ngày. */
+  @ValidateIf((o: PaymentDto) => !o.currency || o.currency === 'VND')
+  @Matches(/^-?\d{1,15}$/, { message: 'amount phải là số nguyên VND' })
+  amount: string;
+  /** Thu ngoại tệ: mã tiền (USD, EUR…) và số tiền ngoại tệ (tối đa 2 số lẻ, âm = hoàn) */
+  @IsOptional() @IsIn(['VND', ...FOREIGN_CURRENCIES]) currency?: string;
+  @ValidateIf((o: PaymentDto) => !!o.currency && o.currency !== 'VND')
+  @Matches(/^-?\d{1,12}(\.\d{1,2})?$/, { message: 'foreignAmount phải là số, tối đa 2 số lẻ' })
+  foreignAmount?: string;
   @IsOptional() @IsString() reference?: string;
   /** CITY_LEDGER: đối tác nhận công nợ; bỏ trống = đối tác của đặt phòng */
   @IsOptional() @IsUUID() agentId?: string;
