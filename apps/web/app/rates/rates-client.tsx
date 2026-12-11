@@ -150,3 +150,24 @@ export function FxForm({ bd, currencies }: { bd: string; currencies: string[] })
     </div>
   );
 }
+
+/** Chính sách huỷ / không đến của mã giá */
+export function PolicyEditor({ id, refundable, value }: { id: string; refundable: boolean; value: { cancelFreeDays: number; cancelFeeNights: number; noShowFeeNights: number } }) {
+  const [f, setF] = useState({ cancelFreeDays: String(value.cancelFreeDays), cancelFeeNights: String(value.cancelFeeNights), noShowFeeNights: String(value.noShowFeeNights) });
+  const { act, pending, note } = useAct();
+  const n = (s: string) => Number(s || '0');
+  const changed = n(f.cancelFreeDays) !== value.cancelFreeDays || n(f.cancelFeeNights) !== value.cancelFeeNights || n(f.noShowFeeNights) !== value.noShowFeeNights;
+  if (!refundable) return <p className="text-xs text-muted-foreground">Không hoàn huỷ: huỷ hoặc không đến đều thu toàn bộ tiền phòng.</p>;
+  return (
+    <div className="space-y-2 rounded-lg border p-3">
+      <div className="text-sm font-medium">Chính sách huỷ, không đến</div>
+      <div className="grid grid-cols-3 gap-2">
+        <label className="text-xs text-muted-foreground">Huỷ miễn phí trước (ngày)<input inputMode="numeric" className={ui.input} value={f.cancelFreeDays} onChange={(e) => setF({ ...f, cancelFreeDays: digits(e.target.value) })} /></label>
+        <label className="text-xs text-muted-foreground">Huỷ muộn thu (đêm)<input inputMode="numeric" className={ui.input} value={f.cancelFeeNights} onChange={(e) => setF({ ...f, cancelFeeNights: digits(e.target.value) })} /></label>
+        <label className="text-xs text-muted-foreground">Không đến thu (đêm)<input inputMode="numeric" className={ui.input} value={f.noShowFeeNights} onChange={(e) => setF({ ...f, noShowFeeNights: digits(e.target.value) })} /></label>
+      </div>
+      <button className={ui.small} disabled={pending || !changed} onClick={() => act(() => updatePlan(id, { cancelFreeDays: n(f.cancelFreeDays), cancelFeeNights: n(f.cancelFeeNights), noShowFeeNights: n(f.noShowFeeNights) }), 'Đã lưu chính sách')}>Lưu chính sách</button>
+      {note}
+    </div>
+  );
+}

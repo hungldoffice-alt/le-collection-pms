@@ -1777,20 +1777,24 @@ enum MealPlan {
 
 /// Mã giá theo cơ sở (BAR, BB, NRF, combo…): giá theo hạng phòng và theo mùa, kèm gói dịch vụ tách doanh thu khi Night Audit
 model RatePlan {
-  id           String            @id @default(uuid()) @db.Uuid
-  propertyId   String            @map("property_id")
-  code         String
-  name         String
-  mealPlan     MealPlan          @default(RO) @map("meal_plan")
-  refundable   Boolean           @default(true)
-  description  String?
-  isActive     Boolean           @default(true) @map("is_active")
-  sort         Int               @default(0)
-  createdAt    DateTime          @default(now()) @map("created_at")
-  property     Property          @relation(fields: [propertyId], references: [id])
-  prices       RatePlanPrice[]
-  packages     RatePlanPackage[]
-  reservations Reservation[]
+  id              String            @id @default(uuid()) @db.Uuid
+  propertyId      String            @map("property_id")
+  code            String
+  name            String
+  mealPlan        MealPlan          @default(RO) @map("meal_plan")
+  refundable      Boolean           @default(true)
+  description     String?
+  isActive        Boolean           @default(true) @map("is_active")
+  sort            Int               @default(0)
+  /// Chính sách huỷ: huỷ trước ngày đến từ N ngày trở lên thì miễn phí; muộn hơn thu số đêm đầu; không đến thu số đêm đầu
+  cancelFreeDays  Int               @default(1) @map("cancel_free_days")
+  cancelFeeNights Int               @default(1) @map("cancel_fee_nights")
+  noShowFeeNights Int               @default(1) @map("no_show_fee_nights")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  property        Property          @relation(fields: [propertyId], references: [id])
+  prices          RatePlanPrice[]
+  packages        RatePlanPackage[]
+  reservations    Reservation[]
 
   @@unique([propertyId, code])
   @@map("rate_plans")

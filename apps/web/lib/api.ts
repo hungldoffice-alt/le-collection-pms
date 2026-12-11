@@ -408,7 +408,7 @@ export interface CashierShift { id: string; propertyId: string; outletId: string
 export type MealPlan = 'RO' | 'BB' | 'HB' | 'FB';
 export interface RatePlanPrice { id: string; ratePlanId: string; roomTypeId: string; fromDate: string; toDate: string; price: string }
 export interface RatePlanPackage { id: string; ratePlanId: string; department: string; name: string; adultAmount: string; childAmount: string }
-export interface RatePlan { id: string; propertyId: string; code: string; name: string; mealPlan: MealPlan; refundable: boolean; description: string | null; isActive: boolean; sort: number; prices: RatePlanPrice[]; packages: RatePlanPackage[] }
+export interface RatePlan { id: string; propertyId: string; code: string; name: string; mealPlan: MealPlan; refundable: boolean; description: string | null; isActive: boolean; sort: number; cancelFreeDays: number; cancelFeeNights: number; noShowFeeNights: number; prices: RatePlanPrice[]; packages: RatePlanPackage[] }
 export interface RateQuote { ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan; refundable: boolean }; nights: { night: string; rate: string }[]; total: string; average: string; packages: RatePlanPackage[] }
 export interface ExchangeRateRow { currency: string; date: string; rate: string; createdBy: string | null }
 export interface SpecialService { id: string; propertyId: string; code: string; name: string; price: string; department: string; forHousekeeping: boolean; isActive: boolean }
