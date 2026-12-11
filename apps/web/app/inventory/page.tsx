@@ -162,10 +162,10 @@ async function DocsTab({ q, from, to, type, pid, whName }: { q: string; from: st
       <form className="flex flex-wrap items-end gap-2 text-sm">
         <input type="hidden" name="tab" value="docs" />
         {pid && <input type="hidden" name="property" value={pid} />}
-        <label className="space-y-1">Loại<select name="type" defaultValue={type ?? ''} className="block h-9 rounded-md border px-2"><option value="">Mọi loại</option>{Object.entries(DOC_VI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-        <label className="space-y-1">Từ ngày<input type="date" name="from" defaultValue={from} className="block h-9 rounded-md border px-2" /></label>
-        <label className="space-y-1">Đến ngày<input type="date" name="to" defaultValue={to} className="block h-9 rounded-md border px-2" /></label>
-        <button className="h-9 rounded-md border px-3">Xem</button>
+        <label className="space-y-1">Loại<select name="type" defaultValue={type ?? ''} className="block h-11 rounded-md border px-2"><option value="">Mọi loại</option>{Object.entries(DOC_VI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        <label className="space-y-1">Từ ngày<input type="date" name="from" defaultValue={from} className="block h-11 rounded-md border px-2" /></label>
+        <label className="space-y-1">Đến ngày<input type="date" name="to" defaultValue={to} className="block h-11 rounded-md border px-2" /></label>
+        <button className="h-11 rounded-md border px-3">Xem</button>
       </form>
       {docs.length === 0 ? (
         <EmptyState title="Không có phiếu kho trong khoảng ngày này" />

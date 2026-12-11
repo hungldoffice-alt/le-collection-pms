@@ -196,7 +196,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
                     {t.rooms.map((r) => {
                       const on = picked.some((x) => x.roomId === r.id);
                       return (
-                        <button key={r.id} type="button" aria-pressed={on} onClick={() => toggle(t, r)} className={cn('inline-flex h-11 min-w-16 items-center justify-center gap-1 rounded-lg border px-3 text-sm tabular-nums sm:h-9', on ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:bg-muted')}>
+                        <button key={r.id} type="button" aria-pressed={on} onClick={() => toggle(t, r)} className={cn('inline-flex h-11 min-w-16 items-center justify-center gap-1 rounded-lg border px-3 text-sm tabular-nums', on ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:bg-muted')}>
                           {on && <Check className="size-3.5" />}{r.number}
                           {walkIn && r.hkStatus !== 'CLEAN' && r.hkStatus !== 'INSPECTED' && <span className="sr-only">(chưa sạch)</span>}
                         </button>
@@ -222,7 +222,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
               <label className="text-xs text-muted-foreground sm:col-span-2">Họ tên khách đặt
                 <span className="flex gap-2">
                   <input name="fullName" className={cn(ui.input, 'flex-1')} value={guest.fullName} onChange={(e) => { setGuest((g) => ({ ...g, fullName: e.target.value })); setMatches(null); }} autoComplete="off" />
-                  <button type="button" className={cn(ui.small, 'mt-1 h-11 shrink-0 sm:h-10')} disabled={searching || (guest.fullName.trim().length < 2 && guest.phone.trim().length < 4)} onClick={findGuest}>Tìm khách cũ</button>
+                  <button type="button" className={cn(ui.small, 'mt-1 h-11 shrink-0')} disabled={searching || (guest.fullName.trim().length < 2 && guest.phone.trim().length < 4)} onClick={findGuest}>Tìm khách cũ</button>
                 </span>
               </label>
             )}

@@ -16,6 +16,11 @@
     --color-module-hotel: #134E4A;
     --color-module-fnb: #C2410C;
     --color-module-spa: #4D7C0F;
+    /* Nền nhẹ theo phân hệ: mục menu đang chọn, thẻ nhấn */
+    --color-module-hotel-soft: #F0FDFA;
+    --color-module-fnb-soft: #FFF7ED;
+    --color-module-spa-soft: #F7FEE7;
+    --color-module-hk-soft: #FFFBEB;
     --surface-canvas: #FAF9F6;
     --surface-card: #FFFFFF;
     --surface-subtle: #F3F1EC;

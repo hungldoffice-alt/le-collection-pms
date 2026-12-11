@@ -60,7 +60,7 @@ export default async function HotelStatusPage({ searchParams }: { searchParams: 
 
       <nav aria-label="Lọc phòng" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
         {chips.map(([k, label, n]) => (
-          <Link key={k} href={href({ f: k })} aria-current={f === k ? 'page' : undefined} className={cn('flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm sm:h-9', f === k ? 'border-primary bg-primary text-primary-foreground' : 'bg-card text-foreground')}>
+          <Link key={k} href={href({ f: k })} aria-current={f === k ? 'page' : undefined} className={cn('flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm', f === k ? 'border-primary bg-primary text-primary-foreground' : 'bg-card text-foreground')}>
             {label}<span className={cn('tabular-nums', f === k ? 'opacity-80' : 'text-muted-foreground')}>{n}</span>
           </Link>
         ))}

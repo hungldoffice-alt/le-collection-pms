@@ -82,7 +82,7 @@ export default async function Reservations({ searchParams: sp }: { searchParams:
       <PropertyChips items={properties} active={pid} href={(id) => `/reservations?property=${id}&view=${view === 'custom' ? 'all' : view}`} />
       <nav aria-label="Chế độ xem" className="-mx-4 flex gap-2 overflow-x-auto px-4 text-sm [scrollbar-width:none] sm:mx-0 sm:px-0">
         {VIEWS.map((v) => (
-          <Link key={v.key} href={link({ view: v.key })} aria-current={view === v.key ? 'page' : undefined} className={cn('inline-flex h-9 shrink-0 items-center rounded-full border px-3', view === v.key ? 'border-foreground font-medium' : 'bg-card hover:bg-muted')}>{v.label}</Link>
+          <Link key={v.key} href={link({ view: v.key })} aria-current={view === v.key ? 'page' : undefined} className={cn('inline-flex h-11 shrink-0 items-center rounded-full border px-3', view === v.key ? 'border-foreground font-medium' : 'bg-card hover:bg-muted')}>{v.label}</Link>
         ))}
       </nav>
       <form action="/reservations" className="grid grid-cols-2 gap-2 rounded-xl border bg-card p-3 text-sm sm:grid-cols-4 lg:grid-cols-8">

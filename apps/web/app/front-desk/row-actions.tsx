@@ -19,7 +19,7 @@ export function RowActions({ id, code, status, tab }: { id: string; code: string
       const r = await fn();
       if (r.error) setErr(r.error);
     });
-  const btn = cn(buttonVariants({ size: 'sm' }), 'h-10 sm:h-8');
+  const btn = cn(buttonVariants({ size: 'sm' }), 'h-11');
   return (
     <div className="flex w-full flex-col items-end gap-1 sm:w-auto">
       <div className="flex gap-2">
@@ -29,7 +29,7 @@ export function RowActions({ id, code, status, tab }: { id: string; code: string
         {tab === 'departures' && status === 'CHECKED_IN' && can('FO.CHECKOUT') && (
           <button className={btn} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.checkout', subject: `Đặt phòng ${code}`, details: ['Folio phải đã thanh toán đủ, nếu còn nợ hệ thống sẽ báo số dư.'] })) go(() => checkOut(id)); }} aria-label={`Trả phòng ${code}`}>Trả phòng</button>
         )}
-        <Link className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-10 sm:h-8')} href={`/reservations/${id}`}>Chi tiết</Link>
+        <Link className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-11')} href={`/reservations/${id}`}>Chi tiết</Link>
       </div>
       {err && (
         <p role="alert" className="max-w-xs text-right text-xs text-destructive">

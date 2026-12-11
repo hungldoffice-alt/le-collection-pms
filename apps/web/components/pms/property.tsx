@@ -45,7 +45,8 @@ export function PropertyTag({ id, full, className }: { id: string; full?: boolea
 /** Chip lọc theo cơ sở (Link): cao 44px trên cảm ứng, đang chọn = nền màu cơ sở. Cuộn ngang trên điện thoại. */
 export function PropertyChips({ items, active, href }: { items: { id: string; name: string }[]; active?: string; href: (id: string) => string }) {
   return (
-    <nav aria-label="Chọn cơ sở" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+    <nav aria-label="Chọn cơ sở" className="-mx-4 flex overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
+      <div className="inline-flex gap-1 rounded-full bg-secondary p-1">
       {items.map((p) => {
         const s = propertyStyle(p.id);
         const on = p.id === active;
@@ -55,15 +56,17 @@ export function PropertyChips({ items, active, href }: { items: { id: string; na
             href={href(p.id)}
             aria-current={on ? 'page' : undefined}
             className={cn(
-              'inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors sm:h-9',
-              on ? cn(s.dot, 'border-transparent text-white') : 'border-border bg-card hover:bg-muted',
+              // Nút phân đoạn: nền #F3F1EC, mục đang chọn nổi lên nền trắng, chấm màu cơ sở
+              'inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors',
+              on ? 'bg-card text-foreground shadow-card ring-1 ring-border' : 'text-muted-foreground hover:bg-card/60 hover:text-foreground',
             )}
           >
-            <span className={cn('size-2 rounded-full', on ? 'bg-white/80' : s.dot)} aria-hidden />
+            <span className={cn('size-2.5 rounded-full', s.dot)} aria-hidden />
             {s.short || p.name}
           </Link>
         );
       })}
+      </div>
     </nav>
   );
 }

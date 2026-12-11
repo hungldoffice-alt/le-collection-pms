@@ -20,7 +20,7 @@ export interface ShellProperty {
   businessDate: string;
 }
 
-const btn = 'inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-sm text-white/85 transition-colors hover:bg-white/10 hover:text-white';
+const btn = 'inline-flex h-11 items-center gap-1.5 rounded-md px-2.5 text-sm text-foreground/80 transition-colors hover:bg-muted hover:text-foreground';
 const fmtDate = (d: string) => {
   const [y, m, day] = d.split('-');
   return `${day}/${m}/${y}`;
@@ -57,14 +57,14 @@ export function PropertySwitcher({ properties, current, chain, wanted = '' }: { 
   if (!chain && properties.length === 1 && cur && st)
     return (
       <span className={cn(btn, 'pointer-events-none min-w-0 max-w-[11rem] sm:max-w-[16rem]')} aria-label="Cơ sở làm việc">
-        <span className={cn('size-2.5 shrink-0 rounded-full ring-2 ring-white/30', st.dot)} aria-hidden />
+        <span className={cn('size-2.5 shrink-0 rounded-full ring-2 ring-white', st.dot)} aria-hidden />
         <span className="truncate">{st.short || cur.name}</span>
       </span>
     );
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className={cn(btn, 'min-w-0 max-w-[11rem] border border-white/15 sm:max-w-[16rem]', pending && 'opacity-60')} aria-label="Chọn cơ sở làm việc">
-        {st ? <span className={cn('size-2.5 shrink-0 rounded-full ring-2 ring-white/30', st.dot)} aria-hidden /> : <Building2 className="size-4 shrink-0" />}
+      <DropdownMenuTrigger className={cn(btn, 'min-w-0 max-w-[11rem] border border-border bg-card sm:max-w-[16rem]', pending && 'opacity-60')} aria-label="Chọn cơ sở làm việc">
+        {st ? <span className={cn('size-2.5 shrink-0 rounded-full ring-2 ring-white', st.dot)} aria-hidden /> : <Building2 className="size-4 shrink-0" />}
         <span className="truncate">{cur ? propertyStyle(cur.id).short || cur.name : 'Toàn chuỗi'}</span>
         <ChevronDown className="size-3.5 shrink-0 opacity-70" />
       </DropdownMenuTrigger>
@@ -95,7 +95,7 @@ export function BusinessDate({ date: raw }: { date: string }) {
   const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
   const behind = date < today;
   return (
-    <span className={cn('hidden h-7 items-center gap-1.5 rounded-full px-2.5 text-xs md:inline-flex', behind ? 'bg-brand-gold/25 text-white' : 'bg-white/10 text-white/80')} title={behind ? 'Ngày kinh doanh chưa qua Kiểm toán đêm' : 'Ngày kinh doanh'}>
+    <span className={cn('hidden h-7 items-center gap-1.5 rounded-full px-2.5 text-xs md:inline-flex', behind ? 'bg-warning/10 text-warning' : 'bg-muted text-muted-foreground')} title={behind ? 'Ngày kinh doanh chưa qua Kiểm toán đêm' : 'Ngày kinh doanh'}>
       <CalendarDays className="size-3.5" />
       <span className="tabular-nums">{fmtDate(date)}</span>
     </span>
@@ -108,7 +108,7 @@ export function QuickCreate({ me }: { me: Access }) {
   if (!items.length) return null;
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className={cn(btn, 'bg-white/10')} aria-label="Tạo mới">
+      <DropdownMenuTrigger className={cn(btn, 'bg-primary px-3 text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground')} aria-label="Tạo mới">
         <Plus className="size-4" />
         <span className="hidden sm:inline">Mới</span>
       </DropdownMenuTrigger>
@@ -147,7 +147,7 @@ export function InboxBell({ propertyIds }: { propertyIds: string[] }) {
     <DropdownMenu onOpenChange={(o) => o && load()}>
       <DropdownMenuTrigger className={cn(btn, 'relative w-9 justify-center px-0')} aria-label={total ? `Việc cần làm: ${total}` : 'Việc cần làm'}>
         <Bell className="size-[18px]" />
-        {total > 0 && <span className="absolute right-0.5 top-0.5 min-w-[1.1rem] rounded-full bg-brand-gold px-1 text-center text-[0.65rem] font-semibold leading-[1.1rem] text-lagoon-900 tabular-nums">{total > 99 ? '99+' : total}</span>}
+        {total > 0 && <span className="absolute right-0.5 top-0.5 min-w-[1.1rem] rounded-full bg-brand-secondary px-1 text-center text-[0.7rem] font-semibold leading-[1.1rem] text-white tabular-nums">{total > 99 ? '99+' : total}</span>}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80">
         <DropdownMenuLabel>Việc cần làm</DropdownMenuLabel>
@@ -175,7 +175,7 @@ export function UserMenu({ name }: { name: string }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className={cn(btn, 'max-w-48')} aria-label="Tài khoản">
-        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white/15 text-xs font-semibold">{initials(name)}</span>
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{initials(name)}</span>
         <span className="hidden truncate xl:inline">{name}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-52">
@@ -295,10 +295,10 @@ export function CommandPalette({ me, propertyId }: { me: Access; propertyId: str
   let last = '';
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={cn(btn, 'w-9 justify-center px-0 lg:w-64 lg:justify-start lg:border lg:border-white/15 lg:bg-white/5 lg:px-3 lg:text-white/60')} aria-label="Tìm kiếm và lệnh nhanh">
+      <button type="button" onClick={() => setOpen(true)} className={cn(btn, 'w-9 justify-center px-0 lg:w-64 lg:justify-start lg:border lg:border-border lg:bg-secondary lg:px-3 lg:text-muted-foreground')} aria-label="Tìm kiếm và lệnh nhanh">
         <Search className="size-4 shrink-0" />
         <span className="hidden flex-1 truncate whitespace-nowrap text-left lg:inline">Tìm kiếm nhanh</span>
-        <kbd className="hidden rounded border border-white/20 px-1.5 font-sans text-[0.65rem] lg:inline">Ctrl K</kbd>
+        <kbd className="hidden rounded border border-border bg-card px-1.5 font-sans text-[0.65rem] lg:inline">Ctrl K</kbd>
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="gap-0 p-0 sm:top-[15%] sm:max-w-xl sm:translate-y-0">
