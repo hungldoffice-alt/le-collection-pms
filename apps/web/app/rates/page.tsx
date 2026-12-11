@@ -6,7 +6,7 @@ import { LinkTabs } from '@/components/ui/link-tabs';
 import { dmy } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { FX_CURRENCIES, MEAL_PLAN } from './labels';
-import { FxForm, PackagesEditor, PlanForm, PlanToggle, PriceDelete, PriceForm, ServiceForm, ServiceToggle } from './rates-client';
+import { FxForm, PackagesEditor, PlanForm, PlanToggle, PolicyEditor, PriceDelete, PriceForm, ServiceForm, ServiceToggle } from './rates-client';
 
 const TABS = [['plans', 'Mã giá'], ['services', 'Dịch vụ đặc biệt'], ['fx', 'Tỷ giá']] as const;
 const addDays = (s: string, n: number) => new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -54,6 +54,11 @@ async function Plans({ pid, bd, canEdit }: { pid: string; bd: string; canEdit: b
               </div>
             </div>
             {p.description && <p className="text-sm text-muted-foreground">{p.description}</p>}
+            {canEdit ? (
+              <PolicyEditor id={p.id} refundable={p.refundable} value={{ cancelFreeDays: p.cancelFreeDays, cancelFeeNights: p.cancelFeeNights, noShowFeeNights: p.noShowFeeNights }} />
+            ) : (
+              <p className="text-xs text-muted-foreground">{p.refundable ? `Huỷ miễn phí trước ngày đến ${p.cancelFreeDays} ngày, huỷ muộn thu ${p.cancelFeeNights} đêm, không đến thu ${p.noShowFeeNights} đêm.` : 'Không hoàn huỷ: thu toàn bộ tiền phòng.'}</p>
+            )}
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 font-medium">Hạng phòng</th><th className="py-1 font-medium">Từ ngày</th><th className="py-1 font-medium">Đến ngày</th><th className="py-1 text-right font-medium">Giá/đêm</th>{canEdit && <th />}</tr></thead>

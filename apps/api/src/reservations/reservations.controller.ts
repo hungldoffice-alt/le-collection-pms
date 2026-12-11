@@ -2,7 +2,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Sensitive, Perm } from '../auth/decorators';
 import { Role } from '@lc/db';
 import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { AddSharerDto, CancelReservationDto, ChangeDatesDto, ConfirmWaitlistDto, CopyReservationDto, ExtraBedDto, WaitlistDto, CreateReservationDto, ListReservationsQuery, MoveRoomDto, NoShowDto, SetRateDto, UpdateReservationDto } from './dto';
+import { AddSharerDto, CancelReservationDto, ChangeDatesDto, ConfirmWaitlistDto, CopyReservationDto, ExtraBedDto, WaitlistDto, CreateReservationDto, ListReservationsQuery, MoveRoomDto, NoShowDto, FeeQuery, SetRateDto, UpdateReservationDto } from './dto';
 import { AddFolioDto, CheckOutDto } from '../folio/dto';
 import { FrontDeskService } from './front-desk.service';
 import { DashboardService } from './dashboard.service';
@@ -74,7 +74,7 @@ export class ReservationsController {
   @Post('reservations/:id/no-show')
   @Perm('FO.RES.CANCEL')
   noShow(@Param('id', ParseUUIDPipe) id: string, @Body() dto: NoShowDto, @CurrentUser() u?: AuthUser) {
-    return this.desk.noShow(id, dto.reason, u?.username);
+    return this.desk.noShow(id, dto.reason, u?.username, { feeAmount: dto.feeAmount, user: u });
   }
 
   /** Danh sách chờ: chưa giữ phòng; kèm số phòng trống hiện có của hạng phòng muốn đặt. */
@@ -153,11 +153,18 @@ export class ReservationsController {
     return r;
   }
 
+  /** Phí huỷ / không đến theo chính sách mã giá (để lễ tân xem trước khi huỷ) */
+  @Get('reservations/:id/cancel-fee')
+  @Allow([...R.FRONT, Role.SALES], 'reservation')
+  cancelFee(@Param('id', ParseUUIDPipe) id: string, @Query() q: FeeQuery) {
+    return this.reservations.feeQuote(id, q.kind);
+  }
+
   @Allow(R.FRONT, 'reservation')
   @Post('reservations/:id/cancel')
   @Perm('FO.RES.CANCEL')
   cancel(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelReservationDto, @CurrentUser() u?: AuthUser) {
-    return this.reservations.cancel(id, dto.reason, u?.username);
+    return this.reservations.cancel(id, dto.reason, u?.username, { feeAmount: dto.feeAmount, user: u });
   }
 
   @Allow(R.FRONT, 'reservation')

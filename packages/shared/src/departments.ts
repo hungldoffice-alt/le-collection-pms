@@ -34,6 +34,8 @@ export const DEPARTMENTS = {
   SHOP: { name: 'Cửa hàng', usali: 'OOD', revenueAccount: '5111' },
   DAMAGE: { name: 'Bồi thường hư hỏng', usali: 'MISC', revenueAccount: '711', vatBp: 0, serviceCharge: false },
   MISC: { name: 'Thu khác', usali: 'MISC', revenueAccount: '5113' },
+  /** Phí huỷ, không đến: khoản bồi thường vi phạm hợp đồng, không chịu VAT (TT 219 điều 5), hạch toán thu nhập khác */
+  CANCEL_FEE: { name: 'Phí huỷ, không đến', usali: 'ROOMS', revenueAccount: '711', vatBp: 0, serviceCharge: false },
 } as const satisfies Record<string, DepartmentDef>;
 
 export type DepartmentCode = keyof typeof DEPARTMENTS;
