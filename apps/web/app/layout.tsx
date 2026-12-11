@@ -11,6 +11,7 @@ import { api } from '@/lib/server-api';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { AccessProvider } from '@/components/pms/access';
 import { ConfirmProvider } from '@/components/pms/confirm';
+import { FeedbackProvider } from '@/components/pms/feedback';
 import './globals.css';
 
 // Be Vietnam Pro: chữ giao diện, thiết kế cho tiếng Việt, chữ số đều. Lora: tiêu đề, nét boutique.
@@ -45,6 +46,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="vi" className={`${sans.variable} ${display.variable}`}>
       <body className="min-h-dvh" data-sidebar={user ? (collapsed ? 'collapsed' : 'open') : undefined}>
+        <FeedbackProvider>
         <TooltipProvider>
         <AccessProvider value={me}>
           <ConfirmProvider>
@@ -81,6 +83,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </ConfirmProvider>
         </AccessProvider>
         </TooltipProvider>
+        </FeedbackProvider>
       </body>
     </html>
   );
