@@ -50,7 +50,8 @@ export default async function ReportsPage({ searchParams: sp }: { searchParams: 
   return (
     <div className="space-y-4">
       <div className="print:hidden">
-        <PageHeader title="Trung tâm báo cáo" description="Chọn báo cáo, đặt cơ sở và ngày, rồi in (lưu PDF) hoặc tải Excel. Mỗi người chỉ thấy báo cáo theo quyền của mình." />
+        <PageHeader title="Trung tâm báo cáo" description="Chọn báo cáo, đặt cơ sở và ngày, rồi in (lưu PDF) hoặc tải Excel. Mỗi người chỉ thấy báo cáo theo quyền của mình." actions={<Link href={`/reports/schedules${def ? `?${qs({ key: def.key, propertyId: pid })}` : ''}`} className={buttonVariants({ variant: 'outline', className: 'h-11' })}>Gửi định kỳ qua email</Link>} />
+        <Link href={`/reports/schedules${def ? `?${qs({ key: def.key, propertyId: pid })}` : ''}`} className="mt-2 inline-block text-sm text-primary underline sm:hidden">Gửi định kỳ qua email</Link>
       </div>
       <div className="grid gap-4 lg:grid-cols-[16rem_1fr] print:block">
         <nav className="space-y-4 print:hidden" aria-label="Danh mục báo cáo">
@@ -137,7 +138,7 @@ export default async function ReportsPage({ searchParams: sp }: { searchParams: 
                         <tbody>
                           {result.rows.map((r, i) => (
                             <tr key={i} className="border-t">
-                              {result!.columns.map((c, ci) => <td key={c.key} className={cn('px-3 py-1.5', ci === 0 && 'whitespace-nowrap', num(c.type) && 'text-right tabular-nums', c.type === 'date' && 'whitespace-nowrap tabular-nums')}>{fmt(r[c.key], c.type)}</td>)}
+                              {result!.columns.map((c, ci) => <td key={c.key} className={cn('px-3 py-1.5', ci === 0 && 'whitespace-nowrap', num(c.type) && 'whitespace-nowrap text-right tabular-nums', c.type === 'date' && 'whitespace-nowrap tabular-nums', !c.type && String(r[c.key] ?? '').length > 24 && 'min-w-[14rem]')}>{fmt(r[c.key], c.type)}</td>)}
                             </tr>
                           ))}
                         </tbody>

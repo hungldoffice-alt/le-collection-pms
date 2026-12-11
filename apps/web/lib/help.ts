@@ -1,0 +1,71 @@
+/**
+ * Trợ giúp theo từng trang (học từ ASTA: nút "?" cạnh tiêu đề mở hướng dẫn ngắn của đúng màn hình đang xem).
+ * Khoá là đường dẫn; trang con dùng trợ giúp của đường dẫn dài nhất khớp được.
+ * Viết cho nhân viên: làm gì ở đây, các bước chính, lưu ý hay gặp. Không quá 5 bước.
+ */
+export interface PageHelp { title: string; intro: string; steps?: string[]; tips?: string[] }
+
+export const PAGE_HELP: Record<string, PageHelp> = {
+  '/': { title: 'Trang chủ', intro: 'Tổng quan theo vai trò của anh/chị. Dùng thanh bên trái hoặc Ctrl+K để đi nhanh tới màn hình cần làm.', tips: ['Ctrl+K (trên điện thoại: nút kính lúp) tìm khách, mã đặt phòng, số phòng hoặc tên màn hình.', 'Nút "+ Mới" tạo nhanh đặt phòng, khách vãng lai, bill nhà hàng, lịch spa.'] },
+  '/ws': { title: 'Trang chủ phân hệ', intro: 'Các việc cần làm hôm nay của phân hệ: số liệu chính và lối tắt.', tips: ['Bấm vào từng thẻ số liệu để mở danh sách chi tiết.'] },
+  '/front-desk': {
+    title: 'Quầy lễ tân', intro: 'Khách đến, khách đi và khách đang ở trong ngày kinh doanh hiện tại.',
+    steps: ['Khách đến: kiểm tra phòng đã sạch, bấm Nhận phòng; chưa gán phòng thì chọn phòng trước.', 'Khách đi: mở folio, thu hết số dư, bấm Trả phòng.', 'Khách vãng lai: nút "+ Mới" → Khách vãng lai.'],
+    tips: ['Không trả phòng được khi folio còn số dư: thu tiền hoặc chuyển công nợ đối tác trước.', 'Trả phòng nhầm: mở đặt phòng → "Mở lại trả phòng" (ghi nhật ký kiểm soát).'],
+  },
+  '/tape-chart': { title: 'Lịch phòng', intro: 'Mỗi dòng một phòng, mỗi cột một ngày; thanh màu là đặt phòng. Dòng trên cùng là công suất từng ngày.', tips: ['Bấm vào thanh để mở đặt phòng; bấm ô trống để tạo đặt phòng cho phòng và ngày đó.', 'Đổi phòng, đổi ngày làm trong trang đặt phòng để có ghi nhật ký.'] },
+  '/reservations': {
+    title: 'Đặt phòng', intro: 'Tìm, lọc và mở đặt phòng. Gõ tên khách không dấu vẫn tìm được.',
+    steps: ['Lọc theo trạng thái, ngày đến hoặc gõ tên, mã, số điện thoại.', 'Mở đặt phòng để nhận/trả phòng, đổi phòng, đổi giá, xem folio.'],
+    tips: ['Đổi giá phòng cần ghi lý do và hiện trong báo cáo "Ghi đè giá và giảm giá".', 'Huỷ đặt phòng có thể thu phí huỷ theo chính sách bảng giá.'],
+  },
+  '/reservations/new': { title: 'Đặt phòng mới', intro: 'Tạo đặt phòng: chọn ngày, hạng phòng, phòng, giá và khách.', steps: ['Chọn ngày đến, ngày đi và số khách.', 'Chọn bảng giá; giá mỗi đêm tự điền theo lịch giá.', 'Nhập hoặc chọn khách có sẵn (tìm theo tên, điện thoại).', 'Lưu; có thể thu tiền đặt cọc ngay trong folio.'], tips: ['Ngày bị giới hạn bán (đóng bán, ở tối thiểu) sẽ có cảnh báo; lễ tân vẫn tạo được.'] },
+  '/guests': { title: 'Khách hàng', intro: 'Hồ sơ khách: lịch sử lưu trú, sở thích, VIP, ghi chú.', tips: ['Gộp hồ sơ trùng thay vì tạo mới.', 'Số giấy tờ là dữ liệu nhạy cảm, chỉ người có quyền mới xem.'] },
+  '/hotel-status': { title: 'Sơ đồ phòng', intro: 'Trạng thái từng phòng: trống/có khách, sạch/bẩn, hỏng.', steps: ['Bấm vào phòng để nhận/trả phòng, đổi trạng thái buồng, báo hỏng.'], tips: ['Màu viền là trạng thái buồng, màu nền là có khách hay không.'] },
+  '/night-audit': { title: 'Kiểm toán đêm', intro: 'Chốt ngày kinh doanh: ghi tiền phòng, khoá số liệu ngày, chuyển sang ngày mới.', steps: ['Xử lý hết khách đến chưa nhận (không đến) và khách đi chưa trả.', 'Kiểm tra danh sách cảnh báo.', 'Bấm Chạy kiểm toán đêm.'], tips: ['Sau khi chốt, sửa số liệu ngày cũ phải làm bút toán điều chỉnh.'] },
+  '/balances': { title: 'Số dư gộp', intro: 'Một chỗ xem tiền cọc đang giữ, số dư khách đang ở, khách đã đi còn nợ và công nợ đối tác.', tips: ['Bấm vào từng thẻ để mở báo cáo chi tiết, tải Excel.'] },
+  '/hk': { title: 'Buồng phòng', intro: 'Danh sách phòng cần dọn, trạng thái sạch/bẩn/kiểm tra.', steps: ['Lọc theo tầng, trạng thái hoặc nhân viên.', 'Bấm phòng để đổi trạng thái sau khi dọn xong.'], tips: ['Đổi nhầm trạng thái: bấm Hoàn tác trong 10 phút.', 'Phân phòng cho nhân viên ở màn "Phân phòng".'] },
+  '/hk/assign': { title: 'Phân phòng buồng', intro: 'Giao phòng cần dọn cho từng nhân viên buồng.', steps: ['Lọc phòng (khách đi, đang ở, bẩn).', 'Chọn nhiều phòng, chọn nhân viên, bấm Giao.', 'Hoặc bấm "Chia đều" để chia tự động.'] },
+  '/sales': { title: 'Đại lý, hợp đồng', intro: 'Đối tác (OTA, đại lý, công ty), hợp đồng giá và hạn mức công nợ.' },
+  '/rates': { title: 'Giá, gói, dịch vụ', intro: 'Bảng giá (BAR, BB, NRF…), giá theo kỳ, gói đi kèm và chính sách huỷ.', tips: ['Giá đã gồm phí phục vụ 5% và VAT.', 'Mọi thay đổi giá có trong báo cáo "Lịch sử thay đổi giá".'] },
+  '/revenue': { title: 'Lịch giá và giới hạn bán', intro: 'Giá từng đêm và giới hạn bán (ở tối thiểu, đóng bán, CTA/CTD) theo hạng phòng.', steps: ['Chọn bảng giá và kỳ.', 'Bấm ô để đổi giá một ngày, hoặc chọn nhiều ngày để đặt giá hàng loạt.', 'Đặt giới hạn bán cho ngày cao điểm.'], tips: ['Gợi ý giá theo công suất ở báo cáo "Gợi ý giá phòng".'] },
+  '/dashboard': { title: 'Báo cáo kinh doanh', intro: 'Công suất, ADR, RevPAR, doanh thu và hoạt động hôm nay (đặt mới, huỷ, không đến).' },
+  '/fnb': { title: 'Nhà hàng, bar', intro: 'Mở bàn, gọi món, gửi bếp, tính tiền.', steps: ['Chọn bàn trống để mở bill.', 'Gọi món, bấm Gửi bếp.', 'Tính tiền: thu ngay hoặc chuyển vào phòng khách đang ở.'], tips: ['Huỷ món đã gửi bếp và giảm giá bill có trong báo cáo kiểm soát.'] },
+  '/kitchen': { title: 'Màn hình bếp, bar', intro: 'Món mới gọi theo từng khu bếp/bar; bấm khi làm xong.' },
+  '/breakfast': { title: 'Soát ăn sáng', intro: 'Kiểm tra khách được ăn sáng theo gói và ghi nhận lượt ăn.' },
+  '/spa': { title: 'Spa', intro: 'Lịch hẹn theo kỹ thuật viên và phòng trị liệu, tính tiền dịch vụ.' },
+  '/gift-vouchers': { title: 'Phiếu quà tặng', intro: 'Bán, tra cứu và dùng phiếu quà tặng.' },
+  '/accounting': { title: 'Kế toán', intro: 'Chứng từ, sổ cái, kỳ kế toán theo TT99.', tips: ['Khoá kỳ xong thì không sửa được chứng từ trong kỳ.'] },
+  '/ar': { title: 'Công nợ phải thu', intro: 'Hoá đơn công nợ của đối tác, thu nợ và tuổi nợ.' },
+  '/invoices': { title: 'Hoá đơn điện tử', intro: 'Xuất, tra cứu hoá đơn điện tử từ folio và bill.' },
+  '/inventory': { title: 'Kho, mua hàng', intro: 'Yêu cầu mua, phiếu nhập/xuất, tồn kho.' },
+  '/assets': { title: 'Tài sản', intro: 'Tài sản cố định, công cụ dụng cụ, chạy khấu hao hằng tháng.' },
+  '/reports': {
+    title: 'Trung tâm báo cáo', intro: 'Thư viện báo cáo theo nhóm; mỗi người chỉ thấy báo cáo theo quyền.',
+    steps: ['Chọn báo cáo ở cột trái.', 'Chọn cơ sở và kỳ, bấm Xem.', 'In (lưu PDF) hoặc tải Excel.'],
+    tips: ['Nhóm "Kiểm soát": sửa, huỷ, hoàn tiền, ghi đè giá; mặc định là ngày kinh doanh hiện tại.', 'Muốn nhận qua email hằng ngày/tuần/tháng: bấm "Gửi định kỳ qua email".'],
+  },
+  '/reports/schedules': { title: 'Gửi báo cáo định kỳ', intro: 'Tự đặt lịch nhận báo cáo qua email, kèm file Excel.', steps: ['Chọn báo cáo, cơ sở và kỳ số liệu.', 'Chọn lặp lại, giờ gửi, email nhận.', 'Bấm "Gửi thử ngay" để kiểm tra.'], tips: ['Báo cáo chạy theo quyền của người đặt lịch; tài khoản bị khoá thì lịch tự dừng.'] },
+  '/hr': { title: 'Nhân sự', intro: 'Hồ sơ nhân viên, hợp đồng, ca làm, chấm công, nghỉ phép, đào tạo.' },
+  '/payroll': { title: 'Bảng lương', intro: 'Tính lương tháng, bảo hiểm, thuế TNCN; duyệt thì ghi sổ kế toán.' },
+  '/sc': { title: 'Quỹ phí phục vụ', intro: 'Chia phí phục vụ 5% cho nhân viên theo ngày công và KPI.' },
+  '/me': { title: 'Của tôi', intro: 'Chấm công, đơn nghỉ phép, phiếu lương của chính mình.' },
+  '/admin': { title: 'Quản trị', intro: 'Tài khoản, chức danh và quyền, công ty và cơ sở, cấu hình phòng, nhật ký hệ thống.', tips: ['Chỉ quản trị toàn chuỗi cấp được quyền quản trị.'] },
+  '/admin/users': { title: 'Tài khoản', intro: 'Tạo tài khoản, gán chức danh theo cơ sở, khoá/mở khoá.', tips: ['Khoá tài khoản phải ghi lý do; nhân viên nghỉ việc tự khoá vĩnh viễn.'] },
+  '/admin/positions': { title: 'Chức danh, phân quyền', intro: 'Ma trận quyền theo chức danh; một người có nhiều chức danh thì cộng quyền.' },
+  '/admin/audit': { title: 'Nhật ký hệ thống', intro: 'Ai làm gì, lúc nào, trước và sau thay đổi.' },
+  '/guest-services': { title: 'Dịch vụ khách, thất lạc', intro: 'Yêu cầu dịch vụ, đồ thất lạc và trả lại cho khách.' },
+  '/residence': { title: 'Khai báo lưu trú', intro: 'Khai báo tạm trú cho khách; quét CCCD/hộ chiếu để điền nhanh.' },
+  '/requests': { title: 'Yêu cầu khách', intro: 'Yêu cầu của khách gửi qua QR trong phòng; giao việc và đóng yêu cầu.' },
+  '/messages': { title: 'Tin nhắn khách', intro: 'Tin nhắn gửi khách (xác nhận, nhắc trả phòng) và trạng thái gửi.' },
+};
+
+/** Trợ giúp của đường dẫn dài nhất khớp với trang đang xem */
+export function helpFor(pathname: string): PageHelp | null {
+  const p = pathname.replace(/\/+$/, '') || '/';
+  let best: string | null = null;
+  for (const k of Object.keys(PAGE_HELP)) {
+    if (k === '/' ? p === '/' : p === k || p.startsWith(k + '/')) if (!best || k.length > best.length) best = k;
+  }
+  return best ? PAGE_HELP[best] : null;
+}
