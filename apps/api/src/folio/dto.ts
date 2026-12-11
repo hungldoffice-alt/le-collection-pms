@@ -1,5 +1,6 @@
 import { PaymentMethod } from '@lc/db';
-import { IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, Min, MinLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, Min, MinLength, ValidateNested } from 'class-validator';
 import { DEPARTMENTS } from '@lc/shared';
 
 export class PostChargeDto {
@@ -23,4 +24,35 @@ export class PaymentDto {
   @IsOptional() @IsString() reference?: string;
   /** CITY_LEDGER: đối tác nhận công nợ; bỏ trống = đối tác của đặt phòng */
   @IsOptional() @IsUUID() agentId?: string;
+  /** Tiền đặt cọc nhận trước ngày đến */
+  @IsOptional() @IsBoolean() isDeposit?: boolean;
+}
+
+export class VoidDto {
+  @IsString() @MinLength(3) reason: string;
+}
+
+/** Chuyển dòng phát sinh / thanh toán sang folio khác cùng cơ sở (folio khác của khách, folio công ty, folio tổng đoàn, phòng khác). */
+export class TransferDto {
+  @IsUUID() toFolioId: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(200) @IsUUID('all', { each: true }) lineIds?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(200) @IsUUID('all', { each: true }) paymentIds?: string[];
+  @IsOptional() @IsString() reason?: string;
+}
+
+export class SettlePayment {
+  @IsUUID() folioId: string;
+  @IsEnum(PaymentMethod) method: PaymentMethod;
+  @Matches(/^-?\d{1,15}$/, { message: 'amount phải là số nguyên VND' }) amount: string;
+  @IsOptional() @IsString() reference?: string;
+  @IsOptional() @IsUUID() agentId?: string;
+}
+
+/** Trả phòng một bước: ghi các khoản thanh toán (nhiều hình thức, nhiều folio) rồi trả phòng trong cùng giao dịch. */
+export class CheckOutDto {
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @ValidateNested({ each: true }) @Type(() => SettlePayment) payments?: SettlePayment[];
+}
+
+export class AddFolioDto {
+  @IsString() @MinLength(2) label: string;
 }

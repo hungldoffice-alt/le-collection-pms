@@ -122,3 +122,28 @@ export class EventBillingDto {
 export class ReservationBillingDto {
   @IsIn(Object.values(BillingRoute)) billingRoute: BillingRoute;
 }
+
+/** Một dòng rooming list: một khách, một phòng. Hạng phòng ghi mã hoặc tên; số phòng bỏ trống thì hệ thống tự xếp. */
+export class RoomingRow {
+  @IsString() @MinLength(2) @MaxLength(120) fullName: string;
+  @IsString() @MinLength(1) @MaxLength(60) roomType: string;
+  @IsOptional() @IsString() @MaxLength(20) roomNumber?: string;
+  @IsOptional() @IsInt() @Min(1) @Max(10) adults?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(10) children?: number;
+  @IsOptional() @IsString() @MaxLength(3) nationality?: string;
+  @IsOptional() @IsString() @MaxLength(30) phone?: string;
+  @IsOptional() @Matches(DATE) checkIn?: string;
+  @IsOptional() @Matches(DATE) checkOut?: string;
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
+}
+
+export class RoomingListDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => RoomingRow) rows: RoomingRow[];
+  /** true: chỉ kiểm tra và xếp phòng thử, không tạo đặt phòng */
+  @IsOptional() @IsBoolean() dryRun?: boolean;
+}
+
+export class GroupActionDto {
+  /** Bỏ trống = mọi đặt phòng của đoàn đủ điều kiện */
+  @IsOptional() @IsArray() @ArrayMaxSize(200) @IsUUID('4', { each: true }) reservationIds?: string[];
+}

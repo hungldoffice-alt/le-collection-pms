@@ -1,0 +1,111 @@
+'use client';
+import { useRouter } from 'next/navigation';
+import { useState, useTransition } from 'react';
+import type { FnbCheck, FnbOpenCheck } from '@/lib/api';
+import { Alert } from '@/components/ui/alert';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { money } from '@/lib/format';
+import { ui } from '@/lib/ui';
+import { cn } from '@/lib/utils';
+import { mergeCheck, payCheck, splitCheck } from './actions';
+import { METHOD_VI } from './shift-client';
+
+const METHODS = ['CASH', 'CARD', 'BANK_TRANSFER', 'EWALLET'] as const;
+const digits = (v: string) => v.replace(/\D/g, '');
+
+/** Tách bill, gộp bill, thanh toán nhiều hình thức cho một order đang mở */
+export function BillActions({ check, others, backHref }: { check: FnbCheck; others: FnbOpenCheck[]; backHref: string }) {
+  const router = useRouter();
+  const [mode, setMode] = useState<'split' | 'merge' | 'pay' | null>(null);
+  const [err, setErr] = useState('');
+  const [pending, start] = useTransition();
+  const live = check.items.filter((i) => !i.voidedAt);
+  const [qty, setQty] = useState<Record<string, number>>({});
+  const [from, setFrom] = useState('');
+  const total = BigInt(check.totals.total);
+  const [rows, setRows] = useState<{ method: string; amount: string; reference: string }[]>([]);
+  const [done, setDone] = useState<{ change: string } | null>(null);
+  const tendered = rows.reduce((a, r) => a + BigInt(r.amount || '0'), 0n);
+  const cash = rows.filter((r) => r.method === 'CASH').reduce((a, r) => a + BigInt(r.amount || '0'), 0n);
+  const change = tendered - total;
+  const payOk = rows.length > 0 && tendered >= total && change <= cash && rows.every((r) => r.amount !== '' && BigInt(r.amount) > 0n);
+  const picked = Object.entries(qty).filter(([, q]) => q > 0);
+  const close = () => { setMode(null); setErr(''); };
+  const go = <T,>(fn: () => Promise<{ error?: string; data?: T }>, after: (d: T | undefined) => void) =>
+    start(async () => {
+      setErr('');
+      const r = await fn();
+      if (r.error) return setErr(r.error);
+      after(r.data);
+    });
+
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-2">
+        <button className={ui.ghost} disabled={live.length === 0} onClick={() => { setQty({}); setMode('split'); }}>Tách bill</button>
+        <button className={ui.ghost} disabled={others.length === 0} onClick={() => { setFrom(others[0]?.id ?? ''); setMode('merge'); }}>Gộp bill</button>
+        <button className={cn(ui.primary, 'col-span-2')} disabled={live.length === 0} onClick={() => { setRows([{ method: 'CASH', amount: check.totals.total, reference: '' }]); setDone(null); setMode('pay'); }}>Thanh toán {money(check.totals.total)}</button>
+      </div>
+      <Dialog open={mode !== null} onOpenChange={(o) => { if (!o) { if (done) router.push(backHref); close(); } }}>
+        <DialogContent>
+          {mode === 'split' && (
+            <>
+              <DialogHeader><DialogTitle>Tách bill</DialogTitle><DialogDescription>Chọn món và số lượng chuyển sang bill mới. Bill hiện tại phải còn ít nhất một món.</DialogDescription></DialogHeader>
+              <ul className="divide-y text-sm">
+                {live.map((i) => (
+                  <li key={i.id} className="flex items-center gap-2 py-2">
+                    <span className="flex-1">{i.name} <span className="text-xs text-muted-foreground">({i.quantity})</span></span>
+                    <button className={ui.small} aria-label={`Bớt ${i.name}`} onClick={() => setQty({ ...qty, [i.id]: Math.max(0, (qty[i.id] ?? 0) - 1) })}>−</button>
+                    <span className="w-6 text-center tabular-nums">{qty[i.id] ?? 0}</span>
+                    <button className={ui.small} aria-label={`Thêm ${i.name}`} onClick={() => setQty({ ...qty, [i.id]: Math.min(i.quantity, (qty[i.id] ?? 0) + 1) })}>+</button>
+                  </li>
+                ))}
+              </ul>
+              {err && <Alert variant="destructive">{err}</Alert>}
+              <DialogFooter><button className={ui.primary} disabled={pending || picked.length === 0} onClick={() => go(() => splitCheck(check.id, picked.map(([itemId, quantity]) => ({ itemId, quantity }))), (d) => { close(); router.push(`${backHref}&check=${(d as { id: string }).id}`); })}>Tách {picked.reduce((a, [, q]) => a + q, 0)} món sang bill mới</button></DialogFooter>
+            </>
+          )}
+          {mode === 'merge' && (
+            <>
+              <DialogHeader><DialogTitle>Gộp bill</DialogTitle><DialogDescription>Mọi món của bill được chọn chuyển vào bill này. Giảm giá tính theo bill này.</DialogDescription></DialogHeader>
+              <select className={ui.input} value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Bill gộp vào">
+                {others.map((o) => <option key={o.id} value={o.id}>{o.number}, {o.guestName ?? 'bàn'}, {money(o.total)}</option>)}
+              </select>
+              {err && <Alert variant="destructive">{err}</Alert>}
+              <DialogFooter><button className={ui.primary} disabled={pending || !from} onClick={() => go(() => mergeCheck(check.id, from), () => { close(); router.refresh(); })}>Gộp vào bill này</button></DialogFooter>
+            </>
+          )}
+          {mode === 'pay' && (
+            <>
+              <DialogHeader><DialogTitle>{done ? 'Đã thanh toán' : `Thanh toán ${money(check.totals.total)}`}</DialogTitle><DialogDescription>{done ? 'Bill đã đóng.' : 'Có thể chia nhiều hình thức. Chỉ tiền mặt được đưa dư, hệ thống tính tiền thối.'}</DialogDescription></DialogHeader>
+              {done ? (
+                <p className="text-center text-2xl font-semibold tabular-nums">Tiền thối {money(done.change)}</p>
+              ) : (
+                <div className="space-y-2">
+                  {rows.map((r, i) => (
+                    <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-2">
+                      <select aria-label="Hình thức" className={ui.input} value={r.method} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, method: e.target.value } : x)))}>{METHODS.map((m) => <option key={m} value={m}>{METHOD_VI[m]}</option>)}</select>
+                      <input aria-label="Số tiền" className={ui.input} inputMode="numeric" value={r.amount} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, amount: digits(e.target.value) } : x)))} />
+                      <button className={ui.small} disabled={rows.length === 1} onClick={() => setRows(rows.filter((_, j) => j !== i))}>Bỏ</button>
+                      {r.method !== 'CASH' && <input aria-label="Mã giao dịch" placeholder="Mã giao dịch (tuỳ chọn)" className={cn(ui.input, 'col-span-3')} value={r.reference} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, reference: e.target.value } : x)))} />}
+                    </div>
+                  ))}
+                  <button className={ui.small} disabled={rows.length >= 6} onClick={() => setRows([...rows, { method: 'CARD', amount: total > tendered ? String(total - tendered) : '', reference: '' }])}>Thêm hình thức</button>
+                  <p className={cn('text-sm tabular-nums', tendered < total || change > cash ? 'text-destructive' : 'text-success')}>
+                    {tendered < total ? `Còn thiếu ${money(String(total - tendered))}` : change > cash ? 'Chỉ tiền mặt được đưa dư' : change > 0n ? `Tiền thối ${money(String(change))}` : 'Đủ tiền'}
+                  </p>
+                </div>
+              )}
+              {err && <Alert variant="destructive">{err}</Alert>}
+              <DialogFooter>
+                {done ? <button className={ui.primary} onClick={() => router.push(backHref)}>Về sơ đồ bàn</button> : (
+                  <button className={ui.primary} disabled={pending || !payOk} onClick={() => go(() => payCheck(check.id, rows.map(({ reference, ...x }) => (reference.trim() ? { ...x, reference: reference.trim() } : x))), (d) => setDone({ change: (d as { change: string }).change }))}>Thu tiền và đóng bill</button>
+                )}
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

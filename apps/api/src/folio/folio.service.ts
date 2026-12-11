@@ -65,15 +65,15 @@ export class FolioService {
   }
 
   /** Thu tiền (số dương) hoặc hoàn tiền (số âm) vào folio, ghi theo ngày kinh doanh hiện tại. */
-  async pay(folioId: string, input: { method: PaymentMethod; amount: string; reference?: string; agentId?: string }, actor?: string) {
+  async pay(folioId: string, input: { method: PaymentMethod; amount: string; reference?: string; agentId?: string; isDeposit?: boolean }, actor?: string) {
     const amount = BigInt(input.amount);
     if (amount === 0n) throw new BadRequestException('Số tiền phải khác 0');
-    return this.prisma.$transaction((tx) => this.payTx(tx, { folioId, method: input.method, amount, reference: input.reference, agentId: input.agentId, actor }));
+    return this.prisma.$transaction((tx) => this.payTx(tx, { folioId, method: input.method, amount, reference: input.reference, agentId: input.agentId, isDeposit: input.isDeposit, actor }));
   }
 
   /** Ghi thanh toán trong transaction có sẵn: tự khoá chia sẻ cơ sở, chặn folio đã đóng. */
-  async payTx(tx: Tx, a: { folioId: string; method: PaymentMethod; amount: bigint; reference?: string; agentId?: string; actor?: string }) {
-    const folio = await tx.folio.findUnique({ where: { id: a.folioId }, include: { reservation: { select: { agentId: true } } } });
+  async payTx(tx: Tx, a: { folioId: string; method: PaymentMethod; amount: bigint; reference?: string; agentId?: string; isDeposit?: boolean; reversalOfId?: string; actor?: string }) {
+    const folio = await tx.folio.findUnique({ where: { id: a.folioId }, include: { reservation: { select: { agentId: true, status: true } } } });
     if (!folio) throw new NotFoundException('Không có folio');
     const property = await lockPropertyShared(tx, folio.propertyId);
     if (folio.status === FolioStatus.CLOSED) throw new ConflictException('Folio đã đóng');
@@ -85,8 +85,13 @@ export class FolioService {
       const agent = await tx.salesAgent.findUnique({ where: { id: agentId } });
       if (!agent?.isActive) throw new BadRequestException('Đối tác không tồn tại hoặc đã ngừng');
     } else if (a.agentId) throw new BadRequestException('Chỉ chọn đối tác khi chuyển công nợ');
-    const p = await tx.payment.create({ data: { folioId: a.folioId, propertyId: property.id, businessDate: property.businessDate, method: a.method, amount: a.amount, reference: a.reference, agentId, createdBy: a.actor } });
-    await this.audit.log(tx, { actor: a.actor, propertyId: property.id, action: a.amount > 0n ? 'folio.payment' : 'folio.refund', entity: 'payment', entityId: p.id, after: p, sensitive: a.amount < 0n });
+    if (a.isDeposit) {
+      const st = folio.reservation?.status;
+      if (st !== 'CONFIRMED' && st !== 'TENTATIVE') throw new BadRequestException('Đặt cọc chỉ ghi cho đặt phòng chưa nhận phòng');
+      if (a.amount <= 0n) throw new BadRequestException('Tiền cọc phải lớn hơn 0; hoàn cọc ghi số âm không đánh dấu cọc');
+    }
+    const p = await tx.payment.create({ data: { folioId: a.folioId, propertyId: property.id, businessDate: property.businessDate, method: a.method, amount: a.amount, reference: a.reference, agentId, isDeposit: a.isDeposit ?? false, reversalOfId: a.reversalOfId, createdBy: a.actor } });
+    await this.audit.log(tx, { actor: a.actor, propertyId: property.id, action: a.reversalOfId ? 'folio.payment_reversal' : a.isDeposit ? 'folio.deposit' : a.amount > 0n ? 'folio.payment' : 'folio.refund', entity: 'payment', entityId: p.id, after: p, sensitive: a.amount < 0n });
     return p;
   }
 
@@ -159,6 +164,97 @@ export class FolioService {
     if (!f) throw new NotFoundException('Không có folio');
     const sum = (k: 'net' | 'serviceCharge' | 'vat' | 'gross') => f.lines.reduce((a, l) => a + l[k], 0n);
     const paid = f.payments.reduce((a, p) => a + p.amount, 0n);
-    return { ...f, totals: { net: sum('net'), serviceCharge: sum('serviceCharge'), vat: sum('vat'), gross: sum('gross'), paid, balance: sum('gross') - paid } };
+    // dòng bị huỷ / chuyển hết: tổng các dòng âm trỏ về nó bằng đúng số gốc
+    const rev = new Map<string, bigint>();
+    for (const l of f.lines) if (l.reversalOfId) rev.set(l.reversalOfId, (rev.get(l.reversalOfId) ?? 0n) + l.gross);
+    const prev = new Map<string, bigint>();
+    for (const p of f.payments) if (p.reversalOfId) prev.set(p.reversalOfId, (prev.get(p.reversalOfId) ?? 0n) + p.amount);
+    const lines = f.lines.map((l) => ({ ...l, cancelled: l.type === FolioLineType.CHARGE && (rev.get(l.id) ?? 0n) + l.gross === 0n }));
+    const payments = f.payments.map((p) => ({ ...p, cancelled: !p.reversalOfId && (prev.get(p.id) ?? 0n) + p.amount === 0n }));
+    return { ...f, lines, payments, totals: { net: sum('net'), serviceCharge: sum('serviceCharge'), vat: sum('vat'), gross: sum('gross'), paid, balance: sum('gross') - paid } };
+  }
+
+  /**
+   * Huỷ (void) một dòng phát sinh trong ngày, trước Night Audit: ghi dòng REBATE âm đúng bằng phần còn lại, có lý do.
+   * Dòng đã chốt Night Audit thì dùng giảm trừ / điều chỉnh của kế toán.
+   */
+  async voidLine(lineId: string, reason: string, actor?: string) {
+    const l = await this.prisma.folioLine.findUnique({ where: { id: lineId } });
+    if (!l) throw new NotFoundException('Không có dòng folio');
+    if (l.nightAuditId) throw new ConflictException('Dòng đã chốt Night Audit: dùng giảm trừ / điều chỉnh của kế toán');
+    return this.rebate(lineId, `Huỷ: ${reason}`, undefined, actor);
+  }
+
+  /** Huỷ một khoản thu trong ngày (trước Night Audit): ghi khoản âm trỏ về khoản gốc. */
+  async voidPayment(folioId: string, paymentId: string, reason: string, actor?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const p = await tx.payment.findUnique({ where: { id: paymentId } });
+      if (!p || p.folioId !== folioId) throw new NotFoundException('Không có khoản thu này trong folio');
+      if (p.reversalOfId) throw new BadRequestException('Không huỷ được dòng huỷ / chuyển');
+      if (p.nightAuditId) throw new ConflictException('Khoản thu đã chốt Night Audit: ghi hoàn tiền (số âm) thay cho huỷ');
+      const done = await tx.payment.aggregate({ where: { reversalOfId: p.id }, _sum: { amount: true } });
+      if ((done._sum.amount ?? 0n) + p.amount === 0n) throw new ConflictException('Khoản thu đã huỷ trước đó');
+      return this.payTx(tx, { folioId, method: p.method, amount: -(p.amount + (done._sum.amount ?? 0n)), reference: `Huỷ thu: ${reason}`, agentId: p.agentId ?? undefined, reversalOfId: p.id, actor });
+    });
+  }
+
+  /**
+   * Chuyển dòng phát sinh / khoản thu sang folio khác cùng cơ sở.
+   * Chưa chốt Night Audit: đổi folio của dòng (giữ nguyên dòng). Đã chốt: dòng âm ở folio nguồn + dòng dương ở folio đích
+   * cùng ngày kinh doanh hiện tại, nên doanh thu không đổi.
+   */
+  async transfer(folioId: string, input: { toFolioId: string; lineIds?: string[]; paymentIds?: string[]; reason?: string }, actor?: string) {
+    const lineIds = input.lineIds ?? [];
+    const paymentIds = input.paymentIds ?? [];
+    if (!lineIds.length && !paymentIds.length) throw new BadRequestException('Chọn ít nhất một dòng để chuyển');
+    if (input.toFolioId === folioId) throw new BadRequestException('Folio đích trùng folio nguồn');
+    return this.prisma.$transaction(async (tx) => {
+      const [src, dst] = await Promise.all([tx.folio.findUnique({ where: { id: folioId } }), tx.folio.findUnique({ where: { id: input.toFolioId }, include: { reservation: { select: { code: true } } } })]);
+      if (!src || !dst) throw new NotFoundException('Không có folio');
+      if (src.propertyId !== dst.propertyId) throw new BadRequestException('Chỉ chuyển giữa các folio cùng cơ sở');
+      const property = await lockPropertyShared(tx, src.propertyId);
+      if (src.status === FolioStatus.CLOSED || dst.status === FolioStatus.CLOSED) throw new ConflictException('Folio đã đóng');
+      const note = (d: string) => `${d}${input.reason ? ` · ${input.reason}` : ''}`;
+      let moved = 0;
+      let reposted = 0;
+      const lines = await tx.folioLine.findMany({ where: { id: { in: lineIds } } });
+      if (lines.length !== lineIds.length || lines.some((l) => l.folioId !== folioId)) throw new BadRequestException('Có dòng không thuộc folio nguồn');
+      for (const l of lines) {
+        if (l.type !== FolioLineType.CHARGE) throw new BadRequestException('Chỉ chuyển dòng phát sinh gốc');
+        const back = await tx.folioLine.aggregate({ where: { reversalOfId: l.id }, _sum: { gross: true } });
+        const remain = l.gross + (back._sum.gross ?? 0n);
+        if (remain <= 0n) throw new ConflictException(`Dòng "${l.description}" đã huỷ hoặc chuyển`);
+        if (!l.nightAuditId && remain === l.gross) {
+          await tx.folioLine.update({ where: { id: l.id }, data: { folioId: dst.id } });
+          moved++;
+          continue;
+        }
+        const neg = splitInclusive(-remain, { serviceChargeBp: l.serviceChargeBp, vatBp: l.vatBp });
+        const pos = splitInclusive(remain, { serviceChargeBp: l.serviceChargeBp, vatBp: l.vatBp });
+        const base = { propertyId: l.propertyId, businessDate: property.businessDate, department: l.department, usaliDept: l.usaliDept, revenueAccount: l.revenueAccount, quantity: l.quantity, serviceChargeBp: l.serviceChargeBp, vatBp: l.vatBp, createdBy: actor };
+        await tx.folioLine.create({ data: { ...base, folioId, type: FolioLineType.TRANSFER, reversalOfId: l.id, description: note(`Chuyển sang folio ${dst.label}${dst.reservation ? ` (${dst.reservation.code})` : ''}: ${l.description}`), net: neg.net, serviceCharge: neg.serviceCharge, vat: neg.vat, gross: neg.gross } });
+        await tx.folioLine.create({ data: { ...base, folioId: dst.id, type: FolioLineType.CHARGE, description: note(`Chuyển từ folio ${src.label}: ${l.description}`), net: pos.net, serviceCharge: pos.serviceCharge, vat: pos.vat, gross: pos.gross } });
+        reposted++;
+      }
+      const pays = await tx.payment.findMany({ where: { id: { in: paymentIds } } });
+      if (pays.length !== paymentIds.length || pays.some((p) => p.folioId !== folioId)) throw new BadRequestException('Có khoản thu không thuộc folio nguồn');
+      for (const p of pays) {
+        if (p.reversalOfId) throw new BadRequestException('Không chuyển dòng huỷ / chuyển');
+        const back = await tx.payment.aggregate({ where: { reversalOfId: p.id }, _sum: { amount: true } });
+        const remain = p.amount + (back._sum.amount ?? 0n);
+        if (remain === 0n) throw new ConflictException('Khoản thu đã huỷ hoặc chuyển');
+        if (!p.nightAuditId && remain === p.amount) {
+          await tx.payment.update({ where: { id: p.id }, data: { folioId: dst.id } });
+          moved++;
+          continue;
+        }
+        const base = { propertyId: p.propertyId, businessDate: property.businessDate, method: p.method, agentId: p.agentId, createdBy: actor };
+        await tx.payment.create({ data: { ...base, folioId, amount: -remain, reversalOfId: p.id, reference: note(`Chuyển sang folio ${dst.label}`) } });
+        await tx.payment.create({ data: { ...base, folioId: dst.id, amount: remain, reference: note(`Chuyển từ folio ${src.label}${p.reference ? `: ${p.reference}` : ''}`) } });
+        reposted++;
+      }
+      await this.audit.log(tx, { actor, propertyId: src.propertyId, action: 'folio.transfer', entity: 'folio', entityId: folioId, after: { toFolioId: dst.id, lineIds, paymentIds, moved, reposted, reason: input.reason } });
+      return { moved, reposted };
+    });
   }
 }

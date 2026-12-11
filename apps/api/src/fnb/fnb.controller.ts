@@ -1,16 +1,74 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser } from '../auth/decorators';
-import { AddItemsDto, CreateMenuItemDto, CreateOutletDto, DiscountDto, OpenCheckDto, SettleDto, TransferDto, UpdateMenuItemDto, VoidDto } from './dto';
+import { Allow, CurrentUser, R } from '../auth/decorators';
+import { AddItemsDto, CloseShiftDto, CreateMenuItemDto, CreateOutletDto, DiscountDto, MergeDto, OpenCheckDto, OpenShiftDto, PayDto, SettleDto, SplitDto, TransferDto, UpdateMenuItemDto, VoidDto } from './dto';
 import { FnbService } from './fnb.service';
+import { ShiftsService } from './shifts.service';
 
 /** Phục vụ, thu ngân F&B; quản lý; lễ tân (room service, đặt bàn) */
 const STAFF = [Role.FNB, Role.MANAGER, Role.FRONT_OFFICE];
 
 @Controller()
 export class FnbController {
-  constructor(private readonly fnb: FnbService) {}
+  constructor(
+    private readonly fnb: FnbService,
+    private readonly shifts: ShiftsService,
+  ) {}
+
+  // ------------------------------------------------------------ tách, gộp bill, thanh toán nhiều hình thức
+
+  @Allow(STAFF, 'fnbCheck')
+  @Post('fnb-checks/:id/split')
+  split(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SplitDto, @CurrentUser() u: AuthUser) {
+    return this.fnb.split(id, dto, u);
+  }
+
+  @Allow(STAFF, 'fnbCheck')
+  @Post('fnb-checks/:id/merge')
+  merge(@Param('id', ParseUUIDPipe) id: string, @Body() dto: MergeDto, @CurrentUser() u: AuthUser) {
+    return this.fnb.merge(id, dto.fromCheckId, u);
+  }
+
+  @Allow(STAFF, 'fnbCheck')
+  @Post('fnb-checks/:id/pay')
+  pay(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PayDto, @CurrentUser() u: AuthUser) {
+    return this.fnb.pay(id, dto, u);
+  }
+
+  // ------------------------------------------------------------ ca thu ngân (F&B, spa, lễ tân)
+
+  /** Ca đang mở của chính mình tại cơ sở, kèm số đã thu theo hình thức */
+  @Allow(R.CASHIER, 'param:propertyId')
+  @Get('properties/:propertyId/shifts/current')
+  currentShift(@Param('propertyId') pid: string, @CurrentUser() u: AuthUser) {
+    return this.shifts.current(pid, u);
+  }
+
+  @Allow(R.CASHIER, 'param:propertyId')
+  @Post('properties/:propertyId/shifts')
+  openShift(@Param('propertyId') pid: string, @Body() dto: OpenShiftDto, @CurrentUser() u: AuthUser) {
+    return this.shifts.open(pid, dto, u);
+  }
+
+  /** Danh sách ca theo ngày kinh doanh: kế toán, quản lý */
+  @Allow(R.FINANCE, 'param:propertyId')
+  @Get('properties/:propertyId/shifts')
+  listShifts(@Param('propertyId') pid: string, @Query('date') date?: string) {
+    return this.shifts.list(pid, date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined);
+  }
+
+  @Allow(R.CASHIER, 'any')
+  @Get('cashier-shifts/:id')
+  getShift(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
+    return this.shifts.get(id, u);
+  }
+
+  @Allow(R.CASHIER, 'any')
+  @Post('cashier-shifts/:id/close')
+  closeShift(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CloseShiftDto, @CurrentUser() u: AuthUser) {
+    return this.shifts.close(id, dto, u);
+  }
 
   @Allow(STAFF, 'param:propertyId')
   @Get('properties/:propertyId/fnb/outlets')

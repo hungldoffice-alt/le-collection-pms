@@ -221,6 +221,8 @@ model Reservation {
   waitlistRoomTypeId String?           @map("waitlist_room_type_id") @db.Uuid // danh sách chờ: hạng phòng muốn đặt
   waitlistRooms      Int?              @map("waitlist_rooms") // danh sách chờ: số phòng
   copiedFromId       String?           @map("copied_from_id") @db.Uuid // nhân bản từ đặt phòng này
+  checkedOutAt       DateTime?         @map("checked_out_at")
+  checkedOutOn       DateTime?         @map("checked_out_on") @db.Date // ngày kinh doanh lúc trả phòng (huỷ trả phòng chỉ trong ngày này)
   createdAt          DateTime          @default(now()) @map("created_at")
   createdBy          String?           @map("created_by")
   property           Property          @relation(fields: [propertyId], references: [id])
@@ -330,6 +332,7 @@ enum FolioLineType {
   CHARGE
   REBATE // giảm trừ sau Night Audit
   ADJUSTMENT // điều chỉnh sau Night Audit
+  TRANSFER // chuyển dòng đã chốt sang folio khác: dòng âm ở folio nguồn (reversalOfId = dòng gốc)
 }
 
 /// Một dòng phát sinh. Luôn tách net / service charge / VAT để hạch toán và chia quỹ SC.
@@ -383,6 +386,8 @@ model Payment {
   createdAt    DateTime      @default(now()) @map("created_at")
   createdBy    String?       @map("created_by")
   agentId      String?       @map("agent_id") @db.Uuid // CITY_LEDGER: chuyển công nợ sang đối tác
+  isDeposit    Boolean       @default(false) @map("is_deposit") // tiền đặt cọc nhận trước ngày đến
+  reversalOfId String?       @map("reversal_of_id") @db.Uuid // huỷ thu (void) hoặc chuyển đi: dòng âm trỏ về dòng gốc
   folio        Folio         @relation(fields: [folioId], references: [id])
   agent        SalesAgent?   @relation(fields: [agentId], references: [id])
 
@@ -868,6 +873,7 @@ enum FnbCheckStatus {
   OPEN
   SETTLED // đã ghi tiền (vào phòng hoặc folio thu tại quầy)
   VOID // huỷ cả order chưa có món nào đã báo bếp
+  MERGED // đã gộp vào order khác (mergedIntoId), món đã chuyển hết
 }
 
 enum FnbSettlement {
@@ -894,6 +900,8 @@ model FnbCheck {
   openedBy      String?        @map("opened_by")
   settledAt     DateTime?      @map("settled_at")
   settledBy     String?        @map("settled_by")
+  splitFromId   String?        @map("split_from_id") @db.Uuid // tách bill từ order này
+  mergedIntoId  String?        @map("merged_into_id") @db.Uuid // đã gộp vào order này
   outlet        FnbOutlet      @relation(fields: [outletId], references: [id])
   table         FnbTable?      @relation(fields: [tableId], references: [id])
   reservation   Reservation?   @relation(fields: [reservationId], references: [id])
@@ -923,6 +931,27 @@ model FnbCheckItem {
 
   @@index([checkId])
   @@map("fnb_check_items")
+}
+
+/// Ca thu ngân: mở ca với tiền đầu ca, đóng ca đếm tiền mặt. Số thu trong ca = thanh toán người đó ghi tại cơ sở
+/// trong khoảng [openedAt, closedAt). Mỗi người chỉ có một ca đang mở ở một cơ sở (partial unique index trong migration).
+model CashierShift {
+  id           String    @id @default(uuid()) @db.Uuid
+  propertyId   String    @map("property_id")
+  outletId     String?   @map("outlet_id") @db.Uuid // null = quầy lễ tân
+  username     String
+  fullName     String?   @map("full_name")
+  businessDate DateTime  @map("business_date") @db.Date // ngày kinh doanh lúc mở ca
+  openedAt     DateTime  @default(now()) @map("opened_at")
+  openingFloat BigInt    @default(0) @map("opening_float") // tiền lẻ đầu ca
+  closedAt     DateTime? @map("closed_at")
+  countedCash  BigInt?   @map("counted_cash") // tiền mặt đếm được khi đóng ca
+  expectedCash BigInt?   @map("expected_cash") // tiền đầu ca + tiền mặt thu trong ca
+  summary      Json? // tổng theo hình thức thanh toán lúc đóng ca
+  note         String?
+
+  @@index([propertyId, openedAt])
+  @@map("cashier_shifts")
 }
 
 // ---------------------------------------------------------------- Nhân sự, quỹ phí phục vụ (SC 5%)

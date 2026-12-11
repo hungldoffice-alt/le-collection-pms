@@ -48,7 +48,7 @@ export class HousekeepingService {
     const ids = rooms.flatMap((r) => [r.id, ...r.parents.map((p) => p.parentRoomId)]);
     const nights = await this.prisma.roomNight.findMany({
       where: { roomId: { in: ids }, night: { in: [prev, bd] } },
-      select: { roomId: true, night: true, kind: true, reservationRoom: { select: { reservation: { select: { code: true, status: true, checkIn: true, checkOut: true, guest: { select: { fullName: true } } } } } } },
+      select: { roomId: true, night: true, kind: true, reservationRoom: { select: { reservation: { select: { id: true, code: true, status: true, adults: true, children: true, checkIn: true, checkOut: true, guest: { select: { fullName: true } } } } } } },
     });
     const assigns = await this.prisma.hkAssignment.findMany({ where: { propertyId, businessDate: bd }, select: { roomId: true, userId: true } });
     const users = new Map((await this.prisma.user.findMany({ where: { id: { in: assigns.map((a) => a.userId) } }, select: { id: true, fullName: true } })).map((u) => [u.id, u.fullName]));
@@ -81,6 +81,8 @@ export class HousekeepingService {
         frontStatus: front,
         guest: (tRes ?? (departing ? lRes : undefined))?.guest.fullName ?? null,
         reservationCode: (tRes ?? (departing ? lRes : undefined))?.code ?? null,
+        reservationId: (tRes ?? (departing ? lRes : undefined))?.id ?? null,
+        inHouse: tRes?.status === ReservationStatus.CHECKED_IN ? { adults: tRes.adults, children: tRes.children, checkOut: fromDbDate(tRes.checkOut) } : null,
         assignedTo: a ? { id: a.userId, name: users.get(a.userId) ?? '' } : null,
         priority,
       };
@@ -89,6 +91,44 @@ export class HousekeepingService {
     list.sort((a, b) => a.priority - b.priority || a.number.localeCompare(b.number));
     const count = (s: HousekeepingStatus) => out.filter((r) => r.hkStatus === s).length;
     return { propertyId, businessDate: fromDbDate(bd), summary: { dirty: count(S.DIRTY), cleaning: count(S.CLEANING), clean: count(S.CLEAN), inspected: count(S.INSPECTED), outOfOrder: out.filter((r) => r.frontStatus === 'OUT_OF_ORDER').length }, rooms: list };
+  }
+
+  /**
+   * Hotel Status: toàn cảnh phòng trong ngày kinh doanh (kết hợp trạng thái lễ tân và buồng phòng)
+   * cùng house count: phòng có khách, trống sạch/bẩn, hỏng, khách đến/đi, số khách đang ở.
+   */
+  async hotelStatus(propertyId: string, user: AuthUser) {
+    const b = await this.board(propertyId, user, false);
+    const bd = toDbDate(b.businessDate);
+    const rooms = [...b.rooms].sort((x, y) => x.number.localeCompare(y.number, 'vi', { numeric: true }));
+    const occ = (r: (typeof rooms)[number]) => r.inHouse !== null;
+    const clean = (r: (typeof rooms)[number]) => r.hkStatus === S.CLEAN || r.hkStatus === S.INSPECTED;
+    const ooo = (r: (typeof rooms)[number]) => r.frontStatus === 'OUT_OF_ORDER';
+    const oos = (r: (typeof rooms)[number]) => r.hkStatus === S.OUT_OF_SERVICE;
+    const [arrDone, arrDue, depDone, depDue] = await Promise.all([
+      this.prisma.reservation.count({ where: { propertyId, checkIn: bd, status: ReservationStatus.CHECKED_IN } }),
+      this.prisma.reservation.count({ where: { propertyId, checkIn: bd, status: { in: [ReservationStatus.CONFIRMED, ReservationStatus.TENTATIVE] } } }),
+      this.prisma.reservation.count({ where: { propertyId, checkOut: bd, status: ReservationStatus.CHECKED_OUT } }),
+      this.prisma.reservation.count({ where: { propertyId, checkOut: bd, status: ReservationStatus.CHECKED_IN } }),
+    ]);
+    const inHouse = rooms.filter(occ);
+    const sellable = rooms.length - rooms.filter(ooo).length;
+    const summary = {
+      total: rooms.length,
+      occupied: inHouse.length,
+      occupancyPct: sellable ? Math.round((inHouse.length * 1000) / sellable) / 10 : 0,
+      vacantClean: rooms.filter((r) => !occ(r) && !ooo(r) && !oos(r) && clean(r)).length,
+      vacantDirty: rooms.filter((r) => !occ(r) && !ooo(r) && !oos(r) && !clean(r)).length,
+      occupiedClean: inHouse.filter(clean).length,
+      occupiedDirty: inHouse.filter((r) => !clean(r)).length,
+      outOfOrder: rooms.filter(ooo).length,
+      outOfService: rooms.filter(oos).length,
+      arrivals: { done: arrDone, due: arrDue },
+      departures: { done: depDone, due: depDue },
+      guests: { adults: inHouse.reduce((s, r) => s + (r.inHouse?.adults ?? 0), 0), children: inHouse.reduce((s, r) => s + (r.inHouse?.children ?? 0), 0) },
+      arrivalNotReady: rooms.filter((r) => (r.frontStatus === 'ARRIVAL' || r.frontStatus === 'DUE_OUT_ARRIVAL') && r.hkStatus !== S.INSPECTED && r.hkStatus !== S.CLEAN).length,
+    };
+    return { propertyId, businessDate: b.businessDate, summary, rooms: rooms.map(({ priority: _p, ...r }) => r) };
   }
 
   async setStatus(roomId: string, to: HousekeepingStatus, user: AuthUser, note?: string) {

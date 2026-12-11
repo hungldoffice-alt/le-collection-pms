@@ -1,7 +1,8 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import { vnd, type FnbCheck, type FnbMenuItem, type FnbTable, type InHouseGuest } from '@/lib/api';
+import { vnd, type FnbCheck, type FnbMenuItem, type FnbOpenCheck, type FnbTable, type InHouseGuest } from '@/lib/api';
+import { BillActions } from './bill-client';
 import { cn } from '@/lib/utils';
 import { addItems, openCheck, payCashAndClose, sendKitchen, setDiscount, settleCheck, vietQr, voidItem } from './actions';
 import { ui } from '@/lib/ui';
@@ -111,7 +112,7 @@ export function MenuPad({ checkId, menu }: { checkId: string; menu: FnbMenuItem[
   );
 }
 
-export function CheckPanel({ check, inHouse, folioOpen, backHref }: { check: FnbCheck; inHouse: InHouseGuest[]; folioOpen: boolean; backHref: string }) {
+export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [] }: { check: FnbCheck; inHouse: InHouseGuest[]; folioOpen: boolean; backHref: string; others?: FnbOpenCheck[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [err, setErr] = useState('');
@@ -135,7 +136,7 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref }: { check: Fnb
           <div className="text-lg font-semibold">{check.table ? `Bàn ${check.table.name}` : check.guestName ?? 'Không bàn'}</div>
           <div className="text-xs text-muted-foreground">{check.number} · {check.covers} khách{check.inHouse ? ` · ${check.inHouse.propertyId} phòng ${check.inHouse.rooms.join(', ')}` : ''}</div>
         </div>
-        <span className={cn('rounded px-2 py-0.5 text-xs', isOpen ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success')}>{isOpen ? 'Đang phục vụ' : check.status === 'VOID' ? 'Đã huỷ' : check.settlement === 'ROOM' ? 'Đã ghi vào phòng' : folioOpen ? 'Chờ thu tiền' : 'Đã thu'}</span>
+        <span className={cn('rounded px-2 py-0.5 text-xs', isOpen ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success')}>{isOpen ? 'Đang phục vụ' : check.status === 'VOID' ? 'Đã huỷ' : check.status === 'MERGED' ? 'Đã gộp bill' : check.settlement === 'ROOM' ? 'Đã ghi vào phòng' : folioOpen ? 'Chờ thu tiền' : 'Đã thu'}</span>
       </div>
 
       <ul className="divide-y divide-border text-sm">
@@ -186,9 +187,10 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref }: { check: Fnb
             </select>
             <div className="grid grid-cols-2 gap-2">
               <button disabled={pending || !roomRes || check.items.every((i) => i.voidedAt)} className={primary} onClick={() => act(() => settleCheck(check.id, 'ROOM', roomRes))}>Ghi vào phòng</button>
-              <button disabled={pending || check.items.every((i) => i.voidedAt)} className={primary} onClick={() => act(() => settleCheck(check.id, 'DIRECT'))}>Thu tại quầy</button>
+              <button disabled={pending || check.items.every((i) => i.voidedAt)} className={ghost} onClick={() => act(() => settleCheck(check.id, 'DIRECT'))} title="Ghi doanh thu rồi thu bằng VietQR">Thu bằng VietQR</button>
             </div>
           </div>
+          <BillActions check={check} others={others} backHref={backHref} />
         </div>
       )}
 

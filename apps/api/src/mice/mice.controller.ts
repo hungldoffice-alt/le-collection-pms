@@ -2,8 +2,9 @@ import { Body, Controller, Delete, Get, Param, ParseIntPipe, ParseUUIDPipe, Patc
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser } from '../auth/decorators';
-import { BlockDto, CreateEventDto, CreateSpaceDto, DiaryQuery, EventBillingDto, EventBookingDto, ReservationBillingDto, EventListQuery, EventStatusDto, ItemDto, SessionDto, UpdateEventDto, UpdateSpaceDto } from './dto';
+import { BlockDto, CreateEventDto, CreateSpaceDto, DiaryQuery, EventBillingDto, EventBookingDto, ReservationBillingDto, EventListQuery, EventStatusDto, ItemDto, SessionDto, UpdateEventDto, UpdateSpaceDto, RoomingListDto, GroupActionDto } from './dto';
 import { MiceService } from './mice.service';
+import { GroupsService } from './groups.service';
 
 /** Kinh doanh lập và sửa sự kiện; các bộ phận vận hành xem BEO; lễ tân, kế toán ghi doanh thu vào folio tổng. */
 const EDIT = [Role.SALES, Role.MANAGER];
@@ -13,7 +14,10 @@ const POST = [Role.SALES, Role.MANAGER, Role.FRONT_OFFICE, Role.ACCOUNTANT, Role
 
 @Controller()
 export class MiceController {
-  constructor(private readonly mice: MiceService) {}
+  constructor(
+    private readonly mice: MiceService,
+    private readonly groups: GroupsService,
+  ) {}
 
   @Allow(VIEW, 'param:propertyId')
   @Get('properties/:propertyId/function-spaces')
@@ -134,6 +138,25 @@ export class MiceController {
   @Post('events/:id/reservations')
   book(@Param('id', ParseUUIDPipe) id: string, @Body() dto: EventBookingDto, @CurrentUser() u: AuthUser) {
     return this.mice.book(id, dto, u);
+  }
+
+  /** Rooming list: tạo hàng loạt đặt phòng trong khối phòng của đoàn (dryRun để xem trước xếp phòng) */
+  @Allow(BOOK, 'event')
+  @Post('events/:id/rooming-list')
+  roomingList(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RoomingListDto, @CurrentUser() u: AuthUser) {
+    return this.groups.roomingList(id, dto, u);
+  }
+
+  @Allow([Role.FRONT_OFFICE, Role.MANAGER], 'event')
+  @Post('events/:id/check-in')
+  groupCheckIn(@Param('id', ParseUUIDPipe) id: string, @Body() dto: GroupActionDto, @CurrentUser() u: AuthUser) {
+    return this.groups.checkIn(id, dto, u);
+  }
+
+  @Allow([Role.FRONT_OFFICE, Role.MANAGER], 'event')
+  @Post('events/:id/check-out')
+  groupCheckOut(@Param('id', ParseUUIDPipe) id: string, @Body() dto: GroupActionDto, @CurrentUser() u: AuthUser) {
+    return this.groups.checkOut(id, dto, u);
   }
 
   @Allow(POST, 'event')

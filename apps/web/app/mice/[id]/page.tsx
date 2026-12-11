@@ -12,6 +12,7 @@ import { dm, dmy, weekday } from '@/lib/format';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { type EventDetail, type FunctionSpace, BILLING_LABEL, CATEGORY_LABEL, KIND_LABEL, SETUP_LABEL, STATUS_LABEL } from '../types';
+import { GroupStayActions, RoomingListDialog } from './rooming-client';
 import { BillingForm, BlockForm, BookFromBlock, CancelSessionButton, ReservationBillingSelect, DeleteItemButton, IssueBeoButton, ItemForm, PostChargesButton, SessionForm, StatusActions } from './event-client';
 
 interface RoomType { id: string; code: string; name: string }
@@ -22,6 +23,7 @@ export default async function EventPage({ params }: { params: { id: string } }) 
   const has = (...roles: string[]) => me.roles.some((r) => r.role === 'ADMIN' || (roles.includes(r.role) && (r.propertyId === null || r.propertyId === e.propertyId)));
   const canEdit = has('SALES', 'MANAGER') && ['INQUIRY', 'TENTATIVE', 'DEFINITE'].includes(e.status);
   const canBook = has('SALES', 'MANAGER', 'FRONT_OFFICE') && ['TENTATIVE', 'DEFINITE'].includes(e.status);
+  const canStay = has('MANAGER', 'FRONT_OFFICE');
   const canPost = has('SALES', 'MANAGER', 'FRONT_OFFICE', 'ACCOUNTANT', 'FNB') && e.status === 'DEFINITE';
   const [spaces, types] = canEdit
     ? await Promise.all([api<FunctionSpace[]>(`/properties/${e.propertyId}/function-spaces`), api<{ roomTypes: RoomType[] }>(`/properties/${e.propertyId}`).then((p) => p.roomTypes).catch(() => [] as RoomType[])])
@@ -166,10 +168,18 @@ export default async function EventPage({ params }: { params: { id: string } }) 
         ) : (
           <p className="text-sm text-muted-foreground">Thanh toán phòng đoàn: {BILLING_LABEL[e.roomBilling]}</p>
         )}
+        {canBook && e.blocks.length > 0 && <RoomingListDialog eventId={e.id} types={blockTypes.map(([, rt]) => rt?.code ?? '').filter(Boolean)} />}
         {e.reservations.length > 0 && (
           <Card>
             <CardHeader><CardTitle>Đặt phòng của đoàn ({e.reservations.length})</CardTitle></CardHeader>
-            <CardContent>
+            <CardContent className="space-y-3">
+              {canStay && (
+                <GroupStayActions
+                  eventId={e.id}
+                  arrivals={e.reservations.filter((r) => r.status === 'CONFIRMED' && r.checkIn.slice(0, 10) === e.businessDate).length}
+                  departures={e.reservations.filter((r) => r.status === 'CHECKED_IN' && r.checkOut.slice(0, 10) <= e.businessDate).length}
+                />
+              )}
               <ul className="divide-y text-sm">
                 {e.reservations.map((r) => (
                   <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">

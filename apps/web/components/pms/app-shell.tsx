@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Users, ChevronDown, BedDouble, ConciergeBell, Send, BookOpen, Briefcase, CalendarRange, Flower2, HandCoins, Home, LayoutGrid, MoonStar, Palette, PartyPopper, ShieldCheck, Sparkles, UtensilsCrossed, X, ReceiptText, BarChart3, ClipboardList, MessageSquareText } from 'lucide-react';
+import { Users, ChevronDown, DoorOpen, BedDouble, ConciergeBell, Send, BookOpen, Briefcase, CalendarRange, Flower2, HandCoins, Home, LayoutGrid, MoonStar, Palette, PartyPopper, ShieldCheck, Sparkles, UtensilsCrossed, X, ReceiptText, BarChart3, ClipboardList, MessageSquareText } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
@@ -10,6 +10,7 @@ export const NAV = [
   { href: '/', label: 'Tổng quan', icon: Home },
   { href: '/front-desk', label: 'Lễ tân', icon: ConciergeBell },
   { href: '/tape-chart', label: 'Lịch phòng', icon: CalendarRange },
+  { href: '/hotel-status', label: 'Tình trạng phòng', icon: DoorOpen },
   { href: '/reservations', label: 'Đặt phòng', icon: ClipboardList },
   { href: '/guests', label: 'Khách hàng', icon: Users },
   { href: '/dashboard', label: 'Báo cáo', icon: BarChart3 },
