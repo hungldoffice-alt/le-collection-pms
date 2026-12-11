@@ -565,3 +565,6 @@ export interface RateCalendar {
 }
 export interface KitchenTicket { id: string; station: string; course: number; createdAt: string; createdBy: string | null; number: string; outlet: string; table: string | null; guestName: string | null; covers: number; items: { id: string; name: string; quantity: number; note: string | null; voided: boolean }[] }
 export interface KitchenBoard { stations: Record<string, number>; tickets: KitchenTicket[] }
+
+/** Danh mục cơ sở kèm phí phục vụ, thuế mặc định (GET config/properties) */
+export interface PropertySettings { id: string; name: string; kind: string; address: string | null; timezone: string; businessDate: string; serviceChargeBp: number; defaultVatBp: number }

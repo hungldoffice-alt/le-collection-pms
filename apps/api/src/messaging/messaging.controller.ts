@@ -73,14 +73,14 @@ export class MessagingController {
   /** Quyền theo phạm vi mẫu kiểm trong service: "*" cần quản trị/quản lý toàn chuỗi */
   @Allow([Role.MANAGER], 'any')
   @Patch('message-templates/:id')
-  @Perm('SYS.CONFIG')
+  @Perm('SYS.CONFIG.MSG')
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: TemplateDto, @CurrentUser() u: AuthUser) {
     return this.m.updateTemplate(id, dto, u);
   }
 
   @Allow([Role.MANAGER], 'any')
   @Post('message-templates')
-  @Perm('SYS.CONFIG')
+  @Perm('SYS.CONFIG.MSG')
   create(@Body() dto: CreateTemplateDto, @CurrentUser() u: AuthUser) {
     return this.m.createTemplate(dto, u);
   }
