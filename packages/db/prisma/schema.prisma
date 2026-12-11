@@ -160,10 +160,23 @@ model Guest {
   consentAt    DateTime? @map("consent_at") // đồng ý xử lý dữ liệu (Luật BVDLCN 2025)
   anonymizedAt DateTime? @map("anonymized_at")
   createdAt    DateTime  @default(now()) @map("created_at")
+  /// CRM: hạng khách thân thiết / VIP (VIP1 thấp nhất, VIP3 cao nhất), nhãn tự do, sở thích, ghi chú nội bộ
+  vip             String?
+  tags            String[]  @default([])
+  preferences     String?
+  notes           String?
+  /// Khách không nhận (blacklist): lễ tân thấy cảnh báo khi đặt và nhận phòng
+  blacklisted     Boolean   @default(false)
+  blacklistReason String?   @map("blacklist_reason")
+  /// Hồ sơ trùng đã gộp vào hồ sơ này; giữ lại dòng để tra cứu, không còn đặt phòng nào trỏ tới
+  mergedIntoId    String?   @map("merged_into_id") @db.Uuid
+  mergedAt        DateTime? @map("merged_at")
 
   reservations Reservation[]
 
   @@index([phone])
+  @@index([email])
+  @@index([idNumber])
   @@map("guests")
 }
 

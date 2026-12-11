@@ -2,13 +2,15 @@
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, X } from 'lucide-react';
-import type { Availability, BookingCatalog } from '@/lib/api';
+import type { Availability, BookingCatalog, GuestRow } from '@/lib/api';
 import { Money } from '@/components/pms/layout';
 import { RoomStatusBadge } from '@/components/pms/status';
 import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { addWaitlist, availability, createReservation } from '../actions';
+import { lookupGuests } from '../../guests/actions';
+import { GuestFlags } from '../../guests/ui';
 
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const nightsOf = (a: string, b: string) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 864e5));
@@ -22,6 +24,10 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   const [channel, setChannel] = useState(walkIn ? 'Walk-in' : sources[0]?.name ?? 'DIRECT');
   const [segment, setSegment] = useState('');
   const [guest, setGuest] = useState({ fullName: '', phone: '', email: '', nationality: '' });
+  const [known, setKnown] = useState<GuestRow | null>(null);
+  const [matches, setMatches] = useState<GuestRow[] | null>(null);
+  const [searching, startSearch] = useTransition();
+  const findGuest = () => startSearch(async () => setMatches(await lookupGuests(guest.phone.trim() || guest.fullName.trim())));
   const [pax, setPax] = useState({ adults: 2, children: 0 });
   const [note, setNote] = useState('');
   const [special, setSpecial] = useState('');
@@ -66,7 +72,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
       setErr('');
       const g = Object.fromEntries(Object.entries(guest).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
       const r = await createReservation({
-        propertyId, guest: g, checkIn: stay.checkIn, checkOut: stay.checkOut, channel, segment: segment || undefined,
+        propertyId, guest: g, ...(known ? { guestId: known.id } : {}), checkIn: stay.checkIn, checkOut: stay.checkOut, channel, segment: segment || undefined,
         adults: pax.adults, children: pax.children, note: note.trim() || undefined, specialRequest: special.trim() || undefined, walkIn: walkIn || undefined,
         rooms: picked.map((x) => ({ roomId: x.roomId, ratePerNight: x.rate })),
         ...tripBody(),
@@ -161,9 +167,35 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
         <section className="space-y-3 rounded-xl border bg-card p-4">
           <h2 className="font-medium">Khách</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-xs text-muted-foreground sm:col-span-2">Họ tên khách đặt
-              <input className={ui.input} value={guest.fullName} onChange={(e) => setGuest((g) => ({ ...g, fullName: e.target.value }))} autoComplete="off" />
-            </label>
+            {known ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-accent/30 p-3 text-sm sm:col-span-2">
+                <span className="flex flex-wrap items-center gap-2">Khách cũ: <span className="font-medium">{known.fullName}</span><GuestFlags vip={known.vip} blacklisted={known.blacklisted} /><span className="text-xs text-muted-foreground">{known.stays} lần ở</span></span>
+                <button type="button" className={ui.small} onClick={() => setKnown(null)}>Bỏ chọn</button>
+              </div>
+            ) : (
+              <label className="text-xs text-muted-foreground sm:col-span-2">Họ tên khách đặt
+                <span className="flex gap-2">
+                  <input className={cn(ui.input, 'flex-1')} value={guest.fullName} onChange={(e) => { setGuest((g) => ({ ...g, fullName: e.target.value })); setMatches(null); }} autoComplete="off" />
+                  <button type="button" className={cn(ui.small, 'mt-1 h-11 shrink-0 sm:h-10')} disabled={searching || (guest.fullName.trim().length < 2 && guest.phone.trim().length < 4)} onClick={findGuest}>Tìm khách cũ</button>
+                </span>
+              </label>
+            )}
+            {!known && matches && (
+              <div className="sm:col-span-2">
+                {matches.length === 0 ? <p className="text-xs text-muted-foreground">Không thấy hồ sơ cũ, hệ thống sẽ tạo hồ sơ mới.</p> : (
+                  <ul className="divide-y rounded-lg border text-sm">
+                    {matches.map((m) => (
+                      <li key={m.id}>
+                        <button type="button" className="flex min-h-11 w-full flex-wrap items-center justify-between gap-2 px-3 py-2 text-left hover:bg-accent/40" onClick={() => { setKnown(m); setGuest((g) => ({ ...g, fullName: m.fullName, nationality: g.nationality || (m.nationality ?? '') })); setMatches(null); }}>
+                          <span className="flex flex-wrap items-center gap-2"><span className="font-medium">{m.fullName}</span><GuestFlags vip={m.vip} blacklisted={m.blacklisted} /></span>
+                          <span className="text-xs text-muted-foreground">{[m.phone, m.email, `${m.stays} lần ở`].filter(Boolean).join(', ')}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
             <label className="text-xs text-muted-foreground">Điện thoại<input className={ui.input} inputMode="tel" value={guest.phone} onChange={(e) => setGuest((g) => ({ ...g, phone: e.target.value }))} /></label>
             <label className="text-xs text-muted-foreground">Email<input className={ui.input} type="email" value={guest.email} onChange={(e) => setGuest((g) => ({ ...g, email: e.target.value }))} /></label>
             <label className="text-xs text-muted-foreground">Quốc tịch<input className={ui.input} placeholder="VN, KR, RU…" value={guest.nationality} onChange={(e) => setGuest((g) => ({ ...g, nationality: e.target.value.toUpperCase() }))} /></label>

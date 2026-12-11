@@ -10,6 +10,7 @@ import { dm, dmy, weekday } from '@/lib/format';
 import { ReservationActions } from './actions-client';
 import { FolioPanel } from './folio-client';
 import { SharersPanel } from './sharers-client';
+import { GuestFlags } from '../../guests/ui';
 
 /** Chi tiết đặt phòng cho lễ tân: lưu trú, khách, phòng và giá, folio; thao tác theo trạng thái. */
 export default async function ReservationDetail({ params, searchParams }: { params: { id: string }; searchParams: { created?: string } }) {
@@ -30,9 +31,10 @@ export default async function ReservationDetail({ params, searchParams }: { para
       <Link href={`/reservations?property=${r.property.id}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Đặt phòng</Link>
       <PageHeader
         title={r.guest.fullName}
-        meta={<span className="inline-flex flex-wrap items-center gap-2"><PropertyTag id={r.property.id} /> {r.code}{r.agentRef && ` · ${r.agentRef}`} <StatusBadge status={r.status} /></span>}
+        meta={<span className="inline-flex flex-wrap items-center gap-2"><PropertyTag id={r.property.id} /> {r.code}{r.agentRef && ` · ${r.agentRef}`} <StatusBadge status={r.status} /><GuestFlags vip={r.guest.vip} blacklisted={r.guest.blacklisted} /></span>}
         description={`${weekday(r.checkIn)} ${dmy(r.checkIn)} → ${weekday(r.checkOut)} ${dmy(r.checkOut)} · ${r.nights} đêm · ${r.rooms.map((x) => x.number).join(', ')}`}
       />
+      {r.guest.blacklisted && <Alert variant="destructive">Khách trong danh sách không nhận{r.guest.blacklistReason ? `: ${r.guest.blacklistReason}` : ''}. Báo quản lý trước khi nhận phòng.</Alert>}
       {searchParams.created && <Alert>Đã tạo đặt phòng {r.code}{r.status === 'CHECKED_IN' ? ' và nhận phòng' : ''}.</Alert>}
       {r.cancelReason && (
         <Alert variant="destructive">
@@ -66,7 +68,7 @@ export default async function ReservationDetail({ params, searchParams }: { para
           </dl>
         </section>
         <section className="rounded-xl border bg-card p-4">
-          <h2 className="mb-2 font-medium">Khách</h2>
+          <h2 className="mb-2 flex items-center justify-between gap-2 font-medium">Khách<Link className="text-xs font-normal text-primary underline-offset-2 hover:underline" href={`/guests/${r.guest.id}`}>Hồ sơ khách</Link></h2>
           <dl className="divide-y">
             <Item k="Họ tên">{r.guest.fullName}</Item>
             <Item k="Điện thoại">{r.guest.phone ? <a className="underline" href={`tel:${r.guest.phone}`}>{r.guest.phone}</a> : '–'}</Item>
@@ -74,8 +76,9 @@ export default async function ReservationDetail({ params, searchParams }: { para
             <Item k="Quốc tịch">{r.guest.nationality ?? '–'}</Item>
             <Item k="Giấy tờ">{r.guest.hasIdDocument ? 'Đã có' : <Link className="underline" href={`/residence?property=${r.property.id}`}>Chưa khai báo lưu trú</Link>}</Item>
           </dl>
-          {(r.specialRequest || r.note) && (
+          {(r.specialRequest || r.note || r.guest.preferences) && (
             <div className="mt-3 space-y-2 border-t pt-3 text-sm">
+              {r.guest.preferences && <p className="whitespace-pre-line"><span className="text-muted-foreground">Sở thích: </span>{r.guest.preferences}</p>}
               {r.specialRequest && <p><span className="text-muted-foreground">Yêu cầu: </span>{r.specialRequest}</p>}
               {r.note && <p className="whitespace-pre-line"><span className="text-muted-foreground">Ghi chú: </span>{r.note}</p>}
             </div>
