@@ -173,18 +173,49 @@ export const QUICK_CREATE: NavItem[] = [
   { href: '/me', label: 'Đơn nghỉ phép', icon: UserRound, roles: 'ALL' },
 ];
 
-/** Tài khoản xem được mục menu không (chỉ để gọn menu; máy chủ vẫn kiểm quyền) */
-export function canSee(me: Pick<Me, 'roles' | 'perms'> | null, item: NavItem): boolean {
+/**
+ * Tài khoản xem được mục menu không (chỉ để gọn menu; máy chủ vẫn kiểm quyền).
+ * pid = cơ sở đang chọn: chỉ tính vai trò, quyền có hiệu lực tại cơ sở đó (cộng phần toàn chuỗi). Bỏ trống = ở bất kỳ cơ sở nào.
+ */
+export type MenuAccess = Pick<Me, 'roles' | 'perms'> & { pid?: string | null };
+export function canSee(me: MenuAccess | null, item: NavItem, pidArg?: string | null): boolean {
   if (!me) return false;
-  if (me.roles.some((r) => r.role === 'ADMIN')) return true;
+  const pid = pidArg !== undefined ? pidArg : me.pid;
+  const at = (x: string | null) => !pid || x === null || x === pid;
+  const roles = me.roles.filter((r) => at(r.propertyId));
+  if (roles.some((r) => r.role === 'ADMIN')) return true;
   if (item.roles === 'ALL') return true;
-  if (item.roles?.some((role) => me.roles.some((r) => r.role === role))) return true;
-  if (item.perm && me.perms?.some((p) => p.codes.some((c) => permImplies(c, item.perm!)))) return true;
+  if (item.roles?.some((role) => roles.some((r) => r.role === role))) return true;
+  if (item.perm && me.perms?.some((p) => at(p.propertyId) && p.codes.some((c) => permImplies(c, item.perm!)))) return true;
   return false;
 }
 
-export function visibleModules(me: Pick<Me, 'roles' | 'perms'> | null): NavModule[] {
-  return NAV_MODULES.map((m) => ({ ...m, items: m.items.filter((i) => canSee(me, i)) })).filter((m) => m.items.length > 0);
+export function visibleModules(me: MenuAccess | null, pid?: string | null): NavModule[] {
+  return NAV_MODULES.map((m) => ({ ...m, items: m.items.filter((i) => canSee(me, i, pid)) })).filter((m) => m.items.length > 0);
+}
+
+/** Vai trò làm việc chính -> trang chủ phân hệ. Thứ tự = ưu tiên khi tài khoản kiêm nhiều việc. */
+const HOME_BY_ROLE: [string, string][] = [
+  ['FRONT_OFFICE', '/ws/fo'],
+  ['ACCOUNTANT', '/ws/bo'],
+  ['SALES', '/ws/sm'],
+  ['HOUSEKEEPING', '/ws/hk'],
+  ['FNB', '/ws/pos'],
+  ['SPA', '/ws/pos'],
+  ['HR', '/ws/hr'],
+  ['STOREKEEPER', '/inventory'],
+];
+
+/**
+ * Trang chủ theo chức danh: quản trị, quản lý, người xem báo cáo vào tổng quan (toàn chuỗi hoặc cơ sở mình);
+ * còn lại vào thẳng trang chủ phân hệ của việc mình làm. null = dùng tổng quan.
+ */
+export function homeFor(me: Pick<Me, 'roles'> | null): string | null {
+  if (!me) return null;
+  const has = (role: string) => me.roles.some((r) => r.role === role);
+  if (has('ADMIN') || has('MANAGER') || has('VIEWER')) return null;
+  for (const [role, href] of HOME_BY_ROLE) if (has(role)) return href;
+  return '/me';
 }
 
 export const isActive = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));

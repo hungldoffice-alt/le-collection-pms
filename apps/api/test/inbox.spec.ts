@@ -31,12 +31,15 @@ describe('Inbox và danh sách cơ sở cho khung ứng dụng', () => {
     await hk.get('/api/properties/LE_BOUTIQUE/inbox').expect(403);
   });
 
-  it('quản trị thấy mọi nhóm việc; vai trò spa đọc được danh sách cơ sở', async () => {
+  it('quản trị thấy mọi nhóm việc; vai trò spa chỉ thấy cơ sở của mình', async () => {
     const r = (await ctx.http().get(`/api/properties/${P}/inbox`).expect(200)).body as { items: Item[] };
     expect(r.items.every((i) => i.count > 0)).toBe(true);
     const spa = client(ctx.app, await login(ctx.app, 'inbox.spa', PW));
     const props = (await spa.get('/api/properties').expect(200)).body as { id: string }[];
-    expect(props.map((p) => p.id)).toContain('LE_HARMONY');
+    // chỉ thấy cơ sở được phân, quản trị toàn chuỗi thấy đủ 5
+    expect(props.map((p) => p.id)).toEqual(['LE_HARMONY']);
+    const all = (await ctx.http().get('/api/properties').expect(200)).body as { id: string }[];
+    expect(all.length).toBe(5);
     await ctx.http().get('/api/properties/KHONG_CO/inbox').expect(404);
   });
 });

@@ -6,10 +6,10 @@ import { ChevronDown, Home, LayoutGrid, PanelLeftClose, PanelLeftOpen, X } from 
 import { Tooltip } from '@/components/ui/tooltip';
 import { SIDEBAR_COOKIE } from '@/lib/property-pages';
 import type { Me } from '@/lib/api';
-import { activeModule, isActive, NAV_MODULES, visibleModules, type NavModule } from '@/lib/modules';
+import { activeModule, isActive, NAV_MODULES, visibleModules, type MenuAccess, type NavModule } from '@/lib/modules';
 import { cn } from '@/lib/utils';
 
-type Access = Pick<Me, 'roles' | 'perms'> | null;
+type Access = MenuAccess | null;
 /** 4 mục hay dùng nhất nằm ở thanh đáy (vùng ngón cái); còn lại trong "Phân hệ". */
 const BOTTOM = ['/front-desk', '/tape-chart', '/hk'];
 const PREF = 'lc.module';

@@ -9,6 +9,7 @@ import type { Me } from '@/lib/api';
 import { PROPERTY_COOKIE, SIDEBAR_COOKIE } from '@/lib/property-pages';
 import { api } from '@/lib/server-api';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { AccessProvider } from '@/components/pms/access';
 import { ConfirmProvider } from '@/components/pms/confirm';
 import './globals.css';
 
@@ -33,17 +34,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const [full, props] = user
     ? await Promise.all([api<Me>('/auth/me').catch(() => null), api<ShellProperty[]>('/properties').catch(() => [] as ShellProperty[])])
     : [null, [] as ShellProperty[]];
-  const me = full ? { roles: full.roles, perms: full.perms } : null;
   // Cơ sở làm việc: tài khoản cấp chuỗi thấy mọi cơ sở và chọn được "Toàn chuỗi"; còn lại chỉ cơ sở được phân
   const chain = !!full?.roles.some((r) => r.propertyId === null);
   const mine = chain ? props : props.filter((p) => full?.roles.some((r) => r.propertyId === p.id));
   const wanted = headers().get('x-lc-property') ?? cookies().get(PROPERTY_COOKIE)?.value ?? '';
   const current = mine.find((p) => p.id === wanted) ?? (chain ? null : mine[0] ?? null);
+  // Menu, nút + Mới, Ctrl+K chỉ hiện việc tài khoản làm được tại cơ sở đang chọn
+  const me = full ? { roles: full.roles, perms: full.perms, pid: current?.id ?? null } : null;
   const collapsed = cookies().get(SIDEBAR_COOKIE)?.value === 'collapsed';
   return (
     <html lang="vi" className={`${sans.variable} ${display.variable}`}>
       <body className="min-h-dvh" data-sidebar={user ? (collapsed ? 'collapsed' : 'open') : undefined}>
         <TooltipProvider>
+        <AccessProvider value={me}>
           <ConfirmProvider>
           <header className="sticky top-0 z-40 print:hidden bg-primary pt-[env(safe-area-inset-top)] text-primary-foreground">
             <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-2 sm:px-4">
@@ -54,7 +57,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {user && (
                 <>
                   <Suspense>
-                    <PropertySwitcher properties={mine} current={current?.id ?? ''} chain={chain} />
+                    <PropertySwitcher properties={mine} current={current?.id ?? ''} chain={chain} wanted={wanted} />
                   </Suspense>
                   {current && <BusinessDate date={current.businessDate} />}
                   <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
@@ -76,6 +79,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
           {user && <div className="print:hidden"><BottomNav me={me} /></div>}
           </ConfirmProvider>
+        </AccessProvider>
         </TooltipProvider>
       </body>
     </html>

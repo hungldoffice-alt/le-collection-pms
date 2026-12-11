@@ -1,4 +1,5 @@
 'use client';
+import { useCan } from '@/components/pms/access';
 import { useConfirm } from '@/components/pms/confirm';
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
@@ -11,6 +12,7 @@ export function RowActions({ id, code, status, tab }: { id: string; code: string
   const [err, setErr] = useState('');
   const [pending, start] = useTransition();
   const ask = useConfirm();
+  const can = useCan();
   const go = (fn: () => Promise<{ error?: string }>) =>
     start(async () => {
       setErr('');
@@ -21,10 +23,10 @@ export function RowActions({ id, code, status, tab }: { id: string; code: string
   return (
     <div className="flex w-full flex-col items-end gap-1 sm:w-auto">
       <div className="flex gap-2">
-        {tab === 'arrivals' && status === 'CONFIRMED' && (
+        {tab === 'arrivals' && status === 'CONFIRMED' && can('FO.CHECKIN') && (
           <button className={btn} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.checkin', subject: `Đặt phòng ${code}` })) go(() => checkIn(id)); }} aria-label={`Nhận phòng ${code}`}>Nhận phòng</button>
         )}
-        {tab === 'departures' && status === 'CHECKED_IN' && (
+        {tab === 'departures' && status === 'CHECKED_IN' && can('FO.CHECKOUT') && (
           <button className={btn} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.checkout', subject: `Đặt phòng ${code}`, details: ['Folio phải đã thanh toán đủ, nếu còn nợ hệ thống sẽ báo số dư.'] })) go(() => checkOut(id)); }} aria-label={`Trả phòng ${code}`}>Trả phòng</button>
         )}
         <Link className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-10 sm:h-8')} href={`/reservations/${id}`}>Chi tiết</Link>

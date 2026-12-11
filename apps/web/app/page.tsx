@@ -5,7 +5,8 @@ import { PageHeader, Stat } from '@/components/pms/layout';
 import { propertyStyle } from '@/components/pms/property';
 import { Alert } from '@/components/ui/alert';
 import { type Dashboard, type Me, type Property } from '@/lib/api';
-import { visibleModules } from '@/lib/modules';
+import { redirect } from 'next/navigation';
+import { homeFor, visibleModules } from '@/lib/modules';
 import { dmy, vndShort } from '@/lib/format';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
@@ -15,6 +16,10 @@ export default async function Home() {
   let props: Property[] = [];
   let err = '';
   const me = await api<Me>('/auth/me').catch(() => null);
+  // Nhân viên tác nghiệp vào thẳng trang chủ phân hệ của mình; quản lý, quản trị ở lại trang tổng quan
+  const home = homeFor(me);
+  if (home) redirect(home);
+  const chain = !!me?.roles.some((r) => r.propertyId === null);
   const mods = visibleModules(me);
   try {
     props = await api<Property[]>('/properties');
@@ -35,11 +40,11 @@ export default async function Home() {
   );
   return (
     <div className="space-y-5">
-      <PageHeader title="Toàn chuỗi" description="Năm cơ sở tại Phú Quốc. Chọn một cơ sở để mở lịch phòng, buồng phòng hoặc lịch spa." />
+      <PageHeader title={chain ? 'Toàn chuỗi' : 'Tổng quan'} description={chain ? 'Năm cơ sở tại Phú Quốc. Chọn một cơ sở để mở lịch phòng, buồng phòng hoặc lịch spa.' : 'Các cơ sở bạn được phân công.'} />
       {err && <Alert variant="destructive" title="Không kết nối được máy chủ API">{err}</Alert>}
       {all.length > 0 && (
         <section aria-label="Toàn chuỗi tối nay" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat label="Công suất tối nay (toàn chuỗi)" value={`${total.avail ? Math.round((total.occ / total.avail) * 100) : 0}%`} sub={`${total.occ}/${total.avail} phòng · ${total.guests} khách`} />
+          <Stat label={chain ? 'Công suất tối nay (toàn chuỗi)' : 'Công suất tối nay'} value={`${total.avail ? Math.round((total.occ / total.avail) * 100) : 0}%`} sub={`${total.occ}/${total.avail} phòng · ${total.guests} khách`} />
           <Stat label="Khách đến hôm nay" value={total.arr} />
           <Stat label="Khách đi hôm nay" value={total.dep} />
           <Stat label="Doanh thu phòng 14 ngày tới" value={vndShort(total.rev14)} sub="Đã đặt, giá gồm phí và VAT" />
