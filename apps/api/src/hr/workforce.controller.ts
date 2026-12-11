@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Patch
 import { LeaveStatus, Role } from '@lc/db';
 import type { IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, Sensitive } from '../auth/decorators';
+import { Allow, CurrentUser, Sensitive, Perm } from '../auth/decorators';
 import { AttendanceDto, ClockDto, ContractDto, CopyWeekDto, DecideLeaveDto, EndContractDto, LeaveRequestDto, MonthDto, MyLeaveDto, ProfileDto, RosterDto, ShiftDto, UpdateShiftDto } from './dto';
 import { HR_EDIT, HR_VIEW, WorkforceService } from './workforce.service';
 
@@ -28,16 +28,19 @@ export class WorkforceController {
   }
   @Patch('employees/:id/profile')
   @Allow(HR_EDIT, 'employee')
+  @Perm('HR.EMPLOYEE')
   updateProfile(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ProfileDto, @CurrentUser() u: AuthUser) {
     return this.wf.updateProfile(id, dto, u);
   }
   @Post('employees/:id/contracts')
   @Allow(HR_EDIT, 'employee')
+  @Perm('HR.CONTRACT')
   createContract(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ContractDto, @CurrentUser() u: AuthUser) {
     return this.wf.createContract(id, dto, u);
   }
   @Post('contracts/:id/end')
   @Allow(HR_EDIT, 'any')
+  @Perm('HR.CONTRACT')
   endContract(@Param('id', ParseUUIDPipe) id: string, @Body() dto: EndContractDto, @CurrentUser() u: AuthUser) {
     return this.wf.endContract(id, dto.endDate, u);
   }
@@ -50,11 +53,13 @@ export class WorkforceController {
   }
   @Post('properties/:propertyId/work-shifts')
   @Allow(HR_EDIT, 'param:propertyId')
+  @Perm('HR.ROSTER')
   createShift(@Param('propertyId') pid: string, @Body() dto: ShiftDto, @CurrentUser() u: AuthUser) {
     return this.wf.createShift(pid, dto, u);
   }
   @Patch('work-shifts/:id')
   @Allow(HR_EDIT, 'any')
+  @Perm('HR.ROSTER')
   updateShift(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateShiftDto, @CurrentUser() u: AuthUser) {
     return this.wf.updateShift(id, dto, u);
   }
@@ -65,11 +70,13 @@ export class WorkforceController {
   }
   @Put('properties/:propertyId/roster')
   @Allow(HR_EDIT, 'param:propertyId')
+  @Perm('HR.ROSTER')
   saveRoster(@Param('propertyId') pid: string, @Body() dto: RosterDto, @CurrentUser() u: AuthUser) {
     return this.wf.saveRoster(pid, dto, u);
   }
   @Post('properties/:propertyId/roster/copy-week')
   @Allow(HR_EDIT, 'param:propertyId')
+  @Perm('HR.ROSTER')
   copyWeek(@Param('propertyId') pid: string, @Body() dto: CopyWeekDto, @CurrentUser() u: AuthUser) {
     return this.wf.copyWeek(pid, dto, u);
   }
@@ -82,6 +89,7 @@ export class WorkforceController {
   }
   @Put('properties/:propertyId/attendance')
   @Allow(HR_EDIT, 'param:propertyId')
+  @Perm('HR.ATTENDANCE')
   setAttendance(@Param('propertyId') pid: string, @Body() dto: AttendanceDto, @CurrentUser() u: AuthUser) {
     return this.wf.setAttendance(pid, dto, u);
   }
@@ -93,11 +101,13 @@ export class WorkforceController {
   }
   @Post('properties/:propertyId/timesheet/lock')
   @Allow(HR_EDIT, 'param:propertyId')
+  @Perm('HR.TIMESHEET')
   lock(@Param('propertyId') pid: string, @Body() dto: MonthDto, @CurrentUser() u: AuthUser) {
     return this.wf.lock(pid, dto.month, u, true);
   }
   @Post('properties/:propertyId/timesheet/unlock')
   @Allow([Role.MANAGER], 'param:propertyId')
+  @Perm('HR.TIMESHEET.UNLOCK')
   unlock(@Param('propertyId') pid: string, @Body() dto: MonthDto, @CurrentUser() u: AuthUser) {
     return this.wf.lock(pid, dto.month, u, false);
   }
@@ -120,6 +130,7 @@ export class WorkforceController {
   }
   @Post('leave-requests/:id/decide')
   @Allow(HR_EDIT, 'any')
+  @Perm('HR.LEAVE.APPROVE')
   decide(@Param('id', ParseUUIDPipe) id: string, @Body() dto: DecideLeaveDto, @CurrentUser() u: AuthUser) {
     return this.wf.decideLeave(id, dto.decision, dto.note, u);
   }

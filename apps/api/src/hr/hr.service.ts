@@ -74,6 +74,14 @@ export class HrService {
       const { gradeCode: _g, endDate, ...rest } = dto;
       const e = await tx.employee.update({ where: { id }, data: { ...rest, gradeId, endDate: endDate ? day(endDate) : undefined }, include: { grade: true } });
       await this.audit.log(tx, { actor: u.username, propertyId: e.propertyId, action: 'hr.employee.update', entity: 'employee', entityId: id, before: { grade: before.grade.code, status: before.status, department: before.department, position: before.position }, after: { grade: e.grade.code, status: e.status, department: e.department, position: e.position, endDate }, sensitive: true });
+      // Quy định phân quyền: nghỉ việc thì khoá vĩnh viễn tài khoản phần mềm gắn với nhân viên
+      if (e.status === EmploymentStatus.TERMINATED && before.status !== EmploymentStatus.TERMINATED && e.userId) {
+        const acc = await tx.user.findUnique({ where: { id: e.userId } });
+        if (acc?.isActive) {
+          await tx.user.update({ where: { id: acc.id }, data: { isActive: false, lockReason: `Nghỉ việc (${e.code})`, lockedAt: new Date(), lockedBy: u.username } });
+          await this.audit.log(tx, { actor: u.username, propertyId: e.propertyId, action: 'user.lock', entity: 'user', entityId: acc.id, after: { reason: 'Nghỉ việc', employee: e.code }, sensitive: true });
+        }
+      }
       return e;
     });
   }

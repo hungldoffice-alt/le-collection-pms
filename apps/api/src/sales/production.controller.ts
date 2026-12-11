@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { BookingSourceKind, Role } from '@lc/db';
 import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, R } from '../auth/decorators';
+import { Allow, CurrentUser, R, Perm } from '../auth/decorators';
 import { ProductionBy, ProductionService } from './production.service';
 
 class SourceDto {
@@ -40,6 +40,7 @@ export class ProductionController {
   /** Tạo hoặc sửa nguồn đặt (theo tên) */
   @Allow(R.SALES, 'param:propertyId')
   @Post('properties/:propertyId/booking-sources')
+  @Perm('SYS.CONFIG')
   source(@Param('propertyId') pid: string, @Body() dto: SourceDto, @CurrentUser() u?: AuthUser) {
     return this.svc.upsertSource(pid, dto, u?.username);
   }
@@ -47,6 +48,7 @@ export class ProductionController {
   /** Tạo hoặc sửa phân khúc (theo tên) */
   @Allow(R.SALES, 'param:propertyId')
   @Post('properties/:propertyId/market-segments')
+  @Perm('SYS.CONFIG')
   segment(@Param('propertyId') pid: string, @Body() dto: SegmentDto, @CurrentUser() u?: AuthUser) {
     return this.svc.upsertSegment(pid, dto, u?.username);
   }

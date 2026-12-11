@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser } from '../auth/decorators';
+import { Allow, CurrentUser, Perm } from '../auth/decorators';
 import { AccountingService, BOOK_ROLES } from './accounting.service';
 import { CreateAccountDto, JournalQuery, LedgerQuery, ManualEntryDto, RangeQuery, ReopenDto, ReverseDto } from './dto';
 
@@ -26,6 +26,7 @@ export class AccountingController {
 
   @Allow(BOOK_ROLES, 'any')
   @Post('accounts')
+  @Perm('GL.COA')
   createAccount(@Body() dto: CreateAccountDto, @CurrentUser() u: AuthUser) {
     this.acc.assertScope(u, null);
     return this.acc.createAccount(dto, u);
@@ -33,6 +34,7 @@ export class AccountingController {
 
   @Allow(BOOK_ROLES, 'any')
   @Post('entries')
+  @Perm('GL.JV')
   create(@Body() dto: ManualEntryDto, @CurrentUser() u: AuthUser) {
     return this.acc.createEntry(dto, u);
   }
@@ -47,6 +49,7 @@ export class AccountingController {
 
   @Allow(BOOK_ROLES, 'any')
   @Post('entries/:id/reverse')
+  @Perm('GL.REVERSE')
   reverse(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ReverseDto, @CurrentUser() u: AuthUser) {
     return this.acc.reverse(id, dto.postingDate, dto.reason, u);
   }
@@ -113,14 +116,17 @@ export class AccountingController {
   @Allow(BOOK_ROLES, 'any')
   @Post('periods/:month/close')
   @HttpCode(200)
+  @Perm('GL.PERIOD')
   close(@Param('month') month: string, @CurrentUser() u: AuthUser) {
     if (!MONTH.test(month)) throw new BadRequestException('Tháng dạng YYYY-MM');
     return this.acc.closePeriod(month, u);
   }
 
-  /** Chỉ quản trị viên */
+  /** Quản trị, hoặc chức danh được cấp quyền mở lại kỳ (vd kế toán trưởng) */
   @Post('periods/:month/reopen')
+  @Allow(BOOK_ROLES, 'any')
   @HttpCode(200)
+  @Perm('GL.PERIOD.REOPEN')
   reopen(@Param('month') month: string, @Body() dto: ReopenDto, @CurrentUser() u: AuthUser) {
     return this.acc.reopenPeriod(month, dto.reason, u);
   }

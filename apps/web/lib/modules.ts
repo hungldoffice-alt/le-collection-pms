@@ -1,0 +1,149 @@
+import { Armchair, BarChart3, BedDouble, BookOpen, Briefcase, CalendarRange, ClipboardList, ConciergeBell, DoorOpen, FileSpreadsheet, Flower2, Gift, HandCoins, IdCard, KeyRound, Landmark, MessageSquareText, MoonStar, Package, Palette, PartyPopper, ReceiptText, Send, Settings, ShieldCheck, Sparkles, Tag, UserRound, Users, UsersRound, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react';
+import type { Me } from './api';
+
+type Role = 'ADMIN' | 'MANAGER' | 'FRONT_OFFICE' | 'ACCOUNTANT' | 'HOUSEKEEPING' | 'SPA' | 'FNB' | 'SALES' | 'STOREKEEPER' | 'HR' | 'VIEWER';
+export interface NavItem {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  /** Vai trò mở được trang (ở bất kỳ cơ sở nào); 'ALL' = mọi tài khoản. Chỉ để ẩn menu, API vẫn kiểm lại. */
+  roles?: Role[] | 'ALL';
+  /** Hoặc có quyền chi tiết này */
+  perm?: string;
+}
+export interface NavModule {
+  key: string;
+  label: string;
+  /** Tên ngắn trên thanh menu máy tính */
+  short: string;
+  icon: LucideIcon;
+  description: string;
+  items: NavItem[];
+}
+
+const FO: Role = 'FRONT_OFFICE', MG: Role = 'MANAGER', AC: Role = 'ACCOUNTANT', HK: Role = 'HOUSEKEEPING', SPA: Role = 'SPA', FNB: Role = 'FNB', SA: Role = 'SALES', ST: Role = 'STOREKEEPER', HR: Role = 'HR', VW: Role = 'VIEWER';
+
+/**
+ * Phân hệ theo cách Opera / Smile / ezCloud chia: Lễ tân (FO), Buồng phòng (HK), Kinh doanh (S&M), POS, Back Office, Nhân sự, Hệ thống.
+ * Một trang có thể nằm ở hai phân hệ (vd Tình trạng phòng ở Lễ tân và Buồng phòng).
+ */
+export const NAV_MODULES: NavModule[] = [
+  {
+    key: 'FO',
+    label: 'Lễ tân',
+    short: 'Lễ tân',
+    icon: ConciergeBell,
+    description: 'Đặt phòng, nhận trả phòng, thu ngân, khách hàng, kiểm toán đêm',
+    items: [
+      { href: '/front-desk', label: 'Quầy lễ tân', icon: ConciergeBell, roles: [FO, MG, AC] },
+      { href: '/tape-chart', label: 'Lịch phòng', icon: CalendarRange, roles: [FO, MG, HK, AC, SA, VW] },
+      { href: '/reservations', label: 'Đặt phòng', icon: ClipboardList, roles: [FO, MG, SA, AC, VW] },
+      { href: '/guests', label: 'Khách hàng', icon: Users, roles: [FO, MG, SA] },
+      { href: '/hotel-status', label: 'Tình trạng phòng', icon: DoorOpen, roles: [FO, MG, HK, VW] },
+      { href: '/night-audit', label: 'Kiểm toán đêm', icon: MoonStar, roles: [FO, AC, MG] },
+      { href: '/requests', label: 'Yêu cầu khách', icon: MessageSquareText, roles: [FO, MG, HK, FNB, SPA] },
+      { href: '/messages', label: 'Tin nhắn khách', icon: Send, roles: [FO, MG, SA] },
+      { href: '/guest-services', label: 'Dịch vụ, thất lạc', icon: Gift, roles: [FO, MG, HK] },
+      { href: '/residence', label: 'Khai báo lưu trú', icon: BedDouble, roles: [FO, MG] },
+    ],
+  },
+  {
+    key: 'HK',
+    label: 'Buồng phòng',
+    short: 'Buồng',
+    icon: Sparkles,
+    description: 'Trạng thái phòng, phân công dọn, phòng hỏng, đồ thất lạc',
+    items: [
+      { href: '/hk', label: 'Buồng phòng', icon: Sparkles, roles: [HK, FO, MG] },
+      { href: '/hotel-status', label: 'Tình trạng phòng', icon: DoorOpen, roles: [FO, MG, HK, VW] },
+      { href: '/guest-services', label: 'Đồ thất lạc', icon: Gift, roles: [FO, MG, HK] },
+    ],
+  },
+  {
+    key: 'SM',
+    label: 'Kinh doanh',
+    short: 'Kinh doanh',
+    icon: Briefcase,
+    description: 'Đại lý, hợp đồng, allotment, giá và gói, sự kiện MICE, báo cáo',
+    items: [
+      { href: '/sales', label: 'Đại lý, hợp đồng', icon: Briefcase, roles: [SA, MG, AC, FO] },
+      { href: '/rates', label: 'Giá, gói, dịch vụ', icon: Tag, roles: [SA, MG, FO, AC, HK] },
+      { href: '/mice', label: 'Sự kiện MICE', icon: PartyPopper, roles: [SA, MG, FO, AC, FNB, HK] },
+      { href: '/dashboard', label: 'Báo cáo kinh doanh', icon: BarChart3, roles: [MG, SA, AC, FO, VW] },
+    ],
+  },
+  {
+    key: 'POS',
+    label: 'Nhà hàng, spa',
+    short: 'POS',
+    icon: UtensilsCrossed,
+    description: 'Gọi món, thanh toán, ca thu ngân, lịch spa',
+    items: [
+      { href: '/fnb', label: 'Nhà hàng, bar', icon: UtensilsCrossed, roles: [FNB, MG, FO, AC] },
+      { href: '/spa', label: 'Spa', icon: Flower2, roles: [SPA, MG, FO] },
+    ],
+  },
+  {
+    key: 'BO',
+    label: 'Kế toán, kho',
+    short: 'Kế toán',
+    icon: BookOpen,
+    description: 'Sổ cái, công nợ, hoá đơn, kho, mua hàng, tài sản, báo cáo tài chính',
+    items: [
+      { href: '/accounting', label: 'Kế toán', icon: BookOpen, roles: [AC, MG, VW] },
+      { href: '/ar', label: 'Công nợ phải thu', icon: Landmark, roles: [AC, MG, SA] },
+      { href: '/invoices', label: 'Hoá đơn điện tử', icon: ReceiptText, roles: [AC, MG, FO] },
+      { href: '/inventory', label: 'Kho, mua hàng', icon: Package, roles: [ST, AC, MG, FNB, HK, SPA, FO, SA] },
+      { href: '/assets', label: 'Tài sản', icon: Armchair, roles: [AC, MG] },
+      { href: '/reports', label: 'Báo cáo tài chính', icon: FileSpreadsheet, roles: [AC, MG, VW] },
+    ],
+  },
+  {
+    key: 'HR',
+    label: 'Nhân sự, lương',
+    short: 'Nhân sự',
+    icon: IdCard,
+    description: 'Hồ sơ, ca, chấm công, nghỉ phép, quỹ SC, bảng lương',
+    items: [
+      { href: '/hr', label: 'Nhân sự', icon: IdCard, roles: [HR, MG, AC, VW] },
+      { href: '/payroll', label: 'Bảng lương', icon: Wallet, roles: [HR, MG, AC] },
+      { href: '/sc', label: 'Quỹ phí phục vụ', icon: HandCoins, roles: [MG, AC, HR] },
+      { href: '/me', label: 'Của tôi', icon: UserRound, roles: 'ALL' },
+    ],
+  },
+  {
+    key: 'SYS',
+    label: 'Hệ thống',
+    short: 'Hệ thống',
+    icon: Settings,
+    description: 'Tài khoản, chức danh và phân quyền, dữ liệu cá nhân, giao diện',
+    items: [
+      { href: '/admin/users', label: 'Tài khoản', icon: UsersRound, perm: 'SYS.USER' },
+      { href: '/admin/positions', label: 'Chức danh, phân quyền', icon: KeyRound, perm: 'SYS.USER' },
+      { href: '/privacy', label: 'Dữ liệu khách', icon: ShieldCheck, roles: [MG] },
+      { href: '/styleguide', label: 'Giao diện', icon: Palette, roles: [] },
+    ],
+  },
+];
+
+/** Tài khoản xem được mục menu không (chỉ để gọn menu; máy chủ vẫn kiểm quyền) */
+export function canSee(me: Pick<Me, 'roles' | 'perms'> | null, item: NavItem): boolean {
+  if (!me) return false;
+  if (me.roles.some((r) => r.role === 'ADMIN')) return true;
+  if (item.roles === 'ALL') return true;
+  if (item.roles?.some((role) => me.roles.some((r) => r.role === role))) return true;
+  if (item.perm && me.perms?.some((p) => p.codes.includes(item.perm!))) return true;
+  return false;
+}
+
+export function visibleModules(me: Pick<Me, 'roles' | 'perms'> | null): NavModule[] {
+  return NAV_MODULES.map((m) => ({ ...m, items: m.items.filter((i) => canSee(me, i)) })).filter((m) => m.items.length > 0);
+}
+
+export const isActive = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
+
+/** Phân hệ của trang đang mở: ưu tiên phân hệ đã chọn gần nhất nếu trang nằm ở nhiều phân hệ */
+export function activeModule(mods: NavModule[], path: string, preferred?: string | null) {
+  const hits = mods.filter((m) => m.items.some((i) => isActive(path, i.href)));
+  return hits.find((m) => m.key === preferred) ?? hits[0] ?? null;
+}

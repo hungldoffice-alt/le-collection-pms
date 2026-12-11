@@ -2,46 +2,28 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Users, ChevronDown, DoorOpen, Package, BedDouble, ConciergeBell, Send, BookOpen, Briefcase, CalendarRange, Flower2, HandCoins, Home, LayoutGrid, MoonStar, Palette, PartyPopper, ShieldCheck, Sparkles, UtensilsCrossed, X, ReceiptText, BarChart3, ClipboardList, MessageSquareText, Tag, Gift, Landmark, FileSpreadsheet, Armchair, IdCard, UserRound, Wallet } from 'lucide-react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { ChevronDown, Home, LayoutGrid, X } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import type { Me } from '@/lib/api';
+import { activeModule, isActive, NAV_MODULES, visibleModules, type NavModule } from '@/lib/modules';
 import { cn } from '@/lib/utils';
 
-export const NAV = [
-  { href: '/', label: 'Tổng quan', icon: Home },
-  { href: '/front-desk', label: 'Lễ tân', icon: ConciergeBell },
-  { href: '/tape-chart', label: 'Lịch phòng', icon: CalendarRange },
-  { href: '/hotel-status', label: 'Tình trạng phòng', icon: DoorOpen },
-  { href: '/reservations', label: 'Đặt phòng', icon: ClipboardList },
-  { href: '/guests', label: 'Khách hàng', icon: Users },
-  { href: '/dashboard', label: 'Báo cáo', icon: BarChart3 },
-  { href: '/hk', label: 'Buồng phòng', icon: Sparkles },
-  { href: '/requests', label: 'Yêu cầu khách', icon: MessageSquareText },
-  { href: '/fnb', label: 'Nhà hàng', icon: UtensilsCrossed },
-  { href: '/spa', label: 'Spa', icon: Flower2 },
-  { href: '/mice', label: 'Sự kiện', icon: PartyPopper },
-  { href: '/night-audit', label: 'Night Audit', icon: MoonStar },
-  { href: '/sales', label: 'Kinh doanh', icon: Briefcase },
-  { href: '/rates', label: 'Giá', icon: Tag },
-  { href: '/guest-services', label: 'Dịch vụ khách', icon: Gift },
-  { href: '/messages', label: 'Tin nhắn khách', icon: Send },
-  { href: '/hr', label: 'Nhân sự', icon: IdCard },
-  { href: '/payroll', label: 'Bảng lương', icon: Wallet },
-  { href: '/me', label: 'Của tôi', icon: UserRound },
-  { href: '/sc', label: 'Quỹ SC', icon: HandCoins },
-  { href: '/inventory', label: 'Kho', icon: Package },
-  { href: '/assets', label: 'Tài sản', icon: Armchair },
-  { href: '/accounting', label: 'Kế toán', icon: BookOpen },
-  { href: '/ar', label: 'Công nợ', icon: Landmark },
-  { href: '/reports', label: 'Báo cáo chung', icon: FileSpreadsheet },
-  { href: '/residence', label: 'Lưu trú', icon: BedDouble },
-  { href: '/invoices', label: 'Hoá đơn', icon: ReceiptText },
-  { href: '/privacy', label: 'Dữ liệu khách', icon: ShieldCheck },
-  { href: '/styleguide', label: 'Giao diện', icon: Palette },
-] as const;
-/** 4 mục hay dùng nhất nằm ở thanh đáy (vùng ngón cái); còn lại trong "Thêm". */
-const BOTTOM = ['/', '/front-desk', '/tape-chart', '/hk'];
+type Access = Pick<Me, 'roles' | 'perms'> | null;
+/** 4 mục hay dùng nhất nằm ở thanh đáy (vùng ngón cái); còn lại trong "Phân hệ". */
+const BOTTOM = ['/front-desk', '/tape-chart', '/hk'];
+const PREF = 'lc.module';
 
-const isActive = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
+/** Phân hệ đang làm việc: nhớ lựa chọn gần nhất để trang dùng chung (vd Tình trạng phòng) giữ đúng thanh phân hệ */
+function useModule(mods: NavModule[]) {
+  const path = usePathname();
+  const [pref, setPref] = useState<string | null>(null);
+  useEffect(() => setPref(window.localStorage.getItem(PREF)), [path]);
+  const choose = (key: string) => {
+    window.localStorage.setItem(PREF, key);
+    setPref(key);
+  };
+  return { path, active: activeModule(mods, path, pref), choose };
+}
 
 /** Dải 5 màu cơ sở dưới thanh đầu trang: chữ ký thị giác của chuỗi. */
 export function PropertyStripe({ className }: { className?: string }) {
@@ -52,69 +34,104 @@ export function PropertyStripe({ className }: { className?: string }) {
   );
 }
 
-/** Desktop: 7 mục vận hành hằng ngày hiện thẳng, phần còn lại (kế toán, pháp lý, cấu hình) gom vào "Thêm". */
-const TOP_DIRECT = 8;
-export function TopNav() {
-  const path = usePathname();
-  const direct = NAV.slice(0, TOP_DIRECT);
-  const more = NAV.slice(TOP_DIRECT);
-  const moreActive = more.find((n) => isActive(path, n.href));
-  const item = 'whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm text-white/75 transition-colors hover:bg-white/10 hover:text-white';
+/** Desktop: mỗi phân hệ một menu thả xuống (như thanh menu Opera / Smile), chỉ hiện phân hệ tài khoản dùng được. */
+export function TopNav({ me }: { me: Access }) {
+  const mods = visibleModules(me);
+  const { path, active, choose } = useModule(mods);
+  const item = 'inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm text-white/75 transition-colors hover:bg-white/10 hover:text-white';
   return (
-    <nav className="hidden min-w-0 flex-1 items-center gap-0.5 lg:flex">
-      {direct.map((n) => (
-        <Link key={n.href} href={n.href} aria-current={isActive(path, n.href) ? 'page' : undefined} className={cn(item, isActive(path, n.href) && 'bg-white/10 text-white')}>
-          {n.label}
-        </Link>
+    <nav className="hidden min-w-0 flex-1 items-center gap-0.5 lg:flex" aria-label="Phân hệ">
+      <Link href="/" aria-current={path === '/' ? 'page' : undefined} className={cn(item, path === '/' && 'bg-white/10 text-white')}>
+        <Home className="size-4" />
+        Tổng quan
+      </Link>
+      {mods.map((m) => (
+        <DropdownMenu key={m.key}>
+          <DropdownMenuTrigger className={cn(item, active?.key === m.key && 'bg-white/10 text-white')}>
+            {m.short}
+            <ChevronDown className="size-3.5 opacity-70" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="min-w-56">
+            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{m.description}</DropdownMenuLabel>
+            {m.items.map(({ href, label, icon: Icon }) => (
+              <DropdownMenuItem key={href} asChild>
+                <Link href={href} onClick={() => choose(m.key)} className={cn('gap-2', isActive(path, href) && active?.key === m.key && 'font-medium text-primary')}>
+                  <Icon className="size-4 text-muted-foreground" />
+                  {label}
+                </Link>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       ))}
-      <DropdownMenu>
-        <DropdownMenuTrigger className={cn(item, 'inline-flex items-center gap-1', moreActive && 'bg-white/10 text-white')}>
-          {moreActive ? moreActive.label : 'Thêm'}
-          <ChevronDown className="size-3.5" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          {more.map(({ href, label, icon: Icon }) => (
-            <DropdownMenuItem key={href} asChild>
-              <Link href={href} className={cn('gap-2', isActive(path, href) && 'font-medium text-primary')}>
-                <Icon className="size-4 text-muted-foreground" />
-                {label}
-              </Link>
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
     </nav>
   );
 }
 
+/** Thanh phân hệ dưới đầu trang: các màn hình của phân hệ đang mở, chuyển qua lại một chạm. */
+export function ModuleBar({ me }: { me: Access }) {
+  const mods = visibleModules(me);
+  const { path, active, choose } = useModule(mods);
+  if (!active) return null;
+  const Icon = active.icon;
+  return (
+    <div className="border-b bg-card print:hidden">
+      <div className="flex items-center gap-1 overflow-x-auto px-4 sm:px-6 [scrollbar-width:none]">
+        <span className="mr-2 inline-flex shrink-0 items-center gap-1.5 py-2 text-xs font-semibold text-primary">
+          <Icon className="size-4" />
+          {active.label}
+        </span>
+        {active.items.map((i) => (
+          <Link
+            key={i.href}
+            href={i.href}
+            onClick={() => choose(active.key)}
+            aria-current={isActive(path, i.href) ? 'page' : undefined}
+            className={cn('shrink-0 border-b-2 px-2.5 py-2.5 text-sm transition-colors', isActive(path, i.href) ? 'border-primary font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}
+          >
+            {i.label}
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Thanh điều hướng đáy cho điện thoại/máy tính bảng dọc: ô chạm 56px, có vùng an toàn của iPhone. */
-export function BottomNav() {
-  const path = usePathname();
+export function BottomNav({ me }: { me: Access }) {
+  const mods = visibleModules(me);
+  const { path, choose } = useModule(mods);
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
-  const more = NAV.filter((n) => !BOTTOM.includes(n.href));
-  const moreActive = more.some((n) => isActive(path, n.href));
+  const all = mods.flatMap((m) => m.items);
+  const quick = [{ href: '/', label: 'Tổng quan', icon: Home }, ...BOTTOM.map((h) => all.find((i) => i.href === h)).filter((i): i is NonNullable<typeof i> => !!i)].slice(0, 4);
+  const moreActive = !quick.some((n) => isActive(path, n.href));
   return (
     <>
       {open && (
-        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Tất cả chức năng">
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Phân hệ">
           <button className="absolute inset-0 bg-lagoon-900/40" aria-label="Đóng" onClick={() => setOpen(false)} />
-          <div className="absolute inset-x-0 bottom-0 animate-tide-in rounded-t-2xl bg-card pb-[calc(4.25rem+env(safe-area-inset-bottom))] pt-2 shadow-float">
+          <div className="absolute inset-x-0 bottom-0 max-h-[80dvh] animate-tide-in overflow-y-auto rounded-t-2xl bg-card pb-[calc(4.25rem+env(safe-area-inset-bottom))] pt-2 shadow-float">
             <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-border" />
-            <div className="grid grid-cols-3 gap-1 px-3">
-              {more.map((n) => (
-                <Link key={n.href} href={n.href} className={cn('flex min-h-[4.5rem] flex-col items-center justify-center gap-1.5 rounded-xl text-xs font-medium', isActive(path, n.href) ? 'bg-accent text-accent-foreground' : 'text-foreground active:bg-muted')}>
-                  <n.icon className="size-5" />
-                  {n.label}
-                </Link>
-              ))}
-            </div>
+            {mods.map((m) => (
+              <section key={m.key} className="px-3 pb-2">
+                <h2 className="px-1 pb-1 pt-2 text-xs font-semibold text-muted-foreground">{m.label}</h2>
+                <div className="grid grid-cols-3 gap-1">
+                  {m.items.map((n) => (
+                    <Link key={n.href} href={n.href} onClick={() => choose(m.key)} className={cn('flex min-h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-xl px-1 text-center text-xs font-medium', isActive(path, n.href) ? 'bg-accent text-accent-foreground' : 'text-foreground active:bg-muted')}>
+                      <n.icon className="size-5" />
+                      {n.label}
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            ))}
           </div>
         </div>
       )}
       <nav className="fixed inset-x-0 bottom-0 z-50 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-card/85 lg:hidden" aria-label="Điều hướng chính">
         <div className="mx-auto grid h-[3.75rem] max-w-lg grid-cols-5">
-          {NAV.filter((n) => BOTTOM.includes(n.href)).map((n) => {
+          {quick.map((n) => {
             const on = isActive(path, n.href);
             return (
               <Link key={n.href} href={n.href} aria-current={on ? 'page' : undefined} className={cn('flex flex-col items-center justify-center gap-0.5 text-2xs font-medium', on ? 'text-primary' : 'text-muted-foreground')}>
@@ -123,9 +140,10 @@ export function BottomNav() {
               </Link>
             );
           })}
+          {Array.from({ length: 4 - quick.length }).map((_, i) => <span key={i} />)}
           <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn('flex flex-col items-center justify-center gap-0.5 text-2xs font-medium', open || moreActive ? 'text-primary' : 'text-muted-foreground')}>
             <span className={cn('flex h-7 w-12 items-center justify-center rounded-full', (open || moreActive) && 'bg-accent')}>{open ? <X className="size-5" /> : <LayoutGrid className="size-5" />}</span>
-            Thêm
+            Phân hệ
           </button>
         </div>
       </nav>
@@ -133,3 +151,4 @@ export function BottomNav() {
   );
 }
 
+export { NAV_MODULES };

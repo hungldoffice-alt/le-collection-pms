@@ -1,0 +1,90 @@
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
+import { Role } from '@lc/db';
+import { AccessService } from './access.service';
+import type { AuthUser } from './auth.types';
+import { Allow, CurrentUser, Perm, Sensitive } from './decorators';
+import { CreateUserDto, LockUserDto, PositionDto, SetPositionsDto, UpdatePositionDto, UpdateUserDto } from './dto';
+
+/** Quản lý tài khoản, chức danh: quản trị hoặc chức danh có quyền SYS.USER (vd trưởng bộ phận CNTT) */
+const ANYONE = Object.values(Role);
+
+@Controller()
+export class AccessController {
+  constructor(private readonly access: AccessService) {}
+
+  /** Danh mục phân hệ, quyền, vai trò, chức danh mẫu: mọi tài khoản (để giao diện hiển thị) */
+  @Get('permissions')
+  @Allow(ANYONE, 'any')
+  catalog() {
+    return this.access.catalog();
+  }
+
+  @Get('positions')
+  @Allow(ANYONE, 'any')
+  positions() {
+    return this.access.positions();
+  }
+  @Post('positions')
+  @Allow(ANYONE, 'any')
+  @Perm('SYS.USER')
+  createPosition(@Body() dto: PositionDto, @CurrentUser() u: AuthUser) {
+    return this.access.createPosition(dto, u);
+  }
+  @Patch('positions/:id')
+  @Allow(ANYONE, 'any')
+  @Perm('SYS.USER')
+  updatePosition(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdatePositionDto, @CurrentUser() u: AuthUser) {
+    return this.access.updatePosition(id, dto, u);
+  }
+  @Post('positions/load-templates')
+  @Allow(ANYONE, 'any')
+  @Perm('SYS.USER')
+  loadTemplates(@CurrentUser() u: AuthUser) {
+    return this.access.loadTemplates(u);
+  }
+
+  @Get('users')
+  @Allow(ANYONE, 'any')
+  @Perm('SYS.USER')
+  @Sensitive()
+  users() {
+    return this.access.users();
+  }
+  @Get('users/:id/access')
+  @Allow(ANYONE, 'any')
+  @Perm('SYS.USER')
+  @Sensitive()
+  userAccess(@Param('id', ParseUUIDPipe) id: string) {
+    return this.access.access(id);
+  }
+  @Post('users')
+  @Allow(ANYONE, 'any')
+  @Perm('SYS.USER')
+  create(@CurrentUser() u: AuthUser, @Body() dto: CreateUserDto) {
+    return this.access.createUser(u, dto);
+  }
+  @Patch('users/:id')
+  @Allow(ANYONE, 'any')
+  @Perm('SYS.USER')
+  update(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateUserDto) {
+    return this.access.updateUser(u, id, dto);
+  }
+  @Put('users/:id/positions')
+  @Allow(ANYONE, 'any')
+  @Perm('SYS.USER')
+  setPositions(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SetPositionsDto) {
+    return this.access.setPositions(u, id, dto.positions);
+  }
+  @Post('users/:id/lock')
+  @Allow(ANYONE, 'any')
+  @Perm('SYS.USER')
+  lock(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: LockUserDto) {
+    return this.access.lock(u, id, dto.reason);
+  }
+  @Post('users/:id/unlock')
+  @Allow(ANYONE, 'any')
+  @Perm('SYS.USER')
+  unlock(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.access.unlock(u, id);
+  }
+}

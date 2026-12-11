@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser } from '../auth/decorators';
+import { Allow, CurrentUser, Perm } from '../auth/decorators';
 import { BookSpaDto, CompleteSpaDto, CreateResourceDto, CreateSpaServiceDto, CreateTherapistDto, SpaStatusDto, UpdateSpaServiceDto } from './dto';
 import { SpaService } from './spa.service';
 
@@ -25,24 +25,28 @@ export class SpaController {
 
   @Allow([Role.MANAGER], 'param:propertyId')
   @Post('properties/:propertyId/spa/services')
+  @Perm('SPA.CONFIG')
   createService(@Param('propertyId') pid: string, @Body() dto: CreateSpaServiceDto, @CurrentUser() u: AuthUser) {
     return this.spa.createService(pid, dto, u);
   }
 
   @Allow([Role.MANAGER], 'spaService')
   @Patch('spa-services/:id')
+  @Perm('SPA.CONFIG')
   updateService(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateSpaServiceDto, @CurrentUser() u: AuthUser) {
     return this.spa.updateService(id, dto, u);
   }
 
   @Allow([Role.MANAGER], 'param:propertyId')
   @Post('properties/:propertyId/spa/therapists')
+  @Perm('SPA.CONFIG')
   createTherapist(@Param('propertyId') pid: string, @Body() dto: CreateTherapistDto) {
     return this.spa.createTherapist(pid, dto);
   }
 
   @Allow([Role.MANAGER], 'param:propertyId')
   @Post('properties/:propertyId/spa/resources')
+  @Perm('SPA.CONFIG')
   createResource(@Param('propertyId') pid: string, @Body() dto: CreateResourceDto) {
     return this.spa.createResource(pid, dto);
   }
@@ -62,6 +66,7 @@ export class SpaController {
 
   @Allow(STAFF, 'param:propertyId')
   @Post('properties/:propertyId/spa/appointments')
+  @Perm('SPA.BOOK')
   book(@Param('propertyId') pid: string, @Body() dto: BookSpaDto, @CurrentUser() u: AuthUser) {
     return this.spa.book(pid, dto, u);
   }
@@ -75,12 +80,14 @@ export class SpaController {
 
   @Allow(STAFF, 'spaAppointment')
   @Post('spa-appointments/:id/status')
+  @Perm('SPA.BOOK')
   status(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SpaStatusDto, @CurrentUser() u: AuthUser) {
     return this.spa.setStatus(id, dto.status, u, dto.reason);
   }
 
   @Allow(STAFF, 'spaAppointment')
   @Post('spa-appointments/:id/complete')
+  @Perm('SPA.BOOK')
   complete(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CompleteSpaDto, @CurrentUser() u: AuthUser) {
     return this.spa.complete(id, dto, u);
   }

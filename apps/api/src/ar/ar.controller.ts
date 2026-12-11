@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import { Role } from '@lc/db';
 import type { IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, R } from '../auth/decorators';
+import { Allow, CurrentUser, R, Perm } from '../auth/decorators';
 import { attachment, tableToXlsx, XLSX_TYPE } from '../common/xlsx';
 import { AuditService } from '../common/audit.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
@@ -29,11 +29,13 @@ export class ArController {
   }
   @Post('ar/companies')
   @Allow([...AR_ROLES, Role.SALES], 'any')
+  @Perm('AR.ACCOUNT')
   company(@Body() dto: CompanyDto, @CurrentUser() u: AuthUser) {
     return this.ar.createCompany(dto, u);
   }
   @Patch('ar/accounts/:id')
   @Allow(AR_ROLES, 'any')
+  @Perm('AR.ACCOUNT')
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AccountUpdateDto, @CurrentUser() u: AuthUser) {
     return this.ar.updateAccount(id, dto, u);
   }
@@ -50,16 +52,19 @@ export class ArController {
   }
   @Post('ar/receipts')
   @Allow(AR_ROLES, 'any')
+  @Perm('AR.PAYMENT')
   receipt(@Body() dto: ReceiptDto, @CurrentUser() u: AuthUser) {
     return this.ar.createReceipt(dto, u);
   }
   @Post('ar/receipts/:id/apply')
   @Allow(AR_ROLES, 'any')
+  @Perm('AR.PAYMENT')
   apply(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ApplyDto, @CurrentUser() u: AuthUser) {
     return this.ar.apply(id, dto.allocations, u);
   }
   @Post('ar/allocations/:id/unapply')
   @Allow(AR_ROLES, 'any')
+  @Perm('AR.PAYMENT')
   unapply(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
     return this.ar.unapply(id, u);
   }
@@ -99,6 +104,7 @@ export class ArController {
   }
   @Post('properties/:propertyId/city-ledger-transfer')
   @Allow([...R.FRONT, Role.ACCOUNTANT], 'param:propertyId')
+  @Perm('AR.TRANSFER')
   transfer(@Param('propertyId') pid: string, @Body() dto: TransferDto, @CurrentUser() u: AuthUser) {
     return this.ar.transfer(pid, dto, u);
   }

@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query
 import { Role } from '@lc/db';
 import type { Response } from 'express';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, R, Sensitive } from '../auth/decorators';
+import { Allow, CurrentUser, R, Sensitive, Perm } from '../auth/decorators';
 import { AnonymizeDto, ConsentDto, DeclareDto, GuestSearchQuery, ResidenceCsvQuery, ResidenceQuery, RetentionDto, SetOccupantsDto } from './dto';
 import { PrivacyService } from './privacy.service';
 import { ResidenceService } from './residence.service';
@@ -27,6 +27,7 @@ export class ComplianceController {
 
   @Allow(R.FRONT, 'reservation')
   @Put('reservations/:id/occupants')
+  @Perm('FO.RES.EDIT')
   setOccupants(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SetOccupantsDto, @CurrentUser() u: AuthUser) {
     return this.residence.setOccupants(id, dto, u.username);
   }
@@ -52,6 +53,7 @@ export class ComplianceController {
   @Allow(R.FRONT, 'param:propertyId')
   @Post('properties/:propertyId/residence/declare')
   @HttpCode(200)
+  @Perm('FO.RESIDENCE')
   declare(@Param('propertyId') pid: string, @Body() dto: DeclareDto, @CurrentUser() u: AuthUser) {
     return this.residence.declare(pid, dto.occupantIds, u.username);
   }
@@ -80,6 +82,7 @@ export class ComplianceController {
   @Allow(PRIVACY, 'guest')
   @Post('privacy/guests/:id/anonymize')
   @HttpCode(200)
+  @Perm('SYS.PRIVACY')
   anonymize(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AnonymizeDto, @CurrentUser() u: AuthUser) {
     return this.privacy.anonymize(id, dto.reason, u.username);
   }
@@ -87,6 +90,7 @@ export class ComplianceController {
   /** Chỉ quản trị viên: ẩn danh hàng loạt khách hết thời hạn lưu trữ. */
   @Post('privacy/retention')
   @HttpCode(200)
+  @Perm('SYS.PRIVACY')
   retention(@Body() dto: RetentionDto, @CurrentUser() u: AuthUser) {
     return this.privacy.retention(dto.months, dto.dryRun ?? false, u.username);
   }

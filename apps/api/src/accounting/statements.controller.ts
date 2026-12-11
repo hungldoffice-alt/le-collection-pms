@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser } from '../auth/decorators';
+import { Allow, CurrentUser, Perm } from '../auth/decorators';
 import { AccountingService, BOOK_ROLES } from './accounting.service';
 import { AsOfQuery, RangeQuery, ReopenDto } from './dto';
 import { StatementsService } from './statements.service';
@@ -115,6 +115,7 @@ export class StatementsController {
   @Allow(BOOK_ROLES, 'any')
   @Post('vat-returns/:period/file')
   @HttpCode(200)
+  @Perm('TAX.VAT')
   file(@Param('period') period: string, @CurrentUser() u: AuthUser) {
     if (!PERIOD.test(period)) throw new BadRequestException('Kỳ dạng YYYY-MM hoặc YYYY-Qn');
     return this.st.fileVat(period, u);
@@ -123,6 +124,7 @@ export class StatementsController {
   /** Chỉ quản trị viên */
   @Post('vat-returns/:period/revoke')
   @HttpCode(200)
+  @Perm('TAX.VAT')
   revoke(@Param('period') period: string, @Body() dto: ReopenDto, @CurrentUser() u: AuthUser) {
     if (!PERIOD.test(period)) throw new BadRequestException('Kỳ dạng YYYY-MM hoặc YYYY-Qn');
     return this.st.revokeVat(period, dto.reason, u);
