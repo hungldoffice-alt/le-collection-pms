@@ -1,5 +1,7 @@
 'use client';
 import { useState, useTransition } from 'react';
+import type { ScannedId } from '@lc/shared';
+import { IdScanButton } from '@/components/pms/id-scan';
 import type { Occupant, OccupantForm, ResidenceReport, ResidenceStay } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { loadOccupants, markDeclared, saveOccupants } from './actions';
@@ -105,6 +107,14 @@ function OccupantEditor({ form, onDone }: { form: OccupantForm; onDone: () => vo
   const [err, setErr] = useState('');
   const [pending, start] = useTransition();
   const set = (i: number, k: keyof Draft, v: string | boolean) => setRows((r) => r.map((x, j) => (j === i ? { ...x, [k]: v } : k === 'isPrimary' && v ? { ...x, isPrimary: false } : x)));
+  // Điền từ giấy tờ đã quét; giữ phòng, khách chính, thị thực đã nhập
+  const fromScan = (d: Draft, x: ScannedId): Draft => ({ ...d, fullName: x.fullName, gender: x.gender ?? d.gender, dateOfBirth: x.dateOfBirth ?? d.dateOfBirth, nationality: x.nationality || d.nationality, idType: x.idType, idNumber: x.idNumber, address: x.address ?? (x.nationality === 'VN' ? d.address : '') });
+  const scanInto = (i: number, x: ScannedId) => setRows((rs) => rs.map((d, j) => (j === i ? fromScan(d, x) : d)));
+  // Quét người tiếp theo: điền vào dòng trống đầu tiên, không có thì thêm dòng
+  const scanNext = (x: ScannedId) => setRows((rs) => {
+    const k = rs.findIndex((d) => !d.fullName.trim() && !d.idNumber.trim());
+    return k >= 0 ? rs.map((d, j) => (j === k ? fromScan(d, x) : d)) : [...rs, fromScan({ ...blank(firstRoom), isPrimary: rs.length === 0 }, x)];
+  });
   const clean = (d: Draft) => Object.fromEntries(Object.entries(d).filter(([, v]) => v !== '')) as Record<string, unknown>;
 
   return (
@@ -137,12 +147,14 @@ function OccupantEditor({ form, onDone }: { form: OccupantForm; onDone: () => vo
             )}
             <div className="flex items-end gap-3 text-xs sm:col-span-6">
               <label className="flex items-center gap-1"><input type="radio" checked={d.isPrimary} onChange={() => set(i, 'isPrimary', true)} /> Khách chính</label>
+              <IdScanButton label={d.idNumber ? 'Quét lại' : 'Quét giấy tờ'} onResult={(x) => scanInto(i, x)} />
               <button className="text-destructive" onClick={() => setRows((r) => r.filter((_, j) => j !== i))}>Xoá người này</button>
             </div>
           </div>
         );
       })}
       <div className="flex flex-wrap items-center gap-2">
+        <IdScanButton label="Quét người tiếp theo" onResult={scanNext} />
         <button className={ghost} onClick={() => setRows((r) => [...r, blank(firstRoom)])}>+ Thêm người</button>
         <button className={primary} disabled={pending} onClick={() => start(async () => {
           setErr('');
