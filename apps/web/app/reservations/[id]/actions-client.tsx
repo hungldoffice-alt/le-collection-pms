@@ -1,4 +1,5 @@
 'use client';
+import { NumInput } from '@/components/ui/num-input';
 import { useCan } from '@/components/pms/access';
 import { useConfirm } from '@/components/pms/confirm';
 import { useEffect, useState, useTransition } from 'react';
@@ -128,8 +129,8 @@ function EditForm({ r, sources, segments, pending, onSave }: { r: ReservationOve
         <label>Email<input className={ui.input} type="email" value={g.email} onChange={(e) => setG({ ...g, email: e.target.value })} /></label>
         <label>Quốc tịch<input className={ui.input} value={g.nationality} onChange={(e) => setG({ ...g, nationality: e.target.value.toUpperCase() })} /></label>
         <div className="grid grid-cols-2 gap-2">
-          <label>Người lớn<input className={ui.input} type="number" min={1} max={20} value={f.adults} onChange={(e) => setF({ ...f, adults: Math.max(1, +e.target.value || 1) })} /></label>
-          <label>Trẻ em<input className={ui.input} type="number" min={0} max={20} value={f.children} onChange={(e) => setF({ ...f, children: Math.max(0, +e.target.value || 0) })} /></label>
+          <label>Người lớn<NumInput className={ui.input} type="number" min={1} max={20} value={f.adults} onChange={(e) => setF({ ...f, adults: Math.max(1, +e.target.value || 1) })} /></label>
+          <label>Trẻ em<NumInput className={ui.input} type="number" min={0} max={20} value={f.children} onChange={(e) => setF({ ...f, children: Math.max(0, +e.target.value || 0) })} /></label>
         </div>
         <label>Nguồn<select className={ui.input} value={f.channel} onChange={(e) => setF({ ...f, channel: e.target.value })}>{[...new Set([f.channel, ...sources])].map((s) => <option key={s}>{s}</option>)}</select></label>
         <label>Phân khúc<select className={ui.input} value={f.segment} onChange={(e) => setF({ ...f, segment: e.target.value })}><option value="">Chưa chọn</option>{[...new Set([...(f.segment ? [f.segment] : []), ...segments])].map((s) => <option key={s}>{s}</option>)}</select></label>
@@ -361,7 +362,7 @@ function ExtraBedForm({ r, pending, onSave }: { r: ReservationOverview; pending:
       <DialogHeader><DialogTitle>Giường phụ</DialogTitle><DialogDescription>Phụ thu ghi vào folio mỗi đêm khi chạy Night Audit. Bỏ trống phụ thu = mức của hạng phòng.</DialogDescription></DialogHeader>
       <div className="grid grid-cols-2 gap-3 text-xs text-muted-foreground">
         {r.rooms.length > 1 && <label className="col-span-2">Phòng<select className={ui.input} value={rr} onChange={(e) => pick(e.target.value)}>{r.rooms.map((x) => <option key={x.id} value={x.id}>{x.number} · {x.type.name}</option>)}</select></label>}
-        <label>Số giường phụ<input type="number" min={0} max={4} className={ui.input} value={beds} onChange={(e) => setBeds(Math.min(4, Math.max(0, +e.target.value || 0)))} /></label>
+        <label>Số giường phụ<NumInput type="number" min={0} max={4} className={ui.input} value={beds} onChange={(e) => setBeds(Math.min(4, Math.max(0, +e.target.value || 0)))} /></label>
         <label>Phụ thu mỗi giường/đêm (VND)<input inputMode="numeric" className={ui.input} value={rate} disabled={!beds} onChange={(e) => setRate(e.target.value.replace(/\D/g, ''))} /></label>
       </div>
       <DialogFooter><button className={ui.primary} disabled={pending || !rr} onClick={() => onSave({ reservationRoomId: rr, extraBeds: beds, extraBedRate: beds && rate ? rate : undefined })}>Lưu</button></DialogFooter>

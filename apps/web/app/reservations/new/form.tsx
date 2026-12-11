@@ -1,4 +1,5 @@
 'use client';
+import { NumInput } from '@/components/ui/num-input';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, X } from 'lucide-react';
@@ -245,8 +246,8 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
             <label className="text-xs text-muted-foreground">Email<input name="email" className={ui.input} type="email" value={guest.email} onChange={(e) => setGuest((g) => ({ ...g, email: e.target.value }))} /></label>
             <label className="text-xs text-muted-foreground">Quốc tịch<input name="nationality" className={ui.input} placeholder="VN, KR, RU…" value={guest.nationality} onChange={(e) => setGuest((g) => ({ ...g, nationality: e.target.value.toUpperCase() }))} /></label>
             <div className="grid grid-cols-2 gap-3">
-              <label className="text-xs text-muted-foreground">Người lớn<input name="adults" className={ui.input} type="number" min={1} max={20} value={pax.adults} onChange={(e) => setPax((p) => ({ ...p, adults: Math.max(1, +e.target.value || 1) }))} /></label>
-              <label className="text-xs text-muted-foreground">Trẻ em<input name="children" className={ui.input} type="number" min={0} max={20} value={pax.children} onChange={(e) => setPax((p) => ({ ...p, children: Math.max(0, +e.target.value || 0) }))} /></label>
+              <label className="text-xs text-muted-foreground">Người lớn<NumInput name="adults" className={ui.input} type="number" min={1} max={20} value={pax.adults} onChange={(e) => setPax((p) => ({ ...p, adults: Math.max(1, +e.target.value || 1) }))} /></label>
+              <label className="text-xs text-muted-foreground">Trẻ em<NumInput name="children" className={ui.input} type="number" min={0} max={20} value={pax.children} onChange={(e) => setPax((p) => ({ ...p, children: Math.max(0, +e.target.value || 0) }))} /></label>
             </div>
             <label className="text-xs text-muted-foreground">Giờ đến dự kiến<input name="eta" type="time" className={ui.input} value={trip.eta} onChange={(e) => setTrip((t) => ({ ...t, eta: e.target.value }))} /></label>
             <label className="text-xs text-muted-foreground">Chuyến bay đến<input name="arrivalFlight" className={ui.input} placeholder="VN1233" value={trip.arrivalFlight} onChange={(e) => setTrip((t) => ({ ...t, arrivalFlight: e.target.value.toUpperCase() }))} /></label>

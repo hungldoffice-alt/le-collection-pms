@@ -32,9 +32,8 @@ export function useToast(): Api {
   return v;
 }
 
-/** Lỗi không tự ẩn: nhân viên đọc xong tự đóng. Thông báo có nút Hoàn tác giữ lâu hơn. */
-const LIFE: Record<Kind, number> = { success: 3500, warning: 6000, info: 5000, error: 0 };
-const UNDO_LIFE = 8000;
+/** Mọi thông báo tự ẩn sau 3 giây (yêu cầu của anh Hưng); di chuột hoặc chạm vào thông báo thì dừng đếm để đọc, bấm Hoàn tác. */
+const LIFE_MS = 3000;
 const MAX = 4;
 /** Đường dẫn không hiện thông báo tự động (đăng nhập tự chuyển trang) */
 const QUIET_PATHS = ['/login'];
@@ -187,8 +186,6 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
     const id = ++seq.current;
     // Thao tác sau thành công thì lỗi cũ không còn đúng: bỏ đi
     setItems((xs) => [...xs.filter((x) => !(x.title === title && x.detail === detail) && !(kind === 'success' && x.kind === 'error')), { id, kind, title, detail, action }].slice(-MAX));
-    const life = action && kind !== 'error' ? UNDO_LIFE : LIFE[kind];
-    if (life) window.setTimeout(() => remove(id), life);
   }, [remove]);
 
   const api = React.useMemo<Api>(() => {
@@ -338,8 +335,21 @@ const TONE: Record<Kind, string> = {
 
 function Toast({ item, onClose }: { item: Item; onClose: () => void }) {
   const I = ICON[item.kind];
+  const [hold, setHold] = React.useState(false);
+  React.useEffect(() => {
+    if (hold) return;
+    const t = window.setTimeout(onClose, LIFE_MS);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hold]);
   return (
-    <div role={item.kind === 'error' ? 'alert' : 'status'} className={cn('lc-toast pointer-events-auto flex w-full items-start gap-3 rounded-lg border bg-card p-3 pr-2 text-sm shadow-lg', TONE[item.kind])}>
+    <div
+      onMouseEnter={() => setHold(true)}
+      onMouseLeave={() => setHold(false)}
+      onFocus={() => setHold(true)}
+      onBlur={() => setHold(false)}
+      role={item.kind === 'error' ? 'alert' : 'status'}
+      className={cn('lc-toast pointer-events-auto flex w-full items-start gap-3 rounded-lg border bg-card p-3 pr-2 text-sm shadow-lg', TONE[item.kind])}>
       <I className="lc-ic mt-0.5 size-5 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="font-medium text-foreground">{item.title}</p>
