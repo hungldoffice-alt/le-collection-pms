@@ -440,6 +440,17 @@ model CompanyProfile {
   phone     String?
   email     String?
   bankInfo  String?  @map("bank_info")
+  // Theo Giấy chứng nhận đăng ký doanh nghiệp (mã số doanh nghiệp = MST). Không lưu danh sách thành viên góp vốn (dữ liệu cá nhân).
+  nameEn         String?   @map("name_en")
+  shortName      String?   @map("short_name")
+  website        String?
+  legalRep       String?   @map("legal_rep") // người đại diện theo pháp luật
+  legalRepTitle  String?   @map("legal_rep_title")
+  charterCapital BigInt?   @map("charter_capital") // vốn điều lệ, VND
+  regAuthority   String?   @map("reg_authority") // nơi cấp
+  regFirstDate   DateTime? @map("reg_first_date") @db.Date
+  regChangeNo    Int?      @map("reg_change_no") // đăng ký thay đổi lần thứ
+  regChangeDate  DateTime? @map("reg_change_date") @db.Date
   updatedAt DateTime @updatedAt @map("updated_at")
   updatedBy String?  @map("updated_by")
 
