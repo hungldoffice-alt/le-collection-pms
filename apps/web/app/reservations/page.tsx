@@ -1,5 +1,7 @@
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
+import { Suspense } from 'react';
+import { ReservationSearch } from './search-box';
 import { Plus } from 'lucide-react';
 import type { BookingCatalog, Property, ReservationList, WaitlistRow } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -85,9 +87,12 @@ export default async function Reservations({ searchParams: sp }: { searchParams:
           <Link key={v.key} href={link({ view: v.key })} aria-current={view === v.key ? 'page' : undefined} className={cn('inline-flex h-9 shrink-0 items-center rounded-full border px-3', view === v.key ? 'border-foreground font-medium' : 'bg-card hover:bg-muted')}>{v.label}</Link>
         ))}
       </nav>
-      <form action="/reservations" className="grid grid-cols-2 gap-2 rounded-xl border bg-card p-3 text-sm sm:grid-cols-4 lg:grid-cols-8">
+      <Suspense>
+        <ReservationSearch initial={sp.q ?? ''} />
+      </Suspense>
+      <form action="/reservations" className="grid grid-cols-2 gap-2 rounded-xl border bg-card p-3 text-sm sm:grid-cols-3 lg:grid-cols-7">
         <input type="hidden" name="property" value={pid} />
-        <input name="q" defaultValue={sp.q} placeholder="Mã, mã OTA, tên khách, số phòng" className={cn(ui.input, 'col-span-2')} aria-label="Tìm kiếm" />
+        {sp.q && <input type="hidden" name="q" value={sp.q} />}
         <select name="status" defaultValue={f.status?.includes(',') ? '' : f.status ?? ''} className={ui.input} aria-label="Trạng thái">
           {STATUS_OPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
@@ -123,7 +128,7 @@ export default async function Reservations({ searchParams: sp }: { searchParams:
       {list instanceof Error ? (
         <Alert variant="destructive">{list.message}</Alert>
       ) : list.rows.length === 0 ? (
-        <EmptyState title="Không có đặt phòng khớp bộ lọc" description="Đổi khoảng ngày hoặc xoá bộ lọc để xem tất cả." />
+        <EmptyState title={f.q ? `Không có đặt phòng khớp “${f.q}”` : 'Không có đặt phòng khớp bộ lọc'} description={f.q ? 'Thử mã OTA, số phòng hoặc một phần tên khách. Đặt phòng ở cơ sở khác: đổi cơ sở ở trên hoặc dùng Ctrl K để tìm cả chuỗi.' : 'Đổi khoảng ngày hoặc xoá bộ lọc để xem tất cả.'} />
       ) : (
         <>
           <p className="text-xs text-muted-foreground">{list.total} đặt phòng{list.total > list.size && `, trang ${page + 1}/${Math.ceil(list.total / list.size)}`}. Tiền là giá gộp (đã gồm phí phục vụ 5% và VAT).</p>
