@@ -1,6 +1,6 @@
 /* Dữ liệu nền: 5 cơ sở của chuỗi Le Collection, hạng phòng và phòng mẫu.
    LE_JARDIN có biệt thự bán nguyên căn hoặc từng phòng (Linked Room). Chạy lại nhiều lần không sinh trùng. */
-import { PrismaClient, PropertyKind, Role, RoomKind } from '@prisma/client';
+import { PrismaClient, PropertyKind, Role, RoomKind, StockGroup } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import { hashPassword } from '../src/password';
 import { CHART_TT99, parentOf } from '../../shared/src/accounts';
@@ -254,6 +254,32 @@ async function main() {
       ['HONEYMOON', 'Trang trí trăng mật', 500_000, 'MISC'],
     ];
     for (const [code, name, price, department] of SVC) await prisma.specialService.upsert({ where: { propertyId_code: { propertyId: p.id, code } }, update: {}, create: { propertyId: p.id, code, name, price: BigInt(price), department } });
+  }
+  /* Kho mẫu (cập nhật sau theo thực tế): mỗi cơ sở một kho chính; khách sạn có thêm kho bar và kho buồng. Danh mục hàng mẫu. */
+  const WH: [string, string, string, string][] = [];
+  for (const p of PROPERTIES) {
+    const short = p.id.replace('LE_', '');
+    WH.push([p.id, `${short}-MAIN`, 'Kho chính', p.id === 'LE_HARMONY' ? 'SPA' : 'FB']);
+    if (p.kind === 'HOTEL' || p.kind === 'RESORT') WH.push([p.id, `${short}-BAR`, 'Kho bar', 'FB'], [p.id, `${short}-HK`, 'Kho buồng phòng', 'ROOMS']);
+  }
+  for (const [propertyId, code, name, usaliDept] of WH) await prisma.warehouse.upsert({ where: { code }, update: {}, create: { propertyId, code, name, usaliDept } });
+  const ITEMS: [string, string, string, StockGroup, string, string, string | null][] = [
+    ['BEV-COKE', 'Coca-Cola lon 330ml', 'lon', 'BEVERAGE', '156', '632', '48'],
+    ['BEV-WATER', 'Nước suối 500ml', 'chai', 'BEVERAGE', '156', '632', '96'],
+    ['BEV-BEER', 'Bia Saigon lon 330ml', 'lon', 'BEVERAGE', '156', '632', '48'],
+    ['BEV-WINE-RED', 'Vang đỏ (chai 750ml)', 'chai', 'BEVERAGE', '156', '632', '6'],
+    ['FOOD-RICE', 'Gạo thơm', 'kg', 'FOOD', '152', '632', '20'],
+    ['FOOD-EGG', 'Trứng gà', 'quả', 'FOOD', '152', '632', '60'],
+    ['FOOD-COFFEE', 'Cà phê hạt', 'kg', 'FOOD', '152', '632', '2'],
+    ['AMN-SHAMPOO', 'Dầu gội 30ml', 'chai', 'AMENITY', '152', '632', '200'],
+    ['AMN-SOAP', 'Xà phòng 30g', 'bánh', 'AMENITY', '152', '632', '200'],
+    ['AMN-TOOTH', 'Bộ bàn chải kem đánh răng', 'bộ', 'AMENITY', '152', '632', '200'],
+    ['SPA-OIL', 'Tinh dầu massage', 'lít', 'SPA', '152', '632', '2'],
+    ['CLN-DETERGENT', 'Bột giặt công nghiệp', 'kg', 'CLEANING', '152', '632', '10'],
+    ['OFF-PAPER', 'Giấy A4', 'ram', 'OFFICE', '152', '6423', '5'],
+  ];
+  for (const [code, name, unit, group, inventoryAccount, expenseAccount, reorder] of ITEMS) {
+    await prisma.stockItem.upsert({ where: { code }, update: {}, create: { code, name, unit, group, inventoryAccount, expenseAccount, reorderLevel: reorder } });
   }
   /* Tài khoản quản trị đầu tiên: chỉ tạo khi chưa có. Mật khẩu lấy từ SEED_ADMIN_PASSWORD, không có thì sinh ngẫu nhiên và in ra một lần. */
   if (!(await prisma.user.findUnique({ where: { username: 'admin' } }))) {

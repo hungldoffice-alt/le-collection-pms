@@ -126,6 +126,7 @@ export class PayablesService {
     const inv = await this.invoice(id);
     this.acc.assertScope(u, inv.propertyId);
     if (inv.status === PurchaseInvoiceStatus.CANCELLED) throw new ConflictException('Hoá đơn đã huỷ');
+    if (inv.stockDocId) throw new ConflictException('Hoá đơn ghi từ phiếu nhập kho: huỷ phiếu nhập ở phân hệ Kho để trả hàng và đảo bút toán');
     if (dto.postingDate < fromDbDate(inv.postingDate)) throw new BadRequestException('Ngày huỷ không trước ngày ghi sổ hoá đơn');
     await this.prisma.$transaction(async (tx) => {
       const r = await this.ledger.reverseTx(tx, inv.glEntryId as string, dto.postingDate as IsoDate, `huỷ hoá đơn ${inv.serial}/${inv.invoiceNo}: ${dto.reason}`, u.username);
