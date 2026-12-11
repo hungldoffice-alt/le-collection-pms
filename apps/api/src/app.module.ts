@@ -1,3 +1,4 @@
+import { RatesModule } from './rates/rates.module';
 import { MessagingModule } from './messaging/messaging.module';
 import { ConciergeModule } from './concierge/concierge.module';
 import { Module } from '@nestjs/common';
@@ -22,5 +23,5 @@ import { RealtimeModule } from './realtime/realtime.module';
 import { PropertiesController } from './properties/properties.controller';
 import { ReservationsModule } from './reservations/reservations.module';
 
-@Module({ imports: [PrismaModule, CommonModule, AuthModule, ReservationsModule, FolioModule, NightAuditModule, RealtimeModule, PaymentsModule, RedisModule, BookingModule, HousekeepingModule, SpaModule, FnbModule, HrModule, ComplianceModule, SalesModule, MiceModule, AccountingModule, ConciergeModule, MessagingModule, EInvoiceModule], controllers: [PropertiesController] })
+@Module({ imports: [PrismaModule, CommonModule, AuthModule, ReservationsModule, FolioModule, NightAuditModule, RealtimeModule, PaymentsModule, RedisModule, BookingModule, HousekeepingModule, SpaModule, FnbModule, HrModule, ComplianceModule, SalesModule, MiceModule, AccountingModule, ConciergeModule, MessagingModule, EInvoiceModule, RatesModule], controllers: [PropertiesController] })
 export class AppModule {}

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
-import type { BookingCatalog, ReservationOverview } from '@/lib/api';
+import type { BookingCatalog, ReservationOverview, ReservationServiceRow, SpecialService } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { Money, PageHeader } from '@/components/pms/layout';
 import { PropertyTag } from '@/components/pms/property';
@@ -10,6 +10,7 @@ import { dm, dmy, weekday } from '@/lib/format';
 import { ReservationActions } from './actions-client';
 import { FolioPanel } from './folio-client';
 import { SharersPanel } from './sharers-client';
+import { NoPostToggle, ServicesPanel } from './services-client';
 
 /** Chi tiết đặt phòng cho lễ tân: lưu trú, khách, phòng và giá, folio; thao tác theo trạng thái. */
 export default async function ReservationDetail({ params, searchParams }: { params: { id: string }; searchParams: { created?: string } }) {
@@ -19,7 +20,12 @@ export default async function ReservationDetail({ params, searchParams }: { para
   } catch (e) {
     return <Alert variant="destructive">{e instanceof ApiError && e.status === 404 ? 'Không có đặt phòng này.' : e instanceof ApiError && e.status === 403 ? 'Bạn không có quyền xem đặt phòng này.' : 'Không tải được đặt phòng.'}</Alert>;
   }
-  const cat = await api<BookingCatalog>(`/properties/${r.property.id}/booking-catalog`).catch(() => null);
+  const [cat, services, catalog] = await Promise.all([
+    api<BookingCatalog>(`/properties/${r.property.id}/booking-catalog`).catch(() => null),
+    api<ReservationServiceRow[]>(`/reservations/${r.id}/services`).catch(() => null),
+    api<SpecialService[]>(`/properties/${r.property.id}/special-services`).catch(() => [] as SpecialService[]),
+  ]);
+  const lastNight = new Date(Date.parse(r.checkOut + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10);
   const Item = ({ k, children }: { k: string; children: React.ReactNode }) => (
     <div className="flex justify-between gap-3 py-1.5 text-sm"><dt className="text-muted-foreground">{k}</dt><dd className="min-w-0 text-right">{children}</dd></div>
   );
@@ -60,6 +66,8 @@ export default async function ReservationDetail({ params, searchParams }: { para
             {(r.arrival.etd || r.arrival.departureFlight || r.arrival.dropoff) && <Item k="Đi">{[r.arrival.etd, r.arrival.departureFlight, r.arrival.dropoff && 'cần tiễn'].filter(Boolean).join(' · ')}</Item>}
             <Item k="Nguồn">{r.channel}</Item>
             <Item k="Phân khúc">{r.segment ?? '–'}</Item>
+            <Item k="Mã giá">{r.ratePlan ? `${r.ratePlan.code} · ${r.ratePlan.name}` : 'Giá công bố'}</Item>
+            <Item k="Ghi nợ vào phòng"><NoPostToggle resId={r.id} value={r.noPost} editable={r.actions.edit} /></Item>
             {r.agent && <Item k="Đối tác">{r.agent.name}{r.contract && ` · HĐ ${r.contract.code}`}</Item>}
             {r.event && <Item k="Sự kiện"><Link className="underline" href={`/mice/${r.event.id}`}>{r.event.name}</Link></Item>}
             <Item k="Tạo lúc">{new Date(r.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}{r.createdBy && ` · ${r.createdBy}`}</Item>
@@ -94,6 +102,7 @@ export default async function ReservationDetail({ params, searchParams }: { para
             )}
           </dl>
           <p className="mt-2 text-2xs text-muted-foreground">Tiền phòng vào folio mỗi đêm khi chạy Night Audit. Giá đã gồm phí phục vụ và VAT.</p>
+          <Link className="mt-2 inline-block text-sm underline" href={`/reservations/${r.id}/proforma`} target="_blank">Folio tạm tính (pro-forma) VI/EN</Link>
         </section>
       </div>
 
@@ -121,6 +130,8 @@ export default async function ReservationDetail({ params, searchParams }: { para
           </table>
         </div>
       </section>
+
+      {services && <ServicesPanel resId={r.id} list={services} catalog={catalog} from={r.checkIn > r.property.businessDate ? r.checkIn : r.property.businessDate} to={lastNight} canBook={r.actions.edit} checkedIn={r.status === 'CHECKED_IN'} />}
 
       <SharersPanel r={r} />
 

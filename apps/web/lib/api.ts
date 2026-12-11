@@ -349,6 +349,7 @@ export interface ReservationOverview {
   waitlist: { roomType: { id: string; code: string; name: string } | null; rooms: number } | null;
   sharers: { id: string; fullName: string; nationality: string; folioId: string | null; leftAt: string | null; room: string | null }[];
   agentRef: string | null; agent: { id: string; code: string; name: string } | null; contract: { id: string; code: string } | null; event: { id: string; code: string; name: string } | null;
+  ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan } | null; noPost: boolean;
   property: { id: string; name: string; businessDate: string };
   checkIn: string; checkOut: string; nights: number; adults: number; children: number; createdAt: string; createdBy: string | null;
   guest: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; hasIdDocument: boolean };
@@ -377,9 +378,23 @@ export interface MovementRow { id: string; code: string; status: ReservationStat
 export interface FolioDetail {
   id: string; label: string; status: 'OPEN' | 'CLOSED';
   lines: { id: string; businessDate: string; type: string; department: string; description: string; quantity: number; gross: string; nightAuditId: string | null; reversalOfId: string | null; cancelled: boolean }[];
-  payments: { id: string; businessDate: string; method: string; amount: string; reference: string | null; nightAuditId: string | null; reversalOfId: string | null; isDeposit: boolean; cancelled: boolean }[];
+  payments: { id: string; businessDate: string; method: string; amount: string; reference: string | null; nightAuditId: string | null; reversalOfId: string | null; isDeposit: boolean; cancelled: boolean; currency?: string; foreignAmount?: string | null; exchangeRate?: string | null }[];
   totals: { gross: string; paid: string; balance: string };
 }
 
 export interface ShiftTotals { byMethod: Record<string, { amount: string; count: number }>; cashIn: string; total: string; expectedCash: string }
 export interface CashierShift { id: string; propertyId: string; outletId: string | null; username: string; fullName: string | null; businessDate: string; openedAt: string; openingFloat: string; closedAt: string | null; countedCash: string | null; expectedCash: string; variance: string | null; note: string | null; totals: ShiftTotals }
+
+// ---------------------------------------------------------------- giá và dịch vụ
+export type MealPlan = 'RO' | 'BB' | 'HB' | 'FB';
+export interface RatePlanPrice { id: string; ratePlanId: string; roomTypeId: string; fromDate: string; toDate: string; price: string }
+export interface RatePlanPackage { id: string; ratePlanId: string; department: string; name: string; adultAmount: string; childAmount: string }
+export interface RatePlan { id: string; propertyId: string; code: string; name: string; mealPlan: MealPlan; refundable: boolean; description: string | null; isActive: boolean; sort: number; prices: RatePlanPrice[]; packages: RatePlanPackage[] }
+export interface RateQuote { ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan; refundable: boolean }; nights: { night: string; rate: string }[]; total: string; average: string; packages: RatePlanPackage[] }
+export interface ExchangeRateRow { currency: string; date: string; rate: string; createdBy: string | null }
+export interface SpecialService { id: string; propertyId: string; code: string; name: string; price: string; department: string; forHousekeeping: boolean; isActive: boolean }
+export type ReservationServiceStatus = 'PENDING' | 'DONE' | 'CANCELLED';
+export interface ReservationServiceRow { id: string; reservationId: string; serviceId: string; serviceDate: string; quantity: number; note: string | null; status: ReservationServiceStatus; doneBy: string | null; doneAt: string | null; folioLineId: string | null; createdBy: string | null; service: SpecialService }
+export interface ServiceTasks { date: string; tasks: (ReservationServiceRow & { reservation: { id: string; code: string; status: ReservationStatus; guest: { fullName: string }; rooms: { room: { number: string } }[] } })[] }
+export type LostItemStatus = 'HELD' | 'RETURNED' | 'DISPOSED';
+export interface LostItem { id: string; itemNo: string; propertyId: string; foundAt: string; location: string; roomNumber: string | null; description: string; foundBy: string; storedAt: string | null; status: LostItemStatus; guestName: string | null; returnedTo: string | null; closedAt: string | null; closeNote: string | null }

@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { routeFolioTx } from '../folio/routing';
 import { HousekeepingStatus, NightAuditStatus, Prisma, ReservationStatus, RoomKind } from '@lc/db';
-import { addDays, buildJournal, fromDbDate, journalToMisaCsv, toDbDate } from '@lc/shared';
+import { addDays, buildJournal, type DepartmentCode, fromDbDate, journalToMisaCsv, toDbDate } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyExclusive } from '../common/property-lock';
 import { FolioService } from '../folio/folio.service';
@@ -145,20 +145,43 @@ export class NightAuditService {
     // ---- Bước 2: ghi tiền phòng đêm nay
     const inHouse = await tx.reservation.findMany({
       where: { propertyId, status: ReservationStatus.CHECKED_IN, checkIn: { lte: bd }, checkOut: { gt: bd } },
-      include: { rooms: { include: { room: true } }, folios: { orderBy: { createdAt: 'asc' }, take: 1 }, guest: { select: { fullName: true } } },
+      include: { rooms: { include: { room: true, nightRates: { where: { night: bd } } } }, folios: { orderBy: { createdAt: 'asc' }, take: 1 }, guest: { select: { fullName: true } }, ratePlan: { include: { packages: true } } },
       orderBy: { code: 'asc' },
     });
     let roomChargesPosted = 0;
     for (const r of inHouse) {
       const folio = r.folios[0] ?? (await tx.folio.create({ data: { propertyId, reservationId: r.id, label: 'Khách' } }));
+      const night = `${bdIso.slice(8, 10)}/${bdIso.slice(5, 7)}`;
+      // Gói dịch vụ trong giá (ăn sáng, combo…): tách khỏi tiền phòng, ghi vào bộ phận của gói, tính theo số khách
+      const pkgs = (r.ratePlan?.packages ?? []).map((p) => ({ ...p, amount: p.adultAmount * BigInt(r.adults) + p.childAmount * BigInt(r.children) })).filter((p) => p.amount > 0n);
+      let pkgLeft = pkgs.reduce((a, p) => a + p.amount, 0n);
+      let pkgTaken = 0n;
       for (const rr of r.rooms) {
         const sourceKey = `ROOM:${rr.id}:${bdIso}`;
         if (await tx.folioLine.findUnique({ where: { sourceKey } })) continue;
-        if (rr.ratePerNight <= 0n) continue; // phòng miễn phí (complimentary)
+        const rate = rr.nightRates[0]?.rate ?? rr.ratePerNight;
+        if (rate <= 0n) continue; // phòng miễn phí (complimentary)
+        // Phần gói trừ dần vào tiền phòng các phòng của đặt phòng (không vượt tiền phòng)
+        const take = pkgLeft < rate ? pkgLeft : rate;
+        pkgLeft -= take;
+        pkgTaken += take;
         // Phòng đoàn chọn chuyển tiền phòng: ghi vào folio tổng của sự kiện
         const to = await routeFolioTx(tx, r.id, 'ROOM', folio.id);
-        await this.folio.chargeTx(tx, { folioId: to.folioId, property: prop, department: 'ROOM', gross: rr.ratePerNight, description: `${to.routed ? `${r.guest.fullName}: ` : ''}Tiền phòng ${rr.room.number} đêm ${bdIso.slice(8, 10)}/${bdIso.slice(5, 7)}`, sourceKey, actor: actor ?? 'night-audit' });
+        if (rate - take > 0n) await this.folio.chargeTx(tx, { folioId: to.folioId, property: prop, department: 'ROOM', gross: rate - take, description: `${to.routed ? `${r.guest.fullName}: ` : ''}Tiền phòng ${rr.room.number} đêm ${night}${r.ratePlan ? ` (${r.ratePlan.code})` : ''}`, sourceKey, actor: actor ?? 'night-audit' });
         roomChargesPosted++;
+      }
+      // Ghi các dòng gói theo đúng số đã trừ khỏi tiền phòng (dòng cuối nhận phần lẻ)
+      if (pkgTaken > 0n) {
+        const total = pkgs.reduce((a, p) => a + p.amount, 0n);
+        let rest = pkgTaken;
+        for (const [i, p] of pkgs.entries()) {
+          const amt = i === pkgs.length - 1 ? rest : (p.amount * pkgTaken) / total;
+          rest -= amt;
+          const sourceKey = `PKG:${r.id}:${p.id}:${bdIso}`;
+          if (amt <= 0n || (await tx.folioLine.findUnique({ where: { sourceKey } }))) continue;
+          const to = await routeFolioTx(tx, r.id, 'ROOM', folio.id);
+          await this.folio.chargeTx(tx, { folioId: to.folioId, property: prop, department: p.department as DepartmentCode, gross: amt, description: `${to.routed ? `${r.guest.fullName}: ` : ''}${p.name} (gói ${r.ratePlan!.code}) đêm ${night}`, sourceKey, actor: actor ?? 'night-audit' });
+        }
       }
       // Phụ thu giường phụ mỗi đêm
       for (const rr of r.rooms) {
