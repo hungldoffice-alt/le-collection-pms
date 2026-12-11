@@ -53,6 +53,8 @@ export interface PermDef {
   roles: R[];
   /** Thao tác nhạy cảm: hiện nổi bật trên ma trận */
   sensitive?: boolean;
+  /** Mỗi lần dùng quyền đều ghi nhật ký kiểm soát (xem, xuất dữ liệu cá nhân) */
+  requiresAuditLog?: boolean;
 }
 
 export const PERMISSIONS: PermDef[] = [
@@ -70,6 +72,8 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'FO.GUEST.EDIT', module: 'FO', label: 'Sửa hồ sơ khách, VIP, danh sách đen', smile: 'GHChange', roles: [FO, MG, SA] },
   { code: 'FO.GUEST.MERGE', module: 'FO', label: 'Gộp hồ sơ khách trùng', smile: 'GHMerge, GHDuplicate', roles: [FO, MG], sensitive: true },
   { code: 'FO.NA', module: 'FO', label: 'Chạy kiểm toán đêm (Night Audit)', smile: 'MONightAudit, NANightAudit', roles: [FO, AC, MG], sensitive: true },
+  { code: 'FO.GUEST.PII', module: 'FO', label: 'Xem đầy đủ số CCCD, hộ chiếu trên hồ sơ khách (nơi khác chỉ hiện 4 số cuối)', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
+  { code: 'FO.GUEST.EXPORT', module: 'FO', label: 'Xuất dữ liệu khách hàng loạt', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'FO.RESIDENCE', module: 'FO', label: 'Khai báo lưu trú với công an', smile: 'FDSecurityRpts', roles: [FO, MG] },
   // Thu ngân
   { code: 'CH.POST', module: 'CH', label: 'Ghi phí vào folio, mở folio mới', smile: 'CHPostTransaction, CHFastPosting', roles: CASHIER },
@@ -264,3 +268,32 @@ export const LEAN_POSITION_TEMPLATES: PositionTemplate[] = [
 export type TemplateSet = 'smile' | 'lean';
 export const TEMPLATE_SETS: Record<TemplateSet, PositionTemplate[]> = { smile: POSITION_TEMPLATES, lean: LEAN_POSITION_TEMPLATES };
 
+
+/* ------------------------------------------------------------------ Kiểm soát hai người (maker-checker) */
+
+/** Thao tác bắt buộc người duyệt khác người làm, kể cả khi một người kiêm nhiều chức danh. */
+export const MAKER_CHECKER_ACTIONS = {
+  FOLIO_CHARGE_VOID: 'Huỷ dòng phí trên folio',
+  PAYMENT_REFUND: 'Hoàn tiền cho khách',
+  RATE_OVERRIDE_EXCEED_THRESHOLD: 'Đổi giá vượt ngưỡng cho phép',
+  GL_ENTRY_REVERSE: 'Đảo chứng từ sổ cái',
+  PAYROLL_APPROVE: 'Duyệt bảng lương',
+} as const;
+export type SensitiveAction = keyof typeof MAKER_CHECKER_ACTIONS;
+
+export type MakerCheckerResult = { ok: true } | { ok: false; code: 'APPROVER_REQUIRED' | 'SELF_APPROVAL'; message: string };
+
+/**
+ * Người làm (maker) và người duyệt (checker) phải là hai tài khoản khác nhau.
+ * So sánh theo mã tài khoản, nên chức danh kiêm nhiệm không lách được quy tắc.
+ */
+export function validateMakerChecker(actorId: string, approverId: string | null | undefined, action: SensitiveAction): MakerCheckerResult {
+  const label = MAKER_CHECKER_ACTIONS[action];
+  if (!label) throw new RangeError(`Không có quy tắc kiểm soát hai người cho ${String(action)}`);
+  const a = actorId.trim().toLowerCase();
+  const b = approverId?.trim().toLowerCase() ?? '';
+  if (!a) throw new RangeError('Thiếu người thực hiện');
+  if (!b) return { ok: false, code: 'APPROVER_REQUIRED', message: `${label}: cần người duyệt` };
+  if (a === b) return { ok: false, code: 'SELF_APPROVAL', message: `${label}: người duyệt phải khác người thực hiện` };
+  return { ok: true };
+}

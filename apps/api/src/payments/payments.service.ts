@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { BankTransactionStatus, FolioStatus, PaymentMethod, PaymentRequestStatus, Prisma } from '@lc/db';
-import { BANK_BINS, buildVietQr, findPaymentRef, newPaymentRef } from '@lc/shared';
+import { BANK_BINS, buildVietQr, findPaymentRef, newPaymentRef, reconcileVietQRPayment } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
 import { FolioService } from '../folio/folio.service';
 import { PrismaService, Tx, isUniqueViolation } from '../prisma/prisma.service';
@@ -107,13 +107,15 @@ export class PaymentsService {
     const payment = await this.folio.payTx(tx, { folioId: req.folioId, method: PaymentMethod.VIETQR, amount: t.amount, reference: `${t.provider}:${t.providerTxnId} ${ref}`, actor: 'bank-webhook' });
     const fresh = await tx.paymentRequest.findUniqueOrThrow({ where: { id: req.id } });
     const received = fresh.received + t.amount;
-    const status = received >= fresh.amount ? PaymentRequestStatus.PAID : PaymentRequestStatus.PARTIAL;
+    // Đối soát theo số tiền: thiếu thì giữ PARTIAL (không bao giờ coi là đã trả đủ), thừa thì phần dư thành tiền dư của khách trên folio
+    const match = reconcileVietQRPayment(received, fresh.amount);
+    const status = match.status === 'MATCHED_PARTIAL' ? PaymentRequestStatus.PARTIAL : PaymentRequestStatus.PAID;
     await tx.paymentRequest.update({ where: { id: req.id }, data: { received, status, paidAt: status === PaymentRequestStatus.PAID ? new Date() : null } });
-    const txn = await record(BankTransactionStatus.MATCHED, received > fresh.amount ? `Nhận thừa ${received - fresh.amount}` : '', { paymentRequestId: req.id, paymentId: payment.id });
+    const txn = await record(BankTransactionStatus.MATCHED, match.status === 'MATCHED_OVERPAID' ? `Nhận thừa ${match.overpaid}` : match.status === 'MATCHED_PARTIAL' ? `Còn thiếu ${match.outstanding}` : '', { paymentRequestId: req.id, paymentId: payment.id });
     const balance = await this.folio.balanceTx(tx, req.folioId);
     return {
       txn,
-      event: { rooms: [`folio:${req.folioId}`, `pay:${ref}`, `property:${req.propertyId}`], payload: { paymentRef: ref, folioId: req.folioId, propertyId: req.propertyId, amount: t.amount, received, requested: fresh.amount, status, balance, paymentId: payment.id } },
+      event: { rooms: [`folio:${req.folioId}`, `pay:${ref}`, `property:${req.propertyId}`], payload: { paymentRef: ref, folioId: req.folioId, propertyId: req.propertyId, amount: t.amount, received, requested: fresh.amount, status, match: match.status, balance, paymentId: payment.id } },
     };
   }
 

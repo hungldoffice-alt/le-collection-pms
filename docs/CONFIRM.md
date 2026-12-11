@@ -57,3 +57,14 @@ Nguồn duy nhất: `packages/shared/src/confirm.ts` (`CONFIRM_RULES`). Giao di�
 - `privacy.anonymize`: Ẩn danh dữ liệu khách
 
 Thêm thao tác mới: khai báo trong `CONFIRM_RULES`, rồi gọi `const ok = await ask({ action, subject }); if (!ok) return;` trước khi gửi lệnh. Với mức 2 trở lên, nên gửi `ok.reason` lên máy chủ để lưu nhật ký.
+
+## Kiểm soát hai người (maker-checker)
+
+Quy tắc trong `packages/shared/src/permissions.ts` (`validateMakerChecker`), áp ở API qua `apps/api/src/common/maker-checker.ts`. So theo tài khoản, nên quản trị và người kiêm nhiều chức danh cũng không tự duyệt được việc của mình.
+
+Đang bắt buộc (quyết định 12/2026):
+
+- Đảo chứng từ sổ cái (`GL_ENTRY_REVERSE`): người lập chứng từ không tự đảo; một người khác có quyền `GL.REVERSE` thực hiện.
+- Duyệt bảng lương (`PAYROLL_APPROVE`): ai đã tính, tính lại bảng lương hoặc sửa thưởng trên phiếu thì không tự duyệt; một người khác có quyền `PAY.APPROVE` duyệt.
+
+Chưa bắt buộc (lễ tân, thu ngân trực một mình ca đêm; vẫn hỏi lại, ghi lý do và ghi nhật ký): huỷ dòng phí, hoàn tiền, đổi giá vượt ngưỡng.

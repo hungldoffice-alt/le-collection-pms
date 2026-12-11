@@ -136,7 +136,13 @@ describe('Tính lương', () => {
       for (let d = 1; d <= 14; d++) await hr.put(`/api/properties/${P}/attendance`).send({ employeeId: e1.id, date: `${M2}-${String(d).padStart(2, '0')}`, status: 'PRESENT', checkIn: '08:00', checkOut: '17:00' }).expect(200);
       await hr.post(`/api/properties/${P}/timesheet/lock`).send({ month: M2 }).expect(201);
       const run = (await hr.post(`/api/properties/${P}/payroll`).send({ month: M2 }).expect(201)).body;
+      // Kiểm soát hai người: quản trị tính lại bảng lương thì không tự duyệt được dù có đủ quyền; kế toán (chưa đụng vào) duyệt được
+      await ctx.http().post(`/api/properties/${P}/payroll`).send({ month: M2 }).expect(201);
+      const self = await ctx.http().post(`/api/payroll/${run.id}/approve`).expect(403);
+      expect(self.body.message).toMatch(/cần hai người/);
       const ap = (await acc.post(`/api/payroll/${run.id}/approve`).expect(201)).body;
+      const log = await ctx.prisma.auditLog.findFirstOrThrow({ where: { action: 'payroll.approve', entityId: run.id } });
+      expect(log.after).toMatchObject({ checker: 'kt.jardin', makers: expect.arrayContaining(['ns.jardin', 'admin']) });
       expect(ap.voucherNo).toBeTruthy();
       await hr.post(`/api/payroll/${run.id}/cancel`).send({ reason: 'sai ngày công' }).expect(403);
       const c = (await acc.post(`/api/payroll/${run.id}/cancel`).send({ reason: 'sai ngày công' }).expect(201)).body;

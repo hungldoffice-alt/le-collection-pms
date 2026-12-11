@@ -4,6 +4,7 @@ import { toDbDate, type IsoDate } from '@lc/shared';
 import { AuthUser, can } from '../auth/auth.types';
 import { LedgerService } from '../accounting/ledger.service';
 import { AuditService } from '../common/audit.service';
+import { assertMakerChecker } from '../common/maker-checker';
 import { monthBounds, WorkforceService } from '../hr/workforce.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { computeLine, DEFAULT_CONFIG, type LineInput, type PayrollConfig } from './calc';
@@ -102,7 +103,7 @@ export class PayrollService {
     return this.prisma.$transaction(async (tx) => {
       const data = lineData(line.runId, { ...inp, bonus }, line.run.config as unknown as PayrollConfig, note);
       await tx.payrollLine.update({ where: { id: lineId }, data });
-      await this.audit.log(tx, { actor: u.username, propertyId: line.run.propertyId, action: 'payroll.line', entity: 'payroll_line', entityId: lineId, before: { bonus: line.bonus.toString(), note: line.note }, after: { bonus: bonus.toString(), note } });
+      await this.audit.log(tx, { actor: u.username, propertyId: line.run.propertyId, action: 'payroll.line', entity: 'payroll_line', entityId: lineId, before: { bonus: line.bonus.toString(), note: line.note }, after: { bonus: bonus.toString(), note, runId: line.runId } });
       return this.totals(tx, line.runId);
     });
   }
@@ -114,6 +115,20 @@ export class PayrollService {
     this.guard(u, PAY_APPROVE, run.propertyId);
     if (run.status !== PayrollStatus.DRAFT) throw new ConflictException('Bảng lương không ở trạng thái nháp');
     if (!run.lines.length) throw new ConflictException('Bảng lương trống');
+    // Kiểm soát hai người: ai đã tính, tính lại bảng lương hoặc sửa thưởng trên phiếu thì không tự duyệt
+    const editors = await this.prisma.auditLog.findMany({
+      where: {
+        OR: [
+          { action: { in: ['payroll.create', 'payroll.recompute'] }, entityId: run.id },
+          { action: 'payroll.line', entityId: { in: run.lines.map((l) => l.id) } },
+          { action: 'payroll.line', after: { path: ['runId'], equals: run.id } },
+        ],
+      },
+      select: { actor: true },
+      distinct: ['actor'],
+    });
+    const makers = [run.createdBy, ...editors.map((e) => e.actor)];
+    assertMakerChecker(makers, u.username, 'PAYROLL_APPROVE', 'tài khoản này đã tính hoặc sửa bảng lương, cần một người khác có quyền duyệt thực hiện.');
     const ts = await this.prisma.timesheetPeriod.findUnique({ where: { propertyId_month: { propertyId: run.propertyId, month: run.month } } });
     if (!ts?.lockedAt) throw new ConflictException('Bảng công tháng này đã mở khoá; khoá lại và tính lại bảng lương');
     if (ts.lockedAt > run.computedAt) throw new ConflictException('Bảng công đã khoá lại sau khi tính lương; hãy tính lại bảng lương trước khi duyệt');
@@ -147,7 +162,7 @@ export class PayrollService {
         ? await this.ledger.postTx(tx, { voucherType: 'TH', postingDate: to, propertyId: run.propertyId, description: `${label} (${L.length} nhân viên)`, source: SRC, sourceRef: `PAYROLL:${run.id}`, actor: u.username, lines })
         : null;
       const r = await tx.payrollRun.update({ where: { id }, data: { status: PayrollStatus.APPROVED, approvedAt: new Date(), approvedBy: u.username, glEntryId: gl?.id ?? null } });
-      await this.audit.log(tx, { actor: u.username, propertyId: run.propertyId, action: 'payroll.approve', entity: 'payroll_run', entityId: id, after: { month: run.month, voucherNo: gl?.voucherNo ?? null, gross: run.gross.toString(), net: run.net.toString() } });
+      await this.audit.log(tx, { actor: u.username, propertyId: run.propertyId, action: 'payroll.approve', entity: 'payroll_run', entityId: id, after: { makers: [...new Set(makers.filter(Boolean))], checker: u.username, month: run.month, voucherNo: gl?.voucherNo ?? null, gross: run.gross.toString(), net: run.net.toString() } });
       return { ...r, voucherNo: gl?.voucherNo ?? null };
     });
   }
