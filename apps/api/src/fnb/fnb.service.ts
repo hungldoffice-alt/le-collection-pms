@@ -17,6 +17,11 @@ const DEPT_LABEL: Record<string, string> = { FB_FOOD: 'Đồ ăn', FB_BEVERAGE: 
 
 type ItemLike = Pick<FnbCheckItem, 'department' | 'unitPrice' | 'quantity' | 'voidedAt'>;
 
+/** Khu chế biến của món: theo khai báo trên thực đơn, không có thì đồ uống về bar, còn lại về bếp nóng. */
+export function stationOf(m: { station: string | null; department: string }) {
+  return m.station ?? (m.department === 'FB_BEVERAGE' || m.department === 'FB_ALCOHOL' ? 'BAR' : 'KITCHEN');
+}
+
 /** Tổng tiền order: giảm giá chia theo bộ phận bằng phương pháp số dư lớn nhất để tổng luôn khớp. */
 export function checkTotals(items: ItemLike[], discountBp: number) {
   const live = items.filter((i) => !i.voidedAt);
@@ -50,7 +55,7 @@ export class FnbService {
     });
     return outlets.map(({ checks, ...o }) => ({
       ...o,
-      openChecks: checks.map((c) => ({ id: c.id, number: c.number, tableId: c.tableId, covers: c.covers, guestName: c.guestName, openedAt: c.openedAt, total: checkTotals(c.items, c.discountBp).total, pending: c.items.filter((i) => !i.sentAt && !i.voidedAt).length })),
+      openChecks: checks.map((c) => ({ id: c.id, number: c.number, tableId: c.tableId, covers: c.covers, guestName: c.guestName, openedAt: c.openedAt, total: checkTotals(c.items, c.discountBp).total, pending: c.items.filter((i) => !i.sentAt && !i.voidedAt && !i.held).length, held: c.items.filter((i) => !i.sentAt && !i.voidedAt && i.held).length })),
     }));
   }
 
@@ -70,7 +75,7 @@ export class FnbService {
       const o = await tx.fnbOutlet.findUnique({ where: { id: outletId } });
       if (!o) throw new NotFoundException('Không có điểm bán');
       if (await tx.fnbMenuItem.findUnique({ where: { outletId_code: { outletId, code: dto.code } } })) throw new ConflictException(`Mã món ${dto.code} đã có`);
-      const it = await tx.fnbMenuItem.create({ data: { outletId, code: dto.code, name: dto.name, category: dto.category, department: dto.department, price: BigInt(dto.price) } });
+      const it = await tx.fnbMenuItem.create({ data: { outletId, code: dto.code, name: dto.name, category: dto.category, department: dto.department, price: BigInt(dto.price), station: dto.station ?? null } });
       await this.audit.log(tx, { actor: u.username, propertyId: o.propertyId, action: 'fnb.item.create', entity: 'fnb_menu_item', entityId: it.id, after: it });
       return it;
     });
@@ -129,25 +134,82 @@ export class FnbService {
       for (const line of dto.items) {
         const m = byId.get(line.menuItemId);
         if (!m) throw new BadRequestException('Món không có trong thực đơn của điểm bán này');
-        await tx.fnbCheckItem.create({ data: { checkId: id, menuItemId: m.id, name: m.name, department: m.department, unitPrice: m.price, quantity: line.quantity, note: line.note, createdBy: u.username } });
+        const course = line.course ?? 0;
+        await tx.fnbCheckItem.create({ data: { checkId: id, menuItemId: m.id, name: m.name, department: m.department, unitPrice: m.price, quantity: line.quantity, note: line.note, course, held: !!line.hold && course > 0, station: stationOf(m), createdBy: u.username } });
       }
     });
     return this.get(id);
   }
 
-  /** Báo bếp/bar: đánh dấu các món chưa gửi và phát phiếu qua WebSocket cho màn hình bếp. */
+  /**
+   * Báo bếp/bar: các món chưa gửi (trừ món đang giữ chờ gọi lượt) tách thành phiếu theo khu chế biến và lượt,
+   * mỗi phiếu phát qua WebSocket cho màn hình bếp của khu đó.
+   */
   async send(id: string, u: AuthUser) {
-    const ticket = await this.prisma.$transaction(async (tx) => {
+    return this.dispatch(id, u, { held: false });
+  }
+
+  /** Gọi lượt (fire course): thả các món đang giữ của lượt này và báo bếp ngay. */
+  async fire(id: string, course: number, u: AuthUser) {
+    return this.dispatch(id, u, { course, release: true });
+  }
+
+  private async dispatch(id: string, u: AuthUser, f: { held?: boolean; course?: number; release?: boolean }) {
+    const out = await this.prisma.$transaction(async (tx) => {
       const c = await this.lockOpen(tx, id);
-      const pending = await tx.fnbCheckItem.findMany({ where: { checkId: id, sentAt: null, voidedAt: null }, orderBy: { createdAt: 'asc' } });
+      if (f.release) {
+        const n = await tx.fnbCheckItem.updateMany({ where: { checkId: id, course: f.course, held: true, voidedAt: null }, data: { held: false } });
+        if (!n.count) throw new ConflictException(`Không có món nào đang giữ ở lượt ${f.course}`);
+      }
+      const pending = await tx.fnbCheckItem.findMany({ where: { checkId: id, sentAt: null, voidedAt: null, held: false, ...(f.course !== undefined ? { course: f.course } : {}) }, orderBy: [{ course: 'asc' }, { createdAt: 'asc' }] });
       if (!pending.length) throw new ConflictException('Không có món mới để báo bếp');
       const now = new Date();
-      await tx.fnbCheckItem.updateMany({ where: { id: { in: pending.map((p) => p.id) } }, data: { sentAt: now } });
       const table = c.tableId ? await tx.fnbTable.findUnique({ where: { id: c.tableId } }) : null;
-      return { checkId: id, number: c.number, outletId: c.outletId, table: table?.name ?? null, sentAt: now, by: u.username, items: pending.map((p) => ({ name: p.name, quantity: p.quantity, note: p.note, department: p.department })) };
+      const groups = new Map<string, FnbCheckItem[]>();
+      for (const p of pending) groups.set(`${p.station}|${p.course}`, [...(groups.get(`${p.station}|${p.course}`) ?? []), p]);
+      const tickets = [];
+      for (const [key, items] of groups) {
+        const [station, course] = key.split('|');
+        const t = await tx.fnbTicket.create({ data: { propertyId: c.propertyId, outletId: c.outletId, checkId: id, station, course: Number(course), createdBy: u.username } });
+        await tx.fnbCheckItem.updateMany({ where: { id: { in: items.map((p) => p.id) } }, data: { sentAt: now, ticketId: t.id } });
+        tickets.push({ id: t.id, checkId: id, number: c.number, outletId: c.outletId, table: table?.name ?? null, guestName: c.guestName, covers: c.covers, station, course: t.course, sentAt: now, by: u.username, items: items.map((p) => ({ id: p.id, name: p.name, quantity: p.quantity, note: p.note, department: p.department })) });
+      }
+      return { propertyId: c.propertyId, tickets };
     });
-    this.rt.emit([`property:${(await this.prisma.fnbCheck.findUniqueOrThrow({ where: { id }, select: { propertyId: true } })).propertyId}`], 'fnb.ticket', ticket);
-    return ticket;
+    for (const t of out.tickets) this.rt.emit([`property:${out.propertyId}`], 'fnb.ticket', t);
+    // giữ dạng cũ (một phiếu) cho màn hình đang dùng: gộp món của mọi phiếu
+    const first = out.tickets[0];
+    return { ...first, items: out.tickets.flatMap((t) => t.items), tickets: out.tickets };
+  }
+
+  /** Màn hình bếp: phiếu chưa xong của cơ sở (lọc khu chế biến, điểm bán), cũ nhất lên trước. */
+  async kitchen(propertyId: string, station?: string, outletId?: string) {
+    const ts = await this.prisma.fnbTicket.findMany({
+      where: { propertyId, doneAt: null, ...(station ? { station } : {}), ...(outletId ? { outletId } : {}) },
+      include: { items: { orderBy: { createdAt: 'asc' } } },
+      orderBy: { createdAt: 'asc' },
+      take: 200,
+    });
+    const checks = await this.prisma.fnbCheck.findMany({ where: { id: { in: [...new Set(ts.map((t) => t.checkId))] } }, include: { table: { select: { name: true } }, outlet: { select: { name: true } } } });
+    const byId = new Map(checks.map((c) => [c.id, c]));
+    const counts = await this.prisma.fnbTicket.groupBy({ by: ['station'], where: { propertyId, doneAt: null, ...(outletId ? { outletId } : {}) }, _count: { _all: true } });
+    return {
+      stations: Object.fromEntries(counts.map((c) => [c.station, c._count._all])),
+      tickets: ts.map((t) => {
+        const c = byId.get(t.checkId);
+        return { id: t.id, station: t.station, course: t.course, createdAt: t.createdAt, createdBy: t.createdBy, number: c?.number, outlet: c?.outlet.name, table: c?.table?.name ?? null, guestName: c?.guestName ?? null, covers: c?.covers, items: t.items.map((i) => ({ id: i.id, name: i.name, quantity: i.quantity, note: i.note, voided: !!i.voidedAt })) };
+      }),
+    };
+  }
+
+  /** Bếp bấm "Xong" khi ra đủ món của phiếu; bấm lại để mở lại phiếu (nhầm). */
+  async bump(ticketId: string, done: boolean, u: AuthUser) {
+    const t = await this.prisma.fnbTicket.findUnique({ where: { id: ticketId } });
+    if (!t) throw new NotFoundException('Không có phiếu bếp');
+    if (!can(u, [Role.FNB, Role.MANAGER, Role.FRONT_OFFICE], t.propertyId)) throw new ForbiddenException('Không có quyền ở cơ sở này');
+    const v = await this.prisma.fnbTicket.update({ where: { id: ticketId }, data: done ? { doneAt: new Date(), doneBy: u.username } : { doneAt: null, doneBy: null } });
+    this.rt.emit([`property:${t.propertyId}`], 'fnb.ticket.done', { id: ticketId, done });
+    return v;
   }
 
   /** Huỷ món: món chưa báo bếp thì phục vụ tự huỷ; món đã báo bếp cần quản lý và lý do. */
@@ -238,7 +300,7 @@ export class FnbService {
         folioId = (await tx.folio.create({ data: { propertyId: c.propertyId, label: `${outlet.name} ${c.number}` } })).id;
       }
       // món chưa báo bếp coi như phục vụ luôn lúc tính tiền
-      await tx.fnbCheckItem.updateMany({ where: { checkId: id, sentAt: null, voidedAt: null }, data: { sentAt: new Date() } });
+      await tx.fnbCheckItem.updateMany({ where: { checkId: id, sentAt: null, voidedAt: null }, data: { sentAt: new Date(), held: false } });
       const lines = [];
       for (const d of t.departments) {
         if (d.total <= 0n) continue;

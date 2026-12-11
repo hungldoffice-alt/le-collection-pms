@@ -170,10 +170,10 @@ export interface InHouseGuest { reservationId: string; code: string; propertyId:
 export interface SpaSlot { time: string; therapistIds: string[]; resources: number }
 
 export interface FnbTable { id: string; name: string; seats: number }
-export interface FnbOpenCheck { id: string; number: string; tableId: string | null; covers: number; guestName: string | null; openedAt: string; total: string; pending: number }
+export interface FnbOpenCheck { id: string; number: string; tableId: string | null; covers: number; guestName: string | null; openedAt: string; total: string; pending: number; held?: number }
 export interface FnbOutlet { id: string; code: string; name: string; kind: string; propertyId: string; tables: FnbTable[]; openChecks: FnbOpenCheck[] }
 export interface FnbMenuItem { id: string; code: string; name: string; category: string; department: string; price: string; isActive: boolean }
-export interface FnbCheckItem { id: string; name: string; department: string; unitPrice: string; quantity: number; note: string | null; sentAt: string | null; voidedAt: string | null; voidReason: string | null }
+export interface FnbCheckItem { id: string; name: string; department: string; unitPrice: string; quantity: number; note: string | null; course: number; held: boolean; station: string; sentAt: string | null; voidedAt: string | null; voidReason: string | null }
 export interface FnbCheck {
   id: string;
   number: string;
@@ -547,3 +547,5 @@ export interface RateCalendar {
   ratePlanId: string | null;
   roomTypes: { id: string; code: string; name: string; rooms: number; baseRate: string; days: { date: string; available: number; price: string; seasonal: boolean; restriction: SellRestrictionCell | null }[] }[];
 }
+export interface KitchenTicket { id: string; station: string; course: number; createdAt: string; createdBy: string | null; number: string; outlet: string; table: string | null; guestName: string | null; covers: number; items: { id: string; name: string; quantity: number; note: string | null; voided: boolean }[] }
+export interface KitchenBoard { stations: Record<string, number>; tickets: KitchenTicket[] }
