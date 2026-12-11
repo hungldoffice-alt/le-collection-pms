@@ -8,4 +8,5 @@ export * from './vietqr';
 export * from './concierge';
 export * from './permissions';
 export * from './confirm';
+export * from './id-scan';
 export * from './property';
