@@ -59,7 +59,16 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
     if (!can(user, [], null)) throw new ForbiddenException('Chỉ quản trị hệ thống sửa thông tin người bán');
     return this.prisma.$transaction(async (tx) => {
       const before = await tx.companyProfile.findUnique({ where: { id: 'company' } });
-      const data = { name: dto.name.trim(), taxCode: dto.taxCode, address: dto.address.trim(), phone: dto.phone ?? null, email: dto.email ?? null, bankInfo: dto.bankInfo ?? null, updatedBy: user.username };
+      // Trường pháp nhân: không gửi = giữ nguyên, gửi chuỗi rỗng = xoá
+      const t = (v?: string) => (v === undefined ? undefined : v.trim() || null);
+      const d = (v?: string) => (v === undefined ? undefined : v ? new Date(`${v}T00:00:00Z`) : null);
+      const data = {
+        name: dto.name.trim(), taxCode: dto.taxCode, address: dto.address.trim(), phone: dto.phone ?? null, email: dto.email ?? null, bankInfo: dto.bankInfo ?? null,
+        nameEn: t(dto.nameEn), shortName: t(dto.shortName), website: t(dto.website), legalRep: t(dto.legalRep), legalRepTitle: t(dto.legalRepTitle),
+        charterCapital: dto.charterCapital === undefined ? undefined : dto.charterCapital ? BigInt(dto.charterCapital) : null, regAuthority: t(dto.regAuthority),
+        regFirstDate: d(dto.regFirstDate), regChangeNo: dto.regChangeNo, regChangeDate: d(dto.regChangeDate),
+        updatedBy: user.username,
+      };
       const out = await tx.companyProfile.upsert({ where: { id: 'company' }, create: { id: 'company', ...data }, update: data });
       await this.audit.log(tx, { actor: user.username, action: 'company.update', entity: 'company_profile', entityId: 'company', before, after: out });
       return out;

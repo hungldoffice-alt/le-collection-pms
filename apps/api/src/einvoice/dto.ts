@@ -50,6 +50,16 @@ export class CompanyDto {
   @IsOptional() @IsString() @MaxLength(50) phone?: string;
   @IsOptional() @IsEmail() email?: string;
   @IsOptional() @IsString() @MaxLength(300) bankInfo?: string;
+  @IsOptional() @IsString() @MaxLength(300) nameEn?: string;
+  @IsOptional() @IsString() @MaxLength(120) shortName?: string;
+  @IsOptional() @IsString() @MaxLength(200) website?: string;
+  @IsOptional() @IsString() @MaxLength(120) legalRep?: string;
+  @IsOptional() @IsString() @MaxLength(80) legalRepTitle?: string;
+  @IsOptional() @Matches(/^\d{0,15}$/, { message: 'Vốn điều lệ là số nguyên VND' }) charterCapital?: string;
+  @IsOptional() @IsString() @MaxLength(200) regAuthority?: string;
+  @IsOptional() @Matches(/^(\d{4}-\d{2}-\d{2})?$/, { message: 'Ngày đăng ký lần đầu dạng YYYY-MM-DD' }) regFirstDate?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(999) regChangeNo?: number | null;
+  @IsOptional() @Matches(/^(\d{4}-\d{2}-\d{2})?$/, { message: 'Ngày thay đổi dạng YYYY-MM-DD' }) regChangeDate?: string;
 }
 
 export class SeriesDto {
