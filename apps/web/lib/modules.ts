@@ -1,4 +1,4 @@
-import { Armchair, LayoutDashboard, Coins, History, Building, CalendarPlus, ClipboardPlus, FilePlus2, Footprints, PackagePlus, Plane, BarChart3, BedDouble, BookOpen, Briefcase, CalendarRange, ClipboardList, ConciergeBell, DoorOpen, FileSpreadsheet, Flower2, Gift, HandCoins, IdCard, KeyRound, Landmark, MessageSquareText, MoonStar, Package, Palette, PartyPopper, ReceiptText, Send, Settings, ShieldCheck, Sparkles, Tag, UserRound, Users, UsersRound, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react';
+import { Armchair, ChefHat, LayoutDashboard, Coins, History, Building, CalendarPlus, ClipboardPlus, FilePlus2, Footprints, PackagePlus, Plane, BarChart3, BedDouble, BookOpen, Briefcase, CalendarRange, ClipboardList, ConciergeBell, DoorOpen, FileSpreadsheet, Flower2, Gift, HandCoins, IdCard, KeyRound, Landmark, MessageSquareText, MoonStar, Package, Palette, PartyPopper, ReceiptText, Send, Settings, ShieldCheck, Sparkles, Tag, UserRound, Users, UsersRound, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react';
 import type { Me } from './api';
 
 type Role = 'ADMIN' | 'MANAGER' | 'FRONT_OFFICE' | 'ACCOUNTANT' | 'HOUSEKEEPING' | 'SPA' | 'FNB' | 'SALES' | 'STOREKEEPER' | 'HR' | 'VIEWER';
@@ -72,6 +72,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/ws/sm', label: 'Trang chủ', icon: LayoutDashboard, roles: [SA, MG, VW] },
       { href: '/sales', label: 'Đại lý, hợp đồng', icon: Briefcase, roles: [SA, MG, AC, FO] },
       { href: '/rates', label: 'Giá, gói, dịch vụ', icon: Tag, roles: [SA, MG, FO, AC, HK] },
+      { href: '/revenue', label: 'Lịch giá, giới hạn bán', icon: CalendarRange, roles: [SA, MG, FO, AC] },
       { href: '/mice', label: 'Sự kiện MICE', icon: PartyPopper, roles: [SA, MG, FO, AC, FNB, HK] },
       { href: '/dashboard', label: 'Báo cáo kinh doanh', icon: BarChart3, roles: [MG, SA, AC, FO, VW] },
     ],
@@ -85,6 +86,7 @@ export const NAV_MODULES: NavModule[] = [
     items: [
       { href: '/ws/pos', label: 'Trang chủ', icon: LayoutDashboard, roles: [FNB, SPA, MG] },
       { href: '/fnb', label: 'Nhà hàng, bar', icon: UtensilsCrossed, roles: [FNB, MG, FO, AC] },
+      { href: '/kitchen', label: 'Màn hình bếp, bar', icon: ChefHat, roles: [FNB, MG] },
       { href: '/spa', label: 'Spa', icon: Flower2, roles: [SPA, MG, FO] },
       { href: '/gift-vouchers', label: 'Phiếu quà tặng', icon: Gift, roles: [FNB, SPA, FO, MG, AC] },
     ],
@@ -102,7 +104,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/invoices', label: 'Hoá đơn điện tử', icon: ReceiptText, roles: [AC, MG, FO] },
       { href: '/inventory', label: 'Kho, mua hàng', icon: Package, roles: [ST, AC, MG, FNB, HK, SPA, FO, SA] },
       { href: '/assets', label: 'Tài sản', icon: Armchair, roles: [AC, MG] },
-      { href: '/reports', label: 'Báo cáo tài chính', icon: FileSpreadsheet, roles: [AC, MG, VW] },
+      { href: '/reports', label: 'Trung tâm báo cáo', icon: FileSpreadsheet, roles: [AC, MG, VW, SA, FO] },
     ],
   },
   {

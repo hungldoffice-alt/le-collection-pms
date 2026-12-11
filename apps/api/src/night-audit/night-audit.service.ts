@@ -7,6 +7,7 @@ import { lockPropertyExclusive } from '../common/property-lock';
 import { FolioService } from '../folio/folio.service';
 import { PrismaService, Tx, isUniqueViolation } from '../prisma/prisma.service';
 import { InventoryService } from '../reservations/inventory.service';
+import { chargeFee, quoteFee } from '../reservations/cancel-fee';
 import { postNightAuditTx } from '../accounting/accounting.service';
 import { LedgerService } from '../accounting/ledger.service';
 import { postEventChargesTx } from '../mice/posting';
@@ -137,8 +138,11 @@ export class NightAuditService {
       const res = await tx.reservation.findUniqueOrThrow({ where: { id: a.id }, include: { rooms: true } });
       await this.inventory.lockRooms(tx, res.rooms.map((r) => r.roomId));
       await this.inventory.release(tx, res.rooms.map((r) => r.id));
+      // Đặt phòng có tiền cọc (bảo đảm) thì thu phí không đến theo chính sách; không cọc thì không thu
+      const guaranteed = await tx.payment.count({ where: { isDeposit: true, folio: { reservationId: a.id } } });
+      const fee = guaranteed ? await chargeFee(tx, this.folio, { reservationId: a.id, code: res.code, property: prop, kind: 'NO_SHOW', feeAmount: (await quoteFee(tx, a.id, 'NO_SHOW', bdIso)).amount.toString(), actor: actor ?? 'night-audit' }) : null;
       await tx.reservation.update({ where: { id: a.id }, data: { status: ReservationStatus.NO_SHOW } });
-      await this.audit.log(tx, { actor, propertyId, action: 'reservation.no_show', entity: 'reservation', entityId: a.id, before: { status: 'CONFIRMED' }, after: { status: 'NO_SHOW', nightAuditId: na.id } });
+      await this.audit.log(tx, { actor, propertyId, action: 'reservation.no_show', entity: 'reservation', entityId: a.id, before: { status: 'CONFIRMED' }, after: { status: 'NO_SHOW', nightAuditId: na.id, ...(fee ? { fee: fee.charged.toString(), policy: fee.policy } : {}) } });
       noShows.push(a.code);
     }
 

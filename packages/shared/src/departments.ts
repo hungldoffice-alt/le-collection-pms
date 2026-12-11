@@ -36,6 +36,8 @@ export const DEPARTMENTS = {
   MISC: { name: 'Thu khác', usali: 'MISC', revenueAccount: '5113' },
   /** Bán phiếu quà tặng: chưa phải doanh thu (Có 3387), không VAT, không phí phục vụ; ghi doanh thu khi khách dùng phiếu */
   GIFT_VOUCHER: { name: 'Bán phiếu quà tặng', usali: 'NONOP', revenueAccount: '3387', vatBp: 0, serviceCharge: false },
+  /** Phí huỷ, không đến: khoản bồi thường vi phạm hợp đồng, không chịu VAT (TT 219 điều 5), hạch toán thu nhập khác */
+  CANCEL_FEE: { name: 'Phí huỷ, không đến', usali: 'ROOMS', revenueAccount: '711', vatBp: 0, serviceCharge: false },
 } as const satisfies Record<string, DepartmentDef>;
 
 export type DepartmentCode = keyof typeof DEPARTMENTS;

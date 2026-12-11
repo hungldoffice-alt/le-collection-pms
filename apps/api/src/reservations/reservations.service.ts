@@ -8,6 +8,8 @@ import { FolioService } from '../folio/folio.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
 import { CreateReservationDto } from './dto';
 import { InventoryService } from './inventory.service';
+import { chargeFee, quoteFee, type FeeKind } from './cancel-fee';
+import type { AuthUser } from '../auth/auth.types';
 import { assertPlan, planNightlyRates, stayNights } from '../rates/pricing';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD', LE_HARMONY: 'HMN' };
@@ -107,17 +109,27 @@ export class ReservationsService {
     }
   }
 
-  async cancel(id: string, reason: string, actor?: string) {
+  /** Phí huỷ / không đến theo chính sách, tính theo ngày kinh doanh hiện tại */
+  async feeQuote(id: string, kind: FeeKind) {
+    const res = await this.prisma.reservation.findUnique({ where: { id }, include: { property: true } });
+    if (!res) throw new NotFoundException('Không có đặt phòng');
+    const q = await quoteFee(this.prisma as unknown as Tx, id, kind, fromDbDate(res.property.businessDate));
+    return { ...q, amount: q.amount.toString() };
+  }
+
+  async cancel(id: string, reason: string, actor?: string, fee?: { feeAmount?: string; user?: AuthUser }) {
     return this.prisma.serializable(async (tx) => {
       const res = await tx.reservation.findUnique({ where: { id }, include: { rooms: true } });
       if (!res) throw new NotFoundException('Không có đặt phòng');
+      const prop = fee?.feeAmount !== undefined ? await lockPropertyShared(tx, res.propertyId) : null;
       await this.inventory.lockRooms(tx, res.rooms.map((r) => r.roomId));
       if (res.status === ReservationStatus.CANCELLED) return res;
       if (res.status === ReservationStatus.CHECKED_IN || res.status === ReservationStatus.CHECKED_OUT) throw new ConflictException('Khách đã nhận phòng, không huỷ được; dùng trả phòng sớm');
       const freed = await this.inventory.release(tx, res.rooms.map((r) => r.id));
       const cancelNo = `${res.code}-X${randomBytes(2).toString('hex').toUpperCase()}`;
+      const charged = prop ? await chargeFee(tx, this.folio, { reservationId: id, code: res.code, property: prop, kind: 'CANCEL', feeAmount: fee!.feeAmount, user: fee!.user, actor }) : null;
       const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CANCELLED, cancelReason: reason, cancelNo, cancelledAt: new Date(), cancelledBy: actor ?? null } });
-      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.cancel', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, reason, cancelNo, freedNights: freed }, sensitive: true });
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.cancel', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, reason, cancelNo, freedNights: freed, ...(charged ? { fee: charged.charged.toString(), policyFee: charged.amount.toString(), policy: charged.policy } : {}) }, sensitive: true });
       return out;
     });
   }

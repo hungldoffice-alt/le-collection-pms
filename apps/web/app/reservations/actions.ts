@@ -33,8 +33,10 @@ export const addFolio = (id: string, label: string) => run(() => send(`/reservat
 export const voidLine = (lineId: string, resId: string, reason: string) => run(() => send(`/folio-lines/${lineId}/void`, 'POST', { reason }), [`/reservations/${resId}`]);
 export const voidPayment = (folioId: string, paymentId: string, resId: string, reason: string) => run(() => send(`/folios/${folioId}/payments/${paymentId}/void`, 'POST', { reason }), [`/reservations/${resId}`]);
 export const transferItems = (folioId: string, resId: string, body: { toFolioId: string; lineIds: string[]; paymentIds: string[]; reason?: string }) => run(() => send<{ moved: number; reposted: number }>(`/folios/${folioId}/transfer`, 'POST', body), [`/reservations/${resId}`]);
-export const cancelReservation = (id: string, reason: string) => run(() => send(`/reservations/${id}/cancel`, 'POST', { reason }), [`/reservations/${id}`]);
-export const noShow = (id: string, reason?: string) => run(() => send(`/reservations/${id}/no-show`, 'POST', { reason }), [`/reservations/${id}`]);
+export const cancelReservation = (id: string, reason: string, feeAmount?: string) => run(() => send(`/reservations/${id}/cancel`, 'POST', { reason, feeAmount }), [`/reservations/${id}`]);
+export const noShow = (id: string, reason?: string, feeAmount?: string) => run(() => send(`/reservations/${id}/no-show`, 'POST', { reason, feeAmount }), [`/reservations/${id}`]);
+export type FeeQuote = { kind: 'CANCEL' | 'NO_SHOW'; amount: string; nights: number; free: boolean; policy: string };
+export const cancelFee = (id: string, kind: 'CANCEL' | 'NO_SHOW') => run(() => api<FeeQuote>(`/reservations/${id}/cancel-fee?kind=${kind}`));
 export const moveRoom = (id: string, body: { reservationRoomId: string; roomId: string; ratePerNight?: string; reason?: string }) => run(() => send<{ from: string; to: string; fromDate: string }>(`/reservations/${id}/move-room`, 'POST', body), [`/reservations/${id}`]);
 export const changeDates = (id: string, checkIn: string, checkOut: string) => run(() => send<{ added: number; released: number }>(`/reservations/${id}/change-dates`, 'POST', { checkIn, checkOut }), [`/reservations/${id}`]);
 export const setRate = (id: string, reservationRoomId: string, ratePerNight: string) => run(() => send(`/reservations/${id}/rate`, 'POST', { reservationRoomId, ratePerNight }), [`/reservations/${id}`]);
