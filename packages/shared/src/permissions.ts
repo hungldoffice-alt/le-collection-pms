@@ -229,3 +229,29 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'ITM', name: 'Trưởng bộ phận CNTT', department: 'CNTT', roles: ['VIEWER'], perms: ['SYS.USER', 'SYS.CONFIG'] },
 ];
 
+const LEAN = 'Bộ gọn (kiêm nhiệm)';
+
+/**
+ * Bộ chức danh gọn cho chuỗi boutique một pháp nhân: 10 chức danh kiêm nhiệm thay cho 41 chức danh Smile.
+ * Một người gán được nhiều cơ sở (lễ tân Le Boutique trực luôn Le Jardin); kiểm toán đêm do lễ tân ca đêm làm.
+ * Vẫn giữ kiểm soát chéo: người thu tiền không tự huỷ / giảm giá / mở lại bill (Quản lý cơ sở duyệt),
+ * kế toán không thu tiền mặt, lương qua ba người (nhân sự lập, kế toán tính, giám đốc duyệt).
+ */
+export const LEAN_POSITION_TEMPLATES: PositionTemplate[] = [
+  // Văn phòng chung (gán toàn chuỗi)
+  { code: 'GD-CHUOI', name: 'Giám đốc chuỗi', department: LEAN, roles: ['MANAGER'], perms: ['@MANAGER', 'GL.PERIOD.REOPEN'] },
+  { code: 'KTT', name: 'Kế toán trưởng (kiêm thuế, duyệt chi)', department: LEAN, roles: ['ACCOUNTANT', 'MANAGER'], perms: ['*:BO', '-GL.PERIOD.REOPEN', 'CH.VOID', 'CH.REBATE', 'CH.TRANSFER', 'CH.EINVOICE', 'CH.EINVOICE.ADJUST', 'FO.NA', 'SM.COMMISSION', 'PAY.COMPUTE', 'PAY.SETTINGS', 'HR.SC', 'SYS.CONFIG'] },
+  { code: 'KTV-TH', name: 'Kế toán viên tổng hợp (công nợ, kho, mua hàng, tài sản, lương)', department: LEAN, roles: ['ACCOUNTANT', 'STOREKEEPER'], perms: ['*:BO', '-GL.PERIOD', '-GL.PERIOD.REOPEN', '-PC.APPROVE', '-TAX.VAT', 'SM.COMMISSION', 'PAY.COMPUTE', 'HR.TIMESHEET', 'HR.SC'] },
+  { code: 'NS-HC', name: 'Nhân sự kiêm hành chính', department: LEAN, roles: ['HR'], perms: ['*:HR', '-PAY.APPROVE', '-PAY.SETTINGS', '-HR.SC.APPROVE', '-HR.TIMESHEET.UNLOCK', 'PC.REQUEST'] },
+  { code: 'KD-DP', name: 'Kinh doanh kiêm đặt phòng, online', department: LEAN, roles: ['SALES', 'FRONT_OFFICE'], perms: ['*:SM', '-SM.COMMISSION', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.RATE', 'FO.RES.CANCEL', 'FO.RES.REINSTATE', 'FO.GUEST.EDIT', 'AR.ACCOUNT', 'CH.PAYMENT'] },
+  // Tại cơ sở (gán theo cơ sở; một người gán được nhiều cơ sở)
+  { code: 'QL-CS', name: 'Quản lý cơ sở (kiêm trưởng lễ tân, buồng, nhà hàng)', department: LEAN, roles: ['MANAGER'], perms: ['*:FO', '*:CH', '*:HK', '*:POS', '-CH.REBATE', 'SM.RATE', 'SM.EVENT', 'AR.TRANSFER', 'PC.REQUEST', 'PC.APPROVE', 'HR.ROSTER', 'HR.ATTENDANCE', 'HR.LEAVE.APPROVE'] },
+  { code: 'LT-DN', name: 'Lễ tân đa năng (đặt phòng, thu ngân, kiểm toán đêm)', department: LEAN, roles: ['FRONT_OFFICE'], perms: ['FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.REINSTATE', 'FO.CHECKIN', 'FO.CHECKOUT', 'FO.GUEST.EDIT', 'FO.RESIDENCE', 'FO.NA', 'CH.POST', 'CH.PAYMENT', 'CH.CLOSE', 'CH.EINVOICE', 'CH.TRANSFER', 'AR.TRANSFER', 'HK.STATUS', 'HK.ASSIGN', 'HK.LOSTFOUND', 'SPA.BOOK', 'POS.ORDER', 'POS.SPLIT', 'POS.PAY', 'POS.SHIFT', 'POS.VOUCHER', 'PC.REQUEST'] },
+  { code: 'BP-KT', name: 'Buồng phòng kiêm kỹ thuật', department: LEAN, roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST'] },
+  { code: 'NH-DN', name: 'Nhà hàng đa năng (phục vụ kiêm thu ngân, bar)', department: LEAN, roles: ['FNB'], perms: ['POS.ORDER', 'POS.SPLIT', 'POS.PAY', 'POS.SHIFT', 'POS.VOUCHER', 'CH.POST', 'CH.PAYMENT', 'CH.EINVOICE', 'PC.REQUEST'] },
+  { code: 'SPA-DN', name: 'Spa đa năng (lễ tân spa kiêm kỹ thuật viên)', department: LEAN, roles: ['SPA'], perms: ['SPA.BOOK', 'POS.SHIFT', 'POS.VOUCHER', 'CH.POST', 'CH.PAYMENT', 'CH.CLOSE', 'CH.EINVOICE', 'PC.REQUEST'] },
+];
+
+export type TemplateSet = 'smile' | 'lean';
+export const TEMPLATE_SETS: Record<TemplateSet, PositionTemplate[]> = { smile: POSITION_TEMPLATES, lean: LEAN_POSITION_TEMPLATES };
+

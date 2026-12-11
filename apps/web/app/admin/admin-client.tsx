@@ -232,7 +232,10 @@ export function LoadTemplatesButton() {
   const { go, pending, note, setMsg } = useAct();
   return (
     <div className="space-y-2">
-      <button className={ui.ghost} disabled={pending} onClick={() => go(() => loadTemplates(), (d) => setMsg(d.created ? `Đã thêm ${d.created} chức danh mẫu.` : 'Đã có đủ chức danh mẫu.'))}>Nạp chức danh mẫu</button>
+      <div className="flex flex-wrap gap-2">
+        <button className={ui.ghost} disabled={pending} onClick={() => go(() => loadTemplates('lean'), (d) => setMsg(d.created ? `Đã thêm ${d.created} chức danh kiêm nhiệm.` : 'Đã có đủ bộ chức danh gọn.'))}>Nạp bộ gọn (10 chức danh kiêm nhiệm)</button>
+        <button className={ui.ghost} disabled={pending} onClick={() => go(() => loadTemplates('smile'), (d) => setMsg(d.created ? `Đã thêm ${d.created} chức danh mẫu.` : 'Đã có đủ chức danh mẫu.'))}>Nạp bộ Smile đầy đủ (41 chức danh)</button>
+      </div>
       {note}
     </div>
   );
