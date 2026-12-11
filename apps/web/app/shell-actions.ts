@@ -30,33 +30,65 @@ export interface SearchHit {
   title: string;
   subtitle: string;
   href: string;
+  /** Đặt phòng: để hiện trạng thái, ngày ở, phòng, cơ sở và nút thao tác ngay trên kết quả */
+  code?: string;
+  guest?: string;
+  status?: string;
+  checkIn?: string;
+  checkOut?: string;
+  rooms?: string[];
+  balance?: string;
+  propertyId?: string;
+  vip?: string | null;
 }
 
-/** Tìm nhanh (Ctrl+K): đặt phòng của cơ sở đang chọn và hồ sơ khách. Không có quyền thì bỏ qua phần đó. */
-export async function searchAction(q: string, propertyId: string | null): Promise<SearchHit[]> {
+const PID = /^[A-Z0-9_]{2,40}$/;
+
+/**
+ * Tìm nhanh (Ctrl+K): đặt phòng (mã, mã OTA, tên khách, số phòng) và hồ sơ khách.
+ * Đang chọn một cơ sở thì tìm trong cơ sở đó; xem toàn chuỗi thì tìm ở mọi cơ sở được giao (tối đa 8).
+ * Không có quyền ở cơ sở nào thì bỏ qua phần đó.
+ */
+export async function searchAction(q: string, propertyIds: string[]): Promise<SearchHit[]> {
   const term = q.trim().slice(0, 60);
   if (term.length < 2) return [];
   const qs = encodeURIComponent(term);
+  const ids = propertyIds.filter((id) => PID.test(id)).slice(0, 8);
+  const per = ids.length > 1 ? 4 : 8;
   const [res, guests] = await Promise.all([
-    propertyId && /^[A-Z0-9_]{2,40}$/.test(propertyId)
-      ? api<ReservationList>(`/properties/${propertyId}/reservations?q=${qs}&size=6`).then((r) => r.rows, () => [])
-      : Promise.resolve([]),
+    Promise.all(
+      ids.map((pid) =>
+        api<ReservationList>(`/properties/${pid}/reservations?q=${qs}&size=${per}`).then((r) => r.rows.map((x) => ({ ...x, pid })), () => []),
+      ),
+    ).then((x) => x.flat()),
     api<{ rows: { id: string; fullName: string; nationality: string | null; stays: number; vip: string | null }[] }>(`/guests?q=${qs}`).then((r) => r.rows.slice(0, 6), () => []),
   ]);
+  // Đang ở và sắp đến lên trước, rồi mới tới đã đi, huỷ
+  const rank: Record<string, number> = { CHECKED_IN: 0, CONFIRMED: 1, TENTATIVE: 2, WAITLIST: 3, CHECKED_OUT: 4, NO_SHOW: 5, CANCELLED: 6 };
+  res.sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9) || a.checkIn.localeCompare(b.checkIn));
   return [
-    ...res.map((r) => ({
+    ...res.slice(0, 12).map((r) => ({
       kind: 'reservation' as const,
       id: r.id,
       title: `${r.code} · ${r.guest}`,
       subtitle: `${r.checkIn} → ${r.checkOut}${r.rooms.length ? `, phòng ${r.rooms.map((x) => x.number).join(', ')}` : ''}`,
       href: `/reservations/${r.id}`,
+      code: r.code,
+      guest: r.guest,
+      status: r.status,
+      checkIn: r.checkIn,
+      checkOut: r.checkOut,
+      rooms: r.rooms.map((x) => x.number),
+      balance: r.balance,
+      propertyId: r.pid,
     })),
     ...guests.map((g) => ({
       kind: 'guest' as const,
       id: g.id,
       title: g.fullName,
-      subtitle: [g.vip && `VIP ${g.vip}`, g.nationality, `${g.stays} lần lưu trú`].filter(Boolean).join(', '),
+      subtitle: [g.nationality, `${g.stays} lần lưu trú`].filter(Boolean).join(', '),
       href: `/guests/${g.id}`,
+      vip: g.vip,
     })),
   ];
 }
