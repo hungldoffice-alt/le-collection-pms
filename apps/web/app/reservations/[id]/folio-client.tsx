@@ -1,4 +1,5 @@
 'use client';
+import { useCan } from '@/components/pms/access';
 import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -30,6 +31,8 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
   const [chg, setChg] = useState({ department: 'MINIBAR', gross: '', description: '' });
   const [pending, start] = useTransition();
   const ask = useConfirm();
+  const allow = useCan();
+  const canVoid = allow('CH.VOID'), canMove = allow('CH.TRANSFER') && others.length > 0, canPay = allow('CH.PAYMENT'), canPost = allow('CH.POST');
   const load = () =>
     start(async () => {
       const x = await folioDetail(folioId);
@@ -67,7 +70,7 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
               <table className="w-full text-sm">
                 <tbody>
                   {f.lines.map((l) => {
-                    const can = isOpen && l.type === 'CHARGE' && !l.cancelled;
+                    const can = isOpen && (canVoid || canMove) && l.type === 'CHARGE' && !l.cancelled;
                     return (
                       <tr key={l.id} className={cn('border-b last:border-0', l.cancelled && 'text-muted-foreground line-through')}>
                         <td className="w-8 py-1.5">{can && <input type="checkbox" className="size-4" aria-label={`Chọn ${l.description}`} checked={sel.has('L' + l.id)} onChange={() => pick('L' + l.id)} />}</td>
@@ -78,7 +81,7 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                     );
                   })}
                   {f.payments.map((p) => {
-                    const can = isOpen && !p.reversalOfId && !p.cancelled;
+                    const can = isOpen && (canVoid || canMove) && !p.reversalOfId && !p.cancelled;
                     return (
                       <tr key={p.id} className={cn('border-b text-success last:border-0', p.cancelled && 'text-muted-foreground line-through')}>
                         <td className="w-8 py-1.5">{can && <input type="checkbox" className="size-4" aria-label="Chọn khoản thu" checked={sel.has('P' + p.id)} onChange={() => pick('P' + p.id)} />}</td>
@@ -95,13 +98,13 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                 <div className="flex flex-wrap items-end gap-2 rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
                   <span className="w-full text-sm text-foreground">Đã chọn {sel.size} dòng</span>
                   <label className="min-w-40 flex-1">Lý do<input className={ui.input} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Bấm nhầm, công ty trả…" /></label>
-                  {others.length > 0 && (
+                  {canMove && (
                     <>
                       <label className="min-w-36">Chuyển sang<select className={ui.input} value={to} onChange={(e) => setTo(e.target.value)}>{others.map((o) => <option key={o.id} value={o.id}>Folio {o.label}</option>)}</select></label>
                       <button className={ui.small} disabled={pending || !to} onClick={async () => { if (!(await ask({ action: 'ch.transfer', subject: `${sel.size} dòng sang folio ${others.find((o) => o.id === to)?.label ?? ''}` }))) return; act(() => transferItems(folioId, resId, { toFolioId: to, lineIds: [...sel].filter((x) => x[0] === 'L').map((x) => x.slice(1)), paymentIds: [...sel].filter((x) => x[0] === 'P').map((x) => x.slice(1)), reason: reason.trim() || undefined }), () => setReason('')); }}>Chuyển</button>
                     </>
                   )}
-                  <button
+                  {canVoid && <button
                     className={cn(ui.small, 'text-destructive')}
                     disabled={pending || reason.trim().length < 3}
                     onClick={() =>
@@ -113,14 +116,14 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                         return {};
                       }, () => setReason(''))
                     }
-                  >Huỷ trong ngày</button>
+                  >Huỷ trong ngày</button>}
                   <p className="w-full">Huỷ chỉ áp dụng cho dòng chưa chốt Night Audit; dòng đã chốt nhờ kế toán giảm trừ. Dòng đã chốt khi chuyển sẽ ghi một dòng âm và một dòng dương ở ngày hôm nay.</p>
                 </div>
               )}
               <div className="flex justify-between border-t pt-2 text-sm font-medium"><span>Số dư</span><Money value={String(f.totals.balance)} /></div>
-              {isOpen && (
+              {isOpen && (canPay || canPost) && (
                 <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-2 rounded-lg border p-3">
+                  {canPay && <div className="space-y-2 rounded-lg border p-3">
                     <div className="text-sm font-medium">Thu tiền</div>
                     <div className="flex gap-2">
                       <select className={ui.input} value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })} aria-label="Hình thức">{METHODS.filter(([v]) => pay.currency === 'VND' || FX_METHODS.includes(v)).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
@@ -140,14 +143,14 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                       {String(f.totals.balance) !== '0' && !String(f.totals.balance).startsWith('-') && <button type="button" className={ui.ghost} onClick={() => setPay({ ...pay, amount: String(f.totals.balance) })}>Thu đủ</button>}
                       <button className={cn(ui.primary, 'flex-1')} disabled={pending || (pay.currency === 'VND' ? !/^-?\d+$/.test(pay.amount) || pay.amount === '0' : !/^\d+(\.\d{1,2})?$/.test(pay.foreignAmount) || Number(pay.foreignAmount) <= 0)} onClick={() => act(() => addPayment(folioId, resId, pay.currency === 'VND' ? (pay.method === 'GIFT_VOUCHER' ? { method: pay.method, amount: pay.amount, voucherCode: pay.reference.trim() } : { method: pay.method, amount: pay.amount, reference: pay.reference || undefined, isDeposit: pay.isDeposit || undefined }) : { method: pay.method, currency: pay.currency, foreignAmount: pay.foreignAmount, reference: pay.reference || undefined, isDeposit: pay.isDeposit || undefined }), () => setPay({ ...pay, amount: '', foreignAmount: '', reference: '', isDeposit: false }))}>Ghi thanh toán</button>
                     </div>
-                  </div>
-                  <div className="space-y-2 rounded-lg border p-3">
+                  </div>}
+                  {canPost && <div className="space-y-2 rounded-lg border p-3">
                     <div className="text-sm font-medium">Ghi dịch vụ</div>
                     <select className={ui.input} value={chg.department} onChange={(e) => setChg({ ...chg, department: e.target.value })} aria-label="Loại dịch vụ">{DEPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
                     <input className={ui.input} placeholder="Mô tả" value={chg.description} onChange={(e) => setChg({ ...chg, description: e.target.value })} aria-label="Mô tả" />
                     <input className={ui.input} inputMode="numeric" placeholder="Số tiền đã gồm phí và VAT" value={chg.gross} onChange={(e) => setChg({ ...chg, gross: e.target.value.replace(/\D/g, '') })} aria-label="Số tiền" />
                     <button className={cn(ui.primary, 'w-full')} disabled={pending || !chg.gross || !chg.description.trim()} onClick={() => act(() => addCharge(folioId, resId, { department: chg.department, gross: chg.gross, description: chg.description.trim() }), () => setChg({ ...chg, gross: '', description: '' }))}>Ghi vào folio</button>
-                  </div>
+                  </div>}
                 </div>
               )}
               {err && <p role="alert" className="text-sm text-destructive">{err}</p>}

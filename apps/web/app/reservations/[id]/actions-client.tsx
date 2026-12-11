@@ -1,4 +1,5 @@
 'use client';
+import { useCan } from '@/components/pms/access';
 import { useConfirm } from '@/components/pms/confirm';
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -31,9 +32,29 @@ export function ReservationActions({ r, sources, segments }: { r: ReservationOve
       setMsg(ok);
       router.refresh();
     });
-  const a = r.actions;
+  const can = useCan();
+  // Trạng thái đặt phòng quyết định thao tác nào hợp lệ; quyền của chức danh quyết định ai được bấm
+  const edit = can('FO.RES.EDIT');
+  const a = {
+    ...r.actions,
+    checkIn: r.actions.checkIn && can('FO.CHECKIN'),
+    checkOut: r.actions.checkOut && can('FO.CHECKOUT'),
+    undoCheckOut: r.actions.undoCheckOut && can('FO.CHECKOUT.UNDO'),
+    edit: r.actions.edit && edit,
+    moveRoom: r.actions.moveRoom && edit,
+    changeDates: r.actions.changeDates && edit,
+    confirmWaitlist: r.actions.confirmWaitlist && edit,
+    extraBed: r.actions.extraBed && edit,
+    share: r.actions.share && edit,
+    copy: r.actions.copy && can('FO.RES.NEW'),
+    reinstate: r.actions.reinstate && can('FO.RES.REINSTATE'),
+    noShow: r.actions.noShow && can('FO.RES.CANCEL'),
+    cancel: r.actions.cancel && can('FO.RES.CANCEL'),
+  };
+  const rate = r.actions.edit && can('FO.RES.RATE');
+  const canAddFolio = can('CH.POST');
   const btn = cn(ui.small, 'whitespace-nowrap');
-  const any = Object.values(a).some(Boolean);
+  const any = Object.values(a).some(Boolean) || rate || canAddFolio;
   if (!any) return null;
 
   return (
@@ -42,11 +63,11 @@ export function ReservationActions({ r, sources, segments }: { r: ReservationOve
         {a.checkIn && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.checkin', subject: `${r.code} · ${r.guest.fullName}` })) run(() => checkIn(r.id), 'Đã nhận phòng'); }}>Nhận phòng</button>}
         {a.checkOut && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={() => setOpen('checkOut')}>Trả phòng</button>}
         {a.undoCheckOut && <button className={btn} onClick={() => setOpen('undoCheckOut')}>Huỷ trả phòng</button>}
-        {(r.status === 'CHECKED_IN' || r.status === 'CONFIRMED' || r.status === 'TENTATIVE') && <button className={btn} onClick={() => setOpen('folio')}>Mở thêm folio</button>}
+        {canAddFolio && (r.status === 'CHECKED_IN' || r.status === 'CONFIRMED' || r.status === 'TENTATIVE') && <button className={btn} onClick={() => setOpen('folio')}>Mở thêm folio</button>}
         {a.edit && <button className={btn} onClick={() => setOpen('edit')}>Sửa thông tin</button>}
         {a.moveRoom && <button className={btn} onClick={() => setOpen('move')}>Đổi phòng</button>}
         {a.changeDates && <button className={btn} onClick={() => setOpen('dates')}>{r.status === 'CHECKED_IN' ? 'Gia hạn / trả sớm' : 'Đổi ngày'}</button>}
-        {a.edit && <button className={btn} onClick={() => setOpen('rate')}>Đổi giá</button>}
+        {rate && <button className={btn} onClick={() => setOpen('rate')}>Đổi giá</button>}
         {a.confirmWaitlist && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={() => run(() => confirmWaitlist(r.id), 'Đã xác nhận, phòng đã được giữ')}>Xác nhận đặt phòng</button>}
         {a.reinstate && <button className={cn(ui.primary, 'shrink-0')} onClick={() => setOpen('reinstate')}>Khôi phục</button>}
         {a.extraBed && <button className={btn} onClick={() => setOpen('extraBed')}>Giường phụ</button>}

@@ -7,13 +7,13 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { propertyStyle } from '@/components/pms/property';
 import type { InboxItem, Me } from '@/lib/api';
-import { canSee, QUICK_CREATE, visibleModules } from '@/lib/modules';
+import { canSee, QUICK_CREATE, visibleModules, type MenuAccess } from '@/lib/modules';
 import { propertyParam } from '@/lib/property-pages';
 import { cn } from '@/lib/utils';
 import { logoutAction } from '@/app/login/actions';
 import { inboxAction, searchAction, setPropertyAction, type SearchHit } from '@/app/shell-actions';
 
-type Access = Pick<Me, 'roles' | 'perms'> | null;
+type Access = MenuAccess | null;
 export interface ShellProperty {
   id: string;
   name: string;
@@ -30,7 +30,8 @@ const fmtDate = (d: string) => {
  * Chọn cơ sở làm việc cho cả ứng dụng. Trang theo cơ sở đổi ngay sang cơ sở mới; trang khác chỉ ghi nhớ.
  * "Toàn chuỗi" chỉ có với tài khoản cấp chuỗi.
  */
-export function PropertySwitcher({ properties, current, chain }: { properties: ShellProperty[]; current: string; chain: boolean }) {
+/** wanted = cơ sở trên URL/cookie; khác cơ sở hợp lệ (tài khoản không được phân cơ sở đó) thì tự chuyển về cơ sở của mình. */
+export function PropertySwitcher({ properties, current, chain, wanted = '' }: { properties: ShellProperty[]; current: string; chain: boolean; wanted?: string }) {
   const router = useRouter();
   const path = usePathname();
   const sp = useSearchParams();
@@ -46,8 +47,20 @@ export function PropertySwitcher({ properties, current, chain }: { properties: S
       else q.delete(param);
       router.push(`${path}${q.size ? `?${q}` : ''}`);
     });
+  useEffect(() => {
+    if (wanted && current && wanted !== current) pick(current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted, current]);
   if (properties.length === 0) return null;
   const st = cur ? propertyStyle(cur.id) : null;
+  // Chỉ làm ở một cơ sở: hiện tên cơ sở, không cần ô chọn
+  if (!chain && properties.length === 1 && cur && st)
+    return (
+      <span className={cn(btn, 'pointer-events-none min-w-0 max-w-[11rem] sm:max-w-[16rem]')} aria-label="Cơ sở làm việc">
+        <span className={cn('size-2.5 shrink-0 rounded-full ring-2 ring-white/30', st.dot)} aria-hidden />
+        <span className="truncate">{st.short || cur.name}</span>
+      </span>
+    );
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className={cn(btn, 'min-w-0 max-w-[11rem] border border-white/15 sm:max-w-[16rem]', pending && 'opacity-60')} aria-label="Chọn cơ sở làm việc">

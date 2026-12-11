@@ -1,4 +1,5 @@
 'use client';
+import { NeedApproval, useCan } from '@/components/pms/access';
 import { useConfirm } from '@/components/pms/confirm';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -125,6 +126,8 @@ export function MenuPad({ checkId, menu }: { checkId: string; menu: FnbMenuItem[
 export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [], canReopen = false }: { check: FnbCheck; inHouse: InHouseGuest[]; folioOpen: boolean; backHref: string; others?: FnbOpenCheck[]; canReopen?: boolean }) {
   const router = useRouter();
   const ask = useConfirm();
+  const allow = useCan();
+  const canVoid = allow('POS.VOID'), canDiscount = allow('POS.DISCOUNT');
   const [pending, start] = useTransition();
   const [err, setErr] = useState('');
   const [voiding, setVoiding] = useState<string | null>(null);
@@ -168,7 +171,7 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [], c
                 )}
               </span>
               <span className="tabular-nums">{vnd(String(BigInt(i.unitPrice) * BigInt(i.quantity)))}</span>
-              {isOpen && !i.voidedAt && <button className="text-xs text-destructive" onClick={() => { setVoiding(i.id); setReason(''); }}>Huỷ</button>}
+              {isOpen && canVoid && !i.voidedAt && <button className="text-xs text-destructive" onClick={() => { setVoiding(i.id); setReason(''); }}>Huỷ</button>}
             </div>
             {i.voidedAt && i.voidReason && <div className="pl-8 text-xs no-underline">Huỷ: {i.voidReason}</div>}
             {voiding === i.id && (
@@ -202,8 +205,10 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [], c
               <input value={disc.note} onChange={(e) => setDisc({ ...disc, note: e.target.value })} placeholder="Tên chương trình" className={input} />
               <button disabled={pending || (disc.pct > 0 && disc.note.trim().length < 3)} className={primary} onClick={() => act(() => setDiscount(check.id, disc.pct, disc.note), () => setDisc({ ...disc, open: false }))}>OK</button>
             </div>
-          ) : (
+          ) : canDiscount ? (
             <button className={cn(ghost, 'w-full')} onClick={() => setDisc({ ...disc, open: true })}>Giảm giá</button>
+          ) : (
+            <NeedApproval>Huỷ món, giảm giá: nhờ quản lý ca thực hiện</NeedApproval>
           )}
           <div className="space-y-2 rounded-md bg-muted p-2">
             <select className={input} value={roomRes} onChange={(e) => setRoomRes(e.target.value)}>
