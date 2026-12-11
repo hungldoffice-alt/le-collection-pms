@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { shortFromId } from '@lc/shared';
 import { cn } from '@/lib/utils';
 
 /** Màu nhận diện từng cơ sở: dùng nhất quán ở chip lọc, chấm màu, viền trái thẻ, cột lịch phòng. */
@@ -9,8 +10,26 @@ export const PROPERTIES: Record<string, { short: string; name: string; dot: stri
   LE_JARDIN: { short: 'Jardin', name: 'Le Boutique Villa Jardin', dot: 'bg-property-jardin', border: 'border-l-property-jardin', soft: 'bg-property-jardin/10', text: 'text-property-jardin', stroke: 'stroke-property-jardin', ring: 'ring-property-jardin' },
   LE_HARMONY: { short: 'Harmony', name: 'Le Harmony Spa & Wellness', dot: 'bg-property-harmony', border: 'border-l-property-harmony', soft: 'bg-property-harmony/10', text: 'text-property-harmony', stroke: 'stroke-property-harmony', ring: 'ring-property-harmony' },
 };
-const fallback = { short: '', name: '', dot: 'bg-muted-foreground', border: 'border-l-border', soft: 'bg-muted', text: 'text-muted-foreground', stroke: 'stroke-muted-foreground', ring: 'ring-border' };
-export const propertyStyle = (id: string) => PROPERTIES[id] ?? { ...fallback, short: id, name: id };
+/** Màu cho cơ sở thêm sau (không ghi cứng): chọn theo mã cơ sở, cố định cho mỗi mã. Tên lớp viết đủ để Tailwind sinh CSS. */
+const EXTRA = [
+  { dot: 'bg-property-p6', border: 'border-l-property-p6', soft: 'bg-property-p6/10', text: 'text-property-p6', stroke: 'stroke-property-p6', ring: 'ring-property-p6' },
+  { dot: 'bg-property-p7', border: 'border-l-property-p7', soft: 'bg-property-p7/10', text: 'text-property-p7', stroke: 'stroke-property-p7', ring: 'ring-property-p7' },
+  { dot: 'bg-property-p8', border: 'border-l-property-p8', soft: 'bg-property-p8/10', text: 'text-property-p8', stroke: 'stroke-property-p8', ring: 'ring-property-p8' },
+  { dot: 'bg-property-p9', border: 'border-l-property-p9', soft: 'bg-property-p9/10', text: 'text-property-p9', stroke: 'stroke-property-p9', ring: 'ring-property-p9' },
+  { dot: 'bg-property-p10', border: 'border-l-property-p10', soft: 'bg-property-p10/10', text: 'text-property-p10', stroke: 'stroke-property-p10', ring: 'ring-property-p10' },
+  { dot: 'bg-property-p11', border: 'border-l-property-p11', soft: 'bg-property-p11/10', text: 'text-property-p11', stroke: 'stroke-property-p11', ring: 'ring-property-p11' },
+];
+const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+const cache = new Map<string, (typeof PROPERTIES)[string]>();
+export const propertyStyle = (id: string) => {
+  if (PROPERTIES[id]) return PROPERTIES[id];
+  let s = cache.get(id);
+  if (!s) {
+    s = { ...EXTRA[hash(id) % EXTRA.length], short: shortFromId(id), name: id };
+    cache.set(id, s);
+  }
+  return s;
+};
 
 /** Nhãn cơ sở: chấm màu + tên ngắn. */
 export function PropertyTag({ id, full, className }: { id: string; full?: boolean; className?: string }) {

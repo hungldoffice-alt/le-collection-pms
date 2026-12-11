@@ -1,3 +1,4 @@
+import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import type { LostItem, Me, Property, ServiceTasks } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -16,7 +17,7 @@ const time = (s: string) => new Date(s).toLocaleString('vi-VN', { timeZone: 'Asi
 export default async function GuestServicesPage({ searchParams }: { searchParams: { property?: string; tab?: string; status?: string } }) {
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
-  const allowed = props.filter((p) => p.kind !== 'SPA' && (global || me.roles.some((r) => r.propertyId === p.id && ['FRONT_OFFICE', 'HOUSEKEEPING', 'MANAGER', 'ADMIN'].includes(r.role))));
+  const allowed = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id && ['FRONT_OFFICE', 'HOUSEKEEPING', 'MANAGER', 'ADMIN'].includes(r.role))));
   const prop = allowed.find((p) => p.id === searchParams.property) ?? allowed[0];
   if (!prop) return <EmptyState title="Phần này dành cho lễ tân, buồng phòng và quản lý" />;
   const isManager = me.roles.some((r) => r.role === 'ADMIN' || (r.role === 'MANAGER' && (r.propertyId === null || r.propertyId === prop.id)));

@@ -1,3 +1,4 @@
+import { hasRooms } from '@lc/shared';
 import { hasPermAt } from '@/lib/perm';
 import type { Me, Property, RoomConfig } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
@@ -9,7 +10,7 @@ import { AddRoom, InactiveBadge, RoomChip, RoomTypeDialog } from './config-clien
 export default async function ConfigPage({ searchParams }: { searchParams: { property?: string } }) {
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const chain = me.roles.some((r) => r.propertyId === null);
-  const mine = props.filter((p) => p.kind !== 'SPA' && (chain || me.roles.some((r) => r.propertyId === p.id && ['MANAGER', 'ADMIN'].includes(r.role))));
+  const mine = props.filter((p) => hasRooms(p.kind) && (chain || me.roles.some((r) => r.propertyId === p.id && ['MANAGER', 'ADMIN'].includes(r.role))));
   const pid = mine.find((p) => p.id === searchParams.property)?.id ?? mine[0]?.id;
   const cfg = pid
     ? await api<RoomConfig>(`/properties/${pid}/config/rooms`).catch((e) => {

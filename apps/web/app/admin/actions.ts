@@ -31,3 +31,20 @@ export const updateRoomType = (id: string, body: { name?: string; maxAdults?: nu
 export const createRoom = (propertyId: string, body: { number: string; roomTypeId: string }) => run(() => send(`/properties/${propertyId}/rooms`, 'POST', body));
 export const updateRoom = (id: string, body: { roomTypeId?: string; isActive?: boolean }) => run(() => send(`/rooms/${id}`, 'PATCH', body));
 export const updatePropertySettings = (propertyId: string, body: { name?: string; address?: string; serviceChargeBp?: number; defaultVatBp?: number }) => run(() => send(`/properties/${propertyId}/settings`, 'PATCH', body));
+
+export type NewProperty = {
+  id: string;
+  name: string;
+  shortName?: string;
+  kind: string;
+  address?: string;
+  serviceChargeBp?: number;
+  defaultVatBp?: number;
+  businessDate?: string;
+  copyFrom?: string;
+  copy?: string[];
+  einvoiceSuffix?: string;
+  roomTypes?: { code: string; name: string; maxAdults: number; baseRate: string; rooms?: string }[];
+};
+export const createProperty = (body: NewProperty) => run(() => send<{ id: string; rooms: number; copied: Record<string, number> }>('/config/properties', 'POST', body));
+export const setPropertyStatus = (id: string, status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED', reason: string) => run(() => send(`/config/properties/${id}/status`, 'POST', { status, reason }));

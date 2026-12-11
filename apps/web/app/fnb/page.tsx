@@ -1,3 +1,4 @@
+import { hasOutlets } from '@lc/shared';
 import Link from 'next/link';
 import { vnd, type CashierShift, type FnbCheck, type FnbMenuItem, type FnbOutlet, type InHouseGuest, type Me, type Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -10,7 +11,7 @@ import { ShiftBar } from './shift-client';
 export default async function FnbPage({ searchParams }: { searchParams: { property?: string; outlet?: string; check?: string } }) {
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
-  const mine = props.filter((p) => p.kind !== 'SPA' && (global || me.roles.some((r) => r.propertyId === p.id)));
+  const mine = props.filter((p) => hasOutlets(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id)));
   const pid = mine.find((p) => p.id === searchParams.property)?.id ?? mine[0]?.id;
   if (!pid) return <p>Tài khoản chưa được gán cơ sở nào.</p>;
   const outlets = await api<FnbOutlet[]>(`/properties/${pid}/fnb/outlets`);

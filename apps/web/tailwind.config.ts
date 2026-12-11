@@ -40,7 +40,7 @@ export default {
         surface: { canvas: 'var(--surface-canvas)', card: 'var(--surface-card)', subtle: 'var(--surface-subtle)', glass: 'var(--surface-glass)' },
         status: { available: 'var(--status-available)', occupied: 'var(--status-occupied)', dirty: 'var(--status-dirty)', error: 'var(--status-error)' },
         // Nhận diện 5 cơ sở: dùng cho chấm màu, viền trái thẻ, chip lọc
-        property: { boutique: '#134E4A', garden: '#3F7D3A', lodge: '#8A5A35', jardin: '#B8336A', harmony: '#6E5BA8' },
+        property: { boutique: '#134E4A', garden: '#3F7D3A', lodge: '#8A5A35', jardin: '#B8336A', harmony: '#6E5BA8', p6: '#1D5FA8', p7: '#B0640C', p8: '#0F7A86', p9: '#8E2F52', p10: '#56751A', p11: '#7A3E2C' },
         // Trạng thái phòng (housekeeping, tape chart)
         room: { clean: 'var(--status-available)', dirty: 'var(--status-dirty)', inspected: '#2E8C86', occupied: 'var(--status-occupied)', ooo: 'var(--status-error)', oos: '#78716C' },
       },

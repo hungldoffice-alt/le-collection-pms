@@ -1,6 +1,4 @@
-/** Mã cơ sở trong chuỗi Le Collection (một pháp nhân). */
-export const PROPERTY_CODES = ['LE_BOUTIQUE', 'LE_GARDEN', 'LE_LODGE', 'LE_JARDIN', 'LE_HARMONY'] as const;
-export type PropertyCode = (typeof PROPERTY_CODES)[number];
+/* Danh sách cơ sở không còn ghi cứng: đọc từ bảng properties (thêm cơ sở tại Hệ thống, Công ty và cơ sở). Xem property.ts. */
 
 /** Bộ phận theo USALI 12th Revised Edition. */
 export const USALI_DEPARTMENTS = {

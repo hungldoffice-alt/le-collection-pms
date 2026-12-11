@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { FolioStatus, ReservationStatus } from '@lc/db';
-import { IsoDate, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
+import { IsoDate, fromDbDate, nightsBetween, toDbDate, hasRooms } from '@lc/shared';
 import { randomBytes } from 'crypto';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
@@ -37,7 +37,7 @@ export class ReservationExtrasService {
     nightsBetween(dto.checkIn, dto.checkOut);
     const prop = await this.prisma.property.findUnique({ where: { id: dto.propertyId } });
     if (!prop) throw new NotFoundException('Không có cơ sở ' + dto.propertyId);
-    if (prop.kind === 'SPA') throw new BadRequestException('Cơ sở spa không bán phòng lưu trú');
+    if (!hasRooms(prop.kind)) throw new BadRequestException('Cơ sở này không có phòng lưu trú');
     if (dto.checkIn < fromDbDate(prop.businessDate)) throw new BadRequestException('Ngày đến trước ngày kinh doanh hiện tại của cơ sở');
     const type = await this.prisma.roomType.findFirst({ where: { id: dto.roomTypeId, propertyId: prop.id } });
     if (!type) throw new NotFoundException('Hạng phòng không thuộc cơ sở này');

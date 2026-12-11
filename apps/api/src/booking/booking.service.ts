@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, GoneException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ReservationStatus } from '@lc/db';
-import { fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
+import { fromDbDate, nightsBetween, toDbDate, hasRooms } from '@lc/shared';
 import { createHash, randomBytes } from 'crypto';
 import { protectedRooms } from '../sales/allotment';
 import { checkRestrictions } from '../revenue/restrictions';
@@ -33,6 +33,12 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     private readonly redis: RedisService,
     private readonly audit: AuditService,
   ) {}
+
+  /** Cơ sở lưu trú đang hoạt động (bỏ spa, nhà hàng, cơ sở đang thiết lập, tạm ngưng, đã đóng) */
+  async properties() {
+    const rows = await this.prisma.property.findMany({ where: { status: 'ACTIVE' }, orderBy: { id: 'asc' }, select: { id: true, name: true, kind: true } });
+    return rows.filter((p) => hasRooms(p.kind)).map(({ id, name }) => ({ id, name }));
+  }
 
   onModuleInit() {
     const every = +(process.env.HOLD_SWEEP_INTERVAL_MS ?? 30_000);

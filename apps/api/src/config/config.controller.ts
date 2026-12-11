@@ -3,13 +3,31 @@ import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
 import { ConfigService } from './config.service';
-import { AuditQuery, CreateRoomDto, CreateRoomTypeDto, UpdatePropertyDto, UpdateRoomDto, UpdateRoomTypeDto } from './dto';
+import { PropertySetupService } from './property-setup.service';
+import { AuditQuery, CreatePropertyDto, CreateRoomDto, CreateRoomTypeDto, PropertyStatusDto, UpdatePropertyDto, UpdateRoomDto, UpdateRoomTypeDto } from './dto';
 
 const MG = [Role.MANAGER];
 
 @Controller()
 export class ConfigController {
-  constructor(private readonly cfg: ConfigService) {}
+  constructor(
+    private readonly cfg: ConfigService,
+    private readonly setup: PropertySetupService,
+  ) {}
+
+  /** Thêm cơ sở mới cho chuỗi (quản trị toàn chuỗi; kiểm lại trong service) */
+  @Allow([Role.ADMIN], 'any')
+  @Post('config/properties')
+  createProperty(@Body() dto: CreatePropertyDto, @CurrentUser() u: AuthUser) {
+    return this.setup.create(dto, u);
+  }
+
+  /** Kích hoạt, tạm ngưng, đóng cơ sở (có lý do, ghi nhật ký) */
+  @Allow([Role.ADMIN], 'any')
+  @Post('config/properties/:propertyId/status')
+  setPropertyStatus(@Param('propertyId') pid: string, @Body() dto: PropertyStatusDto, @CurrentUser() u: AuthUser) {
+    return this.setup.setStatus(pid, dto, u);
+  }
 
   /** Danh mục cơ sở kèm phí phục vụ, thuế mặc định (quản lý xem, quyền SYS.CONFIG.COMPANY sửa) */
   @Allow([Role.MANAGER, Role.ACCOUNTANT], 'any')

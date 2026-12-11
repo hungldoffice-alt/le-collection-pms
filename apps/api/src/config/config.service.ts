@@ -49,7 +49,7 @@ export class ConfigService {
 
   /** Danh mục cơ sở (Opera Property / Smile Hotel Information) */
   properties() {
-    return this.prisma.property.findMany({ orderBy: { id: 'asc' }, select: { id: true, name: true, kind: true, address: true, timezone: true, businessDate: true, serviceChargeBp: true, defaultVatBp: true } });
+    return this.prisma.property.findMany({ orderBy: { id: 'asc' }, select: { id: true, name: true, shortName: true, kind: true, status: true, openedOn: true, closedOn: true, address: true, timezone: true, businessDate: true, serviceChargeBp: true, defaultVatBp: true } });
   }
 
   async updateProperty(id: string, d: UpdatePropertyDto, u: AuthUser) {

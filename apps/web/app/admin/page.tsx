@@ -45,7 +45,7 @@ export default async function AdminHome() {
       title: 'Doanh nghiệp',
       desc: 'Pháp nhân, cơ sở, thuế và tiền tệ',
       items: [
-        { href: '/admin/company', title: 'Công ty, cơ sở, thuế', desc: 'Thông tin công ty, 5 cơ sở, phí phục vụ, thuế GTGT mặc định', icon: Building2, show: role('MANAGER', 'ACCOUNTANT') },
+        { href: '/admin/company', title: 'Công ty, cơ sở, thuế', desc: 'Thông tin công ty, thêm cơ sở mới, phí phục vụ, thuế GTGT mặc định', icon: Building2, show: role('MANAGER', 'ACCOUNTANT') },
         { href: '/admin/company#series', title: 'Ký hiệu hoá đơn điện tử', desc: 'Mẫu số, ký hiệu theo từng cơ sở', icon: ReceiptText, show: role('MANAGER', 'ACCOUNTANT') },
         { href: '/rates?tab=fx', title: 'Tỷ giá ngoại tệ', desc: 'Tỷ giá theo ngày dùng khi thu ngoại tệ', icon: ArrowLeftRight, show: role('MANAGER', 'ACCOUNTANT'), elsewhere: 'Giá, gói' },
         { href: '/accounting', title: 'Hệ thống tài khoản, kỳ kế toán', desc: 'Tài khoản TT99, khoá sổ kỳ', icon: BadgePercent, show: role('ACCOUNTANT'), elsewhere: 'Kế toán' },

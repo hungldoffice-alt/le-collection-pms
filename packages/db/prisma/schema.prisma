@@ -19,18 +19,33 @@ enum PropertyKind {
   GLAMPING
   VILLA
   SPA
+  RESTAURANT // nhà hàng độc lập, không có phòng
+  APARTMENT // căn hộ dịch vụ
+}
+
+/// Vòng đời cơ sở: đang thiết lập (chỉ quản trị thấy) -> hoạt động -> tạm ngưng (sửa chữa, mùa thấp điểm) -> đóng (hết hợp đồng thuê, dữ liệu giữ ở chế độ chỉ xem)
+enum PropertyStatus {
+  SETUP
+  ACTIVE
+  SUSPENDED
+  CLOSED
 }
 
 model Property {
-  id              String       @id // LE_BOUTIQUE, LE_GARDEN, LE_LODGE, LE_JARDIN, LE_HARMONY
+  id              String         @id // LE_BOUTIQUE, LE_GARDEN, LE_LODGE, LE_JARDIN, LE_HARMONY
   name            String
   kind            PropertyKind
-  timezone        String       @default("Asia/Ho_Chi_Minh")
-  businessDate    DateTime     @map("business_date") @db.Date
-  serviceChargeBp Int          @default(500) @map("service_charge_bp")
-  defaultVatBp    Int          @default(800) @map("default_vat_bp")
+  timezone        String         @default("Asia/Ho_Chi_Minh")
+  businessDate    DateTime       @map("business_date") @db.Date
+  serviceChargeBp Int            @default(500) @map("service_charge_bp")
+  defaultVatBp    Int            @default(800) @map("default_vat_bp")
   address         String?
-  createdAt       DateTime     @default(now()) @map("created_at")
+  /// Tên ngắn trên chip, chọn cơ sở (Boutique, Garden…); trống = tự rút từ mã
+  shortName       String?        @map("short_name")
+  status          PropertyStatus @default(ACTIVE)
+  openedOn        DateTime?      @map("opened_on") @db.Date
+  closedOn        DateTime?      @map("closed_on") @db.Date
+  createdAt       DateTime       @default(now()) @map("created_at")
 
   roomTypes        RoomType[]
   rooms            Room[]

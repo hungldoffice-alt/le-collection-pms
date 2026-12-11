@@ -1,3 +1,4 @@
+import { hasRooms } from '@lc/shared';
 import type { BookingCatalog, Property, RatePlan } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { PropertyChips } from '@/components/pms/property';
@@ -7,7 +8,7 @@ import { NewReservationForm } from './form';
 
 /** Tạo đặt phòng hoặc nhận khách vãng lai. Mở từ lịch phòng thì điền sẵn phòng và ngày. */
 export default async function NewReservation({ searchParams: sp }: { searchParams: { property?: string; room?: string; checkIn?: string; checkOut?: string; walkIn?: string } }) {
-  const properties = (await api<Property[]>('/properties').catch(() => [] as Property[])).filter((p) => p.kind !== 'SPA');
+  const properties = (await api<Property[]>('/properties').catch(() => [] as Property[])).filter((p) => hasRooms(p.kind));
   const prop = properties.find((p) => p.id === sp.property) ?? properties[0];
   if (!prop) return <EmptyState title="Chưa có cơ sở nào bạn được giao" />;
   const bd = prop.businessDate.slice(0, 10);
