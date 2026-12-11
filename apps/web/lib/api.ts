@@ -352,7 +352,7 @@ export interface ReservationOverview {
   ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan } | null; noPost: boolean;
   property: { id: string; name: string; businessDate: string };
   checkIn: string; checkOut: string; nights: number; adults: number; children: number; createdAt: string; createdBy: string | null;
-  guest: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; hasIdDocument: boolean };
+  guest: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; hasIdDocument: boolean; vip: string | null; tags: string[]; preferences: string | null; blacklisted: boolean; blacklistReason: string | null };
   rooms: { id: string; roomId: string; number: string; hkStatus: string; type: { code: string; name: string }; ratePerNight: string; extraBeds: number; extraBedRate: string; nights: { date: string; room: string }[] }[];
   roomTotal: string; balance: string; deposit: string; checkedOutAt: string | null;
   folios: { id: string; label: string; status: 'OPEN' | 'CLOSED'; balance: string }[];
@@ -382,6 +382,18 @@ export interface FolioDetail {
   totals: { gross: string; paid: string; balance: string };
 }
 
+export interface GuestRow { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; vip: string | null; tags: string[]; blacklisted: boolean; stays: number; nights: number; revenue: string; lastStay: string | null; nextStay: string | null }
+export interface GuestDuplicate { id: string; fullName: string; phone: string | null; email: string | null; reasons: ('PHONE' | 'EMAIL' | 'ID' | 'NAME_DOB' | 'NAME')[]; reservations: string[] }
+export interface GuestDetail {
+  id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; idType: string | null; idNumber: string | null; dateOfBirth: string | null; gender: 'MALE' | 'FEMALE' | 'OTHER' | null; address: string | null;
+  consentAt: string | null; anonymizedAt: string | null; createdAt: string; vip: string | null; tags: string[]; preferences: string | null; notes: string | null; blacklisted: boolean; blacklistReason: string | null; mergedAt: string | null;
+  stats: { stays: number; nights: number; revenue: string; lastStay: string | null; nextStay: string | null };
+  reservations: { id: string; code: string; propertyId: string; status: string; checkIn: string; checkOut: string; adults: number; children: number; channel: string; rooms: string[] }[];
+  mergedFrom: { id: string; fullName: string; mergedAt: string }[];
+  mergedInto: { id: string; fullName: string } | null;
+  duplicates: GuestDuplicate[];
+}
+export interface DuplicateCluster { reasons: GuestDuplicate['reasons']; guests: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; createdAt: string; stays: number; lastStay: string | null }[] }
 export interface ShiftTotals { byMethod: Record<string, { amount: string; count: number }>; cashIn: string; total: string; expectedCash: string }
 export interface CashierShift { id: string; propertyId: string; outletId: string | null; username: string; fullName: string | null; businessDate: string; openedAt: string; openingFloat: string; closedAt: string | null; countedCash: string | null; expectedCash: string; variance: string | null; note: string | null; totals: ShiftTotals }
 

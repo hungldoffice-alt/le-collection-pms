@@ -153,7 +153,7 @@ export class PrivacyService {
 
     const alias = `Khách ẩn danh ${g.id.slice(0, 8).toUpperCase()}`;
     const now = new Date();
-    await tx.guest.update({ where: { id: guestId }, data: { fullName: alias, phone: null, email: null, idType: null, idNumber: null, dateOfBirth: null, gender: null, address: null, consentAt: null, anonymizedAt: now } });
+    await tx.guest.update({ where: { id: guestId }, data: { fullName: alias, phone: null, email: null, idType: null, idNumber: null, dateOfBirth: null, gender: null, address: null, consentAt: null, preferences: null, notes: null, tags: [], blacklistReason: null, anonymizedAt: now } });
     // Giữ quốc tịch, phòng, ngày ở để thống kê; gỡ mọi thông tin nhận diện người đi cùng
     const occ = await tx.stayOccupant.updateMany({ where: { reservationId: { in: resIds } }, data: { fullName: 'Ẩn danh', gender: null, dateOfBirth: null, idType: null, idNumber: null, address: null, visaType: null, entryDate: null, entryPort: null, anonymizedAt: now } });
     const spa = await tx.spaAppointment.updateMany({ where: { reservationId: { in: resIds } }, data: { guestName: alias, guestPhone: null } });

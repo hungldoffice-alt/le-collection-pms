@@ -43,8 +43,13 @@ export class ReservationsService {
 
     {
       await this.inventory.lockRooms(tx, dto.rooms.map((r) => r.roomId));
-      const guest = opts.guestId
-        ? await tx.guest.findUniqueOrThrow({ where: { id: opts.guestId } })
+      const existingId = opts.guestId ?? dto.guestId;
+      let found = existingId ? await tx.guest.findUnique({ where: { id: existingId } }) : null;
+      if (existingId && !found) throw new NotFoundException('Không có hồ sơ khách');
+      if (found?.mergedIntoId) found = await tx.guest.findUniqueOrThrow({ where: { id: found.mergedIntoId } });
+      if (found?.anonymizedAt) throw new ConflictException('Hồ sơ khách đã được ẩn danh, tạo hồ sơ mới');
+      const guest = found
+        ? found
         : await tx.guest.create({ data: { fullName: dto.guest.fullName, phone: dto.guest.phone, email: dto.guest.email, nationality: dto.guest.nationality } });
       const code = `${SHORT[prop.id] ?? 'LC'}-${randomBytes(4).toString('hex').toUpperCase()}`;
       const res = await tx.reservation.create({
