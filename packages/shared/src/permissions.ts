@@ -1,0 +1,227 @@
+/**
+ * Phân hệ và quyền chi tiết (tham khảo quy định phân quyền Smile FO / BO / POS và nhóm chức năng của Opera, ezCloud).
+ *
+ * Hai lớp quyền:
+ * - Vai trò hệ thống (RoleCode): mở màn hình và API của một mảng nghiệp vụ tại một cơ sở.
+ * - Quyền chi tiết (PermCode): thao tác nhạy cảm trong mảng đó (huỷ đặt phòng, đổi giá, xoá dòng folio, mở lại kỳ kế toán…).
+ *
+ * Tài khoản nhận quyền qua chức danh (Position) theo cơ sở; kiêm nhiệm thì cộng quyền của mọi chức danh.
+ * Tài khoản cũ chỉ có vai trò (không chức danh) giữ nguyên quyền: mỗi vai trò có sẵn bộ quyền mặc định = đúng những gì vai trò đó làm được trước đây.
+ */
+
+export type RoleCode = 'ADMIN' | 'MANAGER' | 'FRONT_OFFICE' | 'ACCOUNTANT' | 'HOUSEKEEPING' | 'SPA' | 'FNB' | 'SALES' | 'STOREKEEPER' | 'HR' | 'VIEWER';
+
+export const ROLE_LABELS: Record<RoleCode, string> = {
+  ADMIN: 'Quản trị hệ thống',
+  MANAGER: 'Quản lý cơ sở',
+  FRONT_OFFICE: 'Lễ tân',
+  ACCOUNTANT: 'Kế toán',
+  HOUSEKEEPING: 'Buồng phòng',
+  SPA: 'Spa',
+  FNB: 'Nhà hàng, bar',
+  SALES: 'Kinh doanh',
+  STOREKEEPER: 'Kho',
+  HR: 'Nhân sự',
+  VIEWER: 'Chỉ xem',
+};
+
+export type ModuleKey = 'FO' | 'CH' | 'HK' | 'SM' | 'POS' | 'BO' | 'HR' | 'SYS';
+
+/** Phân hệ: thứ tự hiển thị trên menu và trên ma trận quyền */
+export const MODULES: { key: ModuleKey; label: string; smile: string; description: string }[] = [
+  { key: 'FO', label: 'Lễ tân', smile: 'Smile FO: Reservation, FrontDesk, Groups, GuestHistory, Night Audit', description: 'Đặt phòng, nhận trả phòng, đoàn, hồ sơ khách, kiểm toán đêm, khai báo lưu trú' },
+  { key: 'CH', label: 'Thu ngân', smile: 'Smile FO: Cashier', description: 'Folio, ghi phí, thu tiền, chuyển, huỷ dòng, hoá đơn điện tử' },
+  { key: 'HK', label: 'Buồng phòng', smile: 'Smile FO: Housekeeper', description: 'Trạng thái phòng, phân công, phòng hỏng, đồ thất lạc' },
+  { key: 'SM', label: 'Kinh doanh', smile: 'Smile FO: TravelAgency, Sales Marketing, Allotment', description: 'Đại lý, hợp đồng, giá, gói, sự kiện MICE, hoa hồng' },
+  { key: 'POS', label: 'Nhà hàng, spa', smile: 'Smile POS: POST, Cashier, Item, Setup', description: 'Gọi món, giảm giá, huỷ món, tách gộp, thanh toán, ca thu ngân, lịch spa' },
+  { key: 'BO', label: 'Kế toán, kho', smile: 'Smile BO: GL, AR, AP, Inventory, Purchasing, FixedAsset, VAT', description: 'Sổ cái, công nợ, thuế, kho, mua hàng, tài sản' },
+  { key: 'HR', label: 'Nhân sự, lương', smile: 'Smile HR', description: 'Hồ sơ, hợp đồng, ca, chấm công, nghỉ phép, quỹ SC, bảng lương' },
+  { key: 'SYS', label: 'Hệ thống', smile: 'Smile MoreOptions: Security, HotelConfig', description: 'Tài khoản, chức danh, cấu hình, dữ liệu cá nhân' },
+];
+
+type R = RoleCode;
+const FO: R = 'FRONT_OFFICE', MG: R = 'MANAGER', AC: R = 'ACCOUNTANT', HK: R = 'HOUSEKEEPING', SPA: R = 'SPA', FNB: R = 'FNB', SA: R = 'SALES', ST: R = 'STOREKEEPER', HRr: R = 'HR';
+const CASHIER: R[] = [FO, AC, MG, SPA, FNB];
+
+export interface PermDef {
+  code: string;
+  module: ModuleKey;
+  label: string;
+  /** Quyền tương ứng trong Smile, để đối chiếu */
+  smile: string;
+  /** Vai trò có sẵn quyền này (khi tài khoản được gán vai trò trực tiếp). Rỗng = chỉ quản trị hoặc chức danh được cấp. */
+  roles: R[];
+  /** Thao tác nhạy cảm: hiện nổi bật trên ma trận */
+  sensitive?: boolean;
+}
+
+export const PERMISSIONS: PermDef[] = [
+  // Lễ tân
+  { code: 'FO.RES.NEW', module: 'FO', label: 'Tạo đặt phòng, đặt chờ, sao chép, đặt theo hợp đồng / đoàn', smile: 'RNewReservation, RCopyReservation, GNewReservation', roles: [FO, MG, SA] },
+  { code: 'FO.RES.EDIT', module: 'FO', label: 'Sửa đặt phòng: đổi phòng, đổi ngày, giường phụ, ở ghép, dịch vụ kèm', smile: 'RChangeReservation, GChangeReservation, FD_Share', roles: [FO, MG, HK, SA] },
+  { code: 'FO.RES.RATE', module: 'FO', label: 'Đổi giá phòng thủ công', smile: 'RChangeRate, RateOveride', roles: [FO, MG], sensitive: true },
+  { code: 'FO.RES.CANCEL', module: 'FO', label: 'Huỷ đặt phòng, đánh không đến (no-show)', smile: 'RCancelReservation, GCancelReservation', roles: [FO, MG], sensitive: true },
+  { code: 'FO.RES.REINSTATE', module: 'FO', label: 'Khôi phục đặt phòng đã huỷ', smile: 'RCancelReservation', roles: [FO, MG] },
+  { code: 'FO.CHECKIN', module: 'FO', label: 'Nhận phòng (cả đoàn)', smile: 'FDCheckIn, FDGroupCheckIn', roles: [FO, MG] },
+  { code: 'FO.CHECKOUT', module: 'FO', label: 'Trả phòng (cả đoàn)', smile: 'CHCheckOut, CHGroupCheckOut, CHExpressCheckOut', roles: [FO, MG] },
+  { code: 'FO.CHECKOUT.UNDO', module: 'FO', label: 'Huỷ trả phòng (mở lại phòng đã trả)', smile: 'CHCancelCheckOut', roles: [MG], sensitive: true },
+  { code: 'FO.GUEST.EDIT', module: 'FO', label: 'Sửa hồ sơ khách, VIP, danh sách đen', smile: 'GHChange', roles: [FO, MG, SA] },
+  { code: 'FO.GUEST.MERGE', module: 'FO', label: 'Gộp hồ sơ khách trùng', smile: 'GHMerge, GHDuplicate', roles: [FO, MG], sensitive: true },
+  { code: 'FO.NA', module: 'FO', label: 'Chạy kiểm toán đêm (Night Audit)', smile: 'MONightAudit, NANightAudit', roles: [FO, AC, MG], sensitive: true },
+  { code: 'FO.RESIDENCE', module: 'FO', label: 'Khai báo lưu trú với công an', smile: 'FDSecurityRpts', roles: [FO, MG] },
+  // Thu ngân
+  { code: 'CH.POST', module: 'CH', label: 'Ghi phí vào folio, mở folio mới', smile: 'CHPostTransaction, CHFastPosting', roles: CASHIER },
+  { code: 'CH.PAYMENT', module: 'CH', label: 'Thu tiền, đặt cọc, VietQR, khớp giao dịch ngân hàng', smile: 'CHPayment, CHAdvRmChg', roles: CASHIER },
+  { code: 'CH.VOID', module: 'CH', label: 'Huỷ dòng phí / dòng thanh toán trong ngày', smile: 'CHEditTransactions, CHCancelBill', roles: [FO, AC, MG], sensitive: true },
+  { code: 'CH.REBATE', module: 'CH', label: 'Điều chỉnh giảm (rebate) sau kiểm toán đêm', smile: 'CHEditBill', roles: [AC, MG], sensitive: true },
+  { code: 'CH.TRANSFER', module: 'CH', label: 'Chuyển dòng sang folio khác', smile: 'CHMoveTrn, CHMoveTrnCO', roles: [FO, AC, MG] },
+  { code: 'CH.CLOSE', module: 'CH', label: 'Đóng folio', smile: 'CHCheckOut', roles: CASHIER },
+  { code: 'CH.EINVOICE', module: 'CH', label: 'Xuất, gửi hoá đơn điện tử', smile: 'CHInvoice', roles: CASHIER },
+  { code: 'CH.EINVOICE.ADJUST', module: 'CH', label: 'Thay thế, điều chỉnh hoá đơn điện tử', smile: 'CHEditBill', roles: CASHIER, sensitive: true },
+  // Buồng phòng
+  { code: 'HK.STATUS', module: 'HK', label: 'Cập nhật trạng thái phòng (sạch, bẩn, kiểm)', smile: 'HKRoomStatus', roles: [HK, MG, FO] },
+  { code: 'HK.ASSIGN', module: 'HK', label: 'Phân công dọn phòng', smile: 'HKHousekeepingMessage', roles: [MG, FO] },
+  { code: 'HK.OOO', module: 'HK', label: 'Khoá phòng hỏng (OOO / OOS) và trả lại', smile: 'HKOutOfOrder, HKOOS', roles: [MG, FO], sensitive: true },
+  { code: 'HK.LOSTFOUND', module: 'HK', label: 'Ghi nhận, trả đồ thất lạc', smile: 'HKItemLostAndFound', roles: [FO, HK, MG] },
+  // Kinh doanh
+  { code: 'SM.AGENT', module: 'SM', label: 'Tạo, sửa đại lý / công ty', smile: 'TANew, TAChange', roles: [SA, MG] },
+  { code: 'SM.CONTRACT', module: 'SM', label: 'Hợp đồng, allotment', smile: 'AllotmentContrac', roles: [SA, MG] },
+  { code: 'SM.RATE', module: 'SM', label: 'Mã giá, bảng giá, gói, dịch vụ đặc biệt', smile: 'RRateLevel, MOPackageConfig, SB_ConfigService', roles: [MG, SA, FO] },
+  { code: 'SM.EVENT', module: 'SM', label: 'Sự kiện MICE, BEO, giữ phòng đoàn', smile: 'GNewGroupMaster, GGroupRoomBlocking', roles: [SA, MG] },
+  { code: 'SM.COMMISSION', module: 'SM', label: 'Tính, chi, huỷ hoa hồng đại lý', smile: 'TAAddCommission', roles: [AC, MG], sensitive: true },
+  // Nhà hàng, spa
+  { code: 'POS.ORDER', module: 'POS', label: 'Mở bàn, gọi món, gửi bếp', smile: 'PT_NewCheck', roles: [FNB, MG, FO] },
+  { code: 'POS.DISCOUNT', module: 'POS', label: 'Giảm giá hoá đơn', smile: 'PT_Discount, PT_DiscountPrintedBill', roles: [FNB, MG, FO], sensitive: true },
+  { code: 'POS.VOID', module: 'POS', label: 'Huỷ món, huỷ hoá đơn', smile: 'PT_CanVoid', roles: [FNB, MG, FO], sensitive: true },
+  { code: 'POS.SPLIT', module: 'POS', label: 'Tách, gộp, chuyển bàn', smile: 'PT_SplitMerge', roles: [FNB, MG, FO] },
+  { code: 'POS.PAY', module: 'POS', label: 'Thanh toán, chuyển vào phòng', smile: 'PT_Payment', roles: [FNB, MG, FO] },
+  { code: 'POS.SHIFT', module: 'POS', label: 'Mở, đóng ca thu ngân', smile: 'CS_CashReport', roles: CASHIER },
+  { code: 'POS.MENU', module: 'POS', label: 'Điểm bán, thực đơn, giá món', smile: 'IT_NewItem, IT_EditItem, ST_Item', roles: [MG] },
+  { code: 'SPA.BOOK', module: 'POS', label: 'Đặt lịch, cập nhật, hoàn tất liệu trình spa', smile: 'ServiceBooking', roles: [SPA, MG, FO] },
+  { code: 'SPA.CONFIG', module: 'POS', label: 'Dịch vụ, kỹ thuật viên, phòng trị liệu spa', smile: 'SB_ConfigService', roles: [MG] },
+  // Kế toán, kho
+  { code: 'GL.JV', module: 'BO', label: 'Lập chứng từ tay, bút toán mẫu', smile: 'GL_JVEdit, GL_JVPosting', roles: [AC, MG] },
+  { code: 'GL.REVERSE', module: 'BO', label: 'Đảo chứng từ', smile: 'GL_JVEdit', roles: [AC, MG], sensitive: true },
+  { code: 'GL.COA', module: 'BO', label: 'Thêm tài khoản kế toán', smile: 'GL_ChartOfAccount', roles: [AC, MG] },
+  { code: 'GL.PERIOD', module: 'BO', label: 'Khoá sổ kỳ kế toán', smile: 'Period', roles: [AC, MG] },
+  { code: 'GL.PERIOD.REOPEN', module: 'BO', label: 'Mở lại kỳ đã khoá', smile: 'GL_PeriodBack', roles: [], sensitive: true },
+  { code: 'AR.ACCOUNT', module: 'BO', label: 'Tài khoản công nợ phải thu', smile: 'AR_NewAccount, AR_ChangeAccount', roles: [AC, MG, SA] },
+  { code: 'AR.PAYMENT', module: 'BO', label: 'Thu công nợ, đối trừ, bỏ đối trừ', smile: 'AR_PostPayment, ARBatchPaymentApply', roles: [AC, MG] },
+  { code: 'AR.TRANSFER', module: 'BO', label: 'Chuyển folio sang công nợ (city ledger)', smile: 'ARCityLedgerTransfer', roles: [FO, MG, AC] },
+  { code: 'AP.VENDOR', module: 'BO', label: 'Nhà cung cấp', smile: 'AP_NewAccount, AP_ChangeAccount', roles: [AC, MG] },
+  { code: 'AP.INVOICE', module: 'BO', label: 'Hoá đơn đầu vào', smile: 'AP_PostInvoice', roles: [AC, MG] },
+  { code: 'AP.PAYMENT', module: 'BO', label: 'Thanh toán nhà cung cấp, đối trừ', smile: 'AP_PostPayment', roles: [AC, MG] },
+  { code: 'TAX.VAT', module: 'BO', label: 'Nộp tờ khai thuế GTGT', smile: 'VATForm', roles: [AC, MG] },
+  { code: 'IV.ITEM', module: 'BO', label: 'Mặt hàng, kho', smile: 'IV_NewItem, IV_EditItem, IV_Location', roles: [ST, AC, MG] },
+  { code: 'IV.DOC', module: 'BO', label: 'Nhập, xuất, chuyển kho, kiểm kê', smile: 'IV_Receiving, IV_StockTransaction, IV_PhisicalInventory', roles: [ST, AC, MG] },
+  { code: 'PC.REQUEST', module: 'BO', label: 'Lập yêu cầu mua hàng', smile: 'PC_AddManualPRItem', roles: [FNB, HK, SPA, FO, SA, ST, AC, MG] },
+  { code: 'PC.APPROVE', module: 'BO', label: 'Duyệt yêu cầu mua hàng', smile: 'PC_ApprovePR', roles: [MG], sensitive: true },
+  { code: 'PC.ORDER', module: 'BO', label: 'Lập, huỷ đơn mua hàng', smile: 'PC_AddPOManual', roles: [AC, MG] },
+  { code: 'PC.RECEIVE', module: 'BO', label: 'Nhận hàng theo đơn mua', smile: 'IV_Receiving, IV_FinishPO', roles: [ST, AC, MG] },
+  { code: 'FA.ASSET', module: 'BO', label: 'Ghi tăng, sửa, thanh lý tài sản', smile: 'FA_RegisterAsset, FA_ModifyAsset, FA_WriteOff', roles: [AC, MG] },
+  { code: 'FA.DEPRECIATION', module: 'BO', label: 'Chạy, huỷ khấu hao và phân bổ', smile: 'FA_PostDepreciation', roles: [AC, MG] },
+  // Nhân sự, lương
+  { code: 'HR.EMPLOYEE', module: 'HR', label: 'Hồ sơ nhân viên', smile: 'HR Employee', roles: [MG, HRr] },
+  { code: 'HR.CONTRACT', module: 'HR', label: 'Hợp đồng lao động', smile: 'HR Contract', roles: [MG, HRr], sensitive: true },
+  { code: 'HR.ROSTER', module: 'HR', label: 'Ca làm việc, xếp lịch', smile: 'HR Roster', roles: [MG, HRr] },
+  { code: 'HR.ATTENDANCE', module: 'HR', label: 'Sửa chấm công', smile: 'HR Attendance', roles: [MG, HRr] },
+  { code: 'HR.LEAVE.APPROVE', module: 'HR', label: 'Duyệt nghỉ phép', smile: 'HR Leave', roles: [MG, HRr] },
+  { code: 'HR.TIMESHEET', module: 'HR', label: 'Khoá bảng công tháng', smile: 'HR Timesheet', roles: [MG, HRr] },
+  { code: 'HR.TIMESHEET.UNLOCK', module: 'HR', label: 'Mở khoá bảng công', smile: 'HR Timesheet', roles: [MG], sensitive: true },
+  { code: 'HR.SC', module: 'HR', label: 'Tính quỹ phí phục vụ (SC)', smile: 'Payroll', roles: [MG] },
+  { code: 'HR.SC.APPROVE', module: 'HR', label: 'Duyệt chia quỹ SC (ghi sổ)', smile: 'Payroll', roles: [MG], sensitive: true },
+  { code: 'PAY.COMPUTE', module: 'HR', label: 'Lập bảng lương, nhập thưởng', smile: 'Payroll', roles: [MG, AC, HRr] },
+  { code: 'PAY.APPROVE', module: 'HR', label: 'Duyệt, chi, huỷ bảng lương', smile: 'Payroll', roles: [MG, AC], sensitive: true },
+  { code: 'PAY.SETTINGS', module: 'HR', label: 'Tham số lương, thuế, bảo hiểm', smile: 'Payroll', roles: [AC, MG] },
+  // Hệ thống
+  { code: 'SYS.USER', module: 'SYS', label: 'Tài khoản, chức danh, khoá / mở tài khoản', smile: 'MOSecurity, CG_Security', roles: [], sensitive: true },
+  { code: 'SYS.CONFIG', module: 'SYS', label: 'Cấu hình: công ty, ký hiệu hoá đơn, tỷ giá, nguồn khách, mẫu tin nhắn', smile: 'MOHotelConfig', roles: [MG, AC, SA] },
+  { code: 'SYS.PRIVACY', module: 'SYS', label: 'Ẩn danh dữ liệu khách (luật bảo vệ dữ liệu cá nhân)', smile: '-', roles: [MG], sensitive: true },
+];
+
+export type PermCode = string;
+export const PERM_CODES = new Set(PERMISSIONS.map((p) => p.code));
+
+/** Quyền mặc định của một vai trò */
+export function roleDefaultPerms(role: RoleCode): string[] {
+  if (role === 'ADMIN') return PERMISSIONS.map((p) => p.code);
+  return PERMISSIONS.filter((p) => p.roles.includes(role)).map((p) => p.code);
+}
+
+export interface PositionTemplate {
+  code: string;
+  name: string;
+  department: string; // nhóm bộ phận như danh sách vị trí của Smile
+  roles: RoleCode[];
+  /** Quyền chi tiết; '*:<MODULE>' = mọi quyền của phân hệ; '-CODE' = bỏ quyền đó */
+  perms: string[];
+}
+
+/** Mở rộng danh sách quyền của chức danh mẫu */
+export function expandPerms(spec: string[]): string[] {
+  const out = new Set<string>();
+  for (const s of spec) {
+    if (s.startsWith('*:')) PERMISSIONS.filter((p) => p.module === s.slice(2)).forEach((p) => out.add(p.code));
+    else if (s.startsWith('@')) roleDefaultPerms(s.slice(1) as RoleCode).forEach((c) => out.add(c));
+    else if (!s.startsWith('-')) out.add(s);
+  }
+  for (const s of spec) if (s.startsWith('-')) out.delete(s.slice(1));
+  return [...out].filter((c) => PERM_CODES.has(c));
+}
+
+/**
+ * Chức danh mẫu theo danh sách vị trí và bảng phân quyền Smile, rút gọn cho chuỗi 5 cơ sở.
+ * '@ROLE' = toàn bộ quyền mặc định của vai trò đó.
+ */
+export const POSITION_TEMPLATES: PositionTemplate[] = [
+  // Ban giám đốc
+  { code: 'GM', name: 'Giám đốc điều hành', department: 'Ban giám đốc', roles: ['MANAGER'], perms: ['@MANAGER', 'GL.PERIOD.REOPEN'] },
+  { code: 'DGM-OP', name: 'Phó giám đốc điều hành', department: 'Ban giám đốc', roles: ['MANAGER'], perms: ['@MANAGER', '-PAY.APPROVE', '-HR.SC.APPROVE'] },
+  { code: 'DGM-RDD', name: 'Phó giám đốc lưu trú', department: 'Ban giám đốc', roles: ['MANAGER'], perms: ['*:FO', '*:CH', '*:HK', 'SM.RATE', 'PC.REQUEST', 'PC.APPROVE', '-CH.REBATE'] },
+  { code: 'DGM-FB', name: 'Phó giám đốc ẩm thực', department: 'Ban giám đốc', roles: ['MANAGER'], perms: ['*:POS', 'CH.POST', 'CH.PAYMENT', 'PC.REQUEST', 'PC.APPROVE', 'SM.EVENT'] },
+  { code: 'DGM-HR', name: 'Phó giám đốc nhân sự', department: 'Ban giám đốc', roles: ['MANAGER', 'HR'], perms: ['*:HR', '-PAY.SETTINGS'] },
+  { code: 'BOD-VIEW', name: 'Hội đồng quản trị (chỉ xem)', department: 'Ban giám đốc', roles: ['VIEWER'], perms: [] },
+  // Kinh doanh
+  { code: 'DOS', name: 'Giám đốc kinh doanh', department: 'Kinh doanh', roles: ['SALES'], perms: ['*:SM', '-SM.COMMISSION', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.RATE', 'FO.RES.CANCEL', 'FO.GUEST.EDIT', 'AR.ACCOUNT', 'SYS.CONFIG'] },
+  { code: 'SALES-EXEC', name: 'Nhân viên kinh doanh', department: 'Kinh doanh', roles: ['SALES'], perms: ['SM.AGENT', 'SM.CONTRACT', 'SM.EVENT', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.GUEST.EDIT'] },
+  { code: 'SALES-ONLINE', name: 'Kinh doanh online (OTA, giá)', department: 'Kinh doanh', roles: ['SALES'], perms: ['SM.RATE', 'SM.CONTRACT', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.CANCEL'] },
+  { code: 'RSVN', name: 'Nhân viên đặt phòng', department: 'Kinh doanh', roles: ['SALES', 'FRONT_OFFICE'], perms: ['FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.CANCEL', 'FO.RES.REINSTATE', 'FO.GUEST.EDIT', 'CH.PAYMENT'] },
+  // Lễ tân
+  { code: 'FOM', name: 'Trưởng bộ phận lễ tân', department: 'Lễ tân', roles: ['FRONT_OFFICE', 'MANAGER'], perms: ['*:FO', '*:CH', 'HK.STATUS', 'HK.ASSIGN', 'HK.OOO', 'HK.LOSTFOUND', 'SM.RATE', 'AR.TRANSFER', 'PC.REQUEST', '-CH.REBATE'] },
+  { code: 'FO-SUP', name: 'Giám sát lễ tân', department: 'Lễ tân', roles: ['FRONT_OFFICE'], perms: ['*:FO', '*:CH', '-FO.CHECKOUT.UNDO', '-CH.REBATE', '-CH.EINVOICE.ADJUST', 'HK.STATUS', 'HK.LOSTFOUND', 'AR.TRANSFER'] },
+  { code: 'GSA', name: 'Nhân viên lễ tân', department: 'Lễ tân', roles: ['FRONT_OFFICE'], perms: ['FO.RES.NEW', 'FO.RES.EDIT', 'FO.CHECKIN', 'FO.CHECKOUT', 'FO.GUEST.EDIT', 'FO.RESIDENCE', 'CH.POST', 'CH.PAYMENT', 'CH.CLOSE', 'CH.EINVOICE', 'HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST'] },
+  { code: 'NIGHT-AUDIT', name: 'Kiểm toán đêm', department: 'Lễ tân', roles: ['FRONT_OFFICE'], perms: ['FO.NA', 'FO.CHECKIN', 'FO.CHECKOUT', 'FO.RES.EDIT', 'CH.POST', 'CH.PAYMENT', 'CH.CLOSE', 'CH.EINVOICE', 'CH.VOID'] },
+  { code: 'CONCIERGE', name: 'Hành lý, concierge', department: 'Lễ tân', roles: ['FRONT_OFFICE'], perms: ['HK.LOSTFOUND', 'FO.RES.EDIT'] },
+  // Buồng phòng, kỹ thuật
+  { code: 'EHK', name: 'Trưởng bộ phận buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING', 'MANAGER'], perms: ['*:HK', 'FO.RES.EDIT', 'PC.REQUEST'] },
+  { code: 'HK-SUP', name: 'Giám sát buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST'] },
+  { code: 'RA', name: 'Nhân viên buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND'] },
+  { code: 'ENG', name: 'Kỹ thuật', department: 'Kỹ thuật', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'PC.REQUEST'] },
+  // Nhà hàng, spa
+  { code: 'FBM', name: 'Trưởng bộ phận nhà hàng', department: 'Ẩm thực', roles: ['FNB', 'MANAGER'], perms: ['*:POS', '-SPA.BOOK', '-SPA.CONFIG', 'CH.POST', 'CH.PAYMENT', 'PC.REQUEST', 'SM.EVENT'] },
+  { code: 'FB-SUP', name: 'Giám sát nhà hàng, bar', department: 'Ẩm thực', roles: ['FNB'], perms: ['POS.ORDER', 'POS.DISCOUNT', 'POS.VOID', 'POS.SPLIT', 'POS.PAY', 'POS.SHIFT', 'PC.REQUEST'] },
+  { code: 'FB-CASHIER', name: 'Thu ngân nhà hàng', department: 'Ẩm thực', roles: ['FNB'], perms: ['POS.ORDER', 'POS.SPLIT', 'POS.PAY', 'POS.SHIFT', 'CH.POST', 'CH.PAYMENT', 'CH.EINVOICE'] },
+  { code: 'WAITER', name: 'Phục vụ', department: 'Ẩm thực', roles: ['FNB'], perms: ['POS.ORDER'] },
+  { code: 'CHEF', name: 'Bếp trưởng', department: 'Ẩm thực', roles: ['FNB'], perms: ['POS.ORDER', 'PC.REQUEST'] },
+  { code: 'SPA-MGR', name: 'Quản lý spa', department: 'Spa', roles: ['SPA', 'MANAGER'], perms: ['SPA.BOOK', 'SPA.CONFIG', 'POS.SHIFT', 'CH.POST', 'CH.PAYMENT', 'CH.CLOSE', 'CH.EINVOICE', 'PC.REQUEST'] },
+  { code: 'SPA-RECEP', name: 'Lễ tân spa', department: 'Spa', roles: ['SPA'], perms: ['SPA.BOOK', 'POS.SHIFT', 'CH.POST', 'CH.PAYMENT', 'CH.CLOSE', 'CH.EINVOICE'] },
+  { code: 'THERAPIST', name: 'Kỹ thuật viên spa', department: 'Spa', roles: ['SPA'], perms: ['SPA.BOOK'] },
+  // Kế toán
+  { code: 'FC', name: 'Kế toán trưởng', department: 'Kế toán', roles: ['ACCOUNTANT', 'MANAGER'], perms: ['*:BO', '*:CH', 'FO.NA', 'SM.COMMISSION', 'PAY.APPROVE', 'PAY.SETTINGS', 'PAY.COMPUTE', 'HR.SC', 'HR.SC.APPROVE', 'SYS.CONFIG'] },
+  { code: 'GA', name: 'Kế toán tổng hợp', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['GL.JV', 'GL.REVERSE', 'GL.COA', 'GL.PERIOD', 'TAX.VAT', 'AP.INVOICE', 'AP.PAYMENT', 'AR.PAYMENT', 'FA.DEPRECIATION'] },
+  { code: 'AR', name: 'Kế toán công nợ phải thu', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['AR.ACCOUNT', 'AR.PAYMENT', 'AR.TRANSFER', 'CH.PAYMENT', 'CH.EINVOICE', 'SM.COMMISSION'] },
+  { code: 'AP', name: 'Kế toán công nợ phải trả', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['AP.VENDOR', 'AP.INVOICE', 'AP.PAYMENT'] },
+  { code: 'IA', name: 'Kế toán doanh thu (kiểm soát thu)', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['FO.NA', 'CH.VOID', 'CH.REBATE', 'CH.TRANSFER', 'CH.EINVOICE', 'CH.EINVOICE.ADJUST'] },
+  { code: 'GC', name: 'Thủ quỹ', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['CH.PAYMENT', 'POS.SHIFT', 'AR.PAYMENT', 'AP.PAYMENT'] },
+  { code: 'COST', name: 'Kế toán giá thành, kho', department: 'Kế toán', roles: ['ACCOUNTANT', 'STOREKEEPER'], perms: ['IV.ITEM', 'IV.DOC', 'PC.RECEIVE'] },
+  { code: 'FA', name: 'Kế toán tài sản, công cụ', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['FA.ASSET', 'FA.DEPRECIATION', 'GL.JV'] },
+  { code: 'PAYROLL', name: 'Kế toán lương', department: 'Kế toán', roles: ['ACCOUNTANT', 'HR'], perms: ['PAY.COMPUTE', 'HR.TIMESHEET', 'HR.SC'] },
+  { code: 'PUR', name: 'Nhân viên mua hàng', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['PC.ORDER', 'PC.REQUEST', 'AP.VENDOR'] },
+  { code: 'STORE', name: 'Thủ kho', department: 'Kế toán', roles: ['STOREKEEPER'], perms: ['IV.DOC', 'PC.RECEIVE', 'PC.REQUEST'] },
+  // Nhân sự
+  { code: 'HRM', name: 'Trưởng bộ phận nhân sự', department: 'Nhân sự', roles: ['HR'], perms: ['*:HR', '-PAY.APPROVE', '-PAY.SETTINGS', '-HR.SC.APPROVE', '-HR.TIMESHEET.UNLOCK'] },
+  { code: 'HR-OFFICER', name: 'Chuyên viên nhân sự', department: 'Nhân sự', roles: ['HR'], perms: ['HR.EMPLOYEE', 'HR.ROSTER', 'HR.ATTENDANCE'] },
+  // CNTT
+  { code: 'ITM', name: 'Trưởng bộ phận CNTT', department: 'CNTT', roles: ['VIEWER'], perms: ['SYS.USER', 'SYS.CONFIG'] },
+];
+

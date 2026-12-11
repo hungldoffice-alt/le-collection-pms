@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { PurchaseOrderStatus, PurchaseRequestStatus, Role, StockDocType } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser } from '../auth/decorators';
+import { Allow, CurrentUser, Perm } from '../auth/decorators';
 import { CancelDocDto, DecideDto, PurchaseOrderDto, PurchaseRequestDto, ReceiveDto, StockDocDto, StockItemDto, UpdateStockItemDto, WarehouseDto } from './dto';
 import { InventoryService, STOCK_VIEW_ROLES, STORE_ROLES } from './inventory.service';
 import { BUY_ROLES, PurchasingService, REQUEST_ROLES } from './purchasing.service';
@@ -29,11 +29,13 @@ export class InventoryController {
   }
   @Post('stock-items')
   @Allow(STORE_ROLES, 'any')
+  @Perm('IV.ITEM')
   createItem(@Body() dto: StockItemDto, @CurrentUser() u: AuthUser) {
     return this.inv.createItem(dto, u);
   }
   @Patch('stock-items/:id')
   @Allow(STORE_ROLES, 'any')
+  @Perm('IV.ITEM')
   updateItem(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateStockItemDto, @CurrentUser() u: AuthUser) {
     return this.inv.updateItem(id, dto, u);
   }
@@ -45,6 +47,7 @@ export class InventoryController {
   }
   @Post('warehouses')
   @Allow([Role.ACCOUNTANT, Role.MANAGER], 'body:propertyId')
+  @Perm('IV.ITEM')
   createWarehouse(@Body() dto: WarehouseDto, @CurrentUser() u: AuthUser) {
     return this.inv.createWarehouse(dto, u);
   }
@@ -74,11 +77,13 @@ export class InventoryController {
   }
   @Post('stock-docs')
   @Allow(STORE_ROLES, 'any')
+  @Perm('IV.DOC')
   createDoc(@Body() dto: StockDocDto, @CurrentUser() u: AuthUser) {
     return this.inv.createDoc(dto, u);
   }
   @Post('stock-docs/:id/cancel')
   @Allow([Role.ACCOUNTANT, Role.MANAGER], 'any')
+  @Perm('IV.DOC')
   cancelDoc(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelDocDto, @CurrentUser() u: AuthUser) {
     return this.inv.cancelDoc(id, dto, u);
   }
@@ -96,16 +101,19 @@ export class InventoryController {
   }
   @Post('purchase-requests')
   @Allow(REQUEST_ROLES, 'body:propertyId')
+  @Perm('PC.REQUEST')
   createRequest(@Body() dto: PurchaseRequestDto, @CurrentUser() u: AuthUser) {
     return this.buy.createRequest(dto, u);
   }
   @Post('purchase-requests/:id/decide')
   @Allow([Role.MANAGER], 'any')
+  @Perm('PC.APPROVE')
   decide(@Param('id', ParseUUIDPipe) id: string, @Body() dto: DecideDto, @CurrentUser() u: AuthUser) {
     return this.buy.decide(id, dto, u);
   }
   @Post('purchase-requests/:id/cancel')
   @Allow(REQUEST_ROLES, 'any')
+  @Perm('PC.REQUEST')
   cancelRequest(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
     return this.buy.cancelRequest(id, u);
   }
@@ -123,16 +131,19 @@ export class InventoryController {
   }
   @Post('purchase-orders')
   @Allow(BUY_ROLES, 'any')
+  @Perm('PC.ORDER')
   createOrder(@Body() dto: PurchaseOrderDto, @CurrentUser() u: AuthUser) {
     return this.buy.createOrder(dto, u);
   }
   @Post('purchase-orders/:id/cancel')
   @Allow(BUY_ROLES, 'any')
+  @Perm('PC.ORDER')
   cancelOrder(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
     return this.buy.cancelOrder(id, u);
   }
   @Post('purchase-orders/:id/receive')
   @Allow(STORE_ROLES, 'any')
+  @Perm('PC.RECEIVE')
   receive(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ReceiveDto, @CurrentUser() u: AuthUser) {
     return this.buy.receive(id, dto, u);
   }

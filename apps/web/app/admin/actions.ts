@@ -1,0 +1,28 @@
+'use server';
+import { revalidatePath } from 'next/cache';
+import type { UserAccess } from '@/lib/api';
+import { api, ApiError } from '@/lib/server-api';
+
+type Result<T = unknown> = { error?: string; data?: T };
+async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
+  try {
+    const data = await fn();
+    revalidatePath('/admin', 'layout');
+    return { data };
+  } catch (e) {
+    if (e instanceof ApiError) return { error: Array.isArray(e.message) ? e.message.join(', ') : e.message };
+    throw e;
+  }
+}
+const send = <T>(path: string, method: string, body?: unknown) => api<T>(path, { method, body: JSON.stringify(body ?? {}) });
+type PosInput = { positionId: string; propertyId: string | null };
+
+export const createUser = (body: { username: string; fullName: string; password: string; positions: PosInput[] }) => run(() => send('/users', 'POST', body));
+export const updateUser = (id: string, body: { fullName?: string; password?: string }) => run(() => send(`/users/${id}`, 'PATCH', body));
+export const setPositions = (id: string, positions: PosInput[]) => run(() => send(`/users/${id}/positions`, 'PUT', { positions }));
+export const lockUser = (id: string, reason: string) => run(() => send(`/users/${id}/lock`, 'POST', { reason }));
+export const unlockUser = (id: string) => run(() => send(`/users/${id}/unlock`, 'POST'));
+export const userAccess = (id: string) => run(() => api<UserAccess[]>(`/users/${id}/access`));
+export const createPosition = (body: Record<string, unknown>) => run(() => send('/positions', 'POST', body));
+export const updatePosition = (id: string, body: Record<string, unknown>) => run(() => send(`/positions/${id}`, 'PATCH', body));
+export const loadTemplates = () => run(() => send<{ created: number }>('/positions/load-templates', 'POST'));

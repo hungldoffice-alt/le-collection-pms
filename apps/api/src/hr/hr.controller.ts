@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Res } from '@
 import { Role } from '@lc/db';
 import type { Response } from 'express';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, Sensitive } from '../auth/decorators';
+import { Allow, CurrentUser, Sensitive, Perm } from '../auth/decorators';
 import { CreateEmployeeDto, CreatePeriodDto, UpdateEmployeeDto, UpdateEntriesDto } from './dto';
 import { HrService } from './hr.service';
 
@@ -29,12 +29,14 @@ export class HrController {
 
   @Allow([Role.MANAGER, Role.HR], 'param:propertyId')
   @Post('properties/:propertyId/employees')
+  @Perm('HR.EMPLOYEE')
   createEmployee(@Param('propertyId') pid: string, @Body() dto: CreateEmployeeDto, @CurrentUser() u: AuthUser) {
     return this.hr.createEmployee(pid, dto, u);
   }
 
   @Allow([Role.MANAGER, Role.HR], 'employee')
   @Patch('employees/:id')
+  @Perm('HR.EMPLOYEE')
   updateEmployee(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateEmployeeDto, @CurrentUser() u: AuthUser) {
     return this.hr.updateEmployee(id, dto, u);
   }
@@ -47,6 +49,7 @@ export class HrController {
 
   @Allow(EDIT, 'param:propertyId')
   @Post('properties/:propertyId/sc-periods')
+  @Perm('HR.SC')
   createPeriod(@Param('propertyId') pid: string, @Body() dto: CreatePeriodDto, @CurrentUser() u: AuthUser) {
     return this.hr.createPeriod(pid, dto, u);
   }
@@ -60,18 +63,21 @@ export class HrController {
 
   @Allow(EDIT, 'scPeriod')
   @Patch('sc-periods/:id/entries')
+  @Perm('HR.SC')
   entries(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateEntriesDto, @CurrentUser() u: AuthUser) {
     return this.hr.updateEntries(id, dto, u);
   }
 
   @Allow(EDIT, 'scPeriod')
   @Post('sc-periods/:id/recompute')
+  @Perm('HR.SC')
   recompute(@Param('id', ParseUUIDPipe) id: string) {
     return this.hr.recompute(id);
   }
 
   @Allow(EDIT, 'scPeriod')
   @Post('sc-periods/:id/approve')
+  @Perm('HR.SC.APPROVE')
   approve(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
     return this.hr.approve(id, u);
   }

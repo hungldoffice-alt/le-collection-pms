@@ -92,6 +92,8 @@ export interface Me {
   username: string;
   fullName: string;
   roles: { role: string; propertyId: string | null }[];
+  /** Quyền chi tiết theo cơ sở (từ vai trò và chức danh) */
+  perms?: { propertyId: string | null; codes: string[] }[];
 }
 export interface HkRoom {
   id: string;
@@ -484,3 +486,16 @@ export interface PayslipLine {
   run?: { month: string; status: PayrollStatus; propertyId: string };
 }
 export interface PayrollRunDetail extends PayrollRunRow { config: PayrollConfig; voucherNo: string | null; payVoucherNo: string | null; lines: PayslipLine[] }
+
+// ---------------------------------------------------------------- Phân quyền (PR 41)
+export interface PermModule { key: string; label: string; smile: string; description: string }
+export interface PermDef { code: string; module: string; label: string; smile: string; roles: string[]; sensitive?: boolean }
+export interface PermCatalog { modules: PermModule[]; permissions: PermDef[]; roles: { code: string; label: string; perms: string[] }[]; templates: { code: string; name: string; department: string; roles: string[]; perms: string[] }[] }
+export interface PositionRow { id: string; code: string; name: string; department: string; roles: string[]; perms: string[]; isActive: boolean; note: string | null; userCount: number; updatedAt: string; updatedBy: string | null }
+export interface UserRow {
+  id: string; username: string; fullName: string; isActive: boolean; lockReason: string | null; lockedAt: string | null; lockedBy: string | null; lastLoginAt: string | null; createdAt: string;
+  roles: { role: string; propertyId: string | null }[];
+  positions: { id: string; propertyId: string | null; position: { id: string; code: string; name: string; department: string } }[];
+  employee: { code: string; fullName: string; propertyId: string; status: string } | null;
+}
+export interface UserAccess { propertyId: string; propertyName: string; roles: string[]; perms: string[] }

@@ -1,5 +1,5 @@
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, Public, R } from '../auth/decorators';
+import { Allow, CurrentUser, Public, R, Perm } from '../auth/decorators';
 import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Query, Req, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
 import { BankTransactionStatus } from '@lc/db';
@@ -15,6 +15,7 @@ export class PaymentsController {
   /** Tạo mã VietQR động cho folio. Bỏ trống amount = toàn bộ số dư. */
   @Allow(R.CASHIER, 'folio')
   @Post('folios/:id/payment-requests')
+  @Perm('CH.PAYMENT')
   create(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreatePaymentRequestDto, @CurrentUser() u?: AuthUser) {
     return this.payments.createRequest(id, dto.amount, u?.username);
   }
@@ -30,6 +31,7 @@ export class PaymentsController {
 
   @Allow(R.CASHIER, 'paymentRequest')
   @Post('payment-requests/:ref/cancel')
+  @Perm('CH.PAYMENT')
   cancel(@Param('ref') ref: string, @CurrentUser() u?: AuthUser) {
     return this.payments.cancelRequest(ref.toUpperCase(), u?.username);
   }
@@ -42,6 +44,7 @@ export class PaymentsController {
 
   @Allow(R.FINANCE, 'body:folioId')
   @Post('bank-transactions/:id/match')
+  @Perm('CH.PAYMENT')
   match(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ManualMatchDto, @CurrentUser() u?: AuthUser) {
     return this.payments.matchManually(id, dto.folioId, u?.username);
   }

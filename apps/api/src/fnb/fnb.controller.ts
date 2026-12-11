@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, R } from '../auth/decorators';
+import { Allow, CurrentUser, R, Perm } from '../auth/decorators';
 import { AddItemsDto, CloseShiftDto, CreateMenuItemDto, CreateOutletDto, DiscountDto, MergeDto, OpenCheckDto, OpenShiftDto, PayDto, SettleDto, SplitDto, TransferDto, UpdateMenuItemDto, VoidDto } from './dto';
 import { FnbService } from './fnb.service';
 import { ShiftsService } from './shifts.service';
@@ -20,18 +20,21 @@ export class FnbController {
 
   @Allow(STAFF, 'fnbCheck')
   @Post('fnb-checks/:id/split')
+  @Perm('POS.SPLIT')
   split(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SplitDto, @CurrentUser() u: AuthUser) {
     return this.fnb.split(id, dto, u);
   }
 
   @Allow(STAFF, 'fnbCheck')
   @Post('fnb-checks/:id/merge')
+  @Perm('POS.SPLIT')
   merge(@Param('id', ParseUUIDPipe) id: string, @Body() dto: MergeDto, @CurrentUser() u: AuthUser) {
     return this.fnb.merge(id, dto.fromCheckId, u);
   }
 
   @Allow(STAFF, 'fnbCheck')
   @Post('fnb-checks/:id/pay')
+  @Perm('POS.PAY')
   pay(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PayDto, @CurrentUser() u: AuthUser) {
     return this.fnb.pay(id, dto, u);
   }
@@ -47,6 +50,7 @@ export class FnbController {
 
   @Allow(R.CASHIER, 'param:propertyId')
   @Post('properties/:propertyId/shifts')
+  @Perm('POS.SHIFT')
   openShift(@Param('propertyId') pid: string, @Body() dto: OpenShiftDto, @CurrentUser() u: AuthUser) {
     return this.shifts.open(pid, dto, u);
   }
@@ -66,6 +70,7 @@ export class FnbController {
 
   @Allow(R.CASHIER, 'any')
   @Post('cashier-shifts/:id/close')
+  @Perm('POS.SHIFT')
   closeShift(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CloseShiftDto, @CurrentUser() u: AuthUser) {
     return this.shifts.close(id, dto, u);
   }
@@ -78,6 +83,7 @@ export class FnbController {
 
   @Allow([Role.MANAGER], 'param:propertyId')
   @Post('properties/:propertyId/fnb/outlets')
+  @Perm('POS.MENU')
   createOutlet(@Param('propertyId') pid: string, @Body() dto: CreateOutletDto) {
     return this.fnb.createOutlet(pid, dto);
   }
@@ -96,18 +102,21 @@ export class FnbController {
 
   @Allow([Role.MANAGER], 'fnbOutlet')
   @Post('fnb-outlets/:id/items')
+  @Perm('POS.MENU')
   createItem(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateMenuItemDto, @CurrentUser() u: AuthUser) {
     return this.fnb.createItem(id, dto, u);
   }
 
   @Allow([Role.MANAGER], 'fnbMenuItem')
   @Patch('fnb-items/:id')
+  @Perm('POS.MENU')
   updateItem(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateMenuItemDto, @CurrentUser() u: AuthUser) {
     return this.fnb.updateItem(id, dto, u);
   }
 
   @Allow(STAFF, 'fnbOutlet')
   @Post('fnb-outlets/:id/checks')
+  @Perm('POS.ORDER')
   open(@Param('id', ParseUUIDPipe) id: string, @Body() dto: OpenCheckDto, @CurrentUser() u: AuthUser) {
     return this.fnb.open(id, dto, u);
   }
@@ -120,42 +129,49 @@ export class FnbController {
 
   @Allow(STAFF, 'fnbCheck')
   @Post('fnb-checks/:id/items')
+  @Perm('POS.ORDER')
   add(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AddItemsDto, @CurrentUser() u: AuthUser) {
     return this.fnb.addItems(id, dto, u);
   }
 
   @Allow(STAFF, 'fnbCheck')
   @Post('fnb-checks/:id/send')
+  @Perm('POS.ORDER')
   send(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
     return this.fnb.send(id, u);
   }
 
   @Allow(STAFF, 'fnbCheckItem')
   @Post('fnb-check-items/:id/void')
+  @Perm('POS.VOID')
   voidItem(@Param('id', ParseUUIDPipe) id: string, @Body() dto: VoidDto, @CurrentUser() u: AuthUser) {
     return this.fnb.voidItem(id, dto.reason, u);
   }
 
   @Allow(STAFF, 'fnbCheck')
   @Post('fnb-checks/:id/discount')
+  @Perm('POS.DISCOUNT')
   discount(@Param('id', ParseUUIDPipe) id: string, @Body() dto: DiscountDto, @CurrentUser() u: AuthUser) {
     return this.fnb.discount(id, dto, u);
   }
 
   @Allow(STAFF, 'fnbCheck')
   @Post('fnb-checks/:id/transfer')
+  @Perm('POS.SPLIT')
   transfer(@Param('id', ParseUUIDPipe) id: string, @Body() dto: TransferDto, @CurrentUser() u: AuthUser) {
     return this.fnb.transfer(id, dto.tableId, u);
   }
 
   @Allow(STAFF, 'fnbCheck')
   @Post('fnb-checks/:id/void')
+  @Perm('POS.VOID')
   voidCheck(@Param('id', ParseUUIDPipe) id: string, @Body() dto: VoidDto, @CurrentUser() u: AuthUser) {
     return this.fnb.voidCheck(id, dto.reason, u);
   }
 
   @Allow(STAFF, 'fnbCheck')
   @Post('fnb-checks/:id/settle')
+  @Perm('POS.PAY')
   settle(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SettleDto, @CurrentUser() u: AuthUser) {
     return this.fnb.settle(id, dto, u);
   }

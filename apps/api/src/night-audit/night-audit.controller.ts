@@ -1,5 +1,5 @@
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, R } from '../auth/decorators';
+import { Allow, CurrentUser, R, Perm } from '../auth/decorators';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { RunNightAuditDto } from './dto';
@@ -18,6 +18,7 @@ export class NightAuditController {
 
   @Allow(R.AUDIT, 'param:propertyId')
   @Post('properties/:propertyId/night-audit')
+  @Perm('FO.NA')
   run(@Param('propertyId') propertyId: string, @Body() dto: RunNightAuditDto, @CurrentUser() u?: AuthUser) {
     return this.na.run(propertyId, { markNoShows: dto.markNoShows }, u?.username);
   }

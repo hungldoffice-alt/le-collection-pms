@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, Sensitive } from '../auth/decorators';
+import { Allow, CurrentUser, Sensitive, Perm } from '../auth/decorators';
 import { GuestListQuery, MergeGuestsDto, UpdateGuestDto } from './dto';
 import { GuestsService } from './guests.service';
 
@@ -34,12 +34,14 @@ export class GuestsController {
 
   @Allow(CRM, 'any')
   @Patch('guests/:id')
+  @Perm('FO.GUEST.EDIT')
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateGuestDto, @CurrentUser() u: AuthUser) {
     return this.guests.update(id, dto, u);
   }
 
   @Allow([Role.FRONT_OFFICE, Role.MANAGER], 'any')
   @Post('guests/:id/merge')
+  @Perm('FO.GUEST.MERGE')
   merge(@Param('id', ParseUUIDPipe) id: string, @Body() dto: MergeGuestsDto, @CurrentUser() u: AuthUser) {
     return this.guests.merge(id, dto, u);
   }

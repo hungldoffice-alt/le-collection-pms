@@ -5,6 +5,7 @@ import type { AuthUser } from './auth.types';
 export const IS_PUBLIC = 'lc:public';
 export const ALLOW = 'lc:allow';
 export const SENSITIVE = 'lc:sensitive';
+export const PERM = 'lc:perm';
 
 /**
  * Cách xác định cơ sở của yêu cầu để kiểm quyền:
@@ -23,6 +24,11 @@ export const Allow = (roles: Role[], scope: Scope) => SetMetadata(ALLOW, { roles
  * dù là GET. VIEWER mặc định đọc được mọi route GET có @Allow tại cơ sở của mình.
  */
 export const Sensitive = () => SetMetadata(SENSITIVE, true);
+/**
+ * Quyền chi tiết (xem PERMISSIONS trong @lc/shared) cho thao tác nhạy cảm: kiểm thêm sau @Allow, tại cùng cơ sở.
+ * Tài khoản chỉ có vai trò thì có sẵn bộ quyền mặc định của vai trò; tài khoản theo chức danh chỉ có quyền chức danh được cấp.
+ */
+export const Perm = (code: string) => SetMetadata(PERM, code);
 
 /** Người dùng đã đăng nhập; dùng username làm actor trong audit_logs. */
 export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionContext): AuthUser | undefined => ctx.switchToHttp().getRequest().user);

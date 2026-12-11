@@ -1,6 +1,8 @@
 import { Global, Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
+import { AccessController } from './access.controller';
+import { AccessService } from './access.service';
 import { AuthController } from './auth.controller';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
@@ -15,8 +17,8 @@ function jwtSecret() {
 @Global()
 @Module({
   imports: [JwtModule.register({ secret: jwtSecret(), signOptions: { expiresIn: (process.env.JWT_EXPIRES_IN ?? '12h') as '12h' } })],
-  controllers: [AuthController],
-  providers: [AuthService, AuthGuard, { provide: APP_GUARD, useClass: AuthGuard }],
+  controllers: [AuthController, AccessController],
+  providers: [AuthService, AccessService, AuthGuard, { provide: APP_GUARD, useClass: AuthGuard }],
   exports: [AuthGuard, JwtModule],
 })
 export class AuthModule {}

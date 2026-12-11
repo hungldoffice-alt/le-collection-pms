@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser } from '../auth/decorators';
+import { Allow, CurrentUser, Perm } from '../auth/decorators';
 import { AccountingService, BOOK_ROLES } from './accounting.service';
 import { AgingQuery, CancelInvoiceDto, InvoiceQuery, PartnerLedgerQuery, PartnerQuery, PurchaseInvoiceDto, SettlementDto, SupplierDto, UpdateSupplierDto } from './dto';
 import { PayablesService } from './payables.service';
@@ -29,12 +29,14 @@ export class PayablesController {
 
   @Allow(BOOK_ROLES, 'any')
   @Post('suppliers')
+  @Perm('AP.VENDOR')
   createSupplier(@Body() dto: SupplierDto, @CurrentUser() u: AuthUser) {
     return this.pay.createSupplier(dto, u);
   }
 
   @Allow(BOOK_ROLES, 'any')
   @Patch('suppliers/:id')
+  @Perm('AP.VENDOR')
   updateSupplier(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateSupplierDto, @CurrentUser() u: AuthUser) {
     return this.pay.updateSupplier(id, dto, u);
   }
@@ -58,18 +60,21 @@ export class PayablesController {
 
   @Allow(BOOK_ROLES, 'any')
   @Post('purchase-invoices')
+  @Perm('AP.INVOICE')
   createInvoice(@Body() dto: PurchaseInvoiceDto, @CurrentUser() u: AuthUser) {
     return this.pay.createInvoice(dto, u);
   }
 
   @Allow(BOOK_ROLES, 'any')
   @Post('purchase-invoices/:id/cancel')
+  @Perm('AP.INVOICE')
   cancelInvoice(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelInvoiceDto, @CurrentUser() u: AuthUser) {
     return this.pay.cancelInvoice(id, dto, u);
   }
 
   @Allow(BOOK_ROLES, 'any')
   @Post('settlements')
+  @Perm('AP.PAYMENT')
   settle(@Body() dto: SettlementDto, @CurrentUser() u: AuthUser) {
     return this.pay.settle(dto, u);
   }

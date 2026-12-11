@@ -3,9 +3,10 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { PrismaService } from '../prisma/prisma.service';
-import { AuthUser, can } from './auth.types';
+import { AuthUser, can, hasPerm, permLabel } from './auth.types';
+import { roleDefaultPerms, type RoleCode } from '@lc/shared';
 import { Role } from '@lc/db';
-import { ALLOW, IS_PUBLIC, SENSITIVE, Scope } from './decorators';
+import { ALLOW, IS_PUBLIC, PERM, SENSITIVE, Scope } from './decorators';
 
 /**
  * Chốt chặn chung cho mọi API: bắt buộc đăng nhập (trừ route @Public), rồi kiểm vai trò theo cơ sở của dữ liệu
@@ -32,7 +33,11 @@ export class AuthGuard implements CanActivate {
       throw new ForbiddenException('Chỉ quản trị viên được dùng chức năng này');
     }
     const propertyId = rule.scope === 'any' ? null : await this.resolveProperty(rule.scope, req);
-    if (can(user, rule.roles, propertyId)) return true;
+    if (can(user, rule.roles, propertyId)) {
+      const perm = this.reflector.getAllAndOverride<string | undefined>(PERM, targets);
+      if (perm && !hasPerm(user, perm, propertyId)) throw new ForbiddenException(`Bạn chưa được cấp quyền: ${permLabel(perm)}`);
+      return true;
+    }
     // VIEWER: chỉ đọc. Mọi phương thức ghi, route chỉ ADMIN và route @Sensitive đều bị chặn.
     const readOnly = req.method === 'GET' || req.method === 'HEAD';
     if (readOnly && !this.reflector.getAllAndOverride<boolean>(SENSITIVE, targets) && can(user, [Role.VIEWER], propertyId)) return true;
@@ -54,9 +59,9 @@ export class AuthGuard implements CanActivate {
     } catch {
       throw new UnauthorizedException('Phiên đăng nhập không hợp lệ hoặc đã hết hạn');
     }
-    const u = await this.prisma.user.findUnique({ where: { id: sub }, include: { roles: true } });
-    if (!u || !u.isActive) throw new UnauthorizedException('Tài khoản không còn hoạt động');
-    return { id: u.id, username: u.username, fullName: u.fullName, roles: u.roles.map((r) => ({ role: r.role, propertyId: r.propertyId })) };
+    const u = await this.prisma.user.findUnique({ where: { id: sub }, include: { roles: true, positions: { include: { position: true } } } });
+    if (!u || !u.isActive) throw new UnauthorizedException(u?.lockReason ? `Tài khoản đang bị khoá: ${u.lockReason}` : 'Tài khoản không còn hoạt động');
+    return toAuthUser(u);
   }
 
   private async resolveProperty(scope: Exclude<Scope, 'any'>, req: Request): Promise<string> {
@@ -160,4 +165,28 @@ export class AuthGuard implements CanActivate {
     }
     return pid;
   }
+}
+
+type UserWithAccess = {
+  id: string;
+  username: string;
+  fullName: string;
+  roles: { role: Role; propertyId: string | null }[];
+  positions: { propertyId: string | null; position: { code: string; roles: Role[]; perms: string[]; isActive: boolean } }[];
+};
+
+/**
+ * Vai trò hiệu lực = vai trò gán trực tiếp + vai trò của các chức danh (theo cơ sở).
+ * Quyền chi tiết = bộ mặc định của vai trò gán trực tiếp + quyền của các chức danh (kiêm nhiệm cộng dồn).
+ */
+export function toAuthUser(u: UserWithAccess): AuthUser {
+  const positions = u.positions.filter((p) => p.position.isActive);
+  const roles = new Map<string, { role: Role; propertyId: string | null }>();
+  for (const r of u.roles) roles.set(`${r.role}|${r.propertyId}`, { role: r.role, propertyId: r.propertyId });
+  for (const p of positions) for (const role of p.position.roles) roles.set(`${role}|${p.propertyId}`, { role, propertyId: p.propertyId });
+  const perms = [
+    ...u.roles.map((r) => ({ propertyId: r.propertyId, codes: roleDefaultPerms(r.role as RoleCode) })),
+    ...positions.map((p) => ({ propertyId: p.propertyId, codes: p.position.perms })),
+  ];
+  return { id: u.id, username: u.username, fullName: u.fullName, roles: [...roles.values()], perms };
 }

@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query
 import { Role } from '@lc/db';
 import type { Response } from 'express';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, Public, R, Sensitive } from '../auth/decorators';
+import { Allow, CurrentUser, Public, R, Sensitive, Perm } from '../auth/decorators';
 import { AdjustDto, BuyerDto, CompanyDto, EmailDto, ListQuery, ReplaceDto, SeriesDto } from './dto';
 import { EInvoiceService } from './einvoice.service';
 
@@ -29,6 +29,7 @@ export class EInvoiceController {
 
   @Allow(R.ADMIN, 'any')
   @Put('company')
+  @Perm('SYS.CONFIG')
   saveCompany(@Body() dto: CompanyDto, @CurrentUser() u: AuthUser) {
     return this.e.saveCompany(dto, u);
   }
@@ -41,6 +42,7 @@ export class EInvoiceController {
 
   @Allow(R.FINANCE, 'param:propertyId')
   @Put('properties/:propertyId/einvoice-series')
+  @Perm('SYS.CONFIG')
   saveSeries(@Param('propertyId') propertyId: string, @Body() dto: SeriesDto, @CurrentUser() u: AuthUser) {
     return this.e.saveSeries(propertyId, dto, u);
   }
@@ -54,6 +56,7 @@ export class EInvoiceController {
 
   @Allow(R.CASHIER, 'folio')
   @Post('folios/:id/einvoice')
+  @Perm('CH.EINVOICE')
   issue(@Param('id', ParseUUIDPipe) id: string, @Body() dto: BuyerDto, @CurrentUser() u: AuthUser) {
     return this.e.issue(id, dto, u);
   }
@@ -83,6 +86,7 @@ export class EInvoiceController {
   @Allow([Role.MANAGER, Role.ACCOUNTANT], 'param:propertyId')
   @Post('properties/:propertyId/einvoices/run')
   @HttpCode(200)
+  @Perm('CH.EINVOICE')
   run(@Param('propertyId') propertyId: string) {
     return this.e.run(new Date(), propertyId);
   }
@@ -97,6 +101,7 @@ export class EInvoiceController {
   @Allow(R.CASHIER, 'einvoice')
   @Post('einvoices/:id/retry')
   @HttpCode(200)
+  @Perm('CH.EINVOICE')
   retry(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
     return this.e.retry(id, u);
   }
@@ -105,6 +110,7 @@ export class EInvoiceController {
   @Allow(R.CASHIER, 'einvoice')
   @Post('einvoices/:id/email')
   @HttpCode(200)
+  @Perm('CH.EINVOICE')
   email(@Param('id', ParseUUIDPipe) id: string, @Body() dto: EmailDto, @CurrentUser() u: AuthUser) {
     return this.e.sendEmail(id, dto.to, u);
   }
@@ -112,6 +118,7 @@ export class EInvoiceController {
   /** Thay thế: lễ tân làm được (khách xin thêm thông tin công ty sau khi đã xuất cho người tiêu dùng) */
   @Allow(R.CASHIER, 'einvoice')
   @Post('einvoices/:id/replace')
+  @Perm('CH.EINVOICE.ADJUST')
   replace(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ReplaceDto, @CurrentUser() u: AuthUser) {
     return this.e.replace(id, dto, u);
   }
@@ -119,6 +126,7 @@ export class EInvoiceController {
   /** Điều chỉnh số tiền: chỉ kế toán, quản lý */
   @Allow(R.FINANCE, 'einvoice')
   @Post('einvoices/:id/adjust')
+  @Perm('CH.EINVOICE.ADJUST')
   adjust(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AdjustDto, @CurrentUser() u: AuthUser) {
     return this.e.adjust(id, dto, u);
   }

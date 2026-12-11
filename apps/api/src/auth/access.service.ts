@@ -1,0 +1,255 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { hashPassword, Role } from '@lc/db';
+import { expandPerms, MODULES, PERM_CODES, PERMISSIONS, POSITION_TEMPLATES, ROLE_LABELS, roleDefaultPerms, type RoleCode } from '@lc/shared';
+import { AuditService } from '../common/audit.service';
+import { isUniqueViolation, PrismaService } from '../prisma/prisma.service';
+import { toAuthUser } from './auth.guard';
+import { type AuthUser, rolesAt } from './auth.types';
+
+const USER_SELECT = {
+  id: true,
+  username: true,
+  fullName: true,
+  isActive: true,
+  lockReason: true,
+  lockedAt: true,
+  lockedBy: true,
+  lastLoginAt: true,
+  createdAt: true,
+  roles: { select: { role: true, propertyId: true } },
+  positions: { select: { id: true, propertyId: true, position: { select: { id: true, code: true, name: true, department: true } } } },
+} as const;
+
+const isAdmin = (u: AuthUser) => u.roles.some((r) => r.role === Role.ADMIN && r.propertyId === null);
+
+/**
+ * Tài khoản và chức danh theo quy định phân quyền Smile:
+ * - chức danh định nghĩa vai trò (màn hình) và quyền chi tiết (thao tác nhạy cảm), cấp theo cơ sở, kiêm nhiệm cộng dồn;
+ * - khoá tạm thời có lý do (điều tra, vi phạm), khoá vĩnh viễn khi nghỉ việc; mọi thay đổi ghi nhật ký.
+ */
+@Injectable()
+export class AccessService implements OnModuleInit {
+  private readonly log = new Logger(AccessService.name);
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  /** Lần đầu chạy (bảng chức danh trống): nạp chức danh mẫu */
+  async onModuleInit() {
+    try {
+      if ((await this.prisma.position.count()) === 0) {
+        const n = await this.loadTemplates(null);
+        this.log.log(`Đã nạp ${n.created} chức danh mẫu`);
+      }
+    } catch (e) {
+      this.log.warn(`Không nạp được chức danh mẫu: ${(e as Error).message}`);
+    }
+  }
+
+  catalog() {
+    return { modules: MODULES, permissions: PERMISSIONS, roles: Object.entries(ROLE_LABELS).map(([code, label]) => ({ code, label, perms: roleDefaultPerms(code as RoleCode) })), templates: POSITION_TEMPLATES.map((t) => ({ ...t, perms: expandPerms(t.perms) })) };
+  }
+
+  // ------------------------------------------------------------ chức danh
+
+  async positions() {
+    const rows = await this.prisma.position.findMany({ orderBy: [{ department: 'asc' }, { name: 'asc' }], include: { _count: { select: { users: true } } } });
+    return rows.map(({ _count, ...p }) => ({ ...p, userCount: _count.users }));
+  }
+
+  /** Nạp các chức danh mẫu còn thiếu (theo mã); không ghi đè chức danh đã có */
+  async loadTemplates(u: AuthUser | null) {
+    const existing = new Set((await this.prisma.position.findMany({ select: { code: true } })).map((p) => p.code));
+    const todo = POSITION_TEMPLATES.filter((t) => !existing.has(t.code));
+    await this.prisma.$transaction(async (tx) => {
+      for (const t of todo) await tx.position.create({ data: { code: t.code, name: t.name, department: t.department, roles: t.roles as Role[], perms: expandPerms(t.perms), updatedBy: u?.username ?? 'system' } });
+      if (todo.length) await this.audit.log(tx, { actor: u?.username ?? 'system', action: 'position.templates', entity: 'position', after: { created: todo.map((t) => t.code) } });
+    });
+    return { created: todo.length, codes: todo.map((t) => t.code) };
+  }
+
+  async createPosition(d: { code: string; name: string; department: string; roles: Role[]; perms: string[]; isActive?: boolean; note?: string }, u: AuthUser) {
+    this.checkGrant(u, d.roles);
+    const perms = this.cleanPerms(d.perms);
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const p = await tx.position.create({ data: { code: d.code, name: d.name.trim(), department: d.department.trim(), roles: d.roles, perms, isActive: d.isActive ?? true, note: d.note ?? null, updatedBy: u.username } });
+        await this.audit.log(tx, { actor: u.username, action: 'position.create', entity: 'position', entityId: p.id, after: p });
+        return p;
+      });
+    } catch (e) {
+      if (isUniqueViolation(e)) throw new ConflictException('Mã chức danh đã có');
+      throw e;
+    }
+  }
+
+  async updatePosition(id: string, d: { name?: string; department?: string; roles?: Role[]; perms?: string[]; isActive?: boolean; note?: string }, u: AuthUser) {
+    const before = await this.prisma.position.findUnique({ where: { id } });
+    if (!before) throw new NotFoundException('Không có chức danh');
+    this.checkGrant(u, before.roles);
+    if (d.roles) this.checkGrant(u, d.roles);
+    return this.prisma.$transaction(async (tx) => {
+      const p = await tx.position.update({ where: { id }, data: { name: d.name?.trim(), department: d.department?.trim(), roles: d.roles, perms: d.perms ? this.cleanPerms(d.perms) : undefined, isActive: d.isActive, note: d.note, updatedBy: u.username } });
+      const added = p.perms.filter((c) => !before.perms.includes(c));
+      const removed = before.perms.filter((c) => !p.perms.includes(c));
+      await this.audit.log(tx, { actor: u.username, action: 'position.update', entity: 'position', entityId: id, before: { roles: before.roles, isActive: before.isActive }, after: { roles: p.roles, isActive: p.isActive, added, removed } });
+      return p;
+    });
+  }
+
+  // ------------------------------------------------------------ tài khoản
+
+  async users() {
+    const [users, emps] = await Promise.all([
+      this.prisma.user.findMany({ orderBy: { username: 'asc' }, select: USER_SELECT }),
+      this.prisma.employee.findMany({ where: { userId: { not: null } }, select: { userId: true, code: true, fullName: true, propertyId: true, status: true } }),
+    ]);
+    return users.map((x) => ({ ...x, employee: emps.find((e) => e.userId === x.id) ?? null }));
+  }
+
+  /** Quyền hiệu lực của một tài khoản theo từng cơ sở (để kiểm tra trước khi bàn giao) */
+  async access(id: string) {
+    const u = await this.prisma.user.findUnique({ where: { id }, include: { roles: true, positions: { include: { position: true } } } });
+    if (!u) throw new NotFoundException('Không có tài khoản');
+    const au = toAuthUser(u);
+    const props = await this.prisma.property.findMany({ select: { id: true, name: true }, orderBy: { id: 'asc' } });
+    return props.map((p) => {
+      const roles = [...rolesAt(au, p.id)];
+      const admin = roles.includes(Role.ADMIN);
+      const codes = admin ? PERMISSIONS.map((x) => x.code) : [...new Set((au.perms ?? []).filter((e) => e.propertyId === null || e.propertyId === p.id).flatMap((e) => e.codes))];
+      return { propertyId: p.id, propertyName: p.name, roles, perms: codes.sort() };
+    });
+  }
+
+  async createUser(actor: AuthUser, d: { username: string; fullName: string; password: string; roles?: { role: Role; propertyId?: string | null }[]; positions?: { positionId: string; propertyId?: string | null }[] }) {
+    const roles = d.roles ?? [];
+    const positions = d.positions ?? [];
+    if (!roles.length && !positions.length) throw new BadRequestException('Cần ít nhất một chức danh hoặc một vai trò');
+    await this.checkProps([...roles, ...positions].map((r) => r.propertyId ?? null));
+    this.checkGrant(actor, roles.map((r) => r.role));
+    await this.checkPositions(actor, positions.map((p) => p.positionId));
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const u = await tx.user.create({
+          data: {
+            username: d.username.trim().toLowerCase(),
+            fullName: d.fullName.trim(),
+            passwordHash: hashPassword(d.password),
+            roles: { create: roles.map((r) => ({ role: r.role, propertyId: r.propertyId ?? null })) },
+            positions: { create: positions.map((p) => ({ positionId: p.positionId, propertyId: p.propertyId ?? null, createdBy: actor.username })) },
+          },
+          select: USER_SELECT,
+        });
+        await this.audit.log(tx, { actor: actor.username, action: 'user.create', entity: 'user', entityId: u.id, after: { username: u.username, roles: u.roles, positions: u.positions.map((p) => ({ code: p.position.code, propertyId: p.propertyId })) }, sensitive: true });
+        return u;
+      });
+    } catch (e) {
+      if (isUniqueViolation(e)) throw new ConflictException('Tên đăng nhập đã tồn tại');
+      throw e;
+    }
+  }
+
+  async updateUser(actor: AuthUser, id: string, d: { fullName?: string; isActive?: boolean; password?: string; roles?: { role: Role; propertyId?: string | null }[] }) {
+    const before = await this.prisma.user.findUnique({ where: { id }, include: { roles: true } });
+    if (!before) throw new NotFoundException('Không có tài khoản');
+    this.checkTarget(actor, before.roles);
+    if (id === actor.id && d.isActive === false) throw new BadRequestException('Không tự khoá tài khoản của mình');
+    if (d.roles) {
+      await this.checkProps(d.roles.map((r) => r.propertyId ?? null));
+      this.checkGrant(actor, d.roles.map((r) => r.role));
+    }
+    return this.prisma.$transaction(async (tx) => {
+      if (d.roles) {
+        await tx.userRole.deleteMany({ where: { userId: id } });
+        await tx.userRole.createMany({ data: d.roles.map((r) => ({ userId: id, role: r.role, propertyId: r.propertyId ?? null })) });
+      }
+      const lock = d.isActive === false && before.isActive ? { lockReason: before.lockReason ?? 'Khoá bởi quản trị', lockedAt: new Date(), lockedBy: actor.username } : d.isActive === true ? { lockReason: null, lockedAt: null, lockedBy: null } : {};
+      const u = await tx.user.update({ where: { id }, data: { fullName: d.fullName?.trim(), isActive: d.isActive, passwordHash: d.password ? hashPassword(d.password) : undefined, ...lock }, select: USER_SELECT });
+      await this.audit.log(tx, { actor: actor.username, action: 'user.update', entity: 'user', entityId: id, before: { isActive: before.isActive, roles: before.roles.map((r) => ({ role: r.role, propertyId: r.propertyId })) }, after: { isActive: u.isActive, roles: u.roles, passwordReset: !!d.password }, sensitive: true });
+      return u;
+    });
+  }
+
+  /** Thay toàn bộ chức danh của tài khoản (kiêm nhiệm: nhiều chức danh, mỗi chức danh một cơ sở hoặc toàn chuỗi) */
+  async setPositions(actor: AuthUser, id: string, positions: { positionId: string; propertyId?: string | null }[]) {
+    const before = await this.prisma.user.findUnique({ where: { id }, include: { roles: true, positions: { include: { position: true } } } });
+    if (!before) throw new NotFoundException('Không có tài khoản');
+    this.checkTarget(actor, before.roles);
+    await this.checkProps(positions.map((p) => p.propertyId ?? null));
+    await this.checkPositions(actor, positions.map((p) => p.positionId));
+    const key = (p: { positionId: string; propertyId?: string | null }) => `${p.positionId}|${p.propertyId ?? ''}`;
+    const uniq = [...new Map(positions.map((p) => [key(p), p])).values()];
+    return this.prisma.$transaction(async (tx) => {
+      await tx.userPosition.deleteMany({ where: { userId: id } });
+      if (uniq.length) await tx.userPosition.createMany({ data: uniq.map((p) => ({ userId: id, positionId: p.positionId, propertyId: p.propertyId ?? null, createdBy: actor.username })) });
+      const u = await tx.user.findUniqueOrThrow({ where: { id }, select: USER_SELECT });
+      await this.audit.log(tx, {
+        actor: actor.username,
+        action: 'user.positions',
+        entity: 'user',
+        entityId: id,
+        before: before.positions.map((p) => ({ code: p.position.code, propertyId: p.propertyId })),
+        after: u.positions.map((p) => ({ code: p.position.code, propertyId: p.propertyId })),
+        sensitive: true,
+      });
+      return u;
+    });
+  }
+
+  async lock(actor: AuthUser, id: string, reason: string) {
+    const u = await this.prisma.user.findUnique({ where: { id }, include: { roles: true } });
+    if (!u) throw new NotFoundException('Không có tài khoản');
+    this.checkTarget(actor, u.roles);
+    if (id === actor.id) throw new BadRequestException('Không tự khoá tài khoản của mình');
+    if (!u.isActive) throw new ConflictException('Tài khoản đã bị khoá');
+    return this.prisma.$transaction(async (tx) => {
+      const r = await tx.user.update({ where: { id }, data: { isActive: false, lockReason: reason.trim(), lockedAt: new Date(), lockedBy: actor.username }, select: USER_SELECT });
+      await this.audit.log(tx, { actor: actor.username, action: 'user.lock', entity: 'user', entityId: id, after: { reason }, sensitive: true });
+      return r;
+    });
+  }
+
+  async unlock(actor: AuthUser, id: string) {
+    const u = await this.prisma.user.findUnique({ where: { id }, include: { roles: true } });
+    if (!u) throw new NotFoundException('Không có tài khoản');
+    this.checkTarget(actor, u.roles);
+    if (u.isActive) throw new ConflictException('Tài khoản đang hoạt động');
+    const emp = await this.prisma.employee.findFirst({ where: { userId: id } });
+    if (emp?.status === 'TERMINATED') throw new ConflictException(`Nhân viên ${emp.code} đã nghỉ việc: tài khoản khoá vĩnh viễn, tạo tài khoản mới nếu quay lại làm`);
+    return this.prisma.$transaction(async (tx) => {
+      const r = await tx.user.update({ where: { id }, data: { isActive: true, lockReason: null, lockedAt: null, lockedBy: null }, select: USER_SELECT });
+      await this.audit.log(tx, { actor: actor.username, action: 'user.unlock', entity: 'user', entityId: id, before: { reason: u.lockReason }, sensitive: true });
+      return r;
+    });
+  }
+
+  // ------------------------------------------------------------ chốt chặn leo thang quyền
+
+  /** Người không phải quản trị toàn chuỗi không được cấp vai trò quản trị */
+  private checkGrant(actor: AuthUser, roles: Role[]) {
+    if (roles.includes(Role.ADMIN) && !isAdmin(actor)) throw new ForbiddenException('Chỉ quản trị toàn chuỗi được cấp vai trò quản trị');
+  }
+  /** ... và không được sửa tài khoản quản trị */
+  private checkTarget(actor: AuthUser, targetRoles: { role: Role }[]) {
+    if (targetRoles.some((r) => r.role === Role.ADMIN) && !isAdmin(actor)) throw new ForbiddenException('Chỉ quản trị toàn chuỗi được sửa tài khoản quản trị');
+  }
+  private async checkPositions(actor: AuthUser, ids: string[]) {
+    if (!ids.length) return;
+    const ps = await this.prisma.position.findMany({ where: { id: { in: ids } } });
+    if (ps.length !== new Set(ids).size) throw new BadRequestException('Có chức danh không tồn tại');
+    const off = ps.filter((p) => !p.isActive);
+    if (off.length) throw new BadRequestException(`Chức danh đã ngừng dùng: ${off.map((p) => p.code).join(', ')}`);
+    for (const p of ps) this.checkGrant(actor, p.roles);
+  }
+  private async checkProps(ids: (string | null)[]) {
+    const props = new Set((await this.prisma.property.findMany({ select: { id: true } })).map((p) => p.id));
+    for (const id of ids) if (id && !props.has(id)) throw new BadRequestException(`Không có cơ sở ${id}`);
+  }
+  private cleanPerms(perms: string[]) {
+    const bad = perms.filter((c) => !PERM_CODES.has(c));
+    if (bad.length) throw new BadRequestException(`Quyền không có trong danh mục: ${bad.join(', ')}`);
+    return [...new Set(perms)].sort();
+  }
+}
+

@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { AssetStatus } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, R } from '../auth/decorators';
+import { Allow, CurrentUser, R, Perm } from '../auth/decorators';
 import { AllocationRuleDto, AssetDto, DepreciationRunDto, DisposeDto, JournalTemplateDto, PERIOD, PeriodDto, PostTemplateDto, ReverseRunDto, UpdateAllocationRuleDto, UpdateAssetDto, UpdateJournalTemplateDto } from './dto';
 import { AssetsService } from './assets.service';
 import { JournalsService } from './journals.service';
@@ -26,6 +26,7 @@ export class AssetsController {
   }
   @Post('assets')
   @Allow(R.FINANCE, 'body:propertyId')
+  @Perm('FA.ASSET')
   create(@Body() dto: AssetDto, @CurrentUser() u: AuthUser) {
     return this.assets.create(dto, u);
   }
@@ -36,6 +37,7 @@ export class AssetsController {
   }
   @Post('assets/depreciation')
   @Allow(R.FINANCE, 'any')
+  @Perm('FA.DEPRECIATION')
   run(@Body() dto: DepreciationRunDto, @CurrentUser() u: AuthUser) {
     return this.assets.run(u, dto.period, dto.propertyId);
   }
@@ -46,6 +48,7 @@ export class AssetsController {
   }
   @Post('assets/depreciation/runs/:id/reverse')
   @Allow(R.FINANCE, 'any')
+  @Perm('FA.DEPRECIATION')
   reverseRun(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ReverseRunDto, @CurrentUser() u: AuthUser) {
     return this.assets.reverseRun(u, id, dto.date, dto.reason);
   }
@@ -56,11 +59,13 @@ export class AssetsController {
   }
   @Patch('assets/:id')
   @Allow(R.FINANCE, 'any')
+  @Perm('FA.ASSET')
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateAssetDto, @CurrentUser() u: AuthUser) {
     return this.assets.update(id, dto, u);
   }
   @Post('assets/:id/dispose')
   @Allow(R.FINANCE, 'any')
+  @Perm('FA.ASSET')
   dispose(@Param('id', ParseUUIDPipe) id: string, @Body() dto: DisposeDto, @CurrentUser() u: AuthUser) {
     return this.assets.dispose(u, id, dto);
   }
@@ -73,16 +78,19 @@ export class AssetsController {
   }
   @Post('journal-templates')
   @Allow(R.FINANCE, 'any')
+  @Perm('GL.JV')
   createTemplate(@Body() dto: JournalTemplateDto, @CurrentUser() u: AuthUser) {
     return this.journals.createTemplate(dto, u);
   }
   @Patch('journal-templates/:id')
   @Allow(R.FINANCE, 'any')
+  @Perm('GL.JV')
   updateTemplate(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateJournalTemplateDto, @CurrentUser() u: AuthUser) {
     return this.journals.updateTemplate(id, dto, u);
   }
   @Post('journal-templates/:id/post')
   @Allow(R.FINANCE, 'any')
+  @Perm('GL.JV')
   postTemplate(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PostTemplateDto, @CurrentUser() u: AuthUser) {
     return this.journals.postTemplate(id, dto, u);
   }
@@ -95,11 +103,13 @@ export class AssetsController {
   }
   @Post('allocation-rules')
   @Allow(R.FINANCE, 'any')
+  @Perm('FA.DEPRECIATION')
   createRule(@Body() dto: AllocationRuleDto, @CurrentUser() u: AuthUser) {
     return this.journals.createRule(dto, u);
   }
   @Patch('allocation-rules/:id')
   @Allow(R.FINANCE, 'any')
+  @Perm('FA.DEPRECIATION')
   updateRule(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateAllocationRuleDto, @CurrentUser() u: AuthUser) {
     return this.journals.updateRule(id, dto, u);
   }
@@ -110,6 +120,7 @@ export class AssetsController {
   }
   @Post('allocation-rules/:id/run')
   @Allow(R.FINANCE, 'any')
+  @Perm('FA.DEPRECIATION')
   runRule(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PeriodDto, @CurrentUser() u: AuthUser) {
     return this.journals.runRule(id, dto.period, u);
   }

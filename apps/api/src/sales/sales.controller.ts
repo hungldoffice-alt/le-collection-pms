@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put
 import { Role } from '@lc/db';
 import type { Response } from 'express';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser } from '../auth/decorators';
+import { Allow, CurrentUser, Perm } from '../auth/decorators';
 import { AgentBookingDto, CommissionQuery, CreateAgentDto, CreateContractDto, PayCommissionsDto, RangeQuery, SetAllotmentDto, UpdateAgentDto, UpdateContractDto, VoidCommissionDto } from './dto';
 import { SalesService } from './sales.service';
 
@@ -24,12 +24,14 @@ export class SalesController {
 
   @Allow(SALES, 'any')
   @Post('sales/agents')
+  @Perm('SM.AGENT')
   createAgent(@Body() dto: CreateAgentDto, @CurrentUser() u: AuthUser) {
     return this.sales.createAgent(dto, u);
   }
 
   @Allow(SALES, 'any')
   @Patch('sales/agents/:id')
+  @Perm('SM.AGENT')
   updateAgent(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateAgentDto, @CurrentUser() u: AuthUser) {
     return this.sales.updateAgent(id, dto, u);
   }
@@ -42,6 +44,7 @@ export class SalesController {
 
   @Allow(SALES, 'param:propertyId')
   @Post('properties/:propertyId/contracts')
+  @Perm('SM.CONTRACT')
   createContract(@Param('propertyId') pid: string, @Body() dto: CreateContractDto, @CurrentUser() u: AuthUser) {
     return this.sales.createContract(pid, dto, u);
   }
@@ -54,12 +57,14 @@ export class SalesController {
 
   @Allow(SALES, 'contract')
   @Patch('contracts/:id')
+  @Perm('SM.CONTRACT')
   updateContract(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateContractDto, @CurrentUser() u: AuthUser) {
     return this.sales.updateContract(id, dto, u);
   }
 
   @Allow(SALES, 'contract')
   @Put('contracts/:id/allotments')
+  @Perm('SM.CONTRACT')
   setAllotment(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SetAllotmentDto, @CurrentUser() u: AuthUser) {
     return this.sales.setAllotment(id, dto, u);
   }
@@ -84,6 +89,7 @@ export class SalesController {
 
   @Allow(BOOK, 'contract')
   @Post('contracts/:id/reservations')
+  @Perm('FO.RES.NEW')
   book(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AgentBookingDto, @CurrentUser() u: AuthUser) {
     return this.sales.book(id, dto, u);
   }
@@ -106,6 +112,7 @@ export class SalesController {
   @Allow(PAY, 'param:propertyId')
   @Post('properties/:propertyId/commissions/accrue')
   @HttpCode(200)
+  @Perm('SM.COMMISSION')
   accrue(@Param('propertyId') pid: string, @CurrentUser() u: AuthUser) {
     return this.sales.accrue(pid, u.username);
   }
@@ -113,6 +120,7 @@ export class SalesController {
   @Allow(PAY, 'param:propertyId')
   @Post('properties/:propertyId/commissions/pay')
   @HttpCode(200)
+  @Perm('SM.COMMISSION')
   pay(@Param('propertyId') pid: string, @Body() dto: PayCommissionsDto, @CurrentUser() u: AuthUser) {
     return this.sales.pay(pid, dto.ids, dto.paidRef, u.username);
   }
@@ -120,6 +128,7 @@ export class SalesController {
   @Allow([Role.MANAGER], 'commission')
   @Post('commissions/:id/void')
   @HttpCode(200)
+  @Perm('SM.COMMISSION')
   voidCommission(@Param('id', ParseUUIDPipe) id: string, @Body() dto: VoidCommissionDto, @CurrentUser() u: AuthUser) {
     return this.sales.voidCommission(id, dto.reason, u.username);
   }

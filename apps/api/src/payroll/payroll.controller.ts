@@ -2,7 +2,7 @@ import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Patch, Post, Put, 
 import { Role } from '@lc/db';
 import type { IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, Sensitive } from '../auth/decorators';
+import { Allow, CurrentUser, Sensitive, Perm } from '../auth/decorators';
 import type { PayrollConfig } from './calc';
 import { CancelPayrollDto, ComputePayrollDto, PayPayrollDto, PayrollLineDto, PayrollSettingsDto } from './dto';
 import { PAY_APPROVE, PAY_EDIT, PAY_VIEW, PayrollService } from './payroll.service';
@@ -20,6 +20,7 @@ export class PayrollController {
   }
   @Put('payroll-settings')
   @Allow([Role.ACCOUNTANT, Role.MANAGER], 'any')
+  @Perm('PAY.SETTINGS')
   updateSettings(@Body() dto: PayrollSettingsDto, @CurrentUser() u: AuthUser) {
     return this.pay.updateSettings(dto.config as Partial<PayrollConfig>, u);
   }
@@ -31,6 +32,7 @@ export class PayrollController {
   }
   @Post('properties/:propertyId/payroll')
   @Allow(PAY_EDIT, 'param:propertyId')
+  @Perm('PAY.COMPUTE')
   compute(@Param('propertyId') pid: string, @Body() dto: ComputePayrollDto, @CurrentUser() u: AuthUser) {
     return this.pay.compute(pid, dto.month, u);
   }
@@ -42,16 +44,19 @@ export class PayrollController {
   }
   @Patch('payroll-lines/:id')
   @Allow(PAY_EDIT, 'any')
+  @Perm('PAY.COMPUTE')
   setLine(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PayrollLineDto, @CurrentUser() u: AuthUser) {
     return this.pay.setLine(id, BigInt(dto.bonus), dto.note?.trim() || null, u);
   }
   @Post('payroll/:id/approve')
   @Allow(PAY_APPROVE, 'any')
+  @Perm('PAY.APPROVE')
   approve(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
     return this.pay.approve(id, u);
   }
   @Post('payroll/:id/pay')
   @Allow(PAY_APPROVE, 'any')
+  @Perm('PAY.APPROVE')
   payOut(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PayPayrollDto, @CurrentUser() u: AuthUser) {
     return this.pay.pay(id, dto.method, dto.date as IsoDate, u);
   }

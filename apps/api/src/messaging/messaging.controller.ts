@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, Public, R } from '../auth/decorators';
+import { Allow, CurrentUser, Public, R, Perm } from '../auth/decorators';
 import { CreateTemplateDto, HandleSurveyDto, OutboxQuery, SurveyDto, SurveyQuery, TemplateDto } from './dto';
 import { MessagingService } from './messaging.service';
 
@@ -73,12 +73,14 @@ export class MessagingController {
   /** Quyền theo phạm vi mẫu kiểm trong service: "*" cần quản trị/quản lý toàn chuỗi */
   @Allow([Role.MANAGER], 'any')
   @Patch('message-templates/:id')
+  @Perm('SYS.CONFIG')
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: TemplateDto, @CurrentUser() u: AuthUser) {
     return this.m.updateTemplate(id, dto, u);
   }
 
   @Allow([Role.MANAGER], 'any')
   @Post('message-templates')
+  @Perm('SYS.CONFIG')
   create(@Body() dto: CreateTemplateDto, @CurrentUser() u: AuthUser) {
     return this.m.createTemplate(dto, u);
   }

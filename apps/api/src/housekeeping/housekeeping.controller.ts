@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser } from '../auth/decorators';
+import { Allow, CurrentUser, Perm } from '../auth/decorators';
 import { AssignDto, OutOfOrderDto, SetHkStatusDto } from './dto';
 import { HousekeepingService } from './housekeeping.service';
 
@@ -27,6 +27,7 @@ export class HousekeepingController {
 
   @Allow(HK, 'room')
   @Post('rooms/:id/hk-status')
+  @Perm('HK.STATUS')
   setStatus(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SetHkStatusDto, @CurrentUser() u: AuthUser) {
     return this.hk.setStatus(id, dto.status, u, dto.note);
   }
@@ -34,18 +35,21 @@ export class HousekeepingController {
   /** Phân công: quản lý hoặc lễ tân */
   @Allow([Role.MANAGER, Role.FRONT_OFFICE], 'param:propertyId')
   @Post('properties/:propertyId/housekeeping/assign')
+  @Perm('HK.ASSIGN')
   assign(@Param('propertyId') propertyId: string, @Body() dto: AssignDto, @CurrentUser() u: AuthUser) {
     return this.hk.assign(propertyId, dto.roomIds, dto.userId, u);
   }
 
   @Allow([Role.MANAGER, Role.FRONT_OFFICE], 'room')
   @Post('rooms/:id/out-of-order')
+  @Perm('HK.OOO')
   ooo(@Param('id', ParseUUIDPipe) id: string, @Body() dto: OutOfOrderDto, @CurrentUser() u: AuthUser) {
     return this.hk.outOfOrder(id, dto, u);
   }
 
   @Allow([Role.MANAGER, Role.FRONT_OFFICE], 'outOfOrder')
   @Post('out-of-orders/:id/return')
+  @Perm('HK.OOO')
   back(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
     return this.hk.returnToService(id, u);
   }

@@ -4,7 +4,8 @@ import { OccupancyBars } from '@/components/pms/charts';
 import { PageHeader, Stat } from '@/components/pms/layout';
 import { propertyStyle } from '@/components/pms/property';
 import { Alert } from '@/components/ui/alert';
-import { type Dashboard, type Property } from '@/lib/api';
+import { type Dashboard, type Me, type Property } from '@/lib/api';
+import { visibleModules } from '@/lib/modules';
 import { dmy, vndShort } from '@/lib/format';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
@@ -13,6 +14,8 @@ import { cn } from '@/lib/utils';
 export default async function Home() {
   let props: Property[] = [];
   let err = '';
+  const me = await api<Me>('/auth/me').catch(() => null);
+  const mods = visibleModules(me);
   try {
     props = await api<Property[]>('/properties');
   } catch (e) {
@@ -42,6 +45,24 @@ export default async function Home() {
           <Stat label="Doanh thu phòng 14 ngày tới" value={vndShort(total.rev14)} sub="Đã đặt, giá gồm phí và VAT" />
         </section>
       )}
+      <section aria-labelledby="modules" className="space-y-2">
+        <h2 id="modules" className="text-sm font-semibold text-muted-foreground">Phân hệ</h2>
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+          {mods.map((m) => (
+            <li key={m.key} className="rounded-xl border bg-card p-3">
+              <Link href={m.items[0].href} className="flex items-center gap-2 font-medium hover:text-primary">
+                <m.icon className="size-5 text-primary" />
+                {m.label}
+              </Link>
+              <ul className="mt-2 space-y-0.5 text-sm">
+                {m.items.slice(0, 5).map((i) => (
+                  <li key={i.href}><Link href={i.href} className="block rounded px-1 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">{i.label}</Link></li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      </section>
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {props.map((p) => {
           const s = propertyStyle(p.id);

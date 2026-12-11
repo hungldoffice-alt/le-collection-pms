@@ -1,5 +1,5 @@
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, R, Sensitive } from '../auth/decorators';
+import { Allow, CurrentUser, R, Sensitive, Perm } from '../auth/decorators';
 import { Role } from '@lc/db';
 import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { AddSharerDto, CancelReservationDto, ChangeDatesDto, ConfirmWaitlistDto, CopyReservationDto, ExtraBedDto, WaitlistDto, CreateReservationDto, ListReservationsQuery, MoveRoomDto, NoShowDto, SetRateDto, UpdateReservationDto } from './dto';
@@ -44,30 +44,35 @@ export class ReservationsController {
 
   @Allow(R.FRONT, 'reservation')
   @Patch('reservations/:id')
+  @Perm('FO.RES.EDIT')
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateReservationDto, @CurrentUser() u?: AuthUser) {
     return this.desk.update(id, dto, u?.username);
   }
 
   @Allow(R.FRONT, 'reservation')
   @Post('reservations/:id/move-room')
+  @Perm('FO.RES.EDIT')
   moveRoom(@Param('id', ParseUUIDPipe) id: string, @Body() dto: MoveRoomDto, @CurrentUser() u?: AuthUser) {
     return this.desk.moveRoom(id, dto, u?.username);
   }
 
   @Allow(R.FRONT, 'reservation')
   @Post('reservations/:id/change-dates')
+  @Perm('FO.RES.EDIT')
   changeDates(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ChangeDatesDto, @CurrentUser() u?: AuthUser) {
     return this.desk.changeDates(id, dto, u?.username);
   }
 
   @Allow(R.FRONT, 'reservation')
   @Post('reservations/:id/rate')
+  @Perm('FO.RES.RATE')
   setRate(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SetRateDto, @CurrentUser() u?: AuthUser) {
     return this.desk.setRate(id, dto, u?.username);
   }
 
   @Allow(R.FRONT, 'reservation')
   @Post('reservations/:id/no-show')
+  @Perm('FO.RES.CANCEL')
   noShow(@Param('id', ParseUUIDPipe) id: string, @Body() dto: NoShowDto, @CurrentUser() u?: AuthUser) {
     return this.desk.noShow(id, dto.reason, u?.username);
   }
@@ -81,18 +86,21 @@ export class ReservationsController {
 
   @Allow(R.FRONT, 'body:propertyId')
   @Post('reservations/waitlist')
+  @Perm('FO.RES.NEW')
   addWaitlist(@Body() dto: WaitlistDto, @CurrentUser() u?: AuthUser) {
     return this.extras.addWaitlist(dto, u?.username);
   }
 
   @Allow(R.FRONT, 'reservation')
   @Post('reservations/:id/confirm-waitlist')
+  @Perm('FO.RES.EDIT')
   confirmWaitlist(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ConfirmWaitlistDto, @CurrentUser() u?: AuthUser) {
     return this.extras.confirmWaitlist(id, dto, u?.username);
   }
 
   @Allow(R.FRONT, 'reservation')
   @Post('reservations/:id/extra-bed')
+  @Perm('FO.RES.EDIT')
   extraBed(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ExtraBedDto, @CurrentUser() u?: AuthUser) {
     return this.extras.setExtraBed(id, dto, u?.username);
   }
@@ -100,6 +108,7 @@ export class ReservationsController {
   /** Khôi phục đặt phòng đã huỷ (giữ lại đúng phòng và ngày cũ nếu còn trống). */
   @Allow(R.FRONT, 'reservation')
   @Post('reservations/:id/reinstate')
+  @Perm('FO.RES.REINSTATE')
   reinstate(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u?: AuthUser) {
     return this.extras.reinstate(id, u?.username);
   }
@@ -107,6 +116,7 @@ export class ReservationsController {
   /** Nhân bản sang ngày khác: cùng khách, hạng phòng, giá, nguồn. */
   @Allow(R.FRONT, 'reservation')
   @Post('reservations/:id/copy')
+  @Perm('FO.RES.NEW')
   copy(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CopyReservationDto, @CurrentUser() u?: AuthUser) {
     return this.extras.copy(id, dto, u?.username);
   }
@@ -114,6 +124,7 @@ export class ReservationsController {
   /** Khách ở chung phòng, có folio riêng. */
   @Allow(R.FRONT, 'reservation')
   @Post('reservations/:id/sharers')
+  @Perm('FO.RES.EDIT')
   addSharer(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AddSharerDto, @CurrentUser() u?: AuthUser) {
     return this.extras.addSharer(id, dto, u?.username);
   }
@@ -121,12 +132,14 @@ export class ReservationsController {
   /** Tách khách ở chung (trả phòng trước): folio riêng phải hết số dư. */
   @Allow(R.FRONT, 'reservation')
   @Post('reservations/:id/sharers/:occupantId/break')
+  @Perm('FO.RES.EDIT')
   breakShare(@Param('id', ParseUUIDPipe) id: string, @Param('occupantId', ParseUUIDPipe) occupantId: string, @CurrentUser() u?: AuthUser) {
     return this.extras.breakShare(id, occupantId, u?.username);
   }
 
   @Allow(R.FRONT, 'body:propertyId')
   @Post('reservations')
+  @Perm('FO.RES.NEW')
   create(@Body() dto: CreateReservationDto, @CurrentUser() u?: AuthUser) {
     return this.reservations.create(dto, u?.username);
   }
@@ -142,18 +155,21 @@ export class ReservationsController {
 
   @Allow(R.FRONT, 'reservation')
   @Post('reservations/:id/cancel')
+  @Perm('FO.RES.CANCEL')
   cancel(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelReservationDto, @CurrentUser() u?: AuthUser) {
     return this.reservations.cancel(id, dto.reason, u?.username);
   }
 
   @Allow(R.FRONT, 'reservation')
   @Post('reservations/:id/check-in')
+  @Perm('FO.CHECKIN')
   checkIn(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u?: AuthUser) {
     return this.reservations.checkIn(id, u?.username);
   }
 
   @Allow(R.FRONT, 'reservation')
   @Post('reservations/:id/check-out')
+  @Perm('FO.CHECKOUT')
   checkOut(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CheckOutDto, @CurrentUser() u?: AuthUser) {
     return this.reservations.checkOut(id, u?.username, dto?.payments ?? []);
   }
@@ -168,6 +184,7 @@ export class ReservationsController {
   /** Mở thêm folio cho đặt phòng */
   @Allow(R.FRONT, 'reservation')
   @Post('reservations/:id/folios')
+  @Perm('CH.POST')
   addFolio(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AddFolioDto, @CurrentUser() u?: AuthUser) {
     return this.desk.addFolio(id, dto.label, u?.username);
   }
@@ -175,6 +192,7 @@ export class ReservationsController {
   /** Huỷ trả phòng trong ngày: chỉ quản lý */
   @Allow([Role.MANAGER], 'reservation')
   @Post('reservations/:id/undo-check-out')
+  @Perm('FO.CHECKOUT.UNDO')
   undoCheckOut(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u?: AuthUser) {
     return this.reservations.undoCheckOut(id, u?.username);
   }

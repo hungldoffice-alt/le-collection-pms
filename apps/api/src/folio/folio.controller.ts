@@ -1,5 +1,5 @@
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, R } from '../auth/decorators';
+import { Allow, CurrentUser, R, Perm } from '../auth/decorators';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { Role } from '@lc/db';
 import { PaymentDto, PostChargeDto, RebateDto, TransferDto, VoidDto } from './dto';
@@ -17,18 +17,21 @@ export class FolioController {
 
   @Allow(R.CASHIER, 'folio')
   @Post('folios/:id/charges')
+  @Perm('CH.POST')
   charge(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PostChargeDto, @CurrentUser() u?: AuthUser) {
     return this.folio.postCharge(id, dto, u?.username);
   }
 
   @Allow(R.CASHIER, 'folio')
   @Post('folios/:id/payments')
+  @Perm('CH.PAYMENT')
   pay(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PaymentDto, @CurrentUser() u?: AuthUser) {
     return this.folio.pay(id, dto, u?.username);
   }
 
   @Allow(R.CASHIER, 'folio')
   @Post('folios/:id/close')
+  @Perm('CH.CLOSE')
   close(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u?: AuthUser) {
     return this.folio.close(id, u?.username);
   }
@@ -36,6 +39,7 @@ export class FolioController {
   /** Giảm trừ, điều chỉnh: chỉ kế toán và quản lý */
   @Allow(R.FINANCE, 'folioLine')
   @Post('folio-lines/:id/rebate')
+  @Perm('CH.REBATE')
   rebate(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RebateDto, @CurrentUser() u?: AuthUser) {
     return this.folio.rebate(id, dto.reason, dto.amount, u?.username);
   }
@@ -43,6 +47,7 @@ export class FolioController {
   /** Huỷ dòng phát sinh trong ngày (trước Night Audit), có lý do */
   @Allow([Role.FRONT_OFFICE, Role.ACCOUNTANT, Role.MANAGER], 'folioLine')
   @Post('folio-lines/:id/void')
+  @Perm('CH.VOID')
   voidLine(@Param('id', ParseUUIDPipe) id: string, @Body() dto: VoidDto, @CurrentUser() u?: AuthUser) {
     return this.folio.voidLine(id, dto.reason, u?.username);
   }
@@ -50,6 +55,7 @@ export class FolioController {
   /** Huỷ khoản thu trong ngày (trước Night Audit), có lý do */
   @Allow([Role.FRONT_OFFICE, Role.ACCOUNTANT, Role.MANAGER], 'folio')
   @Post('folios/:id/payments/:paymentId/void')
+  @Perm('CH.VOID')
   voidPayment(@Param('id', ParseUUIDPipe) id: string, @Param('paymentId', ParseUUIDPipe) paymentId: string, @Body() dto: VoidDto, @CurrentUser() u?: AuthUser) {
     return this.folio.voidPayment(id, paymentId, dto.reason, u?.username);
   }
@@ -57,6 +63,7 @@ export class FolioController {
   /** Chuyển dòng phát sinh / khoản thu sang folio khác cùng cơ sở */
   @Allow([Role.FRONT_OFFICE, Role.ACCOUNTANT, Role.MANAGER], 'folio')
   @Post('folios/:id/transfer')
+  @Perm('CH.TRANSFER')
   transfer(@Param('id', ParseUUIDPipe) id: string, @Body() dto: TransferDto, @CurrentUser() u?: AuthUser) {
     return this.folio.transfer(id, dto, u?.username);
   }

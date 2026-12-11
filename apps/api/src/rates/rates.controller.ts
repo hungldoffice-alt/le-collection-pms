@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { LostItemStatus, Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, R } from '../auth/decorators';
+import { Allow, CurrentUser, R, Perm } from '../auth/decorators';
 import { BookServiceDto, CloseLostItemDto, ExchangeRateDto, LostItemDto, PackagesDto, QuoteQuery, RatePlanDto, RatePriceDto, SpecialServiceDto, UpdateRatePlanDto, UpdateSpecialServiceDto } from './dto';
 import { RATE_ROLES, RatesService, SERVICE_ROLES } from './rates.service';
 
@@ -20,26 +20,31 @@ export class RatesController {
   }
   @Post('properties/:propertyId/rate-plans')
   @Allow(RATE_ROLES, 'param:propertyId')
+  @Perm('SM.RATE')
   createPlan(@Param('propertyId') pid: string, @Body() dto: RatePlanDto, @CurrentUser() u: AuthUser) {
     return this.rates.createPlan(pid, dto, u);
   }
   @Patch('rate-plans/:id')
   @Allow(RATE_ROLES, 'any')
+  @Perm('SM.RATE')
   updatePlan(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateRatePlanDto, @CurrentUser() u: AuthUser) {
     return this.rates.updatePlan(id, dto, u);
   }
   @Post('rate-plans/:id/prices')
   @Allow(RATE_ROLES, 'any')
+  @Perm('SM.RATE')
   addPrice(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RatePriceDto, @CurrentUser() u: AuthUser) {
     return this.rates.addPrice(id, dto, u);
   }
   @Delete('rate-plan-prices/:id')
   @Allow(RATE_ROLES, 'any')
+  @Perm('SM.RATE')
   deletePrice(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
     return this.rates.deletePrice(id, u);
   }
   @Put('rate-plans/:id/packages')
   @Allow(RATE_ROLES, 'any')
+  @Perm('SM.RATE')
   packages(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PackagesDto, @CurrentUser() u: AuthUser) {
     return this.rates.setPackages(id, dto, u);
   }
@@ -59,6 +64,7 @@ export class RatesController {
   }
   @Put('exchange-rates')
   @Allow(R.FINANCE, 'any')
+  @Perm('SYS.CONFIG')
   setFx(@Body() dto: ExchangeRateDto, @CurrentUser() u: AuthUser) {
     return this.rates.setExchangeRate(dto, u);
   }
@@ -71,11 +77,13 @@ export class RatesController {
   }
   @Post('properties/:propertyId/special-services')
   @Allow([Role.MANAGER, Role.FRONT_OFFICE], 'param:propertyId')
+  @Perm('SM.RATE')
   createService(@Param('propertyId') pid: string, @Body() dto: SpecialServiceDto, @CurrentUser() u: AuthUser) {
     return this.rates.createService(pid, dto, u);
   }
   @Patch('special-services/:id')
   @Allow([Role.MANAGER, Role.FRONT_OFFICE], 'any')
+  @Perm('SM.RATE')
   updateService(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateSpecialServiceDto, @CurrentUser() u: AuthUser) {
     return this.rates.updateService(id, dto, u);
   }
@@ -86,6 +94,7 @@ export class RatesController {
   }
   @Post('reservations/:id/services')
   @Allow([...R.FRONT, Role.SALES], 'reservation')
+  @Perm('FO.RES.EDIT')
   book(@Param('id', ParseUUIDPipe) id: string, @Body() dto: BookServiceDto, @CurrentUser() u: AuthUser) {
     return this.rates.bookService(id, dto, u);
   }
@@ -96,11 +105,13 @@ export class RatesController {
   }
   @Post('reservation-services/:id/done')
   @Allow(SERVICE_ROLES, 'any')
+  @Perm('FO.RES.EDIT')
   done(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
     return this.rates.completeService(id, u);
   }
   @Post('reservation-services/:id/cancel')
   @Allow(R.FRONT, 'any')
+  @Perm('FO.RES.EDIT')
   cancelService(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
     return this.rates.cancelService(id, u);
   }
@@ -119,11 +130,13 @@ export class RatesController {
   }
   @Post('lost-items')
   @Allow(SERVICE_ROLES, 'body:propertyId')
+  @Perm('HK.LOSTFOUND')
   createLost(@Body() dto: LostItemDto, @CurrentUser() u: AuthUser) {
     return this.rates.createLost(dto, u);
   }
   @Post('lost-items/:id/close')
   @Allow(SERVICE_ROLES, 'any')
+  @Perm('HK.LOSTFOUND')
   closeLost(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CloseLostItemDto, @CurrentUser() u: AuthUser) {
     return this.rates.closeLost(id, dto, u);
   }

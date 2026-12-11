@@ -1,8 +1,12 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Role } from '@lc/db';
 import { AuthService } from './auth.service';
 import type { AuthUser } from './auth.types';
 import { Allow, CurrentUser, Public } from './decorators';
-import { ChangePasswordDto, CreateUserDto, LoginDto, UpdateUserDto } from './dto';
+import { ChangePasswordDto, LoginDto } from './dto';
+
+/** Mọi tài khoản đã đăng nhập, kể cả chỉ có chức danh */
+const ANYONE = Object.values(Role);
 
 @Controller()
 export class AuthController {
@@ -15,41 +19,25 @@ export class AuthController {
     return this.auth.login(dto.username, dto.password);
   }
 
-  /** Mọi tài khoản đã đăng nhập */
-  @Allow(['ADMIN', 'MANAGER', 'FRONT_OFFICE', 'ACCOUNTANT', 'HOUSEKEEPING'], 'any')
+  /** Tài khoản đang đăng nhập: vai trò hiệu lực theo cơ sở và quyền chi tiết (để giao diện ẩn mục không dùng được) */
+  @Allow(ANYONE, 'any')
   @Get('auth/me')
   me(@CurrentUser() user: AuthUser) {
     return user;
   }
 
   /** Vé 2 phút để mở WebSocket từ trình duyệt; mọi tài khoản đã đăng nhập */
-  @Allow(['ADMIN', 'MANAGER', 'FRONT_OFFICE', 'ACCOUNTANT', 'HOUSEKEEPING', 'SPA', 'FNB', 'SALES', 'VIEWER'], 'any')
+  @Allow(ANYONE, 'any')
   @Post('auth/socket-ticket')
   @HttpCode(200)
   socketTicket(@CurrentUser() user: AuthUser) {
     return this.auth.socketTicket(user);
   }
 
-  @Allow(['ADMIN', 'MANAGER', 'FRONT_OFFICE', 'ACCOUNTANT', 'HOUSEKEEPING'], 'any')
+  @Allow(ANYONE, 'any')
   @Post('auth/change-password')
   @HttpCode(200)
   changePassword(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto) {
     return this.auth.changePassword(user, dto.currentPassword, dto.newPassword);
-  }
-
-  // Quản lý tài khoản: chỉ ADMIN (không khai báo @Allow)
-  @Get('users')
-  list() {
-    return this.auth.listUsers();
-  }
-
-  @Post('users')
-  create(@CurrentUser() user: AuthUser, @Body() dto: CreateUserDto) {
-    return this.auth.createUser(user, dto);
-  }
-
-  @Patch('users/:id')
-  update(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateUserDto) {
-    return this.auth.updateUser(user, id, dto);
   }
 }
