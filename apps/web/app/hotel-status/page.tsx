@@ -1,3 +1,4 @@
+import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import type { HotelStatus, HotelStatusRoom, Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -28,7 +29,7 @@ const floorOf = (n: string) => {
 
 /** Hotel Status: toàn cảnh phòng của ngày kinh doanh, kết hợp lễ tân (có khách, đến, đi) và buồng phòng (sạch, bẩn, hỏng). */
 export default async function HotelStatusPage({ searchParams }: { searchParams: { property?: string; f?: string } }) {
-  const props = (await api<Property[]>('/properties').catch(() => [] as Property[])).filter((p) => p.kind !== 'SPA');
+  const props = (await api<Property[]>('/properties').catch(() => [] as Property[])).filter((p) => hasRooms(p.kind));
   const pid = props.find((p) => p.id === searchParams.property)?.id ?? props[0]?.id ?? 'LE_BOUTIQUE';
   const f: Filter = (Object.keys(MATCH) as Filter[]).includes(searchParams.f as Filter) ? (searchParams.f as Filter) : 'all';
   const [hs, me] = await Promise.all([api<HotelStatus>(`/properties/${pid}/hotel-status`).catch(() => null), api<Me>('/auth/me')]);

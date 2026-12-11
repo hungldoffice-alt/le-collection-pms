@@ -5,13 +5,18 @@ import { PageHeader } from '@/components/pms/layout';
 import { CompanyForm, SeriesForm } from '../../invoices/invoices-client';
 import type { Company, Series } from '../../invoices/types';
 import { PropertyDialog } from './property-client';
+import { NewPropertyDialog, PropertyStatusActions } from './new-property';
+import { PROPERTY_KINDS, PROPERTY_STATUS } from '@lc/shared';
+import { cn } from '@/lib/utils';
 
-const KIND_VI: Record<string, string> = { HOTEL: 'Khách sạn', RESORT: 'Khu nghỉ dưỡng', VILLA: 'Biệt thự', GLAMPING: 'Glamping', SPA: 'Spa' };
+const KIND_VI: Record<string, string> = PROPERTY_KINDS;
+const STATUS_TONE: Record<string, string> = { SETUP: 'bg-warning/10 text-warning', ACTIVE: 'bg-success/10 text-success', SUSPENDED: 'bg-muted text-muted-foreground', CLOSED: 'bg-destructive/10 text-destructive' };
 
 /** Doanh nghiệp (Opera Property Configuration / Smile Hotel Information): pháp nhân, cơ sở, phí phục vụ, thuế, ký hiệu hoá đơn */
 export default async function CompanyPage() {
   const me = await api<Me>('/auth/me');
   const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
+  const chainAdmin = me.roles.some((r) => r.role === 'ADMIN' && r.propertyId === null);
   const finance = isAdmin || me.roles.some((r) => r.role === 'MANAGER' || r.role === 'ACCOUNTANT');
   const [company, props, all, series] = await Promise.all([
     api<Company | null>('/company'),
@@ -22,30 +27,33 @@ export default async function CompanyPage() {
   const names = Object.fromEntries(all.map((p) => [p.id, p.name]));
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      <PageHeader title="Công ty, cơ sở, thuế" description="Một pháp nhân cho cả chuỗi. Mỗi cơ sở có phí phục vụ, thuế mặc định và ký hiệu hoá đơn riêng." />
+      <PageHeader title="Công ty, cơ sở, thuế" description="Một pháp nhân cho cả chuỗi. Thuê thêm khách sạn, nhà hàng, spa thì thêm cơ sở ở đây; mỗi cơ sở có phí phục vụ, thuế mặc định và ký hiệu hoá đơn riêng." />
       <section className="space-y-2">
-        <h2 className="text-base font-semibold">Cơ sở</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold">Cơ sở ({props.filter((p) => p.status !== 'CLOSED').length} đang dùng)</h2>
+          {chainAdmin && <NewPropertyDialog templates={props} />}
+        </div>
         <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
           <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
-              <tr><th className="px-3 py-2">Mã</th><th className="px-3 py-2">Tên, địa chỉ</th><th className="px-3 py-2">Loại</th><th className="px-3 py-2 text-right">Phí phục vụ</th><th className="px-3 py-2 text-right">VAT mặc định</th><th className="px-3 py-2">Ngày kinh doanh</th><th className="px-3 py-2" /></tr>
+              <tr><th className="px-3 py-2">Mã</th><th className="px-3 py-2">Tên, địa chỉ</th><th className="px-3 py-2">Loại, trạng thái</th><th className="px-3 py-2 text-right">Phí phục vụ</th><th className="px-3 py-2 text-right">VAT mặc định</th><th className="px-3 py-2">Ngày kinh doanh</th><th className="px-3 py-2" /></tr>
             </thead>
             <tbody className="divide-y">
               {props.map((p) => (
                 <tr key={p.id}>
                   <td className="px-3 py-2 font-mono text-xs">{p.id}</td>
                   <td className="px-3 py-2"><div className="font-medium">{p.name}</div><div className="text-xs text-muted-foreground">{p.address ?? 'Chưa có địa chỉ'}</div></td>
-                  <td className="px-3 py-2">{KIND_VI[p.kind] ?? p.kind}</td>
+                  <td className="px-3 py-2">{KIND_VI[p.kind] ?? p.kind}<div><span className={cn('mt-1 inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-2xs font-medium', STATUS_TONE[p.status])}>{PROPERTY_STATUS[p.status] ?? p.status}</span></div></td>
                   <td className="px-3 py-2 text-right tabular-nums">{p.serviceChargeBp / 100}%</td>
                   <td className="px-3 py-2 text-right tabular-nums">{p.defaultVatBp / 100}%</td>
                   <td className="px-3 py-2 tabular-nums">{p.businessDate.slice(0, 10).split('-').reverse().join('/')}</td>
-                  <td className="px-3 py-2 text-right">{hasPermAt(me, 'SYS.CONFIG.COMPANY', p.id) && <PropertyDialog p={p} />}</td>
+                  <td className="px-3 py-2 text-right"><span className="inline-flex flex-wrap justify-end gap-1">{p.status !== 'CLOSED' && hasPermAt(me, 'SYS.CONFIG.COMPANY', p.id) && <PropertyDialog p={p} />}{chainAdmin && <PropertyStatusActions p={p} />}</span></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="text-xs text-muted-foreground">Ngày kinh doanh chỉ chuyển khi chạy kiểm toán đêm. Giờ nhận, trả phòng theo cơ sở sẽ bổ sung sau.</p>
+        <p className="text-xs text-muted-foreground">Ngày kinh doanh chỉ chuyển khi chạy kiểm toán đêm. Cơ sở mới ở trạng thái Đang thiết lập: gán chức danh cho nhân viên tại cơ sở đó, kiểm tra phòng và giá ở Cấu hình phòng, rồi bấm Kích hoạt. Giờ nhận, trả phòng theo cơ sở sẽ bổ sung sau.</p>
       </section>
       <div id="series" className="grid gap-4 lg:grid-cols-2">
         <CompanyForm company={company} editable={isAdmin} />

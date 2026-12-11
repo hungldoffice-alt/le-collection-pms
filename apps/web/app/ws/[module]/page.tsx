@@ -1,3 +1,4 @@
+import { hasOutlets, hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
@@ -17,7 +18,7 @@ export default async function WorkspacePage({ params, searchParams }: { params: 
   if (!ws) notFound();
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const chain = me.roles.some((r) => r.propertyId === null);
-  const mine = props.filter((p) => (ws.spa ? true : p.kind !== 'SPA') && (chain || me.roles.some((r) => r.propertyId === p.id)));
+  const mine = props.filter((p) => (ws.spa ? true : ['fo', 'cashier', 'hk', 'sm'].includes(ws.slug) ? hasRooms(p.kind) : hasOutlets(p.kind)) && (chain || me.roles.some((r) => r.propertyId === p.id)));
   const pid = mine.find((p) => p.id === searchParams.property)?.id ?? mine[0]?.id;
   if (!pid) return <EmptyState title="Tài khoản chưa được gán cơ sở nào" description="Nhờ quản trị gán chức danh tại một cơ sở." />;
   const data = await api<Workspace>(`/properties/${pid}/workspace/${ws.slug}`).catch((e) => {

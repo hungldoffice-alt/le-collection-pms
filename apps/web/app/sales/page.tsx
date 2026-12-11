@@ -1,3 +1,4 @@
+import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { vnd, type AllotmentBoard, type BookingCatalog, type CommissionRow, type Me, type Production, type Property, type SalesAgent, type SalesContract } from '@/lib/api';
 import { RankBars } from '@/components/pms/charts';
@@ -19,7 +20,7 @@ const KIND: Record<string, string> = { TA: 'Đại lý (TA)', TO: 'Lữ hành (T
 export default async function SalesPage({ searchParams }: { searchParams: { property?: string; tab?: string; from?: string; to?: string; by?: string } }) {
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
-  const allowed = props.filter((p) => p.kind !== 'SPA' && (global || me.roles.some((r) => r.propertyId === p.id && ['MANAGER', 'SALES', 'FRONT_OFFICE', 'ACCOUNTANT'].includes(r.role))));
+  const allowed = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id && ['MANAGER', 'SALES', 'FRONT_OFFICE', 'ACCOUNTANT'].includes(r.role))));
   const prop = allowed.find((p) => p.id === searchParams.property) ?? allowed[0];
   if (!prop) return <p>Phần này dành cho kinh doanh, lễ tân, kế toán và quản lý.</p>;
   const has = (...roles: string[]) => me.roles.some((r) => r.role === 'ADMIN' || (roles.includes(r.role) && (r.propertyId === null || r.propertyId === prop.id)));

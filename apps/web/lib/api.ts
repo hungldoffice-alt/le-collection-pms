@@ -37,6 +37,9 @@ export interface Property {
   name: string;
   kind: string;
   businessDate: string;
+  shortName?: string | null;
+  status?: 'SETUP' | 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+  address?: string | null;
 }
 
 export interface AuditPreview {
@@ -567,4 +570,4 @@ export interface KitchenTicket { id: string; station: string; course: number; cr
 export interface KitchenBoard { stations: Record<string, number>; tickets: KitchenTicket[] }
 
 /** Danh mục cơ sở kèm phí phục vụ, thuế mặc định (GET config/properties) */
-export interface PropertySettings { id: string; name: string; kind: string; address: string | null; timezone: string; businessDate: string; serviceChargeBp: number; defaultVatBp: number }
+export interface PropertySettings { id: string; name: string; shortName?: string | null; kind: string; status: 'SETUP' | 'ACTIVE' | 'SUSPENDED' | 'CLOSED'; openedOn?: string | null; closedOn?: string | null; address: string | null; timezone: string; businessDate: string; serviceChargeBp: number; defaultVatBp: number }

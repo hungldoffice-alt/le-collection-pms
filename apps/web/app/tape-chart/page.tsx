@@ -1,3 +1,4 @@
+import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { BarChart3, ChevronLeft, ChevronRight } from 'lucide-react';
 import { type Grid, type GridReservation, type GridRoom, type NightState, type Property } from '@/lib/api';
@@ -40,7 +41,7 @@ function segments(room: GridRoom): Segment[] {
 
 export default async function TapeChart({ searchParams }: { searchParams: { property?: string; from?: string; days?: string; type?: string } }) {
   const properties = await api<Property[]>('/properties').catch(() => [] as Property[]);
-  const pid = properties.find((p) => p.kind !== 'SPA' && p.id === searchParams.property)?.id ?? properties.find((p) => p.kind !== 'SPA')?.id ?? 'LE_BOUTIQUE';
+  const pid = properties.find((p) => hasRooms(p.kind) && p.id === searchParams.property)?.id ?? properties.find((p) => hasRooms(p.kind))?.id ?? 'LE_BOUTIQUE';
   const prop = properties.find((p) => p.id === pid);
   const bd = prop?.businessDate.slice(0, 10);
   const from = searchParams.from ?? (bd ? addDays(bd, -1) : new Date().toISOString().slice(0, 10));
@@ -84,7 +85,7 @@ export default async function TapeChart({ searchParams }: { searchParams: { prop
           <Link className={cn(buttonVariants({ variant: 'outline' }), 'hidden sm:inline-flex')} href={`/dashboard?property=${pid}`}><BarChart3 className="size-4" />Báo cáo</Link>
         </div>
       </div>
-      <PropertyChips items={properties.filter((p) => p.kind !== 'SPA')} active={pid} href={(id) => `/tape-chart?property=${id}&days=${days}`} />
+      <PropertyChips items={properties.filter((p) => hasRooms(p.kind))} active={pid} href={(id) => `/tape-chart?property=${id}&days=${days}`} />
       {typeList.length > 1 && (
         <nav aria-label="Lọc hạng phòng" className="-mx-4 flex gap-2 overflow-x-auto px-4 text-sm [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
           <Link href={q({ type: null })} aria-current={!searchParams.type ? 'page' : undefined} className={cn('inline-flex h-9 shrink-0 items-center rounded-full border px-3', !searchParams.type ? 'border-foreground font-medium' : 'bg-card hover:bg-muted')}>Tất cả hạng</Link>

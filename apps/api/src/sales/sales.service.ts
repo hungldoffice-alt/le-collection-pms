@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AllotmentKind, CommissionStatus, ContractRateType, FolioStatus, ReservationStatus, Role } from '@lc/db';
-import { addDays, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
+import { addDays, fromDbDate, nightsBetween, toDbDate, hasRooms } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -71,7 +71,7 @@ export class SalesService {
   async createContract(propertyId: string, dto: CreateContractDto, u: AuthUser) {
     const prop = await this.prisma.property.findUnique({ where: { id: propertyId } });
     if (!prop) throw new NotFoundException('Không có cơ sở');
-    if (prop.kind === 'SPA') throw new BadRequestException('Cơ sở spa không bán phòng');
+    if (!hasRooms(prop.kind)) throw new BadRequestException('Cơ sở này không có phòng lưu trú');
     const agent = await this.prisma.salesAgent.findUnique({ where: { id: dto.agentId } });
     if (!agent?.isActive) throw new BadRequestException('Đối tác không tồn tại hoặc đã ngừng');
     if (dto.validFrom > dto.validTo) throw new BadRequestException('Ngày bắt đầu sau ngày kết thúc');

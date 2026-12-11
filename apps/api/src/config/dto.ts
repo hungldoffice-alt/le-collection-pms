@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 const MONEY = /^\d{1,12}$/;
 
@@ -42,4 +42,38 @@ export class UpdatePropertyDto {
   @IsOptional() @IsString() @MaxLength(300) address?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(1000) serviceChargeBp?: number;
   @IsOptional() @Type(() => Number) @IsIn([0, 500, 800, 1000], { message: 'Thuế GTGT: 0, 5, 8 hoặc 10%' }) defaultVatBp?: number;
+}
+
+/** Hạng phòng ban đầu khi thêm cơ sở; rooms = danh sách số phòng, có thể viết khoảng: "101-110, 201-205, V1" */
+export class SetupRoomTypeDto {
+  @Matches(/^[A-Z0-9_]{2,12}$/, { message: 'Mã hạng phòng: 2-12 chữ in hoa, số hoặc _' }) code: string;
+  @IsString() @MinLength(2) @MaxLength(80) name: string;
+  @Type(() => Number) @IsInt() @Min(1) @Max(20) maxAdults: number;
+  @Matches(MONEY, { message: 'Giá phải là số nguyên VND' }) baseRate: string;
+  @IsOptional() @IsString() @MaxLength(400) rooms?: string;
+}
+
+/** Thêm cơ sở mới vào chuỗi (cùng một pháp nhân). Cơ sở mới ở trạng thái Đang thiết lập cho tới khi kích hoạt. */
+export class CreatePropertyDto {
+  @Matches(/^[A-Z][A-Z0-9_]{2,29}$/, { message: 'Mã cơ sở: 3-30 chữ in hoa, số hoặc _, bắt đầu bằng chữ (vd LE_SUNRISE)' }) id: string;
+  @IsString() @MinLength(3) @MaxLength(120) name: string;
+  @IsOptional() @IsString() @MaxLength(30) shortName?: string;
+  @IsIn(['HOTEL', 'RESORT', 'GLAMPING', 'VILLA', 'APARTMENT', 'RESTAURANT', 'SPA']) kind: string;
+  @IsOptional() @IsString() @MaxLength(250) address?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(1000) serviceChargeBp?: number;
+  @IsOptional() @Type(() => Number) @IsIn([0, 500, 800, 1000]) defaultVatBp?: number;
+  /** Ngày kinh doanh đầu tiên; trống = ngày kinh doanh của cơ sở mẫu (hoặc hôm nay) */
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) businessDate?: string;
+  /** Sao chép thiết lập từ cơ sở có sẵn */
+  @IsOptional() @IsString() @MaxLength(30) copyFrom?: string;
+  /** Nhóm thiết lập sao chép: SALES (nguồn khách, phân khúc, mã giá, dịch vụ đặc biệt), FNB (điểm bán, thực đơn), SPA (dịch vụ, phòng trị liệu), HR (ca làm việc) */
+  @IsOptional() @IsIn(['SALES', 'FNB', 'SPA', 'HR'], { each: true }) copy?: ('SALES' | 'FNB' | 'SPA' | 'HR')[];
+  @IsOptional() @ValidateNested({ each: true }) @Type(() => SetupRoomTypeDto) roomTypes?: SetupRoomTypeDto[];
+  /** 2 chữ cuối ký hiệu hoá đơn điện tử (vd SR -> 1C26MSR) */
+  @IsOptional() @Matches(/^[A-Z]{2}$/, { message: 'Ký hiệu hoá đơn: 2 chữ in hoa' }) einvoiceSuffix?: string;
+}
+
+export class PropertyStatusDto {
+  @IsIn(['ACTIVE', 'SUSPENDED', 'CLOSED']) status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+  @IsString() @MinLength(3) @MaxLength(300) reason: string;
 }

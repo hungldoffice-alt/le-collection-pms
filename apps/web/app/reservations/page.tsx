@@ -1,3 +1,4 @@
+import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
 import type { BookingCatalog, Property, ReservationList, WaitlistRow } from '@/lib/api';
@@ -41,7 +42,7 @@ type SP = { property?: string; view?: string; q?: string; status?: string; dateF
 
 /** Danh sách đặt phòng: chế độ xem nhanh như ASTA, tìm theo mã / mã OTA / tên khách / số phòng, lọc theo ngày, trạng thái, nguồn. */
 export default async function Reservations({ searchParams: sp }: { searchParams: SP }) {
-  const properties = (await api<Property[]>('/properties').catch(() => [] as Property[])).filter((p) => p.kind !== 'SPA');
+  const properties = (await api<Property[]>('/properties').catch(() => [] as Property[])).filter((p) => hasRooms(p.kind));
   const prop = properties.find((p) => p.id === sp.property) ?? properties[0];
   if (!prop) return <EmptyState title="Chưa có cơ sở nào bạn được giao" />;
   const pid = prop.id;

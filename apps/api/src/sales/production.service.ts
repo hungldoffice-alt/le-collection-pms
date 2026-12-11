@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { BookingSourceKind, ReservationStatus } from '@lc/db';
-import { IsoDate, addDays, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
+import { IsoDate, addDays, fromDbDate, nightsBetween, toDbDate, hasRooms } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -26,7 +26,7 @@ export class ProductionService {
   async upsertSource(propertyId: string, dto: { name: string; kind?: BookingSourceKind; defaultSegment?: string | null; isActive?: boolean; sortOrder?: number }, actor?: string) {
     const prop = await this.prisma.property.findUnique({ where: { id: propertyId }, select: { kind: true } });
     if (!prop) throw new NotFoundException('Không có cơ sở');
-    if (prop.kind === 'SPA') throw new BadRequestException('Cơ sở spa không bán phòng');
+    if (!hasRooms(prop.kind)) throw new BadRequestException('Cơ sở này không có phòng lưu trú');
     const name = dto.name.trim();
     if (dto.defaultSegment) await this.requireSegment(propertyId, dto.defaultSegment);
     const row = await this.prisma.bookingSource.upsert({

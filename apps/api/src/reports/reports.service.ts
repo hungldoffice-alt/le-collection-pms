@@ -282,7 +282,7 @@ export class ReportsService {
   }
 
   private async flash(c: Ctx) {
-    const props = await this.prisma.property.findMany({ where: { kind: { not: 'SPA' }, ...(c.pid ? { id: c.pid } : {}) }, orderBy: { id: 'asc' } });
+    const props = await this.prisma.property.findMany({ where: { kind: { notIn: ['SPA', 'RESTAURANT'] }, status: { not: 'SETUP' }, ...(c.pid ? { id: c.pid } : {}) }, orderBy: { id: 'asc' } });
     const ids = props.map((p) => p.id);
     const monthStart = (c.date.slice(0, 8) + '01') as IsoDate;
     const at = await this.roomStats(ids, monthStart, c.date);

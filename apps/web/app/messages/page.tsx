@@ -1,3 +1,4 @@
+import { hasRooms } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader, Stat } from '@/components/pms/layout';
@@ -15,7 +16,7 @@ const STATUSES: MsgStatus[] = ['QUEUED', 'SENT', 'FAILED', 'SKIPPED'];
 export default async function MessagesPage({ searchParams }: { searchParams: { property?: string; tab?: string; status?: string } }) {
   const [me, all] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const roleAt = (pid: string, roles: string[]) => me.roles.some((r) => r.role === 'ADMIN' || (roles.includes(r.role) && (r.propertyId === null || r.propertyId === pid)));
-  const allowed = all.filter((p) => p.kind !== 'SPA' && roleAt(p.id, STAFF));
+  const allowed = all.filter((p) => hasRooms(p.kind) && roleAt(p.id, STAFF));
   const pid = searchParams.property && allowed.some((p) => p.id === searchParams.property) ? searchParams.property : allowed[0]?.id;
   if (!pid) return <p>Tài khoản chưa được gán cơ sở lưu trú nào.</p>;
   const prop = allowed.find((p) => p.id === pid)!;

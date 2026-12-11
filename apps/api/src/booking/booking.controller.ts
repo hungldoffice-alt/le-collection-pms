@@ -10,6 +10,12 @@ import { AvailabilityQuery, ConfirmHoldDto, CreateHoldDto } from './dto';
 export class BookingController {
   constructor(private readonly booking: BookingService) {}
 
+  /** Cơ sở lưu trú đang hoạt động, cho website chọn nơi ở */
+  @Get('properties')
+  properties() {
+    return this.booking.properties();
+  }
+
   @Get('availability')
   availability(@Query() q: AvailabilityQuery) {
     return this.booking.availability(q.propertyId, q.checkIn, q.checkOut);

@@ -61,7 +61,7 @@ describe('Trung tâm báo cáo', () => {
 
   it('báo cáo nhanh: mỗi cơ sở khách sạn một dòng, có công suất và tổng', async () => {
     const r = (await ctx.http().get(`/api/reports/flash?date=${w.checkIn}`).expect(200)).body;
-    const hotels = await ctx.prisma.property.count({ where: { kind: { not: 'SPA' } } });
+    const hotels = await ctx.prisma.property.count({ where: { kind: { notIn: ['SPA', 'RESTAURANT'] }, status: { not: 'SETUP' } } });
     expect(r.rows).toHaveLength(hotels);
     const g = r.rows.find((x: { property: string }) => x.property.includes('Garden'));
     expect(g.sold).toBeGreaterThanOrEqual(2);

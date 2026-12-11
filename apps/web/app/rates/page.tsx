@@ -1,3 +1,4 @@
+import { hasRooms } from '@lc/shared';
 import type { Availability, ExchangeRateRow, Me, Property, RatePlan, SpecialService } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, Money, PageHeader } from '@/components/pms/layout';
@@ -15,7 +16,7 @@ const addDays = (s: string, n: number) => new Date(Date.parse(s + 'T00:00:00Z') 
 export default async function RatesPage({ searchParams }: { searchParams: { property?: string; tab?: string } }) {
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
-  const allowed = props.filter((p) => p.kind !== 'SPA' && (global || me.roles.some((r) => r.propertyId === p.id)));
+  const allowed = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id)));
   const prop = allowed.find((p) => p.id === searchParams.property) ?? allowed[0];
   if (!prop) return <EmptyState title="Chưa có cơ sở nào bạn được giao" />;
   const has = (...roles: string[]) => me.roles.some((r) => r.role === 'ADMIN' || (roles.includes(r.role) && (r.propertyId === null || r.propertyId === prop.id)));
