@@ -3,7 +3,7 @@ import { routeFolioTx } from '../folio/routing';
 import { FnbCheck, FnbCheckItem, FnbCheckStatus as C, FnbSettlement, FolioStatus, PaymentMethod, Prisma, PropertyKind, ReservationStatus, Role } from '@lc/db';
 import { allocate, DEPARTMENTS, DepartmentCode } from '@lc/shared';
 import { randomBytes } from 'crypto';
-import { AuthUser, can } from '../auth/auth.types';
+import { AuthUser, can, hasPerm } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
 import { FolioService } from '../folio/folio.service';
@@ -380,6 +380,11 @@ export class FnbService {
       if (tendered < total) throw new BadRequestException(`Còn thiếu ${total - tendered} VND`);
       const change = tendered - total;
       if (change > cash) throw new BadRequestException('Chỉ tiền mặt được đưa dư; thẻ, chuyển khoản phải đúng số');
+      // Chuyển công nợ đối tác (city ledger): cần quyền AR.TRANSFER và chọn đối tác
+      if (dto.payments.some((p) => p.method === 'CITY_LEDGER')) {
+        if (!hasPerm(u, 'AR.TRANSFER', s.check.propertyId)) throw new ForbiddenException('Chuyển bill sang công nợ đối tác cần quyền AR.TRANSFER (thu ngân trưởng, kế toán, quản lý)');
+        if (dto.payments.some((p) => p.method === 'CITY_LEDGER' && !p.agentId)) throw new BadRequestException('Chọn đối tác nhận công nợ');
+      } else if (dto.payments.some((p) => p.agentId)) throw new BadRequestException('Chỉ chọn đối tác khi chuyển công nợ');
       let toReturn = change;
       for (const p of dto.payments) {
         let amount = BigInt(p.amount);
@@ -388,12 +393,17 @@ export class FnbService {
           amount -= cut;
           toReturn -= cut;
         }
-        if (amount > 0n) await this.folio.payTx(tx, { folioId: s.folioId, method: p.method as PaymentMethod, amount, reference: p.reference, actor: u.username });
+        if (amount > 0n) await this.folio.payTx(tx, { folioId: s.folioId, method: p.method as PaymentMethod, amount, reference: p.reference, agentId: p.agentId, actor: u.username });
       }
       await tx.folio.update({ where: { id: s.folioId }, data: { status: FolioStatus.CLOSED, closedAt: new Date() } });
       await this.audit.log(tx, { actor: u.username, propertyId: s.check.propertyId, action: 'fnb.check.pay', entity: 'fnb_check', entityId: id, after: { total, tendered, change, methods: dto.payments.map((p) => p.method) } });
       return { folioId: s.folioId, total: String(total), tendered: String(tendered), change: String(change) };
     });
+  }
+
+  /** Đối tác công nợ đang hoạt động, để thu ngân nhà hàng chuyển bill sang công nợ */
+  arAgents() {
+    return this.prisma.salesAgent.findMany({ where: { isActive: true }, select: { id: true, code: true, name: true }, orderBy: { name: 'asc' } });
   }
 
   /** Khách đang lưu trú trong chuỗi (trừ spa), khách của chính cơ sở lên trước. Chỉ trả tên và số phòng. */
