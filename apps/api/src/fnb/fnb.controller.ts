@@ -170,6 +170,13 @@ export class FnbController {
   }
 
   @Allow(STAFF, 'fnbCheck')
+  @Post('fnb-checks/:id/reopen')
+  @Perm('POS.REOPEN')
+  reopen(@Param('id', ParseUUIDPipe) id: string, @Body() dto: VoidDto, @CurrentUser() u: AuthUser) {
+    return this.fnb.reopen(id, dto.reason, u);
+  }
+
+  @Allow(STAFF, 'fnbCheck')
   @Post('fnb-checks/:id/settle')
   @Perm('POS.PAY')
   settle(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SettleDto, @CurrentUser() u: AuthUser) {

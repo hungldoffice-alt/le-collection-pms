@@ -26,6 +26,7 @@ export default async function FnbPage({ searchParams }: { searchParams: { proper
   const base = `/fnb?property=${pid}&outlet=${outlet.id}`;
   const byTable = new Map(outlet.openChecks.filter((c) => c.tableId).map((c) => [c.tableId!, c]));
   const noTable = outlet.openChecks.filter((c) => !c.tableId);
+  const canReopen = me.roles.some((r) => r.role === 'ADMIN' && (r.propertyId === null || r.propertyId === pid)) || !!me.perms?.some((p) => (p.propertyId === null || p.propertyId === pid) && p.codes.includes('POS.REOPEN'));
 
   return (
     <div className="space-y-4">
@@ -63,6 +64,21 @@ export default async function FnbPage({ searchParams }: { searchParams: { proper
               {c.number} · {c.guestName ?? 'Không bàn'} · {vnd(c.total)}
             </Link>
           ))}
+          {outlet.closedChecks.length > 0 && (
+            <details className="rounded-lg border border-border p-2 text-sm" open={!!check && check.status === 'SETTLED'}>
+              <summary className="cursor-pointer font-medium">Bill đã thanh toán 24 giờ qua ({outlet.closedChecks.length})</summary>
+              <ul className="mt-2 space-y-1">
+                {outlet.closedChecks.map((c) => (
+                  <li key={c.id}>
+                    <Link href={`${base}&check=${c.id}`} className={cn('flex justify-between gap-2 rounded px-1 py-0.5', check?.id === c.id ? 'bg-brand text-brand-fg' : 'hover:bg-muted')}>
+                      <span className="truncate">{c.table ? `Bàn ${c.table}` : c.guestName ?? c.number} · {new Date(c.settledAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })}{c.settlement === 'ROOM' ? ' · vào phòng' : ''}</span>
+                      <span className="tabular-nums">{vnd(c.total)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </section>
 
         <section>
@@ -73,7 +89,7 @@ export default async function FnbPage({ searchParams }: { searchParams: { proper
           )}
         </section>
 
-        <section>{check && <CheckPanel check={check} inHouse={inHouse} folioOpen={folioOpen} backHref={base} others={outlet.openChecks.filter((c) => c.id !== check.id)} />}</section>
+        <section>{check && <CheckPanel check={check} inHouse={inHouse} folioOpen={folioOpen} backHref={base} canReopen={canReopen} others={outlet.openChecks.filter((c) => c.id !== check.id)} />}</section>
       </div>
     </div>
   );

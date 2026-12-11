@@ -126,7 +126,12 @@ export class FolioService {
   }
 
   async rebate(lineId: string, reason: string, amount?: string, actor?: string) {
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction((tx) => this.rebateTx(tx, lineId, reason, amount, actor));
+  }
+
+  /** Giảm trừ trong transaction có sẵn (dùng khi mở lại bill nhà hàng). */
+  async rebateTx(tx: Tx, lineId: string, reason: string, amount?: string, actor?: string) {
+    {
       const orig = await tx.folioLine.findUnique({ where: { id: lineId }, include: { folio: true } });
       if (!orig) throw new NotFoundException('Không có dòng folio');
       const property = await lockPropertyShared(tx, orig.propertyId);
@@ -161,7 +166,7 @@ export class FolioService {
       });
       await this.audit.log(tx, { actor, propertyId: orig.propertyId, action: audited ? 'folio.adjustment' : 'folio.rebate', entity: 'folio_line', entityId: line.id, before: { lineId: orig.id, gross: orig.gross }, after: { gross: line.gross, reason }, sensitive: true });
       return line;
-    });
+    }
   }
 
   /** Đóng folio vãng lai (spa, nhà hàng) khi đã thu đủ. Folio của đặt phòng đóng lúc trả phòng. */

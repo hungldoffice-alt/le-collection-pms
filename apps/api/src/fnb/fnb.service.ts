@@ -48,8 +48,17 @@ export class FnbService {
       include: { tables: { where: { isActive: true }, orderBy: { sort: 'asc' } }, checks: { where: { status: C.OPEN }, include: { items: true } } },
       orderBy: { name: 'asc' },
     });
+    // bill đã thanh toán trong 24 giờ qua: để tra lại, in lại hoặc quản lý mở lại
+    const since = new Date(Date.now() - 24 * 3600 * 1000);
+    const closed = await this.prisma.fnbCheck.findMany({
+      where: { outletId: { in: outlets.map((o) => o.id) }, status: C.SETTLED, settledAt: { gte: since } },
+      include: { items: true, table: { select: { name: true } } },
+      orderBy: { settledAt: 'desc' },
+      take: 200,
+    });
     return outlets.map(({ checks, ...o }) => ({
       ...o,
+      closedChecks: closed.filter((c) => c.outletId === o.id).slice(0, 40).map((c) => ({ id: c.id, number: c.number, table: c.table?.name ?? null, guestName: c.guestName, settlement: c.settlement, settledAt: c.settledAt, settledBy: c.settledBy, total: checkTotals(c.items, c.discountBp).total })),
       openChecks: checks.map((c) => ({ id: c.id, number: c.number, tableId: c.tableId, covers: c.covers, guestName: c.guestName, openedAt: c.openedAt, total: checkTotals(c.items, c.discountBp).total, pending: c.items.filter((i) => !i.sentAt && !i.voidedAt).length })),
     }));
   }
@@ -240,10 +249,13 @@ export class FnbService {
       // món chưa báo bếp coi như phục vụ luôn lúc tính tiền
       await tx.fnbCheckItem.updateMany({ where: { checkId: id, sentAt: null, voidedAt: null }, data: { sentAt: new Date() } });
       const lines = [];
+      // order đã mở lại trước đó: dòng cũ còn giữ khoá FNB:<order>:<bộ phận>, lần tính tiền mới dùng hậu tố riêng
+      const prior = await tx.folioLine.count({ where: { sourceKey: { startsWith: `FNB:${id}:` } } });
+      const suffix = prior ? `:${prior}` : '';
       for (const d of t.departments) {
         if (d.total <= 0n) continue;
         const desc = `${routedPrefix}${outlet.name} ${c.number}: ${DEPT_LABEL[d.department] ?? DEPARTMENTS[d.department as DepartmentCode].name}${c.discountBp ? ` · giảm ${c.discountBp / 100}% ${c.discountNote ?? ''}`.trimEnd() : ''}`;
-        lines.push(await this.folio.chargeTx(tx, { folioId, property, department: d.department as DepartmentCode, gross: d.total, description: desc, sourceKey: `FNB:${id}:${d.department}`, actor: u.username }));
+        lines.push(await this.folio.chargeTx(tx, { folioId, property, department: d.department as DepartmentCode, gross: d.total, description: desc, sourceKey: `FNB:${id}:${d.department}${suffix}`, actor: u.username }));
       }
       const done = await tx.fnbCheck.update({ where: { id }, data: { status: C.SETTLED, settlement: dto.settlement, folioId, reservationId, settledAt: new Date(), settledBy: u.username } });
       await this.audit.log(tx, { actor: u.username, propertyId: c.propertyId, action: 'fnb.check.settle', entity: 'fnb_check', entityId: id, after: { settlement: dto.settlement, folioId, total: t.total, chargedProperty: property.id } });
@@ -331,6 +343,58 @@ export class FnbService {
       await tx.folio.update({ where: { id: s.folioId }, data: { status: FolioStatus.CLOSED, closedAt: new Date() } });
       await this.audit.log(tx, { actor: u.username, propertyId: s.check.propertyId, action: 'fnb.check.pay', entity: 'fnb_check', entityId: id, after: { total, tendered, change, methods: dto.payments.map((p) => p.method) } });
       return { folioId: s.folioId, total: String(total), tendered: String(tendered), change: String(change) };
+    });
+  }
+
+  /**
+   * Mở lại hoá đơn đã thanh toán (Smile: reopen check): quản lý ghi lý do; doanh thu đã ghi được giảm trừ
+   * (dòng âm ngày kinh doanh hiện tại), các khoản thu của bill trả tiền tại quầy được ghi huỷ, order về trạng thái mở
+   * để sửa món rồi tính tiền lại. Không mở lại khi đã xuất hoá đơn điện tử, khi folio của khách đã đóng (khách đã trả phòng)
+   * hoặc khi khoản chuyển công nợ đã được cấn trừ.
+   */
+  async reopen(id: string, reason: string, u: AuthUser) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM fnb_checks WHERE id = ${id}::uuid FOR UPDATE`;
+      const c = await tx.fnbCheck.findUnique({ where: { id } });
+      if (!c) throw new NotFoundException('Không có order');
+      if (c.status !== C.SETTLED || !c.folioId) throw new ConflictException('Chỉ mở lại được hoá đơn đã thanh toán');
+      const folio = await tx.folio.findUniqueOrThrow({ where: { id: c.folioId } });
+      await lockPropertyShared(tx, folio.propertyId);
+      const inv = await tx.eInvoice.count({ where: { folioId: folio.id, status: { in: ['PENDING', 'ISSUED'] } } });
+      if (inv) throw new ConflictException('Folio đã xuất hoá đơn điện tử: điều chỉnh hoá đơn trước khi mở lại bill');
+      const walkIn = c.settlement === FnbSettlement.DIRECT && !folio.reservationId;
+      if (folio.status === FolioStatus.CLOSED) {
+        if (!walkIn) throw new ConflictException('Folio của khách đã đóng (đã trả phòng): không mở lại bill được');
+        await tx.folio.update({ where: { id: folio.id }, data: { status: FolioStatus.OPEN, closedAt: null } });
+      }
+      const note = `Mở lại ${c.number}: ${reason}`;
+      const lines = await tx.folioLine.findMany({ where: { folioId: folio.id, sourceKey: { startsWith: `FNB:${id}:` }, type: 'CHARGE' } });
+      let reversed = 0n;
+      for (const l of lines) {
+        const back = await tx.folioLine.aggregate({ where: { reversalOfId: l.id }, _sum: { gross: true } });
+        const remain = l.gross + (back._sum.gross ?? 0n);
+        if (remain <= 0n) continue;
+        await this.folio.rebateTx(tx, l.id, note, undefined, u.username);
+        reversed += remain;
+      }
+      let refunded = 0n;
+      if (walkIn) {
+        const pays = await tx.payment.findMany({ where: { folioId: folio.id, reversalOfId: null }, orderBy: { createdAt: 'asc' } });
+        for (const p of pays) {
+          const done = await tx.payment.aggregate({ where: { reversalOfId: p.id }, _sum: { amount: true } });
+          const left = p.amount + (done._sum.amount ?? 0n);
+          if (left === 0n) continue;
+          await this.folio.payTx(tx, { folioId: folio.id, method: p.method, amount: -left, reference: `Huỷ thu: ${note}`, agentId: p.agentId ?? undefined, reversalOfId: p.id, actor: u.username });
+          refunded += left;
+        }
+        // folio vãng lai cũ về số dư 0 và đóng lại; lần tính tiền sau mở folio mới
+        await tx.folio.update({ where: { id: folio.id }, data: { status: FolioStatus.CLOSED, closedAt: new Date() } });
+      }
+      // bàn cũ đã có order mới thì order mở lại không gắn bàn
+      const busy = c.tableId ? await tx.fnbCheck.count({ where: { tableId: c.tableId, status: C.OPEN } }) : 0;
+      const v = await tx.fnbCheck.update({ where: { id }, data: { status: C.OPEN, ...(busy ? { tableId: null } : {}), settlement: null, folioId: null, settledAt: null, settledBy: null } });
+      await this.audit.log(tx, { actor: u.username, propertyId: c.propertyId, action: 'fnb.check.reopen', entity: 'fnb_check', entityId: id, before: { settlement: c.settlement, folioId: c.folioId, settledBy: c.settledBy }, after: { reason, reversed, refunded }, sensitive: true });
+      return { check: v, reversed: String(reversed), refunded: String(refunded) };
     });
   }
 
