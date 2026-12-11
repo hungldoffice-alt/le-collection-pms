@@ -1,3 +1,4 @@
+import { hasRooms } from '@lc/shared';
 import type { Me, Property, ResidenceReport } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { PropertyChips } from '@/components/pms/property';
@@ -8,7 +9,7 @@ import { ResidenceBoard } from './residence-client';
 export default async function ResidencePage({ searchParams }: { searchParams: { property?: string; date?: string } }) {
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
-  const allowed = props.filter((p) => p.kind !== 'SPA' && (global || me.roles.some((r) => r.propertyId === p.id && ['MANAGER', 'FRONT_OFFICE'].includes(r.role))));
+  const allowed = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id && ['MANAGER', 'FRONT_OFFICE'].includes(r.role))));
   const prop = allowed.find((p) => p.id === searchParams.property) ?? allowed[0];
   if (!prop) return <p>Chỉ lễ tân và quản lý xem được phần này.</p>;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.date ?? '') ? (searchParams.date as string) : prop.businessDate.slice(0, 10);

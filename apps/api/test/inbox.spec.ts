@@ -39,7 +39,7 @@ describe('Inbox và danh sách cơ sở cho khung ứng dụng', () => {
     // chỉ thấy cơ sở được phân, quản trị toàn chuỗi thấy đủ 5
     expect(props.map((p) => p.id)).toEqual(['LE_HARMONY']);
     const all = (await ctx.http().get('/api/properties').expect(200)).body as { id: string }[];
-    expect(all.length).toBe(5);
+    expect(all.map((p) => p.id)).toEqual(expect.arrayContaining(['LE_BOUTIQUE', 'LE_GARDEN', 'LE_LODGE', 'LE_JARDIN', 'LE_HARMONY']));
     await ctx.http().get('/api/properties/KHONG_CO/inbox').expect(404);
   });
 });

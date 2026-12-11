@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { FolioStatus, HousekeepingStatus, PaymentMethod, ReservationStatus, BillingRoute } from '@lc/db';
-import { nightsBetween, toDbDate, fromDbDate } from '@lc/shared';
+import { nightsBetween, toDbDate, fromDbDate, hasRooms } from '@lc/shared';
 import { randomBytes } from 'crypto';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
@@ -36,7 +36,8 @@ export class ReservationsService {
     if (new Set(dto.rooms.map((r) => r.roomId)).size !== dto.rooms.length) throw new BadRequestException('Một phòng được chọn hai lần');
     const prop = await tx.property.findUnique({ where: { id: dto.propertyId } });
     if (!prop) throw new NotFoundException('Không có cơ sở ' + dto.propertyId);
-    if (prop.kind === 'SPA') throw new BadRequestException('Cơ sở spa không bán phòng lưu trú');
+    if (!hasRooms(prop.kind)) throw new BadRequestException('Cơ sở này không có phòng lưu trú');
+    if (prop.status === 'CLOSED') throw new BadRequestException('Cơ sở đã đóng, không nhận đặt phòng mới');
     if (dto.checkIn < fromDbDate(prop.businessDate)) throw new BadRequestException('Ngày đến trước ngày kinh doanh hiện tại của cơ sở');
     if (dto.walkIn && dto.checkIn !== fromDbDate(prop.businessDate)) throw new BadRequestException(`Khách vãng lai phải đến đúng ngày kinh doanh ${fromDbDate(prop.businessDate)}`);
     const channel = dto.channel ?? 'DIRECT';

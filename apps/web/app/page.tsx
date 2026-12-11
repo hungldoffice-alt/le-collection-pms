@@ -1,5 +1,6 @@
+import { hasRooms, PROPERTY_KINDS, PROPERTY_STATUS } from '@lc/shared';
 import Link from 'next/link';
-import { BarChart3, BedDouble, CalendarRange, Flower2, Sparkles } from 'lucide-react';
+import { BarChart3, BedDouble, CalendarRange, Flower2, Sparkles, UtensilsCrossed } from 'lucide-react';
 import { OccupancyBars } from '@/components/pms/charts';
 import { PageHeader, Stat } from '@/components/pms/layout';
 import { propertyStyle } from '@/components/pms/property';
@@ -29,7 +30,7 @@ export default async function Home() {
   // Số liệu 14 ngày của từng cơ sở lưu trú; vai trò không xem được doanh thu (buồng phòng) thì chỉ hiện lối tắt
   const dash = new Map<string, Dashboard>();
   await Promise.all(
-    props.filter((p) => p.kind !== 'SPA').map((p) =>
+    props.filter((p) => hasRooms(p.kind)).map((p) =>
       api<Dashboard>(`/properties/${p.id}/dashboard?days=14`).then((d) => dash.set(p.id, d), () => undefined),
     ),
   );
@@ -40,7 +41,7 @@ export default async function Home() {
   );
   return (
     <div className="space-y-5">
-      <PageHeader title={chain ? 'Toàn chuỗi' : 'Tổng quan'} description={chain ? 'Năm cơ sở tại Phú Quốc. Chọn một cơ sở để mở lịch phòng, buồng phòng hoặc lịch spa.' : 'Các cơ sở bạn được phân công.'} />
+      <PageHeader title={chain ? 'Toàn chuỗi' : 'Tổng quan'} description={chain ? `${props.length} cơ sở trong chuỗi. Chọn một cơ sở để mở lịch phòng, buồng phòng, nhà hàng hoặc lịch spa.` : 'Các cơ sở bạn được phân công.'} />
       {err && <Alert variant="destructive" title="Không kết nối được máy chủ API">{err}</Alert>}
       {all.length > 0 && (
         <section aria-label="Toàn chuỗi tối nay" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -72,8 +73,11 @@ export default async function Home() {
         {props.map((p) => {
           const s = propertyStyle(p.id);
           const spa = p.kind === 'SPA';
+          const fnbOnly = p.kind === 'RESTAURANT';
           const links = spa
             ? [{ href: `/spa?property=${p.id}`, label: 'Lịch spa', icon: Flower2 }]
+            : fnbOnly
+            ? [{ href: `/fnb?property=${p.id}`, label: 'Sơ đồ bàn', icon: UtensilsCrossed }]
             : [
                 { href: `/tape-chart?property=${p.id}`, label: 'Lịch phòng', icon: CalendarRange },
                 { href: `/dashboard?property=${p.id}`, label: 'Báo cáo', icon: BarChart3 },
@@ -85,7 +89,7 @@ export default async function Home() {
               <div className={cn('h-1.5', s.dot)} aria-hidden />
               <div className="flex items-start justify-between gap-3 p-4">
                 <div className="min-w-0">
-                  <div className={cn('text-xs font-medium', s.text)}>{spa ? 'Spa & Wellness' : 'Lưu trú'}</div>
+                  <div className={cn('text-xs font-medium', s.text)}>{spa ? 'Spa & Wellness' : fnbOnly ? 'Nhà hàng' : PROPERTY_KINDS[p.kind as keyof typeof PROPERTY_KINDS] ?? 'Lưu trú'}{p.status && p.status !== 'ACTIVE' && ` · ${PROPERTY_STATUS[p.status]}`}</div>
                   <div className="mt-0.5 font-display text-lg font-semibold leading-snug">{p.name}</div>
                   <div className="mt-1 text-sm text-muted-foreground">Ngày kinh doanh {dmy(p.businessDate)}</div>
                   {d && (
@@ -97,7 +101,7 @@ export default async function Home() {
                   )}
                 </div>
                 <span className={cn('grid size-10 shrink-0 place-items-center rounded-full', s.soft, s.text)}>
-                  {spa ? <Sparkles className="size-5" /> : <BedDouble className="size-5" />}
+                  {spa ? <Sparkles className="size-5" /> : fnbOnly ? <UtensilsCrossed className="size-5" /> : <BedDouble className="size-5" />}
                 </span>
               </div>
               {d && (

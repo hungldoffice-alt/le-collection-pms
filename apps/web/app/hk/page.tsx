@@ -1,3 +1,4 @@
+import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import type { HkBoard, Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -11,7 +12,7 @@ export default async function HkPage({ searchParams }: { searchParams: { propert
   const me = await api<Me>('/auth/me');
   const props = await api<Property[]>('/properties');
   const global = me.roles.some((r) => r.propertyId === null);
-  const mine = props.filter((p) => p.kind !== 'SPA' && (global || me.roles.some((r) => r.propertyId === p.id)));
+  const mine = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id)));
   const pid = mine.find((p) => p.id === searchParams.property)?.id ?? mine[0]?.id;
   if (!pid) return <p>Tài khoản chưa được gán cơ sở nào.</p>;
   const onlyMine = searchParams.all !== '1';

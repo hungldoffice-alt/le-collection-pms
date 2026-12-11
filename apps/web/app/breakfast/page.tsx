@@ -1,3 +1,4 @@
+import { hasRooms } from '@lc/shared';
 import type { BreakfastList, Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
@@ -11,7 +12,7 @@ const addDays = (s: string, n: number) => new Date(Date.parse(s + 'T00:00:00Z') 
 export default async function BreakfastPage({ searchParams }: { searchParams: { property?: string; date?: string } }) {
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
-  const allowed = props.filter((p) => p.kind !== 'SPA' && (global || me.roles.some((r) => r.propertyId === p.id)));
+  const allowed = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id)));
   const prop = allowed.find((p) => p.id === searchParams.property) ?? allowed[0];
   if (!prop) return <EmptyState title="Chưa có cơ sở nào bạn được giao" />;
   const bd = prop.businessDate.slice(0, 10);
