@@ -8,32 +8,73 @@
  */
 @layer base {
   :root {
-    --background: 140 11% 97%;        /* sương sớm #F6F8F6 */
-    --foreground: 178 45% 13%;        /* mực lagoon #12302F */
-    --card: 0 0% 100%;
-    --card-foreground: 178 45% 13%;
+    /* Bộ token thiết kế Le Collection (bản 2026-12-11). Giá trị gốc dạng hex để dùng thẳng trong CSS. */
+    --color-brand-primary: #134E4A;
+    --color-brand-primary-hover: #0F3F3C;
+    --color-brand-primary-soft: #F0FDFA;
+    --color-brand-secondary: #B45309;
+    --color-module-hotel: #134E4A;
+    --color-module-fnb: #C2410C;
+    --color-module-spa: #4D7C0F;
+    --surface-canvas: #FAF9F6;
+    --surface-card: #FFFFFF;
+    --surface-subtle: #F3F1EC;
+    --surface-glass: rgba(255, 255, 255, 0.82);
+    --border-default: #E5E2DC;
+    --border-focus: #134E4A;
+    --text-primary: #1C1917;
+    --text-secondary: #57534E;
+    --text-muted: #A8A29E;
+    --status-available: #15803D;
+    --status-occupied: #1D4ED8;
+    --status-dirty: #B45309;
+    --status-error: #B91C1C;
+    --space-xs: 4px;
+    --space-sm: 8px;
+    --space-md: 16px;
+    --space-lg: 24px;
+    --touch-target-min: 44px;
+    --input-height: 48px;
+    --drawer-width-desktop: 520px;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-sheet: 24px;
+    --radius-pill: 9999px;
+    --shadow-card: 0 2px 8px -2px rgba(28, 25, 23, 0.06);
+    --shadow-sticky: 0 -4px 16px rgba(28, 25, 23, 0.06);
+    --shadow-sheet: 0 -10px 30px -5px rgba(28, 25, 23, 0.15);
+
+    /* Ánh xạ token sang biến HSL của shadcn (không có hsl() để Tailwind ghép độ trong suốt: bg-primary/10) */
+    --background: 45 29% 97%;         /* surface-canvas #FAF9F6 */
+    --foreground: 24 10% 10%;         /* text-primary #1C1917 */
+    --card: 0 0% 100%;                /* surface-card */
+    --card-foreground: 24 10% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 178 45% 13%;
-    --primary: 176 56% 21%;           /* lagoon #17534F */
+    --popover-foreground: 24 10% 10%;
+    --primary: 176 61% 19%;           /* brand-primary #134E4A */
+    --primary-hover: 176 62% 15%;     /* brand-primary-hover #0F3F3C */
     --primary-foreground: 0 0% 100%;
-    --secondary: 40 34% 89%;          /* cát #EDE6D8 */
-    --secondary-foreground: 36 24% 20%;
-    --accent: 165 39% 91%;            /* kính biển #DFF0EB */
-    --accent-foreground: 176 56% 21%;
-    --muted: 150 12% 94%;
-    --muted-foreground: 172 8% 38%;
-    --destructive: 8 62% 47%;         /* san hô #C2412D */
+    --secondary: 43 23% 94%;          /* surface-subtle #F3F1EC (nền nút phụ) */
+    --secondary-foreground: 24 10% 10%;
+    --brand-secondary: 26 90% 37%;    /* brand-secondary #B45309 */
+    --accent: 166 76% 97%;            /* brand-primary-soft #F0FDFA */
+    --accent-foreground: 176 61% 19%;
+    --muted: 43 23% 94%;              /* surface-subtle */
+    --muted-foreground: 33 5% 32%;    /* text-secondary #57534E (text-muted #A8A29E quá nhạt cho chữ nhỏ: dùng text-faint) */
+    --faint: 24 5% 64%;               /* text-muted #A8A29E: chỉ cho chữ phụ cỡ lớn, biểu tượng mờ */
+    --destructive: 0 74% 42%;         /* status-error #B91C1C */
     --destructive-foreground: 0 0% 100%;
-    --success: 145 45% 34%;           /* lá dừa #2F7D4F */
+    --success: 142 72% 29%;           /* status-available #15803D */
     --success-foreground: 0 0% 100%;
-    --warning: 36 71% 42%;            /* hoàng hôn #B7791F */
+    --warning: 26 90% 37%;            /* status-dirty #B45309 */
     --warning-foreground: 0 0% 100%;
-    --info: 207 70% 41%;              /* biển sâu #1F6FB2 */
+    --info: 224 76% 48%;              /* status-occupied #1D4ED8 */
     --info-foreground: 0 0% 100%;
-    --border: 154 11% 87%;
-    --input: 154 11% 82%;
-    --ring: 177 51% 36%;              /* #2E8C86 */
-    --radius: 0.75rem;
+    --border: 40 15% 88%;             /* border-default #E5E2DC */
+    --input: 40 12% 80%;              /* viền ô nhập đậm hơn một bậc để thấy rõ trên nền ngà */
+    --ring: 176 61% 19%;              /* border-focus #134E4A */
+    --radius: 0.75rem;                /* radius-md 12px */
   }
 
   .dark {
@@ -62,6 +103,9 @@
     --border: 178 18% 20%;
     --input: 178 18% 26%;
     --ring: 174 40% 51%;
+    --primary-hover: 174 40% 45%;
+    --brand-secondary: 32 80% 55%;
+    --faint: 160 6% 50%;
   }
 
   * { @apply border-border; }

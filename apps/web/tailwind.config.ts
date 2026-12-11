@@ -17,7 +17,8 @@ export default {
         ring: 'hsl(var(--ring))',
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
-        primary: { DEFAULT: 'hsl(var(--primary))', foreground: 'hsl(var(--primary-foreground))' },
+        primary: { DEFAULT: 'hsl(var(--primary))', hover: 'hsl(var(--primary-hover))', foreground: 'hsl(var(--primary-foreground))' },
+        faint: 'hsl(var(--faint))',
         secondary: { DEFAULT: 'hsl(var(--secondary))', foreground: 'hsl(var(--secondary-foreground))' },
         accent: { DEFAULT: 'hsl(var(--accent))', foreground: 'hsl(var(--accent-foreground))' },
         muted: { DEFAULT: 'hsl(var(--muted))', foreground: 'hsl(var(--muted-foreground))' },
@@ -33,11 +34,15 @@ export default {
         gold: { DEFAULT: '#C8932A', soft: '#F3E6C8' },
         bougainvillea: { DEFAULT: '#B8336A', soft: '#F6DCE7' },
         // Giữ tương thích các màn hình cũ: bg-brand, text-brand-fg, text-brand-gold
-        brand: { DEFAULT: 'hsl(var(--primary))', fg: 'hsl(var(--primary-foreground))', gold: '#C8932A' },
+        brand: { DEFAULT: 'hsl(var(--primary))', fg: 'hsl(var(--primary-foreground))', gold: '#C8932A', hover: 'var(--color-brand-primary-hover)', soft: 'var(--color-brand-primary-soft)', secondary: 'hsl(var(--brand-secondary))' },
+        // Màu phân hệ: lưu trú, nhà hàng, spa (chấm màu, viền trái, biểu tượng menu)
+        module: { hotel: 'var(--color-module-hotel)', fnb: 'var(--color-module-fnb)', spa: 'var(--color-module-spa)' },
+        surface: { canvas: 'var(--surface-canvas)', card: 'var(--surface-card)', subtle: 'var(--surface-subtle)', glass: 'var(--surface-glass)' },
+        status: { available: 'var(--status-available)', occupied: 'var(--status-occupied)', dirty: 'var(--status-dirty)', error: 'var(--status-error)' },
         // Nhận diện 5 cơ sở: dùng cho chấm màu, viền trái thẻ, chip lọc
-        property: { boutique: '#17534F', garden: '#3F7D3A', lodge: '#8A5A35', jardin: '#B8336A', harmony: '#6E5BA8' },
+        property: { boutique: '#134E4A', garden: '#3F7D3A', lodge: '#8A5A35', jardin: '#B8336A', harmony: '#6E5BA8' },
         // Trạng thái phòng (housekeeping, tape chart)
-        room: { clean: '#2F7D4F', dirty: '#B7791F', inspected: '#2E8C86', occupied: '#1F6FB2', ooo: '#C2412D', oos: '#6B7280' },
+        room: { clean: 'var(--status-available)', dirty: 'var(--status-dirty)', inspected: '#2E8C86', occupied: 'var(--status-occupied)', ooo: 'var(--status-error)', oos: '#78716C' },
       },
       fontFamily: {
         sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
@@ -55,11 +60,17 @@ export default {
         '3xl': ['2.074rem', { lineHeight: '2.5rem' }],
         '4xl': ['2.488rem', { lineHeight: '2.9rem' }],
       },
-      borderRadius: { sm: 'calc(var(--radius) - 4px)', md: 'calc(var(--radius) - 2px)', lg: 'var(--radius)', xl: 'calc(var(--radius) + 6px)' },
+      borderRadius: { sm: 'var(--radius-sm)', md: 'calc(var(--radius) - 2px)', lg: 'var(--radius)', xl: 'var(--radius-lg)', sheet: 'var(--radius-sheet)', pill: 'var(--radius-pill)' },
+      spacing: { touch: 'var(--touch-target-min)', input: 'var(--input-height)', drawer: 'var(--drawer-width-desktop)' },
+      minHeight: { touch: 'var(--touch-target-min)' },
+      minWidth: { touch: 'var(--touch-target-min)' },
       boxShadow: {
         // Bóng nghiêng màu lagoon thay vì xám, chỉ dùng cho lớp nổi (popover, dialog, thẻ đang kéo)
         float: '0 1px 2px hsl(176 40% 12% / 0.06), 0 8px 24px -6px hsl(176 40% 12% / 0.18)',
         inset: 'inset 0 0 0 1px hsl(var(--border))',
+        card: 'var(--shadow-card)',
+        sticky: 'var(--shadow-sticky)',
+        sheet: 'var(--shadow-sheet)',
       },
       keyframes: {
         'tide-in': { from: { opacity: '0', transform: 'translateY(4px)' }, to: { opacity: '1', transform: 'translateY(0)' } },
