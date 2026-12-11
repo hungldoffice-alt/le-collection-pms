@@ -464,3 +464,23 @@ export interface LeaveRequestRow { id: string; employeeId: string; typeCode: str
 export interface TimesheetView { propertyId: string; month: string; from: string; to: string; locked: boolean; lockedBy: string | null; rows: { employee: { id: string; code: string; fullName: string; department: string; position: string; status: string }; workDays: number; presentDays: number; absentDays: number; lateCount: number; lateMinutes: number; otHours: number; paidLeave: number; unpaidLeave: number; missingCheckout: number }[] }
 export interface LeaveBalance { year: number; entitled: number; used: number; pending: number; remaining: number }
 export interface MyWork { employee: { id: string; code: string; fullName: string; propertyId: string; department: string; position: string } | null; today?: string; roster?: { date: string; kind: 'SHIFT' | 'OFF'; shift: { code: string; name: string; startTime: string; endTime: string } | null }[]; attendance?: { date: string; status: string; checkIn: string | null; checkOut: string | null; lateMinutes: number; workDays: string }[]; leaves?: { id: string; typeCode: string; typeName: string; fromDate: string; toDate: string; days: string; status: LeaveStatus; reason: string }[]; balance?: LeaveBalance }
+
+// ---------------------------------------------------------------- Tính lương (PR 40)
+export type PayrollStatus = 'DRAFT' | 'APPROVED' | 'PAID' | 'CANCELLED';
+export interface PayrollConfig {
+  personalDeduction: string; dependentDeduction: string; baseSalaryRef: string;
+  regionMinWage: Record<string, string>; propertyRegion: Record<string, string>; capMultiple: number;
+  employee: { si: number; hi: number; ui: number }; employer: { si: number; hi: number; ui: number; union: number };
+  pit: { upTo: string | null; rateBp: number }[]; flatRateBp: number; flatThreshold: string; otRateBp: number; hoursPerDay: number;
+  minPaidDaysForInsurance: number; includeSc: boolean; expenseAccounts: Record<string, string>;
+}
+export interface PayrollRunRow { id: string; propertyId: string; month: string; status: PayrollStatus; gross: string; net: string; employerCost: string; computedAt: string; createdBy: string; approvedAt: string | null; approvedBy: string | null; paidAt: string | null; payMethod: string | null; cancelledAt: string | null; cancelReason: string | null }
+export interface PayslipLine {
+  id: string; employeeId: string; department: string; expenseAccount: string; baseSalary: string; insuranceSalary: string; stdDays: string; workDays: string; paidLeave: string;
+  salary: string; allowances: { code: string; name: string; amount: string; taxable: boolean }[]; allowanceTaxable: string; allowanceExempt: string; otHours: string; otPay: string; otExempt: string;
+  bonus: string; scAmount: string; gross: string; empSi: string; empHi: string; empUi: string; taxableIncome: string; familyDeduction: string; assessable: string; pitMethod: 'PROGRESSIVE' | 'FLAT10' | 'NONE'; pit: string; net: string;
+  erSi: string; erHi: string; erUi: string; erUnion: string; note: string | null;
+  employee?: { code: string; fullName: string; department: string; position: string; bankName: string | null; bankAccount: string | null; dependents: number };
+  run?: { month: string; status: PayrollStatus; propertyId: string };
+}
+export interface PayrollRunDetail extends PayrollRunRow { config: PayrollConfig; voucherNo: string | null; payVoucherNo: string | null; lines: PayslipLine[] }

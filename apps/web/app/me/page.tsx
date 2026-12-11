@@ -1,14 +1,15 @@
-import type { LeaveType, MyWork } from '@/lib/api';
+import type { LeaveType, MyWork, PayslipLine } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader, Stat } from '@/components/pms/layout';
 import { Badge } from '@/components/ui/badge';
 import { dmy } from '@/lib/format';
 import { LEAVE_STATUS_VI, WEEKDAY } from '../hr/labels';
 import { ClockButtons, LeaveActions, LeaveDialog } from '../hr/hr-client';
+import { PayslipCard } from '../payroll/payslip';
 
-/** Của tôi: tự chấm công vào/ra, lịch ca 2 tuần tới, phép năm, đơn nghỉ. Thiết kế cho điện thoại. */
+/** Của tôi: tự chấm công vào/ra, lịch ca 2 tuần tới, phép năm, đơn nghỉ, phiếu lương. Thiết kế cho điện thoại. */
 export default async function MePage() {
-  const [w, types] = await Promise.all([api<MyWork>('/me/work'), api<LeaveType[]>('/leave-types')]);
+  const [w, types, slips] = await Promise.all([api<MyWork>('/me/work'), api<LeaveType[]>('/leave-types'), api<PayslipLine[]>('/me/payslips').catch(() => [] as PayslipLine[])]);
   if (!w.employee) return <EmptyState title="Tài khoản chưa gắn với hồ sơ nhân viên" description="Nhờ nhân sự hoặc quản lý gắn tài khoản của bạn vào hồ sơ để tự chấm công và xin nghỉ." />;
   const todayAtt = w.attendance?.find((a) => a.checkIn && !a.checkOut) ?? w.attendance?.find((a) => a.date === w.today);
   const open = !!(todayAtt?.checkIn && !todayAtt.checkOut);
@@ -44,6 +45,15 @@ export default async function MePage() {
           ))}
           {!w.leaves?.length && <li className="px-3 py-2 text-muted-foreground">Chưa có đơn nghỉ.</li>}
         </ul>
+      </section>
+      <section className="space-y-2">
+        <h2 className="font-semibold">Phiếu lương</h2>
+        {slips.length ? slips.map((l, i) => (
+          <details key={l.id} open={i === 0} className="rounded-lg border p-3">
+            <summary className="flex cursor-pointer justify-between text-sm"><span>Tháng {l.run!.month.slice(5)}/{l.run!.month.slice(0, 4)}</span><span className="font-semibold tabular-nums">{Number(l.net).toLocaleString('vi-VN')} đ</span></summary>
+            <div className="mt-3"><PayslipCard l={l} month={l.run!.month} /></div>
+          </details>
+        )) : <p className="text-sm text-muted-foreground">Chưa có phiếu lương đã duyệt.</p>}
       </section>
     </div>
   );
