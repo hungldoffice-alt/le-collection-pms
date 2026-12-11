@@ -29,3 +29,7 @@ export const postCharges = (id: string) => run(() => send<{ lines: number; gross
 export const issueBeo = (id: string) => run(() => send<{ version: number }>(`/events/${id}/beo`, 'POST'));
 export const setEventBilling = (id: string, roomBilling: string, applyToExisting: boolean) => run(() => send<{ reservationsChanged: number }>(`/events/${id}/billing`, 'PUT', { roomBilling, applyToExisting }));
 export const setReservationBilling = (id: string, billingRoute: string) => run(() => send(`/reservations/${id}/billing`, 'PUT', { billingRoute }));
+export type RoomingRow = { line: number; fullName: string; roomType: string | null; roomNumber: string | null; checkIn: string; checkOut: string; rate: string | null; error: string | null; reservation?: { id: string; code: string } | null };
+export const roomingList = (id: string, rows: Record<string, unknown>[], dryRun: boolean) => run(() => send<{ created: boolean; errors: number; rows: RoomingRow[] }>(`/events/${id}/rooming-list`, 'POST', { rows, dryRun }));
+export const groupCheckIn = (id: string) => run(() => send<{ done: string[]; failed: { code: string; error: string }[] }>(`/events/${id}/check-in`, 'POST', {}));
+export const groupCheckOut = (id: string) => run(() => send<{ done: string[]; failed: { code: string; error: string }[] }>(`/events/${id}/check-out`, 'POST', {}));
