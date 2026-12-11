@@ -1,3 +1,4 @@
+import { hasPermAt } from '@/lib/perm';
 import type { Me, Property, RoomConfig } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { EmptyState, Money, PageHeader } from '@/components/pms/layout';
@@ -17,7 +18,7 @@ export default async function ConfigPage({ searchParams }: { searchParams: { pro
       })
     : null;
   const admin = me.roles.some((r) => r.role === 'ADMIN');
-  const canEdit = admin || !!me.perms?.some((p) => (p.propertyId === null || p.propertyId === pid) && p.codes.includes('SYS.CONFIG'));
+  const canEdit = admin || hasPermAt(me, 'SYS.CONFIG.ROOM', pid);
 
   return (
     <div className="space-y-5">

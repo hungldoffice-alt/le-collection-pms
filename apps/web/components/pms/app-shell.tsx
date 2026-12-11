@@ -63,14 +63,14 @@ export function Sidebar({ me, collapsed: initial }: { me: Access; collapsed: boo
             return (
               <Tooltip key={m.key} content={m.label} side="right">
                   <Link href={m.items[0].href} onClick={() => choose(m.key)} aria-label={m.label} className={cn(row, 'justify-center px-0', here ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
-                    <Icon className="size-[18px] shrink-0" />
+                    <Icon className={cn('size-[18px] shrink-0', !here && m.tone)} />
                   </Link>
               </Tooltip>
             );
           return (
             <div key={m.key} className="pt-1">
               <button type="button" onClick={() => setOpen((o) => ({ ...o, [m.key]: !isOpen(m.key) }))} aria-expanded={isOpen(m.key)} className={cn(row, 'w-full font-medium', here ? 'text-primary' : 'text-foreground hover:bg-muted')}>
-                <Icon className="size-[18px] shrink-0" />
+                <Icon className={cn('size-[18px] shrink-0', m.tone)} />
                 <span className="flex-1 truncate text-left">{m.label}</span>
                 <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', !isOpen(m.key) && '-rotate-90')} />
               </button>

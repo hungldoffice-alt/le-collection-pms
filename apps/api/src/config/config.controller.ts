@@ -3,13 +3,27 @@ import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
 import { ConfigService } from './config.service';
-import { AuditQuery, CreateRoomDto, CreateRoomTypeDto, UpdateRoomDto, UpdateRoomTypeDto } from './dto';
+import { AuditQuery, CreateRoomDto, CreateRoomTypeDto, UpdatePropertyDto, UpdateRoomDto, UpdateRoomTypeDto } from './dto';
 
 const MG = [Role.MANAGER];
 
 @Controller()
 export class ConfigController {
   constructor(private readonly cfg: ConfigService) {}
+
+  /** Danh mục cơ sở kèm phí phục vụ, thuế mặc định (quản lý xem, quyền SYS.CONFIG.COMPANY sửa) */
+  @Allow([Role.MANAGER, Role.ACCOUNTANT], 'any')
+  @Get('config/properties')
+  properties() {
+    return this.cfg.properties();
+  }
+
+  @Allow([Role.MANAGER, Role.ACCOUNTANT], 'param:propertyId')
+  @Perm('SYS.CONFIG.COMPANY')
+  @Patch('properties/:propertyId/settings')
+  updateProperty(@Param('propertyId') pid: string, @Body() dto: UpdatePropertyDto, @CurrentUser() u: AuthUser) {
+    return this.cfg.updateProperty(pid, dto, u);
+  }
 
   /** Hạng phòng và phòng của cơ sở (kể cả phòng đã ngừng dùng) */
   @Allow(MG, 'param:propertyId')
@@ -19,28 +33,28 @@ export class ConfigController {
   }
 
   @Allow(MG, 'param:propertyId')
-  @Perm('SYS.CONFIG')
+  @Perm('SYS.CONFIG.ROOM')
   @Post('properties/:propertyId/room-types')
   createType(@Param('propertyId') pid: string, @Body() dto: CreateRoomTypeDto, @CurrentUser() u: AuthUser) {
     return this.cfg.createRoomType(pid, dto, u);
   }
 
   @Allow(MG, 'roomType')
-  @Perm('SYS.CONFIG')
+  @Perm('SYS.CONFIG.ROOM')
   @Patch('room-types/:id')
   updateType(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateRoomTypeDto, @CurrentUser() u: AuthUser) {
     return this.cfg.updateRoomType(id, dto, u);
   }
 
   @Allow(MG, 'param:propertyId')
-  @Perm('SYS.CONFIG')
+  @Perm('SYS.CONFIG.ROOM')
   @Post('properties/:propertyId/rooms')
   createRoom(@Param('propertyId') pid: string, @Body() dto: CreateRoomDto, @CurrentUser() u: AuthUser) {
     return this.cfg.createRoom(pid, dto, u);
   }
 
   @Allow(MG, 'room')
-  @Perm('SYS.CONFIG')
+  @Perm('SYS.CONFIG.ROOM')
   @Patch('rooms/:id')
   updateRoom(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateRoomDto, @CurrentUser() u: AuthUser) {
     return this.cfg.updateRoom(id, dto, u);

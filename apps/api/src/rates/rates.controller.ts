@@ -64,7 +64,7 @@ export class RatesController {
   }
   @Put('exchange-rates')
   @Allow(R.FINANCE, 'any')
-  @Perm('SYS.CONFIG')
+  @Perm('SYS.CONFIG.FX')
   setFx(@Body() dto: ExchangeRateDto, @CurrentUser() u: AuthUser) {
     return this.rates.setExchangeRate(dto, u);
   }

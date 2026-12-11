@@ -35,3 +35,11 @@ export class AuditQuery {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
   @IsOptional() @IsIn(['1']) sensitiveOnly?: string;
 }
+
+/** Thông tin cơ sở: tên, địa chỉ, phí phục vụ, thuế GTGT mặc định (basis point: 500 = 5%) */
+export class UpdatePropertyDto {
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(120) name?: string;
+  @IsOptional() @IsString() @MaxLength(300) address?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(1000) serviceChargeBp?: number;
+  @IsOptional() @Type(() => Number) @IsIn([0, 500, 800, 1000], { message: 'Thuế GTGT: 0, 5, 8 hoặc 10%' }) defaultVatBp?: number;
+}

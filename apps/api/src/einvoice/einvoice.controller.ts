@@ -29,7 +29,7 @@ export class EInvoiceController {
 
   @Allow(R.ADMIN, 'any')
   @Put('company')
-  @Perm('SYS.CONFIG')
+  @Perm('SYS.CONFIG.COMPANY')
   saveCompany(@Body() dto: CompanyDto, @CurrentUser() u: AuthUser) {
     return this.e.saveCompany(dto, u);
   }
@@ -42,7 +42,7 @@ export class EInvoiceController {
 
   @Allow(R.FINANCE, 'param:propertyId')
   @Put('properties/:propertyId/einvoice-series')
-  @Perm('SYS.CONFIG')
+  @Perm('SYS.CONFIG.COMPANY')
   saveSeries(@Param('propertyId') propertyId: string, @Body() dto: SeriesDto, @CurrentUser() u: AuthUser) {
     return this.e.saveSeries(propertyId, dto, u);
   }

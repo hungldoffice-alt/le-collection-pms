@@ -40,7 +40,7 @@ export class ProductionController {
   /** Tạo hoặc sửa nguồn đặt (theo tên) */
   @Allow(R.SALES, 'param:propertyId')
   @Post('properties/:propertyId/booking-sources')
-  @Perm('SYS.CONFIG')
+  @Perm('SYS.CONFIG.SALES')
   source(@Param('propertyId') pid: string, @Body() dto: SourceDto, @CurrentUser() u?: AuthUser) {
     return this.svc.upsertSource(pid, dto, u?.username);
   }
@@ -48,7 +48,7 @@ export class ProductionController {
   /** Tạo hoặc sửa phân khúc (theo tên) */
   @Allow(R.SALES, 'param:propertyId')
   @Post('properties/:propertyId/market-segments')
-  @Perm('SYS.CONFIG')
+  @Perm('SYS.CONFIG.SALES')
   segment(@Param('propertyId') pid: string, @Body() dto: SegmentDto, @CurrentUser() u?: AuthUser) {
     return this.svc.upsertSegment(pid, dto, u?.username);
   }
