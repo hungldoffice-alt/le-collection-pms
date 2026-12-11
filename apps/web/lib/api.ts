@@ -539,6 +539,15 @@ export interface Workspace {
 export interface GiftVoucher { id: string; code: string; propertyId: string; faceValue: string; balance: string; status: 'ACTIVE' | 'USED' | 'VOID'; expiresOn: string; buyerName: string | null; recipient: string | null; note: string | null; saleFolioId: string | null; createdAt: string; createdBy: string | null; voidedAt: string | null; voidReason: string | null }
 export interface GiftVoucherDetail extends GiftVoucher { redemptions: { id: string; amount: string; propertyId: string; createdAt: string; createdBy: string | null; businessDate: string; folio: string }[] }
 export interface GiftVoucherList { vouchers: GiftVoucher[]; summary: { sold: number; outstanding: string; activeCount: number } }
+export interface BreakfastCheckRow { id: string; adults: number; children: number; extraAdults: number; extraChildren: number; extraAmount: string; by: string; at: string; note: string | null }
+export interface BreakfastList {
+  propertyId: string;
+  date: string;
+  businessDate: string;
+  totals: { rooms: number; entitled: number; served: number; extra: number };
+  rows: { reservationId: string; code: string; guest: string; rooms: string[]; status: string; departing: boolean; ratePlan: string | null; included: boolean; entitled: { adults: number; children: number }; served: { adults: number; children: number }; checks: BreakfastCheckRow[] }[];
+}
+
 export interface SellRestrictionCell { minStay: number | null; maxStay: number | null; cta: boolean; ctd: boolean; closed: boolean }
 export interface RateCalendar {
   propertyId: string;
