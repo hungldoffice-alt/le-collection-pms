@@ -5,10 +5,11 @@ import { AuthUser, can } from '../auth/auth.types';
 import type { ReportColumn, TableData } from '../common/xlsx';
 import { PrismaService } from '../prisma/prisma.service';
 import { controlOverrides, controlVoids, rateHistory } from './control-reports';
+import { rateSuggestions, revenuePace } from './rms';
 
 type Param = 'property' | 'date' | 'range' | 'asOf';
 export interface ReportQuery { propertyId?: string; date?: string; from?: string; to?: string; asOf?: string }
-interface Ctx { pid: string | null; date: IsoDate; from: IsoDate; to: IsoDate }
+interface Ctx { pid: string | null; date: IsoDate; from: IsoDate; to: IsoDate; today?: IsoDate }
 interface ReportDef {
   key: string;
   group: string;
@@ -61,6 +62,8 @@ export class ReportsService {
       { key: 'ar-aging', group: 'Công nợ', title: 'Tuổi nợ phải thu theo đối tác', description: 'Hoá đơn công nợ còn mở theo số ngày quá hạn.', roles: FIN, params: ['property', 'asOf'], needsProperty: false, run: (c) => this.aging(c) },
       { key: 'ar-invoices', group: 'Công nợ', title: 'Hoá đơn công nợ trong kỳ', description: 'Các lần chuyển công nợ sang đối tác, đã thu, còn lại.', roles: [...FIN, Role.SALES], params: ['property', 'range'], needsProperty: false, run: (c) => this.arInvoices(c) },
       { key: 'rate-history', group: 'Giá phòng', title: 'Lịch sử thay đổi giá', description: 'Ai đổi giá theo ngày, giới hạn bán, bảng giá, giá cơ bản hạng phòng; giá trước và sau, theo thời điểm thao tác.', roles: [Role.MANAGER, Role.SALES, Role.ACCOUNTANT], params: ['property', 'range'], needsProperty: true, run: (c) => rateHistory(this.prisma, c.pid!, c.from, c.to) },
+      { key: 'rate-suggestions', group: 'Giá phòng', title: 'Gợi ý giá phòng', description: 'Theo từng ngày và hạng phòng: công suất đã bán, đặt mới 7 ngày qua, ADR, giá hiện tại và giá gợi ý tăng/giảm kèm lý do. Chỉ gợi ý, áp giá ở Lịch giá.', roles: [Role.MANAGER, Role.SALES], params: ['property', 'range'], needsProperty: true, forward: true, run: (c) => rateSuggestions(this.prisma as never, c.pid!, c.from, c.to, c.today ?? c.date) },
+      { key: 'revenue-pace', group: 'Giá phòng', title: 'Hiệu quả doanh thu phòng so cùng kỳ', description: 'Công suất, ADR, RevPAR từng ngày so với cùng thứ năm trước; ngày đã qua là thực tế, ngày tới là số trên sổ.', roles: MGMT, params: ['property', 'range'], needsProperty: true, run: (c) => revenuePace(this.prisma as never, c.pid!, c.from, c.to, c.today ?? c.date) },
       { key: 'control-voids', group: 'Kiểm soát', title: 'Sửa, huỷ và hoàn tiền', description: 'Huỷ đặt phòng, mở lại trả phòng, giảm trừ và điều chỉnh folio, huỷ phiếu thu, hoàn tiền, chuyển folio, huỷ món, huỷ hoặc mở lại bill; kèm người làm và lý do. Mặc định là ngày kinh doanh hiện tại.', roles: FIN, params: ['property', 'range'], needsProperty: true, today: true, run: (c) => controlVoids(this.prisma, c.pid!, c.from, c.to) },
       { key: 'control-overrides', group: 'Kiểm soát', title: 'Ghi đè giá và giảm giá', description: 'Đổi giá phòng của đặt phòng (giá trước, giá sau, % thay đổi, lý do) và giảm giá bill nhà hàng. Mặc định là ngày kinh doanh hiện tại.', roles: [...FIN, Role.SALES], params: ['property', 'range'], needsProperty: true, today: true, run: (c) => controlOverrides(this.prisma, c.pid!, c.from, c.to) },
     ];
@@ -85,7 +88,7 @@ export class ReportsService {
       : { pid, date: ok(q.date) ?? ok(q.asOf) ?? today, from: ok(q.from) ?? (d.today ? today : ((today.slice(0, 8) + '01') as IsoDate)), to: ok(q.to) ?? today };
     if (c.from > c.to) throw new BadRequestException('Từ ngày phải trước đến ngày');
     if (d.params.includes('range') && Date.parse(c.to) - Date.parse(c.from) > 366 * 864e5) throw new BadRequestException('Kỳ báo cáo tối đa 1 năm');
-    const out = await d.run(c);
+    const out = await d.run({ ...c, today });
     const where = prop ? prop.name : 'Toàn công ty';
     const when = d.params.includes('range') ? `từ ${dmy(c.from)} đến ${dmy(c.to)}` : d.params.includes('date') ? `ngày ${dmy(c.date)}` : d.params.includes('asOf') ? `tại ngày ${dmy(c.date)}` : `ngày kinh doanh ${dmy(today)}`;
     return { key, title: d.title, ...out, subtitle: [where, when, out.subtitle].filter(Boolean).join(' · '), params: c };

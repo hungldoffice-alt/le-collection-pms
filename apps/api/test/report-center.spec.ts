@@ -1,5 +1,6 @@
 import { ReportMailerService } from '../src/reports/report-mailer.service';
 import { isDue, periodRange, ReportSchedulesService } from '../src/reports/report-schedules.service';
+import { suggestStep } from '../src/reports/rms';
 import { client, login, makeApp, window } from './helpers';
 
 /** Trung tâm báo cáo: báo cáo quản lý, kinh doanh và email báo cáo nhanh */
@@ -155,5 +156,28 @@ describe('Trung tâm báo cáo', () => {
     await a.patch(`/api/me/report-schedules/${s.id}`).send({ frequency: 'WEEKLY' }).expect(400);
     await a.patch(`/api/me/report-schedules/${s.id}`).send({ frequency: 'WEEKLY', weekday: 5 }).expect(200);
     await a.delete(`/api/me/report-schedules/${s.id}`).expect(200);
+  });
+  it('RMS: quy tắc gợi ý giá, báo cáo gợi ý giá và hiệu quả so cùng kỳ', async () => {
+    expect(suggestStep(92, 0, 30)).toMatchObject({ pct: 20 });
+    expect(suggestStep(70, 30, 30)).toMatchObject({ pct: 11 });
+    expect(suggestStep(20, 0, 5)).toMatchObject({ pct: -10 });
+    expect(suggestStep(35, 0, 10)).toMatchObject({ pct: -5 });
+    expect(suggestStep(50, 0, 60)).toMatchObject({ pct: 0, reason: 'giữ giá' });
+
+    const a = ctx.http();
+    const r = (await a.get(`/api/reports/rate-suggestions?propertyId=${P}&from=${w.checkIn}&to=${w.checkOut}`).expect(200)).body;
+    expect(r.rows.length).toBeGreaterThan(0);
+    const row = r.rows[0];
+    expect(row).toEqual(expect.objectContaining({ date: w.checkIn, type: expect.any(String), price: expect.any(String), suggested: expect.any(String), reason: expect.any(String) }));
+    expect(Number(row.suggested) % 10_000 === 0 || row.suggested === row.price).toBe(true);
+    await a.get(`/api/reports/rate-suggestions?propertyId=${P}&from=${w.checkIn}&to=2099-01-01`).expect(400);
+
+    const p = (await a.get(`/api/reports/revenue-pace?propertyId=${P}&from=${w.checkIn}&to=${w.checkOut}`).expect(200)).body;
+    expect(p.rows).toHaveLength(4);
+    expect(p.rows[0]).toMatchObject({ kind: 'Trên sổ' });
+    expect(p.totals.date).toBe('Cả kỳ');
+
+    const fo = client(ctx.app, await login(ctx.app, 'rc.fo', PW));
+    await fo.get(`/api/reports/rate-suggestions?propertyId=${P}`).expect(403);
   });
 });

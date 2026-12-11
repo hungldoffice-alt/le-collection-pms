@@ -43,10 +43,11 @@ export default async function RevenuePage({ searchParams }: { searchParams: { pr
           </select>
         </label>
         <button className={ui.ghost}>Xem</button>
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex flex-wrap gap-2">
           <a className={ui.small} href={link({ from: addDays(from, -days) })}>← Trước</a>
           <a className={ui.small} href={link({ from: bd })}>Hôm nay</a>
           <a className={ui.small} href={link({ from: addDays(from, days) })}>Sau →</a>
+          <a className={ui.small} href={`/reports?key=rate-suggestions&propertyId=${prop.id}&from=${from}&to=${addDays(from, days - 1)}`}>Gợi ý giá</a>
           <a className={ui.small} href={`/reports?key=rate-history&propertyId=${prop.id}`}>Lịch sử đổi giá</a>
         </div>
       </form>
