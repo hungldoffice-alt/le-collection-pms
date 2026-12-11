@@ -15,7 +15,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: { p
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const roleAt = (pid: string, roles: string[]) => me.roles.some((r) => r.role === 'ADMIN' || (roles.includes(r.role) && (r.propertyId === null || r.propertyId === pid)));
   const allowed = props.filter((p) => roleAt(p.id, STAFF));
-  const pid = searchParams.property ?? allowed[0]?.id;
+  const pid = allowed.find((p) => p.id === searchParams.property)?.id ?? allowed[0]?.id;
   if (!pid) return <p>Tài khoản chưa được gán cơ sở nào.</p>;
   const prop = props.find((p) => p.id === pid)!;
   const isSpa = prop.kind === 'SPA';

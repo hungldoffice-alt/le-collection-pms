@@ -96,3 +96,17 @@
   .scroll-table :where(th, td):first-child { @apply sticky left-0 z-[1] bg-card; }
   .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
 }
+
+/*
+ * Khung ứng dụng: thanh bên trái cố định trên máy tính (lg trở lên), mở rộng 240px hoặc thu gọn 64px (cookie lc_sidebar).
+ * Nội dung chừa lề trái tương ứng; dưới lg dùng thanh phân hệ và thanh đáy.
+ */
+@media (min-width: 1024px) {
+  body[data-sidebar='open'] .lc-main { padding-left: 15rem; }
+  body[data-sidebar='collapsed'] .lc-main { padding-left: 4rem; }
+  body[data-sidebar] .lc-sidebar { width: 15rem; }
+  body[data-sidebar='collapsed'] .lc-sidebar { width: 4rem; }
+}
+@media print {
+  .lc-main { padding-left: 0 !important; }
+}

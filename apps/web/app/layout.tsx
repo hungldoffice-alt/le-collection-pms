@@ -2,12 +2,13 @@ import type { Metadata, Viewport } from 'next';
 import { Be_Vietnam_Pro, Lora } from 'next/font/google';
 import { cookies, headers } from 'next/headers';
 import Link from 'next/link';
-import { LogOut } from 'lucide-react';
-import { BottomNav, ModuleBar, PropertyStripe, TopNav } from '@/components/pms/app-shell';
+import { Suspense } from 'react';
+import { BottomNav, ModuleBar, PropertyStripe, Sidebar } from '@/components/pms/app-shell';
+import { BusinessDate, CommandPalette, InboxBell, PropertySwitcher, QuickCreate, UserMenu, type ShellProperty } from '@/components/pms/topbar';
 import type { Me } from '@/lib/api';
+import { PROPERTY_COOKIE, SIDEBAR_COOKIE } from '@/lib/property-pages';
 import { api } from '@/lib/server-api';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { logoutAction } from './login/actions';
 import './globals.css';
 
 // Be Vietnam Pro: chữ giao diện, thiết kế cho tiếng Việt, chữ số đều. Lora: tiêu đề, nét boutique.
@@ -28,32 +29,49 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     );
   }
   // Vai trò và quyền để menu chỉ hiện phân hệ dùng được (máy chủ API vẫn kiểm lại từng thao tác)
-  const me = user ? await api<Me>('/auth/me').then((m) => ({ roles: m.roles, perms: m.perms }), () => null) : null;
+  const [full, props] = user
+    ? await Promise.all([api<Me>('/auth/me').catch(() => null), api<ShellProperty[]>('/properties').catch(() => [] as ShellProperty[])])
+    : [null, [] as ShellProperty[]];
+  const me = full ? { roles: full.roles, perms: full.perms } : null;
+  // Cơ sở làm việc: tài khoản cấp chuỗi thấy mọi cơ sở và chọn được "Toàn chuỗi"; còn lại chỉ cơ sở được phân
+  const chain = !!full?.roles.some((r) => r.propertyId === null);
+  const mine = chain ? props : props.filter((p) => full?.roles.some((r) => r.propertyId === p.id));
+  const wanted = headers().get('x-lc-property') ?? cookies().get(PROPERTY_COOKIE)?.value ?? '';
+  const current = mine.find((p) => p.id === wanted) ?? (chain ? null : mine[0] ?? null);
+  const collapsed = cookies().get(SIDEBAR_COOKIE)?.value === 'collapsed';
   return (
     <html lang="vi" className={`${sans.variable} ${display.variable}`}>
-      <body className="min-h-dvh">
+      <body className="min-h-dvh" data-sidebar={user ? (collapsed ? 'collapsed' : 'open') : undefined}>
         <TooltipProvider>
           <header className="sticky top-0 z-40 print:hidden bg-primary pt-[env(safe-area-inset-top)] text-primary-foreground">
-            <div className="flex h-14 items-center gap-4 px-4 sm:px-6">
-              <Link href="/" className="flex shrink-0 items-baseline gap-1.5">
-                <span className="font-display text-lg font-semibold">Le Collection</span>
-                <span className="text-xs text-white/60">PMS</span>
+            <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-2 sm:px-4">
+              <Link href="/" className="mr-1 flex shrink-0 items-baseline gap-1.5 lg:w-[13.5rem]">
+                <span className="font-display text-lg font-semibold"><span className="sm:hidden">LC</span><span className="hidden sm:inline">Le Collection</span></span>
+                <span className="hidden text-xs text-white/60 sm:inline">PMS</span>
               </Link>
-              {user && <TopNav me={me} />}
               {user && (
-                <form action={logoutAction} className="ml-auto flex shrink-0 items-center gap-2 text-sm">
-                  <span className="hidden max-w-40 truncate text-white/70 sm:inline">{user}</span>
-                  <button type="submit" className="inline-flex size-10 items-center justify-center rounded-md text-white/80 hover:bg-white/10 hover:text-white sm:size-9" aria-label="Đăng xuất" title="Đăng xuất">
-                    <LogOut className="size-4" />
-                  </button>
-                </form>
+                <>
+                  <Suspense>
+                    <PropertySwitcher properties={mine} current={current?.id ?? ''} chain={chain} />
+                  </Suspense>
+                  {current && <BusinessDate date={current.businessDate} />}
+                  <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+                    <CommandPalette me={me} propertyId={current?.id ?? null} />
+                    <QuickCreate me={me} />
+                    <InboxBell propertyIds={(current ? [current] : mine).map((p) => p.id)} />
+                    <UserMenu name={user} />
+                  </div>
+                </>
               )}
             </div>
             <PropertyStripe />
           </header>
-          {user && <ModuleBar me={me} />}
-          {/* Chừa chỗ cho thanh điều hướng đáy (60px) và thanh hành động (khi có) trên điện thoại */}
-          <main className={user ? 'px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:pb-10 print:p-0' : 'px-4 py-6 sm:px-6'}>{children}</main>
+          {user && <Sidebar me={me} collapsed={collapsed} />}
+          <div className={user ? 'lc-main' : undefined}>
+            {user && <ModuleBar me={me} />}
+            {/* Chừa chỗ cho thanh điều hướng đáy (60px) và thanh hành động (khi có) trên điện thoại */}
+            <main className={user ? 'px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:pb-10 print:p-0' : 'px-4 py-6 sm:px-6'}>{children}</main>
+          </div>
           {user && <div className="print:hidden"><BottomNav me={me} /></div>}
         </TooltipProvider>
       </body>

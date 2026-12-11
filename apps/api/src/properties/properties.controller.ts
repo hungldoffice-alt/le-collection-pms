@@ -1,3 +1,4 @@
+import { Role } from '@lc/db';
 import { Allow } from '../auth/decorators';
 import { Controller, Get, NotFoundException, Param } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -6,8 +7,8 @@ import { PrismaService } from '../prisma/prisma.service';
 export class PropertiesController {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Mọi tài khoản đã đăng nhập */
-  @Allow(['MANAGER', 'FRONT_OFFICE', 'ACCOUNTANT', 'HOUSEKEEPING', 'SALES'], 'any')
+  /** Mọi tài khoản đã đăng nhập (tên cơ sở và ngày kinh doanh, không có dữ liệu nhạy cảm) */
+  @Allow(Object.values(Role), 'any')
   @Get()
   list() {
     return this.prisma.property.findMany({ orderBy: { id: 'asc' } });

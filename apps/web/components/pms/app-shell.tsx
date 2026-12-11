@@ -2,8 +2,9 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ChevronDown, Home, LayoutGrid, X } from 'lucide-react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { ChevronDown, Home, LayoutGrid, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { Tooltip } from '@/components/ui/tooltip';
+import { SIDEBAR_COOKIE } from '@/lib/property-pages';
 import type { Me } from '@/lib/api';
 import { activeModule, isActive, NAV_MODULES, visibleModules, type NavModule } from '@/lib/modules';
 import { cn } from '@/lib/utils';
@@ -34,37 +35,83 @@ export function PropertyStripe({ className }: { className?: string }) {
   );
 }
 
-/** Desktop: mỗi phân hệ một menu thả xuống (như thanh menu Opera / Smile), chỉ hiện phân hệ tài khoản dùng được. */
-export function TopNav({ me }: { me: Access }) {
+/**
+ * Thanh bên trái trên máy tính (như Opera Cloud / Smile Web): mỗi phân hệ một nhóm, nhóm đang làm việc mở sẵn.
+ * Thu gọn còn cột biểu tượng; lựa chọn nhớ trong cookie để lần sau mở trang không bị nhảy bố cục.
+ */
+export function Sidebar({ me, collapsed: initial }: { me: Access; collapsed: boolean }) {
   const mods = visibleModules(me);
   const { path, active, choose } = useModule(mods);
-  const item = 'inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm text-white/75 transition-colors hover:bg-white/10 hover:text-white';
+  const [collapsed, setCollapsed] = useState(initial);
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const toggle = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    document.body.dataset.sidebar = next ? 'collapsed' : 'open';
+    document.cookie = `${SIDEBAR_COOKIE}=${next ? 'collapsed' : 'open'}; path=/; max-age=31536000; samesite=lax`;
+  };
+  const isOpen = (key: string) => open[key] ?? active?.key === key;
+  const row = 'flex min-h-9 items-center gap-3 rounded-md px-2.5 text-sm transition-colors';
   return (
-    <nav className="hidden min-w-0 flex-1 items-center gap-0.5 lg:flex" aria-label="Phân hệ">
-      <Link href="/" aria-current={path === '/' ? 'page' : undefined} className={cn(item, path === '/' && 'bg-white/10 text-white')}>
-        <Home className="size-4" />
-        Tổng quan
-      </Link>
-      {mods.map((m) => (
-        <DropdownMenu key={m.key}>
-          <DropdownMenuTrigger className={cn(item, active?.key === m.key && 'bg-white/10 text-white')}>
-            {m.short}
-            <ChevronDown className="size-3.5 opacity-70" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="min-w-56">
-            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{m.description}</DropdownMenuLabel>
-            {m.items.map(({ href, label, icon: Icon }) => (
-              <DropdownMenuItem key={href} asChild>
-                <Link href={href} onClick={() => choose(m.key)} className={cn('gap-2', isActive(path, href) && active?.key === m.key && 'font-medium text-primary')}>
-                  <Icon className="size-4 text-muted-foreground" />
-                  {label}
-                </Link>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ))}
-    </nav>
+    <aside className="lc-sidebar fixed bottom-0 left-0 top-[calc(3.5rem+3px+env(safe-area-inset-top))] z-30 hidden flex-col border-r bg-card print:hidden lg:flex" aria-label="Phân hệ">
+      <nav className="flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden p-2 [scrollbar-width:thin]">
+        <SideLink href="/" label="Tổng quan" icon={Home} on={path === '/'} collapsed={collapsed} className={row} />
+        {mods.map((m) => {
+          const Icon = m.icon;
+          const here = active?.key === m.key;
+          if (collapsed)
+            return (
+              <Tooltip key={m.key} content={m.label} side="right">
+                  <Link href={m.items[0].href} onClick={() => choose(m.key)} aria-label={m.label} className={cn(row, 'justify-center px-0', here ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+                    <Icon className="size-[18px] shrink-0" />
+                  </Link>
+              </Tooltip>
+            );
+          return (
+            <div key={m.key} className="pt-1">
+              <button type="button" onClick={() => setOpen((o) => ({ ...o, [m.key]: !isOpen(m.key) }))} aria-expanded={isOpen(m.key)} className={cn(row, 'w-full font-medium', here ? 'text-primary' : 'text-foreground hover:bg-muted')}>
+                <Icon className="size-[18px] shrink-0" />
+                <span className="flex-1 truncate text-left">{m.label}</span>
+                <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', !isOpen(m.key) && '-rotate-90')} />
+              </button>
+              {isOpen(m.key) && (
+                <ul className="mb-1 ml-[1.15rem] mt-0.5 space-y-0.5 border-l pl-2">
+                  {m.items.map((i) => {
+                    const on = isActive(path, i.href) && here;
+                    return (
+                      <li key={i.href}>
+                        <Link href={i.href} onClick={() => choose(m.key)} aria-current={on ? 'page' : undefined} className={cn('flex min-h-8 items-center rounded-md px-2.5 text-sm', on ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+                          <span className="truncate">{i.label}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+      </nav>
+      <button type="button" onClick={toggle} className={cn(row, 'm-2 text-muted-foreground hover:bg-muted hover:text-foreground', collapsed && 'justify-center px-0')} aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'} title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}>
+        {collapsed ? <PanelLeftOpen className="size-[18px]" /> : <PanelLeftClose className="size-[18px]" />}
+        {!collapsed && <span>Thu gọn thanh bên</span>}
+      </button>
+    </aside>
+  );
+}
+
+function SideLink({ href, label, icon: Icon, on, collapsed, className }: { href: string; label: string; icon: typeof Home; on: boolean; collapsed: boolean; className: string }) {
+  const link = (
+    <Link href={href} aria-current={on ? 'page' : undefined} aria-label={collapsed ? label : undefined} className={cn(className, collapsed && 'justify-center px-0', on ? 'bg-accent font-medium text-accent-foreground' : 'text-foreground hover:bg-muted')}>
+      <Icon className="size-[18px] shrink-0" />
+      {!collapsed && <span className="truncate">{label}</span>}
+    </Link>
+  );
+  if (!collapsed) return link;
+  return (
+    <Tooltip content={label} side="right">
+      {link}
+    </Tooltip>
   );
 }
 
@@ -75,7 +122,7 @@ export function ModuleBar({ me }: { me: Access }) {
   if (!active) return null;
   const Icon = active.icon;
   return (
-    <div className="border-b bg-card print:hidden">
+    <div className="border-b bg-card print:hidden lg:hidden">
       <div className="flex items-center gap-1 overflow-x-auto px-4 sm:px-6 [scrollbar-width:none]">
         <span className="mr-2 inline-flex shrink-0 items-center gap-1.5 py-2 text-xs font-semibold text-primary">
           <Icon className="size-4" />

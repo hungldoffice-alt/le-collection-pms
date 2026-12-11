@@ -12,7 +12,7 @@ export default async function ScPage({ searchParams }: { searchParams: { propert
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const allowed = props.filter((p) => global || me.roles.some((r) => r.propertyId === p.id && ['MANAGER', 'ACCOUNTANT'].includes(r.role)));
-  const pid = searchParams.property ?? allowed[0]?.id;
+  const pid = allowed.find((p) => p.id === searchParams.property)?.id ?? allowed[0]?.id;
   if (!pid) return <p>Chỉ quản lý và kế toán xem được phần này.</p>;
   const canEdit = me.roles.some((r) => r.role === 'ADMIN' || (r.role === 'MANAGER' && (r.propertyId === null || r.propertyId === pid)));
   const tab = searchParams.tab === 'staff' ? 'staff' : 'sc';

@@ -12,7 +12,7 @@ export default async function HkPage({ searchParams }: { searchParams: { propert
   const props = await api<Property[]>('/properties');
   const global = me.roles.some((r) => r.propertyId === null);
   const mine = props.filter((p) => p.kind !== 'SPA' && (global || me.roles.some((r) => r.propertyId === p.id)));
-  const pid = searchParams.property ?? mine[0]?.id;
+  const pid = mine.find((p) => p.id === searchParams.property)?.id ?? mine[0]?.id;
   if (!pid) return <p>Tài khoản chưa được gán cơ sở nào.</p>;
   const onlyMine = searchParams.all !== '1';
   const board = await api<HkBoard>(`/properties/${pid}/housekeeping${onlyMine ? '?mine=1' : ''}`);
