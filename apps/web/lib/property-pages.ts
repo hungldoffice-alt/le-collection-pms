@@ -6,7 +6,7 @@ export const PROPERTY_COOKIE = 'lc_property';
 export const SIDEBAR_COOKIE = 'lc_sidebar';
 
 const PAGES = [
-  '/accounting', '/ar', '/assets', '/balances', '/breakfast', '/dashboard', '/fnb', '/front-desk', '/gift-vouchers', '/guest-services', '/hk', '/hotel-status', '/hr', '/inventory', '/invoices',
+  '/accounting', '/ar', '/assets', '/balances', '/breakfast', '/dashboard', '/fnb', '/front-desk', '/gift-vouchers', '/guest-services', '/hk', '/hk/assign', '/hotel-status', '/hr', '/inventory', '/invoices',
   '/kitchen',
   '/messages', '/mice', '/night-audit', '/payroll', '/rates', '/reports', '/requests', '/reservations', '/reservations/new', '/residence', '/revenue', '/sales', '/sc', '/spa',
   '/tape-chart',

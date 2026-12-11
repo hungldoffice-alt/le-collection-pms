@@ -582,3 +582,6 @@ export interface BalancesSummary {
   ar: { invoices: number; open: string; overdue: string; agents: number } | null;
   ledger: { date: string; opening: string; charges: string; payments: string; closing: string; other: string };
 }
+
+/** Nhân viên buồng phòng của cơ sở: số phòng được giao hôm nay, số phòng còn phải dọn */
+export interface HkStaff { id: string; fullName: string; rooms: number; todo: number }

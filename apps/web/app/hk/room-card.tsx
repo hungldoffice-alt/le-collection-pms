@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { setHkStatus } from './actions';
 
 /** Màu trạng thái buồng phòng lấy từ token room.* (xem docs/DESIGN.md); viền trái thẻ cùng màu để quét nhanh. */
-const HK: Record<HkRoom['hkStatus'], { label: string; cls: string; edge: string }> = {
+export const HK: Record<HkRoom['hkStatus'], { label: string; cls: string; edge: string }> = {
   DIRTY: { label: 'Bẩn', cls: 'bg-room-dirty/10 text-room-dirty ring-room-dirty/30', edge: 'border-l-room-dirty' },
   CLEANING: { label: 'Đang dọn', cls: 'bg-warning/10 text-warning ring-warning/30', edge: 'border-l-warning' },
   CLEAN: { label: 'Sạch', cls: 'bg-room-clean/10 text-room-clean ring-room-clean/30', edge: 'border-l-room-clean' },
@@ -15,7 +15,7 @@ const HK: Record<HkRoom['hkStatus'], { label: string; cls: string; edge: string 
   OUT_OF_ORDER: { label: 'Hỏng', cls: 'bg-room-ooo/10 text-room-ooo ring-room-ooo/30', edge: 'border-l-room-ooo' },
   OUT_OF_SERVICE: { label: 'Tạm ngừng', cls: 'bg-room-oos/10 text-room-oos ring-room-oos/30', edge: 'border-l-room-oos' },
 };
-const FRONT: Record<HkRoom['frontStatus'], string> = {
+export const FRONT: Record<HkRoom['frontStatus'], string> = {
   VACANT: 'Trống',
   OCCUPIED: 'Khách ở tiếp',
   ARRIVAL: 'Khách đến hôm nay',

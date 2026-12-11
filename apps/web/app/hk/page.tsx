@@ -7,6 +7,7 @@ import { PropertyChips } from '@/components/pms/property';
 import { cn } from '@/lib/utils';
 import { AutoRefresh, RoomCard } from './room-card';
 import { NewWorkAlert } from '@/components/pms/chime';
+import { AssignLink } from './assign/assign-link';
 
 /** Màn hình buồng phòng cho điện thoại: phòng cần dọn xếp theo ưu tiên, bấm một chạm để đổi trạng thái. */
 export default async function HkPage({ searchParams }: { searchParams: { property?: string; all?: string } }) {
@@ -29,7 +30,10 @@ export default async function HkPage({ searchParams }: { searchParams: { propert
           <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Buồng phòng</h1>
           <p className="text-sm text-muted-foreground">Ngày kinh doanh {board.businessDate.split('-').reverse().join('/')}</p>
         </div>
+        <div className="flex flex-col items-end gap-2">
+        <AssignLink propertyId={pid} />
         <NewWorkAlert scope="hk" ids={board.rooms.filter((r) => r.hkStatus === 'DIRTY').map((r) => r.id)} resetKey={`${pid}|${onlyMine ? 'mine' : 'all'}`} label="Có {n} phòng mới cần dọn" />
+        </div>
       </div>
       {mine.length > 1 && (
         <PropertyChips items={mine} active={pid} href={(id) => `/hk?property=${id}${onlyMine ? '' : '&all=1'}`} />
