@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { PageHelpButton } from './page-help';
 
 /**
  * Đầu trang: tiêu đề chữ có chân (font-display), mô tả ngắn, hành động phụ bên phải trên desktop.
@@ -9,7 +10,10 @@ export function PageHeader({ title, description, actions, meta, className }: { t
     <div className={cn('flex flex-wrap items-end justify-between gap-3', className)}>
       <div className="min-w-0 space-y-1">
         {meta && <div className="text-xs text-muted-foreground">{meta}</div>}
-        <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">{title}</h1>
+        <div className="flex items-center gap-1">
+          <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">{title}</h1>
+          <PageHelpButton />
+        </div>
         {description && <p className="max-w-prose text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="hidden flex-wrap items-center gap-2 sm:flex">{actions}</div>}

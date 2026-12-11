@@ -433,13 +433,13 @@ model Payment {
 
 /// Thông tin người bán (một pháp nhân cho cả chuỗi). Một dòng duy nhất id = "company".
 model CompanyProfile {
-  id        String   @id @default("company")
-  name      String
-  taxCode   String   @map("tax_code")
-  address   String
-  phone     String?
-  email     String?
-  bankInfo  String?  @map("bank_info")
+  id             String    @id @default("company")
+  name           String
+  taxCode        String    @map("tax_code")
+  address        String
+  phone          String?
+  email          String?
+  bankInfo       String?   @map("bank_info")
   // Theo Giấy chứng nhận đăng ký doanh nghiệp (mã số doanh nghiệp = MST). Không lưu danh sách thành viên góp vốn (dữ liệu cá nhân).
   nameEn         String?   @map("name_en")
   shortName      String?   @map("short_name")
@@ -451,8 +451,8 @@ model CompanyProfile {
   regFirstDate   DateTime? @map("reg_first_date") @db.Date
   regChangeNo    Int?      @map("reg_change_no") // đăng ký thay đổi lần thứ
   regChangeDate  DateTime? @map("reg_change_date") @db.Date
-  updatedAt DateTime @updatedAt @map("updated_at")
-  updatedBy String?  @map("updated_by")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  updatedBy      String?   @map("updated_by")
 
   @@map("company_profile")
 }
@@ -700,19 +700,20 @@ enum Role {
 }
 
 model User {
-  id           String         @id @default(uuid()) @db.Uuid
-  username     String         @unique
-  fullName     String         @map("full_name")
-  passwordHash String         @map("password_hash")
-  isActive     Boolean        @default(true) @map("is_active")
-  createdAt    DateTime       @default(now()) @map("created_at")
-  roles        UserRole[]
+  id              String           @id @default(uuid()) @db.Uuid
+  username        String           @unique
+  fullName        String           @map("full_name")
+  passwordHash    String           @map("password_hash")
+  isActive        Boolean          @default(true) @map("is_active")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  roles           UserRole[]
   // khoá tài khoản (PR 41): tạm khoá để điều tra / vi phạm, khoá vĩnh viễn khi nghỉ việc
-  lockReason   String?        @map("lock_reason")
-  lockedAt     DateTime?      @map("locked_at")
-  lockedBy     String?        @map("locked_by")
-  lastLoginAt  DateTime?      @map("last_login_at")
-  positions    UserPosition[]
+  lockReason      String?          @map("lock_reason")
+  lockedAt        DateTime?        @map("locked_at")
+  lockedBy        String?          @map("locked_by")
+  lastLoginAt     DateTime?        @map("last_login_at")
+  positions       UserPosition[]
+  reportSchedules ReportSchedule[]
 
   @@map("users")
 }
@@ -2818,4 +2819,41 @@ model FnbTicket {
   @@index([propertyId, doneAt])
   @@index([checkId])
   @@map("fnb_tickets")
+}
+
+/// Báo cáo gửi email định kỳ do từng người dùng tự đặt (học từ ASTA). Chạy với quyền của chính người đặt.
+enum ReportFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+/// Kỳ số liệu của báo cáo gửi định kỳ, tính theo ngày gửi (giờ Việt Nam)
+enum ReportPeriod {
+  PREV_DAY // hôm qua
+  LAST_7_DAYS // 7 ngày đến hôm qua
+  MONTH_TO_DATE // đầu tháng đến hôm qua
+  PREV_MONTH // cả tháng trước
+  NEXT_30_DAYS // hôm nay đến 30 ngày sau (dự báo)
+}
+
+model ReportSchedule {
+  id         String          @id @default(uuid()) @db.Uuid
+  userId     String          @map("user_id") @db.Uuid
+  reportKey  String          @map("report_key")
+  propertyId String?         @map("property_id")
+  frequency  ReportFrequency @default(DAILY)
+  weekday    Int? // WEEKLY: 1 = thứ Hai … 7 = Chủ nhật
+  monthDay   Int?            @map("month_day") // MONTHLY: 1–28, hoặc 31 = ngày cuối tháng
+  hour       Int             @default(7) // giờ gửi, giờ Việt Nam
+  period     ReportPeriod    @default(PREV_DAY)
+  email      String // nhiều địa chỉ cách nhau dấu phẩy
+  isActive   Boolean         @default(true) @map("is_active")
+  lastSentOn DateTime?       @map("last_sent_on") @db.Date
+  lastError  String?         @map("last_error")
+  createdAt  DateTime        @default(now()) @map("created_at")
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("report_schedules")
 }

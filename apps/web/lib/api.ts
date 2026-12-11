@@ -572,6 +572,9 @@ export interface KitchenBoard { stations: Record<string, number>; tickets: Kitch
 
 /** Danh mục cơ sở kèm phí phục vụ, thuế mặc định (GET config/properties) */
 export interface PropertySettings { id: string; name: string; shortName?: string | null; kind: string; status: 'SETUP' | 'ACTIVE' | 'SUSPENDED' | 'CLOSED'; openedOn?: string | null; closedOn?: string | null; address: string | null; timezone: string; businessDate: string; serviceChargeBp: number; defaultVatBp: number }
+export type ReportFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY';
+export type ReportPeriod = 'PREV_DAY' | 'LAST_7_DAYS' | 'MONTH_TO_DATE' | 'PREV_MONTH' | 'NEXT_30_DAYS';
+export interface ReportSchedule { id: string; reportKey: string; title: string; propertyId: string | null; frequency: ReportFrequency; weekday: number | null; monthDay: number | null; hour: number; period: ReportPeriod; periodLabel: string; email: string; isActive: boolean; lastSentOn: string | null; lastError: string | null }
 
 /** Màn Số dư gộp (GET /reports/balances/summary): số tiền là chuỗi số nguyên VND */
 export interface BalancesSummary {
