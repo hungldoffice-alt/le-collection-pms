@@ -539,6 +539,15 @@ export interface Workspace {
 export interface CompBalance { earned: number; used: number; pending: number; remaining: number; nextExpiry: string | null }
 export interface TrainingRecord { id: string; employeeId: string; kind: 'INTERNAL' | 'EXTERNAL' | 'CERTIFICATE'; title: string; provider: string | null; startDate: string; endDate: string | null; hours: string; cost: string; result: string | null; certificateNo: string | null; expiresOn: string | null; note: string | null; employee?: { code: string; fullName: string; department: string } }
 export interface TrainingView { year: number; records: TrainingRecord[]; summary: { courses: number; people: number; hours: number; cost: string }; expiring: (TrainingRecord & { expired: boolean })[] }
+export interface BreakfastCheckRow { id: string; adults: number; children: number; extraAdults: number; extraChildren: number; extraAmount: string; by: string; at: string; note: string | null }
+export interface BreakfastList {
+  propertyId: string;
+  date: string;
+  businessDate: string;
+  totals: { rooms: number; entitled: number; served: number; extra: number };
+  rows: { reservationId: string; code: string; guest: string; rooms: string[]; status: string; departing: boolean; ratePlan: string | null; included: boolean; entitled: { adults: number; children: number }; served: { adults: number; children: number }; checks: BreakfastCheckRow[] }[];
+}
+
 export interface SellRestrictionCell { minStay: number | null; maxStay: number | null; cta: boolean; ctd: boolean; closed: boolean }
 export interface RateCalendar {
   propertyId: string;
