@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { hashPassword, Role } from '@lc/db';
-import { expandPerms, MODULES, PERM_CODES, PERMISSIONS, POSITION_TEMPLATES, ROLE_LABELS, roleDefaultPerms, type RoleCode } from '@lc/shared';
+import { expandPerms, MODULES, PERM_CODES, PERMISSIONS, POSITION_TEMPLATES, ROLE_LABELS, TEMPLATE_SETS, type TemplateSet, LEAN_POSITION_TEMPLATES, roleDefaultPerms, type RoleCode } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
 import { isUniqueViolation, PrismaService } from '../prisma/prisma.service';
 import { toAuthUser } from './auth.guard';
@@ -39,7 +39,7 @@ export class AccessService implements OnModuleInit {
   async onModuleInit() {
     try {
       if ((await this.prisma.position.count()) === 0) {
-        const n = await this.loadTemplates(null);
+        const n = await this.loadTemplates(null, 'all');
         this.log.log(`Đã nạp ${n.created} chức danh mẫu`);
       }
     } catch (e) {
@@ -48,7 +48,7 @@ export class AccessService implements OnModuleInit {
   }
 
   catalog() {
-    return { modules: MODULES, permissions: PERMISSIONS, roles: Object.entries(ROLE_LABELS).map(([code, label]) => ({ code, label, perms: roleDefaultPerms(code as RoleCode) })), templates: POSITION_TEMPLATES.map((t) => ({ ...t, perms: expandPerms(t.perms) })) };
+    return { modules: MODULES, permissions: PERMISSIONS, roles: Object.entries(ROLE_LABELS).map(([code, label]) => ({ code, label, perms: roleDefaultPerms(code as RoleCode) })), templates: POSITION_TEMPLATES.map((t) => ({ ...t, perms: expandPerms(t.perms) })), leanTemplates: LEAN_POSITION_TEMPLATES.map((t) => ({ ...t, perms: expandPerms(t.perms) })) };
   }
 
   // ------------------------------------------------------------ chức danh
@@ -58,10 +58,11 @@ export class AccessService implements OnModuleInit {
     return rows.map(({ _count, ...p }) => ({ ...p, userCount: _count.users }));
   }
 
-  /** Nạp các chức danh mẫu còn thiếu (theo mã); không ghi đè chức danh đã có */
-  async loadTemplates(u: AuthUser | null) {
+  /** Nạp các chức danh mẫu còn thiếu (theo mã) của một bộ (Smile đầy đủ hoặc bộ gọn kiêm nhiệm); không ghi đè chức danh đã có */
+  async loadTemplates(u: AuthUser | null, set: TemplateSet | 'all' = 'smile') {
     const existing = new Set((await this.prisma.position.findMany({ select: { code: true } })).map((p) => p.code));
-    const todo = POSITION_TEMPLATES.filter((t) => !existing.has(t.code));
+    const pool = set === 'all' ? [...TEMPLATE_SETS.smile, ...TEMPLATE_SETS.lean] : TEMPLATE_SETS[set];
+    const todo = pool.filter((t) => !existing.has(t.code));
     await this.prisma.$transaction(async (tx) => {
       for (const t of todo) await tx.position.create({ data: { code: t.code, name: t.name, department: t.department, roles: t.roles as Role[], perms: expandPerms(t.perms), updatedBy: u?.username ?? 'system' } });
       if (todo.length) await this.audit.log(tx, { actor: u?.username ?? 'system', action: 'position.templates', entity: 'position', after: { created: todo.map((t) => t.code) } });

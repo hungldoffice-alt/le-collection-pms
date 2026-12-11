@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { Role } from '@lc/db';
 import { AccessService } from './access.service';
 import type { AuthUser } from './auth.types';
@@ -39,8 +39,9 @@ export class AccessController {
   @Post('positions/load-templates')
   @Allow(ANYONE, 'any')
   @Perm('SYS.USER')
-  loadTemplates(@CurrentUser() u: AuthUser) {
-    return this.access.loadTemplates(u);
+  loadTemplates(@CurrentUser() u: AuthUser, @Query('set') set?: string) {
+    if (set !== undefined && set !== 'smile' && set !== 'lean') throw new BadRequestException('Bộ chức danh: smile hoặc lean');
+    return this.access.loadTemplates(u, (set ?? 'smile') as 'smile' | 'lean');
   }
 
   @Get('users')
