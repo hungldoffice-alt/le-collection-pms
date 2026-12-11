@@ -462,6 +462,9 @@ export class WorkforceService {
       if (open.length) throw new ConflictException(`Còn ${open.length} nhân viên chưa chấm ra: ${open.slice(0, 5).map((r) => r.employee.code).join(', ')}`);
       const pending = await this.prisma.leaveRequest.count({ where: { employee: { propertyId }, status: LeaveStatus.SUBMITTED, fromDate: { lte: toDbDate(ts.to) }, toDate: { gte: toDbDate(ts.from) } } });
       if (pending) throw new ConflictException(`Còn ${pending} đơn nghỉ trong tháng chưa duyệt`);
+    } else {
+      const run = await this.prisma.payrollRun.findFirst({ where: { propertyId, month, status: { in: ['APPROVED', 'PAID'] } } });
+      if (run) throw new ConflictException('Bảng lương tháng này đã duyệt; huỷ bảng lương trước khi mở khoá bảng công');
     }
     return this.prisma.$transaction(async (tx) => {
       const data = lock ? { lockedAt: new Date(), lockedBy: u.username } : { lockedAt: null, lockedBy: null };

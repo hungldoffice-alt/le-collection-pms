@@ -1010,6 +1010,7 @@ model Employee {
   roster      RosterEntry[]
   attendance  Attendance[]
   leaves      LeaveRequest[]
+  payslips    PayrollLine[]
 
   @@index([propertyId, status])
   @@map("employees")
@@ -2463,4 +2464,95 @@ model LeaveRequest {
 
   @@index([employeeId, fromDate])
   @@map("leave_requests")
+}
+
+// ---------------------------------------------------------------- Tính lương (PR 40)
+
+/// Tham số tính lương: một bản ghi 'DEFAULT', config JSON (giảm trừ gia cảnh, biểu thuế, tỷ lệ BH, trần, vùng lương tối thiểu, TK chi phí theo bộ phận).
+model PayrollSetting {
+  id        String   @id
+  config    Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+  updatedBy String?  @map("updated_by")
+
+  @@map("payroll_settings")
+}
+
+enum PayrollStatus {
+  DRAFT // đang tính, sửa thưởng được
+  APPROVED // đã duyệt, đã ghi sổ chi phí lương và các khoản trích
+  PAID // đã chi lương
+  CANCELLED // đã huỷ (nếu đã ghi sổ thì có chứng từ đảo)
+}
+
+/// Bảng lương một cơ sở một tháng, lập từ bảng công đã khoá.
+model PayrollRun {
+  id           String        @id @default(uuid()) @db.Uuid
+  propertyId   String        @map("property_id")
+  month        String // YYYY-MM
+  status       PayrollStatus @default(DRAFT)
+  config       Json // chụp tham số lúc tính
+  gross        BigInt        @default(0) // tổng thu nhập
+  net          BigInt        @default(0) // tổng thực lĩnh
+  employerCost BigInt        @default(0) @map("employer_cost") // BH + KPCĐ doanh nghiệp đóng
+  computedAt   DateTime      @default(now()) @map("computed_at")
+  createdBy    String        @map("created_by")
+  approvedAt   DateTime?     @map("approved_at")
+  approvedBy   String?       @map("approved_by")
+  glEntryId    String?       @map("gl_entry_id") @db.Uuid
+  paidAt       DateTime?     @map("paid_at")
+  paidBy       String?       @map("paid_by")
+  payMethod    String?       @map("pay_method") // BANK | CASH
+  payGlEntryId String?       @map("pay_gl_entry_id") @db.Uuid
+  cancelledAt  DateTime?     @map("cancelled_at")
+  cancelReason String?       @map("cancel_reason")
+  lines        PayrollLine[]
+
+  @@index([propertyId, month])
+  @@map("payroll_runs")
+}
+
+/// Phiếu lương một nhân viên. Tiền VND (BigInt), số ngày Decimal.
+model PayrollLine {
+  id               String     @id @default(uuid()) @db.Uuid
+  runId            String     @map("run_id") @db.Uuid
+  employeeId       String     @map("employee_id") @db.Uuid
+  contractId       String?    @map("contract_id") @db.Uuid
+  department       String
+  expenseAccount   String     @map("expense_account")
+  baseSalary       BigInt     @default(0) @map("base_salary")
+  insuranceSalary  BigInt     @default(0) @map("insurance_salary") // sau khi áp trần BHXH/BHYT
+  stdDays          Decimal    @map("std_days") @db.Decimal(4, 1)
+  workDays         Decimal    @map("work_days") @db.Decimal(4, 1)
+  paidLeave        Decimal    @map("paid_leave") @db.Decimal(4, 1)
+  salary           BigInt     @default(0) // lương theo ngày công
+  allowances       Json       @default("[]") // [{code,name,amount,taxable}] đã chia theo ngày công
+  allowanceTaxable BigInt     @default(0) @map("allowance_taxable")
+  allowanceExempt  BigInt     @default(0) @map("allowance_exempt")
+  otHours          Decimal    @map("ot_hours") @db.Decimal(6, 1)
+  otPay            BigInt     @default(0) @map("ot_pay")
+  otExempt         BigInt     @default(0) @map("ot_exempt") // phần trả cao hơn giờ thường: miễn thuế TNCN
+  bonus            BigInt     @default(0)
+  scAmount         BigInt     @default(0) @map("sc_amount") // phí phục vụ đã chia (đã ghi Có 334 ở kỳ SC)
+  gross            BigInt     @default(0)
+  empSi            BigInt     @default(0) @map("emp_si")
+  empHi            BigInt     @default(0) @map("emp_hi")
+  empUi            BigInt     @default(0) @map("emp_ui")
+  taxableIncome    BigInt     @default(0) @map("taxable_income")
+  familyDeduction  BigInt     @default(0) @map("family_deduction")
+  assessable       BigInt     @default(0) // thu nhập tính thuế
+  pitMethod        String     @default("PROGRESSIVE") @map("pit_method") // PROGRESSIVE | FLAT10 | NONE
+  pit              BigInt     @default(0)
+  net              BigInt     @default(0)
+  erSi             BigInt     @default(0) @map("er_si")
+  erHi             BigInt     @default(0) @map("er_hi")
+  erUi             BigInt     @default(0) @map("er_ui")
+  erUnion          BigInt     @default(0) @map("er_union")
+  note             String?
+  run              PayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  employee         Employee   @relation(fields: [employeeId], references: [id])
+
+  @@unique([runId, employeeId])
+  @@index([employeeId])
+  @@map("payroll_lines")
 }
