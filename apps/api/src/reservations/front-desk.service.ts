@@ -323,7 +323,7 @@ export class FrontDeskService {
       const out = await tx.reservationRoom.update({ where: { id: rr.id }, data: { ratePerNight: BigInt(dto.ratePerNight) } });
       // Sửa giá tay: bỏ giá từng đêm theo mùa, mọi đêm còn lại tính theo giá mới
       await tx.reservationNightRate.deleteMany({ where: { reservationRoomId: rr.id } });
-      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.set_rate', entity: 'reservation', entityId: id, before: { ratePerNight: rr.ratePerNight.toString() }, after: { ratePerNight: dto.ratePerNight } });
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.set_rate', entity: 'reservation', entityId: id, before: { ratePerNight: rr.ratePerNight.toString() }, after: { ratePerNight: dto.ratePerNight, reason: dto.reason } });
       return { id: out.id, ratePerNight: out.ratePerNight.toString() };
     });
   }

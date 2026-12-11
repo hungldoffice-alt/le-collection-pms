@@ -1,4 +1,5 @@
 'use client';
+import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
 import type { PrivacyGuest } from '@/lib/api';
 import { anonymize, retention, setConsent } from './actions';
@@ -48,9 +49,11 @@ export function GuestRow({ g }: { g: PrivacyGuest }) {
 }
 
 export function RetentionPanel() {
+  const ask = useConfirm();
   const [months, setMonths] = useState(36);
   const [msg, setMsg] = useState('');
   const [ready, setReady] = useState(false);
+  const [count, setCount] = useState(0);
   const [pending, start] = useTransition();
   return (
     <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
@@ -61,13 +64,14 @@ export function RetentionPanel() {
         <button className={ghost} disabled={pending} onClick={() => start(async () => {
           const r = await retention(months, true);
           setMsg(r.error ?? `Khách lưu trú cuối trước ${dmy(r.data!.cutoff)}: ${r.data!.candidates} người sẽ bị ẩn danh.`);
+          setCount(r.data?.candidates ?? 0);
           setReady(!r.error && (r.data?.candidates ?? 0) > 0);
         })}>Chạy thử</button>
-        <button className={danger} disabled={pending || !ready} onClick={() => start(async () => {
+        <button className={danger} disabled={pending || !ready} onClick={async () => { if (!(await ask({ action: 'privacy.anonymize', subject: `${count} hồ sơ khách`, typeToConfirm: String(count), details: ['Xoá vĩnh viễn tên, liên hệ, giấy tờ của các khách này. Không khôi phục được.'] }))) return; start(async () => {
           const r = await retention(months, false);
           setMsg(r.error ?? `Đã ẩn danh ${r.data!.anonymized} khách.`);
           setReady(false);
-        })}>Ẩn danh</button>
+        }); }}>Ẩn danh</button>
       </div>
       {msg && <p className="text-xs">{msg}</p>}
     </div>

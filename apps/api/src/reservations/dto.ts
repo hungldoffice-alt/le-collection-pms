@@ -97,6 +97,8 @@ export class ChangeDatesDto {
 export class SetRateDto {
   @IsUUID() reservationRoomId: string;
   @Matches(VND, { message: 'ratePerNight phải là số nguyên VND' }) ratePerNight: string;
+  /** Đổi giá thủ công là thao tác nhạy cảm (mức 2): bắt buộc lý do, lưu nhật ký */
+  @IsString() @MinLength(3, { message: 'Ghi lý do đổi giá (ít nhất 3 ký tự)' }) @MaxLength(300) reason: string;
 }
 
 export const RES_STATUSES = ['WAITLIST', 'TENTATIVE', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED', 'NO_SHOW'] as const;

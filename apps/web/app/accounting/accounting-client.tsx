@@ -1,4 +1,5 @@
 'use client';
+import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
 import { vnd, type LedgerAccountRow, type Property } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -100,11 +101,12 @@ export function ReverseButton({ id, date }: { id: string; date: string }) {
 }
 
 export function PeriodActions({ month, status, canClose, isAdmin }: { month: string; status: string; canClose: boolean; isAdmin: boolean }) {
+  const ask = useConfirm();
   const [reason, setReason] = useState('');
   const { act, pending, note } = useAct();
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
-      {status === 'OPEN' && canClose && <button className={primary} disabled={pending} onClick={() => act(() => closePeriod(month), () => 'Đã kết chuyển và khoá sổ')}>Kết chuyển và khoá sổ</button>}
+      {status === 'OPEN' && canClose && <button className={primary} disabled={pending} onClick={async () => { if (await ask({ action: 'gl.period_close', subject: `Kỳ kế toán ${month}`, typeToConfirm: month, details: ['Kết chuyển doanh thu, chi phí và khoá sổ. Sau khi khoá không ghi chứng từ vào kỳ này được, chỉ quản trị viên mở lại được.'] })) act(() => closePeriod(month), () => 'Đã kết chuyển và khoá sổ'); }}>Kết chuyển và khoá sổ</button>}
       {status === 'CLOSED' && isAdmin && (
         <>
           <input className="rounded-md border border-border px-2 py-1 text-xs" placeholder="Lý do mở lại" value={reason} onChange={(e) => setReason(e.target.value)} />

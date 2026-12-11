@@ -1,4 +1,5 @@
 'use client';
+import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
 import { ExternalLink, FilePlus2, Mail, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
@@ -79,6 +80,7 @@ function BuyerFields({ b, set }: { b: Buyer; set: (b: Buyer) => void }) {
 const clean = (b: Buyer): Buyer => Object.fromEntries(Object.entries(b).filter(([, v]) => typeof v === 'string' && v.trim() !== '').map(([k, v]) => [k, (v as string).trim()])) as unknown as Buyer;
 
 export function IssueButton({ folioId, title }: { folioId: string; title: string }) {
+  const ask = useConfirm();
   const [open, setOpen] = useState(false);
   const [pv, setPv] = useState<Preview | null>(null);
   const [b, setB] = useState<Buyer>({ buyerType: 'CONSUMER' });
@@ -134,13 +136,14 @@ export function IssueButton({ folioId, title }: { folioId: string; title: string
             size="touch"
             className="w-full sm:h-9 sm:w-auto"
             disabled={pending || !pv}
-            onClick={() =>
+            onClick={async () => {
+              if (!(await ask({ action: 'einv.issue', subject: title, typeToConfirm: 'PHAT HANH', details: ['Hoá đơn gửi lên cơ quan thuế, không xoá được. Sai sót chỉ xử lý bằng hoá đơn điều chỉnh hoặc thay thế.'] }))) return;
               start(async () => {
                 const r = await issueInvoice(folioId, clean(b));
                 if (r.error) return setErr(r.error);
                 setOpen(false);
-              })
-            }
+              });
+            }}
           >
             Xuất hoá đơn
           </Button>

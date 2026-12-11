@@ -7,3 +7,4 @@ export * from './accounts';
 export * from './vietqr';
 export * from './concierge';
 export * from './permissions';
+export * from './confirm';

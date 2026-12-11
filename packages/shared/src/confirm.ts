@@ -1,0 +1,51 @@
+/**
+ * Quy định hỏi lại trước thao tác quan trọng (theo Opera / Smile), dùng chung cho giao diện và máy chủ.
+ * 1 = hỏi lại có tóm tắt; 2 = hỏi lại và bắt buộc ghi lý do (lưu nhật ký); 3 = gõ lại nội dung xác nhận và ghi lý do.
+ * Thao tác lặp lại nhiều lần trong ngày (gọi món, đổi trạng thái một phòng) không hỏi, để nhân viên không quen tay bấm Đồng ý.
+ */
+export type ConfirmLevel = 1 | 2 | 3;
+
+export const CONFIRM_RULES = {
+  // Mức 1: việc hằng ngày nhưng đụng tới khách hoặc tiền
+  'fo.checkin': { level: 1, label: 'Nhận phòng' },
+  'fo.checkout': { level: 1, label: 'Trả phòng' },
+  'fo.move_room': { level: 1, label: 'Đổi phòng' },
+  'pay.pay': { level: 1, label: 'Ghi sổ chi lương' },
+  'fo.group_checkin': { level: 1, label: 'Nhận phòng cả đoàn' },
+  'fo.group_checkout': { level: 1, label: 'Trả phòng cả đoàn' },
+  'ch.close_folio': { level: 1, label: 'Đóng folio' },
+  'ch.transfer': { level: 1, label: 'Chuyển phí sang folio khác' },
+  'ar.transfer': { level: 1, label: 'Chuyển sang công nợ' },
+  'pos.shift_close': { level: 1, label: 'Đóng ca thu ngân' },
+  'pos.settle_room': { level: 1, label: 'Chuyển bill vào phòng hoặc công nợ' },
+  // Mức 2: quyền nhạy cảm, bắt buộc lý do
+  'fo.cancel': { level: 2, label: 'Huỷ đặt phòng' },
+  'fo.no_show': { level: 2, label: 'Đánh không đến' },
+  'fo.fee_waive': { level: 2, label: 'Miễn, giảm phí huỷ' },
+  'fo.rate_override': { level: 2, label: 'Đổi giá phòng thủ công' },
+  'fo.checkout_undo': { level: 2, label: 'Huỷ trả phòng' },
+  'fo.guest_merge': { level: 2, label: 'Gộp hồ sơ khách' },
+  'ch.void': { level: 2, label: 'Huỷ dòng phí, dòng thanh toán' },
+  'ch.rebate': { level: 2, label: 'Điều chỉnh giảm' },
+  'pos.discount': { level: 2, label: 'Giảm giá hoá đơn' },
+  'pos.void': { level: 2, label: 'Huỷ món' },
+  'pos.reopen': { level: 2, label: 'Mở lại hoá đơn đã thanh toán' },
+  'pos.voucher_void': { level: 2, label: 'Huỷ phiếu quà tặng' },
+  'hk.ooo': { level: 2, label: 'Khoá phòng hỏng' },
+  'gl.reverse': { level: 2, label: 'Đảo chứng từ' },
+  'sys.user_lock': { level: 2, label: 'Khoá tài khoản' },
+  // Mức 3: không đảo ngược được hoặc có hệ quả pháp lý, tài chính
+  'fo.night_audit': { level: 3, label: 'Chạy kiểm toán đêm' },
+  'einv.issue': { level: 3, label: 'Phát hành hoá đơn điện tử' },
+  'einv.adjust': { level: 3, label: 'Thay thế, điều chỉnh hoá đơn điện tử' },
+  'gl.period_close': { level: 3, label: 'Khoá sổ kỳ kế toán' },
+  'gl.period_reopen': { level: 3, label: 'Mở lại kỳ kế toán' },
+  'pay.approve': { level: 3, label: 'Duyệt, chi, huỷ bảng lương' },
+  'hr.sc_post': { level: 3, label: 'Ghi sổ chia quỹ phí phục vụ' },
+  'privacy.anonymize': { level: 3, label: 'Ẩn danh dữ liệu khách' },
+} as const satisfies Record<string, { level: ConfirmLevel; label: string }>;
+
+export type ConfirmAction = keyof typeof CONFIRM_RULES;
+export const confirmLevel = (a: ConfirmAction): ConfirmLevel => CONFIRM_RULES[a].level;
+/** Lý do tối thiểu cho thao tác mức 2, 3 */
+export const MIN_REASON = 3;

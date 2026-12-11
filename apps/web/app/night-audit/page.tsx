@@ -66,7 +66,7 @@ export default async function NightAuditPage({ searchParams }: { searchParams: {
             )}
             {preview.warnings.length > 0 && <p className="text-xs text-muted-foreground">Cảnh báo không chặn chốt ngày. Danh sách cảnh báo lúc chốt được lưu vào nhật ký.</p>}
           </div>
-          <RunAuditButton propertyId={pid} ready={preview.ready} warningCount={preview.warningCount} pendingArrivals={preview.pendingDepartures.length ? 0 : preview.pendingArrivals.length} />
+          <RunAuditButton propertyId={pid} businessDate={preview.businessDate} ready={preview.ready} warningCount={preview.warningCount} pendingArrivals={preview.pendingDepartures.length ? 0 : preview.pendingArrivals.length} />
         </section>
       )}
 

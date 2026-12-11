@@ -1,0 +1,54 @@
+# Quy định hỏi lại trước thao tác quan trọng
+
+Nguồn duy nhất: `packages/shared/src/confirm.ts` (`CONFIRM_RULES`). Giao diện dùng `useConfirm()` trong `apps/web/components/pms/confirm.tsx`.
+
+| Mức | Hỏi lại thế nào |
+|---|---|
+| 1 | Hộp xác nhận: tên thao tác, đối tượng, hệ quả. Enter để đồng ý. |
+| 2 | Như mức 1, nút đỏ, bắt buộc lý do (ít nhất 3 ký tự), không nhận Enter. |
+| 3 | Như mức 2, thêm gõ lại mã xác nhận (ngày, kỳ, số lượng). Không hoàn tác được. |
+
+## Mức 1
+
+- `fo.checkin`: Nhận phòng
+- `fo.checkout`: Trả phòng
+- `fo.move_room`: Đổi phòng
+- `pay.pay`: Ghi sổ chi lương
+- `fo.group_checkin`: Nhận phòng cả đoàn
+- `fo.group_checkout`: Trả phòng cả đoàn
+- `ch.close_folio`: Đóng folio
+- `ch.transfer`: Chuyển phí sang folio khác
+- `ar.transfer`: Chuyển sang công nợ
+- `pos.shift_close`: Đóng ca thu ngân
+- `pos.settle_room`: Chuyển bill vào phòng hoặc công nợ
+
+## Mức 2
+
+- `fo.cancel`: Huỷ đặt phòng
+- `fo.no_show`: Đánh không đến
+- `fo.fee_waive`: Miễn, giảm phí huỷ
+- `fo.rate_override`: Đổi giá phòng thủ công
+- `fo.checkout_undo`: Huỷ trả phòng
+- `fo.guest_merge`: Gộp hồ sơ khách
+- `ch.void`: Huỷ dòng phí, dòng thanh toán
+- `ch.rebate`: Điều chỉnh giảm
+- `pos.discount`: Giảm giá hoá đơn
+- `pos.void`: Huỷ món
+- `pos.reopen`: Mở lại hoá đơn đã thanh toán
+- `pos.voucher_void`: Huỷ phiếu quà tặng
+- `hk.ooo`: Khoá phòng hỏng
+- `gl.reverse`: Đảo chứng từ
+- `sys.user_lock`: Khoá tài khoản
+
+## Mức 3
+
+- `fo.night_audit`: Chạy kiểm toán đêm
+- `einv.issue`: Phát hành hoá đơn điện tử
+- `einv.adjust`: Thay thế, điều chỉnh hoá đơn điện tử
+- `gl.period_close`: Khoá sổ kỳ kế toán
+- `gl.period_reopen`: Mở lại kỳ kế toán
+- `pay.approve`: Duyệt, chi, huỷ bảng lương
+- `hr.sc_post`: Ghi sổ chia quỹ phí phục vụ
+- `privacy.anonymize`: Ẩn danh dữ liệu khách
+
+Thêm thao tác mới: khai báo trong `CONFIRM_RULES`, rồi gọi `const ok = await ask({ action, subject }); if (!ok) return;` trước khi gửi lệnh. Với mức 2 trở lên, nên gửi `ok.reason` lên máy chủ để lưu nhật ký.

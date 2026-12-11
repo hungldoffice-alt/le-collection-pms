@@ -1,4 +1,5 @@
 'use client';
+import { useConfirm } from '@/components/pms/confirm';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { vnd, type FnbCheck, type FnbMenuItem, type FnbOpenCheck, type FnbTable, type InHouseGuest } from '@/lib/api';
@@ -123,6 +124,7 @@ export function MenuPad({ checkId, menu }: { checkId: string; menu: FnbMenuItem[
 
 export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [], canReopen = false }: { check: FnbCheck; inHouse: InHouseGuest[]; folioOpen: boolean; backHref: string; others?: FnbOpenCheck[]; canReopen?: boolean }) {
   const router = useRouter();
+  const ask = useConfirm();
   const [pending, start] = useTransition();
   const [err, setErr] = useState('');
   const [voiding, setVoiding] = useState<string | null>(null);
@@ -209,7 +211,7 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [], c
               {inHouse.map((g) => <option key={g.reservationId} value={g.reservationId}>{g.propertyId} · {g.rooms.join(', ')} · {g.guestName}</option>)}
             </select>
             <div className="grid grid-cols-2 gap-2">
-              <button disabled={pending || !roomRes || check.items.every((i) => i.voidedAt)} className={primary} onClick={() => act(() => settleCheck(check.id, 'ROOM', roomRes))}>Ghi vào phòng</button>
+              <button disabled={pending || !roomRes || check.items.every((i) => i.voidedAt)} className={primary} onClick={async () => { const g = inHouse.find((x) => x.reservationId === roomRes); if (await ask({ action: 'pos.settle_room', subject: `Bill ${check.number} → phòng ${g?.rooms.join(', ') ?? ''}${g ? ` (${g.guestName})` : ''}` })) act(() => settleCheck(check.id, 'ROOM', roomRes)); }}>Ghi vào phòng</button>
               <button disabled={pending || check.items.every((i) => i.voidedAt)} className={ghost} onClick={() => act(() => settleCheck(check.id, 'DIRECT'))} title="Ghi doanh thu rồi thu bằng VietQR">Thu bằng VietQR</button>
             </div>
           </div>
