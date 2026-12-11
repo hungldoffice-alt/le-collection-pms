@@ -1,0 +1,140 @@
+import type { Availability, ExchangeRateRow, Me, Property, RatePlan, SpecialService } from '@/lib/api';
+import { api } from '@/lib/server-api';
+import { EmptyState, Money, PageHeader } from '@/components/pms/layout';
+import { PropertyChips } from '@/components/pms/property';
+import { LinkTabs } from '@/components/ui/link-tabs';
+import { dmy } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { FX_CURRENCIES, MEAL_PLAN } from './labels';
+import { FxForm, PackagesEditor, PlanForm, PlanToggle, PriceDelete, PriceForm, ServiceForm, ServiceToggle } from './rates-client';
+
+const TABS = [['plans', 'Mã giá'], ['services', 'Dịch vụ đặc biệt'], ['fx', 'Tỷ giá']] as const;
+const addDays = (s: string, n: number) => new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+
+/** Mã giá (giá theo mùa, gói ăn sáng), danh mục dịch vụ đặc biệt và tỷ giá ngoại tệ. */
+export default async function RatesPage({ searchParams }: { searchParams: { property?: string; tab?: string } }) {
+  const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
+  const global = me.roles.some((r) => r.propertyId === null);
+  const allowed = props.filter((p) => p.kind !== 'SPA' && (global || me.roles.some((r) => r.propertyId === p.id)));
+  const prop = allowed.find((p) => p.id === searchParams.property) ?? allowed[0];
+  if (!prop) return <EmptyState title="Chưa có cơ sở nào bạn được giao" />;
+  const has = (...roles: string[]) => me.roles.some((r) => r.role === 'ADMIN' || (roles.includes(r.role) && (r.propertyId === null || r.propertyId === prop.id)));
+  const tab = TABS.some(([k]) => k === searchParams.tab) ? searchParams.tab! : 'plans';
+  const bd = prop.businessDate.slice(0, 10);
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Giá và dịch vụ" meta={`${prop.name} · ngày kinh doanh ${dmy(bd)}`} description="Giá đã gồm phí phục vụ 5% và VAT. Gói kèm theo (ăn sáng…) được tách khỏi tiền phòng khi chạy Night Audit." />
+      <PropertyChips items={allowed} active={prop.id} href={(id) => `/rates?property=${id}&tab=${tab}`} />
+      <LinkTabs items={TABS.map(([k, label]) => ({ key: k, label, href: `/rates?property=${prop.id}&tab=${k}` }))} active={tab} />
+      {tab === 'plans' && <Plans pid={prop.id} bd={bd} canEdit={has('MANAGER', 'SALES')} />}
+      {tab === 'services' && <Services pid={prop.id} canEdit={has('MANAGER', 'FRONT_OFFICE')} />}
+      {tab === 'fx' && <Fx bd={bd} canEdit={has('ACCOUNTANT', 'MANAGER')} />}
+    </div>
+  );
+}
+
+async function Plans({ pid, bd, canEdit }: { pid: string; bd: string; canEdit: boolean }) {
+  const [plans, av] = await Promise.all([api<RatePlan[]>(`/properties/${pid}/rate-plans?all=1`), api<Availability>(`/properties/${pid}/availability?from=${bd}&to=${addDays(bd, 1)}`)]);
+  const types = av.roomTypes.map((t) => ({ id: t.id, name: t.name, baseRate: t.baseRate }));
+  const typeName = new Map(types.map((t) => [t.id, t.name]));
+  return (
+    <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+      <div className="space-y-4">
+        {plans.length === 0 && <EmptyState title="Chưa có mã giá" description="Đặt phòng không chọn mã giá thì dùng giá công bố của hạng phòng." />}
+        {plans.map((p) => (
+          <section key={p.id} className={cn('space-y-3 rounded-xl border bg-card p-4', !p.isActive && 'opacity-60')}>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-medium"><span className="tabular-nums">{p.code}</span> · {p.name}</h2>
+              <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                <span>{MEAL_PLAN[p.mealPlan] ?? p.mealPlan}</span>
+                <span>{p.refundable ? 'Được hoàn huỷ' : 'Không hoàn huỷ'}</span>
+                {!p.isActive && <span>Ngừng bán</span>}
+                {canEdit && <PlanToggle id={p.id} active={p.isActive} />}
+              </div>
+            </div>
+            {p.description && <p className="text-sm text-muted-foreground">{p.description}</p>}
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 font-medium">Hạng phòng</th><th className="py-1 font-medium">Từ ngày</th><th className="py-1 font-medium">Đến ngày</th><th className="py-1 text-right font-medium">Giá/đêm</th>{canEdit && <th />}</tr></thead>
+                <tbody>
+                  {p.prices.length === 0 && <tr><td colSpan={5} className="py-2 text-muted-foreground">Chưa có giá: các đêm không có giá sẽ dùng giá công bố của hạng phòng.</td></tr>}
+                  {p.prices.map((x) => (
+                    <tr key={x.id} className={cn('border-t', x.toDate.slice(0, 10) < bd && 'text-muted-foreground')}>
+                      <td className="py-1.5">{typeName.get(x.roomTypeId) ?? '?'}</td>
+                      <td className="py-1.5 tabular-nums">{dmy(x.fromDate)}</td>
+                      <td className="py-1.5 tabular-nums">{dmy(x.toDate)}</td>
+                      <td className="py-1.5 text-right"><Money value={x.price} /></td>
+                      {canEdit && <td className="py-1.5 text-right"><PriceDelete id={x.id} /></td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="text-sm">
+              <span className="text-muted-foreground">Gói kèm theo mỗi đêm: </span>
+              {p.packages.length === 0 ? 'không có' : p.packages.map((k) => <span key={k.id} className="mr-3">{k.name} <Money value={k.adultAmount} />/người lớn{k.childAmount !== '0' && <>, <Money value={k.childAmount} />/trẻ em</>}</span>)}
+            </div>
+            {canEdit && (
+              <div className="grid gap-3 md:grid-cols-2">
+                <PriceForm planId={p.id} types={types} bd={bd} />
+                <PackagesEditor planId={p.id} initial={p.packages.map((k) => ({ department: k.department, name: k.name, adultAmount: k.adultAmount, childAmount: k.childAmount }))} />
+              </div>
+            )}
+          </section>
+        ))}
+      </div>
+      {canEdit ? <PlanForm propertyId={pid} /> : <p className="text-sm text-muted-foreground">Chỉ quản lý và kinh doanh được sửa mã giá.</p>}
+    </div>
+  );
+}
+
+async function Services({ pid, canEdit }: { pid: string; canEdit: boolean }) {
+  const list = await api<SpecialService[]>(`/properties/${pid}/special-services?all=1`);
+  return (
+    <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+      <section className="overflow-x-auto rounded-xl border bg-card">
+        <table className="w-full text-sm">
+          <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-4 py-2 font-medium">Mã</th><th className="px-4 py-2 font-medium">Tên</th><th className="px-4 py-2 text-right font-medium">Giá</th><th className="px-4 py-2 font-medium">Buồng phòng chuẩn bị</th>{canEdit && <th />}</tr></thead>
+          <tbody>
+            {list.map((s) => (
+              <tr key={s.id} className={cn('border-t', !s.isActive && 'text-muted-foreground')}>
+                <td className="px-4 py-2 tabular-nums">{s.code}</td>
+                <td className="px-4 py-2">{s.name}{!s.isActive && ' (ngừng dùng)'}</td>
+                <td className="px-4 py-2 text-right">{s.price === '0' ? 'Tặng' : <Money value={s.price} />}</td>
+                <td className="px-4 py-2">{s.forHousekeeping ? 'Có' : 'Không'}</td>
+                {canEdit && <td className="px-4 py-2 text-right"><ServiceToggle id={s.id} active={s.isActive} /></td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      {canEdit && <ServiceForm propertyId={pid} />}
+    </div>
+  );
+}
+
+async function Fx({ bd, canEdit }: { bd: string; canEdit: boolean }) {
+  const rows = await api<ExchangeRateRow[]>(`/exchange-rates?from=${addDays(bd, -30)}&to=${addDays(bd, 1)}`);
+  return (
+    <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+      <section className="overflow-x-auto rounded-xl border bg-card">
+        <table className="w-full text-sm">
+          <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-4 py-2 font-medium">Ngày</th><th className="px-4 py-2 font-medium">Ngoại tệ</th><th className="px-4 py-2 text-right font-medium">Tỷ giá (VND)</th><th className="px-4 py-2 font-medium">Người nhập</th></tr></thead>
+          <tbody>
+            {rows.length === 0 && <tr><td colSpan={4} className="px-4 py-3 text-muted-foreground">Chưa có tỷ giá trong 30 ngày qua. Lễ tân chỉ thu ngoại tệ được khi có tỷ giá trong 7 ngày gần nhất.</td></tr>}
+            {rows.map((r) => (
+              <tr key={r.currency + r.date} className="border-t">
+                <td className="px-4 py-2 tabular-nums">{dmy(r.date)}</td>
+                <td className="px-4 py-2">{r.currency}</td>
+                <td className="px-4 py-2 text-right tabular-nums">{Number(r.rate).toLocaleString('vi-VN')}</td>
+                <td className="px-4 py-2 text-muted-foreground">{r.createdBy ?? '–'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      {canEdit ? <FxForm bd={bd} currencies={FX_CURRENCIES} /> : <p className="text-sm text-muted-foreground">Kế toán và quản lý nhập tỷ giá.</p>}
+    </div>
+  );
+}

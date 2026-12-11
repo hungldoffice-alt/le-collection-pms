@@ -1,4 +1,4 @@
-import type { BookingCatalog, Property } from '@/lib/api';
+import type { BookingCatalog, Property, RatePlan } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { PropertyChips } from '@/components/pms/property';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
@@ -13,6 +13,7 @@ export default async function NewReservation({ searchParams: sp }: { searchParam
   const bd = prop.businessDate.slice(0, 10);
   const walkIn = sp.walkIn === '1';
   const cat = await api<BookingCatalog>(`/properties/${prop.id}/booking-catalog`).catch(() => ({ propertyId: prop.id, sources: [], segments: [], agents: [] }) as BookingCatalog);
+  const plans = await api<RatePlan[]>(`/properties/${prop.id}/rate-plans`).catch(() => [] as RatePlan[]);
   const valid = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : undefined);
   const checkIn = walkIn ? bd : valid(sp.checkIn) && sp.checkIn! >= bd ? sp.checkIn! : bd;
   return (
@@ -25,6 +26,7 @@ export default async function NewReservation({ searchParams: sp }: { searchParam
         businessDate={bd}
         walkIn={walkIn}
         catalog={cat}
+        plans={plans}
         initial={{ checkIn, checkOut: valid(sp.checkOut) && sp.checkOut! > checkIn ? sp.checkOut! : undefined, roomId: sp.room }}
       />
     </div>

@@ -8,6 +8,8 @@ import { dm } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { addCharge, addPayment, folioDetail, transferItems, voidLine, voidPayment } from '../actions';
+const FX = ['USD', 'EUR', 'AUD', 'KRW', 'JPY', 'CNY'];
+const FX_METHODS = ['CASH', 'CARD', 'BANK_TRANSFER'];
 
 const METHODS = [['CASH', 'Tiền mặt'], ['BANK_TRANSFER', 'Chuyển khoản'], ['CARD', 'Thẻ'], ['VIETQR', 'VietQR'], ['EWALLET', 'Ví điện tử'], ['CITY_LEDGER', 'Công nợ đối tác']] as const;
 const DEPTS = [['MINIBAR', 'Minibar'], ['LAUNDRY', 'Giặt là'], ['TRANSFER', 'Đưa đón'], ['TOUR', 'Tour'], ['EXTRA_BED', 'Giường phụ'], ['EARLY_CHECKIN', 'Nhận phòng sớm'], ['LATE_CHECKOUT', 'Trả phòng muộn'], ['DAMAGE', 'Bồi thường hư hỏng'], ['MISC', 'Thu khác']] as const;
@@ -19,7 +21,7 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
   const [show, setShow] = useState(false);
   const [f, setF] = useState<FolioDetail | null>(null);
   const [err, setErr] = useState('');
-  const [pay, setPay] = useState({ method: 'CASH', amount: '', reference: '', isDeposit: false });
+  const [pay, setPay] = useState({ method: 'CASH', amount: '', reference: '', isDeposit: false, currency: 'VND', foreignAmount: '' });
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [to, setTo] = useState(others[0]?.id ?? '');
   const [reason, setReason] = useState('');
@@ -79,7 +81,7 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                       <tr key={p.id} className={cn('border-b text-success last:border-0', p.cancelled && 'text-muted-foreground line-through')}>
                         <td className="w-8 py-1.5">{can && <input type="checkbox" className="size-4" aria-label="Chọn khoản thu" checked={sel.has('P' + p.id)} onChange={() => pick('P' + p.id)} />}</td>
                         <td className="w-14 py-1.5 text-xs tabular-nums">{dm(p.businessDate)}</td>
-                        <td className="py-1.5">{p.isDeposit ? 'Đặt cọc' : Number(p.amount) < 0 ? 'Hoàn / huỷ thu' : 'Thanh toán'} {METHOD_LABEL[p.method] ?? p.method}{p.reference && ` · ${p.reference}`}</td>
+                        <td className="py-1.5">{p.isDeposit ? 'Đặt cọc' : Number(p.amount) < 0 ? 'Hoàn / huỷ thu' : 'Thanh toán'} {METHOD_LABEL[p.method] ?? p.method}{p.currency && p.currency !== 'VND' && ` · ${p.foreignAmount} ${p.currency}`}{p.reference && ` · ${p.reference}`}</td>
                         <td className="py-1.5 text-right"><Money value={String(-BigInt(p.amount))} /></td>
                       </tr>
                     );
@@ -118,13 +120,23 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2 rounded-lg border p-3">
                     <div className="text-sm font-medium">Thu tiền</div>
-                    <select className={ui.input} value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })} aria-label="Hình thức">{METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-                    <input className={ui.input} inputMode="numeric" placeholder="Số tiền (VND)" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value.replace(/[^\d-]/g, '') })} aria-label="Số tiền" />
+                    <div className="flex gap-2">
+                      <select className={ui.input} value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })} aria-label="Hình thức">{METHODS.filter(([v]) => pay.currency === 'VND' || FX_METHODS.includes(v)).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+                      <select className={cn(ui.input, 'w-28')} value={pay.currency} onChange={(e) => setPay({ ...pay, currency: e.target.value, method: e.target.value === 'VND' || FX_METHODS.includes(pay.method) ? pay.method : 'CASH' })} aria-label="Loại tiền">{['VND', ...FX].map((c) => <option key={c}>{c}</option>)}</select>
+                    </div>
+                    {pay.currency === 'VND' ? (
+                      <input className={ui.input} inputMode="numeric" placeholder="Số tiền (VND)" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value.replace(/[^\d-]/g, '') })} aria-label="Số tiền" />
+                    ) : (
+                      <>
+                        <input className={ui.input} inputMode="decimal" placeholder={`Số tiền (${pay.currency})`} value={pay.foreignAmount} onChange={(e) => setPay({ ...pay, foreignAmount: e.target.value.replace(/[^\d.]/g, '') })} aria-label="Số tiền ngoại tệ" />
+                        <p className="text-2xs text-muted-foreground">Quy đổi theo tỷ giá kế toán nhập gần nhất (trong 7 ngày). Chưa có tỷ giá thì hệ thống báo lỗi.</p>
+                      </>
+                    )}
                     <input className={ui.input} placeholder="Tham chiếu (số giao dịch, số biên lai)" value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} aria-label="Tham chiếu" />
                     {depositAllowed && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={pay.isDeposit} onChange={(e) => setPay({ ...pay, isDeposit: e.target.checked })} />Tiền đặt cọc</label>}
                     <div className="flex gap-2">
                       {String(f.totals.balance) !== '0' && !String(f.totals.balance).startsWith('-') && <button type="button" className={ui.ghost} onClick={() => setPay({ ...pay, amount: String(f.totals.balance) })}>Thu đủ</button>}
-                      <button className={cn(ui.primary, 'flex-1')} disabled={pending || !/^-?\d+$/.test(pay.amount) || pay.amount === '0'} onClick={() => act(() => addPayment(folioId, resId, { method: pay.method, amount: pay.amount, reference: pay.reference || undefined, isDeposit: pay.isDeposit || undefined }), () => setPay({ ...pay, amount: '', reference: '', isDeposit: false }))}>Ghi thanh toán</button>
+                      <button className={cn(ui.primary, 'flex-1')} disabled={pending || (pay.currency === 'VND' ? !/^-?\d+$/.test(pay.amount) || pay.amount === '0' : !/^\d+(\.\d{1,2})?$/.test(pay.foreignAmount) || Number(pay.foreignAmount) <= 0)} onClick={() => act(() => addPayment(folioId, resId, pay.currency === 'VND' ? { method: pay.method, amount: pay.amount, reference: pay.reference || undefined, isDeposit: pay.isDeposit || undefined } : { method: pay.method, currency: pay.currency, foreignAmount: pay.foreignAmount, reference: pay.reference || undefined, isDeposit: pay.isDeposit || undefined }), () => setPay({ ...pay, amount: '', foreignAmount: '', reference: '', isDeposit: false }))}>Ghi thanh toán</button>
                     </div>
                   </div>
                   <div className="space-y-2 rounded-lg border p-3">

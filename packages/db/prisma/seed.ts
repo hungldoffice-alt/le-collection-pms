@@ -227,6 +227,34 @@ async function main() {
       create: { code: a.code, name: a.name, parentCode: parentOf(a.code, codes), kind: KIND[a.kind], normalSide: a.side === 'D' ? 'DEBIT' : 'CREDIT', isPostable: !hasChild, isCustom: !!a.custom },
     });
   }
+  /* Mã giá mẫu (sửa sau): BAR chỉ phòng, BB kèm ăn sáng (tách 150.000/người lớn khi Night Audit), NRF không hoàn huỷ giảm 10%. Dịch vụ đặc biệt mẫu. */
+  const year = new Date().getUTCFullYear();
+  for (const p of PROPERTIES.filter((x) => x.kind !== 'SPA')) {
+    const types = await prisma.roomType.findMany({ where: { propertyId: p.id } });
+    const plans: [string, string, 'RO' | 'BB', boolean, number, (b: bigint) => bigint][] = [
+      ['BAR', 'Giá công bố (chỉ phòng)', 'RO', true, 1, (b) => b],
+      ['BB', 'Giá kèm ăn sáng', 'BB', true, 2, (b) => b + 300_000n],
+      ['NRF', 'Không hoàn huỷ (giảm 10%)', 'RO', false, 3, (b) => (b * 9n) / 10n],
+    ];
+    for (const [code, name, mealPlan, refundable, sort, price] of plans) {
+      if (await prisma.ratePlan.findUnique({ where: { propertyId_code: { propertyId: p.id, code } } })) continue;
+      await prisma.ratePlan.create({
+        data: {
+          propertyId: p.id, code, name, mealPlan, refundable, sort,
+          prices: { create: types.map((t) => ({ roomTypeId: t.id, fromDate: new Date(Date.UTC(year, 0, 1)), toDate: new Date(Date.UTC(year + 1, 11, 31)), price: price(t.baseRate) })) },
+          packages: mealPlan === 'BB' ? { create: [{ department: 'FB_FOOD', name: 'Ăn sáng', adultAmount: 150_000n, childAmount: 75_000n }] } : undefined,
+        },
+      });
+    }
+    const SVC: [string, string, number, string][] = [
+      ['WELCOME', 'Nước, trái cây chào mừng', 0, 'MISC'],
+      ['FRUIT', 'Giỏ trái cây', 250_000, 'FB_FOOD'],
+      ['FLOWER', 'Hoa tươi trong phòng', 300_000, 'MISC'],
+      ['CAKE', 'Bánh sinh nhật', 450_000, 'FB_FOOD'],
+      ['HONEYMOON', 'Trang trí trăng mật', 500_000, 'MISC'],
+    ];
+    for (const [code, name, price, department] of SVC) await prisma.specialService.upsert({ where: { propertyId_code: { propertyId: p.id, code } }, update: {}, create: { propertyId: p.id, code, name, price: BigInt(price), department } });
+  }
   /* Kho mẫu (cập nhật sau theo thực tế): mỗi cơ sở một kho chính; khách sạn có thêm kho bar và kho buồng. Danh mục hàng mẫu. */
   const WH: [string, string, string, string][] = [];
   for (const p of PROPERTIES) {
