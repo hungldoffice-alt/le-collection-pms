@@ -102,6 +102,8 @@ describe('Hoá đơn máy tính tiền: lập, thay thế, điều chỉnh, tự
     const old = await ctx.http().get(`/api/einvoices/${a.body.id}`).expect(200);
     expect(old.body.status).toBe('REPLACED');
     await ctx.http().post(`/api/einvoices/${a.body.id}/replace`).send({ buyerType: 'CONSUMER', reason: 'Lần nữa' }).expect(409);
+    // CSDL cũng chặn: một hoá đơn gốc chỉ có một bản thay thế còn hiệu lực
+    await expect(ctx.prisma.eInvoice.create({ data: { propertyId: r.body.propertyId, kind: 'REPLACEMENT', status: 'PENDING', relatedId: a.body.id, template: r.body.template, symbol: r.body.symbol, lookupCode: `DUP${Date.now()}`, provider: 'DEMO', buyerType: 'CONSUMER', paymentMethod: 'TM', net: 1n, vat: 0n, total: 1n } })).rejects.toThrow(/einvoices_one_replacement|Unique constraint/);
 
     const pub = await ctx.anon().get(`/api/invoice-lookup/${r.body.lookupCode}`).expect(200);
     expect(pub.body.seller).toMatchObject({ taxCode: '1702000000' });

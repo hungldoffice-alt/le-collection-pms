@@ -1,4 +1,4 @@
-import { makeApp, window } from './helpers';
+import { client, login, makeApp, window } from './helpers';
 
 type GridRoom = { id: string; kind: string; nights: { state: string }[] };
 
@@ -70,5 +70,23 @@ describe('Hồ sơ khách và gộp trùng', () => {
     await ctx.http().patch(`/api/guests/${ra.guestId}`).send({ blacklisted: true, blacklistReason: 'Gây mất trật tự' }).expect(200);
     expect((await ctx.http().get(`/api/guests?blacklisted=true`).expect(200)).body.rows.some((x: { id: string }) => x.id === ra.guestId)).toBe(true);
     for (const r of [a, b, c]) await ctx.http().post(`/api/reservations/${r.id}/cancel`).send({ reason: 'dọn dữ liệu thử' }).expect(201);
+  });
+
+  it('số CCCD: lễ tân chỉ thấy 4 số cuối, quản lý (FO.GUEST.PII) thấy đủ và có ghi nhật ký; không ghi đè bằng số đã che', async () => {
+    const id = `0790${Date.now().toString().slice(-8)}`;
+    const r = await book({ fullName: 'Lý Thu Hà', nationality: 'VN' });
+    await ctx.http().patch(`/api/guests/${r.guestId}`).send({ idType: 'CCCD', idNumber: id }).expect(200);
+    const uname = `pii.fo${Date.now().toString().slice(-6)}`;
+    await ctx.http().post('/api/users').send({ username: uname, fullName: 'Lễ tân', password: 'MatKhau@123', roles: [{ role: 'FRONT_OFFICE', propertyId: P }] }).expect(201);
+    const fo = client(ctx.app, await login(ctx.app, uname, 'MatKhau@123'));
+    const masked = (await fo.get(`/api/guests/${r.guestId}`).expect(200)).body;
+    expect(masked.idNumber).toBe('•'.repeat(8) + id.slice(-4));
+    expect(masked.idMasked).toBe(true);
+    await fo.patch(`/api/guests/${r.guestId}`).send({ idNumber: masked.idNumber }).expect(400);
+    expect((await ctx.prisma.guest.findUniqueOrThrow({ where: { id: r.guestId } })).idNumber).toBe(id);
+    expect(await ctx.prisma.auditLog.count({ where: { action: 'guest.pii_view', entityId: r.guestId } })).toBe(0);
+    const full = (await ctx.http().get(`/api/guests/${r.guestId}`).expect(200)).body;
+    expect(full).toMatchObject({ idNumber: id, idMasked: false });
+    expect(await ctx.prisma.auditLog.count({ where: { action: 'guest.pii_view', entityId: r.guestId, actor: 'admin', sensitive: true } })).toBe(1);
   });
 });

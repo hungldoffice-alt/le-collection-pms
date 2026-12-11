@@ -54,7 +54,7 @@ export function EditGuest({ g }: { g: GuestDetail }) {
             <label className={L}>Giới tính<select className={ui.input} value={f.gender} onChange={set('gender')}><option value="">Chưa rõ</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option><option value="OTHER">Khác</option></select></label>
             <div className="grid grid-cols-2 gap-2">
               <label className={L}>Giấy tờ<select className={ui.input} value={f.idType} onChange={set('idType')}><option value="">Chưa có</option><option value="CCCD">CCCD</option><option value="PASSPORT">Hộ chiếu</option><option value="OTHER">Khác</option></select></label>
-              <label className={L}>Số giấy tờ<input className={ui.input} value={f.idNumber} onChange={set('idNumber')} /></label>
+              <label className={L}>Số giấy tờ{g.idMasked && <span className="text-xs text-muted-foreground"> (đang che, nhập số mới để thay)</span>}<input className={ui.input} value={f.idNumber} onChange={set('idNumber')} onFocus={(e) => g.idMasked && f.idNumber === init.idNumber && e.target.select()} /></label>
             </div>
             <label className={cn(L, 'sm:col-span-2')}>Địa chỉ<input className={ui.input} value={f.address} onChange={set('address')} /></label>
             <label className={L}>Hạng khách<select className={ui.input} value={f.vip} onChange={set('vip')}><option value="">Thường</option>{Object.entries(VIP_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>

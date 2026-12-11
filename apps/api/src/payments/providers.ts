@@ -1,4 +1,5 @@
-import { createHmac, timingSafeEqual } from 'crypto';
+import { createHmac } from 'crypto';
+import { safeEqual, verifyWebhookSignature } from './webhook-signature';
 
 /** Giao dịch tiền vào đã chuẩn hoá từ webhook của từng nhà cung cấp. */
 export interface BankTxn {
@@ -13,11 +14,7 @@ export interface BankTxn {
   raw: unknown;
 }
 
-const safeEq = (a: string, b: string) => {
-  const x = Buffer.from(a);
-  const y = Buffer.from(b);
-  return x.length === y.length && timingSafeEqual(x, y);
-};
+const safeEq = safeEqual;
 
 /** "2024-07-02 09:15:00" giờ Việt Nam → Date UTC */
 function vnTime(s: unknown): Date | undefined {
@@ -38,10 +35,7 @@ const int = (v: unknown) => {
 /** Xác thực SePay: "Authorization: Apikey <key>" hoặc chữ ký HMAC-SHA256 X-SePay-Signature trên "{timestamp}.{raw_body}". */
 export function verifySepay(h: { authorization?: string; signature?: string; timestamp?: string }, rawBody: Buffer, cfg: { apiKey?: string; secret?: string }, now = Date.now()): boolean {
   if (cfg.secret && h.signature && h.timestamp) {
-    const ts = Number(h.timestamp);
-    if (!Number.isFinite(ts) || Math.abs(now / 1000 - ts) > 300) return false;
-    const expect = 'sha256=' + createHmac('sha256', cfg.secret).update(`${h.timestamp}.`).update(rawBody).digest('hex');
-    return safeEq(expect, h.signature);
+    return verifyWebhookSignature({ secret: cfg.secret, payload: rawBody, signature: h.signature, algorithm: 'sha256', timestamp: h.timestamp, toleranceSec: 300, now });
   }
   if (cfg.apiKey && h.authorization) return safeEq(`Apikey ${cfg.apiKey}`, h.authorization.trim());
   return false;

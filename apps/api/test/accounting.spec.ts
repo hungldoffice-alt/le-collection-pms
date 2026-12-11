@@ -48,8 +48,16 @@ describe('Sổ kế toán TT99', () => {
     // CSDL chặn sửa / xoá trực tiếp
     await expect(ctx.prisma.glLine.updateMany({ where: { entryId: pc.body.id }, data: { debit: 1n } })).rejects.toThrow(/GL_IMMUTABLE/);
     await expect(ctx.prisma.$executeRawUnsafe(`DELETE FROM gl_entries WHERE id = '${pc.body.id}'`)).rejects.toThrow(/GL_IMMUTABLE/);
+    // CSDL chặn chứng từ tổng bằng 0 và dòng ghi cả hai bên, kể cả khi ghi thẳng không qua API
+    await expect(ctx.prisma.$transaction(async (tx) => {
+      const e = await tx.glEntry.create({ data: { voucherNo: `TEST0-${Date.now()}`, voucherType: 'TH', postingDate: new Date(pc.body.postingDate), docDate: new Date(pc.body.postingDate), description: 'thử tổng 0', lines: { create: [{ lineNo: 1, accountCode: '1111', debit: 0n, credit: 0n, postingDate: new Date(pc.body.postingDate) }, { lineNo: 2, accountCode: '1121', debit: 0n, credit: 0n, postingDate: new Date(pc.body.postingDate) }] } } });
+      return e;
+    })).rejects.toThrow(/gl_lines_amount_chk/);
+    await expect(ctx.prisma.$transaction(async (tx) =>
+      tx.glEntry.create({ data: { voucherNo: `TEST2-${Date.now()}`, voucherType: 'TH', postingDate: new Date(pc.body.postingDate), docDate: new Date(pc.body.postingDate), description: 'thử hai bên', lines: { create: [{ lineNo: 1, accountCode: '1111', debit: 5n, credit: 5n, postingDate: new Date(pc.body.postingDate) }, { lineNo: 2, accountCode: '1121', debit: 0n, credit: 0n, postingDate: new Date(pc.body.postingDate) }] } } }),
+    )).rejects.toThrow(/gl_lines_amount_chk/);
     // và chặn chứng từ lệch dù ghi thẳng vào CSDL
-    await expect(ctx.prisma.glEntry.create({ data: { voucherNo: 'X-1', voucherType: 'TH', postingDate: new Date(`${d(6)}T00:00:00Z`), docDate: new Date(`${d(6)}T00:00:00Z`), description: 'lệch', lines: { create: [{ lineNo: 1, accountCode: '6428', debit: 5n, postingDate: new Date() }, { lineNo: 2, accountCode: '1111', credit: 4n, postingDate: new Date() }] } } })).rejects.toThrow(/GL_UNBALANCED/);
+    await expect(ctx.prisma.glEntry.create({ data: { voucherNo: 'X-1', voucherType: 'TH', postingDate: new Date(`${d(6)}T00:00:00Z`), docDate: new Date(`${d(6)}T00:00:00Z`), description: 'lệch', lines: { create: [{ lineNo: 1, accountCode: '6428', debit: 5n, postingDate: new Date() }, { lineNo: 2, accountCode: '1111', credit: 4n, postingDate: new Date() }] } } })).rejects.toThrow(/gl_lines_amount_chk/);
 
     const rv = await acc.post(`/api/accounting/entries/${pc.body.id}/reverse`).send({ postingDate: d(11), reason: 'Ghi nhầm số tiền' }).expect(201);
     expect(rv.body.lines.map((l: { accountCode: string; debit: string; credit: string }) => [l.accountCode, l.debit, l.credit])).toEqual([['6423', '0', '2000000'], ['1331', '0', '200000'], ['1111', '2200000', '0']]);
