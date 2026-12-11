@@ -1,9 +1,10 @@
 import Link from 'next/link';
-import { vnd, type FnbCheck, type FnbMenuItem, type FnbOutlet, type InHouseGuest, type Me, type Property } from '@/lib/api';
+import { vnd, type CashierShift, type FnbCheck, type FnbMenuItem, type FnbOutlet, type InHouseGuest, type Me, type Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { PropertyChips } from '@/components/pms/property';
 import { cn } from '@/lib/utils';
 import { CheckPanel, MenuPad, TableButton, WalkInButton } from './pos-client';
+import { ShiftBar } from './shift-client';
 
 /** Màn hình gọi món cho máy tính bảng: sơ đồ bàn, thực đơn, order hiện tại, tính tiền. */
 export default async function FnbPage({ searchParams }: { searchParams: { property?: string; outlet?: string; check?: string } }) {
@@ -15,10 +16,11 @@ export default async function FnbPage({ searchParams }: { searchParams: { proper
   const outlets = await api<FnbOutlet[]>(`/properties/${pid}/fnb/outlets`);
   const outlet = outlets.find((o) => o.id === searchParams.outlet) ?? outlets[0];
   if (!outlet) return <p>Cơ sở này chưa có điểm bán F&B.</p>;
-  const [menu, check, inHouse] = await Promise.all([
+  const [menu, check, inHouse, shift] = await Promise.all([
     api<FnbMenuItem[]>(`/fnb-outlets/${outlet.id}/menu`),
     searchParams.check ? api<FnbCheck>(`/fnb-checks/${searchParams.check}`) : Promise.resolve(null),
     api<InHouseGuest[]>(`/properties/${pid}/fnb/in-house`),
+    api<CashierShift | null>(`/properties/${pid}/shifts/current`).catch(() => null),
   ]);
   const folioOpen = check?.settlement === 'DIRECT' && check.folioId ? (await api<{ status: string }>(`/folios/${check.folioId}`)).status === 'OPEN' : false;
   const base = `/fnb?property=${pid}&outlet=${outlet.id}`;
@@ -34,6 +36,9 @@ export default async function FnbPage({ searchParams }: { searchParams: { proper
         ))}
         <span className="ml-auto text-sm text-muted-foreground">{outlet.openChecks.length} order đang mở · {vnd(outlet.openChecks.reduce((a, c) => a + Number(c.total), 0))} ₫</span>
       </div>
+
+      <ShiftBar propertyId={pid} outletId={outlet.id} shift={shift} />
+      {check?.status === 'MERGED' && check.mergedIntoId && <p className="text-sm text-muted-foreground">Bill {check.number} đã gộp vào <Link className="underline" href={`${base}&check=${check.mergedIntoId}`}>bill khác</Link>.</p>}
 
       <div className="grid gap-4 lg:grid-cols-[260px_1fr_360px]">
         <section className="space-y-3">
@@ -68,7 +73,7 @@ export default async function FnbPage({ searchParams }: { searchParams: { proper
           )}
         </section>
 
-        <section>{check && <CheckPanel check={check} inHouse={inHouse} folioOpen={folioOpen} backHref={base} />}</section>
+        <section>{check && <CheckPanel check={check} inHouse={inHouse} folioOpen={folioOpen} backHref={base} others={outlet.openChecks.filter((c) => c.id !== check.id)} />}</section>
       </div>
     </div>
   );

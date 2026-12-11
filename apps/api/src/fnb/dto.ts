@@ -62,3 +62,40 @@ export class SettleDto {
   @IsEnum(FnbSettlement) settlement: FnbSettlement;
   @IsOptional() @IsUUID() reservationId?: string;
 }
+
+export class SplitLine {
+  @IsUUID() itemId: string;
+  @IsInt() @Min(1) @Max(999) quantity: number;
+}
+
+/** Tách bill: các món (và số lượng) chuyển sang order mới */
+export class SplitDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => SplitLine) items: SplitLine[];
+}
+
+export class MergeDto {
+  /** order sẽ gộp vào order trên đường dẫn */
+  @IsUUID() fromCheckId: string;
+}
+
+export const POS_METHODS = ['CASH', 'CARD', 'BANK_TRANSFER', 'EWALLET'] as const;
+export class TenderLine {
+  @IsIn(POS_METHODS) method: (typeof POS_METHODS)[number];
+  @Matches(MONEY, { message: 'amount là số nguyên VND' }) amount: string;
+  @IsOptional() @IsString() @MaxLength(80) reference?: string;
+}
+
+/** Thanh toán tại quầy nhiều hình thức: tiền khách đưa có thể dư (chỉ phần tiền mặt), hệ thống tính tiền thối */
+export class PayDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(6) @ValidateNested({ each: true }) @Type(() => TenderLine) payments: TenderLine[];
+}
+
+export class OpenShiftDto {
+  @Matches(MONEY, { message: 'openingFloat là số nguyên VND' }) openingFloat: string;
+  @IsOptional() @IsUUID() outletId?: string;
+}
+
+export class CloseShiftDto {
+  @Matches(MONEY, { message: 'countedCash là số nguyên VND' }) countedCash: string;
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
+}

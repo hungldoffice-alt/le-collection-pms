@@ -157,7 +157,7 @@ export interface FnbCheckItem { id: string; name: string; department: string; un
 export interface FnbCheck {
   id: string;
   number: string;
-  status: 'OPEN' | 'SETTLED' | 'VOID';
+  status: 'OPEN' | 'SETTLED' | 'VOID' | 'MERGED';
   covers: number;
   guestName: string | null;
   reservationId: string | null;
@@ -169,6 +169,8 @@ export interface FnbCheck {
   table: { name: string } | null;
   outlet: { name: string; code: string; propertyId: string };
   inHouse: { code: string; propertyId: string; rooms: string[] } | null;
+  splitFromId: string | null;
+  mergedIntoId: string | null;
   items: FnbCheckItem[];
   totals: { subtotal: string; discount: string; total: string; departments: { department: string; total: string }[] };
 }
@@ -365,3 +367,6 @@ export interface FolioDetail {
   payments: { id: string; businessDate: string; method: string; amount: string; reference: string | null }[];
   totals: { gross: string; paid: string; balance: string };
 }
+
+export interface ShiftTotals { byMethod: Record<string, { amount: string; count: number }>; cashIn: string; total: string; expectedCash: string }
+export interface CashierShift { id: string; propertyId: string; outletId: string | null; username: string; fullName: string | null; businessDate: string; openedAt: string; openingFloat: string; closedAt: string | null; countedCash: string | null; expectedCash: string; variance: string | null; note: string | null; totals: ShiftTotals }
