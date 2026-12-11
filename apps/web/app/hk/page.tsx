@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
 import { cn } from '@/lib/utils';
 import { AutoRefresh, RoomCard } from './room-card';
+import { NewWorkAlert } from '@/components/pms/chime';
 
 /** Màn hình buồng phòng cho điện thoại: phòng cần dọn xếp theo ưu tiên, bấm một chạm để đổi trạng thái. */
 export default async function HkPage({ searchParams }: { searchParams: { property?: string; all?: string } }) {
@@ -23,9 +24,12 @@ export default async function HkPage({ searchParams }: { searchParams: { propert
   return (
     <div className="mx-auto max-w-md space-y-4">
       <AutoRefresh />
-      <div className="space-y-0.5">
-        <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Buồng phòng</h1>
-        <p className="text-sm text-muted-foreground">Ngày kinh doanh {board.businessDate.split('-').reverse().join('/')}</p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="space-y-0.5">
+          <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Buồng phòng</h1>
+          <p className="text-sm text-muted-foreground">Ngày kinh doanh {board.businessDate.split('-').reverse().join('/')}</p>
+        </div>
+        <NewWorkAlert scope="hk" ids={board.rooms.filter((r) => r.hkStatus === 'DIRTY').map((r) => r.id)} resetKey={`${pid}|${onlyMine ? 'mine' : 'all'}`} label="Có {n} phòng mới cần dọn" />
       </div>
       {mine.length > 1 && (
         <PropertyChips items={mine} active={pid} href={(id) => `/hk?property=${id}${onlyMine ? '' : '&all=1'}`} />

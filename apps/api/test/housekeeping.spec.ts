@@ -46,6 +46,20 @@ describe('Buồng phòng: bảng phòng, trạng thái dọn, phân công, báo 
     expect(log).toMatchObject({ actor: 'hk.btq' });
   });
 
+  it('hoàn tác lần đổi vừa rồi của chính mình, không hoàn tác thay người khác', async () => {
+    const r = await room(ctx.prisma, P, '101'); // đang INSPECTED sau bài trên
+    await hk.post(`/api/rooms/${r.id}/hk-status`).send({ status: 'CLEAN' }).expect(409); // quy trình thường không cho
+    await hk.post(`/api/rooms/${r.id}/hk-status`).send({ status: 'CLEAN', revert: true }).expect(201);
+    expect((await ctx.prisma.room.findUniqueOrThrow({ where: { id: r.id } })).hkStatus).toBe('CLEAN');
+    const last = await ctx.prisma.auditLog.findFirstOrThrow({ where: { action: 'room.hk_status', entityId: r.id }, orderBy: { id: 'desc' } });
+    expect(last.after).toMatchObject({ hkStatus: 'CLEAN', revert: true });
+    // lần đổi gần nhất giờ là lần hoàn tác (CLEAN), không phải về DIRTY được bằng revert
+    await hk.post(`/api/rooms/${r.id}/hk-status`).send({ status: 'DIRTY', revert: true }).expect(409);
+    // người khác (admin) không hoàn tác thay được
+    await hk.post(`/api/rooms/${r.id}/hk-status`).send({ status: 'INSPECTED' }).expect(201);
+    await ctx.http().post(`/api/rooms/${r.id}/hk-status`).send({ status: 'CLEAN', revert: true }).expect(409);
+  });
+
   it('phân công phòng cho nhân viên buồng phòng; xem phòng của mình', async () => {
     const [a, b] = [await room(ctx.prisma, P, '102'), await room(ctx.prisma, P, '103')];
     await hk.post(`/api/properties/${P}/housekeeping/assign`).send({ roomIds: [a.id], userId: hkUserId }).expect(403);

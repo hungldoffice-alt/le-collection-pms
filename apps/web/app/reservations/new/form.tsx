@@ -220,7 +220,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
             ) : (
               <label className="text-xs text-muted-foreground sm:col-span-2">Họ tên khách đặt
                 <span className="flex gap-2">
-                  <input className={cn(ui.input, 'flex-1')} value={guest.fullName} onChange={(e) => { setGuest((g) => ({ ...g, fullName: e.target.value })); setMatches(null); }} autoComplete="off" />
+                  <input name="fullName" className={cn(ui.input, 'flex-1')} value={guest.fullName} onChange={(e) => { setGuest((g) => ({ ...g, fullName: e.target.value })); setMatches(null); }} autoComplete="off" />
                   <button type="button" className={cn(ui.small, 'mt-1 h-11 shrink-0 sm:h-10')} disabled={searching || (guest.fullName.trim().length < 2 && guest.phone.trim().length < 4)} onClick={findGuest}>Tìm khách cũ</button>
                 </span>
               </label>
@@ -241,21 +241,21 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
                 )}
               </div>
             )}
-            <label className="text-xs text-muted-foreground">Điện thoại<input className={ui.input} inputMode="tel" value={guest.phone} onChange={(e) => setGuest((g) => ({ ...g, phone: e.target.value }))} /></label>
-            <label className="text-xs text-muted-foreground">Email<input className={ui.input} type="email" value={guest.email} onChange={(e) => setGuest((g) => ({ ...g, email: e.target.value }))} /></label>
-            <label className="text-xs text-muted-foreground">Quốc tịch<input className={ui.input} placeholder="VN, KR, RU…" value={guest.nationality} onChange={(e) => setGuest((g) => ({ ...g, nationality: e.target.value.toUpperCase() }))} /></label>
+            <label className="text-xs text-muted-foreground">Điện thoại<input name="phone" className={ui.input} inputMode="tel" value={guest.phone} onChange={(e) => setGuest((g) => ({ ...g, phone: e.target.value }))} /></label>
+            <label className="text-xs text-muted-foreground">Email<input name="email" className={ui.input} type="email" value={guest.email} onChange={(e) => setGuest((g) => ({ ...g, email: e.target.value }))} /></label>
+            <label className="text-xs text-muted-foreground">Quốc tịch<input name="nationality" className={ui.input} placeholder="VN, KR, RU…" value={guest.nationality} onChange={(e) => setGuest((g) => ({ ...g, nationality: e.target.value.toUpperCase() }))} /></label>
             <div className="grid grid-cols-2 gap-3">
-              <label className="text-xs text-muted-foreground">Người lớn<input className={ui.input} type="number" min={1} max={20} value={pax.adults} onChange={(e) => setPax((p) => ({ ...p, adults: Math.max(1, +e.target.value || 1) }))} /></label>
-              <label className="text-xs text-muted-foreground">Trẻ em<input className={ui.input} type="number" min={0} max={20} value={pax.children} onChange={(e) => setPax((p) => ({ ...p, children: Math.max(0, +e.target.value || 0) }))} /></label>
+              <label className="text-xs text-muted-foreground">Người lớn<input name="adults" className={ui.input} type="number" min={1} max={20} value={pax.adults} onChange={(e) => setPax((p) => ({ ...p, adults: Math.max(1, +e.target.value || 1) }))} /></label>
+              <label className="text-xs text-muted-foreground">Trẻ em<input name="children" className={ui.input} type="number" min={0} max={20} value={pax.children} onChange={(e) => setPax((p) => ({ ...p, children: Math.max(0, +e.target.value || 0) }))} /></label>
             </div>
-            <label className="text-xs text-muted-foreground">Giờ đến dự kiến<input type="time" className={ui.input} value={trip.eta} onChange={(e) => setTrip((t) => ({ ...t, eta: e.target.value }))} /></label>
-            <label className="text-xs text-muted-foreground">Chuyến bay đến<input className={ui.input} placeholder="VN1233" value={trip.arrivalFlight} onChange={(e) => setTrip((t) => ({ ...t, arrivalFlight: e.target.value.toUpperCase() }))} /></label>
-            <label className="text-xs text-muted-foreground">Giờ đi dự kiến<input type="time" className={ui.input} value={trip.etd} onChange={(e) => setTrip((t) => ({ ...t, etd: e.target.value }))} /></label>
-            <label className="text-xs text-muted-foreground">Chuyến bay đi<input className={ui.input} value={trip.departureFlight} onChange={(e) => setTrip((t) => ({ ...t, departureFlight: e.target.value.toUpperCase() }))} /></label>
+            <label className="text-xs text-muted-foreground">Giờ đến dự kiến<input name="eta" type="time" className={ui.input} value={trip.eta} onChange={(e) => setTrip((t) => ({ ...t, eta: e.target.value }))} /></label>
+            <label className="text-xs text-muted-foreground">Chuyến bay đến<input name="arrivalFlight" className={ui.input} placeholder="VN1233" value={trip.arrivalFlight} onChange={(e) => setTrip((t) => ({ ...t, arrivalFlight: e.target.value.toUpperCase() }))} /></label>
+            <label className="text-xs text-muted-foreground">Giờ đi dự kiến<input name="etd" type="time" className={ui.input} value={trip.etd} onChange={(e) => setTrip((t) => ({ ...t, etd: e.target.value }))} /></label>
+            <label className="text-xs text-muted-foreground">Chuyến bay đi<input name="departureFlight" className={ui.input} value={trip.departureFlight} onChange={(e) => setTrip((t) => ({ ...t, departureFlight: e.target.value.toUpperCase() }))} /></label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={trip.pickup} onChange={(e) => setTrip((t) => ({ ...t, pickup: e.target.checked }))} />Đón sân bay</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={trip.dropoff} onChange={(e) => setTrip((t) => ({ ...t, dropoff: e.target.checked }))} />Tiễn sân bay</label>
-            <label className="text-xs text-muted-foreground sm:col-span-2">Yêu cầu đặc biệt<input className={ui.input} placeholder="Tầng cao, giường phụ, đón sân bay…" value={special} onChange={(e) => setSpecial(e.target.value)} /></label>
-            <label className="text-xs text-muted-foreground sm:col-span-2">Ghi chú nội bộ<textarea className={cn(ui.input, 'h-20 py-2')} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+            <label className="text-xs text-muted-foreground sm:col-span-2">Yêu cầu đặc biệt<input name="specialRequest" className={ui.input} placeholder="Tầng cao, giường phụ, đón sân bay…" value={special} onChange={(e) => setSpecial(e.target.value)} /></label>
+            <label className="text-xs text-muted-foreground sm:col-span-2">Ghi chú nội bộ<textarea name="note" className={cn(ui.input, 'h-20 py-2')} value={note} onChange={(e) => setNote(e.target.value)} /></label>
           </div>
         </section>
       </div>
@@ -275,7 +275,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
                 {planId ? (
                   <span className="w-28 text-right text-xs tabular-nums">{planQuote(x.typeId) ? <>TB {money(BigInt(planQuote(x.typeId)!.average))}/đêm</> : '…'}</span>
                 ) : (
-                  <input id={`rate-${x.roomId}`} inputMode="numeric" className={cn(ui.input, 'w-28 text-right')} value={x.rate} onChange={(e) => setPicked((p) => p.map((y) => (y.roomId === x.roomId ? { ...y, rate: e.target.value.replace(/\D/g, '') } : y)))} />
+                  <input name="ratePerNight" id={`rate-${x.roomId}`} inputMode="numeric" className={cn(ui.input, 'w-28 text-right')} value={x.rate} onChange={(e) => setPicked((p) => p.map((y) => (y.roomId === x.roomId ? { ...y, rate: e.target.value.replace(/\D/g, '') } : y)))} />
                 )}
                 <button type="button" aria-label={`Bỏ phòng ${x.number}`} className="rounded p-1 hover:bg-muted" onClick={() => setPicked((p) => p.filter((y) => y.roomId !== x.roomId))}><X className="size-4" /></button>
               </li>
