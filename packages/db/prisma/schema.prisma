@@ -240,6 +240,7 @@ model Reservation {
   folios             Folio[]
   spaAppointments    SpaAppointment[]
   fnbChecks          FnbCheck[]
+  breakfastChecks    BreakfastCheck[]
   occupants          StayOccupant[]
   agent              SalesAgent?          @relation(fields: [agentId], references: [id])
   contract           SalesContract?       @relation(fields: [contractId], references: [id])
@@ -2610,4 +2611,28 @@ model UserPosition {
   @@unique([userId, positionId, propertyId])
   @@index([positionId])
   @@map("user_positions")
+}
+
+/// Soát ăn sáng tại nhà hàng (phiếu ăn sáng theo Smile): mỗi lượt phục vụ một phòng trong một buổi sáng.
+/// Khách vượt tiêu chuẩn (hoặc giá không kèm ăn sáng) được tính thêm vào folio phòng.
+model BreakfastCheck {
+  id            String      @id @default(uuid()) @db.Uuid
+  propertyId    String      @map("property_id")
+  reservationId String      @map("reservation_id") @db.Uuid
+  date          DateTime    @db.Date
+  roomNumbers   String      @map("room_numbers")
+  adults        Int
+  children      Int         @default(0)
+  extraAdults   Int         @default(0) @map("extra_adults")
+  extraChildren Int         @default(0) @map("extra_children")
+  extraAmount   BigInt      @default(0) @map("extra_amount")
+  folioLineId   String?     @map("folio_line_id") @db.Uuid
+  note          String?
+  createdBy     String      @map("created_by")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  reservation   Reservation @relation(fields: [reservationId], references: [id])
+
+  @@index([propertyId, date])
+  @@index([reservationId])
+  @@map("breakfast_checks")
 }
