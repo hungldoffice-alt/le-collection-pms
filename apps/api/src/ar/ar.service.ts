@@ -192,7 +192,7 @@ export class ArService {
       free -= amt;
       if (amt === open) await tx.arInvoice.update({ where: { id: inv.id }, data: { status: ArInvoiceStatus.PAID } });
     }
-    await this.audit.log(tx, { actor: u.username, propertyId: r.propertyId, action: 'ar.apply', entity: 'ar_receipt', entityId: receiptId, after: { lines } });
+    await this.audit.log(tx, { actor: u.username, propertyId: r.propertyId ?? undefined, action: 'ar.apply', entity: 'ar_receipt', entityId: receiptId, after: { lines } });
   }
 
   /** Huỷ cấn trừ: giữ dòng cũ (đánh dấu), hoá đơn mở lại. */
@@ -206,7 +206,7 @@ export class ArService {
       const n = await tx.arAllocation.updateMany({ where: { id: allocationId, unappliedAt: null }, data: { unappliedAt: new Date(), unappliedBy: u.username } });
       if (!n.count) throw new ConflictException('Dòng cấn trừ đã huỷ');
       if (a.invoice.status === ArInvoiceStatus.PAID) await tx.arInvoice.update({ where: { id: a.invoiceId }, data: { status: ArInvoiceStatus.OPEN } });
-      await this.audit.log(tx, { actor: u.username, propertyId: a.receipt.propertyId, action: 'ar.unapply', entity: 'ar_allocation', entityId: allocationId, before: { invoice: a.invoice.invoiceNo, receipt: a.receipt.receiptNo, amount: a.amount } });
+      await this.audit.log(tx, { actor: u.username, propertyId: a.receipt.propertyId ?? undefined, action: 'ar.unapply', entity: 'ar_allocation', entityId: allocationId, before: { invoice: a.invoice.invoiceNo, receipt: a.receipt.receiptNo, amount: a.amount } });
     });
     return { ok: true };
   }
