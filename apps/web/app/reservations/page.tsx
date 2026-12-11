@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
-import type { BookingCatalog, Property, ReservationList } from '@/lib/api';
+import type { BookingCatalog, Property, ReservationList, WaitlistRow } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { PropertyChips } from '@/components/pms/property';
 import { EmptyState, Money, PageHeader } from '@/components/pms/layout';
@@ -16,6 +16,7 @@ const VIEWS = [
   { key: 'arriving', label: 'Đến 7 ngày tới' },
   { key: 'inhouse', label: 'Đang ở' },
   { key: 'pending', label: 'Chờ xác nhận' },
+  { key: 'waitlist', label: 'Danh sách chờ' },
   { key: 'cancelled', label: 'Huỷ, không đến' },
 ] as const;
 const STATUS_OPTS = [
@@ -24,6 +25,7 @@ const STATUS_OPTS = [
   ['CHECKED_IN', 'Đang ở'],
   ['CHECKED_OUT', 'Đã trả phòng'],
   ['TENTATIVE', 'Giữ chỗ'],
+  ['WAITLIST', 'Danh sách chờ'],
   ['CANCELLED', 'Đã huỷ'],
   ['NO_SHOW', 'Không đến'],
 ] as const;
@@ -51,6 +53,7 @@ export default async function Reservations({ searchParams: sp }: { searchParams:
     view === 'arriving' ? { dateField: 'arrival', from: bd, to: addDays(bd, 7), status: 'CONFIRMED,TENTATIVE' }
     : view === 'inhouse' ? { status: 'CHECKED_IN' }
     : view === 'pending' ? { status: 'TENTATIVE' }
+    : view === 'waitlist' ? { status: 'WAITLIST' }
     : view === 'cancelled' ? { status: 'CANCELLED,NO_SHOW', dateField: 'created', from: addDays(bd, -30), to: bd }
     : {};
   const f = { ...preset, ...Object.fromEntries(Object.entries(sp).filter(([k, v]) => v && k !== 'view' && k !== 'property')) } as SP;
@@ -61,6 +64,7 @@ export default async function Reservations({ searchParams: sp }: { searchParams:
     api<ReservationList>(`/properties/${pid}/reservations?${qs}`).catch((e: Error) => e),
     api<BookingCatalog>(`/properties/${pid}/booking-catalog`).catch(() => null),
   ]);
+  const wl = view === 'waitlist' ? await api<WaitlistRow[]>(`/properties/${pid}/waitlist`).catch(() => null) : null;
   const link = (o: Partial<SP>) => {
     const p = new URLSearchParams({ property: pid });
     for (const [k, v] of Object.entries(o)) if (v) p.set(k, String(v));
@@ -100,6 +104,21 @@ export default async function Reservations({ searchParams: sp }: { searchParams:
           <Link className={ui.ghost} href={link({ view: 'all' })}>Xoá</Link>
         </div>
       </form>
+      {wl && wl.length > 0 && (
+        <section className="rounded-xl border bg-card">
+          <h2 className="p-3 pb-1 text-sm font-medium">Danh sách chờ và phòng trống hiện có</h2>
+          <ul className="divide-y text-sm">
+            {wl.map((w) => (
+              <li key={w.id}>
+                <Link href={`/reservations/${w.id}`} className="flex flex-wrap items-center justify-between gap-2 p-3 hover:bg-muted/50">
+                  <span><span className="font-medium">{w.guest}</span> <span className="text-xs text-muted-foreground">{w.code} · {dm(w.checkIn)} → {dm(w.checkOut)} · {w.rooms} phòng {w.roomType?.name ?? ''}</span></span>
+                  <span className={cn('text-xs', w.canConfirm ? 'font-medium text-success' : 'text-muted-foreground')}>{w.canConfirm ? `Đã có ${w.available} phòng trống, xác nhận được` : `Còn ${w.available} phòng trống`}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {list instanceof Error ? (
         <Alert variant="destructive">{list.message}</Alert>
       ) : list.rows.length === 0 ? (

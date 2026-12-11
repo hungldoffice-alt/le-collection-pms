@@ -9,6 +9,7 @@ import { Alert } from '@/components/ui/alert';
 import { dm, dmy, weekday } from '@/lib/format';
 import { ReservationActions } from './actions-client';
 import { FolioPanel } from './folio-client';
+import { SharersPanel } from './sharers-client';
 
 /** Chi tiết đặt phòng cho lễ tân: lưu trú, khách, phòng và giá, folio; thao tác theo trạng thái. */
 export default async function ReservationDetail({ params, searchParams }: { params: { id: string }; searchParams: { created?: string } }) {
@@ -33,7 +34,18 @@ export default async function ReservationDetail({ params, searchParams }: { para
         description={`${weekday(r.checkIn)} ${dmy(r.checkIn)} → ${weekday(r.checkOut)} ${dmy(r.checkOut)} · ${r.nights} đêm · ${r.rooms.map((x) => x.number).join(', ')}`}
       />
       {searchParams.created && <Alert>Đã tạo đặt phòng {r.code}{r.status === 'CHECKED_IN' ? ' và nhận phòng' : ''}.</Alert>}
-      {r.cancelReason && <Alert variant="destructive">{r.status === 'NO_SHOW' ? 'Không đến' : 'Đã huỷ'}: {r.cancelReason}</Alert>}
+      {r.cancelReason && (
+        <Alert variant="destructive">
+          {r.status === 'NO_SHOW' ? 'Không đến' : 'Đã huỷ'}: {r.cancelReason}
+          {r.cancelNo && <span className="block text-xs">Số huỷ {r.cancelNo}{r.cancelledBy ? ` · ${r.cancelledBy}` : ''}{r.cancelledAt ? ` · ${new Date(r.cancelledAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}` : ''}</span>}
+        </Alert>
+      )}
+      {r.waitlist && (
+        <Alert variant="warning">
+          Danh sách chờ: {r.waitlist.rooms} phòng {r.waitlist.roomType?.name ?? ''}. Chưa giữ phòng nào; bấm Xác nhận đặt phòng khi có phòng trống.
+        </Alert>
+      )}
+      {r.copiedFromId && <p className="text-xs text-muted-foreground">Nhân bản từ <Link className="underline" href={`/reservations/${r.copiedFromId}`}>đặt phòng gốc</Link>.</p>}
 
       <ReservationActions r={r} segments={cat?.segments.filter((s) => s.isActive).map((s) => s.name) ?? []} sources={cat?.sources.filter((s) => s.isActive).map((s) => s.name) ?? []} />
 
@@ -44,6 +56,8 @@ export default async function ReservationDetail({ params, searchParams }: { para
             <Item k="Ngày đến">{dmy(r.checkIn)}</Item>
             <Item k="Ngày đi">{dmy(r.checkOut)}</Item>
             <Item k="Số khách">{r.adults} người lớn{r.children ? `, ${r.children} trẻ em` : ''}</Item>
+            {(r.arrival.eta || r.arrival.arrivalFlight || r.arrival.pickup) && <Item k="Đến">{[r.arrival.eta, r.arrival.arrivalFlight, r.arrival.pickup && 'cần đón'].filter(Boolean).join(' · ')}</Item>}
+            {(r.arrival.etd || r.arrival.departureFlight || r.arrival.dropoff) && <Item k="Đi">{[r.arrival.etd, r.arrival.departureFlight, r.arrival.dropoff && 'cần tiễn'].filter(Boolean).join(' · ')}</Item>}
             <Item k="Nguồn">{r.channel}</Item>
             <Item k="Phân khúc">{r.segment ?? '–'}</Item>
             {r.agent && <Item k="Đối tác">{r.agent.name}{r.contract && ` · HĐ ${r.contract.code}`}</Item>}
@@ -88,7 +102,7 @@ export default async function ReservationDetail({ params, searchParams }: { para
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-muted text-left text-xs text-muted-foreground">
-              <tr><th className="px-4 py-2 font-medium">Phòng</th><th className="px-4 py-2 font-medium">Hạng</th><th className="px-4 py-2 font-medium">Buồng phòng</th><th className="px-4 py-2 text-right font-medium">Giá/đêm</th><th className="px-4 py-2 font-medium">Đêm đang giữ</th></tr>
+              <tr><th className="px-4 py-2 font-medium">Phòng</th><th className="px-4 py-2 font-medium">Hạng</th><th className="px-4 py-2 font-medium">Buồng phòng</th><th className="px-4 py-2 text-right font-medium">Giá/đêm</th><th className="px-4 py-2 text-right font-medium">Giường phụ</th><th className="px-4 py-2 font-medium">Đêm đang giữ</th></tr>
             </thead>
             <tbody>
               {r.rooms.map((x) => (
@@ -97,6 +111,7 @@ export default async function ReservationDetail({ params, searchParams }: { para
                   <td className="px-4 py-2">{x.type.name}</td>
                   <td className="px-4 py-2"><RoomStatusBadge status={x.hkStatus} /></td>
                   <td className="px-4 py-2 text-right"><Money value={x.ratePerNight} /></td>
+                  <td className="px-4 py-2 text-right">{x.extraBeds ? <>{x.extraBeds} × <Money value={x.extraBedRate} /></> : <span className="text-muted-foreground">–</span>}</td>
                   <td className="px-4 py-2 text-xs text-muted-foreground">
                     {x.nights.length === 0 ? 'Đã nhả' : x.nights.map((n) => `${dm(n.date)}${moved ? ` (${n.room})` : ''}`).join(', ')}
                   </td>
@@ -106,6 +121,8 @@ export default async function ReservationDetail({ params, searchParams }: { para
           </table>
         </div>
       </section>
+
+      <SharersPanel r={r} />
 
       {r.folios.map((f) => <FolioPanel key={f.id} folioId={f.id} resId={r.id} label={f.label} open={f.status === 'OPEN'} others={r.folios.filter((o) => o.id !== f.id && o.status === 'OPEN').map((o) => ({ id: o.id, label: o.label }))} depositAllowed={r.status === 'CONFIRMED' || r.status === 'TENTATIVE'} />)}
     </div>

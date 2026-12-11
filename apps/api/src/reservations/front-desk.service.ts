@@ -9,6 +9,7 @@ import { InventoryService } from './inventory.service';
 
 const EDITABLE: ReservationStatus[] = [ReservationStatus.TENTATIVE, ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN];
 const LABEL: Record<ReservationStatus, string> = {
+  WAITLIST: 'trong danh sách chờ',
   TENTATIVE: 'đang giữ chỗ',
   CONFIRMED: 'đã xác nhận',
   CHECKED_IN: 'đang ở',
@@ -144,9 +145,11 @@ export class FrontDeskService {
         property: { select: { id: true, name: true, businessDate: true } },
         rooms: { include: { room: { select: { id: true, number: true, hkStatus: true, roomType: { select: { code: true, name: true } } } }, nights: { select: { night: true, roomId: true, kind: true }, orderBy: { night: 'asc' } } } },
         folios: { select: { id: true, label: true, status: true } },
+        occupants: { where: { isPrimary: false, anonymizedAt: null }, select: { id: true, fullName: true, nationality: true, folioId: true, leftAt: true, roomId: true }, orderBy: { createdAt: 'asc' } },
       },
     });
     if (!r) throw new NotFoundException('Không có đặt phòng');
+    const wlType = r.waitlistRoomTypeId ? await this.prisma.roomType.findUnique({ where: { id: r.waitlistRoomTypeId }, select: { id: true, code: true, name: true } }) : null;
     const bal = await this.balances(r.folios.map((f) => f.id));
     const dep = await this.prisma.payment.aggregate({ where: { folioId: { in: r.folios.map((f) => f.id) }, isDeposit: true }, _sum: { amount: true } });
     const bd = fromDbDate(r.property.businessDate);
@@ -161,6 +164,9 @@ export class FrontDeskService {
     const s = r.status;
     return {
       id: r.id, code: r.code, status: r.status, channel: r.channel, segment: r.segment, note: r.note, specialRequest: r.specialRequest, cancelReason: r.cancelReason,
+      cancelNo: r.cancelNo, cancelledAt: r.cancelledAt?.toISOString() ?? null, cancelledBy: r.cancelledBy, copiedFromId: r.copiedFromId,
+      arrival: { eta: r.eta, etd: r.etd, arrivalFlight: r.arrivalFlight, departureFlight: r.departureFlight, pickup: r.pickup, dropoff: r.dropoff },
+      waitlist: r.status === ReservationStatus.WAITLIST ? { roomType: wlType, rooms: r.waitlistRooms ?? 1 } : null,
       agentRef: r.agentRef, agent: r.agent, contract: r.contract, event: r.event,
       property: { id: r.property.id, name: r.property.name, businessDate: bd },
       checkIn, checkOut, nights, adults: r.adults, children: r.children,
@@ -169,10 +175,12 @@ export class FrontDeskService {
       rooms: r.rooms.map((x) => ({
         id: x.id, roomId: x.room.id, number: x.room.number, hkStatus: x.room.hkStatus, type: x.room.roomType,
         ratePerNight: x.ratePerNight.toString(),
+        extraBeds: x.extraBeds, extraBedRate: x.extraBedRate.toString(),
         // các đêm đang giữ, kể cả đêm ở phòng cũ trước khi đổi phòng
         nights: x.nights.filter((n) => n.kind !== 'VIRTUAL_BLOCK').map((n) => ({ date: fromDbDate(n.night), room: roomNumber.get(n.roomId) ?? '?' })),
       })),
-      roomTotal: r.rooms.reduce((a, x) => a + x.ratePerNight * BigInt(nights), 0n).toString(),
+      roomTotal: r.rooms.reduce((a, x) => a + (x.ratePerNight + x.extraBedRate * BigInt(x.extraBeds)) * BigInt(nights), 0n).toString(),
+      sharers: r.occupants.map((o) => ({ id: o.id, fullName: o.fullName, nationality: o.nationality, folioId: o.folioId, leftAt: o.leftAt?.toISOString() ?? null, room: o.roomId ? roomNumber.get(o.roomId) ?? null : null })),
       folios: r.folios.map((f) => ({ id: f.id, label: f.label, status: f.status, balance: (bal.get(f.id) ?? 0n).toString() })),
       balance: folioTotal.toString(),
       deposit: (dep._sum.amount ?? 0n).toString(),
@@ -184,8 +192,13 @@ export class FrontDeskService {
         edit: EDITABLE.includes(s),
         moveRoom: EDITABLE.includes(s),
         changeDates: EDITABLE.includes(s),
-        cancel: s === ReservationStatus.CONFIRMED || s === ReservationStatus.TENTATIVE,
+        cancel: s === ReservationStatus.CONFIRMED || s === ReservationStatus.TENTATIVE || s === ReservationStatus.WAITLIST,
         noShow: s === ReservationStatus.CONFIRMED && checkIn <= bd,
+        reinstate: s === ReservationStatus.CANCELLED && checkIn >= bd,
+        copy: s !== ReservationStatus.WAITLIST,
+        confirmWaitlist: s === ReservationStatus.WAITLIST && checkIn >= bd,
+        share: s === ReservationStatus.CONFIRMED || s === ReservationStatus.CHECKED_IN,
+        extraBed: EDITABLE.includes(s),
       },
     };
   }
@@ -209,7 +222,7 @@ export class FrontDeskService {
         await tx.guest.update({ where: { id: res.guestId }, data: dto.guest });
       }
       const data: Prisma.ReservationUpdateInput = {};
-      for (const k of ['adults', 'children', 'note', 'specialRequest', 'channel', 'segment', 'agentRef'] as const) if (dto[k] !== undefined) (data as Record<string, unknown>)[k] = dto[k];
+      for (const k of ['adults', 'children', 'note', 'specialRequest', 'channel', 'segment', 'agentRef', 'eta', 'etd', 'arrivalFlight', 'departureFlight', 'pickup', 'dropoff'] as const) if (dto[k] !== undefined) (data as Record<string, unknown>)[k] = dto[k];
       if (dto.channel && dto.segment === undefined && !res.segment) {
         const src = await tx.bookingSource.findUnique({ where: { propertyId_name: { propertyId: res.propertyId, name: dto.channel } } });
         if (src?.defaultSegment) data.segment = src.defaultSegment;

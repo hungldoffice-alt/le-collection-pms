@@ -27,7 +27,7 @@ export class ReservationsService {
   /**
    * Tạo đặt phòng trong transaction SERIALIZABLE có sẵn. status TENTATIVE + holdExpiresAt dùng cho giữ phòng online.
    */
-  async createTx(tx: Tx, dto: CreateReservationDto, opts: { actor?: string; status?: ReservationStatus; holdExpiresAt?: Date; sales?: { agentId: string; contractId: string; agentRef?: string }; event?: { eventId: string; agentId?: string | null; billingRoute?: BillingRoute } } = {}) {
+  async createTx(tx: Tx, dto: CreateReservationDto, opts: { actor?: string; status?: ReservationStatus; holdExpiresAt?: Date; sales?: { agentId: string; contractId: string; agentRef?: string }; event?: { eventId: string; agentId?: string | null; billingRoute?: BillingRoute }; guestId?: string; copiedFromId?: string; agentId?: string } = {}) {
     const actor = opts.actor;
     nightsBetween(dto.checkIn, dto.checkOut); // kiểm tra ngày
     if (new Set(dto.rooms.map((r) => r.roomId)).size !== dto.rooms.length) throw new BadRequestException('Một phòng được chọn hai lần');
@@ -41,7 +41,9 @@ export class ReservationsService {
 
     {
       await this.inventory.lockRooms(tx, dto.rooms.map((r) => r.roomId));
-      const guest = await tx.guest.create({ data: { fullName: dto.guest.fullName, phone: dto.guest.phone, email: dto.guest.email, nationality: dto.guest.nationality } });
+      const guest = opts.guestId
+        ? await tx.guest.findUniqueOrThrow({ where: { id: opts.guestId } })
+        : await tx.guest.create({ data: { fullName: dto.guest.fullName, phone: dto.guest.phone, email: dto.guest.email, nationality: dto.guest.nationality } });
       const code = `${SHORT[prop.id] ?? 'LC'}-${randomBytes(4).toString('hex').toUpperCase()}`;
       const res = await tx.reservation.create({
         data: {
@@ -50,7 +52,7 @@ export class ReservationsService {
           guestId: guest.id,
           status: opts.status ?? (dto.walkIn ? ReservationStatus.CHECKED_IN : ReservationStatus.CONFIRMED),
           holdExpiresAt: opts.holdExpiresAt,
-          agentId: opts.sales?.agentId ?? opts.event?.agentId ?? undefined,
+          agentId: opts.sales?.agentId ?? opts.event?.agentId ?? opts.agentId ?? undefined,
           eventId: opts.event?.eventId,
           billingRoute: opts.event?.billingRoute,
           contractId: opts.sales?.contractId,
@@ -63,13 +65,28 @@ export class ReservationsService {
           adults: dto.adults ?? 2,
           children: dto.children ?? 0,
           note: dto.note,
+          eta: dto.eta,
+          etd: dto.etd,
+          arrivalFlight: dto.arrivalFlight,
+          departureFlight: dto.departureFlight,
+          pickup: dto.pickup ?? false,
+          dropoff: dto.dropoff ?? false,
+          copiedFromId: opts.copiedFromId,
           createdBy: actor,
         },
       });
       for (const line of dto.rooms) {
         const room = await tx.room.findFirst({ where: { id: line.roomId, propertyId: prop.id }, include: { roomType: true } });
         if (!room) throw new NotFoundException('Không tìm thấy phòng trong cơ sở này');
-        const rr = await tx.reservationRoom.create({ data: { reservationId: res.id, roomId: room.id, ratePerNight: line.ratePerNight !== undefined ? BigInt(line.ratePerNight) : room.roomType.baseRate } });
+        const extraBeds = line.extraBeds ?? 0;
+        const rr = await tx.reservationRoom.create({
+          data: {
+            reservationId: res.id, roomId: room.id,
+            ratePerNight: line.ratePerNight !== undefined ? BigInt(line.ratePerNight) : room.roomType.baseRate,
+            extraBeds,
+            extraBedRate: extraBeds ? (line.extraBedRate !== undefined ? BigInt(line.extraBedRate) : room.roomType.extraBedRate) : 0n,
+          },
+        });
         await this.inventory.hold(tx, { propertyId: prop.id, roomId: room.id, reservationRoomId: rr.id, checkIn: dto.checkIn, checkOut: dto.checkOut });
       }
       await tx.folio.create({ data: { propertyId: prop.id, reservationId: res.id, label: 'Khách' } });
@@ -86,8 +103,9 @@ export class ReservationsService {
       if (res.status === ReservationStatus.CANCELLED) return res;
       if (res.status === ReservationStatus.CHECKED_IN || res.status === ReservationStatus.CHECKED_OUT) throw new ConflictException('Khách đã nhận phòng, không huỷ được; dùng trả phòng sớm');
       const freed = await this.inventory.release(tx, res.rooms.map((r) => r.id));
-      const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CANCELLED, cancelReason: reason } });
-      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.cancel', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, reason, freedNights: freed }, sensitive: true });
+      const cancelNo = `${res.code}-X${randomBytes(2).toString('hex').toUpperCase()}`;
+      const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CANCELLED, cancelReason: reason, cancelNo, cancelledAt: new Date(), cancelledBy: actor ?? null } });
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.cancel', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, reason, cancelNo, freedNights: freed }, sensitive: true });
       return out;
     });
   }
@@ -182,6 +200,7 @@ export class ReservationsService {
       where: { propertyId, status: { in: [...live, ReservationStatus.NO_SHOW] }, OR: [{ checkIn: day }, { checkOut: day }, { checkIn: { lt: day }, checkOut: { gt: day } }] },
       select: {
         id: true, code: true, status: true, channel: true, checkIn: true, checkOut: true, adults: true, children: true, note: true, agentRef: true,
+        eta: true, etd: true, arrivalFlight: true, departureFlight: true, pickup: true, dropoff: true,
         guest: { select: { fullName: true, nationality: true } },
         agent: { select: { code: true, name: true } },
         event: { select: { code: true, name: true } },
@@ -193,6 +212,7 @@ export class ReservationsService {
       id: r.id, code: r.code, status: r.status, channel: r.channel, guest: r.guest.fullName, nationality: r.guest.nationality,
       checkIn: fromDbDate(r.checkIn), checkOut: fromDbDate(r.checkOut), nights: nightsBetween(fromDbDate(r.checkIn), fromDbDate(r.checkOut)).length,
       adults: r.adults, children: r.children, rooms: r.rooms.map((x) => x.room.number), agent: r.agent?.name ?? null, agentRef: r.agentRef, event: r.event?.name ?? null, note: r.note,
+      eta: r.eta, etd: r.etd, arrivalFlight: r.arrivalFlight, departureFlight: r.departureFlight, pickup: r.pickup, dropoff: r.dropoff,
     });
     const isDay = (x: Date) => fromDbDate(x) === d;
     const arrivals = rows.filter((r) => isDay(r.checkIn)).map(view);

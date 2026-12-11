@@ -8,7 +8,7 @@ import { RoomStatusBadge } from '@/components/pms/status';
 import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { availability, createReservation } from '../actions';
+import { addWaitlist, availability, createReservation } from '../actions';
 
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const nightsOf = (a: string, b: string) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 864e5));
@@ -25,6 +25,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   const [pax, setPax] = useState({ adults: 2, children: 0 });
   const [note, setNote] = useState('');
   const [special, setSpecial] = useState('');
+  const [trip, setTrip] = useState({ eta: '', arrivalFlight: '', pickup: false, etd: '', departureFlight: '', dropoff: false });
   const [avail, setAvail] = useState<Availability | null>(null);
   const [picked, setPicked] = useState<Picked[]>([]);
   const [err, setErr] = useState('');
@@ -68,8 +69,27 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
         propertyId, guest: g, checkIn: stay.checkIn, checkOut: stay.checkOut, channel, segment: segment || undefined,
         adults: pax.adults, children: pax.children, note: note.trim() || undefined, specialRequest: special.trim() || undefined, walkIn: walkIn || undefined,
         rooms: picked.map((x) => ({ roomId: x.roomId, ratePerNight: x.rate })),
+        ...tripBody(),
       });
       if (r.error || !r.data) return setErr(r.error ?? 'Không tạo được đặt phòng');
+      router.push(`/reservations/${r.data.id}?created=1`);
+    });
+  const tripBody = () => ({
+    eta: trip.eta || undefined, etd: trip.etd || undefined, arrivalFlight: trip.arrivalFlight.trim() || undefined, departureFlight: trip.departureFlight.trim() || undefined,
+    pickup: trip.pickup || undefined, dropoff: trip.dropoff || undefined,
+  });
+
+  /** Hạng phòng đã hết: đưa khách vào danh sách chờ (chưa giữ phòng). */
+  const waitlist = (roomTypeId: string) =>
+    start(async () => {
+      setErr('');
+      if (guest.fullName.trim().length < 2) return setErr('Nhập họ tên khách trước khi đưa vào danh sách chờ');
+      const g = Object.fromEntries(Object.entries(guest).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
+      const r = await addWaitlist({
+        propertyId, guest: g, checkIn: stay.checkIn, checkOut: stay.checkOut, roomTypeId, rooms: 1, channel, segment: segment || undefined,
+        adults: pax.adults, children: pax.children, note: note.trim() || undefined, specialRequest: special.trim() || undefined,
+      });
+      if (r.error || !r.data) return setErr(r.error ?? 'Không đưa được vào danh sách chờ');
       router.push(`/reservations/${r.data.id}?created=1`);
     });
 
@@ -115,7 +135,10 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
                   <span className="text-xs text-muted-foreground">còn {t.available}/{t.totalRooms} · từ <Money value={t.baseRate} />/đêm</span>
                 </div>
                 {t.rooms.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">Hết phòng trong các ngày này.</p>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <span>Hết phòng trong các ngày này.</span>
+                    {!walkIn && <button type="button" className={ui.small} disabled={pending || !!stale} onClick={() => waitlist(t.id)}>Đưa vào danh sách chờ</button>}
+                  </div>
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     {t.rooms.map((r) => {
@@ -148,6 +171,12 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
               <label className="text-xs text-muted-foreground">Người lớn<input className={ui.input} type="number" min={1} max={20} value={pax.adults} onChange={(e) => setPax((p) => ({ ...p, adults: Math.max(1, +e.target.value || 1) }))} /></label>
               <label className="text-xs text-muted-foreground">Trẻ em<input className={ui.input} type="number" min={0} max={20} value={pax.children} onChange={(e) => setPax((p) => ({ ...p, children: Math.max(0, +e.target.value || 0) }))} /></label>
             </div>
+            <label className="text-xs text-muted-foreground">Giờ đến dự kiến<input type="time" className={ui.input} value={trip.eta} onChange={(e) => setTrip((t) => ({ ...t, eta: e.target.value }))} /></label>
+            <label className="text-xs text-muted-foreground">Chuyến bay đến<input className={ui.input} placeholder="VN1233" value={trip.arrivalFlight} onChange={(e) => setTrip((t) => ({ ...t, arrivalFlight: e.target.value.toUpperCase() }))} /></label>
+            <label className="text-xs text-muted-foreground">Giờ đi dự kiến<input type="time" className={ui.input} value={trip.etd} onChange={(e) => setTrip((t) => ({ ...t, etd: e.target.value }))} /></label>
+            <label className="text-xs text-muted-foreground">Chuyến bay đi<input className={ui.input} value={trip.departureFlight} onChange={(e) => setTrip((t) => ({ ...t, departureFlight: e.target.value.toUpperCase() }))} /></label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={trip.pickup} onChange={(e) => setTrip((t) => ({ ...t, pickup: e.target.checked }))} />Đón sân bay</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={trip.dropoff} onChange={(e) => setTrip((t) => ({ ...t, dropoff: e.target.checked }))} />Tiễn sân bay</label>
             <label className="text-xs text-muted-foreground sm:col-span-2">Yêu cầu đặc biệt<input className={ui.input} placeholder="Tầng cao, giường phụ, đón sân bay…" value={special} onChange={(e) => setSpecial(e.target.value)} /></label>
             <label className="text-xs text-muted-foreground sm:col-span-2">Ghi chú nội bộ<textarea className={cn(ui.input, 'h-20 py-2')} value={note} onChange={(e) => setNote(e.target.value)} /></label>
           </div>
