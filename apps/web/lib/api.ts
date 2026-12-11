@@ -339,6 +339,7 @@ export interface Dashboard {
   businessDate: string;
   days: number;
   rooms: number;
+  activity: { newBookings: number; newRoomNights: number; newValue: string; cancellations: number; noShows: number; lostValue: string; waitlist: number; fullDays: number; firstFullDay: string | null };
   today: { occupied: number; available: number; occupancy: number; adr: string; revpar: string; revenue: string; arrivals: number; arrivalsDone: number; departures: number; departuresDone: number; guests: number };
   period: { from: string; to: string; occupancy: number; roomNights: number; revenue: string; adr: string; revpar: string };
   forecast: { date: string; available: number; occupied: number; occupancy: number; revenue: string; adr: string }[];
