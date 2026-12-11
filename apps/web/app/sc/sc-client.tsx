@@ -1,4 +1,5 @@
 'use client';
+import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
 import { vnd, type ScGrade, type ScPeriod } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -33,6 +34,7 @@ export function PeriodTable({ period, canEdit }: { period: ScPeriod; canEdit: bo
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [pending, start] = useTransition();
+  const ask = useConfirm();
   const dirty = period.entries.some((e) => rows[e.employeeId].workDays !== e.workDays || rows[e.employeeId].kpiPct !== e.kpiBp / 100 || rows[e.employeeId].note !== (e.note ?? ''));
   const set = (id: string, k: 'workDays' | 'kpiPct' | 'note', v: number | string) => setRows((r) => ({ ...r, [id]: { ...r[id], [k]: v } }));
   const act = (fn: () => Promise<{ error?: string }>, ok: string) => start(async () => {
@@ -79,7 +81,7 @@ export function PeriodTable({ period, canEdit }: { period: ScPeriod; canEdit: bo
         <div className="flex flex-wrap gap-2">
           <button disabled={pending || !dirty} className={primary} onClick={() => act(() => saveEntries(period.id, period.entries.map((e) => ({ employeeId: e.employeeId, ...rows[e.employeeId], note: rows[e.employeeId].note || undefined }))), 'Đã lưu và chia lại')}>Lưu và chia lại</button>
           <button disabled={pending} className={ghost} onClick={() => act(() => recompute(period.id), 'Đã cập nhật quỹ theo số liệu chốt sổ mới nhất')}>Cập nhật quỹ</button>
-          <button disabled={pending || dirty} className={cn(ghost, 'ml-auto border-brand text-brand')} onClick={() => act(() => approve(period.id), 'Đã duyệt và khoá kỳ chia')}>Duyệt và khoá</button>
+          <button disabled={pending || dirty} className={cn(ghost, 'ml-auto border-brand text-brand')} onClick={async () => { if (await ask({ action: 'hr.sc_post', subject: `Kỳ chia phí phục vụ ${period.month}`, typeToConfirm: period.month, details: ['Duyệt, ghi sổ và khoá kỳ chia. Sau khi khoá không sửa ngày công, KPI được.'] })) act(() => approve(period.id), 'Đã duyệt và khoá kỳ chia'); }}>Duyệt và khoá</button>
         </div>
       )}
       {msg && <p className="text-sm text-success">{msg}</p>}

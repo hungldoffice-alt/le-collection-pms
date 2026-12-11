@@ -9,6 +9,7 @@ import type { Me } from '@/lib/api';
 import { PROPERTY_COOKIE, SIDEBAR_COOKIE } from '@/lib/property-pages';
 import { api } from '@/lib/server-api';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { ConfirmProvider } from '@/components/pms/confirm';
 import './globals.css';
 
 // Be Vietnam Pro: chữ giao diện, thiết kế cho tiếng Việt, chữ số đều. Lora: tiêu đề, nét boutique.
@@ -43,6 +44,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="vi" className={`${sans.variable} ${display.variable}`}>
       <body className="min-h-dvh" data-sidebar={user ? (collapsed ? 'collapsed' : 'open') : undefined}>
         <TooltipProvider>
+          <ConfirmProvider>
           <header className="sticky top-0 z-40 print:hidden bg-primary pt-[env(safe-area-inset-top)] text-primary-foreground">
             <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-2 sm:px-4">
               <Link href="/" className="mr-1 flex shrink-0 items-baseline gap-1.5 lg:w-[13.5rem]">
@@ -73,6 +75,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <main className={user ? 'px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:pb-10 print:p-0' : 'px-4 py-6 sm:px-6'}>{children}</main>
           </div>
           {user && <div className="print:hidden"><BottomNav me={me} /></div>}
+          </ConfirmProvider>
         </TooltipProvider>
       </body>
     </html>

@@ -1,6 +1,8 @@
 'use client';
+import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
 import { Money } from '@/components/pms/layout';
+import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { applyReceipt, createCompany, createReceipt, transferCityLedger, unapply, updateAccount } from './actions';
@@ -137,6 +139,7 @@ export function TransferTable({ propertyId, items, agents }: { propertyId: strin
   const [res, setRes] = useState<Record<string, string>>({});
   const { act, pending, note } = useAct();
   const picked = items.filter((i) => on.has(i.folioId));
+  const ask = useConfirm();
   const total = picked.reduce((a, i) => a + BigInt(i.balance), 0n);
   const ready = picked.length > 0 && picked.every((i) => sel[i.folioId]);
   return (
@@ -173,7 +176,8 @@ export function TransferTable({ propertyId, items, agents }: { propertyId: strin
         <button
           className={ui.primary}
           disabled={pending || !ready}
-          onClick={() =>
+          onClick={async () => {
+            if (!(await ask({ action: 'ar.transfer', subject: `${picked.length} folio, tổng ${money(total.toString())}`, details: ['Số dư folio chuyển sang công nợ đối tác và tạo hoá đơn công nợ.'] }))) return;
             act(async () => {
               const r = await transferCityLedger(propertyId, picked.map((i) => ({ folioId: i.folioId, agentId: sel[i.folioId] })));
               if (r.data) {
@@ -183,8 +187,8 @@ export function TransferTable({ propertyId, items, agents }: { propertyId: strin
                 return bad.length ? { error: `Đã chuyển ${r.data.done} folio; ${bad.length} folio lỗi: ${bad.map((x) => x.error).join('; ')}` } : {};
               }
               return r;
-            }, 'Đã chuyển công nợ, hoá đơn công nợ đã tạo ở tab Hoá đơn')
-          }
+            }, 'Đã chuyển công nợ, hoá đơn công nợ đã tạo ở tab Hoá đơn');
+          }}
         >Chuyển công nợ {picked.length > 0 && `${picked.length} folio`}</button>
         {picked.length > 0 && <span className="text-sm">Tổng <Money value={total.toString()} /></span>}
         {!ready && picked.length > 0 && <span className="text-xs text-muted-foreground">Chọn đối tác cho mọi folio đã đánh dấu.</span>}

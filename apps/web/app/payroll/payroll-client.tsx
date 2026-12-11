@@ -1,9 +1,11 @@
 'use client';
+import { useConfirm } from '@/components/pms/confirm';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { PayrollConfig, Property } from '@/lib/api';
 import { Alert } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { approvePayroll, cancelPayroll, computePayroll, payPayroll, saveSettings, setPayrollLine } from './actions';
 import { DEPT_VI } from './labels';
@@ -67,6 +69,7 @@ export function BonusDialog({ id, name, bonus, note: n0 }: { id: string; name: s
 export function RunActions({ id, status, canApprove, canEdit, today, net }: { id: string; status: string; canApprove: boolean; canEdit: boolean; today: string; net: string }) {
   const { go, pending, note, setMsg, setErr } = useAct();
   const [payOpen, setPayOpen] = useState(false);
+  const ask = useConfirm();
   const [cancelOpen, setCancelOpen] = useState(false);
   const [method, setMethod] = useState<'BANK' | 'CASH'>('BANK');
   const [date, setDate] = useState(today);
@@ -75,7 +78,7 @@ export function RunActions({ id, status, canApprove, canEdit, today, net }: { id
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        {status === 'DRAFT' && canApprove && <button className={ui.primary} disabled={pending} onClick={() => go(() => approvePayroll(id), (d) => setMsg(d.voucherNo ? `Đã duyệt, ghi sổ chứng từ ${d.voucherNo}.` : 'Đã duyệt.'))}>Duyệt và ghi sổ</button>}
+        {status === 'DRAFT' && canApprove && <button className={ui.primary} disabled={pending} onClick={async () => { if (!(await ask({ action: 'pay.approve', subject: `Bảng lương, thực lĩnh ${money(net)}`, typeToConfirm: 'DUYET', details: ['Ghi sổ chi phí lương, BHXH, thuế TNCN. Sau khi duyệt không sửa bảng lương được, chỉ huỷ được kèm lý do.'] }))) return; go(() => approvePayroll(id), (d) => setMsg(d.voucherNo ? `Đã duyệt, ghi sổ chứng từ ${d.voucherNo}.` : 'Đã duyệt.')); }}>Duyệt và ghi sổ</button>}
         {status === 'APPROVED' && canApprove && (
           <Dialog open={payOpen} onOpenChange={(o) => { setPayOpen(o); setErr(''); }}>
             <DialogTrigger className={ui.primary}>Chi lương</DialogTrigger>
@@ -86,7 +89,7 @@ export function RunActions({ id, status, canApprove, canEdit, today, net }: { id
                 <label className="space-y-1">Ngày chi<input type="date" className={ui.input} value={date} onChange={(e) => setDate(e.target.value)} /></label>
               </div>
               {note}
-              <DialogFooter><button className={ui.primary} disabled={pending || !date} onClick={() => go(() => payPayroll(id, method, date), () => setPayOpen(false))}>Ghi sổ chi lương</button></DialogFooter>
+              <DialogFooter><button className={ui.primary} disabled={pending || !date} onClick={async () => { if (await ask({ action: 'pay.pay', subject: `Chi lương ${money(net)} bằng ${method === 'BANK' ? 'chuyển khoản' : 'tiền mặt'} ngày ${date}` })) go(() => payPayroll(id, method, date), () => setPayOpen(false)); }}>Ghi sổ chi lương</button></DialogFooter>
             </DialogContent>
           </Dialog>
         )}

@@ -39,7 +39,7 @@ export type FeeQuote = { kind: 'CANCEL' | 'NO_SHOW'; amount: string; nights: num
 export const cancelFee = (id: string, kind: 'CANCEL' | 'NO_SHOW') => run(() => api<FeeQuote>(`/reservations/${id}/cancel-fee?kind=${kind}`));
 export const moveRoom = (id: string, body: { reservationRoomId: string; roomId: string; ratePerNight?: string; reason?: string }) => run(() => send<{ from: string; to: string; fromDate: string }>(`/reservations/${id}/move-room`, 'POST', body), [`/reservations/${id}`]);
 export const changeDates = (id: string, checkIn: string, checkOut: string) => run(() => send<{ added: number; released: number }>(`/reservations/${id}/change-dates`, 'POST', { checkIn, checkOut }), [`/reservations/${id}`]);
-export const setRate = (id: string, reservationRoomId: string, ratePerNight: string) => run(() => send(`/reservations/${id}/rate`, 'POST', { reservationRoomId, ratePerNight }), [`/reservations/${id}`]);
+export const setRate = (id: string, reservationRoomId: string, ratePerNight: string, reason: string) => run(() => send(`/reservations/${id}/rate`, 'POST', { reservationRoomId, ratePerNight, reason }), [`/reservations/${id}`]);
 export const folioDetail = async (folioId: string) => {
   try {
     return { data: await api<FolioDetail>(`/folios/${folioId}`) };

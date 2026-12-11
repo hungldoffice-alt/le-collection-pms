@@ -34,7 +34,7 @@ describe('Phân quyền theo chức danh', () => {
     const res = (await gsa.c.post('/api/reservations').send({ propertyId: P, guest: { fullName: 'Khách phân quyền' }, ...window(1), rooms: [{ roomId: r.id }] }).expect(201)).body;
     const cancel = await gsa.c.post(`/api/reservations/${res.id}/cancel`).send({ reason: 'Khách đổi lịch' }).expect(403);
     expect(cancel.body.message).toContain('Huỷ đặt phòng');
-    await gsa.c.post(`/api/reservations/${res.id}/rate`).send({ reservationRoomId: res.rooms[0].id, ratePerNight: '100000' }).expect(403);
+    await gsa.c.post(`/api/reservations/${res.id}/rate`).send({ reservationRoomId: res.rooms[0].id, ratePerNight: '100000' , reason: 'Khách quen, giám đốc duyệt' }).expect(403);
     // cơ sở khác: không có vai trò
     const b = await room(ctx.prisma, 'LE_BOUTIQUE', '302');
     await gsa.c.post('/api/reservations').send({ propertyId: 'LE_BOUTIQUE', guest: { fullName: 'Khách khác' }, ...window(1), rooms: [{ roomId: b.id }] }).expect(403);

@@ -43,7 +43,7 @@ describe('Mã giá, dịch vụ, đồ thất lạc, ngoại tệ', () => {
     // xoá khoảng giá: đặt phòng đã có giữ nguyên
     await a.delete(`/api/rate-plan-prices/${p2.id}`).expect(200);
     expect(await ctx.prisma.reservationNightRate.count({ where: { reservationRoomId: res.rooms[0].id } })).toBe(3);
-    await a.post(`/api/reservations/${res.id}/rate`).send({ reservationRoomId: res.rooms[0].id, ratePerNight: '2800000' }).expect(201);
+    await a.post(`/api/reservations/${res.id}/rate`).send({ reservationRoomId: res.rooms[0].id, ratePerNight: '2800000' , reason: 'Khách quen, giám đốc duyệt' }).expect(201);
     expect(await ctx.prisma.reservationNightRate.count({ where: { reservationRoomId: res.rooms[0].id } })).toBe(0);
     // mã giá cơ sở khác
     const other = await ctx.prisma.ratePlan.findFirstOrThrow({ where: { propertyId: 'LE_GARDEN' } });

@@ -1,4 +1,5 @@
 'use client';
+import { useConfirm } from '@/components/pms/confirm';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
@@ -107,6 +108,7 @@ function RoomPanel({ r, propertyId, businessDate, access, onDone }: { r: HotelSt
   const [pending, start] = useTransition();
   const [err, setErr] = useState('');
   const [ooo, setOoo] = useState(false);
+  const ask = useConfirm();
   const run = (fn: () => Promise<{ error?: string }>, close = true) =>
     start(async () => {
       setErr('');
@@ -161,13 +163,13 @@ function RoomPanel({ r, propertyId, businessDate, access, onDone }: { r: HotelSt
       {access.front && (
         <div className="grid gap-2">
           {dueOut && (
-            <Button variant="default" className={big} disabled={pending} onClick={() => run(() => roomCheckOut(dueOut.id))}>
+            <Button variant="default" className={big} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.checkout', subject: `Phòng ${r.number} · ${dueOut.code}` })) run(() => roomCheckOut(dueOut.id)); }}>
               <LogOut />
               Trả phòng {dueOut.code}
             </Button>
           )}
           {arriving && (
-            <Button variant={dueOut ? 'outline' : 'default'} className={big} disabled={pending || !!dueOut || !clean(r)} onClick={() => run(() => roomCheckIn(r.reservationId!))}>
+            <Button variant={dueOut ? 'outline' : 'default'} className={big} disabled={pending || !!dueOut || !clean(r)} onClick={async () => { if (await ask({ action: 'fo.checkin', subject: `Phòng ${r.number} · ${r.reservationCode}` })) run(() => roomCheckIn(r.reservationId!)); }}>
               <LogIn />
               Nhận phòng {r.reservationCode}
               {!clean(r) && <span className="ml-auto text-xs font-normal opacity-80">phòng chưa sạch</span>}

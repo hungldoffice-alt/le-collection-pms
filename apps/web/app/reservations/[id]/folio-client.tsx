@@ -1,4 +1,5 @@
 'use client';
+import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronDown } from 'lucide-react';
@@ -28,6 +29,7 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
   const pick = (id: string) => setSel((x) => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [chg, setChg] = useState({ department: 'MINIBAR', gross: '', description: '' });
   const [pending, start] = useTransition();
+  const ask = useConfirm();
   const load = () =>
     start(async () => {
       const x = await folioDetail(folioId);
@@ -96,7 +98,7 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                   {others.length > 0 && (
                     <>
                       <label className="min-w-36">Chuyển sang<select className={ui.input} value={to} onChange={(e) => setTo(e.target.value)}>{others.map((o) => <option key={o.id} value={o.id}>Folio {o.label}</option>)}</select></label>
-                      <button className={ui.small} disabled={pending || !to} onClick={() => act(() => transferItems(folioId, resId, { toFolioId: to, lineIds: [...sel].filter((x) => x[0] === 'L').map((x) => x.slice(1)), paymentIds: [...sel].filter((x) => x[0] === 'P').map((x) => x.slice(1)), reason: reason.trim() || undefined }), () => setReason(''))}>Chuyển</button>
+                      <button className={ui.small} disabled={pending || !to} onClick={async () => { if (!(await ask({ action: 'ch.transfer', subject: `${sel.size} dòng sang folio ${others.find((o) => o.id === to)?.label ?? ''}` }))) return; act(() => transferItems(folioId, resId, { toFolioId: to, lineIds: [...sel].filter((x) => x[0] === 'L').map((x) => x.slice(1)), paymentIds: [...sel].filter((x) => x[0] === 'P').map((x) => x.slice(1)), reason: reason.trim() || undefined }), () => setReason('')); }}>Chuyển</button>
                     </>
                   )}
                   <button

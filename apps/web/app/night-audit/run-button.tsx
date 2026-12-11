@@ -1,16 +1,20 @@
 'use client';
+import { useConfirm } from '@/components/pms/confirm';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { runNightAudit } from './actions';
 
-export function RunAuditButton({ propertyId, ready, pendingArrivals, warningCount = 0 }: { propertyId: string; ready: boolean; pendingArrivals: number; warningCount?: number }) {
+export function RunAuditButton({ propertyId, businessDate, ready, pendingArrivals, warningCount = 0 }: { propertyId: string; businessDate: string; ready: boolean; pendingArrivals: number; warningCount?: number }) {
   const router = useRouter();
+  const ask = useConfirm();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [checked, setAck] = useState(false);
   const ack = warningCount === 0 || checked;
   const run = async (markNoShows: boolean) => {
+    const ok = await ask({ action: 'fo.night_audit', subject: `Ngày kinh doanh ${businessDate}`, typeToConfirm: businessDate, details: ['Ghi tiền phòng đêm nay vào folio, chuyển sang ngày kinh doanh mới. Không hoàn tác được.', ...(markNoShows ? [`Đánh ${pendingArrivals} khách chưa đến là no-show.`] : []), ...(warningCount ? [`Còn ${warningCount} cảnh báo chưa xử lý.`] : [])] });
+    if (!ok) return;
     setBusy(true);
     setErr(null);
     const r = await runNightAudit(propertyId, markNoShows);

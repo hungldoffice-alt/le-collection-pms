@@ -1,4 +1,5 @@
 'use client';
+import { useConfirm } from '@/components/pms/confirm';
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Availability, ReservationOverview } from '@/lib/api';
@@ -14,6 +15,7 @@ const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') 
 
 /** Thanh thao tác theo trạng thái; mỗi thao tác sửa đổi mở một hộp thoại (trên điện thoại là bảng trượt từ đáy). */
 export function ReservationActions({ r, sources, segments }: { r: ReservationOverview; sources: string[]; segments: string[] }) {
+  const ask = useConfirm();
   const router = useRouter();
   const [open, setOpen] = useState<Kind>(null);
   const [err, setErr] = useState('');
@@ -37,7 +39,7 @@ export function ReservationActions({ r, sources, segments }: { r: ReservationOve
   return (
     <div className="space-y-2">
       <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 flex gap-2 overflow-x-auto border-t bg-card/95 px-4 py-3 backdrop-blur sm:static sm:z-auto sm:flex-wrap sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
-        {a.checkIn && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={() => run(() => checkIn(r.id), 'Đã nhận phòng')}>Nhận phòng</button>}
+        {a.checkIn && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.checkin', subject: `${r.code} · ${r.guest.fullName}` })) run(() => checkIn(r.id), 'Đã nhận phòng'); }}>Nhận phòng</button>}
         {a.checkOut && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={() => setOpen('checkOut')}>Trả phòng</button>}
         {a.undoCheckOut && <button className={btn} onClick={() => setOpen('undoCheckOut')}>Huỷ trả phòng</button>}
         {(r.status === 'CHECKED_IN' || r.status === 'CONFIRMED' || r.status === 'TENTATIVE') && <button className={btn} onClick={() => setOpen('folio')}>Mở thêm folio</button>}
@@ -59,16 +61,16 @@ export function ReservationActions({ r, sources, segments }: { r: ReservationOve
       <Dialog open={open !== null} onOpenChange={(o) => { if (!o) { setOpen(null); setErr(''); } }}>
         <DialogContent className="sm:max-w-lg">
           {open === 'edit' && <EditForm r={r} sources={sources} segments={segments} pending={pending} onSave={(body) => run(() => updateReservation(r.id, body), 'Đã lưu thông tin')} />}
-          {open === 'move' && <MoveForm r={r} pending={pending} onSave={(body) => run(() => moveRoom(r.id, body), 'Đã đổi phòng')} />}
+          {open === 'move' && <MoveForm r={r} pending={pending} onSave={async (body) => { if (await ask({ action: 'fo.move_room', subject: `${r.code} · ${r.guest.fullName}` })) run(() => moveRoom(r.id, body), 'Đã đổi phòng'); }} />}
           {open === 'dates' && <DatesForm r={r} pending={pending} onSave={(ci, co) => run(() => changeDates(r.id, ci, co), 'Đã đổi ngày')} />}
-          {open === 'rate' && <RateForm r={r} pending={pending} onSave={(rr, rate) => run(() => setRate(r.id, rr, rate), 'Đã đổi giá')} />}
+          {open === 'rate' && <RateForm r={r} pending={pending} onSave={async (rr, rate) => { const ok = await ask({ action: 'fo.rate_override', subject: `${r.code} · ${r.guest.fullName}`, details: [`Giá mới mỗi đêm: ${Number(rate).toLocaleString('vi-VN')} VND`] }); if (ok) run(() => setRate(r.id, rr, rate, ok.reason!), 'Đã đổi giá'); }} />}
           {open === 'cancel' && <FeeForm id={r.id} kind="CANCEL" title="Huỷ đặt phòng" description="Phòng được nhả ngay. Phí huỷ (nếu có) ghi vào folio của đặt phòng." label="Lý do huỷ" min={3} cta="Huỷ đặt phòng" pending={pending} onSave={(reason, fee) => run(() => cancelReservation(r.id, reason, fee), 'Đã huỷ đặt phòng')} />}
           {open === 'reinstate' && <ConfirmForm title="Khôi phục đặt phòng" description={`Giữ lại phòng ${r.rooms.map((x) => x.number).join(', ') || '(danh sách chờ)'} cho ${r.nights} đêm như cũ. Phòng nào đã có khách khác đặt thì không khôi phục được; khi đó dùng Nhân bản.`} cta="Khôi phục" pending={pending} onSave={() => run(() => reinstate(r.id), 'Đã khôi phục đặt phòng')} />}
           {open === 'copy' && <CopyForm r={r} pending={pending} onSave={(ci, co) => start(async () => { setErr(''); const x = await copyReservation(r.id, ci, co); if (x.error) return setErr(x.error); setOpen(null); if (x.data) router.push(`/reservations/${x.data.id}?created=1`); })} />}
           {open === 'extraBed' && <ExtraBedForm r={r} pending={pending} onSave={(body) => run(() => setExtraBed(r.id, body), 'Đã lưu giường phụ')} />}
           {open === 'share' && <ShareForm r={r} pending={pending} onSave={(body) => run(() => addSharer(r.id, body), 'Đã thêm khách ở chung')} />}
           {open === 'noShow' && <FeeForm id={r.id} kind="NO_SHOW" title="Khách không đến" description="Đánh dấu không đến và nhả toàn bộ đêm phòng. Phí không đến ghi vào folio của đặt phòng." label="Ghi chú" min={0} cta="Xác nhận không đến" pending={pending} onSave={(reason, fee) => run(() => noShow(r.id, reason || undefined, fee), 'Đã đánh dấu không đến')} />}
-          {open === 'checkOut' && <CheckOutForm r={r} pending={pending} onSave={(payments) => run(() => checkOut(r.id, payments), 'Đã trả phòng')} />}
+          {open === 'checkOut' && <CheckOutForm r={r} pending={pending} onSave={async (payments) => { if (await ask({ action: 'fo.checkout', subject: `${r.code} · ${r.guest.fullName}` })) run(() => checkOut(r.id, payments), 'Đã trả phòng'); }} />}
           {open === 'undoCheckOut' && <ReasonForm title="Huỷ trả phòng" description="Chỉ làm được trong cùng ngày kinh doanh và khi chưa xuất hoá đơn điện tử. Khách trở lại trạng thái đang ở, folio mở lại." label="Ghi chú" min={0} cta="Huỷ trả phòng" pending={pending} onSave={() => run(() => undoCheckOut(r.id), 'Đã huỷ trả phòng')} />}
           {open === 'folio' && <ReasonForm title="Mở thêm folio" description="Dùng để tách chi phí, ví dụ folio công ty và folio cá nhân." label="Tên folio" min={2} cta="Mở folio" safe pending={pending} onSave={(label) => run(() => addFolio(r.id, label), 'Đã mở folio mới')} />}
           {err && <p role="alert" className="text-sm text-destructive">{err}</p>}

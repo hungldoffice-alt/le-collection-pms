@@ -1,4 +1,5 @@
 'use client';
+import { useConfirm } from '@/components/pms/confirm';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { CashierShift } from '@/lib/api';
@@ -33,6 +34,7 @@ export function ShiftReport({ s }: { s: CashierShift }) {
 /** Thanh ca thu ngân trên màn hình POS: mở ca với tiền đầu ca, xem số đã thu, đóng ca đếm tiền. */
 export function ShiftBar({ propertyId, outletId, shift }: { propertyId: string; outletId: string; shift: CashierShift | null }) {
   const router = useRouter();
+  const ask = useConfirm();
   const [pending, start] = useTransition();
   const [open, setOpen] = useState<'open' | 'close' | null>(null);
   const [amount, setAmount] = useState('');
@@ -84,7 +86,7 @@ export function ShiftBar({ propertyId, outletId, shift }: { propertyId: string; 
               {amount !== '' && <p className={cn('text-sm', BigInt(amount) === BigInt(shift.expectedCash) ? 'text-success' : 'text-destructive')}>Chênh lệch {money((BigInt(amount) - BigInt(shift.expectedCash)).toString())}</p>}
               <label className="text-xs text-muted-foreground">Ghi chú<input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} /></label>
               {err && <Alert variant="destructive">{err}</Alert>}
-              <DialogFooter><button className={ui.primary} disabled={pending || amount === ''} onClick={() => go(() => closeShift(shift.id, amount, note.trim() || undefined), (d) => { setOpen(null); setClosed(d as CashierShift); })}>Đóng ca</button></DialogFooter>
+              <DialogFooter><button className={ui.primary} disabled={pending || amount === ''} onClick={async () => { if (!(await ask({ action: 'pos.shift_close', subject: `Ca thu ngân, tiền mặt đếm được ${money(amount)}`, details: ['Sau khi đóng ca không ghi thêm thanh toán vào ca này được.'] }))) return; go(() => closeShift(shift.id, amount, note.trim() || undefined), (d) => { setOpen(null); setClosed(d as CashierShift); }); }}>Đóng ca</button></DialogFooter>
             </>
           ) : null}
         </DialogContent>
