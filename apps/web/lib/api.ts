@@ -571,3 +571,13 @@ export interface KitchenBoard { stations: Record<string, number>; tickets: Kitch
 
 /** Danh mục cơ sở kèm phí phục vụ, thuế mặc định (GET config/properties) */
 export interface PropertySettings { id: string; name: string; shortName?: string | null; kind: string; status: 'SETUP' | 'ACTIVE' | 'SUSPENDED' | 'CLOSED'; openedOn?: string | null; closedOn?: string | null; address: string | null; timezone: string; businessDate: string; serviceChargeBp: number; defaultVatBp: number }
+
+/** Màn Số dư gộp (GET /reports/balances/summary): số tiền là chuỗi số nguyên VND */
+export interface BalancesSummary {
+  propertyId: string; name: string; businessDate: string;
+  deposits: { count: number; held: string; forfeitable: number };
+  inHouse: { count: number; balance: string; owing: number };
+  departed: { count: number; balance: string; owing: string; refund: string };
+  ar: { invoices: number; open: string; overdue: string; agents: number } | null;
+  ledger: { date: string; opening: string; charges: string; payments: string; closing: string; other: string };
+}

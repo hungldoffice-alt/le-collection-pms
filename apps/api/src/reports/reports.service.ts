@@ -243,7 +243,7 @@ export class ReportsService {
     let ar: { invoices: number; open: bigint; overdue: bigint; agents: number } | null = null;
     if (can(u, FIN, pid)) {
       const inv = await this.prisma.arInvoice.findMany({
-        where: { propertyId: pid, status: { in: [ArInvoiceStatus.OPEN, ArInvoiceStatus.PARTIAL] } },
+        where: { propertyId: pid, status: ArInvoiceStatus.OPEN },
         select: { agentId: true, amount: true, dueDate: true, allocations: { where: { unappliedAt: null }, select: { amount: true } } },
       });
       const open = inv.map((i) => ({ ...i, open: i.amount - sum(i.allocations, (a) => a.amount) })).filter((i) => i.open > 0n);
