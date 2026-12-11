@@ -882,6 +882,7 @@ model FnbMenuItem {
   name       String
   category   String // Khai vị, Món chính, Đồ uống…
   department String    @default("FB_FOOD") // FB_FOOD, FB_BEVERAGE, FB_ALCOHOL
+  station    String? // khu chế biến nhận phiếu: KITCHEN, COLD, PASTRY, BAR; trống = theo bộ phận (đồ uống → BAR)
   price      BigInt
   isActive   Boolean   @default(true) @map("is_active")
   sort       Int       @default(0)
@@ -936,23 +937,29 @@ model FnbCheck {
 
 /// Món đã gọi. Món đã báo bếp (sentAt) không xoá, chỉ huỷ có lý do và người duyệt.
 model FnbCheckItem {
-  id         String    @id @default(uuid()) @db.Uuid
-  checkId    String    @map("check_id") @db.Uuid
-  menuItemId String    @map("menu_item_id") @db.Uuid
+  id         String     @id @default(uuid()) @db.Uuid
+  checkId    String     @map("check_id") @db.Uuid
+  menuItemId String     @map("menu_item_id") @db.Uuid
   name       String // chụp tên, giá lúc gọi
   department String
-  unitPrice  BigInt    @map("unit_price")
+  unitPrice  BigInt     @map("unit_price")
   quantity   Int
   note       String?
-  sentAt     DateTime? @map("sent_at")
-  voidedAt   DateTime? @map("voided_at")
-  voidedBy   String?   @map("voided_by")
-  voidReason String?   @map("void_reason")
-  createdAt  DateTime  @default(now()) @map("created_at")
-  createdBy  String?   @map("created_by")
-  check      FnbCheck  @relation(fields: [checkId], references: [id], onDelete: Cascade)
+  course     Int        @default(0) // lượt phục vụ: 0 gọi ngay, 1 khai vị, 2 món chính, 3 tráng miệng
+  held       Boolean    @default(false) // giữ lại, chưa báo bếp cho tới khi gọi lượt
+  station    String     @default("KITCHEN")
+  ticketId   String?    @map("ticket_id") @db.Uuid
+  sentAt     DateTime?  @map("sent_at")
+  voidedAt   DateTime?  @map("voided_at")
+  voidedBy   String?    @map("voided_by")
+  voidReason String?    @map("void_reason")
+  createdAt  DateTime   @default(now()) @map("created_at")
+  createdBy  String?    @map("created_by")
+  check      FnbCheck   @relation(fields: [checkId], references: [id], onDelete: Cascade)
+  ticket     FnbTicket? @relation(fields: [ticketId], references: [id])
 
   @@index([checkId])
+  @@index([ticketId])
   @@map("fnb_check_items")
 }
 
@@ -2610,4 +2617,23 @@ model UserPosition {
   @@unique([userId, positionId, propertyId])
   @@index([positionId])
   @@map("user_positions")
+}
+
+/// Phiếu bếp: mỗi lần báo bếp tách theo khu chế biến (bếp nóng, bếp lạnh, bánh, bar). Màn hình bếp bấm "Xong" khi ra món.
+model FnbTicket {
+  id         String         @id @default(uuid()) @db.Uuid
+  propertyId String         @map("property_id")
+  outletId   String         @map("outlet_id") @db.Uuid
+  checkId    String         @map("check_id") @db.Uuid
+  station    String
+  course     Int            @default(0)
+  createdAt  DateTime       @default(now()) @map("created_at")
+  createdBy  String?        @map("created_by")
+  doneAt     DateTime?      @map("done_at")
+  doneBy     String?        @map("done_by")
+  items      FnbCheckItem[]
+
+  @@index([propertyId, doneAt])
+  @@index([checkId])
+  @@map("fnb_tickets")
 }
