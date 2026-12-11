@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ChevronDown, DoorOpen, Package, BedDouble, ConciergeBell, Send, BookOpen, Briefcase, CalendarRange, Flower2, HandCoins, Home, LayoutGrid, MoonStar, Palette, PartyPopper, ShieldCheck, Sparkles, UtensilsCrossed, X, ReceiptText, BarChart3, ClipboardList, MessageSquareText, Tag, Gift, Armchair } from 'lucide-react';
+import { ChevronDown, DoorOpen, Package, BedDouble, ConciergeBell, Send, BookOpen, Briefcase, CalendarRange, Flower2, HandCoins, Home, LayoutGrid, MoonStar, Palette, PartyPopper, ShieldCheck, Sparkles, UtensilsCrossed, X, ReceiptText, BarChart3, ClipboardList, MessageSquareText, Tag, Gift, Landmark, FileSpreadsheet, Armchair } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
@@ -27,6 +27,8 @@ export const NAV = [
   { href: '/inventory', label: 'Kho', icon: Package },
   { href: '/assets', label: 'Tài sản', icon: Armchair },
   { href: '/accounting', label: 'Kế toán', icon: BookOpen },
+  { href: '/ar', label: 'Công nợ', icon: Landmark },
+  { href: '/reports', label: 'Báo cáo chung', icon: FileSpreadsheet },
   { href: '/residence', label: 'Lưu trú', icon: BedDouble },
   { href: '/invoices', label: 'Hoá đơn', icon: ReceiptText },
   { href: '/privacy', label: 'Dữ liệu khách', icon: ShieldCheck },
