@@ -4,6 +4,7 @@ import { addDays, fromDbDate, NON_REVENUE_DEPARTMENTS, toDbDate, type IsoDate } 
 import { AuthUser, can } from '../auth/auth.types';
 import type { ReportColumn, TableData } from '../common/xlsx';
 import { PrismaService } from '../prisma/prisma.service';
+import { controlOverrides, controlVoids, rateHistory } from './control-reports';
 
 type Param = 'property' | 'date' | 'range' | 'asOf';
 export interface ReportQuery { propertyId?: string; date?: string; from?: string; to?: string; asOf?: string }
@@ -19,6 +20,8 @@ interface ReportDef {
   needsProperty: boolean;
   /** Báo cáo nhìn về phía trước: kỳ mặc định từ ngày kinh doanh đến 30 ngày sau */
   forward?: boolean;
+  /** Báo cáo kiểm soát: kỳ mặc định là ngày kinh doanh hiện tại (sửa / huỷ trong ngày) */
+  today?: boolean;
   run: (c: Ctx) => Promise<Omit<TableData, 'title'>>;
 }
 
@@ -57,6 +60,9 @@ export class ReportsService {
       { key: 'payments', group: 'Thu ngân', title: 'Thu tiền theo hình thức và người thu', description: 'Tổng thu (và hoàn) theo ngày, hình thức thanh toán, người thu.', roles: CASH, params: ['property', 'range'], needsProperty: true, run: (c) => this.payments(c) },
       { key: 'ar-aging', group: 'Công nợ', title: 'Tuổi nợ phải thu theo đối tác', description: 'Hoá đơn công nợ còn mở theo số ngày quá hạn.', roles: FIN, params: ['property', 'asOf'], needsProperty: false, run: (c) => this.aging(c) },
       { key: 'ar-invoices', group: 'Công nợ', title: 'Hoá đơn công nợ trong kỳ', description: 'Các lần chuyển công nợ sang đối tác, đã thu, còn lại.', roles: [...FIN, Role.SALES], params: ['property', 'range'], needsProperty: false, run: (c) => this.arInvoices(c) },
+      { key: 'rate-history', group: 'Giá phòng', title: 'Lịch sử thay đổi giá', description: 'Ai đổi giá theo ngày, giới hạn bán, bảng giá, giá cơ bản hạng phòng; giá trước và sau, theo thời điểm thao tác.', roles: [Role.MANAGER, Role.SALES, Role.ACCOUNTANT], params: ['property', 'range'], needsProperty: true, run: (c) => rateHistory(this.prisma, c.pid!, c.from, c.to) },
+      { key: 'control-voids', group: 'Kiểm soát', title: 'Sửa, huỷ và hoàn tiền', description: 'Huỷ đặt phòng, mở lại trả phòng, giảm trừ và điều chỉnh folio, huỷ phiếu thu, hoàn tiền, chuyển folio, huỷ món, huỷ hoặc mở lại bill; kèm người làm và lý do. Mặc định là ngày kinh doanh hiện tại.', roles: FIN, params: ['property', 'range'], needsProperty: true, today: true, run: (c) => controlVoids(this.prisma, c.pid!, c.from, c.to) },
+      { key: 'control-overrides', group: 'Kiểm soát', title: 'Ghi đè giá và giảm giá', description: 'Đổi giá phòng của đặt phòng (giá trước, giá sau, % thay đổi, lý do) và giảm giá bill nhà hàng. Mặc định là ngày kinh doanh hiện tại.', roles: [...FIN, Role.SALES], params: ['property', 'range'], needsProperty: true, today: true, run: (c) => controlOverrides(this.prisma, c.pid!, c.from, c.to) },
     ];
   }
 
@@ -76,7 +82,7 @@ export class ReportsService {
     const ok = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? (s as IsoDate) : undefined);
     const c: Ctx = d.forward
       ? { pid, date: today, from: ok(q.from) ?? today, to: ok(q.to) ?? addDays(ok(q.from) ?? today, 30) }
-      : { pid, date: ok(q.date) ?? ok(q.asOf) ?? today, from: ok(q.from) ?? ((today.slice(0, 8) + '01') as IsoDate), to: ok(q.to) ?? today };
+      : { pid, date: ok(q.date) ?? ok(q.asOf) ?? today, from: ok(q.from) ?? (d.today ? today : ((today.slice(0, 8) + '01') as IsoDate)), to: ok(q.to) ?? today };
     if (c.from > c.to) throw new BadRequestException('Từ ngày phải trước đến ngày');
     if (d.params.includes('range') && Date.parse(c.to) - Date.parse(c.from) > 366 * 864e5) throw new BadRequestException('Kỳ báo cáo tối đa 1 năm');
     const out = await d.run(c);

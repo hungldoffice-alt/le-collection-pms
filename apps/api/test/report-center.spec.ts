@@ -7,6 +7,7 @@ describe('Trung tâm báo cáo', () => {
   const P = 'LE_GARDEN';
   const PW = 'MatKhau@123';
   let w: { checkIn: string; checkOut: string };
+  let resv: { id: string; code: string };
   beforeAll(async () => {
     process.env.SMTP_URL = 'json';
     process.env.REPORT_EMAIL_TO = 'gm@example.com, ke.toan@example.com, sai-dia-chi';
@@ -18,7 +19,7 @@ describe('Trung tâm báo cáo', () => {
     const type = rooms[0].roomTypeId;
     const two = rooms.filter((r) => r.roomTypeId === type).slice(0, 2);
     w = window(3);
-    await a.post('/api/reservations').send({ propertyId: P, guest: { fullName: 'Khách báo cáo', nationality: 'FR' }, ...w, adults: 3, channel: 'Booking.com', rooms: two.map((r) => ({ roomId: r.id, ratePerNight: '2000000' })) }).expect(201);
+    resv = (await a.post('/api/reservations').send({ propertyId: P, guest: { fullName: 'Khách báo cáo', nationality: 'FR' }, ...w, adults: 3, channel: 'Booking.com', rooms: two.map((r) => ({ roomId: r.id, ratePerNight: '2000000' })) }).expect(201)).body;
   });
   afterAll(async () => {
     delete process.env.SMTP_URL;
@@ -85,5 +86,34 @@ describe('Trung tâm báo cáo', () => {
     expect(await ctx.prisma.auditLog.count({ where: { action: 'report.email', entityId: '2027-03-10' } })).toBe(1);
     const fo = client(ctx.app, await login(ctx.app, 'rc.fo', PW));
     await fo.post('/api/reports/flash/email').send({}).expect(403);
+  });
+  it('lịch sử đổi giá và báo cáo kiểm soát (ghi đè giá, huỷ) lấy từ nhật ký thao tác', async () => {
+    const a = ctx.http();
+    const day = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+    const q = `propertyId=${P}&from=${day}&to=${day}`;
+    // đổi giá theo ngày trên một bảng giá
+    const rr = await ctx.prisma.reservationRoom.findFirst({ where: { reservationId: resv.id }, include: { room: true } });
+    const plan = await ctx.prisma.ratePlan.findFirst({ where: { propertyId: P } });
+    await a.put(`/api/rate-plans/${plan!.id}/daily-prices`).send({ roomTypeId: rr!.room.roomTypeId, from: w.checkIn, to: w.checkIn, price: '2500000' }).expect(200);
+    const h = (await a.get(`/api/reports/rate-history?${q}`).expect(200)).body;
+    expect(h.rows[0]).toMatchObject({ action: 'Đổi giá theo ngày', plan: plan!.code });
+    expect(h.rows[0].detail).toContain('2.500.000');
+
+    // ghi đè giá phòng của đặt phòng, kèm lý do
+    await a.post(`/api/reservations/${resv.id}/rate`).send({ reservationRoomId: rr!.id, ratePerNight: '1500000', reason: 'Khách quen giảm giá' }).expect(201);
+    const o = (await a.get(`/api/reports/control-overrides?${q}`).expect(200)).body;
+    expect(o.rows[0]).toMatchObject({ action: 'Ghi đè giá phòng', ref: resv.code, who: 'Khách báo cáo', before: '2.000.000', after: '1.500.000', change: -25, reason: 'Khách quen giảm giá' });
+
+    // huỷ đặt phòng: hiện trong Sửa, huỷ và hoàn tiền; mặc định kỳ là ngày kinh doanh
+    await a.post(`/api/reservations/${resv.id}/cancel`).send({ reason: 'Khách đổi kế hoạch' }).expect(201);
+    const v = (await a.get(`/api/reports/control-voids?${q}`).expect(200)).body;
+    expect(v.rows[0]).toMatchObject({ action: 'Huỷ đặt phòng', ref: resv.code, reason: 'Khách đổi kế hoạch' });
+    const d = (await a.get(`/api/reports/control-voids?propertyId=${P}`).expect(200)).body;
+    expect(d.params.from).toBe(d.params.to);
+
+    // lễ tân không xem được báo cáo kiểm soát
+    const fo = client(ctx.app, await login(ctx.app, 'rc.fo', PW));
+    await fo.get(`/api/reports/control-voids?${q}`).expect(403);
+    await fo.get(`/api/reports/rate-history?${q}`).expect(403);
   });
 });

@@ -47,6 +47,7 @@ export default async function RevenuePage({ searchParams }: { searchParams: { pr
           <a className={ui.small} href={link({ from: addDays(from, -days) })}>← Trước</a>
           <a className={ui.small} href={link({ from: bd })}>Hôm nay</a>
           <a className={ui.small} href={link({ from: addDays(from, days) })}>Sau →</a>
+          <a className={ui.small} href={`/reports?key=rate-history&propertyId=${prop.id}`}>Lịch sử đổi giá</a>
         </div>
       </form>
       {cal.roomTypes.length === 0 ? (
