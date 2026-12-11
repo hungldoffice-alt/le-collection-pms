@@ -8,7 +8,7 @@ import { StatusBadge } from '@/components/pms/status';
 import { Alert } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
 import { LinkTabs } from '@/components/ui/link-tabs';
-import { dmy } from '@/lib/format';
+import { dmy, vndShort } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { PrintButton } from '../reports/print-button';
@@ -45,7 +45,7 @@ export default async function ArPage({ searchParams: sp }: { searchParams: SP })
       {tab === 'accounts' && <Accounts accounts={accounts} canEdit={books} canCreate={books || sales} />}
       {tab === 'invoices' && <Invoices accounts={accounts} sp={sp} />}
       {tab === 'receipts' && <Receipts accounts={accounts} sp={sp} props={props.filter((p) => p.kind !== 'SPA')} />}
-      {tab === 'transfer' && <Transfer props={props.filter((p) => p.kind !== 'SPA' && (me.roles.some((r) => r.propertyId === null) || me.roles.some((r) => r.propertyId === p.id)))} sp={sp} agents={accounts.length ? accounts : await api<ArAccount[]>('/ar/accounts').catch(() => [])} />}
+      {tab === 'transfer' && <Transfer props={props.filter((p) => p.kind !== 'SPA' && (me.roles.some((r) => r.propertyId === null) || me.roles.some((r) => r.propertyId === p.id)))} sp={sp} canAddPartner={books || sales} />}
       {tab === 'statement' && <Statement accounts={accounts} sp={sp} />}
     </div>
   );
@@ -184,7 +184,7 @@ async function Receipts({ accounts, sp, props }: { accounts: ArAccount[]; sp: SP
   );
 }
 
-async function Transfer({ props, sp, agents }: { props: Property[]; sp: SP; agents: ArAccount[] }) {
+async function Transfer({ props, sp, canAddPartner }: { props: Property[]; sp: SP; canAddPartner: boolean }) {
   const prop = props.find((p) => p.id === sp.property) ?? props[0];
   if (!prop) return <EmptyState title="Chưa có cơ sở nào bạn được giao" />;
   const all = sp.all === '1';
@@ -196,7 +196,16 @@ async function Transfer({ props, sp, agents }: { props: Property[]; sp: SP; agen
         <p className="text-muted-foreground">Folio còn nợ của khách {all ? 'đang ở' : `đến hạn trả phòng (ngày ${dmy(q.businessDate)})`}. Chọn đối tác nhận nợ rồi chuyển một lần nhiều folio; folio nào lỗi (vượt hạn mức…) sẽ báo riêng.</p>
         <Link className="underline" href={`/ar?tab=transfer&property=${prop.id}${all ? '' : '&all=1'}`}>{all ? 'Chỉ khách đến hạn trả phòng' : 'Xem tất cả khách đang ở'}</Link>
       </div>
-      {q.items.length === 0 ? <EmptyState title="Không có folio nào còn nợ" /> : <TransferTable propertyId={prop.id} items={q.items} agents={agents.filter((a) => a.isActive).map((a) => ({ id: a.id, name: a.name }))} />}
+      {q.agents.length === 0 && (
+        <Alert title="Chưa có đối tác công nợ nào">
+          {canAddPartner ? (
+            <>Thêm công ty, đại lý ở tab <Link className="underline" href="/ar?tab=accounts">Đối tác, công ty</Link> trước, rồi quay lại chuyển công nợ.</>
+          ) : (
+            'Nhờ kế toán hoặc kinh doanh thêm công ty, đại lý nhận nợ, rồi quay lại chuyển công nợ.'
+          )}
+        </Alert>
+      )}
+      {q.items.length === 0 ? <EmptyState title="Không có folio nào còn nợ" /> : <TransferTable propertyId={prop.id} items={q.items} agents={q.agents.map((a) => ({ id: a.id, name: a.available === null ? a.name : `${a.name} (còn hạn mức ${vndShort(BigInt(a.available))})` }))} />}
     </div>
   );
 }

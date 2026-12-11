@@ -257,7 +257,10 @@ export class ArService {
       const r = f.reservation!;
       out.push({ folioId: f.id, label: f.label, balance, reservation: { id: r.id, code: r.code, checkOut: fromDbDate(r.checkOut), agentRef: r.agentRef, guest: r.guest.fullName, rooms: r.rooms.map((x) => x.room.number) }, agent: r.agent });
     }
-    return { businessDate: fromDbDate(prop.businessDate), items: out };
+    // Đối tác nhận nợ cho ô chọn: lễ tân không xem được danh sách công nợ đầy đủ (/ar/accounts) nên trả kèm ở đây, chỉ tên và hạn mức còn lại
+    const accounts = await this.accounts();
+    const agents = accounts.filter((a) => a.isActive).map((a) => ({ id: a.id, name: a.name, code: a.code, available: a.available === null ? null : a.available.toString() }));
+    return { businessDate: fromDbDate(prop.businessDate), items: out, agents };
   }
 
   /** Chuyển số dư từng folio sang công nợ đối tác (mỗi folio một giao dịch; lỗi của folio này không chặn folio khác). */
