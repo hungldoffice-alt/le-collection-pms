@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 import { addWaitlist, availability, createReservation } from '../actions';
 import { lookupGuests } from '../../guests/actions';
 import { GuestFlags } from '../../guests/ui';
-import { quote } from '../../rates/actions';
+import { quote, restrictionCheck, type RestrictionWarning } from '../../rates/actions';
 
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const nightsOf = (a: string, b: string) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 864e5));
@@ -78,6 +78,19 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
     })).then((rows) => !stop && setQuotes(Object.fromEntries(rows)));
     return () => { stop = true; };
   }, [planId, typeKey, stay.checkIn, stay.checkOut, nights, propertyId]);
+  // giới hạn bán (ngừng bán, CTA/CTD, số đêm tối thiểu…): chỉ cảnh báo, lễ tân vẫn được tạo
+  const [limits, setLimits] = useState<RestrictionWarning[]>([]);
+  useEffect(() => {
+    if (!typeKey || nights < 1) return setLimits([]);
+    let stop = false;
+    Promise.all(typeKey.split(',').map(async (t) => {
+      const r = await restrictionCheck(propertyId, { roomTypeId: t, checkIn: stay.checkIn, checkOut: stay.checkOut });
+      const name = picked.find((x) => x.typeId === t)?.typeName ?? '';
+      return (r.data?.warnings ?? []).map((w) => ({ ...w, message: `${name}: ${w.message}` }));
+    })).then((rows) => !stop && setLimits(rows.flat()));
+    return () => { stop = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typeKey, stay.checkIn, stay.checkOut, nights, propertyId]);
   const planQuote = (typeId: string) => { const q = quotes[typeId]; return q && typeof q !== 'string' ? q : null; };
   const quoteErr = planId ? Object.values(quotes).find((q) => typeof q === 'string') as string | undefined : undefined;
   const total = useMemo(
@@ -275,6 +288,13 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
         </div>
         <p className="text-2xs text-muted-foreground">{planId ? 'Giá từng đêm theo mã giá (theo mùa), đã gồm phí phục vụ 5% và VAT. Gói kèm theo được tách khi Night Audit.' : 'Giá mỗi đêm đã gồm phí phục vụ 5% và VAT. Sửa giá trực tiếp ở từng phòng.'}</p>
         {quoteErr && <p role="alert" className="text-xs text-destructive">{quoteErr}</p>}
+        {limits.length > 0 && (
+          <div role="status" className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+            <p className="font-medium">Vi phạm giới hạn bán</p>
+            <ul className="list-disc space-y-0.5 pl-4">{limits.map((w, i) => <li key={i}>{w.message}</li>)}</ul>
+            <p>Vẫn tạo được, hãy chắc chắn đã được quản lý đồng ý.</p>
+          </div>
+        )}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={noPost} onChange={(e) => setNoPost(e.target.checked)} />Không cho ghi nợ nhà hàng, spa vào phòng</label>
         {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
         <button className={cn(ui.primary, 'w-full')} disabled={!ready || pending} onClick={submit}>{walkIn ? 'Tạo và nhận phòng' : 'Tạo đặt phòng'}</button>

@@ -53,19 +53,20 @@ model Property {
 }
 
 model RoomType {
-  id            String           @id @default(uuid()) @db.Uuid
-  propertyId    String           @map("property_id")
+  id            String            @id @default(uuid()) @db.Uuid
+  propertyId    String            @map("property_id")
   code          String
   name          String
-  maxAdults     Int              @default(2) @map("max_adults")
-  baseRate      BigInt           @map("base_rate") // giá đã gồm phí phục vụ và VAT, VND
-  extraBedRate  BigInt           @default(0) @map("extra_bed_rate") // phụ thu giường phụ mỗi đêm, đã gồm phí và VAT
-  property      Property         @relation(fields: [propertyId], references: [id])
+  maxAdults     Int               @default(2) @map("max_adults")
+  baseRate      BigInt            @map("base_rate") // giá đã gồm phí phục vụ và VAT, VND
+  extraBedRate  BigInt            @default(0) @map("extra_bed_rate") // phụ thu giường phụ mỗi đêm, đã gồm phí và VAT
+  property      Property          @relation(fields: [propertyId], references: [id])
   rooms         Room[]
   contractRates ContractRate[]
   allotments    Allotment[]
   eventBlocks   EventRoomBlock[]
   ratePrices    RatePlanPrice[]
+  restrictions  SellRestriction[]
 
   @@unique([propertyId, code])
   @@map("room_types")
@@ -1785,20 +1786,24 @@ enum MealPlan {
 
 /// Mã giá theo cơ sở (BAR, BB, NRF, combo…): giá theo hạng phòng và theo mùa, kèm gói dịch vụ tách doanh thu khi Night Audit
 model RatePlan {
-  id           String            @id @default(uuid()) @db.Uuid
-  propertyId   String            @map("property_id")
-  code         String
-  name         String
-  mealPlan     MealPlan          @default(RO) @map("meal_plan")
-  refundable   Boolean           @default(true)
-  description  String?
-  isActive     Boolean           @default(true) @map("is_active")
-  sort         Int               @default(0)
-  createdAt    DateTime          @default(now()) @map("created_at")
-  property     Property          @relation(fields: [propertyId], references: [id])
-  prices       RatePlanPrice[]
-  packages     RatePlanPackage[]
-  reservations Reservation[]
+  id              String            @id @default(uuid()) @db.Uuid
+  propertyId      String            @map("property_id")
+  code            String
+  name            String
+  mealPlan        MealPlan          @default(RO) @map("meal_plan")
+  refundable      Boolean           @default(true)
+  description     String?
+  isActive        Boolean           @default(true) @map("is_active")
+  sort            Int               @default(0)
+  /// Chính sách huỷ: huỷ trước ngày đến từ N ngày trở lên thì miễn phí; muộn hơn thu số đêm đầu; không đến thu số đêm đầu
+  cancelFreeDays  Int               @default(1) @map("cancel_free_days")
+  cancelFeeNights Int               @default(1) @map("cancel_fee_nights")
+  noShowFeeNights Int               @default(1) @map("no_show_fee_nights")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  property        Property          @relation(fields: [propertyId], references: [id])
+  prices          RatePlanPrice[]
+  packages        RatePlanPackage[]
+  reservations    Reservation[]
 
   @@unique([propertyId, code])
   @@map("rate_plans")
@@ -2642,6 +2647,27 @@ model BreakfastCheck {
   @@index([propertyId, date])
   @@index([reservationId])
   @@map("breakfast_checks")
+}
+
+/// Giới hạn bán theo ngày của một hạng phòng (quản lý doanh thu): số đêm tối thiểu/tối đa tính theo ngày đến,
+/// không nhận khách đến (CTA), không trả phòng (CTD), ngừng bán. Không có dòng = bán bình thường.
+model SellRestriction {
+  id         String   @id @default(uuid()) @db.Uuid
+  propertyId String   @map("property_id")
+  roomTypeId String   @map("room_type_id") @db.Uuid
+  date       DateTime @db.Date
+  minStay    Int?     @map("min_stay")
+  maxStay    Int?     @map("max_stay")
+  cta        Boolean  @default(false)
+  ctd        Boolean  @default(false)
+  closed     Boolean  @default(false)
+  updatedBy  String?  @map("updated_by")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
+  roomType   RoomType @relation(fields: [roomTypeId], references: [id], onDelete: Cascade)
+
+  @@unique([roomTypeId, date])
+  @@index([propertyId, date])
+  @@map("sell_restrictions")
 }
 
 /// Phiếu bếp: mỗi lần báo bếp tách theo khu chế biến (bếp nóng, bếp lạnh, bánh, bar). Màn hình bếp bấm "Xong" khi ra món.

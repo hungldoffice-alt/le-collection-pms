@@ -61,6 +61,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'FO.RES.EDIT', module: 'FO', label: 'Sửa đặt phòng: đổi phòng, đổi ngày, giường phụ, ở ghép, dịch vụ kèm', smile: 'RChangeReservation, GChangeReservation, FD_Share', roles: [FO, MG, HK, SA] },
   { code: 'FO.RES.RATE', module: 'FO', label: 'Đổi giá phòng thủ công', smile: 'RChangeRate, RateOveride', roles: [FO, MG], sensitive: true },
   { code: 'FO.RES.CANCEL', module: 'FO', label: 'Huỷ đặt phòng, đánh không đến (no-show)', smile: 'RCancelReservation, GCancelReservation', roles: [FO, MG], sensitive: true },
+  { code: 'FO.FEE.WAIVE', module: 'FO', label: 'Miễn hoặc giảm phí huỷ, phí không đến so với chính sách', smile: 'RCancelReservation', roles: [MG], sensitive: true },
   { code: 'FO.RES.REINSTATE', module: 'FO', label: 'Khôi phục đặt phòng đã huỷ', smile: 'RCancelReservation', roles: [FO, MG] },
   { code: 'FO.CHECKIN', module: 'FO', label: 'Nhận phòng (cả đoàn)', smile: 'FDCheckIn, FDGroupCheckIn', roles: [FO, MG] },
   { code: 'FO.CHECKOUT', module: 'FO', label: 'Trả phòng (cả đoàn)', smile: 'CHCheckOut, CHGroupCheckOut, CHExpressCheckOut', roles: [FO, MG] },

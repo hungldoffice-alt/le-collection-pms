@@ -408,7 +408,7 @@ export interface CashierShift { id: string; propertyId: string; outletId: string
 export type MealPlan = 'RO' | 'BB' | 'HB' | 'FB';
 export interface RatePlanPrice { id: string; ratePlanId: string; roomTypeId: string; fromDate: string; toDate: string; price: string }
 export interface RatePlanPackage { id: string; ratePlanId: string; department: string; name: string; adultAmount: string; childAmount: string }
-export interface RatePlan { id: string; propertyId: string; code: string; name: string; mealPlan: MealPlan; refundable: boolean; description: string | null; isActive: boolean; sort: number; prices: RatePlanPrice[]; packages: RatePlanPackage[] }
+export interface RatePlan { id: string; propertyId: string; code: string; name: string; mealPlan: MealPlan; refundable: boolean; description: string | null; isActive: boolean; sort: number; cancelFreeDays: number; cancelFeeNights: number; noShowFeeNights: number; prices: RatePlanPrice[]; packages: RatePlanPackage[] }
 export interface RateQuote { ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan; refundable: boolean }; nights: { night: string; rate: string }[]; total: string; average: string; packages: RatePlanPackage[] }
 export interface ExchangeRateRow { currency: string; date: string; rate: string; createdBy: string | null }
 export interface SpecialService { id: string; propertyId: string; code: string; name: string; price: string; department: string; forHousekeeping: boolean; isActive: boolean }
@@ -543,6 +543,18 @@ export interface BreakfastList {
   businessDate: string;
   totals: { rooms: number; entitled: number; served: number; extra: number };
   rows: { reservationId: string; code: string; guest: string; rooms: string[]; status: string; departing: boolean; ratePlan: string | null; included: boolean; entitled: { adults: number; children: number }; served: { adults: number; children: number }; checks: BreakfastCheckRow[] }[];
+}
+
+export interface SellRestrictionCell { minStay: number | null; maxStay: number | null; cta: boolean; ctd: boolean; closed: boolean }
+export interface RateCalendar {
+  propertyId: string;
+  businessDate: string;
+  from: string;
+  days: number;
+  dates: string[];
+  ratePlans: { id: string; code: string; name: string }[];
+  ratePlanId: string | null;
+  roomTypes: { id: string; code: string; name: string; rooms: number; baseRate: string; days: { date: string; available: number; price: string; seasonal: boolean; restriction: SellRestrictionCell | null }[] }[];
 }
 export interface KitchenTicket { id: string; station: string; course: number; createdAt: string; createdBy: string | null; number: string; outlet: string; table: string | null; guestName: string | null; covers: number; items: { id: string; name: string; quantity: number; note: string | null; voided: boolean }[] }
 export interface KitchenBoard { stations: Record<string, number>; tickets: KitchenTicket[] }

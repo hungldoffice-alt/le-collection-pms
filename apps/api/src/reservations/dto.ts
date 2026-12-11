@@ -51,6 +51,8 @@ export class CreateReservationDto {
 
 export class CancelReservationDto {
   @IsString() @MinLength(3) reason: string;
+  /** Phí huỷ thu vào folio (VND). Bỏ trống = không thu; thấp hơn chính sách cần quyền FO.FEE.WAIVE */
+  @IsOptional() @Matches(/^\d{1,12}$/, { message: 'Phí phải là số nguyên VND' }) feeAmount?: string;
 }
 
 export class GuestPatch {
@@ -115,6 +117,10 @@ export class ListReservationsQuery {
 
 export class NoShowDto {
   @IsOptional() @IsString() @MaxLength(200) reason?: string;
+  @IsOptional() @Matches(/^\d{1,12}$/, { message: 'Phí phải là số nguyên VND' }) feeAmount?: string;
+}
+export class FeeQuery {
+  @IsIn(['CANCEL', 'NO_SHOW']) kind: 'CANCEL' | 'NO_SHOW';
 }
 
 /** Đưa vào danh sách chờ: chưa giữ phòng, chỉ ghi hạng phòng và số phòng muốn đặt. */

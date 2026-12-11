@@ -6,6 +6,9 @@ import { lockPropertyShared } from '../common/property-lock';
 import { PrismaService, Tx } from '../prisma/prisma.service';
 import { ChangeDatesDto, ListReservationsQuery, MoveRoomDto, RES_STATUSES, SetRateDto, UpdateReservationDto } from './dto';
 import { InventoryService } from './inventory.service';
+import { FolioService } from '../folio/folio.service';
+import type { AuthUser } from '../auth/auth.types';
+import { chargeFee } from './cancel-fee';
 
 const EDITABLE: ReservationStatus[] = [ReservationStatus.TENTATIVE, ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN];
 const LABEL: Record<ReservationStatus, string> = {
@@ -39,6 +42,7 @@ export class FrontDeskService {
     private readonly prisma: PrismaService,
     private readonly inventory: InventoryService,
     private readonly audit: AuditService,
+    private readonly folio: FolioService,
   ) {}
 
   /** Danh sách đặt phòng có lọc. Chỉ trả họ tên khách, không trả liên hệ hay giấy tờ. */
@@ -325,7 +329,7 @@ export class FrontDeskService {
   }
 
   /** Khách không đến: từ ngày đến trở đi, nhả toàn bộ đêm. */
-  async noShow(id: string, reason: string | undefined, actor?: string) {
+  async noShow(id: string, reason: string | undefined, actor?: string, fee?: { feeAmount?: string; user?: AuthUser }) {
     return this.prisma.serializable(async (tx) => {
       const res = await this.load(tx, id);
       const prop = await lockPropertyShared(tx, res.propertyId);
@@ -333,8 +337,9 @@ export class FrontDeskService {
       if (res.status !== ReservationStatus.CONFIRMED) throw new ConflictException(`Đặt phòng ${LABEL[res.status]}, không đánh dấu không đến được`);
       if (fromDbDate(res.checkIn) > fromDbDate(prop.businessDate)) throw new ConflictException('Chưa tới ngày đến');
       const freed = await this.inventory.release(tx, res.rooms.map((r) => r.id));
+      const charged = await chargeFee(tx, this.folio, { reservationId: id, code: res.code, property: prop, kind: 'NO_SHOW', feeAmount: fee?.feeAmount, user: fee?.user, actor });
       const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.NO_SHOW, cancelReason: reason } });
-      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.no_show', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, reason, freedNights: freed } });
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.no_show', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, reason, freedNights: freed, ...(charged ? { fee: charged.charged.toString(), policyFee: charged.amount.toString(), policy: charged.policy } : {}) } });
       return out;
     });
   }

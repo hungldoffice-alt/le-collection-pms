@@ -72,6 +72,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/ws/sm', label: 'Trang chủ', icon: LayoutDashboard, roles: [SA, MG, VW] },
       { href: '/sales', label: 'Đại lý, hợp đồng', icon: Briefcase, roles: [SA, MG, AC, FO] },
       { href: '/rates', label: 'Giá, gói, dịch vụ', icon: Tag, roles: [SA, MG, FO, AC, HK] },
+      { href: '/revenue', label: 'Lịch giá, giới hạn bán', icon: CalendarRange, roles: [SA, MG, FO, AC] },
       { href: '/mice', label: 'Sự kiện MICE', icon: PartyPopper, roles: [SA, MG, FO, AC, FNB, HK] },
       { href: '/dashboard', label: 'Báo cáo kinh doanh', icon: BarChart3, roles: [MG, SA, AC, FO, VW] },
     ],
@@ -103,7 +104,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/invoices', label: 'Hoá đơn điện tử', icon: ReceiptText, roles: [AC, MG, FO] },
       { href: '/inventory', label: 'Kho, mua hàng', icon: Package, roles: [ST, AC, MG, FNB, HK, SPA, FO, SA] },
       { href: '/assets', label: 'Tài sản', icon: Armchair, roles: [AC, MG] },
-      { href: '/reports', label: 'Báo cáo tài chính', icon: FileSpreadsheet, roles: [AC, MG, VW] },
+      { href: '/reports', label: 'Trung tâm báo cáo', icon: FileSpreadsheet, roles: [AC, MG, VW, SA, FO] },
     ],
   },
   {

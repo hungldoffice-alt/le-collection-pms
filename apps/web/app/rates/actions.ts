@@ -26,3 +26,12 @@ export const createService = async (propertyId: string, body: { code: string; na
 export const updateService = async (id: string, body: Record<string, unknown>) => run(() => send(`/special-services/${id}`, 'PATCH', body));
 export const quote = async (propertyId: string, q: { ratePlanId: string; roomTypeId: string; checkIn: string; checkOut: string }) =>
   run(() => api<RateQuote>(`/properties/${propertyId}/rate-quote?${new URLSearchParams(q).toString()}`), []);
+export type RestrictionWarning = { code: string; date: string; message: string };
+export const restrictionCheck = async (propertyId: string, q: { roomTypeId: string; checkIn: string; checkOut: string }) =>
+  run(() => api<{ warnings: RestrictionWarning[] }>(`/properties/${propertyId}/restriction-check?${new URLSearchParams(q).toString()}`), []);
+export const setRestrictions = async (
+  propertyId: string,
+  body: { roomTypeIds: string[]; from: string; to: string; weekdays?: number[]; minStay?: number | null; maxStay?: number | null; cta?: boolean; ctd?: boolean; closed?: boolean; clear?: boolean },
+) => run(() => send<{ changed: number; days: number }>(`/properties/${propertyId}/restrictions`, 'PUT', body), ['/revenue']);
+export const setDailyPrice = async (ratePlanId: string, body: { roomTypeId: string; from: string; to: string; price: string }) =>
+  run(() => send(`/rate-plans/${ratePlanId}/daily-prices`, 'PUT', body), ['/revenue', '/rates']);
