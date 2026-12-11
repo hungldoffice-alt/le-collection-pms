@@ -12,6 +12,8 @@ import { cn } from '@/lib/utils';
 import { addWaitlist, availability, createReservation } from '../actions';
 import { lookupGuests } from '../../guests/actions';
 import { GuestFlags } from '../../guests/ui';
+import type { ScannedId } from '@lc/shared';
+import { IdScanButton } from '@/components/pms/id-scan';
 import { quote, restrictionCheck, type RestrictionWarning } from '../../rates/actions';
 
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -30,6 +32,18 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   const [matches, setMatches] = useState<GuestRow[] | null>(null);
   const [searching, startSearch] = useTransition();
   const findGuest = () => startSearch(async () => setMatches(await lookupGuests(guest.phone.trim() || guest.fullName.trim())));
+  // Quét CCCD / hộ chiếu: điền họ tên, quốc tịch, giữ số giấy tờ để lưu hồ sơ; tìm luôn khách cũ cùng số giấy tờ
+  const [doc, setDoc] = useState<ScannedId | null>(null);
+  const onScan = (x: ScannedId) => {
+    setDoc(x);
+    setKnown(null);
+    setGuest((g) => ({ ...g, fullName: x.fullName || g.fullName, nationality: x.nationality || g.nationality }));
+    startSearch(async () => {
+      const found = await lookupGuests(x.idNumber);
+      if (found.length === 1) { setKnown(found[0]); setMatches(null); } else setMatches(found.length ? found : await lookupGuests(x.fullName));
+    });
+  };
+  const docBody = doc ? { idType: doc.idType, idNumber: doc.idNumber, ...(doc.dateOfBirth ? { dateOfBirth: doc.dateOfBirth } : {}), ...(doc.gender ? { gender: doc.gender } : {}) } : {};
   const [pax, setPax] = useState({ adults: 2, children: 0 });
   const [note, setNote] = useState('');
   const [special, setSpecial] = useState('');
@@ -111,7 +125,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
       setErr('');
       const g = Object.fromEntries(Object.entries(guest).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
       const r = await createReservation({
-        propertyId, guest: g, ...(known ? { guestId: known.id } : {}), checkIn: stay.checkIn, checkOut: stay.checkOut, channel, segment: segment || undefined,
+        propertyId, guest: { ...g, ...docBody }, ...(known ? { guestId: known.id } : {}), checkIn: stay.checkIn, checkOut: stay.checkOut, channel, segment: segment || undefined,
         adults: pax.adults, children: pax.children, note: note.trim() || undefined, specialRequest: special.trim() || undefined, walkIn: walkIn || undefined,
         rooms: picked.map((x) => (planId ? { roomId: x.roomId } : { roomId: x.roomId, ratePerNight: x.rate })),
         ratePlanId: planId || undefined, mealPlan: meal || undefined, noPost: noPost || undefined,
@@ -232,7 +246,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
             {known ? (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-accent/30 p-3 text-sm sm:col-span-2">
                 <span className="flex flex-wrap items-center gap-2">Khách cũ: <span className="font-medium">{known.fullName}</span><GuestFlags vip={known.vip} blacklisted={known.blacklisted} /><span className="text-xs text-muted-foreground">{known.stays} lần ở</span></span>
-                <button type="button" className={ui.small} onClick={() => setKnown(null)}>Bỏ chọn</button>
+                <button type="button" className={ui.small} onClick={() => { setKnown(null); setDoc(null); }}>Bỏ chọn</button>
               </div>
             ) : (
               <label className="text-xs text-muted-foreground sm:col-span-2">Họ tên khách đặt
@@ -242,6 +256,20 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
                 </span>
               </label>
             )}
+            <div className="flex flex-wrap items-center gap-2 text-sm sm:col-span-2">
+              <IdScanButton label={doc ? 'Quét lại giấy tờ' : 'Quét CCCD, hộ chiếu'} onResult={onScan} />
+              {doc ? (
+                <span className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                  <span className="tabular-nums">{doc.idType === 'CCCD' ? 'CCCD' : doc.idType === 'PASSPORT' ? 'Hộ chiếu' : 'Giấy tờ'} {'•'.repeat(Math.max(0, doc.idNumber.length - 4)) + doc.idNumber.slice(-4)}</span>
+                  {doc.dateOfBirth && <span className="tabular-nums">sinh {doc.dateOfBirth.split('-').reverse().join('/')}</span>}
+                  {known ? <span className="text-success">đã khớp hồ sơ khách cũ</span> : searching ? <span>đang tìm khách cũ…</span> : <span>lưu vào hồ sơ khách mới</span>}
+                  {doc.warnings.length > 0 && <span className="text-warning">{doc.warnings.join('. ')}</span>}
+                  <button type="button" className="min-h-11 rounded-md px-2 underline hover:bg-muted" onClick={() => setDoc(null)}>Bỏ số giấy tờ</button>
+                </span>
+              ) : (
+                <span className="text-xs text-muted-foreground">Quét giấy tờ để điền tên, quốc tịch và tìm khách cũ theo số giấy tờ. Ảnh không gửi đi đâu.</span>
+              )}
+            </div>
             {!known && matches && (
               <div className="sm:col-span-2">
                 {matches.length === 0 ? <p className="text-xs text-muted-foreground">Không thấy hồ sơ cũ, hệ thống sẽ tạo hồ sơ mới.</p> : (
