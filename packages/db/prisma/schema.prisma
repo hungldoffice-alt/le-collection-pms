@@ -40,6 +40,8 @@ model Property {
   purchaseInvoices PurchaseInvoice[]
   functionSpaces   FunctionSpace[]
   events           Event[]
+  bookingSources   BookingSource[]
+  marketSegments   MarketSegment[]
 
   @@map("properties")
 }
@@ -189,6 +191,9 @@ model Reservation {
   agentId         String?           @map("agent_id") @db.Uuid // đặt qua đại lý / công ty
   contractId      String?           @map("contract_id") @db.Uuid
   agentRef        String?           @map("agent_ref") // mã voucher / booking của đại lý
+  segment         String? // phân khúc thị trường (tên trong market_segments của cơ sở)
+  specialRequest  String?           @map("special_request") // yêu cầu đặc biệt của khách (giường phụ, tầng cao…)
+  cancelReason    String?           @map("cancel_reason")
   createdAt       DateTime          @default(now()) @map("created_at")
   createdBy       String?           @map("created_by")
   property        Property          @relation(fields: [propertyId], references: [id])
@@ -214,6 +219,42 @@ model Reservation {
   @@index([status, holdExpiresAt])
   @@index([eventId])
   @@map("reservations")
+}
+
+enum BookingSourceKind {
+  DIRECT
+  WALK_IN
+  OTA
+  AGENT
+  OTHER
+}
+
+/// Danh mục nguồn đặt phòng của từng cơ sở. reservations.channel lưu đúng tên nguồn.
+model BookingSource {
+  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  propertyId     String            @map("property_id")
+  name           String
+  kind           BookingSourceKind @default(OTHER)
+  defaultSegment String?           @map("default_segment")
+  isActive       Boolean           @default(true) @map("is_active")
+  sortOrder      Int               @default(100) @map("sort_order")
+  property       Property          @relation(fields: [propertyId], references: [id])
+
+  @@unique([propertyId, name])
+  @@map("booking_sources")
+}
+
+/// Phân khúc thị trường của từng cơ sở (Retail, Corporate, Tour group…)
+model MarketSegment {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  propertyId String   @map("property_id")
+  name       String
+  isActive   Boolean  @default(true) @map("is_active")
+  sortOrder  Int      @default(100) @map("sort_order")
+  property   Property @relation(fields: [propertyId], references: [id])
+
+  @@unique([propertyId, name])
+  @@map("market_segments")
 }
 
 model ReservationRoom {

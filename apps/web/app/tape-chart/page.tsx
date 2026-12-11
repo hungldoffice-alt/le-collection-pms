@@ -131,7 +131,7 @@ export default async function TapeChart({ searchParams }: { searchParams: { prop
             </thead>
             <tbody>
               {groups.map((g) => (
-                <Group key={g.type.code} name={g.type.name} rooms={g.rooms} dates={dates} bd={bd} free={free} ps={ps} />
+                <Group key={g.type.code} pid={pid} name={g.type.name} rooms={g.rooms} dates={dates} bd={bd} free={free} ps={ps} />
               ))}
             </tbody>
           </table>
@@ -144,13 +144,13 @@ export default async function TapeChart({ searchParams }: { searchParams: { prop
         {(['VIRTUAL_BLOCK', 'OUT_OF_ORDER'] as const).map((k) => (
           <li key={k} className="flex items-center gap-2"><span className={cn('inline-block h-3 w-6 rounded border', EMPTY[k].cls)} />{EMPTY[k].label}</li>
         ))}
-        <li>Di chuột hoặc chạm vào thanh để xem mã, ngày ở, nguồn và giá.</li>
+        <li>Bấm vào thanh để mở đặt phòng; bấm ô trống để đặt phòng đó.</li>
       </ul>
     </div>
   );
 }
 
-function Group({ name, rooms, dates, bd, free, ps }: { name: string; rooms: GridRoom[]; dates: string[]; bd?: string; free: (l: GridRoom[], i: number) => number; ps: ReturnType<typeof propertyStyle> }) {
+function Group({ pid, name, rooms, dates, bd, free, ps }: { pid: string; name: string; rooms: GridRoom[]; dates: string[]; bd?: string; free: (l: GridRoom[], i: number) => number; ps: ReturnType<typeof propertyStyle> }) {
   return (
     <>
       <tr className="bg-muted/50">
@@ -173,6 +173,15 @@ function Group({ name, rooms, dates, bd, free, ps }: { name: string; rooms: Grid
             const today = bd && dates.slice(s.start, s.start + s.span).includes(bd);
             if (s.state !== 'OCCUPIED' || !s.reservation) {
               const st = EMPTY[s.state as Exclude<NightState, 'OCCUPIED'>] ?? EMPTY.FREE;
+              if (s.state === 'FREE' && (!bd || addDays(d, s.span) > bd)) {
+                // ô trống: bấm để tạo đặt phòng cho đúng phòng, từ ngày bấm (không trước ngày kinh doanh)
+                const start = bd && d < bd ? bd : d;
+                return (
+                  <td key={d} colSpan={s.span} className={cn('h-11 border-b border-l p-0 sm:h-10', st.cls, today && 'bg-primary/5')}>
+                    <Link href={`/reservations/new?property=${pid}&room=${r.id}&checkIn=${start}&checkOut=${addDays(start, 1)}`} aria-label={`Đặt phòng ${r.number} từ ${dmy(start)}`} title={`Đặt phòng ${r.number} từ ${dmy(start)}`} className="block h-full w-full hover:bg-primary/10 focus-visible:bg-primary/10" />
+                  </td>
+                );
+              }
               return <td key={d} colSpan={s.span} title={st.label} className={cn('h-11 border-b border-l sm:h-10', st.cls, today && s.state === 'FREE' && 'bg-primary/5')} />;
             }
             const res = s.reservation;
@@ -182,10 +191,10 @@ function Group({ name, rooms, dates, bd, free, ps }: { name: string; rooms: Grid
               res.status === 'CHECKED_IN' ? cn(ps.dot, 'text-white') : res.status === 'CHECKED_OUT' ? 'bg-muted text-muted-foreground' : cn(ps.soft, ps.border, 'border-l-4 text-foreground');
             return (
               <td key={d} colSpan={s.span} className={cn('h-11 border-b border-l p-0.5 sm:h-10', today && 'bg-primary/5')}>
-                <div title={tip} tabIndex={0} aria-label={tip.replace(/\n/g, '. ')} className={cn('flex h-full min-w-0 flex-col justify-center overflow-hidden px-1.5 leading-tight', look, cut.left ? 'rounded-r-md' : 'rounded-md', cut.right && 'rounded-r-none')}>
+                <Link href={`/reservations/${res.id}`} title={tip} aria-label={tip.replace(/\n/g, '. ')} className={cn('flex h-full min-w-0 flex-col justify-center overflow-hidden px-1.5 leading-tight hover:brightness-95', look, cut.left ? 'rounded-r-md' : 'rounded-md', cut.right && 'rounded-r-none')}>
                   <span className="truncate font-medium">{cut.left && '‹ '}{shortName(res.guest)}</span>
                   {s.span > 1 && <span className="hidden truncate text-2xs opacity-80 sm:block">{shortSource(res.source)} · {res.pax} khách</span>}
-                </div>
+                </Link>
               </td>
             );
           })}

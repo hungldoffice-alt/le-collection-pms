@@ -1,0 +1,112 @@
+import Link from 'next/link';
+import { ChevronLeft } from 'lucide-react';
+import type { BookingCatalog, ReservationOverview } from '@/lib/api';
+import { api, ApiError } from '@/lib/server-api';
+import { Money, PageHeader } from '@/components/pms/layout';
+import { PropertyTag } from '@/components/pms/property';
+import { RoomStatusBadge, StatusBadge } from '@/components/pms/status';
+import { Alert } from '@/components/ui/alert';
+import { dm, dmy, weekday } from '@/lib/format';
+import { ReservationActions } from './actions-client';
+import { FolioPanel } from './folio-client';
+
+/** Chi tiết đặt phòng cho lễ tân: lưu trú, khách, phòng và giá, folio; thao tác theo trạng thái. */
+export default async function ReservationDetail({ params, searchParams }: { params: { id: string }; searchParams: { created?: string } }) {
+  let r: ReservationOverview;
+  try {
+    r = await api<ReservationOverview>(`/reservations/${params.id}/overview`);
+  } catch (e) {
+    return <Alert variant="destructive">{e instanceof ApiError && e.status === 404 ? 'Không có đặt phòng này.' : e instanceof ApiError && e.status === 403 ? 'Bạn không có quyền xem đặt phòng này.' : 'Không tải được đặt phòng.'}</Alert>;
+  }
+  const cat = await api<BookingCatalog>(`/properties/${r.property.id}/booking-catalog`).catch(() => null);
+  const Item = ({ k, children }: { k: string; children: React.ReactNode }) => (
+    <div className="flex justify-between gap-3 py-1.5 text-sm"><dt className="text-muted-foreground">{k}</dt><dd className="min-w-0 text-right">{children}</dd></div>
+  );
+  const moved = r.rooms.some((x) => x.nights.some((n) => n.room !== x.number));
+
+  return (
+    <div className="space-y-4 pb-28 sm:pb-0">
+      <Link href={`/reservations?property=${r.property.id}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Đặt phòng</Link>
+      <PageHeader
+        title={r.guest.fullName}
+        meta={<span className="inline-flex flex-wrap items-center gap-2"><PropertyTag id={r.property.id} /> {r.code}{r.agentRef && ` · ${r.agentRef}`} <StatusBadge status={r.status} /></span>}
+        description={`${weekday(r.checkIn)} ${dmy(r.checkIn)} → ${weekday(r.checkOut)} ${dmy(r.checkOut)} · ${r.nights} đêm · ${r.rooms.map((x) => x.number).join(', ')}`}
+      />
+      {searchParams.created && <Alert>Đã tạo đặt phòng {r.code}{r.status === 'CHECKED_IN' ? ' và nhận phòng' : ''}.</Alert>}
+      {r.cancelReason && <Alert variant="destructive">{r.status === 'NO_SHOW' ? 'Không đến' : 'Đã huỷ'}: {r.cancelReason}</Alert>}
+
+      <ReservationActions r={r} segments={cat?.segments.filter((s) => s.isActive).map((s) => s.name) ?? []} sources={cat?.sources.filter((s) => s.isActive).map((s) => s.name) ?? []} />
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <section className="rounded-xl border bg-card p-4">
+          <h2 className="mb-2 font-medium">Lưu trú</h2>
+          <dl className="divide-y">
+            <Item k="Ngày đến">{dmy(r.checkIn)}</Item>
+            <Item k="Ngày đi">{dmy(r.checkOut)}</Item>
+            <Item k="Số khách">{r.adults} người lớn{r.children ? `, ${r.children} trẻ em` : ''}</Item>
+            <Item k="Nguồn">{r.channel}</Item>
+            <Item k="Phân khúc">{r.segment ?? '–'}</Item>
+            {r.agent && <Item k="Đối tác">{r.agent.name}{r.contract && ` · HĐ ${r.contract.code}`}</Item>}
+            {r.event && <Item k="Sự kiện"><Link className="underline" href={`/mice/${r.event.id}`}>{r.event.name}</Link></Item>}
+            <Item k="Tạo lúc">{new Date(r.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}{r.createdBy && ` · ${r.createdBy}`}</Item>
+          </dl>
+        </section>
+        <section className="rounded-xl border bg-card p-4">
+          <h2 className="mb-2 font-medium">Khách</h2>
+          <dl className="divide-y">
+            <Item k="Họ tên">{r.guest.fullName}</Item>
+            <Item k="Điện thoại">{r.guest.phone ? <a className="underline" href={`tel:${r.guest.phone}`}>{r.guest.phone}</a> : '–'}</Item>
+            <Item k="Email"><span className="break-all">{r.guest.email ?? '–'}</span></Item>
+            <Item k="Quốc tịch">{r.guest.nationality ?? '–'}</Item>
+            <Item k="Giấy tờ">{r.guest.hasIdDocument ? 'Đã có' : <Link className="underline" href={`/residence?property=${r.property.id}`}>Chưa khai báo lưu trú</Link>}</Item>
+          </dl>
+          {(r.specialRequest || r.note) && (
+            <div className="mt-3 space-y-2 border-t pt-3 text-sm">
+              {r.specialRequest && <p><span className="text-muted-foreground">Yêu cầu: </span>{r.specialRequest}</p>}
+              {r.note && <p className="whitespace-pre-line"><span className="text-muted-foreground">Ghi chú: </span>{r.note}</p>}
+            </div>
+          )}
+        </section>
+        <section className="rounded-xl border bg-card p-4">
+          <h2 className="mb-2 font-medium">Tiền</h2>
+          <dl className="divide-y">
+            <Item k="Tiền phòng dự kiến"><Money value={r.roomTotal} /></Item>
+            {r.folios.map((f) => <Item key={f.id} k={`Folio ${f.label}${f.status === 'CLOSED' ? ' (đã đóng)' : ''}`}><Money value={f.balance} /></Item>)}
+            {r.balance.startsWith('-') ? (
+              <Item k="Khách trả trước"><Money value={r.balance.slice(1)} className="text-base font-semibold text-success" /></Item>
+            ) : (
+              <Item k="Còn nợ"><Money value={r.balance} className="text-base font-semibold" /></Item>
+            )}
+          </dl>
+          <p className="mt-2 text-2xs text-muted-foreground">Tiền phòng vào folio mỗi đêm khi chạy Night Audit. Giá đã gồm phí phục vụ và VAT.</p>
+        </section>
+      </div>
+
+      <section className="rounded-xl border bg-card">
+        <h2 className="p-4 pb-2 font-medium">Phòng và giá</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-muted text-left text-xs text-muted-foreground">
+              <tr><th className="px-4 py-2 font-medium">Phòng</th><th className="px-4 py-2 font-medium">Hạng</th><th className="px-4 py-2 font-medium">Buồng phòng</th><th className="px-4 py-2 text-right font-medium">Giá/đêm</th><th className="px-4 py-2 font-medium">Đêm đang giữ</th></tr>
+            </thead>
+            <tbody>
+              {r.rooms.map((x) => (
+                <tr key={x.id} className="border-t">
+                  <td className="px-4 py-2 font-semibold tabular-nums">{x.number}</td>
+                  <td className="px-4 py-2">{x.type.name}</td>
+                  <td className="px-4 py-2"><RoomStatusBadge status={x.hkStatus} /></td>
+                  <td className="px-4 py-2 text-right"><Money value={x.ratePerNight} /></td>
+                  <td className="px-4 py-2 text-xs text-muted-foreground">
+                    {x.nights.length === 0 ? 'Đã nhả' : x.nights.map((n) => `${dm(n.date)}${moved ? ` (${n.room})` : ''}`).join(', ')}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {r.folios.map((f) => <FolioPanel key={f.id} folioId={f.id} resId={r.id} label={f.label} open={f.status === 'OPEN'} />)}
+    </div>
+  );
+}

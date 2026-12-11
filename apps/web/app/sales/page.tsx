@@ -1,17 +1,22 @@
 import Link from 'next/link';
-import { vnd, type AllotmentBoard, type CommissionRow, type Me, type Property, type SalesAgent, type SalesContract } from '@/lib/api';
+import { vnd, type AllotmentBoard, type BookingCatalog, type CommissionRow, type Me, type Production, type Property, type SalesAgent, type SalesContract } from '@/lib/api';
+import { RankBars } from '@/components/pms/charts';
+import { Money, Stat } from '@/components/pms/layout';
+import { propertyStyle } from '@/components/pms/property';
+import { vndShort } from '@/lib/format';
 import { api } from '@/lib/server-api';
 import { PropertyChips } from '@/components/pms/property';
 import { cn } from '@/lib/utils';
+import { SourceForm, SourceToggle, SegmentForm } from './catalog-client';
 import { AgentForm, AgentToggle, AllotmentForm, BookingForm, CommissionTable, ContractForm, ContractToggle, HardBlockStatement } from './sales-client';
 
 const dmy = (s: string) => s.slice(0, 10).split('-').reverse().join('/');
 const addDays = (s: string, n: number) => new Date(new Date(s.slice(0, 10) + 'T00:00:00Z').getTime() + n * 86400_000).toISOString().slice(0, 10);
-const TABS = [['board', 'Allotment'], ['contracts', 'Hợp đồng'], ['agents', 'Đối tác'], ['commissions', 'Hoa hồng']] as const;
+const TABS = [['production', 'Sản lượng'], ['board', 'Allotment'], ['contracts', 'Hợp đồng'], ['agents', 'Đối tác'], ['commissions', 'Hoa hồng'], ['sources', 'Nguồn, phân khúc']] as const;
 const KIND: Record<string, string> = { TA: 'Đại lý (TA)', TO: 'Lữ hành (TO)', OTA: 'OTA', CORPORATE: 'Doanh nghiệp' };
 
 /** LC-SALES B2B: đối tác, hợp đồng giá, allotment, đặt phòng theo hợp đồng và hoa hồng. */
-export default async function SalesPage({ searchParams }: { searchParams: { property?: string; tab?: string; from?: string } }) {
+export default async function SalesPage({ searchParams }: { searchParams: { property?: string; tab?: string; from?: string; to?: string; by?: string } }) {
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const allowed = props.filter((p) => p.kind !== 'SPA' && (global || me.roles.some((r) => r.propertyId === p.id && ['MANAGER', 'SALES', 'FRONT_OFFICE', 'ACCOUNTANT'].includes(r.role))));
@@ -21,7 +26,7 @@ export default async function SalesPage({ searchParams }: { searchParams: { prop
   const canSell = has('SALES', 'MANAGER');
   const canBook = has('SALES', 'MANAGER', 'FRONT_OFFICE');
   const canPay = has('ACCOUNTANT', 'MANAGER');
-  const tab = TABS.some(([k]) => k === searchParams.tab) ? searchParams.tab : 'board';
+  const tab = TABS.some(([k]) => k === searchParams.tab) ? searchParams.tab : 'production';
   const href = (t: string, pid = prop.id) => `/sales?property=${pid}&tab=${t}`;
 
   return (
@@ -32,6 +37,8 @@ export default async function SalesPage({ searchParams }: { searchParams: { prop
           <Link key={k} href={href(k)} className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium', tab === k ? 'border-brand' : 'border-transparent text-muted-foreground')}>{label}</Link>
         ))}
       </div>
+      {tab === 'production' && <ProductionTab pid={prop.id} bd={prop.businessDate.slice(0, 10)} sp={searchParams} />}
+      {tab === 'sources' && <Sources pid={prop.id} canSell={canSell} />}
       {tab === 'board' && <Board pid={prop.id} from={searchParams.from ?? prop.businessDate.slice(0, 10)} />}
       {tab === 'contracts' && <Contracts pid={prop.id} canSell={canSell} canBook={canBook} />}
       {tab === 'agents' && <Agents canSell={canSell} />}
@@ -143,4 +150,119 @@ async function Agents({ canSell }: { canSell: boolean }) {
 async function Commissions({ pid, canPay }: { pid: string; canPay: boolean }) {
   const rows = await api<CommissionRow[]>(`/properties/${pid}/commissions`);
   return <CommissionTable propertyId={pid} rows={rows} canPay={canPay} />;
+}
+
+const BY = [['source', 'Nguồn đặt'], ['segment', 'Phân khúc'], ['agent', 'Đối tác'], ['roomType', 'Hạng phòng']] as const;
+const SRC_KIND: Record<string, string> = { DIRECT: 'Trực tiếp', WALK_IN: 'Vãng lai', OTA: 'OTA', AGENT: 'Đại lý', OTHER: 'Khác' };
+
+/** Sản lượng theo đêm lưu trú: đêm phòng, doanh thu, ADR, tỷ trọng và pick-up 7 ngày; mặc định tháng của ngày kinh doanh. */
+async function ProductionTab({ pid, bd, sp }: { pid: string; bd: string; sp: { from?: string; to?: string; by?: string } }) {
+  const monthStart = bd.slice(0, 8) + '01';
+  const nextMonth = new Date(Date.UTC(+bd.slice(0, 4), +bd.slice(5, 7), 1)).toISOString().slice(0, 10);
+  const ok = (d?: string) => d && /^\d{4}-\d{2}-\d{2}$/.test(d);
+  const from = ok(sp.from) ? sp.from! : monthStart;
+  const to = ok(sp.to) && sp.to! > from ? sp.to! : from === monthStart ? nextMonth : addDays(from, 30);
+  const by = BY.some(([k]) => k === sp.by) ? sp.by! : 'source';
+  const p = await api<Production>(`/properties/${pid}/production?from=${from}&to=${to}&by=${by}`).catch((e: Error) => e);
+  const link = (o: Record<string, string>) => `/sales?${new URLSearchParams({ property: pid, tab: 'production', from, to, by, ...o })}`;
+  const prevFrom = new Date(Date.UTC(+from.slice(0, 4), +from.slice(5, 7) - 2, 1)).toISOString().slice(0, 10);
+  const nextFrom = new Date(Date.UTC(+from.slice(0, 4), +from.slice(5, 7), 1)).toISOString().slice(0, 10);
+  const monthEnd = (d: string) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7), 1)).toISOString().slice(0, 10);
+  if (p instanceof Error) return <p className="text-sm text-destructive">{p.message}</p>;
+  const ps = propertyStyle(pid);
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <form action="/sales" className="flex flex-wrap items-center gap-2 text-sm">
+          <input type="hidden" name="property" value={pid} />
+          <input type="hidden" name="tab" value="production" />
+          <input type="hidden" name="by" value={by} />
+          <label className="sr-only" htmlFor="pr-from">Từ ngày</label>
+          <input id="pr-from" type="date" name="from" defaultValue={from} className="h-9 rounded-md border border-input bg-card px-2" />
+          <span className="text-muted-foreground">đến trước</span>
+          <label className="sr-only" htmlFor="pr-to">Đến ngày</label>
+          <input id="pr-to" type="date" name="to" defaultValue={to} className="h-9 rounded-md border border-input bg-card px-2" />
+          <button className="h-9 rounded-md border px-3">Xem</button>
+        </form>
+        <div className="flex gap-2 text-sm">
+          <Link className="rounded-md border px-3 py-1.5" href={link({ from: prevFrom, to: monthEnd(prevFrom) })}>← Tháng trước</Link>
+          <Link className="rounded-md border px-3 py-1.5" href={link({ from: nextFrom, to: monthEnd(nextFrom) })}>Tháng sau →</Link>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Đêm phòng" value={p.total.roomNights.toLocaleString('vi-VN')} sub={`${p.days} ngày`} />
+        <Stat label="Doanh thu phòng" value={vndShort(p.total.revenue)} sub="giá gộp" />
+        <Stat label="ADR" value={vndShort(p.total.adr)} sub="giá trung bình mỗi đêm" />
+        <Stat label="Đặt phòng" value={p.total.bookings} sub={`pick-up từ ${dmy(p.pickupSince)}`} />
+      </div>
+      <nav aria-label="Nhóm theo" className="flex flex-wrap gap-2 text-sm">
+        {BY.map(([k, l]) => <Link key={k} href={link({ by: k })} aria-current={by === k ? 'page' : undefined} className={cn('inline-flex h-9 items-center rounded-full border px-3', by === k ? 'border-foreground font-medium' : 'bg-card hover:bg-muted')}>{l}</Link>)}
+      </nav>
+      {p.rows.length === 0 ? (
+        <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Chưa có đêm phòng nào trong khoảng này.</p>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[1fr_1.4fr]">
+          <div className="rounded-xl border bg-card p-4">
+            <h3 className="mb-3 text-sm font-medium">Doanh thu phòng theo {BY.find(([k]) => k === by)![1].toLowerCase()}</h3>
+            <RankBars fill={ps.dot} rows={p.rows.slice(0, 10).map((r) => ({ key: r.key, label: r.key, value: Number(r.revenue), display: vndShort(r.revenue), sub: `${r.share}%` }))} />
+          </div>
+          <div className="overflow-x-auto rounded-xl border bg-card">
+            <table className="w-full text-sm">
+              <thead className="bg-muted text-left text-xs text-muted-foreground">
+                <tr><th className="px-3 py-2 font-medium">{BY.find(([k]) => k === by)![1]}</th><th className="px-3 py-2 text-right font-medium">Đặt</th><th className="px-3 py-2 text-right font-medium">Đêm</th><th className="px-3 py-2 text-right font-medium">Doanh thu</th><th className="px-3 py-2 text-right font-medium">ADR</th><th className="px-3 py-2 text-right font-medium">Tỷ trọng</th><th className="px-3 py-2 text-right font-medium" title="Đêm phòng của đặt phòng tạo trong 7 ngày gần nhất">Pick-up</th></tr>
+              </thead>
+              <tbody>
+                {p.rows.map((r) => (
+                  <tr key={r.key} className="border-t">
+                    <td className="max-w-48 truncate px-3 py-2">{r.key}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{r.bookings}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{r.roomNights}</td>
+                    <td className="px-3 py-2 text-right"><Money value={r.revenue} /></td>
+                    <td className="px-3 py-2 text-right"><Money value={r.adr} /></td>
+                    <td className="px-3 py-2 text-right tabular-nums">{r.share.toLocaleString('vi-VN')}%</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{r.pickupNights || '–'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">Tính theo đêm lưu trú trong khoảng, giá mỗi đêm đã gồm phí phục vụ 5% và VAT. Đặt phòng huỷ hoặc không đến đã nhả đêm nên không tính.</p>
+    </div>
+  );
+}
+
+async function Sources({ pid, canSell }: { pid: string; canSell: boolean }) {
+  const cat = await api<BookingCatalog>(`/properties/${pid}/booking-catalog`);
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="space-y-4">
+        <div className="overflow-x-auto rounded-xl border bg-card">
+          <table className="w-full text-sm">
+            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Nguồn đặt</th><th className="px-3 py-2 font-medium">Loại</th><th className="px-3 py-2 font-medium">Phân khúc mặc định</th><th className="px-3 py-2" /></tr></thead>
+            <tbody>
+              {cat.sources.map((s) => (
+                <tr key={s.id} className={cn('border-t', !s.isActive && 'opacity-50')}>
+                  <td className="px-3 py-2">{s.name}</td>
+                  <td className="px-3 py-2">{SRC_KIND[s.kind]}</td>
+                  <td className="px-3 py-2">{s.defaultSegment ?? '–'}</td>
+                  <td className="px-3 py-2 text-right">{canSell && <SourceToggle propertyId={pid} name={s.name} active={s.isActive} />}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex flex-wrap gap-2 text-sm">
+          {cat.segments.map((s) => <span key={s.id} className={cn('rounded-full border px-3 py-1', !s.isActive && 'opacity-50')}>{s.name}</span>)}
+        </div>
+      </div>
+      {canSell && (
+        <div className="space-y-4">
+          <SourceForm propertyId={pid} segments={cat.segments.filter((s) => s.isActive).map((s) => s.name)} />
+          <SegmentForm propertyId={pid} />
+        </div>
+      )}
+    </div>
+  );
 }

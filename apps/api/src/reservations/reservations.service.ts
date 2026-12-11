@@ -35,6 +35,9 @@ export class ReservationsService {
     if (!prop) throw new NotFoundException('Không có cơ sở ' + dto.propertyId);
     if (prop.kind === 'SPA') throw new BadRequestException('Cơ sở spa không bán phòng lưu trú');
     if (dto.checkIn < fromDbDate(prop.businessDate)) throw new BadRequestException('Ngày đến trước ngày kinh doanh hiện tại của cơ sở');
+    if (dto.walkIn && dto.checkIn !== fromDbDate(prop.businessDate)) throw new BadRequestException(`Khách vãng lai phải đến đúng ngày kinh doanh ${fromDbDate(prop.businessDate)}`);
+    const channel = dto.channel ?? 'DIRECT';
+    const segment = dto.segment ?? (await tx.bookingSource.findUnique({ where: { propertyId_name: { propertyId: prop.id, name: channel } }, select: { defaultSegment: true } }))?.defaultSegment ?? undefined;
 
     {
       await this.inventory.lockRooms(tx, dto.rooms.map((r) => r.roomId));
@@ -45,14 +48,16 @@ export class ReservationsService {
           code,
           propertyId: prop.id,
           guestId: guest.id,
-          status: opts.status ?? ReservationStatus.CONFIRMED,
+          status: opts.status ?? (dto.walkIn ? ReservationStatus.CHECKED_IN : ReservationStatus.CONFIRMED),
           holdExpiresAt: opts.holdExpiresAt,
           agentId: opts.sales?.agentId ?? opts.event?.agentId ?? undefined,
           eventId: opts.event?.eventId,
           billingRoute: opts.event?.billingRoute,
           contractId: opts.sales?.contractId,
           agentRef: opts.sales?.agentRef,
-          channel: dto.channel ?? 'DIRECT',
+          channel,
+          segment,
+          specialRequest: dto.specialRequest,
           checkIn: toDbDate(dto.checkIn),
           checkOut: toDbDate(dto.checkOut),
           adults: dto.adults ?? 2,
@@ -68,7 +73,7 @@ export class ReservationsService {
         await this.inventory.hold(tx, { propertyId: prop.id, roomId: room.id, reservationRoomId: rr.id, checkIn: dto.checkIn, checkOut: dto.checkOut });
       }
       await tx.folio.create({ data: { propertyId: prop.id, reservationId: res.id, label: 'Khách' } });
-      await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.create', entity: 'reservation', entityId: res.id, after: { code, checkIn: dto.checkIn, checkOut: dto.checkOut, rooms: dto.rooms } });
+      await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.create', entity: 'reservation', entityId: res.id, after: { code, checkIn: dto.checkIn, checkOut: dto.checkOut, rooms: dto.rooms, walkIn: dto.walkIn ?? false } });
       return tx.reservation.findUniqueOrThrow({ where: { id: res.id }, include: { guest: true, rooms: { include: { room: { select: { number: true, kind: true } } } }, folios: true } });
     }
   }
@@ -81,7 +86,7 @@ export class ReservationsService {
       if (res.status === ReservationStatus.CANCELLED) return res;
       if (res.status === ReservationStatus.CHECKED_IN || res.status === ReservationStatus.CHECKED_OUT) throw new ConflictException('Khách đã nhận phòng, không huỷ được; dùng trả phòng sớm');
       const freed = await this.inventory.release(tx, res.rooms.map((r) => r.id));
-      const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CANCELLED } });
+      const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CANCELLED, cancelReason: reason } });
       await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.cancel', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, reason, freedNights: freed }, sensitive: true });
       return out;
     });

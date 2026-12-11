@@ -1,0 +1,346 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { HousekeepingStatus, Prisma, ReservationStatus, RoomKind } from '@lc/db';
+import { IsoDate, addDays, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
+import { AuditService } from '../common/audit.service';
+import { lockPropertyShared } from '../common/property-lock';
+import { PrismaService, Tx } from '../prisma/prisma.service';
+import { ChangeDatesDto, ListReservationsQuery, MoveRoomDto, RES_STATUSES, SetRateDto, UpdateReservationDto } from './dto';
+import { InventoryService } from './inventory.service';
+
+const EDITABLE: ReservationStatus[] = [ReservationStatus.TENTATIVE, ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN];
+const LABEL: Record<ReservationStatus, string> = {
+  TENTATIVE: 'đang giữ chỗ',
+  CONFIRMED: 'đã xác nhận',
+  CHECKED_IN: 'đang ở',
+  CHECKED_OUT: 'đã trả phòng',
+  CANCELLED: 'đã huỷ',
+  NO_SHOW: 'không đến',
+};
+
+/** Tách danh sách đêm (đã sắp xếp) thành các đoạn liên tiếp [từ, đến) để giữ phòng từng đoạn. */
+function segments(nights: IsoDate[]): [IsoDate, IsoDate][] {
+  const out: [IsoDate, IsoDate][] = [];
+  for (const n of nights) {
+    const last = out[out.length - 1];
+    if (last && last[1] === n) last[1] = addDays(n, 1);
+    else out.push([n, addDays(n, 1)]);
+  }
+  return out;
+}
+
+/**
+ * Nghiệp vụ lễ tân trên đặt phòng có sẵn: tìm kiếm, sửa, đổi phòng, đổi ngày, không đến, phòng trống.
+ * Mọi thay đổi tồn phòng chạy trong transaction SERIALIZABLE và khoá dòng phòng trước (như tạo đặt phòng).
+ */
+@Injectable()
+export class FrontDeskService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly inventory: InventoryService,
+    private readonly audit: AuditService,
+  ) {}
+
+  /** Danh sách đặt phòng có lọc. Chỉ trả họ tên khách, không trả liên hệ hay giấy tờ. */
+  async list(propertyId: string, q: ListReservationsQuery) {
+    const where: Prisma.ReservationWhereInput = { propertyId };
+    const and: Prisma.ReservationWhereInput[] = [];
+    if (q.status) {
+      const st = q.status.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+      for (const s of st) if (!(RES_STATUSES as readonly string[]).includes(s)) throw new BadRequestException('Trạng thái không hợp lệ: ' + s);
+      where.status = { in: st as ReservationStatus[] };
+    }
+    if (q.from || q.to) {
+      const from = q.from ? toDbDate(q.from) : undefined;
+      const to = q.to ? toDbDate(q.to) : undefined; // gồm cả ngày "to"
+      switch (q.dateField ?? 'stay') {
+        case 'arrival':
+          where.checkIn = { gte: from, lte: to };
+          break;
+        case 'departure':
+          where.checkOut = { gte: from, lte: to };
+          break;
+        case 'created':
+          where.createdAt = { gte: from, lt: to ? toDbDate(addDays(q.to!, 1)) : undefined };
+          break;
+        default: // lưu trú: có ít nhất một đêm trong khoảng
+          if (to) and.push({ checkIn: { lte: to } });
+          if (from) and.push({ checkOut: { gt: from } });
+      }
+    }
+    if (q.channel) where.channel = q.channel;
+    if (q.segment) where.segment = q.segment;
+    if (q.agentId) where.agentId = q.agentId;
+    const text = q.q?.trim();
+    if (text) {
+      and.push({
+        OR: [
+          { code: { contains: text, mode: 'insensitive' } },
+          { agentRef: { contains: text, mode: 'insensitive' } },
+          { guest: { fullName: { contains: text, mode: 'insensitive' } } },
+          { rooms: { some: { room: { number: text } } } },
+        ],
+      });
+    }
+    if (and.length) where.AND = and;
+    const size = q.size ?? 50;
+    const page = q.page ?? 0;
+    const [total, rows] = await Promise.all([
+      this.prisma.reservation.count({ where }),
+      this.prisma.reservation.findMany({
+        where,
+        orderBy: q.dateField === 'departure' ? [{ checkOut: 'asc' }, { code: 'asc' }] : q.dateField === 'created' ? [{ createdAt: 'desc' }] : [{ checkIn: 'asc' }, { code: 'asc' }],
+        skip: page * size,
+        take: size,
+        select: {
+          id: true, code: true, status: true, channel: true, segment: true, checkIn: true, checkOut: true, adults: true, children: true, agentRef: true, createdAt: true, createdBy: true,
+          guest: { select: { fullName: true, nationality: true } },
+          agent: { select: { id: true, name: true } },
+          rooms: { select: { ratePerNight: true, room: { select: { number: true, roomType: { select: { code: true, name: true } } } } } },
+          folios: { select: { id: true } },
+        },
+      }),
+    ]);
+    const balances = await this.balances(rows.flatMap((r) => r.folios.map((f) => f.id)));
+    return {
+      total, page, size,
+      rows: rows.map((r) => {
+        const nights = nightsBetween(fromDbDate(r.checkIn), fromDbDate(r.checkOut)).length;
+        const roomTotal = r.rooms.reduce((a, x) => a + x.ratePerNight * BigInt(nights), 0n);
+        const balance = r.folios.reduce((a, f) => a + (balances.get(f.id) ?? 0n), 0n);
+        return {
+          id: r.id, code: r.code, status: r.status, channel: r.channel, segment: r.segment, agent: r.agent?.name ?? null, agentId: r.agent?.id ?? null, agentRef: r.agentRef,
+          guest: r.guest.fullName, nationality: r.guest.nationality,
+          checkIn: fromDbDate(r.checkIn), checkOut: fromDbDate(r.checkOut), nights, adults: r.adults, children: r.children,
+          rooms: r.rooms.map((x) => ({ number: x.room.number, type: x.room.roomType.code })),
+          adr: r.rooms.length ? (roomTotal / BigInt(nights * r.rooms.length || 1)).toString() : '0',
+          roomTotal: roomTotal.toString(), balance: balance.toString(),
+          createdAt: r.createdAt.toISOString(), createdBy: r.createdBy,
+        };
+      }),
+    };
+  }
+
+  private async balances(folioIds: string[]) {
+    const m = new Map<string, bigint>();
+    if (!folioIds.length) return m;
+    const [lines, pays] = await Promise.all([
+      this.prisma.folioLine.groupBy({ by: ['folioId'], where: { folioId: { in: folioIds } }, _sum: { gross: true } }),
+      this.prisma.payment.groupBy({ by: ['folioId'], where: { folioId: { in: folioIds } }, _sum: { amount: true } }),
+    ]);
+    for (const l of lines) m.set(l.folioId, (m.get(l.folioId) ?? 0n) + (l._sum.gross ?? 0n));
+    for (const p of pays) m.set(p.folioId, (m.get(p.folioId) ?? 0n) - (p._sum.amount ?? 0n));
+    return m;
+  }
+
+  /** Chi tiết cho màn hình lễ tân: khách (liên hệ, không giấy tờ), phòng, đêm, folio và số dư, các thao tác được phép. */
+  async overview(id: string) {
+    const r = await this.prisma.reservation.findUnique({
+      where: { id },
+      include: {
+        guest: { select: { id: true, fullName: true, phone: true, email: true, nationality: true, idType: true } },
+        agent: { select: { id: true, code: true, name: true } },
+        contract: { select: { id: true, code: true } },
+        event: { select: { id: true, code: true, name: true } },
+        property: { select: { id: true, name: true, businessDate: true } },
+        rooms: { include: { room: { select: { id: true, number: true, hkStatus: true, roomType: { select: { code: true, name: true } } } }, nights: { select: { night: true, roomId: true, kind: true }, orderBy: { night: 'asc' } } } },
+        folios: { select: { id: true, label: true, status: true } },
+      },
+    });
+    if (!r) throw new NotFoundException('Không có đặt phòng');
+    const bal = await this.balances(r.folios.map((f) => f.id));
+    const bd = fromDbDate(r.property.businessDate);
+    const checkIn = fromDbDate(r.checkIn);
+    const checkOut = fromDbDate(r.checkOut);
+    const nights = nightsBetween(checkIn, checkOut).length;
+    const roomNumber = new Map<string, string>();
+    const otherIds = [...new Set(r.rooms.flatMap((x) => x.nights.map((n) => n.roomId)))].filter((rid) => !r.rooms.some((x) => x.roomId === rid));
+    if (otherIds.length) for (const o of await this.prisma.room.findMany({ where: { id: { in: otherIds } }, select: { id: true, number: true } })) roomNumber.set(o.id, o.number);
+    for (const x of r.rooms) roomNumber.set(x.room.id, x.room.number);
+    const folioTotal = r.folios.reduce((a, f) => a + (bal.get(f.id) ?? 0n), 0n);
+    const s = r.status;
+    return {
+      id: r.id, code: r.code, status: r.status, channel: r.channel, segment: r.segment, note: r.note, specialRequest: r.specialRequest, cancelReason: r.cancelReason,
+      agentRef: r.agentRef, agent: r.agent, contract: r.contract, event: r.event,
+      property: { id: r.property.id, name: r.property.name, businessDate: bd },
+      checkIn, checkOut, nights, adults: r.adults, children: r.children,
+      createdAt: r.createdAt.toISOString(), createdBy: r.createdBy,
+      guest: { id: r.guest.id, fullName: r.guest.fullName, phone: r.guest.phone, email: r.guest.email, nationality: r.guest.nationality, hasIdDocument: !!r.guest.idType },
+      rooms: r.rooms.map((x) => ({
+        id: x.id, roomId: x.room.id, number: x.room.number, hkStatus: x.room.hkStatus, type: x.room.roomType,
+        ratePerNight: x.ratePerNight.toString(),
+        // các đêm đang giữ, kể cả đêm ở phòng cũ trước khi đổi phòng
+        nights: x.nights.filter((n) => n.kind !== 'VIRTUAL_BLOCK').map((n) => ({ date: fromDbDate(n.night), room: roomNumber.get(n.roomId) ?? '?' })),
+      })),
+      roomTotal: r.rooms.reduce((a, x) => a + x.ratePerNight * BigInt(nights), 0n).toString(),
+      folios: r.folios.map((f) => ({ id: f.id, label: f.label, status: f.status, balance: (bal.get(f.id) ?? 0n).toString() })),
+      balance: folioTotal.toString(),
+      actions: {
+        checkIn: s === ReservationStatus.CONFIRMED && checkIn === bd,
+        checkOut: s === ReservationStatus.CHECKED_IN,
+        edit: EDITABLE.includes(s),
+        moveRoom: EDITABLE.includes(s),
+        changeDates: EDITABLE.includes(s),
+        cancel: s === ReservationStatus.CONFIRMED || s === ReservationStatus.TENTATIVE,
+        noShow: s === ReservationStatus.CONFIRMED && checkIn <= bd,
+      },
+    };
+  }
+
+  private async load(tx: Tx, id: string) {
+    const res = await tx.reservation.findUnique({ where: { id }, include: { rooms: true, guest: true } });
+    if (!res) throw new NotFoundException('Không có đặt phòng');
+    return res;
+  }
+
+  private editable(status: ReservationStatus) {
+    if (!EDITABLE.includes(status)) throw new ConflictException(`Đặt phòng ${LABEL[status]}, không sửa được`);
+  }
+
+  async update(id: string, dto: UpdateReservationDto, actor?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const res = await this.load(tx, id);
+      this.editable(res.status);
+      if (dto.guest && Object.keys(dto.guest).length) {
+        if (res.guest.anonymizedAt) throw new ConflictException('Hồ sơ khách đã ẩn danh');
+        await tx.guest.update({ where: { id: res.guestId }, data: dto.guest });
+      }
+      const data: Prisma.ReservationUpdateInput = {};
+      for (const k of ['adults', 'children', 'note', 'specialRequest', 'channel', 'segment', 'agentRef'] as const) if (dto[k] !== undefined) (data as Record<string, unknown>)[k] = dto[k];
+      if (dto.channel && dto.segment === undefined && !res.segment) {
+        const src = await tx.bookingSource.findUnique({ where: { propertyId_name: { propertyId: res.propertyId, name: dto.channel } } });
+        if (src?.defaultSegment) data.segment = src.defaultSegment;
+      }
+      const out = Object.keys(data).length ? await tx.reservation.update({ where: { id }, data }) : res;
+      const before: Record<string, unknown> = {};
+      for (const k of Object.keys(data)) before[k] = (res as Record<string, unknown>)[k];
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.update', entity: 'reservation', entityId: id, before: { ...before, guest: dto.guest ? '(đã sửa)' : undefined }, after: { ...data, guest: dto.guest ? Object.keys(dto.guest) : undefined }, sensitive: !!dto.guest });
+      return out;
+    });
+  }
+
+  /**
+   * Đổi phòng. Chưa nhận phòng: chuyển toàn bộ đêm. Đang ở: chỉ chuyển các đêm từ ngày kinh doanh trở đi,
+   * các đêm đã qua giữ nguyên phòng cũ; phòng cũ chuyển sang bẩn để buồng phòng dọn.
+   */
+  async moveRoom(id: string, dto: MoveRoomDto, actor?: string) {
+    return this.prisma.serializable(async (tx) => {
+      const res = await this.load(tx, id);
+      const rr = res.rooms.find((x) => x.id === dto.reservationRoomId);
+      if (!rr) throw new NotFoundException('Dòng phòng không thuộc đặt phòng này');
+      if (rr.roomId === dto.roomId) throw new BadRequestException('Phòng mới trùng phòng hiện tại');
+      const prop = await lockPropertyShared(tx, res.propertyId);
+      await this.inventory.lockRooms(tx, [rr.roomId, dto.roomId]);
+      this.editable(res.status);
+      const target = await tx.room.findFirst({ where: { id: dto.roomId, propertyId: res.propertyId, isActive: true }, select: { id: true, number: true, kind: true } });
+      if (!target) throw new NotFoundException('Phòng mới không có hoặc đang ngừng bán');
+      if (res.rooms.some((x) => x.roomId === dto.roomId)) throw new ConflictException('Đặt phòng này đã có phòng ' + target.number);
+      const bd = fromDbDate(prop.businessDate);
+      const checkIn = fromDbDate(res.checkIn);
+      const checkOut = fromDbDate(res.checkOut);
+      const from = res.status === ReservationStatus.CHECKED_IN && bd > checkIn ? bd : checkIn;
+      if (from >= checkOut) throw new ConflictException('Không còn đêm nào để đổi phòng');
+      const freed = await tx.roomNight.deleteMany({ where: { reservationRoomId: rr.id, night: { gte: toDbDate(from) } } });
+      const old = await tx.room.findUniqueOrThrow({ where: { id: rr.roomId }, select: { number: true } });
+      await tx.reservationRoom.update({ where: { id: rr.id }, data: { roomId: target.id, ratePerNight: dto.ratePerNight !== undefined ? BigInt(dto.ratePerNight) : undefined } });
+      await this.inventory.hold(tx, { propertyId: res.propertyId, roomId: target.id, reservationRoomId: rr.id, checkIn: from, checkOut });
+      if (res.status === ReservationStatus.CHECKED_IN) await tx.room.update({ where: { id: rr.roomId }, data: { hkStatus: HousekeepingStatus.DIRTY } });
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.move_room', entity: 'reservation', entityId: id, before: { room: old.number, ratePerNight: rr.ratePerNight.toString() }, after: { room: target.number, from, ratePerNight: dto.ratePerNight ?? rr.ratePerNight.toString(), reason: dto.reason, movedNights: freed.count } });
+      return { id, reservationRoomId: rr.id, from: old.number, to: target.number, fromDate: from };
+    });
+  }
+
+  /**
+   * Đổi ngày đến/đi hoặc gia hạn. Giữ các phòng hiện tại; phòng nào không trống thêm đêm thì báo lỗi và không đổi gì.
+   * Đang ở: không đổi được ngày đến, ngày đi mới không trước ngày kinh doanh.
+   */
+  async changeDates(id: string, dto: ChangeDatesDto, actor?: string) {
+    const nights = nightsBetween(dto.checkIn, dto.checkOut); // kiểm tra ngày
+    if (nights.length > 90) throw new BadRequestException('Tối đa 90 đêm');
+    return this.prisma.serializable(async (tx) => {
+      const res = await this.load(tx, id);
+      const prop = await lockPropertyShared(tx, res.propertyId);
+      await this.inventory.lockRooms(tx, res.rooms.map((r) => r.roomId));
+      this.editable(res.status);
+      const bd = fromDbDate(prop.businessDate);
+      const oldIn = fromDbDate(res.checkIn);
+      const oldOut = fromDbDate(res.checkOut);
+      const inHouse = res.status === ReservationStatus.CHECKED_IN;
+      if (inHouse && dto.checkIn !== oldIn) throw new ConflictException('Khách đang ở: không đổi được ngày đến');
+      if (inHouse && dto.checkOut < bd) throw new BadRequestException(`Ngày đi không được trước ngày kinh doanh ${bd}`);
+      if (!inHouse && dto.checkIn < bd) throw new BadRequestException(`Ngày đến không được trước ngày kinh doanh ${bd}`);
+      if (dto.checkIn === oldIn && dto.checkOut === oldOut) return { id, checkIn: oldIn, checkOut: oldOut, added: 0, released: 0 };
+
+      const rrIds = res.rooms.map((r) => r.id);
+      const released = await tx.roomNight.deleteMany({
+        where: { reservationRoomId: { in: rrIds }, OR: [{ night: { lt: toDbDate(dto.checkIn) } }, { night: { gte: toDbDate(dto.checkOut) } }], ...(inHouse ? { night: { gte: toDbDate(bd) } } : {}) },
+      });
+      const floor = inHouse ? bd : dto.checkIn;
+      let added = 0;
+      for (const rr of res.rooms) {
+        const have = new Set((await tx.roomNight.findMany({ where: { reservationRoomId: rr.id, roomId: rr.roomId }, select: { night: true } })).map((n) => fromDbDate(n.night)));
+        const missing = nights.filter((n) => n >= floor && !have.has(n));
+        for (const [a, b] of segments(missing)) {
+          const h = await this.inventory.hold(tx, { propertyId: res.propertyId, roomId: rr.roomId, reservationRoomId: rr.id, checkIn: a, checkOut: b });
+          added += h.nights;
+        }
+      }
+      await tx.reservation.update({ where: { id }, data: { checkIn: toDbDate(dto.checkIn), checkOut: toDbDate(dto.checkOut) } });
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.change_dates', entity: 'reservation', entityId: id, before: { checkIn: oldIn, checkOut: oldOut }, after: { checkIn: dto.checkIn, checkOut: dto.checkOut, addedNights: added, releasedNights: released.count } });
+      return { id, checkIn: dto.checkIn, checkOut: dto.checkOut, added, released: released.count };
+    });
+  }
+
+  /** Đổi giá mỗi đêm của một phòng (áp dụng cho các đêm Night Audit chưa ghi). */
+  async setRate(id: string, dto: SetRateDto, actor?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const res = await this.load(tx, id);
+      this.editable(res.status);
+      const rr = res.rooms.find((x) => x.id === dto.reservationRoomId);
+      if (!rr) throw new NotFoundException('Dòng phòng không thuộc đặt phòng này');
+      const out = await tx.reservationRoom.update({ where: { id: rr.id }, data: { ratePerNight: BigInt(dto.ratePerNight) } });
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.set_rate', entity: 'reservation', entityId: id, before: { ratePerNight: rr.ratePerNight.toString() }, after: { ratePerNight: dto.ratePerNight } });
+      return { id: out.id, ratePerNight: out.ratePerNight.toString() };
+    });
+  }
+
+  /** Khách không đến: từ ngày đến trở đi, nhả toàn bộ đêm. */
+  async noShow(id: string, reason: string | undefined, actor?: string) {
+    return this.prisma.serializable(async (tx) => {
+      const res = await this.load(tx, id);
+      const prop = await lockPropertyShared(tx, res.propertyId);
+      await this.inventory.lockRooms(tx, res.rooms.map((r) => r.roomId));
+      if (res.status !== ReservationStatus.CONFIRMED) throw new ConflictException(`Đặt phòng ${LABEL[res.status]}, không đánh dấu không đến được`);
+      if (fromDbDate(res.checkIn) > fromDbDate(prop.businessDate)) throw new ConflictException('Chưa tới ngày đến');
+      const freed = await this.inventory.release(tx, res.rooms.map((r) => r.id));
+      const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.NO_SHOW, cancelReason: reason } });
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.no_show', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, reason, freedNights: freed } });
+      return out;
+    });
+  }
+
+  /**
+   * Phòng trống cho khoảng ngày, theo hạng phòng: phòng trống MỌI đêm trong khoảng.
+   * Không có phòng nguyên căn bị chặn bởi phòng con và ngược lại (dùng lưới tồn phòng).
+   */
+  async availability(propertyId: string, from: IsoDate, to: IsoDate) {
+    const n = nightsBetween(from, to);
+    if (n.length > 60) throw new BadRequestException('Tối đa 60 đêm');
+    const grid = await this.inventory.grid(propertyId, from, to);
+    const types = await this.prisma.roomType.findMany({ where: { propertyId }, select: { id: true, code: true, name: true, baseRate: true, maxAdults: true }, orderBy: { baseRate: 'asc' } });
+    const free = new Map<string, { id: string; number: string; kind: RoomKind; hkStatus: HousekeepingStatus }[]>();
+    for (const r of grid.rooms) {
+      if (!r.nights.every((x) => x.state === 'FREE')) continue;
+      const list = free.get(r.roomType.id) ?? [];
+      list.push({ id: r.id, number: r.number, kind: r.kind, hkStatus: r.hkStatus });
+      free.set(r.roomType.id, list);
+    }
+    const total = new Map<string, number>();
+    for (const r of grid.rooms) total.set(r.roomType.id, (total.get(r.roomType.id) ?? 0) + 1);
+    return {
+      propertyId, from, to, nights: n.length,
+      roomTypes: types
+        .filter((t) => total.has(t.id))
+        .map((t) => ({ id: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, baseRate: t.baseRate.toString(), totalRooms: total.get(t.id) ?? 0, available: free.get(t.id)?.length ?? 0, rooms: free.get(t.id) ?? [] })),
+    };
+  }
+}
