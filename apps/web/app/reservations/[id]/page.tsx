@@ -106,6 +106,7 @@ export default async function ReservationDetail({ params, searchParams }: { para
           </dl>
           <p className="mt-2 text-2xs text-muted-foreground">Tiền phòng vào folio mỗi đêm khi chạy Night Audit. Giá đã gồm phí phục vụ và VAT.</p>
           <Link className="mt-2 inline-block text-sm underline" href={`/reservations/${r.id}/proforma`} target="_blank">Folio tạm tính (pro-forma) VI/EN</Link>
+          <Link className="mt-2 ml-4 inline-block text-sm underline" href={`/reservations/${r.id}/breakfast`} target="_blank">Phiếu ăn sáng</Link>
         </section>
       </div>
 

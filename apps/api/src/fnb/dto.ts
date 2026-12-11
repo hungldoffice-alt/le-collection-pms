@@ -91,9 +91,11 @@ export class MergeDto {
   @IsUUID() fromCheckId: string;
 }
 
-export const POS_METHODS = ['CASH', 'CARD', 'BANK_TRANSFER', 'EWALLET'] as const;
+export const POS_METHODS = ['CASH', 'CARD', 'BANK_TRANSFER', 'EWALLET', 'CITY_LEDGER'] as const;
 export class TenderLine {
   @IsIn(POS_METHODS) method: (typeof POS_METHODS)[number];
+  /** CITY_LEDGER: đối tác nhận công nợ (bill tính cho công ty, đoàn, đại lý) */
+  @IsOptional() @IsUUID() agentId?: string;
   @Matches(MONEY, { message: 'amount là số nguyên VND' }) amount: string;
   @IsOptional() @IsString() @MaxLength(80) reference?: string;
 }

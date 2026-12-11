@@ -537,6 +537,15 @@ export interface Workspace {
   tasks: InboxItem[];
 }
 
+export interface BreakfastCheckRow { id: string; adults: number; children: number; extraAdults: number; extraChildren: number; extraAmount: string; by: string; at: string; note: string | null }
+export interface BreakfastList {
+  propertyId: string;
+  date: string;
+  businessDate: string;
+  totals: { rooms: number; entitled: number; served: number; extra: number };
+  rows: { reservationId: string; code: string; guest: string; rooms: string[]; status: string; departing: boolean; ratePlan: string | null; included: boolean; entitled: { adults: number; children: number }; served: { adults: number; children: number }; checks: BreakfastCheckRow[] }[];
+}
+
 export interface SellRestrictionCell { minStay: number | null; maxStay: number | null; cta: boolean; ctd: boolean; closed: boolean }
 export interface RateCalendar {
   propertyId: string;
