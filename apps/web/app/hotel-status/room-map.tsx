@@ -1,5 +1,6 @@
 'use client';
 import { useConfirm } from '@/components/pms/confirm';
+import { useCheckIn } from '@/components/pms/check-in';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
@@ -11,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { FRONT_VI, HK_DOT, HK_VI } from './labels';
-import { roomCheckIn, roomCheckOut, roomHkStatus, roomOutOfOrder, roomReturnToService } from './actions';
+import { roomCheckOut, roomHkStatus, roomOutOfOrder, roomReturnToService } from './actions';
 
 const clean = (r: HotelStatusRoom) => r.hkStatus === 'CLEAN' || r.hkStatus === 'INSPECTED';
 
@@ -109,10 +110,13 @@ function RoomPanel({ r, propertyId, businessDate, access, onDone }: { r: HotelSt
   const [err, setErr] = useState('');
   const [ooo, setOoo] = useState(false);
   const ask = useConfirm();
-  const run = (fn: () => Promise<{ error?: string }>, close = true) =>
+  const checkIn = useCheckIn();
+  /** fn trả null = người dùng bỏ qua ở hộp hỏi lại */
+  const run = (fn: () => Promise<{ error?: string } | null>, close = true) =>
     start(async () => {
       setErr('');
       const res = await fn();
+      if (!res) return;
       if (res.error) return setErr(res.error);
       router.refresh();
       if (close) onDone();
@@ -123,7 +127,9 @@ function RoomPanel({ r, propertyId, businessDate, access, onDone }: { r: HotelSt
   const vacantReady = r.frontStatus === 'VACANT' && clean(r);
   const isOoo = r.frontStatus === 'OUT_OF_ORDER';
   const roomQs = `property=${propertyId}&room=${r.id}`;
-  const big = 'h-11 justify-start sm:h-9';
+  const big = 'h-11 justify-start';
+  const roomsHere = [{ number: r.number, hkStatus: r.hkStatus, ready: clean(r) }];
+  const ci = checkIn.state(roomsHere);
 
   return (
     <DialogContent className="sm:max-w-md">
@@ -169,10 +175,10 @@ function RoomPanel({ r, propertyId, businessDate, access, onDone }: { r: HotelSt
             </Button>
           )}
           {arriving && (
-            <Button variant={dueOut ? 'outline' : 'default'} className={big} disabled={pending || !!dueOut || !clean(r)} onClick={async () => { if (await ask({ action: 'fo.checkin', subject: `Phòng ${r.number} · ${r.reservationCode}` })) run(() => roomCheckIn(r.reservationId!)); }}>
+            <Button variant={dueOut ? 'outline' : 'default'} className={big} disabled={pending || !!dueOut || (!ci.ready && !ci.override)} onClick={() => run(() => checkIn.run(r.reservationId!, `Phòng ${r.number} · ${r.reservationCode}`, roomsHere))}>
               <LogIn />
-              Nhận phòng {r.reservationCode}
-              {!clean(r) && <span className="ml-auto text-xs font-normal opacity-80">phòng chưa sạch</span>}
+              {ci.ready ? `Nhận phòng ${r.reservationCode}` : ci.override ? `Nhận phòng chưa sạch ${r.reservationCode}` : `Chờ phòng sạch ${r.reservationCode}`}
+              {!ci.ready && <span className="ml-auto text-xs font-normal opacity-80">phòng chưa sạch</span>}
             </Button>
           )}
           {vacantReady && (
@@ -222,7 +228,10 @@ function RoomPanel({ r, propertyId, businessDate, access, onDone }: { r: HotelSt
           Báo hỏng phòng
         </Button>
       )}
-      {ooo && <OooForm roomId={r.id} from={businessDate} pending={pending} onSubmit={(to, reason) => run(() => roomOutOfOrder(r.id, businessDate, to, reason))} />}
+      {ooo && <OooForm roomId={r.id} from={businessDate} pending={pending} onSubmit={async (to) => {
+        const ok = await ask({ action: 'hk.ooo', subject: `Phòng ${r.number}`, details: [`Khoá bán từ đêm ${businessDate} đến ngày ${to}`, 'Phòng không bán được và không nhận khách trong thời gian này.'], confirmLabel: 'Báo hỏng phòng' });
+        if (ok) run(() => roomOutOfOrder(r.id, businessDate, to, ok.reason ?? ''));
+      }} />}
 
       {err && (
         <p role="alert" className="text-sm text-destructive">
@@ -241,17 +250,16 @@ function RoomPanel({ r, propertyId, businessDate, access, onDone }: { r: HotelSt
   );
 }
 
-function OooForm({ roomId, from, pending, onSubmit }: { roomId: string; from: string; pending: boolean; onSubmit: (to: string, reason: string) => void }) {
+function OooForm({ roomId, from, pending, onSubmit }: { roomId: string; from: string; pending: boolean; onSubmit: (to: string) => void }) {
   const next = new Date(`${from}T00:00:00Z`);
   next.setUTCDate(next.getUTCDate() + 1);
   const [to, setTo] = useState(next.toISOString().slice(0, 10));
-  const [reason, setReason] = useState('');
   return (
     <form
       className="grid gap-3 rounded-lg border p-3"
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit(to, reason.trim());
+        onSubmit(to);
       }}
     >
       <div className="grid grid-cols-2 gap-3">
@@ -264,12 +272,8 @@ function OooForm({ roomId, from, pending, onSubmit }: { roomId: string; from: st
           <Input id={`ooo-to-${roomId}`} type="date" min={next.toISOString().slice(0, 10)} value={to} onChange={(e) => setTo(e.target.value)} required />
         </div>
       </div>
-      <div className="grid gap-1">
-        <Label htmlFor={`ooo-reason-${roomId}`}>Lý do</Label>
-        <Input id={`ooo-reason-${roomId}`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ví dụ: hỏng điều hoà, chờ thợ" minLength={3} required />
-      </div>
-      <Button type="submit" variant="destructive" disabled={pending || reason.trim().length < 3}>
-        Báo hỏng phòng
+      <Button type="submit" variant="destructive" disabled={pending}>
+        Báo hỏng phòng…
       </Button>
     </form>
   );

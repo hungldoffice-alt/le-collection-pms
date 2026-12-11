@@ -33,4 +33,6 @@ export class UpdateGuestDto {
 export class MergeGuestsDto {
   /** Các hồ sơ trùng sẽ gộp vào hồ sơ trên đường dẫn */
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(20) @IsUUID('4', { each: true }) fromIds: string[];
+  /** Lý do gộp (bắt buộc ở giao diện, mức xác nhận 2), ghi vào nhật ký */
+  @IsOptional() @IsString() @MaxLength(500) reason?: string;
 }

@@ -10,13 +10,13 @@ export function VatActions({ period, status, canFile, isAdmin, blocked }: { peri
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [reason, setReason] = useState('');
-  const go = (fn: () => Promise<{ error?: string; data?: unknown }>, ok: (d: never) => string) =>
+  const go = <T,>(fn: () => Promise<{ error?: string; data?: T }>, ok: (d: T) => string) =>
     start(async () => {
       setMsg('');
       setErr('');
       const r = await fn();
       if (r.error) setErr(r.error);
-      else setMsg(ok(r.data as never));
+      else if (r.data !== undefined) setMsg(ok(r.data));
     });
   return (
     <div className="space-y-2 text-sm">

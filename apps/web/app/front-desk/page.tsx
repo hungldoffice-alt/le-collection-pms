@@ -4,7 +4,7 @@ import { Plus, Search } from 'lucide-react';
 import type { MovementRow, Movements, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { PropertyChips } from '@/components/pms/property';
-import { EmptyState, PageHeader, Stat } from '@/components/pms/layout';
+import { ActionBar, EmptyState, PageHeader, Stat } from '@/components/pms/layout';
 import { StatusBadge } from '@/components/pms/status';
 import { LinkTabs } from '@/components/ui/link-tabs';
 import { buttonVariants } from '@/components/ui/button';
@@ -80,10 +80,11 @@ export default async function FrontDesk({ searchParams }: { searchParams: { prop
           ))}
         </ul>
       )}
-      <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 flex gap-2 border-t bg-card/95 px-4 py-3 backdrop-blur sm:hidden">
-        <Link className={cn(buttonVariants({ variant: 'outline' }), 'h-11 flex-1')} href={`/reservations/new?property=${pid}&walkIn=1`}>Vãng lai</Link>
-        <Link className={cn(buttonVariants(), 'h-11 flex-1')} href={`/reservations/new?property=${pid}`}><Plus className="size-4" />Đặt phòng</Link>
-      </div>
+      {/* Thanh thao tác chính trên điện thoại; máy tính đã có nút ở đầu trang */}
+      <ActionBar className="sm:hidden">
+        <Link className={cn(buttonVariants({ variant: 'outline' }), 'h-11')} href={`/reservations/new?property=${pid}&walkIn=1`}>Vãng lai</Link>
+        <Link className={cn(buttonVariants(), 'h-11')} href={`/reservations/new?property=${pid}`}><Plus className="size-4" />Đặt phòng</Link>
+      </ActionBar>
     </div>
   );
 }
