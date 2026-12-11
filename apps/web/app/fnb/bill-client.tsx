@@ -1,16 +1,16 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import type { FnbCheck, FnbOpenCheck } from '@/lib/api';
 import { Alert } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { mergeCheck, payCheck, splitCheck } from './actions';
+import { arAgents, mergeCheck, payCheck, splitCheck } from './actions';
 import { METHOD_VI } from './shift-client';
 
-const METHODS = ['CASH', 'CARD', 'BANK_TRANSFER', 'EWALLET'] as const;
+const METHODS = ['CASH', 'CARD', 'BANK_TRANSFER', 'EWALLET', 'CITY_LEDGER'] as const;
 const digits = (v: string) => v.replace(/\D/g, '');
 
 /** Tách bill, gộp bill, thanh toán nhiều hình thức cho một order đang mở */
@@ -23,12 +23,17 @@ export function BillActions({ check, others, backHref }: { check: FnbCheck; othe
   const [qty, setQty] = useState<Record<string, number>>({});
   const [from, setFrom] = useState('');
   const total = BigInt(check.totals.total);
-  const [rows, setRows] = useState<{ method: string; amount: string; reference: string }[]>([]);
+  const [rows, setRows] = useState<{ method: string; amount: string; reference: string; agentId?: string }[]>([]);
+  const [agents, setAgents] = useState<{ id: string; code: string; name: string }[] | null>(null);
+  const needAgents = rows.some((r) => r.method === 'CITY_LEDGER');
+  useEffect(() => {
+    if (needAgents && agents === null) arAgents().then((r) => setAgents(r.data ?? []));
+  }, [needAgents, agents]);
   const [done, setDone] = useState<{ change: string } | null>(null);
   const tendered = rows.reduce((a, r) => a + BigInt(r.amount || '0'), 0n);
   const cash = rows.filter((r) => r.method === 'CASH').reduce((a, r) => a + BigInt(r.amount || '0'), 0n);
   const change = tendered - total;
-  const payOk = rows.length > 0 && tendered >= total && change <= cash && rows.every((r) => r.amount !== '' && BigInt(r.amount) > 0n);
+  const payOk = rows.length > 0 && tendered >= total && change <= cash && rows.every((r) => r.amount !== '' && BigInt(r.amount) > 0n && (r.method !== 'CITY_LEDGER' || !!r.agentId));
   const picked = Object.entries(qty).filter(([, q]) => q > 0);
   const close = () => { setMode(null); setErr(''); };
   const go = <T,>(fn: () => Promise<{ error?: string; data?: T }>, after: (d: T | undefined) => void) =>
@@ -87,7 +92,13 @@ export function BillActions({ check, others, backHref }: { check: FnbCheck; othe
                       <select aria-label="Hình thức" className={ui.input} value={r.method} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, method: e.target.value } : x)))}>{METHODS.map((m) => <option key={m} value={m}>{METHOD_VI[m]}</option>)}</select>
                       <input aria-label="Số tiền" className={ui.input} inputMode="numeric" value={r.amount} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, amount: digits(e.target.value) } : x)))} />
                       <button className={ui.small} disabled={rows.length === 1} onClick={() => setRows(rows.filter((_, j) => j !== i))}>Bỏ</button>
-                      {r.method !== 'CASH' && <input aria-label="Mã giao dịch" placeholder="Mã giao dịch (tuỳ chọn)" className={cn(ui.input, 'col-span-3')} value={r.reference} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, reference: e.target.value } : x)))} />}
+                      {r.method === 'CITY_LEDGER' && (
+                        <select aria-label="Đối tác công nợ" className={cn(ui.input, 'col-span-3')} value={r.agentId ?? ''} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, agentId: e.target.value || undefined } : x)))}>
+                          <option value="">{agents === null ? 'Đang tải đối tác…' : agents.length ? 'Chọn đối tác nhận công nợ' : 'Chưa có đối tác công nợ'}</option>
+                          {agents?.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
+                        </select>
+                      )}
+                      {r.method !== 'CASH' && r.method !== 'CITY_LEDGER' && <input aria-label="Mã giao dịch" placeholder="Mã giao dịch (tuỳ chọn)" className={cn(ui.input, 'col-span-3')} value={r.reference} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, reference: e.target.value } : x)))} />}
                     </div>
                   ))}
                   <button className={ui.small} disabled={rows.length >= 6} onClick={() => setRows([...rows, { method: 'CARD', amount: total > tendered ? String(total - tendered) : '', reference: '' }])}>Thêm hình thức</button>
@@ -99,7 +110,7 @@ export function BillActions({ check, others, backHref }: { check: FnbCheck; othe
               {err && <Alert variant="destructive">{err}</Alert>}
               <DialogFooter>
                 {done ? <button className={ui.primary} onClick={() => router.push(backHref)}>Về sơ đồ bàn</button> : (
-                  <button className={ui.primary} disabled={pending || !payOk} onClick={() => go(() => payCheck(check.id, rows.map(({ reference, ...x }) => (reference.trim() ? { ...x, reference: reference.trim() } : x))), (d) => setDone({ change: (d as { change: string }).change }))}>Thu tiền và đóng bill</button>
+                  <button className={ui.primary} disabled={pending || !payOk} onClick={() => go(() => payCheck(check.id, rows.map(({ reference, agentId, ...x }) => ({ ...x, ...(x.method === 'CITY_LEDGER' && agentId ? { agentId } : {}), ...(reference.trim() ? { reference: reference.trim() } : {}) }))), (d) => setDone({ change: (d as { change: string }).change }))}>Thu tiền và đóng bill</button>
                 )}
               </DialogFooter>
             </>

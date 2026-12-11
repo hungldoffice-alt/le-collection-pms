@@ -88,6 +88,12 @@ export class FnbController {
     return this.fnb.createOutlet(pid, dto);
   }
 
+  @Allow(STAFF, 'any')
+  @Get('fnb/ar-agents')
+  arAgents() {
+    return this.fnb.arAgents();
+  }
+
   @Allow(STAFF, 'param:propertyId')
   @Get('properties/:propertyId/fnb/in-house')
   inHouse(@Param('propertyId') pid: string, @Query('q') q?: string) {
