@@ -2,10 +2,11 @@ import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Sensitive } from '../auth/decorators';
 import { Role } from '@lc/db';
 import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { CancelReservationDto, ChangeDatesDto, CreateReservationDto, ListReservationsQuery, MoveRoomDto, NoShowDto, SetRateDto, UpdateReservationDto } from './dto';
+import { AddSharerDto, CancelReservationDto, ChangeDatesDto, ConfirmWaitlistDto, CopyReservationDto, ExtraBedDto, WaitlistDto, CreateReservationDto, ListReservationsQuery, MoveRoomDto, NoShowDto, SetRateDto, UpdateReservationDto } from './dto';
 import { FrontDeskService } from './front-desk.service';
 import { DashboardService } from './dashboard.service';
 import { InventoryService } from './inventory.service';
+import { ReservationExtrasService } from './reservation-extras.service';
 import { ReservationsService } from './reservations.service';
 
 @Controller()
@@ -15,6 +16,7 @@ export class ReservationsController {
     private readonly inventory: InventoryService,
     private readonly dashboard: DashboardService,
     private readonly desk: FrontDeskService,
+    private readonly extras: ReservationExtrasService,
   ) {}
 
   /** Danh sách đặt phòng: tìm theo mã, mã đại lý/OTA, tên khách, số phòng; lọc theo ngày, trạng thái, nguồn. */
@@ -67,6 +69,59 @@ export class ReservationsController {
   @Post('reservations/:id/no-show')
   noShow(@Param('id', ParseUUIDPipe) id: string, @Body() dto: NoShowDto, @CurrentUser() u?: AuthUser) {
     return this.desk.noShow(id, dto.reason, u?.username);
+  }
+
+  /** Danh sách chờ: chưa giữ phòng; kèm số phòng trống hiện có của hạng phòng muốn đặt. */
+  @Allow([Role.FRONT_OFFICE, Role.MANAGER, Role.SALES], 'param:propertyId')
+  @Get('properties/:propertyId/waitlist')
+  waitlist(@Param('propertyId') propertyId: string) {
+    return this.extras.waitlist(propertyId);
+  }
+
+  @Allow(R.FRONT, 'body:propertyId')
+  @Post('reservations/waitlist')
+  addWaitlist(@Body() dto: WaitlistDto, @CurrentUser() u?: AuthUser) {
+    return this.extras.addWaitlist(dto, u?.username);
+  }
+
+  @Allow(R.FRONT, 'reservation')
+  @Post('reservations/:id/confirm-waitlist')
+  confirmWaitlist(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ConfirmWaitlistDto, @CurrentUser() u?: AuthUser) {
+    return this.extras.confirmWaitlist(id, dto, u?.username);
+  }
+
+  @Allow(R.FRONT, 'reservation')
+  @Post('reservations/:id/extra-bed')
+  extraBed(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ExtraBedDto, @CurrentUser() u?: AuthUser) {
+    return this.extras.setExtraBed(id, dto, u?.username);
+  }
+
+  /** Khôi phục đặt phòng đã huỷ (giữ lại đúng phòng và ngày cũ nếu còn trống). */
+  @Allow(R.FRONT, 'reservation')
+  @Post('reservations/:id/reinstate')
+  reinstate(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u?: AuthUser) {
+    return this.extras.reinstate(id, u?.username);
+  }
+
+  /** Nhân bản sang ngày khác: cùng khách, hạng phòng, giá, nguồn. */
+  @Allow(R.FRONT, 'reservation')
+  @Post('reservations/:id/copy')
+  copy(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CopyReservationDto, @CurrentUser() u?: AuthUser) {
+    return this.extras.copy(id, dto, u?.username);
+  }
+
+  /** Khách ở chung phòng, có folio riêng. */
+  @Allow(R.FRONT, 'reservation')
+  @Post('reservations/:id/sharers')
+  addSharer(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AddSharerDto, @CurrentUser() u?: AuthUser) {
+    return this.extras.addSharer(id, dto, u?.username);
+  }
+
+  /** Tách khách ở chung (trả phòng trước): folio riêng phải hết số dư. */
+  @Allow(R.FRONT, 'reservation')
+  @Post('reservations/:id/sharers/:occupantId/break')
+  breakShare(@Param('id', ParseUUIDPipe) id: string, @Param('occupantId', ParseUUIDPipe) occupantId: string, @CurrentUser() u?: AuthUser) {
+    return this.extras.breakShare(id, occupantId, u?.username);
   }
 
   @Allow(R.FRONT, 'body:propertyId')

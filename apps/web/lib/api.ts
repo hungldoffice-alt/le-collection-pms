@@ -320,7 +320,7 @@ export interface Dashboard {
   sources: { source: string; roomNights: number; share: number; revenue: string }[];
 }
 
-export type ReservationStatus = 'TENTATIVE' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED' | 'NO_SHOW';
+export type ReservationStatus = 'WAITLIST' | 'TENTATIVE' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED' | 'NO_SHOW';
 export interface ReservationRow {
   id: string; code: string; status: ReservationStatus; channel: string; segment: string | null; agent: string | null; agentId: string | null; agentRef: string | null;
   guest: string; nationality: string | null; checkIn: string; checkOut: string; nights: number; adults: number; children: number;
@@ -329,15 +329,21 @@ export interface ReservationRow {
 export interface ReservationList { total: number; page: number; size: number; rows: ReservationRow[] }
 export interface ReservationOverview {
   id: string; code: string; status: ReservationStatus; channel: string; segment: string | null; note: string | null; specialRequest: string | null; cancelReason: string | null;
+  cancelNo: string | null; cancelledAt: string | null; cancelledBy: string | null; copiedFromId: string | null;
+  arrival: ArrivalInfo;
+  waitlist: { roomType: { id: string; code: string; name: string } | null; rooms: number } | null;
+  sharers: { id: string; fullName: string; nationality: string; folioId: string | null; leftAt: string | null; room: string | null }[];
   agentRef: string | null; agent: { id: string; code: string; name: string } | null; contract: { id: string; code: string } | null; event: { id: string; code: string; name: string } | null;
   property: { id: string; name: string; businessDate: string };
   checkIn: string; checkOut: string; nights: number; adults: number; children: number; createdAt: string; createdBy: string | null;
   guest: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; hasIdDocument: boolean };
-  rooms: { id: string; roomId: string; number: string; hkStatus: string; type: { code: string; name: string }; ratePerNight: string; nights: { date: string; room: string }[] }[];
+  rooms: { id: string; roomId: string; number: string; hkStatus: string; type: { code: string; name: string }; ratePerNight: string; extraBeds: number; extraBedRate: string; nights: { date: string; room: string }[] }[];
   roomTotal: string; balance: string;
   folios: { id: string; label: string; status: 'OPEN' | 'CLOSED'; balance: string }[];
-  actions: { checkIn: boolean; checkOut: boolean; edit: boolean; moveRoom: boolean; changeDates: boolean; cancel: boolean; noShow: boolean };
+  actions: { checkIn: boolean; checkOut: boolean; edit: boolean; moveRoom: boolean; changeDates: boolean; cancel: boolean; noShow: boolean; reinstate: boolean; copy: boolean; confirmWaitlist: boolean; share: boolean; extraBed: boolean };
 }
+export interface ArrivalInfo { eta: string | null; etd: string | null; arrivalFlight: string | null; departureFlight: string | null; pickup: boolean; dropoff: boolean }
+export interface WaitlistRow { id: string; code: string; guest: string; checkIn: string; checkOut: string; adults: number; children: number; channel: string; note: string | null; roomType: { id: string; code: string; name: string } | null; rooms: number; available: number; canConfirm: boolean; createdAt: string }
 export interface AvailabilityRoom { id: string; number: string; kind: string; hkStatus: string }
 export interface Availability { propertyId: string; from: string; to: string; nights: number; roomTypes: { id: string; code: string; name: string; maxAdults: number; baseRate: string; totalRooms: number; available: number; rooms: AvailabilityRoom[] }[] }
 export interface BookingSourceRow { id: string; name: string; kind: 'DIRECT' | 'WALK_IN' | 'OTA' | 'AGENT' | 'OTHER'; defaultSegment: string | null; isActive: boolean; sortOrder: number }
@@ -352,7 +358,7 @@ export interface Movements {
   summary: { arrivals: number; arrivalsCheckedIn: number; noShows: number; departures: number; departuresCheckedOut: number; stayovers: number; guestsTonight: number };
   arrivals: MovementRow[]; departures: MovementRow[]; stayovers: MovementRow[];
 }
-export interface MovementRow { id: string; code: string; status: ReservationStatus; channel: string; guest: string; nationality: string | null; checkIn: string; checkOut: string; nights: number; adults: number; children: number; rooms: string[]; agent: string | null; agentRef: string | null; event: string | null; note: string | null }
+export interface MovementRow { id: string; code: string; status: ReservationStatus; channel: string; guest: string; nationality: string | null; checkIn: string; checkOut: string; nights: number; adults: number; children: number; rooms: string[]; agent: string | null; agentRef: string | null; event: string | null; note: string | null; eta: string | null; etd: string | null; arrivalFlight: string | null; departureFlight: string | null; pickup: boolean; dropoff: boolean }
 export interface FolioDetail {
   id: string; label: string; status: 'OPEN' | 'CLOSED';
   lines: { id: string; businessDate: string; type: string; department: string; description: string; quantity: number; gross: string }[];

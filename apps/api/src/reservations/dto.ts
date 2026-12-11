@@ -3,6 +3,7 @@ import { ArrayMinSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsS
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const VND = /^-?\d{1,15}$/;
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export class GuestInput {
   @IsString() @MinLength(2) fullName: string;
@@ -15,6 +16,9 @@ export class RoomLineInput {
   @IsUUID() roomId: string;
   /** Giá mỗi đêm (VND, đã gồm phí và VAT), dạng chuỗi số nguyên. Bỏ trống = giá gốc hạng phòng. */
   @IsOptional() @Matches(VND, { message: 'ratePerNight phải là số nguyên VND' }) ratePerNight?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(4) extraBeds?: number;
+  /** Phụ thu mỗi giường phụ mỗi đêm; bỏ trống = mức của hạng phòng */
+  @IsOptional() @Matches(VND, { message: 'extraBedRate phải là số nguyên VND' }) extraBedRate?: string;
 }
 
 export class CreateReservationDto {
@@ -31,6 +35,12 @@ export class CreateReservationDto {
   @IsOptional() @IsString() @MaxLength(500) specialRequest?: string;
   /** Khách vãng lai: tạo và nhận phòng ngay; ngày đến phải là ngày kinh doanh */
   @IsOptional() @IsBoolean() walkIn?: boolean;
+  @IsOptional() @Matches(HHMM, { message: 'eta phải dạng HH:MM' }) eta?: string;
+  @IsOptional() @Matches(HHMM, { message: 'etd phải dạng HH:MM' }) etd?: string;
+  @IsOptional() @IsString() @MaxLength(20) arrivalFlight?: string;
+  @IsOptional() @IsString() @MaxLength(20) departureFlight?: string;
+  @IsOptional() @IsBoolean() pickup?: boolean;
+  @IsOptional() @IsBoolean() dropoff?: boolean;
 }
 
 export class CancelReservationDto {
@@ -54,6 +64,12 @@ export class UpdateReservationDto {
   @IsOptional() @IsString() @MaxLength(80) channel?: string;
   @IsOptional() @IsString() @MaxLength(80) segment?: string;
   @IsOptional() @IsString() @MaxLength(80) agentRef?: string;
+  @IsOptional() @Matches(HHMM, { message: 'eta phải dạng HH:MM' }) eta?: string;
+  @IsOptional() @Matches(HHMM, { message: 'etd phải dạng HH:MM' }) etd?: string;
+  @IsOptional() @IsString() @MaxLength(20) arrivalFlight?: string;
+  @IsOptional() @IsString() @MaxLength(20) departureFlight?: string;
+  @IsOptional() @IsBoolean() pickup?: boolean;
+  @IsOptional() @IsBoolean() dropoff?: boolean;
 }
 
 export class MoveRoomDto {
@@ -74,7 +90,7 @@ export class SetRateDto {
   @Matches(VND, { message: 'ratePerNight phải là số nguyên VND' }) ratePerNight: string;
 }
 
-export const RES_STATUSES = ['TENTATIVE', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED', 'NO_SHOW'] as const;
+export const RES_STATUSES = ['WAITLIST', 'TENTATIVE', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED', 'NO_SHOW'] as const;
 
 export class ListReservationsQuery {
   @IsOptional() @IsString() q?: string;
@@ -92,4 +108,46 @@ export class ListReservationsQuery {
 
 export class NoShowDto {
   @IsOptional() @IsString() @MaxLength(200) reason?: string;
+}
+
+/** Đưa vào danh sách chờ: chưa giữ phòng, chỉ ghi hạng phòng và số phòng muốn đặt. */
+export class WaitlistDto {
+  @IsString() propertyId: string;
+  @ValidateNested() @Type(() => GuestInput) guest: GuestInput;
+  @Matches(DATE) checkIn: string;
+  @Matches(DATE) checkOut: string;
+  @IsUUID() roomTypeId: string;
+  @IsOptional() @IsInt() @Min(1) @Max(20) rooms?: number;
+  @IsOptional() @IsString() channel?: string;
+  @IsOptional() @IsInt() @Min(1) @Max(20) adults?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(20) children?: number;
+  @IsOptional() @IsString() note?: string;
+  @IsOptional() @IsString() @MaxLength(80) segment?: string;
+  @IsOptional() @IsString() @MaxLength(500) specialRequest?: string;
+}
+
+/** Xác nhận đặt phòng từ danh sách chờ. Bỏ trống roomIds = tự chọn phòng trống cùng hạng. */
+export class ConfirmWaitlistDto {
+  @IsOptional() @IsArray() @IsUUID('all', { each: true }) roomIds?: string[];
+  @IsOptional() @Matches(VND, { message: 'ratePerNight phải là số nguyên VND' }) ratePerNight?: string;
+}
+
+export class ExtraBedDto {
+  @IsUUID() reservationRoomId: string;
+  @IsInt() @Min(0) @Max(4) extraBeds: number;
+  @IsOptional() @Matches(VND, { message: 'extraBedRate phải là số nguyên VND' }) extraBedRate?: string;
+}
+
+/** Nhân bản đặt phòng sang ngày khác: cùng khách, cùng hạng phòng, giá, nguồn. */
+export class CopyReservationDto {
+  @Matches(DATE) checkIn: string;
+  @Matches(DATE) checkOut: string;
+}
+
+/** Khách ở chung phòng (share room), có folio riêng nếu cần. */
+export class AddSharerDto {
+  @IsString() @MinLength(2) @MaxLength(120) fullName: string;
+  @IsOptional() @IsString() @MaxLength(2) nationality?: string;
+  @IsOptional() @IsUUID() roomId?: string;
+  @IsOptional() @IsBoolean() ownFolio?: boolean;
 }

@@ -106,6 +106,14 @@ export class NightAuditService {
         await this.folio.chargeTx(tx, { folioId: to.folioId, property: prop, department: 'ROOM', gross: rr.ratePerNight, description: `${to.routed ? `${r.guest.fullName}: ` : ''}Tiền phòng ${rr.room.number} đêm ${bdIso.slice(8, 10)}/${bdIso.slice(5, 7)}`, sourceKey, actor: actor ?? 'night-audit' });
         roomChargesPosted++;
       }
+      // Phụ thu giường phụ mỗi đêm
+      for (const rr of r.rooms) {
+        if (rr.extraBeds <= 0 || rr.extraBedRate <= 0n) continue;
+        const sourceKey = `XBED:${rr.id}:${bdIso}`;
+        if (await tx.folioLine.findUnique({ where: { sourceKey } })) continue;
+        const to = await routeFolioTx(tx, r.id, 'EXTRA_BED', folio.id);
+        await this.folio.chargeTx(tx, { folioId: to.folioId, property: prop, department: 'EXTRA_BED', gross: rr.extraBedRate * BigInt(rr.extraBeds), description: `${to.routed ? `${r.guest.fullName}: ` : ''}Giường phụ x${rr.extraBeds} phòng ${rr.room.number} đêm ${bdIso.slice(8, 10)}/${bdIso.slice(5, 7)}`, sourceKey, actor: actor ?? 'night-audit' });
+      }
     }
 
     // Doanh thu tiệc, sự kiện (BEO) của các buổi hôm nay chưa ghi: vào folio tổng của sự kiện đã chốt

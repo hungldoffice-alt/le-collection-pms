@@ -43,3 +43,10 @@ export const folioDetail = async (folioId: string) => {
 };
 export const addCharge = (folioId: string, resId: string, body: { department: string; gross: string; description: string }) => run(() => send(`/folios/${folioId}/charges`, 'POST', body), [`/reservations/${resId}`]);
 export const addPayment = (folioId: string, resId: string, body: { method: string; amount: string; reference?: string }) => run(() => send(`/folios/${folioId}/payments`, 'POST', body), [`/reservations/${resId}`]);
+export const addWaitlist = (body: Record<string, unknown>) => run(() => send<{ id: string; code: string }>('/reservations/waitlist', 'POST', body));
+export const confirmWaitlist = (id: string) => run(() => send(`/reservations/${id}/confirm-waitlist`, 'POST', {}), [`/reservations/${id}`]);
+export const reinstate = (id: string) => run(() => send(`/reservations/${id}/reinstate`, 'POST'), [`/reservations/${id}`]);
+export const copyReservation = (id: string, checkIn: string, checkOut: string) => run(() => send<{ id: string; code: string }>(`/reservations/${id}/copy`, 'POST', { checkIn, checkOut }));
+export const setExtraBed = (id: string, body: { reservationRoomId: string; extraBeds: number; extraBedRate?: string }) => run(() => send(`/reservations/${id}/extra-bed`, 'POST', body), [`/reservations/${id}`]);
+export const addSharer = (id: string, body: { fullName: string; nationality?: string; roomId?: string; ownFolio?: boolean }) => run(() => send(`/reservations/${id}/sharers`, 'POST', body), [`/reservations/${id}`]);
+export const breakShare = (id: string, occupantId: string) => run(() => send(`/reservations/${id}/sharers/${occupantId}/break`, 'POST'), [`/reservations/${id}`]);
