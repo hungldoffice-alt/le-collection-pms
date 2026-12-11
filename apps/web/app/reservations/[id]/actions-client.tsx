@@ -272,7 +272,7 @@ function FeeForm({ id, kind, title, description, label, min, cta, pending, onSav
           ) : <p className="text-muted-foreground">{err || 'Đang tính phí…'}</p>}
         </div>
         <label className="block text-xs text-muted-foreground">Phí thu (VND, không chịu VAT)<input inputMode="numeric" className={ui.input} value={fee} onChange={(e) => setFee(e.target.value.replace(/\D/g, ''))} /></label>
-        {lower && <p className="text-xs text-amber-700 dark:text-amber-300">Thu thấp hơn chính sách cần quyền quản lý (miễn hoặc giảm phí).</p>}
+        {lower && <p className="text-xs text-warning">Thu thấp hơn chính sách cần quyền quản lý (miễn hoặc giảm phí).</p>}
         <label className="block text-xs text-muted-foreground">{label}<input className={ui.input} value={v} onChange={(e) => setV(e.target.value)} /></label>
       </div>
       <DialogFooter><button className={ui.danger} disabled={pending || v.trim().length < min || fee === ''} onClick={() => onSave(v.trim(), fee)}>{cta}</button></DialogFooter>

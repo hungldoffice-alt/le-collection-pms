@@ -23,8 +23,8 @@ function Badges({ r }: { r: SellRestrictionCell | null }) {
   return (
     <span className="flex flex-wrap justify-center gap-0.5 text-[10px] font-medium leading-none">
       {r.closed && <span className="rounded bg-destructive px-1 py-0.5 text-destructive-foreground">Đóng</span>}
-      {r.cta && <span className="rounded bg-amber-200 px-1 py-0.5 text-amber-950">CTA</span>}
-      {r.ctd && <span className="rounded bg-amber-200 px-1 py-0.5 text-amber-950">CTD</span>}
+      {r.cta && <span className="rounded bg-warning/20 px-1 py-0.5 text-foreground">CTA</span>}
+      {r.ctd && <span className="rounded bg-warning/20 px-1 py-0.5 text-foreground">CTD</span>}
       {r.minStay && <span className="rounded bg-muted px-1 py-0.5">≥{r.minStay}đ</span>}
       {r.maxStay && <span className="rounded bg-muted px-1 py-0.5">≤{r.maxStay}đ</span>}
     </span>
