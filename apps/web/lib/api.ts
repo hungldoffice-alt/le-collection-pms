@@ -339,6 +339,7 @@ export interface Dashboard {
   businessDate: string;
   days: number;
   rooms: number;
+  activity: { newBookings: number; newRoomNights: number; newValue: string; cancellations: number; noShows: number; lostValue: string; waitlist: number; fullDays: number; firstFullDay: string | null };
   today: { occupied: number; available: number; occupancy: number; adr: string; revpar: string; revenue: string; arrivals: number; arrivalsDone: number; departures: number; departuresDone: number; guests: number };
   period: { from: string; to: string; occupancy: number; roomNights: number; revenue: string; adr: string; revpar: string };
   forecast: { date: string; available: number; occupied: number; occupancy: number; revenue: string; adr: string }[];
@@ -574,3 +575,16 @@ export interface PropertySettings { id: string; name: string; shortName?: string
 export type ReportFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY';
 export type ReportPeriod = 'PREV_DAY' | 'LAST_7_DAYS' | 'MONTH_TO_DATE' | 'PREV_MONTH' | 'NEXT_30_DAYS';
 export interface ReportSchedule { id: string; reportKey: string; title: string; propertyId: string | null; frequency: ReportFrequency; weekday: number | null; monthDay: number | null; hour: number; period: ReportPeriod; periodLabel: string; email: string; isActive: boolean; lastSentOn: string | null; lastError: string | null }
+
+/** Màn Số dư gộp (GET /reports/balances/summary): số tiền là chuỗi số nguyên VND */
+export interface BalancesSummary {
+  propertyId: string; name: string; businessDate: string;
+  deposits: { count: number; held: string; forfeitable: number };
+  inHouse: { count: number; balance: string; owing: number };
+  departed: { count: number; balance: string; owing: string; refund: string };
+  ar: { invoices: number; open: string; overdue: string; agents: number } | null;
+  ledger: { date: string; opening: string; charges: string; payments: string; closing: string; other: string };
+}
+
+/** Nhân viên buồng phòng của cơ sở: số phòng được giao hôm nay, số phòng còn phải dọn */
+export interface HkStaff { id: string; fullName: string; rooms: number; todo: number }

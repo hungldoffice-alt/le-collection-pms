@@ -163,7 +163,7 @@ export function NewPropertyDialog({ templates }: { templates: PropertySettings[]
                     <label className="space-y-1 text-xs">Người<input type="number" min={1} max={20} className={ui.input} value={t.maxAdults} onChange={(e) => setRts((r) => r.map((x, j) => (j === i ? { ...x, maxAdults: e.target.value } : x)))} /></label>
                     <label className="space-y-1 text-xs">Giá/đêm<input inputMode="numeric" className={ui.input} value={t.baseRate} onChange={(e) => setRts((r) => r.map((x, j) => (j === i ? { ...x, baseRate: e.target.value.replace(/\D/g, '') } : x)))} placeholder="1500000" /></label>
                     <label className="col-span-4 space-y-1 text-xs sm:col-span-1">Số phòng ({countRooms(t.rooms)})<input className={ui.input} value={t.rooms} onChange={(e) => setRts((r) => r.map((x, j) => (j === i ? { ...x, rooms: e.target.value } : x)))} placeholder="101-110, 201-205" /></label>
-                    <button type="button" aria-label="Bỏ hạng phòng" className={cn(ui.small, 'h-input lg:h-9')} onClick={() => setRts((r) => r.filter((_, j) => j !== i))}><Trash2 className="size-4" /></button>
+                    <button type="button" aria-label="Bỏ hạng phòng" className={cn(ui.small, 'h-input')} onClick={() => setRts((r) => r.filter((_, j) => j !== i))}><Trash2 className="size-4" /></button>
                   </div>
                 ))}
                 <button type="button" className={ui.small} onClick={() => setRts((r) => [...r, blankRt()])}>+ Thêm hạng phòng</button>

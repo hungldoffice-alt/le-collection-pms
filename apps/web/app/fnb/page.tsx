@@ -42,10 +42,11 @@ export default async function FnbPage({ searchParams }: { searchParams: { proper
       <ShiftBar propertyId={pid} outletId={outlet.id} shift={shift} />
       {check?.status === 'MERGED' && check.mergedIntoId && <p className="text-sm text-muted-foreground">Bill {check.number} đã gộp vào <Link className="underline" href={`${base}&check=${check.mergedIntoId}`}>bill khác</Link>.</p>}
 
-      <div className="grid gap-4 lg:grid-cols-[260px_1fr_360px]">
+      {/* Máy tính bảng ngang và máy tính nhỏ: 2 cột (bàn | món), hoá đơn xuống dưới; màn rộng: 3 cột */}
+      <div className="grid gap-4 md:grid-cols-[220px_1fr] 2xl:grid-cols-[260px_1fr_360px]">
         <section className="space-y-3">
           <h2 className="text-sm font-semibold text-muted-foreground">Bàn</h2>
-          <div className="grid grid-cols-3 gap-2 lg:grid-cols-2">
+          <div className="grid grid-cols-3 gap-2 md:grid-cols-2">
             {outlet.tables.map((t) => {
               const c = byTable.get(t.id);
               return c ? (
@@ -91,7 +92,7 @@ export default async function FnbPage({ searchParams }: { searchParams: { proper
           )}
         </section>
 
-        <section>{check && <CheckPanel check={check} inHouse={inHouse} folioOpen={folioOpen} backHref={base} canReopen={canReopen} others={outlet.openChecks.filter((c) => c.id !== check.id)} />}</section>
+        <section className="md:col-span-2 2xl:col-span-1">{check && <CheckPanel check={check} inHouse={inHouse} folioOpen={folioOpen} backHref={base} canReopen={canReopen} others={outlet.openChecks.filter((c) => c.id !== check.id)} />}</section>
       </div>
     </div>
   );

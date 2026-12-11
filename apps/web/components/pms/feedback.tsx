@@ -355,12 +355,12 @@ function Toast({ item, onClose }: { item: Item; onClose: () => void }) {
         <p className="font-medium text-foreground">{item.title}</p>
         {item.detail && <p className="mt-0.5 break-words text-muted-foreground">{item.detail}</p>}
         {item.action && (
-          <button type="button" onClick={() => { item.action!.run(); onClose(); }} className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-md border px-3 font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <button type="button" onClick={() => { item.action!.run(); onClose(); }} className="mt-2 inline-flex h-11 items-center gap-1.5 rounded-md border px-3 font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <Undo2 className="size-4" aria-hidden /> {item.action.label}
           </button>
         )}
       </div>
-      <button type="button" onClick={onClose} className="-m-1 grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Đóng thông báo">
+      <button type="button" onClick={onClose} className="-m-1 grid size-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Đóng thông báo">
         <X className="size-4" aria-hidden />
       </button>
     </div>

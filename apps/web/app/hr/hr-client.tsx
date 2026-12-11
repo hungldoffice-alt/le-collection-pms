@@ -77,7 +77,7 @@ export function RosterGrid({ pid, view, canEdit }: { pid: string; view: RosterVi
                   return (
                     <td key={d} className="px-1 py-1.5 text-center">
                       {canEdit ? (
-                        <select aria-label={`${e.fullName} ${d}`} className={cn('h-9 w-full rounded-md border bg-card px-1 text-sm', dirty.has(k) && 'border-primary', val(grid.get(k)) === 'OFF' && 'text-muted-foreground')} value={val(grid.get(k))} onChange={(ev) => set(e.id, d, ev.target.value)}>
+                        <select aria-label={`${e.fullName} ${d}`} className={cn('h-11 w-full rounded-md border bg-card px-1 text-sm', dirty.has(k) && 'border-primary', val(grid.get(k)) === 'OFF' && 'text-muted-foreground')} value={val(grid.get(k))} onChange={(ev) => set(e.id, d, ev.target.value)}>
                           <option value="">–</option>
                           {shifts.map((s) => <option key={s.id} value={s.id}>{s.code}</option>)}
                           <option value="OFF">Nghỉ</option>

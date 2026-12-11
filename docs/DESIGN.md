@@ -123,3 +123,15 @@ Nguồn chuẩn là khối `:root` trong `apps/web/app/globals.css`. Giá trị 
 | shadow card / sticky / sheet | `shadow-card`, `shadow-sticky`, `shadow-sheet` |
 
 Điện thoại và máy tính bảng: ô nhập 48px, nút tối thiểu 44px, chữ 16px. Từ `lg` (máy tính) gọn lại (ô nhập 36px) cho màn hình vận hành dày thông tin.
+
+## Chuẩn Tropical Boutique Luxury 2026–2027 (áp cho mọi phân hệ, cả máy tính và điện thoại)
+
+- **Nền**: canvas `#FAF9F6`, thẻ và form `#FFFFFF` bo 16px (`rounded-lg`/`rounded-xl`), hộp thoại và ngăn kéo bo 24px (`rounded-2xl`/`rounded-t-sheet`), viền `#E5E2DC`.
+- **Ô nhập, nút phân đoạn**: nền `#F3F1EC` (`bg-secondary`); ô nhập chuyển sang nền trắng khi đang gõ.
+- **Kính mờ có kiểm soát**: `bg-white/80 backdrop-blur-md border-border` cho thanh trên cùng, thanh phân hệ trên điện thoại, thanh tab dưới cùng và lớp phủ của hộp thoại, ngăn kéo.
+- **Màu phân hệ** (mục menu đang chọn, gạch chân thanh phân hệ): Khách sạn `#134E4A`, Nhà hàng `#C2410C`, Spa `#4D7C0F`, Buồng phòng và VIP `#B45309`. Nền nhẹ: `bg-module-*-soft`.
+- **Kích thước**: nút và ô nhập tối thiểu 44px (`h-11`) ở mọi màn hình, ô nhập 48px trên điện thoại; chữ trong ô nhập 16px (điện thoại), 15px (máy tính). Không thu nhỏ trên máy tính.
+- **Chữ**: nhỏ nhất `text-xs` = 13px. Chữ số đều cột (`tnum`) bật sẵn cho toàn trang: tiền VND, số phòng, giờ, điện thoại.
+- **Điện thoại**: thanh tab dưới cùng 4 mục theo vai trò + Phân hệ, chừa vùng tai thỏ, thanh vuốt; form và tìm kiếm mở toàn màn hình.
+- **Máy tính bảng ngang**: nhà hàng 2 cột (bàn | món), hoá đơn xuống dưới; 3 cột từ màn 1536px.
+- **Cài như ứng dụng (PWA)**: `app/manifest.ts`, biểu tượng ở `public/icons`, `public/sw.js` không lưu đệm dữ liệu, chỉ hiện `offline.html` khi mất mạng (cần HTTPS).

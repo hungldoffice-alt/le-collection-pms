@@ -183,7 +183,7 @@ function MoveForm({ r, pending, onSave }: { r: ReservationOverview; pending: boo
                 <div className="mb-1 font-medium text-foreground">{t.name}</div>
                 <div className="flex flex-wrap gap-2">
                   {t.rooms.map((x) => (
-                    <button key={x.id} type="button" aria-pressed={roomId === x.id} onClick={() => setRoomId(x.id)} className={cn('h-10 min-w-14 rounded-lg border px-2 text-sm tabular-nums', roomId === x.id ? 'border-primary bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-muted')}>{x.number}</button>
+                    <button key={x.id} type="button" aria-pressed={roomId === x.id} onClick={() => setRoomId(x.id)} className={cn('h-11 min-w-14 rounded-lg border px-2 text-sm tabular-nums', roomId === x.id ? 'border-primary bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-muted')}>{x.number}</button>
                   ))}
                 </div>
               </div>

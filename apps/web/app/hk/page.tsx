@@ -7,6 +7,7 @@ import { PropertyChips } from '@/components/pms/property';
 import { cn } from '@/lib/utils';
 import { AutoRefresh, RoomCard } from './room-card';
 import { NewWorkAlert } from '@/components/pms/chime';
+import { AssignLink } from './assign/assign-link';
 
 /** Màn hình buồng phòng cho điện thoại: phòng cần dọn xếp theo ưu tiên, bấm một chạm để đổi trạng thái. */
 export default async function HkPage({ searchParams }: { searchParams: { property?: string; all?: string } }) {
@@ -29,7 +30,10 @@ export default async function HkPage({ searchParams }: { searchParams: { propert
           <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Buồng phòng</h1>
           <p className="text-sm text-muted-foreground">Ngày kinh doanh {board.businessDate.split('-').reverse().join('/')}</p>
         </div>
+        <div className="flex flex-col items-end gap-2">
+        <AssignLink propertyId={pid} />
         <NewWorkAlert scope="hk" ids={board.rooms.filter((r) => r.hkStatus === 'DIRTY').map((r) => r.id)} resetKey={`${pid}|${onlyMine ? 'mine' : 'all'}`} label="Có {n} phòng mới cần dọn" />
+        </div>
       </div>
       {mine.length > 1 && (
         <PropertyChips items={mine} active={pid} href={(id) => `/hk?property=${id}${onlyMine ? '' : '&all=1'}`} />
@@ -50,8 +54,8 @@ export default async function HkPage({ searchParams }: { searchParams: { propert
       {/* Chuyển phạm vi ở đáy màn hình: vùng ngón cái */}
       <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 border-t bg-card/95 px-4 py-2 backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0">
         <div className="mx-auto grid max-w-md grid-cols-2 gap-1 rounded-xl bg-muted p-1 text-sm font-medium">
-          <Link href={`/hk?property=${pid}`} aria-current={onlyMine ? 'page' : undefined} className={cn('flex h-11 items-center justify-center rounded-lg sm:h-9', onlyMine ? 'bg-card shadow-sm' : 'text-muted-foreground')}>Phòng của tôi</Link>
-          <Link href={q({ all: '1' })} aria-current={!onlyMine ? 'page' : undefined} className={cn('flex h-11 items-center justify-center rounded-lg sm:h-9', !onlyMine ? 'bg-card shadow-sm' : 'text-muted-foreground')}>Tất cả phòng</Link>
+          <Link href={`/hk?property=${pid}`} aria-current={onlyMine ? 'page' : undefined} className={cn('flex h-11 items-center justify-center rounded-lg', onlyMine ? 'bg-card shadow-sm' : 'text-muted-foreground')}>Phòng của tôi</Link>
+          <Link href={q({ all: '1' })} aria-current={!onlyMine ? 'page' : undefined} className={cn('flex h-11 items-center justify-center rounded-lg', !onlyMine ? 'bg-card shadow-sm' : 'text-muted-foreground')}>Tất cả phòng</Link>
         </div>
       </div>
     </div>

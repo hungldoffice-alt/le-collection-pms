@@ -68,6 +68,16 @@ describe('Buồng phòng: bảng phòng, trạng thái dọn, phân công, báo 
     const mine = await hk.get(`/api/properties/${P}/housekeeping?mine=1`).expect(200);
     expect(mine.body.rooms.map((r: { number: string }) => r.number).sort()).toEqual(['102', '103']);
     expect(mine.body.rooms[0].assignedTo).toMatchObject({ id: hkUserId, name: 'Chị Lan buồng phòng' });
+    // danh sách nhân viên buồng phòng kèm khối lượng được giao; lễ tân không nằm trong danh sách
+    const staff = (await hk.get(`/api/properties/${P}/housekeeping/staff`).expect(200)).body as { id: string; rooms: number }[];
+    expect(staff.find((s) => s.id === hkUserId)?.rooms).toBe(2);
+    expect(staff.some((s) => s.id === foUserId)).toBe(false);
+    // nhân viên chỉ có chức danh buồng phòng (không gán vai trò trực tiếp) vẫn được giao phòng
+    const pos = await ctx.prisma.position.create({ data: { code: `HK-T${Date.now() % 100000}`, name: 'Buồng phòng thử', department: 'Buồng phòng', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS'] } });
+    const u = await ctx.prisma.user.create({ data: { username: `hk.pos${Date.now() % 100000}`, fullName: 'Chức danh buồng phòng', passwordHash: 'x', positions: { create: { positionId: pos.id, propertyId: P } } } });
+    await ctx.http().post(`/api/properties/${P}/housekeeping/assign`).send({ roomIds: [b.id], userId: u.id }).expect(201);
+    const staff2 = (await ctx.http().get(`/api/properties/${P}/housekeeping/staff`).expect(200)).body as { id: string; rooms: number }[];
+    expect(staff2.find((s) => s.id === u.id)?.rooms).toBe(1);
   });
 
   it('báo hỏng khoá bán phòng theo ngày; sửa xong thì mở bán lại và phòng về DIRTY', async () => {

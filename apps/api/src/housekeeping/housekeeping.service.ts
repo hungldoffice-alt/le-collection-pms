@@ -3,6 +3,7 @@ import { HousekeepingStatus, ReservationStatus, Role, RoomKind, RoomNightKind } 
 import { fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { can } from '../auth/auth.types';
+import { toAuthUser } from '../auth/auth.guard';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
 import { isUniqueViolation, PrismaService } from '../prisma/prisma.service';
@@ -162,13 +163,32 @@ export class HousekeepingService {
     return out;
   }
 
+  /**
+   * Nhân viên buồng phòng của cơ sở (vai trò trực tiếp hoặc qua chức danh), kèm số phòng được giao hôm nay
+   * và số phòng còn bẩn/đang dọn trong phần được giao: để trưởng bộ phận chia việc đều.
+   */
+  async staff(propertyId: string) {
+    const prop = await this.prisma.property.findUnique({ where: { id: propertyId } });
+    if (!prop) throw new NotFoundException('Không có cơ sở');
+    const users = await this.prisma.user.findMany({ where: { isActive: true }, include: { roles: true, positions: { include: { position: true } } }, orderBy: { fullName: 'asc' } });
+    const hk = users.filter((u) => isHkStaff(toAuthUser(u), propertyId));
+    const assigns = await this.prisma.hkAssignment.findMany({ where: { propertyId, businessDate: prop.businessDate }, select: { userId: true, roomId: true } });
+    const rooms = await this.prisma.room.findMany({ where: { id: { in: assigns.map((a) => a.roomId) } }, select: { id: true, hkStatus: true } });
+    const st = new Map(rooms.map((r) => [r.id, r.hkStatus]));
+    return hk.map((u) => {
+      const mine = assigns.filter((a) => a.userId === u.id);
+      return { id: u.id, fullName: u.fullName, rooms: mine.length, todo: mine.filter((a) => st.get(a.roomId) === S.DIRTY || st.get(a.roomId) === S.CLEANING).length };
+    });
+  }
+
   async assign(propertyId: string, roomIds: string[], userId: string | null, by: AuthUser) {
     const prop = await this.prisma.property.findUnique({ where: { id: propertyId } });
     if (!prop) throw new NotFoundException('Không có cơ sở');
     if (userId) {
-      const u = await this.prisma.user.findUnique({ where: { id: userId }, include: { roles: true } });
+      const u = await this.prisma.user.findUnique({ where: { id: userId }, include: { roles: true, positions: { include: { position: true } } } });
       if (!u || !u.isActive) throw new BadRequestException('Không có nhân viên này');
-      if (!can({ id: u.id, username: u.username, fullName: u.fullName, roles: u.roles }, [Role.HOUSEKEEPING], propertyId)) throw new BadRequestException('Nhân viên không thuộc buồng phòng của cơ sở này');
+      // Vai trò hiệu lực gồm cả vai trò của chức danh (vd "Buồng phòng kiêm"), không chỉ vai trò gán trực tiếp
+      if (!isHkStaff(toAuthUser(u), propertyId)) throw new BadRequestException('Nhân viên không thuộc buồng phòng của cơ sở này');
     }
     const rooms = await this.prisma.room.findMany({ where: { id: { in: roomIds }, propertyId }, select: { id: true } });
     if (rooms.length !== roomIds.length) throw new BadRequestException('Có phòng không thuộc cơ sở này');
@@ -229,4 +249,9 @@ export class HousekeepingService {
   listOutOfOrder(propertyId: string) {
     return this.prisma.roomOutOfOrder.findMany({ where: { propertyId, releasedAt: null }, orderBy: { fromDate: 'asc' } });
   }
+}
+
+/** Có vai trò buồng phòng tại cơ sở (gán trực tiếp hoặc qua chức danh, ở cơ sở hoặc toàn chuỗi); quản trị không tính */
+function isHkStaff(u: AuthUser, propertyId: string) {
+  return u.roles.some((r) => r.role === Role.HOUSEKEEPING && (r.propertyId === propertyId || r.propertyId === null));
 }

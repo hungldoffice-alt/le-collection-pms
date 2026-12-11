@@ -267,7 +267,7 @@ export function RequestActions({ r, canDecide, canCancel }: { r: PurchaseRequest
       )}
       {rejecting && (
         <>
-          <input className={cn(ui.input, 'h-10 w-48 sm:h-8')} placeholder="Lý do từ chối" value={why} onChange={(e) => setWhy(e.target.value)} />
+          <input className={cn(ui.input, 'h-11 w-48')} placeholder="Lý do từ chối" value={why} onChange={(e) => setWhy(e.target.value)} />
           <button className={ui.small} disabled={pending || !why.trim()} onClick={() => go(() => decideRequest(r.id, 'REJECT', why.trim()), () => setRejecting(false))}>Từ chối</button>
         </>
       )}

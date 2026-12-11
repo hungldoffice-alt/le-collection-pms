@@ -88,9 +88,9 @@ export default async function TapeChart({ searchParams }: { searchParams: { prop
       <PropertyChips items={properties.filter((p) => hasRooms(p.kind))} active={pid} href={(id) => `/tape-chart?property=${id}&days=${days}`} />
       {typeList.length > 1 && (
         <nav aria-label="Lọc hạng phòng" className="-mx-4 flex gap-2 overflow-x-auto px-4 text-sm [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
-          <Link href={q({ type: null })} aria-current={!searchParams.type ? 'page' : undefined} className={cn('inline-flex h-9 shrink-0 items-center rounded-full border px-3', !searchParams.type ? 'border-foreground font-medium' : 'bg-card hover:bg-muted')}>Tất cả hạng</Link>
+          <Link href={q({ type: null })} aria-current={!searchParams.type ? 'page' : undefined} className={cn('inline-flex h-11 shrink-0 items-center rounded-full border px-3', !searchParams.type ? 'border-foreground font-medium' : 'bg-card hover:bg-muted')}>Tất cả hạng</Link>
           {typeList.map((t) => (
-            <Link key={t.code} href={q({ type: t.code })} aria-current={searchParams.type === t.code ? 'page' : undefined} className={cn('inline-flex h-9 shrink-0 items-center rounded-full border px-3', searchParams.type === t.code ? 'border-foreground font-medium' : 'bg-card hover:bg-muted')}>{t.name}</Link>
+            <Link key={t.code} href={q({ type: t.code })} aria-current={searchParams.type === t.code ? 'page' : undefined} className={cn('inline-flex h-11 shrink-0 items-center rounded-full border px-3', searchParams.type === t.code ? 'border-foreground font-medium' : 'bg-card hover:bg-muted')}>{t.name}</Link>
           ))}
         </nav>
       )}
