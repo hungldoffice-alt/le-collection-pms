@@ -94,7 +94,7 @@ export class FrontDeskService {
         take: size,
         select: {
           id: true, code: true, status: true, channel: true, segment: true, checkIn: true, checkOut: true, adults: true, children: true, agentRef: true, createdAt: true, createdBy: true,
-          guest: { select: { fullName: true, nationality: true } },
+          guest: { select: { fullName: true, nationality: true, vip: true, blacklisted: true } },
           agent: { select: { id: true, name: true } },
           rooms: { select: { ratePerNight: true, room: { select: { number: true, roomType: { select: { code: true, name: true } } } } } },
           folios: { select: { id: true } },
@@ -110,7 +110,7 @@ export class FrontDeskService {
         const balance = r.folios.reduce((a, f) => a + (balances.get(f.id) ?? 0n), 0n);
         return {
           id: r.id, code: r.code, status: r.status, channel: r.channel, segment: r.segment, agent: r.agent?.name ?? null, agentId: r.agent?.id ?? null, agentRef: r.agentRef,
-          guest: r.guest.fullName, nationality: r.guest.nationality,
+          guest: r.guest.fullName, nationality: r.guest.nationality, vip: r.guest.vip, blacklisted: r.guest.blacklisted,
           checkIn: fromDbDate(r.checkIn), checkOut: fromDbDate(r.checkOut), nights, adults: r.adults, children: r.children,
           rooms: r.rooms.map((x) => ({ number: x.room.number, type: x.room.roomType.code })),
           adr: r.rooms.length ? (roomTotal / BigInt(nights * r.rooms.length || 1)).toString() : '0',
@@ -138,7 +138,7 @@ export class FrontDeskService {
     const r = await this.prisma.reservation.findUnique({
       where: { id },
       include: {
-        guest: { select: { id: true, fullName: true, phone: true, email: true, nationality: true, idType: true } },
+        guest: { select: { id: true, fullName: true, phone: true, email: true, nationality: true, idType: true, vip: true, tags: true, preferences: true, blacklisted: true, blacklistReason: true } },
         agent: { select: { id: true, code: true, name: true } },
         contract: { select: { id: true, code: true } },
         event: { select: { id: true, code: true, name: true } },
@@ -173,7 +173,7 @@ export class FrontDeskService {
       property: { id: r.property.id, name: r.property.name, businessDate: bd },
       checkIn, checkOut, nights, adults: r.adults, children: r.children,
       createdAt: r.createdAt.toISOString(), createdBy: r.createdBy,
-      guest: { id: r.guest.id, fullName: r.guest.fullName, phone: r.guest.phone, email: r.guest.email, nationality: r.guest.nationality, hasIdDocument: !!r.guest.idType },
+      guest: { id: r.guest.id, fullName: r.guest.fullName, phone: r.guest.phone, email: r.guest.email, nationality: r.guest.nationality, hasIdDocument: !!r.guest.idType, vip: r.guest.vip, tags: r.guest.tags, preferences: r.guest.preferences, blacklisted: r.guest.blacklisted, blacklistReason: r.guest.blacklistReason },
       rooms: r.rooms.map((x) => ({
         id: x.id, roomId: x.room.id, number: x.room.number, hkStatus: x.room.hkStatus, type: x.room.roomType,
         ratePerNight: x.ratePerNight.toString(),
