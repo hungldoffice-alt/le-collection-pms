@@ -11,6 +11,13 @@ const HK = [Role.HOUSEKEEPING, Role.MANAGER, Role.FRONT_OFFICE];
 export class HousekeepingController {
   constructor(private readonly hk: HousekeepingService) {}
 
+  /** Hotel Status: toàn cảnh phòng và house count của ngày kinh doanh */
+  @Allow([...HK, Role.ACCOUNTANT], 'param:propertyId')
+  @Get('properties/:propertyId/hotel-status')
+  hotelStatus(@Param('propertyId') propertyId: string, @CurrentUser() u: AuthUser) {
+    return this.hk.hotelStatus(propertyId, u);
+  }
+
   /** Bảng phòng cho buồng phòng; ?mine=1 chỉ phòng được phân công cho mình */
   @Allow(HK, 'param:propertyId')
   @Get('properties/:propertyId/housekeeping')

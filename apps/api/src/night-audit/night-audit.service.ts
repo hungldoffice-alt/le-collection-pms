@@ -19,6 +19,14 @@ export interface AuditIssues {
   businessDate: string;
   pendingArrivals: { id: string; code: string; guest: string }[];
   pendingDepartures: { id: string; code: string; guest: string; checkOut: string }[];
+  /** Cảnh báo không chặn chốt ngày: người chạy Night Audit xem và tự quyết */
+  warnings: AuditWarning[];
+}
+
+export interface AuditWarning {
+  kind: 'ZERO_RATE' | 'OPEN_FNB' | 'OPEN_SPA' | 'DUE_OUT_BALANCE' | 'OCCUPIED_BLOCKED' | 'ARRIVAL_NOT_READY';
+  title: string;
+  items: { id: string; ref: string; text: string; href?: string }[];
 }
 
 /**
@@ -49,14 +57,60 @@ export class NightAuditService {
       businessDate: fromDbDate(bd),
       pendingArrivals: arr.map((r) => ({ id: r.id, code: r.code, guest: r.guest.fullName })),
       pendingDepartures: dep.map((r) => ({ id: r.id, code: r.code, guest: r.guest.fullName, checkOut: fromDbDate(r.checkOut) })),
+      warnings: await this.warnings(tx, propertyId, bd),
     };
+  }
+
+  /** Kiểm tra trước Night Audit (theo Smile PMS): những việc nên xử lý trước khi chốt ngày nhưng không bắt buộc. */
+  private async warnings(tx: Tx | PrismaService, propertyId: string, bd: Date): Promise<AuditWarning[]> {
+    const end = new Date(bd.getTime() + 864e5);
+    const tomorrow = toDbDate(addDays(fromDbDate(bd), 1));
+    const vnd = (v: bigint) => Number(v).toLocaleString('vi-VN') + ' ₫';
+    const [zero, fnb, spa, dueOut, blocked, arrivals] = await Promise.all([
+      tx.reservationRoom.findMany({
+        where: { ratePerNight: 0n, reservation: { propertyId, status: ReservationStatus.CHECKED_IN }, nights: { some: { night: bd } } },
+        select: { room: { select: { number: true } }, reservation: { select: { id: true, code: true } } },
+      }),
+      tx.fnbCheck.findMany({ where: { propertyId, status: 'OPEN' }, select: { id: true, number: true, guestName: true, outlet: { select: { name: true } }, table: { select: { name: true } } }, orderBy: { number: 'asc' } }),
+      tx.spaAppointment.findMany({
+        where: { propertyId, startsAt: { lt: end }, status: { in: ['BOOKED', 'CHECKED_IN', 'IN_PROGRESS'] } },
+        select: { id: true, guestName: true, startsAt: true, status: true, service: { select: { name: true } } },
+        orderBy: { startsAt: 'asc' },
+      }),
+      tx.reservation.findMany({ where: { propertyId, status: ReservationStatus.CHECKED_IN, checkOut: tomorrow }, select: { id: true, code: true, guest: { select: { fullName: true } }, folios: { where: { status: 'OPEN' }, select: { id: true } } } }),
+      tx.roomNight.findMany({
+        where: { night: bd, room: { propertyId, hkStatus: { in: [HousekeepingStatus.OUT_OF_ORDER, HousekeepingStatus.OUT_OF_SERVICE] } }, reservationRoom: { reservation: { status: ReservationStatus.CHECKED_IN } } },
+        select: { room: { select: { number: true, hkStatus: true } }, reservationRoom: { select: { reservation: { select: { id: true, code: true } } } } },
+      }),
+      tx.reservationRoom.findMany({
+        where: { reservation: { propertyId, status: { in: [ReservationStatus.CONFIRMED, ReservationStatus.TENTATIVE] }, checkIn: tomorrow }, room: { hkStatus: { in: [HousekeepingStatus.DIRTY, HousekeepingStatus.CLEANING, HousekeepingStatus.OUT_OF_SERVICE, HousekeepingStatus.OUT_OF_ORDER] } } },
+        select: { room: { select: { number: true, hkStatus: true } }, reservation: { select: { id: true, code: true } } },
+      }),
+    ]);
+    const balances: { id: string; ref: string; text: string; href: string }[] = [];
+    for (const r of dueOut) {
+      let bal = 0n;
+      for (const f of r.folios) bal += await this.folio.balanceTx(tx as Tx, f.id);
+      if (bal > 0n) balances.push({ id: r.id, ref: r.code, text: `${r.guest.fullName}: còn nợ ${vnd(bal)}`, href: `/reservations/${r.id}` });
+    }
+    const HK_VI: Record<string, string> = { DIRTY: 'bẩn', CLEANING: 'đang dọn', OUT_OF_SERVICE: 'tạm ngừng', OUT_OF_ORDER: 'hỏng' };
+    const hhmm = (d: Date) => new Date(d.getTime() + 7 * 36e5).toISOString().slice(11, 16);
+    const all: AuditWarning[] = [
+      { kind: 'ZERO_RATE', title: 'Phòng có khách nhưng giá đêm bằng 0', items: zero.map((x) => ({ id: x.reservation.id, ref: x.reservation.code, text: `Phòng ${x.room.number}`, href: `/reservations/${x.reservation.id}` })) },
+      { kind: 'OPEN_FNB', title: 'Order nhà hàng chưa thanh toán', items: fnb.map((c) => ({ id: c.id, ref: c.number, text: [c.outlet.name, c.table?.name, c.guestName].filter(Boolean).join(', '), href: '/fnb' })) },
+      { kind: 'OPEN_SPA', title: 'Lịch spa trong ngày chưa hoàn tất', items: spa.map((a) => ({ id: a.id, ref: hhmm(a.startsAt), text: `${a.guestName}: ${a.service.name}`, href: '/spa' })) },
+      { kind: 'DUE_OUT_BALANCE', title: 'Khách trả phòng ngày mai còn nợ', items: balances },
+      { kind: 'OCCUPIED_BLOCKED', title: 'Phòng có khách đang ở nhưng báo hỏng hoặc tạm ngừng', items: blocked.map((n) => ({ id: n.reservationRoom!.reservation.id, ref: n.reservationRoom!.reservation.code, text: `Phòng ${n.room.number} (${HK_VI[n.room.hkStatus] ?? n.room.hkStatus})`, href: `/reservations/${n.reservationRoom!.reservation.id}` })) },
+      { kind: 'ARRIVAL_NOT_READY', title: 'Phòng cho khách đến ngày mai chưa sạch', items: arrivals.map((x) => ({ id: x.reservation.id, ref: x.reservation.code, text: `Phòng ${x.room.number} (${HK_VI[x.room.hkStatus] ?? x.room.hkStatus})`, href: `/reservations/${x.reservation.id}` })) },
+    ];
+    return all.filter((w) => w.items.length > 0);
   }
 
   async preview(propertyId: string) {
     const p = await this.prisma.property.findUnique({ where: { id: propertyId } });
     if (!p) throw new NotFoundException('Không có cơ sở ' + propertyId);
     const i = await this.issues(this.prisma, propertyId, p.businessDate);
-    return { ...i, ready: i.pendingArrivals.length === 0 && i.pendingDepartures.length === 0 };
+    return { ...i, ready: i.pendingArrivals.length === 0 && i.pendingDepartures.length === 0, warningCount: i.warnings.reduce((n, w) => n + w.items.length, 0) };
   }
 
   async run(propertyId: string, opts: { markNoShows?: boolean }, actor?: string) {
@@ -185,7 +239,7 @@ export class NightAuditService {
     await tx.property.update({ where: { id: propertyId }, data: { businessDate: toDbDate(next) } });
     const json = JSON.parse(JSON.stringify(summary)) as Prisma.InputJsonValue; // BigInt → chuỗi
     const done = await tx.nightAudit.update({ where: { id: na.id }, data: { status: NightAuditStatus.COMPLETED, step: 5, completedAt: new Date(), summary: json } });
-    await this.audit.log(tx, { actor, propertyId, action: 'night_audit.complete', entity: 'night_audit', entityId: na.id, before: { businessDate: bdIso }, after: { businessDate: next, voucherNo, journalLines: journal.length } });
+    await this.audit.log(tx, { actor, propertyId, action: 'night_audit.complete', entity: 'night_audit', entityId: na.id, before: { businessDate: bdIso }, after: { businessDate: next, voucherNo, journalLines: journal.length, warnings: iss.warnings.map((w) => ({ kind: w.kind, count: w.items.length, refs: w.items.map((x) => x.ref) })) } });
     return { ...done, voucherNo, nextBusinessDate: next, journal };
   }
 

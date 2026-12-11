@@ -44,6 +44,8 @@ export interface AuditPreview {
   ready: boolean;
   pendingArrivals: { id: string; code: string; guest: string }[];
   pendingDepartures: { id: string; code: string; guest: string; checkOut: string }[];
+  warnings: { kind: string; title: string; items: { id: string; ref: string; text: string; href?: string }[] }[];
+  warningCount: number;
 }
 export interface NightAuditSummary {
   businessDate: string;
@@ -100,6 +102,17 @@ export interface HkRoom {
   guest: string | null;
   assignedTo: { id: string; name: string } | null;
   priority: number;
+}
+export type HotelStatusRoom = Omit<HkRoom, 'priority'> & { reservationCode: string | null; reservationId: string | null; inHouse: { adults: number; children: number; checkOut: string } | null };
+export interface HotelStatus {
+  propertyId: string;
+  businessDate: string;
+  summary: {
+    total: number; occupied: number; occupancyPct: number; vacantClean: number; vacantDirty: number; occupiedClean: number; occupiedDirty: number;
+    outOfOrder: number; outOfService: number; arrivals: { done: number; due: number }; departures: { done: number; due: number };
+    guests: { adults: number; children: number }; arrivalNotReady: number;
+  };
+  rooms: HotelStatusRoom[];
 }
 export interface HkBoard {
   propertyId: string;
