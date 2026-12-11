@@ -19,6 +19,7 @@ export const LEDGER_ACCOUNTS = {
     CARD: '1121',
     EWALLET: '1121',
     VIETQR: '1121',
+    GIFT_VOUCHER: '3387', // khách dùng phiếu quà tặng: giảm doanh thu chưa thực hiện
   } as Record<string, string>,
 };
 
@@ -48,7 +49,7 @@ const USALI_VI: Record<string, string> = {
   ROOMS: 'Phòng', FB: 'Ẩm thực', SPA: 'Spa', MINIBAR: 'Minibar', OOD: 'Dịch vụ khác', MISC: 'Thu nhập khác',
 };
 const METHOD_VI: Record<string, string> = {
-  CASH: 'tiền mặt', BANK_TRANSFER: 'chuyển khoản', CARD: 'thẻ', EWALLET: 'ví điện tử', VIETQR: 'VietQR',
+  CASH: 'tiền mặt', BANK_TRANSFER: 'chuyển khoản', CARD: 'thẻ', EWALLET: 'ví điện tử', VIETQR: 'VietQR', GIFT_VOUCHER: 'phiếu quà tặng',
 };
 
 function pair(description: string, debit: string, credit: string, amount: bigint, usaliDept: string | null): JournalPair | null {
@@ -79,7 +80,7 @@ export function buildJournal(charges: JournalChargeInput[], payments: JournalPay
   }
   const byKey = <T>(m: Map<string, T>) => [...m.entries()].sort(([a], [b]) => a.localeCompare(b));
   const out: (JournalPair | null)[] = [];
-  for (const [, r] of byKey(rev)) out.push(pair(`Doanh thu ${USALI_VI[r.dept] ?? r.dept}`, accounts.RECEIVABLE, r.acct, r.amt, r.dept));
+  for (const [, r] of byKey(rev)) out.push(pair(r.acct === '3387' ? 'Bán phiếu quà tặng (doanh thu chưa thực hiện)' : `Doanh thu ${USALI_VI[r.dept] ?? r.dept}`, accounts.RECEIVABLE, r.acct, r.amt, r.dept));
   for (const [d, a] of byKey(sc)) out.push(pair(`Phí phục vụ ${USALI_VI[d] ?? d}`, accounts.RECEIVABLE, accounts.SERVICE_CHARGE, a, d));
   for (const [d, a] of byKey(vat)) out.push(pair(`VAT đầu ra ${USALI_VI[d] ?? d}`, accounts.RECEIVABLE, accounts.VAT_OUTPUT, a, d));
   for (const [m, a] of byKey(pay)) out.push(pair(`Thu tiền khách bằng ${METHOD_VI[m] ?? m}`, accounts.PAYMENT[m], accounts.RECEIVABLE, a, null));

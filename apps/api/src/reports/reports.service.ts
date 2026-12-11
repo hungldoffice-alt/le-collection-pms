@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ArInvoiceStatus, ReservationStatus, Role } from '@lc/db';
-import { fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
+import { fromDbDate, NON_REVENUE_DEPARTMENTS, toDbDate, type IsoDate } from '@lc/shared';
 import { AuthUser, can } from '../auth/auth.types';
 import type { ReportColumn, TableData } from '../common/xlsx';
 import { PrismaService } from '../prisma/prisma.service';
@@ -24,7 +24,7 @@ const FRONT: Role[] = [Role.FRONT_OFFICE, Role.MANAGER, Role.ACCOUNTANT];
 const FIN: Role[] = [Role.ACCOUNTANT, Role.MANAGER];
 const CASH: Role[] = [Role.FRONT_OFFICE, Role.ACCOUNTANT, Role.MANAGER];
 const STATUS_VI: Record<string, string> = { WAITLIST: 'Chờ', TENTATIVE: 'Tạm giữ', CONFIRMED: 'Đã xác nhận', CHECKED_IN: 'Đang ở', CHECKED_OUT: 'Đã trả phòng', CANCELLED: 'Đã huỷ', NO_SHOW: 'Không đến' };
-const METHOD_VI: Record<string, string> = { CASH: 'Tiền mặt', BANK_TRANSFER: 'Chuyển khoản', CARD: 'Thẻ', VIETQR: 'VietQR', EWALLET: 'Ví điện tử', CITY_LEDGER: 'Công nợ đối tác' };
+const METHOD_VI: Record<string, string> = { CASH: 'Tiền mặt', BANK_TRANSFER: 'Chuyển khoản', CARD: 'Thẻ', VIETQR: 'VietQR', EWALLET: 'Ví điện tử', CITY_LEDGER: 'Công nợ đối tác', GIFT_VOUCHER: 'Phiếu quà tặng' };
 const dmy = (s: string) => s.slice(0, 10).split('-').reverse().join('/');
 const sum = <T>(xs: T[], f: (x: T) => bigint) => xs.reduce((a, x) => a + f(x), 0n);
 
@@ -141,7 +141,8 @@ export class ReportsService {
   private async revenue(c: Ctx) {
     const g = await this.prisma.folioLine.groupBy({
       by: ['businessDate', 'department'],
-      where: { propertyId: c.pid!, businessDate: { gte: toDbDate(c.from), lte: toDbDate(c.to) } },
+      // tiền bán phiếu quà tặng chưa phải doanh thu
+      where: { propertyId: c.pid!, businessDate: { gte: toDbDate(c.from), lte: toDbDate(c.to) }, department: { notIn: [...NON_REVENUE_DEPARTMENTS] } },
       _sum: { net: true, serviceCharge: true, vat: true, gross: true },
       _count: { _all: true },
       orderBy: [{ businessDate: 'asc' }, { department: 'asc' }],

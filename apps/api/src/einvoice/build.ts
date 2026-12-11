@@ -35,8 +35,8 @@ export interface Built {
   excluded: bigint;
 }
 
-/** Bồi thường, thu nhập khác (TK 711) không thuộc đối tượng lập hoá đơn bán hàng, dịch vụ */
-const outOfScope = (l: SrcLine) => l.revenueAccount.startsWith('711');
+/** Bồi thường, thu nhập khác (TK 711) và tiền bán phiếu quà tặng (TK 3387, lập hoá đơn khi khách dùng phiếu) không lập hoá đơn ở đây */
+const outOfScope = (l: SrcLine) => l.revenueAccount.startsWith('711') || l.revenueAccount === '3387';
 const unitOf = (dept: string) => (dept === 'ROOM' || dept === 'EXTRA_BED' ? 'Đêm' : 'Lần');
 const round = (n: bigint, bp: number) => (n * BigInt(bp) + 5000n) / 10000n;
 
@@ -100,7 +100,7 @@ export const vnYear = (at: Date) => new Date(at.getTime() + 7 * 3_600_000).getUT
 
 /** Hình thức thanh toán ghi trên hoá đơn */
 export function paymentLabel(methods: string[]): string {
-  const set = new Set<string>(methods.map((m) => (m === 'CASH' ? 'TM' : m === 'CITY_LEDGER' ? 'Công nợ' : 'CK')));
+  const set = new Set<string>(methods.map((m) => (m === 'CASH' ? 'TM' : m === 'CITY_LEDGER' ? 'Công nợ' : m === 'GIFT_VOUCHER' ? 'Phiếu quà tặng' : 'CK')));
   if (!set.size) return 'TM/CK';
   return ['TM', 'CK', 'Công nợ'].filter((x) => set.has(x)).join('/');
 }

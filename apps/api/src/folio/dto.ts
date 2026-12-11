@@ -1,6 +1,6 @@
 import { PaymentMethod } from '@lc/db';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { DEPARTMENTS } from '@lc/shared';
 
 export class PostChargeDto {
@@ -34,6 +34,8 @@ export class PaymentDto {
   @IsOptional() @IsString() reference?: string;
   /** CITY_LEDGER: đối tác nhận công nợ; bỏ trống = đối tác của đặt phòng */
   @IsOptional() @IsUUID() agentId?: string;
+  /** GIFT_VOUCHER: mã phiếu quà tặng khách đưa */
+  @IsOptional() @IsString() @MaxLength(40) voucherCode?: string;
   /** Tiền đặt cọc nhận trước ngày đến */
   @IsOptional() @IsBoolean() isDeposit?: boolean;
 }
@@ -56,6 +58,7 @@ export class SettlePayment {
   @Matches(/^-?\d{1,15}$/, { message: 'amount phải là số nguyên VND' }) amount: string;
   @IsOptional() @IsString() reference?: string;
   @IsOptional() @IsUUID() agentId?: string;
+  @IsOptional() @IsString() @MaxLength(40) voucherCode?: string;
 }
 
 /** Trả phòng một bước: ghi các khoản thanh toán (nhiều hình thức, nhiều folio) rồi trả phòng trong cùng giao dịch. */

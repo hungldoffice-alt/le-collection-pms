@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { applyVoucherTx, checkVoucherTx } from '../vouchers/redeem';
 import { syncArInvoiceTx } from '../ar/ar-invoice';
 import { FolioLineType, FolioStatus, PaymentMethod, Prisma, Property } from '@lc/db';
 import { addDays, DEPARTMENTS, DepartmentCode, DepartmentDef, fromDbDate, isDepartment, splitInclusive, toDbDate } from '@lc/shared';
@@ -68,7 +69,7 @@ export class FolioService {
   }
 
   /** Thu tiền (số dương) hoặc hoàn tiền (số âm) vào folio, ghi theo ngày kinh doanh hiện tại. */
-  async pay(folioId: string, input: { method: PaymentMethod; amount?: string; reference?: string; agentId?: string; isDeposit?: boolean; currency?: string; foreignAmount?: string }, actor?: string) {
+  async pay(folioId: string, input: { method: PaymentMethod; amount?: string; reference?: string; agentId?: string; voucherCode?: string; isDeposit?: boolean; currency?: string; foreignAmount?: string }, actor?: string) {
     if (input.currency && input.currency !== 'VND') {
       // Ngoại tệ: quy đổi VND theo tỷ giá của ngày kinh doanh (hoặc tỷ giá gần nhất trong 7 ngày trước)
       if (!FOREIGN_METHODS.includes(input.method)) throw new BadRequestException('Ngoại tệ chỉ nhận tiền mặt, thẻ hoặc chuyển khoản');
@@ -88,11 +89,11 @@ export class FolioService {
     }
     const amount = BigInt(input.amount ?? '0');
     if (amount === 0n) throw new BadRequestException('Số tiền phải khác 0');
-    return this.prisma.$transaction((tx) => this.payTx(tx, { folioId, method: input.method, amount, reference: input.reference, agentId: input.agentId, isDeposit: input.isDeposit, actor }));
+    return this.prisma.$transaction((tx) => this.payTx(tx, { folioId, method: input.method, amount, reference: input.reference, agentId: input.agentId, voucherCode: input.voucherCode, isDeposit: input.isDeposit, actor }));
   }
 
   /** Ghi thanh toán trong transaction có sẵn: tự khoá chia sẻ cơ sở, chặn folio đã đóng. */
-  async payTx(tx: Tx, a: { folioId: string; method: PaymentMethod; amount: bigint; reference?: string; agentId?: string; isDeposit?: boolean; reversalOfId?: string; actor?: string; fx?: { currency: string; foreignAmount: Prisma.Decimal; exchangeRate: Prisma.Decimal } }) {
+  async payTx(tx: Tx, a: { folioId: string; method: PaymentMethod; amount: bigint; reference?: string; agentId?: string; voucherCode?: string; isDeposit?: boolean; reversalOfId?: string; actor?: string; fx?: { currency: string; foreignAmount: Prisma.Decimal; exchangeRate: Prisma.Decimal } }) {
     const folio = await tx.folio.findUnique({ where: { id: a.folioId }, include: { reservation: { select: { agentId: true, status: true } } } });
     if (!folio) throw new NotFoundException('Không có folio');
     const property = await lockPropertyShared(tx, folio.propertyId);
@@ -110,8 +111,12 @@ export class FolioService {
       if (st !== 'CONFIRMED' && st !== 'TENTATIVE') throw new BadRequestException('Đặt cọc chỉ ghi cho đặt phòng chưa nhận phòng');
       if (a.amount <= 0n) throw new BadRequestException('Tiền cọc phải lớn hơn 0; hoàn cọc ghi số âm không đánh dấu cọc');
     }
-    const p = await tx.payment.create({ data: { folioId: a.folioId, propertyId: property.id, businessDate: property.businessDate, method: a.method, amount: a.amount, reference: a.reference, agentId, isDeposit: a.isDeposit ?? false, reversalOfId: a.reversalOfId, createdBy: a.actor, ...(a.fx ? { currency: a.fx.currency, foreignAmount: a.fx.foreignAmount, exchangeRate: a.fx.exchangeRate } : {}) } });
+    // Phiếu quà tặng: khoá phiếu, kiểm tra hiệu lực và số dư trước khi ghi
+    const voucherId = a.method === PaymentMethod.GIFT_VOUCHER ? await checkVoucherTx(tx, { amount: a.amount, voucherCode: a.voucherCode, reversalOfId: a.reversalOfId, businessDate: property.businessDate }) : null;
+    if (a.isDeposit && voucherId) throw new BadRequestException('Không nhận cọc bằng phiếu quà tặng');
+    const p = await tx.payment.create({ data: { folioId: a.folioId, propertyId: property.id, businessDate: property.businessDate, method: a.method, amount: a.amount, reference: a.reference ?? (a.voucherCode && !a.reversalOfId ? `Phiếu ${a.voucherCode.trim().toUpperCase()}` : undefined), agentId, isDeposit: a.isDeposit ?? false, reversalOfId: a.reversalOfId, createdBy: a.actor, ...(a.fx ? { currency: a.fx.currency, foreignAmount: a.fx.foreignAmount, exchangeRate: a.fx.exchangeRate } : {}) } });
     await syncArInvoiceTx(tx, p, a.actor);
+    if (voucherId) await applyVoucherTx(tx, voucherId, p, a.actor);
     await this.audit.log(tx, { actor: a.actor, propertyId: property.id, action: a.reversalOfId ? 'folio.payment_reversal' : a.isDeposit ? 'folio.deposit' : a.amount > 0n ? 'folio.payment' : 'folio.refund', entity: 'payment', entityId: p.id, after: p, sensitive: a.amount < 0n });
     return p;
   }
@@ -126,7 +131,12 @@ export class FolioService {
   }
 
   async rebate(lineId: string, reason: string, amount?: string, actor?: string) {
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction((tx) => this.rebateTx(tx, lineId, reason, amount, actor));
+  }
+
+  /** Giảm trừ trong transaction có sẵn (dùng khi mở lại bill nhà hàng). */
+  async rebateTx(tx: Tx, lineId: string, reason: string, amount?: string, actor?: string) {
+    {
       const orig = await tx.folioLine.findUnique({ where: { id: lineId }, include: { folio: true } });
       if (!orig) throw new NotFoundException('Không có dòng folio');
       const property = await lockPropertyShared(tx, orig.propertyId);
@@ -161,7 +171,7 @@ export class FolioService {
       });
       await this.audit.log(tx, { actor, propertyId: orig.propertyId, action: audited ? 'folio.adjustment' : 'folio.rebate', entity: 'folio_line', entityId: line.id, before: { lineId: orig.id, gross: orig.gross }, after: { gross: line.gross, reason }, sensitive: true });
       return line;
-    });
+    }
   }
 
   /** Đóng folio vãng lai (spa, nhà hàng) khi đã thu đủ. Folio của đặt phòng đóng lúc trả phòng. */

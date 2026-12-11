@@ -47,6 +47,6 @@ export const vietQr = (folioId: string) => run(() => post<PaymentRequest>(`/foli
 
 export const splitCheck = (checkId: string, items: { itemId: string; quantity: number }[]) => run(() => post<{ id: string; number: string }>(`/fnb-checks/${checkId}/split`, { items }));
 export const mergeCheck = (checkId: string, fromCheckId: string) => run(() => post(`/fnb-checks/${checkId}/merge`, { fromCheckId }));
-export const payCheck = (checkId: string, payments: { method: string; amount: string; reference?: string }[]) => run(() => post<{ folioId: string; total: string; tendered: string; change: string }>(`/fnb-checks/${checkId}/pay`, { payments }));
+export const payCheck = (checkId: string, payments: { method: string; amount: string; reference?: string; voucherCode?: string }[]) => run(() => post<{ folioId: string; total: string; tendered: string; change: string }>(`/fnb-checks/${checkId}/pay`, { payments }));
 export const openShift = (propertyId: string, openingFloat: string, outletId?: string) => run(() => post(`/properties/${propertyId}/shifts`, { openingFloat, outletId }));
 export const closeShift = (id: string, countedCash: string, note?: string) => run(() => post(`/cashier-shifts/${id}/close`, { countedCash, note }));

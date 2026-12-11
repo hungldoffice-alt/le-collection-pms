@@ -9,7 +9,7 @@ import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { closeShift, openShift } from './actions';
 
-export const METHOD_VI: Record<string, string> = { CASH: 'Tiền mặt', CARD: 'Thẻ', BANK_TRANSFER: 'Chuyển khoản', EWALLET: 'Ví điện tử', VIETQR: 'VietQR', CITY_LEDGER: 'Công nợ' };
+export const METHOD_VI: Record<string, string> = { CASH: 'Tiền mặt', CARD: 'Thẻ', BANK_TRANSFER: 'Chuyển khoản', EWALLET: 'Ví điện tử', VIETQR: 'VietQR', CITY_LEDGER: 'Công nợ', GIFT_VOUCHER: 'Phiếu quà tặng' };
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
 const digits = (v: string) => v.replace(/\D/g, '');
 

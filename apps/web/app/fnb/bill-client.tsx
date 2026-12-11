@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { mergeCheck, payCheck, splitCheck } from './actions';
 import { METHOD_VI } from './shift-client';
 
-const METHODS = ['CASH', 'CARD', 'BANK_TRANSFER', 'EWALLET'] as const;
+const METHODS = ['CASH', 'CARD', 'BANK_TRANSFER', 'EWALLET', 'GIFT_VOUCHER'] as const;
 const digits = (v: string) => v.replace(/\D/g, '');
 
 /** Tách bill, gộp bill, thanh toán nhiều hình thức cho một order đang mở */
@@ -28,7 +28,7 @@ export function BillActions({ check, others, backHref }: { check: FnbCheck; othe
   const tendered = rows.reduce((a, r) => a + BigInt(r.amount || '0'), 0n);
   const cash = rows.filter((r) => r.method === 'CASH').reduce((a, r) => a + BigInt(r.amount || '0'), 0n);
   const change = tendered - total;
-  const payOk = rows.length > 0 && tendered >= total && change <= cash && rows.every((r) => r.amount !== '' && BigInt(r.amount) > 0n);
+  const payOk = rows.length > 0 && tendered >= total && change <= cash && rows.every((r) => r.amount !== '' && BigInt(r.amount) > 0n && (r.method !== 'GIFT_VOUCHER' || r.reference.trim().length >= 4));
   const picked = Object.entries(qty).filter(([, q]) => q > 0);
   const close = () => { setMode(null); setErr(''); };
   const go = <T,>(fn: () => Promise<{ error?: string; data?: T }>, after: (d: T | undefined) => void) =>
@@ -87,7 +87,7 @@ export function BillActions({ check, others, backHref }: { check: FnbCheck; othe
                       <select aria-label="Hình thức" className={ui.input} value={r.method} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, method: e.target.value } : x)))}>{METHODS.map((m) => <option key={m} value={m}>{METHOD_VI[m]}</option>)}</select>
                       <input aria-label="Số tiền" className={ui.input} inputMode="numeric" value={r.amount} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, amount: digits(e.target.value) } : x)))} />
                       <button className={ui.small} disabled={rows.length === 1} onClick={() => setRows(rows.filter((_, j) => j !== i))}>Bỏ</button>
-                      {r.method !== 'CASH' && <input aria-label="Mã giao dịch" placeholder="Mã giao dịch (tuỳ chọn)" className={cn(ui.input, 'col-span-3')} value={r.reference} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, reference: e.target.value } : x)))} />}
+                      {r.method !== 'CASH' && <input aria-label={r.method === 'GIFT_VOUCHER' ? 'Mã phiếu quà tặng' : 'Mã giao dịch'} placeholder={r.method === 'GIFT_VOUCHER' ? 'Mã phiếu quà tặng (GV-…)' : 'Mã giao dịch (tuỳ chọn)'} className={cn(ui.input, 'col-span-3')} value={r.reference} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, reference: e.target.value } : x)))} />}
                     </div>
                   ))}
                   <button className={ui.small} disabled={rows.length >= 6} onClick={() => setRows([...rows, { method: 'CARD', amount: total > tendered ? String(total - tendered) : '', reference: '' }])}>Thêm hình thức</button>
@@ -99,7 +99,7 @@ export function BillActions({ check, others, backHref }: { check: FnbCheck; othe
               {err && <Alert variant="destructive">{err}</Alert>}
               <DialogFooter>
                 {done ? <button className={ui.primary} onClick={() => router.push(backHref)}>Về sơ đồ bàn</button> : (
-                  <button className={ui.primary} disabled={pending || !payOk} onClick={() => go(() => payCheck(check.id, rows.map(({ reference, ...x }) => (reference.trim() ? { ...x, reference: reference.trim() } : x))), (d) => setDone({ change: (d as { change: string }).change }))}>Thu tiền và đóng bill</button>
+                  <button className={ui.primary} disabled={pending || !payOk} onClick={() => go(() => payCheck(check.id, rows.map(({ reference, ...x }) => (x.method === 'GIFT_VOUCHER' ? { ...x, voucherCode: reference.trim() } : reference.trim() ? { ...x, reference: reference.trim() } : x))), (d) => setDone({ change: (d as { change: string }).change }))}>Thu tiền và đóng bill</button>
                 )}
               </DialogFooter>
             </>

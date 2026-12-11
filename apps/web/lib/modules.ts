@@ -86,6 +86,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/ws/pos', label: 'Trang chủ', icon: LayoutDashboard, roles: [FNB, SPA, MG] },
       { href: '/fnb', label: 'Nhà hàng, bar', icon: UtensilsCrossed, roles: [FNB, MG, FO, AC] },
       { href: '/spa', label: 'Spa', icon: Flower2, roles: [SPA, MG, FO] },
+      { href: '/gift-vouchers', label: 'Phiếu quà tặng', icon: Gift, roles: [FNB, SPA, FO, MG, AC] },
     ],
   },
   {

@@ -34,7 +34,12 @@ export const DEPARTMENTS = {
   SHOP: { name: 'Cửa hàng', usali: 'OOD', revenueAccount: '5111' },
   DAMAGE: { name: 'Bồi thường hư hỏng', usali: 'MISC', revenueAccount: '711', vatBp: 0, serviceCharge: false },
   MISC: { name: 'Thu khác', usali: 'MISC', revenueAccount: '5113' },
+  /** Bán phiếu quà tặng: chưa phải doanh thu (Có 3387), không VAT, không phí phục vụ; ghi doanh thu khi khách dùng phiếu */
+  GIFT_VOUCHER: { name: 'Bán phiếu quà tặng', usali: 'NONOP', revenueAccount: '3387', vatBp: 0, serviceCharge: false },
 } as const satisfies Record<string, DepartmentDef>;
 
 export type DepartmentCode = keyof typeof DEPARTMENTS;
 export const isDepartment = (c: string): c is DepartmentCode => Object.prototype.hasOwnProperty.call(DEPARTMENTS, c);
+
+/** Bộ phận không phải doanh thu bán hàng (không vào báo cáo doanh thu, tờ khai VAT, hoá đơn điện tử) */
+export const NON_REVENUE_DEPARTMENTS: readonly string[] = ['GIFT_VOUCHER'];
