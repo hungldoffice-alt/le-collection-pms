@@ -157,3 +157,29 @@ export class DecideLeaveDto {
 export class MonthDto {
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'month dạng YYYY-MM' }) month: string;
 }
+
+export class CompGrantDto {
+  @IsUUID() employeeId: string;
+  @Matches(DATE) workDate: string;
+  @IsIn([0.5, 1]) days: number;
+  @IsString() @MinLength(3) @MaxLength(200) reason: string;
+  @IsOptional() @Matches(DATE) expiresOn?: string;
+}
+
+export const TRAINING_KINDS = ['INTERNAL', 'EXTERNAL', 'CERTIFICATE'] as const;
+export const TRAINING_RESULTS = ['PASS', 'FAIL', 'ATTENDED'] as const;
+
+export class TrainingDto {
+  @IsUUID() employeeId: string;
+  @IsIn(TRAINING_KINDS) kind: (typeof TRAINING_KINDS)[number];
+  @IsString() @MinLength(2) @MaxLength(200) title: string;
+  @IsOptional() @IsString() @MaxLength(120) provider?: string;
+  @Matches(DATE) startDate: string;
+  @IsOptional() @Matches(DATE) endDate?: string;
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 1 }) @Min(0) @Max(2000) hours?: number;
+  @IsOptional() @Matches(/^\d{1,12}$/) cost?: string;
+  @IsOptional() @IsIn(TRAINING_RESULTS) result?: string;
+  @IsOptional() @IsString() @MaxLength(60) certificateNo?: string;
+  @IsOptional() @Matches(DATE) expiresOn?: string;
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
+}

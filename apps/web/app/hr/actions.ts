@@ -30,3 +30,6 @@ export const decideLeave = (id: string, decision: 'APPROVE' | 'REJECT', note?: s
 export const cancelLeave = (id: string) => run(() => send(`/leave-requests/${id}/cancel`, 'POST'));
 export const lockTimesheet = (pid: string, month: string, lock: boolean) => run(() => send(`/properties/${pid}/timesheet/${lock ? 'lock' : 'unlock'}`, 'POST', { month }));
 export const clock = (action: 'IN' | 'OUT') => run(() => send<{ time: string; lateMinutes?: number; workedMinutes?: number }>('/me/clock', 'POST', { action }));
+export const grantComp = (body: Record<string, unknown>) => run(() => send('/comp-leave', 'POST', body));
+export const saveTraining = (id: string | null, body: Record<string, unknown>) => run(() => send(id ? `/training/${id}` : '/training', id ? 'PUT' : 'POST', body));
+export const deleteTraining = (id: string) => run(() => send(`/training/${id}`, 'DELETE'));

@@ -328,6 +328,69 @@ export class WorkforceService {
     return { year, entitled, used: u, pending: Number(pending._sum.days ?? 0), remaining: entitled - u };
   }
 
+  /**
+   * Ngày nghỉ bù còn dùng được tại ngày asOf: tổng ngày được cộng còn hạn, trừ đơn nghỉ bù (CL) đã duyệt hoặc đang chờ
+   * từ ngày được cộng sớm nhất còn hạn trở đi. Ngày cộng hết hạn mà chưa dùng thì mất.
+   */
+  async compBalance(employeeId: string, asOf: IsoDate) {
+    const credits = await this.prisma.compLeaveCredit.findMany({ where: { employeeId, revokedAt: null, expiresOn: { gte: toDbDate(asOf) } }, orderBy: { workDate: 'asc' } });
+    const earned = credits.reduce((a, c) => a + Number(c.days), 0);
+    if (!credits.length) return { earned: 0, used: 0, pending: 0, remaining: 0, nextExpiry: null as string | null };
+    const since = credits[0].workDate;
+    const sum = async (status: LeaveStatus) => Number((await this.prisma.leaveRequest.aggregate({ _sum: { days: true }, where: { employeeId, typeCode: 'CL', status, fromDate: { gte: since } } }))._sum.days ?? 0);
+    const used = await sum(LeaveStatus.APPROVED);
+    const pending = await sum(LeaveStatus.SUBMITTED);
+    const expiries = credits.map((c) => fromDbDate(c.expiresOn)).sort();
+    return { earned, used, pending, remaining: Math.max(0, earned - used), nextExpiry: expiries[0] ?? null };
+  }
+
+  async compCredits(employeeId: string, u: AuthUser) {
+    const e = await this.employee(employeeId);
+    this.assert(u, e.propertyId, HR_VIEW);
+    const rows = await this.prisma.compLeaveCredit.findMany({ where: { employeeId }, orderBy: { workDate: 'desc' }, take: 100 });
+    return { balance: await this.compBalance(employeeId, localDate(new Date())), credits: rows.map((r) => ({ ...r, workDate: fromDbDate(r.workDate), expiresOn: fromDbDate(r.expiresOn) })) };
+  }
+
+  /** Cộng ngày nghỉ bù cho ngày đi làm ngày nghỉ / lễ. Không tự cộng cho mình; ngày đó không được tính tăng ca. */
+  async grantComp(dto: { employeeId: string; workDate: string; days: number; reason: string; expiresOn?: string }, u: AuthUser) {
+    const e = await this.employee(dto.employeeId);
+    this.assert(u, e.propertyId);
+    if (e.userId === u.id) throw new ForbiddenException('Không tự cộng nghỉ bù cho mình');
+    const work = iso(dto.workDate);
+    const today = localDate(new Date());
+    if (work > today) throw new BadRequestException('Chỉ cộng nghỉ bù cho ngày đã đi làm');
+    if (work < addDays(today, -60)) throw new BadRequestException('Ngày đi làm quá 60 ngày, không cộng nữa');
+    const expires = dto.expiresOn ? iso(dto.expiresOn) : addDays(work, 90);
+    if (expires <= today) throw new BadRequestException('Hạn dùng phải sau hôm nay');
+    const att = await this.prisma.attendance.findUnique({ where: { employeeId_date: { employeeId: e.id, date: toDbDate(work) } } });
+    if (att?.otMinutes) throw new ConflictException('Ngày này đã tính tăng ca, không cộng nghỉ bù nữa');
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const c = await tx.compLeaveCredit.create({ data: { employeeId: e.id, workDate: toDbDate(work), days: new D(dto.days), expiresOn: toDbDate(expires), reason: dto.reason, createdBy: u.username } });
+        await this.audit.log(tx, { actor: u.username, propertyId: e.propertyId, action: 'hr.comp.grant', entity: 'comp_leave_credit', entityId: c.id, after: { workDate: work, days: dto.days, expires } });
+        return c;
+      });
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') throw new ConflictException('Ngày này đã được cộng nghỉ bù');
+      throw err;
+    }
+  }
+
+  /** Thu hồi ngày cộng nhầm: chỉ khi số còn lại vẫn đủ cho các đơn nghỉ bù đã duyệt / đang chờ */
+  async revokeComp(id: string, u: AuthUser) {
+    const c = await this.prisma.compLeaveCredit.findUnique({ where: { id }, include: { employee: true } });
+    if (!c) throw new NotFoundException('Không có ngày nghỉ bù');
+    this.assert(u, c.employee.propertyId);
+    if (c.revokedAt) throw new ConflictException('Đã thu hồi');
+    const b = await this.compBalance(c.employeeId, localDate(new Date()));
+    if (b.earned - Number(c.days) < b.used + b.pending) throw new ConflictException('Ngày bù này đã được dùng hoặc đang có đơn chờ duyệt');
+    return this.prisma.$transaction(async (tx) => {
+      const n = await tx.compLeaveCredit.update({ where: { id }, data: { revokedAt: new Date(), revokedBy: u.username } });
+      await this.audit.log(tx, { actor: u.username, propertyId: c.employee.propertyId, action: 'hr.comp.revoke', entity: 'comp_leave_credit', entityId: id, before: { days: c.days } });
+      return n;
+    });
+  }
+
   /** Số ngày nghỉ: các ngày trong khoảng trừ ngày được xếp nghỉ tuần (OFF) */
   private async countDays(employeeId: string, from: IsoDate, to: IsoDate, halfDay: boolean) {
     if (halfDay) return 0.5;
@@ -353,6 +416,10 @@ export class WorkforceService {
     if (type.code === 'AL') {
       const b = await this.annualBalance(e.id, Number(from.slice(0, 4)));
       if (days > b.remaining - b.pending) throw new ConflictException(`Không đủ phép năm: còn ${b.remaining - b.pending} ngày`);
+    }
+    if (type.code === 'CL') {
+      const b = await this.compBalance(e.id, from);
+      if (days > b.remaining - b.pending) throw new ConflictException(`Không đủ ngày nghỉ bù: còn ${Math.max(0, b.remaining - b.pending)} ngày`);
     }
     return this.prisma.$transaction(async (tx) => {
       const r = await tx.leaveRequest.create({ data: { employeeId: e.id, typeCode: type.code, fromDate: toDbDate(from), toDate: toDbDate(to), halfDay: !!dto.halfDay, days: new D(days), reason: dto.reason, requestedBy: u.username } });
@@ -381,6 +448,10 @@ export class WorkforceService {
       if (r.typeCode === 'AL') {
         const b = await this.annualBalance(r.employeeId, Number(from.slice(0, 4)));
         if (Number(r.days) > b.remaining) throw new ConflictException(`Không đủ phép năm: còn ${b.remaining} ngày`);
+      }
+      if (r.typeCode === 'CL') {
+        const b = await this.compBalance(r.employeeId, from);
+        if (Number(r.days) > b.remaining) throw new ConflictException(`Không đủ ngày nghỉ bù: còn ${b.remaining} ngày`);
       }
     }
     return this.prisma.$transaction(async (tx) => {
@@ -485,6 +556,7 @@ export class WorkforceService {
       this.prisma.leaveRequest.findMany({ where: { employeeId: e.id }, include: { type: true }, orderBy: { fromDate: 'desc' }, take: 20 }),
       this.annualBalance(e.id, Number(today.slice(0, 4))),
     ]);
+    const comp = await this.compBalance(e.id, today);
     return {
       employee: e,
       today,
@@ -492,6 +564,7 @@ export class WorkforceService {
       attendance: att.map((a) => ({ date: fromDbDate(a.date), status: a.status, checkIn: a.checkIn ? localTime(a.checkIn) : null, checkOut: a.checkOut ? localTime(a.checkOut) : null, lateMinutes: a.lateMinutes, workDays: a.workDays })),
       leaves: leaves.map((l) => ({ id: l.id, typeCode: l.typeCode, typeName: l.type.name, fromDate: fromDbDate(l.fromDate), toDate: fromDbDate(l.toDate), days: l.days, status: l.status, reason: l.reason })),
       balance,
+      comp,
     };
   }
 

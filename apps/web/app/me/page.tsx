@@ -25,6 +25,7 @@ export default async function MePage() {
       <div className="grid grid-cols-2 gap-3">
         <Stat label="Phép năm còn" value={w.balance?.remaining ?? 0} sub={`được ${w.balance?.entitled ?? 0}, đã nghỉ ${w.balance?.used ?? 0}`} />
         <Stat label="Đơn chờ duyệt" value={w.leaves?.filter((l) => l.status === 'SUBMITTED').length ?? 0} />
+        {!!w.comp?.earned && <Stat label="Nghỉ bù còn" value={w.comp.remaining} sub={w.comp.nextExpiry ? `hết hạn sớm nhất ${dmy(w.comp.nextExpiry)}` : undefined} />}
       </div>
       <section className="space-y-2">
         <h2 className="font-semibold">Lịch ca 2 tuần tới</h2>

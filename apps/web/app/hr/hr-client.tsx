@@ -2,14 +2,14 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import type { Allowance, AttendanceRow, EmployeeProfile, LeaveType, RosterView, WorkShift } from '@/lib/api';
+import type { Allowance, AttendanceRow, EmployeeProfile, LeaveType, RosterView, TrainingRecord, WorkShift } from '@/lib/api';
 import { Alert } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { addDaysIso, CONTRACT_VI, WEEKDAY } from './labels';
-import { cancelLeave, clock, copyWeek, createContract, createShift, decideLeave, endContract, lockTimesheet, myLeave, requestLeave, saveRoster, setAttendance, updateProfile, updateShift } from './actions';
+import { addDaysIso, CONTRACT_VI, TRAINING_KIND_VI, TRAINING_RESULT_VI, WEEKDAY } from './labels';
+import { cancelLeave, clock, deleteTraining, grantComp, saveTraining, copyWeek, createContract, createShift, decideLeave, endContract, lockTimesheet, myLeave, requestLeave, saveRoster, setAttendance, updateProfile, updateShift } from './actions';
 
 const digits = (v: string) => v.replace(/\D/g, '');
 
@@ -331,5 +331,74 @@ export function ClockButtons({ open }: { open: boolean }) {
       </div>
       {note}
     </div>
+  );
+}
+
+// ------------------------------------------------------------ nghỉ bù, đào tạo
+
+/** Cộng ngày nghỉ bù khi nhân viên đi làm ngày nghỉ tuần / ngày lễ (thay cho tiền tăng ca ngày đó) */
+export function CompDialog({ employees }: { employees: { id: string; code: string; fullName: string }[] }) {
+  const [open, setOpen] = useState(false);
+  const blank = { employeeId: employees[0]?.id ?? '', workDate: '', days: 1, reason: '', expiresOn: '' };
+  const [f, setF] = useState(blank);
+  const { go, pending, note, setErr } = useAct();
+  const ok = f.employeeId && f.workDate && f.reason.trim().length >= 3;
+  return (
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); setErr(''); }}>
+      <DialogTrigger className={ui.ghost}>Cộng nghỉ bù</DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Cộng ngày nghỉ bù</DialogTitle><DialogDescription>Cho ngày nhân viên đi làm vào ngày nghỉ tuần hoặc ngày lễ và chọn nghỉ bù thay vì nhận tiền tăng ca. Ngày bù dùng bằng đơn nghỉ loại Nghỉ bù, mặc định hết hạn sau 90 ngày.</DialogDescription></DialogHeader>
+        <div className="grid gap-3 text-sm sm:grid-cols-2">
+          <label className="space-y-1 sm:col-span-2">Nhân viên<select className={ui.input} value={f.employeeId} onChange={(e) => setF({ ...f, employeeId: e.target.value })}>{employees.map((e) => <option key={e.id} value={e.id}>{e.code} · {e.fullName}</option>)}</select></label>
+          <label className="space-y-1">Ngày đi làm<input type="date" className={ui.input} value={f.workDate} onChange={(e) => setF({ ...f, workDate: e.target.value })} /></label>
+          <label className="space-y-1">Số ngày bù<select className={ui.input} value={f.days} onChange={(e) => setF({ ...f, days: Number(e.target.value) })}><option value={1}>1 ngày</option><option value={0.5}>Nửa ngày</option></select></label>
+          <label className="space-y-1 sm:col-span-2">Lý do<input className={ui.input} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="Làm Chủ nhật thay ca, làm ngày lễ…" /></label>
+          <label className="space-y-1">Hạn dùng (tuỳ chọn)<input type="date" className={ui.input} value={f.expiresOn} onChange={(e) => setF({ ...f, expiresOn: e.target.value })} /></label>
+        </div>
+        {note}
+        <DialogFooter><button className={ui.primary} disabled={!ok || pending} onClick={() => go(() => grantComp({ employeeId: f.employeeId, workDate: f.workDate, days: f.days, reason: f.reason.trim(), ...(f.expiresOn ? { expiresOn: f.expiresOn } : {}) }), () => { setOpen(false); setF(blank); })}>Cộng ngày bù</button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function TrainingDialog({ employees, record }: { employees: { id: string; code: string; fullName: string }[]; record?: TrainingRecord }) {
+  const [open, setOpen] = useState(false);
+  const blank = { employeeId: record?.employeeId ?? employees[0]?.id ?? '', kind: record?.kind ?? 'INTERNAL', title: record?.title ?? '', provider: record?.provider ?? '', startDate: record?.startDate ?? '', endDate: record?.endDate ?? '', hours: record ? String(Number(record.hours)) : '', cost: record && record.cost !== '0' ? record.cost : '', result: record?.result ?? '', certificateNo: record?.certificateNo ?? '', expiresOn: record?.expiresOn ?? '', note: record?.note ?? '' };
+  const [f, setF] = useState(blank);
+  const { go, pending, note, setErr } = useAct();
+  const ok = f.employeeId && f.title.trim().length >= 2 && f.startDate;
+  const body = {
+    employeeId: f.employeeId, kind: f.kind, title: f.title.trim(), startDate: f.startDate,
+    ...(f.provider.trim() ? { provider: f.provider.trim() } : {}), ...(f.endDate ? { endDate: f.endDate } : {}), ...(f.hours ? { hours: Number(f.hours) } : {}),
+    ...(f.cost ? { cost: f.cost } : {}), ...(f.result ? { result: f.result } : {}), ...(f.certificateNo.trim() ? { certificateNo: f.certificateNo.trim() } : {}),
+    ...(f.expiresOn ? { expiresOn: f.expiresOn } : {}), ...(f.note.trim() ? { note: f.note.trim() } : {}),
+  };
+  return (
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); setErr(''); if (o) setF(blank); }}>
+      <DialogTrigger className={record ? ui.small : ui.primary}>{record ? 'Sửa' : 'Thêm khoá đào tạo'}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>{record ? 'Sửa hồ sơ đào tạo' : 'Thêm hồ sơ đào tạo'}</DialogTitle><DialogDescription>Chứng chỉ bắt buộc (an toàn thực phẩm, PCCC, sơ cứu…) có hạn sẽ được nhắc trước 60 ngày.</DialogDescription></DialogHeader>
+        <div className="grid gap-3 text-sm sm:grid-cols-2">
+          <label className="space-y-1 sm:col-span-2">Nhân viên<select className={ui.input} value={f.employeeId} disabled={!!record} onChange={(e) => setF({ ...f, employeeId: e.target.value })}>{employees.map((e) => <option key={e.id} value={e.id}>{e.code} · {e.fullName}</option>)}</select></label>
+          <label className="space-y-1 sm:col-span-2">Tên khoá / chứng chỉ<input className={ui.input} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
+          <label className="space-y-1">Loại<select className={ui.input} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as typeof f.kind })}>{Object.entries(TRAINING_KIND_VI).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+          <label className="space-y-1">Đơn vị đào tạo<input className={ui.input} value={f.provider} onChange={(e) => setF({ ...f, provider: e.target.value })} /></label>
+          <label className="space-y-1">Từ ngày<input type="date" className={ui.input} value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></label>
+          <label className="space-y-1">Đến ngày<input type="date" className={ui.input} value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></label>
+          <label className="space-y-1">Số giờ<input inputMode="decimal" className={ui.input} value={f.hours} onChange={(e) => setF({ ...f, hours: e.target.value.replace(/[^\d.]/g, '') })} /></label>
+          <label className="space-y-1">Chi phí (VND)<input inputMode="numeric" className={ui.input} value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value.replace(/\D/g, '') })} /></label>
+          <label className="space-y-1">Kết quả<select className={ui.input} value={f.result} onChange={(e) => setF({ ...f, result: e.target.value })}><option value="">Chưa có</option>{Object.entries(TRAINING_RESULT_VI).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+          <label className="space-y-1">Số chứng chỉ<input className={ui.input} value={f.certificateNo} onChange={(e) => setF({ ...f, certificateNo: e.target.value })} /></label>
+          <label className="space-y-1">Hạn chứng chỉ<input type="date" className={ui.input} value={f.expiresOn} onChange={(e) => setF({ ...f, expiresOn: e.target.value })} /></label>
+          <label className="space-y-1 sm:col-span-2">Ghi chú<input className={ui.input} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
+        </div>
+        {note}
+        <DialogFooter>
+          {record && <button className={ui.danger} disabled={pending} onClick={() => go(() => deleteTraining(record.id), () => setOpen(false))}>Xoá</button>}
+          <button className={ui.primary} disabled={!ok || pending} onClick={() => go(() => saveTraining(record?.id ?? null, body), () => setOpen(false))}>Lưu</button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -1030,6 +1030,8 @@ model Employee {
   attendance  Attendance[]
   leaves      LeaveRequest[]
   payslips    PayrollLine[]
+  compCredits CompLeaveCredit[]
+  trainings   TrainingRecord[]
 
   @@index([propertyId, status])
   @@map("employees")
@@ -2610,4 +2612,56 @@ model UserPosition {
   @@unique([userId, positionId, propertyId])
   @@index([positionId])
   @@map("user_positions")
+}
+
+// ---------------------------------------------------------------- Nghỉ bù, đào tạo (PR 54)
+
+/// Ngày nghỉ bù được cộng khi nhân viên đi làm ngày nghỉ tuần / ngày lễ mà chọn nghỉ bù thay cho tiền tăng ca.
+/// Dùng bằng đơn nghỉ loại CL; hết hạn sau expiresOn (mặc định 90 ngày).
+model CompLeaveCredit {
+  id         String    @id @default(uuid()) @db.Uuid
+  employeeId String    @map("employee_id") @db.Uuid
+  workDate   DateTime  @map("work_date") @db.Date
+  days       Decimal   @db.Decimal(3, 1)
+  expiresOn  DateTime  @map("expires_on") @db.Date
+  reason     String
+  createdAt  DateTime  @default(now()) @map("created_at")
+  createdBy  String    @map("created_by")
+  revokedAt  DateTime? @map("revoked_at")
+  revokedBy  String?   @map("revoked_by")
+  employee   Employee  @relation(fields: [employeeId], references: [id])
+
+  @@unique([employeeId, workDate])
+  @@map("comp_leave_credits")
+}
+
+enum TrainingKind {
+  INTERNAL // đào tạo nội bộ
+  EXTERNAL // khoá bên ngoài
+  CERTIFICATE // chứng chỉ bắt buộc (ATTP, PCCC, sơ cứu…)
+}
+
+/// Hồ sơ đào tạo của nhân viên: khoá học, số giờ, chi phí, kết quả, chứng chỉ và hạn chứng chỉ.
+model TrainingRecord {
+  id            String       @id @default(uuid()) @db.Uuid
+  employeeId    String       @map("employee_id") @db.Uuid
+  kind          TrainingKind @default(INTERNAL)
+  title         String
+  provider      String?
+  startDate     DateTime     @map("start_date") @db.Date
+  endDate       DateTime?    @map("end_date") @db.Date
+  hours         Decimal      @default(0) @db.Decimal(5, 1)
+  cost          BigInt       @default(0)
+  result        String? // PASS | FAIL | ATTENDED
+  certificateNo String?      @map("certificate_no")
+  expiresOn     DateTime?    @map("expires_on") @db.Date // hạn chứng chỉ
+  note          String?
+  createdAt     DateTime     @default(now()) @map("created_at")
+  createdBy     String       @map("created_by")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+  employee      Employee     @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId])
+  @@index([expiresOn])
+  @@map("training_records")
 }

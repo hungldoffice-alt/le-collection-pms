@@ -470,7 +470,7 @@ export type LeaveStatus = 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 export interface LeaveRequestRow { id: string; employeeId: string; typeCode: string; fromDate: string; toDate: string; halfDay: boolean; days: string; reason: string; status: LeaveStatus; requestedBy: string; decidedBy: string | null; decisionNote: string | null; employee: { code: string; fullName: string; department: string }; type: LeaveType }
 export interface TimesheetView { propertyId: string; month: string; from: string; to: string; locked: boolean; lockedBy: string | null; rows: { employee: { id: string; code: string; fullName: string; department: string; position: string; status: string }; workDays: number; presentDays: number; absentDays: number; lateCount: number; lateMinutes: number; otHours: number; paidLeave: number; unpaidLeave: number; missingCheckout: number }[] }
 export interface LeaveBalance { year: number; entitled: number; used: number; pending: number; remaining: number }
-export interface MyWork { employee: { id: string; code: string; fullName: string; propertyId: string; department: string; position: string } | null; today?: string; roster?: { date: string; kind: 'SHIFT' | 'OFF'; shift: { code: string; name: string; startTime: string; endTime: string } | null }[]; attendance?: { date: string; status: string; checkIn: string | null; checkOut: string | null; lateMinutes: number; workDays: string }[]; leaves?: { id: string; typeCode: string; typeName: string; fromDate: string; toDate: string; days: string; status: LeaveStatus; reason: string }[]; balance?: LeaveBalance }
+export interface MyWork { employee: { id: string; code: string; fullName: string; propertyId: string; department: string; position: string } | null; today?: string; roster?: { date: string; kind: 'SHIFT' | 'OFF'; shift: { code: string; name: string; startTime: string; endTime: string } | null }[]; attendance?: { date: string; status: string; checkIn: string | null; checkOut: string | null; lateMinutes: number; workDays: string }[]; leaves?: { id: string; typeCode: string; typeName: string; fromDate: string; toDate: string; days: string; status: LeaveStatus; reason: string }[]; balance?: LeaveBalance; comp?: CompBalance }
 
 // ---------------------------------------------------------------- Tính lương (PR 40)
 export type PayrollStatus = 'DRAFT' | 'APPROVED' | 'PAID' | 'CANCELLED';
@@ -535,3 +535,7 @@ export interface Workspace {
   stats: { key: string; label: string; value: string; sub?: string; kind?: 'count' | 'money' | 'percent' }[];
   tasks: InboxItem[];
 }
+
+export interface CompBalance { earned: number; used: number; pending: number; remaining: number; nextExpiry: string | null }
+export interface TrainingRecord { id: string; employeeId: string; kind: 'INTERNAL' | 'EXTERNAL' | 'CERTIFICATE'; title: string; provider: string | null; startDate: string; endDate: string | null; hours: string; cost: string; result: string | null; certificateNo: string | null; expiresOn: string | null; note: string | null; employee?: { code: string; fullName: string; department: string } }
+export interface TrainingView { year: number; records: TrainingRecord[]; summary: { courses: number; people: number; hours: number; cost: string }; expiring: (TrainingRecord & { expired: boolean })[] }
