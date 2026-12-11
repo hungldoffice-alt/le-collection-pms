@@ -349,6 +349,7 @@ export interface ReservationOverview {
   waitlist: { roomType: { id: string; code: string; name: string } | null; rooms: number } | null;
   sharers: { id: string; fullName: string; nationality: string; folioId: string | null; leftAt: string | null; room: string | null }[];
   agentRef: string | null; agent: { id: string; code: string; name: string } | null; contract: { id: string; code: string } | null; event: { id: string; code: string; name: string } | null;
+  ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan } | null; noPost: boolean;
   property: { id: string; name: string; businessDate: string };
   checkIn: string; checkOut: string; nights: number; adults: number; children: number; createdAt: string; createdBy: string | null;
   guest: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; hasIdDocument: boolean; vip: string | null; tags: string[]; preferences: string | null; blacklisted: boolean; blacklistReason: string | null };
@@ -377,7 +378,7 @@ export interface MovementRow { id: string; code: string; status: ReservationStat
 export interface FolioDetail {
   id: string; label: string; status: 'OPEN' | 'CLOSED';
   lines: { id: string; businessDate: string; type: string; department: string; description: string; quantity: number; gross: string; nightAuditId: string | null; reversalOfId: string | null; cancelled: boolean }[];
-  payments: { id: string; businessDate: string; method: string; amount: string; reference: string | null; nightAuditId: string | null; reversalOfId: string | null; isDeposit: boolean; cancelled: boolean }[];
+  payments: { id: string; businessDate: string; method: string; amount: string; reference: string | null; nightAuditId: string | null; reversalOfId: string | null; isDeposit: boolean; cancelled: boolean; currency?: string; foreignAmount?: string | null; exchangeRate?: string | null }[];
   totals: { gross: string; paid: string; balance: string };
 }
 
@@ -395,3 +396,58 @@ export interface GuestDetail {
 export interface DuplicateCluster { reasons: GuestDuplicate['reasons']; guests: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; createdAt: string; stays: number; lastStay: string | null }[] }
 export interface ShiftTotals { byMethod: Record<string, { amount: string; count: number }>; cashIn: string; total: string; expectedCash: string }
 export interface CashierShift { id: string; propertyId: string; outletId: string | null; username: string; fullName: string | null; businessDate: string; openedAt: string; openingFloat: string; closedAt: string | null; countedCash: string | null; expectedCash: string; variance: string | null; note: string | null; totals: ShiftTotals }
+
+// ---------------------------------------------------------------- giá và dịch vụ
+export type MealPlan = 'RO' | 'BB' | 'HB' | 'FB';
+export interface RatePlanPrice { id: string; ratePlanId: string; roomTypeId: string; fromDate: string; toDate: string; price: string }
+export interface RatePlanPackage { id: string; ratePlanId: string; department: string; name: string; adultAmount: string; childAmount: string }
+export interface RatePlan { id: string; propertyId: string; code: string; name: string; mealPlan: MealPlan; refundable: boolean; description: string | null; isActive: boolean; sort: number; prices: RatePlanPrice[]; packages: RatePlanPackage[] }
+export interface RateQuote { ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan; refundable: boolean }; nights: { night: string; rate: string }[]; total: string; average: string; packages: RatePlanPackage[] }
+export interface ExchangeRateRow { currency: string; date: string; rate: string; createdBy: string | null }
+export interface SpecialService { id: string; propertyId: string; code: string; name: string; price: string; department: string; forHousekeeping: boolean; isActive: boolean }
+export type ReservationServiceStatus = 'PENDING' | 'DONE' | 'CANCELLED';
+export interface ReservationServiceRow { id: string; reservationId: string; serviceId: string; serviceDate: string; quantity: number; note: string | null; status: ReservationServiceStatus; doneBy: string | null; doneAt: string | null; folioLineId: string | null; createdBy: string | null; service: SpecialService }
+export interface ServiceTasks { date: string; tasks: (ReservationServiceRow & { reservation: { id: string; code: string; status: ReservationStatus; guest: { fullName: string }; rooms: { room: { number: string } }[] } })[] }
+export type LostItemStatus = 'HELD' | 'RETURNED' | 'DISPOSED';
+export interface LostItem { id: string; itemNo: string; propertyId: string; foundAt: string; location: string; roomNumber: string | null; description: string; foundBy: string; storedAt: string | null; status: LostItemStatus; guestName: string | null; returnedTo: string | null; closedAt: string | null; closeNote: string | null }
+
+// ---------------------------------------------------------------- Kho và mua hàng
+export type StockGroup = 'BEVERAGE' | 'FOOD' | 'AMENITY' | 'MINIBAR' | 'SPA' | 'CLEANING' | 'ENGINEERING' | 'OFFICE' | 'OTHER';
+export interface StockItem { id: string; code: string; name: string; unit: string; group: StockGroup; inventoryAccount: string; expenseAccount: string; reorderLevel: string | null; isActive: boolean }
+export interface Warehouse { id: string; code: string; propertyId: string; name: string; usaliDept: string | null; isActive: boolean }
+export interface StockBalanceRow { warehouseId: string; warehouse: { code: string; name: string; propertyId: string }; item: { id: string; code: string; name: string; unit: string; group: StockGroup; reorderLevel: string | null }; qty: string; value: string; avgCost: string; low: boolean }
+export type StockDocType = 'RECEIPT' | 'ISSUE' | 'TRANSFER' | 'COUNT';
+export interface StockDocRow { id: string; docNo: string; type: StockDocType; propertyId: string; warehouseId: string; toWarehouseId: string | null; docDate: string; description: string; net: string; vat: string; status: 'POSTED' | 'CANCELLED'; supplier: { code: string; name: string } | null; _count: { lines: number }; createdBy: string | null }
+export interface StockDocDetail extends Omit<StockDocRow, '_count' | 'supplier'> {
+  supplier: { code: string; name: string; taxCode: string | null } | null;
+  purchaseOrder: { id: string; orderNo: string } | null;
+  payMethod: string | null; invoiceSerial: string | null; invoiceNo: string | null; invoiceDate: string | null; vatRateBp: number | null; expenseAccount: string | null; usaliDept: string | null; cancelReason: string | null; createdAt: string;
+  voucherNo: string | null; cancelVoucherNo: string | null; warehouse: { code: string; name: string } | null; toWarehouse: { code: string; name: string } | null;
+  lines: { id: string; lineNo: number; itemId: string; qty: string; unitCost: string; amount: string; systemQty: string | null; countedQty: string | null; item: { code: string; name: string; unit: string } }[];
+}
+export interface StockCard { warehouse: { id: string; code: string; name: string }; item: StockItem; opening: { qty: string; value: string }; moves: { id: string; moveDate: string; qty: string; value: string; balanceQty: string; balanceValue: string; doc: { docNo: string; type: StockDocType; description: string; status: string } }[] }
+export type PurchaseRequestStatus = 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'ORDERED' | 'CANCELLED';
+export interface PurchaseRequestRow { id: string; requestNo: string; propertyId: string; department: string; neededBy: string | null; note: string | null; status: PurchaseRequestStatus; requestedBy: string; decidedBy: string | null; decidedAt: string | null; decisionNote: string | null; createdAt: string; lines: { id: string; itemId: string; qty: string; estPrice: string | null; note: string | null }[]; orders: { id: string; orderNo: string; status: string }[] }
+export type PurchaseOrderStatus = 'OPEN' | 'PARTIAL' | 'RECEIVED' | 'CANCELLED';
+export interface PurchaseOrderRow { id: string; orderNo: string; propertyId: string; supplierId: string; warehouseId: string; requestId: string | null; expectedDate: string | null; vatRateBp: number | null; note: string | null; status: PurchaseOrderStatus; createdBy: string; createdAt: string; supplier: { code: string; name: string }; request: { requestNo: string } | null; lines: { id: string; itemId: string; qty: string; unitPrice: string; receivedQty: string }[] }
+
+// ---------------------------------------------------------------- công nợ phải thu, báo cáo
+export interface ArAccount { id: string; code: string; name: string; kind: string; taxCode: string | null; email: string | null; billingEmail: string | null; phone: string | null; address: string | null; isActive: boolean; paymentTermDays: number; creditLimit: string | null; outstanding: string; overdue: string; openInvoices: number; unapplied: string; available: string | null }
+export interface ArInvoiceRow { id: string; invoiceNo: string; propertyId: string; agentId: string; folioId: string; reservationId: string | null; guestName: string | null; issueDate: string; dueDate: string; amount: string; status: 'OPEN' | 'PAID' | 'VOID'; paid: string; open: string; agent: { code: string; name: string }; allocations: { id: string; amount: string; receipt: { receiptNo: string; date: string } }[] }
+export interface ArReceiptRow { id: string; receiptNo: string; agentId: string; propertyId: string | null; date: string; method: 'CASH' | 'BANK'; amount: string; description: string | null; createdBy: string | null; applied: string; unapplied: string; agent: { code: string; name: string }; allocations: { id: string; amount: string; unappliedAt: string | null; invoice: { invoiceNo: string } }[] }
+export interface ArStatement { agent: { id: string; code: string; name: string; taxCode: string | null; address: string | null; billingEmail: string | null }; from: string; to: string; opening: string; closing: string; outstanding: string; totals: { debit: string; credit: string }; lines: { date: string; no: string; description: string; dueDate: string | null; debit: string; credit: string; balance: string }[] }
+export interface CityLedgerQueue { businessDate: string; items: { folioId: string; label: string; balance: string; reservation: { id: string; code: string; checkOut: string; agentRef: string | null; guest: string; rooms: string[] }; agent: { id: string; code: string; name: string } | null }[] }
+export interface ReportDef { key: string; group: string; title: string; description: string; params: ('property' | 'date' | 'range' | 'asOf')[]; needsProperty: boolean }
+export interface ReportColumn { key: string; label: string; type?: 'text' | 'money' | 'int' | 'date' | 'percent' }
+export interface ReportResult { key: string; title: string; subtitle?: string; columns: ReportColumn[]; rows: Record<string, string | number | null>[]; totals?: Record<string, string | number | null> | null; params: { pid: string | null; date: string; from: string; to: string } }
+export type AssetKind = 'FIXED_TANGIBLE' | 'FIXED_INTANGIBLE' | 'TOOL' | 'PREPAID';
+export type AssetStatus = 'ACTIVE' | 'FULLY_DEPRECIATED' | 'DISPOSED';
+export interface AssetRow { id: string; code: string; name: string; kind: AssetKind; propertyId: string; usaliDept: string | null; location: string | null; assetAccount: string; accumAccount: string | null; expenseAccount: string; cost: string; openingAccum: string; months: number; startMonth: string; acquiredOn: string; source: string; status: AssetStatus; disposedOn: string | null; note: string | null; accumulated: string; bookValue: string; monthsPosted: number; lastPeriod: string | null }
+export interface DepreciationPreview { period: string; postingDate: string; total: string; lines: { assetId: string; code: string; name: string; propertyId: string; amount: string; skip?: string }[] }
+export interface DepreciationRun { id: string; voucherNo: string; propertyId: string | null; postingDate: string; period: string | null; total: string; reversedBy: string | null; createdBy: string | null }
+export interface JournalTemplateLine { account: string; side: 'D' | 'C'; amount: string; usaliDept?: string; propertyId?: string; description?: string }
+export interface JournalTemplateRow { id: string; code: string; name: string; voucherType: string; propertyId: string | null; description: string; lines: JournalTemplateLine[]; isActive: boolean }
+export type AllocationBasis = 'FIXED' | 'ROOMS' | 'REVENUE';
+export interface AllocationRuleRow { id: string; code: string; name: string; account: string; basis: AllocationBasis; shares: { propertyId: string; percent: number }[] | null; targets: string[]; isActive: boolean }
+export interface AllocationPreview { rule: string; period: string; postingDate: string; amount: string; totalWeight: string; shares: { propertyId: string; weight: string; amount: string }[] }
+export interface JournalHistoryRow { id: string; voucherNo: string; source: 'TEMPLATE' | 'ALLOC'; refId: string | null; propertyId: string | null; postingDate: string; description: string; total: string; reversedBy: string | null }

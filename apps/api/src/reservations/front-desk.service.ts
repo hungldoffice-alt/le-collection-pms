@@ -142,6 +142,7 @@ export class FrontDeskService {
         agent: { select: { id: true, code: true, name: true } },
         contract: { select: { id: true, code: true } },
         event: { select: { id: true, code: true, name: true } },
+        ratePlan: { select: { id: true, code: true, name: true, mealPlan: true } },
         property: { select: { id: true, name: true, businessDate: true } },
         rooms: { include: { room: { select: { id: true, number: true, hkStatus: true, roomType: { select: { code: true, name: true } } } }, nights: { select: { night: true, roomId: true, kind: true }, orderBy: { night: 'asc' } } } },
         folios: { select: { id: true, label: true, status: true } },
@@ -168,6 +169,7 @@ export class FrontDeskService {
       arrival: { eta: r.eta, etd: r.etd, arrivalFlight: r.arrivalFlight, departureFlight: r.departureFlight, pickup: r.pickup, dropoff: r.dropoff },
       waitlist: r.status === ReservationStatus.WAITLIST ? { roomType: wlType, rooms: r.waitlistRooms ?? 1 } : null,
       agentRef: r.agentRef, agent: r.agent, contract: r.contract, event: r.event,
+      ratePlan: r.ratePlan, noPost: r.noPost,
       property: { id: r.property.id, name: r.property.name, businessDate: bd },
       checkIn, checkOut, nights, adults: r.adults, children: r.children,
       createdAt: r.createdAt.toISOString(), createdBy: r.createdBy,
@@ -222,7 +224,7 @@ export class FrontDeskService {
         await tx.guest.update({ where: { id: res.guestId }, data: dto.guest });
       }
       const data: Prisma.ReservationUpdateInput = {};
-      for (const k of ['adults', 'children', 'note', 'specialRequest', 'channel', 'segment', 'agentRef', 'eta', 'etd', 'arrivalFlight', 'departureFlight', 'pickup', 'dropoff'] as const) if (dto[k] !== undefined) (data as Record<string, unknown>)[k] = dto[k];
+      for (const k of ['adults', 'children', 'note', 'specialRequest', 'channel', 'segment', 'agentRef', 'eta', 'etd', 'arrivalFlight', 'departureFlight', 'pickup', 'dropoff', 'noPost'] as const) if (dto[k] !== undefined) (data as Record<string, unknown>)[k] = dto[k];
       if (dto.channel && dto.segment === undefined && !res.segment) {
         const src = await tx.bookingSource.findUnique({ where: { propertyId_name: { propertyId: res.propertyId, name: dto.channel } } });
         if (src?.defaultSegment) data.segment = src.defaultSegment;
@@ -315,6 +317,8 @@ export class FrontDeskService {
       const rr = res.rooms.find((x) => x.id === dto.reservationRoomId);
       if (!rr) throw new NotFoundException('Dòng phòng không thuộc đặt phòng này');
       const out = await tx.reservationRoom.update({ where: { id: rr.id }, data: { ratePerNight: BigInt(dto.ratePerNight) } });
+      // Sửa giá tay: bỏ giá từng đêm theo mùa, mọi đêm còn lại tính theo giá mới
+      await tx.reservationNightRate.deleteMany({ where: { reservationRoomId: rr.id } });
       await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.set_rate', entity: 'reservation', entityId: id, before: { ratePerNight: rr.ratePerNight.toString() }, after: { ratePerNight: dto.ratePerNight } });
       return { id: out.id, ratePerNight: out.ratePerNight.toString() };
     });

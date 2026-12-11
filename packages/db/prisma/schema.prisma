@@ -42,6 +42,12 @@ model Property {
   events           Event[]
   bookingSources   BookingSource[]
   marketSegments   MarketSegment[]
+  ratePlans        RatePlan[]
+  specialServices  SpecialService[]
+  lostItems        LostItem[]
+  warehouses       Warehouse[]
+
+  assets Asset[]
 
   @@map("properties")
 }
@@ -59,6 +65,7 @@ model RoomType {
   contractRates ContractRate[]
   allotments    Allotment[]
   eventBlocks   EventRoomBlock[]
+  ratePrices    RatePlanPrice[]
 
   @@unique([propertyId, code])
   @@map("room_types")
@@ -191,57 +198,61 @@ enum ReservationStatus {
 }
 
 model Reservation {
-  id                 String            @id @default(uuid()) @db.Uuid
-  code               String            @unique
-  propertyId         String            @map("property_id")
-  guestId            String            @map("guest_id") @db.Uuid
-  status             ReservationStatus @default(CONFIRMED)
-  channel            String            @default("DIRECT")
-  checkIn            DateTime          @map("check_in") @db.Date
-  checkOut           DateTime          @map("check_out") @db.Date
-  adults             Int               @default(2)
-  children           Int               @default(0)
+  id                 String               @id @default(uuid()) @db.Uuid
+  code               String               @unique
+  propertyId         String               @map("property_id")
+  guestId            String               @map("guest_id") @db.Uuid
+  status             ReservationStatus    @default(CONFIRMED)
+  channel            String               @default("DIRECT")
+  checkIn            DateTime             @map("check_in") @db.Date
+  checkOut           DateTime             @map("check_out") @db.Date
+  adults             Int                  @default(2)
+  children           Int                  @default(0)
   note               String?
-  holdExpiresAt      DateTime?         @map("hold_expires_at") // giữ phòng online (TENTATIVE): quá hạn thì tự nhả
-  agentId            String?           @map("agent_id") @db.Uuid // đặt qua đại lý / công ty
-  contractId         String?           @map("contract_id") @db.Uuid
-  agentRef           String?           @map("agent_ref") // mã voucher / booking của đại lý
+  holdExpiresAt      DateTime?            @map("hold_expires_at") // giữ phòng online (TENTATIVE): quá hạn thì tự nhả
+  agentId            String?              @map("agent_id") @db.Uuid // đặt qua đại lý / công ty
+  contractId         String?              @map("contract_id") @db.Uuid
+  agentRef           String?              @map("agent_ref") // mã voucher / booking của đại lý
   segment            String? // phân khúc thị trường (tên trong market_segments của cơ sở)
-  specialRequest     String?           @map("special_request") // yêu cầu đặc biệt của khách (giường phụ, tầng cao…)
-  cancelReason       String?           @map("cancel_reason")
-  cancelNo           String?           @unique @map("cancel_no") // số huỷ báo cho khách / đại lý
-  cancelledAt        DateTime?         @map("cancelled_at")
-  cancelledBy        String?           @map("cancelled_by")
+  specialRequest     String?              @map("special_request") // yêu cầu đặc biệt của khách (giường phụ, tầng cao…)
+  cancelReason       String?              @map("cancel_reason")
+  cancelNo           String?              @unique @map("cancel_no") // số huỷ báo cho khách / đại lý
+  cancelledAt        DateTime?            @map("cancelled_at")
+  cancelledBy        String?              @map("cancelled_by")
   eta                String? // giờ đến dự kiến HH:MM
   etd                String? // giờ đi dự kiến HH:MM
-  arrivalFlight      String?           @map("arrival_flight")
-  departureFlight    String?           @map("departure_flight")
-  pickup             Boolean           @default(false) // cần đón sân bay
-  dropoff            Boolean           @default(false) // cần tiễn sân bay
-  waitlistRoomTypeId String?           @map("waitlist_room_type_id") @db.Uuid // danh sách chờ: hạng phòng muốn đặt
-  waitlistRooms      Int?              @map("waitlist_rooms") // danh sách chờ: số phòng
-  copiedFromId       String?           @map("copied_from_id") @db.Uuid // nhân bản từ đặt phòng này
-  checkedOutAt       DateTime?         @map("checked_out_at")
-  checkedOutOn       DateTime?         @map("checked_out_on") @db.Date // ngày kinh doanh lúc trả phòng (huỷ trả phòng chỉ trong ngày này)
-  createdAt          DateTime          @default(now()) @map("created_at")
-  createdBy          String?           @map("created_by")
-  property           Property          @relation(fields: [propertyId], references: [id])
-  guest              Guest             @relation(fields: [guestId], references: [id])
+  arrivalFlight      String?              @map("arrival_flight")
+  departureFlight    String?              @map("departure_flight")
+  pickup             Boolean              @default(false) // cần đón sân bay
+  dropoff            Boolean              @default(false) // cần tiễn sân bay
+  waitlistRoomTypeId String?              @map("waitlist_room_type_id") @db.Uuid // danh sách chờ: hạng phòng muốn đặt
+  waitlistRooms      Int?                 @map("waitlist_rooms") // danh sách chờ: số phòng
+  copiedFromId       String?              @map("copied_from_id") @db.Uuid // nhân bản từ đặt phòng này
+  ratePlanId         String?              @map("rate_plan_id") @db.Uuid // mã giá (BAR, BB, NRF…)
+  noPost             Boolean              @default(false) @map("no_post") // không cho ghi nợ vào phòng (F&B, spa phải thu ngay)
+  checkedOutAt       DateTime?            @map("checked_out_at")
+  checkedOutOn       DateTime?            @map("checked_out_on") @db.Date // ngày kinh doanh lúc trả phòng (huỷ trả phòng chỉ trong ngày này)
+  createdAt          DateTime             @default(now()) @map("created_at")
+  createdBy          String?              @map("created_by")
+  property           Property             @relation(fields: [propertyId], references: [id])
+  guest              Guest                @relation(fields: [guestId], references: [id])
   rooms              ReservationRoom[]
   folios             Folio[]
   spaAppointments    SpaAppointment[]
   fnbChecks          FnbCheck[]
   occupants          StayOccupant[]
-  agent              SalesAgent?       @relation(fields: [agentId], references: [id])
-  contract           SalesContract?    @relation(fields: [contractId], references: [id])
+  agent              SalesAgent?          @relation(fields: [agentId], references: [id])
+  contract           SalesContract?       @relation(fields: [contractId], references: [id])
   commission         Commission?
-  eventId            String?           @map("event_id") @db.Uuid // đặt phòng thuộc khối phòng của sự kiện (MICE, đoàn)
-  billingRoute       BillingRoute      @default(GUEST) @map("billing_route") // chuyển phát sinh vào folio tổng của sự kiện
-  event              Event?            @relation(fields: [eventId], references: [id])
+  eventId            String?              @map("event_id") @db.Uuid // đặt phòng thuộc khối phòng của sự kiện (MICE, đoàn)
+  billingRoute       BillingRoute         @default(GUEST) @map("billing_route") // chuyển phát sinh vào folio tổng của sự kiện
+  event              Event?               @relation(fields: [eventId], references: [id])
   guestRequests      GuestRequest[]
   stayFeedback       StayFeedback[]
   guestMessages      GuestMessage[]
   survey             StaySurvey?
+  ratePlan           RatePlan?            @relation(fields: [ratePlanId], references: [id])
+  services           ReservationService[]
 
   @@index([propertyId, checkIn])
   @@index([contractId])
@@ -287,15 +298,16 @@ model MarketSegment {
 }
 
 model ReservationRoom {
-  id            String      @id @default(uuid()) @db.Uuid
-  reservationId String      @map("reservation_id") @db.Uuid
-  roomId        String      @map("room_id") @db.Uuid
-  ratePerNight  BigInt      @map("rate_per_night") // giá khách trả mỗi đêm, đã gồm phí và VAT
-  extraBeds     Int         @default(0) @map("extra_beds") // số giường phụ
-  extraBedRate  BigInt      @default(0) @map("extra_bed_rate") // phụ thu mỗi giường mỗi đêm, đã gồm phí và VAT
-  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
-  room          Room        @relation(fields: [roomId], references: [id])
+  id            String                 @id @default(uuid()) @db.Uuid
+  reservationId String                 @map("reservation_id") @db.Uuid
+  roomId        String                 @map("room_id") @db.Uuid
+  ratePerNight  BigInt                 @map("rate_per_night") // giá khách trả mỗi đêm, đã gồm phí và VAT
+  extraBeds     Int                    @default(0) @map("extra_beds") // số giường phụ
+  extraBedRate  BigInt                 @default(0) @map("extra_bed_rate") // phụ thu mỗi giường mỗi đêm, đã gồm phí và VAT
+  reservation   Reservation            @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  room          Room                   @relation(fields: [roomId], references: [id])
   nights        RoomNight[]
+  nightRates    ReservationNightRate[]
 
   @@index([reservationId])
   @@map("reservation_rooms")
@@ -375,21 +387,24 @@ enum PaymentMethod {
 }
 
 model Payment {
-  id           String        @id @default(uuid()) @db.Uuid
-  folioId      String        @map("folio_id") @db.Uuid
-  propertyId   String        @map("property_id")
-  businessDate DateTime      @map("business_date") @db.Date
-  method       PaymentMethod
-  amount       BigInt
-  reference    String?
-  nightAuditId String?       @map("night_audit_id") @db.Uuid // khác null = đã chốt
-  createdAt    DateTime      @default(now()) @map("created_at")
-  createdBy    String?       @map("created_by")
-  agentId      String?       @map("agent_id") @db.Uuid // CITY_LEDGER: chuyển công nợ sang đối tác
-  isDeposit    Boolean       @default(false) @map("is_deposit") // tiền đặt cọc nhận trước ngày đến
-  reversalOfId String?       @map("reversal_of_id") @db.Uuid // huỷ thu (void) hoặc chuyển đi: dòng âm trỏ về dòng gốc
-  folio        Folio         @relation(fields: [folioId], references: [id])
-  agent        SalesAgent?   @relation(fields: [agentId], references: [id])
+  id            String        @id @default(uuid()) @db.Uuid
+  folioId       String        @map("folio_id") @db.Uuid
+  propertyId    String        @map("property_id")
+  businessDate  DateTime      @map("business_date") @db.Date
+  method        PaymentMethod
+  amount        BigInt
+  reference     String?
+  nightAuditId  String?       @map("night_audit_id") @db.Uuid // khác null = đã chốt
+  createdAt     DateTime      @default(now()) @map("created_at")
+  createdBy     String?       @map("created_by")
+  agentId       String?       @map("agent_id") @db.Uuid // CITY_LEDGER: chuyển công nợ sang đối tác
+  isDeposit     Boolean       @default(false) @map("is_deposit") // tiền đặt cọc nhận trước ngày đến
+  reversalOfId  String?       @map("reversal_of_id") @db.Uuid // huỷ thu (void) hoặc chuyển đi: dòng âm trỏ về dòng gốc
+  currency      String        @default("VND") // thu ngoại tệ: amount là số VND quy đổi theo tỷ giá ngày
+  foreignAmount Decimal?      @map("foreign_amount") @db.Decimal(19, 2)
+  exchangeRate  Decimal?      @map("exchange_rate") @db.Decimal(19, 4)
+  folio         Folio         @relation(fields: [folioId], references: [id])
+  agent         SalesAgent?   @relation(fields: [agentId], references: [id])
 
   @@index([propertyId, businessDate])
   @@map("payments")
@@ -649,6 +664,7 @@ enum Role {
   SPA // lễ tân spa, kỹ thuật viên
   FNB // phục vụ, thu ngân nhà hàng, bar
   SALES // kinh doanh: đại lý, hợp đồng, allotment, sự kiện MICE
+  STOREKEEPER // thủ kho: nhập, xuất, chuyển, kiểm kê
   VIEWER // chỉ xem (GET) mọi báo cáo của cơ sở, trừ dữ liệu nhạy cảm; dùng cho trợ lý AI OpenClaw qua MCP, ban giám đốc
 }
 
@@ -1123,6 +1139,8 @@ model SalesAgent {
   phone           String?
   address         String?
   paymentTermDays Int             @default(0) @map("payment_term_days")
+  creditLimit     BigInt?         @map("credit_limit") // hạn mức công nợ (VND); null = không giới hạn
+  billingEmail    String?         @map("billing_email") // email nhận sao kê công nợ
   isActive        Boolean         @default(true) @map("is_active")
   createdAt       DateTime        @default(now()) @map("created_at")
   contracts       SalesContract[]
@@ -1130,6 +1148,8 @@ model SalesAgent {
   commissions     Commission[]
   payments        Payment[]
   events          Event[]
+  arInvoices      ArInvoice[]
+  arReceipts      ArReceipt[]
 
   @@map("sales_agents")
 }
@@ -1327,6 +1347,8 @@ model Supplier {
   isActive        Boolean           @default(true) @map("is_active")
   createdAt       DateTime          @default(now()) @map("created_at")
   invoices        PurchaseInvoice[]
+  stockDocs       StockDoc[]
+  purchaseOrders  PurchaseOrder[]
 
   @@map("suppliers")
 }
@@ -1357,6 +1379,7 @@ model PurchaseInvoice {
   glEntryId      String?               @map("gl_entry_id") @db.Uuid
   cancelEntryId  String?               @map("cancel_entry_id") @db.Uuid
   cancelReason   String?               @map("cancel_reason")
+  stockDocId     String?               @unique @map("stock_doc_id") @db.Uuid // hoá đơn ghi từ phiếu nhập kho: huỷ ở phiếu kho
   createdBy      String?               @map("created_by")
   createdAt      DateTime              @default(now()) @map("created_at")
   supplier       Supplier              @relation(fields: [supplierId], references: [id])
@@ -1717,4 +1740,562 @@ model ZaloToken {
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   @@map("zalo_tokens")
+}
+
+// ---------------------------------------------------------------- Mã giá, gói dịch vụ, dịch vụ đặc biệt, đồ thất lạc, ngoại tệ (PR 36)
+
+enum MealPlan {
+  RO // chỉ phòng
+  BB // kèm ăn sáng
+  HB // ăn sáng + một bữa chính
+  FB // ba bữa
+}
+
+/// Mã giá theo cơ sở (BAR, BB, NRF, combo…): giá theo hạng phòng và theo mùa, kèm gói dịch vụ tách doanh thu khi Night Audit
+model RatePlan {
+  id           String            @id @default(uuid()) @db.Uuid
+  propertyId   String            @map("property_id")
+  code         String
+  name         String
+  mealPlan     MealPlan          @default(RO) @map("meal_plan")
+  refundable   Boolean           @default(true)
+  description  String?
+  isActive     Boolean           @default(true) @map("is_active")
+  sort         Int               @default(0)
+  createdAt    DateTime          @default(now()) @map("created_at")
+  property     Property          @relation(fields: [propertyId], references: [id])
+  prices       RatePlanPrice[]
+  packages     RatePlanPackage[]
+  reservations Reservation[]
+
+  @@unique([propertyId, code])
+  @@map("rate_plans")
+}
+
+/// Giá một đêm (đã gồm phí phục vụ, VAT) của một hạng phòng trong khoảng ngày; các khoảng không chồng nhau
+model RatePlanPrice {
+  id         String   @id @default(uuid()) @db.Uuid
+  ratePlanId String   @map("rate_plan_id") @db.Uuid
+  roomTypeId String   @map("room_type_id") @db.Uuid
+  fromDate   DateTime @map("from_date") @db.Date
+  toDate     DateTime @map("to_date") @db.Date // gồm cả ngày này
+  price      BigInt
+  createdAt  DateTime @default(now()) @map("created_at")
+  ratePlan   RatePlan @relation(fields: [ratePlanId], references: [id], onDelete: Cascade)
+  roomType   RoomType @relation(fields: [roomTypeId], references: [id])
+
+  @@index([ratePlanId, roomTypeId, fromDate])
+  @@map("rate_plan_prices")
+}
+
+/// Dịch vụ nằm trong giá phòng (ăn sáng, combo spa…): Night Audit tách khỏi tiền phòng, ghi vào bộ phận tương ứng
+model RatePlanPackage {
+  id          String   @id @default(uuid()) @db.Uuid
+  ratePlanId  String   @map("rate_plan_id") @db.Uuid
+  department  String // mã bộ phận folio: FB_FOOD, SPA…
+  name        String
+  adultAmount BigInt   @map("adult_amount") // mỗi người lớn mỗi đêm, đã gồm phí và VAT
+  childAmount BigInt   @default(0) @map("child_amount")
+  ratePlan    RatePlan @relation(fields: [ratePlanId], references: [id], onDelete: Cascade)
+
+  @@map("rate_plan_packages")
+}
+
+/// Giá từng đêm của một phòng trong đặt phòng (theo mùa của mã giá). Không có dòng cho đêm nào thì dùng rate_per_night.
+model ReservationNightRate {
+  reservationRoomId String          @map("reservation_room_id") @db.Uuid
+  night             DateTime        @db.Date
+  rate              BigInt
+  reservationRoom   ReservationRoom @relation(fields: [reservationRoomId], references: [id], onDelete: Cascade)
+
+  @@id([reservationRoomId, night])
+  @@map("reservation_night_rates")
+}
+
+/// Tỷ giá ngoại tệ theo ngày (số VND cho 1 đơn vị ngoại tệ), dùng khi thu tiền ngoại tệ
+model ExchangeRate {
+  currency  String
+  date      DateTime @db.Date
+  rate      Decimal  @db.Decimal(19, 4)
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([currency, date])
+  @@map("exchange_rates")
+}
+
+/// Danh mục dịch vụ đặc biệt (giỏ trái cây, hoa, bánh sinh nhật, trang trí trăng mật…)
+model SpecialService {
+  id              String               @id @default(uuid()) @db.Uuid
+  propertyId      String               @map("property_id")
+  code            String
+  name            String
+  price           BigInt               @default(0) // 0 = tặng kèm, không tính tiền
+  department      String               @default("MISC")
+  forHousekeeping Boolean              @default(true) @map("for_housekeeping") // buồng phòng chuẩn bị trong phòng
+  isActive        Boolean              @default(true) @map("is_active")
+  property        Property             @relation(fields: [propertyId], references: [id])
+  bookings        ReservationService[]
+
+  @@unique([propertyId, code])
+  @@map("special_services")
+}
+
+enum ReservationServiceStatus {
+  PENDING
+  DONE
+  CANCELLED
+}
+
+model ReservationService {
+  id            String                   @id @default(uuid()) @db.Uuid
+  reservationId String                   @map("reservation_id") @db.Uuid
+  serviceId     String                   @map("service_id") @db.Uuid
+  serviceDate   DateTime                 @map("service_date") @db.Date
+  quantity      Int                      @default(1)
+  note          String?
+  status        ReservationServiceStatus @default(PENDING)
+  doneBy        String?                  @map("done_by")
+  doneAt        DateTime?                @map("done_at")
+  folioLineId   String?                  @map("folio_line_id") @db.Uuid
+  createdBy     String?                  @map("created_by")
+  createdAt     DateTime                 @default(now()) @map("created_at")
+  reservation   Reservation              @relation(fields: [reservationId], references: [id])
+  service       SpecialService           @relation(fields: [serviceId], references: [id])
+
+  @@index([serviceDate, status])
+  @@map("reservation_services")
+}
+
+enum LostItemStatus {
+  HELD // đang giữ
+  RETURNED // đã trả khách
+  DISPOSED // đã thanh lý / chuyển từ thiện
+}
+
+/// Sổ đồ thất lạc (Lost & Found)
+model LostItem {
+  id          String         @id @default(uuid()) @db.Uuid
+  itemNo      String         @unique @map("item_no")
+  propertyId  String         @map("property_id")
+  foundAt     DateTime       @map("found_at")
+  location    String
+  roomNumber  String?        @map("room_number")
+  description String
+  foundBy     String         @map("found_by")
+  storedAt    String?        @map("stored_at")
+  status      LostItemStatus @default(HELD)
+  guestName   String?        @map("guest_name") // khách nghi là chủ (nếu biết)
+  returnedTo  String?        @map("returned_to")
+  closedAt    DateTime?      @map("closed_at")
+  closeNote   String?        @map("close_note")
+  createdBy   String?        @map("created_by")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  property    Property       @relation(fields: [propertyId], references: [id])
+
+  @@index([propertyId, status])
+  @@map("lost_items")
+}
+
+// ---------------------------------------------------------------- Kho và mua hàng (PR 35)
+
+enum StockGroup {
+  BEVERAGE // đồ uống
+  FOOD // thực phẩm
+  AMENITY // đồ dùng phòng khách
+  MINIBAR
+  SPA // tinh dầu, hoá chất spa
+  CLEANING // hoá chất làm sạch, giặt là
+  ENGINEERING // vật tư kỹ thuật
+  OFFICE // văn phòng phẩm
+  OTHER
+}
+
+/// Danh mục vật tư, hàng hoá dùng chung cho cả chuỗi
+model StockItem {
+  id               String         @id @default(uuid()) @db.Uuid
+  code             String         @unique
+  name             String
+  unit             String
+  group            StockGroup
+  inventoryAccount String         @default("152") @map("inventory_account") // 152 / 153 / 156
+  expenseAccount   String         @default("632") @map("expense_account") // TK ghi Nợ mặc định khi xuất dùng
+  reorderLevel     Decimal?       @map("reorder_level") @db.Decimal(19, 4)
+  isActive         Boolean        @default(true) @map("is_active")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  balances         StockBalance[]
+  docLines         StockDocLine[]
+  moves            StockMove[]
+
+  @@map("stock_items")
+}
+
+/// Kho theo cơ sở và bộ phận (kho chính, kho bar, kho buồng, kho spa…)
+model Warehouse {
+  id         String         @id @default(uuid()) @db.Uuid
+  code       String         @unique
+  propertyId String         @map("property_id")
+  name       String
+  usaliDept  String?        @map("usali_dept")
+  isActive   Boolean        @default(true) @map("is_active")
+  createdAt  DateTime       @default(now()) @map("created_at")
+  property   Property       @relation(fields: [propertyId], references: [id])
+  balances   StockBalance[]
+  moves      StockMove[]
+
+  @@map("warehouses")
+}
+
+/// Tồn kho hiện tại: số lượng và giá trị (giá xuất = bình quân gia quyền di động = value / qty)
+model StockBalance {
+  warehouseId String    @map("warehouse_id") @db.Uuid
+  itemId      String    @map("item_id") @db.Uuid
+  qty         Decimal   @default(0) @db.Decimal(19, 4)
+  value       BigInt    @default(0)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at")
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
+  item        StockItem @relation(fields: [itemId], references: [id])
+
+  @@id([warehouseId, itemId])
+  @@map("stock_balances")
+}
+
+enum StockDocType {
+  RECEIPT // nhập kho
+  ISSUE // xuất dùng
+  TRANSFER // chuyển kho
+  COUNT // kiểm kê
+}
+
+enum StockDocStatus {
+  POSTED
+  CANCELLED
+}
+
+/// Phiếu kho: ghi tồn và ghi sổ cái trong cùng một transaction. Đã ghi không sửa; sai thì huỷ (bút toán đảo + phát sinh ngược).
+model StockDoc {
+  id              String         @id @default(uuid()) @db.Uuid
+  docNo           String         @unique @map("doc_no")
+  type            StockDocType
+  propertyId      String         @map("property_id")
+  warehouseId     String         @map("warehouse_id") @db.Uuid
+  toWarehouseId   String?        @map("to_warehouse_id") @db.Uuid
+  docDate         DateTime       @map("doc_date") @db.Date
+  supplierId      String?        @map("supplier_id") @db.Uuid
+  purchaseOrderId String?        @map("purchase_order_id") @db.Uuid
+  payMethod       String?        @map("pay_method") // SUPPLIER (331) / CASH (1111) / BANK (1121)
+  invoiceSerial   String?        @map("invoice_serial")
+  invoiceNo       String?        @map("invoice_no")
+  invoiceDate     DateTime?      @map("invoice_date") @db.Date
+  vatRateBp       Int?           @map("vat_rate_bp")
+  net             BigInt         @default(0)
+  vat             BigInt         @default(0)
+  expenseAccount  String?        @map("expense_account")
+  usaliDept       String?        @map("usali_dept")
+  description     String
+  status          StockDocStatus @default(POSTED)
+  glEntryId       String?        @map("gl_entry_id") @db.Uuid
+  cancelEntryId   String?        @map("cancel_entry_id") @db.Uuid
+  cancelReason    String?        @map("cancel_reason")
+  createdBy       String?        @map("created_by")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  supplier        Supplier?      @relation(fields: [supplierId], references: [id])
+  purchaseOrder   PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
+  lines           StockDocLine[]
+  moves           StockMove[]
+
+  @@index([propertyId, docDate])
+  @@map("stock_docs")
+}
+
+model StockDocLine {
+  id         String    @id @default(uuid()) @db.Uuid
+  docId      String    @map("doc_id") @db.Uuid
+  lineNo     Int       @map("line_no")
+  itemId     String    @map("item_id") @db.Uuid
+  qty        Decimal   @db.Decimal(19, 4) // kiểm kê: chênh lệch (thực tế − sổ sách), có thể âm
+  unitCost   BigInt    @map("unit_cost")
+  amount     BigInt
+  systemQty  Decimal?  @map("system_qty") @db.Decimal(19, 4)
+  countedQty Decimal?  @map("counted_qty") @db.Decimal(19, 4)
+  poLineId   String?   @map("po_line_id") @db.Uuid
+  doc        StockDoc  @relation(fields: [docId], references: [id])
+  item       StockItem @relation(fields: [itemId], references: [id])
+
+  @@map("stock_doc_lines")
+}
+
+/// Thẻ kho: mỗi phát sinh nhập/xuất của một mặt hàng tại một kho, kèm tồn sau phát sinh
+model StockMove {
+  id           String    @id @default(uuid()) @db.Uuid
+  warehouseId  String    @map("warehouse_id") @db.Uuid
+  itemId       String    @map("item_id") @db.Uuid
+  docId        String    @map("doc_id") @db.Uuid
+  moveDate     DateTime  @map("move_date") @db.Date
+  qty          Decimal   @db.Decimal(19, 4) // dương = nhập, âm = xuất
+  value        BigInt
+  balanceQty   Decimal   @map("balance_qty") @db.Decimal(19, 4)
+  balanceValue BigInt    @map("balance_value")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  warehouse    Warehouse @relation(fields: [warehouseId], references: [id])
+  item         StockItem @relation(fields: [itemId], references: [id])
+  doc          StockDoc  @relation(fields: [docId], references: [id])
+
+  @@index([warehouseId, itemId, createdAt])
+  @@map("stock_moves")
+}
+
+enum PurchaseRequestStatus {
+  SUBMITTED // chờ duyệt
+  APPROVED
+  REJECTED
+  ORDERED // đã lên đơn mua
+  CANCELLED
+}
+
+/// Yêu cầu mua hàng (PR) của bộ phận, quản lý duyệt
+model PurchaseRequest {
+  id           String                @id @default(uuid()) @db.Uuid
+  requestNo    String                @unique @map("request_no")
+  propertyId   String                @map("property_id")
+  department   String
+  neededBy     DateTime?             @map("needed_by") @db.Date
+  note         String?
+  status       PurchaseRequestStatus @default(SUBMITTED)
+  requestedBy  String                @map("requested_by")
+  decidedBy    String?               @map("decided_by")
+  decidedAt    DateTime?             @map("decided_at")
+  decisionNote String?               @map("decision_note")
+  createdAt    DateTime              @default(now()) @map("created_at")
+  lines        PurchaseRequestLine[]
+  orders       PurchaseOrder[]
+
+  @@index([propertyId, status])
+  @@map("purchase_requests")
+}
+
+model PurchaseRequestLine {
+  id        String          @id @default(uuid()) @db.Uuid
+  requestId String          @map("request_id") @db.Uuid
+  itemId    String          @map("item_id") @db.Uuid
+  qty       Decimal         @db.Decimal(19, 4)
+  estPrice  BigInt?         @map("est_price")
+  note      String?
+  request   PurchaseRequest @relation(fields: [requestId], references: [id])
+
+  @@map("purchase_request_lines")
+}
+
+enum PurchaseOrderStatus {
+  OPEN
+  PARTIAL // đã nhận một phần
+  RECEIVED
+  CANCELLED
+}
+
+/// Đơn mua hàng (PO) gửi nhà cung cấp; nhận hàng tạo phiếu nhập kho
+model PurchaseOrder {
+  id           String              @id @default(uuid()) @db.Uuid
+  orderNo      String              @unique @map("order_no")
+  propertyId   String              @map("property_id")
+  supplierId   String              @map("supplier_id") @db.Uuid
+  warehouseId  String              @map("warehouse_id") @db.Uuid
+  requestId    String?             @map("request_id") @db.Uuid
+  expectedDate DateTime?           @map("expected_date") @db.Date
+  vatRateBp    Int?                @map("vat_rate_bp")
+  note         String?
+  status       PurchaseOrderStatus @default(OPEN)
+  createdBy    String              @map("created_by")
+  createdAt    DateTime            @default(now()) @map("created_at")
+  supplier     Supplier            @relation(fields: [supplierId], references: [id])
+  request      PurchaseRequest?    @relation(fields: [requestId], references: [id])
+  lines        PurchaseOrderLine[]
+  receipts     StockDoc[]
+
+  @@index([propertyId, status])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderLine {
+  id          String        @id @default(uuid()) @db.Uuid
+  orderId     String        @map("order_id") @db.Uuid
+  itemId      String        @map("item_id") @db.Uuid
+  qty         Decimal       @db.Decimal(19, 4)
+  unitPrice   BigInt        @map("unit_price")
+  receivedQty Decimal       @default(0) @map("received_qty") @db.Decimal(19, 4)
+  order       PurchaseOrder @relation(fields: [orderId], references: [id])
+
+  @@map("purchase_order_lines")
+}
+
+// ---------------------------------------------------------------- Công nợ phải thu theo hoá đơn (PR 37)
+
+enum ArInvoiceStatus {
+  OPEN
+  PAID
+  VOID
+}
+
+/// Hoá đơn công nợ: sinh ra mỗi lần chuyển công nợ (thanh toán CITY_LEDGER) sang đối tác / công ty.
+model ArInvoice {
+  id            String          @id @default(uuid()) @db.Uuid
+  invoiceNo     String          @unique @map("invoice_no") // CLyymm-0001
+  propertyId    String          @map("property_id")
+  agentId       String          @map("agent_id") @db.Uuid
+  paymentId     String          @unique @map("payment_id") @db.Uuid // dòng CITY_LEDGER trên folio
+  folioId       String          @map("folio_id") @db.Uuid
+  reservationId String?         @map("reservation_id") @db.Uuid
+  guestName     String?         @map("guest_name")
+  issueDate     DateTime        @map("issue_date") @db.Date
+  dueDate       DateTime        @map("due_date") @db.Date
+  amount        BigInt
+  status        ArInvoiceStatus @default(OPEN)
+  note          String?
+  createdBy     String?         @map("created_by")
+  createdAt     DateTime        @default(now()) @map("created_at")
+  voidedAt      DateTime?       @map("voided_at")
+  agent         SalesAgent      @relation(fields: [agentId], references: [id])
+  allocations   ArAllocation[]
+
+  @@index([agentId, status])
+  @@map("ar_invoices")
+}
+
+/// Phiếu thu công nợ của đối tác (Nợ 111/112, Có 131 đối tác); cấn trừ vào từng hoá đơn qua ar_allocations.
+model ArReceipt {
+  id          String         @id @default(uuid()) @db.Uuid
+  receiptNo   String         @unique @map("receipt_no") // số chứng từ sổ cái (PT/BC…)
+  agentId     String         @map("agent_id") @db.Uuid
+  propertyId  String?        @map("property_id")
+  date        DateTime       @db.Date
+  method      String // CASH | BANK
+  amount      BigInt
+  glEntryId   String         @unique @map("gl_entry_id") @db.Uuid
+  description String?
+  createdBy   String?        @map("created_by")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  agent       SalesAgent     @relation(fields: [agentId], references: [id])
+  allocations ArAllocation[]
+
+  @@index([agentId, date])
+  @@map("ar_receipts")
+}
+
+/// Cấn trừ một phần / toàn phần phiếu thu vào hoá đơn; huỷ cấn trừ giữ lại dòng (unapplied_at).
+model ArAllocation {
+  id          String    @id @default(uuid()) @db.Uuid
+  receiptId   String    @map("receipt_id") @db.Uuid
+  invoiceId   String    @map("invoice_id") @db.Uuid
+  amount      BigInt
+  createdBy   String?   @map("created_by")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  unappliedAt DateTime? @map("unapplied_at")
+  unappliedBy String?   @map("unapplied_by")
+  receipt     ArReceipt @relation(fields: [receiptId], references: [id])
+  invoice     ArInvoice @relation(fields: [invoiceId], references: [id])
+
+  @@index([invoiceId])
+  @@index([receiptId])
+  @@map("ar_allocations")
+}
+
+// ---------------------------------------------------------------- Tài sản, CCDC, chi phí trả trước; bút toán mẫu; phân bổ chi phí chung (PR 38)
+
+enum AssetKind {
+  FIXED_TANGIBLE // TSCĐ hữu hình (211, hao mòn 2141)
+  FIXED_INTANGIBLE // TSCĐ vô hình (213, hao mòn 2143)
+  TOOL // công cụ dụng cụ phân bổ nhiều kỳ (242)
+  PREPAID // chi phí trả trước: thuê nhà, bảo hiểm… (242)
+}
+
+enum AssetStatus {
+  ACTIVE
+  FULLY_DEPRECIATED
+  DISPOSED
+}
+
+/// Tài sản dài hạn: khấu hao / phân bổ đường thẳng theo tháng, ghi sổ tự động mỗi kỳ.
+model Asset {
+  id             String              @id @default(uuid()) @db.Uuid
+  code           String              @unique
+  name           String
+  kind           AssetKind
+  propertyId     String              @map("property_id")
+  usaliDept      String?             @map("usali_dept")
+  location       String?
+  assetAccount   String              @map("asset_account") // 211 / 213 / 242
+  accumAccount   String?             @map("accum_account") // 2141 / 2143; CCDC, trả trước: ghi Có thẳng 242
+  expenseAccount String              @map("expense_account")
+  cost           BigInt
+  openingAccum   BigInt              @default(0) @map("opening_accum") // hao mòn luỹ kế khi đưa vào sổ (tài sản cũ)
+  months         Int // thời gian khấu hao / phân bổ (tháng)
+  startMonth     String              @map("start_month") // YYYY-MM: tháng bắt đầu khấu hao
+  acquiredOn     DateTime            @map("acquired_on") @db.Date
+  source         String // OPENING | CASH | BANK | PAYABLE | STOCK
+  supplierId     String?             @map("supplier_id") @db.Uuid
+  status         AssetStatus         @default(ACTIVE)
+  acquireEntryId String?             @map("acquire_entry_id") @db.Uuid
+  disposedOn     DateTime?           @map("disposed_on") @db.Date
+  disposeEntryId String?             @map("dispose_entry_id") @db.Uuid
+  note           String?
+  createdBy      String?             @map("created_by")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  property       Property            @relation(fields: [propertyId], references: [id])
+  depreciations  AssetDepreciation[]
+
+  @@index([propertyId, status])
+  @@map("assets")
+}
+
+/// Khấu hao / phân bổ đã ghi của một tài sản trong một tháng (mỗi tháng một lần).
+model AssetDepreciation {
+  id        String   @id @default(uuid()) @db.Uuid
+  assetId   String   @map("asset_id") @db.Uuid
+  period    String // YYYY-MM
+  amount    BigInt
+  glEntryId String   @map("gl_entry_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  asset     Asset    @relation(fields: [assetId], references: [id])
+
+  @@unique([assetId, period])
+  @@index([glEntryId])
+  @@map("asset_depreciations")
+}
+
+/// Bút toán mẫu (định kỳ): ghi nhanh mỗi tháng, chống ghi trùng trong cùng tháng.
+model JournalTemplate {
+  id          String      @id @default(uuid()) @db.Uuid
+  code        String      @unique
+  name        String
+  voucherType VoucherType @default(TH) @map("voucher_type")
+  propertyId  String?     @map("property_id")
+  description String
+  lines       Json // [{ account, side: 'D'|'C', amount, usaliDept?, propertyId?, description? }]
+  isActive    Boolean     @default(true) @map("is_active")
+  createdBy   String?     @map("created_by")
+  createdAt   DateTime    @default(now()) @map("created_at")
+
+  @@map("journal_templates")
+}
+
+enum AllocationBasis {
+  FIXED // tỷ lệ cố định
+  ROOMS // theo số phòng
+  REVENUE // theo doanh thu thuần trong kỳ
+}
+
+/// Quy tắc phân bổ chi phí chung (văn phòng công ty) cho các cơ sở theo kỳ.
+model AllocationRule {
+  id        String          @id @default(uuid()) @db.Uuid
+  code      String          @unique
+  name      String
+  account   String // tài khoản chi phí ghi ở cấp công ty
+  basis     AllocationBasis
+  shares    Json? // FIXED: [{ propertyId, percent }] tổng 100
+  targets   String[] // các cơ sở nhận phân bổ
+  isActive  Boolean         @default(true) @map("is_active")
+  createdBy String?         @map("created_by")
+  createdAt DateTime        @default(now()) @map("created_at")
+
+  @@map("allocation_rules")
 }

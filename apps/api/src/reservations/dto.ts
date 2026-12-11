@@ -43,6 +43,10 @@ export class CreateReservationDto {
   @IsOptional() @IsString() @MaxLength(20) departureFlight?: string;
   @IsOptional() @IsBoolean() pickup?: boolean;
   @IsOptional() @IsBoolean() dropoff?: boolean;
+  /** Mã giá: phòng không nhập giá tay sẽ lấy giá từng đêm theo mùa của mã giá */
+  @IsOptional() @IsUUID() ratePlanId?: string;
+  /** Không cho ghi nợ vào phòng */
+  @IsOptional() @IsBoolean() noPost?: boolean;
 }
 
 export class CancelReservationDto {
@@ -64,6 +68,7 @@ export class UpdateReservationDto {
   @IsOptional() @IsString() @MaxLength(2000) note?: string;
   @IsOptional() @IsString() @MaxLength(500) specialRequest?: string;
   @IsOptional() @IsString() @MaxLength(80) channel?: string;
+  @IsOptional() @IsBoolean() noPost?: boolean;
   @IsOptional() @IsString() @MaxLength(80) segment?: string;
   @IsOptional() @IsString() @MaxLength(80) agentRef?: string;
   @IsOptional() @Matches(HHMM, { message: 'eta phải dạng HH:MM' }) eta?: string;

@@ -45,6 +45,12 @@ const STATUS: Record<string, { label: string; variant: BadgeProps['variant'] }> 
   DEFINITE: { label: 'Đã chốt', variant: 'success' },
   COMPLETED: { label: 'Hoàn tất', variant: 'info' },
   LOST: { label: 'Không chốt được', variant: 'outline' },
+  SUBMITTED: { label: 'Chờ duyệt', variant: 'warning' },
+  APPROVED: { label: 'Đã duyệt', variant: 'info' },
+  REJECTED: { label: 'Từ chối', variant: 'destructive' },
+  ORDERED: { label: 'Đã lên đơn', variant: 'success' },
+  PARTIAL: { label: 'Nhận một phần', variant: 'warning' },
+  RECEIVED: { label: 'Đã nhận đủ', variant: 'success' },
 };
 export function StatusBadge({ status, label, className }: { status: string; label?: string; className?: string }) {
   const s = STATUS[status] ?? { label: status, variant: 'secondary' as const };

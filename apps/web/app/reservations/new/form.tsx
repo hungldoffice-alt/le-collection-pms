@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, X } from 'lucide-react';
-import type { Availability, BookingCatalog, GuestRow } from '@/lib/api';
+import type { Availability, BookingCatalog, GuestRow, RatePlan, RateQuote } from '@/lib/api';
 import { Money } from '@/components/pms/layout';
 import { RoomStatusBadge } from '@/components/pms/status';
 import { money } from '@/lib/format';
@@ -11,13 +11,14 @@ import { cn } from '@/lib/utils';
 import { addWaitlist, availability, createReservation } from '../actions';
 import { lookupGuests } from '../../guests/actions';
 import { GuestFlags } from '../../guests/ui';
+import { quote } from '../../rates/actions';
 
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const nightsOf = (a: string, b: string) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 864e5));
 
-type Picked = { roomId: string; number: string; typeName: string; rate: string };
+type Picked = { roomId: string; number: string; typeId: string; typeName: string; rate: string };
 
-export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, initial }: { propertyId: string; businessDate: string; walkIn: boolean; catalog: BookingCatalog; initial: { checkIn: string; checkOut?: string; roomId?: string } }) {
+export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, plans = [], initial }: { propertyId: string; businessDate: string; walkIn: boolean; catalog: BookingCatalog; plans?: RatePlan[]; initial: { checkIn: string; checkOut?: string; roomId?: string } }) {
   const router = useRouter();
   const sources = catalog.sources.filter((s) => s.isActive);
   const [stay, setStay] = useState({ checkIn: initial.checkIn, checkOut: initial.checkOut ?? addDays(initial.checkIn, 1) });
@@ -34,6 +35,9 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   const [trip, setTrip] = useState({ eta: '', arrivalFlight: '', pickup: false, etd: '', departureFlight: '', dropoff: false });
   const [avail, setAvail] = useState<Availability | null>(null);
   const [picked, setPicked] = useState<Picked[]>([]);
+  const [planId, setPlanId] = useState('');
+  const [quotes, setQuotes] = useState<Record<string, RateQuote | string>>({});
+  const [noPost, setNoPost] = useState(false);
   const [err, setErr] = useState('');
   const [pending, start] = useTransition();
   const nights = nightsOf(stay.checkIn, stay.checkOut);
@@ -51,7 +55,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
         const kept = p.filter((x) => free.has(x.roomId));
         if (preselect && free.has(preselect) && !kept.some((x) => x.roomId === preselect)) {
           const t = r.data!.roomTypes.find((t) => t.rooms.some((x) => x.id === preselect))!;
-          kept.push({ roomId: preselect, number: t.rooms.find((x) => x.id === preselect)!.number, typeName: t.name, rate: t.baseRate });
+          kept.push({ roomId: preselect, number: t.rooms.find((x) => x.id === preselect)!.number, typeId: t.id, typeName: t.name, rate: t.baseRate });
         }
         return kept;
       });
@@ -62,10 +66,29 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   }, []);
 
   const toggle = (t: Availability['roomTypes'][number], room: { id: string; number: string }) =>
-    setPicked((p) => (p.some((x) => x.roomId === room.id) ? p.filter((x) => x.roomId !== room.id) : [...p, { roomId: room.id, number: room.number, typeName: t.name, rate: t.baseRate }]));
-  const total = useMemo(() => picked.reduce((a, x) => a + (/^\d+$/.test(x.rate) ? BigInt(x.rate) : 0n), 0n) * BigInt(nights), [picked, nights]);
+    setPicked((p) => (p.some((x) => x.roomId === room.id) ? p.filter((x) => x.roomId !== room.id) : [...p, { roomId: room.id, number: room.number, typeId: t.id, typeName: t.name, rate: t.baseRate }]));
+  // mã giá: giá từng đêm theo mùa của từng hạng phòng đã chọn
+  const typeKey = [...new Set(picked.map((x) => x.typeId))].sort().join(',');
+  useEffect(() => {
+    if (!planId || !typeKey || nights < 1) return setQuotes({});
+    let stop = false;
+    Promise.all(typeKey.split(',').map(async (t) => {
+      const r = await quote(propertyId, { ratePlanId: planId, roomTypeId: t, checkIn: stay.checkIn, checkOut: stay.checkOut });
+      return [t, r.data ?? r.error ?? 'Lỗi báo giá'] as const;
+    })).then((rows) => !stop && setQuotes(Object.fromEntries(rows)));
+    return () => { stop = true; };
+  }, [planId, typeKey, stay.checkIn, stay.checkOut, nights, propertyId]);
+  const planQuote = (typeId: string) => { const q = quotes[typeId]; return q && typeof q !== 'string' ? q : null; };
+  const quoteErr = planId ? Object.values(quotes).find((q) => typeof q === 'string') as string | undefined : undefined;
+  const total = useMemo(
+    () => (planId
+      ? picked.reduce((a, x) => a + BigInt(planQuote(x.typeId)?.total ?? '0'), 0n)
+      : picked.reduce((a, x) => a + (/^\d+$/.test(x.rate) ? BigInt(x.rate) : 0n), 0n) * BigInt(nights)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [picked, nights, planId, quotes],
+  );
   const stale = avail && (avail.from !== stay.checkIn || avail.to !== stay.checkOut);
-  const ready = guest.fullName.trim().length >= 2 && picked.length > 0 && nights > 0 && !stale && picked.every((x) => /^\d+$/.test(x.rate));
+  const ready = guest.fullName.trim().length >= 2 && picked.length > 0 && nights > 0 && !stale && (planId ? picked.every((x) => planQuote(x.typeId)) : picked.every((x) => /^\d+$/.test(x.rate)));
 
   const submit = () =>
     start(async () => {
@@ -74,7 +97,8 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
       const r = await createReservation({
         propertyId, guest: g, ...(known ? { guestId: known.id } : {}), checkIn: stay.checkIn, checkOut: stay.checkOut, channel, segment: segment || undefined,
         adults: pax.adults, children: pax.children, note: note.trim() || undefined, specialRequest: special.trim() || undefined, walkIn: walkIn || undefined,
-        rooms: picked.map((x) => ({ roomId: x.roomId, ratePerNight: x.rate })),
+        rooms: picked.map((x) => (planId ? { roomId: x.roomId } : { roomId: x.roomId, ratePerNight: x.rate })),
+        ratePlanId: planId || undefined, noPost: noPost || undefined,
         ...tripBody(),
       });
       if (r.error || !r.data) return setErr(r.error ?? 'Không tạo được đặt phòng');
@@ -124,6 +148,14 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
               </select>
             </label>
           </div>
+          {plans.length > 0 && (
+            <label className="block text-xs text-muted-foreground">Mã giá
+              <select className={ui.input} value={planId} onChange={(e) => setPlanId(e.target.value)}>
+                <option value="">Giá công bố (tự nhập giá từng phòng)</option>
+                {plans.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}{!p.refundable ? ' · không hoàn huỷ' : ''}</option>)}
+              </select>
+            </label>
+          )}
           <div className="flex flex-wrap items-center gap-3">
             <button className={ui.primary} disabled={pending || nights < 1} onClick={() => search()}>Tìm phòng trống</button>
             <span className="text-sm text-muted-foreground">{nights} đêm</span>
@@ -227,7 +259,11 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
                 <span className="w-12 font-semibold tabular-nums">{x.number}</span>
                 <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{x.typeName}</span>
                 <label className="sr-only" htmlFor={`rate-${x.roomId}`}>Giá mỗi đêm phòng {x.number}</label>
-                <input id={`rate-${x.roomId}`} inputMode="numeric" className={cn(ui.input, 'w-28 text-right')} value={x.rate} onChange={(e) => setPicked((p) => p.map((y) => (y.roomId === x.roomId ? { ...y, rate: e.target.value.replace(/\D/g, '') } : y)))} />
+                {planId ? (
+                  <span className="w-28 text-right text-xs tabular-nums">{planQuote(x.typeId) ? <>TB {money(BigInt(planQuote(x.typeId)!.average))}/đêm</> : '…'}</span>
+                ) : (
+                  <input id={`rate-${x.roomId}`} inputMode="numeric" className={cn(ui.input, 'w-28 text-right')} value={x.rate} onChange={(e) => setPicked((p) => p.map((y) => (y.roomId === x.roomId ? { ...y, rate: e.target.value.replace(/\D/g, '') } : y)))} />
+                )}
                 <button type="button" aria-label={`Bỏ phòng ${x.number}`} className="rounded p-1 hover:bg-muted" onClick={() => setPicked((p) => p.filter((y) => y.roomId !== x.roomId))}><X className="size-4" /></button>
               </li>
             ))}
@@ -237,7 +273,9 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
           <span className="text-sm">Tiền phòng</span>
           <span className="text-lg font-semibold">{money(total)} ₫</span>
         </div>
-        <p className="text-2xs text-muted-foreground">Giá mỗi đêm đã gồm phí phục vụ 5% và VAT. Sửa giá trực tiếp ở từng phòng.</p>
+        <p className="text-2xs text-muted-foreground">{planId ? 'Giá từng đêm theo mã giá (theo mùa), đã gồm phí phục vụ 5% và VAT. Gói kèm theo được tách khi Night Audit.' : 'Giá mỗi đêm đã gồm phí phục vụ 5% và VAT. Sửa giá trực tiếp ở từng phòng.'}</p>
+        {quoteErr && <p role="alert" className="text-xs text-destructive">{quoteErr}</p>}
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={noPost} onChange={(e) => setNoPost(e.target.checked)} />Không cho ghi nợ nhà hàng, spa vào phòng</label>
         {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
         <button className={cn(ui.primary, 'w-full')} disabled={!ready || pending} onClick={submit}>{walkIn ? 'Tạo và nhận phòng' : 'Tạo đặt phòng'}</button>
         {!ready && <p className="text-2xs text-muted-foreground">Cần họ tên khách và ít nhất một phòng.</p>}
