@@ -240,7 +240,7 @@ const LEAN = 'Bộ gọn (kiêm nhiệm)';
 export const LEAN_POSITION_TEMPLATES: PositionTemplate[] = [
   // Văn phòng chung (gán toàn chuỗi)
   { code: 'GD-CHUOI', name: 'Giám đốc chuỗi', department: LEAN, roles: ['MANAGER'], perms: ['@MANAGER', 'GL.PERIOD.REOPEN'] },
-  { code: 'KTT', name: 'Kế toán trưởng (kiêm thuế, duyệt chi)', department: LEAN, roles: ['ACCOUNTANT', 'MANAGER'], perms: ['*:BO', 'CH.VOID', 'CH.REBATE', 'CH.TRANSFER', 'CH.EINVOICE', 'CH.EINVOICE.ADJUST', 'FO.NA', 'SM.COMMISSION', 'PAY.COMPUTE', 'PAY.SETTINGS', 'HR.SC', 'SYS.CONFIG'] },
+  { code: 'KTT', name: 'Kế toán trưởng (kiêm thuế, duyệt chi)', department: LEAN, roles: ['ACCOUNTANT', 'MANAGER'], perms: ['*:BO', '-GL.PERIOD.REOPEN', 'CH.VOID', 'CH.REBATE', 'CH.TRANSFER', 'CH.EINVOICE', 'CH.EINVOICE.ADJUST', 'FO.NA', 'SM.COMMISSION', 'PAY.COMPUTE', 'PAY.SETTINGS', 'HR.SC', 'SYS.CONFIG'] },
   { code: 'KTV-TH', name: 'Kế toán viên tổng hợp (công nợ, kho, mua hàng, tài sản, lương)', department: LEAN, roles: ['ACCOUNTANT', 'STOREKEEPER'], perms: ['*:BO', '-GL.PERIOD', '-GL.PERIOD.REOPEN', '-PC.APPROVE', '-TAX.VAT', 'SM.COMMISSION', 'PAY.COMPUTE', 'HR.TIMESHEET', 'HR.SC'] },
   { code: 'NS-HC', name: 'Nhân sự kiêm hành chính', department: LEAN, roles: ['HR'], perms: ['*:HR', '-PAY.APPROVE', '-PAY.SETTINGS', '-HR.SC.APPROVE', '-HR.TIMESHEET.UNLOCK', 'PC.REQUEST'] },
   { code: 'KD-DP', name: 'Kinh doanh kiêm đặt phòng, online', department: LEAN, roles: ['SALES', 'FRONT_OFFICE'], perms: ['*:SM', '-SM.COMMISSION', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.RATE', 'FO.RES.CANCEL', 'FO.RES.REINSTATE', 'FO.GUEST.EDIT', 'AR.ACCOUNT', 'CH.PAYMENT'] },

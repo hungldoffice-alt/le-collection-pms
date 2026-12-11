@@ -25,5 +25,7 @@ describe('bộ chức danh gọn (kiêm nhiệm)', () => {
     // kế toán viên không tự duyệt mua hàng, không khoá sổ
     expect(byCode['KTV-TH']).not.toContain('PC.APPROVE');
     expect(byCode['KTV-TH']).not.toContain('GL.PERIOD');
+    // chỉ giám đốc mở lại kỳ kế toán đã khoá
+    expect(byCode.KTT).not.toContain('GL.PERIOD.REOPEN');
   });
 });
