@@ -100,6 +100,7 @@ describe('Công nợ phải thu theo hoá đơn và báo cáo', () => {
     const fid = res.folios[0].id;
     await a.post(`/api/folios/${fid}/charges`).send({ department: 'MINIBAR', gross: '350000', description: 'Minibar' }).expect(201);
     const q = (await a.get(`/api/properties/${P}/city-ledger-queue?all=1`).expect(200)).body;
+    expect(Array.isArray(q.agents)).toBe(true);
     expect(q.items.find((x: { folioId: string }) => x.folioId === fid)).toMatchObject({ balance: '350000' });
     const t = (await a.post(`/api/properties/${P}/city-ledger-transfer`).send({ items: [{ folioId: fid, agentId }] }).expect(201)).body;
     expect(t).toMatchObject({ done: 1, failed: 0 });
