@@ -4,6 +4,7 @@ import { vnd, type LedgerAccountRow, type Property, type SalesAgent, type Suppli
 import { cn } from '@/lib/utils';
 import { cancelPurchaseInvoice, createPurchaseInvoice, createSupplier, settle, updateSupplier } from './actions';
 import { ui } from '@/lib/ui';
+import { useConfirm } from '@/components/pms/confirm';
 
 const input = ui.input;
 const primary = ui.primary;
@@ -41,7 +42,7 @@ export function SettlementForm({ agents, suppliers, props, chainWide, defaultPro
     <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
       <div className="font-medium">Thu / trả công nợ</div>
       <div className="flex gap-1">
-        {(['AGENT', 'SUPPLIER'] as const).map((t) => <button key={t} className={cn('rounded-full border px-2.5 py-1 text-xs', f.partnerType === t ? 'border-brand bg-brand text-brand-fg' : 'border-border')} onClick={() => setF({ ...f, partnerType: t, partnerId: '' })}>{t === 'AGENT' ? 'Thu tiền đối tác' : 'Trả nhà cung cấp'}</button>)}
+        {(['AGENT', 'SUPPLIER'] as const).map((t) => <button key={t} className={cn('min-h-11 rounded-full border px-3 text-sm', f.partnerType === t ? 'border-brand bg-brand text-brand-fg' : 'border-border')} onClick={() => setF({ ...f, partnerType: t, partnerId: '' })}>{t === 'AGENT' ? 'Thu tiền đối tác' : 'Trả nhà cung cấp'}</button>)}
       </div>
       <select className={input} value={f.partnerId} onChange={(e) => setF({ ...f, partnerId: e.target.value })}>
         <option value="">Chọn {f.partnerType === 'AGENT' ? 'đối tác' : 'nhà cung cấp'}</option>
@@ -120,7 +121,8 @@ export function SupplierForm({ supplier }: { supplier?: Supplier }) {
   const [f, setF] = useState(supplier ? { ...blank, ...Object.fromEntries(Object.entries(supplier).map(([k, v]) => [k, v === null ? '' : String(v)])) } : blank);
   const [open, setOpen] = useState(!supplier);
   const { act, pending, note } = useAct();
-  if (!open) return <button className="text-xs hover:underline" onClick={() => setOpen(true)}>Sửa</button>;
+  const ask = useConfirm();
+  if (!open) return <button className="min-h-11 rounded-md px-2 text-sm hover:bg-muted hover:underline" onClick={() => setOpen(true)}>Sửa</button>;
   const body = () => {
     const b: Record<string, unknown> = { name: f.name, paymentTermDays: Number(f.paymentTermDays || 0) };
     for (const k of ['taxCode', 'address', 'phone', 'email', 'bankAccount'] as const) if (f[k]) b[k] = f[k];
@@ -149,7 +151,7 @@ export function SupplierForm({ supplier }: { supplier?: Supplier }) {
           Lưu
         </button>
         {supplier && <button className={ghost} onClick={() => setOpen(false)}>Đóng</button>}
-        {supplier && <button disabled={pending} className={ghost} onClick={() => act(() => updateSupplier(supplier.id, { isActive: !supplier.isActive }), () => 'Đã lưu')}>{supplier.isActive ? 'Ngừng dùng' : 'Dùng lại'}</button>}
+        {supplier && <button disabled={pending} className={ghost} onClick={async () => { if (await ask({ action: 'ap.supplier_toggle', subject: `${supplier.code}: ${supplier.name}`, details: [supplier.isActive ? 'Không chọn được nhà cung cấp này khi nhập hoá đơn mua, trả tiền. Công nợ cũ giữ nguyên.' : 'Nhà cung cấp dùng lại được cho hoá đơn mua mới.'], confirmLabel: supplier.isActive ? 'Ngừng dùng' : 'Dùng lại', danger: supplier.isActive })) act(() => updateSupplier(supplier.id, { isActive: !supplier.isActive }), () => 'Đã lưu'); }}>{supplier.isActive ? 'Ngừng dùng' : 'Dùng lại'}</button>}
       </div>
       {note}
     </div>

@@ -306,7 +306,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
         <p className="text-2xs text-muted-foreground">{planId ? 'Giá từng đêm theo mã giá (theo mùa), đã gồm phí phục vụ 5% và VAT. Gói kèm theo được tách khi Night Audit.' : 'Giá mỗi đêm đã gồm phí phục vụ 5% và VAT. Sửa giá trực tiếp ở từng phòng.'}</p>
         {quoteErr && <p role="alert" className="text-xs text-destructive">{quoteErr}</p>}
         {limits.length > 0 && (
-          <div role="status" className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+          <div role="status" className="space-y-1 rounded-lg border border-warning/40 bg-warning/10 p-2 text-xs text-foreground">
             <p className="font-medium">Vi phạm giới hạn bán</p>
             <ul className="list-disc space-y-0.5 pl-4">{limits.map((w, i) => <li key={i}>{w.message}</li>)}</ul>
             <p>Vẫn tạo được, hãy chắc chắn đã được quản lý đồng ý.</p>

@@ -169,9 +169,9 @@ function PositionList({ cat, positions, depts, canEdit }: { cat: PermCatalog; po
                   <TableCell className="hidden md:table-cell">
                     <div className="flex flex-wrap gap-1">{p.roles.map((r) => <Badge key={r} variant="outline">{ROLE_VI[r] ?? r}</Badge>)}</div>
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{p.perms.length}/{cat.permissions.length}</TableCell>
+                  <TableCell className="whitespace-nowrap text-right tabular-nums">{p.perms.length}/{cat.permissions.length}</TableCell>
                   <TableCell className="text-right tabular-nums">{p.userCount}</TableCell>
-                  <TableCell className="text-right">{canEdit && <PositionDialog cat={cat} position={p} trigger={<button type="button" className={ui.small}>Sửa</button>} />}</TableCell>
+                  <TableCell className="whitespace-nowrap text-right">{canEdit && <PositionDialog cat={cat} position={p} trigger={<button type="button" className={ui.small}>Sửa</button>} />}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

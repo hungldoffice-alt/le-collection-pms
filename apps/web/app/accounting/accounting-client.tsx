@@ -52,7 +52,7 @@ export function EntryForm({ accounts, props, chainWide, defaultProperty }: { acc
     <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
       <div className="font-medium">Lập chứng từ</div>
       <div className="flex flex-wrap gap-1">
-        {Object.entries(TEMPLATES).map(([k, t]) => <button key={k} className={cn('rounded-full border px-2.5 py-1 text-xs', k === type ? 'border-brand bg-brand text-brand-fg' : 'border-border')} onClick={() => { setType(k); setLines(t.lines); }}>{t.label}</button>)}
+        {Object.entries(TEMPLATES).map(([k, t]) => <button key={k} className={cn('min-h-11 rounded-full border px-3 text-sm', k === type ? 'border-brand bg-brand text-brand-fg' : 'border-border')} onClick={() => { setType(k); setLines(t.lines); }}>{t.label}</button>)}
       </div>
       <div className="grid grid-cols-2 gap-2 text-xs">
         <label>Ngày hạch toán<input type="date" className={input} value={head.postingDate} onChange={(e) => setHead({ ...head, postingDate: e.target.value })} /></label>
@@ -95,6 +95,7 @@ export function ReverseButton({ id, date }: { id: string; date: string }) {
       <input type="date" className={input} value={f.postingDate} onChange={(e) => setF({ ...f, postingDate: e.target.value })} />
       <input className={input} placeholder="Lý do" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
       <button className={ghost} disabled={pending || f.reason.length < 5} onClick={() => act(() => reverseEntry(id, f.postingDate, f.reason), (d: { voucherNo: string }) => `Đã đảo bằng ${d.voucherNo}`)}>Lập chứng từ đảo</button>
+      <p className="text-xs text-muted-foreground">Kiểm soát hai người: người lập chứng từ không tự đảo, cần một kế toán khác thực hiện.</p>
       {note}
     </div>
   );

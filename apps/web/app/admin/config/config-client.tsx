@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { MoneyInput } from '@/components/ui/input';
 import { ui } from '@/lib/ui';
+import { useConfirm } from '@/components/pms/confirm';
 import { cn } from '@/lib/utils';
 import { createRoom, createRoomType, updateRoom, updateRoomType } from '../actions';
 import { useAct } from '../admin-client';
@@ -67,6 +68,10 @@ export function RoomChip({ room, types }: { room: Room; types: RT[] }) {
   const cur = types.find((t) => t.rooms.some((r) => r.id === room.id));
   const [typeId, setTypeId] = useState(cur?.id ?? '');
   const { go, pending, note, setErr } = useAct();
+  const ask = useConfirm();
+  const toggle = async (isActive: boolean) => {
+    if (await ask({ action: 'sys.room_toggle', subject: `Phòng ${room.number}`, details: [isActive ? 'Phòng hiện lại trên sơ đồ, được bán và nhận khách.' : 'Phòng ẩn khỏi sơ đồ và không bán được. Lịch sử đặt phòng giữ nguyên.'], confirmLabel: isActive ? 'Dùng lại phòng' : 'Ngừng dùng phòng', danger: !isActive })) go(() => updateRoom(room.id, { isActive }), () => setOpen(false));
+  };
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); setErr(''); setTypeId(cur?.id ?? ''); }}>
       <DialogTrigger className={cn('inline-flex h-11 min-w-14 items-center justify-center gap-1 rounded-md border px-3 text-sm font-medium tabular-nums hover:border-primary', !room.isActive && 'border-dashed text-muted-foreground line-through')} aria-label={`Phòng ${room.number}${room.isActive ? '' : ', ngừng dùng'}`}>
@@ -86,9 +91,9 @@ export function RoomChip({ room, types }: { room: Room; types: RT[] }) {
           <button className={ui.ghost} disabled={pending || typeId === cur?.id} onClick={() => go(() => updateRoom(room.id, { roomTypeId: typeId }), () => setOpen(false))}>Đổi hạng</button>
         </div>
         {room.isActive ? (
-          <button className={ui.danger} disabled={pending} onClick={() => go(() => updateRoom(room.id, { isActive: false }), () => setOpen(false))}>Ngừng dùng phòng</button>
+          <button className={ui.danger} disabled={pending} onClick={() => toggle(false)}>Ngừng dùng phòng</button>
         ) : (
-          <button className={ui.primary} disabled={pending} onClick={() => go(() => updateRoom(room.id, { isActive: true }), () => setOpen(false))}>Dùng lại phòng</button>
+          <button className={ui.primary} disabled={pending} onClick={() => toggle(true)}>Dùng lại phòng</button>
         )}
         <p className="text-xs text-muted-foreground">Phòng còn đặt phòng hoặc đang khoá hỏng từ ngày kinh doanh trở đi thì phải chuyển khách trước khi đổi hạng hoặc ngừng dùng.</p>
         {note}

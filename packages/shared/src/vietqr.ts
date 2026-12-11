@@ -1,3 +1,5 @@
+import type { Vnd } from './money';
+
 /**
  * Mã VietQR (chuẩn EMVCo / NAPAS 247) cho chuyển khoản tới số tài khoản. Không gọi dịch vụ ngoài:
  * chuỗi trả về được mọi app ngân hàng Việt Nam quét được.
@@ -64,4 +66,25 @@ export function findPaymentRef(content: string): string | null {
   if (m) return m[0];
   const compact = content.toUpperCase().replace(/[^A-Z0-9]/g, '').match(new RegExp(PAYMENT_REF_RE.source));
   return compact ? compact[0] : null;
+}
+
+export type VietQrMatch = 'MATCHED_FULL' | 'MATCHED_OVERPAID' | 'MATCHED_PARTIAL';
+export interface VietQrReconcile {
+  status: VietQrMatch;
+  /** Tiền thừa ghi có cho khách (số dư âm trên folio) */
+  overpaid: Vnd;
+  /** Phần còn thiếu, yêu cầu thanh toán giữ trạng thái thu một phần */
+  outstanding: Vnd;
+}
+
+/**
+ * Đối soát số tiền nhận qua VietQR với số tiền yêu cầu (cộng dồn các lần chuyển cho cùng mã).
+ * Đủ: MATCHED_FULL. Thừa: MATCHED_OVERPAID, phần thừa thành tiền dư của khách. Thiếu: MATCHED_PARTIAL, giữ phần còn lại.
+ */
+export function reconcileVietQRPayment(receivedAmount: Vnd, expectedAmount: Vnd): VietQrReconcile {
+  if (typeof receivedAmount !== 'bigint' || typeof expectedAmount !== 'bigint') throw new TypeError('Số tiền phải là bigint (VND)');
+  if (receivedAmount < 0n || expectedAmount < 0n) throw new RangeError('Số tiền không được âm');
+  if (receivedAmount === expectedAmount) return { status: 'MATCHED_FULL', overpaid: 0n, outstanding: 0n };
+  if (receivedAmount > expectedAmount) return { status: 'MATCHED_OVERPAID', overpaid: receivedAmount - expectedAmount, outstanding: 0n };
+  return { status: 'MATCHED_PARTIAL', overpaid: 0n, outstanding: expectedAmount - receivedAmount };
 }

@@ -17,7 +17,7 @@ async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
 const send = <T>(path: string, method: string, body?: unknown) => api<T>(path, { method, body: JSON.stringify(body ?? {}) });
 
 export const updateGuest = (id: string, body: Record<string, unknown>) => run(() => send(`/guests/${id}`, 'PATCH', body));
-export const mergeGuests = (id: string, fromIds: string[]) => run(() => send<{ merged: number; reservationsMoved: number }>(`/guests/${id}/merge`, 'POST', { fromIds }));
+export const mergeGuests = (id: string, fromIds: string[], reason?: string) => run(() => send<{ merged: number; reservationsMoved: number }>(`/guests/${id}/merge`, 'POST', { fromIds, reason }));
 /** Tìm khách cũ khi tạo đặt phòng */
 export const lookupGuests = async (q: string): Promise<GuestRow[]> => {
   if (q.trim().length < 2) return [];

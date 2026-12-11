@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
+import { useConfirm } from '@/components/pms/confirm';
 import { createPosition, createUser, loadTemplates, lockUser, setPositions, unlockUser, updatePosition, updateUser, userAccess } from './actions';
 import { ROLE_ORDER, ROLE_VI } from './labels';
 
@@ -99,12 +100,27 @@ export function UserDialog({ user, positions, props }: { user: UserRow; position
   const [rows, setRows] = useState<PosInput[]>(init);
   const [fullName, setFullName] = useState(user.fullName);
   const [password, setPassword] = useState('');
-  const [reason, setReason] = useState('');
   const [access, setAccess] = useState<UserAccess[] | null>(null);
   const { go, pending, note, setErr, setMsg } = useAct();
+  const ask = useConfirm();
   const valid = rows.filter((r) => r.positionId);
+  const subject = `${user.username}: ${user.fullName}`;
+  const lock = async () => {
+    const ok = await ask({ action: 'sys.user_lock', subject, details: ['Người dùng bị đăng xuất và không đăng nhập được cho đến khi mở khoá.', 'Lý do được ghi nhật ký.'], confirmLabel: 'Khoá tài khoản' });
+    if (ok) go(() => lockUser(user.id, ok.reason ?? ''), () => setMsg('Đã khoá tài khoản.'));
+  };
+  const unlock = async () => {
+    if (await ask({ action: 'sys.user_unlock', subject, details: [`Đang khoá: ${user.lockReason ?? ''}`], confirmLabel: 'Mở khoá' })) go(() => unlockUser(user.id), () => setMsg('Đã mở khoá.'));
+  };
+  /** Chức danh hoặc họ tên đã sửa mà chưa lưu: hỏi trước khi đóng (chuyển sang người khác) */
+  const dirty = JSON.stringify(rows) !== JSON.stringify(init()) || fullName !== user.fullName || password !== '';
+  const onOpenChange = async (o: boolean) => {
+    if (!o && dirty && !pending && !(await ask({ action: 'sys.discard_changes', subject, details: ['Chức danh, cơ sở, họ tên hoặc mật khẩu vừa nhập chưa được lưu sẽ mất.'], confirmLabel: 'Bỏ thay đổi', danger: true }))) return;
+    setOpen(o); setErr('');
+    if (o) { setRows(init()); setFullName(user.fullName); setPassword(''); setAccess(null); }
+  };
   return (
-    <Dialog open={open} onOpenChange={(o) => { setOpen(o); setErr(''); if (o) { setRows(init()); setFullName(user.fullName); setPassword(''); setReason(''); setAccess(null); } }}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger className={ui.small}>Sửa</DialogTrigger>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
@@ -127,13 +143,13 @@ export function UserDialog({ user, positions, props }: { user: UserRow; position
           <section className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
             {user.isActive ? (
               <>
-                <label className="space-y-1">Lý do khoá tạm thời<input className={ui.input} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Rà soát theo yêu cầu Ban giám đốc" maxLength={300} /></label>
-                <button className={ui.danger} disabled={pending || reason.trim().length < 3} onClick={() => go(() => lockUser(user.id, reason.trim()), () => setMsg('Đã khoá tài khoản.'))}>Khoá</button>
+                <p className="text-muted-foreground">Khoá tạm thời khi rà soát hoặc nhân viên nghỉ phép dài. Hệ thống hỏi lý do trước khi khoá.</p>
+                <button className={ui.danger} disabled={pending} onClick={lock}>Khoá tài khoản</button>
               </>
             ) : (
               <>
                 <p className="text-muted-foreground">Khoá bởi {user.lockedBy ?? 'hệ thống'}: {user.lockReason}</p>
-                <button className={ui.ghost} disabled={pending} onClick={() => go(() => unlockUser(user.id), () => setMsg('Đã mở khoá.'))}>Mở khoá</button>
+                <button className={ui.ghost} disabled={pending} onClick={unlock}>Mở khoá</button>
               </>
             )}
           </section>
@@ -164,6 +180,12 @@ export function PositionDialog({ cat, position, trigger }: { cat: PermCatalog; p
   const init = () => ({ code: position?.code ?? '', name: position?.name ?? '', department: position?.department ?? '', roles: position?.roles ?? [], perms: position?.perms ?? [], isActive: position?.isActive ?? true, note: position?.note ?? '' });
   const [f, setF] = useState(init);
   const { go, pending, note, setErr } = useAct();
+  const ask = useConfirm();
+  const dirty = JSON.stringify(f) !== JSON.stringify(init());
+  const onOpenChange = async (o: boolean) => {
+    if (!o && dirty && !pending && !(await ask({ action: 'sys.discard_changes', subject: position ? `Chức danh ${position.code}` : 'Chức danh mới', details: ['Các vai trò và quyền vừa tick chưa được lưu sẽ mất.'], confirmLabel: 'Bỏ thay đổi', danger: true }))) return;
+    setOpen(o); setErr(''); if (o) setF(init());
+  };
   const depts = [...new Set(cat.templates.map((t) => t.department))];
   const toggleRole = (r: string) => setF({ ...f, roles: f.roles.includes(r) ? f.roles.filter((x) => x !== r) : [...f.roles, r] });
   const togglePerm = (c: string) => setF({ ...f, perms: f.perms.includes(c) ? f.perms.filter((x) => x !== c) : [...f.perms, c] });
@@ -174,7 +196,7 @@ export function PositionDialog({ cat, position, trigger }: { cat: PermCatalog; p
     go(() => (position ? updatePosition(position.id, body) : createPosition({ ...body, code: f.code })), () => setOpen(false));
   };
   return (
-    <Dialog open={open} onOpenChange={(o) => { setOpen(o); setErr(''); if (o) setF(init()); }}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
@@ -206,7 +228,7 @@ export function PositionDialog({ cat, position, trigger }: { cat: PermCatalog; p
               <fieldset key={m.key} className="rounded-lg border p-3">
                 <legend className="flex items-center gap-2 px-1 font-medium">
                   {m.label}
-                  <button type="button" className="text-xs font-normal text-primary underline" onClick={() => setF({ ...f, perms: all ? f.perms.filter((c) => !perms.some((p) => p.code === c)) : [...new Set([...f.perms, ...perms.map((p) => p.code)])] })}>{all ? 'Bỏ hết' : 'Chọn hết'}</button>
+                  <button type="button" className="min-h-11 rounded-md px-2 text-sm font-normal text-primary underline hover:bg-muted" onClick={() => setF({ ...f, perms: all ? f.perms.filter((c) => !perms.some((p) => p.code === c)) : [...new Set([...f.perms, ...perms.map((p) => p.code)])] })}>{all ? 'Bỏ hết' : 'Chọn hết'}</button>
                 </legend>
                 <div className="grid gap-1 sm:grid-cols-2">
                   {perms.map((p) => (

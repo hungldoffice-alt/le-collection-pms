@@ -78,7 +78,7 @@ export function RunActions({ id, status, canApprove, canEdit, today, net }: { id
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        {status === 'DRAFT' && canApprove && <button className={ui.primary} disabled={pending} onClick={async () => { if (!(await ask({ action: 'pay.approve', subject: `Bảng lương, thực lĩnh ${money(net)}`, typeToConfirm: 'DUYET', details: ['Ghi sổ chi phí lương, BHXH, thuế TNCN. Sau khi duyệt không sửa bảng lương được, chỉ huỷ được kèm lý do.'] }))) return; go(() => approvePayroll(id), (d) => setMsg(d.voucherNo ? `Đã duyệt, ghi sổ chứng từ ${d.voucherNo}.` : 'Đã duyệt.')); }}>Duyệt và ghi sổ</button>}
+        {status === 'DRAFT' && canApprove && <button className={ui.primary} disabled={pending} onClick={async () => { if (!(await ask({ action: 'pay.approve', subject: `Bảng lương, thực lĩnh ${money(net)}`, typeToConfirm: 'DUYET', details: ['Ghi sổ chi phí lương, BHXH, thuế TNCN. Sau khi duyệt không sửa bảng lương được, chỉ huỷ được kèm lý do.', 'Kiểm soát hai người: ai đã tính hoặc sửa bảng lương này thì không tự duyệt được.'] }))) return; go(() => approvePayroll(id), (d) => setMsg(d.voucherNo ? `Đã duyệt, ghi sổ chứng từ ${d.voucherNo}.` : 'Đã duyệt.')); }}>Duyệt và ghi sổ</button>}
         {status === 'APPROVED' && canApprove && (
           <Dialog open={payOpen} onOpenChange={(o) => { setPayOpen(o); setErr(''); }}>
             <DialogTrigger className={ui.primary}>Chi lương</DialogTrigger>

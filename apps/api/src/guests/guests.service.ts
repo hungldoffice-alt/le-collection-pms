@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, Role } from '@lc/db';
 import { fromDbDate, toDbDate } from '@lc/shared';
-import type { AuthUser } from '../auth/auth.types';
+import { hasPerm, type AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { GuestListQuery, MergeGuestsDto, UpdateGuestDto } from './dto';
@@ -11,6 +11,10 @@ const CRM_ROLES: Role[] = [Role.FRONT_OFFICE, Role.MANAGER, Role.SALES];
 const mask = (p?: string | null) => (p ? p.replace(/\d(?=\d{3})/g, '•') : null);
 const maskEmail = (e?: string | null) => (e ? e.replace(/^(.).*?(@.*)$/, '$1•••$2') : null);
 const digits = (s?: string | null) => (s ?? '').replace(/\D/g, '');
+/** Che số giấy tờ, chỉ giữ 4 ký tự cuối */
+export const maskIdNumber = (v: string | null) => (v ? '•'.repeat(Math.max(0, v.length - 4)) + v.slice(-4) : null);
+const MASK = '•';
+
 const FILL = ['phone', 'email', 'nationality', 'idType', 'idNumber', 'dateOfBirth', 'gender', 'address', 'consentAt', 'vip', 'preferences'] as const;
 const VIP_RANK: Record<string, number> = { VIP1: 1, VIP2: 2, VIP3: 3 };
 
@@ -108,8 +112,13 @@ export class GuestsService {
     const target = g.mergedIntoId ? await this.prisma.guest.findUnique({ where: { id: g.mergedIntoId }, select: { id: true, fullName: true } }) : null;
     const s = (await this.stats([id])).get(id);
     const { reservations, ...rest } = g;
+    // Số CCCD, hộ chiếu đầy đủ chỉ cho người có quyền FO.GUEST.PII; mỗi lần xem đầy đủ ghi nhật ký
+    const pii = hasPerm(u, 'FO.GUEST.PII', null);
+    if (pii && g.idNumber) await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: u.username, action: 'guest.pii_view', entity: 'guest', entityId: id, after: { fields: ['idNumber'] }, sensitive: true }));
     return {
       ...rest,
+      idNumber: pii ? g.idNumber : maskIdNumber(g.idNumber),
+      idMasked: !pii && !!g.idNumber,
       dateOfBirth: g.dateOfBirth ? fromDbDate(g.dateOfBirth) : null,
       stats: { stays: s?.stays ?? 0, nights: s?.nights ?? 0, revenue: String(s?.revenue ?? 0n), lastStay: s?.lastStay ?? null, nextStay: s?.next ?? null },
       reservations: reservations.map((r) => ({ ...r, checkIn: fromDbDate(r.checkIn), checkOut: fromDbDate(r.checkOut), rooms: r.rooms.map((x) => x.room.number) })),
@@ -194,6 +203,7 @@ export class GuestsService {
     if (g.mergedIntoId) throw new ConflictException('Hồ sơ đã gộp vào hồ sơ khác');
     if (dto.blacklisted && !(dto.blacklistReason ?? g.blacklistReason)?.trim()) throw new BadRequestException('Cần lý do khi đưa khách vào danh sách không nhận');
     const { dateOfBirth, vip, tags, nationality, idNumber, ...rest } = dto;
+    if (idNumber?.includes(MASK)) throw new BadRequestException('Số giấy tờ đang bị che: nhập lại đầy đủ số mới, hoặc để nguyên ô này');
     const data: Prisma.GuestUpdateInput = {
       ...rest,
       ...(dateOfBirth !== undefined ? { dateOfBirth: toDbDate(dateOfBirth) } : {}),
@@ -255,7 +265,7 @@ export class GuestsService {
       await tx.guest.updateMany({ where: { id: { in: fromIds } }, data: { mergedIntoId: id, mergedAt: now } });
       // hồ sơ đã gộp trước đó vào các hồ sơ trùng: trỏ thẳng về hồ sơ giữ lại
       await tx.guest.updateMany({ where: { mergedIntoId: { in: fromIds } }, data: { mergedIntoId: id } });
-      await this.audit.log(tx, { actor: u.username, action: 'guest.merge', entity: 'guest', entityId: id, after: { from: fromIds, reservationsMoved: moved.count, filled: Object.keys(data) }, sensitive: true });
+      await this.audit.log(tx, { actor: u.username, action: 'guest.merge', entity: 'guest', entityId: id, after: { from: fromIds, reservationsMoved: moved.count, filled: Object.keys(data), reason: dto.reason?.trim() || undefined }, sensitive: true });
       return { id, merged: fromIds.length, reservationsMoved: moved.count };
     });
   }

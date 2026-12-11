@@ -88,6 +88,73 @@ export function allocate(total: Vnd, weights: bigint[]): Vnd[] {
   return base;
 }
 
+/**
+ * Tách tổng tiền đã gồm phí phục vụ và VAT (tỷ lệ theo phần vạn: 500 = 5%, 800 = 8%).
+ * VAT tính trên (net + SC); phần lẻ làm tròn dồn vào net, nên net + SC + VAT === gross luôn đúng.
+ */
+export function splitTaxInclusiveAmount(grossAmount: Vnd, scRateBps: BasisPoints, vatRateBps: BasisPoints): ChargeSplit {
+  return splitInclusive(grossAmount, { serviceChargeBp: scRateBps, vatBp: vatRateBps });
+}
+
+export interface InvoiceLineInput {
+  /** Số khách trả của dòng (đã gồm SC, VAT) */
+  gross: Vnd;
+  serviceChargeBp: BasisPoints;
+  vatBp: BasisPoints;
+}
+export interface InvoiceAllocation {
+  lines: ChargeSplit[];
+  /** Tổng theo từng thuế suất VAT (dòng tổng hợp trên hoá đơn) */
+  byVat: { vatBp: BasisPoints; net: Vnd; serviceCharge: Vnd; vat: Vnd; gross: Vnd }[];
+  totals: { net: Vnd; serviceCharge: Vnd; vat: Vnd; gross: Vnd };
+}
+
+/**
+ * Phân bổ tiền thuế xuống từng dòng hoá đơn sao cho tổng các dòng khớp tuyệt đối với tổng trên hoá đơn (NĐ 70/2025).
+ * Mỗi nhóm cùng (SC, VAT): tính tổng nhóm một lần bằng splitTaxInclusiveAmount, rồi chia VAT và SC của nhóm
+ * xuống các dòng theo số tiền (phương pháp số dư lớn nhất); net mỗi dòng = gross - SC - VAT.
+ * Nhờ vậy: mỗi dòng net + SC + VAT = gross dòng, và tổng dòng = tổng nhóm = tổng hoá đơn, không lệch 1-2 đồng.
+ */
+export function allocateInvoiceLines(lines: InvoiceLineInput[]): InvoiceAllocation {
+  const out: ChargeSplit[] = new Array(lines.length);
+  const groups = new Map<string, number[]>();
+  lines.forEach((l, i) => {
+    assertRates({ serviceChargeBp: l.serviceChargeBp, vatBp: l.vatBp });
+    const k = `${l.serviceChargeBp}:${l.vatBp}`;
+    groups.set(k, [...(groups.get(k) ?? []), i]);
+  });
+  for (const idx of groups.values()) {
+    const { serviceChargeBp, vatBp } = lines[idx[0]];
+    const sign = (g: Vnd) => (g < 0n ? -1n : 1n);
+    // Chia theo trị tuyệt đối để dòng giảm trừ (âm) cũng phân bổ đúng chiều
+    const pos = idx.filter((i) => lines[i].gross >= 0n);
+    const neg = idx.filter((i) => lines[i].gross < 0n);
+    for (const part of [pos, neg]) {
+      if (!part.length) continue;
+      const s = sign(lines[part[0]].gross);
+      const abs = part.map((i) => lines[i].gross * s);
+      const total = abs.reduce((a, b) => a + b, 0n);
+      const h = splitTaxInclusiveAmount(total, serviceChargeBp, vatBp);
+      const vats = allocate(h.vat, abs);
+      const scs = allocate(h.serviceCharge, abs);
+      part.forEach((i, j) => {
+        const vat = vats[j] * s;
+        const sc = scs[j] * s;
+        out[i] = { net: lines[i].gross - sc - vat, serviceCharge: sc, vat, gross: lines[i].gross };
+      });
+    }
+  }
+  const byVatMap = new Map<number, { vatBp: number; net: Vnd; serviceCharge: Vnd; vat: Vnd; gross: Vnd }>();
+  lines.forEach((l, i) => {
+    const b = byVatMap.get(l.vatBp) ?? { vatBp: l.vatBp, net: 0n, serviceCharge: 0n, vat: 0n, gross: 0n };
+    b.net += out[i].net; b.serviceCharge += out[i].serviceCharge; b.vat += out[i].vat; b.gross += out[i].gross;
+    byVatMap.set(l.vatBp, b);
+  });
+  const byVat = [...byVatMap.values()].sort((a, b) => a.vatBp - b.vatBp);
+  const sum = (k: 'net' | 'serviceCharge' | 'vat' | 'gross') => out.reduce((a, l) => a + l[k], 0n);
+  return { lines: out, byVat, totals: { net: sum('net'), serviceCharge: sum('serviceCharge'), vat: sum('vat'), gross: sum('gross') } };
+}
+
 /** Định dạng VND để hiển thị: 1.250.000 ₫ */
 export function formatVnd(v: Vnd): string {
   const neg = v < 0n;
