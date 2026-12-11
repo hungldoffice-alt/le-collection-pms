@@ -9,6 +9,7 @@ import { dmy } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { PrintButton } from './print-button';
+import { EmailFlashButton } from './email-button';
 
 type SP = { key?: string; propertyId?: string; date?: string; from?: string; to?: string; asOf?: string };
 
@@ -16,12 +17,18 @@ const fmt = (v: unknown, t?: string) => {
   if (v === null || v === undefined || v === '') return '';
   if (t === 'money' || t === 'int') return Number(v).toLocaleString('vi-VN');
   if (t === 'date') return dmy(String(v));
+  if (t === 'percent') return `${Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`;
   return String(v);
 };
+const num = (t?: string) => t === 'money' || t === 'int' || t === 'percent';
 
 /** Thư viện báo cáo theo nhóm: chỉ hiện báo cáo được phép; xem, in (lưu PDF) và tải Excel. */
 export default async function ReportsPage({ searchParams: sp }: { searchParams: SP }) {
-  const [defs, props] = await Promise.all([api<ReportDef[]>('/reports').catch(() => [] as ReportDef[]), api<Property[]>('/properties').catch(() => [] as Property[])]);
+  const [defs, props, mail] = await Promise.all([
+    api<ReportDef[]>('/reports').catch(() => [] as ReportDef[]),
+    api<Property[]>('/properties').catch(() => [] as Property[]),
+    api<{ configured: boolean; recipients: number; hour: number }>('/reports/email/status').catch(() => null),
+  ]);
   if (!defs.length) return <EmptyState title="Bạn chưa được giao báo cáo nào" description="Báo cáo dành cho lễ tân, thu ngân, kế toán, kinh doanh và quản lý." />;
   const groups = [...new Set(defs.map((d) => d.group))];
   const def = defs.find((d) => d.key === sp.key);
@@ -42,7 +49,7 @@ export default async function ReportsPage({ searchParams: sp }: { searchParams: 
   return (
     <div className="space-y-4">
       <div className="print:hidden">
-        <PageHeader title="Báo cáo" description="Chọn báo cáo, đặt cơ sở và ngày, rồi in (lưu PDF) hoặc tải Excel. Mỗi người chỉ thấy báo cáo theo quyền của mình." />
+        <PageHeader title="Trung tâm báo cáo" description="Chọn báo cáo, đặt cơ sở và ngày, rồi in (lưu PDF) hoặc tải Excel. Mỗi người chỉ thấy báo cáo theo quyền của mình." />
       </div>
       <div className="grid gap-4 lg:grid-cols-[16rem_1fr] print:block">
         <nav className="space-y-4 print:hidden" aria-label="Danh mục báo cáo">
@@ -62,7 +69,30 @@ export default async function ReportsPage({ searchParams: sp }: { searchParams: 
 
         <section className="min-w-0 space-y-3">
           {!def ? (
-            <EmptyState title="Chọn một báo cáo ở danh mục bên trái" />
+            <div className="space-y-4">
+              {mail && (
+                <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4">
+                  <div className="min-w-0 flex-1">
+                    <h2 className="font-medium">Email báo cáo nhanh mỗi sáng</h2>
+                    <p className="text-sm text-muted-foreground">
+                      {mail.configured && mail.recipients
+                        ? `Tự gửi lúc ${mail.hour} giờ cho ${mail.recipients} người nhận: số liệu ngày hôm trước của mọi cơ sở, kèm file Excel.`
+                        : 'Chưa bật. Quản trị đặt SMTP_URL và REPORT_EMAIL_TO (danh sách email, cách nhau dấu phẩy) trong file cấu hình máy chủ.'}
+                    </p>
+                  </div>
+                  {mail.configured && mail.recipients > 0 && <EmailFlashButton />}
+                </div>
+              )}
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {defs.map((d) => (
+                  <Link key={d.key} href={`/reports?${qs({ key: d.key, propertyId: d.needsProperty ? hotels[0]?.id : undefined })}`} className="space-y-1 rounded-xl border bg-card p-4 hover:border-primary">
+                    <span className="text-xs text-muted-foreground">{d.group}</span>
+                    <h3 className="font-medium">{d.title}</h3>
+                    <p className="text-sm text-muted-foreground">{d.description}</p>
+                  </Link>
+                ))}
+              </div>
+            </div>
           ) : (
             <>
               <form className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4 print:hidden" action="/reports">
@@ -101,18 +131,18 @@ export default async function ReportsPage({ searchParams: sp }: { searchParams: 
                     <div className="overflow-x-auto rounded-xl border bg-card print:overflow-visible print:rounded-none print:border-0">
                       <table className="w-full text-sm print:text-xs">
                         <thead className="bg-muted text-left text-xs text-muted-foreground">
-                          <tr>{result.columns.map((c) => <th key={c.key} className={cn('whitespace-nowrap px-3 py-2 font-medium', (c.type === 'money' || c.type === 'int') && 'text-right')}>{c.label}</th>)}</tr>
+                          <tr>{result.columns.map((c) => <th key={c.key} className={cn('whitespace-nowrap px-3 py-2 font-medium', num(c.type) && 'text-right')}>{c.label}</th>)}</tr>
                         </thead>
                         <tbody>
                           {result.rows.map((r, i) => (
                             <tr key={i} className="border-t">
-                              {result!.columns.map((c) => <td key={c.key} className={cn('px-3 py-1.5', (c.type === 'money' || c.type === 'int') && 'text-right tabular-nums', c.type === 'date' && 'whitespace-nowrap tabular-nums')}>{fmt(r[c.key], c.type)}</td>)}
+                              {result!.columns.map((c, ci) => <td key={c.key} className={cn('px-3 py-1.5', ci === 0 && 'whitespace-nowrap', num(c.type) && 'text-right tabular-nums', c.type === 'date' && 'whitespace-nowrap tabular-nums')}>{fmt(r[c.key], c.type)}</td>)}
                             </tr>
                           ))}
                         </tbody>
                         {result.totals && (
                           <tfoot className="border-t-2 font-medium">
-                            <tr>{result.columns.map((c, i) => <td key={c.key} className={cn('px-3 py-2', (c.type === 'money' || c.type === 'int') && 'text-right tabular-nums')}>{result!.totals![c.key] !== undefined ? fmt(result!.totals![c.key], c.type) : i === 0 ? 'Tổng cộng' : ''}</td>)}</tr>
+                            <tr>{result.columns.map((c, i) => <td key={c.key} className={cn('px-3 py-2', num(c.type) && 'text-right tabular-nums')}>{result!.totals![c.key] !== undefined ? fmt(result!.totals![c.key], c.type) : i === 0 ? 'Tổng cộng' : ''}</td>)}</tr>
                           </tfoot>
                         )}
                       </table>

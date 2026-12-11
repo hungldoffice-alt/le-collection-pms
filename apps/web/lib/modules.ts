@@ -103,7 +103,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/invoices', label: 'Hoá đơn điện tử', icon: ReceiptText, roles: [AC, MG, FO] },
       { href: '/inventory', label: 'Kho, mua hàng', icon: Package, roles: [ST, AC, MG, FNB, HK, SPA, FO, SA] },
       { href: '/assets', label: 'Tài sản', icon: Armchair, roles: [AC, MG] },
-      { href: '/reports', label: 'Báo cáo tài chính', icon: FileSpreadsheet, roles: [AC, MG, VW] },
+      { href: '/reports', label: 'Trung tâm báo cáo', icon: FileSpreadsheet, roles: [AC, MG, VW, SA, FO] },
     ],
   },
   {
