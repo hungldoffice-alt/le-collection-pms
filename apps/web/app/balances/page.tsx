@@ -128,7 +128,7 @@ export default async function BalancesPage({ searchParams }: { searchParams: { p
             <dl className="grid gap-x-6 gap-y-1 border-t p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
               <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Khách đang ở</dt><dd className="tabular-nums">{vnd(d.inHouse.balance)}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Đã đi còn số dư</dt><dd className="tabular-nums">{vnd(d.departed.balance)}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Trừ tiền cọc đang giữ</dt><dd className="tabular-nums">−{vnd(d.deposits.held)}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Trừ tiền cọc đang giữ</dt><dd className="tabular-nums">{BigInt(d.deposits.held) > 0n ? `−${vnd(d.deposits.held)}` : '0'}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Folio lẻ (POS, sự kiện, vãng lai)</dt><dd className="tabular-nums">{vnd(l.other)}</dd></div>
             </dl>
             <p className="px-4 pb-4 text-xs text-muted-foreground">Số dư cuối âm nghĩa là tiền khách trả trước nhiều hơn phát sinh. Số liệu tính theo ngày kinh doanh, chốt lại sau Kiểm toán đêm. Tiền là giá gộp (đã gồm phí phục vụ 5% và VAT).</p>
