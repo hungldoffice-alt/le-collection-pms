@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { ArInvoiceStatus, ReservationStatus, Role } from '@lc/db';
-import { fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
+import { ArInvoiceStatus, ReservationStatus, Role, RoomKind, RoomNightKind } from '@lc/db';
+import { addDays, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
 import { AuthUser, can } from '../auth/auth.types';
 import type { ReportColumn, TableData } from '../common/xlsx';
 import { PrismaService } from '../prisma/prisma.service';
@@ -17,12 +17,19 @@ interface ReportDef {
   params: Param[];
   /** true: cần chọn cơ sở; false: báo cáo toàn công ty (lọc cơ sở tuỳ chọn) */
   needsProperty: boolean;
+  /** Báo cáo nhìn về phía trước: kỳ mặc định từ ngày kinh doanh đến 30 ngày sau */
+  forward?: boolean;
   run: (c: Ctx) => Promise<Omit<TableData, 'title'>>;
 }
 
 const FRONT: Role[] = [Role.FRONT_OFFICE, Role.MANAGER, Role.ACCOUNTANT];
 const FIN: Role[] = [Role.ACCOUNTANT, Role.MANAGER];
 const CASH: Role[] = [Role.FRONT_OFFICE, Role.ACCOUNTANT, Role.MANAGER];
+const MGMT: Role[] = [Role.MANAGER, Role.ACCOUNTANT, Role.SALES];
+const SALES: Role[] = [Role.SALES, Role.MANAGER, Role.ACCOUNTANT, Role.FRONT_OFFICE];
+const LIVE: ReservationStatus[] = [ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN, ReservationStatus.CHECKED_OUT, ReservationStatus.TENTATIVE];
+const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0);
+const div = (a: bigint, b: number) => (b > 0 ? a / BigInt(b) : 0n);
 const STATUS_VI: Record<string, string> = { WAITLIST: 'Chờ', TENTATIVE: 'Tạm giữ', CONFIRMED: 'Đã xác nhận', CHECKED_IN: 'Đang ở', CHECKED_OUT: 'Đã trả phòng', CANCELLED: 'Đã huỷ', NO_SHOW: 'Không đến' };
 const METHOD_VI: Record<string, string> = { CASH: 'Tiền mặt', BANK_TRANSFER: 'Chuyển khoản', CARD: 'Thẻ', VIETQR: 'VietQR', EWALLET: 'Ví điện tử', CITY_LEDGER: 'Công nợ đối tác' };
 const dmy = (s: string) => s.slice(0, 10).split('-').reverse().join('/');
@@ -37,6 +44,11 @@ export class ReportsService {
   private readonly defs: ReportDef[];
   constructor(private readonly prisma: PrismaService) {
     this.defs = [
+      { key: 'flash', group: 'Quản lý', title: 'Báo cáo nhanh của quản lý', description: 'Mỗi cơ sở trong ngày: phòng bán, công suất, giá trung bình (ADR), RevPAR, doanh thu, khách đến/đi; kèm luỹ kế tháng.', roles: MGMT, params: ['property', 'date'], needsProperty: false, run: (c) => this.flash(c) },
+      { key: 'forecast', group: 'Quản lý', title: 'Dự báo công suất', description: 'Theo từng ngày sắp tới: phòng đã bán, công suất, khách đến/đi, doanh thu phòng đã có trên sổ.', roles: [...MGMT, Role.FRONT_OFFICE], params: ['property', 'range'], needsProperty: true, forward: true, run: (c) => this.forecast(c) },
+      { key: 'production', group: 'Kinh doanh', title: 'Sản lượng theo nguồn khách', description: 'Đêm phòng, doanh thu phòng và giá trung bình theo nguồn/kênh và phân khúc, tính theo các đêm trong kỳ.', roles: SALES, params: ['property', 'range'], needsProperty: true, run: (c) => this.production(c, 'source') },
+      { key: 'room-type-production', group: 'Kinh doanh', title: 'Sản lượng theo hạng phòng', description: 'Đêm phòng, công suất, doanh thu phòng và giá trung bình theo hạng phòng trong kỳ.', roles: SALES, params: ['property', 'range'], needsProperty: true, run: (c) => this.production(c, 'roomType') },
+      { key: 'nationality', group: 'Kinh doanh', title: 'Khách theo quốc tịch', description: 'Số đặt phòng, số khách và đêm phòng theo quốc tịch khách chính, theo ngày đến trong kỳ.', roles: SALES, params: ['property', 'range'], needsProperty: true, run: (c) => this.nationality(c) },
       { key: 'arrivals', group: 'Lễ tân', title: 'Khách đến trong ngày', description: 'Đặt phòng có ngày đến là ngày chọn (kể cả đã nhận phòng, không đến).', roles: FRONT, params: ['property', 'date'], needsProperty: true, run: (c) => this.movement(c, 'arrivals') },
       { key: 'departures', group: 'Lễ tân', title: 'Khách đi trong ngày', description: 'Đặt phòng có ngày đi là ngày chọn, kèm số dư folio.', roles: FRONT, params: ['property', 'date'], needsProperty: true, run: (c) => this.movement(c, 'departures') },
       { key: 'in-house', group: 'Lễ tân', title: 'Khách đang ở', description: 'Tất cả đặt phòng đang ở, kèm số dư folio.', roles: FRONT, params: ['property'], needsProperty: true, run: (c) => this.movement(c, 'in-house') },
@@ -62,7 +74,9 @@ export class ReportsService {
     if (pid && !prop) throw new BadRequestException('Không có cơ sở này');
     const today = (prop ? fromDbDate(prop.businessDate) : new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)) as IsoDate;
     const ok = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? (s as IsoDate) : undefined);
-    const c: Ctx = { pid, date: ok(q.date) ?? ok(q.asOf) ?? today, from: ok(q.from) ?? ((today.slice(0, 8) + '01') as IsoDate), to: ok(q.to) ?? today };
+    const c: Ctx = d.forward
+      ? { pid, date: today, from: ok(q.from) ?? today, to: ok(q.to) ?? addDays(ok(q.from) ?? today, 30) }
+      : { pid, date: ok(q.date) ?? ok(q.asOf) ?? today, from: ok(q.from) ?? ((today.slice(0, 8) + '01') as IsoDate), to: ok(q.to) ?? today };
     if (c.from > c.to) throw new BadRequestException('Từ ngày phải trước đến ngày');
     if (d.params.includes('range') && Date.parse(c.to) - Date.parse(c.from) > 366 * 864e5) throw new BadRequestException('Kỳ báo cáo tối đa 1 năm');
     const out = await d.run(c);
@@ -225,6 +239,188 @@ export class ReportsService {
       ],
       rows,
       totals: { no: `${rows.length} hoá đơn`, amount: sum(rows, (r) => r.amount), paid: sum(rows, (r) => r.paid), open: sum(rows, (r) => r.open) },
+    };
+  }
+
+  // ------------------------------------------------------------ quản lý, kinh doanh
+
+  /** Phòng bán được (không tính phòng cha "nguyên căn" để không đếm trùng), phòng đã bán, phòng hỏng theo ngày */
+  private async roomStats(propertyIds: string[], from: IsoDate, to: IsoDate) {
+    const rooms = await this.prisma.room.groupBy({ by: ['propertyId'], where: { propertyId: { in: propertyIds }, isActive: true, kind: { not: RoomKind.WHOLE_VILLA } }, _count: { _all: true } });
+    const nights = await this.prisma.roomNight.groupBy({
+      by: ['propertyId', 'night', 'kind'],
+      where: { propertyId: { in: propertyIds }, night: { gte: toDbDate(from), lte: toDbDate(to) }, room: { isActive: true, kind: { not: RoomKind.WHOLE_VILLA } } },
+      _count: { _all: true },
+    });
+    const total = new Map(rooms.map((r) => [r.propertyId, r._count._all]));
+    const at = (pid: string, d: IsoDate) => {
+      const xs = nights.filter((n) => n.propertyId === pid && fromDbDate(n.night) === d);
+      const sold = xs.filter((n) => n.kind !== RoomNightKind.OUT_OF_ORDER).reduce((a, n) => a + n._count._all, 0);
+      const ooo = xs.filter((n) => n.kind === RoomNightKind.OUT_OF_ORDER).reduce((a, n) => a + n._count._all, 0);
+      return { rooms: total.get(pid) ?? 0, sold, ooo };
+    };
+    return at;
+  }
+
+  /** Doanh thu phòng đã có trên sổ theo đêm: giá từng đêm (nếu có) hoặc giá mỗi đêm của dòng phòng */
+  private async onBooks(pid: string, from: IsoDate, to: IsoDate) {
+    const ns = await this.prisma.roomNight.findMany({
+      where: { propertyId: pid, kind: RoomNightKind.OCCUPIED, night: { gte: toDbDate(from), lte: toDbDate(to) }, reservationRoom: { reservation: { status: { in: LIVE } } } },
+      select: {
+        night: true,
+        room: { select: { roomType: { select: { id: true, code: true, name: true } } } },
+        reservationRoom: { select: { ratePerNight: true, nightRates: { select: { night: true, rate: true } }, reservation: { select: { id: true, channel: true, segment: true, agent: { select: { name: true } } } } } },
+      },
+    });
+    return ns.map((n) => {
+      const d = fromDbDate(n.night);
+      const rr = n.reservationRoom!;
+      const rate = rr.nightRates.find((x) => fromDbDate(x.night) === d)?.rate ?? rr.ratePerNight;
+      return { date: d, rate, type: n.room.roomType, res: rr.reservation };
+    });
+  }
+
+  private async flash(c: Ctx) {
+    const props = await this.prisma.property.findMany({ where: { kind: { not: 'SPA' }, ...(c.pid ? { id: c.pid } : {}) }, orderBy: { id: 'asc' } });
+    const ids = props.map((p) => p.id);
+    const monthStart = (c.date.slice(0, 8) + '01') as IsoDate;
+    const at = await this.roomStats(ids, monthStart, c.date);
+    const [rev, revMtd, arr, dep] = await Promise.all([
+      this.prisma.folioLine.groupBy({ by: ['propertyId', 'department'], where: { propertyId: { in: ids }, businessDate: toDbDate(c.date) }, _sum: { net: true, gross: true } }),
+      this.prisma.folioLine.groupBy({ by: ['propertyId', 'department'], where: { propertyId: { in: ids }, businessDate: { gte: toDbDate(monthStart), lte: toDbDate(c.date) } }, _sum: { net: true } }),
+      this.prisma.reservation.groupBy({ by: ['propertyId'], where: { propertyId: { in: ids }, checkIn: toDbDate(c.date), status: { in: [ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN, ReservationStatus.CHECKED_OUT] } }, _count: { _all: true } }),
+      this.prisma.reservation.groupBy({ by: ['propertyId'], where: { propertyId: { in: ids }, checkOut: toDbDate(c.date), status: { in: [ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN, ReservationStatus.CHECKED_OUT] } }, _count: { _all: true } }),
+    ]);
+    const days: IsoDate[] = [];
+    for (let d = monthStart; d <= c.date; d = addDays(d, 1)) days.push(d);
+    const rows = props.map((p) => {
+      const s = at(p.id, c.date);
+      const avail = s.rooms - s.ooo;
+      const room = rev.filter((x) => x.propertyId === p.id && x.department === 'ROOM').reduce((a, x) => a + (x._sum.net ?? 0n), 0n);
+      const total = rev.filter((x) => x.propertyId === p.id).reduce((a, x) => a + (x._sum.gross ?? 0n), 0n);
+      const mtdSold = days.reduce((a, d) => a + at(p.id, d).sold, 0);
+      const mtdAvail = days.reduce((a, d) => { const x = at(p.id, d); return a + x.rooms - x.ooo; }, 0);
+      const mtdRoom = revMtd.filter((x) => x.propertyId === p.id && x.department === 'ROOM').reduce((a, x) => a + (x._sum.net ?? 0n), 0n);
+      return {
+        property: p.name, rooms: s.rooms, ooo: s.ooo, sold: s.sold, occ: pct(s.sold, avail), adr: div(room, s.sold), revpar: div(room, avail), roomRevenue: room, totalRevenue: total,
+        arrivals: arr.find((x) => x.propertyId === p.id)?._count._all ?? 0, departures: dep.find((x) => x.propertyId === p.id)?._count._all ?? 0,
+        mtdOcc: pct(mtdSold, mtdAvail), mtdAdr: div(mtdRoom, mtdSold), mtdRoomRevenue: mtdRoom,
+        _sold: mtdSold, _avail: mtdAvail,
+      };
+    });
+    const t = { rooms: rows.reduce((a, r) => a + r.rooms, 0), ooo: rows.reduce((a, r) => a + r.ooo, 0), sold: rows.reduce((a, r) => a + r.sold, 0), room: sum(rows, (r) => r.roomRevenue), mtdRoom: sum(rows, (r) => r.mtdRoomRevenue), mtdSold: rows.reduce((a, r) => a + r._sold, 0), mtdAvail: rows.reduce((a, r) => a + r._avail, 0) };
+    return {
+      columns: [
+        { key: 'property', label: 'Cơ sở' }, { key: 'rooms', label: 'Tổng phòng', type: 'int' as const }, { key: 'ooo', label: 'Phòng hỏng', type: 'int' as const }, { key: 'sold', label: 'Phòng bán', type: 'int' as const },
+        { key: 'occ', label: 'Công suất %', type: 'percent' as const }, { key: 'adr', label: 'ADR', type: 'money' as const }, { key: 'revpar', label: 'RevPAR', type: 'money' as const },
+        { key: 'roomRevenue', label: 'DT phòng (thuần)', type: 'money' as const }, { key: 'totalRevenue', label: 'Tổng phát sinh', type: 'money' as const },
+        { key: 'arrivals', label: 'Khách đến', type: 'int' as const }, { key: 'departures', label: 'Khách đi', type: 'int' as const },
+        { key: 'mtdOcc', label: 'Công suất tháng %', type: 'percent' as const }, { key: 'mtdAdr', label: 'ADR tháng', type: 'money' as const }, { key: 'mtdRoomRevenue', label: 'DT phòng tháng', type: 'money' as const },
+      ],
+      rows: rows.map(({ _sold, _avail, ...r }) => r),
+      totals: {
+        rooms: t.rooms, ooo: t.ooo, sold: t.sold, occ: pct(t.sold, t.rooms - t.ooo), adr: div(t.room, t.sold), revpar: div(t.room, t.rooms - t.ooo), roomRevenue: t.room, totalRevenue: sum(rows, (r) => r.totalRevenue),
+        arrivals: rows.reduce((a, r) => a + r.arrivals, 0), departures: rows.reduce((a, r) => a + r.departures, 0), mtdOcc: pct(t.mtdSold, t.mtdAvail), mtdAdr: div(t.mtdRoom, t.mtdSold), mtdRoomRevenue: t.mtdRoom,
+      },
+      subtitle: 'Doanh thu theo ngày kinh doanh đã chạy Night Audit; ADR và RevPAR tính trên doanh thu phòng thuần',
+    };
+  }
+
+  private async forecast(c: Ctx) {
+    if (Date.parse(c.to) - Date.parse(c.from) > 92 * 864e5) throw new BadRequestException('Dự báo tối đa 3 tháng mỗi lần');
+    const pid = c.pid!;
+    const [at, books, arr, dep] = await Promise.all([
+      this.roomStats([pid], c.from, c.to),
+      this.onBooks(pid, c.from, c.to),
+      this.prisma.reservation.groupBy({ by: ['checkIn'], where: { propertyId: pid, checkIn: { gte: toDbDate(c.from), lte: toDbDate(c.to) }, status: { in: LIVE } }, _count: { _all: true } }),
+      this.prisma.reservation.groupBy({ by: ['checkOut'], where: { propertyId: pid, checkOut: { gte: toDbDate(c.from), lte: toDbDate(c.to) }, status: { in: LIVE } }, _count: { _all: true } }),
+    ]);
+    const rows = [];
+    for (let d = c.from; d <= c.to; d = addDays(d, 1)) {
+      const s = at(pid, d);
+      const avail = s.rooms - s.ooo;
+      const revenue = books.filter((b) => b.date === d).reduce((a, b) => a + b.rate, 0n);
+      rows.push({
+        date: d, rooms: avail, sold: s.sold, free: Math.max(0, avail - s.sold), occ: pct(s.sold, avail),
+        arrivals: arr.find((x) => fromDbDate(x.checkIn) === d)?._count._all ?? 0, departures: dep.find((x) => fromDbDate(x.checkOut) === d)?._count._all ?? 0,
+        revenue, adr: div(revenue, s.sold),
+      });
+    }
+    const sold = rows.reduce((a, r) => a + r.sold, 0);
+    const avail = rows.reduce((a, r) => a + r.rooms, 0);
+    const revenue = sum(rows, (r) => r.revenue);
+    return {
+      columns: [
+        { key: 'date', label: 'Ngày', type: 'date' as const }, { key: 'rooms', label: 'Phòng bán được', type: 'int' as const }, { key: 'sold', label: 'Đã bán', type: 'int' as const }, { key: 'free', label: 'Còn trống', type: 'int' as const },
+        { key: 'occ', label: 'Công suất %', type: 'percent' as const }, { key: 'arrivals', label: 'Khách đến', type: 'int' as const }, { key: 'departures', label: 'Khách đi', type: 'int' as const },
+        { key: 'revenue', label: 'DT phòng trên sổ', type: 'money' as const }, { key: 'adr', label: 'ADR', type: 'money' as const },
+      ],
+      rows,
+      totals: { rooms: avail, sold, free: rows.reduce((a, r) => a + r.free, 0), occ: pct(sold, avail), arrivals: rows.reduce((a, r) => a + r.arrivals, 0), departures: rows.reduce((a, r) => a + r.departures, 0), revenue, adr: div(revenue, sold) },
+      subtitle: 'Doanh thu theo giá trên đặt phòng, đã gồm phí phục vụ và VAT',
+    };
+  }
+
+  private async production(c: Ctx, by: 'source' | 'roomType') {
+    const books = await this.onBooks(c.pid!, c.from, c.to);
+    const m = new Map<string, { key: string; segment: string; nights: number; revenue: bigint; res: Set<string> }>();
+    for (const b of books) {
+      const source = b.res.agent?.name ?? b.res.channel;
+      const k = by === 'source' ? `${source}|${b.res.segment ?? ''}` : b.type.id;
+      const row = m.get(k) ?? { key: by === 'source' ? source : `${b.type.code} · ${b.type.name}`, segment: by === 'source' ? b.res.segment ?? '' : '', nights: 0, revenue: 0n, res: new Set<string>() };
+      row.nights++;
+      row.revenue += b.rate;
+      row.res.add(b.res.id);
+      m.set(k, row);
+    }
+    const nights = books.length;
+    const revenue = sum(books, (b) => b.rate);
+    let roomsInPeriod = 0;
+    if (by === 'roomType') {
+      const types = await this.prisma.room.groupBy({ by: ['roomTypeId'], where: { propertyId: c.pid!, isActive: true }, _count: { _all: true } });
+      const days = Math.round((Date.parse(c.to) - Date.parse(c.from)) / 864e5) + 1;
+      for (const t of types) { if (!m.has(t.roomTypeId)) { const rt = await this.prisma.roomType.findUnique({ where: { id: t.roomTypeId } }); m.set(t.roomTypeId, { key: rt ? `${rt.code} · ${rt.name}` : t.roomTypeId, segment: '', nights: 0, revenue: 0n, res: new Set() }); } }
+      roomsInPeriod = types.reduce((a, t) => a + t._count._all, 0) * days;
+      for (const [id, row] of m) (row as typeof row & { occ?: number }).occ = pct(row.nights, (types.find((t) => t.roomTypeId === id)?._count._all ?? 0) * days);
+    }
+    const rows = [...m.values()]
+      .sort((a, b) => (b.revenue > a.revenue ? 1 : b.revenue < a.revenue ? -1 : 0))
+      .map((r) => ({ key: r.key, segment: r.segment, reservations: r.res.size, nights: r.nights, share: pct(r.nights, nights), occ: (r as typeof r & { occ?: number }).occ, revenue: r.revenue, adr: div(r.revenue, r.nights) }));
+    const cols = by === 'source'
+      ? [{ key: 'key', label: 'Nguồn / đối tác' }, { key: 'segment', label: 'Phân khúc' }]
+      : [{ key: 'key', label: 'Hạng phòng' }];
+    return {
+      columns: [
+        ...cols, { key: 'reservations', label: 'Đặt phòng', type: 'int' as const }, { key: 'nights', label: 'Đêm phòng', type: 'int' as const }, { key: 'share', label: 'Tỷ trọng %', type: 'percent' as const },
+        ...(by === 'roomType' ? [{ key: 'occ', label: 'Công suất %', type: 'percent' as const }] : []),
+        { key: 'revenue', label: 'DT phòng', type: 'money' as const }, { key: 'adr', label: 'ADR', type: 'money' as const },
+      ],
+      rows,
+      totals: { reservations: new Set(books.map((b) => b.res.id)).size, nights, share: nights ? 100 : 0, ...(by === 'roomType' ? { occ: pct(nights, roomsInPeriod) } : {}), revenue, adr: div(revenue, nights) },
+      subtitle: 'Tính theo các đêm nằm trong kỳ; doanh thu theo giá trên đặt phòng, đã gồm phí phục vụ và VAT',
+    };
+  }
+
+  private async nationality(c: Ctx) {
+    const rs = await this.prisma.reservation.findMany({
+      where: { propertyId: c.pid!, checkIn: { gte: toDbDate(c.from), lte: toDbDate(c.to) }, status: { in: [ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN, ReservationStatus.CHECKED_OUT] } },
+      select: { adults: true, children: true, checkIn: true, checkOut: true, guest: { select: { nationality: true } }, _count: { select: { rooms: true } } },
+    });
+    const m = new Map<string, { reservations: number; guests: number; nights: number }>();
+    for (const r of rs) {
+      const k = (r.guest.nationality ?? '').trim().toUpperCase() || 'Chưa rõ';
+      const row = m.get(k) ?? { reservations: 0, guests: 0, nights: 0 };
+      row.reservations++;
+      row.guests += r.adults + r.children;
+      row.nights += Math.round((r.checkOut.getTime() - r.checkIn.getTime()) / 864e5) * Math.max(1, r._count.rooms);
+      m.set(k, row);
+    }
+    const guests = [...m.values()].reduce((a, r) => a + r.guests, 0);
+    const rows = [...m.entries()].map(([nationality, r]) => ({ nationality, ...r, share: pct(r.guests, guests) })).sort((a, b) => b.guests - a.guests);
+    return {
+      columns: [{ key: 'nationality', label: 'Quốc tịch' }, { key: 'reservations', label: 'Đặt phòng', type: 'int' as const }, { key: 'guests', label: 'Số khách', type: 'int' as const }, { key: 'share', label: 'Tỷ trọng khách %', type: 'percent' as const }, { key: 'nights', label: 'Đêm phòng', type: 'int' as const }],
+      rows,
+      totals: { reservations: rs.length, guests, share: guests ? 100 : 0, nights: rows.reduce((a, r) => a + r.nights, 0) },
     };
   }
 }
