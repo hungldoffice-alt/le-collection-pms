@@ -85,6 +85,7 @@ export default async function ReservationDetail({ params, searchParams }: { para
           <h2 className="mb-2 font-medium">Tiền</h2>
           <dl className="divide-y">
             <Item k="Tiền phòng dự kiến"><Money value={r.roomTotal} /></Item>
+            {r.deposit !== '0' && <Item k="Đã đặt cọc"><Money value={r.deposit} /></Item>}
             {r.folios.map((f) => <Item key={f.id} k={`Folio ${f.label}${f.status === 'CLOSED' ? ' (đã đóng)' : ''}`}><Money value={f.balance} /></Item>)}
             {r.balance.startsWith('-') ? (
               <Item k="Khách trả trước"><Money value={r.balance.slice(1)} className="text-base font-semibold text-success" /></Item>
@@ -123,7 +124,7 @@ export default async function ReservationDetail({ params, searchParams }: { para
 
       <SharersPanel r={r} />
 
-      {r.folios.map((f) => <FolioPanel key={f.id} folioId={f.id} resId={r.id} label={f.label} open={f.status === 'OPEN'} />)}
+      {r.folios.map((f) => <FolioPanel key={f.id} folioId={f.id} resId={r.id} label={f.label} open={f.status === 'OPEN'} others={r.folios.filter((o) => o.id !== f.id && o.status === 'OPEN').map((o) => ({ id: o.id, label: o.label }))} depositAllowed={r.status === 'CONFIRMED' || r.status === 'TENTATIVE'} />)}
     </div>
   );
 }

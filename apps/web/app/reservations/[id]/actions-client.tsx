@@ -5,9 +5,11 @@ import type { Availability, ReservationOverview } from '@/lib/api';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { addSharer, availability, cancelReservation, changeDates, checkIn, checkOut, confirmWaitlist, copyReservation, moveRoom, noShow, reinstate, setExtraBed, setRate, updateReservation } from '../actions';
+import { addFolio, addSharer, availability, cancelReservation, changeDates, checkIn, checkOut, confirmWaitlist, copyReservation, moveRoom, noShow, reinstate, setExtraBed, setRate, undoCheckOut, updateReservation } from '../actions';
 
-type Kind = 'edit' | 'move' | 'dates' | 'rate' | 'cancel' | 'noShow' | 'reinstate' | 'copy' | 'extraBed' | 'share' | null;
+type Kind = 'edit' | 'move' | 'dates' | 'rate' | 'cancel' | 'noShow' | 'reinstate' | 'copy' | 'extraBed' | 'share' | 'checkOut' | 'undoCheckOut' | 'folio' | null;
+const METHODS = [['CASH', 'Tiền mặt'], ['BANK_TRANSFER', 'Chuyển khoản'], ['CARD', 'Thẻ'], ['VIETQR', 'VietQR'], ['EWALLET', 'Ví điện tử'], ['CITY_LEDGER', 'Công nợ đối tác']] as const;
+const vnd = (v: string | number) => Number(v).toLocaleString('vi-VN') + ' ₫';
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
 /** Thanh thao tác theo trạng thái; mỗi thao tác sửa đổi mở một hộp thoại (trên điện thoại là bảng trượt từ đáy). */
@@ -36,7 +38,9 @@ export function ReservationActions({ r, sources, segments }: { r: ReservationOve
     <div className="space-y-2">
       <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 flex gap-2 overflow-x-auto border-t bg-card/95 px-4 py-3 backdrop-blur sm:static sm:z-auto sm:flex-wrap sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
         {a.checkIn && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={() => run(() => checkIn(r.id), 'Đã nhận phòng')}>Nhận phòng</button>}
-        {a.checkOut && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={() => run(() => checkOut(r.id), 'Đã trả phòng')}>Trả phòng</button>}
+        {a.checkOut && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={() => setOpen('checkOut')}>Trả phòng</button>}
+        {a.undoCheckOut && <button className={btn} onClick={() => setOpen('undoCheckOut')}>Huỷ trả phòng</button>}
+        {(r.status === 'CHECKED_IN' || r.status === 'CONFIRMED' || r.status === 'TENTATIVE') && <button className={btn} onClick={() => setOpen('folio')}>Mở thêm folio</button>}
         {a.edit && <button className={btn} onClick={() => setOpen('edit')}>Sửa thông tin</button>}
         {a.moveRoom && <button className={btn} onClick={() => setOpen('move')}>Đổi phòng</button>}
         {a.changeDates && <button className={btn} onClick={() => setOpen('dates')}>{r.status === 'CHECKED_IN' ? 'Gia hạn / trả sớm' : 'Đổi ngày'}</button>}
@@ -64,6 +68,9 @@ export function ReservationActions({ r, sources, segments }: { r: ReservationOve
           {open === 'extraBed' && <ExtraBedForm r={r} pending={pending} onSave={(body) => run(() => setExtraBed(r.id, body), 'Đã lưu giường phụ')} />}
           {open === 'share' && <ShareForm r={r} pending={pending} onSave={(body) => run(() => addSharer(r.id, body), 'Đã thêm khách ở chung')} />}
           {open === 'noShow' && <ReasonForm title="Khách không đến" description="Đánh dấu không đến và nhả toàn bộ đêm phòng. Phí phạt (nếu có) ghi vào folio riêng." label="Ghi chú" min={0} cta="Xác nhận không đến" pending={pending} onSave={(reason) => run(() => noShow(r.id, reason || undefined), 'Đã đánh dấu không đến')} />}
+          {open === 'checkOut' && <CheckOutForm r={r} pending={pending} onSave={(payments) => run(() => checkOut(r.id, payments), 'Đã trả phòng')} />}
+          {open === 'undoCheckOut' && <ReasonForm title="Huỷ trả phòng" description="Chỉ làm được trong cùng ngày kinh doanh và khi chưa xuất hoá đơn điện tử. Khách trở lại trạng thái đang ở, folio mở lại." label="Ghi chú" min={0} cta="Huỷ trả phòng" pending={pending} onSave={() => run(() => undoCheckOut(r.id), 'Đã huỷ trả phòng')} />}
+          {open === 'folio' && <ReasonForm title="Mở thêm folio" description="Dùng để tách chi phí, ví dụ folio công ty và folio cá nhân." label="Tên folio" min={2} cta="Mở folio" safe pending={pending} onSave={(label) => run(() => addFolio(r.id, label), 'Đã mở folio mới')} />}
           {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
         </DialogContent>
       </Dialog>
@@ -204,13 +211,49 @@ function RateForm({ r, pending, onSave }: { r: ReservationOverview; pending: boo
   );
 }
 
-function ReasonForm({ title, description, label, min, cta, pending, onSave }: { title: string; description: string; label: string; min: number; cta: string; pending: boolean; onSave: (reason: string) => void }) {
+function ReasonForm({ title, description, label, min, cta, pending, onSave, safe }: { title: string; description: string; label: string; min: number; cta: string; pending: boolean; onSave: (reason: string) => void; safe?: boolean }) {
   const [v, setV] = useState('');
   return (
     <>
       <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{description}</DialogDescription></DialogHeader>
       <label className="text-xs text-muted-foreground">{label}<input className={ui.input} value={v} onChange={(e) => setV(e.target.value)} /></label>
-      <DialogFooter><button className={ui.danger} disabled={pending || v.trim().length < min} onClick={() => onSave(v.trim())}>{cta}</button></DialogFooter>
+      <DialogFooter><button className={safe ? ui.primary : ui.danger} disabled={pending || v.trim().length < min} onClick={() => onSave(v.trim())}>{cta}</button></DialogFooter>
+    </>
+  );
+}
+
+type Pay = { folioId: string; method: string; amount: string; reference: string };
+/** Trả phòng một bước: thu tiền còn nợ trên từng folio rồi đóng folio và nhả phòng trong cùng một giao dịch. */
+function CheckOutForm({ r, pending, onSave }: { r: ReservationOverview; pending: boolean; onSave: (p: { folioId: string; method: string; amount: string; reference?: string }[]) => void }) {
+  const open = r.folios.filter((f) => f.status === 'OPEN');
+  const [rows, setRows] = useState<Pay[]>(() => open.filter((f) => BigInt(f.balance) > 0n).map((f) => ({ folioId: f.id, method: 'CASH', amount: f.balance, reference: '' })));
+  const paidFor = (id: string) => rows.filter((x) => x.folioId === id).reduce((s, x) => s + (BigInt(x.amount || '0') || 0n), 0n);
+  const remaining = open.map((f) => ({ f, left: BigInt(f.balance) - paidFor(f.id) }));
+  const ok = remaining.every((x) => x.left === 0n) && rows.every((x) => /^\d+$/.test(x.amount) && BigInt(x.amount) > 0n);
+  const set = (i: number, k: keyof Pay, v: string) => setRows(rows.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  return (
+    <>
+      <DialogHeader><DialogTitle>Trả phòng</DialogTitle><DialogDescription>Thu đủ số còn nợ trên từng folio. Có thể chia nhiều hình thức thanh toán.</DialogDescription></DialogHeader>
+      <div className="space-y-4 text-sm">
+        {open.length === 0 && <p className="text-muted-foreground">Không còn folio mở.</p>}
+        {remaining.map(({ f, left }) => (
+          <div key={f.id} className="space-y-2 rounded-md border p-3">
+            <div className="flex justify-between gap-2"><span className="font-medium">{f.label}</span><span className="tabular-nums">Còn nợ {vnd(f.balance)}</span></div>
+            {rows.map((x, i) => x.folioId === f.id && (
+              <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-2">
+                <select aria-label="Hình thức" className={ui.input} value={x.method} onChange={(e) => set(i, 'method', e.target.value)}>{METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+                <input aria-label="Số tiền" className={ui.input} inputMode="numeric" value={x.amount} onChange={(e) => set(i, 'amount', e.target.value.replace(/\D/g, ''))} />
+                <button className={ui.small} onClick={() => setRows(rows.filter((_, j) => j !== i))}>Bỏ</button>
+              </div>
+            ))}
+            <div className="flex items-center justify-between gap-2">
+              <button className={ui.small} onClick={() => setRows([...rows, { folioId: f.id, method: 'CARD', amount: left > 0n ? left.toString() : '', reference: '' }])}>Thêm hình thức</button>
+              <span className={cn('tabular-nums text-xs', left === 0n ? 'text-success' : 'text-destructive')}>{left === 0n ? 'Đã đủ' : left > 0n ? `Thiếu ${vnd(left.toString())}` : `Thừa ${vnd((-left).toString())}`}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+      <DialogFooter><button className={ui.primary} disabled={pending || !ok} onClick={() => onSave(rows.map(({ reference, ...x }) => (reference ? { ...x, reference } : x)))}>Thu tiền và trả phòng</button></DialogFooter>
     </>
   );
 }
