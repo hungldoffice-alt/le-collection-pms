@@ -105,3 +105,21 @@ Trạng thái đặt phòng, folio, chứng từ: `<StatusBadge status="CHECKED_
 
 - Không còn màu Tailwind gốc (`red-*`, `emerald-*`, `sky-*`, `slate-*`…) trong `app/` và `components/`: `grep -rnE "(bg|text|border)-(red|emerald|sky|slate|amber)-[0-9]" apps/web/app apps/web/components`.
 - Chụp màn hình iPhone 14 (Playwright `devices['iPhone 14']`) cho màn hình đã sửa: nút chính phải nằm trong nửa dưới màn hình.
+
+## Bộ token 2026-12-11
+
+Nguồn chuẩn là khối `:root` trong `apps/web/app/globals.css`. Giá trị hex gốc giữ nguyên tên token (`--color-brand-primary`, `--surface-canvas`, `--status-dirty`…), rồi được ánh xạ sang biến HSL của shadcn:
+
+| Token | Dùng qua Tailwind |
+|---|---|
+| brand-primary / hover / soft | `bg-primary`, `hover:bg-primary-hover`, `bg-accent` (`bg-brand-soft`) |
+| brand-secondary #B45309 | `bg-brand-secondary`, `text-brand-secondary` |
+| module hotel / fnb / spa | `bg-module-hotel`, `text-module-fnb`, `border-module-spa` |
+| surface canvas / card / subtle / glass | `bg-background`, `bg-card`, `bg-muted` (`bg-surface-*`) |
+| text primary / secondary / muted | `text-foreground`, `text-muted-foreground`, `text-faint` (chỉ chữ cỡ lớn hoặc biểu tượng, độ tương phản thấp) |
+| status available / occupied / dirty / error | `success`, `info`, `warning`, `destructive`; `bg-status-*`; màu phòng `room-clean/occupied/dirty/ooo` |
+| touch 44px / input 48px / drawer 520px | `h-touch`, `min-h-touch`, `h-input`, `w-drawer` |
+| radius sm / md / lg / sheet / pill | `rounded-sm`, `rounded-lg`, `rounded-xl`, `rounded-sheet`, `rounded-pill` |
+| shadow card / sticky / sheet | `shadow-card`, `shadow-sticky`, `shadow-sheet` |
+
+Điện thoại và máy tính bảng: ô nhập 48px, nút tối thiểu 44px, chữ 16px. Từ `lg` (máy tính) gọn lại (ô nhập 36px) cho màn hình vận hành dày thông tin.
