@@ -2,10 +2,14 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { Bell, Building2, CalendarDays, Check, ChevronDown, CornerDownLeft, LogOut, Plus, Search, UserRound } from 'lucide-react';
+import { BedDouble, Bell, Building2, CalendarDays, Check, ChevronDown, CornerDownLeft, History, LayoutGrid, Loader2, LogOut, Plus, Search, UserRound } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { propertyStyle } from '@/components/pms/property';
+import { PropertyTag, propertyStyle } from '@/components/pms/property';
+import { StatusBadge } from '@/components/pms/status';
+import { useCan } from '@/components/pms/access';
+import { useConfirm } from '@/components/pms/confirm';
+import { checkIn, checkOut } from '@/app/reservations/actions';
 import type { InboxItem, Me } from '@/lib/api';
 import { canSee, QUICK_CREATE, visibleModules, type MenuAccess } from '@/lib/modules';
 import { propertyParam } from '@/lib/property-pages';
@@ -18,6 +22,7 @@ export interface ShellProperty {
   id: string;
   name: string;
   businessDate: string;
+  kind?: string;
 }
 
 const btn = 'inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-sm text-white/85 transition-colors hover:bg-white/10 hover:text-white';
@@ -207,25 +212,95 @@ function initials(name: string) {
 
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 
+/** Tô đậm phần chữ khớp (so không dấu, không phân biệt hoa thường) */
+function Mark({ text, q }: { text: string; q: string }) {
+  const f = fold(q.trim());
+  if (f.length < 1) return <>{text}</>;
+  const chars = [...text];
+  const folded = chars.map((c) => fold(c));
+  const joined = folded.join('');
+  const at = joined.indexOf(f);
+  if (at < 0) return <>{text}</>;
+  // Đổi vị trí trong chuỗi đã bỏ dấu về vị trí ký tự gốc
+  let pos = 0, start = -1, end = chars.length;
+  for (let k = 0; k < chars.length; k++) {
+    if (start < 0 && pos >= at) start = k;
+    pos += folded[k].length;
+    if (pos >= at + f.length) { end = k + 1; break; }
+  }
+  if (start < 0) return <>{text}</>;
+  return (
+    <>
+      {chars.slice(0, start).join('')}
+      <mark className="rounded-sm bg-brand-gold/30 px-0.5 text-inherit">{chars.slice(start, end).join('')}</mark>
+      {chars.slice(end).join('')}
+    </>
+  );
+}
+
+type Kind = 'recent' | 'create' | 'nav' | 'reservation' | 'guest';
 interface Cmd {
   id: string;
+  kind: Kind;
   group: string;
   label: string;
   hint?: string;
   href: string;
+  hit?: SearchHit;
+}
+const KIND_ICON: Record<Kind, typeof Search> = { recent: History, create: Plus, nav: LayoutGrid, reservation: BedDouble, guest: UserRound };
+const SCOPES = [
+  { key: 'all', label: 'Tất cả' },
+  { key: 'reservation', label: 'Đặt phòng' },
+  { key: 'guest', label: 'Khách' },
+  { key: 'nav', label: 'Màn hình' },
+] as const;
+type Scope = (typeof SCOPES)[number]['key'];
+const RECENT_KEY = 'lc_recent_search';
+const dmShort = (d?: string) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '');
+
+function readRecent(): Cmd[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') as Cmd[];
+    return Array.isArray(v) ? v.slice(0, 6) : [];
+  } catch {
+    return [];
+  }
+}
+function pushRecent(c: Cmd) {
+  try {
+    const keep = { id: c.id, kind: c.kind === 'recent' ? (c.hit ? c.hit.kind : 'nav') : c.kind, group: 'Gần đây', label: c.label, hint: c.hint, href: c.href, hit: c.hit } as Cmd;
+    const list = [keep, ...readRecent().filter((x) => x.href !== c.href)].slice(0, 6);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+  } catch {
+    /* trình duyệt chặn lưu: bỏ qua */
+  }
 }
 
 /**
- * Bảng lệnh Ctrl+K (⌘K trên Mac): đi tới màn hình, tạo nhanh, tìm đặt phòng theo mã/tên khách/số phòng và hồ sơ khách.
+ * Bảng lệnh Ctrl+K (⌘K trên Mac), học theo ô "Tìm đặt phòng, khách, hoặc đi tới…" của ASTA:
+ * - chưa gõ: Gần đây + thao tác hay dùng; gõ 1 ký tự: lọc màn hình và nhắc gõ thêm; từ 2 ký tự: tìm đặt phòng và khách
+ * - đặt phòng hiện trạng thái, ngày ở, số phòng, cơ sở, kèm nút Mở / Folio / Nhận phòng / Trả phòng ngay trên dòng
+ * - xem toàn chuỗi thì tìm ở mọi cơ sở được giao; tab lọc Tất cả / Đặt phòng / Khách / Màn hình
  * Gõ không dấu vẫn tìm được ("dat phong" ra "Đặt phòng").
  */
-export function CommandPalette({ me, propertyId }: { me: Access; propertyId: string | null }) {
+export function CommandPalette({ me, propertyId, searchIn }: { me: Access; propertyId: string | null; searchIn: ShellProperty[] }) {
   const router = useRouter();
+  const can = useCan();
+  const ask = useConfirm();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<SearchHit[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [searched, setSearched] = useState('');
+  const [scope, setScope] = useState<Scope>('all');
+  const [recent, setRecent] = useState<Cmd[]>([]);
   const [sel, setSel] = useState(0);
+  const [busy, setBusy] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const scopeKey = searchIn.map((p) => p.id).join(',');
+  const bdOf = useMemo(() => new Map(searchIn.map((p) => [p.id, p.businessDate.slice(0, 10)])), [searchIn]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -238,17 +313,40 @@ export function CommandPalette({ me, propertyId }: { me: Access; propertyId: str
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   useEffect(() => {
-    if (!open) {
+    if (open) setRecent(readRecent());
+    else {
       setQ('');
       setHits([]);
+      setSearched('');
+      setScope('all');
     }
   }, [open]);
   useEffect(() => {
     const term = q.trim();
-    if (term.length < 2) return setHits([]);
-    const t = window.setTimeout(() => searchAction(term, propertyId).then(setHits, () => setHits([])), 250);
-    return () => window.clearTimeout(t);
-  }, [q, propertyId]);
+    if (term.length < 2) {
+      setHits([]);
+      setLoading(false);
+      setSearched('');
+      return;
+    }
+    setLoading(true);
+    let live = true;
+    const t = window.setTimeout(
+      () =>
+        searchAction(term, scopeKey ? scopeKey.split(',') : [])
+          .then((h) => live && setHits(h), () => live && setHits([]))
+          .finally(() => {
+            if (!live) return;
+            setLoading(false);
+            setSearched(term);
+          }),
+      200,
+    );
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+  }, [q, scopeKey]);
 
   const base = useMemo<Cmd[]>(() => {
     const seen = new Set<string>();
@@ -257,28 +355,42 @@ export function CommandPalette({ me, propertyId }: { me: Access; propertyId: str
       for (const i of m.items) {
         if (seen.has(i.href)) continue;
         seen.add(i.href);
-        nav.push({ id: `nav:${i.href}`, group: 'Đi tới', label: i.label, hint: m.label, href: i.href });
+        nav.push({ id: `nav:${i.href}`, kind: 'nav', group: 'Màn hình', label: i.label, hint: m.label, href: i.href });
       }
-    const create = QUICK_CREATE.filter((i) => canSee(me, i)).map((i) => ({ id: `new:${i.href}`, group: 'Tạo mới', label: i.label, href: i.href }));
-    return [{ id: 'nav:/', group: 'Đi tới', label: 'Tổng quan', href: '/' }, ...nav, ...create];
+    const create = QUICK_CREATE.filter((i) => canSee(me, i)).map((i) => ({ id: `new:${i.href}`, kind: 'create' as const, group: 'Tạo mới', label: i.label, href: i.href }));
+    return [{ id: 'nav:/', kind: 'nav' as const, group: 'Màn hình', label: 'Tổng quan', href: '/' }, ...nav, ...create];
   }, [me]);
 
-  const cmds = useMemo<Cmd[]>(() => {
-    const f = fold(q.trim());
-    const local = f ? base.filter((c) => fold(`${c.label} ${c.hint ?? ''}`).includes(f)) : base;
-    const remote = hits.map((h) => ({ id: `${h.kind}:${h.id}`, group: h.kind === 'reservation' ? 'Đặt phòng' : 'Khách hàng', label: h.title, hint: h.subtitle, href: h.href }));
-    return [...remote, ...local].slice(0, 40);
-  }, [q, base, hits]);
-  useEffect(() => setSel(0), [q, hits]);
+  const term = q.trim();
+  const all = useMemo<Cmd[]>(() => {
+    if (!term) {
+      // Chưa gõ: Gần đây, tạo nhanh, vài màn hình hay dùng của vai trò
+      const create = base.filter((c) => c.kind === 'create');
+      const top = base.filter((c) => c.kind === 'nav').slice(1, 6).map((c) => ({ ...c, group: 'Đi tới' }));
+      return [...recent.map((c) => ({ ...c, kind: 'recent' as const, group: 'Gần đây' })), ...create, ...top];
+    }
+    const f = fold(term);
+    const local = base.filter((c) => fold(`${c.label} ${c.hint ?? ''}`).includes(f));
+    const remote = hits.map((h) => ({ id: `${h.kind}:${h.id}`, kind: h.kind, group: h.kind === 'reservation' ? 'Đặt phòng' : 'Khách hàng', label: h.title, hint: h.subtitle, href: h.href, hit: h }));
+    return [...remote, ...local];
+  }, [term, base, hits, recent]);
+  const counts = useMemo(() => ({ all: all.length, reservation: all.filter((c) => c.kind === 'reservation').length, guest: all.filter((c) => c.kind === 'guest').length, nav: all.filter((c) => c.kind === 'nav' || c.kind === 'create').length }), [all]);
+  const cmds = useMemo(() => (scope === 'all' ? all : all.filter((c) => (scope === 'nav' ? c.kind === 'nav' || c.kind === 'create' : c.kind === scope))).slice(0, 40), [all, scope]);
+  useEffect(() => setSel(0), [q, hits, scope]);
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(`[data-idx="${sel}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [sel]);
 
-  const go = (c?: Cmd) => {
+  const go = (c?: Cmd, href?: string) => {
     if (!c) return;
+    pushRecent(c);
     setOpen(false);
-    router.push(c.href);
+    router.push(href ?? c.href);
   };
+  const moreHref = (() => {
+    const pid = propertyId ?? searchIn[0]?.id;
+    return term.length >= 2 && pid ? `/reservations?${new URLSearchParams({ property: pid, view: 'all', q: term })}` : null;
+  })();
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -289,69 +401,196 @@ export function CommandPalette({ me, propertyId }: { me: Access; propertyId: str
     } else if (e.key === 'Enter') {
       e.preventDefault();
       go(cmds[sel]);
+    } else if (e.key === 'Tab' && !e.shiftKey && term) {
+      // Tab đổi phạm vi tìm (Tất cả → Đặt phòng → Khách → Màn hình)
+      e.preventDefault();
+      setScope((s) => SCOPES[(SCOPES.findIndex((x) => x.key === s) + 1) % SCOPES.length].key);
     }
   };
 
+  // Đóng bảng tìm trước rồi mới hỏi lại, để hộp xác nhận không bị bảng tìm che
+  const quickCheckIn = async (c: Cmd) => {
+    const h = c.hit!;
+    pushRecent(c);
+    setOpen(false);
+    if (!(await ask({ action: 'fo.checkin', subject: `${h.code} · ${h.guest}${h.rooms?.length ? ` · phòng ${h.rooms.join(', ')}` : ''}` }))) return;
+    setBusy(true);
+    const r = await checkIn(h.id).finally(() => setBusy(false));
+    if (!r?.error) router.push(h.href);
+  };
+  const quickCheckOut = async (c: Cmd) => {
+    const h = c.hit!;
+    // Còn số dư thì mở folio để thu tiền trước; hết số dư thì trả phòng ngay sau khi hỏi lại
+    if (Number(h.balance ?? 0) !== 0) return go(c, `${h.href}#folio`);
+    pushRecent(c);
+    setOpen(false);
+    if (!(await ask({ action: 'fo.checkout', subject: `${h.code} · ${h.guest}${h.rooms?.length ? ` · phòng ${h.rooms.join(', ')}` : ''}`, details: ['Folio đã về 0.'] }))) return;
+    setBusy(true);
+    await checkOut(h.id).finally(() => setBusy(false));
+  };
+
+  const actionBtn = 'inline-flex h-9 items-center rounded-md border bg-background px-2.5 text-xs font-medium hover:bg-muted disabled:opacity-50 sm:h-7 sm:px-2';
+  const short = term.length === 1;
   let last = '';
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={cn(btn, 'w-9 justify-center px-0 lg:w-64 lg:justify-start lg:border lg:border-white/15 lg:bg-white/5 lg:px-3 lg:text-white/60')} aria-label="Tìm kiếm và lệnh nhanh">
-        <Search className="size-4 shrink-0" />
-        <span className="hidden flex-1 truncate whitespace-nowrap text-left lg:inline">Tìm kiếm nhanh</span>
+      <button type="button" onClick={() => setOpen(true)} className={cn(btn, 'w-10 justify-center px-0 lg:w-72 lg:justify-start lg:border lg:border-white/15 lg:bg-white/5 lg:px-3 lg:text-white/70')} aria-label="Tìm đặt phòng, khách hoặc đi tới màn hình (Ctrl K)">
+        <Search className="size-[18px] shrink-0 lg:size-4" />
+        <span className="hidden flex-1 truncate whitespace-nowrap text-left lg:inline">Tìm đặt phòng, khách, đi tới…</span>
         <kbd className="hidden rounded border border-white/20 px-1.5 font-sans text-[0.65rem] lg:inline">Ctrl K</kbd>
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="gap-0 p-0 sm:top-[15%] sm:max-w-xl sm:translate-y-0">
+        <DialogContent
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            inputRef.current?.focus();
+          }}
+          className="inset-0 top-0 flex h-dvh max-h-none flex-col gap-0 rounded-none p-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] sm:bottom-auto sm:right-auto sm:left-1/2 sm:top-[12%] sm:h-auto sm:max-h-[80dvh] sm:max-w-2xl sm:translate-y-0 sm:rounded-xl sm:pb-0 sm:pt-0"
+        >
           <DialogTitle className="sr-only">Tìm kiếm và lệnh nhanh</DialogTitle>
-          <div className="flex items-center gap-2 border-b px-4">
-            <Search className="size-4 shrink-0 text-muted-foreground" />
+          <div className="flex items-center gap-2 border-b pl-4 pr-14 sm:pr-12">
+            {loading ? <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden /> : <Search className="size-4 shrink-0 text-muted-foreground" />}
             <input
-              autoFocus
+              ref={inputRef}
               value={q}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={onKey}
-              placeholder="Mã đặt phòng, tên khách, số phòng hoặc tên màn hình"
-              className="h-12 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+              placeholder="Mã đặt phòng, mã OTA, tên khách, số phòng hoặc tên màn hình"
+              className="h-14 flex-1 bg-transparent text-base outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-0 placeholder:text-muted-foreground sm:h-12 sm:text-sm"
               aria-label="Tìm kiếm"
               role="combobox"
               aria-expanded
               aria-controls="lc-cmd-list"
               aria-activedescendant={cmds[sel] ? `lc-cmd-${sel}` : undefined}
+              enterKeyHint="search"
+              autoComplete="off"
             />
           </div>
-          <div ref={listRef} id="lc-cmd-list" role="listbox" className="max-h-[min(60dvh,26rem)] overflow-y-auto p-2">
-            {cmds.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">Không tìm thấy. Thử mã đặt phòng hoặc tên khách khác.</p>}
+          {term && (
+            <div role="tablist" aria-label="Phạm vi tìm" className="flex gap-1 overflow-x-auto border-b px-3 py-2 [scrollbar-width:none]">
+              {SCOPES.map((s) => (
+                <button
+                  key={s.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={scope === s.key}
+                  onClick={() => {
+                    setScope(s.key);
+                    inputRef.current?.focus();
+                  }}
+                  className={cn('inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs sm:h-7', scope === s.key ? 'border-foreground font-medium' : 'text-muted-foreground hover:bg-muted')}
+                >
+                  {s.label}
+                  <span className="tabular-nums opacity-70">{counts[s.key]}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div ref={listRef} id="lc-cmd-list" role="listbox" aria-busy={loading} className="min-h-0 flex-1 overflow-y-auto p-2 sm:max-h-[min(60dvh,30rem)] sm:flex-none">
+            {short && <p className="px-3 py-2 text-xs text-muted-foreground">Gõ thêm ít nhất 1 ký tự để tìm đặt phòng và khách.</p>}
+            {loading && hits.length === 0 && (scope === 'all' || scope === 'reservation' || scope === 'guest') && (
+              <div aria-label="Đang tìm" className="space-y-1 px-1 py-1">
+                <p className="px-2 pb-1 text-xs text-muted-foreground">Đang tìm đặt phòng và khách…</p>
+                {[0, 1, 2].map((k) => (
+                  <div key={k} className="flex items-center gap-3 rounded-md px-2 py-2">
+                    <span className="size-8 shrink-0 animate-pulse rounded-md bg-muted" />
+                    <span className="flex-1 space-y-1.5">
+                      <span className="block h-3 w-2/5 animate-pulse rounded bg-muted" />
+                      <span className="block h-2.5 w-3/5 animate-pulse rounded bg-muted" />
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {!loading && cmds.length === 0 && (
+              <div className="px-3 py-8 text-center text-sm">
+                {term.length >= 2 && searched === term ? (
+                  <>
+                    <p className="font-medium">Không có kết quả cho “{term}”</p>
+                    <p className="mt-1 text-muted-foreground">Thử mã đặt phòng, mã OTA, số phòng hoặc một phần tên khách.</p>
+                  </>
+                ) : !term ? (
+                  <p className="text-muted-foreground">Gõ mã đặt phòng, tên khách, số phòng hoặc tên màn hình.</p>
+                ) : null}
+              </div>
+            )}
             {cmds.map((c, i) => {
               const head = c.group !== last ? c.group : null;
               last = c.group;
+              const Icon = KIND_ICON[c.hit ? c.hit.kind : c.kind];
+              const h = c.hit;
+              const isRes = h?.kind === 'reservation';
+              const pid = h?.propertyId;
+              const bd = pid ? bdOf.get(pid) : undefined;
+              const canIn = isRes && h.status === 'CONFIRMED' && !!bd && !!h.checkIn && h.checkIn <= bd && can('FO.CHECKIN', pid);
+              const canOut = isRes && h.status === 'CHECKED_IN' && can('FO.CHECKOUT', pid);
               return (
                 <div key={c.id}>
-                  {head && <div className="px-3 pb-1 pt-2 text-xs font-medium text-muted-foreground">{head}</div>}
-                  <button
-                    type="button"
+                  {head && <div className="px-3 pb-1 pt-3 text-xs font-medium text-muted-foreground first:pt-1">{head}</div>}
+                  <div
                     id={`lc-cmd-${i}`}
                     data-idx={i}
                     role="option"
                     aria-selected={i === sel}
                     onMouseMove={() => setSel(i)}
-                    onClick={() => go(c)}
-                    className={cn('flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm', i === sel && 'bg-accent text-accent-foreground')}
+                    className={cn('group flex min-h-12 w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm sm:min-h-10', i === sel && 'bg-accent text-accent-foreground')}
                   >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate">{c.label}</span>
-                      {c.hint && <span className="block truncate text-xs text-muted-foreground">{c.hint}</span>}
-                    </span>
-                    {i === sel && <CornerDownLeft className="size-3.5 shrink-0 text-muted-foreground" />}
-                  </button>
+                    <button type="button" tabIndex={-1} onClick={() => go(c)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                      <span className={cn('grid size-8 shrink-0 place-items-center rounded-md', isRes ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground')} aria-hidden>
+                        <Icon className="size-4" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        {isRes ? (
+                          <>
+                            <span className="flex min-w-0 items-center gap-2">
+                              <span className="truncate font-medium"><Mark text={h.guest ?? ''} q={term} /></span>
+                              {h.status && <StatusBadge status={h.status} className="shrink-0" />}
+                            </span>
+                            <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                              <span className="font-medium text-foreground/80"><Mark text={h.code ?? ''} q={term} /></span>
+                              <span className="tabular-nums">{dmShort(h.checkIn)} → {dmShort(h.checkOut)}</span>
+                              {h.rooms && h.rooms.length > 0 && <span>Phòng <Mark text={h.rooms.join(', ')} q={term} /></span>}
+                              {pid && (searchIn.length > 1 || !propertyId) && <PropertyTag id={pid} className="font-normal" />}
+                              {h.balance && Number(h.balance) !== 0 && <span className="tabular-nums">Số dư {Number(h.balance).toLocaleString('vi-VN')}</span>}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="flex min-w-0 items-center gap-2">
+                              <span className="truncate"><Mark text={c.label} q={term} /></span>
+                              {h?.vip && <span className="shrink-0 rounded-full bg-brand-gold/25 px-1.5 text-[0.65rem] font-semibold">VIP {h.vip}</span>}
+                            </span>
+                            {c.hint && <span className="block truncate text-xs text-muted-foreground">{c.hint}</span>}
+                          </>
+                        )}
+                      </span>
+                    </button>
+                    {isRes ? (
+                      <span className="flex shrink-0 items-center gap-1">
+                        {canIn && <button type="button" disabled={busy} onClick={() => quickCheckIn(c)} className={cn(actionBtn, 'border-primary/40 text-primary')}>Nhận phòng</button>}
+                        {canOut && <button type="button" disabled={busy} onClick={() => quickCheckOut(c)} className={cn(actionBtn, 'border-primary/40 text-primary')}>Trả phòng</button>}
+                        <button type="button" onClick={() => go(c, `${c.href}#folio`)} className={cn(actionBtn, 'hidden sm:inline-flex')}>Folio</button>
+                        <button type="button" onClick={() => go(c)} className={cn(actionBtn, 'hidden sm:inline-flex')}>Mở</button>
+                      </span>
+                    ) : (
+                      i === sel && <CornerDownLeft className="hidden size-3.5 shrink-0 text-muted-foreground sm:block" />
+                    )}
+                  </div>
                 </div>
               );
             })}
           </div>
-          <div className="hidden items-center gap-4 border-t px-4 py-2 text-xs text-muted-foreground sm:flex">
-            <span>↑ ↓ chọn</span>
-            <span>Enter mở</span>
-            <span>Esc đóng</span>
-            {!propertyId && <span className="ml-auto">Chọn một cơ sở để tìm cả đặt phòng</span>}
+          <div className="flex items-center gap-4 whitespace-nowrap border-t px-4 py-2 text-xs text-muted-foreground">
+            <span className="hidden sm:inline">↑ ↓ chọn</span>
+            <span className="hidden sm:inline">Enter mở</span>
+            {term && <span className="hidden sm:inline">Tab đổi phạm vi</span>}
+            <span className="hidden sm:inline">Esc đóng</span>
+            {!propertyId && searchIn.length > 1 && <span>Đang tìm ở {searchIn.length} cơ sở</span>}
+            {moreHref && (
+              <Link href={moreHref} onClick={() => setOpen(false)} className="ml-auto inline-flex h-9 min-w-0 items-center font-medium text-primary underline-offset-2 hover:underline sm:h-auto">
+                <span className="truncate">Xem tất cả đặt phòng khớp “{term}”</span>
+              </Link>
+            )}
           </div>
         </DialogContent>
       </Dialog>

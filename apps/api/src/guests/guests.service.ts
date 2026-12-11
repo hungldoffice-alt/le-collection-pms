@@ -5,6 +5,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { GuestListQuery, MergeGuestsDto, UpdateGuestDto } from './dto';
+import { guestIdsByName, likeSafe } from '../common/name-search';
 
 const CRM_ROLES: Role[] = [Role.FRONT_OFFICE, Role.MANAGER, Role.SALES];
 const mask = (p?: string | null) => (p ? p.replace(/\d(?=\d{3})/g, '•') : null);
@@ -60,6 +61,7 @@ export class GuestsService {
     const props = this.scope(u);
     const term = q.q?.trim() ?? '';
     const d = digits(term);
+    const folded = term ? await guestIdsByName(this.prisma, term) : [];
     const where: Prisma.GuestWhereInput = {
       mergedIntoId: null,
       anonymizedAt: null,
@@ -69,8 +71,9 @@ export class GuestsService {
       ...(term
         ? {
             OR: [
-              { fullName: { contains: term, mode: 'insensitive' } },
-              { email: { contains: term, mode: 'insensitive' } },
+              { fullName: { contains: likeSafe(term), mode: 'insensitive' } },
+              ...(folded.length ? [{ id: { in: folded } }] : []),
+              { email: { contains: likeSafe(term), mode: 'insensitive' } },
               { idNumber: term.toUpperCase() },
               { tags: { has: term } },
               { reservations: { some: { code: term.toUpperCase() } } },

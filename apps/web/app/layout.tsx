@@ -3,6 +3,7 @@ import { Be_Vietnam_Pro, Lora } from 'next/font/google';
 import { cookies, headers } from 'next/headers';
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { hasRooms } from '@lc/shared';
 import { BottomNav, ModuleBar, PropertyStripe, Sidebar } from '@/components/pms/app-shell';
 import { BusinessDate, CommandPalette, InboxBell, PropertySwitcher, QuickCreate, UserMenu, type ShellProperty } from '@/components/pms/topbar';
 import type { Me } from '@/lib/api';
@@ -63,7 +64,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   </Suspense>
                   {current && <BusinessDate date={current.businessDate} />}
                   <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
-                    <CommandPalette me={me} propertyId={current?.id ?? null} />
+                    <CommandPalette me={me} propertyId={current?.id ?? null} searchIn={(current ? [current] : mine).filter((p) => !p.kind || hasRooms(p.kind)).map(({ id, name, businessDate }) => ({ id, name, businessDate }))} />
                     <QuickCreate me={me} />
                     <InboxBell propertyIds={(current ? [current] : mine).map((p) => p.id)} />
                     <UserMenu name={user} />
