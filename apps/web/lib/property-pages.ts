@@ -14,6 +14,6 @@ const SET = new Set(PAGES);
 /** Tên tham số cơ sở của trang, hoặc null nếu trang không theo cơ sở */
 export function propertyParam(pathname: string): string | null {
   const p = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
-  if (!SET.has(p)) return null;
+  if (!SET.has(p) && !/^\/ws\/[a-z]+$/.test(p)) return null;
   return p === '/reports' ? 'propertyId' : 'property';
 }
