@@ -1,4 +1,4 @@
-import { Armchair, CalendarPlus, ClipboardPlus, FilePlus2, Footprints, PackagePlus, Plane, BarChart3, BedDouble, BookOpen, Briefcase, CalendarRange, ClipboardList, ConciergeBell, DoorOpen, FileSpreadsheet, Flower2, Gift, HandCoins, IdCard, KeyRound, Landmark, MessageSquareText, MoonStar, Package, Palette, PartyPopper, ReceiptText, Send, Settings, ShieldCheck, Sparkles, Tag, UserRound, Users, UsersRound, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react';
+import { Armchair, History, Building, CalendarPlus, ClipboardPlus, FilePlus2, Footprints, PackagePlus, Plane, BarChart3, BedDouble, BookOpen, Briefcase, CalendarRange, ClipboardList, ConciergeBell, DoorOpen, FileSpreadsheet, Flower2, Gift, HandCoins, IdCard, KeyRound, Landmark, MessageSquareText, MoonStar, Package, Palette, PartyPopper, ReceiptText, Send, Settings, ShieldCheck, Sparkles, Tag, UserRound, Users, UsersRound, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react';
 import type { Me } from './api';
 
 type Role = 'ADMIN' | 'MANAGER' | 'FRONT_OFFICE' | 'ACCOUNTANT' | 'HOUSEKEEPING' | 'SPA' | 'FNB' | 'SALES' | 'STOREKEEPER' | 'HR' | 'VIEWER';
@@ -116,10 +116,12 @@ export const NAV_MODULES: NavModule[] = [
     label: 'Hệ thống',
     short: 'Hệ thống',
     icon: Settings,
-    description: 'Tài khoản, chức danh và phân quyền, dữ liệu cá nhân, giao diện',
+    description: 'Tài khoản, phân quyền, cấu hình phòng, nhật ký hệ thống, dữ liệu cá nhân',
     items: [
       { href: '/admin/users', label: 'Tài khoản', icon: UsersRound, perm: 'SYS.USER' },
       { href: '/admin/positions', label: 'Chức danh, phân quyền', icon: KeyRound, perm: 'SYS.USER' },
+      { href: '/admin/config', label: 'Cấu hình phòng', icon: Building, roles: [MG] },
+      { href: '/admin/audit', label: 'Nhật ký hệ thống', icon: History, roles: [MG] },
       { href: '/privacy', label: 'Dữ liệu khách', icon: ShieldCheck, roles: [MG] },
       { href: '/styleguide', label: 'Giao diện', icon: Palette, roles: [] },
     ],

@@ -513,3 +513,17 @@ export interface InboxItem {
   href: string;
   tone: 'info' | 'warn';
 }
+
+/** Cấu hình phòng (GET properties/:id/config/rooms) */
+export interface RoomConfig {
+  property: { id: string; name: string };
+  roomTypes: { id: string; code: string; name: string; maxAdults: number; baseRate: string; extraBedRate: string; rooms: { id: string; number: string; kind: string; isActive: boolean; hkStatus: string }[] }[];
+}
+/** Nhật ký hệ thống (GET audit-logs) */
+export interface AuditLogPage {
+  total: number;
+  page: number;
+  size: number;
+  entities: string[];
+  rows: { id: string; at: string; actor: string | null; propertyId: string | null; action: string; entity: string; entityId: string | null; sensitive: boolean; before: unknown; after: unknown }[];
+}
