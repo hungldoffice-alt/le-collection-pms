@@ -128,6 +128,7 @@ export class StatementsService {
     const sales = await this.prisma.$queryRaw<{ vat_bp: number; value: bigint; tax: bigint }[]>`
       SELECT vat_bp, sum(net + service_charge)::bigint AS value, sum(vat)::bigint AS tax
         FROM folio_lines WHERE business_date BETWEEN ${toDbDate(from)}::date AND ${toDbDate(to)}::date AND night_audit_id IS NOT NULL
+         AND revenue_account <> '3387' -- tiền bán phiếu quà tặng: chịu VAT khi khách dùng phiếu
        GROUP BY 1 ORDER BY 1`;
     const pend = await this.prisma.folioLine.count({ where: { businessDate: { gte: toDbDate(from), lte: toDbDate(to) }, nightAuditId: null } });
     const purchases = await this.prisma.purchaseInvoice.findMany({ where: { postingDate: { gte: toDbDate(from), lte: toDbDate(to) }, status: PurchaseInvoiceStatus.POSTED } });

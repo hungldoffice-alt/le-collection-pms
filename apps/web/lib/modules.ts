@@ -89,6 +89,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/breakfast', label: 'Soát ăn sáng', icon: Coffee, roles: [FNB, FO, MG] },
       { href: '/kitchen', label: 'Màn hình bếp, bar', icon: ChefHat, roles: [FNB, MG] },
       { href: '/spa', label: 'Spa', icon: Flower2, roles: [SPA, MG, FO] },
+      { href: '/gift-vouchers', label: 'Phiếu quà tặng', icon: Gift, roles: [FNB, SPA, FO, MG, AC] },
     ],
   },
   {

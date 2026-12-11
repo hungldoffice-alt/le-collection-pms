@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ArInvoiceStatus, ReservationStatus, Role, RoomKind, RoomNightKind } from '@lc/db';
-import { addDays, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
+import { addDays, fromDbDate, NON_REVENUE_DEPARTMENTS, toDbDate, type IsoDate } from '@lc/shared';
 import { AuthUser, can } from '../auth/auth.types';
 import type { ReportColumn, TableData } from '../common/xlsx';
 import { PrismaService } from '../prisma/prisma.service';
@@ -31,7 +31,7 @@ const LIVE: ReservationStatus[] = [ReservationStatus.CONFIRMED, ReservationStatu
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0);
 const div = (a: bigint, b: number) => (b > 0 ? a / BigInt(b) : 0n);
 const STATUS_VI: Record<string, string> = { WAITLIST: 'Chờ', TENTATIVE: 'Tạm giữ', CONFIRMED: 'Đã xác nhận', CHECKED_IN: 'Đang ở', CHECKED_OUT: 'Đã trả phòng', CANCELLED: 'Đã huỷ', NO_SHOW: 'Không đến' };
-const METHOD_VI: Record<string, string> = { CASH: 'Tiền mặt', BANK_TRANSFER: 'Chuyển khoản', CARD: 'Thẻ', VIETQR: 'VietQR', EWALLET: 'Ví điện tử', CITY_LEDGER: 'Công nợ đối tác' };
+const METHOD_VI: Record<string, string> = { CASH: 'Tiền mặt', BANK_TRANSFER: 'Chuyển khoản', CARD: 'Thẻ', VIETQR: 'VietQR', EWALLET: 'Ví điện tử', CITY_LEDGER: 'Công nợ đối tác', GIFT_VOUCHER: 'Phiếu quà tặng' };
 const dmy = (s: string) => s.slice(0, 10).split('-').reverse().join('/');
 const sum = <T>(xs: T[], f: (x: T) => bigint) => xs.reduce((a, x) => a + f(x), 0n);
 
@@ -155,7 +155,8 @@ export class ReportsService {
   private async revenue(c: Ctx) {
     const g = await this.prisma.folioLine.groupBy({
       by: ['businessDate', 'department'],
-      where: { propertyId: c.pid!, businessDate: { gte: toDbDate(c.from), lte: toDbDate(c.to) } },
+      // tiền bán phiếu quà tặng chưa phải doanh thu
+      where: { propertyId: c.pid!, businessDate: { gte: toDbDate(c.from), lte: toDbDate(c.to) }, department: { notIn: [...NON_REVENUE_DEPARTMENTS] } },
       _sum: { net: true, serviceCharge: true, vat: true, gross: true },
       _count: { _all: true },
       orderBy: [{ businessDate: 'asc' }, { department: 'asc' }],
@@ -286,8 +287,8 @@ export class ReportsService {
     const monthStart = (c.date.slice(0, 8) + '01') as IsoDate;
     const at = await this.roomStats(ids, monthStart, c.date);
     const [rev, revMtd, arr, dep] = await Promise.all([
-      this.prisma.folioLine.groupBy({ by: ['propertyId', 'department'], where: { propertyId: { in: ids }, businessDate: toDbDate(c.date) }, _sum: { net: true, gross: true } }),
-      this.prisma.folioLine.groupBy({ by: ['propertyId', 'department'], where: { propertyId: { in: ids }, businessDate: { gte: toDbDate(monthStart), lte: toDbDate(c.date) } }, _sum: { net: true } }),
+      this.prisma.folioLine.groupBy({ by: ['propertyId', 'department'], where: { propertyId: { in: ids }, businessDate: toDbDate(c.date), department: { notIn: [...NON_REVENUE_DEPARTMENTS] } }, _sum: { net: true, gross: true } }),
+      this.prisma.folioLine.groupBy({ by: ['propertyId', 'department'], where: { propertyId: { in: ids }, businessDate: { gte: toDbDate(monthStart), lte: toDbDate(c.date) }, department: { notIn: [...NON_REVENUE_DEPARTMENTS] } }, _sum: { net: true } }),
       this.prisma.reservation.groupBy({ by: ['propertyId'], where: { propertyId: { in: ids }, checkIn: toDbDate(c.date), status: { in: [ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN, ReservationStatus.CHECKED_OUT] } }, _count: { _all: true } }),
       this.prisma.reservation.groupBy({ by: ['propertyId'], where: { propertyId: { in: ids }, checkOut: toDbDate(c.date), status: { in: [ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN, ReservationStatus.CHECKED_OUT] } }, _count: { _all: true } }),
     ]);

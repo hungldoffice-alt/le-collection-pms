@@ -35,6 +35,7 @@ export const sendKitchen = (checkId: string) => run(() => post(`/fnb-checks/${ch
 export const fireCourse = (checkId: string, course: number) => run(() => post(`/fnb-checks/${checkId}/fire`, { course }));
 export const voidItem = (itemId: string, reason: string) => run(() => post(`/fnb-check-items/${itemId}/void`, { reason }));
 export const setDiscount = (checkId: string, pct: number, note?: string) => run(() => post(`/fnb-checks/${checkId}/discount`, { pct, note }));
+export const reopenCheck = (checkId: string, reason: string) => run(() => post(`/fnb-checks/${checkId}/reopen`, { reason }));
 export const settleCheck = (checkId: string, settlement: 'ROOM' | 'DIRECT', reservationId?: string) => run(() => post<{ folioId: string }>(`/fnb-checks/${checkId}/settle`, { settlement, reservationId }));
 
 export const payCashAndClose = (folioId: string) =>
@@ -49,6 +50,6 @@ export const vietQr = (folioId: string) => run(() => post<PaymentRequest>(`/foli
 export const splitCheck = (checkId: string, items: { itemId: string; quantity: number }[]) => run(() => post<{ id: string; number: string }>(`/fnb-checks/${checkId}/split`, { items }));
 export const mergeCheck = (checkId: string, fromCheckId: string) => run(() => post(`/fnb-checks/${checkId}/merge`, { fromCheckId }));
 export const arAgents = () => run(() => api<{ id: string; code: string; name: string }[]>('/fnb/ar-agents'));
-export const payCheck = (checkId: string, payments: { method: string; amount: string; reference?: string; agentId?: string }[]) => run(() => post<{ folioId: string; total: string; tendered: string; change: string }>(`/fnb-checks/${checkId}/pay`, { payments }));
+export const payCheck = (checkId: string, payments: { method: string; amount: string; reference?: string; agentId?: string; voucherCode?: string }[]) => run(() => post<{ folioId: string; total: string; tendered: string; change: string }>(`/fnb-checks/${checkId}/pay`, { payments }));
 export const openShift = (propertyId: string, openingFloat: string, outletId?: string) => run(() => post(`/properties/${propertyId}/shifts`, { openingFloat, outletId }));
 export const closeShift = (id: string, countedCash: string, note?: string) => run(() => post(`/cashier-shifts/${id}/close`, { countedCash, note }));

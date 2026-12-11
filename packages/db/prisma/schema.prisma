@@ -386,27 +386,29 @@ enum PaymentMethod {
   EWALLET
   VIETQR
   CITY_LEDGER
+  GIFT_VOUCHER // trừ vào phiếu quà tặng đã bán (Nợ 3387)
 }
 
 model Payment {
-  id            String        @id @default(uuid()) @db.Uuid
-  folioId       String        @map("folio_id") @db.Uuid
-  propertyId    String        @map("property_id")
-  businessDate  DateTime      @map("business_date") @db.Date
-  method        PaymentMethod
-  amount        BigInt
-  reference     String?
-  nightAuditId  String?       @map("night_audit_id") @db.Uuid // khác null = đã chốt
-  createdAt     DateTime      @default(now()) @map("created_at")
-  createdBy     String?       @map("created_by")
-  agentId       String?       @map("agent_id") @db.Uuid // CITY_LEDGER: chuyển công nợ sang đối tác
-  isDeposit     Boolean       @default(false) @map("is_deposit") // tiền đặt cọc nhận trước ngày đến
-  reversalOfId  String?       @map("reversal_of_id") @db.Uuid // huỷ thu (void) hoặc chuyển đi: dòng âm trỏ về dòng gốc
-  currency      String        @default("VND") // thu ngoại tệ: amount là số VND quy đổi theo tỷ giá ngày
-  foreignAmount Decimal?      @map("foreign_amount") @db.Decimal(19, 2)
-  exchangeRate  Decimal?      @map("exchange_rate") @db.Decimal(19, 4)
-  folio         Folio         @relation(fields: [folioId], references: [id])
-  agent         SalesAgent?   @relation(fields: [agentId], references: [id])
+  id             String                 @id @default(uuid()) @db.Uuid
+  folioId        String                 @map("folio_id") @db.Uuid
+  propertyId     String                 @map("property_id")
+  businessDate   DateTime               @map("business_date") @db.Date
+  method         PaymentMethod
+  amount         BigInt
+  reference      String?
+  nightAuditId   String?                @map("night_audit_id") @db.Uuid // khác null = đã chốt
+  createdAt      DateTime               @default(now()) @map("created_at")
+  createdBy      String?                @map("created_by")
+  agentId        String?                @map("agent_id") @db.Uuid // CITY_LEDGER: chuyển công nợ sang đối tác
+  isDeposit      Boolean                @default(false) @map("is_deposit") // tiền đặt cọc nhận trước ngày đến
+  reversalOfId   String?                @map("reversal_of_id") @db.Uuid // huỷ thu (void) hoặc chuyển đi: dòng âm trỏ về dòng gốc
+  currency       String                 @default("VND") // thu ngoại tệ: amount là số VND quy đổi theo tỷ giá ngày
+  foreignAmount  Decimal?               @map("foreign_amount") @db.Decimal(19, 2)
+  exchangeRate   Decimal?               @map("exchange_rate") @db.Decimal(19, 4)
+  folio          Folio                  @relation(fields: [folioId], references: [id])
+  agent          SalesAgent?            @relation(fields: [agentId], references: [id])
+  giftRedemption GiftVoucherRedemption?
 
   @@index([propertyId, businessDate])
   @@map("payments")
@@ -2677,6 +2679,55 @@ model TrainingRecord {
   @@index([employeeId])
   @@index([expiresOn])
   @@map("training_records")
+}
+
+// ---------------------------------------------------------------- Phiếu quà tặng (gift voucher)
+
+enum GiftVoucherStatus {
+  ACTIVE // còn giá trị
+  USED // đã dùng hết
+  VOID // đã huỷ phiếu
+}
+
+/// Phiếu quà tặng bán tại một cơ sở, dùng được ở mọi cơ sở trong chuỗi (một pháp nhân).
+/// Tiền bán ghi doanh thu chưa thực hiện (Có 3387); khi khách dùng phiếu ghi thanh toán GIFT_VOUCHER (Nợ 3387).
+model GiftVoucher {
+  id          String                  @id @default(uuid()) @db.Uuid
+  code        String                  @unique
+  propertyId  String                  @map("property_id") // cơ sở bán
+  faceValue   BigInt                  @map("face_value")
+  balance     BigInt
+  status      GiftVoucherStatus       @default(ACTIVE)
+  expiresOn   DateTime                @map("expires_on") @db.Date
+  buyerName   String?                 @map("buyer_name")
+  recipient   String?
+  note        String?
+  saleFolioId String?                 @unique @map("sale_folio_id") @db.Uuid
+  createdAt   DateTime                @default(now()) @map("created_at")
+  createdBy   String?                 @map("created_by")
+  voidedAt    DateTime?               @map("voided_at")
+  voidedBy    String?                 @map("voided_by")
+  voidReason  String?                 @map("void_reason")
+  redemptions GiftVoucherRedemption[]
+
+  @@index([propertyId, createdAt])
+  @@map("gift_vouchers")
+}
+
+/// Mỗi lần dùng phiếu = một khoản thanh toán GIFT_VOUCHER; huỷ thu ghi dòng âm trỏ về khoản gốc và hoàn số dư.
+model GiftVoucherRedemption {
+  id         String      @id @default(uuid()) @db.Uuid
+  voucherId  String      @map("voucher_id") @db.Uuid
+  paymentId  String      @unique @map("payment_id") @db.Uuid
+  propertyId String      @map("property_id")
+  amount     BigInt // âm = hoàn lại phiếu khi huỷ thu
+  createdAt  DateTime    @default(now()) @map("created_at")
+  createdBy  String?     @map("created_by")
+  voucher    GiftVoucher @relation(fields: [voucherId], references: [id])
+  payment    Payment     @relation(fields: [paymentId], references: [id])
+
+  @@index([voucherId])
+  @@map("gift_voucher_redemptions")
 }
 
 /// Soát ăn sáng tại nhà hàng (phiếu ăn sáng theo Smile): mỗi lượt phục vụ một phòng trong một buổi sáng.

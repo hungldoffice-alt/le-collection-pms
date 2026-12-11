@@ -171,7 +171,8 @@ export interface SpaSlot { time: string; therapistIds: string[]; resources: numb
 
 export interface FnbTable { id: string; name: string; seats: number }
 export interface FnbOpenCheck { id: string; number: string; tableId: string | null; covers: number; guestName: string | null; openedAt: string; total: string; pending: number; held?: number }
-export interface FnbOutlet { id: string; code: string; name: string; kind: string; propertyId: string; tables: FnbTable[]; openChecks: FnbOpenCheck[] }
+export interface FnbClosedCheck { id: string; number: string; table: string | null; guestName: string | null; settlement: 'ROOM' | 'DIRECT' | null; settledAt: string; settledBy: string | null; total: string }
+export interface FnbOutlet { id: string; code: string; name: string; kind: string; propertyId: string; tables: FnbTable[]; openChecks: FnbOpenCheck[]; closedChecks: FnbClosedCheck[] }
 export interface FnbMenuItem { id: string; code: string; name: string; category: string; department: string; price: string; isActive: boolean }
 export interface FnbCheckItem { id: string; name: string; department: string; unitPrice: string; quantity: number; note: string | null; course: number; held: boolean; station: string; sentAt: string | null; voidedAt: string | null; voidReason: string | null }
 export interface FnbCheck {
@@ -539,6 +540,9 @@ export interface Workspace {
 export interface CompBalance { earned: number; used: number; pending: number; remaining: number; nextExpiry: string | null }
 export interface TrainingRecord { id: string; employeeId: string; kind: 'INTERNAL' | 'EXTERNAL' | 'CERTIFICATE'; title: string; provider: string | null; startDate: string; endDate: string | null; hours: string; cost: string; result: string | null; certificateNo: string | null; expiresOn: string | null; note: string | null; employee?: { code: string; fullName: string; department: string } }
 export interface TrainingView { year: number; records: TrainingRecord[]; summary: { courses: number; people: number; hours: number; cost: string }; expiring: (TrainingRecord & { expired: boolean })[] }
+export interface GiftVoucher { id: string; code: string; propertyId: string; faceValue: string; balance: string; status: 'ACTIVE' | 'USED' | 'VOID'; expiresOn: string; buyerName: string | null; recipient: string | null; note: string | null; saleFolioId: string | null; createdAt: string; createdBy: string | null; voidedAt: string | null; voidReason: string | null }
+export interface GiftVoucherDetail extends GiftVoucher { redemptions: { id: string; amount: string; propertyId: string; createdAt: string; createdBy: string | null; businessDate: string; folio: string }[] }
+export interface GiftVoucherList { vouchers: GiftVoucher[]; summary: { sold: number; outstanding: string; activeCount: number } }
 export interface BreakfastCheckRow { id: string; adults: number; children: number; extraAdults: number; extraChildren: number; extraAmount: string; by: string; at: string; note: string | null }
 export interface BreakfastList {
   propertyId: string;
