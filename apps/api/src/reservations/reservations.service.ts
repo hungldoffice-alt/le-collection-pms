@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { FolioStatus, HousekeepingStatus, PaymentMethod, ReservationStatus, BillingRoute } from '@lc/db';
+import { FolioStatus, HousekeepingStatus, PaymentMethod, ReservationStatus, BillingRoute, Gender, IdDocType } from '@lc/db';
 import { nightsBetween, toDbDate, fromDbDate, hasRooms } from '@lc/shared';
 import { randomBytes } from 'crypto';
 import { AuditService } from '../common/audit.service';
@@ -56,13 +56,21 @@ export class ReservationsService {
         if (dirty.length) throw new ConflictException(`Phòng ${dirty.map((r) => `${r.number} (${HK_VI[r.hkStatus]})`).join(', ')} chưa sạch. Chọn phòng sạch cho khách vãng lai.`);
       }
       const existingId = opts.guestId ?? dto.guestId;
+      const doc = guestDoc(dto.guest);
+      if (doc.idType === 'CCCD' && doc.idNumber && !/^\d{12}$/.test(doc.idNumber)) throw new BadRequestException('Số CCCD phải đủ 12 chữ số');
       let found = existingId ? await tx.guest.findUnique({ where: { id: existingId } }) : null;
       if (existingId && !found) throw new NotFoundException('Không có hồ sơ khách');
+      // Có số giấy tờ (quét CCCD / hộ chiếu) mà chưa chọn hồ sơ: dùng lại hồ sơ cũ cùng số, không tạo hồ sơ trùng
+      if (!existingId && doc.idNumber) found = await tx.guest.findFirst({ where: { idNumber: { equals: doc.idNumber, mode: 'insensitive' }, mergedIntoId: null, anonymizedAt: null }, orderBy: { createdAt: 'asc' } });
       if (found?.mergedIntoId) found = await tx.guest.findUniqueOrThrow({ where: { id: found.mergedIntoId } });
       if (found?.anonymizedAt) throw new ConflictException('Hồ sơ khách đã được ẩn danh, tạo hồ sơ mới');
+      if (found && doc.idNumber && found.idNumber && found.idNumber.toUpperCase() !== doc.idNumber) {
+        throw new ConflictException('Số giấy tờ vừa quét khác số trên hồ sơ khách đã chọn. Kiểm tra lại khách, hoặc bỏ chọn hồ sơ cũ để tạo hồ sơ mới.');
+      }
       const guest = found
-        ? found
-        : await tx.guest.create({ data: { fullName: dto.guest.fullName, phone: dto.guest.phone, email: dto.guest.email, nationality: dto.guest.nationality } });
+        ? // Hồ sơ cũ: chỉ điền các ô còn trống, không ghi đè thông tin đã có
+          await tx.guest.update({ where: { id: found.id }, data: fillEmpty(found, { ...doc, phone: dto.guest.phone, email: dto.guest.email, nationality: dto.guest.nationality?.toUpperCase() }) })
+        : await tx.guest.create({ data: { fullName: dto.guest.fullName, phone: dto.guest.phone, email: dto.guest.email, nationality: dto.guest.nationality?.toUpperCase(), ...doc } });
       const code = `${SHORT[prop.id] ?? 'LC'}-${randomBytes(4).toString('hex').toUpperCase()}`;
       const res = await tx.reservation.create({
         data: {
@@ -279,4 +287,19 @@ export class ReservationsService {
       arrivals, departures, stayovers: stayover,
     };
   }
+}
+
+/** Thông tin giấy tờ trong ô khách của đặt phòng (từ quét CCCD / hộ chiếu) */
+function guestDoc(g: { idType?: 'CCCD' | 'PASSPORT' | 'OTHER'; idNumber?: string; dateOfBirth?: string; gender?: 'MALE' | 'FEMALE' | 'OTHER' }) {
+  const idNumber = g.idNumber?.replace(/\s+/g, '').toUpperCase() || undefined;
+  return {
+    ...(idNumber ? { idNumber, idType: (g.idType ?? 'OTHER') as IdDocType } : {}),
+    ...(g.dateOfBirth ? { dateOfBirth: toDbDate(g.dateOfBirth) } : {}),
+    ...(g.gender ? { gender: g.gender as Gender } : {}),
+  };
+}
+
+/** Chỉ lấy các trường hồ sơ đang trống */
+function fillEmpty<T extends Record<string, unknown>>(cur: Record<string, unknown>, next: T): Partial<T> {
+  return Object.fromEntries(Object.entries(next).filter(([k, v]) => v !== undefined && v !== '' && (cur[k] === null || cur[k] === undefined || cur[k] === ''))) as Partial<T>;
 }

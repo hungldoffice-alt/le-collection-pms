@@ -11,6 +11,11 @@ export class GuestInput {
   @IsOptional() @IsString() phone?: string;
   @IsOptional() @IsEmail() email?: string;
   @IsOptional() @IsString() nationality?: string;
+  /** Từ quét CCCD / hộ chiếu: lưu vào hồ sơ khách mới, hoặc điền chỗ trống của hồ sơ cũ */
+  @IsOptional() @IsIn(['CCCD', 'PASSPORT', 'OTHER']) idType?: 'CCCD' | 'PASSPORT' | 'OTHER';
+  @IsOptional() @IsString() @Matches(/^[A-Za-z0-9]{5,20}$/, { message: 'Số giấy tờ chỉ gồm chữ và số, 5 đến 20 ký tự' }) idNumber?: string;
+  @IsOptional() @Matches(DATE) dateOfBirth?: string;
+  @IsOptional() @IsIn(['MALE', 'FEMALE', 'OTHER']) gender?: 'MALE' | 'FEMALE' | 'OTHER';
 }
 
 export class RoomLineInput {

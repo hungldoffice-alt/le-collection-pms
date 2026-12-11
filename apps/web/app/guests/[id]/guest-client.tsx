@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import type { GuestDetail } from '@/lib/api';
 import { Alert } from '@/components/ui/alert';
 import { useConfirm } from '@/components/pms/confirm';
+import { IdScanButton } from '@/components/pms/id-scan';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
@@ -47,6 +48,13 @@ export function EditGuest({ g }: { g: GuestDetail }) {
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader><DialogTitle>Sửa hồ sơ khách</DialogTitle><DialogDescription>Thay đổi được ghi nhật ký. Sở thích hiện cho lễ tân khi khách đặt và nhận phòng.</DialogDescription></DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+              <IdScanButton
+                label="Quét CCCD, hộ chiếu"
+                onResult={(x) => setF((cur) => ({ ...cur, fullName: x.fullName || cur.fullName, idType: x.idType, idNumber: x.idNumber, dateOfBirth: x.dateOfBirth ?? cur.dateOfBirth, gender: x.gender ?? cur.gender, nationality: x.nationality || cur.nationality, address: x.address ?? cur.address }))}
+              />
+              <span className="text-xs text-muted-foreground">Điền từ giấy tờ, kiểm tra lại rồi bấm Lưu hồ sơ. Ảnh không gửi đi đâu.</span>
+            </div>
             <label className={cn(L, 'sm:col-span-2')}>Họ tên<input className={ui.input} value={f.fullName} onChange={set('fullName')} /></label>
             <label className={L}>Điện thoại<input className={ui.input} inputMode="tel" value={f.phone} onChange={set('phone')} /></label>
             <label className={L}>Email<input className={ui.input} type="email" value={f.email} onChange={set('email')} /></label>

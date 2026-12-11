@@ -89,4 +89,32 @@ describe('Hồ sơ khách và gộp trùng', () => {
     expect(full).toMatchObject({ idNumber: id, idMasked: false });
     expect(await ctx.prisma.auditLog.count({ where: { action: 'guest.pii_view', entityId: r.guestId, actor: 'admin', sensitive: true } })).toBe(1);
   });
+
+  it('quét giấy tờ khi đặt phòng: lưu số giấy tờ vào hồ sơ mới, lần sau cùng số thì dùng lại hồ sơ cũ', async () => {
+    const id = `0791${Date.now().toString().slice(-8)}`;
+    const a = await book({ fullName: 'Trịnh Văn Nam', nationality: 'vn', idType: 'CCCD', idNumber: id, dateOfBirth: '1990-05-17', gender: 'MALE' } as never);
+    const g = await ctx.prisma.guest.findUniqueOrThrow({ where: { id: a.guestId } });
+    expect(g).toMatchObject({ idType: 'CCCD', idNumber: id, gender: 'MALE', nationality: 'VN' });
+    expect(g.dateOfBirth?.toISOString().slice(0, 10)).toBe('1990-05-17');
+    // lần sau quét lại cùng CCCD, gõ tên không dấu: không sinh hồ sơ trùng, điền thêm số điện thoại còn trống
+    const b = await book({ fullName: 'Trinh Van Nam', phone: '0909000111', idType: 'CCCD', idNumber: id } as never);
+    expect(b.guestId).toBe(a.guestId);
+    const g2 = await ctx.prisma.guest.findUniqueOrThrow({ where: { id: a.guestId } });
+    expect(g2).toMatchObject({ fullName: 'Trịnh Văn Nam', phone: '0909000111' });
+    // CCCD sai độ dài
+    const w = window(1);
+    const grid = (await ctx.http().get(`/api/properties/${P}/grid?from=${w.checkIn}&to=${w.checkOut}`).expect(200)).body;
+    const room = (grid.rooms as GridRoom[]).find((r) => r.kind === 'STANDARD' && r.nights.every((n) => n.state === 'FREE'))!;
+    const bad = await ctx.http().post('/api/reservations').send({ propertyId: P, guest: { fullName: 'Sai số', idType: 'CCCD', idNumber: '12345' }, checkIn: w.checkIn, checkOut: w.checkOut, rooms: [{ roomId: room.id }] }).expect(400);
+    expect(bad.body.message).toMatch(/12 chữ số/);
+  });
+
+  it('số giấy tờ quét khác hồ sơ đã chọn thì báo lỗi, không ghép nhầm khách', async () => {
+    const other = await book({ fullName: 'Đỗ Minh Khoa', idType: 'PASSPORT', idNumber: `P${Date.now().toString().slice(-8)}` } as never);
+    const w = window(1);
+    const grid = (await ctx.http().get(`/api/properties/${P}/grid?from=${w.checkIn}&to=${w.checkOut}`).expect(200)).body;
+    const room = (grid.rooms as GridRoom[]).find((r) => r.kind === 'STANDARD' && r.nights.every((n) => n.state === 'FREE'))!;
+    const r = await ctx.http().post('/api/reservations').send({ propertyId: P, guestId: other.guestId, guest: { fullName: 'Đỗ Minh Khoa', idType: 'PASSPORT', idNumber: 'X1234567' }, checkIn: w.checkIn, checkOut: w.checkOut, rooms: [{ roomId: room.id }] }).expect(409);
+    expect(r.body.message).toMatch(/khác số trên hồ sơ/);
+  });
 });
