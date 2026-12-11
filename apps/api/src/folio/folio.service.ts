@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { syncArInvoiceTx } from '../ar/ar-invoice';
 import { FolioLineType, FolioStatus, PaymentMethod, Property } from '@lc/db';
 import { DEPARTMENTS, DepartmentCode, DepartmentDef, isDepartment, splitInclusive } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
@@ -91,6 +92,7 @@ export class FolioService {
       if (a.amount <= 0n) throw new BadRequestException('Tiền cọc phải lớn hơn 0; hoàn cọc ghi số âm không đánh dấu cọc');
     }
     const p = await tx.payment.create({ data: { folioId: a.folioId, propertyId: property.id, businessDate: property.businessDate, method: a.method, amount: a.amount, reference: a.reference, agentId, isDeposit: a.isDeposit ?? false, reversalOfId: a.reversalOfId, createdBy: a.actor } });
+    await syncArInvoiceTx(tx, p, a.actor);
     await this.audit.log(tx, { actor: a.actor, propertyId: property.id, action: a.reversalOfId ? 'folio.payment_reversal' : a.isDeposit ? 'folio.deposit' : a.amount > 0n ? 'folio.payment' : 'folio.refund', entity: 'payment', entityId: p.id, after: p, sensitive: a.amount < 0n });
     return p;
   }
@@ -240,6 +242,7 @@ export class FolioService {
       if (pays.length !== paymentIds.length || pays.some((p) => p.folioId !== folioId)) throw new BadRequestException('Có khoản thu không thuộc folio nguồn');
       for (const p of pays) {
         if (p.reversalOfId) throw new BadRequestException('Không chuyển dòng huỷ / chuyển');
+        if (p.method === PaymentMethod.CITY_LEDGER) throw new BadRequestException('Khoản chuyển công nợ không chuyển folio được: huỷ rồi chuyển công nợ lại ở folio đích');
         const back = await tx.payment.aggregate({ where: { reversalOfId: p.id }, _sum: { amount: true } });
         const remain = p.amount + (back._sum.amount ?? 0n);
         if (remain === 0n) throw new ConflictException('Khoản thu đã huỷ hoặc chuyển');
