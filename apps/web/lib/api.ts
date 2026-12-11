@@ -537,6 +537,9 @@ export interface Workspace {
   tasks: InboxItem[];
 }
 
+export interface GiftVoucher { id: string; code: string; propertyId: string; faceValue: string; balance: string; status: 'ACTIVE' | 'USED' | 'VOID'; expiresOn: string; buyerName: string | null; recipient: string | null; note: string | null; saleFolioId: string | null; createdAt: string; createdBy: string | null; voidedAt: string | null; voidReason: string | null }
+export interface GiftVoucherDetail extends GiftVoucher { redemptions: { id: string; amount: string; propertyId: string; createdAt: string; createdBy: string | null; businessDate: string; folio: string }[] }
+export interface GiftVoucherList { vouchers: GiftVoucher[]; summary: { sold: number; outstanding: string; activeCount: number } }
 export interface BreakfastCheckRow { id: string; adults: number; children: number; extraAdults: number; extraChildren: number; extraAmount: string; by: string; at: string; note: string | null }
 export interface BreakfastList {
   propertyId: string;

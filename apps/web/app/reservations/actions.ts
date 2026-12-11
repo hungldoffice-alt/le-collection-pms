@@ -49,7 +49,7 @@ export const folioDetail = async (folioId: string) => {
   }
 };
 export const addCharge = (folioId: string, resId: string, body: { department: string; gross: string; description: string }) => run(() => send(`/folios/${folioId}/charges`, 'POST', body), [`/reservations/${resId}`]);
-export const addPayment = (folioId: string, resId: string, body: { method: string; amount?: string; currency?: string; foreignAmount?: string; reference?: string; isDeposit?: boolean }) => run(() => send(`/folios/${folioId}/payments`, 'POST', body), [`/reservations/${resId}`]);
+export const addPayment = (folioId: string, resId: string, body: { method: string; amount?: string; currency?: string; foreignAmount?: string; reference?: string; voucherCode?: string; isDeposit?: boolean }) => run(() => send(`/folios/${folioId}/payments`, 'POST', body), [`/reservations/${resId}`]);
 export const addWaitlist = (body: Record<string, unknown>) => run(() => send<{ id: string; code: string }>('/reservations/waitlist', 'POST', body));
 export const confirmWaitlist = (id: string) => run(() => send(`/reservations/${id}/confirm-waitlist`, 'POST', {}), [`/reservations/${id}`]);
 export const reinstate = (id: string) => run(() => send(`/reservations/${id}/reinstate`, 'POST'), [`/reservations/${id}`]);

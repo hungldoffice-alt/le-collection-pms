@@ -97,6 +97,8 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'POS.REOPEN', module: 'POS', label: 'Mở lại hoá đơn đã thanh toán', smile: 'PT_ReopenCheck', roles: [MG], sensitive: true },
   { code: 'POS.SPLIT', module: 'POS', label: 'Tách, gộp, chuyển bàn', smile: 'PT_SplitMerge', roles: [FNB, MG, FO] },
   { code: 'POS.PAY', module: 'POS', label: 'Thanh toán, chuyển vào phòng', smile: 'PT_Payment', roles: [FNB, MG, FO] },
+  { code: 'POS.VOUCHER', module: 'POS', label: 'Bán phiếu quà tặng', smile: 'GiftVoucher', roles: [FNB, MG, FO, SPA] },
+  { code: 'POS.VOUCHER.VOID', module: 'POS', label: 'Huỷ phiếu quà tặng chưa dùng', smile: 'GiftVoucher', roles: [MG], sensitive: true },
   { code: 'POS.SHIFT', module: 'POS', label: 'Mở, đóng ca thu ngân', smile: 'CS_CashReport', roles: CASHIER },
   { code: 'POS.MENU', module: 'POS', label: 'Điểm bán, thực đơn, giá món', smile: 'IT_NewItem, IT_EditItem, ST_Item', roles: [MG] },
   { code: 'SPA.BOOK', module: 'POS', label: 'Đặt lịch, cập nhật, hoàn tất liệu trình spa', smile: 'ServiceBooking', roles: [SPA, MG, FO] },

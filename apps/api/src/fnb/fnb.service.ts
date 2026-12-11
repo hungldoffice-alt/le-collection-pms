@@ -405,7 +405,7 @@ export class FnbService {
           amount -= cut;
           toReturn -= cut;
         }
-        if (amount > 0n) await this.folio.payTx(tx, { folioId: s.folioId, method: p.method as PaymentMethod, amount, reference: p.reference, agentId: p.agentId, actor: u.username });
+        if (amount > 0n) await this.folio.payTx(tx, { folioId: s.folioId, method: p.method as PaymentMethod, amount, reference: p.reference, agentId: p.agentId, voucherCode: p.voucherCode, actor: u.username });
       }
       await tx.folio.update({ where: { id: s.folioId }, data: { status: FolioStatus.CLOSED, closedAt: new Date() } });
       await this.audit.log(tx, { actor: u.username, propertyId: s.check.propertyId, action: 'fnb.check.pay', entity: 'fnb_check', entityId: id, after: { total, tendered, change, methods: dto.payments.map((p) => p.method) } });

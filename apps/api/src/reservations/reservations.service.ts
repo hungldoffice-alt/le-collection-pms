@@ -152,7 +152,7 @@ export class ReservationsService {
    * Trả phòng: folio phải hết số dư. Trả sớm thì nhả các đêm từ ngày kinh doanh hiện tại trở đi.
    * Phòng chuyển sang DIRTY để buồng phòng dọn.
    */
-  async checkOut(id: string, actor?: string, payments: { folioId: string; method: PaymentMethod; amount: string; reference?: string; agentId?: string }[] = []) {
+  async checkOut(id: string, actor?: string, payments: { folioId: string; method: PaymentMethod; amount: string; reference?: string; agentId?: string; voucherCode?: string }[] = []) {
     return this.prisma.serializable(async (tx) => {
       const res = await tx.reservation.findUnique({ where: { id }, include: { rooms: true, folios: true } });
       if (!res) throw new NotFoundException('Không có đặt phòng');
@@ -164,7 +164,7 @@ export class ReservationsService {
         if (!res.folios.some((f) => f.id === p.folioId)) throw new BadRequestException('Folio không thuộc đặt phòng này');
         const amount = BigInt(p.amount);
         if (amount === 0n) continue;
-        await this.folio.payTx(tx, { folioId: p.folioId, method: p.method, amount, reference: p.reference, agentId: p.agentId, actor });
+        await this.folio.payTx(tx, { folioId: p.folioId, method: p.method, amount, reference: p.reference, agentId: p.agentId, voucherCode: p.voucherCode, actor });
       }
       for (const f of res.folios) {
         if (f.status === FolioStatus.CLOSED) continue;

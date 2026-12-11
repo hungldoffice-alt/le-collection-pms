@@ -41,3 +41,11 @@ describe('buildJournal', () => {
     expect(csv).toContain('08/12/2026,08/12/2026,NA-BTQ-20261208,"Doanh thu, phòng",131,5113,1800000,ROOMS,LE_BOUTIQUE');
   });
 });
+
+describe('buildJournal: phiếu quà tặng', () => {
+  it('bán phiếu ghi Có 3387, dùng phiếu ghi Nợ 3387', () => {
+    const j = buildJournal([{ usaliDept: 'NONOP', revenueAccount: '3387', net: 500_000n, serviceCharge: 0n, vat: 0n }], [{ method: 'CARD', amount: 500_000n }, { method: 'GIFT_VOUCHER', amount: 200_000n }]);
+    expect(j.find((p) => p.creditAccount === '3387')).toMatchObject({ debitAccount: '131', amount: 500_000n, description: 'Bán phiếu quà tặng (doanh thu chưa thực hiện)' });
+    expect(j.find((p) => p.debitAccount === '3387')).toMatchObject({ creditAccount: '131', amount: 200_000n });
+  });
+});
