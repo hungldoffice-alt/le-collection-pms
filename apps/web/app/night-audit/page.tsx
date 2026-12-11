@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { vnd, type AuditPreview, type NightAuditRow, type Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { PropertyChips } from '@/components/pms/property';
@@ -43,7 +44,29 @@ export default async function NightAuditPage({ searchParams }: { searchParams: {
             <li>Chuyển sang ngày {vnDate(new Date(Date.parse(preview.businessDate + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10))}</li>
           </ol>
           {preview.pendingDepartures.length > 0 && <p className="text-sm text-destructive">Cần làm thủ tục trả phòng hoặc gia hạn trước khi chốt ngày.</p>}
-          <RunAuditButton propertyId={pid} ready={preview.ready} pendingArrivals={preview.pendingDepartures.length ? 0 : preview.pendingArrivals.length} />
+          <div className="space-y-2 border-t border-border pt-3">
+            <h3 className="text-sm font-semibold">Kiểm tra trước khi chốt ngày</h3>
+            {preview.warnings.length === 0 ? <p className="text-sm text-success">Không có cảnh báo.</p> : (
+              <ul className="space-y-3">
+                {preview.warnings.map((w) => (
+                  <li key={w.kind} className="rounded-lg border border-warning/40 bg-warning/5 p-3">
+                    <div className="text-sm font-medium">{w.title} <span className="tabular-nums text-muted-foreground">({w.items.length})</span></div>
+                    <ul className="mt-1 space-y-0.5 text-sm">
+                      {w.items.slice(0, 20).map((x) => (
+                        <li key={x.id + x.ref} className="flex gap-2">
+                          {x.href ? <Link href={x.href} className="shrink-0 font-medium text-brand underline-offset-2 hover:underline">{x.ref}</Link> : <span className="shrink-0 font-medium">{x.ref}</span>}
+                          <span className="text-muted-foreground">{x.text}</span>
+                        </li>
+                      ))}
+                      {w.items.length > 20 && <li className="text-muted-foreground">và {w.items.length - 20} mục khác</li>}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {preview.warnings.length > 0 && <p className="text-xs text-muted-foreground">Cảnh báo không chặn chốt ngày. Danh sách cảnh báo lúc chốt được lưu vào nhật ký.</p>}
+          </div>
+          <RunAuditButton propertyId={pid} ready={preview.ready} warningCount={preview.warningCount} pendingArrivals={preview.pendingDepartures.length ? 0 : preview.pendingArrivals.length} />
         </section>
       )}
 
