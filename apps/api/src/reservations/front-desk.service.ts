@@ -9,6 +9,7 @@ import { InventoryService } from './inventory.service';
 import { FolioService } from '../folio/folio.service';
 import type { AuthUser } from '../auth/auth.types';
 import { chargeFee } from './cancel-fee';
+import { guestIdsByName, likeSafe } from '../common/name-search';
 
 const EDITABLE: ReservationStatus[] = [ReservationStatus.TENTATIVE, ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN];
 const LABEL: Record<ReservationStatus, string> = {
@@ -77,11 +78,13 @@ export class FrontDeskService {
     if (q.agentId) where.agentId = q.agentId;
     const text = q.q?.trim();
     if (text) {
+      const folded = await guestIdsByName(this.prisma, text);
       and.push({
         OR: [
-          { code: { contains: text, mode: 'insensitive' } },
-          { agentRef: { contains: text, mode: 'insensitive' } },
-          { guest: { fullName: { contains: text, mode: 'insensitive' } } },
+          { code: { contains: likeSafe(text), mode: 'insensitive' } },
+          { agentRef: { contains: likeSafe(text), mode: 'insensitive' } },
+          { guest: { fullName: { contains: likeSafe(text), mode: 'insensitive' } } },
+          ...(folded.length ? [{ guestId: { in: folded } }] : []),
           { rooms: { some: { room: { number: text } } } },
         ],
       });

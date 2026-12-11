@@ -18,6 +18,18 @@ describe('Hồ sơ khách và gộp trùng', () => {
     return (await ctx.http().post('/api/reservations').send({ propertyId: P, guest, checkIn: w.checkIn, checkOut: w.checkOut, rooms: [{ roomId: room.id }], ...extra }).expect(201)).body as { id: string; code: string; guestId: string };
   };
 
+  it('tìm tên không dấu: "dang thi huong" ra "Đặng Thị Hương" ở danh sách khách và đặt phòng', async () => {
+    const tag = Date.now().toString().slice(-6);
+    const r = await book({ fullName: `Đặng Thị Hương ${tag}` });
+    const g = (await ctx.http().get(`/api/guests?q=${encodeURIComponent(`dang thi huong ${tag}`)}`).expect(200)).body;
+    expect(g.rows.map((x: { id: string }) => x.id)).toContain(r.guestId);
+    const l = (await ctx.http().get(`/api/properties/${P}/reservations?q=${encodeURIComponent(`DANG THI HUONG ${tag}`)}`).expect(200)).body;
+    expect(l.rows.map((x: { id: string }) => x.id)).toEqual([r.id]);
+    // ký tự đặc biệt của LIKE không làm khớp tất cả
+    const none = (await ctx.http().get(`/api/guests?q=${encodeURIComponent('%_%')}`).expect(200)).body;
+    expect(none.rows.length).toBe(0);
+  });
+
   it('phát hiện trùng theo số điện thoại, gộp chuyển đặt phòng và giữ thông tin', async () => {
     const phone = `09${Date.now().toString().slice(-8)}`;
     const a = await book({ fullName: 'Phạm Minh Châu', phone, email: `chau${phone}@example.com` });

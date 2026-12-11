@@ -139,6 +139,7 @@ export default async function ReservationDetail({ params, searchParams }: { para
 
       <SharersPanel r={r} />
 
+      <div id="folio" className="scroll-mt-20" />
       {r.folios.map((f) => <FolioPanel key={f.id} folioId={f.id} resId={r.id} label={f.label} open={f.status === 'OPEN'} others={r.folios.filter((o) => o.id !== f.id && o.status === 'OPEN').map((o) => ({ id: o.id, label: o.label }))} depositAllowed={r.status === 'CONFIRMED' || r.status === 'TENTATIVE'} />)}
     </div>
   );
