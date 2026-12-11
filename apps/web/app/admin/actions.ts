@@ -30,3 +30,4 @@ export const createRoomType = (propertyId: string, body: { code: string; name: s
 export const updateRoomType = (id: string, body: { name?: string; maxAdults?: number; baseRate?: string; extraBedRate?: string }) => run(() => send(`/room-types/${id}`, 'PATCH', body));
 export const createRoom = (propertyId: string, body: { number: string; roomTypeId: string }) => run(() => send(`/properties/${propertyId}/rooms`, 'POST', body));
 export const updateRoom = (id: string, body: { roomTypeId?: string; isActive?: boolean }) => run(() => send(`/rooms/${id}`, 'PATCH', body));
+export const updatePropertySettings = (propertyId: string, body: { name?: string; address?: string; serviceChargeBp?: number; defaultVatBp?: number }) => run(() => send(`/properties/${propertyId}/settings`, 'PATCH', body));

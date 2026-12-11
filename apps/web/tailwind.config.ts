@@ -7,7 +7,7 @@ import animate from 'tailwindcss-animate';
  */
 export default {
   darkMode: ['class'],
-  content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}'],
+  content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}', './lib/**/*.{ts,tsx}'],
   theme: {
     container: { center: true, padding: '1.5rem', screens: { '2xl': '1440px' } },
     extend: {

@@ -1,5 +1,5 @@
 import { Role } from '@lc/db';
-import { PERMISSIONS } from '@lc/shared';
+import { PERMISSIONS, permImplies } from '@lc/shared';
 
 export interface AuthUser {
   id: string;
@@ -26,7 +26,7 @@ export function hasPerm(u: AuthUser, code: string, propertyId: string | null): b
   const roles = propertyId === null ? new Set(u.roles.map((r) => r.role)) : rolesAt(u, propertyId);
   if (roles.has(Role.ADMIN)) return true;
   const entries = u.perms ?? u.roles.map((r) => ({ propertyId: r.propertyId, codes: PERMISSIONS.filter((p) => p.roles.includes(r.role as never)).map((p) => p.code) }));
-  return entries.some((e) => (propertyId === null || e.propertyId === null || e.propertyId === propertyId) && e.codes.includes(code));
+  return entries.some((e) => (propertyId === null || e.propertyId === null || e.propertyId === propertyId) && e.codes.some((c) => permImplies(c, code)));
 }
 
 export const permLabel = (code: string) => PERMISSIONS.find((p) => p.code === code)?.label ?? code;

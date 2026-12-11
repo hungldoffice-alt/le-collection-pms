@@ -4,7 +4,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { can } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { isUniqueViolation, PrismaService } from '../prisma/prisma.service';
-import type { AuditQuery, CreateRoomDto, CreateRoomTypeDto, UpdateRoomDto, UpdateRoomTypeDto } from './dto';
+import type { AuditQuery, CreateRoomDto, CreateRoomTypeDto, UpdatePropertyDto, UpdateRoomDto, UpdateRoomTypeDto } from './dto';
 
 const PAGE = 50;
 
@@ -45,6 +45,35 @@ export class ConfigService {
       if (isUniqueViolation(e)) throw new ConflictException(`Mã hạng phòng ${d.code} đã có ở cơ sở này`);
       throw e;
     }
+  }
+
+  /** Danh mục cơ sở (Opera Property / Smile Hotel Information) */
+  properties() {
+    return this.prisma.property.findMany({ orderBy: { id: 'asc' }, select: { id: true, name: true, kind: true, address: true, timezone: true, businessDate: true, serviceChargeBp: true, defaultVatBp: true } });
+  }
+
+  async updateProperty(id: string, d: UpdatePropertyDto, u: AuthUser) {
+    const p = await this.prisma.property.findUnique({ where: { id } });
+    if (!p) throw new NotFoundException('Không có cơ sở');
+    const data: Prisma.PropertyUpdateInput = {};
+    if (d.name !== undefined) data.name = d.name.trim();
+    if (d.address !== undefined) data.address = d.address.trim() || null;
+    if (d.serviceChargeBp !== undefined) data.serviceChargeBp = d.serviceChargeBp;
+    if (d.defaultVatBp !== undefined) data.defaultVatBp = d.defaultVatBp;
+    if (!Object.keys(data).length) throw new BadRequestException('Không có gì để sửa');
+    return this.prisma.$transaction(async (tx) => {
+      const n = await tx.property.update({ where: { id }, data });
+      await this.audit.log(tx, {
+        actor: u.username,
+        propertyId: id,
+        action: 'config.property.update',
+        entity: 'property',
+        entityId: id,
+        before: { name: p.name, address: p.address, serviceChargeBp: p.serviceChargeBp, defaultVatBp: p.defaultVatBp },
+        after: { name: n.name, address: n.address, serviceChargeBp: n.serviceChargeBp, defaultVatBp: n.defaultVatBp },
+      });
+      return { id, name: n.name };
+    });
   }
 
   async updateRoomType(id: string, d: UpdateRoomTypeDto, u: AuthUser) {

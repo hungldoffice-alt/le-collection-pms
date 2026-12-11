@@ -139,11 +139,19 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'PAY.SETTINGS', module: 'HR', label: 'Tham số lương, thuế, bảo hiểm', smile: 'Payroll', roles: [AC, MG] },
   // Hệ thống
   { code: 'SYS.USER', module: 'SYS', label: 'Tài khoản, chức danh, khoá / mở tài khoản', smile: 'MOSecurity, CG_Security', roles: [], sensitive: true },
-  { code: 'SYS.CONFIG', module: 'SYS', label: 'Cấu hình: công ty, ký hiệu hoá đơn, tỷ giá, nguồn khách, mẫu tin nhắn', smile: 'MOHotelConfig', roles: [MG, AC, SA] },
+  { code: 'SYS.CONFIG', module: 'SYS', label: 'Cấu hình toàn bộ (gồm mọi nhóm cấu hình bên dưới)', smile: 'MOHotelConfig', roles: [MG] },
+  { code: 'SYS.CONFIG.COMPANY', module: 'SYS', label: 'Cấu hình công ty, cơ sở, thuế, phí phục vụ, ký hiệu hoá đơn điện tử', smile: 'MOHotelConfig', roles: [MG, AC] },
+  { code: 'SYS.CONFIG.ROOM', module: 'SYS', label: 'Cấu hình hạng phòng, phòng', smile: 'MOHotelConfig', roles: [MG] },
+  { code: 'SYS.CONFIG.SALES', module: 'SYS', label: 'Cấu hình nguồn khách, phân khúc thị trường', smile: 'MOHotelConfig', roles: [MG, SA] },
+  { code: 'SYS.CONFIG.FX', module: 'SYS', label: 'Nhập tỷ giá ngoại tệ', smile: 'MOHotelConfig', roles: [MG, AC] },
+  { code: 'SYS.CONFIG.MSG', module: 'SYS', label: 'Mẫu tin nhắn, email gửi khách', smile: 'MOHotelConfig', roles: [MG, SA] },
   { code: 'SYS.PRIVACY', module: 'SYS', label: 'Ẩn danh dữ liệu khách (luật bảo vệ dữ liệu cá nhân)', smile: '-', roles: [MG], sensitive: true },
 ];
 
 export type PermCode = string;
+
+/** SYS.CONFIG là quyền gộp: ai có SYS.CONFIG thì có mọi nhóm SYS.CONFIG.* (chức danh cũ không mất quyền) */
+export const permImplies = (held: string, wanted: string) => held === wanted || (held === 'SYS.CONFIG' && wanted.startsWith('SYS.CONFIG.'));
 export const PERM_CODES = new Set(PERMISSIONS.map((p) => p.code));
 
 /** Quyền mặc định của một vai trò */
@@ -186,7 +194,7 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'DGM-HR', name: 'Phó giám đốc nhân sự', department: 'Ban giám đốc', roles: ['MANAGER', 'HR'], perms: ['*:HR', '-PAY.SETTINGS'] },
   { code: 'BOD-VIEW', name: 'Hội đồng quản trị (chỉ xem)', department: 'Ban giám đốc', roles: ['VIEWER'], perms: [] },
   // Kinh doanh
-  { code: 'DOS', name: 'Giám đốc kinh doanh', department: 'Kinh doanh', roles: ['SALES'], perms: ['*:SM', '-SM.COMMISSION', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.RATE', 'FO.RES.CANCEL', 'FO.GUEST.EDIT', 'AR.ACCOUNT', 'SYS.CONFIG'] },
+  { code: 'DOS', name: 'Giám đốc kinh doanh', department: 'Kinh doanh', roles: ['SALES'], perms: ['*:SM', '-SM.COMMISSION', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.RATE', 'FO.RES.CANCEL', 'FO.GUEST.EDIT', 'AR.ACCOUNT', 'SYS.CONFIG.SALES', 'SYS.CONFIG.MSG'] },
   { code: 'SALES-EXEC', name: 'Nhân viên kinh doanh', department: 'Kinh doanh', roles: ['SALES'], perms: ['SM.AGENT', 'SM.CONTRACT', 'SM.EVENT', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.GUEST.EDIT'] },
   { code: 'SALES-ONLINE', name: 'Kinh doanh online (OTA, giá)', department: 'Kinh doanh', roles: ['SALES'], perms: ['SM.RATE', 'SM.CONTRACT', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.CANCEL'] },
   { code: 'RSVN', name: 'Nhân viên đặt phòng', department: 'Kinh doanh', roles: ['SALES', 'FRONT_OFFICE'], perms: ['FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.CANCEL', 'FO.RES.REINSTATE', 'FO.GUEST.EDIT', 'CH.PAYMENT'] },
@@ -211,7 +219,7 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'SPA-RECEP', name: 'Lễ tân spa', department: 'Spa', roles: ['SPA'], perms: ['SPA.BOOK', 'POS.SHIFT', 'CH.POST', 'CH.PAYMENT', 'CH.CLOSE', 'CH.EINVOICE'] },
   { code: 'THERAPIST', name: 'Kỹ thuật viên spa', department: 'Spa', roles: ['SPA'], perms: ['SPA.BOOK'] },
   // Kế toán
-  { code: 'FC', name: 'Kế toán trưởng', department: 'Kế toán', roles: ['ACCOUNTANT', 'MANAGER'], perms: ['*:BO', '*:CH', 'FO.NA', 'SM.COMMISSION', 'PAY.APPROVE', 'PAY.SETTINGS', 'PAY.COMPUTE', 'HR.SC', 'HR.SC.APPROVE', 'SYS.CONFIG'] },
+  { code: 'FC', name: 'Kế toán trưởng', department: 'Kế toán', roles: ['ACCOUNTANT', 'MANAGER'], perms: ['*:BO', '*:CH', 'FO.NA', 'SM.COMMISSION', 'PAY.APPROVE', 'PAY.SETTINGS', 'PAY.COMPUTE', 'HR.SC', 'HR.SC.APPROVE', 'SYS.CONFIG.COMPANY', 'SYS.CONFIG.FX'] },
   { code: 'GA', name: 'Kế toán tổng hợp', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['GL.JV', 'GL.REVERSE', 'GL.COA', 'GL.PERIOD', 'TAX.VAT', 'AP.INVOICE', 'AP.PAYMENT', 'AR.PAYMENT', 'FA.DEPRECIATION'] },
   { code: 'AR', name: 'Kế toán công nợ phải thu', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['AR.ACCOUNT', 'AR.PAYMENT', 'AR.TRANSFER', 'CH.PAYMENT', 'CH.EINVOICE', 'SM.COMMISSION'] },
   { code: 'AP', name: 'Kế toán công nợ phải trả', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['AP.VENDOR', 'AP.INVOICE', 'AP.PAYMENT'] },
@@ -226,7 +234,7 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'HRM', name: 'Trưởng bộ phận nhân sự', department: 'Nhân sự', roles: ['HR'], perms: ['*:HR', '-PAY.APPROVE', '-PAY.SETTINGS', '-HR.SC.APPROVE', '-HR.TIMESHEET.UNLOCK'] },
   { code: 'HR-OFFICER', name: 'Chuyên viên nhân sự', department: 'Nhân sự', roles: ['HR'], perms: ['HR.EMPLOYEE', 'HR.ROSTER', 'HR.ATTENDANCE'] },
   // CNTT
-  { code: 'ITM', name: 'Trưởng bộ phận CNTT', department: 'CNTT', roles: ['VIEWER'], perms: ['SYS.USER', 'SYS.CONFIG'] },
+  { code: 'ITM', name: 'Trưởng bộ phận CNTT', department: 'CNTT', roles: ['VIEWER'], perms: ['SYS.USER', 'SYS.CONFIG.MSG', 'SYS.CONFIG.ROOM'] },
 ];
 
 const LEAN = 'Bộ gọn (kiêm nhiệm)';
@@ -240,7 +248,7 @@ const LEAN = 'Bộ gọn (kiêm nhiệm)';
 export const LEAN_POSITION_TEMPLATES: PositionTemplate[] = [
   // Văn phòng chung (gán toàn chuỗi)
   { code: 'GD-CHUOI', name: 'Giám đốc chuỗi', department: LEAN, roles: ['MANAGER'], perms: ['@MANAGER', 'GL.PERIOD.REOPEN'] },
-  { code: 'KTT', name: 'Kế toán trưởng (kiêm thuế, duyệt chi)', department: LEAN, roles: ['ACCOUNTANT', 'MANAGER'], perms: ['*:BO', '-GL.PERIOD.REOPEN', 'CH.VOID', 'CH.REBATE', 'CH.TRANSFER', 'CH.EINVOICE', 'CH.EINVOICE.ADJUST', 'FO.NA', 'SM.COMMISSION', 'PAY.COMPUTE', 'PAY.SETTINGS', 'HR.SC', 'SYS.CONFIG'] },
+  { code: 'KTT', name: 'Kế toán trưởng (kiêm thuế, duyệt chi)', department: LEAN, roles: ['ACCOUNTANT', 'MANAGER'], perms: ['*:BO', '-GL.PERIOD.REOPEN', 'CH.VOID', 'CH.REBATE', 'CH.TRANSFER', 'CH.EINVOICE', 'CH.EINVOICE.ADJUST', 'FO.NA', 'SM.COMMISSION', 'PAY.COMPUTE', 'PAY.SETTINGS', 'HR.SC', 'SYS.CONFIG.COMPANY', 'SYS.CONFIG.FX'] },
   { code: 'KTV-TH', name: 'Kế toán viên tổng hợp (công nợ, kho, mua hàng, tài sản, lương)', department: LEAN, roles: ['ACCOUNTANT', 'STOREKEEPER'], perms: ['*:BO', '-GL.PERIOD', '-GL.PERIOD.REOPEN', '-PC.APPROVE', '-TAX.VAT', 'SM.COMMISSION', 'PAY.COMPUTE', 'HR.TIMESHEET', 'HR.SC'] },
   { code: 'NS-HC', name: 'Nhân sự kiêm hành chính', department: LEAN, roles: ['HR'], perms: ['*:HR', '-PAY.APPROVE', '-PAY.SETTINGS', '-HR.SC.APPROVE', '-HR.TIMESHEET.UNLOCK', 'PC.REQUEST'] },
   { code: 'KD-DP', name: 'Kinh doanh kiêm đặt phòng, online', department: LEAN, roles: ['SALES', 'FRONT_OFFICE'], perms: ['*:SM', '-SM.COMMISSION', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.RATE', 'FO.RES.CANCEL', 'FO.RES.REINSTATE', 'FO.GUEST.EDIT', 'AR.ACCOUNT', 'CH.PAYMENT'] },
