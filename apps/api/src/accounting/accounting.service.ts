@@ -89,6 +89,7 @@ export class AccountingService {
     if (!o) throw new NotFoundException('Không có chứng từ');
     this.assertScope(u, o.propertyId);
     if (o.voucherType === 'KC') throw new ConflictException('Bút toán kết chuyển chỉ đảo bằng mở lại kỳ');
+    if (o.source === 'ASSET' || o.source === 'DEPRECIATION') throw new ConflictException('Chứng từ tài sản / khấu hao: huỷ tại màn hình Tài sản');
     const rid = await this.prisma.$transaction(async (tx) => {
       const r = await this.ledger.reverseTx(tx, id, postingDate, reason, u.username);
       await this.audit.log(tx, { actor: u.username, propertyId: o.propertyId ?? undefined, action: 'gl.entry.reverse', entity: 'gl_entry', entityId: id, after: { reversal: r.voucherNo, reason } });

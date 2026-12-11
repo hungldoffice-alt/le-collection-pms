@@ -428,3 +428,14 @@ export interface CityLedgerQueue { businessDate: string; items: { folioId: strin
 export interface ReportDef { key: string; group: string; title: string; description: string; params: ('property' | 'date' | 'range' | 'asOf')[]; needsProperty: boolean }
 export interface ReportColumn { key: string; label: string; type?: 'text' | 'money' | 'int' | 'date' | 'percent' }
 export interface ReportResult { key: string; title: string; subtitle?: string; columns: ReportColumn[]; rows: Record<string, string | number | null>[]; totals?: Record<string, string | number | null> | null; params: { pid: string | null; date: string; from: string; to: string } }
+export type AssetKind = 'FIXED_TANGIBLE' | 'FIXED_INTANGIBLE' | 'TOOL' | 'PREPAID';
+export type AssetStatus = 'ACTIVE' | 'FULLY_DEPRECIATED' | 'DISPOSED';
+export interface AssetRow { id: string; code: string; name: string; kind: AssetKind; propertyId: string; usaliDept: string | null; location: string | null; assetAccount: string; accumAccount: string | null; expenseAccount: string; cost: string; openingAccum: string; months: number; startMonth: string; acquiredOn: string; source: string; status: AssetStatus; disposedOn: string | null; note: string | null; accumulated: string; bookValue: string; monthsPosted: number; lastPeriod: string | null }
+export interface DepreciationPreview { period: string; postingDate: string; total: string; lines: { assetId: string; code: string; name: string; propertyId: string; amount: string; skip?: string }[] }
+export interface DepreciationRun { id: string; voucherNo: string; propertyId: string | null; postingDate: string; period: string | null; total: string; reversedBy: string | null; createdBy: string | null }
+export interface JournalTemplateLine { account: string; side: 'D' | 'C'; amount: string; usaliDept?: string; propertyId?: string; description?: string }
+export interface JournalTemplateRow { id: string; code: string; name: string; voucherType: string; propertyId: string | null; description: string; lines: JournalTemplateLine[]; isActive: boolean }
+export type AllocationBasis = 'FIXED' | 'ROOMS' | 'REVENUE';
+export interface AllocationRuleRow { id: string; code: string; name: string; account: string; basis: AllocationBasis; shares: { propertyId: string; percent: number }[] | null; targets: string[]; isActive: boolean }
+export interface AllocationPreview { rule: string; period: string; postingDate: string; amount: string; totalWeight: string; shares: { propertyId: string; weight: string; amount: string }[] }
+export interface JournalHistoryRow { id: string; voucherNo: string; source: 'TEMPLATE' | 'ALLOC'; refId: string | null; propertyId: string | null; postingDate: string; description: string; total: string; reversedBy: string | null }

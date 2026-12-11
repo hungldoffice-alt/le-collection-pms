@@ -47,6 +47,8 @@ model Property {
   lostItems        LostItem[]
   warehouses       Warehouse[]
 
+  assets Asset[]
+
   @@map("properties")
 }
 
@@ -2182,4 +2184,105 @@ model ArAllocation {
   @@index([invoiceId])
   @@index([receiptId])
   @@map("ar_allocations")
+}
+
+// ---------------------------------------------------------------- Tài sản, CCDC, chi phí trả trước; bút toán mẫu; phân bổ chi phí chung (PR 38)
+
+enum AssetKind {
+  FIXED_TANGIBLE // TSCĐ hữu hình (211, hao mòn 2141)
+  FIXED_INTANGIBLE // TSCĐ vô hình (213, hao mòn 2143)
+  TOOL // công cụ dụng cụ phân bổ nhiều kỳ (242)
+  PREPAID // chi phí trả trước: thuê nhà, bảo hiểm… (242)
+}
+
+enum AssetStatus {
+  ACTIVE
+  FULLY_DEPRECIATED
+  DISPOSED
+}
+
+/// Tài sản dài hạn: khấu hao / phân bổ đường thẳng theo tháng, ghi sổ tự động mỗi kỳ.
+model Asset {
+  id             String              @id @default(uuid()) @db.Uuid
+  code           String              @unique
+  name           String
+  kind           AssetKind
+  propertyId     String              @map("property_id")
+  usaliDept      String?             @map("usali_dept")
+  location       String?
+  assetAccount   String              @map("asset_account") // 211 / 213 / 242
+  accumAccount   String?             @map("accum_account") // 2141 / 2143; CCDC, trả trước: ghi Có thẳng 242
+  expenseAccount String              @map("expense_account")
+  cost           BigInt
+  openingAccum   BigInt              @default(0) @map("opening_accum") // hao mòn luỹ kế khi đưa vào sổ (tài sản cũ)
+  months         Int // thời gian khấu hao / phân bổ (tháng)
+  startMonth     String              @map("start_month") // YYYY-MM: tháng bắt đầu khấu hao
+  acquiredOn     DateTime            @map("acquired_on") @db.Date
+  source         String // OPENING | CASH | BANK | PAYABLE | STOCK
+  supplierId     String?             @map("supplier_id") @db.Uuid
+  status         AssetStatus         @default(ACTIVE)
+  acquireEntryId String?             @map("acquire_entry_id") @db.Uuid
+  disposedOn     DateTime?           @map("disposed_on") @db.Date
+  disposeEntryId String?             @map("dispose_entry_id") @db.Uuid
+  note           String?
+  createdBy      String?             @map("created_by")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  property       Property            @relation(fields: [propertyId], references: [id])
+  depreciations  AssetDepreciation[]
+
+  @@index([propertyId, status])
+  @@map("assets")
+}
+
+/// Khấu hao / phân bổ đã ghi của một tài sản trong một tháng (mỗi tháng một lần).
+model AssetDepreciation {
+  id        String   @id @default(uuid()) @db.Uuid
+  assetId   String   @map("asset_id") @db.Uuid
+  period    String // YYYY-MM
+  amount    BigInt
+  glEntryId String   @map("gl_entry_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  asset     Asset    @relation(fields: [assetId], references: [id])
+
+  @@unique([assetId, period])
+  @@index([glEntryId])
+  @@map("asset_depreciations")
+}
+
+/// Bút toán mẫu (định kỳ): ghi nhanh mỗi tháng, chống ghi trùng trong cùng tháng.
+model JournalTemplate {
+  id          String      @id @default(uuid()) @db.Uuid
+  code        String      @unique
+  name        String
+  voucherType VoucherType @default(TH) @map("voucher_type")
+  propertyId  String?     @map("property_id")
+  description String
+  lines       Json // [{ account, side: 'D'|'C', amount, usaliDept?, propertyId?, description? }]
+  isActive    Boolean     @default(true) @map("is_active")
+  createdBy   String?     @map("created_by")
+  createdAt   DateTime    @default(now()) @map("created_at")
+
+  @@map("journal_templates")
+}
+
+enum AllocationBasis {
+  FIXED // tỷ lệ cố định
+  ROOMS // theo số phòng
+  REVENUE // theo doanh thu thuần trong kỳ
+}
+
+/// Quy tắc phân bổ chi phí chung (văn phòng công ty) cho các cơ sở theo kỳ.
+model AllocationRule {
+  id        String          @id @default(uuid()) @db.Uuid
+  code      String          @unique
+  name      String
+  account   String // tài khoản chi phí ghi ở cấp công ty
+  basis     AllocationBasis
+  shares    Json? // FIXED: [{ propertyId, percent }] tổng 100
+  targets   String[] // các cơ sở nhận phân bổ
+  isActive  Boolean         @default(true) @map("is_active")
+  createdBy String?         @map("created_by")
+  createdAt DateTime        @default(now()) @map("created_at")
+
+  @@map("allocation_rules")
 }
