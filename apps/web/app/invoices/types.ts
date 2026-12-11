@@ -74,6 +74,16 @@ export interface Company {
   phone: string | null;
   email: string | null;
   bankInfo: string | null;
+  nameEn?: string | null;
+  shortName?: string | null;
+  website?: string | null;
+  legalRep?: string | null;
+  legalRepTitle?: string | null;
+  charterCapital?: string | null;
+  regAuthority?: string | null;
+  regFirstDate?: string | null;
+  regChangeNo?: number | null;
+  regChangeDate?: string | null;
 }
 export interface Series {
   propertyId: string;

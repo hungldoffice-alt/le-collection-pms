@@ -66,6 +66,16 @@ describe('Hoá đơn máy tính tiền: lập, thay thế, điều chỉnh, tự
     await ctx.http().put('/api/company').send({ name: 'Công ty TNHH Le Collection (thử nghiệm)', taxCode: '1702000000', address: 'Phú Quốc, An Giang' }).expect(200);
   });
 
+  it('thông tin pháp nhân theo GCN ĐKDN: lưu được, lần lưu sau không gửi thì giữ nguyên', async () => {
+    const base = { name: 'Công ty TNHH Le Collection (thử nghiệm)', taxCode: '1702000000', address: 'Phú Quốc, An Giang' };
+    await ctx.http().put('/api/company').send({ ...base, nameEn: 'LE COLLECTION LIMITED LIABILITY COMPANY', shortName: 'LE COLLECTION CO., LTD', legalRep: 'Người đại diện', legalRepTitle: 'Giám đốc', charterCapital: '3000000000', regFirstDate: '2025-09-10', regChangeNo: 1, regChangeDate: '2025-12-29' }).expect(200);
+    await ctx.http().put('/api/company').send({ ...base, charterCapital: '3tỷ' }).expect(400);
+    await ctx.http().put('/api/company').send(base).expect(200);
+    const c = (await ctx.http().get('/api/company').expect(200)).body;
+    expect(c).toMatchObject({ shortName: 'LE COLLECTION CO., LTD', legalRepTitle: 'Giám đốc', charterCapital: '3000000000', regChangeNo: 1 });
+    expect(c.regFirstDate).toMatch(/^2025-09-10/);
+  });
+
   it('xuất cho người tiêu dùng: có số liên tục, mã thử nghiệm, không sửa, không xoá được', async () => {
     const f1 = await walkIn('1134000');
     const a = await ctx.http().post(`/api/folios/${f1}/einvoice`).send({ buyerType: 'CONSUMER', buyerName: 'bỏ qua' }).expect(201);

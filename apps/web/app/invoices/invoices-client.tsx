@@ -283,27 +283,55 @@ export function InvoiceRowView({ r, canAct, isFinance }: { r: InvoiceRow; canAct
 }
 
 export function CompanyForm({ company, editable }: { company: Company | null; editable: boolean }) {
-  const [c, setC] = useState({ name: company?.name ?? '', taxCode: company?.taxCode ?? '', address: company?.address ?? '', phone: company?.phone ?? '', email: company?.email ?? '', bankInfo: company?.bankInfo ?? '' });
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const day = (v?: string | null) => (v ? v.slice(0, 10) : '');
+  const [c, setC] = useState({
+    name: company?.name ?? '', taxCode: company?.taxCode ?? '', address: company?.address ?? '', phone: company?.phone ?? '', email: company?.email ?? '', bankInfo: company?.bankInfo ?? '',
+    nameEn: company?.nameEn ?? '', shortName: company?.shortName ?? '', website: company?.website ?? '', legalRep: company?.legalRep ?? '', legalRepTitle: company?.legalRepTitle ?? '',
+    charterCapital: company?.charterCapital ?? '', regAuthority: company?.regAuthority ?? '', regFirstDate: day(company?.regFirstDate), regChangeNo: company?.regChangeNo != null ? String(company.regChangeNo) : '', regChangeDate: day(company?.regChangeDate),
+  });
   const [pending, start] = useTransition();
   const f = (k: keyof typeof c) => (e: React.ChangeEvent<HTMLInputElement>) => setC({ ...c, [k]: e.target.value });
+  const cap = c.charterCapital.replace(/\D/g, '');
   return (
-    <section className="space-y-3 rounded-xl border bg-card p-4">
-      <h2 className="font-display text-lg font-semibold">Người bán</h2>
-      <p className="text-sm text-muted-foreground">Một pháp nhân cho cả chuỗi; in trên mọi hoá đơn. {!editable && 'Chỉ quản trị hệ thống được sửa.'}</p>
+    <section className="space-y-4 rounded-xl border bg-card p-4" data-form>
+      <div className="space-y-1">
+        <h2 className="font-display text-lg font-semibold">Pháp nhân</h2>
+        <p className="text-sm text-muted-foreground">Một công ty cho cả chuỗi, theo Giấy chứng nhận đăng ký doanh nghiệp. Tên, mã số thuế, địa chỉ in trên mọi hoá đơn và chứng từ. {!editable && 'Chỉ quản trị hệ thống được sửa.'}</p>
+      </div>
       <fieldset disabled={!editable} className="grid gap-3 sm:grid-cols-2">
-        <Field label="Tên công ty" htmlFor="c-name" className="sm:col-span-2"><Input id="c-name" value={c.name} onChange={f('name')} /></Field>
-        <Field label="Mã số thuế" htmlFor="c-tax"><Input id="c-tax" inputMode="numeric" value={c.taxCode} onChange={f('taxCode')} /></Field>
-        <Field label="Điện thoại" htmlFor="c-phone"><Input id="c-phone" type="tel" value={c.phone} onChange={f('phone')} /></Field>
-        <Field label="Địa chỉ" htmlFor="c-addr" className="sm:col-span-2"><Input id="c-addr" value={c.address} onChange={f('address')} /></Field>
-        <Field label="Email" htmlFor="c-email"><Input id="c-email" type="email" value={c.email} onChange={f('email')} /></Field>
-        <Field label="Tài khoản ngân hàng" htmlFor="c-bank"><Input id="c-bank" value={c.bankInfo} onChange={f('bankInfo')} placeholder="0123456789 - MB Bank" /></Field>
+        <legend className="mb-2 text-sm font-medium">Tên và trụ sở</legend>
+        <Field label="Tên công ty (tiếng Việt)" htmlFor="c-name" className="sm:col-span-2"><Input id="c-name" name="name" value={c.name} onChange={f('name')} /></Field>
+        <Field label="Tên tiếng nước ngoài" htmlFor="c-name-en" className="sm:col-span-2"><Input id="c-name-en" name="nameEn" value={c.nameEn} onChange={f('nameEn')} /></Field>
+        <Field label="Tên viết tắt" htmlFor="c-short"><Input id="c-short" name="shortName" value={c.shortName} onChange={f('shortName')} /></Field>
+        <Field label="Mã số thuế (mã số doanh nghiệp)" htmlFor="c-tax"><Input id="c-tax" name="taxCode" inputMode="numeric" value={c.taxCode} onChange={f('taxCode')} /></Field>
+        <Field label="Địa chỉ trụ sở chính" htmlFor="c-addr" className="sm:col-span-2"><Input id="c-addr" name="address" value={c.address} onChange={f('address')} /></Field>
+        <Field label="Điện thoại" htmlFor="c-phone"><Input id="c-phone" name="phone" type="tel" value={c.phone} onChange={f('phone')} /></Field>
+        <Field label="Email" htmlFor="c-email"><Input id="c-email" name="email" type="email" value={c.email} onChange={f('email')} /></Field>
+        <Field label="Website" htmlFor="c-web"><Input id="c-web" name="website" value={c.website} onChange={f('website')} placeholder="lecollection.vn" /></Field>
+        <Field label="Tài khoản ngân hàng" htmlFor="c-bank"><Input id="c-bank" name="bankInfo" value={c.bankInfo} onChange={f('bankInfo')} placeholder="0123456789 - MB Bank" /></Field>
       </fieldset>
-      {editable && (
-        <div className="flex items-center gap-3">
-          <Button disabled={pending} onClick={() => start(async () => { const r = await saveCompany({ name: c.name, taxCode: c.taxCode, address: c.address, ...(c.phone ? { phone: c.phone } : {}), ...(c.email ? { email: c.email } : {}), ...(c.bankInfo ? { bankInfo: c.bankInfo } : {}) }); setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: 'Đã lưu' }); })}>Lưu</Button>
-          {msg && <span role="status" className={cn('text-sm', msg.ok ? 'text-success' : 'text-destructive')}>{msg.text}</span>}
+      <fieldset disabled={!editable} className="grid gap-3 sm:grid-cols-2">
+        <legend className="mb-2 text-sm font-medium">Đăng ký doanh nghiệp</legend>
+        <Field label="Người đại diện theo pháp luật" htmlFor="c-rep"><Input id="c-rep" name="legalRep" value={c.legalRep} onChange={f('legalRep')} /></Field>
+        <Field label="Chức danh" htmlFor="c-rep-title"><Input id="c-rep-title" name="legalRepTitle" value={c.legalRepTitle} onChange={f('legalRepTitle')} placeholder="Giám đốc" /></Field>
+        <Field label={`Vốn điều lệ (đồng)${cap ? `: ${Number(cap).toLocaleString('vi-VN')}` : ''}`} htmlFor="c-cap"><Input id="c-cap" name="charterCapital" inputMode="numeric" value={c.charterCapital} onChange={(e) => setC({ ...c, charterCapital: e.target.value.replace(/\D/g, '') })} /></Field>
+        <Field label="Nơi cấp" htmlFor="c-auth"><Input id="c-auth" name="regAuthority" value={c.regAuthority} onChange={f('regAuthority')} /></Field>
+        <Field label="Đăng ký lần đầu" htmlFor="c-reg1"><Input id="c-reg1" name="regFirstDate" type="date" value={c.regFirstDate} onChange={f('regFirstDate')} /></Field>
+        <div className="grid grid-cols-[5rem_minmax(0,1fr)] gap-3">
+          <Field label="Thay đổi lần" htmlFor="c-regn"><Input id="c-regn" name="regChangeNo" type="number" min={0} value={c.regChangeNo} onChange={f('regChangeNo')} /></Field>
+          <Field label="Ngày thay đổi" htmlFor="c-regd"><Input id="c-regd" name="regChangeDate" type="date" value={c.regChangeDate} onChange={f('regChangeDate')} /></Field>
         </div>
+      </fieldset>
+      <p className="text-xs text-muted-foreground">Danh sách thành viên góp vốn (số định danh, địa chỉ cá nhân) không lưu trong PMS.</p>
+      {editable && (
+        <Button disabled={pending} onClick={() => start(async () => {
+          await saveCompany({
+            name: c.name, taxCode: c.taxCode, address: c.address,
+            ...(c.phone ? { phone: c.phone } : {}), ...(c.email ? { email: c.email } : {}), ...(c.bankInfo ? { bankInfo: c.bankInfo } : {}),
+            nameEn: c.nameEn, shortName: c.shortName, website: c.website, legalRep: c.legalRep, legalRepTitle: c.legalRepTitle,
+            charterCapital: cap, regAuthority: c.regAuthority, regFirstDate: c.regFirstDate, regChangeNo: c.regChangeNo ? Number(c.regChangeNo) : null, regChangeDate: c.regChangeDate,
+          });
+        })}>Lưu thông tin pháp nhân</Button>
       )}
     </section>
   );
