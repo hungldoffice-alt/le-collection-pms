@@ -139,7 +139,11 @@ describe('Tài sản và bút toán định kỳ', () => {
     ]);
     await a.post(`/api/allocation-rules/${fixed.id}/run`).send({ period: '2031-07' }).expect(409);
     // đảo bằng màn kế toán rồi phân bổ lại: số gốc không bị đếm hai lần
-    await a.post(`/api/accounting/entries/${run.id}/reverse`).send({ postingDate: '2031-07-31', reason: 'phân bổ lại' }).expect(201);
+    // người chạy phân bổ không tự đảo (kiểm soát hai người): kế toán khác đảo
+    await a.post(`/api/accounting/entries/${run.id}/reverse`).send({ postingDate: '2031-07-31', reason: 'phân bổ lại' }).expect(403);
+    await a.post('/api/users').send({ username: 'kt.doichieu', fullName: 'Kế toán đối chiếu', password: 'MatKhau@123', roles: [{ role: 'ACCOUNTANT', propertyId: null }] }).expect(201);
+    const checker = client(ctx.app, await login(ctx.app, 'kt.doichieu', 'MatKhau@123'));
+    await checker.post(`/api/accounting/entries/${run.id}/reverse`).send({ postingDate: '2031-07-31', reason: 'phân bổ lại' }).expect(201);
     expect((await a.get(`/api/allocation-rules/${fixed.id}/preview?period=2031-07`).expect(200)).body.amount).toBe('10000001');
 
     // theo số phòng: phân bổ lại cùng kỳ bằng quy tắc khác

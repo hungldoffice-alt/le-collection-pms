@@ -3,6 +3,7 @@ import { NormalSide, PeriodStatus, Prisma, Role, VoucherType } from '@lc/db';
 import { fromDbDate, toDbDate } from '@lc/shared';
 import { AuthUser, can } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
+import { assertMakerChecker } from '../common/maker-checker';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAccountDto, ManualEntryDto } from './dto';
 import { LedgerService, type PostLine } from './ledger.service';
@@ -91,9 +92,11 @@ export class AccountingService {
     if (o.voucherType === 'KC') throw new ConflictException('Bút toán kết chuyển chỉ đảo bằng mở lại kỳ');
     if (o.source === 'ASSET' || o.source === 'DEPRECIATION') throw new ConflictException('Chứng từ tài sản / khấu hao: huỷ tại màn hình Tài sản');
     if (o.source === 'PAYROLL' || o.source === 'PAYROLL_PAY') throw new ConflictException('Chứng từ lương: huỷ tại màn hình Bảng lương');
+    // Kiểm soát hai người: người lập chứng từ không tự đảo chứng từ của mình
+    assertMakerChecker([o.createdBy], u.username, 'GL_ENTRY_REVERSE', `chứng từ ${o.voucherNo} do tài khoản này lập, cần một người khác có quyền đảo thực hiện.`);
     const rid = await this.prisma.$transaction(async (tx) => {
       const r = await this.ledger.reverseTx(tx, id, postingDate, reason, u.username);
-      await this.audit.log(tx, { actor: u.username, propertyId: o.propertyId ?? undefined, action: 'gl.entry.reverse', entity: 'gl_entry', entityId: id, after: { reversal: r.voucherNo, reason } });
+      await this.audit.log(tx, { actor: u.username, propertyId: o.propertyId ?? undefined, action: 'gl.entry.reverse', entity: 'gl_entry', entityId: id, after: { reversal: r.voucherNo, reason, maker: o.createdBy, checker: u.username } });
       return r.id;
     });
     return this.entry(rid);

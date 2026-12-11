@@ -95,6 +95,7 @@ export function ReverseButton({ id, date }: { id: string; date: string }) {
       <input type="date" className={input} value={f.postingDate} onChange={(e) => setF({ ...f, postingDate: e.target.value })} />
       <input className={input} placeholder="Lý do" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
       <button className={ghost} disabled={pending || f.reason.length < 5} onClick={() => act(() => reverseEntry(id, f.postingDate, f.reason), (d: { voucherNo: string }) => `Đã đảo bằng ${d.voucherNo}`)}>Lập chứng từ đảo</button>
+      <p className="text-xs text-muted-foreground">Kiểm soát hai người: người lập chứng từ không tự đảo, cần một kế toán khác thực hiện.</p>
       {note}
     </div>
   );

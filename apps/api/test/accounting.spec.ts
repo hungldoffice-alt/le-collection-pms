@@ -59,9 +59,14 @@ describe('Sổ kế toán TT99', () => {
     // và chặn chứng từ lệch dù ghi thẳng vào CSDL
     await expect(ctx.prisma.glEntry.create({ data: { voucherNo: 'X-1', voucherType: 'TH', postingDate: new Date(`${d(6)}T00:00:00Z`), docDate: new Date(`${d(6)}T00:00:00Z`), description: 'lệch', lines: { create: [{ lineNo: 1, accountCode: '6428', debit: 5n, postingDate: new Date() }, { lineNo: 2, accountCode: '1111', credit: 4n, postingDate: new Date() }] } } })).rejects.toThrow(/gl_lines_amount_chk/);
 
-    const rv = await acc.post(`/api/accounting/entries/${pc.body.id}/reverse`).send({ postingDate: d(11), reason: 'Ghi nhầm số tiền' }).expect(201);
+    // Kiểm soát hai người: người lập không tự đảo chứng từ của mình, kế toán trưởng đảo được
+    const self = await acc.post(`/api/accounting/entries/${pc.body.id}/reverse`).send({ postingDate: d(11), reason: 'Ghi nhầm số tiền' }).expect(403);
+    expect(self.body.message).toMatch(/cần hai người/);
+    const rv = await chief.post(`/api/accounting/entries/${pc.body.id}/reverse`).send({ postingDate: d(11), reason: 'Ghi nhầm số tiền' }).expect(201);
+    const log = await ctx.prisma.auditLog.findFirstOrThrow({ where: { action: 'gl.entry.reverse', entityId: pc.body.id } });
+    expect(log.after).toMatchObject({ maker: 'kt.btq', checker: 'ktt' });
     expect(rv.body.lines.map((l: { accountCode: string; debit: string; credit: string }) => [l.accountCode, l.debit, l.credit])).toEqual([['6423', '0', '2000000'], ['1331', '0', '200000'], ['1111', '2200000', '0']]);
-    await acc.post(`/api/accounting/entries/${pc.body.id}/reverse`).send({ postingDate: d(11), reason: 'Lần hai' }).expect(409);
+    await chief.post(`/api/accounting/entries/${pc.body.id}/reverse`).send({ postingDate: d(11), reason: 'Lần hai' }).expect(409);
     await acc.post('/api/accounting/entries').send(entry({ voucherType: 'PC', postingDate: d(11), propertyId: 'LE_BOUTIQUE', description: 'Mua văn phòng phẩm (ghi lại)', lines: [{ accountCode: '6423', debit: '1000000' }, { accountCode: '1331', debit: '100000' }, { accountCode: '1111', credit: '1100000' }] })).expect(201);
   });
 
