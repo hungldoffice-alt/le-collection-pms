@@ -14,6 +14,9 @@ export class RatePlanDto {
   @IsOptional() @IsBoolean() refundable?: boolean;
   @IsOptional() @IsString() @MaxLength(500) description?: string;
   @IsOptional() @IsInt() @Min(0) @Max(999) sort?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(60) cancelFreeDays?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(30) cancelFeeNights?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(30) noShowFeeNights?: number;
 }
 export class UpdateRatePlanDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(100) name?: string;
@@ -22,6 +25,9 @@ export class UpdateRatePlanDto {
   @IsOptional() @IsString() @MaxLength(500) description?: string;
   @IsOptional() @IsInt() @Min(0) @Max(999) sort?: number;
   @IsOptional() @IsBoolean() isActive?: boolean;
+  @IsOptional() @IsInt() @Min(0) @Max(60) cancelFreeDays?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(30) cancelFeeNights?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(30) noShowFeeNights?: number;
 }
 export class RatePriceDto {
   @IsUUID() roomTypeId!: string;

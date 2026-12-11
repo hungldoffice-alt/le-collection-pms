@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from 
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Perm } from '../auth/decorators';
-import { AddItemsDto, CloseShiftDto, CreateMenuItemDto, CreateOutletDto, DiscountDto, MergeDto, OpenCheckDto, OpenShiftDto, PayDto, SettleDto, SplitDto, TransferDto, UpdateMenuItemDto, VoidDto } from './dto';
+import { AddItemsDto, CloseShiftDto, CreateMenuItemDto, CreateOutletDto, DiscountDto, FireDto, MergeDto, OpenCheckDto, OpenShiftDto, PayDto, SettleDto, SplitDto, TicketDoneDto, TransferDto, UpdateMenuItemDto, VoidDto } from './dto';
 import { FnbService } from './fnb.service';
 import { ShiftsService } from './shifts.service';
 
@@ -139,6 +139,26 @@ export class FnbController {
   @Perm('POS.ORDER')
   send(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
     return this.fnb.send(id, u);
+  }
+
+  @Allow(STAFF, 'fnbCheck')
+  @Post('fnb-checks/:id/fire')
+  @Perm('POS.ORDER')
+  fire(@Param('id', ParseUUIDPipe) id: string, @Body() dto: FireDto, @CurrentUser() u: AuthUser) {
+    return this.fnb.fire(id, dto.course, u);
+  }
+
+  /** Màn hình bếp, bar: phiếu chưa xong theo khu chế biến */
+  @Allow(STAFF, 'param:propertyId')
+  @Get('properties/:propertyId/kitchen')
+  kitchen(@Param('propertyId') pid: string, @Query('station') station?: string, @Query('outletId') outletId?: string) {
+    return this.fnb.kitchen(pid, station || undefined, outletId && /^[0-9a-f-]{36}$/i.test(outletId) ? outletId : undefined);
+  }
+
+  @Allow(STAFF, 'any')
+  @Post('fnb-tickets/:id/done')
+  bump(@Param('id', ParseUUIDPipe) id: string, @Body() dto: TicketDoneDto, @CurrentUser() u: AuthUser) {
+    return this.fnb.bump(id, dto.done !== false, u);
   }
 
   @Allow(STAFF, 'fnbCheckItem')

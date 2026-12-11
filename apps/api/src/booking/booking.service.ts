@@ -3,6 +3,7 @@ import { ReservationStatus } from '@lc/db';
 import { fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
 import { createHash, randomBytes } from 'crypto';
 import { protectedRooms } from '../sales/allotment';
+import { checkRestrictions } from '../revenue/restrictions';
 import { AuditService } from '../common/audit.service';
 import { PaymentsService } from '../payments/payments.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
@@ -47,7 +48,11 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     const inv = await this.inventory.inventory(propertyId, checkIn, checkOut);
     const held = await protectedRooms(this.prisma, propertyId, checkIn, checkOut); // allotment giữ cho đại lý
     const types = await this.prisma.roomType.findMany({ where: { propertyId }, select: { id: true, code: true, name: true, baseRate: true, maxAdults: true } });
+    // Giới hạn bán (ngừng bán, CTA/CTD, số đêm tối thiểu/tối đa) chặn hẳn trên kênh online
+    const blocked = new Set<string>();
+    for (const t of types) if ((await checkRestrictions(this.prisma, t.id, checkIn, checkOut)).length) blocked.add(t.id);
     return types
+      .filter((t) => !blocked.has(t.id))
       .map((t) => {
         const row = inv.find((i) => i.roomTypeId === t.id);
         const available = row ? Math.max(0, Math.min(...nights.map((n) => (row.available[n] ?? 0) - (held.get(`${t.id}|${n}`) ?? 0)))) : 0;

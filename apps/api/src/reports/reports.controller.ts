@@ -1,12 +1,18 @@
-import { Controller, Get, Param, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { Role } from '@lc/db';
+import { IsOptional, Matches } from 'class-validator';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser } from '../auth/decorators';
 import { AuditService } from '../common/audit.service';
 import { attachment, tableToXlsx, XLSX_TYPE } from '../common/xlsx';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
+import { ReportMailerService } from './report-mailer.service';
 import { ReportsService, type ReportQuery } from './reports.service';
+
+class EmailFlashDto {
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Ngày dạng YYYY-MM-DD' }) date?: string;
+}
 
 const ANY: Role[] = [Role.FRONT_OFFICE, Role.ACCOUNTANT, Role.MANAGER, Role.SALES];
 
@@ -17,12 +23,27 @@ export class ReportsController {
     private readonly reports: ReportsService,
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly mailer: ReportMailerService,
   ) {}
 
   @Get()
   @Allow(ANY, 'any')
   catalog(@CurrentUser() u: AuthUser) {
     return this.reports.catalog(u);
+  }
+
+  /** Gửi ngay email báo cáo nhanh của một ngày (mặc định hôm qua theo giờ VN) tới REPORT_EMAIL_TO */
+  @Post('flash/email')
+  @Allow([Role.MANAGER], 'any')
+  emailFlash(@Body() b: EmailFlashDto, @CurrentUser() u: AuthUser) {
+    const date = b?.date ?? new Date(Date.now() + 7 * 3600_000 - 864e5).toISOString().slice(0, 10);
+    return this.mailer.send(date, u.username);
+  }
+
+  @Get('email/status')
+  @Allow([Role.MANAGER], 'any')
+  emailStatus() {
+    return { configured: this.mailer.email.configured(), recipients: this.mailer.recipients().length, hour: +(process.env.REPORT_EMAIL_HOUR ?? 7) };
   }
 
   @Get(':key')
