@@ -1,6 +1,6 @@
-import { EmploymentStatus } from '@lc/db';
+import { ContractType, EmploymentStatus } from '@lc/db';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsEnum, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEmail, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -42,4 +42,118 @@ export class EntryInputDto {
 
 export class UpdateEntriesDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @ValidateNested({ each: true }) @Type(() => EntryInputDto) entries: EntryInputDto[];
+}
+
+// ---------------------------------------------------------------- PR 39: hồ sơ mở rộng, hợp đồng, ca, xếp lịch, chấm công, nghỉ phép
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const MONEY = /^\d{1,13}$/;
+
+export class ProfileDto {
+  @IsOptional() @IsIn(['M', 'F', 'O']) gender?: 'M' | 'F' | 'O';
+  @IsOptional() @Matches(DATE) birthDate?: string;
+  @IsOptional() @Matches(/^\d{9,12}$/, { message: 'Số CCCD gồm 9–12 chữ số' }) idNumber?: string;
+  @IsOptional() @Matches(DATE) idIssuedOn?: string;
+  @IsOptional() @IsString() @MaxLength(250) address?: string;
+  @IsOptional() @IsEmail() email?: string;
+  @IsOptional() @Matches(/^\d{10,13}$/, { message: 'Mã số thuế gồm 10–13 chữ số' }) taxCode?: string;
+  @IsOptional() @Matches(/^\d{10}$/, { message: 'Mã số BHXH gồm 10 chữ số' }) insuranceNo?: string;
+  @IsOptional() @IsString() @MaxLength(100) bankName?: string;
+  @IsOptional() @Matches(/^[0-9A-Z]{4,30}$/) bankAccount?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(20) dependents?: number;
+}
+
+export class AllowanceDto {
+  @Matches(/^[A-Z0-9_]{2,20}$/) code: string;
+  @IsString() @MinLength(2) @MaxLength(60) name: string;
+  @Matches(MONEY) amount: string;
+  /** Phụ cấp chịu thuế TNCN (ăn ca trong mức, điện thoại theo quy chế… có thể không chịu thuế) */
+  @IsBoolean() taxable: boolean;
+}
+
+export class ContractDto {
+  @Matches(/^[A-Z0-9/_.-]{2,30}$/) contractNo: string;
+  @IsEnum(ContractType) type: ContractType;
+  @Matches(DATE) startDate: string;
+  @IsOptional() @Matches(DATE) endDate?: string;
+  @Matches(MONEY) baseSalary: string;
+  @Matches(MONEY) insuranceSalary: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @ValidateNested({ each: true }) @Type(() => AllowanceDto) allowances?: AllowanceDto[];
+  @IsOptional() @IsInt() @Min(1) @Max(31) workDaysPerMonth?: number;
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
+}
+
+export class EndContractDto {
+  @Matches(DATE) endDate: string;
+}
+
+export class ShiftDto {
+  @Matches(/^[A-Z0-9_-]{1,10}$/) code: string;
+  @IsString() @MinLength(2) @MaxLength(60) name: string;
+  @Matches(TIME) startTime: string;
+  @Matches(TIME) endTime: string;
+  @IsOptional() @IsInt() @Min(0) @Max(240) breakMinutes?: number;
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 1 }) @Min(0.5) @Max(2) workDays?: number;
+}
+export class UpdateShiftDto {
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(60) name?: string;
+  @IsOptional() @Matches(TIME) startTime?: string;
+  @IsOptional() @Matches(TIME) endTime?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(240) breakMinutes?: number;
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 1 }) @Min(0.5) @Max(2) workDays?: number;
+  @IsOptional() @IsBoolean() isActive?: boolean;
+}
+
+export class RosterCellDto {
+  @IsUUID() employeeId: string;
+  @Matches(DATE) date: string;
+  /** null = xoá ô lịch */
+  @IsOptional() @IsIn(['SHIFT', 'OFF']) kind?: 'SHIFT' | 'OFF' | null;
+  @IsOptional() @IsUUID() shiftId?: string;
+}
+export class RosterDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(2000) @ValidateNested({ each: true }) @Type(() => RosterCellDto) cells: RosterCellDto[];
+}
+export class CopyWeekDto {
+  @Matches(DATE) fromWeekStart: string;
+  @Matches(DATE) toWeekStart: string;
+}
+
+export class AttendanceDto {
+  @IsUUID() employeeId: string;
+  @Matches(DATE) date: string;
+  @IsIn(['PRESENT', 'ABSENT', 'OFF']) status: 'PRESENT' | 'ABSENT' | 'OFF';
+  @IsOptional() @Matches(TIME) checkIn?: string;
+  @IsOptional() @Matches(TIME) checkOut?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(720) otMinutes?: number;
+  /** Ghi đè số công (mặc định tính theo ca) */
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 1 }) @Min(0) @Max(2) workDays?: number;
+  @IsOptional() @IsString() @MaxLength(200) note?: string;
+}
+
+export class ClockDto {
+  @IsIn(['IN', 'OUT']) action: 'IN' | 'OUT';
+}
+
+export class LeaveRequestDto {
+  @IsUUID() employeeId: string;
+  @Matches(/^[A-Z]{2,5}$/) typeCode: string;
+  @Matches(DATE) fromDate: string;
+  @Matches(DATE) toDate: string;
+  @IsOptional() @IsBoolean() halfDay?: boolean;
+  @IsString() @MinLength(3) @MaxLength(300) reason: string;
+}
+export class MyLeaveDto {
+  @Matches(/^[A-Z]{2,5}$/) typeCode: string;
+  @Matches(DATE) fromDate: string;
+  @Matches(DATE) toDate: string;
+  @IsOptional() @IsBoolean() halfDay?: boolean;
+  @IsString() @MinLength(3) @MaxLength(300) reason: string;
+}
+export class DecideLeaveDto {
+  @IsIn(['APPROVE', 'REJECT']) decision: 'APPROVE' | 'REJECT';
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
+}
+export class MonthDto {
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'month dạng YYYY-MM' }) month: string;
 }

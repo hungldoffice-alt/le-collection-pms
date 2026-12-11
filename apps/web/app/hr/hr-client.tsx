@@ -1,0 +1,335 @@
+'use client';
+import { useRouter } from 'next/navigation';
+import { useMemo, useState, useTransition } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import type { Allowance, AttendanceRow, EmployeeProfile, LeaveType, RosterView, WorkShift } from '@/lib/api';
+import { Alert } from '@/components/ui/alert';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { money } from '@/lib/format';
+import { ui } from '@/lib/ui';
+import { cn } from '@/lib/utils';
+import { addDaysIso, CONTRACT_VI, WEEKDAY } from './labels';
+import { cancelLeave, clock, copyWeek, createContract, createShift, decideLeave, endContract, lockTimesheet, myLeave, requestLeave, saveRoster, setAttendance, updateProfile, updateShift } from './actions';
+
+const digits = (v: string) => v.replace(/\D/g, '');
+
+function useAct() {
+  const router = useRouter();
+  const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
+  const [pending, start] = useTransition();
+  const go = <T,>(fn: () => Promise<{ error?: string; data?: T }>, after?: (d: T) => void) =>
+    start(async () => {
+      setErr('');
+      setMsg('');
+      const r = await fn();
+      if (r.error) return setErr(r.error);
+      after?.(r.data as T);
+      router.refresh();
+    });
+  const note = err ? <Alert variant="destructive" className="text-sm">{err}</Alert> : msg ? <Alert className="text-sm">{msg}</Alert> : null;
+  return { go, pending, note, setErr, setMsg };
+}
+
+// ------------------------------------------------------------ lịch phân ca
+
+type Cell = { kind: 'SHIFT' | 'OFF'; shiftId: string | null } | null;
+/** Lưới xếp ca một tuần: mỗi ô chọn ca hoặc nghỉ tuần; lưu một lần cho cả lưới */
+export function RosterGrid({ pid, view, canEdit }: { pid: string; view: RosterView; canEdit: boolean }) {
+  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDaysIso(view.from, i)), [view.from]);
+  const key = (e: string, d: string) => `${e}|${d}`;
+  const init = useMemo(() => new Map(view.cells.map((c) => [key(c.employeeId, c.date), { kind: c.kind, shiftId: c.shiftId } as Cell])), [view.cells]);
+  const [grid, setGrid] = useState(init);
+  const [dirty, setDirty] = useState(new Set<string>());
+  const { go, pending, note, setMsg } = useAct();
+  const shifts = view.shifts.filter((s) => s.isActive);
+  const val = (c: Cell | undefined) => (!c ? '' : c.kind === 'OFF' ? 'OFF' : (c.shiftId ?? ''));
+  const set = (e: string, d: string, v: string) => {
+    const g = new Map(grid);
+    g.set(key(e, d), v === '' ? null : v === 'OFF' ? { kind: 'OFF', shiftId: null } : { kind: 'SHIFT', shiftId: v });
+    setGrid(g);
+    setDirty(new Set(dirty).add(key(e, d)));
+  };
+  const onLeave = (e: string, d: string) => view.leaves.find((l) => l.employeeId === e && l.fromDate <= d && l.toDate >= d);
+  const count = (d: string, sid: string) => view.employees.filter((e) => val(grid.get(key(e.id, d))) === sid).length;
+  const save = () =>
+    go(
+      () => saveRoster(pid, [...dirty].map((k) => { const [employeeId, date] = k.split('|'); const c = grid.get(k); return { employeeId, date, kind: c?.kind ?? null, ...(c?.shiftId ? { shiftId: c.shiftId } : {}) }; })),
+      (d) => { setDirty(new Set()); setMsg(`Đã lưu ${d.saved} ô, xoá ${d.removed} ô`); },
+    );
+  return (
+    <div className="space-y-3">
+      <div className="overflow-x-auto rounded-lg border">
+        <table className="w-full min-w-[760px] text-sm">
+          <thead className="bg-muted/50">
+            <tr>
+              <th className="sticky left-0 bg-muted/50 px-3 py-2 text-left font-medium">Nhân viên</th>
+              {days.map((d) => <th key={d} className="px-1 py-2 text-center font-medium">{WEEKDAY[new Date(`${d}T00:00:00Z`).getUTCDay()]}<div className="text-xs font-normal text-muted-foreground">{d.slice(8)}/{d.slice(5, 7)}</div></th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {view.employees.map((e) => (
+              <tr key={e.id} className="border-t">
+                <td className="sticky left-0 bg-card px-3 py-1.5"><div className="font-medium">{e.fullName}</div><div className="text-xs text-muted-foreground">{e.department} · {e.position}</div></td>
+                {days.map((d) => {
+                  const lv = onLeave(e.id, d);
+                  const k = key(e.id, d);
+                  return (
+                    <td key={d} className="px-1 py-1.5 text-center">
+                      {canEdit ? (
+                        <select aria-label={`${e.fullName} ${d}`} className={cn('h-9 w-full rounded-md border bg-card px-1 text-sm', dirty.has(k) && 'border-primary', val(grid.get(k)) === 'OFF' && 'text-muted-foreground')} value={val(grid.get(k))} onChange={(ev) => set(e.id, d, ev.target.value)}>
+                          <option value="">–</option>
+                          {shifts.map((s) => <option key={s.id} value={s.id}>{s.code}</option>)}
+                          <option value="OFF">Nghỉ</option>
+                        </select>
+                      ) : <span>{val(grid.get(k)) === 'OFF' ? 'Nghỉ' : (shifts.find((s) => s.id === val(grid.get(k)))?.code ?? '–')}</span>}
+                      {lv && <div className="text-[11px] text-muted-foreground">Phép {lv.typeCode}</div>}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+            <tr className="border-t bg-muted/30 text-xs text-muted-foreground">
+              <td className="sticky left-0 bg-muted/30 px-3 py-1.5">Số người mỗi ca</td>
+              {days.map((d) => <td key={d} className="px-1 py-1.5 text-center">{shifts.map((s) => `${s.code} ${count(d, s.id)}`).join(' · ')}</td>)}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-muted-foreground">{shifts.map((s) => `${s.code}: ${s.name} ${s.startTime}–${s.endTime}`).join(' · ')}</p>
+      {canEdit && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button className={ui.primary} disabled={pending || dirty.size === 0} onClick={save}>Lưu lịch ca{dirty.size ? ` (${dirty.size} ô)` : ''}</button>
+          <button className={ui.ghost} disabled={pending} onClick={() => go(() => copyWeek(pid, addDaysIso(view.from, -7), view.from), (d) => setMsg(`Đã chép ${d.saved} ô từ tuần trước`))}>Chép lịch tuần trước sang tuần này</button>
+        </div>
+      )}
+      {note}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------ chấm công
+
+export function AttendanceDialog({ pid, date, employee, current, locked }: { pid: string; date: string; employee: { id: string; fullName: string }; current: AttendanceRow | null; locked: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ status: current?.status === 'ABSENT' || current?.status === 'OFF' ? current.status : 'PRESENT', checkIn: current?.checkIn ?? '', checkOut: current?.checkOut ?? '', otMinutes: String(current?.otMinutes ?? ''), workDays: '', note: current?.note ?? '' });
+  const { go, pending, note } = useAct();
+  if (locked || current?.status === 'LEAVE') return null;
+  const ok = f.status !== 'PRESENT' || (f.checkIn && f.checkOut);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger className={ui.small}>{current ? 'Sửa' : 'Chấm tay'}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Chấm công {employee.fullName}</DialogTitle><DialogDescription>Ngày {date.split('-').reverse().join('/')}. Số công tính theo ca đã xếp; nhập số công nếu cần ghi đè.</DialogDescription></DialogHeader>
+        <div className="grid gap-3 text-sm sm:grid-cols-2">
+          <label className="space-y-1 sm:col-span-2">Trạng thái<select className={ui.input} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as typeof f.status })}><option value="PRESENT">Đi làm</option><option value="ABSENT">Vắng không phép</option><option value="OFF">Nghỉ tuần / lễ</option></select></label>
+          {f.status === 'PRESENT' && (
+            <>
+              <label className="space-y-1">Giờ vào<input type="time" className={ui.input} value={f.checkIn} onChange={(e) => setF({ ...f, checkIn: e.target.value })} /></label>
+              <label className="space-y-1">Giờ ra<input type="time" className={ui.input} value={f.checkOut} onChange={(e) => setF({ ...f, checkOut: e.target.value })} /></label>
+              <label className="space-y-1">Tăng ca (phút)<input className={ui.input} inputMode="numeric" value={f.otMinutes} onChange={(e) => setF({ ...f, otMinutes: digits(e.target.value) })} /></label>
+              <label className="space-y-1">Số công (ghi đè)<input className={ui.input} inputMode="decimal" placeholder="Tự tính" value={f.workDays} onChange={(e) => setF({ ...f, workDays: e.target.value.replace(/[^\d.]/g, '') })} /></label>
+            </>
+          )}
+          <label className="space-y-1 sm:col-span-2">Ghi chú<input className={ui.input} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
+        </div>
+        {note}
+        <DialogFooter>
+          <button className={ui.primary} disabled={pending || !ok} onClick={() => go(() => setAttendance(pid, { employeeId: employee.id, date, status: f.status, ...(f.status === 'PRESENT' ? { checkIn: f.checkIn, checkOut: f.checkOut, ...(f.otMinutes ? { otMinutes: Number(f.otMinutes) } : {}), ...(f.workDays ? { workDays: Number(f.workDays) } : {}) } : {}), ...(f.note ? { note: f.note } : {}) }), () => setOpen(false))}>Lưu chấm công</button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function LockButton({ pid, month, locked, canUnlock }: { pid: string; month: string; locked: boolean; canUnlock: boolean }) {
+  const { go, pending, note } = useAct();
+  if (locked && !canUnlock) return null;
+  return (
+    <div className="space-y-2">
+      <button className={locked ? ui.ghost : ui.primary} disabled={pending} onClick={() => go(() => lockTimesheet(pid, month, !locked))}>{locked ? 'Mở khoá bảng công' : `Khoá bảng công tháng ${month.slice(5)}/${month.slice(0, 4)}`}</button>
+      {note}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------ nghỉ phép
+
+export function LeaveDialog({ employees, types, self }: { employees?: { id: string; code: string; fullName: string }[]; types: LeaveType[]; self?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const blank = { employeeId: employees?.[0]?.id ?? '', typeCode: 'AL', fromDate: '', toDate: '', halfDay: false, reason: '' };
+  const [f, setF] = useState(blank);
+  const { go, pending, note, setErr } = useAct();
+  const ok = (self || f.employeeId) && f.fromDate && (f.halfDay || f.toDate) && f.reason.trim().length >= 3;
+  const body = { typeCode: f.typeCode, fromDate: f.fromDate, toDate: f.halfDay ? f.fromDate : f.toDate, halfDay: f.halfDay, reason: f.reason.trim() };
+  return (
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); setErr(''); }}>
+      <DialogTrigger className={ui.primary}>{self ? 'Xin nghỉ' : 'Tạo đơn nghỉ'}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>{self ? 'Xin nghỉ' : 'Tạo đơn nghỉ'}</DialogTitle><DialogDescription>Ngày nghỉ tuần đã xếp lịch không bị tính. Đơn cần quản lý hoặc nhân sự duyệt.</DialogDescription></DialogHeader>
+        <div className="grid gap-3 text-sm sm:grid-cols-2">
+          {!self && employees && <label className="space-y-1 sm:col-span-2">Nhân viên<select className={ui.input} value={f.employeeId} onChange={(e) => setF({ ...f, employeeId: e.target.value })}>{employees.map((e) => <option key={e.id} value={e.id}>{e.code} · {e.fullName}</option>)}</select></label>}
+          <label className="space-y-1 sm:col-span-2">Loại nghỉ<select className={ui.input} value={f.typeCode} onChange={(e) => setF({ ...f, typeCode: e.target.value })}>{types.map((t) => <option key={t.code} value={t.code}>{t.name}{t.paid ? '' : ' (không lương)'}</option>)}</select></label>
+          <label className="space-y-1">Từ ngày<input type="date" className={ui.input} value={f.fromDate} onChange={(e) => setF({ ...f, fromDate: e.target.value })} /></label>
+          {!f.halfDay && <label className="space-y-1">Đến ngày<input type="date" className={ui.input} value={f.toDate} onChange={(e) => setF({ ...f, toDate: e.target.value })} /></label>}
+          <label className="flex items-center gap-2 sm:col-span-2"><input type="checkbox" checked={f.halfDay} onChange={(e) => setF({ ...f, halfDay: e.target.checked })} /> Nghỉ nửa ngày</label>
+          <label className="space-y-1 sm:col-span-2">Lý do<input className={ui.input} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></label>
+        </div>
+        {note}
+        <DialogFooter><button className={ui.primary} disabled={!ok || pending} onClick={() => go(() => (self ? myLeave(body) : requestLeave({ ...body, employeeId: f.employeeId })), () => { setOpen(false); setF(blank); })}>Gửi đơn</button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function LeaveActions({ id, status, canDecide, canCancel }: { id: string; status: string; canDecide: boolean; canCancel: boolean }) {
+  const { go, pending, note } = useAct();
+  return (
+    <div className="flex flex-wrap justify-end gap-1">
+      {canDecide && status === 'SUBMITTED' && (
+        <>
+          <button className={ui.small} disabled={pending} onClick={() => go(() => decideLeave(id, 'APPROVE'))}>Duyệt</button>
+          <button className={ui.small} disabled={pending} onClick={() => go(() => decideLeave(id, 'REJECT'))}>Từ chối</button>
+        </>
+      )}
+      {canCancel && (status === 'SUBMITTED' || status === 'APPROVED') && <button className={ui.small} disabled={pending} onClick={() => go(() => cancelLeave(id))}>Huỷ đơn</button>}
+      {note}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------ ca làm việc
+
+export function ShiftDialog({ pid, shift }: { pid: string; shift?: WorkShift }) {
+  const [open, setOpen] = useState(false);
+  const init = { code: shift?.code ?? '', name: shift?.name ?? '', startTime: shift?.startTime ?? '06:00', endTime: shift?.endTime ?? '14:00', breakMinutes: String(shift?.breakMinutes ?? 30), workDays: shift ? String(Number(shift.workDays)) : '1', isActive: shift?.isActive ?? true };
+  const [f, setF] = useState(init);
+  const { go, pending, note } = useAct();
+  const body = { name: f.name, startTime: f.startTime, endTime: f.endTime, breakMinutes: Number(f.breakMinutes || 0), workDays: Number(f.workDays || 1) };
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger className={shift ? ui.small : ui.primary}>{shift ? 'Sửa' : 'Thêm ca'}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>{shift ? `Sửa ca ${shift.code}` : 'Thêm ca làm việc'}</DialogTitle><DialogDescription>Giờ ra nhỏ hơn giờ vào là ca qua đêm.</DialogDescription></DialogHeader>
+        <div className="grid gap-3 text-sm sm:grid-cols-2">
+          <label className="space-y-1">Mã ca<input className={ui.input} disabled={!!shift} value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '') })} placeholder="S" /></label>
+          <label className="space-y-1">Tên ca<input className={ui.input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Ca sáng" /></label>
+          <label className="space-y-1">Giờ vào<input type="time" className={ui.input} value={f.startTime} onChange={(e) => setF({ ...f, startTime: e.target.value })} /></label>
+          <label className="space-y-1">Giờ ra<input type="time" className={ui.input} value={f.endTime} onChange={(e) => setF({ ...f, endTime: e.target.value })} /></label>
+          <label className="space-y-1">Nghỉ giữa ca (phút)<input className={ui.input} inputMode="numeric" value={f.breakMinutes} onChange={(e) => setF({ ...f, breakMinutes: digits(e.target.value) })} /></label>
+          <label className="space-y-1">Số công của ca<input className={ui.input} inputMode="decimal" value={f.workDays} onChange={(e) => setF({ ...f, workDays: e.target.value.replace(/[^\d.]/g, '') })} /></label>
+          {shift && <label className="flex items-center gap-2"><input type="checkbox" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Đang dùng</label>}
+        </div>
+        {note}
+        <DialogFooter><button className={ui.primary} disabled={pending || !f.code || f.name.length < 2} onClick={() => go(() => (shift ? updateShift(shift.id, { ...body, isActive: f.isActive }) : createShift(pid, { ...body, code: f.code })), () => setOpen(false))}>Lưu ca</button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ------------------------------------------------------------ hồ sơ, hợp đồng
+
+export function ProfileForm({ emp, canEdit }: { emp: EmployeeProfile; canEdit: boolean }) {
+  const init = { gender: emp.gender ?? '', birthDate: emp.birthDate?.slice(0, 10) ?? '', idNumber: emp.idNumber ?? '', idIssuedOn: emp.idIssuedOn?.slice(0, 10) ?? '', address: emp.address ?? '', email: emp.email ?? '', taxCode: emp.taxCode ?? '', insuranceNo: emp.insuranceNo ?? '', bankName: emp.bankName ?? '', bankAccount: emp.bankAccount ?? '', dependents: String(emp.dependents ?? 0) };
+  const [f, setF] = useState(init);
+  const { go, pending, note, setMsg } = useAct();
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const save = () => {
+    const body: Record<string, unknown> = { dependents: Number(f.dependents || 0) };
+    for (const k of ['gender', 'birthDate', 'idNumber', 'idIssuedOn', 'address', 'email', 'taxCode', 'insuranceNo', 'bankName', 'bankAccount'] as const) if (f[k]) body[k] = f[k];
+    go(() => updateProfile(emp.id, body), () => setMsg('Đã lưu hồ sơ'));
+  };
+  return (
+    <fieldset disabled={!canEdit} className="grid gap-3 text-sm sm:grid-cols-3">
+      <label className="space-y-1">Giới tính<select className={ui.input} value={f.gender} onChange={set('gender')}><option value="">Chưa nhập</option><option value="M">Nam</option><option value="F">Nữ</option><option value="O">Khác</option></select></label>
+      <label className="space-y-1">Ngày sinh<input type="date" className={ui.input} value={f.birthDate} onChange={set('birthDate')} /></label>
+      <label className="space-y-1">Người phụ thuộc<input className={ui.input} inputMode="numeric" value={f.dependents} onChange={(e) => setF({ ...f, dependents: digits(e.target.value) })} /></label>
+      <label className="space-y-1">Số CCCD<input className={ui.input} inputMode="numeric" value={f.idNumber} onChange={(e) => setF({ ...f, idNumber: digits(e.target.value) })} /></label>
+      <label className="space-y-1">Ngày cấp<input type="date" className={ui.input} value={f.idIssuedOn} onChange={set('idIssuedOn')} /></label>
+      <label className="space-y-1">Mã số thuế cá nhân<input className={ui.input} inputMode="numeric" value={f.taxCode} onChange={(e) => setF({ ...f, taxCode: digits(e.target.value) })} /></label>
+      <label className="space-y-1">Mã số BHXH<input className={ui.input} inputMode="numeric" value={f.insuranceNo} onChange={(e) => setF({ ...f, insuranceNo: digits(e.target.value) })} /></label>
+      <label className="space-y-1">Ngân hàng<input className={ui.input} value={f.bankName} onChange={set('bankName')} placeholder="MB Bank" /></label>
+      <label className="space-y-1">Số tài khoản<input className={ui.input} value={f.bankAccount} onChange={(e) => setF({ ...f, bankAccount: e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '') })} /></label>
+      <label className="space-y-1 sm:col-span-2">Địa chỉ<input className={ui.input} value={f.address} onChange={set('address')} /></label>
+      <label className="space-y-1">Email<input type="email" className={ui.input} value={f.email} onChange={set('email')} /></label>
+      {canEdit && <div className="sm:col-span-3"><button className={ui.primary} disabled={pending} onClick={save}>Lưu hồ sơ</button></div>}
+      <div className="sm:col-span-3">{note}</div>
+    </fieldset>
+  );
+}
+
+export function ContractDialog({ employeeId }: { employeeId: string }) {
+  const [open, setOpen] = useState(false);
+  const blank = { contractNo: '', type: 'FIXED_TERM', startDate: '', endDate: '', baseSalary: '', insuranceSalary: '', workDaysPerMonth: '26', note: '' };
+  const [f, setF] = useState(blank);
+  const [allow, setAllow] = useState<Allowance[]>([]);
+  const { go, pending, note } = useAct();
+  const ok = f.contractNo && f.startDate && f.baseSalary && f.insuranceSalary && (f.type === 'INDEFINITE' || f.endDate) && allow.every((a) => a.code && a.name && a.amount);
+  const submit = () => go(() => createContract(employeeId, { contractNo: f.contractNo, type: f.type, startDate: f.startDate, ...(f.endDate && f.type !== 'INDEFINITE' ? { endDate: f.endDate } : {}), baseSalary: f.baseSalary, insuranceSalary: f.insuranceSalary, workDaysPerMonth: Number(f.workDaysPerMonth || 26), allowances: allow, ...(f.note ? { note: f.note } : {}) }), () => { setOpen(false); setF(blank); setAllow([]); });
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger className={ui.primary}>Thêm hợp đồng</DialogTrigger>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader><DialogTitle>Thêm hợp đồng lao động</DialogTitle><DialogDescription>Hợp đồng đang hiệu lực (nếu có) tự kết thúc vào ngày trước ngày bắt đầu hợp đồng mới.</DialogDescription></DialogHeader>
+        <div className="grid gap-3 text-sm sm:grid-cols-2">
+          <label className="space-y-1">Số hợp đồng<input className={ui.input} value={f.contractNo} onChange={(e) => setF({ ...f, contractNo: e.target.value.toUpperCase().replace(/[^A-Z0-9/_.-]/g, '') })} placeholder="HD-2026/015" /></label>
+          <label className="space-y-1">Loại<select className={ui.input} value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>{Object.entries(CONTRACT_VI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label className="space-y-1">Ngày bắt đầu<input type="date" className={ui.input} value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></label>
+          {f.type !== 'INDEFINITE' && <label className="space-y-1">Ngày kết thúc<input type="date" className={ui.input} value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></label>}
+          <label className="space-y-1">Lương cơ bản (đ/tháng)<input className={ui.input} inputMode="numeric" value={f.baseSalary} onChange={(e) => setF({ ...f, baseSalary: digits(e.target.value) })} /></label>
+          <label className="space-y-1">Lương đóng BHXH (đ)<input className={ui.input} inputMode="numeric" value={f.insuranceSalary} onChange={(e) => setF({ ...f, insuranceSalary: digits(e.target.value) })} /></label>
+          <label className="space-y-1">Ngày công chuẩn/tháng<input className={ui.input} inputMode="numeric" value={f.workDaysPerMonth} onChange={(e) => setF({ ...f, workDaysPerMonth: digits(e.target.value) })} /></label>
+          <label className="space-y-1">Ghi chú<input className={ui.input} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
+        </div>
+        <div className="space-y-2 text-sm">
+          <p className="font-medium">Phụ cấp</p>
+          {allow.map((a, i) => (
+            <div key={i} className="grid grid-cols-[6rem_1fr_8rem_auto_auto] items-center gap-2">
+              <input className={ui.input} placeholder="Mã" aria-label="Mã phụ cấp" value={a.code} onChange={(e) => setAllow(allow.map((x, j) => (j === i ? { ...x, code: e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, '') } : x)))} />
+              <input className={ui.input} placeholder="Tên" aria-label="Tên phụ cấp" value={a.name} onChange={(e) => setAllow(allow.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+              <input className={ui.input} placeholder="Số tiền" aria-label="Số tiền phụ cấp" inputMode="numeric" value={a.amount} onChange={(e) => setAllow(allow.map((x, j) => (j === i ? { ...x, amount: digits(e.target.value) } : x)))} />
+              <label className="flex items-center gap-1 whitespace-nowrap"><input type="checkbox" checked={a.taxable} onChange={(e) => setAllow(allow.map((x, j) => (j === i ? { ...x, taxable: e.target.checked } : x)))} /> Chịu thuế</label>
+              <button type="button" className={ui.small} aria-label="Bỏ phụ cấp" onClick={() => setAllow(allow.filter((_, j) => j !== i))}><Trash2 className="size-4" /></button>
+            </div>
+          ))}
+          <button type="button" className={ui.small} onClick={() => setAllow([...allow, { code: '', name: '', amount: '', taxable: true }])}><Plus className="size-4" /> Thêm phụ cấp</button>
+          {f.baseSalary && <p className="text-muted-foreground">Tổng thu nhập theo hợp đồng {money(BigInt(f.baseSalary) + allow.reduce((s, a) => s + BigInt(a.amount || '0'), 0n))} đ/tháng</p>}
+        </div>
+        {note}
+        <DialogFooter><button className={ui.primary} disabled={!ok || pending} onClick={submit}>Lưu hợp đồng</button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function EndContractButton({ id, today }: { id: string; today: string }) {
+  const [open, setOpen] = useState(false);
+  const [d, setD] = useState(today);
+  const { go, pending, note } = useAct();
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger className={ui.small}>Kết thúc</DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Kết thúc hợp đồng?</DialogTitle><DialogDescription>Hợp đồng chuyển sang đã kết thúc từ ngày chọn.</DialogDescription></DialogHeader>
+        <input type="date" className={ui.input} value={d} onChange={(e) => setD(e.target.value)} />
+        {note}
+        <DialogFooter><button className={ui.danger} disabled={pending || !d} onClick={() => go(() => endContract(id, d), () => setOpen(false))}>Kết thúc hợp đồng</button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ------------------------------------------------------------ tự phục vụ
+
+export function ClockButtons({ open }: { open: boolean }) {
+  const { go, pending, note, setMsg } = useAct();
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-3">
+        <button className={cn(ui.primary, 'h-14 text-base')} disabled={pending || open} onClick={() => go(() => clock('IN'), (d) => setMsg(`Đã chấm vào lúc ${d.time}${d.lateMinutes ? `, muộn ${d.lateMinutes} phút` : ''}`))}>Vào ca</button>
+        <button className={cn(ui.ghost, 'h-14 text-base')} disabled={pending || !open} onClick={() => go(() => clock('OUT'), (d) => setMsg(`Đã chấm ra lúc ${d.time}`))}>Ra ca</button>
+      </div>
+      {note}
+    </div>
+  );
+}

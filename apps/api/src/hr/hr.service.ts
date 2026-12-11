@@ -7,6 +7,8 @@ import { PrismaService, Tx } from '../prisma/prisma.service';
 import { LedgerService } from '../accounting/ledger.service';
 import { CreateEmployeeDto, CreatePeriodDto, UpdateEmployeeDto, UpdateEntriesDto } from './dto';
 
+/** Trường cá nhân chỉ trả qua route hồ sơ (@Sensitive) */
+export const SENSITIVE_OMIT = { birthDate: true, idNumber: true, idIssuedOn: true, address: true, email: true, taxCode: true, insuranceNo: true, bankName: true, bankAccount: true, gender: true, dependents: true } as const;
 const day = (s: string) => new Date(`${s}T00:00:00Z`);
 function monthRange(month: string) {
   const [y, m] = month.split('-').map(Number);
@@ -42,7 +44,7 @@ export class HrService {
   }
 
   employees(propertyId: string) {
-    return this.prisma.employee.findMany({ where: { propertyId }, include: { grade: true }, orderBy: [{ status: 'asc' }, { department: 'asc' }, { fullName: 'asc' }] });
+    return this.prisma.employee.findMany({ where: { propertyId }, include: { grade: true }, omit: SENSITIVE_OMIT, orderBy: [{ status: 'asc' }, { department: 'asc' }, { fullName: 'asc' }] });
   }
 
   async createEmployee(propertyId: string, dto: CreateEmployeeDto, u: AuthUser) {

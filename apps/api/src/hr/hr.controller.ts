@@ -7,7 +7,7 @@ import { CreateEmployeeDto, CreatePeriodDto, UpdateEmployeeDto, UpdateEntriesDto
 import { HrService } from './hr.service';
 
 /** Hồ sơ nhân viên và chia SC: quản lý cơ sở thao tác, kế toán xem và xuất file lương. */
-const VIEW = [Role.MANAGER, Role.ACCOUNTANT];
+const VIEW = [Role.MANAGER, Role.ACCOUNTANT, Role.HR];
 const EDIT = [Role.MANAGER];
 
 @Controller()
@@ -27,13 +27,13 @@ export class HrController {
     return this.hr.employees(pid);
   }
 
-  @Allow(EDIT, 'param:propertyId')
+  @Allow([Role.MANAGER, Role.HR], 'param:propertyId')
   @Post('properties/:propertyId/employees')
   createEmployee(@Param('propertyId') pid: string, @Body() dto: CreateEmployeeDto, @CurrentUser() u: AuthUser) {
     return this.hr.createEmployee(pid, dto, u);
   }
 
-  @Allow(EDIT, 'employee')
+  @Allow([Role.MANAGER, Role.HR], 'employee')
   @Patch('employees/:id')
   updateEmployee(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateEmployeeDto, @CurrentUser() u: AuthUser) {
     return this.hr.updateEmployee(id, dto, u);
