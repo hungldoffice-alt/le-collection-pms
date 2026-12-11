@@ -138,7 +138,7 @@ export default async function ReportsPage({ searchParams: sp }: { searchParams: 
                         <tbody>
                           {result.rows.map((r, i) => (
                             <tr key={i} className="border-t">
-                              {result!.columns.map((c, ci) => <td key={c.key} className={cn('px-3 py-1.5', ci === 0 && 'whitespace-nowrap', num(c.type) && 'text-right tabular-nums', c.type === 'date' && 'whitespace-nowrap tabular-nums')}>{fmt(r[c.key], c.type)}</td>)}
+                              {result!.columns.map((c, ci) => <td key={c.key} className={cn('px-3 py-1.5', ci === 0 && 'whitespace-nowrap', num(c.type) && 'whitespace-nowrap text-right tabular-nums', c.type === 'date' && 'whitespace-nowrap tabular-nums', !c.type && String(r[c.key] ?? '').length > 24 && 'min-w-[14rem]')}>{fmt(r[c.key], c.type)}</td>)}
                             </tr>
                           ))}
                         </tbody>
