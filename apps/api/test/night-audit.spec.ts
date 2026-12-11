@@ -147,4 +147,17 @@ describe('Night Audit 5 bước và bút toán MISA', () => {
     expect(body.charCodeAt(0)).toBe(0xfeff);
     expect(body).toContain(`NA-GDN-${bd.replace(/-/g, '')},Doanh thu Phòng,131,5113,1000000,ROOMS,LE_GARDEN`);
   });
+  it('giường phụ: Night Audit ghi phụ thu mỗi đêm vào folio (bộ phận EXTRA_BED)', async () => {
+    const d = await bdNow();
+    const g = (await ctx.http().get(`/api/properties/${P}/grid?from=${d}&to=${addDays(d, 2)}`).expect(200)).body;
+    const free = (g.rooms as { id: string; nights: { state: string }[] }[]).filter((r) => r.nights.every((n) => n.state === 'FREE')).reverse()[0];
+    const res = (await ctx.http().post('/api/reservations').send({ propertyId: P, guest: { fullName: 'Khách Giường Phụ' }, checkIn: d, checkOut: addDays(d, 2), rooms: [{ roomId: free.id, ratePerNight: '2000000', extraBeds: 1, extraBedRate: '300000' }] }).expect(201)).body;
+    expect(res.rooms[0]).toMatchObject({ extraBeds: 1 });
+    await ctx.http().post(`/api/reservations/${res.id}/extra-bed`).send({ reservationRoomId: res.rooms[0].id, extraBeds: 2 }).expect(201); // giữ mức phụ thu cũ
+    await ctx.http().post(`/api/reservations/${res.id}/check-in`).expect(201);
+    await ctx.http().post(`/api/properties/${P}/night-audit`).send({ markNoShows: true }).expect(201);
+    const xb = await ctx.prisma.folioLine.findMany({ where: { folioId: res.folios[0].id, department: 'EXTRA_BED' } });
+    expect(xb).toHaveLength(1);
+    expect(xb[0]).toMatchObject({ gross: 600000n, usaliDept: 'ROOMS', revenueAccount: '5113' });
+  });
 });

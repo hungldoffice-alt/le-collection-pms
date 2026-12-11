@@ -19,6 +19,7 @@ export function RoomStatusBadge({ status, className }: { status: string; classNa
 const STATUS: Record<string, { label: string; variant: BadgeProps['variant'] }> = {
   CONFIRMED: { label: 'Đã xác nhận', variant: 'info' },
   TENTATIVE: { label: 'Giữ chỗ', variant: 'warning' },
+  WAITLIST: { label: 'Danh sách chờ', variant: 'secondary' },
   HOLD: { label: 'Đang giữ', variant: 'warning' },
   CHECKED_IN: { label: 'Đang ở', variant: 'success' },
   CHECKED_OUT: { label: 'Đã trả phòng', variant: 'secondary' },

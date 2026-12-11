@@ -5,9 +5,9 @@ import type { Availability, ReservationOverview } from '@/lib/api';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { availability, cancelReservation, changeDates, checkIn, checkOut, moveRoom, noShow, setRate, updateReservation } from '../actions';
+import { addSharer, availability, cancelReservation, changeDates, checkIn, checkOut, confirmWaitlist, copyReservation, moveRoom, noShow, reinstate, setExtraBed, setRate, updateReservation } from '../actions';
 
-type Kind = 'edit' | 'move' | 'dates' | 'rate' | 'cancel' | 'noShow' | null;
+type Kind = 'edit' | 'move' | 'dates' | 'rate' | 'cancel' | 'noShow' | 'reinstate' | 'copy' | 'extraBed' | 'share' | null;
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
 /** Thanh thao tác theo trạng thái; mỗi thao tác sửa đổi mở một hộp thoại (trên điện thoại là bảng trượt từ đáy). */
@@ -41,6 +41,11 @@ export function ReservationActions({ r, sources, segments }: { r: ReservationOve
         {a.moveRoom && <button className={btn} onClick={() => setOpen('move')}>Đổi phòng</button>}
         {a.changeDates && <button className={btn} onClick={() => setOpen('dates')}>{r.status === 'CHECKED_IN' ? 'Gia hạn / trả sớm' : 'Đổi ngày'}</button>}
         {a.edit && <button className={btn} onClick={() => setOpen('rate')}>Đổi giá</button>}
+        {a.confirmWaitlist && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={() => run(() => confirmWaitlist(r.id), 'Đã xác nhận, phòng đã được giữ')}>Xác nhận đặt phòng</button>}
+        {a.reinstate && <button className={cn(ui.primary, 'shrink-0')} onClick={() => setOpen('reinstate')}>Khôi phục</button>}
+        {a.extraBed && <button className={btn} onClick={() => setOpen('extraBed')}>Giường phụ</button>}
+        {a.share && <button className={btn} onClick={() => setOpen('share')}>Thêm khách ở chung</button>}
+        {a.copy && <button className={btn} onClick={() => setOpen('copy')}>Nhân bản</button>}
         {a.noShow && <button className={btn} onClick={() => setOpen('noShow')}>Không đến</button>}
         {a.cancel && <button className={cn(btn, 'text-destructive')} onClick={() => setOpen('cancel')}>Huỷ đặt phòng</button>}
       </div>
@@ -54,6 +59,10 @@ export function ReservationActions({ r, sources, segments }: { r: ReservationOve
           {open === 'dates' && <DatesForm r={r} pending={pending} onSave={(ci, co) => run(() => changeDates(r.id, ci, co), 'Đã đổi ngày')} />}
           {open === 'rate' && <RateForm r={r} pending={pending} onSave={(rr, rate) => run(() => setRate(r.id, rr, rate), 'Đã đổi giá')} />}
           {open === 'cancel' && <ReasonForm title="Huỷ đặt phòng" description="Phòng được nhả ngay. Thao tác không hoàn tác được." label="Lý do huỷ" min={3} cta="Huỷ đặt phòng" pending={pending} onSave={(reason) => run(() => cancelReservation(r.id, reason), 'Đã huỷ đặt phòng')} />}
+          {open === 'reinstate' && <ConfirmForm title="Khôi phục đặt phòng" description={`Giữ lại phòng ${r.rooms.map((x) => x.number).join(', ') || '(danh sách chờ)'} cho ${r.nights} đêm như cũ. Phòng nào đã có khách khác đặt thì không khôi phục được; khi đó dùng Nhân bản.`} cta="Khôi phục" pending={pending} onSave={() => run(() => reinstate(r.id), 'Đã khôi phục đặt phòng')} />}
+          {open === 'copy' && <CopyForm r={r} pending={pending} onSave={(ci, co) => start(async () => { setErr(''); const x = await copyReservation(r.id, ci, co); if (x.error) return setErr(x.error); setOpen(null); if (x.data) router.push(`/reservations/${x.data.id}?created=1`); })} />}
+          {open === 'extraBed' && <ExtraBedForm r={r} pending={pending} onSave={(body) => run(() => setExtraBed(r.id, body), 'Đã lưu giường phụ')} />}
+          {open === 'share' && <ShareForm r={r} pending={pending} onSave={(body) => run(() => addSharer(r.id, body), 'Đã thêm khách ở chung')} />}
           {open === 'noShow' && <ReasonForm title="Khách không đến" description="Đánh dấu không đến và nhả toàn bộ đêm phòng. Phí phạt (nếu có) ghi vào folio riêng." label="Ghi chú" min={0} cta="Xác nhận không đến" pending={pending} onSave={(reason) => run(() => noShow(r.id, reason || undefined), 'Đã đánh dấu không đến')} />}
           {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
         </DialogContent>
@@ -65,6 +74,8 @@ export function ReservationActions({ r, sources, segments }: { r: ReservationOve
 function EditForm({ r, sources, segments, pending, onSave }: { r: ReservationOverview; sources: string[]; segments: string[]; pending: boolean; onSave: (b: Record<string, unknown>) => void }) {
   const [g, setG] = useState({ fullName: r.guest.fullName, phone: r.guest.phone ?? '', email: r.guest.email ?? '', nationality: r.guest.nationality ?? '' });
   const [f, setF] = useState({ adults: r.adults, children: r.children, channel: r.channel, segment: r.segment ?? '', agentRef: r.agentRef ?? '', specialRequest: r.specialRequest ?? '', note: r.note ?? '' });
+  const ar = r.arrival;
+  const [t, setT] = useState({ eta: ar.eta ?? '', etd: ar.etd ?? '', arrivalFlight: ar.arrivalFlight ?? '', departureFlight: ar.departureFlight ?? '', pickup: ar.pickup, dropoff: ar.dropoff });
   const save = () => {
     const guest: Record<string, string> = {};
     if (g.fullName.trim() !== r.guest.fullName) guest.fullName = g.fullName.trim();
@@ -74,6 +85,8 @@ function EditForm({ r, sources, segments, pending, onSave }: { r: ReservationOve
     if (f.adults !== r.adults) body.adults = f.adults;
     if (f.children !== r.children) body.children = f.children;
     for (const k of ['channel', 'segment', 'agentRef', 'specialRequest', 'note'] as const) if (f[k] !== ((r as unknown as Record<string, string | null>)[k] ?? '')) body[k] = f[k];
+    for (const k of ['eta', 'etd', 'arrivalFlight', 'departureFlight'] as const) if (t[k] && t[k] !== (ar[k] ?? '')) body[k] = t[k].trim();
+    for (const k of ['pickup', 'dropoff'] as const) if (t[k] !== ar[k]) body[k] = t[k];
     onSave(body);
   };
   return (
@@ -91,6 +104,12 @@ function EditForm({ r, sources, segments, pending, onSave }: { r: ReservationOve
         <label>Nguồn<select className={ui.input} value={f.channel} onChange={(e) => setF({ ...f, channel: e.target.value })}>{[...new Set([f.channel, ...sources])].map((s) => <option key={s}>{s}</option>)}</select></label>
         <label>Phân khúc<select className={ui.input} value={f.segment} onChange={(e) => setF({ ...f, segment: e.target.value })}><option value="">Chưa chọn</option>{[...new Set([...(f.segment ? [f.segment] : []), ...segments])].map((s) => <option key={s}>{s}</option>)}</select></label>
         <label className="sm:col-span-2">Mã đặt của đối tác / OTA<input className={ui.input} value={f.agentRef} onChange={(e) => setF({ ...f, agentRef: e.target.value })} /></label>
+        <label>Giờ đến<input type="time" className={ui.input} value={t.eta} onChange={(e) => setT({ ...t, eta: e.target.value })} /></label>
+        <label>Chuyến bay đến<input className={ui.input} placeholder="VN1233" value={t.arrivalFlight} onChange={(e) => setT({ ...t, arrivalFlight: e.target.value.toUpperCase() })} /></label>
+        <label>Giờ đi<input type="time" className={ui.input} value={t.etd} onChange={(e) => setT({ ...t, etd: e.target.value })} /></label>
+        <label>Chuyến bay đi<input className={ui.input} value={t.departureFlight} onChange={(e) => setT({ ...t, departureFlight: e.target.value.toUpperCase() })} /></label>
+        <label className="flex items-center gap-2 text-sm text-foreground"><input type="checkbox" className="size-5" checked={t.pickup} onChange={(e) => setT({ ...t, pickup: e.target.checked })} />Đón sân bay</label>
+        <label className="flex items-center gap-2 text-sm text-foreground"><input type="checkbox" className="size-5" checked={t.dropoff} onChange={(e) => setT({ ...t, dropoff: e.target.checked })} />Tiễn sân bay</label>
         <label className="sm:col-span-2">Yêu cầu đặc biệt<input className={ui.input} value={f.specialRequest} onChange={(e) => setF({ ...f, specialRequest: e.target.value })} /></label>
         <label className="sm:col-span-2">Ghi chú nội bộ<textarea className={cn(ui.input, 'h-20 py-2')} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
       </div>
@@ -192,6 +211,78 @@ function ReasonForm({ title, description, label, min, cta, pending, onSave }: { 
       <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{description}</DialogDescription></DialogHeader>
       <label className="text-xs text-muted-foreground">{label}<input className={ui.input} value={v} onChange={(e) => setV(e.target.value)} /></label>
       <DialogFooter><button className={ui.danger} disabled={pending || v.trim().length < min} onClick={() => onSave(v.trim())}>{cta}</button></DialogFooter>
+    </>
+  );
+}
+
+function ConfirmForm({ title, description, cta, pending, onSave }: { title: string; description: string; cta: string; pending: boolean; onSave: () => void }) {
+  return (
+    <>
+      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{description}</DialogDescription></DialogHeader>
+      <DialogFooter><button className={ui.primary} disabled={pending} onClick={onSave}>{cta}</button></DialogFooter>
+    </>
+  );
+}
+
+function CopyForm({ r, pending, onSave }: { r: ReservationOverview; pending: boolean; onSave: (ci: string, co: string) => void }) {
+  const bd = r.property.businessDate;
+  const start0 = r.checkIn >= bd ? addDays(r.checkOut, 0) : bd;
+  const [ci, setCi] = useState(start0);
+  const [co, setCo] = useState(addDays(start0, r.nights || 1));
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Nhân bản đặt phòng</DialogTitle>
+        <DialogDescription>Tạo đặt phòng mới cùng khách, cùng hạng phòng, giá, giường phụ, nguồn và phân khúc. Ưu tiên đúng phòng cũ nếu còn trống. Hợp đồng đại lý không được chép.</DialogDescription>
+      </DialogHeader>
+      <div className="grid grid-cols-2 gap-3 text-xs text-muted-foreground">
+        <label>Ngày đến<input type="date" className={ui.input} value={ci} min={bd} onChange={(e) => { setCi(e.target.value); if (co <= e.target.value) setCo(addDays(e.target.value, 1)); }} /></label>
+        <label>Ngày đi<input type="date" className={ui.input} value={co} min={addDays(ci, 1)} onChange={(e) => setCo(e.target.value)} /></label>
+      </div>
+      <DialogFooter><button className={ui.primary} disabled={pending || co <= ci || ci < bd} onClick={() => onSave(ci, co)}>Tạo bản sao</button></DialogFooter>
+    </>
+  );
+}
+
+function ExtraBedForm({ r, pending, onSave }: { r: ReservationOverview; pending: boolean; onSave: (b: { reservationRoomId: string; extraBeds: number; extraBedRate?: string }) => void }) {
+  const [rr, setRr] = useState(r.rooms[0]?.id ?? '');
+  const cur = r.rooms.find((x) => x.id === rr);
+  const [beds, setBeds] = useState(cur?.extraBeds ?? 0);
+  const [rate, setRate] = useState(cur && cur.extraBedRate !== '0' ? cur.extraBedRate : '');
+  const pick = (id: string) => {
+    const x = r.rooms.find((y) => y.id === id);
+    setRr(id);
+    setBeds(x?.extraBeds ?? 0);
+    setRate(x && x.extraBedRate !== '0' ? x.extraBedRate : '');
+  };
+  return (
+    <>
+      <DialogHeader><DialogTitle>Giường phụ</DialogTitle><DialogDescription>Phụ thu ghi vào folio mỗi đêm khi chạy Night Audit. Bỏ trống phụ thu = mức của hạng phòng.</DialogDescription></DialogHeader>
+      <div className="grid grid-cols-2 gap-3 text-xs text-muted-foreground">
+        {r.rooms.length > 1 && <label className="col-span-2">Phòng<select className={ui.input} value={rr} onChange={(e) => pick(e.target.value)}>{r.rooms.map((x) => <option key={x.id} value={x.id}>{x.number} · {x.type.name}</option>)}</select></label>}
+        <label>Số giường phụ<input type="number" min={0} max={4} className={ui.input} value={beds} onChange={(e) => setBeds(Math.min(4, Math.max(0, +e.target.value || 0)))} /></label>
+        <label>Phụ thu mỗi giường/đêm (VND)<input inputMode="numeric" className={ui.input} value={rate} disabled={!beds} onChange={(e) => setRate(e.target.value.replace(/\D/g, ''))} /></label>
+      </div>
+      <DialogFooter><button className={ui.primary} disabled={pending || !rr} onClick={() => onSave({ reservationRoomId: rr, extraBeds: beds, extraBedRate: beds && rate ? rate : undefined })}>Lưu</button></DialogFooter>
+    </>
+  );
+}
+
+function ShareForm({ r, pending, onSave }: { r: ReservationOverview; pending: boolean; onSave: (b: { fullName: string; nationality?: string; roomId?: string; ownFolio: boolean }) => void }) {
+  const [name, setName] = useState('');
+  const [nat, setNat] = useState('VN');
+  const [roomId, setRoomId] = useState(r.rooms[0]?.roomId ?? '');
+  const [own, setOwn] = useState(true);
+  return (
+    <>
+      <DialogHeader><DialogTitle>Thêm khách ở chung phòng</DialogTitle><DialogDescription>Khách ở chung được tính vào khai báo lưu trú. Folio riêng để khách tự thanh toán phần của mình; khi khách trả phòng trước thì tách ra.</DialogDescription></DialogHeader>
+      <div className="grid gap-3 text-xs text-muted-foreground sm:grid-cols-2">
+        <label className="sm:col-span-2">Họ tên<input className={ui.input} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label>Quốc tịch (mã 2 chữ)<input className={ui.input} maxLength={2} value={nat} onChange={(e) => setNat(e.target.value.toUpperCase())} /></label>
+        {r.rooms.length > 1 && <label>Phòng<select className={ui.input} value={roomId} onChange={(e) => setRoomId(e.target.value)}>{r.rooms.map((x) => <option key={x.id} value={x.roomId}>{x.number}</option>)}</select></label>}
+        <label className="flex items-center gap-2 text-sm text-foreground sm:col-span-2"><input type="checkbox" className="size-5" checked={own} onChange={(e) => setOwn(e.target.checked)} />Mở folio riêng cho khách này</label>
+      </div>
+      <DialogFooter><button className={ui.primary} disabled={pending || name.trim().length < 2} onClick={() => onSave({ fullName: name.trim(), nationality: nat || undefined, roomId: roomId || undefined, ownFolio: own })}>Thêm khách</button></DialogFooter>
     </>
   );
 }

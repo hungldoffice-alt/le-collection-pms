@@ -53,6 +53,7 @@ model RoomType {
   name          String
   maxAdults     Int              @default(2) @map("max_adults")
   baseRate      BigInt           @map("base_rate") // giá đã gồm phí phục vụ và VAT, VND
+  extraBedRate  BigInt           @default(0) @map("extra_bed_rate") // phụ thu giường phụ mỗi đêm, đã gồm phí và VAT
   property      Property         @relation(fields: [propertyId], references: [id])
   rooms         Room[]
   contractRates ContractRate[]
@@ -167,6 +168,7 @@ model Guest {
 }
 
 enum ReservationStatus {
+  WAITLIST // danh sách chờ: chưa giữ phòng, chờ có phòng trống
   TENTATIVE
   CONFIRMED
   CHECKED_IN
@@ -176,43 +178,55 @@ enum ReservationStatus {
 }
 
 model Reservation {
-  id              String            @id @default(uuid()) @db.Uuid
-  code            String            @unique
-  propertyId      String            @map("property_id")
-  guestId         String            @map("guest_id") @db.Uuid
-  status          ReservationStatus @default(CONFIRMED)
-  channel         String            @default("DIRECT")
-  checkIn         DateTime          @map("check_in") @db.Date
-  checkOut        DateTime          @map("check_out") @db.Date
-  adults          Int               @default(2)
-  children        Int               @default(0)
-  note            String?
-  holdExpiresAt   DateTime?         @map("hold_expires_at") // giữ phòng online (TENTATIVE): quá hạn thì tự nhả
-  agentId         String?           @map("agent_id") @db.Uuid // đặt qua đại lý / công ty
-  contractId      String?           @map("contract_id") @db.Uuid
-  agentRef        String?           @map("agent_ref") // mã voucher / booking của đại lý
-  segment         String? // phân khúc thị trường (tên trong market_segments của cơ sở)
-  specialRequest  String?           @map("special_request") // yêu cầu đặc biệt của khách (giường phụ, tầng cao…)
-  cancelReason    String?           @map("cancel_reason")
-  createdAt       DateTime          @default(now()) @map("created_at")
-  createdBy       String?           @map("created_by")
-  property        Property          @relation(fields: [propertyId], references: [id])
-  guest           Guest             @relation(fields: [guestId], references: [id])
-  rooms           ReservationRoom[]
-  folios          Folio[]
-  spaAppointments SpaAppointment[]
-  fnbChecks       FnbCheck[]
-  occupants       StayOccupant[]
-  agent           SalesAgent?       @relation(fields: [agentId], references: [id])
-  contract        SalesContract?    @relation(fields: [contractId], references: [id])
-  commission      Commission?
-  eventId         String?           @map("event_id") @db.Uuid // đặt phòng thuộc khối phòng của sự kiện (MICE, đoàn)
-  billingRoute    BillingRoute      @default(GUEST) @map("billing_route") // chuyển phát sinh vào folio tổng của sự kiện
-  event           Event?            @relation(fields: [eventId], references: [id])
-  guestRequests   GuestRequest[]
-  stayFeedback    StayFeedback[]
-  guestMessages   GuestMessage[]
-  survey          StaySurvey?
+  id                 String            @id @default(uuid()) @db.Uuid
+  code               String            @unique
+  propertyId         String            @map("property_id")
+  guestId            String            @map("guest_id") @db.Uuid
+  status             ReservationStatus @default(CONFIRMED)
+  channel            String            @default("DIRECT")
+  checkIn            DateTime          @map("check_in") @db.Date
+  checkOut           DateTime          @map("check_out") @db.Date
+  adults             Int               @default(2)
+  children           Int               @default(0)
+  note               String?
+  holdExpiresAt      DateTime?         @map("hold_expires_at") // giữ phòng online (TENTATIVE): quá hạn thì tự nhả
+  agentId            String?           @map("agent_id") @db.Uuid // đặt qua đại lý / công ty
+  contractId         String?           @map("contract_id") @db.Uuid
+  agentRef           String?           @map("agent_ref") // mã voucher / booking của đại lý
+  segment            String? // phân khúc thị trường (tên trong market_segments của cơ sở)
+  specialRequest     String?           @map("special_request") // yêu cầu đặc biệt của khách (giường phụ, tầng cao…)
+  cancelReason       String?           @map("cancel_reason")
+  cancelNo           String?           @unique @map("cancel_no") // số huỷ báo cho khách / đại lý
+  cancelledAt        DateTime?         @map("cancelled_at")
+  cancelledBy        String?           @map("cancelled_by")
+  eta                String? // giờ đến dự kiến HH:MM
+  etd                String? // giờ đi dự kiến HH:MM
+  arrivalFlight      String?           @map("arrival_flight")
+  departureFlight    String?           @map("departure_flight")
+  pickup             Boolean           @default(false) // cần đón sân bay
+  dropoff            Boolean           @default(false) // cần tiễn sân bay
+  waitlistRoomTypeId String?           @map("waitlist_room_type_id") @db.Uuid // danh sách chờ: hạng phòng muốn đặt
+  waitlistRooms      Int?              @map("waitlist_rooms") // danh sách chờ: số phòng
+  copiedFromId       String?           @map("copied_from_id") @db.Uuid // nhân bản từ đặt phòng này
+  createdAt          DateTime          @default(now()) @map("created_at")
+  createdBy          String?           @map("created_by")
+  property           Property          @relation(fields: [propertyId], references: [id])
+  guest              Guest             @relation(fields: [guestId], references: [id])
+  rooms              ReservationRoom[]
+  folios             Folio[]
+  spaAppointments    SpaAppointment[]
+  fnbChecks          FnbCheck[]
+  occupants          StayOccupant[]
+  agent              SalesAgent?       @relation(fields: [agentId], references: [id])
+  contract           SalesContract?    @relation(fields: [contractId], references: [id])
+  commission         Commission?
+  eventId            String?           @map("event_id") @db.Uuid // đặt phòng thuộc khối phòng của sự kiện (MICE, đoàn)
+  billingRoute       BillingRoute      @default(GUEST) @map("billing_route") // chuyển phát sinh vào folio tổng của sự kiện
+  event              Event?            @relation(fields: [eventId], references: [id])
+  guestRequests      GuestRequest[]
+  stayFeedback       StayFeedback[]
+  guestMessages      GuestMessage[]
+  survey             StaySurvey?
 
   @@index([propertyId, checkIn])
   @@index([contractId])
@@ -262,6 +276,8 @@ model ReservationRoom {
   reservationId String      @map("reservation_id") @db.Uuid
   roomId        String      @map("room_id") @db.Uuid
   ratePerNight  BigInt      @map("rate_per_night") // giá khách trả mỗi đêm, đã gồm phí và VAT
+  extraBeds     Int         @default(0) @map("extra_beds") // số giường phụ
+  extraBedRate  BigInt      @default(0) @map("extra_bed_rate") // phụ thu mỗi giường mỗi đêm, đã gồm phí và VAT
   reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
   room          Room        @relation(fields: [roomId], references: [id])
   nights        RoomNight[]
@@ -278,19 +294,20 @@ enum FolioStatus {
 }
 
 model Folio {
-  id            String       @id @default(uuid()) @db.Uuid
-  propertyId    String       @map("property_id")
-  reservationId String?      @map("reservation_id") @db.Uuid
-  label         String       @default("Khách")
-  status        FolioStatus  @default(OPEN)
-  closedAt      DateTime?    @map("closed_at") // mốc để tự xuất hoá đơn máy tính tiền
-  createdAt     DateTime     @default(now()) @map("created_at")
-  property      Property     @relation(fields: [propertyId], references: [id])
-  reservation   Reservation? @relation(fields: [reservationId], references: [id])
+  id            String        @id @default(uuid()) @db.Uuid
+  propertyId    String        @map("property_id")
+  reservationId String?       @map("reservation_id") @db.Uuid
+  label         String        @default("Khách")
+  status        FolioStatus   @default(OPEN)
+  closedAt      DateTime?     @map("closed_at") // mốc để tự xuất hoá đơn máy tính tiền
+  createdAt     DateTime      @default(now()) @map("created_at")
+  property      Property      @relation(fields: [propertyId], references: [id])
+  reservation   Reservation?  @relation(fields: [reservationId], references: [id])
   lines         FolioLine[]
   payments      Payment[]
   event         Event?
   einvoices     EInvoice[]
+  sharer        StayOccupant?
 
   @@index([reservationId])
   @@map("folios")
@@ -1011,6 +1028,8 @@ model StayOccupant {
   visaType      String?     @map("visa_type") // khách nước ngoài: loại thị thực / miễn thị thực
   entryDate     DateTime?   @map("entry_date") @db.Date
   entryPort     String?     @map("entry_port") // cửa khẩu nhập cảnh
+  folioId       String?     @unique @map("folio_id") @db.Uuid // khách ở chung (share) có folio riêng
+  leftAt        DateTime?   @map("left_at") // khách ở chung đã tách ra, trả phòng trước (break share)
   declaredAt    DateTime?   @map("declared_at")
   declaredBy    String?     @map("declared_by")
   anonymizedAt  DateTime?   @map("anonymized_at")
@@ -1018,6 +1037,7 @@ model StayOccupant {
   updatedAt     DateTime    @updatedAt @map("updated_at")
   reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
   room          Room?       @relation(fields: [roomId], references: [id])
+  folio         Folio?      @relation(fields: [folioId], references: [id])
 
   @@index([reservationId])
   @@index([idNumber])
