@@ -383,3 +383,23 @@ export interface FolioDetail {
 
 export interface ShiftTotals { byMethod: Record<string, { amount: string; count: number }>; cashIn: string; total: string; expectedCash: string }
 export interface CashierShift { id: string; propertyId: string; outletId: string | null; username: string; fullName: string | null; businessDate: string; openedAt: string; openingFloat: string; closedAt: string | null; countedCash: string | null; expectedCash: string; variance: string | null; note: string | null; totals: ShiftTotals }
+
+// ---------------------------------------------------------------- Kho và mua hàng
+export type StockGroup = 'BEVERAGE' | 'FOOD' | 'AMENITY' | 'MINIBAR' | 'SPA' | 'CLEANING' | 'ENGINEERING' | 'OFFICE' | 'OTHER';
+export interface StockItem { id: string; code: string; name: string; unit: string; group: StockGroup; inventoryAccount: string; expenseAccount: string; reorderLevel: string | null; isActive: boolean }
+export interface Warehouse { id: string; code: string; propertyId: string; name: string; usaliDept: string | null; isActive: boolean }
+export interface StockBalanceRow { warehouseId: string; warehouse: { code: string; name: string; propertyId: string }; item: { id: string; code: string; name: string; unit: string; group: StockGroup; reorderLevel: string | null }; qty: string; value: string; avgCost: string; low: boolean }
+export type StockDocType = 'RECEIPT' | 'ISSUE' | 'TRANSFER' | 'COUNT';
+export interface StockDocRow { id: string; docNo: string; type: StockDocType; propertyId: string; warehouseId: string; toWarehouseId: string | null; docDate: string; description: string; net: string; vat: string; status: 'POSTED' | 'CANCELLED'; supplier: { code: string; name: string } | null; _count: { lines: number }; createdBy: string | null }
+export interface StockDocDetail extends Omit<StockDocRow, '_count' | 'supplier'> {
+  supplier: { code: string; name: string; taxCode: string | null } | null;
+  purchaseOrder: { id: string; orderNo: string } | null;
+  payMethod: string | null; invoiceSerial: string | null; invoiceNo: string | null; invoiceDate: string | null; vatRateBp: number | null; expenseAccount: string | null; usaliDept: string | null; cancelReason: string | null; createdAt: string;
+  voucherNo: string | null; cancelVoucherNo: string | null; warehouse: { code: string; name: string } | null; toWarehouse: { code: string; name: string } | null;
+  lines: { id: string; lineNo: number; itemId: string; qty: string; unitCost: string; amount: string; systemQty: string | null; countedQty: string | null; item: { code: string; name: string; unit: string } }[];
+}
+export interface StockCard { warehouse: { id: string; code: string; name: string }; item: StockItem; opening: { qty: string; value: string }; moves: { id: string; moveDate: string; qty: string; value: string; balanceQty: string; balanceValue: string; doc: { docNo: string; type: StockDocType; description: string; status: string } }[] }
+export type PurchaseRequestStatus = 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'ORDERED' | 'CANCELLED';
+export interface PurchaseRequestRow { id: string; requestNo: string; propertyId: string; department: string; neededBy: string | null; note: string | null; status: PurchaseRequestStatus; requestedBy: string; decidedBy: string | null; decidedAt: string | null; decisionNote: string | null; createdAt: string; lines: { id: string; itemId: string; qty: string; estPrice: string | null; note: string | null }[]; orders: { id: string; orderNo: string; status: string }[] }
+export type PurchaseOrderStatus = 'OPEN' | 'PARTIAL' | 'RECEIVED' | 'CANCELLED';
+export interface PurchaseOrderRow { id: string; orderNo: string; propertyId: string; supplierId: string; warehouseId: string; requestId: string | null; expectedDate: string | null; vatRateBp: number | null; note: string | null; status: PurchaseOrderStatus; createdBy: string; createdAt: string; supplier: { code: string; name: string }; request: { requestNo: string } | null; lines: { id: string; itemId: string; qty: string; unitPrice: string; receivedQty: string }[] }

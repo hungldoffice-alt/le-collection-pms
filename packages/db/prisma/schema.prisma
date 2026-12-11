@@ -42,6 +42,7 @@ model Property {
   events           Event[]
   bookingSources   BookingSource[]
   marketSegments   MarketSegment[]
+  warehouses       Warehouse[]
 
   @@map("properties")
 }
@@ -636,6 +637,7 @@ enum Role {
   SPA // lễ tân spa, kỹ thuật viên
   FNB // phục vụ, thu ngân nhà hàng, bar
   SALES // kinh doanh: đại lý, hợp đồng, allotment, sự kiện MICE
+  STOREKEEPER // thủ kho: nhập, xuất, chuyển, kiểm kê
   VIEWER // chỉ xem (GET) mọi báo cáo của cơ sở, trừ dữ liệu nhạy cảm; dùng cho trợ lý AI OpenClaw qua MCP, ban giám đốc
 }
 
@@ -1314,6 +1316,8 @@ model Supplier {
   isActive        Boolean           @default(true) @map("is_active")
   createdAt       DateTime          @default(now()) @map("created_at")
   invoices        PurchaseInvoice[]
+  stockDocs       StockDoc[]
+  purchaseOrders  PurchaseOrder[]
 
   @@map("suppliers")
 }
@@ -1344,6 +1348,7 @@ model PurchaseInvoice {
   glEntryId      String?               @map("gl_entry_id") @db.Uuid
   cancelEntryId  String?               @map("cancel_entry_id") @db.Uuid
   cancelReason   String?               @map("cancel_reason")
+  stockDocId     String?               @unique @map("stock_doc_id") @db.Uuid // hoá đơn ghi từ phiếu nhập kho: huỷ ở phiếu kho
   createdBy      String?               @map("created_by")
   createdAt      DateTime              @default(now()) @map("created_at")
   supplier       Supplier              @relation(fields: [supplierId], references: [id])
@@ -1704,4 +1709,235 @@ model ZaloToken {
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   @@map("zalo_tokens")
+}
+
+// ---------------------------------------------------------------- Kho và mua hàng (PR 35)
+
+enum StockGroup {
+  BEVERAGE // đồ uống
+  FOOD // thực phẩm
+  AMENITY // đồ dùng phòng khách
+  MINIBAR
+  SPA // tinh dầu, hoá chất spa
+  CLEANING // hoá chất làm sạch, giặt là
+  ENGINEERING // vật tư kỹ thuật
+  OFFICE // văn phòng phẩm
+  OTHER
+}
+
+/// Danh mục vật tư, hàng hoá dùng chung cho cả chuỗi
+model StockItem {
+  id               String         @id @default(uuid()) @db.Uuid
+  code             String         @unique
+  name             String
+  unit             String
+  group            StockGroup
+  inventoryAccount String         @default("152") @map("inventory_account") // 152 / 153 / 156
+  expenseAccount   String         @default("632") @map("expense_account") // TK ghi Nợ mặc định khi xuất dùng
+  reorderLevel     Decimal?       @map("reorder_level") @db.Decimal(19, 4)
+  isActive         Boolean        @default(true) @map("is_active")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  balances         StockBalance[]
+  docLines         StockDocLine[]
+  moves            StockMove[]
+
+  @@map("stock_items")
+}
+
+/// Kho theo cơ sở và bộ phận (kho chính, kho bar, kho buồng, kho spa…)
+model Warehouse {
+  id         String         @id @default(uuid()) @db.Uuid
+  code       String         @unique
+  propertyId String         @map("property_id")
+  name       String
+  usaliDept  String?        @map("usali_dept")
+  isActive   Boolean        @default(true) @map("is_active")
+  createdAt  DateTime       @default(now()) @map("created_at")
+  property   Property       @relation(fields: [propertyId], references: [id])
+  balances   StockBalance[]
+  moves      StockMove[]
+
+  @@map("warehouses")
+}
+
+/// Tồn kho hiện tại: số lượng và giá trị (giá xuất = bình quân gia quyền di động = value / qty)
+model StockBalance {
+  warehouseId String    @map("warehouse_id") @db.Uuid
+  itemId      String    @map("item_id") @db.Uuid
+  qty         Decimal   @default(0) @db.Decimal(19, 4)
+  value       BigInt    @default(0)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at")
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
+  item        StockItem @relation(fields: [itemId], references: [id])
+
+  @@id([warehouseId, itemId])
+  @@map("stock_balances")
+}
+
+enum StockDocType {
+  RECEIPT // nhập kho
+  ISSUE // xuất dùng
+  TRANSFER // chuyển kho
+  COUNT // kiểm kê
+}
+
+enum StockDocStatus {
+  POSTED
+  CANCELLED
+}
+
+/// Phiếu kho: ghi tồn và ghi sổ cái trong cùng một transaction. Đã ghi không sửa; sai thì huỷ (bút toán đảo + phát sinh ngược).
+model StockDoc {
+  id              String         @id @default(uuid()) @db.Uuid
+  docNo           String         @unique @map("doc_no")
+  type            StockDocType
+  propertyId      String         @map("property_id")
+  warehouseId     String         @map("warehouse_id") @db.Uuid
+  toWarehouseId   String?        @map("to_warehouse_id") @db.Uuid
+  docDate         DateTime       @map("doc_date") @db.Date
+  supplierId      String?        @map("supplier_id") @db.Uuid
+  purchaseOrderId String?        @map("purchase_order_id") @db.Uuid
+  payMethod       String?        @map("pay_method") // SUPPLIER (331) / CASH (1111) / BANK (1121)
+  invoiceSerial   String?        @map("invoice_serial")
+  invoiceNo       String?        @map("invoice_no")
+  invoiceDate     DateTime?      @map("invoice_date") @db.Date
+  vatRateBp       Int?           @map("vat_rate_bp")
+  net             BigInt         @default(0)
+  vat             BigInt         @default(0)
+  expenseAccount  String?        @map("expense_account")
+  usaliDept       String?        @map("usali_dept")
+  description     String
+  status          StockDocStatus @default(POSTED)
+  glEntryId       String?        @map("gl_entry_id") @db.Uuid
+  cancelEntryId   String?        @map("cancel_entry_id") @db.Uuid
+  cancelReason    String?        @map("cancel_reason")
+  createdBy       String?        @map("created_by")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  supplier        Supplier?      @relation(fields: [supplierId], references: [id])
+  purchaseOrder   PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
+  lines           StockDocLine[]
+  moves           StockMove[]
+
+  @@index([propertyId, docDate])
+  @@map("stock_docs")
+}
+
+model StockDocLine {
+  id         String    @id @default(uuid()) @db.Uuid
+  docId      String    @map("doc_id") @db.Uuid
+  lineNo     Int       @map("line_no")
+  itemId     String    @map("item_id") @db.Uuid
+  qty        Decimal   @db.Decimal(19, 4) // kiểm kê: chênh lệch (thực tế − sổ sách), có thể âm
+  unitCost   BigInt    @map("unit_cost")
+  amount     BigInt
+  systemQty  Decimal?  @map("system_qty") @db.Decimal(19, 4)
+  countedQty Decimal?  @map("counted_qty") @db.Decimal(19, 4)
+  poLineId   String?   @map("po_line_id") @db.Uuid
+  doc        StockDoc  @relation(fields: [docId], references: [id])
+  item       StockItem @relation(fields: [itemId], references: [id])
+
+  @@map("stock_doc_lines")
+}
+
+/// Thẻ kho: mỗi phát sinh nhập/xuất của một mặt hàng tại một kho, kèm tồn sau phát sinh
+model StockMove {
+  id           String    @id @default(uuid()) @db.Uuid
+  warehouseId  String    @map("warehouse_id") @db.Uuid
+  itemId       String    @map("item_id") @db.Uuid
+  docId        String    @map("doc_id") @db.Uuid
+  moveDate     DateTime  @map("move_date") @db.Date
+  qty          Decimal   @db.Decimal(19, 4) // dương = nhập, âm = xuất
+  value        BigInt
+  balanceQty   Decimal   @map("balance_qty") @db.Decimal(19, 4)
+  balanceValue BigInt    @map("balance_value")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  warehouse    Warehouse @relation(fields: [warehouseId], references: [id])
+  item         StockItem @relation(fields: [itemId], references: [id])
+  doc          StockDoc  @relation(fields: [docId], references: [id])
+
+  @@index([warehouseId, itemId, createdAt])
+  @@map("stock_moves")
+}
+
+enum PurchaseRequestStatus {
+  SUBMITTED // chờ duyệt
+  APPROVED
+  REJECTED
+  ORDERED // đã lên đơn mua
+  CANCELLED
+}
+
+/// Yêu cầu mua hàng (PR) của bộ phận, quản lý duyệt
+model PurchaseRequest {
+  id           String                @id @default(uuid()) @db.Uuid
+  requestNo    String                @unique @map("request_no")
+  propertyId   String                @map("property_id")
+  department   String
+  neededBy     DateTime?             @map("needed_by") @db.Date
+  note         String?
+  status       PurchaseRequestStatus @default(SUBMITTED)
+  requestedBy  String                @map("requested_by")
+  decidedBy    String?               @map("decided_by")
+  decidedAt    DateTime?             @map("decided_at")
+  decisionNote String?               @map("decision_note")
+  createdAt    DateTime              @default(now()) @map("created_at")
+  lines        PurchaseRequestLine[]
+  orders       PurchaseOrder[]
+
+  @@index([propertyId, status])
+  @@map("purchase_requests")
+}
+
+model PurchaseRequestLine {
+  id        String          @id @default(uuid()) @db.Uuid
+  requestId String          @map("request_id") @db.Uuid
+  itemId    String          @map("item_id") @db.Uuid
+  qty       Decimal         @db.Decimal(19, 4)
+  estPrice  BigInt?         @map("est_price")
+  note      String?
+  request   PurchaseRequest @relation(fields: [requestId], references: [id])
+
+  @@map("purchase_request_lines")
+}
+
+enum PurchaseOrderStatus {
+  OPEN
+  PARTIAL // đã nhận một phần
+  RECEIVED
+  CANCELLED
+}
+
+/// Đơn mua hàng (PO) gửi nhà cung cấp; nhận hàng tạo phiếu nhập kho
+model PurchaseOrder {
+  id           String              @id @default(uuid()) @db.Uuid
+  orderNo      String              @unique @map("order_no")
+  propertyId   String              @map("property_id")
+  supplierId   String              @map("supplier_id") @db.Uuid
+  warehouseId  String              @map("warehouse_id") @db.Uuid
+  requestId    String?             @map("request_id") @db.Uuid
+  expectedDate DateTime?           @map("expected_date") @db.Date
+  vatRateBp    Int?                @map("vat_rate_bp")
+  note         String?
+  status       PurchaseOrderStatus @default(OPEN)
+  createdBy    String              @map("created_by")
+  createdAt    DateTime            @default(now()) @map("created_at")
+  supplier     Supplier            @relation(fields: [supplierId], references: [id])
+  request      PurchaseRequest?    @relation(fields: [requestId], references: [id])
+  lines        PurchaseOrderLine[]
+  receipts     StockDoc[]
+
+  @@index([propertyId, status])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderLine {
+  id          String        @id @default(uuid()) @db.Uuid
+  orderId     String        @map("order_id") @db.Uuid
+  itemId      String        @map("item_id") @db.Uuid
+  qty         Decimal       @db.Decimal(19, 4)
+  unitPrice   BigInt        @map("unit_price")
+  receivedQty Decimal       @default(0) @map("received_qty") @db.Decimal(19, 4)
+  order       PurchaseOrder @relation(fields: [orderId], references: [id])
+
+  @@map("purchase_order_lines")
 }
