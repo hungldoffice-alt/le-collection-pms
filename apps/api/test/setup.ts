@@ -8,5 +8,6 @@ process.env.REDIS_PREFIX = `lc-test:${process.env.DATABASE_URL.match(/lcpms_test
 process.env.HOLD_SWEEP_INTERVAL_MS = '0';
 process.env.EINVOICE_INTERVAL_MS = '0';
 process.env.MESSAGING_INTERVAL_MS = '0';
+process.env.REPORT_EMAIL_INTERVAL_MS = '0';
 process.env.SMTP_URL = 'json';
 process.env.PUBLIC_WEB_URL = 'https://stay.lecollection.test';

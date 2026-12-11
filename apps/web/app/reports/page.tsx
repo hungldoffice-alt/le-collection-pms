@@ -50,7 +50,8 @@ export default async function ReportsPage({ searchParams: sp }: { searchParams: 
   return (
     <div className="space-y-4">
       <div className="print:hidden">
-        <PageHeader title="Trung tâm báo cáo" description="Chọn báo cáo, đặt cơ sở và ngày, rồi in (lưu PDF) hoặc tải Excel. Mỗi người chỉ thấy báo cáo theo quyền của mình." />
+        <PageHeader title="Trung tâm báo cáo" description="Chọn báo cáo, đặt cơ sở và ngày, rồi in (lưu PDF) hoặc tải Excel. Mỗi người chỉ thấy báo cáo theo quyền của mình." actions={<Link href={`/reports/schedules${def ? `?${qs({ key: def.key, propertyId: pid })}` : ''}`} className={buttonVariants({ variant: 'outline', className: 'h-11' })}>Gửi định kỳ qua email</Link>} />
+        <Link href={`/reports/schedules${def ? `?${qs({ key: def.key, propertyId: pid })}` : ''}`} className="mt-2 inline-block text-sm text-primary underline sm:hidden">Gửi định kỳ qua email</Link>
       </div>
       <div className="grid gap-4 lg:grid-cols-[16rem_1fr] print:block">
         <nav className="space-y-4 print:hidden" aria-label="Danh mục báo cáo">

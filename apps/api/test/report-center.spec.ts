@@ -1,4 +1,5 @@
 import { ReportMailerService } from '../src/reports/report-mailer.service';
+import { isDue, periodRange, ReportSchedulesService } from '../src/reports/report-schedules.service';
 import { client, login, makeApp, window } from './helpers';
 
 /** Trung tâm báo cáo: báo cáo quản lý, kinh doanh và email báo cáo nhanh */
@@ -115,5 +116,44 @@ describe('Trung tâm báo cáo', () => {
     const fo = client(ctx.app, await login(ctx.app, 'rc.fo', PW));
     await fo.get(`/api/reports/control-voids?${q}`).expect(403);
     await fo.get(`/api/reports/rate-history?${q}`).expect(403);
+  });
+  it('lịch gửi báo cáo theo người dùng: kỳ số liệu, đến hạn, gửi một lần mỗi ngày, mất quyền thì báo lỗi', async () => {
+    expect(periodRange('PREV_DAY', '2027-03-10' as never)).toEqual({ from: '2027-03-09', to: '2027-03-09', date: '2027-03-09' });
+    expect(periodRange('PREV_MONTH', '2027-03-10' as never)).toMatchObject({ from: '2027-02-01', to: '2027-02-28' });
+    expect(periodRange('MONTH_TO_DATE', '2027-03-01' as never)).toMatchObject({ from: '2027-02-01', to: '2027-02-28' });
+    // 2027-03-08 là thứ Hai; 08:30 giờ VN = 01:30 UTC
+    const mon = new Date('2027-03-08T01:30:00Z');
+    const base = { isActive: true, hour: 8, lastSentOn: null, weekday: null, monthDay: null };
+    expect(isDue({ ...base, frequency: 'DAILY' }, mon)).toBe(true);
+    expect(isDue({ ...base, frequency: 'DAILY', hour: 9 }, mon)).toBe(false);
+    expect(isDue({ ...base, frequency: 'WEEKLY', weekday: 1 }, mon)).toBe(true);
+    expect(isDue({ ...base, frequency: 'WEEKLY', weekday: 2 }, mon)).toBe(false);
+    expect(isDue({ ...base, frequency: 'MONTHLY', monthDay: 31 }, new Date('2027-02-28T03:00:00Z'))).toBe(true);
+    expect(isDue({ ...base, frequency: 'DAILY', lastSentOn: new Date('2027-03-08T00:00:00Z') }, mon)).toBe(false);
+
+    const a = ctx.http();
+    await a.post('/api/me/report-schedules').send({ reportKey: 'forecast', email: 'gm@example.com' }).expect(400); // thiếu cơ sở
+    await a.post('/api/me/report-schedules').send({ reportKey: 'forecast', propertyId: P, email: 'sai' }).expect(400);
+    const s = (await a.post('/api/me/report-schedules').send({ reportKey: 'forecast', propertyId: P, period: 'NEXT_30_DAYS', hour: 6, email: 'gm@example.com, ke.toan@example.com' }).expect(201)).body;
+    expect((await a.get('/api/me/report-schedules').expect(200)).body[0]).toMatchObject({ id: s.id, title: 'Dự báo công suất', periodLabel: 'Hôm nay đến 30 ngày tới' });
+    expect((await a.post(`/api/me/report-schedules/${s.id}/send`).expect(201)).body.ok).toBe(true);
+
+    const svc = ctx.app.get(ReportSchedulesService);
+    const sent: string[] = [];
+    jest.spyOn(svc.email, 'send').mockImplementation(async (to: string) => { sent.push(to); return { ok: true }; });
+    const now = new Date(Date.now());
+    const first = await svc.tick(new Date(Math.max(now.getTime(), Date.parse(new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10) + 'T23:30:00Z') - 7 * 3600_000)));
+    expect(first.sent).toBeGreaterThanOrEqual(1);
+    expect(sent).toContain('gm@example.com, ke.toan@example.com');
+    const again = await svc.tick(new Date(now.getTime() + 60_000));
+    expect(again.sent).toBe(0); // một lần mỗi ngày
+
+    // lễ tân không đặt được báo cáo không có quyền; không sửa / xoá được lịch của người khác
+    const fo = client(ctx.app, await login(ctx.app, 'rc.fo', PW));
+    await fo.post('/api/me/report-schedules').send({ reportKey: 'flash', email: 'fo@example.com' }).expect(400);
+    await fo.delete(`/api/me/report-schedules/${s.id}`).expect(404);
+    await a.patch(`/api/me/report-schedules/${s.id}`).send({ frequency: 'WEEKLY' }).expect(400);
+    await a.patch(`/api/me/report-schedules/${s.id}`).send({ frequency: 'WEEKLY', weekday: 5 }).expect(200);
+    await a.delete(`/api/me/report-schedules/${s.id}`).expect(200);
   });
 });
