@@ -72,6 +72,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/ws/sm', label: 'Trang chủ', icon: LayoutDashboard, roles: [SA, MG, VW] },
       { href: '/sales', label: 'Đại lý, hợp đồng', icon: Briefcase, roles: [SA, MG, AC, FO] },
       { href: '/rates', label: 'Giá, gói, dịch vụ', icon: Tag, roles: [SA, MG, FO, AC, HK] },
+      { href: '/revenue', label: 'Lịch giá, giới hạn bán', icon: CalendarRange, roles: [SA, MG, FO, AC] },
       { href: '/mice', label: 'Sự kiện MICE', icon: PartyPopper, roles: [SA, MG, FO, AC, FNB, HK] },
       { href: '/dashboard', label: 'Báo cáo kinh doanh', icon: BarChart3, roles: [MG, SA, AC, FO, VW] },
     ],

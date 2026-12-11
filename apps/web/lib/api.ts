@@ -536,5 +536,16 @@ export interface Workspace {
   tasks: InboxItem[];
 }
 
+export interface SellRestrictionCell { minStay: number | null; maxStay: number | null; cta: boolean; ctd: boolean; closed: boolean }
+export interface RateCalendar {
+  propertyId: string;
+  businessDate: string;
+  from: string;
+  days: number;
+  dates: string[];
+  ratePlans: { id: string; code: string; name: string }[];
+  ratePlanId: string | null;
+  roomTypes: { id: string; code: string; name: string; rooms: number; baseRate: string; days: { date: string; available: number; price: string; seasonal: boolean; restriction: SellRestrictionCell | null }[] }[];
+}
 export interface KitchenTicket { id: string; station: string; course: number; createdAt: string; createdBy: string | null; number: string; outlet: string; table: string | null; guestName: string | null; covers: number; items: { id: string; name: string; quantity: number; note: string | null; voided: boolean }[] }
 export interface KitchenBoard { stations: Record<string, number>; tickets: KitchenTicket[] }
