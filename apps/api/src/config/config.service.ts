@@ -1,0 +1,169 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma, Role } from '@lc/db';
+import type { AuthUser } from '../auth/auth.types';
+import { can } from '../auth/auth.types';
+import { AuditService } from '../common/audit.service';
+import { isUniqueViolation, PrismaService } from '../prisma/prisma.service';
+import type { AuditQuery, CreateRoomDto, CreateRoomTypeDto, UpdateRoomDto, UpdateRoomTypeDto } from './dto';
+
+const PAGE = 50;
+
+/**
+ * Cấu hình phòng (Opera Configuration > Rooms): hạng phòng, phòng; mọi thay đổi ghi nhật ký.
+ * Không xoá: ngừng dùng phòng (isActive) để giữ lịch sử đặt phòng và chứng từ.
+ */
+@Injectable()
+export class ConfigService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async rooms(propertyId: string) {
+    const prop = await this.prisma.property.findUnique({ where: { id: propertyId }, select: { id: true, name: true, businessDate: true } });
+    if (!prop) throw new NotFoundException('Không có cơ sở');
+    const types = await this.prisma.roomType.findMany({
+      where: { propertyId },
+      orderBy: { code: 'asc' },
+      include: { rooms: { orderBy: { number: 'asc' }, select: { id: true, number: true, kind: true, isActive: true, hkStatus: true } } },
+    });
+    return {
+      property: { id: prop.id, name: prop.name },
+      roomTypes: types.map((t) => ({ id: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, baseRate: String(t.baseRate), extraBedRate: String(t.extraBedRate), rooms: t.rooms })),
+    };
+  }
+
+  async createRoomType(propertyId: string, d: CreateRoomTypeDto, u: AuthUser) {
+    if (!(await this.prisma.property.findUnique({ where: { id: propertyId }, select: { id: true } }))) throw new NotFoundException('Không có cơ sở');
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const t = await tx.roomType.create({ data: { propertyId, code: d.code, name: d.name.trim(), maxAdults: d.maxAdults, baseRate: BigInt(d.baseRate), extraBedRate: BigInt(d.extraBedRate ?? '0') } });
+        await this.audit.log(tx, { actor: u.username, propertyId, action: 'config.room_type.create', entity: 'room_type', entityId: t.id, after: { code: t.code, name: t.name, maxAdults: t.maxAdults, baseRate: d.baseRate, extraBedRate: d.extraBedRate ?? '0' } });
+        return { id: t.id, code: t.code };
+      });
+    } catch (e) {
+      if (isUniqueViolation(e)) throw new ConflictException(`Mã hạng phòng ${d.code} đã có ở cơ sở này`);
+      throw e;
+    }
+  }
+
+  async updateRoomType(id: string, d: UpdateRoomTypeDto, u: AuthUser) {
+    const t = await this.prisma.roomType.findUnique({ where: { id } });
+    if (!t) throw new NotFoundException('Không có hạng phòng');
+    const data: Prisma.RoomTypeUpdateInput = {};
+    if (d.name !== undefined) data.name = d.name.trim();
+    if (d.maxAdults !== undefined) data.maxAdults = d.maxAdults;
+    if (d.baseRate !== undefined) data.baseRate = BigInt(d.baseRate);
+    if (d.extraBedRate !== undefined) data.extraBedRate = BigInt(d.extraBedRate);
+    if (!Object.keys(data).length) throw new BadRequestException('Không có gì để sửa');
+    return this.prisma.$transaction(async (tx) => {
+      const n = await tx.roomType.update({ where: { id }, data });
+      await this.audit.log(tx, {
+        actor: u.username,
+        propertyId: t.propertyId,
+        action: 'config.room_type.update',
+        entity: 'room_type',
+        entityId: id,
+        before: { name: t.name, maxAdults: t.maxAdults, baseRate: String(t.baseRate), extraBedRate: String(t.extraBedRate) },
+        after: { name: n.name, maxAdults: n.maxAdults, baseRate: String(n.baseRate), extraBedRate: String(n.extraBedRate) },
+      });
+      return { id, code: n.code };
+    });
+  }
+
+  async createRoom(propertyId: string, d: CreateRoomDto, u: AuthUser) {
+    const t = await this.prisma.roomType.findUnique({ where: { id: d.roomTypeId }, select: { propertyId: true, code: true } });
+    if (!t || t.propertyId !== propertyId) throw new BadRequestException('Hạng phòng không thuộc cơ sở này');
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const r = await tx.room.create({ data: { propertyId, number: d.number.toUpperCase(), roomTypeId: d.roomTypeId } });
+        await this.audit.log(tx, { actor: u.username, propertyId, action: 'config.room.create', entity: 'room', entityId: r.id, after: { number: r.number, roomType: t.code } });
+        return { id: r.id, number: r.number };
+      });
+    } catch (e) {
+      if (isUniqueViolation(e)) throw new ConflictException(`Phòng ${d.number} đã có ở cơ sở này`);
+      throw e;
+    }
+  }
+
+  /**
+   * Đổi hạng hoặc ngừng dùng phòng. Phòng còn đêm đặt / khoá từ ngày kinh doanh trở đi thì phải chuyển khách trước,
+   * vì tồn phòng theo hạng và giá của các đặt phòng đó sẽ sai.
+   */
+  async updateRoom(id: string, d: UpdateRoomDto, u: AuthUser) {
+    const r = await this.prisma.room.findUnique({ where: { id }, include: { roomType: { select: { code: true } }, property: { select: { businessDate: true } } } });
+    if (!r) throw new NotFoundException('Không có phòng');
+    const changeType = d.roomTypeId !== undefined && d.roomTypeId !== r.roomTypeId;
+    const deactivate = d.isActive === false && r.isActive;
+    if (!changeType && d.isActive === undefined) throw new BadRequestException('Không có gì để sửa');
+    let newType: { code: string } | null = null;
+    if (changeType) {
+      const t = await this.prisma.roomType.findUnique({ where: { id: d.roomTypeId! }, select: { propertyId: true, code: true } });
+      if (!t || t.propertyId !== r.propertyId) throw new BadRequestException('Hạng phòng không thuộc cơ sở này');
+      newType = t;
+    }
+    if (changeType || deactivate) {
+      const busy = await this.prisma.roomNight.findFirst({ where: { roomId: id, night: { gte: r.property.businessDate } }, orderBy: { night: 'asc' }, select: { night: true } });
+      if (busy) throw new ConflictException(`Phòng ${r.number} còn đặt phòng hoặc khoá từ đêm ${busy.night.toISOString().slice(0, 10)}: chuyển khách hoặc trả phòng hỏng trước`);
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const n = await tx.room.update({ where: { id }, data: { ...(changeType ? { roomTypeId: d.roomTypeId } : {}), ...(d.isActive !== undefined ? { isActive: d.isActive } : {}) } });
+      await this.audit.log(tx, {
+        actor: u.username,
+        propertyId: r.propertyId,
+        action: 'config.room.update',
+        entity: 'room',
+        entityId: id,
+        before: { roomType: r.roomType.code, isActive: r.isActive },
+        after: { roomType: newType?.code ?? r.roomType.code, isActive: n.isActive },
+      });
+      return { id, number: n.number, isActive: n.isActive };
+    });
+  }
+
+  /**
+   * Nhật ký hệ thống (Opera Changes Log): ai làm gì, khi nào, trên đối tượng nào.
+   * Quản lý một cơ sở chỉ xem nhật ký cơ sở của mình; dòng nhạy cảm (lương, giấy tờ) chỉ quản trị xem được nội dung.
+   */
+  async auditLogs(q: AuditQuery, u: AuthUser) {
+    const admin = can(u, [], null) && u.roles.some((r) => r.role === Role.ADMIN);
+    const chain = admin || u.roles.some((r) => r.propertyId === null && r.role === Role.MANAGER);
+    const own = [...new Set(u.roles.filter((r) => r.role === Role.MANAGER && r.propertyId).map((r) => r.propertyId as string))];
+    if (q.propertyId && !chain && !own.includes(q.propertyId)) throw new ForbiddenException('Không xem được nhật ký cơ sở này');
+    const where: Prisma.AuditLogWhereInput = {
+      ...(q.propertyId ? { propertyId: q.propertyId } : chain ? {} : { propertyId: { in: own } }),
+      ...(q.actor ? { actor: { contains: q.actor, mode: 'insensitive' } } : {}),
+      ...(q.entity ? { entity: q.entity } : {}),
+      ...(q.entityId ? { entityId: q.entityId } : {}),
+      ...(q.action ? { action: { contains: q.action, mode: 'insensitive' } } : {}),
+      ...(q.sensitiveOnly ? { sensitive: true } : {}),
+      ...(q.from || q.to
+        ? { at: { ...(q.from ? { gte: new Date(`${q.from}T00:00:00+07:00`) } : {}), ...(q.to ? { lt: new Date(new Date(`${q.to}T00:00:00+07:00`).getTime() + 864e5) } : {}) } }
+        : {}),
+    };
+    const page = q.page ?? 1;
+    const [total, rows, entities] = await Promise.all([
+      this.prisma.auditLog.count({ where }),
+      this.prisma.auditLog.findMany({ where, orderBy: { at: 'desc' }, take: PAGE, skip: (page - 1) * PAGE }),
+      this.prisma.auditLog.groupBy({ by: ['entity'], where: chain ? {} : { propertyId: { in: own } }, orderBy: { entity: 'asc' } }),
+    ]);
+    return {
+      total,
+      page,
+      size: PAGE,
+      entities: entities.map((e) => e.entity),
+      rows: rows.map((r) => ({
+        id: String(r.id),
+        at: r.at.toISOString(),
+        actor: r.actor,
+        propertyId: r.propertyId,
+        action: r.action,
+        entity: r.entity,
+        entityId: r.entityId,
+        sensitive: r.sensitive,
+        before: r.sensitive && !admin ? null : r.before,
+        after: r.sensitive && !admin ? null : r.after,
+      })),
+    };
+  }
+}

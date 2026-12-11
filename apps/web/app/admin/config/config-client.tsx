@@ -1,0 +1,102 @@
+'use client';
+import { useState } from 'react';
+import type { RoomConfig } from '@/lib/api';
+import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { MoneyInput } from '@/components/ui/input';
+import { ui } from '@/lib/ui';
+import { cn } from '@/lib/utils';
+import { createRoom, createRoomType, updateRoom, updateRoomType } from '../actions';
+import { useAct } from '../admin-client';
+
+type RT = RoomConfig['roomTypes'][number];
+type Room = RT['rooms'][number];
+
+/** Thêm hoặc sửa hạng phòng: mã không đổi sau khi tạo (đặt phòng, hợp đồng, giá đã tham chiếu) */
+export function RoomTypeDialog({ propertyId, type }: { propertyId: string; type?: RT }) {
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState(type?.code ?? '');
+  const [name, setName] = useState(type?.name ?? '');
+  const [maxAdults, setMaxAdults] = useState(String(type?.maxAdults ?? 2));
+  const [baseRate, setBaseRate] = useState(type?.baseRate ?? '');
+  const [extraBed, setExtraBed] = useState(type?.extraBedRate ?? '0');
+  const { go, pending, note, setErr } = useAct();
+  const valid = (type || /^[A-Z0-9_]{2,12}$/.test(code)) && name.trim().length >= 2 && Number(maxAdults) >= 1 && /^\d+$/.test(baseRate);
+  const save = () => {
+    const body = { name: name.trim(), maxAdults: Number(maxAdults), baseRate, extraBedRate: extraBed || '0' };
+    go(() => (type ? updateRoomType(type.id, body) : createRoomType(propertyId, { code, ...body })), () => setOpen(false));
+  };
+  return (
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); setErr(''); }}>
+      <DialogTrigger className={type ? ui.small : ui.primary}>{type ? 'Sửa' : 'Thêm hạng phòng'}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{type ? `Hạng phòng ${type.code}` : 'Thêm hạng phòng'}</DialogTitle>
+          <DialogDescription>Giá công bố đã gồm phí phục vụ 5% và VAT. Mã hạng phòng không đổi sau khi tạo.</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3 text-sm sm:grid-cols-2">
+          <label className="space-y-1">Mã<input className={ui.input} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} disabled={!!type} placeholder="DLX" maxLength={12} /></label>
+          <label className="space-y-1">Tên<input className={ui.input} value={name} onChange={(e) => setName(e.target.value)} placeholder="Deluxe hướng vườn" /></label>
+          <label className="space-y-1">Người lớn tối đa<input type="number" min={1} max={20} className={ui.input} value={maxAdults} onChange={(e) => setMaxAdults(e.target.value)} /></label>
+          <label className="space-y-1">Giá công bố mỗi đêm<MoneyInput value={baseRate} onValueChange={setBaseRate} /></label>
+          <label className="space-y-1">Phụ thu giường phụ mỗi đêm<MoneyInput value={extraBed} onValueChange={setExtraBed} /></label>
+        </div>
+        {note}
+        <button className={ui.primary} disabled={pending || !valid} onClick={save}>{type ? 'Lưu hạng phòng' : 'Tạo hạng phòng'}</button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Thêm phòng vào hạng */
+export function AddRoom({ propertyId, roomTypeId }: { propertyId: string; roomTypeId: string }) {
+  const [num, setNum] = useState('');
+  const { go, pending, note } = useAct();
+  return (
+    <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); go(() => createRoom(propertyId, { number: num.trim(), roomTypeId }), () => setNum('')); }}>
+      <input aria-label="Số phòng mới" className={cn(ui.input, 'w-28')} value={num} onChange={(e) => setNum(e.target.value)} placeholder="Số phòng" maxLength={12} />
+      <button className={ui.small} disabled={pending || !/^[A-Za-z0-9-]{1,12}$/.test(num.trim())}>Thêm phòng</button>
+      {note}
+    </form>
+  );
+}
+
+/** Phòng: đổi hạng hoặc ngừng dùng / dùng lại. API chặn khi phòng còn đặt phòng từ ngày kinh doanh trở đi. */
+export function RoomChip({ room, types }: { room: Room; types: RT[] }) {
+  const [open, setOpen] = useState(false);
+  const cur = types.find((t) => t.rooms.some((r) => r.id === room.id));
+  const [typeId, setTypeId] = useState(cur?.id ?? '');
+  const { go, pending, note, setErr } = useAct();
+  return (
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); setErr(''); setTypeId(cur?.id ?? ''); }}>
+      <DialogTrigger className={cn('inline-flex h-10 min-w-14 items-center justify-center gap-1 rounded-md border px-3 text-sm font-medium tabular-nums hover:border-primary sm:h-8', !room.isActive && 'border-dashed text-muted-foreground line-through')} aria-label={`Phòng ${room.number}${room.isActive ? '' : ', ngừng dùng'}`}>
+        {room.number}
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Phòng {room.number}</DialogTitle>
+          <DialogDescription>{room.isActive ? 'Đang dùng' : 'Đã ngừng dùng'}{room.kind !== 'STANDARD' ? `. Loại ${room.kind}` : ''}</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3 text-sm sm:grid-cols-[1fr_auto] sm:items-end">
+          <label className="space-y-1">Hạng phòng
+            <select className={ui.input} value={typeId} onChange={(e) => setTypeId(e.target.value)}>
+              {types.map((t) => <option key={t.id} value={t.id}>{t.code}: {t.name}</option>)}
+            </select>
+          </label>
+          <button className={ui.ghost} disabled={pending || typeId === cur?.id} onClick={() => go(() => updateRoom(room.id, { roomTypeId: typeId }), () => setOpen(false))}>Đổi hạng</button>
+        </div>
+        {room.isActive ? (
+          <button className={ui.danger} disabled={pending} onClick={() => go(() => updateRoom(room.id, { isActive: false }), () => setOpen(false))}>Ngừng dùng phòng</button>
+        ) : (
+          <button className={ui.primary} disabled={pending} onClick={() => go(() => updateRoom(room.id, { isActive: true }), () => setOpen(false))}>Dùng lại phòng</button>
+        )}
+        <p className="text-xs text-muted-foreground">Phòng còn đặt phòng hoặc đang khoá hỏng từ ngày kinh doanh trở đi thì phải chuyển khách trước khi đổi hạng hoặc ngừng dùng.</p>
+        {note}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function InactiveBadge({ n }: { n: number }) {
+  return n ? <Badge variant="outline">{n} phòng ngừng dùng</Badge> : null;
+}

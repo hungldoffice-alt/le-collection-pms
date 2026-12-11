@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 import { createPosition, createUser, loadTemplates, lockUser, setPositions, unlockUser, updatePosition, updateUser, userAccess } from './actions';
 import { ROLE_ORDER, ROLE_VI } from './labels';
 
-function useAct() {
+export function useAct() {
   const router = useRouter();
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');

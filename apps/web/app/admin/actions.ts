@@ -26,3 +26,7 @@ export const userAccess = (id: string) => run(() => api<UserAccess[]>(`/users/${
 export const createPosition = (body: Record<string, unknown>) => run(() => send('/positions', 'POST', body));
 export const updatePosition = (id: string, body: Record<string, unknown>) => run(() => send(`/positions/${id}`, 'PATCH', body));
 export const loadTemplates = () => run(() => send<{ created: number }>('/positions/load-templates', 'POST'));
+export const createRoomType = (propertyId: string, body: { code: string; name: string; maxAdults: number; baseRate: string; extraBedRate?: string }) => run(() => send(`/properties/${propertyId}/room-types`, 'POST', body));
+export const updateRoomType = (id: string, body: { name?: string; maxAdults?: number; baseRate?: string; extraBedRate?: string }) => run(() => send(`/room-types/${id}`, 'PATCH', body));
+export const createRoom = (propertyId: string, body: { number: string; roomTypeId: string }) => run(() => send(`/properties/${propertyId}/rooms`, 'POST', body));
+export const updateRoom = (id: string, body: { roomTypeId?: string; isActive?: boolean }) => run(() => send(`/rooms/${id}`, 'PATCH', body));
