@@ -141,7 +141,7 @@ export class ReservationsController {
   @Post('reservations')
   @Perm('FO.RES.NEW')
   create(@Body() dto: CreateReservationDto, @CurrentUser() u?: AuthUser) {
-    return this.reservations.create(dto, u?.username);
+    return this.reservations.create(dto, u?.username, u);
   }
 
   @Allow(R.CASHIER, 'reservation')

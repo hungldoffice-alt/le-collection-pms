@@ -98,7 +98,7 @@ export class InventoryService {
     const rooms = await this.prisma.room.findMany({
       where: { propertyId, isActive: true },
       orderBy: { number: 'asc' },
-      select: { id: true, number: true, kind: true, hkStatus: true, roomType: { select: { id: true, code: true, name: true } }, children: { select: { childRoomId: true } } },
+      select: { id: true, number: true, kind: true, hkStatus: true, roomType: { select: { id: true, code: true, name: true, isSellable: true } }, children: { select: { childRoomId: true } } },
     });
     const occ = await this.prisma.roomNight.findMany({
       where: { propertyId, night: { gte: toDbDate(from), lt: toDbDate(to) } },
@@ -131,11 +131,12 @@ export class InventoryService {
     return { propertyId, from, to, rooms: out };
   }
 
-  /** Số phòng trống theo hạng phòng và đêm (đẩy lên OTA). Nguyên căn và phòng con loại trừ nhau. */
+  /** Số phòng trống theo hạng phòng và đêm (đẩy lên OTA). Nguyên căn và phòng con loại trừ nhau. Không gồm loại phòng Nội bộ. */
   async inventory(propertyId: string, from: IsoDate, to: IsoDate) {
     const g = await this.grid(propertyId, from, to);
     const by: Record<string, { roomTypeId: string; code: string; name: string; available: Record<IsoDate, number> }> = {};
     for (const r of g.rooms) {
+      if (!r.roomType.isSellable) continue; // loại phòng Nội bộ: không mở bán
       const k = r.roomType.id;
       by[k] ??= { roomTypeId: k, code: r.roomType.code, name: r.roomType.name, available: Object.fromEntries(r.nights.map((n) => [n.date, 0])) };
       for (const n of r.nights) if (n.state === 'FREE') by[k].available[n.date] += 1;

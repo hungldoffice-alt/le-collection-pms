@@ -1,7 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { ReservationStatus, RoomKind, RoomNightKind } from '@lc/db';
+import { ReservationStatus, RoomNightKind } from '@lc/db';
 import { IsoDate, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { SELLABLE_ROOM } from '../common/sellable';
 
 const addDays = (d: IsoDate, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const LIVE: ReservationStatus[] = [ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN, ReservationStatus.CHECKED_OUT, ReservationStatus.TENTATIVE];
@@ -9,7 +10,7 @@ const LIVE: ReservationStatus[] = [ReservationStatus.CONFIRMED, ReservationStatu
 /**
  * Số liệu tổng quan một cơ sở, tính từ đêm chiếm phòng (room_nights) và giá/đêm của từng phòng đã đặt.
  * Giá/đêm đã gồm phí phục vụ và VAT (giá gộp), nên ADR, RevPAR, doanh thu ở đây là số gộp, chưa phải doanh thu thuần.
- * Phòng khả dụng = phòng đang bán, trừ nguyên căn villa (tránh đếm hai lần với phòng con), trừ phòng hỏng trong đêm.
+ * Phòng khả dụng = phòng đang bán (không gồm loại Nội bộ), trừ nguyên căn villa (tránh đếm hai lần với phòng con), trừ phòng hỏng trong đêm.
  */
 @Injectable()
 export class DashboardService {
@@ -24,7 +25,7 @@ export class DashboardService {
     const dates = nightsBetween(from, to);
 
     const rooms = await this.prisma.room.findMany({
-      where: { propertyId, isActive: true, kind: { not: RoomKind.WHOLE_VILLA } },
+      where: { propertyId, ...SELLABLE_ROOM },
       select: { id: true, roomType: { select: { code: true, name: true } } },
     });
     const roomIds = rooms.map((r) => r.id);
@@ -32,7 +33,7 @@ export class DashboardService {
       where: { propertyId, roomId: { in: roomIds }, night: { gte: toDbDate(from), lt: toDbDate(to) } },
       select: {
         roomId: true, night: true, kind: true,
-        reservationRoom: { select: { ratePerNight: true, reservation: { select: { status: true, channel: true, agent: { select: { name: true } } } } } },
+        reservationRoom: { select: { ratePerNight: true, reservation: { select: { status: true, houseUse: true, channel: true, agent: { select: { name: true } } } } } },
       },
     });
 
@@ -51,7 +52,7 @@ export class DashboardService {
       if (!day) continue;
       if (n.kind === RoomNightKind.OUT_OF_ORDER) { day.outOfOrder++; continue; }
       const res = n.reservationRoom?.reservation;
-      if (n.kind !== RoomNightKind.OCCUPIED || !res || !LIVE.includes(res.status)) continue;
+      if (n.kind !== RoomNightKind.OCCUPIED || !res || res.houseUse || !LIVE.includes(res.status)) continue;
       const rate = n.reservationRoom!.ratePerNight;
       day.occupied++;
       day.revenue += rate;

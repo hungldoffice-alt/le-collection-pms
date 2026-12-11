@@ -9,6 +9,7 @@ export const CONFIRM_RULES = {
   // Mức 1: việc hằng ngày nhưng đụng tới khách hoặc tiền
   'fo.checkin': { level: 1, label: 'Nhận phòng' },
   'fo.checkin_dirty': { level: 2, label: 'Nhận phòng khi phòng chưa sạch' },
+  'fo.house_use': { level: 2, label: 'Đặt phòng Nội bộ / Khách mời (giá 0)' },
   'fo.checkout': { level: 1, label: 'Trả phòng' },
   'fo.move_room': { level: 1, label: 'Đổi phòng' },
   'pay.pay': { level: 1, label: 'Ghi sổ chi lương' },
@@ -30,6 +31,7 @@ export const CONFIRM_RULES = {
   'fo.checkout_undo': { level: 2, label: 'Huỷ trả phòng' },
   'ap.supplier_toggle': { level: 1, label: 'Ngừng dùng, dùng lại nhà cung cấp' },
   'sys.room_toggle': { level: 1, label: 'Ngừng dùng, dùng lại phòng' },
+  'sys.room_type_house_use': { level: 1, label: 'Chuyển loại phòng sang Nội bộ hoặc mở bán lại' },
   'sys.user_unlock': { level: 1, label: 'Mở khoá tài khoản' },
   'sys.discard_changes': { level: 1, label: 'Bỏ thay đổi chưa lưu' },
   'fo.guest_merge': { level: 2, label: 'Gộp hồ sơ khách' },

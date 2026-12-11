@@ -53,7 +53,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     const nights = nightsBetween(checkIn, checkOut);
     const inv = await this.inventory.inventory(propertyId, checkIn, checkOut);
     const held = await protectedRooms(this.prisma, propertyId, checkIn, checkOut); // allotment giữ cho đại lý
-    const types = await this.prisma.roomType.findMany({ where: { propertyId }, select: { id: true, code: true, name: true, baseRate: true, maxAdults: true } });
+    const types = await this.prisma.roomType.findMany({ where: { propertyId, isSellable: true }, select: { id: true, code: true, name: true, baseRate: true, maxAdults: true } });
     // Giới hạn bán (ngừng bán, CTA/CTD, số đêm tối thiểu/tối đa) chặn hẳn trên kênh online
     const blocked = new Set<string>();
     for (const t of types) if ((await checkRestrictions(this.prisma, t.id, checkIn, checkOut)).length) blocked.add(t.id);

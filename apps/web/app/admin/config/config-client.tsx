@@ -21,10 +21,23 @@ export function RoomTypeDialog({ propertyId, type }: { propertyId: string; type?
   const [maxAdults, setMaxAdults] = useState(String(type?.maxAdults ?? 2));
   const [baseRate, setBaseRate] = useState(type?.baseRate ?? '');
   const [extraBed, setExtraBed] = useState(type?.extraBedRate ?? '0');
+  const [internal, setInternal] = useState(type ? !type.isSellable : false);
+  const confirm = useConfirm();
   const { go, pending, note, setErr } = useAct();
   const valid = (type || /^[A-Z0-9_]{2,12}$/.test(code)) && name.trim().length >= 2 && Number(maxAdults) >= 1 && /^\d+$/.test(baseRate);
   const save = () => {
-    const body = { name: name.trim(), maxAdults: Number(maxAdults), baseRate, extraBedRate: extraBed || '0' };
+    const body = { name: name.trim(), maxAdults: Number(maxAdults), baseRate, extraBedRate: extraBed || '0', isSellable: !internal };
+    if (type && type.isSellable !== !internal) {
+      void confirm({
+        action: 'sys.room_type_house_use',
+        subject: `${type.code} · ${type.name}`,
+        details: [internal
+          ? 'Phòng loại này không còn hiện ở tìm phòng trống, đặt trực tuyến, OTA, lưới giá, và không tính vào công suất, ADR, RevPAR. Chỉ đặt được dạng Nội bộ / Khách mời.'
+          : 'Phòng loại này được bán lại trên mọi kênh và tính vào công suất.'],
+        confirmLabel: internal ? 'Chuyển sang Nội bộ' : 'Mở bán lại',
+      }).then((ok) => ok && go(() => updateRoomType(type.id, body), () => setOpen(false)));
+      return;
+    }
     go(() => (type ? updateRoomType(type.id, body) : createRoomType(propertyId, { code, ...body })), () => setOpen(false));
   };
   return (
@@ -41,6 +54,13 @@ export function RoomTypeDialog({ propertyId, type }: { propertyId: string; type?
           <label className="space-y-1">Người lớn tối đa<input type="number" min={1} max={20} className={ui.input} value={maxAdults} onChange={(e) => setMaxAdults(e.target.value)} /></label>
           <label className="space-y-1">Giá công bố mỗi đêm<MoneyInput value={baseRate} onValueChange={setBaseRate} /></label>
           <label className="space-y-1">Phụ thu giường phụ mỗi đêm<MoneyInput value={extraBed} onValueChange={setExtraBed} /></label>
+          <label className="flex items-start gap-3 sm:col-span-2">
+            <input type="checkbox" className="mt-1 size-5" checked={internal} onChange={(e) => setInternal(e.target.checked)} />
+            <span>
+              <span className="font-medium">Không mở bán (nội bộ)</span>
+              <span className="block text-muted-foreground">Chỉ cho nhân viên hoặc khách mời ở, giá 0. Không hiện trên OTA, đặt trực tuyến, lưới giá; không tính công suất.</span>
+            </span>
+          </label>
         </div>
         {note}
         <button className={ui.primary} disabled={pending || !valid} onClick={save}>{type ? 'Lưu hạng phòng' : 'Tạo hạng phòng'}</button>

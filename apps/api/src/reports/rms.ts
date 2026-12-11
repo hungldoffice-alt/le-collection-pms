@@ -1,8 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
-import { RoomKind, RoomNightKind, type PrismaClient } from '@lc/db';
+import { RoomNightKind, type PrismaClient } from '@lc/db';
 import { addDays, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
 import type { TableData } from '../common/xlsx';
 import { planNightlyRates } from '../rates/pricing';
+import { SELLABLE_ROOM, SOLD_NIGHT } from '../common/sellable';
 
 /**
  * Quản trị doanh thu đơn giản (RMS, học từ ASTA): gợi ý giá theo công suất đã bán, lượng đặt mới 7 ngày qua và số ngày còn lại.
@@ -30,10 +31,10 @@ export function suggestStep(occ: number, pickupShare: number, leadDays: number):
 export async function rateSuggestions(db: PrismaClient, pid: string, from: IsoDate, to: IsoDate, today: IsoDate): Promise<Out> {
   if (Date.parse(to) - Date.parse(from) > 62 * 864e5) throw new BadRequestException('Gợi ý giá tối đa 2 tháng mỗi lần');
   const [types, plans, nights] = await Promise.all([
-    db.roomType.findMany({ where: { propertyId: pid, rooms: { some: { isActive: true, kind: { not: RoomKind.WHOLE_VILLA } } } }, include: { _count: { select: { rooms: { where: { isActive: true, kind: { not: RoomKind.WHOLE_VILLA } } } } } }, orderBy: { code: 'asc' } }),
+    db.roomType.findMany({ where: { propertyId: pid, isSellable: true, rooms: { some: SELLABLE_ROOM } }, include: { _count: { select: { rooms: { where: SELLABLE_ROOM } } } }, orderBy: { code: 'asc' } }),
     db.ratePlan.findMany({ where: { propertyId: pid, isActive: true }, orderBy: [{ sort: 'asc' }, { code: 'asc' }], select: { id: true, code: true } }),
     db.roomNight.findMany({
-      where: { propertyId: pid, night: { gte: toDbDate(from), lte: toDbDate(to) }, room: { isActive: true, kind: { not: RoomKind.WHOLE_VILLA } } },
+      where: { propertyId: pid, night: { gte: toDbDate(from), lte: toDbDate(to) }, room: SELLABLE_ROOM, AND: [SOLD_NIGHT] },
       select: { night: true, kind: true, createdAt: true, room: { select: { roomTypeId: true } }, reservationRoom: { select: { ratePerNight: true, nightRates: { select: { night: true, rate: true } } } } },
     }),
   ]);
@@ -91,10 +92,10 @@ export async function revenuePace(db: PrismaClient, pid: string, from: IsoDate, 
   if (Date.parse(to) - Date.parse(from) > 92 * 864e5) throw new BadRequestException('Tối đa 3 tháng mỗi lần');
   const lyFrom = addDays(from, -364);
   const lyTo = addDays(to, -364);
-  const rooms = await db.room.count({ where: { propertyId: pid, isActive: true, kind: { not: RoomKind.WHOLE_VILLA } } });
+  const rooms = await db.room.count({ where: { propertyId: pid, ...SELLABLE_ROOM } });
   const load = (a: IsoDate, b: IsoDate) =>
     db.roomNight.findMany({
-      where: { propertyId: pid, night: { gte: toDbDate(a), lte: toDbDate(b) }, room: { kind: { not: RoomKind.WHOLE_VILLA } }, OR: [{ kind: RoomNightKind.OUT_OF_ORDER }, { kind: RoomNightKind.OCCUPIED, reservationRoom: { reservation: { status: { in: ['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'TENTATIVE'] } } } }] },
+      where: { propertyId: pid, night: { gte: toDbDate(a), lte: toDbDate(b) }, AND: [SOLD_NIGHT], OR: [{ kind: RoomNightKind.OUT_OF_ORDER }, { kind: RoomNightKind.OCCUPIED, reservationRoom: { reservation: { status: { in: ['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'TENTATIVE'] } } } }] },
       select: { night: true, kind: true, reservationRoom: { select: { ratePerNight: true, nightRates: { select: { night: true, rate: true } } } } },
     });
   const [cur, ly] = await Promise.all([load(from, to), load(lyFrom, lyTo)]);

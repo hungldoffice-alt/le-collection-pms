@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { routeFolioTx } from '../folio/routing';
-import { HousekeepingStatus, NightAuditStatus, Prisma, ReservationStatus, RoomKind } from '@lc/db';
+import { HousekeepingStatus, NightAuditStatus, Prisma, ReservationStatus } from '@lc/db';
 import { addDays, buildJournal, type DepartmentCode, fromDbDate, journalToMisaCsv, toDbDate } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyExclusive } from '../common/property-lock';
@@ -11,6 +11,7 @@ import { chargeFee, quoteFee } from '../reservations/cancel-fee';
 import { postNightAuditTx } from '../accounting/accounting.service';
 import { LedgerService } from '../accounting/ledger.service';
 import { postEventChargesTx } from '../mice/posting';
+import { SELLABLE_ROOM, SOLD_NIGHT } from '../common/sellable';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD', LE_HARMONY: 'HMN' };
 const pct = (num: bigint, den: bigint) => (den === 0n ? 0 : Number((num * 10000n) / den) / 100);
@@ -212,10 +213,11 @@ export class NightAuditService {
     const lines = await tx.folioLine.findMany({ where: { nightAuditId: na.id }, select: { usaliDept: true, revenueAccount: true, net: true, serviceCharge: true, vat: true, gross: true, sourceKey: true } });
     const payments = await tx.payment.findMany({ where: { nightAuditId: na.id }, select: { method: true, amount: true, agentId: true } });
 
-    const roomsAvailable = BigInt(await tx.room.count({ where: { propertyId, isActive: true, kind: { not: RoomKind.WHOLE_VILLA } } }));
+    // Không tính loại phòng Nội bộ (isSellable = false) và đặt phòng Nội bộ / Khách mời vào công suất.
+    const roomsAvailable = BigInt(await tx.room.count({ where: { propertyId, ...SELLABLE_ROOM } }));
     // Phòng có khách đêm nay: đêm OCCUPIED/VIRTUAL_BLOCK của đặt phòng đang ở, không đếm phòng cha nguyên căn (đã đếm qua phòng con).
     const roomsOccupied = BigInt(
-      await tx.roomNight.count({ where: { propertyId, night: bd, room: { kind: { not: RoomKind.WHOLE_VILLA } }, reservationRoom: { reservation: { status: ReservationStatus.CHECKED_IN } } } }),
+      await tx.roomNight.count({ where: { propertyId, night: bd, room: SOLD_NIGHT.room, reservationRoom: { reservation: { status: ReservationStatus.CHECKED_IN, houseUse: false } } } }),
     );
     const byDept: Record<string, { net: bigint; serviceCharge: bigint; vat: bigint; gross: bigint }> = {};
     for (const l of lines) {

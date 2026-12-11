@@ -106,6 +106,7 @@ export class ReservationExtrasService {
       for (const roomId of ids) {
         const room = await tx.room.findFirst({ where: { id: roomId, propertyId: res.propertyId, isActive: true }, include: { roomType: true } });
         if (!room) throw new NotFoundException('Không tìm thấy phòng trong cơ sở này');
+        if (!room.roomType.isSellable) throw new BadRequestException(`Phòng ${room.number} thuộc loại Nội bộ, chỉ dành cho đặt phòng Nội bộ / Khách mời`);
         const rr = await tx.reservationRoom.create({ data: { reservationId: id, roomId, ratePerNight: dto.ratePerNight !== undefined ? BigInt(dto.ratePerNight) : room.roomType.baseRate } });
         await this.inventory.hold(tx, { propertyId: res.propertyId, roomId, reservationRoomId: rr.id, checkIn: ci, checkOut: co });
       }

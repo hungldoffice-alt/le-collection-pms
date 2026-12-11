@@ -29,7 +29,7 @@ export class ConfigService {
     });
     return {
       property: { id: prop.id, name: prop.name },
-      roomTypes: types.map((t) => ({ id: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, baseRate: String(t.baseRate), extraBedRate: String(t.extraBedRate), rooms: t.rooms })),
+      roomTypes: types.map((t) => ({ id: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, isSellable: t.isSellable, baseRate: String(t.baseRate), extraBedRate: String(t.extraBedRate), rooms: t.rooms })),
     };
   }
 
@@ -37,8 +37,8 @@ export class ConfigService {
     if (!(await this.prisma.property.findUnique({ where: { id: propertyId }, select: { id: true } }))) throw new NotFoundException('Không có cơ sở');
     try {
       return await this.prisma.$transaction(async (tx) => {
-        const t = await tx.roomType.create({ data: { propertyId, code: d.code, name: d.name.trim(), maxAdults: d.maxAdults, baseRate: BigInt(d.baseRate), extraBedRate: BigInt(d.extraBedRate ?? '0') } });
-        await this.audit.log(tx, { actor: u.username, propertyId, action: 'config.room_type.create', entity: 'room_type', entityId: t.id, after: { code: t.code, name: t.name, maxAdults: t.maxAdults, baseRate: d.baseRate, extraBedRate: d.extraBedRate ?? '0' } });
+        const t = await tx.roomType.create({ data: { propertyId, code: d.code, name: d.name.trim(), maxAdults: d.maxAdults, baseRate: BigInt(d.baseRate), extraBedRate: BigInt(d.extraBedRate ?? '0'), isSellable: d.isSellable ?? true } });
+        await this.audit.log(tx, { actor: u.username, propertyId, action: 'config.room_type.create', entity: 'room_type', entityId: t.id, after: { code: t.code, name: t.name, maxAdults: t.maxAdults, baseRate: d.baseRate, extraBedRate: d.extraBedRate ?? '0', isSellable: t.isSellable } });
         return { id: t.id, code: t.code };
       });
     } catch (e) {
@@ -84,8 +84,20 @@ export class ConfigService {
     if (d.maxAdults !== undefined) data.maxAdults = d.maxAdults;
     if (d.baseRate !== undefined) data.baseRate = BigInt(d.baseRate);
     if (d.extraBedRate !== undefined) data.extraBedRate = BigInt(d.extraBedRate);
+    if (d.isSellable !== undefined && d.isSellable !== t.isSellable) data.isSellable = d.isSellable;
     if (!Object.keys(data).length) throw new BadRequestException('Không có gì để sửa');
     return this.prisma.$transaction(async (tx) => {
+      if (data.isSellable === false) {
+        // Chuyển sang Nội bộ: không còn đêm phòng bán (khác Nội bộ / Khách mời) từ ngày kinh doanh, không còn trong hợp đồng / khối sự kiện
+        const p = await tx.property.findUniqueOrThrow({ where: { id: t.propertyId }, select: { businessDate: true } });
+        const sold = await tx.reservation.findMany({
+          where: { houseUse: false, status: { notIn: ['CANCELLED', 'NO_SHOW', 'CHECKED_OUT'] }, rooms: { some: { room: { roomTypeId: id }, nights: { some: { night: { gte: p.businessDate } } } } } },
+          select: { code: true }, take: 5,
+        });
+        if (sold.length) throw new ConflictException(`Còn đặt phòng bán ở loại này (${sold.map((r) => r.code).join(', ')}). Chuyển phòng hoặc đổi sang Nội bộ / Khách mời trước.`);
+        if (await tx.contractRate.count({ where: { roomTypeId: id, contract: { isActive: true } } })) throw new ConflictException('Loại phòng đang có giá trong hợp đồng đại lý. Bỏ giá hợp đồng trước.');
+        if (await tx.eventRoomBlock.count({ where: { roomTypeId: id, night: { gte: p.businessDate }, rooms: { gt: 0 } } })) throw new ConflictException('Loại phòng đang giữ khối cho sự kiện. Bỏ khối phòng trước.');
+      }
       const n = await tx.roomType.update({ where: { id }, data });
       await this.audit.log(tx, {
         actor: u.username,
@@ -93,8 +105,8 @@ export class ConfigService {
         action: 'config.room_type.update',
         entity: 'room_type',
         entityId: id,
-        before: { name: t.name, maxAdults: t.maxAdults, baseRate: String(t.baseRate), extraBedRate: String(t.extraBedRate) },
-        after: { name: n.name, maxAdults: n.maxAdults, baseRate: String(n.baseRate), extraBedRate: String(n.extraBedRate) },
+        before: { name: t.name, maxAdults: t.maxAdults, baseRate: String(t.baseRate), extraBedRate: String(t.extraBedRate), isSellable: t.isSellable },
+        after: { name: n.name, maxAdults: n.maxAdults, baseRate: String(n.baseRate), extraBedRate: String(n.extraBedRate), isSellable: n.isSellable },
       });
       return { id, code: n.code };
     });

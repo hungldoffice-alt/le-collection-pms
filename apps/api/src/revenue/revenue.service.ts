@@ -44,7 +44,7 @@ export class RevenueService {
     const to = addDays(from, days); // không gồm
     const dates = stayNights(from, to);
     const [types, inv, plans, rows] = await Promise.all([
-      this.prisma.roomType.findMany({ where: { propertyId, rooms: { some: { isActive: true } } }, include: { _count: { select: { rooms: { where: { isActive: true } } } } }, orderBy: { code: 'asc' } }),
+      this.prisma.roomType.findMany({ where: { propertyId, isSellable: true, rooms: { some: { isActive: true } } }, include: { _count: { select: { rooms: { where: { isActive: true } } } } }, orderBy: { code: 'asc' } }),
       this.inventory.inventory(propertyId, from, to),
       this.prisma.ratePlan.findMany({ where: { propertyId, isActive: true }, orderBy: [{ sort: 'asc' }, { code: 'asc' }], select: { id: true, code: true, name: true } }),
       this.prisma.sellRestriction.findMany({ where: { propertyId, date: { gte: toDbDate(from), lt: toDbDate(to) } } }),

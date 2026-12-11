@@ -2,6 +2,7 @@ import { hasRooms } from '@lc/shared';
 import { hasPermAt } from '@/lib/perm';
 import type { Me, Property, RoomConfig } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
+import { Badge } from '@/components/ui/badge';
 import { EmptyState, Money, PageHeader } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
 import { AddRoom, InactiveBadge, RoomChip, RoomTypeDialog } from './config-client';
@@ -40,6 +41,7 @@ export default async function ConfigPage({ searchParams }: { searchParams: { pro
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs text-muted-foreground">{t.code}</span>
                       <h2 className="font-semibold">{t.name}</h2>
+                      {!t.isSellable && <Badge variant="outline">Nội bộ</Badge>}
                       <InactiveBadge n={inactive} />
                     </div>
                     <p className="text-sm text-muted-foreground">
