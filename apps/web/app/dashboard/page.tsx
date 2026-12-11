@@ -1,3 +1,4 @@
+import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { CalendarRange } from 'lucide-react';
 import { OccupancyBars, OccupancyRing, RankBars } from '@/components/pms/charts';
@@ -15,7 +16,7 @@ const RANGES = [14, 30, 60, 90];
 
 /** Tổng quan một cơ sở: tối nay, N ngày tới theo ngày, hạng phòng, nguồn khách. Số tiền là giá gộp (đã gồm phí 5% và VAT). */
 export default async function DashboardPage({ searchParams }: { searchParams: { property?: string; days?: string } }) {
-  const properties = (await api<Property[]>('/properties').catch(() => [] as Property[])).filter((p) => p.kind !== 'SPA');
+  const properties = (await api<Property[]>('/properties').catch(() => [] as Property[])).filter((p) => hasRooms(p.kind));
   const pid = properties.find((p) => p.id === searchParams.property)?.id ?? properties[0]?.id ?? 'LE_BOUTIQUE';
   const days = RANGES.includes(Number(searchParams.days)) ? Number(searchParams.days) : 30;
   const s = propertyStyle(pid);

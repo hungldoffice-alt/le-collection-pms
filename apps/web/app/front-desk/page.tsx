@@ -1,3 +1,4 @@
+import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { Plus, Search } from 'lucide-react';
 import type { MovementRow, Movements, Property } from '@/lib/api';
@@ -21,7 +22,7 @@ type Tab = (typeof TABS)[number][0];
 
 /** Bàn lễ tân: khách đến, khách đi, khách đang ở của một ngày, thao tác nhận/trả phòng ngay trên dòng. */
 export default async function FrontDesk({ searchParams }: { searchParams: { property?: string; tab?: string; date?: string } }) {
-  const properties = (await api<Property[]>('/properties').catch(() => [] as Property[])).filter((p) => p.kind !== 'SPA');
+  const properties = (await api<Property[]>('/properties').catch(() => [] as Property[])).filter((p) => hasRooms(p.kind));
   const pid = properties.find((p) => p.id === searchParams.property)?.id ?? properties[0]?.id;
   if (!pid) return <EmptyState title="Chưa có cơ sở nào bạn được giao" description="Nhờ quản trị cấp quyền lễ tân cho cơ sở của bạn." />;
   const tab: Tab = TABS.some(([k]) => k === searchParams.tab) ? (searchParams.tab as Tab) : 'arrivals';

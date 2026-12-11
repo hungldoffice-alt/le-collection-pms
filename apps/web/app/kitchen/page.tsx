@@ -1,3 +1,4 @@
+import { hasOutlets } from '@lc/shared';
 import Link from 'next/link';
 import type { FnbOutlet, KitchenBoard, Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -10,7 +11,7 @@ import { AutoRefresh, TicketCard } from './client';
 export default async function KitchenPage({ searchParams }: { searchParams: { property?: string; station?: string; outlet?: string } }) {
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
-  const mine = props.filter((p) => p.kind !== 'SPA' && (global || me.roles.some((r) => r.propertyId === p.id)));
+  const mine = props.filter((p) => hasOutlets(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id)));
   const pid = mine.find((p) => p.id === searchParams.property)?.id ?? mine[0]?.id;
   if (!pid) return <p>Tài khoản chưa được gán cơ sở nào.</p>;
   const station = searchParams.station && STATION_VI[searchParams.station] ? searchParams.station : undefined;

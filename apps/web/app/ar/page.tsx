@@ -1,3 +1,4 @@
+import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { Download } from 'lucide-react';
 import type { ArAccount, ArInvoiceRow, ArReceiptRow, ArStatement, CityLedgerQueue, Me, Property } from '@/lib/api';
@@ -44,8 +45,8 @@ export default async function ArPage({ searchParams: sp }: { searchParams: SP })
       <div className="print:hidden"><LinkTabs items={tabs.map(([k, label]) => ({ key: k, label, href: href(k) }))} active={tab} /></div>
       {tab === 'accounts' && <Accounts accounts={accounts} canEdit={books} canCreate={books || sales} />}
       {tab === 'invoices' && <Invoices accounts={accounts} sp={sp} />}
-      {tab === 'receipts' && <Receipts accounts={accounts} sp={sp} props={props.filter((p) => p.kind !== 'SPA')} />}
-      {tab === 'transfer' && <Transfer props={props.filter((p) => p.kind !== 'SPA' && (me.roles.some((r) => r.propertyId === null) || me.roles.some((r) => r.propertyId === p.id)))} sp={sp} agents={accounts.length ? accounts : await api<ArAccount[]>('/ar/accounts').catch(() => [])} />}
+      {tab === 'receipts' && <Receipts accounts={accounts} sp={sp} props={props.filter((p) => hasRooms(p.kind))} />}
+      {tab === 'transfer' && <Transfer props={props.filter((p) => hasRooms(p.kind) && (me.roles.some((r) => r.propertyId === null) || me.roles.some((r) => r.propertyId === p.id)))} sp={sp} agents={accounts.length ? accounts : await api<ArAccount[]>('/ar/accounts').catch(() => [])} />}
       {tab === 'statement' && <Statement accounts={accounts} sp={sp} />}
     </div>
   );

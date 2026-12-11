@@ -1,3 +1,4 @@
+import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { Download } from 'lucide-react';
 import type { Property, ReportDef, ReportResult } from '@/lib/api';
@@ -32,7 +33,7 @@ export default async function ReportsPage({ searchParams: sp }: { searchParams: 
   if (!defs.length) return <EmptyState title="Bạn chưa được giao báo cáo nào" description="Báo cáo dành cho lễ tân, thu ngân, kế toán, kinh doanh và quản lý." />;
   const groups = [...new Set(defs.map((d) => d.group))];
   const def = defs.find((d) => d.key === sp.key);
-  const hotels = props.filter((p) => p.kind !== 'SPA');
+  const hotels = props.filter((p) => hasRooms(p.kind));
   const pid = sp.propertyId ?? (def?.needsProperty ? hotels[0]?.id : undefined);
   let result: ReportResult | null = null;
   let error = '';

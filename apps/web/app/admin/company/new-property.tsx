@@ -1,0 +1,198 @@
+'use client';
+import { useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import { hasOutlets, hasRooms, PROPERTY_ID_RE, PROPERTY_KINDS, PROPERTY_STATUS, PROPERTY_TRANSITIONS, type PropertyStatusCode } from '@lc/shared';
+import type { PropertySettings } from '@/lib/api';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { useConfirm } from '@/components/pms/confirm';
+import { ui } from '@/lib/ui';
+import { cn } from '@/lib/utils';
+import { createProperty, setPropertyStatus } from '../actions';
+import { useAct } from '../admin-client';
+
+type RT = { code: string; name: string; maxAdults: string; baseRate: string; rooms: string };
+const COPY: { key: string; label: string; hint: string; when: (kind: string) => boolean }[] = [
+  { key: 'SALES', label: 'Kinh doanh', hint: 'nguồn khách, phân khúc, mã giá, dịch vụ đặc biệt', when: hasRooms },
+  { key: 'FNB', label: 'Nhà hàng', hint: 'điểm bán, sơ đồ bàn, thực đơn', when: hasOutlets },
+  { key: 'SPA', label: 'Spa', hint: 'dịch vụ, phòng trị liệu', when: () => true },
+  { key: 'HR', label: 'Nhân sự', hint: 'ca làm việc', when: () => true },
+];
+const VATS = [0, 500, 800, 1000];
+const blankRt = (): RT => ({ code: '', name: '', maxAdults: '2', baseRate: '', rooms: '' });
+/** Đếm số phòng từ "101-110, 201" để xem trước */
+const countRooms = (s: string) =>
+  s.split(/[,;\s]+/).filter(Boolean).reduce((a, p) => {
+    const m = p.match(/^[A-Za-z]*(\d+)-[A-Za-z]*(\d+)$/);
+    return a + (m ? Math.max(0, +m[2] - +m[1] + 1) : 1);
+  }, 0);
+
+/**
+ * Thêm cơ sở mới cho chuỗi (thuê thêm khách sạn, nhà hàng, spa): cùng một công ty.
+ * Cơ sở mới ở trạng thái Đang thiết lập: quản lý chuẩn bị dữ liệu, nhân viên chưa thấy; kích hoạt khi sẵn sàng.
+ */
+export function NewPropertyDialog({ templates }: { templates: PropertySettings[] }) {
+  const ask = useConfirm();
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ id: 'LE_', name: '', shortName: '', kind: 'HOTEL', address: '', sc: '5', vat: '800', businessDate: '', copyFrom: '', suffix: '' });
+  const [copy, setCopy] = useState<Set<string>>(new Set(['SALES', 'FNB', 'HR']));
+  const [rts, setRts] = useState<RT[]>([blankRt()]);
+  const [done, setDone] = useState('');
+  const { go, pending, note, setErr } = useAct();
+  const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
+  const rooms = hasRooms(f.kind);
+  const usedRts = rooms ? rts.filter((t) => t.code || t.name || t.rooms) : [];
+  const total = usedRts.reduce((a, t) => a + countRooms(t.rooms), 0);
+  const scBp = Math.round(Number(f.sc) * 100);
+  const valid =
+    PROPERTY_ID_RE.test(f.id) &&
+    f.name.trim().length >= 3 &&
+    Number.isFinite(scBp) && scBp >= 0 && scBp <= 1000 &&
+    (!f.suffix || /^[A-Z]{2}$/.test(f.suffix)) &&
+    usedRts.every((t) => /^[A-Z0-9_]{2,12}$/.test(t.code) && t.name.trim().length >= 2 && /^\d+$/.test(t.baseRate) && +t.maxAdults >= 1);
+  const tpl = templates.filter((t) => t.status !== 'CLOSED');
+
+  const save = async () => {
+    const kindVi = PROPERTY_KINDS[f.kind as keyof typeof PROPERTY_KINDS];
+    const ok = await ask({
+      action: 'sys.property_create',
+      subject: `${f.id} · ${f.name.trim()} (${kindVi})`,
+      details: [
+        rooms ? `${usedRts.length} hạng phòng, ${total} phòng` : 'Không có phòng lưu trú',
+        f.copyFrom ? `Sao chép từ ${f.copyFrom}: ${[...copy].filter((k) => COPY.find((c) => c.key === k)?.when(f.kind)).map((k) => COPY.find((c) => c.key === k)!.label).join(', ') || 'không nhóm nào'}` : 'Không sao chép, dùng danh mục mặc định',
+        'Cơ sở ở trạng thái Đang thiết lập, nhân viên chưa thấy cho tới khi kích hoạt.',
+      ],
+    });
+    if (!ok) return;
+    go(
+      () =>
+        createProperty({
+          id: f.id,
+          name: f.name.trim(),
+          shortName: f.shortName.trim() || undefined,
+          kind: f.kind,
+          address: f.address.trim() || undefined,
+          serviceChargeBp: scBp,
+          defaultVatBp: Number(f.vat),
+          businessDate: f.businessDate || undefined,
+          copyFrom: f.copyFrom || undefined,
+          copy: f.copyFrom ? [...copy] : undefined,
+          einvoiceSuffix: f.suffix || undefined,
+          roomTypes: usedRts.map((t) => ({ code: t.code, name: t.name.trim(), maxAdults: +t.maxAdults, baseRate: t.baseRate, rooms: t.rooms.trim() || undefined })),
+        }),
+      (d) => setDone(`Đã thêm ${d.id}: ${d.rooms} phòng. Tiếp theo: gán chức danh cho nhân viên tại cơ sở mới, kiểm tra giá rồi bấm Kích hoạt.`),
+    );
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); setErr(''); if (!o) setDone(''); }}>
+      <DialogTrigger className={cn(ui.primary, 'inline-flex items-center gap-1.5')}>
+        <Plus className="size-4" aria-hidden />
+        Thêm cơ sở
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Thêm cơ sở mới</DialogTitle>
+          <DialogDescription>Khách sạn, nhà hàng hay spa thuê thêm, hạch toán chung công ty. Cơ sở mới chưa hiện với nhân viên cho tới khi kích hoạt.</DialogDescription>
+        </DialogHeader>
+        {done ? (
+          <div className="space-y-3">
+            <p className="rounded-lg bg-success/10 p-3 text-sm">{done}</p>
+            <button className={ui.ghost} onClick={() => setOpen(false)}>Đóng</button>
+          </div>
+        ) : (
+          <div className="space-y-4 text-sm">
+            <fieldset className="grid gap-3 sm:grid-cols-2">
+              <legend className="mb-2 font-medium">Thông tin chung</legend>
+              <label className="space-y-1">Mã cơ sở<input className={cn(ui.input, 'font-mono')} value={f.id} onChange={(e) => set('id', e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ''))} maxLength={30} placeholder="LE_SUNRISE" /></label>
+              <label className="space-y-1">Loại
+                <select className={ui.input} value={f.kind} onChange={(e) => set('kind', e.target.value)}>
+                  {Object.entries(PROPERTY_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1">Tên đầy đủ<input className={ui.input} value={f.name} onChange={(e) => set('name', e.target.value)} maxLength={120} placeholder="Le Sunrise Hotel Phú Quốc" /></label>
+              <label className="space-y-1">Tên ngắn<input className={ui.input} value={f.shortName} onChange={(e) => set('shortName', e.target.value)} maxLength={30} placeholder="Sunrise" /></label>
+              <label className="space-y-1 sm:col-span-2">Địa chỉ<input className={ui.input} value={f.address} onChange={(e) => set('address', e.target.value)} maxLength={250} /></label>
+              <label className="space-y-1">Phí phục vụ (%)<input type="number" min={0} max={10} step={0.5} className={ui.input} value={f.sc} onChange={(e) => set('sc', e.target.value)} /></label>
+              <label className="space-y-1">Thuế GTGT mặc định
+                <select className={ui.input} value={f.vat} onChange={(e) => set('vat', e.target.value)}>{VATS.map((v) => <option key={v} value={v}>{v / 100}%</option>)}</select>
+              </label>
+              <label className="space-y-1">Ngày kinh doanh đầu tiên<input type="date" className={ui.input} value={f.businessDate} onChange={(e) => set('businessDate', e.target.value)} /></label>
+              <label className="space-y-1">Ký hiệu hoá đơn (2 chữ cuối)<input className={cn(ui.input, 'font-mono')} value={f.suffix} onChange={(e) => set('suffix', e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2))} placeholder="SR" /></label>
+            </fieldset>
+
+            <fieldset className="space-y-2">
+              <legend className="mb-1 font-medium">Sao chép thiết lập từ cơ sở có sẵn</legend>
+              <select className={ui.input} value={f.copyFrom} onChange={(e) => set('copyFrom', e.target.value)}>
+                <option value="">Không sao chép (dùng danh mục mặc định)</option>
+                {tpl.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+              {f.copyFrom && (
+                <div className="grid gap-1.5 sm:grid-cols-2">
+                  {COPY.filter((c) => c.when(f.kind)).map((c) => (
+                    <label key={c.key} className="flex min-h-10 items-start gap-2 rounded-md border p-2">
+                      <input type="checkbox" className="mt-0.5 size-4" checked={copy.has(c.key)} onChange={(e) => setCopy((s) => { const n = new Set(s); if (e.target.checked) n.add(c.key); else n.delete(c.key); return n; })} />
+                      <span><span className="font-medium">{c.label}</span><span className="block text-xs text-muted-foreground">{c.hint}</span></span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </fieldset>
+
+            {rooms && (
+              <fieldset className="space-y-2">
+                <legend className="mb-1 font-medium">Hạng phòng và phòng</legend>
+                <p className="text-xs text-muted-foreground">Số phòng viết khoảng được: 101-120, 201-205, V1. Giá đã gồm phí phục vụ và VAT. Có thể bỏ trống và thêm sau ở Cấu hình phòng.</p>
+                {rts.map((t, i) => (
+                  <div key={i} className="grid grid-cols-[5rem_1fr_4rem_7rem_auto] items-end gap-2 sm:grid-cols-[6rem_1fr_4.5rem_8rem_1fr_auto]">
+                    <label className="space-y-1 text-xs">Mã<input className={cn(ui.input, 'font-mono')} value={t.code} onChange={(e) => setRts((r) => r.map((x, j) => (j === i ? { ...x, code: e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, '') } : x)))} placeholder="DLX" /></label>
+                    <label className="space-y-1 text-xs">Tên hạng<input className={ui.input} value={t.name} onChange={(e) => setRts((r) => r.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder="Deluxe" /></label>
+                    <label className="space-y-1 text-xs">Người<input type="number" min={1} max={20} className={ui.input} value={t.maxAdults} onChange={(e) => setRts((r) => r.map((x, j) => (j === i ? { ...x, maxAdults: e.target.value } : x)))} /></label>
+                    <label className="space-y-1 text-xs">Giá/đêm<input inputMode="numeric" className={ui.input} value={t.baseRate} onChange={(e) => setRts((r) => r.map((x, j) => (j === i ? { ...x, baseRate: e.target.value.replace(/\D/g, '') } : x)))} placeholder="1500000" /></label>
+                    <label className="col-span-4 space-y-1 text-xs sm:col-span-1">Số phòng ({countRooms(t.rooms)})<input className={ui.input} value={t.rooms} onChange={(e) => setRts((r) => r.map((x, j) => (j === i ? { ...x, rooms: e.target.value } : x)))} placeholder="101-110, 201-205" /></label>
+                    <button type="button" aria-label="Bỏ hạng phòng" className={cn(ui.small, 'h-input lg:h-9')} onClick={() => setRts((r) => r.filter((_, j) => j !== i))}><Trash2 className="size-4" /></button>
+                  </div>
+                ))}
+                <button type="button" className={ui.small} onClick={() => setRts((r) => [...r, blankRt()])}>+ Thêm hạng phòng</button>
+                {total > 0 && <p className="text-xs">Tổng {total} phòng.</p>}
+              </fieldset>
+            )}
+            {note}
+            <button className={ui.primary} disabled={pending || !valid} onClick={save}>Thêm cơ sở</button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const NEXT_VI: Record<string, string> = { ACTIVE: 'Kích hoạt', SUSPENDED: 'Tạm ngưng', CLOSED: 'Đóng cơ sở' };
+
+/** Nút đổi trạng thái cơ sở: kích hoạt, tạm ngưng (lý do), đóng (gõ mã cơ sở để xác nhận) */
+export function PropertyStatusActions({ p }: { p: PropertySettings }) {
+  const ask = useConfirm();
+  const { go, pending, note } = useAct();
+  const next = PROPERTY_TRANSITIONS[p.status as PropertyStatusCode] ?? [];
+  if (!next.length) return null;
+  const change = async (to: 'ACTIVE' | 'SUSPENDED' | 'CLOSED') => {
+    const close = to === 'CLOSED';
+    const ok = await ask({
+      action: close ? 'sys.property_close' : 'sys.property_status',
+      subject: `${p.name}: ${PROPERTY_STATUS[p.status as PropertyStatusCode]} → ${PROPERTY_STATUS[to]}`,
+      typeToConfirm: close ? p.id : undefined,
+      details: close
+        ? ['Cơ sở không còn trong ô chọn cơ sở, không nhận đặt phòng mới. Dữ liệu, báo cáo, công nợ vẫn giữ để đối chiếu.', 'Phải trả phòng hết khách đang ở và xử lý đặt phòng sắp tới trước.', 'Đóng rồi không mở lại được.']
+        : to === 'ACTIVE'
+        ? ['Nhân viên được gán ở cơ sở này bắt đầu thấy cơ sở và làm việc.']
+        : ['Cơ sở vẫn hiện để xem và xử lý khách đang ở. Dùng khi sửa chữa hoặc mùa thấp điểm.'],
+    });
+    if (ok?.reason) go(() => setPropertyStatus(p.id, to, ok.reason!));
+  };
+  return (
+    <span className="inline-flex flex-wrap justify-end gap-1">
+      {next.map((to) => (
+        <button key={to} className={cn(ui.small, to === 'CLOSED' && 'text-destructive')} disabled={pending} onClick={() => change(to as 'ACTIVE' | 'SUSPENDED' | 'CLOSED')}>{NEXT_VI[to]}</button>
+      ))}
+      {note}
+    </span>
+  );
+}

@@ -1,3 +1,4 @@
+import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { CalendarDays, ChevronLeft, ChevronRight, Users } from 'lucide-react';
 import { EmptyState, Money, PageHeader } from '@/components/pms/layout';
@@ -21,7 +22,7 @@ const PIPELINE: EventStatus[] = ['INQUIRY', 'TENTATIVE', 'DEFINITE'];
 export default async function MicePage({ searchParams }: { searchParams: { property?: string; tab?: string; from?: string } }) {
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
-  const allowed = props.filter((p) => p.kind !== 'SPA' && (global || me.roles.some((r) => r.propertyId === p.id && ['MANAGER', 'SALES', 'FRONT_OFFICE', 'ACCOUNTANT', 'FNB', 'HOUSEKEEPING'].includes(r.role))));
+  const allowed = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id && ['MANAGER', 'SALES', 'FRONT_OFFICE', 'ACCOUNTANT', 'FNB', 'HOUSEKEEPING'].includes(r.role))));
   const prop = allowed.find((p) => p.id === searchParams.property) ?? allowed[0];
   if (!prop) return <EmptyState title="Phần này dành cho kinh doanh và các bộ phận vận hành sự kiện" />;
   const canEdit = me.roles.some((r) => r.role === 'ADMIN' || (['SALES', 'MANAGER'].includes(r.role) && (r.propertyId === null || r.propertyId === prop.id)));

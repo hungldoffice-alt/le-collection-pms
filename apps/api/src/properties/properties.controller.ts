@@ -17,7 +17,12 @@ export class PropertiesController {
   list(@CurrentUser() u: AuthUser) {
     const chain = u.roles.some((r) => r.propertyId === null);
     const ids = [...new Set(u.roles.map((r) => r.propertyId).filter((x): x is string => !!x))];
-    return this.prisma.property.findMany({ where: chain ? undefined : { id: { in: ids } }, orderBy: { id: 'asc' } });
+    // Cơ sở đã đóng không hiện để chọn làm việc (dữ liệu vẫn xem ở Hệ thống, báo cáo); cơ sở đang thiết lập chỉ quản trị, quản lý thấy
+    const setupOk = u.roles.some((r) => r.role === Role.ADMIN || r.role === Role.MANAGER);
+    return this.prisma.property.findMany({
+      where: { ...(chain ? {} : { id: { in: ids } }), status: { in: setupOk ? ['SETUP', 'ACTIVE', 'SUSPENDED'] : ['ACTIVE', 'SUSPENDED'] } },
+      orderBy: { id: 'asc' },
+    });
   }
 
   @Allow(['MANAGER', 'FRONT_OFFICE', 'ACCOUNTANT', 'HOUSEKEEPING', 'SALES'], 'param:propertyId')
