@@ -24,6 +24,8 @@ export class RoomLineInput {
 export class CreateReservationDto {
   @IsString() propertyId: string;
   @ValidateNested() @Type(() => GuestInput) guest: GuestInput;
+  /** Khách cũ (hồ sơ CRM): dùng hồ sơ này thay vì tạo hồ sơ mới từ `guest` */
+  @IsOptional() @IsUUID() guestId?: string;
   @Matches(DATE) checkIn: string;
   @Matches(DATE) checkOut: string;
   @IsArray() @ArrayMinSize(1) @ValidateNested({ each: true }) @Type(() => RoomLineInput) rooms: RoomLineInput[];
