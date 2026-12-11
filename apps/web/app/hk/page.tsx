@@ -54,8 +54,8 @@ export default async function HkPage({ searchParams }: { searchParams: { propert
       {/* Chuyển phạm vi ở đáy màn hình: vùng ngón cái */}
       <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 border-t bg-card/95 px-4 py-2 backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0">
         <div className="mx-auto grid max-w-md grid-cols-2 gap-1 rounded-xl bg-muted p-1 text-sm font-medium">
-          <Link href={`/hk?property=${pid}`} aria-current={onlyMine ? 'page' : undefined} className={cn('flex h-11 items-center justify-center rounded-lg sm:h-9', onlyMine ? 'bg-card shadow-sm' : 'text-muted-foreground')}>Phòng của tôi</Link>
-          <Link href={q({ all: '1' })} aria-current={!onlyMine ? 'page' : undefined} className={cn('flex h-11 items-center justify-center rounded-lg sm:h-9', !onlyMine ? 'bg-card shadow-sm' : 'text-muted-foreground')}>Tất cả phòng</Link>
+          <Link href={`/hk?property=${pid}`} aria-current={onlyMine ? 'page' : undefined} className={cn('flex h-11 items-center justify-center rounded-lg', onlyMine ? 'bg-card shadow-sm' : 'text-muted-foreground')}>Phòng của tôi</Link>
+          <Link href={q({ all: '1' })} aria-current={!onlyMine ? 'page' : undefined} className={cn('flex h-11 items-center justify-center rounded-lg', !onlyMine ? 'bg-card shadow-sm' : 'text-muted-foreground')}>Tất cả phòng</Link>
         </div>
       </div>
     </div>

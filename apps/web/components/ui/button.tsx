@@ -20,7 +20,7 @@ export const buttonVariants = cva(
         gold: 'bg-gold text-lagoon-900 hover:bg-gold/90',
         link: 'h-auto px-0 text-primary underline-offset-4 hover:underline',
       },
-      size: { default: 'h-9 px-4', sm: 'h-8 px-3 text-xs', lg: 'h-11 px-6 text-base', icon: 'size-9', touch: 'h-12 px-5 text-base' },
+      size: { default: 'h-11 px-4', sm: 'h-11 px-3', lg: 'h-12 px-6 text-base', icon: 'size-11', touch: 'h-12 px-5 text-base' },
     },
     defaultVariants: { variant: 'default', size: 'default' },
   },

@@ -48,7 +48,7 @@ export function ReservationSearch({ initial }: { initial: string }) {
         aria-label="Tìm đặt phòng"
         enterKeyHint="search"
         autoComplete="off"
-        className={cn('h-12 w-full rounded-xl border bg-card pl-11 pr-11 text-base shadow-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden')}
+        className={cn('h-12 w-full rounded-xl border border-input bg-secondary pl-11 pr-11 text-base shadow-sm outline-none focus:bg-card placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden')}
       />
       {q && (
         <button type="button" onClick={() => setQ('')} className="absolute right-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:bg-muted" aria-label="Xoá từ khoá">

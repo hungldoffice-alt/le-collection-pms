@@ -79,7 +79,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
               </div>
               <nav aria-label="Khoảng ngày" className="flex gap-1 overflow-x-auto">
                 {RANGES.map((n) => (
-                  <Link key={n} href={href({ days: n })} aria-current={n === days ? 'page' : undefined} className={cn('inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full border px-3 text-sm', n === days ? cn(s.dot, 'border-transparent text-white') : 'bg-card hover:bg-muted')}>
+                  <Link key={n} href={href({ days: n })} aria-current={n === days ? 'page' : undefined} className={cn('inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-3 text-sm', n === days ? cn(s.dot, 'border-transparent text-white') : 'bg-card hover:bg-muted')}>
                     {n} ngày
                   </Link>
                 ))}
