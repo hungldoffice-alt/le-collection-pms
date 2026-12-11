@@ -29,7 +29,7 @@ export class HousekeepingController {
   @Post('rooms/:id/hk-status')
   @Perm('HK.STATUS')
   setStatus(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SetHkStatusDto, @CurrentUser() u: AuthUser) {
-    return this.hk.setStatus(id, dto.status, u, dto.note);
+    return this.hk.setStatus(id, dto.status, u, dto.note, dto.revert);
   }
 
   /** Phân công: quản lý hoặc lễ tân */

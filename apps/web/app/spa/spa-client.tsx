@@ -1,4 +1,5 @@
 'use client';
+import { NumInput } from '@/components/ui/num-input';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { vnd, type InHouseGuest, type SpaAppointment, type SpaServiceItem, type SpaSlot, type SpaTherapist } from '@/lib/api';
@@ -129,7 +130,7 @@ export function BookingForm({ propertyId, date, services, therapists, inHouse }:
           <button type="button" onClick={() => { setDiscountPct(20); setDiscountNote('Christmas & New Year'); }} className="rounded border border-brand-gold px-2 py-0.5 text-xs text-brand">Christmas & New Year −20%</button>
         </div>
         <div className="grid grid-cols-[80px_1fr] gap-2">
-          <input type="number" min={0} max={50} value={discountPct} onChange={(e) => setDiscountPct(Math.max(0, Math.min(50, +e.target.value || 0)))} className={input} aria-label="Phần trăm giảm" />
+          <NumInput type="number" min={0} max={50} value={discountPct} onChange={(e) => setDiscountPct(Math.max(0, Math.min(50, +e.target.value || 0)))} className={input} aria-label="Phần trăm giảm" />
           <input value={discountNote} onChange={(e) => setDiscountNote(e.target.value)} placeholder="Tên chương trình" className={input} disabled={!discountPct} />
         </div>
         {service && <div className="text-right">Khách trả <b>{vnd(String((BigInt(service.price) * BigInt(100 - discountPct)) / 100n))} ₫</b>{discountPct > 0 && <span className="ml-1 text-muted-foreground line-through">{vnd(service.price)}</span>}</div>}

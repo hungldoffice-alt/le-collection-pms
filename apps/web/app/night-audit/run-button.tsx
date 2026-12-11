@@ -3,7 +3,13 @@ import { useConfirm } from '@/components/pms/confirm';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ResultTable, useLongTask } from '@/components/pms/long-task';
+import { vnd } from '@/lib/notice';
 import { runNightAudit } from './actions';
+
+const fmtDate = (d: string) => d.split('-').reverse().join('/');
+const noShowCount = (v: unknown) => (Array.isArray(v) ? v.length : Number(v) || 0);
 
 export function RunAuditButton({ propertyId, businessDate, ready, pendingArrivals, warningCount = 0 }: { propertyId: string; businessDate: string; ready: boolean; pendingArrivals: number; warningCount?: number }) {
   const router = useRouter();
@@ -11,16 +17,42 @@ export function RunAuditButton({ propertyId, businessDate, ready, pendingArrival
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [checked, setAck] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [ranFor, setRanFor] = useState(businessDate);
+  const task = useLongTask();
   const ack = warningCount === 0 || checked;
   const run = async (markNoShows: boolean) => {
     const ok = await ask({ action: 'fo.night_audit', subject: `Ngày kinh doanh ${businessDate}`, typeToConfirm: businessDate, details: ['Ghi tiền phòng đêm nay vào folio, chuyển sang ngày kinh doanh mới. Không hoàn tác được.', ...(markNoShows ? [`Đánh ${pendingArrivals} khách chưa đến là no-show.`] : []), ...(warningCount ? [`Còn ${warningCount} cảnh báo chưa xử lý.`] : [])] });
     if (!ok) return;
     setBusy(true);
     setErr(null);
-    const r = await runNightAudit(propertyId, markNoShows);
+    setOpen(true);
+    setRanFor(businessDate);
+    const r = await task.run({
+      steps: [
+        { label: 'Kiểm tra khách đến, khách đi', ms: 800 },
+        ...(markNoShows ? [{ label: `Đánh ${pendingArrivals} khách không đến là no-show`, ms: 800 }] : []),
+        { label: 'Ghi tiền phòng đêm nay vào folio', ms: 2000 },
+        { label: 'Khoá các khoản trong ngày, chuyển phòng sang Bẩn', ms: 1200 },
+        { label: 'Ghi sổ kế toán (bút toán Night Audit)', ms: 1500 },
+        { label: 'Chuyển sang ngày kinh doanh mới' },
+      ],
+      run: () => runNightAudit(propertyId, markNoShows),
+      result: (d) => (
+        <ResultTable
+          rows={[
+            ['Ngày kinh doanh mới', fmtDate(d.nextBusinessDate)],
+            ['Chứng từ', d.voucherNo],
+            ...(d.summary?.roomsOccupied != null ? [['Phòng có khách', `${d.summary.roomsOccupied}${d.summary.roomsAvailable ? ` / ${d.summary.roomsAvailable}` : ''}`] as [string, string]] : []),
+            ...(d.summary?.roomChargesPosted != null ? [['Đêm phòng đã ghi', String(d.summary.roomChargesPosted)] as [string, string]] : []),
+            ...(d.summary?.roomRevenueTonight ? [['Doanh thu phòng', vnd(d.summary.roomRevenueTonight)] as [string, string]] : []),
+            ...(noShowCount(d.summary?.noShows) ? [['Khách không đến (no-show)', String(noShowCount(d.summary?.noShows))] as [string, string]] : []),
+          ]}
+        />
+      ),
+    });
     setBusy(false);
     if (r.error) setErr(r.error);
-    else router.refresh();
   };
   return (
     <div className="space-y-3">
@@ -37,6 +69,20 @@ export function RunAuditButton({ propertyId, businessDate, ready, pendingArrival
         )}
         {err && <span className="text-sm text-destructive">{err}</span>}
       </div>
+      <Dialog open={open} onOpenChange={(o) => { if (task.state === 'running') return; setOpen(o); if (!o && task.state === 'done') router.refresh(); }}>
+        <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
+          <DialogHeader>
+            <DialogTitle>{task.state === 'done' ? 'Đã chốt ngày' : task.state === 'error' ? 'Chốt ngày không thành công' : 'Đang chốt ngày'}</DialogTitle>
+            <DialogDescription>Ngày kinh doanh {fmtDate(ranFor)}</DialogDescription>
+          </DialogHeader>
+          {task.view}
+          {task.state !== 'running' && (
+            <DialogFooter>
+              <Button variant={task.state === 'done' ? 'default' : 'outline'} onClick={() => { setOpen(false); if (task.state === 'done') router.refresh(); }}>Đóng</Button>
+            </DialogFooter>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

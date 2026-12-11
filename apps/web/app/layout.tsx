@@ -46,9 +46,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="vi" className={`${sans.variable} ${display.variable}`}>
       <body className="min-h-dvh" data-sidebar={user ? (collapsed ? 'collapsed' : 'open') : undefined}>
-        <FeedbackProvider>
         <TooltipProvider>
         <AccessProvider value={me}>
+        <FeedbackProvider>
           <ConfirmProvider>
           <header className="sticky top-0 z-40 print:hidden bg-primary pt-[env(safe-area-inset-top)] text-primary-foreground">
             <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-2 sm:px-4">
@@ -81,9 +81,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
           {user && <div className="print:hidden"><BottomNav me={me} /></div>}
           </ConfirmProvider>
+        </FeedbackProvider>
         </AccessProvider>
         </TooltipProvider>
-        </FeedbackProvider>
       </body>
     </html>
   );

@@ -134,7 +134,7 @@ export class HousekeepingService {
     return { propertyId, businessDate: b.businessDate, summary, rooms: rooms.map(({ priority: _p, ...r }) => r) };
   }
 
-  async setStatus(roomId: string, to: HousekeepingStatus, user: AuthUser, note?: string) {
+  async setStatus(roomId: string, to: HousekeepingStatus, user: AuthUser, note?: string, revert = false) {
     const room = await this.prisma.room.findUnique({ where: { id: roomId } });
     if (!room) throw new NotFoundException('Không có phòng');
     if (to === S.OUT_OF_ORDER) throw new BadRequestException('Báo hỏng dùng chức năng Out of Order (có ngày và lý do)');
@@ -145,9 +145,17 @@ export class HousekeepingService {
       await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${roomId}::uuid FOR UPDATE`;
       const cur = await tx.room.findUniqueOrThrow({ where: { id: roomId } });
       if (cur.hkStatus === to) return cur;
-      if (!NEXT[cur.hkStatus].includes(to)) throw new ConflictException(`Không chuyển được từ ${cur.hkStatus} sang ${to}`);
+      let undo = false;
+      if (revert) {
+        // Hoàn tác: chỉ lần đổi gần nhất của phòng, do chính người này, trong 10 phút, và đúng về trạng thái trước đó
+        const last = await tx.auditLog.findFirst({ where: { entity: 'room', entityId: roomId, action: 'room.hk_status' }, orderBy: { id: 'desc' } });
+        const b = (last?.before as { hkStatus?: string } | null)?.hkStatus;
+        const a = (last?.after as { hkStatus?: string } | null)?.hkStatus;
+        undo = !!last && last.actor === user.username && Date.now() - last.at.getTime() <= 10 * 60_000 && b === to && a === cur.hkStatus;
+        if (!undo) throw new ConflictException('Không hoàn tác được: đã quá 10 phút hoặc phòng đã được người khác đổi');
+      } else if (!NEXT[cur.hkStatus].includes(to)) throw new ConflictException(`Không chuyển được từ ${cur.hkStatus} sang ${to}`);
       const upd = await tx.room.update({ where: { id: roomId }, data: { hkStatus: to } });
-      await this.audit.log(tx, { actor: user.username, propertyId: cur.propertyId, action: 'room.hk_status', entity: 'room', entityId: roomId, before: { hkStatus: cur.hkStatus }, after: { hkStatus: to, note } });
+      await this.audit.log(tx, { actor: user.username, propertyId: cur.propertyId, action: 'room.hk_status', entity: 'room', entityId: roomId, before: { hkStatus: cur.hkStatus }, after: { hkStatus: to, note, ...(undo ? { revert: true } : {}) } });
       return upd;
     });
     this.rt.emit([`property:${room.propertyId}`], 'room.status', { roomId, number: room.number, hkStatus: out.hkStatus, by: user.fullName });

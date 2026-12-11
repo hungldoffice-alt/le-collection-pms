@@ -184,3 +184,7 @@ input[data-busy]::after { content: none; }
   .lc-toast { animation: none; }
   .lc-progress::after { animation-duration: 3s; }
 }
+
+/* Lỗi theo ô nhập (feedback.tsx markFields): viền đỏ + dòng chữ ngay dưới ô */
+[data-lc-invalid] { border-color: hsl(var(--destructive)) !important; box-shadow: 0 0 0 2px hsl(var(--destructive) / 0.2); }
+.lc-field-error { margin-top: 0.25rem; font-size: 0.8125rem; line-height: 1.25rem; color: hsl(var(--destructive)); font-weight: 500; }
