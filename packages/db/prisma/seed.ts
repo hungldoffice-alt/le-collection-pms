@@ -262,6 +262,16 @@ async function main() {
     WH.push([p.id, `${short}-MAIN`, 'Kho chính', p.id === 'LE_HARMONY' ? 'SPA' : 'FB']);
     if (p.kind === 'HOTEL' || p.kind === 'RESORT') WH.push([p.id, `${short}-BAR`, 'Kho bar', 'FB'], [p.id, `${short}-HK`, 'Kho buồng phòng', 'ROOMS']);
   }
+  // Ca làm việc mẫu cho mọi cơ sở (sửa theo thực tế ở màn Nhân sự)
+  const SHIFTS: [string, string, string, string, number, number][] = [
+    ['S', 'Ca sáng', '06:00', '14:00', 30, 1],
+    ['C', 'Ca chiều', '14:00', '22:00', 30, 1],
+    ['D', 'Ca đêm', '22:00', '06:00', 30, 1],
+    ['HC', 'Hành chính', '08:00', '17:00', 60, 1],
+  ];
+  for (const p of PROPERTIES)
+    for (const [code, name, startTime, endTime, breakMinutes, workDays] of SHIFTS)
+      await prisma.shift.upsert({ where: { propertyId_code: { propertyId: p.id, code } }, update: {}, create: { propertyId: p.id, code, name, startTime, endTime, breakMinutes, workDays } });
   for (const [propertyId, code, name, usaliDept] of WH) await prisma.warehouse.upsert({ where: { code }, update: {}, create: { propertyId, code, name, usaliDept } });
   const ITEMS: [string, string, string, StockGroup, string, string, string | null][] = [
     ['BEV-COKE', 'Coca-Cola lon 330ml', 'lon', 'BEVERAGE', '156', '632', '48'],

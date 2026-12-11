@@ -652,6 +652,7 @@ enum Role {
   FNB // phục vụ, thu ngân nhà hàng, bar
   SALES // kinh doanh: đại lý, hợp đồng, allotment, sự kiện MICE
   STOREKEEPER // thủ kho: nhập, xuất, chuyển, kiểm kê
+  HR // nhân sự: hồ sơ, hợp đồng, xếp ca, chấm công, nghỉ phép, bảng lương
   VIEWER // chỉ xem (GET) mọi báo cáo của cơ sở, trừ dữ liệu nhạy cảm; dùng cho trợ lý AI OpenClaw qua MCP, ban giám đốc
 }
 
@@ -978,21 +979,37 @@ enum EmploymentStatus {
 
 /// Hồ sơ nhân viên (tối thiểu cho chia SC; mở rộng HR sau). Dữ liệu cá nhân: chỉ quản lý, kế toán xem.
 model Employee {
-  id         String           @id @default(uuid()) @db.Uuid
-  code       String           @unique
-  fullName   String           @map("full_name")
-  propertyId String           @map("property_id") // cơ sở làm việc chính, quỹ SC của cơ sở này
-  department String // FO, HK, FB, SPA, KITCHEN, ENG, ADMIN…
-  position   String
-  gradeId    String           @map("grade_id") @db.Uuid
-  phone      String?
-  startDate  DateTime         @map("start_date") @db.Date
-  endDate    DateTime?        @map("end_date") @db.Date
-  status     EmploymentStatus @default(ACTIVE)
-  userId     String?          @unique @map("user_id") @db.Uuid
-  createdAt  DateTime         @default(now()) @map("created_at")
-  grade      ScGrade          @relation(fields: [gradeId], references: [id])
-  scEntries  ScEntry[]
+  id          String               @id @default(uuid()) @db.Uuid
+  code        String               @unique
+  fullName    String               @map("full_name")
+  propertyId  String               @map("property_id") // cơ sở làm việc chính, quỹ SC của cơ sở này
+  department  String // FO, HK, FB, SPA, KITCHEN, ENG, ADMIN…
+  position    String
+  gradeId     String               @map("grade_id") @db.Uuid
+  phone       String?
+  startDate   DateTime             @map("start_date") @db.Date
+  endDate     DateTime?            @map("end_date") @db.Date
+  status      EmploymentStatus     @default(ACTIVE)
+  userId      String?              @unique @map("user_id") @db.Uuid
+  createdAt   DateTime             @default(now()) @map("created_at")
+  // hồ sơ mở rộng (PR 39): dữ liệu cá nhân, chỉ nhân sự / quản lý / kế toán xem
+  gender      String? // M | F | O
+  birthDate   DateTime?            @map("birth_date") @db.Date
+  idNumber    String?              @map("id_number") // CCCD
+  idIssuedOn  DateTime?            @map("id_issued_on") @db.Date
+  address     String?
+  email       String?
+  taxCode     String?              @map("tax_code") // MST cá nhân (= số CCCD từ 07/2025)
+  insuranceNo String?              @map("insurance_no") // mã số BHXH
+  bankName    String?              @map("bank_name")
+  bankAccount String?              @map("bank_account")
+  dependents  Int                  @default(0) // số người phụ thuộc đăng ký giảm trừ
+  grade       ScGrade              @relation(fields: [gradeId], references: [id])
+  scEntries   ScEntry[]
+  contracts   EmploymentContract[]
+  roster      RosterEntry[]
+  attendance  Attendance[]
+  leaves      LeaveRequest[]
 
   @@index([propertyId, status])
   @@map("employees")
@@ -2285,4 +2302,165 @@ model AllocationRule {
   createdAt DateTime        @default(now()) @map("created_at")
 
   @@map("allocation_rules")
+}
+
+// ---------------------------------------------------------------- Nhân sự: hợp đồng, ca, xếp lịch, chấm công, nghỉ phép (PR 39)
+
+enum ContractType {
+  PROBATION // thử việc
+  FIXED_TERM // xác định thời hạn
+  INDEFINITE // không xác định thời hạn
+  SEASONAL // thời vụ / khoán
+}
+
+enum ContractStatus {
+  ACTIVE
+  ENDED
+}
+
+/// Hợp đồng lao động: lương cơ bản, lương đóng BHXH, phụ cấp. Mỗi nhân viên tối đa một hợp đồng ACTIVE.
+model EmploymentContract {
+  id               String         @id @default(uuid()) @db.Uuid
+  employeeId       String         @map("employee_id") @db.Uuid
+  contractNo       String         @unique @map("contract_no")
+  type             ContractType
+  startDate        DateTime       @map("start_date") @db.Date
+  endDate          DateTime?      @map("end_date") @db.Date
+  baseSalary       BigInt         @map("base_salary") // lương tháng theo hợp đồng
+  insuranceSalary  BigInt         @map("insurance_salary") // lương làm căn cứ đóng BHXH
+  allowances       Json           @default("[]") // [{ code, name, amount, taxable }]
+  workDaysPerMonth Int            @default(26) @map("work_days_per_month") // ngày công chuẩn
+  status           ContractStatus @default(ACTIVE)
+  note             String?
+  createdBy        String?        @map("created_by")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  employee         Employee       @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId, status])
+  @@map("employment_contracts")
+}
+
+/// Ca làm việc của cơ sở. Ca qua đêm khi giờ ra nhỏ hơn giờ vào.
+model Shift {
+  id           String        @id @default(uuid()) @db.Uuid
+  code         String
+  propertyId   String        @map("property_id")
+  name         String
+  startTime    String        @map("start_time") // HH:MM
+  endTime      String        @map("end_time")
+  breakMinutes Int           @default(0) @map("break_minutes")
+  workDays     Decimal       @default(1) @map("work_days") @db.Decimal(3, 1) // số công của ca
+  isActive     Boolean       @default(true) @map("is_active")
+  roster       RosterEntry[]
+
+  @@unique([propertyId, code])
+  @@map("shifts")
+}
+
+enum RosterKind {
+  SHIFT
+  OFF // nghỉ tuần
+}
+
+/// Lịch phân ca: mỗi nhân viên mỗi ngày một dòng.
+model RosterEntry {
+  id         String     @id @default(uuid()) @db.Uuid
+  employeeId String     @map("employee_id") @db.Uuid
+  date       DateTime   @db.Date
+  kind       RosterKind @default(SHIFT)
+  shiftId    String?    @map("shift_id") @db.Uuid
+  note       String?
+  updatedBy  String?    @map("updated_by")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+  employee   Employee   @relation(fields: [employeeId], references: [id])
+  shift      Shift?     @relation(fields: [shiftId], references: [id])
+
+  @@unique([employeeId, date])
+  @@index([date])
+  @@map("roster_entries")
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT // vắng không phép
+  LEAVE // nghỉ có đơn đã duyệt
+  OFF // nghỉ tuần / lễ
+}
+
+/// Chấm công theo ngày: giờ vào/ra (tự chấm hoặc nhập tay), phút đi muộn/về sớm/tăng ca, số công.
+model Attendance {
+  id            String           @id @default(uuid()) @db.Uuid
+  employeeId    String           @map("employee_id") @db.Uuid
+  propertyId    String           @map("property_id")
+  date          DateTime         @db.Date
+  status        AttendanceStatus @default(PRESENT)
+  checkIn       DateTime?        @map("check_in")
+  checkOut      DateTime?        @map("check_out")
+  workedMinutes Int              @default(0) @map("worked_minutes")
+  lateMinutes   Int              @default(0) @map("late_minutes")
+  earlyMinutes  Int              @default(0) @map("early_minutes")
+  otMinutes     Int              @default(0) @map("ot_minutes") // tăng ca đã duyệt
+  workDays      Decimal          @default(0) @map("work_days") @db.Decimal(3, 1)
+  source        String           @default("MANUAL") // CLOCK | MANUAL
+  note          String?
+  updatedBy     String?          @map("updated_by")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
+  employee      Employee         @relation(fields: [employeeId], references: [id])
+
+  @@unique([employeeId, date])
+  @@index([propertyId, date])
+  @@map("attendance")
+}
+
+/// Kỳ chấm công theo tháng: khoá thì không sửa chấm công / nghỉ phép trong tháng, làm căn cứ tính lương.
+model TimesheetPeriod {
+  id         String    @id @default(uuid()) @db.Uuid
+  propertyId String    @map("property_id")
+  month      String // YYYY-MM
+  lockedAt   DateTime? @map("locked_at")
+  lockedBy   String?   @map("locked_by")
+
+  @@unique([propertyId, month])
+  @@map("timesheet_periods")
+}
+
+/// Loại nghỉ: phép năm, ốm (BHXH chi trả), việc riêng có lương, không lương, thai sản…
+model LeaveType {
+  code        String         @id
+  name        String
+  paid        Boolean // công ty trả lương ngày nghỉ
+  annualQuota Decimal?       @map("annual_quota") @db.Decimal(4, 1) // số ngày/năm; null = không giới hạn
+  isActive    Boolean        @default(true) @map("is_active")
+  requests    LeaveRequest[]
+
+  @@map("leave_types")
+}
+
+enum LeaveStatus {
+  SUBMITTED
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model LeaveRequest {
+  id           String      @id @default(uuid()) @db.Uuid
+  employeeId   String      @map("employee_id") @db.Uuid
+  typeCode     String      @map("type_code")
+  fromDate     DateTime    @map("from_date") @db.Date
+  toDate       DateTime    @map("to_date") @db.Date
+  halfDay      Boolean     @default(false) @map("half_day") // chỉ khi một ngày
+  days         Decimal     @db.Decimal(4, 1)
+  reason       String
+  status       LeaveStatus @default(SUBMITTED)
+  requestedBy  String      @map("requested_by")
+  decidedBy    String?     @map("decided_by")
+  decidedAt    DateTime?   @map("decided_at")
+  decisionNote String?     @map("decision_note")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  employee     Employee    @relation(fields: [employeeId], references: [id])
+  type         LeaveType   @relation(fields: [typeCode], references: [code])
+
+  @@index([employeeId, fromDate])
+  @@map("leave_requests")
 }
