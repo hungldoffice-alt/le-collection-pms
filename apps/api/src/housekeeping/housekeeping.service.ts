@@ -48,7 +48,7 @@ export class HousekeepingService {
     const ids = rooms.flatMap((r) => [r.id, ...r.parents.map((p) => p.parentRoomId)]);
     const nights = await this.prisma.roomNight.findMany({
       where: { roomId: { in: ids }, night: { in: [prev, bd] } },
-      select: { roomId: true, night: true, kind: true, reservationRoom: { select: { reservation: { select: { id: true, code: true, status: true, adults: true, children: true, checkIn: true, checkOut: true, guest: { select: { fullName: true } } } } } } },
+      select: { roomId: true, night: true, kind: true, outOfOrderId: true, reservationRoom: { select: { reservation: { select: { id: true, code: true, status: true, adults: true, children: true, checkIn: true, checkOut: true, guest: { select: { fullName: true } } } } } } },
     });
     const assigns = await this.prisma.hkAssignment.findMany({ where: { propertyId, businessDate: bd }, select: { roomId: true, userId: true } });
     const users = new Map((await this.prisma.user.findMany({ where: { id: { in: assigns.map((a) => a.userId) } }, select: { id: true, fullName: true } })).map((u) => [u.id, u.fullName]));
@@ -84,6 +84,9 @@ export class HousekeepingService {
         reservationId: (tRes ?? (departing ? lRes : undefined))?.id ?? null,
         inHouse: tRes?.status === ReservationStatus.CHECKED_IN ? { adults: tRes.adults, children: tRes.children, checkOut: fromDbDate(tRes.checkOut) } : null,
         assignedTo: a ? { id: a.userId, name: users.get(a.userId) ?? '' } : null,
+        // Phòng vừa trả vừa đến: khách đang trả phòng để lễ tân thao tác ngay trên sơ đồ phòng
+        departing: departing && arriving && lRes ? { id: lRes.id, code: lRes.code, guest: lRes.guest.fullName } : null,
+        outOfOrderId: tonight?.kind === RoomNightKind.OUT_OF_ORDER ? (tonight.outOfOrderId ?? null) : null,
         priority,
       };
     });

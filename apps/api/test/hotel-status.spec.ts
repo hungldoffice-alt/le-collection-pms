@@ -52,4 +52,18 @@ describe('Hotel Status và kiểm tra trước Night Audit', () => {
     pv = (await ctx.http().get(`/api/properties/${P}/night-audit/preview`).expect(200)).body;
     expect(((pv.warnings as Warning[]).find((w) => w.kind === 'ZERO_RATE')?.items ?? []).map((x) => x.ref)).not.toContain(res.code);
   });
+
+  it('phòng báo hỏng có mã lệnh hỏng để trả lại phục vụ ngay trên sơ đồ phòng', async () => {
+    const g = (await ctx.http().get(`/api/properties/${P}/grid?from=${bd}&to=${addDays(bd, 1)}`).expect(200)).body;
+    const room = (g.rooms as GridRoom[]).filter((r) => r.kind === 'STANDARD' && r.nights.every((n) => n.state === 'FREE')).reverse()[1];
+    const ooo = (await ctx.http().post(`/api/rooms/${room.id}/out-of-order`).send({ from: bd, to: addDays(bd, 1), reason: 'Hỏng điều hoà' }).expect(201)).body;
+    let hs = (await ctx.http().get(`/api/properties/${P}/hotel-status`).expect(200)).body;
+    let mine = hs.rooms.find((r: { id: string }) => r.id === room.id);
+    expect(mine).toMatchObject({ frontStatus: 'OUT_OF_ORDER', outOfOrderId: ooo.id, departing: null });
+    await ctx.http().post(`/api/out-of-orders/${ooo.id}/return`).expect(201);
+    hs = (await ctx.http().get(`/api/properties/${P}/hotel-status`).expect(200)).body;
+    mine = hs.rooms.find((r: { id: string }) => r.id === room.id);
+    expect(mine.frontStatus).toBe('VACANT');
+    expect(mine.outOfOrderId).toBeNull();
+  });
 });

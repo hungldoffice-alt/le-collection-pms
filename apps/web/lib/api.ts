@@ -105,7 +105,12 @@ export interface HkRoom {
   assignedTo: { id: string; name: string } | null;
   priority: number;
 }
-export type HotelStatusRoom = Omit<HkRoom, 'priority'> & { reservationCode: string | null; reservationId: string | null; inHouse: { adults: number; children: number; checkOut: string } | null };
+export type HotelStatusRoom = Omit<HkRoom, 'priority'> & {
+  reservationCode: string | null; reservationId: string | null; inHouse: { adults: number; children: number; checkOut: string } | null;
+  /** Phòng vừa trả vừa đến: đặt phòng đang trả */
+  departing: { id: string; code: string; guest: string } | null;
+  outOfOrderId: string | null;
+};
 export interface HotelStatus {
   propertyId: string;
   businessDate: string;

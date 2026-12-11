@@ -39,7 +39,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/tape-chart', label: 'Lịch phòng', icon: CalendarRange, roles: [FO, MG, HK, AC, SA, VW] },
       { href: '/reservations', label: 'Đặt phòng', icon: ClipboardList, roles: [FO, MG, SA, AC, VW] },
       { href: '/guests', label: 'Khách hàng', icon: Users, roles: [FO, MG, SA] },
-      { href: '/hotel-status', label: 'Tình trạng phòng', icon: DoorOpen, roles: [FO, MG, HK, VW] },
+      { href: '/hotel-status', label: 'Sơ đồ phòng', icon: DoorOpen, roles: [FO, MG, HK, VW] },
       { href: '/night-audit', label: 'Kiểm toán đêm', icon: MoonStar, roles: [FO, AC, MG] },
       { href: '/requests', label: 'Yêu cầu khách', icon: MessageSquareText, roles: [FO, MG, HK, FNB, SPA] },
       { href: '/messages', label: 'Tin nhắn khách', icon: Send, roles: [FO, MG, SA] },
@@ -55,7 +55,7 @@ export const NAV_MODULES: NavModule[] = [
     description: 'Trạng thái phòng, phân công dọn, phòng hỏng, đồ thất lạc',
     items: [
       { href: '/hk', label: 'Buồng phòng', icon: Sparkles, roles: [HK, FO, MG] },
-      { href: '/hotel-status', label: 'Tình trạng phòng', icon: DoorOpen, roles: [FO, MG, HK, VW] },
+      { href: '/hotel-status', label: 'Sơ đồ phòng', icon: DoorOpen, roles: [FO, MG, HK, VW] },
       { href: '/guest-services', label: 'Đồ thất lạc', icon: Gift, roles: [FO, MG, HK] },
     ],
   },
