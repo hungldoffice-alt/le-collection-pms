@@ -5,6 +5,7 @@ import { hasOutlets, hasRooms, PROPERTY_ID_RE, PROPERTY_KINDS, PROPERTY_STATUS, 
 import type { PropertySettings } from '@/lib/api';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useConfirm } from '@/components/pms/confirm';
+import { ResultTable, useLongTask } from '@/components/pms/long-task';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { createProperty, setPropertyStatus } from '../actions';
@@ -36,8 +37,8 @@ export function NewPropertyDialog({ templates }: { templates: PropertySettings[]
   const [f, setF] = useState({ id: 'LE_', name: '', shortName: '', kind: 'HOTEL', address: '', sc: '5', vat: '800', businessDate: '', copyFrom: '', suffix: '' });
   const [copy, setCopy] = useState<Set<string>>(new Set(['SALES', 'FNB', 'HR']));
   const [rts, setRts] = useState<RT[]>([blankRt()]);
-  const [done, setDone] = useState('');
-  const { go, pending, note, setErr } = useAct();
+  const { pending, note, setErr } = useAct();
+  const task = useLongTask();
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
   const rooms = hasRooms(f.kind);
   const usedRts = rooms ? rts.filter((t) => t.code || t.name || t.rooms) : [];
@@ -63,8 +64,14 @@ export function NewPropertyDialog({ templates }: { templates: PropertySettings[]
       ],
     });
     if (!ok) return;
-    go(
-      () =>
+    const r = await task.run({
+      steps: [
+        { label: 'Tạo cơ sở ở trạng thái Đang thiết lập', ms: 600 },
+        ...(f.copyFrom ? [{ label: `Sao chép thiết lập từ ${f.copyFrom}`, ms: 1500 }] : [{ label: 'Tạo danh mục mặc định', ms: 800 }]),
+        ...(rooms && total ? [{ label: `Tạo ${usedRts.length} hạng phòng, ${total} phòng`, ms: 1000 }] : []),
+        { label: 'Tạo kho chính, ký hiệu hoá đơn' },
+      ],
+      run: () =>
         createProperty({
           id: f.id,
           name: f.name.trim(),
@@ -79,12 +86,17 @@ export function NewPropertyDialog({ templates }: { templates: PropertySettings[]
           einvoiceSuffix: f.suffix || undefined,
           roomTypes: usedRts.map((t) => ({ code: t.code, name: t.name.trim(), maxAdults: +t.maxAdults, baseRate: t.baseRate, rooms: t.rooms.trim() || undefined })),
         }),
-      (d) => setDone(`Đã thêm ${d.id}: ${d.rooms} phòng. Tiếp theo: gán chức danh cho nhân viên tại cơ sở mới, kiểm tra giá rồi bấm Kích hoạt.`),
-    );
+      result: (d) => (
+        <div className="space-y-2">
+          <ResultTable rows={[['Mã cơ sở', d.id], ['Số phòng', String(d.rooms)], ...Object.entries(d.copied ?? {}).filter(([, n]) => n).map(([k, n]) => [`Đã chép ${COPY.find((c) => c.key === k)?.label ?? k}`, `${n} mục`] as [string, string])]} />
+          <p className="text-sm">Tiếp theo: gán chức danh cho nhân viên tại cơ sở mới, kiểm tra giá rồi bấm Kích hoạt.</p>
+        </div>
+      ),
+    });
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { setOpen(o); setErr(''); if (!o) setDone(''); }}>
+    <Dialog open={open} onOpenChange={(o) => { if (task.state === 'running') return; setOpen(o); setErr(''); if (!o) task.reset(); }}>
       <DialogTrigger className={cn(ui.primary, 'inline-flex items-center gap-1.5')}>
         <Plus className="size-4" aria-hidden />
         Thêm cơ sở
@@ -94,30 +106,32 @@ export function NewPropertyDialog({ templates }: { templates: PropertySettings[]
           <DialogTitle>Thêm cơ sở mới</DialogTitle>
           <DialogDescription>Khách sạn, nhà hàng hay spa thuê thêm, hạch toán chung công ty. Cơ sở mới chưa hiện với nhân viên cho tới khi kích hoạt.</DialogDescription>
         </DialogHeader>
-        {done ? (
+        {task.state !== 'idle' ? (
           <div className="space-y-3">
-            <p className="rounded-lg bg-success/10 p-3 text-sm">{done}</p>
-            <button className={ui.ghost} onClick={() => setOpen(false)}>Đóng</button>
+            {task.view}
+            {task.state !== 'running' && (
+              <button className={ui.ghost} onClick={() => { if (task.state === 'error') task.reset(); else setOpen(false); }}>{task.state === 'error' ? 'Sửa lại thông tin' : 'Đóng'}</button>
+            )}
           </div>
         ) : (
           <div className="space-y-4 text-sm">
             <fieldset className="grid gap-3 sm:grid-cols-2">
               <legend className="mb-2 font-medium">Thông tin chung</legend>
-              <label className="space-y-1">Mã cơ sở<input className={cn(ui.input, 'font-mono')} value={f.id} onChange={(e) => set('id', e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ''))} maxLength={30} placeholder="LE_SUNRISE" /></label>
+              <label className="space-y-1">Mã cơ sở<input name="id" className={cn(ui.input, 'font-mono')} value={f.id} onChange={(e) => set('id', e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ''))} maxLength={30} placeholder="LE_SUNRISE" /></label>
               <label className="space-y-1">Loại
                 <select className={ui.input} value={f.kind} onChange={(e) => set('kind', e.target.value)}>
                   {Object.entries(PROPERTY_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select>
               </label>
-              <label className="space-y-1">Tên đầy đủ<input className={ui.input} value={f.name} onChange={(e) => set('name', e.target.value)} maxLength={120} placeholder="Le Sunrise Hotel Phú Quốc" /></label>
-              <label className="space-y-1">Tên ngắn<input className={ui.input} value={f.shortName} onChange={(e) => set('shortName', e.target.value)} maxLength={30} placeholder="Sunrise" /></label>
-              <label className="space-y-1 sm:col-span-2">Địa chỉ<input className={ui.input} value={f.address} onChange={(e) => set('address', e.target.value)} maxLength={250} /></label>
-              <label className="space-y-1">Phí phục vụ (%)<input type="number" min={0} max={10} step={0.5} className={ui.input} value={f.sc} onChange={(e) => set('sc', e.target.value)} /></label>
+              <label className="space-y-1">Tên đầy đủ<input name="name" className={ui.input} value={f.name} onChange={(e) => set('name', e.target.value)} maxLength={120} placeholder="Le Sunrise Hotel Phú Quốc" /></label>
+              <label className="space-y-1">Tên ngắn<input name="shortName" className={ui.input} value={f.shortName} onChange={(e) => set('shortName', e.target.value)} maxLength={30} placeholder="Sunrise" /></label>
+              <label className="space-y-1 sm:col-span-2">Địa chỉ<input name="address" className={ui.input} value={f.address} onChange={(e) => set('address', e.target.value)} maxLength={250} /></label>
+              <label className="space-y-1">Phí phục vụ (%)<input name="serviceChargeBp" type="number" min={0} max={10} step={0.5} className={ui.input} value={f.sc} onChange={(e) => set('sc', e.target.value)} /></label>
               <label className="space-y-1">Thuế GTGT mặc định
                 <select className={ui.input} value={f.vat} onChange={(e) => set('vat', e.target.value)}>{VATS.map((v) => <option key={v} value={v}>{v / 100}%</option>)}</select>
               </label>
-              <label className="space-y-1">Ngày kinh doanh đầu tiên<input type="date" className={ui.input} value={f.businessDate} onChange={(e) => set('businessDate', e.target.value)} /></label>
-              <label className="space-y-1">Ký hiệu hoá đơn (2 chữ cuối)<input className={cn(ui.input, 'font-mono')} value={f.suffix} onChange={(e) => set('suffix', e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2))} placeholder="SR" /></label>
+              <label className="space-y-1">Ngày kinh doanh đầu tiên<input name="businessDate" type="date" className={ui.input} value={f.businessDate} onChange={(e) => set('businessDate', e.target.value)} /></label>
+              <label className="space-y-1">Ký hiệu hoá đơn (2 chữ cuối)<input name="einvoiceSuffix" className={cn(ui.input, 'font-mono')} value={f.suffix} onChange={(e) => set('suffix', e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2))} placeholder="SR" /></label>
             </fieldset>
 
             <fieldset className="space-y-2">

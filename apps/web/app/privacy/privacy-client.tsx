@@ -1,4 +1,5 @@
 'use client';
+import { NumInput } from '@/components/ui/num-input';
 import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
 import type { PrivacyGuest } from '@/lib/api';
@@ -60,7 +61,7 @@ export function RetentionPanel() {
       <div className="font-medium">Hết thời hạn lưu trữ (quản trị viên)</div>
       <p className="text-xs text-muted-foreground">Ẩn danh mọi khách có lần lưu trú cuối cách đây hơn số tháng dưới đây và không còn đặt phòng hiệu lực. Chạy thử trước để xem số lượng.</p>
       <div className="flex flex-wrap items-center gap-2">
-        <input type="number" min={6} max={240} value={months} onChange={(e) => { setMonths(+e.target.value || 36); setReady(false); }} className="w-24 rounded-md border border-border px-2 py-1.5" /> tháng
+        <NumInput type="number" min={6} max={240} value={months} onChange={(e) => { setMonths(+e.target.value || 36); setReady(false); }} className="w-24 rounded-md border border-border px-2 py-1.5" /> tháng
         <button className={ghost} disabled={pending} onClick={() => start(async () => {
           const r = await retention(months, true);
           setMsg(r.error ?? `Khách lưu trú cuối trước ${dmy(r.data!.cutoff)}: ${r.data!.candidates} người sẽ bị ẩn danh.`);

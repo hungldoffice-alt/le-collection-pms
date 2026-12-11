@@ -1,6 +1,6 @@
 'use client';
 import { useConfirm } from '@/components/pms/confirm';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { vnd, type ScGrade, type ScPeriod } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { approve, createEmployee, createPeriod, recompute, saveEntries, updateEmployee } from './actions';
@@ -12,16 +12,16 @@ const ghost = ui.ghost;
 
 export function NewPeriod({ propertyId, defaultMonth }: { propertyId: string; defaultMonth: string }) {
   const [month, setMonth] = useState(defaultMonth);
-  const [retain, setRetain] = useState(0);
+  const [retain, setRetain] = useState('0');
   const [err, setErr] = useState('');
   const [pending, start] = useTransition();
   return (
     <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
       <div className="font-medium">Tạo kỳ chia</div>
       <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={input} />
-      <label className="flex items-center gap-2">Giữ lại <input type="number" min={0} max={100} step={0.5} value={retain} onChange={(e) => setRetain(+e.target.value || 0)} className={cn(input, 'w-20')} />%</label>
-      <button disabled={pending || !month} className={cn(primary, 'w-full')} onClick={() => start(async () => {
-        const r = await createPeriod(propertyId, month, retain);
+      <label className="flex items-center gap-2">Giữ lại <input type="text" inputMode="decimal" value={retain} onChange={(e) => setRetain(e.target.value.replace(',', '.').replace(/[^\d.]/g, ''))} className={cn(input, 'w-20 text-right')} />%</label>
+      <button disabled={pending || !month || !(Number(retain) >= 0 && Number(retain) <= 100)} className={cn(primary, 'w-full')} onClick={() => start(async () => {
+        const r = await createPeriod(propertyId, month, Number(retain) || 0);
         if (r?.error) setErr(r.error);
       })}>Tạo và tính quỹ</button>
       {err && <p className="text-destructive">{err}</p>}
@@ -30,13 +30,32 @@ export function NewPeriod({ propertyId, defaultMonth }: { propertyId: string; de
 }
 
 export function PeriodTable({ period, canEdit }: { period: ScPeriod; canEdit: boolean }) {
-  const [rows, setRows] = useState(() => Object.fromEntries(period.entries.map((e) => [e.employeeId, { workDays: e.workDays, kpiPct: e.kpiBp / 100, note: e.note ?? '' }])));
+  // Ô nhập giữ dạng chữ để xoá, gõ lại tự do; chỉ đổi sang số khi lưu. Ngày công từ máy chủ là số thập phân dạng chữ ("26.0").
+  const init = () => Object.fromEntries(period.entries.map((e) => [e.employeeId, { workDays: String(Number(e.workDays)), kpiPct: String(e.kpiBp / 100), note: e.note ?? '' }]));
+  const [rows, setRows] = useState(init);
+  // Kỳ chia vừa lưu, cập nhật quỹ hoặc thêm nhân viên: nạp lại số liệu mới từ máy chủ
+  const sig = period.entries.map((e) => `${e.employeeId}:${e.workDays}:${e.kpiBp}:${e.note ?? ''}`).join('|');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => setRows(init()), [sig]);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [pending, start] = useTransition();
   const ask = useConfirm();
-  const dirty = period.entries.some((e) => rows[e.employeeId].workDays !== e.workDays || rows[e.employeeId].kpiPct !== e.kpiBp / 100 || rows[e.employeeId].note !== (e.note ?? ''));
-  const set = (id: string, k: 'workDays' | 'kpiPct' | 'note', v: number | string) => setRows((r) => ({ ...r, [id]: { ...r[id], [k]: v } }));
+  const row = (id: string) => rows[id] ?? { workDays: '0', kpiPct: '100', note: '' };
+  const num = (v: string) => (v.trim() === '' ? NaN : Number(v));
+  const bad = (id: string) => {
+    const r = row(id);
+    const w = num(r.workDays);
+    const k = num(r.kpiPct);
+    return {
+      workDays: !(w >= 0 && w <= 31 && Math.round(w * 2) === w * 2) ? 'Từ 0 đến 31, bước 0,5' : '',
+      kpiPct: !(k >= 0 && k <= 200 && Number.isInteger(k)) ? 'Số nguyên 0 đến 200' : '',
+    };
+  };
+  const invalid = period.entries.some((e) => { const b = bad(e.employeeId); return !!(b.workDays || b.kpiPct); });
+  const dirty = period.entries.some((e) => { const r = row(e.employeeId); return num(r.workDays) !== Number(e.workDays) || num(r.kpiPct) !== e.kpiBp / 100 || r.note !== (e.note ?? ''); });
+  const set = (id: string, k: 'workDays' | 'kpiPct' | 'note', v: string) => setRows((r) => ({ ...r, [id]: { ...row(id), [k]: v } }));
+  const numIn = (v: string) => v.replace(',', '.').replace(/[^\d.]/g, '');
   const act = (fn: () => Promise<{ error?: string }>, ok: string) => start(async () => {
     setErr('');
     setMsg('');
@@ -55,7 +74,8 @@ export function PeriodTable({ period, canEdit }: { period: ScPeriod; canEdit: bo
           </thead>
           <tbody>
             {period.entries.map((e) => {
-              const r = rows[e.employeeId];
+              const r = row(e.employeeId);
+              const b = bad(e.employeeId);
               const share = BigInt(period.totalPoints) > 0n ? Number((BigInt(e.points) * 10000n) / BigInt(period.totalPoints)) / 100 : 0;
               return (
                 <tr key={e.id} className="border-t border-border">
@@ -63,8 +83,8 @@ export function PeriodTable({ period, canEdit }: { period: ScPeriod; canEdit: bo
                   <td>{e.employee.department}</td>
                   <td>{e.employee.grade.code}</td>
                   <td className="text-right tabular-nums">{(e.coefBp / 10000).toFixed(2)}</td>
-                  <td className="text-right">{canEdit ? <input type="number" min={0} max={31} step={0.5} value={r.workDays} onChange={(ev) => set(e.employeeId, 'workDays', +ev.target.value)} className="w-20 rounded border border-border px-2 py-1 text-right" /> : e.workDays}</td>
-                  <td className="text-right">{canEdit ? <input type="number" min={0} max={200} value={r.kpiPct} onChange={(ev) => set(e.employeeId, 'kpiPct', Math.round(+ev.target.value))} className="w-20 rounded border border-border px-2 py-1 text-right" /> : e.kpiBp / 100}</td>
+                  <td className="text-right">{canEdit ? <input type="text" inputMode="decimal" aria-label={`Ngày công ${e.employee.fullName}`} aria-invalid={!!b.workDays || undefined} title={b.workDays || undefined} value={r.workDays} onChange={(ev) => set(e.employeeId, 'workDays', numIn(ev.target.value))} onFocus={(ev) => ev.target.select()} className={cn('h-10 w-20 rounded border px-2 text-right lg:h-8', b.workDays ? 'border-destructive' : 'border-border')} /> : Number(e.workDays)}</td>
+                  <td className="text-right">{canEdit ? <input type="text" inputMode="numeric" aria-label={`KPI ${e.employee.fullName}`} aria-invalid={!!b.kpiPct || undefined} title={b.kpiPct || undefined} value={r.kpiPct} onChange={(ev) => set(e.employeeId, 'kpiPct', ev.target.value.replace(/\D/g, ''))} onFocus={(ev) => ev.target.select()} className={cn('h-10 w-20 rounded border px-2 text-right lg:h-8', b.kpiPct ? 'border-destructive' : 'border-border')} /> : e.kpiBp / 100}</td>
                   <td className="text-right tabular-nums text-muted-foreground">{share.toFixed(2)}%</td>
                   <td className="px-3 text-right font-medium tabular-nums">{vnd(e.amount)}</td>
                   <td className="px-3">{canEdit ? <input value={r.note} onChange={(ev) => set(e.employeeId, 'note', ev.target.value)} className="w-full min-w-28 rounded border border-border px-2 py-1 text-xs" /> : e.note}</td>
@@ -79,11 +99,13 @@ export function PeriodTable({ period, canEdit }: { period: ScPeriod; canEdit: bo
       </div>
       {canEdit && (
         <div className="flex flex-wrap gap-2">
-          <button disabled={pending || !dirty} className={primary} onClick={() => act(() => saveEntries(period.id, period.entries.map((e) => ({ employeeId: e.employeeId, ...rows[e.employeeId], note: rows[e.employeeId].note || undefined }))), 'Đã lưu và chia lại')}>Lưu và chia lại</button>
+          <button disabled={pending || !dirty || invalid} className={primary} onClick={() => act(() => saveEntries(period.id, period.entries.map((e) => { const r = row(e.employeeId); return { employeeId: e.employeeId, workDays: Number(r.workDays), kpiPct: Number(r.kpiPct), note: r.note.trim() || undefined }; })), 'Đã lưu và chia lại')}>Lưu và chia lại</button>
           <button disabled={pending} className={ghost} onClick={() => act(() => recompute(period.id), 'Đã cập nhật quỹ theo số liệu chốt sổ mới nhất')}>Cập nhật quỹ</button>
           <button disabled={pending || dirty} className={cn(ghost, 'ml-auto border-brand text-brand')} onClick={async () => { if (await ask({ action: 'hr.sc_post', subject: `Kỳ chia phí phục vụ ${period.month}`, typeToConfirm: period.month, details: ['Duyệt, ghi sổ và khoá kỳ chia. Sau khi khoá không sửa ngày công, KPI được.'] })) act(() => approve(period.id), 'Đã duyệt và khoá kỳ chia'); }}>Duyệt và khoá</button>
         </div>
       )}
+      {canEdit && invalid && <p className="text-sm text-destructive">Có ô ngày công (0 đến 31, bước 0,5) hoặc KPI (0 đến 200) chưa đúng, ô viền đỏ.</p>}
+      {canEdit && dirty && !invalid && <p className="text-sm text-muted-foreground">Có thay đổi chưa lưu. Bấm Lưu và chia lại.</p>}
       {msg && <p className="text-sm text-success">{msg}</p>}
       {err && <p className="text-sm text-destructive">{err}</p>}
     </div>

@@ -1,11 +1,13 @@
 import { HousekeepingStatus } from '@lc/db';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsEnum, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEnum, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export class SetHkStatusDto {
   @IsEnum(HousekeepingStatus) status: HousekeepingStatus;
   @IsOptional() @IsString() @MaxLength(500) note?: string;
+  /** Hoàn tác lần đổi trạng thái vừa rồi của chính mình (trong 10 phút): được về trạng thái cũ kể cả khi quy trình thường không cho */
+  @IsOptional() @IsBoolean() revert?: boolean;
 }
 
 export class AssignDto {

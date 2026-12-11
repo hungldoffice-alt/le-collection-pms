@@ -58,7 +58,7 @@ export function RoomCard({ r, canInspect }: { r: HkRoom; canInspect: boolean }) 
               onClick={() =>
                 start(async () => {
                   setErr(null);
-                  const res = await setHkStatus(r.id, a.to);
+                  const res = await setHkStatus(r.id, a.to, r.number, r.hkStatus);
                   if (res.error) setErr(res.error);
                   else router.refresh();
                 })

@@ -1,4 +1,5 @@
 'use client';
+import { NumInput } from '@/components/ui/num-input';
 import { useState, useTransition } from 'react';
 import { vnd, type CommissionRow, type SalesAgent, type SalesContract } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -44,7 +45,7 @@ export function AgentForm() {
         <input className={input} placeholder="Điện thoại" value={f.phone} onChange={(e) => set('phone', e.target.value)} />
         <input className={input} placeholder="Email" value={f.email} onChange={(e) => set('email', e.target.value)} />
       </div>
-      <label className="flex items-center gap-2 text-xs">Hạn thanh toán <input type="number" min={0} max={365} className={cn(input, 'w-20')} value={f.paymentTermDays} onChange={(e) => set('paymentTermDays', +e.target.value || 0)} /> ngày</label>
+      <label className="flex items-center gap-2 text-xs">Hạn thanh toán <NumInput type="number" min={0} max={365} className={cn(input, 'w-20')} value={f.paymentTermDays} onChange={(e) => set('paymentTermDays', +e.target.value || 0)} /> ngày</label>
       <button className={cn(primary, 'w-full')} disabled={pending || !f.code || !f.name} onClick={() => act(() => createAgent(Object.fromEntries(Object.entries(f).filter(([, v]) => v !== ''))), () => 'Đã thêm đối tác')}>Thêm</button>
       {note}
     </div>
@@ -74,7 +75,7 @@ export function ContractForm({ propertyId, agents, roomTypes }: { propertyId: st
       <select className={input} value={f.agentId} onChange={(e) => set('agentId', e.target.value)}>{agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
       <div className="grid grid-cols-2 gap-2">
         <select className={input} value={f.rateType} onChange={(e) => set('rateType', e.target.value)}><option value="COMMISSION">Có hoa hồng</option><option value="NET">Giá net</option></select>
-        {f.rateType === 'COMMISSION' && <label className="flex items-center gap-1 text-xs"><input type="number" min={0} max={50} step={0.5} className={input} value={f.commissionPct} onChange={(e) => set('commissionPct', +e.target.value || 0)} />%</label>}
+        {f.rateType === 'COMMISSION' && <label className="flex items-center gap-1 text-xs"><NumInput type="number" min={0} max={50} step={0.5} className={input} value={f.commissionPct} onChange={(e) => set('commissionPct', +e.target.value || 0)} />%</label>}
       </div>
       <div className="grid grid-cols-2 gap-2 text-xs">
         <label>Từ ngày<input type="date" className={input} value={f.validFrom} onChange={(e) => set('validFrom', e.target.value)} /></label>
@@ -84,7 +85,7 @@ export function ContractForm({ propertyId, agents, roomTypes }: { propertyId: st
         <option value="SOFT">Allotment giữ mềm (tự nhả khi qua cut-off)</option>
         <option value="HARD">Mua đứt (hard block): không nhả, tính tiền phòng không dùng</option>
       </select>
-      <label className="flex items-center gap-2 text-xs">Nhả allotment trước <input type="number" min={0} max={90} className={cn(input, 'w-16')} value={f.cutoffDays} onChange={(e) => set('cutoffDays', +e.target.value || 0)} /> ngày</label>
+      <label className="flex items-center gap-2 text-xs">Nhả allotment trước <NumInput type="number" min={0} max={90} className={cn(input, 'w-16')} value={f.cutoffDays} onChange={(e) => set('cutoffDays', +e.target.value || 0)} /> ngày</label>
       <div className="space-y-1 text-xs">
         <div className="text-muted-foreground">Giá mỗi đêm (đã gồm phí, VAT); để trống = không bán hạng này</div>
         {roomTypes.map((t) => (
@@ -109,7 +110,7 @@ export function AllotmentForm({ contract, defaultFrom }: { contract: SalesContra
       <label>Hạng<select className={input} value={f.roomTypeId} onChange={(e) => setF({ ...f, roomTypeId: e.target.value })}>{contract.rates.map((r) => <option key={r.roomTypeId} value={r.roomTypeId}>{r.roomType.name}</option>)}</select></label>
       <label>Từ đêm<input type="date" className={input} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
       <label>Đến đêm<input type="date" className={input} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
-      <label>Số phòng<input type="number" min={0} className={cn(input, 'w-20')} value={f.rooms} onChange={(e) => setF({ ...f, rooms: +e.target.value || 0 })} /></label>
+      <label>Số phòng<NumInput type="number" min={0} className={cn(input, 'w-20')} value={f.rooms} onChange={(e) => setF({ ...f, rooms: +e.target.value || 0 })} /></label>
       {contract.allotmentKind === 'HARD' && <label className="min-w-48 flex-1">Lý do (khi nhả bớt, chỉ quản lý)<input className={input} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></label>}
       <button className={primary} disabled={pending} onClick={() => act(() => setAllotment(contract.id, { ...f, reason: f.reason || undefined }), (d: { nights: number }) => `Đã đặt ${f.rooms} phòng cho ${d.nights} đêm`)}>Lưu</button>
       <button className={ghost} onClick={() => setOpen(false)}>Đóng</button>
@@ -150,7 +151,7 @@ export function BookingForm({ contract, defaultFrom }: { contract: SalesContract
         <label className="min-w-48 flex-1">Tên khách<input className={input} value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} /></label>
         <label>Điện thoại<input className={input} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
         <label>Mã voucher đối tác<input className={input} value={f.agentRef} onChange={(e) => setF({ ...f, agentRef: e.target.value })} /></label>
-        <label>Người lớn<input type="number" min={1} className={cn(input, 'w-16')} value={f.adults} onChange={(e) => setF({ ...f, adults: +e.target.value || 1 })} /></label>
+        <label>Người lớn<NumInput type="number" min={1} className={cn(input, 'w-16')} value={f.adults} onChange={(e) => setF({ ...f, adults: +e.target.value || 1 })} /></label>
         <button className={primary} disabled={pending || !sel.length || f.fullName.length < 2} onClick={() => act(() => bookForContract(contract.id, { guest: { fullName: f.fullName, phone: f.phone || undefined }, checkIn: f.checkIn, checkOut: f.checkOut, roomIds: sel, adults: f.adults, agentRef: f.agentRef || undefined }), (d: { code: string; allotment: { covered: boolean } }) => `Đã đặt ${d.code}${d.allotment.covered ? ' (trong allotment)' : ' (ngoài allotment)'}`)}>Đặt phòng</button>
         <button className={ghost} onClick={() => setOpen(false)}>Đóng</button>
       </div>
