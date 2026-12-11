@@ -21,3 +21,18 @@ export async function setHkStatus(roomId: string, status: string, room?: string,
     },
   };
 }
+
+/** Giao phòng cho nhân viên buồng phòng trong ngày kinh doanh (userId null = bỏ giao) */
+export async function assignRooms(propertyId: string, roomIds: string[], userId: string | null, who?: string, rooms?: string[]): Promise<{ error?: string; notice?: Notice }> {
+  try {
+    await api(`/properties/${propertyId}/housekeeping/assign`, { method: 'POST', body: JSON.stringify({ roomIds, userId }) });
+  } catch (e) {
+    if (e instanceof ApiError) return { error: e.message };
+    throw e;
+  }
+  revalidatePath('/hk');
+  revalidatePath('/hk/assign');
+  revalidatePath('/hotel-status');
+  const list = rooms?.length ? `phòng ${rooms.slice(0, 6).join(', ')}${rooms.length > 6 ? ` và ${rooms.length - 6} phòng khác` : ''}` : `${roomIds.length} phòng`;
+  return { notice: { text: userId ? `Đã giao ${list} cho ${who ?? 'nhân viên'}` : `Đã bỏ giao ${list}` } };
+}

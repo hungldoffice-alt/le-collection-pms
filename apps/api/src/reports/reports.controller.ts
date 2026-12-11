@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { Role } from '@lc/db';
 import { IsOptional, Matches } from 'class-validator';
@@ -44,6 +44,14 @@ export class ReportsController {
   @Allow([Role.MANAGER], 'any')
   emailStatus() {
     return { configured: this.mailer.email.configured(), recipients: this.mailer.recipients().length, hour: +(process.env.REPORT_EMAIL_HOUR ?? 7) };
+  }
+
+  /** Màn Số dư gộp của một cơ sở (cọc, đang ở, đã đi còn số dư, công nợ, cân đối hôm nay) */
+  @Get('balances/summary')
+  @Allow(ANY, 'any')
+  balances(@Query('propertyId') pid: string, @CurrentUser() u: AuthUser) {
+    if (!pid) throw new BadRequestException('Chọn cơ sở');
+    return this.reports.balancesSummary(pid, u);
   }
 
   @Get(':key')

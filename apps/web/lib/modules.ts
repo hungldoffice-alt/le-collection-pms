@@ -46,6 +46,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/guests', label: 'Khách hàng', icon: BookUser, roles: [FO, MG, SA] },
       { href: '/hotel-status', label: 'Sơ đồ phòng', icon: LayoutGrid, roles: [FO, MG, HK, VW] },
       { href: '/ws/cashier', label: 'Thu ngân', icon: Banknote, roles: [FO, MG, AC] },
+      { href: '/balances', label: 'Số dư gộp', icon: Wallet, roles: [FO, AC, MG] },
       { href: '/night-audit', label: 'Kiểm toán đêm', icon: MoonStar, roles: [FO, AC, MG] },
       { href: '/requests', label: 'Yêu cầu khách', icon: BellRing, roles: [FO, MG, HK, FNB, SPA] },
       { href: '/messages', label: 'Tin nhắn khách', icon: MessagesSquare, roles: [FO, MG, SA] },
