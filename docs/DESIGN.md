@@ -122,7 +122,7 @@ Nguồn chuẩn là khối `:root` trong `apps/web/app/globals.css`. Giá trị 
 | radius sm / md / lg / sheet / pill | `rounded-sm`, `rounded-lg`, `rounded-xl`, `rounded-sheet`, `rounded-pill` |
 | shadow card / sticky / sheet | `shadow-card`, `shadow-sticky`, `shadow-sheet` |
 
-Điện thoại và máy tính bảng: ô nhập 48px, nút tối thiểu 44px, chữ 16px. Từ `lg` (máy tính) gọn lại (ô nhập 36px) cho màn hình vận hành dày thông tin.
+Điện thoại và máy tính bảng: ô nhập 48px, nút tối thiểu 44px, chữ 16px.
 
 ## Chuẩn Tropical Boutique Luxury 2026–2027 (áp cho mọi phân hệ, cả máy tính và điện thoại)
 

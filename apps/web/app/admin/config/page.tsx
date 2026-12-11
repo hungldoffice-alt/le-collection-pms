@@ -49,7 +49,7 @@ export default async function ConfigPage({ searchParams }: { searchParams: { pro
                   {canEdit && <RoomTypeDialog propertyId={pid!} type={t} />}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {t.rooms.map((r) => (canEdit ? <RoomChip key={r.id} room={r} types={cfg.roomTypes} /> : <span key={r.id} className="inline-flex h-8 min-w-14 items-center justify-center rounded-md border px-3 text-sm tabular-nums">{r.number}</span>))}
+                  {t.rooms.map((r) => (canEdit ? <RoomChip key={r.id} room={r} types={cfg.roomTypes} /> : <span key={r.id} className="inline-flex h-11 min-w-14 items-center justify-center rounded-md border px-3 text-sm tabular-nums">{r.number}</span>))}
                 </div>
                 {canEdit && <AddRoom propertyId={pid!} roomTypeId={t.id} />}
               </li>

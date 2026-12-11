@@ -426,7 +426,8 @@ export function CommandPalette({ me, propertyId, searchIn }: { me: Access; prope
     setOpen(false);
     if (!(await ask({ action: 'fo.checkout', subject: `${h.code} · ${h.guest}${h.rooms?.length ? ` · phòng ${h.rooms.join(', ')}` : ''}`, details: ['Folio đã về 0.'] }))) return;
     setBusy(true);
-    await checkOut(h.id).finally(() => setBusy(false));
+    const r = await checkOut(h.id).finally(() => setBusy(false));
+    if (!r?.error) router.refresh();
   };
 
   const actionBtn = 'inline-flex h-11 items-center rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted disabled:opacity-50';

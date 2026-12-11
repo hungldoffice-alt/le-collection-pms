@@ -265,7 +265,7 @@ export class GuestsService {
       await tx.guest.updateMany({ where: { id: { in: fromIds } }, data: { mergedIntoId: id, mergedAt: now } });
       // hồ sơ đã gộp trước đó vào các hồ sơ trùng: trỏ thẳng về hồ sơ giữ lại
       await tx.guest.updateMany({ where: { mergedIntoId: { in: fromIds } }, data: { mergedIntoId: id } });
-      await this.audit.log(tx, { actor: u.username, action: 'guest.merge', entity: 'guest', entityId: id, after: { from: fromIds, reservationsMoved: moved.count, filled: Object.keys(data) }, sensitive: true });
+      await this.audit.log(tx, { actor: u.username, action: 'guest.merge', entity: 'guest', entityId: id, after: { from: fromIds, reservationsMoved: moved.count, filled: Object.keys(data), reason: dto.reason?.trim() || undefined }, sensitive: true });
       return { id, merged: fromIds.length, reservationsMoved: moved.count };
     });
   }

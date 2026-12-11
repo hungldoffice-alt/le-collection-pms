@@ -61,7 +61,7 @@ export default async function UsersPage({ searchParams: sp }: { searchParams: SP
               <TableHead>Chức danh, cơ sở</TableHead>
               <TableHead className="hidden lg:table-cell">Nhân viên</TableHead>
               <TableHead className="hidden md:table-cell">Đăng nhập gần nhất</TableHead>
-              <TableHead>Trạng thái</TableHead>
+              <TableHead className="hidden md:table-cell">Trạng thái</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
@@ -71,6 +71,7 @@ export default async function UsersPage({ searchParams: sp }: { searchParams: SP
                 <TableCell>
                   <div className="font-medium">{u.fullName}</div>
                   <div className="text-xs text-muted-foreground">{u.username}</div>
+                  <div className="mt-1 md:hidden">{u.isActive ? <Badge variant="success" className="whitespace-nowrap">Hoạt động</Badge> : <Badge variant="destructive" className="whitespace-nowrap">Khoá</Badge>}</div>
                 </TableCell>
                 <TableCell>
                   <div className="flex flex-wrap gap-1">
@@ -89,10 +90,10 @@ export default async function UsersPage({ searchParams: sp }: { searchParams: SP
                 </TableCell>
                 <TableCell className="hidden lg:table-cell text-sm">{u.employee ? `${u.employee.code} ${u.employee.fullName}` : <span className="text-muted-foreground">Chưa liên kết</span>}</TableCell>
                 <TableCell className="hidden md:table-cell text-sm tabular-nums">{when(u.lastLoginAt)}</TableCell>
-                <TableCell>
-                  {u.isActive ? <Badge variant="success">Hoạt động</Badge> : <Badge variant="destructive" title={u.lockReason ?? ''}>Khoá{u.lockReason ? `: ${u.lockReason}` : ''}</Badge>}
+                <TableCell className="hidden max-w-56 md:table-cell">
+                  {u.isActive ? <Badge variant="success" className="whitespace-nowrap">Hoạt động</Badge> : <Badge variant="destructive" title={u.lockReason ?? ''}>Khoá{u.lockReason ? `: ${u.lockReason}` : ''}</Badge>}
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell className="whitespace-nowrap text-right">
                   <UserDialog user={u} positions={positions} props={props} />
                 </TableCell>
               </TableRow>

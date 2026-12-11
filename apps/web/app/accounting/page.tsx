@@ -46,9 +46,9 @@ export default async function AccountingPage({ searchParams }: { searchParams: {
               {chainWide && <option value="">Toàn công ty</option>}
               {scopeProps.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-            <input type="date" name="from" defaultValue={from} className="rounded-md border border-border px-2 py-1.5" />
-            <input type="date" name="to" defaultValue={to} className="rounded-md border border-border px-2 py-1.5" />
-            <button className="rounded-md border border-border px-3 py-1.5">Xem</button>
+            <input type="date" name="from" defaultValue={from} className="h-11 rounded-md border border-border px-2" />
+            <input type="date" name="to" defaultValue={to} className="h-11 rounded-md border border-border px-2" />
+            <button className="h-11 rounded-md border border-border px-4">Xem</button>
           </form>
         )}
       </div>
@@ -106,9 +106,9 @@ async function Ledger({ qs, account, link, csv }: { qs: string; account: string;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        {quick.map((a) => <Link key={a} href={link(a)} className={cn('rounded-full border px-3 py-1 text-xs', a === account ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>{a}</Link>)}
-        <form className="flex gap-1"><select name="account" defaultValue={account} className="rounded-md border border-border px-2 py-1 text-xs">{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</select><input type="hidden" name="tab" value="ledger" /><button className="rounded-md border border-border px-2 py-1 text-xs">Xem</button></form>
-        <a className="ml-auto rounded-md border border-border px-3 py-1.5" href={csv}>Xuất CSV</a>
+        {quick.map((a) => <Link key={a} href={link(a)} className={cn('inline-flex min-h-11 items-center rounded-full border px-3 text-sm tabular-nums', a === account ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>{a}</Link>)}
+        <form className="flex gap-1"><select name="account" defaultValue={account} className="h-11 rounded-md border border-border px-2 text-sm">{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</select><input type="hidden" name="tab" value="ledger" /><button className="h-11 rounded-md border border-border px-4 text-sm">Xem</button></form>
+        <a className="ml-auto inline-flex h-11 items-center rounded-md border border-border px-4" href={csv}>Xuất CSV</a>
       </div>
       <h2 className="font-medium">{account.startsWith('111') ? 'Sổ quỹ tiền mặt / ' : ''}Sổ cái TK {b.account.code} – {b.account.name}</h2>
       <div className="overflow-x-auto rounded-lg border border-border">
