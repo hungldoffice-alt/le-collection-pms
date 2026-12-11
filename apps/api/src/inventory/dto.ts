@@ -1,0 +1,122 @@
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { StockGroup } from '@lc/db';
+
+/** Số lượng dạng chuỗi thập phân tối đa 4 số lẻ (kg, lít…) */
+const QTY = /^\d{1,12}(\.\d{1,4})?$/;
+const MONEY = /^\d{1,15}$/;
+const ACCOUNT = /^\d{3,6}$/;
+export const STOCK_GROUPS = Object.values(StockGroup);
+export const INVENTORY_ACCOUNTS = ['152', '153', '156'];
+/** TK ghi Nợ khi xuất dùng: giá vốn, chi phí bán hàng, quản lý, chi phí trả trước (CCDC phân bổ) */
+export const ISSUE_PREFIXES = ['632', '641', '642', '242', '811'];
+export const PAY_METHODS = ['SUPPLIER', 'CASH', 'BANK'] as const;
+
+export class StockItemDto {
+  @IsString() @Matches(/^[A-Z0-9_.-]{2,30}$/, { message: 'Mã hàng: chữ in hoa, số, dấu - _ . (2–30 ký tự)' }) code!: string;
+  @IsString() @MinLength(2) @MaxLength(200) name!: string;
+  @IsString() @MinLength(1) @MaxLength(20) unit!: string;
+  @IsIn(STOCK_GROUPS) group!: StockGroup;
+  @IsOptional() @IsIn(INVENTORY_ACCOUNTS) inventoryAccount?: string;
+  @IsOptional() @Matches(ACCOUNT) expenseAccount?: string;
+  @IsOptional() @Matches(QTY) reorderLevel?: string;
+}
+export class UpdateStockItemDto {
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(200) name?: string;
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(20) unit?: string;
+  @IsOptional() @IsIn(STOCK_GROUPS) group?: StockGroup;
+  @IsOptional() @Matches(ACCOUNT) expenseAccount?: string;
+  @IsOptional() @Matches(QTY) reorderLevel?: string | null;
+  @IsOptional() @IsBoolean() isActive?: boolean;
+}
+
+export class WarehouseDto {
+  @IsString() @Matches(/^[A-Z0-9_-]{2,30}$/) code!: string;
+  @IsString() propertyId!: string;
+  @IsString() @MinLength(2) @MaxLength(100) name!: string;
+  @IsOptional() @IsString() @MaxLength(20) usaliDept?: string;
+}
+
+export class DocLineDto {
+  @IsUUID() itemId!: string;
+  /** Nhập/xuất/chuyển: số lượng > 0. Kiểm kê: số lượng thực tế đếm được (>= 0). */
+  @Matches(QTY) qty!: string;
+  /** Chỉ phiếu nhập: đơn giá chưa thuế */
+  @IsOptional() @Matches(MONEY) unitPrice?: string;
+  @IsOptional() @IsUUID() poLineId?: string;
+}
+
+export class StockDocDto {
+  @IsIn(['RECEIPT', 'ISSUE', 'TRANSFER', 'COUNT']) type!: 'RECEIPT' | 'ISSUE' | 'TRANSFER' | 'COUNT';
+  @IsUUID() warehouseId!: string;
+  @IsOptional() @IsUUID() toWarehouseId?: string;
+  /** Mặc định = ngày kinh doanh của cơ sở */
+  @IsOptional() @IsDateString() docDate?: string;
+  @IsString() @MinLength(2) @MaxLength(300) description!: string;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => DocLineDto) lines!: DocLineDto[];
+  // phiếu nhập
+  @IsOptional() @IsIn(PAY_METHODS) payMethod?: (typeof PAY_METHODS)[number];
+  @IsOptional() @IsUUID() supplierId?: string;
+  @IsOptional() @IsString() @MaxLength(20) invoiceSerial?: string;
+  @IsOptional() @IsString() @Matches(/^\d{1,12}$/) invoiceNo?: string;
+  @IsOptional() @IsDateString() invoiceDate?: string;
+  /** null / bỏ trống = không có hoá đơn GTGT hoặc hàng không chịu thuế */
+  @IsOptional() @IsInt() @Min(0) @Max(1000) vatRateBp?: number;
+  /** Tiền thuế theo hoá đơn, nếu khác tính toán do làm tròn */
+  @IsOptional() @Matches(MONEY) vat?: string;
+  // phiếu xuất
+  @IsOptional() @Matches(ACCOUNT) expenseAccount?: string;
+  @IsOptional() @IsString() @MaxLength(20) usaliDept?: string;
+}
+
+export class CancelDocDto {
+  @IsString() @MinLength(5) @MaxLength(300) reason!: string;
+}
+
+export class PrLineDto {
+  @IsUUID() itemId!: string;
+  @Matches(QTY) qty!: string;
+  @IsOptional() @Matches(MONEY) estPrice?: string;
+  @IsOptional() @IsString() @MaxLength(200) note?: string;
+}
+export class PurchaseRequestDto {
+  @IsString() propertyId!: string;
+  @IsString() @MaxLength(20) department!: string;
+  @IsOptional() @IsDateString() neededBy?: string;
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => PrLineDto) lines!: PrLineDto[];
+}
+export class DecideDto {
+  @IsIn(['APPROVE', 'REJECT']) decision!: 'APPROVE' | 'REJECT';
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
+}
+
+export class PoLineDto {
+  @IsUUID() itemId!: string;
+  @Matches(QTY) qty!: string;
+  @Matches(MONEY) unitPrice!: string;
+}
+export class PurchaseOrderDto {
+  @IsUUID() supplierId!: string;
+  @IsUUID() warehouseId!: string;
+  @IsOptional() @IsUUID() requestId?: string;
+  @IsOptional() @IsDateString() expectedDate?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(1000) vatRateBp?: number;
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => PoLineDto) lines!: PoLineDto[];
+}
+export class ReceiveLineDto {
+  @IsUUID() poLineId!: string;
+  @Matches(QTY) qty!: string;
+  /** Giá thực tế theo hoá đơn nếu khác giá đặt */
+  @IsOptional() @Matches(MONEY) unitPrice?: string;
+}
+export class ReceiveDto {
+  @IsOptional() @IsDateString() docDate?: string;
+  @IsOptional() @IsString() @MaxLength(20) invoiceSerial?: string;
+  @IsOptional() @IsString() @Matches(/^\d{1,12}$/) invoiceNo?: string;
+  @IsOptional() @IsDateString() invoiceDate?: string;
+  @IsOptional() @Matches(MONEY) vat?: string;
+  @IsOptional() @IsString() @MaxLength(300) description?: string;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => ReceiveLineDto) lines!: ReceiveLineDto[];
+}
