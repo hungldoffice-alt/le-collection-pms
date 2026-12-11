@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { FolioStatus, HousekeepingStatus, PaymentMethod, ReservationStatus, BillingRoute } from '@lc/db';
 import { nightsBetween, toDbDate, fromDbDate, hasRooms } from '@lc/shared';
 import { randomBytes } from 'crypto';
@@ -9,10 +9,14 @@ import { PrismaService, Tx } from '../prisma/prisma.service';
 import { CreateReservationDto } from './dto';
 import { InventoryService } from './inventory.service';
 import { chargeFee, quoteFee, type FeeKind } from './cancel-fee';
-import type { AuthUser } from '../auth/auth.types';
+import { hasPerm, type AuthUser } from '../auth/auth.types';
 import { assertPlan, planNightlyRates, stayNights } from '../rates/pricing';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD', LE_HARMONY: 'HMN' };
+
+/** Trạng thái buồng được phép giao cho khách khi nhận phòng */
+export const READY_FOR_ARRIVAL: HousekeepingStatus[] = [HousekeepingStatus.CLEAN, HousekeepingStatus.INSPECTED];
+const HK_VI: Record<HousekeepingStatus, string> = { CLEAN: 'Sạch', INSPECTED: 'Đã kiểm tra', DIRTY: 'Bẩn', CLEANING: 'Đang dọn', OUT_OF_ORDER: 'Hỏng', OUT_OF_SERVICE: 'Tạm ngưng' };
 
 @Injectable()
 export class ReservationsService {
@@ -46,6 +50,11 @@ export class ReservationsService {
 
     {
       await this.inventory.lockRooms(tx, dto.rooms.map((r) => r.roomId));
+      if (dto.walkIn) {
+        // khách vãng lai vào ở ngay: chỉ giao phòng đã sạch
+        const dirty = await tx.room.findMany({ where: { id: { in: dto.rooms.map((r) => r.roomId) }, hkStatus: { notIn: READY_FOR_ARRIVAL } }, select: { number: true, hkStatus: true } });
+        if (dirty.length) throw new ConflictException(`Phòng ${dirty.map((r) => `${r.number} (${HK_VI[r.hkStatus]})`).join(', ')} chưa sạch. Chọn phòng sạch cho khách vãng lai.`);
+      }
       const existingId = opts.guestId ?? dto.guestId;
       let found = existingId ? await tx.guest.findUnique({ where: { id: existingId } }) : null;
       if (existingId && !found) throw new NotFoundException('Không có hồ sơ khách');
@@ -83,6 +92,7 @@ export class ReservationsService {
           dropoff: dto.dropoff ?? false,
           copiedFromId: opts.copiedFromId,
           ratePlanId: plan?.id ?? null,
+          mealPlan: dto.mealPlan ?? plan?.mealPlan ?? 'RO',
           noPost: dto.noPost ?? false,
           createdBy: actor,
         },
@@ -136,15 +146,27 @@ export class ReservationsService {
   }
 
   /** Nhận phòng: chỉ đúng ngày đến (theo ngày kinh doanh của cơ sở). */
-  async checkIn(id: string, actor?: string) {
+  async checkIn(id: string, actor?: string, opt: { user?: AuthUser; dirtyReason?: string } = {}) {
     return this.prisma.$transaction(async (tx) => {
-      const res = await tx.reservation.findUnique({ where: { id }, include: { rooms: true } });
+      const res = await tx.reservation.findUnique({ where: { id }, include: { rooms: { include: { room: { select: { number: true, hkStatus: true } } } } } });
       if (!res) throw new NotFoundException('Không có đặt phòng');
       const prop = await lockPropertyShared(tx, res.propertyId);
       if (res.status !== ReservationStatus.CONFIRMED) throw new ConflictException(`Không nhận phòng được ở trạng thái ${res.status}`);
       if (fromDbDate(res.checkIn) !== fromDbDate(prop.businessDate)) throw new ConflictException(`Ngày đến ${fromDbDate(res.checkIn)} khác ngày kinh doanh ${fromDbDate(prop.businessDate)}`);
+      // Chỉ giao phòng đã sạch (Sạch hoặc Đã kiểm tra). Phòng chưa sạch: báo buồng phòng dọn xong, hoặc đổi sang phòng sạch.
+      const notReady = res.rooms.filter((r) => !READY_FOR_ARRIVAL.includes(r.room.hkStatus));
+      const list = notReady.map((r) => `${r.room.number} (${HK_VI[r.room.hkStatus]})`).join(', ');
+      if (notReady.length) {
+        const blocked = notReady.filter((r) => r.room.hkStatus === HousekeepingStatus.OUT_OF_ORDER || r.room.hkStatus === HousekeepingStatus.OUT_OF_SERVICE);
+        if (blocked.length) throw new ConflictException(`Phòng đang hỏng hoặc tạm ngưng: ${blocked.map((r) => r.room.number).join(', ')}. Đổi sang phòng khác trước khi nhận phòng.`);
+        const reason = opt.dirtyReason?.trim();
+        if (!reason) throw new ConflictException(`Phòng ${list} chưa sạch. Báo buồng phòng dọn hoặc đổi phòng khác.`);
+        if (reason.length < 5) throw new BadRequestException('Ghi rõ lý do cho nhận phòng chưa sạch (ít nhất 5 ký tự)');
+        if (!opt.user || !hasPerm(opt.user, 'FO.CHECKIN.DIRTY', res.propertyId)) throw new ForbiddenException('Chỉ quản lý ca được cho nhận phòng khi phòng chưa sạch');
+      }
       const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CHECKED_IN } });
-      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.check_in', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status } });
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.check_in', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, ...(notReady.length ? { dirtyRooms: list, dirtyReason: opt.dirtyReason } : {}) }, sensitive: notReady.length > 0 });
+      if (notReady.length) await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.check_in_dirty', entity: 'reservation', entityId: id, after: { rooms: list, reason: opt.dirtyReason }, sensitive: true });
       return out;
     });
   }
@@ -225,11 +247,11 @@ export class ReservationsService {
       where: { propertyId, status: { in: [...live, ReservationStatus.NO_SHOW] }, OR: [{ checkIn: day }, { checkOut: day }, { checkIn: { lt: day }, checkOut: { gt: day } }] },
       select: {
         id: true, code: true, status: true, channel: true, checkIn: true, checkOut: true, adults: true, children: true, note: true, agentRef: true,
-        eta: true, etd: true, arrivalFlight: true, departureFlight: true, pickup: true, dropoff: true,
+        eta: true, etd: true, arrivalFlight: true, departureFlight: true, pickup: true, dropoff: true, mealPlan: true,
         guest: { select: { fullName: true, nationality: true } },
         agent: { select: { code: true, name: true } },
         event: { select: { code: true, name: true } },
-        rooms: { select: { room: { select: { number: true } } } },
+        rooms: { select: { room: { select: { number: true, hkStatus: true } } } },
       },
       orderBy: { code: 'asc' },
     });
@@ -238,6 +260,9 @@ export class ReservationsService {
       checkIn: fromDbDate(r.checkIn), checkOut: fromDbDate(r.checkOut), nights: nightsBetween(fromDbDate(r.checkIn), fromDbDate(r.checkOut)).length,
       adults: r.adults, children: r.children, rooms: r.rooms.map((x) => x.room.number), agent: r.agent?.name ?? null, agentRef: r.agentRef, event: r.event?.name ?? null, note: r.note,
       eta: r.eta, etd: r.etd, arrivalFlight: r.arrivalFlight, departureFlight: r.departureFlight, pickup: r.pickup, dropoff: r.dropoff,
+      mealPlan: r.mealPlan,
+      // phòng nào chưa sẵn sàng đón khách (chưa sạch / hỏng): lễ tân thấy trước khi bấm nhận phòng
+      roomStatus: r.rooms.map((x) => ({ number: x.room.number, hkStatus: x.room.hkStatus, ready: READY_FOR_ARRIVAL.includes(x.room.hkStatus) })),
     });
     const isDay = (x: Date) => fromDbDate(x) === d;
     const arrivals = rows.filter((r) => isDay(r.checkIn)).map(view);

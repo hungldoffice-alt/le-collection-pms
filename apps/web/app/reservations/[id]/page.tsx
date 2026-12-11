@@ -11,7 +11,7 @@ import { ReservationActions } from './actions-client';
 import { FolioPanel } from './folio-client';
 import { SharersPanel } from './sharers-client';
 import { GuestFlags } from '../../guests/ui';
-import { NoPostToggle, ServicesPanel } from './services-client';
+import { MealPlanSelect, NoPostToggle, ServicesPanel } from './services-client';
 
 /** Chi tiết đặt phòng cho lễ tân: lưu trú, khách, phòng và giá, folio; thao tác theo trạng thái. */
 export default async function ReservationDetail({ params, searchParams }: { params: { id: string }; searchParams: { created?: string } }) {
@@ -69,6 +69,7 @@ export default async function ReservationDetail({ params, searchParams }: { para
             <Item k="Nguồn">{r.channel}</Item>
             <Item k="Phân khúc">{r.segment ?? '–'}</Item>
             <Item k="Mã giá">{r.ratePlan ? `${r.ratePlan.code} · ${r.ratePlan.name}` : 'Giá công bố'}</Item>
+            <Item k="Ăn sáng"><MealPlanSelect resId={r.id} value={r.mealPlan} planMeal={r.ratePlan?.mealPlan ?? null} editable={r.actions.edit} /></Item>
             <Item k="Ghi nợ vào phòng"><NoPostToggle resId={r.id} value={r.noPost} editable={r.actions.edit} /></Item>
             {r.agent && <Item k="Đối tác">{r.agent.name}{r.contract && ` · HĐ ${r.contract.code}`}</Item>}
             {r.event && <Item k="Sự kiện"><Link className="underline" href={`/mice/${r.event.id}`}>{r.event.name}</Link></Item>}

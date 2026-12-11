@@ -154,6 +154,7 @@ describe('Night Audit 5 bước và bút toán MISA', () => {
     const res = (await ctx.http().post('/api/reservations').send({ propertyId: P, guest: { fullName: 'Khách Giường Phụ' }, checkIn: d, checkOut: addDays(d, 2), rooms: [{ roomId: free.id, ratePerNight: '2000000', extraBeds: 1, extraBedRate: '300000' }] }).expect(201)).body;
     expect(res.rooms[0]).toMatchObject({ extraBeds: 1 });
     await ctx.http().post(`/api/reservations/${res.id}/extra-bed`).send({ reservationRoomId: res.rooms[0].id, extraBeds: 2 }).expect(201); // giữ mức phụ thu cũ
+    await ctx.prisma.room.update({ where: { id: free.id }, data: { hkStatus: 'CLEAN' } }); // buồng phòng đã dọn sau khách trước
     await ctx.http().post(`/api/reservations/${res.id}/check-in`).expect(201);
     await ctx.http().post(`/api/properties/${P}/night-audit`).send({ markNoShows: true }).expect(201);
     const xb = await ctx.prisma.folioLine.findMany({ where: { folioId: res.folios[0].id, department: 'EXTRA_BED' } });
@@ -176,6 +177,7 @@ describe('Night Audit 5 bước và bút toán MISA', () => {
     const res = (await ctx.http().post('/api/reservations').send({ propertyId: P, guest: { fullName: 'Khách Gói Ăn Sáng' }, checkIn: d, checkOut: addDays(d, 2), adults: 2, children: 1, ratePlanId: plan.id, rooms: [{ roomId: free.id }] }).expect(201)).body;
     expect(res.rooms[0].ratePerNight).toBe('2000000');
     expect(await ctx.prisma.reservationNightRate.count({ where: { reservationRoomId: res.rooms[0].id } })).toBe(2);
+    await ctx.prisma.room.update({ where: { id: free.id }, data: { hkStatus: 'CLEAN' } }); // buồng phòng đã dọn sau khách trước
     await ctx.http().post(`/api/reservations/${res.id}/check-in`).expect(201);
     // các test trước có thể để lại khách đến hạn trả phòng: thanh toán + trả phòng trước khi chạy NA
     const pre = (await ctx.http().get(`/api/properties/${P}/night-audit/preview`).expect(200)).body;
