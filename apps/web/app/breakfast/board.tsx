@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import type { BreakfastList } from '@/lib/api';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
+import { useConfirm } from '@/components/pms/confirm';
 import { breakfastCheck, breakfastUncheck } from './actions';
 
 type Row = BreakfastList['rows'][number];
@@ -44,6 +46,7 @@ export function BreakfastBoard({ list, yesterday }: { list: BreakfastList; yeste
 function RoomCard({ r, propertyId, date }: { r: Row; propertyId: string; date: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const ask = useConfirm();
   const [err, setErr] = useState('');
   const left = { adults: Math.max(0, r.entitled.adults - r.served.adults), children: Math.max(0, r.entitled.children - r.served.children) };
   const [f, setF] = useState({ adults: String(left.adults || (r.included ? 0 : 1)), children: String(left.children), price: '' });
@@ -63,7 +66,7 @@ function RoomCard({ r, propertyId, date }: { r: Row; propertyId: string; date: s
           {r.included ? (
             <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', served >= total ? 'bg-muted' : 'bg-primary/10 text-primary')}>{served}/{total} suất</span>
           ) : (
-            <span className="whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">Chỉ phòng</span>
+            <Badge variant="warning" className="whitespace-nowrap">Chỉ phòng</Badge>
           )}
           {r.departing && <div className="mt-1 text-xs text-muted-foreground">Trả phòng hôm nay</div>}
         </div>
@@ -77,7 +80,18 @@ function RoomCard({ r, propertyId, date }: { r: Row; propertyId: string; date: s
                 {new Date(c.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })} · {c.adults} NL{c.children ? ` ${c.children} TE` : ''}
                 {c.extraAdults + c.extraChildren > 0 && <> · thêm {c.extraAdults + c.extraChildren}, {vnd(c.extraAmount)} vào phòng</>}
               </span>
-              {Number(c.extraAmount) === 0 && <button className="underline disabled:opacity-50" disabled={pending} onClick={() => act(() => breakfastUncheck(c.id))}>Bỏ</button>}
+              {Number(c.extraAmount) === 0 && (
+                <button
+                  className="min-h-11 rounded-md px-2 text-sm underline hover:bg-muted disabled:opacity-50"
+                  disabled={pending}
+                  aria-label={`Bỏ lượt ăn sáng ${new Date(c.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })} của phòng ${r.rooms.join(', ')}`}
+                  onClick={async () => {
+                    if (await ask({ action: 'fnb.breakfast_uncheck', subject: `Phòng ${r.rooms.join(', ')} · ${r.guest}`, details: [`${c.adults} người lớn${c.children ? `, ${c.children} trẻ em` : ''} lúc ${new Date(c.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })}`], confirmLabel: 'Bỏ lượt ăn' })) act(() => breakfastUncheck(c.id));
+                  }}
+                >
+                  Bỏ
+                </button>
+              )}
             </li>
           ))}
         </ul>

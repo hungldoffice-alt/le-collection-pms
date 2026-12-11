@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { GuestDetail } from '@/lib/api';
 import { Alert } from '@/components/ui/alert';
+import { useConfirm } from '@/components/pms/confirm';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
@@ -78,18 +79,26 @@ export function MergePanel({ id, items }: { id: string; items: GuestDetail['dupl
   const [sel, setSel] = useState<string[]>([]);
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
-  const [confirm, setConfirm] = useState(false);
   const [pending, start] = useTransition();
-  const merge = () =>
+  const ask = useConfirm();
+  const merge = async () => {
+    const picked = items.filter((d) => sel.includes(d.id));
+    const c = await ask({
+      action: 'fo.guest_merge',
+      subject: `Gộp ${sel.length} hồ sơ vào hồ sơ này`,
+      details: [...picked.map((d) => d.fullName), 'Mọi đặt phòng chuyển sang hồ sơ này; trường trống được điền từ hồ sơ trùng.'],
+      confirmLabel: 'Gộp hồ sơ',
+    });
+    if (!c) return;
     start(async () => {
       setErr('');
-      const r = await mergeGuests(id, sel);
-      setConfirm(false);
+      const r = await mergeGuests(id, sel, c.reason);
       if (r.error) return setErr(r.error);
       setOk(`Đã gộp ${r.data?.merged} hồ sơ, chuyển ${r.data?.reservationsMoved} đặt phòng`);
       setSel([]);
       router.refresh();
     });
+  };
   return (
     <div className="space-y-2">
       <ul className="divide-y rounded-lg border">
@@ -108,13 +117,7 @@ export function MergePanel({ id, items }: { id: string; items: GuestDetail['dupl
       </ul>
       {err && <Alert variant="destructive">{err}</Alert>}
       {ok && <Alert variant="success">{ok}</Alert>}
-      <button className={ui.primary} disabled={pending || sel.length === 0} onClick={() => setConfirm(true)}>Gộp {sel.length || ''} hồ sơ vào hồ sơ này</button>
-      <Dialog open={confirm} onOpenChange={setConfirm}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Gộp hồ sơ khách</DialogTitle><DialogDescription>Mọi đặt phòng của {sel.length} hồ sơ đã chọn chuyển sang hồ sơ này. Trường còn trống được điền từ hồ sơ trùng. Không tách lại được.</DialogDescription></DialogHeader>
-          <DialogFooter><button className={ui.primary} disabled={pending} onClick={merge}>Gộp hồ sơ</button></DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <button className={ui.primary} disabled={pending || sel.length === 0} onClick={merge}>Gộp {sel.length || ''} hồ sơ vào hồ sơ này</button>
     </div>
   );
 }
