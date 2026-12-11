@@ -1,0 +1,19 @@
+/**
+ * Trang làm việc theo một cơ sở: cơ sở chọn ở thanh trên (cookie lc_property) được gắn vào URL khi mở trang chưa có tham số.
+ * Mỗi trang vẫn tự kiểm tham số với danh sách cơ sở được phép, nên giá trị lạ sẽ rơi về cơ sở đầu tiên.
+ */
+export const PROPERTY_COOKIE = 'lc_property';
+export const SIDEBAR_COOKIE = 'lc_sidebar';
+
+const PAGES = [
+  '/accounting', '/ar', '/assets', '/dashboard', '/fnb', '/front-desk', '/guest-services', '/hk', '/hotel-status', '/hr', '/inventory', '/invoices',
+  '/messages', '/mice', '/night-audit', '/payroll', '/rates', '/reports', '/requests', '/reservations', '/reservations/new', '/residence', '/sales', '/sc', '/spa', '/tape-chart',
+];
+const SET = new Set(PAGES);
+
+/** Tên tham số cơ sở của trang, hoặc null nếu trang không theo cơ sở */
+export function propertyParam(pathname: string): string | null {
+  const p = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
+  if (!SET.has(p)) return null;
+  return p === '/reports' ? 'propertyId' : 'property';
+}

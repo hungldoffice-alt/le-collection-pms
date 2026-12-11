@@ -1,4 +1,4 @@
-import { Armchair, BarChart3, BedDouble, BookOpen, Briefcase, CalendarRange, ClipboardList, ConciergeBell, DoorOpen, FileSpreadsheet, Flower2, Gift, HandCoins, IdCard, KeyRound, Landmark, MessageSquareText, MoonStar, Package, Palette, PartyPopper, ReceiptText, Send, Settings, ShieldCheck, Sparkles, Tag, UserRound, Users, UsersRound, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react';
+import { Armchair, CalendarPlus, ClipboardPlus, FilePlus2, Footprints, PackagePlus, Plane, BarChart3, BedDouble, BookOpen, Briefcase, CalendarRange, ClipboardList, ConciergeBell, DoorOpen, FileSpreadsheet, Flower2, Gift, HandCoins, IdCard, KeyRound, Landmark, MessageSquareText, MoonStar, Package, Palette, PartyPopper, ReceiptText, Send, Settings, ShieldCheck, Sparkles, Tag, UserRound, Users, UsersRound, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react';
 import type { Me } from './api';
 
 type Role = 'ADMIN' | 'MANAGER' | 'FRONT_OFFICE' | 'ACCOUNTANT' | 'HOUSEKEEPING' | 'SPA' | 'FNB' | 'SALES' | 'STOREKEEPER' | 'HR' | 'VIEWER';
@@ -124,6 +124,18 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/styleguide', label: 'Giao diện', icon: Palette, roles: [] },
     ],
   },
+];
+
+/** Nút "+ Mới" trên thanh trên: tạo nhanh chứng từ hay dùng, lọc theo vai trò như menu */
+export const QUICK_CREATE: NavItem[] = [
+  { href: '/reservations/new', label: 'Đặt phòng mới', icon: CalendarPlus, roles: [FO, MG, SA] },
+  { href: '/reservations/new?walkIn=1', label: 'Khách vãng lai', icon: Footprints, roles: [FO, MG] },
+  { href: '/fnb', label: 'Mở bàn, gọi món', icon: UtensilsCrossed, roles: [FNB, MG, FO] },
+  { href: '/spa', label: 'Lịch hẹn spa', icon: Flower2, roles: [SPA, MG, FO] },
+  { href: '/inventory?tab=requests', label: 'Yêu cầu mua hàng', icon: ClipboardPlus, roles: [ST, MG, FNB, HK, SPA, FO, AC] },
+  { href: '/inventory?tab=docs', label: 'Phiếu nhập, xuất kho', icon: PackagePlus, roles: [ST, AC] },
+  { href: '/accounting?tab=journal', label: 'Chứng từ kế toán', icon: FilePlus2, roles: [AC] },
+  { href: '/me', label: 'Đơn nghỉ phép', icon: Plane, roles: 'ALL' },
 ];
 
 /** Tài khoản xem được mục menu không (chỉ để gọn menu; máy chủ vẫn kiểm quyền) */

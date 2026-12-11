@@ -40,7 +40,7 @@ function segments(room: GridRoom): Segment[] {
 
 export default async function TapeChart({ searchParams }: { searchParams: { property?: string; from?: string; days?: string; type?: string } }) {
   const properties = await api<Property[]>('/properties').catch(() => [] as Property[]);
-  const pid = searchParams.property ?? properties.find((p) => p.kind !== 'SPA')?.id ?? 'LE_BOUTIQUE';
+  const pid = properties.find((p) => p.kind !== 'SPA' && p.id === searchParams.property)?.id ?? properties.find((p) => p.kind !== 'SPA')?.id ?? 'LE_BOUTIQUE';
   const prop = properties.find((p) => p.id === pid);
   const bd = prop?.businessDate.slice(0, 10);
   const from = searchParams.from ?? (bd ? addDays(bd, -1) : new Date().toISOString().slice(0, 10));

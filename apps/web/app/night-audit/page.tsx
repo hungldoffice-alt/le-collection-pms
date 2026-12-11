@@ -9,7 +9,7 @@ const vnDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.sl
 
 export default async function NightAuditPage({ searchParams }: { searchParams: { property?: string } }) {
   const properties = await api<Property[]>('/properties').catch(() => [] as Property[]);
-  const pid = searchParams.property ?? properties[0]?.id ?? 'LE_BOUTIQUE';
+  const pid = properties.find((p) => p.id === searchParams.property)?.id ?? properties[0]?.id ?? 'LE_BOUTIQUE';
   const [preview, audits] = await Promise.all([
     api<AuditPreview>(`/properties/${pid}/night-audit/preview`).catch(() => null),
     api<NightAuditRow[]>(`/properties/${pid}/night-audits`).catch(() => [] as NightAuditRow[]),

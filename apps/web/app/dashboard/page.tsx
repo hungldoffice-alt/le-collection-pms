@@ -16,7 +16,7 @@ const RANGES = [14, 30, 60, 90];
 /** Tổng quan một cơ sở: tối nay, N ngày tới theo ngày, hạng phòng, nguồn khách. Số tiền là giá gộp (đã gồm phí 5% và VAT). */
 export default async function DashboardPage({ searchParams }: { searchParams: { property?: string; days?: string } }) {
   const properties = (await api<Property[]>('/properties').catch(() => [] as Property[])).filter((p) => p.kind !== 'SPA');
-  const pid = searchParams.property ?? properties[0]?.id ?? 'LE_BOUTIQUE';
+  const pid = properties.find((p) => p.id === searchParams.property)?.id ?? properties[0]?.id ?? 'LE_BOUTIQUE';
   const days = RANGES.includes(Number(searchParams.days)) ? Number(searchParams.days) : 30;
   const s = propertyStyle(pid);
   let d: Dashboard | null = null;

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { PROPERTY_COOKIE, propertyParam } from './lib/property-pages';
 
 /**
  * Chưa đăng nhập thì chuyển về /login. Trang đặt phòng (/book), QR thanh toán (/pay) và QR concierge trong phòng (/stay), khảo sát sau lưu trú (/survey)
@@ -24,7 +25,30 @@ export function middleware(req: NextRequest) {
     url.search = `?next=${encodeURIComponent(pathname + search)}`;
     return NextResponse.redirect(url);
   }
-  return NextResponse.next();
+  return withProperty(req);
+}
+
+/**
+ * Cơ sở làm việc chung cho mọi trang (như chọn khách sạn trên Opera): mở trang theo cơ sở mà URL chưa có tham số thì gắn cơ sở đang chọn;
+ * URL đã có tham số thì nhớ lại làm cơ sở đang chọn. Header x-lc-property cho layout biết cơ sở của chính yêu cầu này.
+ */
+function withProperty(req: NextRequest) {
+  const param = propertyParam(req.nextUrl.pathname);
+  const saved = req.cookies.get(PROPERTY_COOKIE)?.value ?? '';
+  if (!param || req.method !== 'GET') return NextResponse.next();
+  const sp = req.nextUrl.searchParams;
+  if (!sp.has(param)) {
+    if (!saved) return NextResponse.next();
+    const url = req.nextUrl.clone();
+    url.searchParams.set(param, saved);
+    return NextResponse.redirect(url);
+  }
+  const value = sp.get(param) ?? '';
+  const headers = new Headers(req.headers);
+  headers.set('x-lc-property', value);
+  const res = NextResponse.next({ request: { headers } });
+  if (value && value !== saved && /^[A-Z0-9_]{2,40}$/.test(value)) res.cookies.set(PROPERTY_COOKIE, value, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' });
+  return res;
 }
 
 export const config = { matcher: ['/((?!_next/|favicon.ico).*)'] };

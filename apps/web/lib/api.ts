@@ -499,3 +499,12 @@ export interface UserRow {
   employee: { code: string; fullName: string; propertyId: string; status: string } | null;
 }
 export interface UserAccess { propertyId: string; propertyName: string; roles: string[]; perms: string[] }
+
+/** Một nhóm việc cần làm trên chuông thông báo (GET properties/:id/inbox) */
+export interface InboxItem {
+  key: string;
+  title: string;
+  count: number;
+  href: string;
+  tone: 'info' | 'warn';
+}

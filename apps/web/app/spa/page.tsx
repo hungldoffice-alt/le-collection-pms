@@ -25,7 +25,7 @@ export default async function SpaPage({ searchParams }: { searchParams: { proper
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const spas = props.filter((p) => p.kind === 'SPA' && (global || me.roles.some((r) => r.propertyId === p.id)));
-  const pid = searchParams.property ?? spas[0]?.id;
+  const pid = spas.find((p) => p.id === searchParams.property)?.id ?? spas[0]?.id;
   if (!pid) return <p>Tài khoản chưa được gán spa nào.</p>;
   const date = searchParams.date && /^\d{4}-\d{2}-\d{2}$/.test(searchParams.date) ? searchParams.date : todayVN();
   const [day, inHouse] = await Promise.all([api<SpaDay>(`/properties/${pid}/spa/appointments?date=${date}`), api<InHouseGuest[]>(`/properties/${pid}/spa/in-house`)]);
