@@ -339,6 +339,7 @@ export interface Dashboard {
   businessDate: string;
   days: number;
   rooms: number;
+  activity: { newBookings: number; newRoomNights: number; newValue: string; cancellations: number; noShows: number; lostValue: string; waitlist: number; fullDays: number; firstFullDay: string | null };
   today: { occupied: number; available: number; occupancy: number; adr: string; revpar: string; revenue: string; arrivals: number; arrivalsDone: number; departures: number; departuresDone: number; guests: number };
   period: { from: string; to: string; occupancy: number; roomNights: number; revenue: string; adr: string; revpar: string };
   forecast: { date: string; available: number; occupied: number; occupancy: number; revenue: string; adr: string }[];
@@ -360,7 +361,7 @@ export interface ReservationOverview {
   waitlist: { roomType: { id: string; code: string; name: string } | null; rooms: number } | null;
   sharers: { id: string; fullName: string; nationality: string; folioId: string | null; leftAt: string | null; room: string | null }[];
   agentRef: string | null; agent: { id: string; code: string; name: string } | null; contract: { id: string; code: string } | null; event: { id: string; code: string; name: string } | null;
-  ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan } | null; noPost: boolean;
+  ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan } | null; mealPlan: MealPlan; noPost: boolean;
   property: { id: string; name: string; businessDate: string };
   checkIn: string; checkOut: string; nights: number; adults: number; children: number; createdAt: string; createdBy: string | null;
   guest: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; hasIdDocument: boolean; vip: string | null; tags: string[]; preferences: string | null; blacklisted: boolean; blacklistReason: string | null };
@@ -385,7 +386,7 @@ export interface Movements {
   summary: { arrivals: number; arrivalsCheckedIn: number; noShows: number; departures: number; departuresCheckedOut: number; stayovers: number; guestsTonight: number };
   arrivals: MovementRow[]; departures: MovementRow[]; stayovers: MovementRow[];
 }
-export interface MovementRow { id: string; code: string; status: ReservationStatus; channel: string; guest: string; nationality: string | null; checkIn: string; checkOut: string; nights: number; adults: number; children: number; rooms: string[]; agent: string | null; agentRef: string | null; event: string | null; note: string | null; eta: string | null; etd: string | null; arrivalFlight: string | null; departureFlight: string | null; pickup: boolean; dropoff: boolean }
+export interface MovementRow { id: string; code: string; status: ReservationStatus; channel: string; guest: string; nationality: string | null; checkIn: string; checkOut: string; nights: number; adults: number; children: number; rooms: string[]; agent: string | null; agentRef: string | null; event: string | null; note: string | null; eta: string | null; etd: string | null; arrivalFlight: string | null; departureFlight: string | null; pickup: boolean; dropoff: boolean; mealPlan: MealPlan; roomStatus: { number: string; hkStatus: HkStatus; ready: boolean }[] }
 export interface FolioDetail {
   id: string; label: string; status: 'OPEN' | 'CLOSED';
   lines: { id: string; businessDate: string; type: string; department: string; description: string; quantity: number; gross: string; nightAuditId: string | null; reversalOfId: string | null; cancelled: boolean }[];
@@ -571,3 +572,22 @@ export interface KitchenBoard { stations: Record<string, number>; tickets: Kitch
 
 /** Danh mục cơ sở kèm phí phục vụ, thuế mặc định (GET config/properties) */
 export interface PropertySettings { id: string; name: string; shortName?: string | null; kind: string; status: 'SETUP' | 'ACTIVE' | 'SUSPENDED' | 'CLOSED'; openedOn?: string | null; closedOn?: string | null; address: string | null; timezone: string; businessDate: string; serviceChargeBp: number; defaultVatBp: number }
+export type ReportFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY';
+export type ReportPeriod = 'PREV_DAY' | 'LAST_7_DAYS' | 'MONTH_TO_DATE' | 'PREV_MONTH' | 'NEXT_30_DAYS';
+export interface ReportSchedule { id: string; reportKey: string; title: string; propertyId: string | null; frequency: ReportFrequency; weekday: number | null; monthDay: number | null; hour: number; period: ReportPeriod; periodLabel: string; email: string; isActive: boolean; lastSentOn: string | null; lastError: string | null }
+
+/** Màn Số dư gộp (GET /reports/balances/summary): số tiền là chuỗi số nguyên VND */
+export interface BalancesSummary {
+  propertyId: string; name: string; businessDate: string;
+  deposits: { count: number; held: string; forfeitable: number };
+  inHouse: { count: number; balance: string; owing: number };
+  departed: { count: number; balance: string; owing: string; refund: string };
+  ar: { invoices: number; open: string; overdue: string; agents: number } | null;
+  ledger: { date: string; opening: string; charges: string; payments: string; closing: string; other: string };
+}
+
+/** Nhân viên buồng phòng của cơ sở: số phòng được giao hôm nay, số phòng còn phải dọn */
+export interface HkStaff { id: string; fullName: string; rooms: number; todo: number }
+export type HkStatus = 'DIRTY' | 'CLEANING' | 'CLEAN' | 'INSPECTED' | 'OUT_OF_ORDER' | 'OUT_OF_SERVICE';
+/** Ăn sáng / bữa ăn kèm của đặt phòng */
+export const MEAL_PLAN_VI: Record<MealPlan, string> = { RO: 'Không ăn sáng', BB: 'Kèm ăn sáng', HB: 'Ăn sáng + 1 bữa', FB: 'Ăn 3 bữa' };

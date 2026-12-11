@@ -1,0 +1,38 @@
+import { hasRooms } from '@lc/shared';
+import Link from 'next/link';
+import { ChevronLeft } from 'lucide-react';
+import type { HkBoard, HkStaff, Me, Property } from '@/lib/api';
+import { api, ApiError } from '@/lib/server-api';
+import { EmptyState, PageHeader } from '@/components/pms/layout';
+import { PropertyChips } from '@/components/pms/property';
+import { Alert } from '@/components/ui/alert';
+import { AssignClient } from './assign-client';
+
+/**
+ * Phân công buồng phòng (học từ ASTA): sơ đồ phòng theo ưu tiên, lọc theo nhân viên, chọn nhiều phòng rồi giao,
+ * hoặc chia đều phòng cần dọn chưa giao cho các nhân viên đang có ít việc nhất.
+ */
+export default async function HkAssignPage({ searchParams }: { searchParams: { property?: string } }) {
+  const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
+  const global = me.roles.some((r) => r.propertyId === null);
+  const mine = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id)));
+  const pid = mine.find((p) => p.id === searchParams.property)?.id ?? mine[0]?.id;
+  if (!pid) return <EmptyState title="Tài khoản chưa được gán cơ sở nào" />;
+  let board: HkBoard | null = null;
+  let staff: HkStaff[] = [];
+  let err = '';
+  try {
+    [board, staff] = await Promise.all([api<HkBoard>(`/properties/${pid}/housekeeping`), api<HkStaff[]>(`/properties/${pid}/housekeeping/staff`)]);
+  } catch (e) {
+    err = e instanceof ApiError ? (Array.isArray(e.message) ? e.message.join(', ') : e.message) : 'Không tải được buồng phòng';
+  }
+  return (
+    <div className="space-y-4">
+      <Link href={`/hk?property=${pid}&all=1`} className="inline-flex h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Buồng phòng</Link>
+      <PageHeader title="Phân công buồng phòng" description={board ? `Ngày kinh doanh ${board.businessDate.split('-').reverse().join('/')} · chạm phòng để chọn, rồi giao cho nhân viên` : undefined} />
+      {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/hk/assign?property=${id}`} />}
+      {err && <Alert variant="destructive" title="Không tải được">{err}</Alert>}
+      {board && <AssignClient propertyId={pid} rooms={board.rooms} staff={staff} />}
+    </div>
+  );
+}

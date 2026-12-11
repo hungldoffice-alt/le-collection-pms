@@ -5,31 +5,42 @@ import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { checkIn, checkOut } from '../reservations/actions';
+import { checkOut } from '../reservations/actions';
+import { useCheckIn, type ArrivalRoom } from '@/components/pms/check-in';
 
 /** Nút nhận/trả phòng trên từng dòng. Trả phòng còn nợ thì API báo số dư: mở chi tiết để thu tiền. */
-export function RowActions({ id, code, status, tab }: { id: string; code: string; status: string; tab: string }) {
+export function RowActions({ id, code, status, tab, rooms = [] }: { id: string; code: string; status: string; tab: string; rooms?: ArrivalRoom[] }) {
   const [err, setErr] = useState('');
   const [pending, start] = useTransition();
   const ask = useConfirm();
   const can = useCan();
+  const ci = useCheckIn();
+  const st = ci.state(rooms);
   const go = (fn: () => Promise<{ error?: string }>) =>
     start(async () => {
       setErr('');
       const r = await fn();
       if (r.error) setErr(r.error);
     });
-  const btn = cn(buttonVariants({ size: 'sm' }), 'h-10 sm:h-8');
+  const btn = cn(buttonVariants({ size: 'sm' }), 'h-11');
   return (
     <div className="flex w-full flex-col items-end gap-1 sm:w-auto">
       <div className="flex gap-2">
         {tab === 'arrivals' && status === 'CONFIRMED' && can('FO.CHECKIN') && (
-          <button className={btn} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.checkin', subject: `Đặt phòng ${code}` })) go(() => checkIn(id)); }} aria-label={`Nhận phòng ${code}`}>Nhận phòng</button>
+          st.ready || st.override ? (
+            <button className={cn(btn, !st.ready && 'bg-brand-secondary hover:bg-brand-secondary/90')} disabled={pending} onClick={() => go(async () => (await ci.run(id, `Đặt phòng ${code}`, rooms)) ?? {})} aria-label={`Nhận phòng ${code}`}>
+              {st.ready ? 'Nhận phòng' : 'Nhận phòng chưa sạch'}
+            </button>
+          ) : (
+            <button className={btn} disabled title={st.blocked ? 'Phòng hỏng hoặc tạm ngưng: đổi phòng khác' : 'Phòng chưa sạch: đợi buồng phòng báo sạch hoặc đổi phòng'} aria-label={`Nhận phòng ${code}: phòng chưa sạch`}>
+              Chờ phòng sạch
+            </button>
+          )
         )}
         {tab === 'departures' && status === 'CHECKED_IN' && can('FO.CHECKOUT') && (
           <button className={btn} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.checkout', subject: `Đặt phòng ${code}`, details: ['Folio phải đã thanh toán đủ, nếu còn nợ hệ thống sẽ báo số dư.'] })) go(() => checkOut(id)); }} aria-label={`Trả phòng ${code}`}>Trả phòng</button>
         )}
-        <Link className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-10 sm:h-8')} href={`/reservations/${id}`}>Chi tiết</Link>
+        <Link className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-11')} href={`/reservations/${id}`}>Chi tiết</Link>
       </div>
       {err && (
         <p role="alert" className="max-w-xs text-right text-xs text-destructive">

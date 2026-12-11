@@ -1,7 +1,8 @@
 'use client';
+import { Coffee } from 'lucide-react';
 import { NumInput } from '@/components/ui/num-input';
 import { useState, useTransition } from 'react';
-import type { ReservationServiceRow, SpecialService } from '@/lib/api';
+import { MEAL_PLAN_VI, type MealPlan, type ReservationServiceRow, type SpecialService } from '@/lib/api';
 import { Money } from '@/components/pms/layout';
 import { dmy } from '@/lib/format';
 import { ui } from '@/lib/ui';
@@ -77,6 +78,33 @@ export function NoPostToggle({ resId, value, editable }: { resId: string; value:
         {value ? 'Không cho ghi nợ' : 'Cho ghi nợ'}
       </label>
       {err && <span role="alert" className="text-xs text-destructive">{err}</span>}
+    </span>
+  );
+}
+
+/** Ăn sáng của đặt phòng: luôn hiện rõ; sửa được khi đặt phòng còn sửa được (danh sách ăn sáng nhà hàng lấy từ đây) */
+export function MealPlanSelect({ resId, value, planMeal, editable }: { resId: string; value: MealPlan; planMeal: MealPlan | null; editable: boolean }) {
+  const { act, pending, err } = useAct();
+  return (
+    <span className="inline-flex flex-col items-end gap-0.5">
+      {editable ? (
+        <select aria-label="Ăn sáng" className={cn(ui.input, 'h-11 w-48')} value={value} disabled={pending} onChange={(e) => act(() => updateReservation(resId, { mealPlan: e.target.value }))}>
+          {(Object.keys(MEAL_PLAN_VI) as MealPlan[]).map((m) => <option key={m} value={m}>{MEAL_PLAN_VI[m]}</option>)}
+        </select>
+      ) : (
+        <MealBadge plan={value} />
+      )}
+      {planMeal && planMeal !== value && <span className="text-xs text-muted-foreground">Khác mã giá ({MEAL_PLAN_VI[planMeal]})</span>}
+      {err && <span role="alert" className="text-xs text-destructive">{err}</span>}
+    </span>
+  );
+}
+
+export function MealBadge({ plan, className }: { plan: MealPlan; className?: string }) {
+  const yes = plan !== 'RO';
+  return (
+    <span className={cn('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset', yes ? 'bg-module-fnb-soft text-module-fnb ring-border' : 'bg-muted text-muted-foreground ring-border', className)}>
+      {yes && <Coffee className="mr-1 size-3.5" aria-hidden />}{MEAL_PLAN_VI[plan]}
     </span>
   );
 }

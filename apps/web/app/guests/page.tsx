@@ -28,7 +28,7 @@ export default async function GuestsPage({ searchParams }: { searchParams: { q?:
       </form>
       <nav aria-label="Lọc khách" className="flex gap-2">
         {FILTERS.map(([k, label]) => (
-          <Link key={k} href={`/guests?${new URLSearchParams({ ...(q ? { q } : {}), ...(k ? { f: k } : {}) })}`} aria-current={f === k ? 'page' : undefined} className={cn('flex h-11 items-center rounded-full border px-4 text-sm sm:h-9', f === k ? 'border-primary bg-primary text-primary-foreground' : 'bg-card')}>{label}</Link>
+          <Link key={k} href={`/guests?${new URLSearchParams({ ...(q ? { q } : {}), ...(k ? { f: k } : {}) })}`} aria-current={f === k ? 'page' : undefined} className={cn('flex h-11 items-center rounded-full border px-4 text-sm', f === k ? 'border-primary bg-primary text-primary-foreground' : 'bg-card')}>{label}</Link>
         ))}
       </nav>
       {!data ? <p className="text-destructive">Không tải được danh sách khách.</p> : data.rows.length === 0 ? (

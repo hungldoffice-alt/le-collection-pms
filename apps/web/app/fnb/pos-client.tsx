@@ -76,7 +76,7 @@ export function MenuPad({ checkId, menu }: { checkId: string; menu: FnbMenuItem[
   return (
     <div className="space-y-3">
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
-        {cats.map((c) => <button key={c} onClick={() => setCat(c)} className={cn('h-11 shrink-0 rounded-full border px-4 text-sm font-medium sm:h-9', c === cat ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card')}>{c}</button>)}
+        {cats.map((c) => <button key={c} onClick={() => setCat(c)} className={cn('h-11 shrink-0 rounded-full border px-4 text-sm font-medium', c === cat ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card')}>{c}</button>)}
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {menu.filter((m) => m.category === cat).map((m) => (

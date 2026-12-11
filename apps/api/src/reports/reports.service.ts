@@ -4,10 +4,12 @@ import { addDays, fromDbDate, NON_REVENUE_DEPARTMENTS, toDbDate, type IsoDate } 
 import { AuthUser, can } from '../auth/auth.types';
 import type { ReportColumn, TableData } from '../common/xlsx';
 import { PrismaService } from '../prisma/prisma.service';
+import { controlOverrides, controlVoids, rateHistory } from './control-reports';
+import { rateSuggestions, revenuePace } from './rms';
 
 type Param = 'property' | 'date' | 'range' | 'asOf';
 export interface ReportQuery { propertyId?: string; date?: string; from?: string; to?: string; asOf?: string }
-interface Ctx { pid: string | null; date: IsoDate; from: IsoDate; to: IsoDate }
+interface Ctx { pid: string | null; date: IsoDate; from: IsoDate; to: IsoDate; today?: IsoDate }
 interface ReportDef {
   key: string;
   group: string;
@@ -19,6 +21,8 @@ interface ReportDef {
   needsProperty: boolean;
   /** Báo cáo nhìn về phía trước: kỳ mặc định từ ngày kinh doanh đến 30 ngày sau */
   forward?: boolean;
+  /** Báo cáo kiểm soát: kỳ mặc định là ngày kinh doanh hiện tại (sửa / huỷ trong ngày) */
+  today?: boolean;
   run: (c: Ctx) => Promise<Omit<TableData, 'title'>>;
 }
 
@@ -52,11 +56,19 @@ export class ReportsService {
       { key: 'arrivals', group: 'Lễ tân', title: 'Khách đến trong ngày', description: 'Đặt phòng có ngày đến là ngày chọn (kể cả đã nhận phòng, không đến).', roles: FRONT, params: ['property', 'date'], needsProperty: true, run: (c) => this.movement(c, 'arrivals') },
       { key: 'departures', group: 'Lễ tân', title: 'Khách đi trong ngày', description: 'Đặt phòng có ngày đi là ngày chọn, kèm số dư folio.', roles: FRONT, params: ['property', 'date'], needsProperty: true, run: (c) => this.movement(c, 'departures') },
       { key: 'in-house', group: 'Lễ tân', title: 'Khách đang ở', description: 'Tất cả đặt phòng đang ở, kèm số dư folio.', roles: FRONT, params: ['property'], needsProperty: true, run: (c) => this.movement(c, 'in-house') },
+      { key: 'deposits', group: 'Số dư', title: 'Tiền cọc đang giữ', description: 'Đặt phòng chưa đến (và đã huỷ, không đến) đang có tiền cọc trên folio: số đã thu, đã phát sinh, còn giữ.', roles: FRONT, params: ['property'], needsProperty: true, run: (c) => this.deposits(c) },
+      { key: 'departed-open', group: 'Số dư', title: 'Khách đã đi còn số dư', description: 'Đặt phòng đã trả phòng nhưng folio chưa về 0 (còn nợ hoặc còn thừa tiền phải hoàn).', roles: FRONT, params: ['property'], needsProperty: true, run: (c) => this.departedOpen(c) },
+      { key: 'guest-ledger', group: 'Số dư', title: 'Cân đối sổ khách theo ngày', description: 'Mỗi ngày kinh doanh: số dư đầu, phát sinh, đã thu, số dư cuối của toàn bộ folio tại cơ sở. Số dư cuối âm là tiền khách trả trước.', roles: FIN, params: ['property', 'range'], needsProperty: true, run: (c) => this.guestLedger(c) },
       { key: 'no-show-cancel', group: 'Lễ tân', title: 'Không đến và huỷ', description: 'Đặt phòng huỷ hoặc không đến có ngày đến trong kỳ, kèm lý do.', roles: [...FRONT, Role.SALES], params: ['property', 'range'], needsProperty: true, run: (c) => this.noShowCancel(c) },
       { key: 'daily-revenue', group: 'Doanh thu', title: 'Doanh thu theo ngày và bộ phận', description: 'Phát sinh trên folio theo ngày kinh doanh: doanh thu thuần, phí phục vụ, VAT.', roles: FIN, params: ['property', 'range'], needsProperty: true, run: (c) => this.revenue(c) },
       { key: 'payments', group: 'Thu ngân', title: 'Thu tiền theo hình thức và người thu', description: 'Tổng thu (và hoàn) theo ngày, hình thức thanh toán, người thu.', roles: CASH, params: ['property', 'range'], needsProperty: true, run: (c) => this.payments(c) },
       { key: 'ar-aging', group: 'Công nợ', title: 'Tuổi nợ phải thu theo đối tác', description: 'Hoá đơn công nợ còn mở theo số ngày quá hạn.', roles: FIN, params: ['property', 'asOf'], needsProperty: false, run: (c) => this.aging(c) },
       { key: 'ar-invoices', group: 'Công nợ', title: 'Hoá đơn công nợ trong kỳ', description: 'Các lần chuyển công nợ sang đối tác, đã thu, còn lại.', roles: [...FIN, Role.SALES], params: ['property', 'range'], needsProperty: false, run: (c) => this.arInvoices(c) },
+      { key: 'rate-history', group: 'Giá phòng', title: 'Lịch sử thay đổi giá', description: 'Ai đổi giá theo ngày, giới hạn bán, bảng giá, giá cơ bản hạng phòng; giá trước và sau, theo thời điểm thao tác.', roles: [Role.MANAGER, Role.SALES, Role.ACCOUNTANT], params: ['property', 'range'], needsProperty: true, run: (c) => rateHistory(this.prisma, c.pid!, c.from, c.to) },
+      { key: 'rate-suggestions', group: 'Giá phòng', title: 'Gợi ý giá phòng', description: 'Theo từng ngày và hạng phòng: công suất đã bán, đặt mới 7 ngày qua, ADR, giá hiện tại và giá gợi ý tăng/giảm kèm lý do. Chỉ gợi ý, áp giá ở Lịch giá.', roles: [Role.MANAGER, Role.SALES], params: ['property', 'range'], needsProperty: true, forward: true, run: (c) => rateSuggestions(this.prisma as never, c.pid!, c.from, c.to, c.today ?? c.date) },
+      { key: 'revenue-pace', group: 'Giá phòng', title: 'Hiệu quả doanh thu phòng so cùng kỳ', description: 'Công suất, ADR, RevPAR từng ngày so với cùng thứ năm trước; ngày đã qua là thực tế, ngày tới là số trên sổ.', roles: MGMT, params: ['property', 'range'], needsProperty: true, run: (c) => revenuePace(this.prisma as never, c.pid!, c.from, c.to, c.today ?? c.date) },
+      { key: 'control-voids', group: 'Kiểm soát', title: 'Sửa, huỷ và hoàn tiền', description: 'Huỷ đặt phòng, mở lại trả phòng, giảm trừ và điều chỉnh folio, huỷ phiếu thu, hoàn tiền, chuyển folio, huỷ món, huỷ hoặc mở lại bill; kèm người làm và lý do. Mặc định là ngày kinh doanh hiện tại.', roles: FIN, params: ['property', 'range'], needsProperty: true, today: true, run: (c) => controlVoids(this.prisma, c.pid!, c.from, c.to) },
+      { key: 'control-overrides', group: 'Kiểm soát', title: 'Ghi đè giá và giảm giá', description: 'Đổi giá phòng của đặt phòng (giá trước, giá sau, % thay đổi, lý do) và giảm giá bill nhà hàng. Mặc định là ngày kinh doanh hiện tại.', roles: [...FIN, Role.SALES], params: ['property', 'range'], needsProperty: true, today: true, run: (c) => controlOverrides(this.prisma, c.pid!, c.from, c.to) },
     ];
   }
 
@@ -76,10 +88,10 @@ export class ReportsService {
     const ok = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? (s as IsoDate) : undefined);
     const c: Ctx = d.forward
       ? { pid, date: today, from: ok(q.from) ?? today, to: ok(q.to) ?? addDays(ok(q.from) ?? today, 30) }
-      : { pid, date: ok(q.date) ?? ok(q.asOf) ?? today, from: ok(q.from) ?? ((today.slice(0, 8) + '01') as IsoDate), to: ok(q.to) ?? today };
+      : { pid, date: ok(q.date) ?? ok(q.asOf) ?? today, from: ok(q.from) ?? (d.today ? today : ((today.slice(0, 8) + '01') as IsoDate)), to: ok(q.to) ?? today };
     if (c.from > c.to) throw new BadRequestException('Từ ngày phải trước đến ngày');
     if (d.params.includes('range') && Date.parse(c.to) - Date.parse(c.from) > 366 * 864e5) throw new BadRequestException('Kỳ báo cáo tối đa 1 năm');
-    const out = await d.run(c);
+    const out = await d.run({ ...c, today });
     const where = prop ? prop.name : 'Toàn công ty';
     const when = d.params.includes('range') ? `từ ${dmy(c.from)} đến ${dmy(c.to)}` : d.params.includes('date') ? `ngày ${dmy(c.date)}` : d.params.includes('asOf') ? `tại ngày ${dmy(c.date)}` : `ngày kinh doanh ${dmy(today)}`;
     return { key, title: d.title, ...out, subtitle: [where, when, out.subtitle].filter(Boolean).join(' · '), params: c };
@@ -123,6 +135,139 @@ export class ReportsService {
       { key: 'status', label: 'Trạng thái' }, { key: 'eta', label: kind === 'departures' ? 'Giờ đi' : 'Giờ đến' }, { key: 'balance', label: 'Số dư folio', type: 'money' },
     ];
     return { columns, rows, totals: { code: `${rows.length} đặt phòng`, rooms: `${rows.reduce((a, r) => a + (r.rooms ? r.rooms.split(', ').length : 0), 0)} phòng`, balance: sum(rows, (r) => r.balance) } };
+  }
+
+  // ------------------------------------------------------------ số dư (học từ màn Balances của ASTA)
+
+  private static readonly NOT_ARRIVED: ReservationStatus[] = [ReservationStatus.WAITLIST, ReservationStatus.TENTATIVE, ReservationStatus.CONFIRMED, ReservationStatus.CANCELLED, ReservationStatus.NO_SHOW];
+
+  /** Folio của các đặt phòng theo trạng thái, kèm phát sinh, đã thu và số dư từng đặt phòng */
+  private async reservationBalances(pid: string, status: ReservationStatus[], onlyOpenFolio = false) {
+    const rs = await this.prisma.reservation.findMany({
+      where: { propertyId: pid, status: { in: status }, folios: { some: onlyOpenFolio ? { status: 'OPEN' } : { payments: { some: {} } } } },
+      include: { guest: { select: { fullName: true } }, agent: { select: { name: true } }, folios: { select: { id: true } } },
+      orderBy: [{ checkIn: 'asc' }, { code: 'asc' }],
+    });
+    const ids = rs.flatMap((r) => r.folios.map((f) => f.id));
+    if (!ids.length) return [];
+    const [l, p] = await Promise.all([
+      this.prisma.folioLine.groupBy({ by: ['folioId'], where: { folioId: { in: ids } }, _sum: { gross: true } }),
+      this.prisma.payment.groupBy({ by: ['folioId'], where: { folioId: { in: ids } }, _sum: { amount: true } }),
+    ]);
+    const ch = new Map(l.map((x) => [x.folioId, x._sum.gross ?? 0n]));
+    const pd = new Map(p.map((x) => [x.folioId, x._sum.amount ?? 0n]));
+    return rs.map((r) => {
+      const charges = sum(r.folios, (f) => ch.get(f.id) ?? 0n);
+      const paid = sum(r.folios, (f) => pd.get(f.id) ?? 0n);
+      return { r, charges, paid, balance: charges - paid };
+    });
+  }
+
+  private async deposits(c: Ctx) {
+    const xs = (await this.reservationBalances(c.pid!, ReportsService.NOT_ARRIVED)).filter((x) => x.paid !== 0n);
+    const rows = xs.map(({ r, charges, paid, balance }) => ({
+      code: r.code, guest: r.guest.fullName, status: STATUS_VI[r.status] ?? r.status, checkIn: fromDbDate(r.checkIn), checkOut: fromDbDate(r.checkOut),
+      source: r.agent?.name ?? r.channel, paid, charges, held: -balance,
+    }));
+    return {
+      columns: [
+        { key: 'code', label: 'Mã đặt phòng' }, { key: 'guest', label: 'Khách' }, { key: 'status', label: 'Trạng thái' }, { key: 'checkIn', label: 'Đến', type: 'date' as const }, { key: 'checkOut', label: 'Đi', type: 'date' as const },
+        { key: 'source', label: 'Nguồn / đối tác' }, { key: 'paid', label: 'Đã thu cọc', type: 'money' as const }, { key: 'charges', label: 'Đã phát sinh', type: 'money' as const }, { key: 'held', label: 'Còn giữ', type: 'money' as const },
+      ],
+      rows,
+      totals: { code: `${rows.length} đặt phòng`, paid: sum(rows, (r) => r.paid), charges: sum(rows, (r) => r.charges), held: sum(rows, (r) => r.held) },
+      subtitle: rows.some((r) => r.status !== STATUS_VI.CONFIRMED && r.status !== STATUS_VI.TENTATIVE && r.status !== STATUS_VI.WAITLIST) ? 'Có đặt phòng đã huỷ hoặc không đến vẫn giữ cọc: hoàn tiền hoặc thu phí huỷ.' : undefined,
+    };
+  }
+
+  private async departedOpen(c: Ctx) {
+    const xs = (await this.reservationBalances(c.pid!, [ReservationStatus.CHECKED_OUT], true)).filter((x) => x.balance !== 0n);
+    const rows = xs.map(({ r, charges, paid, balance }) => ({
+      code: r.code, guest: r.guest.fullName, checkOut: fromDbDate(r.checkOut), source: r.agent?.name ?? r.channel, charges, paid, balance, kind: balance > 0n ? 'Khách còn nợ' : 'Thừa tiền, phải hoàn',
+    }));
+    return {
+      columns: [
+        { key: 'code', label: 'Mã đặt phòng' }, { key: 'guest', label: 'Khách' }, { key: 'checkOut', label: 'Ngày đi', type: 'date' as const }, { key: 'source', label: 'Nguồn / đối tác' },
+        { key: 'charges', label: 'Phát sinh', type: 'money' as const }, { key: 'paid', label: 'Đã thu', type: 'money' as const }, { key: 'balance', label: 'Số dư', type: 'money' as const }, { key: 'kind', label: 'Tình trạng' },
+      ],
+      rows,
+      totals: { code: `${rows.length} đặt phòng`, charges: sum(rows, (r) => r.charges), paid: sum(rows, (r) => r.paid), balance: sum(rows, (r) => r.balance) },
+    };
+  }
+
+  /** Số dư sổ khách (mọi folio của cơ sở) trước một ngày, và phát sinh/thu theo từng ngày trong kỳ */
+  private async ledgerDays(pid: string, from: IsoDate, to: IsoDate) {
+    const range = { gte: toDbDate(from), lte: toDbDate(to) };
+    const [lo, po, l, p] = await Promise.all([
+      this.prisma.folioLine.aggregate({ where: { propertyId: pid, businessDate: { lt: toDbDate(from) } }, _sum: { gross: true } }),
+      this.prisma.payment.aggregate({ where: { propertyId: pid, businessDate: { lt: toDbDate(from) } }, _sum: { amount: true } }),
+      this.prisma.folioLine.groupBy({ by: ['businessDate'], where: { propertyId: pid, businessDate: range }, _sum: { gross: true } }),
+      this.prisma.payment.groupBy({ by: ['businessDate'], where: { propertyId: pid, businessDate: range }, _sum: { amount: true } }),
+    ]);
+    const ch = new Map(l.map((x) => [fromDbDate(x.businessDate), x._sum.gross ?? 0n]));
+    const pd = new Map(p.map((x) => [fromDbDate(x.businessDate), x._sum.amount ?? 0n]));
+    let bal = (lo._sum.gross ?? 0n) - (po._sum.amount ?? 0n);
+    const days: { date: IsoDate; opening: bigint; charges: bigint; payments: bigint; closing: bigint }[] = [];
+    for (let d = from; d <= to; d = addDays(d, 1)) {
+      const charges = ch.get(d) ?? 0n;
+      const payments = pd.get(d) ?? 0n;
+      days.push({ date: d, opening: bal, charges, payments, closing: bal + charges - payments });
+      bal += charges - payments;
+    }
+    return days;
+  }
+
+  private async guestLedger(c: Ctx) {
+    const rows = await this.ledgerDays(c.pid!, c.from, c.to);
+    return {
+      columns: [
+        { key: 'date', label: 'Ngày', type: 'date' as const }, { key: 'opening', label: 'Số dư đầu', type: 'money' as const }, { key: 'charges', label: 'Phát sinh', type: 'money' as const },
+        { key: 'payments', label: 'Đã thu (gồm chuyển công nợ)', type: 'money' as const }, { key: 'closing', label: 'Số dư cuối', type: 'money' as const },
+      ],
+      rows,
+      totals: { date: `${rows.length} ngày`, opening: rows[0]?.opening ?? 0n, charges: sum(rows, (r) => r.charges), payments: sum(rows, (r) => r.payments), closing: rows.at(-1)?.closing ?? 0n },
+    };
+  }
+
+  /**
+   * Màn Số dư gộp: tiền cọc, khách đang ở, đã đi còn số dư, công nợ đối tác và cân đối sổ khách hôm nay trên một trang.
+   * Sổ khách = cọc (âm) + đang ở + đã đi + folio lẻ (POS, sự kiện, khách vãng lai); phần "khác" là chênh lệch còn lại.
+   */
+  async balancesSummary(pid: string, u: AuthUser) {
+    if (!can(u, FRONT, pid)) throw new ForbiddenException('Bạn không có quyền xem số dư tại cơ sở này');
+    const prop = await this.prisma.property.findUnique({ where: { id: pid } });
+    if (!prop) throw new NotFoundException('Không có cơ sở này');
+    const today = fromDbDate(prop.businessDate) as IsoDate;
+    const [dep, inh, out, [led]] = await Promise.all([
+      this.reservationBalances(pid, ReportsService.NOT_ARRIVED),
+      this.reservationBalances(pid, [ReservationStatus.CHECKED_IN], true),
+      this.reservationBalances(pid, [ReservationStatus.CHECKED_OUT], true),
+      this.ledgerDays(pid, today, today),
+    ]);
+    const deposits = dep.filter((x) => x.paid !== 0n);
+    const departed = out.filter((x) => x.balance !== 0n);
+    const depositHeld = -sum(deposits, (x) => x.balance);
+    const inHouse = sum(inh, (x) => x.balance);
+    const departedBal = sum(departed, (x) => x.balance);
+    let ar: { invoices: number; open: bigint; overdue: bigint; agents: number } | null = null;
+    if (can(u, FIN, pid)) {
+      const inv = await this.prisma.arInvoice.findMany({
+        where: { propertyId: pid, status: ArInvoiceStatus.OPEN },
+        select: { agentId: true, amount: true, dueDate: true, allocations: { where: { unappliedAt: null }, select: { amount: true } } },
+      });
+      const open = inv.map((i) => ({ ...i, open: i.amount - sum(i.allocations, (a) => a.amount) })).filter((i) => i.open > 0n);
+      ar = { invoices: open.length, open: sum(open, (i) => i.open), overdue: sum(open.filter((i) => fromDbDate(i.dueDate) < today), (i) => i.open), agents: new Set(open.map((i) => i.agentId)).size };
+    }
+    return {
+      propertyId: pid,
+      name: prop.name,
+      businessDate: today,
+      deposits: { count: deposits.length, held: depositHeld, forfeitable: deposits.filter((x) => x.r.status === ReservationStatus.CANCELLED || x.r.status === ReservationStatus.NO_SHOW).length },
+      inHouse: { count: inh.length, balance: inHouse, owing: inh.filter((x) => x.balance > 0n).length },
+      departed: { count: departed.length, balance: departedBal, owing: sum(departed.filter((x) => x.balance > 0n), (x) => x.balance), refund: -sum(departed.filter((x) => x.balance < 0n), (x) => x.balance) },
+      ar,
+      ledger: { ...led, other: led.closing - (inHouse + departedBal - depositHeld) },
+    };
   }
 
   private async noShowCancel(c: Ctx) {

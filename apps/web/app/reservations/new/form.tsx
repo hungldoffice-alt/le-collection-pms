@@ -3,7 +3,7 @@ import { NumInput } from '@/components/ui/num-input';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, X } from 'lucide-react';
-import type { Availability, BookingCatalog, GuestRow, RatePlan, RateQuote } from '@/lib/api';
+import { MEAL_PLAN_VI, type Availability, type BookingCatalog, type GuestRow, type MealPlan, type RatePlan, type RateQuote } from '@/lib/api';
 import { Money } from '@/components/pms/layout';
 import { RoomStatusBadge } from '@/components/pms/status';
 import { money } from '@/lib/format';
@@ -37,6 +37,8 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   const [avail, setAvail] = useState<Availability | null>(null);
   const [picked, setPicked] = useState<Picked[]>([]);
   const [planId, setPlanId] = useState('');
+  // Ăn sáng bắt buộc chọn rõ: theo mã giá thì tự điền, lễ tân vẫn sửa được
+  const [meal, setMeal] = useState<MealPlan | ''>('');
   const [quotes, setQuotes] = useState<Record<string, RateQuote | string>>({});
   const [noPost, setNoPost] = useState(false);
   const [err, setErr] = useState('');
@@ -102,7 +104,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
     [picked, nights, planId, quotes],
   );
   const stale = avail && (avail.from !== stay.checkIn || avail.to !== stay.checkOut);
-  const ready = guest.fullName.trim().length >= 2 && picked.length > 0 && nights > 0 && !stale && (planId ? picked.every((x) => planQuote(x.typeId)) : picked.every((x) => /^\d+$/.test(x.rate)));
+  const ready = !!meal && guest.fullName.trim().length >= 2 && picked.length > 0 && nights > 0 && !stale && (planId ? picked.every((x) => planQuote(x.typeId)) : picked.every((x) => /^\d+$/.test(x.rate)));
 
   const submit = () =>
     start(async () => {
@@ -112,7 +114,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
         propertyId, guest: g, ...(known ? { guestId: known.id } : {}), checkIn: stay.checkIn, checkOut: stay.checkOut, channel, segment: segment || undefined,
         adults: pax.adults, children: pax.children, note: note.trim() || undefined, specialRequest: special.trim() || undefined, walkIn: walkIn || undefined,
         rooms: picked.map((x) => (planId ? { roomId: x.roomId } : { roomId: x.roomId, ratePerNight: x.rate })),
-        ratePlanId: planId || undefined, noPost: noPost || undefined,
+        ratePlanId: planId || undefined, mealPlan: meal || undefined, noPost: noPost || undefined,
         ...tripBody(),
       });
       if (r.error || !r.data) return setErr(r.error ?? 'Không tạo được đặt phòng');
@@ -164,12 +166,25 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
           </div>
           {plans.length > 0 && (
             <label className="block text-xs text-muted-foreground">Mã giá
-              <select className={ui.input} value={planId} onChange={(e) => setPlanId(e.target.value)}>
+              <select className={ui.input} value={planId} onChange={(e) => { setPlanId(e.target.value); const p = plans.find((x) => x.id === e.target.value); if (p) setMeal(p.mealPlan); }}>
                 <option value="">Giá công bố (tự nhập giá từng phòng)</option>
-                {plans.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}{!p.refundable ? ' · không hoàn huỷ' : ''}</option>)}
+                {plans.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name} · {MEAL_PLAN_VI[p.mealPlan]}{!p.refundable ? ' · không hoàn huỷ' : ''}</option>)}
               </select>
             </label>
           )}
+          <fieldset className="space-y-1">
+            <legend className="text-xs text-muted-foreground">Ăn sáng <span className="text-destructive">*</span></legend>
+            <div role="radiogroup" aria-label="Ăn sáng" className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1 sm:grid-cols-4">
+              {(Object.keys(MEAL_PLAN_VI) as MealPlan[]).map((m) => (
+                <button key={m} type="button" role="radio" aria-checked={meal === m} onClick={() => setMeal(m)}
+                  className={cn('min-h-11 rounded-lg px-2 text-sm', meal === m ? 'bg-card font-medium text-foreground shadow-sm ring-1 ring-border' : 'text-muted-foreground hover:text-foreground')}>
+                  {MEAL_PLAN_VI[m]}
+                </button>
+              ))}
+            </div>
+            {!meal && <p className="text-xs text-warning">Chọn có ăn sáng hay không để nhà hàng có danh sách đúng.</p>}
+            {meal && planId && plans.find((p) => p.id === planId)?.mealPlan !== meal && <p className="text-xs text-muted-foreground">Khác mã giá đã chọn: giá phòng không đổi, chỉ đổi danh sách ăn sáng.</p>}
+          </fieldset>
           <div className="flex flex-wrap items-center gap-3">
             <button className={ui.primary} disabled={pending || nights < 1} onClick={() => search()}>Tìm phòng trống</button>
             <span className="text-sm text-muted-foreground">{nights} đêm</span>
@@ -195,8 +210,9 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
                   <div className="flex flex-wrap gap-2">
                     {t.rooms.map((r) => {
                       const on = picked.some((x) => x.roomId === r.id);
+                      const notClean = walkIn && r.hkStatus !== 'CLEAN' && r.hkStatus !== 'INSPECTED';
                       return (
-                        <button key={r.id} type="button" aria-pressed={on} onClick={() => toggle(t, r)} className={cn('inline-flex h-11 min-w-16 items-center justify-center gap-1 rounded-lg border px-3 text-sm tabular-nums sm:h-9', on ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:bg-muted')}>
+                        <button key={r.id} type="button" aria-pressed={on} disabled={notClean && !on} title={notClean ? 'Phòng chưa sạch: không giao cho khách vãng lai' : undefined} onClick={() => toggle(t, r)} className={cn('inline-flex h-11 min-w-16 items-center justify-center gap-1 rounded-lg border px-3 text-sm tabular-nums', on ? 'border-primary bg-primary text-primary-foreground' : notClean ? 'cursor-not-allowed border-dashed bg-muted text-muted-foreground line-through' : 'bg-card hover:bg-muted')}>
                           {on && <Check className="size-3.5" />}{r.number}
                           {walkIn && r.hkStatus !== 'CLEAN' && r.hkStatus !== 'INSPECTED' && <span className="sr-only">(chưa sạch)</span>}
                         </button>
@@ -204,7 +220,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
                     })}
                   </div>
                 )}
-                {walkIn && t.rooms.some((r) => r.hkStatus === 'DIRTY') && <p className="text-xs text-muted-foreground">Phòng bẩn: {t.rooms.filter((r) => r.hkStatus === 'DIRTY').map((r) => r.number).join(', ')}. Báo buồng phòng dọn trước khi giao.</p>}
+                {walkIn && t.rooms.some((r) => r.hkStatus === 'DIRTY') && <p className="text-xs text-muted-foreground">Phòng chưa sạch (gạch ngang): {t.rooms.filter((r) => r.hkStatus === 'DIRTY').map((r) => r.number).join(', ')}. Chỉ giao phòng sạch cho khách vãng lai.</p>}
               </div>
             ))}
           </section>
@@ -222,7 +238,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
               <label className="text-xs text-muted-foreground sm:col-span-2">Họ tên khách đặt
                 <span className="flex gap-2">
                   <input name="fullName" className={cn(ui.input, 'flex-1')} value={guest.fullName} onChange={(e) => { setGuest((g) => ({ ...g, fullName: e.target.value })); setMatches(null); }} autoComplete="off" />
-                  <button type="button" className={cn(ui.small, 'mt-1 h-11 shrink-0 sm:h-10')} disabled={searching || (guest.fullName.trim().length < 2 && guest.phone.trim().length < 4)} onClick={findGuest}>Tìm khách cũ</button>
+                  <button type="button" className={cn(ui.small, 'mt-1 h-11 shrink-0')} disabled={searching || (guest.fullName.trim().length < 2 && guest.phone.trim().length < 4)} onClick={findGuest}>Tìm khách cũ</button>
                 </span>
               </label>
             )}
@@ -299,7 +315,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={noPost} onChange={(e) => setNoPost(e.target.checked)} />Không cho ghi nợ nhà hàng, spa vào phòng</label>
         {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
         <button className={cn(ui.primary, 'w-full')} disabled={!ready || pending} onClick={submit}>{walkIn ? 'Tạo và nhận phòng' : 'Tạo đặt phòng'}</button>
-        {!ready && <p className="text-2xs text-muted-foreground">Cần họ tên khách và ít nhất một phòng.</p>}
+        {!ready && <p className="text-2xs text-muted-foreground">Cần chọn ăn sáng, họ tên khách và ít nhất một phòng.</p>}
       </aside>
     </div>
   );

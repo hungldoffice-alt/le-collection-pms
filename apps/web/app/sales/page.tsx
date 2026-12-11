@@ -179,11 +179,11 @@ async function ProductionTab({ pid, bd, sp }: { pid: string; bd: string; sp: { f
           <input type="hidden" name="tab" value="production" />
           <input type="hidden" name="by" value={by} />
           <label className="sr-only" htmlFor="pr-from">Từ ngày</label>
-          <input id="pr-from" type="date" name="from" defaultValue={from} className="h-9 rounded-md border border-input bg-card px-2" />
+          <input id="pr-from" type="date" name="from" defaultValue={from} className="h-11 rounded-md border border-input bg-card px-2" />
           <span className="text-muted-foreground">đến trước</span>
           <label className="sr-only" htmlFor="pr-to">Đến ngày</label>
-          <input id="pr-to" type="date" name="to" defaultValue={to} className="h-9 rounded-md border border-input bg-card px-2" />
-          <button className="h-9 rounded-md border px-3">Xem</button>
+          <input id="pr-to" type="date" name="to" defaultValue={to} className="h-11 rounded-md border border-input bg-card px-2" />
+          <button className="h-11 rounded-md border px-3">Xem</button>
         </form>
         <div className="flex gap-2 text-sm">
           <Link className="rounded-md border px-3 py-1.5" href={link({ from: prevFrom, to: monthEnd(prevFrom) })}>← Tháng trước</Link>
@@ -197,7 +197,7 @@ async function ProductionTab({ pid, bd, sp }: { pid: string; bd: string; sp: { f
         <Stat label="Đặt phòng" value={p.total.bookings} sub={`pick-up từ ${dmy(p.pickupSince)}`} />
       </div>
       <nav aria-label="Nhóm theo" className="flex flex-wrap gap-2 text-sm">
-        {BY.map(([k, l]) => <Link key={k} href={link({ by: k })} aria-current={by === k ? 'page' : undefined} className={cn('inline-flex h-9 items-center rounded-full border px-3', by === k ? 'border-foreground font-medium' : 'bg-card hover:bg-muted')}>{l}</Link>)}
+        {BY.map(([k, l]) => <Link key={k} href={link({ by: k })} aria-current={by === k ? 'page' : undefined} className={cn('inline-flex h-11 items-center rounded-full border px-3', by === k ? 'border-foreground font-medium' : 'bg-card hover:bg-muted')}>{l}</Link>)}
       </nav>
       {p.rows.length === 0 ? (
         <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Chưa có đêm phòng nào trong khoảng này.</p>

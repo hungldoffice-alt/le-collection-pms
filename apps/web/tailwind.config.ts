@@ -36,7 +36,7 @@ export default {
         // Giữ tương thích các màn hình cũ: bg-brand, text-brand-fg, text-brand-gold
         brand: { DEFAULT: 'hsl(var(--primary))', fg: 'hsl(var(--primary-foreground))', gold: '#C8932A', hover: 'var(--color-brand-primary-hover)', soft: 'var(--color-brand-primary-soft)', secondary: 'hsl(var(--brand-secondary))' },
         // Màu phân hệ: lưu trú, nhà hàng, spa (chấm màu, viền trái, biểu tượng menu)
-        module: { hotel: 'var(--color-module-hotel)', fnb: 'var(--color-module-fnb)', spa: 'var(--color-module-spa)' },
+        module: { hotel: 'var(--color-module-hotel)', fnb: 'var(--color-module-fnb)', spa: 'var(--color-module-spa)', hk: 'var(--color-brand-secondary)', 'hotel-soft': 'var(--color-module-hotel-soft)', 'fnb-soft': 'var(--color-module-fnb-soft)', 'spa-soft': 'var(--color-module-spa-soft)', 'hk-soft': 'var(--color-module-hk-soft)' },
         surface: { canvas: 'var(--surface-canvas)', card: 'var(--surface-card)', subtle: 'var(--surface-subtle)', glass: 'var(--surface-glass)' },
         status: { available: 'var(--status-available)', occupied: 'var(--status-occupied)', dirty: 'var(--status-dirty)', error: 'var(--status-error)' },
         // Nhận diện 5 cơ sở: dùng cho chấm màu, viền trái thẻ, chip lọc
@@ -50,8 +50,9 @@ export default {
       },
       fontSize: {
         // Thang chữ 1.2 (minor third) cho giao diện vận hành, dày thông tin
-        '2xs': ['0.6875rem', { lineHeight: '1rem' }],
-        xs: ['0.75rem', { lineHeight: '1.1rem' }],
+        '2xs': ['0.75rem', { lineHeight: '1rem' }],
+        // Chuẩn Tropical Boutique Luxury: chữ nhỏ nhất dễ đọc khoảng 13px
+        xs: ['0.8125rem', { lineHeight: '1.2rem' }],
         sm: ['0.875rem', { lineHeight: '1.35rem' }],
         base: ['1rem', { lineHeight: '1.6rem' }],
         lg: ['1.2rem', { lineHeight: '1.75rem' }],
@@ -60,7 +61,7 @@ export default {
         '3xl': ['2.074rem', { lineHeight: '2.5rem' }],
         '4xl': ['2.488rem', { lineHeight: '2.9rem' }],
       },
-      borderRadius: { sm: 'var(--radius-sm)', md: 'calc(var(--radius) - 2px)', lg: 'var(--radius)', xl: 'var(--radius-lg)', sheet: 'var(--radius-sheet)', pill: 'var(--radius-pill)' },
+      borderRadius: { sm: 'var(--radius-sm)', md: 'calc(var(--radius) - 2px)', lg: 'var(--radius-lg)', xl: 'var(--radius-lg)', '2xl': 'var(--radius-sheet)', sheet: 'var(--radius-sheet)', pill: 'var(--radius-pill)' },
       spacing: { touch: 'var(--touch-target-min)', input: 'var(--input-height)', drawer: 'var(--drawer-width-desktop)' },
       minHeight: { touch: 'var(--touch-target-min)' },
       minWidth: { touch: 'var(--touch-target-min)' },

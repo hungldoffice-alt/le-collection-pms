@@ -32,9 +32,9 @@ export default async function GiftVouchersPage({ searchParams }: { searchParams:
         <section className="min-w-0 space-y-3">
           <form className="flex flex-wrap gap-2" action="/gift-vouchers">
             <input type="hidden" name="property" value={pid} />
-            <input name="q" defaultValue={searchParams.q ?? ''} placeholder="Mã phiếu, người mua, người nhận" className="h-9 min-w-0 flex-1 rounded-md border border-input bg-card px-3 text-sm" aria-label="Tìm phiếu" />
+            <input name="q" defaultValue={searchParams.q ?? ''} placeholder="Mã phiếu, người mua, người nhận" className="h-11 min-w-0 flex-1 rounded-md border border-input bg-card px-3 text-sm" aria-label="Tìm phiếu" />
             {status && <input type="hidden" name="status" value={status} />}
-            <button className="h-9 rounded-md border border-border px-3 text-sm">Tìm</button>
+            <button className="h-11 rounded-md border border-border px-3 text-sm">Tìm</button>
           </form>
           <div className="flex flex-wrap gap-2 text-sm">
             {[undefined, 'ACTIVE', 'USED', 'VOID'].map((s) => (

@@ -3,6 +3,7 @@ import { Be_Vietnam_Pro, Lora } from 'next/font/google';
 import { cookies, headers } from 'next/headers';
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { hasRooms } from '@lc/shared';
 import { BottomNav, ModuleBar, PropertyStripe, Sidebar } from '@/components/pms/app-shell';
 import { BusinessDate, CommandPalette, InboxBell, PropertySwitcher, QuickCreate, UserMenu, type ShellProperty } from '@/components/pms/topbar';
 import type { Me } from '@/lib/api';
@@ -12,14 +13,15 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { AccessProvider } from '@/components/pms/access';
 import { ConfirmProvider } from '@/components/pms/confirm';
 import { FeedbackProvider } from '@/components/pms/feedback';
+import { PwaRegister } from '@/components/pms/pwa';
 import './globals.css';
 
 // Be Vietnam Pro: chữ giao diện, thiết kế cho tiếng Việt, chữ số đều. Lora: tiêu đề, nét boutique.
 const sans = Be_Vietnam_Pro({ subsets: ['latin', 'vietnamese'], weight: ['400', '500', '600', '700'], variable: '--font-sans', display: 'swap' });
 const display = Lora({ subsets: ['latin', 'vietnamese'], weight: ['500', '600', '700'], variable: '--font-display', display: 'swap' });
 
-export const metadata: Metadata = { title: 'Le Collection PMS', description: 'Hệ thống quản lý chuỗi Le Collection', appleWebApp: { capable: true, title: 'Le Collection', statusBarStyle: 'black-translucent' } };
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#17534F' };
+export const metadata: Metadata = { title: 'Le Collection PMS', description: 'Hệ thống quản lý chuỗi Le Collection', appleWebApp: { capable: true, title: 'Le Collection', statusBarStyle: 'default' }, icons: { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' } };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#FAF9F6' };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = cookies().get('lc_user')?.value;
@@ -50,11 +52,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <AccessProvider value={me}>
         <FeedbackProvider>
           <ConfirmProvider>
-          <header className="sticky top-0 z-40 print:hidden bg-primary pt-[env(safe-area-inset-top)] text-primary-foreground">
+          <header className="sticky top-0 z-40 border-b border-border bg-white/80 pt-[env(safe-area-inset-top)] text-foreground backdrop-blur-md print:hidden">
             <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-2 sm:px-4">
               <Link href="/" className="mr-1 flex shrink-0 items-baseline gap-1.5 lg:w-[13.5rem]">
-                <span className="font-display text-lg font-semibold"><span className="sm:hidden">LC</span><span className="hidden sm:inline">Le Collection</span></span>
-                <span className="hidden text-xs text-white/60 sm:inline">PMS</span>
+                <span className="font-display text-lg font-semibold text-primary"><span className="sm:hidden">LC</span><span className="hidden sm:inline">Le Collection</span></span>
+                <span className="hidden text-xs text-muted-foreground sm:inline">PMS</span>
               </Link>
               {user && (
                 <>
@@ -63,7 +65,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   </Suspense>
                   {current && <BusinessDate date={current.businessDate} />}
                   <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
-                    <CommandPalette me={me} propertyId={current?.id ?? null} />
+                    <CommandPalette me={me} propertyId={current?.id ?? null} searchIn={(current ? [current] : mine).filter((p) => !p.kind || hasRooms(p.kind)).map(({ id, name, businessDate }) => ({ id, name, businessDate }))} />
                     <QuickCreate me={me} />
                     <InboxBell propertyIds={(current ? [current] : mine).map((p) => p.id)} />
                     <UserMenu name={user} />
@@ -84,6 +86,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </FeedbackProvider>
         </AccessProvider>
         </TooltipProvider>
+        <PwaRegister />
       </body>
     </html>
   );

@@ -2,7 +2,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Sensitive, Perm } from '../auth/decorators';
 import { Role } from '@lc/db';
 import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { AddSharerDto, CancelReservationDto, ChangeDatesDto, ConfirmWaitlistDto, CopyReservationDto, ExtraBedDto, WaitlistDto, CreateReservationDto, ListReservationsQuery, MoveRoomDto, NoShowDto, FeeQuery, SetRateDto, UpdateReservationDto } from './dto';
+import { AddSharerDto, CheckInDto, CancelReservationDto, ChangeDatesDto, ConfirmWaitlistDto, CopyReservationDto, ExtraBedDto, WaitlistDto, CreateReservationDto, ListReservationsQuery, MoveRoomDto, NoShowDto, FeeQuery, SetRateDto, UpdateReservationDto } from './dto';
 import { AddFolioDto, CheckOutDto } from '../folio/dto';
 import { FrontDeskService } from './front-desk.service';
 import { DashboardService } from './dashboard.service';
@@ -170,8 +170,8 @@ export class ReservationsController {
   @Allow(R.FRONT, 'reservation')
   @Post('reservations/:id/check-in')
   @Perm('FO.CHECKIN')
-  checkIn(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u?: AuthUser) {
-    return this.reservations.checkIn(id, u?.username);
+  checkIn(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CheckInDto, @CurrentUser() u?: AuthUser) {
+    return this.reservations.checkIn(id, u?.username, { user: u, dirtyReason: dto?.dirtyReason });
   }
 
   @Allow(R.FRONT, 'reservation')

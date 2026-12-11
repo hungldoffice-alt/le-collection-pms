@@ -8,6 +8,7 @@ export type ConfirmLevel = 1 | 2 | 3;
 export const CONFIRM_RULES = {
   // Mức 1: việc hằng ngày nhưng đụng tới khách hoặc tiền
   'fo.checkin': { level: 1, label: 'Nhận phòng' },
+  'fo.checkin_dirty': { level: 2, label: 'Nhận phòng khi phòng chưa sạch' },
   'fo.checkout': { level: 1, label: 'Trả phòng' },
   'fo.move_room': { level: 1, label: 'Đổi phòng' },
   'pay.pay': { level: 1, label: 'Ghi sổ chi lương' },

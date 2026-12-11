@@ -27,6 +27,17 @@ function useModule(mods: NavModule[]) {
 }
 
 /** Dải 5 màu cơ sở dưới thanh đầu trang: chữ ký thị giác của chuỗi. */
+/**
+ * Màu theo phân hệ (chuẩn Tropical Boutique Luxury): Khách sạn teal #134E4A, Nhà hàng cam đất #C2410C,
+ * Spa ô liu #4D7C0F, Buồng phòng terracotta #B45309. Dùng cho mục menu đang chọn và gạch chân thanh phân hệ.
+ */
+function accent(mod: string, href: string) {
+  if (href.startsWith('/spa')) return { on: 'bg-module-spa-soft text-module-spa', bar: 'border-module-spa', text: 'text-module-spa' };
+  if (mod === 'POS') return { on: 'bg-module-fnb-soft text-module-fnb', bar: 'border-module-fnb', text: 'text-module-fnb' };
+  if (mod === 'HK') return { on: 'bg-module-hk-soft text-module-hk', bar: 'border-module-hk', text: 'text-module-hk' };
+  return { on: 'bg-accent text-accent-foreground', bar: 'border-primary', text: 'text-primary' };
+}
+
 export function PropertyStripe({ className }: { className?: string }) {
   return (
     <div className={cn('flex h-[3px]', className)} aria-hidden>
@@ -51,7 +62,7 @@ export function Sidebar({ me, collapsed: initial }: { me: Access; collapsed: boo
     document.cookie = `${SIDEBAR_COOKIE}=${next ? 'collapsed' : 'open'}; path=/; max-age=31536000; samesite=lax`;
   };
   const isOpen = (key: string) => open[key] ?? active?.key === key;
-  const row = 'flex min-h-9 items-center gap-3 rounded-md px-2.5 text-sm transition-colors';
+  const row = 'flex min-h-11 items-center gap-3 rounded-md px-2.5 text-sm transition-colors';
   return (
     <aside className="lc-sidebar fixed bottom-0 left-0 top-[calc(3.5rem+3px+env(safe-area-inset-top))] z-30 hidden flex-col border-r bg-card print:hidden lg:flex" aria-label="Phân hệ">
       <nav className="flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden p-2 [scrollbar-width:thin]">
@@ -80,7 +91,7 @@ export function Sidebar({ me, collapsed: initial }: { me: Access; collapsed: boo
                     const on = isActive(path, i.href) && here;
                     return (
                       <li key={i.href}>
-                        <Link href={i.href} onClick={() => choose(m.key)} aria-current={on ? 'page' : undefined} className={cn('flex min-h-8 items-center rounded-md px-2.5 text-sm', on ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+                        <Link href={i.href} onClick={() => choose(m.key)} aria-current={on ? 'page' : undefined} className={cn('flex min-h-10 items-center rounded-md px-2.5 text-sm', on ? cn(accent(m.key, i.href).on, 'font-medium') : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
                           <span className="truncate">{i.label}</span>
                         </Link>
                       </li>
@@ -122,9 +133,9 @@ export function ModuleBar({ me }: { me: Access }) {
   if (!active) return null;
   const Icon = active.icon;
   return (
-    <div className="border-b bg-card print:hidden lg:hidden">
+    <div className="border-b border-border bg-white/80 backdrop-blur-md print:hidden lg:hidden">
       <div className="flex items-center gap-1 overflow-x-auto px-4 sm:px-6 [scrollbar-width:none]">
-        <span className="mr-2 inline-flex shrink-0 items-center gap-1.5 py-2 text-xs font-semibold text-primary">
+        <span className={cn('mr-2 inline-flex shrink-0 items-center gap-1.5 py-2 text-xs font-semibold', accent(active.key, path).text)}>
           <Icon className="size-4" />
           {active.label}
         </span>
@@ -134,7 +145,7 @@ export function ModuleBar({ me }: { me: Access }) {
             href={i.href}
             onClick={() => choose(active.key)}
             aria-current={isActive(path, i.href) ? 'page' : undefined}
-            className={cn('shrink-0 border-b-2 px-2.5 py-2.5 text-sm transition-colors', isActive(path, i.href) ? 'border-primary font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}
+            className={cn('flex min-h-11 shrink-0 items-center border-b-2 px-2.5 text-sm transition-colors', isActive(path, i.href) ? cn(accent(active.key, i.href).bar, 'font-medium text-foreground') : 'border-transparent text-muted-foreground hover:text-foreground')}
           >
             {i.label}
           </Link>
@@ -157,8 +168,8 @@ export function BottomNav({ me }: { me: Access }) {
     <>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Phân hệ">
-          <button className="absolute inset-0 bg-lagoon-900/40" aria-label="Đóng" onClick={() => setOpen(false)} />
-          <div className="absolute inset-x-0 bottom-0 max-h-[80dvh] animate-tide-in overflow-y-auto rounded-t-2xl bg-card pb-[calc(4.25rem+env(safe-area-inset-bottom))] pt-2 shadow-float">
+          <button className="absolute inset-0 bg-white/80 backdrop-blur-md" aria-label="Đóng" onClick={() => setOpen(false)} />
+          <div className="absolute inset-x-0 bottom-0 max-h-[80dvh] animate-tide-in overflow-y-auto rounded-t-sheet border-t bg-card pb-[calc(4.25rem+env(safe-area-inset-bottom))] pt-2 shadow-float">
             <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-border" />
             {mods.map((m) => (
               <section key={m.key} className="px-3 pb-2">
@@ -176,19 +187,19 @@ export function BottomNav({ me }: { me: Access }) {
           </div>
         </div>
       )}
-      <nav className="fixed inset-x-0 bottom-0 z-50 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-card/85 lg:hidden" aria-label="Điều hướng chính">
+      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-white/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden" aria-label="Điều hướng chính">
         <div className="mx-auto grid h-[3.75rem] max-w-lg grid-cols-5">
           {quick.map((n) => {
             const on = isActive(path, n.href);
             return (
-              <Link key={n.href} href={n.href} aria-current={on ? 'page' : undefined} className={cn('flex flex-col items-center justify-center gap-0.5 text-2xs font-medium', on ? 'text-primary' : 'text-muted-foreground')}>
+              <Link key={n.href} href={n.href} aria-current={on ? 'page' : undefined} className={cn('flex flex-col items-center justify-center gap-0.5 text-xs font-medium', on ? 'text-primary' : 'text-muted-foreground')}>
                 <span className={cn('flex h-7 w-12 items-center justify-center rounded-full transition-colors', on && 'bg-accent')}><n.icon className="size-5" /></span>
-                {n.label}
+                <span className="max-w-full truncate px-1 leading-tight">{n.label}</span>
               </Link>
             );
           })}
           {Array.from({ length: 4 - quick.length }).map((_, i) => <span key={i} />)}
-          <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn('flex flex-col items-center justify-center gap-0.5 text-2xs font-medium', open || moreActive ? 'text-primary' : 'text-muted-foreground')}>
+          <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn('flex flex-col items-center justify-center gap-0.5 text-xs font-medium', open || moreActive ? 'text-primary' : 'text-muted-foreground')}>
             <span className={cn('flex h-7 w-12 items-center justify-center rounded-full', (open || moreActive) && 'bg-accent')}>{open ? <X className="size-5" /> : <LayoutGrid className="size-5" />}</span>
             Phân hệ
           </button>

@@ -1,4 +1,5 @@
 'use client';
+import { useCheckIn } from '@/components/pms/check-in';
 import { NumInput } from '@/components/ui/num-input';
 import { useCan } from '@/components/pms/access';
 import { useConfirm } from '@/components/pms/confirm';
@@ -8,7 +9,7 @@ import type { Availability, ReservationOverview } from '@/lib/api';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { addFolio, addSharer, availability, cancelFee, cancelReservation, changeDates, checkIn, checkOut, confirmWaitlist, copyReservation, moveRoom, noShow, reinstate, setExtraBed, setRate, undoCheckOut, updateReservation, type FeeQuote } from '../actions';
+import { addFolio, addSharer, availability, cancelFee, cancelReservation, changeDates, checkOut, confirmWaitlist, copyReservation, moveRoom, noShow, reinstate, setExtraBed, setRate, undoCheckOut, updateReservation, type FeeQuote } from '../actions';
 
 type Kind = 'edit' | 'move' | 'dates' | 'rate' | 'cancel' | 'noShow' | 'reinstate' | 'copy' | 'extraBed' | 'share' | 'checkOut' | 'undoCheckOut' | 'folio' | null;
 const METHODS = [['CASH', 'Tiền mặt'], ['BANK_TRANSFER', 'Chuyển khoản'], ['CARD', 'Thẻ'], ['VIETQR', 'VietQR'], ['EWALLET', 'Ví điện tử'], ['CITY_LEDGER', 'Công nợ đối tác']] as const;
@@ -34,6 +35,9 @@ export function ReservationActions({ r, sources, segments }: { r: ReservationOve
       router.refresh();
     });
   const can = useCan();
+  const ci = useCheckIn();
+  const arrivalRooms = r.rooms.map((x) => ({ number: x.number, hkStatus: x.hkStatus, ready: x.hkStatus === 'CLEAN' || x.hkStatus === 'INSPECTED' }));
+  const ciState = ci.state(arrivalRooms);
   // Trạng thái đặt phòng quyết định thao tác nào hợp lệ; quyền của chức danh quyết định ai được bấm
   const edit = can('FO.RES.EDIT');
   const a = {
@@ -61,7 +65,13 @@ export function ReservationActions({ r, sources, segments }: { r: ReservationOve
   return (
     <div className="space-y-2">
       <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 flex gap-2 overflow-x-auto border-t bg-card/95 px-4 py-3 backdrop-blur sm:static sm:z-auto sm:flex-wrap sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
-        {a.checkIn && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.checkin', subject: `${r.code} · ${r.guest.fullName}` })) run(() => checkIn(r.id), 'Đã nhận phòng'); }}>Nhận phòng</button>}
+        {a.checkIn && (ciState.ready || ciState.override ? (
+          <button className={cn(ui.primary, 'shrink-0', !ciState.ready && 'bg-brand-secondary hover:bg-brand-secondary/90')} disabled={pending} onClick={async () => { const x = await ci.run(r.id, `${r.code} · ${r.guest.fullName}`, arrivalRooms); if (x) run(async () => x, 'Đã nhận phòng'); }}>
+            {ciState.ready ? 'Nhận phòng' : 'Nhận phòng chưa sạch'}
+          </button>
+        ) : (
+          <button className={cn(ui.primary, 'shrink-0')} disabled title="Phòng chưa sạch: đợi buồng phòng báo sạch hoặc đổi phòng">Chờ phòng sạch</button>
+        ))}
         {a.checkOut && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={() => setOpen('checkOut')}>Trả phòng</button>}
         {a.undoCheckOut && <button className={btn} onClick={() => setOpen('undoCheckOut')}>Huỷ trả phòng</button>}
         {canAddFolio && (r.status === 'CHECKED_IN' || r.status === 'CONFIRMED' || r.status === 'TENTATIVE') && <button className={btn} onClick={() => setOpen('folio')}>Mở thêm folio</button>}
@@ -183,7 +193,7 @@ function MoveForm({ r, pending, onSave }: { r: ReservationOverview; pending: boo
                 <div className="mb-1 font-medium text-foreground">{t.name}</div>
                 <div className="flex flex-wrap gap-2">
                   {t.rooms.map((x) => (
-                    <button key={x.id} type="button" aria-pressed={roomId === x.id} onClick={() => setRoomId(x.id)} className={cn('h-10 min-w-14 rounded-lg border px-2 text-sm tabular-nums', roomId === x.id ? 'border-primary bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-muted')}>{x.number}</button>
+                    <button key={x.id} type="button" aria-pressed={roomId === x.id} onClick={() => setRoomId(x.id)} className={cn('h-11 min-w-14 rounded-lg border px-2 text-sm tabular-nums', roomId === x.id ? 'border-primary bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-muted')}>{x.number}</button>
                   ))}
                 </div>
               </div>

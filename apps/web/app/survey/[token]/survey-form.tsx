@@ -56,7 +56,7 @@ export function SurveyForm({ token, view }: { token: string; view: SurveyView })
           </p>
           <div role="group" aria-label="Language" className="flex shrink-0 rounded-full bg-white/10 p-0.5 text-xs font-medium">
             {(['vi', 'en'] as const).map((l) => (
-              <button key={l} type="button" onClick={() => setLang(l)} aria-pressed={lang === l} className={cn('h-9 min-w-11 rounded-full px-3', lang === l ? 'bg-white text-primary' : 'text-white/80')}>
+              <button key={l} type="button" onClick={() => setLang(l)} aria-pressed={lang === l} className={cn('h-11 min-w-11 rounded-full px-3', lang === l ? 'bg-white text-primary' : 'text-white/80')}>
                 {l === 'vi' ? 'Tiếng Việt' : 'English'}
               </button>
             ))}

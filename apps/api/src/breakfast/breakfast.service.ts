@@ -50,7 +50,7 @@ export class BreakfastService {
       orderBy: { code: 'asc' },
     });
     const rows = rs.map((r) => {
-      const included = !!r.ratePlan && WITH_BREAKFAST.includes(r.ratePlan.mealPlan);
+      const included = WITH_BREAKFAST.includes(r.mealPlan);
       const served = r.breakfastChecks.reduce((a, c) => ({ adults: a.adults + c.adults, children: a.children + c.children }), { adults: 0, children: 0 });
       return {
         reservationId: r.id,
@@ -94,7 +94,7 @@ export class BreakfastService {
         include: { ratePlan: { include: { packages: true } }, rooms: { select: { room: { select: { number: true } } } }, breakfastChecks: { where: { date: toDbDate(dto.date) } } },
       });
       if (!r) throw new NotFoundException('Đặt phòng không có khách ở đêm trước ngày này');
-      const included = !!r.ratePlan && WITH_BREAKFAST.includes(r.ratePlan.mealPlan);
+      const included = WITH_BREAKFAST.includes(r.mealPlan);
       const used = r.breakfastChecks.reduce((a, c) => ({ adults: a.adults + c.adults - c.extraAdults, children: a.children + c.children - c.extraChildren }), { adults: 0, children: 0 });
       const left = included ? { adults: Math.max(0, r.adults - used.adults), children: Math.max(0, r.children - used.children) } : { adults: 0, children: 0 };
       // trẻ em dùng suất người lớn còn dư trước khi tính thêm
@@ -168,7 +168,7 @@ export class BreakfastService {
       include: { property: { select: { name: true } }, guest: { select: { fullName: true } }, ratePlan: { select: { code: true, mealPlan: true } }, rooms: { select: { room: { select: { number: true } } } }, breakfastChecks: true },
     });
     if (!r) throw new NotFoundException('Không có đặt phòng');
-    const included = !!r.ratePlan && WITH_BREAKFAST.includes(r.ratePlan.mealPlan);
+    const included = WITH_BREAKFAST.includes(r.mealPlan);
     const mornings: IsoDate[] = [];
     for (let d = addDays(fromDbDate(r.checkIn), 1); d <= fromDbDate(r.checkOut); d = addDays(d, 1)) mornings.push(d);
     return {

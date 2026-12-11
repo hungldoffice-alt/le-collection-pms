@@ -9,6 +9,7 @@ import { InventoryService } from './inventory.service';
 import { FolioService } from '../folio/folio.service';
 import type { AuthUser } from '../auth/auth.types';
 import { chargeFee } from './cancel-fee';
+import { guestIdsByName, likeSafe } from '../common/name-search';
 
 const EDITABLE: ReservationStatus[] = [ReservationStatus.TENTATIVE, ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN];
 const LABEL: Record<ReservationStatus, string> = {
@@ -77,11 +78,13 @@ export class FrontDeskService {
     if (q.agentId) where.agentId = q.agentId;
     const text = q.q?.trim();
     if (text) {
+      const folded = await guestIdsByName(this.prisma, text);
       and.push({
         OR: [
-          { code: { contains: text, mode: 'insensitive' } },
-          { agentRef: { contains: text, mode: 'insensitive' } },
-          { guest: { fullName: { contains: text, mode: 'insensitive' } } },
+          { code: { contains: likeSafe(text), mode: 'insensitive' } },
+          { agentRef: { contains: likeSafe(text), mode: 'insensitive' } },
+          { guest: { fullName: { contains: likeSafe(text), mode: 'insensitive' } } },
+          ...(folded.length ? [{ guestId: { in: folded } }] : []),
           { rooms: { some: { room: { number: text } } } },
         ],
       });
@@ -173,7 +176,7 @@ export class FrontDeskService {
       arrival: { eta: r.eta, etd: r.etd, arrivalFlight: r.arrivalFlight, departureFlight: r.departureFlight, pickup: r.pickup, dropoff: r.dropoff },
       waitlist: r.status === ReservationStatus.WAITLIST ? { roomType: wlType, rooms: r.waitlistRooms ?? 1 } : null,
       agentRef: r.agentRef, agent: r.agent, contract: r.contract, event: r.event,
-      ratePlan: r.ratePlan, noPost: r.noPost,
+      ratePlan: r.ratePlan, mealPlan: r.mealPlan, noPost: r.noPost,
       property: { id: r.property.id, name: r.property.name, businessDate: bd },
       checkIn, checkOut, nights, adults: r.adults, children: r.children,
       createdAt: r.createdAt.toISOString(), createdBy: r.createdBy,
@@ -228,7 +231,7 @@ export class FrontDeskService {
         await tx.guest.update({ where: { id: res.guestId }, data: dto.guest });
       }
       const data: Prisma.ReservationUpdateInput = {};
-      for (const k of ['adults', 'children', 'note', 'specialRequest', 'channel', 'segment', 'agentRef', 'eta', 'etd', 'arrivalFlight', 'departureFlight', 'pickup', 'dropoff', 'noPost'] as const) if (dto[k] !== undefined) (data as Record<string, unknown>)[k] = dto[k];
+      for (const k of ['adults', 'children', 'note', 'specialRequest', 'channel', 'segment', 'agentRef', 'eta', 'etd', 'arrivalFlight', 'departureFlight', 'pickup', 'dropoff', 'noPost', 'mealPlan'] as const) if (dto[k] !== undefined) (data as Record<string, unknown>)[k] = dto[k];
       if (dto.channel && dto.segment === undefined && !res.segment) {
         const src = await tx.bookingSource.findUnique({ where: { propertyId_name: { propertyId: res.propertyId, name: dto.channel } } });
         if (src?.defaultSegment) data.segment = src.defaultSegment;

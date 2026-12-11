@@ -32,8 +32,15 @@ export class HousekeepingController {
     return this.hk.setStatus(id, dto.status, u, dto.note, dto.revert);
   }
 
-  /** Phân công: quản lý hoặc lễ tân */
-  @Allow([Role.MANAGER, Role.FRONT_OFFICE], 'param:propertyId')
+  /** Nhân viên buồng phòng của cơ sở và khối lượng được giao hôm nay */
+  @Allow([Role.MANAGER, Role.FRONT_OFFICE, Role.HOUSEKEEPING], 'param:propertyId')
+  @Get('properties/:propertyId/housekeeping/staff')
+  staff(@Param('propertyId') propertyId: string) {
+    return this.hk.staff(propertyId);
+  }
+
+  /** Phân công: quản lý, lễ tân hoặc giám sát buồng phòng có quyền HK.ASSIGN */
+  @Allow([Role.MANAGER, Role.FRONT_OFFICE, Role.HOUSEKEEPING], 'param:propertyId')
   @Post('properties/:propertyId/housekeeping/assign')
   @Perm('HK.ASSIGN')
   assign(@Param('propertyId') propertyId: string, @Body() dto: AssignDto, @CurrentUser() u: AuthUser) {

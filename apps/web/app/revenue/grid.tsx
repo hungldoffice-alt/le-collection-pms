@@ -139,7 +139,7 @@ function EditDialog({ cal, target, onClose }: { cal: RateCalendar; target: Targe
             <legend className="text-xs text-muted-foreground">Chỉ các thứ (bỏ trống = mọi ngày)</legend>
             <div className="flex flex-wrap gap-1">
               {[1, 2, 3, 4, 5, 6, 0].map((d) => (
-                <button key={d} type="button" aria-pressed={wds.includes(d)} className={cn('h-9 w-10 rounded-md border text-sm', wds.includes(d) && 'border-primary bg-primary text-primary-foreground')} onClick={() => setWds((s) => (s.includes(d) ? s.filter((x) => x !== d) : [...s, d]))}>{WD[d]}</button>
+                <button key={d} type="button" aria-pressed={wds.includes(d)} className={cn('h-11 w-10 rounded-md border text-sm', wds.includes(d) && 'border-primary bg-primary text-primary-foreground')} onClick={() => setWds((s) => (s.includes(d) ? s.filter((x) => x !== d) : [...s, d]))}>{WD[d]}</button>
               ))}
             </div>
           </fieldset>

@@ -69,7 +69,7 @@ export function RoomChip({ room, types }: { room: Room; types: RT[] }) {
   const { go, pending, note, setErr } = useAct();
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); setErr(''); setTypeId(cur?.id ?? ''); }}>
-      <DialogTrigger className={cn('inline-flex h-10 min-w-14 items-center justify-center gap-1 rounded-md border px-3 text-sm font-medium tabular-nums hover:border-primary sm:h-8', !room.isActive && 'border-dashed text-muted-foreground line-through')} aria-label={`Phòng ${room.number}${room.isActive ? '' : ', ngừng dùng'}`}>
+      <DialogTrigger className={cn('inline-flex h-11 min-w-14 items-center justify-center gap-1 rounded-md border px-3 text-sm font-medium tabular-nums hover:border-primary', !room.isActive && 'border-dashed text-muted-foreground line-through')} aria-label={`Phòng ${room.number}${room.isActive ? '' : ', ngừng dùng'}`}>
         {room.number}
       </DialogTrigger>
       <DialogContent>

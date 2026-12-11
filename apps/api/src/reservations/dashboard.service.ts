@@ -84,8 +84,38 @@ export class DashboardService {
     const departures = moving.filter((r) => isDay(r.checkOut));
     const staying = moving.filter((r) => !isDay(r.checkOut));
 
+    // Hoạt động trong ngày (học từ thẻ tổng quan của ASTA): đặt mới, huỷ, không đến, danh sách chờ, ngày kín phòng.
+    // "Hôm nay" = ngày kinh doanh theo giờ Việt Nam (00:00 đến 24:00 +07).
+    const dayStart = new Date(Date.parse(`${from}T00:00:00+07:00`));
+    const dayEnd = new Date(dayStart.getTime() + 864e5);
+    const [created, cancelled, waitlist] = await Promise.all([
+      this.prisma.reservation.findMany({
+        where: { propertyId, createdAt: { gte: dayStart, lt: dayEnd }, status: { not: ReservationStatus.WAITLIST } },
+        select: { channel: true, checkIn: true, checkOut: true, rooms: { select: { ratePerNight: true } } },
+      }),
+      this.prisma.reservation.findMany({
+        where: { propertyId, status: { in: [ReservationStatus.CANCELLED, ReservationStatus.NO_SHOW] }, OR: [{ cancelledAt: { gte: dayStart, lt: dayEnd } }, { status: ReservationStatus.NO_SHOW, checkIn: { gte: toDbDate(addDays(from, -1)), lte: day } }] },
+        select: { status: true, checkIn: true, checkOut: true, rooms: { select: { ratePerNight: true } } },
+      }),
+      this.prisma.reservation.count({ where: { propertyId, status: ReservationStatus.WAITLIST, checkOut: { gt: day } } }),
+    ]);
+    const value = (r: { checkIn: Date; checkOut: Date; rooms: { ratePerNight: bigint }[] }) =>
+      r.rooms.reduce((a, x) => a + x.ratePerNight, 0n) * BigInt(Math.max(0, Math.round((r.checkOut.getTime() - r.checkIn.getTime()) / 864e5)));
+    const full = forecast.filter((d) => d.available > 0 && d.occupied >= d.available);
+    const activity = {
+      newBookings: created.length,
+      newRoomNights: created.reduce((a, r) => a + r.rooms.length * Math.round((r.checkOut.getTime() - r.checkIn.getTime()) / 864e5), 0),
+      newValue: created.reduce((a, r) => a + value(r), 0n).toString(),
+      cancellations: cancelled.filter((r) => r.status === ReservationStatus.CANCELLED).length,
+      noShows: cancelled.filter((r) => r.status === ReservationStatus.NO_SHOW).length,
+      lostValue: cancelled.reduce((a, r) => a + value(r), 0n).toString(),
+      waitlist,
+      fullDays: full.length,
+      firstFullDay: full[0]?.date ?? null,
+    };
+
     return {
-      propertyId, name: prop.name, businessDate: from, days, rooms: rooms.length,
+      propertyId, name: prop.name, businessDate: from, days, rooms: rooms.length, activity,
       today: {
         occupied: tonight.occupied, available: tonight.available, occupancy: tonight.occupancy,
         adr: tonight.adr, revpar: tonight.available ? (BigInt(tonight.revenue) / BigInt(tonight.available)).toString() : '0', revenue: tonight.revenue,

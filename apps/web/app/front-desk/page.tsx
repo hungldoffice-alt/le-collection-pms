@@ -11,6 +11,8 @@ import { buttonVariants } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
 import { dm, dmy, weekday } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { MealBadge } from '../reservations/[id]/services-client';
+import { RoomReadiness } from '@/components/pms/check-in';
 import { RowActions } from './row-actions';
 
 const TABS = [
@@ -64,7 +66,7 @@ export default async function FrontDesk({ searchParams }: { searchParams: { prop
           <input type="hidden" name="property" value={pid} />
           <input type="hidden" name="tab" value={tab} />
           <label className="sr-only" htmlFor="fd-date">Ngày</label>
-          <input id="fd-date" type="date" name="date" defaultValue={m.date} className="h-9 rounded-md border border-input bg-card px-2" />
+          <input id="fd-date" type="date" name="date" defaultValue={m.date} className="h-11 rounded-md border border-input bg-card px-2" />
           <button className={buttonVariants({ variant: 'outline', size: 'sm' })}>Xem</button>
           {!isToday && <Link className="text-xs underline" href={href({ date: null })}>Về hôm nay</Link>}
         </form>
@@ -104,8 +106,12 @@ function Row({ r, tab, canAct }: { r: MovementRow; tab: Tab; canAct: boolean }) 
           {r.event && ` · ${r.event}`}
         </div>
         {r.note && <div className="truncate text-xs text-muted-foreground">Ghi chú: {r.note}</div>}
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <MealBadge plan={r.mealPlan} />
+          {tab === 'arrivals' && r.status === 'CONFIRMED' && <RoomReadiness rooms={r.roomStatus} />}
+        </div>
       </Link>
-      {canAct && <RowActions id={r.id} code={r.code} status={r.status} tab={tab} />}
+      {canAct && <RowActions id={r.id} code={r.code} status={r.status} tab={tab} rooms={r.roomStatus} />}
     </li>
   );
 }
