@@ -86,4 +86,32 @@ describe('Trung tâm báo cáo', () => {
     const fo = client(ctx.app, await login(ctx.app, 'rc.fo', PW));
     await fo.post('/api/reports/flash/email').send({}).expect(403);
   });
+
+  it('số dư gộp: tiền cọc đang giữ, cân đối sổ khách khớp, lễ tân không thấy công nợ', async () => {
+    const a = ctx.http();
+    const r = (await a.get(`/api/properties/${P}/reservations?q=${encodeURIComponent('Khách báo cáo')}`).expect(200)).body.rows[0];
+    const ov = (await a.get(`/api/reservations/${r.id}`).expect(200)).body;
+    await a.post(`/api/folios/${ov.folios[0].id}/payments`).send({ method: 'CASH', amount: '1500000' }).expect(201);
+    const s = (await a.get(`/api/reports/balances/summary?propertyId=${P}`).expect(200)).body;
+    expect(s.deposits.count).toBeGreaterThanOrEqual(1);
+    expect(BigInt(s.deposits.held)).toBeGreaterThanOrEqual(1500000n);
+    const l = s.ledger;
+    expect(BigInt(l.opening) + BigInt(l.charges) - BigInt(l.payments)).toBe(BigInt(l.closing));
+    expect(BigInt(s.inHouse.balance) + BigInt(s.departed.balance) - BigInt(s.deposits.held) + BigInt(l.other)).toBe(BigInt(l.closing));
+    expect(s.ar).not.toBeNull();
+    const dep = (await a.get(`/api/reports/deposits?propertyId=${P}`).expect(200)).body;
+    expect(dep.rows.some((x: { code: string; held: string }) => x.code === r.code && BigInt(x.held) === 1500000n)).toBe(true);
+    await a.get(`/api/reports/guest-ledger?propertyId=${P}&from=${w.checkIn}&to=${w.checkOut}`).expect(200);
+    const fo = client(ctx.app, await login(ctx.app, 'rc.fo', PW));
+    const sf = (await fo.get(`/api/reports/balances/summary?propertyId=${P}`).expect(200)).body;
+    expect(sf.ar).toBeNull();
+    await fo.get('/api/reports/balances/summary?propertyId=LE_BOUTIQUE').expect(403);
+    await fo.get(`/api/reports/guest-ledger?propertyId=${P}`).expect(403);
+  });
+
+  it('tổng quan có hoạt động hôm nay', async () => {
+    const d = (await ctx.http().get(`/api/properties/${P}/dashboard`).expect(200)).body;
+    expect(d.activity).toMatchObject({ waitlist: expect.any(Number), fullDays: expect.any(Number) });
+    expect(d.activity.newBookings).toBeGreaterThanOrEqual(0);
+  });
 });
