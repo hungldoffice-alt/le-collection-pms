@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react';
 import { vnd, type FnbCheck, type FnbMenuItem, type FnbOpenCheck, type FnbTable, type InHouseGuest } from '@/lib/api';
 import { BillActions } from './bill-client';
 import { cn } from '@/lib/utils';
-import { addItems, fireCourse, openCheck, payCashAndClose, sendKitchen, setDiscount, settleCheck, vietQr, voidItem } from './actions';
+import { addItems, fireCourse, openCheck, payCashAndClose, reopenCheck, sendKitchen, setDiscount, settleCheck, vietQr, voidItem } from './actions';
 import { ui } from '@/lib/ui';
 import { COURSE_SHORT, COURSES } from './labels';
 
@@ -121,7 +121,7 @@ export function MenuPad({ checkId, menu }: { checkId: string; menu: FnbMenuItem[
   );
 }
 
-export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [] }: { check: FnbCheck; inHouse: InHouseGuest[]; folioOpen: boolean; backHref: string; others?: FnbOpenCheck[] }) {
+export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [], canReopen = false }: { check: FnbCheck; inHouse: InHouseGuest[]; folioOpen: boolean; backHref: string; others?: FnbOpenCheck[]; canReopen?: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [err, setErr] = useState('');
@@ -129,6 +129,7 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [] }:
   const [reason, setReason] = useState('');
   const [disc, setDisc] = useState({ open: false, pct: check.discountBp / 100 || 20, note: check.discountNote ?? '' });
   const [roomRes, setRoomRes] = useState(check.reservationId ?? '');
+  const [reopen, setReopen] = useState<string | null>(null);
   const act = (fn: () => Promise<{ error?: string }>, after?: () => void) => start(async () => {
     setErr('');
     const r = await fn();
@@ -226,6 +227,18 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [] }:
           })}>VietQR</button>
         </div>
       )}
+      {check.status === 'SETTLED' && canReopen && (reopen === null ? (
+        <button className={cn(ghost, 'w-full')} onClick={() => setReopen('')}>Mở lại bill</button>
+      ) : (
+        <div className="space-y-2 rounded-md border border-warning/40 bg-warning/5 p-2 text-sm">
+          <p className="text-xs text-muted-foreground">Doanh thu đã ghi sẽ được giảm trừ{check.settlement === 'DIRECT' ? ', các khoản đã thu được ghi huỷ (trả lại khách hoặc thu lại khi tính tiền lần sau)' : ' trên folio của khách'}. Bill về trạng thái đang phục vụ để sửa món và tính tiền lại.</p>
+          <input autoFocus value={reopen} onChange={(e) => setReopen(e.target.value)} placeholder="Lý do mở lại" className={input} />
+          <div className="flex gap-2">
+            <button disabled={pending || reopen.trim().length < 3} className={primary} onClick={() => act(() => reopenCheck(check.id, reopen.trim()), () => { setReopen(null); router.refresh(); })}>Mở lại bill</button>
+            <button className={ghost} onClick={() => setReopen(null)}>Thôi</button>
+          </div>
+        </div>
+      ))}
       {!isOpen && !folioOpen && <button className={cn(ghost, 'w-full')} onClick={() => router.push(backHref)}>Về sơ đồ bàn</button>}
       <Err msg={err} />
     </div>

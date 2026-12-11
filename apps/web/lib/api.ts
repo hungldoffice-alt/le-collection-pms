@@ -171,7 +171,8 @@ export interface SpaSlot { time: string; therapistIds: string[]; resources: numb
 
 export interface FnbTable { id: string; name: string; seats: number }
 export interface FnbOpenCheck { id: string; number: string; tableId: string | null; covers: number; guestName: string | null; openedAt: string; total: string; pending: number; held?: number }
-export interface FnbOutlet { id: string; code: string; name: string; kind: string; propertyId: string; tables: FnbTable[]; openChecks: FnbOpenCheck[] }
+export interface FnbClosedCheck { id: string; number: string; table: string | null; guestName: string | null; settlement: 'ROOM' | 'DIRECT' | null; settledAt: string; settledBy: string | null; total: string }
+export interface FnbOutlet { id: string; code: string; name: string; kind: string; propertyId: string; tables: FnbTable[]; openChecks: FnbOpenCheck[]; closedChecks: FnbClosedCheck[] }
 export interface FnbMenuItem { id: string; code: string; name: string; category: string; department: string; price: string; isActive: boolean }
 export interface FnbCheckItem { id: string; name: string; department: string; unitPrice: string; quantity: number; note: string | null; course: number; held: boolean; station: string; sentAt: string | null; voidedAt: string | null; voidReason: string | null }
 export interface FnbCheck {
