@@ -860,6 +860,7 @@ enum FnbCheckStatus {
   OPEN
   SETTLED // đã ghi tiền (vào phòng hoặc folio thu tại quầy)
   VOID // huỷ cả order chưa có món nào đã báo bếp
+  MERGED // đã gộp vào order khác (mergedIntoId), món đã chuyển hết
 }
 
 enum FnbSettlement {
@@ -886,6 +887,8 @@ model FnbCheck {
   openedBy      String?        @map("opened_by")
   settledAt     DateTime?      @map("settled_at")
   settledBy     String?        @map("settled_by")
+  splitFromId   String?        @map("split_from_id") @db.Uuid // tách bill từ order này
+  mergedIntoId  String?        @map("merged_into_id") @db.Uuid // đã gộp vào order này
   outlet        FnbOutlet      @relation(fields: [outletId], references: [id])
   table         FnbTable?      @relation(fields: [tableId], references: [id])
   reservation   Reservation?   @relation(fields: [reservationId], references: [id])
@@ -915,6 +918,27 @@ model FnbCheckItem {
 
   @@index([checkId])
   @@map("fnb_check_items")
+}
+
+/// Ca thu ngân: mở ca với tiền đầu ca, đóng ca đếm tiền mặt. Số thu trong ca = thanh toán người đó ghi tại cơ sở
+/// trong khoảng [openedAt, closedAt). Mỗi người chỉ có một ca đang mở ở một cơ sở (partial unique index trong migration).
+model CashierShift {
+  id           String    @id @default(uuid()) @db.Uuid
+  propertyId   String    @map("property_id")
+  outletId     String?   @map("outlet_id") @db.Uuid // null = quầy lễ tân
+  username     String
+  fullName     String?   @map("full_name")
+  businessDate DateTime  @map("business_date") @db.Date // ngày kinh doanh lúc mở ca
+  openedAt     DateTime  @default(now()) @map("opened_at")
+  openingFloat BigInt    @default(0) @map("opening_float") // tiền lẻ đầu ca
+  closedAt     DateTime? @map("closed_at")
+  countedCash  BigInt?   @map("counted_cash") // tiền mặt đếm được khi đóng ca
+  expectedCash BigInt?   @map("expected_cash") // tiền đầu ca + tiền mặt thu trong ca
+  summary      Json? // tổng theo hình thức thanh toán lúc đóng ca
+  note         String?
+
+  @@index([propertyId, openedAt])
+  @@map("cashier_shifts")
 }
 
 // ---------------------------------------------------------------- Nhân sự, quỹ phí phục vụ (SC 5%)

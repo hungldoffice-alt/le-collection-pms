@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { routeFolioTx } from '../folio/routing';
-import { FnbCheck, FnbCheckItem, FnbCheckStatus as C, FnbSettlement, FolioStatus, Prisma, PropertyKind, ReservationStatus, Role } from '@lc/db';
+import { FnbCheck, FnbCheckItem, FnbCheckStatus as C, FnbSettlement, FolioStatus, PaymentMethod, Prisma, PropertyKind, ReservationStatus, Role } from '@lc/db';
 import { allocate, DEPARTMENTS, DepartmentCode } from '@lc/shared';
 import { randomBytes } from 'crypto';
 import { AuthUser, can } from '../auth/auth.types';
@@ -9,7 +9,7 @@ import { lockPropertyShared } from '../common/property-lock';
 import { FolioService } from '../folio/folio.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
-import { AddItemsDto, CreateMenuItemDto, CreateOutletDto, DiscountDto, OpenCheckDto, SettleDto, UpdateMenuItemDto } from './dto';
+import { AddItemsDto, CreateMenuItemDto, CreateOutletDto, DiscountDto, OpenCheckDto, PayDto, SettleDto, SplitDto, UpdateMenuItemDto } from './dto';
 
 /** Phục vụ, thu ngân được giảm tối đa 20%; cao hơn (tới 50%) cần quản lý */
 export const FNB_STAFF_MAX_DISCOUNT_PCT = 20;
@@ -206,7 +206,11 @@ export class FnbService {
    * ROOM: vào folio đang mở của khách đang lưu trú (cơ sở nào trong chuỗi cũng được). DIRECT: folio vãng lai tại cơ sở của điểm bán.
    */
   async settle(id: string, dto: SettleDto, u: AuthUser) {
-    const out = await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction((tx) => this.settleTx(tx, id, dto, u));
+  }
+
+  private async settleTx(tx: Tx, id: string, dto: SettleDto, u: AuthUser) {
+    {
       const c = await this.lockOpen(tx, id);
       const items = await tx.fnbCheckItem.findMany({ where: { checkId: id } });
       const t = checkTotals(items, c.discountBp);
@@ -243,8 +247,90 @@ export class FnbService {
       const done = await tx.fnbCheck.update({ where: { id }, data: { status: C.SETTLED, settlement: dto.settlement, folioId, reservationId, settledAt: new Date(), settledBy: u.username } });
       await this.audit.log(tx, { actor: u.username, propertyId: c.propertyId, action: 'fnb.check.settle', entity: 'fnb_check', entityId: id, after: { settlement: dto.settlement, folioId, total: t.total, chargedProperty: property.id } });
       return { check: done, folioId, lines, totals: t };
+    }
+  }
+
+  // ------------------------------------------------------------ tách, gộp bill, thanh toán nhiều hình thức
+
+  /**
+   * Tách bill: chuyển các món (toàn bộ hoặc một phần số lượng) sang order mới cùng điểm bán, không gắn bàn.
+   * Order gốc phải còn ít nhất một món; muốn chuyển cả order thì dùng chuyển bàn.
+   */
+  async split(id: string, dto: SplitDto, u: AuthUser) {
+    return this.prisma.$transaction(async (tx) => {
+      const c = await this.lockOpen(tx, id);
+      const items = await tx.fnbCheckItem.findMany({ where: { checkId: id, voidedAt: null } });
+      const want = new Map<string, number>();
+      for (const l of dto.items) want.set(l.itemId, (want.get(l.itemId) ?? 0) + l.quantity);
+      for (const [itemId, q] of want) {
+        const it = items.find((i) => i.id === itemId);
+        if (!it) throw new BadRequestException('Món không thuộc order hoặc đã huỷ');
+        if (q > it.quantity) throw new BadRequestException(`${it.name}: chỉ có ${it.quantity}`);
+      }
+      const left = items.reduce((a, i) => a + i.quantity - (want.get(i.id) ?? 0), 0);
+      if (left === 0) throw new ConflictException('Order gốc phải còn ít nhất một món; muốn chuyển cả order hãy dùng chuyển bàn');
+      const outlet = await tx.fnbOutlet.findUniqueOrThrow({ where: { id: c.outletId } });
+      const n = await tx.fnbCheck.create({
+        data: { number: `${outlet.code}-${randomBytes(3).toString('hex').toUpperCase()}`, propertyId: c.propertyId, outletId: c.outletId, covers: 1, guestName: `Tách từ ${c.number}`, reservationId: c.reservationId, discountBp: c.discountBp, discountNote: c.discountNote, splitFromId: c.id, openedBy: u.username },
+      });
+      for (const [itemId, q] of want) {
+        const it = items.find((i) => i.id === itemId)!;
+        if (q === it.quantity) await tx.fnbCheckItem.update({ where: { id: itemId }, data: { checkId: n.id } });
+        else {
+          await tx.fnbCheckItem.update({ where: { id: itemId }, data: { quantity: it.quantity - q } });
+          const { id: _id, checkId: _c, quantity: _q, createdAt: _t, ...copy } = it;
+          await tx.fnbCheckItem.create({ data: { ...copy, checkId: n.id, quantity: q } });
+        }
+      }
+      await this.audit.log(tx, { actor: u.username, propertyId: c.propertyId, action: 'fnb.check.split', entity: 'fnb_check', entityId: id, after: { newCheck: n.number, items: Object.fromEntries(want) } });
+      return { id: n.id, number: n.number };
     });
-    return out;
+  }
+
+  /** Gộp bill: mọi món của order nguồn chuyển sang order này; order nguồn chuyển trạng thái MERGED. Giảm giá theo order giữ lại. */
+  async merge(id: string, fromId: string, u: AuthUser) {
+    if (id === fromId) throw new BadRequestException('Không gộp order vào chính nó');
+    await this.prisma.$transaction(async (tx) => {
+      // khoá theo thứ tự id để hai người gộp chéo cùng lúc không deadlock
+      for (const x of [id, fromId].sort()) await tx.$queryRaw`SELECT id FROM fnb_checks WHERE id = ${x}::uuid FOR UPDATE`;
+      const [c, f] = await Promise.all([this.lockOpen(tx, id), this.lockOpen(tx, fromId)]);
+      if (c.outletId !== f.outletId) throw new ConflictException('Chỉ gộp order cùng điểm bán');
+      if (c.reservationId && f.reservationId && c.reservationId !== f.reservationId) throw new ConflictException('Hai order thuộc hai khách lưu trú khác nhau');
+      const moved = await tx.fnbCheckItem.updateMany({ where: { checkId: fromId }, data: { checkId: id } });
+      await tx.fnbCheck.update({ where: { id: fromId }, data: { status: C.MERGED, mergedIntoId: id, settledAt: new Date(), settledBy: u.username } });
+      await tx.fnbCheck.update({ where: { id }, data: { covers: c.covers + f.covers, reservationId: c.reservationId ?? f.reservationId } });
+      await this.audit.log(tx, { actor: u.username, propertyId: c.propertyId, action: 'fnb.check.merge', entity: 'fnb_check', entityId: id, after: { from: f.number, items: moved.count } });
+    });
+    return this.get(id);
+  }
+
+  /**
+   * Thanh toán tại quầy một bước: ghi doanh thu vào folio vãng lai, ghi các khoản thanh toán (nhiều hình thức),
+   * đóng folio. Khách đưa dư thì chỉ phần tiền mặt được dư; tiền thối = tổng đưa trừ số phải trả.
+   */
+  async pay(id: string, dto: PayDto, u: AuthUser) {
+    return this.prisma.$transaction(async (tx) => {
+      const s = await this.settleTx(tx, id, { settlement: FnbSettlement.DIRECT }, u);
+      const total = s.totals.total;
+      const tendered = dto.payments.reduce((a, p) => a + BigInt(p.amount), 0n);
+      const cash = dto.payments.filter((p) => p.method === 'CASH').reduce((a, p) => a + BigInt(p.amount), 0n);
+      if (tendered < total) throw new BadRequestException(`Còn thiếu ${total - tendered} VND`);
+      const change = tendered - total;
+      if (change > cash) throw new BadRequestException('Chỉ tiền mặt được đưa dư; thẻ, chuyển khoản phải đúng số');
+      let toReturn = change;
+      for (const p of dto.payments) {
+        let amount = BigInt(p.amount);
+        if (p.method === 'CASH' && toReturn > 0n) {
+          const cut = amount < toReturn ? amount : toReturn;
+          amount -= cut;
+          toReturn -= cut;
+        }
+        if (amount > 0n) await this.folio.payTx(tx, { folioId: s.folioId, method: p.method as PaymentMethod, amount, reference: p.reference, actor: u.username });
+      }
+      await tx.folio.update({ where: { id: s.folioId }, data: { status: FolioStatus.CLOSED, closedAt: new Date() } });
+      await this.audit.log(tx, { actor: u.username, propertyId: s.check.propertyId, action: 'fnb.check.pay', entity: 'fnb_check', entityId: id, after: { total, tendered, change, methods: dto.payments.map((p) => p.method) } });
+      return { folioId: s.folioId, total: String(total), tendered: String(tendered), change: String(change) };
+    });
   }
 
   /** Khách đang lưu trú trong chuỗi (trừ spa), khách của chính cơ sở lên trước. Chỉ trả tên và số phòng. */
