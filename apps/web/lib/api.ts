@@ -526,4 +526,10 @@ export interface AuditLogPage {
   size: number;
   entities: string[];
   rows: { id: string; at: string; actor: string | null; propertyId: string | null; action: string; entity: string; entityId: string | null; sensitive: boolean; before: unknown; after: unknown }[];
+/** Trang chủ phân hệ (GET properties/:id/workspace/:module) */
+export interface Workspace {
+  module: string;
+  businessDate: string;
+  stats: { key: string; label: string; value: string; sub?: string; kind?: 'count' | 'money' | 'percent' }[];
+  tasks: InboxItem[];
 }

@@ -1,4 +1,4 @@
-import { Armchair, History, Building, CalendarPlus, ClipboardPlus, FilePlus2, Footprints, PackagePlus, Plane, BarChart3, BedDouble, BookOpen, Briefcase, CalendarRange, ClipboardList, ConciergeBell, DoorOpen, FileSpreadsheet, Flower2, Gift, HandCoins, IdCard, KeyRound, Landmark, MessageSquareText, MoonStar, Package, Palette, PartyPopper, ReceiptText, Send, Settings, ShieldCheck, Sparkles, Tag, UserRound, Users, UsersRound, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react';
+import { Armchair, LayoutDashboard, Coins, History, Building, CalendarPlus, ClipboardPlus, FilePlus2, Footprints, PackagePlus, Plane, BarChart3, BedDouble, BookOpen, Briefcase, CalendarRange, ClipboardList, ConciergeBell, DoorOpen, FileSpreadsheet, Flower2, Gift, HandCoins, IdCard, KeyRound, Landmark, MessageSquareText, MoonStar, Package, Palette, PartyPopper, ReceiptText, Send, Settings, ShieldCheck, Sparkles, Tag, UserRound, Users, UsersRound, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react';
 import type { Me } from './api';
 
 type Role = 'ADMIN' | 'MANAGER' | 'FRONT_OFFICE' | 'ACCOUNTANT' | 'HOUSEKEEPING' | 'SPA' | 'FNB' | 'SALES' | 'STOREKEEPER' | 'HR' | 'VIEWER';
@@ -35,11 +35,13 @@ export const NAV_MODULES: NavModule[] = [
     icon: ConciergeBell,
     description: 'Đặt phòng, nhận trả phòng, thu ngân, khách hàng, kiểm toán đêm',
     items: [
+      { href: '/ws/fo', label: 'Trang chủ', icon: LayoutDashboard, roles: [FO, MG, VW] },
       { href: '/front-desk', label: 'Quầy lễ tân', icon: ConciergeBell, roles: [FO, MG, AC] },
       { href: '/tape-chart', label: 'Lịch phòng', icon: CalendarRange, roles: [FO, MG, HK, AC, SA, VW] },
       { href: '/reservations', label: 'Đặt phòng', icon: ClipboardList, roles: [FO, MG, SA, AC, VW] },
       { href: '/guests', label: 'Khách hàng', icon: Users, roles: [FO, MG, SA] },
       { href: '/hotel-status', label: 'Sơ đồ phòng', icon: DoorOpen, roles: [FO, MG, HK, VW] },
+      { href: '/ws/cashier', label: 'Thu ngân', icon: Coins, roles: [FO, MG, AC] },
       { href: '/night-audit', label: 'Kiểm toán đêm', icon: MoonStar, roles: [FO, AC, MG] },
       { href: '/requests', label: 'Yêu cầu khách', icon: MessageSquareText, roles: [FO, MG, HK, FNB, SPA] },
       { href: '/messages', label: 'Tin nhắn khách', icon: Send, roles: [FO, MG, SA] },
@@ -54,6 +56,7 @@ export const NAV_MODULES: NavModule[] = [
     icon: Sparkles,
     description: 'Trạng thái phòng, phân công dọn, phòng hỏng, đồ thất lạc',
     items: [
+      { href: '/ws/hk', label: 'Trang chủ', icon: LayoutDashboard, roles: [HK, FO, MG] },
       { href: '/hk', label: 'Buồng phòng', icon: Sparkles, roles: [HK, FO, MG] },
       { href: '/hotel-status', label: 'Sơ đồ phòng', icon: DoorOpen, roles: [FO, MG, HK, VW] },
       { href: '/guest-services', label: 'Đồ thất lạc', icon: Gift, roles: [FO, MG, HK] },
@@ -66,6 +69,7 @@ export const NAV_MODULES: NavModule[] = [
     icon: Briefcase,
     description: 'Đại lý, hợp đồng, allotment, giá và gói, sự kiện MICE, báo cáo',
     items: [
+      { href: '/ws/sm', label: 'Trang chủ', icon: LayoutDashboard, roles: [SA, MG, VW] },
       { href: '/sales', label: 'Đại lý, hợp đồng', icon: Briefcase, roles: [SA, MG, AC, FO] },
       { href: '/rates', label: 'Giá, gói, dịch vụ', icon: Tag, roles: [SA, MG, FO, AC, HK] },
       { href: '/mice', label: 'Sự kiện MICE', icon: PartyPopper, roles: [SA, MG, FO, AC, FNB, HK] },
@@ -79,6 +83,7 @@ export const NAV_MODULES: NavModule[] = [
     icon: UtensilsCrossed,
     description: 'Gọi món, thanh toán, ca thu ngân, lịch spa',
     items: [
+      { href: '/ws/pos', label: 'Trang chủ', icon: LayoutDashboard, roles: [FNB, SPA, MG] },
       { href: '/fnb', label: 'Nhà hàng, bar', icon: UtensilsCrossed, roles: [FNB, MG, FO, AC] },
       { href: '/spa', label: 'Spa', icon: Flower2, roles: [SPA, MG, FO] },
     ],
@@ -90,6 +95,7 @@ export const NAV_MODULES: NavModule[] = [
     icon: BookOpen,
     description: 'Sổ cái, công nợ, hoá đơn, kho, mua hàng, tài sản, báo cáo tài chính',
     items: [
+      { href: '/ws/bo', label: 'Trang chủ', icon: LayoutDashboard, roles: [AC, MG, ST] },
       { href: '/accounting', label: 'Kế toán', icon: BookOpen, roles: [AC, MG, VW] },
       { href: '/ar', label: 'Công nợ phải thu', icon: Landmark, roles: [AC, MG, SA] },
       { href: '/invoices', label: 'Hoá đơn điện tử', icon: ReceiptText, roles: [AC, MG, FO] },
@@ -105,6 +111,7 @@ export const NAV_MODULES: NavModule[] = [
     icon: IdCard,
     description: 'Hồ sơ, ca, chấm công, nghỉ phép, quỹ SC, bảng lương',
     items: [
+      { href: '/ws/hr', label: 'Trang chủ', icon: LayoutDashboard, roles: [HR, MG] },
       { href: '/hr', label: 'Nhân sự', icon: IdCard, roles: [HR, MG, AC, VW] },
       { href: '/payroll', label: 'Bảng lương', icon: Wallet, roles: [HR, MG, AC] },
       { href: '/sc', label: 'Quỹ phí phục vụ', icon: HandCoins, roles: [MG, AC, HR] },
@@ -126,6 +133,17 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/styleguide', label: 'Giao diện', icon: Palette, roles: [] },
     ],
   },
+];
+
+/** Trang chủ phân hệ: slug trên URL /ws/<slug>, phân hệ menu chứa nó */
+export const WORKSPACES: { slug: string; nav: string; title: string; description: string; spa?: boolean }[] = [
+  { slug: 'fo', nav: 'FO', title: 'Lễ tân', description: 'Khách đến, khách đi, đang ở và việc cần xử lý trong ngày.' },
+  { slug: 'cashier', nav: 'FO', title: 'Thu ngân', description: 'Tiền thu trong ngày, ca thu ngân, folio và hoá đơn điện tử cần xử lý.' },
+  { slug: 'hk', nav: 'HK', title: 'Buồng phòng', description: 'Phòng cần dọn, cần kiểm và phòng khách sắp đến.' },
+  { slug: 'sm', nav: 'SM', title: 'Kinh doanh', description: 'Công suất sắp tới, đặt mới, sự kiện và hợp đồng đại lý.' },
+  { slug: 'pos', nav: 'POS', title: 'Nhà hàng, spa', description: 'Bàn đang mở, ca thu ngân và lịch spa hôm nay.', spa: true },
+  { slug: 'bo', nav: 'BO', title: 'Kế toán, kho', description: 'Công nợ, mua hàng, kỳ kế toán và hoá đơn cần xử lý.' },
+  { slug: 'hr', nav: 'HR', title: 'Nhân sự', description: 'Chấm công, nghỉ phép, hợp đồng và bảng công.' },
 ];
 
 /** Nút "+ Mới" trên thanh trên: tạo nhanh chứng từ hay dùng, lọc theo vai trò như menu */
