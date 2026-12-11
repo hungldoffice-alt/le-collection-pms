@@ -2,6 +2,9 @@ import { FnbSettlement, OutletKind } from '@lc/db';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 
+/** Khu chế biến nhận phiếu bếp */
+export const STATIONS = ['KITCHEN', 'COLD', 'PASTRY', 'BAR'] as const;
+
 const MONEY = /^\d{1,12}$/;
 export const FNB_DEPARTMENTS = ['FB_FOOD', 'FB_BEVERAGE', 'FB_ALCOHOL'] as const;
 
@@ -17,6 +20,7 @@ export class CreateMenuItemDto {
   @IsString() @MinLength(2) @MaxLength(40) category: string;
   @IsIn(FNB_DEPARTMENTS) department: string;
   @Matches(MONEY, { message: 'price là số nguyên VND' }) price: string;
+  @IsOptional() @IsIn(STATIONS) station?: string;
 }
 
 export class UpdateMenuItemDto {
@@ -25,6 +29,7 @@ export class UpdateMenuItemDto {
   @IsOptional() @IsIn(FNB_DEPARTMENTS) department?: string;
   @IsOptional() @Matches(MONEY, { message: 'price là số nguyên VND' }) price?: string;
   @IsOptional() @IsBoolean() isActive?: boolean;
+  @IsOptional() @IsIn(STATIONS) station?: string | null;
 }
 
 export class OpenCheckDto {
@@ -39,6 +44,14 @@ export class OrderLineDto {
   @IsUUID() menuItemId: string;
   @IsInt() @Min(1) @Max(99) quantity: number;
   @IsOptional() @IsString() @MaxLength(200) note?: string;
+  /** Lượt phục vụ: 0 gọi ngay, 1 khai vị, 2 món chính, 3 tráng miệng */
+  @IsOptional() @IsInt() @Min(0) @Max(5) course?: number;
+  /** Giữ món, chưa báo bếp cho tới khi gọi lượt */
+  @IsOptional() @IsBoolean() hold?: boolean;
+}
+
+export class FireDto {
+  @IsInt() @Min(0) @Max(5) course: number;
 }
 
 export class AddItemsDto {
@@ -98,4 +111,9 @@ export class OpenShiftDto {
 export class CloseShiftDto {
   @Matches(MONEY, { message: 'countedCash là số nguyên VND' }) countedCash: string;
   @IsOptional() @IsString() @MaxLength(500) note?: string;
+}
+
+export class TicketDoneDto {
+  /** false = mở lại phiếu đã bấm xong nhầm */
+  @IsOptional() @IsBoolean() done?: boolean;
 }

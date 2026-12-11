@@ -53,19 +53,20 @@ model Property {
 }
 
 model RoomType {
-  id            String           @id @default(uuid()) @db.Uuid
-  propertyId    String           @map("property_id")
+  id            String            @id @default(uuid()) @db.Uuid
+  propertyId    String            @map("property_id")
   code          String
   name          String
-  maxAdults     Int              @default(2) @map("max_adults")
-  baseRate      BigInt           @map("base_rate") // giá đã gồm phí phục vụ và VAT, VND
-  extraBedRate  BigInt           @default(0) @map("extra_bed_rate") // phụ thu giường phụ mỗi đêm, đã gồm phí và VAT
-  property      Property         @relation(fields: [propertyId], references: [id])
+  maxAdults     Int               @default(2) @map("max_adults")
+  baseRate      BigInt            @map("base_rate") // giá đã gồm phí phục vụ và VAT, VND
+  extraBedRate  BigInt            @default(0) @map("extra_bed_rate") // phụ thu giường phụ mỗi đêm, đã gồm phí và VAT
+  property      Property          @relation(fields: [propertyId], references: [id])
   rooms         Room[]
   contractRates ContractRate[]
   allotments    Allotment[]
   eventBlocks   EventRoomBlock[]
   ratePrices    RatePlanPrice[]
+  restrictions  SellRestriction[]
 
   @@unique([propertyId, code])
   @@map("room_types")
@@ -882,6 +883,7 @@ model FnbMenuItem {
   name       String
   category   String // Khai vị, Món chính, Đồ uống…
   department String    @default("FB_FOOD") // FB_FOOD, FB_BEVERAGE, FB_ALCOHOL
+  station    String? // khu chế biến nhận phiếu: KITCHEN, COLD, PASTRY, BAR; trống = theo bộ phận (đồ uống → BAR)
   price      BigInt
   isActive   Boolean   @default(true) @map("is_active")
   sort       Int       @default(0)
@@ -936,23 +938,29 @@ model FnbCheck {
 
 /// Món đã gọi. Món đã báo bếp (sentAt) không xoá, chỉ huỷ có lý do và người duyệt.
 model FnbCheckItem {
-  id         String    @id @default(uuid()) @db.Uuid
-  checkId    String    @map("check_id") @db.Uuid
-  menuItemId String    @map("menu_item_id") @db.Uuid
+  id         String     @id @default(uuid()) @db.Uuid
+  checkId    String     @map("check_id") @db.Uuid
+  menuItemId String     @map("menu_item_id") @db.Uuid
   name       String // chụp tên, giá lúc gọi
   department String
-  unitPrice  BigInt    @map("unit_price")
+  unitPrice  BigInt     @map("unit_price")
   quantity   Int
   note       String?
-  sentAt     DateTime? @map("sent_at")
-  voidedAt   DateTime? @map("voided_at")
-  voidedBy   String?   @map("voided_by")
-  voidReason String?   @map("void_reason")
-  createdAt  DateTime  @default(now()) @map("created_at")
-  createdBy  String?   @map("created_by")
-  check      FnbCheck  @relation(fields: [checkId], references: [id], onDelete: Cascade)
+  course     Int        @default(0) // lượt phục vụ: 0 gọi ngay, 1 khai vị, 2 món chính, 3 tráng miệng
+  held       Boolean    @default(false) // giữ lại, chưa báo bếp cho tới khi gọi lượt
+  station    String     @default("KITCHEN")
+  ticketId   String?    @map("ticket_id") @db.Uuid
+  sentAt     DateTime?  @map("sent_at")
+  voidedAt   DateTime?  @map("voided_at")
+  voidedBy   String?    @map("voided_by")
+  voidReason String?    @map("void_reason")
+  createdAt  DateTime   @default(now()) @map("created_at")
+  createdBy  String?    @map("created_by")
+  check      FnbCheck   @relation(fields: [checkId], references: [id], onDelete: Cascade)
+  ticket     FnbTicket? @relation(fields: [ticketId], references: [id])
 
   @@index([checkId])
+  @@index([ticketId])
   @@map("fnb_check_items")
 }
 
@@ -1777,20 +1785,24 @@ enum MealPlan {
 
 /// Mã giá theo cơ sở (BAR, BB, NRF, combo…): giá theo hạng phòng và theo mùa, kèm gói dịch vụ tách doanh thu khi Night Audit
 model RatePlan {
-  id           String            @id @default(uuid()) @db.Uuid
-  propertyId   String            @map("property_id")
-  code         String
-  name         String
-  mealPlan     MealPlan          @default(RO) @map("meal_plan")
-  refundable   Boolean           @default(true)
-  description  String?
-  isActive     Boolean           @default(true) @map("is_active")
-  sort         Int               @default(0)
-  createdAt    DateTime          @default(now()) @map("created_at")
-  property     Property          @relation(fields: [propertyId], references: [id])
-  prices       RatePlanPrice[]
-  packages     RatePlanPackage[]
-  reservations Reservation[]
+  id              String            @id @default(uuid()) @db.Uuid
+  propertyId      String            @map("property_id")
+  code            String
+  name            String
+  mealPlan        MealPlan          @default(RO) @map("meal_plan")
+  refundable      Boolean           @default(true)
+  description     String?
+  isActive        Boolean           @default(true) @map("is_active")
+  sort            Int               @default(0)
+  /// Chính sách huỷ: huỷ trước ngày đến từ N ngày trở lên thì miễn phí; muộn hơn thu số đêm đầu; không đến thu số đêm đầu
+  cancelFreeDays  Int               @default(1) @map("cancel_free_days")
+  cancelFeeNights Int               @default(1) @map("cancel_fee_nights")
+  noShowFeeNights Int               @default(1) @map("no_show_fee_nights")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  property        Property          @relation(fields: [propertyId], references: [id])
+  prices          RatePlanPrice[]
+  packages        RatePlanPackage[]
+  reservations    Reservation[]
 
   @@unique([propertyId, code])
   @@map("rate_plans")
@@ -2610,4 +2622,44 @@ model UserPosition {
   @@unique([userId, positionId, propertyId])
   @@index([positionId])
   @@map("user_positions")
+}
+
+/// Giới hạn bán theo ngày của một hạng phòng (quản lý doanh thu): số đêm tối thiểu/tối đa tính theo ngày đến,
+/// không nhận khách đến (CTA), không trả phòng (CTD), ngừng bán. Không có dòng = bán bình thường.
+model SellRestriction {
+  id         String   @id @default(uuid()) @db.Uuid
+  propertyId String   @map("property_id")
+  roomTypeId String   @map("room_type_id") @db.Uuid
+  date       DateTime @db.Date
+  minStay    Int?     @map("min_stay")
+  maxStay    Int?     @map("max_stay")
+  cta        Boolean  @default(false)
+  ctd        Boolean  @default(false)
+  closed     Boolean  @default(false)
+  updatedBy  String?  @map("updated_by")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
+  roomType   RoomType @relation(fields: [roomTypeId], references: [id], onDelete: Cascade)
+
+  @@unique([roomTypeId, date])
+  @@index([propertyId, date])
+  @@map("sell_restrictions")
+}
+
+/// Phiếu bếp: mỗi lần báo bếp tách theo khu chế biến (bếp nóng, bếp lạnh, bánh, bar). Màn hình bếp bấm "Xong" khi ra món.
+model FnbTicket {
+  id         String         @id @default(uuid()) @db.Uuid
+  propertyId String         @map("property_id")
+  outletId   String         @map("outlet_id") @db.Uuid
+  checkId    String         @map("check_id") @db.Uuid
+  station    String
+  course     Int            @default(0)
+  createdAt  DateTime       @default(now()) @map("created_at")
+  createdBy  String?        @map("created_by")
+  doneAt     DateTime?      @map("done_at")
+  doneBy     String?        @map("done_by")
+  items      FnbCheckItem[]
+
+  @@index([propertyId, doneAt])
+  @@index([checkId])
+  @@map("fnb_tickets")
 }

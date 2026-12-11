@@ -30,8 +30,9 @@ export async function openCheck(propertyId: string, outletId: string, body: { ta
   redirect(`/fnb?property=${propertyId}&outlet=${outletId}&check=${id}`);
 }
 
-export const addItems = (checkId: string, items: { menuItemId: string; quantity: number; note?: string }[]) => run(() => post(`/fnb-checks/${checkId}/items`, { items }));
+export const addItems = (checkId: string, items: { menuItemId: string; quantity: number; note?: string; course?: number; hold?: boolean }[]) => run(() => post(`/fnb-checks/${checkId}/items`, { items }));
 export const sendKitchen = (checkId: string) => run(() => post(`/fnb-checks/${checkId}/send`));
+export const fireCourse = (checkId: string, course: number) => run(() => post(`/fnb-checks/${checkId}/fire`, { course }));
 export const voidItem = (itemId: string, reason: string) => run(() => post(`/fnb-check-items/${itemId}/void`, { reason }));
 export const setDiscount = (checkId: string, pct: number, note?: string) => run(() => post(`/fnb-checks/${checkId}/discount`, { pct, note }));
 export const reopenCheck = (checkId: string, reason: string) => run(() => post(`/fnb-checks/${checkId}/reopen`, { reason }));

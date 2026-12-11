@@ -52,6 +52,7 @@ export default async function FnbPage({ searchParams }: { searchParams: { proper
                   <div className="font-semibold">{t.name}</div>
                   <div className="text-xs opacity-80">{c.covers} khách · {vnd(c.total)}</div>
                   {c.pending > 0 && <div className={cn('text-xs font-medium', check?.id === c.id ? 'text-gold' : 'text-destructive')}>{c.pending} món chưa báo bếp</div>}
+                  {!!c.held && <div className="text-xs opacity-80">{c.held} món chờ gọi lượt</div>}
                 </Link>
               ) : (
                 <TableButton key={t.id} propertyId={pid} outletId={outlet.id} table={t} />

@@ -4,8 +4,9 @@ import { useState, useTransition } from 'react';
 import { vnd, type FnbCheck, type FnbMenuItem, type FnbOpenCheck, type FnbTable, type InHouseGuest } from '@/lib/api';
 import { BillActions } from './bill-client';
 import { cn } from '@/lib/utils';
-import { addItems, openCheck, payCashAndClose, reopenCheck, sendKitchen, setDiscount, settleCheck, vietQr, voidItem } from './actions';
+import { addItems, fireCourse, openCheck, payCashAndClose, reopenCheck, sendKitchen, setDiscount, settleCheck, vietQr, voidItem } from './actions';
 import { ui } from '@/lib/ui';
+import { COURSE_SHORT, COURSES } from './labels';
 
 const primary = ui.primary;
 const ghost = ui.ghost;
@@ -61,6 +62,8 @@ export function MenuPad({ checkId, menu }: { checkId: string; menu: FnbMenuItem[
   const cats = [...new Set(menu.map((m) => m.category))];
   const [cat, setCat] = useState(cats[0] ?? '');
   const [cart, setCart] = useState<Record<string, { qty: number; note: string }>>({});
+  const [course, setCourse] = useState(0);
+  const [hold, setHold] = useState(false);
   const [pending, start] = useTransition();
   const [err, setErr] = useState('');
   const lines = Object.entries(cart).filter(([, v]) => v.qty > 0);
@@ -96,10 +99,16 @@ export function MenuPad({ checkId, menu }: { checkId: string; menu: FnbMenuItem[
               </div>
             );
           })}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <select aria-label="Lượt phục vụ" className={cn(input, 'w-auto flex-1 sm:flex-none')} value={course} onChange={(e) => { const v = Number(e.target.value); setCourse(v); if (v === 0) setHold(false); }}>
+              {COURSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+            {course > 0 && <label className="flex items-center gap-2"><input type="checkbox" className="size-4" checked={hold} onChange={(e) => setHold(e.target.checked)} />Giữ, chờ gọi lượt</label>}
+          </div>
           <div className="flex items-center gap-2">
             <button disabled={pending} className={cn(primary, 'flex-1')} onClick={() => start(async () => {
               setErr('');
-              const r = await addItems(checkId, lines.map(([menuItemId, v]) => ({ menuItemId, quantity: v.qty, note: v.note || undefined })));
+              const r = await addItems(checkId, lines.map(([menuItemId, v]) => ({ menuItemId, quantity: v.qty, note: v.note || undefined, ...(course ? { course, hold } : {}) })));
               if (r.error) return setErr(r.error);
               setCart({});
             })}>Thêm {lines.reduce((a, [, v]) => a + v.qty, 0)} món · {vnd(total)} ₫</button>
@@ -128,7 +137,8 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [], c
     else after?.();
   });
   const isOpen = check.status === 'OPEN';
-  const pendingCount = check.items.filter((i) => !i.sentAt && !i.voidedAt).length;
+  const pendingCount = check.items.filter((i) => !i.sentAt && !i.voidedAt && !i.held).length;
+  const heldCourses = [...new Set(check.items.filter((i) => i.held && !i.voidedAt && !i.sentAt).map((i) => i.course))].sort();
 
   return (
     <div className="space-y-3 rounded-lg border border-border p-4">
@@ -146,8 +156,15 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [], c
           <li key={i.id} className={cn('py-1.5', i.voidedAt && 'text-muted-foreground line-through')}>
             <div className="flex items-center gap-2">
               <span className="w-6 tabular-nums">{i.quantity}×</span>
-              <span className="flex-1">{i.name}{i.note && <span className="ml-1 text-xs text-muted-foreground">({i.note})</span>}</span>
-              {!i.voidedAt && !i.sentAt && <span className="rounded bg-destructive/10 px-1 text-2xs text-destructive">chưa báo bếp</span>}
+              <span className="min-w-0 flex-1">
+                {i.name}{i.note && <span className="ml-1 text-xs text-muted-foreground">({i.note})</span>}
+                {(i.course > 0 || (!i.voidedAt && !i.sentAt)) && (
+                  <span className="mt-0.5 flex flex-wrap gap-1">
+                    {i.course > 0 && <span className="rounded bg-muted px-1 text-2xs text-muted-foreground">{COURSE_SHORT[i.course]}</span>}
+                    {!i.voidedAt && !i.sentAt && (i.held ? <span className="rounded bg-warning/10 px-1 text-2xs text-warning">đang giữ</span> : <span className="rounded bg-destructive/10 px-1 text-2xs text-destructive">chưa báo bếp</span>)}
+                  </span>
+                )}
+              </span>
               <span className="tabular-nums">{vnd(String(BigInt(i.unitPrice) * BigInt(i.quantity)))}</span>
               {isOpen && !i.voidedAt && <button className="text-xs text-destructive" onClick={() => { setVoiding(i.id); setReason(''); }}>Huỷ</button>}
             </div>
@@ -172,6 +189,11 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [], c
       {isOpen && (
         <div className="space-y-2">
           <button disabled={pending || pendingCount === 0} className={cn(primary, 'w-full')} onClick={() => act(() => sendKitchen(check.id))}>Báo bếp{pendingCount ? ` (${pendingCount} món)` : ''}</button>
+          {heldCourses.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {heldCourses.map((c) => <button key={c} disabled={pending} className={cn(ghost, 'flex-1 border-warning/50')} onClick={() => act(() => fireCourse(check.id, c))}>Gọi {COURSE_SHORT[c].toLowerCase()} ({check.items.filter((i) => i.held && !i.voidedAt && !i.sentAt && i.course === c).reduce((a, i) => a + i.quantity, 0)})</button>)}
+            </div>
+          )}
           {disc.open ? (
             <div className="grid grid-cols-[70px_1fr_auto] gap-2">
               <input type="number" min={0} max={50} value={disc.pct} onChange={(e) => setDisc({ ...disc, pct: Math.max(0, Math.min(50, +e.target.value || 0)) })} className={input} aria-label="Phần trăm giảm" />

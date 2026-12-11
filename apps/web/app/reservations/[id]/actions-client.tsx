@@ -5,7 +5,7 @@ import type { Availability, ReservationOverview } from '@/lib/api';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { addFolio, addSharer, availability, cancelReservation, changeDates, checkIn, checkOut, confirmWaitlist, copyReservation, moveRoom, noShow, reinstate, setExtraBed, setRate, undoCheckOut, updateReservation } from '../actions';
+import { addFolio, addSharer, availability, cancelFee, cancelReservation, changeDates, checkIn, checkOut, confirmWaitlist, copyReservation, moveRoom, noShow, reinstate, setExtraBed, setRate, undoCheckOut, updateReservation, type FeeQuote } from '../actions';
 
 type Kind = 'edit' | 'move' | 'dates' | 'rate' | 'cancel' | 'noShow' | 'reinstate' | 'copy' | 'extraBed' | 'share' | 'checkOut' | 'undoCheckOut' | 'folio' | null;
 const METHODS = [['CASH', 'Tiền mặt'], ['BANK_TRANSFER', 'Chuyển khoản'], ['CARD', 'Thẻ'], ['VIETQR', 'VietQR'], ['EWALLET', 'Ví điện tử'], ['CITY_LEDGER', 'Công nợ đối tác']] as const;
@@ -62,12 +62,12 @@ export function ReservationActions({ r, sources, segments }: { r: ReservationOve
           {open === 'move' && <MoveForm r={r} pending={pending} onSave={(body) => run(() => moveRoom(r.id, body), 'Đã đổi phòng')} />}
           {open === 'dates' && <DatesForm r={r} pending={pending} onSave={(ci, co) => run(() => changeDates(r.id, ci, co), 'Đã đổi ngày')} />}
           {open === 'rate' && <RateForm r={r} pending={pending} onSave={(rr, rate) => run(() => setRate(r.id, rr, rate), 'Đã đổi giá')} />}
-          {open === 'cancel' && <ReasonForm title="Huỷ đặt phòng" description="Phòng được nhả ngay. Thao tác không hoàn tác được." label="Lý do huỷ" min={3} cta="Huỷ đặt phòng" pending={pending} onSave={(reason) => run(() => cancelReservation(r.id, reason), 'Đã huỷ đặt phòng')} />}
+          {open === 'cancel' && <FeeForm id={r.id} kind="CANCEL" title="Huỷ đặt phòng" description="Phòng được nhả ngay. Phí huỷ (nếu có) ghi vào folio của đặt phòng." label="Lý do huỷ" min={3} cta="Huỷ đặt phòng" pending={pending} onSave={(reason, fee) => run(() => cancelReservation(r.id, reason, fee), 'Đã huỷ đặt phòng')} />}
           {open === 'reinstate' && <ConfirmForm title="Khôi phục đặt phòng" description={`Giữ lại phòng ${r.rooms.map((x) => x.number).join(', ') || '(danh sách chờ)'} cho ${r.nights} đêm như cũ. Phòng nào đã có khách khác đặt thì không khôi phục được; khi đó dùng Nhân bản.`} cta="Khôi phục" pending={pending} onSave={() => run(() => reinstate(r.id), 'Đã khôi phục đặt phòng')} />}
           {open === 'copy' && <CopyForm r={r} pending={pending} onSave={(ci, co) => start(async () => { setErr(''); const x = await copyReservation(r.id, ci, co); if (x.error) return setErr(x.error); setOpen(null); if (x.data) router.push(`/reservations/${x.data.id}?created=1`); })} />}
           {open === 'extraBed' && <ExtraBedForm r={r} pending={pending} onSave={(body) => run(() => setExtraBed(r.id, body), 'Đã lưu giường phụ')} />}
           {open === 'share' && <ShareForm r={r} pending={pending} onSave={(body) => run(() => addSharer(r.id, body), 'Đã thêm khách ở chung')} />}
-          {open === 'noShow' && <ReasonForm title="Khách không đến" description="Đánh dấu không đến và nhả toàn bộ đêm phòng. Phí phạt (nếu có) ghi vào folio riêng." label="Ghi chú" min={0} cta="Xác nhận không đến" pending={pending} onSave={(reason) => run(() => noShow(r.id, reason || undefined), 'Đã đánh dấu không đến')} />}
+          {open === 'noShow' && <FeeForm id={r.id} kind="NO_SHOW" title="Khách không đến" description="Đánh dấu không đến và nhả toàn bộ đêm phòng. Phí không đến ghi vào folio của đặt phòng." label="Ghi chú" min={0} cta="Xác nhận không đến" pending={pending} onSave={(reason, fee) => run(() => noShow(r.id, reason || undefined, fee), 'Đã đánh dấu không đến')} />}
           {open === 'checkOut' && <CheckOutForm r={r} pending={pending} onSave={(payments) => run(() => checkOut(r.id, payments), 'Đã trả phòng')} />}
           {open === 'undoCheckOut' && <ReasonForm title="Huỷ trả phòng" description="Chỉ làm được trong cùng ngày kinh doanh và khi chưa xuất hoá đơn điện tử. Khách trở lại trạng thái đang ở, folio mở lại." label="Ghi chú" min={0} cta="Huỷ trả phòng" pending={pending} onSave={() => run(() => undoCheckOut(r.id), 'Đã huỷ trả phòng')} />}
           {open === 'folio' && <ReasonForm title="Mở thêm folio" description="Dùng để tách chi phí, ví dụ folio công ty và folio cá nhân." label="Tên folio" min={2} cta="Mở folio" safe pending={pending} onSave={(label) => run(() => addFolio(r.id, label), 'Đã mở folio mới')} />}
@@ -207,6 +207,41 @@ function RateForm({ r, pending, onSave }: { r: ReservationOverview; pending: boo
         <label>Giá mỗi đêm (VND, đã gồm phí và VAT)<input inputMode="numeric" className={ui.input} value={rate} onChange={(e) => setRate(e.target.value.replace(/\D/g, ''))} /></label>
       </div>
       <DialogFooter><button className={ui.primary} disabled={pending || !rate || rate === cur?.ratePerNight} onClick={() => onSave(rr, rate)}>Lưu giá</button></DialogFooter>
+    </>
+  );
+}
+
+/** Huỷ / không đến kèm phí theo chính sách mã giá; sửa số tiền thấp hơn chính sách cần quyền quản lý */
+function FeeForm({ id, kind, title, description, label, min, cta, pending, onSave }: { id: string; kind: 'CANCEL' | 'NO_SHOW'; title: string; description: string; label: string; min: number; cta: string; pending: boolean; onSave: (reason: string, fee: string) => void }) {
+  const [v, setV] = useState('');
+  const [q, setQ] = useState<FeeQuote | null>(null);
+  const [fee, setFee] = useState('');
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    cancelFee(id, kind).then((r) => {
+      if (r.error || !r.data) return setErr(r.error ?? 'Không tính được phí');
+      setQ(r.data);
+      setFee(r.data.amount);
+    });
+  }, [id, kind]);
+  const lower = q && fee !== '' && BigInt(fee) < BigInt(q.amount);
+  return (
+    <>
+      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{description}</DialogDescription></DialogHeader>
+      <div className="space-y-3 text-sm">
+        <div className="rounded-md border bg-muted/40 p-3">
+          {q ? (
+            <>
+              <p>{q.policy}</p>
+              <p className="mt-1 font-medium tabular-nums">Phí theo chính sách: {vnd(q.amount)}</p>
+            </>
+          ) : <p className="text-muted-foreground">{err || 'Đang tính phí…'}</p>}
+        </div>
+        <label className="block text-xs text-muted-foreground">Phí thu (VND, không chịu VAT)<input inputMode="numeric" className={ui.input} value={fee} onChange={(e) => setFee(e.target.value.replace(/\D/g, ''))} /></label>
+        {lower && <p className="text-xs text-amber-700 dark:text-amber-300">Thu thấp hơn chính sách cần quyền quản lý (miễn hoặc giảm phí).</p>}
+        <label className="block text-xs text-muted-foreground">{label}<input className={ui.input} value={v} onChange={(e) => setV(e.target.value)} /></label>
+      </div>
+      <DialogFooter><button className={ui.danger} disabled={pending || v.trim().length < min || fee === ''} onClick={() => onSave(v.trim(), fee)}>{cta}</button></DialogFooter>
     </>
   );
 }
