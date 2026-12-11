@@ -32,7 +32,7 @@ export function useToast(): Api {
   return v;
 }
 
-/** Mọi thông báo tự ẩn sau 3 giây (yêu cầu của anh Hưng); di chuột hoặc chạm vào thông báo thì dừng đếm để đọc, bấm Hoàn tác. */
+/** Thông báo tự ẩn sau 3 giây; riêng lỗi giữ đến khi bấm × để không bỏ sót (anh Hưng chọn 12/12/2026). Di chuột hoặc chạm vào thì dừng đếm. */
 const LIFE_MS = 3000;
 const MAX = 4;
 /** Đường dẫn không hiện thông báo tự động (đăng nhập tự chuyển trang) */
@@ -337,7 +337,7 @@ function Toast({ item, onClose }: { item: Item; onClose: () => void }) {
   const I = ICON[item.kind];
   const [hold, setHold] = React.useState(false);
   React.useEffect(() => {
-    if (hold) return;
+    if (hold || item.kind === 'error') return;
     const t = window.setTimeout(onClose, LIFE_MS);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
