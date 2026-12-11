@@ -245,6 +245,7 @@ model Reservation {
   waitlistRooms      Int?                 @map("waitlist_rooms") // danh sách chờ: số phòng
   copiedFromId       String?              @map("copied_from_id") @db.Uuid // nhân bản từ đặt phòng này
   ratePlanId         String?              @map("rate_plan_id") @db.Uuid // mã giá (BAR, BB, NRF…)
+  mealPlan           MealPlan             @default(RO) @map("meal_plan") // ăn sáng / bữa ăn kèm theo của đặt phòng; mặc định theo mã giá, lễ tân sửa được
   noPost             Boolean              @default(false) @map("no_post") // không cho ghi nợ vào phòng (F&B, spa phải thu ngay)
   checkedOutAt       DateTime?            @map("checked_out_at")
   checkedOutOn       DateTime?            @map("checked_out_on") @db.Date // ngày kinh doanh lúc trả phòng (huỷ trả phòng chỉ trong ngày này)
@@ -433,13 +434,13 @@ model Payment {
 
 /// Thông tin người bán (một pháp nhân cho cả chuỗi). Một dòng duy nhất id = "company".
 model CompanyProfile {
-  id        String   @id @default("company")
-  name      String
-  taxCode   String   @map("tax_code")
-  address   String
-  phone     String?
-  email     String?
-  bankInfo  String?  @map("bank_info")
+  id             String    @id @default("company")
+  name           String
+  taxCode        String    @map("tax_code")
+  address        String
+  phone          String?
+  email          String?
+  bankInfo       String?   @map("bank_info")
   // Theo Giấy chứng nhận đăng ký doanh nghiệp (mã số doanh nghiệp = MST). Không lưu danh sách thành viên góp vốn (dữ liệu cá nhân).
   nameEn         String?   @map("name_en")
   shortName      String?   @map("short_name")
@@ -451,8 +452,8 @@ model CompanyProfile {
   regFirstDate   DateTime? @map("reg_first_date") @db.Date
   regChangeNo    Int?      @map("reg_change_no") // đăng ký thay đổi lần thứ
   regChangeDate  DateTime? @map("reg_change_date") @db.Date
-  updatedAt DateTime @updatedAt @map("updated_at")
-  updatedBy String?  @map("updated_by")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  updatedBy      String?   @map("updated_by")
 
   @@map("company_profile")
 }

@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import { ArrayMinSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { MealPlan } from '@lc/db';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const VND = /^-?\d{1,15}$/;
@@ -45,6 +46,8 @@ export class CreateReservationDto {
   @IsOptional() @IsBoolean() dropoff?: boolean;
   /** Mã giá: phòng không nhập giá tay sẽ lấy giá từng đêm theo mùa của mã giá */
   @IsOptional() @IsUUID() ratePlanId?: string;
+  /** Ăn sáng / bữa ăn kèm: bỏ trống thì theo mã giá (không có mã giá = chỉ phòng) */
+  @IsOptional() @IsIn(Object.values(MealPlan)) mealPlan?: MealPlan;
   /** Không cho ghi nợ vào phòng */
   @IsOptional() @IsBoolean() noPost?: boolean;
 }
@@ -64,6 +67,7 @@ export class GuestPatch {
 
 /** Sửa thông tin đặt phòng (không đổi ngày, không đổi phòng: dùng move-room, change-dates) */
 export class UpdateReservationDto {
+  @IsOptional() @IsIn(Object.values(MealPlan)) mealPlan?: MealPlan;
   @IsOptional() @ValidateNested() @Type(() => GuestPatch) guest?: GuestPatch;
   @IsOptional() @IsInt() @Min(1) @Max(20) adults?: number;
   @IsOptional() @IsInt() @Min(0) @Max(20) children?: number;
@@ -165,4 +169,9 @@ export class AddSharerDto {
   @IsOptional() @IsString() @MaxLength(2) nationality?: string;
   @IsOptional() @IsUUID() roomId?: string;
   @IsOptional() @IsBoolean() ownFolio?: boolean;
+}
+
+export class CheckInDto {
+  /** Phòng chưa sạch mà vẫn cho khách vào (khách VIP đến sớm…): bắt buộc lý do, quyền FO.CHECKIN.DIRTY */
+  @IsOptional() @IsString() @MaxLength(300) dirtyReason?: string;
 }
