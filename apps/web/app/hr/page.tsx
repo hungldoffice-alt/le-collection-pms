@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { DailyAttendance, Employee, LeaveRequestRow, LeaveType, Me, Property, RosterView, ScGrade, TimesheetView, WorkShift } from '@/lib/api';
+import type { DailyAttendance, Employee, LeaveRequestRow, LeaveType, Me, Property, RosterView, ScGrade, TimesheetView, TrainingView, WorkShift } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader, Stat } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
@@ -9,14 +9,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { dmy } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { EmployeeForm, EmployeeStatus } from '../sc/sc-client';
-import { addDaysIso, ATT_VI, LEAVE_STATUS_VI, mondayOf, vnToday, WEEKDAY } from './labels';
-import { AttendanceDialog, LeaveActions, LeaveDialog, LockButton, RosterGrid, ShiftDialog } from './hr-client';
+import { addDaysIso, ATT_VI, LEAVE_STATUS_VI, mondayOf, TRAINING_KIND_VI, TRAINING_RESULT_VI, vnToday, WEEKDAY } from './labels';
+import { AttendanceDialog, CompDialog, LeaveActions, LeaveDialog, LockButton, RosterGrid, ShiftDialog, TrainingDialog } from './hr-client';
+import { money } from '@/lib/format';
 
 const TABS = [
   ['roster', 'Lịch ca'],
   ['attendance', 'Chấm công'],
   ['leave', 'Nghỉ phép'],
   ['timesheet', 'Bảng công'],
+  ['training', 'Đào tạo'],
   ['staff', 'Nhân viên'],
   ['shifts', 'Ca làm việc'],
 ] as const;
@@ -51,6 +53,7 @@ export default async function HrPage({ searchParams: sp }: { searchParams: SP })
       {tab === 'attendance' && <AttendanceTab pid={pid} date={sp.date && DATE.test(sp.date) ? sp.date : today} href={href} canEdit={canEdit} />}
       {tab === 'leave' && <LeaveTab pid={pid} status={sp.status} href={href} canEdit={canEdit} me={me} />}
       {tab === 'timesheet' && <TimesheetTab pid={pid} month={sp.month && MONTH.test(sp.month) ? sp.month : today.slice(0, 7)} href={href} canEdit={canEdit} isManager={isManager} />}
+      {tab === 'training' && <TrainingTab pid={pid} year={sp.month && /^\d{4}$/.test(sp.month) ? Number(sp.month) : Number(today.slice(0, 4))} href={href} canEdit={canEdit} />}
       {tab === 'staff' && <StaffTab pid={pid} canEdit={canEdit} />}
       {tab === 'shifts' && <ShiftsTab pid={pid} canEdit={canEdit} />}
     </div>
@@ -130,7 +133,12 @@ async function LeaveTab({ pid, status, href, canEdit, me }: { pid: string; statu
         <div className="flex flex-wrap gap-2 text-sm">
           {[['SUBMITTED', 'Chờ duyệt'], ['APPROVED', 'Đã duyệt'], ['ALL', 'Tất cả']].map(([k, l]) => <Link key={k} href={href({ status: k })} className={cn('rounded-full border px-3 py-1', st === k && 'border-primary bg-primary text-primary-foreground')}>{l}</Link>)}
         </div>
-        {canEdit && <LeaveDialog employees={emps.filter((e) => e.status !== 'TERMINATED')} types={types} />}
+        {canEdit && (
+          <div className="flex flex-wrap gap-2">
+            <CompDialog employees={emps.filter((e) => e.status !== 'TERMINATED')} />
+            <LeaveDialog employees={emps.filter((e) => e.status !== 'TERMINATED')} types={types} />
+          </div>
+        )}
       </div>
       {rows.length === 0 ? <EmptyState title={st === 'SUBMITTED' ? 'Không có đơn chờ duyệt' : 'Chưa có đơn nghỉ'} /> : (
         <Table>
@@ -237,6 +245,52 @@ async function ShiftsTab({ pid, canEdit }: { pid: string; canEdit: boolean }) {
           ))}
         </TableBody>
       </Table>
+    </div>
+  );
+}
+
+async function TrainingTab({ pid, year, href, canEdit }: { pid: string; year: number; href: (p: Partial<SP>) => string; canEdit: boolean }) {
+  const [v, emps] = await Promise.all([api<TrainingView>(`/properties/${pid}/training?year=${year}`), api<Employee[]>(`/properties/${pid}/employees`).catch(() => [] as Employee[])]);
+  const active = emps.filter((e) => e.status !== 'TERMINATED');
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Nav prev={href({ month: String(year - 1) })} next={href({ month: String(year + 1) })} label={`Năm ${year}`} />
+        {canEdit && active.length > 0 && <TrainingDialog employees={active} />}
+      </div>
+      {v.expiring.length > 0 && (
+        <div className="rounded-lg border border-warning/50 bg-warning/5 p-3 text-sm">
+          <div className="mb-1 font-medium">Chứng chỉ cần học lại</div>
+          <ul className="space-y-0.5">
+            {v.expiring.map((r) => <li key={r.id}>{r.employee?.fullName} ({r.employee?.code}): {r.title} {r.expired ? 'đã hết hạn' : 'hết hạn'} ngày {dmy(r.expiresOn!)}</li>)}
+          </ul>
+        </div>
+      )}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Lượt đào tạo" value={v.summary.courses} />
+        <Stat label="Người được đào tạo" value={v.summary.people} />
+        <Stat label="Tổng giờ" value={v.summary.hours.toLocaleString('vi-VN')} />
+        <Stat label="Chi phí" value={`${money(v.summary.cost)} ₫`} />
+      </div>
+      {v.records.length === 0 ? <EmptyState title={`Chưa có hồ sơ đào tạo năm ${year}`} description="Thêm khoá đào tạo nội bộ, khoá bên ngoài hoặc chứng chỉ bắt buộc của nhân viên." /> : (
+        <Table>
+          <TableHeader><TableRow><TableHead>Nhân viên</TableHead><TableHead>Khoá / chứng chỉ</TableHead><TableHead>Thời gian</TableHead><TableHead className="text-right">Giờ</TableHead><TableHead className="text-right">Chi phí</TableHead><TableHead>Kết quả</TableHead><TableHead>Hạn</TableHead><TableHead /></TableRow></TableHeader>
+          <TableBody>
+            {v.records.map((r) => (
+              <TableRow key={r.id}>
+                <TableCell><div className="font-medium">{r.employee?.fullName}</div><div className="text-xs text-muted-foreground">{r.employee?.code} · {r.employee?.department}</div></TableCell>
+                <TableCell><div>{r.title}</div><div className="text-xs text-muted-foreground">{TRAINING_KIND_VI[r.kind]}{r.provider ? ` · ${r.provider}` : ''}{r.certificateNo ? ` · số ${r.certificateNo}` : ''}</div></TableCell>
+                <TableCell className="whitespace-nowrap">{dmy(r.startDate)}{r.endDate && r.endDate !== r.startDate ? ` – ${dmy(r.endDate)}` : ''}</TableCell>
+                <TableCell className="text-right tabular-nums">{Number(r.hours) || ''}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.cost !== '0' ? money(r.cost) : ''}</TableCell>
+                <TableCell>{r.result ? TRAINING_RESULT_VI[r.result] : ''}</TableCell>
+                <TableCell className="whitespace-nowrap">{r.expiresOn ? dmy(r.expiresOn) : ''}</TableCell>
+                <TableCell>{canEdit && <TrainingDialog employees={active} record={r} />}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
     </div>
   );
 }
