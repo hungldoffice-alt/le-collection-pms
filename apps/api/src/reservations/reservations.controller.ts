@@ -3,6 +3,7 @@ import { Allow, CurrentUser, R, Sensitive } from '../auth/decorators';
 import { Role } from '@lc/db';
 import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { CancelReservationDto, ChangeDatesDto, CreateReservationDto, ListReservationsQuery, MoveRoomDto, NoShowDto, SetRateDto, UpdateReservationDto } from './dto';
+import { AddFolioDto, CheckOutDto } from '../folio/dto';
 import { FrontDeskService } from './front-desk.service';
 import { DashboardService } from './dashboard.service';
 import { InventoryService } from './inventory.service';
@@ -98,8 +99,29 @@ export class ReservationsController {
 
   @Allow(R.FRONT, 'reservation')
   @Post('reservations/:id/check-out')
-  checkOut(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u?: AuthUser) {
-    return this.reservations.checkOut(id, u?.username);
+  checkOut(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CheckOutDto, @CurrentUser() u?: AuthUser) {
+    return this.reservations.checkOut(id, u?.username, dto?.payments ?? []);
+  }
+
+  /** Tiền cọc đang giữ của các đặt phòng chưa đến, đã huỷ hoặc không đến (nhắc hoàn cọc). */
+  @Allow([Role.FRONT_OFFICE, Role.ACCOUNTANT, Role.MANAGER], 'param:propertyId')
+  @Get('properties/:propertyId/deposits')
+  deposits(@Param('propertyId') propertyId: string) {
+    return this.desk.deposits(propertyId);
+  }
+
+  /** Mở thêm folio cho đặt phòng */
+  @Allow(R.FRONT, 'reservation')
+  @Post('reservations/:id/folios')
+  addFolio(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AddFolioDto, @CurrentUser() u?: AuthUser) {
+    return this.desk.addFolio(id, dto.label, u?.username);
+  }
+
+  /** Huỷ trả phòng trong ngày: chỉ quản lý */
+  @Allow([Role.MANAGER], 'reservation')
+  @Post('reservations/:id/undo-check-out')
+  undoCheckOut(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u?: AuthUser) {
+    return this.reservations.undoCheckOut(id, u?.username);
   }
 
   /** Tape Chart: GET /properties/LE_JARDIN/grid?from=2026-12-20&to=2026-12-27 */

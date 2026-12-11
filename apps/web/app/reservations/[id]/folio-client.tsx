@@ -7,19 +7,23 @@ import { Money } from '@/components/pms/layout';
 import { dm } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { addCharge, addPayment, folioDetail } from '../actions';
+import { addCharge, addPayment, folioDetail, transferItems, voidLine, voidPayment } from '../actions';
 
 const METHODS = [['CASH', 'Tiền mặt'], ['BANK_TRANSFER', 'Chuyển khoản'], ['CARD', 'Thẻ'], ['VIETQR', 'VietQR'], ['EWALLET', 'Ví điện tử'], ['CITY_LEDGER', 'Công nợ đối tác']] as const;
 const DEPTS = [['MINIBAR', 'Minibar'], ['LAUNDRY', 'Giặt là'], ['TRANSFER', 'Đưa đón'], ['TOUR', 'Tour'], ['EXTRA_BED', 'Giường phụ'], ['EARLY_CHECKIN', 'Nhận phòng sớm'], ['LATE_CHECKOUT', 'Trả phòng muộn'], ['DAMAGE', 'Bồi thường hư hỏng'], ['MISC', 'Thu khác']] as const;
 const METHOD_LABEL = Object.fromEntries(METHODS) as Record<string, string>;
 
 /** Folio của đặt phòng: xem phát sinh, thanh toán; ghi thêm dịch vụ và thu tiền. */
-export function FolioPanel({ folioId, resId, label, open: isOpen }: { folioId: string; resId: string; label: string; open: boolean }) {
+export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], depositAllowed = false }: { folioId: string; resId: string; label: string; open: boolean; others?: { id: string; label: string }[]; depositAllowed?: boolean }) {
   const router = useRouter();
   const [show, setShow] = useState(false);
   const [f, setF] = useState<FolioDetail | null>(null);
   const [err, setErr] = useState('');
-  const [pay, setPay] = useState({ method: 'CASH', amount: '', reference: '' });
+  const [pay, setPay] = useState({ method: 'CASH', amount: '', reference: '', isDeposit: false });
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [to, setTo] = useState(others[0]?.id ?? '');
+  const [reason, setReason] = useState('');
+  const pick = (id: string) => setSel((x) => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [chg, setChg] = useState({ department: 'MINIBAR', gross: '', description: '' });
   const [pending, start] = useTransition();
   const load = () =>
@@ -38,6 +42,7 @@ export function FolioPanel({ folioId, resId, label, open: isOpen }: { folioId: s
       const x = await fn();
       if (x.error) return setErr(x.error);
       reset?.();
+      setSel(new Set());
       const d = await folioDetail(folioId);
       if (d.data) setF(d.data);
       router.refresh();
@@ -57,23 +62,57 @@ export function FolioPanel({ folioId, resId, label, open: isOpen }: { folioId: s
             <>
               <table className="w-full text-sm">
                 <tbody>
-                  {f.lines.map((l) => (
-                    <tr key={l.id} className="border-b last:border-0">
-                      <td className="w-14 py-1.5 text-xs tabular-nums text-muted-foreground">{dm(l.businessDate)}</td>
-                      <td className="py-1.5">{l.description}</td>
-                      <td className="py-1.5 text-right"><Money value={l.gross} /></td>
-                    </tr>
-                  ))}
-                  {f.payments.map((p) => (
-                    <tr key={p.id} className="border-b text-success last:border-0">
-                      <td className="w-14 py-1.5 text-xs tabular-nums">{dm(p.businessDate)}</td>
-                      <td className="py-1.5">Thanh toán {METHOD_LABEL[p.method] ?? p.method}{p.reference && ` · ${p.reference}`}</td>
-                      <td className="py-1.5 text-right"><Money value={'-' + p.amount} /></td>
-                    </tr>
-                  ))}
-                  {f.lines.length + f.payments.length === 0 && <tr><td className="py-2 text-sm text-muted-foreground">Chưa có phát sinh. Tiền phòng ghi mỗi đêm khi chạy Night Audit.</td></tr>}
+                  {f.lines.map((l) => {
+                    const can = isOpen && l.type === 'CHARGE' && !l.cancelled;
+                    return (
+                      <tr key={l.id} className={cn('border-b last:border-0', l.cancelled && 'text-muted-foreground line-through')}>
+                        <td className="w-8 py-1.5">{can && <input type="checkbox" className="size-4" aria-label={`Chọn ${l.description}`} checked={sel.has('L' + l.id)} onChange={() => pick('L' + l.id)} />}</td>
+                        <td className="w-14 py-1.5 text-xs tabular-nums text-muted-foreground">{dm(l.businessDate)}</td>
+                        <td className="py-1.5">{l.description}{l.nightAuditId && <span className="ml-1 text-2xs text-muted-foreground no-underline">đã chốt</span>}</td>
+                        <td className="py-1.5 text-right"><Money value={l.gross} /></td>
+                      </tr>
+                    );
+                  })}
+                  {f.payments.map((p) => {
+                    const can = isOpen && !p.reversalOfId && !p.cancelled;
+                    return (
+                      <tr key={p.id} className={cn('border-b text-success last:border-0', p.cancelled && 'text-muted-foreground line-through')}>
+                        <td className="w-8 py-1.5">{can && <input type="checkbox" className="size-4" aria-label="Chọn khoản thu" checked={sel.has('P' + p.id)} onChange={() => pick('P' + p.id)} />}</td>
+                        <td className="w-14 py-1.5 text-xs tabular-nums">{dm(p.businessDate)}</td>
+                        <td className="py-1.5">{p.isDeposit ? 'Đặt cọc' : Number(p.amount) < 0 ? 'Hoàn / huỷ thu' : 'Thanh toán'} {METHOD_LABEL[p.method] ?? p.method}{p.reference && ` · ${p.reference}`}</td>
+                        <td className="py-1.5 text-right"><Money value={String(-BigInt(p.amount))} /></td>
+                      </tr>
+                    );
+                  })}
+                  {f.lines.length + f.payments.length === 0 && <tr><td colSpan={4} className="py-2 text-sm text-muted-foreground">Chưa có phát sinh. Tiền phòng ghi mỗi đêm khi chạy Night Audit.</td></tr>}
                 </tbody>
               </table>
+              {sel.size > 0 && (
+                <div className="flex flex-wrap items-end gap-2 rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
+                  <span className="w-full text-sm text-foreground">Đã chọn {sel.size} dòng</span>
+                  <label className="min-w-40 flex-1">Lý do<input className={ui.input} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Bấm nhầm, công ty trả…" /></label>
+                  {others.length > 0 && (
+                    <>
+                      <label className="min-w-36">Chuyển sang<select className={ui.input} value={to} onChange={(e) => setTo(e.target.value)}>{others.map((o) => <option key={o.id} value={o.id}>Folio {o.label}</option>)}</select></label>
+                      <button className={ui.small} disabled={pending || !to} onClick={() => act(() => transferItems(folioId, resId, { toFolioId: to, lineIds: [...sel].filter((x) => x[0] === 'L').map((x) => x.slice(1)), paymentIds: [...sel].filter((x) => x[0] === 'P').map((x) => x.slice(1)), reason: reason.trim() || undefined }), () => setReason(''))}>Chuyển</button>
+                    </>
+                  )}
+                  <button
+                    className={cn(ui.small, 'text-destructive')}
+                    disabled={pending || reason.trim().length < 3}
+                    onClick={() =>
+                      act(async () => {
+                        for (const x of sel) {
+                          const r = x[0] === 'L' ? await voidLine(x.slice(1), resId, reason.trim()) : await voidPayment(folioId, x.slice(1), resId, reason.trim());
+                          if (r.error) return r;
+                        }
+                        return {};
+                      }, () => setReason(''))
+                    }
+                  >Huỷ trong ngày</button>
+                  <p className="w-full">Huỷ chỉ áp dụng cho dòng chưa chốt Night Audit; dòng đã chốt nhờ kế toán giảm trừ. Dòng đã chốt khi chuyển sẽ ghi một dòng âm và một dòng dương ở ngày hôm nay.</p>
+                </div>
+              )}
               <div className="flex justify-between border-t pt-2 text-sm font-medium"><span>Số dư</span><Money value={String(f.totals.balance)} /></div>
               {isOpen && (
                 <div className="grid gap-4 md:grid-cols-2">
@@ -82,9 +121,10 @@ export function FolioPanel({ folioId, resId, label, open: isOpen }: { folioId: s
                     <select className={ui.input} value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })} aria-label="Hình thức">{METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
                     <input className={ui.input} inputMode="numeric" placeholder="Số tiền (VND)" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value.replace(/[^\d-]/g, '') })} aria-label="Số tiền" />
                     <input className={ui.input} placeholder="Tham chiếu (số giao dịch, số biên lai)" value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} aria-label="Tham chiếu" />
+                    {depositAllowed && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={pay.isDeposit} onChange={(e) => setPay({ ...pay, isDeposit: e.target.checked })} />Tiền đặt cọc</label>}
                     <div className="flex gap-2">
                       {String(f.totals.balance) !== '0' && !String(f.totals.balance).startsWith('-') && <button type="button" className={ui.ghost} onClick={() => setPay({ ...pay, amount: String(f.totals.balance) })}>Thu đủ</button>}
-                      <button className={cn(ui.primary, 'flex-1')} disabled={pending || !/^-?\d+$/.test(pay.amount) || pay.amount === '0'} onClick={() => act(() => addPayment(folioId, resId, { method: pay.method, amount: pay.amount, reference: pay.reference || undefined }), () => setPay({ ...pay, amount: '', reference: '' }))}>Ghi thanh toán</button>
+                      <button className={cn(ui.primary, 'flex-1')} disabled={pending || !/^-?\d+$/.test(pay.amount) || pay.amount === '0'} onClick={() => act(() => addPayment(folioId, resId, { method: pay.method, amount: pay.amount, reference: pay.reference || undefined, isDeposit: pay.isDeposit || undefined }), () => setPay({ ...pay, amount: '', reference: '', isDeposit: false }))}>Ghi thanh toán</button>
                     </div>
                   </div>
                   <div className="space-y-2 rounded-lg border p-3">

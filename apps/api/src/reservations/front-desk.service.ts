@@ -148,6 +148,7 @@ export class FrontDeskService {
     });
     if (!r) throw new NotFoundException('Không có đặt phòng');
     const bal = await this.balances(r.folios.map((f) => f.id));
+    const dep = await this.prisma.payment.aggregate({ where: { folioId: { in: r.folios.map((f) => f.id) }, isDeposit: true }, _sum: { amount: true } });
     const bd = fromDbDate(r.property.businessDate);
     const checkIn = fromDbDate(r.checkIn);
     const checkOut = fromDbDate(r.checkOut);
@@ -174,9 +175,12 @@ export class FrontDeskService {
       roomTotal: r.rooms.reduce((a, x) => a + x.ratePerNight * BigInt(nights), 0n).toString(),
       folios: r.folios.map((f) => ({ id: f.id, label: f.label, status: f.status, balance: (bal.get(f.id) ?? 0n).toString() })),
       balance: folioTotal.toString(),
+      deposit: (dep._sum.amount ?? 0n).toString(),
+      checkedOutAt: r.checkedOutAt?.toISOString() ?? null,
       actions: {
         checkIn: s === ReservationStatus.CONFIRMED && checkIn === bd,
         checkOut: s === ReservationStatus.CHECKED_IN,
+        undoCheckOut: s === ReservationStatus.CHECKED_OUT && !!r.checkedOutOn && fromDbDate(r.checkedOutOn) === bd,
         edit: EDITABLE.includes(s),
         moveRoom: EDITABLE.includes(s),
         changeDates: EDITABLE.includes(s),
@@ -342,5 +346,33 @@ export class FrontDeskService {
         .filter((t) => total.has(t.id))
         .map((t) => ({ id: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, baseRate: t.baseRate.toString(), totalRooms: total.get(t.id) ?? 0, available: free.get(t.id)?.length ?? 0, rooms: free.get(t.id) ?? [] })),
     };
+  }
+
+  /**
+   * Tiền cọc đang giữ: đặt phòng chưa nhận phòng (hoặc đã huỷ / không đến mà chưa hoàn) có số dư folio âm (khách trả trước).
+   * Dùng để đối chiếu cọc và nhắc hoàn cọc khi huỷ.
+   */
+  async deposits(propertyId: string) {
+    const rows = await this.prisma.reservation.findMany({
+      where: { propertyId, status: { in: [ReservationStatus.TENTATIVE, ReservationStatus.CONFIRMED, ReservationStatus.CANCELLED, ReservationStatus.NO_SHOW] }, folios: { some: { payments: { some: { isDeposit: true } } } } },
+      select: { id: true, code: true, status: true, checkIn: true, checkOut: true, guest: { select: { fullName: true } }, folios: { select: { id: true } } },
+      orderBy: { checkIn: 'asc' },
+    });
+    const bal = await this.balances(rows.flatMap((r) => r.folios.map((f) => f.id)));
+    return rows
+      .map((r) => ({ id: r.id, code: r.code, status: r.status, guest: r.guest.fullName, checkIn: fromDbDate(r.checkIn), checkOut: fromDbDate(r.checkOut), held: (-r.folios.reduce((a, f) => a + (bal.get(f.id) ?? 0n), 0n)) }))
+      .filter((r) => r.held > 0n)
+      .map((r) => ({ ...r, held: r.held.toString(), refundDue: r.status === ReservationStatus.CANCELLED || r.status === ReservationStatus.NO_SHOW }));
+  }
+
+  /** Mở thêm folio cho đặt phòng (tách hoá đơn: công ty trả tiền phòng, khách tự trả dịch vụ…). */
+  async addFolio(id: string, label: string, actor?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const res = await this.load(tx, id);
+      if (!([ReservationStatus.TENTATIVE, ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN] as ReservationStatus[]).includes(res.status)) throw new ConflictException('Đặt phòng không còn mở folio được');
+      const f = await tx.folio.create({ data: { propertyId: res.propertyId, reservationId: id, label } });
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'folio.open', entity: 'folio', entityId: f.id, after: { reservationId: id, label } });
+      return f;
+    });
   }
 }

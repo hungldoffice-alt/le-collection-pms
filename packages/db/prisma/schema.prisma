@@ -194,6 +194,8 @@ model Reservation {
   segment         String? // phân khúc thị trường (tên trong market_segments của cơ sở)
   specialRequest  String?           @map("special_request") // yêu cầu đặc biệt của khách (giường phụ, tầng cao…)
   cancelReason    String?           @map("cancel_reason")
+  checkedOutAt    DateTime?         @map("checked_out_at")
+  checkedOutOn    DateTime?         @map("checked_out_on") @db.Date // ngày kinh doanh lúc trả phòng (huỷ trả phòng chỉ trong ngày này)
   createdAt       DateTime          @default(now()) @map("created_at")
   createdBy       String?           @map("created_by")
   property        Property          @relation(fields: [propertyId], references: [id])
@@ -300,6 +302,7 @@ enum FolioLineType {
   CHARGE
   REBATE // giảm trừ sau Night Audit
   ADJUSTMENT // điều chỉnh sau Night Audit
+  TRANSFER // chuyển dòng đã chốt sang folio khác: dòng âm ở folio nguồn (reversalOfId = dòng gốc)
 }
 
 /// Một dòng phát sinh. Luôn tách net / service charge / VAT để hạch toán và chia quỹ SC.
@@ -353,6 +356,8 @@ model Payment {
   createdAt    DateTime      @default(now()) @map("created_at")
   createdBy    String?       @map("created_by")
   agentId      String?       @map("agent_id") @db.Uuid // CITY_LEDGER: chuyển công nợ sang đối tác
+  isDeposit    Boolean       @default(false) @map("is_deposit") // tiền đặt cọc nhận trước ngày đến
+  reversalOfId String?       @map("reversal_of_id") @db.Uuid // huỷ thu (void) hoặc chuyển đi: dòng âm trỏ về dòng gốc
   folio        Folio         @relation(fields: [folioId], references: [id])
   agent        SalesAgent?   @relation(fields: [agentId], references: [id])
 
