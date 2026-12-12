@@ -23,6 +23,17 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-15',
+    date: '2026-12-12',
+    title: 'Mô phỏng mở cơ sở mới; phí thương hiệu, quản lý; cập nhật máy không làm gián đoạn',
+    prs: 'Gia cố Phase 77–80',
+    items: [
+      { kind: 'Mới', text: 'Trang "Mô phỏng mở cơ sở mới": nhập số phòng, vốn đầu tư; hệ thống lấy số liệu thật của chuỗi để tính công suất hoà vốn, tháng thu hồi vốn và bảng độ nhạy theo giá × công suất.', roles: [MG, AC] },
+      { kind: 'Mới', text: 'Kế toán: trang "Phí thương hiệu, quản lý" đặt mức phí cho từng cơ sở; bảng kê tháng tự lập khi khoá sổ, tải được Excel.', roles: [AC, MG] },
+      { kind: 'Thay đổi', text: 'Khi cập nhật máy, hệ thống chờ các thao tác đang làm dở hoàn tất rồi mới khởi động lại, hạn chế lỗi giữa chừng.' },
+    ],
+  },
+  {
     id: '2026-12-12-14',
     date: '2026-12-12',
     title: 'Điểm đặt hàng theo phòng đã đặt và mùa biển động; giá hợp đồng theo mùa; báo cáo sống xanh; khoá khẩn cấp',

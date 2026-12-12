@@ -4284,3 +4284,49 @@ model SystemLockdown {
   @@index([endedAt])
   @@map("system_lockdowns")
 }
+
+/// Phase 78: phí thương hiệu / quản lý / quỹ tiếp thị chung theo cơ sở (một quy tắc đang hiệu lực cho mỗi cơ sở)
+model BrandFeeRule {
+  id              String   @id @default(uuid()) @db.Uuid
+  propertyId      String   @unique @map("property_id")
+  /// phí thương hiệu: phần vạn trên doanh thu phòng thuần
+  royaltyBp       Int      @default(0) @map("royalty_bp")
+  /// quỹ tiếp thị chung: phần vạn trên doanh thu phòng thuần
+  marketingBp     Int      @default(0) @map("marketing_bp")
+  /// quỹ tiếp thị chung: số tiền mỗi phòng mỗi tháng (cộng thêm nếu có)
+  marketingPerKey BigInt   @default(0) @map("marketing_per_key")
+  /// phí công nghệ / phân phối: số tiền mỗi phòng mỗi tháng
+  techPerKey      BigInt   @default(0) @map("tech_per_key")
+  /// phí quản lý: phần vạn trên tổng doanh thu thuần
+  mgmtBp          Int      @default(0) @map("mgmt_bp")
+  effectiveFrom   DateTime @map("effective_from") @db.Date
+  isActive        Boolean  @default(true) @map("is_active")
+  note            String?
+  updatedBy       String?  @map("updated_by")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("brand_fee_rules")
+}
+
+/// Phase 78: bảng kê phí tháng, lập khi khoá sổ (không sửa sau khi lập)
+model BrandFeeStatement {
+  id          String   @id @default(uuid()) @db.Uuid
+  propertyId  String   @map("property_id")
+  month       String // YYYY-MM
+  keys        Int
+  roomRevenue BigInt   @map("room_revenue")
+  netRevenue  BigInt   @map("net_revenue")
+  royalty     BigInt
+  marketing   BigInt
+  tech        BigInt
+  mgmt        BigInt
+  total       BigInt
+  /// quy tắc tại thời điểm lập (chép lại để đối chiếu)
+  rule        Json
+  createdBy   String   @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@unique([propertyId, month])
+  @@index([month])
+  @@map("brand_fee_statements")
+}

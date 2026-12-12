@@ -4,6 +4,11 @@
  * 1. Migration mới không được chứa lệnh phá dữ liệu (DROP TABLE/COLUMN/TYPE, TRUNCATE, DELETE FROM, đổi kiểu cột, đổi tên)
  *    trừ khi file ghi rõ dòng `-- allow-destructive: <lý do>` (người duyệt PR phải đọc lý do).
  * 2. Migration đã có trên nhánh gốc không được sửa (máy đã chạy rồi sẽ lệch). Cần BASE_REF (vd origin/main).
+ * 4. Phase 79 (migration từ 20270131 trở đi): không khoá bảng lâu khi cập nhật không dừng máy:
+ *    - ALTER TABLE bảng lớn phải có `SET lock_timeout` (hết giờ thì migration lỗi, chạy lại, không treo cả hệ thống);
+ *    - CREATE INDEX trên bảng lớn phải CONCURRENTLY (tạo riêng ngoài giờ theo docs/ZERO_DOWNTIME_MIGRATIONS.md);
+ *    - ADD COLUMN ... NOT NULL phải có DEFAULT (mở rộng rồi thu hẹp: thêm cột cho phép null, điền dữ liệu, rồi mới đặt NOT NULL).
+ *    Bỏ qua có lý do: `-- allow-blocking: <lý do>`.
  * 3. Schema.prisma khớp với chuỗi migration (prisma migrate diff), khi có SHADOW_DATABASE_URL.
  * Chạy: node packages/db/scripts/check-migrations.mjs
  */
@@ -37,6 +42,20 @@ for (const m of migrations) {
   if (/--\s*allow-destructive:\s*\S/i.test(raw)) continue;
   const sql = stripBodies(stripComments(raw));
   for (const re of DESTRUCTIVE) if (re.test(sql)) errors.push(`${m}: có lệnh phá dữ liệu (${re.source}). Nếu cố ý, thêm dòng "-- allow-destructive: <lý do>" và sao lưu trước khi deploy.`);
+}
+
+// Phase 79: kiểm tra khoá bảng cho migration mới
+const LOCK_LINT_FROM = '20270131';
+const LARGE = ['audit_logs', 'gl_lines', 'gl_entries', 'folio_lines', 'folios', 'payments', 'room_nights', 'reservations', 'reservation_rooms', 'reservation_night_rates', 'stock_moves', 'webhook_deliveries', 'user_sessions', 'attendances', 'guests'];
+const large = (t) => LARGE.includes(t.replace(/"/g, '').replace(/^public\./, ''));
+for (const m of migrations.filter((x) => x >= LOCK_LINT_FROM)) {
+  const raw = readFileSync(join(dir, m, 'migration.sql'), 'utf8');
+  if (/--\s*allow-blocking:\s*\S/i.test(raw)) continue;
+  const sql = stripBodies(stripComments(raw));
+  const hasTimeout = /\bSET\s+(LOCAL\s+)?lock_timeout\b/i.test(sql);
+  for (const x of sql.matchAll(/\bALTER\s+TABLE\s+(?:ONLY\s+)?("?[\w.]+"?)/gi)) if (large(x[1]) && !hasTimeout) errors.push(`${m}: ALTER TABLE ${x[1]} (bảng lớn) cần "SET lock_timeout = '3s';" ở đầu migration.`);
+  for (const x of sql.matchAll(/\bCREATE\s+(UNIQUE\s+)?INDEX\s+(CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?"?\w+"?\s+ON\s+(?:ONLY\s+)?("?[\w.]+"?)/gi)) if (large(x[3]) && !x[2]) errors.push(`${m}: CREATE INDEX trên ${x[3]} (bảng lớn) phải CONCURRENTLY, tạo riêng theo docs/ZERO_DOWNTIME_MIGRATIONS.md.`);
+  for (const stmt of sql.split(';')) if (/\bALTER\s+TABLE\b/i.test(stmt)) for (const c of stmt.split(/,\s*(?=ADD\s+COLUMN)/i)) if (/\bADD\s+COLUMN\b/i.test(c) && /\bNOT\s+NULL\b/i.test(c) && !/\bDEFAULT\b/i.test(c)) errors.push(`${m}: thêm cột NOT NULL không có DEFAULT (${c.trim().slice(0, 80)}…): thêm cột cho phép null, điền dữ liệu, rồi mới đặt NOT NULL.`);
 }
 
 const base = process.env.BASE_REF;

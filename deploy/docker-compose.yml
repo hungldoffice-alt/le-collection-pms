@@ -70,6 +70,9 @@ services:
   api:
     image: lcpms-api
     restart: unless-stopped
+    # Phase 79: node là PID 1 nhận SIGTERM; init chuyển tín hiệu đúng; chờ tối đa 30 giây cho request / việc nền đang chạy
+    init: true
+    stop_grace_period: 30s
     env_file: [.env]
     environment:
       <<: *app-env
@@ -99,6 +102,8 @@ services:
   # hoá đơn điện tử, tin nhắn khách, quét an ninh. Realtime giữa các bản sao đi qua Redis (web chỉ dùng websocket, không cần sticky session).
   worker:
     profiles: [scale]
+    init: true
+    stop_grace_period: 60s # Night Audit chạy dở trong hàng đợi: BullMQ chờ việc đang làm xong
     image: lcpms-api
     restart: unless-stopped
     command: [node, dist/worker.js]
