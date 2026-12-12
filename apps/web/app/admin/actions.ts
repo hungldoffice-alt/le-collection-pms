@@ -53,3 +53,5 @@ export const setPropertyStatus = (id: string, status: 'ACTIVE' | 'SUSPENDED' | '
 export const createOrganization = (body: Record<string, unknown>) => run(() => send('/config/organizations', 'POST', body));
 export const updateOrganization = (id: string, body: Record<string, unknown>) => run(() => send(`/config/organizations/${id}`, 'PATCH', body));
 export const assignOrganization = (propertyId: string, organizationId: string | null, reason: string) => run(() => send(`/config/properties/${propertyId}/organization`, 'PUT', { organizationId, reason }));
+/** Phase 70: thu hồi phiên đăng nhập trên một thiết bị của nhân viên */
+export const revokeUserSession = async (userId: string, sid: string, reason: string) => run(() => send(`/users/${userId}/sessions/${sid}/revoke`, 'POST', { reason }));

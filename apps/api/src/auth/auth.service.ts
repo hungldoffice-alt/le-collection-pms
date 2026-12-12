@@ -5,6 +5,7 @@ import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import type { AuthUser } from './auth.types';
+import { revokeAllSessionsTx, SessionService, type DeviceInfo } from './session.service';
 import { hashRecovery, mfaEnforcedRoles, newRecoveryCodes, newSecret, openSecret, otpauthUri, sealSecret, verifyTotp } from './totp';
 
 @Injectable()
@@ -14,6 +15,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly audit: AuditService,
     private readonly redis: RedisService,
+    private readonly sessions: SessionService,
   ) {}
 
   private readonly log = new Logger('Auth');
@@ -45,10 +47,10 @@ export class AuthService {
   /** Vé ngắn hạn để trình duyệt mở WebSocket realtime (không gọi REST được) */
   async socketTicket(user: AuthUser) {
     const { tokenVersion } = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { tokenVersion: true } });
-    return { ticket: await this.jwt.signAsync({ sub: user.id, typ: 'ws', tv: tokenVersion }, { expiresIn: '2m' }), expiresIn: 120 };
+    return { ticket: await this.jwt.signAsync({ sub: user.id, typ: 'ws', tv: tokenVersion, ...(user.sessionId ? { sid: user.sessionId } : {}) }, { expiresIn: '2m' }), expiresIn: 120 };
   }
 
-  async login(username: string, password: string, device?: { ip?: string; ua?: string }) {
+  async login(username: string, password: string, device?: DeviceInfo) {
     const ip = device?.ip || 'unknown';
     const name = username.trim().toLowerCase();
     const lim = this.loginLimits();
@@ -77,17 +79,18 @@ export class AuthService {
     return this.finishLogin(u, device, false);
   }
 
-  private async finishLogin(u: { id: string; username: string; fullName: string; tokenVersion: number; roles: { role: string; propertyId: string | null }[] }, device: { ip?: string; ua?: string } | undefined, mfa: boolean) {
+  private async finishLogin(u: { id: string; username: string; fullName: string; tokenVersion: number; roles: { role: string; propertyId: string | null }[] }, device: DeviceInfo | undefined, mfa: boolean) {
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: u.id }, data: { lastLoginAt: new Date() } });
       await this.audit.log(tx, { actor: u.username, action: 'auth.login', entity: 'user', entityId: u.id, after: { ...device, mfa } });
     });
-    const accessToken = await this.jwt.signAsync({ sub: u.id, username: u.username, tv: u.tokenVersion, ...(mfa ? { amr: 'mfa' } : {}) });
+    const sid = await this.sessions.create(u.id, device);
+    const accessToken = await this.jwt.signAsync({ sub: u.id, username: u.username, tv: u.tokenVersion, sid, ...(mfa ? { amr: 'mfa' } : {}) });
     return { accessToken, user: { id: u.id, username: u.username, fullName: u.fullName, roles: u.roles.map((r) => ({ role: r.role, propertyId: r.propertyId })) } };
   }
 
   /** Bước 2 khi đăng nhập: mã 6 số từ ứng dụng xác thực, hoặc một mã khôi phục (dùng một lần). Sai nhiều lần thì khoá như mật khẩu sai. */
-  async loginMfa(mfaToken: string, code: string, device?: { ip?: string; ua?: string }) {
+  async loginMfa(mfaToken: string, code: string, device?: DeviceInfo) {
     let sub: string;
     let tv: number;
     try {
@@ -156,9 +159,10 @@ export class AuthService {
     const n = await this.prisma.$transaction(async (tx) => {
       const n = await tx.user.update({ where: { id: u.id }, data: { totpEnabledAt: new Date(), totpRecovery: codes.map(hashRecovery), tokenVersion: { increment: 1 } } });
       await this.audit.log(tx, { actor: u.username, action: 'auth.mfa_enable', entity: 'user', entityId: u.id, sensitive: true });
+      await revokeAllSessionsTx(tx, u.id, u.username, 'Bật xác thực 2 lớp', user.sessionId);
       return n;
     });
-    return { recoveryCodes: codes, accessToken: await this.jwt.signAsync({ sub: u.id, username: u.username, tv: n.tokenVersion, amr: 'mfa' }) };
+    return { recoveryCodes: codes, accessToken: await this.jwt.signAsync({ sub: u.id, username: u.username, tv: n.tokenVersion, amr: 'mfa', ...(user.sessionId ? { sid: user.sessionId } : {}) }) };
   }
 
   /** Tắt 2 lớp: cần mật khẩu và một mã hiện tại. Vai trò bắt buộc thì tắt xong sẽ phải bật lại mới làm việc được. */
@@ -170,9 +174,10 @@ export class AuthService {
     const n = await this.prisma.$transaction(async (tx) => {
       const n = await tx.user.update({ where: { id: u.id }, data: { totpEnabledAt: null, totpSecret: null, totpRecovery: [], tokenVersion: { increment: 1 } } });
       await this.audit.log(tx, { actor: u.username, action: 'auth.mfa_disable', entity: 'user', entityId: u.id, sensitive: true });
+      await revokeAllSessionsTx(tx, u.id, u.username, 'Tắt xác thực 2 lớp', user.sessionId);
       return n;
     });
-    return { ok: true, accessToken: await this.jwt.signAsync({ sub: u.id, username: u.username, tv: n.tokenVersion }) };
+    return { ok: true, accessToken: await this.jwt.signAsync({ sub: u.id, username: u.username, tv: n.tokenVersion, ...(user.sessionId ? { sid: user.sessionId } : {}) }) };
   }
 
   /** Quản trị đặt lại 2 lớp khi nhân viên mất điện thoại (có lý do, nhật ký nhạy cảm) */
@@ -181,6 +186,7 @@ export class AuthService {
       const u = await tx.user.findUnique({ where: { id: userId } });
       if (!u) throw new BadRequestException('Không có tài khoản');
       await tx.user.update({ where: { id: userId }, data: { totpEnabledAt: null, totpSecret: null, totpRecovery: [], tokenVersion: { increment: 1 } } });
+      await revokeAllSessionsTx(tx, userId, admin.username, 'Quản trị đặt lại xác thực 2 lớp');
       await this.audit.log(tx, { actor: admin.username, action: 'auth.mfa_reset', entity: 'user', entityId: userId, after: { username: u.username, reason }, sensitive: true });
       return { ok: true };
     });
@@ -203,9 +209,10 @@ export class AuthService {
     const n = await this.prisma.$transaction(async (tx) => {
       const n = await tx.user.update({ where: { id: u.id }, data: { passwordHash: hashPassword(next), tokenVersion: { increment: 1 } } });
       await this.audit.log(tx, { actor: u.username, action: 'auth.change_password', entity: 'user', entityId: u.id, sensitive: true });
+      await revokeAllSessionsTx(tx, u.id, u.username, 'Đổi mật khẩu', user.sessionId);
       return n;
     });
-    return { ok: true, accessToken: await this.jwt.signAsync({ sub: u.id, username: u.username, tv: n.tokenVersion }) };
+    return { ok: true, accessToken: await this.jwt.signAsync({ sub: u.id, username: u.username, tv: n.tokenVersion, ...(user.sessionId ? { sid: user.sessionId } : {}) }) };
   }
 
   /** Quyền của tôi: chức danh (theo cơ sở), vai trò gán trực tiếp, mã quyền hiệu lực. Không trả mật khẩu hay dữ liệu khác. */

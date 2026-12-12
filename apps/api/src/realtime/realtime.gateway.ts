@@ -41,7 +41,7 @@ export class RealtimeGateway {
       joined.push(room);
     }
     // Phase 66: socket đã đăng nhập vào phòng riêng "user:<id>" để ngắt ngay khi tài khoản bị khoá / nghỉ việc
-    if (user) await socket.join(`user:${user.id}`);
+    if (user) await socket.join(user.sessionId ? [`user:${user.id}`, `session:${user.sessionId}`] : `user:${user.id}`);
     await socket.join(joined);
     return { joined };
   }
@@ -50,7 +50,15 @@ export class RealtimeGateway {
 
   /** Phase 66: ngắt mọi kết nối realtime của một tài khoản (khoá, đình chỉ, nghỉ việc). Token cũ đã hết hiệu lực nhờ tokenVersion. */
   disconnectUser(userId: string) {
-    const room = `user:${userId}`;
+    this.disconnectRoom(`user:${userId}`);
+  }
+
+  /** Phase 70: ngắt kết nối realtime của một phiên đăng nhập (thu hồi thiết bị) */
+  disconnectSession(sessionId: string) {
+    this.disconnectRoom(`session:${sessionId}`);
+  }
+
+  private disconnectRoom(room: string) {
     try {
       if (this.server) {
         this.server.in(room).disconnectSockets(true);

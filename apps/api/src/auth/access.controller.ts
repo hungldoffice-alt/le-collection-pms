@@ -1,6 +1,7 @@
-import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { Role } from '@lc/db';
 import { AccessService } from './access.service';
+import { SessionService } from './session.service';
 import type { AuthUser } from './auth.types';
 import { Allow, CurrentUser, Perm, Sensitive } from './decorators';
 import { CreateUserDto, LockUserDto, PositionDto, SetPositionsDto, UpdatePositionDto, UpdateUserDto } from './dto';
@@ -10,7 +11,10 @@ const ANYONE = Object.values(Role);
 
 @Controller()
 export class AccessController {
-  constructor(private readonly access: AccessService) {}
+  constructor(
+    private readonly access: AccessService,
+    private readonly sessions: SessionService,
+  ) {}
 
   /** Danh mục phân hệ, quyền, vai trò, chức danh mẫu: mọi tài khoản (để giao diện hiển thị) */
   @Get('permissions')
@@ -75,6 +79,22 @@ export class AccessController {
   @Perm('SYS.USER')
   setPositions(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SetPositionsDto) {
     return this.access.setPositions(u, id, dto.positions);
+  }
+  /** Phase 70: phiên đăng nhập theo thiết bị của một nhân viên; thu hồi khi mất máy / máy dùng chung */
+  @Get('users/:id/sessions')
+  @Allow(ANYONE, 'any')
+  @Perm('SYS.USER|SYS.SESSION')
+  async userSessions(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    await this.sessions.assertTarget(u, id);
+    return this.sessions.list(id, u.sessionId);
+  }
+  @Post('users/:id/sessions/:sid/revoke')
+  @Allow(ANYONE, 'any')
+  @Perm('SYS.USER|SYS.SESSION')
+  @HttpCode(200)
+  async revokeUserSession(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('sid', ParseUUIDPipe) sid: string, @Body() dto: LockUserDto) {
+    await this.sessions.assertTarget(u, id);
+    return this.sessions.revoke(u, id, sid, dto.reason);
   }
   @Post('users/:id/lock')
   @Allow(ANYONE, 'any')

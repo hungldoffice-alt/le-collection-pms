@@ -49,6 +49,9 @@ export function ClockPolicyForm({ pid, p, canEdit }: { pid: string; p: ClockPoli
   const [lat, setLat] = useState(p.lat ?? '');
   const [lng, setLng] = useState(p.lng ?? '');
   const [radius, setRadius] = useState(p.radiusM ? String(p.radiusM) : '');
+  const [bssids, setBssids] = useState((p.allowedBssids ?? []).join('\n'));
+  const [requireCp, setRequireCp] = useState(!!p.requireCheckpoint);
+  const [acc, setAcc] = useState(p.maxAccuracyM ? String(p.maxAccuracyM) : '');
   const [err, setErr] = useState<string>();
   const [ok, setOk] = useState(false);
   const [busy, start] = useTransition();
@@ -64,9 +67,13 @@ export function ClockPolicyForm({ pid, p, canEdit }: { pid: string; p: ClockPoli
         <label>Kinh độ<input disabled={!canEdit} className={cn(ui.input, 'mt-1')} value={lng} onChange={(e) => setLng(e.target.value)} placeholder="103.9840" /></label>
         <label>Bán kính (mét)<input disabled={!canEdit} className={cn(ui.input, 'mt-1')} inputMode="numeric" value={radius} onChange={(e) => setRadius(e.target.value.replace(/\D/g, ''))} placeholder="200" /></label>
       </div>
+      <label className="block">Sai số định vị tối đa (mét, bỏ trống = không giới hạn)<input disabled={!canEdit} className={cn(ui.input, 'mt-1 w-32')} inputMode="numeric" value={acc} onChange={(e) => setAcc(e.target.value.replace(/\D/g, ''))} placeholder="100" /></label>
+      <label className="block">BSSID Wi-Fi của cơ sở (ứng dụng điện thoại gửi lên; mỗi dòng một BSSID dạng aa:bb:cc:dd:ee:ff)<textarea disabled={!canEdit} className={cn(ui.input, 'mt-1 min-h-12 font-mono')} value={bssids} onChange={(e) => setBssids(e.target.value)} /></label>
+      <label className="flex items-center gap-2"><input type="checkbox" disabled={!canEdit} checked={requireCp} onChange={(e) => setRequireCp(e.target.checked)} />Bắt buộc mã điểm chấm công (mã 6 số đổi mỗi phút hiện trên màn hình đặt tại cơ sở)</label>
+      <p className="text-xs text-muted-foreground">Trình duyệt trên điện thoại không đọc được BSSID Wi-Fi; nhân viên dùng trình duyệt chấm bằng mạng cơ sở, vị trí, hoặc mã điểm chấm công. Vị trí giả lập (ứng dụng báo) luôn bị từ chối. <a className="underline" href={`/hr/checkpoint?pid=${pid}`}>Mở màn hình mã điểm chấm công</a></p>
       {canEdit && (
         <button className={ui.primary} disabled={busy} onClick={() => start(async () => {
-          const r = await saveClockPolicy(pid, { enforce, allowedCidrs: cidrs.split(/\s+/).map((x) => x.trim()).filter(Boolean), lat: n(lat), lng: n(lng), radiusM: n(radius) });
+          const r = await saveClockPolicy(pid, { enforce, allowedCidrs: cidrs.split(/\s+/).map((x) => x.trim()).filter(Boolean), lat: n(lat), lng: n(lng), radiusM: n(radius), allowedBssids: bssids.split(/\s+/).map((x) => x.trim()).filter(Boolean), requireCheckpoint: requireCp, maxAccuracyM: n(acc) });
           setErr(r.error); setOk(!r.error); if (!r.error) router.refresh();
         })}>Lưu điều kiện chấm công</button>
       )}

@@ -30,3 +30,7 @@ export const mfaDisable = (password: string, code: string) => run(async () => {
   await replaceToken(r.accessToken);
   return { ok: true };
 });
+
+/** Phase 70: thu hồi một thiết bị của chính mình / đăng xuất mọi thiết bị khác */
+export const revokeMySession = (sid: string, reason: string) => run(() => post(`/auth/me/sessions/${encodeURIComponent(sid)}/revoke`, { reason }));
+export const revokeMyOtherSessions = () => run(() => post('/auth/me/sessions/revoke-others'));

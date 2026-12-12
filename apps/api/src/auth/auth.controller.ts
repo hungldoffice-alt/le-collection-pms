@@ -3,6 +3,7 @@ import { IsBoolean, IsString, Matches, MaxLength, MinLength } from 'class-valida
 import type { Request } from 'express';
 import { Role } from '@lc/db';
 import { AuthService } from './auth.service';
+import { cleanDeviceId, SessionService } from './session.service';
 import type { AuthUser } from './auth.types';
 import { Allow, CurrentUser, Public } from './decorators';
 import { ChangePasswordDto, LoginDto } from './dto';
@@ -26,6 +27,12 @@ class IpExemptDto {
   @IsString() @MinLength(10) @MaxLength(300) reason!: string;
 }
 
+class SessionRevokeDto {
+  @IsString() @MinLength(3) @MaxLength(300) reason!: string;
+}
+
+const deviceOf = (req: Request) => ({ ip: req.ip, ua: String(req.headers['user-agent'] ?? '').slice(0, 300), deviceId: cleanDeviceId(req.headers['x-device-id']) });
+
 class SeenReleaseDto {
   @IsString() @MaxLength(40) @Matches(/^[\w.-]+$/) id!: string;
 }
@@ -35,13 +42,16 @@ const ANYONE = Object.values(Role);
 
 @Controller()
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly sessions: SessionService,
+  ) {}
 
   @Public()
   @Post('auth/login')
   @HttpCode(200)
   login(@Body() dto: LoginDto, @Req() req: Request) {
-    return this.auth.login(dto.username, dto.password, { ip: req.ip, ua: String(req.headers['user-agent'] ?? '').slice(0, 300) });
+    return this.auth.login(dto.username, dto.password, deviceOf(req));
   }
 
   /** Phase 64: bước 2 của đăng nhập khi đã bật xác thực 2 lớp */
@@ -49,7 +59,7 @@ export class AuthController {
   @Post('auth/login/mfa')
   @HttpCode(200)
   loginMfa(@Body() dto: MfaLoginDto, @Req() req: Request) {
-    return this.auth.loginMfa(dto.mfaToken, dto.code, { ip: req.ip, ua: String(req.headers['user-agent'] ?? '').slice(0, 300) });
+    return this.auth.loginMfa(dto.mfaToken, dto.code, deviceOf(req));
   }
 
   @Allow(ANYONE, 'any')
@@ -119,6 +129,27 @@ export class AuthController {
   @HttpCode(200)
   seenRelease(@CurrentUser() user: AuthUser, @Body() dto: SeenReleaseDto) {
     return this.auth.markReleaseSeen(user.id, dto.id);
+  }
+
+  /** Phase 70: thiết bị đang đăng nhập tài khoản của tôi (30 ngày gần nhất) */
+  @Allow(ANYONE, 'any')
+  @Get('auth/me/sessions')
+  mySessions(@CurrentUser() user: AuthUser) {
+    return this.sessions.list(user.id, user.sessionId);
+  }
+
+  @Allow(ANYONE, 'any')
+  @Post('auth/me/sessions/:sid/revoke')
+  @HttpCode(200)
+  revokeMine(@CurrentUser() user: AuthUser, @Param('sid', ParseUUIDPipe) sid: string, @Body() dto: SessionRevokeDto) {
+    return this.sessions.revoke(user, user.id, sid, dto.reason);
+  }
+
+  @Allow(ANYONE, 'any')
+  @Post('auth/me/sessions/revoke-others')
+  @HttpCode(200)
+  revokeOthers(@CurrentUser() user: AuthUser) {
+    return this.sessions.revokeOthers(user, user.sessionId, 'Đăng xuất các thiết bị khác');
   }
 
   /** Vé 2 phút để mở WebSocket từ trình duyệt; mọi tài khoản đã đăng nhập */

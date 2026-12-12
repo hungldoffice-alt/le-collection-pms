@@ -76,6 +76,11 @@ export class CreateReservationDto {
   @IsOptional() @IsIn(SOURCE_CURRENCIES) sourceCurrency?: string;
   @IsOptional() @Matches(FX_AMOUNT, { message: 'Số tiền gốc tối đa 2 số lẻ' }) sourceAmount?: string;
   @IsOptional() @Matches(FX_RATE, { message: 'Tỷ giá tối đa 4 số lẻ' }) sourceExchangeRate?: string;
+  /** Phase 71: nguồn tiếp thị (utm_source / utm_medium / utm_campaign) và mã giới thiệu; giá trị không hợp lệ bị bỏ qua */
+  @IsOptional() @IsString() @MaxLength(100) utmSource?: string;
+  @IsOptional() @IsString() @MaxLength(100) utmMedium?: string;
+  @IsOptional() @IsString() @MaxLength(100) utmCampaign?: string;
+  @IsOptional() @IsString() @MaxLength(100) referralCode?: string;
 }
 
 export class CancelReservationDto {

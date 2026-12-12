@@ -31,13 +31,13 @@ export const decideLeave = (id: string, decision: 'APPROVE' | 'REJECT', note?: s
 export const cancelLeave = (id: string) => run(() => send(`/leave-requests/${id}/cancel`, 'POST'));
 export const lockTimesheet = (pid: string, month: string, lock: boolean) => run(() => send(`/properties/${pid}/timesheet/${lock ? 'lock' : 'unlock'}`, 'POST', { month }));
 /** Chấm công: chuyển IP thật của máy nhân viên (do Caddy ghi) và vị trí (nếu điện thoại cho phép) để API kiểm tra điều kiện chấm công */
-export const clock = async (action: 'IN' | 'OUT', loc?: { lat: number; lng: number }) => {
+export const clock = async (action: 'IN' | 'OUT', loc?: { lat: number; lng: number; accuracy?: number }, checkpoint?: string) => {
   const h = headers();
   const ip = (h.get('x-forwarded-for') ?? '').split(',')[0].trim() || h.get('x-real-ip') || '';
-  return run(() => api<{ time: string; lateMinutes?: number; workedMinutes?: number; otRequestedMinutes?: number; nightRequestedMinutes?: number }>('/me/clock', { method: 'POST', body: JSON.stringify({ action, ...(loc ?? {}) }), headers: ip ? { 'X-Forwarded-For': ip } : undefined }));
+  return run(() => api<{ time: string; lateMinutes?: number; workedMinutes?: number; otRequestedMinutes?: number; nightRequestedMinutes?: number }>('/me/clock', { method: 'POST', body: JSON.stringify({ action, ...(loc ?? {}), ...(checkpoint ? { checkpoint } : {}) }), headers: ip ? { 'X-Forwarded-For': ip } : undefined }));
 };
 export const decideOt = (id: string, otMinutes: number, nightMinutes: number, note?: string) => run(() => send(`/attendance/${id}/decide-ot`, 'POST', { otMinutes, nightMinutes, note }));
-export const saveClockPolicy = (pid: string, body: { enforce: boolean; allowedCidrs: string[]; lat?: number | null; lng?: number | null; radiusM?: number | null }) => run(() => send(`/properties/${pid}/clock-policy`, 'PUT', body));
+export const saveClockPolicy = (pid: string, body: { enforce: boolean; allowedCidrs: string[]; lat?: number | null; lng?: number | null; radiusM?: number | null; allowedBssids?: string[]; requireCheckpoint?: boolean; maxAccuracyM?: number | null }) => run(() => send(`/properties/${pid}/clock-policy`, 'PUT', body));
 export const grantComp = (body: Record<string, unknown>) => run(() => send('/comp-leave', 'POST', body));
 export const saveTraining = (id: string | null, body: Record<string, unknown>) => run(() => send(id ? `/training/${id}` : '/training', id ? 'PUT' : 'POST', body));
 export const deleteTraining = (id: string) => run(() => send(`/training/${id}`, 'DELETE'));

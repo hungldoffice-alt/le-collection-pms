@@ -1,0 +1,117 @@
+'use client';
+import { useState, useTransition } from 'react';
+import { DateInput } from '@/components/pms/date-input';
+import { useConfirm } from '@/components/pms/confirm';
+import { ui } from '@/lib/ui';
+import { cn } from '@/lib/utils';
+import { addContainerMove, createBatch, createContainerAccount, patchContainerAccount } from './actions';
+
+type Res = { error?: string };
+function useRun() {
+  const [msg, setMsg] = useState<{ ok?: string; err?: string }>({});
+  const [busy, start] = useTransition();
+  const go = (fn: () => Promise<Res>, ok: string, after?: () => void) => start(async () => { const r = await fn(); setMsg(r.error ? { err: r.error } : { ok }); if (!r.error) after?.(); });
+  const node = msg.err ? <p role="alert" className="text-sm text-destructive">{msg.err}</p> : msg.ok ? <p className="text-sm text-success">{msg.ok}</p> : null;
+  return { busy, go, node };
+}
+
+type Wh = { id: string; name: string };
+type Item = { id: string; code: string; name: string; unit: string };
+type InLine = { itemId: string; name: string; qty: string; unit: string };
+
+/** Ghi một mẻ sản xuất: thành phẩm, phế phẩm, nguyên liệu (lấy từ kho thì lập phiếu xuất cùng lúc) */
+export function BatchForm({ pid, today, warehouses, items }: { pid: string; today: string; warehouses: Wh[]; items: Item[] }) {
+  const { busy, go, node } = useRun();
+  const [plant, setPlant] = useState<'WATER' | 'LAUNDRY'>('WATER');
+  const [product, setProduct] = useState('Nước bình 20L');
+  const [unit, setUnit] = useState('bình');
+  const [runDate, setRunDate] = useState(today);
+  const [output, setOutput] = useState('');
+  const [scrap, setScrap] = useState('0');
+  const [wh, setWh] = useState('');
+  const [lines, setLines] = useState<InLine[]>([]);
+  const [note, setNote] = useState('');
+  const set = (i: number, k: keyof InLine, v: string) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v, ...(k === 'itemId' ? { name: items.find((x) => x.id === v)?.name ?? l.name, unit: items.find((x) => x.id === v)?.unit ?? l.unit } : {}) } : l)));
+  return (
+    <div className="space-y-3 rounded-xl border bg-card p-4 text-sm">
+      <div className="grid gap-2 sm:grid-cols-3">
+        <label>Xưởng<select className={cn(ui.input, 'mt-1')} value={plant} onChange={(e) => { const v = e.target.value as 'WATER' | 'LAUNDRY'; setPlant(v); setProduct(v === 'WATER' ? 'Nước bình 20L' : 'Đồ vải giặt'); setUnit(v === 'WATER' ? 'bình' : 'kg'); }}><option value="WATER">Nước đóng chai</option><option value="LAUNDRY">Giặt là</option></select></label>
+        <label>Sản phẩm<input className={cn(ui.input, 'mt-1')} value={product} onChange={(e) => setProduct(e.target.value)} /></label>
+        <label>Ngày sản xuất<DateInput className={cn(ui.input, 'mt-1')} value={runDate} onChange={(e) => setRunDate(e.target.value)} /></label>
+        <label>Thành phẩm<input className={cn(ui.input, 'mt-1')} inputMode="decimal" value={output} onChange={(e) => setOutput(e.target.value.replace(/[^\d.]/g, ''))} /></label>
+        <label>Phế phẩm (hỏng, giặt lại)<input className={cn(ui.input, 'mt-1')} inputMode="decimal" value={scrap} onChange={(e) => setScrap(e.target.value.replace(/[^\d.]/g, ''))} /></label>
+        <label>Đơn vị<input className={cn(ui.input, 'mt-1')} value={unit} onChange={(e) => setUnit(e.target.value)} /></label>
+      </div>
+      <fieldset className="space-y-2">
+        <legend className="font-medium">Nguyên liệu (phôi, nắp, nhãn, hoá chất…)</legend>
+        {lines.map((l, i) => (
+          <div key={i} className="flex flex-wrap items-end gap-2">
+            <select className={cn(ui.input, 'w-56')} value={l.itemId} onChange={(e) => set(i, 'itemId', e.target.value)} aria-label="Mặt hàng trong kho"><option value="">Không lấy từ kho</option>{items.map((it) => <option key={it.id} value={it.id}>{it.code} {it.name}</option>)}</select>
+            <input className={cn(ui.input, 'w-40')} placeholder="Tên" value={l.name} onChange={(e) => set(i, 'name', e.target.value)} aria-label="Tên nguyên liệu" />
+            <input className={cn(ui.input, 'w-24')} placeholder="Số lượng" inputMode="decimal" value={l.qty} onChange={(e) => set(i, 'qty', e.target.value.replace(/[^\d.]/g, ''))} aria-label="Số lượng" />
+            <input className={cn(ui.input, 'w-20')} placeholder="ĐVT" value={l.unit} onChange={(e) => set(i, 'unit', e.target.value)} aria-label="Đơn vị" />
+            <button type="button" className={ui.small} onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>Bỏ</button>
+          </div>
+        ))}
+        <button type="button" className={ui.small} onClick={() => setLines((ls) => [...ls, { itemId: '', name: '', qty: '', unit: '' }])}>Thêm nguyên liệu</button>
+        {lines.some((l) => l.itemId) && (
+          <label className="block">Kho xuất nguyên liệu<select className={cn(ui.input, 'mt-1 w-64')} value={wh} onChange={(e) => setWh(e.target.value)}><option value="">Chọn kho</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
+        )}
+      </fieldset>
+      <label className="block">Ghi chú<input className={cn(ui.input, 'mt-1')} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+      <button className={ui.primary} disabled={busy || !output || !product.trim()} onClick={() => go(() => createBatch(pid, {
+        plant, product, unit, runDate, outputQty: output, scrapQty: scrap || '0', note: note || undefined,
+        inputs: lines.filter((l) => l.name.trim() && l.qty).map((l) => ({ ...(l.itemId ? { itemId: l.itemId } : {}), name: l.name, qty: l.qty, unit: l.unit || unit })),
+        ...(wh ? { warehouseId: wh } : {}),
+      }), 'Đã ghi mẻ', () => { setOutput(''); setScrap('0'); setLines([]); setNote(''); })}>Ghi mẻ sản xuất</button>
+      {node}
+    </div>
+  );
+}
+
+type Prop = { id: string; name: string };
+export function NewContainerAccount({ pid, props }: { pid: string; props: Prop[] }) {
+  const { busy, go, node } = useRun();
+  const [kind, setKind] = useState<'property' | 'customer'>('property');
+  const [target, setTarget] = useState('');
+  const [deposit, setDeposit] = useState('');
+  return (
+    <div className="flex flex-wrap items-end gap-2 text-sm">
+      <label>Nơi nhận<select className={cn(ui.input, 'mt-1')} value={kind} onChange={(e) => { setKind(e.target.value as 'property' | 'customer'); setTarget(''); }}><option value="property">Cơ sở trong chuỗi</option><option value="customer">Khách sỉ bên ngoài</option></select></label>
+      {kind === 'property'
+        ? <label>Cơ sở<select className={cn(ui.input, 'mt-1')} value={target} onChange={(e) => setTarget(e.target.value)}><option value="">Chọn</option>{props.filter((p) => p.id !== pid).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        : <label>Tên khách<input className={cn(ui.input, 'mt-1')} value={target} onChange={(e) => setTarget(e.target.value)} /></label>}
+      <label>Ký quỹ mỗi vỏ (₫)<input className={cn(ui.input, 'mt-1 w-32')} inputMode="numeric" value={deposit} onChange={(e) => setDeposit(e.target.value.replace(/\D/g, ''))} /></label>
+      <button className={ui.primary} disabled={busy || !target || deposit === ''} onClick={() => go(() => createContainerAccount(pid, { depositPerUnit: deposit, ...(kind === 'property' ? { counterpartyPropertyId: target } : { customerName: target }) }), 'Đã mở sổ vỏ bình', () => { setTarget(''); setDeposit(''); })}>Mở sổ vỏ bình</button>
+      {node}
+    </div>
+  );
+}
+
+export function ContainerMoveForm({ pid, id, outstanding, active }: { pid: string; id: string; outstanding: number; active: boolean }) {
+  const { busy, go, node } = useRun();
+  const ask = useConfirm();
+  const [kind, setKind] = useState<'DELIVER' | 'RETURN' | 'LOSS'>('DELIVER');
+  const [qty, setQty] = useState('');
+  const [ref, setRef] = useState('');
+  return (
+    <div className="space-y-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <select className={cn(ui.input, 'w-32')} value={kind} onChange={(e) => setKind(e.target.value as 'DELIVER' | 'RETURN' | 'LOSS')} aria-label="Loại"><option value="DELIVER" disabled={!active}>Giao bình</option><option value="RETURN">Nhận vỏ</option><option value="LOSS">Mất / vỡ vỏ</option></select>
+        <input className={cn(ui.input, 'w-20')} inputMode="numeric" placeholder="SL" value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ''))} aria-label="Số vỏ" />
+        <input className={cn(ui.input, 'w-32')} placeholder="Số phiếu" value={ref} onChange={(e) => setRef(e.target.value)} aria-label="Số phiếu" />
+        <button className={ui.small} disabled={busy || !qty} onClick={async () => {
+          let note: string | undefined;
+          if (kind === 'LOSS') {
+            const ok = await ask({ action: 'iv.container_loss', subject: `${qty} vỏ`, details: [`Nơi nhận đang giữ ${outstanding} vỏ`, 'Ký quỹ của số vỏ này giữ lại, không hoàn'] });
+            if (!ok?.reason) return;
+            note = ok.reason;
+          }
+          go(() => addContainerMove(pid, id, { kind, qty: Number(qty), ref: ref || undefined, note }), 'Đã ghi', () => { setQty(''); setRef(''); });
+        }}>Ghi</button>
+        <button className={cn(ui.small, 'text-muted-foreground')} disabled={busy} onClick={() => go(() => patchContainerAccount(pid, id, { isActive: !active }), active ? 'Đã ngừng giao' : 'Đã mở lại')}>{active ? 'Ngừng giao' : 'Mở lại'}</button>
+      </div>
+      {node}
+    </div>
+  );
+}

@@ -125,6 +125,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `HK.LOSTFOUND` | Ghi nhận, trả đồ thất lạc | ✓ | ✓ |  | ✓ |  |  |  |  |  |
 | `SM.AGENT` | Tạo, sửa đại lý / công ty | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SM.CONTRACT` | Hợp đồng, allotment | ✓ |  |  |  |  |  | ✓ |  |  |
+| `SM.CAMPAIGN` | Chiến dịch tiếp thị (mã UTM), chi phí quảng cáo, báo cáo lợi nhuận theo kênh | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SM.RATE` | Mã giá, bảng giá, gói, dịch vụ đặc biệt | ✓ | ✓ |  |  |  |  | ✓ |  |  |
 | `SM.EVENT` | Sự kiện MICE, BEO, giữ phòng đoàn | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SM.EVENT.TASK` | Đánh dấu xong việc BEO của bộ phận (bếp, kỹ thuật, dựng / dọn) | ✓ |  |  | ✓ |  | ✓ | ✓ |  |  |
@@ -164,6 +165,8 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `TAX.FCT` | Thuế nhà thầu nước ngoài: đánh dấu OTA nước ngoài, ghi hoá đơn hoa hồng, bảng kê tháng | ✓ |  | ✓ |  |  |  |  |  |  |
 | `IV.ITEM` | Mặt hàng, kho | ✓ |  | ✓ |  |  |  |  | ✓ |  |
 | `IV.DOC` | Nhập, xuất, chuyển kho, kiểm kê | ✓ |  | ✓ |  |  |  |  | ✓ |  |
+| `IV.PRODUCTION` | Ghi mẻ sản xuất xưởng giặt / nước đóng chai, theo dõi hiệu suất thành phẩm | ✓ |  |  | ✓ |  |  |  | ✓ |  |
+| `IV.CONTAINER` | Sổ vỏ bình 20L ký quỹ: giao, nhận vỏ, mất vỏ theo từng nơi nhận | ✓ |  | ✓ |  |  |  |  | ✓ |  |
 | `PC.REQUEST` | Lập yêu cầu mua hàng | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `PC.APPROVE` | Duyệt yêu cầu mua hàng | ✓ |  |  |  |  |  |  |  |  |
 | `PC.ORDER` | Lập, huỷ đơn mua hàng | ✓ |  | ✓ |  |  |  |  |  |  |
@@ -193,6 +196,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `SYS.CONFIG.FX` | Nhập tỷ giá ngoại tệ | ✓ |  | ✓ |  |  |  |  |  |  |
 | `SYS.CONFIG.MSG` | Mẫu tin nhắn, email gửi khách | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SYS.AUDIT.EXCEPTION` | Xem và giải trình ngoại lệ kiểm soát sau Night Audit (giá 0, nợ sau trả phòng, chia nhỏ giảm trừ) | ✓ |  | ✓ |  |  |  |  |  |  |
+| `SYS.SESSION` | Xem và thu hồi phiên đăng nhập trên thiết bị của nhân viên (máy mất, nghỉ việc) | ✓ |  |  |  |  |  |  |  |  |
 | `SYS.SECURITY` | Xem và xử lý cảnh báo bất thường (đăng nhập lạ, huỷ / hoàn dồn dập, xuất dữ liệu ngoài giờ) | ✓ |  |  |  |  |  |  |  |  |
 | `SYS.COMPLIANCE` | Giấy phép (PCCC, ANTT, ATTP, nước), bảo hiểm, hợp đồng bảo trì và cảnh báo sắp hết hạn | ✓ |  | ✓ |  |  |  |  |  |  |
 | `SYS.AI.APPROVE` | Duyệt thao tác trợ lý AI xin làm (ghi, sửa tiền, đổi giá, huỷ, xuất dữ liệu) | ✓ |  |  |  |  |  |  |  |  |

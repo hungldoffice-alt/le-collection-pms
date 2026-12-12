@@ -149,6 +149,11 @@ export class ClockDto {
   /** vị trí từ điện thoại, dùng khi cơ sở bật kiểm tra vùng chấm công */
   @IsOptional() @IsNumber() @Min(-90) @Max(90) lat?: number;
   @IsOptional() @IsNumber() @Min(-180) @Max(180) lng?: number;
+  /** Phase 70: sai số định vị (m), cờ vị trí giả lập, BSSID Wi-Fi (ứng dụng điện thoại), mã điểm chấm công 6 số */
+  @IsOptional() @IsNumber() @Min(0) @Max(100000) accuracy?: number;
+  @IsOptional() @IsBoolean() mocked?: boolean;
+  @IsOptional() @IsString() @MaxLength(40) bssid?: string;
+  @IsOptional() @Matches(/^\d{6}$/, { message: 'Mã điểm chấm công gồm 6 số' }) checkpoint?: string;
 }
 
 export class DecideOtDto {
@@ -165,6 +170,10 @@ export class ClockPolicyDto {
   @IsOptional() @IsNumber() @Min(-90) @Max(90) lat?: number | null;
   @IsOptional() @IsNumber() @Min(-180) @Max(180) lng?: number | null;
   @IsOptional() @IsInt() @Min(30) @Max(5000) radiusM?: number | null;
+  /** Phase 70 */
+  @IsOptional() @IsArray() @ArrayMaxSize(30) @Matches(/^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$/, { each: true, message: 'BSSID dạng aa:bb:cc:dd:ee:ff' }) allowedBssids?: string[];
+  @IsOptional() @IsBoolean() requireCheckpoint?: boolean;
+  @IsOptional() @IsInt() @Min(5) @Max(5000) maxAccuracyM?: number | null;
 }
 
 export class LeaveRequestDto {

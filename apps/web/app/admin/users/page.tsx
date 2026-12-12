@@ -95,6 +95,7 @@ export default async function UsersPage({ searchParams: sp }: { searchParams: SP
                   {u.isActive ? <Badge variant="success" className="whitespace-nowrap">Hoạt động</Badge> : <Badge variant="destructive" title={u.lockReason ?? ''}>Khoá{u.lockReason ? `: ${u.lockReason}` : ''}</Badge>}
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-right">
+                  <Link href={`/admin/users/${u.id}/sessions`} className={`${ui.small} mr-1`}>Thiết bị</Link>
                   <UserDialog user={u} positions={positions} props={props} />
                 </TableCell>
               </TableRow>

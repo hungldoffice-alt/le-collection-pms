@@ -322,20 +322,26 @@ export function EndContractButton({ id, today }: { id: string; today: string }) 
 
 // ------------------------------------------------------------ tự phục vụ
 
-/** Vị trí điện thoại (nếu cho phép), tối đa 6 giây; không có thì chấm theo mạng nội bộ */
+/** Vị trí điện thoại (nếu cho phép) kèm sai số, tối đa 6 giây; không có thì chấm theo mạng nội bộ / mã điểm chấm công */
 const where = () =>
-  new Promise<{ lat: number; lng: number } | undefined>((ok) => {
+  new Promise<{ lat: number; lng: number; accuracy?: number } | undefined>((ok) => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) return ok(undefined);
-    navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude }), () => ok(undefined), { timeout: 6000, maximumAge: 60_000 });
+    navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }), () => ok(undefined), { timeout: 6000, maximumAge: 60_000, enableHighAccuracy: true });
   });
 
 export function ClockButtons({ open }: { open: boolean }) {
   const { go, pending, note, setMsg } = useAct();
+  // Phase 70: mã 6 số đang hiện trên màn hình đặt tại cơ sở (khi cơ sở bắt buộc)
+  const [code, setCode] = useState('');
+  const cp = code.length === 6 ? code : undefined;
   return (
     <div className="space-y-2">
+      <label className="block text-sm">Mã điểm chấm công (nếu cơ sở yêu cầu)
+        <input className={cn(ui.input, 'mt-1 w-40 font-mono tracking-widest')} inputMode="numeric" autoComplete="off" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} placeholder="6 số" />
+      </label>
       <div className="grid grid-cols-2 gap-3">
-        <button className={cn(ui.primary, 'h-14 text-base')} disabled={pending || open} onClick={() => go(async () => clock('IN', await where()), (d) => setMsg(`Đã chấm vào lúc ${d.time}${d.lateMinutes ? `, muộn ${d.lateMinutes} phút` : ''}`))}>Vào ca</button>
-        <button className={cn(ui.ghost, 'h-14 text-base')} disabled={pending || !open} onClick={() => go(async () => clock('OUT', await where()), (d) => setMsg(`Đã chấm ra lúc ${d.time}${d.otRequestedMinutes ? `, ${d.otRequestedMinutes} phút quá ca chờ quản lý duyệt tăng ca` : ''}`))}>Ra ca</button>
+        <button className={cn(ui.primary, 'h-14 text-base')} disabled={pending || open} onClick={() => go(async () => clock('IN', await where(), cp), (d) => setMsg(`Đã chấm vào lúc ${d.time}${d.lateMinutes ? `, muộn ${d.lateMinutes} phút` : ''}`))}>Vào ca</button>
+        <button className={cn(ui.ghost, 'h-14 text-base')} disabled={pending || !open} onClick={() => go(async () => clock('OUT', await where(), cp), (d) => setMsg(`Đã chấm ra lúc ${d.time}${d.otRequestedMinutes ? `, ${d.otRequestedMinutes} phút quá ca chờ quản lý duyệt tăng ca` : ''}`))}>Ra ca</button>
       </div>
       {note}
     </div>

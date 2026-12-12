@@ -635,7 +635,7 @@ export interface LinenManifest {
 
 /** Phase 29: tăng ca / làm đêm chờ duyệt, điều kiện chấm công */
 export interface PendingOt { id: string; date: string; employee: { code: string; fullName: string; department: string; propertyId: string }; homePropertyId: string; workedPropertyId: string; checkIn: string | null; checkOut: string | null; workedMinutes: number; otRequestedMinutes: number; nightRequestedMinutes: number }
-export interface ClockPolicy { propertyId: string; enforce: boolean; allowedCidrs: string[]; lat: string | null; lng: string | null; radiusM: number | null }
+export interface ClockPolicy { propertyId: string; enforce: boolean; allowedCidrs: string[]; lat: string | null; lng: string | null; radiusM: number | null; allowedBssids?: string[]; requireCheckpoint?: boolean; maxAccuracyM?: number | null }
 
 /** Phase 30: sự cố trong kỳ ở */
 export type IncidentStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';

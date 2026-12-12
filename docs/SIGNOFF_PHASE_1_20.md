@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–68, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–72, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -22,7 +22,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #96 `fix/hardening-53-56` | 53–56 | Chờ gộp (sau #95) |
 | #97 `fix/hardening-57-60` | 57–60 | Chờ gộp (sau #96) |
 | #98 `fix/hardening-61-64` | 61–64 | Chờ gộp (sau #97) |
-| PR này `fix/hardening-65-68` | 65–68 | Chờ gộp (sau #98) |
+| #99 `fix/hardening-65-68` | 65–68 | Chờ gộp (sau #98) |
+| PR này `fix/hardening-69-72` | 69–72 | Chờ gộp (sau #99) |
 
 ## Ma trận kiểm soát
 
@@ -158,6 +159,15 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 67 | Báo cáo cho điều hành / kiểm toán | bản tóm tắt không tên khách gửi `AUDIT_DIGEST_WEBHOOK_URL` / `ALERT_WEBHOOK_URL`; `bi/executive.auditExceptions` đếm đang mở theo cơ sở; trang `/audit-exceptions` (kiểm toán độc lập đọc được); giải trình ≥ 10 ký tự, quyền `SYS.AUDIT.EXCEPTION`, người bị nêu tên không tự giải trình | `hardening-18.spec` |
 | 68 | Hàng đợi webhook gửi đi + hàng chết | `webhook_deliveries` (CHECK URL http/https); mọi webhook cũ (cảnh báo bảo mật, giấy phép, điện nước, khảo sát điểm thấp) chuyển qua `OutboundWebhookService.enqueue`; gửi ngay một lần, lỗi thì thử lại 30 giây × 2ⁿ (trần 6 giờ, nhiễu 10%), quá `WEBHOOK_MAX_ATTEMPTS` (8) vào `DEAD`; nhận việc bằng `FOR UPDATE SKIP LOCKED` (nhiều worker không gửi trùng); chữ ký `X-LC-Signature` HMAC-SHA256 trên `timestamp.body` (`WEBHOOK_SIGNING_SECRET`), `X-LC-Delivery` để đối tác chống trùng; xem / gửi lại một hoặc hàng loạt (quản trị chuỗi, nhật ký `webhook.replay`); danh sách ẩn query của URL; trang `/admin/integrations` | `hardening-18.spec` |
 | 68 | Khoá API đối tác xoay không gián đoạn | `api_keys` (chỉ lưu SHA-256, so sánh hằng thời gian), gắn tài khoản dịch vụ (không gắn tài khoản quản trị) nên dùng chung phân quyền; header `X-API-Key` / `Authorization: ApiKey`; xoay: khoá mới dùng ngay, khoá cũ còn hiệu lực `graceHours` (mặc định `API_KEY_GRACE_HOURS` 24, tối đa 168), tắt sớm được; thu hồi có lý do; khoá hiện một lần; không dùng cho realtime; không áp bắt buộc 2 lớp cho khoá máy | `hardening-18.spec` |
+| 69 | Hiệu suất mẻ sản xuất | `production_batches` (giặt / nước, CHECK số lượng ≥ 0, hiệu suất 0–10000 phần vạn): hiệu suất = thành phẩm / (thành phẩm + phế phẩm) làm tròn xuống; mục tiêu theo mẻ hoặc `PRODUCTION_TARGET_YIELD_BP_WATER` (9800) / `_LAUNDRY` (9700); dưới mục tiêu đánh dấu `below_target` và báo `production.yield` qua hàng đợi webhook `PRODUCTION_ALERT_WEBHOOK_URL`; nguyên liệu có mặt hàng kho thì lập phiếu xuất kho (TK 632 hoặc nhóm chi phí hợp lệ) cùng transaction, xuất quá tồn thì không ghi mẻ; số mẻ `SXN/SXG yymmdd-nnn` khoá theo cơ sở; quyền `IV.PRODUCTION`; báo cáo hiệu suất gộp theo tổng số lượng; trang `/production` | `hardening-19.spec` |
+| 69 | Sổ vỏ bình 20L ký quỹ | `container_accounts` (một nơi nhận: cơ sở trong chuỗi hoặc khách sỉ, CHECK đúng một; UNIQUE theo xưởng + loại vỏ + nơi nhận), `container_moves` (giao / nhận / mất, CHECK số lượng > 0); khoá sổ `FOR UPDATE` mỗi lần ghi; nhận vỏ / ghi mất không vượt số vỏ nơi nhận đang giữ; ký quỹ giao theo đơn giá hiện hành, hoàn theo bình quân đang giữ; mất vỏ cần lý do (xác nhận mức 2 `iv.container_loss`), ký quỹ phần đó chuyển sang giữ lại; ngừng sổ chặn giao, vẫn nhận vỏ; quyền `IV.CONTAINER`; báo cáo ký quỹ phải hoàn / giữ lại (không tự ghi sổ cái) | `hardening-19.spec` |
+| 70 | Chặn chấm công giả vị trí | `clock_policies` thêm `allowed_bssids`, `require_checkpoint`, `max_accuracy_m` (CHECK 5–5000 m): khi bật kiểm tra, ứng dụng báo vị trí giả lập luôn bị từ chối; khớp BSSID Wi-Fi của cơ sở là đạt; bắt buộc mã điểm chấm công thì IP / vùng không còn đủ; định vị có sai số 0 hoặc lớn hơn mức cho phép không tính là trong vùng; lần bị từ chối ghi nhật ký `hr.clock_rejected` (có cờ giả lập, sai số, BSSID, đã nhập mã) | `hardening-19.spec`, `hr.spec` |
+| 70 | Mã điểm chấm công đổi mỗi phút | HMAC-SHA256(`CLOCK_CHECKPOINT_SECRET`, hoặc `JWT_SECRET`) của cơ sở + phút → 6 số; nhận mã phút hiện tại và phút trước (hết hạn sau 2 phút), riêng từng cơ sở, so sánh hằng thời gian; `GET properties/:id/clock-checkpoint` cho quản lý / nhân sự có `HR.ATTENDANCE`; màn hình `/hr/checkpoint` tự đổi mã; ô nhập mã trên nút chấm công | `hardening-19.spec` |
+| 70 | Phiên đăng nhập theo thiết bị, thu hồi từng máy | `user_sessions` (mỗi lần đăng nhập một phiên, JWT mang `sid`; mã thiết bị ngẫu nhiên cookie `lc_did` → `X-Device-Id`, trình duyệt / IP / lần hoạt động cuối cập nhật tối đa 5 phút một lần); phiên bị thu hồi thì token đó bị từ chối ngay và socket realtime phòng `session:<sid>` bị ngắt, các máy khác không ảnh hưởng; tự thu hồi / đăng xuất máy khác tại `/me/security`; quản lý (`SYS.SESSION`) / CNTT (`SYS.USER`) xem và thu hồi tại `/admin/users/<id>/sessions` (lý do, xác nhận mức 2 `sys.session_revoke`, nhật ký nhạy cảm), không đụng tài khoản quản trị; khoá tài khoản / nghỉ việc / đổi hoặc đặt lại mật khẩu / bật tắt 2 lớp đánh dấu mọi phiên khác đã thu hồi; token cũ không có `sid` hết hạn tự nhiên | `hardening-19.spec`, `auth.spec`, `access.spec`, `hardening-17.spec` |
+| 71 | Gắn nguồn tiếp thị cho đặt phòng | `reservations.utm_source / utm_medium / utm_campaign / referral_code` (chuẩn hoá viết thường, giá trị lạ bị bỏ; chỉ mục theo chiến dịch); trang đặt phòng `/book?utm_…&ref=` chuyển vào giữ phòng; form / API đặt phòng nhận các trường này | `hardening-19.spec`, `@lc/shared attribution.test` |
+| 71 | Lợi nhuận ròng theo kênh / chiến dịch | `marketing_campaigns` (mã = utm_campaign, CHECK chữ thường), `campaign_spends` (CHECK > 0); quyền `SM.CAMPAIGN` (quản lý, kinh doanh), chiến dịch chung chuỗi chỉ tài khoản toàn chuỗi; `GET marketing/roi`: theo ngày đến, đặt phòng đã xác nhận / đang ở / đã đi, không tính Nội bộ; doanh thu = giá từng đêm + giường phụ; hoa hồng = bảng hoa hồng đã ghi nhận; giảm giá khuyến mãi từ nhật ký áp mã; ròng = doanh thu − hoa hồng − quảng cáo; hiệu quả = ròng / (hoa hồng + giảm giá + quảng cáo); trang `/marketing` | `hardening-19.spec` |
+| 72 | Dọn mã, phụ thuộc, chỉ mục | `scripts/check-console.mjs` (không sót `console.log` / `debugger`), `scripts/check-unused-deps.mjs` (dependencies khai mà không dùng) chạy trong CI; thêm 27 chỉ mục cho khoá ngoại bảng nhiều dòng (đặt phòng, thanh toán, kho, lịch ca…); `packages/db/scripts/check-fk-indexes.mjs` liệt kê 32 khoá ngoại còn lại (bảng cấu hình nhỏ) | CI, `check-migrations.mjs` |
+| 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
 - MCP chỉ có công cụ đọc; tài khoản AI dùng vai trò VIEWER và không có quyền ghi.
@@ -165,6 +175,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 69–72 (không làm lại)
+- Phiếu xuất kho theo bộ phận và tài khoản chi phí, khoá tồn chống xuất âm; giao nhận đồ vải với xưởng giặt (Phase 25).
+- Dải IP / vùng toạ độ chấm công (Phase 29); nhật ký lần chấm công bị từ chối; `token_version` huỷ mọi phiên khi khoá / đổi mật khẩu.
+- Kênh đặt phòng (`channel`), đại lý, hoa hồng ghi nhận khi trả phòng; mã khuyến mãi có nhật ký giá trước / sau.
+- Kiểm tra bí mật, giấy phép thư viện, ngày dd/mm/yyyy, rò sự kiện web trong CI; sổ tay khôi phục, kịch bản nghiệm thu (UAT).
 
 ### Đã có sẵn trước Phase 65–68 (không làm lại)
 - Phí huỷ / không đến theo chính sách mã giá, miễn giảm cần `FO.FEE.WAIVE`; danh sách cọc đang giữ; giá sàn và nhật ký ghi đè giá (Phase 18).
@@ -255,6 +271,11 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 66 "refresh token": hệ thống không có refresh token, phiên là JWT + `token_version` nên tăng phiên bản là thu hồi mọi token. Hết đình chỉ thì mở khoá tài khoản tay (Tài khoản > Mở khoá), không tự mở.
 - 68 webhook hoá đơn điện tử, xuất kế toán, khoá cửa: các tích hợp này hiện gọi ra theo yêu cầu (đồng bộ) hoặc chưa nối hãng, không phải webhook gửi đi; chỉ các webhook cảnh báo có sẵn được chuyển qua hàng đợi. Trợ lý MCP vẫn đăng nhập bằng tài khoản như cũ.
 
+- 69 cân / cảm biến đếm tự động ở dây chuyền: chưa có thiết bị, nhập tay theo mẻ. Ký quỹ vỏ không tự ghi sổ cái (TK 3386): kế toán hạch toán theo phiếu thu / chi; bán nước cho khách sỉ vẫn lập hoá đơn như hàng bán thường.
+- 70 đọc BSSID Wi-Fi và cờ vị trí giả lập: chỉ ứng dụng điện thoại gốc đọc được; trình duyệt (PWA) không đọc được nên nhân viên dùng trình duyệt chấm bằng mạng cơ sở, vị trí hoặc mã điểm chấm công. Phát hiện root / jailbreak, khoá thiết bị (device binding) cần ứng dụng gốc: chưa làm. Hệ thống không có refresh token nên "thu hồi refresh token" là thu hồi phiên (`sid`).
+- 71 kéo chi phí quảng cáo tự động (Facebook / Google Ads API) và hoa hồng OTA chưa ghi nhận (đặt phòng tương lai): chưa có kết nối, chi phí nhập tay, hoa hồng chỉ tính phần đã ghi nhận. Đặt phòng từ OTA không mang UTM (OneCMS chỉ đọc).
+- 72 xoá mã chết tự động: không chạy công cụ xoá hàng loạt (rủi ro); đã kiểm `console.log`, `debugger`, phụ thuộc thừa (không có) và thêm chỉ mục khoá ngoại. "Release sign-off" là bảng này cộng thẻ thao tác nhanh; nghiệm thu với người dùng theo `docs/UAT_ACCEPTANCE_SCRIPT.md`.
+
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
 - Jest từng bộ (chạy cả bộ một lần có lỗi chéo dữ liệu có từ trước, xem PR #79).
@@ -297,3 +318,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Phase 66: định biên được duyệt từng bộ phận từng cơ sở; ai nhận cảnh báo nhân sự (`HR_ALERT_WEBHOOK_URL`); số ngày báo trước hợp đồng (30) và hạn đăng ký BHXH (30).
 - Phase 67: ngưỡng chia nhỏ giảm trừ / hoàn (`SPLIT_ACTION_THRESHOLD_VND`, mặc định 1.000.000 ₫); ai nhận bản tóm tắt mỗi đêm (`AUDIT_DIGEST_WEBHOOK_URL`).
 - Phase 68: đặt `WEBHOOK_SIGNING_SECRET` và gửi cho bên nhận; số lần thử trước khi vào hàng chết (`WEBHOOK_MAX_ATTEMPTS`, 8); đối tác nào cần khoá API và tài khoản dịch vụ cho từng đối tác.
+- Phase 69: mục tiêu hiệu suất từng xưởng (mặc định nước 98%, giặt 97%), ai nhận cảnh báo (`PRODUCTION_ALERT_WEBHOOK_URL`); mức ký quỹ mỗi vỏ 20L; TK hạch toán ký quỹ (đề xuất 3386).
+- Phase 70: cơ sở nào bắt buộc mã điểm chấm công; BSSID Wi-Fi từng cơ sở (khi có ứng dụng điện thoại); sai số định vị tối đa (đề xuất 100 m); đặt `CLOCK_CHECKPOINT_SECRET` riêng.
+- Phase 71: danh sách chiến dịch thật và người nhập chi phí quảng cáo hằng ngày / tuần.
+- Phase 72: trưởng bộ phận ký thẻ thao tác nhanh trước khi dán tại quầy.

@@ -1,3 +1,4 @@
+import { revokeAllSessionsTx } from '../auth/session-store';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { EmploymentStatus, Prisma, ScPeriodStatus } from '@lc/db';
@@ -91,6 +92,7 @@ export class HrService {
           } else if (acc) {
             await tx.user.update({ where: { id: acc.id }, data: { tokenVersion: { increment: 1 } } });
           }
+          await revokeAllSessionsTx(tx, e.userId, u.username, `${label} (${e.code})`);
           revoked.push(e.userId);
         }
         const today = new Date(new Date().toISOString().slice(0, 10));

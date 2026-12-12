@@ -4,7 +4,7 @@ import { addDays, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
 import { AuthUser, can } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
-import { clockAllowed, nightMinutesBetween, overtimeRequested } from './labor';
+import { checkpointCode, clockAllowed, nightMinutesBetween, normBssid, overtimeRequested, verifyCheckpoint } from './labor';
 import type { AttendanceDto, ClockPolicyDto, DecideOtDto, ContractDto, CopyWeekDto, LeaveRequestDto, ProfileDto, RosterDto, ShiftDto, UpdateShiftDto } from './dto';
 
 /** Xem nhân sự: quản lý, kế toán, nhân sự. Sửa: quản lý, nhân sự. */
@@ -293,7 +293,7 @@ export class WorkforceService {
   }
 
   /** Nhân viên tự chấm công bằng tài khoản được liên kết hồ sơ */
-  async clock(u: AuthUser, action: 'IN' | 'OUT', now = new Date(), where: { ip?: string; lat?: number; lng?: number; propertyId?: string } = {}) {
+  async clock(u: AuthUser, action: 'IN' | 'OUT', now = new Date(), where: { ip?: string; lat?: number; lng?: number; propertyId?: string; accuracy?: number; mocked?: boolean; bssid?: string; checkpoint?: string } = {}) {
     const e = await this.prisma.employee.findUnique({ where: { userId: u.id } });
     if (!e || e.status === EmploymentStatus.TERMINATED || e.status === EmploymentStatus.SUSPENDED) throw new ForbiddenException('Tài khoản chưa gắn với hồ sơ nhân viên đang làm việc');
     const today = localDate(now);
@@ -308,9 +308,10 @@ export class WorkforceService {
       site = open?.workedPropertyId ?? e.propertyId;
     }
     const policy = await this.prisma.clockPolicy.findUnique({ where: { propertyId: site } });
-    const reject = clockAllowed(policy, where.ip ?? '', where.lat, where.lng);
+    const checkpointOk = where.checkpoint ? verifyCheckpoint(site, where.checkpoint, now.getTime()) : false;
+    const reject = clockAllowed(policy, { ip: where.ip ?? '', lat: where.lat, lng: where.lng, accuracy: where.accuracy, mocked: where.mocked, bssid: where.bssid, checkpointOk });
     if (reject) {
-      await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: u.username, propertyId: site, action: 'hr.clock_rejected', entity: 'employee', entityId: e.id, after: { action, ip: where.ip ?? null, hasLocation: where.lat !== undefined, reason: reject } }));
+      await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: u.username, propertyId: site, action: 'hr.clock_rejected', entity: 'employee', entityId: e.id, after: { action, ip: where.ip ?? null, hasLocation: where.lat !== undefined, accuracy: where.accuracy ?? null, mocked: where.mocked ?? null, bssid: normBssid(where.bssid), checkpointGiven: !!where.checkpoint, checkpointOk, reason: reject } }));
       throw new ForbiddenException(`Không chấm công được: ${reject}`);
     }
     const workedPropertyId = site !== e.propertyId ? site : null;
@@ -617,16 +618,22 @@ export class WorkforceService {
   }
 
   async clockPolicy(propertyId: string) {
-    return (await this.prisma.clockPolicy.findUnique({ where: { propertyId } })) ?? { propertyId, enforce: false, allowedCidrs: [], lat: null, lng: null, radiusM: null };
+    return (await this.prisma.clockPolicy.findUnique({ where: { propertyId } })) ?? { propertyId, enforce: false, allowedCidrs: [], lat: null, lng: null, radiusM: null, allowedBssids: [], requireCheckpoint: false, maxAccuracyM: null };
+  }
+
+  /** Phase 70: mã điểm chấm công đang hiệu lực (màn hình đặt tại cơ sở, quản lý mở). Trả số giây còn lại để màn hình tự đổi. */
+  clockCheckpoint(propertyId: string, now = Date.now()) {
+    return { propertyId, code: checkpointCode(propertyId, now), secondsLeft: 60 - Math.floor((now % 60_000) / 1000) };
   }
 
   async setClockPolicy(propertyId: string, dto: ClockPolicyDto, u: AuthUser) {
-    if (dto.enforce && !dto.allowedCidrs.length && !(dto.lat != null && dto.lng != null && dto.radiusM)) throw new BadRequestException('Bật kiểm tra cần ít nhất một dải IP hoặc toạ độ + bán kính');
-    const data = { enforce: dto.enforce, allowedCidrs: dto.allowedCidrs, lat: dto.lat ?? null, lng: dto.lng ?? null, radiusM: dto.radiusM ?? null, updatedBy: u.username };
+    const bssids = [...new Set((dto.allowedBssids ?? []).map((b) => normBssid(b)!).filter(Boolean))];
+    if (dto.enforce && !dto.allowedCidrs.length && !bssids.length && !dto.requireCheckpoint && !(dto.lat != null && dto.lng != null && dto.radiusM)) throw new BadRequestException('Bật kiểm tra cần ít nhất một dải IP, BSSID Wi-Fi, mã điểm chấm công hoặc toạ độ + bán kính');
+    const data = { enforce: dto.enforce, allowedCidrs: dto.allowedCidrs, lat: dto.lat ?? null, lng: dto.lng ?? null, radiusM: dto.radiusM ?? null, allowedBssids: bssids, requireCheckpoint: dto.requireCheckpoint ?? false, maxAccuracyM: dto.maxAccuracyM ?? null, updatedBy: u.username };
     return this.prisma.$transaction(async (tx) => {
       const before = await tx.clockPolicy.findUnique({ where: { propertyId } });
       const p = await tx.clockPolicy.upsert({ where: { propertyId }, create: { propertyId, ...data }, update: data });
-      await this.audit.log(tx, { actor: u.username, propertyId, action: 'hr.clock_policy', entity: 'clock_policy', entityId: propertyId, before: before ? { enforce: before.enforce, allowedCidrs: before.allowedCidrs, radiusM: before.radiusM } : null, after: { enforce: p.enforce, allowedCidrs: p.allowedCidrs, radiusM: p.radiusM }, sensitive: true });
+      await this.audit.log(tx, { actor: u.username, propertyId, action: 'hr.clock_policy', entity: 'clock_policy', entityId: propertyId, before: before ? { enforce: before.enforce, allowedCidrs: before.allowedCidrs, radiusM: before.radiusM, allowedBssids: before.allowedBssids, requireCheckpoint: before.requireCheckpoint, maxAccuracyM: before.maxAccuracyM } : null, after: { enforce: p.enforce, allowedCidrs: p.allowedCidrs, radiusM: p.radiusM, allowedBssids: p.allowedBssids, requireCheckpoint: p.requireCheckpoint, maxAccuracyM: p.maxAccuracyM }, sensitive: true });
       return p;
     });
   }

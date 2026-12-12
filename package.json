@@ -18,6 +18,8 @@
     "check:licenses": "node scripts/check-licenses.mjs",
     "check:listeners": "node scripts/check-web-listeners.mjs",
     "check:dates": "node scripts/check-date-format.mjs",
+    "check:console": "node scripts/check-console.mjs",
+    "check:deps": "node scripts/check-unused-deps.mjs",
     "hooks:install": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
