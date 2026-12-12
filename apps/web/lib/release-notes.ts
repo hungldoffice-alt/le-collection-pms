@@ -23,6 +23,18 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-16',
+    date: '2026-12-12',
+    title: 'Kho ảnh có duyệt; kiểm tra PCCC bằng mã QR; phiếu đăng ký, phiếu thu cọc tiếng Anh',
+    prs: 'Gia cố Phase 81–84',
+    items: [
+      { kind: 'Mới', text: 'Trang "Kho ảnh, tài liệu thương hiệu": tải ảnh đại diện, ảnh từng hạng phòng, thực đơn spa, sơ đồ. Ảnh chỉ hiện trên trang đặt phòng sau khi quản lý duyệt.', roles: [MG, SA] },
+      { kind: 'Mới', text: 'Trang "Kiểm tra PCCC, thiết bị": quét tem QR tại bình chữa cháy, đầu báo khói, máy phát, hồ bơi bằng điện thoại, chụp ảnh tại chỗ, ghi số đo pH, clo, nhiên liệu. Số đo ngoài ngưỡng hoặc quá hạn chưa kiểm sẽ báo quản lý.', roles: [HK, FO, MG] },
+      { kind: 'Mới', text: 'Đặt phòng có thêm "Phiếu đăng ký lưu trú" và "Phiếu thu cọc"; cùng folio tạm tính in được tiếng Việt, tiếng Anh hoặc song ngữ (tự chọn theo quốc tịch khách).', roles: [FO, MG, AC] },
+      { kind: 'Thay đổi', text: 'Trang đặt phòng trực tuyến hiện ảnh cơ sở và ảnh hạng phòng đã duyệt.' },
+    ],
+  },
+  {
     id: '2026-12-12-15',
     date: '2026-12-12',
     title: 'Mô phỏng mở cơ sở mới; phí thương hiệu, quản lý; cập nhật máy không làm gián đoạn',

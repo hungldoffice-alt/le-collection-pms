@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–80, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–84, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -25,7 +25,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #99 `fix/hardening-65-68` | 65–68 | Chờ gộp (sau #98) |
 | #100 `fix/hardening-69-72` | 69–72 | Chờ gộp (sau #99) |
 | #101 `fix/hardening-73-76` | 73–76 | Chờ gộp (sau #100) |
-| PR này `fix/hardening-77-80` | 77–80 | Chờ gộp (sau #101) |
+| #102 `fix/hardening-77-80` | 77–80 | Chờ gộp (sau #101) |
+| PR này `fix/hardening-81-84` | 81–84 | Chờ gộp (sau #102) |
 
 ## Ma trận kiểm soát
 
@@ -182,6 +183,15 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 79 | Migration không khoá bảng | `check-migrations.mjs` (từ migration `20270131…`): ALTER bảng lớn cần `SET lock_timeout`, CREATE INDEX bảng lớn phải CONCURRENTLY, ADD COLUMN NOT NULL phải có DEFAULT; `-- allow-blocking: <lý do>`; `docs/ZERO_DOWNTIME_MIGRATIONS.md` | CI; thử với migration vi phạm (3 lỗi) |
 | 80 | Kiểm tra kiến trúc tự động | `test/architecture.spec.ts`: module NestJS không vòng / không forwardRef; vòng thư mục không tăng (5 vòng cũ ghi nhận); hạ tầng không import nghiệp vụ; service ghi tiền phải có `AuditService`; controller không tự gắn guard | jest `architecture` 4/4 (CI) |
 | 80 | Hiến chương kiến trúc | `docs/ENTERPRISE_ARCHITECTURE_CHARTER.md`: cấu trúc, bảo mật, toàn vẹn tài chính, vận hành, phát hành, ngoài phạm vi | tài liệu |
+| 81 | Giới hạn kết nối CSDL | Compose `DATABASE_URL` thêm `connection_limit=${DB_POOL_SIZE:-20}&pool_timeout=${DB_POOL_TIMEOUT:-10}` (Prisma); số bản sao × pool < `max_connections` | `docker compose config` |
+| 81 | Giám sát sức khoẻ máy chủ | `/api/health`: bộ nhớ tiến trình (rss, heap), ổ đĩa vùng app / media (`statfs`, không lộ đường dẫn), số kết nối CSDL / `max_connections`; 503 khi ổ đĩa > `HEALTH_DISK_MAX_PCT` (90%), CSDL > `HEALTH_DB_MAX_MS`, Redis > `HEALTH_REDIS_MAX_MS`, kết nối > `HEALTH_DB_CONN_MAX_PCT`; Docker healthcheck dùng sẵn | jest `hardening-22` P81 |
+| 81 | Xoay vòng nhật ký, dọn tệp tạm | `x-logging` json-file 20m × 5 cho cả 9 dịch vụ; `TempCleanupService` mỗi giờ xoá tệp cũ hơn `TEMP_MAX_AGE_HOURS` trong `MEDIA_DIR/.tmp` và `lcpms-*` ở thư mục tạm (chỉ tệp thường, không theo symlink) | jest `hardening-22` P81 |
+| 82 | Kho ảnh / tài liệu (DAM) | `media_assets` (cơ sở, hạng phòng, loại HERO / ROOM_GALLERY / SPA_MENU / BRAND_KIT / FLOOR_PLAN / INSPECTION; CHECK sha256, đường dẫn không `..`, từ chối phải có lý do); tệp ở volume `MEDIA_DIR` (ghi tệp tạm rồi đổi tên); MIME xác định bằng magic bytes (JPEG / PNG / WebP / PDF; SVG, HTML, đổi đuôi bị 415), cỡ tối đa `MEDIA_MAX_BYTES` chặn ngay ở multer; chặn trùng theo SHA-256; ảnh thu nhỏ JPEG bằng thư viện JS thuần (pngjs, jpeg-js; không libvips LGPL); quyền `SM.MEDIA` (quản lý, kinh doanh), duyệt `SM.MEDIA.APPROVE` (quản lý); audit `media.upload/approve/reject/archive/update`; trang `/media`; sao lưu hằng ngày nén `MEDIA_DIR` (bỏ `.tmp`) kèm SHA-256 cạnh bản CSDL | vitest `media.test.ts`; jest `hardening-22` P82 |
+| 82 | Chỉ ảnh đã duyệt ra ngoài | `GET public/media/:id` chỉ APPROVED, không bao giờ ảnh kiểm tra; `nosniff`, CSP chặn mã; trang đặt phòng `/book` (ảnh cơ sở, ảnh hạng phòng) đọc `booking/properties` / `availability` chỉ gồm ảnh APPROVED | jest `hardening-22` P82 |
+| 83 | Kiểm tra PCCC, thiết bị bằng QR | `inspection_checkpoints` (mã QR bí mật ≥ 16 ký tự, UNIQUE; tần suất ca / ngày / tuần / tháng theo giờ VN), `inspection_logs` (trigger cấm sửa / xoá, `qr_verified`, kỳ, số đo, ảnh), `inspection_alerts` (UNIQUE điểm + loại + kỳ); quét tem → ghi kết quả; ảnh bắt buộc phải do chính người kiểm tải lên trong `INSPECTION_PHOTO_MAX_AGE_MIN` phút, mỗi ảnh dùng một lần, không công khai; số đo hồ bơi (pH, clo), nhiên liệu máy phát, áp suất bình ngoài ngưỡng tự thành BẤT THƯỜNG; quyền `HK.INSPECT` (buồng, lễ tân, kỹ thuật, quản lý), danh mục / tem / xử lý cảnh báo `HK.INSPECT.CONFIG` (quản lý; người kiểm không xem được mã QR qua danh sách); đổi tem làm tem cũ vô hiệu (hỏi lại mức 2) | vitest `media.test.ts` (kỳ, ngưỡng); jest `hardening-22` P83 |
+| 83 | Cảnh báo bất thường / bỏ sót | Bất thường: cảnh báo ngay; bỏ sót: quét kỳ vừa hết mỗi `INSPECTION_SCAN_INTERVAL_MS` (khoá Redis, mỗi điểm mỗi kỳ một lần, điểm tạo giữa kỳ không tính); gửi realtime `property:<id>` và webhook `INSPECTION_WEBHOOK_URL` / `ALERT_WEBHOOK_URL` qua hàng đợi Phase 68; quản lý ghi cách xử lý để đóng; nhật ký tải Excel; trang `/inspections`, tem `/inspections/labels`, trang quét điện thoại `/inspections/scan/<mã>` | jest `hardening-22` P83 |
+| 84 | Bản in cho khách vi / en | Từ điển kiểu chặt `packages/shared/src/print-i18n.ts` (`PRINT_EN: PrintDict` bắt buộc đủ khoá), `printLabel` vi / en / song ngữ, đọc số tiền tiếng Anh `vndWordsEn`; `PrintDocument` nhận `lang` (MST, Số, Ngày, ô ký, In lúc, tên công ty tiếng Anh); folio tạm tính viết lại theo từ điển; mới: phiếu đăng ký lưu trú (không in số giấy tờ đã lưu), phiếu thu cọc (mỗi khoản một phiếu, số tiền bằng chữ); `?lang=vi|en|both`, mặc định theo quốc tịch khách | vitest `media.test.ts` (đủ khoá, không rỗng); `next build` |
+| 84 | Chặn chữ gõ cứng trong bản in cho khách | `scripts/check-print-i18n.mjs` trong CI: khung in chung và 3 bản in cho khách không được có chữ tiếng Việt ngoài từ điển (bỏ qua chú thích, dòng `i18n-ok` là thông báo cho nhân viên) | CI; thử chèn chữ cứng (bị chặn) |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
@@ -190,6 +200,13 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 81–84 (không làm lại)
+- `/api/health` kiểm CSDL, Redis, trạng thái tắt máy (Phase 11, 79); Docker healthcheck cho api, web, mcp.
+- Sao lưu hằng ngày có SHA-256, PITR (Phase 60); bản dự phòng lễ tân tự dọn sau 48 giờ.
+- Font Unicode tiếng Việt (Be Vietnam Pro, Lora, subset latin + vietnamese) cho mọi trang và bản in; in ra PDF bằng trình duyệt.
+- Khung in chuẩn `PrintDocument`, logo cơ sở (PR #91–#92); hoá đơn công khai đọc số tiền bằng chữ tiếng Việt.
+- Giấy phép PCCC, hợp đồng bảo trì và cảnh báo hết hạn (Phase 47); nhật ký sự cố khách (Phase 30).
 
 ### Đã có sẵn trước Phase 77–80 (không làm lại)
 - Báo cáo lãi lỗ chuỗi theo cơ sở có loại trừ nội bộ (Phase 27), BI điều hành (Phase 48), hợp đồng chủ sở hữu có phí quản lý (Phase 41).
@@ -311,6 +328,11 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 79 `CREATE INDEX CONCURRENTLY` trong migration Prisma: không chạy được trong transaction của Prisma, nên tạo tay theo sổ tay rồi ghi migration `IF NOT EXISTS`. Hai bản sao API cùng lúc chỉ khi bật profile `scale` (một máy chủ hiện tại cập nhật tuần tự).
 - 80 xoá 5 vòng phụ thuộc thư mục cũ (accounting–finance, ar–folio, folio–vouchers, reservations–revenue, mice–sales): không sửa hàng loạt trong PR này (rủi ro), test chặn vòng mới.
 
+- 81 thay hẳn cách ghi tệp xuất: tệp tải về (Excel / CSV) đã gửi thẳng từ bộ nhớ, không ghi ra đĩa nên không có tệp xuất tạm để dọn; dọn áp cho tệp tải lên dở và tệp tạm `lcpms-*`. Không đổi cấu hình Postgres (`max_connections`) trên máy chủ.
+- 82 kho ảnh chung của chuỗi (bộ nhận diện không thuộc cơ sở nào): cột `property_id` cho phép trống nhưng chưa mở giao diện; dùng mục Bộ nhận diện của từng cơ sở. Chưa có mẫu báo giá bán hàng (proposal) để chèn ảnh: khi có thì dùng `MediaService.approvedFor`. Không tạo ảnh thu nhỏ cho WebP / PDF (không có bộ giải mã JS thuần không phải LGPL); không xoá thông tin EXIF của ảnh gốc. Không có CDN.
+- 83 đọc mã QR bằng ứng dụng riêng / gắn NFC: dùng camera điện thoại mở đường dẫn trên tem. Ảnh lấy giờ máy chủ lúc tải lên (không tin giờ trong EXIF). Không chặn ảnh chụp sẵn từ thư viện máy (trình duyệt không phân biệt được); bù lại ảnh phải tải lên trong 30 phút và mỗi ảnh chỉ dùng một lần.
+- 84 bản in tiếng Anh cho mọi chứng từ nội bộ: chỉ chứng từ giao khách (folio tạm tính, phiếu đăng ký, phiếu thu cọc) có vi / en; phiếu nội bộ giữ tiếng Việt. Mô tả dòng folio (tên dịch vụ) in theo dữ liệu đã nhập, chưa dịch.
+
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
 - Jest từng bộ (chạy cả bộ một lần có lỗi chéo dữ liệu có từ trước, xem PR #79).
@@ -364,3 +386,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Phase 78: mức phí thương hiệu / tiếp thị / công nghệ / quản lý từng cơ sở và tháng bắt đầu áp dụng.
 - Phase 79: giờ cập nhật máy (ngoài giờ cao điểm lễ tân) và thời gian chờ `SHUTDOWN_DRAIN_MS`.
 - Phase 76: ai được bật khoá khẩn cấp ngoài quản trị (hiện chỉ ADMIN); số điện thoại đường dây nóng sự cố trong sổ tay; đơn vị ứng cứu bên ngoài.
+- Phase 81: số kết nối mỗi tiến trình (`DB_POOL_SIZE`, mặc định 20) và ngưỡng ổ đĩa báo lỗi (`HEALTH_DISK_MAX_PCT`, 90%); có chép thư mục `backups` (đã gồm kho ảnh) ra ổ ngoài / đám mây không.
+- Phase 82: ai được duyệt ảnh (mặc định quản lý cơ sở), cỡ ảnh tối đa (`MEDIA_MAX_BYTES`, 10 MB).
+- Phase 83: danh sách điểm kiểm tra thật từng cơ sở và tần suất; ngưỡng pH / clo theo quy chuẩn bể bơi đang áp dụng (mặc định 7,2–7,8 và 1–3 ppm), nhiên liệu máy phát tối thiểu (50%); kênh nhận cảnh báo (`INSPECTION_WEBHOOK_URL`).
+- Phase 84: nội dung điều khoản trên phiếu đăng ký (giờ nhận / trả phòng 14:00 / 12:00, hút thuốc, đồ quý giá) có đúng nội quy từng cơ sở không.

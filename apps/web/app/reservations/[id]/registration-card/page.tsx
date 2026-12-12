@@ -1,0 +1,71 @@
+import type { Metadata } from 'next';
+import { parsePrintLang, printLabel as L, printLines, type PrintKey, type PrintLangMode } from '@lc/shared';
+import type { ReservationOverview } from '@/lib/api';
+import { api, ApiError } from '@/lib/server-api';
+import { Alert } from '@/components/ui/alert';
+import { dmy } from '@/lib/format';
+import { PrintDocument } from '@/components/pms/print-document';
+import { defaultPrintLang, PrintLangSwitch } from '@/components/pms/print-lang';
+
+export const metadata: Metadata = { title: 'Registration card · Le Collection', robots: { index: false, follow: false } };
+const ERR_403 = 'Bạn không có quyền xem đặt phòng này.'; // i18n-ok: thông báo cho nhân viên
+const ERR_LOAD = 'Không tải được đặt phòng.'; // i18n-ok
+const n = (v: string | bigint) => Number(v).toLocaleString('vi-VN');
+
+/**
+ * Phase 84: phiếu đăng ký lưu trú khách ký khi nhận phòng (vi / en / song ngữ). Số giấy tờ, ngày sinh, địa chỉ để trống cho khách tự
+ * ghi: bản in không chứa số CCCD / hộ chiếu đã lưu (che dữ liệu cá nhân, Phase 62).
+ */
+export default async function RegistrationCardPage({ params, searchParams }: { params: { id: string }; searchParams: { lang?: string } }) {
+  let r: ReservationOverview;
+  try {
+    r = await api<ReservationOverview>(`/reservations/${params.id}/overview`);
+  } catch (e) {
+    return <Alert variant="destructive">{e instanceof ApiError && e.status === 403 ? ERR_403 : ERR_LOAD}</Alert>;
+  }
+  const lang: PrintLangMode = parsePrintLang(searchParams.lang, defaultPrintLang(r.guest.nationality));
+  const t = (k: PrintKey) => L(lang, k);
+  const title = lang === 'en' ? { title: t('regCardTitle') } : { title: L('vi', 'regCardTitle'), titleEn: lang === 'both' ? L('en', 'regCardTitle') : undefined };
+  const row = (k: PrintKey, v: React.ReactNode, wide = false) => (
+    <div className={wide ? 'col-span-2' : undefined}>
+      <dt className="text-xs text-muted-foreground">{t(k)}</dt>
+      <dd className="min-h-[1.75rem] border-b border-dotted border-border pb-0.5 font-medium">{v}</dd>
+    </div>
+  );
+  const rate = r.rooms.length ? r.rooms.map((x) => n(x.ratePerNight)).join(' / ') : '';
+  return (
+    <PrintDocument lang={lang} propertyId={r.property.id} {...title} docNo={r.code} date={r.checkIn} signatures={[t('guestSignature'), t('frontDesk')]} actions={<PrintLangSwitch base={`/reservations/${r.id}/registration-card`} lang={lang} />}>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-2">
+        {row('fullName', r.guest.fullName, true)}
+        {row('nationality', r.guest.nationality ?? '')}
+        {row('dateOfBirth', '')}
+        {row('idDocument', '')}
+        {row('phone', r.guest.phone ?? '')}
+        {row('email', r.guest.email ?? '')}
+        {row('vehicle', '')}
+        {row('address', '', true)}
+      </dl>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3">
+        {row('arrival', dmy(r.checkIn))}
+        {row('departure', dmy(r.checkOut))}
+        {row('nights', String(r.nights))}
+        {row('room', r.rooms.map((x) => x.number).join(', '))}
+        {row('roomType', [...new Set(r.rooms.map((x) => x.type.name))].join(', '))}
+        {row('mealPlan', t(`meal${r.mealPlan}` as PrintKey))}
+        {row('adults', String(r.adults))}
+        {row('children', String(r.children))}
+        {row('ratePerNight', r.houseUse ? '0' : rate)}
+        {row('eta', r.arrival.eta ?? '')}
+        {r.agent && row('company', r.agent.name)}
+        {row('confirmation', `${r.code}${r.agentRef ? ` · ${r.agentRef}` : ''}`)}
+      </dl>
+      <dl>{row('specialRequest', r.specialRequest ?? '', true)}</dl>
+      <ol className="list-decimal space-y-1 pl-5 text-xs">
+        {(['regCardTerms1', 'regCardTerms2', 'regCardTerms3', 'regCardTerms4'] as const).map((k) => (
+          <li key={k}>{printLines(lang, k).map((s, i) => <span key={i} className={i ? 'block text-muted-foreground' : 'block'}>{s}</span>)}</li>
+        ))}
+      </ol>
+      <p className="text-xs text-muted-foreground">{t('taxIncludedNote')}</p>
+    </PrintDocument>
+  );
+}

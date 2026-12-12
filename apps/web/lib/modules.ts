@@ -1,4 +1,4 @@
-import { Factory, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
+import { Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
 import { permImplies } from './perm';
 import type { Me } from './api';
 
@@ -70,6 +70,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/ws/hk', label: 'Trang chủ', icon: House, roles: [HK, FO, MG] },
       { href: '/hk', label: 'Buồng phòng', icon: BrushCleaning, roles: [HK, FO, MG] },
       { href: '/hk/linen', label: 'Giao nhận đồ vải', icon: Luggage, roles: [HK, MG] },
+      { href: '/inspections', label: 'Kiểm tra PCCC, thiết bị', icon: FireExtinguisher, roles: [HK, FO, MG] },
       { href: '/hotel-status', label: 'Sơ đồ phòng', icon: LayoutGrid, roles: [FO, MG, HK, VW] },
       { href: '/guest-services', label: 'Đồ thất lạc', icon: Luggage, roles: [FO, MG, HK] },
     ],
@@ -89,6 +90,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/revenue/yield', label: 'Giá theo công suất', icon: TrendingUp, roles: [SA, MG, FO] },
       { href: '/marketing', label: 'Chiến dịch, hiệu quả tiếp thị', icon: Megaphone, roles: [SA, MG, AC] },
       { href: '/esg', label: 'Phát triển bền vững (ESG)', icon: Leaf, roles: [MG, SA, HK, FO] },
+      { href: '/media', label: 'Kho ảnh, tài liệu thương hiệu', icon: Images, roles: [MG, SA] },
       { href: '/mice', label: 'Sự kiện MICE', icon: PartyPopper, roles: [SA, MG, FO, AC, FNB, HK] },
       { href: '/mice/tasks', label: 'Việc sự kiện theo bộ phận', icon: ListChecks, roles: [SA, MG, FNB, HK] },
       { href: '/dashboard', label: 'Báo cáo kinh doanh', icon: ChartLine, roles: [MG, SA, AC, FO, VW] },

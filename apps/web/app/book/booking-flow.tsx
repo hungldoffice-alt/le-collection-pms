@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { API_URL, vnd } from '@/lib/api';
 
-type Avail = { roomTypeId: string; name: string; maxAdults: number; ratePerNight: string; nights: number; total: string; available: number };
+type Img = { url: string; thumbUrl: string; alt: string; width: number | null; height: number | null };
+type Avail = { roomTypeId: string; name: string; maxAdults: number; ratePerNight: string; nights: number; total: string; available: number; images?: Img[] };
 type Hold = { holdToken: string; expiresAt: string; reservationCode: string; roomType: string; nights: number; total: string };
 
 const post = async (path: string, body: unknown) => {
@@ -18,7 +19,7 @@ const post = async (path: string, body: unknown) => {
 const today = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 const plus = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
-export function BookingFlow({ properties, utm }: { properties: { id: string; name: string }[]; utm?: { utmSource?: string; utmMedium?: string; utmCampaign?: string; referralCode?: string } }) {
+export function BookingFlow({ properties, utm }: { properties: { id: string; name: string; heroImage?: Img | null }[]; utm?: { utmSource?: string; utmMedium?: string; utmCampaign?: string; referralCode?: string } }) {
   const router = useRouter();
   const [propertyId, setProperty] = useState(properties[0].id);
   const [checkIn, setIn] = useState(plus(today(), 1));
@@ -78,8 +79,12 @@ export function BookingFlow({ properties, utm }: { properties: { id: string; nam
   };
 
   const input = 'rounded-md border border-border px-3 py-2';
+  const hero = properties.find((p) => p.id === propertyId)?.heroImage;
   return (
     <div className="space-y-5">
+      {/* Phase 82: ảnh đã duyệt trong kho ảnh của cơ sở */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {hero && <img src={API_URL + hero.url} alt={hero.alt} className="aspect-[16/7] w-full rounded-lg object-cover" />}
       <div className="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-4">
         <select className={input + ' sm:col-span-2'} value={propertyId} onChange={(e) => setProperty(e.target.value)}>
           {properties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -94,8 +99,12 @@ export function BookingFlow({ properties, utm }: { properties: { id: string; nam
       {!hold && list && (list.length === 0 ? <p className="text-sm">Hết phòng cho ngày đã chọn.</p> : (
         <ul className="space-y-3">
           {list.map((t) => (
-            <li key={t.roomTypeId} className="flex items-center justify-between rounded-lg border border-border p-4">
-              <div>
+            <li key={t.roomTypeId} className="flex items-center justify-between gap-3 rounded-lg border border-border p-4">
+              {t.images?.[0] && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={API_URL + t.images[0].thumbUrl} alt={t.images[0].alt || t.name} loading="lazy" className="h-20 w-28 shrink-0 rounded-md object-cover" />
+              )}
+              <div className="min-w-0 flex-1">
                 <div className="font-medium">{t.name}</div>
                 <div className="text-sm text-muted-foreground">{vnd(t.ratePerNight)} ₫/đêm · {t.nights} đêm · còn {t.available} phòng</div>
               </div>

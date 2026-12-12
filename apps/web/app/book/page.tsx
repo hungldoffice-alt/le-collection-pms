@@ -3,6 +3,7 @@ import { API_URL, type Property } from '@/lib/api';
 import { BookingFlow } from './booking-flow';
 
 /** Trang đặt phòng công khai cho khách (nhúng vào website hoặc gửi link). */
+type BookProp = Pick<Property, 'id' | 'name'> & { heroImage?: { url: string; thumbUrl: string; alt: string; width: number | null; height: number | null } | null };
 type SP = { utm_source?: string; utm_medium?: string; utm_campaign?: string; ref?: string };
 
 export default async function BookPage({ searchParams }: { searchParams: SP }) {
@@ -11,8 +12,8 @@ export default async function BookPage({ searchParams }: { searchParams: SP }) {
   const utm = { utmSource: pick(searchParams.utm_source), utmMedium: pick(searchParams.utm_medium), utmCampaign: pick(searchParams.utm_campaign), referralCode: pick(searchParams.ref) };
   // Cơ sở lưu trú đang hoạt động, đọc từ API công khai (cơ sở thêm mới tự hiện khi kích hoạt)
   const props = await fetch(`${API_URL}/booking/properties`, { cache: 'no-store' })
-    .then((r) => (r.ok ? (r.json() as Promise<Pick<Property, 'id' | 'name'>[]>) : []))
-    .catch(() => [] as Pick<Property, 'id' | 'name'>[]);
+    .then((r) => (r.ok ? (r.json() as Promise<BookProp[]>) : []))
+    .catch(() => [] as BookProp[]);
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="flex items-center gap-4">

@@ -1,0 +1,80 @@
+/**
+ * Phase 82: nhận diện loại tệp bằng "magic bytes" (vài byte đầu tệp), không tin phần mở rộng hay Content-Type trình duyệt gửi.
+ * Chỉ nhận JPEG, PNG, WebP (ảnh) và PDF (thực đơn spa, sơ đồ tầng, bộ nhận diện). SVG / HTML bị từ chối (có thể chứa mã chạy).
+ */
+export type MediaMime = 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf';
+
+export const MEDIA_EXT: Record<MediaMime, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
+
+export const MEDIA_CATEGORIES = ['HERO', 'ROOM_GALLERY', 'SPA_MENU', 'BRAND_KIT', 'FLOOR_PLAN', 'INSPECTION'] as const;
+export type MediaCategoryCode = (typeof MEDIA_CATEGORIES)[number];
+
+export const MEDIA_CATEGORY_LABEL: Record<MediaCategoryCode, string> = {
+  HERO: 'Ảnh đại diện',
+  ROOM_GALLERY: 'Ảnh hạng phòng',
+  SPA_MENU: 'Thực đơn spa',
+  BRAND_KIT: 'Bộ nhận diện',
+  FLOOR_PLAN: 'Sơ đồ mặt bằng',
+  INSPECTION: 'Ảnh kiểm tra',
+};
+
+/** Loại nào được nhận định dạng gì: ảnh phòng / ảnh chính chỉ là ảnh; thực đơn, sơ đồ, bộ nhận diện nhận thêm PDF */
+export const MEDIA_ALLOWED: Record<MediaCategoryCode, MediaMime[]> = {
+  HERO: ['image/jpeg', 'image/png', 'image/webp'],
+  ROOM_GALLERY: ['image/jpeg', 'image/png', 'image/webp'],
+  SPA_MENU: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
+  BRAND_KIT: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
+  FLOOR_PLAN: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
+  INSPECTION: ['image/jpeg', 'image/png', 'image/webp'],
+};
+
+const starts = (b: Uint8Array, sig: number[], at = 0) => b.length >= at + sig.length && sig.every((v, i) => b[at + i] === v);
+
+export function sniffMime(b: Uint8Array): MediaMime | null {
+  if (starts(b, [0xff, 0xd8, 0xff])) return 'image/jpeg';
+  if (starts(b, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png';
+  if (starts(b, [0x52, 0x49, 0x46, 0x46]) && starts(b, [0x57, 0x45, 0x42, 0x50], 8)) return 'image/webp';
+  if (starts(b, [0x25, 0x50, 0x44, 0x46, 0x2d])) return 'application/pdf';
+  return null;
+}
+
+/** Kích thước ảnh đọc từ phần đầu tệp (không giải mã ảnh). null nếu không đọc được. */
+export function imageSize(b: Uint8Array, mime: MediaMime): { width: number; height: number } | null {
+  const u16be = (i: number) => (b[i] << 8) | b[i + 1];
+  const u32be = (i: number) => ((b[i] << 24) >>> 0) + (b[i + 1] << 16) + (b[i + 2] << 8) + b[i + 3];
+  const u16le = (i: number) => b[i] | (b[i + 1] << 8);
+  const u24le = (i: number) => b[i] | (b[i + 1] << 8) | (b[i + 2] << 16);
+  if (mime === 'image/png') return b.length >= 24 ? { width: u32be(16), height: u32be(20) } : null;
+  if (mime === 'image/jpeg') {
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) return null;
+      const marker = b[i + 1];
+      const len = u16be(i + 2);
+      // SOF0..SOF15 trừ DHT(C4), JPG(C8), DAC(CC)
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) return { height: u16be(i + 5), width: u16be(i + 7) };
+      i += 2 + len;
+    }
+    return null;
+  }
+  if (mime === 'image/webp' && b.length >= 30) {
+    const chunk = String.fromCharCode(b[12], b[13], b[14], b[15]);
+    if (chunk === 'VP8X') return { width: 1 + u24le(24), height: 1 + u24le(27) };
+    if (chunk === 'VP8 ') return { width: u16le(26) & 0x3fff, height: u16le(28) & 0x3fff };
+    if (chunk === 'VP8L') {
+      const bits = b[21] | (b[22] << 8) | (b[23] << 16) | (b[24] << 24);
+      return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 };
+    }
+  }
+  return null;
+}
+
+/** Kiểm một tệp tải lên: đúng loại cho phép, không rỗng, không quá cỡ. Trả mã lỗi (để API dịch) hoặc null. */
+export function validateMedia(b: Uint8Array, category: MediaCategoryCode, maxBytes: number): { mime: MediaMime } | { error: 'EMPTY' | 'TOO_LARGE' | 'UNKNOWN_TYPE' | 'TYPE_NOT_ALLOWED' } {
+  if (!b.length) return { error: 'EMPTY' };
+  if (b.length > maxBytes) return { error: 'TOO_LARGE' };
+  const mime = sniffMime(b);
+  if (!mime) return { error: 'UNKNOWN_TYPE' };
+  if (!MEDIA_ALLOWED[category].includes(mime)) return { error: 'TYPE_NOT_ALLOWED' };
+  return { mime };
+}

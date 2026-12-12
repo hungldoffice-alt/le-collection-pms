@@ -121,11 +121,15 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `HK.ASSIGN` | Phân công dọn phòng | ✓ | ✓ |  |  |  |  |  |  |  |
 | `HK.OOO` | Khoá phòng hỏng (OOO / OOS) và trả lại | ✓ | ✓ |  |  |  |  |  |  |  |
 | `HK.LINEN` | Giao nhận đồ vải với xưởng giặt (gửi, đếm nhận về), danh mục đồ vải | ✓ |  |  | ✓ |  |  |  |  |  |
+| `HK.INSPECT` | Kiểm tra PCCC, máy phát, hồ bơi: quét mã QR tại điểm, chụp ảnh, ghi số đo | ✓ | ✓ |  | ✓ |  |  |  |  |  |
+| `HK.INSPECT.CONFIG` | Danh mục điểm kiểm tra, in tem QR, xem lịch sử và xử lý cảnh báo bỏ sót / bất thường | ✓ |  |  |  |  |  |  |  |  |
 | `HK.ECO` | Ghi khách chọn dùng lại khăn / bỏ dọn phòng (sống xanh) | ✓ | ✓ |  | ✓ |  |  |  |  |  |
 | `HK.UTILITY.ALERT` | Xử lý cảnh báo điện, nước, gas tăng bất thường (kiểm tra rò rỉ, ghi kết quả) | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `HK.LOSTFOUND` | Ghi nhận, trả đồ thất lạc | ✓ | ✓ |  | ✓ |  |  |  |  |  |
 | `SM.AGENT` | Tạo, sửa đại lý / công ty | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SM.CONTRACT` | Hợp đồng, allotment | ✓ |  |  |  |  |  | ✓ |  |  |
+| `SM.MEDIA` | Kho ảnh theo cơ sở / hạng phòng (ảnh đại diện, ảnh phòng, thực đơn spa, sơ đồ, bộ nhận diện): tải lên, xem | ✓ |  |  |  |  |  | ✓ |  |  |
+| `SM.MEDIA.APPROVE` | Duyệt / từ chối ảnh trước khi dùng cho trang đặt phòng, báo giá | ✓ |  |  |  |  |  |  |  |  |
 | `SM.ESG` | Báo cáo phát triển bền vững (ESG): nhựa tránh được, điện nước mỗi đêm khách, khách chọn sống xanh | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SM.CAMPAIGN` | Chiến dịch tiếp thị (mã UTM), chi phí quảng cáo, báo cáo lợi nhuận theo kênh | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SM.RATE` | Mã giá, bảng giá, gói, dịch vụ đặc biệt | ✓ | ✓ |  |  |  |  | ✓ |  |  |

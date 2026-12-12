@@ -54,6 +54,8 @@ jobs:
         run: node scripts/check-date-format.mjs
       - name: Không sót console.log / debugger (Phase 72)
         run: node scripts/check-console.mjs
+      - name: Bản in cho khách lấy nhãn từ từ điển vi / en (Phase 84)
+        run: node scripts/check-print-i18n.mjs
       - name: Phụ thuộc khai báo nhưng không dùng (Phase 72)
         run: node scripts/check-unused-deps.mjs
       - run: pnpm install --frozen-lockfile

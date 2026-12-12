@@ -1,5 +1,5 @@
 import { runsBackground } from '../common/runtime-role';
-import { BadRequestException, ConflictException, GoneException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, ConflictException, GoneException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { ReservationStatus } from '@lc/db';
 import { fromDbDate, nightsBetween, toDbDate, hasRooms } from '@lc/shared';
 import { createHash, randomBytes } from 'crypto';
@@ -11,6 +11,7 @@ import { PrismaService, Tx } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { InventoryService } from '../reservations/inventory.service';
 import { ReservationsService } from '../reservations/reservations.service';
+import { MediaService, mediaImage } from '../media/media.service';
 
 const HOLD_SECONDS = () => +(process.env.ONLINE_HOLD_SECONDS ?? 600);
 /** Phase 37: đặt online đã xác nhận nhưng chờ chuyển khoản VietQR chỉ giữ phòng trong N phút (mặc định 20) */
@@ -38,12 +39,19 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     private readonly payments: PaymentsService,
     private readonly redis: RedisService,
     private readonly audit: AuditService,
+    @Optional() private readonly media?: MediaService,
   ) {}
 
   /** Cơ sở lưu trú đang hoạt động (bỏ spa, nhà hàng, cơ sở đang thiết lập, tạm ngưng, đã đóng) */
   async properties() {
     const rows = await this.prisma.property.findMany({ where: { status: 'ACTIVE' }, orderBy: { id: 'asc' }, select: { id: true, name: true, kind: true } });
-    return rows.filter((p) => hasRooms(p.kind)).map(({ id, name }) => ({ id, name }));
+    const list = rows.filter((p) => hasRooms(p.kind));
+    // Phase 82: chỉ ảnh đã duyệt (APPROVED) mới ra trang công khai
+    const imgs = (await this.media?.approvedFor(list.map((p) => p.id))) ?? [];
+    return list.map(({ id, name }) => {
+      const hero = imgs.find((m) => m.propertyId === id && m.category === 'HERO');
+      return { id, name, heroImage: hero ? mediaImage(hero) : null };
+    });
   }
 
   onModuleInit() {
@@ -64,12 +72,13 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     // Giới hạn bán (ngừng bán, CTA/CTD, số đêm tối thiểu/tối đa) chặn hẳn trên kênh online
     const blocked = new Set<string>();
     for (const t of types) if ((await checkRestrictions(this.prisma, t.id, checkIn, checkOut)).length) blocked.add(t.id);
+    const imgs = ((await this.media?.approvedFor([propertyId])) ?? []).filter((m) => m.category === 'ROOM_GALLERY' && m.roomTypeId);
     return types
       .filter((t) => !blocked.has(t.id))
       .map((t) => {
         const row = inv.find((i) => i.roomTypeId === t.id);
         const available = row ? Math.max(0, Math.min(...nights.map((n) => (row.available[n] ?? 0) - (held.get(`${t.id}|${n}`) ?? 0)))) : 0;
-        return { roomTypeId: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, ratePerNight: t.baseRate, nights: nights.length, total: t.baseRate * BigInt(nights.length), available };
+        return { roomTypeId: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, ratePerNight: t.baseRate, nights: nights.length, total: t.baseRate * BigInt(nights.length), available, images: imgs.filter((m) => m.roomTypeId === t.id).slice(0, 8).map(mediaImage) };
       })
       .filter((t) => t.available > 0);
   }
