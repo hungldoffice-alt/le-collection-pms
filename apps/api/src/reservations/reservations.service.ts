@@ -113,6 +113,7 @@ export class ReservationsService {
           ratePlanId: plan?.id ?? null,
           mealPlan: dto.mealPlan ?? plan?.mealPlan ?? 'RO',
           noPost: dto.noPost ?? false,
+          otaCollect: dto.otaCollect ?? false,
           houseUse,
           createdBy: actor,
         },

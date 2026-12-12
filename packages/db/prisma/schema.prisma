@@ -250,6 +250,8 @@ model Reservation {
   ratePlanId         String?              @map("rate_plan_id") @db.Uuid // mã giá (BAR, BB, NRF…)
   mealPlan           MealPlan             @default(RO) @map("meal_plan") // ăn sáng / bữa ăn kèm theo của đặt phòng; mặc định theo mã giá, lễ tân sửa được
   noPost             Boolean              @default(false) @map("no_post") // không cho ghi nợ vào phòng (F&B, spa phải thu ngay)
+  roomChargeLimit    BigInt?              @map("room_charge_limit") // hạn mức ghi nợ vào phòng (F&B, spa); null = không giới hạn
+  otaCollect         Boolean              @default(false) @map("ota_collect") // OTA đã thu tiền phòng (Expedia Collect…): tiền phòng vào folio "OTA thu hộ", dịch vụ khác vào folio khách
   houseUse           Boolean              @default(false) @map("house_use") // Nội bộ / Khách mời: giá 0, không tính phòng bán
   checkedOutAt       DateTime?            @map("checked_out_at")
   checkedOutOn       DateTime?            @map("checked_out_on") @db.Date // ngày kinh doanh lúc trả phòng (huỷ trả phòng chỉ trong ngày này)

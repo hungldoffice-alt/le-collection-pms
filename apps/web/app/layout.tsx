@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { IdleLock } from '@/components/pms/idle-lock';
 import { Be_Vietnam_Pro, Lora } from 'next/font/google';
 import { cookies, headers } from 'next/headers';
 import Link from 'next/link';
@@ -52,6 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <AccessProvider value={me}>
         <FeedbackProvider>
           <ConfirmProvider>
+          {user && <IdleLock />}
           <header className="sticky top-0 z-40 border-b border-border bg-white/80 pt-[env(safe-area-inset-top)] text-foreground backdrop-blur-md print:hidden">
             <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-2 sm:px-4">
               <Link href="/" className="mr-1 flex shrink-0 items-baseline gap-1.5 lg:w-[13.5rem]">

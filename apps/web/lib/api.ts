@@ -177,7 +177,7 @@ export interface SpaDay {
   appointments: SpaAppointment[];
   summary: { booked: number; completed: number; revenue: string; cancelled: number };
 }
-export interface InHouseGuest { reservationId: string; code: string; propertyId: string; propertyName: string; rooms: string[]; guestName: string; checkOut: string }
+export interface InHouseGuest { reservationId: string; code: string; propertyId: string; propertyName: string; rooms: string[]; guestName: string; checkOut: string; noPost?: boolean }
 export interface SpaSlot { time: string; therapistIds: string[]; resources: number }
 
 export interface FnbTable { id: string; name: string; seats: number }
@@ -369,7 +369,7 @@ export interface ReservationOverview {
   waitlist: { roomType: { id: string; code: string; name: string } | null; rooms: number } | null;
   sharers: { id: string; fullName: string; nationality: string; folioId: string | null; leftAt: string | null; room: string | null }[];
   agentRef: string | null; agent: { id: string; code: string; name: string } | null; contract: { id: string; code: string } | null; event: { id: string; code: string; name: string } | null;
-  ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan } | null; mealPlan: MealPlan; noPost: boolean; houseUse?: boolean;
+  ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan } | null; mealPlan: MealPlan; noPost: boolean; otaCollect?: boolean; roomChargeLimit?: string | null; houseUse?: boolean;
   property: { id: string; name: string; businessDate: string };
   checkIn: string; checkOut: string; nights: number; adults: number; children: number; createdAt: string; createdBy: string | null;
   guest: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; hasIdDocument: boolean; vip: string | null; tags: string[]; preferences: string | null; blacklisted: boolean; blacklistReason: string | null };

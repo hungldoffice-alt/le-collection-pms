@@ -1,5 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { routeFolioTx } from '../folio/routing';
+import { assertRoomChargeLimitTx } from '../folio/room-charge';
+import { maskGuestName } from '../fnb/fnb.service';
 import { FolioStatus, Prisma, PropertyKind, Role, ReservationStatus, SpaAppointment, SpaAppointmentStatus as S, SpaSettlement } from '@lc/db';
 import { AuthUser, can } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
@@ -272,6 +274,7 @@ export class SpaService {
         if (!r) throw new NotFoundException('Không có đặt phòng');
         if (r.status !== ReservationStatus.CHECKED_IN) throw new ConflictException('Khách chưa nhận phòng hoặc đã trả phòng, không ghi vào phòng được');
         if (r.noPost) throw new ConflictException('Đặt phòng này không cho ghi nợ vào phòng (No-Post): thu tiền ngay');
+        await assertRoomChargeLimitTx(tx, r, a.price);
         if (!r.folios.length) throw new ConflictException('Đặt phòng không có folio đang mở');
         property = await lockPropertyShared(tx, r.propertyId);
         // Đoàn chọn "mọi khoản vào folio tổng": ghi thẳng vào folio tổng của sự kiện
@@ -304,7 +307,7 @@ export class SpaService {
       orderBy: [{ propertyId: 'asc' }, { checkIn: 'asc' }],
       take: 100,
     });
-    return rs.map((r) => ({ reservationId: r.id, code: r.code, propertyId: r.propertyId, propertyName: r.property.name, rooms: r.rooms.map((x) => x.room.number), guestName: r.guest.fullName, checkOut: r.checkOut.toISOString().slice(0, 10) }));
+    return rs.map((r) => ({ reservationId: r.id, code: r.code, propertyId: r.propertyId, propertyName: r.property.name, rooms: r.rooms.map((x) => x.room.number), guestName: maskGuestName(r.guest.fullName), noPost: r.noPost, checkOut: r.checkOut.toISOString().slice(0, 10) }));
   }
 
   private async lockAppt(tx: Tx, id: string): Promise<SpaAppointment> {

@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMinSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { MealPlan } from '@lc/db';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -55,6 +55,8 @@ export class CreateReservationDto {
   @IsOptional() @IsIn(Object.values(MealPlan)) mealPlan?: MealPlan;
   /** Không cho ghi nợ vào phòng */
   @IsOptional() @IsBoolean() noPost?: boolean;
+  /** OTA thu tiền phòng (Expedia Collect, Agoda prepaid…) */
+  @IsOptional() @IsBoolean() otaCollect?: boolean;
   /** Nội bộ / Khách mời: giá 0, không tính phòng bán; bắt buộc với phòng loại Nội bộ. Cần quyền FO.RES.HOUSE_USE và lý do. */
   @IsOptional() @IsBoolean() houseUse?: boolean;
   @IsOptional() @IsString() @MaxLength(300) houseUseReason?: string;
@@ -83,6 +85,9 @@ export class UpdateReservationDto {
   @IsOptional() @IsString() @MaxLength(500) specialRequest?: string;
   @IsOptional() @IsString() @MaxLength(80) channel?: string;
   @IsOptional() @IsBoolean() noPost?: boolean;
+  @IsOptional() @IsBoolean() otaCollect?: boolean;
+  /** Hạn mức ghi nợ vào phòng (F&B, spa); chuỗi rỗng hoặc null = bỏ hạn mức */
+  @IsOptional() @ValidateIf((_, v) => v !== null && v !== '') @Matches(/^\d{1,15}$/, { message: 'roomChargeLimit phải là số nguyên VND' }) roomChargeLimit?: string | null;
   @IsOptional() @IsString() @MaxLength(80) segment?: string;
   @IsOptional() @IsString() @MaxLength(80) agentRef?: string;
   @IsOptional() @Matches(HHMM, { message: 'eta phải dạng HH:MM' }) eta?: string;

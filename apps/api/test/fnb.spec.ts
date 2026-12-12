@@ -84,7 +84,7 @@ describe('F&B: nhà hàng, bar', () => {
     await ctx.http().post(`/api/fnb-outlets/${pool.id}/checks`).send({ reservationId: res.body.id }).expect(409); // chưa nhận phòng
     await ctx.http().post(`/api/reservations/${res.body.id}/check-in`).expect(201);
     const inHouse = await ctx.http().get(`/api/properties/LE_GARDEN/fnb/in-house?q=202`).expect(200);
-    expect(inHouse.body[0]).toMatchObject({ reservationId: res.body.id, propertyId: P, rooms: ['202'], guestName: 'Ana García' });
+    expect(inHouse.body[0]).toMatchObject({ reservationId: res.body.id, propertyId: P, rooms: ['202'], guestName: 'Ana G.' }); // tên che bớt ở điểm bán
     const c = (await ctx.http().post(`/api/fnb-outlets/${pool.id}/checks`).send({ tableId: pool.tables[0].id, reservationId: res.body.id }).expect(201)).body;
     expect(c.guestName).toBe('Ana García');
     await ctx.http().post(`/api/fnb-checks/${c.id}/items`).send({ items: [{ menuItemId: poolMenu.find((m) => m.code === 'BAR04')!.id, quantity: 2 }] }).expect(201);
