@@ -157,7 +157,17 @@
   body[data-sidebar='collapsed'] .lc-sidebar { width: 4rem; }
 }
 @media print {
+  @page { size: A4; margin: 12mm; }
   .lc-main { padding-left: 0 !important; }
+  html, body { background: #fff !important; }
+  /* Phiếu đăng ký, folio, biên lai: không cắt ngang một dòng, đầu bảng lặp lại mỗi trang, bỏ bóng đổ / nền mờ */
+  tr, img, svg, .lc-print-keep { break-inside: avoid; page-break-inside: avoid; }
+  thead { display: table-header-group; }
+  tfoot { display: table-footer-group; }
+  h1, h2, h3 { break-after: avoid; }
+  * { box-shadow: none !important; backdrop-filter: none !important; }
+  a[href]::after { content: none !important; }
+  [data-print="hide"], button, nav[aria-label] { display: none !important; }
 }
 
 /*
