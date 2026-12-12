@@ -50,6 +50,11 @@ export const CONFIRM_RULES = {
   'qa.capa_reopen': { level: 1, label: 'Trả phiếu khắc phục về bộ phận làm lại' },
   'bi.disruption_verify': { level: 1, label: 'Xác minh bản tin gián đoạn (khoá nội dung)' },
   'bi.disruption_void': { level: 2, label: 'Huỷ bản tin gián đoạn đã ghi' },
+  'hk.auto_assign': { level: 1, label: 'Chia lại phòng cho nhân viên buồng phòng theo điểm công (thay phân công chưa dọn)' },
+  'iv.local_purchase': { level: 1, label: 'Ghi mua hàng không hoá đơn và nhập kho (không sửa được, chỉ huỷ)' },
+  'iv.local_purchase_void': { level: 2, label: 'Huỷ phiếu mua không hoá đơn (huỷ cả phiếu nhập kho và bút toán)' },
+  'sec.integrity_clear': { level: 2, label: 'Giải trình dấu hiệu phòng có người ở mà không tính tiền' },
+  'sys.automation_off': { level: 1, label: 'Ngừng quy tắc tự động' },
   'fo.stay_pass_reissue': { level: 1, label: 'Cấp lại QR dịch vụ phòng (QR cũ hết hiệu lực)' },
   'tax.rule_create': { level: 1, label: 'Thêm quy tắc thuế cho bộ phận (áp cho phát sinh từ ngày hiệu lực)' },
   'tax.rule_retire': { level: 1, label: 'Ngừng dùng quy tắc thuế' },
@@ -99,5 +104,5 @@ export const confirmLevel = (a: ConfirmAction): ConfirmLevel => CONFIRM_RULES[a]
 export const MIN_REASON = 3;
 /** Thao tác đụng tới tiền (huỷ dòng, điều chỉnh giảm, hoàn tiền mặt, giảm giá bill): lý do tối thiểu 10 ký tự, ghi nhật ký */
 export const MONEY_REASON = 10;
-export const MONEY_REASON_ACTIONS: readonly ConfirmAction[] = ['ch.void', 'ch.rebate', 'ch.refund', 'pos.discount', 'ch.fx_adjust', 'sys.api_key_revoke', 'pc.budget_override', 'fleet.void'];
+export const MONEY_REASON_ACTIONS: readonly ConfirmAction[] = ['ch.void', 'ch.rebate', 'ch.refund', 'pos.discount', 'ch.fx_adjust', 'sys.api_key_revoke', 'pc.budget_override', 'fleet.void', 'iv.local_purchase_void', 'sec.integrity_clear'];
 export const reasonMin = (a: ConfirmAction): number => (MONEY_REASON_ACTIONS.includes(a) ? MONEY_REASON : MIN_REASON);

@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–120, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–124, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -36,7 +36,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #110 `feat/voice-announcements` | Phát thông báo ra loa (yêu cầu 12/12, chọn “Cả 3 phần”) | Chờ gộp (sau #109) |
 | #111 `fix/hardening-109-112` | 109–112 | Chờ gộp (sau #110) |
 | #112 `fix/hardening-113-116` | 113–116 | Chờ gộp (sau #111) |
-| PR này `fix/hardening-117-120` | 117–120 | Chờ gộp (sau #112) |
+| #113 `fix/hardening-117-120` | 117–120 | Chờ gộp (sau #112) |
+| PR này `fix/hardening-121-124` | 121–124 | Chờ gộp (sau #113) |
 
 ## Ma trận kiểm soát
 
@@ -286,6 +287,18 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 119 | Điểm QA vào KPI quản lý cơ sở | KPI tháng thêm bộ phận `GM` (quản lý gắn với cơ sở): điểm QA bình quân lượt đã nộp (60%, mục tiêu `KPI_QA_SCORE_TARGET` 90) và tỷ lệ CAPA đóng đúng hạn (40%, `KPI_CAPA_ONTIME_PCT` 90) | jest `hardening-31` P119, `hardening-24` |
 | 120 | Bản tin gián đoạn có nguồn | `disruption_advisories` (bão, dừng tàu / bay, mất điện lưới, khác; nội dung, cấp độ, cơ quan phát, số hiệu, giờ bắt đầu / kết thúc, giờ mất điện) theo cơ sở; quyền `BI.DISRUPTION`; quản lý khác người ghi xác minh (`BI.DISRUPTION.VERIFY`, 409 `DISRUPTION_SELF_VERIFY`); gắn sự kiện bất khả kháng khi chưa xác minh; huỷ có lý do; không sửa / xoá (trigger `DISRUPTION_IMMUTABLE`); trang `/business-interruption` | vitest `phase-117-120`; jest `hardening-31` P120 |
 | 120 | Báo cáo thiệt hại gián đoạn | `GET properties/:id/business-interruption` theo sự kiện hoặc ≤ 92 ngày (quyền `BI.LOSS.REPORT`, kế toán / quản lý): phí huỷ / không đến được miễn, doanh thu phòng mất (giá × đêm, mỗi đặt phòng một lần), giảm giá gia hạn hỗ trợ, cọc giữ làm tín dụng, chi phí điện / nước / dầu tăng so với `BI_BASELINE_DAYS` (28) ngày trước, giờ mất điện; tách phần sự kiện có bản tin đã xác minh và phần chưa; tải Excel / CSV (`ExportService`), bản in có ô ký `/business-interruption/print` | vitest `phase-117-120`; jest `hardening-31` P120 |
+| 121 | Điểm công theo loại việc | `hk_credit_weights` theo cơ sở (`CHECKOUT_DIRTY` 100, `STAY_OVER` 50, `DEEP_CLEAN` 200, `VILLA_TURNOVER` 150, mỗi loại 10–1000; quyền `HK.CREDIT`, nhật ký trước / sau); bảng buồng phòng trả loại việc + điểm từng phòng; `hk_assignments.task_type`, `credits`, `auto_assigned` | vitest `phase-121-124`; jest `hardening-32` P121 |
+| 121 | Chia phòng cân bằng ±10% | người trong ca = nhân viên buồng phòng có ca (`roster_entries` SHIFT) ngày kinh doanh, chưa có lịch phân ca thì mọi nhân viên buồng phòng (ghi rõ); phòng đang dọn giữ người; thuật toán cố định (nặng trước cho người nhẹ nhất, rồi chuyển / đổi giảm chênh lệch); lệch so trung bình ≤ `HK_BALANCE_CORRIDOR_PCT` (10); xem trước không ghi, áp dụng cần `HK.ASSIGN`, nhật ký `hk.auto_assign`, realtime `hk.assigned`; `POST …/housekeeping/auto-assign` | vitest `phase-121-124`; jest `hardening-32` P121 |
+| 121 | Xếp lại thứ tự dọn theo giờ đến / VIP / nhận sớm | `reservations.early_check_in` (ô trên trang đặt phòng); thứ tự: nhóm ưu tiên → VIP hoặc xin nhận sớm → giờ đến sớm hơn → số phòng (`hkQueueCompare`); sửa giờ đến / nhận sớm phát realtime `hk.queue`, màn buồng phòng tự tải lại; tổng vệ sinh `rooms.deep_clean_due_at` (`POST rooms/:id/deep-clean`, phòng sạch chuyển Bẩn), dọn xong ghi `last_deep_clean_at` | jest `hardening-32` P121 |
+| 122 | Mua của người sản xuất không hoá đơn | `local_purchases` + `local_purchase_lines` (nhóm người bán, họ tên, địa chỉ, căn cước 12 số, nơi thu mua, người thu mua, tiền mặt / chuyển khoản + mã giao dịch, ảnh nhận hàng loại `LOCAL_PURCHASE` riêng tư, mỗi ảnh một phiếu); lưu cùng giao dịch với phiếu nhập kho (`postDocTx`), tiền mặt lấy số phiếu chi của bút toán; quyền `IV.LOCAL_PURCHASE` (thủ kho, kế toán, quản lý); số căn cước che trên danh sách và nhật ký; không sửa / xoá (trigger `LOCAL_PURCHASE_IMMUTABLE`), kế toán huỷ có lý do (huỷ cả phiếu kho) | vitest `phase-121-124`; jest `hardening-32` P122 |
+| 122 | Ngưỡng tiền mặt được trừ | cùng người bán + ngày + pháp nhân tổng từ `TAX_NONCASH_THRESHOLD_VND` (5 triệu) trả tiền mặt → 409 `CASH_NOT_DEDUCTIBLE`, xác nhận thì ghi `deductible = false`; bảng kê tính lại theo cả ngày | jest `hardening-32` P122 |
+| 122 | Bảng kê 02/TNDN theo pháp nhân | `GET local-purchases/tndn?month&org` (quyền `TAX.LOCAL_PURCHASE`, kế toán / quản lý; đủ số căn cước, nhật ký nhạy cảm `local_purchase.tndn_view`; ghi "chưa đủ cơ sở" khi chỉ có quyền một phần); tải Excel / CSV `BANG_KE_02TNDN` (`ExportService`), bản in `PrintDocument` "Mẫu số 02/TNDN" có ô ký; trang `/inventory/local-purchases` | jest `hardening-32` P122 |
+| 123 | Lượt mở khoá đối chiếu trạng thái PMS | `lock_access_events` (API / CSV / nhập tay, chống trùng, không sửa / xoá; quyền `SEC.LOCK.IMPORT`); thẻ khách mở phòng không có khách → `LOCK_GUEST`; thẻ nhân viên / tổng mở ban đêm (`INTEGRITY_NIGHT_HOURS` 22-6) → `LOCK_STAFF_NIGHT`; có khách = đặt phòng đang ở đêm đó / đêm trước hoặc vừa trả trong `INTEGRITY_GRACE_MIN` (30) phút | vitest `phase-121-124`; jest `hardening-32` P123 |
+| 123 | Buồng phòng, điện nước, thẻ chưa thu hồi | nút "Phòng trống mà có người đã ở" (`POST rooms/:id/found-used`, `HK_FOUND_USED`); quét sau Night Audit + nút quét lại: thẻ còn hiệu lực của đặt phòng huỷ / không đến / đã trả (`KEY_NOT_REVOKED`), điện / nước phòng trống (mã công tơ = số phòng, so 14 ngày, `ROOM_UTILITY_SPIKE_PCT`), phòng trống đã sạch bị chuyển bẩn ≥ 60 phút sau (`HK_DIRTY_VACANT`); không báo trùng | jest `hardening-32` P123 |
+| 123 | Cảnh báo `CRITICAL_UNBILLED_OCCUPANCY` | `occupancy_signals`; dấu hiệu mạnh hoặc ≥ 2 loại yếu cùng phòng / đêm → `security_alerts` CRITICAL (một cảnh báo mỗi phòng / đêm), realtime `security.alert`, webhook `INTEGRITY_WEBHOOK_URL` / `ALERT_WEBHOOK_URL`; giải trình ≥ 10 ký tự (`SEC.INTEGRITY`), người báo không tự giải trình, hết dấu hiệu thì đóng cảnh báo; trigger `OCCUPANCY_SIGNAL_IMMUTABLE`; trang `/integrity` | jest `hardening-32` P123 |
+| 124 | Quy tắc khi / nếu / thì theo cơ sở | `automation_rules` (sự kiện: đặt phòng mới, nhận / trả phòng, đổi trạng thái phòng, thu tiền; điều kiện chỉ trên trường liệt kê sẵn, phép so sánh cố định, không biểu thức; `validateRuleDef` cả web và API); quyền `SYS.AUTOMATION`; sửa = phiên bản mới cùng mã, bản cũ ngừng, không bật lại (trigger `AUTOMATION_RULE_IMMUTABLE`); nhật ký tạo / phiên bản / ngừng | vitest `phase-121-124`; jest `hardening-32` P124 |
+| 124 | Chỉ hành động duyệt sẵn, không đụng tiền | gắn nhãn khách, báo bộ phận (realtime `automation.notify`, thông báo trên /hk, /requests, /kitchen), yêu cầu đồ chào mừng theo gói (không ghi folio), dọn phòng trước; không hành động nào ghi folio / giá / giảm giá / thu hoàn tiền nên không vượt ngưỡng duyệt hay giá sàn | jest `hardening-32` P124 |
+| 124 | Chạy an toàn, có nhật ký | chạy sau commit, lỗi không ảnh hưởng thao tác gốc; một lần mỗi sự kiện / đối tượng (`automation_runs.dedupe_key`), trần `max_runs_per_day`; `automation_runs` không sửa / xoá; thử trước với mã đặt phòng (không thực hiện); tắt toàn bộ `AUTOMATION_ENABLED=off`; trang `/automation` | jest `hardening-32` P124 |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
@@ -294,6 +307,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 121–124 (không làm lại)
+- Phân công buồng phòng tay, chia đều theo số phòng, sơ đồ phòng realtime, ưu tiên phòng có khách đến chưa sạch (Phase 7), giờ đến dự kiến trên đặt phòng.
+- Lịch phân ca nhân viên, kho, phiếu nhập có bút toán và phiếu chi tiền mặt, ngưỡng tiền mặt hoá đơn mua vào 5 triệu (Phase 96).
+- Thẻ phòng theo vòng đời đặt phòng với adapter khoá chưa chọn hãng (Phase 31), chỉ số điện / nước (Phase 26, 54), cảnh báo bảo mật và quét bất thường (Phase 24), Night Audit có quét ngoại lệ (Phase 67).
+- Yêu cầu của khách cho bộ phận (Phase 116), thông báo realtime, mẫu tin tự động (mặc định tắt), nhãn hồ sơ khách.
 
 ### Đã có sẵn trước Phase 117–120 (không làm lại)
 - Nguồn đặt theo cơ sở (OTA, đại lý, web, trực tiếp, vãng lai), hoa hồng OTA theo đặt phòng, so giá web với OTA (Phase 110), giá đối thủ (Phase 102).
@@ -519,6 +538,11 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 119 làm mô-đun `qa/` riêng (không có `compliance/` theo đặc tả). Bộ tiêu chuẩn LC-BRAND là bản khởi đầu, chủ đầu tư chỉnh theo chuẩn thật. CAPA không tạo phiếu bảo trì tự động (bộ phận tự mở phiếu nếu cần sửa thiết bị).
 - 120 không tự lấy tin thời tiết / giao thông từ internet và không đọc đồng hồ điện thông minh: bản tin và chỉ số nhập tay từ nguồn chính thức. Báo cáo là chứng từ quản trị để gửi bảo hiểm / cơ quan thuế, không tự ghi bút toán.
 
+- 121 không có thư mục `rooms/` hay `hr/` riêng: làm trong `housekeeping/` (credits.ts). "AI" trong đặc tả là thuật toán cố định, không học máy. Chia lại chỉ khi người bấm (không tự chia lại cả ngày khi có đặt phòng mới), để nhân viên không bị đổi phòng giữa ca.
+- 122 đặc tả ghi mẫu 01/TNDN (Thông tư 78/2014); mẫu hiện hành là 02/TNDN (Thông tư 20/2026/TT-BTC, Nghị định 320/2025/NĐ-CP) nên in theo 02/TNDN. Không có thư mục `procurement/`: làm trong `inventory/`. Không đọc ảnh / căn cước tự động (OCR); không gửi bảng kê lên cơ quan thuế.
+- 123 chưa có hãng khoá nên không có API khoá đẩy tự động: nhập CSV xuất từ phần mềm khoá (hoặc adapter gọi API sau này). Không đọc đồng hồ điện thông minh: dùng chỉ số nhập tay của công tơ riêng phòng (mã công tơ = số phòng); phòng không có công tơ riêng thì không có dấu hiệu điện nước. Không so trực tiếp với doanh thu ghi folio: "có khách ở" trên PMS là đặt phòng đang ở, Night Audit đã ghi tiền phòng cho các đêm đó.
+- 124 không có thư mục `settings/` hay `events/`: mô-đun `automation/`. Không có hành động về tiền, giá, giảm giá, huỷ / đổi đặt phòng; không có hẹn giờ (chỉ theo sự kiện). Không gửi tin cho khách từ quy tắc (mẫu tin vẫn qua mô-đun tin nhắn có sẵn).
+
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
 - Jest từng bộ (chạy cả bộ một lần có lỗi chéo dữ liệu có từ trước, xem PR #79).
@@ -609,3 +633,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Phase 118: cơ sở nào thuộc cùng cụm (mặc định chưa gán; Phú Quốc / Côn Đảo…), thứ tự chuyển khách giữa các cơ sở chị em; bật mẫu tin "Xin xác nhận lại" không; xác suất không đến theo bậc (2 / 10 / 30%) có hợp số liệu thật không.
 - Phase 119: bộ tiêu chuẩn thương hiệu thật (mục, trọng số, mục bắt buộc ảnh), ngưỡng CAPA (85%), hạn khắc phục theo mức độ (2 / 7 / 14 ngày), tần suất kiểm mỗi cơ sở và người kiểm (quản lý cơ sở hay đoàn kiểm chuỗi).
 - Phase 120: ai ghi bản tin ở mỗi cơ sở (lễ tân trực hay quản lý), nguồn chính thức được chấp nhận (Trung tâm KTTV, Cảng vụ, hãng bay, điện lực), số ngày kỳ gốc so chi phí điện / nước (`BI_BASELINE_DAYS`, 28) và hợp đồng bảo hiểm gián đoạn kinh doanh (nếu có) để khớp mẫu báo cáo.
+- Điểm công buồng phòng từng cơ sở (mặc định trả phòng 1,00; ở tiếp 0,50; tổng vệ sinh 2,00; biệt thự 1,50) và khoảng lệch cho phép (`HK_BALANCE_CORRIDOR_PCT`, mặc định 10%); phòng nào cần tổng vệ sinh định kỳ.
+- Ai được ghi mua hàng không hoá đơn ở từng cơ sở (mặc định thủ kho, kế toán, quản lý); kế toán xác nhận lại mẫu 02/TNDN với cơ quan thuế trước kỳ quyết toán đầu tiên.
+- Hãng khoá cửa (để nhận lượt mở khoá tự động), khung giờ đêm (`INTEGRITY_NIGHT_HOURS`, 22-6), thời gian ân hạn sau trả phòng (`INTEGRITY_GRACE_MIN`, 30 phút), phòng nào có công tơ điện / nước riêng, kênh nhận cảnh báo ở chui (`INTEGRITY_WEBHOOK_URL`).
+- Các quy tắc tự động muốn bật đầu tiên ở từng cơ sở (ví dụ khách VIP đặt phòng thì báo lễ tân và chuẩn bị trái cây; khách ở từ 5 đêm gắn nhãn).

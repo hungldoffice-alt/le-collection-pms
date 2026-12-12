@@ -1,11 +1,12 @@
 'use client';
 import { useMemo, useState, useTransition } from 'react';
-import { Check, Shuffle, UserRound, X } from 'lucide-react';
+import { Check, Sparkles, UserRound, X } from 'lucide-react';
 import type { HkRoom, HkStaff } from '@/lib/api';
 import { useCan } from '@/components/pms/access';
 import { cn } from '@/lib/utils';
-import { assignRooms } from '../actions';
-import { FRONT, HK } from '../room-card';
+import { assignRooms, setDeepClean } from '../actions';
+import { FRONT, HK, QueueBadges } from '../room-card';
+import { AutoBalance } from './auto-balance';
 
 const NEEDS = (r: HkRoom) => r.hkStatus === 'DIRTY' || r.hkStatus === 'CLEANING' || r.frontStatus === 'DUE_OUT' || r.frontStatus === 'DUE_OUT_ARRIVAL';
 const initials = (n: string) => n.trim().split(/\s+/).slice(-2).map((w) => w[0]).join('').toUpperCase();
@@ -28,6 +29,12 @@ export function AssignClient({ propertyId, rooms, staff }: { propertyId: string;
     for (const r of rooms) if (r.assignedTo) m.set(r.assignedTo.id, (m.get(r.assignedTo.id) ?? 0) + 1);
     return m;
   }, [rooms]);
+  // Phase 121: tổng điểm công phòng chưa xong của mỗi người
+  const credits = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of rooms) if (r.assignedTo && r.taskType) m.set(r.assignedTo.id, (m.get(r.assignedTo.id) ?? 0) + (r.credits ?? 0));
+    return m;
+  }, [rooms]);
   const unassignedTodo = rooms.filter((r) => NEEDS(r) && !r.assignedTo && r.frontStatus !== 'OUT_OF_ORDER');
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const numbers = (ids: string[]) => rooms.filter((r) => ids.includes(r.id)).map((r) => r.number);
@@ -41,22 +48,12 @@ export function AssignClient({ propertyId, rooms, staff }: { propertyId: string;
       else setSel(new Set());
     });
 
-  /** Chia đều: phòng cần dọn chưa giao, theo thứ tự ưu tiên, cho người đang ít việc nhất */
-  const autoSplit = () =>
+  const deepClean = (due: boolean) =>
     start(async () => {
       setErr('');
-      if (!staff.length) return setErr('Cơ sở chưa có nhân viên buồng phòng.');
-      const load = new Map(staff.map((s) => [s.id, s.todo]));
-      const plan = new Map<string, string[]>();
-      for (const r of unassignedTodo) {
-        const pick = [...load.entries()].sort((a, b) => a[1] - b[1])[0][0];
-        plan.set(pick, [...(plan.get(pick) ?? []), r.id]);
-        load.set(pick, (load.get(pick) ?? 0) + 1);
-      }
-      for (const [uid, ids] of plan) {
-        const r = await assignRooms(propertyId, ids, uid, staff.find((s) => s.id === uid)?.fullName, numbers(ids));
-        if (r.error) return setErr(r.error);
-      }
+      const r = await setDeepClean([...sel], due);
+      if (r.error) setErr(r.error);
+      else setSel(new Set());
     });
 
   const chip = (key: string, label: string, n?: number) => (
@@ -75,7 +72,7 @@ export function AssignClient({ propertyId, rooms, staff }: { propertyId: string;
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-secondary/10 text-sm font-semibold text-brand-secondary">{initials(s.fullName)}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{s.fullName}</span>
-              <span className="text-sm text-muted-foreground"><span className="tabular-nums">{counts.get(s.id) ?? s.rooms}</span> phòng · còn <span className="tabular-nums">{s.todo}</span> cần dọn</span>
+              <span className="text-sm text-muted-foreground"><span className="tabular-nums">{counts.get(s.id) ?? s.rooms}</span> phòng · còn <span className="tabular-nums">{s.todo}</span> cần dọn · <span className="tabular-nums">{credits.get(s.id) ?? 0}</span> điểm</span>
             </span>
           </button>
         ))}
@@ -89,11 +86,7 @@ export function AssignClient({ propertyId, rooms, staff }: { propertyId: string;
             {chip('none', 'Chưa giao', rooms.filter((r) => !r.assignedTo).length)}
           </div>
         </nav>
-        {allowed && unassignedTodo.length > 0 && staff.length > 0 && (
-          <button type="button" disabled={pending} onClick={autoSplit} className="inline-flex h-11 items-center gap-2 rounded-md border bg-card px-4 text-sm font-medium hover:bg-muted disabled:opacity-50">
-            <Shuffle className="size-4" />Chia đều {unassignedTodo.length} phòng cần dọn
-          </button>
-        )}
+        {staff.length > 0 && <AutoBalance propertyId={propertyId} allowed={allowed} />}
       </div>
       {err && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{err}</p>}
 
@@ -115,6 +108,7 @@ export function AssignClient({ propertyId, rooms, staff }: { propertyId: string;
                   {on ? <Check className="size-5 text-primary" /> : urgent && <span className="rounded-full bg-brand-secondary/10 px-2 py-0.5 text-xs font-semibold text-brand-secondary">Gấp</span>}
                 </span>
                 <span className="mt-1 text-xs text-muted-foreground">{r.roomType}</span>
+                <span className="mt-1"><QueueBadges r={r} /></span>
                 <span className="mt-auto flex flex-wrap items-center gap-1 pt-2">
                   <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset', HK[r.hkStatus].cls)}>{HK[r.hkStatus].label}</span>
                   <span className="text-xs text-muted-foreground">{FRONT[r.frontStatus]}</span>
@@ -139,6 +133,11 @@ export function AssignClient({ propertyId, rooms, staff }: { propertyId: string;
             </select>
             <button type="button" disabled={pending || !to} onClick={() => run(to, [...sel])} className="inline-flex h-11 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary-hover disabled:opacity-50">Giao {sel.size} phòng</button>
             <button type="button" disabled={pending} onClick={() => run(null, [...sel])} className="inline-flex h-11 items-center rounded-md border bg-card px-3 text-sm hover:bg-muted disabled:opacity-50">Bỏ giao</button>
+            {rooms.some((r) => sel.has(r.id) && !r.deepCleanDue) ? (
+              <button type="button" disabled={pending} onClick={() => deepClean(true)} className="inline-flex h-11 items-center gap-1.5 rounded-md border bg-card px-3 text-sm hover:bg-muted disabled:opacity-50"><Sparkles className="size-4" />Cần tổng vệ sinh</button>
+            ) : (
+              <button type="button" disabled={pending} onClick={() => deepClean(false)} className="inline-flex h-11 items-center gap-1.5 rounded-md border bg-card px-3 text-sm hover:bg-muted disabled:opacity-50">Bỏ tổng vệ sinh</button>
+            )}
             <button type="button" onClick={() => setSel(new Set())} aria-label="Bỏ chọn" className="grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted"><X className="size-4" /></button>
           </div>
         </div>

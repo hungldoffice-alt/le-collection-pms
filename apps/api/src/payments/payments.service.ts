@@ -1,3 +1,4 @@
+import { AutomationService } from '../automation/automation.service';
 import { VoiceAnnouncer } from '../announcements/voice-announcer.service';
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { BankTransactionStatus, FolioStatus, PaymentMethod, PaymentRequestStatus, Prisma } from '@lc/db';
@@ -33,6 +34,7 @@ export class PaymentsService {
     private readonly audit: AuditService,
     private readonly rt: RealtimeGateway,
     @Optional() private readonly voice?: VoiceAnnouncer,
+    @Optional() private readonly automation?: AutomationService,
   ) {}
 
   async createRequest(folioId: string, amount?: string, actor?: string) {
@@ -96,6 +98,7 @@ export class PaymentsService {
       this.rt.emit(result.event.rooms, 'payment.received', result.event.payload);
       const ev = result.event.payload;
       void this.voice?.transferReceived({ propertyId: ev.propertyId, folioId: ev.folioId, amount: ev.amount, match: ev.match });
+      if (ev.paymentId) this.automation?.fire('PAYMENT_RECEIVED', ev.propertyId, ev.paymentId);
       // Khách chuyển thiếu / thừa so với mã QR: báo ngay màn lễ tân của cơ sở, không coi là đã thanh toán đủ
       const p = result.event.payload;
       if (p.match !== 'MATCHED_FULL') {

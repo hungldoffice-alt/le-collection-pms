@@ -4,6 +4,7 @@ import { InventoryService } from './inventory.service';
 import { ProcurementController } from './procurement.controller';
 import { ProcurementService } from './procurement.service';
 import { PurchasingService } from './purchasing.service';
+import { LocalPurchaseController, LocalPurchaseService } from './local-purchase';
 
-@Module({ controllers: [InventoryController, ProcurementController], providers: [InventoryService, PurchasingService, ProcurementService], exports: [InventoryService] })
+@Module({ controllers: [InventoryController, ProcurementController, LocalPurchaseController], providers: [InventoryService, PurchasingService, ProcurementService, LocalPurchaseService], exports: [InventoryService] })
 export class InventoryModule {}

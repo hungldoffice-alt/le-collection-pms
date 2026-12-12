@@ -1,3 +1,4 @@
+import { AutomationService } from '../automation/automation.service';
 import { VoiceAnnouncer } from '../announcements/voice-announcer.service';
 import { publicNightlyRate } from './public-rate';
 import { runsBackground } from '../common/runtime-role';
@@ -44,6 +45,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     private readonly audit: AuditService,
     @Optional() private readonly media?: MediaService,
     @Optional() private readonly voice?: VoiceAnnouncer,
+    @Optional() private readonly automation?: AutomationService,
   ) {}
 
   /** Cơ sở lưu trú đang hoạt động (bỏ spa, nhà hàng, cơ sở đang thiết lập, tạm ngưng, đã đóng) */
@@ -165,6 +167,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     await this.redis.client.del(`hold:${sha(token)}`);
     // loa lễ tân (nếu bật đọc tự động): có đặt phòng mới qua web
     void this.voice?.webBooking(out.id);
+    this.automation?.fire('RESERVATION_CREATED', out.propertyId, out.id);
     const total = held.rooms.reduce((a, rr) => a + rr.ratePerNight * BigInt(nightsBetween(fromDbDate(held.checkIn), fromDbDate(held.checkOut)).length), 0n);
     let payment: { paymentRef: string; amount: bigint; qrPayload: string } | null = null;
     let payBy: Date | null = null;

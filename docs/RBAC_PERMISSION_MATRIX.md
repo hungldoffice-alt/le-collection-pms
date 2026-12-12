@@ -106,6 +106,12 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `QA.AUDIT` | Kiểm định chất lượng thương hiệu: chấm điểm theo khu, chụp ảnh, nộp lượt kiểm | ✓ |  |  |  |  |  |  |  |  |
 | `QA.CAPA` | Ghi khắc phục cho phiếu CAPA của bộ phận (nguyên nhân, khắc phục, phòng ngừa, ảnh) | ✓ | ✓ |  | ✓ | ✓ | ✓ |  |  |  |
 | `QA.CAPA.VERIFY` | Kiểm lại phiếu CAPA đã khắc phục (người khác người khắc phục) | ✓ |  |  |  |  |  |  |  |  |
+| `HK.CREDIT` | Điểm công từng loại việc dọn phòng (trả phòng, ở tiếp, tổng vệ sinh, biệt thự) | ✓ |  |  |  |  |  |  |  |  |
+| `IV.LOCAL_PURCHASE` | Mua hàng của người sản xuất không có hoá đơn (hải sản, rau quả): người bán, căn cước, chứng từ trả tiền, ảnh nhận hàng | ✓ |  | ✓ |  |  |  |  | ✓ |  |
+| `TAX.LOCAL_PURCHASE` | Bảng kê 02/TNDN mua hàng không có hoá đơn theo pháp nhân (xem đủ số căn cước, xuất, in); huỷ phiếu mua | ✓ |  | ✓ |  |  |  |  |  |  |
+| `SEC.INTEGRITY` | Đối chiếu hoạt động thực tế của phòng với doanh thu (ở chui): xem, giải trình dấu hiệu | ✓ |  |  |  |  |  |  |  |  |
+| `SEC.LOCK.IMPORT` | Nhập lượt mở khoá phòng từ hệ thống khoá (API / tệp) | ✓ |  |  |  |  |  |  |  |  |
+| `SYS.AUTOMATION` | Quy tắc tự động của cơ sở (khi … nếu … thì hành động duyệt sẵn): tạo, sửa thành bản mới, ngừng | ✓ |  |  |  |  |  |  |  |  |
 | `FO.TRANSFER.COMP` | Miễn phí chuyến đưa đón không nằm trong gói giá | ✓ |  |  |  |  |  |  |  |  |
 | `FO.RES.CANCEL` | Huỷ đặt phòng, đánh không đến (no-show) | ✓ | ✓ |  |  |  |  |  |  |  |
 | `FO.FEE.WAIVE` | Miễn hoặc giảm phí huỷ, phí không đến so với chính sách | ✓ |  |  |  |  |  |  |  |  |

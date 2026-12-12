@@ -120,7 +120,7 @@ function EditForm({ r, sources, segments, pending, onSave }: { r: ReservationOve
   const [g, setG] = useState({ fullName: r.guest.fullName, phone: r.guest.phone ?? '', email: r.guest.email ?? '', nationality: r.guest.nationality ?? '' });
   const [f, setF] = useState({ adults: r.adults, children: r.children, channel: r.channel, segment: r.segment ?? '', agentRef: r.agentRef ?? '', specialRequest: r.specialRequest ?? '', note: r.note ?? '' });
   const ar = r.arrival;
-  const [t, setT] = useState({ eta: ar.eta ?? '', etd: ar.etd ?? '', arrivalFlight: ar.arrivalFlight ?? '', departureFlight: ar.departureFlight ?? '', pickup: ar.pickup, dropoff: ar.dropoff });
+  const [t, setT] = useState({ eta: ar.eta ?? '', etd: ar.etd ?? '', arrivalFlight: ar.arrivalFlight ?? '', departureFlight: ar.departureFlight ?? '', pickup: ar.pickup, dropoff: ar.dropoff, earlyCheckIn: !!ar.earlyCheckIn });
   const save = () => {
     const guest: Record<string, string> = {};
     if (g.fullName.trim() !== r.guest.fullName) guest.fullName = g.fullName.trim();
@@ -132,6 +132,7 @@ function EditForm({ r, sources, segments, pending, onSave }: { r: ReservationOve
     for (const k of ['channel', 'segment', 'agentRef', 'specialRequest', 'note'] as const) if (f[k] !== ((r as unknown as Record<string, string | null>)[k] ?? '')) body[k] = f[k];
     for (const k of ['eta', 'etd', 'arrivalFlight', 'departureFlight'] as const) if (t[k] && t[k] !== (ar[k] ?? '')) body[k] = t[k].trim();
     for (const k of ['pickup', 'dropoff'] as const) if (t[k] !== ar[k]) body[k] = t[k];
+    if (t.earlyCheckIn !== !!ar.earlyCheckIn) body.earlyCheckIn = t.earlyCheckIn;
     onSave(body);
   };
   return (
@@ -155,6 +156,7 @@ function EditForm({ r, sources, segments, pending, onSave }: { r: ReservationOve
         <label>Chuyến bay đi<input className={ui.input} value={t.departureFlight} onChange={(e) => setT({ ...t, departureFlight: e.target.value.toUpperCase() })} /></label>
         <label className="flex items-center gap-2 text-sm text-foreground"><input type="checkbox" className="size-5" checked={t.pickup} onChange={(e) => setT({ ...t, pickup: e.target.checked })} />Đón sân bay</label>
         <label className="flex items-center gap-2 text-sm text-foreground"><input type="checkbox" className="size-5" checked={t.dropoff} onChange={(e) => setT({ ...t, dropoff: e.target.checked })} />Tiễn sân bay</label>
+        <label className="flex items-center gap-2 text-sm text-foreground sm:col-span-2"><input type="checkbox" className="size-5" checked={t.earlyCheckIn} onChange={(e) => setT({ ...t, earlyCheckIn: e.target.checked })} />Khách xin nhận phòng sớm (buồng phòng dọn trước)</label>
         <label className="sm:col-span-2">Yêu cầu đặc biệt<input className={ui.input} value={f.specialRequest} onChange={(e) => setF({ ...f, specialRequest: e.target.value })} /></label>
         <label className="sm:col-span-2">Ghi chú nội bộ<textarea className={cn(ui.input, 'h-20 py-2')} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
       </div>

@@ -159,10 +159,14 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 | 114 | Vận hành nhiều cơ sở | Công tơ mét đầu / cuối bắt buộc, liên tục giữa các chuyến, so km chuẩn tuyến; lít / 100 km giữa hai lần đổ đầy, cảnh báo vượt định mức xe 12% | #112 | Chờ gộp | hardening-30, vitest phase-113-116 |
 | 115 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Điểm nhà cung cấp 0–100 (đúng hẹn, hàng lỗi, khớp hoá đơn), dưới 70 cần xem lại; đơn từ 20 triệu cần 3 báo giá hoặc ngoại lệ một nguồn do quản trị duyệt, chống chia nhỏ đơn | #112 | Chờ gộp | hardening-30 |
 | 116 | Vận hành nhiều cơ sở | QR dịch vụ phòng theo lượt ở, hết hiệu lực khi đổi / trả phòng; hạn nhận việc 15 phút, quá hạn báo quản lý trực một lần, báo cáo đúng hạn | #112 | Chờ gộp | hardening-30, concierge |
-| 117 | Vận hành nhiều cơ sở | Bậc hoa hồng kênh; công suất đêm đạt ngưỡng thì gợi ý đóng / tối thiểu số đêm kênh hoa hồng cao, có khoảng đệm khi mở lại; OneCMS chỉ đọc nên là việc cho người phụ trách; đặt phòng lọt kênh đóng phải có lý do | PR này | Chờ gộp | hardening-31, vitest phase-117-120 |
-| 118 | Vận hành nhiều cơ sở | Điểm rủi ro không đến cố định (bảo đảm, kênh, đặt trước, lịch sử, đã xác nhận lại); xác nhận lại trước 48 giờ cho bậc cao; giới hạn bán vượt không vượt dự báo không đến, cần thứ tự chuyển khách cùng cụm | PR này | Chờ gộp | hardening-31, overbooking, vitest phase-117-120 |
-| 119 | Vận hành nhiều cơ sở | Kiểm định chất lượng thương hiệu theo khu, có trọng số và ảnh; mục dưới 85% thành CAPA có hạn, quản lý khác người sửa xác nhận đóng; điểm QA và CAPA đúng hạn vào KPI quản lý cơ sở | PR này | Chờ gộp | hardening-31, hardening-24, vitest phase-117-120 |
-| 120 | Tài chính và thuế | Bản tin bão / dừng tàu, bay / mất điện có nguồn và xác minh hai người; báo cáo thiệt hại gián đoạn (phí miễn, doanh thu phòng mất, giá hỗ trợ, cọc giữ, chi phí điện / nước / dầu tăng) tách phần có chứng cứ, tải Excel, in có ô ký | PR này | Chờ gộp | hardening-31, vitest phase-117-120 |
+| 117 | Vận hành nhiều cơ sở | Bậc hoa hồng kênh; công suất đêm đạt ngưỡng thì gợi ý đóng / tối thiểu số đêm kênh hoa hồng cao, có khoảng đệm khi mở lại; OneCMS chỉ đọc nên là việc cho người phụ trách; đặt phòng lọt kênh đóng phải có lý do | #113 | Chờ gộp | hardening-31, vitest phase-117-120 |
+| 118 | Vận hành nhiều cơ sở | Điểm rủi ro không đến cố định (bảo đảm, kênh, đặt trước, lịch sử, đã xác nhận lại); xác nhận lại trước 48 giờ cho bậc cao; giới hạn bán vượt không vượt dự báo không đến, cần thứ tự chuyển khách cùng cụm | #113 | Chờ gộp | hardening-31, overbooking, vitest phase-117-120 |
+| 119 | Vận hành nhiều cơ sở | Kiểm định chất lượng thương hiệu theo khu, có trọng số và ảnh; mục dưới 85% thành CAPA có hạn, quản lý khác người sửa xác nhận đóng; điểm QA và CAPA đúng hạn vào KPI quản lý cơ sở | #113 | Chờ gộp | hardening-31, hardening-24, vitest phase-117-120 |
+| 120 | Tài chính và thuế | Bản tin bão / dừng tàu, bay / mất điện có nguồn và xác minh hai người; báo cáo thiệt hại gián đoạn (phí miễn, doanh thu phòng mất, giá hỗ trợ, cọc giữ, chi phí điện / nước / dầu tăng) tách phần có chứng cứ, tải Excel, in có ô ký | #113 | Chờ gộp | hardening-31, vitest phase-117-120 |
+| 121 | Vận hành nhiều cơ sở | Điểm công theo loại việc (trả phòng, ở tiếp, tổng vệ sinh, biệt thự); chia phòng cân bằng cho người có ca, lệch trung bình ≤ 10%; khách VIP / xin nhận sớm / đến sớm được dọn trước, tự xếp lại khi sửa đặt phòng | PR này | Chờ gộp | hardening-32, vitest phase-121-124 |
+| 122 | Tài chính và thuế | Mua hải sản, rau quả không hoá đơn: ảnh nhận hàng, người bán + căn cước, chứng từ trả tiền, nhập kho cùng lúc; tiền mặt cùng người bán cùng ngày từ 5 triệu không được trừ; Bảng kê 02/TNDN theo tháng và pháp nhân, tải Excel, in có ô ký | PR này | Chờ gộp | hardening-32, vitest phase-121-124 |
+| 123 | Quản trị bảo mật | Đối soát phòng thực tế với PMS: thẻ khách / thẻ nhân viên ban đêm mở phòng không có khách, buồng phòng báo đã có người ở, thẻ chưa thu hồi, điện nước phòng trống, phòng sạch bị chuyển bẩn; cảnh báo CRITICAL_UNBILLED_OCCUPANCY, giải trình bởi người khác | PR này | Chờ gộp | hardening-32, vitest phase-121-124 |
+| 124 | Vận hành nhiều cơ sở | Quy tắc tự động khi / nếu / thì theo cơ sở: điều kiện khai báo sẵn, chỉ hành động duyệt sẵn (nhãn khách, báo bộ phận, đồ chào mừng không tính tiền, dọn trước), không đụng tiền / giá; phiên bản, thử trước, nhật ký chạy, trần mỗi ngày | PR này | Chờ gộp | hardening-32, vitest phase-121-124 |
 
 ## Không làm theo quy tắc dự án (tóm tắt)
 
@@ -175,7 +179,7 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 
 - `node packages/db/scripts/check-migrations.mjs` (migration không phá dữ liệu, không khoá bảng), `prisma validate`.
 - `tsc --noEmit` cho api, web, mcp; `next build`; vitest `@lc/shared`.
-- Jest từng bộ `apps/api/test/*.spec.ts` (hardening-2 … hardening-31 và các bộ nghiệp vụ).
+- Jest từng bộ `apps/api/test/*.spec.ts` (hardening-2 … hardening-32 và các bộ nghiệp vụ).
 - E2E Playwright `e2e/` (5 luồng doanh thu).
 - Kịch bản CI: `check-secrets`, `check-licenses`, `check-date-format`, `check-web-listeners`, `check-console`, `check-print-i18n`, `check-unused-deps`, `check-env-example`.
 

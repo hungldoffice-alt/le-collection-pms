@@ -37,3 +37,7 @@ export * from './channel-ops';
 export * from './noshow-risk';
 export * from './qa-ops';
 export * from './disruption-ops';
+export * from './hk-credit';
+export * from './local-purchase';
+export * from './occupancy-integrity';
+export * from './automation';

@@ -70,8 +70,8 @@ export class MediaController {
     return this.media.archive(pid, id, u);
   }
 
-  /** Tệp cho nhân viên đã đăng nhập (mọi trạng thái, kể cả ảnh kiểm tra); kế toán xem được bản scan biên bản nghiệm thu; nhà hàng xem ảnh kiểm tra chất lượng (Phase 119) */
-  @Allow([...VIEW, Role.ACCOUNTANT, Role.FNB], 'param:propertyId')
+  /** Tệp cho nhân viên đã đăng nhập (mọi trạng thái, kể cả ảnh kiểm tra); kế toán xem được bản scan biên bản nghiệm thu; nhà hàng xem ảnh kiểm tra chất lượng (Phase 119); thủ kho xem ảnh nhận hàng mua không hoá đơn (Phase 122) */
+  @Allow([...VIEW, Role.ACCOUNTANT, Role.FNB, Role.STOREKEEPER], 'param:propertyId')
   @Get('properties/:propertyId/media/:id/file')
   async file(@Param('propertyId') pid: string, @Param('id', ParseUUIDPipe) id: string, @Query('thumb') thumb: string | undefined, @Res() res: Response) {
     send(res, await this.media.file(pid, id, thumb === '1'), 'private, max-age=300');
