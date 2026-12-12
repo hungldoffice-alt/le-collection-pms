@@ -121,6 +121,11 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `HK.ASSIGN` | Phân công dọn phòng | ✓ | ✓ |  |  |  |  |  |  |  |
 | `HK.OOO` | Khoá phòng hỏng (OOO / OOS) và trả lại | ✓ | ✓ |  |  |  |  |  |  |  |
 | `HK.LINEN` | Giao nhận đồ vải với xưởng giặt (gửi, đếm nhận về), danh mục đồ vải | ✓ |  |  | ✓ |  |  |  |  |  |
+| `HK.SHIFTLOG` | Sổ giao ca: ghi việc bàn giao (khách VIP, folio dở, sự cố, kỹ thuật), đóng việc đã xử lý | ✓ | ✓ |  | ✓ |  | ✓ |  |  |  |
+| `FA.CAPEX` | Dự án cải tạo: ngân sách, mốc thanh toán nhà thầu, phòng thi công / phòng sát công trình | ✓ |  | ✓ |  |  |  |  |  |  |
+| `FA.CAPEX.CERTIFY` | Nghiệm thu mốc công trình (biên bản có chữ ký nhà thầu) để mở khoá thanh toán | ✓ |  |  |  |  |  |  |  |  |
+| `IV.WATER.QC` | Kiểm tra chất lượng lô nước đóng chai (pH, TDS, tiệt trùng) trước khi giao | ✓ |  |  |  |  |  |  | ✓ |  |
+| `POS.HACCP` | Sổ kiểm thực 3 bước và lưu mẫu thức ăn 24 giờ | ✓ |  |  |  |  | ✓ |  |  |  |
 | `HK.INSPECT` | Kiểm tra PCCC, máy phát, hồ bơi: quét mã QR tại điểm, chụp ảnh, ghi số đo | ✓ | ✓ |  | ✓ |  |  |  |  |  |
 | `HK.INSPECT.CONFIG` | Danh mục điểm kiểm tra, in tem QR, xem lịch sử và xử lý cảnh báo bỏ sót / bất thường | ✓ |  |  |  |  |  |  |  |  |
 | `HK.ECO` | Ghi khách chọn dùng lại khăn / bỏ dọn phòng (sống xanh) | ✓ | ✓ |  | ✓ |  |  |  |  |  |

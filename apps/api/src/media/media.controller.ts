@@ -1,6 +1,6 @@
+/// <reference types="multer" />
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
@@ -12,8 +12,11 @@ import { MediaService } from './media.service';
 const MEDIA = [Role.MANAGER, Role.SALES];
 const VIEW = [Role.MANAGER, Role.SALES, Role.FRONT_OFFICE, Role.HOUSEKEEPING, Role.SPA];
 
-/** Giới hạn ngay ở tầng nhận tệp (multer) để tệp quá lớn không nằm hết vào bộ nhớ */
-export const uploadInterceptor = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: mediaMaxBytes() + 1, files: 1, fields: 10 } });
+/**
+ * Giới hạn ngay ở tầng nhận tệp (multer) để tệp quá lớn không nằm hết vào bộ nhớ. Không khai storage: multer mặc định giữ trong bộ nhớ
+ * (file.buffer). Không import 'multer' trực tiếp vì api không khai báo gói này (pnpm không cho với tới, bản build chạy sẽ lỗi).
+ */
+export const uploadInterceptor = () => FileInterceptor('file', { limits: { fileSize: mediaMaxBytes() + 1, files: 1, fields: 10 } });
 
 function send(res: Response, f: { data: Buffer; mime: string; etag: string; filename: string }, cache: string) {
   res.setHeader('Content-Type', f.mime);
@@ -67,8 +70,8 @@ export class MediaController {
     return this.media.archive(pid, id, u);
   }
 
-  /** Tệp cho nhân viên đã đăng nhập (mọi trạng thái, kể cả ảnh kiểm tra) */
-  @Allow(VIEW, 'param:propertyId')
+  /** Tệp cho nhân viên đã đăng nhập (mọi trạng thái, kể cả ảnh kiểm tra); kế toán xem được bản scan biên bản nghiệm thu */
+  @Allow([...VIEW, Role.ACCOUNTANT], 'param:propertyId')
   @Get('properties/:propertyId/media/:id/file')
   async file(@Param('propertyId') pid: string, @Param('id', ParseUUIDPipe) id: string, @Query('thumb') thumb: string | undefined, @Res() res: Response) {
     send(res, await this.media.file(pid, id, thumb === '1'), 'private, max-age=300');

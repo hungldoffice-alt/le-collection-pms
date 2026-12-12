@@ -56,7 +56,9 @@ describe('Gia cố đợt 19', () => {
     await st.post(`/api/properties/${P}/container-accounts`).send({ depositPerUnit: '50000', counterpartyPropertyId: 'LE_GARDEN', customerName: 'Cả hai' }).expect(400);
     const acc = (await st.post(`/api/properties/${P}/container-accounts`).send({ depositPerUnit: '50000', counterpartyPropertyId: 'LE_GARDEN' }).expect(201)).body;
     await st.post(`/api/properties/${P}/container-accounts`).send({ depositPerUnit: '40000', counterpartyPropertyId: 'LE_GARDEN' }).expect(409);
-    const mv = (kind: string, qty: number, note?: string) => st.post(`/api/properties/${P}/container-accounts/${acc.id}/moves`).send({ kind, qty, note });
+    // Phase 86: bình đầy chỉ giao từ lô nước đã đạt kiểm tra chất lượng
+    await st.post(`/api/properties/${P}/production-batches/${b2.id}/qc`).send({ ph: 7.2, tdsPpm: 120, sterilization: 'UV', sterilizationOk: true }).expect(201);
+    const mv = (kind: string, qty: number, note?: string) => st.post(`/api/properties/${P}/container-accounts/${acc.id}/moves`).send({ kind, qty, note, batchId: kind === 'DELIVER' ? b2.id : undefined });
     await mv('DELIVER', 10).expect(200);
     await mv('RETURN', 4).expect(200);
     expect((await mv('RETURN', 7).expect(400)).body.message).toMatch(/chỉ còn giữ 6 vỏ/);

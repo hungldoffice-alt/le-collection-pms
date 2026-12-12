@@ -1,4 +1,4 @@
-import { MEDIA_CATEGORY_LABEL, type MediaCategoryCode } from '@lc/shared';
+import { MEDIA_CATEGORY_LABEL, MEDIA_PRIVATE, type MediaCategoryCode } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
@@ -7,7 +7,7 @@ import { MediaGrid, UploadForm, type MediaRow } from './media-client';
 
 type MediaList = { rows: MediaRow[]; roomTypes: { id: string; code: string; name: string }[]; counts: Record<string, number> };
 const STATUS = [['', 'Đang dùng + chờ duyệt'], ['PENDING', 'Chờ duyệt'], ['APPROVED', 'Đã duyệt'], ['REJECTED', 'Bị từ chối'], ['ARCHIVED', 'Đã lưu trữ']] as const;
-const CATS = (Object.keys(MEDIA_CATEGORY_LABEL) as MediaCategoryCode[]).filter((c) => c !== 'INSPECTION');
+const CATS = (Object.keys(MEDIA_CATEGORY_LABEL) as MediaCategoryCode[]).filter((c) => !MEDIA_PRIVATE.includes(c));
 
 /** Phase 82: kho ảnh theo cơ sở, hạng phòng; ảnh chỉ ra trang đặt phòng khi đã duyệt */
 export default async function MediaPage({ searchParams }: { searchParams: { p?: string; c?: string; s?: string } }) {

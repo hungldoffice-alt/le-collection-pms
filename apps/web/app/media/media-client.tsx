@@ -1,7 +1,7 @@
 'use client';
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { fmtDateTime, MEDIA_CATEGORY_LABEL, type MediaCategoryCode } from '@lc/shared';
+import { fmtDateTime, MEDIA_CATEGORY_LABEL, MEDIA_PRIVATE, type MediaCategoryCode } from '@lc/shared';
 import { useConfirm } from '@/components/pms/confirm';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
@@ -15,7 +15,7 @@ export type MediaRow = {
 type RT = { id: string; code: string; name: string };
 const STATUS_LABEL: Record<MediaRow['status'], string> = { PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Bị từ chối', ARCHIVED: 'Đã lưu trữ' };
 const STATUS_TONE: Record<MediaRow['status'], string> = { PENDING: 'bg-warning/15 text-warning', APPROVED: 'bg-success/15 text-success', REJECTED: 'bg-destructive/15 text-destructive', ARCHIVED: 'bg-muted text-muted-foreground' };
-const CATS = (Object.keys(MEDIA_CATEGORY_LABEL) as MediaCategoryCode[]).filter((c) => c !== 'INSPECTION');
+const CATS = (Object.keys(MEDIA_CATEGORY_LABEL) as MediaCategoryCode[]).filter((c) => !MEDIA_PRIVATE.includes(c));
 const mb = (n: number) => `${(n / 1048576).toFixed(n < 1048576 ? 2 : 1)} MB`;
 
 /** Tải ảnh lên qua máy chủ web (/media/upload). Định dạng kiểm ở máy chủ theo nội dung tệp. */

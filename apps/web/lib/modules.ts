@@ -1,4 +1,4 @@
-import { Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
+import { Hammer, NotebookPen, ShieldPlus, Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
 import { permImplies } from './perm';
 import type { Me } from './api';
 
@@ -70,6 +70,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/ws/hk', label: 'Trang chủ', icon: House, roles: [HK, FO, MG] },
       { href: '/hk', label: 'Buồng phòng', icon: BrushCleaning, roles: [HK, FO, MG] },
       { href: '/hk/linen', label: 'Giao nhận đồ vải', icon: Luggage, roles: [HK, MG] },
+      { href: '/shift-log', label: 'Sổ giao ca', icon: NotebookPen, roles: [FO, HK, MG, FNB, AC] },
       { href: '/inspections', label: 'Kiểm tra PCCC, thiết bị', icon: FireExtinguisher, roles: [HK, FO, MG] },
       { href: '/hotel-status', label: 'Sơ đồ phòng', icon: LayoutGrid, roles: [FO, MG, HK, VW] },
       { href: '/guest-services', label: 'Đồ thất lạc', icon: Luggage, roles: [FO, MG, HK] },
@@ -109,6 +110,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/fnb', label: 'Nhà hàng, bar', icon: UtensilsCrossed, roles: [FNB, MG, FO, AC] },
       { href: '/breakfast', label: 'Soát ăn sáng', icon: Croissant, roles: [FNB, FO, MG] },
       { href: '/fnb/recipes', label: 'Định mức món', icon: ScrollText, roles: [FNB, MG] },
+      { href: '/haccp', label: 'Sổ kiểm thực 3 bước', icon: ShieldPlus, roles: [FNB, MG] },
       { href: '/kitchen', label: 'Màn hình bếp, bar', icon: ChefHat, roles: [FNB, MG] },
       { href: '/spa', label: 'Spa', icon: Flower2, roles: [SPA, MG, FO] },
       { href: '/spa/therapists', label: 'Kỹ thuật viên, hoa hồng', icon: BadgePercent, roles: [MG] },
@@ -138,6 +140,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/inventory/reorder', label: 'Điểm đặt hàng động', icon: PackageSearch, roles: [ST, AC, MG] },
       { href: '/production', label: 'Xưởng giặt, nước, vỏ bình', icon: Factory, roles: [ST, HK, MG, AC] },
       { href: '/assets', label: 'Tài sản', icon: Armchair, roles: [AC, MG] },
+      { href: '/capex', label: 'Dự án cải tạo', icon: Hammer, roles: [AC, MG] },
       { href: '/property-costs', label: 'Thuê mặt bằng, điện nước', icon: Building2, roles: [AC, MG] },
       { href: '/owners', label: 'Chủ sở hữu, quyết toán', icon: KeyRound, roles: [AC, MG] },
       { href: '/reports', label: 'Trung tâm báo cáo', icon: FileChartColumn, roles: [AC, MG, VW, SA, FO] },

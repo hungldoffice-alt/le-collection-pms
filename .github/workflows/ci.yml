@@ -108,3 +108,72 @@ jobs:
       - name: Build web
         working-directory: apps/web
         run: npx next build
+
+  # Phase 88: E2E 5 luồng doanh thu trên API + web bản build thật (CSDL thử seed mới; luồng cuối chạy Night Audit)
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+      REDIS_URL: redis://127.0.0.1:6379
+      JWT_SECRET: ci-only-not-a-secret-0123456789abcdef
+      SEED_ADMIN_PASSWORD: ci-e2e-only-Admin-2027
+      E2E_ADMIN_PASSWORD: ci-e2e-only-Admin-2027
+      E2E_API_URL: http://localhost:4000/api
+      E2E_WEB_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: CSDL thử + dữ liệu nền
+        run: |
+          cd packages/db && npx prisma generate && npx prisma migrate deploy
+          cd ../shared && npx tsc -p . && cd ../db && npx tsc -p tsconfig.json && npx tsx prisma/seed.ts
+      - name: Build api + web
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:4000/api
+        run: |
+          (cd apps/api && npx tsc -p tsconfig.build.json)
+          (cd apps/web && npx next build)
+      - name: Chạy api + web (nền)
+        run: |
+          (cd apps/api && API_PORT=4000 NODE_ENV=production MEDIA_DIR=/tmp/media WEB_ORIGIN=http://localhost:3000 nohup node dist/main.js > /tmp/api.log 2>&1 &)
+          (cd apps/web && INTERNAL_API_URL=http://localhost:4000/api COOKIE_SECURE=0 nohup npx next start -p 3000 > /tmp/web.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf http://localhost:4000/api/health >/dev/null && curl -sf -o /dev/null http://localhost:3000/login && break; sleep 2; done
+          curl -sf http://localhost:4000/api/health >/dev/null || (tail -50 /tmp/api.log; exit 1)
+      - name: Trình duyệt Playwright
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
+      - name: E2E 5 luồng doanh thu
+        working-directory: e2e
+        env:
+          CI: '1'
+        run: npx playwright test
+      - name: Nhật ký máy chủ khi lỗi
+        if: failure()
+        run: tail -80 /tmp/api.log; tail -40 /tmp/web.log
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 7

@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–84, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–88, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -26,7 +26,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #100 `fix/hardening-69-72` | 69–72 | Chờ gộp (sau #99) |
 | #101 `fix/hardening-73-76` | 73–76 | Chờ gộp (sau #100) |
 | #102 `fix/hardening-77-80` | 77–80 | Chờ gộp (sau #101) |
-| PR này `fix/hardening-81-84` | 81–84 | Chờ gộp (sau #102) |
+| #103 `fix/hardening-81-84` | 81–84 | Chờ gộp (sau #102) |
+| PR này `fix/hardening-85-88` | 85–88 | Chờ gộp (sau #103) |
 
 ## Ma trận kiểm soát
 
@@ -192,6 +193,16 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 83 | Cảnh báo bất thường / bỏ sót | Bất thường: cảnh báo ngay; bỏ sót: quét kỳ vừa hết mỗi `INSPECTION_SCAN_INTERVAL_MS` (khoá Redis, mỗi điểm mỗi kỳ một lần, điểm tạo giữa kỳ không tính); gửi realtime `property:<id>` và webhook `INSPECTION_WEBHOOK_URL` / `ALERT_WEBHOOK_URL` qua hàng đợi Phase 68; quản lý ghi cách xử lý để đóng; nhật ký tải Excel; trang `/inspections`, tem `/inspections/labels`, trang quét điện thoại `/inspections/scan/<mã>` | jest `hardening-22` P83 |
 | 84 | Bản in cho khách vi / en | Từ điển kiểu chặt `packages/shared/src/print-i18n.ts` (`PRINT_EN: PrintDict` bắt buộc đủ khoá), `printLabel` vi / en / song ngữ, đọc số tiền tiếng Anh `vndWordsEn`; `PrintDocument` nhận `lang` (MST, Số, Ngày, ô ký, In lúc, tên công ty tiếng Anh); folio tạm tính viết lại theo từ điển; mới: phiếu đăng ký lưu trú (không in số giấy tờ đã lưu), phiếu thu cọc (mỗi khoản một phiếu, số tiền bằng chữ); `?lang=vi|en|both`, mặc định theo quốc tịch khách | vitest `media.test.ts` (đủ khoá, không rỗng); `next build` |
 | 84 | Chặn chữ gõ cứng trong bản in cho khách | `scripts/check-print-i18n.mjs` trong CI: khung in chung và 3 bản in cho khách không được có chữ tiếng Việt ngoài từ điển (bỏ qua chú thích, dòng `i18n-ok` là thông báo cho nhân viên) | CI; thử chèn chữ cứng (bị chặn) |
+| 85 | Dự án cải tạo theo mốc nghiệm thu | `capex_projects` (ngân sách, nhà thầu, kỳ; CHECK ngân sách > 0, ngày kết thúc ≥ bắt đầu), `capex_milestones` (tổng mốc không vượt ngân sách; gắn một hoá đơn nhà thầu, UNIQUE; CHECK nghiệm thu phải đủ số biên bản, người ký nhà thầu, bản scan, người nghiệm thu); bản scan lưu kho ảnh loại `CERTIFICATE` (không bao giờ công khai); quyền `FA.CAPEX` (kế toán, quản lý), nghiệm thu `FA.CAPEX.CERTIFY` (chỉ quản lý, hỏi lại mức 2, không đảo ngược); trang `/capex` | jest `hardening-23` P85 |
+| 85 | Chặn trả nhà thầu khi chưa nghiệm thu | `PayablesService.assertPayable`: hoá đơn gắn mốc chưa nghiệm thu bị giữ như hoá đơn lệch đối chiếu (trả đích danh → 409; tổng trả không vượt công nợ trừ phần bị giữ) | jest `hardening-23` P85, `hardening-14` |
+| 85 | Phòng thi công / phòng sát công trình | `capex_rooms` (WORK_ZONE / NOISE_BUFFER); `assertConstructionClear` gọi trong `InventoryService.hold` (mọi đường xếp phòng): phòng thi công không xếp khách nào trong kỳ dự án; phòng sát công trình không xếp khách VIP, khách có thẻ / sở thích / yêu cầu "yên tĩnh"; bắt đầu thi công: còn đặt phòng vướng thì từ chối, phòng thi công chuyển OOS kèm lý do; hoàn tất / huỷ: phòng về Bẩn để dọn | jest `hardening-23` P85; vitest `ops.test.ts` |
+| 86 | Giữ lô nước chờ kiểm tra | `production_batches.qc_status` (WATER bắt buộc QC_PENDING → QC_PASSED / QC_REJECTED, CHECK), pH, TDS, cách tiệt trùng UV / ozone, kết quả; ngưỡng `WATER_QC_*` (mặc định QCVN 6-1:2010/BYT: pH 6,5–8,5, TDS ≤ 500 ppm); kết luận một lần; loại lô báo webhook `production.qc_reject`; quyền `IV.WATER.QC` (kho, quản lý) | jest `hardening-23` P86; vitest `ops.test.ts` |
+| 86 | Chỉ giao bình đầy từ lô đạt | Giao vỏ bình (DELIVER) phải chọn lô đạt, không vượt số còn lại (`dispatched_qty`, CHECK ≤ sản lượng và chỉ khi QC_PASSED, khoá dòng lô) | jest `hardening-23` P86, `hardening-19` |
+| 86 | Sổ kiểm thực 3 bước, lưu mẫu 24 giờ | `food_safety_logs` (bước trước / trong chế biến / trước khi ăn, theo bữa và bếp; trigger cấm sửa / xoá FOOD_SAFETY_LOG_IMMUTABLE; mục không đạt phải ghi cách xử lý), `food_samples` (CHECK lưu ≥ 24 giờ, không huỷ trước hạn), `food_safety_alerts` (FAILED_STEP ngay khi có mục không đạt; MISSING_STEPS / MISSING_SAMPLE sau giờ kết thúc bữa `FOOD_MEAL_END_*` cho bếp đã dùng sổ bữa đó trong 7 ngày; mỗi bữa mỗi loại một lần; realtime + webhook `FOOD_SAFETY_WEBHOOK_URL`); quyền `POS.HACCP`; quản lý ghi cách xử lý để đóng cảnh báo; trang `/haccp` | jest `hardening-23` P86 |
+| 87 | Sổ giao ca điện tử | `shift_log_entries` (khách VIP đến, folio chưa xong, kỹ thuật, sự cố với khách, khác; mức Thấp / Bình thường / Cao / Khẩn; không xoá, đóng phải ghi cách xử lý, CHECK); quyền `HK.SHIFTLOG` (lễ tân, buồng, nhà hàng, quản lý); trang `/shift-log` | jest `hardening-23` P87 |
+| 87 | Xác nhận bàn giao khi mở ca | Mở ca thu ngân lễ tân (không gắn điểm bán) phải gửi đủ id các việc Cao / Khẩn đang mở, thiếu → 409 `HANDOVER_ACK_REQUIRED` kèm danh sách; ghi `shift_log_acks` (việc, ca, người, giờ) cùng transaction mở ca; hộp mở ca trên `/front-desk` bắt tick từng việc | jest `hardening-23` P87; thử trên trình duyệt |
+| 88 | E2E 5 luồng doanh thu | Playwright `e2e/` trên API + web bản build thật: (1) tạo đặt phòng trên giao diện, đặt trùng và hai lệnh cùng phòng cùng lúc chỉ một thành công; (2) ghi CCCD rồi nhận phòng, phòng từ trống sạch sang có khách; (3) ghi dịch vụ, thu tiền, số dư 0; (4) trả phòng, folio đóng không ghi thêm được; (5) Night Audit, ngày kinh doanh sang ngày mới; job `e2e` trong CI (CSDL thử seed mới, lưu báo cáo khi lỗi) | `npx playwright test` 5/5; CI `e2e` |
+| 88 | Bản build API khởi động được | E2E chạy `node dist/main.js` nên bắt được lỗi chỉ có ở bản build (đã bắt và sửa: import trực tiếp `multer` không khai báo, đẩy lên PR #103) | CI `e2e` |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
@@ -200,6 +211,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 85–88 (không làm lại)
+- Tài sản cố định, khấu hao, điều chuyển (Phase 53); công nợ nhà cung cấp, đối chiếu 3 chiều giữ thanh toán (Phase 49); phòng OOO / OOS có lý do và hạn (Phase 21).
+- Xưởng nước: mẻ, hiệu suất, sổ vỏ bình ký quỹ (Phase 69); kho FEFO và lô hàng hạn dùng (Phase 44).
+- Ca thu ngân mở / đóng, ca đã đóng không sửa (Phase 10); nhật ký sự cố khách (Phase 30); thẻ khách VIP, sở thích.
+- Jest tích hợp từng bộ cho API (CI Phase 24); chưa có E2E trình duyệt trước PR này.
 
 ### Đã có sẵn trước Phase 81–84 (không làm lại)
 - `/api/health` kiểm CSDL, Redis, trạng thái tắt máy (Phase 11, 79); Docker healthcheck cho api, web, mcp.
@@ -333,9 +350,15 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 83 đọc mã QR bằng ứng dụng riêng / gắn NFC: dùng camera điện thoại mở đường dẫn trên tem. Ảnh lấy giờ máy chủ lúc tải lên (không tin giờ trong EXIF). Không chặn ảnh chụp sẵn từ thư viện máy (trình duyệt không phân biệt được); bù lại ảnh phải tải lên trong 30 phút và mỗi ảnh chỉ dùng một lần.
 - 84 bản in tiếng Anh cho mọi chứng từ nội bộ: chỉ chứng từ giao khách (folio tạm tính, phiếu đăng ký, phiếu thu cọc) có vi / en; phiếu nội bộ giữ tiếng Việt. Mô tả dòng folio (tên dịch vụ) in theo dữ liệu đã nhập, chưa dịch.
 
+- 85 bảng `CapExProject` riêng ngoài sổ cái: dự án theo dõi ngân sách, mốc, hoá đơn; hạch toán 241 / 2413 và kết chuyển tài sản vẫn do kế toán làm (không tự ghi bút toán). Chặn phòng sát công trình là chặn cứng, không có nút bỏ qua (đổi phòng khác); khách không ghi VIP / yên tĩnh thì vẫn xếp được.
+- 86 máy đo pH / TDS tự gửi số: chưa có thiết bị, nhập tay. "Bán sỉ" nước vẫn lập hoá đơn như hàng bán thường; cổng chặn là khi giao bình đầy qua sổ vỏ. Sổ kiểm thực không tự tạo việc cho từng ca bếp: cảnh báo sau giờ kết thúc bữa. Tủ lưu mẫu chưa nối cảm biến nhiệt.
+- 87 ca buồng phòng / nhà hàng không có thao tác "mở ca" trong hệ thống nên chỉ ca thu ngân lễ tân bắt buộc xác nhận; bộ phận khác đọc sổ giao ca trên trang.
+- 88 E2E chỉ chạy trên CSDL thử mới seed (luồng cuối chạy Night Audit thật); không chạy trên HUNGLD. Một trình duyệt (Chromium); điện thoại chưa có kịch bản riêng.
+
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
 - Jest từng bộ (chạy cả bộ một lần có lỗi chéo dữ liệu có từ trước, xem PR #79).
+- E2E: `cd e2e && npx playwright test` trên API + web bản build (xem `e2e/README.md`).
 
 ## Cần chủ đầu tư quyết
 - Thời hạn lưu số giấy tờ (`ID_RETENTION_DAYS`). Chưa đặt thì không tự xoá; mặc định khi bấm tay là 730 ngày.
@@ -390,3 +413,6 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Phase 82: ai được duyệt ảnh (mặc định quản lý cơ sở), cỡ ảnh tối đa (`MEDIA_MAX_BYTES`, 10 MB).
 - Phase 83: danh sách điểm kiểm tra thật từng cơ sở và tần suất; ngưỡng pH / clo theo quy chuẩn bể bơi đang áp dụng (mặc định 7,2–7,8 và 1–3 ppm), nhiên liệu máy phát tối thiểu (50%); kênh nhận cảnh báo (`INSPECTION_WEBHOOK_URL`).
 - Phase 84: nội dung điều khoản trên phiếu đăng ký (giờ nhận / trả phòng 14:00 / 12:00, hút thuốc, đồ quý giá) có đúng nội quy từng cơ sở không.
+- Ngưỡng kiểm nước (`WATER_QC_PH_MIN/MAX`, `WATER_QC_TDS_MAX`) theo hồ sơ công bố sản phẩm nước đóng bình.
+- Giờ kết thúc từng bữa để kiểm đủ sổ kiểm thực (`FOOD_MEAL_END_*`), thời gian lưu mẫu (`FOOD_SAMPLE_RETAIN_HOURS`, tối thiểu 24) và kênh nhận cảnh báo bếp (`FOOD_SAFETY_WEBHOOK_URL`).
+- Dự án cải tạo thật đầu tiên (mã, ngân sách, nhà thầu, các mốc) và danh sách phòng thi công / phòng sát công trình.

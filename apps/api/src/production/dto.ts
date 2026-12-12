@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 const QTY = /^\d{1,11}(\.\d{1,3})?$/;
 const MONEY = /^\d{1,12}$/;
@@ -49,4 +49,16 @@ export class ContainerMoveDto {
   @IsOptional() @IsDateString() moveDate?: string;
   @IsOptional() @IsString() @MaxLength(60) ref?: string;
   @IsOptional() @IsString() @MaxLength(300) note?: string;
+  /** Phase 86: giao bình đầy phải chọn lô nước đã đạt kiểm tra chất lượng */
+  @IsOptional() @IsUUID() batchId?: string;
+}
+
+/** Phase 86: kết quả kiểm lô nước. decision REJECT = loại lô dù số đo đạt (vd cảm quan, mùi). */
+export class WaterQcDto {
+  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(14) ph!: number;
+  @IsInt() @Min(0) @Max(100000) tdsPpm!: number;
+  @IsIn(['UV', 'OZONE', 'UV_OZONE']) sterilization!: 'UV' | 'OZONE' | 'UV_OZONE';
+  @IsBoolean() sterilizationOk!: boolean;
+  @IsOptional() @IsIn(['REJECT']) decision?: 'REJECT';
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
 }
