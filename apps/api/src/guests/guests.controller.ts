@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Sensitive, Perm } from '../auth/decorators';
-import { GuestListQuery, MergeGuestsDto, PurgeIdDto, UpdateGuestDto } from './dto';
+import { GuestListQuery, MergeGuestsDto, PiiRevealDto, PurgeIdDto, UpdateGuestDto } from './dto';
 import { GuestsService } from './guests.service';
 import { IdRetentionService } from './id-retention';
 
@@ -42,6 +42,15 @@ export class GuestsController {
   @Get('guests/:id')
   get(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
     return this.guests.get(id, u);
+  }
+
+  @Allow(CRM, 'any')
+  @Sensitive()
+  @Perm('FO.GUEST.PII')
+  @HttpCode(200)
+  @Post('guests/:id/pii')
+  revealPii(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PiiRevealDto, @CurrentUser() u: AuthUser) {
+    return this.guests.revealPii(id, dto.reason, u);
   }
 
   @Allow(CRM, 'any')

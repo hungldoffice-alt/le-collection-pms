@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, R, Perm } from '../auth/decorators';
+import { Allow, CurrentUser, R, Perm, OnPremise } from '../auth/decorators';
 import { AddItemsDto, CloseShiftDto, CreateMenuItemDto, CreateOutletDto, DiscountDto, FireDto, MergeDto, OpenCheckDto, OpenShiftDto, PayDto, RecipeDto, SettleDto, SplitDto, TicketDoneDto, TransferDto, UpdateMenuItemDto, VoidDto } from './dto';
 import { FnbService } from './fnb.service';
 import { ShiftsService } from './shifts.service';
@@ -36,6 +36,7 @@ export class FnbController {
 
   @Allow(STAFF, 'fnbCheck')
   @Post('fnb-checks/:id/pay')
+  @OnPremise()
   @Perm('POS.PAY')
   pay(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PayDto, @CurrentUser() u: AuthUser) {
     return this.fnb.pay(id, dto, u);
@@ -185,6 +186,7 @@ export class FnbController {
 
   @Allow(STAFF, 'fnbCheckItem')
   @Post('fnb-check-items/:id/void')
+  @OnPremise()
   @Perm('POS.VOID')
   voidItem(@Param('id', ParseUUIDPipe) id: string, @Body() dto: VoidDto, @CurrentUser() u: AuthUser) {
     return this.fnb.voidItem(id, dto.reason, u);
@@ -206,6 +208,7 @@ export class FnbController {
 
   @Allow(STAFF, 'fnbCheck')
   @Post('fnb-checks/:id/void')
+  @OnPremise()
   @Perm('POS.VOID')
   voidCheck(@Param('id', ParseUUIDPipe) id: string, @Body() dto: VoidDto, @CurrentUser() u: AuthUser) {
     return this.fnb.voidCheck(id, dto.reason, u);
@@ -220,6 +223,7 @@ export class FnbController {
 
   @Allow(STAFF, 'fnbCheck')
   @Post('fnb-checks/:id/settle')
+  @OnPremise()
   @Perm('POS.PAY')
   settle(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SettleDto, @CurrentUser() u: AuthUser) {
     return this.fnb.settle(id, dto, u);

@@ -1,10 +1,11 @@
-import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { hashPassword, verifyPassword } from '@lc/db';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import type { AuthUser } from './auth.types';
+import { hashRecovery, mfaEnforcedRoles, newRecoveryCodes, newSecret, openSecret, otpauthUri, sealSecret, verifyTotp } from './totp';
 
 @Injectable()
 export class AuthService {
@@ -68,12 +69,130 @@ export class AuthService {
       throw new UnauthorizedException('Sai tên đăng nhập hoặc mật khẩu');
     }
     await this.safe(() => this.redis.clear(userKey), undefined);
+    // Phase 64: đã bật xác thực 2 lớp: mật khẩu đúng mới chỉ nhận vé chờ mã (5 phút), chưa có phiên đăng nhập
+    if (u.totpEnabledAt) {
+      await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: u.username, action: 'auth.mfa_challenge', entity: 'user', entityId: u.id, after: device }));
+      return { mfaRequired: true as const, mfaToken: await this.jwt.signAsync({ sub: u.id, typ: 'mfa', tv: u.tokenVersion }, { expiresIn: '5m' }) };
+    }
+    return this.finishLogin(u, device, false);
+  }
+
+  private async finishLogin(u: { id: string; username: string; fullName: string; tokenVersion: number; roles: { role: string; propertyId: string | null }[] }, device: { ip?: string; ua?: string } | undefined, mfa: boolean) {
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: u.id }, data: { lastLoginAt: new Date() } });
-      await this.audit.log(tx, { actor: u.username, action: 'auth.login', entity: 'user', entityId: u.id, after: device });
+      await this.audit.log(tx, { actor: u.username, action: 'auth.login', entity: 'user', entityId: u.id, after: { ...device, mfa } });
     });
-    const accessToken = await this.jwt.signAsync({ sub: u.id, username: u.username, tv: u.tokenVersion });
+    const accessToken = await this.jwt.signAsync({ sub: u.id, username: u.username, tv: u.tokenVersion, ...(mfa ? { amr: 'mfa' } : {}) });
     return { accessToken, user: { id: u.id, username: u.username, fullName: u.fullName, roles: u.roles.map((r) => ({ role: r.role, propertyId: r.propertyId })) } };
+  }
+
+  /** Bước 2 khi đăng nhập: mã 6 số từ ứng dụng xác thực, hoặc một mã khôi phục (dùng một lần). Sai nhiều lần thì khoá như mật khẩu sai. */
+  async loginMfa(mfaToken: string, code: string, device?: { ip?: string; ua?: string }) {
+    let sub: string;
+    let tv: number;
+    try {
+      const p = await this.jwt.verifyAsync<{ sub: string; typ?: string; tv?: number }>(mfaToken);
+      if (p.typ !== 'mfa') throw new Error('typ');
+      sub = p.sub;
+      tv = p.tv ?? 0;
+    } catch {
+      throw new UnauthorizedException('Phiên nhập mã đã hết hạn: đăng nhập lại');
+    }
+    const u = await this.prisma.user.findUnique({ where: { id: sub }, include: { roles: true } });
+    if (!u || !u.isActive || u.tokenVersion !== tv || !u.totpEnabledAt || !u.totpSecret) throw new UnauthorizedException('Phiên nhập mã đã hết hạn: đăng nhập lại');
+    const lim = this.loginLimits();
+    const userKey = `login:user:${u.username}`;
+    const byUser = await this.safe(() => this.redis.peek(userKey), { count: 0, ttl: 0 });
+    if (byUser.count >= lim.userMax) this.tooMany(byUser.ttl);
+    const clean = code.replace(/\s/g, '');
+    let ok = false;
+    let usedRecovery = false;
+    if (/^\d{6}$/.test(clean)) {
+      const step = verifyTotp(openSecret(u.totpSecret), clean);
+      // một mã chỉ dùng được một lần (chặn người nhìn trộm dùng lại trong 30 giây)
+      if (step !== null) ok = await this.safe(async () => (await this.redis.client.set(`totp:${u.id}:${step}`, '1', 'EX', 120, 'NX')) === 'OK', true);
+    } else {
+      const h = hashRecovery(clean);
+      if (u.totpRecovery.includes(h)) {
+        await this.prisma.user.update({ where: { id: u.id }, data: { totpRecovery: u.totpRecovery.filter((x) => x !== h) } });
+        ok = true;
+        usedRecovery = true;
+      }
+    }
+    if (!ok) {
+      const n = await this.safe(() => this.redis.bump(userKey, lim.windowSec), 0);
+      await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: u.username, action: n >= lim.userMax ? 'auth.login_locked' : 'auth.mfa_failed', entity: 'user', entityId: u.id, after: { ...device, fails: n } }));
+      throw new UnauthorizedException('Mã xác thực không đúng hoặc đã dùng');
+    }
+    await this.safe(() => this.redis.clear(userKey), undefined);
+    if (usedRecovery) await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: u.username, action: 'auth.mfa_recovery_used', entity: 'user', entityId: u.id, after: { left: u.totpRecovery.length - 1 }, sensitive: true }));
+    return this.finishLogin(u, device, true);
+  }
+
+  async mfaStatus(user: AuthUser) {
+    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { totpEnabledAt: true, totpRecovery: true } });
+    const roles = mfaEnforcedRoles();
+    return { enabled: !!u.totpEnabledAt, enabledAt: u.totpEnabledAt, recoveryLeft: u.totpRecovery.length, required: user.roles.some((r) => roles.includes(r.role)) };
+  }
+
+  /** Bắt đầu bật 2 lớp: tạo mã bí mật mới (chưa có hiệu lực đến khi nhập đúng một mã) */
+  async mfaSetup(user: AuthUser) {
+    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    if (u.totpEnabledAt) throw new ConflictException('Đã bật xác thực 2 lớp. Tắt trước nếu muốn đổi điện thoại.');
+    const secret = newSecret();
+    await this.prisma.user.update({ where: { id: u.id }, data: { totpSecret: sealSecret(secret) } });
+    return { secret, otpauth: otpauthUri(secret, u.username) };
+  }
+
+  async mfaEnable(user: AuthUser, code: string) {
+    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    if (u.totpEnabledAt) throw new ConflictException('Đã bật xác thực 2 lớp');
+    if (!u.totpSecret) throw new BadRequestException('Bấm Bắt đầu để lấy mã QR trước');
+    const step = verifyTotp(openSecret(u.totpSecret), code.replace(/\s/g, ''));
+    if (step === null) throw new BadRequestException('Mã không đúng: kiểm tra giờ trên điện thoại và nhập mã đang hiện');
+    await this.safe(() => this.redis.client.set(`totp:${u.id}:${step}`, '1', 'EX', 120, 'NX'), null);
+    const codes = newRecoveryCodes();
+    // đăng xuất mọi máy khác: lần sau phải nhập mã
+    const n = await this.prisma.$transaction(async (tx) => {
+      const n = await tx.user.update({ where: { id: u.id }, data: { totpEnabledAt: new Date(), totpRecovery: codes.map(hashRecovery), tokenVersion: { increment: 1 } } });
+      await this.audit.log(tx, { actor: u.username, action: 'auth.mfa_enable', entity: 'user', entityId: u.id, sensitive: true });
+      return n;
+    });
+    return { recoveryCodes: codes, accessToken: await this.jwt.signAsync({ sub: u.id, username: u.username, tv: n.tokenVersion, amr: 'mfa' }) };
+  }
+
+  /** Tắt 2 lớp: cần mật khẩu và một mã hiện tại. Vai trò bắt buộc thì tắt xong sẽ phải bật lại mới làm việc được. */
+  async mfaDisable(user: AuthUser, password: string, code: string) {
+    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    if (!u.totpEnabledAt || !u.totpSecret) throw new BadRequestException('Chưa bật xác thực 2 lớp');
+    if (!verifyPassword(password, u.passwordHash)) throw new UnauthorizedException('Mật khẩu không đúng');
+    if (verifyTotp(openSecret(u.totpSecret), code.replace(/\s/g, '')) === null) throw new BadRequestException('Mã không đúng');
+    const n = await this.prisma.$transaction(async (tx) => {
+      const n = await tx.user.update({ where: { id: u.id }, data: { totpEnabledAt: null, totpSecret: null, totpRecovery: [], tokenVersion: { increment: 1 } } });
+      await this.audit.log(tx, { actor: u.username, action: 'auth.mfa_disable', entity: 'user', entityId: u.id, sensitive: true });
+      return n;
+    });
+    return { ok: true, accessToken: await this.jwt.signAsync({ sub: u.id, username: u.username, tv: n.tokenVersion }) };
+  }
+
+  /** Quản trị đặt lại 2 lớp khi nhân viên mất điện thoại (có lý do, nhật ký nhạy cảm) */
+  async mfaReset(userId: string, reason: string, admin: AuthUser) {
+    return this.prisma.$transaction(async (tx) => {
+      const u = await tx.user.findUnique({ where: { id: userId } });
+      if (!u) throw new BadRequestException('Không có tài khoản');
+      await tx.user.update({ where: { id: userId }, data: { totpEnabledAt: null, totpSecret: null, totpRecovery: [], tokenVersion: { increment: 1 } } });
+      await this.audit.log(tx, { actor: admin.username, action: 'auth.mfa_reset', entity: 'user', entityId: userId, after: { username: u.username, reason }, sensitive: true });
+      return { ok: true };
+    });
+  }
+
+  /** Miễn giới hạn mạng nội bộ cho một tài khoản (ví dụ trưởng ca làm từ xa có duyệt) */
+  async setIpExempt(userId: string, exempt: boolean, reason: string, admin: AuthUser) {
+    return this.prisma.$transaction(async (tx) => {
+      const u = await tx.user.update({ where: { id: userId }, data: { ipExempt: exempt } });
+      await this.audit.log(tx, { actor: admin.username, action: 'auth.ip_exempt', entity: 'user', entityId: userId, after: { username: u.username, exempt, reason }, sensitive: true });
+      return { ok: true };
+    });
   }
 
   async changePassword(user: AuthUser, current: string, next: string) {

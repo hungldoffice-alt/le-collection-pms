@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 export const VIP_LEVELS = ['VIP1', 'VIP2', 'VIP3'] as const;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -41,4 +41,9 @@ export class PurgeIdDto {
   /** Số ngày lưu kể từ ngày đi gần nhất (tối thiểu 180) */
   @IsOptional() @Type(() => Number) @IsInt() @Min(180) @Max(3650) days?: number;
   @IsOptional() @IsBoolean() apply?: boolean;
+}
+
+/** Phase 62: lý do xem đầy đủ giấy tờ khách (ghi nhật ký) */
+export class PiiRevealDto {
+  @IsString() @Length(5, 200) reason!: string;
 }

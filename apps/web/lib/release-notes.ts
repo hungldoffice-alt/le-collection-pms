@@ -23,6 +23,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-11',
+    date: '2026-12-12',
+    title: 'Đối soát ngân hàng, dòng tiền 13 tuần, đăng nhập 2 lớp',
+    prs: 'Gia cố Phase 61–64',
+    items: [
+      { kind: 'Mới', text: 'Trang Đối soát ngân hàng: dán sao kê từ internet banking, hệ thống tự khớp với chứng từ. Khoản không khớp được để treo cho kế toán xử lý; còn khoản treo trong tháng thì chưa khoá sổ được.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Trang Dự báo dòng tiền 13 tuần: tiền dự kiến thu, chi và số dư từng tuần theo cơ sở và công ty. Quản lý đặt mức tiền tối thiểu; tuần nào thấp hơn sẽ có cảnh báo.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Đăng nhập 2 lớp: vào Của tôi > Bảo mật đăng nhập, quét mã QR bằng ứng dụng xác thực trên điện thoại. Từ đó mỗi lần đăng nhập nhập thêm mã 6 số.' },
+      { kind: 'Thay đổi', text: 'Hồ sơ khách luôn che số giấy tờ. Ai có quyền thì bấm Xem số giấy tờ đầy đủ và ghi lý do.', roles: [FO, MG, SA] },
+      { kind: 'Lưu ý', text: 'Không ghi số thẻ ngân hàng vào ô ghi chú hay tham chiếu: hệ thống tự che chỉ còn 4 số cuối.', roles: [FO, AC] },
+    ],
+  },
+  {
     id: '2026-12-12-10',
     date: '2026-12-12',
     title: 'Giá theo công suất, đối soát cà thẻ, thuế nhà thầu OTA',

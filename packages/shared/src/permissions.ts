@@ -132,6 +132,8 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'GL.JV', module: 'BO', label: 'Lập chứng từ tay, bút toán mẫu', smile: 'GL_JVEdit, GL_JVPosting', roles: [AC, MG] },
   { code: 'GL.REVERSE', module: 'BO', label: 'Đảo chứng từ', smile: 'GL_JVEdit', roles: [AC, MG], sensitive: true },
   { code: 'GL.OWNER', module: 'BO', label: 'Hợp đồng chủ sở hữu, hạn mức tự ở, quyết toán chia doanh thu', smile: '-', roles: [AC, MG] },
+  { code: 'GL.BANK.RECON', module: 'BO', label: 'Đối soát sao kê ngân hàng: nhập sao kê, khớp với sổ, giải trình khoản treo', smile: '-', roles: [AC, MG], requiresAuditLog: true },
+  { code: 'FIN.CASHFLOW', module: 'BO', label: 'Dự báo dòng tiền 13 tuần, đặt mức tiền tối thiểu phải giữ', smile: '-', roles: [AC, MG] },
   { code: 'GL.LEASE', module: 'BO', label: 'Hợp đồng thuê mặt bằng, chỉ số điện nước, phân bổ chi phí nội bộ giữa các cơ sở', smile: '-', roles: [AC, MG] },
   { code: 'GL.COA', module: 'BO', label: 'Thêm tài khoản kế toán', smile: 'GL_ChartOfAccount', roles: [AC, MG] },
   { code: 'GL.PERIOD', module: 'BO', label: 'Khoá sổ kỳ kế toán', smile: 'Period', roles: [AC, MG] },

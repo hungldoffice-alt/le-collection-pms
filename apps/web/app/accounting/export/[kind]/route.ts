@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { API_URL } from '@/lib/api';
-import { TOKEN_COOKIE } from '@/lib/server-api';
+import { fwdHeaders, TOKEN_COOKIE } from '@/lib/server-api';
 
 const KINDS: Record<string, string> = { journal: 'journal.csv', 'trial-balance': 'trial-balance.csv', ledger: 'ledger.csv', partners: 'partners.csv', 'partner-ledger': 'partner-ledger.csv', 'purchase-invoices': 'purchase-invoices.csv', b01: 'statements/b01.csv', b02: 'statements/b02.csv' };
 
@@ -13,6 +13,6 @@ export async function GET(req: Request, { params }: { params: { kind: string } }
   if (params.kind === 'vat') sp.delete('period');
   const qs = sp.toString();
   const token = cookies().get(TOKEN_COOKIE)?.value;
-  const r = await fetch(`${API_URL}/accounting/${file}?${qs}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: 'no-store' });
+  const r = await fetch(`${API_URL}/accounting/${file}?${qs}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...fwdHeaders() }, cache: 'no-store' });
   return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('content-type') ?? 'text/csv', 'Content-Disposition': r.headers.get('content-disposition') ?? 'attachment' } });
 }

@@ -1,5 +1,5 @@
 import 'server-only';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { API_URL } from './api';
 
@@ -11,9 +11,14 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(API_URL + path, {
     cache: 'no-store',
     ...init,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(init?.headers ?? {}) },
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...fwdHeaders(), ...(init?.headers ?? {}) },
   });
   if (r.status === 401 && token) redirect('/login?expired=1');
+  // Phase 64: vai trò bắt buộc xác thực 2 lớp chưa bật: đưa tới trang bật
+  if (r.status === 403 && token) {
+    const body = await r.clone().json().catch(() => ({}));
+    if (typeof body?.message === 'string' && body.message.startsWith('MFA_REQUIRED')) redirect('/me/security?required=1');
+  }
   if (!r.ok) throw new ApiError(r.status, (await r.json().catch(() => ({})))?.message ?? `Lỗi ${r.status}`);
   // API trả null (ví dụ chưa có thông tin công ty) thành thân rỗng: coi là null thay vì lỗi đọc JSON
   const text = await r.text();
@@ -26,5 +31,19 @@ export class ApiError extends Error {
     message: string,
   ) {
     super(message);
+  }
+}
+
+/**
+ * Phase 64: chuyển IP thật của người dùng (Caddy đặt X-Forwarded-For) sang API để giới hạn thu chi theo mạng nội bộ cơ sở.
+ * API phải chạy với TRUST_PROXY=1 để tin đúng một chặng (máy web / Caddy).
+ */
+export function fwdHeaders(): Record<string, string> {
+  try {
+    const h = headers();
+    const ip = (h.get('x-forwarded-for') ?? '').split(',')[0].trim() || h.get('x-real-ip') || '';
+    return ip ? { 'X-Forwarded-For': ip } : {};
+  } catch {
+    return {};
   }
 }

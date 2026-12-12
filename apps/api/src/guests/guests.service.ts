@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, Role } from '@lc/db';
 import { fromDbDate, toDbDate } from '@lc/shared';
 import { hasPerm, type AuthUser } from '../auth/auth.types';
@@ -112,13 +112,12 @@ export class GuestsService {
     const target = g.mergedIntoId ? await this.prisma.guest.findUnique({ where: { id: g.mergedIntoId }, select: { id: true, fullName: true } }) : null;
     const s = (await this.stats([id])).get(id);
     const { reservations, ...rest } = g;
-    // Số CCCD, hộ chiếu đầy đủ chỉ cho người có quyền FO.GUEST.PII; mỗi lần xem đầy đủ ghi nhật ký
-    const pii = hasPerm(u, 'FO.GUEST.PII', null);
-    if (pii && g.idNumber) await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: u.username, action: 'guest.pii_view', entity: 'guest', entityId: id, after: { fields: ['idNumber'] }, sensitive: true }));
+    // Phase 62: số giấy tờ luôn che khi mở hồ sơ; xem đầy đủ phải bấm riêng (POST guests/:id/pii), có lý do và ghi nhật ký
     return {
       ...rest,
-      idNumber: pii ? g.idNumber : maskIdNumber(g.idNumber),
-      idMasked: !pii && !!g.idNumber,
+      idNumber: maskIdNumber(g.idNumber),
+      idMasked: !!g.idNumber,
+      canRevealPii: hasPerm(u, 'FO.GUEST.PII', null),
       dateOfBirth: g.dateOfBirth ? fromDbDate(g.dateOfBirth) : null,
       stats: { stays: s?.stays ?? 0, nights: s?.nights ?? 0, revenue: String(s?.revenue ?? 0n), lastStay: s?.lastStay ?? null, nextStay: s?.next ?? null },
       reservations: reservations.map((r) => ({ ...r, checkIn: fromDbDate(r.checkIn), checkOut: fromDbDate(r.checkOut), rooms: r.rooms.map((x) => x.room.number) })),
@@ -126,6 +125,15 @@ export class GuestsService {
       mergedInto: target,
       duplicates: g.mergedIntoId || g.anonymizedAt ? [] : await this.candidates(g),
     };
+  }
+
+  /** Phase 62: xem đầy đủ số giấy tờ (và liên hệ) của một khách: quyền FO.GUEST.PII, lý do, nhật ký nhạy cảm guest.pii_access */
+  async revealPii(id: string, reason: string, u: AuthUser) {
+    await this.visible(id, u);
+    if (!hasPerm(u, 'FO.GUEST.PII', null)) throw new ForbiddenException('Cần quyền xem giấy tờ đầy đủ (FO.GUEST.PII)');
+    const g = await this.prisma.guest.findUniqueOrThrow({ where: { id }, select: { idType: true, idNumber: true, phone: true, email: true } });
+    await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: u.username, action: 'guest.pii_access', entity: 'guest', entityId: id, after: { fields: ['idNumber', 'phone', 'email'], reason }, sensitive: true }));
+    return g;
   }
 
   /** Hồ sơ có thể trùng với một khách: cùng số điện thoại, email, số giấy tờ, hoặc cùng họ tên và ngày sinh. */

@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–60, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–64, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -20,7 +20,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #94 `fix/hardening-45-48` | 45–48 | Chờ gộp (sau #93) |
 | #95 `fix/hardening-49-52` | 49–52 | Chờ gộp (sau #94) |
 | #96 `fix/hardening-53-56` | 53–56 | Chờ gộp (sau #95) |
-| PR này `fix/hardening-57-60` | 57–60 | Chờ gộp (sau #96) |
+| #97 `fix/hardening-57-60` | 57–60 | Chờ gộp (sau #96) |
+| PR này `fix/hardening-61-64` | 61–64 | Chờ gộp (sau #97) |
 
 ## Ma trận kiểm soát
 
@@ -140,6 +141,14 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 58 | Hồ sơ khiếu nại thẻ (chargeback) | `GET reservations/:id/chargeback-evidence` quyền `CH.CHARGEBACK` (kế toán, quản lý), nhật ký nhạy cảm: đặt phòng, giờ nhận / trả thực tế từ nhật ký chuỗi băm, điều kiện giá / huỷ, thẻ phòng, folio, thanh toán, dòng thời gian; số giấy tờ, email, điện thoại, tham chiếu thẻ đều che; bản in song ngữ `/reservations/<id>/chargeback` | `hardening-16.spec` |
 | 59 | Thuế nhà thầu nước ngoài | đối tác `is_foreign`, tỷ lệ VAT / TNDN (mặc định 5% / 5%), gộp thuế (gross-up) hay không (CHECK CSDL); trích hoa hồng hoặc ghi hoá đơn OTA tự ghi `fct_entries` (khoá `source_ref` duy nhất) và bút toán Nợ 1331 / Có 33311 (VAT), Nợ 6417 / Có 3338 (TNDN); hoá đơn trùng số 409; bảng kê tháng theo OTA và cơ sở (`GET fct/schedule`, mẫu 01/NTNN); quyền `TAX.FCT`; trang `/accounting/fct` | `hardening-16.spec`, `sales.spec` |
 | 60 | Khôi phục theo thời điểm (PITR) | bật được lưu WAL (`PG_ARCHIVE_MODE=on`): `wal-archive.sh` không ghi đè, ghi tạm rồi đổi tên; `base-backup.sh` tạo bản gốc hằng tuần có SHA256, giữ `PITR_KEEP_BASE` bản, dọn WAL cũ; `backup.sh` cảnh báo khi quá 8 ngày không có bản gốc hoặc 15 phút không có WAL; `verify-backup-sandbox.sh --pitr --target` khôi phục vào container tách mạng, kiểm số bảng, migration, sổ cái cân, không trùng đêm phòng; runbook mục 2.5 | diễn tập khôi phục PG16 tới thời điểm đích (dòng sau mốc bị loại), `bash -n` |
+| 61 | Đối soát sao kê ngân hàng | bảng `bank_statement_lines` (khoá trùng `bank_account + transaction_ref`, một dòng sổ chỉ khớp một dòng sao kê `gl_line_id UNIQUE` + FK, CHECK trạng thái: khớp phải có dòng sổ, giải trình ≥ 10 ký tự); nhập sao kê CSV / dán từ Excel; khớp tự động với dòng sổ cái 112x (mọi nguồn: chuyển khoản khách / VietQR, thu công nợ, trả nhà cung cấp, phí) theo số chứng từ / tham chiếu rồi theo số tiền ± `BANK_RECON_WINDOW_DAYS` (3) ngày, mơ hồ thì để treo; khớp tay cùng số tiền, giải trình, bỏ khớp (kỳ chưa khoá), nhật ký; quyền `GL.BANK.RECON`; trang `/accounting/bank-recon` | `hardening-17.spec`, `accounting.spec` |
+| 61 | Khoản treo chặn khoá sổ | khoá sổ tháng (`closePeriod`) từ chối khi còn dòng sao kê `UNMATCHED` có ngày trong tháng, liệt kê tài khoản và số dòng | `hardening-17.spec` |
+| 62 | Không lưu số thẻ / CVV | `PanRedactInterceptor` toàn cục chạy trước validate: bỏ trường CVV / CVC, che số thẻ (đầu số Visa / Master / Amex / JCB / UnionPay / Discover / Napas + Luhn) còn 4 số cuối trong mọi trường văn bản, kể cả webhook (chữ ký vẫn kiểm trên rawBody gốc); số thẻ trên địa chỉ (query) bị từ chối 400; nhật ký (`AuditService`) làm sạch lần nữa; `GET security/pan-scan` quét các cột văn bản tự do, chỉ trả vị trí và 4 số cuối; thẻ quét trên trang `/security` | `hardening-17.spec`, `pan.test.ts` (vitest) |
+| 62 | Che thông tin cá nhân | danh sách / tìm khách đã che điện thoại, email (có từ trước); hồ sơ khách nay luôn che số giấy tờ, kể cả quản lý; xem đầy đủ phải bấm `POST guests/:id/pii` có lý do, quyền `FO.GUEST.PII`, nhật ký nhạy cảm `guest.pii_access` | `guests.spec` |
+| 63 | Dự báo dòng tiền 13 tuần | tuần từ thứ Hai; đầu kỳ = số dư 111x + 112x; thu: công nợ phải thu còn mở theo hạn, khách tự trả khi trả phòng (trừ OTA thu hộ, Nội bộ, đại lý công nợ), mốc cọc sự kiện chưa thu; chi: hoá đơn nhà cung cấp còn nợ (FIFO theo hạn, bỏ hoá đơn lệch 3 chiều chưa duyệt), tiền thuê có tăng giá theo kỳ, lương (đã duyệt chưa trả + ước theo tháng gần nhất ngày `PAYROLL_PAY_DAY`), thuế 3331x / 3334 / 3338 nộp ngày `TAX_PAY_DAY`; khoản quá hạn dồn tuần đầu; theo cơ sở và pháp nhân; quyền `FIN.CASHFLOW`; trang `/accounting/cash-forecast` | `hardening-17.spec` |
+| 63 | Cảnh báo thanh khoản | `properties.min_cash_reserve`, `organizations.min_cash_reserve` (CHECK ≥ 0), công ty chính `COMPANY_MIN_CASH_RESERVE`; tuần đầu tiên dưới mức hiện trên trang dự báo và `bi/executive.liquidity` (bảng điều hành) | `hardening-17.spec` |
+| 64 | Xác thực 2 lớp (TOTP) | RFC 6238 (HMAC-SHA1, 6 số, 30 giây, lệch ±1 bước), không thư viện ngoài; mã bí mật mã hoá AES-256-GCM (`TOTP_ENC_KEY`); đăng nhập 2 bước (vé chờ mã 5 phút không gọi API được), một mã chỉ dùng một lần (Redis), sai nhiều lần khoá như mật khẩu; 8 mã khôi phục băm SHA-256 dùng một lần; bật / tắt đăng xuất mọi máy khác; quản trị đặt lại có lý do; `MFA_ENFORCE_ROLES` (ví dụ ADMIN,MANAGER,ACCOUNTANT) bắt buộc: chưa bật chỉ vào được trang tài khoản; trang `/me/security` | `hardening-17.spec` (gồm véc-tơ thử RFC) |
+| 64 | Thu chi trong mạng nội bộ cơ sở | `properties.allowed_ip_cidrs` (chỉ quản trị sửa, có lý do); `@OnPremise` trên thu tiền, huỷ phí / huỷ thu, giảm trừ, chuyển folio, khép tỷ giá, thanh toán / huỷ / chuyển phiếu nhà hàng, huỷ phiếu quà tặng; tải Excel / CSV / tệp ngân hàng cũng bị kiểm; áp cho `ONPREM_ROLES` (mặc định lễ tân, nhà hàng, spa) không có vai trò quản lý tại cơ sở; miễn theo tài khoản `users.ip_exempt` (quản trị, lý do); chặn ghi nhật ký `security.network_block`; web chuyển IP thật (`X-Forwarded-For`), API cần `TRUST_PROXY=1` | `hardening-17.spec` |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
 - MCP chỉ có công cụ đọc; tài khoản AI dùng vai trò VIEWER và không có quyền ghi.
@@ -147,6 +156,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 61–64 (không làm lại)
+- Webhook VietQR (SePay / Casso) khớp tự động khoản chuyển khoản với yêu cầu thanh toán, chống ghi trùng `UNIQUE(provider, provider_txn_id)`, gán tay giao dịch chưa khớp.
+- Danh sách / tìm khách che điện thoại, email; quyền `FO.GUEST.PII`, `FO.GUEST.EXPORT` (Phase 73).
+- Khoá đăng nhập sai nhiều lần theo tài khoản và IP (Phase 10); dải IP chấm công (Phase 29).
+- Hợp đồng thuê mặt bằng có tăng giá, bảng lương, công nợ phải thu / phải trả theo hạn.
 
 ### Đã có sẵn trước Phase 57–60 (không làm lại)
 - Giá sàn từng hạng phòng (`min_rate`, Phase 17) và chặn giá dưới sàn; giá theo mùa, giới hạn bán (CTA / CTD / min stay), gợi ý giá RMS (chỉ gợi ý).
@@ -216,6 +231,10 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 57 đẩy giá động lên OTA / kênh: không (OneCMS chỉ đọc); giá động áp trong PMS và trang đặt phòng trực tuyến. Đặt phòng không theo mã giá (giá công bố hạng phòng) không đổi theo công suất. Chưa có giá đối thủ (không có nguồn dữ liệu).
 - 58 lấy phí và báo có tự động từ cổng thanh toán / ngân hàng: chưa có API cổng thẻ, kế toán nhập theo sao kê; chữ ký điện tử trên phiếu đăng ký chưa có (hồ sơ dùng nhật ký chuỗi băm); nhật ký mở cửa chưa có (chưa nối khoá cửa).
 - 59 nộp tờ khai thuế điện tử: không; chỉ lập bảng kê để kế toán khai trên cổng thuế / MISA.
+- 61 kéo sao kê tự động qua API ngân hàng (Open Banking): chưa có kết nối ngân hàng; nhập CSV / dán từ internet banking. Không tự ghi bút toán cho khoản treo (phí, lãi): kế toán ghi rồi khớp.
+- 62 `paymentToken` của cổng thanh toán: hệ thống không nhận thẻ trực tuyến (không có cổng thẻ), chỉ lưu loại thẻ và 4 số cuối; số thẻ OTA (thẻ ảo) không lấy về vì OneCMS chỉ đọc. Hồ sơ khách vẫn hiện điện thoại, email đầy đủ cho lễ tân (cần để liên lạc); chỉ số giấy tờ bị che.
+- 63 gửi cảnh báo thanh khoản qua tin nhắn: chưa (hiện trên trang dự báo và bảng điều hành).
+- 64 `SUPER_ADMIN`, `PROPERTY_MANAGER`: hệ thống dùng `ADMIN`, `MANAGER`; 2 lớp mặc định tự chọn đến khi đặt `MFA_ENFORCE_ROLES`. Kế toán không bị giới hạn mạng mặc định (làm từ xa), thêm vào `ONPREM_ROLES` nếu muốn.
 
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
@@ -252,3 +271,6 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Phí cà thẻ thật theo hợp đồng ngân hàng từng loại thẻ (`CARD_MDR_BP_VISA`, `_MASTERCARD`, `_JCB`, `_AMEX`, `_UNIONPAY`, `_NAPAS`) và trần chặn (`MDR_MAX_BP`, 5%).
 - OTA nào là nhà thầu nước ngoài (Agoda, Booking, Expedia, Trip… theo hợp đồng), tỷ lệ VAT / TNDN và có gộp thuế (gross-up) hay không.
 - Có bật lưu WAL để khôi phục theo thời điểm không (`PG_ARCHIVE_MODE`), thư mục lưu (`WAL_ARCHIVE_DIR`, nên ở ổ khác), số bản gốc giữ (`PITR_KEEP_BASE`).
+- Mức tiền tối thiểu phải giữ của từng cơ sở và công ty (`COMPANY_MIN_CASH_RESERVE`); ngày trả lương (`PAYROLL_PAY_DAY`, mặc định 5) và nộp thuế (`TAX_PAY_DAY`, 20).
+- Bắt buộc 2 lớp cho vai trò nào và từ khi nào (`MFA_ENFORCE_ROLES`, đề xuất ADMIN,MANAGER,ACCOUNTANT sau khi mọi người đã bật); đặt `TOTP_ENC_KEY` riêng.
+- Dải mạng nội bộ (IP / CIDR) của từng cơ sở để giới hạn thu chi; ai được miễn; có giới hạn thêm kế toán không (`ONPREM_ROLES`).

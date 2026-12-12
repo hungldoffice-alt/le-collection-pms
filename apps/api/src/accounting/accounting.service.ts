@@ -1,3 +1,4 @@
+import { assertNoBankSuspense } from '../finance/bank-recon.service';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { NormalSide, PeriodStatus, Prisma, Role, VoucherType } from '@lc/db';
 import { fromDbDate, toDbDate } from '@lc/shared';
@@ -215,6 +216,8 @@ export class AccountingService {
     if (lagging.length) throw new ConflictException(`Chưa chạy Night Audit hết tháng: ${lagging.map((p) => `${p.id} (đang ở ${fromDbDate(p.businessDate)})`).join(', ')}`);
     const earlier = (await this.periods()).filter((p) => p.month < month && p.status === PeriodStatus.OPEN && p.entries > 0);
     if (earlier.length) throw new ConflictException(`Khoá các tháng trước trước: ${earlier.map((p) => p.month).join(', ')}`);
+    // Phase 61: không khoá sổ khi còn khoản ngân hàng treo chưa đối soát
+    await assertNoBankSuspense(this.prisma, month);
 
     return this.prisma.serializable(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('gl:close'))`;

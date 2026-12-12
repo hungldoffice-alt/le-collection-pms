@@ -32,25 +32,30 @@ enum PropertyStatus {
 }
 
 model Property {
-  id              String         @id // LE_BOUTIQUE, LE_GARDEN, LE_LODGE, LE_JARDIN, LE_HARMONY
+  id              String              @id // LE_BOUTIQUE, LE_GARDEN, LE_LODGE, LE_JARDIN, LE_HARMONY
   name            String
   kind            PropertyKind
-  timezone        String         @default("Asia/Ho_Chi_Minh")
-  businessDate    DateTime       @map("business_date") @db.Date
-  serviceChargeBp Int            @default(500) @map("service_charge_bp")
-  defaultVatBp    Int            @default(800) @map("default_vat_bp")
+  timezone        String              @default("Asia/Ho_Chi_Minh")
+  businessDate    DateTime            @map("business_date") @db.Date
+  serviceChargeBp Int                 @default(500) @map("service_charge_bp")
+  /// Phase 63: tiền tối thiểu phải giữ (VND); dự báo dòng tiền tuần nào xuống dưới mức này thì cảnh báo
+  minCashReserve  BigInt?             @map("min_cash_reserve")
+  /// Phase 64: dải mạng nội bộ (CIDR) của cơ sở; lễ tân, thu ngân chỉ thu chi / tải file khi ở trong dải này. Rỗng = không giới hạn
+  allowedIpCidrs  String[]            @default([]) @map("allowed_ip_cidrs")
+  statementLines  BankStatementLine[]
+  defaultVatBp    Int                 @default(800) @map("default_vat_bp")
   address         String?
   /// Tên ngắn trên chip, chọn cơ sở (Boutique, Garden…); trống = tự rút từ mã
-  shortName       String?        @map("short_name")
+  shortName       String?             @map("short_name")
   /// Phase 56: pháp nhân sở hữu / vận hành cơ sở. Trống = công ty chính (company_profile), mặc định cho mọi cơ sở hiện có.
-  organizationId  String?        @map("organization_id") @db.Uuid
-  organization    Organization?  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  status          PropertyStatus @default(ACTIVE)
-  openedOn        DateTime?      @map("opened_on") @db.Date
-  closedOn        DateTime?      @map("closed_on") @db.Date
+  organizationId  String?             @map("organization_id") @db.Uuid
+  organization    Organization?       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  status          PropertyStatus      @default(ACTIVE)
+  openedOn        DateTime?           @map("opened_on") @db.Date
+  closedOn        DateTime?           @map("closed_on") @db.Date
   /// Phase 30: liên kết đánh giá công khai (Google, Tripadvisor, OTA) mời khách hài lòng để lại đánh giá
-  reviewLinks     Json?          @map("review_links")
-  createdAt       DateTime       @default(now()) @map("created_at")
+  reviewLinks     Json?               @map("review_links")
+  createdAt       DateTime            @default(now()) @map("created_at")
 
   roomTypes        RoomType[]
   rooms            Room[]
@@ -517,6 +522,8 @@ enum OrganizationKind {
 /// Phase 56: pháp nhân riêng cho cơ sở (MST, địa chỉ, tài khoản nhận tiền, logo). Cơ sở không gắn = công ty chính.
 model Organization {
   id              String           @id @default(uuid()) @db.Uuid
+  /// Phase 63: tiền tối thiểu của pháp nhân (cộng các cơ sở thuộc pháp nhân)
+  minCashReserve  BigInt?          @map("min_cash_reserve")
   code            String           @unique
   name            String
   taxCode         String           @unique @map("tax_code")
@@ -891,6 +898,13 @@ model User {
   reportSchedules ReportSchedule[]
   /// Mục "Có gì mới" đã xem gần nhất (id ghi chú phát hành trong apps/web/lib/release-notes.ts)
   lastSeenRelease String?          @map("last_seen_release")
+  /// Phase 64: mã bí mật TOTP đã mã hoá (AES-GCM); có totpEnabledAt mới bắt buộc nhập mã khi đăng nhập
+  totpSecret      String?          @map("totp_secret")
+  totpEnabledAt   DateTime?        @map("totp_enabled_at")
+  /// mã khôi phục dùng một lần (băm SHA-256)
+  totpRecovery    String[]         @default([]) @map("totp_recovery")
+  /// miễn giới hạn mạng nội bộ của cơ sở (ví dụ trưởng ca làm từ xa có duyệt)
+  ipExempt        Boolean          @default(false) @map("ip_exempt")
 
   @@map("users")
 }
@@ -1570,20 +1584,21 @@ model GlEntry {
 }
 
 model GlLine {
-  id          String        @id @default(uuid()) @db.Uuid
-  entryId     String        @map("entry_id") @db.Uuid
-  lineNo      Int           @map("line_no")
-  accountCode String        @map("account_code")
-  debit       BigInt        @default(0)
-  credit      BigInt        @default(0)
-  description String?
-  propertyId  String?       @map("property_id")
-  usaliDept   String?       @map("usali_dept")
-  partnerType String?       @map("partner_type") // AGENT, EMPLOYEE, GUEST, SUPPLIER
-  partnerId   String?       @map("partner_id")
-  postingDate DateTime      @map("posting_date") @db.Date // chép từ chứng từ để lập sổ nhanh
-  entry       GlEntry       @relation(fields: [entryId], references: [id])
-  account     LedgerAccount @relation(fields: [accountCode], references: [code])
+  id            String             @id @default(uuid()) @db.Uuid
+  entryId       String             @map("entry_id") @db.Uuid
+  lineNo        Int                @map("line_no")
+  accountCode   String             @map("account_code")
+  debit         BigInt             @default(0)
+  credit        BigInt             @default(0)
+  description   String?
+  propertyId    String?            @map("property_id")
+  usaliDept     String?            @map("usali_dept")
+  partnerType   String?            @map("partner_type") // AGENT, EMPLOYEE, GUEST, SUPPLIER
+  partnerId     String?            @map("partner_id")
+  postingDate   DateTime           @map("posting_date") @db.Date // chép từ chứng từ để lập sổ nhanh
+  entry         GlEntry            @relation(fields: [entryId], references: [id])
+  account       LedgerAccount      @relation(fields: [accountCode], references: [code])
+  statementLine BankStatementLine?
 
   @@unique([entryId, lineNo])
   @@index([accountCode, postingDate])
@@ -3799,4 +3814,39 @@ model ComplianceAlert {
 
   @@unique([documentId, stage])
   @@map("compliance_alerts")
+}
+
+// ---------------------------------------------------------------- Phase 61: đối soát sao kê ngân hàng
+
+enum StatementLineStatus {
+  UNMATCHED // chờ xử lý (treo)
+  MATCHED // khớp một dòng sổ cái của tài khoản ngân hàng
+  IGNORED // đã giải trình, không cần ghi sổ (có lý do)
+}
+
+model BankStatementLine {
+  id             String              @id @default(uuid()) @db.Uuid
+  /// tài khoản sổ cái của ngân hàng (1121, 11211…)
+  bankAccount    String              @map("bank_account")
+  propertyId     String?             @map("property_id")
+  transactionRef String              @map("transaction_ref")
+  valueDate      DateTime            @map("value_date") @db.Date
+  /// dương = tiền vào, âm = tiền ra
+  amount         BigInt
+  description    String
+  status         StatementLineStatus @default(UNMATCHED)
+  glLineId       String?             @unique @map("gl_line_id") @db.Uuid
+  matchRule      String?             @map("match_rule") // AUTO_REF, AUTO_AMOUNT, MANUAL
+  matchedBy      String?             @map("matched_by")
+  matchedAt      DateTime?           @map("matched_at")
+  ignoreReason   String?             @map("ignore_reason")
+  importBatch    String              @map("import_batch")
+  createdBy      String              @map("created_by")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  glLine         GlLine?             @relation(fields: [glLineId], references: [id], onDelete: Restrict, map: "bank_statement_lines_gl_line_fk")
+  property       Property?           @relation(fields: [propertyId], references: [id], onDelete: Restrict, map: "bank_statement_lines_property_fk")
+
+  @@unique([bankAccount, transactionRef])
+  @@index([bankAccount, status, valueDate])
+  @@map("bank_statement_lines")
 }

@@ -72,7 +72,7 @@ describe('Hồ sơ khách và gộp trùng', () => {
     for (const r of [a, b, c]) await ctx.http().post(`/api/reservations/${r.id}/cancel`).send({ reason: 'dọn dữ liệu thử' }).expect(201);
   });
 
-  it('số CCCD: lễ tân chỉ thấy 4 số cuối, quản lý (FO.GUEST.PII) thấy đủ và có ghi nhật ký; không ghi đè bằng số đã che', async () => {
+  it('số CCCD: lễ tân chỉ thấy 4 số cuối, quản lý (FO.GUEST.PII) bấm xem đủ có lý do và ghi nhật ký; không ghi đè bằng số đã che', async () => {
     const id = `0790${Date.now().toString().slice(-8)}`;
     const r = await book({ fullName: 'Lý Thu Hà', nationality: 'VN' });
     await ctx.http().patch(`/api/guests/${r.guestId}`).send({ idType: 'CCCD', idNumber: id }).expect(200);
@@ -84,10 +84,15 @@ describe('Hồ sơ khách và gộp trùng', () => {
     expect(masked.idMasked).toBe(true);
     await fo.patch(`/api/guests/${r.guestId}`).send({ idNumber: masked.idNumber }).expect(400);
     expect((await ctx.prisma.guest.findUniqueOrThrow({ where: { id: r.guestId } })).idNumber).toBe(id);
-    expect(await ctx.prisma.auditLog.count({ where: { action: 'guest.pii_view', entityId: r.guestId } })).toBe(0);
-    const full = (await ctx.http().get(`/api/guests/${r.guestId}`).expect(200)).body;
-    expect(full).toMatchObject({ idNumber: id, idMasked: false });
-    expect(await ctx.prisma.auditLog.count({ where: { action: 'guest.pii_view', entityId: r.guestId, actor: 'admin', sensitive: true } })).toBe(1);
+    // Phase 62: mở hồ sơ luôn che, kể cả quản lý; xem đầy đủ phải bấm riêng có lý do, ghi nhật ký guest.pii_access
+    const detail = (await ctx.http().get(`/api/guests/${r.guestId}`).expect(200)).body;
+    expect(detail).toMatchObject({ idMasked: true, canRevealPii: true });
+    expect(detail.idNumber).not.toBe(id);
+    await fo.post(`/api/guests/${r.guestId}/pii`).send({ reason: 'Đối chiếu giấy tờ' }).expect(403);
+    await ctx.http().post(`/api/guests/${r.guestId}/pii`).send({}).expect(400);
+    const full = (await ctx.http().post(`/api/guests/${r.guestId}/pii`).send({ reason: 'Đối chiếu khai báo lưu trú' }).expect(200)).body;
+    expect(full).toMatchObject({ idNumber: id, idType: 'CCCD' });
+    expect(await ctx.prisma.auditLog.count({ where: { action: 'guest.pii_access', entityId: r.guestId, actor: 'admin', sensitive: true } })).toBe(1);
   });
 
   it('quét giấy tờ khi đặt phòng: lưu số giấy tờ vào hồ sơ mới, lần sau cùng số thì dùng lại hồ sơ cũ', async () => {

@@ -1,3 +1,4 @@
+import { CashForecastService } from '../finance/cash-forecast.service';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma, PropertyStatus, Role } from '@lc/db';
 import { addDays, NON_REVENUE_DEPARTMENTS, type IsoDate } from '@lc/shared';
@@ -28,7 +29,7 @@ type OtbRow = { property_id: string; sold: bigint; ooo: bigint; rev: bigint };
  */
 @Injectable()
 export class BiService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly cash: CashForecastService) {}
 
   async executive(u: AuthUser, asOfIn?: string) {
     const asOf = (asOfIn ?? todayVN()) as IsoDate;
@@ -125,6 +126,8 @@ export class BiService {
       note: 'OTB: doanh thu theo giá trên đặt phòng (gồm phí phục vụ, VAT), không tính Nội bộ. Cùng kỳ: cùng thứ năm trước, chỉ đặt phòng đã có trước cùng ngày năm trước (đặt phòng huỷ sau đó không còn trên sổ nên không tính). TRevPAR: doanh thu thuần trước phí phục vụ, VAT. Tiền thu: theo ngày kinh doanh của khoản thu, đã trừ khoản huỷ thu.',
       properties: props.map((p) => ({ id: p.id, name: p.name, shortName: p.shortName, rooms: rooms.get(p.id) ?? 0 })),
       otb, trevpar, cash,
+      // Phase 63: tuần đầu tiên tiền cuối tuần dưới mức tối thiểu của cơ sở / pháp nhân
+      liquidity: await this.cash.warnings(u),
     };
   }
 }
