@@ -1,4 +1,4 @@
-import { ShoppingBasket, Fingerprint, Workflow, ClipboardCheck, PhoneCall, Shrink, CloudRainWind, Fuel, PiggyBank, ArrowLeftRight, Percent, Radar, SearchCheck, Split, Zap, BarChart3, Wrench, Sunrise, Target, AlarmClock, FileOutput, Hammer, NotebookPen, ShieldPlus, Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
+import { Network, ListOrdered, CookingPot, Coffee, ShoppingBasket, Fingerprint, Workflow, ClipboardCheck, PhoneCall, Shrink, CloudRainWind, Fuel, PiggyBank, ArrowLeftRight, Percent, Radar, SearchCheck, Split, Zap, BarChart3, Wrench, Sunrise, Target, AlarmClock, FileOutput, Hammer, NotebookPen, ShieldPlus, Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
 import { permImplies } from './perm';
 import type { Me } from './api';
 
@@ -109,6 +109,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/dashboard', label: 'Báo cáo kinh doanh', icon: ChartLine, roles: [MG, SA, AC, FO, VW] },
       { href: '/executive', label: 'Bảng điều hành chuỗi', icon: Gauge, roles: [MG, AC] },
       { href: '/executive/briefing', label: 'Bản tin sáng 07:30', icon: Sunrise, roles: [MG, AC], perm: 'BI.BRIEFING' },
+      { href: '/executive/explorer', label: 'Doanh thu nhiều chiều', icon: Network, roles: [MG, AC], perm: 'BI.EXPLORE' },
     ],
   },
   {
@@ -122,11 +123,15 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/ws/pos', label: 'Trang chủ', icon: House, roles: [FNB, SPA, MG] },
       { href: '/fnb', label: 'Nhà hàng, bar', icon: UtensilsCrossed, roles: [FNB, MG, FO, AC] },
       { href: '/breakfast', label: 'Soát ăn sáng', icon: Croissant, roles: [FNB, FO, MG] },
+      { href: '/breakfast/forecast', label: 'Dự báo ăn sáng', icon: Coffee, roles: [FNB, FO, MG] },
       { href: '/fnb/recipes', label: 'Định mức món', icon: ScrollText, roles: [FNB, MG] },
+      { href: '/fnb/food-cost', label: 'Giá vốn món theo tuần', icon: CookingPot, roles: [MG, AC], perm: 'POS.FOODCOST' },
       { href: '/haccp', label: 'Sổ kiểm thực 3 bước', icon: ShieldPlus, roles: [FNB, MG] },
       { href: '/kitchen', label: 'Màn hình bếp, bar', icon: ChefHat, roles: [FNB, MG] },
       { href: '/spa', label: 'Spa', icon: Flower2, roles: [SPA, MG, FO] },
       { href: '/spa/therapists', label: 'Kỹ thuật viên, hoa hồng', icon: BadgePercent, roles: [MG] },
+      { href: '/spa/rotation', label: 'Xoay tua kỹ thuật viên', icon: ListOrdered, roles: [SPA, MG, FO] },
+      { href: '/spa/statement', label: 'Bảng kê hoa hồng, tip', icon: ReceiptText, roles: [MG, AC], perm: 'SPA.COMMISSION' },
       { href: '/gift-vouchers', label: 'Phiếu quà tặng', icon: Gift, roles: [FNB, SPA, FO, MG, AC] },
     ],
   },

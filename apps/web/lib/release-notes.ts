@@ -24,6 +24,22 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-28',
+    date: '2026-12-13',
+    title: 'Spa xoay tua và liệu trình đôi, dự báo ăn sáng cho bếp, giá vốn món theo tuần, hợp đồng thuê, doanh thu nhiều chiều',
+    prs: 'Phase 125–128',
+    items: [
+      { kind: 'Mới', text: 'Spa: trang Xoay tua kỹ thuật viên cho biết ai nhận khách kế tiếp (ít tua nhất, ít phút hơn, tua cũ hơn). Đặt lịch "Tự xếp" theo đúng thứ tự này và chỉ xếp người trong ca, đủ kỹ năng. Khách yêu cầu đích danh thì đánh dấu, người đó không mất lượt.', roles: [SPA, MG, FO] },
+      { kind: 'Mới', text: 'Spa: đặt liệu trình đôi (hai khách cùng giờ, hai kỹ thuật viên, một phòng đôi); dịch vụ VIP chỉ xếp phòng VIP.', roles: [SPA, MG, FO] },
+      { kind: 'Mới', text: 'Spa: ghi tip khi xong lịch hoặc sau đó (tiền mặt, thẻ, chuyển khoản). Tip là tiền của kỹ thuật viên, không vào hoá đơn khách. Đã ghi thì chỉ quản lý sửa.', roles: [SPA, MG, FO] },
+      { kind: 'Mới', text: 'Quản lý khai kỹ năng từng kỹ thuật viên, phòng 2 giường và phòng VIP ở Kỹ thuật viên, hoa hồng. Bảng kê hoa hồng và tip theo kỳ: tải Excel, in có ô ký.', roles: [MG, AC] },
+      { kind: 'Mới', text: 'Dự báo ăn sáng: 18:00 hằng ngày máy gửi bếp số khách ăn sáng sáng mai (người lớn, trẻ em, theo gói ăn và quốc tịch). Có đặt mới hay huỷ sau giờ gửi thì màn hình báo chênh lệch, bấm "Tính lại và gửi bếp".', roles: [FNB, FO, MG] },
+      { kind: 'Mới', text: 'Giá vốn món theo tuần: sáng thứ Hai máy so nguyên liệu thực xuất cho nhà hàng, bar với định mức món đã bán của tuần trước. Lệch quá 3% (thừa hoặc thiếu) thì báo bếp trưởng, quản lý; bếp trưởng ghi giải trình một lần.', roles: [FNB, MG, AC] },
+      { kind: 'Mới', text: 'Hợp đồng thuê mặt bằng: khai bậc tăng giá từng năm, thời gian miễn tiền thuê, phần trăm doanh thu trả thêm và hoàn cọc. Cuối tháng kế toán bấm "Trích trước tháng này" để ghi chi phí thuê (Nợ 6427 / Có 335); khi nhận hoá đơn bên cho thuê ghi Nợ 335 / Có 331.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Doanh thu nhiều chiều: xem doanh thu toàn chuỗi, bấm để đi xuống pháp nhân, cơ sở, phòng / ẩm thực / spa / giặt là / nhà máy nước, rồi kênh bán. Doanh thu nội bộ giữa các cơ sở được loại khi cộng chuỗi. Tải Excel được.', roles: [MG, AC] },
+    ],
+  },
+  {
     id: '2026-12-12-27',
     date: '2026-12-12',
     title: 'Chia phòng theo điểm công, mua hàng không hoá đơn (bảng kê 02/TNDN), đối soát phòng thực tế, quy tắc tự động',

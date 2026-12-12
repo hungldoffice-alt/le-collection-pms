@@ -1,5 +1,6 @@
 import { SpaAppointmentStatus, SpaSettlement } from '@lc/db';
-import { IsBoolean, IsEnum, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { SPA_TIP_METHODS, type SpaTipMethod } from '@lc/shared';
 
 const MONEY = /^\d{1,12}$/;
 
@@ -11,6 +12,9 @@ export class CreateSpaServiceDto {
   @IsInt() @Min(10) @Max(480) durationMin: number;
   @IsOptional() @IsInt() @Min(0) @Max(120) bufferMin?: number;
   @Matches(MONEY, { message: 'price là số nguyên VND' }) price: string;
+  /** Phase 125: 2 = liệu trình đôi (hai kỹ thuật viên, phòng đôi), giá theo từng khách */
+  @IsOptional() @IsIn([1, 2]) pax?: number;
+  @IsOptional() @IsBoolean() vipOnly?: boolean;
 }
 
 export class UpdateSpaServiceDto {
@@ -20,6 +24,8 @@ export class UpdateSpaServiceDto {
   @IsOptional() @Matches(MONEY, { message: 'price là số nguyên VND' }) price?: string;
   @IsOptional() @Matches(/^[A-Z_]{2,20}$/, { message: 'loại phòng chỉ gồm chữ in hoa' }) resourceKind?: string;
   @IsOptional() @IsBoolean() isActive?: boolean;
+  @IsOptional() @IsIn([1, 2]) pax?: number;
+  @IsOptional() @IsBoolean() vipOnly?: boolean;
 }
 
 export class CreateTherapistDto {
@@ -40,6 +46,33 @@ export class UpdateTherapistDto {
 export class CreateResourceDto {
   @IsString() @MinLength(1) @MaxLength(60) name: string;
   @IsOptional() @Matches(/^[A-Z_]{2,20}$/, { message: 'loại phòng chỉ gồm chữ in hoa' }) kind?: string;
+  /** Phase 125: số giường (2 = phòng đôi) */
+  @IsOptional() @IsInt() @Min(1) @Max(4) capacity?: number;
+  @IsOptional() @IsBoolean() isVip?: boolean;
+}
+
+export class UpdateResourceDto {
+  @IsOptional() @IsInt() @Min(1) @Max(4) capacity?: number;
+  @IsOptional() @IsBoolean() isVip?: boolean;
+  @IsOptional() @IsBoolean() isActive?: boolean;
+}
+
+/** Phase 125: danh sách dịch vụ kỹ thuật viên được làm (rỗng = làm được mọi dịch vụ) */
+export class TherapistSkillsDto {
+  @IsArray() @ArrayMaxSize(200) @IsUUID('all', { each: true }) serviceIds: string[];
+}
+
+/** Phase 125: tip khách cho kỹ thuật viên */
+export class SpaTipDto {
+  @Matches(/^\d{1,9}$/, { message: 'Tiền tip là số nguyên VND' }) amount: string;
+  @IsIn([...SPA_TIP_METHODS]) method: SpaTipMethod;
+}
+
+export class SpaStatementQuery {
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) from: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) to: string;
+  @IsOptional() @IsUUID() therapistId?: string;
+  @IsOptional() @IsIn(['xlsx', 'csv']) format?: string;
 }
 
 export class BookSpaDto {
@@ -47,6 +80,12 @@ export class BookSpaDto {
   /** Thời điểm bắt đầu, ISO có múi giờ, vd 2026-12-10T14:00:00+07:00 */
   @IsISO8601({ strict: true }) startsAt: string;
   @IsOptional() @IsUUID() therapistId?: string;
+  /** Phase 125: khách yêu cầu đích danh kỹ thuật viên (không tính vào xoay tua); chọn người mà không đánh dấu thì vẫn tính tua */
+  @IsOptional() @IsBoolean() requested?: boolean;
+  /** Phase 125: liệu trình đôi: kỹ thuật viên thứ hai, tên khách thứ hai */
+  @IsOptional() @IsUUID() therapistId2?: string;
+  @IsOptional() @IsBoolean() requested2?: boolean;
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(120) guestName2?: string;
   @IsOptional() @IsIn(['F', 'M']) therapistGender?: 'F' | 'M';
   @IsOptional() @IsUUID() resourceId?: string;
   /** Khách đang lưu trú: lấy tên khách từ đặt phòng */
@@ -69,4 +108,7 @@ export class CompleteSpaDto {
   @IsEnum(SpaSettlement) settlement: SpaSettlement;
   /** Ghi vào phòng: đặt phòng của khách (bỏ trống thì dùng đặt phòng gắn với lịch hẹn) */
   @IsOptional() @IsUUID() reservationId?: string;
+  /** Phase 125: tip khách đưa khi xong (không vào folio) */
+  @IsOptional() @Matches(/^\d{1,9}$/, { message: 'Tiền tip là số nguyên VND' }) tipAmount?: string;
+  @ValidateIf((o) => !!o.tipAmount && o.tipAmount !== '0') @IsIn([...SPA_TIP_METHODS]) tipMethod?: SpaTipMethod;
 }

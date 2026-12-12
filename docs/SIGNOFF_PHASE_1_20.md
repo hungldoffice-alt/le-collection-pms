@@ -1,8 +1,8 @@
-# Bảng ký duyệt gia cố (Phase 1–124, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–128, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
-| PR | Phase | Trạng thái (12/12/2026) |
+| PR | Phase | Trạng thái (13/12/2026) |
 |---|---|---|
 | #79 `fix/hardening-2` | 1–4 | Đã gộp |
 | #80 `fix/hardening-5-8` | 5–8 | Đã gộp |
@@ -14,30 +14,31 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #86 `fix/hardening-25-28` | 25–28 | Đã gộp |
 | #87 `fix/hardening-29-32` | 29–32 | Đã gộp |
 | #88 `fix/hardening-33-36` | 33–36 | Đã gộp |
-| #89 `fix/hardening-37-40` | 37–40, thông báo "Có gì mới" | Chờ gộp |
-| #90 `fix/date-format`, #91 `feat/brand-logos`, #92 `feat/print-standard` | Yêu cầu 12/12: ngày dd/mm/yyyy, logo, chuẩn in / tải về | Chờ gộp |
-| #93 `fix/hardening-41-44` | 41–44 | Chờ gộp (sau #92) |
-| #94 `fix/hardening-45-48` | 45–48 | Chờ gộp (sau #93) |
-| #95 `fix/hardening-49-52` | 49–52 | Chờ gộp (sau #94) |
-| #96 `fix/hardening-53-56` | 53–56 | Chờ gộp (sau #95) |
-| #97 `fix/hardening-57-60` | 57–60 | Chờ gộp (sau #96) |
-| #98 `fix/hardening-61-64` | 61–64 | Chờ gộp (sau #97) |
-| #99 `fix/hardening-65-68` | 65–68 | Chờ gộp (sau #98) |
-| #100 `fix/hardening-69-72` | 69–72 | Chờ gộp (sau #99) |
-| #101 `fix/hardening-73-76` | 73–76 | Chờ gộp (sau #100) |
-| #102 `fix/hardening-77-80` | 77–80 | Chờ gộp (sau #101) |
-| #103 `fix/hardening-81-84` | 81–84 | Chờ gộp (sau #102) |
-| #104 `fix/hardening-85-88` | 85–88 | Chờ gộp (sau #103) |
-| #105 `fix/hardening-89-92` | 89–92 | Chờ gộp (sau #104) |
-| #106 `fix/hardening-93-96` | 93–96 | Chờ gộp (sau #105) |
-| #107 `fix/hardening-97-100` | 97–100, mục lục kiểm định 100 phase | Chờ gộp (sau #106) |
-| #108 `fix/hardening-101-104` | 101–104 | Chờ gộp (sau #107) |
+| #89 `fix/hardening-37-40` | 37–40, thông báo "Có gì mới" | Đã gộp |
+| #90 `fix/date-format`, #91 `feat/brand-logos`, #92 `feat/print-standard` | Yêu cầu 12/12: ngày dd/mm/yyyy, logo, chuẩn in / tải về | Đã gộp |
+| #93 `fix/hardening-41-44` | 41–44 | Đã gộp |
+| #94 `fix/hardening-45-48` | 45–48 | Đã gộp |
+| #95 `fix/hardening-49-52` | 49–52 | Đã gộp |
+| #96 `fix/hardening-53-56` | 53–56 | Đã gộp |
+| #97 `fix/hardening-57-60` | 57–60 | Đã gộp |
+| #98 `fix/hardening-61-64` | 61–64 | Đã gộp |
+| #99 `fix/hardening-65-68` | 65–68 | Đã gộp |
+| #100 `fix/hardening-69-72` | 69–72 | Đã gộp |
+| #101 `fix/hardening-73-76` | 73–76 | Đã gộp |
+| #102 `fix/hardening-77-80` | 77–80 | Đã gộp |
+| #103 `fix/hardening-81-84` | 81–84 | Đã gộp |
+| #104 `fix/hardening-85-88` | 85–88 | Đã gộp |
+| #105 `fix/hardening-89-92` | 89–92 | Đã gộp |
+| #106 `fix/hardening-93-96` | 93–96 | Đã gộp |
+| #107 `fix/hardening-97-100` | 97–100, mục lục kiểm định 100 phase | Đã gộp |
+| #108 `fix/hardening-101-104` | 101–104 | Chờ gộp |
 | #109 `fix/hardening-105-108` | 105–108 | Chờ gộp (sau #108) |
 | #110 `feat/voice-announcements` | Phát thông báo ra loa (yêu cầu 12/12, chọn “Cả 3 phần”) | Chờ gộp (sau #109) |
 | #111 `fix/hardening-109-112` | 109–112 | Chờ gộp (sau #110) |
 | #112 `fix/hardening-113-116` | 113–116 | Chờ gộp (sau #111) |
 | #113 `fix/hardening-117-120` | 117–120 | Chờ gộp (sau #112) |
-| PR này `fix/hardening-121-124` | 121–124 | Chờ gộp (sau #113) |
+| #114 `fix/hardening-121-124` | 121–124 | Chờ gộp (sau #113) |
+| PR này `fix/hardening-125-128` | 125–128 | Chờ gộp (sau #114) |
 
 ## Ma trận kiểm soát
 
@@ -299,6 +300,16 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 124 | Quy tắc khi / nếu / thì theo cơ sở | `automation_rules` (sự kiện: đặt phòng mới, nhận / trả phòng, đổi trạng thái phòng, thu tiền; điều kiện chỉ trên trường liệt kê sẵn, phép so sánh cố định, không biểu thức; `validateRuleDef` cả web và API); quyền `SYS.AUTOMATION`; sửa = phiên bản mới cùng mã, bản cũ ngừng, không bật lại (trigger `AUTOMATION_RULE_IMMUTABLE`); nhật ký tạo / phiên bản / ngừng | vitest `phase-121-124`; jest `hardening-32` P124 |
 | 124 | Chỉ hành động duyệt sẵn, không đụng tiền | gắn nhãn khách, báo bộ phận (realtime `automation.notify`, thông báo trên /hk, /requests, /kitchen), yêu cầu đồ chào mừng theo gói (không ghi folio), dọn phòng trước; không hành động nào ghi folio / giá / giảm giá / thu hoàn tiền nên không vượt ngưỡng duyệt hay giá sàn | jest `hardening-32` P124 |
 | 124 | Chạy an toàn, có nhật ký | chạy sau commit, lỗi không ảnh hưởng thao tác gốc; một lần mỗi sự kiện / đối tượng (`automation_runs.dedupe_key`), trần `max_runs_per_day`; `automation_runs` không sửa / xoá; thử trước với mã đặt phòng (không thực hiện); tắt toàn bộ `AUTOMATION_ENABLED=off`; trang `/automation` | jest `hardening-32` P124 |
+| 125 | Kỹ năng theo dịch vụ | `spa_therapist_skills` (rỗng = mọi dịch vụ); quản lý sửa ở /spa/therapists (`SPA.CONFIG`, nhật ký `spa.therapist.skills`); tự xếp chỉ chọn người đủ kỹ năng, chọn tay người chưa đủ → 409 `SPA_THERAPIST_UNQUALIFIED`; trigger `spa_appt_skill_guard` chặn ở CSDL | vitest `phase-125-128`; jest `hardening-33` P125 |
+| 125 | Xoay tua công bằng | thứ tự: ít tua thường → ít phút → tua gần nhất sớm hơn → tên (`rotationOrder`); khách yêu cầu đích danh (`requested`) không tính tua; người trong ca theo lịch phân ca (SHIFT) của nhân viên gắn kỹ thuật viên, chưa có lịch ngày đó thì mọi người (ghi rõ); `GET …/spa/rotation`, trang /spa/rotation có độ lệch tua | vitest `phase-125-128`; jest `hardening-33` P125 |
+| 125 | Liệu trình đôi, phòng VIP | `spa_services.pax` (1–2) / `vip_only`, `spa_resources.capacity` (1–4) / `is_vip`; đặt đôi = 2 lịch cùng `pair_id`, cùng giờ, cùng phòng ≥ 2 giường, 2 kỹ thuật viên khác nhau; ràng buộc loại trừ trùng phòng dùng `coalesce(pair_id, id)` nên chỉ cặp đôi được chung phòng; dịch vụ VIP chỉ phòng VIP, dịch vụ thường ưu tiên phòng nhỏ không VIP | jest `hardening-33` P125; ràng buộc CSDL |
+| 125 | Tip và bảng kê hoa hồng | tip ghi khi xong hoặc sau (`POST spa-appointments/:id/tip`), tối đa 20 triệu, đã ghi thì chỉ quản lý sửa (nhật ký `spa.tip`); tip không vào folio / sổ cái; bảng kê từng lịch theo kỹ thuật viên (hoa hồng đã ghi nhận, "chờ thu", tip, phải trả), không tên khách, tải Excel / CSV, in có ô ký (/spa/statement) | jest `hardening-33` P125 |
+| 126 | Dự báo ăn sáng 18:00 | khách đang ở + khách đến (mã giá BB / HB / FB), người lớn / trẻ em, theo gói ăn và quốc tịch; tự lập lúc `BREAKFAST_FORECAST_AT` cho sáng mai, lưu `breakfast_forecasts` (lần tính lại tăng `revision`, nhật ký trước / sau), realtime `breakfast.forecast`, webhook; trang /breakfast/forecast so số gửi bếp với số lúc này và thực tế đã soát | vitest `phase-125-128`; jest `hardening-33` P126 |
+| 126 | Rà giá vốn món theo tuần | thứ Hai sau `FOOD_COST_REVIEW_AT` rà tuần trước: thực xuất kho nhà hàng / bar so giá vốn theo công thức; lệch > `FOOD_COST_VARIANCE_PCT` (3%) cả hai chiều thì gắn cờ, realtime `fnb.food_cost.flag`, webhook; 10 nguyên liệu lệch nhiều nhất; quyền `POS.FOODCOST` (bếp trưởng, quản lý, kế toán); giải trình một lần (trigger `food_cost_reviews_guard`); trang /fnb/food-cost | vitest `phase-125-128`; jest `hardening-33` P126 |
+| 127 | Bậc tăng giá, miễn tiền thuê, % doanh thu | `property_leases.step_schedule` (bậc theo tháng, cộng dồn, thay tăng đều), `rent_free_until` (chỉ miễn phần cố định), `revenue_share_bp` / `revenue_share_threshold` (ngưỡng chia theo ngày thuê); kiểm hợp lệ `leaseStepsError`; phụ lục `PATCH leases/:id/terms` có lý do (nhật ký nhạy cảm); hoàn cọc `POST leases/:id/deposit-refund` | vitest `phase-125-128`; jest `hardening-33` P127 |
+| 127 | Trích trước tiền thuê | sau khi tháng kết thúc (409 `LEASE_MONTH_OPEN` nếu chưa): Nợ 6427 / Có 335, nguồn `LEASE_ACCRUAL`, `sourceRef LEASE:<id>:<tháng>` không ghi trùng, khoá theo hợp đồng; `lease_accruals` không sửa / xoá (trigger); dự báo dòng tiền dùng lịch mới (0 khi miễn) + phần % doanh thu; trang Chi phí cơ sở có xem trước và lịch sử | jest `hardening-33` P127 |
+| 128 | Đi xuống nhiều cấp | toàn chuỗi → pháp nhân → cơ sở → trung tâm lợi nhuận (phòng, ẩm thực, spa, giặt là, nhà máy nước, khác) → kênh bán; doanh thu thuần folio, đêm phòng, giá phòng TB; doanh thu nội bộ (hoá đơn nội bộ đã phát hành) loại khi cộng lên pháp nhân / chuỗi; `GET bi/explorer` + tải Excel / CSV, trang /executive/explorer; quyền `BI.EXPLORE` | vitest `phase-125-128`; jest `hardening-33` P128 |
+| 128 | Chỉ đọc, giới hạn thời gian, không dữ liệu khách | mỗi lần xem chạy trong giao dịch `READ ONLY` (RepeatableRead) với `statement_timeout = BI_STATEMENT_TIMEOUT_MS` (15 giây); lệnh ghi bị từ chối, truy vấn quá giờ bị huỷ; kết quả qua `findPii` / `stripPii`; tối đa 366 ngày mỗi lần | jest `hardening-33` P128 (ghi bị từ chối, `pg_sleep` quá giờ) |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
@@ -307,6 +318,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 125–128 (không làm lại)
+- Spa: đặt lịch theo giờ trống, phòng trị liệu chống trùng (ràng buộc loại trừ), giới tính kỹ thuật viên, hoa hồng ghi nhận khi đã thu đủ (Phase 46), lịch phân ca nhân viên.
+- Soát ăn sáng theo phòng và mã giá (PR 71), báo cáo chênh lệch giá vốn món ăn theo công thức (Phase 44), phiếu xuất kho theo bộ phận.
+- Hợp đồng thuê có tăng giá đều theo kỳ, tiền cọc, cảnh báo sắp hết hạn (Phase 26); dự báo dòng tiền 13 tuần (Phase 63); lãi lỗ toàn chuỗi có loại trừ nội bộ (Phase 26, 109).
+- Bảng điều hành chuỗi và bản tin sáng (Phase 48, 100), hoá đơn nội bộ nước / giặt (Phase 109), pháp nhân theo cơ sở (Phase 56).
 
 ### Đã có sẵn trước Phase 121–124 (không làm lại)
 - Phân công buồng phòng tay, chia đều theo số phòng, sơ đồ phòng realtime, ưu tiên phòng có khách đến chưa sạch (Phase 7), giờ đến dự kiến trên đặt phòng.
@@ -543,6 +560,11 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 123 chưa có hãng khoá nên không có API khoá đẩy tự động: nhập CSV xuất từ phần mềm khoá (hoặc adapter gọi API sau này). Không đọc đồng hồ điện thông minh: dùng chỉ số nhập tay của công tơ riêng phòng (mã công tơ = số phòng); phòng không có công tơ riêng thì không có dấu hiệu điện nước. Không so trực tiếp với doanh thu ghi folio: "có khách ở" trên PMS là đặt phòng đang ở, Night Audit đã ghi tiền phòng cho các đêm đó.
 - 124 không có thư mục `settings/` hay `events/`: mô-đun `automation/`. Không có hành động về tiền, giá, giảm giá, huỷ / đổi đặt phòng; không có hẹn giờ (chỉ theo sự kiện). Không gửi tin cho khách từ quy tắc (mẫu tin vẫn qua mô-đun tin nhắn có sẵn).
 
+- 125 không có thư mục `spa/rotation` hay `hr/` riêng: làm trong `spa/` (duty.ts). "AI" xoay tua là thứ tự cố định, không học máy. Tip không vào folio / sổ cái và không tự chuyển vào bảng lương; kế toán chi trả theo bảng kê. Chưa đặt sẵn dịch vụ nào là liệu trình đôi / VIP (quản lý khai).
+- 126 không có thư mục `fnb/forecast` hay `kitchen-display` mới: mô-đun `kitchen/` của API, màn hình bếp hiện có giữ nguyên. Dự báo không tính khách vãng lai mua ăn sáng; quốc tịch theo khách đứng tên. Không tự điều chỉnh định mức hay đơn mua theo dự báo. Rà giá vốn không khoá kho hay chặn xuất.
+- 127 không có thư mục `leases/` riêng: làm trong `finance/` (lease-accrual.service.ts). Không có chuẩn mực IFRS 16 / VAS (tài sản quyền sử dụng, nợ thuê): ghi chi phí thuê theo tháng như hiện hành. Không tự trích khi chưa ai bấm (trích sau khi tháng kết thúc, kế toán bấm); không tự ghi hoàn cọc vào sổ cái.
+- 128 không có kho dữ liệu (data warehouse) hay bản sao đọc riêng: đọc trên CSDL chính trong giao dịch chỉ đọc có giới hạn thời gian. Không có biểu đồ kéo thả tự do; các cấp cố định. Kênh = nguồn đặt phòng (không đọc kênh từ OneCMS).
+
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
 - Jest từng bộ (chạy cả bộ một lần có lỗi chéo dữ liệu có từ trước, xem PR #79).
@@ -637,3 +659,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Ai được ghi mua hàng không hoá đơn ở từng cơ sở (mặc định thủ kho, kế toán, quản lý); kế toán xác nhận lại mẫu 02/TNDN với cơ quan thuế trước kỳ quyết toán đầu tiên.
 - Hãng khoá cửa (để nhận lượt mở khoá tự động), khung giờ đêm (`INTEGRITY_NIGHT_HOURS`, 22-6), thời gian ân hạn sau trả phòng (`INTEGRITY_GRACE_MIN`, 30 phút), phòng nào có công tơ điện / nước riêng, kênh nhận cảnh báo ở chui (`INTEGRITY_WEBHOOK_URL`).
 - Các quy tắc tự động muốn bật đầu tiên ở từng cơ sở (ví dụ khách VIP đặt phòng thì báo lễ tân và chuẩn bị trái cây; khách ở từ 5 đêm gắn nhãn).
+- Phase 125: dịch vụ nào là liệu trình đôi, dịch vụ nào chỉ phòng VIP, phòng nào là VIP; kỹ năng từng kỹ thuật viên; gắn kỹ thuật viên với nhân viên để xoay tua theo ca; tip qua thẻ / chuyển khoản hạch toán tài khoản nào (đề xuất 3388) và chi trả mấy lần mỗi tháng.
+- Phase 126: giờ gửi dự báo ăn sáng (`BREAKFAST_FORECAST_AT`, 18:00) và kênh bếp nhận (`BREAKFAST_FORECAST_WEBHOOK_URL`); ngưỡng lệch giá vốn (`FOOD_COST_VARIANCE_PCT`, 3%), giờ rà sáng thứ Hai (`FOOD_COST_REVIEW_AT`, 10:00) và kênh nhận cảnh báo (`FOOD_COST_WEBHOOK_URL`).
+- Phase 127: nhập đủ điều khoản các hợp đồng thuê thật (bậc tăng giá, thời gian miễn tiền thuê, % doanh thu và ngưỡng); kế toán xác nhận cách hạch toán trích trước (Nợ 6427 / Có 335, hoá đơn bên cho thuê Nợ 335 / Có 331).
+- Phase 128: ai được xem doanh thu nhiều chiều ngoài quản lý, kế toán; giới hạn thời gian mỗi lần xem (`BI_STATEMENT_TIMEOUT_MS`, 15 giây).

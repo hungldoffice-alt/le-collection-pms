@@ -41,3 +41,7 @@ export * from './hk-credit';
 export * from './local-purchase';
 export * from './occupancy-integrity';
 export * from './automation';
+export * from './spa-ops';
+export * from './fnb-forecast';
+export * from './lease-engine';
+export * from './bi-drill';

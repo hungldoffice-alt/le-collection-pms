@@ -168,9 +168,9 @@ export interface HkBoard {
 }
 
 export type SpaStatus = 'BOOKED' | 'CHECKED_IN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
-export interface SpaServiceItem { id: string; code: string; name: string; category: string; durationMin: number; price: string; isActive: boolean }
-export interface SpaTherapist { id: string; name: string; gender: string | null; isActive: boolean }
-export interface SpaResource { id: string; name: string; isActive: boolean }
+export interface SpaServiceItem { id: string; code: string; name: string; category: string; durationMin: number; price: string; isActive: boolean; pax?: number; vipOnly?: boolean }
+export interface SpaTherapist { id: string; name: string; gender: string | null; isActive: boolean; serviceIds?: string[] }
+export interface SpaResource { id: string; name: string; isActive: boolean; kind?: string; capacity?: number; isVip?: boolean }
 export interface SpaAppointment {
   id: string;
   serviceId: string;
@@ -194,6 +194,11 @@ export interface SpaAppointment {
   therapist: { name: string };
   resource: { name: string };
   inHouse: { code: string; propertyId: string; rooms: string[] } | null;
+  /** Phase 125: hai lịch cùng pairId là một liệu trình đôi */
+  pairId?: string | null;
+  requested?: boolean;
+  tipAmount?: string;
+  tipMethod?: 'CASH' | 'CARD' | 'TRANSFER' | null;
 }
 export interface SpaDay {
   date: string;

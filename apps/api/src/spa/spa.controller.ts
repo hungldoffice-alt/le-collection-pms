@@ -1,8 +1,11 @@
-import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import { fmtDate } from '@lc/shared';
+import { ExportService } from '../common/export.service';
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
-import { BookSpaDto, CompleteSpaDto, CreateResourceDto, CreateSpaServiceDto, CreateTherapistDto, SpaStatusDto, UpdateSpaServiceDto, UpdateTherapistDto } from './dto';
+import { BookSpaDto, CompleteSpaDto, CreateResourceDto, CreateSpaServiceDto, CreateTherapistDto, SpaStatementQuery, SpaStatusDto, SpaTipDto, TherapistSkillsDto, UpdateResourceDto, UpdateSpaServiceDto, UpdateTherapistDto } from './dto';
 import { SpaService } from './spa.service';
 
 /** Lễ tân spa, quản lý; lễ tân khách sạn cũng đặt lịch spa cho khách được */
@@ -15,7 +18,7 @@ const date = (d?: string) => {
 
 @Controller()
 export class SpaController {
-  constructor(private readonly spa: SpaService) {}
+  constructor(private readonly spa: SpaService, private readonly ex: ExportService) {}
 
   @Allow(STAFF, 'param:propertyId')
   @Get('properties/:propertyId/spa/catalog')
@@ -103,5 +106,52 @@ export class SpaController {
   @Perm('SPA.BOOK')
   complete(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CompleteSpaDto, @CurrentUser() u: AuthUser) {
     return this.spa.complete(id, dto, u);
+  }
+
+  // ------------------------------------------------------------ Phase 125
+
+  /** Dịch vụ kỹ thuật viên được làm (rỗng = mọi dịch vụ); kiểm quyền SPA.CONFIG tại cơ sở của kỹ thuật viên */
+  @Allow([Role.MANAGER], 'any')
+  @Put('spa/therapists/:id/skills')
+  setSkills(@Param('id', ParseUUIDPipe) id: string, @Body() dto: TherapistSkillsDto, @CurrentUser() u: AuthUser) {
+    return this.spa.setSkills(id, dto.serviceIds, u);
+  }
+
+  /** Số giường (phòng đôi), phòng VIP, ngừng dùng */
+  @Allow([Role.MANAGER], 'any')
+  @Patch('spa/resources/:id')
+  updateResource(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateResourceDto, @CurrentUser() u: AuthUser) {
+    return this.spa.updateResource(id, dto, u);
+  }
+
+  /** Bảng xoay tua trong ngày */
+  @Allow(STAFF, 'param:propertyId')
+  @Get('properties/:propertyId/spa/rotation')
+  rotation(@Param('propertyId') pid: string, @Query('date') d?: string) {
+    return this.spa.rotation(pid, date(d));
+  }
+
+  /** Ghi tip của khách cho lịch đã hoàn tất */
+  @Allow(STAFF, 'spaAppointment')
+  @Post('spa-appointments/:id/tip')
+  @Perm('SPA.BOOK')
+  tip(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SpaTipDto, @CurrentUser() u: AuthUser) {
+    return this.spa.recordTip(id, dto, u);
+  }
+
+  /** Bảng kê hoa hồng và tip từng lịch của kỹ thuật viên */
+  @Allow([Role.MANAGER, Role.ACCOUNTANT], 'param:propertyId')
+  @Perm('SPA.COMMISSION')
+  @Get('properties/:propertyId/spa/therapist-statement')
+  statement(@Param('propertyId') pid: string, @Query() q: SpaStatementQuery) {
+    return this.spa.statement(pid, q.from, q.to, q.therapistId);
+  }
+
+  @Allow([Role.MANAGER, Role.ACCOUNTANT], 'param:propertyId')
+  @Perm('SPA.COMMISSION')
+  @Get('properties/:propertyId/spa/therapist-statement/export')
+  async statementExport(@Param('propertyId') pid: string, @Query() q: SpaStatementQuery, @CurrentUser() u: AuthUser, @Res() res: Response) {
+    const st = await this.spa.statement(pid, q.from, q.to, q.therapistId);
+    return this.ex.send(res, u, q.format, { module: 'BANG_KE_HOA_HONG_TIP_SPA', propertyId: pid, title: 'Bảng kê hoa hồng và tip kỹ thuật viên spa', subtitle: `Từ ${fmtDate(q.from)} đến ${fmtDate(q.to)} · hoa hồng tính trên lịch đã thu đủ hoặc đã ghi vào phòng; tip không phải doanh thu`, date: q.to, grid: this.spa.statementGrid(st) });
   }
 }

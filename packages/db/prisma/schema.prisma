@@ -1070,10 +1070,15 @@ model SpaService {
   bufferMin    Int      @default(15) @map("buffer_min") // dọn phòng trị liệu sau mỗi ca
   resourceKind String   @default("ROOM") @map("resource_kind") // loại phòng trị liệu cần: ROOM, FOOT, HAMMAM…
   price        BigInt
+  /// Phase 125: số khách một lượt (2 = liệu trình đôi: hai kỹ thuật viên, chung một phòng đôi); giá tính theo từng khách
+  pax          Int      @default(1)
+  /// Phase 125: chỉ làm ở phòng VIP
+  vipOnly      Boolean  @default(false) @map("vip_only")
   isActive     Boolean  @default(true) @map("is_active")
   createdAt    DateTime @default(now()) @map("created_at")
 
   appointments SpaAppointment[]
+  skills       SpaTherapistSkill[]
 
   @@unique([propertyId, code])
   @@map("spa_services")
@@ -1092,8 +1097,23 @@ model SpaTherapist {
   createdAt    DateTime @default(now()) @map("created_at")
 
   appointments SpaAppointment[]
+  skills       SpaTherapistSkill[]
 
   @@map("spa_therapists")
+}
+
+/// Phase 125: dịch vụ kỹ thuật viên được làm. Kỹ thuật viên chưa khai báo dòng nào làm được mọi dịch vụ (như trước).
+model SpaTherapistSkill {
+  therapistId String       @map("therapist_id") @db.Uuid
+  serviceId   String       @map("service_id") @db.Uuid
+  createdBy   String       @map("created_by")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  therapist   SpaTherapist @relation(fields: [therapistId], references: [id], onDelete: Cascade)
+  service     SpaService   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([therapistId, serviceId])
+  @@index([serviceId])
+  @@map("spa_therapist_skills")
 }
 
 /// Phòng / giường trị liệu.
@@ -1102,6 +1122,10 @@ model SpaResource {
   propertyId String   @map("property_id")
   name       String
   kind       String   @default("ROOM") // ROOM (giường massage), FOOT (ghế massage chân)…
+  /// Phase 125: số giường trong phòng (2 = phòng đôi cho liệu trình đôi)
+  capacity   Int      @default(1)
+  /// Phase 125: phòng VIP
+  isVip      Boolean  @default(false) @map("is_vip")
   isActive   Boolean  @default(true) @map("is_active")
   createdAt  DateTime @default(now()) @map("created_at")
 
@@ -1155,6 +1179,15 @@ model SpaAppointment {
   commissionAmount    BigInt?              @map("commission_amount")
   commissionAccruedAt DateTime?            @map("commission_accrued_at")
   commissionBasis     String?              @map("commission_basis") // PAID (folio spa đã thu đủ) | ROOM_IN_HOUSE (ghi phòng khách đang ở)
+  /// Phase 125: hai lịch của một liệu trình đôi dùng chung pair_id (được chung phòng đôi, cùng giờ)
+  pairId              String?              @map("pair_id") @db.Uuid
+  /// Phase 125: khách yêu cầu đích danh kỹ thuật viên (không tính vào xoay tua)
+  requested           Boolean              @default(false)
+  /// Phase 125: tiền tip khách cho kỹ thuật viên (không phải doanh thu, không vào folio)
+  tipAmount           BigInt               @default(0) @map("tip_amount")
+  tipMethod           String?              @map("tip_method") // CASH, CARD, TRANSFER
+  tipRecordedAt       DateTime?            @map("tip_recorded_at")
+  tipRecordedBy       String?              @map("tip_recorded_by")
   createdAt           DateTime             @default(now()) @map("created_at")
   createdBy           String?              @map("created_by")
   service             SpaService           @relation(fields: [serviceId], references: [id])
@@ -1166,6 +1199,7 @@ model SpaAppointment {
   @@index([propertyId, startsAt])
   @@index([reservationId])
   @@index([guestId])
+  @@index([pairId])
   @@map("spa_appointments")
 }
 
@@ -3459,6 +3493,51 @@ model BreakfastCheck {
   @@map("breakfast_checks")
 }
 
+/// Phase 126: dự báo suất ăn sáng cho bếp (mặc định 18:00 hôm trước). Chỉ số lượng, không tên khách.
+model BreakfastForecast {
+  id            String   @id @default(uuid()) @db.Uuid
+  propertyId    String   @map("property_id")
+  serviceDate   DateTime @map("service_date") @db.Date
+  rooms         Int
+  adults        Int
+  children      Int
+  inHouse       Json     @map("in_house")
+  arrivals      Json
+  byMealPlan    Json     @map("by_meal_plan")
+  byNationality Json     @map("by_nationality")
+  revision      Int      @default(1)
+  generatedBy   String   @map("generated_by")
+  generatedAt   DateTime @default(now()) @map("generated_at")
+
+  @@unique([propertyId, serviceDate])
+  @@map("breakfast_forecasts")
+}
+
+/// Phase 126: rà giá vốn món theo tuần: giá vốn thực xuất kho so với lý thuyết (món bán × định mức). Chỉ ghi thêm giải trình một lần.
+model FoodCostReview {
+  id             String    @id @default(uuid()) @db.Uuid
+  propertyId     String    @map("property_id")
+  weekFrom       DateTime  @map("week_from") @db.Date
+  weekTo         DateTime  @map("week_to") @db.Date
+  theoAmount     BigInt    @map("theo_amount")
+  actAmount      BigInt    @map("act_amount")
+  varianceAmount BigInt    @map("variance_amount")
+  variancePct    Decimal?  @map("variance_pct") @db.Decimal(9, 2)
+  thresholdPct   Decimal   @map("threshold_pct") @db.Decimal(5, 2)
+  flagged        Boolean
+  topItems       Json      @map("top_items")
+  noRecipeItems  Int       @default(0) @map("no_recipe_items")
+  explanation    String?
+  explainedBy    String?   @map("explained_by")
+  explainedAt    DateTime? @map("explained_at")
+  createdBy      String    @map("created_by")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  @@unique([propertyId, weekFrom])
+  @@index([flagged, explainedAt])
+  @@map("food_cost_reviews")
+}
+
 /// Giới hạn bán theo ngày của một hạng phòng (quản lý doanh thu): số đêm tối thiểu/tối đa tính theo ngày đến,
 /// không nhận khách đến (CTA), không trả phòng (CTD), ngừng bán. Không có dòng = bán bình thường.
 model SellRestriction {
@@ -3642,25 +3721,58 @@ model LinenManifestLine {
 
 /// Hợp đồng thuê mặt bằng của một cơ sở (khách sạn thuê lại): tiền thuê, mốc tăng giá, tiền cọc
 model PropertyLease {
-  id                    String    @id @default(uuid()) @db.Uuid
-  propertyId            String    @map("property_id")
+  id                    String         @id @default(uuid()) @db.Uuid
+  propertyId            String         @map("property_id")
   lessor                String
-  contractNo            String?   @map("contract_no")
-  startDate             DateTime  @map("start_date") @db.Date
-  endDate               DateTime  @map("end_date") @db.Date
-  monthlyRent           BigInt    @map("monthly_rent")
+  contractNo            String?        @map("contract_no")
+  startDate             DateTime       @map("start_date") @db.Date
+  endDate               DateTime       @map("end_date") @db.Date
+  monthlyRent           BigInt         @map("monthly_rent")
   /// tăng giá: % (điểm cơ bản, 500 = 5%) mỗi escalationEveryMonths tháng, tính từ ngày bắt đầu
-  escalationBp          Int       @default(0) @map("escalation_bp")
-  escalationEveryMonths Int       @default(12) @map("escalation_every_months")
-  depositAmount         BigInt    @default(0) @map("deposit_amount")
-  depositPaidOn         DateTime? @map("deposit_paid_on") @db.Date
+  escalationBp          Int            @default(0) @map("escalation_bp")
+  escalationEveryMonths Int            @default(12) @map("escalation_every_months")
+  depositAmount         BigInt         @default(0) @map("deposit_amount")
+  depositPaidOn         DateTime?      @map("deposit_paid_on") @db.Date
+  /// Phase 127: hoàn cọc
+  depositRefundedOn     DateTime?      @map("deposit_refunded_on") @db.Date
+  depositRefundAmount   BigInt?        @map("deposit_refund_amount")
+  /// Phase 127: miễn tiền thuê cố định đến hết ngày này (sửa chữa, chuẩn bị kinh doanh)
+  rentFreeUntil         DateTime?      @map("rent_free_until") @db.Date
+  /// Phase 127: bậc tăng giá [{afterMonths, increaseBp}], cộng dồn; có bậc thì bỏ qua tăng đều escalationBp
+  stepSchedule          Json           @default("[]") @map("step_schedule")
+  /// Phase 127: % doanh thu thuần tháng vượt ngưỡng (phần vạn) cộng vào tiền thuê cố định
+  revenueShareBp        Int            @default(0) @map("revenue_share_bp")
+  revenueShareThreshold BigInt         @default(0) @map("revenue_share_threshold")
   note                  String?
-  isActive              Boolean   @default(true) @map("is_active")
-  createdBy             String?   @map("created_by")
-  createdAt             DateTime  @default(now()) @map("created_at")
+  isActive              Boolean        @default(true) @map("is_active")
+  createdBy             String?        @map("created_by")
+  createdAt             DateTime       @default(now()) @map("created_at")
+  accruals              LeaseAccrual[]
 
   @@index([propertyId])
   @@map("property_leases")
+}
+
+/// Phase 127: tiền thuê trích trước từng tháng (Nợ 6427 gắn cơ sở / Có 335). Đã ghi không sửa, không xoá.
+model LeaseAccrual {
+  id           String        @id @default(uuid()) @db.Uuid
+  leaseId      String        @map("lease_id") @db.Uuid
+  propertyId   String        @map("property_id")
+  month        String // YYYY-MM
+  baseRent     BigInt        @map("base_rent")
+  rentFreeDays Int           @map("rent_free_days")
+  revenueBasis BigInt        @map("revenue_basis")
+  revenueShare BigInt        @map("revenue_share")
+  total        BigInt
+  detail       Json
+  glEntryId    String?       @unique @map("gl_entry_id") @db.Uuid
+  createdBy    String        @map("created_by")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  lease        PropertyLease @relation(fields: [leaseId], references: [id], onDelete: Restrict)
+
+  @@unique([leaseId, month])
+  @@index([propertyId, month])
+  @@map("lease_accruals")
 }
 
 /// Chỉ số đồng hồ điện / nước / gas theo kỳ; tiêu thụ = chỉ số kỳ này − kỳ trước

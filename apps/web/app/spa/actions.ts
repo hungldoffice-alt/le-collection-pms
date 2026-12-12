@@ -35,8 +35,14 @@ export async function setSpaStatus(id: string, status: string, reason?: string) 
   return run(() => post(`/spa-appointments/${id}/status`, { status, reason }));
 }
 
-export async function completeSpa(id: string, settlement: 'ROOM' | 'SPA') {
-  return run(() => post<{ folioId: string }>(`/spa-appointments/${id}/complete`, { settlement }));
+export async function completeSpa(id: string, settlement: 'ROOM' | 'SPA', tip?: { amount: string; method: string }) {
+  const t = tip && /^\d+$/.test(tip.amount) && tip.amount !== '0' ? { tipAmount: tip.amount, tipMethod: tip.method } : {};
+  return run(() => post<{ folioId: string }>(`/spa-appointments/${id}/complete`, { settlement, ...t }));
+}
+
+/** Phase 125: ghi tip cho lịch đã xong (không vào folio, không phải doanh thu spa) */
+export async function recordSpaTip(id: string, amount: string, method: string) {
+  return run(() => post(`/spa-appointments/${id}/tip`, { amount, method }));
 }
 
 /** Thu tiền mặt đủ số dư rồi đóng folio vãng lai */

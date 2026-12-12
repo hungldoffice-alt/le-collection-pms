@@ -1,4 +1,5 @@
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MONEY = /^\d{1,15}$/;
@@ -14,6 +15,37 @@ export class LeaseDto {
   @IsOptional() @Matches(MONEY) depositAmount?: string;
   @IsOptional() @Matches(DATE) depositPaidOn?: string;
   @IsOptional() @IsString() @MaxLength(500) note?: string;
+  /** Phase 127: miễn tiền thuê cố định đến hết ngày (sửa chữa, chuẩn bị kinh doanh) */
+  @IsOptional() @Matches(DATE) rentFreeUntil?: string;
+  /** Phase 127: bậc tăng giá nhiều năm (có bậc thì bỏ qua tăng đều) */
+  @IsOptional() @IsArray() @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => LeaseStepDto) stepSchedule?: LeaseStepDto[];
+  /** Phase 127: % doanh thu thuần tháng vượt ngưỡng, phần vạn (300 = 3%), tối đa 50% */
+  @IsOptional() @IsInt() @Min(0) @Max(5000) revenueShareBp?: number;
+  @IsOptional() @Matches(MONEY) revenueShareThreshold?: string;
+}
+
+export class LeaseStepDto {
+  @IsInt() @Min(1) @Max(600) afterMonths!: number;
+  @IsInt() @Min(0) @Max(10000) increaseBp!: number;
+}
+
+/** Phase 127: sửa điều khoản tính tiền thuê (phụ lục hợp đồng); tháng đã trích không đổi */
+export class LeaseTermsDto {
+  @IsOptional() @Matches(DATE) rentFreeUntil?: string | null;
+  @IsOptional() @IsArray() @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => LeaseStepDto) stepSchedule?: LeaseStepDto[];
+  @IsOptional() @IsInt() @Min(0) @Max(5000) revenueShareBp?: number;
+  @IsOptional() @Matches(MONEY) revenueShareThreshold?: string;
+  @IsOptional() @IsBoolean() isActive?: boolean;
+  @IsString() @MinLength(5) @MaxLength(300) reason!: string;
+}
+
+export class DepositRefundDto {
+  @Matches(DATE) refundedOn!: string;
+  @Matches(MONEY) amount!: string;
+}
+
+export class LeaseAccrueDto {
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'Tháng dạng YYYY-MM' }) month!: string;
 }
 
 export class UtilityReadingDto {

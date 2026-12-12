@@ -140,7 +140,8 @@ async function main() {
   await prisma.spaService.updateMany({ where: { propertyId: SPA, code: { notIn: menuCodes } }, data: { isActive: false } });
   const RES: [string, string][] = [['Phòng đơn 1', 'ROOM'], ['Phòng đơn 2', 'ROOM'], ['Phòng đôi A', 'ROOM'], ['Phòng đôi B', 'ROOM'], ['Khu massage chân', 'FOOT'], ['Giường gội đầu dưỡng sinh', 'HAIR']];
   for (const [name, kind] of RES) {
-    await prisma.spaResource.upsert({ where: { propertyId_name: { propertyId: SPA, name } }, update: { kind }, create: { propertyId: SPA, name, kind } });
+    // Phase 125: phòng đôi có 2 giường (liệu trình đôi); chỉ đặt khi tạo mới, không ghi đè cấu hình quản lý đã sửa
+    await prisma.spaResource.upsert({ where: { propertyId_name: { propertyId: SPA, name } }, update: { kind }, create: { propertyId: SPA, name, kind, capacity: name.startsWith('Phòng đôi') ? 2 : 1 } });
   }
   if ((await prisma.spaTherapist.count({ where: { propertyId: SPA } })) === 0) {
     await prisma.spaTherapist.createMany({ data: [
