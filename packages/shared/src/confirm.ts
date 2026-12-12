@@ -60,6 +60,9 @@ export const CONFIRM_RULES = {
   'fa.capex_certify': { level: 2, label: 'Nghiệm thu mốc công trình (mở khoá thanh toán nhà thầu)' },
   'iv.water_qc_reject': { level: 2, label: 'Loại lô nước không đạt (không được giao)' },
   'fa.capex_activate': { level: 2, label: 'Bắt đầu thi công: khoá phòng thi công, chặn phòng sát công trình với khách cần yên tĩnh' },
+  'ar.credit_override': { level: 2, label: 'Cho phép đối tác đang bị khoá tín dụng nhận thêm công nợ / đặt phòng trả sau' },
+  'hk.damage_charge': { level: 2, label: 'Ghi bồi thường hư hỏng vào folio của khách' },
+  'hr.kpi_freeze': { level: 2, label: 'Chốt bảng KPI tháng (dùng tính thưởng, không sửa được)' },
   // Mức 3: không đảo ngược được hoặc có hệ quả pháp lý, tài chính
   'sys.lockdown': { level: 3, label: 'Khoá khẩn cấp toàn hệ thống: đăng xuất mọi người, ngừng khoá API và webhook' },
   'fo.night_audit': { level: 3, label: 'Chạy kiểm toán đêm' },

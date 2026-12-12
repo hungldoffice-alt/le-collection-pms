@@ -32,8 +32,16 @@ export class MinibarItemDto {
   @Matches(/^\d{1,12}$/) gross: string;
   @IsOptional() @IsInt() @Min(1) @Max(99) quantity?: number;
 }
+export class DamageItemDto {
+  @IsString() @MinLength(3) @MaxLength(160) description: string;
+  @Matches(/^\d{1,12}$/) gross: string;
+}
 export class DepartureCheckDto {
   @IsUUID() roomId: string;
   @IsOptional() @IsString() @MaxLength(500) note?: string;
+  /** Phase 90: một chạm "Không dùng gì" */
+  @IsOptional() @IsBoolean() noConsumption?: boolean;
+  @IsOptional() @IsArray() @ArrayMaxSize(10) @ValidateNested({ each: true }) @Type(() => DamageItemDto) damages?: DamageItemDto[];
+  @IsOptional() @IsUUID() photoId?: string;
   @IsOptional() @IsArray() @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => MinibarItemDto) minibar?: MinibarItemDto[];
 }

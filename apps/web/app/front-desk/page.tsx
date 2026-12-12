@@ -121,12 +121,14 @@ function Row({ r, tab, canAct }: { r: MovementRow; tab: Tab; canAct: boolean }) 
           {r.overbooked ? <span className="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning">Bán vượt, chưa xếp phòng</span> : tab === 'arrivals' && r.status === 'CONFIRMED' && <RoomReadiness rooms={r.roomStatus} />}
           {tab === 'departures' && r.status === 'CHECKED_IN' && r.departureCheck && (
             r.departureCheck.every((d) => d.checkedAt)
-              ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-800" title={r.departureCheck.map((d) => `${d.number}: ${d.by ?? ''}${d.note ? ` · ${d.note}` : ''}`).join('\n')}>Buồng phòng đã kiểm phòng, minibar</span>
-              : <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-900">Chưa kiểm phòng: {r.departureCheck.filter((d) => !d.checkedAt).map((d) => d.number).join(', ')}</span>
+              ? <span className={cn('rounded-full px-2 py-0.5 text-xs', r.departureCheck.some((d) => d.result === 'CHARGED') ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-800')} title={r.departureCheck.map((d) => `${d.number}: ${d.by ?? ''}${d.note ? ` · ${d.note}` : ''}`).join('\n')}>{r.departureCheck.some((d) => d.result === 'CHARGED') ? 'Buồng phòng đã kiểm: có minibar / bồi thường trên folio' : 'Buồng phòng đã kiểm: không dùng gì'}</span>
+              : r.departureCheck.some((d) => !d.checkedAt && d.requestedAt)
+                ? <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-900">Đang chờ buồng phòng kiểm: {r.departureCheck.filter((d) => !d.checkedAt).map((d) => d.number).join(', ')}</span>
+                : <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-900">Chưa kiểm phòng: {r.departureCheck.filter((d) => !d.checkedAt).map((d) => d.number).join(', ')}</span>
           )}
         </div>
       </Link>
-      {canAct && (r.overbooked ? <Link href={`/reservations/${r.id}`} className={ui.small}>Xếp phòng</Link> : <RowActions id={r.id} code={r.code} status={r.status} tab={tab} rooms={r.roomStatus} />)}
+      {canAct && (r.overbooked ? <Link href={`/reservations/${r.id}`} className={ui.small}>Xếp phòng</Link> : <RowActions id={r.id} code={r.code} status={r.status} tab={tab} rooms={r.roomStatus} inspect={r.departureCheck ? { unchecked: r.departureCheck.filter((d) => !d.checkedAt).map((d) => d.number), requested: r.departureCheck.some((d) => !d.checkedAt && !!d.requestedAt) } : undefined} />)}
     </li>
   );
 }

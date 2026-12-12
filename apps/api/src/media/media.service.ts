@@ -8,7 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import type { MediaListQuery, MediaReviewDto, MediaUpdateDto, MediaUploadDto } from './dto';
 import { makeThumbnail, mediaMaxBytes, readMedia, writeMedia } from './media-storage';
 
-const PRIVATE: MediaCategory[] = [MediaCategory.INSPECTION, MediaCategory.CERTIFICATE];
+const PRIVATE: MediaCategory[] = [MediaCategory.INSPECTION, MediaCategory.CERTIFICATE, MediaCategory.DAMAGE];
 const isPrivate = (c: MediaCategory) => PRIVATE.includes(c);
 
 const ERR: Record<string, string> = {

@@ -43,6 +43,7 @@ export default async function ArPage({ searchParams: sp }: { searchParams: SP })
     <div className="space-y-4">
       <div className="print:hidden">
         <PageHeader title="Công nợ phải thu" description="Mỗi lần chuyển công nợ từ folio sang đối tác tạo một hoá đơn công nợ. Phiếu thu cấn trừ vào từng hoá đơn, toàn phần hoặc một phần." />
+        {(books || sales) && <Link href="/ar/dunning" className="text-sm text-primary underline underline-offset-4">Tuổi nợ theo pháp nhân, nhắc nợ, khoá tín dụng</Link>}
       </div>
       <div className="print:hidden"><LinkTabs items={tabs.map(([k, label]) => ({ key: k, label, href: href(k) }))} active={tab} /></div>
       {tab === 'accounts' && <Accounts accounts={accounts} canEdit={books} canCreate={books || sales} />}

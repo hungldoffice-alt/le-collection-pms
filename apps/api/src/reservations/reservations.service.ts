@@ -1,3 +1,4 @@
+import { assertAgentCreditTx } from '../ar/ar-invoice';
 import { assertRateFloorTx } from './rate-floor';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { FolioStatus, HousekeepingStatus, PaymentMethod, ReservationStatus, BillingRoute, Gender, IdDocType } from '@lc/db';
@@ -72,6 +73,9 @@ export class ReservationsService {
       if (!houseUse) throw new BadRequestException('Chủ sở hữu tự ở phải đặt dạng Nội bộ (giá 0)');
       await this.owners.assertOwnerStayTx(tx, { contractId: dto.ownerContractId, propertyId: prop.id, roomIds: dto.rooms.map((r) => r.roomId), checkIn: dto.checkIn as IsoDate, checkOut: dto.checkOut as IsoDate });
     }
+    // Phase 89: đối tác đang khoá tín dụng (nợ quá hạn > AR_CREDIT_HOLD_DAYS) không nhận đặt phòng trả sau mới
+    const billedAgent = opts.sales?.agentId ?? opts.event?.agentId ?? opts.agentId;
+    if (billedAgent && !houseUse) await assertAgentCreditTx(tx, billedAgent, fromDbDate(prop.businessDate), 'nhận đặt phòng trả sau mới');
     const channel = dto.channel ?? (houseUse ? (dto.ownerContractId ? 'Chủ sở hữu' : 'Nội bộ') : 'DIRECT');
     const plan = dto.ratePlanId && !houseUse ? await assertPlan(tx, dto.ratePlanId, prop.id) : null;
     // Phase 33: mã khuyến mãi chỉ áp vào giá hệ thống (mã giá / giá gốc), không áp cho giá nhập tay, hợp đồng, sự kiện, Nội bộ
@@ -346,7 +350,7 @@ export class ReservationsService {
         guest: { select: { fullName: true, nationality: true } },
         agent: { select: { code: true, name: true } },
         event: { select: { code: true, name: true } },
-        rooms: { select: { departureCheckedAt: true, departureCheckedBy: true, departureNote: true, room: { select: { number: true, hkStatus: true } } } },
+        rooms: { select: { departureCheckedAt: true, departureCheckedBy: true, departureNote: true, departureResult: true, departurePhotoId: true, inspectionRequestedAt: true, room: { select: { number: true, hkStatus: true } } } },
       },
       orderBy: { code: 'asc' },
     });
@@ -361,7 +365,7 @@ export class ReservationsService {
       // phòng nào chưa sẵn sàng đón khách (chưa sạch / hỏng): lễ tân thấy trước khi bấm nhận phòng
       roomStatus: r.rooms.map((x) => ({ number: x.room.number, hkStatus: x.room.hkStatus, ready: READY_FOR_ARRIVAL.includes(x.room.hkStatus) })),
       // buồng phòng đã kiểm phòng / minibar chưa: lễ tân xem trước khi trả phòng, hoàn cọc
-      departureCheck: r.rooms.map((x) => ({ number: x.room.number, checkedAt: x.departureCheckedAt, by: x.departureCheckedBy, note: x.departureNote })),
+      departureCheck: r.rooms.map((x) => ({ number: x.room.number, checkedAt: x.departureCheckedAt, by: x.departureCheckedBy, note: x.departureNote, result: x.departureResult, photoId: x.departurePhotoId, requestedAt: x.inspectionRequestedAt })),
     });
     const isDay = (x: Date) => fromDbDate(x) === d;
     const arrivals = rows.filter((r) => isDay(r.checkIn)).map(view);

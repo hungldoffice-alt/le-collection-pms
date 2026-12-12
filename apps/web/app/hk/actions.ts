@@ -61,3 +61,24 @@ export async function assignRooms(propertyId: string, roomIds: string[], userId:
   const list = rooms?.length ? `phòng ${rooms.slice(0, 6).join(', ')}${rooms.length > 6 ? ` và ${rooms.length - 6} phòng khác` : ''}` : `${roomIds.length} phòng`;
   return { notice: { text: userId ? `Đã giao ${list} cho ${who ?? 'nhân viên'}` : `Đã bỏ giao ${list}` } };
 }
+
+/** Phase 90: kết quả kiểm phòng khi khách trả phòng (không dùng gì, hoặc minibar / bồi thường ghi folio) */
+export async function departureCheck(reservationId: string, body: { roomId: string; noConsumption?: boolean; minibar?: { description: string; gross: string }[]; damages?: { description: string; gross: string }[]; photoId?: string; note?: string }): Promise<{ error?: string }> {
+  try {
+    await api(`/reservations/${reservationId}/departure-check`, { method: 'POST', body: JSON.stringify(body) });
+  } catch (e) {
+    if (e instanceof ApiError) return { error: Array.isArray(e.message) ? e.message.join(', ') : e.message };
+    throw e;
+  }
+  revalidatePath('/hk');
+  revalidatePath('/front-desk');
+  return {};
+}
+
+export async function hkSocketTicket(): Promise<string | null> {
+  try {
+    return (await api<{ ticket: string }>('/auth/socket-ticket', { method: 'POST' })).ticket;
+  } catch {
+    return null;
+  }
+}

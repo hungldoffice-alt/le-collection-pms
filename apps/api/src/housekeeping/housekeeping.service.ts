@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { HousekeepingStatus, ReservationStatus, Role, RoomKind, RoomNightKind } from '@lc/db';
+import { HousekeepingStatus, MediaStatus, ReservationStatus, Role, RoomKind, RoomNightKind } from '@lc/db';
 import { conciergePreset, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { can } from '../auth/auth.types';
@@ -10,6 +10,7 @@ import { lockPropertyShared } from '../common/property-lock';
 import { isUniqueViolation, PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { InventoryService } from '../reservations/inventory.service';
+import { MediaService } from '../media/media.service';
 
 const S = HousekeepingStatus;
 /** Chuyển trạng thái hợp lệ. OUT_OF_ORDER chỉ vào/ra qua báo hỏng (khoá bán phòng theo ngày). */
@@ -36,6 +37,7 @@ export class HousekeepingService {
     private readonly audit: AuditService,
     private readonly rt: RealtimeGateway,
     private readonly folio: FolioService,
+    private readonly media: MediaService,
   ) {}
 
   async board(propertyId: string, user: AuthUser, onlyMine = false) {
@@ -110,32 +112,90 @@ export class HousekeepingService {
   }
 
   /**
-   * Kiểm phòng trước khi khách trả phòng (buồng phòng): ghi đã kiểm, ghi chú hư hỏng, và minibar khách dùng vào folio chính.
-   * Lễ tân thấy cờ "đã kiểm" trên danh sách khách đi trước khi trả phòng / hoàn cọc.
+   * Phase 90: lễ tân bắt đầu trả phòng -> gọi buồng phòng kiểm phòng ngay (sự kiện CHECKOUT_INSPECTION_REQUEST tới màn hình
+   * buồng phòng của cơ sở và tới người được phân công dọn phòng đó hôm nay). Phòng đã kiểm rồi thì không gọi lại.
    */
-  async departureCheck(reservationId: string, dto: { roomId: string; note?: string; minibar?: { description: string; gross: string; quantity?: number }[] }, user: AuthUser) {
+  async requestCheckoutInspection(reservationId: string, user: AuthUser) {
+    const res = await this.prisma.reservation.findUnique({ where: { id: reservationId }, include: { rooms: { include: { room: { select: { id: true, number: true } } } } } });
+    if (!res) throw new NotFoundException('Không có đặt phòng');
+    if (res.status !== ReservationStatus.CHECKED_IN) throw new ConflictException('Chỉ gọi kiểm phòng khi khách đang ở');
+    const pending = res.rooms.filter((r) => !r.departureCheckedAt);
+    if (!pending.length) return { requested: 0, rooms: [] as string[], alreadyChecked: true };
+    const now = new Date();
+    const by = user.fullName || user.username;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.reservationRoom.updateMany({ where: { id: { in: pending.map((r) => r.id) } }, data: { inspectionRequestedAt: now, inspectionRequestedBy: by } });
+      await this.audit.log(tx, { actor: user.username, propertyId: res.propertyId, action: 'room.checkout_inspection_request', entity: 'reservation', entityId: res.id, after: { rooms: pending.map((r) => r.room.number) } });
+    });
+    const prop = await this.prisma.property.findUniqueOrThrow({ where: { id: res.propertyId }, select: { businessDate: true } });
+    const assigned = await this.prisma.hkAssignment.findMany({ where: { propertyId: res.propertyId, businessDate: prop.businessDate, roomId: { in: pending.map((r) => r.roomId) } }, select: { userId: true } });
+    const payload = { reservationId: res.id, code: res.code, rooms: pending.map((r) => ({ roomId: r.roomId, number: r.room.number })), requestedBy: by, requestedAt: now };
+    this.rt.emit([`property:${res.propertyId}`, ...new Set(assigned.map((a) => `user:${a.userId}`))], 'CHECKOUT_INSPECTION_REQUEST', payload);
+    return { requested: pending.length, rooms: pending.map((r) => r.room.number), alreadyChecked: false };
+  }
+
+  /** Yêu cầu kiểm phòng trả đang chờ của cơ sở (buồng phòng mở màn hình là thấy, không cần chờ sự kiện) */
+  async pendingCheckoutInspections(propertyId: string) {
+    const rows = await this.prisma.reservationRoom.findMany({
+      where: { inspectionRequestedAt: { not: null }, departureCheckedAt: null, reservation: { propertyId, status: ReservationStatus.CHECKED_IN } },
+      select: { roomId: true, inspectionRequestedAt: true, inspectionRequestedBy: true, room: { select: { number: true } }, reservation: { select: { id: true, code: true } } },
+      orderBy: { inspectionRequestedAt: 'asc' },
+    });
+    return rows.map((r) => ({ reservationId: r.reservation.id, code: r.reservation.code, roomId: r.roomId, number: r.room.number, requestedAt: r.inspectionRequestedAt, requestedBy: r.inspectionRequestedBy }));
+  }
+
+  /** Phase 90: buồng phòng chụp ảnh hư hỏng (riêng tư, nhóm DAMAGE) trước khi ghi bồi thường */
+  async uploadDamagePhoto(reservationId: string, file: { buffer: Buffer; originalname?: string } | undefined, user: AuthUser) {
+    const res = await this.prisma.reservation.findUnique({ where: { id: reservationId }, select: { propertyId: true, code: true, status: true } });
+    if (!res) throw new NotFoundException('Không có đặt phòng');
+    if (res.status !== ReservationStatus.CHECKED_IN) throw new ConflictException('Chỉ chụp ảnh hư hỏng khi khách đang ở');
+    const m = await this.media.store(res.propertyId, file, { category: 'DAMAGE', title: `Hư hỏng ${res.code}`, status: MediaStatus.APPROVED }, user);
+    return { photoId: m.id };
+  }
+
+  /**
+   * Kiểm phòng trước khi khách trả phòng (buồng phòng): ghi đã kiểm, ghi chú hư hỏng, minibar và bồi thường hư hỏng vào folio chính.
+   * Phase 90: bấm một chạm "Không dùng gì" (NO_CONSUMPTION) hoặc kê từng món minibar / hư hỏng (DAMAGE, TK 711, không VAT),
+   * kèm ảnh chứng minh tuỳ chọn. Lễ tân thấy kết quả ngay (sự kiện room.departure_checked) trước khi thu tiền, trả phòng.
+   */
+  async departureCheck(reservationId: string, dto: { roomId: string; note?: string; noConsumption?: boolean; minibar?: { description: string; gross: string; quantity?: number }[]; damages?: { description: string; gross: string }[]; photoId?: string }, user: AuthUser) {
+    const items = dto.minibar ?? [];
+    const damages = dto.damages ?? [];
+    if (dto.noConsumption && (items.length || damages.length)) throw new BadRequestException('Đã chọn "Không dùng gì" thì không kê minibar / hư hỏng');
+    if (dto.photoId && !damages.length && !items.length) throw new BadRequestException('Ảnh chứng minh đi kèm khoản minibar / hư hỏng');
     const out = await this.prisma.$transaction(async (tx) => {
       const res = await tx.reservation.findUnique({ where: { id: reservationId }, include: { rooms: { include: { room: { select: { number: true } } } }, folios: { where: { status: 'OPEN' }, orderBy: { createdAt: 'asc' } } } });
       if (!res) throw new NotFoundException('Không có đặt phòng');
       if (res.status !== ReservationStatus.CHECKED_IN) throw new ConflictException('Chỉ kiểm phòng khi khách đang ở');
       const rr = res.rooms.find((x) => x.roomId === dto.roomId);
       if (!rr) throw new BadRequestException('Phòng không thuộc đặt phòng này');
-      const items = dto.minibar ?? [];
-      if (items.length && !res.folios.length) throw new ConflictException('Đặt phòng không còn folio mở để ghi minibar');
+      if ((items.length || damages.length) && !res.folios.length) throw new ConflictException('Đặt phòng không còn folio mở để ghi minibar / bồi thường');
+      if (dto.photoId) {
+        const p = await tx.mediaAsset.findFirst({ where: { id: dto.photoId, propertyId: res.propertyId, category: 'DAMAGE' }, select: { id: true } });
+        if (!p) throw new BadRequestException('Ảnh hư hỏng không hợp lệ');
+      }
       const property = await tx.property.findUniqueOrThrow({ where: { id: res.propertyId } });
       let posted = 0n;
+      let damageTotal = 0n;
       for (const it of items) {
         const gross = BigInt(it.gross);
         if (gross <= 0n) throw new BadRequestException('Số tiền minibar phải lớn hơn 0');
         await this.folio.chargeTx(tx, { folioId: res.folios[0].id, property, department: 'MINIBAR', gross, description: `Minibar phòng ${rr.room.number}: ${it.description}`, quantity: it.quantity, actor: user.username });
         posted += gross;
       }
+      for (const d of damages) {
+        const gross = BigInt(d.gross);
+        if (gross <= 0n) throw new BadRequestException('Số tiền bồi thường phải lớn hơn 0');
+        await this.folio.chargeTx(tx, { folioId: res.folios[0].id, property, department: 'DAMAGE', gross, description: `Bồi thường phòng ${rr.room.number}: ${d.description}${dto.photoId ? ' (có ảnh)' : ''}`, actor: user.username });
+        damageTotal += gross;
+      }
       const now = new Date();
-      await tx.reservationRoom.update({ where: { id: rr.id }, data: { departureCheckedAt: now, departureCheckedBy: user.fullName || user.username, departureNote: dto.note?.trim() || null } });
-      await this.audit.log(tx, { actor: user.username, propertyId: res.propertyId, action: 'room.departure_check', entity: 'reservation', entityId: res.id, after: { room: rr.room.number, minibarItems: items.length, minibarTotal: posted.toString(), note: dto.note ?? null } });
-      return { propertyId: res.propertyId, reservationId: res.id, room: rr.room.number, checkedAt: now, minibarTotal: posted };
+      const result = items.length || damages.length ? 'CHARGED' : 'NO_CONSUMPTION';
+      await tx.reservationRoom.update({ where: { id: rr.id }, data: { departureCheckedAt: now, departureCheckedBy: user.fullName || user.username, departureNote: dto.note?.trim() || null, departureResult: result, departurePhotoId: dto.photoId ?? null } });
+      await this.audit.log(tx, { actor: user.username, propertyId: res.propertyId, action: 'room.departure_check', entity: 'reservation', entityId: res.id, after: { room: rr.room.number, result, minibarItems: items.length, minibarTotal: posted.toString(), damageItems: damages.length, damageTotal: damageTotal.toString(), photoId: dto.photoId ?? null, note: dto.note ?? null, requestedAt: rr.inspectionRequestedAt, minutesSinceRequest: rr.inspectionRequestedAt ? Math.round((now.getTime() - rr.inspectionRequestedAt.getTime()) / 60_000) : null } });
+      return { propertyId: res.propertyId, reservationId: res.id, room: rr.room.number, checkedAt: now, result, minibarTotal: posted, damageTotal };
     });
-    this.rt.emit([`property:${out.propertyId}`, `folio-res:${out.reservationId}`], 'room.departure_checked', { reservationId: out.reservationId, room: out.room, minibarTotal: out.minibarTotal });
+    this.rt.emit([`property:${out.propertyId}`, `folio-res:${out.reservationId}`], 'room.departure_checked', { reservationId: out.reservationId, room: out.room, result: out.result, minibarTotal: out.minibarTotal, damageTotal: out.damageTotal });
     return out;
   }
 
@@ -204,7 +264,7 @@ export class HousekeepingService {
       const oos = to === S.OUT_OF_SERVICE ? { oosReason: note?.trim() ?? null, oosUntil: until ? toDbDate(until) : null } : cur.hkStatus === S.OUT_OF_SERVICE ? { oosReason: null, oosUntil: null } : {};
       // phòng đã sạch / đã kiểm: hết cờ dọn gấp sau trả phòng
       const upd = await tx.room.update({ where: { id: roomId }, data: { hkStatus: to, ...oos, ...(to === S.CLEAN || to === S.INSPECTED ? { turnoverAt: null } : {}) } });
-      await this.audit.log(tx, { actor: user.username, propertyId: cur.propertyId, action: 'room.hk_status', entity: 'room', entityId: roomId, before: { hkStatus: cur.hkStatus }, after: { hkStatus: to, note, ...(undo ? { revert: true } : {}) } });
+      await this.audit.log(tx, { actor: user.username, propertyId: cur.propertyId, action: 'room.hk_status', entity: 'room', entityId: roomId, before: { hkStatus: cur.hkStatus }, after: { hkStatus: to, note, ...(undo ? { revert: true } : {}), ...(to === S.CLEAN && cur.turnoverAt && !undo ? { turnoverMin: Math.round((Date.now() - cur.turnoverAt.getTime()) / 60_000) } : {}) } });
       return upd;
     });
     this.rt.emit([`property:${room.propertyId}`], 'room.status', { roomId, number: room.number, hkStatus: out.hkStatus, by: user.fullName });

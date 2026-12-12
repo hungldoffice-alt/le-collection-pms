@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { ArInvoiceStatus, PaymentMethod, type Payment } from '@lc/db';
-import { addDays, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
+import { addDays, daysPastDue, fromDbDate, shouldCreditHold, toDbDate, type IsoDate } from '@lc/shared';
 import type { Tx } from '../prisma/prisma.service';
 
 /** Số chứng từ công nợ theo tháng: CLyymm-0001 (hoá đơn công nợ). Khoá tư vấn chống trùng số. */
@@ -35,6 +35,36 @@ export async function agentOverdueTx(tx: Tx, agentId: string, asOf: Date) {
   return { count: open.length, amount: open.reduce((a, x) => a + x, 0n) };
 }
 
+/** Phase 89: ngưỡng khoá tín dụng (ngày quá hạn), mặc định 30 */
+export const creditHoldDays = () => {
+  const v = Number(process.env.AR_CREDIT_HOLD_DAYS);
+  return Number.isFinite(v) && v > 0 ? Math.floor(v) : 30;
+};
+
+/** Số ngày quá hạn lâu nhất trong các hoá đơn công nợ còn mở của đối tác (0 nếu không có hoá đơn quá hạn) */
+export async function agentMaxLateTx(tx: Tx, agentId: string, asOf: IsoDate) {
+  const inv = await tx.arInvoice.findMany({ where: { agentId, status: { not: ArInvoiceStatus.VOID }, dueDate: { lt: toDbDate(asOf) } }, select: { dueDate: true, amount: true, allocations: { where: { unappliedAt: null }, select: { amount: true } } }, orderBy: { dueDate: 'asc' } });
+  for (const i of inv) {
+    if (i.amount - i.allocations.reduce((a, x) => a + x.amount, 0n) > 0n) return daysPastDue(fromDbDate(i.dueDate), asOf);
+  }
+  return 0;
+}
+
+/**
+ * Phase 89: đối tác bị khoá tín dụng (CREDIT_HOLD) khi còn hoá đơn quá hạn > AR_CREDIT_HOLD_DAYS (tính ngay, không chờ lượt quét)
+ * hoặc đã bị đánh dấu khoá. Chặn chuyển công nợ và đặt phòng trả sau mới, trừ khi quản trị hệ thống cho vượt còn hạn.
+ */
+export async function assertAgentCreditTx(tx: Tx, agentId: string, asOf: IsoDate, what = 'nhận thêm công nợ') {
+  const a = await tx.salesAgent.findUnique({ where: { id: agentId }, select: { name: true, creditOverrideUntil: true } });
+  if (!a) return;
+  if (a.creditOverrideUntil && a.creditOverrideUntil > new Date()) return;
+  // Tính theo dữ liệu hiện tại: thu đủ nợ quá hạn là hết khoá ngay, không chờ lượt quét gỡ cờ
+  const late = await agentMaxLateTx(tx, agentId, asOf);
+  if (!shouldCreditHold(late, creditHoldDays())) return;
+  const why = `còn hoá đơn quá hạn ${late} ngày (ngưỡng ${creditHoldDays()} ngày)`;
+  throw new ConflictException({ code: 'CREDIT_HOLD', message: `${a.name} đang bị khoá tín dụng: ${why}. Không ${what} cho đến khi thu nợ, hoặc quản trị hệ thống cho vượt có thời hạn.` });
+}
+
 /**
  * Gọi sau khi ghi một thanh toán: chuyển công nợ (CITY_LEDGER) dương thì sinh hoá đơn công nợ, kiểm tra hạn mức;
  * dòng âm huỷ (reversal) thì giảm / huỷ hoá đơn gốc, nhưng chặn nếu hoá đơn đã được cấn trừ.
@@ -45,6 +75,7 @@ export async function syncArInvoiceTx(tx: Tx, p: Payment, actor?: string) {
     const agent = await tx.salesAgent.findUniqueOrThrow({ where: { id: p.agentId } });
     // khoá theo đối tác để hai lần chuyển đồng thời không cùng vượt hạn mức
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'ar-agent:' + p.agentId}))`;
+    await assertAgentCreditTx(tx, agent.id, fromDbDate(p.businessDate), 'chuyển thêm công nợ');
     if (agent.creditLimit !== null) {
       // Đối tác có hạn mức (kiểm soát tín dụng): còn hoá đơn quá hạn thanh toán thì không nhận thêm nợ
       const overdue = await agentOverdueTx(tx, agent.id, p.businessDate);

@@ -1,4 +1,4 @@
-import { Hammer, NotebookPen, ShieldPlus, Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
+import { Target, AlarmClock, FileOutput, Hammer, NotebookPen, ShieldPlus, Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
 import { permImplies } from './perm';
 import type { Me } from './api';
 
@@ -135,6 +135,8 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/accounting/brand-fees', label: 'Phí thương hiệu, quản lý', icon: Stamp, roles: [AC, MG] },
       { href: '/strategy/feasibility', label: 'Mô phỏng mở cơ sở mới', icon: Calculator, roles: [MG, AC] },
       { href: '/ar', label: 'Công nợ phải thu', icon: HandCoins, roles: [AC, MG, SA] },
+      { href: '/ar/dunning', label: 'Tuổi nợ, nhắc nợ, khoá tín dụng', icon: AlarmClock, roles: [AC, MG, SA] },
+      { href: '/accounting/journal-export', label: 'Chứng từ ghi sổ MISA / FAST', icon: FileOutput, roles: [AC, MG] },
       { href: '/invoices', label: 'Hoá đơn điện tử', icon: ReceiptText, roles: [AC, MG, FO] },
       { href: '/inventory', label: 'Kho, mua hàng', icon: Warehouse, roles: [ST, AC, MG, FNB, HK, SPA, FO, SA] },
       { href: '/inventory/reorder', label: 'Điểm đặt hàng động', icon: PackageSearch, roles: [ST, AC, MG] },
@@ -157,6 +159,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/ws/hr', label: 'Trang chủ', icon: House, roles: [HR, MG] },
       { href: '/hr', label: 'Nhân sự', icon: Contact, roles: [HR, MG, AC, VW] },
       { href: '/hr/headcount', label: 'Định biên, cảnh báo hợp đồng', icon: UsersRound, roles: [HR, MG] },
+      { href: '/hr/kpi', label: 'KPI tháng theo bộ phận', icon: Target, roles: [HR, MG], perm: 'HR.KPI' },
       { href: '/hr/checkpoint', label: 'Màn hình mã chấm công', icon: TimerReset, roles: [HR, MG], perm: 'HR.ATTENDANCE' },
       { href: '/payroll', label: 'Bảng lương', icon: Wallet, roles: [HR, MG, AC] },
       { href: '/sc', label: 'Quỹ phí phục vụ', icon: BadgePercent, roles: [MG, AC, HR] },
@@ -216,7 +219,7 @@ export const QUICK_CREATE: NavItem[] = [
  */
 export type MenuAccess = Pick<Me, 'roles' | 'perms'> & { pid?: string | null };
 /** Trang tài khoản kiểm toán độc lập (EXTERNAL_AUDITOR) thấy trên menu */
-const AUDITOR_PAGES = ['/accounting', '/ar', '/invoices', '/reports', '/night-audit', '/admin/audit', '/security', '/audit-exceptions'];
+const AUDITOR_PAGES = ['/accounting', '/accounting/journal-export', '/ar', '/ar/dunning', '/invoices', '/reports', '/night-audit', '/admin/audit', '/security', '/audit-exceptions'];
 
 export function canSee(me: MenuAccess | null, item: NavItem, pidArg?: string | null): boolean {
   if (!me) return false;

@@ -378,19 +378,26 @@ model MarketSegment {
 }
 
 model ReservationRoom {
-  id                 String                 @id @default(uuid()) @db.Uuid
-  reservationId      String                 @map("reservation_id") @db.Uuid
-  roomId             String                 @map("room_id") @db.Uuid
-  ratePerNight       BigInt                 @map("rate_per_night") // giá khách trả mỗi đêm, đã gồm phí và VAT
-  extraBeds          Int                    @default(0) @map("extra_beds") // số giường phụ
-  extraBedRate       BigInt                 @default(0) @map("extra_bed_rate") // phụ thu mỗi giường mỗi đêm, đã gồm phí và VAT
-  departureCheckedAt DateTime?              @map("departure_checked_at") // buồng phòng đã kiểm phòng / minibar trước khi khách trả phòng
-  departureCheckedBy String?                @map("departure_checked_by")
-  departureNote      String?                @map("departure_note")
-  reservation        Reservation            @relation(fields: [reservationId], references: [id], onDelete: Cascade)
-  room               Room                   @relation(fields: [roomId], references: [id])
-  nights             RoomNight[]
-  nightRates         ReservationNightRate[]
+  id                    String                 @id @default(uuid()) @db.Uuid
+  reservationId         String                 @map("reservation_id") @db.Uuid
+  roomId                String                 @map("room_id") @db.Uuid
+  ratePerNight          BigInt                 @map("rate_per_night") // giá khách trả mỗi đêm, đã gồm phí và VAT
+  extraBeds             Int                    @default(0) @map("extra_beds") // số giường phụ
+  extraBedRate          BigInt                 @default(0) @map("extra_bed_rate") // phụ thu mỗi giường mỗi đêm, đã gồm phí và VAT
+  departureCheckedAt    DateTime?              @map("departure_checked_at") // buồng phòng đã kiểm phòng / minibar trước khi khách trả phòng
+  departureCheckedBy    String?                @map("departure_checked_by")
+  departureNote         String?                @map("departure_note")
+  /// Phase 90: lễ tân bắt đầu trả phòng -> gọi buồng phòng kiểm phòng (CHECKOUT_INSPECTION_REQUEST)
+  inspectionRequestedAt DateTime?              @map("inspection_requested_at")
+  inspectionRequestedBy String?                @map("inspection_requested_by")
+  /// NO_CONSUMPTION (không dùng gì) | CHARGED (có minibar / bồi thường ghi folio)
+  departureResult       String?                @map("departure_result")
+  /// ảnh chứng minh hư hỏng (media_assets, nhóm DAMAGE, riêng tư)
+  departurePhotoId      String?                @map("departure_photo_id") @db.Uuid
+  reservation           Reservation            @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  room                  Room                   @relation(fields: [roomId], references: [id])
+  nights                RoomNight[]
+  nightRates            ReservationNightRate[]
 
   @@index([reservationId])
   @@index([roomId]) // Phase 72: khoá ngoại có chỉ mục
@@ -1423,34 +1430,42 @@ enum CommissionStatus {
 
 /// Đối tác bán phòng dùng chung cho cả chuỗi.
 model SalesAgent {
-  id              String          @id @default(uuid()) @db.Uuid
-  code            String          @unique
-  name            String
-  kind            AgentKind
-  taxCode         String?         @map("tax_code")
-  contactName     String?         @map("contact_name")
-  email           String?
-  phone           String?
-  address         String?
-  paymentTermDays Int             @default(0) @map("payment_term_days")
-  creditLimit     BigInt?         @map("credit_limit") // hạn mức công nợ (VND); null = không giới hạn
-  billingEmail    String?         @map("billing_email") // email nhận sao kê công nợ
+  id                   String            @id @default(uuid()) @db.Uuid
+  code                 String            @unique
+  name                 String
+  kind                 AgentKind
+  taxCode              String?           @map("tax_code")
+  contactName          String?           @map("contact_name")
+  email                String?
+  phone                String?
+  address              String?
+  paymentTermDays      Int               @default(0) @map("payment_term_days")
+  creditLimit          BigInt?           @map("credit_limit") // hạn mức công nợ (VND); null = không giới hạn
+  billingEmail         String?           @map("billing_email") // email nhận sao kê công nợ
   /// Phase 59: đối tác nước ngoài (Booking.com, Agoda, Expedia...): hoa hồng chịu thuế nhà thầu (FCT)
-  isForeign       Boolean         @default(false) @map("is_foreign")
-  fctVatBp        Int             @default(500) @map("fct_vat_bp") // tỷ lệ GTGT tính trên doanh thu, 500 = 5%
-  fctCitBp        Int             @default(500) @map("fct_cit_bp") // tỷ lệ TNDN, 500 = 5%
+  isForeign            Boolean           @default(false) @map("is_foreign")
+  fctVatBp             Int               @default(500) @map("fct_vat_bp") // tỷ lệ GTGT tính trên doanh thu, 500 = 5%
+  fctCitBp             Int               @default(500) @map("fct_cit_bp") // tỷ lệ TNDN, 500 = 5%
   /// true = hợp đồng giá net (khách sạn chịu thuế thay, quy đổi gross-up); false = khấu trừ trên số hoa hồng
-  fctGrossUp      Boolean         @default(true) @map("fct_gross_up")
-  fctEntries      FctEntry[]
-  isActive        Boolean         @default(true) @map("is_active")
-  createdAt       DateTime        @default(now()) @map("created_at")
-  contracts       SalesContract[]
-  reservations    Reservation[]
-  commissions     Commission[]
-  payments        Payment[]
-  events          Event[]
-  arInvoices      ArInvoice[]
-  arReceipts      ArReceipt[]
+  fctGrossUp           Boolean           @default(true) @map("fct_gross_up")
+  fctEntries           FctEntry[]
+  isActive             Boolean           @default(true) @map("is_active")
+  /// Phase 89: khoá tín dụng (CREDIT_HOLD) khi có hoá đơn công nợ quá hạn > AR_CREDIT_HOLD_DAYS: chặn chuyển công nợ và đặt phòng trả sau mới
+  creditHoldAt         DateTime?         @map("credit_hold_at")
+  creditHoldReason     String?           @map("credit_hold_reason")
+  /// quản trị hệ thống (ADMIN) cho phép tạm vượt khoá đến thời điểm này
+  creditOverrideUntil  DateTime?         @map("credit_override_until")
+  creditOverrideBy     String?           @map("credit_override_by")
+  creditOverrideReason String?           @map("credit_override_reason")
+  dunningNotices       ArDunningNotice[]
+  createdAt            DateTime          @default(now()) @map("created_at")
+  contracts            SalesContract[]
+  reservations         Reservation[]
+  commissions          Commission[]
+  payments             Payment[]
+  events               Event[]
+  arInvoices           ArInvoice[]
+  arReceipts           ArReceipt[]
 
   @@map("sales_agents")
 }
@@ -2708,24 +2723,25 @@ enum ArInvoiceStatus {
 
 /// Hoá đơn công nợ: sinh ra mỗi lần chuyển công nợ (thanh toán CITY_LEDGER) sang đối tác / công ty.
 model ArInvoice {
-  id            String          @id @default(uuid()) @db.Uuid
-  invoiceNo     String          @unique @map("invoice_no") // CLyymm-0001
-  propertyId    String          @map("property_id")
-  agentId       String          @map("agent_id") @db.Uuid
-  paymentId     String          @unique @map("payment_id") @db.Uuid // dòng CITY_LEDGER trên folio
-  folioId       String          @map("folio_id") @db.Uuid
-  reservationId String?         @map("reservation_id") @db.Uuid
-  guestName     String?         @map("guest_name")
-  issueDate     DateTime        @map("issue_date") @db.Date
-  dueDate       DateTime        @map("due_date") @db.Date
+  id            String            @id @default(uuid()) @db.Uuid
+  invoiceNo     String            @unique @map("invoice_no") // CLyymm-0001
+  propertyId    String            @map("property_id")
+  agentId       String            @map("agent_id") @db.Uuid
+  paymentId     String            @unique @map("payment_id") @db.Uuid // dòng CITY_LEDGER trên folio
+  folioId       String            @map("folio_id") @db.Uuid
+  reservationId String?           @map("reservation_id") @db.Uuid
+  guestName     String?           @map("guest_name")
+  issueDate     DateTime          @map("issue_date") @db.Date
+  dueDate       DateTime          @map("due_date") @db.Date
   amount        BigInt
-  status        ArInvoiceStatus @default(OPEN)
+  status        ArInvoiceStatus   @default(OPEN)
   note          String?
-  createdBy     String?         @map("created_by")
-  createdAt     DateTime        @default(now()) @map("created_at")
-  voidedAt      DateTime?       @map("voided_at")
-  agent         SalesAgent      @relation(fields: [agentId], references: [id])
+  createdBy     String?           @map("created_by")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  voidedAt      DateTime?         @map("voided_at")
+  agent         SalesAgent        @relation(fields: [agentId], references: [id])
   allocations   ArAllocation[]
+  dunning       ArDunningNotice[]
 
   @@index([agentId, status])
   @@map("ar_invoices")
@@ -4357,6 +4373,8 @@ enum MediaCategory {
   INSPECTION
   /// Phase 85: biên bản nghiệm thu mốc công trình (bản scan), không bao giờ công khai
   CERTIFICATE
+  /// Phase 90: ảnh hư hỏng khi buồng phòng kiểm phòng trả, không bao giờ công khai
+  DAMAGE
 }
 
 enum MediaStatus {
@@ -4696,4 +4714,73 @@ model ShiftLogAck {
 
   @@id([entryId, shiftId])
   @@map("shift_log_acks")
+}
+
+// ---------------------------------------------------------------- Phase 89: nhắc nợ (SOA) theo mốc
+
+enum ArDunningStage {
+  T_MINUS_3 // 3 ngày trước hạn
+  T_PLUS_1 // quá hạn 1 ngày
+  T_PLUS_15 // quá hạn 15 ngày
+}
+
+/// Mỗi hoá đơn công nợ mỗi mốc nhắc một dòng (không nhắc trùng). status SENT | SKIPPED (không có email / chưa cấu hình SMTP) | FAILED
+model ArDunningNotice {
+  id        String         @id @default(uuid()) @db.Uuid
+  invoiceId String         @map("invoice_id") @db.Uuid
+  agentId   String         @map("agent_id") @db.Uuid
+  stage     ArDunningStage
+  status    String
+  sentTo    String?        @map("sent_to")
+  error     String?
+  createdAt DateTime       @default(now()) @map("created_at")
+  invoice   ArInvoice      @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  agent     SalesAgent     @relation(fields: [agentId], references: [id], onDelete: Restrict)
+
+  @@unique([invoiceId, stage])
+  @@index([agentId, createdAt])
+  @@map("ar_dunning_notices")
+}
+
+// ---------------------------------------------------------------- Phase 91: ánh xạ tài khoản khi xuất sang MISA / FAST
+
+/// Tài khoản PMS (+ bộ phận USALI tuỳ chọn) -> tài khoản chi tiết bên phần mềm kế toán. Không có dòng = giữ nguyên số tài khoản.
+model CoaMapping {
+  id          String   @id @default(uuid()) @db.Uuid
+  /// MISA | FAST | ALL
+  target      String   @default("ALL")
+  accountCode String   @map("account_code")
+  /// bộ phận USALI (ROOMS, FB, SPA, OOD, MINIBAR, MISC...); rỗng = mọi bộ phận
+  usaliDept   String   @default("") @map("usali_dept")
+  exportCode  String   @map("export_code")
+  note        String?
+  updatedBy   String?  @map("updated_by")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([target, accountCode, usaliDept])
+  @@map("coa_mappings")
+}
+
+// ---------------------------------------------------------------- Phase 92: bảng KPI tháng
+
+/// Bảng KPI tháng đã chốt của một nhân viên (dùng tính thưởng). Đã chốt thì không sửa; tính lại = huỷ chốt (quản lý) rồi chốt lại.
+model KpiScorecard {
+  id         String    @id @default(uuid()) @db.Uuid
+  propertyId String    @map("property_id")
+  month      String // yyyy-mm
+  username   String
+  fullName   String?   @map("full_name")
+  employeeId String?   @map("employee_id") @db.Uuid
+  /// FO | HK | OPS
+  department String
+  /// [{ key, label, value, target, score, weight, unit }]
+  metrics    Json
+  score      Int // 0..100
+  frozenAt   DateTime  @default(now()) @map("frozen_at")
+  frozenBy   String    @map("frozen_by")
+  voidedAt   DateTime? @map("voided_at")
+  voidedBy   String?   @map("voided_by")
+
+  @@index([propertyId, month])
+  @@map("kpi_scorecards")
 }
