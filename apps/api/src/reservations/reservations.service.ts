@@ -179,6 +179,7 @@ export class ReservationsService {
       if (!res) throw new NotFoundException('Không có đặt phòng');
       const prop = await lockPropertyShared(tx, res.propertyId);
       if (res.status !== ReservationStatus.CONFIRMED) throw new ConflictException(`Không nhận phòng được ở trạng thái ${res.status}`);
+      if (res.overbooked || !res.rooms.length) throw new ConflictException('Chưa xếp phòng cho đặt phòng này (bán vượt). Xếp phòng trống, hoặc chuyển khách sang cơ sở khác.');
       if (fromDbDate(res.checkIn) !== fromDbDate(prop.businessDate)) throw new ConflictException(`Ngày đến ${fromDbDate(res.checkIn)} khác ngày kinh doanh ${fromDbDate(prop.businessDate)}`);
       // Chỉ giao phòng đã sạch (Sạch hoặc Đã kiểm tra). Phòng chưa sạch: báo buồng phòng dọn xong, hoặc đổi sang phòng sạch.
       const notReady = res.rooms.filter((r) => !READY_FOR_ARRIVAL.includes(r.room.hkStatus));
@@ -283,7 +284,7 @@ export class ReservationsService {
       where: { propertyId, status: { in: [...live, ReservationStatus.NO_SHOW] }, OR: [{ checkIn: day }, { checkOut: day }, { checkIn: { lt: day }, checkOut: { gt: day } }] },
       select: {
         id: true, code: true, status: true, channel: true, checkIn: true, checkOut: true, adults: true, children: true, note: true, agentRef: true,
-        eta: true, etd: true, arrivalFlight: true, departureFlight: true, pickup: true, dropoff: true, mealPlan: true,
+        eta: true, etd: true, arrivalFlight: true, departureFlight: true, pickup: true, dropoff: true, mealPlan: true, overbooked: true,
         guest: { select: { fullName: true, nationality: true } },
         agent: { select: { code: true, name: true } },
         event: { select: { code: true, name: true } },
@@ -297,6 +298,8 @@ export class ReservationsService {
       adults: r.adults, children: r.children, rooms: r.rooms.map((x) => x.room.number), agent: r.agent?.name ?? null, agentRef: r.agentRef, event: r.event?.name ?? null, note: r.note,
       eta: r.eta, etd: r.etd, arrivalFlight: r.arrivalFlight, departureFlight: r.departureFlight, pickup: r.pickup, dropoff: r.dropoff,
       mealPlan: r.mealPlan,
+      // bán vượt chưa xếp phòng: lễ tân phải xếp phòng hoặc chuyển khách
+      overbooked: r.overbooked && r.status === ReservationStatus.CONFIRMED,
       // phòng nào chưa sẵn sàng đón khách (chưa sạch / hỏng): lễ tân thấy trước khi bấm nhận phòng
       roomStatus: r.rooms.map((x) => ({ number: x.room.number, hkStatus: x.room.hkStatus, ready: READY_FOR_ARRIVAL.includes(x.room.hkStatus) })),
       // buồng phòng đã kiểm phòng / minibar chưa: lễ tân xem trước khi trả phòng, hoàn cọc

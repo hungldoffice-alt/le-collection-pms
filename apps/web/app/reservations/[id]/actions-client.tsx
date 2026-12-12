@@ -9,9 +9,9 @@ import type { Availability, ReservationOverview } from '@/lib/api';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { addFolio, addSharer, availability, cancelFee, cancelReservation, changeDates, checkOut, confirmWaitlist, copyReservation, moveRoom, noShow, reinstate, setExtraBed, setRate, undoCheckOut, updateReservation, type FeeQuote } from '../actions';
+import { addFolio, addSharer, availability, cancelFee, cancelReservation, changeDates, walkReservation, checkOut, confirmWaitlist, copyReservation, moveRoom, noShow, reinstate, setExtraBed, setRate, undoCheckOut, updateReservation, type FeeQuote } from '../actions';
 
-type Kind = 'edit' | 'move' | 'dates' | 'rate' | 'cancel' | 'noShow' | 'reinstate' | 'copy' | 'extraBed' | 'share' | 'checkOut' | 'undoCheckOut' | 'folio' | null;
+type Kind = 'edit' | 'move' | 'dates' | 'rate' | 'cancel' | 'noShow' | 'reinstate' | 'copy' | 'extraBed' | 'share' | 'checkOut' | 'undoCheckOut' | 'folio' | 'walk' | null;
 const METHODS = [['CASH', 'Tiền mặt'], ['BANK_TRANSFER', 'Chuyển khoản'], ['CARD', 'Thẻ'], ['VIETQR', 'VietQR'], ['EWALLET', 'Ví điện tử'], ['CITY_LEDGER', 'Công nợ đối tác']] as const;
 const vnd = (v: string | number) => Number(v).toLocaleString('vi-VN') + ' ₫';
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -49,6 +49,7 @@ export function ReservationActions({ r, sources, segments }: { r: ReservationOve
     moveRoom: r.actions.moveRoom && edit,
     changeDates: r.actions.changeDates && edit,
     confirmWaitlist: r.actions.confirmWaitlist && edit,
+    walk: !!r.actions.walk && can('FO.RES.OVERBOOK'),
     extraBed: r.actions.extraBed && edit,
     share: r.actions.share && edit,
     copy: r.actions.copy && can('FO.RES.NEW'),
@@ -79,7 +80,8 @@ export function ReservationActions({ r, sources, segments }: { r: ReservationOve
         {a.moveRoom && <button className={btn} onClick={() => setOpen('move')}>Đổi phòng</button>}
         {a.changeDates && <button className={btn} onClick={() => setOpen('dates')}>{r.status === 'CHECKED_IN' ? 'Gia hạn / trả sớm' : 'Đổi ngày'}</button>}
         {rate && <button className={btn} onClick={() => setOpen('rate')}>Đổi giá</button>}
-        {a.confirmWaitlist && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={() => run(() => confirmWaitlist(r.id), 'Đã xác nhận, phòng đã được giữ')}>Xác nhận đặt phòng</button>}
+        {a.confirmWaitlist && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={() => run(() => confirmWaitlist(r.id), r.overbook ? 'Đã xếp phòng trống cùng hạng' : 'Đã xác nhận, phòng đã được giữ')}>{r.overbook ? 'Xếp phòng' : 'Xác nhận đặt phòng'}</button>}
+        {a.walk && <button className={cn(btn, 'text-destructive')} onClick={() => setOpen('walk')}>Chuyển khách</button>}
         {a.reinstate && <button className={cn(ui.primary, 'shrink-0')} onClick={() => setOpen('reinstate')}>Khôi phục</button>}
         {a.extraBed && <button className={btn} onClick={() => setOpen('extraBed')}>Giường phụ</button>}
         {a.share && <button className={btn} onClick={() => setOpen('share')}>Thêm khách ở chung</button>}
@@ -105,6 +107,7 @@ export function ReservationActions({ r, sources, segments }: { r: ReservationOve
           {open === 'checkOut' && <CheckOutForm r={r} pending={pending} onSave={async (payments) => { if (await ask({ action: 'fo.checkout', subject: `${r.code} · ${r.guest.fullName}` })) run(() => checkOut(r.id, payments), 'Đã trả phòng'); }} />}
           {open === 'undoCheckOut' && <ReasonForm title="Huỷ trả phòng" description="Chỉ làm được trong cùng ngày kinh doanh và khi chưa xuất hoá đơn điện tử. Khách trở lại trạng thái đang ở, folio mở lại." label="Ghi chú" min={0} cta="Huỷ trả phòng" pending={pending} onSave={() => run(() => undoCheckOut(r.id), 'Đã huỷ trả phòng')} />}
           {open === 'folio' && <ReasonForm title="Mở thêm folio" description="Dùng để tách chi phí, ví dụ folio công ty và folio cá nhân." label="Tên folio" min={2} cta="Mở folio" safe pending={pending} onSave={(label) => run(() => addFolio(r.id, label), 'Đã mở folio mới')} />}
+          {open === 'walk' && <WalkForm pending={pending} onSave={async (body) => { const ok = await ask({ action: 'fo.walk', subject: `${r.code} · ${r.guest.fullName}`, details: [`Nơi nhận: ${body.destination}`, `Đền bù: ${vnd(body.compensation || '0')} (khách sạn chịu)`] }); if (ok) run(() => walkReservation(r.id, { ...body, reason: ok.reason || body.reason }), 'Đã chuyển khách'); }} />}
           {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
         </DialogContent>
       </Dialog>
@@ -395,6 +398,21 @@ function ShareForm({ r, pending, onSave }: { r: ReservationOverview; pending: bo
         <label className="flex items-center gap-2 text-sm text-foreground sm:col-span-2"><input type="checkbox" className="size-5" checked={own} onChange={(e) => setOwn(e.target.checked)} />Mở folio riêng cho khách này</label>
       </div>
       <DialogFooter><button className={ui.primary} disabled={pending || name.trim().length < 2} onClick={() => onSave({ fullName: name.trim(), nationality: nat || undefined, roomId: roomId || undefined, ownFolio: own })}>Thêm khách</button></DialogFooter>
+    </>
+  );
+}
+
+/** Chuyển khách (walk) khi hết phòng thật: ghi nơi nhận và chi phí đền bù; đặt phòng được huỷ không thu phí. */
+function WalkForm({ pending, onSave }: { pending: boolean; onSave: (b: { destination: string; reason: string; compensation?: string }) => void }) {
+  const [f, setF] = useState({ destination: '', reason: '', compensation: '' });
+  const ok = f.destination.trim().length >= 2 && f.reason.trim().length >= 3 && /^\d*$/.test(f.compensation);
+  return (
+    <>
+      <DialogHeader><DialogTitle>Chuyển khách</DialogTitle><DialogDescription>Dùng khi hết phòng thật cho đặt phòng bán vượt. Đặt phòng được huỷ không thu phí; chi phí đền bù (taxi, chênh lệch giá) do khách sạn chịu và vào báo cáo bán vượt.</DialogDescription></DialogHeader>
+      <label className="text-xs text-muted-foreground">Nơi nhận khách (cơ sở trong chuỗi hoặc khách sạn khác)<input className={ui.input} value={f.destination} onChange={(e) => setF({ ...f, destination: e.target.value })} placeholder="Ví dụ: Le Boutique, phòng Deluxe" /></label>
+      <label className="text-xs text-muted-foreground">Lý do<input className={ui.input} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="Ví dụ: khách ở thêm, hết phòng hạng này" /></label>
+      <label className="text-xs text-muted-foreground">Chi phí đền bù (VND, nếu có)<input className={ui.input} inputMode="numeric" value={f.compensation} onChange={(e) => setF({ ...f, compensation: e.target.value.replace(/\D/g, '') })} /></label>
+      <DialogFooter><button className={ui.danger} disabled={pending || !ok} onClick={() => onSave({ destination: f.destination.trim(), reason: f.reason.trim(), compensation: f.compensation || undefined })}>Chuyển khách</button></DialogFooter>
     </>
   );
 }

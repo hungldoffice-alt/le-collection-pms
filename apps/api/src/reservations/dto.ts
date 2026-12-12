@@ -190,3 +190,26 @@ export class CheckInDto {
   /** Phòng chưa sạch mà vẫn cho khách vào (khách VIP đến sớm…): bắt buộc lý do, quyền FO.CHECKIN.DIRTY */
   @IsOptional() @IsString() @MaxLength(300) dirtyReason?: string;
 }
+
+/** Giới hạn bán vượt cho một hạng phòng trong khoảng ngày [from, to) */
+export class OverbookLimitDto {
+  @IsUUID() roomTypeId: string;
+  @Matches(DATE) from: string;
+  @Matches(DATE) to: string;
+  @IsInt() @Min(0) @Max(50) limit: number;
+  @IsString() @MinLength(3) @MaxLength(200) reason: string;
+}
+
+/** Nhận đặt phòng bán vượt: theo hạng phòng, chưa xếp số phòng */
+export class OverbookDto extends WaitlistDto {
+  @IsOptional() @Matches(VND, { message: 'ratePerNight phải là số nguyên VND' }) ratePerNight?: string;
+  @IsString() @MinLength(3) @MaxLength(200) reason: string;
+}
+
+/** Chuyển khách (walk) vì hết phòng thật: ghi nơi nhận, lý do, chi phí đền bù khách sạn chịu */
+export class WalkDto {
+  @IsOptional() @IsString() destinationPropertyId?: string;
+  @IsString() @MinLength(2) @MaxLength(200) destination: string;
+  @IsString() @MinLength(3) @MaxLength(300) reason: string;
+  @IsOptional() @Matches(/^\d{1,15}$/, { message: 'compensation phải là số nguyên VND' }) compensation?: string;
+}

@@ -48,9 +48,19 @@ export default async function ReservationDetail({ params, searchParams }: { para
           {r.cancelNo && <span className="block text-xs">Số huỷ {r.cancelNo}{r.cancelledBy ? ` · ${r.cancelledBy}` : ''}{r.cancelledAt ? ` · ${new Date(r.cancelledAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}` : ''}</span>}
         </Alert>
       )}
-      {r.waitlist && (
+      {r.waitlist && !r.overbook && (
         <Alert variant="warning">
           Danh sách chờ: {r.waitlist.rooms} phòng {r.waitlist.roomType?.name ?? ''}. Chưa giữ phòng nào; bấm Xác nhận đặt phòng khi có phòng trống.
+        </Alert>
+      )}
+      {r.overbook && (
+        <Alert variant="warning">
+          Bán vượt: {r.waitlist?.rooms ?? 1} phòng {r.waitlist?.roomType?.name ?? ''}, giá {Number(r.overbook.rate).toLocaleString('vi-VN')} ₫/đêm. Chưa xếp phòng nên chưa nhận phòng được. Bấm Xếp phòng khi có phòng trống; hết phòng thật thì Chuyển khách.
+        </Alert>
+      )}
+      {r.walk && (
+        <Alert variant="destructive">
+          Đã chuyển khách sang {r.walk.to ?? 'nơi khác'}{r.walk.compensation !== '0' ? `, đền bù ${Number(r.walk.compensation).toLocaleString('vi-VN')} ₫` : ''}.
         </Alert>
       )}
       {r.copiedFromId && <p className="text-xs text-muted-foreground">Nhân bản từ <Link className="underline" href={`/reservations/${r.copiedFromId}`}>đặt phòng gốc</Link>.</p>}

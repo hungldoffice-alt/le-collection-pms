@@ -132,7 +132,7 @@ export default async function TapeChart({ searchParams }: { searchParams: { prop
             </thead>
             <tbody>
               {groups.map((g) => (
-                <Group key={g.type.code} pid={pid} name={g.type.name} rooms={g.rooms} dates={dates} bd={bd} free={free} ps={ps} />
+                <Group key={g.type.code} pid={pid} name={g.type.name} rooms={g.rooms} dates={dates} bd={bd} free={free} ps={ps} ob={grid.overbooked?.[g.type.id] ?? {}} obList={(grid.overbookings ?? []).filter((x) => x.roomTypeId === g.type.id)} />
               ))}
             </tbody>
           </table>
@@ -151,7 +151,7 @@ export default async function TapeChart({ searchParams }: { searchParams: { prop
   );
 }
 
-function Group({ pid, name, rooms, dates, bd, free, ps }: { pid: string; name: string; rooms: GridRoom[]; dates: string[]; bd?: string; free: (l: GridRoom[], i: number) => number; ps: ReturnType<typeof propertyStyle> }) {
+function Group({ pid, name, rooms, dates, bd, free, ps, ob, obList }: { pid: string; name: string; rooms: GridRoom[]; dates: string[]; bd?: string; free: (l: GridRoom[], i: number) => number; ps: ReturnType<typeof propertyStyle>; ob: Record<string, number>; obList: NonNullable<Grid['overbookings']> }) {
   return (
     <>
       <tr className="bg-muted/50">
@@ -161,7 +161,15 @@ function Group({ pid, name, rooms, dates, bd, free, ps }: { pid: string; name: s
         </th>
         {dates.map((d, i) => {
           const f = free(rooms, i);
-          return <td key={d} className={cn('border-b border-l text-center text-2xs font-medium tabular-nums', f === 0 ? 'text-destructive' : 'text-muted-foreground', d === bd && 'bg-primary/5')}>{f}</td>;
+          const n = ob[d] ?? 0;
+          // bán vượt chưa xếp phòng: hiện "+N vượt", bấm mở đặt phòng đầu tiên của đêm đó để xếp phòng hoặc chuyển khách
+          const first = n ? obList.find((x) => x.checkIn <= d && x.checkOut > d) : undefined;
+          return (
+            <td key={d} className={cn('border-b border-l text-center text-2xs font-medium tabular-nums', f === 0 ? 'text-destructive' : 'text-muted-foreground', d === bd && 'bg-primary/5')}>
+              {f}
+              {n > 0 && first && <Link href={`/reservations/${first.id}`} title={obList.filter((x) => x.checkIn <= d && x.checkOut > d).map((x) => `${x.code} · ${x.guest}`).join('\n')} className="block rounded bg-warning/15 px-0.5 text-warning hover:underline">+{n} vượt</Link>}
+            </td>
+          );
         })}
       </tr>
       {rooms.map((r) => (

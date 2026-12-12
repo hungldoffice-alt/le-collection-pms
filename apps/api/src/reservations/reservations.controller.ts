@@ -1,14 +1,15 @@
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Sensitive, Perm } from '../auth/decorators';
 import { Role } from '@lc/db';
-import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { AddSharerDto, CheckInDto, CancelReservationDto, ChangeDatesDto, ConfirmWaitlistDto, CopyReservationDto, ExtraBedDto, WaitlistDto, CreateReservationDto, ListReservationsQuery, MoveRoomDto, NoShowDto, FeeQuery, SetRateDto, UpdateReservationDto } from './dto';
+import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { OverbookDto, OverbookLimitDto, WalkDto, AddSharerDto, CheckInDto, CancelReservationDto, ChangeDatesDto, ConfirmWaitlistDto, CopyReservationDto, ExtraBedDto, WaitlistDto, CreateReservationDto, ListReservationsQuery, MoveRoomDto, NoShowDto, FeeQuery, SetRateDto, UpdateReservationDto } from './dto';
 import { AddFolioDto, CheckOutDto } from '../folio/dto';
 import { FrontDeskService } from './front-desk.service';
 import { DashboardService } from './dashboard.service';
 import { InventoryService } from './inventory.service';
 import { ReservationExtrasService } from './reservation-extras.service';
 import { ReservationsService } from './reservations.service';
+import { OverbookService } from './overbook.service';
 
 @Controller()
 export class ReservationsController {
@@ -18,7 +19,42 @@ export class ReservationsController {
     private readonly dashboard: DashboardService,
     private readonly desk: FrontDeskService,
     private readonly extras: ReservationExtrasService,
+    private readonly overbook: OverbookService,
   ) {}
+
+  /** Bán vượt có kiểm soát: giới hạn / đã dùng / còn lại theo hạng × đêm */
+  @Allow([Role.FRONT_OFFICE, Role.MANAGER, Role.SALES], 'param:propertyId')
+  @Get('properties/:propertyId/overbook')
+  overbookBoard(@Param('propertyId') propertyId: string, @Query('from') from: string, @Query('to') to: string) {
+    return this.overbook.board(propertyId, isoOr400(from), isoOr400(to));
+  }
+
+  @Allow([Role.FRONT_OFFICE, Role.MANAGER], 'param:propertyId')
+  @Post('properties/:propertyId/overbook-limits')
+  @Perm('RM.OVERBOOK.LIMIT')
+  setOverbookLimit(@Param('propertyId') propertyId: string, @Body() dto: OverbookLimitDto, @CurrentUser() u: AuthUser) {
+    return this.overbook.setLimit(propertyId, dto, u.username);
+  }
+
+  @Allow([Role.FRONT_OFFICE, Role.MANAGER, Role.SALES, Role.ACCOUNTANT], 'param:propertyId')
+  @Get('properties/:propertyId/overbook/report')
+  overbookReport(@Param('propertyId') propertyId: string, @Query('from') from: string, @Query('to') to: string) {
+    return this.overbook.report(propertyId, isoOr400(from), isoOr400(to));
+  }
+
+  @Allow(R.FRONT, 'body:propertyId')
+  @Post('reservations/overbook')
+  @Perm('FO.RES.OVERBOOK')
+  createOverbook(@Body() dto: OverbookDto, @CurrentUser() u: AuthUser) {
+    return this.overbook.create(dto, u.username);
+  }
+
+  @Allow(R.FRONT, 'reservation')
+  @Post('reservations/:id/walk')
+  @Perm('FO.RES.OVERBOOK')
+  walk(@Param('id', ParseUUIDPipe) id: string, @Body() dto: WalkDto, @CurrentUser() u: AuthUser) {
+    return this.overbook.walk(id, dto, u.username);
+  }
 
   /** Danh sách đặt phòng: tìm theo mã, mã đại lý/OTA, tên khách, số phòng; lọc theo ngày, trạng thái, nguồn. */
   @Allow([Role.FRONT_OFFICE, Role.MANAGER, Role.SALES, Role.ACCOUNTANT], 'param:propertyId')
@@ -238,4 +274,9 @@ export class ReservationsController {
   inv(@Param('propertyId') propertyId: string, @Query('from') from: string, @Query('to') to: string) {
     return this.inventory.inventory(propertyId, from, to);
   }
+}
+
+function isoOr400(v: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v ?? '')) throw new BadRequestException('Ngày phải dạng YYYY-MM-DD');
+  return v;
 }

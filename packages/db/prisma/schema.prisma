@@ -250,6 +250,11 @@ model Reservation {
   dropoff            Boolean              @default(false) // cần tiễn sân bay
   waitlistRoomTypeId String?              @map("waitlist_room_type_id") @db.Uuid // danh sách chờ: hạng phòng muốn đặt
   waitlistRooms      Int?                 @map("waitlist_rooms") // danh sách chờ: số phòng
+  overbooked         Boolean              @default(false) // bán vượt: đã xác nhận theo hạng phòng (waitlistRoomTypeId × waitlistRooms), chưa xếp số phòng
+  overbookRate       BigInt?              @map("overbook_rate") // giá mỗi đêm áp khi xếp phòng
+  walkedAt           DateTime?            @map("walked_at") // chuyển khách sang nơi khác vì hết phòng thật
+  walkedTo           String?              @map("walked_to")
+  walkCompensation   BigInt?              @map("walk_compensation") // chi phí đền bù khách sạn chịu (không tính cho khách)
   copiedFromId       String?              @map("copied_from_id") @db.Uuid // nhân bản từ đặt phòng này
   ratePlanId         String?              @map("rate_plan_id") @db.Uuid // mã giá (BAR, BB, NRF…)
   mealPlan           MealPlan             @default(RO) @map("meal_plan") // ăn sáng / bữa ăn kèm theo của đặt phòng; mặc định theo mã giá, lễ tân sửa được
@@ -2877,6 +2882,20 @@ model ReportSchedule {
 
   @@index([userId])
   @@map("report_schedules")
+}
+
+/// Giới hạn bán vượt theo hạng phòng và đêm (mặc định 0 = không bán vượt). Chỉ quản lý / doanh thu đặt, có trần, ghi nhật ký.
+model OverbookLimit {
+  propertyId String   @map("property_id")
+  roomTypeId String   @map("room_type_id") @db.Uuid
+  night      DateTime @db.Date
+  limit      Int
+  reason     String?
+  updatedAt  DateTime @updatedAt @map("updated_at")
+  updatedBy  String?  @map("updated_by")
+
+  @@id([propertyId, roomTypeId, night])
+  @@map("overbook_limits")
 }
 
 /// Phase 23: cảnh báo bất thường dựng từ nhật ký thao tác (đăng nhập lạ, huỷ / hoàn / giảm giá dồn dập, xuất dữ liệu ngoài giờ)

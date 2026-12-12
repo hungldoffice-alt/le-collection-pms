@@ -13,6 +13,7 @@ export const PAGE_HELP: Record<string, PageHelp> = {
     steps: ['Khách đến: kiểm tra phòng đã sạch, bấm Nhận phòng; chưa gán phòng thì chọn phòng trước.', 'Khách đi: mở folio, thu hết số dư, bấm Trả phòng.', 'Khách vãng lai: nút "+ Mới" → Khách vãng lai.'],
     tips: ['Không trả phòng được khi folio còn số dư: thu tiền hoặc chuyển công nợ đối tác trước.', 'Trả phòng nhầm: mở đặt phòng → "Mở lại trả phòng" (ghi nhật ký kiểm soát).'],
   },
+  '/overbook': { title: 'Bán vượt', intro: 'Quản lý đặt giới hạn số phòng được bán vượt cho từng hạng và đêm; lễ tân nhận đặt phòng theo hạng khi đã hết phòng, trong giới hạn đó.', tips: ['Đặt phòng bán vượt chưa có số phòng: xếp phòng trước ngày đến, hết phòng thật thì Chuyển khách và ghi đền bù.', 'Không hạ được giới hạn xuống dưới số đã bán vượt.', 'Trên Lịch phòng, dòng hạng phòng hiện "+N vượt" ở các đêm có bán vượt chưa xếp.'] },
   '/tape-chart': { title: 'Lịch phòng', intro: 'Mỗi dòng một phòng, mỗi cột một ngày; thanh màu là đặt phòng. Dòng trên cùng là công suất từng ngày.', tips: ['Bấm vào thanh để mở đặt phòng; bấm ô trống để tạo đặt phòng cho phòng và ngày đó.', 'Đổi phòng, đổi ngày làm trong trang đặt phòng để có ghi nhật ký.'] },
   '/reservations': {
     title: 'Đặt phòng', intro: 'Tìm, lọc và mở đặt phòng. Gõ tên khách không dấu vẫn tìm được.',

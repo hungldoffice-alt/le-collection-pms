@@ -8,7 +8,7 @@ export const SIDEBAR_COOKIE = 'lc_sidebar';
 const PAGES = [
   '/accounting', '/ar', '/assets', '/balances', '/breakfast', '/dashboard', '/fnb', '/front-desk', '/gift-vouchers', '/guest-services', '/hk', '/hk/assign', '/hotel-status', '/hr', '/inventory', '/invoices',
   '/kitchen',
-  '/messages', '/mice', '/night-audit', '/payroll', '/rates', '/reports', '/requests', '/reservations', '/reservations/new', '/residence', '/revenue', '/sales', '/sc', '/spa',
+  '/messages', '/mice', '/night-audit', '/overbook', '/payroll', '/rates', '/reports', '/requests', '/reservations', '/reservations/new', '/residence', '/revenue', '/sales', '/sc', '/spa',
   '/tape-chart',
 ];
 const SET = new Set(PAGES);
