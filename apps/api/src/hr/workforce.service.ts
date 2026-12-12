@@ -182,11 +182,18 @@ export class WorkforceService {
 
   async saveRoster(propertyId: string, dto: RosterDto, u: AuthUser) {
     const empIds = [...new Set(dto.cells.map((c) => c.employeeId))];
-    const emps = await this.prisma.employee.findMany({ where: { id: { in: empIds } }, select: { id: true, propertyId: true } });
+    const emps = await this.prisma.employee.findMany({ where: { id: { in: empIds } }, select: { id: true, propertyId: true, status: true, endDate: true, code: true } });
     if (emps.length !== empIds.length || emps.some((e) => e.propertyId !== propertyId)) throw new BadRequestException('Có nhân viên không thuộc cơ sở');
     const shiftIds = [...new Set(dto.cells.map((c) => c.shiftId).filter((x): x is string => !!x))];
     const shifts = await this.prisma.shift.findMany({ where: { id: { in: shiftIds }, propertyId, isActive: true } });
     if (shifts.length !== shiftIds.length) throw new BadRequestException('Có ca không thuộc cơ sở hoặc đã ngừng dùng');
+    // Phase 66: nhân viên nghỉ việc / tạm đình chỉ không được xếp ca; không xếp ca sau ngày nghỉ việc
+    for (const c of dto.cells) {
+      if (!c.kind || c.kind !== 'SHIFT') continue;
+      const e = emps.find((x) => x.id === c.employeeId)!;
+      if (e.status === EmploymentStatus.TERMINATED || e.status === EmploymentStatus.SUSPENDED) throw new BadRequestException(`${e.code} đang ${e.status === EmploymentStatus.TERMINATED ? 'nghỉ việc' : 'tạm đình chỉ'}: không xếp ca được`);
+      if (e.endDate && iso(c.date) > fromDbDate(e.endDate)) throw new BadRequestException(`${e.code} nghỉ việc từ ${fromDbDate(e.endDate).split('-').reverse().join('/')}: không xếp ca ngày ${iso(c.date).split('-').reverse().join('/')}`);
+    }
     for (const c of dto.cells) {
       if (c.kind === 'SHIFT' && !c.shiftId) throw new BadRequestException(`Ngày ${c.date}: chọn ca`);
       if (c.kind !== 'SHIFT' && c.shiftId) throw new BadRequestException(`Ngày ${c.date}: nghỉ thì không chọn ca`);
@@ -214,7 +221,7 @@ export class WorkforceService {
     const from = iso(dto.fromWeekStart);
     const to = iso(dto.toWeekStart);
     if (daysBetween(from, to) % 7 !== 0 || from === to) throw new BadRequestException('Hai tuần phải cách nhau bội số 7 ngày');
-    const src = await this.prisma.rosterEntry.findMany({ where: { employee: { propertyId, status: { not: EmploymentStatus.TERMINATED } }, date: { gte: toDbDate(from), lte: toDbDate(addDays(from, 6)) } } });
+    const src = await this.prisma.rosterEntry.findMany({ where: { employee: { propertyId, status: { notIn: [EmploymentStatus.TERMINATED, EmploymentStatus.SUSPENDED] } }, date: { gte: toDbDate(from), lte: toDbDate(addDays(from, 6)) } } });
     if (!src.length) throw new ConflictException('Tuần nguồn chưa có lịch');
     const shift = daysBetween(from, to);
     return this.saveRoster(propertyId, { cells: src.map((e) => ({ employeeId: e.employeeId, date: addDays(fromDbDate(e.date), shift), kind: e.kind, shiftId: e.shiftId ?? undefined })) }, u);
@@ -288,7 +295,7 @@ export class WorkforceService {
   /** Nhân viên tự chấm công bằng tài khoản được liên kết hồ sơ */
   async clock(u: AuthUser, action: 'IN' | 'OUT', now = new Date(), where: { ip?: string; lat?: number; lng?: number; propertyId?: string } = {}) {
     const e = await this.prisma.employee.findUnique({ where: { userId: u.id } });
-    if (!e || e.status === EmploymentStatus.TERMINATED) throw new ForbiddenException('Tài khoản chưa gắn với hồ sơ nhân viên');
+    if (!e || e.status === EmploymentStatus.TERMINATED || e.status === EmploymentStatus.SUSPENDED) throw new ForbiddenException('Tài khoản chưa gắn với hồ sơ nhân viên đang làm việc');
     const today = localDate(now);
     // Phase 29: cơ sở làm thực tế: chọn khi chấm vào, hoặc theo ca được xếp; ra ca theo bản ghi đang mở
     let site = e.propertyId;

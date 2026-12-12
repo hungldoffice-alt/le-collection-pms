@@ -201,7 +201,7 @@ export class ReservationsService {
     return { ...q, amount: q.amount.toString() };
   }
 
-  async cancel(id: string, reason: string, actor?: string, fee?: { feeAmount?: string; user?: AuthUser }) {
+  async cancel(id: string, reason: string, actor?: string, fee?: { feeAmount?: string; user?: AuthUser; forceMajeureEventId?: string }) {
     return this.prisma.serializable(async (tx) => {
       const res = await tx.reservation.findUnique({ where: { id }, include: { rooms: true } });
       if (!res) throw new NotFoundException('Không có đặt phòng');
@@ -211,7 +211,7 @@ export class ReservationsService {
       if (res.status === ReservationStatus.CHECKED_IN || res.status === ReservationStatus.CHECKED_OUT) throw new ConflictException('Khách đã nhận phòng, không huỷ được; dùng trả phòng sớm');
       const freed = await this.inventory.release(tx, res.rooms.map((r) => r.id));
       const cancelNo = `${res.code}-X${randomBytes(2).toString('hex').toUpperCase()}`;
-      const charged = prop ? await chargeFee(tx, this.folio, { reservationId: id, code: res.code, property: prop, kind: 'CANCEL', feeAmount: fee!.feeAmount, user: fee!.user, actor }) : null;
+      const charged = prop ? await chargeFee(tx, this.folio, { reservationId: id, code: res.code, property: prop, kind: 'CANCEL', feeAmount: fee!.feeAmount, user: fee!.user, actor, forceMajeureEventId: fee!.forceMajeureEventId, reason }) : null;
       const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CANCELLED, cancelReason: reason, cancelNo, cancelledAt: new Date(), cancelledBy: actor ?? null } });
       await this.locks.revokeTx(tx, id, actor, 'cancel');
       await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.cancel', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, reason, cancelNo, freedNights: freed, ...(charged ? { fee: charged.charged.toString(), policyFee: charged.amount.toString(), policy: charged.policy } : {}) }, sensitive: true });

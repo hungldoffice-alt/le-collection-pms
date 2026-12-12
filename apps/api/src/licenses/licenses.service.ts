@@ -1,5 +1,6 @@
+import { OutboundWebhookService } from '../integrations/outbound-webhook.service';
 import { runsBackground } from '../common/runtime-role';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { ComplianceKind } from '@lc/db';
 import { addDays, fmtDate, fromDbDate, nightsBetween, toDbDate, type IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
@@ -39,7 +40,7 @@ export class LicensesService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('Licenses');
   private timer?: NodeJS.Timeout;
 
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly redis: RedisService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly redis: RedisService, @Optional() private readonly hooks?: OutboundWebhookService) {}
 
   onModuleInit() {
     if (!runsBackground()) return; // Phase 52: bản sao chỉ phục vụ HTTP không chạy tác vụ nền
@@ -160,8 +161,8 @@ export class LicensesService implements OnModuleInit, OnModuleDestroy {
     if (!url) return false;
     const title = p.daysLeft <= 0 ? `${KIND_LABEL[p.kind]}: "${p.name}" đã hết hạn ${fmtDate(p.expiryDate)}` : `${KIND_LABEL[p.kind]}: "${p.name}" còn ${p.daysLeft} ngày (hạn ${fmtDate(p.expiryDate)})`;
     try {
-      await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...p, documentKind: p.kind, kind: 'compliance.expiry', severity: p.stage <= 7 ? 'HIGH' : 'MEDIUM', title, at: new Date().toISOString() }), signal: AbortSignal.timeout(5000) });
-      return true;
+      // Phase 68: qua hàng đợi webhook; xếp được hàng là coi như đã báo (hàng đợi tự thử lại)
+      return !!(await this.hooks?.enqueue('compliance.expiry', url, { ...p, documentKind: p.kind, kind: 'compliance.expiry', severity: p.stage <= 7 ? 'HIGH' : 'MEDIUM', title }));
     } catch (e) {
       this.log.warn(`Không gửi được cảnh báo giấy phép: ${(e as Error).message}`);
       return false;

@@ -1,4 +1,4 @@
-import { ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
+import { CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
 import { permImplies } from './perm';
 import type { Me } from './api';
 
@@ -44,6 +44,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/tape-chart', label: 'Lịch phòng', icon: ChartGantt, roles: [FO, MG, HK, AC, SA, VW] },
       { href: '/reservations', label: 'Đặt phòng', icon: CalendarCheck, roles: [FO, MG, SA, AC, VW] },
       { href: '/overbook', label: 'Bán vượt', icon: CalendarPlus, roles: [FO, MG, SA] },
+      { href: '/force-majeure', label: 'Bất khả kháng (bão, huỷ chuyến)', icon: CloudLightning, roles: [FO, MG, AC] },
       { href: '/upsell', label: 'Mời nâng hạng phòng', icon: ArrowBigUpDash, roles: [FO, MG, SA] },
       { href: '/guests', label: 'Khách hàng', icon: BookUser, roles: [FO, MG, SA] },
       { href: '/hotel-status', label: 'Sơ đồ phòng', icon: LayoutGrid, roles: [FO, MG, HK, VW] },
@@ -144,6 +145,7 @@ export const NAV_MODULES: NavModule[] = [
     items: [
       { href: '/ws/hr', label: 'Trang chủ', icon: House, roles: [HR, MG] },
       { href: '/hr', label: 'Nhân sự', icon: Contact, roles: [HR, MG, AC, VW] },
+      { href: '/hr/headcount', label: 'Định biên, cảnh báo hợp đồng', icon: UsersRound, roles: [HR, MG] },
       { href: '/payroll', label: 'Bảng lương', icon: Wallet, roles: [HR, MG, AC] },
       { href: '/sc', label: 'Quỹ phí phục vụ', icon: BadgePercent, roles: [MG, AC, HR] },
       { href: '/me', label: 'Của tôi', icon: UserRound, roles: 'ALL' },
@@ -166,6 +168,8 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/privacy', label: 'Dữ liệu khách', icon: ShieldCheck, roles: [MG] },
       { href: '/security', label: 'Cảnh báo bất thường', icon: ShieldAlert, roles: [MG], perm: 'SYS.SECURITY' },
       { href: '/licenses', label: 'Giấy phép, bảo hiểm', icon: FileBadge, roles: [MG, AC], perm: 'SYS.COMPLIANCE' },
+      { href: '/audit-exceptions', label: 'Ngoại lệ kiểm soát sau Night Audit', icon: FileWarning, roles: [MG, AC], perm: 'SYS.AUDIT.EXCEPTION' },
+      { href: '/admin/integrations', label: 'Tích hợp đối tác, webhook', icon: Webhook },
       { href: '/ai-approvals', label: 'Duyệt thao tác trợ lý AI', icon: ShieldCheck, roles: [MG], perm: 'SYS.AI.APPROVE' },
     ],
   },
@@ -200,7 +204,7 @@ export const QUICK_CREATE: NavItem[] = [
  */
 export type MenuAccess = Pick<Me, 'roles' | 'perms'> & { pid?: string | null };
 /** Trang tài khoản kiểm toán độc lập (EXTERNAL_AUDITOR) thấy trên menu */
-const AUDITOR_PAGES = ['/accounting', '/ar', '/invoices', '/reports', '/night-audit', '/admin/audit', '/security'];
+const AUDITOR_PAGES = ['/accounting', '/ar', '/invoices', '/reports', '/night-audit', '/admin/audit', '/security', '/audit-exceptions'];
 
 export function canSee(me: MenuAccess | null, item: NavItem, pidArg?: string | null): boolean {
   if (!me) return false;

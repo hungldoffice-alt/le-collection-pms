@@ -1,3 +1,4 @@
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { hashPassword, Role } from '@lc/db';
 import { expandPerms, MODULES, PERM_CODES, PERMISSIONS, POSITION_TEMPLATES, ROLE_LABELS, TEMPLATE_SETS, type TemplateSet, LEAN_POSITION_TEMPLATES, roleDefaultPerms, type RoleCode } from '@lc/shared';
@@ -35,6 +36,7 @@ export class AccessService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly redis: RedisService,
+    private readonly realtime: RealtimeGateway,
   ) {}
 
   /** Lần đầu chạy (bảng chức danh trống): nạp chức danh mẫu */
@@ -206,11 +208,13 @@ export class AccessService implements OnModuleInit {
     this.checkTarget(actor, u.roles);
     if (id === actor.id) throw new BadRequestException('Không tự khoá tài khoản của mình');
     if (!u.isActive) throw new ConflictException('Tài khoản đã bị khoá');
-    return this.prisma.$transaction(async (tx) => {
+    const r = await this.prisma.$transaction(async (tx) => {
       const r = await tx.user.update({ where: { id }, data: { isActive: false, lockReason: reason.trim(), lockedAt: new Date(), lockedBy: actor.username, tokenVersion: { increment: 1 } }, select: USER_SELECT });
       await this.audit.log(tx, { actor: actor.username, action: 'user.lock', entity: 'user', entityId: id, after: { reason }, sensitive: true });
       return r;
     });
+    this.realtime.disconnectUser(id);
+    return r;
   }
 
   async unlock(actor: AuthUser, id: string) {

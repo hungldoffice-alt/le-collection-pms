@@ -1,3 +1,4 @@
+import { OutboundWebhookService } from '../integrations/outbound-webhook.service';
 import { runsBackground } from '../common/runtime-role';
 import { Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { Prisma, Role } from '@lc/db';
@@ -44,6 +45,7 @@ export class AnomalyService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     @Optional() private readonly rt?: RealtimeGateway,
+    @Optional() private readonly hooks?: OutboundWebhookService,
   ) {}
 
   onModuleInit() {
@@ -130,11 +132,8 @@ export class AnomalyService implements OnModuleInit, OnModuleDestroy {
     const payload = { kind: a.kind, severity: a.severity, title: a.title, actor: a.actor, propertyId: a.propertyId };
     if (a.propertyId) this.rt?.emit([`property:${a.propertyId}`], 'security.alert', payload);
     if (!webhook) return;
-    try {
-      await fetch(webhook, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...payload, at: new Date().toISOString() }), signal: AbortSignal.timeout(5000) });
-    } catch (e) {
-      this.log.warn(`Gửi cảnh báo qua webhook lỗi: ${(e as Error).message}`);
-    }
+    // Phase 68: qua hàng đợi webhook (thử lại, hàng chết, gửi lại tay)
+    await this.hooks?.enqueue('security.alert', webhook, payload).catch((e) => this.log.warn(`Xếp cảnh báo vào hàng đợi webhook lỗi: ${(e as Error).message}`));
   }
 
   async list(o: { open?: boolean; take?: number }) {

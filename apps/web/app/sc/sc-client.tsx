@@ -151,17 +151,25 @@ export function EmployeeForm({ propertyId, grades }: { propertyId: string; grade
 export function EmployeeStatus({ id, status }: { id: string; status: string }) {
   const [pending, start] = useTransition();
   const [err, setErr] = useState('');
+  const ask = useConfirm();
   return (
     <span className="flex items-center gap-1">
       <select disabled={pending} defaultValue={status} className="rounded border border-border px-1 py-0.5 text-xs" onChange={(e) => {
         const v = e.target.value;
+        const sel = e.target;
         start(async () => {
+          // Phase 66: đình chỉ / nghỉ việc khoá tài khoản, đăng xuất mọi phiên, gỡ lịch ca từ hôm nay
+          if (v === 'SUSPENDED' || v === 'TERMINATED') {
+            const ok = await ask({ action: 'hr.employee_offboard', details: [v === 'SUSPENDED' ? 'Tài khoản phần mềm bị khoá ngay (mở lại bằng Mở khoá tài khoản khi hết đình chỉ)' : 'Tài khoản phần mềm bị khoá vĩnh viễn', 'Mọi phiên đang mở bị đăng xuất', 'Lịch ca từ hôm nay trở đi bị gỡ, không xếp ca được nữa'], danger: true });
+            if (!ok) { sel.value = status; return; }
+          }
           const r = await updateEmployee(id, v === 'TERMINATED' ? { status: v, endDate: new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10) } : { status: v });
           if (r.error) setErr(r.error);
         });
       }}>
         <option value="ACTIVE">Đang làm</option>
         <option value="ON_LEAVE">Nghỉ phép</option>
+        <option value="SUSPENDED">Tạm đình chỉ (khoá tài khoản)</option>
         <option value="TERMINATED">Đã nghỉ việc</option>
       </select>
       {err && <span className="text-xs text-destructive" title={err}>!</span>}

@@ -117,7 +117,7 @@ export class ReservationsController {
   @Post('reservations/:id/no-show')
   @Perm('FO.RES.CANCEL')
   noShow(@Param('id', ParseUUIDPipe) id: string, @Body() dto: NoShowDto, @CurrentUser() u?: AuthUser) {
-    return this.desk.noShow(id, dto.reason, u?.username, { feeAmount: dto.feeAmount, user: u });
+    return this.desk.noShow(id, dto.reason, u?.username, { feeAmount: dto.feeAmount, user: u, forceMajeureEventId: dto.forceMajeureEventId });
   }
 
   /** Danh sách chờ: chưa giữ phòng; kèm số phòng trống hiện có của hạng phòng muốn đặt. */
@@ -207,7 +207,7 @@ export class ReservationsController {
   @Post('reservations/:id/cancel')
   @Perm('FO.RES.CANCEL')
   cancel(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelReservationDto, @CurrentUser() u?: AuthUser) {
-    return this.reservations.cancel(id, dto.reason, u?.username, { feeAmount: dto.feeAmount, user: u });
+    return this.reservations.cancel(id, dto.reason, u?.username, { feeAmount: dto.feeAmount, user: u, forceMajeureEventId: dto.forceMajeureEventId });
   }
 
   @Allow(R.FRONT, 'reservation')

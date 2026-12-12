@@ -128,6 +128,8 @@ export class BiService {
       otb, trevpar, cash,
       // Phase 63: tuần đầu tiên tiền cuối tuần dưới mức tối thiểu của cơ sở / pháp nhân
       liquidity: await this.cash.warnings(u),
+      // Phase 67: ngoại lệ kiểm soát sau Night Audit còn mở theo cơ sở
+      auditExceptions: (await this.prisma.auditException.groupBy({ by: ['propertyId'], where: { propertyId: { in: ids }, status: 'OPEN' }, _count: { _all: true } })).map((g) => ({ propertyId: g.propertyId, open: g._count._all })),
     };
   }
 }

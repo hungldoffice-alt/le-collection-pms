@@ -93,6 +93,8 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `FO.TRANSFER.COMP` | Miễn phí chuyến đưa đón không nằm trong gói giá | ✓ |  |  |  |  |  |  |  |  |
 | `FO.RES.CANCEL` | Huỷ đặt phòng, đánh không đến (no-show) | ✓ | ✓ |  |  |  |  |  |  |  |
 | `FO.FEE.WAIVE` | Miễn hoặc giảm phí huỷ, phí không đến so với chính sách | ✓ |  |  |  |  |  |  |  |  |
+| `FO.FM.DECLARE` | Khai báo / kết thúc sự kiện bất khả kháng (bão, huỷ chuyến bay, tàu) của cơ sở | ✓ |  |  |  |  |  |  |  |  |
+| `FO.FM.ACTION` | Trong sự kiện bất khả kháng: miễn phí huỷ, giữ cọc làm tín dụng, gia hạn giá hỗ trợ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `FO.RES.REINSTATE` | Khôi phục đặt phòng đã huỷ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `FO.CHECKIN` | Nhận phòng (cả đoàn) | ✓ | ✓ |  |  |  |  |  |  |  |
 | `FO.CHECKIN.DIRTY` | Cho nhận phòng khi phòng chưa sạch (ghi lý do) | ✓ |  |  |  |  |  |  |  |  |
@@ -177,6 +179,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `HR.TIMESHEET` | Khoá bảng công tháng | ✓ |  |  |  |  |  |  |  | ✓ |
 | `HR.TIMESHEET.UNLOCK` | Mở khoá bảng công | ✓ |  |  |  |  |  |  |  |  |
 | `HR.SOP.CERTIFY` | Cấp / thu hồi chứng chỉ SOP (Night Audit, thu ngân, duyệt giá dưới sàn) | ✓ |  |  |  |  |  |  |  |  |
+| `HR.HEADCOUNT` | Định biên theo bộ phận, cảnh báo hợp đồng sắp hết hạn, BHXH | ✓ |  |  |  |  |  |  |  | ✓ |
 | `HR.SC` | Tính quỹ phí phục vụ (SC) | ✓ |  |  |  |  |  |  |  |  |
 | `HR.SC.APPROVE` | Duyệt chia quỹ SC (ghi sổ) | ✓ |  |  |  |  |  |  |  |  |
 | `PAY.COMPUTE` | Lập bảng lương, nhập thưởng | ✓ |  | ✓ |  |  |  |  |  | ✓ |
@@ -189,6 +192,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `SYS.CONFIG.SALES` | Cấu hình nguồn khách, phân khúc thị trường | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SYS.CONFIG.FX` | Nhập tỷ giá ngoại tệ | ✓ |  | ✓ |  |  |  |  |  |  |
 | `SYS.CONFIG.MSG` | Mẫu tin nhắn, email gửi khách | ✓ |  |  |  |  |  | ✓ |  |  |
+| `SYS.AUDIT.EXCEPTION` | Xem và giải trình ngoại lệ kiểm soát sau Night Audit (giá 0, nợ sau trả phòng, chia nhỏ giảm trừ) | ✓ |  | ✓ |  |  |  |  |  |  |
 | `SYS.SECURITY` | Xem và xử lý cảnh báo bất thường (đăng nhập lạ, huỷ / hoàn dồn dập, xuất dữ liệu ngoài giờ) | ✓ |  |  |  |  |  |  |  |  |
 | `SYS.COMPLIANCE` | Giấy phép (PCCC, ANTT, ATTP, nước), bảo hiểm, hợp đồng bảo trì và cảnh báo sắp hết hạn | ✓ |  | ✓ |  |  |  |  |  |  |
 | `SYS.AI.APPROVE` | Duyệt thao tác trợ lý AI xin làm (ghi, sửa tiền, đổi giá, huỷ, xuất dữ liệu) | ✓ |  |  |  |  |  |  |  |  |

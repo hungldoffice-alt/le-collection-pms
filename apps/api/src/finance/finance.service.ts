@@ -1,4 +1,5 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { OutboundWebhookService } from '../integrations/outbound-webhook.service';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, Role } from '@lc/db';
 import { fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
 import { LedgerService } from '../accounting/ledger.service';
@@ -43,6 +44,7 @@ export class FinanceService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly ledger: LedgerService,
+    @Optional() private readonly hooks?: OutboundWebhookService,
   ) {}
 
   async leases(propertyId: string, asOf: IsoDate) {
@@ -107,11 +109,8 @@ export class FinanceService {
     const url = utilityCfg().webhook;
     if (!url) return;
     const title = `${METER_VI[a.meter] ?? a.meter} ${a.meterCode}: tiêu thụ tăng ${a.increasePct.toFixed(0)}% so với trung bình (${a.basis === 'ORN' ? 'mỗi đêm phòng có khách' : 'mỗi ngày'})`;
-    try {
-      await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'utility.spike', severity: 'MEDIUM', title, ...a, increasePct: a.increasePct.toString(), at: new Date().toISOString() }), signal: AbortSignal.timeout(5000) });
-    } catch (e) {
-      this.log.warn(`Không gửi được cảnh báo điện nước: ${(e as Error).message}`);
-    }
+    // Phase 68: qua hàng đợi webhook (thử lại, hàng chết, gửi lại tay)
+    await this.hooks?.enqueue('utility.spike', url, { kind: 'utility.spike', severity: 'MEDIUM', title, ...a, increasePct: a.increasePct.toString() }).catch((e) => this.log.warn(`Không xếp được cảnh báo điện nước: ${(e as Error).message}`));
   }
 
   /** Phase 54: cảnh báo tiêu thụ bất thường (mặc định chỉ các cảnh báo chưa xử lý) */

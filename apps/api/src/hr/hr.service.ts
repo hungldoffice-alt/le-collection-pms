@@ -1,3 +1,4 @@
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { EmploymentStatus, Prisma, ScPeriodStatus } from '@lc/db';
 import { allocate, fromDbDate } from '@lc/shared';
@@ -35,6 +36,7 @@ export class HrService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly ledger: LedgerService,
+    private readonly realtime: RealtimeGateway,
   ) {}
 
   // ------------------------------------------------------------ nhân viên
@@ -62,7 +64,8 @@ export class HrService {
   }
 
   async updateEmployee(id: string, dto: UpdateEmployeeDto, u: AuthUser) {
-    return this.prisma.$transaction(async (tx) => {
+    const revoked: string[] = [];
+    const out = await this.prisma.$transaction(async (tx) => {
       const before = await tx.employee.findUnique({ where: { id }, include: { grade: true } });
       if (!before) throw new NotFoundException('Không có nhân viên');
       let gradeId: string | undefined;
@@ -74,16 +77,30 @@ export class HrService {
       const { gradeCode: _g, endDate, ...rest } = dto;
       const e = await tx.employee.update({ where: { id }, data: { ...rest, gradeId, endDate: endDate ? day(endDate) : undefined }, include: { grade: true } });
       await this.audit.log(tx, { actor: u.username, propertyId: e.propertyId, action: 'hr.employee.update', entity: 'employee', entityId: id, before: { grade: before.grade.code, status: before.status, department: before.department, position: before.position }, after: { grade: e.grade.code, status: e.status, department: e.department, position: e.position, endDate }, sensitive: true });
-      // Quy định phân quyền: nghỉ việc thì khoá vĩnh viễn tài khoản phần mềm gắn với nhân viên
-      if (e.status === EmploymentStatus.TERMINATED && before.status !== EmploymentStatus.TERMINATED && e.userId) {
-        const acc = await tx.user.findUnique({ where: { id: e.userId } });
-        if (acc?.isActive) {
-          await tx.user.update({ where: { id: acc.id }, data: { isActive: false, lockReason: `Nghỉ việc (${e.code})`, lockedAt: new Date(), lockedBy: u.username, tokenVersion: { increment: 1 } } });
-          await this.audit.log(tx, { actor: u.username, propertyId: e.propertyId, action: 'user.lock', entity: 'user', entityId: acc.id, after: { reason: 'Nghỉ việc', employee: e.code }, sensitive: true });
+      // Quy định phân quyền: nghỉ việc thì khoá vĩnh viễn tài khoản phần mềm gắn với nhân viên.
+      // Phase 66: tạm đình chỉ cũng khoá ngay (mở lại bằng "Mở khoá tài khoản" khi hết đình chỉ); mọi phiên, socket bị ngắt,
+      // lịch ca từ hôm nay trở đi bị gỡ để không ai xếp ca / chấm công cho người đã nghỉ.
+      const out = e.status === EmploymentStatus.TERMINATED || e.status === EmploymentStatus.SUSPENDED;
+      if (out && before.status !== e.status) {
+        const label = e.status === EmploymentStatus.TERMINATED ? 'Nghỉ việc' : 'Tạm đình chỉ';
+        if (e.userId) {
+          const acc = await tx.user.findUnique({ where: { id: e.userId } });
+          if (acc?.isActive) {
+            await tx.user.update({ where: { id: acc.id }, data: { isActive: false, lockReason: `${label} (${e.code})`, lockedAt: new Date(), lockedBy: u.username, tokenVersion: { increment: 1 } } });
+            await this.audit.log(tx, { actor: u.username, propertyId: e.propertyId, action: 'user.lock', entity: 'user', entityId: acc.id, after: { reason: label, employee: e.code }, sensitive: true });
+          } else if (acc) {
+            await tx.user.update({ where: { id: acc.id }, data: { tokenVersion: { increment: 1 } } });
+          }
+          revoked.push(e.userId);
         }
+        const today = new Date(new Date().toISOString().slice(0, 10));
+        const removed = await tx.rosterEntry.deleteMany({ where: { employeeId: e.id, date: { gte: today } } });
+        await this.audit.log(tx, { actor: u.username, propertyId: e.propertyId, action: 'hr.employee.offboard', entity: 'employee', entityId: e.id, after: { status: e.status, rosterRemoved: removed.count, account: e.userId ? 'locked' : 'none' }, sensitive: true });
       }
       return e;
     });
+    for (const id of revoked) this.realtime.disconnectUser(id);
+    return out;
   }
 
   // ------------------------------------------------------------ kỳ chia SC

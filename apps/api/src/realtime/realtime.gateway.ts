@@ -40,11 +40,29 @@ export class RealtimeGateway {
       }
       joined.push(room);
     }
+    // Phase 66: socket đã đăng nhập vào phòng riêng "user:<id>" để ngắt ngay khi tài khoản bị khoá / nghỉ việc
+    if (user) await socket.join(`user:${user.id}`);
     await socket.join(joined);
     return { joined };
   }
 
   private emitter?: ReturnType<typeof createRealtimeEmitter>;
+
+  /** Phase 66: ngắt mọi kết nối realtime của một tài khoản (khoá, đình chỉ, nghỉ việc). Token cũ đã hết hiệu lực nhờ tokenVersion. */
+  disconnectUser(userId: string) {
+    const room = `user:${userId}`;
+    try {
+      if (this.server) {
+        this.server.in(room).disconnectSockets(true);
+        return;
+      }
+      if (!realtimeRedisEnabled()) return;
+      this.emitter ??= createRealtimeEmitter();
+      this.emitter.in(room).disconnectSockets(true);
+    } catch {
+      /* không có socket nào: bỏ qua */
+    }
+  }
 
   emit(rooms: string[], event: string, payload: unknown) {
     if (rooms.length === 0) return;

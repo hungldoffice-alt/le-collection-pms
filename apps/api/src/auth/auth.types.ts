@@ -12,6 +12,8 @@ export interface AuthUser {
   mfa?: { enabled: boolean; verified: boolean };
   /** Phase 64: được miễn giới hạn mạng nội bộ */
   ipExempt?: boolean;
+  /** Phase 68: gọi bằng khoá API đối tác (máy gọi máy), không phải phiên người dùng */
+  apiKeyId?: string;
 }
 
 /** Vai trò có hiệu lực tại một cơ sở: vai trò gán riêng cho cơ sở đó cộng vai trò toàn chuỗi. */
@@ -45,7 +47,7 @@ export const AUDITOR_READ_ROUTES: RegExp[] = [
   /^\/api\/einvoices\/[0-9a-f-]{36}$/,
   /^\/api\/einvoice-series$/,
   /^\/api\/company$/,
-  /^\/api\/properties\/[^/]+\/(einvoices(\.csv)?|night-audits)$/,
+  /^\/api\/properties\/[^/]+\/(einvoices(\.csv)?|night-audits|audit-exceptions)$/,
   /^\/api\/night-audits\/[0-9a-f-]{36}(\/misa\.csv)?$/,
   /^\/api\/audit-logs$/,
   /^\/api\/security\/audit-chain$/,

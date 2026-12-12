@@ -184,11 +184,14 @@ export class ReportsService {
     const rows = xs.map(({ r, charges, paid, balance }) => ({
       code: r.code, guest: r.guest.fullName, status: STATUS_VI[r.status] ?? r.status, checkIn: fromDbDate(r.checkIn), checkOut: fromDbDate(r.checkOut),
       source: r.agent?.name ?? r.channel, paid, charges, held: -balance,
+      // Phase 65: cọc giữ làm tín dụng theo sự kiện bất khả kháng
+      creditUntil: r.depositCreditUntil ? fromDbDate(r.depositCreditUntil) : '',
     }));
     return {
       columns: [
         { key: 'code', label: 'Mã đặt phòng' }, { key: 'guest', label: 'Khách' }, { key: 'status', label: 'Trạng thái' }, { key: 'checkIn', label: 'Đến', type: 'date' as const }, { key: 'checkOut', label: 'Đi', type: 'date' as const },
         { key: 'source', label: 'Nguồn / đối tác' }, { key: 'paid', label: 'Đã thu cọc', type: 'money' as const }, { key: 'charges', label: 'Đã phát sinh', type: 'money' as const }, { key: 'held', label: 'Còn giữ', type: 'money' as const },
+        { key: 'creditUntil', label: 'Giữ làm tín dụng đến', type: 'date' as const },
       ],
       rows,
       totals: { code: `${rows.length} đặt phòng`, paid: sum(rows, (r) => r.paid), charges: sum(rows, (r) => r.charges), held: sum(rows, (r) => r.held) },

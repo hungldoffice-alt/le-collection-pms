@@ -23,6 +23,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-12',
+    date: '2026-12-12',
+    title: 'Bất khả kháng (bão, huỷ chuyến), định biên nhân sự, kiểm soát sau Night Audit',
+    prs: 'Gia cố Phase 65–68',
+    items: [
+      { kind: 'Mới', text: 'Trang Bất khả kháng: khi có bão hoặc chuyến bay, tàu bị huỷ, quản lý khai báo sự kiện theo ngày. Trong thời gian đó lễ tân được miễn phí huỷ, giữ tiền cọc làm tín dụng cho lần đặt sau và gia hạn cho khách kẹt lại với giá hỗ trợ. Mỗi lần làm ghi lý do (số chuyến bị huỷ).', roles: [FO, MG, AC] },
+      { kind: 'Mới', text: 'Trang Định biên, cảnh báo hợp đồng: số người được duyệt cho từng bộ phận, báo trước 30 ngày khi hợp đồng sắp hết hạn, báo khi vượt định biên hoặc nhân viên chưa đăng ký BHXH.', roles: [HR, MG] },
+      { kind: 'Thay đổi', text: 'Đổi nhân viên sang Tạm đình chỉ hoặc Đã nghỉ việc: tài khoản phần mềm bị khoá ngay, các phiên đang mở bị đăng xuất, lịch ca từ hôm nay bị gỡ và không xếp ca được nữa.', roles: [HR, MG] },
+      { kind: 'Mới', text: 'Trang Ngoại lệ kiểm soát: sau mỗi Night Audit hệ thống tự tìm phòng có khách giá 0 không rõ lý do, khách đã trả phòng còn nợ, giảm trừ chia nhỏ dưới ngưỡng duyệt. Quản lý, kế toán ghi giải trình.', roles: [MG, AC, AUD] },
+      { kind: 'Lưu ý', text: 'Ngày có bão: đánh không đến miễn phí ở trang Bất khả kháng trước khi chạy Night Audit, vì Night Audit vẫn tự thu phí không đến như thường.', roles: [FO, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-11',
     date: '2026-12-12',
     title: 'Đối soát ngân hàng, dòng tiền 13 tuần, đăng nhập 2 lớp',
