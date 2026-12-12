@@ -9,7 +9,7 @@ export class ErrorsFilter implements ExceptionFilter {
     const res = host.switchToHttp().getResponse<Response>();
     if (e instanceof HttpException) return res.status(e.getStatus()).json(e.getResponse());
     // Lỗi do trigger sổ kế toán trong CSDL (GL_PERIOD_CLOSED, GL_UNBALANCED…): trả 409 kèm thông điệp tiếng Việt
-    const gl = e instanceof Error ? /GL_[A-Z_]+: ([^\n"\\]+)/.exec(e.message) : null;
+    const gl = e instanceof Error ? /(?:GL|FOLIO)_[A-Z_]+: ([^\n"\\]+)/.exec(e.message) : null;
     if (gl) return res.status(HttpStatus.CONFLICT).json({ statusCode: 409, message: gl[1].trim() });
     if (e instanceof RangeError) return res.status(HttpStatus.BAD_REQUEST).json({ statusCode: 400, message: e.message });
     this.log.error(e);

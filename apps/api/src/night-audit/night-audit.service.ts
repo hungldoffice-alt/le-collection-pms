@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { routeFolioTx } from '../folio/routing';
-import { HousekeepingStatus, NightAuditStatus, Prisma, ReservationStatus } from '@lc/db';
+import { HousekeepingStatus, NightAuditStatus, Prisma, ReservationStatus, RoomKind, RoomNightKind } from '@lc/db';
 import { addDays, buildJournal, type DepartmentCode, fromDbDate, journalToMisaCsv, toDbDate } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyExclusive } from '../common/property-lock';
@@ -219,6 +219,21 @@ export class NightAuditService {
     const roomsOccupied = BigInt(
       await tx.roomNight.count({ where: { propertyId, night: bd, room: SOLD_NIGHT.room, reservationRoom: { reservation: { status: ReservationStatus.CHECKED_IN, houseUse: false } } } }),
     );
+    // Tách rõ các loại phòng không tạo doanh thu để ADR / RevPAR không bị kéo sai:
+    //  - phòng hỏng (OOO) đêm nay: trừ khỏi phòng sẵn bán khi tính RevPAR (giống Báo cáo nhanh);
+    //  - phòng Nội bộ: đặt phòng Nội bộ đang ở + phòng thuộc loại không mở bán đang có khách (không vào công suất);
+    //  - phòng miễn phí (giá 0đ) trong phòng bán: vào công suất nhưng không vào mẫu số ADR.
+    const outOfOrderRooms = BigInt(await tx.roomNight.count({ where: { propertyId, night: bd, kind: RoomNightKind.OUT_OF_ORDER, room: SOLD_NIGHT.room } }));
+    const houseUseRooms = BigInt(
+      await tx.roomNight.count({
+        where: { propertyId, night: bd, room: { kind: { not: RoomKind.WHOLE_VILLA } }, reservationRoom: { reservation: { status: ReservationStatus.CHECKED_IN } }, OR: [{ reservationRoom: { reservation: { houseUse: true } } }, { room: { roomType: { isSellable: false } } }] },
+      }),
+    );
+    const compRooms = BigInt(
+      await tx.roomNight.count({ where: { propertyId, night: bd, room: SOLD_NIGHT.room, reservationRoom: { ratePerNight: 0n, reservation: { status: ReservationStatus.CHECKED_IN, houseUse: false } } } }),
+    );
+    const paidOccupiedRooms = roomsOccupied - compRooms;
+    const sellableTonight = roomsAvailable - outOfOrderRooms;
     const byDept: Record<string, { net: bigint; serviceCharge: bigint; vat: bigint; gross: bigint }> = {};
     for (const l of lines) {
       const d = (byDept[l.usaliDept] ??= { net: 0n, serviceCharge: 0n, vat: 0n, gross: 0n });
@@ -238,11 +253,16 @@ export class NightAuditService {
       lockedLines: lockedLines.count,
       lockedPayments: lockedPayments.count,
       roomsAvailable,
+      outOfOrderRooms,
+      houseUseRooms,
       roomsOccupied,
-      occupancyPct: pct(roomsOccupied, roomsAvailable),
+      compRooms,
+      paidOccupiedRooms,
+      occupancyPct: pct(roomsOccupied, sellableTonight),
       roomRevenueTonight: roomRevenue,
-      adr: div(roomRevenue, roomsOccupied),
-      revpar: div(roomRevenue, roomsAvailable),
+      // ADR = doanh thu phòng / phòng bán có thu tiền; RevPAR = doanh thu phòng / phòng sẵn bán (trừ phòng hỏng)
+      adr: div(roomRevenue, paidOccupiedRooms),
+      revpar: div(roomRevenue, sellableTonight),
       revenueByUsali: byDept,
       paymentsByMethod: byMethod,
       totals: {

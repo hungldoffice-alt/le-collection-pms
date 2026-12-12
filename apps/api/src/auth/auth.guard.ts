@@ -27,6 +27,10 @@ export class AuthGuard implements CanActivate {
     const req = ctx.switchToHttp().getRequest<Request & { user?: AuthUser }>();
     const user = await this.authenticate(req.headers.authorization);
     req.user = user;
+    // Trợ lý AI (MCP) tự khai X-Actor-Type: AI_AGENT: nhật ký ghi rõ để tách khỏi thao tác của nhân viên
+    if (String(req.headers['x-actor-type'] ?? '').toUpperCase() === 'AI_AGENT') {
+      await this.prisma.auditLog.create({ data: { actor: user.username, action: 'ai.request', entity: 'api', entityId: `${req.method} ${req.path}`.slice(0, 200), actorType: 'AI_AGENT' } });
+    }
     const rule = this.reflector.getAllAndOverride<{ roles: AuthUser['roles'][number]['role'][]; scope: Scope } | undefined>(ALLOW, targets);
     if (!rule) {
       if (can(user, [], null)) return true;
@@ -52,15 +56,19 @@ export class AuthGuard implements CanActivate {
     const m = header?.match(/^Bearer\s+(.+)$/i);
     if (!m) throw new UnauthorizedException('Chưa đăng nhập');
     let sub: string;
+    let tv: number;
     try {
-      const p = await this.jwt.verifyAsync<{ sub: string; typ?: string }>(m[1]);
+      const p = await this.jwt.verifyAsync<{ sub: string; typ?: string; tv?: number }>(m[1]);
       if (p.typ === 'ws' && !allowSocketTicket) throw new Error('vé WebSocket');
       sub = p.sub;
+      tv = p.tv ?? 0;
     } catch {
       throw new UnauthorizedException('Phiên đăng nhập không hợp lệ hoặc đã hết hạn');
     }
     const u = await this.prisma.user.findUnique({ where: { id: sub }, include: { roles: true, positions: { include: { position: true } } } });
     if (!u || !u.isActive) throw new UnauthorizedException(u?.lockReason ? `Tài khoản đang bị khoá: ${u.lockReason}` : 'Tài khoản không còn hoạt động');
+    // Mật khẩu đã đổi / đặt lại hoặc tài khoản từng bị khoá sau khi phát token này: bắt đăng nhập lại
+    if (tv !== u.tokenVersion) throw new UnauthorizedException('Phiên đăng nhập đã hết hiệu lực, vui lòng đăng nhập lại');
     return toAuthUser(u);
   }
 

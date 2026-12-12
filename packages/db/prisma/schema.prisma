@@ -277,6 +277,7 @@ model Reservation {
   services           ReservationService[]
 
   @@index([propertyId, checkIn])
+  @@index([propertyId, status, checkIn, checkOut])
   @@index([contractId])
   @@index([status, holdExpiresAt])
   @@index([eventId])
@@ -621,6 +622,8 @@ model AuditLog {
   before     Json?
   after      Json?
   sensitive  Boolean  @default(false)
+  /// HUMAN hoặc AI_AGENT (trợ lý AI gọi qua MCP)
+  actorType  String   @default("HUMAN") @map("actor_type")
 
   @@index([entity, entityId])
   @@index([at])
@@ -717,6 +720,8 @@ model User {
   lockedAt        DateTime?        @map("locked_at")
   lockedBy        String?          @map("locked_by")
   lastLoginAt     DateTime?        @map("last_login_at")
+  /// Tăng khi đổi / đặt lại mật khẩu hoặc khoá: mọi phiên đăng nhập cũ (JWT mang tv cũ) hết hiệu lực ngay
+  tokenVersion    Int              @default(0) @map("token_version")
   positions       UserPosition[]
   reportSchedules ReportSchedule[]
 
