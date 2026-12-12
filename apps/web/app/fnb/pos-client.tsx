@@ -204,7 +204,7 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [], c
             <div className="grid grid-cols-[70px_1fr_auto] gap-2">
               <NumInput type="number" min={0} max={50} value={disc.pct} onChange={(e) => setDisc({ ...disc, pct: Math.max(0, Math.min(50, +e.target.value || 0)) })} className={input} aria-label="Phần trăm giảm" />
               <input value={disc.note} onChange={(e) => setDisc({ ...disc, note: e.target.value })} placeholder="Tên chương trình" className={input} />
-              <button disabled={pending || (disc.pct > 0 && disc.note.trim().length < 3)} className={primary} onClick={() => act(() => setDiscount(check.id, disc.pct, disc.note), () => setDisc({ ...disc, open: false }))}>OK</button>
+              <button disabled={pending || (disc.pct > 0 && disc.note.trim().length < 10)} title="Ghi rõ chương trình / lý do giảm giá, tối thiểu 10 ký tự" className={primary} onClick={() => act(() => setDiscount(check.id, disc.pct, disc.note), () => setDisc({ ...disc, open: false }))}>OK</button>
             </div>
           ) : canDiscount ? (
             <button className={cn(ghost, 'w-full')} onClick={() => setDisc({ ...disc, open: true })}>Giảm giá</button>

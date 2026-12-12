@@ -4,7 +4,7 @@ import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronDown } from 'lucide-react';
-import type { FolioDetail } from '@/lib/api';
+import { vnd, type FolioDetail } from '@/lib/api';
 import { Money } from '@/components/pms/layout';
 import { dm } from '@/lib/format';
 import { ui } from '@/lib/ui';
@@ -97,7 +97,7 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
               {sel.size > 0 && (
                 <div className="flex flex-wrap items-end gap-2 rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
                   <span className="w-full text-sm text-foreground">Đã chọn {sel.size} dòng</span>
-                  <label className="min-w-40 flex-1">Lý do<input className={ui.input} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Bấm nhầm, công ty trả…" /></label>
+                  <label className="min-w-40 flex-1">Lý do<input className={ui.input} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do (tối thiểu 10 ký tự khi huỷ)" /></label>
                   {canMove && (
                     <>
                       <label className="min-w-36">Chuyển sang<select className={ui.input} value={to} onChange={(e) => setTo(e.target.value)}>{others.map((o) => <option key={o.id} value={o.id}>Folio {o.label}</option>)}</select></label>
@@ -106,7 +106,8 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                   )}
                   {canVoid && <button
                     className={cn(ui.small, 'text-destructive')}
-                    disabled={pending || reason.trim().length < 3}
+                    disabled={pending || reason.trim().length < 10}
+                    title={reason.trim().length < 10 ? 'Ghi lý do tối thiểu 10 ký tự' : undefined}
                     onClick={() =>
                       act(async () => {
                         for (const x of sel) {
@@ -147,7 +148,7 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                     {depositAllowed && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={pay.isDeposit} onChange={(e) => setPay({ ...pay, isDeposit: e.target.checked })} />Tiền đặt cọc</label>}
                     <div className="flex gap-2">
                       {String(f.totals.balance) !== '0' && !String(f.totals.balance).startsWith('-') && <button type="button" className={ui.ghost} onClick={() => setPay({ ...pay, amount: String(f.totals.balance) })}>Thu đủ</button>}
-                      <button className={cn(ui.primary, 'flex-1')} disabled={pending || (pay.currency === 'VND' ? !/^-?\d+$/.test(pay.amount) || pay.amount === '0' : !/^\d+(\.\d{1,2})?$/.test(pay.foreignAmount) || Number(pay.foreignAmount) <= 0)} onClick={() => act(() => addPayment(folioId, resId, pay.currency === 'VND' ? (pay.method === 'GIFT_VOUCHER' ? { method: pay.method, amount: pay.amount, voucherCode: pay.reference.trim() } : { method: pay.method, amount: pay.amount, reference: pay.reference || undefined, isDeposit: pay.isDeposit || undefined }) : { method: pay.method, currency: pay.currency, foreignAmount: pay.foreignAmount, reference: pay.reference || undefined, isDeposit: pay.isDeposit || undefined }), () => setPay({ ...pay, amount: '', foreignAmount: '', reference: '', isDeposit: false }))}>Ghi thanh toán</button>
+                      <button className={cn(ui.primary, 'flex-1')} disabled={pending || (pay.currency === 'VND' ? !/^-?\d+$/.test(pay.amount) || pay.amount === '0' : !/^\d+(\.\d{1,2})?$/.test(pay.foreignAmount) || Number(pay.foreignAmount) <= 0)} onClick={async () => { const refund = pay.currency === 'VND' && pay.method === 'CASH' && pay.amount.startsWith('-'); const ok = refund ? await ask({ action: 'ch.refund', subject: `Hoàn ${vnd(pay.amount.slice(1))} tiền mặt`, details: ['Ghi nhật ký nhạy cảm, kiểm soát thu đối chiếu cuối ngày.'] }) : {}; if (!ok) return; act(() => addPayment(folioId, resId, pay.currency === 'VND' ? (pay.method === 'GIFT_VOUCHER' ? { method: pay.method, amount: pay.amount, voucherCode: pay.reference.trim() } : { method: pay.method, amount: pay.amount, reference: pay.reference || undefined, isDeposit: pay.isDeposit || undefined, reason: ok.reason }) : { method: pay.method, currency: pay.currency, foreignAmount: pay.foreignAmount, reference: pay.reference || undefined, isDeposit: pay.isDeposit || undefined }), () => setPay({ ...pay, amount: '', foreignAmount: '', reference: '', isDeposit: false })); }}>Ghi thanh toán</button>
                     </div>
                   </div>}
                   {canPost && <div className="space-y-2 rounded-lg border p-3">

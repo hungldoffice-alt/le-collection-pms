@@ -32,6 +32,7 @@ export function LiveRefresh({ propertyId }: { propertyId: string }) {
     };
     sock.on('guest.request', (e: { room: string; label: string }) => ping(`Phòng ${e.room}: ${e.label}`));
     sock.on('guest.request.updated', () => router.refresh());
+    sock.on('payment.mismatch', (e: { kind: string; difference: string }) => ping(`Chuyển khoản ${e.kind === 'UNDERPAID' ? 'thiếu' : 'thừa'} ${Math.abs(Number(e.difference)).toLocaleString('vi-VN')}đ: xem Số dư gộp`));
     sock.on('guest.alert', (e: { kind?: string; room?: string; rating: number; reservationCode?: string }) =>
       ping(e.kind === 'survey' ? `Khảo sát sau lưu trú ${e.reservationCode}: ${e.rating} sao` : `Phòng ${e.room} chấm ${e.rating} sao`),
     );

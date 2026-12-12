@@ -91,7 +91,8 @@ Container tự bật lại khi Docker Desktop khởi động. Không dùng `dock
 ## 5. Sao lưu và khôi phục
 
 - Mỗi ngày sau `BACKUP_HOUR` giờ (mặc định 2 giờ sáng), hệ thống ghi một file `lcpms-YYYYMMDD-HHMM.dump` vào `BACKUP_DIR`.
-- File cũ hơn `BACKUP_KEEP_DAYS` ngày (mặc định 14) bị xoá.
+- Mỗi bản có file `.sha256` đi kèm và được kiểm tra đọc được (`pg_restore --list`). Bản hỏng bị bỏ, không ghi đè bản cũ.
+- File cũ hơn `BACKUP_KEEP_DAYS` ngày (mặc định 30) bị xoá.
 - Đặt `BACKUP_DIR` trong OneDrive hoặc Google Drive để có bản ngoài máy, phòng khi ổ cứng hỏng.
 
 Sao lưu ngay, ví dụ trước khi cập nhật:
@@ -107,6 +108,18 @@ docker compose stop api web
 docker compose exec backup sh /scripts/restore.sh /backups/lcpms-20261208-0200.dump
 docker compose start api web
 ```
+
+Trước khi khôi phục, kiểm tra mã: `restore.sh` tự so file `.sha256` nếu có và dừng khi sai.
+
+**Diễn tập khôi phục hằng tháng** (không đụng dữ liệu đang chạy): nạp bản mới nhất vào một CSDL tạm, đếm số dòng các bảng chính, rồi xoá CSDL tạm.
+
+```powershell
+docker compose exec backup sh /scripts/verify-restore.sh
+```
+
+Kết quả "Diễn tập khôi phục OK" cùng số dòng phòng, khách, đặt phòng, folio, bút toán. Ghi lại ngày diễn tập vào sổ vận hành.
+
+Kiểm tra hệ thống còn sống: mở `https://<địa chỉ>/api/health` (trả `status: ok`, CSDL và Redis). `docker compose ps` hiện `healthy` cho api, web, mcp.
 
 ## 6. Giới hạn khi chạy trong mạng nội bộ
 
