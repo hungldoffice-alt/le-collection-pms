@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { AllotmentKind, CommissionStatus, ContractRateType, FolioStatus, ReservationStatus, Role } from '@lc/db';
 import { addDays, fromDbDate, nightsBetween, toDbDate, hasRooms } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
+import { FctService } from '../fct/fct.service';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { InventoryService } from '../reservations/inventory.service';
@@ -25,6 +26,7 @@ export class SalesService {
     private readonly inventory: InventoryService,
     private readonly reservations: ReservationsService,
     private readonly ledger: LedgerService,
+    private readonly fct: FctService,
   ) {}
 
   // ------------------------------------------------------------ đối tác
@@ -287,6 +289,8 @@ export class SalesService {
             actor: actor ?? 'system',
             lines: [{ account: '6417', debit: amount, usaliDept: 'ROOMS' }, { account: '331', credit: amount, partnerType: 'AGENT', partnerId: r.agentId as string }],
           });
+          // Phase 59: đối tác nước ngoài: ghi thuế nhà thầu trên hoa hồng
+          await this.fct.accrueTx(tx, { propertyId, agentId: r.agentId as string, commission: amount, postingDate: fromDbDate(prop.businessDate), sourceType: 'COMMISSION', sourceRef: `CM:${cm.id}`, actor: actor ?? 'system' });
         }
         await this.audit.log(tx, { actor: actor ?? 'system', propertyId, action: 'sales.commission.accrue', entity: 'commission', entityId: cm.id, after: { reservation: r.code, base: String(base), bp, amount: String(amount) } });
         return true;

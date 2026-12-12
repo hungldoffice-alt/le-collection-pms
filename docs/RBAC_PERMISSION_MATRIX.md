@@ -84,6 +84,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `FO.UPSELL` | Mời khách nâng hạng phòng trước khi đến, nhận / huỷ lời mời thay khách | ✓ | ✓ |  |  |  |  | ✓ |  |  |
 | `FO.RES.RESTRICTION` | Nhận đặt phòng vi phạm giới hạn bán (ngừng bán, CTA, CTD, số đêm tối thiểu / tối đa), có lý do | ✓ |  |  |  |  |  |  |  |  |
 | `FO.RES.OVERBOOK` | Bán vượt: nhận đặt phòng theo hạng khi hết phòng (trong giới hạn bán vượt), chuyển khách sang nơi khác | ✓ |  |  |  |  |  |  |  |  |
+| `RM.YIELD` | Quy tắc giá theo công suất, khoá giá ngày sự kiện | ✓ |  |  |  |  |  |  |  |  |
 | `RM.OVERBOOK.LIMIT` | Đặt giới hạn bán vượt theo hạng phòng và ngày | ✓ |  |  |  |  |  |  |  |  |
 | `FO.RES.RATE.FLOOR` | Duyệt giá thấp hơn giá sàn của hạng phòng | ✓ |  |  |  |  |  |  |  |  |
 | `FO.RES.HOUSE_USE` | Đặt phòng Nội bộ / Khách mời (giá 0, không tính phòng bán), gồm phòng loại Nội bộ | ✓ |  |  |  |  |  |  |  |  |
@@ -106,6 +107,8 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `CH.POST` | Ghi phí vào folio, mở folio mới | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |
 | `CH.PAYMENT` | Thu tiền, đặt cọc, VietQR, khớp giao dịch ngân hàng | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |
 | `CH.VOID` | Huỷ dòng phí / dòng thanh toán trong ngày | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `CH.CARD.SETTLE` | Đối soát tiền thẻ theo sao kê, ghi phí cà thẻ (MDR) | ✓ |  | ✓ |  |  |  |  |  |  |
+| `CH.CHARGEBACK` | Lập hồ sơ chứng cứ khi khách khiếu nại giao dịch thẻ (chargeback) | ✓ |  | ✓ |  |  |  |  |  |  |
 | `CH.REBATE` | Điều chỉnh giảm (rebate) sau kiểm toán đêm | ✓ |  | ✓ |  |  |  |  |  |  |
 | `CH.FX.ADJUST` | Khép chênh lệch tỷ giá nhỏ trên folio ngoại tệ (lãi 515 / lỗ 635) | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `CH.TRANSFER` | Chuyển dòng sang folio khác | ✓ | ✓ | ✓ |  |  |  |  |  |  |
@@ -154,6 +157,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `AP.PAYMENT` | Thanh toán nhà cung cấp, đối trừ | ✓ |  | ✓ |  |  |  |  |  |  |
 | `AP.MATCH.APPROVE` | Duyệt chênh lệch đối chiếu đơn mua / nhập kho / hoá đơn để được thanh toán | ✓ |  |  |  |  |  |  |  |  |
 | `TAX.VAT` | Nộp tờ khai thuế GTGT | ✓ |  | ✓ |  |  |  |  |  |  |
+| `TAX.FCT` | Thuế nhà thầu nước ngoài: đánh dấu OTA nước ngoài, ghi hoá đơn hoa hồng, bảng kê tháng | ✓ |  | ✓ |  |  |  |  |  |  |
 | `IV.ITEM` | Mặt hàng, kho | ✓ |  | ✓ |  |  |  |  | ✓ |  |
 | `IV.DOC` | Nhập, xuất, chuyển kho, kiểm kê | ✓ |  | ✓ |  |  |  |  | ✓ |  |
 | `PC.REQUEST` | Lập yêu cầu mua hàng | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |

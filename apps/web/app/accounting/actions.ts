@@ -28,3 +28,6 @@ export const settle = (body: Record<string, unknown>) => run(() => send<{ vouche
 export const fileVat = (period: string) => run(() => send<{ payable: string; carryForward: string }>(`/accounting/vat-returns/${period}/file`, 'POST'));
 export const revokeVat = (period: string, reason: string) => run(() => send(`/accounting/vat-returns/${period}/revoke`, 'POST', { reason }));
 export const approveVariance = (id: string, reason: string) => run(() => send(`/accounting/purchase-invoices/${id}/approve-variance`, 'POST', { reason }));
+export const settleCard = (paymentId: string, body: { netSettled: string; settledOn: string; bankRef?: string }) => run(() => send<{ voucherNo: string | null; mdrFee: string }>(`/payments/${paymentId}/card-settlement`, 'POST', body));
+export const setAgentFct = (agentId: string, body: { isForeign: boolean; fctVatBp?: number; fctCitBp?: number; fctGrossUp?: boolean }) => run(() => send(`/sales-agents/${agentId}/fct`, 'PUT', body));
+export const createFctInvoice = (body: { propertyId: string; agentId: string; invoiceNo: string; invoiceDate: string; commission: string }) => run(() => send(`/fct/invoices`, 'POST', body));

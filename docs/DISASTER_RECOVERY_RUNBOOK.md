@@ -54,6 +54,18 @@ Chỉ làm khi CSDL hỏng không sửa được hoặc GM duyệt quay lại m�
 7. Khởi động: `docker compose start api web mcp`, kiểm tra `/api/health`, đăng nhập, mở sơ đồ phòng.
 8. Ghi vào sổ sự cố: tên tệp, giờ của bản sao lưu, giờ khôi phục xong.
 
+### 2.5 Khôi phục đến một thời điểm (PITR, khi đã bật `PG_ARCHIVE_MODE=on`)
+
+Dùng khi lỡ xoá / sửa sai hàng loạt lúc 15:20 và cần dữ liệu đúng như 15:19, hoặc ổ CSDL hỏng giữa ngày.
+
+1. Diễn tập trước đến đúng thời điểm, xem dữ liệu có đúng không: `bash scripts/verify-backup-sandbox.sh --pitr --target "2026-12-12 15:19:00+07"`.
+2. Dừng ghi: `docker compose stop api web worker backup`.
+3. Giữ lại dữ liệu hiện tại (không xoá): `docker compose stop postgres`, đổi tên volume bằng cách sao lưu `docker run --rm -v lcpms_pgdata:/d -v %CD%/pgdata-cu:/o postgres:16 sh -c "cp -a /d/. /o/"`.
+4. Nạp bản gốc mới nhất trước thời điểm cần vào volume, đặt `recovery.signal`, khởi động postgres với `restore_command=cp /wal-archive/wal/%f %p`, `recovery_target_time=...`, `recovery_target_action=promote` (đúng các bước script diễn tập làm trong container tạm).
+5. Kiểm tra, rồi `docker compose up -d`. Ghi sổ sự cố: thời điểm khôi phục, các thao tác sau thời điểm đó phải nhập lại (mục 5).
+
+Bước 3–4 ghi đè CSDL đang chạy: chỉ làm khi giám đốc đồng ý và đã có bản sao ở bước 3.
+
 ### 2.4 Chuyển sang máy dự phòng
 
 Khi máy chủ hỏng phần cứng: cài theo `deploy/README.md` trên máy khác, chép tệp `.env` (giữ nguyên `JWT_SECRET`, `REDIS_PASSWORD`, khoá webhook), chép bản sao lưu mới nhất, rồi làm mục 2.3 từ bước 5. Đổi DNS / địa chỉ webhook ngân hàng sang máy mới.

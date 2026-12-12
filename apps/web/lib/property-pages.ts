@@ -6,9 +6,9 @@ export const PROPERTY_COOKIE = 'lc_property';
 export const SIDEBAR_COOKIE = 'lc_sidebar';
 
 const PAGES = [
-  '/accounting', '/ar', '/assets', '/balances', '/breakfast', '/dashboard', '/fnb', '/fnb/recipes', '/front-desk', '/gift-vouchers', '/guest-services', '/hk', '/hk/assign', '/hk/linen', '/property-costs', '/owners', '/reviews', '/transfers', '/spa/therapists', '/hotel-status', '/hr', '/inventory', '/invoices',
+  '/accounting', '/accounting/cards', '/ar', '/assets', '/balances', '/breakfast', '/dashboard', '/fnb', '/fnb/recipes', '/front-desk', '/gift-vouchers', '/guest-services', '/hk', '/hk/assign', '/hk/linen', '/property-costs', '/owners', '/reviews', '/transfers', '/spa/therapists', '/hotel-status', '/hr', '/inventory', '/invoices',
   '/kitchen',
-  '/messages', '/mice', '/mice/tasks', '/night-audit', '/overbook', '/upsell', '/payroll', '/rates', '/reports', '/requests', '/reservations', '/reservations/new', '/residence', '/revenue', '/sales', '/sc', '/spa',
+  '/messages', '/mice', '/mice/tasks', '/night-audit', '/overbook', '/upsell', '/payroll', '/rates', '/reports', '/requests', '/reservations', '/reservations/new', '/residence', '/revenue', '/revenue/yield', '/sales', '/sc', '/spa',
   '/tape-chart',
 ];
 const SET = new Set(PAGES);

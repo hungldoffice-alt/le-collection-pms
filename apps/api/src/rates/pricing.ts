@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { addDays, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
 import type { Tx } from '../prisma/prisma.service';
+import { yieldNightly } from './yield';
 
 /** Các đêm của kỳ lưu trú [checkIn, checkOut) */
 export function stayNights(checkIn: string, checkOut: string): IsoDate[] {
@@ -14,13 +15,15 @@ export function stayNights(checkIn: string, checkOut: string): IsoDate[] {
  * đêm nào chưa khai giá thì dùng giá gốc của hạng phòng.
  */
 export async function planNightlyRates(tx: Tx, ratePlanId: string, roomTypeId: string, nights: IsoDate[]) {
-  if (!nights.length) return [] as { night: IsoDate; rate: bigint; seasonal: boolean }[];
+  if (!nights.length) return [] as { night: IsoDate; rate: bigint; seasonal: boolean; yieldBp: number; yieldRuleId: string | null }[];
   const rt = await tx.roomType.findUniqueOrThrow({ where: { id: roomTypeId } });
   const prices = await tx.ratePlanPrice.findMany({ where: { ratePlanId, roomTypeId, fromDate: { lte: toDbDate(nights[nights.length - 1]) }, toDate: { gte: toDbDate(nights[0]) } } });
-  return nights.map((night) => {
+  const base = nights.map((night) => {
     const p = prices.find((x) => fromDbDate(x.fromDate) <= night && fromDbDate(x.toDate) >= night);
     return { night, rate: p ? p.price : rt.baseRate, seasonal: !!p };
   });
+  // Phase 57: điều chỉnh theo công suất (không có quy tắc thì giữ nguyên)
+  return yieldNightly(tx, rt, base);
 }
 
 /** Kiểm tra mã giá dùng được cho cơ sở */

@@ -119,6 +119,30 @@ docker compose exec backup sh /scripts/verify-restore.sh
 
 Kết quả "Diễn tập khôi phục OK" cùng số dòng phòng, khách, đặt phòng, folio, bút toán. Ghi lại ngày diễn tập vào sổ vận hành.
 
+### Khôi phục theo thời điểm (PITR, Phase 60, mặc định tắt)
+
+Bản sao lưu hằng ngày có thể mất tới một ngày dữ liệu. Bật lưu WAL liên tục để khôi phục đến bất kỳ phút nào, mất tối đa khoảng 4 phút:
+
+1. Trong `deploy/.env`: `PG_ARCHIVE_MODE=on`, `WAL_ARCHIVE_DIR=C:/Users/<tên>/OneDrive/LeCollection-WAL` (thư mục ngoài máy, dấu `/`).
+2. `docker compose up -d` (postgres khởi động lại một lần).
+3. Tạo bản gốc ngay và mỗi tuần (Task Scheduler của Windows, chủ nhật 3 giờ sáng):
+   ```powershell
+   docker compose exec -T postgres sh /scripts/base-backup.sh
+   ```
+   Giữ `PITR_KEEP_BASE` bản (mặc định 4), tự dọn WAL cũ hơn bản gốc cũ nhất. Container `backup` ghi cảnh báo vào log nếu quá 8 ngày chưa có bản gốc hoặc 15 phút không có WAL mới.
+
+Trên Linux cần cho postgres ghi được thư mục WAL: `sudo chown 999:999 <WAL_ARCHIVE_DIR>`. Nếu thư mục WAL đầy hoặc mất, PostgreSQL giữ WAL trong ổ của nó và thử lại (không mất dữ liệu nhưng ổ đầy dần): theo dõi cảnh báo.
+
+**Diễn tập khôi phục trong container tạm** (không mở cổng, không nối mạng, tự xoá; chạy trong thư mục `deploy/`, Windows dùng Git Bash):
+
+```bash
+bash scripts/verify-backup-sandbox.sh                                   # bản pg_dump mới nhất
+bash scripts/verify-backup-sandbox.sh --pitr                            # bản gốc mới nhất + toàn bộ WAL
+bash scripts/verify-backup-sandbox.sh --pitr --target "2026-12-12 15:30:00+07"
+```
+
+Kiểm tra số dòng các bảng chính, migration không dở dang, mọi bút toán cân Nợ / Có, không có đêm phòng trùng. Khôi phục thật đến một thời điểm làm theo `docs/DISASTER_RECOVERY_RUNBOOK.md` mục 2.5.
+
 Kiểm tra hệ thống còn sống: mở `https://<địa chỉ>/api/health` (trả `status: ok`, CSDL và Redis). `docker compose ps` hiện `healthy` cho api, web, mcp.
 
 ## 6. Giới hạn khi chạy trong mạng nội bộ

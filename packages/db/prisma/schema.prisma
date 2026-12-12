@@ -97,6 +97,8 @@ model RoomType {
   restrictions  SellRestriction[]
   upgradeFrom   UpgradeOffer[]    @relation("UpgradeFrom")
   upgradeTo     UpgradeOffer[]    @relation("UpgradeTo")
+  yieldRules    YieldRule[]
+  rateLocks     RateLock[]
 
   @@unique([propertyId, code])
   @@map("room_types")
@@ -466,6 +468,10 @@ model Payment {
   currency       String                 @default("VND") // thu ngoại tệ: amount là số VND quy đổi theo tỷ giá ngày
   foreignAmount  Decimal?               @map("foreign_amount") @db.Decimal(19, 2)
   exchangeRate   Decimal?               @map("exchange_rate") @db.Decimal(19, 4)
+  /// Phase 58: thẻ: folio ghi nhận 100% số khách trả (amount); phí cà thẻ ước tính lúc thu, số thực ở card_settlements
+  cardScheme     String?                @map("card_scheme") // VISA, MASTERCARD, JCB, AMEX, UNIONPAY, NAPAS
+  mdrFeeEstimate BigInt?                @map("mdr_fee_estimate") // ước tính theo CARD_MDR_BP lúc thu
+  cardSettlement CardSettlement?
   folio          Folio                  @relation(fields: [folioId], references: [id])
   agent          SalesAgent?            @relation(fields: [agentId], references: [id], onDelete: Restrict)
   giftRedemption GiftVoucherRedemption?
@@ -532,6 +538,88 @@ model Organization {
   properties      Property[]
 
   @@map("organizations")
+}
+
+/// Phase 57: quy tắc giá theo công suất (cơ sở hoặc một hạng phòng). Không có quy tắc = giá không đổi.
+model YieldRule {
+  id         String    @id @default(uuid()) @db.Uuid
+  propertyId String    @map("property_id")
+  roomTypeId String?   @map("room_type_id") @db.Uuid // trống = cả cơ sở (công suất toàn cơ sở)
+  name       String
+  minOccPct  Int       @map("min_occ_pct") // áp khi công suất đêm đó >= min và < max
+  maxOccPct  Int       @default(101) @map("max_occ_pct")
+  adjustBp   Int       @map("adjust_bp") // +1000 = tăng 10%; âm = giảm (không xuống dưới giá sàn hạng phòng)
+  withinDays Int?      @map("within_days") // chỉ áp khi đêm ở cách ngày kinh doanh <= N ngày (giảm phút chót)
+  isActive   Boolean   @default(true) @map("is_active")
+  createdBy  String    @map("created_by")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  roomType   RoomType? @relation(fields: [roomTypeId], references: [id], onDelete: Restrict)
+
+  @@index([propertyId, isActive])
+  @@map("yield_rules")
+}
+
+/// Phase 57: khoá giá (sự kiện, lễ): trong khoảng ngày này quy tắc công suất không tự đổi giá
+model RateLock {
+  id         String    @id @default(uuid()) @db.Uuid
+  propertyId String    @map("property_id")
+  roomTypeId String?   @map("room_type_id") @db.Uuid // trống = mọi hạng
+  fromDate   DateTime  @map("from_date") @db.Date
+  toDate     DateTime  @map("to_date") @db.Date // gồm cả ngày này
+  reason     String
+  createdBy  String    @map("created_by")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  roomType   RoomType? @relation(fields: [roomTypeId], references: [id], onDelete: Restrict)
+
+  @@index([propertyId, fromDate])
+  @@map("rate_locks")
+}
+
+/// Phase 58: đối soát thẻ theo sao kê ngân hàng (bảng riêng vì khoản thu đã chốt Night Audit không sửa được)
+model CardSettlement {
+  id         String   @id @default(uuid()) @db.Uuid
+  paymentId  String   @unique @map("payment_id") @db.Uuid
+  propertyId String   @map("property_id")
+  gross      BigInt // = payments.amount
+  mdrFee     BigInt   @map("mdr_fee")
+  netSettled BigInt   @map("net_settled")
+  settledOn  DateTime @map("settled_on") @db.Date
+  bankRef    String?  @map("bank_ref")
+  glEntryId  String?  @map("gl_entry_id") @db.Uuid
+  createdBy  String   @map("created_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+  payment    Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([propertyId, settledOn])
+  @@map("card_settlements")
+}
+
+/// Phase 59: thuế nhà thầu nước ngoài trên hoa hồng OTA (một dòng cho mỗi khoản hoa hồng / hoá đơn hoa hồng)
+model FctEntry {
+  id          String     @id @default(uuid()) @db.Uuid
+  propertyId  String     @map("property_id")
+  agentId     String     @map("agent_id") @db.Uuid
+  period      String // YYYY-MM theo ngày ghi sổ
+  postingDate DateTime   @map("posting_date") @db.Date
+  sourceType  String     @map("source_type") // COMMISSION | INVOICE
+  sourceRef   String     @unique @map("source_ref") // CM:<id> hoặc INV:<agent>:<số hoá đơn>
+  invoiceNo   String?    @map("invoice_no")
+  commission  BigInt // hoa hồng theo hợp đồng / hoá đơn của OTA
+  grossUp     Boolean    @map("gross_up")
+  vatBp       Int        @map("vat_bp")
+  citBp       Int        @map("cit_bp")
+  citBase     BigInt     @map("cit_base")
+  cit         BigInt
+  vatBase     BigInt     @map("vat_base")
+  vat         BigInt
+  glEntryId   String?    @map("gl_entry_id") @db.Uuid
+  createdBy   String     @map("created_by")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  agent       SalesAgent @relation(fields: [agentId], references: [id], onDelete: Restrict)
+
+  @@index([period, propertyId])
+  @@map("fct_entries")
 }
 
 /// Ký hiệu hoá đơn của từng cơ sở: mẫu số 1 (GTGT) + C + năm + M + 2 chữ tự đặt, ví dụ 1C26MGD.
@@ -1305,6 +1393,13 @@ model SalesAgent {
   paymentTermDays Int             @default(0) @map("payment_term_days")
   creditLimit     BigInt?         @map("credit_limit") // hạn mức công nợ (VND); null = không giới hạn
   billingEmail    String?         @map("billing_email") // email nhận sao kê công nợ
+  /// Phase 59: đối tác nước ngoài (Booking.com, Agoda, Expedia...): hoa hồng chịu thuế nhà thầu (FCT)
+  isForeign       Boolean         @default(false) @map("is_foreign")
+  fctVatBp        Int             @default(500) @map("fct_vat_bp") // tỷ lệ GTGT tính trên doanh thu, 500 = 5%
+  fctCitBp        Int             @default(500) @map("fct_cit_bp") // tỷ lệ TNDN, 500 = 5%
+  /// true = hợp đồng giá net (khách sạn chịu thuế thay, quy đổi gross-up); false = khấu trừ trên số hoa hồng
+  fctGrossUp      Boolean         @default(true) @map("fct_gross_up")
+  fctEntries      FctEntry[]
   isActive        Boolean         @default(true) @map("is_active")
   createdAt       DateTime        @default(now()) @map("created_at")
   contracts       SalesContract[]
