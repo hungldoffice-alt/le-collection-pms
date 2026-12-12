@@ -6,6 +6,7 @@ import type { ReportColumn, TableData } from '../common/xlsx';
 import { PrismaService } from '../prisma/prisma.service';
 import { controlOverrides, controlVoids, rateHistory } from './control-reports';
 import { rateSuggestions, revenuePace } from './rms';
+import { rateExceptions, taxSummary } from './leakage-reports';
 import { SELLABLE_ROOM, SOLD_NIGHT } from '../common/sellable';
 
 type Param = 'property' | 'date' | 'range' | 'asOf';
@@ -69,6 +70,8 @@ export class ReportsService {
       { key: 'rate-suggestions', group: 'Giá phòng', title: 'Gợi ý giá phòng', description: 'Theo từng ngày và hạng phòng: công suất đã bán, đặt mới 7 ngày qua, ADR, giá hiện tại và giá gợi ý tăng/giảm kèm lý do. Chỉ gợi ý, áp giá ở Lịch giá.', roles: [Role.MANAGER, Role.SALES], params: ['property', 'range'], needsProperty: true, forward: true, run: (c) => rateSuggestions(this.prisma as never, c.pid!, c.from, c.to, c.today ?? c.date) },
       { key: 'revenue-pace', group: 'Giá phòng', title: 'Hiệu quả doanh thu phòng so cùng kỳ', description: 'Công suất, ADR, RevPAR từng ngày so với cùng thứ năm trước; ngày đã qua là thực tế, ngày tới là số trên sổ.', roles: MGMT, params: ['property', 'range'], needsProperty: true, run: (c) => revenuePace(this.prisma as never, c.pid!, c.from, c.to, c.today ?? c.date) },
       { key: 'control-voids', group: 'Kiểm soát', title: 'Sửa, huỷ và hoàn tiền', description: 'Huỷ đặt phòng, mở lại trả phòng, giảm trừ và điều chỉnh folio, huỷ phiếu thu, hoàn tiền, chuyển folio, huỷ món, huỷ hoặc mở lại bill; kèm người làm và lý do. Mặc định là ngày kinh doanh hiện tại.', roles: FIN, params: ['property', 'range'], needsProperty: true, today: true, run: (c) => controlVoids(this.prisma, c.pid!, c.from, c.to) },
+      { key: 'rate-exceptions', group: 'Kiểm soát', title: 'Ngoại lệ giá và số khách', description: 'Giá phòng dưới giá sàn hoặc dưới giá công bố (giá nhập tay), khách đang ở vượt số người tối đa mà chưa phụ thu, đặt phòng Nội bộ / Khách mời kèm người duyệt và lý do. Mặc định là ngày kinh doanh hiện tại.', roles: [...FIN, Role.SALES], params: ['property', 'range'], needsProperty: true, today: true, run: (c) => rateExceptions(this.prisma, c.pid!, c.from, c.to) },
+      { key: 'tax-summary', group: 'Doanh thu', title: 'Tổng hợp doanh thu theo thuế suất', description: 'Mỗi ngày: doanh thu thuần, phí phục vụ, VAT theo từng thuế suất (0%, 8%, 10%), tiền cọc nhận trong ngày tách riêng. Dùng đối chiếu với phần mềm kế toán.', roles: FIN, params: ['property', 'range'], needsProperty: true, run: (c) => taxSummary(this.prisma, c.pid!, c.from, c.to) },
       { key: 'control-overrides', group: 'Kiểm soát', title: 'Ghi đè giá và giảm giá', description: 'Đổi giá phòng của đặt phòng (giá trước, giá sau, % thay đổi, lý do) và giảm giá bill nhà hàng. Mặc định là ngày kinh doanh hiện tại.', roles: [...FIN, Role.SALES], params: ['property', 'range'], needsProperty: true, today: true, run: (c) => controlOverrides(this.prisma, c.pid!, c.from, c.to) },
     ];
   }

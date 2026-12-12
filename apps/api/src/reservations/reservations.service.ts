@@ -1,3 +1,4 @@
+import { assertRateFloorTx } from './rate-floor';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { FolioStatus, HousekeepingStatus, PaymentMethod, ReservationStatus, BillingRoute, Gender, IdDocType } from '@lc/db';
 import { nightsBetween, toDbDate, fromDbDate, hasRooms } from '@lc/shared';
@@ -121,6 +122,8 @@ export class ReservationsService {
         const room = await tx.room.findFirst({ where: { id: line.roomId, propertyId: prop.id }, include: { roomType: true } });
         if (!room) throw new NotFoundException('Không tìm thấy phòng trong cơ sở này');
         const extraBeds = line.extraBeds ?? 0;
+        // Giá nhập tay thấp hơn giá sàn của hạng: quản lý duyệt, có lý do (giá hợp đồng đại lý / sự kiện không áp sàn)
+        if (!houseUse && line.ratePerNight !== undefined && !opts.sales && !opts.event) await assertRateFloorTx(tx, this.audit, { propertyId: prop.id, roomTypeId: room.roomTypeId, rate: BigInt(line.ratePerNight), user: opts.user, actor: opts.actor, reason: dto.rateFloorReason, reservationId: res.id, context: 'create' });
         // Có mã giá và không nhập giá tay: giá từng đêm theo mùa của mã giá
         const nightly = plan && line.ratePerNight === undefined ? await planNightlyRates(tx, plan.id, room.roomTypeId, stayNights(dto.checkIn, dto.checkOut)) : null;
         const rr = await tx.reservationRoom.create({

@@ -2,14 +2,26 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from 
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Sensitive, Perm } from '../auth/decorators';
-import { GuestListQuery, MergeGuestsDto, UpdateGuestDto } from './dto';
+import { GuestListQuery, MergeGuestsDto, PurgeIdDto, UpdateGuestDto } from './dto';
 import { GuestsService } from './guests.service';
+import { IdRetentionService } from './id-retention';
 
 const CRM = [Role.FRONT_OFFICE, Role.MANAGER, Role.SALES];
 
 @Controller()
 export class GuestsController {
-  constructor(private readonly guests: GuestsService) {}
+  constructor(
+    private readonly guests: GuestsService,
+    private readonly retention: IdRetentionService,
+  ) {}
+
+  /** Xoá số giấy tờ quá thời hạn lưu. Mặc định chạy thử (chỉ đếm); apply=true mới xoá. */
+  @Allow([Role.MANAGER], 'any')
+  @Post('privacy/purge-id-documents')
+  @Perm('SYS.PRIVACY')
+  purgeIds(@Body() dto: PurgeIdDto, @CurrentUser() u: AuthUser) {
+    return this.retention.purge({ days: dto.days, apply: dto.apply === true, actor: u.username });
+  }
 
   /** Danh sách hồ sơ khách: tìm theo tên, điện thoại, email, số giấy tờ, mã đặt phòng, nhãn; lọc VIP, blacklist */
   @Allow(CRM, 'any')

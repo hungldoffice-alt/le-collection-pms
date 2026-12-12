@@ -36,3 +36,9 @@ export class MergeGuestsDto {
   /** Lý do gộp (bắt buộc ở giao diện, mức xác nhận 2), ghi vào nhật ký */
   @IsOptional() @IsString() @MaxLength(500) reason?: string;
 }
+
+export class PurgeIdDto {
+  /** Số ngày lưu kể từ ngày đi gần nhất (tối thiểu 180) */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(180) @Max(3650) days?: number;
+  @IsOptional() @IsBoolean() apply?: boolean;
+}

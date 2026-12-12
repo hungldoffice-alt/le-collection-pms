@@ -202,7 +202,8 @@ export class FolioService {
     for (const p of f.payments) if (p.reversalOfId) prev.set(p.reversalOfId, (prev.get(p.reversalOfId) ?? 0n) + p.amount);
     const lines = f.lines.map((l) => ({ ...l, cancelled: l.type === FolioLineType.CHARGE && (rev.get(l.id) ?? 0n) + l.gross === 0n }));
     const payments = f.payments.map((p) => ({ ...p, cancelled: !p.reversalOfId && (prev.get(p.id) ?? 0n) + p.amount === 0n }));
-    return { ...f, lines, payments, totals: { net: sum('net'), serviceCharge: sum('serviceCharge'), vat: sum('vat'), gross: sum('gross'), paid, balance: sum('gross') - paid } };
+    const inv = await this.prisma.eInvoice.findMany({ where: { folioId }, select: { kind: true, status: true, template: true, symbol: true, number: true, issuedAt: true }, orderBy: { createdAt: 'asc' } });
+    return { ...f, lines, payments, einvoice: einvoiceState(inv), totals: { net: sum('net'), serviceCharge: sum('serviceCharge'), vat: sum('vat'), gross: sum('gross'), paid, balance: sum('gross') - paid } };
   }
 
   /**
@@ -290,3 +291,23 @@ export class FolioService {
     });
   }
 }
+
+/**
+ * Tình trạng hoá đơn điện tử của folio (Phase 18), suy ra từ bảng einvoices (mỗi folio chỉ một hoá đơn gốc: chỉ mục einvoices_one_original).
+ * NOT_ISSUED: chưa có hoá đơn có mã (kể cả đang chờ / lỗi gửi); ISSUED: hoá đơn gốc đã có mã; ADJUSTED: đã có hoá đơn điều chỉnh / thay thế;
+ * CANCELLED: hoá đơn gốc bị thay thế mà chưa có hoá đơn thay thế được cấp mã.
+ */
+export function einvoiceState(inv: { kind: string; status: string; template: string; symbol: string; number: number | null; issuedAt: Date | null }[]) {
+  const orig = inv.find((i) => i.kind === 'ORIGINAL');
+  const issuedFix = inv.filter((i) => i.kind !== 'ORIGINAL' && i.status === 'ISSUED');
+  const last = [...inv].reverse().find((i) => i.status === 'ISSUED') ?? null;
+  const status = !orig || (orig.status !== 'ISSUED' && orig.status !== 'REPLACED') ? 'NOT_ISSUED' : issuedFix.length ? 'ADJUSTED' : orig.status === 'REPLACED' ? 'CANCELLED' : 'ISSUED';
+  return {
+    einvoiceStatus: status as 'NOT_ISSUED' | 'ISSUED' | 'ADJUSTED' | 'CANCELLED',
+    pending: inv.some((i) => i.status === 'PENDING'),
+    einvoiceSerial: last ? `${last.template}${last.symbol}` : null,
+    einvoiceNumber: last?.number ?? null,
+    einvoiceIssuedAt: last?.issuedAt?.toISOString() ?? null,
+  };
+}
+
