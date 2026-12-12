@@ -68,7 +68,7 @@ export class ProductionService {
     if (!prop) throw new NotFoundException('Không có cơ sở');
     const pickupFrom = toDbDate(addDays(fromDbDate(prop.businessDate), -7));
     const rows = await this.prisma.roomNight.findMany({
-      where: { propertyId, kind: 'OCCUPIED', night: { gte: toDbDate(from), lt: toDbDate(to) }, reservationRoom: { reservation: { status: { notIn: [ReservationStatus.CANCELLED, ReservationStatus.NO_SHOW] } } } },
+      where: { propertyId, kind: 'OCCUPIED', night: { gte: toDbDate(from), lt: toDbDate(to) }, room: { roomType: { isSellable: true } }, reservationRoom: { reservation: { status: { notIn: [ReservationStatus.CANCELLED, ReservationStatus.NO_SHOW] }, houseUse: false } } },
       select: {
         reservationRoom: {
           select: {

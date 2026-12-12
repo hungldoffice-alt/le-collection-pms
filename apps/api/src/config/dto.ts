@@ -9,12 +9,15 @@ export class CreateRoomTypeDto {
   @Type(() => Number) @IsInt() @Min(1) @Max(20) maxAdults: number;
   @Matches(MONEY, { message: 'Giá phải là số nguyên VND' }) baseRate: string;
   @IsOptional() @Matches(MONEY) extraBedRate?: string;
+  /** false = loại phòng Nội bộ: không mở bán, không tính công suất */
+  @IsOptional() @IsBoolean() isSellable?: boolean;
 }
 export class UpdateRoomTypeDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(80) name?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(20) maxAdults?: number;
   @IsOptional() @Matches(MONEY, { message: 'Giá phải là số nguyên VND' }) baseRate?: string;
   @IsOptional() @Matches(MONEY) extraBedRate?: string;
+  @IsOptional() @IsBoolean() isSellable?: boolean;
 }
 export class CreateRoomDto {
   @Matches(/^[A-Za-z0-9-]{1,12}$/, { message: 'Số phòng: tối đa 12 ký tự chữ, số hoặc -' }) number: string;

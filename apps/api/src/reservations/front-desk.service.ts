@@ -176,7 +176,7 @@ export class FrontDeskService {
       arrival: { eta: r.eta, etd: r.etd, arrivalFlight: r.arrivalFlight, departureFlight: r.departureFlight, pickup: r.pickup, dropoff: r.dropoff },
       waitlist: r.status === ReservationStatus.WAITLIST ? { roomType: wlType, rooms: r.waitlistRooms ?? 1 } : null,
       agentRef: r.agentRef, agent: r.agent, contract: r.contract, event: r.event,
-      ratePlan: r.ratePlan, mealPlan: r.mealPlan, noPost: r.noPost,
+      ratePlan: r.ratePlan, mealPlan: r.mealPlan, noPost: r.noPost, houseUse: r.houseUse,
       property: { id: r.property.id, name: r.property.name, businessDate: bd },
       checkIn, checkOut, nights, adults: r.adults, children: r.children,
       createdAt: r.createdAt.toISOString(), createdBy: r.createdBy,
@@ -257,8 +257,10 @@ export class FrontDeskService {
       const prop = await lockPropertyShared(tx, res.propertyId);
       await this.inventory.lockRooms(tx, [rr.roomId, dto.roomId]);
       this.editable(res.status);
-      const target = await tx.room.findFirst({ where: { id: dto.roomId, propertyId: res.propertyId, isActive: true }, select: { id: true, number: true, kind: true } });
+      const target = await tx.room.findFirst({ where: { id: dto.roomId, propertyId: res.propertyId, isActive: true }, select: { id: true, number: true, kind: true, roomType: { select: { isSellable: true } } } });
       if (!target) throw new NotFoundException('Phòng mới không có hoặc đang ngừng bán');
+      if (!target.roomType.isSellable && !res.houseUse) throw new BadRequestException(`Phòng ${target.number} thuộc loại Nội bộ, chỉ dành cho đặt phòng Nội bộ / Khách mời`);
+      if (res.houseUse && dto.ratePerNight !== undefined && BigInt(dto.ratePerNight) !== 0n) throw new BadRequestException('Đặt phòng Nội bộ / Khách mời có giá 0');
       if (res.rooms.some((x) => x.roomId === dto.roomId)) throw new ConflictException('Đặt phòng này đã có phòng ' + target.number);
       const bd = fromDbDate(prop.businessDate);
       const checkIn = fromDbDate(res.checkIn);
@@ -323,6 +325,7 @@ export class FrontDeskService {
       this.editable(res.status);
       const rr = res.rooms.find((x) => x.id === dto.reservationRoomId);
       if (!rr) throw new NotFoundException('Dòng phòng không thuộc đặt phòng này');
+      if (res.houseUse && BigInt(dto.ratePerNight) !== 0n) throw new BadRequestException('Đặt phòng Nội bộ / Khách mời có giá 0');
       const out = await tx.reservationRoom.update({ where: { id: rr.id }, data: { ratePerNight: BigInt(dto.ratePerNight) } });
       // Sửa giá tay: bỏ giá từng đêm theo mùa, mọi đêm còn lại tính theo giá mới
       await tx.reservationNightRate.deleteMany({ where: { reservationRoomId: rr.id } });
@@ -355,7 +358,7 @@ export class FrontDeskService {
     const n = nightsBetween(from, to);
     if (n.length > 60) throw new BadRequestException('Tối đa 60 đêm');
     const grid = await this.inventory.grid(propertyId, from, to);
-    const types = await this.prisma.roomType.findMany({ where: { propertyId }, select: { id: true, code: true, name: true, baseRate: true, maxAdults: true }, orderBy: { baseRate: 'asc' } });
+    const types = await this.prisma.roomType.findMany({ where: { propertyId }, select: { id: true, code: true, name: true, baseRate: true, maxAdults: true, isSellable: true }, orderBy: { baseRate: 'asc' } });
     const free = new Map<string, { id: string; number: string; kind: RoomKind; hkStatus: HousekeepingStatus }[]>();
     for (const r of grid.rooms) {
       if (!r.nights.every((x) => x.state === 'FREE')) continue;
@@ -369,7 +372,7 @@ export class FrontDeskService {
       propertyId, from, to, nights: n.length,
       roomTypes: types
         .filter((t) => total.has(t.id))
-        .map((t) => ({ id: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, baseRate: t.baseRate.toString(), totalRooms: total.get(t.id) ?? 0, available: free.get(t.id)?.length ?? 0, rooms: free.get(t.id) ?? [] })),
+        .map((t) => ({ id: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, houseUse: !t.isSellable, baseRate: t.baseRate.toString(), totalRooms: total.get(t.id) ?? 0, available: free.get(t.id)?.length ?? 0, rooms: free.get(t.id) ?? [] })),
     };
   }
 

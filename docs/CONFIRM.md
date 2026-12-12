@@ -24,11 +24,13 @@ Nguồn duy nhất: `packages/shared/src/confirm.ts` (`CONFIRM_RULES`). Giao di�
 - `fnb.breakfast_uncheck`: Bỏ lượt ăn sáng đã soát
 - `ap.supplier_toggle`: Ngừng dùng, dùng lại nhà cung cấp
 - `sys.room_toggle`: Ngừng dùng, dùng lại phòng
+- `sys.room_type_house_use`: Chuyển loại phòng sang Nội bộ hoặc mở bán lại
 - `sys.user_unlock`: Mở khoá tài khoản
 - `sys.discard_changes`: Bỏ thay đổi chưa lưu (đóng hộp sửa chức danh, tài khoản)
 
 ## Mức 2
 
+- `fo.house_use`: Đặt phòng Nội bộ / Khách mời (giá 0); lý do lưu vào nhật ký `reservation.house_use`
 - `fo.cancel`: Huỷ đặt phòng
 - `fo.no_show`: Đánh không đến
 - `fo.fee_waive`: Miễn, giảm phí huỷ

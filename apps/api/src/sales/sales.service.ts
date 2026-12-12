@@ -121,6 +121,7 @@ export class SalesService {
     if (new Set(rates.map((r) => r.roomTypeId)).size !== rates.length) throw new BadRequestException('Một hạng phòng có hai giá');
     const n = await this.prisma.roomType.count({ where: { id: { in: rates.map((r) => r.roomTypeId) }, propertyId } });
     if (n !== rates.length) throw new BadRequestException('Có hạng phòng không thuộc cơ sở này');
+    if (await this.prisma.roomType.count({ where: { id: { in: rates.map((r) => r.roomTypeId) }, isSellable: false } })) throw new BadRequestException('Loại phòng Nội bộ không mở bán, không đưa vào hợp đồng');
     if (rates.some((r) => BigInt(r.rate) <= 0n)) throw new BadRequestException('Giá phải lớn hơn 0');
   }
 

@@ -15,11 +15,13 @@ import { GuestFlags } from '../../guests/ui';
 import type { ScannedId } from '@lc/shared';
 import { IdScanButton } from '@/components/pms/id-scan';
 import { quote, restrictionCheck, type RestrictionWarning } from '../../rates/actions';
+import { useCan } from '@/components/pms/access';
+import { useConfirm } from '@/components/pms/confirm';
 
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const nightsOf = (a: string, b: string) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 864e5));
 
-type Picked = { roomId: string; number: string; typeId: string; typeName: string; rate: string };
+type Picked = { roomId: string; number: string; typeId: string; typeName: string; rate: string; internal?: boolean };
 
 export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, plans = [], initial }: { propertyId: string; businessDate: string; walkIn: boolean; catalog: BookingCatalog; plans?: RatePlan[]; initial: { checkIn: string; checkOut?: string; roomId?: string } }) {
   const router = useRouter();
@@ -55,6 +57,11 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   const [meal, setMeal] = useState<MealPlan | ''>('');
   const [quotes, setQuotes] = useState<Record<string, RateQuote | string>>({});
   const [noPost, setNoPost] = useState(false);
+  // Nội bộ / Khách mời: giá 0, không tính phòng bán; bắt buộc khi chọn phòng loại Nội bộ (quyền FO.RES.HOUSE_USE)
+  const can = useCan();
+  const ask = useConfirm();
+  const canHouseUse = can('FO.RES.HOUSE_USE', propertyId);
+  const [houseUse, setHouseUse] = useState(false);
   const [err, setErr] = useState('');
   const [pending, start] = useTransition();
   const nights = nightsOf(stay.checkIn, stay.checkOut);
@@ -72,7 +79,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
         const kept = p.filter((x) => free.has(x.roomId));
         if (preselect && free.has(preselect) && !kept.some((x) => x.roomId === preselect)) {
           const t = r.data!.roomTypes.find((t) => t.rooms.some((x) => x.id === preselect))!;
-          kept.push({ roomId: preselect, number: t.rooms.find((x) => x.id === preselect)!.number, typeId: t.id, typeName: t.name, rate: t.baseRate });
+          kept.push({ roomId: preselect, number: t.rooms.find((x) => x.id === preselect)!.number, typeId: t.id, typeName: t.name, rate: t.baseRate, internal: t.houseUse });
         }
         return kept;
       });
@@ -83,7 +90,12 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   }, []);
 
   const toggle = (t: Availability['roomTypes'][number], room: { id: string; number: string }) =>
-    setPicked((p) => (p.some((x) => x.roomId === room.id) ? p.filter((x) => x.roomId !== room.id) : [...p, { roomId: room.id, number: room.number, typeId: t.id, typeName: t.name, rate: t.baseRate }]));
+    setPicked((p) => {
+      if (p.some((x) => x.roomId === room.id)) return p.filter((x) => x.roomId !== room.id);
+      if (t.houseUse) { setHouseUse(true); setPlanId(''); }
+      return [...p, { roomId: room.id, number: room.number, typeId: t.id, typeName: t.name, rate: t.baseRate, internal: t.houseUse }];
+    });
+  const internalPicked = picked.some((x) => x.internal);
   // mã giá: giá từng đêm theo mùa của từng hạng phòng đã chọn
   const typeKey = [...new Set(picked.map((x) => x.typeId))].sort().join(',');
   useEffect(() => {
@@ -111,29 +123,37 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   const planQuote = (typeId: string) => { const q = quotes[typeId]; return q && typeof q !== 'string' ? q : null; };
   const quoteErr = planId ? Object.values(quotes).find((q) => typeof q === 'string') as string | undefined : undefined;
   const total = useMemo(
-    () => (planId
+    () => houseUse ? 0n : (planId
       ? picked.reduce((a, x) => a + BigInt(planQuote(x.typeId)?.total ?? '0'), 0n)
       : picked.reduce((a, x) => a + (/^\d+$/.test(x.rate) ? BigInt(x.rate) : 0n), 0n) * BigInt(nights)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [picked, nights, planId, quotes],
+    [picked, nights, planId, quotes, houseUse],
   );
   const stale = avail && (avail.from !== stay.checkIn || avail.to !== stay.checkOut);
-  const ready = !!meal && guest.fullName.trim().length >= 2 && picked.length > 0 && nights > 0 && !stale && (planId ? picked.every((x) => planQuote(x.typeId)) : picked.every((x) => /^\d+$/.test(x.rate)));
+  const ready = !!meal && guest.fullName.trim().length >= 2 && picked.length > 0 && nights > 0 && !stale && (!internalPicked || houseUse) && (houseUse || (planId ? picked.every((x) => planQuote(x.typeId)) : picked.every((x) => /^\d+$/.test(x.rate))));
 
-  const submit = () =>
+  const submit = async () => {
+    let houseUseReason: string | undefined;
+    if (houseUse) {
+      const ok = await ask({ action: 'fo.house_use', subject: `${picked.map((x) => x.number).join(', ')} · ${guest.fullName.trim()}`, details: ['Giá 0, không tính vào phòng bán, công suất, ADR. Ghi rõ ai ở và vì sao.'], confirmLabel: 'Tạo đặt phòng Nội bộ', danger: false });
+      if (!ok) return;
+      houseUseReason = ok.reason;
+    }
     start(async () => {
       setErr('');
       const g = Object.fromEntries(Object.entries(guest).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
       const r = await createReservation({
         propertyId, guest: { ...g, ...docBody }, ...(known ? { guestId: known.id } : {}), checkIn: stay.checkIn, checkOut: stay.checkOut, channel, segment: segment || undefined,
         adults: pax.adults, children: pax.children, note: note.trim() || undefined, specialRequest: special.trim() || undefined, walkIn: walkIn || undefined,
-        rooms: picked.map((x) => (planId ? { roomId: x.roomId } : { roomId: x.roomId, ratePerNight: x.rate })),
-        ratePlanId: planId || undefined, mealPlan: meal || undefined, noPost: noPost || undefined,
+        rooms: picked.map((x) => (houseUse ? { roomId: x.roomId, ratePerNight: '0' } : planId ? { roomId: x.roomId } : { roomId: x.roomId, ratePerNight: x.rate })),
+        ratePlanId: (!houseUse && planId) || undefined, mealPlan: meal || undefined, noPost: noPost || undefined,
+        ...(houseUse ? { houseUse: true, houseUseReason } : {}),
         ...tripBody(),
       });
       if (r.error || !r.data) return setErr(r.error ?? 'Không tạo được đặt phòng');
       router.push(`/reservations/${r.data.id}?created=1`);
     });
+  };
   const tripBody = () => ({
     eta: trip.eta || undefined, etd: trip.etd || undefined, arrivalFlight: trip.arrivalFlight.trim() || undefined, departureFlight: trip.departureFlight.trim() || undefined,
     pickup: trip.pickup || undefined, dropoff: trip.dropoff || undefined,
@@ -180,7 +200,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
           </div>
           {plans.length > 0 && (
             <label className="block text-xs text-muted-foreground">Mã giá
-              <select className={ui.input} value={planId} onChange={(e) => { setPlanId(e.target.value); const p = plans.find((x) => x.id === e.target.value); if (p) setMeal(p.mealPlan); }}>
+              <select className={ui.input} value={planId} disabled={houseUse} onChange={(e) => { setPlanId(e.target.value); const p = plans.find((x) => x.id === e.target.value); if (p) setMeal(p.mealPlan); }}>
                 <option value="">Giá công bố (tự nhập giá từng phòng)</option>
                 {plans.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name} · {MEAL_PLAN_VI[p.mealPlan]}{!p.refundable ? ' · không hoàn huỷ' : ''}</option>)}
               </select>
@@ -209,10 +229,10 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
         {avail && (
           <section className="space-y-3 rounded-xl border bg-card p-4">
             <h2 className="font-medium">Chọn phòng</h2>
-            {avail.roomTypes.map((t) => (
+            {avail.roomTypes.filter((t) => !t.houseUse || canHouseUse).map((t) => (
               <div key={t.id} className="space-y-2 border-t pt-3 first:border-0 first:pt-0">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                  <span className="font-medium">{t.name} <span className="text-xs font-normal text-muted-foreground">tối đa {t.maxAdults} NL</span></span>
+                  <span className="font-medium">{t.name} {t.houseUse && <span className="rounded-full border px-2 py-0.5 text-xs font-normal">Nội bộ, không bán</span>} <span className="text-xs font-normal text-muted-foreground">tối đa {t.maxAdults} NL</span></span>
                   <span className="text-xs text-muted-foreground">còn {t.available}/{t.totalRooms} · từ <Money value={t.baseRate} />/đêm</span>
                 </div>
                 {t.rooms.length === 0 ? (
@@ -317,7 +337,9 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
                 <span className="w-12 font-semibold tabular-nums">{x.number}</span>
                 <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{x.typeName}</span>
                 <label className="sr-only" htmlFor={`rate-${x.roomId}`}>Giá mỗi đêm phòng {x.number}</label>
-                {planId ? (
+                {houseUse ? (
+                  <span className="w-28 text-right text-xs tabular-nums">0 ₫ · Nội bộ</span>
+                ) : planId ? (
                   <span className="w-28 text-right text-xs tabular-nums">{planQuote(x.typeId) ? <>TB {money(BigInt(planQuote(x.typeId)!.average))}/đêm</> : '…'}</span>
                 ) : (
                   <input name="ratePerNight" id={`rate-${x.roomId}`} inputMode="numeric" className={cn(ui.input, 'w-28 text-right')} value={x.rate} onChange={(e) => setPicked((p) => p.map((y) => (y.roomId === x.roomId ? { ...y, rate: e.target.value.replace(/\D/g, '') } : y)))} />
@@ -339,6 +361,12 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
             <ul className="list-disc space-y-0.5 pl-4">{limits.map((w, i) => <li key={i}>{w.message}</li>)}</ul>
             <p>Vẫn tạo được, hãy chắc chắn đã được quản lý đồng ý.</p>
           </div>
+        )}
+        {canHouseUse && (
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5 size-4" checked={houseUse} disabled={internalPicked} onChange={(e) => { setHouseUse(e.target.checked); if (e.target.checked) setPlanId(''); }} />
+            <span>Nội bộ / Khách mời: giá 0, không tính phòng bán{internalPicked && <span className="block text-xs text-muted-foreground">Bắt buộc vì đã chọn phòng loại Nội bộ.</span>}</span>
+          </label>
         )}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={noPost} onChange={(e) => setNoPost(e.target.checked)} />Không cho ghi nợ nhà hàng, spa vào phòng</label>
         {err && <p role="alert" className="text-sm text-destructive">{err}</p>}

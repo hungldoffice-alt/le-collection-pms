@@ -3,6 +3,7 @@ import { Role } from '@lc/db';
 import { can, type AuthUser } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 import type { InboxItem } from './inbox.service';
+import { SELLABLE_ROOM, SOLD_NIGHT } from '../common/sellable';
 
 export interface WorkspaceStat {
   key: string;
@@ -66,7 +67,7 @@ export class WorkspaceService {
   }
 
   private async rooms(propertyId: string) {
-    return this.prisma.room.count({ where: { propertyId, isActive: true, kind: { not: 'WHOLE_VILLA' } } });
+    return this.prisma.room.count({ where: { propertyId, ...SELLABLE_ROOM } });
   }
 
   private async FO(propertyId: string, bd: Date, q: string) {
@@ -77,11 +78,11 @@ export class WorkspaceService {
       this.prisma.reservation.count({ where: { propertyId, status: 'CHECKED_OUT', checkOut: bd } }),
       this.prisma.reservation.count({ where: { propertyId, status: 'CHECKED_IN' } }),
       this.rooms(propertyId),
-      this.prisma.roomNight.count({ where: { propertyId, night: bd, kind: 'OUT_OF_ORDER' } }),
+      this.prisma.roomNight.count({ where: { propertyId, night: bd, kind: 'OUT_OF_ORDER', room: SELLABLE_ROOM } }),
       this.prisma.reservation.count({ where: { propertyId, status: 'WAITLIST' } }),
       this.prisma.reservation.count({ where: { propertyId, status: 'CONFIRMED', checkIn: { lte: bd }, rooms: { none: {} } } }),
     ]);
-    const occ = await this.prisma.roomNight.count({ where: { propertyId, night: bd, kind: 'OCCUPIED' } });
+    const occ = await this.prisma.roomNight.count({ where: { propertyId, night: bd, kind: 'OCCUPIED', AND: [SOLD_NIGHT] } });
     const sellable = Math.max(total - ooo, 1);
     const [requests, feedback] = await Promise.all([
       this.prisma.guestRequest.count({ where: { propertyId, status: 'NEW' } }),
@@ -159,9 +160,9 @@ export class WorkspaceService {
     const to30 = new Date(bd.getTime() + 30 * DAY);
     const [rooms, otb, pickupRes, pickupNights, expiring, options, eventsSoon] = await Promise.all([
       this.rooms(propertyId),
-      this.prisma.roomNight.count({ where: { propertyId, kind: 'OCCUPIED', night: { gte: bd, lt: to30 } } }),
+      this.prisma.roomNight.count({ where: { propertyId, kind: 'OCCUPIED', night: { gte: bd, lt: to30 }, AND: [SOLD_NIGHT] } }),
       this.prisma.reservation.count({ where: { propertyId, createdAt: { gte: new Date(Date.now() - 7 * DAY) }, status: { notIn: ['CANCELLED', 'WAITLIST'] } } }),
-      this.prisma.roomNight.count({ where: { propertyId, kind: 'OCCUPIED', reservationRoom: { reservation: { createdAt: { gte: new Date(Date.now() - 7 * DAY) } } } } }),
+      this.prisma.roomNight.count({ where: { propertyId, kind: 'OCCUPIED', AND: [SOLD_NIGHT], reservationRoom: { reservation: { createdAt: { gte: new Date(Date.now() - 7 * DAY) } } } } }),
       this.prisma.salesContract.count({ where: { propertyId, validTo: { gte: bd, lte: to30 } } }),
       this.prisma.event.count({ where: { propertyId, status: 'TENTATIVE', optionDate: { lte: new Date(bd.getTime() + 3 * DAY) } } }),
       this.prisma.event.count({ where: { propertyId, status: { in: ['TENTATIVE', 'DEFINITE'] }, startDate: { gte: bd, lte: new Date(bd.getTime() + 7 * DAY) } } }),

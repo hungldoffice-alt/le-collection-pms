@@ -66,6 +66,7 @@ export default async function ReservationDetail({ params, searchParams }: { para
             <Item k="Số khách">{r.adults} người lớn{r.children ? `, ${r.children} trẻ em` : ''}</Item>
             {(r.arrival.eta || r.arrival.arrivalFlight || r.arrival.pickup) && <Item k="Đến">{[r.arrival.eta, r.arrival.arrivalFlight, r.arrival.pickup && 'cần đón'].filter(Boolean).join(' · ')}</Item>}
             {(r.arrival.etd || r.arrival.departureFlight || r.arrival.dropoff) && <Item k="Đi">{[r.arrival.etd, r.arrival.departureFlight, r.arrival.dropoff && 'cần tiễn'].filter(Boolean).join(' · ')}</Item>}
+            {r.houseUse && <Item k="Loại đặt phòng">Nội bộ / Khách mời (giá 0, không tính phòng bán)</Item>}
             <Item k="Nguồn">{r.channel}</Item>
             <Item k="Phân khúc">{r.segment ?? '–'}</Item>
             <Item k="Mã giá">{r.ratePlan ? `${r.ratePlan.code} · ${r.ratePlan.name}` : 'Giá công bố'}</Item>

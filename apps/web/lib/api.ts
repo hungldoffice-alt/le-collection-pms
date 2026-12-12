@@ -361,7 +361,7 @@ export interface ReservationOverview {
   waitlist: { roomType: { id: string; code: string; name: string } | null; rooms: number } | null;
   sharers: { id: string; fullName: string; nationality: string; folioId: string | null; leftAt: string | null; room: string | null }[];
   agentRef: string | null; agent: { id: string; code: string; name: string } | null; contract: { id: string; code: string } | null; event: { id: string; code: string; name: string } | null;
-  ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan } | null; mealPlan: MealPlan; noPost: boolean;
+  ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan } | null; mealPlan: MealPlan; noPost: boolean; houseUse?: boolean;
   property: { id: string; name: string; businessDate: string };
   checkIn: string; checkOut: string; nights: number; adults: number; children: number; createdAt: string; createdBy: string | null;
   guest: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; hasIdDocument: boolean; vip: string | null; tags: string[]; preferences: string | null; blacklisted: boolean; blacklistReason: string | null };
@@ -373,7 +373,7 @@ export interface ReservationOverview {
 export interface ArrivalInfo { eta: string | null; etd: string | null; arrivalFlight: string | null; departureFlight: string | null; pickup: boolean; dropoff: boolean }
 export interface WaitlistRow { id: string; code: string; guest: string; checkIn: string; checkOut: string; adults: number; children: number; channel: string; note: string | null; roomType: { id: string; code: string; name: string } | null; rooms: number; available: number; canConfirm: boolean; createdAt: string }
 export interface AvailabilityRoom { id: string; number: string; kind: string; hkStatus: string }
-export interface Availability { propertyId: string; from: string; to: string; nights: number; roomTypes: { id: string; code: string; name: string; maxAdults: number; baseRate: string; totalRooms: number; available: number; rooms: AvailabilityRoom[] }[] }
+export interface Availability { propertyId: string; from: string; to: string; nights: number; roomTypes: { id: string; code: string; name: string; maxAdults: number; houseUse?: boolean; baseRate: string; totalRooms: number; available: number; rooms: AvailabilityRoom[] }[] }
 export interface BookingSourceRow { id: string; name: string; kind: 'DIRECT' | 'WALK_IN' | 'OTA' | 'AGENT' | 'OTHER'; defaultSegment: string | null; isActive: boolean; sortOrder: number }
 export interface BookingCatalog { propertyId: string; sources: BookingSourceRow[]; segments: { id: string; name: string; isActive: boolean; sortOrder: number }[]; agents: { id: string; code: string; name: string; kind: string }[] }
 export interface Production {
@@ -522,7 +522,7 @@ export interface InboxItem {
 /** Cấu hình phòng (GET properties/:id/config/rooms) */
 export interface RoomConfig {
   property: { id: string; name: string };
-  roomTypes: { id: string; code: string; name: string; maxAdults: number; baseRate: string; extraBedRate: string; rooms: { id: string; number: string; kind: string; isActive: boolean; hkStatus: string }[] }[];
+  roomTypes: { id: string; code: string; name: string; maxAdults: number; isSellable: boolean; baseRate: string; extraBedRate: string; rooms: { id: string; number: string; kind: string; isActive: boolean; hkStatus: string }[] }[];
 }
 /** Nhật ký hệ thống (GET audit-logs) */
 export interface AuditLogPage {

@@ -44,7 +44,7 @@ export class HousekeepingService {
     const rooms = await this.prisma.room.findMany({
       where: { propertyId, isActive: true, kind: { not: RoomKind.WHOLE_VILLA } },
       orderBy: { number: 'asc' },
-      select: { id: true, number: true, hkStatus: true, roomType: { select: { name: true } }, parents: { select: { parentRoomId: true } } },
+      select: { id: true, number: true, hkStatus: true, roomType: { select: { name: true, isSellable: true } }, parents: { select: { parentRoomId: true } } },
     });
     const ids = rooms.flatMap((r) => [r.id, ...r.parents.map((p) => p.parentRoomId)]);
     const nights = await this.prisma.roomNight.findMany({
@@ -78,6 +78,7 @@ export class HousekeepingService {
         id: r.id,
         number: r.number,
         roomType: r.roomType.name,
+        houseUse: !r.roomType.isSellable, // phòng loại Nội bộ: vẫn dọn, không tính công suất
         hkStatus: r.hkStatus,
         frontStatus: front,
         guest: (tRes ?? (departing ? lRes : undefined))?.guest.fullName ?? null,
@@ -116,11 +117,14 @@ export class HousekeepingService {
       this.prisma.reservation.count({ where: { propertyId, checkOut: bd, status: ReservationStatus.CHECKED_IN } }),
     ]);
     const inHouse = rooms.filter(occ);
-    const sellable = rooms.length - rooms.filter(ooo).length;
+    // Công suất chỉ tính phòng mở bán (không gồm loại Nội bộ)
+    const forSale = rooms.filter((r) => !r.houseUse);
+    const sellable = forSale.length - forSale.filter(ooo).length;
+    const soldIn = forSale.filter(occ).length;
     const summary = {
       total: rooms.length,
       occupied: inHouse.length,
-      occupancyPct: sellable ? Math.round((inHouse.length * 1000) / sellable) / 10 : 0,
+      occupancyPct: sellable ? Math.round((soldIn * 1000) / sellable) / 10 : 0,
       vacantClean: rooms.filter((r) => !occ(r) && !ooo(r) && !oos(r) && clean(r)).length,
       vacantDirty: rooms.filter((r) => !occ(r) && !ooo(r) && !oos(r) && !clean(r)).length,
       occupiedClean: inHouse.filter(clean).length,

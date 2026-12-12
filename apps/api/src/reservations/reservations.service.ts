@@ -27,14 +27,14 @@ export class ReservationsService {
     private readonly folio: FolioService,
   ) {}
 
-  async create(dto: CreateReservationDto, actor?: string) {
-    return this.prisma.serializable((tx) => this.createTx(tx, dto, { actor }));
+  async create(dto: CreateReservationDto, actor?: string, user?: AuthUser) {
+    return this.prisma.serializable((tx) => this.createTx(tx, dto, { actor, user }));
   }
 
   /**
    * Tạo đặt phòng trong transaction SERIALIZABLE có sẵn. status TENTATIVE + holdExpiresAt dùng cho giữ phòng online.
    */
-  async createTx(tx: Tx, dto: CreateReservationDto, opts: { actor?: string; status?: ReservationStatus; holdExpiresAt?: Date; sales?: { agentId: string; contractId: string; agentRef?: string }; event?: { eventId: string; agentId?: string | null; billingRoute?: BillingRoute }; guestId?: string; copiedFromId?: string; agentId?: string } = {}) {
+  async createTx(tx: Tx, dto: CreateReservationDto, opts: { actor?: string; status?: ReservationStatus; holdExpiresAt?: Date; sales?: { agentId: string; contractId: string; agentRef?: string }; event?: { eventId: string; agentId?: string | null; billingRoute?: BillingRoute }; guestId?: string; copiedFromId?: string; agentId?: string; user?: AuthUser } = {}) {
     const actor = opts.actor;
     nightsBetween(dto.checkIn, dto.checkOut); // kiểm tra ngày
     if (new Set(dto.rooms.map((r) => r.roomId)).size !== dto.rooms.length) throw new BadRequestException('Một phòng được chọn hai lần');
@@ -44,8 +44,19 @@ export class ReservationsService {
     if (prop.status === 'CLOSED') throw new BadRequestException('Cơ sở đã đóng, không nhận đặt phòng mới');
     if (dto.checkIn < fromDbDate(prop.businessDate)) throw new BadRequestException('Ngày đến trước ngày kinh doanh hiện tại của cơ sở');
     if (dto.walkIn && dto.checkIn !== fromDbDate(prop.businessDate)) throw new BadRequestException(`Khách vãng lai phải đến đúng ngày kinh doanh ${fromDbDate(prop.businessDate)}`);
-    const channel = dto.channel ?? 'DIRECT';
-    const plan = dto.ratePlanId ? await assertPlan(tx, dto.ratePlanId, prop.id) : null;
+    // Phòng loại Nội bộ (không mở bán) chỉ đặt dạng Nội bộ / Khách mời: giá 0, quyền FO.RES.HOUSE_USE, có lý do
+    const houseUse = dto.houseUse === true;
+    const picked = await tx.room.findMany({ where: { id: { in: dto.rooms.map((r) => r.roomId) }, propertyId: prop.id }, select: { number: true, roomType: { select: { isSellable: true } } } });
+    const internal = picked.filter((r) => !r.roomType.isSellable).map((r) => r.number);
+    if (internal.length && !houseUse) throw new BadRequestException(`Phòng ${internal.join(', ')} thuộc loại Nội bộ, không mở bán. Chỉ đặt dạng Nội bộ / Khách mời.`);
+    if (houseUse) {
+      if (opts.sales || opts.event || opts.holdExpiresAt) throw new BadRequestException('Đặt phòng Nội bộ / Khách mời không đi qua hợp đồng, sự kiện hay đặt trực tuyến');
+      if (!opts.user || !hasPerm(opts.user, 'FO.RES.HOUSE_USE', prop.id)) throw new ForbiddenException('Cần quyền đặt phòng Nội bộ / Khách mời (FO.RES.HOUSE_USE)');
+      if ((dto.houseUseReason ?? '').trim().length < 3) throw new BadRequestException('Nhập lý do đặt phòng Nội bộ / Khách mời (ai ở, vì sao)');
+      if (dto.rooms.some((r) => (r.ratePerNight !== undefined && BigInt(r.ratePerNight) !== 0n) || (r.extraBedRate !== undefined && BigInt(r.extraBedRate) !== 0n))) throw new BadRequestException('Đặt phòng Nội bộ / Khách mời có giá 0');
+    }
+    const channel = dto.channel ?? (houseUse ? 'Nội bộ' : 'DIRECT');
+    const plan = dto.ratePlanId && !houseUse ? await assertPlan(tx, dto.ratePlanId, prop.id) : null;
     const segment = dto.segment ?? (await tx.bookingSource.findUnique({ where: { propertyId_name: { propertyId: prop.id, name: channel } }, select: { defaultSegment: true } }))?.defaultSegment ?? undefined;
 
     {
@@ -102,6 +113,7 @@ export class ReservationsService {
           ratePlanId: plan?.id ?? null,
           mealPlan: dto.mealPlan ?? plan?.mealPlan ?? 'RO',
           noPost: dto.noPost ?? false,
+          houseUse,
           createdBy: actor,
         },
       });
@@ -114,9 +126,9 @@ export class ReservationsService {
         const rr = await tx.reservationRoom.create({
           data: {
             reservationId: res.id, roomId: room.id,
-            ratePerNight: line.ratePerNight !== undefined ? BigInt(line.ratePerNight) : nightly?.length ? nightly[0].rate : room.roomType.baseRate,
+            ratePerNight: houseUse ? 0n : line.ratePerNight !== undefined ? BigInt(line.ratePerNight) : nightly?.length ? nightly[0].rate : room.roomType.baseRate,
             extraBeds,
-            extraBedRate: extraBeds ? (line.extraBedRate !== undefined ? BigInt(line.extraBedRate) : room.roomType.extraBedRate) : 0n,
+            extraBedRate: extraBeds && !houseUse ? (line.extraBedRate !== undefined ? BigInt(line.extraBedRate) : room.roomType.extraBedRate) : 0n,
           },
         });
         if (nightly?.length) await tx.reservationNightRate.createMany({ data: nightly.map((n) => ({ reservationRoomId: rr.id, night: toDbDate(n.night), rate: n.rate })) });
@@ -124,6 +136,7 @@ export class ReservationsService {
       }
       await tx.folio.create({ data: { propertyId: prop.id, reservationId: res.id, label: 'Khách' } });
       await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.create', entity: 'reservation', entityId: res.id, after: { code, checkIn: dto.checkIn, checkOut: dto.checkOut, rooms: dto.rooms, walkIn: dto.walkIn ?? false } });
+      if (houseUse) await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.house_use', entity: 'reservation', entityId: res.id, after: { code, rooms: picked.map((r) => r.number), checkIn: dto.checkIn, checkOut: dto.checkOut, reason: dto.houseUseReason!.trim() }, sensitive: true });
       return tx.reservation.findUniqueOrThrow({ where: { id: res.id }, include: { guest: true, rooms: { include: { room: { select: { number: true, kind: true } } } }, folios: true } });
     }
   }

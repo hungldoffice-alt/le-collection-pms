@@ -1,11 +1,12 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { ArInvoiceStatus, ReservationStatus, Role, RoomKind, RoomNightKind } from '@lc/db';
+import { ArInvoiceStatus, ReservationStatus, Role, RoomNightKind } from '@lc/db';
 import { addDays, fromDbDate, NON_REVENUE_DEPARTMENTS, toDbDate, type IsoDate } from '@lc/shared';
 import { AuthUser, can } from '../auth/auth.types';
 import type { ReportColumn, TableData } from '../common/xlsx';
 import { PrismaService } from '../prisma/prisma.service';
 import { controlOverrides, controlVoids, rateHistory } from './control-reports';
 import { rateSuggestions, revenuePace } from './rms';
+import { SELLABLE_ROOM, SOLD_NIGHT } from '../common/sellable';
 
 type Param = 'property' | 'date' | 'range' | 'asOf';
 export interface ReportQuery { propertyId?: string; date?: string; from?: string; to?: string; asOf?: string }
@@ -390,12 +391,12 @@ export class ReportsService {
 
   // ------------------------------------------------------------ quản lý, kinh doanh
 
-  /** Phòng bán được (không tính phòng cha "nguyên căn" để không đếm trùng), phòng đã bán, phòng hỏng theo ngày */
+  /** Phòng bán được (không tính phòng cha "nguyên căn" để không đếm trùng, không tính loại phòng Nội bộ và đặt phòng Nội bộ / Khách mời), phòng đã bán, phòng hỏng theo ngày */
   private async roomStats(propertyIds: string[], from: IsoDate, to: IsoDate) {
-    const rooms = await this.prisma.room.groupBy({ by: ['propertyId'], where: { propertyId: { in: propertyIds }, isActive: true, kind: { not: RoomKind.WHOLE_VILLA } }, _count: { _all: true } });
+    const rooms = await this.prisma.room.groupBy({ by: ['propertyId'], where: { propertyId: { in: propertyIds }, ...SELLABLE_ROOM }, _count: { _all: true } });
     const nights = await this.prisma.roomNight.groupBy({
       by: ['propertyId', 'night', 'kind'],
-      where: { propertyId: { in: propertyIds }, night: { gte: toDbDate(from), lte: toDbDate(to) }, room: { isActive: true, kind: { not: RoomKind.WHOLE_VILLA } } },
+      where: { propertyId: { in: propertyIds }, night: { gte: toDbDate(from), lte: toDbDate(to) }, room: SELLABLE_ROOM, AND: [SOLD_NIGHT] },
       _count: { _all: true },
     });
     const total = new Map(rooms.map((r) => [r.propertyId, r._count._all]));
@@ -411,7 +412,7 @@ export class ReportsService {
   /** Doanh thu phòng đã có trên sổ theo đêm: giá từng đêm (nếu có) hoặc giá mỗi đêm của dòng phòng */
   private async onBooks(pid: string, from: IsoDate, to: IsoDate) {
     const ns = await this.prisma.roomNight.findMany({
-      where: { propertyId: pid, kind: RoomNightKind.OCCUPIED, night: { gte: toDbDate(from), lte: toDbDate(to) }, reservationRoom: { reservation: { status: { in: LIVE } } } },
+      where: { propertyId: pid, kind: RoomNightKind.OCCUPIED, night: { gte: toDbDate(from), lte: toDbDate(to) }, room: { roomType: { isSellable: true } }, reservationRoom: { reservation: { status: { in: LIVE }, houseUse: false } } },
       select: {
         night: true,
         room: { select: { roomType: { select: { id: true, code: true, name: true } } } },
@@ -523,7 +524,7 @@ export class ReportsService {
     const revenue = sum(books, (b) => b.rate);
     let roomsInPeriod = 0;
     if (by === 'roomType') {
-      const types = await this.prisma.room.groupBy({ by: ['roomTypeId'], where: { propertyId: c.pid!, isActive: true }, _count: { _all: true } });
+      const types = await this.prisma.room.groupBy({ by: ['roomTypeId'], where: { propertyId: c.pid!, ...SELLABLE_ROOM }, _count: { _all: true } });
       const days = Math.round((Date.parse(c.to) - Date.parse(c.from)) / 864e5) + 1;
       for (const t of types) { if (!m.has(t.roomTypeId)) { const rt = await this.prisma.roomType.findUnique({ where: { id: t.roomTypeId } }); m.set(t.roomTypeId, { key: rt ? `${rt.code} · ${rt.name}` : t.roomTypeId, segment: '', nights: 0, revenue: 0n, res: new Set() }); } }
       roomsInPeriod = types.reduce((a, t) => a + t._count._all, 0) * days;

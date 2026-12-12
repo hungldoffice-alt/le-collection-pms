@@ -402,6 +402,7 @@ export class MiceService {
     this.editable(e);
     const rt = await this.prisma.roomType.findUnique({ where: { id: dto.roomTypeId } });
     if (!rt || rt.propertyId !== e.propertyId) throw new BadRequestException('Hạng phòng không thuộc cơ sở của sự kiện');
+    if (!rt.isSellable && dto.rooms > 0) throw new BadRequestException('Loại phòng Nội bộ không mở bán, không giữ khối cho sự kiện');
     const nights = nightsBetween(dto.from, addDays(dto.to, 1));
     if (nights.length > 31) throw new BadRequestException('Một lần đặt khối tối đa 31 đêm');
     if (HOLDING.includes(e.status) && dto.rooms > 0) await this.checkBlockCapacity(e, dto.roomTypeId, nights, dto.rooms);
