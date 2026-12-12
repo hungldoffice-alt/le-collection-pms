@@ -86,9 +86,11 @@ export class WorkspaceService {
     ]);
     const occ = await this.prisma.roomNight.count({ where: { propertyId, night: bd, kind: 'OCCUPIED', AND: [SOLD_NIGHT] } });
     const sellable = Math.max(total - ooo, 1);
-    const [requests, feedback] = await Promise.all([
+    const [requests, feedback, incidents, lowSurveys] = await Promise.all([
       this.prisma.guestRequest.count({ where: { propertyId, status: 'NEW' } }),
       this.prisma.stayFeedback.count({ where: { propertyId, needsAttention: true, handledAt: null } }),
+      this.prisma.stayIncident.count({ where: { propertyId, status: { in: ['OPEN', 'IN_PROGRESS'] } } }),
+      this.prisma.staySurvey.count({ where: { propertyId, needsAttention: true, handledAt: null, submittedAt: { not: null } } }),
     ]);
     return {
       stats: [
@@ -103,6 +105,8 @@ export class WorkspaceService {
         this.task('departures', 'Khách đến hạn trả phòng', dep, `/front-desk?${q}&tab=departures`),
         this.task('requests', 'Yêu cầu khách chưa nhận', requests, `/requests?${q}`, 'warn'),
         this.task('feedback', 'Đánh giá dưới 4 sao chưa xử lý', feedback, `/requests?${q}&tab=feedback`, 'warn'),
+        this.task('incidents', 'Sự cố của khách chưa xử lý', incidents, `/requests?${q}&tab=incidents`, 'warn'),
+        this.task('survey-low', 'Khảo sát sau lưu trú điểm thấp chưa xử lý', lowSurveys, `/messages?${q}&tab=surveys`, 'warn'),
         this.task('waitlist', 'Đặt phòng đang chờ (waitlist)', waitlist, `/reservations?${q}&status=WAITLIST`),
       ],
     };
@@ -258,6 +262,7 @@ export class WorkspaceService {
       this.prisma.employmentContract.count({ where: { status: 'ACTIVE', endDate: { gte: bd, lte: new Date(bd.getTime() + 30 * DAY) }, employee: { propertyId } } }),
       this.prisma.timesheetPeriod.findUnique({ where: { propertyId_month: { propertyId, month: prevMonth } }, select: { lockedAt: true } }),
     ]);
+    const otPending = await this.prisma.attendance.count({ where: { otDecidedAt: null, OR: [{ otRequestedMinutes: { gt: 0 } }, { nightRequestedMinutes: { gt: 0 } }], AND: [{ OR: [{ propertyId }, { workedPropertyId: propertyId }] }] } });
     return {
       stats: [
         { key: 'present', label: 'Có mặt hôm nay', value: `${present}/${rostered}`, sub: 'đã chấm / xếp ca' },
@@ -265,6 +270,7 @@ export class WorkspaceService {
       ],
       tasks: [
         this.task('leave', 'Đơn nghỉ phép chờ duyệt', leave, `/hr?${q}&tab=leave`),
+        this.task('ot-pending', 'Tăng ca / làm đêm chờ quản lý duyệt', otPending, `/hr?${q}&tab=overtime`, 'warn'),
         this.task('contracts', 'Hợp đồng lao động hết hạn trong 30 ngày', expiring, `/hr?${q}&tab=staff`, 'warn'),
         this.task('timesheet', `Bảng công tháng ${prevMonth.slice(5)}/${prevMonth.slice(0, 4)} chưa khoá`, ts?.lockedAt ? 0 : 1, `/hr?${q}&tab=timesheet&month=${prevMonth}`),
       ],

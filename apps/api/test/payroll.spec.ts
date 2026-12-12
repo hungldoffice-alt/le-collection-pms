@@ -69,6 +69,10 @@ describe('Tính lương', () => {
 
     it('lập từ bảng công khoá, duyệt ghi sổ, chi lương, chặn mở khoá và huỷ sau khi chi', async () => {
       await hr.post(`/api/properties/${P}/payroll`).send({ month: M }).expect(409); // bảng công chưa khoá
+      // Phase 29: tăng ca nhân sự nhập phải được quản lý duyệt trước khi khoá bảng công
+      await hr.post(`/api/properties/${P}/timesheet/lock`).send({ month: M }).expect(409);
+      const ot = await ctx.prisma.attendance.findFirstOrThrow({ where: { employeeId: e1.id, otRequestedMinutes: 120 } });
+      await a.post(`/api/attendance/${ot.id}/decide-ot`).send({ otMinutes: 120, nightMinutes: 0 }).expect(200);
       await hr.post(`/api/properties/${P}/timesheet/lock`).send({ month: M }).expect(201);
       const run = (await hr.post(`/api/properties/${P}/payroll`).send({ month: M }).expect(201)).body;
       expect(run.lineCount).toBe(2);

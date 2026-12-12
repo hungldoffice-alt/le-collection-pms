@@ -21,6 +21,7 @@ const T = {
     recommend: 'Quý khách có giới thiệu chúng tôi cho bạn bè, người thân?', low: 'Chắc chắn không', high: 'Chắc chắn có',
     comment: 'Điều quý khách thích nhất, hoặc điều chúng tôi nên làm tốt hơn', send: 'Gửi khảo sát',
     thanks: 'Cảm ơn quý khách! Hẹn gặp lại tại Phú Quốc.', sorry: 'Cảm ơn quý khách đã chia sẻ. Quản lý sẽ liên hệ để lắng nghe thêm.',
+    review: 'Nếu quý khách hài lòng, xin dành một phút chia sẻ cảm nhận để nhiều du khách biết đến chúng tôi:',
     done: 'Quý khách đã gửi khảo sát này. Cảm ơn quý khách!', expired: 'Khảo sát đã hết hạn. Cảm ơn quý khách đã lưu trú cùng chúng tôi.',
   },
   en: {
@@ -28,9 +29,12 @@ const T = {
     recommend: 'How likely are you to recommend us to friends and family?', low: 'Not at all', high: 'Extremely likely',
     comment: 'What did you enjoy most, or what could we do better?', send: 'Send',
     thanks: 'Thank you! We hope to welcome you back to Phu Quoc.', sorry: 'Thank you for telling us. A manager will reach out to hear more.',
+    review: 'If you enjoyed your stay, a short public review would mean a lot to us:',
     done: 'You have already completed this survey. Thank you!', expired: 'This survey has closed. Thank you for staying with us.',
   },
 };
+
+const REVIEW_NAME: Record<string, string> = { google: 'Google', tripadvisor: 'Tripadvisor', booking: 'Booking.com', agoda: 'Agoda', expedia: 'Expedia' };
 
 const dmy = (d: string, lang: 'vi' | 'en') => new Date(d + 'T00:00:00Z').toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
@@ -42,6 +46,7 @@ export function SurveyForm({ token, view }: { token: string; view: SurveyView })
   const [comment, setComment] = useState('');
   const [result, setResult] = useState<'thanks' | 'sorry' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [links, setLinks] = useState<{ name: string; url: string }[]>([]);
   const [pending, start] = useTransition();
   const accent = propertyStyle(view.property.id);
   const closed = view.submitted ? t.done : view.expired ? t.expired : result === 'thanks' ? t.thanks : result === 'sorry' ? t.sorry : null;
@@ -68,7 +73,21 @@ export function SurveyForm({ token, view }: { token: string; view: SurveyView })
       <PropertyStripe />
 
       {closed ? (
-        <p className="px-5 py-12 text-center text-lg">{closed}</p>
+        <div className="space-y-5 px-5 py-12 text-center">
+          <p className="text-lg">{closed}</p>
+          {result === 'thanks' && links.length > 0 && (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">{t.review}</p>
+              <ul className="flex flex-col gap-2">
+                {links.map((l) => (
+                  <li key={l.name}>
+                    <a href={l.url} target="_blank" rel="noopener noreferrer" className="flex h-12 items-center justify-center rounded-md border font-medium capitalize">{REVIEW_NAME[l.name] ?? l.name}</a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
       ) : (
         <form
           className="space-y-8 px-5 py-6"
@@ -77,6 +96,7 @@ export function SurveyForm({ token, view }: { token: string; view: SurveyView })
             start(async () => {
               const r = await submitSurvey(token, { rating, recommend: recommend ?? undefined, comment: comment.trim() || undefined });
               if (r.error) return setError(r.error);
+              setLinks(r.reviewLinks ?? []);
               setResult(r.needsAttention ? 'sorry' : 'thanks');
             });
           }}

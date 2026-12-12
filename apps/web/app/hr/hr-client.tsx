@@ -321,13 +321,20 @@ export function EndContractButton({ id, today }: { id: string; today: string }) 
 
 // ------------------------------------------------------------ tự phục vụ
 
+/** Vị trí điện thoại (nếu cho phép), tối đa 6 giây; không có thì chấm theo mạng nội bộ */
+const where = () =>
+  new Promise<{ lat: number; lng: number } | undefined>((ok) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return ok(undefined);
+    navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude }), () => ok(undefined), { timeout: 6000, maximumAge: 60_000 });
+  });
+
 export function ClockButtons({ open }: { open: boolean }) {
   const { go, pending, note, setMsg } = useAct();
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-2 gap-3">
-        <button className={cn(ui.primary, 'h-14 text-base')} disabled={pending || open} onClick={() => go(() => clock('IN'), (d) => setMsg(`Đã chấm vào lúc ${d.time}${d.lateMinutes ? `, muộn ${d.lateMinutes} phút` : ''}`))}>Vào ca</button>
-        <button className={cn(ui.ghost, 'h-14 text-base')} disabled={pending || !open} onClick={() => go(() => clock('OUT'), (d) => setMsg(`Đã chấm ra lúc ${d.time}`))}>Ra ca</button>
+        <button className={cn(ui.primary, 'h-14 text-base')} disabled={pending || open} onClick={() => go(async () => clock('IN', await where()), (d) => setMsg(`Đã chấm vào lúc ${d.time}${d.lateMinutes ? `, muộn ${d.lateMinutes} phút` : ''}`))}>Vào ca</button>
+        <button className={cn(ui.ghost, 'h-14 text-base')} disabled={pending || !open} onClick={() => go(async () => clock('OUT', await where()), (d) => setMsg(`Đã chấm ra lúc ${d.time}${d.otRequestedMinutes ? `, ${d.otRequestedMinutes} phút quá ca chờ quản lý duyệt tăng ca` : ''}`))}>Ra ca</button>
       </div>
       {note}
     </div>

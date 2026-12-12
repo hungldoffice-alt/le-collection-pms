@@ -1,0 +1,107 @@
+'use client';
+import { useState, useTransition } from 'react';
+import { INCIDENT_CATEGORY_VI, INCIDENT_STATUS_VI, type KeyCredential, type StayIncident } from '@/lib/api';
+import { ui } from '@/lib/ui';
+import { cn } from '@/lib/utils';
+import { addIncident, reissueKeys, updateIncident } from '../actions';
+
+const SEV_VI = { LOW: 'Nhẹ', MEDIUM: 'Vừa', HIGH: 'Nặng' } as const;
+const time = (s: string) => new Date(s).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+/** Phase 30: sự cố trong kỳ ở: ghi nhận, đang xử lý, đóng kèm cách bù đắp cho khách */
+export function IncidentsPanel({ resId, list, rooms, canEdit, canResolve }: { resId: string; list: StayIncident[]; rooms: string[]; canEdit: boolean; canResolve: boolean }) {
+  const [adding, setAdding] = useState(false);
+  const [cat, setCat] = useState('ROOM');
+  const [sev, setSev] = useState('MEDIUM');
+  const [room, setRoom] = useState(rooms.length === 1 ? rooms[0] : '');
+  const [desc, setDesc] = useState('');
+  const [err, setErr] = useState<string>();
+  const [busy, start] = useTransition();
+  const open = list.filter((i) => i.status !== 'RESOLVED');
+  return (
+    <section className="rounded-xl border bg-card p-4" aria-labelledby="incidents-h">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="incidents-h" className="font-medium">Sự cố trong kỳ ở {open.length > 0 && <span className="text-destructive">({open.length} chưa xử lý)</span>}</h2>
+        {canEdit && !adding && <button className={ui.small} onClick={() => setAdding(true)}>Ghi sự cố</button>}
+      </div>
+      {adding && (
+        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+          <label className="text-sm">Loại<select className={cn(ui.input, 'mt-1')} value={cat} onChange={(e) => setCat(e.target.value)}>{Object.entries(INCIDENT_CATEGORY_VI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label className="text-sm">Mức độ<select className={cn(ui.input, 'mt-1')} value={sev} onChange={(e) => setSev(e.target.value)}>{Object.entries(SEV_VI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          {rooms.length > 1 && <label className="text-sm">Phòng<select className={cn(ui.input, 'mt-1')} value={room} onChange={(e) => setRoom(e.target.value)}><option value="">Cả đặt phòng</option>{rooms.map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
+          <label className="text-sm sm:col-span-3">Mô tả<textarea className={cn(ui.input, 'mt-1 min-h-16')} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Ví dụ: điều hoà phòng 203 không mát, khách phàn nàn lúc 22:00" /></label>
+          <div className="flex gap-2 sm:col-span-3">
+            <button className={ui.primary} disabled={busy || desc.trim().length < 5} onClick={() => start(async () => { const r = await addIncident(resId, { category: cat, severity: sev, description: desc.trim(), roomNumber: room || undefined }); setErr(r.error); if (!r.error) { setAdding(false); setDesc(''); } })}>Lưu sự cố</button>
+            <button className={ui.small} onClick={() => setAdding(false)}>Huỷ</button>
+          </div>
+        </div>
+      )}
+      {err && <p className="mt-2 text-sm text-destructive">{err}</p>}
+      {list.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">Chưa có sự cố nào.</p>
+      ) : (
+        <ul className="mt-3 divide-y text-sm">
+          {list.map((i) => <IncidentRow key={i.id} resId={resId} i={i} canResolve={canResolve} />)}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function IncidentRow({ resId, i, canResolve }: { resId: string; i: StayIncident; canResolve: boolean }) {
+  const [note, setNote] = useState(i.recoveryNote ?? '');
+  const [comp, setComp] = useState(i.compensation ?? '');
+  const [err, setErr] = useState<string>();
+  const [busy, start] = useTransition();
+  const save = (status: string) => start(async () => setErr((await updateIncident(resId, i.id, { status, recoveryNote: note.trim() || undefined, compensation: comp || undefined })).error));
+  return (
+    <li className="space-y-2 py-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span><span className="font-medium">{INCIDENT_CATEGORY_VI[i.category] ?? i.category}</span>{i.roomNumber && ` · phòng ${i.roomNumber}`} · {SEV_VI[i.severity]} · {time(i.createdAt)} · {i.reportedBy}</span>
+        <span className={cn('text-xs font-medium', i.status === 'RESOLVED' ? 'text-success' : 'text-destructive')}>{INCIDENT_STATUS_VI[i.status]}</span>
+      </div>
+      <p>{i.description}</p>
+      {i.status === 'RESOLVED' ? (
+        <p className="text-muted-foreground">Đã xử lý: {i.recoveryNote}{i.compensation ? ` · bù đắp ${Number(i.compensation).toLocaleString('vi-VN')} ₫` : ''}{i.resolvedBy ? ` · ${i.resolvedBy}` : ''}</p>
+      ) : canResolve ? (
+        <div className="grid gap-2 sm:grid-cols-[1fr_10rem_auto_auto]">
+          <input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Đã làm gì cho khách (bắt buộc khi đóng)" aria-label="Cách xử lý" />
+          <input className={ui.input} inputMode="numeric" value={comp} onChange={(e) => setComp(e.target.value.replace(/\D/g, ''))} placeholder="Bù đắp (₫)" aria-label="Giá trị bù đắp" />
+          {i.status === 'OPEN' && <button className={ui.small} disabled={busy} onClick={() => save('IN_PROGRESS')}>Đang xử lý</button>}
+          <button className={ui.small} disabled={busy || note.trim().length < 10} onClick={() => save('RESOLVED')}>Đóng sự cố</button>
+        </div>
+      ) : null}
+      {err && <p className="text-destructive">{err}</p>}
+    </li>
+  );
+}
+
+/** Phase 31: thẻ phòng đã cấp; cấp lại khi mất thẻ */
+export function KeysPanel({ resId, keys, canReissue }: { resId: string; keys: KeyCredential[]; canReissue: boolean }) {
+  const [reason, setReason] = useState('');
+  const [err, setErr] = useState<string>();
+  const [busy, start] = useTransition();
+  const active = keys.filter((k) => k.status === 'ACTIVE');
+  return (
+    <section className="rounded-xl border bg-card p-4" aria-labelledby="keys-h">
+      <h2 id="keys-h" className="font-medium">Thẻ phòng</h2>
+      <p className="mt-1 text-xs text-muted-foreground">Cấp khi nhận phòng, hết hạn sau giờ trả phòng; thu hồi ngay khi đổi phòng, trả phòng. Chưa nối khoá cửa: PMS chỉ ghi nhận.</p>
+      {keys.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Chưa cấp thẻ.</p> : (
+        <ul className="mt-2 space-y-1 text-sm">
+          {keys.map((k) => (
+            <li key={k.id} className={cn(k.status === 'REVOKED' && 'text-muted-foreground line-through')}>
+              Phòng {k.roomNumber} · hiệu lực đến {time(k.validUntil)} · cấp {time(k.issuedAt)}{k.issuedBy ? ` bởi ${k.issuedBy}` : ''}{k.status === 'REVOKED' ? ` · đã thu hồi (${k.revokeReason})` : ''}
+            </li>
+          ))}
+        </ul>
+      )}
+      {canReissue && active.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <input className={cn(ui.input, 'max-w-xs')} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do cấp lại (mất thẻ...)" aria-label="Lý do cấp lại" />
+          <button className={ui.small} disabled={busy || reason.trim().length < 5} onClick={() => start(async () => { const r = await reissueKeys(resId, reason.trim()); setErr(r.error); if (!r.error) setReason(''); })}>Thu hồi và cấp lại</button>
+        </div>
+      )}
+      {err && <p className="mt-2 text-sm text-destructive">{err}</p>}
+    </section>
+  );
+}

@@ -7,6 +7,7 @@ import { LinkTabs } from '@/components/ui/link-tabs';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { MessageRow, RunNowButton, SurveyCard, TemplateEditor } from './messages-client';
+import { ReviewLinksForm } from './review-links';
 import { CHANNEL_LABEL, type MsgChannel, type MsgStatus, type Outbox, type SurveyBoard, type Template } from './types';
 
 const STAFF = ['FRONT_OFFICE', 'MANAGER', 'VIEWER'];
@@ -33,6 +34,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: { p
     api<SurveyBoard>(`/properties/${pid}/surveys?from=${from}&to=${bd}`),
     tab === 'templates' ? api<Template[]>('/message-templates') : Promise.resolve([] as Template[]),
   ]);
+  const reviewLinks = tab === 'surveys' ? await api<Record<string, string>>(`/properties/${pid}/review-links`).catch(() => ({})) : {};
   const s = surveys.summary;
   const off = (Object.keys(outbox.channels) as MsgChannel[]).filter((c) => !outbox.channels[c]);
 
@@ -77,6 +79,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: { p
         </>
       )}
 
+      {tab === 'surveys' && <ReviewLinksForm pid={pid} initial={reviewLinks} canEdit={isManager} />}
       {tab === 'surveys' &&
         (surveys.items.length === 0 ? (
           <EmptyState title="Chưa có khảo sát trong 30 ngày" description="Khách nhận liên kết khảo sát trong tin cảm ơn sau khi trả phòng. Dưới 4 sao hoặc điểm giới thiệu từ 6 trở xuống sẽ cần xử lý." />

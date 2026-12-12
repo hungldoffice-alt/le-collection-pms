@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { DailyAttendance, Employee, LeaveRequestRow, LeaveType, Me, Property, RosterView, ScGrade, TimesheetView, TrainingView, WorkShift } from '@/lib/api';
+import type { ClockPolicy, PendingOt, DailyAttendance, Employee, LeaveRequestRow, LeaveType, Me, Property, RosterView, ScGrade, TimesheetView, TrainingView, WorkShift } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader, Stat } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
@@ -12,12 +12,14 @@ import { EmployeeForm, EmployeeStatus } from '../sc/sc-client';
 import { addDaysIso, ATT_VI, LEAVE_STATUS_VI, mondayOf, TRAINING_KIND_VI, TRAINING_RESULT_VI, vnToday, WEEKDAY } from './labels';
 import { AttendanceDialog, CompDialog, LeaveActions, LeaveDialog, LockButton, RosterGrid, ShiftDialog, TrainingDialog } from './hr-client';
 import { money } from '@/lib/format';
+import { ClockPolicyForm, OtRow } from './overtime-client';
 
 const TABS = [
   ['roster', 'Lịch ca'],
   ['attendance', 'Chấm công'],
   ['leave', 'Nghỉ phép'],
   ['timesheet', 'Bảng công'],
+  ['overtime', 'Tăng ca'],
   ['training', 'Đào tạo'],
   ['staff', 'Nhân viên'],
   ['shifts', 'Ca làm việc'],
@@ -53,6 +55,7 @@ export default async function HrPage({ searchParams: sp }: { searchParams: SP })
       {tab === 'attendance' && <AttendanceTab pid={pid} date={sp.date && DATE.test(sp.date) ? sp.date : today} href={href} canEdit={canEdit} />}
       {tab === 'leave' && <LeaveTab pid={pid} status={sp.status} href={href} canEdit={canEdit} me={me} />}
       {tab === 'timesheet' && <TimesheetTab pid={pid} month={sp.month && MONTH.test(sp.month) ? sp.month : today.slice(0, 7)} href={href} canEdit={canEdit} isManager={isManager} />}
+      {tab === 'overtime' && <OvertimeTab pid={pid} isManager={isManager} props={props} />}
       {tab === 'training' && <TrainingTab pid={pid} year={sp.month && /^\d{4}$/.test(sp.month) ? Number(sp.month) : Number(today.slice(0, 4))} href={href} canEdit={canEdit} />}
       {tab === 'staff' && <StaffTab pid={pid} canEdit={canEdit} />}
       {tab === 'shifts' && <ShiftsTab pid={pid} canEdit={canEdit} />}
@@ -291,6 +294,23 @@ async function TrainingTab({ pid, year, href, canEdit }: { pid: string; year: nu
           </TableBody>
         </Table>
       )}
+    </div>
+  );
+}
+
+/** Phase 29: tăng ca / làm đêm theo chấm công chờ quản lý duyệt; chỉ phần được duyệt vào bảng lương */
+async function OvertimeTab({ pid, isManager, props }: { pid: string; isManager: boolean; props: Property[] }) {
+  const [rows, policy] = await Promise.all([api<PendingOt[]>(`/properties/${pid}/overtime-pending`), api<ClockPolicy>(`/properties/${pid}/clock-policy`)]);
+  const names = Object.fromEntries(props.map((p) => [p.id, p.name]));
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">Khi nhân viên chấm ra muộn hơn giờ hết ca từ 15 phút, hoặc làm trong khung 22:00–06:00, hệ thống ghi thành đề nghị. Bảng công không khoá được khi còn đề nghị chưa duyệt. Không tự duyệt cho chính mình.</p>
+      {rows.length === 0 ? (
+        <EmptyState title="Không có tăng ca chờ duyệt" description="Đề nghị mới hiện ở đây sau khi nhân viên chấm ra ca." />
+      ) : (
+        <ul className="divide-y rounded-xl border bg-card">{rows.map((r) => <OtRow key={r.id} r={r} names={names} canDecide={isManager} />)}</ul>
+      )}
+      <ClockPolicyForm pid={pid} p={policy} canEdit={isManager} />
     </div>
   );
 }

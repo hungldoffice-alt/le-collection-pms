@@ -47,7 +47,7 @@ export const availability = async (propertyId: string, from: string, to: string)
 export const createReservation = (body: Record<string, unknown>) => run(() => send<{ id: string; code: string }>('/reservations', 'POST', body), [], (d) => ({ text: `Đã tạo đặt phòng ${d.code}` }));
 export const updateReservation = (id: string, body: Record<string, unknown>) => run(() => send(`/reservations/${id}`, 'PATCH', body), [`/reservations/${id}`]);
 export const checkIn = (id: string, dirtyReason?: string) => run(() => send(`/reservations/${id}/check-in`, 'POST', dirtyReason ? { dirtyReason } : undefined), [`/reservations/${id}`], async () => { const w = await who(id); return { text: `Đã nhận ${w.rooms}${w.guest ? ` cho khách ${w.guest}` : ''}` }; });
-export const checkOut = (id: string, payments: { folioId: string; method: string; amount: string; reference?: string }[] = []) => run(() => send(`/reservations/${id}/check-out`, 'POST', { payments }), [`/reservations/${id}`], async () => { const w = await who(id); return { text: `Đã trả ${w.rooms}${w.guest ? `, khách ${w.guest}` : ''}`, detail: 'Phòng chuyển sang Bẩn để buồng phòng dọn.', undo: { key: 'undoCheckOut', args: [id], perm: 'FO.CHECKOUT.UNDO' } }; });
+export const checkOut = (id: string, payments: { folioId: string; method: string; amount: string; reference?: string }[] = [], ackOpenIncidents = false) => run(() => send(`/reservations/${id}/check-out`, 'POST', { payments, ...(ackOpenIncidents ? { ackOpenIncidents: true } : {}) }), [`/reservations/${id}`], async () => { const w = await who(id); return { text: `Đã trả ${w.rooms}${w.guest ? `, khách ${w.guest}` : ''}`, detail: 'Phòng chuyển sang Bẩn để buồng phòng dọn.', undo: { key: 'undoCheckOut', args: [id], perm: 'FO.CHECKOUT.UNDO' } }; });
 export const undoCheckOut = (id: string) => run(() => send(`/reservations/${id}/undo-check-out`, 'POST'), [`/reservations/${id}`], async () => { const w = await who(id); return { text: `Đã huỷ trả phòng, ${w.rooms} trở lại đang ở` }; });
 export const addFolio = (id: string, label: string) => run(() => send(`/reservations/${id}/folios`, 'POST', { label }), [`/reservations/${id}`], () => ({ text: `Đã thêm folio "${label}"` }));
 export const voidLine = (lineId: string, resId: string, reason: string) => run(() => send(`/folio-lines/${lineId}/void`, 'POST', { reason }), [`/reservations/${resId}`], () => ({ text: 'Đã huỷ khoản phí' }));
@@ -80,3 +80,11 @@ export const copyReservation = (id: string, checkIn: string, checkOut: string) =
 export const setExtraBed = (id: string, body: { reservationRoomId: string; extraBeds: number; extraBedRate?: string }) => run(() => send(`/reservations/${id}/extra-bed`, 'POST', body), [`/reservations/${id}`]);
 export const addSharer = (id: string, body: { fullName: string; nationality?: string; roomId?: string; ownFolio?: boolean }) => run(() => send(`/reservations/${id}/sharers`, 'POST', body), [`/reservations/${id}`]);
 export const breakShare = (id: string, occupantId: string) => run(() => send(`/reservations/${id}/sharers/${occupantId}/break`, 'POST'), [`/reservations/${id}`]);
+
+// Phase 30: sự cố trong kỳ ở
+export const addIncident = (id: string, input: { category: string; severity: string; description: string; roomNumber?: string }) =>
+  run(() => send(`/reservations/${id}/incidents`, 'POST', input), [`/reservations/${id}`, '/requests'], () => ({ text: 'Đã ghi sự cố' }));
+export const updateIncident = (resId: string, incidentId: string, input: { status: string; recoveryNote?: string; compensation?: string }) =>
+  run(() => send(`/incidents/${incidentId}`, 'PATCH', input), [`/reservations/${resId}`, '/requests'], () => ({ text: input.status === 'RESOLVED' ? 'Đã đóng sự cố' : 'Đã cập nhật sự cố' }));
+// Phase 31: thẻ phòng
+export const reissueKeys = (id: string, reason: string) => run(() => send<{ revoked: number; issued: number }>(`/reservations/${id}/keys/reissue`, 'POST', { reason }), [`/reservations/${id}`], (d) => ({ text: `Đã thu hồi ${d.revoked} thẻ, cấp ${d.issued} thẻ mới` }));

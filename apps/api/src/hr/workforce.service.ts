@@ -4,7 +4,8 @@ import { addDays, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
 import { AuthUser, can } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
-import type { AttendanceDto, ContractDto, CopyWeekDto, LeaveRequestDto, ProfileDto, RosterDto, ShiftDto, UpdateShiftDto } from './dto';
+import { clockAllowed, nightMinutesBetween, overtimeRequested } from './labor';
+import type { AttendanceDto, ClockPolicyDto, DecideOtDto, ContractDto, CopyWeekDto, LeaveRequestDto, ProfileDto, RosterDto, ShiftDto, UpdateShiftDto } from './dto';
 
 /** Xem nhân sự: quản lý, kế toán, nhân sự. Sửa: quản lý, nhân sự. */
 export const HR_VIEW: Role[] = [Role.MANAGER, Role.ACCOUNTANT, Role.HR];
@@ -256,6 +257,10 @@ export class WorkforceService {
   async setAttendance(propertyId: string, dto: AttendanceDto, u: AuthUser) {
     const e = await this.employee(dto.employeeId);
     if (e.propertyId !== propertyId) throw new BadRequestException('Nhân viên không thuộc cơ sở');
+    const worked = dto.workedPropertyId && dto.workedPropertyId !== propertyId ? dto.workedPropertyId : null;
+    if (worked && !(await this.prisma.property.findUnique({ where: { id: worked }, select: { id: true } }))) throw new BadRequestException('Không có cơ sở làm việc');
+    // Phase 29: tăng ca / làm đêm chỉ vào bảng lương khi quản lý duyệt; nhân sự nhập thì thành đề nghị chờ duyệt
+    const manager = can(u, [Role.MANAGER], propertyId) && e.userId !== u.id;
     const date = iso(dto.date);
     await this.assertOpen(this.prisma, propertyId, date);
     const r = await this.shiftFor(this.prisma, e.id, date);
@@ -267,21 +272,41 @@ export class WorkforceService {
       checkOut = at(date, dto.checkOut, hm(dto.checkOut) <= hm(dto.checkIn) ? 1 : 0);
     }
     const ev = evaluate(r?.shift ?? null, date, checkIn, checkOut);
-    const data = { propertyId, status: dto.status as AttendanceStatus, checkIn, checkOut, workedMinutes: ev.workedMinutes, lateMinutes: ev.lateMinutes, earlyMinutes: ev.earlyMinutes, otMinutes: dto.otMinutes ?? 0, workDays: dto.workDays !== undefined ? new D(dto.workDays) : dto.status === 'PRESENT' ? ev.workDays : new D(0), source: 'MANUAL', note: dto.note ?? null, updatedBy: u.username };
+    const data = { propertyId, status: dto.status as AttendanceStatus, checkIn, checkOut, workedMinutes: ev.workedMinutes, lateMinutes: ev.lateMinutes, earlyMinutes: ev.earlyMinutes, workDays: dto.workDays !== undefined ? new D(dto.workDays) : dto.status === 'PRESENT' ? ev.workDays : new D(0), source: 'MANUAL', note: dto.note ?? null, updatedBy: u.username, workedPropertyId: worked,
+      ...(manager
+        ? { otMinutes: dto.otMinutes ?? 0, nightMinutes: dto.nightMinutes ?? 0, otRequestedMinutes: dto.otMinutes ?? 0, nightRequestedMinutes: dto.nightMinutes ?? 0, otDecidedAt: dto.otMinutes || dto.nightMinutes ? new Date() : null, otDecidedBy: dto.otMinutes || dto.nightMinutes ? u.username : null }
+        : { otMinutes: 0, nightMinutes: 0, otRequestedMinutes: dto.otMinutes ?? 0, nightRequestedMinutes: dto.nightMinutes ?? 0, otDecidedAt: null, otDecidedBy: null }) };
     return this.prisma.$transaction(async (tx) => {
       const before = await tx.attendance.findUnique({ where: { employeeId_date: { employeeId: e.id, date: toDbDate(date) } } });
       if (before?.status === AttendanceStatus.LEAVE) throw new ConflictException('Ngày này có đơn nghỉ đã duyệt: huỷ đơn trước');
       const a = await tx.attendance.upsert({ where: { employeeId_date: { employeeId: e.id, date: toDbDate(date) } }, create: { employeeId: e.id, date: toDbDate(date), ...data }, update: data });
-      await this.audit.log(tx, { actor: u.username, propertyId, action: 'hr.attendance.set', entity: 'attendance', entityId: a.id, before: before ? { status: before.status, workDays: before.workDays, checkIn: before.checkIn, checkOut: before.checkOut } : null, after: { status: a.status, workDays: a.workDays, checkIn: dto.checkIn, checkOut: dto.checkOut, otMinutes: a.otMinutes } });
+      await this.audit.log(tx, { actor: u.username, propertyId, action: 'hr.attendance.set', entity: 'attendance', entityId: a.id, before: before ? { status: before.status, workDays: before.workDays, checkIn: before.checkIn, checkOut: before.checkOut } : null, after: { status: a.status, workDays: a.workDays, checkIn: dto.checkIn, checkOut: dto.checkOut, otMinutes: a.otMinutes, nightMinutes: a.nightMinutes, otRequestedMinutes: a.otRequestedMinutes, workedPropertyId: a.workedPropertyId } });
       return a;
     });
   }
 
   /** Nhân viên tự chấm công bằng tài khoản được liên kết hồ sơ */
-  async clock(u: AuthUser, action: 'IN' | 'OUT', now = new Date()) {
+  async clock(u: AuthUser, action: 'IN' | 'OUT', now = new Date(), where: { ip?: string; lat?: number; lng?: number; propertyId?: string } = {}) {
     const e = await this.prisma.employee.findUnique({ where: { userId: u.id } });
     if (!e || e.status === EmploymentStatus.TERMINATED) throw new ForbiddenException('Tài khoản chưa gắn với hồ sơ nhân viên');
     const today = localDate(now);
+    // Phase 29: cơ sở làm thực tế: chọn khi chấm vào, hoặc theo ca được xếp; ra ca theo bản ghi đang mở
+    let site = e.propertyId;
+    if (action === 'IN') {
+      const r = await this.shiftFor(this.prisma, e.id, today);
+      site = where.propertyId ?? r?.shift?.propertyId ?? e.propertyId;
+      if (site !== e.propertyId && r?.shift?.propertyId !== site && !can(u, Object.values(Role), site)) throw new ForbiddenException('Bạn không được xếp ca hay phân quyền ở cơ sở này');
+    } else {
+      const open = await this.prisma.attendance.findFirst({ where: { employeeId: e.id, checkOut: null, checkIn: { not: null, gte: new Date(now.getTime() - 16 * 3600_000) } }, orderBy: { checkIn: 'desc' }, select: { workedPropertyId: true } });
+      site = open?.workedPropertyId ?? e.propertyId;
+    }
+    const policy = await this.prisma.clockPolicy.findUnique({ where: { propertyId: site } });
+    const reject = clockAllowed(policy, where.ip ?? '', where.lat, where.lng);
+    if (reject) {
+      await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: u.username, propertyId: site, action: 'hr.clock_rejected', entity: 'employee', entityId: e.id, after: { action, ip: where.ip ?? null, hasLocation: where.lat !== undefined, reason: reject } }));
+      throw new ForbiddenException(`Không chấm công được: ${reject}`);
+    }
+    const workedPropertyId = site !== e.propertyId ? site : null;
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'clock:' + e.id}))`;
       if (action === 'IN') {
@@ -291,8 +316,8 @@ export class WorkforceService {
         if (cur?.status === AttendanceStatus.LEAVE) throw new ConflictException('Hôm nay bạn có đơn nghỉ đã duyệt');
         const r = await this.shiftFor(tx, e.id, today);
         const ev = evaluate(r?.shift ?? null, today, now, null);
-        const a = await tx.attendance.upsert({ where: { employeeId_date: { employeeId: e.id, date: toDbDate(today) } }, create: { employeeId: e.id, propertyId: e.propertyId, date: toDbDate(today), status: AttendanceStatus.PRESENT, checkIn: now, lateMinutes: ev.lateMinutes, source: 'CLOCK', updatedBy: u.username }, update: { status: AttendanceStatus.PRESENT, checkIn: now, lateMinutes: ev.lateMinutes, source: 'CLOCK', updatedBy: u.username } });
-        return { action, date: today, time: localTime(now), lateMinutes: a.lateMinutes, shift: r?.shift?.code ?? null };
+        const a = await tx.attendance.upsert({ where: { employeeId_date: { employeeId: e.id, date: toDbDate(today) } }, create: { employeeId: e.id, propertyId: e.propertyId, workedPropertyId, date: toDbDate(today), status: AttendanceStatus.PRESENT, checkIn: now, lateMinutes: ev.lateMinutes, source: 'CLOCK', updatedBy: u.username }, update: { status: AttendanceStatus.PRESENT, checkIn: now, lateMinutes: ev.lateMinutes, source: 'CLOCK', updatedBy: u.username, workedPropertyId } });
+        return { action, date: today, time: localTime(now), lateMinutes: a.lateMinutes, shift: r?.shift?.code ?? null, propertyId: site };
       }
       // ra ca: bản ghi còn mở hôm nay, hoặc hôm qua (ca qua đêm) trong vòng 16 giờ
       const open = await tx.attendance.findFirst({ where: { employeeId: e.id, checkOut: null, checkIn: { not: null, gte: new Date(now.getTime() - 16 * 3600_000) } }, orderBy: { checkIn: 'desc' } });
@@ -301,8 +326,11 @@ export class WorkforceService {
       await this.assertOpen(tx, e.propertyId, date);
       const r = await this.shiftFor(tx, e.id, date);
       const ev = evaluate(r?.shift ?? null, date, open.checkIn, now);
-      const a = await tx.attendance.update({ where: { id: open.id }, data: { checkOut: now, workedMinutes: ev.workedMinutes, lateMinutes: ev.lateMinutes, earlyMinutes: ev.earlyMinutes, workDays: ev.workDays, updatedBy: u.username } });
-      return { action, date, time: localTime(now), workedMinutes: a.workedMinutes, earlyMinutes: a.earlyMinutes, workDays: a.workDays };
+      // tăng ca và giờ làm đêm chỉ là đề nghị: quản lý duyệt mới vào bảng lương
+      const otReq = overtimeRequested(r?.shift ? shiftWindow(r.shift, date).end : null, open.checkIn, now, ev.workedMinutes);
+      const nightReq = nightMinutesBetween(open.checkIn, now);
+      const a = await tx.attendance.update({ where: { id: open.id }, data: { checkOut: now, workedMinutes: ev.workedMinutes, lateMinutes: ev.lateMinutes, earlyMinutes: ev.earlyMinutes, workDays: ev.workDays, updatedBy: u.username, otRequestedMinutes: otReq, nightRequestedMinutes: nightReq, otMinutes: 0, nightMinutes: 0, otDecidedAt: null, otDecidedBy: null } });
+      return { action, date, time: localTime(now), workedMinutes: a.workedMinutes, earlyMinutes: a.earlyMinutes, workDays: a.workDays, otRequestedMinutes: otReq, nightRequestedMinutes: nightReq };
     });
   }
 
@@ -517,6 +545,8 @@ export class WorkforceService {
         lateCount: a.filter((x) => x.lateMinutes > 0).length,
         lateMinutes: a.reduce((s, x) => s + x.lateMinutes, 0),
         otHours: Math.round(a.reduce((s, x) => s + x.otMinutes, 0) / 6) / 10,
+        nightHours: Math.round(a.reduce((s, x) => s + x.nightMinutes, 0) / 6) / 10,
+        pendingOt: a.filter((x) => (x.otRequestedMinutes > 0 || x.nightRequestedMinutes > 0) && !x.otDecidedAt).length,
         paidLeave,
         unpaidLeave,
         missingCheckout: a.filter((x) => x.checkIn && !x.checkOut).length,
@@ -533,6 +563,8 @@ export class WorkforceService {
       if (open.length) throw new ConflictException(`Còn ${open.length} nhân viên chưa chấm ra: ${open.slice(0, 5).map((r) => r.employee.code).join(', ')}`);
       const pending = await this.prisma.leaveRequest.count({ where: { employee: { propertyId }, status: LeaveStatus.SUBMITTED, fromDate: { lte: toDbDate(ts.to) }, toDate: { gte: toDbDate(ts.from) } } });
       if (pending) throw new ConflictException(`Còn ${pending} đơn nghỉ trong tháng chưa duyệt`);
+      const ot = ts.rows.reduce((n, r) => n + r.pendingOt, 0);
+      if (ot) throw new ConflictException(`Còn ${ot} ngày công có tăng ca / làm đêm chưa được quản lý duyệt`);
     } else {
       const run = await this.prisma.payrollRun.findFirst({ where: { propertyId, month, status: { in: ['APPROVED', 'PAID'] } } });
       if (run) throw new ConflictException('Bảng lương tháng này đã duyệt; huỷ bảng lương trước khi mở khoá bảng công');
@@ -541,6 +573,53 @@ export class WorkforceService {
       const data = lock ? { lockedAt: new Date(), lockedBy: u.username } : { lockedAt: null, lockedBy: null };
       const p = await tx.timesheetPeriod.upsert({ where: { propertyId_month: { propertyId, month } }, create: { propertyId, month, ...data }, update: data });
       await this.audit.log(tx, { actor: u.username, propertyId, action: lock ? 'hr.timesheet.lock' : 'hr.timesheet.unlock', entity: 'timesheet_period', entityId: p.id, after: { month } });
+      return p;
+    });
+  }
+
+  // ------------------------------------------------------------ Phase 29: duyệt tăng ca / làm đêm, điều kiện chấm công
+
+  /** Ngày công có tăng ca / làm đêm chờ duyệt: của nhân viên cơ sở này, hoặc làm tại cơ sở này */
+  async pendingOt(propertyId: string) {
+    const rows = await this.prisma.attendance.findMany({
+      where: { otDecidedAt: null, OR: [{ otRequestedMinutes: { gt: 0 } }, { nightRequestedMinutes: { gt: 0 } }], AND: [{ OR: [{ propertyId }, { workedPropertyId: propertyId }] }] },
+      include: { employee: { select: { code: true, fullName: true, department: true, propertyId: true } } },
+      orderBy: { date: 'asc' },
+      take: 500,
+    });
+    return rows.map((a) => ({
+      id: a.id, date: fromDbDate(a.date), employee: a.employee, homePropertyId: a.propertyId, workedPropertyId: a.workedPropertyId ?? a.propertyId,
+      checkIn: a.checkIn, checkOut: a.checkOut, workedMinutes: a.workedMinutes, otRequestedMinutes: a.otRequestedMinutes, nightRequestedMinutes: a.nightRequestedMinutes,
+    }));
+  }
+
+  /** Quản lý (cơ sở chính hoặc cơ sở làm thực tế) duyệt số phút tăng ca / làm đêm được tính lương. Không tự duyệt cho mình. */
+  async decideOt(id: string, dto: DecideOtDto, u: AuthUser) {
+    const a = await this.prisma.attendance.findUnique({ where: { id }, include: { employee: { select: { userId: true } } } });
+    if (!a) throw new NotFoundException('Không có ngày công');
+    const site = a.workedPropertyId ?? a.propertyId;
+    if (!can(u, [Role.MANAGER], a.propertyId) && !can(u, [Role.MANAGER], site)) throw new ForbiddenException('Chỉ quản lý duyệt tăng ca');
+    if (a.employee.userId && a.employee.userId === u.id) throw new ForbiddenException('Không tự duyệt tăng ca cho mình');
+    if (dto.otMinutes > Math.max(a.otRequestedMinutes, 0) + 60 || dto.nightMinutes > a.nightRequestedMinutes + 60) throw new BadRequestException('Số phút duyệt vượt quá số phút đề nghị');
+    await this.assertOpen(this.prisma, a.propertyId, fromDbDate(a.date));
+    return this.prisma.$transaction(async (tx) => {
+      const out = await tx.attendance.update({ where: { id }, data: { otMinutes: dto.otMinutes, nightMinutes: dto.nightMinutes, otDecidedAt: new Date(), otDecidedBy: u.username } });
+      await this.audit.log(tx, { actor: u.username, propertyId: site, action: 'hr.ot.decide', entity: 'attendance', entityId: id, before: { otRequestedMinutes: a.otRequestedMinutes, nightRequestedMinutes: a.nightRequestedMinutes }, after: { otMinutes: dto.otMinutes, nightMinutes: dto.nightMinutes, note: dto.note ?? null } });
+      return out;
+    });
+  }
+
+  async clockPolicy(propertyId: string) {
+    return (await this.prisma.clockPolicy.findUnique({ where: { propertyId } })) ?? { propertyId, enforce: false, allowedCidrs: [], lat: null, lng: null, radiusM: null };
+  }
+
+  async setClockPolicy(propertyId: string, dto: ClockPolicyDto, u: AuthUser) {
+    if (dto.enforce && !dto.allowedCidrs.length && !(dto.lat != null && dto.lng != null && dto.radiusM)) throw new BadRequestException('Bật kiểm tra cần ít nhất một dải IP hoặc toạ độ + bán kính');
+    const data = { enforce: dto.enforce, allowedCidrs: dto.allowedCidrs, lat: dto.lat ?? null, lng: dto.lng ?? null, radiusM: dto.radiusM ?? null, updatedBy: u.username };
+    return this.prisma.$transaction(async (tx) => {
+      const before = await tx.clockPolicy.findUnique({ where: { propertyId } });
+      const p = await tx.clockPolicy.upsert({ where: { propertyId }, create: { propertyId, ...data }, update: data });
+      await this.audit.log(tx, { actor: u.username, propertyId, action: 'hr.clock_policy', entity: 'clock_policy', entityId: propertyId, before: before ? { enforce: before.enforce, allowedCidrs: before.allowedCidrs, radiusM: before.radiusM } : null, after: { enforce: p.enforce, allowedCidrs: p.allowedCidrs, radiusM: p.radiusM }, sensitive: true });
       return p;
     });
   }

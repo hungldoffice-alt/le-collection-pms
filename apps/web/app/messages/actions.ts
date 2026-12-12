@@ -28,3 +28,9 @@ export async function handleSurvey(id: string, note: string) {
 export async function saveTemplate(id: string, patch: { providerTemplate?: string; subject?: string; body?: string; isActive?: boolean }) {
   return run(() => api(`/message-templates/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }));
 }
+
+/** Phase 30: liên kết đánh giá công khai mời khách hài lòng */
+export async function saveReviewLinks(propertyId: string, links: Record<string, string>) {
+  const body = Object.fromEntries(Object.entries(links).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.trim()]));
+  return run(() => api(`/properties/${propertyId}/review-links`, { method: 'PUT', body: JSON.stringify(body) }));
+}

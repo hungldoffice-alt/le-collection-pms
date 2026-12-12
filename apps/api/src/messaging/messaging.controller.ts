@@ -1,8 +1,8 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Public, R, Perm } from '../auth/decorators';
-import { CreateTemplateDto, HandleSurveyDto, OutboxQuery, SurveyDto, SurveyQuery, TemplateDto } from './dto';
+import { CreateTemplateDto, HandleSurveyDto, ReviewLinksDto, OutboxQuery, SurveyDto, SurveyQuery, TemplateDto } from './dto';
 import { MessagingService } from './messaging.service';
 
 @Controller()
@@ -49,6 +49,18 @@ export class MessagingController {
   @Get('properties/:propertyId/surveys')
   surveys(@Param('propertyId') propertyId: string, @Query() q: SurveyQuery) {
     return this.m.surveys(propertyId, q.from, q.to, !!q.attention);
+  }
+
+  @Allow(R.FRONT, 'param:propertyId')
+  @Get('properties/:propertyId/review-links')
+  getReviewLinks(@Param('propertyId') propertyId: string) {
+    return this.m.getReviewLinks(propertyId);
+  }
+
+  @Allow([Role.MANAGER], 'param:propertyId')
+  @Put('properties/:propertyId/review-links')
+  setReviewLinks(@Param('propertyId') propertyId: string, @Body() dto: ReviewLinksDto, @CurrentUser() u: AuthUser) {
+    return this.m.setReviewLinks(propertyId, { ...dto }, u);
   }
 
   @Allow(R.FRONT, 'staySurvey')

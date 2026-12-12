@@ -13,7 +13,10 @@
     "db:migrate": "pnpm --filter @lc/db migrate:dev",
     "db:deploy": "pnpm --filter @lc/db migrate:deploy",
     "db:seed": "pnpm --filter @lc/db seed",
-    "db:generate": "pnpm --filter @lc/db generate"
+    "db:generate": "pnpm --filter @lc/db generate",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "check:licenses": "node scripts/check-licenses.mjs",
+    "hooks:install": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
     "turbo": "2.11.14",

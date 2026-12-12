@@ -3,6 +3,8 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { FolioStatus, HousekeepingStatus, PaymentMethod, ReservationStatus, BillingRoute, Gender, IdDocType } from '@lc/db';
 import { nightsBetween, toDbDate, fromDbDate, hasRooms } from '@lc/shared';
 import { randomBytes } from 'crypto';
+import { IncidentsService } from '../incidents/incidents.service';
+import { SmartLockService } from '../smart-lock/smart-lock.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
@@ -28,6 +30,8 @@ export class ReservationsService {
     private readonly audit: AuditService,
     private readonly folio: FolioService,
     private readonly rt: RealtimeGateway,
+    private readonly locks: SmartLockService,
+    private readonly incidents: IncidentsService,
   ) {}
 
   async create(dto: CreateReservationDto, actor?: string, user?: AuthUser) {
@@ -167,6 +171,7 @@ export class ReservationsService {
       const cancelNo = `${res.code}-X${randomBytes(2).toString('hex').toUpperCase()}`;
       const charged = prop ? await chargeFee(tx, this.folio, { reservationId: id, code: res.code, property: prop, kind: 'CANCEL', feeAmount: fee!.feeAmount, user: fee!.user, actor }) : null;
       const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CANCELLED, cancelReason: reason, cancelNo, cancelledAt: new Date(), cancelledBy: actor ?? null } });
+      await this.locks.revokeTx(tx, id, actor, 'cancel');
       await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.cancel', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, reason, cancelNo, freedNights: freed, ...(charged ? { fee: charged.charged.toString(), policyFee: charged.amount.toString(), policy: charged.policy } : {}) }, sensitive: true });
       return out;
     });
@@ -193,6 +198,7 @@ export class ReservationsService {
         if (!opt.user || !hasPerm(opt.user, 'FO.CHECKIN.DIRTY', res.propertyId)) throw new ForbiddenException('Chỉ quản lý ca được cho nhận phòng khi phòng chưa sạch');
       }
       const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CHECKED_IN } });
+      await this.locks.issueTx(tx, id, actor, 'check_in');
       await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.check_in', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, ...(notReady.length ? { dirtyRooms: list, dirtyReason: opt.dirtyReason } : {}) }, sensitive: notReady.length > 0 });
       if (notReady.length) await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.check_in_dirty', entity: 'reservation', entityId: id, after: { rooms: list, reason: opt.dirtyReason }, sensitive: true });
       return out;
@@ -203,20 +209,24 @@ export class ReservationsService {
    * Trả phòng: folio phải hết số dư. Trả sớm thì nhả các đêm từ ngày kinh doanh hiện tại trở đi.
    * Phòng chuyển sang DIRTY để buồng phòng dọn.
    */
-  async checkOut(id: string, actor?: string, payments: { folioId: string; method: PaymentMethod; amount: string; reference?: string; agentId?: string; voucherCode?: string }[] = []) {
-    const out = await this.checkOutTx(id, actor, payments);
+  async checkOut(id: string, actor?: string, payments: { folioId: string; method: PaymentMethod; amount: string; reference?: string; agentId?: string; voucherCode?: string }[] = [], ackOpenIncidents = false) {
+    const out = await this.checkOutTx(id, actor, payments, ackOpenIncidents);
     // Báo ngay buồng phòng: phòng vừa trả cần dọn gấp (ưu tiên trên bảng phòng tới khi sạch)
     this.rt.emit([`property:${out.reservation.propertyId}`], 'hk.turnover', { reservationId: id, code: out.reservation.code, rooms: out.rooms });
     return out.reservation;
   }
 
-  private async checkOutTx(id: string, actor: string | undefined, payments: { folioId: string; method: PaymentMethod; amount: string; reference?: string; agentId?: string; voucherCode?: string }[]) {
+  private async checkOutTx(id: string, actor: string | undefined, payments: { folioId: string; method: PaymentMethod; amount: string; reference?: string; agentId?: string; voucherCode?: string }[], ackOpenIncidents = false) {
     return this.prisma.serializable(async (tx) => {
       const res = await tx.reservation.findUnique({ where: { id }, include: { rooms: true, folios: true } });
       if (!res) throw new NotFoundException('Không có đặt phòng');
       const prop = await lockPropertyShared(tx, res.propertyId);
       await this.inventory.lockRooms(tx, res.rooms.map((r) => r.roomId));
       if (res.status !== ReservationStatus.CHECKED_IN) throw new ConflictException(`Không trả phòng được ở trạng thái ${res.status}`);
+      // Phase 30: còn sự cố chưa xử lý thì phải xem và xác nhận trước khi cho khách đi (cơ hội bù đắp dịch vụ)
+      const openIncidents = await this.incidents.openFor(tx, id);
+      if (openIncidents.length && !ackOpenIncidents)
+        throw new ConflictException({ statusCode: 409, code: 'OPEN_INCIDENTS', message: `Khách còn ${openIncidents.length} sự cố chưa xử lý: ${openIncidents.map((i) => i.description).slice(0, 3).join('; ')}. Xử lý hoặc xác nhận trên trang đặt phòng trước khi trả phòng.`, incidents: openIncidents });
       // Trả phòng một bước: ghi các khoản thanh toán trước rồi mới kiểm số dư (lỗi thì huỷ toàn bộ)
       for (const p of payments) {
         if (!res.folios.some((f) => f.id === p.folioId)) throw new BadRequestException('Folio không thuộc đặt phòng này');
@@ -234,8 +244,9 @@ export class ReservationsService {
       await tx.folio.updateMany({ where: { reservationId: id, status: FolioStatus.OPEN }, data: { status: FolioStatus.CLOSED, closedAt: now } });
       await tx.room.updateMany({ where: { id: { in: res.rooms.map((r) => r.roomId) } }, data: { hkStatus: HousekeepingStatus.DIRTY, turnoverAt: now } });
       const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CHECKED_OUT, checkedOutAt: now, checkedOutOn: prop.businessDate } });
+      await this.locks.revokeTx(tx, id, actor, 'check_out');
       const unchecked = res.rooms.filter((r) => !r.departureCheckedAt).length;
-      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.check_out', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, freedNights: freed.count, payments: payments.length, ...(unchecked ? { roomsNotInspected: unchecked } : {}) } });
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.check_out', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, freedNights: freed.count, payments: payments.length, ...(unchecked ? { roomsNotInspected: unchecked } : {}), ...(openIncidents.length ? { openIncidentsAcknowledged: openIncidents.length } : {}) } });
       const numbers = (await tx.room.findMany({ where: { id: { in: res.rooms.map((r) => r.roomId) } }, select: { number: true } })).map((r) => r.number);
       return { reservation: out, rooms: numbers };
     });
@@ -260,6 +271,7 @@ export class ReservationsService {
       if (co > bd) for (const rr of res.rooms) held += (await this.inventory.hold(tx, { propertyId: res.propertyId, roomId: rr.roomId, reservationRoomId: rr.id, checkIn: bd, checkOut: co })).nights;
       await tx.folio.updateMany({ where: { reservationId: id, status: FolioStatus.CLOSED, closedAt: { gte: res.checkedOutAt ?? new Date(0) } }, data: { status: FolioStatus.OPEN, closedAt: null } });
       const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CHECKED_IN, checkedOutAt: null, checkedOutOn: null } });
+      await this.locks.issueTx(tx, id, actor, 'undo_check_out');
       await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.undo_check_out', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, reheldNights: held }, sensitive: true });
       return out;
     });

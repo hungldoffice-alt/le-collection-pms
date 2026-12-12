@@ -115,6 +115,9 @@ export class AuthGuard implements CanActivate {
       case 'guestMessage':
         pid = uuid(p.id) && (await this.prisma.guestMessage.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
         break;
+      case 'stayIncident':
+        pid = uuid(p.id) && (await this.prisma.stayIncident.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
+        break;
       case 'staySurvey':
         pid = uuid(p.id) && (await this.prisma.staySurvey.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
         break;

@@ -126,6 +126,10 @@ export class AttendanceDto {
   @IsOptional() @Matches(TIME) checkIn?: string;
   @IsOptional() @Matches(TIME) checkOut?: string;
   @IsOptional() @IsInt() @Min(0) @Max(720) otMinutes?: number;
+  /** phút làm đêm 22:00–06:00 (phụ cấp làm đêm) */
+  @IsOptional() @IsInt() @Min(0) @Max(720) nightMinutes?: number;
+  /** cơ sở làm thực tế khi nhân viên được điều động sang cơ sở khác */
+  @IsOptional() @IsString() @MaxLength(40) workedPropertyId?: string;
   /** Ghi đè số công (mặc định tính theo ca) */
   @IsOptional() @IsNumber({ maxDecimalPlaces: 1 }) @Min(0) @Max(2) workDays?: number;
   @IsOptional() @IsString() @MaxLength(200) note?: string;
@@ -133,6 +137,27 @@ export class AttendanceDto {
 
 export class ClockDto {
   @IsIn(['IN', 'OUT']) action: 'IN' | 'OUT';
+  /** cơ sở chấm công (nhân viên điều động); mặc định theo lịch ca hoặc cơ sở chính */
+  @IsOptional() @IsString() @MaxLength(40) propertyId?: string;
+  /** vị trí từ điện thoại, dùng khi cơ sở bật kiểm tra vùng chấm công */
+  @IsOptional() @IsNumber() @Min(-90) @Max(90) lat?: number;
+  @IsOptional() @IsNumber() @Min(-180) @Max(180) lng?: number;
+}
+
+export class DecideOtDto {
+  /** số phút tăng ca được duyệt (0 = không duyệt) */
+  @IsInt() @Min(0) @Max(720) otMinutes: number;
+  /** số phút làm đêm được duyệt */
+  @IsInt() @Min(0) @Max(720) nightMinutes: number;
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
+}
+
+export class ClockPolicyDto {
+  @IsBoolean() enforce: boolean;
+  @IsArray() @ArrayMaxSize(20) @Matches(/^(\d{1,3}\.){3}\d{1,3}\/(\d|[12]\d|3[0-2])$/, { each: true, message: 'Dải IP dạng 192.168.1.0/24' }) allowedCidrs: string[];
+  @IsOptional() @IsNumber() @Min(-90) @Max(90) lat?: number | null;
+  @IsOptional() @IsNumber() @Min(-180) @Max(180) lng?: number | null;
+  @IsOptional() @IsInt() @Min(30) @Max(5000) radiusM?: number | null;
 }
 
 export class LeaveRequestDto {

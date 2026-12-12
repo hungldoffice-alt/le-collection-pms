@@ -1,6 +1,7 @@
 import { headers } from 'next/headers';
 import QRCode from 'qrcode';
-import type { Me, Property } from '@/lib/api';
+import Link from 'next/link';
+import { INCIDENT_CATEGORY_VI, INCIDENT_STATUS_VI, type Me, type Property, type StayIncident } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader, Stat } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
@@ -11,6 +12,8 @@ import { KIND_LABEL, type FeedbackBoard, type RequestBoard, type RoomQr } from '
 const STAFF = ['FRONT_OFFICE', 'MANAGER', 'HOUSEKEEPING', 'FNB', 'SPA', 'VIEWER'];
 
 /** Yêu cầu khách gửi từ QR trong phòng, đánh giá giữa kỳ lưu trú và tờ QR in cho từng phòng. */
+type OpenIncident = StayIncident & { reservation: { code: string; status: string; checkOut: string; guest: { fullName: string } } | null };
+
 export default async function RequestsPage({ searchParams }: { searchParams: { property?: string; tab?: string } }) {
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const roleAt = (pid: string, roles: string[]) => me.roles.some((r) => r.role === 'ADMIN' || (roles.includes(r.role) && (r.propertyId === null || r.propertyId === pid)));
@@ -20,7 +23,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: { p
   const prop = props.find((p) => p.id === pid)!;
   const isSpa = prop.kind === 'SPA';
   const canFeedback = !isSpa && roleAt(pid, ['FRONT_OFFICE', 'MANAGER']);
-  const tab = searchParams.tab === 'feedback' && canFeedback ? 'feedback' : searchParams.tab === 'qr' && canFeedback ? 'qr' : 'open';
+  const tab = searchParams.tab === 'feedback' && canFeedback ? 'feedback' : searchParams.tab === 'qr' && canFeedback ? 'qr' : searchParams.tab === 'incidents' && canFeedback ? 'incidents' : 'open';
   const bd = prop.businessDate.slice(0, 10);
   const from = new Date(Date.parse(bd) - 6 * 86_400_000).toISOString().slice(0, 10);
   const href = (o: Record<string, string>) => '/requests?' + new URLSearchParams({ property: pid, ...o }).toString();
@@ -29,6 +32,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: { p
     api<RequestBoard>(`/properties/${pid}/guest-requests?status=${tab === 'open' ? 'open' : 'all'}`),
     canFeedback ? api<FeedbackBoard>(`/properties/${pid}/stay-feedback?from=${from}&to=${bd}`) : Promise.resolve(null),
   ]);
+  const incidents = canFeedback ? await api<OpenIncident[]>(`/properties/${pid}/incidents`).catch(() => [] as OpenIncident[]) : [];
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -45,7 +49,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: { p
           active={tab}
           items={[
             { key: 'open', label: 'Đang chờ', href: href({}), count: board.summary.open },
-            ...(canFeedback ? [{ key: 'feedback', label: 'Đánh giá', href: href({ tab: 'feedback' }), count: fb?.summary.unhandled }, { key: 'qr', label: 'Mã QR phòng', href: href({ tab: 'qr' }) }] : []),
+            ...(canFeedback ? [{ key: 'incidents', label: 'Sự cố', href: href({ tab: 'incidents' }), count: incidents.length }, { key: 'feedback', label: 'Đánh giá', href: href({ tab: 'feedback' }), count: fb?.summary.unhandled }, { key: 'qr', label: 'Mã QR phòng', href: href({ tab: 'qr' }) }] : []),
           ]}
         />
       )}
@@ -70,6 +74,24 @@ export default async function RequestsPage({ searchParams }: { searchParams: { p
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
             {fb.items.map((f) => <FeedbackCard key={f.id} f={f} canHandle={canFeedback} />)}
+          </ul>
+        ))}
+
+      {tab === 'incidents' &&
+        (incidents.length === 0 ? (
+          <EmptyState title="Không có sự cố chưa xử lý" description="Ghi sự cố của khách (điều hoà hỏng, ồn, dọn trễ...) ở trang đặt phòng, mục Sự cố trong kỳ ở." />
+        ) : (
+          <ul className="divide-y rounded-xl border bg-card text-sm">
+            {incidents.map((i) => (
+              <li key={i.id} className="space-y-1 p-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <Link className="font-medium underline-offset-2 hover:underline" href={`/reservations/${i.reservationId}#incidents-h`}>{i.reservation?.guest.fullName ?? i.reservationId} · {i.reservation?.code}{i.roomNumber ? ` · phòng ${i.roomNumber}` : ''}</Link>
+                  <span className={i.status === 'OPEN' ? 'text-destructive' : 'text-warning'}>{INCIDENT_STATUS_VI[i.status]}</span>
+                </div>
+                <p>{INCIDENT_CATEGORY_VI[i.category] ?? i.category}: {i.description}</p>
+                <p className="text-xs text-muted-foreground">{new Date(i.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} · {i.reportedBy}{i.reservation?.status === 'CHECKED_IN' ? ` · khách đi ${i.reservation.checkOut.slice(0, 10)}` : ''}</p>
+              </li>
+            ))}
           </ul>
         ))}
 

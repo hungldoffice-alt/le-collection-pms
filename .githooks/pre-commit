@@ -1,0 +1,3 @@
+#!/bin/sh
+# Phase 32: chặn commit tệp .env, khoá riêng, token. Bật một lần: git config core.hooksPath .githooks
+exec node scripts/check-secrets.mjs --staged

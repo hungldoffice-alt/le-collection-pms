@@ -1,9 +1,10 @@
-import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req } from '@nestjs/common';
+import type { Request } from 'express';
 import { LeaveStatus, Role } from '@lc/db';
 import type { IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Sensitive, Perm } from '../auth/decorators';
-import { AttendanceDto, ClockDto, ContractDto, CopyWeekDto, DecideLeaveDto, EndContractDto, LeaveRequestDto, MonthDto, MyLeaveDto, ProfileDto, RosterDto, ShiftDto, UpdateShiftDto } from './dto';
+import { AttendanceDto, ClockDto, ClockPolicyDto, DecideOtDto, ContractDto, CopyWeekDto, DecideLeaveDto, EndContractDto, LeaveRequestDto, MonthDto, MyLeaveDto, ProfileDto, RosterDto, ShiftDto, UpdateShiftDto } from './dto';
 import { HR_EDIT, HR_VIEW, WorkforceService } from './workforce.service';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -93,6 +94,28 @@ export class WorkforceController {
   setAttendance(@Param('propertyId') pid: string, @Body() dto: AttendanceDto, @CurrentUser() u: AuthUser) {
     return this.wf.setAttendance(pid, dto, u);
   }
+  // Phase 29: duyệt tăng ca / làm đêm; điều kiện chấm công
+  @Get('properties/:propertyId/overtime-pending')
+  @Allow(HR_VIEW, 'param:propertyId')
+  pendingOt(@Param('propertyId') pid: string) {
+    return this.wf.pendingOt(pid);
+  }
+  @Post('attendance/:id/decide-ot')
+  @Allow([Role.MANAGER], 'any')
+  @HttpCode(200)
+  decideOt(@Param('id', ParseUUIDPipe) id: string, @Body() dto: DecideOtDto, @CurrentUser() u: AuthUser) {
+    return this.wf.decideOt(id, dto, u);
+  }
+  @Get('properties/:propertyId/clock-policy')
+  @Allow(HR_VIEW, 'param:propertyId')
+  clockPolicy(@Param('propertyId') pid: string) {
+    return this.wf.clockPolicy(pid);
+  }
+  @Put('properties/:propertyId/clock-policy')
+  @Allow([Role.MANAGER], 'param:propertyId')
+  setClockPolicy(@Param('propertyId') pid: string, @Body() dto: ClockPolicyDto, @CurrentUser() u: AuthUser) {
+    return this.wf.setClockPolicy(pid, dto, u);
+  }
   @Get('properties/:propertyId/timesheet')
   @Allow(HR_VIEW, 'param:propertyId')
   timesheet(@Param('propertyId') pid: string, @Query('month') m?: string) {
@@ -153,8 +176,8 @@ export class WorkforceController {
   }
   @Post('me/clock')
   @Allow(ANYONE, 'any')
-  clock(@Body() dto: ClockDto, @CurrentUser() u: AuthUser) {
-    return this.wf.clock(u, dto.action);
+  clock(@Body() dto: ClockDto, @CurrentUser() u: AuthUser, @Req() req: Request) {
+    return this.wf.clock(u, dto.action, new Date(), { ip: req.ip, lat: dto.lat, lng: dto.lng, propertyId: dto.propertyId });
   }
   @Post('me/leave-requests')
   @Allow(ANYONE, 'any')

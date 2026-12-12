@@ -221,7 +221,7 @@ export class ReservationsController {
   @Post('reservations/:id/check-out')
   @Perm('FO.CHECKOUT')
   checkOut(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CheckOutDto, @CurrentUser() u?: AuthUser) {
-    return this.reservations.checkOut(id, u?.username, dto?.payments ?? []);
+    return this.reservations.checkOut(id, u?.username, dto?.payments ?? [], dto?.ackOpenIncidents === true);
   }
 
   /** Tiền cọc đang giữ của các đặt phòng chưa đến, đã huỷ hoặc không đến (nhắc hoàn cọc). */

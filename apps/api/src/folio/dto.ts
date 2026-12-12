@@ -68,6 +68,8 @@ export class SettlePayment {
 /** Trả phòng một bước: ghi các khoản thanh toán (nhiều hình thức, nhiều folio) rồi trả phòng trong cùng giao dịch. */
 export class CheckOutDto {
   @IsOptional() @IsArray() @ArrayMaxSize(20) @ValidateNested({ each: true }) @Type(() => SettlePayment) payments?: SettlePayment[];
+  /** Phase 30: đã xem các sự cố chưa xử lý của khách và vẫn cho trả phòng */
+  @IsOptional() @IsBoolean() ackOpenIncidents?: boolean;
 }
 
 export class AddFolioDto {
