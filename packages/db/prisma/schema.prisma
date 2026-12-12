@@ -75,6 +75,7 @@ model RoomType {
   maxAdults     Int               @default(2) @map("max_adults")
   baseRate      BigInt            @map("base_rate") // giá đã gồm phí phục vụ và VAT, VND
   extraBedRate  BigInt            @default(0) @map("extra_bed_rate") // phụ thu giường phụ mỗi đêm, đã gồm phí và VAT
+  minRate       BigInt?           @map("min_rate") // giá sàn: đổi giá tay thấp hơn cần quản lý duyệt, ghi lý do
   /// false = phòng nội bộ: không mở bán (OTA, đặt trực tuyến, tìm phòng trống, lưới giá), không tính công suất / ADR / RevPAR.
   /// Chỉ đặt dạng "Nội bộ / Khách mời" (reservations.house_use) với quyền FO.RES.HOUSE_USE.
   isSellable    Boolean           @default(true) @map("is_sellable")

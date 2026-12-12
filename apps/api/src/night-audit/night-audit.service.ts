@@ -1,4 +1,5 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { RedisService } from '../redis/redis.service';
 import { routeFolioTx } from '../folio/routing';
 import { HousekeepingStatus, NightAuditStatus, Prisma, ReservationStatus, RoomKind, RoomNightKind } from '@lc/db';
 import { addDays, buildJournal, type DepartmentCode, fromDbDate, journalToMisaCsv, toDbDate } from '@lc/shared';
@@ -48,7 +49,9 @@ export class NightAuditService {
     private readonly inventory: InventoryService,
     private readonly audit: AuditService,
     private readonly ledger: LedgerService,
+    @Optional() private readonly redis?: RedisService,
   ) {}
+  private readonly log = new Logger('NightAudit');
 
   private async issues(tx: Tx | PrismaService, propertyId: string, bd: Date): Promise<AuditIssues> {
     const [arr, dep] = await Promise.all([
@@ -115,12 +118,32 @@ export class NightAuditService {
     return { ...i, ready: i.pendingArrivals.length === 0 && i.pendingDepartures.length === 0, warningCount: i.warnings.reduce((n, w) => n + w.items.length, 0) };
   }
 
+  /**
+   * Chạy Night Audit. Chống chạy trùng ba lớp:
+   * 1. Khoá Redis lock:night-audit:<cơ sở>:<ngày kinh doanh>: lần bấm thứ hai trả 409 ngay, không phải chờ khoá CSDL.
+   * 2. Khoá độc quyền dòng cơ sở trong transaction + night_audits UNIQUE(property_id, business_date).
+   * 3. Cả quy trình là MỘT transaction: đứt giữa chừng thì không có gì được ghi, chạy lại từ đầu an toàn;
+   *    tiền phòng mỗi đêm có source_key UNIQUE "ROOM:<dòng phòng>:<ngày>" nên không bao giờ ghi hai lần.
+   * Redis lỗi thì bỏ qua lớp 1 (lớp 2, 3 vẫn đủ an toàn).
+   */
   async run(propertyId: string, opts: { markNoShows?: boolean }, actor?: string) {
+    const p = await this.prisma.property.findUnique({ where: { id: propertyId }, select: { businessDate: true } });
+    if (!p) throw new NotFoundException('Không có cơ sở ' + propertyId);
+    let release: (() => Promise<void>) | null = null;
+    try {
+      release = this.redis ? await this.redis.tryLock(`night-audit:${propertyId}:${fromDbDate(p.businessDate)}`, 180_000) : null;
+      if (this.redis && !release) throw new ConflictException('Night Audit của cơ sở này đang chạy, chờ xong rồi tải lại trang');
+    } catch (e) {
+      if (e instanceof ConflictException) throw e;
+      this.log.warn(`Không lấy được khoá Redis, chạy tiếp với khoá CSDL: ${String(e)}`);
+    }
     try {
       return await this.prisma.$transaction((tx) => this.runTx(tx, propertyId, opts, actor), { maxWait: 20_000, timeout: 120_000 });
     } catch (e) {
       if (isUniqueViolation(e)) throw new ConflictException('Ngày kinh doanh này đã được Night Audit');
       throw e;
+    } finally {
+      await release?.().catch(() => undefined);
     }
   }
 

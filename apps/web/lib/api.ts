@@ -406,6 +406,7 @@ export interface FolioDetail {
   lines: { id: string; businessDate: string; type: string; department: string; description: string; quantity: number; gross: string; nightAuditId: string | null; reversalOfId: string | null; cancelled: boolean }[];
   payments: { id: string; businessDate: string; method: string; amount: string; reference: string | null; nightAuditId: string | null; reversalOfId: string | null; isDeposit: boolean; cancelled: boolean; currency?: string; foreignAmount?: string | null; exchangeRate?: string | null }[];
   totals: { gross: string; paid: string; balance: string };
+  einvoice?: { einvoiceStatus: 'NOT_ISSUED' | 'ISSUED' | 'ADJUSTED' | 'CANCELLED'; pending: boolean; einvoiceSerial: string | null; einvoiceNumber: number | null; einvoiceIssuedAt: string | null };
 }
 
 export interface GuestRow { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; vip: string | null; tags: string[]; blacklisted: boolean; stays: number; nights: number; revenue: string; lastStay: string | null; nextStay: string | null }
@@ -536,7 +537,7 @@ export interface InboxItem {
 /** Cấu hình phòng (GET properties/:id/config/rooms) */
 export interface RoomConfig {
   property: { id: string; name: string };
-  roomTypes: { id: string; code: string; name: string; maxAdults: number; isSellable: boolean; baseRate: string; extraBedRate: string; rooms: { id: string; number: string; kind: string; isActive: boolean; hkStatus: string }[] }[];
+  roomTypes: { id: string; code: string; name: string; maxAdults: number; isSellable: boolean; baseRate: string; extraBedRate: string; minRate?: string | null; rooms: { id: string; number: string; kind: string; isActive: boolean; hkStatus: string }[] }[];
 }
 /** Nhật ký hệ thống (GET audit-logs) */
 export interface AuditLogPage {
