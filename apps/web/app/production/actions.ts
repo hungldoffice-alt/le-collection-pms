@@ -19,3 +19,4 @@ export const createBatch = async (pid: string, body: Record<string, unknown>) =>
 export const createContainerAccount = async (pid: string, body: Record<string, unknown>) => run(() => send(`/properties/${pid}/container-accounts`, 'POST', body));
 export const patchContainerAccount = async (pid: string, id: string, body: Record<string, unknown>) => run(() => send(`/properties/${pid}/container-accounts/${id}`, 'PATCH', body));
 export const addContainerMove = async (pid: string, id: string, body: Record<string, unknown>) => run(() => send(`/properties/${pid}/container-accounts/${id}/moves`, 'POST', body));
+export const waterQc = async (pid: string, id: string, body: Record<string, unknown>) => run(() => send(`/properties/${pid}/production-batches/${id}/qc`, 'POST', body));

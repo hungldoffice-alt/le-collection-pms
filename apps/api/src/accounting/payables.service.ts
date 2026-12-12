@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { NormalSide, Prisma, PurchaseInvoiceStatus, PurchaseMatchStatus } from '@lc/db';
+import { CapexMilestoneStatus, NormalSide, Prisma, PurchaseInvoiceStatus, PurchaseMatchStatus } from '@lc/db';
 import { addDays, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
@@ -174,15 +174,24 @@ export class PayablesService {
         if (i.supplierId !== supplierId) throw new BadRequestException(`Hoá đơn ${i.serial}/${i.invoiceNo} của nhà cung cấp khác`);
         if (!readyForPayment(i)) throw new ConflictException(`Hoá đơn ${i.serial}/${i.invoiceNo} ${i.status !== 'POSTED' ? 'đã huỷ' : 'lệch đối chiếu PO / nhập kho, chờ quản lý duyệt chênh lệch'}`);
       }
+      // Phase 85: hoá đơn nhà thầu gắn mốc công trình chưa nghiệm thu
+      const pend = await tx.capexMilestone.findFirst({ where: { purchaseInvoiceId: { in: invoiceIds }, status: CapexMilestoneStatus.PENDING }, select: { name: true, project: { select: { code: true } } } });
+      if (pend) throw new ConflictException(`Hoá đơn gắn mốc "${pend.name}" của dự án ${pend.project.code} chưa có biên bản nghiệm thu: chưa trả được`);
     }
-    const held = await tx.purchaseInvoice.aggregate({ where: { supplierId, status: PurchaseInvoiceStatus.POSTED, matchStatus: PurchaseMatchStatus.VARIANCE }, _sum: { total: true } });
+    const held = await tx.purchaseInvoice.aggregate({
+      where: {
+        supplierId, status: PurchaseInvoiceStatus.POSTED,
+        OR: [{ matchStatus: PurchaseMatchStatus.VARIANCE }, { id: { in: (await tx.capexMilestone.findMany({ where: { status: CapexMilestoneStatus.PENDING, purchaseInvoiceId: { not: null } }, select: { purchaseInvoiceId: true } })).map((m) => m.purchaseInvoiceId!) } }],
+      },
+      _sum: { total: true },
+    });
     const heldTotal = held._sum.total ?? 0n;
     if (heldTotal === 0n) return;
     const [r] = await tx.$queryRaw<{ bal: bigint | null }[]>`
       SELECT SUM(l.credit - l.debit)::bigint AS bal FROM gl_lines l
       WHERE l.account_code LIKE '331%' AND l.partner_type = 'SUPPLIER' AND l.partner_id = ${supplierId}`;
     const payable = (r?.bal ?? 0n) - heldTotal;
-    if (amount > payable) throw new ConflictException(`Nhà cung cấp còn ${heldTotal} ₫ hoá đơn lệch đối chiếu chưa được duyệt: chỉ trả được tối đa ${payable > 0n ? payable : 0n} ₫`);
+    if (amount > payable) throw new ConflictException(`Nhà cung cấp còn ${heldTotal} ₫ hoá đơn lệch đối chiếu chưa được duyệt (hoặc gắn mốc công trình chưa nghiệm thu): chỉ trả được tối đa ${payable > 0n ? payable : 0n} ₫`);
   }
 
   /** Huỷ hoá đơn đã nhập: lập bút toán đảo ở ngày chỉ định (kỳ cũ đã khoá thì ghi vào kỳ đang mở). */

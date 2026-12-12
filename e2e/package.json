@@ -1,0 +1,14 @@
+{
+  "name": "@lc/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Phase 88: kiểm thử đầu cuối (Playwright) 5 luồng doanh thu chính trên API + web đang chạy thật",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.20.7",
+    "typescript": "5.9.3"
+  }
+}

@@ -57,6 +57,9 @@ export const CONFIRM_RULES = {
   'iv.container_loss': { level: 2, label: 'Ghi mất / vỡ vỏ bình (ký quỹ không hoàn)' },
   'hk.inspection_qr_rotate': { level: 2, label: 'Đổi tem QR điểm kiểm tra (tem đang dán hết tác dụng, phải in dán tem mới)' },
   'sm.media_archive': { level: 2, label: 'Lưu trữ ảnh (gỡ khỏi trang đặt phòng)' },
+  'fa.capex_certify': { level: 2, label: 'Nghiệm thu mốc công trình (mở khoá thanh toán nhà thầu)' },
+  'iv.water_qc_reject': { level: 2, label: 'Loại lô nước không đạt (không được giao)' },
+  'fa.capex_activate': { level: 2, label: 'Bắt đầu thi công: khoá phòng thi công, chặn phòng sát công trình với khách cần yên tĩnh' },
   // Mức 3: không đảo ngược được hoặc có hệ quả pháp lý, tài chính
   'sys.lockdown': { level: 3, label: 'Khoá khẩn cấp toàn hệ thống: đăng xuất mọi người, ngừng khoá API và webhook' },
   'fo.night_audit': { level: 3, label: 'Chạy kiểm toán đêm' },

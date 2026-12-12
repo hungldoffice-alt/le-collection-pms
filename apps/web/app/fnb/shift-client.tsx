@@ -33,7 +33,8 @@ export function ShiftReport({ s }: { s: CashierShift }) {
 }
 
 /** Thanh ca thu ngân trên màn hình POS: mở ca với tiền đầu ca, xem số đã thu, đóng ca đếm tiền. */
-export function ShiftBar({ propertyId, outletId, shift }: { propertyId: string; outletId?: string; shift: CashierShift | null }) {
+export type HandoverItem = { id: string; priority: string; priorityLabel: string; categoryLabel: string; title: string; body: string | null; roomNumber: string | null; createdBy: string; createdAt: string };
+export function ShiftBar({ propertyId, outletId, shift, handover = [] }: { propertyId: string; outletId?: string; shift: CashierShift | null; handover?: HandoverItem[] }) {
   const router = useRouter();
   const ask = useConfirm();
   const [pending, start] = useTransition();
@@ -42,6 +43,8 @@ export function ShiftBar({ propertyId, outletId, shift }: { propertyId: string; 
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
   const [closed, setClosed] = useState<CashierShift | null>(null);
+  const [acked, setAcked] = useState<Set<string>>(new Set());
+  const allAcked = handover.every((h) => acked.has(h.id));
   const go = (fn: () => Promise<{ error?: string; data?: unknown }>, after?: (d: unknown) => void) =>
     start(async () => {
       setErr('');
@@ -81,9 +84,21 @@ export function ShiftBar({ propertyId, outletId, shift }: { propertyId: string; 
           ) : open === 'open' ? (
             <>
               <DialogHeader><DialogTitle>Mở ca thu ngân</DialogTitle><DialogDescription>Nhập tiền lẻ có trong két lúc nhận ca.</DialogDescription></DialogHeader>
+              {handover.length > 0 && (
+                <fieldset className="space-y-2 rounded-lg border border-warning/50 p-3 text-sm">
+                  <legend className="px-1 font-medium">Việc bàn giao cần xác nhận đã đọc ({handover.length})</legend>
+                  {handover.map((h) => (
+                    <label key={h.id} className="flex items-start gap-2">
+                      <input type="checkbox" className="mt-1" checked={acked.has(h.id)} onChange={(e) => setAcked((x) => { const n = new Set(x); if (e.target.checked) n.add(h.id); else n.delete(h.id); return n; })} />
+                      <span><span className={cn('text-xs font-medium', h.priority === 'URGENT' ? 'text-destructive' : 'text-warning')}>{h.priorityLabel}</span> · <span className="text-xs text-muted-foreground">{h.categoryLabel}{h.roomNumber ? ` · phòng ${h.roomNumber}` : ''} · {h.createdBy}</span><span className="block">{h.title}</span>{h.body && <span className="block text-xs text-muted-foreground">{h.body}</span>}</span>
+                    </label>
+                  ))}
+                  <a className="text-xs underline" href="/shift-log">Mở sổ giao ca</a>
+                </fieldset>
+              )}
               <label className="text-xs text-muted-foreground">Tiền đầu ca<input className={ui.input} inputMode="numeric" value={amount} onChange={(e) => setAmount(digits(e.target.value))} /></label>
               {err && <Alert variant="destructive">{err}</Alert>}
-              <DialogFooter><button className={ui.primary} disabled={pending || amount === ''} onClick={() => go(() => openShift(propertyId, amount, outletId), () => setOpen(null))}>Mở ca</button></DialogFooter>
+              <DialogFooter><button className={ui.primary} disabled={pending || amount === '' || !allAcked} onClick={() => go(() => openShift(propertyId, amount, outletId, handover.length ? [...acked] : undefined), () => setOpen(null))}>{allAcked ? 'Mở ca' : 'Xác nhận đủ việc bàn giao để mở ca'}</button></DialogFooter>
             </>
           ) : shift ? (
             <>

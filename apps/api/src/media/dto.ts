@@ -1,8 +1,8 @@
 import { IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, Min, ValidateIf } from 'class-validator';
 import { Type } from 'class-transformer';
-import { MEDIA_CATEGORIES } from '@lc/shared';
+import { MEDIA_CATEGORIES, MEDIA_PRIVATE } from '@lc/shared';
 
-const STAFF_CATEGORIES = MEDIA_CATEGORIES.filter((c) => c !== 'INSPECTION');
+const STAFF_CATEGORIES = MEDIA_CATEGORIES.filter((c) => !MEDIA_PRIVATE.includes(c));
 
 export class MediaUploadDto {
   @IsIn(STAFF_CATEGORIES) category!: (typeof STAFF_CATEGORIES)[number];

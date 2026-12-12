@@ -4,7 +4,8 @@ import { DateInput } from '@/components/pms/date-input';
 import { useConfirm } from '@/components/pms/confirm';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { addContainerMove, createBatch, createContainerAccount, patchContainerAccount } from './actions';
+import { evaluateWaterQc, STERILIZATION_METHODS } from '@lc/shared';
+import { addContainerMove, createBatch, createContainerAccount, patchContainerAccount, waterQc } from './actions';
 
 type Res = { error?: string };
 function useRun() {
@@ -91,29 +92,68 @@ export function NewContainerAccount({ pid, props }: { pid: string; props: Prop[]
   );
 }
 
-export function ContainerMoveForm({ pid, id, outstanding, active }: { pid: string; id: string; outstanding: number; active: boolean }) {
+export type Lot = { id: string; batchNo: string; left: number };
+export function ContainerMoveForm({ pid, id, outstanding, active, lots }: { pid: string; id: string; outstanding: number; active: boolean; lots: Lot[] }) {
   const { busy, go, node } = useRun();
   const ask = useConfirm();
   const [kind, setKind] = useState<'DELIVER' | 'RETURN' | 'LOSS'>('DELIVER');
   const [qty, setQty] = useState('');
   const [ref, setRef] = useState('');
+  const [lot, setLot] = useState('');
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-2">
         <select className={cn(ui.input, 'w-32')} value={kind} onChange={(e) => setKind(e.target.value as 'DELIVER' | 'RETURN' | 'LOSS')} aria-label="Loại"><option value="DELIVER" disabled={!active}>Giao bình</option><option value="RETURN">Nhận vỏ</option><option value="LOSS">Mất / vỡ vỏ</option></select>
         <input className={cn(ui.input, 'w-20')} inputMode="numeric" placeholder="SL" value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ''))} aria-label="Số vỏ" />
+        {kind === 'DELIVER' && <select className={cn(ui.input, 'w-44')} value={lot} onChange={(e) => setLot(e.target.value)} aria-label="Lô nước đã đạt kiểm tra"><option value="">{lots.length ? 'Chọn lô đã đạt' : 'Chưa có lô đạt kiểm tra'}</option>{lots.map((l) => <option key={l.id} value={l.id}>{l.batchNo} (còn {l.left})</option>)}</select>}
         <input className={cn(ui.input, 'w-32')} placeholder="Số phiếu" value={ref} onChange={(e) => setRef(e.target.value)} aria-label="Số phiếu" />
-        <button className={ui.small} disabled={busy || !qty} onClick={async () => {
+        <button className={ui.small} disabled={busy || !qty || (kind === 'DELIVER' && !lot)} onClick={async () => {
           let note: string | undefined;
           if (kind === 'LOSS') {
             const ok = await ask({ action: 'iv.container_loss', subject: `${qty} vỏ`, details: [`Nơi nhận đang giữ ${outstanding} vỏ`, 'Ký quỹ của số vỏ này giữ lại, không hoàn'] });
             if (!ok?.reason) return;
             note = ok.reason;
           }
-          go(() => addContainerMove(pid, id, { kind, qty: Number(qty), ref: ref || undefined, note }), 'Đã ghi', () => { setQty(''); setRef(''); });
+          go(() => addContainerMove(pid, id, { kind, qty: Number(qty), ref: ref || undefined, note, ...(kind === 'DELIVER' ? { batchId: lot } : {}) }), 'Đã ghi', () => { setQty(''); setRef(''); });
         }}>Ghi</button>
         <button className={cn(ui.small, 'text-muted-foreground')} disabled={busy} onClick={() => go(() => patchContainerAccount(pid, id, { isActive: !active }), active ? 'Đã ngừng giao' : 'Đã mở lại')}>{active ? 'Ngừng giao' : 'Mở lại'}</button>
       </div>
+      {node}
+    </div>
+  );
+}
+
+/** Phase 86: kiểm chất lượng lô nước trước khi giao (pH, TDS, tiệt trùng UV / ozone) */
+export function WaterQcForm({ pid, id, batchNo, limits }: { pid: string; id: string; batchNo: string; limits: { phMin: number; phMax: number; tdsMaxPpm: number } }) {
+  const { busy, go, node } = useRun();
+  const ask = useConfirm();
+  const [ph, setPh] = useState('');
+  const [tds, setTds] = useState('');
+  const [method, setMethod] = useState<(typeof STERILIZATION_METHODS)[number]>('UV');
+  const [ok, setOk] = useState(true);
+  const filled = ph !== '' && tds !== '';
+  const ev = filled ? evaluateWaterQc({ ph: Number(ph), tdsPpm: Number(tds), sterilization: method, sterilizationOk: ok }, limits) : null;
+  const submit = async (reject: boolean) => {
+    let note: string | undefined;
+    if (reject || (ev && !ev.passed)) {
+      const c = await ask({ action: 'iv.water_qc_reject', subject: `Lô ${batchNo}`, details: [...(ev?.issues ?? []), 'Lô bị loại không giao được, phải sản xuất lại'] });
+      if (!c) return;
+      note = c.reason;
+    }
+    go(() => waterQc(pid, id, { ph: Number(ph), tdsPpm: Number(tds), sterilization: method, sterilizationOk: ok, ...(reject ? { decision: 'REJECT' } : {}), note }), reject || !ev?.passed ? 'Đã loại lô' : 'Lô đạt, được giao');
+  };
+  return (
+    <div className="space-y-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <input className={cn(ui.input, 'w-16')} inputMode="decimal" placeholder="pH" value={ph} onChange={(e) => setPh(e.target.value.replace(/[^\d.]/g, ''))} aria-label="pH" />
+        <input className={cn(ui.input, 'w-20')} inputMode="numeric" placeholder="TDS ppm" value={tds} onChange={(e) => setTds(e.target.value.replace(/\D/g, ''))} aria-label="TDS (ppm)" />
+        <select className={cn(ui.input, 'w-28')} value={method} onChange={(e) => setMethod(e.target.value as (typeof STERILIZATION_METHODS)[number])} aria-label="Tiệt trùng"><option value="UV">UV</option><option value="OZONE">Ozone</option><option value="UV_OZONE">UV + ozone</option></select>
+        <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />Tiệt trùng đạt</label>
+        <button className={ui.small} disabled={busy || !filled} onClick={() => void submit(false)}>{ev && !ev.passed ? 'Ghi không đạt' : 'Ghi đạt'}</button>
+        <button className={cn(ui.small, 'text-destructive')} disabled={busy || !filled} onClick={() => void submit(true)}>Loại lô</button>
+      </div>
+      {ev && !ev.passed && <p className="text-xs text-destructive">{ev.issues.join('; ')}</p>}
+      <p className="text-xs text-muted-foreground">Ngưỡng: pH {limits.phMin}–{limits.phMax}, TDS ≤ {limits.tdsMaxPpm} ppm</p>
       {node}
     </div>
   );

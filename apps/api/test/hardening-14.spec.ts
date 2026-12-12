@@ -74,7 +74,7 @@ describe('Gia cố đợt 14', () => {
 
     const pay = (amount: string, purchaseInvoiceIds?: string[]) => a.post('/api/accounting/settlements').send({ partnerType: 'SUPPLIER', partnerId: supplier, method: 'BANK', amount, postingDate: '2026-01-10', propertyId: L, purchaseInvoiceIds });
     // công nợ 138.000 + 80.000; hoá đơn lệch 138.000 bị giữ: chỉ trả được 80.000
-    expect((await pay('100000').expect(409)).body.message).toMatch(/lệch đối chiếu chưa được duyệt: chỉ trả được tối đa 80000/);
+    expect((await pay('100000').expect(409)).body.message).toMatch(/lệch đối chiếu chưa được duyệt.*: chỉ trả được tối đa 80000/);
     expect((await pay('50000', [inv.id]).expect(409)).body.message).toMatch(/chờ quản lý duyệt chênh lệch/);
     await pay('80000').expect(201);
 

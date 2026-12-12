@@ -110,6 +110,8 @@ export class PayDto {
 export class OpenShiftDto {
   @Matches(MONEY, { message: 'openingFloat là số nguyên VND' }) openingFloat: string;
   @IsOptional() @IsUUID() outletId?: string;
+  /** Phase 87: id các việc bàn giao HIGH / URGENT người nhận ca đã đọc (bắt buộc với ca lễ tân) */
+  @IsOptional() @IsArray() @ArrayMaxSize(200) @IsUUID('all', { each: true }) ackLogEntryIds?: string[];
 }
 
 export class CloseShiftDto {

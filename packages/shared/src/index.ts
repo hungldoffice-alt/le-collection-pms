@@ -20,3 +20,4 @@ export * from './feasibility';
 export * from './media';
 export * from './inspection';
 export * from './print-i18n';
+export * from './ops';

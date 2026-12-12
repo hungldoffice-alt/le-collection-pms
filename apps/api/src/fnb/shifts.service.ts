@@ -5,6 +5,7 @@ import { AuthUser, can } from '../auth/auth.types';
 import { R } from '../auth/decorators';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { ackHandover } from '../shift-log/handover';
 import type { CloseShiftDto, OpenShiftDto } from './dto';
 
 type ShiftRow = { id: string; propertyId: string; outletId: string | null; username: string; fullName: string | null; businessDate: Date; openedAt: Date; openingFloat: bigint; closedAt: Date | null; countedCash: bigint | null; expectedCash: bigint | null; summary: Prisma.JsonValue; note: string | null };
@@ -58,7 +59,9 @@ export class ShiftsService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const s = await tx.cashierShift.create({ data: { propertyId, outletId: dto.outletId, username: u.username, fullName: u.fullName, businessDate: prop.businessDate, openingFloat: BigInt(dto.openingFloat) } });
-        await this.audit.log(tx, { actor: u.username, propertyId, action: 'shift.open', entity: 'cashier_shift', entityId: s.id, after: { openingFloat: dto.openingFloat, outletId: dto.outletId ?? null } });
+        // Phase 87: ca lễ tân (không gắn điểm bán) phải xác nhận việc bàn giao quan trọng
+        const acked = dto.outletId ? [] : await ackHandover(tx, propertyId, s.id, u.username, dto.ackLogEntryIds);
+        await this.audit.log(tx, { actor: u.username, propertyId, action: 'shift.open', entity: 'cashier_shift', entityId: s.id, after: { openingFloat: dto.openingFloat, outletId: dto.outletId ?? null, ackedHandover: acked } });
         return this.view(s, { byMethod: {}, cashIn: '0', total: '0', expectedCash: dto.openingFloat });
       });
     } catch (e) {

@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { ReservationStatus, RoomKind, RoomNightKind } from '@lc/db';
 import { IsoDate, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
 import { PrismaService, Tx, isUniqueViolation } from '../prisma/prisma.service';
+import { assertConstructionClear } from '../capex/room-guard';
 
 export type NightState = 'FREE' | 'OCCUPIED' | 'VIRTUAL_BLOCK' | 'OUT_OF_ORDER' | 'LINKED_UNAVAILABLE';
 
@@ -71,6 +72,8 @@ export class InventoryService {
       const who = conflict.roomId === l.id ? 'Phòng' : l.parents.includes(conflict.roomId) ? 'Nguyên căn chứa phòng này' : 'Một phòng trong căn';
       throw new ConflictException(`${who} đã có chiếm dụng đêm ${fromDbDate(conflict.night)} (${conflict.kind})`);
     }
+    // Phase 85: phòng thi công / sát công trình
+    await assertConstructionClear(tx, { roomIds: lockIds, reservationRoomId: args.reservationRoomId, checkIn: args.checkIn, checkOut: args.checkOut });
 
     const rows: { propertyId: string; roomId: string; night: Date; kind: RoomNightKind; reservationRoomId: string }[] = dates.map((night) => ({ propertyId: args.propertyId, roomId: l.id, night, kind: RoomNightKind.OCCUPIED, reservationRoomId: args.reservationRoomId }));
     if (l.kind === RoomKind.WHOLE_VILLA) {

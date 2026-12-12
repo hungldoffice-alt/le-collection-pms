@@ -4126,6 +4126,19 @@ model ProductionBatch {
   stockDocId            String?         @map("stock_doc_id") @db.Uuid
   /// Phase 75: số chai nhựa dùng một lần tránh được cho mỗi đơn vị thành phẩm (vd 1 bình thuỷ tinh = 1 chai)
   plasticAvoidedPerUnit Int?            @map("plastic_avoided_per_unit")
+  /// Phase 86: xưởng nước: lô chờ kiểm (không được giao) đến khi đạt pH, TDS, tiệt trùng
+  qcStatus              QcStatus?       @map("qc_status")
+  qcPh                  Decimal?        @map("qc_ph") @db.Decimal(4, 2)
+  qcTdsPpm              Int?            @map("qc_tds_ppm")
+  /// UV | OZONE | UV_OZONE
+  qcSterilization       String?         @map("qc_sterilization")
+  qcSterilizationOk     Boolean?        @map("qc_sterilization_ok")
+  qcIssues              String[]        @default([]) @map("qc_issues")
+  qcNote                String?         @map("qc_note")
+  qcBy                  String?         @map("qc_by")
+  qcAt                  DateTime?       @map("qc_at")
+  /// số đơn vị đã giao (bình đầy) từ lô này
+  dispatchedQty         Int             @default(0) @map("dispatched_qty")
   note                  String?
   createdBy             String          @map("created_by")
   createdAt             DateTime        @default(now()) @map("created_at")
@@ -4169,6 +4182,8 @@ model ContainerMove {
   depositAmount BigInt            @default(0) @map("deposit_amount")
   ref           String?
   note          String?
+  /// Phase 86: giao bình đầy phải chỉ rõ lô nước đã đạt kiểm tra
+  batchId       String?           @map("batch_id") @db.Uuid
   createdBy     String            @map("created_by")
   createdAt     DateTime          @default(now()) @map("created_at")
   account       ContainerAccount  @relation(fields: [accountId], references: [id], onDelete: Restrict, map: "container_moves_account_fk")
@@ -4340,6 +4355,8 @@ enum MediaCategory {
   FLOOR_PLAN
   /// ảnh chụp khi kiểm tra PCCC / thiết bị (Phase 83), không bao giờ công khai
   INSPECTION
+  /// Phase 85: biên bản nghiệm thu mốc công trình (bản scan), không bao giờ công khai
+  CERTIFICATE
 }
 
 enum MediaStatus {
@@ -4434,22 +4451,22 @@ model InspectionCheckpoint {
 
 /// Phase 83: một lần kiểm tra (chỉ thêm, không sửa / xoá)
 model InspectionLog {
-  id             String               @id @default(uuid()) @db.Uuid
-  checkpointId   String               @map("checkpoint_id") @db.Uuid
-  checkpoint     InspectionCheckpoint @relation(fields: [checkpointId], references: [id], onDelete: Restrict)
-  propertyId     String               @map("property_id")
+  id           String               @id @default(uuid()) @db.Uuid
+  checkpointId String               @map("checkpoint_id") @db.Uuid
+  checkpoint   InspectionCheckpoint @relation(fields: [checkpointId], references: [id], onDelete: Restrict)
+  propertyId   String               @map("property_id")
   /// kỳ kiểm tra, ví dụ 2026-12-12#S2 (ca), 2026-12-12 (ngày), 2026-W50, 2026-12
-  periodKey      String               @map("period_key")
-  result         InspectionResult
-  qrVerified     Boolean              @map("qr_verified")
-  photoAssetId   String?              @map("photo_asset_id") @db.Uuid
+  periodKey    String               @map("period_key")
+  result       InspectionResult
+  qrVerified   Boolean              @map("qr_verified")
+  photoAssetId String?              @map("photo_asset_id") @db.Uuid
   /// số đo: { ph, chlorinePpm, fuelPct, pressureOk, ... }
-  readings       Json?
+  readings     Json?
   /// lý do bất thường (người kiểm chọn + hệ thống tự phát hiện từ số đo)
-  issues         String[]             @default([])
-  notes          String?
-  checkedBy      String               @map("checked_by")
-  checkedAt      DateTime             @default(now()) @map("checked_at")
+  issues       String[]             @default([])
+  notes        String?
+  checkedBy    String               @map("checked_by")
+  checkedAt    DateTime             @default(now()) @map("checked_at")
 
   @@index([checkpointId, checkedAt])
   @@index([propertyId, periodKey])
@@ -4476,4 +4493,207 @@ model InspectionAlert {
   @@unique([checkpointId, kind, periodKey])
   @@index([propertyId, ackedAt])
   @@map("inspection_alerts")
+}
+
+/// Phase 86: trạng thái kiểm tra chất lượng lô nước
+enum QcStatus {
+  QC_PENDING
+  QC_PASSED
+  QC_REJECTED
+}
+
+// ---------------------------------------------------------------- Phase 85: dự án cải tạo (CapEx)
+
+enum CapexStatus {
+  PLANNED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum CapexMilestoneStatus {
+  PENDING
+  CERTIFIED
+}
+
+/// WORK_ZONE = phòng đang thi công (không bán); NOISE_BUFFER = phòng sát công trình (không xếp khách VIP / cần yên tĩnh)
+enum CapexRoomImpact {
+  WORK_ZONE
+  NOISE_BUFFER
+}
+
+/// Phase 85: dự án cải tạo / đầu tư (ngân sách, nhà thầu, thời gian thi công)
+model CapexProject {
+  id         String           @id @default(uuid()) @db.Uuid
+  propertyId String           @map("property_id")
+  code       String
+  name       String
+  budget     BigInt
+  supplierId String?          @map("supplier_id") @db.Uuid
+  startDate  DateTime         @map("start_date") @db.Date
+  endDate    DateTime         @map("end_date") @db.Date
+  status     CapexStatus      @default(PLANNED)
+  note       String?
+  createdBy  String           @map("created_by")
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+  milestones CapexMilestone[]
+  rooms      CapexRoom[]
+
+  @@unique([propertyId, code])
+  @@index([propertyId, status])
+  @@map("capex_projects")
+}
+
+/// Mốc thanh toán nhà thầu: chỉ trả khi có biên bản nghiệm thu (CERTIFIED)
+model CapexMilestone {
+  id                 String               @id @default(uuid()) @db.Uuid
+  projectId          String               @map("project_id") @db.Uuid
+  project            CapexProject         @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  seq                Int
+  name               String
+  amount             BigInt
+  dueDate            DateTime?            @map("due_date") @db.Date
+  status             CapexMilestoneStatus @default(PENDING)
+  /// hoá đơn mua vào của nhà thầu cho mốc này: bị giữ, không trả được đến khi nghiệm thu
+  purchaseInvoiceId  String?              @unique @map("purchase_invoice_id") @db.Uuid
+  certificateNo      String?              @map("certificate_no")
+  contractorSignedBy String?              @map("contractor_signed_by")
+  certificateAssetId String?              @map("certificate_asset_id") @db.Uuid
+  certifiedBy        String?              @map("certified_by")
+  certifiedAt        DateTime?            @map("certified_at")
+  createdAt          DateTime             @default(now()) @map("created_at")
+
+  @@unique([projectId, seq])
+  @@map("capex_milestones")
+}
+
+model CapexRoom {
+  projectId String          @map("project_id") @db.Uuid
+  project   CapexProject    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  roomId    String          @map("room_id") @db.Uuid
+  impact    CapexRoomImpact
+
+  @@id([projectId, roomId])
+  @@index([roomId])
+  @@map("capex_rooms")
+}
+
+// ---------------------------------------------------------------- Phase 86: kiểm thực 3 bước, lưu mẫu thức ăn
+
+enum FoodSafetyStep {
+  /// bước 1: kiểm tra trước khi chế biến (nhập nguyên liệu)
+  RECEIVING
+  /// bước 2: trong quá trình chế biến
+  PROCESSING
+  /// bước 3: trước khi ăn (chia, phục vụ)
+  SERVING
+}
+
+/// Phase 86: sổ kiểm thực 3 bước theo bữa của từng điểm bán
+model FoodSafetyLog {
+  id         String         @id @default(uuid()) @db.Uuid
+  propertyId String         @map("property_id")
+  outletId   String?        @map("outlet_id") @db.Uuid
+  logDate    DateTime       @map("log_date") @db.Date
+  /// BREAKFAST | LUNCH | DINNER
+  meal       String
+  step       FoodSafetyStep
+  passed     Boolean
+  /// [{ item, ok, note }]
+  items      Json           @default("[]")
+  tempC      Decimal?       @map("temp_c") @db.Decimal(5, 1)
+  notes      String?
+  checkedBy  String         @map("checked_by")
+  checkedAt  DateTime       @default(now()) @map("checked_at")
+
+  @@index([propertyId, logDate, meal])
+  @@map("food_safety_logs")
+}
+
+/// Lưu mẫu thức ăn tối thiểu 24 giờ; không huỷ sớm
+model FoodSample {
+  id           String    @id @default(uuid()) @db.Uuid
+  propertyId   String    @map("property_id")
+  outletId     String?   @map("outlet_id") @db.Uuid
+  logDate      DateTime  @map("log_date") @db.Date
+  meal         String
+  dishName     String    @map("dish_name")
+  sampledBy    String    @map("sampled_by")
+  sampledAt    DateTime  @default(now()) @map("sampled_at")
+  retainUntil  DateTime  @map("retain_until")
+  storageTempC Decimal?  @map("storage_temp_c") @db.Decimal(5, 1)
+  discardedBy  String?   @map("discarded_by")
+  discardedAt  DateTime? @map("discarded_at")
+
+  @@index([propertyId, logDate, meal])
+  @@map("food_samples")
+}
+
+/// Cảnh báo thiếu bước kiểm thực / thiếu mẫu sau bữa (một lần mỗi bữa mỗi loại)
+model FoodSafetyAlert {
+  id         String    @id @default(uuid()) @db.Uuid
+  propertyId String    @map("property_id")
+  outletKey  String    @map("outlet_key")
+  logDate    DateTime  @map("log_date") @db.Date
+  meal       String
+  /// MISSING_STEPS | MISSING_SAMPLE | FAILED_STEP
+  kind       String
+  message    String
+  ackedBy    String?   @map("acked_by")
+  ackedAt    DateTime? @map("acked_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@unique([propertyId, outletKey, logDate, meal, kind])
+  @@map("food_safety_alerts")
+}
+
+// ---------------------------------------------------------------- Phase 87: sổ giao ca
+
+enum ShiftLogCategory {
+  VIP_ARRIVAL
+  UNRESOLVED_FOLIO
+  MAINTENANCE
+  GUEST_GLITCH
+  OTHER
+}
+
+enum ShiftLogPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+/// Phase 87: việc bàn giao giữa các ca (lễ tân, vận hành)
+model ShiftLogEntry {
+  id            String           @id @default(uuid()) @db.Uuid
+  propertyId    String           @map("property_id")
+  category      ShiftLogCategory
+  priority      ShiftLogPriority @default(NORMAL)
+  title         String
+  body          String?
+  roomNumber    String?          @map("room_number")
+  reservationId String?          @map("reservation_id") @db.Uuid
+  createdBy     String           @map("created_by")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  resolvedBy    String?          @map("resolved_by")
+  resolvedAt    DateTime?        @map("resolved_at")
+  resolution    String?
+  acks          ShiftLogAck[]
+
+  @@index([propertyId, resolvedAt, priority])
+  @@map("shift_log_entries")
+}
+
+/// Người nhận ca xác nhận đã đọc việc khẩn khi mở ca
+model ShiftLogAck {
+  entryId  String        @map("entry_id") @db.Uuid
+  entry    ShiftLogEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  shiftId  String        @map("shift_id") @db.Uuid
+  username String
+  ackedAt  DateTime      @default(now()) @map("acked_at")
+
+  @@id([entryId, shiftId])
+  @@map("shift_log_acks")
 }

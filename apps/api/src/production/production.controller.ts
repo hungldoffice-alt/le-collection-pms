@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDP
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
-import { BatchDto, ContainerAccountDto, ContainerAccountPatchDto, ContainerMoveDto } from './dto';
+import { BatchDto, ContainerAccountDto, ContainerAccountPatchDto, ContainerMoveDto, WaterQcDto } from './dto';
 import { ProductionService } from './production.service';
 
 const PLANT = [Role.STOREKEEPER, Role.HOUSEKEEPING, Role.MANAGER];
@@ -31,6 +31,14 @@ export class ProductionController {
   @Post('production-batches')
   create(@Param('propertyId') pid: string, @Body() dto: BatchDto, @CurrentUser() u: AuthUser) {
     return this.svc.createBatch(pid, dto, u);
+  }
+
+  /** Phase 86: kiểm tra pH / TDS / tiệt trùng; lô nước chỉ được giao khi đạt */
+  @Allow([Role.STOREKEEPER, Role.MANAGER], 'param:propertyId')
+  @Perm('IV.WATER.QC')
+  @Post('production-batches/:id/qc')
+  qc(@Param('propertyId') pid: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: WaterQcDto, @CurrentUser() u: AuthUser) {
+    return this.svc.waterQc(pid, id, dto, u);
   }
 
   @Allow(VIEW, 'param:propertyId')

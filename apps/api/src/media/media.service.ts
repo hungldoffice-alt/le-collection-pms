@@ -8,6 +8,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import type { MediaListQuery, MediaReviewDto, MediaUpdateDto, MediaUploadDto } from './dto';
 import { makeThumbnail, mediaMaxBytes, readMedia, writeMedia } from './media-storage';
 
+const PRIVATE: MediaCategory[] = [MediaCategory.INSPECTION, MediaCategory.CERTIFICATE];
+const isPrivate = (c: MediaCategory) => PRIVATE.includes(c);
+
 const ERR: Record<string, string> = {
   EMPTY: 'Tệp rỗng',
   TOO_LARGE: 'Tệp quá lớn',
@@ -21,7 +24,7 @@ export const publicMediaUrl = (id: string, thumb = false) => `/public/media/${id
 type MediaRow = { id: string; propertyId: string | null; category: MediaCategory; status: MediaStatus; storageKey: string; thumbKey: string | null };
 function view<T extends MediaRow>(m: T): Omit<T, 'storageKey' | 'thumbKey'> & { hasThumb: boolean; url: string; publicUrl: string | null } {
   const { storageKey: _s, thumbKey, ...rest } = m;
-  return { ...rest, hasThumb: !!thumbKey, url: `/properties/${m.propertyId}/media/${m.id}/file`, publicUrl: m.status === MediaStatus.APPROVED && m.category !== MediaCategory.INSPECTION ? publicMediaUrl(m.id) : null };
+  return { ...rest, hasThumb: !!thumbKey, url: `/properties/${m.propertyId}/media/${m.id}/file`, publicUrl: m.status === MediaStatus.APPROVED && !isPrivate(m.category) ? publicMediaUrl(m.id) : null };
 }
 
 /**
@@ -47,8 +50,8 @@ export class MediaService {
       if (!rt) throw new BadRequestException('Hạng phòng không thuộc cơ sở này');
     }
     const sha256 = createHash('sha256').update(bytes).digest('hex');
-    if (meta.category !== MediaCategory.INSPECTION) {
-      const dup = await this.prisma.mediaAsset.findFirst({ where: { propertyId, sha256, status: { not: MediaStatus.ARCHIVED }, category: { not: MediaCategory.INSPECTION } }, select: { id: true, title: true } });
+    if (!isPrivate(meta.category as MediaCategory)) {
+      const dup = await this.prisma.mediaAsset.findFirst({ where: { propertyId, sha256, status: { not: MediaStatus.ARCHIVED }, category: { notIn: PRIVATE } }, select: { id: true, title: true } });
       if (dup) throw new ConflictException(`Ảnh này đã có trong kho${dup.title ? ` ("${dup.title}")` : ''}`);
     }
     const id = randomUUID();
@@ -80,7 +83,7 @@ export class MediaService {
     const rows = await this.prisma.mediaAsset.findMany({
       where: {
         propertyId,
-        category: q.category ? (q.category as MediaCategory) : { not: MediaCategory.INSPECTION },
+        category: q.category ? (q.category as MediaCategory) : { notIn: PRIVATE },
         status: q.status ? (q.status as MediaStatus) : { not: MediaStatus.ARCHIVED },
         ...(q.roomTypeId ? { roomTypeId: q.roomTypeId } : {}),
       },
@@ -88,7 +91,7 @@ export class MediaService {
       take: 500,
     });
     const types = await this.prisma.roomType.findMany({ where: { propertyId }, select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } });
-    const counts = await this.prisma.mediaAsset.groupBy({ by: ['status'], where: { propertyId, category: { not: MediaCategory.INSPECTION } }, _count: true });
+    const counts = await this.prisma.mediaAsset.groupBy({ by: ['status'], where: { propertyId, category: { notIn: PRIVATE } }, _count: true });
     return { rows: rows.map(view), roomTypes: types, counts: Object.fromEntries(counts.map((c) => [c.status, c._count])) };
   }
 
@@ -100,7 +103,7 @@ export class MediaService {
 
   async update(propertyId: string, id: string, dto: MediaUpdateDto, u: AuthUser) {
     const m = await this.get(propertyId, id);
-    if (m.category === MediaCategory.INSPECTION) throw new ConflictException('Ảnh kiểm tra không sửa được');
+    if (isPrivate(m.category)) throw new ConflictException('Ảnh kiểm tra / biên bản không sửa được');
     if (dto.roomTypeId) {
       const rt = await this.prisma.roomType.findFirst({ where: { id: dto.roomTypeId, propertyId }, select: { id: true } });
       if (!rt) throw new BadRequestException('Hạng phòng không thuộc cơ sở này');
@@ -117,7 +120,7 @@ export class MediaService {
 
   async review(propertyId: string, id: string, dto: MediaReviewDto, u: AuthUser) {
     const m = await this.get(propertyId, id);
-    if (m.category === MediaCategory.INSPECTION) throw new ConflictException('Ảnh kiểm tra không cần duyệt');
+    if (isPrivate(m.category)) throw new ConflictException('Ảnh kiểm tra / biên bản không cần duyệt');
     if (m.status === MediaStatus.ARCHIVED) throw new ConflictException('Ảnh đã lưu trữ');
     const status = dto.decision === 'APPROVE' ? MediaStatus.APPROVED : MediaStatus.REJECTED;
     return this.prisma.$transaction(async (tx) => {
@@ -129,7 +132,7 @@ export class MediaService {
 
   async archive(propertyId: string, id: string, u: AuthUser) {
     const m = await this.get(propertyId, id);
-    if (m.category === MediaCategory.INSPECTION) throw new ConflictException('Ảnh kiểm tra là bằng chứng, không lưu trữ được');
+    if (isPrivate(m.category)) throw new ConflictException('Ảnh kiểm tra / biên bản là bằng chứng, không lưu trữ được');
     return this.prisma.$transaction(async (tx) => {
       const r = await tx.mediaAsset.update({ where: { id }, data: { status: MediaStatus.ARCHIVED } });
       await this.audit.log(tx, { actor: u.username, propertyId, action: 'media.archive', entity: 'media_asset', entityId: id, before: { status: m.status } });
@@ -145,7 +148,7 @@ export class MediaService {
 
   /** Tệp công khai: chỉ ảnh đã duyệt, không phải ảnh kiểm tra */
   async publicFile(id: string, thumb: boolean) {
-    const m = await this.prisma.mediaAsset.findFirst({ where: { id, status: MediaStatus.APPROVED, category: { not: MediaCategory.INSPECTION } } });
+    const m = await this.prisma.mediaAsset.findFirst({ where: { id, status: MediaStatus.APPROVED, category: { notIn: PRIVATE } } });
     if (!m) throw new NotFoundException('Không tìm thấy');
     return this.read(m, thumb);
   }

@@ -19,9 +19,23 @@ export interface ReleaseNote {
   items: ReleaseItem[];
 }
 
+const ST: NoteRole = 'STOREKEEPER';
 const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'ACCOUNTANT', HK: NoteRole = 'HOUSEKEEPING', HR: NoteRole = 'HR', SA: NoteRole = 'SALES', FNB: NoteRole = 'FNB', SPA: NoteRole = 'SPA', AUD: NoteRole = 'EXTERNAL_AUDITOR';
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    id: '2026-12-12-17',
+    date: '2026-12-12',
+    title: 'Dự án cải tạo theo mốc nghiệm thu; kiểm nước trước khi giao; sổ kiểm thực 3 bước; sổ giao ca',
+    prs: 'Gia cố Phase 85–88',
+    items: [
+      { kind: 'Mới', text: 'Trang "Dự án cải tạo": ngân sách, các mốc thanh toán nhà thầu. Hoá đơn nhà thầu chỉ trả được sau khi quản lý nghiệm thu mốc, có bản scan biên bản ký hai bên.', roles: [MG, AC] },
+      { kind: 'Mới', text: 'Phòng đang thi công không xếp được khách; phòng sát công trình không xếp khách VIP hoặc khách ghi cần yên tĩnh. Hệ thống báo ngay khi chọn phòng.', roles: [FO, MG] },
+      { kind: 'Mới', text: 'Xưởng nước: mỗi lô phải ghi pH, TDS và tiệt trùng UV / ozone. Lô chưa kiểm hoặc không đạt không giao được; khi giao bình phải chọn lô đã đạt.', roles: [ST, MG] },
+      { kind: 'Mới', text: 'Trang "Sổ kiểm thực 3 bước": ghi kiểm trước chế biến, trong chế biến, trước khi ăn và lưu mẫu từng món 24 giờ. Thiếu bước hoặc thiếu mẫu sau giờ kết thúc bữa sẽ báo quản lý.', roles: [FNB, MG] },
+      { kind: 'Mới', text: 'Trang "Sổ giao ca": ghi việc dở cho ca sau (khách VIP đến, folio chưa xong, kỹ thuật, sự cố). Việc mức Cao / Khẩn phải được người nhận ca lễ tân tick đã đọc mới mở ca được.', roles: [FO, HK, FNB, MG, AC] },
+    ],
+  },
   {
     id: '2026-12-12-16',
     date: '2026-12-12',
