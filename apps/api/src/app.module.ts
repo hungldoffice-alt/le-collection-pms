@@ -7,6 +7,9 @@ import { LaundryModule } from './laundry/laundry.module';
 import { FinanceModule } from './finance/finance.module';
 import { OwnersModule } from './owners/owners.module';
 import { ReputationModule } from './reputation/reputation.module';
+import { TransfersModule } from './transfers/transfers.module';
+import { LicensesModule } from './licenses/licenses.module';
+import { BiModule } from './bi/bi.module';
 import { RatesModule } from './rates/rates.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { ArModule } from './ar/ar.module';
@@ -43,5 +46,5 @@ import { RealtimeModule } from './realtime/realtime.module';
 import { PropertiesController } from './properties/properties.controller';
 import { ReservationsModule } from './reservations/reservations.module';
 
-@Module({ imports: [PrismaModule, CommonModule, AuthModule, ReservationsModule, FolioModule, NightAuditModule, RealtimeModule, PaymentsModule, RedisModule, BookingModule, HousekeepingModule, SpaModule, FnbModule, HrModule, ComplianceModule, SalesModule, MiceModule, AccountingModule, ConciergeModule, MessagingModule, EInvoiceModule, RatesModule, InventoryModule, ArModule, ReportsModule, AssetsModule, GuestsModule, PayrollModule, InboxModule, PmsConfigModule, RevenueModule, BreakfastModule, VouchersModule, HealthModule, SecurityModule, LaundryModule, FinanceModule, ContingencyModule, IncidentsModule, SmartLockModule, OwnersModule, ReputationModule], controllers: [PropertiesController] })
+@Module({ imports: [PrismaModule, CommonModule, AuthModule, ReservationsModule, FolioModule, NightAuditModule, RealtimeModule, PaymentsModule, RedisModule, BookingModule, HousekeepingModule, SpaModule, FnbModule, HrModule, ComplianceModule, SalesModule, MiceModule, AccountingModule, ConciergeModule, MessagingModule, EInvoiceModule, RatesModule, InventoryModule, ArModule, ReportsModule, AssetsModule, GuestsModule, PayrollModule, InboxModule, PmsConfigModule, RevenueModule, BreakfastModule, VouchersModule, HealthModule, SecurityModule, LaundryModule, FinanceModule, ContingencyModule, IncidentsModule, SmartLockModule, OwnersModule, ReputationModule, TransfersModule, LicensesModule, BiModule], controllers: [PropertiesController] })
 export class AppModule {}

@@ -271,6 +271,7 @@ model Reservation {
   /// Phase 41: chủ sở hữu căn / cơ sở tự ở (luôn kèm houseUse): trừ vào hạn mức đêm miễn phí của hợp đồng
   ownerContractId    String?              @map("owner_contract_id") @db.Uuid
   ownerContract      OwnerContract?       @relation(fields: [ownerContractId], references: [id], onDelete: Restrict)
+  transfers          TransferJob[]
   promoCodes         String[]             @default([]) @map("promo_codes") // mã khuyến mãi đã áp vào giá từng đêm (Phase 33)
   /// Đặt phòng bằng ngoại tệ (OTA báo giá USD…): số tiền gốc, tỷ giá áp dụng và số VND quy đổi (Phase 34)
   sourceCurrency     String?              @map("source_currency")
@@ -836,13 +837,15 @@ model SpaService {
 
 /// Kỹ thuật viên trị liệu.
 model SpaTherapist {
-  id         String   @id @default(uuid()) @db.Uuid
-  propertyId String   @map("property_id")
-  name       String
-  gender     String? // F, M: khách có thể yêu cầu
-  userId     String?  @map("user_id") @db.Uuid
-  isActive   Boolean  @default(true) @map("is_active")
-  createdAt  DateTime @default(now()) @map("created_at")
+  id           String   @id @default(uuid()) @db.Uuid
+  propertyId   String   @map("property_id")
+  name         String
+  gender       String? // F, M: khách có thể yêu cầu
+  /// Phase 46: hoa hồng kỹ thuật viên, phần vạn giá khách trả (1000 = 10%); chỉ tính khi lịch hoàn tất và đã thu tiền / ghi phòng khách đang ở
+  commissionBp Int      @default(0) @map("commission_bp")
+  userId       String?  @map("user_id") @db.Uuid
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
 
   appointments SpaAppointment[]
 
@@ -881,32 +884,37 @@ enum SpaSettlement {
 /// Lịch hẹn spa. Chống trùng lịch kỹ thuật viên và phòng trị liệu bằng exclusion constraint (btree_gist)
 /// trên khoảng [starts_at, blocked_until) cho các lịch chưa huỷ, xem migration.
 model SpaAppointment {
-  id            String               @id @default(uuid()) @db.Uuid
-  propertyId    String               @map("property_id")
-  serviceId     String               @map("service_id") @db.Uuid
-  therapistId   String               @map("therapist_id") @db.Uuid
-  resourceId    String               @map("resource_id") @db.Uuid
-  startsAt      DateTime             @map("starts_at") @db.Timestamptz(3)
-  endsAt        DateTime             @map("ends_at") @db.Timestamptz(3)
-  blockedUntil  DateTime             @map("blocked_until") @db.Timestamptz(3) // endsAt + buffer
-  status        SpaAppointmentStatus @default(BOOKED)
-  guestName     String               @map("guest_name")
-  guestPhone    String?              @map("guest_phone")
-  reservationId String?              @map("reservation_id") @db.Uuid // khách đang lưu trú tại một cơ sở của chuỗi
-  listPrice     BigInt               @map("list_price") // giá niêm yết của dịch vụ lúc đặt
-  discountBp    Int                  @default(0) @map("discount_bp") // giảm giá, phần vạn (2000 = 20%)
-  discountNote  String?              @map("discount_note") // tên chương trình / lý do giảm
-  price         BigInt // giá khách trả = listPrice trừ giảm giá, đã gồm phí phục vụ và VAT
-  note          String?
-  settlement    SpaSettlement?
-  folioId       String?              @map("folio_id") @db.Uuid
-  folioLineId   String?              @unique @map("folio_line_id") @db.Uuid
-  createdAt     DateTime             @default(now()) @map("created_at")
-  createdBy     String?              @map("created_by")
-  service       SpaService           @relation(fields: [serviceId], references: [id])
-  therapist     SpaTherapist         @relation(fields: [therapistId], references: [id])
-  resource      SpaResource          @relation(fields: [resourceId], references: [id])
-  reservation   Reservation?         @relation(fields: [reservationId], references: [id])
+  id                  String               @id @default(uuid()) @db.Uuid
+  propertyId          String               @map("property_id")
+  serviceId           String               @map("service_id") @db.Uuid
+  therapistId         String               @map("therapist_id") @db.Uuid
+  resourceId          String               @map("resource_id") @db.Uuid
+  startsAt            DateTime             @map("starts_at") @db.Timestamptz(3)
+  endsAt              DateTime             @map("ends_at") @db.Timestamptz(3)
+  blockedUntil        DateTime             @map("blocked_until") @db.Timestamptz(3) // endsAt + buffer
+  status              SpaAppointmentStatus @default(BOOKED)
+  guestName           String               @map("guest_name")
+  guestPhone          String?              @map("guest_phone")
+  reservationId       String?              @map("reservation_id") @db.Uuid // khách đang lưu trú tại một cơ sở của chuỗi
+  listPrice           BigInt               @map("list_price") // giá niêm yết của dịch vụ lúc đặt
+  discountBp          Int                  @default(0) @map("discount_bp") // giảm giá, phần vạn (2000 = 20%)
+  discountNote        String?              @map("discount_note") // tên chương trình / lý do giảm
+  price               BigInt // giá khách trả = listPrice trừ giảm giá, đã gồm phí phục vụ và VAT
+  note                String?
+  settlement          SpaSettlement?
+  folioId             String?              @map("folio_id") @db.Uuid
+  folioLineId         String?              @unique @map("folio_line_id") @db.Uuid
+  /// Phase 46: hoa hồng đã ghi nhận (một lần), tỷ lệ chụp lúc ghi nhận
+  commissionBp        Int?                 @map("commission_bp")
+  commissionAmount    BigInt?              @map("commission_amount")
+  commissionAccruedAt DateTime?            @map("commission_accrued_at")
+  commissionBasis     String?              @map("commission_basis") // PAID (folio spa đã thu đủ) | ROOM_IN_HOUSE (ghi phòng khách đang ở)
+  createdAt           DateTime             @default(now()) @map("created_at")
+  createdBy           String?              @map("created_by")
+  service             SpaService           @relation(fields: [serviceId], references: [id])
+  therapist           SpaTherapist         @relation(fields: [therapistId], references: [id])
+  resource            SpaResource          @relation(fields: [resourceId], references: [id])
+  reservation         Reservation?         @relation(fields: [reservationId], references: [id])
 
   @@index([propertyId, startsAt])
   @@index([reservationId])
@@ -1119,6 +1127,7 @@ model Employee {
   payslips    PayrollLine[]
   compCredits CompLeaveCredit[]
   trainings   TrainingRecord[]
+  driverJobs  TransferJob[]
 
   @@index([propertyId, status])
   @@map("employees")
@@ -3348,4 +3357,122 @@ model MenuRecipeLine {
 
   @@unique([menuItemId, itemId])
   @@map("menu_recipe_lines")
+}
+
+// ---------------------------------------------------------------- Phase 45: đưa đón sân bay / bến tàu
+
+enum TransferDirection {
+  PICKUP // đón
+  DROPOFF // tiễn
+}
+
+enum TransferStatus {
+  REQUESTED // chưa xếp xe
+  ASSIGNED // đã xếp xe, tài xế
+  DONE
+  CANCELLED
+  NO_SHOW
+}
+
+/// Xe của cơ sở (hoặc xe thuê ngoài đăng ký để điều phối).
+model Vehicle {
+  id         String        @id @default(uuid()) @db.Uuid
+  propertyId String        @map("property_id")
+  code       String
+  name       String
+  plate      String?
+  seats      Int // số khách tối đa (không kể tài xế)
+  luggage    Int           @default(0) // số kiện hành lý tối đa; 0 = không giới hạn
+  isActive   Boolean       @default(true) @map("is_active")
+  createdAt  DateTime      @default(now()) @map("created_at")
+  transfers  TransferJob[]
+
+  @@unique([propertyId, code])
+  @@map("vehicles")
+}
+
+/// Chuyến đón / tiễn. Chống trùng xe và tài xế bằng exclusion constraint trên [scheduled_at, ends_at) cho chuyến chưa huỷ (xem migration).
+model TransferJob {
+  id             String            @id @default(uuid()) @db.Uuid
+  propertyId     String            @map("property_id")
+  reservationId  String?           @map("reservation_id") @db.Uuid
+  direction      TransferDirection
+  location       String            @default("AIRPORT") // AIRPORT, PIER, OTHER
+  place          String? // tên sân bay / bến tàu / địa điểm
+  flightNumber   String?           @map("flight_number")
+  scheduledAt    DateTime          @map("scheduled_at") @db.Timestamptz(3)
+  endsAt         DateTime          @map("ends_at") @db.Timestamptz(3) // giờ xe rảnh lại (đi + về)
+  passengerCount Int               @map("passenger_count")
+  luggageCount   Int               @default(0) @map("luggage_count")
+  guestName      String            @map("guest_name")
+  vehicleId      String?           @map("vehicle_id") @db.Uuid
+  driverId       String?           @map("driver_id") @db.Uuid
+  price          BigInt            @default(0) // giá khách trả, đã gồm phí phục vụ và VAT
+  complimentary  Boolean           @default(false)
+  compReason     String?           @map("comp_reason")
+  status         TransferStatus    @default(REQUESTED)
+  folioLineId    String?           @unique @map("folio_line_id") @db.Uuid
+  note           String?
+  createdAt      DateTime          @default(now()) @map("created_at")
+  createdBy      String?           @map("created_by")
+  doneAt         DateTime?         @map("done_at")
+  doneBy         String?           @map("done_by")
+  reservation    Reservation?      @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  vehicle        Vehicle?          @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  driver         Employee?         @relation(fields: [driverId], references: [id], onDelete: Restrict)
+
+  @@index([propertyId, scheduledAt])
+  @@index([reservationId])
+  @@map("transfer_jobs")
+}
+
+// ---------------------------------------------------------------- Phase 47: giấy phép, bảo hiểm, hợp đồng bảo trì
+
+enum ComplianceKind {
+  FIRE_SAFETY // PCCC
+  SECURITY_ORDER // ANTT
+  FOOD_HYGIENE // ATTP
+  WATER_QUALITY // xét nghiệm nước
+  BUSINESS_LICENSE // giấy phép kinh doanh, lưu trú
+  INSURANCE // bảo hiểm tài sản, cháy nổ, trách nhiệm
+  MAINTENANCE_CONTRACT // hợp đồng bảo trì thang máy, PCCC, máy phát
+  OTHER
+}
+
+model ComplianceDocument {
+  id              String            @id @default(uuid()) @db.Uuid
+  propertyId      String            @map("property_id")
+  kind            ComplianceKind
+  name            String
+  docNumber       String?           @map("doc_number")
+  issuer          String? // cơ quan cấp / công ty bảo hiểm / nhà thầu
+  issueDate       DateTime?         @map("issue_date") @db.Date
+  expiryDate      DateTime          @map("expiry_date") @db.Date
+  renewalLeadDays Int               @default(60) @map("renewal_lead_days")
+  note            String?
+  isActive        Boolean           @default(true) @map("is_active")
+  renewedById     String?           @unique @map("renewed_by_id") @db.Uuid // bản mới thay thế
+  createdAt       DateTime          @default(now()) @map("created_at")
+  createdBy       String?           @map("created_by")
+  updatedAt       DateTime          @default(now()) @updatedAt @map("updated_at")
+  alerts          ComplianceAlert[]
+
+  @@index([propertyId, expiryDate])
+  @@map("compliance_documents")
+}
+
+/// Mốc cảnh báo đã phát (60 / 30 / 7 ngày, 0 = đã hết hạn): mỗi mốc một lần.
+model ComplianceAlert {
+  id         String             @id @default(uuid()) @db.Uuid
+  documentId String             @map("document_id") @db.Uuid
+  stage      Int
+  daysLeft   Int                @map("days_left")
+  createdAt  DateTime           @default(now()) @map("created_at")
+  notifiedAt DateTime?          @map("notified_at")
+  ackAt      DateTime?          @map("ack_at")
+  ackBy      String?            @map("ack_by")
+  document   ComplianceDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, stage])
+  @@map("compliance_alerts")
 }

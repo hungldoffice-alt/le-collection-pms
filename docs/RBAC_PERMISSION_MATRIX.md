@@ -86,6 +86,9 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `RM.OVERBOOK.LIMIT` | Đặt giới hạn bán vượt theo hạng phòng và ngày | ✓ |  |  |  |  |  |  |  |  |
 | `FO.RES.RATE.FLOOR` | Duyệt giá thấp hơn giá sàn của hạng phòng | ✓ |  |  |  |  |  |  |  |  |
 | `FO.RES.HOUSE_USE` | Đặt phòng Nội bộ / Khách mời (giá 0, không tính phòng bán), gồm phòng loại Nội bộ | ✓ |  |  |  |  |  |  |  |  |
+| `FO.TRANSFER` | Đưa đón sân bay / bến tàu: lập chuyến, xếp xe, tài xế, hoàn tất | ✓ | ✓ |  |  |  |  |  |  |  |
+| `FO.TRANSFER.CONFIG` | Danh mục xe đưa đón (số chỗ, hành lý) | ✓ |  |  |  |  |  |  |  |  |
+| `FO.TRANSFER.COMP` | Miễn phí chuyến đưa đón không nằm trong gói giá | ✓ |  |  |  |  |  |  |  |  |
 | `FO.RES.CANCEL` | Huỷ đặt phòng, đánh không đến (no-show) | ✓ | ✓ |  |  |  |  |  |  |  |
 | `FO.FEE.WAIVE` | Miễn hoặc giảm phí huỷ, phí không đến so với chính sách | ✓ |  |  |  |  |  |  |  |  |
 | `FO.RES.REINSTATE` | Khôi phục đặt phòng đã huỷ | ✓ | ✓ |  |  |  |  |  |  |  |
@@ -132,6 +135,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `POS.MENU` | Điểm bán, thực đơn, giá món | ✓ |  |  |  |  |  |  |  |  |
 | `SPA.BOOK` | Đặt lịch, cập nhật, hoàn tất liệu trình spa | ✓ | ✓ |  |  | ✓ |  |  |  |  |
 | `SPA.CONFIG` | Dịch vụ, kỹ thuật viên, phòng trị liệu spa | ✓ |  |  |  |  |  |  |  |  |
+| `SPA.COMMISSION` | Xem hoa hồng kỹ thuật viên spa | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.JV` | Lập chứng từ tay, bút toán mẫu | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.REVERSE` | Đảo chứng từ | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.OWNER` | Hợp đồng chủ sở hữu, hạn mức tự ở, quyết toán chia doanh thu | ✓ |  | ✓ |  |  |  |  |  |  |
@@ -174,5 +178,6 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `SYS.CONFIG.FX` | Nhập tỷ giá ngoại tệ | ✓ |  | ✓ |  |  |  |  |  |  |
 | `SYS.CONFIG.MSG` | Mẫu tin nhắn, email gửi khách | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SYS.SECURITY` | Xem và xử lý cảnh báo bất thường (đăng nhập lạ, huỷ / hoàn dồn dập, xuất dữ liệu ngoài giờ) | ✓ |  |  |  |  |  |  |  |  |
+| `SYS.COMPLIANCE` | Giấy phép (PCCC, ANTT, ATTP, nước), bảo hiểm, hợp đồng bảo trì và cảnh báo sắp hết hạn | ✓ |  | ✓ |  |  |  |  |  |  |
 | `SYS.AI.APPROVE` | Duyệt thao tác trợ lý AI xin làm (ghi, sửa tiền, đổi giá, huỷ, xuất dữ liệu) | ✓ |  |  |  |  |  |  |  |  |
 | `SYS.PRIVACY` | Ẩn danh dữ liệu khách (luật bảo vệ dữ liệu cá nhân) | ✓ |  |  |  |  |  |  |  |  |

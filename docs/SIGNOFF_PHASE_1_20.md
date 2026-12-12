@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–44, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–48, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -16,7 +16,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #88 `fix/hardening-33-36` | 33–36 | Đã gộp |
 | #89 `fix/hardening-37-40` | 37–40, thông báo "Có gì mới" | Chờ gộp |
 | #90 `fix/date-format`, #91 `feat/brand-logos`, #92 `feat/print-standard` | Yêu cầu 12/12: ngày dd/mm/yyyy, logo, chuẩn in / tải về | Chờ gộp |
-| PR này `fix/hardening-41-44` | 41–44 | Chờ gộp (sau #92) |
+| #93 `fix/hardening-41-44` | 41–44 | Chờ gộp (sau #92) |
+| PR này `fix/hardening-45-48` | 45–48 | Chờ gộp (sau #93) |
 
 ## Ma trận kiểm soát
 
@@ -105,6 +106,13 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 43 | Phản hồi rủi ro phải được duyệt, không tự đăng | điểm < 4/5 hoặc nhắc an toàn / vệ sinh → `PENDING_MANAGER_APPROVAL`; duyệt cần `SM.REVIEW.APPROVE` (quản lý), không phải người soạn, không phải tài khoản AI; chỉ đánh dấu "Đã đăng" sau khi duyệt; hệ thống không gọi API đăng lên kênh | `hardening-12.spec` |
 | 44 | Hàng có hạn dùng theo lô, FEFO | `stock_items.perishable`; `stock_lots` + `stock_lot_moves`; nhập phải có hạn dùng, không nhập lô đã hết hạn (cả nhận hàng theo đơn mua); xuất dùng / chuyển kho lấy lô hết hạn sớm nhất trước, không xuất lô hết hạn (409 nêu lô); kiểm kê thiếu huỷ lô hết hạn trước; huỷ phiếu trả lại lô, chặn khi lô đã xuất một phần; báo cáo `stock-expiry` (`STOCK_EXPIRY_ALERT_DAYS`, mặc định 15) | `hardening-12.spec`, `inventory.spec` |
 | 44 | Định mức món, chênh lệch food cost | `menu_recipe_lines`; `GET/PUT fnb-items/:id/recipe` (sửa: quản lý + `POS.MENU`, nhật ký `fnb.recipe.update`); trang `/fnb/recipes`; báo cáo `food-cost-variance`: món đã thanh toán × định mức so với xuất kho bộ phận F&B, theo giá bình quân | `hardening-12.spec` |
+| 45 | Đưa đón gắn đặt phòng, không trùng xe / tài xế, không quá chỗ | bảng `vehicles` (số chỗ, số kiện), `transfer_jobs` (đón / tiễn, sân bay / bến tàu, số hiệu chuyến, giờ, số khách, hành lý, xe, tài xế = nhân viên cơ sở); ràng buộc CSDL `transfer_jobs_vehicle_no_overlap`, `transfer_jobs_driver_no_overlap` (exclusion trên [giờ chạy, giờ rảnh)); API báo lỗi rõ trước; quá số chỗ / hành lý → 409; quyền `FO.TRANSFER`, `FO.TRANSFER.CONFIG`; trang `/transfers` | `hardening-13.spec` |
+| 45 | Phí đưa đón vào folio, miễn phí theo gói | hoàn tất chuyến có phí: ghi folio đặt phòng (hoặc folio riêng nếu không có folio mở) bộ phận `TRANSFER`, khoá chống trùng `TRANSFER:<id>`; gói giá có dịch vụ bộ phận TRANSFER → tự miễn phí; miễn phí ngoài gói cần `FO.TRANSFER.COMP` (quản lý) + lý do, nhật ký nhạy cảm | `hardening-13.spec` |
+| 46 | Chống trùng phòng trị liệu + kỹ thuật viên có thời gian dọn | đã có từ trước: exclusion `spa_appt_no_overlap_therapist / _resource` trên [bắt đầu, kết thúc + buffer) | `spa.spec` |
+| 46 | Hoa hồng kỹ thuật viên chỉ khi hoàn tất và tiền chắc chắn | `spa_therapists.commission_bp`; lịch hoàn tất ghi phòng khách đang ở → ghi nhận ngay (`ROOM_IN_HOUSE`); thu tại spa → khi folio thu đủ (`PAID`, quét định kỳ `SPA_COMMISSION_INTERVAL_MS`); cơ sở tính = dòng folio trừ giảm trừ; mỗi lịch một lần; CHECK CSDL chỉ lịch COMPLETED có hoa hồng; tỷ lệ ẩn khỏi màn hình đặt lịch; báo cáo `spa-commission`, trang `/spa/therapists` | `hardening-13.spec` |
+| 47 | Kho giấy phép, bảo hiểm, hợp đồng bảo trì | `compliance_documents` (PCCC, ANTT, ATTP, nước, giấy phép kinh doanh, bảo hiểm, hợp đồng bảo trì; số, nơi cấp, ngày cấp, hết hạn, số ngày báo trước); gia hạn tạo bản mới, bản cũ ngừng; quyền `SYS.COMPLIANCE` (quản lý, kế toán); trang `/licenses` | `hardening-13.spec` |
+| 47 | Cảnh báo leo thang 60 / 30 / 7 ngày | kiểm định kỳ (`COMPLIANCE_CHECK_INTERVAL_MS`, khoá Redis): chạm mốc thì tạo `compliance_alerts` (mỗi mốc một lần, `UNIQUE(document_id, stage)`), gửi `COMPLIANCE_WEBHOOK_URL` hoặc `ALERT_WEBHOOK_URL`; hết hạn = mốc 0 | `hardening-13.spec` |
+| 48 | Bảng điều hành chuỗi | `GET bi/executive`: OTB 30 / 60 / 90 ngày (đêm phòng, công suất, doanh thu theo giá đặt, ADR) so cùng kỳ (cùng thứ, đặt phòng có trước cùng ngày năm trước); TRevPAR 30 ngày (phòng, ăn uống, spa, đưa đón, giặt là, khác, doanh thu thuần); tiền thu trong ngày theo hình thức (tiền mặt, VietQR, chuyển khoản, thẻ, công nợ OTA); chỉ cơ sở người xem được giao; trang `/executive` | `hardening-13.spec` |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
 - MCP chỉ có công cụ đọc; tài khoản AI dùng vai trò VIEWER và không có quyền ghi.
@@ -112,6 +120,11 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 45–48 (không làm lại)
+- Đặt phòng đã ghi giờ đến / đi, chuyến bay, cần đón / tiễn (`eta`, `arrival_flight`, `pickup`, `dropoff`); bộ phận folio `TRANSFER`; gói giá tính một lần cho cả kỳ ở (`per_stay`).
+- Spa chống trùng kỹ thuật viên và phòng trị liệu kể cả thời gian dọn bằng exclusion constraint; hoàn tất ghi folio một lần (`SPA:<id>`).
+- Báo cáo hiệu quả doanh thu phòng so cùng kỳ (`revenue-pace`), lãi lỗ toàn chuỗi (`chain-pnl`), bảng điều khiển hôm nay.
 
 ### Đã có sẵn trước Phase 41–44 (không làm lại)
 - Đặt phòng Nội bộ giá 0 không tính phòng bán (PR #76), quyền `FO.RES.HOUSE_USE`.
@@ -141,6 +154,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 13.1 đẩy tồn phòng lên OTA: OneCMS chỉ đọc.
 - 31: chưa nối hãng khoá cụ thể; chỉ có giao diện và nhật ký.
 - 43 lấy đánh giá tự động từ Google / OTA và đăng phản hồi qua API: chưa có kết nối kênh (OneCMS chỉ đọc); đánh giá nhập tay, phản hồi đăng tay rồi đánh dấu.
+- 45 gửi lịch cho tài xế qua ứng dụng / tin nhắn: chưa làm (chưa có kênh); tài xế xem trên trang Đưa đón.
+- 46 hoa hồng vào bảng lương tự động: chưa nối, báo cáo để kế toán nhập.
 - 44 trừ kho tự động khi bán món theo định mức: không làm, bếp vẫn xuất kho theo phiếu; định mức chỉ dùng để đối chiếu hao hụt.
 - 34 webhook OTA: không có kết nối OTA ghi (OneCMS chỉ đọc), nên tiền tệ gốc nhập ở form đặt phòng / sửa đặt phòng; tiền vẫn là BigInt VND, không dùng Decimal cho số tiền VND.
 - 35 `ChargeCode`, `PaymentMethod`: trong hệ thống là danh mục cố định trong mã nguồn (`DEPARTMENTS`, enum), không có bảng để xoá.
@@ -165,4 +180,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Ai giữ mốc đầu chuỗi nhật ký (ghi vào biên bản mỗi tháng / mỗi lần kiểm toán).
 - Có hợp đồng chủ sở hữu thật không (căn hộ, phòng gửi khai thác): phí quản lý, quỹ FF&E, số đêm tự ở, ngày cấm.
 - Bật mẫu tin xác nhận đặt phòng / nhắc cọc (đang tắt) và số ngày nhắc cọc trước ngày đến (`DEPOSIT_REMINDER_DAYS`, mặc định 7).
+- Danh sách xe, giá đưa đón chuẩn từng tuyến, ai được miễn phí chuyến.
+- Tỷ lệ hoa hồng từng kỹ thuật viên spa (mặc định 0%).
+- Danh sách giấy phép, bảo hiểm, hợp đồng bảo trì thật của từng cơ sở và kênh nhận cảnh báo (`COMPLIANCE_WEBHOOK_URL`).
 - Mặt hàng nào theo dõi hạn dùng, số ngày báo trước hết hạn (`STOCK_EXPIRY_ALERT_DAYS`, mặc định 15), định mức các món bán chạy.

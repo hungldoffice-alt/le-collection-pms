@@ -23,6 +23,18 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-7',
+    date: '2026-12-12',
+    title: 'Đưa đón, hoa hồng spa, giấy phép, bảng điều hành chuỗi',
+    prs: 'Gia cố Phase 45–48',
+    items: [
+      { kind: 'Mới', text: 'Trang Đưa đón: lập chuyến đón / tiễn sân bay, bến tàu theo mã đặt phòng, xếp xe và tài xế. Hệ thống chặn xếp trùng giờ, quá số chỗ hoặc quá hành lý. Bấm Hoàn tất thì phí tự ghi vào folio; gói giá có đưa đón thì tự miễn phí.', roles: [FO, MG] },
+      { kind: 'Mới', text: 'Hoa hồng kỹ thuật viên spa: quản lý đặt tỷ lệ ở trang Kỹ thuật viên, hoa hồng chỉ tính khi lịch đã hoàn tất và đã thu đủ tiền (hoặc ghi vào phòng khách đang ở). Xem ở Báo cáo, mục Hoa hồng kỹ thuật viên spa.', roles: [MG, AC] },
+      { kind: 'Mới', text: 'Trang Giấy phép, bảo hiểm: lưu giấy phép PCCC, an ninh trật tự, an toàn thực phẩm, xét nghiệm nước, bảo hiểm, hợp đồng bảo trì của từng cơ sở. Hệ thống báo trước 60, 30, 7 ngày và khi đã hết hạn.', roles: [MG, AC] },
+      { kind: 'Mới', text: 'Bảng điều hành chuỗi: sổ đặt phòng 30 / 60 / 90 ngày tới so cùng kỳ năm trước, doanh thu trên mỗi phòng (gồm ăn uống, spa, đưa đón, giặt là) 30 ngày qua, tiền thu hôm nay theo từng hình thức.', roles: [MG, AC] },
+    ],
+  },
+  {
     id: '2026-12-12-6',
     date: '2026-12-12',
     title: 'Chủ sở hữu, đánh giá khách, hạn dùng hàng kho',
