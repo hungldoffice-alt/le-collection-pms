@@ -78,7 +78,7 @@ export class HrService {
       if (e.status === EmploymentStatus.TERMINATED && before.status !== EmploymentStatus.TERMINATED && e.userId) {
         const acc = await tx.user.findUnique({ where: { id: e.userId } });
         if (acc?.isActive) {
-          await tx.user.update({ where: { id: acc.id }, data: { isActive: false, lockReason: `Nghỉ việc (${e.code})`, lockedAt: new Date(), lockedBy: u.username } });
+          await tx.user.update({ where: { id: acc.id }, data: { isActive: false, lockReason: `Nghỉ việc (${e.code})`, lockedAt: new Date(), lockedBy: u.username, tokenVersion: { increment: 1 } } });
           await this.audit.log(tx, { actor: u.username, propertyId: e.propertyId, action: 'user.lock', entity: 'user', entityId: acc.id, after: { reason: 'Nghỉ việc', employee: e.code }, sensitive: true });
         }
       }

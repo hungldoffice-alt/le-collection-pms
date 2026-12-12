@@ -37,3 +37,19 @@ describe('đọc giấy tờ', () => {
     expect(bad?.warnings.some((w) => w.includes('số hộ chiếu'))).toBe(true);
   });
 });
+
+describe('CCCD QR: ô trống, khoảng trắng, ngày sai', () => {
+  it('thẻ mới không có số CMND cũ, có xuống dòng cuối', () => {
+    const r = parseCccdQr('012345678901||Nguyễn Văn A |01011990|Nam|Phú Quốc, An Giang|15082021\r\n');
+    expect(r).toMatchObject({ idNumber: '012345678901', fullName: 'Nguyễn Văn A', dateOfBirth: '1990-01-01', gender: 'MALE', warnings: [] });
+  });
+  it('ngày sinh không có thật thì bỏ trống và cảnh báo', () => {
+    const r = parseCccdQr('012345678901||Trần Thị B|31021990|Nữ||');
+    expect(r?.dateOfBirth).toBeUndefined();
+    expect(r?.warnings[0]).toContain('Ngày sinh');
+    expect(r?.address).toBeUndefined();
+  });
+  it('thiếu họ tên thì không nhận', () => {
+    expect(parseCccdQr('012345678901|||01011990|Nam|x')).toBeNull();
+  });
+});
