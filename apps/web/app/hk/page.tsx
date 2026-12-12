@@ -5,12 +5,15 @@ import { api } from '@/lib/server-api';
 import { EmptyState } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
 import { cn } from '@/lib/utils';
+import { hasPermAt } from '@/lib/perm';
 import { AutoRefresh, RoomCard } from './room-card';
 import { NewWorkAlert } from '@/components/pms/chime';
 import { AssignLink } from './assign/assign-link';
 
 /** Màn hình buồng phòng cho điện thoại: phòng cần dọn xếp theo ưu tiên, bấm một chạm để đổi trạng thái. */
-export default async function HkPage({ searchParams }: { searchParams: { property?: string; all?: string } }) {
+const FILTERS = ['DIRTY', 'CLEANING', 'CLEAN', 'INSPECTED', 'REQUEST'] as const;
+
+export default async function HkPage({ searchParams }: { searchParams: { property?: string; all?: string; status?: string } }) {
   const me = await api<Me>('/auth/me');
   const props = await api<Property[]>('/properties');
   const global = me.roles.some((r) => r.propertyId === null);
@@ -20,7 +23,16 @@ export default async function HkPage({ searchParams }: { searchParams: { propert
   const onlyMine = searchParams.all !== '1';
   const board = await api<HkBoard>(`/properties/${pid}/housekeeping${onlyMine ? '?mine=1' : ''}`);
   const canInspect = me.roles.some((r) => (r.propertyId === null || r.propertyId === pid) && ['HOUSEKEEPING', 'MANAGER', 'ADMIN'].includes(r.role));
-  const q = (o: Record<string, string>) => '?' + new URLSearchParams({ property: pid, ...(onlyMine ? {} : { all: '1' }), ...o }).toString();
+  const canLost = hasPermAt(me, 'HK.LOSTFOUND', pid);
+  const filter = FILTERS.find((f) => f === searchParams.status);
+  const q = (o: Record<string, string>) => '?' + new URLSearchParams({ property: pid, ...(onlyMine ? {} : { all: '1' }), ...(filter ? { status: filter } : {}), ...o }).toString();
+  // Lọc theo ô thống kê (bấm lại để bỏ lọc); "Khách yêu cầu" = phòng có yêu cầu đang mở
+  const asked = board.rooms.filter((r) => r.requests?.length).length;
+  const shown = board.rooms.filter((r) => !filter || (filter === 'REQUEST' ? !!r.requests?.length : r.hkStatus === filter));
+  const tile = (f: (typeof FILTERS)[number]) => {
+    const p = new URLSearchParams({ property: pid, ...(onlyMine ? {} : { all: '1' }), ...(filter === f ? {} : { status: f }) });
+    return `/hk?${p.toString()}`;
+  };
 
   return (
     <div className="mx-auto max-w-md space-y-4">
@@ -39,16 +51,22 @@ export default async function HkPage({ searchParams }: { searchParams: { propert
         <PropertyChips items={mine} active={pid} href={(id) => `/hk?property=${id}${onlyMine ? '' : '&all=1'}`} />
       )}
       <div className="grid grid-cols-4 gap-2 text-center text-xs">
-        {([['Bẩn', board.summary.dirty, 'text-room-dirty'], ['Đang dọn', board.summary.cleaning, 'text-warning'], ['Sạch', board.summary.clean, 'text-room-clean'], ['Đã kiểm', board.summary.inspected, 'text-room-inspected']] as const).map(([k, v, c]) => (
-          <div key={k} className="rounded-xl border bg-card px-1 py-2">
+        {([['DIRTY', 'Bẩn', board.summary.dirty, 'text-room-dirty'], ['CLEANING', 'Đang dọn', board.summary.cleaning, 'text-warning'], ['CLEAN', 'Sạch', board.summary.clean, 'text-room-clean'], ['INSPECTED', 'Đã kiểm', board.summary.inspected, 'text-room-inspected']] as const).map(([f, k, v, c]) => (
+          <Link key={f} href={tile(f)} aria-pressed={filter === f} className={cn('rounded-xl border bg-card px-1 py-2', filter === f && 'border-primary ring-1 ring-primary')}>
             <div className={cn('text-xl font-semibold tabular-nums', c)}>{v}</div>
             <div className="text-muted-foreground">{k}</div>
-          </div>
+          </Link>
         ))}
       </div>
-      {board.rooms.length === 0 ? <EmptyState title={onlyMine ? 'Hôm nay chưa có phòng nào giao cho bạn' : 'Không có phòng cần xử lý'} description={onlyMine ? 'Xem tất cả phòng để nhận thêm việc, hoặc báo trưởng bộ phận phân công.' : undefined} /> : (
+      {(asked > 0 || filter) && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {asked > 0 && <Link href={tile('REQUEST')} aria-pressed={filter === 'REQUEST'} className={cn('inline-flex h-11 items-center rounded-full border px-4', filter === 'REQUEST' ? 'border-primary bg-primary text-primary-foreground' : 'bg-card')}>Khách yêu cầu: {asked} phòng</Link>}
+          {filter && <Link href={`/hk?${new URLSearchParams({ property: pid, ...(onlyMine ? {} : { all: '1' }) })}`} className="text-muted-foreground underline underline-offset-4">Bỏ lọc</Link>}
+        </div>
+      )}
+      {shown.length === 0 && filter ? <EmptyState title="Không có phòng nào ở mục này" /> : board.rooms.length === 0 ? <EmptyState title={onlyMine ? 'Hôm nay chưa có phòng nào giao cho bạn' : 'Không có phòng cần xử lý'} description={onlyMine ? 'Xem tất cả phòng để nhận thêm việc, hoặc báo trưởng bộ phận phân công.' : undefined} /> : (
         <ul className="space-y-3">
-          {board.rooms.map((r) => <RoomCard key={r.id} r={r} canInspect={canInspect} />)}
+          {shown.map((r) => <RoomCard key={r.id} r={r} canInspect={canInspect} propertyId={pid} canLost={canLost} />)}
         </ul>
       )}
       {/* Chuyển phạm vi ở đáy màn hình: vùng ngón cái */}

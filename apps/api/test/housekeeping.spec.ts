@@ -33,6 +33,27 @@ describe('Buồng phòng: bảng phòng, trạng thái dọn, phân công, báo 
     await hk.get('/api/properties/LE_GARDEN/housekeeping').expect(403);
   });
 
+  it('thẻ phòng hiện yêu cầu đang mở của khách (buồng phòng, kỹ thuật), không hiện yêu cầu đã xong hay nhà hàng', async () => {
+    const r = await room(ctx.prisma, P, '102');
+    const res = (await ctx.http().post('/api/reservations').send({ propertyId: P, guest: { fullName: 'Khách cần khăn' }, checkIn: bd, checkOut: addDays(bd, 1), rooms: [{ roomId: r.id }] }).expect(201)).body;
+    await ctx.prisma.reservation.update({ where: { id: res.id }, data: { status: 'CHECKED_IN' } });
+    const base = { propertyId: P, roomId: r.id, reservationId: res.id };
+    const towels = await ctx.prisma.guestRequest.create({ data: { ...base, kind: 'HOUSEKEEPING', preset: 'TOWELS', message: '2 khăn lớn' } });
+    await ctx.prisma.guestRequest.create({ data: { ...base, kind: 'MAINTENANCE', message: 'Điều hoà kêu to' } });
+    await ctx.prisma.guestRequest.create({ data: { ...base, kind: 'FNB', message: 'Gọi món' } });
+    await ctx.prisma.guestRequest.create({ data: { ...base, kind: 'HOUSEKEEPING', message: 'Đã xong rồi', status: 'DONE' } });
+    const b = (await hk.get(`/api/properties/${P}/housekeeping`).expect(200)).body;
+    const card = b.rooms.find((x: { number: string }) => x.number === '102');
+    expect(card.requests).toEqual([
+      expect.objectContaining({ id: towels.id, kind: 'HOUSEKEEPING', status: 'NEW', text: 'Thêm khăn tắm', note: '2 khăn lớn' }),
+      expect.objectContaining({ kind: 'MAINTENANCE', text: 'Điều hoà kêu to', note: null }),
+    ]);
+    await hk.post(`/api/guest-requests/${towels.id}/status`).send({ status: 'DONE' }).expect(200);
+    const after = (await hk.get(`/api/properties/${P}/housekeeping`).expect(200)).body.rooms.find((x: { number: string }) => x.number === '102');
+    expect(after.requests).toHaveLength(1);
+    await hk.post('/api/lost-items').send({ propertyId: P, location: 'Phòng 102', roomNumber: '102', description: 'Sạc điện thoại trắng' }).expect(201);
+  });
+
   it('chuyển trạng thái đúng quy trình; buồng phòng không tạm ngừng phòng được', async () => {
     const r = await room(ctx.prisma, P, '101');
     await hk.post(`/api/rooms/${r.id}/hk-status`).send({ status: 'CLEANING' }).expect(201);
