@@ -21,6 +21,23 @@ run() {
   find /backups -maxdepth 1 -name 'lcpms-*.dump' -mtime +"$KEEP" -delete
   find /backups -maxdepth 1 -name 'lcpms-*.dump.sha256' -mtime +"$KEEP" -delete
   echo "$(date '+%F %T') đã sao lưu $f ($(du -h "$f" | cut -f1)), sha256 $(cut -c1-12 "$f.sha256")…"
+  media
+}
+
+# Phase 82: kho ảnh nằm ngoài CSDL: nén kèm bản sao lưu (bỏ tệp tạm .tmp); lỗi kho ảnh không làm hỏng bản CSDL
+media() {
+  [ -d /media ] || return 0
+  [ -n "$(find /media -mindepth 1 -maxdepth 1 ! -name .tmp 2>/dev/null | head -n1)" ] || return 0
+  m="/backups/lcpms-media-$(date +%Y%m%d-%H%M).tar.gz"
+  if tar -czf "$m.part" -C /media --exclude=./.tmp . 2>/dev/null; then
+    mv "$m.part" "$m"
+    (cd /backups && sha256sum "$(basename "$m")" > "$(basename "$m").sha256")
+    find /backups -maxdepth 1 -name 'lcpms-media-*.tar.gz*' -mtime +"$KEEP" -delete
+    echo "$(date '+%F %T') đã sao lưu kho ảnh $m ($(du -h "$m" | cut -f1))"
+  else
+    rm -f "$m.part"
+    echo "$(date '+%F %T') LỖI: không nén được kho ảnh" >&2
+  fi
 }
 
 if [ "${1:-}" = "now" ]; then run; exit $?; fi

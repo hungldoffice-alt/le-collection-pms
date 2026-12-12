@@ -6,12 +6,20 @@ name: lcpms
 x-app-env: &app-env
   TZ: Asia/Ho_Chi_Minh
   NODE_ENV: production
-  DATABASE_URL: postgresql://lcpms:${POSTGRES_PASSWORD:?Đặt POSTGRES_PASSWORD trong deploy/.env}@postgres:5432/lcpms
+  DATABASE_URL: postgresql://lcpms:${POSTGRES_PASSWORD:?Đặt POSTGRES_PASSWORD trong deploy/.env}@postgres:5432/lcpms?connection_limit=${DB_POOL_SIZE:-20}&pool_timeout=${DB_POOL_TIMEOUT:-10}
   # Mật khẩu Redis chỉ gồm chữ/số (openssl rand -hex 24) vì nằm trong URL
   REDIS_URL: redis://:${REDIS_PASSWORD:?Đặt REDIS_PASSWORD trong deploy/.env}@redis:6379
 
+# Phase 81: xoay vòng nhật ký Docker (mỗi dịch vụ tối đa 5 tệp x 20 MB) để nhật ký không làm đầy ổ đĩa
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: ${LOG_MAX_SIZE:-20m}
+    max-file: "${LOG_MAX_FILE:-5}"
+
 services:
   postgres:
+    logging: *default-logging
     image: postgres:16
     restart: unless-stopped
     environment:
@@ -42,6 +50,7 @@ services:
       retries: 20
 
   redis:
+    logging: *default-logging
     image: redis:7
     restart: unless-stopped
     command: [redis-server, --appendonly, "yes", --requirepass, "${REDIS_PASSWORD:?Đặt REDIS_PASSWORD trong deploy/.env}"]
@@ -56,6 +65,7 @@ services:
 
   # Chạy migration mỗi lần khởi động rồi thoát; API chỉ chạy khi migration xong
   migrate:
+    logging: *default-logging
     build: { context: .., dockerfile: deploy/Dockerfile, target: api }
     image: lcpms-api
     environment:
@@ -68,6 +78,7 @@ services:
     restart: "no"
 
   api:
+    logging: *default-logging
     image: lcpms-api
     restart: unless-stopped
     # Phase 79: node là PID 1 nhận SIGTERM; init chuyển tín hiệu đúng; chờ tối đa 30 giây cho request / việc nền đang chạy
@@ -82,7 +93,10 @@ services:
       WEB_ORIGIN: ${PUBLIC_WEB_URL}
       APP_VERSION: ${APP_VERSION:-}
       CONTINGENCY_DIR: /app/contingency
+      MEDIA_DIR: /app/media
     volumes:
+      # Phase 82: kho ảnh / tài liệu thương hiệu (ảnh gốc + ảnh thu nhỏ), nằm ngoài CSDL, cần sao lưu cùng backups
+      - ${MEDIA_DIR:-./media}:/app/media
       # Phase 28: bản dự phòng lễ tân (HTML, có dữ liệu khách, giữ 48 giờ) ghi ra máy chủ để mở được khi PMS ngừng
       - ${CONTINGENCY_DIR:-./contingency}:/app/contingency
     healthcheck:
@@ -101,6 +115,7 @@ services:
   # API_ROLE=api: bản sao API chỉ phục vụ HTTP / realtime; worker chạy Night Audit qua hàng đợi, bản dự phòng, báo cáo định kỳ,
   # hoá đơn điện tử, tin nhắn khách, quét an ninh. Realtime giữa các bản sao đi qua Redis (web chỉ dùng websocket, không cần sticky session).
   worker:
+    logging: *default-logging
     profiles: [scale]
     init: true
     stop_grace_period: 60s # Night Audit chạy dở trong hàng đợi: BullMQ chờ việc đang làm xong
@@ -112,13 +127,16 @@ services:
       <<: *app-env
       API_ROLE: worker
       CONTINGENCY_DIR: /app/contingency
+      MEDIA_DIR: /app/media
     volumes:
+      - ${MEDIA_DIR:-./media}:/app/media
       - ${CONTINGENCY_DIR:-./contingency}:/app/contingency
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
 
   web:
+    logging: *default-logging
     build: { context: .., dockerfile: deploy/Dockerfile, target: web }
     image: lcpms-web
     restart: unless-stopped
@@ -139,6 +157,7 @@ services:
 
   # Cổng vào duy nhất: /api và /socket.io tới API, còn lại tới web
   caddy:
+    logging: *default-logging
     image: caddy:2
     restart: unless-stopped
     environment:
@@ -154,6 +173,7 @@ services:
 
   # Sao lưu CSDL hằng ngày (giờ BACKUP_HOUR), kèm mã SHA-256 và kiểm tra pg_restore --list, giữ BACKUP_KEEP_DAYS ngày (mặc định 30), ra thư mục BACKUP_DIR trên máy
   backup:
+    logging: *default-logging
     image: postgres:16
     restart: unless-stopped
     environment:
@@ -168,6 +188,7 @@ services:
     volumes:
       - ${BACKUP_DIR:-./backups}:/backups
       - ${WAL_ARCHIVE_DIR:-./wal-archive}:/wal-archive:ro
+      - ${MEDIA_DIR:-./media}:/media:ro
       - ./backup:/scripts:ro
     entrypoint: [sh, /scripts/backup.sh]
     depends_on:
@@ -175,6 +196,7 @@ services:
 
   # MCP server cho OpenClaw (tuỳ chọn): docker compose --profile ai up -d
   mcp:
+    logging: *default-logging
     build: { context: .., dockerfile: deploy/Dockerfile, target: mcp }
     image: lcpms-mcp
     profiles: [ai]

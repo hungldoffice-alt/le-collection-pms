@@ -4330,3 +4330,150 @@ model BrandFeeStatement {
   @@index([month])
   @@map("brand_fee_statements")
 }
+
+/// Phase 82: loại tài sản số (DAM)
+enum MediaCategory {
+  HERO
+  ROOM_GALLERY
+  SPA_MENU
+  BRAND_KIT
+  FLOOR_PLAN
+  /// ảnh chụp khi kiểm tra PCCC / thiết bị (Phase 83), không bao giờ công khai
+  INSPECTION
+}
+
+enum MediaStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  ARCHIVED
+}
+
+/// Phase 82: kho ảnh / tài liệu theo cơ sở, hạng phòng, loại. Tệp nằm ở MEDIA_DIR (ngoài CSDL); chỉ ảnh APPROVED được dùng cho trang đặt phòng, báo giá.
+model MediaAsset {
+  id           String        @id @default(uuid()) @db.Uuid
+  /// null = bộ nhận diện chung của chuỗi
+  propertyId   String?       @map("property_id")
+  roomTypeId   String?       @map("room_type_id")
+  category     MediaCategory
+  status       MediaStatus   @default(PENDING)
+  title        String?
+  altText      String?       @map("alt_text")
+  /// MIME xác định từ "magic bytes" của tệp, không tin phần mở rộng / Content-Type trình duyệt gửi
+  mime         String
+  ext          String
+  sizeBytes    Int           @map("size_bytes")
+  sha256       String
+  width        Int?
+  height       Int?
+  /// đường dẫn tương đối trong MEDIA_DIR
+  storageKey   String        @map("storage_key")
+  thumbKey     String?       @map("thumb_key")
+  sortOrder    Int           @default(0) @map("sort_order")
+  uploadedBy   String        @map("uploaded_by")
+  reviewedBy   String?       @map("reviewed_by")
+  reviewedAt   DateTime?     @map("reviewed_at")
+  rejectReason String?       @map("reject_reason")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  @@index([propertyId, category, status])
+  @@index([roomTypeId, status])
+  @@index([sha256])
+  @@map("media_assets")
+}
+
+/// Phase 83: loại điểm kiểm tra an toàn / thiết bị
+enum InspectionKind {
+  FIRE_EXTINGUISHER
+  SMOKE_DETECTOR
+  FIRE_ALARM
+  EMERGENCY_LIGHT
+  GENERATOR
+  POOL
+  OTHER
+}
+
+/// SHIFT = mỗi ca (06-14, 14-22, 22-06 giờ Việt Nam)
+enum InspectionFrequency {
+  SHIFT
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum InspectionResult {
+  OK
+  ABNORMAL
+}
+
+/// Phase 83: điểm kiểm tra có dán mã QR (bình chữa cháy, đầu báo khói, máy phát, hồ bơi...)
+model InspectionCheckpoint {
+  id            String              @id @default(uuid()) @db.Uuid
+  propertyId    String              @map("property_id")
+  code          String
+  name          String
+  kind          InspectionKind
+  location      String?
+  frequency     InspectionFrequency @default(DAILY)
+  /// mã bí mật in trên tem QR; quét đúng mã mới ghi nhận được
+  qrToken       String              @unique @map("qr_token")
+  requiresPhoto Boolean             @default(true) @map("requires_photo")
+  isActive      Boolean             @default(true) @map("is_active")
+  lastCheckedAt DateTime?           @map("last_checked_at")
+  lastResult    InspectionResult?   @map("last_result")
+  createdBy     String              @map("created_by")
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @updatedAt @map("updated_at")
+  logs          InspectionLog[]
+  alerts        InspectionAlert[]
+
+  @@unique([propertyId, code])
+  @@map("inspection_checkpoints")
+}
+
+/// Phase 83: một lần kiểm tra (chỉ thêm, không sửa / xoá)
+model InspectionLog {
+  id             String               @id @default(uuid()) @db.Uuid
+  checkpointId   String               @map("checkpoint_id") @db.Uuid
+  checkpoint     InspectionCheckpoint @relation(fields: [checkpointId], references: [id], onDelete: Restrict)
+  propertyId     String               @map("property_id")
+  /// kỳ kiểm tra, ví dụ 2026-12-12#S2 (ca), 2026-12-12 (ngày), 2026-W50, 2026-12
+  periodKey      String               @map("period_key")
+  result         InspectionResult
+  qrVerified     Boolean              @map("qr_verified")
+  photoAssetId   String?              @map("photo_asset_id") @db.Uuid
+  /// số đo: { ph, chlorinePpm, fuelPct, pressureOk, ... }
+  readings       Json?
+  /// lý do bất thường (người kiểm chọn + hệ thống tự phát hiện từ số đo)
+  issues         String[]             @default([])
+  notes          String?
+  checkedBy      String               @map("checked_by")
+  checkedAt      DateTime             @default(now()) @map("checked_at")
+
+  @@index([checkpointId, checkedAt])
+  @@index([propertyId, periodKey])
+  @@map("inspection_logs")
+}
+
+/// Phase 83: cảnh báo bỏ sót / bất thường (mỗi điểm mỗi kỳ mỗi loại một lần)
+model InspectionAlert {
+  id           String               @id @default(uuid()) @db.Uuid
+  propertyId   String               @map("property_id")
+  checkpointId String               @map("checkpoint_id") @db.Uuid
+  checkpoint   InspectionCheckpoint @relation(fields: [checkpointId], references: [id], onDelete: Cascade)
+  /// MISSED | ABNORMAL
+  kind         String
+  periodKey    String               @map("period_key")
+  logId        String?              @map("log_id") @db.Uuid
+  message      String
+  notifiedAt   DateTime?            @map("notified_at")
+  ackedBy      String?              @map("acked_by")
+  ackedAt      DateTime?            @map("acked_at")
+  ackNote      String?              @map("ack_note")
+  createdAt    DateTime             @default(now()) @map("created_at")
+
+  @@unique([checkpointId, kind, periodKey])
+  @@index([propertyId, ackedAt])
+  @@map("inspection_alerts")
+}

@@ -1,24 +1,30 @@
 import type { Metadata } from 'next';
+import { parsePrintLang, printLabel as L, type PrintLang, type PrintLangMode } from '@lc/shared';
 import type { FolioDetail, ReservationOverview } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { Alert } from '@/components/ui/alert';
 import { dmy } from '@/lib/format';
 import { PrintDocument } from '@/components/pms/print-document';
+import { defaultPrintLang, PrintLangSwitch } from '@/components/pms/print-lang';
 
 export const metadata: Metadata = { title: 'Pro-forma · Le Collection', robots: { index: false, follow: false } };
 
 interface Proforma { businessDate: string; projected: { date: string; description: string; amount: string }[]; projectedTotal: string }
 const n = (v: string | bigint) => Number(v).toLocaleString('vi-VN');
+const ERR_403 = 'Bạn không có quyền xem đặt phòng này.'; // i18n-ok: thông báo cho nhân viên
+const ERR_LOAD = 'Không tải được đặt phòng.'; // i18n-ok
 
-/** Folio tạm tính song ngữ để gửi khách / đối tác trước khi trả phòng. Không phải hoá đơn. */
-export default async function ProformaPage({ params }: { params: { id: string } }) {
+/** Folio tạm tính để gửi khách / đối tác trước khi trả phòng (vi / en / song ngữ, nhãn từ từ điển in). Không phải hoá đơn. */
+export default async function ProformaPage({ params, searchParams }: { params: { id: string }; searchParams: { lang?: string } }) {
   let r: ReservationOverview;
   let p: Proforma;
   try {
     [r, p] = await Promise.all([api<ReservationOverview>(`/reservations/${params.id}/overview`), api<Proforma>(`/reservations/${params.id}/proforma`)]);
   } catch (e) {
-    return <Alert variant="destructive">{e instanceof ApiError && e.status === 403 ? 'Bạn không có quyền xem đặt phòng này.' : 'Không tải được đặt phòng.'}</Alert>;
+    return <Alert variant="destructive">{e instanceof ApiError && e.status === 403 ? ERR_403 : ERR_LOAD}</Alert>;
   }
+  const lang: PrintLangMode = parsePrintLang(searchParams.lang, defaultPrintLang(r.guest.nationality));
+  const t = (k: Parameters<typeof L>[1]) => L(lang, k);
   const folios = await Promise.all(r.folios.map((f) => api<FolioDetail>(`/folios/${f.id}`)));
   const lines = folios.flatMap((f) => f.lines.filter((l) => !l.cancelled).map((l) => ({ date: l.businessDate, description: l.description, amount: BigInt(l.gross) })));
   const pays = folios.flatMap((f) => f.payments.filter((x) => !x.cancelled).map((x) => ({ date: x.businessDate, method: x.method, fx: x.currency && x.currency !== 'VND' ? `${x.foreignAmount} ${x.currency}` : '', amount: BigInt(x.amount) })));
@@ -27,42 +33,43 @@ export default async function ProformaPage({ params }: { params: { id: string } 
   const projected = BigInt(p.projectedTotal);
   const total = posted + projected;
   const cell = 'border-b border-border px-2 py-1.5';
+  const title = lang === 'en' ? { title: t('proformaTitle') } : { title: L('vi', 'proformaTitle'), titleEn: lang === 'both' ? L('en', 'proformaTitle') : undefined };
 
   return (
-    <PrintDocument propertyId={r.property.id} title="Folio tạm tính" titleEn="Pro-forma folio" docNo={r.code} date={p.businessDate} signatures={['Khách / Guest', 'Lễ tân / Front desk']}>
+    <PrintDocument lang={lang} propertyId={r.property.id} {...title} docNo={r.code} date={p.businessDate} signatures={[t('guestSignature'), t('frontDesk')]} actions={<PrintLangSwitch base={`/reservations/${r.id}/proforma`} lang={lang} />}>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-1">
-        <div><dt className="text-xs text-muted-foreground">Khách / Guest</dt><dd className="font-medium">{r.guest.fullName}</dd></div>
-        <div><dt className="text-xs text-muted-foreground">Mã đặt phòng / Confirmation</dt><dd className="tabular-nums">{r.code}{r.agentRef && ` · ${r.agentRef}`}</dd></div>
-        <div><dt className="text-xs text-muted-foreground">Đến – Đi / Arrival – Departure</dt><dd className="tabular-nums">{dmy(r.checkIn)} – {dmy(r.checkOut)} ({r.nights} đêm / nights)</dd></div>
-        <div><dt className="text-xs text-muted-foreground">Phòng / Room</dt><dd>{r.rooms.map((x) => `${x.number} ${x.type.name}`).join(', ')}</dd></div>
-        {r.ratePlan && <div><dt className="text-xs text-muted-foreground">Mã giá / Rate plan</dt><dd>{r.ratePlan.code} · {r.ratePlan.name}</dd></div>}
-        {r.agent && <div><dt className="text-xs text-muted-foreground">Đối tác / Company</dt><dd>{r.agent.name}</dd></div>}
+        <div><dt className="text-xs text-muted-foreground">{t('guest')}</dt><dd className="font-medium">{r.guest.fullName}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">{t('confirmation')}</dt><dd className="tabular-nums">{r.code}{r.agentRef && ` · ${r.agentRef}`}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">{t('arrivalDeparture')}</dt><dd className="tabular-nums">{dmy(r.checkIn)} – {dmy(r.checkOut)} ({r.nights} {t('nights')})</dd></div>
+        <div><dt className="text-xs text-muted-foreground">{t('room')}</dt><dd>{r.rooms.map((x) => `${x.number} ${x.type.name}`).join(', ')}</dd></div>
+        {r.ratePlan && <div><dt className="text-xs text-muted-foreground">{t('ratePlan')}</dt><dd>{r.ratePlan.code} · {r.ratePlan.name}</dd></div>}
+        {r.agent && <div><dt className="text-xs text-muted-foreground">{t('company')}</dt><dd>{r.agent.name}</dd></div>}
       </dl>
 
       <table className="w-full">
         <thead className="text-left text-xs text-muted-foreground">
-          <tr><th className={cell}>Ngày / Date</th><th className={cell}>Nội dung / Description</th><th className={`${cell} text-right`}>Số tiền / Amount (VND)</th></tr>
+          <tr><th className={cell}>{t('date')}</th><th className={cell}>{t('description')}</th><th className={`${cell} text-right`}>{t('amountVnd')}</th></tr>
         </thead>
         <tbody>
           {lines.map((l, i) => <tr key={'l' + i}><td className={`${cell} tabular-nums`}>{dmy(l.date)}</td><td className={cell}>{l.description}</td><td className={`${cell} text-right tabular-nums`}>{n(l.amount)}</td></tr>)}
-          {p.projected.map((l, i) => <tr key={'p' + i} className="text-muted-foreground"><td className={`${cell} tabular-nums`}>{dmy(l.date)}</td><td className={cell}>{l.description} <span className="text-2xs">(dự kiến / estimated)</span></td><td className={`${cell} text-right tabular-nums`}>{n(l.amount)}</td></tr>)}
-          {lines.length + p.projected.length === 0 && <tr><td colSpan={3} className={cell}>Chưa có phát sinh / No charges yet</td></tr>}
+          {p.projected.map((l, i) => <tr key={'p' + i} className="text-muted-foreground"><td className={`${cell} tabular-nums`}>{dmy(l.date)}</td><td className={cell}>{l.description} <span className="text-2xs">({t('estimated')})</span></td><td className={`${cell} text-right tabular-nums`}>{n(l.amount)}</td></tr>)}
+          {lines.length + p.projected.length === 0 && <tr><td colSpan={3} className={cell}>{t('noCharges')}</td></tr>}
         </tbody>
       </table>
 
       <dl className="ml-auto w-full max-w-sm space-y-1">
-        <div className="flex justify-between"><dt>Đã phát sinh / Posted</dt><dd className="tabular-nums">{n(posted)}</dd></div>
-        <div className="flex justify-between text-muted-foreground"><dt>Dự kiến đến ngày đi / Estimated to departure</dt><dd className="tabular-nums">{n(projected)}</dd></div>
-        <div className="flex justify-between font-medium"><dt>Tổng cộng / Total</dt><dd className="tabular-nums">{n(total)}</dd></div>
-        {pays.map((x, i) => <div key={i} className="flex justify-between text-muted-foreground"><dt>Đã thanh toán / Paid {dmy(x.date)}{x.fx && ` · ${x.fx}`}</dt><dd className="tabular-nums">−{n(x.amount)}</dd></div>)}
-        <div className="flex justify-between border-t pt-1 text-base font-semibold"><dt>Còn phải trả / Balance due</dt><dd className="tabular-nums">{n(total - paid)}</dd></div>
+        <div className="flex justify-between"><dt>{t('posted')}</dt><dd className="tabular-nums">{n(posted)}</dd></div>
+        <div className="flex justify-between text-muted-foreground"><dt>{t('estimatedToDeparture')}</dt><dd className="tabular-nums">{n(projected)}</dd></div>
+        <div className="flex justify-between font-medium"><dt>{t('total')}</dt><dd className="tabular-nums">{n(total)}</dd></div>
+        {pays.map((x, i) => <div key={i} className="flex justify-between text-muted-foreground"><dt>{t('paid')} {dmy(x.date)}{x.fx && ` · ${x.fx}`}</dt><dd className="tabular-nums">−{n(x.amount)}</dd></div>)}
+        <div className="flex justify-between border-t pt-1 text-base font-semibold"><dt>{t('balanceDue')}</dt><dd className="tabular-nums">{n(total - paid)}</dd></div>
       </dl>
 
       <p className="text-xs text-muted-foreground">
-        Giá đã bao gồm phí phục vụ 5% và VAT. Đây là bảng tạm tính, không phải hoá đơn; số tiền cuối cùng theo folio khi trả phòng.
-        <br />Prices include 5% service charge and VAT. This is a pro-forma statement, not a tax invoice; final amounts follow the folio at check-out.
+        {(lang === 'both' ? (['vi', 'en'] as PrintLang[]) : [lang]).map((lg, i) => <span key={lg}>{i > 0 && <br />}{L(lg, 'taxIncludedNote')} {L(lg, 'proformaNote')}</span>)}
       </p>
-      <p className="text-2xs text-muted-foreground">Ngày kinh doanh / Business date {dmy(p.businessDate)}</p>
+      <p className="text-2xs text-muted-foreground">{t('businessDate')} {dmy(p.businessDate)}</p>
     </PrintDocument>
   );
 }
+

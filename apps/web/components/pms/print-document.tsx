@@ -1,4 +1,4 @@
-import { fmtDate, fmtDateTime } from '@lc/shared';
+import { fmtDate, fmtDateTime, printLabel, type PrintLangMode } from '@lc/shared';
 import type { ReactNode } from 'react';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
@@ -16,7 +16,7 @@ export const loadPrintHeader = (propertyId?: string | null) =>
   );
 
 /** Tiêu đề chuẩn (logo cơ sở, tên công ty, MST, địa chỉ, tên cơ sở) cho bản in. Dùng được ở trang không đăng nhập khi truyền sẵn data. */
-export function PrintLetterhead({ data, propertyId }: { data: PrintHeaderData; propertyId?: string | null }) {
+export function PrintLetterhead({ data, propertyId, lang = 'vi' }: { data: PrintHeaderData; propertyId?: string | null; lang?: PrintLangMode }) {
   const pid = propertyId ?? data.property?.id ?? null;
   const logo = propertyLogo(pid);
   const c = data.company;
@@ -25,10 +25,11 @@ export function PrintLetterhead({ data, propertyId }: { data: PrintHeaderData; p
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={logo.src} alt="" width={logo.w} height={logo.h} className="h-16 w-auto shrink-0 rounded-md print:h-14" style={{ backgroundColor: logo.bg, printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
       <div className="min-w-0 flex-1 text-xs leading-snug">
-        <p className="text-sm font-semibold uppercase text-[#084C4C]">{c.name}</p>
-        {c.taxCode && <p>MST: {c.taxCode}</p>}
+        <p className="text-sm font-semibold uppercase text-[#084C4C]">{lang === 'en' && c.nameEn ? c.nameEn : c.name}</p>
+        {lang === 'both' && c.nameEn && <p className="text-2xs uppercase text-muted-foreground">{c.nameEn}</p>}
+        {c.taxCode && <p>{printLabel(lang, 'taxCode')}: {c.taxCode}</p>}
         {c.address && <p>{c.address}</p>}
-        {(c.phone || c.email || c.website) && <p>{[c.phone && `ĐT: ${c.phone}`, c.email, c.website].filter(Boolean).join(' · ')}</p>}
+        {(c.phone || c.email || c.website) && <p>{[c.phone && `${printLabel(lang, 'phone')}: ${c.phone}`, c.email, c.website].filter(Boolean).join(' · ')}</p>}
       </div>
       {data.property && (
         <div className="max-w-[40%] text-right text-xs leading-snug">
@@ -40,15 +41,15 @@ export function PrintLetterhead({ data, propertyId }: { data: PrintHeaderData; p
   );
 }
 
-/** Chữ ký cuối bản in: mỗi ô một chức danh, "(Ký, ghi rõ họ tên)". */
-export function SignatureBlock({ roles }: { roles: string[] }) {
+/** Chữ ký cuối bản in: mỗi ô một chức danh, "(Ký, ghi rõ họ tên)" theo ngôn ngữ bản in. */
+export function SignatureBlock({ roles, lang = 'vi' }: { roles: string[]; lang?: PrintLangMode }) {
   if (!roles.length) return null;
   return (
     <section className="lc-print-keep mt-8 grid gap-4 text-center text-sm" style={{ gridTemplateColumns: `repeat(${roles.length}, minmax(0, 1fr))` }}>
       {roles.map((r) => (
         <div key={r} className="space-y-1">
           <p className="font-semibold">{r}</p>
-          <p className="text-2xs italic text-muted-foreground">(Ký, ghi rõ họ tên)</p>
+          <p className="text-2xs italic text-muted-foreground">{printLabel(lang, 'signHint')}</p>
           <div className="h-16" />
         </div>
       ))}
@@ -61,7 +62,7 @@ export function SignatureBlock({ roles }: { roles: string[] }) {
  * dd/mm/yyyy, nội dung, ô ký, chân trang "In lúc … · Trang x/y" (số trang do trình duyệt in, xem globals.css @page).
  */
 export async function PrintDocument({
-  propertyId, title, titleEn, docNo, date, meta, signatures = [], note, actions, children, className, header,
+  propertyId, title, titleEn, docNo, date, meta, signatures = [], note, actions, children, className, header, lang = 'vi',
 }: {
   propertyId?: string | null;
   title: string;
@@ -76,28 +77,30 @@ export async function PrintDocument({
   className?: string;
   /** Truyền sẵn khi trang không có đăng nhập (vd hoá đơn công khai) */
   header?: PrintHeaderData;
+  /** Phase 84: ngôn ngữ nhãn khung in (MST, Số, Ngày, ô ký, In lúc). Mặc định tiếng Việt; bản in cho khách truyền vi / en / both. */
+  lang?: PrintLangMode;
 }) {
   const data = header ?? (await loadPrintHeader(propertyId));
   return (
     <article className={cn('lc-print-doc mx-auto max-w-4xl space-y-5 rounded-xl bg-card p-6 text-sm shadow-card print:max-w-none print:rounded-none print:p-0 print:shadow-none', className)}>
       <div className="flex flex-wrap justify-end gap-2 print:hidden" data-print="hide">{actions}<PrintButton /></div>
-      <PrintLetterhead data={data} propertyId={propertyId} />
+      <PrintLetterhead data={data} propertyId={propertyId} lang={lang} />
       <div className="text-center">
         <h1 className="text-lg font-bold uppercase tracking-wide">{title}</h1>
         {titleEn && <p className="text-xs uppercase text-muted-foreground">{titleEn}</p>}
         {(docNo || date) && (
           <p className="mt-1 text-xs tabular-nums">
-            {docNo && <>Số: <span className="font-medium">{docNo}</span></>}
+            {docNo && <>{printLabel(lang, 'docNo')}: <span className="font-medium">{docNo}</span></>}
             {docNo && date && ' · '}
-            {date && <>Ngày {fmtDate(date)}</>}
+            {date && <>{printLabel(lang, 'date')} {fmtDate(date)}</>}
           </p>
         )}
         {meta && <div className="mt-1 text-xs text-muted-foreground">{meta}</div>}
       </div>
       {children}
       {note && <div className="text-xs text-muted-foreground">{note}</div>}
-      <SignatureBlock roles={signatures} />
-      <footer className="border-t pt-2 text-2xs text-muted-foreground">In lúc {fmtDateTime(new Date())} · {data.company.name}</footer>
+      <SignatureBlock roles={signatures} lang={lang} />
+      <footer className="border-t pt-2 text-2xs text-muted-foreground">{printLabel(lang, 'printedAt')} {fmtDateTime(new Date())} · {data.company.name}</footer>
     </article>
   );
 }

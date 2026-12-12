@@ -132,7 +132,12 @@ export default async function ReservationDetail({ params, searchParams }: { para
             )}
           </dl>
           <p className="mt-2 text-2xs text-muted-foreground">Tiền phòng vào folio mỗi đêm khi chạy Night Audit. Giá đã gồm phí phục vụ và VAT.</p>
-          <Link className="mt-2 inline-block text-sm underline" href={`/reservations/${r.id}/proforma`} target="_blank">Folio tạm tính (pro-forma) VI/EN</Link>
+          <span className="mt-2 flex flex-wrap gap-x-3 text-sm">
+            <Link className="underline" href={`/reservations/${r.id}/proforma`} target="_blank">Folio tạm tính (pro-forma)</Link>
+            <Link className="underline" href={`/reservations/${r.id}/registration-card`} target="_blank">Phiếu đăng ký lưu trú</Link>
+            {BigInt(r.deposit || '0') > 0n && <Link className="underline" href={`/reservations/${r.id}/deposit-receipt`} target="_blank">Phiếu thu cọc</Link>}
+            <span className="text-xs text-muted-foreground">(Tiếng Việt / English / song ngữ)</span>
+          </span>
           <Link className="mt-2 ml-4 inline-block text-sm underline" href={`/reservations/${r.id}/breakfast`} target="_blank">Phiếu ăn sáng</Link>
           {roleAt(['ACCOUNTANT', 'MANAGER']) && <Link className="mt-2 ml-4 inline-block text-sm underline" href={`/reservations/${r.id}/chargeback`} target="_blank">Hồ sơ khiếu nại thẻ</Link>}
         </section>

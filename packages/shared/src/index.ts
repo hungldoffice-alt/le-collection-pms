@@ -17,3 +17,6 @@ export * from './pan';
 export * from './attribution';
 export * from './reorder';
 export * from './feasibility';
+export * from './media';
+export * from './inspection';
+export * from './print-i18n';

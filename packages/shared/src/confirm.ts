@@ -55,6 +55,8 @@ export const CONFIRM_RULES = {
   'sys.api_key_revoke': { level: 2, label: 'Thu hồi khoá API đối tác' },
   'sys.session_revoke': { level: 2, label: 'Thu hồi phiên đăng nhập trên một thiết bị' },
   'iv.container_loss': { level: 2, label: 'Ghi mất / vỡ vỏ bình (ký quỹ không hoàn)' },
+  'hk.inspection_qr_rotate': { level: 2, label: 'Đổi tem QR điểm kiểm tra (tem đang dán hết tác dụng, phải in dán tem mới)' },
+  'sm.media_archive': { level: 2, label: 'Lưu trữ ảnh (gỡ khỏi trang đặt phòng)' },
   // Mức 3: không đảo ngược được hoặc có hệ quả pháp lý, tài chính
   'sys.lockdown': { level: 3, label: 'Khoá khẩn cấp toàn hệ thống: đăng xuất mọi người, ngừng khoá API và webhook' },
   'fo.night_audit': { level: 3, label: 'Chạy kiểm toán đêm' },
