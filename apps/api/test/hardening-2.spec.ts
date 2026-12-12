@@ -73,7 +73,7 @@ describe('Gia cố đợt 2', () => {
     // dòng chưa chốt vẫn sửa được (vd chuyển folio)
     await ctx.prisma.folioLine.update({ where: { id: open.id }, data: { description: 'Nước suối' } });
     // sửa sai sau chốt: ghi dòng điều chỉnh
-    const adj = await a.post(`/api/folio-lines/${l.id}/rebate`).send({ reason: 'Ghi nhầm' }).expect(201);
+    const adj = await a.post(`/api/folio-lines/${l.id}/rebate`).send({ reason: 'Ghi nhầm (ghi rõ lý do)' }).expect(201);
     expect(adj.body.type).toBe('ADJUSTMENT');
     const p = await ctx.prisma.payment.create({ data: { folioId: folioB, propertyId: B, businessDate: new Date('2026-11-02T00:00:00Z'), method: 'CASH', amount: 10000n, nightAuditId: na.id } });
     await expect(ctx.prisma.payment.update({ where: { id: p.id }, data: { amount: 1n } })).rejects.toThrow(/FOLIO_LOCKED/);

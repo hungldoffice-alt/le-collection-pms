@@ -86,7 +86,14 @@ export class PaymentsService {
       }
       throw e;
     }
-    if (result.event) this.rt.emit(result.event.rooms, 'payment.received', result.event.payload);
+    if (result.event) {
+      this.rt.emit(result.event.rooms, 'payment.received', result.event.payload);
+      // Khách chuyển thiếu / thừa so với mã QR: báo ngay màn lễ tân của cơ sở, không coi là đã thanh toán đủ
+      const p = result.event.payload;
+      if (p.match !== 'MATCHED_FULL') {
+        this.rt.emit([`property:${p.propertyId}`], 'payment.mismatch', { paymentRef: p.paymentRef, folioId: p.folioId, kind: p.match === 'MATCHED_PARTIAL' ? 'UNDERPAID' : 'OVERPAID', requested: p.requested, received: p.received, difference: p.received - p.requested });
+      }
+    }
     return { duplicate: false, transaction: result.txn };
   }
 

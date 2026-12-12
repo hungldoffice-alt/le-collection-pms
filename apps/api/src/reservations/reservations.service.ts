@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { FolioStatus, HousekeepingStatus, PaymentMethod, ReservationStatus, BillingRoute, Gender, IdDocType } from '@lc/db';
 import { nightsBetween, toDbDate, fromDbDate, hasRooms } from '@lc/shared';
 import { randomBytes } from 'crypto';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
 import { FolioService } from '../folio/folio.service';
@@ -25,6 +26,7 @@ export class ReservationsService {
     private readonly inventory: InventoryService,
     private readonly audit: AuditService,
     private readonly folio: FolioService,
+    private readonly rt: RealtimeGateway,
   ) {}
 
   async create(dto: CreateReservationDto, actor?: string, user?: AuthUser) {
@@ -198,6 +200,13 @@ export class ReservationsService {
    * Phòng chuyển sang DIRTY để buồng phòng dọn.
    */
   async checkOut(id: string, actor?: string, payments: { folioId: string; method: PaymentMethod; amount: string; reference?: string; agentId?: string; voucherCode?: string }[] = []) {
+    const out = await this.checkOutTx(id, actor, payments);
+    // Báo ngay buồng phòng: phòng vừa trả cần dọn gấp (ưu tiên trên bảng phòng tới khi sạch)
+    this.rt.emit([`property:${out.reservation.propertyId}`], 'hk.turnover', { reservationId: id, code: out.reservation.code, rooms: out.rooms });
+    return out.reservation;
+  }
+
+  private async checkOutTx(id: string, actor: string | undefined, payments: { folioId: string; method: PaymentMethod; amount: string; reference?: string; agentId?: string; voucherCode?: string }[]) {
     return this.prisma.serializable(async (tx) => {
       const res = await tx.reservation.findUnique({ where: { id }, include: { rooms: true, folios: true } });
       if (!res) throw new NotFoundException('Không có đặt phòng');
@@ -219,10 +228,12 @@ export class ReservationsService {
       const freed = await tx.roomNight.deleteMany({ where: { reservationRoomId: { in: res.rooms.map((r) => r.id) }, night: { gte: prop.businessDate } } });
       const now = new Date();
       await tx.folio.updateMany({ where: { reservationId: id, status: FolioStatus.OPEN }, data: { status: FolioStatus.CLOSED, closedAt: now } });
-      await tx.room.updateMany({ where: { id: { in: res.rooms.map((r) => r.roomId) } }, data: { hkStatus: HousekeepingStatus.DIRTY } });
+      await tx.room.updateMany({ where: { id: { in: res.rooms.map((r) => r.roomId) } }, data: { hkStatus: HousekeepingStatus.DIRTY, turnoverAt: now } });
       const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CHECKED_OUT, checkedOutAt: now, checkedOutOn: prop.businessDate } });
-      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.check_out', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, freedNights: freed.count, payments: payments.length } });
-      return out;
+      const unchecked = res.rooms.filter((r) => !r.departureCheckedAt).length;
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.check_out', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, freedNights: freed.count, payments: payments.length, ...(unchecked ? { roomsNotInspected: unchecked } : {}) } });
+      const numbers = (await tx.room.findMany({ where: { id: { in: res.rooms.map((r) => r.roomId) } }, select: { number: true } })).map((r) => r.number);
+      return { reservation: out, rooms: numbers };
     });
   }
 
@@ -273,7 +284,7 @@ export class ReservationsService {
         guest: { select: { fullName: true, nationality: true } },
         agent: { select: { code: true, name: true } },
         event: { select: { code: true, name: true } },
-        rooms: { select: { room: { select: { number: true, hkStatus: true } } } },
+        rooms: { select: { departureCheckedAt: true, departureCheckedBy: true, departureNote: true, room: { select: { number: true, hkStatus: true } } } },
       },
       orderBy: { code: 'asc' },
     });
@@ -285,6 +296,8 @@ export class ReservationsService {
       mealPlan: r.mealPlan,
       // phòng nào chưa sẵn sàng đón khách (chưa sạch / hỏng): lễ tân thấy trước khi bấm nhận phòng
       roomStatus: r.rooms.map((x) => ({ number: x.room.number, hkStatus: x.room.hkStatus, ready: READY_FOR_ARRIVAL.includes(x.room.hkStatus) })),
+      // buồng phòng đã kiểm phòng / minibar chưa: lễ tân xem trước khi trả phòng, hoàn cọc
+      departureCheck: r.rooms.map((x) => ({ number: x.room.number, checkedAt: x.departureCheckedAt, by: x.departureCheckedBy, note: x.departureNote })),
     });
     const isDay = (x: Date) => fromDbDate(x) === d;
     const arrivals = rows.filter((r) => isDay(r.checkIn)).map(view);

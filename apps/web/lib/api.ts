@@ -114,6 +114,8 @@ export interface HkRoom {
   frontStatus: 'VACANT' | 'OCCUPIED' | 'ARRIVAL' | 'DUE_OUT' | 'DUE_OUT_ARRIVAL' | 'OUT_OF_ORDER';
   guest: string | null;
   assignedTo: { id: string; name: string } | null;
+  /** khách vừa trả phòng: dọn gấp */
+  turnover?: boolean;
   /** Phòng loại Nội bộ (không mở bán): vẫn dọn bình thường */
   houseUse?: boolean;
   /** Yêu cầu của khách đang mở (buồng phòng, kỹ thuật) */
@@ -376,8 +378,8 @@ export interface ReservationOverview {
   ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan } | null; mealPlan: MealPlan; noPost: boolean; otaCollect?: boolean; roomChargeLimit?: string | null; houseUse?: boolean;
   property: { id: string; name: string; businessDate: string };
   checkIn: string; checkOut: string; nights: number; adults: number; children: number; createdAt: string; createdBy: string | null;
-  guest: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; hasIdDocument: boolean; vip: string | null; tags: string[]; preferences: string | null; blacklisted: boolean; blacklistReason: string | null };
-  rooms: { id: string; roomId: string; number: string; hkStatus: string; type: { code: string; name: string }; ratePerNight: string; extraBeds: number; extraBedRate: string; nights: { date: string; room: string }[] }[];
+  guest: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; hasIdDocument: boolean; vip: string | null; tags: string[]; preferences: string | null; blacklisted: boolean; blacklistReason: string | null; history?: { stays: number; nights: number; properties: number; lastStay: { checkOut: string; property: string } | null; lifetimeSpend: string } };
+  rooms: { id: string; roomId: string; number: string; hkStatus: string; type: { code: string; name: string }; ratePerNight: string; extraBeds: number; extraBedRate: string; nights: { date: string; room: string }[]; segments?: { room: string; from: string; to: string }[] }[];
   roomTotal: string; balance: string; deposit: string; checkedOutAt: string | null;
   folios: { id: string; label: string; status: 'OPEN' | 'CLOSED'; balance: string }[];
   actions: { checkIn: boolean; checkOut: boolean; undoCheckOut: boolean; edit: boolean; moveRoom: boolean; changeDates: boolean; cancel: boolean; noShow: boolean; reinstate: boolean; copy: boolean; confirmWaitlist: boolean; share: boolean; extraBed: boolean };
@@ -398,7 +400,7 @@ export interface Movements {
   summary: { arrivals: number; arrivalsCheckedIn: number; noShows: number; departures: number; departuresCheckedOut: number; stayovers: number; guestsTonight: number };
   arrivals: MovementRow[]; departures: MovementRow[]; stayovers: MovementRow[];
 }
-export interface MovementRow { id: string; code: string; status: ReservationStatus; channel: string; guest: string; nationality: string | null; checkIn: string; checkOut: string; nights: number; adults: number; children: number; rooms: string[]; agent: string | null; agentRef: string | null; event: string | null; note: string | null; eta: string | null; etd: string | null; arrivalFlight: string | null; departureFlight: string | null; pickup: boolean; dropoff: boolean; mealPlan: MealPlan; roomStatus: { number: string; hkStatus: HkStatus; ready: boolean }[] }
+export interface MovementRow { id: string; code: string; status: ReservationStatus; channel: string; guest: string; nationality: string | null; checkIn: string; checkOut: string; nights: number; adults: number; children: number; rooms: string[]; agent: string | null; agentRef: string | null; event: string | null; note: string | null; eta: string | null; etd: string | null; arrivalFlight: string | null; departureFlight: string | null; pickup: boolean; dropoff: boolean; mealPlan: MealPlan; roomStatus: { number: string; hkStatus: HkStatus; ready: boolean }[]; departureCheck?: { number: string; checkedAt: string | null; by: string | null; note: string | null }[] }
 export interface FolioDetail {
   id: string; label: string; status: 'OPEN' | 'CLOSED';
   lines: { id: string; businessDate: string; type: string; department: string; description: string; quantity: number; gross: string; nightAuditId: string | null; reversalOfId: string | null; cancelled: boolean }[];
@@ -591,6 +593,7 @@ export interface ReportSchedule { id: string; reportKey: string; title: string; 
 /** Màn Số dư gộp (GET /reports/balances/summary): số tiền là chuỗi số nguyên VND */
 export interface BalancesSummary {
   propertyId: string; name: string; businessDate: string;
+  paymentMismatches?: { paymentRef: string; folioId: string; reservationCode: string | null; kind: 'UNDERPAID' | 'OVERPAID'; requested: string; received: string; difference: string }[];
   deposits: { count: number; held: string; forfeitable: number };
   inHouse: { count: number; balance: string; owing: number };
   departed: { count: number; balance: string; owing: string; refund: string };

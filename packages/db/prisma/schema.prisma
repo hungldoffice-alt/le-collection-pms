@@ -112,6 +112,7 @@ model Room {
   number        String
   kind          RoomKind           @default(STANDARD)
   hkStatus      HousekeepingStatus @default(CLEAN) @map("hk_status")
+  turnoverAt    DateTime?          @map("turnover_at") // khách vừa trả phòng: dọn gấp; xoá khi phòng sạch
   isActive      Boolean            @default(true) @map("is_active")
   /// Mã bí mật in trên QR trong phòng (trang /stay/<mã>); đổi mã khi QR bị lộ
   qrToken       String             @unique @default(dbgenerated("substr(md5(random()::text || clock_timestamp()::text), 1, 20)")) @map("qr_token")
@@ -323,16 +324,19 @@ model MarketSegment {
 }
 
 model ReservationRoom {
-  id            String                 @id @default(uuid()) @db.Uuid
-  reservationId String                 @map("reservation_id") @db.Uuid
-  roomId        String                 @map("room_id") @db.Uuid
-  ratePerNight  BigInt                 @map("rate_per_night") // giá khách trả mỗi đêm, đã gồm phí và VAT
-  extraBeds     Int                    @default(0) @map("extra_beds") // số giường phụ
-  extraBedRate  BigInt                 @default(0) @map("extra_bed_rate") // phụ thu mỗi giường mỗi đêm, đã gồm phí và VAT
-  reservation   Reservation            @relation(fields: [reservationId], references: [id], onDelete: Cascade)
-  room          Room                   @relation(fields: [roomId], references: [id])
-  nights        RoomNight[]
-  nightRates    ReservationNightRate[]
+  id                 String                 @id @default(uuid()) @db.Uuid
+  reservationId      String                 @map("reservation_id") @db.Uuid
+  roomId             String                 @map("room_id") @db.Uuid
+  ratePerNight       BigInt                 @map("rate_per_night") // giá khách trả mỗi đêm, đã gồm phí và VAT
+  extraBeds          Int                    @default(0) @map("extra_beds") // số giường phụ
+  extraBedRate       BigInt                 @default(0) @map("extra_bed_rate") // phụ thu mỗi giường mỗi đêm, đã gồm phí và VAT
+  departureCheckedAt DateTime?              @map("departure_checked_at") // buồng phòng đã kiểm phòng / minibar trước khi khách trả phòng
+  departureCheckedBy String?                @map("departure_checked_by")
+  departureNote      String?                @map("departure_note")
+  reservation        Reservation            @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  room               Room                   @relation(fields: [roomId], references: [id])
+  nights             RoomNight[]
+  nightRates         ReservationNightRate[]
 
   @@index([reservationId])
   @@map("reservation_rooms")
