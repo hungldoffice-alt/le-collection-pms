@@ -56,6 +56,7 @@ export const CONFIRM_RULES = {
   'sys.session_revoke': { level: 2, label: 'Thu hồi phiên đăng nhập trên một thiết bị' },
   'iv.container_loss': { level: 2, label: 'Ghi mất / vỡ vỏ bình (ký quỹ không hoàn)' },
   // Mức 3: không đảo ngược được hoặc có hệ quả pháp lý, tài chính
+  'sys.lockdown': { level: 3, label: 'Khoá khẩn cấp toàn hệ thống: đăng xuất mọi người, ngừng khoá API và webhook' },
   'fo.night_audit': { level: 3, label: 'Chạy kiểm toán đêm' },
   'einv.issue': { level: 3, label: 'Phát hành hoá đơn điện tử' },
   'einv.adjust': { level: 3, label: 'Thay thế, điều chỉnh hoá đơn điện tử' },

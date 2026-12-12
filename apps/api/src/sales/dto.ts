@@ -95,3 +95,16 @@ export class PayCommissionsDto {
 export class VoidCommissionDto {
   @IsString() @MinLength(5) @MaxLength(300) reason: string;
 }
+
+/** Phase 74: giá hợp đồng theo mùa */
+export class ContractSeasonDto {
+  @IsUUID() roomTypeId: string;
+  @IsString() @MinLength(2) @MaxLength(60) name: string;
+  @Matches(DATE) startDate: string;
+  @Matches(DATE) endDate: string;
+  @Matches(VND) rate: string;
+}
+
+export class SetContractSeasonsDto {
+  @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => ContractSeasonDto) seasons: ContractSeasonDto[];
+}

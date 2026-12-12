@@ -4,7 +4,8 @@ import { AuditService } from './audit.service';
 import { ExportService } from './export.service';
 import { IdempotencyInterceptor } from './idempotency.interceptor';
 import { PanRedactInterceptor } from './pan-redact.interceptor';
+import { LockdownState } from './lockdown-state';
 
 @Global()
-@Module({ providers: [AuditService, ExportService, { provide: APP_INTERCEPTOR, useClass: PanRedactInterceptor }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }], exports: [AuditService, ExportService] })
+@Module({ providers: [AuditService, ExportService, LockdownState, { provide: APP_INTERCEPTOR, useClass: PanRedactInterceptor }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }], exports: [AuditService, ExportService, LockdownState] })
 export class CommonModule {}

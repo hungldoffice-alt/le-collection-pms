@@ -16,6 +16,9 @@ export interface AllotmentCell {
   past: boolean;
   /** phòng còn giữ cho đối tác: chưa bán và chưa tới hạn nhả */
   outstanding: number;
+  /** Phase 74: job hằng ngày đã ghi nhận nhả lúc nào, bao nhiêu phòng */
+  releasedAt: Date | null;
+  releasedRooms: number | null;
 }
 
 /**
@@ -24,8 +27,8 @@ export interface AllotmentCell {
  * Allotment HARD (mua đứt): không tự nhả; phần không dùng tính tiền cho đối tác.
  */
 export async function allotmentCells(db: Db, propertyId: string, from: IsoDate, to: IsoDate, contractId?: string): Promise<AllotmentCell[]> {
-  const rows = await db.$queryRaw<{ contract_id: string; room_type_id: string; night: Date; rooms: number; released: boolean; hard: boolean; past: boolean; picked: number }[]>`
-    SELECT a.contract_id, a.room_type_id, a.night, a.rooms,
+  const rows = await db.$queryRaw<{ contract_id: string; room_type_id: string; night: Date; rooms: number; released: boolean; hard: boolean; past: boolean; picked: number; released_at: Date | null; released_rooms: number | null }[]>`
+    SELECT a.contract_id, a.room_type_id, a.night, a.rooms, a.released_at, a.released_rooms,
            (c.allotment_kind = 'SOFT' AND p.business_date + c.cutoff_days > a.night) AS released,
            (c.allotment_kind = 'HARD') AS hard,
            (a.night < p.business_date) AS past,
@@ -51,6 +54,8 @@ export async function allotmentCells(db: Db, propertyId: string, from: IsoDate, 
     hard: r.hard,
     past: r.past,
     outstanding: r.released || r.past ? 0 : Math.max(0, r.rooms - r.picked),
+    releasedAt: r.released_at,
+    releasedRooms: r.released_rooms,
   }));
 }
 

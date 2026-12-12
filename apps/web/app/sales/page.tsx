@@ -11,7 +11,7 @@ import { api } from '@/lib/server-api';
 import { PropertyChips } from '@/components/pms/property';
 import { cn } from '@/lib/utils';
 import { SourceForm, SourceToggle, SegmentForm } from './catalog-client';
-import { AgentForm, AgentToggle, AllotmentForm, BookingForm, CommissionTable, ContractForm, ContractToggle, HardBlockStatement } from './sales-client';
+import { AgentForm, AgentToggle, AllotmentForm, BookingForm, CommissionTable, ContractForm, ContractToggle, HardBlockStatement, ReleaseButton, SeasonsForm } from './sales-client';
 
 const dmy = (s: string | null | undefined) => fmtDate(s);
 const addDays = (s: string, n: number) => new Date(new Date(s.slice(0, 10) + 'T00:00:00Z').getTime() + n * 86400_000).toISOString().slice(0, 10);
@@ -110,6 +110,7 @@ async function Contracts({ pid, canSell, canBook }: { pid: string; canSell: bool
             {c.isActive && (
               <div className="flex flex-wrap gap-2">
                 {canSell && <AllotmentForm contract={c} defaultFrom={prop.businessDate.slice(0, 10)} />}
+                {canSell && <SeasonsForm contract={c} />}
                 {canBook && <BookingForm contract={c} defaultFrom={prop.businessDate.slice(0, 10)} />}
                 {c.allotmentKind === 'HARD' && <HardBlockStatement contract={c} businessDate={prop.businessDate.slice(0, 10)} />}
               </div>
@@ -119,6 +120,7 @@ async function Contracts({ pid, canSell, canBook }: { pid: string; canSell: bool
         {contracts.length === 0 && <p className="text-sm text-muted-foreground">Chưa có hợp đồng nào tại cơ sở này.</p>}
       </div>
       {canSell && <ContractForm propertyId={pid} agents={agents.filter((a) => a.isActive)} roomTypes={prop.roomTypes} />}
+      {canSell && <ReleaseButton propertyId={pid} />}
     </div>
   );
 }

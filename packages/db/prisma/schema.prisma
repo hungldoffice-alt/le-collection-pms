@@ -80,31 +80,32 @@ model Property {
 }
 
 model RoomType {
-  id            String            @id @default(uuid()) @db.Uuid
-  propertyId    String            @map("property_id")
-  code          String
-  name          String
-  maxAdults     Int               @default(2) @map("max_adults")
-  baseRate      BigInt            @map("base_rate") // giá đã gồm phí phục vụ và VAT, VND
-  extraBedRate  BigInt            @default(0) @map("extra_bed_rate") // phụ thu giường phụ mỗi đêm, đã gồm phí và VAT
-  minRate       BigInt?           @map("min_rate") // giá sàn: đổi giá tay thấp hơn cần quản lý duyệt, ghi lý do
+  id              String               @id @default(uuid()) @db.Uuid
+  propertyId      String               @map("property_id")
+  code            String
+  name            String
+  maxAdults       Int                  @default(2) @map("max_adults")
+  baseRate        BigInt               @map("base_rate") // giá đã gồm phí phục vụ và VAT, VND
+  extraBedRate    BigInt               @default(0) @map("extra_bed_rate") // phụ thu giường phụ mỗi đêm, đã gồm phí và VAT
+  minRate         BigInt?              @map("min_rate") // giá sàn: đổi giá tay thấp hơn cần quản lý duyệt, ghi lý do
   /// false = phòng nội bộ: không mở bán (OTA, đặt trực tuyến, tìm phòng trống, lưới giá), không tính công suất / ADR / RevPAR.
   /// Chỉ đặt dạng "Nội bộ / Khách mời" (reservations.house_use) với quyền FO.RES.HOUSE_USE.
-  isSellable    Boolean           @default(true) @map("is_sellable")
+  isSellable      Boolean              @default(true) @map("is_sellable")
   /// Lưu trữ thay vì xoá (Phase 35): ngừng dùng khi không còn phòng hoạt động và không còn đặt phòng chờ xếp theo hạng này
-  isActive      Boolean           @default(true) @map("is_active")
-  archivedAt    DateTime?         @map("archived_at")
-  property      Property          @relation(fields: [propertyId], references: [id])
-  rooms         Room[]
-  contractRates ContractRate[]
-  allotments    Allotment[]
-  eventBlocks   EventRoomBlock[]
-  ratePrices    RatePlanPrice[]
-  restrictions  SellRestriction[]
-  upgradeFrom   UpgradeOffer[]    @relation("UpgradeFrom")
-  upgradeTo     UpgradeOffer[]    @relation("UpgradeTo")
-  yieldRules    YieldRule[]
-  rateLocks     RateLock[]
+  isActive        Boolean              @default(true) @map("is_active")
+  archivedAt      DateTime?            @map("archived_at")
+  property        Property             @relation(fields: [propertyId], references: [id])
+  rooms           Room[]
+  contractRates   ContractRate[]
+  allotments      Allotment[]
+  contractSeasons ContractRateSeason[]
+  eventBlocks     EventRoomBlock[]
+  ratePrices      RatePlanPrice[]
+  restrictions    SellRestriction[]
+  upgradeFrom     UpgradeOffer[]       @relation("UpgradeFrom")
+  upgradeTo       UpgradeOffer[]       @relation("UpgradeTo")
+  yieldRules      YieldRule[]
+  rateLocks       RateLock[]
 
   @@unique([propertyId, code])
   @@map("room_types")
@@ -1456,24 +1457,25 @@ model SalesAgent {
 
 /// Hợp đồng giá của một đối tác tại một cơ sở: giá theo hạng phòng, allotment và hạn nhả phòng (cut-off).
 model SalesContract {
-  id            String           @id @default(uuid()) @db.Uuid
-  code          String           @unique
-  agentId       String           @map("agent_id") @db.Uuid
-  propertyId    String           @map("property_id")
-  rateType      ContractRateType @map("rate_type")
-  commissionBp  Int              @default(0) @map("commission_bp")
-  validFrom     DateTime         @map("valid_from") @db.Date
-  validTo       DateTime         @map("valid_to") @db.Date // ngày lưu trú cuối được áp dụng (tính theo đêm)
-  allotmentKind AllotmentKind    @default(SOFT) @map("allotment_kind")
-  cutoffDays    Int              @default(7) @map("cutoff_days") // allotment SOFT chưa bán tự nhả khi còn ít hơn số ngày này
-  isActive      Boolean          @default(true) @map("is_active")
+  id            String               @id @default(uuid()) @db.Uuid
+  code          String               @unique
+  agentId       String               @map("agent_id") @db.Uuid
+  propertyId    String               @map("property_id")
+  rateType      ContractRateType     @map("rate_type")
+  commissionBp  Int                  @default(0) @map("commission_bp")
+  validFrom     DateTime             @map("valid_from") @db.Date
+  validTo       DateTime             @map("valid_to") @db.Date // ngày lưu trú cuối được áp dụng (tính theo đêm)
+  allotmentKind AllotmentKind        @default(SOFT) @map("allotment_kind")
+  cutoffDays    Int                  @default(7) @map("cutoff_days") // allotment SOFT chưa bán tự nhả khi còn ít hơn số ngày này
+  isActive      Boolean              @default(true) @map("is_active")
   note          String?
-  createdAt     DateTime         @default(now()) @map("created_at")
-  createdBy     String?          @map("created_by")
-  agent         SalesAgent       @relation(fields: [agentId], references: [id])
+  createdAt     DateTime             @default(now()) @map("created_at")
+  createdBy     String?              @map("created_by")
+  agent         SalesAgent           @relation(fields: [agentId], references: [id])
   rates         ContractRate[]
   allotments    Allotment[]
   reservations  Reservation[]
+  seasons       ContractRateSeason[]
 
   @@index([propertyId])
   @@map("sales_contracts")
@@ -1491,15 +1493,37 @@ model ContractRate {
   @@map("contract_rates")
 }
 
-/// Số phòng giữ cho đối tác theo hạng phòng và đêm. Phần chưa bán tự nhả khi ngày kinh doanh qua hạn cut-off.
-model Allotment {
+/// Phase 74: giá hợp đồng theo mùa: trong khoảng ngày này giá thay giá phẳng của ContractRate
+model ContractRateSeason {
   id         String        @id @default(uuid()) @db.Uuid
   contractId String        @map("contract_id") @db.Uuid
   roomTypeId String        @map("room_type_id") @db.Uuid
-  night      DateTime      @db.Date
-  rooms      Int
+  name       String
+  startDate  DateTime      @map("start_date") @db.Date
+  endDate    DateTime      @map("end_date") @db.Date // đêm cuối áp dụng
+  rate       BigInt
+  createdBy  String?       @map("created_by")
+  createdAt  DateTime      @default(now()) @map("created_at")
   contract   SalesContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
   roomType   RoomType      @relation(fields: [roomTypeId], references: [id])
+
+  @@index([contractId, roomTypeId, startDate])
+  @@index([roomTypeId])
+  @@map("contract_rate_seasons")
+}
+
+/// Số phòng giữ cho đối tác theo hạng phòng và đêm. Phần chưa bán tự nhả khi ngày kinh doanh qua hạn cut-off.
+model Allotment {
+  id            String        @id @default(uuid()) @db.Uuid
+  contractId    String        @map("contract_id") @db.Uuid
+  roomTypeId    String        @map("room_type_id") @db.Uuid
+  night         DateTime      @db.Date
+  rooms         Int
+  /// Phase 74: thời điểm job hằng ngày ghi nhận nhả phòng SOFT qua cut-off, số phòng chưa bán đã nhả
+  releasedAt    DateTime?     @map("released_at")
+  releasedRooms Int?          @map("released_rooms")
+  contract      SalesContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  roomType      RoomType      @relation(fields: [roomTypeId], references: [id])
 
   @@unique([contractId, roomTypeId, night])
   @@index([roomTypeId, night])
@@ -2451,6 +2475,8 @@ model StockItem {
   parPerOccRoom    Decimal?         @map("par_per_occ_room") @db.Decimal(19, 4)
   /// Phase 44: hàng có hạn dùng: nhập phải ghi hạn, xuất theo lô hết hạn trước (FEFO)
   perishable       Boolean          @default(false)
+  /// Phase 73: số ngày hàng đi đường ra đảo (null = ISLAND_TRANSIT_LEAD_DAYS)
+  transitLeadDays  Int?             @map("transit_lead_days")
   isActive         Boolean          @default(true) @map("is_active")
   createdAt        DateTime         @default(now()) @map("created_at")
   balances         StockBalance[]
@@ -4082,25 +4108,27 @@ enum ProductionPlant {
 
 /// Một mẻ sản xuất: nguyên liệu vào (phôi PET, nắp, nhãn, hoá chất…), thành phẩm, phế phẩm; hiệu suất so với mục tiêu.
 model ProductionBatch {
-  id            String          @id @default(uuid()) @db.Uuid
-  batchNo       String          @unique @map("batch_no")
-  propertyId    String          @map("property_id")
-  plant         ProductionPlant
-  product       String
-  runDate       DateTime        @map("run_date") @db.Date
-  unit          String
+  id                    String          @id @default(uuid()) @db.Uuid
+  batchNo               String          @unique @map("batch_no")
+  propertyId            String          @map("property_id")
+  plant                 ProductionPlant
+  product               String
+  runDate               DateTime        @map("run_date") @db.Date
+  unit                  String
   /// [{ itemId?, name, qty, unit }]
-  inputs        Json            @default("[]")
-  outputQty     Decimal         @map("output_qty") @db.Decimal(14, 3)
-  scrapQty      Decimal         @default(0) @map("scrap_qty") @db.Decimal(14, 3)
+  inputs                Json            @default("[]")
+  outputQty             Decimal         @map("output_qty") @db.Decimal(14, 3)
+  scrapQty              Decimal         @default(0) @map("scrap_qty") @db.Decimal(14, 3)
   /// thành phẩm / (thành phẩm + phế phẩm), phần vạn
-  yieldBp       Int             @map("yield_bp")
-  targetYieldBp Int             @map("target_yield_bp")
-  belowTarget   Boolean         @map("below_target")
-  stockDocId    String?         @map("stock_doc_id") @db.Uuid
-  note          String?
-  createdBy     String          @map("created_by")
-  createdAt     DateTime        @default(now()) @map("created_at")
+  yieldBp               Int             @map("yield_bp")
+  targetYieldBp         Int             @map("target_yield_bp")
+  belowTarget           Boolean         @map("below_target")
+  stockDocId            String?         @map("stock_doc_id") @db.Uuid
+  /// Phase 75: số chai nhựa dùng một lần tránh được cho mỗi đơn vị thành phẩm (vd 1 bình thuỷ tinh = 1 chai)
+  plasticAvoidedPerUnit Int?            @map("plastic_avoided_per_unit")
+  note                  String?
+  createdBy             String          @map("created_by")
+  createdAt             DateTime        @default(now()) @map("created_at")
 
   @@index([propertyId, plant, runDate])
   @@map("production_batches")
@@ -4202,4 +4230,57 @@ model CampaignSpend {
 
   @@index([campaignId, spendDate])
   @@map("campaign_spends")
+}
+
+/// Phase 73: hệ số đệm tồn kho theo mùa (mùa mưa, biển động, cao điểm Tết)
+model StockSeasonBuffer {
+  id           String   @id @default(uuid()) @db.Uuid
+  propertyId   String   @map("property_id")
+  name         String
+  startDate    DateTime @map("start_date") @db.Date
+  endDate      DateTime @map("end_date") @db.Date
+  /// phần vạn: 12000 = cộng thêm 20%
+  multiplierBp Int      @map("multiplier_bp")
+  reason       String?
+  createdBy    String?  @map("created_by")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([propertyId, startDate])
+  @@map("stock_season_buffers")
+}
+
+enum EcoOptInKind {
+  LINEN_REUSE // dùng lại khăn / ga
+  SKIP_SERVICE // bỏ dọn phòng hằng ngày
+}
+
+/// Phase 75: khách chọn sống xanh theo đêm
+model EcoOptIn {
+  id            String       @id @default(uuid()) @db.Uuid
+  propertyId    String       @map("property_id")
+  reservationId String       @map("reservation_id") @db.Uuid
+  night         DateTime     @db.Date
+  kind          EcoOptInKind
+  createdBy     String?      @map("created_by")
+  createdAt     DateTime     @default(now()) @map("created_at")
+
+  @@unique([reservationId, night, kind])
+  @@index([propertyId, night])
+  @@map("eco_opt_ins")
+}
+
+/// Phase 76: khoá khẩn cấp toàn hệ thống khi có sự cố an ninh mạng
+model SystemLockdown {
+  id        String    @id @default(uuid()) @db.Uuid
+  reason    String
+  startedBy String    @map("started_by")
+  startedAt DateTime  @default(now()) @map("started_at")
+  /// ảnh chụp pháp chứng: kiểm chuỗi audit, số phiên, cảnh báo gần nhất
+  snapshot  Json      @default("{}")
+  endedAt   DateTime? @map("ended_at")
+  endedBy   String?   @map("ended_by")
+  endNote   String?   @map("end_note")
+
+  @@index([endedAt])
+  @@map("system_lockdowns")
 }

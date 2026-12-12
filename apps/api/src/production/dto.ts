@@ -25,6 +25,8 @@ export class BatchDto {
   /** Có kho thì lập phiếu xuất nguyên liệu (các dòng có itemId), ghi chi phí TK expenseAccount (mặc định 632) */
   @IsOptional() @IsUUID() warehouseId?: string;
   @IsOptional() @Matches(/^\d{3,10}$/) expenseAccount?: string;
+  /** Phase 75: xưởng nước: số chai nhựa dùng một lần tránh được cho mỗi đơn vị thành phẩm */
+  @IsOptional() @IsInt() @Min(0) @Max(1000) plasticAvoidedPerUnit?: number;
   @IsOptional() @IsString() @MaxLength(500) note?: string;
 }
 

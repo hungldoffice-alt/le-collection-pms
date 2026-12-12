@@ -81,7 +81,7 @@ export class ProductionService {
         stockDocId = await this.inv.postDocTx(tx, { type: 'ISSUE', warehouseId: dto.warehouseId, docDate: runDate, description: `Nguyên liệu mẻ ${batchNo} ${dto.product}`, expenseAccount: dto.expenseAccount ?? '632', lines: stockLines.map((l) => ({ itemId: l.itemId!, qty: l.qty })) }, u);
       }
       const b = await tx.productionBatch.create({
-        data: { batchNo, propertyId, plant: dto.plant, product: dto.product.trim(), runDate: toDbDate(runDate), unit: dto.unit.trim(), inputs: inputs as unknown as Prisma.InputJsonValue, outputQty: output, scrapQty: scrap, yieldBp: y, targetYieldBp: target, belowTarget: below, stockDocId, note: dto.note?.trim() || null, createdBy: u.username },
+        data: { batchNo, propertyId, plant: dto.plant, product: dto.product.trim(), runDate: toDbDate(runDate), unit: dto.unit.trim(), inputs: inputs as unknown as Prisma.InputJsonValue, outputQty: output, scrapQty: scrap, yieldBp: y, targetYieldBp: target, belowTarget: below, stockDocId, plasticAvoidedPerUnit: dto.plant === 'WATER' ? (dto.plasticAvoidedPerUnit ?? null) : null, note: dto.note?.trim() || null, createdBy: u.username },
       });
       await this.audit.log(tx, { actor: u.username, propertyId, action: 'production.batch', entity: 'production_batch', entityId: b.id, after: { batchNo, plant: dto.plant, product: b.product, output: output.toString(), scrap: scrap.toString(), yieldBp: y, targetYieldBp: target, stockDocId } });
       return b;

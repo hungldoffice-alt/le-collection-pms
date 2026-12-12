@@ -46,7 +46,7 @@ export class ReservationsService {
   /**
    * Tạo đặt phòng trong transaction SERIALIZABLE có sẵn. status TENTATIVE + holdExpiresAt dùng cho giữ phòng online.
    */
-  async createTx(tx: Tx, dto: CreateReservationDto, opts: { actor?: string; status?: ReservationStatus; holdExpiresAt?: Date; sales?: { agentId: string; contractId: string; agentRef?: string }; event?: { eventId: string; agentId?: string | null; billingRoute?: BillingRoute }; guestId?: string; copiedFromId?: string; agentId?: string; user?: AuthUser } = {}) {
+  async createTx(tx: Tx, dto: CreateReservationDto, opts: { actor?: string; status?: ReservationStatus; holdExpiresAt?: Date; sales?: { agentId: string; contractId: string; agentRef?: string }; event?: { eventId: string; agentId?: string | null; billingRoute?: BillingRoute }; guestId?: string; copiedFromId?: string; agentId?: string; user?: AuthUser; contractNightly?: Map<string, { night: IsoDate; rate: bigint }[]> } = {}) {
     const actor = opts.actor;
     nightsBetween(dto.checkIn, dto.checkOut); // kiểm tra ngày
     if (new Set(dto.rooms.map((r) => r.roomId)).size !== dto.rooms.length) throw new BadRequestException('Một phòng được chọn hai lần');
@@ -168,6 +168,9 @@ export class ReservationsService {
         if (!houseUse && line.ratePerNight !== undefined && !opts.sales && !opts.event) await assertRateFloorTx(tx, this.audit, { propertyId: prop.id, roomTypeId: room.roomTypeId, rate: BigInt(line.ratePerNight), user: opts.user, actor: opts.actor, reason: dto.rateFloorReason, reservationId: res.id, context: 'create' });
         // Có mã giá và không nhập giá tay: giá từng đêm theo mùa của mã giá
         let nightly: { night: IsoDate; rate: bigint }[] | null = plan && line.ratePerNight === undefined ? await planNightlyRates(tx, plan.id, room.roomTypeId, stayNights(dto.checkIn, dto.checkOut)) : null;
+        // Phase 74: giá hợp đồng theo mùa (giá từng đêm do SalesService tính sẵn theo hạng phòng)
+        const cn = opts.sales ? opts.contractNightly?.get(room.roomTypeId) : undefined;
+        if (cn?.length) nightly = cn;
         if (promos.length) {
           const base = nightly ?? stayNights(dto.checkIn, dto.checkOut).map((night) => ({ night, rate: room.roomType.baseRate }));
           const after = promoNightly(base, promos, room.roomType.minRate);

@@ -23,6 +23,18 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-14',
+    date: '2026-12-12',
+    title: 'Điểm đặt hàng theo phòng đã đặt và mùa biển động; giá hợp đồng theo mùa; báo cáo sống xanh; khoá khẩn cấp',
+    prs: 'Gia cố Phase 73–76',
+    items: [
+      { kind: 'Mới', text: 'Kho: trang "Điểm đặt hàng động" gợi ý cần đặt bao nhiêu trước chuyến tàu, theo số phòng đã đặt, số ngày hàng đi đường và mùa biển động (khai mùa đệm ngay trên trang).', roles: ['STOREKEEPER', AC, MG] },
+      { kind: 'Mới', text: 'Kinh doanh: hợp đồng đại lý có bảng giá theo mùa; đặt phòng theo hợp đồng tự lấy giá mùa cho từng đêm. Allotment quá hạn cut-off được ghi nhận nhả mỗi giờ, hợp đồng hết hạn tự tắt.', roles: [SA, MG, FO] },
+      { kind: 'Mới', text: 'Trang "Phát triển bền vững": điện, nước mỗi đêm khách, số chai nhựa tránh được nhờ xưởng nước. Buồng phòng, lễ tân ghi khách chọn dùng lại khăn hoặc không dọn phòng.', roles: [MG, SA, HK, FO] },
+      { kind: 'Lưu ý', text: 'Khi có sự cố an ninh, quản trị hệ thống có thể bật "Khoá khẩn cấp": mọi người bị đăng xuất và không đăng nhập được cho tới khi mở khoá. Lúc đó làm theo phiếu giấy / bản in dự phòng.' },
+    ],
+  },
+  {
     id: '2026-12-12-13',
     date: '2026-12-12',
     title: 'Xưởng giặt, nước đóng chai; chấm công chống gian lận; quản lý thiết bị đăng nhập; hiệu quả tiếp thị',
