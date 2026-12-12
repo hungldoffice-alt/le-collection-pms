@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { HousekeepingStatus, ReservationStatus, Role, RoomKind, RoomNightKind } from '@lc/db';
-import { fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
+import { conciergePreset, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { can } from '../auth/auth.types';
 import { toAuthUser } from '../auth/auth.guard';
@@ -52,6 +52,12 @@ export class HousekeepingService {
       select: { roomId: true, night: true, kind: true, outOfOrderId: true, reservationRoom: { select: { reservation: { select: { id: true, code: true, status: true, adults: true, children: true, checkIn: true, checkOut: true, guest: { select: { fullName: true } } } } } } },
     });
     const assigns = await this.prisma.hkAssignment.findMany({ where: { propertyId, businessDate: bd }, select: { roomId: true, userId: true } });
+    // Yêu cầu của khách cần buồng phòng / kỹ thuật xử lý (khăn, dọn phòng, điều hoà…), hiện ngay trên thẻ phòng
+    const reqs = await this.prisma.guestRequest.findMany({
+      where: { propertyId, roomId: { in: rooms.map((r) => r.id) }, kind: { in: ['HOUSEKEEPING', 'MAINTENANCE'] }, status: { in: ['NEW', 'ACKNOWLEDGED'] } },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, roomId: true, kind: true, preset: true, message: true, status: true, preferredTime: true },
+    });
     const users = new Map((await this.prisma.user.findMany({ where: { id: { in: assigns.map((a) => a.userId) } }, select: { id: true, fullName: true } })).map((u) => [u.id, u.fullName]));
     const byRoom = (id: string, night: Date) => nights.find((n) => n.roomId === id && n.night.getTime() === night.getTime());
 
@@ -86,6 +92,7 @@ export class HousekeepingService {
         reservationId: (tRes ?? (departing ? lRes : undefined))?.id ?? null,
         inHouse: tRes?.status === ReservationStatus.CHECKED_IN ? { adults: tRes.adults, children: tRes.children, checkOut: fromDbDate(tRes.checkOut) } : null,
         assignedTo: a ? { id: a.userId, name: users.get(a.userId) ?? '' } : null,
+        requests: reqs.filter((q) => q.roomId === r.id).map((q) => ({ id: q.id, kind: q.kind, status: q.status, text: (q.preset ? conciergePreset(q.preset)?.vi : null) ?? q.message ?? '', note: q.preset && q.message ? q.message : null, preferredTime: q.preferredTime })),
         // Phòng vừa trả vừa đến: khách đang trả phòng để lễ tân thao tác ngay trên sơ đồ phòng
         departing: departing && arriving && lRes ? { id: lRes.id, code: lRes.code, guest: lRes.guest.fullName } : null,
         outOfOrderId: tonight?.kind === RoomNightKind.OUT_OF_ORDER ? (tonight.outOfOrderId ?? null) : null,

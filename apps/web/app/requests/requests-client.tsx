@@ -19,7 +19,13 @@ export function LiveRefresh({ propertyId }: { propertyId: string }) {
   useEffect(() => {
     // Mỗi lần (kết nối lại) lấy vé mới, không đưa token đăng nhập xuống trình duyệt
     const sock = io(`${API_ORIGIN}/realtime`, { transports: ['websocket'], auth: (cb) => void socketTicket().then((token) => cb({ token })) });
-    sock.on('connect', () => sock.emit('subscribe', { rooms: [`property:${propertyId}`] }));
+    let connectedBefore = false;
+    sock.on('connect', () => {
+      sock.emit('subscribe', { rooms: [`property:${propertyId}`] });
+      // kết nối lại sau khi rớt mạng: tải lại để không sót yêu cầu phát sinh lúc mất kết nối
+      if (connectedBefore) router.refresh();
+      connectedBefore = true;
+    });
     const ping = (msg: string) => {
       setFlash(msg);
       router.refresh();
