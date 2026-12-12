@@ -120,6 +120,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `SM.CONTRACT` | Hợp đồng, allotment | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SM.RATE` | Mã giá, bảng giá, gói, dịch vụ đặc biệt | ✓ | ✓ |  |  |  |  | ✓ |  |  |
 | `SM.EVENT` | Sự kiện MICE, BEO, giữ phòng đoàn | ✓ |  |  |  |  |  | ✓ |  |  |
+| `SM.EVENT.TASK` | Đánh dấu xong việc BEO của bộ phận (bếp, kỹ thuật, dựng / dọn) | ✓ |  |  | ✓ |  | ✓ | ✓ |  |  |
 | `SM.REVIEW` | Ghi nhận đánh giá trực tuyến (Google, OTA), soạn trả lời | ✓ | ✓ |  |  |  |  | ✓ |  |  |
 | `SM.REVIEW.APPROVE` | Duyệt trả lời đánh giá điểm thấp hoặc có vấn đề an toàn, vệ sinh | ✓ |  |  |  |  |  |  |  |  |
 | `SM.COMMISSION` | Tính, chi, huỷ hoa hồng đại lý | ✓ |  | ✓ |  |  |  |  |  |  |
@@ -149,6 +150,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `AP.VENDOR` | Nhà cung cấp | ✓ |  | ✓ |  |  |  |  |  |  |
 | `AP.INVOICE` | Hoá đơn đầu vào | ✓ |  | ✓ |  |  |  |  |  |  |
 | `AP.PAYMENT` | Thanh toán nhà cung cấp, đối trừ | ✓ |  | ✓ |  |  |  |  |  |  |
+| `AP.MATCH.APPROVE` | Duyệt chênh lệch đối chiếu đơn mua / nhập kho / hoá đơn để được thanh toán | ✓ |  |  |  |  |  |  |  |  |
 | `TAX.VAT` | Nộp tờ khai thuế GTGT | ✓ |  | ✓ |  |  |  |  |  |  |
 | `IV.ITEM` | Mặt hàng, kho | ✓ |  | ✓ |  |  |  |  | ✓ |  |
 | `IV.DOC` | Nhập, xuất, chuyển kho, kiểm kê | ✓ |  | ✓ |  |  |  |  | ✓ |  |
@@ -165,6 +167,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `HR.LEAVE.APPROVE` | Duyệt nghỉ phép | ✓ |  |  |  |  |  |  |  | ✓ |
 | `HR.TIMESHEET` | Khoá bảng công tháng | ✓ |  |  |  |  |  |  |  | ✓ |
 | `HR.TIMESHEET.UNLOCK` | Mở khoá bảng công | ✓ |  |  |  |  |  |  |  |  |
+| `HR.SOP.CERTIFY` | Cấp / thu hồi chứng chỉ SOP (Night Audit, thu ngân, duyệt giá dưới sàn) | ✓ |  |  |  |  |  |  |  |  |
 | `HR.SC` | Tính quỹ phí phục vụ (SC) | ✓ |  |  |  |  |  |  |  |  |
 | `HR.SC.APPROVE` | Duyệt chia quỹ SC (ghi sổ) | ✓ |  |  |  |  |  |  |  |  |
 | `PAY.COMPUTE` | Lập bảng lương, nhập thưởng | ✓ |  | ✓ |  |  |  |  |  | ✓ |

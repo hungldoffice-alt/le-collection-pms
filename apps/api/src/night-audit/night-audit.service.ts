@@ -1,3 +1,4 @@
+import { JobQueueService } from '../jobs/job-queue.service';
 import { ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { RedisService } from '../redis/redis.service';
 import { routeFolioTx } from '../folio/routing';
@@ -50,8 +51,14 @@ export class NightAuditService {
     private readonly audit: AuditService,
     private readonly ledger: LedgerService,
     @Optional() private readonly redis?: RedisService,
+    @Optional() private readonly jobs?: JobQueueService,
   ) {}
   private readonly log = new Logger('NightAudit');
+
+  onModuleInit() {
+    // Phase 52: Night Audit chạy được qua hàng đợi việc nặng (POST ... { async: true })
+    this.jobs?.register('night-audit.run', (d) => this.run(d.propertyId as string, { markNoShows: d.markNoShows as boolean }, d.actor as string | undefined));
+  }
 
   private async issues(tx: Tx | PrismaService, propertyId: string, bd: Date): Promise<AuditIssues> {
     const [arr, dep] = await Promise.all([

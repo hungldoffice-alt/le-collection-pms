@@ -1,3 +1,4 @@
+import { runsBackground } from '../common/runtime-role';
 import { Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { Prisma, Role } from '@lc/db';
 import { AuditService } from '../common/audit.service';
@@ -46,6 +47,7 @@ export class AnomalyService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
+    if (!runsBackground()) return; // Phase 52: bản sao chỉ phục vụ HTTP không chạy tác vụ nền
     if (process.env.NODE_ENV !== 'test') this.timer = setInterval(() => void this.scan().catch((e) => this.log.error(e)), 30_000);
   }
   onModuleDestroy() {

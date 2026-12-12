@@ -1,3 +1,4 @@
+import { runsBackground } from '../common/runtime-role';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ReservationStatus } from '@lc/db';
 import { AuditService } from '../common/audit.service';
@@ -25,6 +26,7 @@ export class IdRetentionService implements OnModuleInit, OnModuleDestroy {
 
   /** Chạy tự động mỗi ngày chỉ khi cấu hình ID_RETENTION_DAYS (thời hạn lưu do chủ đầu tư / pháp chế quyết định) */
   onModuleInit() {
+    if (!runsBackground()) return; // Phase 52: bản sao chỉ phục vụ HTTP không chạy tác vụ nền
     const days = Number(process.env.ID_RETENTION_DAYS ?? 0);
     if (days > 0 && process.env.NODE_ENV !== 'test') this.timer = setInterval(() => void this.purge({ days, apply: true, actor: 'system:id-retention' }).catch((e) => this.log.error(e)), 24 * 3600_000);
   }

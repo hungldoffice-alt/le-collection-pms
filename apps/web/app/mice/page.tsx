@@ -39,7 +39,7 @@ export default async function MicePage({ searchParams }: { searchParams: { prope
         actions={canEdit ? <NewEventButton propertyId={prop.id} businessDate={bd} agents={agents.filter((a) => a.isActive).map((a) => ({ id: a.id, name: a.name }))} /> : undefined}
       />
       <PropertyChips items={allowed} active={prop.id} href={(id) => href(tab, id)} />
-      <LinkTabs active={tab} items={[{ key: 'events', label: 'Sự kiện', href: href('events') }, { key: 'diary', label: 'Lịch không gian', href: href('diary') }, { key: 'spaces', label: 'Không gian', href: href('spaces') }]} />
+      <LinkTabs active={tab} items={[{ key: 'events', label: 'Sự kiện', href: href('events') }, { key: 'diary', label: 'Lịch không gian', href: href('diary') }, { key: 'spaces', label: 'Không gian', href: href('spaces') }, { key: 'tasks', label: 'Việc bộ phận', href: `/mice/tasks?property=${prop.id}` }]} />
       {tab === 'events' && <Events pid={prop.id} bd={bd} />}
       {tab === 'diary' && <DiaryView pid={prop.id} from={searchParams.from ?? bd} />}
       {tab === 'spaces' && <Spaces pid={prop.id} />}

@@ -9,14 +9,14 @@ export const BILLING_HINT: Record<BillingRoute, string> = {
 };
 export type BeoCategory = 'FOOD' | 'BEVERAGE' | 'ALCOHOL' | 'ROOM_RENTAL' | 'AV' | 'DECOR' | 'OTHER';
 
-export interface FunctionSpace { id: string; code: string; name: string; areaM2: number | null; capacity: Partial<Record<Setup, number>>; halfDayRate: string; fullDayRate: string; outdoor: boolean; isActive: boolean }
+export interface FunctionSpace { id: string; code: string; name: string; areaM2: number | null; capacity: Partial<Record<Setup, number>>; halfDayRate: string; fullDayRate: string; outdoor: boolean; isActive: boolean; setupMinutes: number; teardownMinutes: number }
 export interface EventRow {
   id: string; code: string; name: string; kind: string; status: EventStatus; contactName: string; contactPhone: string | null; pax: number;
   startDate: string; endDate: string; optionDate: string | null; depositRequired: string; depositPaid: string; optionExpired: boolean;
   agent: { code: string; name: string } | null; sessionCount: number; roomNights: number; estimate: { beo: string; rooms: string; total: string };
 }
 export interface EventItem { id: string; category: BeoCategory; description: string; quantity: number; unitPrice: string; amount: string; note: string | null; folioLineId: string | null; department: string }
-export interface EventSession { id: string; title: string; date: string; start: string; end: string; setup: Setup; pax: number; holdsSpace: boolean; cancelled: boolean; note: string | null; space: { id: string; code: string; name: string }; items: EventItem[] }
+export interface EventSession { id: string; title: string; date: string; start: string; end: string; setup: Setup; pax: number; setupMinutes: number; teardownMinutes: number; holdsSpace: boolean; cancelled: boolean; note: string | null; space: { id: string; code: string; name: string }; items: EventItem[] }
 export interface BlockCell { eventId: string; roomTypeId: string; night: string; rooms: number; rate: string; picked: number; released: boolean; past: boolean; outstanding: number; roomType?: { id: string; code: string; name: string } }
 export interface EventDetail extends Omit<EventRow, 'sessionCount' | 'roomNights' | 'estimate'> {
   propertyId: string; contactEmail: string | null; blockCutoff: string | null; note: string | null; lostReason: string | null; beoVersion: number; businessDate: string;
@@ -28,7 +28,15 @@ export interface EventDetail extends Omit<EventRow, 'sessionCount' | 'roomNights
   folio: { id: string; status: string; charged: string; paid: string; balance: string } | null;
   estimate: { byCategory: Partial<Record<BeoCategory, string>>; beo: string; rooms: string; total: string };
   nextStatuses: EventStatus[];
+  depositMilestones: DepositMilestone[];
+  tasks: EventTask[];
 }
+export type MilestoneStatus = 'PAID' | 'PARTIAL' | 'DUE' | 'OVERDUE';
+export interface DepositMilestone { seq: number; label: string; dueDate: string; amount: string; covered: string; status: MilestoneStatus }
+export const MILESTONE_LABEL: Record<MilestoneStatus, string> = { PAID: 'Đã đủ', PARTIAL: 'Thu một phần', DUE: 'Chưa đến hạn', OVERDUE: 'Quá hạn' };
+export type TaskDept = 'FNB' | 'AV_ENGINEERING' | 'SETUP' | 'OTHER';
+export const TASK_DEPT_LABEL: Record<TaskDept, string> = { FNB: 'Bếp / F&B', AV_ENGINEERING: 'Kỹ thuật, âm thanh ánh sáng', SETUP: 'Dựng / dọn, trang trí', OTHER: 'Khác' };
+export interface EventTask { id: string; department: TaskDept; departmentLabel: string; title: string; detail: string | null; due: string; dueAt: string; status: 'OPEN' | 'DONE' | 'CANCELLED'; beoVersion: number; doneBy: string | null; doneAt: string | null; event?: { id: string; code: string; name: string }; session?: { title: string; space: { name: string } } | null }
 export interface Diary { from: string; to: string; spaces: FunctionSpace[]; sessions: { id: string; spaceId: string; title: string; date: string; start: string; end: string; setup: Setup; pax: number; holdsSpace: boolean; event: { id: string; code: string; name: string; status: EventStatus } }[] }
 export interface BeoDoc {
   version: number | null; issuedAt: string | null; issuedBy: string | null; propertyId: string;

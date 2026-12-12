@@ -1,3 +1,4 @@
+import { runsBackground } from '../common/runtime-role';
 import { BadRequestException, ConflictException, ForbiddenException, GoneException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { MessageChannel as C, MessageKind as K, MessageStatus as S, Prisma, PropertyKind, ReservationStatus, Role, type MessageTemplate } from '@lc/db';
 import { addDays, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
@@ -53,6 +54,7 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit() {
+    if (!runsBackground()) return; // Phase 52: bản sao chỉ phục vụ HTTP không chạy tác vụ nền
     const every = +(process.env.MESSAGING_INTERVAL_MS ?? 600_000);
     if (every > 0) this.timer = setInterval(() => void this.run().catch((e) => this.log.error(e)), every);
   }

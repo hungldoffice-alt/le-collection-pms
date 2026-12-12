@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–48, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–52, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -17,7 +17,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #89 `fix/hardening-37-40` | 37–40, thông báo "Có gì mới" | Chờ gộp |
 | #90 `fix/date-format`, #91 `feat/brand-logos`, #92 `feat/print-standard` | Yêu cầu 12/12: ngày dd/mm/yyyy, logo, chuẩn in / tải về | Chờ gộp |
 | #93 `fix/hardening-41-44` | 41–44 | Chờ gộp (sau #92) |
-| PR này `fix/hardening-45-48` | 45–48 | Chờ gộp (sau #93) |
+| #94 `fix/hardening-45-48` | 45–48 | Chờ gộp (sau #93) |
+| PR này `fix/hardening-49-52` | 49–52 | Chờ gộp (sau #94) |
 
 ## Ma trận kiểm soát
 
@@ -113,6 +114,15 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 47 | Kho giấy phép, bảo hiểm, hợp đồng bảo trì | `compliance_documents` (PCCC, ANTT, ATTP, nước, giấy phép kinh doanh, bảo hiểm, hợp đồng bảo trì; số, nơi cấp, ngày cấp, hết hạn, số ngày báo trước); gia hạn tạo bản mới, bản cũ ngừng; quyền `SYS.COMPLIANCE` (quản lý, kế toán); trang `/licenses` | `hardening-13.spec` |
 | 47 | Cảnh báo leo thang 60 / 30 / 7 ngày | kiểm định kỳ (`COMPLIANCE_CHECK_INTERVAL_MS`, khoá Redis): chạm mốc thì tạo `compliance_alerts` (mỗi mốc một lần, `UNIQUE(document_id, stage)`), gửi `COMPLIANCE_WEBHOOK_URL` hoặc `ALERT_WEBHOOK_URL`; hết hạn = mốc 0 | `hardening-13.spec` |
 | 48 | Bảng điều hành chuỗi | `GET bi/executive`: OTB 30 / 60 / 90 ngày (đêm phòng, công suất, doanh thu theo giá đặt, ADR) so cùng kỳ (cùng thứ, đặt phòng có trước cùng ngày năm trước); TRevPAR 30 ngày (phòng, ăn uống, spa, đưa đón, giặt là, khác, doanh thu thuần); tiền thu trong ngày theo hình thức (tiền mặt, VietQR, chuyển khoản, thẻ, công nợ OTA); chỉ cơ sở người xem được giao; trang `/executive` | `hardening-13.spec` |
+| 49 | Đối chiếu 3 chiều PO / phiếu nhập / hoá đơn | `purchase_invoices.purchase_order_id`, `match_status` (NOT_APPLICABLE / MATCHED / VARIANCE / VARIANCE_APPROVED), `match_detail`; nhận hàng theo PO có hoá đơn → so đơn giá với PO, số lượng hoá đơn với số nhận, tiền hàng với giá trị nhận theo giá PO; hoá đơn nhập tay gắn PO → so với phiếu nhập chưa có hoá đơn; ngưỡng `PO_MATCH_PRICE_TOL_BP` (200 = 2%), `PO_MATCH_QTY_TOL_BP` (0), `PO_MATCH_AMOUNT_TOL_VND` (10.000) | `hardening-14.spec` |
+| 49 | Chặn thanh toán khi lệch, quản lý ký duyệt | trả NCC: không vượt công nợ 331 trừ tổng hoá đơn đang lệch; chỉ định hoá đơn thì hoá đơn phải sẵn sàng thanh toán; `POST accounting/purchase-invoices/:id/approve-variance` quyền `AP.MATCH.APPROVE` (quản lý), lý do ≥ 10 ký tự, người lập hoá đơn không tự duyệt, nhật ký nhạy cảm; CHECK CSDL `purchase_invoices_variance_approval_chk`; trang `/accounting/match` | `hardening-14.spec` |
+| 50 | Chống trùng không gian tính cả thời gian dựng / dọn | `event_sessions.setup_minutes / teardown_minutes` (mặc định theo `function_spaces`), trigger tính `block_starts_at / block_ends_at`; exclusion `event_session_no_overlap` chuyển sang [bắt đầu − dựng, kết thúc + dọn); CHECK 0–720 phút | `hardening-14.spec` |
+| 50 | BEO tách việc theo bộ phận | phát hành BEO sinh `event_tasks`: dựng (hạn = giờ dựng), bếp / F&B (kèm món, ghi chú), kỹ thuật AV, dọn; phát hành lại thay việc chưa xong, giữ việc đã xong; `POST event-tasks/:id/done` quyền `SM.EVENT.TASK`; trang `/mice/tasks` | `hardening-14.spec` |
+| 50 | Mốc cọc gắn folio tổng | `event_deposit_milestones` (thứ tự, hạn, số tiền > 0); tiền thu trên folio tổng trả dần từng mốc → PAID / PARTIAL / DUE / OVERDUE; tổng mốc = tiền cọc yêu cầu | `hardening-14.spec` |
+| 51 | Chứng chỉ SOP của nhân viên | `sop_certifications` (mã SOP, ngày cấp, hết hạn, người cấp, thu hồi); một chứng chỉ đang dùng mỗi SOP (unique một phần); quyền `HR.SOP.CERTIFY` (quản lý), không tự cấp, nhật ký nhạy cảm; tab Nhân sự > Chứng chỉ SOP | `hardening-14.spec` |
+| 51 | Chặn thao tác rủi ro cao khi chưa có chứng chỉ | `@RequireSopCert` trong AuthGuard: Night Audit (`SOP_NIGHT_AUDIT`); hoàn tiền mặt (`SOP_CASHIER`); duyệt giá dưới sàn (`SOP_RATE_OVERRIDE`); chỉ chặn khi `SOP_CERT_ENFORCE` bật mã đó (mặc định tắt để không khoá người đang làm); quản trị chuỗi bỏ qua | `hardening-14.spec` |
+| 52 | Tách việc nặng khỏi API lễ tân | BullMQ (`JOB_QUEUE=redis`): Night Audit `{ async: true }` → 202 + `GET jobs/:id`; bản dự phòng, báo cáo định kỳ đẩy vào hàng đợi; `API_ROLE=api` tắt tác vụ nền ở bản sao HTTP, `dist/worker.js` chạy tác vụ nền; compose dịch vụ `worker` (profile `scale`, mặc định tắt) | `hardening-14.spec` (chế độ trong tiến trình), build |
+| 52 | Realtime nhiều bản sao | `REALTIME_ADAPTER=redis`: socket.io Redis adapter (`@socket.io/redis-adapter`); worker phát qua `@socket.io/redis-emitter`; web chỉ dùng websocket nên không cần sticky session | build |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
 - MCP chỉ có công cụ đọc; tài khoản AI dùng vai trò VIEWER và không có quyền ghi.
@@ -120,6 +130,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 49–52 (không làm lại)
+- Đề nghị mua → duyệt → đơn mua → nhận hàng theo dòng PO, chặn nhận vượt số đặt (khoá `FOR UPDATE`), huỷ phiếu nhập trả lại số đã nhận.
+- MICE: chống trùng không gian bằng exclusion constraint, folio tổng mở khi chốt, BEO có số phiên bản và so thay đổi, dòng BEO ghi doanh thu theo bộ phận.
+- Hồ sơ đào tạo, chứng chỉ có hạn (`training_records`); quyền chi tiết theo chức danh, kiểm soát hai người cho đảo sổ và duyệt lương.
+- Khoá Redis cho Night Audit và mọi tác vụ nền; Redis có mật khẩu trong compose.
 
 ### Đã có sẵn trước Phase 45–48 (không làm lại)
 - Đặt phòng đã ghi giờ đến / đi, chuyến bay, cần đón / tiễn (`eta`, `arrival_flight`, `pickup`, `dropoff`); bộ phận folio `TRANSFER`; gói giá tính một lần cho cả kỳ ở (`per_stay`).
@@ -159,6 +175,10 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 44 trừ kho tự động khi bán món theo định mức: không làm, bếp vẫn xuất kho theo phiếu; định mức chỉ dùng để đối chiếu hao hụt.
 - 34 webhook OTA: không có kết nối OTA ghi (OneCMS chỉ đọc), nên tiền tệ gốc nhập ở form đặt phòng / sửa đặt phòng; tiền vẫn là BigInt VND, không dùng Decimal cho số tiền VND.
 - 35 `ChargeCode`, `PaymentMethod`: trong hệ thống là danh mục cố định trong mã nguồn (`DEPARTMENTS`, enum), không có bảng để xoá.
+- 49 `GoodsReceiptNote`, `VendorInvoice`: dùng bảng có sẵn (`stock_docs` loại RECEIPT, `purchase_invoices`); hoá đơn nhập tay không có dòng chi tiết nên chỉ so tổng tiền hàng với giá trị nhận kho theo giá PO. Hoá đơn cũ trước PR này giữ `NOT_APPLICABLE` (không chặn công nợ cũ).
+- 50 `GroupMasterFolio`: là folio tổng của sự kiện có sẵn (`events.folio_id`).
+- 51 `SUPER_ADMIN`: hệ thống dùng `ADMIN`; quản trị chuỗi được bỏ qua kiểm chứng chỉ (tài khoản kỹ thuật, không gắn nhân viên).
+- 52 đồng bộ OTA hàng loạt: không có (OneCMS chỉ đọc). Xuất PDF / Excel theo yêu cầu vẫn chạy ngay (nhỏ); báo cáo định kỳ và bản dự phòng đi hàng đợi. Chạy nhiều bản sao API cần cân bằng tải phía trước (Caddy) — mặc định vẫn một máy chủ.
 
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
@@ -183,4 +203,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Danh sách xe, giá đưa đón chuẩn từng tuyến, ai được miễn phí chuyến.
 - Tỷ lệ hoa hồng từng kỹ thuật viên spa (mặc định 0%).
 - Danh sách giấy phép, bảo hiểm, hợp đồng bảo trì thật của từng cơ sở và kênh nhận cảnh báo (`COMPLIANCE_WEBHOOK_URL`).
+- Ngưỡng đối chiếu 3 chiều (`PO_MATCH_PRICE_TOL_BP` mặc định 2%, `PO_MATCH_QTY_TOL_BP` 0, `PO_MATCH_AMOUNT_TOL_VND` 10.000 ₫) và ai được duyệt chênh lệch (mặc định quản lý).
+- Thời gian dựng / dọn mặc định từng không gian sự kiện (mặc định 0 phút) và mẫu mốc cọc chuẩn (ví dụ 30% khi ký, 50% trước 14 ngày).
+- Bật bắt buộc chứng chỉ SOP khi nào (`SOP_CERT_ENFORCE`, mặc định tắt) — nên cấp đủ cho người đang làm trước; thời hạn chứng chỉ (ví dụ 12 tháng).
+- Có cần chạy nhiều bản sao API (khi số cơ sở / người dùng tăng) không: hiện một máy chủ HUNGLD là đủ, giữ mặc định.
 - Mặt hàng nào theo dõi hạn dùng, số ngày báo trước hết hạn (`STOCK_EXPIRY_ALERT_DAYS`, mặc định 15), định mức các món bán chạy.

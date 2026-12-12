@@ -1,3 +1,5 @@
+import { RequireSopCert } from '../sop/sop-cert';
+import { JobQueueService } from '../jobs/job-queue.service';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Perm } from '../auth/decorators';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Res } from '@nestjs/common';
@@ -7,7 +9,10 @@ import { NightAuditService } from './night-audit.service';
 
 @Controller()
 export class NightAuditController {
-  constructor(private readonly na: NightAuditService) {}
+  constructor(
+    private readonly na: NightAuditService,
+    private readonly jobs: JobQueueService,
+  ) {}
 
   /** Danh sách việc còn tồn trước khi chốt ngày */
   @Allow(R.AUDIT, 'param:propertyId')
@@ -19,7 +24,13 @@ export class NightAuditController {
   @Allow(R.AUDIT, 'param:propertyId')
   @Post('properties/:propertyId/night-audit')
   @Perm('FO.NA')
-  run(@Param('propertyId') propertyId: string, @Body() dto: RunNightAuditDto, @CurrentUser() u?: AuthUser) {
+  @RequireSopCert('SOP_NIGHT_AUDIT')
+  async run(@Param('propertyId') propertyId: string, @Body() dto: RunNightAuditDto, @Res({ passthrough: true }) res: Response, @CurrentUser() u?: AuthUser) {
+    if (dto.async) {
+      const job = await this.jobs.enqueue('night-audit.run', { propertyId, markNoShows: dto.markNoShows ?? false, actor: u?.username });
+      res.status(202);
+      return { jobId: job.id, state: job.state };
+    }
     return this.na.run(propertyId, { markNoShows: dto.markNoShows }, u?.username);
   }
 

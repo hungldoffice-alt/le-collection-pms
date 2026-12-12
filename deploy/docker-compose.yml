@@ -77,6 +77,27 @@ services:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
 
+  # Phase 52: tách việc nền khỏi API lễ tân khi tải cao (mặc định TẮT, một máy chủ như hiện tại không cần).
+  # Bật: trong deploy/.env đặt API_ROLE=api, JOB_QUEUE=redis, REALTIME_ADAPTER=redis rồi
+  #   docker compose --profile scale up -d --scale api=2
+  # API_ROLE=api: bản sao API chỉ phục vụ HTTP / realtime; worker chạy Night Audit qua hàng đợi, bản dự phòng, báo cáo định kỳ,
+  # hoá đơn điện tử, tin nhắn khách, quét an ninh. Realtime giữa các bản sao đi qua Redis (web chỉ dùng websocket, không cần sticky session).
+  worker:
+    profiles: [scale]
+    image: lcpms-api
+    restart: unless-stopped
+    command: [node, dist/worker.js]
+    env_file: [.env]
+    environment:
+      <<: *app-env
+      API_ROLE: worker
+      CONTINGENCY_DIR: /app/contingency
+    volumes:
+      - ${CONTINGENCY_DIR:-./contingency}:/app/contingency
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
   web:
     build: { context: .., dockerfile: deploy/Dockerfile, target: web }
     image: lcpms-web

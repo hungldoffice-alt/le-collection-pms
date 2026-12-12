@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { EventStatus, FolioStatus, FunctionSetup, Prisma, ReservationStatus } from '@lc/db';
+import { BeoCategory, BeoTaskDept, BeoTaskStatus, EventStatus, FolioStatus, FunctionSetup, Prisma, ReservationStatus } from '@lc/db';
 import { addDays, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
@@ -10,6 +10,7 @@ import { InventoryService } from '../reservations/inventory.service';
 import { ReservationsService } from '../reservations/reservations.service';
 import { protectedRooms } from '../sales/allotment';
 import { blockCells } from './blocks';
+import { MilestonesDto, TaskQuery } from './dto';
 import { BlockDto, CreateEventDto, CreateSpaceDto, EventBillingDto, EventBookingDto, ReservationBillingDto, EventStatusDto, ItemDto, SessionDto, UpdateEventDto, UpdateSpaceDto } from './dto';
 import { BEO_DEPARTMENT, postEventChargesTx } from './posting';
 
@@ -35,6 +36,33 @@ function canonical(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
   if (v && typeof v === 'object') return `{${Object.keys(v as object).sort().map((k) => `${JSON.stringify(k)}:${canonical((v as Record<string, unknown>)[k])}`).join(',')}}`;
   return JSON.stringify(v ?? null);
+}
+
+/** Phase 50: dòng BEO giao cho bộ phận nào */
+export const TASK_DEPT: Record<BeoCategory, BeoTaskDept> = {
+  FOOD: BeoTaskDept.FNB,
+  BEVERAGE: BeoTaskDept.FNB,
+  ALCOHOL: BeoTaskDept.FNB,
+  AV: BeoTaskDept.AV_ENGINEERING,
+  ROOM_RENTAL: BeoTaskDept.SETUP,
+  DECOR: BeoTaskDept.SETUP,
+  OTHER: BeoTaskDept.OTHER,
+};
+export const TASK_DEPT_LABEL: Record<BeoTaskDept, string> = { FNB: 'Bếp / F&B', AV_ENGINEERING: 'Kỹ thuật, âm thanh ánh sáng', SETUP: 'Dựng / dọn, trang trí', OTHER: 'Khác' };
+
+/**
+ * Mốc cọc: tiền đã thu trên folio tổng trả dần cho các mốc theo thứ tự. Mốc quá hạn chưa đủ tiền = OVERDUE.
+ */
+export function milestoneStatus(ms: { seq: number; label: string; dueDate: string; amount: bigint }[], paid: bigint, today: string) {
+  let left = paid;
+  return [...ms]
+    .sort((a, b) => a.seq - b.seq)
+    .map((m) => {
+      const covered = left >= m.amount ? m.amount : left > 0n ? left : 0n;
+      left -= covered;
+      const status = covered >= m.amount ? 'PAID' : m.dueDate < today ? 'OVERDUE' : covered > 0n ? 'PARTIAL' : 'DUE';
+      return { seq: m.seq, label: m.label, dueDate: m.dueDate, amount: String(m.amount), covered: String(covered), status };
+    });
 }
 
 function overlapError(e: unknown) {
@@ -75,7 +103,7 @@ export class MiceService {
     this.checkCapacity(dto.capacity as Record<string, number>);
     try {
       return await this.prisma.$transaction(async (tx) => {
-        const s = await tx.functionSpace.create({ data: { propertyId, code: dto.code, name: dto.name, areaM2: dto.areaM2, capacity: dto.capacity, halfDayRate: BigInt(dto.halfDayRate ?? '0'), fullDayRate: BigInt(dto.fullDayRate ?? '0'), outdoor: dto.outdoor ?? false } });
+        const s = await tx.functionSpace.create({ data: { propertyId, code: dto.code, name: dto.name, areaM2: dto.areaM2, capacity: dto.capacity, halfDayRate: BigInt(dto.halfDayRate ?? '0'), fullDayRate: BigInt(dto.fullDayRate ?? '0'), outdoor: dto.outdoor ?? false, setupMinutes: dto.setupMinutes ?? 0, teardownMinutes: dto.teardownMinutes ?? 0 } });
         await this.audit.log(tx, { actor: u.username, propertyId, action: 'mice.space.create', entity: 'function_space', entityId: s.id, after: { code: s.code, name: s.name } });
         return s;
       });
@@ -277,14 +305,17 @@ export class MiceService {
     const startsAt = at(dto.date, dto.start);
     const endsAt = dto.end > dto.start ? at(dto.date, dto.end) : at(addDays(dto.date, 1), dto.end);
     if (endsAt.getTime() - startsAt.getTime() > 24 * 3600_000) throw new BadRequestException('Một buổi không dài quá 24 giờ');
-    return { spaceId: space.id, title: dto.title, date: toDbDate(dto.date), startsAt, endsAt, setup: dto.setup, pax: dto.pax, note: dto.note };
+    // Phase 50: không gian bị giữ cả thời gian dựng trước và dọn sau (trigger CSDL tính khoảng giữ, ràng buộc chống trùng dùng khoảng đó)
+    const setupMinutes = dto.setupMinutes ?? space.setupMinutes;
+    const teardownMinutes = dto.teardownMinutes ?? space.teardownMinutes;
+    return { spaceId: space.id, title: dto.title, date: toDbDate(dto.date), startsAt, endsAt, setup: dto.setup, pax: dto.pax, note: dto.note, setupMinutes, teardownMinutes };
   }
 
   private async withOverlap<T>(fn: () => Promise<T>) {
     try {
       return await fn();
     } catch (err) {
-      if (overlapError(err)) throw new ConflictException('Không gian đã có sự kiện khác giữ chỗ trùng giờ');
+      if (overlapError(err)) throw new ConflictException('Không gian đã có sự kiện khác giữ chỗ trùng giờ (tính cả thời gian dựng và dọn)');
       throw err;
     }
   }
@@ -540,6 +571,8 @@ export class MiceService {
         end: localTime(s.endsAt),
         space: s.space.name,
         setup: s.setup,
+        setupMinutes: s.setupMinutes,
+        teardownMinutes: s.teardownMinutes,
         pax: s.pax,
         note: s.note,
         items: s.items.map((i) => ({ category: i.category, description: i.description, quantity: i.quantity, unitPrice: String(i.unitPrice), amount: String(i.unitPrice * BigInt(i.quantity)), note: i.note })),
@@ -556,9 +589,79 @@ export class MiceService {
     return this.prisma.$transaction(async (tx) => {
       const cur = await tx.event.update({ where: { id: eventId }, data: { beoVersion: { increment: 1 } } });
       const v = await tx.beoVersion.create({ data: { eventId, version: cur.beoVersion, snapshot: snap as unknown as Prisma.InputJsonValue, issuedBy: u.username } });
-      await this.audit.log(tx, { actor: u.username, propertyId: e.propertyId, action: 'mice.beo.issue', entity: 'event', entityId: eventId, after: { version: v.version } });
+      const tasks = await this.dispatchTasksTx(tx, eventId, v.version);
+      await this.audit.log(tx, { actor: u.username, propertyId: e.propertyId, action: 'mice.beo.issue', entity: 'event', entityId: eventId, after: { version: v.version, tasks } });
       return v;
     });
+  }
+
+  /**
+   * Phase 50: tách BEO thành việc cho từng bộ phận. Mỗi buổi: dựng (trước giờ bắt đầu − phút dựng), một việc cho mỗi bộ phận
+   * có dòng BEO (bếp / F&B, kỹ thuật, trang trí), dọn (sau giờ kết thúc). Phát hành lại: việc chưa xong của bản cũ được thay,
+   * việc đã xong giữ nguyên để đối chiếu.
+   */
+  private async dispatchTasksTx(tx: Tx, eventId: string, version: number) {
+    const sessions = await tx.eventSession.findMany({ where: { eventId, cancelled: false }, include: { space: { select: { name: true } }, items: true }, orderBy: { startsAt: 'asc' } });
+    await tx.eventTask.deleteMany({ where: { eventId, status: BeoTaskStatus.OPEN } });
+    const rows: Prisma.EventTaskCreateManyInput[] = [];
+    for (const s of sessions) {
+      const when = `${fromDbDate(s.date)} ${localTime(s.startsAt)}–${localTime(s.endsAt)}`;
+      const setupAt = new Date(s.startsAt.getTime() - s.setupMinutes * 60_000);
+      rows.push({ eventId, sessionId: s.id, department: BeoTaskDept.SETUP, title: `Dựng ${SETUP_LABEL[s.setup]} ${s.pax} khách – ${s.space.name}`, detail: `${s.title}, ${when}${s.setupMinutes ? `; bắt đầu dựng trước ${s.setupMinutes} phút` : ''}`, dueAt: setupAt, beoVersion: version });
+      const byDept = new Map<BeoTaskDept, string[]>();
+      for (const i of s.items) {
+        const d = TASK_DEPT[i.category];
+        if (d === BeoTaskDept.SETUP && i.category === BeoCategory.ROOM_RENTAL) continue; // tiền thuê phòng không phải việc
+        byDept.set(d, [...(byDept.get(d) ?? []), `${i.quantity} × ${i.description}${i.note ? ` (${i.note})` : ''}`]);
+      }
+      for (const [d, lines] of byDept) rows.push({ eventId, sessionId: s.id, department: d, title: `${TASK_DEPT_LABEL[d]}: ${s.title}`, detail: `${when} – ${s.space.name}\n${lines.join('\n')}`, dueAt: d === BeoTaskDept.FNB ? s.startsAt : setupAt, beoVersion: version });
+      rows.push({ eventId, sessionId: s.id, department: BeoTaskDept.SETUP, title: `Dọn ${s.space.name} sau ${s.title}`, detail: s.teardownMinutes ? `Trong ${s.teardownMinutes} phút sau ${localTime(s.endsAt)}` : `Sau ${localTime(s.endsAt)}`, dueAt: s.endsAt, beoVersion: version });
+    }
+    if (rows.length) await tx.eventTask.createMany({ data: rows });
+    return rows.length;
+  }
+
+  /** Bảng việc BEO theo bộ phận trong khoảng ngày (màn hình điều phối của bếp, kỹ thuật, buồng phòng). */
+  async tasks(propertyId: string, q: TaskQuery) {
+    const from = at(q.from, '00:00');
+    const to = at(addDays(q.to, 1), '00:00');
+    const list = await this.prisma.eventTask.findMany({
+      where: { event: { propertyId, status: { in: HOLDING } }, dueAt: { gte: from, lt: to }, department: q.department as BeoTaskDept | undefined, status: q.status === 'ALL' ? undefined : ((q.status as BeoTaskStatus | undefined) ?? BeoTaskStatus.OPEN) },
+      include: { event: { select: { id: true, code: true, name: true } }, session: { select: { title: true, space: { select: { name: true } } } } },
+      orderBy: [{ dueAt: 'asc' }, { department: 'asc' }],
+      take: 500,
+    });
+    return list.map((t) => ({ ...t, due: `${new Date(t.dueAt.getTime() + 7 * 3600_000).toISOString().slice(0, 10)} ${localTime(t.dueAt)}`, departmentLabel: TASK_DEPT_LABEL[t.department] }));
+  }
+
+  async completeTask(id: string, u: AuthUser) {
+    return this.prisma.$transaction(async (tx) => {
+      const t = await tx.eventTask.findUnique({ where: { id }, include: { event: { select: { propertyId: true, code: true } } } });
+      if (!t) throw new NotFoundException('Không có việc');
+      const n = await tx.eventTask.updateMany({ where: { id, status: BeoTaskStatus.OPEN }, data: { status: BeoTaskStatus.DONE, doneBy: u.username, doneAt: new Date() } });
+      if (n.count !== 1) throw new ConflictException('Việc đã xong hoặc đã được thay bằng BEO mới');
+      await this.audit.log(tx, { actor: u.username, propertyId: t.event.propertyId, action: 'mice.task.done', entity: 'event_task', entityId: id, after: { event: t.event.code, title: t.title } });
+      return tx.eventTask.findUniqueOrThrow({ where: { id } });
+    });
+  }
+
+  /** Phase 50: đặt lại các mốc cọc của sự kiện (tổng không vượt dự toán nếu đã có). */
+  async setMilestones(eventId: string, dto: MilestonesDto, u: AuthUser) {
+    const e = await this.load(eventId);
+    this.editable(e);
+    const ms = dto.milestones.map((m, i) => ({ seq: i + 1, label: m.label.trim(), dueDate: m.dueDate, amount: BigInt(m.amount) }));
+    if (ms.some((m) => m.amount <= 0n)) throw new BadRequestException('Số tiền mốc cọc phải lớn hơn 0');
+    for (let i = 1; i < ms.length; i++) if (ms[i].dueDate < ms[i - 1].dueDate) throw new BadRequestException('Các mốc cọc phải theo thứ tự ngày');
+    if (ms.length && ms[ms.length - 1].dueDate > fromDbDate(e.endDate)) throw new BadRequestException('Mốc cọc không sau ngày kết thúc sự kiện');
+    const total = ms.reduce((a, m) => a + m.amount, 0n);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.eventDepositMilestone.deleteMany({ where: { eventId } });
+      if (ms.length) await tx.eventDepositMilestone.createMany({ data: ms.map((m) => ({ eventId, seq: m.seq, label: m.label, dueDate: toDbDate(m.dueDate), amount: m.amount, createdBy: u.username })) });
+      // Tiền cọc yêu cầu = tổng các mốc (giữ một con số cho báo cáo cũ)
+      if (ms.length) await tx.event.update({ where: { id: eventId }, data: { depositRequired: total } });
+      await this.audit.log(tx, { actor: u.username, propertyId: e.propertyId, action: 'mice.deposit_milestones', entity: 'event', entityId: eventId, after: { milestones: ms.map((m) => ({ ...m, amount: String(m.amount) })) } });
+    });
+    return this.get(eventId);
   }
 
   async beo(eventId: string, version?: number) {
@@ -580,6 +683,8 @@ export class MiceService {
         beos: { select: { version: true, issuedAt: true, issuedBy: true, snapshot: true }, orderBy: { version: 'desc' } },
         reservations: { select: { id: true, code: true, status: true, checkIn: true, checkOut: true, billingRoute: true, guest: { select: { fullName: true } }, rooms: { select: { room: { select: { number: true } } } } }, orderBy: { checkIn: 'asc' } },
         folio: { select: { id: true, status: true, lines: { select: { gross: true } }, payments: { select: { amount: true } } } },
+        depositMilestones: { orderBy: { seq: 'asc' } },
+        tasks: { orderBy: [{ dueAt: 'asc' }, { department: 'asc' }] },
       },
     });
     if (!e) throw new NotFoundException('Không có sự kiện');
@@ -594,7 +699,7 @@ export class MiceService {
     const changedSinceIssue = last ? canonical(last.snapshot) !== canonical(await this.snapshot(id)) : null;
     const charged = e.folio?.lines.reduce((a, l) => a + l.gross, 0n) ?? 0n;
     const paid = e.folio?.payments.reduce((a, p) => a + p.amount, 0n) ?? 0n;
-    const { beos, folio, ...rest } = e;
+    const { beos, folio, depositMilestones, tasks, ...rest } = e;
     return {
       ...rest,
       businessDate: fromDbDate(prop.businessDate),
@@ -605,6 +710,8 @@ export class MiceService {
       folio: folio ? { id: folio.id, status: folio.status, charged: String(charged), paid: String(paid), balance: String(charged - paid) } : null,
       estimate: { byCategory: Object.fromEntries(Object.entries(byCat).map(([k, v]) => [k, String(v)])), beo: String(beoTotal), rooms: String(roomTotal), total: String(beoTotal + roomTotal) },
       depositPaid: String(paid),
+      depositMilestones: milestoneStatus(depositMilestones.map((m) => ({ seq: m.seq, label: m.label, dueDate: fromDbDate(m.dueDate), amount: m.amount })), paid, fromDbDate(prop.businessDate)),
+      tasks: tasks.map((t) => ({ ...t, departmentLabel: TASK_DEPT_LABEL[t.department], due: `${new Date(t.dueAt.getTime() + 7 * 3600_000).toISOString().slice(0, 10)} ${localTime(t.dueAt)}` })),
       optionExpired: e.status === EventStatus.TENTATIVE && !!e.optionDate && e.optionDate < prop.businessDate,
       nextStatuses: NEXT[e.status],
     };

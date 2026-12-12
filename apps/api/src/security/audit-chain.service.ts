@@ -1,3 +1,4 @@
+import { runsBackground } from '../common/runtime-role';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -15,6 +16,7 @@ export class AuditChainService implements OnModuleInit, OnModuleDestroy {
   constructor(private readonly prisma: PrismaService) {}
 
   onModuleInit() {
+    if (!runsBackground()) return; // Phase 52: bản sao chỉ phục vụ HTTP không chạy tác vụ nền
     const ms = Number(process.env.AUDIT_CHAIN_SEAL_MS ?? 60_000);
     if (process.env.NODE_ENV !== 'test' && ms > 0) this.timer = setInterval(() => void this.seal().catch((e) => this.log.error(e)), ms);
   }

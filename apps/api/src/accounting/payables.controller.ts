@@ -1,11 +1,12 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Res } from '@nestjs/common';
+import { Role } from '@lc/db';
 import { fmtDate } from '@lc/shared';
 import type { Response } from 'express';
 import { ExportService } from '../common/export.service';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
 import { AccountingService, BOOK_ROLES } from './accounting.service';
-import { AgingQuery, CancelInvoiceDto, InvoiceQuery, PartnerLedgerQuery, PartnerQuery, PurchaseInvoiceDto, SettlementDto, SupplierDto, UpdateSupplierDto } from './dto';
+import { AgingQuery, ApproveVarianceDto, CancelInvoiceDto, MatchQuery, InvoiceQuery, PartnerLedgerQuery, PartnerQuery, PurchaseInvoiceDto, SettlementDto, SupplierDto, UpdateSupplierDto } from './dto';
 import { PayablesService } from './payables.service';
 
 
@@ -60,6 +61,22 @@ export class PayablesController {
   @Perm('AP.INVOICE')
   createInvoice(@Body() dto: PurchaseInvoiceDto, @CurrentUser() u: AuthUser) {
     return this.pay.createInvoice(dto, u);
+  }
+
+  /** Phase 49: hoá đơn theo trạng thái đối chiếu 3 chiều (mặc định: đang lệch, chờ duyệt) */
+  @Allow(BOOK_ROLES, 'any')
+  @Get('purchase-invoices/match')
+  matchQueue(@Query() q: MatchQuery, @CurrentUser() u: AuthUser) {
+    this.acc.assertScope(u, q.propertyId);
+    return this.pay.matchQueue(q);
+  }
+
+  @Allow([Role.MANAGER], 'any')
+  @Post('purchase-invoices/:id/approve-variance')
+  @HttpCode(200)
+  @Perm('AP.MATCH.APPROVE')
+  approveVariance(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ApproveVarianceDto, @CurrentUser() u: AuthUser) {
+    return this.pay.approveVariance(id, dto, u);
   }
 
   @Allow(BOOK_ROLES, 'any')

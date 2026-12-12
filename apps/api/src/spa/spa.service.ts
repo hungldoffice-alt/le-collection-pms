@@ -1,3 +1,4 @@
+import { runsBackground } from '../common/runtime-role';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { routeFolioTx } from '../folio/routing';
 import { assertRoomChargeLimitTx } from '../folio/room-charge';
@@ -50,6 +51,7 @@ function overlapKind(e: unknown): 'therapist' | 'resource' | null {
 export class SpaService {
   private commissionTimer?: NodeJS.Timeout;
   onModuleInit() {
+    if (!runsBackground()) return; // Phase 52: bản sao chỉ phục vụ HTTP không chạy tác vụ nền
     const every = +(process.env.SPA_COMMISSION_INTERVAL_MS ?? 600_000);
     if (every > 0) {
       this.commissionTimer = setInterval(() => void this.accruePendingCommissions().catch(() => undefined), every);

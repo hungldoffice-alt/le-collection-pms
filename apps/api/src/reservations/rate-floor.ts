@@ -1,3 +1,4 @@
+import { assertSopCert } from '../sop/sop-cert';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { hasPerm, type AuthUser } from '../auth/auth.types';
 import type { AuditService } from '../common/audit.service';
@@ -20,6 +21,7 @@ export async function assertRateFloorTx(
   if (!t?.minRate || a.rate >= t.minRate) return false;
   const floor = Number(t.minRate).toLocaleString('vi-VN');
   if (!a.user || !hasPerm(a.user, 'FO.RES.RATE.FLOOR', a.propertyId)) throw new ForbiddenException(`Giá thấp hơn giá sàn hạng ${t.code} (${floor} ₫): cần quản lý duyệt`);
+  await assertSopCert(tx, a.user, 'SOP_RATE_OVERRIDE');
   if ((a.reason ?? '').trim().length < FLOOR_REASON_MIN) throw new BadRequestException(`Ghi lý do duyệt giá dưới sàn (ít nhất ${FLOOR_REASON_MIN} ký tự)`);
   await audit.log(tx, { actor: a.actor ?? a.user.username, propertyId: a.propertyId, action: 'reservation.rate_floor_override', entity: 'reservation', entityId: a.reservationId, after: { roomType: t.code, floor: t.minRate.toString(), rate: a.rate.toString(), reason: a.reason, context: a.context }, sensitive: true });
   return true;

@@ -1,3 +1,5 @@
+import { assertSopCert, SOP_META } from '../sop/sop-cert';
+import type { SopCode } from '@lc/shared';
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
@@ -51,6 +53,9 @@ export class AuthGuard implements CanActivate {
       const perm = this.reflector.getAllAndOverride<string | undefined>(PERM, targets);
       // 'A|B' = có một trong các quyền là đủ
       if (perm && !perm.split('|').some((c) => hasPerm(user, c, propertyId))) throw new ForbiddenException(`Bạn chưa được cấp quyền: ${perm.split('|').map(permLabel).join(' hoặc ')}`);
+      // Phase 51: thao tác rủi ro cao cần chứng chỉ SOP còn hạn (khi SOP_CERT_ENFORCE bật)
+      const sop = this.reflector.getAllAndOverride<SopCode | undefined>(SOP_META, targets);
+      if (sop) await assertSopCert(this.prisma, user, sop);
       // Phase 27: thao tác ghi / đọc hàng loạt của trợ lý AI phải có nhân viên duyệt
       if (isAiAgent(req)) await aiGate(this.prisma, req, user, propertyId);
       return true;
@@ -180,6 +185,9 @@ export class AuthGuard implements CanActivate {
         break;
       case 'eventSession':
         pid = uuid(p.id) && (await this.prisma.eventSession.findUnique({ where: { id: p.id }, select: { event: { select: { propertyId: true } } } }))?.event.propertyId;
+        break;
+      case 'eventTask':
+        pid = uuid(p.id) && (await this.prisma.eventTask.findUnique({ where: { id: p.id }, select: { event: { select: { propertyId: true } } } }))?.event.propertyId;
         break;
       case 'eventItem':
         pid = uuid(p.id) && (await this.prisma.eventItem.findUnique({ where: { id: p.id }, select: { session: { select: { event: { select: { propertyId: true } } } } } }))?.session.event.propertyId;

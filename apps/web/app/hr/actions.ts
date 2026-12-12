@@ -41,3 +41,5 @@ export const saveClockPolicy = (pid: string, body: { enforce: boolean; allowedCi
 export const grantComp = (body: Record<string, unknown>) => run(() => send('/comp-leave', 'POST', body));
 export const saveTraining = (id: string | null, body: Record<string, unknown>) => run(() => send(id ? `/training/${id}` : '/training', id ? 'PUT' : 'POST', body));
 export const deleteTraining = (id: string) => run(() => send(`/training/${id}`, 'DELETE'));
+export const certifySop = (employeeId: string, body: Record<string, unknown>) => run(() => send(`/employees/${employeeId}/sop-certifications`, 'POST', body));
+export const revokeSop = (id: string, reason: string) => run(() => send(`/sop-certifications/${id}/revoke`, 'POST', { reason }));

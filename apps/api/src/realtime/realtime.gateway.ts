@@ -4,11 +4,13 @@ import { Role } from '@lc/db';
 import { AuthGuard } from '../auth/auth.guard';
 import { can, type AuthUser } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
+import { createRealtimeEmitter, realtimeRedisEnabled } from './redis-io.adapter';
 
 /**
  * Kênh realtime (socket.io, namespace /realtime). Màn hình lễ tân, màn hình QR của khách và app buồng phòng
  * đăng ký theo phòng ("folio:<id>", "pay:<payment_ref>", "property:<id>") để nhận sự kiện ngay khi có biến động.
- * Chạy nhiều tiến trình API thì gắn Redis adapter (giai đoạn sau).
+ * Phase 52: chạy nhiều bản sao API thì đặt REALTIME_ADAPTER=redis: socket.io dùng Redis adapter (main.ts), tiến trình worker
+ * (không mở socket) phát sự kiện qua Redis emitter để màn hình nối vào bản sao nào cũng nhận được.
  */
 @WebSocketGateway({ namespace: '/realtime', cors: { origin: process.env.WEB_ORIGIN?.split(',') ?? ['http://localhost:3000'] } })
 export class RealtimeGateway {
@@ -42,8 +44,17 @@ export class RealtimeGateway {
     return { joined };
   }
 
+  private emitter?: ReturnType<typeof createRealtimeEmitter>;
+
   emit(rooms: string[], event: string, payload: unknown) {
-    if (!this.server || rooms.length === 0) return;
-    this.server.to(rooms).emit(event, JSON.parse(JSON.stringify(payload)));
+    if (rooms.length === 0) return;
+    const body = JSON.parse(JSON.stringify(payload));
+    if (this.server) {
+      this.server.to(rooms).emit(event, body);
+      return;
+    }
+    if (!realtimeRedisEnabled()) return;
+    this.emitter ??= createRealtimeEmitter();
+    this.emitter.to(rooms).emit(event, body);
   }
 }

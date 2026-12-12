@@ -1,8 +1,8 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
-import { BlockDto, CreateEventDto, CreateSpaceDto, DiaryQuery, EventBillingDto, EventBookingDto, ReservationBillingDto, EventListQuery, EventStatusDto, ItemDto, SessionDto, UpdateEventDto, UpdateSpaceDto, RoomingListDto, GroupActionDto } from './dto';
+import { BlockDto, CreateEventDto, CreateSpaceDto, DiaryQuery, EventBillingDto, EventBookingDto, ReservationBillingDto, EventListQuery, EventStatusDto, ItemDto, SessionDto, UpdateEventDto, UpdateSpaceDto, RoomingListDto, GroupActionDto, MilestonesDto, TaskQuery } from './dto';
 import { MiceService } from './mice.service';
 import { GroupsService } from './groups.service';
 
@@ -196,5 +196,28 @@ export class MiceController {
   @Get('events/:id/beo/:version')
   beoVersion(@Param('id', ParseUUIDPipe) id: string, @Param('version', ParseIntPipe) v: number) {
     return this.mice.beo(id, v);
+  }
+
+  // ------------------------------------------------------------ Phase 50: việc BEO theo bộ phận, mốc cọc
+
+  @Allow(VIEW, 'param:propertyId')
+  @Get('properties/:propertyId/event-tasks')
+  tasks(@Param('propertyId') propertyId: string, @Query() q: TaskQuery) {
+    return this.mice.tasks(propertyId, q);
+  }
+
+  @Allow(VIEW, 'eventTask')
+  @Post('event-tasks/:id/done')
+  @HttpCode(200)
+  @Perm('SM.EVENT.TASK')
+  completeTask(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
+    return this.mice.completeTask(id, u);
+  }
+
+  @Allow(EDIT, 'event')
+  @Put('events/:id/deposit-milestones')
+  @Perm('SM.EVENT')
+  setMilestones(@Param('id', ParseUUIDPipe) id: string, @Body() dto: MilestonesDto, @CurrentUser() u: AuthUser) {
+    return this.mice.setMilestones(id, dto, u);
   }
 }
