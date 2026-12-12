@@ -1,7 +1,7 @@
 import { DateInput } from '@/components/pms/date-input';
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
-import { Download } from 'lucide-react';
+import { FileSpreadsheet } from 'lucide-react';
 import type { ArAccount, ArInvoiceRow, ArReceiptRow, ArStatement, CityLedgerQueue, Me, Property } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { EmptyState, Money, PageHeader, Stat } from '@/components/pms/layout';
@@ -13,7 +13,8 @@ import { LinkTabs } from '@/components/ui/link-tabs';
 import { dmy, vndShort } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { PrintButton } from '../reports/print-button';
+import { PrintButton } from '@/components/pms/print-button';
+import { loadPrintHeader, PrintLetterhead, SignatureBlock } from '@/components/pms/print-document';
 import { AccountEdit, ApplyForm, CompanyForm, ReceiptForm, TransferTable, UnapplyButton } from './ar-client';
 
 type SP = { tab?: string; agentId?: string; status?: string; property?: string; from?: string; to?: string; all?: string };
@@ -242,7 +243,7 @@ async function Statement({ accounts, sp }: { accounts: ArAccount[]; sp: SP }) {
         {s && (
           <span className="ml-auto flex gap-2">
             <PrintButton />
-            <a className={buttonVariants({ variant: 'outline' })} href={`/ar/statement.xlsx?agentId=${agentId}&from=${from}&to=${to}`}><Download /> Excel</a>
+            <a className={buttonVariants({ variant: 'outline' })} href={`/ar/statement.xlsx?agentId=${agentId}&from=${from}&to=${to}`}><FileSpreadsheet /> Tải Excel</a>
           </span>
         )}
       </form>
@@ -250,8 +251,9 @@ async function Statement({ accounts, sp }: { accounts: ArAccount[]; sp: SP }) {
       {!agentId && <EmptyState title="Chọn đối tác để xem sao kê" />}
       {s && (
         <article className="space-y-3 rounded-xl border bg-card p-4 print:border-0 print:p-0">
+          <div className="hidden print:block"><PrintLetterhead data={await loadPrintHeader()} /></div>
           <header>
-            <h1 className="font-display text-xl font-semibold">Sao kê công nợ</h1>
+            <h1 className="font-display text-xl font-semibold print:font-sans print:text-lg print:font-bold print:uppercase">Sao kê công nợ</h1>
             <p className="text-sm">{s.agent.name}{s.agent.taxCode && ` · MST ${s.agent.taxCode}`}</p>
             {s.agent.address && <p className="text-sm text-muted-foreground">{s.agent.address}</p>}
             <p className="text-sm text-muted-foreground">Từ {dmy(s.from)} đến {dmy(s.to)}</p>
@@ -270,6 +272,7 @@ async function Statement({ accounts, sp }: { accounts: ArAccount[]; sp: SP }) {
             <tfoot className="border-t-2 font-medium"><tr><td colSpan={4} className="py-2">Cộng phát sinh, số dư cuối kỳ</td><td className="py-2 text-right"><Money value={s.totals.debit} /></td><td className="py-2 text-right"><Money value={s.totals.credit} /></td><td className="py-2 text-right"><Money value={s.closing} /></td></tr></tfoot>
           </table>
           {s.closing.startsWith('-') && <p className="text-sm text-muted-foreground">Số dư âm: đối tác đã trả trước (tiền thu nhiều hơn hoá đơn trong sao kê).</p>}
+          <div className="hidden print:block"><SignatureBlock roles={['Xác nhận của đối tác', 'Kế toán công nợ', 'Kế toán trưởng']} /></div>
         </article>
       )}
     </div>

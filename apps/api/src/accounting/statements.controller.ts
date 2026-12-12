@@ -1,5 +1,7 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
+import { fmtDate } from '@lc/shared';
 import type { Response } from 'express';
+import { ExportService } from '../common/export.service';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
 import { AccountingService, BOOK_ROLES } from './accounting.service';
@@ -7,12 +9,6 @@ import { AsOfQuery, RangeQuery, ReopenDto } from './dto';
 import { StatementsService } from './statements.service';
 
 const PERIOD = /^\d{4}-((0[1-9]|1[0-2])|Q[1-4])$/;
-const csv = (rows: unknown[][]) => '﻿' + rows.map((r) => r.map((v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n') + '\r\n';
-const send = (res: Response, filename: string, body: string) => {
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-  res.send(body);
-};
 const ROW_NAMES: [string, string][] = [
   ['22', 'Thuế GTGT còn được khấu trừ kỳ trước chuyển sang'],
   ['23', 'Giá trị hàng hoá, dịch vụ mua vào'],
@@ -45,6 +41,7 @@ const ROW_NAMES: [string, string][] = [
 @Controller('accounting')
 export class StatementsController {
   constructor(
+    private readonly ex: ExportService,
     private readonly st: StatementsService,
     private readonly acc: AccountingService,
   ) {}
@@ -63,7 +60,7 @@ export class StatementsController {
     const b = await this.st.b01(q.asOf, q.propertyId);
     const rows: unknown[][] = [['BÁO CÁO TÌNH HÌNH TÀI CHÍNH (Mẫu số B01-DN, Thông tư 99/2025/TT-BTC)'], [`Tại ngày ${q.asOf}${q.propertyId ? ` - ${q.propertyId} (báo cáo nội bộ)` : ''}`], ['Đơn vị tính: đồng'], ['Chỉ tiêu', 'Mã số', 'Số cuối kỳ', 'Số đầu năm']];
     for (const l of b.lines) rows.push([l.name, l.code, l.value, l.opening]);
-    send(res, `B01-DN_${q.asOf}.csv`, csv(rows));
+    return this.ex.send(res, u, q.format, { module: 'B01_DN', propertyId: q.propertyId, title: 'Báo cáo tình hình tài chính (B01-DN)', date: q.asOf, grid: rows, csvName: `B01-DN_${q.asOf}.csv` });
   }
 
   @Allow(BOOK_ROLES, 'any')
@@ -80,7 +77,7 @@ export class StatementsController {
     const b = await this.st.b02(q.from, q.to, q.propertyId);
     const rows: unknown[][] = [['BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH (Mẫu số B02-DN, Thông tư 99/2025/TT-BTC)'], [`Từ ${q.from} đến ${q.to}${q.propertyId ? ` - ${q.propertyId} (báo cáo nội bộ)` : ''}`], ['Đơn vị tính: đồng'], ['Chỉ tiêu', 'Mã số', 'Kỳ này', 'Cùng kỳ năm trước']];
     for (const l of b.lines) rows.push([l.name, l.code, l.value, l.prior]);
-    send(res, `B02-DN_${q.from}_${q.to}.csv`, csv(rows));
+    return this.ex.send(res, u, q.format, { module: 'B02_DN', propertyId: q.propertyId, title: 'Báo cáo kết quả hoạt động kinh doanh (B02-DN)', date: q.to, grid: rows, csvName: `B02-DN_${q.from}_${q.to}.csv` });
   }
 
   @Allow(BOOK_ROLES, 'any')
@@ -99,7 +96,7 @@ export class StatementsController {
 
   @Allow(BOOK_ROLES, 'any')
   @Get('vat-returns/:period/csv')
-  async vatCsv(@Param('period') period: string, @CurrentUser() u: AuthUser, @Res() res: Response) {
+  async vatCsv(@Param('period') period: string, @Query('format') format: string | undefined, @CurrentUser() u: AuthUser, @Res() res: Response) {
     if (!PERIOD.test(period)) throw new BadRequestException('Kỳ dạng YYYY-MM hoặc YYYY-Qn');
     this.acc.assertScope(u, null);
     const p = await this.st.vatPreview(period);
@@ -109,7 +106,7 @@ export class StatementsController {
       rows.push([], ['PHỤ LỤC GIẢM THUẾ GTGT (thuế suất 8%)'], ['Giá trị chưa thuế', 'Thuế suất', 'Thuế GTGT', 'Số thuế được giảm (2%)']);
       for (const r of p.reducedRateAppendix) rows.push([r.value, `${r.rate / 100}%`, r.tax, r.reduction]);
     }
-    send(res, `01GTGT_${period}.csv`, csv(rows));
+    return this.ex.send(res, u, format, { module: `TO_KHAI_01GTGT_${period}`, title: 'Tờ khai thuế GTGT (01/GTGT)', date: p.to, grid: rows, csvName: `01GTGT_${period}.csv` });
   }
 
   @Allow(BOOK_ROLES, 'any')

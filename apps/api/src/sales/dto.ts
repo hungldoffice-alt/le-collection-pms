@@ -83,6 +83,7 @@ export class AgentBookingDto {
 }
 
 export class CommissionQuery {
+  @IsOptional() @IsIn(['csv', 'xlsx']) format?: 'csv' | 'xlsx';
   @IsOptional() @IsIn(['ACCRUED', 'PAID', 'VOID']) status?: 'ACCRUED' | 'PAID' | 'VOID';
 }
 

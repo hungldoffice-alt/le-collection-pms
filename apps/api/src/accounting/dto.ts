@@ -36,6 +36,8 @@ export class CreateAccountDto {
 }
 
 export class RangeQuery {
+  /** csv (nhập phần mềm khác) hoặc xlsx (Excel chuẩn có tiêu đề) */
+  @IsOptional() @IsIn(['csv', 'xlsx']) format?: 'csv' | 'xlsx';
   @Matches(DATE) from: string;
   @Matches(DATE) to: string;
   @IsOptional() @IsString() propertyId?: string;
@@ -93,6 +95,8 @@ export class CancelInvoiceDto {
 }
 
 export class InvoiceQuery {
+  /** csv (nhập phần mềm khác) hoặc xlsx (Excel chuẩn có tiêu đề) */
+  @IsOptional() @IsIn(['csv', 'xlsx']) format?: 'csv' | 'xlsx';
   @Matches(DATE) from: string;
   @Matches(DATE) to: string;
   @IsOptional() @IsString() propertyId?: string;
@@ -111,6 +115,8 @@ export class SettlementDto {
 }
 
 export class PartnerQuery {
+  /** csv (nhập phần mềm khác) hoặc xlsx (Excel chuẩn có tiêu đề) */
+  @IsOptional() @IsIn(['csv', 'xlsx']) format?: 'csv' | 'xlsx';
   @IsIn(PARTNER_ACCOUNTS) account: string;
   @Matches(DATE) from: string;
   @Matches(DATE) to: string;
@@ -140,6 +146,8 @@ export class UpdateSupplierDto {
 }
 
 export class AsOfQuery {
+  /** csv (nhập phần mềm khác) hoặc xlsx (Excel chuẩn có tiêu đề) */
+  @IsOptional() @IsIn(['csv', 'xlsx']) format?: 'csv' | 'xlsx';
   @Matches(DATE) asOf: string;
   @IsOptional() @IsString() propertyId?: string;
 }

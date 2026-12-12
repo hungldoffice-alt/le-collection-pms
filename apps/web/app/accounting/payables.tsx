@@ -4,6 +4,7 @@ import { vnd, type Aging, type LedgerAccountRow, type PartnerBalances, type Part
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { CancelInvoiceButton, PurchaseInvoiceForm, SettlementForm, SupplierForm } from './payables-client';
+import { ExportButtons } from '@/components/pms/export-buttons';
 
 const dmy = (s: string | null | undefined) => fmtDate(s);
 const n = (s: string) => (s === '0' ? '' : vnd(s));
@@ -31,7 +32,7 @@ export async function Partners(p: { from: string; to: string; pid: string; accou
       <div className="space-y-2">
         <div className="flex items-center justify-between text-sm">
           <h2 className="font-medium">Sổ chi tiết công nợ TK {b.account.code}: {b.partner.name}</h2>
-          <div className="flex gap-2"><Link className="rounded-md border border-border px-3 py-1.5" href={p.link({ account: p.account })}>← Tổng hợp</Link><a className="rounded-md border border-border px-3 py-1.5" href={`/accounting/export/partner-ledger?${lq}`}>Xuất CSV</a></div>
+          <div className="flex gap-2"><Link className="rounded-md border border-border px-3 py-1.5" href={p.link({ account: p.account })}>← Tổng hợp</Link><ExportButtons href={`/accounting/export/partner-ledger?${lq}`} csv /></div>
         </div>
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
@@ -78,7 +79,7 @@ export async function Partners(p: { from: string; to: string; pid: string; accou
     const t = await api<PartnerBalances>(`/accounting/partners?${qs}`);
     body = (
       <div className="space-y-2">
-        <div className="flex justify-between text-sm"><h2 className="font-medium">Tổng hợp công nợ TK {t.account.code} – {t.account.name}</h2><a className="rounded-md border border-border px-3 py-1.5" href={`/accounting/export/partners?${qs}`}>Xuất CSV</a></div>
+        <div className="flex justify-between text-sm"><h2 className="font-medium">Tổng hợp công nợ TK {t.account.code} – {t.account.name}</h2><ExportButtons href={`/accounting/export/partners?${qs}`} csv /></div>
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="bg-muted text-xs text-muted-foreground">
@@ -118,7 +119,7 @@ export async function Purchases(p: { from: string; to: string; pid: string; prop
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
       <div className="space-y-4">
-        <div className="flex justify-between text-sm"><span className="text-muted-foreground">{live.length} hoá đơn · tiền hàng {vnd(sum((i) => i.net))} · thuế {vnd(sum((i) => i.vat))}</span><a className="rounded-md border border-border px-3 py-1.5" href={`/accounting/export/purchase-invoices?${qs}`}>Xuất bảng kê CSV</a></div>
+        <div className="flex justify-between text-sm"><span className="text-muted-foreground">{live.length} hoá đơn · tiền hàng {vnd(sum((i) => i.net))} · thuế {vnd(sum((i) => i.vat))}</span><ExportButtons href={`/accounting/export/purchase-invoices?${qs}`} csv csvLabel="CSV (MISA)" /></div>
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Ngày HĐ</th><th>Ký hiệu / số</th><th>Nhà cung cấp</th><th>Nội dung</th><th>TK</th><th className="text-right">Tiền hàng</th><th className="text-right">Thuế</th><th className="text-right">Tổng</th><th className="px-3">Hạn trả</th><th /></tr></thead>

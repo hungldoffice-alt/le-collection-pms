@@ -4,7 +4,8 @@ import { Role } from '@lc/db';
 import { addDays, type IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
-import { tableToXlsx } from '../common/xlsx';
+import { ExportService } from '../common/export.service';
+import { exportFilename } from '../common/xlsx';
 import { EmailProvider } from '../messaging/providers';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { ReportsService } from './reports.service';
@@ -27,6 +28,7 @@ export class ReportMailerService implements OnModuleInit, OnModuleDestroy {
     private readonly reports: ReportsService,
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly ex: ExportService,
   ) {}
 
   onModuleInit() {
@@ -64,7 +66,7 @@ export class ReportMailerService implements OnModuleInit, OnModuleDestroy {
     }
     lines.push('', 'File Excel đính kèm. Email tự động từ Le Collection PMS.');
     const subject = `Báo cáo nhanh ngày ${date.split('-').reverse().join('/')}`;
-    const res = await this.email.send(to.join(','), subject, lines.join('\n'), [{ filename: `bao-cao-nhanh-${date}.xlsx`, content: await tableToXlsx(r) }]);
+    const res = await this.email.send(to.join(','), subject, lines.join('\n'), [{ filename: exportFilename('BAO_CAO_NHANH', null, date), content: await this.ex.xlsxBuffer({ module: 'BAO_CAO_NHANH', title: r.title, table: r, date }, 'Tự động') }]);
     if (res.ok) await this.audit.log(this.prisma as unknown as Tx, { actor, action: 'report.email', entity: 'report', entityId: date, after: { to: to.length, subject } });
     else this.log.warn(`Không gửi được báo cáo nhanh ${date}: ${res.error}`);
     return { ok: res.ok, error: res.error, recipients: to.length };

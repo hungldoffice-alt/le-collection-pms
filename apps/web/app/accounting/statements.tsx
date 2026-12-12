@@ -5,6 +5,7 @@ import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { ui } from '@/lib/ui';
 import { VatActions } from './statements-client';
+import { ExportButtons } from '@/components/pms/export-buttons';
 
 const dmy = (s: string | null | undefined) => fmtDate(s);
 /** Số âm trình bày trong ngoặc đơn theo thông lệ báo cáo tài chính */
@@ -25,7 +26,7 @@ export async function Statements({ from, to, pid, view, link }: { from: string; 
     return (
       <div className="space-y-3">
         {sub}
-        <div className="flex items-center justify-between"><div><h2 className="font-semibold">Báo cáo kết quả hoạt động kinh doanh</h2><p className="text-xs text-muted-foreground">Mẫu số B02-DN (Thông tư 99/2025/TT-BTC) · từ {dmy(b.from)} đến {dmy(b.to)} · đơn vị tính: đồng</p></div><a className="rounded-md border border-border px-3 py-1.5 text-sm" href={`/accounting/export/b02?${qs}`}>Xuất CSV</a></div>
+        <div className="flex items-center justify-between"><div><h2 className="font-semibold">Báo cáo kết quả hoạt động kinh doanh</h2><p className="text-xs text-muted-foreground">Mẫu số B02-DN (Thông tư 99/2025/TT-BTC) · từ {dmy(b.from)} đến {dmy(b.to)} · đơn vị tính: đồng</p></div><ExportButtons href={`/accounting/export/b02?${qs}`} csv /></div>
         <table className="w-full max-w-4xl text-sm">
           <thead className="bg-muted text-xs text-muted-foreground"><tr><th className="px-3 py-2 text-left">Chỉ tiêu</th><th>Mã số</th><th className="text-right">Kỳ này</th><th className="px-3 text-right">Cùng kỳ năm trước</th></tr></thead>
           <tbody>{b.lines.map((l) => <tr key={l.code} className={cn('border-t border-border', l.level === 0 && 'font-semibold')}><td className={cn('px-3 py-1.5', l.level === 2 && 'pl-8 italic')}>{l.name}</td><td className="text-center font-mono text-xs">{l.code}</td><td className="text-right tabular-nums">{money(l.value)}</td><td className="px-3 text-right tabular-nums text-muted-foreground">{money(l.prior)}</td></tr>)}</tbody>
@@ -38,7 +39,7 @@ export async function Statements({ from, to, pid, view, link }: { from: string; 
   return (
     <div className="space-y-3">
       {sub}
-      <div className="flex items-center justify-between"><div><h2 className="font-semibold">Báo cáo tình hình tài chính</h2><p className="text-xs text-muted-foreground">Mẫu số B01-DN (Thông tư 99/2025/TT-BTC) · tại ngày {dmy(b.asOf)} · đơn vị tính: đồng</p></div><a className="rounded-md border border-border px-3 py-1.5 text-sm" href={`/accounting/export/b01?${qs}`}>Xuất CSV</a></div>
+      <div className="flex items-center justify-between"><div><h2 className="font-semibold">Báo cáo tình hình tài chính</h2><p className="text-xs text-muted-foreground">Mẫu số B01-DN (Thông tư 99/2025/TT-BTC) · tại ngày {dmy(b.asOf)} · đơn vị tính: đồng</p></div><ExportButtons href={`/accounting/export/b01?${qs}`} csv /></div>
       <p className={cn('text-sm', b.check.balanced ? 'text-success' : 'text-destructive')}>{b.check.balanced ? `Cân: tổng tài sản = tổng nguồn vốn = ${vnd(b.check.assets)} đ` : `Không cân: tài sản ${vnd(b.check.assets)} khác nguồn vốn ${vnd(b.check.sources)}`}</p>
       {b.unmapped.length > 0 && <p className="text-sm text-destructive">Tài khoản có số dư chưa đưa vào chỉ tiêu nào: {b.unmapped.map((u) => `${u.account} (${vnd(u.balance)})`).join(', ')}</p>}
       <table className="w-full max-w-4xl text-sm">
@@ -93,7 +94,7 @@ export async function VatReturn({ period, link, canFile, isAdmin }: { period: st
           <input name="period" defaultValue={period} className={cn(ui.input, "w-32 font-mono")} placeholder="2026-12" />
           <button className={ui.ghost}>Xem</button>
           <span className="text-xs text-muted-foreground">tháng YYYY-MM hoặc quý YYYY-Q1…Q4</span>
-          <a className="ml-auto rounded-md border border-border px-3 py-1.5" href={`/accounting/export/vat?period=${period}`}>Xuất CSV để nhập HTKK</a>
+          <ExportButtons className="ml-auto" href={`/accounting/export/vat?period=${period}`} csv csvLabel="CSV nhập HTKK" />
         </form>
         <div>
           <h2 className="font-semibold">Tờ khai thuế GTGT mẫu 01/GTGT · kỳ {period}</h2>

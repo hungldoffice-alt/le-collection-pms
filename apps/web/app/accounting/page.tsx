@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { AccountForm, EntryForm, PeriodActions, ReverseButton } from './accounting-client';
 import { Partners, Purchases } from './payables';
 import { Statements, VatReturn } from './statements';
+import { ExportButtons } from '@/components/pms/export-buttons';
 
 const TABS = [['journal', 'Nhật ký chung'], ['ledger', 'Sổ cái / sổ quỹ'], ['partners', 'Công nợ'], ['purchases', 'Mua vào'], ['tb', 'Cân đối phát sinh'], ['fs', 'Báo cáo tài chính'], ['vat', 'Thuế GTGT'], ['periods', 'Khoá sổ'], ['accounts', 'Hệ thống tài khoản']] as const;
 const TYPE_VI: Record<string, string> = { PT: 'Phiếu thu', PC: 'Phiếu chi', BC: 'Báo có', BN: 'Báo nợ', NA: 'Night Audit', KC: 'Kết chuyển', TH: 'Tổng hợp' };
@@ -77,7 +78,7 @@ async function Journal({ qs, csv, props, chainWide, defaultProperty }: { qs: str
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
       <div className="space-y-2">
-        <div className="flex justify-between text-sm"><span className="text-muted-foreground">{entries.length} chứng từ</span><a className="rounded-md border border-border px-3 py-1.5" href={csv}>Xuất CSV</a></div>
+        <div className="flex justify-between text-sm"><span className="text-muted-foreground">{entries.length} chứng từ</span><ExportButtons href={csv} csv csvLabel="CSV (MISA)" /></div>
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Ngày</th><th>Số CT</th><th>Diễn giải</th><th>TK</th><th className="text-right">Nợ</th><th className="px-3 text-right">Có</th></tr></thead>
@@ -110,7 +111,7 @@ async function Ledger({ qs, account, link, csv }: { qs: string; account: string;
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {quick.map((a) => <Link key={a} href={link(a)} className={cn('inline-flex min-h-11 items-center rounded-full border px-3 text-sm tabular-nums', a === account ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>{a}</Link>)}
         <form className="flex gap-1"><select name="account" defaultValue={account} className="h-11 rounded-md border border-border px-2 text-sm">{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</select><input type="hidden" name="tab" value="ledger" /><button className="h-11 rounded-md border border-border px-4 text-sm">Xem</button></form>
-        <a className="ml-auto inline-flex h-11 items-center rounded-md border border-border px-4" href={csv}>Xuất CSV</a>
+        <ExportButtons className="ml-auto" href={csv} csv csvLabel="CSV (MISA)" />
       </div>
       <h2 className="font-medium">{account.startsWith('111') ? 'Sổ quỹ tiền mặt / ' : ''}Sổ cái TK {b.account.code} – {b.account.name}</h2>
       <div className="overflow-x-auto rounded-lg border border-border">
@@ -138,7 +139,7 @@ async function Tb({ qs, csv, ledgerLink }: { qs: string; csv: string; ledgerLink
   const ok = t.totals.period.debit === t.totals.period.credit && t.totals.closing.debit === t.totals.closing.credit;
   return (
     <div className="space-y-2">
-      <div className="flex justify-between text-sm"><span className={ok ? 'text-success' : 'text-destructive'}>{ok ? 'Cân: tổng Nợ = tổng Có' : 'Không cân, cần kiểm tra'}</span><a className="rounded-md border border-border px-3 py-1.5" href={csv}>Xuất CSV</a></div>
+      <div className="flex justify-between text-sm"><span className={ok ? 'text-success' : 'text-destructive'}>{ok ? 'Cân: tổng Nợ = tổng Có' : 'Không cân, cần kiểm tra'}</span><ExportButtons href={csv} csv csvLabel="CSV (MISA)" /></div>
       <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-sm">
           <thead className="bg-muted text-xs text-muted-foreground">

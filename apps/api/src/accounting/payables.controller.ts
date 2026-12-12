@@ -1,22 +1,19 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Res } from '@nestjs/common';
+import { fmtDate } from '@lc/shared';
 import type { Response } from 'express';
+import { ExportService } from '../common/export.service';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
 import { AccountingService, BOOK_ROLES } from './accounting.service';
 import { AgingQuery, CancelInvoiceDto, InvoiceQuery, PartnerLedgerQuery, PartnerQuery, PurchaseInvoiceDto, SettlementDto, SupplierDto, UpdateSupplierDto } from './dto';
 import { PayablesService } from './payables.service';
 
-const csv = (rows: unknown[][]) => '﻿' + rows.map((r) => r.map((v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n') + '\r\n';
-const send = (res: Response, filename: string, body: string) => {
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-  res.send(body);
-};
 
 /** Công nợ phải thu, phải trả; nhà cung cấp; hoá đơn đầu vào. */
 @Controller('accounting')
 export class PayablesController {
   constructor(
+    private readonly ex: ExportService,
     private readonly pay: PayablesService,
     private readonly acc: AccountingService,
   ) {}
@@ -55,7 +52,7 @@ export class PayablesController {
     const list = await this.pay.invoices(q.from, q.to, q.propertyId, q.supplierId);
     const rows: unknown[][] = [['Ký hiệu', 'Số hoá đơn', 'Ngày hoá đơn', 'Ngày ghi sổ', 'Hạn trả', 'Mã NCC', 'Tên NCC', 'MST', 'Diễn giải', 'TK Nợ', 'Tiền hàng', 'Thuế suất', 'Tiền thuế', 'Tổng', 'Cơ sở', 'Trạng thái']];
     for (const i of list) rows.push([i.serial, i.invoiceNo, i.invoiceDate.toISOString().slice(0, 10), i.postingDate.toISOString().slice(0, 10), i.dueDate.toISOString().slice(0, 10), i.supplier.code, i.supplier.name, i.supplier.taxCode ?? '', i.description, i.expenseAccount, i.net, i.vatRateBp === null ? 'KCT' : `${i.vatRateBp / 100}%`, i.vat, i.total, i.propertyId, i.status === 'CANCELLED' ? 'Đã huỷ' : '']);
-    send(res, `HOA_DON_DAU_VAO_${q.from}_${q.to}.csv`, csv(rows));
+    return this.ex.send(res, u, q.format, { module: 'HOA_DON_DAU_VAO', propertyId: q.propertyId, title: 'Bảng kê hoá đơn đầu vào', subtitle: `Từ ${fmtDate(q.from)} đến ${fmtDate(q.to)}`, date: q.to, grid: rows, csvName: `HOA_DON_DAU_VAO_${q.from}_${q.to}.csv` });
   }
 
   @Allow(BOOK_ROLES, 'any')
@@ -94,7 +91,7 @@ export class PayablesController {
     const rows: unknown[][] = [[`Tổng hợp công nợ TK ${t.account.code} - ${t.account.name}`], ['Mã', 'Đối tượng', 'Dư Nợ đầu kỳ', 'Dư Có đầu kỳ', 'Phát sinh Nợ', 'Phát sinh Có', 'Dư Nợ cuối kỳ', 'Dư Có cuối kỳ']];
     for (const l of t.lines) rows.push([l.code, l.name, l.opening.debit, l.opening.credit, l.period.debit, l.period.credit, l.closing.debit, l.closing.credit]);
     rows.push(['', 'Tổng cộng', t.totals.opening.debit, t.totals.opening.credit, t.totals.period.debit, t.totals.period.credit, t.totals.closing.debit, t.totals.closing.credit]);
-    send(res, `CONG_NO_${q.account}_${q.from}_${q.to}.csv`, csv(rows));
+    return this.ex.send(res, u, q.format, { module: `CONG_NO_${q.account}`, propertyId: q.propertyId, title: `Tổng hợp công nợ TK ${q.account}`, subtitle: `Từ ${fmtDate(q.from)} đến ${fmtDate(q.to)}`, date: q.to, grid: rows, csvName: `CONG_NO_${q.account}_${q.from}_${q.to}.csv` });
   }
 
   @Allow(BOOK_ROLES, 'any')
@@ -112,7 +109,7 @@ export class PayablesController {
     const rows: unknown[][] = [[`Sổ chi tiết công nợ TK ${b.account.code}: ${b.partner.name}`], ['Ngày ghi sổ', 'Số chứng từ', 'Diễn giải', 'TK đối ứng', 'Nợ', 'Có', 'Số dư'], ['', '', 'Số dư đầu kỳ', '', '', '', b.opening]];
     for (const r of b.rows) rows.push([r.date, r.voucherNo, r.description, r.contra.join(' '), r.debit, r.credit, r.balance]);
     rows.push(['', '', 'Cộng phát sinh', '', b.totals.debit, b.totals.credit, ''], ['', '', 'Số dư cuối kỳ', '', '', '', b.closing]);
-    send(res, `SO_CHI_TIET_CONG_NO_${q.account}_${q.from}_${q.to}.csv`, csv(rows));
+    return this.ex.send(res, u, q.format, { module: `SO_CHI_TIET_CONG_NO_${q.account}`, propertyId: q.propertyId, title: `Sổ chi tiết công nợ TK ${q.account}`, subtitle: `Từ ${fmtDate(q.from)} đến ${fmtDate(q.to)}`, date: q.to, grid: rows, csvName: `SO_CHI_TIET_CONG_NO_${q.account}_${q.from}_${q.to}.csv` });
   }
 
   @Allow(BOOK_ROLES, 'any')

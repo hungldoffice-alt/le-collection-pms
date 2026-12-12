@@ -1,10 +1,11 @@
 import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { Role } from '@lc/db';
-import type { IsoDate } from '@lc/shared';
+import { fmtDate, type IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Perm } from '../auth/decorators';
-import { attachment, tableToXlsx, XLSX_TYPE } from '../common/xlsx';
+import { ExportService } from '../common/export.service';
+import { attachment, exportFilename, XLSX_TYPE } from '../common/xlsx';
 import { AuditService } from '../common/audit.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { AR_ROLES, ArService } from './ar.service';
@@ -12,7 +13,6 @@ import { AccountUpdateDto, ApplyDto, CompanyDto, InvoiceQuery, ReceiptDto, Trans
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const VIEW: Role[] = [...AR_ROLES, Role.SALES];
-const dmy = (s: string) => s.split('-').reverse().join('/');
 
 @Controller()
 export class ArController {
@@ -20,6 +20,7 @@ export class ArController {
     private readonly ar: ArService,
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly ex: ExportService,
   ) {}
 
   @Get('ar/accounts')
@@ -84,16 +85,16 @@ export class ArController {
   async statementXlsx(@Query('agentId', ParseUUIDPipe) agentId: string, @Query('from') from: string | undefined, @Query('to') to: string | undefined, @CurrentUser() u: AuthUser, @Res() res: Response) {
     const [f, t] = this.period(from, to);
     const s = await this.ar.statement(agentId, f, t);
-    const buf = await tableToXlsx({
+    const buf = await this.ex.xlsxBuffer({ module: `SAO_KE_${s.agent.code}`, title: `Sao kê công nợ ${s.agent.name}`, date: t, table: {
       title: `Sao kê công nợ ${s.agent.name}`,
-      subtitle: `Từ ${dmy(f)} đến ${dmy(t)}${s.agent.taxCode ? ` · MST ${s.agent.taxCode}` : ''} · Số dư đầu kỳ ${s.opening.toLocaleString('vi-VN')} VND`,
+      subtitle: `Từ ${fmtDate(f)} đến ${fmtDate(t)}${s.agent.taxCode ? ` · MST ${s.agent.taxCode}` : ''} · Số dư đầu kỳ ${Number(s.opening).toLocaleString('vi-VN')} VND`,
       columns: [{ key: 'date', label: 'Ngày', type: 'date' }, { key: 'no', label: 'Số chứng từ' }, { key: 'description', label: 'Diễn giải' }, { key: 'dueDate', label: 'Hạn thanh toán', type: 'date' }, { key: 'debit', label: 'Phát sinh nợ', type: 'money' }, { key: 'credit', label: 'Đã thu', type: 'money' }, { key: 'balance', label: 'Số dư', type: 'money' }],
       rows: s.lines,
       totals: { date: 'Cộng phát sinh', debit: s.totals.debit, credit: s.totals.credit, balance: s.closing },
-    });
+    } }, u.username);
     await this.audit.log(this.prisma as unknown as Tx, { actor: u.username, action: 'ar.statement_export', entity: 'sales_agent', entityId: agentId, after: { from: f, to: t } });
     res.setHeader('Content-Type', XLSX_TYPE);
-    res.setHeader('Content-Disposition', attachment(`sao-ke-${s.agent.code}-${f}-${t}.xlsx`));
+    res.setHeader('Content-Disposition', attachment(exportFilename(`SAO_KE_${s.agent.code}`, null, t)));
     res.send(buf);
   }
 

@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res } from '@nestjs/common';
 import { Role } from '@lc/db';
 import type { Response } from 'express';
+import { ExportService } from '../common/export.service';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
 import { AgentBookingDto, CommissionQuery, CreateAgentDto, CreateContractDto, PayCommissionsDto, RangeQuery, SetAllotmentDto, UpdateAgentDto, UpdateContractDto, VoidCommissionDto } from './dto';
@@ -14,7 +15,7 @@ const PAY = [Role.ACCOUNTANT, Role.MANAGER];
 
 @Controller()
 export class SalesController {
-  constructor(private readonly sales: SalesService) {}
+  constructor(private readonly sales: SalesService, private readonly ex: ExportService) {}
 
   @Allow(VIEW, 'any')
   @Get('sales/agents')
@@ -102,11 +103,9 @@ export class SalesController {
 
   @Allow([...PAY, Role.SALES], 'param:propertyId')
   @Get('properties/:propertyId/commissions.csv')
-  async commissionsCsv(@Param('propertyId') pid: string, @Query() q: CommissionQuery, @Res() res: Response) {
+  async commissionsCsv(@Param('propertyId') pid: string, @Query() q: CommissionQuery, @CurrentUser() u: AuthUser, @Res() res: Response) {
     const f = await this.sales.commissionsCsv(pid, q.status);
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="${f.filename}"`);
-    res.send(f.body);
+    return this.ex.send(res, u, q.format, { module: 'HOA_HONG', propertyId: pid, title: 'Bảng kê hoa hồng đại lý', grid: f.grid, csvName: f.filename });
   }
 
   @Allow(PAY, 'param:propertyId')

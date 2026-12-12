@@ -2,7 +2,7 @@ import { fmtDateTime } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
-import { Download } from 'lucide-react';
+import { FileSpreadsheet } from 'lucide-react';
 import type { Property, ReportDef, ReportResult } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
@@ -11,7 +11,8 @@ import { buttonVariants } from '@/components/ui/button';
 import { dmy } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { PrintButton } from './print-button';
+import { PrintButton } from '@/components/pms/print-button';
+import { loadPrintHeader, PrintLetterhead, SignatureBlock } from '@/components/pms/print-document';
 import { EmailFlashButton } from './email-button';
 
 type SP = { key?: string; propertyId?: string; date?: string; from?: string; to?: string; asOf?: string };
@@ -47,6 +48,7 @@ export default async function ReportsPage({ searchParams: sp }: { searchParams: 
       error = e instanceof ApiError ? (Array.isArray(e.message) ? e.message.join(', ') : e.message) : 'Không chạy được báo cáo';
     }
   }
+  const head = result ? await loadPrintHeader(pid) : null;
   const qs = (o: Record<string, string | undefined>) => new URLSearchParams(Object.entries(o).filter(([, v]) => v) as [string, string][]).toString();
 
   return (
@@ -119,16 +121,17 @@ export default async function ReportsPage({ searchParams: sp }: { searchParams: 
                 {result && (
                   <span className="ml-auto flex gap-2">
                     <PrintButton />
-                    <a className={buttonVariants({ variant: 'outline' })} href={`/reports/xlsx?${qs({ key: def.key, propertyId: pid, date: result.params.date, asOf: def.params.includes('asOf') ? result.params.date : undefined, from: result.params.from, to: result.params.to })}`}><Download /> Excel</a>
+                    <a className={buttonVariants({ variant: 'outline' })} href={`/reports/xlsx?${qs({ key: def.key, propertyId: pid, date: result.params.date, asOf: def.params.includes('asOf') ? result.params.date : undefined, from: result.params.from, to: result.params.to })}`}><FileSpreadsheet /> Tải Excel</a>
                   </span>
                 )}
               </form>
               <p className="text-sm text-muted-foreground print:hidden">{def.description}</p>
               {error && <Alert variant="destructive">{error}</Alert>}
               {result && (
-                <article className="space-y-2">
-                  <header>
-                    <h1 className="font-display text-xl font-semibold">{result.title}</h1>
+                <article className={cn('space-y-2', result.columns.length > 8 && 'lc-print-landscape')}>
+                  <div className="hidden print:block">{head && <PrintLetterhead data={head} propertyId={pid} />}</div>
+                  <header className="print:text-center">
+                    <h1 className="font-display text-xl font-semibold print:font-sans print:text-lg print:font-bold print:uppercase">{result.title}</h1>
                     {result.subtitle && <p className="text-sm text-muted-foreground">{result.subtitle}</p>}
                   </header>
                   {result.rows.length === 0 ? <EmptyState title="Không có dữ liệu trong kỳ này" /> : (
@@ -152,7 +155,8 @@ export default async function ReportsPage({ searchParams: sp }: { searchParams: 
                       </table>
                     </div>
                   )}
-                  <p className="hidden text-2xs text-muted-foreground print:block">In lúc {fmtDateTime(new Date())}</p>
+                  <div className="hidden print:block"><SignatureBlock roles={['Người lập', 'Kế toán trưởng', 'Giám đốc']} /></div>
+                  <p className="hidden text-2xs text-muted-foreground print:block">In lúc {fmtDateTime(new Date())}{head ? ` · ${head.company.name}` : ''}</p>
                 </article>
               )}
             </>

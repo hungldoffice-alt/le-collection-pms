@@ -1,0 +1,103 @@
+import { fmtDate, fmtDateTime } from '@lc/shared';
+import type { ReactNode } from 'react';
+import { api } from '@/lib/server-api';
+import { cn } from '@/lib/utils';
+import { propertyLogo } from './brand';
+import { PrintButton } from './print-button';
+
+export interface PrintHeaderData {
+  company: { name: string; nameEn?: string | null; taxCode: string; address: string; phone?: string | null; email?: string | null; website?: string | null };
+  property: { id: string; name: string; address?: string | null } | null;
+}
+
+export const loadPrintHeader = (propertyId?: string | null) =>
+  api<PrintHeaderData>(`/print-header${propertyId ? `?propertyId=${encodeURIComponent(propertyId)}` : ''}`).catch(
+    () => ({ company: { name: 'Le Collection', taxCode: '', address: '' }, property: null }) as PrintHeaderData,
+  );
+
+/** Tiêu đề chuẩn (logo cơ sở, tên công ty, MST, địa chỉ, tên cơ sở) cho bản in. Dùng được ở trang không đăng nhập khi truyền sẵn data. */
+export function PrintLetterhead({ data, propertyId }: { data: PrintHeaderData; propertyId?: string | null }) {
+  const pid = propertyId ?? data.property?.id ?? null;
+  const logo = propertyLogo(pid);
+  const c = data.company;
+  return (
+    <header className="lc-print-keep flex items-center gap-4 border-b-2 border-[#084C4C] pb-3">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={logo.src} alt="" width={logo.w} height={logo.h} className="h-16 w-auto shrink-0 rounded-md print:h-14" style={{ backgroundColor: logo.bg, printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
+      <div className="min-w-0 flex-1 text-xs leading-snug">
+        <p className="text-sm font-semibold uppercase text-[#084C4C]">{c.name}</p>
+        {c.taxCode && <p>MST: {c.taxCode}</p>}
+        {c.address && <p>{c.address}</p>}
+        {(c.phone || c.email || c.website) && <p>{[c.phone && `ĐT: ${c.phone}`, c.email, c.website].filter(Boolean).join(' · ')}</p>}
+      </div>
+      {data.property && (
+        <div className="max-w-[40%] text-right text-xs leading-snug">
+          <p className="font-semibold">{data.property.name}</p>
+          {data.property.address && <p className="text-muted-foreground">{data.property.address}</p>}
+        </div>
+      )}
+    </header>
+  );
+}
+
+/** Chữ ký cuối bản in: mỗi ô một chức danh, "(Ký, ghi rõ họ tên)". */
+export function SignatureBlock({ roles }: { roles: string[] }) {
+  if (!roles.length) return null;
+  return (
+    <section className="lc-print-keep mt-8 grid gap-4 text-center text-sm" style={{ gridTemplateColumns: `repeat(${roles.length}, minmax(0, 1fr))` }}>
+      {roles.map((r) => (
+        <div key={r} className="space-y-1">
+          <p className="font-semibold">{r}</p>
+          <p className="text-2xs italic text-muted-foreground">(Ký, ghi rõ họ tên)</p>
+          <div className="h-16" />
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/**
+ * KHUNG IN CHUẨN cho mọi module: tiêu đề công ty/cơ sở + logo, tên chứng từ in hoa (song ngữ khi cần), số chứng từ, ngày
+ * dd/mm/yyyy, nội dung, ô ký, chân trang "In lúc … · Trang x/y" (số trang do trình duyệt in, xem globals.css @page).
+ */
+export async function PrintDocument({
+  propertyId, title, titleEn, docNo, date, meta, signatures = [], note, actions, children, className, header,
+}: {
+  propertyId?: string | null;
+  title: string;
+  titleEn?: string;
+  docNo?: string;
+  date?: string | Date | null;
+  meta?: ReactNode;
+  signatures?: string[];
+  note?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  /** Truyền sẵn khi trang không có đăng nhập (vd hoá đơn công khai) */
+  header?: PrintHeaderData;
+}) {
+  const data = header ?? (await loadPrintHeader(propertyId));
+  return (
+    <article className={cn('lc-print-doc mx-auto max-w-4xl space-y-5 rounded-xl bg-card p-6 text-sm shadow-card print:max-w-none print:rounded-none print:p-0 print:shadow-none', className)}>
+      <div className="flex flex-wrap justify-end gap-2 print:hidden" data-print="hide">{actions}<PrintButton /></div>
+      <PrintLetterhead data={data} propertyId={propertyId} />
+      <div className="text-center">
+        <h1 className="text-lg font-bold uppercase tracking-wide">{title}</h1>
+        {titleEn && <p className="text-xs uppercase text-muted-foreground">{titleEn}</p>}
+        {(docNo || date) && (
+          <p className="mt-1 text-xs tabular-nums">
+            {docNo && <>Số: <span className="font-medium">{docNo}</span></>}
+            {docNo && date && ' · '}
+            {date && <>Ngày {fmtDate(date)}</>}
+          </p>
+        )}
+        {meta && <div className="mt-1 text-xs text-muted-foreground">{meta}</div>}
+      </div>
+      {children}
+      {note && <div className="text-xs text-muted-foreground">{note}</div>}
+      <SignatureBlock roles={signatures} />
+      <footer className="border-t pt-2 text-2xs text-muted-foreground">In lúc {fmtDateTime(new Date())} · {data.company.name}</footer>
+    </article>
+  );
+}

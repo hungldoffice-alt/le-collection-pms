@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import { api, ApiError } from '@/lib/server-api';
 import { Alert } from '@/components/ui/alert';
-import { PrintButton } from '../proforma/print-button';
+import { BrandMark } from '@/components/pms/brand';
+import { PrintButton } from '@/components/pms/print-button';
+import { fmtDate } from '@lc/shared';
 
 export const metadata: Metadata = { title: 'Phiếu ăn sáng · Le Collection', robots: { index: false, follow: false } };
 
@@ -34,12 +36,12 @@ export default async function BreakfastVouchersPage({ params }: { params: { id: 
             const wd = new Date(x.date + 'T00:00:00Z').getUTCDay();
             return (
               <section key={x.date} className="break-inside-avoid space-y-2 rounded-xl border-2 border-dashed p-4">
-                <div className="flex items-baseline justify-between gap-2">
-                  <h2 className="font-display text-lg font-semibold">{v.property}</h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><BrandMark className="h-8 print:[print-color-adjust:exact]" />{v.property}</h2>
                   <span className="text-xs tabular-nums text-muted-foreground">{x.code}</span>
                 </div>
                 <p className="text-sm">Phiếu ăn sáng · Breakfast voucher</p>
-                <p className="text-2xl font-semibold tabular-nums">{x.date.split('-').reverse().join('/')}</p>
+                <p className="text-2xl font-semibold tabular-nums">{fmtDate(x.date)}</p>
                 <p className="text-sm text-muted-foreground">{WD[wd]} · {WD_EN[wd]}</p>
                 <dl className="grid grid-cols-2 gap-1 text-sm">
                   <dt className="text-muted-foreground">Phòng / Room</dt><dd className="font-medium">{v.rooms.join(', ')}</dd>

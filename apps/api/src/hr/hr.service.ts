@@ -195,6 +195,9 @@ export class HrService {
       ['Bút toán gợi ý', 'Nợ 3388 / Có 334', '', '', '', '', '', '', '', p.pool],
     ];
     return {
+      grid: rows as unknown[][],
+      month: p.month,
+      propertyId: p.propertyId,
       filename: `SC_${p.propertyId}_${p.month}${p.status === ScPeriodStatus.DRAFT ? '_NHAP' : ''}.csv`,
       body: '﻿' + rows.map((r) => r.map(esc).join(',')).join('\r\n') + '\r\n',
     };

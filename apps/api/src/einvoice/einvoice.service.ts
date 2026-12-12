@@ -55,6 +55,15 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
     return this.prisma.companyProfile.findUnique({ where: { id: 'company' } });
   }
 
+  /** Tiêu đề chuẩn cho bản in, file tải về. */
+  async printHeader(propertyId: string | null) {
+    const [c, p] = await Promise.all([
+      this.prisma.companyProfile.findUnique({ where: { id: 'company' }, select: { name: true, nameEn: true, taxCode: true, address: true, phone: true, email: true, website: true } }),
+      propertyId ? this.prisma.property.findUnique({ where: { id: propertyId }, select: { id: true, name: true, address: true } }) : Promise.resolve(null),
+    ]);
+    return { company: c ?? { name: 'Le Collection', nameEn: null, taxCode: '', address: '', phone: null, email: null, website: null }, property: p };
+  }
+
   async saveCompany(dto: CompanyDto, user: AuthUser) {
     if (!can(user, [], null)) throw new ForbiddenException('Chỉ quản trị hệ thống sửa thông tin người bán');
     return this.prisma.$transaction(async (tx) => {
@@ -566,7 +575,7 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
   /** Bản thể hiện cho khách tra cứu (mã tra cứu ngẫu nhiên in trên phiếu, QR) */
   async publicView(code: string) {
     if (!/^[A-F0-9]{20}$/.test(code)) throw new NotFoundException('Không tìm thấy hoá đơn');
-    const inv = await this.prisma.eInvoice.findUnique({ where: { lookupCode: code }, include: { lines: { orderBy: { lineNo: 'asc' } }, folio: { select: { property: { select: { name: true, address: true } } } } } });
+    const inv = await this.prisma.eInvoice.findUnique({ where: { lookupCode: code }, include: { lines: { orderBy: { lineNo: 'asc' } }, folio: { select: { property: { select: { id: true, name: true, address: true } } } } } });
     if (!inv || (inv.status !== S.ISSUED && inv.status !== S.REPLACED)) throw new NotFoundException('Không tìm thấy hoá đơn');
     const [seller, related] = await Promise.all([this.company(), inv.relatedId ? this.prisma.eInvoice.findUnique({ where: { id: inv.relatedId }, select: { template: true, symbol: true, number: true, issuedAt: true } }) : null]);
     const replacedBy = inv.status === S.REPLACED ? await this.prisma.eInvoice.findFirst({ where: { relatedId: inv.id, kind: K.REPLACEMENT, status: S.ISSUED }, select: { template: true, symbol: true, number: true, lookupCode: true } }) : null;
