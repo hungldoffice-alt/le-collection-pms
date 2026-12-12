@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố Phase 1–20
+# Bảng ký duyệt gia cố (Phase 1–24, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -9,7 +9,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #81 `fix/hardening-9-12` | 9–12 | Chờ gộp |
 | #82 `fix/hardening-13-16` | 13–16 | Chờ gộp |
 | #83 `feat/controlled-overbooking` | Bán vượt có kiểm soát (quyết định riêng) | Chờ gộp |
-| PR này `fix/hardening-17-20` | 17–20 | Chờ gộp |
+| #84 `fix/hardening-17-20` | 17–20 | Chờ gộp |
+| PR này `fix/hardening-21-24` (xếp sau #84) | 21–24 | Chờ gộp |
 
 ## Ma trận kiểm soát
 
@@ -46,6 +47,13 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 19 | Không phục vụ ảnh giấy tờ qua URL công khai | PMS **không lưu ảnh** CCCD / hộ chiếu (quét xong chỉ lấy chữ) | rà mã: không có upload / lưu file |
 | 19 | Xoá số giấy tờ quá hạn lưu | `IdRetentionService`, `POST privacy/purge-id-documents` (chạy thử mặc định), tự chạy hằng ngày khi đặt `ID_RETENTION_DAYS` | `hardening-6.spec` |
 | 20 | Night Audit không chạy trùng, chạy lại an toàn | khoá Redis `lock:night-audit:<cơ sở>:<ngày>` + khoá cơ sở + `night_audits UNIQUE` + một transaction + `folio_lines.source_key UNIQUE` | `hardening-6.spec`, `night-audit.spec` |
+| 21 | Đối tác có hạn mức còn hoá đơn quá hạn thì không chuyển thêm công nợ | `agentOverdueTx` trong `syncArInvoiceTx`; hàng chờ city ledger trả `overdue`, `blocked` | `hardening-7.spec`, `ar.spec` |
+| 21 | Hoa hồng chỉ tính khi khách đã trả phòng, folio đóng và công nợ đã thu đủ; tính trên tiền phòng chưa SC / VAT | `sales.accrue` bỏ qua đặt phòng còn hoá đơn công nợ chưa cấn trừ đủ | `sales.spec` |
+| 22 | Báo hỏng gắn số phiếu sửa; báo hỏng đè đặt phòng liệt kê đủ các đặt phòng vướng | `room_out_of_orders.ticket_ref`, 409 kèm `conflicts[]` | `hardening-7.spec`, `housekeeping.spec` |
+| 22 | Tạm ngừng phòng cần lý do + ngày dự kiến xong; nhắc phòng hỏng / tạm ngừng quá hạn | `rooms.oos_reason`, `oos_until`, confirm `hk.oos`, `GET maintenance/overdue`, chuông HK `maint-overdue` | `hardening-7.spec` |
+| 23 | Cảnh báo bất thường: sai mật khẩu liên tiếp, quản lý đăng nhập máy lạ, huỷ / hoàn / giảm giá dồn dập trong ca, xuất dữ liệu khách / cho ở nội bộ ngoài giờ | `AnomalyService` quét nhật ký đã commit mỗi 30 giây (ngoài giao dịch nghiệp vụ), bảng `security_alerts` chống trùng, realtime + `ALERT_WEBHOOK_URL`, trang `/security`, quyền `SYS.SECURITY`, chuông BO | `hardening-7.spec` |
+| 24 | CI: migration không phá dữ liệu, không sửa migration cũ, schema khớp; kiểm kiểu; test từng bộ; build api + web | `.github/workflows/ci.yml`, `packages/db/scripts/check-migrations.mjs` (`-- allow-destructive: lý do` khi cố ý) | chạy script trên máy dev |
+| 24 | Thử tải đồng thời: đọc sơ đồ phòng, tạo đặt phòng, ghi folio | `apps/api/test/load/pms-stress.spec.ts` (`LOAD_TEST=1`, p95 < `LOAD_P95_MS` 250 ms) | 100 lượt đọc p95 51 ms, không 5xx / deadlock |
 
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web), `next build`, vitest `@lc/shared`.
@@ -54,3 +62,4 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 ## Cần chủ đầu tư quyết
 - Thời hạn lưu số giấy tờ (`ID_RETENTION_DAYS`). Chưa đặt thì không tự xoá; mặc định khi bấm tay là 730 ngày.
 - Giá sàn từng hạng phòng (mặc định chưa đặt).
+- Ngưỡng cảnh báo (`ALERT_VOID_REFUND_MAX` mặc định 5 lần / ca, `ALERT_LOGIN_FAIL_MAX` 5 lần / 15 phút, giờ yên lặng `ALERT_QUIET_HOURS` 22-6) và kênh nhận cảnh báo (`ALERT_WEBHOOK_URL`).

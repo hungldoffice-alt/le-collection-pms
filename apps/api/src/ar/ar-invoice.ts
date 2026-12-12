@@ -28,6 +28,13 @@ export async function agentOutstandingTx(tx: Tx, agentId: string) {
   return (inv._sum.amount ?? 0n) - (alloc._sum.amount ?? 0n);
 }
 
+/** Hoá đơn công nợ còn mở đã quá hạn thanh toán tính đến ngày kinh doanh `asOf` */
+export async function agentOverdueTx(tx: Tx, agentId: string, asOf: Date) {
+  const inv = await tx.arInvoice.findMany({ where: { agentId, status: { not: ArInvoiceStatus.VOID }, dueDate: { lt: asOf } }, select: { amount: true, allocations: { where: { unappliedAt: null }, select: { amount: true } } } });
+  const open = inv.map((i) => i.amount - i.allocations.reduce((a, x) => a + x.amount, 0n)).filter((x) => x > 0n);
+  return { count: open.length, amount: open.reduce((a, x) => a + x, 0n) };
+}
+
 /**
  * Gọi sau khi ghi một thanh toán: chuyển công nợ (CITY_LEDGER) dương thì sinh hoá đơn công nợ, kiểm tra hạn mức;
  * dòng âm huỷ (reversal) thì giảm / huỷ hoá đơn gốc, nhưng chặn nếu hoá đơn đã được cấn trừ.
@@ -39,6 +46,9 @@ export async function syncArInvoiceTx(tx: Tx, p: Payment, actor?: string) {
     // khoá theo đối tác để hai lần chuyển đồng thời không cùng vượt hạn mức
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'ar-agent:' + p.agentId}))`;
     if (agent.creditLimit !== null) {
+      // Đối tác có hạn mức (kiểm soát tín dụng): còn hoá đơn quá hạn thanh toán thì không nhận thêm nợ
+      const overdue = await agentOverdueTx(tx, agent.id, p.businessDate);
+      if (overdue.amount > 0n) throw new ConflictException(`${agent.name} còn ${overdue.count} hoá đơn quá hạn thanh toán (${overdue.amount.toLocaleString('vi-VN')} VND, hạn ${agent.paymentTermDays} ngày): thu nợ trước hoặc thu trực tiếp của khách`);
       const owed = await agentOutstandingTx(tx, agent.id);
       if (owed + p.amount > agent.creditLimit) {
         throw new ConflictException(`Vượt hạn mức công nợ của ${agent.name}: đang nợ ${owed.toLocaleString('vi-VN')}, hạn mức ${agent.creditLimit.toLocaleString('vi-VN')} VND`);

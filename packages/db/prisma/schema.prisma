@@ -113,6 +113,8 @@ model Room {
   number        String
   kind          RoomKind           @default(STANDARD)
   hkStatus      HousekeepingStatus @default(CLEAN) @map("hk_status")
+  oosReason     String?            @map("oos_reason") // tạm ngừng (OOS): lý do
+  oosUntil      DateTime?          @map("oos_until") @db.Date // tạm ngừng: dự kiến xong
   turnoverAt    DateTime?          @map("turnover_at") // khách vừa trả phòng: dọn gấp; xoá khi phòng sạch
   isActive      Boolean            @default(true) @map("is_active")
   /// Mã bí mật in trên QR trong phòng (trang /stay/<mã>); đổi mã khi QR bị lộ
@@ -634,6 +636,7 @@ model AuditLog {
 
   @@index([entity, entityId])
   @@index([at])
+  @@index([actor, action, at])
   @@map("audit_logs")
 }
 
@@ -772,6 +775,7 @@ model RoomOutOfOrder {
   fromDate   DateTime  @map("from_date") @db.Date
   toDate     DateTime  @map("to_date") @db.Date // không gồm ngày này
   reason     String
+  ticketRef  String?   @map("ticket_ref") // số phiếu sửa chữa / yêu cầu kỹ thuật liên quan
   createdBy  String?   @map("created_by")
   createdAt  DateTime  @default(now()) @map("created_at")
   releasedAt DateTime? @map("released_at")
@@ -2873,4 +2877,34 @@ model ReportSchedule {
 
   @@index([userId])
   @@map("report_schedules")
+}
+
+/// Phase 23: cảnh báo bất thường dựng từ nhật ký thao tác (đăng nhập lạ, huỷ / hoàn / giảm giá dồn dập, xuất dữ liệu ngoài giờ)
+model SecurityAlert {
+  id         String    @id @default(uuid()) @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at")
+  kind       String
+  severity   String    @default("HIGH")
+  actor      String?
+  propertyId String?   @map("property_id")
+  title      String
+  detail     Json?
+  /// chống tạo trùng cùng một cảnh báo
+  dedupeKey  String    @unique @map("dedupe_key")
+  auditLogId BigInt?   @map("audit_log_id")
+  ackAt      DateTime? @map("ack_at")
+  ackBy      String?   @map("ack_by")
+  ackNote    String?   @map("ack_note")
+
+  @@index([ackAt, createdAt])
+  @@map("security_alerts")
+}
+
+/// Mốc nhật ký đã quét (một dòng)
+model SecurityScanCursor {
+  id        Int      @id @default(1)
+  lastId    BigInt   @default(0) @map("last_id")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("security_scan_cursor")
 }

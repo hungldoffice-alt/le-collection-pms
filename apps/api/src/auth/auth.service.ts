@@ -47,7 +47,8 @@ export class AuthService {
     return { ticket: await this.jwt.signAsync({ sub: user.id, typ: 'ws', tv: tokenVersion }, { expiresIn: '2m' }), expiresIn: 120 };
   }
 
-  async login(username: string, password: string, ip = 'unknown') {
+  async login(username: string, password: string, device?: { ip?: string; ua?: string }) {
+    const ip = device?.ip || 'unknown';
     const name = username.trim().toLowerCase();
     const lim = this.loginLimits();
     const userKey = `login:user:${name}`;
@@ -61,7 +62,7 @@ export class AuthService {
     if (!u || !ok || !u.isActive) {
       const [nUser] = await this.safe(() => Promise.all([this.redis.bump(userKey, lim.windowSec), this.redis.bump(ipKey, lim.windowSec)]), [0, 0]);
       const locked = nUser >= lim.userMax;
-      await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: username, action: locked ? 'auth.login_locked' : 'auth.login_failed', entity: 'user', entityId: u?.id, after: { ip, fails: nUser } }));
+      await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: username, action: locked ? 'auth.login_locked' : 'auth.login_failed', entity: 'user', entityId: u?.id, after: { ...device, fails: nUser } }));
       // chỉ nói tài khoản bị khoá khi mật khẩu đúng, để không lộ tài khoản nào tồn tại
       if (u && ok && !u.isActive) throw new UnauthorizedException(`Tài khoản đang bị khoá${u.lockReason ? `: ${u.lockReason}` : ''}. Liên hệ bộ phận CNTT.`);
       throw new UnauthorizedException('Sai tên đăng nhập hoặc mật khẩu');
@@ -69,7 +70,7 @@ export class AuthService {
     await this.safe(() => this.redis.clear(userKey), undefined);
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: u.id }, data: { lastLoginAt: new Date() } });
-      await this.audit.log(tx, { actor: u.username, action: 'auth.login', entity: 'user', entityId: u.id });
+      await this.audit.log(tx, { actor: u.username, action: 'auth.login', entity: 'user', entityId: u.id, after: device });
     });
     const accessToken = await this.jwt.signAsync({ sub: u.id, username: u.username, tv: u.tokenVersion });
     return { accessToken, user: { id: u.id, username: u.username, fullName: u.fullName, roles: u.roles.map((r) => ({ role: r.role, propertyId: r.propertyId })) } };

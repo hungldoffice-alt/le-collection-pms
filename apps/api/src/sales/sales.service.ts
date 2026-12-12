@@ -264,6 +264,9 @@ export class SalesService {
     const created: { reservation: string; base: string; amount: string }[] = [];
     for (const r of cands) {
       if (!r.agentId || !r.contract) continue;
+      // Chỉ tính khi đã thu đủ: phần chuyển công nợ đối tác của đặt phòng này phải được cấn trừ hết
+      const ar = await this.prisma.arInvoice.findMany({ where: { reservationId: r.id, status: { not: 'VOID' } }, select: { amount: true, allocations: { where: { unappliedAt: null }, select: { amount: true } } } });
+      if (ar.some((i) => i.amount - i.allocations.reduce((a, x) => a + x.amount, 0n) > 0n)) continue;
       const agg = await this.prisma.folioLine.aggregate({ where: { folioId: { in: r.folios.map((f) => f.id) }, department: 'ROOM' }, _sum: { net: true } });
       const base = agg._sum.net ?? 0n;
       const bp = r.contract.commissionBp;
