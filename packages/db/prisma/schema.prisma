@@ -5086,3 +5086,125 @@ model AssetSparePart {
   @@index([itemId])
   @@map("asset_spare_parts")
 }
+
+// ---------------------------------------------------------------- Phát thông báo ra loa (giọng nói)
+
+/// Bộ phận nhận thông báo; ALL = mọi loa khu nhân viên
+enum AnnouncementDepartment {
+  ALL
+  FRONT_OFFICE
+  HOUSEKEEPING
+  KITCHEN
+  ENGINEERING
+}
+
+enum AnnouncementKind {
+  MANUAL
+  AUTO
+}
+
+enum AnnouncementStatus {
+  SCHEDULED
+  SENT
+  CANCELLED
+}
+
+/// Loa đặt ở khu nhân viên đọc được mọi nội dung; loa khu khách (sảnh, nhà hàng) chỉ đọc câu người gửi chọn phát cho khách, không bao giờ đọc tên khách hay số tiền
+enum SpeakerArea {
+  STAFF
+  GUEST
+}
+
+/// Máy làm loa (máy tính nhỏ, TV box, điện thoại cũ cắm ampli) đã ghép với cơ sở. Máy giữ khoá riêng, không đăng nhập tài khoản nhân viên.
+model AnnouncementSpeaker {
+  id          String                   @id @default(uuid()) @db.Uuid
+  propertyId  String                   @map("property_id")
+  name        String
+  area        SpeakerArea              @default(STAFF)
+  departments AnnouncementDepartment[]
+  secretHash  String?                  @map("secret_hash") // sha256 của khoá máy; null = đã thu hồi
+  isActive    Boolean                  @default(true) @map("is_active")
+  pairedBy    String                   @map("paired_by")
+  pairedAt    DateTime                 @default(now()) @map("paired_at")
+  lastSeenAt  DateTime?                @map("last_seen_at")
+  voiceName   String?                  @map("voice_name")
+  voiceOk     Boolean?                 @map("voice_ok") // máy có giọng tiếng Việt
+  userAgent   String?                  @map("user_agent")
+  revokedBy   String?                  @map("revoked_by")
+  revokedAt   DateTime?                @map("revoked_at")
+  deliveries  AnnouncementDelivery[]
+  pairRequest SpeakerPairRequest?
+
+  @@index([propertyId, isActive])
+  @@map("announcement_speakers")
+}
+
+/// Máy mới mở trang Loa thông báo tự xin mã ghép 6 số (sống 15 phút); quản lý nhập mã trong PMS để nhận máy về cơ sở
+model SpeakerPairRequest {
+  id         String               @id @default(uuid()) @db.Uuid
+  code       String
+  secretHash String               @map("secret_hash")
+  createdAt  DateTime             @default(now()) @map("created_at")
+  expiresAt  DateTime             @map("expires_at")
+  userAgent  String?              @map("user_agent")
+  claimedAt  DateTime?            @map("claimed_at")
+  speakerId  String?              @unique @map("speaker_id") @db.Uuid
+  speaker    AnnouncementSpeaker? @relation(fields: [speakerId], references: [id], onDelete: SetNull)
+
+  @@index([code, claimedAt])
+  @@map("speaker_pair_requests")
+}
+
+/// Thông báo phát ra loa: quản lý / lễ tân gõ (MANUAL) hoặc hệ thống tự đọc việc mới (AUTO)
+model Announcement {
+  id          String                 @id @default(uuid()) @db.Uuid
+  propertyId  String                 @map("property_id")
+  kind        AnnouncementKind       @default(MANUAL)
+  autoType    String?                @map("auto_type")
+  department  AnnouncementDepartment
+  text        String
+  publicText  String?                @map("public_text") // null = không phát ở loa khu khách
+  urgent      Boolean                @default(false)
+  repeatCount Int                    @default(1) @map("repeat_count")
+  status      AnnouncementStatus     @default(SENT)
+  scheduledAt DateTime?              @map("scheduled_at")
+  sentAt      DateTime?              @map("sent_at")
+  expiresAt   DateTime?              @map("expires_at") // máy mất mạng nối lại trước giờ này vẫn phát bù
+  createdBy   String?                @map("created_by")
+  createdAt   DateTime               @default(now()) @map("created_at")
+  cancelledBy String?                @map("cancelled_by")
+  cancelledAt DateTime?              @map("cancelled_at")
+  deliveries  AnnouncementDelivery[]
+
+  @@index([propertyId, createdAt])
+  @@index([status, scheduledAt])
+  @@map("announcements")
+}
+
+/// Loa nào phải phát, đã nhận lúc nào, đã đọc xong lúc nào
+model AnnouncementDelivery {
+  id             String              @id @default(uuid()) @db.Uuid
+  announcementId String              @map("announcement_id") @db.Uuid
+  speakerId      String              @map("speaker_id") @db.Uuid
+  createdAt      DateTime            @default(now()) @map("created_at")
+  receivedAt     DateTime?           @map("received_at")
+  playedAt       DateTime?           @map("played_at")
+  announcement   Announcement        @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  speaker        AnnouncementSpeaker @relation(fields: [speakerId], references: [id], onDelete: Restrict)
+
+  @@unique([announcementId, speakerId])
+  @@index([speakerId, receivedAt])
+  @@map("announcement_deliveries")
+}
+
+/// Bật / tắt đọc tự động từng loại việc mới theo cơ sở (mặc định tắt)
+model VoiceAutoRule {
+  propertyId String   @map("property_id")
+  type       String
+  enabled    Boolean  @default(false)
+  updatedBy  String   @map("updated_by")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@id([propertyId, type])
+  @@map("voice_auto_rules")
+}

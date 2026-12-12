@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { VoiceAnnouncer } from '../announcements/voice-announcer.service';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { GuestRequestStatus as S, Prisma, PropertyKind, ReservationStatus, Role } from '@lc/db';
 import { CONCIERGE_PRESETS, addDays, conciergePreset, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
 import { randomBytes } from 'crypto';
@@ -27,6 +28,7 @@ export class ConciergeService {
     private readonly audit: AuditService,
     private readonly rt: RealtimeGateway,
     private readonly redis: RedisService,
+    @Optional() private readonly voice?: VoiceAnnouncer,
   ) {}
 
   // ------------------------------------------------------------ phía khách (công khai)
@@ -88,6 +90,7 @@ export class ConciergeService {
     });
     const event = { id: r.id, kind: r.kind, preset: r.preset, label: preset.vi, room: room.number, propertyId: room.propertyId, message, preferredTime: r.preferredTime, createdAt: r.createdAt };
     this.rt.emit(await this.staffRooms(room.propertyId, r.kind), 'guest.request', event);
+    void this.voice?.guestRequest({ propertyId: room.propertyId, kind: r.kind, room: room.number, label: preset.vi, preferredTime: typeof r.preferredTime === 'string' ? r.preferredTime : null });
     return r;
   }
 

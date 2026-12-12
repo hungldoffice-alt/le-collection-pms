@@ -32,7 +32,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #106 `fix/hardening-93-96` | 93–96 | Chờ gộp (sau #105) |
 | #107 `fix/hardening-97-100` | 97–100, mục lục kiểm định 100 phase | Chờ gộp (sau #106) |
 | #108 `fix/hardening-101-104` | 101–104 | Chờ gộp (sau #107) |
-| PR này `fix/hardening-105-108` | 105–108 | Chờ gộp (sau #108) |
+| #109 `fix/hardening-105-108` | 105–108 | Chờ gộp (sau #108) |
+| PR này `feat/voice-announcements` | Phát thông báo ra loa (yêu cầu 12/12, chọn “Cả 3 phần”) | Chờ gộp (sau #109) |
 
 ## Ma trận kiểm soát
 
@@ -445,6 +446,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 94 không thêm bảng quy tắc mới: ánh xạ ba tên của spec vào ba cách phân bổ có sẵn. Phân bổ TK 627 vẫn không vào báo cáo lãi lỗ toàn chuỗi (như trước).
 - 95 tài sản số vẫn gắn một cơ sở (thường chọn cơ sở chính) để dùng chung phân quyền `SYS.COMPLIANCE`; không lưu thông tin đăng nhập của nhà đăng ký tên miền hay mã PIN token.
 - 96 hoá đơn ghi trước PR này giữ "Dưới ngưỡng" (không biết đã trả thế nào). Khoản trả không chỉ rõ hoá đơn thì hoá đơn vẫn "Chờ thanh toán" đến khi kế toán ghi số chứng từ. Chi phí không được trừ khi quyết toán TNDN chỉ liệt kê trong gói đối chiếu, không tự lập bút toán thuế.
+- Loa thông báo: không dùng giọng đọc đám mây (FPT.AI, Viettel AI, giọng “Online” của Edge) làm mặc định vì chữ thông báo phải gửi ra ngoài; máy loa dùng giọng có sẵn của hệ điều hành. Không có ứng dụng cài trên điện thoại nhân viên: loa là một trang web mở cả ngày. PMS không điều khiển ampli hay hệ thống âm thanh công cộng (PA) có sẵn; máy loa cắm vào ampli như một nguồn âm thanh.
 
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
@@ -523,3 +525,4 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Điều khoản FOC và bậc thưởng sản lượng của từng hợp đồng đại lý / hãng lữ hành.
 - Danh sách phụ tùng thiết yếu và nhà cung cấp bảo hành của từng thiết bị trọng yếu.
 - Có dựng vùng dự phòng không (nhà cung cấp, tỉnh / quốc gia, chi phí máy thứ hai) và dịch vụ DNS có kiểm tra sức khoẻ.
+- Loa thông báo: chỗ đặt loa từng cơ sở (bếp, buồng phòng, kỹ thuật, lễ tân; loa sảnh / nhà hàng có cần không), loại việc nào bật đọc tự động, và ai ngoài quản lý, lễ tân, giám sát buồng / nhà hàng được phát thông báo.

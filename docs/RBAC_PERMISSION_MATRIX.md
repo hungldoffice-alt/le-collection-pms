@@ -227,6 +227,8 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `SYS.LOCKDOWN` | Khoá khẩn cấp toàn hệ thống khi có sự cố an ninh mạng (chỉ quản trị hệ thống) |  |  |  |  |  |  |  |  |  |
 | `SYS.SESSION` | Xem và thu hồi phiên đăng nhập trên thiết bị của nhân viên (máy mất, nghỉ việc) | ✓ |  |  |  |  |  |  |  |  |
 | `SYS.SECURITY` | Xem và xử lý cảnh báo bất thường (đăng nhập lạ, huỷ / hoàn dồn dập, xuất dữ liệu ngoài giờ) | ✓ |  |  |  |  |  |  |  |  |
+| `SYS.ANNOUNCE` | Phát thông báo ra loa theo bộ phận: gõ nội dung, hẹn giờ, đọc lặp, khẩn; xem nhật ký loa đã nhận | ✓ | ✓ |  |  |  |  |  |  |  |
+| `SYS.SPEAKER` | Ghép, sửa, thu hồi máy loa thông báo; bật tắt đọc tự động việc mới theo từng loại | ✓ |  |  |  |  |  |  |  |  |
 | `SYS.PRIVACY.REQUEST` | Ghi nhận và xử lý yêu cầu của khách về dữ liệu cá nhân (xoá, xem, rút đồng ý) trong 72 giờ | ✓ |  |  |  |  |  |  |  |  |
 | `BI.BRIEFING` | Bản tin điều hành buổi sáng toàn chuỗi; đặt chỉ tiêu doanh thu tháng | ✓ |  | ✓ |  |  |  |  |  |  |
 | `SYS.COMPLIANCE` | Giấy phép (PCCC, ANTT, ATTP, nước), bảo hiểm, hợp đồng bảo trì và cảnh báo sắp hết hạn | ✓ |  | ✓ |  |  |  |  |  |  |

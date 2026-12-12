@@ -216,6 +216,8 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'SYS.LOCKDOWN', module: 'SYS', label: 'Khoá khẩn cấp toàn hệ thống khi có sự cố an ninh mạng (chỉ quản trị hệ thống)', smile: '-', roles: [], sensitive: true, requiresAuditLog: true },
   { code: 'SYS.SESSION', module: 'SYS', label: 'Xem và thu hồi phiên đăng nhập trên thiết bị của nhân viên (máy mất, nghỉ việc)', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'SYS.SECURITY', module: 'SYS', label: 'Xem và xử lý cảnh báo bất thường (đăng nhập lạ, huỷ / hoàn dồn dập, xuất dữ liệu ngoài giờ)', smile: '-', roles: [MG], sensitive: true },
+  { code: 'SYS.ANNOUNCE', module: 'SYS', label: 'Phát thông báo ra loa theo bộ phận: gõ nội dung, hẹn giờ, đọc lặp, khẩn; xem nhật ký loa đã nhận', smile: '-', roles: [MG, FO] },
+  { code: 'SYS.SPEAKER', module: 'SYS', label: 'Ghép, sửa, thu hồi máy loa thông báo; bật tắt đọc tự động việc mới theo từng loại', smile: '-', roles: [MG], sensitive: true },
   { code: 'SYS.PRIVACY.REQUEST', module: 'SYS', label: 'Ghi nhận và xử lý yêu cầu của khách về dữ liệu cá nhân (xoá, xem, rút đồng ý) trong 72 giờ', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'BI.BRIEFING', module: 'BO', label: 'Bản tin điều hành buổi sáng toàn chuỗi; đặt chỉ tiêu doanh thu tháng', smile: '-', roles: [MG, AC] },
   { code: 'SYS.COMPLIANCE', module: 'SYS', label: 'Giấy phép (PCCC, ANTT, ATTP, nước), bảo hiểm, hợp đồng bảo trì và cảnh báo sắp hết hạn', smile: '-', roles: [MG, AC] },
@@ -281,12 +283,12 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'CONCIERGE', name: 'Hành lý, concierge', department: 'Lễ tân', roles: ['FRONT_OFFICE'], perms: ['HK.LOSTFOUND', 'FO.RES.EDIT'] },
   // Buồng phòng, kỹ thuật
   { code: 'EHK', name: 'Trưởng bộ phận buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING', 'MANAGER'], perms: ['*:HK', 'FO.RES.EDIT', 'PC.REQUEST'] },
-  { code: 'HK-SUP', name: 'Giám sát buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST', 'HK.CHECKOUT.INSPECT'] },
+  { code: 'HK-SUP', name: 'Giám sát buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST', 'HK.CHECKOUT.INSPECT', 'SYS.ANNOUNCE'] },
   { code: 'RA', name: 'Nhân viên buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'HK.CHECKOUT.INSPECT'] },
   { code: 'ENG', name: 'Kỹ thuật', department: 'Kỹ thuật', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'PC.REQUEST', 'HK.INSPECT', 'HK.MAINT', 'HK.SPARES'] },
   // Nhà hàng, spa
   { code: 'FBM', name: 'Trưởng bộ phận nhà hàng', department: 'Ẩm thực', roles: ['FNB', 'MANAGER'], perms: ['*:POS', '-SPA.BOOK', '-SPA.CONFIG', 'CH.POST', 'CH.PAYMENT', 'PC.REQUEST', 'SM.EVENT', 'SM.EVENT.TASK'] },
-  { code: 'FB-SUP', name: 'Giám sát nhà hàng, bar', department: 'Ẩm thực', roles: ['FNB'], perms: ['POS.ORDER', 'POS.DISCOUNT', 'POS.VOID', 'POS.REOPEN', 'POS.SPLIT', 'POS.PAY', 'POS.SHIFT', 'PC.REQUEST'] },
+  { code: 'FB-SUP', name: 'Giám sát nhà hàng, bar', department: 'Ẩm thực', roles: ['FNB'], perms: ['POS.ORDER', 'POS.DISCOUNT', 'POS.VOID', 'POS.REOPEN', 'POS.SPLIT', 'POS.PAY', 'POS.SHIFT', 'PC.REQUEST', 'SYS.ANNOUNCE'] },
   { code: 'FB-CASHIER', name: 'Thu ngân nhà hàng', department: 'Ẩm thực', roles: ['FNB'], perms: ['POS.ORDER', 'POS.SPLIT', 'POS.PAY', 'POS.SHIFT', 'CH.POST', 'CH.PAYMENT', 'CH.EINVOICE'] },
   { code: 'WAITER', name: 'Phục vụ', department: 'Ẩm thực', roles: ['FNB'], perms: ['POS.ORDER'] },
   { code: 'CHEF', name: 'Bếp trưởng', department: 'Ẩm thực', roles: ['FNB'], perms: ['POS.ORDER', 'PC.REQUEST'] },

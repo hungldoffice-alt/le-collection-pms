@@ -1,6 +1,7 @@
+import { VoiceAnnouncer } from '../announcements/voice-announcer.service';
 import { assertAgentCreditTx } from '../ar/ar-invoice';
 import { assertRateFloorTx } from './rate-floor';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { FolioStatus, HousekeepingStatus, PaymentMethod, ReservationStatus, BillingRoute, Gender, IdDocType } from '@lc/db';
 import { nightsBetween, toDbDate, fromDbDate, hasRooms, type IsoDate, pickAttribution } from '@lc/shared';
 import { randomBytes } from 'crypto';
@@ -40,6 +41,7 @@ export class ReservationsService {
     private readonly locks: SmartLockService,
     private readonly incidents: IncidentsService,
     private readonly owners: OwnersService,
+    @Optional() private readonly voice?: VoiceAnnouncer,
   ) {}
 
   async create(dto: CreateReservationDto, actor?: string, user?: AuthUser) {
@@ -267,6 +269,8 @@ export class ReservationsService {
     const out = await this.checkOutTx(id, actor, payments, ackOpenIncidents);
     // Báo ngay buồng phòng: phòng vừa trả cần dọn gấp (ưu tiên trên bảng phòng tới khi sạch)
     this.rt.emit([`property:${out.reservation.propertyId}`], 'hk.turnover', { reservationId: id, code: out.reservation.code, rooms: out.rooms });
+    // loa buồng phòng (nếu bật đọc tự động): phòng vừa trả cần dọn, có khách nhận hôm nay thì báo dọn gấp
+    void this.voice?.checkoutClean(out.reservation.propertyId, out.rooms);
     return out.reservation;
   }
 
