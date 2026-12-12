@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Patch
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
-import { BookSpaDto, CompleteSpaDto, CreateResourceDto, CreateSpaServiceDto, CreateTherapistDto, SpaStatusDto, UpdateSpaServiceDto } from './dto';
+import { BookSpaDto, CompleteSpaDto, CreateResourceDto, CreateSpaServiceDto, CreateTherapistDto, SpaStatusDto, UpdateSpaServiceDto, UpdateTherapistDto } from './dto';
 import { SpaService } from './spa.service';
 
 /** Lễ tân spa, quản lý; lễ tân khách sạn cũng đặt lịch spa cho khách được */
@@ -42,6 +42,19 @@ export class SpaController {
   @Perm('SPA.CONFIG')
   createTherapist(@Param('propertyId') pid: string, @Body() dto: CreateTherapistDto) {
     return this.spa.createTherapist(pid, dto);
+  }
+
+  @Allow([Role.MANAGER], 'param:propertyId')
+  @Perm('SPA.CONFIG')
+  @Get('properties/:propertyId/spa/therapists')
+  therapists(@Param('propertyId') pid: string) {
+    return this.spa.therapistsWithCommission(pid);
+  }
+
+  @Allow([Role.MANAGER], 'any')
+  @Patch('spa/therapists/:id')
+  updateTherapist(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateTherapistDto, @CurrentUser() u: AuthUser) {
+    return this.spa.updateTherapist(id, dto, u);
   }
 
   @Allow([Role.MANAGER], 'param:propertyId')

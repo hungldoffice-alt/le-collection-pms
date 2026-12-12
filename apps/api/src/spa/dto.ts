@@ -26,6 +26,15 @@ export class CreateTherapistDto {
   @IsString() @MinLength(2) @MaxLength(80) name: string;
   @IsOptional() @IsIn(['F', 'M']) gender?: 'F' | 'M';
   @IsOptional() @IsUUID() userId?: string;
+  /** Phase 46: hoa hồng, phần vạn giá khách trả (1000 = 10%) */
+  @IsOptional() @IsInt() @Min(0) @Max(10000) commissionBp?: number;
+}
+
+export class UpdateTherapistDto {
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(80) name?: string;
+  @IsOptional() @IsIn(['F', 'M']) gender?: 'F' | 'M';
+  @IsOptional() @IsInt() @Min(0) @Max(10000) commissionBp?: number;
+  @IsOptional() @IsBoolean() isActive?: boolean;
 }
 
 export class CreateResourceDto {

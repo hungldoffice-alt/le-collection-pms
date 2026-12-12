@@ -2,6 +2,7 @@ import { Prisma, RoomKind, StockDocStatus, StockDocType } from '@lc/db';
 import { fmtDate, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
 import type { TableData } from '../common/xlsx';
 import type { PrismaService } from '../prisma/prisma.service';
+import { accrueCommissionTx } from '../spa/commission';
 
 type Out = Omit<TableData, 'title'>;
 const vnd = (v: bigint) => Number(v).toLocaleString('vi-VN') + ' ₫';
@@ -288,5 +289,41 @@ export async function ownerSettlementSummary(db: PrismaService, pid: string, fro
     ],
     rows,
     totals: { gross: sum('gross'), commission: sum('commission'), consumables: sum('consumables'), mgmtFee: sum('mgmtFee'), ffe: sum('ffe'), turnover: sum('turnover'), net: sum('net') },
+  };
+}
+
+/**
+ * Phase 46: hoa hồng kỹ thuật viên spa theo ngày ghi nhận. Trước khi tính, ghi nhận nốt các lịch đã hoàn tất nay đã thu đủ.
+ * Lịch hoàn tất chưa thu đủ (folio spa còn nợ) chưa có hoa hồng, liệt kê riêng ở dòng "Chờ thu".
+ */
+export async function spaCommission(db: PrismaService, pid: string, from: IsoDate, to: IsoDate): Promise<Out> {
+  const pending = await db.spaAppointment.findMany({ where: { propertyId: pid, status: 'COMPLETED', commissionAccruedAt: null, folioLineId: { not: null } }, select: { id: true } });
+  for (const p of pending) await db.$transaction((tx) => accrueCommissionTx(tx, p.id));
+  const start = new Date(`${from}T00:00:00+07:00`);
+  const end = new Date(new Date(`${to}T00:00:00+07:00`).getTime() + 86_400_000);
+  const appts = await db.spaAppointment.findMany({
+    where: { propertyId: pid, status: 'COMPLETED', OR: [{ commissionAccruedAt: { gte: start, lt: end } }, { commissionAccruedAt: null, startsAt: { gte: start, lt: end } }] },
+    include: { therapist: { select: { name: true } } },
+  });
+  const lineIds = appts.filter((a) => a.commissionAccruedAt && a.folioLineId).map((a) => a.folioLineId!);
+  const lines = lineIds.length ? await db.folioLine.findMany({ where: { OR: [{ id: { in: lineIds } }, { reversalOfId: { in: lineIds } }] }, select: { id: true, reversalOfId: true, gross: true } }) : [];
+  const baseOf = (lid: string) => lines.filter((l) => l.id === lid || l.reversalOfId === lid).reduce((a, l) => a + l.gross, 0n);
+  const by = new Map<string, { therapist: string; count: number; base: bigint; commission: bigint; waiting: number }>();
+  for (const a of appts) {
+    const r = by.get(a.therapistId) ?? { therapist: a.therapist.name, count: 0, base: 0n, commission: 0n, waiting: 0 };
+    if (a.commissionAccruedAt) {
+      r.count++;
+      r.base += baseOf(a.folioLineId!);
+      r.commission += a.commissionAmount ?? 0n;
+    } else r.waiting++;
+    by.set(a.therapistId, r);
+  }
+  const rows = [...by.values()].sort((a, b) => a.therapist.localeCompare(b.therapist, 'vi'));
+  const sum = (k: 'count' | 'waiting') => rows.reduce((a, r) => a + r[k], 0);
+  return {
+    subtitle: `Từ ${fmtDate(from)} đến ${fmtDate(to)}: hoa hồng chỉ tính cho lịch đã hoàn tất và đã thu đủ tiền (thu tại spa) hoặc đã ghi vào phòng khách đang ở`,
+    columns: [{ key: 'therapist', label: 'Kỹ thuật viên' }, { key: 'count', label: 'Số lịch tính hoa hồng' }, { key: 'base', label: 'Doanh thu tính hoa hồng', type: 'money' }, { key: 'commission', label: 'Hoa hồng', type: 'money' }, { key: 'waiting', label: 'Lịch chờ thu tiền' }],
+    rows,
+    totals: { therapist: 'Cộng', count: sum('count'), base: rows.reduce((a, r) => a + r.base, 0n), commission: rows.reduce((a, r) => a + r.commission, 0n), waiting: sum('waiting') },
   };
 }

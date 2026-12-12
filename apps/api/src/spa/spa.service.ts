@@ -3,12 +3,13 @@ import { routeFolioTx } from '../folio/routing';
 import { assertRoomChargeLimitTx } from '../folio/room-charge';
 import { maskGuestName } from '../fnb/fnb.service';
 import { FolioStatus, Prisma, PropertyKind, Role, ReservationStatus, SpaAppointment, SpaAppointmentStatus as S, SpaSettlement } from '@lc/db';
-import { AuthUser, can } from '../auth/auth.types';
+import { AuthUser, can, hasPerm } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
 import { FolioService } from '../folio/folio.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
-import { BookSpaDto, CompleteSpaDto, CreateResourceDto, CreateSpaServiceDto, CreateTherapistDto, UpdateSpaServiceDto } from './dto';
+import { BookSpaDto, CompleteSpaDto, CreateResourceDto, CreateSpaServiceDto, CreateTherapistDto, UpdateSpaServiceDto, UpdateTherapistDto } from './dto';
+import { accrueCommissionTx } from './commission';
 
 /** Giờ mở cửa mặc định (giờ Việt Nam, UTC+7, không đổi giờ mùa hè). Dịch vụ phải kết thúc trước giờ đóng cửa. */
 export const SPA_OPEN = '09:00';
@@ -47,6 +48,18 @@ function overlapKind(e: unknown): 'therapist' | 'resource' | null {
 
 @Injectable()
 export class SpaService {
+  private commissionTimer?: NodeJS.Timeout;
+  onModuleInit() {
+    const every = +(process.env.SPA_COMMISSION_INTERVAL_MS ?? 600_000);
+    if (every > 0) {
+      this.commissionTimer = setInterval(() => void this.accruePendingCommissions().catch(() => undefined), every);
+      this.commissionTimer.unref();
+    }
+  }
+  onModuleDestroy() {
+    if (this.commissionTimer) clearInterval(this.commissionTimer);
+  }
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly folio: FolioService,
@@ -62,7 +75,8 @@ export class SpaService {
       this.prisma.spaTherapist.findMany({ where: { propertyId }, orderBy: { name: 'asc' } }),
       this.prisma.spaResource.findMany({ where: { propertyId }, orderBy: { name: 'asc' } }),
     ]);
-    return { services, therapists, resources, open: SPA_OPEN, close: SPA_CLOSE };
+    // tỷ lệ hoa hồng là thông tin lương: không trả cho màn hình đặt lịch
+    return { services, therapists: therapists.map(({ commissionBp: _c, ...t }) => t), resources, open: SPA_OPEN, close: SPA_CLOSE };
   }
 
   async createService(propertyId: string, dto: CreateSpaServiceDto, u: AuthUser) {
@@ -89,6 +103,30 @@ export class SpaService {
   async createTherapist(propertyId: string, dto: CreateTherapistDto) {
     await this.spaProperty(propertyId);
     return this.prisma.spaTherapist.create({ data: { propertyId, ...dto } });
+  }
+
+  /** Danh sách kỹ thuật viên kèm tỷ lệ hoa hồng (quản lý) */
+  therapistsWithCommission(propertyId: string) {
+    return this.prisma.spaTherapist.findMany({ where: { propertyId }, orderBy: [{ isActive: 'desc' }, { name: 'asc' }] });
+  }
+
+  async updateTherapist(id: string, dto: UpdateTherapistDto, u: AuthUser) {
+    const before = await this.prisma.spaTherapist.findUnique({ where: { id } });
+    if (!before) throw new NotFoundException('Không có kỹ thuật viên');
+    if (!hasPerm(u, 'SPA.CONFIG', before.propertyId)) throw new ForbiddenException('Cần quyền SPA.CONFIG tại cơ sở này');
+    return this.prisma.$transaction(async (tx) => {
+      const t = await tx.spaTherapist.update({ where: { id }, data: dto });
+      await this.audit.log(tx, { actor: u.username, propertyId: t.propertyId, action: 'spa.therapist.update', entity: 'spa_therapist', entityId: id, before, after: t, sensitive: dto.commissionBp !== undefined && dto.commissionBp !== before.commissionBp });
+      return t;
+    });
+  }
+
+  /** Phase 46: ghi nhận hoa hồng cho lịch đã hoàn tất mà nay đã thu đủ (chạy định kỳ và trước khi xem báo cáo) */
+  async accruePendingCommissions(propertyId?: string) {
+    const pending = await this.prisma.spaAppointment.findMany({ where: { status: S.COMPLETED, commissionAccruedAt: null, folioLineId: { not: null }, ...(propertyId ? { propertyId } : {}) }, select: { id: true }, take: 500 });
+    let accrued = 0;
+    for (const p of pending) if ((await this.prisma.$transaction((tx) => accrueCommissionTx(tx, p.id))) !== null) accrued++;
+    return { accrued, checked: pending.length };
   }
 
   async createResource(propertyId: string, dto: CreateResourceDto) {
@@ -287,7 +325,9 @@ export class SpaService {
       }
       const line = await this.folio.chargeTx(tx, { folioId, property, department: 'SPA', gross: a.price, description: routedPrefix + description, sourceKey: `SPA:${a.id}`, actor: u.username });
       const done = await tx.spaAppointment.update({ where: { id }, data: { status: S.COMPLETED, settlement: dto.settlement, folioId, folioLineId: line.id, reservationId: dto.settlement === SpaSettlement.ROOM ? (dto.reservationId ?? a.reservationId) : a.reservationId } });
-      await this.audit.log(tx, { actor: u.username, propertyId: a.propertyId, action: 'spa.complete', entity: 'spa_appointment', entityId: id, before: { status: a.status }, after: { status: S.COMPLETED, settlement: dto.settlement, folioId, folioLineId: line.id, chargedProperty: property.id } });
+      // Phase 46: ghi phòng khách đang ở thì hoa hồng ghi nhận ngay; thu tại spa thì chờ folio thu đủ
+      const commission = await accrueCommissionTx(tx, id);
+      await this.audit.log(tx, { actor: u.username, propertyId: a.propertyId, action: 'spa.complete', entity: 'spa_appointment', entityId: id, before: { status: a.status }, after: { status: S.COMPLETED, settlement: dto.settlement, folioId, folioLineId: line.id, chargedProperty: property.id, commission: commission?.toString() ?? null } });
       return { appointment: done, folioId, line };
     });
   }

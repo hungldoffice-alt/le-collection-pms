@@ -1,4 +1,4 @@
-import { Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
+import { Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
 import { permImplies } from './perm';
 import type { Me } from './api';
 
@@ -51,6 +51,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/night-audit', label: 'Kiểm toán đêm', icon: MoonStar, roles: [FO, AC, MG] },
       { href: '/requests', label: 'Yêu cầu khách', icon: BellRing, roles: [FO, MG, HK, FNB, SPA] },
       { href: '/messages', label: 'Tin nhắn khách', icon: MessagesSquare, roles: [FO, MG, SA] },
+      { href: '/transfers', label: 'Đưa đón sân bay, bến tàu', icon: CarFront, roles: [FO, MG, AC] },
       { href: '/reviews', label: 'Đánh giá khách', icon: Star, roles: [FO, MG, SA, VW] },
       { href: '/guest-services', label: 'Dịch vụ, thất lạc', icon: Luggage, roles: [FO, MG, HK] },
       { href: '/residence', label: 'Khai báo lưu trú', icon: IdCard, roles: [FO, MG] },
@@ -85,6 +86,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/revenue', label: 'Lịch giá, giới hạn bán', icon: CalendarCog, roles: [SA, MG, FO, AC] },
       { href: '/mice', label: 'Sự kiện MICE', icon: PartyPopper, roles: [SA, MG, FO, AC, FNB, HK] },
       { href: '/dashboard', label: 'Báo cáo kinh doanh', icon: ChartLine, roles: [MG, SA, AC, FO, VW] },
+      { href: '/executive', label: 'Bảng điều hành chuỗi', icon: Gauge, roles: [MG, AC] },
     ],
   },
   {
@@ -101,6 +103,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/fnb/recipes', label: 'Định mức món', icon: ScrollText, roles: [FNB, MG] },
       { href: '/kitchen', label: 'Màn hình bếp, bar', icon: ChefHat, roles: [FNB, MG] },
       { href: '/spa', label: 'Spa', icon: Flower2, roles: [SPA, MG, FO] },
+      { href: '/spa/therapists', label: 'Kỹ thuật viên, hoa hồng', icon: BadgePercent, roles: [MG] },
       { href: '/gift-vouchers', label: 'Phiếu quà tặng', icon: Gift, roles: [FNB, SPA, FO, MG, AC] },
     ],
   },
@@ -154,6 +157,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/admin/audit', label: 'Nhật ký hệ thống', icon: ScrollText, roles: [MG] },
       { href: '/privacy', label: 'Dữ liệu khách', icon: ShieldCheck, roles: [MG] },
       { href: '/security', label: 'Cảnh báo bất thường', icon: ShieldAlert, roles: [MG], perm: 'SYS.SECURITY' },
+      { href: '/licenses', label: 'Giấy phép, bảo hiểm', icon: FileBadge, roles: [MG, AC], perm: 'SYS.COMPLIANCE' },
       { href: '/ai-approvals', label: 'Duyệt thao tác trợ lý AI', icon: ShieldCheck, roles: [MG], perm: 'SYS.AI.APPROVE' },
     ],
   },

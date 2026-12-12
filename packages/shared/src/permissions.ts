@@ -68,6 +68,9 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'RM.OVERBOOK.LIMIT', module: 'FO', label: 'Đặt giới hạn bán vượt theo hạng phòng và ngày', smile: 'ROverbookingLimit', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'FO.RES.RATE.FLOOR', module: 'FO', label: 'Duyệt giá thấp hơn giá sàn của hạng phòng', smile: 'RateBelowFloor', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'FO.RES.HOUSE_USE', module: 'FO', label: 'Đặt phòng Nội bộ / Khách mời (giá 0, không tính phòng bán), gồm phòng loại Nội bộ', smile: 'RComplimentary', roles: [MG], sensitive: true, requiresAuditLog: true },
+  { code: 'FO.TRANSFER', module: 'FO', label: 'Đưa đón sân bay / bến tàu: lập chuyến, xếp xe, tài xế, hoàn tất', smile: '-', roles: [FO, MG] },
+  { code: 'FO.TRANSFER.CONFIG', module: 'FO', label: 'Danh mục xe đưa đón (số chỗ, hành lý)', smile: '-', roles: [MG] },
+  { code: 'FO.TRANSFER.COMP', module: 'FO', label: 'Miễn phí chuyến đưa đón không nằm trong gói giá', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'FO.RES.CANCEL', module: 'FO', label: 'Huỷ đặt phòng, đánh không đến (no-show)', smile: 'RCancelReservation, GCancelReservation', roles: [FO, MG], sensitive: true },
   { code: 'FO.FEE.WAIVE', module: 'FO', label: 'Miễn hoặc giảm phí huỷ, phí không đến so với chính sách', smile: 'RCancelReservation', roles: [MG], sensitive: true },
   { code: 'FO.RES.REINSTATE', module: 'FO', label: 'Khôi phục đặt phòng đã huỷ', smile: 'RCancelReservation', roles: [FO, MG] },
@@ -118,6 +121,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'POS.MENU', module: 'POS', label: 'Điểm bán, thực đơn, giá món', smile: 'IT_NewItem, IT_EditItem, ST_Item', roles: [MG] },
   { code: 'SPA.BOOK', module: 'POS', label: 'Đặt lịch, cập nhật, hoàn tất liệu trình spa', smile: 'ServiceBooking', roles: [SPA, MG, FO] },
   { code: 'SPA.CONFIG', module: 'POS', label: 'Dịch vụ, kỹ thuật viên, phòng trị liệu spa', smile: 'SB_ConfigService', roles: [MG] },
+  { code: 'SPA.COMMISSION', module: 'POS', label: 'Xem hoa hồng kỹ thuật viên spa', smile: '-', roles: [MG, AC] },
   // Kế toán, kho
   { code: 'GL.JV', module: 'BO', label: 'Lập chứng từ tay, bút toán mẫu', smile: 'GL_JVEdit, GL_JVPosting', roles: [AC, MG] },
   { code: 'GL.REVERSE', module: 'BO', label: 'Đảo chứng từ', smile: 'GL_JVEdit', roles: [AC, MG], sensitive: true },
@@ -163,6 +167,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'SYS.CONFIG.FX', module: 'SYS', label: 'Nhập tỷ giá ngoại tệ', smile: 'MOHotelConfig', roles: [MG, AC] },
   { code: 'SYS.CONFIG.MSG', module: 'SYS', label: 'Mẫu tin nhắn, email gửi khách', smile: 'MOHotelConfig', roles: [MG, SA] },
   { code: 'SYS.SECURITY', module: 'SYS', label: 'Xem và xử lý cảnh báo bất thường (đăng nhập lạ, huỷ / hoàn dồn dập, xuất dữ liệu ngoài giờ)', smile: '-', roles: [MG], sensitive: true },
+  { code: 'SYS.COMPLIANCE', module: 'SYS', label: 'Giấy phép (PCCC, ANTT, ATTP, nước), bảo hiểm, hợp đồng bảo trì và cảnh báo sắp hết hạn', smile: '-', roles: [MG, AC] },
   { code: 'SYS.AI.APPROVE', module: 'SYS', label: 'Duyệt thao tác trợ lý AI xin làm (ghi, sửa tiền, đổi giá, huỷ, xuất dữ liệu)', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'SYS.PRIVACY', module: 'SYS', label: 'Ẩn danh dữ liệu khách (luật bảo vệ dữ liệu cá nhân)', smile: '-', roles: [MG], sensitive: true },
 ];
@@ -273,7 +278,7 @@ export const LEAN_POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'KD-DP', name: 'Kinh doanh kiêm đặt phòng, online', department: LEAN, roles: ['SALES', 'FRONT_OFFICE'], perms: ['*:SM', '-SM.COMMISSION', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.RATE', 'FO.RES.CANCEL', 'FO.RES.REINSTATE', 'FO.GUEST.EDIT', 'AR.ACCOUNT', 'CH.PAYMENT'] },
   // Tại cơ sở (gán theo cơ sở; một người gán được nhiều cơ sở)
   { code: 'QL-CS', name: 'Quản lý cơ sở (kiêm trưởng lễ tân, buồng, nhà hàng)', department: LEAN, roles: ['MANAGER'], perms: ['*:FO', '*:CH', '*:HK', '*:POS', '-CH.REBATE', 'SM.RATE', 'SM.EVENT', 'AR.TRANSFER', 'PC.REQUEST', 'PC.APPROVE', 'HR.ROSTER', 'HR.ATTENDANCE', 'HR.LEAVE.APPROVE'] },
-  { code: 'LT-DN', name: 'Lễ tân đa năng (đặt phòng, thu ngân, kiểm toán đêm)', department: LEAN, roles: ['FRONT_OFFICE'], perms: ['FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.REINSTATE', 'FO.CHECKIN', 'FO.CHECKOUT', 'FO.GUEST.EDIT', 'FO.RESIDENCE', 'FO.NA', 'CH.POST', 'CH.PAYMENT', 'CH.CLOSE', 'CH.EINVOICE', 'CH.TRANSFER', 'AR.TRANSFER', 'HK.STATUS', 'HK.ASSIGN', 'HK.LOSTFOUND', 'SPA.BOOK', 'POS.ORDER', 'POS.SPLIT', 'POS.PAY', 'POS.SHIFT', 'POS.VOUCHER', 'PC.REQUEST'] },
+  { code: 'LT-DN', name: 'Lễ tân đa năng (đặt phòng, thu ngân, kiểm toán đêm)', department: LEAN, roles: ['FRONT_OFFICE'], perms: ['FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.REINSTATE', 'FO.CHECKIN', 'FO.CHECKOUT', 'FO.GUEST.EDIT', 'FO.RESIDENCE', 'FO.NA', 'CH.POST', 'CH.PAYMENT', 'CH.CLOSE', 'CH.EINVOICE', 'CH.TRANSFER', 'AR.TRANSFER', 'HK.STATUS', 'HK.ASSIGN', 'HK.LOSTFOUND', 'SPA.BOOK', 'POS.ORDER', 'POS.SPLIT', 'POS.PAY', 'POS.SHIFT', 'POS.VOUCHER', 'PC.REQUEST', 'FO.TRANSFER'] },
   { code: 'BP-KT', name: 'Buồng phòng kiêm kỹ thuật', department: LEAN, roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST'] },
   { code: 'NH-DN', name: 'Nhà hàng đa năng (phục vụ kiêm thu ngân, bar)', department: LEAN, roles: ['FNB'], perms: ['POS.ORDER', 'POS.SPLIT', 'POS.PAY', 'POS.SHIFT', 'POS.VOUCHER', 'CH.POST', 'CH.PAYMENT', 'CH.EINVOICE', 'PC.REQUEST'] },
   { code: 'SPA-DN', name: 'Spa đa năng (lễ tân spa kiêm kỹ thuật viên)', department: LEAN, roles: ['SPA'], perms: ['SPA.BOOK', 'POS.SHIFT', 'POS.VOUCHER', 'CH.POST', 'CH.PAYMENT', 'CH.CLOSE', 'CH.EINVOICE', 'PC.REQUEST'] },
