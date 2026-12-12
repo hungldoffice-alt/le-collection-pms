@@ -26,7 +26,24 @@ export interface WorkOrderRow {
   doneAt: string | null;
   doneBy: string | null;
   resultNote: string | null;
+  /** Phase 107: thiết bị còn bảo hành lúc báo hỏng: hạn hãng phải phản hồi */
+  warrantyRespondBy?: string | null;
   asset: { code: string; name: string; location: string | null } | null;
+}
+/** Phase 107: phụ tùng thiết yếu của thiết bị */
+export interface SpareRow {
+  id: string;
+  asset: { id: string; code: string; name: string; location: string | null; isCritical: boolean };
+  item: { id: string; code: string; name: string; unit: string };
+  minSpareQty: number;
+  onHand: number;
+  shortfall: number;
+  note: string | null;
+}
+export interface Coverage {
+  asset: { id: string; code: string; name: string; serialNo: string | null; location: string | null };
+  warranty: { active: boolean; expiresAt: string | null; supplier: { id: string; code: string; name: string; phone: string | null; email: string | null } | null; slaHours: number | null; contact: string | null; respondBy: string | null };
+  spares: SpareRow[];
 }
 export const WO_KIND_LABEL: Record<WorkOrderRow['kind'], string> = { CORRECTIVE: 'Sửa chữa', PREVENTIVE_INSPECTION: 'Kiểm tra phòng ngừa (tự động)', SCHEDULED_SERVICE: 'Bảo dưỡng định kỳ' };
 export const WO_STATUS_LABEL: Record<WorkOrderRow['status'], string> = { OPEN: 'Mới mở', IN_PROGRESS: 'Đang làm', DONE: 'Hoàn tất', CANCELLED: 'Huỷ' };

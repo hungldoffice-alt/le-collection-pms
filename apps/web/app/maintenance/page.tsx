@@ -32,6 +32,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
         <label className="flex items-center gap-1"><input type="checkbox" name="all" value="1" defaultChecked={!!searchParams.all} /> Cả phiếu đã đóng</label>
         <button className="rounded-md border border-border px-2 py-1">Xem</button>
         {isManager && <ScanButton pid={pid} />}
+        <a href={`/maintenance/spares?p=${pid}`} className="text-primary underline-offset-2 hover:underline">Phụ tùng thiết yếu, bảo hành</a>
       </form>
       <section className="space-y-2">
         <h2 className="font-medium">Sức khoẻ thiết bị trọng yếu</h2>
@@ -69,7 +70,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
                   <tr key={w.id} className="border-t border-border align-top">
                     <td className="px-3 py-2"><div className="font-medium">{w.title}</div>{w.asset && <div className="text-xs text-muted-foreground">{w.asset.code} {w.asset.name}</div>}{w.description && <div className="text-xs text-muted-foreground">{w.description}</div>}</td>
                     <td className="px-3 py-2 text-xs">{WO_KIND_LABEL[w.kind]}</td>
-                    <td className="px-3 py-2 text-xs whitespace-nowrap">{fmtDateTime(w.openedAt)}<br />{w.openedBy}</td>
+                    <td className="px-3 py-2 text-xs whitespace-nowrap">{fmtDateTime(w.openedAt)}<br />{w.openedBy}{w.warrantyRespondBy && <div className={cn(['OPEN', 'IN_PROGRESS'].includes(w.status) && new Date(w.warrantyRespondBy).getTime() < Date.now() ? 'text-destructive' : 'text-info')}>Hãng phản hồi trước {fmtDateTime(w.warrantyRespondBy)}</div>}</td>
                     <td className="px-3 py-2 text-xs">{WO_STATUS_LABEL[w.status]}{w.doneAt && <div className="text-muted-foreground">{w.doneBy}, {fmtDateTime(w.doneAt)}{w.resultNote ? `: ${w.resultNote}` : ''}</div>}</td>
                     <td className="px-3 py-2"><WorkOrderActions pid={pid} w={w} /></td>
                   </tr>

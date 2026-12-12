@@ -68,7 +68,8 @@ Bước 3–4 ghi đè CSDL đang chạy: chỉ làm khi giám đốc đồng ý
 
 ### 2.4 Chuyển sang máy dự phòng
 
-Khi máy chủ hỏng phần cứng: cài theo `deploy/README.md` trên máy khác, chép tệp `.env` (giữ nguyên `JWT_SECRET`, `REDIS_PASSWORD`, khoá webhook), chép bản sao lưu mới nhất, rồi làm mục 2.3 từ bước 5. Đổi DNS / địa chỉ webhook ngân hàng sang máy mới.
+Đã dựng vùng dự phòng (bản sao CSDL chạy liên tục, Phase 108): làm theo `docs/DR_MULTI_REGION.md` mục 4, RTO dưới 15 phút. Chưa có thì:
+khi máy chủ hỏng phần cứng: cài theo `deploy/README.md` trên máy khác, chép tệp `.env` (giữ nguyên `JWT_SECRET`, `REDIS_PASSWORD`, khoá webhook), chép bản sao lưu mới nhất, rồi làm mục 2.3 từ bước 5. Đổi DNS / địa chỉ webhook ngân hàng sang máy mới.
 
 ## 3. Redis
 
@@ -112,4 +113,4 @@ Cuối sự cố ghi: giờ bắt đầu, giờ hết, nguyên nhân, đã khôi
 ## 7. Kiểm tra định kỳ
 
 - Hàng tuần: `verify-restore.sh` trên bản mới nhất (kết quả 0 lỗi), mở thử một bản dự phòng lễ tân.
-- Hàng quý: diễn tập mục 2.3 trên máy thử, tính thời gian khôi phục.
+- Hàng quý: diễn tập mục 2.3 trên máy thử, tính thời gian khôi phục. Có vùng dự phòng thì diễn tập thêm `docs/DR_MULTI_REGION.md` mục 7.
