@@ -22,3 +22,4 @@ export * from './inspection';
 export * from './print-i18n';
 export * from './ops';
 export * from './finance-ops';
+export * from './tax-ops';

@@ -1,4 +1,5 @@
 import { BuyerType, EInvoiceStatus } from '@lc/db';
+import { EINVOICE_TAX_CATEGORIES } from '@lc/shared';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, NotEquals, ValidateNested } from 'class-validator';
 
@@ -30,6 +31,8 @@ export class AdjustLineDto {
   /** Đơn giá chưa thuế, VND, có thể âm khi điều chỉnh giảm */
   @Matches(/^-?\d{1,13}$/) unitPrice: string;
   @IsIn([0, 500, 800, 1000]) vatBp: number;
+  /** Phase 93: nhóm thuế của dòng điều chỉnh (mặc định Dịch vụ khác) */
+  @IsOptional() @IsIn(EINVOICE_TAX_CATEGORIES as unknown as string[]) taxCategory?: string;
 }
 
 export class AdjustDto {

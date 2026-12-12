@@ -1,7 +1,10 @@
 import { runsBackground } from '../common/runtime-role';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { BuyerType, EInvoiceKind as K, EInvoiceStatus as S, FolioStatus, Prisma, Role } from '@lc/db';
-import { randomBytes } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
+import { einvoiceSla, fmtDateTime, type EInvoiceTaxCategory } from '@lc/shared';
+import { OutboundWebhookService } from '../integrations/outbound-webhook.service';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { can, type AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { legalEntityFor } from '../common/legal-entity';
@@ -10,7 +13,7 @@ import { EmailProvider } from '../messaging/providers';
 import { RedisService } from '../redis/redis.service';
 import { buildLines, paymentLabel, symbolFor, vatNote, type InvLine } from './build';
 import type { AdjustDto, BuyerDto, CompanyDto, ReplaceDto, SeriesDto } from './dto';
-import { VnptClient, vnptConfig, VnptTransportError, type VnptInvoice, type VnptResult } from './providers/vnpt';
+import { changeXml, publishXml, VnptClient, vnptConfig, VnptTransportError, type VnptInvoice, type VnptResult } from './providers/vnpt';
 import { vndWords } from './words';
 
 const TZ_MS = 7 * 3_600_000;
@@ -37,6 +40,8 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly redis: RedisService,
+    @Optional() private readonly rt?: RealtimeGateway,
+    @Optional() private readonly hooks?: OutboundWebhookService,
   ) {}
 
   onModuleInit() {
@@ -223,7 +228,7 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
     if (open) throw new ConflictException('Đang có hoá đơn thay thế chờ cấp mã cho hoá đơn này');
     const s = await this.seriesFor(o.propertyId);
     const buyer = this.buyerData(dto);
-    const lines = o.lines.map(({ lineNo, name, unit, quantity, unitPrice, net, vatBp, vat, amount }) => ({ lineNo, name, unit, quantity, unitPrice, net, vatBp, vat, amount }));
+    const lines = o.lines.map(({ lineNo, name, unit, quantity, unitPrice, net, vatBp, vat, amount, taxCategory }) => ({ lineNo, name, unit, quantity, unitPrice, net, vatBp, vat, amount, taxCategory: (taxCategory ?? 'OTHER_SERVICES') as EInvoiceTaxCategory }));
     const inv = await this.prisma.$transaction(async (tx) => {
       const out = await this.create(tx, { propertyId: o.propertyId, folioId: o.folioId, kind: K.REPLACEMENT, relatedId: id, template: s.template, symbol: symbolFor(new Date(), s.suffix), provider: s.provider, paymentMethod: o.paymentMethod, lines, net: o.net, vat: o.vat, total: o.total, excluded: o.excluded, reason: dto.reason.trim(), ...buyer, actor: user.username });
       await this.audit.log(tx, { actor: user.username, propertyId: o.propertyId, action: 'einvoice.replace', entity: 'einvoice', entityId: out.id, before: { id, symbol: o.symbol, number: o.number }, after: { reason: dto.reason, buyerType: buyer.buyerType } });
@@ -243,7 +248,7 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
     const lines: InvLine[] = dto.lines.map((l, i) => {
       const net = BigInt(l.unitPrice) * BigInt(l.quantity);
       const vat = (net * BigInt(l.vatBp) + (net >= 0n ? 5000n : -5000n)) / 10000n;
-      return { lineNo: i + 1, name: l.name.trim(), unit: l.unit?.trim() || 'Lần', quantity: l.quantity, unitPrice: BigInt(l.unitPrice), net, vatBp: l.vatBp, vat, amount: net + vat };
+      return { lineNo: i + 1, name: l.name.trim(), unit: l.unit?.trim() || 'Lần', quantity: l.quantity, unitPrice: BigInt(l.unitPrice), net, vatBp: l.vatBp, vat, amount: net + vat, taxCategory: (l.taxCategory ?? 'OTHER_SERVICES') as EInvoiceTaxCategory };
     });
     const net = lines.reduce((a, l) => a + l.net, 0n);
     const vat = lines.reduce((a, l) => a + l.vat, 0n);
@@ -290,8 +295,10 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** DEMO: số liên tục theo ký hiệu (khoá theo ký hiệu để không trùng, không nhảy số) */
-  private async dispatchDemo(inv: { id: string; template: string; symbol: string }) {
+  private async dispatchDemo(inv: NonNullable<Awaited<ReturnType<EInvoiceService['loadForSend']>>>) {
     const id = inv.id;
+    // Phase 93: chế độ thử nghiệm cũng lưu bản XML (cùng cấu trúc gửi VNPT) để đối chiếu
+    await this.archiveXml(inv, publishXml(await this.vnptBody(inv)));
     await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'einvoice:' + inv.template + inv.symbol}))`;
       const fresh = await tx.eInvoice.findUniqueOrThrow({ where: { id } });
@@ -305,7 +312,8 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async markIssued(tx: Tx, inv: { id: string; propertyId: string; kind: K; relatedId: string | null; symbol: string; lookupCode: string }, r: { number: number; taxAuthorityCode: string | null; providerRef: string }) {
-    await tx.eInvoice.update({ where: { id: inv.id }, data: { status: S.ISSUED, number: r.number, issuedAt: new Date(), taxAuthorityCode: r.taxAuthorityCode, providerRef: r.providerRef, lookupUrl: `${webUrl()}/invoice/${inv.lookupCode}`, attempts: { increment: 1 }, error: null } });
+    const now = new Date();
+    await tx.eInvoice.update({ where: { id: inv.id }, data: { status: S.ISSUED, number: r.number, issuedAt: now, cqtReceivedAt: r.taxAuthorityCode ? now : null, taxAuthorityCode: r.taxAuthorityCode, providerRef: r.providerRef, lookupUrl: `${webUrl()}/invoice/${inv.lookupCode}`, attempts: { increment: 1 }, error: null } });
     if (inv.kind === K.REPLACEMENT && inv.relatedId) await tx.eInvoice.update({ where: { id: inv.relatedId }, data: { status: S.REPLACED } });
     await this.audit.log(tx, { propertyId: inv.propertyId, action: 'einvoice.issued', entity: 'einvoice', entityId: inv.id, after: { symbol: inv.symbol, number: r.number, taxAuthorityCode: r.taxAuthorityCode, providerRef: r.providerRef } });
   }
@@ -336,6 +344,7 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
         }
         if (!res) {
           const body = await this.vnptBody(inv);
+          await this.archiveXml(inv, inv.kind === K.ORIGINAL ? publishXml(body) : changeXml(inv.kind as 'REPLACEMENT' | 'ADJUSTMENT', body));
           if (inv.kind === K.ORIGINAL) res = await client.publish(body, pattern, inv.symbol);
           else {
             const orig = await this.prisma.eInvoice.findUniqueOrThrow({ where: { id: inv.relatedId! }, select: { lookupCode: true, provider: true } });
@@ -365,6 +374,52 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
     } finally {
       await unlock();
     }
+  }
+
+  /**
+   * Phase 93: lưu nguyên văn bản XML gửi đi (mỗi nội dung khác nhau một bản, không sửa, không xoá) và mốc gửi lần đầu.
+   */
+  private async archiveXml(inv: { id: string; provider: string; attempts: number; submittedAt: Date | null }, xml: string) {
+    const sha256 = createHash('sha256').update(xml, 'utf8').digest('hex');
+    await this.prisma.eInvoiceXmlArchive.createMany({ data: [{ invoiceId: inv.id, attempt: inv.attempts + 1, provider: inv.provider, xml, sha256 }], skipDuplicates: true });
+    await this.prisma.eInvoice.update({ where: { id: inv.id }, data: { xmlSha256: sha256, ...(inv.submittedAt ? {} : { submittedAt: new Date() }) } });
+  }
+
+  /** Bản XML đã gửi của một hoá đơn (mới nhất trước) */
+  async xmlArchives(id: string) {
+    const inv = await this.prisma.eInvoice.findUnique({ where: { id }, select: { id: true, propertyId: true } });
+    if (!inv) throw new NotFoundException('Không có hoá đơn');
+    return this.prisma.eInvoiceXmlArchive.findMany({ where: { invoiceId: id }, orderBy: { createdAt: 'desc' } });
+  }
+
+  private get alertAfterMin() {
+    return +(process.env.EINVOICE_ALERT_AFTER_MIN ?? 60);
+  }
+
+  /** Phase 93: hoá đơn chưa có mã của cơ quan thuế quá hạn trong ngày (chậm, lỗi, sang ngày) */
+  async slaIssues(propertyId: string | undefined, now = new Date()) {
+    const rows = await this.prisma.eInvoice.findMany({
+      where: { status: { in: [S.PENDING, S.FAILED] }, createdAt: { gte: new Date(now.getTime() - 31 * 86_400_000) }, ...(propertyId ? { propertyId } : {}) },
+      select: { id: true, propertyId: true, kind: true, status: true, symbol: true, total: true, createdAt: true, submittedAt: true, attempts: true, error: true, alertedAt: true, provider: true },
+      orderBy: { createdAt: 'asc' },
+      take: 500,
+    });
+    return rows.map((r) => ({ ...r, sla: einvoiceSla(r, now, this.alertAfterMin) })).filter((r) => r.sla !== 'OK');
+  }
+
+  /** Báo một lần cho mỗi hoá đơn trễ: sự kiện thời gian thực cho cơ sở và webhook (EINVOICE_ALERT_WEBHOOK_URL hoặc ALERT_WEBHOOK_URL) */
+  async alertLate(now = new Date()) {
+    const issues = (await this.slaIssues(undefined, now)).filter((r) => !r.alertedAt);
+    const url = process.env.EINVOICE_ALERT_WEBHOOK_URL || process.env.ALERT_WEBHOOK_URL;
+    for (const r of issues) {
+      const n = await this.prisma.eInvoice.updateMany({ where: { id: r.id, alertedAt: null }, data: { alertedAt: now } });
+      if (!n.count) continue;
+      const title = r.sla === 'MISSED_DAY' ? `Hoá đơn ${r.symbol} lập ${fmtDateTime(r.createdAt)} chưa có mã CQT, đã sang ngày` : r.sla === 'FAILED' ? `Hoá đơn ${r.symbol} gửi lỗi: ${r.error ?? ''}` : `Hoá đơn ${r.symbol} chưa có mã CQT sau ${this.alertAfterMin} phút`;
+      const payload = { kind: 'einvoice.late', invoiceId: r.id, propertyId: r.propertyId, sla: r.sla, status: r.status, attempts: r.attempts, createdAt: r.createdAt, severity: r.sla === 'LATE' ? 'MEDIUM' : 'HIGH', title };
+      this.rt?.emit([`property:${r.propertyId}`], 'EINVOICE_ALERT', payload);
+      if (url) await this.hooks?.enqueue('einvoice.late', url, payload).catch((e) => this.log.warn(`Không gửi được cảnh báo hoá đơn: ${(e as Error).message}`));
+    }
+    return issues.length;
   }
 
   private loadForSend(id: string) {
@@ -506,7 +561,8 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
         const due = await this.prisma.eInvoice.findMany({ where: { status: S.ISSUED, buyerEmail: { not: null }, sentToBuyerAt: null, emailAttempts: { lt: 3 }, issuedAt: { gte: new Date(now.getTime() - 7 * 86_400_000) }, ...(propertyId ? { propertyId } : {}) }, take: 100 });
         for (const inv of due) if ((await this.deliver(inv, inv.buyerEmail!)).ok) emailed++;
       }
-      return { created, issued, failed, emailed };
+      const alerted = await this.alertLate(now).catch((e) => (this.log.warn(`Cảnh báo hoá đơn trễ: ${(e as Error).message}`), 0));
+      return { created, issued, failed, emailed, alerted };
     } finally {
       await unlock();
     }
@@ -556,7 +612,7 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
       items: rows.map((r) => ({
         id: r.id, kind: r.kind, status: r.status, symbol: r.symbol, template: r.template, number: r.number, issuedAt: r.issuedAt, createdAt: r.createdAt, taxAuthorityCode: r.taxAuthorityCode,
         buyerType: r.buyerType, buyer: r.buyerCompany ?? r.buyerName ?? 'Người tiêu dùng', buyerTaxCode: r.buyerTaxCode, net: r.net, vat: r.vat, total: r.total, error: r.error, auto: r.auto, folioId: r.folioId, relatedId: r.relatedId, lookupUrl: r.lookupUrl,
-        provider: r.provider, hasEmail: !!r.buyerEmail, emailedAt: r.sentToBuyerAt, emailError: r.emailError,
+        provider: r.provider, xmlSha256: r.xmlSha256, submittedAt: r.submittedAt, hasEmail: !!r.buyerEmail, emailedAt: r.sentToBuyerAt, emailError: r.emailError,
       })),
     };
   }

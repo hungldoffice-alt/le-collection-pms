@@ -1,4 +1,4 @@
-import { ComplianceKind } from '@lc/db';
+import { ComplianceKind, Role } from '@lc/db';
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -13,6 +13,10 @@ export class ComplianceDocDto {
   @IsOptional() @IsInt() @Min(1) @Max(365) renewalLeadDays?: number;
   @IsOptional() @IsString() @MaxLength(500) note?: string;
   @IsOptional() @IsBoolean() isActive?: boolean;
+  /** Phase 95: chi phí gia hạn dự kiến (VND), vai trò phụ trách gia hạn, nhà cung cấp tự gia hạn */
+  @IsOptional() @Matches(/^\d{0,13}$/, { message: 'Chi phí gia hạn là số nguyên VND' }) renewalCost?: string;
+  @IsOptional() @IsIn(Object.values(Role)) ownerRole?: Role;
+  @IsOptional() @IsBoolean() autoRenew?: boolean;
 }
 
 /** Gia hạn: lập bản mới, bản cũ ngừng theo dõi */
@@ -21,4 +25,5 @@ export class RenewDocDto {
   @IsOptional() @Matches(DATE) issueDate?: string;
   @Matches(DATE) expiryDate: string;
   @IsOptional() @IsString() @MaxLength(500) note?: string;
+  @IsOptional() @Matches(/^\d{0,13}$/, { message: 'Chi phí gia hạn là số nguyên VND' }) renewalCost?: string;
 }

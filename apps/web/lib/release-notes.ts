@@ -24,6 +24,20 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-19',
+    date: '2026-12-12',
+    title: 'Hoá đơn điện tử tách nhóm thuế và lưu bản gửi đi; lãi lỗ trước và sau phân bổ; theo dõi tên miền, chữ ký số; hoá đơn mua từ 5 triệu; đối chiếu thuế năm',
+    prs: 'Gia cố Phase 93–96',
+    items: [
+      { kind: 'Thay đổi', text: 'Hoá đơn điện tử: mỗi dòng ghi rõ nhóm (lưu trú, ăn uống, đồ uống có cồn, spa, phí phục vụ...) với đúng thuế suất của dòng đó. Bản gửi đi được lưu lại kèm dấu vân tay (sha256) để đối chiếu khi cần.', roles: [AC, MG, FO] },
+      { kind: 'Mới', text: 'Trang Hoá đơn điện tử báo đỏ khi có hoá đơn chưa có mã của cơ quan thuế sau 60 phút, gửi lỗi, hoặc đã sang ngày: hoá đơn máy tính tiền phải gửi trong ngày.', roles: [AC, MG, FO] },
+      { kind: 'Thay đổi', text: 'Báo cáo "Lãi lỗ toàn chuỗi theo cơ sở" có thêm cột phân bổ chi phí văn phòng công ty: GOP trước phân bổ và lợi nhuận sau phân bổ đặt cạnh nhau.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Trang Giấy phép có thêm tài sản số của công ty: tên miền, chữ ký số, chứng chỉ SSL, thuê bao OTA, email. Báo trước 45 và 15 ngày, kèm chi phí gia hạn 12 tháng tới.', roles: [AC, MG] },
+      { kind: 'Thay đổi', text: 'Trả nhà cung cấp hoá đơn từ 5 triệu qua ngân hàng: nhập số chứng từ chuyển khoản. Trả tiền mặt thì hệ thống hỏi xác nhận và tự loại thuế GTGT của hoá đơn đó khỏi khấu trừ.', roles: [AC] },
+      { kind: 'Mới', text: 'Trang "Đối chiếu thuế năm": doanh thu trên PMS, hoá đơn điện tử, tiền khách trả trước cuối năm và hoá đơn mua trả tiền mặt trên một trang, tải được Excel cho thanh tra, kiểm toán.', roles: [AC, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-18',
     date: '2026-12-12',
     title: 'Nhắc nợ tự động và khoá tín dụng; buồng phòng kiểm phòng khi trả phòng; chứng từ ghi sổ MISA / FAST; KPI tháng',

@@ -88,6 +88,13 @@ export class EInvoiceController {
     return this.ex.send(res, u, q.format, { module: 'HOA_DON_BAN_RA', propertyId, title: 'Bảng kê hoá đơn bán ra', subtitle: `Từ ${fmtDate(q.from)} đến ${fmtDate(q.to)}`, date: q.to, grid: rows, csvName: `HOA_DON_BAN_RA_${propertyId}_${q.from}_${q.to}.csv` });
   }
 
+  /** Phase 93: hoá đơn chưa có mã CQT quá hạn trong ngày (chậm, lỗi, sang ngày) */
+  @Allow(R.CASHIER, 'param:propertyId')
+  @Get('properties/:propertyId/einvoices/late')
+  late(@Param('propertyId') propertyId: string) {
+    return this.e.slaIssues(propertyId);
+  }
+
   /** Quản lý chạy ngay tác vụ tự xuất và gửi (bình thường chạy mỗi 5 phút) */
   @Allow([Role.MANAGER, Role.ACCOUNTANT], 'param:propertyId')
   @Post('properties/:propertyId/einvoices/run')
@@ -102,6 +109,13 @@ export class EInvoiceController {
   @Get('einvoices/:id')
   get(@Param('id', ParseUUIDPipe) id: string) {
     return this.e.get(id);
+  }
+
+  /** Phase 93: bản XML đã gửi nhà cung cấp / cơ quan thuế (nguyên văn, sha256) */
+  @Allow(R.FINANCE, 'einvoice')
+  @Get('einvoices/:id/xml')
+  xml(@Param('id', ParseUUIDPipe) id: string) {
+    return this.e.xmlArchives(id);
   }
 
   @Allow(R.CASHIER, 'einvoice')

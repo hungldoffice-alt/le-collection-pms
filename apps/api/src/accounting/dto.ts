@@ -127,6 +127,15 @@ export class SettlementDto {
   @IsOptional() @IsString() @MaxLength(300) description?: string;
   /** Phase 49: các hoá đơn được trả bằng khoản chi này (trả NCC); hoá đơn lệch đối chiếu chưa duyệt thì bị chặn */
   @IsOptional() @IsArray() @ArrayMaxSize(100) @IsUUID('all', { each: true }) purchaseInvoiceIds?: string[];
+  /** Phase 96: số chứng từ chuyển khoản (bắt buộc khi trả hoá đơn từ 5 triệu qua ngân hàng) */
+  @IsOptional() @IsString() @MaxLength(80) nonCashPaymentRef?: string;
+  /** Phase 96: xác nhận trả tiền mặt hoá đơn từ 5 triệu (mất khấu trừ thuế) */
+  @IsOptional() @IsBoolean() acknowledgeCashNonDeductible?: boolean;
+}
+
+export class NonCashRefDto {
+  @IsString() @MinLength(4) @MaxLength(80) ref: string;
+  @Matches(DATE) paidAt: string;
 }
 
 export class PartnerQuery {

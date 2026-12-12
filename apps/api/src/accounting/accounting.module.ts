@@ -1,4 +1,5 @@
 import { JournalExportController, JournalExportService } from './journal-export';
+import { TaxAuditController, TaxAuditService } from './tax-audit';
 import { Global, Module } from '@nestjs/common';
 import { AccountingController } from './accounting.controller';
 import { AccountingService } from './accounting.service';
@@ -10,5 +11,5 @@ import { StatementsService } from './statements.service';
 
 /** Global: Night Audit, chia SC, hoa hồng ghi sổ qua LedgerService. */
 @Global()
-@Module({ controllers: [AccountingController, PayablesController, StatementsController, JournalExportController], providers: [LedgerService, AccountingService, PayablesService, StatementsService, JournalExportService], exports: [LedgerService] })
+@Module({ controllers: [AccountingController, PayablesController, StatementsController, JournalExportController, TaxAuditController], providers: [LedgerService, AccountingService, PayablesService, StatementsService, JournalExportService, TaxAuditService], exports: [LedgerService] })
 export class AccountingModule {}
