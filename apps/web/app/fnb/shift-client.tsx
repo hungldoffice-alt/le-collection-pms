@@ -32,7 +32,7 @@ export function ShiftReport({ s }: { s: CashierShift }) {
 }
 
 /** Thanh ca thu ngân trên màn hình POS: mở ca với tiền đầu ca, xem số đã thu, đóng ca đếm tiền. */
-export function ShiftBar({ propertyId, outletId, shift }: { propertyId: string; outletId: string; shift: CashierShift | null }) {
+export function ShiftBar({ propertyId, outletId, shift }: { propertyId: string; outletId?: string; shift: CashierShift | null }) {
   const router = useRouter();
   const ask = useConfirm();
   const [pending, start] = useTransition();
@@ -69,7 +69,13 @@ export function ShiftBar({ propertyId, outletId, shift }: { propertyId: string; 
           {closed ? (
             <>
               <DialogHeader><DialogTitle>Đã đóng ca</DialogTitle><DialogDescription>Báo cáo ca từ {hhmm(closed.openedAt)} đến {hhmm(closed.closedAt!)}.</DialogDescription></DialogHeader>
-              <ShiftReport s={closed} />
+              <div className="print-area space-y-2">
+                <p className="hidden text-sm print:block">Biên bản bàn giao ca thu ngân: {closed.fullName ?? closed.username}, ngày kinh doanh {closed.businessDate}, {hhmm(closed.openedAt)} đến {hhmm(closed.closedAt!)}</p>
+                <ShiftReport s={closed} />
+                {closed.note && <p className="text-sm">Ghi chú: {closed.note}</p>}
+                <div className="hidden grid-cols-2 gap-8 pt-10 text-center text-sm print:grid"><span>Người giao ca</span><span>Người nhận ca / Kế toán</span></div>
+              </div>
+              <DialogFooter className="print:hidden"><button className={ui.ghost} onClick={() => window.print()}>In biên bản bàn giao</button></DialogFooter>
             </>
           ) : open === 'open' ? (
             <>
@@ -84,9 +90,9 @@ export function ShiftBar({ propertyId, outletId, shift }: { propertyId: string; 
               <ShiftReport s={shift} />
               <label className="text-xs text-muted-foreground">Tiền mặt đếm được<input className={ui.input} inputMode="numeric" value={amount} onChange={(e) => setAmount(digits(e.target.value))} /></label>
               {amount !== '' && <p className={cn('text-sm', BigInt(amount) === BigInt(shift.expectedCash) ? 'text-success' : 'text-destructive')}>Chênh lệch {money((BigInt(amount) - BigInt(shift.expectedCash)).toString())}</p>}
-              <label className="text-xs text-muted-foreground">Ghi chú<input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+              <label className="text-xs text-muted-foreground">Ghi chú{amount !== '' && BigInt(amount) !== BigInt(shift.expectedCash) && ' (bắt buộc khi có chênh lệch)'}<input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} /></label>
               {err && <Alert variant="destructive">{err}</Alert>}
-              <DialogFooter><button className={ui.primary} disabled={pending || amount === ''} onClick={async () => { if (!(await ask({ action: 'pos.shift_close', subject: `Ca thu ngân, tiền mặt đếm được ${money(amount)}`, details: ['Sau khi đóng ca không ghi thêm thanh toán vào ca này được.'] }))) return; go(() => closeShift(shift.id, amount, note.trim() || undefined), (d) => { setOpen(null); setClosed(d as CashierShift); }); }}>Đóng ca</button></DialogFooter>
+              <DialogFooter><button className={ui.primary} disabled={pending || amount === '' || (BigInt(amount) !== BigInt(shift.expectedCash) && note.trim().length < 10)} onClick={async () => { if (!(await ask({ action: 'pos.shift_close', subject: `Ca thu ngân, tiền mặt đếm được ${money(amount)}`, details: ['Sau khi đóng ca không ghi thêm thanh toán vào ca này được.'] }))) return; go(() => closeShift(shift.id, amount, note.trim() || undefined), (d) => { setOpen(null); setClosed(d as CashierShift); }); }}>Đóng ca</button></DialogFooter>
             </>
           ) : null}
         </DialogContent>

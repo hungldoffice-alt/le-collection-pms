@@ -94,6 +94,7 @@ export default async function ReservationDetail({ params, searchParams }: { para
             <Item k="Điện thoại">{r.guest.phone ? <a className="underline" href={`tel:${r.guest.phone}`}>{r.guest.phone}</a> : '–'}</Item>
             <Item k="Email"><span className="break-all">{r.guest.email ?? '–'}</span></Item>
             <Item k="Quốc tịch">{r.guest.nationality ?? '–'}</Item>
+            <Item k="Đã ở trong chuỗi">{r.guest.history && r.guest.history.stays > 0 ? <>{r.guest.history.stays} lần, {r.guest.history.nights} đêm{r.guest.history.properties > 1 ? ` tại ${r.guest.history.properties} cơ sở` : ''}, chi tiêu <Money value={r.guest.history.lifetimeSpend} />{r.guest.history.lastStay && <span className="text-muted-foreground"> · gần nhất {dmy(r.guest.history.lastStay.checkOut)} ({r.guest.history.lastStay.property})</span>}</> : 'Khách mới'}</Item>
             <Item k="Giấy tờ">{r.guest.hasIdDocument ? 'Đã có' : <Link className="underline" href={`/residence?property=${r.property.id}`}>Chưa khai báo lưu trú</Link>}</Item>
           </dl>
           {(r.specialRequest || r.note || r.guest.preferences) && (
@@ -138,7 +139,7 @@ export default async function ReservationDetail({ params, searchParams }: { para
                   <td className="px-4 py-2 text-right"><Money value={x.ratePerNight} /></td>
                   <td className="px-4 py-2 text-right">{x.extraBeds ? <>{x.extraBeds} × <Money value={x.extraBedRate} /></> : <span className="text-muted-foreground">–</span>}</td>
                   <td className="px-4 py-2 text-xs text-muted-foreground">
-                    {x.nights.length === 0 ? 'Đã nhả' : x.nights.map((n) => `${dm(n.date)}${moved ? ` (${n.room})` : ''}`).join(', ')}
+                    {x.nights.length === 0 ? 'Đã nhả' : moved && x.segments?.length ? x.segments.map((g) => `${g.room}: ${dm(g.from)}→${dm(g.to)}`).join(' · ') : x.nights.map((n) => dm(n.date)).join(', ')}
                   </td>
                 </tr>
               ))}

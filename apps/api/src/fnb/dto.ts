@@ -64,7 +64,7 @@ export class VoidDto {
 
 export class DiscountDto {
   @IsInt() @Min(0) @Max(50) pct: number;
-  @ValidateIf((o) => o.pct > 0) @IsString() @MinLength(3) @MaxLength(120) note?: string;
+  @ValidateIf((o) => o.pct > 0) @IsString() @MinLength(10, { message: 'Lý do giảm giá tối thiểu 10 ký tự' }) @MaxLength(120) note?: string;
 }
 
 export class TransferDto {
