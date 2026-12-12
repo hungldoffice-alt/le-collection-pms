@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Gender, IdDocType, ReservationStatus, StayOccupant } from '@lc/db';
-import { fromDbDate, toDbDate } from '@lc/shared';
+import { RESIDENCE_STATUS_LABEL, fromDbDate, residenceStatus, toDbDate } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { OccupantInput, SetOccupantsDto } from './dto';
@@ -79,8 +79,8 @@ export class ResidenceService {
       const dup = list.map((o) => o.idNumber).filter((v, i, a) => v && a.indexOf(v) !== i);
       if (dup.length) throw new BadRequestException(`Số giấy tờ ${dup[0]} bị nhập trùng`);
 
-      // Giữ trạng thái đã khai báo cho người không đổi thông tin
-      const declared = new Map(res.occupants.filter((o) => o.declaredAt).map((o) => [fingerprint(o), o]));
+      // Giữ trạng thái đã khai báo / đã xuất file cho người không đổi thông tin
+      const declared = new Map(res.occupants.filter((o) => o.declaredAt || o.exportedAt).map((o) => [fingerprint(o), o]));
       await tx.stayOccupant.deleteMany({ where: { reservationId } });
       let kept = 0;
       for (const o of list) {
@@ -89,7 +89,7 @@ export class ResidenceService {
           declared.delete(fingerprint(o));
           kept++;
         }
-        await tx.stayOccupant.create({ data: { ...o, reservationId, declaredAt: prev?.declaredAt ?? null, declaredBy: prev?.declaredBy ?? null } });
+        await tx.stayOccupant.create({ data: { ...o, reservationId, declaredAt: prev?.declaredAt ?? null, declaredBy: prev?.declaredBy ?? null, exportedAt: prev?.exportedAt ?? null, exportedBy: prev?.exportedBy ?? null } });
       }
       // Khách chính: bổ sung giấy tờ vào hồ sơ khách để lần sau điền sẵn
       const p = list.find((o) => o.isPrimary);
@@ -142,10 +142,47 @@ export class ResidenceService {
         stays: stays.length,
         people: all.length,
         declared: all.filter((o) => o.declaredAt).length,
+        exported: all.filter((o) => o.status === 'EXPORTED').length,
         ready: all.filter((o) => !o.declaredAt && o.missing.length === 0).length,
         incomplete: all.filter((o) => o.missing.length > 0).length + stays.reduce((a, s) => a + s.short, 0),
         foreign: all.filter((o) => o.kind === 'FOREIGN').length,
       },
+    };
+  }
+
+  /**
+   * Phase 105: khách đang ở (đã nhận phòng, có đêm hôm nay) chưa khai báo trên cổng trước nửa đêm:
+   * từng người chưa khai (kể cả đã xuất file mà chưa đánh dấu), người còn thiếu thông tin, và đặt phòng nhập thiếu người.
+   * Không trả số giấy tờ: danh sách này dùng cho cảnh báo.
+   */
+  async pending(propertyId: string, date: string) {
+    const d = toDbDate(date);
+    const rows = await this.prisma.reservation.findMany({
+      where: { propertyId, status: ReservationStatus.CHECKED_IN, checkIn: { lte: d }, checkOut: { gt: d } },
+      select: { id: true, code: true, adults: true, children: true, guest: { select: { fullName: true } }, rooms: { select: { room: { select: { number: true } } } }, occupants: { where: { leftAt: null } } },
+      orderBy: { code: 'asc' },
+    });
+    const items = rows
+      .map((r) => {
+        const open = r.occupants.filter((o) => !o.declaredAt && !o.anonymizedAt);
+        return {
+          reservationId: r.id,
+          code: r.code,
+          guest: r.guest.fullName,
+          rooms: r.rooms.map((x) => x.room.number),
+          pending: open.filter((o) => !o.exportedAt).length,
+          exported: open.filter((o) => o.exportedAt).length,
+          incomplete: open.filter((o) => missingFields(o).length > 0).length,
+          notEntered: Math.max(0, r.adults + r.children - r.occupants.length),
+        };
+      })
+      .filter((x) => x.pending + x.exported + x.notEntered > 0);
+    return {
+      propertyId,
+      date,
+      items,
+      total: items.reduce((a, x) => a + x.pending + x.exported + x.notEntered, 0),
+      byStatus: { PENDING: items.reduce((a, x) => a + x.pending, 0), EXPORTED: items.reduce((a, x) => a + x.exported, 0), NOT_ENTERED: items.reduce((a, x) => a + x.notEntered, 0) },
     };
   }
 
@@ -171,9 +208,12 @@ export class ResidenceService {
       const s = String(v ?? '');
       return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
-    await this.prisma.$transaction((tx) =>
-      this.audit.log(tx, { actor, propertyId, action: 'residence.export', entity: 'property', entityId: propertyId, after: { date, kind, rows: ok.length, skipped: people.length - ok.length }, sensitive: true }),
-    );
+    await this.prisma.$transaction(async (tx) => {
+      // Phase 105: người có trong file chuyển sang "đã xuất file" (chờ khai trên cổng)
+      const ids = ok.filter(({ o }) => !o.declaredAt && o.status === 'PENDING').map(({ o }) => o.id);
+      if (ids.length) await tx.stayOccupant.updateMany({ where: { id: { in: ids }, exportedAt: null, declaredAt: null }, data: { exportedAt: new Date(), exportedBy: actor ?? null } });
+      await this.audit.log(tx, { actor, propertyId, action: 'residence.export', entity: 'property', entityId: propertyId, after: { date, kind, rows: ok.length, skipped: people.length - ok.length, markedExported: ids.length }, sensitive: true });
+    });
     return {
       filename: `${kind === 'VN' ? 'LUU_TRU' : 'NA17'}_${propertyId}_${date}.csv`,
       body: '﻿' + rows.map((r) => r.map(esc).join(',')).join('\r\n') + '\r\n',
@@ -244,6 +284,9 @@ export class ResidenceService {
       entryPort: o.entryPort,
       declaredAt: o.declaredAt,
       declaredBy: o.declaredBy,
+      exportedAt: o.exportedAt,
+      status: residenceStatus(o),
+      statusLabel: RESIDENCE_STATUS_LABEL[residenceStatus(o)],
       missing: o.anonymizedAt ? [] : missingFields(o),
       anonymized: !!o.anonymizedAt,
     };

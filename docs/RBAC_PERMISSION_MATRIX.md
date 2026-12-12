@@ -205,6 +205,9 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `HR.TIMESHEET` | Khoá bảng công tháng | ✓ |  |  |  |  |  |  |  | ✓ |
 | `HR.TIMESHEET.UNLOCK` | Mở khoá bảng công | ✓ |  |  |  |  |  |  |  |  |
 | `HR.SOP.CERTIFY` | Cấp / thu hồi chứng chỉ SOP (Night Audit, thu ngân, duyệt giá dưới sàn) | ✓ |  |  |  |  |  |  |  |  |
+| `SM.GROUP.FOC` | Cho phòng-đêm miễn phí (FOC) của đoàn theo hợp đồng đại lý, thu hồi khi đoàn giảm phòng | ✓ |  |  |  |  |  | ✓ |  |  |
+| `SM.REBATE` | Bậc thưởng sản lượng năm của hợp đồng đại lý, xem sản lượng phòng-đêm, trích trước thưởng (Nợ 521 / Có 3388) | ✓ |  | ✓ |  |  |  |  |  |  |
+| `HK.SPARES` | Phụ tùng thiết yếu theo thiết bị (mức tồn tối thiểu), nhà cung cấp bảo hành và thời gian phản hồi | ✓ |  |  | ✓ |  |  |  | ✓ |  |
 | `HR.LABOR.FORECAST` | Dự báo số người cần theo bộ phận 14 ngày tới, so với lịch phân ca | ✓ |  |  |  |  |  |  |  | ✓ |
 | `HR.HEADCOUNT` | Định biên theo bộ phận, cảnh báo hợp đồng sắp hết hạn, BHXH | ✓ |  |  |  |  |  |  |  | ✓ |
 | `HR.KPI` | Bảng KPI tháng theo bộ phận: xem, chốt để tính thưởng, huỷ chốt | ✓ |  |  |  |  |  |  |  | ✓ |

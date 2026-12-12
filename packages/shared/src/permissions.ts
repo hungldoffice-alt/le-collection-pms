@@ -193,6 +193,9 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'HR.TIMESHEET', module: 'HR', label: 'Khoá bảng công tháng', smile: 'HR Timesheet', roles: [MG, HRr] },
   { code: 'HR.TIMESHEET.UNLOCK', module: 'HR', label: 'Mở khoá bảng công', smile: 'HR Timesheet', roles: [MG], sensitive: true },
   { code: 'HR.SOP.CERTIFY', module: 'HR', label: 'Cấp / thu hồi chứng chỉ SOP (Night Audit, thu ngân, duyệt giá dưới sàn)', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
+  { code: 'SM.GROUP.FOC', module: 'SM', label: 'Cho phòng-đêm miễn phí (FOC) của đoàn theo hợp đồng đại lý, thu hồi khi đoàn giảm phòng', smile: '-', roles: [MG, SA], requiresAuditLog: true },
+  { code: 'SM.REBATE', module: 'SM', label: 'Bậc thưởng sản lượng năm của hợp đồng đại lý, xem sản lượng phòng-đêm, trích trước thưởng (Nợ 521 / Có 3388)', smile: '-', roles: [MG, AC], requiresAuditLog: true },
+  { code: 'HK.SPARES', module: 'HK', label: 'Phụ tùng thiết yếu theo thiết bị (mức tồn tối thiểu), nhà cung cấp bảo hành và thời gian phản hồi', smile: '-', roles: [HK, MG, ST] },
   { code: 'HR.LABOR.FORECAST', module: 'HR', label: 'Dự báo số người cần theo bộ phận 14 ngày tới, so với lịch phân ca', smile: '-', roles: [MG, HRr] },
   { code: 'HR.HEADCOUNT', module: 'HR', label: 'Định biên theo bộ phận, cảnh báo hợp đồng sắp hết hạn, BHXH', smile: '-', roles: [MG, HRr] },
   { code: 'HR.KPI', module: 'HR', label: 'Bảng KPI tháng theo bộ phận: xem, chốt để tính thưởng, huỷ chốt', smile: '-', roles: [MG, HRr], requiresAuditLog: true },
@@ -280,7 +283,7 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'EHK', name: 'Trưởng bộ phận buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING', 'MANAGER'], perms: ['*:HK', 'FO.RES.EDIT', 'PC.REQUEST'] },
   { code: 'HK-SUP', name: 'Giám sát buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST', 'HK.CHECKOUT.INSPECT'] },
   { code: 'RA', name: 'Nhân viên buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'HK.CHECKOUT.INSPECT'] },
-  { code: 'ENG', name: 'Kỹ thuật', department: 'Kỹ thuật', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'PC.REQUEST', 'HK.INSPECT', 'HK.MAINT'] },
+  { code: 'ENG', name: 'Kỹ thuật', department: 'Kỹ thuật', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'PC.REQUEST', 'HK.INSPECT', 'HK.MAINT', 'HK.SPARES'] },
   // Nhà hàng, spa
   { code: 'FBM', name: 'Trưởng bộ phận nhà hàng', department: 'Ẩm thực', roles: ['FNB', 'MANAGER'], perms: ['*:POS', '-SPA.BOOK', '-SPA.CONFIG', 'CH.POST', 'CH.PAYMENT', 'PC.REQUEST', 'SM.EVENT', 'SM.EVENT.TASK'] },
   { code: 'FB-SUP', name: 'Giám sát nhà hàng, bar', department: 'Ẩm thực', roles: ['FNB'], perms: ['POS.ORDER', 'POS.DISCOUNT', 'POS.VOID', 'POS.REOPEN', 'POS.SPLIT', 'POS.PAY', 'POS.SHIFT', 'PC.REQUEST'] },
