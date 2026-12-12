@@ -27,6 +27,13 @@ export class ReservationsController {
     return this.desk.list(propertyId, q);
   }
 
+  /** Phòng trống ở các cơ sở chị em (chỉ số đếm theo hạng, không lộ khách / folio cơ sở khác) */
+  @Allow([Role.FRONT_OFFICE, Role.MANAGER, Role.SALES], 'param:propertyId')
+  @Get('properties/:propertyId/sister-availability')
+  sisterAvailability(@Param('propertyId') propertyId: string, @Query('from') from: string, @Query('to') to: string) {
+    return this.desk.sisterAvailability(propertyId, from, to);
+  }
+
   /** Phòng trống mọi đêm trong khoảng, theo hạng phòng, kèm giá gốc (để tạo đặt phòng). */
   @Allow([Role.FRONT_OFFICE, Role.MANAGER, Role.SALES], 'param:propertyId')
   @Get('properties/:propertyId/availability')

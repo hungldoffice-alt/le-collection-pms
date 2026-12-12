@@ -27,6 +27,15 @@ async function run<T>(fn: () => Promise<T>, paths: string[] = [], notice?: (data
 }
 const send = <T>(path: string, method: string, body?: unknown) => api<T>(path, { method, body: JSON.stringify(body ?? {}) });
 
+export type SisterAvailability = { from: string; to: string; nights: number; properties: { propertyId: string; name: string; available: number; roomTypes: { code: string; name: string; maxAdults: number; baseRate: string; available: number; totalRooms: number }[] }[] };
+export const sisterAvailability = async (propertyId: string, from: string, to: string) => {
+  try {
+    return { data: await api<SisterAvailability>(`/properties/${propertyId}/sister-availability?from=${from}&to=${to}`) };
+  } catch (e) {
+    return { error: e instanceof ApiError ? (Array.isArray(e.message) ? e.message.join(', ') : e.message) : 'Không tải được phòng trống cơ sở chị em' };
+  }
+};
+
 export const availability = async (propertyId: string, from: string, to: string) => {
   try {
     return { data: await api<Availability>(`/properties/${propertyId}/availability?from=${from}&to=${to}`) };
@@ -60,7 +69,7 @@ export const folioDetail = async (folioId: string) => {
   }
 };
 export const addCharge = (folioId: string, resId: string, body: { department: string; gross: string; description: string }) => run(() => send(`/folios/${folioId}/charges`, 'POST', body), [`/reservations/${resId}`], () => ({ text: `Đã ghi phí ${body.description}: ${vnd(body.gross)}` }));
-export const addPayment = (folioId: string, resId: string, body: { method: string; amount?: string; currency?: string; foreignAmount?: string; reference?: string; voucherCode?: string; isDeposit?: boolean }) => run(() => send(`/folios/${folioId}/payments`, 'POST', body), [`/reservations/${resId}`], () => ({ text: `${body.isDeposit ? 'Đã nhận tiền cọc' : 'Đã thu'} ${body.currency && body.currency !== 'VND' ? `${body.foreignAmount ?? ''} ${body.currency}` : vnd(body.amount)}` }));
+export const addPayment = (folioId: string, resId: string, body: { method: string; amount?: string; currency?: string; foreignAmount?: string; reference?: string; voucherCode?: string; isDeposit?: boolean; reason?: string }) => run(() => send(`/folios/${folioId}/payments`, 'POST', body), [`/reservations/${resId}`], () => ({ text: `${body.isDeposit ? 'Đã nhận tiền cọc' : 'Đã thu'} ${body.currency && body.currency !== 'VND' ? `${body.foreignAmount ?? ''} ${body.currency}` : vnd(body.amount)}` }));
 export const addWaitlist = (body: Record<string, unknown>) => run(() => send<{ id: string; code: string }>('/reservations/waitlist', 'POST', body));
 export const confirmWaitlist = (id: string) => run(() => send(`/reservations/${id}/confirm-waitlist`, 'POST', {}), [`/reservations/${id}`]);
 export const reinstate = (id: string) => run(() => send(`/reservations/${id}/reinstate`, 'POST'), [`/reservations/${id}`], async () => { const w = await who(id); return { text: `Đã khôi phục đặt phòng ${w.code}` }; });

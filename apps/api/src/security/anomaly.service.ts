@@ -87,9 +87,9 @@ export class AnomalyService implements OnModuleInit, OnModuleDestroy {
     const out: NewAlert[] = [];
     const base = { actor: r.actor, propertyId: r.propertyId, auditLogId: r.id };
     // 1a. Sai mật khẩu liên tiếp
-    if (r.action === 'auth.login_failed' && r.actor) {
+    if ((r.action === 'auth.login_failed' || r.action === 'auth.login_locked') && r.actor) {
       const since = new Date(r.at.getTime() - cfg.loginFailWindowMin * 60_000);
-      const n = await this.prisma.auditLog.count({ where: { actor: r.actor, action: 'auth.login_failed', at: { gte: since, lte: r.at } } });
+      const n = await this.prisma.auditLog.count({ where: { actor: r.actor, action: { in: ['auth.login_failed', 'auth.login_locked'] }, at: { gte: since, lte: r.at } } });
       if (n >= cfg.loginFailMax) {
         const bucket = Math.floor(r.at.getTime() / (cfg.loginFailWindowMin * 60_000));
         out.push({ ...base, kind: 'LOGIN_FAILED_REPEAT', severity: 'HIGH', title: `Tài khoản ${r.actor} nhập sai mật khẩu ${n} lần trong ${cfg.loginFailWindowMin} phút`, detail: { count: n, windowMin: cfg.loginFailWindowMin, ip: ip(r.after) }, dedupeKey: `login_fail:${r.actor}:${bucket}` });

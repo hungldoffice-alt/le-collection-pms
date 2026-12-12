@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { CONFIRM_RULES, MIN_REASON, type ConfirmAction } from '@lc/shared';
+import { CONFIRM_RULES, reasonMin, type ConfirmAction } from '@lc/shared';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
@@ -58,7 +58,8 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const reversible = opts?.reversible ?? level === 1;
   const danger = opts?.danger ?? level >= 2;
   const typeOk = level < 3 || !opts?.typeToConfirm || typed.trim() === opts.typeToConfirm.trim();
-  const ok = (!needReason || reason.trim().length >= MIN_REASON) && typeOk;
+  const minReason = opts ? reasonMin(opts.action) : 3;
+  const ok = (!needReason || reason.trim().length >= minReason) && typeOk;
 
   return (
     <Ctx.Provider value={ask}>

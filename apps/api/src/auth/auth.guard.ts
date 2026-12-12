@@ -39,7 +39,8 @@ export class AuthGuard implements CanActivate {
     const propertyId = rule.scope === 'any' ? null : await this.resolveProperty(rule.scope, req);
     if (can(user, rule.roles, propertyId)) {
       const perm = this.reflector.getAllAndOverride<string | undefined>(PERM, targets);
-      if (perm && !hasPerm(user, perm, propertyId)) throw new ForbiddenException(`Bạn chưa được cấp quyền: ${permLabel(perm)}`);
+      // 'A|B' = có một trong các quyền là đủ
+      if (perm && !perm.split('|').some((c) => hasPerm(user, c, propertyId))) throw new ForbiddenException(`Bạn chưa được cấp quyền: ${perm.split('|').map(permLabel).join(' hoặc ')}`);
       return true;
     }
     // VIEWER: chỉ đọc. Mọi phương thức ghi, route chỉ ADMIN và route @Sensitive đều bị chặn.

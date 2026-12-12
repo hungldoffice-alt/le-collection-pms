@@ -1,8 +1,9 @@
-import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { hashPassword, verifyPassword } from '@lc/db';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { RedisService } from '../redis/redis.service';
 import type { AuthUser } from './auth.types';
 
 @Injectable()
@@ -11,7 +12,34 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly audit: AuditService,
+    private readonly redis: RedisService,
   ) {}
+
+  private readonly log = new Logger('Auth');
+
+  /** Giới hạn đăng nhập sai: theo tên đăng nhập (mặc định 5 lần / 15 phút) và theo IP (30 lần / 15 phút). */
+  private loginLimits() {
+    return {
+      userMax: +(process.env.LOGIN_MAX_FAILS ?? 5),
+      ipMax: +(process.env.LOGIN_IP_MAX_FAILS ?? 30),
+      windowSec: +(process.env.LOGIN_LOCK_SECONDS ?? 900),
+    };
+  }
+
+  /** Redis lỗi thì không chặn đăng nhập (ghi log), để sự cố Redis không khoá cả khách sạn. */
+  private async safe<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
+    try {
+      return await fn();
+    } catch (e) {
+      this.log.warn(`Giới hạn đăng nhập bỏ qua do Redis lỗi: ${(e as Error).message}`);
+      return fallback;
+    }
+  }
+
+  private tooMany(ttl: number): never {
+    const min = Math.max(1, Math.ceil(ttl / 60));
+    throw new HttpException({ statusCode: 429, message: `Đăng nhập sai quá nhiều lần. Thử lại sau ${min} phút hoặc liên hệ CNTT để mở khoá.` }, HttpStatus.TOO_MANY_REQUESTS);
+  }
 
   /** Vé ngắn hạn để trình duyệt mở WebSocket realtime (không gọi REST được) */
   async socketTicket(user: AuthUser) {
@@ -20,15 +48,26 @@ export class AuthService {
   }
 
   async login(username: string, password: string, device?: { ip?: string; ua?: string }) {
-    const u = await this.prisma.user.findUnique({ where: { username: username.trim().toLowerCase() }, include: { roles: true } });
+    const ip = device?.ip || 'unknown';
+    const name = username.trim().toLowerCase();
+    const lim = this.loginLimits();
+    const userKey = `login:user:${name}`;
+    const ipKey = `login:ip:${ip}`;
+    const [byUser, byIp] = await this.safe(() => Promise.all([this.redis.peek(userKey), this.redis.peek(ipKey)]), [{ count: 0, ttl: 0 }, { count: 0, ttl: 0 }]);
+    if (byUser.count >= lim.userMax) this.tooMany(byUser.ttl);
+    if (byIp.count >= lim.ipMax) this.tooMany(byIp.ttl);
+    const u = await this.prisma.user.findUnique({ where: { username: name }, include: { roles: true } });
     // Luôn chạy scrypt kể cả khi không có tài khoản để thời gian phản hồi không lộ tên đăng nhập.
     const ok = verifyPassword(password, u?.passwordHash ?? 'scrypt$00000000000000000000000000000000$' + '0'.repeat(64));
     if (!u || !ok || !u.isActive) {
-      await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: username, action: 'auth.login_failed', entity: 'user', entityId: u?.id, after: device }));
+      const [nUser] = await this.safe(() => Promise.all([this.redis.bump(userKey, lim.windowSec), this.redis.bump(ipKey, lim.windowSec)]), [0, 0]);
+      const locked = nUser >= lim.userMax;
+      await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: username, action: locked ? 'auth.login_locked' : 'auth.login_failed', entity: 'user', entityId: u?.id, after: { ...device, fails: nUser } }));
       // chỉ nói tài khoản bị khoá khi mật khẩu đúng, để không lộ tài khoản nào tồn tại
       if (u && ok && !u.isActive) throw new UnauthorizedException(`Tài khoản đang bị khoá${u.lockReason ? `: ${u.lockReason}` : ''}. Liên hệ bộ phận CNTT.`);
       throw new UnauthorizedException('Sai tên đăng nhập hoặc mật khẩu');
     }
+    await this.safe(() => this.redis.clear(userKey), undefined);
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: u.id }, data: { lastLoginAt: new Date() } });
       await this.audit.log(tx, { actor: u.username, action: 'auth.login', entity: 'user', entityId: u.id, after: device });
