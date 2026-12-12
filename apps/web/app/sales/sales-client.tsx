@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from '@/components/pms/date-input';
 import { NumInput } from '@/components/ui/num-input';
 import { useState, useTransition } from 'react';
 import { vnd, type CommissionRow, type SalesAgent, type SalesContract } from '@/lib/api';
@@ -78,8 +79,8 @@ export function ContractForm({ propertyId, agents, roomTypes }: { propertyId: st
         {f.rateType === 'COMMISSION' && <label className="flex items-center gap-1 text-xs"><NumInput type="number" min={0} max={50} step={0.5} className={input} value={f.commissionPct} onChange={(e) => set('commissionPct', +e.target.value || 0)} />%</label>}
       </div>
       <div className="grid grid-cols-2 gap-2 text-xs">
-        <label>Từ ngày<input type="date" className={input} value={f.validFrom} onChange={(e) => set('validFrom', e.target.value)} /></label>
-        <label>Đến ngày<input type="date" className={input} value={f.validTo} onChange={(e) => set('validTo', e.target.value)} /></label>
+        <label>Từ ngày<DateInput className={input} value={f.validFrom} onChange={(e) => set('validFrom', e.target.value)} /></label>
+        <label>Đến ngày<DateInput className={input} value={f.validTo} onChange={(e) => set('validTo', e.target.value)} /></label>
       </div>
       <select className={input} value={f.allotmentKind} onChange={(e) => set('allotmentKind', e.target.value)}>
         <option value="SOFT">Allotment giữ mềm (tự nhả khi qua cut-off)</option>
@@ -108,8 +109,8 @@ export function AllotmentForm({ contract, defaultFrom }: { contract: SalesContra
   return (
     <div className="flex w-full flex-wrap items-end gap-2 rounded-md bg-muted p-2 text-xs">
       <label>Hạng<select className={input} value={f.roomTypeId} onChange={(e) => setF({ ...f, roomTypeId: e.target.value })}>{contract.rates.map((r) => <option key={r.roomTypeId} value={r.roomTypeId}>{r.roomType.name}</option>)}</select></label>
-      <label>Từ đêm<input type="date" className={input} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
-      <label>Đến đêm<input type="date" className={input} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
+      <label>Từ đêm<DateInput className={input} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
+      <label>Đến đêm<DateInput className={input} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
       <label>Số phòng<NumInput type="number" min={0} className={cn(input, 'w-20')} value={f.rooms} onChange={(e) => setF({ ...f, rooms: +e.target.value || 0 })} /></label>
       {contract.allotmentKind === 'HARD' && <label className="min-w-48 flex-1">Lý do (khi nhả bớt, chỉ quản lý)<input className={input} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></label>}
       <button className={primary} disabled={pending} onClick={() => act(() => setAllotment(contract.id, { ...f, reason: f.reason || undefined }), (d: { nights: number }) => `Đã đặt ${f.rooms} phòng cho ${d.nights} đêm`)}>Lưu</button>
@@ -130,8 +131,8 @@ export function BookingForm({ contract, defaultFrom }: { contract: SalesContract
   return (
     <div className="w-full space-y-2 rounded-md bg-muted p-2 text-xs">
       <div className="flex flex-wrap items-end gap-2">
-        <label>Đến<input type="date" className={input} value={f.checkIn} onChange={(e) => { setF({ ...f, checkIn: e.target.value }); setRooms(null); }} /></label>
-        <label>Đi<input type="date" className={input} value={f.checkOut} onChange={(e) => { setF({ ...f, checkOut: e.target.value }); setRooms(null); }} /></label>
+        <label>Đến<DateInput className={input} value={f.checkIn} onChange={(e) => { setF({ ...f, checkIn: e.target.value }); setRooms(null); }} /></label>
+        <label>Đi<DateInput className={input} value={f.checkOut} onChange={(e) => { setF({ ...f, checkOut: e.target.value }); setRooms(null); }} /></label>
         <button className={ghost} disabled={pending} onClick={() => act(async () => {
           const r = await freeRooms(contract.propertyId, f.checkIn, f.checkOut, types);
           if (r.data) { setRooms(r.data); setSel([]); }
@@ -213,8 +214,8 @@ export function HardBlockStatement({ contract, businessDate }: { contract: Sales
     <div className="w-full space-y-2 rounded-md border border-warning/30 bg-warning/5 p-2 text-xs">
       <div className="flex flex-wrap items-end gap-2">
         <span className="font-medium">Phòng mua đứt không dùng</span>
-        <label>Từ đêm<input type="date" className={input} value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></label>
-        <label>Đến trước<input type="date" className={input} value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></label>
+        <label>Từ đêm<DateInput className={input} value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></label>
+        <label>Đến trước<DateInput className={input} value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></label>
         <button className={ghost} disabled={pending} onClick={() => act(async () => {
           const r = await hardBlockStatement(contract.id, range.from, range.to);
           if (r.data) setSt(r.data);

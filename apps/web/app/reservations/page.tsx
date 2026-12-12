@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/pms/date-input';
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { Suspense } from 'react';
@@ -99,8 +100,8 @@ export default async function Reservations({ searchParams: sp }: { searchParams:
         <select name="dateField" defaultValue={f.dateField ?? 'stay'} className={ui.input} aria-label="Lọc theo ngày">
           {DATE_FIELDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
-        <input type="date" name="from" defaultValue={f.from} className={ui.input} aria-label="Từ ngày" />
-        <input type="date" name="to" defaultValue={f.to} className={ui.input} aria-label="Đến ngày" />
+        <DateInput name="from" defaultValue={f.from} className={ui.input} aria-label="Từ ngày" />
+        <DateInput name="to" defaultValue={f.to} className={ui.input} aria-label="Đến ngày" />
         <select name="channel" defaultValue={f.channel ?? ''} className={ui.input} aria-label="Nguồn">
           <option value="">Mọi nguồn</option>
           {cat?.sources.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}

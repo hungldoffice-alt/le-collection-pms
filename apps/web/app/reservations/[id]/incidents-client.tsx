@@ -1,4 +1,5 @@
 'use client';
+import { fmtDateTime } from '@lc/shared';
 import { useState, useTransition } from 'react';
 import { INCIDENT_CATEGORY_VI, INCIDENT_STATUS_VI, type KeyCredential, type StayIncident } from '@/lib/api';
 import { ui } from '@/lib/ui';
@@ -6,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { addIncident, reissueKeys, updateIncident } from '../actions';
 
 const SEV_VI = { LOW: 'Nhẹ', MEDIUM: 'Vừa', HIGH: 'Nặng' } as const;
-const time = (s: string) => new Date(s).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const time = (s: string) => fmtDateTime(s);
 
 /** Phase 30: sự cố trong kỳ ở: ghi nhận, đang xử lý, đóng kèm cách bù đắp cho khách */
 export function IncidentsPanel({ resId, list, rooms, canEdit, canResolve }: { resId: string; list: StayIncident[]; rooms: string[]; canEdit: boolean; canResolve: boolean }) {

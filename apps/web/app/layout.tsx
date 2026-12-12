@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { hasRooms } from '@lc/shared';
 import { BottomNav, ModuleBar, PropertyStripe, Sidebar } from '@/components/pms/app-shell';
+import { BrandMark } from '@/components/pms/brand';
 import { BusinessDate, CommandPalette, InboxBell, PropertySwitcher, QuickCreate, UserMenu, type ShellProperty } from '@/components/pms/topbar';
 import type { Me } from '@/lib/api';
 import { PROPERTY_COOKIE, SIDEBAR_COOKIE } from '@/lib/property-pages';
@@ -16,13 +17,15 @@ import { ConfirmProvider } from '@/components/pms/confirm';
 import { FeedbackProvider } from '@/components/pms/feedback';
 import { UnsavedGuard } from '@/components/pms/unsaved';
 import { PwaRegister } from '@/components/pms/pwa';
+import { WhatsNew } from '@/components/pms/whats-new';
+import { LATEST_RELEASE, unseen } from '@/lib/release-notes';
 import './globals.css';
 
 // Be Vietnam Pro: chữ giao diện, thiết kế cho tiếng Việt, chữ số đều. Lora: tiêu đề, nét boutique.
 const sans = Be_Vietnam_Pro({ subsets: ['latin', 'vietnamese'], weight: ['400', '500', '600', '700'], variable: '--font-sans', display: 'swap' });
 const display = Lora({ subsets: ['latin', 'vietnamese'], weight: ['500', '600', '700'], variable: '--font-display', display: 'swap' });
 
-export const metadata: Metadata = { title: 'Le Collection PMS', description: 'Hệ thống quản lý chuỗi Le Collection', appleWebApp: { capable: true, title: 'Le Collection', statusBarStyle: 'default' }, icons: { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' } };
+export const metadata: Metadata = { title: 'Le Collection PMS', description: 'Hệ thống quản lý chuỗi Le Collection', appleWebApp: { capable: true, title: 'Le Collection', statusBarStyle: 'default' }, icons: { icon: [{ url: '/icons/icon-192.png', type: 'image/png', sizes: '192x192' }], apple: '/icons/apple-touch-icon.png' } };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#FAF9F6' };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -36,9 +39,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     );
   }
   // Vai trò và quyền để menu chỉ hiện phân hệ dùng được (máy chủ API vẫn kiểm lại từng thao tác)
-  const [full, props] = user
-    ? await Promise.all([api<Me>('/auth/me').catch(() => null), api<ShellProperty[]>('/properties').catch(() => [] as ShellProperty[])])
-    : [null, [] as ShellProperty[]];
+  const [full, props, release] = user
+    ? await Promise.all([
+        api<Me>('/auth/me').catch(() => null),
+        api<ShellProperty[]>('/properties').catch(() => [] as ShellProperty[]),
+        api<{ lastSeen: string | null }>('/auth/me/release').catch(() => null),
+      ])
+    : [null, [] as ShellProperty[], null];
+  // "Có gì mới" sau mỗi lần cập nhật máy: chỉ khi đọc được trạng thái đã xem (lỗi mạng thì không làm phiền)
+  const fresh = full && release ? unseen(release.lastSeen, full.roles.map((r) => r.role)) : [];
   // Cơ sở làm việc: tài khoản cấp chuỗi thấy mọi cơ sở và chọn được "Toàn chuỗi"; còn lại chỉ cơ sở được phân
   const chain = !!full?.roles.some((r) => r.propertyId === null);
   const mine = chain ? props : props.filter((p) => full?.roles.some((r) => r.propertyId === p.id));
@@ -56,10 +65,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <ConfirmProvider>
           {user && <IdleLock />}
           {user && <UnsavedGuard />}
+          {user && fresh.length > 0 && <WhatsNew notes={fresh} latest={LATEST_RELEASE} />}
           <header className="sticky top-0 z-40 border-b border-border bg-white/80 pt-[env(safe-area-inset-top)] text-foreground backdrop-blur-md print:hidden">
             <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-2 sm:px-4">
-              <Link href="/" className="mr-1 flex shrink-0 items-baseline gap-1.5 lg:w-[13.5rem]">
-                <span className="font-display text-lg font-semibold text-primary"><span className="sm:hidden">LC</span><span className="hidden sm:inline">Le Collection</span></span>
+              <Link href="/" className="mr-1 flex shrink-0 items-center gap-2 lg:w-[13.5rem]">
+                <BrandMark className="h-9" />
+                <span className="font-display text-lg font-semibold text-primary"><span className="hidden sm:inline">Le Collection</span></span>
                 <span className="hidden text-xs text-muted-foreground sm:inline">PMS</span>
               </Link>
               {user && (

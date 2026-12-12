@@ -1,3 +1,4 @@
+import { fmtDate } from '@lc/shared';
 import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ReportFrequency, ReportPeriod, type ReportSchedule } from '@lc/db';
 import { addDays, type IsoDate } from '@lc/shared';
@@ -76,7 +77,7 @@ export function isDue(s: Pick<ReportSchedule, 'frequency' | 'weekday' | 'monthDa
   return true;
 }
 
-const fmt = (v: unknown, t?: string) => (v === null || v === undefined || v === '' ? '' : t === 'money' || t === 'int' ? Number(v).toLocaleString('vi-VN') : t === 'percent' ? `${Number(v).toLocaleString('vi-VN')}%` : String(v));
+const fmt = (v: unknown, t?: string) => (v === null || v === undefined || v === '' ? '' : t === 'money' || t === 'int' ? Number(v).toLocaleString('vi-VN') : t === 'percent' ? `${Number(v).toLocaleString('vi-VN')}%` : t === 'date' ? fmtDate(String(v)) : String(v));
 
 /**
  * Báo cáo gửi định kỳ do người dùng tự đặt (ASTA: "báo cáo đã lên lịch").

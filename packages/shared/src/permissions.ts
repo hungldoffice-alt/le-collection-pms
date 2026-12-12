@@ -9,7 +9,7 @@
  * Tài khoản cũ chỉ có vai trò (không chức danh) giữ nguyên quyền: mỗi vai trò có sẵn bộ quyền mặc định = đúng những gì vai trò đó làm được trước đây.
  */
 
-export type RoleCode = 'ADMIN' | 'MANAGER' | 'FRONT_OFFICE' | 'ACCOUNTANT' | 'HOUSEKEEPING' | 'SPA' | 'FNB' | 'SALES' | 'STOREKEEPER' | 'HR' | 'VIEWER';
+export type RoleCode = 'ADMIN' | 'MANAGER' | 'FRONT_OFFICE' | 'ACCOUNTANT' | 'HOUSEKEEPING' | 'SPA' | 'FNB' | 'SALES' | 'STOREKEEPER' | 'HR' | 'VIEWER' | 'EXTERNAL_AUDITOR';
 
 export const ROLE_LABELS: Record<RoleCode, string> = {
   ADMIN: 'Quản trị hệ thống',
@@ -23,6 +23,7 @@ export const ROLE_LABELS: Record<RoleCode, string> = {
   STOREKEEPER: 'Kho',
   HR: 'Nhân sự',
   VIEWER: 'Chỉ xem',
+  EXTERNAL_AUDITOR: 'Kiểm toán độc lập (chỉ đọc sổ sách)',
 };
 
 export type ModuleKey = 'FO' | 'CH' | 'HK' | 'SM' | 'POS' | 'BO' | 'HR' | 'SYS';
@@ -62,6 +63,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'FO.RES.NEW', module: 'FO', label: 'Tạo đặt phòng, đặt chờ, sao chép, đặt theo hợp đồng / đoàn', smile: 'RNewReservation, RCopyReservation, GNewReservation', roles: [FO, MG, SA] },
   { code: 'FO.RES.EDIT', module: 'FO', label: 'Sửa đặt phòng: đổi phòng, đổi ngày, giường phụ, ở ghép, dịch vụ kèm', smile: 'RChangeReservation, GChangeReservation, FD_Share', roles: [FO, MG, HK, SA] },
   { code: 'FO.RES.RATE', module: 'FO', label: 'Đổi giá phòng thủ công', smile: 'RChangeRate, RateOveride', roles: [FO, MG], sensitive: true },
+  { code: 'FO.RES.RESTRICTION', module: 'FO', label: 'Nhận đặt phòng vi phạm giới hạn bán (ngừng bán, CTA, CTD, số đêm tối thiểu / tối đa), có lý do', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'FO.RES.OVERBOOK', module: 'FO', label: 'Bán vượt: nhận đặt phòng theo hạng khi hết phòng (trong giới hạn bán vượt), chuyển khách sang nơi khác', smile: 'ROverbooking', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'RM.OVERBOOK.LIMIT', module: 'FO', label: 'Đặt giới hạn bán vượt theo hạng phòng và ngày', smile: 'ROverbookingLimit', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'FO.RES.RATE.FLOOR', module: 'FO', label: 'Duyệt giá thấp hơn giá sàn của hạng phòng', smile: 'RateBelowFloor', roles: [MG], sensitive: true, requiresAuditLog: true },

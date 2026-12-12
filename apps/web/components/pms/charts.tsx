@@ -1,4 +1,4 @@
-import { dm, weekday } from '@/lib/format';
+import { dm, dmHeader, weekday } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 /**
@@ -36,7 +36,7 @@ export function OccupancyBars({ data, fill, today, height = 160, bare, className
       <div className={cn('mt-1 flex gap-[2px] text-2xs text-muted-foreground', !bare && 'mr-9', bare && 'sr-only')}>
         {data.map((d, i) => (
           <div key={d.date} className={cn('flex-1 overflow-visible whitespace-nowrap tabular-nums', d.date === today && 'font-semibold text-foreground')}>
-            {i % every === 0 ? dm(d.date) : ''}
+            {i % every === 0 ? dmHeader(d.date) : ''}
           </div>
         ))}
       </div>

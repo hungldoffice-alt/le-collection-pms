@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from '@/components/pms/date-input';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
@@ -67,7 +68,7 @@ export function AssetDialog({ props, suppliers, defaultProperty }: { props: Prop
           {f.source === 'PAYABLE' ? (
             <label className="space-y-1">Nhà cung cấp<select className={ui.input} value={f.supplierId} onChange={set('supplierId')}><option value="">Chọn nhà cung cấp</option>{suppliers.filter((s) => s.isActive).map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}</select></label>
           ) : <label className="space-y-1">Vị trí<input className={ui.input} value={f.location} onChange={set('location')} placeholder="Phòng giặt" /></label>}
-          <label className="space-y-1">Ngày mua / ghi tăng<input type="date" className={ui.input} value={f.acquiredOn} onChange={set('acquiredOn')} /></label>
+          <label className="space-y-1">Ngày mua / ghi tăng<DateInput className={ui.input} value={f.acquiredOn} onChange={set('acquiredOn')} /></label>
           <label className="space-y-1">Tháng bắt đầu khấu hao<input type="month" className={ui.input} value={f.startMonth} onChange={set('startMonth')} /><span className="text-xs text-muted-foreground">Để trống = tháng ghi tăng</span></label>
           <label className="space-y-1">Nguyên giá (đ)<input className={ui.input} inputMode="numeric" value={f.cost} onChange={set('cost')} /></label>
           {f.source === 'OPENING' ? (
@@ -128,7 +129,7 @@ export function DisposeDialog({ asset, today }: { asset: AssetRow; today: string
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 text-sm sm:grid-cols-2">
-          <label className="space-y-1">Ngày thanh lý<input type="date" className={ui.input} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+          <label className="space-y-1">Ngày thanh lý<DateInput className={ui.input} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
           <label className="space-y-1">Tiền thu (đ)<input className={ui.input} inputMode="numeric" value={f.proceeds} onChange={(e) => setF({ ...f, proceeds: digits(e.target.value) })} placeholder="0" /></label>
           {f.proceeds && <label className="space-y-1">Thu bằng<select className={ui.input} value={f.proceedsMethod} onChange={(e) => setF({ ...f, proceedsMethod: e.target.value })}><option value="CASH">Tiền mặt (1111)</option><option value="BANK">Chuyển khoản (1121)</option></select></label>}
           <label className="space-y-1 sm:col-span-2">Lý do<input className={ui.input} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="Hỏng không sửa được" /></label>
@@ -163,7 +164,7 @@ export function ReverseRunButton({ id, voucherNo, today }: { id: string; voucher
       <DialogContent>
         <DialogHeader><DialogTitle>Huỷ lần ghi {voucherNo}?</DialogTitle><DialogDescription>Lập chứng từ đảo vào ngày chọn và xoá dòng khấu hao của kỳ đó để chạy lại. Chỉ huỷ được kỳ mới nhất của từng tài sản.</DialogDescription></DialogHeader>
         <div className="grid gap-3 text-sm">
-          <label className="space-y-1">Ngày đảo<input type="date" className={ui.input} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+          <label className="space-y-1">Ngày đảo<DateInput className={ui.input} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
           <label className="space-y-1">Lý do<input className={ui.input} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></label>
         </div>
         {note}
@@ -237,7 +238,7 @@ export function PostTemplateDialog({ tpl, today }: { tpl: JournalTemplateRow; to
       <DialogContent>
         <DialogHeader><DialogTitle>Ghi {tpl.name}</DialogTitle><DialogDescription>{tpl.description}. Ghi sai thì đảo chứng từ ở màn Kế toán rồi ghi lại.</DialogDescription></DialogHeader>
         <div className="space-y-2 text-sm">
-          <label className="block space-y-1">Ngày ghi sổ<input type="date" className={ui.input} value={date} onChange={(e) => setDate(e.target.value)} /></label>
+          <label className="block space-y-1">Ngày ghi sổ<DateInput className={ui.input} value={date} onChange={(e) => setDate(e.target.value)} /></label>
           {tpl.lines.map((l, i) => (
             <label key={i} className="grid grid-cols-[6rem_1fr] items-center gap-2">
               <span>{l.side === 'D' ? 'Nợ' : 'Có'} {l.account}</span>

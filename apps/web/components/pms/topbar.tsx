@@ -2,10 +2,11 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { BedDouble, Bell, Building2, CalendarDays, Check, ChevronDown, CornerDownLeft, History, LayoutGrid, Loader2, LogOut, Plus, Search, ShieldCheck, UserRound } from 'lucide-react';
+import { BedDouble, Bell, Building2, CalendarDays, Check, ChevronDown, CornerDownLeft, History, LayoutGrid, Loader2, LogOut, Plus, Search, ShieldCheck, Sparkles, UserRound } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { PropertyTag, propertyStyle } from '@/components/pms/property';
+import { propertyLogo } from '@/components/pms/brand';
 import { StatusBadge } from '@/components/pms/status';
 import { useCan } from '@/components/pms/access';
 import { useConfirm } from '@/components/pms/confirm';
@@ -84,7 +85,8 @@ export function PropertySwitcher({ properties, current, chain, wanted = '' }: { 
         )}
         {properties.map((p) => (
           <DropdownMenuItem key={p.id} onSelect={() => pick(p.id)} className="gap-2.5">
-            <span className={cn('size-2.5 rounded-full', propertyStyle(p.id).dot)} aria-hidden />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={propertyLogo(p.id).src} alt="" width={36} height={32} className="h-8 w-9 shrink-0 rounded object-contain p-0.5" style={{ backgroundColor: propertyLogo(p.id).bg }} />
             <span className="flex-1">{p.name}</span>
             {cur?.id === p.id && <Check className="text-primary" />}
           </DropdownMenuItem>
@@ -195,6 +197,12 @@ export function UserMenu({ name }: { name: string }) {
           <Link href="/me/access">
             <ShieldCheck className="text-muted-foreground" />
             Quyền của tôi
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/whats-new">
+            <Sparkles className="text-muted-foreground" />
+            Có gì mới
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

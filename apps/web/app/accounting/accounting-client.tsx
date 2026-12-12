@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from '@/components/pms/date-input';
 import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
 import { vnd, type LedgerAccountRow, type Property } from '@/lib/api';
@@ -55,7 +56,7 @@ export function EntryForm({ accounts, props, chainWide, defaultProperty }: { acc
         {Object.entries(TEMPLATES).map(([k, t]) => <button key={k} className={cn('min-h-11 rounded-full border px-3 text-sm', k === type ? 'border-brand bg-brand text-brand-fg' : 'border-border')} onClick={() => { setType(k); setLines(t.lines); }}>{t.label}</button>)}
       </div>
       <div className="grid grid-cols-2 gap-2 text-xs">
-        <label>Ngày hạch toán<input type="date" className={input} value={head.postingDate} onChange={(e) => setHead({ ...head, postingDate: e.target.value })} /></label>
+        <label>Ngày hạch toán<DateInput className={input} value={head.postingDate} onChange={(e) => setHead({ ...head, postingDate: e.target.value })} /></label>
         <label>Cơ sở<select className={input} value={head.propertyId} onChange={(e) => setHead({ ...head, propertyId: e.target.value })}>{chainWide && <option value="">Văn phòng công ty</option>}{props.map((p) => <option key={p.id} value={p.id}>{p.id}</option>)}</select></label>
       </div>
       <input className={input} placeholder="Diễn giải" value={head.description} onChange={(e) => setHead({ ...head, description: e.target.value })} />
@@ -92,7 +93,7 @@ export function ReverseButton({ id, date }: { id: string; date: string }) {
   if (!open) return <button className="font-sans text-[11px] underline" onClick={() => setOpen(true)}>Đảo</button>;
   return (
     <div className="mt-1 space-y-1 font-sans">
-      <input type="date" className={input} value={f.postingDate} onChange={(e) => setF({ ...f, postingDate: e.target.value })} />
+      <DateInput className={input} value={f.postingDate} onChange={(e) => setF({ ...f, postingDate: e.target.value })} />
       <input className={input} placeholder="Lý do" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
       <button className={ghost} disabled={pending || f.reason.length < 5} onClick={() => act(() => reverseEntry(id, f.postingDate, f.reason), (d: { voucherNo: string }) => `Đã đảo bằng ${d.voucherNo}`)}>Lập chứng từ đảo</button>
       <p className="text-xs text-muted-foreground">Kiểm soát hai người: người lập chứng từ không tự đảo, cần một kế toán khác thực hiện.</p>

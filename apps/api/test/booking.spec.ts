@@ -41,7 +41,9 @@ describe('Đặt phòng online: giữ phòng 10 phút', () => {
     const c = await ctx.anon().post(`/api/booking/holds/${h.body.holdToken}/confirm`).send({ guest, consent: true }).expect(200);
     expect(c.body).toMatchObject({ reservationCode: h.body.reservationCode, status: 'CONFIRMED', total: '1200000', payment: { amount: '1200000', paymentRef: expect.stringMatching(/^LC/) } });
     const r = await ctx.prisma.reservation.findFirstOrThrow({ where: { code: h.body.reservationCode }, include: { guest: true } });
-    expect(r.holdExpiresAt).toBeNull();
+    // Phase 37: chờ thanh toán VietQR có hạn (BOOKING_PAYMENT_TTL_MINUTES, mặc định 20 phút)
+    expect(r.holdExpiresAt).not.toBeNull();
+    expect(c.body.payBy).toBeDefined();
     expect(r.guest).toMatchObject({ fullName: guest.fullName, phone: guest.phone });
     expect(r.guest.consentAt).not.toBeNull();
     // mã giữ chỗ dùng một lần

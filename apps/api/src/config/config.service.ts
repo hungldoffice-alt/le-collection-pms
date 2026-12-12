@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
-import { can } from '../auth/auth.types';
+import { AUDITOR_LOG_ENTITIES, can, isAuditor } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { isUniqueViolation, PrismaService } from '../prisma/prisma.service';
 import type { AuditQuery, CreateRoomDto, CreateRoomTypeDto, UpdatePropertyDto, UpdateRoomDto, UpdateRoomTypeDto } from './dto';
@@ -186,13 +186,16 @@ export class ConfigService {
    */
   async auditLogs(q: AuditQuery, u: AuthUser) {
     const admin = can(u, [], null) && u.roles.some((r) => r.role === Role.ADMIN);
-    const chain = admin || u.roles.some((r) => r.propertyId === null && r.role === Role.MANAGER);
+    // Kiểm toán độc lập: toàn chuỗi nhưng chỉ nhật ký nghiệp vụ tài chính (không hồ sơ khách, nhân sự, lương)
+    const auditorOnly = !admin && isAuditor(u) && !u.roles.some((r) => r.role === Role.MANAGER);
+    const chain = admin || auditorOnly || u.roles.some((r) => r.propertyId === null && r.role === Role.MANAGER);
     const own = [...new Set(u.roles.filter((r) => r.role === Role.MANAGER && r.propertyId).map((r) => r.propertyId as string))];
     if (q.propertyId && !chain && !own.includes(q.propertyId)) throw new ForbiddenException('Không xem được nhật ký cơ sở này');
     const where: Prisma.AuditLogWhereInput = {
+      ...(auditorOnly ? { entity: { in: q.entity ? AUDITOR_LOG_ENTITIES.filter((e) => e === q.entity) : AUDITOR_LOG_ENTITIES } } : {}),
       ...(q.propertyId ? { propertyId: q.propertyId } : chain ? {} : { propertyId: { in: own } }),
       ...(q.actor ? { actor: { contains: q.actor, mode: 'insensitive' } } : {}),
-      ...(q.entity ? { entity: q.entity } : {}),
+      ...(q.entity && !auditorOnly ? { entity: q.entity } : {}),
       ...(q.entityId ? { entityId: q.entityId } : {}),
       ...(q.action ? { action: { contains: q.action, mode: 'insensitive' } } : {}),
       ...(q.sensitiveOnly ? { sensitive: true } : {}),
@@ -204,7 +207,7 @@ export class ConfigService {
     const [total, rows, entities] = await Promise.all([
       this.prisma.auditLog.count({ where }),
       this.prisma.auditLog.findMany({ where, orderBy: { at: 'desc' }, take: PAGE, skip: (page - 1) * PAGE }),
-      this.prisma.auditLog.groupBy({ by: ['entity'], where: chain ? {} : { propertyId: { in: own } }, orderBy: { entity: 'asc' } }),
+      this.prisma.auditLog.groupBy({ by: ['entity'], where: auditorOnly ? { entity: { in: AUDITOR_LOG_ENTITIES } } : chain ? {} : { propertyId: { in: own } }, orderBy: { entity: 'asc' } }),
     ]);
     return {
       total,

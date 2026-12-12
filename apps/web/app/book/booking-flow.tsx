@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from '@/components/pms/date-input';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -83,8 +84,8 @@ export function BookingFlow({ properties }: { properties: { id: string; name: st
         <select className={input + ' sm:col-span-2'} value={propertyId} onChange={(e) => setProperty(e.target.value)}>
           {properties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        <input type="date" className={input} value={checkIn} onChange={(e) => setIn(e.target.value)} />
-        <input type="date" className={input} value={checkOut} onChange={(e) => setOut(e.target.value)} />
+        <DateInput className={input} value={checkIn} onChange={(e) => setIn(e.target.value)} />
+        <DateInput className={input} value={checkOut} onChange={(e) => setOut(e.target.value)} />
         <Button className="sm:col-span-4" disabled={busy} onClick={search}>Tìm phòng trống</Button>
       </div>
 

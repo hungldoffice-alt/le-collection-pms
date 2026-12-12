@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from '@/components/pms/date-input';
 import { Coffee } from 'lucide-react';
 import { NumInput } from '@/components/ui/num-input';
 import { useState, useTransition } from 'react';
@@ -56,7 +57,7 @@ export function ServicesPanel({ resId, list, catalog, from, to, canBook, checked
           <select className={ui.input} value={f.serviceId} onChange={(e) => setF({ ...f, serviceId: e.target.value })} aria-label="Dịch vụ">
             {catalog.map((s) => <option key={s.id} value={s.id}>{s.name}{s.price !== '0' ? ` · ${Number(s.price).toLocaleString('vi-VN')}` : ' · tặng'}</option>)}
           </select>
-          <input type="date" className={ui.input} min={from} max={to} value={f.serviceDate} onChange={(e) => setF({ ...f, serviceDate: e.target.value })} aria-label="Ngày" />
+          <DateInput className={ui.input} min={from} max={to} value={f.serviceDate} onChange={(e) => setF({ ...f, serviceDate: e.target.value })} aria-label="Ngày" />
           <NumInput type="number" min={1} max={50} className={ui.input} value={f.quantity} onChange={(e) => setF({ ...f, quantity: Math.max(1, Number(e.target.value) || 1) })} aria-label="Số lượng" />
           <input className={ui.input} placeholder="Ghi chú (chữ trên bánh, giờ…)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} aria-label="Ghi chú" />
           <button className={ui.primary} disabled={pending || !f.serviceId} onClick={() => act(() => bookService(resId, { serviceId: f.serviceId, serviceDate: f.serviceDate, quantity: f.quantity, note: f.note.trim() || undefined }), () => setF({ ...f, note: '', quantity: 1 }))}>Thêm</button>

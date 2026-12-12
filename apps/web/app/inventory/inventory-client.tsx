@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from '@/components/pms/date-input';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
@@ -122,7 +123,7 @@ export function DocDialog({ type, warehouses, items, suppliers, balances, defaul
           {type === 'TRANSFER' ? (
             <label className="space-y-1">Kho nhận<select className={ui.input} value={f.toWarehouseId} onChange={set('toWarehouseId')}><option value="">Chọn kho nhận</option>{warehouses.filter((w) => w.id !== f.warehouseId).map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}{w.propertyId !== wh?.propertyId ? ` (${w.propertyId})` : ''}</option>)}</select></label>
           ) : (
-            <label className="space-y-1">Ngày phiếu<input type="date" className={ui.input} value={f.docDate} onChange={set('docDate')} /><span className="text-xs text-muted-foreground">Để trống = ngày kinh doanh</span></label>
+            <label className="space-y-1">Ngày phiếu<DateInput className={ui.input} value={f.docDate} onChange={set('docDate')} /><span className="text-xs text-muted-foreground">Để trống = ngày kinh doanh</span></label>
           )}
           <label className="space-y-1 sm:col-span-2">Diễn giải<input className={ui.input} value={f.description} onChange={set('description')} placeholder={type === 'ISSUE' ? 'Xuất bếp ca sáng' : type === 'COUNT' ? 'Kiểm kê cuối tháng' : ''} /></label>
           {type === 'RECEIPT' && (
@@ -131,7 +132,7 @@ export function DocDialog({ type, warehouses, items, suppliers, balances, defaul
               <label className="space-y-1">Nhà cung cấp<select className={ui.input} value={f.supplierId} onChange={set('supplierId')}><option value="">{f.payMethod === 'SUPPLIER' ? 'Chọn nhà cung cấp' : 'Không ghi nhà cung cấp'}</option>{suppliers.filter((s) => s.isActive).map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}</select></label>
               <label className="space-y-1">Ký hiệu hoá đơn<input className={ui.input} value={f.invoiceSerial} onChange={set('invoiceSerial')} placeholder="1C26TAA" /></label>
               <label className="space-y-1">Số hoá đơn<input className={ui.input} inputMode="numeric" value={f.invoiceNo} onChange={set('invoiceNo')} /></label>
-              <label className="space-y-1">Ngày hoá đơn<input type="date" className={ui.input} value={f.invoiceDate} onChange={set('invoiceDate')} /></label>
+              <label className="space-y-1">Ngày hoá đơn<DateInput className={ui.input} value={f.invoiceDate} onChange={set('invoiceDate')} /></label>
               <label className="space-y-1">Thuế suất GTGT<select className={ui.input} value={f.vatRateBp} onChange={set('vatRateBp')}>{VAT_OPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
             </>
           )}
@@ -242,7 +243,7 @@ export function RequestDialog({ props, items, lowItems }: { props: Property[]; i
         <div className="grid gap-3 text-sm sm:grid-cols-3">
           <label className="space-y-1">Cơ sở<select className={ui.input} value={f.propertyId} onChange={(e) => setF({ ...f, propertyId: e.target.value })}>{props.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
           <label className="space-y-1">Bộ phận<select className={ui.input} value={f.department} onChange={(e) => setF({ ...f, department: e.target.value })}>{DEPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-          <label className="space-y-1">Cần trước ngày<input type="date" className={ui.input} value={f.neededBy} onChange={(e) => setF({ ...f, neededBy: e.target.value })} /></label>
+          <label className="space-y-1">Cần trước ngày<DateInput className={ui.input} value={f.neededBy} onChange={(e) => setF({ ...f, neededBy: e.target.value })} /></label>
           <label className="space-y-1 sm:col-span-3">Ghi chú<input className={ui.input} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
         </div>
         <LinesEditor rows={rows} setRows={setRows} items={items} price="optional" />
@@ -294,7 +295,7 @@ export function OrderDialog({ warehouses, suppliers, items, request, label = 'L�
         <div className="grid gap-3 text-sm sm:grid-cols-2">
           <label className="space-y-1">Nhà cung cấp<select className={ui.input} value={f.supplierId} onChange={(e) => setF({ ...f, supplierId: e.target.value })}><option value="">Chọn nhà cung cấp</option>{suppliers.filter((s) => s.isActive).map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}</select></label>
           <label className="space-y-1">Kho nhận<select className={ui.input} value={f.warehouseId} onChange={(e) => setF({ ...f, warehouseId: e.target.value })}>{whs.map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}</select></label>
-          <label className="space-y-1">Ngày giao dự kiến<input type="date" className={ui.input} value={f.expectedDate} onChange={(e) => setF({ ...f, expectedDate: e.target.value })} /></label>
+          <label className="space-y-1">Ngày giao dự kiến<DateInput className={ui.input} value={f.expectedDate} onChange={(e) => setF({ ...f, expectedDate: e.target.value })} /></label>
           <label className="space-y-1">Thuế suất hoá đơn<select className={ui.input} value={f.vatRateBp} onChange={(e) => setF({ ...f, vatRateBp: e.target.value })}>{VAT_OPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
         </div>
         <LinesEditor rows={rows} setRows={setRows} items={items} price="required" />
@@ -336,8 +337,8 @@ export function ReceiveDialog({ order, items }: { order: PurchaseOrderRow; items
           <div className="grid gap-2 sm:grid-cols-4">
             <label className="text-xs text-muted-foreground">Ký hiệu HĐ<input className={ui.input} value={inv.invoiceSerial} onChange={(e) => setInv({ ...inv, invoiceSerial: e.target.value })} /></label>
             <label className="text-xs text-muted-foreground">Số HĐ<input className={ui.input} inputMode="numeric" value={inv.invoiceNo} onChange={(e) => setInv({ ...inv, invoiceNo: digits(e.target.value) })} /></label>
-            <label className="text-xs text-muted-foreground">Ngày HĐ<input type="date" className={ui.input} value={inv.invoiceDate} onChange={(e) => setInv({ ...inv, invoiceDate: e.target.value })} /></label>
-            <label className="text-xs text-muted-foreground">Ngày nhập<input type="date" className={ui.input} value={inv.docDate} onChange={(e) => setInv({ ...inv, docDate: e.target.value })} /></label>
+            <label className="text-xs text-muted-foreground">Ngày HĐ<DateInput className={ui.input} value={inv.invoiceDate} onChange={(e) => setInv({ ...inv, invoiceDate: e.target.value })} /></label>
+            <label className="text-xs text-muted-foreground">Ngày nhập<DateInput className={ui.input} value={inv.docDate} onChange={(e) => setInv({ ...inv, docDate: e.target.value })} /></label>
           </div>
           {net > 0n && <p>Tiền hàng <b className="tabular-nums">{money(net)}</b> đ{inv.invoiceNo && order.vatRateBp ? ` + thuế ${order.vatRateBp / 100}%` : ''}</p>}
         </div>

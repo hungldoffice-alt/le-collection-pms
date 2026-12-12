@@ -1,3 +1,4 @@
+import { fmtDateTime } from '@lc/shared';
 import type { Metadata } from 'next';
 import type { FolioDetail, ReservationOverview } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
@@ -69,7 +70,7 @@ export default async function ProformaPage({ params }: { params: { id: string } 
         Giá đã bao gồm phí phục vụ 5% và VAT. Đây là bảng tạm tính, không phải hoá đơn; số tiền cuối cùng theo folio khi trả phòng.
         <br />Prices include 5% service charge and VAT. This is a pro-forma statement, not a tax invoice; final amounts follow the folio at check-out.
       </p>
-      <p className="text-2xs text-muted-foreground">In lúc / Printed {new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} · ngày kinh doanh / business date {dmy(p.businessDate)}</p>
+      <p className="text-2xs text-muted-foreground">In lúc / Printed {fmtDateTime(new Date())} · ngày kinh doanh / business date {dmy(p.businessDate)}</p>
     </article>
   );
 }

@@ -1,3 +1,4 @@
+import { fmtDateTime } from '@lc/shared';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import type { BookingCatalog, KeyCredential, Me, ReservationOverview, ReservationServiceRow, SpecialService, StayIncident } from '@/lib/api';
@@ -53,7 +54,7 @@ export default async function ReservationDetail({ params, searchParams }: { para
       {r.cancelReason && (
         <Alert variant="destructive">
           {r.status === 'NO_SHOW' ? 'Không đến' : 'Đã huỷ'}: {r.cancelReason}
-          {r.cancelNo && <span className="block text-xs">Số huỷ {r.cancelNo}{r.cancelledBy ? ` · ${r.cancelledBy}` : ''}{r.cancelledAt ? ` · ${new Date(r.cancelledAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}` : ''}</span>}
+          {r.cancelNo && <span className="block text-xs">Số huỷ {r.cancelNo}{r.cancelledBy ? ` · ${r.cancelledBy}` : ''}{r.cancelledAt ? ` · ${fmtDateTime(r.cancelledAt)}` : ''}</span>}
         </Alert>
       )}
       {r.waitlist && !r.overbook && (
@@ -97,7 +98,7 @@ export default async function ReservationDetail({ params, searchParams }: { para
             {!r.noPost && <Item k="Hạn mức ghi nợ"><RoomChargeLimit resId={r.id} value={r.roomChargeLimit ?? null} editable={r.actions.edit} /></Item>}
             {r.agent && <Item k="Đối tác">{r.agent.name}{r.contract && ` · HĐ ${r.contract.code}`}</Item>}
             {r.event && <Item k="Sự kiện"><Link className="underline" href={`/mice/${r.event.id}`}>{r.event.name}</Link></Item>}
-            <Item k="Tạo lúc">{new Date(r.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}{r.createdBy && ` · ${r.createdBy}`}</Item>
+            <Item k="Tạo lúc">{fmtDateTime(r.createdAt)}{r.createdBy && ` · ${r.createdBy}`}</Item>
           </dl>
         </section>
         <section className="rounded-xl border bg-card p-4">

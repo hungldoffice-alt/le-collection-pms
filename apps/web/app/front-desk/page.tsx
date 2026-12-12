@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/pms/date-input';
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { Plus, Search } from 'lucide-react';
@@ -73,7 +74,7 @@ export default async function FrontDesk({ searchParams }: { searchParams: { prop
           <input type="hidden" name="property" value={pid} />
           <input type="hidden" name="tab" value={tab} />
           <label className="sr-only" htmlFor="fd-date">Ngày</label>
-          <input id="fd-date" type="date" name="date" defaultValue={m.date} className="h-11 rounded-md border border-input bg-card px-2" />
+          <DateInput id="fd-date" name="date" defaultValue={m.date} className="h-11 rounded-md border border-input bg-card px-2" />
           <button className={buttonVariants({ variant: 'outline', size: 'sm' })}>Xem</button>
           {!isToday && <Link className="text-xs underline" href={href({ date: null })}>Về hôm nay</Link>}
         </form>

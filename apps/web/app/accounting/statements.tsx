@@ -1,3 +1,4 @@
+import { fmtDate } from '@lc/shared';
 import Link from 'next/link';
 import { vnd, type B01Report, type B02Report, type VatPreview, type VatReturnRow } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -5,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { ui } from '@/lib/ui';
 import { VatActions } from './statements-client';
 
-const dmy = (s: string) => s.slice(0, 10).split('-').reverse().join('/');
+const dmy = (s: string | null | undefined) => fmtDate(s);
 /** Số âm trình bày trong ngoặc đơn theo thông lệ báo cáo tài chính */
 const money = (s: string) => (s === '0' ? '-' : s.startsWith('-') ? `(${vnd(s.slice(1))})` : vnd(s));
 

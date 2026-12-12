@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from '@/components/pms/date-input';
 import { useState, useTransition } from 'react';
 import type { GiftVoucher, GiftVoucherDetail } from '@/lib/api';
 import { money } from '@/lib/format';
@@ -36,7 +37,7 @@ export function SellForm({ propertyId }: { propertyId: string }) {
       {ok && <p className="text-xs text-muted-foreground">{money(f.faceValue)} ₫</p>}
       <label className="flex flex-col gap-1 text-sm">Người mua<input className={ui.input} value={f.buyerName} onChange={(e) => setF({ ...f, buyerName: e.target.value })} /></label>
       <label className="flex flex-col gap-1 text-sm">Người nhận (in trên phiếu)<input className={ui.input} value={f.recipient} onChange={(e) => setF({ ...f, recipient: e.target.value })} /></label>
-      <label className="flex flex-col gap-1 text-sm">Hạn dùng<input type="date" className={ui.input} value={f.expiresOn} onChange={(e) => setF({ ...f, expiresOn: e.target.value })} /><span className="text-xs text-muted-foreground">Bỏ trống = 12 tháng kể từ ngày kinh doanh</span></label>
+      <label className="flex flex-col gap-1 text-sm">Hạn dùng<DateInput className={ui.input} value={f.expiresOn} onChange={(e) => setF({ ...f, expiresOn: e.target.value })} /><span className="text-xs text-muted-foreground">Bỏ trống = 12 tháng kể từ ngày kinh doanh</span></label>
       <div className="grid grid-cols-2 gap-2">
         <label className="flex flex-col gap-1 text-sm">Thu bằng<select className={ui.input} value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })}>{SALE_METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
         <label className="flex flex-col gap-1 text-sm">Mã giao dịch<input className={ui.input} value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} disabled={f.method === 'CASH'} /></label>

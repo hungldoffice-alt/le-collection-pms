@@ -1,9 +1,10 @@
+import { fmtDateTime } from '@lc/shared';
 import { api, ApiError } from '@/lib/server-api';
 import { PageHeader } from '@/components/pms/layout';
 import { Decide } from './decide';
 
 type Req = { id: string; createdAt: string; actor: string; propertyId: string | null; method: string; path: string; body: unknown; kind: string; status: string; decidedBy: string | null; decisionNote: string | null };
-const fmt = (s: string) => new Date(s).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' });
+const fmt = (s: string) => fmtDateTime(s);
 const STATUS: Record<string, string> = { PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt, chờ trợ lý gửi lại', REJECTED: 'Đã từ chối', USED: 'Đã thực hiện', EXPIRED: 'Hết hạn' };
 
 /** Phase 27: thao tác trợ lý AI xin làm, chờ nhân viên duyệt */

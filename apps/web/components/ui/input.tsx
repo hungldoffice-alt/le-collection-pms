@@ -1,11 +1,17 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
+import { DateInput } from '@/components/pms/date-input';
 
 const field = 'flex h-input lg:h-11 w-full rounded-md border border-input bg-secondary px-3 py-1 text-base lg:text-[15px] focus-visible:bg-card transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive';
 
-export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(({ className, type, ...props }, ref) => (
-  <input type={type} ref={ref} className={cn(field, type === 'number' && 'text-right tabular-nums', className)} {...props} />
-));
+export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(({ className, type, ...props }, ref) =>
+  // Ô ngày luôn dd/mm/yyyy, không theo ngôn ngữ trình duyệt
+  type === 'date' ? (
+    <DateInput ref={ref} className={cn(field, className)} {...(props as React.ComponentProps<typeof DateInput>)} />
+  ) : (
+    <input type={type} ref={ref} className={cn(field, type === 'number' && 'text-right tabular-nums', className)} {...props} />
+  ),
+);
 Input.displayName = 'Input';
 
 /** Ô nhập tiền VND: chỉ nhận chữ số, căn phải, hiển thị hậu tố ₫. Giá trị gửi API là chuỗi số nguyên. */

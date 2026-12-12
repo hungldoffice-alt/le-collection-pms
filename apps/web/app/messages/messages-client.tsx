@@ -1,4 +1,5 @@
 'use client';
+import { fmtDateTime } from '@lc/shared';
 import { useState, useTransition } from 'react';
 import { Mail, MessageCircle, Phone, Play, RotateCcw, Star } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -11,7 +12,7 @@ import { handleSurvey, retryMessage, runNow, saveTemplate } from './actions';
 import { CHANNEL_LABEL, KIND_LABEL, TEMPLATE_VARS, type MsgChannel, type OutboxItem, type SurveyRow, type Template } from './types';
 
 const ICON: Record<MsgChannel, typeof Mail> = { ZNS: MessageCircle, WHATSAPP: Phone, EMAIL: Mail };
-const vnTime = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const vnTime = (iso: string) => fmtDateTime(iso);
 const vnDate = (d: string) => d.split('-').reverse().slice(0, 2).join('/');
 
 export function RunNowButton({ propertyId }: { propertyId: string }) {

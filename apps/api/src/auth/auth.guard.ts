@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { PrismaService } from '../prisma/prisma.service';
-import { AuthUser, can, hasPerm, permLabel } from './auth.types';
+import { AUDITOR_READ_ROUTES, AuthUser, can, hasPerm, isAuditor, permLabel } from './auth.types';
 import { roleDefaultPerms, type RoleCode } from '@lc/shared';
 import { Role } from '@lc/db';
 import { ALLOW, IS_PUBLIC, PERM, SENSITIVE, Scope } from './decorators';
@@ -28,6 +28,12 @@ export class AuthGuard implements CanActivate {
     const req = ctx.switchToHttp().getRequest<Request & { user?: AuthUser }>();
     const user = await this.authenticate(req.headers.authorization);
     req.user = user;
+    // Phase 39: tài khoản kiểm toán độc lập chỉ đọc, chỉ trong danh sách route tài chính; không route @Sensitive (giấy tờ khách, lương)
+    if (isAuditor(user)) {
+      const own = req.method === 'POST' && /^\/api\/auth\/(change-password|socket-ticket|me\/release)$/.test(req.path);
+      const read = (req.method === 'GET' || req.method === 'HEAD') && AUDITOR_READ_ROUTES.some((r) => r.test(req.path)) && !this.reflector.getAllAndOverride<boolean>(SENSITIVE, targets);
+      if (!own && !read) throw new ForbiddenException('Tài khoản kiểm toán chỉ xem được sổ sách, báo cáo tài chính, hoá đơn và nhật ký; không thao tác ghi');
+    }
     // Trợ lý AI (MCP) tự khai X-Actor-Type: AI_AGENT: nhật ký ghi rõ để tách khỏi thao tác của nhân viên
     if (String(req.headers['x-actor-type'] ?? '').toUpperCase() === 'AI_AGENT') {
       await this.prisma.auditLog.create({ data: { actor: user.username, action: 'ai.request', entity: 'api', entityId: `${req.method} ${req.path}`.slice(0, 200), actorType: 'AI_AGENT' } });

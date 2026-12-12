@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from '@/components/pms/date-input';
 import { useCheckIn } from '@/components/pms/check-in';
 import { NumInput } from '@/components/ui/num-input';
 import { useCan } from '@/components/pms/access';
@@ -224,8 +225,8 @@ function DatesForm({ r, pending, onSave }: { r: ReservationOverview; pending: bo
         <DialogDescription>Giữ nguyên phòng. Nếu phòng không còn trống thêm đêm, hệ thống báo lỗi và không đổi gì; khi đó đổi phòng trước.</DialogDescription>
       </DialogHeader>
       <div className="grid grid-cols-2 gap-3 text-xs text-muted-foreground">
-        <label>Ngày đến<input type="date" className={ui.input} value={ci} min={bd} disabled={inHouse} onChange={(e) => { setCi(e.target.value); if (co <= e.target.value) setCo(addDays(e.target.value, 1)); }} /></label>
-        <label>Ngày đi<input type="date" className={ui.input} value={co} min={inHouse ? (bd > ci ? bd : addDays(ci, 1)) : addDays(ci, 1)} onChange={(e) => setCo(e.target.value)} /></label>
+        <label>Ngày đến<DateInput className={ui.input} value={ci} min={bd} disabled={inHouse} onChange={(e) => { setCi(e.target.value); if (co <= e.target.value) setCo(addDays(e.target.value, 1)); }} /></label>
+        <label>Ngày đi<DateInput className={ui.input} value={co} min={inHouse ? (bd > ci ? bd : addDays(ci, 1)) : addDays(ci, 1)} onChange={(e) => setCo(e.target.value)} /></label>
       </div>
       <DialogFooter><button className={ui.primary} disabled={pending || co <= ci || (ci === r.checkIn && co === r.checkOut)} onClick={() => onSave(ci, co)}>Lưu ngày mới</button></DialogFooter>
     </>
@@ -359,8 +360,8 @@ function CopyForm({ r, pending, onSave }: { r: ReservationOverview; pending: boo
         <DialogDescription>Tạo đặt phòng mới cùng khách, cùng hạng phòng, giá, giường phụ, nguồn và phân khúc. Ưu tiên đúng phòng cũ nếu còn trống. Hợp đồng đại lý không được chép.</DialogDescription>
       </DialogHeader>
       <div className="grid grid-cols-2 gap-3 text-xs text-muted-foreground">
-        <label>Ngày đến<input type="date" className={ui.input} value={ci} min={bd} onChange={(e) => { setCi(e.target.value); if (co <= e.target.value) setCo(addDays(e.target.value, 1)); }} /></label>
-        <label>Ngày đi<input type="date" className={ui.input} value={co} min={addDays(ci, 1)} onChange={(e) => setCo(e.target.value)} /></label>
+        <label>Ngày đến<DateInput className={ui.input} value={ci} min={bd} onChange={(e) => { setCi(e.target.value); if (co <= e.target.value) setCo(addDays(e.target.value, 1)); }} /></label>
+        <label>Ngày đi<DateInput className={ui.input} value={co} min={addDays(ci, 1)} onChange={(e) => setCo(e.target.value)} /></label>
       </div>
       <DialogFooter><button className={ui.primary} disabled={pending || co <= ci || ci < bd} onClick={() => onSave(ci, co)}>Tạo bản sao</button></DialogFooter>
     </>

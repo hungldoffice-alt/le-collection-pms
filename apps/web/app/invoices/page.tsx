@@ -1,3 +1,5 @@
+import { fmtDateTime } from '@lc/shared';
+import { DateInput } from '@/components/pms/date-input';
 import Link from 'next/link';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -12,7 +14,7 @@ import { STATUS_LABEL, type Company, type InvStatus, type InvoiceList, type Pend
 const CASHIER = ['FRONT_OFFICE', 'ACCOUNTANT', 'MANAGER', 'SPA', 'FNB', 'VIEWER'];
 const STATUSES: InvStatus[] = ['ISSUED', 'PENDING', 'FAILED', 'REPLACED'];
 const vnToday = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
-const vnTime = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const vnTime = (iso: string) => fmtDateTime(iso);
 
 /** Hoá đơn điện tử khởi tạo từ máy tính tiền: xuất khi khách thanh toán, tự xuất cho người tiêu dùng nếu khách không lấy. */
 export default async function InvoicesPage({ searchParams }: { searchParams: { property?: string; tab?: string; status?: string; from?: string; to?: string } }) {
@@ -96,8 +98,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: { p
           <form className="flex flex-wrap items-end gap-2" action="/invoices">
             <input type="hidden" name="property" value={pid} />
             <input type="hidden" name="tab" value="issued" />
-            <label className="grid gap-1 text-sm">Từ ngày<input type="date" name="from" defaultValue={from} className="h-11 rounded-md border border-input bg-card px-2" /></label>
-            <label className="grid gap-1 text-sm">Đến ngày<input type="date" name="to" defaultValue={to} className="h-11 rounded-md border border-input bg-card px-2" /></label>
+            <label className="grid gap-1 text-sm">Từ ngày<DateInput name="from" defaultValue={from} className="h-11 rounded-md border border-input bg-card px-2" /></label>
+            <label className="grid gap-1 text-sm">Đến ngày<DateInput name="to" defaultValue={to} className="h-11 rounded-md border border-input bg-card px-2" /></label>
             <Button variant="outline" className="h-10">Xem</Button>
             {isFinance && (
               <Button asChild variant="ghost" className="h-10">

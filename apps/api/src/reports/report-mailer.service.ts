@@ -1,3 +1,4 @@
+import { fmtDate } from '@lc/shared';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Role } from '@lc/db';
 import { addDays, type IsoDate } from '@lc/shared';
@@ -10,7 +11,7 @@ import { ReportsService } from './reports.service';
 
 const SYSTEM: AuthUser = { id: '00000000-0000-0000-0000-000000000000', username: 'system', fullName: 'Hệ thống', roles: [{ role: Role.ADMIN, propertyId: null }] };
 const vnNow = (now = new Date()) => new Date(now.getTime() + 7 * 3600_000);
-const fmt = (v: unknown, t?: string) => (v === null || v === undefined ? '' : t === 'money' || t === 'int' ? Number(v).toLocaleString('vi-VN') : t === 'percent' ? `${Number(v).toLocaleString('vi-VN')}%` : String(v));
+const fmt = (v: unknown, t?: string) => (v === null || v === undefined ? '' : t === 'money' || t === 'int' ? Number(v).toLocaleString('vi-VN') : t === 'percent' ? `${Number(v).toLocaleString('vi-VN')}%` : t === 'date' ? fmtDate(String(v)) : String(v));
 
 /**
  * Email báo cáo nhanh mỗi sáng (REPORT_EMAIL_TO, cách nhau bởi dấu phẩy; giờ gửi REPORT_EMAIL_HOUR, mặc định 7 giờ VN).

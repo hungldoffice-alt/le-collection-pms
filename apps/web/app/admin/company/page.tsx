@@ -1,6 +1,7 @@
 import type { Me, Property, PropertySettings } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { hasPermAt } from '@/lib/perm';
+import { BrandLogo, hasOwnLogo } from '@/components/pms/brand';
 import { PageHeader } from '@/components/pms/layout';
 import { CompanyForm, SeriesForm } from '../../invoices/invoices-client';
 import type { Company, Series } from '../../invoices/types';
@@ -27,7 +28,7 @@ export default async function CompanyPage() {
   const names = Object.fromEntries(all.map((p) => [p.id, p.name]));
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      <PageHeader title="Công ty, cơ sở, thuế" description="Một pháp nhân cho cả chuỗi. Thuê thêm khách sạn, nhà hàng, spa thì thêm cơ sở ở đây; mỗi cơ sở có phí phục vụ, thuế mặc định và ký hiệu hoá đơn riêng." />
+      <div className="flex items-center gap-4"><BrandLogo className="w-20 shrink-0" name="Le Collection" /><div className="min-w-0 flex-1"><PageHeader title="Công ty, cơ sở, thuế" description="Một pháp nhân cho cả chuỗi. Thuê thêm khách sạn, nhà hàng, spa thì thêm cơ sở ở đây; mỗi cơ sở có phí phục vụ, thuế mặc định và ký hiệu hoá đơn riêng." /></div></div>
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold">Cơ sở ({props.filter((p) => p.status !== 'CLOSED').length} đang dùng)</h2>
@@ -36,11 +37,12 @@ export default async function CompanyPage() {
         <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
           <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
-              <tr><th className="px-3 py-2">Mã</th><th className="px-3 py-2">Tên, địa chỉ</th><th className="px-3 py-2">Loại, trạng thái</th><th className="px-3 py-2 text-right">Phí phục vụ</th><th className="px-3 py-2 text-right">VAT mặc định</th><th className="px-3 py-2">Ngày kinh doanh</th><th className="px-3 py-2" /></tr>
+              <tr><th className="px-3 py-2">Logo</th><th className="px-3 py-2">Mã</th><th className="px-3 py-2">Tên, địa chỉ</th><th className="px-3 py-2">Loại, trạng thái</th><th className="px-3 py-2 text-right">Phí phục vụ</th><th className="px-3 py-2 text-right">VAT mặc định</th><th className="px-3 py-2">Ngày kinh doanh</th><th className="px-3 py-2" /></tr>
             </thead>
             <tbody className="divide-y">
               {props.map((p) => (
                 <tr key={p.id}>
+                  <td className="px-3 py-2"><BrandLogo propertyId={p.id} name={p.name} className="w-14 rounded-md" />{!hasOwnLogo(p.id) && <div className="mt-0.5 text-2xs text-muted-foreground">Logo chung</div>}</td>
                   <td className="px-3 py-2 font-mono text-xs">{p.id}</td>
                   <td className="px-3 py-2"><div className="font-medium">{p.name}</div><div className="text-xs text-muted-foreground">{p.address ?? 'Chưa có địa chỉ'}</div></td>
                   <td className="px-3 py-2">{KIND_VI[p.kind] ?? p.kind}<div><span className={cn('mt-1 inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-2xs font-medium', STATUS_TONE[p.status])}>{PROPERTY_STATUS[p.status] ?? p.status}</span></div></td>

@@ -1,4 +1,6 @@
 'use client';
+import { fmtDate } from '@lc/shared';
+import { DateInput } from '@/components/pms/date-input';
 import { useConfirm } from '@/components/pms/confirm';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -86,10 +88,10 @@ export function RunActions({ id, status, canApprove, canEdit, today, net }: { id
               <DialogHeader><DialogTitle>Chi lương</DialogTitle><DialogDescription>Ghi Nợ 334 / Có 1121 (chuyển khoản) hoặc 1111 (tiền mặt) tổng thực lĩnh {Number(net).toLocaleString('vi-VN')} đ. Hệ thống chỉ ghi sổ, không tự chuyển tiền.</DialogDescription></DialogHeader>
               <div className="grid gap-3 text-sm sm:grid-cols-2">
                 <label className="space-y-1">Hình thức<select className={ui.input} value={method} onChange={(e) => setMethod(e.target.value as 'BANK' | 'CASH')}><option value="BANK">Chuyển khoản</option><option value="CASH">Tiền mặt</option></select></label>
-                <label className="space-y-1">Ngày chi<input type="date" className={ui.input} value={date} onChange={(e) => setDate(e.target.value)} /></label>
+                <label className="space-y-1">Ngày chi<DateInput className={ui.input} value={date} onChange={(e) => setDate(e.target.value)} /></label>
               </div>
               {note}
-              <DialogFooter><button className={ui.primary} disabled={pending || !date} onClick={async () => { if (await ask({ action: 'pay.pay', subject: `Chi lương ${money(net)} bằng ${method === 'BANK' ? 'chuyển khoản' : 'tiền mặt'} ngày ${date}` })) go(() => payPayroll(id, method, date), () => setPayOpen(false)); }}>Ghi sổ chi lương</button></DialogFooter>
+              <DialogFooter><button className={ui.primary} disabled={pending || !date} onClick={async () => { if (await ask({ action: 'pay.pay', subject: `Chi lương ${money(net)} bằng ${method === 'BANK' ? 'chuyển khoản' : 'tiền mặt'} ngày ${fmtDate(date)}` })) go(() => payPayroll(id, method, date), () => setPayOpen(false)); }}>Ghi sổ chi lương</button></DialogFooter>
             </DialogContent>
           </Dialog>
         )}

@@ -1,9 +1,10 @@
 'use client';
+import { fmtDate } from '@lc/shared';
 import { useState, useTransition } from 'react';
 import { Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PropertyStripe } from '@/components/pms/app-shell';
-import { propertyStyle } from '@/components/pms/property';
+import { BrandLogo, hasOwnLogo, propertyLogo } from '@/components/pms/brand';
 import { cn } from '@/lib/utils';
 import { submitSurvey } from './actions';
 
@@ -36,7 +37,7 @@ const T = {
 
 const REVIEW_NAME: Record<string, string> = { google: 'Google', tripadvisor: 'Tripadvisor', booking: 'Booking.com', agoda: 'Agoda', expedia: 'Expedia' };
 
-const dmy = (d: string, lang: 'vi' | 'en') => new Date(d + 'T00:00:00Z').toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const dmy = (d: string, _lang: 'vi' | 'en') => fmtDate(d);
 
 export function SurveyForm({ token, view }: { token: string; view: SurveyView }) {
   const [lang, setLang] = useState(view.language);
@@ -48,16 +49,15 @@ export function SurveyForm({ token, view }: { token: string; view: SurveyView })
   const [error, setError] = useState<string | null>(null);
   const [links, setLinks] = useState<{ name: string; url: string }[]>([]);
   const [pending, start] = useTransition();
-  const accent = propertyStyle(view.property.id);
   const closed = view.submitted ? t.done : view.expired ? t.expired : result === 'thanks' ? t.thanks : result === 'sorry' ? t.sorry : null;
 
   return (
     <div lang={lang} className="mx-auto min-h-dvh max-w-md bg-background pb-[env(safe-area-inset-bottom)]">
-      <header className="bg-primary px-5 pb-7 pt-[calc(1rem+env(safe-area-inset-top))] text-primary-foreground">
+      <header className="px-5 pb-7 pt-[calc(1rem+env(safe-area-inset-top))] text-white" style={{ backgroundColor: propertyLogo(view.property.id).bg }}>
         <div className="flex items-center justify-between gap-3">
           <p className="flex min-w-0 items-center gap-2 text-sm text-white/80">
-            <span className={cn('size-2 shrink-0 rounded-full', accent.dot)} aria-hidden />
-            <span className="truncate">{view.property.name}</span>
+            <BrandLogo propertyId={view.property.id} name={view.property.name} className="w-24 shrink-0 rounded-none" />
+            {!hasOwnLogo(view.property.id) && <span className="truncate">{view.property.name}</span>}
           </p>
           <div role="group" aria-label="Language" className="flex shrink-0 rounded-full bg-white/10 p-0.5 text-xs font-medium">
             {(['vi', 'en'] as const).map((l) => (
@@ -145,7 +145,7 @@ export function SurveyForm({ token, view }: { token: string; view: SurveyView })
       )}
 
       <footer className="px-5 pb-8 pt-2 text-center">
-        <p className="font-display text-sm">Le Collection</p>
+        <BrandLogo className="mx-auto w-20" />
       </footer>
     </div>
   );

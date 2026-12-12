@@ -1,4 +1,5 @@
 'use client';
+import { fmtDate } from '@lc/shared';
 import { NumInput } from '@/components/ui/num-input';
 import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
@@ -8,7 +9,7 @@ import { ui } from '@/lib/ui';
 
 const ghost = ui.ghost;
 const danger = ui.danger;
-const dmy = (s: string) => s.split('-').reverse().join('/');
+const dmy = (s: string | null | undefined) => fmtDate(s);
 
 export function GuestRow({ g }: { g: PrivacyGuest }) {
   const [erase, setErase] = useState(false);
@@ -24,10 +25,10 @@ export function GuestRow({ g }: { g: PrivacyGuest }) {
     <div className="rounded-lg border border-border p-3 text-sm">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <div className="font-medium">{g.fullName}{g.anonymizedAt && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs">đã ẩn danh {new Date(g.anonymizedAt).toLocaleDateString('vi-VN')}</span>}</div>
+          <div className="font-medium">{g.fullName}{g.anonymizedAt && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs">đã ẩn danh {fmtDate(g.anonymizedAt)}</span>}</div>
           <div className="text-xs text-muted-foreground">{[g.phone, g.email, g.idNumber && `giấy tờ ${g.idNumber}`, g.nationality].filter(Boolean).join(' · ') || '—'}</div>
           <div className="text-xs text-muted-foreground">{g.stays.map((s) => `${s.code} ${s.propertyId} ${dmy(s.checkIn)}→${dmy(s.checkOut)} (${s.status})`).join(' · ')}</div>
-          {!g.anonymizedAt && <div className="text-xs">{g.consentAt ? `Đồng ý nhận tin từ ${new Date(g.consentAt).toLocaleDateString('vi-VN')}` : 'Chưa đồng ý nhận tin tiếp thị'}</div>}
+          {!g.anonymizedAt && <div className="text-xs">{g.consentAt ? `Đồng ý nhận tin từ ${fmtDate(g.consentAt)}` : 'Chưa đồng ý nhận tin tiếp thị'}</div>}
         </div>
         {!g.anonymizedAt && (
           <div className="flex flex-wrap gap-2">

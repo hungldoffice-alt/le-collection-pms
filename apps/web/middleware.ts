@@ -52,4 +52,4 @@ function withProperty(req: NextRequest) {
 }
 
 // Tệp PWA (manifest, service worker, trang mất mạng, biểu tượng) mở không cần đăng nhập
-export const config = { matcher: ['/((?!_next/|favicon.ico|manifest.webmanifest|sw.js|offline.html|icons/).*)'] };
+export const config = { matcher: ['/((?!_next/|favicon.ico|manifest.webmanifest|sw.js|offline.html|icons/|brand/).*)'] };

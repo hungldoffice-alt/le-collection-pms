@@ -1,4 +1,5 @@
 'use client';
+import { fmtDate } from '@lc/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, ImageUp, ScanLine, X } from 'lucide-react';
 import { parseIdText, type ScannedId } from '@lc/shared';
@@ -7,7 +8,7 @@ import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 
 type Mode = 'device' | 'camera' | 'photo';
-const dmy = (iso?: string) => (iso ? iso.split('-').reverse().join('/') : '—');
+const dmy = (iso?: string) => (iso ? fmtDate(iso) : '—');
 const SEX: Record<string, string> = { MALE: 'Nam', FEMALE: 'Nữ', OTHER: 'Khác' };
 
 /** Đọc mã QR trong khung ảnh (jsQR chạy trên máy, không gửi ảnh đi đâu) */

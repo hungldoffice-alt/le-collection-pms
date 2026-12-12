@@ -1,6 +1,8 @@
+import { fmtDateTime } from '@lc/shared';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import QRCode from 'qrcode';
+import { BrandLogo } from '@/components/pms/brand';
 import { API_URL, vnd } from '@/lib/api';
 import { PrintButton } from './print-button';
 import { vndWords } from './words';
@@ -43,7 +45,7 @@ interface View {
   };
 }
 
-const date = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const date = (iso: string) => fmtDateTime(iso);
 const TITLE = { ORIGINAL: 'HOÁ ĐƠN GIÁ TRỊ GIA TĂNG', REPLACEMENT: 'HOÁ ĐƠN GIÁ TRỊ GIA TĂNG (THAY THẾ)', ADJUSTMENT: 'HOÁ ĐƠN GIÁ TRỊ GIA TĂNG (ĐIỀU CHỈNH)' };
 
 /** Bản thể hiện hoá đơn cho khách tra cứu qua mã QR, đường dẫn trong email. Không cần đăng nhập. */
@@ -52,7 +54,7 @@ export default async function InvoiceView({ params }: { params: { code: string }
   if (!r?.ok) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-6 text-center">
-        <p className="font-display text-2xl font-semibold">Le Collection</p>
+        <BrandLogo className="mx-auto w-40" />
         <p className="text-muted-foreground">Không tìm thấy hoá đơn. Quý khách kiểm tra lại đường dẫn hoặc liên hệ lễ tân.</p>
         <p className="text-sm text-muted-foreground">Invoice not found.</p>
       </main>

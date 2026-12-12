@@ -1,4 +1,6 @@
 'use client';
+import { fmtDate } from '@lc/shared';
+import { DateInput } from '@/components/pms/date-input';
 import { NumInput } from '@/components/ui/num-input';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -70,6 +72,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   const [houseUse, setHouseUse] = useState(false);
   const [err, setErr] = useState('');
   const [floorReason, setFloorReason] = useState('');
+  const [restrictReason, setRestrictReason] = useState('');
   const [sister, setSister] = useState<SisterAvailability | null>(null);
   const [pending, start] = useTransition();
   const nights = nightsOf(stay.checkIn, stay.checkOut);
@@ -161,6 +164,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
         ratePlanId: (!houseUse && planId) || undefined, mealPlan: meal || undefined, noPost: noPost || undefined,
         ...(houseUse ? { houseUse: true, houseUseReason } : {}),
         ...(floorReason.trim() ? { rateFloorReason: floorReason.trim() } : {}),
+        ...(!houseUse && limits.length > 0 && restrictReason.trim() ? { restrictionOverrideReason: restrictReason.trim() } : {}),
         ...(!houseUse && planId && promoKey ? { promoCodes: promoKey.split(',') } : {}),
         ...(fx.currency && fx.amount ? { sourceCurrency: fx.currency, sourceAmount: fx.amount, ...(fx.rate ? { sourceExchangeRate: fx.rate } : {}) } : {}),
         ...tripBody(),
@@ -178,7 +182,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   const overbook = async (roomTypeId: string, baseRate: string) => {
     setErr('');
     if (guest.fullName.trim().length < 2) return setErr('Nhập họ tên khách trước khi nhận bán vượt');
-    const ok = await ask({ action: 'fo.overbook', subject: guest.fullName.trim(), details: [`${stay.checkIn} → ${stay.checkOut}, 1 phòng`, 'Chưa xếp phòng: xếp trước ngày đến, hết phòng thật thì chuyển khách'] });
+    const ok = await ask({ action: 'fo.overbook', subject: guest.fullName.trim(), details: [`${fmtDate(stay.checkIn)} → ${fmtDate(stay.checkOut)}, 1 phòng`, 'Chưa xếp phòng: xếp trước ngày đến, hết phòng thật thì chuyển khách'] });
     if (!ok) return;
     start(async () => {
       const g = Object.fromEntries(Object.entries(guest).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
@@ -212,10 +216,10 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
           <h2 className="font-medium">Ngày ở và nguồn</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <label className="text-xs text-muted-foreground">Ngày đến
-              <input type="date" className={ui.input} min={businessDate} value={stay.checkIn} disabled={walkIn} onChange={(e) => setStay((s) => ({ checkIn: e.target.value, checkOut: s.checkOut > e.target.value ? s.checkOut : addDays(e.target.value, 1) }))} />
+              <DateInput className={ui.input} min={businessDate} value={stay.checkIn} disabled={walkIn} onChange={(e) => setStay((s) => ({ checkIn: e.target.value, checkOut: s.checkOut > e.target.value ? s.checkOut : addDays(e.target.value, 1) }))} />
             </label>
             <label className="text-xs text-muted-foreground">Ngày đi
-              <input type="date" className={ui.input} min={addDays(stay.checkIn, 1)} value={stay.checkOut} onChange={(e) => setStay((s) => ({ ...s, checkOut: e.target.value }))} />
+              <DateInput className={ui.input} min={addDays(stay.checkIn, 1)} value={stay.checkOut} onChange={(e) => setStay((s) => ({ ...s, checkOut: e.target.value }))} />
             </label>
             <label className="text-xs text-muted-foreground">Nguồn đặt
               <select className={ui.input} value={channel} onChange={(e) => setChannel(e.target.value)}>
@@ -430,7 +434,11 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
           <div role="status" className="space-y-1 rounded-lg border border-warning/40 bg-warning/10 p-2 text-xs text-foreground">
             <p className="font-medium">Vi phạm giới hạn bán</p>
             <ul className="list-disc space-y-0.5 pl-4">{limits.map((w, i) => <li key={i}>{w.message}</li>)}</ul>
-            <p>Vẫn tạo được, hãy chắc chắn đã được quản lý đồng ý.</p>
+            {houseUse ? <p>Đặt nội bộ không bị giới hạn bán chặn.</p> : can('FO.RES.RESTRICTION', propertyId) ? (
+              <label className="block">Lý do vượt giới hạn (bắt buộc, được ghi nhật ký)
+                <input className={ui.input} value={restrictReason} onChange={(e) => setRestrictReason(e.target.value)} placeholder="Ví dụ: khách VIP, GM đồng ý" />
+              </label>
+            ) : <p>Hệ thống sẽ chặn đặt phòng này. Chọn ngày hoặc hạng phòng khác, hoặc nhờ quản lý tạo.</p>}
           </div>
         )}
         {canHouseUse && (

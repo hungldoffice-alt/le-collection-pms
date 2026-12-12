@@ -2,7 +2,7 @@ import { Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, B
 import { permImplies } from './perm';
 import type { Me } from './api';
 
-type Role = 'ADMIN' | 'MANAGER' | 'FRONT_OFFICE' | 'ACCOUNTANT' | 'HOUSEKEEPING' | 'SPA' | 'FNB' | 'SALES' | 'STOREKEEPER' | 'HR' | 'VIEWER';
+type Role = 'ADMIN' | 'MANAGER' | 'FRONT_OFFICE' | 'ACCOUNTANT' | 'HOUSEKEEPING' | 'SPA' | 'FNB' | 'SALES' | 'STOREKEEPER' | 'HR' | 'VIEWER' | 'EXTERNAL_AUDITOR';
 export interface NavItem {
   href: string;
   label: string;
@@ -184,12 +184,17 @@ export const QUICK_CREATE: NavItem[] = [
  * pid = cơ sở đang chọn: chỉ tính vai trò, quyền có hiệu lực tại cơ sở đó (cộng phần toàn chuỗi). Bỏ trống = ở bất kỳ cơ sở nào.
  */
 export type MenuAccess = Pick<Me, 'roles' | 'perms'> & { pid?: string | null };
+/** Trang tài khoản kiểm toán độc lập (EXTERNAL_AUDITOR) thấy trên menu */
+const AUDITOR_PAGES = ['/accounting', '/ar', '/invoices', '/reports', '/night-audit', '/admin/audit', '/security'];
+
 export function canSee(me: MenuAccess | null, item: NavItem, pidArg?: string | null): boolean {
   if (!me) return false;
   const pid = pidArg !== undefined ? pidArg : me.pid;
   const at = (x: string | null) => !pid || x === null || x === pid;
   const roles = me.roles.filter((r) => at(r.propertyId));
   if (roles.some((r) => r.role === 'ADMIN')) return true;
+  // Kiểm toán độc lập: chỉ các trang sổ sách (API vẫn tự chặn mọi thao tác ghi)
+  if (roles.some((r) => r.role === 'EXTERNAL_AUDITOR') && AUDITOR_PAGES.includes(item.href)) return true;
   if (item.roles === 'ALL') return true;
   if (item.roles?.some((role) => roles.some((r) => r.role === role))) return true;
   if (item.perm && me.perms?.some((p) => at(p.propertyId) && p.codes.some((c) => permImplies(c, item.perm!)))) return true;
@@ -220,6 +225,7 @@ export function homeFor(me: Pick<Me, 'roles'> | null): string | null {
   if (!me) return null;
   const has = (role: string) => me.roles.some((r) => r.role === role);
   if (has('ADMIN') || has('MANAGER') || has('VIEWER')) return null;
+  if (has('EXTERNAL_AUDITOR')) return '/reports';
   for (const [role, href] of HOME_BY_ROLE) if (has(role)) return href;
   return '/me';
 }

@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { Me } from '@/lib/api';
-import { dm, dmy, weekday } from '@/lib/format';
+import { dm, dmHeader, dmy, weekday } from '@/lib/format';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { type EventDetail, type FunctionSpace, BILLING_LABEL, CATEGORY_LABEL, KIND_LABEL, SETUP_LABEL, STATUS_LABEL } from '../types';
@@ -138,7 +138,7 @@ export default async function EventPage({ params }: { params: { id: string } }) 
           <div className="scroll-table -mx-4 overflow-x-auto border-y bg-card sm:mx-0 sm:rounded-xl sm:border">
             <table className="w-full text-sm">
               <thead className="bg-muted/60 text-xs text-muted-foreground">
-                <tr><th className="sticky left-0 z-10 bg-muted p-2 text-left font-medium">Hạng phòng</th>{nights.map((n) => <th key={n} className="min-w-20 p-2 font-normal">{weekday(n)} {dm(n)}</th>)}</tr>
+                <tr><th className="sticky left-0 z-10 bg-muted p-2 text-left font-medium">Hạng phòng</th>{nights.map((n) => <th key={n} className="min-w-20 p-2 font-normal">{weekday(n)} {dmHeader(n)}</th>)}</tr>
               </thead>
               <tbody>
                 {blockTypes.map(([typeId, rt]) => (

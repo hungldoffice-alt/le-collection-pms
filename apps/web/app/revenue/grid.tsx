@@ -1,4 +1,6 @@
 'use client';
+import { fmtDate } from '@lc/shared';
+import { DateInput } from '@/components/pms/date-input';
 import { useState } from 'react';
 import type { RateCalendar, SellRestrictionCell } from '@/lib/api';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -74,7 +76,7 @@ export function RateGrid({ cal, canEdit }: { cal: RateCalendar; canEdit: boolean
                       {canEdit ? (
                         <button
                           className="flex h-full min-h-16 w-full flex-col items-center gap-0.5 p-1 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          aria-label={`${t.code} ngày ${c.date}: còn ${c.available} phòng, giá ${money(c.price)}`}
+                          aria-label={`${t.code} ngày ${fmtDate(c.date)}: còn ${c.available} phòng, giá ${money(c.price)}`}
                           onClick={() => setTarget({ typeIds: [t.id], from: c.date, to: c.date, price: c.price, r: c.restriction })}
                         >
                           {body}
@@ -132,8 +134,8 @@ function EditDialog({ cal, target, onClose }: { cal: RateCalendar; target: Targe
             </fieldset>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <label className="text-xs text-muted-foreground">Từ ngày<input type="date" className={ui.input} value={from} onChange={(e) => { setFrom(e.target.value); if (to < e.target.value) setTo(e.target.value); }} /></label>
-            <label className="text-xs text-muted-foreground">Đến ngày<input type="date" className={ui.input} min={from} value={to} onChange={(e) => setTo(e.target.value)} /></label>
+            <label className="text-xs text-muted-foreground">Từ ngày<DateInput className={ui.input} value={from} onChange={(e) => { setFrom(e.target.value); if (to < e.target.value) setTo(e.target.value); }} /></label>
+            <label className="text-xs text-muted-foreground">Đến ngày<DateInput className={ui.input} min={from} value={to} onChange={(e) => setTo(e.target.value)} /></label>
           </div>
           <fieldset className="space-y-1">
             <legend className="text-xs text-muted-foreground">Chỉ các thứ (bỏ trống = mọi ngày)</legend>

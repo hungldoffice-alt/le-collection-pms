@@ -1,3 +1,5 @@
+import { fmtDate } from '@lc/shared';
+import { DateInput } from '@/components/pms/date-input';
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { vnd, type AllotmentBoard, type BookingCatalog, type CommissionRow, type Me, type Production, type Property, type SalesAgent, type SalesContract } from '@/lib/api';
@@ -11,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { SourceForm, SourceToggle, SegmentForm } from './catalog-client';
 import { AgentForm, AgentToggle, AllotmentForm, BookingForm, CommissionTable, ContractForm, ContractToggle, HardBlockStatement } from './sales-client';
 
-const dmy = (s: string) => s.slice(0, 10).split('-').reverse().join('/');
+const dmy = (s: string | null | undefined) => fmtDate(s);
 const addDays = (s: string, n: number) => new Date(new Date(s.slice(0, 10) + 'T00:00:00Z').getTime() + n * 86400_000).toISOString().slice(0, 10);
 const TABS = [['production', 'Sản lượng'], ['board', 'Allotment'], ['contracts', 'Hợp đồng'], ['agents', 'Đối tác'], ['commissions', 'Hoa hồng'], ['sources', 'Nguồn, phân khúc']] as const;
 const KIND: Record<string, string> = { TA: 'Đại lý (TA)', TO: 'Lữ hành (TO)', OTA: 'OTA', CORPORATE: 'Doanh nghiệp' };
@@ -179,10 +181,10 @@ async function ProductionTab({ pid, bd, sp }: { pid: string; bd: string; sp: { f
           <input type="hidden" name="tab" value="production" />
           <input type="hidden" name="by" value={by} />
           <label className="sr-only" htmlFor="pr-from">Từ ngày</label>
-          <input id="pr-from" type="date" name="from" defaultValue={from} className="h-11 rounded-md border border-input bg-card px-2" />
+          <DateInput id="pr-from" name="from" defaultValue={from} className="h-11 rounded-md border border-input bg-card px-2" />
           <span className="text-muted-foreground">đến trước</span>
           <label className="sr-only" htmlFor="pr-to">Đến ngày</label>
-          <input id="pr-to" type="date" name="to" defaultValue={to} className="h-11 rounded-md border border-input bg-card px-2" />
+          <DateInput id="pr-to" name="to" defaultValue={to} className="h-11 rounded-md border border-input bg-card px-2" />
           <button className="h-11 rounded-md border px-3">Xem</button>
         </form>
         <div className="flex gap-2 text-sm">

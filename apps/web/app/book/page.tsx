@@ -1,3 +1,4 @@
+import { BrandLogo } from '@/components/pms/brand';
 import { API_URL, type Property } from '@/lib/api';
 import { BookingFlow } from './booking-flow';
 
@@ -9,7 +10,10 @@ export default async function BookPage() {
     .catch(() => [] as Pick<Property, 'id' | 'name'>[]);
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Đặt phòng Le Collection</h1>
+      <div className="flex items-center gap-4">
+        <BrandLogo className="w-20 shrink-0" />
+        <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Đặt phòng Le Collection</h1>
+      </div>
       <BookingFlow properties={props} />
     </div>
   );

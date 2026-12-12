@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from '@/components/pms/date-input';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { GuestDetail } from '@/lib/api';
@@ -59,7 +60,7 @@ export function EditGuest({ g }: { g: GuestDetail }) {
             <label className={L}>Điện thoại<input className={ui.input} inputMode="tel" value={f.phone} onChange={set('phone')} /></label>
             <label className={L}>Email<input className={ui.input} type="email" value={f.email} onChange={set('email')} /></label>
             <label className={L}>Quốc tịch<input className={ui.input} value={f.nationality} onChange={(e) => setF({ ...f, nationality: e.target.value.toUpperCase() })} /></label>
-            <label className={L}>Ngày sinh<input className={ui.input} type="date" value={f.dateOfBirth} onChange={set('dateOfBirth')} /></label>
+            <label className={L}>Ngày sinh<DateInput className={ui.input} value={f.dateOfBirth} onChange={set('dateOfBirth')} /></label>
             <label className={L}>Giới tính<select className={ui.input} value={f.gender} onChange={set('gender')}><option value="">Chưa rõ</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option><option value="OTHER">Khác</option></select></label>
             <div className="grid grid-cols-2 gap-2">
               <label className={L}>Giấy tờ<select className={ui.input} value={f.idType} onChange={set('idType')}><option value="">Chưa có</option><option value="CCCD">CCCD</option><option value="PASSPORT">Hộ chiếu</option><option value="OTHER">Khác</option></select></label>

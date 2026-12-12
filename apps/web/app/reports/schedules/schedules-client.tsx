@@ -1,4 +1,5 @@
 'use client';
+import { fmtDate } from '@lc/shared';
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { Mail, Pause, Play, Send, Trash2 } from 'lucide-react';
@@ -21,7 +22,7 @@ const when = (s: Pick<ReportSchedule, 'frequency' | 'weekday' | 'monthDay' | 'ho
   s.frequency === 'WEEKLY' ? `${WEEKDAYS[(s.weekday ?? 1) - 1]} hằng tuần, ${s.hour} giờ`
   : s.frequency === 'MONTHLY' ? `${s.monthDay === 31 ? 'Ngày cuối' : `Ngày ${s.monthDay}`} hằng tháng, ${s.hour} giờ`
   : `Hằng ngày, ${s.hour} giờ`;
-const dmy = (s: string) => s.slice(0, 10).split('-').reverse().join('/');
+const dmy = (s: string | null | undefined) => fmtDate(s);
 
 export function ScheduleList({ items, names }: { items: ReportSchedule[]; names: Record<string, string> }) {
   const router = useRouter();

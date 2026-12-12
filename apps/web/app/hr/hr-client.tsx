@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from '@/components/pms/date-input';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
@@ -170,8 +171,8 @@ export function LeaveDialog({ employees, types, self }: { employees?: { id: stri
         <div className="grid gap-3 text-sm sm:grid-cols-2">
           {!self && employees && <label className="space-y-1 sm:col-span-2">Nhân viên<select className={ui.input} value={f.employeeId} onChange={(e) => setF({ ...f, employeeId: e.target.value })}>{employees.map((e) => <option key={e.id} value={e.id}>{e.code} · {e.fullName}</option>)}</select></label>}
           <label className="space-y-1 sm:col-span-2">Loại nghỉ<select className={ui.input} value={f.typeCode} onChange={(e) => setF({ ...f, typeCode: e.target.value })}>{types.map((t) => <option key={t.code} value={t.code}>{t.name}{t.paid ? '' : ' (không lương)'}</option>)}</select></label>
-          <label className="space-y-1">Từ ngày<input type="date" className={ui.input} value={f.fromDate} onChange={(e) => setF({ ...f, fromDate: e.target.value })} /></label>
-          {!f.halfDay && <label className="space-y-1">Đến ngày<input type="date" className={ui.input} value={f.toDate} onChange={(e) => setF({ ...f, toDate: e.target.value })} /></label>}
+          <label className="space-y-1">Từ ngày<DateInput className={ui.input} value={f.fromDate} onChange={(e) => setF({ ...f, fromDate: e.target.value })} /></label>
+          {!f.halfDay && <label className="space-y-1">Đến ngày<DateInput className={ui.input} value={f.toDate} onChange={(e) => setF({ ...f, toDate: e.target.value })} /></label>}
           <label className="flex items-center gap-2 sm:col-span-2"><input type="checkbox" checked={f.halfDay} onChange={(e) => setF({ ...f, halfDay: e.target.checked })} /> Nghỉ nửa ngày</label>
           <label className="space-y-1 sm:col-span-2">Lý do<input className={ui.input} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></label>
         </div>
@@ -242,10 +243,10 @@ export function ProfileForm({ emp, canEdit }: { emp: EmployeeProfile; canEdit: b
   return (
     <fieldset disabled={!canEdit} className="grid gap-3 text-sm sm:grid-cols-3">
       <label className="space-y-1">Giới tính<select className={ui.input} value={f.gender} onChange={set('gender')}><option value="">Chưa nhập</option><option value="M">Nam</option><option value="F">Nữ</option><option value="O">Khác</option></select></label>
-      <label className="space-y-1">Ngày sinh<input type="date" className={ui.input} value={f.birthDate} onChange={set('birthDate')} /></label>
+      <label className="space-y-1">Ngày sinh<DateInput className={ui.input} value={f.birthDate} onChange={set('birthDate')} /></label>
       <label className="space-y-1">Người phụ thuộc<input className={ui.input} inputMode="numeric" value={f.dependents} onChange={(e) => setF({ ...f, dependents: digits(e.target.value) })} /></label>
       <label className="space-y-1">Số CCCD<input className={ui.input} inputMode="numeric" value={f.idNumber} onChange={(e) => setF({ ...f, idNumber: digits(e.target.value) })} /></label>
-      <label className="space-y-1">Ngày cấp<input type="date" className={ui.input} value={f.idIssuedOn} onChange={set('idIssuedOn')} /></label>
+      <label className="space-y-1">Ngày cấp<DateInput className={ui.input} value={f.idIssuedOn} onChange={set('idIssuedOn')} /></label>
       <label className="space-y-1">Mã số thuế cá nhân<input className={ui.input} inputMode="numeric" value={f.taxCode} onChange={(e) => setF({ ...f, taxCode: digits(e.target.value) })} /></label>
       <label className="space-y-1">Mã số BHXH<input className={ui.input} inputMode="numeric" value={f.insuranceNo} onChange={(e) => setF({ ...f, insuranceNo: digits(e.target.value) })} /></label>
       <label className="space-y-1">Ngân hàng<input className={ui.input} value={f.bankName} onChange={set('bankName')} placeholder="MB Bank" /></label>
@@ -274,8 +275,8 @@ export function ContractDialog({ employeeId }: { employeeId: string }) {
         <div className="grid gap-3 text-sm sm:grid-cols-2">
           <label className="space-y-1">Số hợp đồng<input className={ui.input} value={f.contractNo} onChange={(e) => setF({ ...f, contractNo: e.target.value.toUpperCase().replace(/[^A-Z0-9/_.-]/g, '') })} placeholder="HD-2026/015" /></label>
           <label className="space-y-1">Loại<select className={ui.input} value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>{Object.entries(CONTRACT_VI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-          <label className="space-y-1">Ngày bắt đầu<input type="date" className={ui.input} value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></label>
-          {f.type !== 'INDEFINITE' && <label className="space-y-1">Ngày kết thúc<input type="date" className={ui.input} value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></label>}
+          <label className="space-y-1">Ngày bắt đầu<DateInput className={ui.input} value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></label>
+          {f.type !== 'INDEFINITE' && <label className="space-y-1">Ngày kết thúc<DateInput className={ui.input} value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></label>}
           <label className="space-y-1">Lương cơ bản (đ/tháng)<input className={ui.input} inputMode="numeric" value={f.baseSalary} onChange={(e) => setF({ ...f, baseSalary: digits(e.target.value) })} /></label>
           <label className="space-y-1">Lương đóng BHXH (đ)<input className={ui.input} inputMode="numeric" value={f.insuranceSalary} onChange={(e) => setF({ ...f, insuranceSalary: digits(e.target.value) })} /></label>
           <label className="space-y-1">Ngày công chuẩn/tháng<input className={ui.input} inputMode="numeric" value={f.workDaysPerMonth} onChange={(e) => setF({ ...f, workDaysPerMonth: digits(e.target.value) })} /></label>
@@ -311,7 +312,7 @@ export function EndContractButton({ id, today }: { id: string; today: string }) 
       <DialogTrigger className={ui.small}>Kết thúc</DialogTrigger>
       <DialogContent>
         <DialogHeader><DialogTitle>Kết thúc hợp đồng?</DialogTitle><DialogDescription>Hợp đồng chuyển sang đã kết thúc từ ngày chọn.</DialogDescription></DialogHeader>
-        <input type="date" className={ui.input} value={d} onChange={(e) => setD(e.target.value)} />
+        <DateInput className={ui.input} value={d} onChange={(e) => setD(e.target.value)} />
         {note}
         <DialogFooter><button className={ui.danger} disabled={pending || !d} onClick={() => go(() => endContract(id, d), () => setOpen(false))}>Kết thúc hợp đồng</button></DialogFooter>
       </DialogContent>
@@ -357,10 +358,10 @@ export function CompDialog({ employees }: { employees: { id: string; code: strin
         <DialogHeader><DialogTitle>Cộng ngày nghỉ bù</DialogTitle><DialogDescription>Cho ngày nhân viên đi làm vào ngày nghỉ tuần hoặc ngày lễ và chọn nghỉ bù thay vì nhận tiền tăng ca. Ngày bù dùng bằng đơn nghỉ loại Nghỉ bù, mặc định hết hạn sau 90 ngày.</DialogDescription></DialogHeader>
         <div className="grid gap-3 text-sm sm:grid-cols-2">
           <label className="space-y-1 sm:col-span-2">Nhân viên<select className={ui.input} value={f.employeeId} onChange={(e) => setF({ ...f, employeeId: e.target.value })}>{employees.map((e) => <option key={e.id} value={e.id}>{e.code} · {e.fullName}</option>)}</select></label>
-          <label className="space-y-1">Ngày đi làm<input type="date" className={ui.input} value={f.workDate} onChange={(e) => setF({ ...f, workDate: e.target.value })} /></label>
+          <label className="space-y-1">Ngày đi làm<DateInput className={ui.input} value={f.workDate} onChange={(e) => setF({ ...f, workDate: e.target.value })} /></label>
           <label className="space-y-1">Số ngày bù<select className={ui.input} value={f.days} onChange={(e) => setF({ ...f, days: Number(e.target.value) })}><option value={1}>1 ngày</option><option value={0.5}>Nửa ngày</option></select></label>
           <label className="space-y-1 sm:col-span-2">Lý do<input className={ui.input} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="Làm Chủ nhật thay ca, làm ngày lễ…" /></label>
-          <label className="space-y-1">Hạn dùng (tuỳ chọn)<input type="date" className={ui.input} value={f.expiresOn} onChange={(e) => setF({ ...f, expiresOn: e.target.value })} /></label>
+          <label className="space-y-1">Hạn dùng (tuỳ chọn)<DateInput className={ui.input} value={f.expiresOn} onChange={(e) => setF({ ...f, expiresOn: e.target.value })} /></label>
         </div>
         {note}
         <DialogFooter><button className={ui.primary} disabled={!ok || pending} onClick={() => go(() => grantComp({ employeeId: f.employeeId, workDate: f.workDate, days: f.days, reason: f.reason.trim(), ...(f.expiresOn ? { expiresOn: f.expiresOn } : {}) }), () => { setOpen(false); setF(blank); })}>Cộng ngày bù</button></DialogFooter>
@@ -391,13 +392,13 @@ export function TrainingDialog({ employees, record }: { employees: { id: string;
           <label className="space-y-1 sm:col-span-2">Tên khoá / chứng chỉ<input className={ui.input} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
           <label className="space-y-1">Loại<select className={ui.input} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as typeof f.kind })}>{Object.entries(TRAINING_KIND_VI).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           <label className="space-y-1">Đơn vị đào tạo<input className={ui.input} value={f.provider} onChange={(e) => setF({ ...f, provider: e.target.value })} /></label>
-          <label className="space-y-1">Từ ngày<input type="date" className={ui.input} value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></label>
-          <label className="space-y-1">Đến ngày<input type="date" className={ui.input} value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></label>
+          <label className="space-y-1">Từ ngày<DateInput className={ui.input} value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></label>
+          <label className="space-y-1">Đến ngày<DateInput className={ui.input} value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></label>
           <label className="space-y-1">Số giờ<input inputMode="decimal" className={ui.input} value={f.hours} onChange={(e) => setF({ ...f, hours: e.target.value.replace(/[^\d.]/g, '') })} /></label>
           <label className="space-y-1">Chi phí (VND)<input inputMode="numeric" className={ui.input} value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value.replace(/\D/g, '') })} /></label>
           <label className="space-y-1">Kết quả<select className={ui.input} value={f.result} onChange={(e) => setF({ ...f, result: e.target.value })}><option value="">Chưa có</option>{Object.entries(TRAINING_RESULT_VI).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           <label className="space-y-1">Số chứng chỉ<input className={ui.input} value={f.certificateNo} onChange={(e) => setF({ ...f, certificateNo: e.target.value })} /></label>
-          <label className="space-y-1">Hạn chứng chỉ<input type="date" className={ui.input} value={f.expiresOn} onChange={(e) => setF({ ...f, expiresOn: e.target.value })} /></label>
+          <label className="space-y-1">Hạn chứng chỉ<DateInput className={ui.input} value={f.expiresOn} onChange={(e) => setF({ ...f, expiresOn: e.target.value })} /></label>
           <label className="space-y-1 sm:col-span-2">Ghi chú<input className={ui.input} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
         </div>
         {note}

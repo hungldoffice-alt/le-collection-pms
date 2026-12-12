@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from '@/components/pms/date-input';
 import { useConfirm } from '@/components/pms/confirm';
 import { useEffect, useState, useTransition } from 'react';
 import { vnd, type ScGrade, type ScPeriod } from '@/lib/api';
@@ -138,7 +139,7 @@ export function EmployeeForm({ propertyId, grades }: { propertyId: string; grade
         <select name="gradeCode" className={input} defaultValue="B2">
           {grades.map((g) => <option key={g.code} value={g.code}>{g.code} · {g.name} ({(g.coefBp / 10000).toFixed(1)})</option>)}
         </select>
-        <input name="startDate" type="date" required className={input} />
+        <DateInput name="startDate" required className={input} />
       </div>
       <input name="phone" placeholder="Điện thoại (không bắt buộc)" className={input} />
       <button disabled={pending} className={cn(primary, 'w-full')}>Thêm</button>

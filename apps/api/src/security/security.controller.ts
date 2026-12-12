@@ -6,6 +6,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
 import { AnomalyService } from './anomaly.service';
 import { AiApprovalsService } from './ai-approvals.service';
+import { AuditChainService } from './audit-chain.service';
 import { isAiAgent } from './ai-gate';
 
 class AckDto {
@@ -18,7 +19,22 @@ export class SecurityController {
   constructor(
     private readonly anomaly: AnomalyService,
     private readonly ai: AiApprovalsService,
+    private readonly chain: AuditChainService,
   ) {}
+
+  /** Phase 39: tình trạng chuỗi băm nhật ký (kiểm tra lại toàn chuỗi). Quản lý, kế toán, kiểm toán độc lập. */
+  @Allow([Role.MANAGER, Role.ACCOUNTANT], 'any')
+  @Get('security/audit-chain')
+  chainStatus() {
+    return this.chain.status();
+  }
+
+  /** Niêm phong ngay (bình thường máy chủ tự niêm phong mỗi phút). Chỉ quản trị. */
+  @Post('security/audit-chain/seal')
+  @HttpCode(200)
+  sealNow() {
+    return this.chain.seal();
+  }
 
   @Allow([Role.MANAGER], 'any')
   @Perm('SYS.SECURITY')

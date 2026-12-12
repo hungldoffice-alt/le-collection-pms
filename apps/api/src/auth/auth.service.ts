@@ -90,6 +90,18 @@ export class AuthService {
   }
 
   /** Quyền của tôi: chức danh (theo cơ sở), vai trò gán trực tiếp, mã quyền hiệu lực. Không trả mật khẩu hay dữ liệu khác. */
+  async lastSeenRelease(userId: string) {
+    const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { lastSeenRelease: true } });
+    return { lastSeen: u?.lastSeenRelease ?? null };
+  }
+
+  /** Chỉ tiến lên: id ghi chú dạng YYYY-MM-DD-<số>, so sánh chuỗi */
+  async markReleaseSeen(userId: string, id: string) {
+    const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { lastSeenRelease: true } });
+    if (!u?.lastSeenRelease || u.lastSeenRelease < id) await this.prisma.user.update({ where: { id: userId }, data: { lastSeenRelease: id } });
+    return { lastSeen: !u?.lastSeenRelease || u.lastSeenRelease < id ? id : u.lastSeenRelease };
+  }
+
   async myAccess(user: AuthUser) {
     const positions = await this.prisma.userPosition.findMany({
       where: { userId: user.id },

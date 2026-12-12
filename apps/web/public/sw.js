@@ -2,7 +2,7 @@
  * Service worker tối giản của Le Collection PMS: KHÔNG lưu đệm dữ liệu (đặt phòng, folio luôn lấy mới từ máy chủ).
  * Chỉ giữ sẵn trang báo mất mạng và biểu tượng; khi mở trang mà không có mạng thì hiện trang báo thay vì lỗi trình duyệt.
  */
-const CACHE = 'lc-shell-v1';
+const CACHE = 'lc-shell-v2'; // v2: icon logo mới
 const OFFLINE = '/offline.html';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll([OFFLINE, '/icons/icon-192.png'])).then(() => self.skipWaiting()));

@@ -1,3 +1,5 @@
+import { fmtDate } from '@lc/shared';
+import { fmtDateTime } from '@lc/shared';
 import { headers } from 'next/headers';
 import QRCode from 'qrcode';
 import Link from 'next/link';
@@ -89,7 +91,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: { p
                   <span className={i.status === 'OPEN' ? 'text-destructive' : 'text-warning'}>{INCIDENT_STATUS_VI[i.status]}</span>
                 </div>
                 <p>{INCIDENT_CATEGORY_VI[i.category] ?? i.category}: {i.description}</p>
-                <p className="text-xs text-muted-foreground">{new Date(i.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} · {i.reportedBy}{i.reservation?.status === 'CHECKED_IN' ? ` · khách đi ${i.reservation.checkOut.slice(0, 10)}` : ''}</p>
+                <p className="text-xs text-muted-foreground">{fmtDateTime(i.createdAt)} · {i.reportedBy}{i.reservation?.status === 'CHECKED_IN' ? ` · khách đi ${fmtDate(i.reservation.checkOut)}` : ''}</p>
               </li>
             ))}
           </ul>
