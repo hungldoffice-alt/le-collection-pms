@@ -34,7 +34,8 @@ describe('Tin nhắn khách và khảo sát sau lưu trú', () => {
     await ctx.prisma.reservation.update({ where: { id: res.id }, data: { status, checkIn: toDbDate(checkIn), checkOut: toDbDate(checkOut) } });
     return res as { id: string; guestId: string; code: string };
   }
-  const msgs = (reservationId: string) => ctx.prisma.guestMessage.findMany({ where: { reservationId }, orderBy: { channel: 'asc' } });
+  // Xác nhận đặt phòng / nhắc cọc (Phase 42) kiểm ở hardening-12
+  const msgs = (reservationId: string) => ctx.prisma.guestMessage.findMany({ where: { reservationId, kind: { in: ['PRE_ARRIVAL', 'POST_STAY'] } }, orderBy: { channel: 'asc' } });
 
   beforeAll(async () => {
     process.env.ZALO_APP_ID = 'app';
@@ -80,7 +81,7 @@ describe('Tin nhắn khách và khảo sát sau lưu trú', () => {
     ]);
     expect(m[0].error).toMatch(/Chưa bật mẫu/);
     await svc.plan(noon, P); // chạy lại không tạo trùng
-    expect(await ctx.prisma.guestMessage.count({ where: { reservationId: r.id } })).toBe(2);
+    expect(await ctx.prisma.guestMessage.count({ where: { reservationId: r.id, kind: 'PRE_ARRIVAL' } })).toBe(2);
 
     const sent = await svc.dispatch(noon, P);
     expect(sent.sent).toBeGreaterThanOrEqual(1);

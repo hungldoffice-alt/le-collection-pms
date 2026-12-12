@@ -6,6 +6,7 @@ import { randomBytes } from 'crypto';
 import { IncidentsService } from '../incidents/incidents.service';
 import { SmartLockService } from '../smart-lock/smart-lock.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { OwnersService } from '../owners/owners.service';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
 import { FolioService } from '../folio/folio.service';
@@ -35,6 +36,7 @@ export class ReservationsService {
     private readonly rt: RealtimeGateway,
     private readonly locks: SmartLockService,
     private readonly incidents: IncidentsService,
+    private readonly owners: OwnersService,
   ) {}
 
   async create(dto: CreateReservationDto, actor?: string, user?: AuthUser) {
@@ -65,7 +67,12 @@ export class ReservationsService {
       if ((dto.houseUseReason ?? '').trim().length < 3) throw new BadRequestException('Nhập lý do đặt phòng Nội bộ / Khách mời (ai ở, vì sao)');
       if (dto.rooms.some((r) => (r.ratePerNight !== undefined && BigInt(r.ratePerNight) !== 0n) || (r.extraBedRate !== undefined && BigInt(r.extraBedRate) !== 0n))) throw new BadRequestException('Đặt phòng Nội bộ / Khách mời có giá 0');
     }
-    const channel = dto.channel ?? (houseUse ? 'Nội bộ' : 'DIRECT');
+    // Phase 41: chủ sở hữu tự ở = Nội bộ + hợp đồng chủ: kiểm hạn mức đêm miễn phí, ngày cấm, đúng phòng của chủ
+    if (dto.ownerContractId) {
+      if (!houseUse) throw new BadRequestException('Chủ sở hữu tự ở phải đặt dạng Nội bộ (giá 0)');
+      await this.owners.assertOwnerStayTx(tx, { contractId: dto.ownerContractId, propertyId: prop.id, roomIds: dto.rooms.map((r) => r.roomId), checkIn: dto.checkIn as IsoDate, checkOut: dto.checkOut as IsoDate });
+    }
+    const channel = dto.channel ?? (houseUse ? (dto.ownerContractId ? 'Chủ sở hữu' : 'Nội bộ') : 'DIRECT');
     const plan = dto.ratePlanId && !houseUse ? await assertPlan(tx, dto.ratePlanId, prop.id) : null;
     // Phase 33: mã khuyến mãi chỉ áp vào giá hệ thống (mã giá / giá gốc), không áp cho giá nhập tay, hợp đồng, sự kiện, Nội bộ
     if (dto.promoCodes?.length) {
@@ -145,6 +152,7 @@ export class ReservationsService {
           noPost: dto.noPost ?? false,
           otaCollect: dto.otaCollect ?? false,
           houseUse,
+          ownerContractId: dto.ownerContractId ?? null,
           promoCodes: promos.map((p) => p.code),
           ...(fx ?? {}),
           createdBy: actor,

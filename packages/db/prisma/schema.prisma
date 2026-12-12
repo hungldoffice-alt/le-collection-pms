@@ -268,6 +268,9 @@ model Reservation {
   roomChargeLimit    BigInt?              @map("room_charge_limit") // hạn mức ghi nợ vào phòng (F&B, spa); null = không giới hạn
   otaCollect         Boolean              @default(false) @map("ota_collect") // OTA đã thu tiền phòng (Expedia Collect…): tiền phòng vào folio "OTA thu hộ", dịch vụ khác vào folio khách
   houseUse           Boolean              @default(false) @map("house_use") // Nội bộ / Khách mời: giá 0, không tính phòng bán
+  /// Phase 41: chủ sở hữu căn / cơ sở tự ở (luôn kèm houseUse): trừ vào hạn mức đêm miễn phí của hợp đồng
+  ownerContractId    String?              @map("owner_contract_id") @db.Uuid
+  ownerContract      OwnerContract?       @relation(fields: [ownerContractId], references: [id], onDelete: Restrict)
   promoCodes         String[]             @default([]) @map("promo_codes") // mã khuyến mãi đã áp vào giá từng đêm (Phase 33)
   /// Đặt phòng bằng ngoại tệ (OTA báo giá USD…): số tiền gốc, tỷ giá áp dụng và số VND quy đổi (Phase 34)
   sourceCurrency     String?              @map("source_currency")
@@ -756,10 +759,10 @@ model User {
   tokenVersion    Int              @default(0) @map("token_version")
   positions       UserPosition[]
   reportSchedules ReportSchedule[]
+  /// Mục "Có gì mới" đã xem gần nhất (id ghi chú phát hành trong apps/web/lib/release-notes.ts)
+  lastSeenRelease String?          @map("last_seen_release")
 
   @@map("users")
-  /// Mục "Có gì mới" đã xem gần nhất (id ghi chú phát hành trong apps/web/lib/release-notes.ts)
-  lastSeenRelease String? @map("last_seen_release")
 }
 
 /// Vai trò theo cơ sở. property_id rỗng = áp dụng cho toàn chuỗi.
@@ -952,18 +955,19 @@ model FnbTable {
 
 /// Món trong thực đơn. price đã gồm phí phục vụ và VAT. department quyết định USALI, TK doanh thu, VAT (rượu 10%).
 model FnbMenuItem {
-  id         String    @id @default(uuid()) @db.Uuid
-  outletId   String    @map("outlet_id") @db.Uuid
+  id         String           @id @default(uuid()) @db.Uuid
+  outletId   String           @map("outlet_id") @db.Uuid
   code       String
   name       String
   category   String // Khai vị, Món chính, Đồ uống…
-  department String    @default("FB_FOOD") // FB_FOOD, FB_BEVERAGE, FB_ALCOHOL
+  department String           @default("FB_FOOD") // FB_FOOD, FB_BEVERAGE, FB_ALCOHOL
   station    String? // khu chế biến nhận phiếu: KITCHEN, COLD, PASTRY, BAR; trống = theo bộ phận (đồ uống → BAR)
   price      BigInt
-  isActive   Boolean   @default(true) @map("is_active")
-  sort       Int       @default(0)
-  createdAt  DateTime  @default(now()) @map("created_at")
-  outlet     FnbOutlet @relation(fields: [outletId], references: [id])
+  isActive   Boolean          @default(true) @map("is_active")
+  sort       Int              @default(0)
+  createdAt  DateTime         @default(now()) @map("created_at")
+  outlet     FnbOutlet        @relation(fields: [outletId], references: [id])
+  recipe     MenuRecipeLine[]
 
   @@unique([outletId, code])
   @@map("fnb_menu_items")
@@ -1763,6 +1767,8 @@ enum MessageChannel {
 }
 
 enum MessageKind {
+  BOOKING_CONFIRMED // Phase 42: xác nhận đặt phòng
+  DEPOSIT_REMINDER // Phase 42: nhắc đặt cọc (theo ngày đến, đổi ngày thì nhắc lại)
   PRE_ARRIVAL // trước ngày đến
   POST_STAY // sau khi trả phòng, kèm khảo sát
 }
@@ -1810,9 +1816,11 @@ model GuestMessage {
   scheduledFor  DateTime       @default(now()) @map("scheduled_for")
   sentAt        DateTime?      @map("sent_at")
   createdAt     DateTime       @default(now()) @map("created_at")
+  /// Phase 42: mốc chống gửi trùng (vd ngày đến cho tin nhắc cọc); rỗng với tin một lần
+  milestone     String         @default("")
   reservation   Reservation    @relation(fields: [reservationId], references: [id])
 
-  @@unique([reservationId, kind, channel])
+  @@unique([reservationId, kind, channel, milestone])
   @@index([status, scheduledFor])
   @@index([propertyId, createdAt])
   @@map("guest_messages")
@@ -2059,21 +2067,25 @@ enum StockGroup {
 
 /// Danh mục vật tư, hàng hoá dùng chung cho cả chuỗi
 model StockItem {
-  id               String         @id @default(uuid()) @db.Uuid
-  code             String         @unique
+  id               String           @id @default(uuid()) @db.Uuid
+  code             String           @unique
   name             String
   unit             String
   group            StockGroup
-  inventoryAccount String         @default("152") @map("inventory_account") // 152 / 153 / 156
-  expenseAccount   String         @default("632") @map("expense_account") // TK ghi Nợ mặc định khi xuất dùng
-  reorderLevel     Decimal?       @map("reorder_level") @db.Decimal(19, 4)
+  inventoryAccount String           @default("152") @map("inventory_account") // 152 / 153 / 156
+  expenseAccount   String           @default("632") @map("expense_account") // TK ghi Nợ mặc định khi xuất dùng
+  reorderLevel     Decimal?         @map("reorder_level") @db.Decimal(19, 4)
   /// Phase 25: định mức dùng cho mỗi phòng có khách (CPOR); vượt thì báo quản lý
-  parPerOccRoom    Decimal?       @map("par_per_occ_room") @db.Decimal(19, 4)
-  isActive         Boolean        @default(true) @map("is_active")
-  createdAt        DateTime       @default(now()) @map("created_at")
+  parPerOccRoom    Decimal?         @map("par_per_occ_room") @db.Decimal(19, 4)
+  /// Phase 44: hàng có hạn dùng: nhập phải ghi hạn, xuất theo lô hết hạn trước (FEFO)
+  perishable       Boolean          @default(false)
+  isActive         Boolean          @default(true) @map("is_active")
+  createdAt        DateTime         @default(now()) @map("created_at")
   balances         StockBalance[]
   docLines         StockDocLine[]
   moves            StockMove[]
+  lots             StockLot[]
+  recipeLines      MenuRecipeLine[]
 
   @@map("stock_items")
 }
@@ -2090,6 +2102,7 @@ model Warehouse {
   property   Property       @relation(fields: [propertyId], references: [id])
   balances   StockBalance[]
   moves      StockMove[]
+  lots       StockLot[]
 
   @@map("warehouses")
 }
@@ -2167,6 +2180,9 @@ model StockDocLine {
   systemQty  Decimal?  @map("system_qty") @db.Decimal(19, 4)
   countedQty Decimal?  @map("counted_qty") @db.Decimal(19, 4)
   poLineId   String?   @map("po_line_id") @db.Uuid
+  /// Phase 44: lô nhập (hàng có hạn dùng)
+  lotNo      String?   @map("lot_no")
+  expiryDate DateTime? @map("expiry_date") @db.Date
   doc        StockDoc  @relation(fields: [docId], references: [id])
   item       StockItem @relation(fields: [itemId], references: [id])
 
@@ -3193,4 +3209,143 @@ model KeyCredential {
   @@index([reservationId, status])
   @@index([roomId, status])
   @@map("key_credentials")
+}
+
+// ---------------------------------------------------------------- Phase 41: hợp đồng chủ sở hữu, chia doanh thu
+
+/// Hợp đồng quản lý với chủ sở hữu (căn hộ / phòng / cả cơ sở): phí quản lý, quỹ FF&E, hạn mức tự ở, ngày cấm tự ở.
+model OwnerContract {
+  id                String        @id @default(uuid()) @db.Uuid
+  propertyId        String        @map("property_id")
+  ownerName         String        @map("owner_name")
+  contractNo        String?       @map("contract_no")
+  startDate         DateTime      @map("start_date") @db.Date
+  endDate           DateTime?     @map("end_date") @db.Date
+  /// Phòng thuộc chủ này; rỗng = cả cơ sở
+  roomIds           String[]      @map("room_ids") @db.Uuid
+  /// Phí quản lý trên doanh thu phòng gộp (điểm cơ bản, 2000 = 20%)
+  mgmtFeeBp         Int           @default(0) @map("mgmt_fee_bp")
+  /// Quỹ thay thế FF&E trên doanh thu phòng gộp
+  ffeReserveBp      Int           @default(0) @map("ffe_reserve_bp")
+  /// Hoa hồng OTA / đại lý trừ vào phần chủ
+  deductCommission  Boolean       @default(true) @map("deduct_commission")
+  /// Vật tư buồng phòng (xuất kho bộ phận ROOMS) phân bổ theo đêm phòng có khách
+  deductConsumables Boolean       @default(true) @map("deduct_consumables")
+  annualFreeNights  Int           @default(0) @map("annual_free_nights")
+  /// [{ "from": "YYYY-MM-DD", "to": "YYYY-MM-DD" }]: không được tự ở (mùa cao điểm)
+  blackoutDates     Json          @default("[]") @map("blackout_dates")
+  /// Phí dọn phòng mỗi lần chủ tự ở, trừ vào kỳ quyết toán
+  turnoverFee       BigInt        @default(0) @map("turnover_fee")
+  isActive          Boolean       @default(true) @map("is_active")
+  note              String?
+  createdBy         String?       @map("created_by")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  reservations      Reservation[]
+
+  @@index([propertyId])
+  @@map("owner_contracts")
+}
+
+// ---------------------------------------------------------------- Phase 43: đánh giá trực tuyến
+
+enum ReviewSource {
+  GOOGLE
+  BOOKING
+  AGODA
+  EXPEDIA
+  TRIPADVISOR
+  TRAVELOKA
+  AIRBNB
+  SURVEY
+  OTHER
+}
+
+enum ReviewResponseStatus {
+  NONE // chưa có trả lời
+  DRAFT // bản nháp, đánh giá tốt: người soạn đăng được
+  PENDING_MANAGER_APPROVAL // điểm thấp / có từ khoá an toàn, vệ sinh: phải quản lý duyệt
+  APPROVED
+  PUBLISHED
+  REJECTED
+}
+
+/// Đánh giá của khách trên Google, OTA, khảo sát; trả lời do nhân viên hoặc AI soạn, đăng lên kênh bằng tay.
+model GuestReview {
+  id             String               @id @default(uuid()) @db.Uuid
+  propertyId     String               @map("property_id")
+  source         ReviewSource
+  externalId     String?              @map("external_id")
+  /// Điểm quy về thang 5, nhân 10 (45 = 4,5 sao)
+  rating10       Int                  @map("rating10")
+  language       String               @default("vi")
+  title          String?
+  body           String
+  reviewerName   String?              @map("reviewer_name")
+  reviewedAt     DateTime             @map("reviewed_at")
+  sentiment      String // POSITIVE, NEUTRAL, NEGATIVE
+  tags           String[]
+  needsApproval  Boolean              @default(false) @map("needs_approval")
+  responseDraft  String?              @map("response_draft")
+  responseBy     String?              @map("response_by")
+  responseByType String?              @map("response_by_type") // HUMAN, AI_AGENT
+  responseStatus ReviewResponseStatus @default(NONE) @map("response_status")
+  approvedBy     String?              @map("approved_by")
+  approvedAt     DateTime?            @map("approved_at")
+  publishedAt    DateTime?            @map("published_at")
+  publishedBy    String?              @map("published_by")
+  createdAt      DateTime             @default(now()) @map("created_at")
+  createdBy      String?              @map("created_by")
+
+  @@unique([source, externalId])
+  @@index([propertyId, reviewedAt])
+  @@index([responseStatus])
+  @@map("guest_reviews")
+}
+
+// ---------------------------------------------------------------- Phase 44: lô hàng có hạn (FEFO), định mức món
+
+/// Lô hàng có hạn dùng trong một kho; còn lại giảm dần khi xuất theo hạn sớm nhất trước.
+model StockLot {
+  id           String         @id @default(uuid()) @db.Uuid
+  warehouseId  String         @map("warehouse_id") @db.Uuid
+  itemId       String         @map("item_id") @db.Uuid
+  lotNo        String?        @map("lot_no")
+  expiryDate   DateTime?      @map("expiry_date") @db.Date
+  receivedQty  Decimal        @map("received_qty") @db.Decimal(19, 4)
+  remainingQty Decimal        @map("remaining_qty") @db.Decimal(19, 4)
+  docId        String         @map("doc_id") @db.Uuid
+  createdAt    DateTime       @default(now()) @map("created_at")
+  moves        StockLotMove[]
+  item         StockItem      @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  warehouse    Warehouse      @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+
+  @@index([warehouseId, itemId, expiryDate])
+  @@map("stock_lots")
+}
+
+/// Phát sinh theo lô của từng phiếu kho (để huỷ phiếu trả đúng lô)
+model StockLotMove {
+  id    String   @id @default(uuid()) @db.Uuid
+  lotId String   @map("lot_id") @db.Uuid
+  docId String   @map("doc_id") @db.Uuid
+  qty   Decimal  @db.Decimal(19, 4) // dương = vào lô, âm = lấy ra
+  lot   StockLot @relation(fields: [lotId], references: [id])
+
+  @@index([docId])
+  @@map("stock_lot_moves")
+}
+
+/// Định mức nguyên liệu cho một món (BOM): dùng tính giá vốn lý thuyết, so với xuất kho thực tế
+model MenuRecipeLine {
+  id         String      @id @default(uuid()) @db.Uuid
+  menuItemId String      @map("menu_item_id") @db.Uuid
+  itemId     String      @map("item_id") @db.Uuid
+  qty        Decimal     @db.Decimal(19, 4)
+  updatedBy  String?     @map("updated_by")
+  updatedAt  DateTime    @default(now()) @updatedAt @map("updated_at")
+  menuItem   FnbMenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  item       StockItem   @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@unique([menuItemId, itemId])
+  @@map("menu_recipe_lines")
 }

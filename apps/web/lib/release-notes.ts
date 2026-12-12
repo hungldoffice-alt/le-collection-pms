@@ -23,6 +23,20 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-6',
+    date: '2026-12-12',
+    title: 'Chủ sở hữu, đánh giá khách, hạn dùng hàng kho',
+    prs: 'Gia cố Phase 41–44',
+    items: [
+      { kind: 'Mới', text: 'Trang Chủ sở hữu: lập hợp đồng với chủ căn hộ / phòng gửi khai thác (phí quản lý, quỹ FF&E, số đêm tự ở miễn phí, ngày cấm tự ở) và xem, in quyết toán tháng.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Đặt phòng Nội bộ có ô "Chủ sở hữu tự ở": hệ thống chặn khi chủ ở sai phòng, vào ngày cấm hoặc vượt số đêm miễn phí trong năm.', roles: [FO, MG] },
+      { kind: 'Mới', text: 'Trang Đánh giá khách: ghi đánh giá từ Google, OTA; điểm thấp hoặc nhắc tới an toàn, vệ sinh thì phản hồi phải được một quản lý khác duyệt trước khi đăng.', roles: [FO, MG, SA] },
+      { kind: 'Mới', text: 'Hàng có hạn dùng: khi nhập phải ghi lô và hạn; xuất kho tự lấy lô hết hạn sớm nhất; không cho xuất hàng đã hết hạn. Báo cáo Hàng sắp hết hạn trong Trung tâm báo cáo.', roles: [MG, AC, FNB] },
+      { kind: 'Mới', text: 'Trang Định mức món (F&B): khai báo nguyên liệu cho mỗi phần; báo cáo Giá vốn F&B so sánh định mức với số thực xuất.', roles: [FNB, MG, AC] },
+      { kind: 'Lưu ý', text: 'Tin nhắn xác nhận đặt phòng và nhắc đặt cọc đã có mẫu nhưng đang tắt; quản lý bật ở trang Tin nhắn khách khi sẵn sàng.', roles: [MG, FO] },
+    ],
+  },
+  {
     id: '2026-12-12-5',
     date: '2026-12-12',
     title: 'Bản in và file Excel thống nhất',

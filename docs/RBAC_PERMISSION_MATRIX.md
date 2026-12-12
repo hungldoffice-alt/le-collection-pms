@@ -76,7 +76,6 @@ Mức xác nhận trên giao diện (hộp thoại, gõ lại mã, lý do) xem `
 
 Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh có thể thêm / bớt quyền so với mặc định của vai trò.
 `ADMIN` có mọi quyền; `VIEWER` và `EXTERNAL_AUDITOR` không có mã quyền ghi nào.
-
 | Mã quyền | Ý nghĩa | MG | FO | AC | HK | SPA | FNB | SA | ST | HR |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | `FO.RES.NEW` | Tạo đặt phòng, đặt chờ, sao chép, đặt theo hợp đồng / đoàn | ✓ | ✓ |  |  |  |  | ✓ |  |  |
@@ -118,6 +117,8 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `SM.CONTRACT` | Hợp đồng, allotment | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SM.RATE` | Mã giá, bảng giá, gói, dịch vụ đặc biệt | ✓ | ✓ |  |  |  |  | ✓ |  |  |
 | `SM.EVENT` | Sự kiện MICE, BEO, giữ phòng đoàn | ✓ |  |  |  |  |  | ✓ |  |  |
+| `SM.REVIEW` | Ghi nhận đánh giá trực tuyến (Google, OTA), soạn trả lời | ✓ | ✓ |  |  |  |  | ✓ |  |  |
+| `SM.REVIEW.APPROVE` | Duyệt trả lời đánh giá điểm thấp hoặc có vấn đề an toàn, vệ sinh | ✓ |  |  |  |  |  |  |  |  |
 | `SM.COMMISSION` | Tính, chi, huỷ hoa hồng đại lý | ✓ |  | ✓ |  |  |  |  |  |  |
 | `POS.ORDER` | Mở bàn, gọi món, gửi bếp | ✓ | ✓ |  |  |  | ✓ |  |  |  |
 | `POS.DISCOUNT` | Giảm giá hoá đơn | ✓ | ✓ |  |  |  | ✓ |  |  |  |
@@ -133,6 +134,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `SPA.CONFIG` | Dịch vụ, kỹ thuật viên, phòng trị liệu spa | ✓ |  |  |  |  |  |  |  |  |
 | `GL.JV` | Lập chứng từ tay, bút toán mẫu | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.REVERSE` | Đảo chứng từ | ✓ |  | ✓ |  |  |  |  |  |  |
+| `GL.OWNER` | Hợp đồng chủ sở hữu, hạn mức tự ở, quyết toán chia doanh thu | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.LEASE` | Hợp đồng thuê mặt bằng, chỉ số điện nước, phân bổ chi phí nội bộ giữa các cơ sở | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.COA` | Thêm tài khoản kế toán | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.PERIOD` | Khoá sổ kỳ kế toán | ✓ |  | ✓ |  |  |  |  |  |  |

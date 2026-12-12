@@ -3,6 +3,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { HousekeepingStatus, Prisma, ReservationStatus, RoomKind } from '@lc/db';
 import { IsoDate, addDays, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
+import { OwnersService } from '../owners/owners.service';
 import { lockPropertyShared } from '../common/property-lock';
 import { PrismaService, Tx } from '../prisma/prisma.service';
 import { resolveSourceFx } from './source-fx';
@@ -48,6 +49,7 @@ export class FrontDeskService {
     private readonly audit: AuditService,
     private readonly folio: FolioService,
     private readonly locks: SmartLockService,
+    private readonly owners: OwnersService,
   ) {}
 
   /** Danh sách đặt phòng có lọc. Chỉ trả họ tên khách, không trả liên hệ hay giấy tờ. */
@@ -325,6 +327,8 @@ export class FrontDeskService {
       if (inHouse && dto.checkOut < bd) throw new BadRequestException(`Ngày đi không được trước ngày kinh doanh ${bd}`);
       if (!inHouse && dto.checkIn < bd) throw new BadRequestException(`Ngày đến không được trước ngày kinh doanh ${bd}`);
       if (dto.checkIn === oldIn && dto.checkOut === oldOut) return { id, checkIn: oldIn, checkOut: oldOut, added: 0, released: 0 };
+      // Phase 41: chủ tự ở đổi ngày: kiểm lại hạn mức, ngày cấm
+      if (res.ownerContractId) await this.owners.assertOwnerStayTx(tx, { contractId: res.ownerContractId, propertyId: res.propertyId, roomIds: res.rooms.map((r) => r.roomId), checkIn: dto.checkIn as IsoDate, checkOut: dto.checkOut as IsoDate, excludeReservationId: id });
 
       const rrIds = res.rooms.map((r) => r.id);
       const released = await tx.roomNight.deleteMany({

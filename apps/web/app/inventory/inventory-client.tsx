@@ -39,10 +39,10 @@ function useAct() {
   return { go, pending, note, setErr };
 }
 
-type Row = { itemId: string; qty: string; unitPrice: string };
+type Row = { itemId: string; qty: string; unitPrice: string; lotNo?: string; expiryDate?: string };
 
 /** Bảng nhập dòng hàng: chọn mặt hàng, số lượng, đơn giá (nếu cần) */
-function LinesEditor({ rows, setRows, items, price, qtyLabel = 'Số lượng', hint }: { rows: Row[]; setRows: (r: Row[]) => void; items: StockItem[]; price?: 'required' | 'optional'; qtyLabel?: string; hint?: (itemId: string) => string | undefined }) {
+function LinesEditor({ rows, setRows, items, price, qtyLabel = 'Số lượng', hint, lots }: { rows: Row[]; setRows: (r: Row[]) => void; items: StockItem[]; price?: 'required' | 'optional'; qtyLabel?: string; hint?: (itemId: string) => string | undefined; lots?: boolean }) {
   const used = new Set(rows.map((r) => r.itemId));
   const set = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   return (
@@ -66,6 +66,12 @@ function LinesEditor({ rows, setRows, items, price, qtyLabel = 'Số lượng', 
               </label>
             ) : <span className="hidden sm:block" />}
             <button type="button" className={cn(ui.small, 'self-end sm:self-auto')} aria-label="Bỏ dòng" onClick={() => setRows(rows.filter((_, j) => j !== i))}><Trash2 className="size-4" /></button>
+            {lots && it?.perishable && (
+              <div className="col-span-full grid grid-cols-2 gap-2 sm:max-w-md">
+                <label className="text-xs text-muted-foreground">Số lô<input className={ui.input} value={r.lotNo ?? ''} onChange={(e) => set(i, { lotNo: e.target.value })} /></label>
+                <label className="text-xs text-muted-foreground">Hạn dùng (bắt buộc)<DateInput className={ui.input} value={r.expiryDate ?? ''} onChange={(e) => set(i, { expiryDate: e.target.value })} /></label>
+              </div>
+            )}
             {r.itemId && hint?.(r.itemId) && <p className="col-span-full text-xs text-muted-foreground">{hint(r.itemId)}</p>}
           </div>
         );
@@ -98,9 +104,9 @@ export function DocDialog({ type, warehouses, items, suppliers, balances, defaul
   };
   const net = type === 'RECEIPT' ? rows.reduce((a, r) => a + lineAmount(r.qty, r.unitPrice), 0n) : 0n;
   const vatCalc = f.vatRateBp ? (net * BigInt(f.vatRateBp) + 5000n) / 10000n : 0n;
-  const ok = f.warehouseId && f.description.trim().length >= 2 && rows.length > 0 && rows.every((r) => r.itemId && r.qty && (type !== 'RECEIPT' || r.unitPrice)) && (type !== 'TRANSFER' || (f.toWarehouseId && f.toWarehouseId !== f.warehouseId)) && (type !== 'RECEIPT' || f.payMethod !== 'SUPPLIER' || f.supplierId);
+  const ok = f.warehouseId && f.description.trim().length >= 2 && rows.length > 0 && rows.every((r) => r.itemId && r.qty && (type !== 'RECEIPT' || (r.unitPrice && (!items.find((x) => x.id === r.itemId)?.perishable || r.expiryDate)))) && (type !== 'TRANSFER' || (f.toWarehouseId && f.toWarehouseId !== f.warehouseId)) && (type !== 'RECEIPT' || f.payMethod !== 'SUPPLIER' || f.supplierId);
   const submit = () => {
-    const body: Record<string, unknown> = { type, warehouseId: f.warehouseId, description: f.description.trim(), lines: rows.map((r) => ({ itemId: r.itemId, qty: r.qty, ...(type === 'RECEIPT' || (type === 'COUNT' && r.unitPrice) ? { unitPrice: r.unitPrice } : {}) })) };
+    const body: Record<string, unknown> = { type, warehouseId: f.warehouseId, description: f.description.trim(), lines: rows.map((r) => ({ itemId: r.itemId, qty: r.qty, ...(type === 'RECEIPT' || (type === 'COUNT' && r.unitPrice) ? { unitPrice: r.unitPrice } : {}), ...(type === 'RECEIPT' && r.expiryDate ? { expiryDate: r.expiryDate } : {}), ...(type === 'RECEIPT' && r.lotNo ? { lotNo: r.lotNo.trim() } : {}) })) };
     if (f.docDate) body.docDate = f.docDate;
     if (type === 'TRANSFER') body.toWarehouseId = f.toWarehouseId;
     if (type === 'ISSUE') Object.assign(body, f.expenseAccount ? { expenseAccount: f.expenseAccount } : {}, f.usaliDept ? { usaliDept: f.usaliDept } : {});
@@ -143,7 +149,7 @@ export function DocDialog({ type, warehouses, items, suppliers, balances, defaul
             </>
           )}
         </div>
-        <LinesEditor rows={rows} setRows={setRows} items={items} price={type === 'RECEIPT' ? 'required' : type === 'COUNT' ? 'optional' : undefined} qtyLabel={type === 'COUNT' ? 'Số đếm thực tế' : 'Số lượng'} hint={hint} />
+        <LinesEditor rows={rows} setRows={setRows} items={items} price={type === 'RECEIPT' ? 'required' : type === 'COUNT' ? 'optional' : undefined} qtyLabel={type === 'COUNT' ? 'Số đếm thực tế' : 'Số lượng'} hint={hint} lots={type === 'RECEIPT'} />
         {type === 'RECEIPT' && net > 0n && (
           <p className="text-sm">Tiền hàng <b className="tabular-nums">{money(net)}</b> đ{f.vatRateBp ? <> · thuế <span className="tabular-nums">{money(f.vat || vatCalc)}</span> đ · tổng <b className="tabular-nums">{money(net + (f.vat ? BigInt(f.vat) : vatCalc))}</b> đ</> : null}</p>
         )}
@@ -175,13 +181,13 @@ export function CancelDocButton({ id, docNo }: { id: string; docNo: string }) {
 /** Thêm hoặc sửa mặt hàng */
 export function ItemDialog({ item }: { item?: StockItem }) {
   const [open, setOpen] = useState(false);
-  const init = { code: item?.code ?? '', name: item?.name ?? '', unit: item?.unit ?? '', group: item?.group ?? 'FOOD', inventoryAccount: item?.inventoryAccount ?? '152', expenseAccount: item?.expenseAccount ?? '632', reorderLevel: item?.reorderLevel ? String(Number(item.reorderLevel)) : '', isActive: item?.isActive ?? true };
+  const init = { code: item?.code ?? '', name: item?.name ?? '', unit: item?.unit ?? '', group: item?.group ?? 'FOOD', inventoryAccount: item?.inventoryAccount ?? '152', expenseAccount: item?.expenseAccount ?? '632', reorderLevel: item?.reorderLevel ? String(Number(item.reorderLevel)) : '', perishable: item?.perishable ?? false, isActive: item?.isActive ?? true };
   const [f, setF] = useState(init);
   const { go, pending, note } = useAct();
   const save = () =>
     item
-      ? go(() => updateItem(item.id, { name: f.name, unit: f.unit, group: f.group, expenseAccount: f.expenseAccount, reorderLevel: f.reorderLevel || null, isActive: f.isActive }), () => setOpen(false))
-      : go(() => createItem({ code: f.code.toUpperCase(), name: f.name, unit: f.unit, group: f.group, inventoryAccount: f.inventoryAccount, expenseAccount: f.expenseAccount, ...(f.reorderLevel ? { reorderLevel: f.reorderLevel } : {}) }), () => { setOpen(false); setF(init); });
+      ? go(() => updateItem(item.id, { name: f.name, unit: f.unit, group: f.group, expenseAccount: f.expenseAccount, reorderLevel: f.reorderLevel || null, perishable: f.perishable, isActive: f.isActive }), () => setOpen(false))
+      : go(() => createItem({ code: f.code.toUpperCase(), name: f.name, unit: f.unit, group: f.group, inventoryAccount: f.inventoryAccount, expenseAccount: f.expenseAccount, perishable: f.perishable, ...(f.reorderLevel ? { reorderLevel: f.reorderLevel } : {}) }), () => { setOpen(false); setF(init); });
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger className={item ? ui.small : ui.primary}>{item ? 'Sửa' : 'Thêm mặt hàng'}</DialogTrigger>
@@ -195,6 +201,7 @@ export function ItemDialog({ item }: { item?: StockItem }) {
           <label className="space-y-1">TK kho<select className={ui.input} disabled={!!item} value={f.inventoryAccount} onChange={(e) => setF({ ...f, inventoryAccount: e.target.value })}><option value="152">152 Nguyên liệu, vật liệu</option><option value="153">153 Công cụ, dụng cụ</option><option value="156">156 Hàng hoá</option></select></label>
           <label className="space-y-1">TK chi phí khi xuất<input className={ui.input} inputMode="numeric" value={f.expenseAccount} onChange={(e) => setF({ ...f, expenseAccount: digits(e.target.value) })} /></label>
           <label className="space-y-1">Tồn tối thiểu<input className={ui.input} inputMode="decimal" value={f.reorderLevel} onChange={(e) => setF({ ...f, reorderLevel: decimal(e.target.value) })} /></label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={f.perishable} onChange={(e) => setF({ ...f, perishable: e.target.checked })} /> Có hạn dùng (nhập ghi lô, hạn; xuất theo hạn gần nhất trước)</label>
           {item && <label className="flex items-center gap-2"><input type="checkbox" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Đang dùng</label>}
         </div>
         {note}
@@ -311,8 +318,8 @@ export function OrderDialog({ warehouses, suppliers, items, request, label = 'L�
 export function ReceiveDialog({ order, items }: { order: PurchaseOrderRow; items: StockItem[] }) {
   const [open, setOpen] = useState(false);
   const left = (l: PurchaseOrderRow['lines'][number]) => Number(l.qty) - Number(l.receivedQty);
-  const init = () => Object.fromEntries(order.lines.map((l) => [l.id, { qty: left(l) > 0 ? String(+left(l).toFixed(4)) : '', price: l.unitPrice }]));
-  const [q, setQ] = useState<Record<string, { qty: string; price: string }>>(init);
+  const init = () => Object.fromEntries(order.lines.map((l) => [l.id, { qty: left(l) > 0 ? String(+left(l).toFixed(4)) : '', price: l.unitPrice, lotNo: '', expiryDate: '' }]));
+  const [q, setQ] = useState<Record<string, { qty: string; price: string; lotNo: string; expiryDate: string }>>(init);
   const [inv, setInv] = useState({ invoiceSerial: '', invoiceNo: '', invoiceDate: '', docDate: '' });
   const { go, pending, note } = useAct();
   const lines = order.lines.filter((l) => q[l.id]?.qty && Number(q[l.id].qty) > 0);
@@ -331,6 +338,12 @@ export function ReceiveDialog({ order, items }: { order: PurchaseOrderRow; items
                 <div className="col-span-2 sm:col-span-1"><div className="font-medium">{it?.name ?? l.itemId}</div><div className="text-xs text-muted-foreground">Đặt {Number(l.qty)} {it?.unit}, đã nhận {Number(l.receivedQty)}</div></div>
                 <label className="text-xs text-muted-foreground">Nhận lần này<input className={ui.input} inputMode="decimal" value={q[l.id]?.qty ?? ''} disabled={left(l) <= 0} onChange={(e) => setQ({ ...q, [l.id]: { ...q[l.id], qty: decimal(e.target.value) } })} /></label>
                 <label className="text-xs text-muted-foreground">Đơn giá thực tế<input className={ui.input} inputMode="numeric" value={q[l.id]?.price ?? ''} onChange={(e) => setQ({ ...q, [l.id]: { ...q[l.id], price: digits(e.target.value) } })} /></label>
+                {it?.perishable && (
+                  <div className="col-span-full grid grid-cols-2 gap-2 sm:max-w-md">
+                    <label className="text-xs text-muted-foreground">Số lô<input className={ui.input} value={q[l.id]?.lotNo ?? ''} onChange={(e) => setQ({ ...q, [l.id]: { ...q[l.id], lotNo: e.target.value } })} /></label>
+                    <label className="text-xs text-muted-foreground">Hạn dùng (bắt buộc)<DateInput className={ui.input} value={q[l.id]?.expiryDate ?? ''} onChange={(e) => setQ({ ...q, [l.id]: { ...q[l.id], expiryDate: e.target.value } })} /></label>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -346,8 +359,8 @@ export function ReceiveDialog({ order, items }: { order: PurchaseOrderRow; items
         <DialogFooter>
           <button
             className={ui.primary}
-            disabled={pending || !lines.length || (!!inv.invoiceNo && (!inv.invoiceSerial || !inv.invoiceDate))}
-            onClick={() => go(() => receiveOrder(order.id, { ...(inv.docDate ? { docDate: inv.docDate } : {}), ...(inv.invoiceNo ? { invoiceSerial: inv.invoiceSerial, invoiceNo: inv.invoiceNo, invoiceDate: inv.invoiceDate } : {}), lines: lines.map((l) => ({ poLineId: l.id, qty: q[l.id].qty, ...(q[l.id].price !== l.unitPrice ? { unitPrice: q[l.id].price } : {}) })) }), () => setOpen(false))}
+            disabled={pending || !lines.length || lines.some((l) => name(l.itemId)?.perishable && !q[l.id].expiryDate) || (!!inv.invoiceNo && (!inv.invoiceSerial || !inv.invoiceDate))}
+            onClick={() => go(() => receiveOrder(order.id, { ...(inv.docDate ? { docDate: inv.docDate } : {}), ...(inv.invoiceNo ? { invoiceSerial: inv.invoiceSerial, invoiceNo: inv.invoiceNo, invoiceDate: inv.invoiceDate } : {}), lines: lines.map((l) => ({ poLineId: l.id, qty: q[l.id].qty, ...(q[l.id].price !== l.unitPrice ? { unitPrice: q[l.id].price } : {}), ...(q[l.id].expiryDate ? { expiryDate: q[l.id].expiryDate } : {}), ...(q[l.id].lotNo ? { lotNo: q[l.id].lotNo.trim() } : {}) })) }), () => setOpen(false))}
           >
             Nhập kho
           </button>

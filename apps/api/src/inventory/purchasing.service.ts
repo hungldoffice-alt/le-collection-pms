@@ -203,7 +203,7 @@ export class PurchasingService {
             vatRateBp: dto.invoiceNo ? (o.vatRateBp ?? undefined) : undefined,
             vat: dto.invoiceNo ? dto.vat : undefined,
             purchaseOrderId: id,
-            lines: dto.lines.map((r) => ({ itemId: byLine.get(r.poLineId)!.itemId, qty: r.qty, unitPrice: r.unitPrice ?? String(byLine.get(r.poLineId)!.unitPrice), poLineId: r.poLineId })),
+            lines: dto.lines.map((r) => ({ itemId: byLine.get(r.poLineId)!.itemId, qty: r.qty, unitPrice: r.unitPrice ?? String(byLine.get(r.poLineId)!.unitPrice), poLineId: r.poLineId, lotNo: r.lotNo, expiryDate: r.expiryDate })),
           },
           u,
         );

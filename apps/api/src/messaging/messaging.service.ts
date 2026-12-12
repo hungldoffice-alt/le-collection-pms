@@ -9,7 +9,7 @@ import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { RedisService } from '../redis/redis.service';
 import type { CreateTemplateDto, SurveyDto, TemplateDto } from './dto';
 import { EmailProvider, WhatsAppProvider, ZnsProvider, type SendResult } from './providers';
-import { TEMPLATE_VARS, e164, isEmail, mask, render, vnMobile, type TemplateVars } from './render';
+import { TEMPLATE_VARS, e164, isEmail, mask, render, stripDeepLinks, vnMobile, type TemplateVars } from './render';
 
 const TZ_MS = 7 * 3600_000;
 const SURVEY_DAYS = 30;
@@ -116,14 +116,32 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
         this.prisma.reservation.findMany({ where: { propertyId: p.id, status: ReservationStatus.CONFIRMED, checkIn: { gt: p.businessDate, lte: toDbDate(addDays(bd, preDays)) } }, include }),
         this.prisma.reservation.findMany({ where: { propertyId: p.id, status: ReservationStatus.CHECKED_OUT, checkOut: { gte: toDbDate(addDays(bd, -3)), lte: p.businessDate } }, include }),
       ]);
-      const all = [...pre.map((r) => ({ r, kind: K.PRE_ARRIVAL })), ...post.map((r) => ({ r, kind: K.POST_STAY }))];
+      // Phase 42: xác nhận đặt phòng (đặt trong 48 giờ qua, chưa đến) và nhắc cọc (đến trong DEPOSIT_REMINDER_DAYS ngày, chưa có tiền)
+      const depositDays = +(process.env.DEPOSIT_REMINDER_DAYS ?? 7);
+      const [confirmed, unpaid] = await Promise.all([
+        this.prisma.reservation.findMany({ where: { propertyId: p.id, status: ReservationStatus.CONFIRMED, houseUse: false, createdAt: { gte: new Date(now.getTime() - 48 * 3600_000) }, checkIn: { gt: p.businessDate } }, include }),
+        this.prisma.reservation.findMany({
+          where: {
+            propertyId: p.id, status: ReservationStatus.CONFIRMED, houseUse: false, otaCollect: false, agentId: null,
+            checkIn: { gt: toDbDate(addDays(bd, preDays)), lte: toDbDate(addDays(bd, depositDays)) },
+          },
+          include: { guest: true, folios: { select: { payments: { select: { amount: true } } } } },
+        }).then((rs) => rs.filter((r) => r.folios.flatMap((f) => f.payments).reduce((a, x) => a + x.amount, 0n) <= 0n)),
+      ]);
+      const all: { r: (typeof pre)[number]; kind: K; milestone: string }[] = [
+        ...pre.map((r) => ({ r, kind: K.PRE_ARRIVAL, milestone: '' })),
+        ...post.map((r) => ({ r, kind: K.POST_STAY, milestone: '' })),
+        ...confirmed.map((r) => ({ r, kind: K.BOOKING_CONFIRMED, milestone: '' })),
+        // mốc = ngày đến: đổi ngày đến thì nhắc lại một lần cho ngày mới, chạy lại không gửi trùng
+        ...unpaid.map((r) => ({ r, kind: K.DEPOSIT_REMINDER, milestone: fromDbDate(r.checkIn) })),
+      ];
       if (!all.length) continue;
-      const have = new Set((await this.prisma.guestMessage.findMany({ where: { reservationId: { in: all.map((x) => x.r.id) } }, select: { reservationId: true, kind: true, channel: true } })).map((m) => `${m.reservationId}|${m.kind}|${m.channel}`));
+      const have = new Set((await this.prisma.guestMessage.findMany({ where: { reservationId: { in: all.map((x) => x.r.id) } }, select: { reservationId: true, kind: true, channel: true, milestone: true } })).map((m) => `${m.reservationId}|${m.kind}|${m.channel}|${m.milestone}`));
       const rows: Prisma.GuestMessageCreateManyInput[] = [];
-      for (const { r, kind } of all) {
+      for (const { r, kind, milestone } of all) {
         if (r.guest.anonymizedAt) continue;
         const lang = this.language(r.guest);
-        const targets = this.recipients(r.guest, lang).filter((t) => !have.has(`${r.id}|${kind}|${t.channel}`));
+        const targets = this.recipients(r.guest, lang).filter((t) => !have.has(`${r.id}|${kind}|${t.channel}|${milestone}`));
         if (!targets.length) continue;
         if (kind === K.POST_STAY) {
           await this.prisma.staySurvey.upsert({
@@ -133,7 +151,7 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
           });
         }
         for (const t of targets) {
-          const base = { propertyId: p.id, reservationId: r.id, kind, channel: t.channel, recipient: t.to, language: lang };
+          const base = { propertyId: p.id, reservationId: r.id, kind, channel: t.channel, recipient: t.to, language: lang, milestone };
           if (kind === K.POST_STAY && !r.guest.consentAt) {
             rows.push({ ...base, status: S.SKIPPED, error: CONSENT_SKIP });
             continue;
@@ -180,7 +198,7 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
       if (!tpl || !m.recipient) res = { ok: false, error: tpl ? 'Thiếu người nhận' : 'Mẫu tin đã bị tắt', permanent: true };
       else if (m.channel === C.ZNS) res = await this.zns.send(m.recipient, tpl.providerTemplate!, vars, m.id);
       else if (m.channel === C.WHATSAPP) res = await this.whatsapp.send(m.recipient, tpl.providerTemplate!, tpl.language, vars);
-      else res = await this.email.send(m.recipient, render(tpl.subject!, vars), render(tpl.body!, vars));
+      else res = await this.email.send(m.recipient, stripDeepLinks(render(tpl.subject!, vars)), stripDeepLinks(render(tpl.body!, vars)));
       const attempts = m.attempts + 1;
       const data: Prisma.GuestMessageUpdateManyMutationInput = res.ok
         ? { status: S.SENT, sentAt: new Date(), providerId: res.providerId ?? null, error: null, attempts }

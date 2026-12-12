@@ -1,12 +1,13 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, PurchaseInvoiceStatus, Role, StockDocStatus, StockDocType, VoucherType } from '@lc/db';
-import { addDays, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
+import { addDays, fmtDate, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
 import { AuthUser, can } from '../auth/auth.types';
 import { LedgerService, type PostLine } from '../accounting/ledger.service';
 import { AuditService } from '../common/audit.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { INVENTORY_ACCOUNTS, ISSUE_PREFIXES, type CancelDocDto, type StockDocDto, type StockItemDto, type UpdateStockItemDto, type WarehouseDto } from './dto';
 
+import { lotConsume, lotReceive, lotReverse } from './lots';
 const D = Prisma.Decimal;
 type Dec = Prisma.Decimal;
 
@@ -28,7 +29,7 @@ export function avgValue(balQty: Dec, balValue: bigint, qty: Dec): bigint {
   return BigInt(new D(balValue.toString()).mul(qty).div(balQty).toFixed(0, D.ROUND_HALF_UP));
 }
 
-type Line = { itemId: string; qty: Dec; unitCost: bigint; amount: bigint; systemQty?: Dec; countedQty?: Dec; poLineId?: string };
+type Line = { itemId: string; qty: Dec; unitCost: bigint; amount: bigint; systemQty?: Dec; countedQty?: Dec; poLineId?: string; lotNo?: string | null; expiryDate?: string | null };
 
 /**
  * Kho theo Smile BO: danh mục vật tư, nhiều kho theo cơ sở/bộ phận, phiếu nhập/xuất/chuyển/kiểm kê, thẻ kho.
@@ -243,8 +244,12 @@ export class InventoryService {
         const qty = new D(l.qty);
         const unit = BigInt(l.unitPrice);
         const amount = BigInt(qty.mul(unit.toString()).toFixed(0, D.ROUND_HALF_UP));
+        const it = items.get(l.itemId)!;
+        if (it.perishable && !l.expiryDate) throw new BadRequestException(`${name(l.itemId)}: hàng có hạn dùng, nhập hạn dùng của lô`);
+        if (l.expiryDate && l.expiryDate.slice(0, 10) < docDate) throw new BadRequestException(`${name(l.itemId)}: lô đã hết hạn (${fmtDate(l.expiryDate)}), không nhập kho`);
         await move(wh.id, l.itemId, qty, amount);
-        lines.push({ itemId: l.itemId, qty, unitCost: unit, amount, poLineId: l.poLineId });
+        if (it.perishable || l.expiryDate) await lotReceive(tx, { docId: doc.id, warehouseId: wh.id, itemId: l.itemId, qty, lotNo: l.lotNo?.trim() || null, expiryDate: (l.expiryDate?.slice(0, 10) as IsoDate) ?? null });
+        lines.push({ itemId: l.itemId, qty, unitCost: unit, amount, poLineId: l.poLineId, lotNo: l.lotNo?.trim() || null, expiryDate: l.expiryDate?.slice(0, 10) ?? null });
         sum(byAcc, items.get(l.itemId)!.inventoryAccount, amount);
         net += amount;
       }
@@ -281,6 +286,7 @@ export class InventoryService {
         const b = bal.get(`${wh.id}:${l.itemId}`)!;
         if (b.qty.lt(qty)) throw new ConflictException(`${name(l.itemId)}: tồn ${b.qty.toString()} ${it.unit}, không đủ xuất ${qty.toString()}`);
         const amount = avgValue(b.qty, b.value, qty);
+        if (it.perishable) await lotConsume(tx, { docId: doc.id, warehouseId: wh.id, itemId: l.itemId, qty, balanceBefore: b.qty, today: bd, mode: 'USE', label: name(l.itemId) });
         await move(wh.id, l.itemId, qty.neg(), -amount);
         lines.push({ itemId: l.itemId, qty, unitCost: qty.isZero() ? 0n : BigInt(new D(amount.toString()).div(qty).toFixed(0)), amount });
         sum(dr, dto.expenseAccount ?? it.expenseAccount, amount);
@@ -299,8 +305,11 @@ export class InventoryService {
         const b = bal.get(`${wh.id}:${l.itemId}`)!;
         if (b.qty.lt(qty)) throw new ConflictException(`${name(l.itemId)}: tồn ${b.qty.toString()} ${it.unit}, không đủ chuyển ${qty.toString()}`);
         const amount = avgValue(b.qty, b.value, qty);
+        const taken = it.perishable ? await lotConsume(tx, { docId: doc.id, warehouseId: wh.id, itemId: l.itemId, qty, balanceBefore: b.qty, today: bd, mode: 'USE', label: name(l.itemId) }) : [];
         await move(wh.id, l.itemId, qty.neg(), -amount);
         await move(toWh!.id, l.itemId, qty, amount);
+        // Lô sang kho nhận giữ nguyên số lô, hạn dùng; phần chưa theo lô vẫn chưa theo lô
+        for (const t of taken) await lotReceive(tx, { docId: doc.id, warehouseId: toWh!.id, itemId: l.itemId, qty: t.qty, lotNo: t.lotNo, expiryDate: t.expiryDate });
         lines.push({ itemId: l.itemId, qty, unitCost: BigInt(new D(amount.toString()).div(qty).toFixed(0)), amount });
         sum(byAcc, it.inventoryAccount, amount);
         net += amount;
@@ -325,6 +334,8 @@ export class InventoryService {
         let amount = 0n;
         if (diff.lt(0)) {
           amount = avgValue(b.qty, b.value, diff.neg());
+          // Thiếu khi kiểm kê: trừ hàng hết hạn trước (huỷ), rồi theo hạn sớm nhất
+          if (it.perishable) await lotConsume(tx, { docId: doc.id, warehouseId: wh.id, itemId: l.itemId, qty: diff.neg(), balanceBefore: b.qty, today: bd, mode: 'WRITE_OFF', label: name(l.itemId) });
           await move(wh.id, l.itemId, diff, -amount);
           short += amount;
           sum(invShort, it.inventoryAccount, amount);
@@ -351,7 +362,7 @@ export class InventoryService {
       await tx.stockDoc.update({ where: { id: doc.id }, data: { net } });
     }
 
-    await tx.stockDocLine.createMany({ data: lines.map((l, i) => ({ docId: doc.id, lineNo: i + 1, itemId: l.itemId, qty: l.qty, unitCost: l.unitCost, amount: l.amount, systemQty: l.systemQty ?? null, countedQty: l.countedQty ?? null, poLineId: l.poLineId ?? null })) });
+    await tx.stockDocLine.createMany({ data: lines.map((l, i) => ({ docId: doc.id, lineNo: i + 1, itemId: l.itemId, qty: l.qty, unitCost: l.unitCost, amount: l.amount, systemQty: l.systemQty ?? null, countedQty: l.countedQty ?? null, poLineId: l.poLineId ?? null, lotNo: l.lotNo ?? null, expiryDate: l.expiryDate ? toDbDate(l.expiryDate as IsoDate) : null })) });
 
     let voucherNo: string | null = null;
     if (gl.some((l) => (l.debit ?? 0n) > 0n || (l.credit ?? 0n) > 0n)) {
@@ -385,6 +396,10 @@ export class InventoryService {
       const items = new Map((await tx.stockItem.findMany({ where: { id: { in: d.lines.map((l) => l.itemId) } } })).map((i) => [i.id, `${i.code} ${i.name}`]));
       const bal = await this.lockBalances(tx, d.moves.map((m) => [m.warehouseId, m.itemId] as const));
       for (const m of d.moves) await this.applyMove(tx, bal, d.id, date, m.warehouseId, m.itemId, m.qty.neg(), -m.value, items.get(m.itemId) ?? m.itemId);
+      await lotReverse(tx, d.id, async (lotId) => {
+        const l = await tx.stockLot.findUnique({ where: { id: lotId }, select: { itemId: true } });
+        return items.get(l?.itemId ?? '') ?? 'Mặt hàng';
+      });
       if (d.glEntryId) {
         const r = await this.ledger.reverseTx(tx, d.glEntryId, date, `huỷ phiếu kho ${d.docNo}: ${dto.reason}`, u.username);
         await tx.stockDoc.update({ where: { id }, data: { cancelEntryId: r.id } });

@@ -22,6 +22,8 @@ export class StockItemDto {
   @IsOptional() @Matches(QTY) reorderLevel?: string;
   /** Phase 25: định mức mỗi phòng có khách (CPOR) */
   @IsOptional() @Matches(QTY) parPerOccRoom?: string;
+  /** Phase 44: hàng có hạn dùng (nhập ghi hạn, xuất hết hạn trước) */
+  @IsOptional() @IsBoolean() perishable?: boolean;
 }
 export class UpdateStockItemDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(200) name?: string;
@@ -30,6 +32,7 @@ export class UpdateStockItemDto {
   @IsOptional() @Matches(ACCOUNT) expenseAccount?: string;
   @IsOptional() @Matches(QTY) reorderLevel?: string | null;
   @IsOptional() @Matches(QTY) parPerOccRoom?: string | null;
+  @IsOptional() @IsBoolean() perishable?: boolean;
   @IsOptional() @IsBoolean() isActive?: boolean;
 }
 
@@ -47,6 +50,9 @@ export class DocLineDto {
   /** Chỉ phiếu nhập: đơn giá chưa thuế */
   @IsOptional() @Matches(MONEY) unitPrice?: string;
   @IsOptional() @IsUUID() poLineId?: string;
+  /** Phase 44: phiếu nhập hàng có hạn dùng: số lô (tuỳ chọn) và hạn dùng (bắt buộc với mặt hàng có hạn) */
+  @IsOptional() @IsString() @MaxLength(40) lotNo?: string;
+  @IsOptional() @IsDateString() expiryDate?: string;
 }
 
 export class StockDocDto {
@@ -113,6 +119,9 @@ export class ReceiveLineDto {
   @Matches(QTY) qty!: string;
   /** Giá thực tế theo hoá đơn nếu khác giá đặt */
   @IsOptional() @Matches(MONEY) unitPrice?: string;
+  /** Phase 44: lô và hạn dùng (bắt buộc với hàng có hạn dùng) */
+  @IsOptional() @IsString() @MaxLength(40) lotNo?: string;
+  @IsOptional() @IsDateString() expiryDate?: string;
 }
 export class ReceiveDto {
   @IsOptional() @IsDateString() docDate?: string;
