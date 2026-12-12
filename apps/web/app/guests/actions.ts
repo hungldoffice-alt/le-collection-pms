@@ -27,3 +27,4 @@ export const lookupGuests = async (q: string): Promise<GuestRow[]> => {
     return [];
   }
 };
+export const revealGuestPii = (id: string, reason: string) => run(() => send<{ idType: string | null; idNumber: string | null; phone: string | null; email: string | null }>(`/guests/${id}/pii`, 'POST', { reason }));

@@ -1,12 +1,20 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Req } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../common/audit.service';
 import type { Request } from 'express';
 import { Role } from '@lc/db';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
+
+class NetworkDto {
+  @IsArray() @ArrayMaxSize(20) @Matches(/^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}\/([0-9]|[12]\d|3[0-2])$/, { each: true, message: 'Dải mạng dạng 192.168.1.0/24' }) allowedIpCidrs!: string[];
+  @IsString() @Length(10, 300) reason!: string;
+}
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
 import { AnomalyService } from './anomaly.service';
 import { AiApprovalsService } from './ai-approvals.service';
 import { AuditChainService } from './audit-chain.service';
+import { PanScanService } from './pan-scan.service';
 import { isAiAgent } from './ai-gate';
 
 class AckDto {
@@ -20,7 +28,38 @@ export class SecurityController {
     private readonly anomaly: AnomalyService,
     private readonly ai: AiApprovalsService,
     private readonly chain: AuditChainService,
+    private readonly pan: PanScanService,
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
   ) {}
+
+  /** Phase 64: dải mạng nội bộ của từng cơ sở (lễ tân / thu ngân chỉ thu chi, tải file trong dải này) */
+  @Allow([Role.MANAGER], 'any')
+  @Perm('SYS.SECURITY')
+  @Get('security/network')
+  network() {
+    return this.prisma.property.findMany({ select: { id: true, name: true, allowedIpCidrs: true }, orderBy: { id: 'asc' } });
+  }
+
+  /** Chỉ quản trị chuỗi (không khai @Allow). Danh sách rỗng = bỏ giới hạn. */
+  @HttpCode(200)
+  @Put('config/properties/:id/network')
+  async setNetwork(@Param('id') id: string, @Body() dto: NetworkDto, @CurrentUser() u: AuthUser) {
+    return this.prisma.$transaction(async (tx) => {
+      const before = await tx.property.findUniqueOrThrow({ where: { id }, select: { allowedIpCidrs: true } });
+      const p = await tx.property.update({ where: { id }, data: { allowedIpCidrs: dto.allowedIpCidrs }, select: { id: true, allowedIpCidrs: true } });
+      await this.audit.log(tx, { actor: u.username, propertyId: id, action: 'security.network_set', entity: 'property', entityId: id, before, after: { allowedIpCidrs: dto.allowedIpCidrs, reason: dto.reason }, sensitive: true });
+      return p;
+    });
+  }
+
+  /** Phase 62: quét CSDL tìm số thẻ đầy đủ (PCI-DSS). Chỉ trả vị trí và 4 số cuối. */
+  @Allow([Role.MANAGER], 'any')
+  @Perm('SYS.SECURITY')
+  @Get('security/pan-scan')
+  panScan(@CurrentUser() u: AuthUser) {
+    return this.pan.scan(u);
+  }
 
   /** Phase 39: tình trạng chuỗi băm nhật ký (kiểm tra lại toàn chuỗi). Quản lý, kế toán, kiểm toán độc lập. */
   @Allow([Role.MANAGER, Role.ACCOUNTANT], 'any')

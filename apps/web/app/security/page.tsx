@@ -2,6 +2,8 @@ import { fmtDateTime } from '@lc/shared';
 import type { SecurityAlert } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { AckButton } from './ack-button';
+import { NetworkRow, PanScanCard } from './pci-client';
+import type { Me } from '@/lib/api';
 
 const KIND: Record<string, string> = {
   LOGIN_FAILED_REPEAT: 'Sai mật khẩu liên tiếp',
@@ -22,9 +24,19 @@ export default async function SecurityPage({ searchParams }: { searchParams: { a
     if (e instanceof ApiError && e.status === 403) return <div className="max-w-5xl space-y-4">{chain && <ChainCard c={chain} />}<p>Chỉ quản lý có quyền xem cảnh báo bất thường.</p></div>;
     throw e;
   }
+  const [me, network] = await Promise.all([api<Me>('/auth/me'), api<{ id: string; name: string; allowedIpCidrs: string[] }[]>('/security/network').catch(() => [])]);
+  const admin = me.roles.some((r) => r.role === 'ADMIN');
   return (
     <div className="max-w-5xl space-y-4">
       {chain && <ChainCard c={chain} />}
+      <PanScanCard />
+      {network.length > 0 && (
+        <section className="space-y-1 rounded-lg border border-border p-3 text-sm">
+          <h2 className="font-medium">Mạng nội bộ cho thu chi</h2>
+          <p className="text-xs text-muted-foreground">Cơ sở có khai dải mạng: lễ tân, thu ngân nhà hàng, spa chỉ thu tiền, huỷ, chuyển folio, tải file Excel / CSV khi máy ở trong mạng của cơ sở. Quản lý không bị giới hạn. Máy chủ cần TRUST_PROXY=1 để thấy đúng IP.</p>
+          <ul className="divide-y divide-border">{network.map((p) => <NetworkRow key={p.id} p={p} admin={admin} />)}</ul>
+        </section>
+      )}
       <div>
         <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Cảnh báo bất thường</h1>
         <p className="text-sm text-muted-foreground">

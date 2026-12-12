@@ -8,7 +8,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AUDITOR_READ_ROUTES, AuthUser, can, hasPerm, isAuditor, permLabel } from './auth.types';
 import { roleDefaultPerms, type RoleCode } from '@lc/shared';
 import { Role } from '@lc/db';
-import { ALLOW, IS_PUBLIC, PERM, SENSITIVE, Scope } from './decorators';
+import { ALLOW, IS_PUBLIC, ON_PREMISE, PERM, SENSITIVE, Scope } from './decorators';
+import { ipInCidr } from '../hr/labor';
+import { mfaEnforcedRoles } from './totp';
 import { aiGate, isAiAgent } from '../security/ai-gate';
 
 /**
@@ -30,6 +32,11 @@ export class AuthGuard implements CanActivate {
     const req = ctx.switchToHttp().getRequest<Request & { user?: AuthUser }>();
     const user = await this.authenticate(req.headers.authorization);
     req.user = user;
+    // Phase 64: vai trò bắt buộc 2 lớp (MFA_ENFORCE_ROLES) chưa bật thì chỉ vào được trang tài khoản để bật
+    const must = mfaEnforcedRoles();
+    if (must.length && user.roles.some((r) => must.includes(r.role)) && !user.mfa?.enabled && !/^\/api\/auth\//.test(req.path)) {
+      throw new ForbiddenException('MFA_REQUIRED: tài khoản của bạn phải bật xác thực 2 lớp. Vào Tài khoản của tôi > Bảo mật đăng nhập để bật.');
+    }
     // Phase 39: tài khoản kiểm toán độc lập chỉ đọc, chỉ trong danh sách route tài chính; không route @Sensitive (giấy tờ khách, lương)
     if (isAuditor(user)) {
       const own = req.method === 'POST' && /^\/api\/auth\/(change-password|socket-ticket|me\/release)$/.test(req.path);
@@ -56,6 +63,8 @@ export class AuthGuard implements CanActivate {
       // Phase 51: thao tác rủi ro cao cần chứng chỉ SOP còn hạn (khi SOP_CERT_ENFORCE bật)
       const sop = this.reflector.getAllAndOverride<SopCode | undefined>(SOP_META, targets);
       if (sop) await assertSopCert(this.prisma, user, sop);
+      // Phase 64: thu chi, huỷ, tải file hàng loạt của lễ tân / thu ngân chỉ trong mạng nội bộ cơ sở
+      if (this.reflector.getAllAndOverride<boolean>(ON_PREMISE, targets) || isExport(req)) await this.assertNetwork(user, propertyId, req);
       // Phase 27: thao tác ghi / đọc hàng loạt của trợ lý AI phải có nhân viên duyệt
       if (isAiAgent(req)) await aiGate(this.prisma, req, user, propertyId);
       return true;
@@ -70,6 +79,25 @@ export class AuthGuard implements CanActivate {
   }
 
   /**
+   * Phase 64: lễ tân / thu ngân (ONPREM_ROLES, mặc định FRONT_OFFICE, FNB, SPA) không có vai trò quản lý tại cơ sở đó chỉ
+   * thu chi, huỷ, tải file khi IP nằm trong allowed_ip_cidrs của cơ sở. Cơ sở chưa khai dải mạng thì không giới hạn.
+   */
+  private async assertNetwork(user: AuthUser, propertyId: string | null, req: Request) {
+    if (user.ipExempt) return;
+    const subject = (process.env.ONPREM_ROLES ?? 'FRONT_OFFICE,FNB,SPA').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean);
+    const at = (pid: string | null) => user.roles.filter((r) => r.propertyId === null || pid === null || r.propertyId === pid).map((r) => r.role as string);
+    const pids = propertyId ? [propertyId] : [...new Set(user.roles.filter((r) => r.propertyId && subject.includes(r.role)).map((r) => r.propertyId as string))];
+    const check = pids.filter((pid) => { const rs = at(pid); return rs.some((r) => subject.includes(r)) && !rs.some((r) => r === 'ADMIN' || r === 'MANAGER'); });
+    if (!check.length) return;
+    const props = await this.prisma.property.findMany({ where: { id: { in: check } }, select: { id: true, allowedIpCidrs: true } });
+    const ip = req.ip ?? '';
+    const bad = props.find((p) => p.allowedIpCidrs.length > 0 && !p.allowedIpCidrs.some((c) => ipInCidr(ip, c)));
+    if (!bad) return;
+    await this.prisma.auditLog.create({ data: { actor: user.username, propertyId: bad.id, action: 'security.network_block', entity: 'api', entityId: `${req.method} ${req.path}`.slice(0, 200), after: { ip } } });
+    throw new ForbiddenException(`Thao tác thu chi / tải file chỉ làm được trong mạng nội bộ của ${bad.id} (máy bạn: ${ip || 'không rõ'}). Liên hệ quản lý nếu cần làm từ xa.`);
+  }
+
+  /**
    * @param allowSocketTicket vé WebSocket (typ "ws", sống 2 phút) chỉ dùng được để mở kết nối realtime, không gọi được REST.
    * Nhờ vậy trình duyệt không cần cầm token đăng nhập (cookie httpOnly) để nghe sự kiện.
    */
@@ -78,9 +106,12 @@ export class AuthGuard implements CanActivate {
     if (!m) throw new UnauthorizedException('Chưa đăng nhập');
     let sub: string;
     let tv: number;
+    let amr: string | undefined;
     try {
-      const p = await this.jwt.verifyAsync<{ sub: string; typ?: string; tv?: number }>(m[1]);
+      const p = await this.jwt.verifyAsync<{ sub: string; typ?: string; tv?: number; amr?: string }>(m[1]);
       if (p.typ === 'ws' && !allowSocketTicket) throw new Error('vé WebSocket');
+      if (p.typ === 'mfa') throw new Error('vé chờ mã 2 lớp');
+      amr = p.amr;
       sub = p.sub;
       tv = p.tv ?? 0;
     } catch {
@@ -90,7 +121,9 @@ export class AuthGuard implements CanActivate {
     if (!u || !u.isActive) throw new UnauthorizedException(u?.lockReason ? `Tài khoản đang bị khoá: ${u.lockReason}` : 'Tài khoản không còn hoạt động');
     // Mật khẩu đã đổi / đặt lại hoặc tài khoản từng bị khoá sau khi phát token này: bắt đăng nhập lại
     if (tv !== u.tokenVersion) throw new UnauthorizedException('Phiên đăng nhập đã hết hiệu lực, vui lòng đăng nhập lại');
-    return toAuthUser(u);
+    // đã bật 2 lớp mà phiên không qua bước nhập mã (token cũ): đăng nhập lại
+    if (u.totpEnabledAt && amr !== 'mfa' && !allowSocketTicket) throw new UnauthorizedException('Tài khoản đã bật xác thực 2 lớp: vui lòng đăng nhập lại');
+    return { ...toAuthUser(u), mfa: { enabled: !!u.totpEnabledAt, verified: amr === 'mfa' }, ipExempt: u.ipExempt };
   }
 
   private async resolveProperty(scope: Exclude<Scope, 'any'>, req: Request): Promise<string> {
@@ -242,4 +275,10 @@ export function toAuthUser(u: UserWithAccess): AuthUser {
     ...positions.map((p) => ({ propertyId: p.propertyId, codes: p.position.perms })),
   ];
   return { id: u.id, username: u.username, fullName: u.fullName, roles: [...roles.values()], perms };
+}
+
+/** Tải file hàng loạt (Excel / CSV / tệp ngân hàng / MISA) */
+export function isExport(req: Request) {
+  const f = String((req.query as Record<string, unknown> | undefined)?.format ?? '').toLowerCase();
+  return f === 'xlsx' || f === 'csv' || /(\.(csv|xlsx|json)|\/(xlsx|csv|bank-file|export))$/i.test(req.path);
 }

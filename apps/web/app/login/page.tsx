@@ -27,12 +27,24 @@ export default function LoginPage() {
       <form action={action} className="space-y-4 p-6">
         {sp.get('expired') && <Alert variant="warning">Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục.</Alert>}
         <input type="hidden" name="next" value={sp.get('next') ?? '/'} />
-        <Field label="Tên đăng nhập" htmlFor="username">
-          <Input id="username" name="username" autoComplete="username" autoCapitalize="none" required />
-        </Field>
-        <Field label="Mật khẩu" htmlFor="password">
-          <Input id="password" name="password" type="password" autoComplete="current-password" required />
-        </Field>
+        {state?.mfaToken ? (
+          <>
+            <input type="hidden" name="mfaToken" value={state.mfaToken} />
+            <Field label="Mã xác thực 6 số" htmlFor="code">
+              <Input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" autoFocus required maxLength={12} />
+            </Field>
+            <p className="text-xs text-muted-foreground">Mở ứng dụng xác thực trên điện thoại (Google Authenticator, Microsoft Authenticator…) và nhập mã đang hiện. Mất điện thoại: nhập một mã khôi phục.</p>
+          </>
+        ) : (
+          <>
+            <Field label="Tên đăng nhập" htmlFor="username">
+              <Input id="username" name="username" autoComplete="username" autoCapitalize="none" required />
+            </Field>
+            <Field label="Mật khẩu" htmlFor="password">
+              <Input id="password" name="password" type="password" autoComplete="current-password" required />
+            </Field>
+          </>
+        )}
         {state?.error && <Alert variant="destructive">{state.error}</Alert>}
         <Submit />
       </form>

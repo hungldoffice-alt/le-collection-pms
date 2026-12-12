@@ -24,6 +24,9 @@ export const Allow = (roles: Role[], scope: Scope) => SetMetadata(ALLOW, { roles
  * dù là GET. VIEWER mặc định đọc được mọi route GET có @Allow tại cơ sở của mình.
  */
 export const Sensitive = () => SetMetadata(SENSITIVE, true);
+/** Phase 64: thao tác thu chi chỉ làm trong mạng nội bộ của cơ sở (khi cơ sở khai allowed_ip_cidrs) với lễ tân / thu ngân */
+export const ON_PREMISE = 'lc:on-premise';
+export const OnPremise = () => SetMetadata(ON_PREMISE, true);
 /**
  * Quyền chi tiết (xem PERMISSIONS trong @lc/shared) cho thao tác nhạy cảm: kiểm thêm sau @Allow, tại cùng cơ sở.
  * Tài khoản chỉ có vai trò thì có sẵn bộ quyền mặc định của vai trò; tài khoản theo chức danh chỉ có quyền chức danh được cấp.

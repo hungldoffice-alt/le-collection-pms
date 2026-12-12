@@ -9,7 +9,7 @@ import { IdScanButton } from '@/components/pms/id-scan';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { mergeGuests, updateGuest } from '../actions';
+import { mergeGuests, revealGuestPii, updateGuest } from '../actions';
 import { REASON_LABEL, VIP_LABEL } from '../ui';
 
 /** Sửa hồ sơ khách: liên hệ, giấy tờ, hạng VIP, nhãn, sở thích, ghi chú nội bộ, danh sách không nhận. */
@@ -65,6 +65,7 @@ export function EditGuest({ g }: { g: GuestDetail }) {
             <div className="grid grid-cols-2 gap-2">
               <label className={L}>Giấy tờ<select className={ui.input} value={f.idType} onChange={set('idType')}><option value="">Chưa có</option><option value="CCCD">CCCD</option><option value="PASSPORT">Hộ chiếu</option><option value="OTHER">Khác</option></select></label>
               <label className={L}>Số giấy tờ{g.idMasked && <span className="text-xs text-muted-foreground"> (đang che, nhập số mới để thay)</span>}<input className={ui.input} value={f.idNumber} onChange={set('idNumber')} onFocus={(e) => g.idMasked && f.idNumber === init.idNumber && e.target.select()} /></label>
+              {g.idMasked && g.canRevealPii && <RevealPii id={g.id} />}
             </div>
             <label className={cn(L, 'sm:col-span-2')}>Địa chỉ<input className={ui.input} value={f.address} onChange={set('address')} /></label>
             <label className={L}>Hạng khách<select className={ui.input} value={f.vip} onChange={set('vip')}><option value="">Thường</option>{Object.entries(VIP_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
@@ -127,6 +128,24 @@ export function MergePanel({ id, items }: { id: string; items: GuestDetail['dupl
       {err && <Alert variant="destructive">{err}</Alert>}
       {ok && <Alert variant="success">{ok}</Alert>}
       <button className={ui.primary} disabled={pending || sel.length === 0} onClick={merge}>Gộp {sel.length || ''} hồ sơ vào hồ sơ này</button>
+    </div>
+  );
+}
+
+/** Phase 62: xem đầy đủ số giấy tờ khi thật cần (đối chiếu, khai báo lưu trú): ghi lý do, mỗi lần xem có nhật ký */
+function RevealPii({ id }: { id: string }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [shown, setShown] = useState<string | null>(null);
+  const [err, setErr] = useState('');
+  const [pending, start] = useTransition();
+  if (shown !== null) return <p className="col-span-2 text-sm">Số giấy tờ: <span className="font-mono">{shown || '—'}</span> <span className="text-xs text-muted-foreground">(đã ghi nhật ký)</span></p>;
+  if (!open) return <button type="button" className={cn(ui.small, 'col-span-2 justify-self-start')} onClick={() => setOpen(true)}>Xem số giấy tờ đầy đủ</button>;
+  return (
+    <div className="col-span-2 flex flex-wrap items-center gap-2">
+      <input className={cn(ui.input, 'min-w-48 flex-1')} placeholder="Lý do (ví dụ: đối chiếu khai báo lưu trú)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Lý do xem giấy tờ" />
+      <button type="button" className={ui.small} disabled={pending || reason.trim().length < 5} onClick={() => start(async () => { const r = await revealGuestPii(id, reason.trim()); if (r.error) return setErr(r.error); setShown(r.data?.idNumber ?? ''); })}>Xem</button>
+      {err && <span role="alert" className="text-xs text-destructive">{err}</span>}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, Perm } from '../auth/decorators';
+import { Allow, CurrentUser, Perm, OnPremise } from '../auth/decorators';
 import { SellVoucherDto, VoidVoucherDto } from './dto';
 import { VouchersService } from './vouchers.service';
 
@@ -35,6 +35,7 @@ export class VouchersController {
 
   @Allow(SELLERS, 'param:propertyId')
   @Post('properties/:propertyId/gift-vouchers/:id/void')
+  @OnPremise()
   @Perm('POS.VOUCHER.VOID')
   voidVoucher(@Param('propertyId') pid: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: VoidVoucherDto, @CurrentUser() u: AuthUser) {
     return this.vouchers.void(pid, id, dto.reason, u);

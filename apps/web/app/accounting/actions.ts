@@ -31,3 +31,9 @@ export const approveVariance = (id: string, reason: string) => run(() => send(`/
 export const settleCard = (paymentId: string, body: { netSettled: string; settledOn: string; bankRef?: string }) => run(() => send<{ voucherNo: string | null; mdrFee: string }>(`/payments/${paymentId}/card-settlement`, 'POST', body));
 export const setAgentFct = (agentId: string, body: { isForeign: boolean; fctVatBp?: number; fctCitBp?: number; fctGrossUp?: boolean }) => run(() => send(`/sales-agents/${agentId}/fct`, 'PUT', body));
 export const createFctInvoice = (body: { propertyId: string; agentId: string; invoiceNo: string; invoiceDate: string; commission: string }) => run(() => send(`/fct/invoices`, 'POST', body));
+export const importStatement = (body: { bankAccount: string; lines: { transactionRef: string; valueDate: string; amount: string; description: string }[] }) => run(() => send<{ imported: number; duplicates: number; matched: number; unmatched: number }>('/bank-recon/import', 'POST', body));
+export const autoMatchBank = (bankAccount: string) => run(() => send<{ matched: number }>('/bank-recon/auto-match', 'POST', { bankAccount }));
+export const matchStatementLine = (id: string, glLineId: string) => run(() => send(`/bank-statement-lines/${id}/match`, 'POST', { glLineId }));
+export const ignoreStatementLine = (id: string, reason: string) => run(() => send(`/bank-statement-lines/${id}/ignore`, 'POST', { reason }));
+export const unmatchStatementLine = (id: string, reason: string) => run(() => send(`/bank-statement-lines/${id}/unmatch`, 'POST', { reason }));
+export const setCashReserve = (propertyId: string, amount: string | null) => run(() => send(`/properties/${propertyId}/cash-reserve`, 'PUT', { amount }));

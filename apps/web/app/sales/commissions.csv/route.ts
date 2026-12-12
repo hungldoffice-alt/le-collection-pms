@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { API_URL } from '@/lib/api';
-import { TOKEN_COOKIE } from '@/lib/server-api';
+import { fwdHeaders, TOKEN_COOKIE } from '@/lib/server-api';
 
 /** Tải bảng kê hoa hồng qua máy chủ web để gắn token đăng nhập. */
 export async function GET(req: Request) {
@@ -11,6 +11,6 @@ export async function GET(req: Request) {
   if (status) qs.set('status', status);
   if (u.searchParams.get('format') === 'xlsx') qs.set('format', 'xlsx');
   const token = cookies().get(TOKEN_COOKIE)?.value;
-  const r = await fetch(`${API_URL}/properties/${encodeURIComponent(pid)}/commissions.csv${qs.size ? `?${qs}` : ''}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: 'no-store' });
+  const r = await fetch(`${API_URL}/properties/${encodeURIComponent(pid)}/commissions.csv${qs.size ? `?${qs}` : ''}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...fwdHeaders() }, cache: 'no-store' });
   return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('content-type') ?? 'text/csv', 'Content-Disposition': r.headers.get('content-disposition') ?? 'attachment' } });
 }
