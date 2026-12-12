@@ -7,6 +7,7 @@ import { AuthUser, can, hasPerm, permLabel } from './auth.types';
 import { roleDefaultPerms, type RoleCode } from '@lc/shared';
 import { Role } from '@lc/db';
 import { ALLOW, IS_PUBLIC, PERM, SENSITIVE, Scope } from './decorators';
+import { aiGate, isAiAgent } from '../security/ai-gate';
 
 /**
  * Chốt chặn chung cho mọi API: bắt buộc đăng nhập (trừ route @Public), rồi kiểm vai trò theo cơ sở của dữ liệu
@@ -33,7 +34,10 @@ export class AuthGuard implements CanActivate {
     }
     const rule = this.reflector.getAllAndOverride<{ roles: AuthUser['roles'][number]['role'][]; scope: Scope } | undefined>(ALLOW, targets);
     if (!rule) {
-      if (can(user, [], null)) return true;
+      if (can(user, [], null)) {
+        if (isAiAgent(req)) await aiGate(this.prisma, req, user, null);
+        return true;
+      }
       throw new ForbiddenException('Chỉ quản trị viên được dùng chức năng này');
     }
     const propertyId = rule.scope === 'any' ? null : await this.resolveProperty(rule.scope, req);
@@ -41,11 +45,16 @@ export class AuthGuard implements CanActivate {
       const perm = this.reflector.getAllAndOverride<string | undefined>(PERM, targets);
       // 'A|B' = có một trong các quyền là đủ
       if (perm && !perm.split('|').some((c) => hasPerm(user, c, propertyId))) throw new ForbiddenException(`Bạn chưa được cấp quyền: ${perm.split('|').map(permLabel).join(' hoặc ')}`);
+      // Phase 27: thao tác ghi / đọc hàng loạt của trợ lý AI phải có nhân viên duyệt
+      if (isAiAgent(req)) await aiGate(this.prisma, req, user, propertyId);
       return true;
     }
     // VIEWER: chỉ đọc. Mọi phương thức ghi, route chỉ ADMIN và route @Sensitive đều bị chặn.
     const readOnly = req.method === 'GET' || req.method === 'HEAD';
-    if (readOnly && !this.reflector.getAllAndOverride<boolean>(SENSITIVE, targets) && can(user, [Role.VIEWER], propertyId)) return true;
+    if (readOnly && !this.reflector.getAllAndOverride<boolean>(SENSITIVE, targets) && can(user, [Role.VIEWER], propertyId)) {
+      if (isAiAgent(req)) await aiGate(this.prisma, req, user, propertyId);
+      return true;
+    }
     throw new ForbiddenException(propertyId ? `Bạn không có quyền thao tác này tại ${propertyId}` : 'Bạn không có quyền thao tác này');
   }
 
@@ -120,6 +129,9 @@ export class AuthGuard implements CanActivate {
         break;
       case 'outOfOrder':
         pid = uuid(p.id) && (await this.prisma.roomOutOfOrder.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
+        break;
+      case 'linenManifest':
+        pid = uuid(p.id) && (await this.prisma.linenManifest.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
         break;
       case 'spaAppointment':
         pid = uuid(p.id) && (await this.prisma.spaAppointment.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;

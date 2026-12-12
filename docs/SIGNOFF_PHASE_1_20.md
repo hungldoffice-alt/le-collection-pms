@@ -1,16 +1,17 @@
-# Bảng ký duyệt gia cố (Phase 1–24, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–28, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
 | PR | Phase | Trạng thái (12/12/2026) |
 |---|---|---|
 | #79 `fix/hardening-2` | 1–4 | Đã gộp |
-| #80 `fix/hardening-5-8` | 5–8 | Chờ gộp |
-| #81 `fix/hardening-9-12` | 9–12 | Chờ gộp |
-| #82 `fix/hardening-13-16` | 13–16 | Chờ gộp |
-| #83 `feat/controlled-overbooking` | Bán vượt có kiểm soát (quyết định riêng) | Chờ gộp |
-| #84 `fix/hardening-17-20` | 17–20 | Chờ gộp |
-| PR này `fix/hardening-21-24` (xếp sau #84) | 21–24 | Chờ gộp |
+| #80 `fix/hardening-5-8` | 5–8 | Đã gộp |
+| #81 `fix/hardening-9-12` | 9–12 | Đã gộp |
+| #82 `fix/hardening-13-16` | 13–16 | Đã gộp |
+| #83 `feat/controlled-overbooking` | Bán vượt có kiểm soát (quyết định riêng) | Đã gộp |
+| #84 `fix/hardening-17-20` | 17–20 | Đã gộp |
+| #85 `fix/hardening-21-24` | 21–24 | Đã gộp |
+| PR này `fix/hardening-25-28` | 25–28 | Chờ gộp |
 
 ## Ma trận kiểm soát
 
@@ -54,12 +55,30 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 23 | Cảnh báo bất thường: sai mật khẩu liên tiếp, quản lý đăng nhập máy lạ, huỷ / hoàn / giảm giá dồn dập trong ca, xuất dữ liệu khách / cho ở nội bộ ngoài giờ | `AnomalyService` quét nhật ký đã commit mỗi 30 giây (ngoài giao dịch nghiệp vụ), bảng `security_alerts` chống trùng, realtime + `ALERT_WEBHOOK_URL`, trang `/security`, quyền `SYS.SECURITY`, chuông BO | `hardening-7.spec` |
 | 24 | CI: migration không phá dữ liệu, không sửa migration cũ, schema khớp; kiểm kiểu; test từng bộ; build api + web | `.github/workflows/ci.yml`, `packages/db/scripts/check-migrations.mjs` (`-- allow-destructive: lý do` khi cố ý) | chạy script trên máy dev |
 | 24 | Thử tải đồng thời: đọc sơ đồ phòng, tạo đặt phòng, ghi folio | `apps/api/test/load/pms-stress.spec.ts` (`LOAD_TEST=1`, p95 < `LOAD_P95_MS` 250 ms) | 100 lượt đọc p95 51 ms, không 5xx / deadlock |
+| 25 | Giao nhận đồ vải với xưởng giặt: phiếu gửi, đếm khi nhận, lệch phải ghi lý do | `linen_manifests` / `linen_manifest_lines` (CHECK số lượng), `POST linen-manifests/:id/receive` khoá FOR UPDATE, nhật ký `linen.receive_shortage`, quyền `HK.LINEN`, trang `/hk/linen`, chuông HK phiếu chờ nhận / thiếu | `hardening-8.spec` |
+| 25 | Chi phí vật tư mỗi phòng có khách (CPOR) so định mức | `stock_items.par_per_occ_room`, báo cáo `cpor`, `linen-variance`, việc BO `cpor-over` | `hardening-8.spec` |
+| 26 | Hợp đồng thuê mặt bằng: tiền thuê theo bậc tăng, cọc, sắp hết hạn | `property_leases` (CHECK), `rentAt()` làm tròn đồng từng bậc, quyền `GL.LEASE`, trang `/property-costs` | `hardening-8.spec` |
+| 26 | Chỉ số điện nước theo thứ tự ngày; đồng hồ mới không tính tiêu thụ | `utility_readings` UNIQUE(cơ sở, đồng hồ, mã, ngày); chặn ghi lùi và chỉ số nhỏ hơn kỳ trước | `hardening-8.spec` |
+| 26 | Phân bổ nội bộ giữa các cơ sở, P&L chuỗi loại trừ nội bộ | `POST intercompany-charges` (Nợ 632 cơ sở nhận / Có 5113 cơ sở cung cấp, nguồn `INTERCOMPANY`, cần quyền kế toán ở cả hai), báo cáo `chain-pnl` | `hardening-8.spec` |
+| 27 | Trợ lý AI không tự ghi hay đọc hàng loạt: cần nhân viên khác duyệt, mã dùng một lần, khớp đúng nội dung, hết hạn 24 giờ | `ai_action_requests`, `aiGate` trong guard (sau kiểm quyền), `X-AI-Approval`, quyền `SYS.AI.APPROVE`, trang `/ai-approvals`, cấm tự duyệt | `hardening-8.spec` |
+| 27 | Chống chèn lệnh qua dữ liệu khách (ghi chú, tên, phản hồi) | MCP bọc văn bản tự do trong `«UNTRUSTED_TEXT»`, bỏ ký tự điều khiển, cắt 500 ký tự; hướng dẫn AN TOÀN trong MCP | `apps/mcp` vitest |
+| 28 | Bản dự phòng lễ tân khi PMS ngừng | `ContingencyService` mỗi 4 giờ: khách ở + số dư, đến / đi 48 giờ, sơ đồ phòng; HTML tự chứa, quyền tệp 0600, giữ 48 giờ, thư mục ngoài git; `GET properties/:id/contingency` có nhật ký `contingency.view` | `hardening-8.spec` |
+| 28 | Quy trình khôi phục sau sự cố | `docs/DISASTER_RECOVERY_RUNBOOK.md`: CSDL, Redis, webhook ngân hàng, nhập lại thao tác ghi tay | tài liệu; diễn tập khôi phục 12/12 (0 lỗi) |
+
+### Đã có sẵn trước Phase 25–28 (không làm lại)
+- MCP chỉ có công cụ đọc; tài khoản AI dùng vai trò VIEWER và không có quyền ghi.
+- Nhật ký tách thao tác AI (`X-Actor-Type: AI_AGENT`, cột `actor_type`).
+- Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
+- Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
+- Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
 
 ## Lệnh kiểm chứng của PR này
-- `prisma validate`, `tsc --noEmit` (api, web), `next build`, vitest `@lc/shared`.
+- `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
 - Jest từng bộ (chạy cả bộ một lần có lỗi chéo dữ liệu có từ trước, xem PR #79).
 
 ## Cần chủ đầu tư quyết
 - Thời hạn lưu số giấy tờ (`ID_RETENTION_DAYS`). Chưa đặt thì không tự xoá; mặc định khi bấm tay là 730 ngày.
 - Giá sàn từng hạng phòng (mặc định chưa đặt).
 - Ngưỡng cảnh báo (`ALERT_VOID_REFUND_MAX` mặc định 5 lần / ca, `ALERT_LOGIN_FAIL_MAX` 5 lần / 15 phút, giờ yên lặng `ALERT_QUIET_HOURS` 22-6) và kênh nhận cảnh báo (`ALERT_WEBHOOK_URL`).
+- Nơi đặt thư mục bản dự phòng lễ tân (`CONTINGENCY_DIR`) và có in sẵn ở quầy mỗi ca đêm hay không.
+- Định mức vật tư mỗi phòng có khách (`par_per_occ_room`) cho từng mặt hàng.

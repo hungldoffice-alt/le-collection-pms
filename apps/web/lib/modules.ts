@@ -65,6 +65,7 @@ export const NAV_MODULES: NavModule[] = [
     items: [
       { href: '/ws/hk', label: 'Trang chủ', icon: House, roles: [HK, FO, MG] },
       { href: '/hk', label: 'Buồng phòng', icon: BrushCleaning, roles: [HK, FO, MG] },
+      { href: '/hk/linen', label: 'Giao nhận đồ vải', icon: Luggage, roles: [HK, MG] },
       { href: '/hotel-status', label: 'Sơ đồ phòng', icon: LayoutGrid, roles: [FO, MG, HK, VW] },
       { href: '/guest-services', label: 'Đồ thất lạc', icon: Luggage, roles: [FO, MG, HK] },
     ],
@@ -115,6 +116,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/invoices', label: 'Hoá đơn điện tử', icon: ReceiptText, roles: [AC, MG, FO] },
       { href: '/inventory', label: 'Kho, mua hàng', icon: Warehouse, roles: [ST, AC, MG, FNB, HK, SPA, FO, SA] },
       { href: '/assets', label: 'Tài sản', icon: Armchair, roles: [AC, MG] },
+      { href: '/property-costs', label: 'Thuê mặt bằng, điện nước', icon: Building2, roles: [AC, MG] },
       { href: '/reports', label: 'Trung tâm báo cáo', icon: FileChartColumn, roles: [AC, MG, VW, SA, FO] },
     ],
   },
@@ -149,6 +151,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/admin/audit', label: 'Nhật ký hệ thống', icon: ScrollText, roles: [MG] },
       { href: '/privacy', label: 'Dữ liệu khách', icon: ShieldCheck, roles: [MG] },
       { href: '/security', label: 'Cảnh báo bất thường', icon: ShieldAlert, roles: [MG], perm: 'SYS.SECURITY' },
+      { href: '/ai-approvals', label: 'Duyệt thao tác trợ lý AI', icon: ShieldCheck, roles: [MG], perm: 'SYS.AI.APPROVE' },
     ],
   },
 ];

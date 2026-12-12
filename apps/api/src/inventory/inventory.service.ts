@@ -72,7 +72,7 @@ export class InventoryService {
     if (await this.prisma.stockItem.findUnique({ where: { code: dto.code } })) throw new ConflictException(`Mã hàng ${dto.code} đã có`);
     await this.assertExpense(dto.expenseAccount ?? '632');
     return this.prisma.$transaction(async (tx) => {
-      const i = await tx.stockItem.create({ data: { ...dto, reorderLevel: dto.reorderLevel ? new D(dto.reorderLevel) : null } });
+      const i = await tx.stockItem.create({ data: { ...dto, reorderLevel: dto.reorderLevel ? new D(dto.reorderLevel) : null, parPerOccRoom: dto.parPerOccRoom ? new D(dto.parPerOccRoom) : null } });
       await this.audit.log(tx, { actor: u.username, action: 'stock_item.create', entity: 'stock_item', entityId: i.id, after: i });
       return i;
     });
@@ -84,7 +84,7 @@ export class InventoryService {
     if (!before) throw new NotFoundException('Không có mã hàng');
     if (dto.expenseAccount) await this.assertExpense(dto.expenseAccount);
     return this.prisma.$transaction(async (tx) => {
-      const i = await tx.stockItem.update({ where: { id }, data: { ...dto, reorderLevel: dto.reorderLevel === undefined ? undefined : dto.reorderLevel === null ? null : new D(dto.reorderLevel) } });
+      const i = await tx.stockItem.update({ where: { id }, data: { ...dto, reorderLevel: dto.reorderLevel === undefined ? undefined : dto.reorderLevel === null ? null : new D(dto.reorderLevel), parPerOccRoom: dto.parPerOccRoom === undefined ? undefined : dto.parPerOccRoom === null ? null : new D(dto.parPerOccRoom) } });
       await this.audit.log(tx, { actor: u.username, action: 'stock_item.update', entity: 'stock_item', entityId: id, before, after: i });
       return i;
     });

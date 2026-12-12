@@ -11,3 +11,5 @@ apps/api/test/.test-day-offset
 dump.rdb
 deploy/backups/
 deploy/import/
+deploy/contingency/
+apps/api/contingency/
