@@ -79,7 +79,7 @@ describe('POS: tách, gộp bill, thanh toán, ca thu ngân', () => {
     const w2 = client(ctx.app, await login(ctx.app, 'thu.ngan.2', PW));
     await w2.post(`/api/cashier-shifts/${sh.id}/close`).send({ countedCash: '0' }).expect(403);
 
-    const closed = (await w.post(`/api/cashier-shifts/${sh.id}/close`).send({ countedCash: String(500000n + total - card - 20000n), note: 'Thiếu 20k' }).expect(201)).body;
+    const closed = (await w.post(`/api/cashier-shifts/${sh.id}/close`).send({ countedCash: String(500000n + total - card - 20000n), note: 'Thiếu 20k (ghi rõ lý do)' }).expect(201)).body;
     expect(closed).toMatchObject({ variance: '-20000', expectedCash: String(500000n + total - card) });
     await w.post(`/api/cashier-shifts/${sh.id}/close`).send({ countedCash: '0' }).expect(409);
     expect((await w.get(`/api/properties/${P}/shifts/current`).expect(200)).body).toEqual({});

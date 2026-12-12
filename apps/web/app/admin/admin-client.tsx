@@ -145,6 +145,8 @@ export function UserDialog({ user, positions, props }: { user: UserRow; position
               <>
                 <p className="text-muted-foreground">Khoá tạm thời khi rà soát hoặc nhân viên nghỉ phép dài. Hệ thống hỏi lý do trước khi khoá.</p>
                 <button className={ui.danger} disabled={pending} onClick={lock}>Khoá tài khoản</button>
+                <p className="text-muted-foreground">Nhập sai mật khẩu 5 lần trong 15 phút thì hệ thống tạm chặn đăng nhập 15 phút. Gỡ chặn khi đã xác minh đúng người.</p>
+                <button className={ui.ghost} disabled={pending} onClick={() => go(() => unlockUser(user.id), () => setMsg('Đã gỡ chặn đăng nhập sai.'))}>Gỡ chặn đăng nhập sai</button>
               </>
             ) : (
               <>

@@ -33,7 +33,7 @@ describe('Thu ngân', () => {
 
     // huỷ dòng ghi nhầm: dòng âm, dòng gốc đánh dấu đã huỷ; huỷ lần hai báo lỗi
     await ctx.http().post(`/api/folio-lines/${l3.id}/void`).send({ reason: 'thu ngân bấm nhầm' }).expect(201);
-    await ctx.http().post(`/api/folio-lines/${l3.id}/void`).send({ reason: 'lần hai' }).expect(400);
+    await ctx.http().post(`/api/folio-lines/${l3.id}/void`).send({ reason: 'lần hai (ghi rõ lý do)' }).expect(400);
     let f = await folio(main);
     expect(f.lines.find((l: { id: string }) => l.id === l3.id).cancelled).toBe(true);
     expect(f.totals.balance).toBe('300000');
@@ -41,7 +41,7 @@ describe('Thu ngân', () => {
     // khoản thu ghi nhầm rồi huỷ
     const p1 = (await ctx.http().post(`/api/folios/${main}/payments`).send({ method: 'CARD', amount: '999000' }).expect(201)).body;
     await ctx.http().post(`/api/folios/${main}/payments/${p1.id}/void`).send({ reason: 'sai số tiền' }).expect(201);
-    await ctx.http().post(`/api/folios/${main}/payments/${p1.id}/void`).send({ reason: 'lần hai' }).expect(409);
+    await ctx.http().post(`/api/folios/${main}/payments/${p1.id}/void`).send({ reason: 'lần hai (ghi rõ lý do)' }).expect(409);
     f = await folio(main);
     expect(f.payments.find((p: { id: string }) => p.id === p1.id).cancelled).toBe(true);
     expect(f.totals.balance).toBe('300000');

@@ -11,8 +11,10 @@ export class PostChargeDto {
   @IsOptional() @IsInt() @Min(1) @Max(999) quantity?: number;
 }
 
+const MONEY_REASON_MSG = { message: 'Lý do tối thiểu 10 ký tự (ghi rõ để kiểm soát đối chiếu)' };
+
 export class RebateDto {
-  @IsString() @MinLength(3) reason: string;
+  @IsString() @MinLength(10, MONEY_REASON_MSG) reason: string;
   /** Bỏ trống = hoàn toàn bộ dòng */
   @IsOptional() @Matches(/^\d{1,15}$/) amount?: string;
 }
@@ -38,10 +40,12 @@ export class PaymentDto {
   @IsOptional() @IsString() @MaxLength(40) voucherCode?: string;
   /** Tiền đặt cọc nhận trước ngày đến */
   @IsOptional() @IsBoolean() isDeposit?: boolean;
+  /** Bắt buộc khi hoàn tiền mặt (số âm, CASH): tối thiểu 10 ký tự, ghi nhật ký */
+  @IsOptional() @IsString() @MaxLength(300) reason?: string;
 }
 
 export class VoidDto {
-  @IsString() @MinLength(3) reason: string;
+  @IsString() @MinLength(10, MONEY_REASON_MSG) reason: string;
 }
 
 /** Chuyển dòng phát sinh / thanh toán sang folio khác cùng cơ sở (folio khác của khách, folio công ty, folio tổng đoàn, phòng khác). */

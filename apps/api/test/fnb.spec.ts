@@ -46,10 +46,10 @@ describe('F&B: nhà hàng, bar', () => {
     await ctx.http().post(`/api/fnb-check-items/${beer.id}/void`).send({ reason: 'Khách đổi ý' }).expect(201);
     const add = await w.post(`/api/fnb-checks/${c.id}/items`).send({ items: [{ menuItemId: mi('DES01'), quantity: 1 }] }).expect(201);
     const des = add.body.items.find((i: { name: string }) => i.name === 'Chè khúc bạch');
-    await w.post(`/api/fnb-check-items/${des.id}/void`).send({ reason: 'Gọi nhầm' }).expect(201); // chưa báo bếp: tự huỷ
+    await w.post(`/api/fnb-check-items/${des.id}/void`).send({ reason: 'Gọi nhầm (ghi rõ lý do)' }).expect(201); // chưa báo bếp: tự huỷ
     const g = await w.get(`/api/fnb-checks/${c.id}`).expect(200);
     expect(g.body.totals).toMatchObject({ subtotal: '370000', total: '370000' });
-    await w.post(`/api/fnb-checks/${c.id}/void`).send({ reason: 'Thử huỷ' }).expect(409); // còn món đã báo bếp
+    await w.post(`/api/fnb-checks/${c.id}/void`).send({ reason: 'Thử huỷ (ghi rõ lý do)' }).expect(409); // còn món đã báo bếp
     const log = await ctx.prisma.auditLog.findFirstOrThrow({ where: { action: 'fnb.item.void', entityId: beer.id } });
     expect(log).toMatchObject({ actor: 'admin', sensitive: true });
   });

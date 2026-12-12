@@ -50,7 +50,7 @@ export class FnbController {
 
   @Allow(R.CASHIER, 'param:propertyId')
   @Post('properties/:propertyId/shifts')
-  @Perm('POS.SHIFT')
+  @Perm('POS.SHIFT|CH.PAYMENT')
   openShift(@Param('propertyId') pid: string, @Body() dto: OpenShiftDto, @CurrentUser() u: AuthUser) {
     return this.shifts.open(pid, dto, u);
   }
@@ -70,7 +70,7 @@ export class FnbController {
 
   @Allow(R.CASHIER, 'any')
   @Post('cashier-shifts/:id/close')
-  @Perm('POS.SHIFT')
+  @Perm('POS.SHIFT|CH.PAYMENT')
   closeShift(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CloseShiftDto, @CurrentUser() u: AuthUser) {
     return this.shifts.close(id, dto, u);
   }

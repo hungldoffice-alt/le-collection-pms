@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, Role } from '@lc/db';
 import { fromDbDate, toDbDate } from '@lc/shared';
 import { AuthUser, can } from '../auth/auth.types';
@@ -79,6 +79,7 @@ export class ShiftsService {
       const t = await this.totals(s, now);
       const counted = BigInt(dto.countedCash);
       const expected = BigInt(t.expectedCash);
+      if (counted !== expected && (dto.note ?? '').trim().length < 10) throw new BadRequestException('Tiền mặt đếm được lệch so với sổ: ghi rõ lý do chênh lệch (tối thiểu 10 ký tự)');
       const done = await tx.cashierShift.update({ where: { id }, data: { closedAt: now, countedCash: counted, expectedCash: expected, summary: t as unknown as Prisma.InputJsonValue, note: dto.note } });
       await this.audit.log(tx, { actor: u.username, propertyId: s.propertyId, action: 'shift.close', entity: 'cashier_shift', entityId: id, after: { expected: String(expected), counted: dto.countedCash, variance: String(counted - expected), closedBy: u.username } });
       return this.view(done, t);

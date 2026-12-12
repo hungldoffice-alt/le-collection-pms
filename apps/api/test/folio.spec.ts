@@ -38,7 +38,7 @@ describe('Folio: tách net / phí phục vụ / VAT, giảm trừ không sửa d
     const l = await ctx.http().post(`/api/folios/${folioId}/charges`).send({ department: 'MINIBAR', gross: '113400', description: 'Minibar' }).expect(201);
     const audit = await ctx.prisma.nightAudit.create({ data: { propertyId: 'LE_LODGE', businessDate: new Date('2026-12-01T00:00:00Z'), status: 'COMPLETED' } });
     await ctx.prisma.folioLine.update({ where: { id: l.body.id }, data: { nightAuditId: audit.id } });
-    const adj = await ctx.http().post(`/api/folio-lines/${l.body.id}/rebate`).send({ reason: 'Ghi nhầm' }).expect(201);
+    const adj = await ctx.http().post(`/api/folio-lines/${l.body.id}/rebate`).send({ reason: 'Ghi nhầm (ghi rõ lý do)' }).expect(201);
     expect(adj.body.type).toBe('ADJUSTMENT');
     expect(await ctx.prisma.auditLog.count({ where: { entityId: adj.body.id, sensitive: true } })).toBe(1);
   });

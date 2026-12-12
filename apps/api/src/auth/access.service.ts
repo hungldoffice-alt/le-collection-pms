@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { hashPassword, Role } from '@lc/db';
 import { expandPerms, MODULES, PERM_CODES, PERMISSIONS, POSITION_TEMPLATES, ROLE_LABELS, TEMPLATE_SETS, type TemplateSet, LEAN_POSITION_TEMPLATES, roleDefaultPerms, type RoleCode } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
+import { RedisService } from '../redis/redis.service';
 import { isUniqueViolation, PrismaService } from '../prisma/prisma.service';
 import { toAuthUser } from './auth.guard';
 import { type AuthUser, rolesAt } from './auth.types';
@@ -33,6 +34,7 @@ export class AccessService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly redis: RedisService,
   ) {}
 
   /** Lần đầu chạy (bảng chức danh trống): nạp chức danh mẫu */
@@ -215,12 +217,23 @@ export class AccessService implements OnModuleInit {
     const u = await this.prisma.user.findUnique({ where: { id }, include: { roles: true } });
     if (!u) throw new NotFoundException('Không có tài khoản');
     this.checkTarget(actor, u.roles);
-    if (u.isActive) throw new ConflictException('Tài khoản đang hoạt động');
+    if (u.isActive) {
+      // tài khoản không bị khoá nhưng đang bị chặn tạm do đăng nhập sai nhiều lần: xoá bộ đếm
+      const { count } = await this.redis.peek(`login:user:${u.username}`).catch(() => ({ count: 0, ttl: 0 }));
+      if (count === 0) throw new ConflictException('Tài khoản đang hoạt động');
+      await this.redis.clear(`login:user:${u.username}`);
+      await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: actor.username, action: 'user.unlock_login', entity: 'user', entityId: id, before: { fails: count }, sensitive: true }));
+      return this.prisma.user.findUniqueOrThrow({ where: { id }, select: USER_SELECT });
+    }
     const emp = await this.prisma.employee.findFirst({ where: { userId: id } });
     if (emp?.status === 'TERMINATED') throw new ConflictException(`Nhân viên ${emp.code} đã nghỉ việc: tài khoản khoá vĩnh viễn, tạo tài khoản mới nếu quay lại làm`);
     return this.prisma.$transaction(async (tx) => {
       const r = await tx.user.update({ where: { id }, data: { isActive: true, lockReason: null, lockedAt: null, lockedBy: null }, select: USER_SELECT });
       await this.audit.log(tx, { actor: actor.username, action: 'user.unlock', entity: 'user', entityId: id, before: { reason: u.lockReason }, sensitive: true });
+      return r;
+    }).then(async (r) => {
+      // mở khoá cũng xoá bộ đếm đăng nhập sai
+      await this.redis.clear(`login:user:${u.username}`).catch(() => undefined);
       return r;
     });
   }
