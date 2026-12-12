@@ -168,7 +168,7 @@ export class AccessService implements OnModuleInit {
         await tx.userRole.createMany({ data: d.roles.map((r) => ({ userId: id, role: r.role, propertyId: r.propertyId ?? null })) });
       }
       const lock = d.isActive === false && before.isActive ? { lockReason: before.lockReason ?? 'Khoá bởi quản trị', lockedAt: new Date(), lockedBy: actor.username } : d.isActive === true ? { lockReason: null, lockedAt: null, lockedBy: null } : {};
-      const u = await tx.user.update({ where: { id }, data: { fullName: d.fullName?.trim(), isActive: d.isActive, passwordHash: d.password ? hashPassword(d.password) : undefined, ...lock }, select: USER_SELECT });
+      const u = await tx.user.update({ where: { id }, data: { fullName: d.fullName?.trim(), isActive: d.isActive, passwordHash: d.password ? hashPassword(d.password) : undefined, ...lock, ...(d.password || d.isActive === false ? { tokenVersion: { increment: 1 } } : {}) }, select: USER_SELECT });
       await this.audit.log(tx, { actor: actor.username, action: 'user.update', entity: 'user', entityId: id, before: { isActive: before.isActive, roles: before.roles.map((r) => ({ role: r.role, propertyId: r.propertyId })) }, after: { isActive: u.isActive, roles: u.roles, passwordReset: !!d.password }, sensitive: true });
       return u;
     });
@@ -207,7 +207,7 @@ export class AccessService implements OnModuleInit {
     if (id === actor.id) throw new BadRequestException('Không tự khoá tài khoản của mình');
     if (!u.isActive) throw new ConflictException('Tài khoản đã bị khoá');
     return this.prisma.$transaction(async (tx) => {
-      const r = await tx.user.update({ where: { id }, data: { isActive: false, lockReason: reason.trim(), lockedAt: new Date(), lockedBy: actor.username }, select: USER_SELECT });
+      const r = await tx.user.update({ where: { id }, data: { isActive: false, lockReason: reason.trim(), lockedAt: new Date(), lockedBy: actor.username, tokenVersion: { increment: 1 } }, select: USER_SELECT });
       await this.audit.log(tx, { actor: actor.username, action: 'user.lock', entity: 'user', entityId: id, after: { reason }, sensitive: true });
       return r;
     });

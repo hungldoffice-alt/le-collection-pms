@@ -22,6 +22,31 @@ export async function setHkStatus(roomId: string, status: string, room?: string,
   };
 }
 
+/** Nhận / xong yêu cầu của khách ngay trên thẻ phòng */
+export async function setGuestRequest(id: string, status: 'ACKNOWLEDGED' | 'DONE', room: string, text: string): Promise<{ error?: string; notice?: Notice }> {
+  try {
+    await api(`/guest-requests/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) });
+  } catch (e) {
+    if (e instanceof ApiError) return { error: e.message };
+    throw e;
+  }
+  revalidatePath('/hk');
+  revalidatePath('/requests');
+  return { notice: { text: `Phòng ${room}: ${status === 'DONE' ? 'đã xong' : 'đã nhận'} yêu cầu "${text}"` } };
+}
+
+/** Ghi đồ thất lạc tìm thấy khi dọn phòng */
+export async function reportLost(propertyId: string, room: string, description: string, storedAt?: string): Promise<{ error?: string; notice?: Notice }> {
+  try {
+    await api('/lost-items', { method: 'POST', body: JSON.stringify({ propertyId, location: `Phòng ${room}`, roomNumber: room, description, ...(storedAt ? { storedAt } : {}) }) });
+  } catch (e) {
+    if (e instanceof ApiError) return { error: e.message };
+    throw e;
+  }
+  revalidatePath('/guest-services');
+  return { notice: { text: `Đã ghi đồ thất lạc phòng ${room}` } };
+}
+
 /** Giao phòng cho nhân viên buồng phòng trong ngày kinh doanh (userId null = bỏ giao) */
 export async function assignRooms(propertyId: string, roomIds: string[], userId: string | null, who?: string, rooms?: string[]): Promise<{ error?: string; notice?: Notice }> {
   try {

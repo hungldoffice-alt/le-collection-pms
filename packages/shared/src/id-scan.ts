@@ -24,24 +24,33 @@ const ISO3: Record<string, string> = Object.fromEntries('ABW:AW,AFG:AF,AGO:AO,AI
 /** Mã quốc gia 3 chữ trên MRZ -> mã 2 chữ dùng trong khai báo lưu trú */
 export const iso3to2 = (c: string) => ISO3[c.replace(/</g, '')] ?? '';
 
-const dmyIso = (s: string) => (/^\d{8}$/.test(s) ? `${s.slice(4)}-${s.slice(2, 4)}-${s.slice(0, 2)}` : undefined);
+/** ddmmyyyy -> YYYY-MM-DD; ngày không có thật (31/02, tháng 13…) hoặc ô trống thì bỏ qua */
+const dmyIso = (s: string) => {
+  if (!/^\d{8}$/.test(s)) return undefined;
+  const iso = `${s.slice(4)}-${s.slice(2, 4)}-${s.slice(0, 2)}`;
+  const d = new Date(iso + 'T00:00:00Z');
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso ? iso : undefined;
+};
 
 /** Tách mã QR CCCD; trả null nếu không đúng dạng */
 export function parseCccdQr(raw: string): ScannedId | null {
-  const parts = raw.trim().split('|');
-  if (parts.length < 6 || !/^\d{12}$/.test(parts[0])) return null;
+  // Máy quét có thể chèn khoảng trắng / xuống dòng; ô trống (vd thẻ mới không có số CMND cũ) giữ nguyên vị trí
+  const parts = raw.trim().replace(/[\r\n]+/g, '').split('|').map((x) => x.trim());
+  if (parts.length < 6 || !/^\d{12}$/.test(parts[0]) || !parts[2]) return null;
   const [id, , name, dob, sex, addr] = parts;
-  const g = sex.trim().toLowerCase();
+  const g = sex.toLowerCase();
+  const warnings: string[] = [];
+  if (dob && !dmyIso(dob)) warnings.push('Ngày sinh trên mã QR không hợp lệ, hãy nhập tay');
   return {
     source: 'CCCD_QR',
     idType: 'CCCD',
     idNumber: id,
-    fullName: name.trim(),
-    dateOfBirth: dmyIso(dob.trim()),
+    fullName: name,
+    dateOfBirth: dmyIso(dob),
     gender: g === 'nam' ? 'MALE' : g === 'nữ' || g === 'nu' ? 'FEMALE' : undefined,
     nationality: 'VN',
-    address: addr.trim() || undefined,
-    warnings: [],
+    address: addr || undefined,
+    warnings,
   };
 }
 

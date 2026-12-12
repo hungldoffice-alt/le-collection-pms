@@ -7,7 +7,8 @@ x-app-env: &app-env
   TZ: Asia/Ho_Chi_Minh
   NODE_ENV: production
   DATABASE_URL: postgresql://lcpms:${POSTGRES_PASSWORD:?Đặt POSTGRES_PASSWORD trong deploy/.env}@postgres:5432/lcpms
-  REDIS_URL: redis://redis:6379
+  # Mật khẩu Redis chỉ gồm chữ/số (openssl rand -hex 24) vì nằm trong URL
+  REDIS_URL: redis://:${REDIS_PASSWORD:?Đặt REDIS_PASSWORD trong deploy/.env}@redis:6379
 
 services:
   postgres:
@@ -28,7 +29,9 @@ services:
   redis:
     image: redis:7
     restart: unless-stopped
-    command: [redis-server, --appendonly, "yes"]
+    command: [redis-server, --appendonly, "yes", --requirepass, "${REDIS_PASSWORD:?Đặt REDIS_PASSWORD trong deploy/.env}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Đặt REDIS_PASSWORD trong deploy/.env}
     volumes: [redisdata:/data]
     healthcheck:
       test: [CMD, redis-cli, ping]

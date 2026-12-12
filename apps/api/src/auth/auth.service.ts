@@ -43,7 +43,8 @@ export class AuthService {
 
   /** Vé ngắn hạn để trình duyệt mở WebSocket realtime (không gọi REST được) */
   async socketTicket(user: AuthUser) {
-    return { ticket: await this.jwt.signAsync({ sub: user.id, typ: 'ws' }, { expiresIn: '2m' }), expiresIn: 120 };
+    const { tokenVersion } = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { tokenVersion: true } });
+    return { ticket: await this.jwt.signAsync({ sub: user.id, typ: 'ws', tv: tokenVersion }, { expiresIn: '2m' }), expiresIn: 120 };
   }
 
   async login(username: string, password: string, ip = 'unknown') {
@@ -70,7 +71,7 @@ export class AuthService {
       await tx.user.update({ where: { id: u.id }, data: { lastLoginAt: new Date() } });
       await this.audit.log(tx, { actor: u.username, action: 'auth.login', entity: 'user', entityId: u.id });
     });
-    const accessToken = await this.jwt.signAsync({ sub: u.id, username: u.username });
+    const accessToken = await this.jwt.signAsync({ sub: u.id, username: u.username, tv: u.tokenVersion });
     return { accessToken, user: { id: u.id, username: u.username, fullName: u.fullName, roles: u.roles.map((r) => ({ role: r.role, propertyId: r.propertyId })) } };
   }
 
@@ -78,11 +79,13 @@ export class AuthService {
     const u = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
     if (!verifyPassword(current, u.passwordHash)) throw new UnauthorizedException('Mật khẩu hiện tại không đúng');
     if (current === next) throw new BadRequestException('Mật khẩu mới phải khác mật khẩu cũ');
-    await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: u.id }, data: { passwordHash: hashPassword(next) } });
+    // Đổi mật khẩu: các phiên cũ (máy khác, token bị lộ) hết hiệu lực; trả token mới cho phiên hiện tại
+    const n = await this.prisma.$transaction(async (tx) => {
+      const n = await tx.user.update({ where: { id: u.id }, data: { passwordHash: hashPassword(next), tokenVersion: { increment: 1 } } });
       await this.audit.log(tx, { actor: u.username, action: 'auth.change_password', entity: 'user', entityId: u.id, sensitive: true });
+      return n;
     });
-    return { ok: true };
+    return { ok: true, accessToken: await this.jwt.signAsync({ sub: u.id, username: u.username, tv: n.tokenVersion }) };
   }
 
   /** Quyền của tôi: chức danh (theo cơ sở), vai trò gán trực tiếp, mã quyền hiệu lực. Không trả mật khẩu hay dữ liệu khác. */

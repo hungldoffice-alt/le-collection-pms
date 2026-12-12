@@ -47,7 +47,8 @@ export class PmsClient {
   }
 
   private async send(url: URL, token: string | null, init: RequestInit = {}) {
-    const headers: Record<string, string> = { accept: 'application/json', ...(init.headers as Record<string, string>) };
+    // X-Actor-Type: PMS ghi nhật ký riêng cho truy vấn của trợ lý AI, tách khỏi thao tác của nhân viên
+    const headers: Record<string, string> = { accept: 'application/json', 'x-actor-type': 'AI_AGENT', ...(init.headers as Record<string, string>) };
     if (token) headers.authorization = `Bearer ${token}`;
     try {
       return await this.http(url, { method: 'GET', ...init, headers, signal: AbortSignal.timeout(this.opts.timeoutMs ?? 15_000) });
