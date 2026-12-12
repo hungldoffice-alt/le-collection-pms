@@ -24,6 +24,21 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-25',
+    date: '2026-12-12',
+    title: 'Ngân sách mua hàng, 3 báo giá, điểm nhà cung cấp, đội xe, QR dịch vụ phòng theo lượt ở',
+    prs: 'Phase 113–116',
+    items: [
+      { kind: 'Mới', text: 'Ngân sách mua hàng theo tháng, quý cho từng bộ phận (Kho, mua hàng, thẻ Ngân sách): xem đã ghi sổ, đã cam kết, còn lại.', roles: [AC, MG] },
+      { kind: 'Thay đổi', text: 'Yêu cầu mua vượt ngân sách bộ phận không duyệt thường được nữa: chờ ban giám đốc bấm Duyệt vượt ngân sách, có lý do. Bộ phận chưa đặt ngân sách thì như cũ.', roles: [AC, MG, ST, FNB, HK, SPA, FO, SA] },
+      { kind: 'Thay đổi', text: 'Đơn mua từ 20 triệu (cộng các đơn cùng nhà cung cấp trong tuần) cần 3 báo giá ghi trong yêu cầu mua, hoặc ngoại lệ một nguồn do quản trị duyệt. Không chọn giá thấp nhất thì ghi lý do.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Nhận hàng có thể ghi số trả lại do lỗi và lý do. Thẻ Nhà cung cấp chấm điểm đúng hẹn, hàng lỗi, hoá đơn khớp đơn; dưới 70 điểm hiện đỏ.', roles: [AC, MG, ST] },
+      { kind: 'Thay đổi', text: 'Bấm Hoàn tất chuyến đưa đón phải nhập công tơ mét đầu và cuối chuyến (xe thuê ngoài có thể tắt). Trang Đội xe mới: km chạy không có chuyến, chuyến dài hơn tuyến chuẩn, tiêu hao nhiên liệu so với định mức.', roles: [FO, MG, AC] },
+      { kind: 'Thay đổi', text: 'QR dịch vụ phòng giờ cấp theo lượt ở: nhận phòng xong, in phiếu QR ở trang đặt phòng đưa khách. Đổi phòng, trả phòng là mã cũ hết hiệu lực. QR dán cố định trong phòng tắt mặc định.', roles: [FO, MG, HK] },
+      { kind: 'Mới', text: 'Yêu cầu của khách chưa ai bấm Nhận việc sau 15 phút hiện đỏ và báo quản lý trực. Thẻ Đúng hạn ở trang Yêu cầu khách cho biết tỷ lệ nhận việc đúng hạn.', roles: [FO, MG, HK, FNB, SPA] },
+    ],
+  },
+  {
     id: '2026-12-12-24',
     date: '2026-12-12',
     title: 'Hồ sơ khách chung toàn chuỗi, dị ứng, hoá đơn nội bộ, thuế TTĐB, so giá OTA',

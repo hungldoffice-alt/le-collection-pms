@@ -8,6 +8,7 @@ import { lockPropertyShared } from '../common/property-lock';
 import { FolioService } from '../folio/folio.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import type { AssignTransferDto, CreateTransferDto, TransferStatusDto, VehicleDto } from './dto';
+import { recordTripTx } from './fleet';
 
 const LIVE: S[] = [S.REQUESTED, S.ASSIGNED];
 
@@ -43,7 +44,7 @@ export class TransfersService {
   async createVehicle(propertyId: string, dto: VehicleDto, u: AuthUser) {
     try {
       return await this.prisma.$transaction(async (tx) => {
-        const v = await tx.vehicle.create({ data: { propertyId, code: dto.code, name: dto.name.trim(), plate: dto.plate?.trim().toUpperCase() || null, seats: dto.seats, luggage: dto.luggage ?? 0, isActive: dto.isActive ?? true } });
+        const v = await tx.vehicle.create({ data: { propertyId, code: dto.code, name: dto.name.trim(), plate: dto.plate?.trim().toUpperCase() || null, seats: dto.seats, luggage: dto.luggage ?? 0, isActive: dto.isActive ?? true, trackOdometer: dto.trackOdometer ?? true, fuelBaselineL100: dto.fuelBaselineL100 ? new Prisma.Decimal(dto.fuelBaselineL100) : null } });
         await this.audit.log(tx, { actor: u.username, propertyId, action: 'transfer.vehicle.create', entity: 'vehicle', entityId: v.id, after: v });
         return v;
       });
@@ -58,7 +59,7 @@ export class TransfersService {
     if (!before) throw new NotFoundException('Không có xe');
     if (!hasPerm(u, 'FO.TRANSFER.CONFIG', before.propertyId)) throw new ForbiddenException('Cần quyền FO.TRANSFER.CONFIG tại cơ sở này');
     return this.prisma.$transaction(async (tx) => {
-      const v = await tx.vehicle.update({ where: { id }, data: { name: dto.name.trim(), plate: dto.plate?.trim().toUpperCase() || null, seats: dto.seats, luggage: dto.luggage ?? 0, isActive: dto.isActive ?? true } });
+      const v = await tx.vehicle.update({ where: { id }, data: { name: dto.name.trim(), plate: dto.plate?.trim().toUpperCase() || null, seats: dto.seats, luggage: dto.luggage ?? 0, isActive: dto.isActive ?? true, trackOdometer: dto.trackOdometer ?? before.trackOdometer, ...(dto.fuelBaselineL100 !== undefined ? { fuelBaselineL100: dto.fuelBaselineL100 ? new Prisma.Decimal(dto.fuelBaselineL100) : null } : {}) } });
       await this.audit.log(tx, { actor: u.username, propertyId: v.propertyId, action: 'transfer.vehicle.update', entity: 'vehicle', entityId: id, before, after: v });
       return v;
     });
@@ -174,7 +175,7 @@ export class TransfersService {
   async setStatus(id: string, dto: TransferStatusDto, u: AuthUser) {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM transfer_jobs WHERE id = ${id}::uuid FOR UPDATE`;
-      const j = await tx.transferJob.findUnique({ where: { id }, include: { vehicle: { select: { code: true } } } });
+      const j = await tx.transferJob.findUnique({ where: { id }, include: { vehicle: { select: { code: true, trackOdometer: true } }, driver: { select: { fullName: true } } } });
       if (!j) throw new NotFoundException('Không có chuyến');
       if (!hasPerm(u, 'FO.TRANSFER', j.propertyId)) throw new ForbiddenException('Cần quyền FO.TRANSFER tại cơ sở này');
       if (!LIVE.includes(j.status)) throw new ConflictException('Chuyến đã xong hoặc đã huỷ');
@@ -185,6 +186,13 @@ export class TransfersService {
         return { job: { ...out, price: out.price.toString() }, line: null };
       }
       if (!j.vehicleId) throw new ConflictException('Chưa xếp xe cho chuyến này');
+      // Phase 114: xe có ghi công tơ thì hoàn tất chuyến phải nhập công tơ đầu / cuối; đối chiếu tuyến chuẩn theo nơi đón
+      let tripId: string | null = null;
+      if (j.vehicle?.trackOdometer || dto.odometerStart !== undefined || dto.odometerEnd !== undefined) {
+        if (dto.odometerStart === undefined || dto.odometerEnd === undefined) throw new BadRequestException({ statusCode: 400, code: 'ODOMETER_REQUIRED', message: `Nhập công tơ mét đầu và cuối chuyến của xe ${j.vehicle?.code ?? ''}` });
+        const r = await recordTripTx(tx, { vehicleId: j.vehicleId, purpose: 'TRANSFER', transferJobId: j.id, routeId: dto.routeId ?? null, routeCode: dto.routeId ? null : j.location, driverName: j.driver?.fullName ?? null, startedAt: j.scheduledAt, odometerStart: dto.odometerStart, odometerEnd: dto.odometerEnd }, u.username, this.audit);
+        tripId = r.trip.id;
+      }
       let line = null;
       let folioId: string | null = null;
       if (j.price > 0n && !j.complimentary) {
@@ -196,7 +204,7 @@ export class TransfersService {
         line = await this.folio.chargeTx(tx, { folioId, property, department: 'TRANSFER', gross: j.price, description: desc, sourceKey: `TRANSFER:${j.id}`, actor: u.username });
       }
       const out = await tx.transferJob.update({ where: { id }, data: { status: S.DONE, doneAt: new Date(), doneBy: u.username, folioLineId: line?.id ?? null } });
-      await this.audit.log(tx, { actor: u.username, propertyId: j.propertyId, action: 'transfer.done', entity: 'transfer_job', entityId: id, after: { folioId, folioLineId: line?.id ?? null, price: j.price.toString(), complimentary: j.complimentary } });
+      await this.audit.log(tx, { actor: u.username, propertyId: j.propertyId, action: 'transfer.done', entity: 'transfer_job', entityId: id, after: { folioId, folioLineId: line?.id ?? null, price: j.price.toString(), complimentary: j.complimentary, tripId } });
       return { job: { ...out, price: out.price.toString() }, folioId, line };
     });
   }

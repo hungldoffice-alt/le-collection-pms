@@ -2,8 +2,19 @@ import { fromDbDate } from '@lc/shared';
 import { io } from 'socket.io-client';
 import { client, login, makeApp, room, window } from './helpers';
 
-/** QR concierge: chỉ phòng có khách đang ở gửi được, không lộ tên khách, nhân viên xử lý, đánh giá thấp báo quản lý. */
+/**
+ * QR concierge: chỉ phòng có khách đang ở gửi được, không lộ tên khách, nhân viên xử lý, đánh giá thấp báo quản lý.
+ * Bộ này kiểm chế độ QR in sẵn trong phòng (CONCIERGE_ROOM_QR=on); QR theo lượt ở (Phase 116) kiểm ở hardening-30.
+ */
 describe('QR concierge trong phòng', () => {
+  const prevRoomQr = process.env.CONCIERGE_ROOM_QR;
+  beforeAll(() => {
+    process.env.CONCIERGE_ROOM_QR = 'on';
+  });
+  afterAll(() => {
+    if (prevRoomQr === undefined) delete process.env.CONCIERGE_ROOM_QR;
+    else process.env.CONCIERGE_ROOM_QR = prevRoomQr;
+  });
   let ctx: Awaited<ReturnType<typeof makeApp>>;
   let hk: ReturnType<typeof client>;
   let fo: ReturnType<typeof client>;

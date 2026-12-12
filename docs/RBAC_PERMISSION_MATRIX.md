@@ -92,6 +92,10 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `FO.RES.HOUSE_USE` | Đặt phòng Nội bộ / Khách mời (giá 0, không tính phòng bán), gồm phòng loại Nội bộ | ✓ |  |  |  |  |  |  |  |  |
 | `FO.TRANSFER` | Đưa đón sân bay / bến tàu: lập chuyến, xếp xe, tài xế, hoàn tất | ✓ | ✓ |  |  |  |  |  |  |  |
 | `FO.TRANSFER.CONFIG` | Danh mục xe đưa đón (số chỗ, hành lý) | ✓ |  |  |  |  |  |  |  |  |
+| `FLEET.TRIP` | Ghi chuyến xe chở hàng, việc khác có công tơ mét đầu / cuối chuyến | ✓ | ✓ |  |  |  |  |  | ✓ |  |
+| `FLEET.FUEL` | Ghi đổ nhiên liệu, xem tiêu hao lít / 100 km và cảnh báo vượt định mức | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `FO.STAY_PASS` | In, cấp lại QR dịch vụ phòng của lượt ở | ✓ | ✓ |  |  |  |  |  |  |  |
+| `FO.GUEST.SLA` | Nhận báo yêu cầu của khách quá hạn chưa ai nhận (quản lý trực) | ✓ |  |  |  |  |  |  |  |  |
 | `FO.TRANSFER.COMP` | Miễn phí chuyến đưa đón không nằm trong gói giá | ✓ |  |  |  |  |  |  |  |  |
 | `FO.RES.CANCEL` | Huỷ đặt phòng, đánh không đến (no-show) | ✓ | ✓ |  |  |  |  |  |  |  |
 | `FO.FEE.WAIVE` | Miễn hoặc giảm phí huỷ, phí không đến so với chính sách | ✓ |  |  |  |  |  |  |  |  |
@@ -199,6 +203,11 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `PC.APPROVE` | Duyệt yêu cầu mua hàng | ✓ |  |  |  |  |  |  |  |  |
 | `PC.ORDER` | Lập, huỷ đơn mua hàng | ✓ |  | ✓ |  |  |  |  |  |  |
 | `PC.RECEIVE` | Nhận hàng theo đơn mua | ✓ |  | ✓ |  |  |  |  | ✓ |  |
+| `PC.QUOTE` | Ghi, rút báo giá nhà cung cấp cho yêu cầu mua (quy tắc 3 báo giá) | ✓ |  | ✓ |  |  |  |  |  |  |
+| `PC.SOLE_SOURCE` | Đề nghị ngoại lệ mua một nguồn khi không đủ báo giá | ✓ |  | ✓ |  |  |  |  |  |  |
+| `PC.SOLE_SOURCE.APPROVE` | Duyệt ngoại lệ mua một nguồn (chỉ quản trị hệ thống) |  |  |  |  |  |  |  |  |  |
+| `FIN.BUDGET` | Ngân sách mua hàng theo bộ phận: đặt ngân sách tháng / quý, xem đã ghi sổ, đã cam kết, còn lại | ✓ |  | ✓ |  |  |  |  |  |  |
+| `FIN.BUDGET.OVERRIDE` | Duyệt yêu cầu mua, đơn mua vượt ngân sách bộ phận (ban giám đốc) | ✓ |  |  |  |  |  |  |  |  |
 | `FA.ASSET` | Ghi tăng, sửa, thanh lý tài sản | ✓ |  | ✓ |  |  |  |  |  |  |
 | `FA.DEPRECIATION` | Chạy, huỷ khấu hao và phân bổ | ✓ |  | ✓ |  |  |  |  |  |  |
 | `FA.TRANSFER` | Điều chuyển tài sản giữa các cơ sở | ✓ |  | ✓ |  |  |  |  |  |  |

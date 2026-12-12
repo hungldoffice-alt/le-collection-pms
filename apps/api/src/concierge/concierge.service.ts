@@ -1,7 +1,7 @@
 import { VoiceAnnouncer } from '../announcements/voice-announcer.service';
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { GuestRequestStatus as S, Prisma, PropertyKind, ReservationStatus, Role } from '@lc/db';
-import { CONCIERGE_PRESETS, addDays, conciergePreset, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
+import { CONCIERGE_PRESETS, ROOM_QR_TOKEN, STAY_PASS_TOKEN, SLA_STATE_LABEL, addDays, conciergePreset, fromDbDate, nightsBetween, slaState, toDbDate } from '@lc/shared';
 import { randomBytes } from 'crypto';
 import { can, type AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
@@ -9,12 +9,21 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { RedisService } from '../redis/redis.service';
 import type { FeedbackDto, GuestRequestDto } from './dto';
+import { issueStayPassesTx, revokeStayPassesTx } from '../common/stay-pass';
 
 /** Nhân viên xử lý yêu cầu của khách tại cơ sở */
 export const STAFF = [Role.FRONT_OFFICE, Role.MANAGER, Role.HOUSEKEEPING, Role.FNB, Role.SPA];
 const OPEN: S[] = [S.NEW, S.ACKNOWLEDGED];
 const NEXT: Record<S, S[]> = { NEW: [S.ACKNOWLEDGED, S.DONE, S.CANCELLED], ACKNOWLEDGED: [S.DONE, S.CANCELLED], DONE: [], CANCELLED: [] };
-const TOKEN = /^[a-f0-9]{20}$/;
+/** Phase 116: QR in sẵn trong phòng chỉ dùng khi bật CONCIERGE_ROOM_QR=on; mặc định chỉ nhận QR của lượt ở */
+export const roomQrEnabled = () => (process.env.CONCIERGE_ROOM_QR ?? 'off').toLowerCase() === 'on';
+/** Hạn tiếp nhận yêu cầu (phút), mặc định 15; có thể đặt riêng theo loại: GUEST_REQUEST_SLA_MIN_MAINTENANCE=10 */
+export function slaMinutes(kind: string) {
+  const own = Number(process.env[`GUEST_REQUEST_SLA_MIN_${kind}`]);
+  if (Number.isFinite(own) && own > 0) return own;
+  const all = Number(process.env.GUEST_REQUEST_SLA_MIN);
+  return Number.isFinite(all) && all > 0 ? all : 15;
+}
 
 /**
  * QR concierge trong phòng. Mỗi phòng có một mã bí mật in trên QR; khách quét mở /stay/<mã>.
@@ -34,18 +43,24 @@ export class ConciergeService {
   // ------------------------------------------------------------ phía khách (công khai)
 
   private async resolve(token: string) {
-    if (!TOKEN.test(token)) throw new NotFoundException('Mã QR không hợp lệ');
-    const room = await this.prisma.room.findUnique({
-      where: { qrToken: token },
-      select: { id: true, number: true, isActive: true, propertyId: true, roomType: { select: { name: true } }, property: { select: { id: true, name: true, businessDate: true } }, parents: { select: { parentRoomId: true } } },
-    });
+    const select = { id: true, number: true, isActive: true, propertyId: true, roomType: { select: { name: true } }, property: { select: { id: true, name: true, businessDate: true } }, parents: { select: { parentRoomId: true } } } as const;
+    // Phase 116: QR của lượt ở, gắn đúng một đặt phòng đang ở và một phòng; trả phòng / đổi phòng là hết hiệu lực
+    if (STAY_PASS_TOKEN.test(token)) {
+      const pass = await this.prisma.stayPass.findUnique({ where: { token }, select: { id: true, revokedAt: true, roomId: true, reservation: { select: { id: true, code: true, status: true, checkIn: true, checkOut: true, rooms: { select: { roomId: true } } } }, room: { select } } });
+      if (!pass || pass.revokedAt || pass.reservation.status !== ReservationStatus.CHECKED_IN || !pass.reservation.rooms.some((r) => r.roomId === pass.roomId) || !pass.room.isActive) throw new NotFoundException('Mã QR không còn hiệu lực');
+      const { rooms: _rooms, status: _status, ...stay } = pass.reservation;
+      return { room: pass.room, stay, passId: pass.id as string | null };
+    }
+    if (!ROOM_QR_TOKEN.test(token)) throw new NotFoundException('Mã QR không hợp lệ');
+    if (!roomQrEnabled()) throw new NotFoundException({ statusCode: 404, code: 'ROOM_QR_DISABLED', message: 'QR in trong phòng không còn dùng: vui lòng quét QR trên phiếu nhận phòng hoặc liên hệ lễ tân' });
+    const room = await this.prisma.room.findUnique({ where: { qrToken: token }, select });
     if (!room || !room.isActive) throw new NotFoundException('Mã QR không hợp lệ');
     const stay = await this.prisma.reservation.findFirst({
       where: { propertyId: room.propertyId, status: ReservationStatus.CHECKED_IN, rooms: { some: { roomId: { in: [room.id, ...room.parents.map((p) => p.parentRoomId)] } } } },
       orderBy: { checkIn: 'desc' },
       select: { id: true, code: true, checkIn: true, checkOut: true },
     });
-    return { room, stay };
+    return { room, stay, passId: null as string | null };
   }
 
   async view(token: string) {
@@ -76,7 +91,7 @@ export class ConciergeService {
   }
 
   async request(token: string, dto: GuestRequestDto) {
-    const { room, stay } = await this.resolve(token);
+    const { room, stay, passId } = await this.resolve(token);
     if (!stay) throw new ConflictException('Phòng chưa có khách nhận phòng, vui lòng liên hệ lễ tân');
     const preset = conciergePreset(dto.preset)!;
     const message = dto.message?.trim() || null;
@@ -86,9 +101,9 @@ export class ConciergeService {
     const dup = await this.prisma.guestRequest.findFirst({ where: { reservationId: stay.id, roomId: room.id, preset: dto.preset, status: S.NEW, message, createdAt: { gte: new Date(Date.now() - 600_000) } } });
     if (dup) return { ...dup, duplicate: true };
     const r = await this.prisma.guestRequest.create({
-      data: { propertyId: room.propertyId, roomId: room.id, reservationId: stay.id, kind: preset.kind, preset: preset.code, message, preferredTime: dto.preferredTime ?? null, language: dto.language ?? 'vi' },
+      data: { propertyId: room.propertyId, roomId: room.id, reservationId: stay.id, kind: preset.kind, preset: preset.code, message, preferredTime: dto.preferredTime ?? null, language: dto.language ?? 'vi', stayPassId: passId, slaDueAt: new Date(Date.now() + slaMinutes(preset.kind) * 60_000) },
     });
-    const event = { id: r.id, kind: r.kind, preset: r.preset, label: preset.vi, room: room.number, propertyId: room.propertyId, message, preferredTime: r.preferredTime, createdAt: r.createdAt };
+    const event = { id: r.id, kind: r.kind, preset: r.preset, label: preset.vi, room: room.number, propertyId: room.propertyId, message, preferredTime: r.preferredTime, createdAt: r.createdAt, slaDueAt: r.slaDueAt };
     this.rt.emit(await this.staffRooms(room.propertyId, r.kind), 'guest.request', event);
     void this.voice?.guestRequest({ propertyId: room.propertyId, kind: r.kind, room: room.number, label: preset.vi, preferredTime: typeof r.preferredTime === 'string' ? r.preferredTime : null });
     return r;
@@ -145,14 +160,15 @@ export class ConciergeService {
       status: r.status, staffNote: r.staffNote, room: r.room.number, reservationCode: r.reservation.code, guest: r.reservation.guest.fullName,
       createdAt: r.createdAt, minutesOpen: OPEN.includes(r.status) ? Math.floor((now - r.createdAt.getTime()) / 60_000) : null,
       acknowledgedBy: r.acknowledgedBy, doneBy: r.doneBy, doneAt: r.doneAt,
+      slaDueAt: r.slaDueAt, escalatedAt: r.escalatedAt, sla: slaState({ slaDueAt: r.slaDueAt.getTime(), acknowledgedAt: r.acknowledgedAt?.getTime() ?? (r.status === S.CANCELLED ? r.slaDueAt.getTime() : null) }, now),
     }));
     const byKind: Record<string, number> = {};
     for (const r of items) if (OPEN.includes(r.status)) byKind[r.kind] = (byKind[r.kind] ?? 0) + 1;
-    return { propertyId, summary: { open: items.filter((r) => OPEN.includes(r.status)).length, new: items.filter((r) => r.status === S.NEW).length, byKind }, items };
+    return { propertyId, summary: { open: items.filter((r) => OPEN.includes(r.status)).length, new: items.filter((r) => r.status === S.NEW).length, overdue: items.filter((r) => r.sla === 'OVERDUE').length, byKind }, items };
   }
 
   async setStatus(id: string, status: S, user: AuthUser, note?: string) {
-    const r = await this.prisma.guestRequest.findUnique({ where: { id }, include: { room: { select: { qrToken: true, number: true } } } });
+    const r = await this.prisma.guestRequest.findUnique({ where: { id }, include: { room: { select: { qrToken: true, number: true } }, stayPass: { select: { token: true } } } });
     if (!r) throw new NotFoundException('Không có yêu cầu');
     const spaStaff = r.kind === 'SPA' && (await this.spaProperties()).some((p) => can(user, [Role.SPA, Role.MANAGER], p));
     if (!can(user, STAFF, r.propertyId) && !spaStaff) throw new ForbiddenException(`Bạn không có quyền xử lý yêu cầu tại ${r.propertyId}`);
@@ -174,7 +190,7 @@ export class ConciergeService {
       return tx.guestRequest.findUniqueOrThrow({ where: { id } });
     });
     const payload = { id, status, staffNote: out.staffNote, by: user.fullName };
-    this.rt.emit([...(await this.staffRooms(r.propertyId, r.kind)), `stay:${r.room.qrToken}`], 'guest.request.updated', payload);
+    this.rt.emit([...(await this.staffRooms(r.propertyId, r.kind)), r.stayPass ? `stay:${r.stayPass.token}` : `stay:${r.room.qrToken}`], 'guest.request.updated', payload);
     return out;
   }
 
@@ -205,6 +221,58 @@ export class ConciergeService {
       await this.audit.log(tx, { actor: user.username, propertyId: f.propertyId, action: 'stay_feedback.handle', entity: 'stay_feedback', entityId: id, after: { note } });
       return out;
     });
+  }
+
+  // ------------------------------------------------------------ Phase 116: QR lượt ở, báo cáo hạn tiếp nhận
+
+  /** QR còn hiệu lực của đặt phòng (để in phiếu, gửi khách); chỉ lễ tân / quản lý */
+  async stayPasses(reservationId: string) {
+    const res = await this.prisma.reservation.findUnique({ where: { id: reservationId }, select: { id: true, code: true, status: true, propertyId: true } });
+    if (!res) throw new NotFoundException('Không có đặt phòng');
+    const passes = await this.prisma.stayPass.findMany({ where: { reservationId }, orderBy: { issuedAt: 'desc' }, include: { room: { select: { number: true } } } });
+    return { reservation: res, passes: passes.map((p) => ({ id: p.id, room: p.room.number, token: p.revokedAt ? null : p.token, path: p.revokedAt ? null : `/stay/${p.token}`, issuedAt: p.issuedAt, revokedAt: p.revokedAt, revokeReason: p.revokeReason })) };
+  }
+
+  /** Cấp lại (khách làm mất phiếu, QR bị chụp lại): QR cũ hết hiệu lực ngay, trang khách đang mở bị ngắt */
+  async reissueStayPasses(reservationId: string, user: AuthUser) {
+    const res = await this.prisma.reservation.findUnique({ where: { id: reservationId }, select: { status: true, propertyId: true } });
+    if (!res) throw new NotFoundException('Không có đặt phòng');
+    if (res.status !== ReservationStatus.CHECKED_IN) throw new ConflictException('Chỉ cấp QR cho khách đang ở');
+    const revoked = await this.prisma.$transaction(async (tx) => {
+      const tokens = await revokeStayPassesTx(tx, reservationId, user.username, 'reissue', this.audit);
+      await issueStayPassesTx(tx, reservationId, user.username, this.audit);
+      return tokens;
+    });
+    for (const t of revoked) this.rt.emit([`stay:${t}`], 'stay.revoked', { at: new Date() });
+    return this.stayPasses(reservationId);
+  }
+
+  /** Tỷ lệ tiếp nhận đúng hạn theo loại yêu cầu trong khoảng ngày (giờ Việt Nam) */
+  async slaReport(propertyId: string, from: string, to: string) {
+    if (from > to) throw new BadRequestException('Khoảng ngày không hợp lệ');
+    const rows = await this.prisma.guestRequest.findMany({
+      where: { propertyId, createdAt: { gte: new Date(`${from}T00:00:00+07:00`), lt: new Date(`${addDays(to, 1)}T00:00:00+07:00`) } },
+      select: { kind: true, status: true, createdAt: true, slaDueAt: true, acknowledgedAt: true, escalatedAt: true },
+    });
+    const now = Date.now();
+    const byKind = new Map<string, { kind: string; total: number; met: number; missed: number; open: number; overdue: number; escalated: number; ackMinutes: number[] }>();
+    for (const r of rows) {
+      const k = byKind.get(r.kind) ?? { kind: r.kind, total: 0, met: 0, missed: 0, open: 0, overdue: 0, escalated: 0, ackMinutes: [] };
+      if (r.status === S.CANCELLED && !r.acknowledgedAt) { byKind.set(r.kind, k); continue; }
+      k.total++;
+      const st = slaState({ slaDueAt: r.slaDueAt.getTime(), acknowledgedAt: r.acknowledgedAt?.getTime() ?? null }, now);
+      if (st === 'MET') k.met++;
+      else if (st === 'MISSED') k.missed++;
+      else if (st === 'OVERDUE') k.overdue++;
+      else k.open++;
+      if (r.escalatedAt) k.escalated++;
+      if (r.acknowledgedAt) k.ackMinutes.push((r.acknowledgedAt.getTime() - r.createdAt.getTime()) / 60_000);
+      byKind.set(r.kind, k);
+    }
+    const median = (a: number[]) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); const m = Math.floor(s.length / 2); return Math.round((s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) * 10) / 10; };
+    const kinds = [...byKind.values()].map(({ ackMinutes, ...k }) => ({ ...k, slaMinutes: slaMinutes(k.kind), metPct: k.met + k.missed + k.overdue > 0 ? Math.round((k.met / (k.met + k.missed + k.overdue)) * 1000) / 10 : null, medianAckMinutes: median(ackMinutes) }));
+    const t = kinds.reduce((a, k) => ({ total: a.total + k.total, met: a.met + k.met, missed: a.missed + k.missed, overdue: a.overdue + k.overdue, escalated: a.escalated + k.escalated }), { total: 0, met: 0, missed: 0, overdue: 0, escalated: 0 });
+    return { propertyId, from, to, labels: SLA_STATE_LABEL, totals: { ...t, metPct: t.met + t.missed + t.overdue > 0 ? Math.round((t.met / (t.met + t.missed + t.overdue)) * 1000) / 10 : null }, kinds };
   }
 
   /** Danh sách mã QR để in, theo số phòng */

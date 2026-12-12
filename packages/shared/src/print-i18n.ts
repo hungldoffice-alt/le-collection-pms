@@ -79,6 +79,10 @@ export const PRINT_VI = {
   mealBB: 'Kèm ăn sáng',
   mealHB: 'Ăn sáng + 1 bữa',
   mealFB: 'Ăn 3 bữa',
+  stayPassTitle: 'Dịch vụ phòng qua QR',
+  stayPassScan: 'Quét mã bằng camera điện thoại để gọi dịch vụ phòng, xem yêu cầu đã gửi và đánh giá kỳ nghỉ. Không cần cài ứng dụng.',
+  stayPassValid: 'Mã dùng được đến khi trả phòng. Đổi phòng hoặc làm mất phiếu, lễ tân cấp mã mới.',
+  stayPassKeep: 'Vui lòng không chia sẻ mã này.',
 } as const;
 
 export type PrintKey = keyof typeof PRINT_VI;
@@ -152,6 +156,10 @@ export const PRINT_EN: PrintDict = {
   mealBB: 'Bed & breakfast',
   mealHB: 'Half board',
   mealFB: 'Full board',
+  stayPassTitle: 'In-room service by QR',
+  stayPassScan: 'Scan with your phone camera to request in-room service, follow your requests and rate your stay. No app needed.',
+  stayPassValid: 'Valid until check-out. If you change rooms or lose this card, the front desk will issue a new code.',
+  stayPassKeep: 'Please do not share this code.',
 };
 
 export const PRINT_DICT: Record<PrintLang, PrintDict> = { vi: PRINT_VI, en: PRINT_EN };

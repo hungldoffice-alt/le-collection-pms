@@ -27,6 +27,8 @@ export function LiveRefresh({ propertyId }: { propertyId: string }) {
     handlers: {
       'guest.request': (e: { room: string; label: string }) => ping(`Phòng ${e.room}: ${e.label}`),
       'guest.request.updated': () => router.refresh(),
+      // Phase 116: quá hạn tiếp nhận, máy chủ đã báo quản lý trực
+      'guest.request.escalated': (e: { room: string; label: string; minutesOpen: number }) => ping(`Phòng ${e.room}: ${e.label} chờ ${e.minutesOpen} phút chưa ai nhận, đã báo quản lý trực`),
       'payment.mismatch': (e: { kind: string; difference: string }) => ping(`Chuyển khoản ${e.kind === 'UNDERPAID' ? 'thiếu' : 'thừa'} ${Math.abs(Number(e.difference)).toLocaleString('vi-VN')}đ: xem Số dư gộp`),
       'guest.alert': (e: { kind?: string; room?: string; rating: number; reservationCode?: string }) =>
         ping(e.kind === 'survey' ? `Khảo sát sau lưu trú ${e.reservationCode}: ${e.rating} sao` : `Phòng ${e.room} chấm ${e.rating} sao`),
@@ -58,7 +60,7 @@ export function RequestCard({ r, showProperty }: { r: StaffRequest; showProperty
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState('');
-  const late = r.status === 'NEW' && (r.minutesOpen ?? 0) >= 15;
+  const late = r.sla ? r.sla === 'OVERDUE' : r.status === 'NEW' && (r.minutesOpen ?? 0) >= 15;
   const act = (s: 'ACKNOWLEDGED' | 'DONE' | 'CANCELLED') =>
     start(async () => {
       const res = await setRequestStatus(r.id, s, note);
@@ -79,6 +81,9 @@ export function RequestCard({ r, showProperty }: { r: StaffRequest; showProperty
         <div className="flex shrink-0 flex-col items-end gap-1">
           <StatusBadge status={r.status} />
           {r.minutesOpen !== null && <span className={cn('text-xs tabular-nums', late ? 'font-semibold text-destructive' : 'text-muted-foreground')}>{age(r.minutesOpen)}</span>}
+          {r.sla === 'OVERDUE' && <Badge variant="destructive">Quá hạn nhận việc</Badge>}
+          {r.sla === 'DUE_SOON' && <Badge variant="warning">Sắp quá hạn</Badge>}
+          {r.escalatedAt && <span className="text-xs text-destructive">Đã báo quản lý trực</span>}
         </div>
       </div>
       <div>

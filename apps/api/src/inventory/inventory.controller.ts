@@ -1,8 +1,8 @@
-import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { PurchaseOrderStatus, PurchaseRequestStatus, Role, StockDocType } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
-import { CancelDocDto, DecideDto, PurchaseOrderDto, PurchaseRequestDto, ReceiveDto, StockDocDto, StockItemDto, UpdateStockItemDto, WarehouseDto } from './dto';
+import { BudgetOverrideDto, CancelDocDto, DecideDto, PurchaseOrderDto, PurchaseRequestDto, ReceiveDto, StockDocDto, StockItemDto, UpdateStockItemDto, WarehouseDto } from './dto';
 import { InventoryService, STOCK_VIEW_ROLES, STORE_ROLES } from './inventory.service';
 import { BUY_ROLES, PurchasingService, REQUEST_ROLES } from './purchasing.service';
 
@@ -110,6 +110,14 @@ export class InventoryController {
   @Perm('PC.APPROVE')
   decide(@Param('id', ParseUUIDPipe) id: string, @Body() dto: DecideDto, @CurrentUser() u: AuthUser) {
     return this.buy.decide(id, dto, u);
+  }
+  /** Phase 113: ban giám đốc duyệt / từ chối yêu cầu vượt ngân sách (quyền kiểm theo cơ sở trong service) */
+  @Post('purchase-requests/:id/budget-override')
+  @Allow([Role.MANAGER], 'any')
+  @Perm('FIN.BUDGET.OVERRIDE')
+  @HttpCode(200)
+  budgetOverride(@Param('id', ParseUUIDPipe) id: string, @Body() dto: BudgetOverrideDto, @CurrentUser() u: AuthUser) {
+    return this.buy.budgetOverride(id, dto, u);
   }
   @Post('purchase-requests/:id/cancel')
   @Allow(REQUEST_ROLES, 'any')

@@ -1,7 +1,6 @@
 import { fmtDate } from '@lc/shared';
 import { fmtDateTime } from '@lc/shared';
-import { headers } from 'next/headers';
-import QRCode from 'qrcode';
+import { guestOrigin, qrSvg } from '@/lib/guest-origin';
 import Link from 'next/link';
 import { INCIDENT_CATEGORY_VI, INCIDENT_STATUS_VI, type Me, type Property, type StayIncident } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -9,7 +8,8 @@ import { EmptyState, PageHeader, Stat } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
 import { LinkTabs } from '@/components/ui/link-tabs';
 import { FeedbackCard, LiveRefresh, PrintButton, RequestCard, RotateButton } from './requests-client';
-import { KIND_LABEL, type FeedbackBoard, type RequestBoard, type RoomQr } from './types';
+import { KIND_LABEL, type FeedbackBoard, type RequestBoard, type RoomQr, type SlaReport } from './types';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const STAFF = ['FRONT_OFFICE', 'MANAGER', 'HOUSEKEEPING', 'FNB', 'SPA', 'VIEWER'];
 
@@ -25,7 +25,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: { p
   const prop = props.find((p) => p.id === pid)!;
   const isSpa = prop.kind === 'SPA';
   const canFeedback = !isSpa && roleAt(pid, ['FRONT_OFFICE', 'MANAGER']);
-  const tab = searchParams.tab === 'feedback' && canFeedback ? 'feedback' : searchParams.tab === 'qr' && canFeedback ? 'qr' : searchParams.tab === 'incidents' && canFeedback ? 'incidents' : 'open';
+  const tab = searchParams.tab === 'feedback' && canFeedback ? 'feedback' : searchParams.tab === 'qr' && canFeedback ? 'qr' : searchParams.tab === 'incidents' && canFeedback ? 'incidents' : searchParams.tab === 'sla' && canFeedback ? 'sla' : 'open';
   const bd = prop.businessDate.slice(0, 10);
   const from = new Date(Date.parse(bd) - 6 * 86_400_000).toISOString().slice(0, 10);
   const href = (o: Record<string, string>) => '/requests?' + new URLSearchParams({ property: pid, ...o }).toString();
@@ -43,7 +43,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: { p
       {allowed.length > 1 && <PropertyChips items={allowed} active={pid} href={(id) => `/requests?property=${id}`} />}
       <div className="grid grid-cols-3 gap-2">
         <Stat label="Đang chờ" value={board.summary.open} />
-        <Stat label="Chưa ai nhận" value={board.summary.new} tone={board.summary.new > 0 ? 'down' : undefined} />
+        <Stat label="Chưa ai nhận" value={board.summary.new} tone={board.summary.new > 0 ? 'down' : undefined} sub={board.summary.overdue ? `${board.summary.overdue} quá hạn nhận việc` : undefined} />
         {fb ? <Stat label="Điểm 7 ngày" value={fb.summary.average ?? '–'} sub={`${fb.summary.responses} đánh giá`} /> : <Stat label="Loại" value={Object.keys(board.summary.byKind).length} />}
       </div>
       {!isSpa && (
@@ -51,7 +51,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: { p
           active={tab}
           items={[
             { key: 'open', label: 'Đang chờ', href: href({}), count: board.summary.open },
-            ...(canFeedback ? [{ key: 'incidents', label: 'Sự cố', href: href({ tab: 'incidents' }), count: incidents.length }, { key: 'feedback', label: 'Đánh giá', href: href({ tab: 'feedback' }), count: fb?.summary.unhandled }, { key: 'qr', label: 'Mã QR phòng', href: href({ tab: 'qr' }) }] : []),
+            ...(canFeedback ? [{ key: 'incidents', label: 'Sự cố', href: href({ tab: 'incidents' }), count: incidents.length }, { key: 'feedback', label: 'Đánh giá', href: href({ tab: 'feedback' }), count: fb?.summary.unhandled }, { key: 'sla', label: 'Đúng hạn', href: href({ tab: 'sla' }) }, { key: 'qr', label: 'QR dán phòng (cũ)', href: href({ tab: 'qr' }) }] : []),
           ]}
         />
       )}
@@ -97,6 +97,8 @@ export default async function RequestsPage({ searchParams }: { searchParams: { p
           </ul>
         ))}
 
+      {tab === 'sla' && <SlaTab pid={pid} from={from} to={bd} />}
+
       {tab === 'qr' && <QrSheet pid={pid} canRotate={roleAt(pid, ['MANAGER'])} propertyName={prop.name} />}
     </div>
   );
@@ -104,13 +106,12 @@ export default async function RequestsPage({ searchParams }: { searchParams: { p
 
 async function QrSheet({ pid, canRotate, propertyName }: { pid: string; canRotate: boolean; propertyName: string }) {
   const rooms = await api<RoomQr[]>(`/properties/${pid}/room-qr`);
-  const h = headers();
-  const origin = process.env.GUEST_WEB_ORIGIN ?? `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('host')}`;
-  const cards = await Promise.all(rooms.filter((r) => r.kind !== 'WHOLE_VILLA').map(async (r) => ({ ...r, url: origin + r.path, svg: await QRCode.toString(origin + r.path, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#17534F' } }) })));
+  const origin = guestOrigin();
+  const cards = await Promise.all(rooms.filter((r) => r.kind !== 'WHOLE_VILLA').map(async (r) => ({ ...r, url: origin + r.path, svg: await qrSvg(origin + r.path) })));
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <p className="text-sm text-muted-foreground">Mỗi phòng một mã riêng. Nếu khách cũ chụp lại QR, bấm Đổi mã rồi in lại tờ của phòng đó.</p>
+        <p className="text-sm text-muted-foreground">QR dán cố định trong phòng chỉ dùng khi cơ sở bật lại (CONCIERGE_ROOM_QR=on). Mặc định khách quét QR theo lượt ở in từ trang đặt phòng khi nhận phòng, hết hiệu lực khi trả phòng. Nếu dùng tờ này mà khách cũ chụp lại QR, bấm Đổi mã rồi in lại.</p>
         <PrintButton />
       </div>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 print:grid-cols-3 print:gap-6">
@@ -124,6 +125,37 @@ async function QrSheet({ pid, canRotate, propertyName }: { pid: string; canRotat
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** Phase 116: tỷ lệ nhận việc đúng hạn 7 ngày (mặc định 15 phút, chỉnh bằng GUEST_REQUEST_SLA_MIN) */
+async function SlaTab({ pid, from, to }: { pid: string; from: string; to: string }) {
+  const rep = await api<SlaReport>(`/properties/${pid}/guest-requests/sla?from=${from}&to=${to}`).catch(() => null);
+  if (!rep || rep.totals.total === 0) return <EmptyState title="Chưa có yêu cầu trong 7 ngày" description="Yêu cầu chưa ai bấm Nhận việc quá hạn sẽ được báo cho quản lý trực." />;
+  const pct = (v: number | null) => (v === null ? '–' : `${v}%`);
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-3 gap-2">
+        <Stat label="Nhận đúng hạn" value={pct(rep.totals.metPct)} sub={`${rep.totals.met}/${rep.totals.met + rep.totals.missed + rep.totals.overdue} yêu cầu`} />
+        <Stat label="Nhận trễ" value={rep.totals.missed + rep.totals.overdue} tone={rep.totals.missed + rep.totals.overdue > 0 ? 'down' : undefined} />
+        <Stat label="Đã báo quản lý trực" value={rep.totals.escalated} />
+      </div>
+      <Table>
+        <TableHeader><TableRow><TableHead>Loại</TableHead><TableHead className="text-right">Hạn (phút)</TableHead><TableHead className="text-right">Yêu cầu</TableHead><TableHead className="text-right">Đúng hạn</TableHead><TableHead className="text-right">Trễ</TableHead><TableHead className="text-right">Trung vị nhận việc</TableHead></TableRow></TableHeader>
+        <TableBody>
+          {rep.kinds.map((k) => (
+            <TableRow key={k.kind}>
+              <TableCell>{KIND_LABEL[k.kind] ?? k.kind}</TableCell>
+              <TableCell className="text-right tabular-nums">{k.slaMinutes}</TableCell>
+              <TableCell className="text-right tabular-nums">{k.total}</TableCell>
+              <TableCell className="text-right tabular-nums">{pct(k.metPct)}</TableCell>
+              <TableCell className="text-right tabular-nums">{k.missed + k.overdue}{k.escalated ? <span className="block text-xs text-muted-foreground">{k.escalated} đã báo</span> : null}</TableCell>
+              <TableCell className="text-right tabular-nums">{k.medianAckMinutes === null ? '–' : `${k.medianAckMinutes} phút`}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </div>
   );
 }
