@@ -54,8 +54,8 @@ export class IdRetentionService implements OnModuleInit, OnModuleDestroy {
     const result = { days, cutoff: cutoff.toISOString().slice(0, 10), guests: guests.length, occupants: occupants.length, applied: !!o.apply };
     if (!o.apply || (!guests.length && !occupants.length)) return result;
     await this.prisma.$transaction(async (tx) => {
-      await tx.guest.updateMany({ where: { id: { in: guests.map((g) => g.id) } }, data: { idNumber: null, idType: null, dateOfBirth: null, address: null } });
-      await tx.stayOccupant.updateMany({ where: { id: { in: occupants.map((x) => x.id) } }, data: { idNumber: null, idType: null, dateOfBirth: null, address: null, visaType: null, entryDate: null, entryPort: null } });
+      await tx.guest.updateMany({ where: { id: { in: guests.map((g) => g.id) } }, data: { idNumber: null, idType: null, dateOfBirth: null, address: null, idPurgedAt: new Date() } });
+      await tx.stayOccupant.updateMany({ where: { id: { in: occupants.map((x) => x.id) } }, data: { idNumber: null, idType: null, dateOfBirth: null, address: null, visaType: null, entryDate: null, entryPort: null, idPurgedAt: new Date() } });
       await this.audit.log(tx, { actor: o.actor, action: 'privacy.id_purge', entity: 'guest', after: result, sensitive: true });
     });
     return result;

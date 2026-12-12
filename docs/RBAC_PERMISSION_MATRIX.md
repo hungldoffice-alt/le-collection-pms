@@ -127,6 +127,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `FA.CAPEX.CERTIFY` | Nghiệm thu mốc công trình (biên bản có chữ ký nhà thầu) để mở khoá thanh toán | ✓ |  |  |  |  |  |  |  |  |
 | `IV.WATER.QC` | Kiểm tra chất lượng lô nước đóng chai (pH, TDS, tiệt trùng) trước khi giao | ✓ |  |  |  |  |  |  | ✓ |  |
 | `POS.HACCP` | Sổ kiểm thực 3 bước và lưu mẫu thức ăn 24 giờ | ✓ |  |  |  |  | ✓ |  |  |  |
+| `HK.MAINT` | Phiếu công việc kỹ thuật: báo hỏng, nhận việc, hoàn tất; điểm sức khoẻ thiết bị trọng yếu | ✓ |  |  | ✓ |  |  |  |  |  |
 | `HK.INSPECT` | Kiểm tra PCCC, máy phát, hồ bơi: quét mã QR tại điểm, chụp ảnh, ghi số đo | ✓ | ✓ |  | ✓ |  |  |  |  |  |
 | `HK.INSPECT.CONFIG` | Danh mục điểm kiểm tra, in tem QR, xem lịch sử và xử lý cảnh báo bỏ sót / bất thường | ✓ |  |  |  |  |  |  |  |  |
 | `HK.ECO` | Ghi khách chọn dùng lại khăn / bỏ dọn phòng (sống xanh) | ✓ | ✓ |  | ✓ |  |  |  |  |  |
@@ -219,6 +220,8 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `SYS.LOCKDOWN` | Khoá khẩn cấp toàn hệ thống khi có sự cố an ninh mạng (chỉ quản trị hệ thống) |  |  |  |  |  |  |  |  |  |
 | `SYS.SESSION` | Xem và thu hồi phiên đăng nhập trên thiết bị của nhân viên (máy mất, nghỉ việc) | ✓ |  |  |  |  |  |  |  |  |
 | `SYS.SECURITY` | Xem và xử lý cảnh báo bất thường (đăng nhập lạ, huỷ / hoàn dồn dập, xuất dữ liệu ngoài giờ) | ✓ |  |  |  |  |  |  |  |  |
+| `SYS.PRIVACY.REQUEST` | Ghi nhận và xử lý yêu cầu của khách về dữ liệu cá nhân (xoá, xem, rút đồng ý) trong 72 giờ | ✓ |  |  |  |  |  |  |  |  |
+| `BI.BRIEFING` | Bản tin điều hành buổi sáng toàn chuỗi; đặt chỉ tiêu doanh thu tháng | ✓ |  | ✓ |  |  |  |  |  |  |
 | `SYS.COMPLIANCE` | Giấy phép (PCCC, ANTT, ATTP, nước), bảo hiểm, hợp đồng bảo trì và cảnh báo sắp hết hạn | ✓ |  | ✓ |  |  |  |  |  |  |
 | `SYS.AI.APPROVE` | Duyệt thao tác trợ lý AI xin làm (ghi, sửa tiền, đổi giá, huỷ, xuất dữ liệu) | ✓ |  |  |  |  |  |  |  |  |
 | `SYS.PRIVACY` | Ẩn danh dữ liệu khách (luật bảo vệ dữ liệu cá nhân) | ✓ |  |  |  |  |  |  |  |  |

@@ -108,7 +108,7 @@ export class ReservationsService {
         if (dirty.length) throw new ConflictException(`Phòng ${dirty.map((r) => `${r.number} (${HK_VI[r.hkStatus]})`).join(', ')} chưa sạch. Chọn phòng sạch cho khách vãng lai.`);
       }
       const existingId = opts.guestId ?? dto.guestId;
-      const doc = guestDoc(dto.guest);
+      const doc = { ...guestDoc(dto.guest), ...(dto.guest.idNumber && actor ? { idVerifiedBy: actor } : {}) };
       if (doc.idType === 'CCCD' && doc.idNumber && !/^\d{12}$/.test(doc.idNumber)) throw new BadRequestException('Số CCCD phải đủ 12 chữ số');
       let found = existingId ? await tx.guest.findUnique({ where: { id: existingId } }) : null;
       if (existingId && !found) throw new NotFoundException('Không có hồ sơ khách');

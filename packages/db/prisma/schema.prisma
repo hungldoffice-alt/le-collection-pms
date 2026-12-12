@@ -200,30 +200,35 @@ model RoomNight {
 // ---------------------------------------------------------------- Khách, đặt phòng
 
 model Guest {
-  id              String    @id @default(uuid()) @db.Uuid
-  fullName        String    @map("full_name")
+  id              String           @id @default(uuid()) @db.Uuid
+  fullName        String           @map("full_name")
   phone           String?
   email           String?
   nationality     String?
-  idType          String?   @map("id_type") // CCCD, PASSPORT
-  idNumber        String?   @map("id_number")
-  dateOfBirth     DateTime? @map("date_of_birth") @db.Date
+  idType          String?          @map("id_type") // CCCD, PASSPORT
+  idNumber        String?          @map("id_number")
+  dateOfBirth     DateTime?        @map("date_of_birth") @db.Date
   gender          Gender?
   address         String? // nơi thường trú (khách Việt Nam)
-  consentAt       DateTime? @map("consent_at") // đồng ý xử lý dữ liệu (Luật BVDLCN 2025)
-  anonymizedAt    DateTime? @map("anonymized_at")
-  createdAt       DateTime  @default(now()) @map("created_at")
+  consentAt       DateTime?        @map("consent_at") // đồng ý xử lý dữ liệu (Luật BVDLCN 2025)
+  anonymizedAt    DateTime?        @map("anonymized_at")
+  /// Phase 97: lần cuối giấy tờ được ghi / quét (giữ lại sau khi xoá số giấy tờ theo hạn lưu) và lúc đã xoá
+  idVerifiedAt    DateTime?        @map("id_verified_at")
+  idVerifiedBy    String?          @map("id_verified_by")
+  idPurgedAt      DateTime?        @map("id_purged_at")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  privacyRequests PrivacyRequest[]
   /// CRM: hạng khách thân thiết / VIP (VIP1 thấp nhất, VIP3 cao nhất), nhãn tự do, sở thích, ghi chú nội bộ
   vip             String?
-  tags            String[]  @default([])
+  tags            String[]         @default([])
   preferences     String?
   notes           String?
   /// Khách không nhận (blacklist): lễ tân thấy cảnh báo khi đặt và nhận phòng
-  blacklisted     Boolean   @default(false)
-  blacklistReason String?   @map("blacklist_reason")
+  blacklisted     Boolean          @default(false)
+  blacklistReason String?          @map("blacklist_reason")
   /// Hồ sơ trùng đã gộp vào hồ sơ này; giữ lại dòng để tra cứu, không còn đặt phòng nào trỏ tới
-  mergedIntoId    String?   @map("merged_into_id") @db.Uuid
-  mergedAt        DateTime? @map("merged_at")
+  mergedIntoId    String?          @map("merged_into_id") @db.Uuid
+  mergedAt        DateTime?        @map("merged_at")
 
   reservations Reservation[]
 
@@ -1415,6 +1420,9 @@ model StayOccupant {
   declaredAt    DateTime?   @map("declared_at")
   declaredBy    String?     @map("declared_by")
   anonymizedAt  DateTime?   @map("anonymized_at")
+  /// Phase 97: giấy tờ đã ghi lúc nào, đã xoá theo hạn lưu lúc nào
+  idVerifiedAt  DateTime?   @map("id_verified_at")
+  idPurgedAt    DateTime?   @map("id_purged_at")
   createdAt     DateTime    @default(now()) @map("created_at")
   updatedAt     DateTime    @updatedAt @map("updated_at")
   reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
@@ -2840,39 +2848,45 @@ enum AssetStatus {
 
 /// Tài sản dài hạn: khấu hao / phân bổ đường thẳng theo tháng, ghi sổ tự động mỗi kỳ.
 model Asset {
-  id                String              @id @default(uuid()) @db.Uuid
-  code              String              @unique
-  name              String
-  kind              AssetKind
-  propertyId        String              @map("property_id")
-  usaliDept         String?             @map("usali_dept")
-  location          String?
-  assetAccount      String              @map("asset_account") // 211 / 213 / 242
-  accumAccount      String?             @map("accum_account") // 2141 / 2143; CCDC, trả trước: ghi Có thẳng 242
-  expenseAccount    String              @map("expense_account")
-  cost              BigInt
-  openingAccum      BigInt              @default(0) @map("opening_accum") // hao mòn luỹ kế khi đưa vào sổ (tài sản cũ)
-  months            Int // thời gian khấu hao / phân bổ (tháng)
-  startMonth        String              @map("start_month") // YYYY-MM: tháng bắt đầu khấu hao
-  acquiredOn        DateTime            @map("acquired_on") @db.Date
-  source            String // OPENING | CASH | BANK | PAYABLE | STOCK
-  supplierId        String?             @map("supplier_id") @db.Uuid
-  status            AssetStatus         @default(ACTIVE)
-  acquireEntryId    String?             @map("acquire_entry_id") @db.Uuid
-  disposedOn        DateTime?           @map("disposed_on") @db.Date
-  disposeEntryId    String?             @map("dispose_entry_id") @db.Uuid
-  note              String?
+  id                  String              @id @default(uuid()) @db.Uuid
+  code                String              @unique
+  name                String
+  kind                AssetKind
+  propertyId          String              @map("property_id")
+  usaliDept           String?             @map("usali_dept")
+  location            String?
+  assetAccount        String              @map("asset_account") // 211 / 213 / 242
+  accumAccount        String?             @map("accum_account") // 2141 / 2143; CCDC, trả trước: ghi Có thẳng 242
+  expenseAccount      String              @map("expense_account")
+  cost                BigInt
+  openingAccum        BigInt              @default(0) @map("opening_accum") // hao mòn luỹ kế khi đưa vào sổ (tài sản cũ)
+  months              Int // thời gian khấu hao / phân bổ (tháng)
+  startMonth          String              @map("start_month") // YYYY-MM: tháng bắt đầu khấu hao
+  acquiredOn          DateTime            @map("acquired_on") @db.Date
+  source              String // OPENING | CASH | BANK | PAYABLE | STOCK
+  supplierId          String?             @map("supplier_id") @db.Uuid
+  status              AssetStatus         @default(ACTIVE)
+  acquireEntryId      String?             @map("acquire_entry_id") @db.Uuid
+  disposedOn          DateTime?           @map("disposed_on") @db.Date
+  disposeEntryId      String?             @map("dispose_entry_id") @db.Uuid
+  note                String?
   /// Phase 53: FF&E / OS&E, gắn phòng, bảo hành
-  category          String? // FFE, OSE, IT, VEHICLE, BUILDING, OTHER
-  roomId            String?             @map("room_id") @db.Uuid
-  serialNo          String?             @map("serial_no")
-  warrantyExpiresAt DateTime?           @map("warranty_expires_at") @db.Date
-  room              Room?               @relation(fields: [roomId], references: [id], onDelete: Restrict)
-  transfers         AssetTransfer[]
-  createdBy         String?             @map("created_by")
-  createdAt         DateTime            @default(now()) @map("created_at")
-  property          Property            @relation(fields: [propertyId], references: [id])
-  depreciations     AssetDepreciation[]
+  category            String? // FFE, OSE, IT, VEHICLE, BUILDING, OTHER
+  roomId              String?             @map("room_id") @db.Uuid
+  serialNo            String?             @map("serial_no")
+  warrantyExpiresAt   DateTime?           @map("warranty_expires_at") @db.Date
+  room                Room?               @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  /// Phase 98: thiết bị trọng yếu (chiller, máy phát, máy giặt công nghiệp, lọc RO...) tính điểm sức khoẻ
+  isCritical          Boolean             @default(false) @map("is_critical")
+  equipmentType       String?             @map("equipment_type")
+  serviceIntervalDays Int                 @default(90) @map("service_interval_days")
+  lastServicedAt      DateTime?           @map("last_serviced_at") @db.Date
+  workOrders          WorkOrder[]
+  transfers           AssetTransfer[]
+  createdBy           String?             @map("created_by")
+  createdAt           DateTime            @default(now()) @map("created_at")
+  property            Property            @relation(fields: [propertyId], references: [id])
+  depreciations       AssetDepreciation[]
 
   @@index([propertyId, status])
   @@map("assets")
@@ -4831,4 +4845,92 @@ model KpiScorecard {
 
   @@index([propertyId, month])
   @@map("kpi_scorecards")
+}
+
+// ---------------------------------------------------------------- Phase 97: yêu cầu của chủ thể dữ liệu
+
+enum PrivacyRequestKind {
+  ERASURE // xoá / ẩn danh
+  ACCESS // xem, nhận bản sao dữ liệu
+  WITHDRAW_CONSENT // rút lại đồng ý
+}
+
+enum PrivacyRequestStatus {
+  OPEN
+  DONE
+  REJECTED
+}
+
+/// Phase 97: yêu cầu của khách về dữ liệu cá nhân (NĐ 13/2023): nhận, hạn xử lý, kết quả. Chỉ thêm, không xoá.
+model PrivacyRequest {
+  id          String               @id @default(uuid()) @db.Uuid
+  guestId     String               @map("guest_id") @db.Uuid
+  kind        PrivacyRequestKind
+  channel     String // EMAIL, PHONE, FRONT_DESK, LETTER
+  status      PrivacyRequestStatus @default(OPEN)
+  requestedAt DateTime             @default(now()) @map("requested_at")
+  dueAt       DateTime             @map("due_at")
+  note        String?
+  receivedBy  String               @map("received_by")
+  handledBy   String?              @map("handled_by")
+  handledAt   DateTime?            @map("handled_at")
+  resultNote  String?              @map("result_note")
+  guest       Guest                @relation(fields: [guestId], references: [id], onDelete: Restrict)
+
+  @@index([status, dueAt])
+  @@index([guestId])
+  @@map("privacy_requests")
+}
+
+// ---------------------------------------------------------------- Phase 98: phiếu công việc kỹ thuật
+
+enum WorkOrderKind {
+  CORRECTIVE // báo hỏng, sửa chữa
+  PREVENTIVE_INSPECTION // kiểm tra phòng ngừa (tự tạo khi điểm sức khoẻ < ngưỡng)
+  SCHEDULED_SERVICE // bảo dưỡng định kỳ
+}
+
+enum WorkOrderStatus {
+  OPEN
+  IN_PROGRESS
+  DONE
+  CANCELLED
+}
+
+/// Phase 98: phiếu công việc kỹ thuật gắn thiết bị. Phiếu sửa chữa 90 ngày qua là số lần hỏng trong điểm sức khoẻ.
+model WorkOrder {
+  id          String          @id @default(uuid()) @db.Uuid
+  propertyId  String          @map("property_id")
+  assetId     String?         @map("asset_id") @db.Uuid
+  kind        WorkOrderKind
+  status      WorkOrderStatus @default(OPEN)
+  title       String
+  description String?
+  healthScore Int?            @map("health_score")
+  openedBy    String          @map("opened_by")
+  openedAt    DateTime        @default(now()) @map("opened_at")
+  startedAt   DateTime?       @map("started_at")
+  doneAt      DateTime?       @map("done_at")
+  doneBy      String?         @map("done_by")
+  resultNote  String?         @map("result_note")
+  asset       Asset?          @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  @@index([propertyId, status])
+  @@index([assetId, kind, openedAt])
+  @@map("work_orders")
+}
+
+// ---------------------------------------------------------------- Phase 99: chỉ tiêu doanh thu
+
+/// Phase 99: chỉ tiêu doanh thu tháng của cơ sở (chỉ tiêu ngày = tháng / số ngày)
+model RevenueTarget {
+  id         String   @id @default(uuid()) @db.Uuid
+  propertyId String   @map("property_id")
+  month      String // YYYY-MM
+  amount     BigInt
+  updatedBy  String?  @map("updated_by")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@unique([propertyId, month])
+  @@map("revenue_targets")
 }

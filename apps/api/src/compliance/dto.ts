@@ -52,3 +52,20 @@ export class RetentionDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(6) @Max(240) months?: number;
   @IsOptional() @IsBoolean() dryRun?: boolean;
 }
+
+export class PrivacyRequestDto {
+  @IsUUID() guestId: string;
+  @IsIn(['ERASURE', 'ACCESS', 'WITHDRAW_CONSENT']) kind: 'ERASURE' | 'ACCESS' | 'WITHDRAW_CONSENT';
+  @IsIn(['EMAIL', 'PHONE', 'FRONT_DESK', 'LETTER', 'WEB']) channel: string;
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
+  /** thời điểm khách gửi (ISO), mặc định bây giờ */
+  @IsOptional() @IsString() @MaxLength(40) requestedAt?: string;
+}
+
+export class PrivacyRequestQuery {
+  @IsOptional() @IsIn(['OPEN', 'DONE', 'REJECTED']) status?: 'OPEN' | 'DONE' | 'REJECTED';
+}
+
+export class PrivacyResolveDto {
+  @IsString() @MinLength(5) @MaxLength(500) resultNote: string;
+}

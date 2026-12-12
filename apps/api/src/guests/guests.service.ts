@@ -218,7 +218,7 @@ export class GuestsService {
       ...(vip !== undefined ? { vip: vip || null } : {}),
       ...(tags !== undefined ? { tags: [...new Set(tags.map((t) => t.trim()).filter(Boolean))] } : {}),
       ...(nationality !== undefined ? { nationality: nationality.toUpperCase() } : {}),
-      ...(idNumber !== undefined ? { idNumber: idNumber.toUpperCase() } : {}),
+      ...(idNumber !== undefined ? { idNumber: idNumber.toUpperCase(), ...(idNumber ? { idVerifiedBy: u.username } : {}) } : {}),
       ...(dto.blacklisted === false ? { blacklistReason: null } : {}),
     };
     return this.prisma.$transaction(async (tx) => {

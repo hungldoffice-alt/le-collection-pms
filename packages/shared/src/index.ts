@@ -23,3 +23,4 @@ export * from './print-i18n';
 export * from './ops';
 export * from './finance-ops';
 export * from './tax-ops';
+export * from './governance';

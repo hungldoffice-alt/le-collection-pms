@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–96, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–100, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -29,7 +29,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #103 `fix/hardening-81-84` | 81–84 | Chờ gộp (sau #102) |
 | #104 `fix/hardening-85-88` | 85–88 | Chờ gộp (sau #103) |
 | #105 `fix/hardening-89-92` | 89–92 | Chờ gộp (sau #104) |
-| PR này `fix/hardening-93-96` | 93–96 | Chờ gộp (sau #105) |
+| #106 `fix/hardening-93-96` | 93–96 | Chờ gộp (sau #105) |
+| PR này `fix/hardening-97-100` | 97–100, mục lục kiểm định 100 phase | Chờ gộp (sau #106) |
 
 ## Ma trận kiểm soát
 
@@ -222,6 +223,13 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 95 | Tài sản số: tên miền, chữ ký số, SSL, thuê bao OTA, email | `ComplianceKind` thêm DOMAIN_NAME, DIGITAL_SIGNATURE_CA, SSL_CERT, OTA_SUBSCRIPTION, WORKSPACE_TENANT; `renewal_cost`, `owner_role`, `auto_renew`; mốc báo 45 / 15 / 0 ngày (giấy phép giữ 60 / 30 / 7); `GET digital-assets/renewal-budget` chi phí gia hạn 12 tháng; không lưu mật khẩu, PIN, khoá bí mật | hardening-25 |
 | 96 | Hoá đơn mua từ 5 triệu phải trả không dùng tiền mặt | `purchase_invoices.tax_deductibility` (NOT_REQUIRED / PENDING_PAYMENT / DEDUCTIBLE / NON_DEDUCTIBLE_TAX_ADJUSTMENT); trả qua ngân hàng thiếu số chứng từ → 400; trả tiền mặt phải xác nhận (409 `CASH_NON_DEDUCTIBLE`), ghi Nợ TK hoá đơn / Có 1331 phần thuế và chỉ tiêu [25] tờ khai trừ tương ứng; CHECK `purchase_invoices_noncash_ref_chk`; bổ sung chứng từ `POST purchase-invoices/:id/non-cash-ref` | hardening-25, hardening-23 |
 | 96 | Gói đối chiếu thuế năm | `GET accounting/tax-audit-pack?year=` (`TAX.AUDIT`, json / xlsx / csv): doanh thu PMS đã qua Night Audit = hoá đơn có mã trong năm ± doanh thu năm trước / sau, chưa xuất đến 31/12, phát sinh trên hoá đơn năm trước, hoá đơn lệch folio, hoá đơn không gắn folio; chênh lệch không giải thích được phải = 0; tiền khách trả trước tại 31/12; hoá đơn mua trả tiền mặt; trang /accounting/tax-audit | hardening-25 |
+| 97 | Sổ yêu cầu của khách về dữ liệu cá nhân | `privacy_requests` (xoá / xem / rút đồng ý, kênh, người nhận, hạn = nhận + `PRIVACY_REQUEST_SLA_HOURS` 72 giờ); hoàn tất yêu cầu xoá gọi ẩn danh có sẵn (khách còn đặt phòng / folio mở → 409, phải chờ hoặc từ chối có lý do); trigger `PRIVACY_REQUEST_IMMUTABLE` cấm xoá và cấm sửa sau khi đóng; quyền `SYS.PRIVACY.REQUEST` (quản lý), nhật ký nhạy cảm; mục trên `/privacy`, quá hạn tô đỏ | jest `hardening-26` P97 |
+| 97 | Dấu thời gian giấy tờ, đánh dấu đã xoá | trigger `id_verified_stamp` ghi `id_verified_at` khi nhập / đổi số giấy tờ (khách và người ở cùng), `id_verified_by` từ người nhập; xoá quá hạn (`IdRetentionService`) ghi `id_purged_at`, giữ mốc xác minh | jest `hardening-26` P97 |
+| 98 | Điểm sức khoẻ thiết bị trọng yếu | tài sản `is_critical`, `equipment_type` (CHECK danh mục), `service_interval_days`, `last_serviced_at`; `healthScore` = 100 − tuổi / thời gian khấu hao (≤30) − quá hạn bảo dưỡng (≤35) − hỏng 90 ngày ×10 (≤35); `GET properties/:id/equipment-health`; trang `/maintenance` | jest `hardening-26` P98; vitest `governance.test.ts` |
+| 98 | Tự mở phiếu kiểm tra phòng ngừa | quét định kỳ (`EQUIPMENT_HEALTH_INTERVAL_MS` 6 giờ, khoá Redis) hoặc bấm tay; dưới `EQUIPMENT_HEALTH_THRESHOLD` (60) mở `work_orders` PREVENTIVE_INSPECTION, chỉ mục duy nhất có điều kiện nên mỗi thiết bị tối đa một phiếu đang mở; báo `maintenance.preventive` + webhook; hoàn tất phiếu bảo dưỡng / kiểm tra cập nhật ngày bảo dưỡng; quyền `HK.MAINT` | jest `hardening-26` P98 |
+| 99 | Bản tin điều hành 07:30 | `GET bi/morning-briefing`: doanh thu thuần hôm qua theo dòng so chỉ tiêu ngày (`revenue_targets` tháng / số ngày), tiền thu theo hình thức, khách đến / đi / VIP / đoàn hôm nay, cờ đỏ (phòng hỏng quá ngày dự kiến, sự cố chưa đóng, hàng dưới mức đặt hàng, ngoại lệ sau NA, hoá đơn điện tử trễ); gửi email `MORNING_BRIEFING_TO` + webhook lúc `MORNING_BRIEFING_AT`, một lần mỗi ngày (nhật ký `bi.briefing_sent` + khoá Redis); quyền `BI.BRIEFING`; trang `/executive/briefing` | jest `hardening-26` P99 |
+| 100 | Biến môi trường đủ trong `.env.example` | `scripts/check-env-example.mjs` quét `process.env.*` ở api, web, mcp, shared; thiếu thì CI đỏ; bổ sung 54 biến trước đây chưa ghi | CI; jest `hardening-26` P100 |
+| 100 | Mục lục kiểm định 100 phase | `docs/MASTER_100_PHASE_AUDIT_INDEX.md`: 5 trụ cột (kiến trúc, tài chính thuế, vận hành nhiều cơ sở, ERP, bảo mật), PR, trạng thái, kiểm chứng; bảng ký chứng nhận | tài liệu |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
@@ -230,6 +238,14 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 97–100 (không làm lại)
+- Ẩn danh khách (giữ chứng từ kế toán), xuất toàn bộ dữ liệu một khách, ghi / rút đồng ý, ẩn danh hàng loạt hết hạn lưu trữ (`GUEST_RETENTION_MONTHS`); xoá số giấy tờ quá hạn (Phase 19); PMS không lưu ảnh CCCD / hộ chiếu.
+- Kiểm tra PCCC / máy phát bằng QR (Phase 83), báo hỏng phòng gắn số phiếu (Phase 22), cảnh báo điện nước (Phase 54), tài sản có nhóm, phòng, bảo hành (Phase 53).
+- Bảng điều hành chuỗi (OTB, TRevPAR, tiền thu, thanh khoản, ngoại lệ NA) và báo cáo gửi email hằng ngày.
+- 97 "hồ sơ quét mã hoá" trong đặc tả: PMS không giữ tệp ảnh giấy tờ nên chỉ có trường chữ để xoá; không thêm kho tệp.
+- 98 không có bảng thiết bị riêng: dùng tài sản cố định có sẵn, đánh dấu trọng yếu. Không đọc cảm biến (rung, nhiệt): điểm tính từ tuổi, bảo dưỡng, số lần hỏng.
+- 99 không gửi Zalo trực tiếp: gửi email và webhook (gắn được Zalo OA / Slack qua webhook). Chỉ tiêu theo tháng, chưa tách theo dòng doanh thu.
 
 ### Đã có sẵn trước Phase 93–96 (không làm lại)
 - Dòng hoá đơn điện tử đã gộp theo bộ phận + thuế suất, phí phục vụ tách dòng theo thuế suất, bồi thường / phiếu quà tặng / chênh lệch tỷ giá không lên hoá đơn; hoá đơn có mã không sửa, không xoá (trigger); hỏi VNPT trước khi gửi lại để không phát hành trùng.
@@ -462,3 +478,6 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Ngưỡng hoá đơn mua trả không dùng tiền mặt (`TAX_NONCASH_THRESHOLD_VND`, mặc định 5.000.000 ₫ gồm thuế) và có cho trả tiền mặt kèm xác nhận hay chặn hẳn.
 - Có dùng bộ phận "chi hộ" (vé tham quan, vé máy bay mua hộ khách) không, và hạch toán TK 138 / 338 hay doanh thu.
 - Số phút chờ trước khi báo hoá đơn chưa có mã (`EINVOICE_ALERT_AFTER_MIN`, mặc định 60) và kênh nhận (`EINVOICE_ALERT_WEBHOOK_URL`).
+- Hạn xử lý yêu cầu dữ liệu cá nhân (`PRIVACY_REQUEST_SLA_HOURS`, mặc định 72 giờ) và ai được xử lý (mặc định quản lý).
+- Danh sách thiết bị trọng yếu từng cơ sở, chu kỳ bảo dưỡng từng loại, ngưỡng điểm (`EQUIPMENT_HEALTH_THRESHOLD`, 60) và kênh báo (`MAINTENANCE_WEBHOOK_URL`).
+- Người nhận bản tin sáng (`MORNING_BRIEFING_TO`), giờ gửi (`MORNING_BRIEFING_AT`, 07:30) và chỉ tiêu doanh thu tháng từng cơ sở.

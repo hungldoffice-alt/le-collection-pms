@@ -1,6 +1,6 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { FolioStatus, Prisma, ReservationStatus, Role } from '@lc/db';
-import { fromDbDate } from '@lc/shared';
+import { fromDbDate, PRIVACY_SLA_HOURS, privacyDueAt } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
@@ -175,6 +175,85 @@ export class PrivacyService {
       sensitive: true,
     });
     return { id: guestId, anonymizedAt: now, alias, reservations: resIds.length, occupants: occ.count };
+  }
+
+  // ------------------------------------------------------------ Phase 97: sổ yêu cầu của chủ thể dữ liệu (NĐ 13/2023)
+
+  private slaHours() {
+    const h = Number(process.env.PRIVACY_REQUEST_SLA_HOURS);
+    return h > 0 ? h : PRIVACY_SLA_HOURS;
+  }
+
+  private async assertGuestInScope(guestId: string, u: AuthUser) {
+    const g = await this.prisma.guest.findUnique({ where: { id: guestId }, select: { id: true, fullName: true, anonymizedAt: true, reservations: { select: { propertyId: true } } } });
+    if (!g) throw new NotFoundException('Không có khách');
+    const props = this.managedProperties(u);
+    if (props && g.reservations.length && !g.reservations.some((r) => props.includes(r.propertyId))) throw new ForbiddenException('Khách không thuộc cơ sở anh/chị quản lý');
+    return g;
+  }
+
+  /** Ghi nhận yêu cầu của khách (xoá, xem dữ liệu, rút đồng ý). Hạn xử lý = lúc nhận + PRIVACY_REQUEST_SLA_HOURS (mặc định 72 giờ). */
+  async createRequest(dto: { guestId: string; kind: 'ERASURE' | 'ACCESS' | 'WITHDRAW_CONSENT'; channel: string; note?: string; requestedAt?: string }, u: AuthUser) {
+    const g = await this.assertGuestInScope(dto.guestId, u);
+    if (g.anonymizedAt) throw new ConflictException('Khách đã được ẩn danh, không còn dữ liệu để xử lý');
+    const requestedAt = dto.requestedAt ? new Date(dto.requestedAt) : new Date();
+    if (Number.isNaN(requestedAt.getTime()) || requestedAt.getTime() > Date.now() + 60_000) throw new BadRequestException('Thời điểm nhận yêu cầu không hợp lệ');
+    return this.prisma.$transaction(async (tx) => {
+      const out = await tx.privacyRequest.create({ data: { guestId: g.id, kind: dto.kind, channel: dto.channel, note: dto.note?.trim() || null, requestedAt, dueAt: privacyDueAt(requestedAt, this.slaHours()), receivedBy: u.username } });
+      await this.audit.log(tx, { actor: u.username, propertyId: g.reservations[0]?.propertyId, action: 'privacy.request_create', entity: 'privacy_request', entityId: out.id, after: { kind: out.kind, channel: out.channel, dueAt: out.dueAt }, sensitive: true });
+      return out;
+    });
+  }
+
+  /** Danh sách yêu cầu, quá hạn lên đầu. overdue = còn mở và đã qua hạn. */
+  async listRequests(u: AuthUser, status?: 'OPEN' | 'DONE' | 'REJECTED') {
+    const props = this.managedProperties(u);
+    const rows = await this.prisma.privacyRequest.findMany({
+      where: { ...(status ? { status } : {}), ...(props ? { guest: { OR: [{ reservations: { some: { propertyId: { in: props } } } }, { reservations: { none: {} } }] } } : {}) },
+      include: { guest: { select: { fullName: true, anonymizedAt: true } } },
+      orderBy: [{ status: 'asc' }, { dueAt: 'asc' }],
+      take: 300,
+    });
+    const now = Date.now();
+    return rows.map((r) => ({ ...r, guestName: r.guest.fullName, guest: undefined, overdue: r.status === 'OPEN' && r.dueAt.getTime() < now, hoursLeft: r.status === 'OPEN' ? Math.round((r.dueAt.getTime() - now) / 3_600_000) : null }));
+  }
+
+  /**
+   * Hoàn tất yêu cầu: ERASURE ẩn danh khách (giữ chứng từ kế toán), WITHDRAW_CONSENT bỏ đồng ý, ACCESS chỉ ghi đã gửi bản sao.
+   * Khách còn đặt phòng hiệu lực / folio mở thì không xoá được: trả lỗi để người xử lý từ chối có lý do hoặc chờ trả phòng.
+   */
+  async completeRequest(id: string, resultNote: string, u: AuthUser) {
+    return this.prisma.serializable(async (tx) => {
+      const r = await tx.privacyRequest.findUnique({ where: { id } });
+      if (!r) throw new NotFoundException('Không có yêu cầu');
+      if (r.status !== 'OPEN') throw new ConflictException('Yêu cầu đã đóng');
+      await this.assertGuestInScope(r.guestId, u);
+      let result: unknown = null;
+      if (r.kind === 'ERASURE') {
+        const a = await this.anonymizeTx(tx, r.guestId, `Yêu cầu xoá dữ liệu ${id.slice(0, 8)}: ${resultNote}`, u.username);
+        if (a === 'missing') throw new NotFoundException('Không có khách');
+        if (a === 'active') throw new ConflictException('Khách còn đặt phòng đang hiệu lực: xử lý sau khi trả phòng/huỷ, hoặc từ chối có lý do');
+        if (a === 'open') throw new ConflictException('Khách còn folio chưa đóng: quyết toán trước, hoặc từ chối có lý do');
+        result = a === 'done' ? 'already_anonymized' : a;
+      } else if (r.kind === 'WITHDRAW_CONSENT') {
+        await tx.guest.update({ where: { id: r.guestId }, data: { consentAt: null } });
+      }
+      const out = await tx.privacyRequest.update({ where: { id }, data: { status: 'DONE', handledBy: u.username, handledAt: new Date(), resultNote: resultNote.trim() } });
+      await this.audit.log(tx, { actor: u.username, action: 'privacy.request_done', entity: 'privacy_request', entityId: id, after: { kind: r.kind, late: out.handledAt!.getTime() > r.dueAt.getTime() }, sensitive: true });
+      return { ...out, result };
+    });
+  }
+
+  async rejectRequest(id: string, resultNote: string, u: AuthUser) {
+    return this.prisma.$transaction(async (tx) => {
+      const r = await tx.privacyRequest.findUnique({ where: { id } });
+      if (!r) throw new NotFoundException('Không có yêu cầu');
+      if (r.status !== 'OPEN') throw new ConflictException('Yêu cầu đã đóng');
+      await this.assertGuestInScope(r.guestId, u);
+      const out = await tx.privacyRequest.update({ where: { id }, data: { status: 'REJECTED', handledBy: u.username, handledAt: new Date(), resultNote: resultNote.trim() } });
+      await this.audit.log(tx, { actor: u.username, action: 'privacy.request_reject', entity: 'privacy_request', entityId: id, after: { kind: r.kind, reason: resultNote }, sensitive: true });
+      return out;
+    });
   }
 
   /** null = toàn chuỗi (ADMIN hoặc quản lý toàn chuỗi) */

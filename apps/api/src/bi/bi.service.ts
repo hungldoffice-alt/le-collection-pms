@@ -14,8 +14,8 @@ const todayVN = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0,
 
 /** Nhóm doanh thu cho TRevPAR */
 const STREAM: Record<string, string> = { ROOMS: 'Phòng', FB: 'Ăn uống', MINIBAR: 'Ăn uống', SPA: 'Spa' };
-const streamOf = (usali: string, dept: string) => (dept === 'TRANSFER' ? 'Đưa đón' : dept === 'LAUNDRY' ? 'Giặt là' : STREAM[usali] ?? 'Khác');
-const METHOD: Record<string, string> = { CASH: 'Tiền mặt', VIETQR: 'VietQR', BANK_TRANSFER: 'Chuyển khoản', CARD: 'Thẻ', EWALLET: 'Ví điện tử', CITY_LEDGER: 'Công nợ OTA / đại lý', GIFT_VOUCHER: 'Phiếu quà tặng' };
+export const streamOf = (usali: string, dept: string) => (dept === 'TRANSFER' ? 'Đưa đón' : dept === 'LAUNDRY' ? 'Giặt là' : STREAM[usali] ?? 'Khác');
+export const METHOD: Record<string, string> = { CASH: 'Tiền mặt', VIETQR: 'VietQR', BANK_TRANSFER: 'Chuyển khoản', CARD: 'Thẻ', EWALLET: 'Ví điện tử', CITY_LEDGER: 'Công nợ OTA / đại lý', GIFT_VOUCHER: 'Phiếu quà tặng' };
 
 type OtbRow = { property_id: string; sold: bigint; ooo: bigint; rev: bigint };
 

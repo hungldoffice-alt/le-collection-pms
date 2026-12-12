@@ -24,6 +24,18 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-20',
+    date: '2026-12-12',
+    title: 'Sổ yêu cầu của khách về dữ liệu cá nhân, điểm sức khoẻ thiết bị, bản tin sáng 07:30',
+    prs: 'Gia cố Phase 97–100',
+    items: [
+      { kind: 'Mới', text: 'Trang Dữ liệu cá nhân của khách: nút "Ghi nhận yêu cầu" khi khách xin xoá dữ liệu, xin bản sao hoặc rút đồng ý. Mỗi yêu cầu có hạn 72 giờ, quá hạn tô đỏ; hoàn tất yêu cầu xoá sẽ ẩn danh khách.', roles: [MG] },
+      { kind: 'Mới', text: 'Trang Bảo trì thiết bị: chấm điểm sức khoẻ 0-100 cho chiller, máy phát, máy giặt công nghiệp, lọc RO… Dưới 60 điểm hệ thống tự mở phiếu kiểm tra phòng ngừa. Kỹ thuật nhận việc, ghi kết quả; xong phiếu bảo dưỡng thì ngày bảo dưỡng tự cập nhật.', roles: [HK, MG] },
+      { kind: 'Mới', text: 'Bản tin sáng: doanh thu hôm qua so chỉ tiêu ngày, tiền thu, khách đến đi hôm nay, khách VIP, đoàn và các cờ đỏ (phòng hỏng quá hạn, sự cố chưa đóng, kho dưới mức đặt hàng, hoá đơn điện tử trễ). Tự gửi email lúc 07:30 khi đã khai báo người nhận. Quản lý đặt chỉ tiêu doanh thu tháng ngay trên trang.', roles: [MG, AC] },
+      { kind: 'Lưu ý', text: 'Số giấy tờ của khách giờ ghi lại thời điểm nhập và người nhập; khi xoá vì quá hạn lưu, hồ sơ ghi ngày đã xoá.', roles: [MG, FO] },
+    ],
+  },
+  {
     id: '2026-12-12-19',
     date: '2026-12-12',
     title: 'Hoá đơn điện tử tách nhóm thuế và lưu bản gửi đi; lãi lỗ trước và sau phân bổ; theo dõi tên miền, chữ ký số; hoá đơn mua từ 5 triệu; đối chiếu thuế năm',

@@ -3,7 +3,7 @@ import { Role } from '@lc/db';
 import type { Response } from 'express';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Sensitive, Perm } from '../auth/decorators';
-import { AnonymizeDto, ConsentDto, DeclareDto, GuestSearchQuery, ResidenceCsvQuery, ResidenceQuery, RetentionDto, SetOccupantsDto } from './dto';
+import { AnonymizeDto, ConsentDto, PrivacyRequestDto, PrivacyRequestQuery, PrivacyResolveDto, DeclareDto, GuestSearchQuery, ResidenceCsvQuery, ResidenceQuery, RetentionDto, SetOccupantsDto } from './dto';
 import { PrivacyService } from './privacy.service';
 import { ResidenceService } from './residence.service';
 
@@ -95,5 +95,37 @@ export class ComplianceController {
   @Perm('SYS.PRIVACY')
   retention(@Body() dto: RetentionDto, @CurrentUser() u: AuthUser) {
     return this.privacy.retention(dto.months, dto.dryRun ?? false, u.username);
+  }
+
+  // ------------------------------------------------------------ Phase 97: yêu cầu của chủ thể dữ liệu
+
+  @Allow(PRIVACY, 'any')
+  @Get('privacy/requests')
+  @Perm('SYS.PRIVACY.REQUEST')
+  requests(@Query() q: PrivacyRequestQuery, @CurrentUser() u: AuthUser) {
+    return this.privacy.listRequests(u, q.status);
+  }
+
+  @Allow(PRIVACY, 'any')
+  @Post('privacy/requests')
+  @Perm('SYS.PRIVACY.REQUEST')
+  createRequest(@Body() dto: PrivacyRequestDto, @CurrentUser() u: AuthUser) {
+    return this.privacy.createRequest(dto, u);
+  }
+
+  @Allow(PRIVACY, 'any')
+  @Post('privacy/requests/:id/complete')
+  @HttpCode(200)
+  @Perm('SYS.PRIVACY.REQUEST')
+  completeRequest(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PrivacyResolveDto, @CurrentUser() u: AuthUser) {
+    return this.privacy.completeRequest(id, dto.resultNote, u);
+  }
+
+  @Allow(PRIVACY, 'any')
+  @Post('privacy/requests/:id/reject')
+  @HttpCode(200)
+  @Perm('SYS.PRIVACY.REQUEST')
+  rejectRequest(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PrivacyResolveDto, @CurrentUser() u: AuthUser) {
+    return this.privacy.rejectRequest(id, dto.resultNote, u);
   }
 }
