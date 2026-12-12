@@ -45,6 +45,8 @@ model Property {
   status          PropertyStatus @default(ACTIVE)
   openedOn        DateTime?      @map("opened_on") @db.Date
   closedOn        DateTime?      @map("closed_on") @db.Date
+  /// Phase 30: liên kết đánh giá công khai (Google, Tripadvisor, OTA) mời khách hài lòng để lại đánh giá
+  reviewLinks     Json?          @map("review_links")
   createdAt       DateTime       @default(now()) @map("created_at")
 
   roomTypes        RoomType[]
@@ -2481,26 +2483,33 @@ enum AttendanceStatus {
 
 /// Chấm công theo ngày: giờ vào/ra (tự chấm hoặc nhập tay), phút đi muộn/về sớm/tăng ca, số công.
 model Attendance {
-  id            String           @id @default(uuid()) @db.Uuid
-  employeeId    String           @map("employee_id") @db.Uuid
-  propertyId    String           @map("property_id")
-  date          DateTime         @db.Date
-  status        AttendanceStatus @default(PRESENT)
-  checkIn       DateTime?        @map("check_in")
-  checkOut      DateTime?        @map("check_out")
-  workedMinutes Int              @default(0) @map("worked_minutes")
-  lateMinutes   Int              @default(0) @map("late_minutes")
-  earlyMinutes  Int              @default(0) @map("early_minutes")
-  otMinutes     Int              @default(0) @map("ot_minutes") // tăng ca đã duyệt
-  workDays      Decimal          @default(0) @map("work_days") @db.Decimal(3, 1)
-  source        String           @default("MANUAL") // CLOCK | MANUAL
-  note          String?
-  updatedBy     String?          @map("updated_by")
-  updatedAt     DateTime         @updatedAt @map("updated_at")
-  employee      Employee         @relation(fields: [employeeId], references: [id])
+  id                    String           @id @default(uuid()) @db.Uuid
+  employeeId            String           @map("employee_id") @db.Uuid
+  propertyId            String           @map("property_id")
+  date                  DateTime         @db.Date
+  status                AttendanceStatus @default(PRESENT)
+  checkIn               DateTime?        @map("check_in")
+  checkOut              DateTime?        @map("check_out")
+  workedMinutes         Int              @default(0) @map("worked_minutes")
+  lateMinutes           Int              @default(0) @map("late_minutes")
+  earlyMinutes          Int              @default(0) @map("early_minutes")
+  otMinutes             Int              @default(0) @map("ot_minutes") // tăng ca đã duyệt
+  workedPropertyId      String?          @map("worked_property_id") // Phase 29: cơ sở làm thực tế (nhân viên điều động); null = cơ sở chính
+  otRequestedMinutes    Int              @default(0) @map("ot_requested_minutes") // phút làm quá ca theo chấm công, chờ quản lý duyệt
+  nightRequestedMinutes Int              @default(0) @map("night_requested_minutes") // phút làm 22:00–06:00 theo chấm công, chờ duyệt
+  nightMinutes          Int              @default(0) @map("night_minutes") // phút làm đêm đã duyệt (phụ cấp làm đêm)
+  otDecidedAt           DateTime?        @map("ot_decided_at")
+  otDecidedBy           String?          @map("ot_decided_by")
+  workDays              Decimal          @default(0) @map("work_days") @db.Decimal(3, 1)
+  source                String           @default("MANUAL") // CLOCK | MANUAL
+  note                  String?
+  updatedBy             String?          @map("updated_by")
+  updatedAt             DateTime         @updatedAt @map("updated_at")
+  employee              Employee         @relation(fields: [employeeId], references: [id])
 
   @@unique([employeeId, date])
   @@index([propertyId, date])
+  @@index([workedPropertyId, date])
   @@map("attendance")
 }
 
@@ -2623,6 +2632,8 @@ model PayrollLine {
   otHours          Decimal    @map("ot_hours") @db.Decimal(6, 1)
   otPay            BigInt     @default(0) @map("ot_pay")
   otExempt         BigInt     @default(0) @map("ot_exempt") // phần trả cao hơn giờ thường: miễn thuế TNCN
+  nightHours       Decimal    @default(0) @map("night_hours") @db.Decimal(6, 1) // giờ làm đêm đã duyệt
+  nightPay         BigInt     @default(0) @map("night_pay") // phụ cấp làm đêm (phần cao hơn giờ ngày): miễn thuế TNCN
   bonus            BigInt     @default(0)
   scAmount         BigInt     @default(0) @map("sc_amount") // phí phục vụ đã chia (đã ghi Có 334 ở kỳ SC)
   gross            BigInt     @default(0)
@@ -3060,4 +3071,76 @@ model AiActionRequest {
 
   @@index([status, createdAt])
   @@map("ai_action_requests")
+}
+
+/// Phase 29: điều kiện chấm công tại cơ sở: mạng nội bộ (dải IP) và / hoặc vùng địa lý (toạ độ + bán kính)
+model ClockPolicy {
+  propertyId   String   @id @map("property_id")
+  enforce      Boolean  @default(false) // bật thì chấm công ngoài mạng / ngoài vùng bị từ chối
+  allowedCidrs String[] @default([]) @map("allowed_cidrs") // ví dụ 113.161.0.0/16, 192.168.1.0/24
+  lat          Decimal? @db.Decimal(9, 6)
+  lng          Decimal? @db.Decimal(9, 6)
+  radiusM      Int?     @map("radius_m")
+  updatedBy    String?  @map("updated_by")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("clock_policies")
+}
+
+enum StayIncidentStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+/// Phase 30: sự cố trong kỳ ở (máy lạnh hỏng, ồn, dọn trễ...) và cách bù đắp cho khách
+model StayIncident {
+  id            String             @id @default(uuid()) @db.Uuid
+  propertyId    String             @map("property_id")
+  reservationId String             @map("reservation_id") @db.Uuid
+  roomNumber    String?            @map("room_number")
+  category      String // ROOM, NOISE, CLEANLINESS, SERVICE, FNB, BILLING, OTHER
+  severity      String             @default("MEDIUM") // LOW | MEDIUM | HIGH
+  description   String
+  status        StayIncidentStatus @default(OPEN)
+  recoveryNote  String?            @map("recovery_note") // đã làm gì để bù đắp
+  compensation  BigInt? // giá trị bù đắp (giảm giá, tặng dịch vụ), chỉ ghi nhận
+  reportedBy    String             @map("reported_by")
+  createdAt     DateTime           @default(now()) @map("created_at")
+  updatedAt     DateTime           @updatedAt @map("updated_at")
+  resolvedAt    DateTime?          @map("resolved_at")
+  resolvedBy    String?            @map("resolved_by")
+
+  @@index([reservationId, status])
+  @@index([propertyId, status, createdAt])
+  @@map("stay_incidents")
+}
+
+enum KeyCredentialStatus {
+  ACTIVE
+  REVOKED
+}
+
+/// Phase 31: thẻ / mã mở cửa phòng cấp cho khách, có thời hạn; thu hồi khi đổi phòng, trả phòng, huỷ
+model KeyCredential {
+  id            String              @id @default(uuid()) @db.Uuid
+  propertyId    String              @map("property_id")
+  reservationId String              @map("reservation_id") @db.Uuid
+  roomId        String              @map("room_id") @db.Uuid
+  roomNumber    String              @map("room_number")
+  provider      String // NONE (chưa nối khoá), tên hãng khi tích hợp
+  kind          String              @default("CARD") // CARD | PIN | MOBILE
+  externalRef   String?             @map("external_ref") // mã thẻ / mã PIN bên hệ thống khoá (không lưu PIN rõ)
+  validFrom     DateTime            @map("valid_from")
+  validUntil    DateTime            @map("valid_until")
+  status        KeyCredentialStatus @default(ACTIVE)
+  issuedBy      String?             @map("issued_by")
+  issuedAt      DateTime            @default(now()) @map("issued_at")
+  revokedAt     DateTime?           @map("revoked_at")
+  revokedBy     String?             @map("revoked_by")
+  revokeReason  String?             @map("revoke_reason")
+
+  @@index([reservationId, status])
+  @@index([roomId, status])
+  @@map("key_credentials")
 }

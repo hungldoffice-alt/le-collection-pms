@@ -7,7 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { controlOverrides, controlVoids, rateHistory } from './control-reports';
 import { rateSuggestions, revenuePace } from './rms';
 import { rateExceptions, taxSummary } from './leakage-reports';
-import { chainPnl, cpor, linenVariance } from './erp-reports';
+import { chainPnl, laborAllocation, cpor, linenVariance } from './erp-reports';
 import { SELLABLE_ROOM, SOLD_NIGHT } from '../common/sellable';
 
 type Param = 'property' | 'date' | 'range' | 'asOf';
@@ -76,6 +76,7 @@ export class ReportsService {
       { key: 'cpor', group: 'Kho', title: 'Chi phí vật tư mỗi phòng có khách (CPOR)', description: 'Vật tư xuất dùng (nước uống, đồ dùng phòng, hoá chất) chia cho số đêm phòng có khách, so với định mức từng mặt hàng; mặt hàng vượt định mức xếp lên đầu.', roles: [...FIN, Role.STOREKEEPER, Role.HOUSEKEEPING], params: ['property', 'range'], needsProperty: true, run: (c) => cpor(this.prisma, c.pid!, c.from, c.to) },
       { key: 'linen-variance', group: 'Kho', title: 'Giao nhận đồ vải với xưởng giặt', description: 'Từng phiếu gửi giặt: số gửi, nhận sạch, hỏng, thiếu và ghi chú khi nhận; phiếu còn chờ nhận về.', roles: [...FIN, Role.HOUSEKEEPING], params: ['property', 'range'], needsProperty: true, run: (c) => linenVariance(this.prisma, c.pid!, c.from, c.to) },
       { key: 'chain-pnl', group: 'Kế toán', title: 'Lãi lỗ toàn chuỗi theo cơ sở (GOP)', description: 'Từ sổ cái: doanh thu, chi phí trực tiếp, chi phí cố định và GOP của từng cơ sở; chi phí chung công ty tách riêng; phân bổ nội bộ giữa các cơ sở bị loại trừ khi cộng toàn chuỗi.', roles: FIN, params: ['range'], needsProperty: false, run: (c) => chainPnl(this.prisma, c.from, c.to) },
+      { key: 'labor-allocation', group: 'Nhân sự', title: 'Chi phí nhân công theo cơ sở làm thực tế', description: 'Bảng lương đã duyệt chia theo giờ làm tại từng cơ sở: nhân viên điều động sang cơ sở khác thì chi phí chuyển về nơi làm thực tế.', roles: [...FIN, Role.HR], params: ['range'], needsProperty: false, run: (c) => laborAllocation(this.prisma, c.from, c.to) },
       { key: 'control-overrides', group: 'Kiểm soát', title: 'Ghi đè giá và giảm giá', description: 'Đổi giá phòng của đặt phòng (giá trước, giá sau, % thay đổi, lý do) và giảm giá bill nhà hàng. Mặc định là ngày kinh doanh hiện tại.', roles: [...FIN, Role.SALES], params: ['property', 'range'], needsProperty: true, today: true, run: (c) => controlOverrides(this.prisma, c.pid!, c.from, c.to) },
     ];
   }

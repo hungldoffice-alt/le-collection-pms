@@ -1,5 +1,6 @@
 # Phase 24: cổng an toàn trước khi gộp vào main
 # Migration (không phá dữ liệu, không sửa migration cũ, schema khớp), kiểm kiểu, test từng bộ, thử tải, build api + web.
+# Phase 32: quét khoá bí mật, giấy phép thư viện (chặn copyleft).
 name: CI
 
 on:
@@ -44,7 +45,11 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Quét khoá bí mật (tệp .env, khoá riêng, token)
+        run: node scripts/check-secrets.mjs
       - run: pnpm install --frozen-lockfile
+      - name: Giấy phép thư viện (chặn GPL / AGPL / SSPL)
+        run: node scripts/check-licenses.mjs
 
       - name: Prisma validate + generate
         working-directory: packages/db

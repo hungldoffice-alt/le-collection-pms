@@ -20,6 +20,8 @@ export interface PayrollConfig {
   flatRateBp: number; // khấu trừ 10% với HĐ dưới 3 tháng / thử việc
   flatThreshold: string; // chỉ khấu trừ khi thu nhập từ mức này
   otRateBp: number; // 15000 = 150% lương giờ
+  /** phụ cấp làm đêm (22:00–06:00) so với lương giờ ngày thường: 3000 = thêm 30% (Điều 98 BLLĐ). Thiếu = 3000 */
+  nightRateBp?: number;
   hoursPerDay: number;
   minPaidDaysForInsurance: number; // nghỉ không lương từ 14 ngày trong tháng thì không đóng BH
   includeSc: boolean; // đưa phí phục vụ đã chia vào phiếu lương (tính thuế, chi cùng lương)
@@ -83,6 +85,8 @@ export interface LineInput {
   workDays: number;
   paidLeave: number;
   otHours: number;
+  /** giờ làm đêm đã được quản lý duyệt */
+  nightHours?: number;
   allowances: { code: string; name: string; amount: bigint; taxable: boolean }[];
   bonus: bigint;
   scAmount: bigint;
@@ -102,9 +106,12 @@ export function computeLine(i: LineInput, c: PayrollConfig) {
   const otNormal = ratio(hourly, i.otHours, 1);
   const otPay = pct(otNormal, c.otRateBp);
   const otExempt = otPay > otNormal ? otPay - otNormal : 0n;
+  // làm đêm: chỉ phần cộng thêm so với giờ ngày (giờ làm đã nằm trong lương / tăng ca); toàn bộ phần này miễn thuế TNCN
+  const nightHours = i.nightHours ?? 0;
+  const nightPay = nightHours > 0 ? pct(ratio(hourly, nightHours, 1), c.nightRateBp ?? 3000) : 0n;
 
   const sc = c.includeSc ? i.scAmount : 0n;
-  const gross = salary + allowanceTaxable + allowanceExempt + otPay + i.bonus + sc;
+  const gross = salary + allowanceTaxable + allowanceExempt + otPay + nightPay + i.bonus + sc;
 
   // bảo hiểm bắt buộc: không áp dụng hợp đồng thử việc; nghỉ không lương từ 14 ngày trong tháng thì không đóng
   const unpaidDays = i.stdDays - paidDays;
@@ -122,7 +129,7 @@ export function computeLine(i: LineInput, c: PayrollConfig) {
   const erUnion = pct(basisSiHi, c.employer.union);
 
   // thuế TNCN
-  const taxableIncome = gross - allowanceExempt - otExempt;
+  const taxableIncome = gross - allowanceExempt - otExempt - nightPay;
   let pitMethod: 'PROGRESSIVE' | 'FLAT10' | 'NONE' = 'PROGRESSIVE';
   let familyDeduction = 0n;
   let assessable = 0n;
@@ -149,6 +156,7 @@ export function computeLine(i: LineInput, c: PayrollConfig) {
     allowanceExempt,
     otPay,
     otExempt,
+    nightPay,
     scAmount: sc,
     gross,
     empSi,

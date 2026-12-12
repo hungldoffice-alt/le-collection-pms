@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
-import type { BookingCatalog, ReservationOverview, ReservationServiceRow, SpecialService } from '@/lib/api';
+import type { BookingCatalog, KeyCredential, Me, ReservationOverview, ReservationServiceRow, SpecialService, StayIncident } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { Money, PageHeader } from '@/components/pms/layout';
 import { PropertyTag } from '@/components/pms/property';
@@ -9,6 +9,7 @@ import { Alert } from '@/components/ui/alert';
 import { dm, dmy, weekday } from '@/lib/format';
 import { ReservationActions } from './actions-client';
 import { FolioPanel } from './folio-client';
+import { IncidentsPanel, KeysPanel } from './incidents-client';
 import { SharersPanel } from './sharers-client';
 import { GuestFlags } from '../../guests/ui';
 import { MealPlanSelect, NoPostToggle, OtaCollectToggle, RoomChargeLimit, ServicesPanel } from './services-client';
@@ -26,6 +27,13 @@ export default async function ReservationDetail({ params, searchParams }: { para
     api<ReservationServiceRow[]>(`/reservations/${r.id}/services`).catch(() => null),
     api<SpecialService[]>(`/properties/${r.property.id}/special-services`).catch(() => [] as SpecialService[]),
   ]);
+  const [incidents, keys, me] = await Promise.all([
+    api<StayIncident[]>(`/reservations/${r.id}/incidents`).catch(() => null),
+    api<KeyCredential[]>(`/reservations/${r.id}/keys`).catch(() => null),
+    api<Me>('/auth/me').catch(() => null),
+  ]);
+  const roleAt = (roles: string[]) => !!me?.roles.some((x) => x.role === 'ADMIN' || (roles.includes(x.role) && (x.propertyId === null || x.propertyId === r.property.id)));
+  const openIncidents = incidents?.filter((i) => i.status !== 'RESOLVED').length ?? 0;
   const lastNight = new Date(Date.parse(r.checkOut + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10);
   const Item = ({ k, children }: { k: string; children: React.ReactNode }) => (
     <div className="flex justify-between gap-3 py-1.5 text-sm"><dt className="text-muted-foreground">{k}</dt><dd className="min-w-0 text-right">{children}</dd></div>
@@ -65,7 +73,10 @@ export default async function ReservationDetail({ params, searchParams }: { para
       )}
       {r.copiedFromId && <p className="text-xs text-muted-foreground">Nhân bản từ <Link className="underline" href={`/reservations/${r.copiedFromId}`}>đặt phòng gốc</Link>.</p>}
 
-      <ReservationActions r={r} segments={cat?.segments.filter((s) => s.isActive).map((s) => s.name) ?? []} sources={cat?.sources.filter((s) => s.isActive).map((s) => s.name) ?? []} />
+      {r.status === 'CHECKED_IN' && openIncidents > 0 && (
+        <Alert variant="destructive">Khách còn {openIncidents} sự cố chưa xử lý. Gặp khách để bù đắp trước khi trả phòng (mục Sự cố trong kỳ ở bên dưới).</Alert>
+      )}
+      <ReservationActions openIncidents={r.status === 'CHECKED_IN' ? openIncidents : 0} r={r} segments={cat?.segments.filter((s) => s.isActive).map((s) => s.name) ?? []} sources={cat?.sources.filter((s) => s.isActive).map((s) => s.name) ?? []} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="rounded-xl border bg-card p-4">
@@ -153,6 +164,11 @@ export default async function ReservationDetail({ params, searchParams }: { para
       {services && <ServicesPanel resId={r.id} list={services} catalog={catalog} from={r.checkIn > r.property.businessDate ? r.checkIn : r.property.businessDate} to={lastNight} canBook={r.actions.edit} checkedIn={r.status === 'CHECKED_IN'} />}
 
       <SharersPanel r={r} />
+
+      {incidents && (incidents.length > 0 || r.status === 'CHECKED_IN' || r.status === 'CONFIRMED') && (
+        <IncidentsPanel resId={r.id} list={incidents} rooms={r.rooms.map((x) => x.number)} canEdit={r.status === 'CHECKED_IN' || r.status === 'CONFIRMED'} canResolve={roleAt(['FRONT_OFFICE', 'MANAGER'])} />
+      )}
+      {keys && (keys.length > 0 || r.status === 'CHECKED_IN') && <KeysPanel resId={r.id} keys={keys} canReissue={r.status === 'CHECKED_IN'} />}
 
       <div id="folio" className="scroll-mt-20" />
       {r.folios.map((f) => <FolioPanel key={f.id} folioId={f.id} resId={r.id} label={f.label} open={f.status === 'OPEN'} others={r.folios.filter((o) => o.id !== f.id && o.status === 'OPEN').map((o) => ({ id: o.id, label: o.label }))} depositAllowed={r.status === 'CONFIRMED' || r.status === 'TENTATIVE'} />)}

@@ -135,3 +135,62 @@ export async function chainPnl(db: PrismaService, from: IsoDate, to: IsoDate): P
     totals: total,
   };
 }
+
+/**
+ * Phase 29: phân bổ chi phí nhân công theo cơ sở làm thực tế.
+ * Lấy bảng lương đã duyệt / đã trả của các tháng trong kỳ; chi phí mỗi người = tổng thu nhập + bảo hiểm, công đoàn doanh nghiệp đóng.
+ * Chia theo phút làm tại từng cơ sở trong tháng (chấm công, kể cả ngày được điều động); không có chấm công thì tính cả cho cơ sở chính.
+ */
+export async function laborAllocation(db: PrismaService, from: IsoDate, to: IsoDate): Promise<Out> {
+  const months: string[] = [];
+  for (let m = from.slice(0, 7); m <= to.slice(0, 7); ) {
+    months.push(m);
+    const [y, mo] = m.split('-').map(Number);
+    m = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`;
+  }
+  const runs = await db.payrollRun.findMany({ where: { month: { in: months }, status: { in: ['APPROVED', 'PAID'] } }, include: { lines: { select: { employeeId: true, gross: true, erSi: true, erHi: true, erUi: true, erUnion: true } } } });
+  const props = await db.property.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } });
+  type Acc = { home: bigint; lentOut: bigint; borrowedIn: bigint; minutesIn: number; minutesOut: number };
+  const by = new Map<string, Acc>(props.map((p) => [p.id, { home: 0n, lentOut: 0n, borrowedIn: 0n, minutesIn: 0, minutesOut: 0 }]));
+  const acc = (id: string) => by.get(id) ?? by.set(id, { home: 0n, lentOut: 0n, borrowedIn: 0n, minutesIn: 0, minutesOut: 0 }).get(id)!;
+  for (const run of runs) {
+    const [y, mo] = run.month.split('-').map(Number);
+    const start = toDbDate(`${run.month}-01` as IsoDate);
+    const end = new Date(Date.UTC(y, mo, 1));
+    const att = await db.attendance.findMany({ where: { employeeId: { in: run.lines.map((l) => l.employeeId) }, date: { gte: start, lt: end } }, select: { employeeId: true, propertyId: true, workedPropertyId: true, workedMinutes: true, workDays: true } });
+    for (const l of run.lines) {
+      const cost = l.gross + l.erSi + l.erHi + l.erUi + l.erUnion;
+      const home = run.propertyId;
+      acc(home).home += cost;
+      const mine = att.filter((a) => a.employeeId === l.employeeId);
+      const weight = (a: (typeof mine)[number]) => a.workedMinutes || Math.round(Number(a.workDays) * 480);
+      const total = mine.reduce((s, a) => s + weight(a), 0);
+      if (!total) continue;
+      const away = new Map<string, number>();
+      for (const a of mine) if (a.workedPropertyId && a.workedPropertyId !== home) away.set(a.workedPropertyId, (away.get(a.workedPropertyId) ?? 0) + weight(a));
+      for (const [site, min] of away) {
+        const share = (cost * BigInt(min)) / BigInt(total);
+        acc(home).lentOut += share;
+        acc(home).minutesOut += min;
+        acc(site).borrowedIn += share;
+        acc(site).minutesIn += min;
+      }
+    }
+  }
+  const name = new Map(props.map((p) => [p.id, p.name]));
+  const rows = [...by.entries()]
+    .filter(([, a]) => a.home || a.borrowedIn || a.lentOut)
+    .map(([id, a]) => ({ property: name.get(id) ?? id, home: a.home, lentOut: a.lentOut, hoursOut: Math.round(a.minutesOut / 6) / 10, borrowedIn: a.borrowedIn, hoursIn: Math.round(a.minutesIn / 6) / 10, allocated: a.home - a.lentOut + a.borrowedIn }));
+  const sum = (k: 'home' | 'lentOut' | 'borrowedIn' | 'allocated') => rows.reduce((s, r) => s + r[k], 0n);
+  return {
+    subtitle: `${runs.length} bảng lương đã duyệt (${months.join(', ')}) · chi phí nhân công ${vnd(sum('home'))} · điều động giữa các cơ sở ${vnd(sum('lentOut'))}`,
+    columns: [
+      { key: 'property', label: 'Cơ sở' }, { key: 'home', label: 'Chi phí theo bảng lương cơ sở', type: 'money' },
+      { key: 'lentOut', label: 'Chuyển đi (làm ở cơ sở khác)', type: 'money' }, { key: 'hoursOut', label: 'Giờ đi làm nơi khác' },
+      { key: 'borrowedIn', label: 'Nhận về (người cơ sở khác đến làm)', type: 'money' }, { key: 'hoursIn', label: 'Giờ nhận về' },
+      { key: 'allocated', label: 'Chi phí nhân công phân bổ', type: 'money' },
+    ],
+    rows,
+    totals: { home: sum('home'), lentOut: sum('lentOut'), borrowedIn: sum('borrowedIn'), allocated: sum('allocated') },
+  };
+}

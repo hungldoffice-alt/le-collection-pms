@@ -1,5 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
 import { api, ApiError } from '@/lib/server-api';
 
 type Result<T = unknown> = { error?: string; data?: T };
@@ -29,7 +30,14 @@ export const myLeave = (body: Record<string, unknown>) => run(() => send('/me/le
 export const decideLeave = (id: string, decision: 'APPROVE' | 'REJECT', note?: string) => run(() => send(`/leave-requests/${id}/decide`, 'POST', { decision, note }));
 export const cancelLeave = (id: string) => run(() => send(`/leave-requests/${id}/cancel`, 'POST'));
 export const lockTimesheet = (pid: string, month: string, lock: boolean) => run(() => send(`/properties/${pid}/timesheet/${lock ? 'lock' : 'unlock'}`, 'POST', { month }));
-export const clock = (action: 'IN' | 'OUT') => run(() => send<{ time: string; lateMinutes?: number; workedMinutes?: number }>('/me/clock', 'POST', { action }));
+/** Chấm công: chuyển IP thật của máy nhân viên (do Caddy ghi) và vị trí (nếu điện thoại cho phép) để API kiểm tra điều kiện chấm công */
+export const clock = async (action: 'IN' | 'OUT', loc?: { lat: number; lng: number }) => {
+  const h = headers();
+  const ip = (h.get('x-forwarded-for') ?? '').split(',')[0].trim() || h.get('x-real-ip') || '';
+  return run(() => api<{ time: string; lateMinutes?: number; workedMinutes?: number; otRequestedMinutes?: number; nightRequestedMinutes?: number }>('/me/clock', { method: 'POST', body: JSON.stringify({ action, ...(loc ?? {}) }), headers: ip ? { 'X-Forwarded-For': ip } : undefined }));
+};
+export const decideOt = (id: string, otMinutes: number, nightMinutes: number, note?: string) => run(() => send(`/attendance/${id}/decide-ot`, 'POST', { otMinutes, nightMinutes, note }));
+export const saveClockPolicy = (pid: string, body: { enforce: boolean; allowedCidrs: string[]; lat?: number | null; lng?: number | null; radiusM?: number | null }) => run(() => send(`/properties/${pid}/clock-policy`, 'PUT', body));
 export const grantComp = (body: Record<string, unknown>) => run(() => send('/comp-leave', 'POST', body));
 export const saveTraining = (id: string | null, body: Record<string, unknown>) => run(() => send(id ? `/training/${id}` : '/training', id ? 'PUT' : 'POST', body));
 export const deleteTraining = (id: string) => run(() => send(`/training/${id}`, 'DELETE'));

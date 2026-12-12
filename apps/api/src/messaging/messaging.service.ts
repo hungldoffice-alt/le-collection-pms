@@ -313,8 +313,17 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
     const needsAttention = dto.rating < 4 || (dto.recommend !== undefined && dto.recommend <= 6);
     const n = await this.prisma.staySurvey.updateMany({ where: { id: s.id, submittedAt: null }, data: { rating: dto.rating, recommend: dto.recommend ?? null, comment: dto.comment?.trim() || null, submittedAt: new Date(), needsAttention } });
     if (!n.count) throw new ConflictException('Quý khách đã gửi khảo sát này. Cảm ơn quý khách!');
-    if (needsAttention) this.rt.emit([`property:${s.propertyId}`], 'guest.alert', { kind: 'survey', id: s.id, rating: dto.rating, recommend: dto.recommend ?? null, reservationCode: s.reservation.code });
-    return { thanks: true, needsAttention };
+    if (needsAttention) {
+      // Phase 30: điểm thấp → báo riêng cho quản lý (realtime, nhật ký, webhook nếu cấu hình), không mời đánh giá công khai
+      this.rt.emit([`property:${s.propertyId}`], 'guest.alert', { kind: 'survey', id: s.id, rating: dto.rating, recommend: dto.recommend ?? null, reservationCode: s.reservation.code });
+      await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: 'guest', propertyId: s.propertyId, action: 'survey.escalated', entity: 'stay_survey', entityId: s.id, after: { rating: dto.rating, recommend: dto.recommend ?? null, reservation: s.reservation.code } }));
+      void escalateLowScore({ propertyId: s.propertyId, property: s.reservation.property.name, reservationCode: s.reservation.code, rating: dto.rating, recommend: dto.recommend ?? null });
+      return { thanks: true, needsAttention };
+    }
+    // điểm cao (4–5 sao và sẵn lòng giới thiệu 9–10 nếu có trả lời) → mời để lại đánh giá công khai
+    const promoter = dto.rating >= 4 && (dto.recommend === undefined || dto.recommend >= 9);
+    const links = promoter ? reviewLinks((await this.prisma.property.findUnique({ where: { id: s.propertyId }, select: { reviewLinks: true } }))?.reviewLinks) : [];
+    return { thanks: true, needsAttention, reviewLinks: links };
   }
 
   async surveys(propertyId: string, from: string, to: string, attentionOnly: boolean) {
@@ -338,6 +347,21 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
+  async getReviewLinks(propertyId: string) {
+    const p = await this.prisma.property.findUnique({ where: { id: propertyId }, select: { reviewLinks: true } });
+    return (p?.reviewLinks as Record<string, string> | null) ?? {};
+  }
+
+  async setReviewLinks(propertyId: string, dto: Record<string, string | undefined>, user: AuthUser) {
+    const links = Object.fromEntries(Object.entries(dto).filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => [k, v!.trim()]));
+    return this.prisma.$transaction(async (tx) => {
+      const before = await tx.property.findUniqueOrThrow({ where: { id: propertyId }, select: { reviewLinks: true } });
+      await tx.property.update({ where: { id: propertyId }, data: { reviewLinks: links } });
+      await this.audit.log(tx, { actor: user.username, propertyId, action: 'property.review_links', entity: 'property', entityId: propertyId, before: before.reviewLinks, after: links });
+      return links;
+    });
+  }
+
   async handleSurvey(id: string, note: string, user: AuthUser) {
     const s = await this.prisma.staySurvey.findUnique({ where: { id } });
     if (!s) throw new NotFoundException('Không có khảo sát');
@@ -348,5 +372,25 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
       await this.audit.log(tx, { actor: user.username, propertyId: s.propertyId, action: 'stay_survey.handle', entity: 'stay_survey', entityId: id, after: { note } });
       return out;
     });
+  }
+}
+
+/** Liên kết đánh giá công khai hợp lệ (https) từ cấu hình cơ sở: { google, tripadvisor, booking, ... } */
+export function reviewLinks(v: unknown): { name: string; url: string }[] {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return [];
+  return Object.entries(v as Record<string, unknown>)
+    .filter(([, u]) => typeof u === 'string' && /^https:\/\/[^\s"<>]{4,300}$/.test(u))
+    .slice(0, 5)
+    .map(([name, url]) => ({ name, url: url as string }));
+}
+
+/** Gửi cảnh báo điểm thấp tới kênh quản lý (GUEST_ALERT_WEBHOOK_URL), không chặn khách nếu lỗi */
+async function escalateLowScore(p: { propertyId: string; property: string; reservationCode: string; rating: number; recommend: number | null }) {
+  const url = process.env.GUEST_ALERT_WEBHOOK_URL;
+  if (!url) return;
+  try {
+    await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'SURVEY_LOW_SCORE', ...p, at: new Date().toISOString() }), signal: AbortSignal.timeout(5000) });
+  } catch {
+    /* kênh cảnh báo lỗi: vẫn còn trên PMS (mục Khảo sát) */
   }
 }

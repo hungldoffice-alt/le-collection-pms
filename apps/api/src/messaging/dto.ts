@@ -35,3 +35,12 @@ export class CreateTemplateDto extends TemplateDto {
   @IsIn(['vi', 'en']) language: 'vi' | 'en';
   @IsString() @MinLength(1) propertyId: string;
 }
+
+/** Phase 30: liên kết đánh giá công khai của cơ sở (mỗi kênh một URL https) */
+export class ReviewLinksDto {
+  @IsOptional() @IsString() @MaxLength(300) @Matches(/^https:\/\/\S+$/) google?: string;
+  @IsOptional() @IsString() @MaxLength(300) @Matches(/^https:\/\/\S+$/) tripadvisor?: string;
+  @IsOptional() @IsString() @MaxLength(300) @Matches(/^https:\/\/\S+$/) booking?: string;
+  @IsOptional() @IsString() @MaxLength(300) @Matches(/^https:\/\/\S+$/) agoda?: string;
+  @IsOptional() @IsString() @MaxLength(300) @Matches(/^https:\/\/\S+$/) expedia?: string;
+}

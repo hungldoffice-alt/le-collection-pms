@@ -297,6 +297,7 @@ export class PayrollService {
         workDays: r.workDays,
         paidLeave: r.paidLeave,
         otHours: r.otHours,
+        nightHours: r.nightHours,
         allowances,
         bonus: 0n,
         scAmount,
@@ -327,6 +328,7 @@ function lineData(
     workDays: D(i.workDays),
     paidLeave: D(i.paidLeave),
     otHours: D(i.otHours),
+    nightHours: D(i.nightHours ?? 0),
     bonus: i.bonus,
     note,
     ...r,
@@ -350,6 +352,7 @@ function validateConfig(c: PayrollConfig) {
   for (const [k, v] of Object.entries(c.employer ?? {})) bp(v, `Tỷ lệ DN ${k}`);
   bp(c.flatRateBp, 'Thuế suất khấu trừ');
   bp(c.otRateBp, 'Hệ số làm thêm');
+  if (c.nightRateBp !== undefined) bp(c.nightRateBp, 'Phụ cấp làm đêm');
   if (!Number.isInteger(c.capMultiple) || c.capMultiple < 1 || c.capMultiple > 100) throw new BadRequestException('Bội số trần bảo hiểm không hợp lệ');
   if (!Number.isInteger(c.hoursPerDay) || c.hoursPerDay < 1 || c.hoursPerDay > 12) throw new BadRequestException('Giờ mỗi ngày không hợp lệ');
   if (!Array.isArray(c.pit) || !c.pit.length || c.pit[c.pit.length - 1].upTo !== null) throw new BadRequestException('Biểu thuế cần ít nhất một bậc, bậc cuối không có trần');

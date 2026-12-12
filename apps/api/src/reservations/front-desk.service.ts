@@ -7,6 +7,7 @@ import { lockPropertyShared } from '../common/property-lock';
 import { PrismaService, Tx } from '../prisma/prisma.service';
 import { ChangeDatesDto, ListReservationsQuery, MoveRoomDto, RES_STATUSES, SetRateDto, UpdateReservationDto } from './dto';
 import { InventoryService } from './inventory.service';
+import { SmartLockService } from '../smart-lock/smart-lock.service';
 import { FolioService } from '../folio/folio.service';
 import type { AuthUser } from '../auth/auth.types';
 import { chargeFee } from './cancel-fee';
@@ -45,6 +46,7 @@ export class FrontDeskService {
     private readonly inventory: InventoryService,
     private readonly audit: AuditService,
     private readonly folio: FolioService,
+    private readonly locks: SmartLockService,
   ) {}
 
   /** Danh sách đặt phòng có lọc. Chỉ trả họ tên khách, không trả liên hệ hay giấy tờ. */
@@ -284,7 +286,12 @@ export class FrontDeskService {
       // giá mới áp dụng từ ngày đổi phòng: bỏ giá theo mùa của các đêm còn lại (nếu không, giá theo mùa vẫn đè giá mới)
       if (dto.ratePerNight !== undefined) await tx.reservationNightRate.deleteMany({ where: { reservationRoomId: rr.id, night: { gte: toDbDate(from) } } });
       await this.inventory.hold(tx, { propertyId: res.propertyId, roomId: target.id, reservationRoomId: rr.id, checkIn: from, checkOut });
-      if (res.status === ReservationStatus.CHECKED_IN) await tx.room.update({ where: { id: rr.roomId }, data: { hkStatus: HousekeepingStatus.DIRTY } });
+      if (res.status === ReservationStatus.CHECKED_IN) {
+        await tx.room.update({ where: { id: rr.roomId }, data: { hkStatus: HousekeepingStatus.DIRTY } });
+        // Phase 31: thẻ phòng cũ hết hiệu lực ngay, cấp thẻ phòng mới
+        await this.locks.revokeTx(tx, id, actor, 'move_room', rr.roomId);
+        await this.locks.issueTx(tx, id, actor, 'move_room');
+      }
       await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.move_room', entity: 'reservation', entityId: id, before: { room: old.number, ratePerNight: rr.ratePerNight.toString() }, after: { room: target.number, from, ratePerNight: dto.ratePerNight ?? rr.ratePerNight.toString(), reason: dto.reason, movedNights: freed.count } });
       return { id, reservationRoomId: rr.id, from: old.number, to: target.number, fromDate: from };
     });
@@ -327,6 +334,11 @@ export class FrontDeskService {
         }
       }
       await tx.reservation.update({ where: { id }, data: { checkIn: toDbDate(dto.checkIn), checkOut: toDbDate(dto.checkOut) } });
+      // khách đang ở đổi ngày đi: thẻ cũ hết hạn theo ngày cũ, cấp lại theo ngày đi mới
+      if (inHouse && dto.checkOut !== oldOut) {
+        await this.locks.revokeTx(tx, id, actor, 'change_dates');
+        await this.locks.issueTx(tx, id, actor, 'change_dates');
+      }
       await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.change_dates', entity: 'reservation', entityId: id, before: { checkIn: oldIn, checkOut: oldOut }, after: { checkIn: dto.checkIn, checkOut: dto.checkOut, addedNights: added, releasedNights: released.count } });
       return { id, checkIn: dto.checkIn, checkOut: dto.checkOut, added, released: released.count };
     });
@@ -363,6 +375,7 @@ export class FrontDeskService {
       const freed = await this.inventory.release(tx, res.rooms.map((r) => r.id));
       const charged = await chargeFee(tx, this.folio, { reservationId: id, code: res.code, property: prop, kind: 'NO_SHOW', feeAmount: fee?.feeAmount, user: fee?.user, actor });
       const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.NO_SHOW, cancelReason: reason } });
+      await this.locks.revokeTx(tx, id, actor, 'no_show');
       await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.no_show', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, reason, freedNights: freed, ...(charged ? { fee: charged.charged.toString(), policyFee: charged.amount.toString(), policy: charged.policy } : {}) } });
       return out;
     });

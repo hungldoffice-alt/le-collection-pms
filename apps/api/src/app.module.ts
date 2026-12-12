@@ -14,6 +14,8 @@ import { ConciergeModule } from './concierge/concierge.module';
 import { Module } from '@nestjs/common';
 import { HealthModule } from './health/health.module';
 import { ContingencyModule } from './contingency/contingency.module';
+import { IncidentsModule } from './incidents/incidents.module';
+import { SmartLockModule } from './smart-lock/smart-lock.module';
 import { EInvoiceModule } from './einvoice/einvoice.module';
 import { AuthModule } from './auth/auth.module';
 import { BookingModule } from './booking/booking.module';
@@ -39,5 +41,5 @@ import { RealtimeModule } from './realtime/realtime.module';
 import { PropertiesController } from './properties/properties.controller';
 import { ReservationsModule } from './reservations/reservations.module';
 
-@Module({ imports: [PrismaModule, CommonModule, AuthModule, ReservationsModule, FolioModule, NightAuditModule, RealtimeModule, PaymentsModule, RedisModule, BookingModule, HousekeepingModule, SpaModule, FnbModule, HrModule, ComplianceModule, SalesModule, MiceModule, AccountingModule, ConciergeModule, MessagingModule, EInvoiceModule, RatesModule, InventoryModule, ArModule, ReportsModule, AssetsModule, GuestsModule, PayrollModule, InboxModule, PmsConfigModule, RevenueModule, BreakfastModule, VouchersModule, HealthModule, SecurityModule, LaundryModule, FinanceModule, ContingencyModule], controllers: [PropertiesController] })
+@Module({ imports: [PrismaModule, CommonModule, AuthModule, ReservationsModule, FolioModule, NightAuditModule, RealtimeModule, PaymentsModule, RedisModule, BookingModule, HousekeepingModule, SpaModule, FnbModule, HrModule, ComplianceModule, SalesModule, MiceModule, AccountingModule, ConciergeModule, MessagingModule, EInvoiceModule, RatesModule, InventoryModule, ArModule, ReportsModule, AssetsModule, GuestsModule, PayrollModule, InboxModule, PmsConfigModule, RevenueModule, BreakfastModule, VouchersModule, HealthModule, SecurityModule, LaundryModule, FinanceModule, ContingencyModule, IncidentsModule, SmartLockModule], controllers: [PropertiesController] })
 export class AppModule {}

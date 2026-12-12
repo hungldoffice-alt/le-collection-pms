@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–28, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–32, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -11,7 +11,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #83 `feat/controlled-overbooking` | Bán vượt có kiểm soát (quyết định riêng) | Đã gộp |
 | #84 `fix/hardening-17-20` | 17–20 | Đã gộp |
 | #85 `fix/hardening-21-24` | 21–24 | Đã gộp |
-| PR này `fix/hardening-25-28` | 25–28 | Chờ gộp |
+| #86 `fix/hardening-25-28` | 25–28 | Đã gộp |
+| PR này `fix/hardening-29-32` | 29–32 | Chờ gộp |
 
 ## Ma trận kiểm soát
 
@@ -64,6 +65,15 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 27 | Chống chèn lệnh qua dữ liệu khách (ghi chú, tên, phản hồi) | MCP bọc văn bản tự do trong `«UNTRUSTED_TEXT»`, bỏ ký tự điều khiển, cắt 500 ký tự; hướng dẫn AN TOÀN trong MCP | `apps/mcp` vitest |
 | 28 | Bản dự phòng lễ tân khi PMS ngừng | `ContingencyService` mỗi 4 giờ: khách ở + số dư, đến / đi 48 giờ, sơ đồ phòng; HTML tự chứa, quyền tệp 0600, giữ 48 giờ, thư mục ngoài git; `GET properties/:id/contingency` có nhật ký `contingency.view` | `hardening-8.spec` |
 | 28 | Quy trình khôi phục sau sự cố | `docs/DISASTER_RECOVERY_RUNBOOK.md`: CSDL, Redis, webhook ngân hàng, nhập lại thao tác ghi tay | tài liệu; diễn tập khôi phục 12/12 (0 lỗi) |
+| 29 | Nhân viên điều động: giờ làm ghi theo cơ sở làm thực tế, chi phí nhân công chia theo nơi làm | `attendance.worked_property_id`; chấm công chọn cơ sở (theo ca hoặc quyền ở cơ sở đó); báo cáo `labor-allocation` (bảng lương đã duyệt × phút làm từng cơ sở) | `hardening-9.spec` |
+| 29 | Chấm công chỉ trong mạng / vùng của cơ sở | `clock_policies` (dải IP, toạ độ + bán kính, bật / tắt), web chuyển IP thật và vị trí điện thoại; lần bị từ chối ghi `hr.clock_rejected` | `hardening-9.spec` |
+| 29 | Tăng ca và làm đêm chỉ vào bảng lương khi quản lý duyệt | chấm ra ghi `ot_requested_minutes` (quá ca ≥ 15 phút), `night_requested_minutes` (22:00–06:00); nhân sự nhập tay cũng chỉ là đề nghị; `POST attendance/:id/decide-ot` (quản lý, không tự duyệt, nhật ký `hr.ot.decide`); khoá bảng công bị chặn khi còn đề nghị; phụ cấp làm đêm 30% miễn thuế (`payroll_lines.night_pay`) | `hardening-9.spec`, `hr.spec`, `payroll.spec` |
+| 30 | Sự cố trong kỳ ở: Mới → Đang xử lý → Đã xử lý (ghi cách bù đắp) | `stay_incidents`, trang đặt phòng mục Sự cố, tab Sự cố ở Yêu cầu khách, việc FO `incidents` | `hardening-9.spec` |
+| 30 | Còn sự cố chưa xử lý thì trả phòng phải xác nhận | trả phòng trả 409 `OPEN_INCIDENTS` nếu thiếu `ackOpenIncidents`; màn hình trả phòng hiện cảnh báo đỏ + ô xác nhận; nhật ký ghi `openIncidentsAcknowledged` | `hardening-9.spec` |
+| 30 | Khảo sát: hài lòng mời đánh giá công khai, không hài lòng báo riêng quản lý | 4–5 sao (và giới thiệu 9–10 nếu có) trả `reviewLinks` (`properties.review_links`, chỉ https); điểm thấp: realtime, nhật ký `survey.escalated`, `GUEST_ALERT_WEBHOOK_URL`, việc FO `survey-low` | `hardening-9.spec` |
+| 31 | Thẻ phòng có thời hạn; thu hồi ngay khi đổi phòng, trả phòng, huỷ, không đến | `SmartLockProvider` + `NoopLockProvider` (chưa chọn hãng), `key_credentials` (một thẻ hiệu lực / phòng, CHECK hạn), nhật ký `key.issue` / `key.revoke`, `docs/SMART_LOCK.md` | `hardening-9.spec` |
+| 32 | Không dùng thư viện copyleft | `scripts/check-licenses.mjs` (pnpm licenses), chạy trong CI. Kết quả 12/12/2026: 899 thư viện, không có GPL / AGPL / SSPL; `jszip` giấy phép kép MIT hoặc GPL → dùng MIT; `buffers` MIT/X11 (đã xem nguồn) | CI |
+| 32 | Chặn đưa khoá bí mật vào git | `scripts/check-secrets.mjs` (tệp .env, khoá riêng, token GitHub / AWS / Slack / Stripe / Google / Anthropic / OpenAI, JWT, chuỗi kết nối có mật khẩu), bước CI đầu tiên, `.githooks/pre-commit` (`pnpm hooks:install`) | CI; thử với tệp giả: chặn đúng 3 chỗ |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
 - MCP chỉ có công cụ đọc; tài khoản AI dùng vai trò VIEWER và không có quyền ghi.
@@ -71,6 +81,15 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 29–32 (không làm lại)
+- Chấm công tự phục vụ, ca qua đêm, khoá bảng công, bảng lương có tăng ca (PR 35–40).
+- Phản hồi giữa kỳ ở và khảo sát sau lưu trú có cờ cần xử lý (`stay_feedback`, `stay_surveys`).
+- `.gitignore` đã chặn `.env`, `deploy/import/`, `deploy/backups/`.
+
+## Không làm theo quy tắc dự án
+- 13.1 đẩy tồn phòng lên OTA: OneCMS chỉ đọc.
+- 31: chưa nối hãng khoá cụ thể; chỉ có giao diện và nhật ký.
 
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
@@ -82,3 +101,6 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Ngưỡng cảnh báo (`ALERT_VOID_REFUND_MAX` mặc định 5 lần / ca, `ALERT_LOGIN_FAIL_MAX` 5 lần / 15 phút, giờ yên lặng `ALERT_QUIET_HOURS` 22-6) và kênh nhận cảnh báo (`ALERT_WEBHOOK_URL`).
 - Nơi đặt thư mục bản dự phòng lễ tân (`CONTINGENCY_DIR`) và có in sẵn ở quầy mỗi ca đêm hay không.
 - Định mức vật tư mỗi phòng có khách (`par_per_occ_room`) cho từng mặt hàng.
+- Dải IP / toạ độ chấm công của từng cơ sở, và có bật kiểm tra hay không.
+- Liên kết Google / Tripadvisor / OTA để mời khách hài lòng đánh giá; kênh nhận cảnh báo khảo sát điểm thấp (`GUEST_ALERT_WEBHOOK_URL`).
+- Hãng khoá cửa (khi chọn), giờ trả phòng chuẩn và thời gian ân hạn thẻ.

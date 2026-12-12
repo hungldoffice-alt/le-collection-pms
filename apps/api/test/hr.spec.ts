@@ -79,7 +79,10 @@ describe('Nhân sự: ca, chấm công, nghỉ phép', () => {
     // nhập tay ngày 6 (về sớm 3 tiếng = nửa công), ngày 7 vắng, ngày 8 có tăng ca
     await hr.put(`/api/properties/${P}/attendance`).send({ employeeId: emp.id, date: '2032-01-06', status: 'PRESENT', checkIn: '06:00', checkOut: '11:00' }).expect(200);
     await hr.put(`/api/properties/${P}/attendance`).send({ employeeId: emp.id, date: '2032-01-07', status: 'ABSENT', note: 'Không báo' }).expect(200);
-    await hr.put(`/api/properties/${P}/attendance`).send({ employeeId: emp.id, date: '2032-01-08', status: 'PRESENT', checkIn: '05:55', checkOut: '16:00', otMinutes: 120 }).expect(200);
+    const ot = (await hr.put(`/api/properties/${P}/attendance`).send({ employeeId: emp.id, date: '2032-01-08', status: 'PRESENT', checkIn: '05:55', checkOut: '16:00', otMinutes: 120 }).expect(200)).body;
+    // Phase 29: nhân sự nhập tăng ca thành đề nghị; quản lý duyệt mới vào bảng công
+    expect(ot).toMatchObject({ otMinutes: 0, otRequestedMinutes: 120 });
+    await a.post(`/api/attendance/${ot.id}/decide-ot`).send({ otMinutes: 120, nightMinutes: 0 }).expect(200);
     await hr.put(`/api/properties/${P}/attendance`).send({ employeeId: emp.id, date: '2032-01-09', status: 'PRESENT' }).expect(400);
     const day = (await hr.get(`/api/properties/${P}/attendance?date=2032-01-06`).expect(200)).body;
     const row = day.rows.find((r: { employee: { id: string } }) => r.employee.id === emp.id);

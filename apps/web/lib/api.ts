@@ -627,3 +627,16 @@ export interface LinenManifest {
   lines: { id: string; itemId: string; sentQty: number; receivedCleanQty: number | null; damagedQty: number | null; shortageQty: number | null; item: { code: string; name: string } }[];
   totals: { sent: number; clean: number; damaged: number; shortage: number };
 }
+
+/** Phase 29: tăng ca / làm đêm chờ duyệt, điều kiện chấm công */
+export interface PendingOt { id: string; date: string; employee: { code: string; fullName: string; department: string; propertyId: string }; homePropertyId: string; workedPropertyId: string; checkIn: string | null; checkOut: string | null; workedMinutes: number; otRequestedMinutes: number; nightRequestedMinutes: number }
+export interface ClockPolicy { propertyId: string; enforce: boolean; allowedCidrs: string[]; lat: string | null; lng: string | null; radiusM: number | null }
+
+/** Phase 30: sự cố trong kỳ ở */
+export type IncidentStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
+export interface StayIncident { id: string; propertyId: string; reservationId: string; roomNumber: string | null; category: string; severity: 'LOW' | 'MEDIUM' | 'HIGH'; description: string; status: IncidentStatus; recoveryNote: string | null; compensation: string | null; reportedBy: string; createdAt: string; resolvedAt: string | null; resolvedBy: string | null }
+export const INCIDENT_CATEGORY_VI: Record<string, string> = { ROOM: 'Phòng, thiết bị', NOISE: 'Ồn', CLEANLINESS: 'Vệ sinh', SERVICE: 'Phục vụ', FNB: 'Ăn uống', BILLING: 'Thanh toán', OTHER: 'Khác' };
+export const INCIDENT_STATUS_VI: Record<IncidentStatus, string> = { OPEN: 'Mới', IN_PROGRESS: 'Đang xử lý', RESOLVED: 'Đã xử lý' };
+
+/** Phase 31: thẻ phòng */
+export interface KeyCredential { id: string; roomNumber: string; provider: string; kind: string; validFrom: string; validUntil: string; status: 'ACTIVE' | 'REVOKED'; issuedBy: string | null; issuedAt: string; revokedAt: string | null; revokeReason: string | null }
