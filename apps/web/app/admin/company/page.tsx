@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/pms/layout';
 import { CompanyForm, SeriesForm } from '../../invoices/invoices-client';
 import type { Company, Series } from '../../invoices/types';
 import { PropertyDialog } from './property-client';
+import { AssignOrganization, OrganizationDialog, type OrgList } from './organizations';
 import { NewPropertyDialog, PropertyStatusActions } from './new-property';
 import { PROPERTY_KINDS, PROPERTY_STATUS } from '@lc/shared';
 import { cn } from '@/lib/utils';
@@ -19,16 +20,18 @@ export default async function CompanyPage() {
   const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
   const chainAdmin = me.roles.some((r) => r.role === 'ADMIN' && r.propertyId === null);
   const finance = isAdmin || me.roles.some((r) => r.role === 'MANAGER' || r.role === 'ACCOUNTANT');
-  const [company, props, all, series] = await Promise.all([
+  const [company, props, all, series, orgs] = await Promise.all([
     api<Company | null>('/company'),
     api<PropertySettings[]>('/config/properties'),
     api<Property[]>('/properties'),
     finance ? api<Series[]>('/einvoice-series').catch(() => [] as Series[]) : Promise.resolve([] as Series[]),
+    finance ? api<OrgList>('/config/organizations').catch(() => null) : Promise.resolve(null),
   ]);
+  const orgOf = (pid: string) => orgs?.organizations.find((o) => o.properties.some((p) => p.id === pid)) ?? null;
   const names = Object.fromEntries(all.map((p) => [p.id, p.name]));
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      <div className="flex items-center gap-4"><BrandLogo className="w-20 shrink-0" name="Le Collection" /><div className="min-w-0 flex-1"><PageHeader title="Công ty, cơ sở, thuế" description="Một pháp nhân cho cả chuỗi. Thuê thêm khách sạn, nhà hàng, spa thì thêm cơ sở ở đây; mỗi cơ sở có phí phục vụ, thuế mặc định và ký hiệu hoá đơn riêng." /></div></div>
+      <div className="flex items-center gap-4"><BrandLogo className="w-20 shrink-0" name="Le Collection" /><div className="min-w-0 flex-1"><PageHeader title="Công ty, cơ sở, thuế" description="Mặc định một pháp nhân cho cả chuỗi. Thuê thêm khách sạn, nhà hàng, spa thì thêm cơ sở ở đây; mỗi cơ sở có phí phục vụ, thuế mặc định và ký hiệu hoá đơn riêng." /></div></div>
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold">Cơ sở ({props.filter((p) => p.status !== 'CLOSED').length} đang dùng)</h2>
@@ -57,6 +60,32 @@ export default async function CompanyPage() {
         </div>
         <p className="text-xs text-muted-foreground">Ngày kinh doanh chỉ chuyển khi chạy kiểm toán đêm. Cơ sở mới ở trạng thái Đang thiết lập: gán chức danh cho nhân viên tại cơ sở đó, kiểm tra phòng và giá ở Cấu hình phòng, rồi bấm Kích hoạt. Giờ nhận, trả phòng theo cơ sở sẽ bổ sung sau.</p>
       </section>
+      {orgs && (
+        <section className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">Pháp nhân theo cơ sở</h2>
+            {chainAdmin && <OrganizationDialog />}
+          </div>
+          <p className="text-sm text-muted-foreground">Mặc định mọi cơ sở thuộc công ty chính {orgs.company.name}{orgs.company.taxCode ? ` (MST ${orgs.company.taxCode})` : ''}. Chỉ gắn pháp nhân riêng khi cơ sở thuộc công ty khác: bản in, file tải về, VietQR và hoá đơn của cơ sở đó dùng thông tin pháp nhân riêng.</p>
+          {orgs.organizations.length > 0 && (
+            <ul className="divide-y rounded-xl border bg-card text-sm">
+              {orgs.organizations.map((o) => (
+                <li key={o.id} className="flex flex-wrap items-start justify-between gap-2 p-3">
+                  <div><div className="font-medium">{o.name}{!o.isActive && ' (ngừng)'}</div><div className="text-xs text-muted-foreground">MST {o.taxCode} · {o.address}</div><div className="text-xs text-muted-foreground">{o.properties.length ? o.properties.map((p) => p.name).join(', ') : 'Chưa gắn cơ sở'}{o.bankAccountNo ? '' : ' · chưa có tài khoản nhận tiền'}{o.einvoiceReady ? '' : ' · chưa bật hoá đơn điện tử'}</div></div>
+                  {chainAdmin && <OrganizationDialog org={o} />}
+                </li>
+              ))}
+            </ul>
+          )}
+          {chainAdmin && orgs.organizations.length > 0 && (
+            <div className="space-y-2 rounded-xl border bg-card p-3 text-sm">
+              {props.filter((p) => p.status !== 'CLOSED').map((p) => (
+                <div key={p.id} className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{p.name}</span><AssignOrganization propertyId={p.id} current={orgOf(p.id)?.id ?? null} orgs={orgs.organizations} /></div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
       <div id="series" className="grid gap-4 lg:grid-cols-2">
         <CompanyForm company={company} editable={isAdmin} />
         {finance && <SeriesForm series={series} names={names} />}

@@ -48,3 +48,8 @@ export type NewProperty = {
 };
 export const createProperty = (body: NewProperty) => run(() => send<{ id: string; rooms: number; copied: Record<string, number> }>('/config/properties', 'POST', body));
 export const setPropertyStatus = (id: string, status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED', reason: string) => run(() => send(`/config/properties/${id}/status`, 'POST', { status, reason }));
+
+/** Phase 56: pháp nhân riêng theo cơ sở */
+export const createOrganization = (body: Record<string, unknown>) => run(() => send('/config/organizations', 'POST', body));
+export const updateOrganization = (id: string, body: Record<string, unknown>) => run(() => send(`/config/organizations/${id}`, 'PATCH', body));
+export const assignOrganization = (propertyId: string, organizationId: string | null, reason: string) => run(() => send(`/config/properties/${propertyId}/organization`, 'PUT', { organizationId, reason }));

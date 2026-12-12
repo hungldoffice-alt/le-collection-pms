@@ -18,6 +18,7 @@ const send = <T>(path: string, method: string, body?: unknown) => api<T>(path, {
 export const createAsset = (body: Record<string, unknown>) => run(() => send<{ code: string; voucherNo: string | null }>('/assets', 'POST', body));
 export const updateAsset = (id: string, body: Record<string, unknown>) => run(() => send(`/assets/${id}`, 'PATCH', body));
 export const disposeAsset = (id: string, body: Record<string, unknown>) => run(() => send<{ voucherNo: string | null }>(`/assets/${id}/dispose`, 'POST', body));
+export const transferAsset = (id: string, body: Record<string, unknown>) => run(() => send<{ voucherNo: string | null }>(`/assets/${id}/transfer`, 'POST', body));
 export const runDepreciation = (period: string, propertyId?: string) => run(() => send<{ runs: { propertyId: string; voucherNo: string | null; total: string; assets: number; skipped: { code: string; skip?: string }[] }[] }>('/assets/depreciation', 'POST', { period, ...(propertyId ? { propertyId } : {}) }));
 export const reverseRun = (id: string, date: string, reason: string) => run(() => send<{ reversal: string }>(`/assets/depreciation/runs/${id}/reverse`, 'POST', { date, reason }));
 export const createTemplate = (body: Record<string, unknown>) => run(() => send<{ code: string }>('/journal-templates', 'POST', body));

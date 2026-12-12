@@ -10,7 +10,7 @@ import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { BASIS_VI, DEFAULT_EXPENSE, DEPTS, KIND_VI, SOURCE_VI } from './labels';
-import { createAsset, createRule, createTemplate, disposeAsset, postTemplate, reverseRun, runDepreciation, runRule, updateAsset, updateRule, updateTemplate } from './actions';
+import { createAsset, createRule, createTemplate, disposeAsset, transferAsset, postTemplate, reverseRun, runDepreciation, runRule, updateAsset, updateRule, updateTemplate } from './actions';
 
 const digits = (v: string) => v.replace(/\D/g, '');
 
@@ -90,7 +90,7 @@ export function AssetDialog({ props, suppliers, defaultProperty }: { props: Prop
 /** Sửa thông tin không ảnh hưởng số liệu đã ghi */
 export function EditAssetDialog({ asset }: { asset: AssetRow }) {
   const [open, setOpen] = useState(false);
-  const init = { name: asset.name, usaliDept: asset.usaliDept ?? '', location: asset.location ?? '', expenseAccount: asset.expenseAccount, note: asset.note ?? '' };
+  const init = { name: asset.name, usaliDept: asset.usaliDept ?? '', location: asset.location ?? '', expenseAccount: asset.expenseAccount, note: asset.note ?? '', category: asset.category ?? '', serialNo: asset.serialNo ?? '', warrantyExpiresAt: asset.warrantyExpiresAt ?? '' };
   const [f, setF] = useState(init);
   const { go, pending, note } = useAct();
   return (
@@ -104,9 +104,12 @@ export function EditAssetDialog({ asset }: { asset: AssetRow }) {
           <label className="space-y-1">TK chi phí<input className={ui.input} inputMode="numeric" value={f.expenseAccount} onChange={(e) => setF({ ...f, expenseAccount: digits(e.target.value) })} /></label>
           <label className="space-y-1">Vị trí<input className={ui.input} value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} /></label>
           <label className="space-y-1">Ghi chú<input className={ui.input} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
+          <label className="space-y-1">Nhóm<select className={ui.input} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}><option value="">Chưa phân nhóm</option>{Object.entries(CATEGORY_VI).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          <label className="space-y-1">Số serial<input className={ui.input} value={f.serialNo} onChange={(e) => setF({ ...f, serialNo: e.target.value })} /></label>
+          <label className="space-y-1">Hết bảo hành<DateInput className={ui.input} value={f.warrantyExpiresAt} onChange={(e) => setF({ ...f, warrantyExpiresAt: e.target.value })} /></label>
         </div>
         {note}
-        <DialogFooter><button className={ui.primary} disabled={pending || f.name.trim().length < 2} onClick={() => go(() => updateAsset(asset.id, { ...f, name: f.name.trim(), ...(f.usaliDept ? {} : { usaliDept: undefined }) }), () => setOpen(false))}>Lưu</button></DialogFooter>
+        <DialogFooter><button className={ui.primary} disabled={pending || f.name.trim().length < 2} onClick={() => go(() => updateAsset(asset.id, { ...f, name: f.name.trim(), ...(f.usaliDept ? {} : { usaliDept: undefined }), category: f.category || undefined, serialNo: f.serialNo.trim() || undefined, warrantyExpiresAt: f.warrantyExpiresAt || null }), () => setOpen(false))}>Lưu</button></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -136,6 +139,35 @@ export function DisposeDialog({ asset, today }: { asset: AssetRow; today: string
         </div>
         {note}
         <DialogFooter><button className={ui.danger} disabled={pending || !f.date || f.reason.trim().length < 3} onClick={() => go(() => disposeAsset(asset.id, { date: f.date, reason: f.reason.trim(), ...(f.proceeds ? { proceeds: f.proceeds, proceedsMethod: f.proceedsMethod } : {}) }), () => setOpen(false))}>Thanh lý tài sản</button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const CATEGORY_VI: Record<string, string> = { FFE: 'Nội thất, trang thiết bị (FF&E)', OSE: 'Dụng cụ vận hành (OS&E)', IT: 'Công nghệ thông tin', VEHICLE: 'Phương tiện', BUILDING: 'Nhà cửa, công trình', OTHER: 'Khác' };
+
+/** Phase 53: điều chuyển tài sản sang cơ sở khác (chuyển nguyên giá và hao mòn, khấu hao tháng sau tính cho cơ sở nhận) */
+export function TransferDialog({ asset, props, today }: { asset: AssetRow; props: { id: string; name: string }[]; today: string }) {
+  const [open, setOpen] = useState(false);
+  const others = props.filter((p) => p.id !== asset.propertyId);
+  const [f, setF] = useState({ toPropertyId: others[0]?.id ?? '', date: today, reason: '' });
+  const { go, pending, note } = useAct();
+  if (!others.length) return null;
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger className={ui.small}>Điều chuyển</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Điều chuyển {asset.code}</DialogTitle>
+          <DialogDescription>Nguyên giá {money(asset.cost)} đ và hao mòn {money(asset.accumulated)} đ chuyển sang cơ sở nhận bằng một bút toán nội bộ. Không điều chuyển được nếu đã chạy khấu hao từ tháng điều chuyển trở đi.</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3 text-sm sm:grid-cols-2">
+          <label className="space-y-1">Cơ sở nhận<select className={ui.input} value={f.toPropertyId} onChange={(e) => setF({ ...f, toPropertyId: e.target.value })}>{others.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          <label className="space-y-1">Ngày điều chuyển<DateInput className={ui.input} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+          <label className="space-y-1 sm:col-span-2">Lý do<input className={ui.input} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="Chuyển máy giặt sang Le Garden" /></label>
+        </div>
+        {note}
+        <DialogFooter><button className={ui.primary} disabled={pending || !f.toPropertyId || !f.date || f.reason.trim().length < 5} onClick={() => go(() => transferAsset(asset.id, { ...f, reason: f.reason.trim() }), () => setOpen(false))}>Điều chuyển</button></DialogFooter>
       </DialogContent>
     </Dialog>
   );

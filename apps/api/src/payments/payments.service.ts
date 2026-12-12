@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { BankTransactionStatus, FolioStatus, PaymentMethod, PaymentRequestStatus, Prisma } from '@lc/db';
 import { BANK_BINS, buildVietQr, findPaymentRef, newPaymentRef, reconcileVietQRPayment } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
+import { legalEntityFor } from '../common/legal-entity';
 import { FolioService } from '../folio/folio.service';
 import { PrismaService, Tx, isUniqueViolation } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
@@ -33,11 +34,14 @@ export class PaymentsService {
   ) {}
 
   async createRequest(folioId: string, amount?: string, actor?: string) {
-    const cfg = bankConfig();
-    if (!cfg.accountNo) throw new ConflictException('Chưa cấu hình tài khoản nhận tiền (VIETQR_ACCOUNT_NO)');
+    const base = bankConfig();
     return this.prisma.$transaction(async (tx) => {
       const folio = await tx.folio.findUnique({ where: { id: folioId } });
       if (!folio) throw new NotFoundException('Không có folio');
+      // Phase 56: tiền vào tài khoản của pháp nhân sở hữu cơ sở (mặc định: tài khoản công ty trong VIETQR_*)
+      const le = await legalEntityFor(tx, folio.propertyId);
+      const cfg = { ...base, ...le.bank };
+      if (!cfg.accountNo) throw new ConflictException(le.organizationId ? `Pháp nhân ${le.name} chưa khai báo tài khoản nhận tiền` : 'Chưa cấu hình tài khoản nhận tiền (VIETQR_ACCOUNT_NO)');
       if (folio.status === FolioStatus.CLOSED) throw new ConflictException('Folio đã đóng');
       const want = amount !== undefined ? BigInt(amount) : await this.folio.balanceTx(tx, folioId);
       if (want <= 0n) throw new BadRequestException('Folio không còn số dư cần thu');

@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma, Role } from '@lc/db';
 import { fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
 import { LedgerService } from '../accounting/ledger.service';
@@ -6,6 +6,7 @@ import { can, type AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { InterCompanyDto, LeaseDto, UtilityReadingDto } from './dto';
+import { checkUtilityTx, utilityCfg } from './utility-anomaly';
 
 /** Số tháng tròn giữa hai ngày (theo ngày trong tháng) */
 export function monthsBetween(a: IsoDate, b: IsoDate) {
@@ -34,6 +35,8 @@ export function rentAt(l: { startDate: IsoDate; monthlyRent: bigint; escalationB
  * và phân bổ chi phí nội bộ (xưởng giặt, nước đóng chai... của cơ sở này cung cấp cho cơ sở chị em).
  * Chứng từ nội bộ ghi source INTERCOMPANY để báo cáo P&L chuỗi loại trừ khi cộng toàn chuỗi.
  */
+const METER_VI: Record<string, string> = { ELECTRIC: 'Điện', WATER: 'Nước', GAS: 'Gas', FUEL: 'Dầu' };
+
 @Injectable()
 export class FinanceService {
   constructor(
@@ -77,7 +80,7 @@ export class FinanceService {
 
   async addReading(propertyId: string, dto: UtilityReadingDto, u: AuthUser) {
     const meterCode = dto.meterCode ?? 'MAIN';
-    return this.prisma.serializable(async (tx) => {
+    const out = await this.prisma.serializable(async (tx) => {
       const date = toDbDate(dto.readingDate as IsoDate);
       const prev = await tx.utilityReading.findFirst({ where: { propertyId, meter: dto.meter, meterCode, readingDate: { lt: date } }, orderBy: { readingDate: 'desc' } });
       const later = await tx.utilityReading.findFirst({ where: { propertyId, meter: dto.meter, meterCode, readingDate: { gt: date } } });
@@ -92,7 +95,40 @@ export class FinanceService {
       const amount = usage !== null && unitCost !== null ? BigInt(usage.mul(unitCost.toString()).toDecimalPlaces(0).toFixed(0)) : null;
       const r = await tx.utilityReading.create({ data: { propertyId, meter: dto.meter, meterCode, readingDate: date, reading, usage, unitCost, amount, createdBy: u.username } });
       await this.audit.log(tx, { actor: u.username, propertyId, action: 'utility.reading', entity: 'utility_reading', entityId: r.id, after: { meter: dto.meter, meterCode, date: dto.readingDate, reading: dto.reading, usage: usage?.toString() ?? null, amount, reset: !!dto.meterReset } });
-      return r;
+      const alert = await checkUtilityTx(tx, r);
+      return { ...r, alert };
+    });
+    if (out.alert) void this.notifyUtility(out.alert);
+    return out;
+  }
+
+  private readonly log = new Logger('Utility');
+  private async notifyUtility(a: { propertyId: string; meter: string; meterCode: string; periodFrom: string; periodTo: string; increasePct: Prisma.Decimal; basis: string }) {
+    const url = utilityCfg().webhook;
+    if (!url) return;
+    const title = `${METER_VI[a.meter] ?? a.meter} ${a.meterCode}: tiêu thụ tăng ${a.increasePct.toFixed(0)}% so với trung bình (${a.basis === 'ORN' ? 'mỗi đêm phòng có khách' : 'mỗi ngày'})`;
+    try {
+      await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'utility.spike', severity: 'MEDIUM', title, ...a, increasePct: a.increasePct.toString(), at: new Date().toISOString() }), signal: AbortSignal.timeout(5000) });
+    } catch (e) {
+      this.log.warn(`Không gửi được cảnh báo điện nước: ${(e as Error).message}`);
+    }
+  }
+
+  /** Phase 54: cảnh báo tiêu thụ bất thường (mặc định chỉ các cảnh báo chưa xử lý) */
+  async utilityAlerts(propertyId: string, all = false) {
+    const rows = await this.prisma.utilityAlert.findMany({ where: { propertyId, ...(all ? {} : { ackAt: null }) }, orderBy: { createdAt: 'desc' }, take: 200 });
+    return rows.map((a) => ({ ...a, periodFrom: fromDbDate(a.periodFrom), periodTo: fromDbDate(a.periodTo) }));
+  }
+
+  async ackUtilityAlert(id: string, note: string, u: AuthUser) {
+    return this.prisma.serializable(async (tx) => {
+      const a = await tx.utilityAlert.findUnique({ where: { id } });
+      if (!a) throw new NotFoundException('Không có cảnh báo');
+      if (!can(u, [Role.ACCOUNTANT, Role.MANAGER, Role.HOUSEKEEPING], a.propertyId)) throw new ForbiddenException('Không có quyền ở cơ sở này');
+      if (a.ackAt) throw new BadRequestException('Cảnh báo đã được xử lý');
+      const n = await tx.utilityAlert.update({ where: { id }, data: { ackAt: new Date(), ackBy: u.username, ackNote: note } });
+      await this.audit.log(tx, { actor: u.username, propertyId: a.propertyId, action: 'utility.alert_ack', entity: 'utility_alert', entityId: id, after: { note } });
+      return n;
     });
   }
 

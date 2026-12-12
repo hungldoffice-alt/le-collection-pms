@@ -1,9 +1,9 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { Role } from '@lc/db';
 import { type IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
-import { InterCompanyDto, LeaseDto, UtilityReadingDto } from './dto';
+import { AckUtilityAlertDto, InterCompanyDto, LeaseDto, UtilityReadingDto } from './dto';
 import { FinanceService } from './finance.service';
 
 const FIN = [Role.ACCOUNTANT, Role.MANAGER];
@@ -31,6 +31,20 @@ export class FinanceController {
   @Get('properties/:propertyId/utility-readings')
   readings(@Param('propertyId') pid: string, @Query('meter') meter?: string) {
     return this.fin.readings(pid, meter);
+  }
+
+  @Allow([...FIN, Role.HOUSEKEEPING], 'param:propertyId')
+  @Get('properties/:propertyId/utility-alerts')
+  utilityAlerts(@Param('propertyId') pid: string, @Query('all') all?: string) {
+    return this.fin.utilityAlerts(pid, all === '1' || all === 'true');
+  }
+
+  @Allow([...FIN, Role.HOUSEKEEPING], 'any')
+  @Perm('HK.UTILITY.ALERT')
+  @HttpCode(200)
+  @Post('utility-alerts/:id/ack')
+  ackUtilityAlert(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AckUtilityAlertDto, @CurrentUser() u: AuthUser) {
+    return this.fin.ackUtilityAlert(id, dto.note, u);
   }
 
   @Allow(FIN, 'param:propertyId')

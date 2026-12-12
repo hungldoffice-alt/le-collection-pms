@@ -1,4 +1,4 @@
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MONEY = /^\d{1,15}$/;
@@ -17,7 +17,7 @@ export class LeaseDto {
 }
 
 export class UtilityReadingDto {
-  @IsIn(['ELECTRIC', 'WATER', 'GAS']) meter!: 'ELECTRIC' | 'WATER' | 'GAS';
+  @IsIn(['ELECTRIC', 'WATER', 'GAS', 'FUEL']) meter!: 'ELECTRIC' | 'WATER' | 'GAS' | 'FUEL';
   @IsOptional() @IsString() @Matches(/^[A-Z0-9_-]{1,30}$/) meterCode?: string;
   @Matches(DATE) readingDate!: string;
   @Matches(/^\d{1,13}(\.\d{1,3})?$/) reading!: string;
@@ -34,4 +34,8 @@ export class InterCompanyDto {
   @IsString() @MinLength(5) @MaxLength(200) description!: string;
   /** bộ phận chịu chi phí ở cơ sở nhận (USALI), ví dụ ROOMS, FNB, SPA, LAUNDRY */
   @IsOptional() @IsString() @MaxLength(20) usaliDept?: string;
+}
+
+export class AckUtilityAlertDto {
+  @IsString() @Length(3, 300) note!: string;
 }

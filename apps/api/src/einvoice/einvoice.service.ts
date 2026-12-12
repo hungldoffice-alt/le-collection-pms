@@ -4,6 +4,7 @@ import { BuyerType, EInvoiceKind as K, EInvoiceStatus as S, FolioStatus, Prisma,
 import { randomBytes } from 'crypto';
 import { can, type AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
+import { legalEntityFor } from '../common/legal-entity';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { EmailProvider } from '../messaging/providers';
 import { RedisService } from '../redis/redis.service';
@@ -59,10 +60,13 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
 
   /** Tiêu đề chuẩn cho bản in, file tải về. */
   async printHeader(propertyId: string | null) {
-    const [c, p] = await Promise.all([
+    const [c, p, le] = await Promise.all([
       this.prisma.companyProfile.findUnique({ where: { id: 'company' }, select: { name: true, nameEn: true, taxCode: true, address: true, phone: true, email: true, website: true } }),
       propertyId ? this.prisma.property.findUnique({ where: { id: propertyId }, select: { id: true, name: true, address: true } }) : Promise.resolve(null),
+      legalEntityFor(this.prisma, propertyId),
     ]);
+    // Phase 56: cơ sở thuộc pháp nhân riêng in tên, MST, địa chỉ của pháp nhân đó
+    if (le.organizationId) return { company: { name: le.name, nameEn: null, taxCode: le.taxCode, address: le.address, phone: le.phone, email: le.email, website: null }, property: p, logoPath: le.logoPath };
     return { company: c ?? { name: 'Le Collection', nameEn: null, taxCode: '', address: '', phone: null, email: null, website: null }, property: p };
   }
 
@@ -165,6 +169,9 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
     const s = await this.prisma.eInvoiceSeries.findUnique({ where: { propertyId } });
     if (!s || !s.isActive) throw new ConflictException(`Cơ sở ${propertyId} chưa bật ký hiệu hoá đơn máy tính tiền`);
     if (!(await this.company())) throw new ConflictException('Chưa nhập thông tin người bán (tên công ty, mã số thuế, địa chỉ)');
+    // Phase 56: cơ sở thuộc pháp nhân riêng phải có tài khoản hoá đơn của pháp nhân đó, không xuất dưới MST công ty chính
+    const le = await legalEntityFor(this.prisma, propertyId);
+    if (le.organizationId && !le.einvoiceReady) throw new ConflictException(`Cơ sở thuộc pháp nhân ${le.name} (MST ${le.taxCode}) chưa bật hoá đơn điện tử riêng: không xuất hoá đơn dưới MST công ty chính`);
     return s;
   }
 

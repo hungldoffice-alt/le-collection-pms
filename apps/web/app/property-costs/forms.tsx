@@ -3,7 +3,7 @@ import { DateInput } from '@/components/pms/date-input';
 import { useState, useTransition } from 'react';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { addInterCompany, addLease, addReading } from './actions';
+import { ackUtilityAlert, addInterCompany, addLease, addReading } from './actions';
 
 function useForm<T extends Record<string, string>>(init: T) {
   const [v, setV] = useState(init);
@@ -51,7 +51,7 @@ export function ReadingForm({ pid }: { pid: string }) {
   const [reset, setReset] = useState(false);
   return (
     <div className="flex flex-wrap items-end gap-2">
-      <select className={cn(ui.input, 'w-28')} {...f.bind('meter')}><option value="ELECTRIC">Điện</option><option value="WATER">Nước</option><option value="GAS">Gas</option></select>
+      <select className={cn(ui.input, 'w-28')} {...f.bind('meter')}><option value="ELECTRIC">Điện</option><option value="WATER">Nước</option><option value="GAS">Gas</option><option value="FUEL">Dầu (máy phát, lò hơi)</option></select>
       <input className={cn(ui.input, 'w-28')} placeholder="Mã đồng hồ" {...f.bind('meterCode')} />
       <DateInput className={cn(ui.input, 'w-40')} {...f.bind('readingDate')} />
       <input className={cn(ui.input, 'w-32')} placeholder="Chỉ số" inputMode="decimal" {...f.bind('reading')} />
@@ -72,6 +72,17 @@ export function InterCompanyForm({ props }: { props: { id: string; name: string 
       <input className={cn(ui.input, 'w-36')} placeholder="Số tiền (VND)" inputMode="numeric" {...f.bind('amount')} />
       <input className={cn(ui.input, 'w-64')} placeholder="Nội dung, vd Giặt là tháng 12" {...f.bind('description')} />
       <Submit label="Ghi phân bổ nội bộ" onRun={async () => { const r = await addInterCompany(clean(f.v)); if (!r.error) f.reset(); return r; }} />
+    </div>
+  );
+}
+
+/** Phase 54: ghi kết quả kiểm tra cảnh báo tiêu thụ bất thường */
+export function AckAlert({ id }: { id: string }) {
+  const [note, setNote] = useState('');
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input className={cn(ui.input, 'w-64')} placeholder="Kết quả kiểm tra (rò rỉ, hỏng van...)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <Submit label="Đã kiểm tra" onRun={() => (note.trim().length < 3 ? Promise.resolve({ error: 'Ghi kết quả kiểm tra (ít nhất 3 ký tự)' }) : ackUtilityAlert(id, note.trim()))} />
     </div>
   );
 }

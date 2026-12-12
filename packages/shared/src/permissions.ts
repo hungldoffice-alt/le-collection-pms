@@ -63,6 +63,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'FO.RES.NEW', module: 'FO', label: 'Tạo đặt phòng, đặt chờ, sao chép, đặt theo hợp đồng / đoàn', smile: 'RNewReservation, RCopyReservation, GNewReservation', roles: [FO, MG, SA] },
   { code: 'FO.RES.EDIT', module: 'FO', label: 'Sửa đặt phòng: đổi phòng, đổi ngày, giường phụ, ở ghép, dịch vụ kèm', smile: 'RChangeReservation, GChangeReservation, FD_Share', roles: [FO, MG, HK, SA] },
   { code: 'FO.RES.RATE', module: 'FO', label: 'Đổi giá phòng thủ công', smile: 'RChangeRate, RateOveride', roles: [FO, MG], sensitive: true },
+  { code: 'FO.UPSELL', module: 'FO', label: 'Mời khách nâng hạng phòng trước khi đến, nhận / huỷ lời mời thay khách', smile: '-', roles: [FO, MG, SA] },
   { code: 'FO.RES.RESTRICTION', module: 'FO', label: 'Nhận đặt phòng vi phạm giới hạn bán (ngừng bán, CTA, CTD, số đêm tối thiểu / tối đa), có lý do', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'FO.RES.OVERBOOK', module: 'FO', label: 'Bán vượt: nhận đặt phòng theo hạng khi hết phòng (trong giới hạn bán vượt), chuyển khách sang nơi khác', smile: 'ROverbooking', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'RM.OVERBOOK.LIMIT', module: 'FO', label: 'Đặt giới hạn bán vượt theo hạng phòng và ngày', smile: 'ROverbookingLimit', roles: [MG], sensitive: true, requiresAuditLog: true },
@@ -99,6 +100,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'HK.ASSIGN', module: 'HK', label: 'Phân công dọn phòng', smile: 'HKHousekeepingMessage', roles: [MG, FO] },
   { code: 'HK.OOO', module: 'HK', label: 'Khoá phòng hỏng (OOO / OOS) và trả lại', smile: 'HKOutOfOrder, HKOOS', roles: [MG, FO], sensitive: true },
   { code: 'HK.LINEN', module: 'HK', label: 'Giao nhận đồ vải với xưởng giặt (gửi, đếm nhận về), danh mục đồ vải', smile: '-', roles: [HK, MG] },
+  { code: 'HK.UTILITY.ALERT', module: 'HK', label: 'Xử lý cảnh báo điện, nước, gas tăng bất thường (kiểm tra rò rỉ, ghi kết quả)', smile: '-', roles: [HK, MG, AC] },
   { code: 'HK.LOSTFOUND', module: 'HK', label: 'Ghi nhận, trả đồ thất lạc', smile: 'HKItemLostAndFound', roles: [FO, HK, MG] },
   // Kinh doanh
   { code: 'SM.AGENT', module: 'SM', label: 'Tạo, sửa đại lý / công ty', smile: 'TANew, TAChange', roles: [SA, MG] },
@@ -147,6 +149,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'PC.RECEIVE', module: 'BO', label: 'Nhận hàng theo đơn mua', smile: 'IV_Receiving, IV_FinishPO', roles: [ST, AC, MG] },
   { code: 'FA.ASSET', module: 'BO', label: 'Ghi tăng, sửa, thanh lý tài sản', smile: 'FA_RegisterAsset, FA_ModifyAsset, FA_WriteOff', roles: [AC, MG] },
   { code: 'FA.DEPRECIATION', module: 'BO', label: 'Chạy, huỷ khấu hao và phân bổ', smile: 'FA_PostDepreciation', roles: [AC, MG] },
+  { code: 'FA.TRANSFER', module: 'BO', label: 'Điều chuyển tài sản giữa các cơ sở', smile: 'FA_Transfer', roles: [AC, MG], sensitive: true },
   // Nhân sự, lương
   { code: 'HR.EMPLOYEE', module: 'HR', label: 'Hồ sơ nhân viên', smile: 'HR Employee', roles: [MG, HRr] },
   { code: 'HR.CONTRACT', module: 'HR', label: 'Hợp đồng lao động', smile: 'HR Contract', roles: [MG, HRr], sensitive: true },
@@ -253,7 +256,7 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'IA', name: 'Kế toán doanh thu (kiểm soát thu)', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['FO.NA', 'CH.VOID', 'CH.REBATE', 'CH.TRANSFER', 'CH.EINVOICE', 'CH.EINVOICE.ADJUST'] },
   { code: 'GC', name: 'Thủ quỹ', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['CH.PAYMENT', 'POS.SHIFT', 'AR.PAYMENT', 'AP.PAYMENT'] },
   { code: 'COST', name: 'Kế toán giá thành, kho', department: 'Kế toán', roles: ['ACCOUNTANT', 'STOREKEEPER'], perms: ['IV.ITEM', 'IV.DOC', 'PC.RECEIVE'] },
-  { code: 'FA', name: 'Kế toán tài sản, công cụ', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['FA.ASSET', 'FA.DEPRECIATION', 'GL.JV'] },
+  { code: 'FA', name: 'Kế toán tài sản, công cụ', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['FA.ASSET', 'FA.DEPRECIATION', 'FA.TRANSFER', 'GL.JV'] },
   { code: 'PAYROLL', name: 'Kế toán lương', department: 'Kế toán', roles: ['ACCOUNTANT', 'HR'], perms: ['PAY.COMPUTE', 'HR.TIMESHEET', 'HR.SC'] },
   { code: 'PUR', name: 'Nhân viên mua hàng', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['PC.ORDER', 'PC.REQUEST', 'AP.VENDOR'] },
   { code: 'STORE', name: 'Thủ kho', department: 'Kế toán', roles: ['STOREKEEPER'], perms: ['IV.DOC', 'PC.RECEIVE', 'PC.REQUEST'] },

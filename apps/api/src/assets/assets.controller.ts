@@ -1,8 +1,8 @@
-import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { AssetStatus } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Perm } from '../auth/decorators';
-import { AllocationRuleDto, AssetDto, DepreciationRunDto, DisposeDto, JournalTemplateDto, PERIOD, PeriodDto, PostTemplateDto, ReverseRunDto, UpdateAllocationRuleDto, UpdateAssetDto, UpdateJournalTemplateDto } from './dto';
+import { AllocationRuleDto, AssetDto, DepreciationRunDto, DisposeDto, JournalTemplateDto, PERIOD, PeriodDto, PostTemplateDto, ReverseRunDto, TransferAssetDto, UpdateAllocationRuleDto, UpdateAssetDto, UpdateJournalTemplateDto } from './dto';
 import { AssetsService } from './assets.service';
 import { JournalsService } from './journals.service';
 
@@ -68,6 +68,14 @@ export class AssetsController {
   @Perm('FA.ASSET')
   dispose(@Param('id', ParseUUIDPipe) id: string, @Body() dto: DisposeDto, @CurrentUser() u: AuthUser) {
     return this.assets.dispose(u, id, dto);
+  }
+
+  @Post('assets/:id/transfer')
+  @Allow(R.FINANCE, 'any')
+  @Perm('FA.TRANSFER')
+  @HttpCode(200)
+  transfer(@Param('id', ParseUUIDPipe) id: string, @Body() dto: TransferAssetDto, @CurrentUser() u: AuthUser) {
+    return this.assets.transfer(u, id, dto);
   }
 
   // bút toán mẫu

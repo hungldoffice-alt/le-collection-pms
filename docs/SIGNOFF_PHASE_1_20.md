@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–52, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–56, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -18,7 +18,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #90 `fix/date-format`, #91 `feat/brand-logos`, #92 `feat/print-standard` | Yêu cầu 12/12: ngày dd/mm/yyyy, logo, chuẩn in / tải về | Chờ gộp |
 | #93 `fix/hardening-41-44` | 41–44 | Chờ gộp (sau #92) |
 | #94 `fix/hardening-45-48` | 45–48 | Chờ gộp (sau #93) |
-| PR này `fix/hardening-49-52` | 49–52 | Chờ gộp (sau #94) |
+| #95 `fix/hardening-49-52` | 49–52 | Chờ gộp (sau #94) |
+| PR này `fix/hardening-53-56` | 53–56 | Chờ gộp (sau #95) |
 
 ## Ma trận kiểm soát
 
@@ -123,6 +124,15 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 51 | Chặn thao tác rủi ro cao khi chưa có chứng chỉ | `@RequireSopCert` trong AuthGuard: Night Audit (`SOP_NIGHT_AUDIT`); hoàn tiền mặt (`SOP_CASHIER`); duyệt giá dưới sàn (`SOP_RATE_OVERRIDE`); chỉ chặn khi `SOP_CERT_ENFORCE` bật mã đó (mặc định tắt để không khoá người đang làm); quản trị chuỗi bỏ qua | `hardening-14.spec` |
 | 52 | Tách việc nặng khỏi API lễ tân | BullMQ (`JOB_QUEUE=redis`): Night Audit `{ async: true }` → 202 + `GET jobs/:id`; bản dự phòng, báo cáo định kỳ đẩy vào hàng đợi; `API_ROLE=api` tắt tác vụ nền ở bản sao HTTP, `dist/worker.js` chạy tác vụ nền; compose dịch vụ `worker` (profile `scale`, mặc định tắt) | `hardening-14.spec` (chế độ trong tiến trình), build |
 | 52 | Realtime nhiều bản sao | `REALTIME_ADAPTER=redis`: socket.io Redis adapter (`@socket.io/redis-adapter`); worker phát qua `@socket.io/redis-emitter`; web chỉ dùng websocket nên không cần sticky session | build |
+| 53 | Tài sản theo nhóm, phòng, bảo hành | `assets.category` (FFE, OSE, IT, VEHICLE, BUILDING, OTHER, CHECK CSDL), `room_id` (phòng cùng cơ sở), `serial_no`, `warranty_expires_at` | `hardening-15.spec` |
+| 53 | Điều chuyển tài sản giữa cơ sở | `POST assets/:id/transfer` quyền `FA.TRANSFER` (kế toán, quản lý, nhạy cảm): một bút toán chuyển nguyên giá 211 và hao mòn 214 (công cụ / trả trước chuyển giá trị còn lại 242) theo cơ sở; chặn khi đã chạy khấu hao từ tháng điều chuyển; khoá cùng khoá chạy khấu hao của hai cơ sở; bảng `asset_transfers` (CHECK hai cơ sở khác nhau) | `hardening-15.spec` |
+| 53 | Khấu hao dưới GOP | báo cáo `chain-pnl`: dòng khấu hao TSCĐ (bút toán `DEPRECIATION`, dòng "Khấu hao") tách khỏi chi phí hoạt động, cột Khấu hao TSCĐ và Sau khấu hao; phân bổ CCDC / trả trước vẫn là chi phí hoạt động | `hardening-15.spec` |
+| 54 | Cảnh báo điện, nước, gas, dầu tăng bất thường | mỗi lần ghi chỉ số: tiêu thụ / đêm phòng có khách (phòng bán, không tính Nội bộ) trong khoảng giữa hai lần đọc, không có khách thì / ngày; so trung bình `UTILITY_BASELINE_READINGS` (4) kỳ trước cùng đồng hồ, cần ít nhất `UTILITY_BASELINE_MIN` (2); vượt `UTILITY_SPIKE_PCT` (20%) → `utility_alerts` (một cảnh báo mỗi lần đọc), gửi `UTILITY_WEBHOOK_URL` / `ALERT_WEBHOOK_URL`; đồng hồ `FUEL` (dầu máy phát) | `hardening-15.spec` |
+| 54 | Kỹ thuật ghi kết quả kiểm tra | `POST utility-alerts/:id/ack` quyền `HK.UTILITY.ALERT`, ghi chú ≥ 3 ký tự, nhật ký `utility.alert_ack`; trang Chi phí cơ sở hiện cảnh báo chưa xử lý | `hardening-15.spec` |
+| 55 | Mời nâng hạng trước khi đến | `upgrade_offers`: đặt phòng đã xác nhận, đến trong `UPSELL_MIN_DAYS`–`UPSELL_MAX_DAYS` (1–2) ngày, không Nội bộ / sự kiện / bán vượt; hạng kế tiếp theo giá công bố; chỉ mời khi hạng đó trống nhiều hơn `UPSELL_BUFFER_ROOMS` (2) cho mọi đêm; phụ thu = chênh lệch × (100 − `UPSELL_DISCOUNT_PCT` 50)% làm tròn `UPSELL_ROUND_VND`; mỗi dòng phòng mời một lần; CHECK tổng = giá × đêm, chỉ một lời mời mở mỗi dòng phòng (unique một phần); quyền `FO.UPSELL`; trang `/upsell`; tự tạo theo lịch khi đặt `UPSELL_INTERVAL_MS` | `hardening-15.spec` |
+| 55 | Khách nhận qua link, nguyên tử | trang công khai `/upgrade/<mã 32 ký tự>` không hiện tên / liên hệ khách; nhận: khoá lời mời `FOR UPDATE`, kiểm hạn, đặt phòng chưa đổi, chọn phòng trống (ưu tiên sạch), chuyển mọi đêm, ghi folio bộ phận `ROOM_UPGRADE` (doanh thu phòng, chỉ hệ thống ghi, khoá `UPSELL:<id>`) trong một giao dịch; nhận lần hai 409 | `hardening-15.spec` |
+| 56 | Khung pháp nhân theo cơ sở (mặc định một công ty) | bảng `organizations` (mã, MST duy nhất, địa chỉ, loại OWNED / MANAGED / FRANCHISE, tài khoản VietQR, logo, đã có hoá đơn điện tử riêng); `properties.organization_id` (trống = công ty chính, RESTRICT); chỉ quản trị chuỗi thêm / sửa / gắn, lý do, nhật ký nhạy cảm; không đổi MST khi pháp nhân đã có hoá đơn | `hardening-15.spec` |
+| 56 | Chứng từ theo pháp nhân | `legalEntityFor`: tiêu đề in, file tải về, tài khoản VietQR theo pháp nhân của cơ sở; hoá đơn điện tử bị chặn cho cơ sở thuộc pháp nhân riêng chưa bật hoá đơn riêng (không xuất dưới MST công ty chính) | `hardening-15.spec`, `einvoice.spec`, `payments.spec` |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
 - MCP chỉ có công cụ đọc; tài khoản AI dùng vai trò VIEWER và không có quyền ghi.
@@ -130,6 +140,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 53–56 (không làm lại)
+- Sổ tài sản (TSCĐ, CCDC, trả trước), khấu hao đường thẳng theo tháng có khoá chống chạy trùng, huỷ lần chạy, thanh lý (`assets`, `asset_depreciations`).
+- Chỉ số điện nước theo đồng hồ, tiêu thụ, thành tiền (`utility_readings`, Phase 26); lãi lỗ toàn chuỗi có GOP, loại trừ nội bộ.
+- Đổi phòng giữ nguyên số đêm, khoá phòng, `UNIQUE(room_id, night)`; folio ghi theo bộ phận có khoá chống ghi trùng `source_key`.
+- Thông tin công ty (company_profile), ký hiệu hoá đơn theo cơ sở; VietQR theo `VIETQR_*`.
 
 ### Đã có sẵn trước Phase 49–52 (không làm lại)
 - Đề nghị mua → duyệt → đơn mua → nhận hàng theo dòng PO, chặn nhận vượt số đặt (khoá `FOR UPDATE`), huỷ phiếu nhập trả lại số đã nhận.
@@ -180,6 +196,11 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 51 `SUPER_ADMIN`: hệ thống dùng `ADMIN`; quản trị chuỗi được bỏ qua kiểm chứng chỉ (tài khoản kỹ thuật, không gắn nhân viên).
 - 52 đồng bộ OTA hàng loạt: không có (OneCMS chỉ đọc). Xuất PDF / Excel theo yêu cầu vẫn chạy ngay (nhỏ); báo cáo định kỳ và bản dự phòng đi hàng đợi. Chạy nhiều bản sao API cần cân bằng tải phía trước (Caddy) — mặc định vẫn một máy chủ.
 
+- 53 `AssetTag` / mã vạch: dùng mã tài sản có sẵn và số serial; chưa in nhãn.
+- 54 đọc đồng hồ tự động (IoT, BMS): chưa có thiết bị; chỉ số vẫn nhập tay.
+- 55 đẩy giá nâng hạng lên OTA / kênh: không (OneCMS chỉ đọc); gửi link cho khách qua tin nhắn chưa tự động (mẫu tin đang tắt), lễ tân chép link gửi.
+- 56 tách sổ kế toán theo pháp nhân (sổ cái, báo cáo thuế, MISA riêng): không làm theo quyết định 11/12 "Chung một công ty"; chỉ có khung, mặc định mọi cơ sở thuộc công ty chính.
+
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
 - Jest từng bộ (chạy cả bộ một lần có lỗi chéo dữ liệu có từ trước, xem PR #79).
@@ -198,6 +219,9 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Thời gian chờ chuyển khoản đặt online (`BOOKING_PAYMENT_TTL_MINUTES`, mặc định 20 phút).
 - Phiếu quà tặng hết hạn còn số dư: ghi thu nhập (TK 711 hay 5113) hay gia hạn. Hệ thống chỉ báo cáo, không tự ghi; kế toán trưởng quyết.
 - Ai giữ mốc đầu chuỗi nhật ký (ghi vào biên bản mỗi tháng / mỗi lần kiểm toán).
+- Ngưỡng cảnh báo điện nước (`UTILITY_SPIKE_PCT`, mặc định 20%) và ai nhận cảnh báo (`UTILITY_WEBHOOK_URL`).
+- Mời nâng hạng: mức giảm so với chênh lệch giá (`UPSELL_DISCOUNT_PCT`, mặc định 50%), số phòng giữ lại (`UPSELL_BUFFER_ROOMS`, 2), có tự tạo lời mời hằng ngày không (`UPSELL_INTERVAL_MS`).
+- Phase 56: giữ một công ty hay khai báo pháp nhân riêng cho cơ sở nào (đang hỏi trên thẻ quyết định).
 - Có hợp đồng chủ sở hữu thật không (căn hộ, phòng gửi khai thác): phí quản lý, quỹ FF&E, số đêm tự ở, ngày cấm.
 - Bật mẫu tin xác nhận đặt phòng / nhắc cọc (đang tắt) và số ngày nhắc cọc trước ngày đến (`DEPOSIT_REMINDER_DAYS`, mặc định 7).
 - Danh sách xe, giá đưa đón chuẩn từng tuyến, ai được miễn phí chuyến.

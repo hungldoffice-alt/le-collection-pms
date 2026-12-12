@@ -16,3 +16,4 @@ const post = (path: string, body: unknown) => api(path, { method: 'POST', body: 
 export const addLease = async (pid: string, body: Record<string, unknown>) => run(() => post(`/properties/${pid}/leases`, body));
 export const addReading = async (pid: string, body: Record<string, unknown>) => run(() => post(`/properties/${pid}/utility-readings`, body));
 export const addInterCompany = async (body: Record<string, unknown>) => run(() => post('/intercompany-charges', body));
+export const ackUtilityAlert = async (id: string, note: string) => run(() => post(`/utility-alerts/${id}/ack`, { note }));

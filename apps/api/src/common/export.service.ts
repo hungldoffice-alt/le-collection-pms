@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthUser } from '../auth/auth.types';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
+import { legalEntityFor } from './legal-entity';
 import { AuditService } from './audit.service';
 import { attachment, exportFilename, gridToTable, tableToXlsx, XLSX_TYPE, type ExportMeta, type TableData } from './xlsx';
 
@@ -28,10 +29,10 @@ export class ExportService {
 
   async meta(propertyId?: string | null, user?: string): Promise<ExportMeta> {
     const [c, p] = await Promise.all([
-      this.prisma.companyProfile.findUnique({ where: { id: 'company' }, select: { name: true, taxCode: true, address: true } }).catch(() => null),
+      legalEntityFor(this.prisma, propertyId).catch(() => null), // Phase 56: pháp nhân của cơ sở (mặc định công ty chính)
       propertyId ? this.prisma.property.findUnique({ where: { id: propertyId }, select: { name: true } }).catch(() => null) : Promise.resolve(null),
     ]);
-    return { company: c?.name ?? 'Le Collection', taxCode: c?.taxCode, address: c?.address, property: p?.name ?? (propertyId ? propertyId : 'Toàn chuỗi'), user, at: new Date() };
+    return { company: c?.name ?? 'Le Collection', taxCode: c?.taxCode || undefined, address: c?.address || undefined, property: p?.name ?? (propertyId ? propertyId : 'Toàn chuỗi'), user, at: new Date() };
   }
 
   async xlsxBuffer(spec: ExportSpec, user?: string) {
