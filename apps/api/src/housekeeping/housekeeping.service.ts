@@ -4,6 +4,7 @@ import { conciergePreset, fromDbDate, nightsBetween, toDbDate } from '@lc/shared
 import type { AuthUser } from '../auth/auth.types';
 import { can } from '../auth/auth.types';
 import { toAuthUser } from '../auth/auth.guard';
+import { FolioService } from '../folio/folio.service';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
 import { isUniqueViolation, PrismaService } from '../prisma/prisma.service';
@@ -34,6 +35,7 @@ export class HousekeepingService {
     private readonly inventory: InventoryService,
     private readonly audit: AuditService,
     private readonly rt: RealtimeGateway,
+    private readonly folio: FolioService,
   ) {}
 
   async board(propertyId: string, user: AuthUser, onlyMine = false) {
@@ -44,7 +46,7 @@ export class HousekeepingService {
     const rooms = await this.prisma.room.findMany({
       where: { propertyId, isActive: true, kind: { not: RoomKind.WHOLE_VILLA } },
       orderBy: { number: 'asc' },
-      select: { id: true, number: true, hkStatus: true, roomType: { select: { name: true, isSellable: true } }, parents: { select: { parentRoomId: true } } },
+      select: { id: true, number: true, hkStatus: true, turnoverAt: true, roomType: { select: { name: true, isSellable: true } }, parents: { select: { parentRoomId: true } } },
     });
     const ids = rooms.flatMap((r) => [r.id, ...r.parents.map((p) => p.parentRoomId)]);
     const nights = await this.prisma.roomNight.findMany({
@@ -79,7 +81,8 @@ export class HousekeepingService {
       const a = assigns.find((x) => x.roomId === r.id);
       // Ưu tiên: phòng có khách đến hôm nay mà chưa sạch, rồi phòng trả, rồi phòng khách ở tiếp, cuối cùng phòng trống.
       const dirty = r.hkStatus === S.DIRTY || r.hkStatus === S.CLEANING;
-      const priority = front === 'OUT_OF_ORDER' ? 9 : (front === 'ARRIVAL' || front === 'DUE_OUT_ARRIVAL') && dirty ? 1 : front === 'DUE_OUT' ? 2 : front === 'OCCUPIED' && dirty ? 3 : dirty ? 4 : 5;
+      const turnover = dirty && !!r.turnoverAt; // khách vừa trả phòng: dọn gấp
+      const priority = front === 'OUT_OF_ORDER' ? 9 : (front === 'ARRIVAL' || front === 'DUE_OUT_ARRIVAL') && dirty ? 1 : front === 'DUE_OUT' || turnover ? 2 : front === 'OCCUPIED' && dirty ? 3 : dirty ? 4 : 5;
       return {
         id: r.id,
         number: r.number,
@@ -95,6 +98,7 @@ export class HousekeepingService {
         requests: reqs.filter((q) => q.roomId === r.id).map((q) => ({ id: q.id, kind: q.kind, status: q.status, text: (q.preset ? conciergePreset(q.preset)?.vi : null) ?? q.message ?? '', note: q.preset && q.message ? q.message : null, preferredTime: q.preferredTime })),
         // Phòng vừa trả vừa đến: khách đang trả phòng để lễ tân thao tác ngay trên sơ đồ phòng
         departing: departing && arriving && lRes ? { id: lRes.id, code: lRes.code, guest: lRes.guest.fullName } : null,
+        turnover,
         outOfOrderId: tonight?.kind === RoomNightKind.OUT_OF_ORDER ? (tonight.outOfOrderId ?? null) : null,
         priority,
       };
@@ -103,6 +107,36 @@ export class HousekeepingService {
     list.sort((a, b) => a.priority - b.priority || a.number.localeCompare(b.number));
     const count = (s: HousekeepingStatus) => out.filter((r) => r.hkStatus === s).length;
     return { propertyId, businessDate: fromDbDate(bd), summary: { dirty: count(S.DIRTY), cleaning: count(S.CLEANING), clean: count(S.CLEAN), inspected: count(S.INSPECTED), outOfOrder: out.filter((r) => r.frontStatus === 'OUT_OF_ORDER').length }, rooms: list };
+  }
+
+  /**
+   * Kiểm phòng trước khi khách trả phòng (buồng phòng): ghi đã kiểm, ghi chú hư hỏng, và minibar khách dùng vào folio chính.
+   * Lễ tân thấy cờ "đã kiểm" trên danh sách khách đi trước khi trả phòng / hoàn cọc.
+   */
+  async departureCheck(reservationId: string, dto: { roomId: string; note?: string; minibar?: { description: string; gross: string; quantity?: number }[] }, user: AuthUser) {
+    const out = await this.prisma.$transaction(async (tx) => {
+      const res = await tx.reservation.findUnique({ where: { id: reservationId }, include: { rooms: { include: { room: { select: { number: true } } } }, folios: { where: { status: 'OPEN' }, orderBy: { createdAt: 'asc' } } } });
+      if (!res) throw new NotFoundException('Không có đặt phòng');
+      if (res.status !== ReservationStatus.CHECKED_IN) throw new ConflictException('Chỉ kiểm phòng khi khách đang ở');
+      const rr = res.rooms.find((x) => x.roomId === dto.roomId);
+      if (!rr) throw new BadRequestException('Phòng không thuộc đặt phòng này');
+      const items = dto.minibar ?? [];
+      if (items.length && !res.folios.length) throw new ConflictException('Đặt phòng không còn folio mở để ghi minibar');
+      const property = await tx.property.findUniqueOrThrow({ where: { id: res.propertyId } });
+      let posted = 0n;
+      for (const it of items) {
+        const gross = BigInt(it.gross);
+        if (gross <= 0n) throw new BadRequestException('Số tiền minibar phải lớn hơn 0');
+        await this.folio.chargeTx(tx, { folioId: res.folios[0].id, property, department: 'MINIBAR', gross, description: `Minibar phòng ${rr.room.number}: ${it.description}`, quantity: it.quantity, actor: user.username });
+        posted += gross;
+      }
+      const now = new Date();
+      await tx.reservationRoom.update({ where: { id: rr.id }, data: { departureCheckedAt: now, departureCheckedBy: user.fullName || user.username, departureNote: dto.note?.trim() || null } });
+      await this.audit.log(tx, { actor: user.username, propertyId: res.propertyId, action: 'room.departure_check', entity: 'reservation', entityId: res.id, after: { room: rr.room.number, minibarItems: items.length, minibarTotal: posted.toString(), note: dto.note ?? null } });
+      return { propertyId: res.propertyId, reservationId: res.id, room: rr.room.number, checkedAt: now, minibarTotal: posted };
+    });
+    this.rt.emit([`property:${out.propertyId}`, `folio-res:${out.reservationId}`], 'room.departure_checked', { reservationId: out.reservationId, room: out.room, minibarTotal: out.minibarTotal });
+    return out;
   }
 
   /**
@@ -168,7 +202,8 @@ export class HousekeepingService {
         if (!undo) throw new ConflictException('Không hoàn tác được: đã quá 10 phút hoặc phòng đã được người khác đổi');
       } else if (!NEXT[cur.hkStatus].includes(to)) throw new ConflictException(`Không chuyển được từ ${cur.hkStatus} sang ${to}`);
       const oos = to === S.OUT_OF_SERVICE ? { oosReason: note?.trim() ?? null, oosUntil: until ? toDbDate(until) : null } : cur.hkStatus === S.OUT_OF_SERVICE ? { oosReason: null, oosUntil: null } : {};
-      const upd = await tx.room.update({ where: { id: roomId }, data: { hkStatus: to, ...oos } });
+      // phòng đã sạch / đã kiểm: hết cờ dọn gấp sau trả phòng
+      const upd = await tx.room.update({ where: { id: roomId }, data: { hkStatus: to, ...oos, ...(to === S.CLEAN || to === S.INSPECTED ? { turnoverAt: null } : {}) } });
       await this.audit.log(tx, { actor: user.username, propertyId: cur.propertyId, action: 'room.hk_status', entity: 'room', entityId: roomId, before: { hkStatus: cur.hkStatus }, after: { hkStatus: to, note, ...(undo ? { revert: true } : {}) } });
       return upd;
     });

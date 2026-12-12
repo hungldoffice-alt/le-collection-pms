@@ -1,5 +1,6 @@
 import { HousekeepingStatus } from '@lc/db';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEnum, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEnum, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -24,4 +25,15 @@ export class OutOfOrderDto {
   @IsString() @MinLength(3) @MaxLength(500) reason: string;
   /** Số phiếu sửa chữa / yêu cầu kỹ thuật */
   @IsOptional() @IsString() @MaxLength(60) ticketRef?: string;
+}
+
+export class MinibarItemDto {
+  @IsString() @MaxLength(120) description: string;
+  @Matches(/^\d{1,12}$/) gross: string;
+  @IsOptional() @IsInt() @Min(1) @Max(99) quantity?: number;
+}
+export class DepartureCheckDto {
+  @IsUUID() roomId: string;
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => MinibarItemDto) minibar?: MinibarItemDto[];
 }

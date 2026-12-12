@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestj
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
-import { AssignDto, OutOfOrderDto, SetHkStatusDto } from './dto';
+import { AssignDto, DepartureCheckDto, OutOfOrderDto, SetHkStatusDto } from './dto';
 import { HousekeepingService } from './housekeeping.service';
 
 const HK = [Role.HOUSEKEEPING, Role.MANAGER, Role.FRONT_OFFICE];
@@ -23,6 +23,14 @@ export class HousekeepingController {
   @Get('properties/:propertyId/housekeeping')
   board(@Param('propertyId') propertyId: string, @CurrentUser() u: AuthUser, @Query('mine') mine?: string) {
     return this.hk.board(propertyId, u, mine === '1' || mine === 'true');
+  }
+
+  /** Kiểm phòng / minibar trước khi khách trả phòng; minibar ghi vào folio */
+  @Allow(HK, 'reservation')
+  @Post('reservations/:id/departure-check')
+  @Perm('HK.STATUS')
+  departureCheck(@Param('id', ParseUUIDPipe) id: string, @Body() dto: DepartureCheckDto, @CurrentUser() u: AuthUser) {
+    return this.hk.departureCheck(id, dto, u);
   }
 
   @Allow(HK, 'room')

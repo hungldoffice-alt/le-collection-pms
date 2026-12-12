@@ -42,6 +42,7 @@ export class ComplianceController {
   @Allow(R.FRONT, 'param:propertyId')
   @Sensitive()
   @Get('properties/:propertyId/residence.csv')
+  @Perm('FO.RESIDENCE') // xuất file khai báo lưu trú chứa số giấy tờ: cần quyền khai báo; mỗi lần xuất ghi nhật ký nhạy cảm (residence.export)
   async csv(@Param('propertyId') pid: string, @Query() q: ResidenceCsvQuery, @CurrentUser() u: AuthUser, @Res() res: Response) {
     const f = await this.residence.csv(pid, q.date, q.kind, q.pending === '1', u.username);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -69,6 +70,7 @@ export class ComplianceController {
   @Allow(PRIVACY, 'guest')
   @Sensitive()
   @Get('privacy/guests/:id/export')
+  @Perm('FO.GUEST.EXPORT') // xuất toàn bộ dữ liệu của một khách; ghi nhật ký privacy.export
   exportData(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
     return this.privacy.exportData(id, u.username);
   }
