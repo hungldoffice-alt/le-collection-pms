@@ -33,7 +33,11 @@ describe('Hồ sơ khách và gộp trùng', () => {
   it('phát hiện trùng theo số điện thoại, gộp chuyển đặt phòng và giữ thông tin', async () => {
     const phone = `09${Date.now().toString().slice(-8)}`;
     const a = await book({ fullName: 'Phạm Minh Châu', phone, email: `chau${phone}@example.com` });
-    const b = await book({ fullName: 'Pham Minh Chau', phone: `+84 ${phone.slice(1)}`, nationality: 'VN' });
+    // Phase 112: cùng số và gần như cùng họ tên thì tự dùng lại hồ sơ; người khác dùng chung số (người nhà đặt hộ) thì tạo hồ sơ riêng, báo nghi trùng
+    const same = await book({ fullName: 'Pham Minh Chau', phone: `+84 ${phone.slice(1)}` });
+    expect((await ctx.prisma.reservation.findUniqueOrThrow({ where: { id: same.id } })).guestId).toBe((await ctx.prisma.reservation.findUniqueOrThrow({ where: { id: a.id } })).guestId);
+    await ctx.http().post(`/api/reservations/${same.id}/cancel`).send({ reason: 'dọn dữ liệu thử' }).expect(201);
+    const b = await book({ fullName: 'Phạm Thu Trang', phone: `+84 ${phone.slice(1)}`, nationality: 'VN' });
     const ra = await ctx.prisma.reservation.findUniqueOrThrow({ where: { id: a.id } });
     const rb = await ctx.prisma.reservation.findUniqueOrThrow({ where: { id: b.id } });
 
@@ -50,7 +54,7 @@ describe('Hồ sơ khách và gộp trùng', () => {
     expect(m).toMatchObject({ merged: 1, reservationsMoved: 1 });
     const kept = (await ctx.http().get(`/api/guests/${ra.guestId}`).expect(200)).body;
     expect(kept).toMatchObject({ vip: 'VIP2', tags: ['Trăng mật'], preferences: 'Tầng cao, gối mềm', nationality: 'VN', notes: 'Khách quen' });
-    expect(kept.reservations.map((r: { code: string }) => r.code).sort()).toEqual([a.code, b.code].sort());
+    expect(kept.reservations.map((r: { code: string }) => r.code).sort()).toEqual([a.code, same.code, b.code].sort());
     expect(kept.mergedFrom.map((x: { id: string }) => x.id)).toEqual([rb.guestId]);
     expect(kept.duplicates).toEqual([]);
 

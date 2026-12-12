@@ -102,7 +102,10 @@ async function Contracts({ pid, canSell, canBook }: { pid: string; canSell: bool
                   {c.rateType === 'NET' ? 'Giá net' : `Hoa hồng ${c.commissionBp / 100}%`} · hiệu lực {dmy(c.validFrom)} → {dmy(c.validTo)} · {c.allotmentKind === 'HARD' ? 'không tự nhả, tính tiền phòng không dùng' : `nhả allotment trước ${c.cutoffDays} ngày`} · {c._count.reservations} đặt phòng
                 </div>
               </div>
-              {canSell && <ContractToggle id={c.id} active={c.isActive} />}
+              <div className="flex items-center gap-2">
+                <Link href={`/sales/contracts/${c.id}`} className="text-xs text-primary underline-offset-2 hover:underline">FOC, thưởng sản lượng</Link>
+                {canSell && <ContractToggle id={c.id} active={c.isActive} />}
+              </div>
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
               {c.rates.map((r) => <span key={r.roomTypeId} className="rounded bg-muted px-2 py-1">{r.roomType.name}: <b>{vnd(r.rate)}</b> <span className="text-muted-foreground">(giá công bố {vnd(r.roomType.baseRate)})</span></span>)}

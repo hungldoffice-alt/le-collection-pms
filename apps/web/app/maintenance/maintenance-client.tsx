@@ -1,11 +1,11 @@
 'use client';
 import { useState, useTransition } from 'react';
-import { EQUIPMENT_LABEL, EQUIPMENT_TYPES, type EquipmentType } from '@lc/shared';
+import { EQUIPMENT_LABEL, EQUIPMENT_TYPES, fmtDate, fmtDateTime, type EquipmentType } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import { NumInput } from '@/components/ui/num-input';
 import { ui } from '@/lib/ui';
-import { cancelWorkOrder, completeWorkOrder, openWorkOrder, scanHealth, setEquipment, startWorkOrder } from './actions';
-import type { WorkOrderRow } from './types';
+import { assetCoverage, cancelWorkOrder, completeWorkOrder, openWorkOrder, scanHealth, setEquipment, startWorkOrder } from './actions';
+import type { Coverage, WorkOrderRow } from './types';
 
 export function OpenWorkOrderForm({ pid, assets }: { pid: string; assets: { id: string; code: string; name: string }[] }) {
   const [assetId, setAssetId] = useState('');
@@ -13,10 +13,12 @@ export function OpenWorkOrderForm({ pid, assets }: { pid: string; assets: { id: 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [msg, setMsg] = useState('');
+  const [cov, setCov] = useState<Coverage | null>(null);
   const [pending, start] = useTransition();
   return (
+    <div className="space-y-2">
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <select value={assetId} onChange={(e) => setAssetId(e.target.value)} className="rounded-md border border-border bg-background px-2 py-1.5">
+      <select value={assetId} onChange={(e) => { const id = e.target.value; setAssetId(id); setCov(null); if (id) start(async () => { const r = await assetCoverage(pid, id); if (r.data) setCov(r.data); }); }} className="rounded-md border border-border bg-background px-2 py-1.5">
         <option value="">Không gắn thiết bị</option>
         {assets.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
       </select>
@@ -32,6 +34,28 @@ export function OpenWorkOrderForm({ pid, assets }: { pid: string; assets: { id: 
         if (!r.error) { setTitle(''); setDescription(''); }
       })}>Mở phiếu</button>
       {msg && <span className="text-xs text-muted-foreground">{msg}</span>}
+    </div>
+    {cov && <CoverageNote c={cov} corrective={kind === 'CORRECTIVE'} />}
+    </div>
+  );
+}
+
+/** Phase 107: thiết bị còn bảo hành thì gọi hãng trước khi tự sửa; phụ tùng sẵn có trong kho */
+function CoverageNote({ c, corrective }: { c: Coverage; corrective: boolean }) {
+  const w = c.warranty;
+  return (
+    <div className="rounded-md border border-border bg-muted/40 p-2 text-xs">
+      {w.active ? (
+        <div className="text-info">
+          Còn bảo hành đến {w.expiresAt ? fmtDate(w.expiresAt) : '—'}{w.supplier ? `: ${w.supplier.name}` : ''}{w.supplier?.phone ? `, ${w.supplier.phone}` : ''}{w.contact ? ` (${w.contact})` : ''}.
+          {corrective && w.slaHours ? ` Mở phiếu bây giờ thì hãng phải phản hồi trước ${w.respondBy ? fmtDateTime(w.respondBy) : ''} (${w.slaHours} giờ).` : ''} Gọi hãng trước khi tự tháo sửa để không mất bảo hành.
+        </div>
+      ) : (
+        <div className="text-muted-foreground">{w.expiresAt ? `Hết bảo hành từ ${fmtDate(w.expiresAt)}.` : 'Chưa khai báo bảo hành.'}</div>
+      )}
+      {c.spares.length > 0 && (
+        <div className="mt-1">Phụ tùng: {c.spares.map((p) => `${p.item.name} còn ${p.onHand} ${p.item.unit}${p.shortfall ? ` (thiếu ${p.shortfall})` : ''}`).join('; ')}</div>
+      )}
     </div>
   );
 }

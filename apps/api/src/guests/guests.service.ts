@@ -1,10 +1,11 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, Role } from '@lc/db';
-import { fromDbDate, toDbDate } from '@lc/shared';
+import { fromDbDate, tierRank, toDbDate } from '@lc/shared';
 import { hasPerm, type AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
-import type { GuestListQuery, MergeGuestsDto, UpdateGuestDto } from './dto';
+import type { AddPreferenceDto, GuestListQuery, MergeGuestsDto, UpdateGuestDto } from './dto';
+import { goldenProfile, type GoldenProfile } from './identity';
 import { guestIdsByName, likeSafe } from '../common/name-search';
 
 const CRM_ROLES: Role[] = [Role.FRONT_OFFICE, Role.MANAGER, Role.SALES];
@@ -124,7 +125,81 @@ export class GuestsService {
       mergedFrom: merged,
       mergedInto: target,
       duplicates: g.mergedIntoId || g.anonymizedAt ? [] : await this.candidates(g),
+      golden: g.anonymizedAt ? null : serializeGolden(await goldenProfile(this.prisma, id)),
+      canEditPrefs: hasPerm(u, 'FO.GUEST.PREF', null),
     };
+  }
+
+  /** Phase 112: hồ sơ hợp nhất (giá trị trọn đời, hạng gợi ý, sở thích) */
+  async golden(id: string, u: AuthUser) {
+    await this.visible(id, u);
+    return serializeGolden(await goldenProfile(this.prisma, id));
+  }
+
+  /**
+   * Phase 112: nhân viên nhà hàng, spa cũng ghi được dị ứng / ăn kiêng cho khách đang phục vụ: khách có đặt phòng hoặc lịch spa ở cơ sở của mình.
+   * Lễ tân, quản lý, kinh doanh theo phạm vi hồ sơ khách như cũ.
+   */
+  private async prefVisible(id: string, u: AuthUser) {
+    const props = this.scope(u);
+    if (!props) return this.visible(id, u);
+    const mine = u.roles.filter((r) => r.propertyId).map((r) => r.propertyId as string);
+    const any = u.roles.some((r) => r.propertyId === null && (r.role === Role.FNB || r.role === Role.SPA));
+    const g = await this.prisma.guest.findUnique({ where: { id }, select: { id: true, mergedIntoId: true, anonymizedAt: true } });
+    if (!g) throw new NotFoundException('Không có khách');
+    if (any) return g;
+    const hit = await this.prisma.guest.count({
+      where: { id, OR: [{ reservations: { some: { propertyId: { in: mine } } } }, { spaAppointments: { some: { propertyId: { in: mine } } } }] },
+    });
+    if (!hit) throw new NotFoundException('Không có khách');
+    return g;
+  }
+
+  async preferences(id: string, u: AuthUser) {
+    await this.prefVisible(id, u);
+    return this.prisma.guestPreference.findMany({ where: { guestId: id, removedAt: null }, orderBy: [{ category: 'asc' }, { createdAt: 'asc' }] });
+  }
+
+  async addPreference(id: string, dto: AddPreferenceDto, u: AuthUser) {
+    const g = await this.prefVisible(id, u);
+    if (g.mergedIntoId) throw new ConflictException('Hồ sơ đã gộp vào hồ sơ khác, ghi sở thích ở hồ sơ giữ lại');
+    if (g.anonymizedAt) throw new ConflictException('Hồ sơ đã ẩn danh');
+    const value = dto.value.trim().replace(/\s+/g, ' ');
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM guests WHERE id = ${id}::uuid FOR UPDATE`;
+      const dup = await tx.guestPreference.findFirst({ where: { guestId: id, category: dto.category, removedAt: null, value: { equals: value, mode: 'insensitive' } } });
+      if (dup) throw new ConflictException('Khách đã có ghi chú này');
+      const p = await tx.guestPreference.create({ data: { guestId: id, category: dto.category, value, note: dto.note?.trim() || null, createdBy: u.username } });
+      // Dị ứng là dữ liệu sức khoẻ: ghi nhật ký nhạy cảm
+      await this.audit.log(tx, { actor: u.username, action: 'guest.pref_add', entity: 'guest', entityId: id, after: { id: p.id, category: p.category, value: p.value }, sensitive: p.category === 'ALLERGY' });
+      return p;
+    });
+  }
+
+  async removePreference(id: string, prefId: string, reason: string | undefined, u: AuthUser) {
+    await this.prefVisible(id, u);
+    return this.prisma.$transaction(async (tx) => {
+      const p = await tx.guestPreference.findFirst({ where: { id: prefId, guestId: id } });
+      if (!p) throw new NotFoundException('Không có ghi chú này');
+      if (p.removedAt) throw new ConflictException('Ghi chú đã xoá');
+      const out = await tx.guestPreference.update({ where: { id: prefId }, data: { removedAt: new Date(), removedBy: u.username } });
+      await this.audit.log(tx, { actor: u.username, action: 'guest.pref_remove', entity: 'guest', entityId: id, before: { id: p.id, category: p.category, value: p.value }, after: { reason: reason?.trim() || undefined }, sensitive: p.category === 'ALLERGY' });
+      return out;
+    });
+  }
+
+  /** Phase 112: áp hạng gợi ý (chỉ nâng hạng; hạ hạng sửa tay ở hồ sơ). Ghi nhật ký kèm số đêm, giá trị trọn đời làm căn cứ. */
+  async applyTier(id: string, u: AuthUser) {
+    await this.visible(id, u);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM guests WHERE id = ${id}::uuid FOR UPDATE`;
+      const gp = await goldenProfile(tx, id);
+      if (!gp.suggestedTier) throw new ConflictException('Khách chưa đủ điều kiện hạng nào');
+      if (tierRank(gp.suggestedTier) <= tierRank(gp.vip)) throw new ConflictException(`Khách đã ở hạng ${gp.vip}, không cần nâng`);
+      const g = await tx.guest.update({ where: { id }, data: { vip: gp.suggestedTier } });
+      await this.audit.log(tx, { actor: u.username, action: 'guest.tier_apply', entity: 'guest', entityId: id, before: { vip: gp.vip }, after: { vip: gp.suggestedTier, reason: gp.tierReason, nights: gp.nights, ltvNet: gp.ltv.net.toString() } });
+      return { id: g.id, vip: g.vip };
+    });
   }
 
   /** Phase 62: xem đầy đủ số giấy tờ (và liên hệ) của một khách: quyền FO.GUEST.PII, lý do, nhật ký nhạy cảm guest.pii_access */
@@ -136,21 +211,21 @@ export class GuestsService {
     return g;
   }
 
-  /** Hồ sơ có thể trùng với một khách: cùng số điện thoại, email, số giấy tờ, hoặc cùng họ tên và ngày sinh. */
-  private async candidates(g: { id: string; fullName: string; phone: string | null; email: string | null; idNumber: string | null; dateOfBirth: Date | null }) {
-    const ph = digits(g.phone);
+  /** Hồ sơ có thể trùng với một khách: cùng số điện thoại, email, số giấy tờ, hoặc cùng họ tên (không dấu, bỏ thứ tự) và ngày sinh. */
+  private async candidates(g: { id: string; phoneE164: string | null; emailNorm: string | null; idNumberNorm: string | null; nameKey: string | null; dateOfBirth: Date | null }) {
     const or: Prisma.GuestWhereInput[] = [];
-    if (ph.length >= 8) or.push({ phone: { contains: ph.slice(-9) } });
-    if (g.email) or.push({ email: { equals: g.email, mode: 'insensitive' } });
-    if (g.idNumber) or.push({ idNumber: { equals: g.idNumber, mode: 'insensitive' } });
-    or.push({ fullName: { equals: g.fullName.trim(), mode: 'insensitive' } });
+    if (g.phoneE164) or.push({ phoneE164: g.phoneE164 });
+    if (g.emailNorm) or.push({ emailNorm: g.emailNorm });
+    if (g.idNumberNorm) or.push({ idNumberNorm: g.idNumberNorm });
+    if (g.nameKey) or.push({ nameKey: g.nameKey });
+    if (!or.length) return [];
     const list = await this.prisma.guest.findMany({ where: { id: { not: g.id }, mergedIntoId: null, anonymizedAt: null, OR: or }, take: 20, include: { reservations: { select: { code: true }, orderBy: { checkIn: 'desc' }, take: 3 } } });
     return list.map((x) => {
       const why: DuplicateReason[] = [];
-      if (ph.length >= 8 && digits(x.phone).endsWith(ph.slice(-9))) why.push('PHONE');
-      if (g.email && x.email?.toLowerCase() === g.email.toLowerCase()) why.push('EMAIL');
-      if (g.idNumber && x.idNumber?.toUpperCase() === g.idNumber.toUpperCase()) why.push('ID');
-      const sameName = x.fullName.trim().toLowerCase() === g.fullName.trim().toLowerCase();
+      if (g.phoneE164 && x.phoneE164 === g.phoneE164) why.push('PHONE');
+      if (g.emailNorm && x.emailNorm === g.emailNorm) why.push('EMAIL');
+      if (g.idNumberNorm && x.idNumberNorm === g.idNumberNorm) why.push('ID');
+      const sameName = !!g.nameKey && x.nameKey === g.nameKey;
       if (sameName && g.dateOfBirth && x.dateOfBirth?.getTime() === g.dateOfBirth.getTime()) why.push('NAME_DOB');
       else if (sameName) why.push('NAME');
       return { id: x.id, fullName: x.fullName, phone: mask(x.phone), email: maskEmail(x.email), reasons: why, reservations: x.reservations.map((r) => r.code) };
@@ -163,21 +238,20 @@ export class GuestsService {
     const inScope = props ? Prisma.sql`AND EXISTS (SELECT 1 FROM reservations r WHERE r.guest_id = g.id AND r.property_id IN (${Prisma.join(props)}))` : Prisma.empty;
     const groups = await this.prisma.$queryRaw<{ reason: DuplicateReason; key: string; ids: string[] }[]>`
       WITH g AS (
-        SELECT g.id, g.full_name, g.date_of_birth,
-               right(regexp_replace(coalesce(g.phone, ''), '\\D', '', 'g'), 9) AS ph,
-               lower(g.email) AS em, upper(g.id_number) AS idn
+        -- Phase 112: khoá chuẩn hoá do CSDL tính (điện thoại E.164, email thường, số giấy tờ bỏ dấu cách/gạch, họ tên không dấu, bỏ thứ tự)
+        SELECT g.id, g.name_key, g.date_of_birth, g.phone_e164 AS ph, g.email_norm AS em, g.id_number_norm AS idn
           FROM guests g
          WHERE g.merged_into_id IS NULL AND g.anonymized_at IS NULL ${inScope}
       )
-      SELECT 'PHONE' AS reason, ph AS key, array_agg(id::text ORDER BY id) AS ids FROM g WHERE length(ph) >= 8 GROUP BY ph HAVING count(*) > 1
+      SELECT 'PHONE' AS reason, ph AS key, array_agg(id::text ORDER BY id) AS ids FROM g WHERE ph IS NOT NULL GROUP BY ph HAVING count(*) > 1
       UNION ALL
-      SELECT 'EMAIL', em, array_agg(id::text ORDER BY id) FROM g WHERE em IS NOT NULL AND em <> '' GROUP BY em HAVING count(*) > 1
+      SELECT 'EMAIL', em, array_agg(id::text ORDER BY id) FROM g WHERE em IS NOT NULL GROUP BY em HAVING count(*) > 1
       UNION ALL
-      SELECT 'ID', idn, array_agg(id::text ORDER BY id) FROM g WHERE idn IS NOT NULL AND idn <> '' GROUP BY idn HAVING count(*) > 1
+      SELECT 'ID', idn, array_agg(id::text ORDER BY id) FROM g WHERE idn IS NOT NULL GROUP BY idn HAVING count(*) > 1
       UNION ALL
-      SELECT 'NAME_DOB', lower(full_name) || ' ' || date_of_birth::text, array_agg(id::text ORDER BY id) FROM g WHERE date_of_birth IS NOT NULL GROUP BY lower(full_name), date_of_birth HAVING count(*) > 1
+      SELECT 'NAME_DOB', name_key || ' ' || date_of_birth::text, array_agg(id::text ORDER BY id) FROM g WHERE date_of_birth IS NOT NULL AND name_key IS NOT NULL GROUP BY name_key, date_of_birth HAVING count(*) > 1
       UNION ALL
-      SELECT 'NAME', lower(btrim(full_name)), array_agg(id::text ORDER BY id) FROM g GROUP BY lower(btrim(full_name)) HAVING count(*) > 1
+      SELECT 'NAME', name_key, array_agg(id::text ORDER BY id) FROM g WHERE name_key IS NOT NULL GROUP BY name_key HAVING count(*) > 1
       LIMIT 300`;
     // gom các nhóm có chung hồ sơ thành một cụm
     const clusters: { ids: Set<string>; reasons: Set<DuplicateReason> }[] = [];
@@ -268,6 +342,17 @@ export class GuestsService {
       const black = [target, ...sources].find((s) => s.blacklisted);
       if (black && !target.blacklisted) Object.assign(data, { blacklisted: true, blacklistReason: black.blacklistReason });
       const moved = await tx.reservation.updateMany({ where: { guestId: { in: fromIds } }, data: { guestId: id } });
+      // Phase 112: lịch spa và sở thích / dị ứng đi theo hồ sơ giữ lại (sở thích trùng giá trị thì giữ một)
+      await tx.spaAppointment.updateMany({ where: { guestId: { in: fromIds } }, data: { guestId: id } });
+      const keep = new Set((await tx.guestPreference.findMany({ where: { guestId: id, removedAt: null }, select: { category: true, value: true } })).map((p) => `${p.category}|${p.value.toLowerCase()}`));
+      for (const p of await tx.guestPreference.findMany({ where: { guestId: { in: fromIds } }, orderBy: { createdAt: 'asc' } })) {
+        const k = `${p.category}|${p.value.toLowerCase()}`;
+        if (p.removedAt == null && keep.has(k)) await tx.guestPreference.update({ where: { id: p.id }, data: { guestId: id, removedAt: new Date(), removedBy: `merge:${u.username}` } });
+        else {
+          await tx.guestPreference.update({ where: { id: p.id }, data: { guestId: id } });
+          if (p.removedAt == null) keep.add(k);
+        }
+      }
       await tx.guest.update({ where: { id }, data });
       const now = new Date();
       await tx.guest.updateMany({ where: { id: { in: fromIds } }, data: { mergedIntoId: id, mergedAt: now } });
@@ -285,4 +370,14 @@ export class GuestsService {
     const r = await this.list({ q: term }, u);
     return r.rows.slice(0, 8);
   }
+}
+
+/** BigInt → chuỗi cho JSON */
+export function serializeGolden(gp: GoldenProfile) {
+  const l = gp.ltv;
+  return {
+    ...gp,
+    ltv: { room: l.room.toString(), fnb: l.fnb.toString(), spa: l.spa.toString(), other: l.other.toString(), net: l.net.toString(), gross: l.gross.toString() },
+    adr: gp.adr?.toString() ?? null,
+  };
 }

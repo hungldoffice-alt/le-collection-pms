@@ -8,7 +8,8 @@ import { StatusBadge } from '@/components/pms/status';
 import { Alert } from '@/components/ui/alert';
 import { money } from '@/lib/format';
 import { EditGuest, MergePanel } from './guest-client';
-import { GuestFlags, dmy } from '../ui';
+import { AllergyBadges, GuestFlags, dmy } from '../ui';
+import { ApplyTier, PrefsPanel } from '../prefs';
 
 const GENDER: Record<string, string> = { MALE: 'Nam', FEMALE: 'Nữ', OTHER: 'Khác' };
 
@@ -28,12 +29,28 @@ export default async function GuestPage({ params }: { params: { id: string } }) 
       {g.anonymizedAt && <Alert variant="warning">Khách đã được ẩn danh theo yêu cầu bảo vệ dữ liệu cá nhân.</Alert>}
       {g.blacklisted && <Alert variant="destructive">Không nhận khách này{g.blacklistReason ? `: ${g.blacklistReason}` : ''}.</Alert>}
 
+      {g.golden?.allergies.length ? <div><AllergyBadges items={g.golden.allergies} /></div> : null}
+
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Số lần ở" value={g.stats.stays} sub={g.stats.lastStay ? `lần cuối ${dmy(g.stats.lastStay)}` : 'chưa ở'} />
         <Stat label="Số đêm" value={g.stats.nights} />
         <Stat label="Tổng chi tiêu" value={money(g.stats.revenue)} sub="phát sinh trên folio, gồm phí và VAT" />
         <Stat label="Lần đến tới" value={g.stats.nextStay ? dmy(g.stats.nextStay) : 'Chưa có'} />
       </div>
+
+      {g.golden && (
+        <section className="space-y-2 rounded-xl border bg-card p-4">
+          <h2 className="font-medium">Giá trị khách toàn chuỗi</h2>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Stat label="Doanh thu thuần trọn đời" value={money(g.golden.ltv.net)} sub="chưa phí phục vụ, VAT, TTĐB; gồm spa, nhà hàng" />
+            <Stat label="Phòng" value={money(g.golden.ltv.room)} sub={g.golden.adr ? `giá phòng bình quân ${money(g.golden.adr)}/đêm` : undefined} />
+            <Stat label="Nhà hàng, minibar" value={money(g.golden.ltv.fnb)} />
+            <Stat label="Spa" value={money(g.golden.ltv.spa)} />
+          </div>
+          {g.golden.properties.length > 0 && <p className="text-sm text-muted-foreground">Đã ở: {g.golden.properties.map((p) => `${p.name} ${p.stays} lần, ${p.nights} đêm`).join('; ')}{g.golden.firstStay ? ` · lần đầu ${dmy(g.golden.firstStay)}` : ''}</p>}
+          {g.golden.suggestedTier && (g.golden.vip ?? '') < g.golden.suggestedTier && editable && <ApplyTier guestId={g.id} tier={g.golden.suggestedTier} reason={g.golden.tierReason} />}
+        </section>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="rounded-xl border bg-card p-4">
@@ -49,8 +66,9 @@ export default async function GuestPage({ params }: { params: { id: string } }) 
           </dl>
         </section>
         <section className="space-y-3 rounded-xl border bg-card p-4">
-          <h2 className="font-medium">Sở thích và ghi chú</h2>
-          <p className="whitespace-pre-line text-sm">{g.preferences || <span className="text-muted-foreground">Chưa ghi sở thích.</span>}</p>
+          <h2 className="font-medium">Sở thích, dị ứng</h2>
+          <PrefsPanel guestId={g.id} items={g.golden?.preferences ?? []} canEdit={editable && !!g.canEditPrefs} />
+          {g.preferences && <p className="whitespace-pre-line border-t pt-3 text-sm"><span className="text-muted-foreground">Ghi chú cũ: </span>{g.preferences}</p>}
           {g.notes && <p className="whitespace-pre-line border-t pt-3 text-sm text-muted-foreground">{g.notes}</p>}
         </section>
         <section className="space-y-2 rounded-xl border bg-card p-4">

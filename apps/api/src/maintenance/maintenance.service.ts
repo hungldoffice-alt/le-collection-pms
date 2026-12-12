@@ -1,6 +1,7 @@
+import { VoiceAnnouncer } from '../announcements/voice-announcer.service';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { AssetStatus, Prisma, WorkOrderKind, WorkOrderStatus } from '@lc/db';
-import { EQUIPMENT_LABEL, HEALTH_THRESHOLD, fromDbDate, healthScore, type EquipmentType } from '@lc/shared';
+import { EQUIPMENT_LABEL, HEALTH_THRESHOLD, fromDbDate, healthScore, warrantyActive, warrantyRespondBy, type EquipmentType } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { runsBackground } from '../common/runtime-role';
@@ -36,6 +37,7 @@ export class MaintenanceService implements OnModuleInit, OnModuleDestroy {
     private readonly redis: RedisService,
     @Optional() private readonly realtime?: RealtimeGateway,
     @Optional() private readonly hooks?: OutboundWebhookService,
+    @Optional() private readonly voice?: VoiceAnnouncer,
   ) {}
 
   onModuleInit() {
@@ -134,16 +136,23 @@ export class MaintenanceService implements OnModuleInit, OnModuleDestroy {
   }
 
   async create(propertyId: string, dto: WorkOrderDto, u: AuthUser) {
+    const now = new Date();
+    let respondBy: Date | null = null;
     if (dto.assetId) {
-      const a = await this.prisma.asset.findUnique({ where: { id: dto.assetId }, select: { propertyId: true, status: true } });
+      const a = await this.prisma.asset.findUnique({ where: { id: dto.assetId }, select: { propertyId: true, status: true, warrantyExpiresAt: true, warrantySlaHours: true } });
       if (!a || a.propertyId !== propertyId) throw new BadRequestException('Thiết bị không thuộc cơ sở này');
       if (a.status === AssetStatus.DISPOSED) throw new BadRequestException('Thiết bị đã thanh lý');
+      // Phase 107: báo hỏng thiết bị còn bảo hành -> ghi hạn nhà cung cấp phải phản hồi
+      if (dto.kind === WorkOrderKind.CORRECTIVE && warrantyActive(a.warrantyExpiresAt, now)) respondBy = warrantyRespondBy(now, a.warrantySlaHours);
     }
-    return this.prisma.$transaction(async (tx) => {
-      const w = await tx.workOrder.create({ data: { propertyId, assetId: dto.assetId ?? null, kind: dto.kind, title: dto.title.trim(), description: dto.description?.trim() || null, openedBy: u.username } });
+    const created = await this.prisma.$transaction(async (tx) => {
+      const w = await tx.workOrder.create({ data: { propertyId, assetId: dto.assetId ?? null, kind: dto.kind, title: dto.title.trim(), description: dto.description?.trim() || null, openedBy: u.username, openedAt: now, warrantyRespondBy: respondBy } });
       await this.audit.log(tx, { actor: u.username, propertyId, action: 'maintenance.work_order_open', entity: 'work_order', entityId: w.id, after: w });
       return w;
     });
+    // loa kỹ thuật (nếu bật đọc tự động): có phiếu báo hỏng mới
+    void this.voice?.workOrder(created);
+    return created;
   }
 
   private async load(propertyId: string, id: string) {
