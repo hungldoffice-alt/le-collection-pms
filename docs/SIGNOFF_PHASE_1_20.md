@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–92, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–96, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -28,7 +28,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #102 `fix/hardening-77-80` | 77–80 | Chờ gộp (sau #101) |
 | #103 `fix/hardening-81-84` | 81–84 | Chờ gộp (sau #102) |
 | #104 `fix/hardening-85-88` | 85–88 | Chờ gộp (sau #103) |
-| PR này `fix/hardening-89-92` | 89–92 | Chờ gộp (sau #104) |
+| #105 `fix/hardening-89-92` | 89–92 | Chờ gộp (sau #104) |
+| PR này `fix/hardening-93-96` | 93–96 | Chờ gộp (sau #105) |
 
 ## Ma trận kiểm soát
 
@@ -214,6 +215,13 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 91 | Chứng từ ghi sổ cân, xuất MISA / FAST | `GET accounting/journal-vouchers`: lấy sổ cái (`gl_entries`, đã cân bằng trigger), tách cặp Nợ / Có (`entryToPairs`), theo ngày hoặc gộp tháng `CTGS-yyyymm`; tổng cặp = tổng Nợ = tổng Có, lệch thì 400; CSV (dòng 1 là tiêu đề cột, nhập thẳng) hoặc Excel có tiêu đề công ty; cột theo mẫu MISA / FAST; trang `/accounting/journal-export` | jest `hardening-24` P91 |
 | 92 | KPI tháng từ số liệu thật | `GET properties/:id/kpi`: lễ tân (doanh thu nâng hạng do mình chào, ca thu ngân lễ tân khớp tiền, điểm khảo sát khách mình làm nhận phòng), buồng phòng (số lần dọn xong, dọn phòng vừa trả trong `KPI_HK_TURNAROUND_MIN` từ `turnoverMin` ghi vào nhật ký, tỉ lệ phòng mình dọn được kiểm đạt), xưởng (phiếu đồ vải nhận về đúng hạn + lô kiểm chất lượng đúng hạn, lô đạt hiệu suất + phiếu không thiếu); chỉ tiêu không số liệu bỏ khỏi điểm; mục tiêu `KPI_*`; quyền `HR.KPI`; trang `/hr/kpi`, tải Excel / CSV | jest `hardening-24` P92; vitest `finance-ops.test.ts` |
 | 92 | Chốt KPI để tính thưởng | `kpi_scorecards`: chỉ chốt tháng đã kết thúc; trigger `KPI_SCORECARD_IMMUTABLE` cấm sửa số / xoá; một bản còn hiệu lực mỗi người mỗi tháng (UNIQUE có điều kiện); quản lý huỷ chốt có lý do rồi chốt lại; hỏi lại mức 2 | jest `hardening-24` P92 |
+| 93 | Dòng hoá đơn theo nhóm thuế, không thuế suất bình quân | `buildLines` gộp theo bộ phận + thuế suất; mỗi dòng có `taxCategory` (ROOM_SERVICES, SPA_WELLNESS, FNB_STANDARD, ALCOHOL_EXCISE, SERVICE_CHARGE, OTHER_SERVICES; CHECK trong CSDL); `lineVatConsistent` từ chối dòng có thuế lệch thuế suất của chính nó (ngoài sai số làm tròn từng dòng folio) | hardening-25 |
+| 93 | Lưu XML đã gửi, mốc gửi, mã CQT | `einvoice_xml_archives` (nguyên văn XML gửi VNPT / bản thử nghiệm, sha256, lần gửi; trigger `EINVOICE_XML_ARCHIVE_IMMUTABLE` cấm sửa / xoá); `einvoices.submitted_at`, `xml_sha256`, `cqt_received_at`; `GET einvoices/:id/xml` (kế toán) | hardening-25 |
+| 93 | Cảnh báo gửi trễ trong ngày | `einvoiceSla`: chưa có mã sau `EINVOICE_ALERT_AFTER_MIN` (60) phút = trễ, lỗi, sang ngày (giờ VN); tác vụ hoá đơn báo một lần mỗi hoá đơn (`alerted_at`) qua sự kiện `EINVOICE_ALERT` và webhook `EINVOICE_ALERT_WEBHOOK_URL` / `ALERT_WEBHOOK_URL`; `GET properties/:id/einvoices/late`, khung đỏ ở /invoices | hardening-25 |
+| 94 | GOP trước phân bổ và lợi nhuận sau phân bổ | Quy tắc phân bổ có sẵn (FIXED = FIXED_SPLIT, ROOMS = ROOM_COUNT_PRO_RATA, REVENUE = REVENUE_SHARE); báo cáo `chain-pnl` tách bút toán phân bổ (nguồn ALLOC và bút toán đảo của nó) khỏi GOP: cột GOP trước phân bổ, phân bổ, sau phân bổ, lợi nhuận sau phân bổ; toàn chuỗi cộng phân bổ = 0 | hardening-25, hardening-8, hardening-15 |
+| 95 | Tài sản số: tên miền, chữ ký số, SSL, thuê bao OTA, email | `ComplianceKind` thêm DOMAIN_NAME, DIGITAL_SIGNATURE_CA, SSL_CERT, OTA_SUBSCRIPTION, WORKSPACE_TENANT; `renewal_cost`, `owner_role`, `auto_renew`; mốc báo 45 / 15 / 0 ngày (giấy phép giữ 60 / 30 / 7); `GET digital-assets/renewal-budget` chi phí gia hạn 12 tháng; không lưu mật khẩu, PIN, khoá bí mật | hardening-25 |
+| 96 | Hoá đơn mua từ 5 triệu phải trả không dùng tiền mặt | `purchase_invoices.tax_deductibility` (NOT_REQUIRED / PENDING_PAYMENT / DEDUCTIBLE / NON_DEDUCTIBLE_TAX_ADJUSTMENT); trả qua ngân hàng thiếu số chứng từ → 400; trả tiền mặt phải xác nhận (409 `CASH_NON_DEDUCTIBLE`), ghi Nợ TK hoá đơn / Có 1331 phần thuế và chỉ tiêu [25] tờ khai trừ tương ứng; CHECK `purchase_invoices_noncash_ref_chk`; bổ sung chứng từ `POST purchase-invoices/:id/non-cash-ref` | hardening-25, hardening-23 |
+| 96 | Gói đối chiếu thuế năm | `GET accounting/tax-audit-pack?year=` (`TAX.AUDIT`, json / xlsx / csv): doanh thu PMS đã qua Night Audit = hoá đơn có mã trong năm ± doanh thu năm trước / sau, chưa xuất đến 31/12, phát sinh trên hoá đơn năm trước, hoá đơn lệch folio, hoá đơn không gắn folio; chênh lệch không giải thích được phải = 0; tiền khách trả trước tại 31/12; hoá đơn mua trả tiền mặt; trang /accounting/tax-audit | hardening-25 |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
@@ -222,6 +230,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 93–96 (không làm lại)
+- Dòng hoá đơn điện tử đã gộp theo bộ phận + thuế suất, phí phục vụ tách dòng theo thuế suất, bồi thường / phiếu quà tặng / chênh lệch tỷ giá không lên hoá đơn; hoá đơn có mã không sửa, không xoá (trigger); hỏi VNPT trước khi gửi lại để không phát hành trùng.
+- Quy tắc phân bổ chi phí chung công ty (tỷ lệ cố định, theo số phòng, theo doanh thu) ghi bút toán ALLOC; báo cáo lãi lỗ toàn chuỗi loại trừ giao dịch nội bộ (Phase 26), khấu hao dưới GOP (Phase 53).
+- Kho giấy phép, bảo hiểm, hợp đồng bảo trì có mốc cảnh báo, gia hạn, webhook (Phase 47).
+- Tờ khai 01/GTGT từ dữ liệu, hoá đơn đầu vào, đối chiếu sổ 133 / 33311; bảng kê hoá đơn bán ra; tiền cọc đang giữ (báo cáo deposits).
 
 ### Đã có sẵn trước Phase 89–92 (không làm lại)
 - Hoá đơn công nợ khi chuyển City Ledger, hạn thanh toán theo đối tác, phiếu thu cấn trừ, sao kê, chặn chuyển công nợ khi đối tác có hạn mức còn hoá đơn quá hạn (Phase 22); báo cáo tuổi nợ theo đối tác (`ar-aging`); pháp nhân theo cơ sở (Phase 56); gửi email SMTP.
@@ -376,6 +390,10 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 90 "thiết bị buồng phòng được phân công" = tài khoản được phân công dọn phòng đó hôm nay (`hk_assignments`) cộng màn hình buồng phòng của cơ sở; không đẩy thông báo ứng dụng điện thoại. Không bắt buộc kiểm phòng mới trả phòng được (lễ tân vẫn trả được, nhật ký ghi phòng chưa kiểm như trước).
 - 91 không tự đổi số tài khoản trong sổ PMS (sổ PMS giữ TT99 cấp 1-2); ánh xạ chỉ áp khi xuất. Tên cột theo mẫu nhập phổ biến của MISA SME / FAST; kế toán chọn dòng tiêu đề khi nhập nếu mẫu bên đó khác.
 - 92 không tự tính tiền thưởng vào bảng lương: chỉ chốt điểm. Doanh thu nâng hạng tính theo người tạo lời chào (`upgrade_offers.created_by`), chưa tính bán thêm dịch vụ khác. KPI nhà hàng, spa chưa có trong đặc tả đợt này.
+- 93 không có bộ phận "chi hộ" (PASS_THROUGH_DISBURSEMENT): nhóm đã có trong danh mục nhưng chưa bộ phận folio nào dùng, vì chưa chốt tài khoản hạch toán (xem mục quyết định). Thuế TTĐB đồ uống có cồn nộp ở khâu sản xuất / nhập khẩu nên khách sạn chỉ tách dòng, không tính thêm. XML lưu là bản PMS gửi đi; bản đã ký số của cơ quan thuế xem trên cổng VNPT.
+- 94 không thêm bảng quy tắc mới: ánh xạ ba tên của spec vào ba cách phân bổ có sẵn. Phân bổ TK 627 vẫn không vào báo cáo lãi lỗ toàn chuỗi (như trước).
+- 95 tài sản số vẫn gắn một cơ sở (thường chọn cơ sở chính) để dùng chung phân quyền `SYS.COMPLIANCE`; không lưu thông tin đăng nhập của nhà đăng ký tên miền hay mã PIN token.
+- 96 hoá đơn ghi trước PR này giữ "Dưới ngưỡng" (không biết đã trả thế nào). Khoản trả không chỉ rõ hoá đơn thì hoá đơn vẫn "Chờ thanh toán" đến khi kế toán ghi số chứng từ. Chi phí không được trừ khi quyết toán TNDN chỉ liệt kê trong gói đối chiếu, không tự lập bút toán thuế.
 
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
@@ -441,3 +459,6 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Ngưỡng khoá tín dụng (`AR_CREDIT_HOLD_DAYS`, mặc định 30 ngày) và email nhận sao kê của từng đối tác (thiếu email thì không gửi được nhắc nợ).
 - Số tài khoản chi tiết bên MISA / FAST cho doanh thu phòng, ăn uống, spa, giặt là, nước đóng chai (bảng ánh xạ để trống đến khi kế toán trưởng điền).
 - Mục tiêu KPI (`KPI_*`: doanh thu nâng hạng / tháng, % ca khớp tiền, điểm khảo sát, số phòng dọn / tháng, phút dọn phòng vừa trả, % kiểm đạt, % đúng hạn xưởng) và mức thưởng theo điểm.
+- Ngưỡng hoá đơn mua trả không dùng tiền mặt (`TAX_NONCASH_THRESHOLD_VND`, mặc định 5.000.000 ₫ gồm thuế) và có cho trả tiền mặt kèm xác nhận hay chặn hẳn.
+- Có dùng bộ phận "chi hộ" (vé tham quan, vé máy bay mua hộ khách) không, và hạch toán TK 138 / 338 hay doanh thu.
+- Số phút chờ trước khi báo hoá đơn chưa có mã (`EINVOICE_ALERT_AFTER_MIN`, mặc định 60) và kênh nhận (`EINVOICE_ALERT_WEBHOOK_URL`).

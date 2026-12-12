@@ -2,7 +2,7 @@ import { OutboundWebhookService } from '../integrations/outbound-webhook.service
 import { runsBackground } from '../common/runtime-role';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { ComplianceKind } from '@lc/db';
-import { addDays, fmtDate, fromDbDate, nightsBetween, toDbDate, type IsoDate } from '@lc/shared';
+import { addDays, DIGITAL_ASSET_LABEL, DIGITAL_ASSET_STAGES, fmtDate, fromDbDate, isDigitalAsset, nightsBetween, toDbDate, type IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { hasPerm } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
@@ -13,6 +13,7 @@ import type { ComplianceDocDto, RenewDocDto } from './dto';
 export const KIND_LABEL: Record<ComplianceKind, string> = {
   FIRE_SAFETY: 'PCCC', SECURITY_ORDER: 'An ninh trật tự', FOOD_HYGIENE: 'An toàn thực phẩm', WATER_QUALITY: 'Chất lượng nước',
   BUSINESS_LICENSE: 'Giấy phép kinh doanh, lưu trú', INSURANCE: 'Bảo hiểm', MAINTENANCE_CONTRACT: 'Hợp đồng bảo trì', OTHER: 'Khác',
+  ...DIGITAL_ASSET_LABEL,
 };
 
 /** Mốc cảnh báo cố định (ngày trước hạn); 0 = đã hết hạn. Thêm mốc renewalLeadDays của từng giấy nếu khác. */
@@ -25,9 +26,11 @@ const todayVN = (now = new Date()) => new Date(now.getTime() + 7 * 3600_000).toI
 export const daysLeft = (today: IsoDate, expiry: IsoDate) => (expiry >= today ? nightsBetween(today, expiry).length : -nightsBetween(expiry, today).length);
 
 /** Mốc nghiêm trọng nhất đã chạm: số nhỏ nhất trong các mốc ≥ số ngày còn lại */
-export function stageFor(left: number, leadDays: number): number | null {
+export function stageFor(left: number, leadDays: number, kind?: string): number | null {
   if (left <= 0) return 0;
-  const stages = [...new Set([...STAGES, leadDays])].filter((s) => s > 0).sort((a, b) => a - b);
+  // Phase 95: tài sản số (tên miền, chữ ký số, SSL, thuê bao) báo ở mốc 45 và 15 ngày
+  const base = kind && isDigitalAsset(kind) ? DIGITAL_ASSET_STAGES : STAGES;
+  const stages = [...new Set([...base, leadDays])].filter((s) => s > 0).sort((a, b) => a - b);
   return stages.find((s) => left <= s) ?? null;
 }
 
@@ -69,11 +72,33 @@ export class LicensesService implements OnModuleInit, OnModuleDestroy {
     if (dto.issueDate && dto.issueDate > dto.expiryDate) throw new BadRequestException('Ngày hết hạn trước ngày cấp');
   }
 
+  /** Phase 95: chi phí gia hạn, người chịu trách nhiệm, tự gia hạn (không lưu mật khẩu, khoá bí mật hay mã PIN của chữ ký số) */
+  private assetFields(dto: ComplianceDocDto) {
+    return { renewalCost: dto.renewalCost ? BigInt(dto.renewalCost) : null, ownerRole: dto.ownerRole ?? null, autoRenew: dto.autoRenew ?? false };
+  }
+
+  /** Phase 95: chi phí gia hạn tài sản số theo tháng hết hạn trong 12 tháng tới */
+  async renewalBudget(propertyIds: string[], now = new Date()) {
+    const today = todayVN(now);
+    const docs = await this.prisma.complianceDocument.findMany({ where: { propertyId: { in: propertyIds }, isActive: true, expiryDate: { lte: toDbDate(addDays(today, 365)) }, kind: { in: Object.keys(DIGITAL_ASSET_LABEL) as ComplianceKind[] } }, orderBy: { expiryDate: 'asc' } });
+    const months = new Map<string, { month: string; count: number; cost: bigint; missingCost: number }>();
+    for (const d of docs) {
+      const m = fromDbDate(d.expiryDate).slice(0, 7);
+      const x = months.get(m) ?? { month: m, count: 0, cost: 0n, missingCost: 0 };
+      x.count++;
+      if (d.renewalCost === null) x.missingCost++;
+      else x.cost += d.renewalCost;
+      months.set(m, x);
+    }
+    const rows = [...months.values()];
+    return { months: rows, total: rows.reduce((a, r) => a + r.cost, 0n), assets: docs.map((d) => this.view(d, today)) };
+  }
+
   async create(propertyId: string, dto: ComplianceDocDto, u: AuthUser) {
     this.check(dto);
     return this.prisma.$transaction(async (tx) => {
       const d = await tx.complianceDocument.create({
-        data: { propertyId, kind: dto.kind, name: dto.name.trim(), docNumber: dto.docNumber?.trim() || null, issuer: dto.issuer?.trim() || null, issueDate: dto.issueDate ? toDbDate(dto.issueDate as IsoDate) : null, expiryDate: toDbDate(dto.expiryDate as IsoDate), renewalLeadDays: dto.renewalLeadDays ?? 60, note: dto.note?.trim() || null, isActive: dto.isActive ?? true, createdBy: u.username },
+        data: { propertyId, kind: dto.kind, name: dto.name.trim(), docNumber: dto.docNumber?.trim() || null, issuer: dto.issuer?.trim() || null, issueDate: dto.issueDate ? toDbDate(dto.issueDate as IsoDate) : null, expiryDate: toDbDate(dto.expiryDate as IsoDate), renewalLeadDays: dto.renewalLeadDays ?? (isDigitalAsset(dto.kind) ? 45 : 60), note: dto.note?.trim() || null, isActive: dto.isActive ?? true, createdBy: u.username, ...this.assetFields(dto) },
       });
       await this.audit.log(tx, { actor: u.username, propertyId, action: 'compliance.doc.create', entity: 'compliance_document', entityId: d.id, after: this.view(d) });
       return this.view(d);
@@ -93,7 +118,7 @@ export class LicensesService implements OnModuleInit, OnModuleDestroy {
     return this.prisma.$transaction(async (tx) => {
       const d = await tx.complianceDocument.update({
         where: { id },
-        data: { kind: dto.kind, name: dto.name.trim(), docNumber: dto.docNumber?.trim() || null, issuer: dto.issuer?.trim() || null, issueDate: dto.issueDate ? toDbDate(dto.issueDate as IsoDate) : null, expiryDate: toDbDate(dto.expiryDate as IsoDate), renewalLeadDays: dto.renewalLeadDays ?? before.renewalLeadDays, note: dto.note?.trim() || null, isActive: dto.isActive ?? before.isActive },
+        data: { kind: dto.kind, name: dto.name.trim(), docNumber: dto.docNumber?.trim() || null, issuer: dto.issuer?.trim() || null, issueDate: dto.issueDate ? toDbDate(dto.issueDate as IsoDate) : null, expiryDate: toDbDate(dto.expiryDate as IsoDate), renewalLeadDays: dto.renewalLeadDays ?? before.renewalLeadDays, note: dto.note?.trim() || null, isActive: dto.isActive ?? before.isActive, ...this.assetFields(dto) },
       });
       // đổi ngày hết hạn: xoá các mốc đã báo để báo lại theo hạn mới
       if (+d.expiryDate !== +before.expiryDate) await tx.complianceAlert.deleteMany({ where: { documentId: id } });
@@ -110,7 +135,7 @@ export class LicensesService implements OnModuleInit, OnModuleDestroy {
     this.check(dto);
     return this.prisma.$transaction(async (tx) => {
       const d = await tx.complianceDocument.create({
-        data: { propertyId: old.propertyId, kind: old.kind, name: old.name, docNumber: dto.docNumber?.trim() || old.docNumber, issuer: old.issuer, issueDate: dto.issueDate ? toDbDate(dto.issueDate as IsoDate) : null, expiryDate: toDbDate(dto.expiryDate as IsoDate), renewalLeadDays: old.renewalLeadDays, note: dto.note?.trim() || old.note, createdBy: u.username },
+        data: { propertyId: old.propertyId, kind: old.kind, name: old.name, docNumber: dto.docNumber?.trim() || old.docNumber, issuer: old.issuer, issueDate: dto.issueDate ? toDbDate(dto.issueDate as IsoDate) : null, expiryDate: toDbDate(dto.expiryDate as IsoDate), renewalLeadDays: old.renewalLeadDays, note: dto.note?.trim() || old.note, createdBy: u.username, renewalCost: dto.renewalCost ? BigInt(dto.renewalCost) : old.renewalCost, ownerRole: old.ownerRole, autoRenew: old.autoRenew },
       });
       await tx.complianceDocument.update({ where: { id }, data: { isActive: false, renewedById: d.id } });
       await tx.complianceAlert.updateMany({ where: { documentId: id, ackAt: null }, data: { ackAt: new Date(), ackBy: u.username } });
@@ -142,12 +167,12 @@ export class LicensesService implements OnModuleInit, OnModuleDestroy {
       let created = 0;
       for (const d of docs) {
         const left = daysLeft(today, fromDbDate(d.expiryDate));
-        const stage = stageFor(left, d.renewalLeadDays);
+        const stage = stageFor(left, d.renewalLeadDays, d.kind);
         if (stage === null || d.alerts.some((a) => a.stage <= stage)) continue; // đã báo mốc này hoặc mốc gắt hơn
         const r = await this.prisma.complianceAlert.createMany({ data: [{ documentId: d.id, stage, daysLeft: left }], skipDuplicates: true });
         if (!r.count) continue;
         created++;
-        const sent = await this.notify({ propertyId: d.propertyId, kind: d.kind, name: d.name, docNumber: d.docNumber, expiryDate: fromDbDate(d.expiryDate), daysLeft: left, stage });
+        const sent = await this.notify({ propertyId: d.propertyId, kind: d.kind, name: d.name, docNumber: d.docNumber, expiryDate: fromDbDate(d.expiryDate), daysLeft: left, stage, ownerRole: d.ownerRole, renewalCost: d.renewalCost?.toString() ?? null, autoRenew: d.autoRenew });
         if (sent) await this.prisma.complianceAlert.update({ where: { documentId_stage: { documentId: d.id, stage } }, data: { notifiedAt: new Date() } });
       }
       return { created };
@@ -156,13 +181,13 @@ export class LicensesService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async notify(p: { propertyId: string; kind: ComplianceKind; name: string; docNumber: string | null; expiryDate: string; daysLeft: number; stage: number }) {
+  private async notify(p: { propertyId: string; kind: ComplianceKind; name: string; docNumber: string | null; expiryDate: string; daysLeft: number; stage: number; ownerRole?: string | null; renewalCost?: string | null; autoRenew?: boolean }) {
     const url = process.env.COMPLIANCE_WEBHOOK_URL || process.env.ALERT_WEBHOOK_URL;
     if (!url) return false;
     const title = p.daysLeft <= 0 ? `${KIND_LABEL[p.kind]}: "${p.name}" đã hết hạn ${fmtDate(p.expiryDate)}` : `${KIND_LABEL[p.kind]}: "${p.name}" còn ${p.daysLeft} ngày (hạn ${fmtDate(p.expiryDate)})`;
     try {
       // Phase 68: qua hàng đợi webhook; xếp được hàng là coi như đã báo (hàng đợi tự thử lại)
-      return !!(await this.hooks?.enqueue('compliance.expiry', url, { ...p, documentKind: p.kind, kind: 'compliance.expiry', severity: p.stage <= 7 ? 'HIGH' : 'MEDIUM', title }));
+      return !!(await this.hooks?.enqueue('compliance.expiry', url, { ...p, documentKind: p.kind, kind: 'compliance.expiry', severity: p.stage <= 15 ? 'HIGH' : 'MEDIUM', title }));
     } catch (e) {
       this.log.warn(`Không gửi được cảnh báo giấy phép: ${(e as Error).message}`);
       return false;

@@ -6,7 +6,7 @@ import { ExportService } from '../common/export.service';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
 import { AccountingService, BOOK_ROLES } from './accounting.service';
-import { AgingQuery, ApproveVarianceDto, CancelInvoiceDto, MatchQuery, InvoiceQuery, PartnerLedgerQuery, PartnerQuery, PurchaseInvoiceDto, SettlementDto, SupplierDto, UpdateSupplierDto } from './dto';
+import { AgingQuery, ApproveVarianceDto, CancelInvoiceDto, MatchQuery, InvoiceQuery, PartnerLedgerQuery, PartnerQuery, PurchaseInvoiceDto, NonCashRefDto, SettlementDto, SupplierDto, UpdateSupplierDto } from './dto';
 import { PayablesService } from './payables.service';
 
 
@@ -84,6 +84,14 @@ export class PayablesController {
   @Perm('AP.INVOICE')
   cancelInvoice(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelInvoiceDto, @CurrentUser() u: AuthUser) {
     return this.pay.cancelInvoice(id, dto, u);
+  }
+
+  /** Phase 96: bổ sung số chứng từ chuyển khoản cho hoá đơn từ 5 triệu đã trả bằng khoản chi không chỉ rõ hoá đơn */
+  @Allow(BOOK_ROLES, 'any')
+  @Post('purchase-invoices/:id/non-cash-ref')
+  @Perm('AP.PAYMENT')
+  nonCashRef(@Param('id', ParseUUIDPipe) id: string, @Body() dto: NonCashRefDto, @CurrentUser() u: AuthUser) {
+    return this.pay.attachNonCashRef(id, dto.ref, dto.paidAt, u);
   }
 
   @Allow(BOOK_ROLES, 'any')

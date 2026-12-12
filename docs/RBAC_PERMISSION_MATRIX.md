@@ -179,6 +179,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `AP.PAYMENT` | Thanh toán nhà cung cấp, đối trừ | ✓ |  | ✓ |  |  |  |  |  |  |
 | `AP.MATCH.APPROVE` | Duyệt chênh lệch đối chiếu đơn mua / nhập kho / hoá đơn để được thanh toán | ✓ |  |  |  |  |  |  |  |  |
 | `TAX.VAT` | Nộp tờ khai thuế GTGT | ✓ |  | ✓ |  |  |  |  |  |  |
+| `TAX.AUDIT` | Gói đối chiếu thuế năm: doanh thu PMS, hoá đơn điện tử, tiền trả trước cuối năm; hoá đơn mua trả tiền mặt từ 5 triệu | ✓ |  | ✓ |  |  |  |  |  |  |
 | `TAX.FCT` | Thuế nhà thầu nước ngoài: đánh dấu OTA nước ngoài, ghi hoá đơn hoa hồng, bảng kê tháng | ✓ |  | ✓ |  |  |  |  |  |  |
 | `IV.ITEM` | Mặt hàng, kho | ✓ |  | ✓ |  |  |  |  | ✓ |  |
 | `IV.DOC` | Nhập, xuất, chuyển kho, kiểm kê | ✓ |  | ✓ |  |  |  |  | ✓ |  |

@@ -24,6 +24,7 @@ export const createSupplier = (body: Record<string, unknown>) => run(() => send<
 export const updateSupplier = (id: string, body: Record<string, unknown>) => run(() => send(`/accounting/suppliers/${id}`, 'PATCH', body));
 export const createPurchaseInvoice = (body: Record<string, unknown>) => run(() => send<{ total: string }>('/accounting/purchase-invoices', 'POST', body));
 export const cancelPurchaseInvoice = (id: string, postingDate: string, reason: string) => run(() => send(`/accounting/purchase-invoices/${id}/cancel`, 'POST', { postingDate, reason }));
+export const attachNonCashRef = (id: string, ref: string, paidAt: string) => run(() => send(`/accounting/purchase-invoices/${id}/non-cash-ref`, 'POST', { ref, paidAt }));
 export const settle = (body: Record<string, unknown>) => run(() => send<{ voucherNo: string }>('/accounting/settlements', 'POST', body));
 export const fileVat = (period: string) => run(() => send<{ payable: string; carryForward: string }>(`/accounting/vat-returns/${period}/file`, 'POST'));
 export const revokeVat = (period: string, reason: string) => run(() => send(`/accounting/vat-returns/${period}/revoke`, 'POST', { reason }));

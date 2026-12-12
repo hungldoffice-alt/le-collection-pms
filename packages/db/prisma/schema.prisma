@@ -687,49 +687,55 @@ enum BuyerType {
 }
 
 model EInvoice {
-  id               String         @id @default(uuid()) @db.Uuid
-  propertyId       String         @map("property_id")
-  folioId          String?        @map("folio_id") @db.Uuid
-  kind             EInvoiceKind   @default(ORIGINAL)
-  status           EInvoiceStatus @default(PENDING)
-  relatedId        String?        @map("related_id") @db.Uuid // hoá đơn bị thay thế / được điều chỉnh
+  id               String               @id @default(uuid()) @db.Uuid
+  propertyId       String               @map("property_id")
+  folioId          String?              @map("folio_id") @db.Uuid
+  kind             EInvoiceKind         @default(ORIGINAL)
+  status           EInvoiceStatus       @default(PENDING)
+  relatedId        String?              @map("related_id") @db.Uuid // hoá đơn bị thay thế / được điều chỉnh
   template         String
   symbol           String
   number           Int?
-  issuedAt         DateTime?      @map("issued_at")
-  taxAuthorityCode String?        @map("tax_authority_code")
-  lookupCode       String         @unique @map("lookup_code") // mã tra cứu cho khách (bản thể hiện)
-  lookupUrl        String?        @map("lookup_url")
+  issuedAt         DateTime?            @map("issued_at")
+  taxAuthorityCode String?              @map("tax_authority_code")
+  lookupCode       String               @unique @map("lookup_code") // mã tra cứu cho khách (bản thể hiện)
+  lookupUrl        String?              @map("lookup_url")
   provider         String
-  providerRef      String?        @map("provider_ref")
+  providerRef      String?              @map("provider_ref")
   error            String?
-  attempts         Int            @default(0)
-  buyerType        BuyerType      @map("buyer_type")
-  buyerName        String?        @map("buyer_name")
-  buyerCompany     String?        @map("buyer_company")
-  buyerTaxCode     String?        @map("buyer_tax_code")
-  buyerAddress     String?        @map("buyer_address")
-  buyerIdNumber    String?        @map("buyer_id_number") // số định danh cá nhân
-  buyerPassport    String?        @map("buyer_passport")
-  buyerNationality String?        @map("buyer_nationality")
-  buyerBudgetCode  String?        @map("buyer_budget_code") // mã đơn vị có quan hệ với ngân sách
-  buyerEmail       String?        @map("buyer_email")
-  paymentMethod    String         @map("payment_method") // TM, CK, TM/CK, Công nợ
-  currency         String         @default("VND")
+  attempts         Int                  @default(0)
+  buyerType        BuyerType            @map("buyer_type")
+  buyerName        String?              @map("buyer_name")
+  buyerCompany     String?              @map("buyer_company")
+  buyerTaxCode     String?              @map("buyer_tax_code")
+  buyerAddress     String?              @map("buyer_address")
+  buyerIdNumber    String?              @map("buyer_id_number") // số định danh cá nhân
+  buyerPassport    String?              @map("buyer_passport")
+  buyerNationality String?              @map("buyer_nationality")
+  buyerBudgetCode  String?              @map("buyer_budget_code") // mã đơn vị có quan hệ với ngân sách
+  buyerEmail       String?              @map("buyer_email")
+  paymentMethod    String               @map("payment_method") // TM, CK, TM/CK, Công nợ
+  currency         String               @default("VND")
   net              BigInt // cộng tiền chưa thuế (gồm phí phục vụ)
   vat              BigInt
   total            BigInt
-  excluded         BigInt         @default(0) // khoản trên folio không thuộc hoá đơn (bồi thường…)
+  excluded         BigInt               @default(0) // khoản trên folio không thuộc hoá đơn (bồi thường…)
   note             String?
   reason           String? // lý do thay thế/điều chỉnh
-  auto             Boolean        @default(false) // hệ thống tự xuất "Bán cho người tiêu dùng"
-  sentToBuyerAt    DateTime?      @map("sent_to_buyer_at")
-  emailError       String?        @map("email_error")
-  emailAttempts    Int            @default(0) @map("email_attempts")
-  createdAt        DateTime       @default(now()) @map("created_at")
-  createdBy        String?        @map("created_by")
-  folio            Folio?         @relation(fields: [folioId], references: [id])
+  auto             Boolean              @default(false) // hệ thống tự xuất "Bán cho người tiêu dùng"
+  sentToBuyerAt    DateTime?            @map("sent_to_buyer_at")
+  emailError       String?              @map("email_error")
+  emailAttempts    Int                  @default(0) @map("email_attempts")
+  createdAt        DateTime             @default(now()) @map("created_at")
+  createdBy        String?              @map("created_by")
+  /// Phase 93: lần gửi đầu tới nhà cung cấp / cơ quan thuế, lúc nhận mã CQT, bản XML đã gửi (lưu trữ, sha256), cảnh báo chậm trong ngày
+  submittedAt      DateTime?            @map("submitted_at")
+  cqtReceivedAt    DateTime?            @map("cqt_received_at")
+  xmlSha256        String?              @map("xml_sha256")
+  alertedAt        DateTime?            @map("alerted_at")
+  folio            Folio?               @relation(fields: [folioId], references: [id])
   lines            EInvoiceLine[]
+  xmlArchives      EInvoiceXmlArchive[]
 
   @@unique([template, symbol, number])
   @@index([propertyId, createdAt])
@@ -738,21 +744,39 @@ model EInvoice {
 }
 
 model EInvoiceLine {
-  id        String   @id @default(uuid()) @db.Uuid
-  invoiceId String   @map("invoice_id") @db.Uuid
-  lineNo    Int      @map("line_no")
-  name      String
-  unit      String
-  quantity  Int
-  unitPrice BigInt   @map("unit_price") // đơn giá chưa thuế
-  net       BigInt
-  vatBp     Int      @map("vat_bp")
-  vat       BigInt
-  amount    BigInt // net + vat
-  invoice   EInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  id          String   @id @default(uuid()) @db.Uuid
+  invoiceId   String   @map("invoice_id") @db.Uuid
+  lineNo      Int      @map("line_no")
+  name        String
+  unit        String
+  quantity    Int
+  unitPrice   BigInt   @map("unit_price") // đơn giá chưa thuế
+  net         BigInt
+  vatBp       Int      @map("vat_bp")
+  vat         BigInt
+  amount      BigInt // net + vat
+  /// Phase 93: nhóm thuế của dòng (ROOM_SERVICES, SPA_WELLNESS, FNB_STANDARD, ALCOHOL_EXCISE, PASS_THROUGH_DISBURSEMENT, SERVICE_CHARGE, OTHER_SERVICES)
+  taxCategory String?  @map("tax_category")
+  invoice     EInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
   @@unique([invoiceId, lineNo])
   @@map("einvoice_lines")
+}
+
+/// Phase 93: bản XML hoá đơn đã gửi nhà cung cấp / cơ quan thuế, lưu nguyên văn kèm sha256. Không sửa, không xoá (trigger).
+model EInvoiceXmlArchive {
+  id        String   @id @default(uuid()) @db.Uuid
+  invoiceId String   @map("invoice_id") @db.Uuid
+  attempt   Int
+  provider  String
+  xml       String
+  sha256    String
+  createdAt DateTime @default(now()) @map("created_at")
+  invoice   EInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@unique([invoiceId, sha256])
+  @@index([invoiceId])
+  @@map("einvoice_xml_archives")
 }
 
 // ---------------------------------------------------------------- Night Audit, nhật ký
@@ -1700,6 +1724,13 @@ enum PurchaseInvoiceStatus {
 }
 
 /// Hoá đơn mua vào: ghi Nợ chi phí/vật tư + Nợ 1331, Có 331 theo nhà cung cấp. Huỷ = bút toán đảo.
+enum TaxDeductibility {
+  NOT_REQUIRED // dưới ngưỡng
+  PENDING_PAYMENT // từ ngưỡng, chưa trả
+  DEDUCTIBLE // đã trả không dùng tiền mặt, có chứng từ
+  NON_DEDUCTIBLE_TAX_ADJUSTMENT // trả tiền mặt: không khấu trừ VAT, loại khỏi chi phí được trừ
+}
+
 model PurchaseInvoice {
   id                 String                @id @default(uuid()) @db.Uuid
   supplierId         String                @map("supplier_id") @db.Uuid
@@ -1730,6 +1761,12 @@ model PurchaseInvoice {
   varianceApprovedBy String?               @map("variance_approved_by")
   varianceApprovedAt DateTime?             @map("variance_approved_at")
   varianceReason     String?               @map("variance_reason")
+  /// Phase 96: hoá đơn từ 5 triệu phải thanh toán không dùng tiền mặt mới được khấu trừ thuế GTGT, tính chi phí được trừ
+  taxDeductibility   TaxDeductibility      @default(NOT_REQUIRED) @map("tax_deductibility")
+  nonCashPaymentRef  String?               @map("non_cash_payment_ref")
+  paidMethod         String?               @map("paid_method")
+  paidAt             DateTime?             @map("paid_at") @db.Date
+  paidEntryId        String?               @map("paid_entry_id") @db.Uuid
   purchaseOrder      PurchaseOrder?        @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
   supplier           Supplier              @relation(fields: [supplierId], references: [id])
   property           Property              @relation(fields: [propertyId], references: [id])
@@ -1738,6 +1775,7 @@ model PurchaseInvoice {
   @@index([postingDate])
   @@index([supplierId, matchStatus])
   @@index([purchaseOrderId]) // Phase 72: khoá ngoại có chỉ mục
+  @@index([taxDeductibility, paidAt])
   @@map("purchase_invoices")
 }
 
@@ -3866,6 +3904,12 @@ enum ComplianceKind {
   INSURANCE // bảo hiểm tài sản, cháy nổ, trách nhiệm
   MAINTENANCE_CONTRACT // hợp đồng bảo trì thang máy, PCCC, máy phát
   OTHER
+  // Phase 95: tài sản số của công ty (mốc cảnh báo 45 / 15 ngày)
+  DOMAIN_NAME // tên miền
+  DIGITAL_SIGNATURE_CA // chữ ký số (token, ký từ xa)
+  SSL_CERT // chứng chỉ SSL
+  OTA_SUBSCRIPTION // phí kênh OTA, channel manager
+  WORKSPACE_TENANT // email, Google Workspace / Microsoft 365, phần mềm thuê bao
 }
 
 model ComplianceDocument {
@@ -3881,6 +3925,10 @@ model ComplianceDocument {
   note            String?
   isActive        Boolean           @default(true) @map("is_active")
   renewedById     String?           @unique @map("renewed_by_id") @db.Uuid // bản mới thay thế
+  /// Phase 95: chi phí gia hạn dự kiến (VND), vai trò chịu trách nhiệm gia hạn, tự gia hạn ở nhà cung cấp
+  renewalCost     BigInt?           @map("renewal_cost")
+  ownerRole       String?           @map("owner_role")
+  autoRenew       Boolean           @default(false) @map("auto_renew")
   createdAt       DateTime          @default(now()) @map("created_at")
   createdBy       String?           @map("created_by")
   updatedAt       DateTime          @default(now()) @updatedAt @map("updated_at")

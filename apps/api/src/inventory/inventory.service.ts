@@ -1,7 +1,8 @@
 import { matchReceiptInvoiceTx } from '../accounting/three-way-match';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, PurchaseInvoiceStatus, Role, StockDocStatus, StockDocType, VoucherType } from '@lc/db';
-import { addDays, fmtDate, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
+import { addDays, deductibilityOnCreate, fmtDate, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
+import { noncashThreshold } from '../accounting/payables.service';
 import { AuthUser, can } from '../auth/auth.types';
 import { LedgerService, type PostLine } from '../accounting/ledger.service';
 import { AuditService } from '../common/audit.service';
@@ -377,7 +378,7 @@ export class InventoryService {
         // Phase 49: phiếu nhập theo đơn mua: đối chiếu 3 chiều ngay khi ghi hoá đơn
         const match = dto.purchaseOrderId ? await matchReceiptInvoiceTx(tx, doc.id, net) : null;
         const pi = await tx.purchaseInvoice.create({
-          data: { supplierId: sup.id, propertyId: wh.propertyId, serial: invoice.serial, invoiceNo: invoice.invoiceNo, invoiceDate: toDbDate(invoice.invoiceDate), postingDate: toDbDate(docDate), dueDate: toDbDate(addDays(invoice.invoiceDate, sup.paymentTermDays)), description: `${docNo} ${dto.description}`, expenseAccount: mainAcc, usaliDept: dept, net, vatRateBp: dto.vatRateBp ?? null, vat, total: net + vat, glEntryId: e.id, stockDocId: doc.id, createdBy: u.username, purchaseOrderId: dto.purchaseOrderId ?? null, ...(match ? { matchStatus: match.status, matchDetail: match as unknown as Prisma.InputJsonValue } : {}) },
+          data: { supplierId: sup.id, propertyId: wh.propertyId, serial: invoice.serial, invoiceNo: invoice.invoiceNo, invoiceDate: toDbDate(invoice.invoiceDate), postingDate: toDbDate(docDate), dueDate: toDbDate(addDays(invoice.invoiceDate, sup.paymentTermDays)), description: `${docNo} ${dto.description}`, expenseAccount: mainAcc, usaliDept: dept, net, vatRateBp: dto.vatRateBp ?? null, vat, total: net + vat, glEntryId: e.id, stockDocId: doc.id, createdBy: u.username, taxDeductibility: deductibilityOnCreate(net + vat, noncashThreshold()), purchaseOrderId: dto.purchaseOrderId ?? null, ...(match ? { matchStatus: match.status, matchDetail: match as unknown as Prisma.InputJsonValue } : {}) },
         });
         if (match?.status === 'VARIANCE') await this.audit.log(tx, { actor: u.username, propertyId: wh.propertyId, action: 'purchase_invoice.match_variance', entity: 'purchase_invoice', entityId: pi.id, after: { docNo, reasons: match.reasons } });
       }

@@ -1,4 +1,4 @@
-import { DEPARTMENTS, isDepartment } from '@lc/shared';
+import { DEPARTMENTS, isDepartment, lineVatConsistent, taxCategoryOf, type EInvoiceTaxCategory } from '@lc/shared';
 
 /** Dòng folio tối thiểu để dựng hoá đơn */
 export interface SrcLine {
@@ -25,6 +25,8 @@ export interface InvLine {
   vatBp: number;
   vat: bigint;
   amount: bigint;
+  /** Phase 93: nhóm thuế của dòng */
+  taxCategory: EInvoiceTaxCategory;
 }
 
 export interface Built {
@@ -49,7 +51,7 @@ const round = (n: bigint, bp: number) => (n * BigInt(bp) + 5000n) / 10000n;
  * (trừ khoản bồi thường).
  */
 export function buildLines(src: SrcLine[]): Built {
-  type G = { dept: string; vatBp: number; scBp: number; qty: number; net: bigint; sc: bigint; vat: bigint };
+  type G = { dept: string; vatBp: number; scBp: number; qty: number; net: bigint; sc: bigint; vat: bigint; parts: number };
   const groups = new Map<string, G>();
   let excluded = 0n;
   for (const l of src) {
@@ -58,11 +60,12 @@ export function buildLines(src: SrcLine[]): Built {
       continue;
     }
     const k = `${l.department}|${l.vatBp}`;
-    const g = groups.get(k) ?? { dept: l.department, vatBp: l.vatBp, scBp: l.serviceChargeBp, qty: 0, net: 0n, sc: 0n, vat: 0n };
+    const g = groups.get(k) ?? { dept: l.department, vatBp: l.vatBp, scBp: l.serviceChargeBp, qty: 0, net: 0n, sc: 0n, vat: 0n, parts: 0 };
     if (l.type === 'CHARGE') g.qty += l.quantity;
     g.net += l.net;
     g.sc += l.serviceCharge;
     g.vat += l.vat;
+    g.parts++;
     if (l.serviceChargeBp) g.scBp = l.serviceChargeBp;
     groups.set(k, g);
   }
@@ -73,10 +76,12 @@ export function buildLines(src: SrcLine[]): Built {
     if (g.net < 0n || g.sc < 0n) throw new Error(`Bộ phận ${g.dept} có tổng âm sau giảm trừ, không lập hoá đơn được`);
     const vatSc = round(g.sc, g.vatBp);
     const vatNet = g.vat - vatSc;
+    // Phase 93: mỗi dòng một thuế suất; thuế của dòng phải đúng thuế suất đó (chỉ cho lệch làm tròn của từng dòng folio)
+    if (!lineVatConsistent(g.net, g.vatBp, vatNet, 2 * g.parts + 1)) throw new Error(`Thuế GTGT của bộ phận ${g.dept} không khớp thuế suất ${g.vatBp / 100}%: kiểm tra lại dòng folio trước khi lập hoá đơn`);
     let qty = g.qty > 0 ? g.qty : 1;
     if (g.net % BigInt(qty) !== 0n) qty = 1;
     const name = isDepartment(g.dept) ? DEPARTMENTS[g.dept].name : g.dept;
-    lines.push({ lineNo: 0, name, unit: qty === 1 && g.qty !== 1 ? 'Lần' : unitOf(g.dept), quantity: qty, unitPrice: g.net / BigInt(qty), net: g.net, vatBp: g.vatBp, vat: vatNet, amount: g.net + vatNet });
+    lines.push({ lineNo: 0, name, unit: qty === 1 && g.qty !== 1 ? 'Lần' : unitOf(g.dept), quantity: qty, unitPrice: g.net / BigInt(qty), net: g.net, vatBp: g.vatBp, vat: vatNet, amount: g.net + vatNet, taxCategory: taxCategoryOf(g.dept) });
     if (g.sc > 0n) {
       const k = `${g.scBp}|${g.vatBp}`;
       const s = sc.get(k) ?? { scBp: g.scBp, vatBp: g.vatBp, net: 0n, vat: 0n };
@@ -86,7 +91,7 @@ export function buildLines(src: SrcLine[]): Built {
     }
   }
   for (const s of sc.values()) {
-    lines.push({ lineNo: 0, name: `Phí phục vụ ${s.scBp / 100}%`, unit: 'Lần', quantity: 1, unitPrice: s.net, net: s.net, vatBp: s.vatBp, vat: s.vat, amount: s.net + s.vat });
+    lines.push({ lineNo: 0, name: `Phí phục vụ ${s.scBp / 100}%`, unit: 'Lần', quantity: 1, unitPrice: s.net, net: s.net, vatBp: s.vatBp, vat: s.vat, amount: s.net + s.vat, taxCategory: 'SERVICE_CHARGE' });
   }
   lines.forEach((l, i) => (l.lineNo = i + 1));
   const net = lines.reduce((a, l) => a + l.net, 0n);

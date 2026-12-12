@@ -23,6 +23,14 @@ export class LicensesController {
     return this.svc.list(ids);
   }
 
+  /** Phase 95: chi phí gia hạn tài sản số 12 tháng tới */
+  @Allow(ROLES, 'any')
+  @Get('digital-assets/renewal-budget')
+  async budget(@CurrentUser() u: AuthUser) {
+    const all = (await this.prisma.property.findMany({ select: { id: true } })).map((p) => p.id);
+    return this.svc.renewalBudget(all.filter((id) => hasPerm(u, 'SYS.COMPLIANCE', id)));
+  }
+
   @Allow(ROLES, 'param:propertyId')
   @Perm('SYS.COMPLIANCE')
   @Post('properties/:propertyId/compliance-documents')

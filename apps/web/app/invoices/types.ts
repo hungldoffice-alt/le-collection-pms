@@ -46,6 +46,9 @@ export interface InvoiceRow {
   relatedId: string | null;
   lookupUrl: string | null;
   provider: string;
+  /** Phase 93: bản XML đã gửi (sha256) và lần gửi đầu */
+  xmlSha256: string | null;
+  submittedAt: string | null;
   hasEmail: boolean;
   emailedAt: string | null;
   emailError: string | null;
@@ -54,12 +57,23 @@ export interface InvoiceList {
   summary: Record<InvStatus, number> & { net: string; vat: string; total: string };
   items: InvoiceRow[];
 }
+/** Phase 93: hoá đơn chưa có mã CQT quá hạn trong ngày */
+export interface LateInvoice {
+  id: string;
+  symbol: string;
+  status: InvStatus;
+  total: string;
+  createdAt: string;
+  attempts: number;
+  error: string | null;
+  sla: 'LATE' | 'FAILED' | 'MISSED_DAY';
+}
 export interface Preview {
   folioId: string;
   label: string;
   guest: string | null;
   reservationCode: string | null;
-  lines: { lineNo: number; name: string; unit: string; quantity: number; unitPrice: string; net: string; vatBp: number; vat: string; amount: string }[];
+  lines: { lineNo: number; name: string; unit: string; quantity: number; unitPrice: string; net: string; vatBp: number; vat: string; amount: string; taxCategory?: string }[];
   net: string;
   vat: string;
   total: string;

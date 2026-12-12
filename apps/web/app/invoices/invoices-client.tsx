@@ -1,5 +1,5 @@
 'use client';
-import { fmtDateTime } from '@lc/shared';
+import { fmtDateTime, TAX_CATEGORY_LABEL, type EInvoiceTaxCategory } from '@lc/shared';
 import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
 import { ExternalLink, FilePlus2, Mail, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
@@ -116,7 +116,7 @@ export function IssueButton({ folioId, title }: { folioId: string; title: string
               <tbody className="divide-y">
                 {pv.lines.map((l) => (
                   <tr key={l.lineNo}>
-                    <td className="px-2 py-1.5">{l.name}</td>
+                    <td className="px-2 py-1.5">{l.name}{l.taxCategory && <span className="block text-xs text-muted-foreground">{TAX_CATEGORY_LABEL[l.taxCategory as EInvoiceTaxCategory] ?? l.taxCategory}</span>}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums">{l.quantity} {l.unit.toLowerCase()}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums">{vnd(l.net)}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums">{vnd(l.vat)} <span className="text-xs text-muted-foreground">({l.vatBp / 100}%)</span></td>
@@ -260,6 +260,7 @@ export function InvoiceRowView({ r, canAct, isFinance }: { r: InvoiceRow; canAct
           {vnTime(r.issuedAt ?? r.createdAt)}
           {r.taxAuthorityCode ? ` · ${r.taxAuthorityCode}` : r.provider === 'VNPT' && r.number ? ' · VNPT (mã CQT xem trên cổng VNPT)' : ''}
         </p>
+        {r.xmlSha256 && <p className="text-xs text-muted-foreground" title={r.xmlSha256}>Đã lưu XML gửi đi{r.submittedAt ? ` lúc ${vnTime(r.submittedAt)}` : ''} · sha256 {r.xmlSha256.slice(0, 12)}…</p>}
         {r.emailedAt ? <p className="text-xs text-muted-foreground">Đã gửi email {vnTime(r.emailedAt)}</p> : r.emailError ? <p className="text-xs text-destructive">Email: {r.emailError}</p> : null}
         {r.error && <p className="text-xs text-destructive">{r.error}</p>}
         {err && <p role="alert" className="text-xs text-destructive">{err}</p>}

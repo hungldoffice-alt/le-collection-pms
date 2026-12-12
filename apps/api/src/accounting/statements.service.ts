@@ -153,7 +153,10 @@ export class StatementsService {
       r['23'] += p.net;
       r['24'] += p.vat;
     }
-    r['25'] = r['24'];
+    // Phase 96: thuế GTGT của hoá đơn từ 5 triệu trả tiền mặt (ghi Có 1331 ngày trả) không được khấu trừ trong kỳ trả
+    const nonCash = await this.prisma.purchaseInvoice.aggregate({ where: { taxDeductibility: 'NON_DEDUCTIBLE_TAX_ADJUSTMENT', paidAt: { gte: toDbDate(from), lte: toDbDate(to) } }, _sum: { vat: true }, _count: { _all: true } });
+    const nonCashVat = nonCash._sum.vat ?? 0n;
+    r['25'] = r['24'] - nonCashVat;
     r['27'] = r['29'] + r['30'] + r['32'] + r['32a'];
     r['28'] = r['31'] + r['33'];
     r['34'] = r['26'] + r['27'];
@@ -182,6 +185,7 @@ export class StatementsService {
       to,
       rows: r,
       reducedRateAppendix: reduced,
+      nonCashAdjustment: { invoices: nonCash._count._all, vat: nonCashVat },
       previous: prev ? { period: prev.period, carryForward: prev.carryForward } : null,
       reconciliation: { outputLedger: glOut, outputReturn: r['28'], inputLedger: glIn, inputReturn: r['25'] },
       blockers: [

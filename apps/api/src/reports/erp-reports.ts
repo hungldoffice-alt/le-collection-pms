@@ -87,11 +87,11 @@ export async function linenVariance(db: PrismaService, pid: string, from: IsoDat
 export async function chainPnl(db: PrismaService, from: IsoDate, to: IsoDate): Promise<Out> {
   const lines = await db.glLine.findMany({
     where: { postingDate: { gte: toDbDate(from), lte: toDbDate(to) }, entry: { voucherType: { not: 'KC' }, source: { not: 'CLOSING' } }, OR: ['5', '6', '7', '8'].map((p) => ({ accountCode: { startsWith: p } })) },
-    select: { accountCode: true, debit: true, credit: true, propertyId: true, description: true, entry: { select: { source: true } } },
+    select: { accountCode: true, debit: true, credit: true, propertyId: true, description: true, entry: { select: { source: true, reversalOf: { select: { source: true } } } } },
   });
   const props = await db.property.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } });
-  type Acc = { revenue: bigint; icRevenue: bigint; direct: bigint; icCost: bigint; fixed: bigint; dep: bigint; nonOp: bigint };
-  const zero = (): Acc => ({ revenue: 0n, icRevenue: 0n, direct: 0n, icCost: 0n, fixed: 0n, dep: 0n, nonOp: 0n });
+  type Acc = { revenue: bigint; icRevenue: bigint; direct: bigint; icCost: bigint; fixed: bigint; alloc: bigint; dep: bigint; nonOp: bigint };
+  const zero = (): Acc => ({ revenue: 0n, icRevenue: 0n, direct: 0n, icCost: 0n, fixed: 0n, alloc: 0n, dep: 0n, nonOp: 0n });
   const by = new Map<string, Acc>();
   const corp = zero();
   for (const l of lines) {
@@ -101,6 +101,9 @@ export async function chainPnl(db: PrismaService, from: IsoDate, to: IsoDate): P
     const ic = l.entry.source === 'INTERCOMPANY';
     const t = l.propertyId ? (by.get(l.propertyId) ?? by.set(l.propertyId, zero()).get(l.propertyId)!) : corp;
     // Phase 53: khấu hao TSCĐ (bút toán khấu hao, dòng "Khấu hao ...") nằm dưới GOP; phân bổ CCDC, trả trước vẫn là chi phí hoạt động
+    // Phase 94: bút toán phân bổ chi phí chung công ty (quy tắc phân bổ, và bút toán đảo của nó) tách khỏi GOP:
+    // cơ sở nhận ghi Nợ (dương), công ty ghi Có (âm), cộng toàn chuỗi bằng 0
+    if ((l.entry.source === 'ALLOC' || l.entry.reversalOf?.source === 'ALLOC') && (a.startsWith('641') || a.startsWith('642'))) { t.alloc += dr; continue; }
     if (l.entry.source === 'DEPRECIATION' && (l.description ?? '').startsWith('Khấu hao') && /^(6|8)/.test(a)) { t.dep += dr; continue; }
     if (a.startsWith('511')) { t.revenue += cr; if (ic) t.icRevenue += cr; }
     else if (a.startsWith('521')) t.revenue -= dr;
@@ -110,7 +113,7 @@ export async function chainPnl(db: PrismaService, from: IsoDate, to: IsoDate): P
     else if (a.startsWith('635') || a.startsWith('811') || a.startsWith('821')) t.nonOp -= dr;
   }
   const pct = (n: bigint, d: bigint) => (d > 0n ? Number((n * 10000n) / d) / 100 : null);
-  const row = (line: string, x: Acc, gop: bigint, gopPct: number | null) => ({ line, revenue: x.revenue, icRevenue: x.icRevenue, direct: x.direct, icCost: x.icCost, fixed: x.fixed, gop, gopPct, dep: x.dep, afterDep: gop - x.dep, nonOp: x.nonOp });
+  const row = (line: string, x: Acc, gop: bigint, gopPct: number | null) => ({ line, revenue: x.revenue, icRevenue: x.icRevenue, direct: x.direct, icCost: x.icCost, fixed: x.fixed, gop, gopPct, alloc: x.alloc, afterAlloc: gop - x.alloc, dep: x.dep, afterDep: gop - x.alloc - x.dep, nonOp: x.nonOp, netProfit: gop - x.alloc - x.dep + x.nonOp });
   const rows: Record<string, unknown>[] = [];
   const sum = zero();
   for (const p of props) {
@@ -125,18 +128,20 @@ export async function chainPnl(db: PrismaService, from: IsoDate, to: IsoDate): P
   // loại trừ nội bộ: doanh thu nội bộ của cơ sở cung cấp = chi phí nội bộ của cơ sở nhận
   rows.push(row('Loại trừ giao dịch nội bộ', { ...zero(), revenue: -sum.icRevenue, icRevenue: -sum.icRevenue, direct: -sum.icCost, icCost: -sum.icCost }, sum.icCost - sum.icRevenue, null));
   rows.push(row('Chi phí chung công ty (không gắn cơ sở)', { ...corp, icRevenue: 0n, icCost: 0n }, corp.revenue - corp.direct - corp.fixed, null));
+  const allocated = sum.alloc;
   const rev = sum.revenue - sum.icRevenue + corp.revenue;
   const op = rev - (sum.direct - sum.icCost + corp.direct) - (sum.fixed + corp.fixed);
   const dep = sum.dep + corp.dep;
-  const total = row('Toàn chuỗi', { revenue: rev, icRevenue: 0n, direct: sum.direct - sum.icCost + corp.direct, icCost: 0n, fixed: sum.fixed + corp.fixed, dep, nonOp: sum.nonOp + corp.nonOp }, op, pct(op, rev));
+  const total = row('Toàn chuỗi', { revenue: rev, icRevenue: 0n, direct: sum.direct - sum.icCost + corp.direct, icCost: 0n, fixed: sum.fixed + corp.fixed, alloc: sum.alloc + corp.alloc, dep, nonOp: sum.nonOp + corp.nonOp }, op, pct(op, rev));
   return {
-    subtitle: `GOP các cơ sở ${vnd(propGop)} · chi phí chung công ty ${vnd(corp.fixed)} · lợi nhuận hoạt động toàn chuỗi ${vnd(op)} · khấu hao TSCĐ ${vnd(dep)} · lợi nhuận trước thuế ${vnd(op - dep + total.nonOp)}`,
+    subtitle: `GOP các cơ sở (trước phân bổ) ${vnd(propGop)} · đã phân bổ về cơ sở ${vnd(allocated)} · chi phí chung công ty ${vnd(corp.fixed)} · lợi nhuận hoạt động toàn chuỗi ${vnd(op)} · khấu hao TSCĐ ${vnd(dep)} · lợi nhuận trước thuế ${vnd(op - dep + total.nonOp)}`,
     columns: [
       { key: 'line', label: 'Cơ sở / dòng' }, { key: 'revenue', label: 'Doanh thu thuần', type: 'money' }, { key: 'icRevenue', label: 'trong đó nội bộ', type: 'money' },
       { key: 'direct', label: 'Chi phí trực tiếp (632)', type: 'money' }, { key: 'icCost', label: 'trong đó nội bộ', type: 'money' }, { key: 'fixed', label: 'Chi phí cố định (641, 642)', type: 'money' },
-      { key: 'gop', label: 'GOP / lợi nhuận hoạt động', type: 'money' }, { key: 'gopPct', label: 'GOP %', type: 'percent' },
+      { key: 'gop', label: 'GOP trước phân bổ', type: 'money' }, { key: 'gopPct', label: 'GOP %', type: 'percent' },
+      { key: 'alloc', label: 'Phân bổ chi phí công ty', type: 'money' }, { key: 'afterAlloc', label: 'Sau phân bổ', type: 'money' },
       { key: 'dep', label: 'Khấu hao TSCĐ (dưới GOP)', type: 'money' }, { key: 'afterDep', label: 'Sau khấu hao', type: 'money' },
-      { key: 'nonOp', label: 'Tài chính, khác (515, 635, 711, 811, 821)', type: 'money' },
+      { key: 'nonOp', label: 'Tài chính, khác (515, 635, 711, 811, 821)', type: 'money' }, { key: 'netProfit', label: 'Lợi nhuận sau phân bổ', type: 'money' },
     ],
     rows,
     totals: total,

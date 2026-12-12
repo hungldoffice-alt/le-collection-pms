@@ -102,6 +102,7 @@ export async function VatReturn({ period, link, canFile, isAdmin }: { period: st
         </div>
         {p.blockers.map((w) => <p key={w} className="text-sm text-destructive">Chưa chốt được: {w}</p>)}
         {p.warnings.map((w) => <p key={w} className="text-sm text-warning">{w}</p>)}
+        {p.nonCashAdjustment && p.nonCashAdjustment.invoices > 0 && <p className="text-sm text-muted-foreground">Chỉ tiêu [25] đã trừ {vnd(p.nonCashAdjustment.vat)} thuế của {p.nonCashAdjustment.invoices} hoá đơn từ 5 triệu trả tiền mặt trong kỳ (không được khấu trừ).</p>}
         <table className="w-full max-w-3xl text-sm">
           <thead className="bg-muted text-xs text-muted-foreground"><tr><th className="px-3 py-2 text-left">Chỉ tiêu</th><th>Mã</th><th className="px-3 text-right">Số tiền</th></tr></thead>
           <tbody>{ROWS.map(([k, name, bold]) => <tr key={k} className={cn('border-t border-border', bold && 'font-semibold')}><td className="px-3 py-1.5">{name}</td><td className="text-center font-mono text-xs">[{k}]</td><td className="px-3 text-right tabular-nums">{vnd(p.rows[k] ?? '0')}</td></tr>)}</tbody>

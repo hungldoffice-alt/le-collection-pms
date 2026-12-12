@@ -1,14 +1,15 @@
-import { fmtDate } from '@lc/shared';
+import { fmtDate, isDigitalAsset } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { hasPermAt } from '@/lib/perm';
 import { cn } from '@/lib/utils';
-import { AckButton, AddDocForm, KIND, RenewForm } from './forms';
+import { AckButton, AddDocForm, RenewForm } from './forms';
+import { KIND, OWNER_ROLE } from './kinds';
 
 type Doc = {
   id: string; propertyId: string; kind: string; name: string; docNumber: string | null; issuer: string | null; issueDate: string | null; expiryDate: string;
-  renewalLeadDays: number; note: string | null; isActive: boolean; renewedById: string | null; daysLeft: number;
+  renewalLeadDays: number; note: string | null; renewalCost: string | null; ownerRole: string | null; autoRenew: boolean; isActive: boolean; renewedById: string | null; daysLeft: number;
   alerts: { id: string; stage: number; daysLeft: number; createdAt: string; ackAt: string | null; ackBy: string | null }[];
 };
 
@@ -19,13 +20,16 @@ export default async function LicensesPage({ searchParams }: { searchParams: { a
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'SYS.COMPLIANCE', p.id) || me.roles.some((r) => r.role === 'ADMIN'));
   if (!mine.length) return <EmptyState title="Chỉ quản lý, kế toán xem được giấy phép, bảo hiểm" />;
-  const docs = await api<Doc[]>('/compliance-documents');
+  const [docs, budget] = await Promise.all([
+    api<Doc[]>('/compliance-documents'),
+    api<{ months: { month: string; count: number; cost: string; missingCost: number }[]; total: string }>('/digital-assets/renewal-budget').catch(() => null),
+  ]);
   const name = new Map(props.map((p) => [p.id, p.name]));
   const shown = searchParams.all ? docs : docs.filter((d) => d.isActive);
   const open = docs.flatMap((d) => d.alerts.filter((a) => !a.ackAt && d.isActive).map((a) => ({ a, d })));
   return (
     <div className="max-w-6xl space-y-6">
-      <PageHeader title="Giấy phép, bảo hiểm" description="Giấy phép PCCC, an ninh trật tự, an toàn thực phẩm, xét nghiệm nước, bảo hiểm và hợp đồng bảo trì của từng cơ sở. Hệ thống báo trước 60, 30, 7 ngày và khi đã hết hạn (gửi cả kênh cảnh báo nếu đã cài)." />
+      <PageHeader title="Giấy phép, bảo hiểm, tài sản số" description="Giấy phép PCCC, an ninh trật tự, an toàn thực phẩm, xét nghiệm nước, bảo hiểm, hợp đồng bảo trì của từng cơ sở và tài sản số của công ty (tên miền, chữ ký số, SSL, thuê bao OTA, email). Giấy phép báo trước 60, 30, 7 ngày; tài sản số báo trước 45 và 15 ngày; báo cả khi đã hết hạn." />
       {open.length > 0 && (
         <section className="space-y-2 rounded-lg border border-warning p-3 text-sm">
           <h2 className="font-medium">Cần xử lý ({open.length})</h2>
@@ -40,6 +44,16 @@ export default async function LicensesPage({ searchParams }: { searchParams: { a
           </ul>
         </section>
       )}
+      {budget && budget.months.length > 0 && (
+        <section className="space-y-2 rounded-lg border border-border p-3 text-sm">
+          <h2 className="font-medium">Chi phí gia hạn tài sản số 12 tháng tới: {Number(budget.total).toLocaleString('vi-VN')} ₫</h2>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            {budget.months.map((m) => (
+              <li key={m.month}>Tháng {m.month.slice(5)}/{m.month.slice(0, 4)}: {m.count} mục, {Number(m.cost).toLocaleString('vi-VN')} ₫{m.missingCost ? ` (${m.missingCost} chưa nhập chi phí)` : ''}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="text-sm"><a className="text-primary underline-offset-2 hover:underline" href={searchParams.all ? '/licenses' : '/licenses?all=1'}>{searchParams.all ? 'Chỉ xem giấy đang theo dõi' : 'Xem cả giấy đã gia hạn / ngừng'}</a></div>
       {shown.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có giấy tờ nào.</p> : (
         <div className="overflow-x-auto">
@@ -50,7 +64,7 @@ export default async function LicensesPage({ searchParams }: { searchParams: { a
                 <tr key={d.id} className={cn('border-t border-border align-top', tone(d))}>
                   <td className="py-1">{name.get(d.propertyId) ?? d.propertyId}</td>
                   <td>{KIND[d.kind] ?? d.kind}</td>
-                  <td>{d.name}{d.docNumber ? `, số ${d.docNumber}` : ''}{d.note && <span className="block text-xs text-muted-foreground">{d.note}</span>}</td>
+                  <td>{d.name}{d.docNumber ? `, số ${d.docNumber}` : ''}{d.note && <span className="block text-xs text-muted-foreground">{d.note}</span>}{isDigitalAsset(d.kind) && <span className="block text-xs text-muted-foreground">{d.renewalCost ? `Gia hạn ${Number(d.renewalCost).toLocaleString('vi-VN')} ₫` : 'Chưa nhập chi phí gia hạn'}{d.ownerRole ? `, phụ trách: ${OWNER_ROLE[d.ownerRole] ?? d.ownerRole}` : ''}{d.autoRenew ? ', tự gia hạn' : ''}</span>}</td>
                   <td>{d.issuer ?? ''}</td>
                   <td>{d.issueDate ? fmtDate(d.issueDate) : ''}</td>
                   <td>{fmtDate(d.expiryDate)}</td>

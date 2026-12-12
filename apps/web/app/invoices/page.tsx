@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { LinkTabs } from '@/components/ui/link-tabs';
 import { cn } from '@/lib/utils';
 import { CompanyForm, InvoiceRowView, IssueButton, RunNowButton, SeriesForm } from './invoices-client';
-import { STATUS_LABEL, type Company, type InvStatus, type InvoiceList, type PendingFolio, type Series } from './types';
+import { STATUS_LABEL, type Company, type InvStatus, type InvoiceList, type LateInvoice, type PendingFolio, type Series } from './types';
 import { ExportButtons } from '@/components/pms/export-buttons';
 
 const CASHIER = ['FRONT_OFFICE', 'ACCOUNTANT', 'MANAGER', 'SPA', 'FNB', 'VIEWER'];
@@ -34,11 +34,12 @@ export default async function InvoicesPage({ searchParams }: { searchParams: { p
   const status = STATUSES.includes(searchParams.status as InvStatus) ? (searchParams.status as InvStatus) : undefined;
   const href = (o: Record<string, string>) => '/invoices?' + new URLSearchParams({ property: pid, ...o }).toString();
 
-  const [pending, list, company, series] = await Promise.all([
+  const [pending, list, company, series, late] = await Promise.all([
     api<PendingFolio[]>(`/properties/${pid}/einvoices/pending`),
     api<InvoiceList>(`/properties/${pid}/einvoices?from=${from}&to=${to}${status ? `&status=${status}` : ''}`),
     api<Company | null>('/company'),
     isFinance ? api<Series[]>('/einvoice-series') : Promise.resolve([] as Series[]),
+    api<LateInvoice[]>(`/properties/${pid}/einvoices/late`).catch(() => [] as LateInvoice[]),
   ]);
   const s = list.summary;
 
@@ -54,6 +55,18 @@ export default async function InvoicesPage({ searchParams }: { searchParams: { p
         <p className="rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-sm">
           Chưa nhập thông tin người bán (tên công ty, mã số thuế, địa chỉ) nên chưa xuất được hoá đơn. {isAdmin ? 'Nhập ở tab Cài đặt.' : 'Nhờ quản trị hệ thống nhập ở tab Cài đặt.'}
         </p>
+      )}
+      {late.length > 0 && (
+        <div role="alert" className="space-y-1 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm">
+          <p className="font-medium">{late.length} hoá đơn chưa có mã của cơ quan thuế quá hạn: hoá đơn máy tính tiền phải gửi trong ngày lập.</p>
+          <ul className="text-xs">
+            {late.slice(0, 5).map((x) => (
+              <li key={x.id}>
+                {x.symbol} lập {fmtDateTime(x.createdAt)}: {x.sla === 'MISSED_DAY' ? 'đã sang ngày, chưa có mã' : x.sla === 'FAILED' ? `gửi lỗi${x.error ? ` (${x.error})` : ''}, bấm Gửi lại ở tab Đã xuất` : `chưa có mã sau ${x.attempts} lần gửi`}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat label="Chờ xuất" value={pending.length} sub="folio đã thanh toán" tone={pending.some((p) => p.problem) ? 'down' : undefined} />

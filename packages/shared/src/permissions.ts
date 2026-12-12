@@ -166,6 +166,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'AP.PAYMENT', module: 'BO', label: 'Thanh toán nhà cung cấp, đối trừ', smile: 'AP_PostPayment', roles: [AC, MG] },
   { code: 'AP.MATCH.APPROVE', module: 'BO', label: 'Duyệt chênh lệch đối chiếu đơn mua / nhập kho / hoá đơn để được thanh toán', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'TAX.VAT', module: 'BO', label: 'Nộp tờ khai thuế GTGT', smile: 'VATForm', roles: [AC, MG] },
+  { code: 'TAX.AUDIT', module: 'BO', label: 'Gói đối chiếu thuế năm: doanh thu PMS, hoá đơn điện tử, tiền trả trước cuối năm; hoá đơn mua trả tiền mặt từ 5 triệu', smile: '-', roles: [AC, MG], requiresAuditLog: true },
   { code: 'TAX.FCT', module: 'BO', label: 'Thuế nhà thầu nước ngoài: đánh dấu OTA nước ngoài, ghi hoá đơn hoa hồng, bảng kê tháng', smile: '-', roles: [AC, MG], sensitive: true },
   { code: 'IV.ITEM', module: 'BO', label: 'Mặt hàng, kho', smile: 'IV_NewItem, IV_EditItem, IV_Location', roles: [ST, AC, MG] },
   { code: 'IV.DOC', module: 'BO', label: 'Nhập, xuất, chuyển kho, kiểm kê', smile: 'IV_Receiving, IV_StockTransaction, IV_PhisicalInventory', roles: [ST, AC, MG] },

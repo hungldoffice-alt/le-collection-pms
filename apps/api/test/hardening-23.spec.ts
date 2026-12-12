@@ -57,7 +57,7 @@ describe('Gia cố đợt 23', () => {
     await ac.post(`/api/properties/${P}/capex/${prj.id}/milestones`).send({ name: 'Hoàn thiện', amount: '25000000' }).expect(400);
     const inv = (await a.post('/api/accounting/purchase-invoices').send({ supplierId: supplier, propertyId: P, serial: '1C26TCT', invoiceNo: '2301', invoiceDate: bd, description: 'Thi công mốc 1', expenseAccount: '2413', net: '20000000' }).expect((r) => { if (r.status !== 201) throw new Error(JSON.stringify(r.body)); })).body;
     await ac.post(`/api/properties/${P}/capex/${prj.id}/milestones/${m1.id}/invoice`).send({ purchaseInvoiceId: inv.id }).expect(201);
-    const pay = () => a.post('/api/accounting/settlements').send({ partnerType: 'SUPPLIER', partnerId: supplier, method: 'BANK', amount: String(inv.total ?? '22000000'), postingDate: bd, propertyId: P, purchaseInvoiceIds: [inv.id] });
+    const pay = () => a.post('/api/accounting/settlements').send({ partnerType: 'SUPPLIER', partnerId: supplier, method: 'BANK', amount: String(inv.total ?? '22000000'), postingDate: bd, propertyId: P, purchaseInvoiceIds: [inv.id], nonCashPaymentRef: 'FT-H23-0001' });
     expect((await pay().expect(409)).body.message).toMatch(/nghiệm thu/);
 
     // nghiệm thu: chỉ quản lý, phải có bản scan biên bản ký hai bên

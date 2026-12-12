@@ -1,9 +1,9 @@
-import { fmtDate } from '@lc/shared';
+import { DEDUCTIBILITY_LABEL, fmtDate } from '@lc/shared';
 import Link from 'next/link';
 import { vnd, type Aging, type LedgerAccountRow, type PartnerBalances, type PartnerLedger, type Property, type PurchaseInvoiceRow, type SalesAgent, type Supplier } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
-import { CancelInvoiceButton, PurchaseInvoiceForm, SettlementForm, SupplierForm } from './payables-client';
+import { CancelInvoiceButton, NonCashRefButton, PurchaseInvoiceForm, SettlementForm, SupplierForm } from './payables-client';
 import { ExportButtons } from '@/components/pms/export-buttons';
 
 const dmy = (s: string | null | undefined) => fmtDate(s);
@@ -137,7 +137,7 @@ export async function Purchases(p: { from: string; to: string; pid: string; prop
                   <td className="text-right tabular-nums">{vnd(i.net)}</td>
                   <td className="text-right tabular-nums">{i.vatRateBp === null ? 'KCT' : n(i.vat)}</td>
                   <td className="text-right tabular-nums">{vnd(i.total)}</td>
-                  <td className="px-3 text-xs">{dmy(i.dueDate)}</td>
+                  <td className="px-3 text-xs">{dmy(i.dueDate)}{i.taxDeductibility && i.taxDeductibility !== 'NOT_REQUIRED' && <div className={cn(i.taxDeductibility === 'NON_DEDUCTIBLE_TAX_ADJUSTMENT' ? 'text-destructive' : i.taxDeductibility === 'PENDING_PAYMENT' ? 'text-warning' : 'text-muted-foreground')}>{DEDUCTIBILITY_LABEL[i.taxDeductibility]}{i.nonCashPaymentRef ? ` (${i.nonCashPaymentRef})` : ''}</div>}{i.status === 'POSTED' && i.taxDeductibility === 'PENDING_PAYMENT' && <NonCashRefButton id={i.id} />}</td>
                   <td className="pr-3 text-right">{i.status === 'POSTED' ? <CancelInvoiceButton id={i.id} /> : <span className="text-xs no-underline">Đã huỷ</span>}</td>
                 </tr>
               ))}
