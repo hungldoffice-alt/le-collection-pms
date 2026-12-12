@@ -1,16 +1,26 @@
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Public, R, Perm } from '../auth/decorators';
-import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Query, Req, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, HttpException, HttpStatus, Ip, Param, ParseUUIDPipe, Post, Query, Req, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
 import { BankTransactionStatus } from '@lc/db';
 import type { Request } from 'express';
 import { CreatePaymentRequestDto, ManualMatchDto } from './dto';
 import { PaymentsService } from './payments.service';
+import { RedisService } from '../redis/redis.service';
 import { parseCasso, parseSepay, verifyCasso, verifySepay } from './providers';
 
 @Controller()
 export class PaymentsController {
-  constructor(private readonly payments: PaymentsService) {}
+  constructor(
+    private readonly payments: PaymentsService,
+    private readonly redis: RedisService,
+  ) {}
+
+  /** Giới hạn webhook theo IP (mặc định 120 lần/phút). Redis lỗi thì cho qua: không được làm mất giao dịch ngân hàng. */
+  private async webhookLimit(ip: string) {
+    const ok = await this.redis.rateLimit(`webhook:${ip}`, +(process.env.WEBHOOK_RATE_LIMIT ?? 120), 60).catch(() => true);
+    if (!ok) throw new HttpException({ statusCode: 429, message: 'Quá nhiều yêu cầu webhook' }, HttpStatus.TOO_MANY_REQUESTS);
+  }
 
   /** Tạo mã VietQR động cho folio. Bỏ trống amount = toàn bộ số dư. */
   @Allow(R.CASHIER, 'folio')
@@ -53,7 +63,8 @@ export class PaymentsController {
   @Public()
   @Post('webhooks/sepay')
   @HttpCode(200)
-  async sepay(@Req() req: RawBodyRequest<Request>, @Body() body: Record<string, unknown>, @Headers('authorization') authorization?: string, @Headers('x-sepay-signature') signature?: string, @Headers('x-sepay-timestamp') timestamp?: string) {
+  async sepay(@Ip() ip: string, @Req() req: RawBodyRequest<Request>, @Body() body: Record<string, unknown>, @Headers('authorization') authorization?: string, @Headers('x-sepay-signature') signature?: string, @Headers('x-sepay-timestamp') timestamp?: string) {
+    await this.webhookLimit(ip);
     const cfg = { apiKey: process.env.SEPAY_WEBHOOK_API_KEY, secret: process.env.SEPAY_WEBHOOK_SECRET };
     if (!cfg.apiKey && !cfg.secret) throw new ServiceUnavailableException('Chưa cấu hình webhook SePay');
     if (!verifySepay({ authorization, signature, timestamp }, req.rawBody ?? Buffer.from(JSON.stringify(body)), cfg)) throw new UnauthorizedException('Sai xác thực webhook');
@@ -65,7 +76,8 @@ export class PaymentsController {
   @Public()
   @Post('webhooks/casso')
   @HttpCode(200)
-  async casso(@Body() body: Record<string, unknown>, @Headers('x-casso-signature') signature?: string) {
+  async casso(@Ip() ip: string, @Body() body: Record<string, unknown>, @Headers('x-casso-signature') signature?: string) {
+    await this.webhookLimit(ip);
     const secret = process.env.CASSO_WEBHOOK_SECRET;
     if (!secret) throw new ServiceUnavailableException('Chưa cấu hình webhook Casso');
     if (!verifyCasso(signature, body, secret)) throw new UnauthorizedException('Sai chữ ký webhook');

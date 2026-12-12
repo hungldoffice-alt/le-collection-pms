@@ -9,7 +9,7 @@ import { RoomStatusBadge } from '@/components/pms/status';
 import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { addWaitlist, availability, createReservation } from '../actions';
+import { addWaitlist, availability, createReservation, sisterAvailability, type SisterAvailability } from '../actions';
 import { lookupGuests } from '../../guests/actions';
 import { GuestFlags } from '../../guests/ui';
 import type { ScannedId } from '@lc/shared';
@@ -63,6 +63,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   const canHouseUse = can('FO.RES.HOUSE_USE', propertyId);
   const [houseUse, setHouseUse] = useState(false);
   const [err, setErr] = useState('');
+  const [sister, setSister] = useState<SisterAvailability | null>(null);
   const [pending, start] = useTransition();
   const nights = nightsOf(stay.checkIn, stay.checkOut);
   const defaultSegment = sources.find((s) => s.name === channel)?.defaultSegment ?? '';
@@ -73,6 +74,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
       const r = await availability(propertyId, stay.checkIn, stay.checkOut);
       if (r.error || !r.data) return setErr(r.error ?? 'Không tải được phòng trống');
       setAvail(r.data);
+      setSister(null);
       // giữ các phòng đã chọn nếu vẫn còn trống
       const free = new Set(r.data.roomTypes.flatMap((t) => t.rooms.map((x) => x.id)));
       setPicked((p) => {
@@ -228,7 +230,22 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
 
         {avail && (
           <section className="space-y-3 rounded-xl border bg-card p-4">
-            <h2 className="font-medium">Chọn phòng</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-medium">Chọn phòng</h2>
+              <button type="button" className={ui.small} disabled={pending || !!stale} onClick={() => start(async () => { const r = await sisterAvailability(propertyId, stay.checkIn, stay.checkOut); if (r.error || !r.data) setErr(r.error ?? ''); else setSister(r.data); })}>Phòng trống cơ sở chị em</button>
+            </div>
+            {sister && (
+              <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+                <p className="mb-1 text-xs text-muted-foreground">Chỉ để tham khảo khi cơ sở mình hết phòng. Đặt phòng ở cơ sở khác cần người có quyền tại cơ sở đó.</p>
+                {sister.properties.length === 0 ? <p>Không có cơ sở chị em đang hoạt động.</p> : (
+                  <ul className="space-y-1">
+                    {sister.properties.map((p) => (
+                      <li key={p.propertyId}><span className="font-medium">{p.name}</span>: {p.available === 0 ? 'hết phòng' : p.roomTypes.filter((t) => t.available > 0).map((t) => `${t.name} còn ${t.available}`).join(', ')}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
             {avail.roomTypes.filter((t) => !t.houseUse || canHouseUse).map((t) => (
               <div key={t.id} className="space-y-2 border-t pt-3 first:border-0 first:pt-0">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">

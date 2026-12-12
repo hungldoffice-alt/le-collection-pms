@@ -120,7 +120,7 @@ describe('Kinh doanh B2B', () => {
     const paid = await acc.post(`/api/properties/${P}/commissions/pay`).send({ ids: [id], paidRef: 'UNC-001' }).expect(200);
     expect(paid.body).toMatchObject({ paid: 1, total: '450000' });
     await acc.post(`/api/properties/${P}/commissions/pay`).send({ ids: [id], paidRef: 'UNC-002' }).expect(409);
-    await ctx.http().post(`/api/commissions/${id}/void`).send({ reason: 'Nhầm lẫn' }).expect(409);
+    await ctx.http().post(`/api/commissions/${id}/void`).send({ reason: 'Nhầm lẫn (ghi rõ lý do)' }).expect(409);
     const csv = await acc.get(`/api/properties/${P}/commissions.csv`).expect(200);
     expect(csv.text).toContain('VTR,Vietravel Phú Quốc');
     expect(csv.text).toContain('3000000,15,450000,Đã chi,UNC-001');

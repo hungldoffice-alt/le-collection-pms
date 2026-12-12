@@ -169,6 +169,7 @@ export class FrontDeskService {
     if (otherIds.length) for (const o of await this.prisma.room.findMany({ where: { id: { in: otherIds } }, select: { id: true, number: true } })) roomNumber.set(o.id, o.number);
     for (const x of r.rooms) roomNumber.set(x.room.id, x.room.number);
     const folioTotal = r.folios.reduce((a, f) => a + (bal.get(f.id) ?? 0n), 0n);
+    const history = await this.guestHistory(r.guest.id, r.id);
     const s = r.status;
     return {
       id: r.id, code: r.code, status: r.status, channel: r.channel, segment: r.segment, note: r.note, specialRequest: r.specialRequest, cancelReason: r.cancelReason,
@@ -180,13 +181,15 @@ export class FrontDeskService {
       property: { id: r.property.id, name: r.property.name, businessDate: bd },
       checkIn, checkOut, nights, adults: r.adults, children: r.children,
       createdAt: r.createdAt.toISOString(), createdBy: r.createdBy,
-      guest: { id: r.guest.id, fullName: r.guest.fullName, phone: r.guest.phone, email: r.guest.email, nationality: r.guest.nationality, hasIdDocument: !!r.guest.idType, vip: r.guest.vip, tags: r.guest.tags, preferences: r.guest.preferences, blacklisted: r.guest.blacklisted, blacklistReason: r.guest.blacklistReason },
+      guest: { id: r.guest.id, fullName: r.guest.fullName, phone: r.guest.phone, email: r.guest.email, nationality: r.guest.nationality, hasIdDocument: !!r.guest.idType, vip: r.guest.vip, tags: r.guest.tags, preferences: r.guest.preferences, blacklisted: r.guest.blacklisted, blacklistReason: r.guest.blacklistReason, history },
       rooms: r.rooms.map((x) => ({
         id: x.id, roomId: x.room.id, number: x.room.number, hkStatus: x.room.hkStatus, type: x.room.roomType,
         ratePerNight: x.ratePerNight.toString(),
         extraBeds: x.extraBeds, extraBedRate: x.extraBedRate.toString(),
         // các đêm đang giữ, kể cả đêm ở phòng cũ trước khi đổi phòng
         nights: x.nights.filter((n) => n.kind !== 'VIRTUAL_BLOCK').map((n) => ({ date: fromDbDate(n.night), room: roomNumber.get(n.roomId) ?? '?' })),
+        // lịch sử đổi phòng: các đoạn liên tiếp ở cùng một phòng (đến = ngày đêm cuối + 1)
+        segments: roomSegments(x.nights.filter((n) => n.kind !== 'VIRTUAL_BLOCK').map((n) => ({ date: fromDbDate(n.night), room: roomNumber.get(n.roomId) ?? '?' }))),
       })),
       roomTotal: r.rooms.reduce((a, x) => a + (x.ratePerNight + x.extraBedRate * BigInt(x.extraBeds)) * BigInt(nights), 0n).toString(),
       sharers: r.occupants.map((o) => ({ id: o.id, fullName: o.fullName, nationality: o.nationality, folioId: o.folioId, leftAt: o.leftAt?.toISOString() ?? null, room: o.roomId ? roomNumber.get(o.roomId) ?? null : null })),
@@ -270,6 +273,8 @@ export class FrontDeskService {
       const freed = await tx.roomNight.deleteMany({ where: { reservationRoomId: rr.id, night: { gte: toDbDate(from) } } });
       const old = await tx.room.findUniqueOrThrow({ where: { id: rr.roomId }, select: { number: true } });
       await tx.reservationRoom.update({ where: { id: rr.id }, data: { roomId: target.id, ratePerNight: dto.ratePerNight !== undefined ? BigInt(dto.ratePerNight) : undefined } });
+      // giá mới áp dụng từ ngày đổi phòng: bỏ giá theo mùa của các đêm còn lại (nếu không, giá theo mùa vẫn đè giá mới)
+      if (dto.ratePerNight !== undefined) await tx.reservationNightRate.deleteMany({ where: { reservationRoomId: rr.id, night: { gte: toDbDate(from) } } });
       await this.inventory.hold(tx, { propertyId: res.propertyId, roomId: target.id, reservationRoomId: rr.id, checkIn: from, checkOut });
       if (res.status === ReservationStatus.CHECKED_IN) await tx.room.update({ where: { id: rr.roomId }, data: { hkStatus: HousekeepingStatus.DIRTY } });
       await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.move_room', entity: 'reservation', entityId: id, before: { room: old.number, ratePerNight: rr.ratePerNight.toString() }, after: { room: target.number, from, ratePerNight: dto.ratePerNight ?? rr.ratePerNight.toString(), reason: dto.reason, movedNights: freed.count } });
@@ -377,6 +382,47 @@ export class FrontDeskService {
   }
 
   /**
+   * Lịch sử khách toàn chuỗi (hồ sơ khách dùng chung): số lần ở, số đêm, số cơ sở đã ở, lần ở gần nhất, tổng chi tiêu.
+   * Chỉ trả số tổng hợp, không trả folio hay chi tiết phát sinh của cơ sở khác.
+   */
+  async guestHistory(guestId: string, excludeReservationId?: string) {
+    const stays = await this.prisma.reservation.findMany({
+      where: { guestId, status: ReservationStatus.CHECKED_OUT, ...(excludeReservationId ? { id: { not: excludeReservationId } } : {}) },
+      select: { id: true, checkIn: true, checkOut: true, propertyId: true, property: { select: { name: true, shortName: true } } },
+      orderBy: { checkOut: 'desc' },
+    });
+    const nights = stays.reduce((a, x) => a + nightsBetween(fromDbDate(x.checkIn), fromDbDate(x.checkOut)).length, 0);
+    const spent = stays.length
+      ? await this.prisma.folioLine.aggregate({ where: { folio: { reservationId: { in: stays.map((x) => x.id) } } }, _sum: { gross: true } })
+      : null;
+    const last = stays[0];
+    return {
+      stays: stays.length,
+      nights,
+      properties: new Set(stays.map((x) => x.propertyId)).size,
+      lastStay: last ? { checkOut: fromDbDate(last.checkOut), property: last.property.shortName ?? last.property.name } : null,
+      lifetimeSpend: (spent?._sum?.gross ?? 0n).toString(),
+    };
+  }
+
+  /**
+   * Phòng trống ở các cơ sở chị em (chỉ đọc) khi cơ sở mình hết phòng: số phòng trống mọi đêm theo hạng, giá gốc.
+   * Chỉ trả số đếm, không trả số phòng, tên khách hay folio của cơ sở khác.
+   */
+  async sisterAvailability(propertyId: string, from: IsoDate, to: IsoDate) {
+    const n = nightsBetween(from, to);
+    if (n.length > 30) throw new BadRequestException('Tối đa 30 đêm');
+    const others = await this.prisma.property.findMany({ where: { id: { not: propertyId }, status: 'ACTIVE', kind: { notIn: ['SPA', 'RESTAURANT'] } }, select: { id: true, name: true, shortName: true }, orderBy: { id: 'asc' } });
+    const out = [];
+    for (const p of others) {
+      const a = await this.availability(p.id, from, to);
+      const types = a.roomTypes.filter((t) => !t.houseUse).map((t) => ({ code: t.code, name: t.name, maxAdults: t.maxAdults, baseRate: t.baseRate, available: t.available, totalRooms: t.totalRooms }));
+      out.push({ propertyId: p.id, name: p.shortName ?? p.name, available: types.reduce((x, t) => x + t.available, 0), roomTypes: types });
+    }
+    return { from, to, nights: n.length, properties: out };
+  }
+
+  /**
    * Tiền cọc đang giữ: đặt phòng chưa nhận phòng (hoặc đã huỷ / không đến mà chưa hoàn) có số dư folio âm (khách trả trước).
    * Dùng để đối chiếu cọc và nhắc hoàn cọc khi huỷ.
    */
@@ -404,3 +450,16 @@ export class FrontDeskService {
     });
   }
 }
+
+/** Gom các đêm liên tiếp cùng phòng thành đoạn { room, from, to } (to = ngày trả của đoạn). */
+export function roomSegments(nights: { date: string; room: string }[]): { room: string; from: string; to: string }[] {
+  const out: { room: string; from: string; to: string }[] = [];
+  for (const n of nights) {
+    const next = addDays(n.date as IsoDate, 1);
+    const last = out[out.length - 1];
+    if (last && last.room === n.room && last.to === n.date) last.to = next;
+    else out.push({ room: n.room, from: n.date, to: next });
+  }
+  return out;
+}
+

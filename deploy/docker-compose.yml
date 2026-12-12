@@ -59,6 +59,13 @@ services:
       TRUST_PROXY: "1"
       PUBLIC_WEB_URL: ${PUBLIC_WEB_URL}
       WEB_ORIGIN: ${PUBLIC_WEB_URL}
+      APP_VERSION: ${APP_VERSION:-}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
@@ -73,7 +80,14 @@ services:
       INTERNAL_API_URL: http://api:4000/api
       # 0 khi chạy http trong mạng nội bộ (trình duyệt bỏ cookie "secure" trên http), 1 khi có HTTPS
       COOKIE_SECURE: ${COOKIE_SECURE:-0}
-    depends_on: [api]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
+    depends_on:
+      api: { condition: service_healthy }
 
   # Cổng vào duy nhất: /api và /socket.io tới API, còn lại tới web
   caddy:
@@ -90,7 +104,7 @@ services:
       - caddyconfig:/config
     depends_on: [web, api]
 
-  # Sao lưu CSDL hằng ngày (giờ BACKUP_HOUR), giữ BACKUP_KEEP_DAYS ngày, ra thư mục BACKUP_DIR trên máy
+  # Sao lưu CSDL hằng ngày (giờ BACKUP_HOUR), kèm mã SHA-256 và kiểm tra pg_restore --list, giữ BACKUP_KEEP_DAYS ngày (mặc định 30), ra thư mục BACKUP_DIR trên máy
   backup:
     image: postgres:16
     restart: unless-stopped
@@ -101,7 +115,7 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD}
       PGDATABASE: lcpms
       BACKUP_HOUR: ${BACKUP_HOUR:-2}
-      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
     volumes:
       - ${BACKUP_DIR:-./backups}:/backups
       - ./backup:/scripts:ro
@@ -125,7 +139,14 @@ services:
       MCP_HTTP_TOKEN: ${MCP_HTTP_TOKEN:-}
     ports:
       - "127.0.0.1:4100:4100" # chỉ máy này (OpenClaw cài cùng máy) gọi được
-    depends_on: [api]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:4100/health').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
+    depends_on:
+      api: { condition: service_healthy }
 
 volumes:
   pgdata: {}

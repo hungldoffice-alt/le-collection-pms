@@ -23,6 +23,25 @@ export class RedisService implements OnModuleDestroy {
     return n <= limit;
   }
 
+  /** Số lần đã đếm trong cửa sổ hiện tại và số giây còn lại của cửa sổ (0 nếu chưa có). */
+  async peek(key: string): Promise<{ count: number; ttl: number }> {
+    const k = `rl:${key}`;
+    const [count, ttl] = await Promise.all([this.client.get(k), this.client.ttl(k)]);
+    return { count: count ? +count : 0, ttl: Math.max(0, ttl) };
+  }
+
+  /** Tăng bộ đếm (cửa sổ windowSec tính từ lần đầu), trả về giá trị mới. */
+  async bump(key: string, windowSec: number): Promise<number> {
+    const k = `rl:${key}`;
+    const n = await this.client.incr(k);
+    if (n === 1) await this.client.expire(k, windowSec);
+    return n;
+  }
+
+  async clear(...keys: string[]): Promise<void> {
+    if (keys.length) await this.client.del(...keys.map((k) => `rl:${k}`));
+  }
+
   /** Khoá phân tán đơn giản (SET NX PX). Trả về hàm nhả khoá, hoặc null nếu nơi khác đang giữ. */
   async tryLock(key: string, ttlMs: number): Promise<(() => Promise<void>) | null> {
     const token = Math.random().toString(36).slice(2);

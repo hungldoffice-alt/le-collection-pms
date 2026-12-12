@@ -1,7 +1,7 @@
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { Plus, Search } from 'lucide-react';
-import type { MovementRow, Movements, Property } from '@/lib/api';
+import type { CashierShift, MovementRow, Movements, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { PropertyChips } from '@/components/pms/property';
 import { ActionBar, EmptyState, PageHeader, Stat } from '@/components/pms/layout';
@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { MealBadge } from '../reservations/[id]/services-client';
 import { RoomReadiness } from '@/components/pms/check-in';
 import { RowActions } from './row-actions';
+import { ShiftBar } from '../fnb/shift-client';
 
 const TABS = [
   ['arrivals', 'Khách đến'],
@@ -28,7 +29,10 @@ export default async function FrontDesk({ searchParams }: { searchParams: { prop
   const pid = properties.find((p) => p.id === searchParams.property)?.id ?? properties[0]?.id;
   if (!pid) return <EmptyState title="Chưa có cơ sở nào bạn được giao" description="Nhờ quản trị cấp quyền lễ tân cho cơ sở của bạn." />;
   const tab: Tab = TABS.some(([k]) => k === searchParams.tab) ? (searchParams.tab as Tab) : 'arrivals';
-  const m = await api<Movements>(`/properties/${pid}/movements${searchParams.date ? `?date=${searchParams.date}` : ''}`).catch(() => null);
+  const [m, shift] = await Promise.all([
+    api<Movements>(`/properties/${pid}/movements${searchParams.date ? `?date=${searchParams.date}` : ''}`).catch(() => null),
+    api<CashierShift | null>(`/properties/${pid}/shifts/current`).catch(() => null),
+  ]);
   if (!m) return <Alert variant="destructive">Không tải được dữ liệu lễ tân. Kiểm tra máy chủ API rồi tải lại trang.</Alert>;
   const isToday = m.date === m.businessDate;
   const href = (o: { tab?: string; property?: string; date?: string | null }) => {
@@ -54,6 +58,8 @@ export default async function FrontDesk({ searchParams }: { searchParams: { prop
         }
       />
       <PropertyChips items={properties} active={pid} href={(id) => href({ property: id })} />
+      {/* Ca thu ngân quầy lễ tân: tiền đầu ca, thu theo hình thức, đếm tiền và chênh lệch khi giao ca */}
+      <ShiftBar propertyId={pid} shift={shift} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Khách đến" value={`${s.arrivalsCheckedIn}/${s.arrivals}`} sub={s.noShows ? `${s.noShows} không đến` : 'đã nhận / tổng'} />
         <Stat label="Khách đi" value={`${s.departuresCheckedOut}/${s.departures}`} sub="đã trả / tổng" />

@@ -42,8 +42,8 @@ describe('Phiếu quà tặng', () => {
     expect(lk.redemptions).toHaveLength(1);
 
     // phiếu đã dùng: không huỷ được; thu ngân không có quyền huỷ
-    await w.post(`/api/properties/${P}/gift-vouchers/${v.id}/void`).send({ reason: 'Khách trả' }).expect(403);
-    await ctx.http().post(`/api/properties/${P}/gift-vouchers/${v.id}/void`).send({ reason: 'Khách trả' }).expect(409);
+    await w.post(`/api/properties/${P}/gift-vouchers/${v.id}/void`).send({ reason: 'Khách trả (ghi rõ lý do)' }).expect(403);
+    await ctx.http().post(`/api/properties/${P}/gift-vouchers/${v.id}/void`).send({ reason: 'Khách trả (ghi rõ lý do)' }).expect(409);
 
     // thu trên folio (tính tiền trước, thu sau): vượt số dư bị chặn; huỷ khoản thu hoàn lại số dư
     const left = 500000n - total;
