@@ -46,4 +46,20 @@ export class AuthService {
     });
     return { ok: true };
   }
+
+  /** Quyền của tôi: chức danh (theo cơ sở), vai trò gán trực tiếp, mã quyền hiệu lực. Không trả mật khẩu hay dữ liệu khác. */
+  async myAccess(user: AuthUser) {
+    const positions = await this.prisma.userPosition.findMany({
+      where: { userId: user.id },
+      select: { propertyId: true, position: { select: { code: true, name: true, department: true } } },
+      orderBy: [{ propertyId: 'asc' }],
+    });
+    return {
+      username: user.username,
+      fullName: user.fullName,
+      roles: user.roles,
+      positions: positions.map((p) => ({ propertyId: p.propertyId, code: p.position.code, name: p.position.name, department: p.position.department })),
+      perms: user.perms ?? [],
+    };
+  }
 }

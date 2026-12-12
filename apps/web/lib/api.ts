@@ -98,6 +98,14 @@ export interface Me {
   /** Quyền chi tiết theo cơ sở (từ vai trò và chức danh) */
   perms?: { propertyId: string | null; codes: string[] }[];
 }
+/** Quyền của tôi (GET /auth/me/access) */
+export interface MyAccess {
+  username: string;
+  fullName: string;
+  roles: { role: string; propertyId: string | null }[];
+  positions: { propertyId: string | null; code: string; name: string; department: string | null }[];
+  perms: { propertyId: string | null; codes: string[] }[];
+}
 export interface HkRoom {
   id: string;
   number: string;
