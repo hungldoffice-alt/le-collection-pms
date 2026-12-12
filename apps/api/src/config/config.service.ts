@@ -29,7 +29,7 @@ export class ConfigService {
     });
     return {
       property: { id: prop.id, name: prop.name },
-      roomTypes: types.map((t) => ({ id: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, isSellable: t.isSellable, baseRate: String(t.baseRate), extraBedRate: String(t.extraBedRate), rooms: t.rooms })),
+      roomTypes: types.map((t) => ({ id: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, isSellable: t.isSellable, baseRate: String(t.baseRate), extraBedRate: String(t.extraBedRate), minRate: t.minRate?.toString() ?? null, rooms: t.rooms })),
     };
   }
 
@@ -84,6 +84,7 @@ export class ConfigService {
     if (d.maxAdults !== undefined) data.maxAdults = d.maxAdults;
     if (d.baseRate !== undefined) data.baseRate = BigInt(d.baseRate);
     if (d.extraBedRate !== undefined) data.extraBedRate = BigInt(d.extraBedRate);
+    if (d.minRate !== undefined) data.minRate = d.minRate === '' ? null : BigInt(d.minRate);
     if (d.isSellable !== undefined && d.isSellable !== t.isSellable) data.isSellable = d.isSellable;
     if (!Object.keys(data).length) throw new BadRequestException('Không có gì để sửa');
     return this.prisma.$transaction(async (tx) => {
@@ -105,8 +106,8 @@ export class ConfigService {
         action: 'config.room_type.update',
         entity: 'room_type',
         entityId: id,
-        before: { name: t.name, maxAdults: t.maxAdults, baseRate: String(t.baseRate), extraBedRate: String(t.extraBedRate), isSellable: t.isSellable },
-        after: { name: n.name, maxAdults: n.maxAdults, baseRate: String(n.baseRate), extraBedRate: String(n.extraBedRate), isSellable: n.isSellable },
+        before: { name: t.name, maxAdults: t.maxAdults, baseRate: String(t.baseRate), extraBedRate: String(t.extraBedRate), minRate: t.minRate?.toString() ?? null, isSellable: t.isSellable },
+        after: { name: n.name, maxAdults: n.maxAdults, baseRate: String(n.baseRate), extraBedRate: String(n.extraBedRate), minRate: n.minRate?.toString() ?? null, isSellable: n.isSellable },
       });
       return { id, code: n.code };
     });

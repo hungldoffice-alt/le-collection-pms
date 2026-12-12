@@ -96,7 +96,7 @@ export class ReservationsController {
   @Post('reservations/:id/move-room')
   @Perm('FO.RES.EDIT')
   moveRoom(@Param('id', ParseUUIDPipe) id: string, @Body() dto: MoveRoomDto, @CurrentUser() u?: AuthUser) {
-    return this.desk.moveRoom(id, dto, u?.username);
+    return this.desk.moveRoom(id, dto, u?.username, u);
   }
 
   @Allow(R.FRONT, 'reservation')
@@ -110,7 +110,7 @@ export class ReservationsController {
   @Post('reservations/:id/rate')
   @Perm('FO.RES.RATE')
   setRate(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SetRateDto, @CurrentUser() u?: AuthUser) {
-    return this.desk.setRate(id, dto, u?.username);
+    return this.desk.setRate(id, dto, u?.username, u);
   }
 
   @Allow(R.FRONT, 'reservation')

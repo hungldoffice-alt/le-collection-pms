@@ -109,6 +109,7 @@ function RoomPanel({ r, propertyId, businessDate, access, onDone }: { r: HotelSt
   const [pending, start] = useTransition();
   const [err, setErr] = useState('');
   const [ooo, setOoo] = useState(false);
+  const [oos, setOos] = useState(false);
   const ask = useConfirm();
   const checkIn = useCheckIn();
   /** fn trả null = người dùng bỏ qua ở hộp hỏi lại */
@@ -207,7 +208,7 @@ function RoomPanel({ r, propertyId, businessDate, access, onDone }: { r: HotelSt
           <div className="text-xs font-medium text-muted-foreground">Trạng thái buồng</div>
           <div className="flex flex-wrap gap-2">
             {HK_NEXT[r.hkStatus].filter((to) => access.inspect || to !== 'INSPECTED').map((to) => (
-              <Button key={to} variant="outline" size="sm" className="h-10 sm:h-8" disabled={pending} onClick={() => run(() => roomHkStatus(r.id, to), false)}>
+              <Button key={to} variant="outline" size="sm" className="h-10 sm:h-8" disabled={pending} onClick={() => (to === 'OUT_OF_SERVICE' ? setOos(true) : run(() => roomHkStatus(r.id, to), false))}>
                 <span className={cn('size-2 rounded-full', HK_DOT[to])} aria-hidden />
                 {HK_VI[to]}
               </Button>
@@ -228,9 +229,13 @@ function RoomPanel({ r, propertyId, businessDate, access, onDone }: { r: HotelSt
           Báo hỏng phòng
         </Button>
       )}
-      {ooo && <OooForm roomId={r.id} from={businessDate} pending={pending} onSubmit={async (to) => {
-        const ok = await ask({ action: 'hk.ooo', subject: `Phòng ${r.number}`, details: [`Khoá bán từ đêm ${businessDate} đến ngày ${to}`, 'Phòng không bán được và không nhận khách trong thời gian này.'], confirmLabel: 'Báo hỏng phòng' });
-        if (ok) run(() => roomOutOfOrder(r.id, businessDate, to, ok.reason ?? ''));
+      {ooo && <OooForm roomId={r.id} from={businessDate} pending={pending} onSubmit={async (to, ticket) => {
+        const ok = await ask({ action: 'hk.ooo', subject: `Phòng ${r.number}`, details: [`Khoá bán từ đêm ${businessDate} đến ngày ${to}`, 'Phòng không bán được và không nhận khách trong thời gian này.', ...(ticket ? [`Phiếu sửa chữa: ${ticket}`] : [])], confirmLabel: 'Báo hỏng phòng' });
+        if (ok) run(() => roomOutOfOrder(r.id, businessDate, to, ok.reason ?? '', ticket));
+      }} />}
+      {oos && <OooForm roomId={r.id} from={businessDate} pending={pending} mode="oos" onSubmit={async (until) => {
+        const ok = await ask({ action: 'hk.oos', subject: `Phòng ${r.number}`, details: [`Tạm ngừng, dự kiến xong ngày ${until}`, 'Phòng vẫn tính là phòng bán được nhưng không giao cho khách.'], confirmLabel: 'Tạm ngừng phòng' });
+        if (ok) run(() => roomHkStatus(r.id, 'OUT_OF_SERVICE', { note: ok.reason, until }), false);
       }} />}
 
       {err && (
@@ -250,16 +255,17 @@ function RoomPanel({ r, propertyId, businessDate, access, onDone }: { r: HotelSt
   );
 }
 
-function OooForm({ roomId, from, pending, onSubmit }: { roomId: string; from: string; pending: boolean; onSubmit: (to: string) => void }) {
+function OooForm({ roomId, from, pending, onSubmit, mode = 'ooo' }: { roomId: string; from: string; pending: boolean; onSubmit: (to: string, ticket?: string) => void; mode?: 'ooo' | 'oos' }) {
   const next = new Date(`${from}T00:00:00Z`);
   next.setUTCDate(next.getUTCDate() + 1);
   const [to, setTo] = useState(next.toISOString().slice(0, 10));
+  const [ticket, setTicket] = useState('');
   return (
     <form
       className="grid gap-3 rounded-lg border p-3"
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit(to);
+        onSubmit(to, ticket.trim() || undefined);
       }}
     >
       <div className="grid grid-cols-2 gap-3">
@@ -268,12 +274,18 @@ function OooForm({ roomId, from, pending, onSubmit }: { roomId: string; from: st
           <Input id={`ooo-from-${roomId}`} type="date" value={from} disabled />
         </div>
         <div className="grid gap-1">
-          <Label htmlFor={`ooo-to-${roomId}`}>Đến ngày (trả lại)</Label>
+          <Label htmlFor={`ooo-to-${roomId}`}>{mode === 'oos' ? 'Dự kiến xong' : 'Đến ngày (trả lại)'}</Label>
           <Input id={`ooo-to-${roomId}`} type="date" min={next.toISOString().slice(0, 10)} value={to} onChange={(e) => setTo(e.target.value)} required />
         </div>
       </div>
+      {mode === 'ooo' && (
+        <div className="grid gap-1">
+          <Label htmlFor={`ooo-ticket-${roomId}`}>Số phiếu sửa chữa (nếu có)</Label>
+          <Input id={`ooo-ticket-${roomId}`} value={ticket} maxLength={60} onChange={(e) => setTicket(e.target.value)} />
+        </div>
+      )}
       <Button type="submit" variant="destructive" disabled={pending}>
-        Báo hỏng phòng…
+        {mode === 'oos' ? 'Tạm ngừng phòng…' : 'Báo hỏng phòng…'}
       </Button>
     </form>
   );

@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Ip, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Req } from '@nestjs/common';
+import type { Request } from 'express';
 import { Role } from '@lc/db';
 import { AuthService } from './auth.service';
 import type { AuthUser } from './auth.types';
@@ -15,8 +16,8 @@ export class AuthController {
   @Public()
   @Post('auth/login')
   @HttpCode(200)
-  login(@Body() dto: LoginDto, @Ip() ip: string) {
-    return this.auth.login(dto.username, dto.password, ip);
+  login(@Body() dto: LoginDto, @Req() req: Request) {
+    return this.auth.login(dto.username, dto.password, { ip: req.ip, ua: String(req.headers['user-agent'] ?? '').slice(0, 300) });
   }
 
   /** Tài khoản đang đăng nhập: vai trò hiệu lực theo cơ sở và quyền chi tiết (để giao diện ẩn mục không dùng được) */

@@ -1,0 +1,56 @@
+import type { SecurityAlert } from '@/lib/api';
+import { api, ApiError } from '@/lib/server-api';
+import { AckButton } from './ack-button';
+
+const KIND: Record<string, string> = {
+  LOGIN_FAILED_REPEAT: 'Sai mật khẩu liên tiếp',
+  LOGIN_NEW_DEVICE: 'Đăng nhập từ thiết bị lạ',
+  VOID_REFUND_BURST: 'Huỷ, hoàn, giảm giá dồn dập',
+  OFF_HOURS_SENSITIVE: 'Thao tác nhạy cảm ngoài giờ',
+};
+const fmt = (s: string) => new Date(s).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' });
+
+/** Phase 23: cảnh báo bất thường dựng từ nhật ký thao tác. Quản lý có quyền SYS.SECURITY xem và đánh dấu đã xử lý. */
+export default async function SecurityPage({ searchParams }: { searchParams: { all?: string } }) {
+  const all = searchParams.all === '1';
+  let rows: SecurityAlert[];
+  try {
+    rows = await api<SecurityAlert[]>(`/security/alerts${all ? '' : '?open=1'}`);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 403) return <p>Chỉ quản lý có quyền xem cảnh báo bất thường.</p>;
+    throw e;
+  }
+  return (
+    <div className="max-w-5xl space-y-4">
+      <div>
+        <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Cảnh báo bất thường</h1>
+        <p className="text-sm text-muted-foreground">
+          Máy chủ đọc nhật ký mỗi 30 giây và báo khi: nhập sai mật khẩu nhiều lần, quản lý đăng nhập từ máy lạ, một người huỷ / hoàn / giảm giá nhiều lần trong ca, xuất dữ liệu khách hoặc cho ở nội bộ ngoài giờ (22h đến 6h).
+        </p>
+      </div>
+      <div className="flex gap-3 text-sm">
+        <a href="/security" className={all ? 'text-muted-foreground underline' : 'font-medium'}>Chưa xử lý</a>
+        <a href="/security?all=1" className={all ? 'font-medium' : 'text-muted-foreground underline'}>Tất cả</a>
+      </div>
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{all ? 'Chưa có cảnh báo nào.' : 'Không còn cảnh báo nào chờ xử lý.'}</p>
+      ) : (
+        <ul className="divide-y divide-border rounded-lg border border-border">
+          {rows.map((a) => (
+            <li key={a.id} className="space-y-1 p-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="text-sm font-medium">{a.title}</span>
+                <span className="text-xs text-muted-foreground">{fmt(a.createdAt)}</span>
+              </div>
+              <div className="text-xs text-muted-foreground">
+                {KIND[a.kind] ?? a.kind}, mức {a.severity === 'HIGH' ? 'cao' : 'trung bình'}
+                {a.ackAt && <>; đã xử lý bởi {a.ackBy} lúc {fmt(a.ackAt)}{a.ackNote ? `: ${a.ackNote}` : ''}</>}
+              </div>
+              {!a.ackAt && <AckButton id={a.id} />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

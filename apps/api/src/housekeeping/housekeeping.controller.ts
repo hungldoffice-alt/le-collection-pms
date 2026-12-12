@@ -37,7 +37,7 @@ export class HousekeepingController {
   @Post('rooms/:id/hk-status')
   @Perm('HK.STATUS')
   setStatus(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SetHkStatusDto, @CurrentUser() u: AuthUser) {
-    return this.hk.setStatus(id, dto.status, u, dto.note, dto.revert);
+    return this.hk.setStatus(id, dto.status, u, dto.note, dto.revert, dto.until);
   }
 
   /** Nhân viên buồng phòng của cơ sở và khối lượng được giao hôm nay */
@@ -73,5 +73,12 @@ export class HousekeepingController {
   @Get('properties/:propertyId/out-of-orders')
   listOoo(@Param('propertyId') propertyId: string) {
     return this.hk.listOutOfOrder(propertyId);
+  }
+
+  /** Phòng hỏng / tạm ngừng đã quá ngày dự kiến xong (Phase 22) */
+  @Allow(HK, 'param:propertyId')
+  @Get('properties/:propertyId/maintenance/overdue')
+  overdue(@Param('propertyId') propertyId: string) {
+    return this.hk.overdueMaintenance(propertyId);
   }
 }

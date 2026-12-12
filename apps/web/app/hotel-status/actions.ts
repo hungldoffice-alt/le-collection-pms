@@ -16,8 +16,8 @@ async function run(fn: () => Promise<unknown>): Promise<Result> {
 const post = (path: string, body: unknown = {}) => api(path, { method: 'POST', body: JSON.stringify(body) });
 
 /** Thao tác ngay trên sơ đồ phòng; API vẫn kiểm vai trò, quyền và trạng thái từng thao tác */
-export const roomHkStatus = async (roomId: string, status: string) => run(() => post(`/rooms/${roomId}/hk-status`, { status }));
-export const roomOutOfOrder = async (roomId: string, from: string, to: string, reason: string) => run(() => post(`/rooms/${roomId}/out-of-order`, { from, to, reason }));
+export const roomHkStatus = async (roomId: string, status: string, extra?: { note?: string; until?: string }) => run(() => post(`/rooms/${roomId}/hk-status`, { status, ...extra }));
+export const roomOutOfOrder = async (roomId: string, from: string, to: string, reason: string, ticketRef?: string) => run(() => post(`/rooms/${roomId}/out-of-order`, { from, to, reason, ticketRef: ticketRef || undefined }));
 export const roomReturnToService = async (oooId: string) => run(() => post(`/out-of-orders/${oooId}/return`));
 export const roomCheckIn = async (reservationId: string) => run(() => post(`/reservations/${reservationId}/check-in`));
 export const roomCheckOut = async (reservationId: string) => run(() => post(`/reservations/${reservationId}/check-out`, { payments: [] }));

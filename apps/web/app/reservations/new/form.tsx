@@ -64,6 +64,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   const canHouseUse = can('FO.RES.HOUSE_USE', propertyId);
   const [houseUse, setHouseUse] = useState(false);
   const [err, setErr] = useState('');
+  const [floorReason, setFloorReason] = useState('');
   const [sister, setSister] = useState<SisterAvailability | null>(null);
   const [pending, start] = useTransition();
   const nights = nightsOf(stay.checkIn, stay.checkOut);
@@ -151,6 +152,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
         rooms: picked.map((x) => (houseUse ? { roomId: x.roomId, ratePerNight: '0' } : planId ? { roomId: x.roomId } : { roomId: x.roomId, ratePerNight: x.rate })),
         ratePlanId: (!houseUse && planId) || undefined, mealPlan: meal || undefined, noPost: noPost || undefined,
         ...(houseUse ? { houseUse: true, houseUseReason } : {}),
+        ...(floorReason.trim() ? { rateFloorReason: floorReason.trim() } : {}),
         ...tripBody(),
       });
       if (r.error || !r.data) return setErr(r.error ?? 'Không tạo được đặt phòng');
@@ -406,6 +408,11 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
         )}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={noPost} onChange={(e) => setNoPost(e.target.checked)} />Không cho ghi nợ nhà hàng, spa vào phòng</label>
         {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
+        {(/giá sàn/.test(err) || floorReason) && can('FO.RES.RATE.FLOOR', propertyId) && (
+          <label className="block text-xs text-muted-foreground">Lý do duyệt giá dưới sàn (ít nhất 10 ký tự)
+            <input className={ui.input} value={floorReason} onChange={(e) => setFloorReason(e.target.value)} placeholder="Ví dụ: khách quen, GM đồng ý" />
+          </label>
+        )}
         <button className={cn(ui.primary, 'w-full')} disabled={!ready || pending} onClick={submit}>{walkIn ? 'Tạo và nhận phòng' : 'Tạo đặt phòng'}</button>
         {!ready && <p className="text-2xs text-muted-foreground">Cần chọn ăn sáng, họ tên khách và ít nhất một phòng.</p>}
       </aside>

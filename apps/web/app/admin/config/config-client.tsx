@@ -21,6 +21,7 @@ export function RoomTypeDialog({ propertyId, type }: { propertyId: string; type?
   const [maxAdults, setMaxAdults] = useState(String(type?.maxAdults ?? 2));
   const [baseRate, setBaseRate] = useState(type?.baseRate ?? '');
   const [extraBed, setExtraBed] = useState(type?.extraBedRate ?? '0');
+  const [minRate, setMinRate] = useState(type?.minRate ?? '');
   const [internal, setInternal] = useState(type ? !type.isSellable : false);
   const confirm = useConfirm();
   const { go, pending, note, setErr } = useAct();
@@ -38,7 +39,7 @@ export function RoomTypeDialog({ propertyId, type }: { propertyId: string; type?
       }).then((ok) => ok && go(() => updateRoomType(type.id, body), () => setOpen(false)));
       return;
     }
-    go(() => (type ? updateRoomType(type.id, body) : createRoomType(propertyId, { code, ...body })), () => setOpen(false));
+    go(() => (type ? updateRoomType(type.id, { ...body, minRate: minRate || '' }) : createRoomType(propertyId, { code, ...body })), () => setOpen(false));
   };
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); setErr(''); }}>
@@ -54,6 +55,7 @@ export function RoomTypeDialog({ propertyId, type }: { propertyId: string; type?
           <label className="space-y-1">Người lớn tối đa<input type="number" min={1} max={20} className={ui.input} value={maxAdults} onChange={(e) => setMaxAdults(e.target.value)} /></label>
           <label className="space-y-1">Giá công bố mỗi đêm<MoneyInput value={baseRate} onValueChange={setBaseRate} /></label>
           <label className="space-y-1">Phụ thu giường phụ mỗi đêm<MoneyInput value={extraBed} onValueChange={setExtraBed} /></label>
+          {type && <label className="space-y-1">Giá sàn mỗi đêm (để trống = không đặt)<MoneyInput value={minRate} onValueChange={setMinRate} /><span className="block text-xs text-muted-foreground">Nhập giá tay thấp hơn mức này cần quản lý duyệt và ghi lý do.</span></label>}
           <label className="flex items-start gap-3 sm:col-span-2">
             <input type="checkbox" className="mt-1 size-5" checked={internal} onChange={(e) => setInternal(e.target.checked)} />
             <span>

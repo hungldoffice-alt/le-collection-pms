@@ -259,7 +259,7 @@ export class ArService {
     }
     // Đối tác nhận nợ cho ô chọn: lễ tân không xem được danh sách công nợ đầy đủ (/ar/accounts) nên trả kèm ở đây, chỉ tên và hạn mức còn lại
     const accounts = await this.accounts();
-    const agents = accounts.filter((a) => a.isActive).map((a) => ({ id: a.id, name: a.name, code: a.code, available: a.available === null ? null : a.available.toString() }));
+    const agents = accounts.filter((a) => a.isActive).map((a) => ({ id: a.id, name: a.name, code: a.code, available: a.available === null ? null : a.available.toString(), overdue: a.overdue.toString(), blocked: a.creditLimit !== null && a.overdue > 0n }));
     return { businessDate: fromDbDate(prop.businessDate), items: out, agents };
   }
 

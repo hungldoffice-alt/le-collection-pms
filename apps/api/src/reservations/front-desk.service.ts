@@ -1,3 +1,4 @@
+import { assertRateFloorTx } from './rate-floor';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { HousekeepingStatus, Prisma, ReservationStatus, RoomKind } from '@lc/db';
 import { IsoDate, addDays, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
@@ -256,7 +257,7 @@ export class FrontDeskService {
    * Đổi phòng. Chưa nhận phòng: chuyển toàn bộ đêm. Đang ở: chỉ chuyển các đêm từ ngày kinh doanh trở đi,
    * các đêm đã qua giữ nguyên phòng cũ; phòng cũ chuyển sang bẩn để buồng phòng dọn.
    */
-  async moveRoom(id: string, dto: MoveRoomDto, actor?: string) {
+  async moveRoom(id: string, dto: MoveRoomDto, actor?: string, user?: AuthUser) {
     return this.prisma.serializable(async (tx) => {
       const res = await this.load(tx, id);
       const rr = res.rooms.find((x) => x.id === dto.reservationRoomId);
@@ -265,11 +266,12 @@ export class FrontDeskService {
       const prop = await lockPropertyShared(tx, res.propertyId);
       await this.inventory.lockRooms(tx, [rr.roomId, dto.roomId]);
       this.editable(res.status);
-      const target = await tx.room.findFirst({ where: { id: dto.roomId, propertyId: res.propertyId, isActive: true }, select: { id: true, number: true, kind: true, roomType: { select: { isSellable: true } } } });
+      const target = await tx.room.findFirst({ where: { id: dto.roomId, propertyId: res.propertyId, isActive: true }, select: { id: true, number: true, kind: true, roomTypeId: true, roomType: { select: { isSellable: true } } } });
       if (!target) throw new NotFoundException('Phòng mới không có hoặc đang ngừng bán');
       if (!target.roomType.isSellable && !res.houseUse) throw new BadRequestException(`Phòng ${target.number} thuộc loại Nội bộ, chỉ dành cho đặt phòng Nội bộ / Khách mời`);
       if (res.houseUse && dto.ratePerNight !== undefined && BigInt(dto.ratePerNight) !== 0n) throw new BadRequestException('Đặt phòng Nội bộ / Khách mời có giá 0');
       if (res.rooms.some((x) => x.roomId === dto.roomId)) throw new ConflictException('Đặt phòng này đã có phòng ' + target.number);
+      if (dto.ratePerNight !== undefined && !res.houseUse) await assertRateFloorTx(tx, this.audit, { propertyId: res.propertyId, roomTypeId: target.roomTypeId, rate: BigInt(dto.ratePerNight), user, actor, reason: dto.reason, reservationId: id, context: 'move_room' });
       const bd = fromDbDate(prop.businessDate);
       const checkIn = fromDbDate(res.checkIn);
       const checkOut = fromDbDate(res.checkOut);
@@ -330,13 +332,17 @@ export class FrontDeskService {
   }
 
   /** Đổi giá mỗi đêm của một phòng (áp dụng cho các đêm Night Audit chưa ghi). */
-  async setRate(id: string, dto: SetRateDto, actor?: string) {
+  async setRate(id: string, dto: SetRateDto, actor?: string, user?: AuthUser) {
     return this.prisma.$transaction(async (tx) => {
       const res = await this.load(tx, id);
       this.editable(res.status);
       const rr = res.rooms.find((x) => x.id === dto.reservationRoomId);
       if (!rr) throw new NotFoundException('Dòng phòng không thuộc đặt phòng này');
       if (res.houseUse && BigInt(dto.ratePerNight) !== 0n) throw new BadRequestException('Đặt phòng Nội bộ / Khách mời có giá 0');
+      if (!res.houseUse) {
+        const room = await tx.room.findUniqueOrThrow({ where: { id: rr.roomId }, select: { roomTypeId: true } });
+        await assertRateFloorTx(tx, this.audit, { propertyId: res.propertyId, roomTypeId: room.roomTypeId, rate: BigInt(dto.ratePerNight), user, actor, reason: dto.reason, reservationId: id, context: 'set_rate' });
+      }
       const out = await tx.reservationRoom.update({ where: { id: rr.id }, data: { ratePerNight: BigInt(dto.ratePerNight) } });
       // Sửa giá tay: bỏ giá từng đêm theo mùa, mọi đêm còn lại tính theo giá mới
       await tx.reservationNightRate.deleteMany({ where: { reservationRoomId: rr.id } });

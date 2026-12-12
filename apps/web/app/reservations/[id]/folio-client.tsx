@@ -122,6 +122,12 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                 </div>
               )}
               <div className="flex justify-between border-t pt-2 text-sm font-medium"><span>Số dư</span><Money value={String(f.totals.balance)} /></div>
+              {f.einvoice && (
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>Hoá đơn điện tử</span>
+                  <span>{{ NOT_ISSUED: f.einvoice.pending ? 'Đang gửi' : 'Chưa xuất', ISSUED: 'Đã xuất', ADJUSTED: 'Đã điều chỉnh / thay thế', CANCELLED: 'Đã bị thay thế' }[f.einvoice.einvoiceStatus]}{f.einvoice.einvoiceNumber ? ` · ${f.einvoice.einvoiceSerial} số ${f.einvoice.einvoiceNumber}` : ''}</span>
+                </div>
+              )}
               {isOpen && (canPay || canPost) && (
                 <div className="grid gap-4 md:grid-cols-2">
                   {canPay && <div className="space-y-2 rounded-lg border p-3">
