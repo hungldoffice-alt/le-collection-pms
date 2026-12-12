@@ -1,4 +1,5 @@
 import { Type } from 'class-transformer';
+import { EQUIPMENT_TYPES } from '@lc/shared';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { AllocationBasis, AssetKind } from '@lc/db';
 
@@ -46,6 +47,11 @@ export class AssetDto {
   @IsOptional() @IsUUID() roomId?: string | null;
   @IsOptional() @IsString() @MaxLength(60) serialNo?: string;
   @IsOptional() @IsDateString() warrantyExpiresAt?: string | null;
+  /** Phase 98: thiết bị trọng yếu tính điểm sức khoẻ */
+  @IsOptional() @IsBoolean() isCritical?: boolean;
+  @IsOptional() @IsIn([...EQUIPMENT_TYPES]) equipmentType?: string | null;
+  @IsOptional() @IsInt() @Min(1) @Max(3650) serviceIntervalDays?: number;
+  @IsOptional() @IsDateString() lastServicedAt?: string | null;
 }
 
 export class UpdateAssetDto {
@@ -59,6 +65,11 @@ export class UpdateAssetDto {
   @IsOptional() @IsUUID() roomId?: string | null;
   @IsOptional() @IsString() @MaxLength(60) serialNo?: string;
   @IsOptional() @IsDateString() warrantyExpiresAt?: string | null;
+  /** Phase 98: thiết bị trọng yếu tính điểm sức khoẻ */
+  @IsOptional() @IsBoolean() isCritical?: boolean;
+  @IsOptional() @IsIn([...EQUIPMENT_TYPES]) equipmentType?: string | null;
+  @IsOptional() @IsInt() @Min(1) @Max(3650) serviceIntervalDays?: number;
+  @IsOptional() @IsDateString() lastServicedAt?: string | null;
 }
 
 export class TransferAssetDto {

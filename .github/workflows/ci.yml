@@ -58,6 +58,8 @@ jobs:
         run: node scripts/check-print-i18n.mjs
       - name: Phụ thuộc khai báo nhưng không dùng (Phase 72)
         run: node scripts/check-unused-deps.mjs
+      - name: Biến môi trường mã nguồn đọc đều có trong deploy/.env.example (Phase 100)
+        run: node scripts/check-env-example.mjs
       - run: pnpm install --frozen-lockfile
       - name: Giấy phép thư viện (chặn GPL / AGPL / SSPL)
         run: node scripts/check-licenses.mjs

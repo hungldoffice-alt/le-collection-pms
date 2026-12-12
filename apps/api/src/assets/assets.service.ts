@@ -150,6 +150,10 @@ export class AssetsService {
           roomId: dto.roomId ?? null,
           serialNo: dto.serialNo?.trim() || null,
           warrantyExpiresAt: dto.warrantyExpiresAt ? toDbDate(dto.warrantyExpiresAt.slice(0, 10) as IsoDate) : null,
+          isCritical: dto.isCritical ?? false,
+          equipmentType: dto.equipmentType ?? null,
+          serviceIntervalDays: dto.serviceIntervalDays ?? 90,
+          lastServicedAt: dto.lastServicedAt ? toDbDate(dto.lastServicedAt.slice(0, 10) as IsoDate) : null,
           createdBy: u.username,
         },
       });
@@ -182,9 +186,9 @@ export class AssetsService {
     this.assert(u, a.propertyId);
     if (dto.expenseAccount) await this.assertAccount(dto.expenseAccount, 'TK chi phí', EXPENSE_PREFIXES);
     if (dto.roomId) await this.assertRoom(dto.roomId, a.propertyId);
-    const { warrantyExpiresAt, ...rest } = dto;
+    const { warrantyExpiresAt, lastServicedAt, ...rest } = dto;
     return this.prisma.$transaction(async (tx) => {
-      const n = await tx.asset.update({ where: { id }, data: { ...rest, ...(warrantyExpiresAt !== undefined ? { warrantyExpiresAt: warrantyExpiresAt ? toDbDate(warrantyExpiresAt.slice(0, 10) as IsoDate) : null } : {}) } });
+      const n = await tx.asset.update({ where: { id }, data: { ...rest, ...(warrantyExpiresAt !== undefined ? { warrantyExpiresAt: warrantyExpiresAt ? toDbDate(warrantyExpiresAt.slice(0, 10) as IsoDate) : null } : {}), ...(lastServicedAt !== undefined ? { lastServicedAt: lastServicedAt ? toDbDate(lastServicedAt.slice(0, 10) as IsoDate) : null } : {}) } });
       await this.audit.log(tx, { actor: u.username, propertyId: a.propertyId, action: 'asset.update', entity: 'asset', entityId: id, before: a, after: n });
       return n;
     });
