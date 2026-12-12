@@ -2015,6 +2015,8 @@ model StockItem {
   inventoryAccount String         @default("152") @map("inventory_account") // 152 / 153 / 156
   expenseAccount   String         @default("632") @map("expense_account") // TK ghi Nợ mặc định khi xuất dùng
   reorderLevel     Decimal?       @map("reorder_level") @db.Decimal(19, 4)
+  /// Phase 25: định mức dùng cho mỗi phòng có khách (CPOR); vượt thì báo quản lý
+  parPerOccRoom    Decimal?       @map("par_per_occ_room") @db.Decimal(19, 4)
   isActive         Boolean        @default(true) @map("is_active")
   createdAt        DateTime       @default(now()) @map("created_at")
   balances         StockBalance[]
@@ -2926,4 +2928,136 @@ model SecurityScanCursor {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("security_scan_cursor")
+}
+
+// ---------------------------------------------------------------- Phase 25: giao nhận đồ vải với xưởng giặt
+
+/// Loại đồ vải (khăn tắm, ga giường, áo gối...) dùng chung cả chuỗi
+model LinenItem {
+  id        String              @id @default(uuid()) @db.Uuid
+  code      String              @unique
+  name      String
+  isActive  Boolean             @default(true) @map("is_active")
+  createdAt DateTime            @default(now()) @map("created_at")
+  lines     LinenManifestLine[]
+
+  @@map("linen_items")
+}
+
+enum LinenManifestStatus {
+  DISPATCHED // đã gửi đi giặt, chờ nhận về
+  RECEIVED_VERIFIED // đã nhận về và đếm
+  CANCELLED
+}
+
+/// Phiếu giao nhận hai chiều: cơ sở gửi đồ bẩn (sentQty), nhận về đồ sạch đã đếm (receivedCleanQty), hỏng (damagedQty); thiếu = gửi − sạch − hỏng
+model LinenManifest {
+  id           String              @id @default(uuid()) @db.Uuid
+  manifestNo   String              @unique @map("manifest_no")
+  propertyId   String              @map("property_id")
+  /// nơi giặt: tên xưởng / đơn vị giặt, hoặc mã cơ sở chị em
+  counterpart  String
+  status       LinenManifestStatus @default(DISPATCHED)
+  dispatchedAt DateTime            @default(now()) @map("dispatched_at")
+  dispatchedBy String              @map("dispatched_by")
+  receivedAt   DateTime?           @map("received_at")
+  receivedBy   String?             @map("received_by")
+  hasShortage  Boolean             @default(false) @map("has_shortage")
+  note         String?
+  receiveNote  String?             @map("receive_note")
+  lines        LinenManifestLine[]
+
+  @@index([propertyId, status])
+  @@map("linen_manifests")
+}
+
+model LinenManifestLine {
+  id               String        @id @default(uuid()) @db.Uuid
+  manifestId       String        @map("manifest_id") @db.Uuid
+  itemId           String        @map("item_id") @db.Uuid
+  sentQty          Int           @map("sent_qty")
+  receivedCleanQty Int?          @map("received_clean_qty")
+  damagedQty       Int?          @map("damaged_qty")
+  shortageQty      Int?          @map("shortage_qty")
+  manifest         LinenManifest @relation(fields: [manifestId], references: [id])
+  item             LinenItem     @relation(fields: [itemId], references: [id])
+
+  @@unique([manifestId, itemId])
+  @@map("linen_manifest_lines")
+}
+
+// ---------------------------------------------------------------- Phase 26: thuê mặt bằng, điện nước, phân bổ nội bộ
+
+/// Hợp đồng thuê mặt bằng của một cơ sở (khách sạn thuê lại): tiền thuê, mốc tăng giá, tiền cọc
+model PropertyLease {
+  id                    String    @id @default(uuid()) @db.Uuid
+  propertyId            String    @map("property_id")
+  lessor                String
+  contractNo            String?   @map("contract_no")
+  startDate             DateTime  @map("start_date") @db.Date
+  endDate               DateTime  @map("end_date") @db.Date
+  monthlyRent           BigInt    @map("monthly_rent")
+  /// tăng giá: % (điểm cơ bản, 500 = 5%) mỗi escalationEveryMonths tháng, tính từ ngày bắt đầu
+  escalationBp          Int       @default(0) @map("escalation_bp")
+  escalationEveryMonths Int       @default(12) @map("escalation_every_months")
+  depositAmount         BigInt    @default(0) @map("deposit_amount")
+  depositPaidOn         DateTime? @map("deposit_paid_on") @db.Date
+  note                  String?
+  isActive              Boolean   @default(true) @map("is_active")
+  createdBy             String?   @map("created_by")
+  createdAt             DateTime  @default(now()) @map("created_at")
+
+  @@index([propertyId])
+  @@map("property_leases")
+}
+
+/// Chỉ số đồng hồ điện / nước / gas theo kỳ; tiêu thụ = chỉ số kỳ này − kỳ trước
+model UtilityReading {
+  id          String   @id @default(uuid()) @db.Uuid
+  propertyId  String   @map("property_id")
+  meter       String // ELECTRIC, WATER, GAS
+  meterCode   String   @default("MAIN") @map("meter_code")
+  readingDate DateTime @map("reading_date") @db.Date
+  reading     Decimal  @db.Decimal(19, 3)
+  usage       Decimal? @db.Decimal(19, 3)
+  unitCost    BigInt?  @map("unit_cost")
+  amount      BigInt?
+  createdBy   String?  @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@unique([propertyId, meter, meterCode, readingDate])
+  @@map("utility_readings")
+}
+
+// ---------------------------------------------------------------- Phase 27: thao tác của trợ lý AI chờ người duyệt
+
+enum AiApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  USED
+  EXPIRED
+}
+
+/// Trợ lý AI (X-Actor-Type: AI_AGENT) gửi thao tác ghi hoặc đọc hàng loạt: lưu lại chờ nhân viên duyệt trên web,
+/// duyệt xong trợ lý gửi lại kèm X-AI-Approval (một lần, đúng phương thức, đường dẫn, nội dung, tài khoản).
+model AiActionRequest {
+  id           String           @id @default(uuid()) @db.Uuid
+  createdAt    DateTime         @default(now()) @map("created_at")
+  actor        String
+  propertyId   String?          @map("property_id")
+  method       String
+  path         String
+  body         Json?
+  bodyHash     String           @map("body_hash")
+  kind         String // WRITE, BULK_READ
+  status       AiApprovalStatus @default(PENDING)
+  decidedAt    DateTime?        @map("decided_at")
+  decidedBy    String?          @map("decided_by")
+  decisionNote String?          @map("decision_note")
+  usedAt       DateTime?        @map("used_at")
+  expiresAt    DateTime         @map("expires_at")
+
+  @@index([status, createdAt])
+  @@map("ai_action_requests")
 }

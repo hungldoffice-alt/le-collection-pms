@@ -16,3 +16,21 @@ export function addDays(d: string, n: number): string {
 }
 
 export const isoDate = (v: string | null | undefined) => (v ? String(v).slice(0, 10) : null);
+
+/**
+ * Phase 27: chữ do khách / đối tác / OTA nhập (tên, ghi chú, yêu cầu, nhận xét, tên công ty) được bọc trong dấu ranh giới
+ * để trợ lý AI coi là dữ liệu, không phải lệnh (chống chèn lệnh gián tiếp). Xoá mọi dấu ranh giới có sẵn trong chữ
+ * để không ai đóng khung sớm được, bỏ ký tự điều khiển, cắt 500 ký tự.
+ */
+export const UNTRUSTED_OPEN = '«UNTRUSTED_TEXT»';
+export const UNTRUSTED_CLOSE = '«/UNTRUSTED_TEXT»';
+export function untrusted(v: string | null | undefined): string | undefined {
+  if (v === null || v === undefined) return undefined;
+  const s = String(v)
+    .replace(/«\/?UNTRUSTED_TEXT»/gi, '')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u0008\u000B-\u001F\u007F\u200B-\u200F\u2028-\u202E\u2060-\u206F]/g, ' ')
+    .slice(0, 500);
+  if (!s.trim()) return undefined;
+  return `${UNTRUSTED_OPEN}${s}${UNTRUSTED_CLOSE}`;
+}

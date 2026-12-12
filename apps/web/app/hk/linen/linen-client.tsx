@@ -1,0 +1,75 @@
+'use client';
+import { useState, useTransition } from 'react';
+import type { LinenItem, LinenManifest } from '@/lib/api';
+import { ui } from '@/lib/ui';
+import { cn } from '@/lib/utils';
+import { dispatchLinen, receiveLinen, saveLinenItem } from './actions';
+
+const num = (v: string) => (/^\d+$/.test(v) ? Number(v) : 0);
+
+/** Gửi giặt: chọn nơi giặt, ghi số lượng từng loại đồ vải */
+export function DispatchForm({ propertyId, items }: { propertyId: string; items: LinenItem[] }) {
+  const [counterpart, setCounterpart] = useState('Xưởng giặt');
+  const [qty, setQty] = useState<Record<string, string>>({});
+  const [note, setNote] = useState('');
+  const [err, setErr] = useState<string>();
+  const [busy, start] = useTransition();
+  const lines = items.map((i) => ({ itemId: i.id, sentQty: num(qty[i.id] ?? '') })).filter((l) => l.sentQty > 0);
+  return (
+    <div className="space-y-3 rounded-lg border border-border p-3">
+      <div className="font-medium">Gửi đồ đi giặt</div>
+      <label className="block text-sm">Nơi giặt<input className={cn(ui.input, 'mt-1')} value={counterpart} onChange={(e) => setCounterpart(e.target.value)} /></label>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {items.map((i) => (
+          <label key={i.id} className="text-sm">{i.name}<input inputMode="numeric" className={cn(ui.input, 'mt-1')} value={qty[i.id] ?? ''} onChange={(e) => setQty({ ...qty, [i.id]: e.target.value.replace(/\D/g, '') })} placeholder="0" /></label>
+        ))}
+      </div>
+      <input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú (không bắt buộc)" />
+      {err && <p className="text-sm text-destructive">{err}</p>}
+      <button className={ui.primary} disabled={busy || !lines.length || counterpart.trim().length < 2} onClick={() => start(async () => { const r = await dispatchLinen(propertyId, counterpart, lines, note); setErr(r.error); if (!r.error) { setQty({}); setNote(''); } })}>
+        Ghi phiếu gửi ({lines.reduce((a, l) => a + l.sentQty, 0)} món)
+      </button>
+    </div>
+  );
+}
+
+/** Nhận về: đếm đồ sạch và đồ hỏng từng loại; lệch thì phải ghi lý do */
+export function ReceiveForm({ m }: { m: LinenManifest }) {
+  const [open, setOpen] = useState(false);
+  const [v, setV] = useState<Record<string, { clean: string; damaged: string }>>(() => Object.fromEntries(m.lines.map((l) => [l.itemId, { clean: String(l.sentQty), damaged: '0' }])));
+  const [note, setNote] = useState('');
+  const [err, setErr] = useState<string>();
+  const [busy, start] = useTransition();
+  const short = m.lines.reduce((a, l) => a + l.sentQty - num(v[l.itemId].clean) - num(v[l.itemId].damaged), 0);
+  if (!open) return <button className={ui.small} onClick={() => setOpen(true)}>Nhận về, đếm</button>;
+  return (
+    <div className="mt-2 space-y-2 rounded-md bg-muted/40 p-2">
+      {m.lines.map((l) => (
+        <div key={l.itemId} className="grid grid-cols-[1fr_5rem_5rem] items-center gap-2 text-sm">
+          <span>{l.item.name} <span className="text-muted-foreground">(gửi {l.sentQty})</span></span>
+          <input aria-label="Sạch" inputMode="numeric" className={ui.input} value={v[l.itemId].clean} onChange={(e) => setV({ ...v, [l.itemId]: { ...v[l.itemId], clean: e.target.value.replace(/\D/g, '') } })} />
+          <input aria-label="Hỏng" inputMode="numeric" className={ui.input} value={v[l.itemId].damaged} onChange={(e) => setV({ ...v, [l.itemId]: { ...v[l.itemId], damaged: e.target.value.replace(/\D/g, '') } })} />
+        </div>
+      ))}
+      <div className="text-xs text-muted-foreground">Cột 1: đồ sạch nhận về, cột 2: đồ hỏng. {short !== 0 && <b className="text-warning">{short > 0 ? `Thiếu ${short} món` : `Dư ${-short} món`}: ghi rõ lý do.</b>}</div>
+      <input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder={short !== 0 ? 'Lý do lệch (ít nhất 10 ký tự)' : 'Ghi chú (không bắt buộc)'} />
+      {err && <p className="text-sm text-destructive">{err}</p>}
+      <button className={ui.primary} disabled={busy} onClick={() => start(async () => { const r = await receiveLinen(m.id, m.lines.map((l) => ({ itemId: l.itemId, receivedCleanQty: num(v[l.itemId].clean), damagedQty: num(v[l.itemId].damaged) })), note); setErr(r.error); })}>Xác nhận đã đếm</button>
+    </div>
+  );
+}
+
+export function LinenItemForm() {
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [err, setErr] = useState<string>();
+  const [busy, start] = useTransition();
+  return (
+    <div className="flex flex-wrap items-end gap-2">
+      <input className={cn(ui.input, 'w-32')} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Mã, vd KHAN-TAM" />
+      <input className={cn(ui.input, 'w-56')} value={name} onChange={(e) => setName(e.target.value)} placeholder="Tên, vd Khăn tắm" />
+      <button className={ui.small} disabled={busy} onClick={() => start(async () => { const r = await saveLinenItem(code, name); setErr(r.error); if (!r.error) { setCode(''); setName(''); } })}>Thêm loại đồ vải</button>
+      {err && <span className="text-sm text-destructive">{err}</span>}
+    </div>
+  );
+}

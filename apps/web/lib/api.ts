@@ -618,3 +618,12 @@ export const MEAL_PLAN_VI: Record<MealPlan, string> = { RO: 'Không ăn sáng', 
 
 /** Phase 23: cảnh báo bất thường */
 export interface SecurityAlert { id: string; createdAt: string; kind: string; severity: 'HIGH' | 'MEDIUM'; actor: string | null; propertyId: string | null; title: string; detail: unknown; ackAt: string | null; ackBy: string | null; ackNote: string | null }
+
+/** Phase 25: đồ vải */
+export interface LinenItem { id: string; code: string; name: string; isActive: boolean }
+export interface LinenManifest {
+  id: string; manifestNo: string; propertyId: string; counterpart: string; status: 'DISPATCHED' | 'RECEIVED_VERIFIED' | 'CANCELLED';
+  dispatchedAt: string; dispatchedBy: string; receivedAt: string | null; receivedBy: string | null; hasShortage: boolean; note: string | null; receiveNote: string | null;
+  lines: { id: string; itemId: string; sentQty: number; receivedCleanQty: number | null; damagedQty: number | null; shortageQty: number | null; item: { code: string; name: string } }[];
+  totals: { sent: number; clean: number; damaged: number; shortage: number };
+}

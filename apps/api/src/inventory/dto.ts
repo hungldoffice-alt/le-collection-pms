@@ -20,6 +20,8 @@ export class StockItemDto {
   @IsOptional() @IsIn(INVENTORY_ACCOUNTS) inventoryAccount?: string;
   @IsOptional() @Matches(ACCOUNT) expenseAccount?: string;
   @IsOptional() @Matches(QTY) reorderLevel?: string;
+  /** Phase 25: định mức mỗi phòng có khách (CPOR) */
+  @IsOptional() @Matches(QTY) parPerOccRoom?: string;
 }
 export class UpdateStockItemDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(200) name?: string;
@@ -27,6 +29,7 @@ export class UpdateStockItemDto {
   @IsOptional() @IsIn(STOCK_GROUPS) group?: StockGroup;
   @IsOptional() @Matches(ACCOUNT) expenseAccount?: string;
   @IsOptional() @Matches(QTY) reorderLevel?: string | null;
+  @IsOptional() @Matches(QTY) parPerOccRoom?: string | null;
   @IsOptional() @IsBoolean() isActive?: boolean;
 }
 

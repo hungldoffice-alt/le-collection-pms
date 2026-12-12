@@ -92,6 +92,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'HK.STATUS', module: 'HK', label: 'Cập nhật trạng thái phòng (sạch, bẩn, kiểm)', smile: 'HKRoomStatus', roles: [HK, MG, FO] },
   { code: 'HK.ASSIGN', module: 'HK', label: 'Phân công dọn phòng', smile: 'HKHousekeepingMessage', roles: [MG, FO] },
   { code: 'HK.OOO', module: 'HK', label: 'Khoá phòng hỏng (OOO / OOS) và trả lại', smile: 'HKOutOfOrder, HKOOS', roles: [MG, FO], sensitive: true },
+  { code: 'HK.LINEN', module: 'HK', label: 'Giao nhận đồ vải với xưởng giặt (gửi, đếm nhận về), danh mục đồ vải', smile: '-', roles: [HK, MG] },
   { code: 'HK.LOSTFOUND', module: 'HK', label: 'Ghi nhận, trả đồ thất lạc', smile: 'HKItemLostAndFound', roles: [FO, HK, MG] },
   // Kinh doanh
   { code: 'SM.AGENT', module: 'SM', label: 'Tạo, sửa đại lý / công ty', smile: 'TANew, TAChange', roles: [SA, MG] },
@@ -115,6 +116,7 @@ export const PERMISSIONS: PermDef[] = [
   // Kế toán, kho
   { code: 'GL.JV', module: 'BO', label: 'Lập chứng từ tay, bút toán mẫu', smile: 'GL_JVEdit, GL_JVPosting', roles: [AC, MG] },
   { code: 'GL.REVERSE', module: 'BO', label: 'Đảo chứng từ', smile: 'GL_JVEdit', roles: [AC, MG], sensitive: true },
+  { code: 'GL.LEASE', module: 'BO', label: 'Hợp đồng thuê mặt bằng, chỉ số điện nước, phân bổ chi phí nội bộ giữa các cơ sở', smile: '-', roles: [AC, MG] },
   { code: 'GL.COA', module: 'BO', label: 'Thêm tài khoản kế toán', smile: 'GL_ChartOfAccount', roles: [AC, MG] },
   { code: 'GL.PERIOD', module: 'BO', label: 'Khoá sổ kỳ kế toán', smile: 'Period', roles: [AC, MG] },
   { code: 'GL.PERIOD.REOPEN', module: 'BO', label: 'Mở lại kỳ đã khoá', smile: 'GL_PeriodBack', roles: [], sensitive: true },
@@ -155,6 +157,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'SYS.CONFIG.FX', module: 'SYS', label: 'Nhập tỷ giá ngoại tệ', smile: 'MOHotelConfig', roles: [MG, AC] },
   { code: 'SYS.CONFIG.MSG', module: 'SYS', label: 'Mẫu tin nhắn, email gửi khách', smile: 'MOHotelConfig', roles: [MG, SA] },
   { code: 'SYS.SECURITY', module: 'SYS', label: 'Xem và xử lý cảnh báo bất thường (đăng nhập lạ, huỷ / hoàn dồn dập, xuất dữ liệu ngoài giờ)', smile: '-', roles: [MG], sensitive: true },
+  { code: 'SYS.AI.APPROVE', module: 'SYS', label: 'Duyệt thao tác trợ lý AI xin làm (ghi, sửa tiền, đổi giá, huỷ, xuất dữ liệu)', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'SYS.PRIVACY', module: 'SYS', label: 'Ẩn danh dữ liệu khách (luật bảo vệ dữ liệu cá nhân)', smile: '-', roles: [MG], sensitive: true },
 ];
 

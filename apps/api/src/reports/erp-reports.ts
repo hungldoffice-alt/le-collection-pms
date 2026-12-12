@@ -1,0 +1,137 @@
+import { Prisma, RoomKind, StockDocStatus, StockDocType } from '@lc/db';
+import { toDbDate, type IsoDate } from '@lc/shared';
+import type { TableData } from '../common/xlsx';
+import type { PrismaService } from '../prisma/prisma.service';
+
+type Out = Omit<TableData, 'title'>;
+const vnd = (v: bigint) => Number(v).toLocaleString('vi-VN') + ' ₫';
+
+/** Đêm phòng có khách trong kỳ (cả khách Nội bộ, vì họ cũng dùng vật tư); không tính phòng cha nguyên căn để khỏi đếm hai lần */
+export function occupiedRoomNights(db: PrismaService, pid: string, from: IsoDate, to: IsoDate) {
+  return db.roomNight.count({ where: { propertyId: pid, kind: 'OCCUPIED', night: { gte: toDbDate(from), lte: toDbDate(to) }, room: { kind: { not: RoomKind.WHOLE_VILLA } } } });
+}
+
+/** Phase 25: vật tư xuất dùng trong kỳ chia cho số đêm phòng có khách (CPOR), so định mức */
+export async function cporRows(db: PrismaService, pid: string, from: IsoDate, to: IsoDate) {
+  const [occ, lines] = await Promise.all([
+    occupiedRoomNights(db, pid, from, to),
+    db.stockDocLine.groupBy({
+      by: ['itemId'],
+      where: { doc: { propertyId: pid, type: StockDocType.ISSUE, status: StockDocStatus.POSTED, docDate: { gte: toDbDate(from), lte: toDbDate(to) } } },
+      _sum: { qty: true, amount: true },
+    }),
+  ]);
+  const items = await db.stockItem.findMany({ where: { id: { in: lines.map((l) => l.itemId) } }, select: { id: true, code: true, name: true, unit: true, group: true, parPerOccRoom: true } });
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const rows = lines.map((l) => {
+    const i = byId.get(l.itemId)!;
+    const qty = l._sum.qty ?? new Prisma.Decimal(0);
+    const amount = l._sum.amount ?? 0n;
+    const perRoom = occ > 0 ? qty.div(occ) : null;
+    const over = !!(perRoom && i.parPerOccRoom && perRoom.gt(i.parPerOccRoom));
+    return {
+      code: i.code, name: i.name, unit: i.unit, group: i.group, qty: qty.toString(), amount,
+      perRoom: perRoom ? perRoom.toDecimalPlaces(3).toString() : '', costPerRoom: occ > 0 ? amount / BigInt(occ) : null,
+      par: i.parPerOccRoom?.toString() ?? '', overPar: over, overPct: over ? Math.round((Number(perRoom) / Number(i.parPerOccRoom) - 1) * 100) : null,
+    };
+  });
+  rows.sort((a, b) => Number(b.overPar) - Number(a.overPar) || Number(b.amount - a.amount));
+  return { occ, rows };
+}
+
+export async function cpor(db: PrismaService, pid: string, from: IsoDate, to: IsoDate): Promise<Out> {
+  const { occ, rows } = await cporRows(db, pid, from, to);
+  const total = rows.reduce((a, r) => a + r.amount, 0n);
+  return {
+    subtitle: `${occ} đêm phòng có khách · vật tư xuất dùng ${vnd(total)} · CPOR ${occ ? vnd(total / BigInt(occ)) : '-'} · ${rows.filter((r) => r.overPar).length} mặt hàng vượt định mức`,
+    columns: [
+      { key: 'code', label: 'Mã' }, { key: 'name', label: 'Vật tư' }, { key: 'unit', label: 'ĐVT' }, { key: 'qty', label: 'SL xuất dùng' }, { key: 'amount', label: 'Giá trị', type: 'money' },
+      { key: 'perRoom', label: 'SL / phòng có khách' }, { key: 'par', label: 'Định mức / phòng' }, { key: 'overPct', label: 'Vượt định mức %', type: 'int' }, { key: 'costPerRoom', label: 'Chi phí / phòng có khách', type: 'money' },
+    ],
+    rows: rows.map((r) => ({ ...r, overPct: r.overPct ?? '' })),
+    totals: { amount: total, costPerRoom: occ ? total / BigInt(occ) : null },
+  };
+}
+
+/** Phase 25: phiếu giao nhận đồ vải có thiếu / hỏng trong kỳ */
+export async function linenVariance(db: PrismaService, pid: string, from: IsoDate, to: IsoDate): Promise<Out> {
+  const ms = await db.linenManifest.findMany({
+    where: { propertyId: pid, dispatchedAt: { gte: new Date(from + 'T00:00:00+07:00'), lte: new Date(to + 'T23:59:59+07:00') } },
+    include: { lines: { include: { item: { select: { code: true, name: true } } } } },
+    orderBy: { dispatchedAt: 'asc' },
+  });
+  const rows = ms.flatMap((m) => m.lines.map((l) => ({
+    no: m.manifestNo, counterpart: m.counterpart, status: m.status === 'DISPATCHED' ? 'Chờ nhận về' : m.status === 'CANCELLED' ? 'Đã huỷ' : 'Đã nhận', date: m.dispatchedAt.toISOString().slice(0, 10),
+    item: `${l.item.code} ${l.item.name}`, sent: l.sentQty, clean: l.receivedCleanQty ?? '', damaged: l.damagedQty ?? '', shortage: l.shortageQty ?? '', note: m.receiveNote ?? '',
+  })));
+  const sum = (k: 'sent' | 'clean' | 'damaged' | 'shortage') => rows.reduce((a, r) => a + (typeof r[k] === 'number' ? (r[k] as number) : 0), 0);
+  return {
+    subtitle: `${ms.length} phiếu · gửi ${sum('sent')} · nhận sạch ${sum('clean')} · hỏng ${sum('damaged')} · thiếu ${sum('shortage')} · ${ms.filter((m) => m.status === 'DISPATCHED').length} phiếu chờ nhận`,
+    columns: [
+      { key: 'no', label: 'Số phiếu' }, { key: 'date', label: 'Ngày gửi', type: 'date' }, { key: 'counterpart', label: 'Nơi giặt' }, { key: 'status', label: 'Tình trạng' }, { key: 'item', label: 'Đồ vải' },
+      { key: 'sent', label: 'Gửi', type: 'int' }, { key: 'clean', label: 'Nhận sạch', type: 'int' }, { key: 'damaged', label: 'Hỏng', type: 'int' }, { key: 'shortage', label: 'Thiếu', type: 'int' }, { key: 'note', label: 'Ghi chú khi nhận' },
+    ],
+    rows,
+    totals: { sent: sum('sent'), clean: sum('clean'), damaged: sum('damaged'), shortage: sum('shortage') },
+  };
+}
+
+/**
+ * Phase 26: P&L toàn chuỗi từ sổ cái.
+ * Mỗi cơ sở: doanh thu (511 trừ 521), chi phí trực tiếp (632), chi phí cố định tại cơ sở (641, 642 có gắn cơ sở) → GOP cơ sở.
+ * Chi phí chung công ty: 641/642 không gắn cơ sở. Phân bổ nội bộ (source INTERCOMPANY) nằm trong số của từng cơ sở
+ * nhưng bị loại trừ ở dòng toàn chuỗi để không cộng hai lần. Bỏ qua chứng từ kết chuyển cuối kỳ.
+ * Thu nhập / chi phí tài chính và khác (515, 635, 711, 811, 821) để riêng dưới GOP.
+ */
+export async function chainPnl(db: PrismaService, from: IsoDate, to: IsoDate): Promise<Out> {
+  const lines = await db.glLine.findMany({
+    where: { postingDate: { gte: toDbDate(from), lte: toDbDate(to) }, entry: { voucherType: { not: 'KC' }, source: { not: 'CLOSING' } }, OR: ['5', '6', '7', '8'].map((p) => ({ accountCode: { startsWith: p } })) },
+    select: { accountCode: true, debit: true, credit: true, propertyId: true, entry: { select: { source: true } } },
+  });
+  const props = await db.property.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } });
+  type Acc = { revenue: bigint; icRevenue: bigint; direct: bigint; icCost: bigint; fixed: bigint; nonOp: bigint };
+  const zero = (): Acc => ({ revenue: 0n, icRevenue: 0n, direct: 0n, icCost: 0n, fixed: 0n, nonOp: 0n });
+  const by = new Map<string, Acc>();
+  const corp = zero();
+  for (const l of lines) {
+    const a = l.accountCode;
+    const cr = l.credit - l.debit;
+    const dr = l.debit - l.credit;
+    const ic = l.entry.source === 'INTERCOMPANY';
+    const t = l.propertyId ? (by.get(l.propertyId) ?? by.set(l.propertyId, zero()).get(l.propertyId)!) : corp;
+    if (a.startsWith('511')) { t.revenue += cr; if (ic) t.icRevenue += cr; }
+    else if (a.startsWith('521')) t.revenue -= dr;
+    else if (a.startsWith('632')) { t.direct += dr; if (ic) t.icCost += dr; }
+    else if (a.startsWith('641') || a.startsWith('642')) (l.propertyId ? t : corp).fixed += dr;
+    else if (a.startsWith('515') || a.startsWith('711')) t.nonOp += cr;
+    else if (a.startsWith('635') || a.startsWith('811') || a.startsWith('821')) t.nonOp -= dr;
+  }
+  const pct = (n: bigint, d: bigint) => (d > 0n ? Number((n * 10000n) / d) / 100 : null);
+  const rows: Record<string, unknown>[] = [];
+  const sum = zero();
+  for (const p of props) {
+    const x = by.get(p.id);
+    if (!x) continue;
+    const gop = x.revenue - x.direct - x.fixed;
+    rows.push({ line: p.name, revenue: x.revenue, icRevenue: x.icRevenue, direct: x.direct, icCost: x.icCost, fixed: x.fixed, gop, gopPct: pct(gop, x.revenue), nonOp: x.nonOp });
+    for (const k of Object.keys(sum) as (keyof Acc)[]) sum[k] += x[k];
+  }
+  const propGop = sum.revenue - sum.direct - sum.fixed;
+  rows.push({ line: 'Cộng các cơ sở', revenue: sum.revenue, icRevenue: sum.icRevenue, direct: sum.direct, icCost: sum.icCost, fixed: sum.fixed, gop: propGop, gopPct: pct(propGop, sum.revenue), nonOp: sum.nonOp });
+  // loại trừ nội bộ: doanh thu nội bộ của cơ sở cung cấp = chi phí nội bộ của cơ sở nhận
+  rows.push({ line: 'Loại trừ giao dịch nội bộ', revenue: -sum.icRevenue, icRevenue: -sum.icRevenue, direct: -sum.icCost, icCost: -sum.icCost, fixed: 0n, gop: sum.icCost - sum.icRevenue, gopPct: null, nonOp: 0n });
+  rows.push({ line: 'Chi phí chung công ty (không gắn cơ sở)', revenue: corp.revenue, icRevenue: 0n, direct: corp.direct, icCost: 0n, fixed: corp.fixed, gop: corp.revenue - corp.direct - corp.fixed, gopPct: null, nonOp: corp.nonOp });
+  const rev = sum.revenue - sum.icRevenue + corp.revenue;
+  const op = rev - (sum.direct - sum.icCost + corp.direct) - (sum.fixed + corp.fixed);
+  const total = { line: 'Toàn chuỗi', revenue: rev, icRevenue: 0n, direct: sum.direct - sum.icCost + corp.direct, icCost: 0n, fixed: sum.fixed + corp.fixed, gop: op, gopPct: pct(op, rev), nonOp: sum.nonOp + corp.nonOp };
+  return {
+    subtitle: `GOP các cơ sở ${vnd(propGop)} · chi phí chung công ty ${vnd(corp.fixed)} · lợi nhuận hoạt động toàn chuỗi ${vnd(op)} · lợi nhuận trước thuế ${vnd(op + total.nonOp)}`,
+    columns: [
+      { key: 'line', label: 'Cơ sở / dòng' }, { key: 'revenue', label: 'Doanh thu thuần', type: 'money' }, { key: 'icRevenue', label: 'trong đó nội bộ', type: 'money' },
+      { key: 'direct', label: 'Chi phí trực tiếp (632)', type: 'money' }, { key: 'icCost', label: 'trong đó nội bộ', type: 'money' }, { key: 'fixed', label: 'Chi phí cố định (641, 642)', type: 'money' },
+      { key: 'gop', label: 'GOP / lợi nhuận hoạt động', type: 'money' }, { key: 'gopPct', label: 'GOP %', type: 'percent' }, { key: 'nonOp', label: 'Tài chính, khác (515, 635, 711, 811, 821)', type: 'money' },
+    ],
+    rows,
+    totals: total,
+  };
+}

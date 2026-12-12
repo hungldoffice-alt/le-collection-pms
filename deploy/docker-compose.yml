@@ -63,6 +63,10 @@ services:
       PUBLIC_WEB_URL: ${PUBLIC_WEB_URL}
       WEB_ORIGIN: ${PUBLIC_WEB_URL}
       APP_VERSION: ${APP_VERSION:-}
+      CONTINGENCY_DIR: /app/contingency
+    volumes:
+      # Phase 28: bản dự phòng lễ tân (HTML, có dữ liệu khách, giữ 48 giờ) ghi ra máy chủ để mở được khi PMS ngừng
+      - ${CONTINGENCY_DIR:-./contingency}:/app/contingency
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
       interval: 30s

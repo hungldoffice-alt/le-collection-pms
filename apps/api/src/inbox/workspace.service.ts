@@ -1,9 +1,11 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Role } from '@lc/db';
+import { addDays, fromDbDate } from '@lc/shared';
 import { can, type AuthUser } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 import type { InboxItem } from './inbox.service';
 import { SELLABLE_ROOM, SOLD_NIGHT } from '../common/sellable';
+import { cporRows } from '../reports/erp-reports';
 
 export interface WorkspaceStat {
   key: string;
@@ -114,6 +116,8 @@ export class WorkspaceService {
     });
     const assigned = await this.prisma.hkAssignment.findMany({ where: { propertyId, businessDate: bd }, select: { roomId: true } });
     const unassigned = await this.prisma.room.count({ where: { propertyId, isActive: true, hkStatus: 'DIRTY', id: { notIn: assigned.map((a) => a.roomId) } } });
+    const linenOpen = await this.prisma.linenManifest.count({ where: { propertyId, status: 'DISPATCHED', dispatchedAt: { lt: new Date(Date.now() - 3 * DAY) } } });
+    const linenShort = await this.prisma.linenManifest.count({ where: { propertyId, hasShortage: true, receivedAt: { gte: new Date(Date.now() - 7 * DAY) } } });
     const [oooLate, oosLate] = await Promise.all([
       this.prisma.roomOutOfOrder.count({ where: { propertyId, releasedAt: null, toDate: { lte: bd } } }),
       this.prisma.room.count({ where: { propertyId, hkStatus: 'OUT_OF_SERVICE', oosUntil: { lt: bd } } }),
@@ -129,6 +133,8 @@ export class WorkspaceService {
         this.task('arrival-dirty', 'Phòng có khách đến hôm nay chưa sạch', arrivalsDirty, `/hotel-status?${q}&f=arr`, 'warn'),
         this.task('unassigned', 'Phòng bẩn chưa phân công', unassigned, `/hk?${q}&all=1`),
         this.task('to-inspect', 'Phòng sạch chờ kiểm', n('CLEAN'), `/hk?${q}&all=1`),
+        this.task('linen-open', 'Đồ vải gửi giặt quá 3 ngày chưa nhận về', linenOpen, `/hk/linen?${q}`, 'warn'),
+        this.task('linen-short', 'Phiếu giặt 7 ngày qua bị thiếu đồ', linenShort, `/hk/linen?${q}`, 'warn'),
         this.task('maint-overdue', 'Phòng hỏng, tạm ngừng quá hạn sửa', oooLate + oosLate, `/hotel-status?${q}`, 'warn'),
       ],
     };
@@ -222,6 +228,8 @@ export class WorkspaceService {
       acc ? this.prisma.eInvoice.count({ where: { propertyId, status: 'FAILED' } }) : 0,
     ]);
     // Cảnh báo bất thường chưa xử lý (đăng nhập lạ không gắn cơ sở nên tính cả chuỗi)
+    // Phase 25: vật tư 7 ngày qua vượt định mức / phòng có khách
+    const overPar = has([MG]) ? (await cporRows(this.prisma, propertyId, addDays(fromDbDate(bd), -7), addDays(fromDbDate(bd), -1))).rows.filter((r) => r.overPar).length : 0;
     const alerts = has([MG]) ? await this.prisma.securityAlert.count({ where: { ackAt: null, OR: [{ propertyId }, { propertyId: null }] } }) : 0;
     const stats: WorkspaceStat[] = [];
     if (overdue) stats.push({ key: 'ar-overdue', label: 'Phải thu quá hạn', value: String(overdue._sum.amount ?? 0n), kind: 'money', sub: `${overdue._count} hoá đơn công nợ` });
@@ -234,6 +242,7 @@ export class WorkspaceService {
         this.task('purchase-approved', 'Yêu cầu mua đã duyệt, chờ lên đơn', prApproved, `/inventory?${q}&tab=requests`),
         this.task('periods', 'Kỳ kế toán trước tháng trước chưa khoá', openPeriods, `/accounting?${q}&tab=periods`),
         this.task('einv-failed', 'Hoá đơn điện tử phát hành lỗi', einvFailed, `/invoices?${q}`, 'warn'),
+        this.task('cpor-over', 'Vật tư 7 ngày qua vượt định mức mỗi phòng', overPar, `/reports?${q}&r=cpor`, 'warn'),
         this.task('security-alerts', 'Cảnh báo bất thường chưa xử lý', alerts, `/security?${q}`, 'warn'),
       ],
     };
