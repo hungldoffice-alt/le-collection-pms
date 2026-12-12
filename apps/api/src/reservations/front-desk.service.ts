@@ -170,11 +170,14 @@ export class FrontDeskService {
     for (const x of r.rooms) roomNumber.set(x.room.id, x.room.number);
     const folioTotal = r.folios.reduce((a, f) => a + (bal.get(f.id) ?? 0n), 0n);
     const s = r.status;
+    const ob = r.overbooked && s === ReservationStatus.CONFIRMED;
     return {
       id: r.id, code: r.code, status: r.status, channel: r.channel, segment: r.segment, note: r.note, specialRequest: r.specialRequest, cancelReason: r.cancelReason,
       cancelNo: r.cancelNo, cancelledAt: r.cancelledAt?.toISOString() ?? null, cancelledBy: r.cancelledBy, copiedFromId: r.copiedFromId,
       arrival: { eta: r.eta, etd: r.etd, arrivalFlight: r.arrivalFlight, departureFlight: r.departureFlight, pickup: r.pickup, dropoff: r.dropoff },
-      waitlist: r.status === ReservationStatus.WAITLIST ? { roomType: wlType, rooms: r.waitlistRooms ?? 1 } : null,
+      waitlist: r.status === ReservationStatus.WAITLIST || ob ? { roomType: wlType, rooms: r.waitlistRooms ?? 1 } : null,
+      overbook: ob ? { rate: (r.overbookRate ?? 0n).toString() } : null,
+      walk: r.walkedAt ? { at: r.walkedAt.toISOString(), to: r.walkedTo, compensation: (r.walkCompensation ?? 0n).toString() } : null,
       agentRef: r.agentRef, agent: r.agent, contract: r.contract, event: r.event,
       ratePlan: r.ratePlan, mealPlan: r.mealPlan, noPost: r.noPost, houseUse: r.houseUse,
       property: { id: r.property.id, name: r.property.name, businessDate: bd },
@@ -195,19 +198,21 @@ export class FrontDeskService {
       deposit: (dep._sum.amount ?? 0n).toString(),
       checkedOutAt: r.checkedOutAt?.toISOString() ?? null,
       actions: {
-        checkIn: s === ReservationStatus.CONFIRMED && checkIn === bd,
+        checkIn: s === ReservationStatus.CONFIRMED && checkIn === bd && !ob,
         checkOut: s === ReservationStatus.CHECKED_IN,
         undoCheckOut: s === ReservationStatus.CHECKED_OUT && !!r.checkedOutOn && fromDbDate(r.checkedOutOn) === bd,
         edit: EDITABLE.includes(s),
-        moveRoom: EDITABLE.includes(s),
-        changeDates: EDITABLE.includes(s),
+        moveRoom: EDITABLE.includes(s) && !ob,
+        changeDates: EDITABLE.includes(s) && !ob,
         cancel: s === ReservationStatus.CONFIRMED || s === ReservationStatus.TENTATIVE || s === ReservationStatus.WAITLIST,
         noShow: s === ReservationStatus.CONFIRMED && checkIn <= bd,
         reinstate: s === ReservationStatus.CANCELLED && checkIn >= bd,
-        copy: s !== ReservationStatus.WAITLIST,
-        confirmWaitlist: s === ReservationStatus.WAITLIST && checkIn >= bd,
-        share: s === ReservationStatus.CONFIRMED || s === ReservationStatus.CHECKED_IN,
-        extraBed: EDITABLE.includes(s),
+        copy: s !== ReservationStatus.WAITLIST && !ob,
+        confirmWaitlist: (s === ReservationStatus.WAITLIST || ob) && checkIn >= bd,
+        assignOverbook: ob && checkIn >= bd,
+        walk: ob,
+        share: (s === ReservationStatus.CONFIRMED && !ob) || s === ReservationStatus.CHECKED_IN,
+        extraBed: EDITABLE.includes(s) && !ob,
       },
     };
   }
@@ -289,6 +294,7 @@ export class FrontDeskService {
       const prop = await lockPropertyShared(tx, res.propertyId);
       await this.inventory.lockRooms(tx, res.rooms.map((r) => r.roomId));
       this.editable(res.status);
+      if (res.overbooked) throw new ConflictException('Đặt phòng bán vượt chưa xếp phòng: xếp phòng trước rồi mới đổi ngày');
       const bd = fromDbDate(prop.businessDate);
       const oldIn = fromDbDate(res.checkIn);
       const oldOut = fromDbDate(res.checkOut);

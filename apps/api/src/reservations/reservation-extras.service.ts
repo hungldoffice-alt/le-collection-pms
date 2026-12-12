@@ -84,7 +84,9 @@ export class ReservationExtrasService {
   async confirmWaitlist(id: string, dto: ConfirmWaitlistDto, actor?: string) {
     const res = await this.prisma.reservation.findUnique({ where: { id } });
     if (!res) throw new NotFoundException('Không có đặt phòng');
-    if (res.status !== ReservationStatus.WAITLIST) throw new ConflictException('Đặt phòng không ở danh sách chờ');
+    // Danh sách chờ, hoặc đặt phòng bán vượt (đã xác nhận, chưa xếp phòng): xếp phòng giống nhau
+    const isOverbook = res.status === ReservationStatus.CONFIRMED && res.overbooked;
+    if (res.status !== ReservationStatus.WAITLIST && !isOverbook) throw new ConflictException('Đặt phòng không ở danh sách chờ');
     const ci = fromDbDate(res.checkIn);
     const co = fromDbDate(res.checkOut);
     const need = res.waitlistRooms ?? 1;
@@ -101,18 +103,18 @@ export class ReservationExtrasService {
       const prop = await lockPropertyShared(tx, res.propertyId);
       await this.inventory.lockRooms(tx, ids);
       const cur = await tx.reservation.findUniqueOrThrow({ where: { id } });
-      if (cur.status !== ReservationStatus.WAITLIST) throw new ConflictException('Đặt phòng không ở danh sách chờ');
+      if (isOverbook ? !(cur.status === ReservationStatus.CONFIRMED && cur.overbooked) : cur.status !== ReservationStatus.WAITLIST) throw new ConflictException(isOverbook ? 'Đặt phòng bán vượt đã được xếp phòng hoặc đã chuyển' : 'Đặt phòng không ở danh sách chờ');
       if (ci < fromDbDate(prop.businessDate)) throw new ConflictException('Ngày đến đã qua; đổi ngày trước khi xác nhận');
       for (const roomId of ids) {
         const room = await tx.room.findFirst({ where: { id: roomId, propertyId: res.propertyId, isActive: true }, include: { roomType: true } });
         if (!room) throw new NotFoundException('Không tìm thấy phòng trong cơ sở này');
         if (!room.roomType.isSellable) throw new BadRequestException(`Phòng ${room.number} thuộc loại Nội bộ, chỉ dành cho đặt phòng Nội bộ / Khách mời`);
-        const rr = await tx.reservationRoom.create({ data: { reservationId: id, roomId, ratePerNight: dto.ratePerNight !== undefined ? BigInt(dto.ratePerNight) : room.roomType.baseRate } });
+        const rr = await tx.reservationRoom.create({ data: { reservationId: id, roomId, ratePerNight: dto.ratePerNight !== undefined ? BigInt(dto.ratePerNight) : (cur.overbookRate ?? room.roomType.baseRate) } });
         await this.inventory.hold(tx, { propertyId: res.propertyId, roomId, reservationRoomId: rr.id, checkIn: ci, checkOut: co });
       }
       if (!(await tx.folio.findFirst({ where: { reservationId: id } }))) await tx.folio.create({ data: { propertyId: res.propertyId, reservationId: id, label: 'Khách' } });
-      const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CONFIRMED } });
-      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.waitlist_confirm', entity: 'reservation', entityId: id, before: { status: 'WAITLIST' }, after: { status: out.status, rooms: ids.length } });
+      const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CONFIRMED, overbooked: false } });
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: isOverbook ? 'reservation.overbook_assign' : 'reservation.waitlist_confirm', entity: 'reservation', entityId: id, before: { status: res.status, overbooked: res.overbooked }, after: { status: out.status, rooms: ids.length } });
       return out;
     });
   }
@@ -150,7 +152,7 @@ export class ReservationExtrasService {
       if (ci < fromDbDate(prop.businessDate)) throw new ConflictException('Ngày đến đã qua, không khôi phục được; dùng Nhân bản sang ngày mới');
       const status = res.rooms.length ? ReservationStatus.CONFIRMED : res.waitlistRoomTypeId ? ReservationStatus.WAITLIST : ReservationStatus.CONFIRMED;
       for (const rr of res.rooms) await this.inventory.hold(tx, { propertyId: res.propertyId, roomId: rr.roomId, reservationRoomId: rr.id, checkIn: ci, checkOut: co });
-      const out = await tx.reservation.update({ where: { id }, data: { status, cancelReason: null, cancelNo: null, cancelledAt: null, cancelledBy: null, holdExpiresAt: null } });
+      const out = await tx.reservation.update({ where: { id }, data: { status, overbooked: false, cancelReason: null, cancelNo: null, cancelledAt: null, cancelledBy: null, holdExpiresAt: null } });
       await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.reinstate', entity: 'reservation', entityId: id, before: { status: res.status, cancelNo: res.cancelNo, reason: res.cancelReason }, after: { status } });
       return out;
     });

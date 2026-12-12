@@ -9,7 +9,7 @@ import { RoomStatusBadge } from '@/components/pms/status';
 import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { addWaitlist, availability, createReservation } from '../actions';
+import { addWaitlist, availability, createOverbook, createReservation } from '../actions';
 import { lookupGuests } from '../../guests/actions';
 import { GuestFlags } from '../../guests/ui';
 import type { ScannedId } from '@lc/shared';
@@ -60,6 +60,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   // Nội bộ / Khách mời: giá 0, không tính phòng bán; bắt buộc khi chọn phòng loại Nội bộ (quyền FO.RES.HOUSE_USE)
   const can = useCan();
   const ask = useConfirm();
+  const canOverbook = can('FO.RES.OVERBOOK', propertyId);
   const canHouseUse = can('FO.RES.HOUSE_USE', propertyId);
   const [houseUse, setHouseUse] = useState(false);
   const [err, setErr] = useState('');
@@ -159,6 +160,23 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
     pickup: trip.pickup || undefined, dropoff: trip.dropoff || undefined,
   });
 
+  /** Hạng phòng đã hết: nhận đặt phòng bán vượt theo hạng (trong giới hạn quản lý đặt), chưa xếp phòng. */
+  const overbook = async (roomTypeId: string, baseRate: string) => {
+    setErr('');
+    if (guest.fullName.trim().length < 2) return setErr('Nhập họ tên khách trước khi nhận bán vượt');
+    const ok = await ask({ action: 'fo.overbook', subject: guest.fullName.trim(), details: [`${stay.checkIn} → ${stay.checkOut}, 1 phòng`, 'Chưa xếp phòng: xếp trước ngày đến, hết phòng thật thì chuyển khách'] });
+    if (!ok) return;
+    start(async () => {
+      const g = Object.fromEntries(Object.entries(guest).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
+      const r = await createOverbook({
+        propertyId, guest: g, checkIn: stay.checkIn, checkOut: stay.checkOut, roomTypeId, rooms: 1, channel, segment: segment || undefined,
+        adults: pax.adults, children: pax.children, note: note.trim() || undefined, specialRequest: special.trim() || undefined, ratePerNight: baseRate, reason: ok.reason ?? 'Bán vượt',
+      });
+      if (r.error || !r.data) return setErr(r.error ?? 'Không nhận được bán vượt');
+      router.push(`/reservations/${r.data.id}?created=1`);
+    });
+  };
+
   /** Hạng phòng đã hết: đưa khách vào danh sách chờ (chưa giữ phòng). */
   const waitlist = (roomTypeId: string) =>
     start(async () => {
@@ -239,6 +257,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <span>Hết phòng trong các ngày này.</span>
                     {!walkIn && <button type="button" className={ui.small} disabled={pending || !!stale} onClick={() => waitlist(t.id)}>Đưa vào danh sách chờ</button>}
+                    {!walkIn && !t.houseUse && canOverbook && <button type="button" className={ui.small} disabled={pending || !!stale} onClick={() => overbook(t.id, t.baseRate)}>Bán vượt</button>}
                   </div>
                 ) : (
                   <div className="flex flex-wrap gap-2">

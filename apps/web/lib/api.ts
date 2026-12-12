@@ -31,6 +31,9 @@ export interface Grid {
   from: string;
   to: string;
   rooms: GridRoom[];
+  /** Bán vượt chưa xếp phòng: hạng → đêm → số phòng */
+  overbooked?: Record<string, Record<string, number>>;
+  overbookings?: { id: string; code: string; roomTypeId: string | null; rooms: number; checkIn: string; checkOut: string; guest: string }[];
 }
 export interface Property {
   id: string;
@@ -367,6 +370,9 @@ export interface ReservationOverview {
   cancelNo: string | null; cancelledAt: string | null; cancelledBy: string | null; copiedFromId: string | null;
   arrival: ArrivalInfo;
   waitlist: { roomType: { id: string; code: string; name: string } | null; rooms: number } | null;
+  /** Bán vượt chưa xếp phòng (giá đã chốt khi nhận) */
+  overbook?: { rate: string } | null;
+  walk?: { at: string; to: string | null; compensation: string } | null;
   sharers: { id: string; fullName: string; nationality: string; folioId: string | null; leftAt: string | null; room: string | null }[];
   agentRef: string | null; agent: { id: string; code: string; name: string } | null; contract: { id: string; code: string } | null; event: { id: string; code: string; name: string } | null;
   ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan } | null; mealPlan: MealPlan; noPost: boolean; houseUse?: boolean;
@@ -376,8 +382,10 @@ export interface ReservationOverview {
   rooms: { id: string; roomId: string; number: string; hkStatus: string; type: { code: string; name: string }; ratePerNight: string; extraBeds: number; extraBedRate: string; nights: { date: string; room: string }[] }[];
   roomTotal: string; balance: string; deposit: string; checkedOutAt: string | null;
   folios: { id: string; label: string; status: 'OPEN' | 'CLOSED'; balance: string }[];
-  actions: { checkIn: boolean; checkOut: boolean; undoCheckOut: boolean; edit: boolean; moveRoom: boolean; changeDates: boolean; cancel: boolean; noShow: boolean; reinstate: boolean; copy: boolean; confirmWaitlist: boolean; share: boolean; extraBed: boolean };
+  actions: { checkIn: boolean; checkOut: boolean; undoCheckOut: boolean; edit: boolean; moveRoom: boolean; changeDates: boolean; cancel: boolean; noShow: boolean; reinstate: boolean; copy: boolean; confirmWaitlist: boolean; share: boolean; extraBed: boolean; assignOverbook?: boolean; walk?: boolean };
 }
+export interface OverbookBoard { propertyId: string; from: string; to: string; roomTypes: { id: string; code: string; name: string; rooms: number; cap: number; nights: { date: string; limit: number; used: number; left: number }[] }[] }
+export interface OverbookReport { pending: { id: string; code: string; checkIn: string; checkOut: string; roomType: string | null; rooms: number }[]; walks: { id: string; code: string; checkIn: string; walkedAt: string; walkedTo: string | null; compensation: string; reason: string | null; by: string | null }[]; totalCompensation: string }
 export interface ArrivalInfo { eta: string | null; etd: string | null; arrivalFlight: string | null; departureFlight: string | null; pickup: boolean; dropoff: boolean }
 export interface WaitlistRow { id: string; code: string; guest: string; checkIn: string; checkOut: string; adults: number; children: number; channel: string; note: string | null; roomType: { id: string; code: string; name: string } | null; rooms: number; available: number; canConfirm: boolean; createdAt: string }
 export interface AvailabilityRoom { id: string; number: string; kind: string; hkStatus: string }
@@ -394,7 +402,7 @@ export interface Movements {
   summary: { arrivals: number; arrivalsCheckedIn: number; noShows: number; departures: number; departuresCheckedOut: number; stayovers: number; guestsTonight: number };
   arrivals: MovementRow[]; departures: MovementRow[]; stayovers: MovementRow[];
 }
-export interface MovementRow { id: string; code: string; status: ReservationStatus; channel: string; guest: string; nationality: string | null; checkIn: string; checkOut: string; nights: number; adults: number; children: number; rooms: string[]; agent: string | null; agentRef: string | null; event: string | null; note: string | null; eta: string | null; etd: string | null; arrivalFlight: string | null; departureFlight: string | null; pickup: boolean; dropoff: boolean; mealPlan: MealPlan; roomStatus: { number: string; hkStatus: HkStatus; ready: boolean }[] }
+export interface MovementRow { id: string; code: string; status: ReservationStatus; channel: string; guest: string; nationality: string | null; checkIn: string; checkOut: string; nights: number; adults: number; children: number; rooms: string[]; agent: string | null; agentRef: string | null; event: string | null; note: string | null; eta: string | null; etd: string | null; arrivalFlight: string | null; departureFlight: string | null; pickup: boolean; dropoff: boolean; mealPlan: MealPlan; overbooked?: boolean; roomStatus: { number: string; hkStatus: HkStatus; ready: boolean }[] }
 export interface FolioDetail {
   id: string; label: string; status: 'OPEN' | 'CLOSED';
   lines: { id: string; businessDate: string; type: string; department: string; description: string; quantity: number; gross: string; nightAuditId: string | null; reversalOfId: string | null; cancelled: boolean }[];

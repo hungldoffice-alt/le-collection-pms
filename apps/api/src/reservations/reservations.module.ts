@@ -6,6 +6,7 @@ import { InventoryService } from './inventory.service';
 import { ReservationExtrasService } from './reservation-extras.service';
 import { ReservationsController } from './reservations.controller';
 import { ReservationsService } from './reservations.service';
+import { OverbookService } from './overbook.service';
 
-@Module({ imports: [FolioModule], controllers: [ReservationsController], providers: [ReservationsService, InventoryService, DashboardService, FrontDeskService, ReservationExtrasService], exports: [InventoryService, ReservationsService] })
+@Module({ imports: [FolioModule], controllers: [ReservationsController], providers: [ReservationsService, InventoryService, DashboardService, FrontDeskService, ReservationExtrasService, OverbookService], exports: [InventoryService, ReservationsService] })
 export class ReservationsModule {}

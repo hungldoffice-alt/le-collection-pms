@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { RoomKind, RoomNightKind } from '@lc/db';
+import { ReservationStatus, RoomKind, RoomNightKind } from '@lc/db';
 import { IsoDate, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
 import { PrismaService, Tx, isUniqueViolation } from '../prisma/prisma.service';
 
@@ -128,7 +128,20 @@ export class InventoryService {
         return { date: d, state: 'FREE' as NightState, reservation: null };
       }),
     }));
-    return { propertyId, from, to, rooms: out };
+    // Bán vượt chưa xếp phòng theo hạng × đêm (tape chart hiện "+N vượt")
+    const ob = await this.prisma.reservation.findMany({
+      where: { propertyId, overbooked: true, status: ReservationStatus.CONFIRMED, checkIn: { lt: toDbDate(to) }, checkOut: { gt: toDbDate(from) } },
+      select: { id: true, code: true, waitlistRoomTypeId: true, waitlistRooms: true, checkIn: true, checkOut: true, guest: { select: { fullName: true } } },
+    });
+    const overbooked: Record<string, Record<IsoDate, number>> = {};
+    for (const r of ob) {
+      const k = r.waitlistRoomTypeId ?? '?';
+      for (const d of nightsBetween(fromDbDate(r.checkIn), fromDbDate(r.checkOut))) if (d >= from && d < to) {
+        overbooked[k] ??= {};
+        overbooked[k][d] = (overbooked[k][d] ?? 0) + (r.waitlistRooms ?? 1);
+      }
+    }
+    return { propertyId, from, to, rooms: out, overbooked, overbookings: ob.map((r) => ({ id: r.id, code: r.code, roomTypeId: r.waitlistRoomTypeId, rooms: r.waitlistRooms ?? 1, checkIn: fromDbDate(r.checkIn), checkOut: fromDbDate(r.checkOut), guest: r.guest.fullName })) };
   }
 
   /** Số phòng trống theo hạng phòng và đêm (đẩy lên OTA). Nguyên căn và phòng con loại trừ nhau. Không gồm loại phòng Nội bộ. */

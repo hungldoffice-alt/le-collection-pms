@@ -9,6 +9,7 @@ import { StatusBadge } from '@/components/pms/status';
 import { LinkTabs } from '@/components/ui/link-tabs';
 import { buttonVariants } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
+import { ui } from '@/lib/ui';
 import { dm, dmy, weekday } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { MealBadge } from '../reservations/[id]/services-client';
@@ -109,10 +110,10 @@ function Row({ r, tab, canAct }: { r: MovementRow; tab: Tab; canAct: boolean }) 
         {r.note && <div className="truncate text-xs text-muted-foreground">Ghi chú: {r.note}</div>}
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <MealBadge plan={r.mealPlan} />
-          {tab === 'arrivals' && r.status === 'CONFIRMED' && <RoomReadiness rooms={r.roomStatus} />}
+          {r.overbooked ? <span className="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning">Bán vượt, chưa xếp phòng</span> : tab === 'arrivals' && r.status === 'CONFIRMED' && <RoomReadiness rooms={r.roomStatus} />}
         </div>
       </Link>
-      {canAct && <RowActions id={r.id} code={r.code} status={r.status} tab={tab} rooms={r.roomStatus} />}
+      {canAct && (r.overbooked ? <Link href={`/reservations/${r.id}`} className={ui.small}>Xếp phòng</Link> : <RowActions id={r.id} code={r.code} status={r.status} tab={tab} rooms={r.roomStatus} />)}
     </li>
   );
 }
