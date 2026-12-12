@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–76, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–80, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -24,7 +24,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #98 `fix/hardening-61-64` | 61–64 | Chờ gộp (sau #97) |
 | #99 `fix/hardening-65-68` | 65–68 | Chờ gộp (sau #98) |
 | #100 `fix/hardening-69-72` | 69–72 | Chờ gộp (sau #99) |
-| PR này `fix/hardening-73-76` | 73–76 | Chờ gộp (sau #100) |
+| #101 `fix/hardening-73-76` | 73–76 | Chờ gộp (sau #100) |
+| PR này `fix/hardening-77-80` | 77–80 | Chờ gộp (sau #101) |
 
 ## Ma trận kiểm soát
 
@@ -175,6 +176,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 75 | Khách chọn sống xanh | `eco_opt_ins` (UNIQUE đặt phòng + đêm + loại): chỉ khách đang ở, đêm trong kỳ lưu trú; quyền `HK.ECO` (buồng, lễ tân, quản lý); tiết kiệm ước tính theo `ESG_LINEN_REUSE_*`, `ESG_SKIP_SERVICE_*` | jest `hardening-20` P75 |
 | 76 | Khoá khẩn cấp toàn hệ thống | `system_lockdowns` (chỉ một bản đang bật: chỉ mục duy nhất từng phần); chỉ ADMIN (`SYS.LOCKDOWN`, hỏi lại mức 3, gõ KHOA): ảnh chụp pháp chứng (kiểm chuỗi audit, phiên mở, khoá API, cảnh báo gần nhất, đăng nhập 24 giờ), tăng `token_version` mọi tài khoản trừ người bật, thu hồi mọi phiên, ngắt mọi socket; trong lúc khoá: chỉ ADMIN đăng nhập / gọi API, khoá API và route công khai (webhook thanh toán, đặt phòng trực tuyến) trả 503, hàng đợi webhook ra ngoài dừng; audit `security.lockdown.start/end`, cảnh báo `LOCKDOWN` | jest `hardening-20` P76 |
 | 76 | Sổ tay sự cố an ninh mạng | `docs/CYBER_INCIDENT_PLAYBOOK.md`: phân loại, 15 phút đầu, giữ chứng cứ, khôi phục, thông báo (Nghị định 13/2023 về dữ liệu cá nhân: 72 giờ), bài học | tài liệu |
+| 77 | Mô phỏng mở cơ sở mới | `GET strategy/benchmarks` (12 tháng: công suất, giá bình quân, doanh thu khác, chi phí trực tiếp, cố định / phòng, điện nước / phòng-đêm từ sổ cái và đêm phòng), `POST strategy/feasibility` (36–120 tháng, tăng dần công suất, công suất hoà vốn, tháng thu hồi vốn, ma trận giá × công suất); hàm thuần `simulateFeasibility` / `sensitivityMatrix`; chỉ đọc; quyền `FIN.FEASIBILITY`; trang `/strategy/feasibility` | vitest `feasibility.test.ts`; jest `hardening-21` P77 |
+| 78 | Phí thương hiệu / tiếp thị / công nghệ / quản lý | `brand_fee_rules` (một quy tắc / cơ sở, CHECK ≤ 20%, số tiền ≥ 0), `brand_fee_statements` (UNIQUE cơ sở + tháng, CHECK cộng đúng, trigger cấm sửa / xoá); tính từ 511/521 bộ phận ROOMS và tổng doanh thu thuần, bỏ bút toán kết chuyển và nội bộ; lập trong transaction khoá sổ tháng; không lùi hiệu lực về tháng đã lập; chỉ tài khoản toàn chuỗi, quyền `GL.BRANDFEE`; trang `/accounting/brand-fees`, tải Excel / CSV | jest `hardening-21` P78; `accounting` (khoá sổ) |
+| 79 | Tắt máy êm | `enableShutdownHooks` (API, worker), `ShutdownService`: SIGTERM → `/api/health` 503 `draining`, chờ `SHUTDOWN_DRAIN_MS`, rồi đóng HTTP / BullMQ / tác vụ nền / Prisma; compose `init: true`, `stop_grace_period`; keep-alive 65 giây | jest `hardening-21` P79; `docker compose config` |
+| 79 | Migration không khoá bảng | `check-migrations.mjs` (từ migration `20270131…`): ALTER bảng lớn cần `SET lock_timeout`, CREATE INDEX bảng lớn phải CONCURRENTLY, ADD COLUMN NOT NULL phải có DEFAULT; `-- allow-blocking: <lý do>`; `docs/ZERO_DOWNTIME_MIGRATIONS.md` | CI; thử với migration vi phạm (3 lỗi) |
+| 80 | Kiểm tra kiến trúc tự động | `test/architecture.spec.ts`: module NestJS không vòng / không forwardRef; vòng thư mục không tăng (5 vòng cũ ghi nhận); hạ tầng không import nghiệp vụ; service ghi tiền phải có `AuditService`; controller không tự gắn guard | jest `architecture` 4/4 (CI) |
+| 80 | Hiến chương kiến trúc | `docs/ENTERPRISE_ARCHITECTURE_CHARTER.md`: cấu trúc, bảo mật, toàn vẹn tài chính, vận hành, phát hành, ngoài phạm vi | tài liệu |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
@@ -183,6 +190,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 77–80 (không làm lại)
+- Báo cáo lãi lỗ chuỗi theo cơ sở có loại trừ nội bộ (Phase 27), BI điều hành (Phase 48), hợp đồng chủ sở hữu có phí quản lý (Phase 41).
+- Khoá sổ tháng có kiểm Night Audit, đối soát ngân hàng; bút toán kết chuyển theo cơ sở.
+- Worker đã `enableShutdownHooks`, BullMQ đóng khi tắt; healthcheck Docker; cổng migration không phá dữ liệu (Phase 24).
+- Sổ tay khôi phục thảm hoạ, nhân rộng (SCALING), thẻ thao tác nhanh, kịch bản nghiệm thu, ma trận phân quyền.
 
 ### Đã có sẵn trước Phase 73–76 (không làm lại)
 - Mức tồn tối thiểu tay (`reorder_level`), định mức / phòng có khách (Phase 25), PO và nhận hàng một phần.
@@ -293,6 +306,10 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 74 đẩy giá mùa / nhả allotment lên kênh OTA: OneCMS chỉ đọc, không đồng bộ.
 - 75 hệ số quy đổi CO₂, nước tiết kiệm mỗi lần dùng lại khăn: không tự đặt số liệu ngoài, để trống tới khi chủ đầu tư / kỹ thuật cung cấp. Bỏ dọn phòng chưa tự bỏ việc trên bảng buồng phòng (buồng phòng xem danh sách trên trang /esg).
 - 76 "ngừng mọi thay đổi webhook / khoá API": làm bằng cách chặn hẳn khoá API và hàng đợi gửi đi trong lúc khoá; không chặn quản trị (người xử lý sự cố). Không tự ngắt mạng / tắt máy chủ (việc của CNTT theo sổ tay).
+- 77 lưu kịch bản mô phỏng và dự báo theo thị trường bên ngoài: không lưu (chỉ đọc theo đề bài), không có nguồn số liệu thị trường; dùng số của chuỗi.
+- 78 ghi sổ cái phí thương hiệu: không tự ghi vì cùng một pháp nhân (phí nội bộ chỉ là số quản trị); cơ sở thuộc pháp nhân khác thì kế toán lập hoá đơn theo bảng kê.
+- 79 `CREATE INDEX CONCURRENTLY` trong migration Prisma: không chạy được trong transaction của Prisma, nên tạo tay theo sổ tay rồi ghi migration `IF NOT EXISTS`. Hai bản sao API cùng lúc chỉ khi bật profile `scale` (một máy chủ hiện tại cập nhật tuần tự).
+- 80 xoá 5 vòng phụ thuộc thư mục cũ (accounting–finance, ar–folio, folio–vouchers, reservations–revenue, mice–sales): không sửa hàng loạt trong PR này (rủi ro), test chặn vòng mới.
 
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
@@ -343,4 +360,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Phase 73: số ngày hàng đi đường ra đảo theo nhóm hàng (mặc định 3), ngày an toàn (2), chu kỳ đặt hàng (7); mùa biển động và mức cộng thêm.
 - Phase 74: bảng giá mùa của từng hợp đồng đại lý (nhập trên trang Kinh doanh).
 - Phase 75: hệ số quy đổi ESG (chai nhựa / bình, nước và điện tiết kiệm mỗi lần dùng lại khăn / bỏ dọn phòng, hệ số CO₂ lưới điện).
+- Phase 77: chi phí đầu tư, giá, công suất mục tiêu của từng dự án mở mới (nhập khi mô phỏng).
+- Phase 78: mức phí thương hiệu / tiếp thị / công nghệ / quản lý từng cơ sở và tháng bắt đầu áp dụng.
+- Phase 79: giờ cập nhật máy (ngoài giờ cao điểm lễ tân) và thời gian chờ `SHUTDOWN_DRAIN_MS`.
 - Phase 76: ai được bật khoá khẩn cấp ngoài quản trị (hiện chỉ ADMIN); số điện thoại đường dây nóng sự cố trong sổ tay; đơn vị ứng cứu bên ngoài.

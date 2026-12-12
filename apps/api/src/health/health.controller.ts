@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import { Public } from '../auth/decorators';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
+import { ShutdownService } from '../common/shutdown.service';
 
 const VERSION = process.env.APP_VERSION ?? process.env.GIT_SHA ?? '0.1.0';
 
@@ -28,8 +29,9 @@ export class HealthController {
   @Get('health')
   async health(@Res({ passthrough: true }) res: Response) {
     const [db, redis] = await Promise.all([timed(() => this.prisma.$queryRaw`SELECT 1`), timed(() => this.redis.client.ping())]);
-    const ok = db.ok && redis.ok;
+    const draining = ShutdownService.draining;
+    const ok = db.ok && redis.ok && !draining;
     if (!ok) res.status(503);
-    return { status: ok ? 'ok' : 'degraded', version: VERSION, uptimeSec: Math.round(process.uptime()), time: new Date().toISOString(), checks: { db, redis } };
+    return { status: draining ? 'draining' : ok ? 'ok' : 'degraded', version: VERSION, uptimeSec: Math.round(process.uptime()), time: new Date().toISOString(), checks: { db, redis } };
   }
 }

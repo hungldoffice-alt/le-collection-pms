@@ -16,7 +16,12 @@ async function bootstrap() {
   }
   // Sau reverse proxy (Caddy trong deploy/): lấy IP thật của khách từ X-Forwarded-For để giới hạn tần suất đặt phòng online
   if (process.env.TRUST_PROXY) app.set('trust proxy', +process.env.TRUST_PROXY || process.env.TRUST_PROXY);
+  // Phase 79: SIGTERM khi cập nhật: chờ request đang chạy, đóng hàng đợi, tác vụ nền, kết nối CSDL rồi mới thoát
+  app.enableShutdownHooks();
   app.enableCors({ origin: process.env.WEB_ORIGIN?.split(',') ?? ['http://localhost:3000'] });
-  await app.listen(+(process.env.API_PORT ?? 4000));
+  const server = await app.listen(+(process.env.API_PORT ?? 4000));
+  // giữ kết nối keep-alive lâu hơn Caddy (mặc định 2 phút) để không cắt ngang request đang đi qua proxy
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
 }
 void bootstrap();

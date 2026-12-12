@@ -1,4 +1,5 @@
 import { assertNoBankSuspense } from '../finance/bank-recon.service';
+import { generateBrandFeeStatementsTx } from './brand-fees';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { NormalSide, PeriodStatus, Prisma, Role, VoucherType } from '@lc/db';
 import { fromDbDate, toDbDate } from '@lc/shared';
@@ -223,6 +224,8 @@ export class AccountingService {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('gl:close'))`;
       const cur = await tx.accountingPeriod.findUnique({ where: { month } });
       if (cur?.status === PeriodStatus.CLOSED) throw new ConflictException('Kỳ đã khoá');
+      // Phase 78: bảng kê phí thương hiệu / quản lý của tháng, lập cùng lúc khoá sổ (không ghi sổ cái)
+      const brandFees = await generateBrandFeeStatementsTx(tx, month, u.username);
       // Số dư trong tháng của tài khoản doanh thu, chi phí (theo từng cơ sở để báo cáo bộ phận vẫn đúng)
       const bal = await tx.$queryRaw<{ code: string; property_id: string | null; net: bigint }[]>`
         SELECT l.account_code AS code, l.property_id, sum(l.debit - l.credit)::bigint AS net
@@ -253,8 +256,8 @@ export class AccountingService {
         entryId = e.id;
       }
       await tx.accountingPeriod.upsert({ where: { month }, create: { month, status: PeriodStatus.CLOSED, closedAt: new Date(), closedBy: u.username, closingEntryId: entryId }, update: { status: PeriodStatus.CLOSED, closedAt: new Date(), closedBy: u.username, closingEntryId: entryId } });
-      await this.audit.log(tx, { actor: u.username, action: 'gl.period.close', entity: 'accounting_period', entityId: month, after: { closingEntryId: entryId } });
-      return { month, status: PeriodStatus.CLOSED, closingEntryId: entryId };
+      await this.audit.log(tx, { actor: u.username, action: 'gl.period.close', entity: 'accounting_period', entityId: month, after: { closingEntryId: entryId, brandFeeStatements: brandFees } });
+      return { month, status: PeriodStatus.CLOSED, closingEntryId: entryId, brandFeeStatements: brandFees };
     });
   }
 

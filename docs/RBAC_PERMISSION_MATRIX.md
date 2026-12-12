@@ -151,6 +151,8 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `GL.REVERSE` | Đảo chứng từ | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.OWNER` | Hợp đồng chủ sở hữu, hạn mức tự ở, quyết toán chia doanh thu | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.BANK.RECON` | Đối soát sao kê ngân hàng: nhập sao kê, khớp với sổ, giải trình khoản treo | ✓ |  | ✓ |  |  |  |  |  |  |
+| `FIN.FEASIBILITY` | Mô phỏng khả thi mở cơ sở mới (hoà vốn, thu hồi vốn) từ số liệu chuẩn của chuỗi | ✓ |  | ✓ |  |  |  |  |  |  |
+| `GL.BRANDFEE` | Quy tắc phí thương hiệu, tiếp thị chung, quản lý theo cơ sở; bảng kê phí tháng | ✓ |  | ✓ |  |  |  |  |  |  |
 | `FIN.CASHFLOW` | Dự báo dòng tiền 13 tuần, đặt mức tiền tối thiểu phải giữ | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.LEASE` | Hợp đồng thuê mặt bằng, chỉ số điện nước, phân bổ chi phí nội bộ giữa các cơ sở | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.COA` | Thêm tài khoản kế toán | ✓ |  | ✓ |  |  |  |  |  |  |
