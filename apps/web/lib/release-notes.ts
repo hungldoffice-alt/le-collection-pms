@@ -23,6 +23,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-10',
+    date: '2026-12-12',
+    title: 'Giá theo công suất, đối soát cà thẻ, thuế nhà thầu OTA',
+    prs: 'Gia cố Phase 57–60',
+    items: [
+      { kind: 'Mới', text: 'Trang Giá theo công suất: quản lý đặt quy tắc tăng / giảm giá khi công suất cao / thấp; giá theo mã giá tự đổi khi báo giá và đặt phòng mới, không thấp hơn giá sàn. Ngày đã hứa giá cho đoàn, sự kiện thì khoá giá.', roles: [MG, SA, FO] },
+      { kind: 'Thay đổi', text: 'Thu tiền bằng thẻ: chọn loại thẻ (Visa, Master, JCB, Amex, UnionPay, Napas) để hệ thống ước tính phí ngân hàng.', roles: [FO, AC] },
+      { kind: 'Mới', text: 'Trang Đối soát cà thẻ: nhập số ngân hàng thực báo có cho từng khoản cà thẻ, phí ngân hàng tự ghi sổ.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Khi khách khiếu nại giao dịch thẻ: mở đặt phòng, bấm Hồ sơ khiếu nại thẻ để in bộ chứng cứ (đặt phòng, giờ nhận trả phòng, điều kiện huỷ, folio, nhật ký) gửi ngân hàng. Thông tin cá nhân đã được che.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Trang Thuế nhà thầu nước ngoài: đánh dấu OTA nước ngoài, hoa hồng tự kèm thuế nhà thầu, bảng kê theo tháng để khai thuế.', roles: [AC, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-9',
     date: '2026-12-12',
     title: 'Điều chuyển tài sản, cảnh báo điện nước, mời nâng hạng phòng',

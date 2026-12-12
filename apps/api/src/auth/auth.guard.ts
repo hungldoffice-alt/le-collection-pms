@@ -189,6 +189,15 @@ export class AuthGuard implements CanActivate {
       case 'eventTask':
         pid = uuid(p.id) && (await this.prisma.eventTask.findUnique({ where: { id: p.id }, select: { event: { select: { propertyId: true } } } }))?.event.propertyId;
         break;
+      case 'payment':
+        pid = uuid(p.id) && (await this.prisma.payment.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
+        break;
+      case 'yieldRule':
+        pid = uuid(p.id) && (await this.prisma.yieldRule.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
+        break;
+      case 'rateLock':
+        pid = uuid(p.id) && (await this.prisma.rateLock.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
+        break;
       case 'upgradeOffer':
         pid = uuid(p.id) && (await this.prisma.upgradeOffer.findUnique({ where: { id: p.id }, select: { propertyId: true } }))?.propertyId;
         break;

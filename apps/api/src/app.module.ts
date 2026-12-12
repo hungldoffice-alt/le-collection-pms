@@ -20,6 +20,8 @@ import { MessagingModule } from './messaging/messaging.module';
 import { ConciergeModule } from './concierge/concierge.module';
 import { Module } from '@nestjs/common';
 import { UpsellModule } from './upsell/upsell.module';
+import { CardsModule } from './cards/cards.module';
+import { FctModule } from './fct/fct.module';
 import { OrganizationsModule } from './organizations/organizations.module';
 import { HealthModule } from './health/health.module';
 import { ContingencyModule } from './contingency/contingency.module';
@@ -50,5 +52,5 @@ import { RealtimeModule } from './realtime/realtime.module';
 import { PropertiesController } from './properties/properties.controller';
 import { ReservationsModule } from './reservations/reservations.module';
 
-@Module({ imports: [PrismaModule, CommonModule, AuthModule, ReservationsModule, FolioModule, NightAuditModule, RealtimeModule, PaymentsModule, RedisModule, BookingModule, HousekeepingModule, SpaModule, FnbModule, HrModule, ComplianceModule, SalesModule, MiceModule, AccountingModule, ConciergeModule, MessagingModule, EInvoiceModule, RatesModule, InventoryModule, ArModule, ReportsModule, AssetsModule, GuestsModule, PayrollModule, InboxModule, PmsConfigModule, RevenueModule, BreakfastModule, VouchersModule, HealthModule, SecurityModule, LaundryModule, FinanceModule, ContingencyModule, IncidentsModule, SmartLockModule, OwnersModule, ReputationModule, TransfersModule, LicensesModule, BiModule, SopModule, JobsModule, UpsellModule, OrganizationsModule], controllers: [PropertiesController] })
+@Module({ imports: [PrismaModule, CommonModule, AuthModule, ReservationsModule, FolioModule, NightAuditModule, RealtimeModule, PaymentsModule, RedisModule, BookingModule, HousekeepingModule, SpaModule, FnbModule, HrModule, ComplianceModule, SalesModule, MiceModule, AccountingModule, ConciergeModule, MessagingModule, EInvoiceModule, RatesModule, InventoryModule, ArModule, ReportsModule, AssetsModule, GuestsModule, PayrollModule, InboxModule, PmsConfigModule, RevenueModule, BreakfastModule, VouchersModule, HealthModule, SecurityModule, LaundryModule, FinanceModule, ContingencyModule, IncidentsModule, SmartLockModule, OwnersModule, ReputationModule, TransfersModule, LicensesModule, BiModule, SopModule, JobsModule, UpsellModule, OrganizationsModule, CardsModule, FctModule], controllers: [PropertiesController] })
 export class AppModule {}

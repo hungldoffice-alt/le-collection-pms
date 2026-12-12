@@ -13,3 +13,4 @@ deploy/backups/
 deploy/import/
 deploy/contingency/
 apps/api/contingency/
+deploy/wal-archive/

@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–56, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–60, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -19,7 +19,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #93 `fix/hardening-41-44` | 41–44 | Chờ gộp (sau #92) |
 | #94 `fix/hardening-45-48` | 45–48 | Chờ gộp (sau #93) |
 | #95 `fix/hardening-49-52` | 49–52 | Chờ gộp (sau #94) |
-| PR này `fix/hardening-53-56` | 53–56 | Chờ gộp (sau #95) |
+| #96 `fix/hardening-53-56` | 53–56 | Chờ gộp (sau #95) |
+| PR này `fix/hardening-57-60` | 57–60 | Chờ gộp (sau #96) |
 
 ## Ma trận kiểm soát
 
@@ -133,6 +134,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 55 | Khách nhận qua link, nguyên tử | trang công khai `/upgrade/<mã 32 ký tự>` không hiện tên / liên hệ khách; nhận: khoá lời mời `FOR UPDATE`, kiểm hạn, đặt phòng chưa đổi, chọn phòng trống (ưu tiên sạch), chuyển mọi đêm, ghi folio bộ phận `ROOM_UPGRADE` (doanh thu phòng, chỉ hệ thống ghi, khoá `UPSELL:<id>`) trong một giao dịch; nhận lần hai 409 | `hardening-15.spec` |
 | 56 | Khung pháp nhân theo cơ sở (mặc định một công ty) | bảng `organizations` (mã, MST duy nhất, địa chỉ, loại OWNED / MANAGED / FRANCHISE, tài khoản VietQR, logo, đã có hoá đơn điện tử riêng); `properties.organization_id` (trống = công ty chính, RESTRICT); chỉ quản trị chuỗi thêm / sửa / gắn, lý do, nhật ký nhạy cảm; không đổi MST khi pháp nhân đã có hoá đơn | `hardening-15.spec` |
 | 56 | Chứng từ theo pháp nhân | `legalEntityFor`: tiêu đề in, file tải về, tài khoản VietQR theo pháp nhân của cơ sở; hoá đơn điện tử bị chặn cho cơ sở thuộc pháp nhân riêng chưa bật hoá đơn riêng (không xuất dưới MST công ty chính) | `hardening-15.spec`, `einvoice.spec`, `payments.spec` |
+| 57 | Giá theo công suất | bảng `yield_rules` (theo cơ sở hoặc hạng phòng, ngưỡng công suất [từ, đến), điều chỉnh −50%…+100%, chỉ N ngày tới; CHECK CSDL); công suất tính từ đêm phòng bán có khách (không tính Nội bộ); áp trong `planNightlyRates` nên báo giá, đặt phòng, đặt online, lịch giá, gợi ý giá đều cùng một giá; làm tròn 1.000 ₫; quy tắc giảm chỉ cho hạng có giá sàn và không xuống dưới giá sàn; quyền `RM.YIELD` (quản lý, nhạy cảm) | `hardening-16.spec`, `rates.spec`, `revenue.spec` |
+| 57 | Khoá giá ngày đã hứa | bảng `rate_locks` (CHECK từ ≤ đến): đêm bị khoá không áp quy tắc; lễ tân / kinh doanh khoá được (`RM.YIELD|SM.RATE`), chỉ quản lý gỡ; trang `/revenue/yield` | `hardening-16.spec` |
+| 58 | Phí cà thẻ (MDR) | khoản thu thẻ ghi loại thẻ (`card_scheme`), phí ước tính theo `CARD_MDR_BP_<LOẠI>` / `CARD_MDR_BP` (CHECK chỉ thẻ); đối soát `POST payments/:id/card-settlement` quyền `CH.CARD.SETTLE`: bảng riêng `card_settlements` (khoản thu đã qua Night Audit không sửa được), CHECK phí + thực nhận = khách trả, một lần mỗi khoản, phí > `MDR_MAX_BP` (5%) bị chặn, bút toán BN Nợ 6427 / Có 1121; trang `/accounting/cards` | `hardening-16.spec`, `folio.spec`, `payments.spec` |
+| 58 | Hồ sơ khiếu nại thẻ (chargeback) | `GET reservations/:id/chargeback-evidence` quyền `CH.CHARGEBACK` (kế toán, quản lý), nhật ký nhạy cảm: đặt phòng, giờ nhận / trả thực tế từ nhật ký chuỗi băm, điều kiện giá / huỷ, thẻ phòng, folio, thanh toán, dòng thời gian; số giấy tờ, email, điện thoại, tham chiếu thẻ đều che; bản in song ngữ `/reservations/<id>/chargeback` | `hardening-16.spec` |
+| 59 | Thuế nhà thầu nước ngoài | đối tác `is_foreign`, tỷ lệ VAT / TNDN (mặc định 5% / 5%), gộp thuế (gross-up) hay không (CHECK CSDL); trích hoa hồng hoặc ghi hoá đơn OTA tự ghi `fct_entries` (khoá `source_ref` duy nhất) và bút toán Nợ 1331 / Có 33311 (VAT), Nợ 6417 / Có 3338 (TNDN); hoá đơn trùng số 409; bảng kê tháng theo OTA và cơ sở (`GET fct/schedule`, mẫu 01/NTNN); quyền `TAX.FCT`; trang `/accounting/fct` | `hardening-16.spec`, `sales.spec` |
+| 60 | Khôi phục theo thời điểm (PITR) | bật được lưu WAL (`PG_ARCHIVE_MODE=on`): `wal-archive.sh` không ghi đè, ghi tạm rồi đổi tên; `base-backup.sh` tạo bản gốc hằng tuần có SHA256, giữ `PITR_KEEP_BASE` bản, dọn WAL cũ; `backup.sh` cảnh báo khi quá 8 ngày không có bản gốc hoặc 15 phút không có WAL; `verify-backup-sandbox.sh --pitr --target` khôi phục vào container tách mạng, kiểm số bảng, migration, sổ cái cân, không trùng đêm phòng; runbook mục 2.5 | diễn tập khôi phục PG16 tới thời điểm đích (dòng sau mốc bị loại), `bash -n` |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
 - MCP chỉ có công cụ đọc; tài khoản AI dùng vai trò VIEWER và không có quyền ghi.
@@ -140,6 +147,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 57–60 (không làm lại)
+- Giá sàn từng hạng phòng (`min_rate`, Phase 17) và chặn giá dưới sàn; giá theo mùa, giới hạn bán (CTA / CTD / min stay), gợi ý giá RMS (chỉ gợi ý).
+- Trích hoa hồng đại lý Nợ 6417 / Có 331 theo đặt phòng; công nợ phải trả đối tác.
+- Sao lưu hằng ngày có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11), sổ tay khôi phục (Phase 28).
+- Nhật ký chuỗi băm không sửa được (Phase 40) làm chứng cứ thời điểm nhận phòng.
 
 ### Đã có sẵn trước Phase 53–56 (không làm lại)
 - Sổ tài sản (TSCĐ, CCDC, trả trước), khấu hao đường thẳng theo tháng có khoá chống chạy trùng, huỷ lần chạy, thanh lý (`assets`, `asset_depreciations`).
@@ -200,6 +213,9 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 54 đọc đồng hồ tự động (IoT, BMS): chưa có thiết bị; chỉ số vẫn nhập tay.
 - 55 đẩy giá nâng hạng lên OTA / kênh: không (OneCMS chỉ đọc); gửi link cho khách qua tin nhắn chưa tự động (mẫu tin đang tắt), lễ tân chép link gửi.
 - 56 tách sổ kế toán theo pháp nhân (sổ cái, báo cáo thuế, MISA riêng): không làm theo quyết định 11/12 "Chung một công ty"; chỉ có khung, mặc định mọi cơ sở thuộc công ty chính.
+- 57 đẩy giá động lên OTA / kênh: không (OneCMS chỉ đọc); giá động áp trong PMS và trang đặt phòng trực tuyến. Đặt phòng không theo mã giá (giá công bố hạng phòng) không đổi theo công suất. Chưa có giá đối thủ (không có nguồn dữ liệu).
+- 58 lấy phí và báo có tự động từ cổng thanh toán / ngân hàng: chưa có API cổng thẻ, kế toán nhập theo sao kê; chữ ký điện tử trên phiếu đăng ký chưa có (hồ sơ dùng nhật ký chuỗi băm); nhật ký mở cửa chưa có (chưa nối khoá cửa).
+- 59 nộp tờ khai thuế điện tử: không; chỉ lập bảng kê để kế toán khai trên cổng thuế / MISA.
 
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
@@ -232,3 +248,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Bật bắt buộc chứng chỉ SOP khi nào (`SOP_CERT_ENFORCE`, mặc định tắt) — nên cấp đủ cho người đang làm trước; thời hạn chứng chỉ (ví dụ 12 tháng).
 - Có cần chạy nhiều bản sao API (khi số cơ sở / người dùng tăng) không: hiện một máy chủ HUNGLD là đủ, giữ mặc định.
 - Mặt hàng nào theo dõi hạn dùng, số ngày báo trước hết hạn (`STOCK_EXPIRY_ALERT_DAYS`, mặc định 15), định mức các món bán chạy.
+- Quy tắc giá theo công suất thật (ngưỡng, mức tăng / giảm) cho từng cơ sở; giá sàn trước khi cho phép giảm.
+- Phí cà thẻ thật theo hợp đồng ngân hàng từng loại thẻ (`CARD_MDR_BP_VISA`, `_MASTERCARD`, `_JCB`, `_AMEX`, `_UNIONPAY`, `_NAPAS`) và trần chặn (`MDR_MAX_BP`, 5%).
+- OTA nào là nhà thầu nước ngoài (Agoda, Booking, Expedia, Trip… theo hợp đồng), tỷ lệ VAT / TNDN và có gộp thuế (gross-up) hay không.
+- Có bật lưu WAL để khôi phục theo thời điểm không (`PG_ARCHIVE_MODE`), thư mục lưu (`WAL_ARCHIVE_DIR`, nên ở ổ khác), số bản gốc giữ (`PITR_KEEP_BASE`).

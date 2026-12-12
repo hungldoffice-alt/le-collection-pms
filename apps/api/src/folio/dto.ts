@@ -22,6 +22,8 @@ export class RebateDto {
 /** Ngoại tệ nhận thanh toán */
 export const FOREIGN_CURRENCIES = ['USD', 'EUR', 'KRW', 'CNY', 'JPY', 'AUD'] as const;
 
+export const CARD_SCHEMES = ['VISA', 'MASTERCARD', 'JCB', 'AMEX', 'UNIONPAY', 'NAPAS'];
+
 export class PaymentDto {
   @IsEnum(PaymentMethod) method: PaymentMethod;
   /** Số nguyên VND; âm = hoàn tiền. Thu ngoại tệ thì bỏ trống: máy chủ quy đổi theo tỷ giá ngày. */
@@ -47,6 +49,8 @@ export class PaymentDto {
   @IsOptional() @IsBoolean() isDeposit?: boolean;
   /** Bắt buộc khi hoàn tiền mặt (số âm, CASH): tối thiểu 10 ký tự, ghi nhật ký */
   @IsOptional() @IsString() @MaxLength(300) reason?: string;
+  /** Phase 58: loại thẻ (để ước tính phí cà thẻ, đối soát) */
+  @IsOptional() @IsIn(CARD_SCHEMES) cardScheme?: string;
 }
 
 export class VoidDto {

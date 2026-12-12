@@ -25,11 +25,26 @@ run() {
 
 if [ "${1:-}" = "now" ]; then run; exit $?; fi
 
+# Phase 60: PITR bật mà bản gốc (base backup) cũ hơn 8 ngày hoặc WAL không mới hơn 15 phút thì báo
+pitr_check() {
+  [ "${PG_ARCHIVE_MODE:-off}" = "on" ] || return 0
+  [ -d /wal-archive ] || return 0
+  if [ -z "$(find /wal-archive/base -mindepth 1 -maxdepth 1 -type d -name '2*' -mtime -8 2>/dev/null | head -n1)" ]; then
+    echo "$(date '+%F %T') CẢNH BÁO PITR: chưa có base backup trong 8 ngày (docker compose exec -T postgres sh /scripts/base-backup.sh)" >&2
+  fi
+  if [ -z "$(find /wal-archive/wal -maxdepth 1 -type f -mmin -15 2>/dev/null | head -n1)" ]; then
+    echo "$(date '+%F %T') CẢNH BÁO PITR: không có WAL mới trong 15 phút (kiểm tra archive_command, dung lượng ổ)" >&2
+  fi
+}
+
 last=""
+lastcheck=0
 while true; do
   today="$(date +%F)"
   if [ "$(date +%H | sed 's/^0//')" -ge "$HOUR" ] && [ "$last" != "$today" ]; then
     if run; then last="$today"; else echo "$(date '+%F %T') sao lưu lỗi, thử lại sau 5 phút"; fi
   fi
+  now="$(date +%s)"
+  if [ $((now - lastcheck)) -ge 3600 ]; then pitr_check; lastcheck="$now"; fi
   sleep 300
 done
