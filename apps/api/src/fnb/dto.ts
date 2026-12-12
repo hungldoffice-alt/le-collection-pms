@@ -121,3 +121,17 @@ export class TicketDoneDto {
   /** false = mở lại phiếu đã bấm xong nhầm */
   @IsOptional() @IsBoolean() done?: boolean;
 }
+
+/** Phase 44: định mức nguyên liệu (BOM) cho một món */
+export class RecipeLineDto {
+  @IsUUID() itemId!: string;
+  @Matches(/^\d{1,9}(\.\d{1,4})?$/, { message: 'Định lượng là số dương, tối đa 4 chữ số thập phân' })
+  qty!: string;
+}
+export class RecipeDto {
+  @IsArray()
+  @ArrayMaxSize(60)
+  @ValidateNested({ each: true })
+  @Type(() => RecipeLineDto)
+  lines!: RecipeLineDto[];
+}

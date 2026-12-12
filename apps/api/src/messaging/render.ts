@@ -14,14 +14,40 @@ export function vnMobile(phone?: string | null): string | null {
   return n && /^[35789]\d{8}$/.test(n) ? '84' + n : null;
 }
 
-/** Số quốc tế E.164 (không dấu +) cho WhatsApp; cần có mã nước (bắt đầu bằng + hoặc 00) */
-export function e164(phone?: string | null): string | null {
+/**
+ * Phase 42: số điện thoại chuẩn E.164 có dấu + (vd +84901234567). Số VN viết kiểu 0901…, 84901…, +84 901… đều về +84…;
+ * số nước ngoài phải có mã nước (+ hoặc 00). Không hợp lệ → null (không gửi).
+ */
+export function toE164(phone?: string | null): string | null {
   const raw = (phone ?? '').trim();
   const d = raw.replace(/[^\d+]/g, '');
-  const n = d.startsWith('+') ? d.slice(1) : d.startsWith('00') ? d.slice(2) : null;
-  if (n && /^[1-9]\d{7,14}$/.test(n)) return n;
   const vn = vnMobile(raw);
-  return vn;
+  if (vn) return '+' + vn;
+  const n = d.startsWith('+') ? d.slice(1) : d.startsWith('00') ? d.slice(2) : null;
+  return n && /^[1-9]\d{7,14}$/.test(n) ? '+' + n : null;
+}
+
+/** Số E.164 bỏ dấu + (định dạng API WhatsApp Cloud / Zalo ZNS yêu cầu); lưu và gửi luôn từ toE164 */
+export function e164(phone?: string | null): string | null {
+  return toE164(phone)?.slice(1) ?? null;
+}
+
+/**
+ * Phase 42: tin gửi khách chỉ được chứa đường dẫn công khai có mã bảo vệ (khảo sát, trang QR phòng, tra cứu hoá đơn, đặt phòng).
+ * Đường dẫn vào màn hình nhân viên (/reservations, /folios, /guests…) bị gỡ khỏi nội dung.
+ */
+const PUBLIC_PATHS = /^\/(survey|stay|invoice)\/[A-Za-z0-9_-]{8,}|^\/book(\/|$|\?)/;
+export function stripDeepLinks(text: string, publicBase = process.env.PUBLIC_WEB_URL ?? process.env.WEB_ORIGIN?.split(',')[0] ?? ''): string {
+  return text.replace(/https?:\/\/[^\s<>"')]+/g, (url) => {
+    try {
+      const u = new URL(url);
+      const base = publicBase ? new URL(publicBase) : null;
+      if (base && u.host === base.host && !PUBLIC_PATHS.test(u.pathname)) return '[liên kết nội bộ đã gỡ]';
+      return url;
+    } catch {
+      return url;
+    }
+  });
 }
 
 export const isEmail = (e?: string | null) => !!e && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);

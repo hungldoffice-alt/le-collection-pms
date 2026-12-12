@@ -1,5 +1,5 @@
 import { Prisma, RoomKind, StockDocStatus, StockDocType } from '@lc/db';
-import { toDbDate, type IsoDate } from '@lc/shared';
+import { fmtDate, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
 import type { TableData } from '../common/xlsx';
 import type { PrismaService } from '../prisma/prisma.service';
 
@@ -192,5 +192,101 @@ export async function laborAllocation(db: PrismaService, from: IsoDate, to: IsoD
     ],
     rows,
     totals: { home: sum('home'), lentOut: sum('lentOut'), borrowedIn: sum('borrowedIn'), allocated: sum('allocated') },
+  };
+}
+
+/** Phase 44: lô hàng sắp hết hạn (trong `days` ngày) và đã hết hạn còn tồn, xếp theo hạn sớm nhất */
+export async function stockExpiry(db: PrismaService, pid: string, asOf: IsoDate, days = +(process.env.STOCK_EXPIRY_ALERT_DAYS ?? 15)): Promise<Out> {
+  const limit = new Date(asOf + 'T00:00:00Z');
+  limit.setUTCDate(limit.getUTCDate() + days);
+  const lots = await db.stockLot.findMany({
+    where: { warehouse: { propertyId: pid }, remainingQty: { gt: 0 }, expiryDate: { not: null, lte: limit } },
+    include: { item: { select: { code: true, name: true, unit: true } }, warehouse: { select: { name: true } } },
+    orderBy: [{ expiryDate: 'asc' }],
+  });
+  const rows = lots.map((l) => {
+    const exp = fromDbDate(l.expiryDate!);
+    const left = Math.round((Date.parse(exp) - Date.parse(asOf)) / 86_400_000);
+    return { expiry: exp, status: left < 0 ? 'Đã hết hạn' : left === 0 ? 'Hết hạn hôm nay' : `Còn ${left} ngày`, warehouse: l.warehouse.name, code: l.item.code, name: l.item.name, unit: l.item.unit, lotNo: l.lotNo ?? '', remaining: l.remainingQty.toString() };
+  });
+  const expired = rows.filter((r) => r.status === 'Đã hết hạn').length;
+  return {
+    subtitle: `Tính đến ${fmtDate(asOf)}: ${rows.length} lô hết hạn trong ${days} ngày tới, ${expired} lô đã hết hạn còn tồn (lập phiếu kiểm kê để huỷ)`,
+    columns: [{ key: 'expiry', label: 'Hạn dùng', type: 'date' }, { key: 'status', label: 'Tình trạng' }, { key: 'warehouse', label: 'Kho' }, { key: 'code', label: 'Mã' }, { key: 'name', label: 'Mặt hàng' }, { key: 'lotNo', label: 'Số lô' }, { key: 'remaining', label: 'Còn lại' }, { key: 'unit', label: 'ĐVT' }],
+    rows,
+    totals: null,
+  };
+}
+
+/**
+ * Phase 44: giá vốn F&B lý thuyết (món bán × định mức nguyên liệu) so với thực tế xuất kho cho nhà hàng, bar trong kỳ.
+ * Chênh lệch dương = xuất nhiều hơn định mức (hao hụt, huỷ không ghi, định mức sai). Chỉ tính món đã thanh toán, không tính món huỷ.
+ */
+export async function foodCostVariance(db: PrismaService, pid: string, from: IsoDate, to: IsoDate): Promise<Out> {
+  const sold = await db.$queryRaw<{ item_id: string; qty: string }[]>`
+    SELECT r.item_id, sum(ci.quantity * r.qty)::text AS qty
+    FROM fnb_check_items ci JOIN fnb_checks c ON c.id = ci.check_id JOIN menu_recipe_lines r ON r.menu_item_id = ci.menu_item_id
+    WHERE c.property_id = ${pid} AND c.status = 'SETTLED' AND ci.voided_at IS NULL
+      AND c.settled_at >= ${new Date(from + 'T00:00:00+07:00')} AND c.settled_at <= ${new Date(to + 'T23:59:59+07:00')}
+    GROUP BY r.item_id`;
+  const issued = await db.$queryRaw<{ item_id: string; qty: string; amount: bigint }[]>`
+    SELECT l.item_id, sum(l.qty)::text AS qty, sum(l.amount)::bigint AS amount
+    FROM stock_doc_lines l JOIN stock_docs d ON d.id = l.doc_id
+    WHERE d.property_id = ${pid} AND d.type = 'ISSUE' AND d.status = 'POSTED' AND coalesce(d.usali_dept, '') IN ('FB', 'F&B', 'FNB', 'FB_FOOD', 'FB_BEVERAGE')
+      AND d.doc_date >= ${toDbDate(from)} AND d.doc_date <= ${toDbDate(to)}
+    GROUP BY l.item_id`;
+  const ids = [...new Set([...sold.map((s) => s.item_id), ...issued.map((s) => s.item_id)])];
+  const items = await db.stockItem.findMany({ where: { id: { in: ids } }, select: { id: true, code: true, name: true, unit: true } });
+  // Đơn giá bình quân hiện tại của cơ sở (tổng giá trị / tổng số lượng ở các kho của cơ sở)
+  const bal = await db.$queryRaw<{ item_id: string; qty: string; value: bigint }[]>`
+    SELECT b.item_id, sum(b.qty)::text AS qty, sum(b.value)::bigint AS value FROM stock_balances b JOIN warehouses w ON w.id = b.warehouse_id
+    WHERE w.property_id = ${pid} AND b.item_id = ANY(${ids}::uuid[]) GROUP BY b.item_id`;
+  const unit = new Map(bal.map((b) => [b.item_id, Number(b.qty) > 0 ? Number(b.value) / Number(b.qty) : 0]));
+  const S = new Map(sold.map((s) => [s.item_id, Number(s.qty)]));
+  const I = new Map(issued.map((s) => [s.item_id, { qty: Number(s.qty), amount: BigInt(s.amount) }]));
+  const rows = items.map((i) => {
+    const theo = S.get(i.id) ?? 0;
+    const act = I.get(i.id)?.qty ?? 0;
+    const actAmt = I.get(i.id)?.amount ?? 0n;
+    const u = act > 0 ? Number(actAmt) / act : unit.get(i.id) ?? 0;
+    const theoAmt = BigInt(Math.round(theo * u));
+    const varQty = act - theo;
+    return { code: i.code, name: i.name, unit: i.unit, theoQty: theo.toFixed(3), actQty: act.toFixed(3), varQty: varQty.toFixed(3), theoAmt, actAmt, varAmt: actAmt - theoAmt, varPct: theo > 0 ? Math.round((varQty / theo) * 1000) / 10 : null, noRecipe: !S.has(i.id) };
+  });
+  rows.sort((a, b) => Number(b.varAmt - a.varAmt));
+  const theoT = rows.reduce((a, r) => a + r.theoAmt, 0n);
+  const actT = rows.reduce((a, r) => a + r.actAmt, 0n);
+  return {
+    subtitle: `Giá vốn lý thuyết ${vnd(theoT)} · thực xuất ${vnd(actT)} · chênh ${vnd(actT - theoT)}${theoT > 0n ? ` (${Math.round((Number(actT - theoT) / Number(theoT)) * 1000) / 10}%)` : ''}. Món chưa có định mức không có số lý thuyết.`,
+    columns: [
+      { key: 'code', label: 'Mã' }, { key: 'name', label: 'Nguyên liệu' }, { key: 'unit', label: 'ĐVT' },
+      { key: 'theoQty', label: 'SL theo định mức' }, { key: 'actQty', label: 'SL thực xuất' }, { key: 'varQty', label: 'Chênh SL' },
+      { key: 'theoAmt', label: 'Giá vốn lý thuyết', type: 'money' }, { key: 'actAmt', label: 'Giá vốn thực tế', type: 'money' }, { key: 'varAmt', label: 'Chênh lệch', type: 'money' }, { key: 'varPct', label: 'Chênh %', type: 'percent' },
+    ],
+    rows: rows.map((r) => ({ ...r, varPct: r.varPct ?? '' })),
+    totals: { theoAmt: theoT, actAmt: actT, varAmt: actT - theoT },
+  };
+}
+
+/** Phase 41: quyết toán chủ sở hữu của mọi hợp đồng đang hiệu lực trong tháng (chỉ số tổng hợp, không dữ liệu khách) */
+export async function ownerSettlementSummary(db: PrismaService, pid: string, from: IsoDate, settle: (id: string, month: string) => Promise<{ lines: { key: string; amount: string }[]; ownerNet: string; stats: { soldNights: number; ownerNights: number } }>): Promise<Out> {
+  const month = from.slice(0, 7);
+  const cs = await db.ownerContract.findMany({ where: { propertyId: pid, isActive: true }, orderBy: { ownerName: 'asc' } });
+  const rows: { owner: string; contract: string; nights: number; ownerNights: number; gross: bigint; commission: bigint; consumables: bigint; mgmtFee: bigint; ffe: bigint; turnover: bigint; net: bigint }[] = [];
+  for (const c of cs) {
+    const s = await settle(c.id, month);
+    const v = (k: string) => BigInt(s.lines.find((l) => l.key === k)?.amount ?? '0');
+    rows.push({ owner: c.ownerName, contract: c.contractNo ?? '', nights: s.stats.soldNights, ownerNights: s.stats.ownerNights, gross: v('gross'), commission: -v('commission'), consumables: -v('consumables'), mgmtFee: -v('mgmtFee'), ffe: -v('ffe'), turnover: -v('turnover'), net: BigInt(s.ownerNet) });
+  }
+  const sum = (k: keyof (typeof rows)[number]) => rows.reduce((a, r) => a + (r[k] as bigint), 0n);
+  return {
+    subtitle: `Tháng ${month.split('-').reverse().join('/')} · ${rows.length} hợp đồng chủ sở hữu · chỉ số tổng hợp, không có thông tin khách lưu trú`,
+    columns: [
+      { key: 'owner', label: 'Chủ sở hữu' }, { key: 'contract', label: 'Số hợp đồng' }, { key: 'nights', label: 'Đêm bán', type: 'int' }, { key: 'ownerNights', label: 'Đêm chủ ở', type: 'int' },
+      { key: 'gross', label: 'Doanh thu phòng thuần', type: 'money' }, { key: 'commission', label: 'Hoa hồng', type: 'money' }, { key: 'consumables', label: 'Vật tư', type: 'money' },
+      { key: 'mgmtFee', label: 'Phí quản lý', type: 'money' }, { key: 'ffe', label: 'Quỹ FF&E', type: 'money' }, { key: 'turnover', label: 'Phí dọn khi chủ ở', type: 'money' }, { key: 'net', label: 'Chủ nhận', type: 'money' },
+    ],
+    rows,
+    totals: { gross: sum('gross'), commission: sum('commission'), consumables: sum('consumables'), mgmtFee: sum('mgmtFee'), ffe: sum('ffe'), turnover: sum('turnover'), net: sum('net') },
   };
 }

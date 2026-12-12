@@ -1,6 +1,6 @@
 export type MsgStatus = 'QUEUED' | 'SENT' | 'FAILED' | 'SKIPPED';
 export type MsgChannel = 'ZNS' | 'WHATSAPP' | 'EMAIL';
-export type MsgKind = 'PRE_ARRIVAL' | 'POST_STAY';
+export type MsgKind = 'PRE_ARRIVAL' | 'POST_STAY' | 'BOOKING_CONFIRMED' | 'DEPOSIT_REMINDER';
 
 export interface OutboxItem {
   id: string;
@@ -58,6 +58,6 @@ export interface Template {
   updatedBy: string | null;
 }
 
-export const KIND_LABEL: Record<MsgKind, string> = { PRE_ARRIVAL: 'Trước khi đến', POST_STAY: 'Sau khi đi' };
+export const KIND_LABEL: Record<MsgKind, string> = { BOOKING_CONFIRMED: 'Xác nhận đặt phòng', DEPOSIT_REMINDER: 'Nhắc đặt cọc', PRE_ARRIVAL: 'Trước khi đến', POST_STAY: 'Sau khi đi' };
 export const CHANNEL_LABEL: Record<MsgChannel, string> = { ZNS: 'Zalo ZNS', WHATSAPP: 'WhatsApp', EMAIL: 'Email' };
 export const TEMPLATE_VARS = ['guest_name', 'property_name', 'reservation_code', 'check_in', 'check_out', 'nights', 'room_type', 'hotline', 'survey_url'] as const;

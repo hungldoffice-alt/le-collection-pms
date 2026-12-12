@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–40, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–44, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -14,7 +14,9 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #86 `fix/hardening-25-28` | 25–28 | Đã gộp |
 | #87 `fix/hardening-29-32` | 29–32 | Đã gộp |
 | #88 `fix/hardening-33-36` | 33–36 | Đã gộp |
-| PR này `fix/hardening-37-40` | 37–40, thông báo "Có gì mới" | Chờ gộp |
+| #89 `fix/hardening-37-40` | 37–40, thông báo "Có gì mới" | Chờ gộp |
+| #90 `fix/date-format`, #91 `feat/brand-logos`, #92 `feat/print-standard` | Yêu cầu 12/12: ngày dd/mm/yyyy, logo, chuẩn in / tải về | Chờ gộp |
+| PR này `fix/hardening-41-44` | 41–44 | Chờ gộp (sau #92) |
 
 ## Ma trận kiểm soát
 
@@ -95,6 +97,14 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 39 | Vai trò kiểm toán độc lập chỉ đọc | `Role.EXTERNAL_AUDITOR`; `AuthGuard`: chỉ GET trong `AUDITOR_READ_ROUTES`, không route `@Sensitive`; nhật ký chỉ thực thể tài chính; menu chỉ trang sổ sách | `hardening-11.spec` |
 | 40 | Tài liệu bàn giao | `docs/RBAC_PERMISSION_MATRIX.md` (quy tắc, ngưỡng duyệt, bảng quyền sinh bằng `scripts/gen-rbac-matrix.mjs`), `docs/UAT_ACCEPTANCE_SCRIPT.md` (38 ca cho 7 nhóm, bảng ký) | đọc duyệt |
 | (yêu cầu 12/12) | Thông báo "Có gì mới" sau mỗi lần cập nhật | `apps/web/lib/release-notes.ts`, hộp thoại một lần / tài khoản theo vai trò, trang `/whats-new`, `users.last_seen_release`, `GET/POST auth/me/release`; quy tắc viết ở `docs/RELEASE_NOTES.md` | `hardening-11.spec`, `next build` |
+| 41 | Hợp đồng chủ sở hữu, hạn mức tự ở | bảng `owner_contracts` (phòng thuộc chủ, phí quản lý %, quỹ FF&E %, đêm miễn phí / năm, khoảng cấm tự ở, phí dọn mỗi lượt); quyền `GL.OWNER` (kế toán, quản lý); đặt phòng Nội bộ gắn `owner_contract_id`: kiểm đúng phòng, trong thời hạn, ngoài ngày cấm, không vượt số đêm miễn phí năm (kiểm lại khi đổi ngày); trang `/owners` | `hardening-12.spec` |
+| 41 | Quyết toán chủ sở hữu không lộ dữ liệu khách | `GET owner-contracts/:id/settlement?month=`: doanh thu phòng thuần (dòng ROOM Night Audit, tính cả dòng đảo) − hoa hồng − vật tư buồng phòng phân bổ theo đêm bán − phí quản lý − FF&E − phí dọn; chỉ số tổng hợp, không tên / liên hệ khách; nhật ký `owner.settlement.view`; báo cáo `owner-settlement`; bản in có khung công ty + ô ký | `hardening-12.spec` |
+| 42 | Tin xác nhận đặt phòng, nhắc cọc | loại tin `BOOKING_CONFIRMED` (đặt trong 48 giờ, chưa đến) và `DEPOSIT_REMINDER` (đến trong `DEPOSIT_REMINDER_DAYS` ngày, không phải OTA thu hộ / đại lý, chưa có khoản thu); khoá chống gửi trùng gồm `milestone` (ngày đến); mẫu email vi/en + ZNS/WhatsApp tạo sẵn ở trạng thái tắt | `hardening-12.spec`, `messaging.spec` |
+| 42 | Không lộ đường dẫn nội bộ, số điện thoại chuẩn | `stripDeepLinks`: email chỉ giữ đường dẫn công khai có mã (`/survey`, `/stay`, `/invoice`, `/book`); `toE164` (+84…) / `e164` (định dạng gửi ZNS, WhatsApp) | `hardening-12.spec` |
+| 43 | Đánh giá khách, phân loại | bảng `guest_reviews` (kênh, điểm quy về thang 5, chống trùng `source + external_id`); phân loại từ khoá vi/en: an toàn, vệ sinh, nhân viên, tiếng ồn, ăn uống, giá trị, wifi; quyền `SM.REVIEW`; trang `/reviews` có điểm trung bình theo kênh | `hardening-12.spec` |
+| 43 | Phản hồi rủi ro phải được duyệt, không tự đăng | điểm < 4/5 hoặc nhắc an toàn / vệ sinh → `PENDING_MANAGER_APPROVAL`; duyệt cần `SM.REVIEW.APPROVE` (quản lý), không phải người soạn, không phải tài khoản AI; chỉ đánh dấu "Đã đăng" sau khi duyệt; hệ thống không gọi API đăng lên kênh | `hardening-12.spec` |
+| 44 | Hàng có hạn dùng theo lô, FEFO | `stock_items.perishable`; `stock_lots` + `stock_lot_moves`; nhập phải có hạn dùng, không nhập lô đã hết hạn (cả nhận hàng theo đơn mua); xuất dùng / chuyển kho lấy lô hết hạn sớm nhất trước, không xuất lô hết hạn (409 nêu lô); kiểm kê thiếu huỷ lô hết hạn trước; huỷ phiếu trả lại lô, chặn khi lô đã xuất một phần; báo cáo `stock-expiry` (`STOCK_EXPIRY_ALERT_DAYS`, mặc định 15) | `hardening-12.spec`, `inventory.spec` |
+| 44 | Định mức món, chênh lệch food cost | `menu_recipe_lines`; `GET/PUT fnb-items/:id/recipe` (sửa: quản lý + `POS.MENU`, nhật ký `fnb.recipe.update`); trang `/fnb/recipes`; báo cáo `food-cost-variance`: món đã thanh toán × định mức so với xuất kho bộ phận F&B, theo giá bình quân | `hardening-12.spec` |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
 - MCP chỉ có công cụ đọc; tài khoản AI dùng vai trò VIEWER và không có quyền ghi.
@@ -102,6 +112,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 41–44 (không làm lại)
+- Đặt phòng Nội bộ giá 0 không tính phòng bán (PR #76), quyền `FO.RES.HOUSE_USE`.
+- Tin trước ngày đến / sau lưu trú, khung giờ gửi, ZNS / WhatsApp / email, đồng ý nhận tin (Phase 30).
+- Khảo sát sau lưu trú, mời khách hài lòng đánh giá công khai, cảnh báo điểm thấp (Phase 30).
+- Kho giá bình quân, phiếu nhập / xuất / chuyển / kiểm kê có bút toán, xuất theo bộ phận USALI, định mức vật tư mỗi phòng (Phase 25).
 
 ### Đã có sẵn trước Phase 37–40 (không làm lại)
 - Giữ phòng online TENTATIVE có hạn (`ONLINE_HOLD_SECONDS` 600) và bộ dọn có khoá Redis; tìm phòng online đã bỏ hạng bị đóng bán / vi phạm giới hạn.
@@ -124,6 +140,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 ## Không làm theo quy tắc dự án
 - 13.1 đẩy tồn phòng lên OTA: OneCMS chỉ đọc.
 - 31: chưa nối hãng khoá cụ thể; chỉ có giao diện và nhật ký.
+- 43 lấy đánh giá tự động từ Google / OTA và đăng phản hồi qua API: chưa có kết nối kênh (OneCMS chỉ đọc); đánh giá nhập tay, phản hồi đăng tay rồi đánh dấu.
+- 44 trừ kho tự động khi bán món theo định mức: không làm, bếp vẫn xuất kho theo phiếu; định mức chỉ dùng để đối chiếu hao hụt.
 - 34 webhook OTA: không có kết nối OTA ghi (OneCMS chỉ đọc), nên tiền tệ gốc nhập ở form đặt phòng / sửa đặt phòng; tiền vẫn là BigInt VND, không dùng Decimal cho số tiền VND.
 - 35 `ChargeCode`, `PaymentMethod`: trong hệ thống là danh mục cố định trong mã nguồn (`DEPARTMENTS`, enum), không có bảng để xoá.
 
@@ -145,3 +163,6 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Thời gian chờ chuyển khoản đặt online (`BOOKING_PAYMENT_TTL_MINUTES`, mặc định 20 phút).
 - Phiếu quà tặng hết hạn còn số dư: ghi thu nhập (TK 711 hay 5113) hay gia hạn. Hệ thống chỉ báo cáo, không tự ghi; kế toán trưởng quyết.
 - Ai giữ mốc đầu chuỗi nhật ký (ghi vào biên bản mỗi tháng / mỗi lần kiểm toán).
+- Có hợp đồng chủ sở hữu thật không (căn hộ, phòng gửi khai thác): phí quản lý, quỹ FF&E, số đêm tự ở, ngày cấm.
+- Bật mẫu tin xác nhận đặt phòng / nhắc cọc (đang tắt) và số ngày nhắc cọc trước ngày đến (`DEPOSIT_REMINDER_DAYS`, mặc định 7).
+- Mặt hàng nào theo dõi hạn dùng, số ngày báo trước hết hạn (`STOCK_EXPIRY_ALERT_DAYS`, mặc định 15), định mức các món bán chạy.

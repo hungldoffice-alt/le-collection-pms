@@ -26,7 +26,7 @@ const nightsOf = (a: string, b: string) => Math.max(0, Math.round((Date.parse(b)
 
 type Picked = { roomId: string; number: string; typeId: string; typeName: string; rate: string; internal?: boolean };
 
-export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, plans = [], initial }: { propertyId: string; businessDate: string; walkIn: boolean; catalog: BookingCatalog; plans?: RatePlan[]; initial: { checkIn: string; checkOut?: string; roomId?: string } }) {
+export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, plans = [], owners = [], initial }: { propertyId: string; businessDate: string; walkIn: boolean; catalog: BookingCatalog; plans?: RatePlan[]; owners?: { id: string; ownerName: string; roomNumbers: string[] }[]; initial: { checkIn: string; checkOut?: string; roomId?: string } }) {
   const router = useRouter();
   const sources = catalog.sources.filter((s) => s.isActive);
   const [stay, setStay] = useState({ checkIn: initial.checkIn, checkOut: initial.checkOut ?? addDays(initial.checkIn, 1) });
@@ -70,6 +70,8 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   const canOverbook = can('FO.RES.OVERBOOK', propertyId);
   const canHouseUse = can('FO.RES.HOUSE_USE', propertyId);
   const [houseUse, setHouseUse] = useState(false);
+  // Phase 41: chủ sở hữu tự ở (đặt phòng Nội bộ gắn hợp đồng; hệ thống kiểm ngày cấm và số đêm miễn phí)
+  const [ownerContractId, setOwnerContractId] = useState('');
   const [err, setErr] = useState('');
   const [floorReason, setFloorReason] = useState('');
   const [restrictReason, setRestrictReason] = useState('');
@@ -162,7 +164,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
         adults: pax.adults, children: pax.children, note: note.trim() || undefined, specialRequest: special.trim() || undefined, walkIn: walkIn || undefined,
         rooms: picked.map((x) => (houseUse ? { roomId: x.roomId, ratePerNight: '0' } : planId ? { roomId: x.roomId } : { roomId: x.roomId, ratePerNight: x.rate })),
         ratePlanId: (!houseUse && planId) || undefined, mealPlan: meal || undefined, noPost: noPost || undefined,
-        ...(houseUse ? { houseUse: true, houseUseReason } : {}),
+        ...(houseUse ? { houseUse: true, houseUseReason, ...(ownerContractId ? { ownerContractId } : {}) } : {}),
         ...(floorReason.trim() ? { rateFloorReason: floorReason.trim() } : {}),
         ...(!houseUse && limits.length > 0 && restrictReason.trim() ? { restrictionOverrideReason: restrictReason.trim() } : {}),
         ...(!houseUse && planId && promoKey ? { promoCodes: promoKey.split(',') } : {}),
@@ -445,6 +447,14 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-0.5 size-4" checked={houseUse} disabled={internalPicked} onChange={(e) => { setHouseUse(e.target.checked); if (e.target.checked) setPlanId(''); }} />
             <span>Nội bộ / Khách mời: giá 0, không tính phòng bán{internalPicked && <span className="block text-xs text-muted-foreground">Bắt buộc vì đã chọn phòng loại Nội bộ.</span>}</span>
+          </label>
+        )}
+        {houseUse && owners.length > 0 && (
+          <label className="block text-xs text-muted-foreground">Chủ sở hữu tự ở (nếu có)
+            <select className={ui.input} value={ownerContractId} onChange={(e) => setOwnerContractId(e.target.value)}>
+              <option value="">Không phải chủ sở hữu</option>
+              {owners.map((o) => <option key={o.id} value={o.id}>{o.ownerName}{o.roomNumbers.length ? ` (${o.roomNumbers.join(', ')})` : ''}</option>)}
+            </select>
           </label>
         )}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={noPost} onChange={(e) => setNoPost(e.target.checked)} />Không cho ghi nợ nhà hàng, spa vào phòng</label>

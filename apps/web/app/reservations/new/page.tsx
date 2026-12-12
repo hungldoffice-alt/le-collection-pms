@@ -15,6 +15,7 @@ export default async function NewReservation({ searchParams: sp }: { searchParam
   const walkIn = sp.walkIn === '1';
   const cat = await api<BookingCatalog>(`/properties/${prop.id}/booking-catalog`).catch(() => ({ propertyId: prop.id, sources: [], segments: [], agents: [] }) as BookingCatalog);
   const plans = await api<RatePlan[]>(`/properties/${prop.id}/rate-plans`).catch(() => [] as RatePlan[]);
+  const owners = (await api<{ id: string; ownerName: string; roomNumbers: string[]; isActive: boolean }[]>(`/properties/${prop.id}/owner-contracts`).catch(() => [])).filter((o) => o.isActive);
   const valid = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : undefined);
   const checkIn = walkIn ? bd : valid(sp.checkIn) && sp.checkIn! >= bd ? sp.checkIn! : bd;
   return (
@@ -28,6 +29,7 @@ export default async function NewReservation({ searchParams: sp }: { searchParam
         walkIn={walkIn}
         catalog={cat}
         plans={plans}
+        owners={owners}
         initial={{ checkIn, checkOut: valid(sp.checkOut) && sp.checkOut! > checkIn ? sp.checkOut! : undefined, roomId: sp.room }}
       />
     </div>

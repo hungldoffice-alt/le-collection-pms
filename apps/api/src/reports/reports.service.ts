@@ -8,7 +8,8 @@ import { controlOverrides, controlVoids, rateHistory } from './control-reports';
 import { rateSuggestions, revenuePace } from './rms';
 import { voucherLiability } from './liability-reports';
 import { rateExceptions, taxSummary } from './leakage-reports';
-import { chainPnl, laborAllocation, cpor, linenVariance } from './erp-reports';
+import { chainPnl, laborAllocation, cpor, foodCostVariance, linenVariance, ownerSettlementSummary, stockExpiry } from './erp-reports';
+import { OwnersService } from '../owners/owners.service';
 import { SELLABLE_ROOM, SOLD_NIGHT } from '../common/sellable';
 
 type Param = 'property' | 'date' | 'range' | 'asOf';
@@ -50,7 +51,7 @@ const sum = <T>(xs: T[], f: (x: T) => bigint) => xs.reduce((a, x) => a + f(x), 0
 @Injectable()
 export class ReportsService {
   private readonly defs: ReportDef[];
-  constructor(private readonly prisma: PrismaService) {
+  constructor(private readonly prisma: PrismaService, private readonly owners: OwnersService) {
     this.defs = [
       { key: 'flash', group: 'Quản lý', title: 'Báo cáo nhanh của quản lý', description: 'Mỗi cơ sở trong ngày: phòng bán, công suất, giá trung bình (ADR), RevPAR, doanh thu, khách đến/đi; kèm luỹ kế tháng.', roles: MGMT, params: ['property', 'date'], needsProperty: false, run: (c) => this.flash(c) },
       { key: 'forecast', group: 'Quản lý', title: 'Dự báo công suất', description: 'Theo từng ngày sắp tới: phòng đã bán, công suất, khách đến/đi, doanh thu phòng đã có trên sổ.', roles: [...MGMT, Role.FRONT_OFFICE], params: ['property', 'range'], needsProperty: true, forward: true, run: (c) => this.forecast(c) },
@@ -77,6 +78,9 @@ export class ReportsService {
       { key: 'tax-summary', group: 'Doanh thu', title: 'Tổng hợp doanh thu theo thuế suất', description: 'Mỗi ngày: doanh thu thuần, phí phục vụ, VAT theo từng thuế suất (0%, 8%, 10%), tiền cọc nhận trong ngày tách riêng. Dùng đối chiếu với phần mềm kế toán.', roles: FIN, params: ['property', 'range'], needsProperty: true, run: (c) => taxSummary(this.prisma, c.pid!, c.from, c.to) },
       { key: 'cpor', group: 'Kho', title: 'Chi phí vật tư mỗi phòng có khách (CPOR)', description: 'Vật tư xuất dùng (nước uống, đồ dùng phòng, hoá chất) chia cho số đêm phòng có khách, so với định mức từng mặt hàng; mặt hàng vượt định mức xếp lên đầu.', roles: [...FIN, Role.STOREKEEPER, Role.HOUSEKEEPING], params: ['property', 'range'], needsProperty: true, run: (c) => cpor(this.prisma, c.pid!, c.from, c.to) },
       { key: 'linen-variance', group: 'Kho', title: 'Giao nhận đồ vải với xưởng giặt', description: 'Từng phiếu gửi giặt: số gửi, nhận sạch, hỏng, thiếu và ghi chú khi nhận; phiếu còn chờ nhận về.', roles: [...FIN, Role.HOUSEKEEPING], params: ['property', 'range'], needsProperty: true, run: (c) => linenVariance(this.prisma, c.pid!, c.from, c.to) },
+      { key: 'stock-expiry', group: 'Kho', title: 'Hàng sắp hết hạn, đã hết hạn', description: 'Lô hàng có hạn dùng hết hạn trong 15 ngày tới (đổi bằng STOCK_EXPIRY_ALERT_DAYS) và lô đã hết hạn còn tồn. Xuất kho tự lấy lô hết hạn sớm nhất trước (FEFO), không cho xuất hàng đã hết hạn.', roles: [...FIN, Role.STOREKEEPER, Role.FNB], params: ['property', 'asOf'], needsProperty: true, run: (c) => stockExpiry(this.prisma, c.pid!, c.date) },
+      { key: 'food-cost-variance', group: 'Kho', title: 'Giá vốn F&B: định mức so với thực xuất', description: 'Nguyên liệu theo định mức món (món đã thanh toán × định mức) so với số thực xuất kho cho nhà hàng, bar trong kỳ; chênh lệch dương là hao hụt, huỷ không ghi hoặc định mức sai.', roles: [...FIN, Role.STOREKEEPER, Role.FNB], params: ['property', 'range'], needsProperty: true, run: (c) => foodCostVariance(this.prisma, c.pid!, c.from, c.to) },
+      { key: 'owner-settlement', group: 'Kế toán', title: 'Quyết toán chủ sở hữu (chia doanh thu)', description: 'Theo tháng của ngày bắt đầu: doanh thu phòng thuần của phòng thuộc từng hợp đồng chủ sở hữu trừ hoa hồng, vật tư phân bổ, phí quản lý, quỹ FF&E, phí dọn khi chủ tự ở. Chỉ số tổng hợp, không có dữ liệu khách.', roles: FIN, params: ['property', 'range'], needsProperty: true, run: (c) => ownerSettlementSummary(this.prisma, c.pid!, c.from, (id, m) => this.owners.compute(id, m)) },
       { key: 'chain-pnl', group: 'Kế toán', title: 'Lãi lỗ toàn chuỗi theo cơ sở (GOP)', description: 'Từ sổ cái: doanh thu, chi phí trực tiếp, chi phí cố định và GOP của từng cơ sở; chi phí chung công ty tách riêng; phân bổ nội bộ giữa các cơ sở bị loại trừ khi cộng toàn chuỗi.', roles: FIN, params: ['range'], needsProperty: false, run: (c) => chainPnl(this.prisma, c.from, c.to) },
       { key: 'labor-allocation', group: 'Nhân sự', title: 'Chi phí nhân công theo cơ sở làm thực tế', description: 'Bảng lương đã duyệt chia theo giờ làm tại từng cơ sở: nhân viên điều động sang cơ sở khác thì chi phí chuyển về nơi làm thực tế.', roles: [...FIN, Role.HR], params: ['range'], needsProperty: false, run: (c) => laborAllocation(this.prisma, c.from, c.to) },
       { key: 'control-overrides', group: 'Kiểm soát', title: 'Ghi đè giá và giảm giá', description: 'Đổi giá phòng của đặt phòng (giá trước, giá sau, % thay đổi, lý do) và giảm giá bill nhà hàng. Mặc định là ngày kinh doanh hiện tại.', roles: [...FIN, Role.SALES], params: ['property', 'range'], needsProperty: true, today: true, run: (c) => controlOverrides(this.prisma, c.pid!, c.from, c.to) },

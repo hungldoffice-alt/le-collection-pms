@@ -102,6 +102,8 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'SM.CONTRACT', module: 'SM', label: 'Hợp đồng, allotment', smile: 'AllotmentContrac', roles: [SA, MG] },
   { code: 'SM.RATE', module: 'SM', label: 'Mã giá, bảng giá, gói, dịch vụ đặc biệt', smile: 'RRateLevel, MOPackageConfig, SB_ConfigService', roles: [MG, SA, FO] },
   { code: 'SM.EVENT', module: 'SM', label: 'Sự kiện MICE, BEO, giữ phòng đoàn', smile: 'GNewGroupMaster, GGroupRoomBlocking', roles: [SA, MG] },
+  { code: 'SM.REVIEW', module: 'SM', label: 'Ghi nhận đánh giá trực tuyến (Google, OTA), soạn trả lời', smile: '-', roles: [SA, MG, FO] },
+  { code: 'SM.REVIEW.APPROVE', module: 'SM', label: 'Duyệt trả lời đánh giá điểm thấp hoặc có vấn đề an toàn, vệ sinh', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'SM.COMMISSION', module: 'SM', label: 'Tính, chi, huỷ hoa hồng đại lý', smile: 'TAAddCommission', roles: [AC, MG], sensitive: true },
   // Nhà hàng, spa
   { code: 'POS.ORDER', module: 'POS', label: 'Mở bàn, gọi món, gửi bếp', smile: 'PT_NewCheck', roles: [FNB, MG, FO] },
@@ -119,6 +121,7 @@ export const PERMISSIONS: PermDef[] = [
   // Kế toán, kho
   { code: 'GL.JV', module: 'BO', label: 'Lập chứng từ tay, bút toán mẫu', smile: 'GL_JVEdit, GL_JVPosting', roles: [AC, MG] },
   { code: 'GL.REVERSE', module: 'BO', label: 'Đảo chứng từ', smile: 'GL_JVEdit', roles: [AC, MG], sensitive: true },
+  { code: 'GL.OWNER', module: 'BO', label: 'Hợp đồng chủ sở hữu, hạn mức tự ở, quyết toán chia doanh thu', smile: '-', roles: [AC, MG] },
   { code: 'GL.LEASE', module: 'BO', label: 'Hợp đồng thuê mặt bằng, chỉ số điện nước, phân bổ chi phí nội bộ giữa các cơ sở', smile: '-', roles: [AC, MG] },
   { code: 'GL.COA', module: 'BO', label: 'Thêm tài khoản kế toán', smile: 'GL_ChartOfAccount', roles: [AC, MG] },
   { code: 'GL.PERIOD', module: 'BO', label: 'Khoá sổ kỳ kế toán', smile: 'Period', roles: [AC, MG] },

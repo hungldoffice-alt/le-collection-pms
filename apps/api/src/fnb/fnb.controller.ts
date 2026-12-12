@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Perm } from '../auth/decorators';
-import { AddItemsDto, CloseShiftDto, CreateMenuItemDto, CreateOutletDto, DiscountDto, FireDto, MergeDto, OpenCheckDto, OpenShiftDto, PayDto, SettleDto, SplitDto, TicketDoneDto, TransferDto, UpdateMenuItemDto, VoidDto } from './dto';
+import { AddItemsDto, CloseShiftDto, CreateMenuItemDto, CreateOutletDto, DiscountDto, FireDto, MergeDto, OpenCheckDto, OpenShiftDto, PayDto, RecipeDto, SettleDto, SplitDto, TicketDoneDto, TransferDto, UpdateMenuItemDto, VoidDto } from './dto';
 import { FnbService } from './fnb.service';
 import { ShiftsService } from './shifts.service';
+import { RecipeService } from './recipe.service';
 
 /** Phục vụ, thu ngân F&B; quản lý; lễ tân (room service, đặt bàn) */
 const STAFF = [Role.FNB, Role.MANAGER, Role.FRONT_OFFICE];
@@ -14,6 +15,7 @@ export class FnbController {
   constructor(
     private readonly fnb: FnbService,
     private readonly shifts: ShiftsService,
+    private readonly recipes: RecipeService,
   ) {}
 
   // ------------------------------------------------------------ tách, gộp bill, thanh toán nhiều hình thức
@@ -118,6 +120,20 @@ export class FnbController {
   @Perm('POS.MENU')
   updateItem(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateMenuItemDto, @CurrentUser() u: AuthUser) {
     return this.fnb.updateItem(id, dto, u);
+  }
+
+  /** Phase 44: định mức nguyên liệu (BOM) */
+  @Allow([Role.MANAGER, Role.FNB, Role.STOREKEEPER, Role.ACCOUNTANT], 'fnbMenuItem')
+  @Get('fnb-items/:id/recipe')
+  recipe(@Param('id', ParseUUIDPipe) id: string) {
+    return this.recipes.get(id);
+  }
+
+  @Allow([Role.MANAGER], 'fnbMenuItem')
+  @Put('fnb-items/:id/recipe')
+  @Perm('POS.MENU')
+  putRecipe(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RecipeDto, @CurrentUser() u: AuthUser) {
+    return this.recipes.put(id, dto, u);
   }
 
   @Allow(STAFF, 'fnbOutlet')

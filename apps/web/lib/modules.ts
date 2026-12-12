@@ -1,4 +1,4 @@
-import { Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
+import { Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
 import { permImplies } from './perm';
 import type { Me } from './api';
 
@@ -51,6 +51,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/night-audit', label: 'Kiểm toán đêm', icon: MoonStar, roles: [FO, AC, MG] },
       { href: '/requests', label: 'Yêu cầu khách', icon: BellRing, roles: [FO, MG, HK, FNB, SPA] },
       { href: '/messages', label: 'Tin nhắn khách', icon: MessagesSquare, roles: [FO, MG, SA] },
+      { href: '/reviews', label: 'Đánh giá khách', icon: Star, roles: [FO, MG, SA, VW] },
       { href: '/guest-services', label: 'Dịch vụ, thất lạc', icon: Luggage, roles: [FO, MG, HK] },
       { href: '/residence', label: 'Khai báo lưu trú', icon: IdCard, roles: [FO, MG] },
     ],
@@ -97,6 +98,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/ws/pos', label: 'Trang chủ', icon: House, roles: [FNB, SPA, MG] },
       { href: '/fnb', label: 'Nhà hàng, bar', icon: UtensilsCrossed, roles: [FNB, MG, FO, AC] },
       { href: '/breakfast', label: 'Soát ăn sáng', icon: Croissant, roles: [FNB, FO, MG] },
+      { href: '/fnb/recipes', label: 'Định mức món', icon: ScrollText, roles: [FNB, MG] },
       { href: '/kitchen', label: 'Màn hình bếp, bar', icon: ChefHat, roles: [FNB, MG] },
       { href: '/spa', label: 'Spa', icon: Flower2, roles: [SPA, MG, FO] },
       { href: '/gift-vouchers', label: 'Phiếu quà tặng', icon: Gift, roles: [FNB, SPA, FO, MG, AC] },
@@ -117,6 +119,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/inventory', label: 'Kho, mua hàng', icon: Warehouse, roles: [ST, AC, MG, FNB, HK, SPA, FO, SA] },
       { href: '/assets', label: 'Tài sản', icon: Armchair, roles: [AC, MG] },
       { href: '/property-costs', label: 'Thuê mặt bằng, điện nước', icon: Building2, roles: [AC, MG] },
+      { href: '/owners', label: 'Chủ sở hữu, quyết toán', icon: KeyRound, roles: [AC, MG] },
       { href: '/reports', label: 'Trung tâm báo cáo', icon: FileChartColumn, roles: [AC, MG, VW, SA, FO] },
     ],
   },

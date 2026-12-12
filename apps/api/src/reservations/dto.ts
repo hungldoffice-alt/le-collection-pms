@@ -64,6 +64,8 @@ export class CreateReservationDto {
   /** Nội bộ / Khách mời: giá 0, không tính phòng bán; bắt buộc với phòng loại Nội bộ. Cần quyền FO.RES.HOUSE_USE và lý do. */
   @IsOptional() @IsBoolean() houseUse?: boolean;
   @IsOptional() @IsString() @MaxLength(300) houseUseReason?: string;
+  /** Phase 41: chủ sở hữu tự ở theo hợp đồng (bắt buộc houseUse) */
+  @IsOptional() @IsUUID() ownerContractId?: string;
   /** Lý do duyệt giá thấp hơn giá sàn của hạng phòng (quản lý, FO.RES.RATE.FLOOR) */
   @IsOptional() @IsString() @MaxLength(300) rateFloorReason?: string;
   /** Lý do nhận đặt phòng vi phạm giới hạn bán (quản lý, FO.RES.RESTRICTION; Phase 37) */
