@@ -85,7 +85,13 @@ describe('Gia cố đợt 2', () => {
     const hit = await ctx.prisma.auditLog.findFirst({ where: { action: 'ai.request', entityId: 'GET /api/auth/me' }, orderBy: { at: 'desc' } });
     expect(hit).toMatchObject({ actor: 'admin', actorType: 'AI_AGENT' });
     const r = await room(ctx.prisma, B, '301');
-    const res = (await a.post('/api/reservations').set('X-Actor-Type', 'AI_AGENT').send({ propertyId: B, guest: { fullName: 'Khách AI' }, ...window(1), rooms: [{ roomId: r.id }] }).expect(201)).body;
+    // Phase 27: thao tác ghi của trợ lý AI phải được người khác duyệt rồi gửi lại kèm X-AI-Approval
+    const body = { propertyId: B, guest: { fullName: 'Khách AI' }, ...window(1), rooms: [{ roomId: r.id }] };
+    const pending = (await a.post('/api/reservations').set('X-Actor-Type', 'AI_AGENT').send(body).expect(202)).body;
+    await a.post('/api/users').send({ username: 'h2.gm', fullName: 'GM duyệt AI', password: 'MatKhau@123', roles: [{ role: 'MANAGER', propertyId: B }] }).expect(201);
+    const gm = client(ctx.app, await login(ctx.app, 'h2.gm', 'MatKhau@123'));
+    await gm.post(`/api/ai-approvals/${pending.approvalId}/approve`).send({}).expect(200);
+    const res = (await a.post('/api/reservations').set('X-Actor-Type', 'AI_AGENT').set('X-AI-Approval', pending.approvalId).send(body).expect(201)).body;
     const log = await ctx.prisma.auditLog.findFirst({ where: { action: 'reservation.create', entityId: res.id } });
     expect(log?.actorType).toBe('AI_AGENT');
     const res2 = (await a.post('/api/reservations').send({ propertyId: B, guest: { fullName: 'Khách thường' }, ...window(1), rooms: [{ roomId: r.id }] }).expect(201)).body;
