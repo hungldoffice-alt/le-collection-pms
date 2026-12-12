@@ -2,6 +2,7 @@ import { fmtDateTime } from '@lc/shared';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import QRCode from 'qrcode';
+import { BrandLogo } from '@/components/pms/brand';
 import { API_URL, vnd } from '@/lib/api';
 import { PrintButton } from './print-button';
 import { vndWords } from './words';
@@ -53,7 +54,7 @@ export default async function InvoiceView({ params }: { params: { code: string }
   if (!r?.ok) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-6 text-center">
-        <p className="font-display text-2xl font-semibold">Le Collection</p>
+        <BrandLogo className="mx-auto w-40" />
         <p className="text-muted-foreground">Không tìm thấy hoá đơn. Quý khách kiểm tra lại đường dẫn hoặc liên hệ lễ tân.</p>
         <p className="text-sm text-muted-foreground">Invoice not found.</p>
       </main>

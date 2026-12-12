@@ -23,6 +23,18 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-4',
+    date: '2026-12-12',
+    title: 'Logo Le Collection và từng cơ sở',
+    prs: 'Logo thương hiệu',
+    items: [
+      { kind: 'Mới', text: 'Biểu tượng ứng dụng (tab trình duyệt, màn hình chính điện thoại) đổi sang logo Le Collection. Ai đã cài ứng dụng trên điện thoại có thể cần gỡ và thêm lại vào màn hình chính để thấy biểu tượng mới.' },
+      { kind: 'Mới', text: 'Thanh trên cùng, trang đăng nhập có logo Le Collection. Ô chọn cơ sở hiện logo Le Garden, Le Boutique, Le Harmony, Le Lodge.' },
+      { kind: 'Mới', text: 'Trang khách quét QR trong phòng, khảo sát sau lưu trú, đặt phòng online và tra cứu hoá đơn hiện logo của cơ sở khách ở.' },
+      { kind: 'Lưu ý', text: 'Le Jardin và cơ sở thêm sau tạm dùng logo Le Collection đến khi có logo riêng.' },
+    ],
+  },
+  {
     id: '2026-12-12-3',
     date: '2026-12-12',
     title: 'Ngày tháng thống nhất dd/mm/yyyy',

@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PropertyStripe } from '@/components/pms/app-shell';
-import { propertyStyle } from '@/components/pms/property';
+import { BrandLogo, hasOwnLogo, propertyLogo } from '@/components/pms/brand';
 import { cn } from '@/lib/utils';
 import { sendFeedback, sendRequest } from './actions';
 import type { ConciergePreset, ConciergeView, GuestRequestView } from './types';
@@ -69,7 +69,6 @@ export function StayClient({ token, initial }: { token: string; initial: Concier
   const [open, setOpen] = useState<ConciergePreset | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const t = T[lang];
-  const accent = propertyStyle(initial.property.id);
 
   useEffect(() => {
     const saved = localStorage.getItem('lc-lang');
@@ -102,11 +101,11 @@ export function StayClient({ token, initial }: { token: string; initial: Concier
 
   return (
     <div lang={lang} className="mx-auto min-h-dvh max-w-md bg-background pb-[env(safe-area-inset-bottom)]">
-      <header className="bg-primary px-5 pb-7 pt-[calc(1rem+env(safe-area-inset-top))] text-primary-foreground">
+      <header className="px-5 pb-7 pt-[calc(1rem+env(safe-area-inset-top))] text-white" style={{ backgroundColor: propertyLogo(initial.property.id).bg }}>
         <div className="flex items-center justify-between gap-3">
           <p className="flex min-w-0 items-center gap-2 text-sm text-white/80">
-            <span className={cn('size-2 shrink-0 rounded-full', accent.dot)} aria-hidden />
-            <span className="truncate">{initial.property.name}</span>
+            <BrandLogo propertyId={initial.property.id} name={initial.property.name} className="w-24 shrink-0 rounded-none" />
+            {!hasOwnLogo(initial.property.id) && <span className="truncate">{initial.property.name}</span>}
           </p>
           <div role="group" aria-label="Language" className="flex shrink-0 rounded-full bg-white/10 p-0.5 text-xs font-medium">
             {(['vi', 'en'] as const).map((l) => (
@@ -196,7 +195,7 @@ export function StayClient({ token, initial }: { token: string; initial: Concier
       )}
 
       <footer className="px-5 pb-8 pt-2 text-center text-xs text-muted-foreground">
-        <p className="font-display text-sm text-foreground">Le Collection</p>
+        <BrandLogo className="mx-auto mb-2 w-20" />
         <p>{t.footer}</p>
       </footer>
 

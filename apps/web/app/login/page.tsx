@@ -1,6 +1,7 @@
 'use client';
 import { useFormState, useFormStatus } from 'react-dom';
 import { useSearchParams } from 'next/navigation';
+import { BRAND_TEAL, BrandLogo } from '@/components/pms/brand';
 import { PropertyStripe } from '@/components/pms/app-shell';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -18,9 +19,9 @@ export default function LoginPage() {
   const sp = useSearchParams();
   return (
     <div className="mx-auto mt-6 max-w-sm overflow-hidden rounded-2xl border bg-card shadow-float sm:mt-16">
-      <div className="bg-primary px-6 pb-6 pt-8 text-primary-foreground">
-        <p className="font-display text-3xl font-semibold">Le Collection</p>
-        <p className="mt-1 text-sm text-primary-foreground/75">Quản lý khách sạn và spa tại Phú Quốc</p>
+      <div className="px-6 pb-5 pt-6 text-center text-white" style={{ backgroundColor: BRAND_TEAL }}>
+        <BrandLogo className="mx-auto w-48 rounded-none" name="Le Collection" />
+        <p className="mt-1 text-sm text-white/75">Quản lý khách sạn và spa tại Phú Quốc</p>
       </div>
       <PropertyStripe />
       <form action={action} className="space-y-4 p-6">
