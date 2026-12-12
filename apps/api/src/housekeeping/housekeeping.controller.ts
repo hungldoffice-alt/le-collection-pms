@@ -1,9 +1,11 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+/// <reference types="multer" />
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
 import { AssignDto, DepartureCheckDto, OutOfOrderDto, SetHkStatusDto } from './dto';
 import { HousekeepingService } from './housekeeping.service';
+import { uploadInterceptor } from '../media/media.controller';
 
 const HK = [Role.HOUSEKEEPING, Role.MANAGER, Role.FRONT_OFFICE];
 
@@ -25,10 +27,34 @@ export class HousekeepingController {
     return this.hk.board(propertyId, u, mine === '1' || mine === 'true');
   }
 
-  /** Kiểm phòng / minibar trước khi khách trả phòng; minibar ghi vào folio */
+  /** Phase 90: lễ tân bắt đầu trả phòng, gọi buồng phòng kiểm phòng (CHECKOUT_INSPECTION_REQUEST) */
+  @Allow([Role.FRONT_OFFICE, Role.MANAGER], 'reservation')
+  @Post('reservations/:id/checkout-inspection')
+  @Perm('FO.CHECKOUT')
+  requestInspection(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
+    return this.hk.requestCheckoutInspection(id, u);
+  }
+
+  /** Yêu cầu kiểm phòng trả đang chờ */
+  @Allow(HK, 'param:propertyId')
+  @Get('properties/:propertyId/checkout-inspections')
+  pendingInspections(@Param('propertyId') propertyId: string) {
+    return this.hk.pendingCheckoutInspections(propertyId);
+  }
+
+  /** Ảnh chứng minh hư hỏng (riêng tư) */
+  @Allow([Role.HOUSEKEEPING, Role.MANAGER], 'reservation')
+  @Post('reservations/:id/departure-check/photo')
+  @Perm('HK.CHECKOUT.INSPECT')
+  @UseInterceptors(uploadInterceptor())
+  damagePhoto(@Param('id', ParseUUIDPipe) id: string, @UploadedFile() file: Express.Multer.File | undefined, @CurrentUser() u: AuthUser) {
+    return this.hk.uploadDamagePhoto(id, file, u);
+  }
+
+  /** Kiểm phòng trước khi khách trả phòng: không dùng gì, hoặc minibar / bồi thường hư hỏng ghi vào folio */
   @Allow(HK, 'reservation')
   @Post('reservations/:id/departure-check')
-  @Perm('HK.STATUS')
+  @Perm('HK.STATUS|HK.CHECKOUT.INSPECT')
   departureCheck(@Param('id', ParseUUIDPipe) id: string, @Body() dto: DepartureCheckDto, @CurrentUser() u: AuthUser) {
     return this.hk.departureCheck(id, dto, u);
   }

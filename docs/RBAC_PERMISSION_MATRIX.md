@@ -121,6 +121,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `HK.ASSIGN` | Phân công dọn phòng | ✓ | ✓ |  |  |  |  |  |  |  |
 | `HK.OOO` | Khoá phòng hỏng (OOO / OOS) và trả lại | ✓ | ✓ |  |  |  |  |  |  |  |
 | `HK.LINEN` | Giao nhận đồ vải với xưởng giặt (gửi, đếm nhận về), danh mục đồ vải | ✓ |  |  | ✓ |  |  |  |  |  |
+| `HK.CHECKOUT.INSPECT` | Nhận yêu cầu kiểm phòng khi khách trả phòng: báo không dùng gì, hoặc ghi minibar / bồi thường kèm ảnh vào folio | ✓ |  |  | ✓ |  |  |  |  |  |
 | `HK.SHIFTLOG` | Sổ giao ca: ghi việc bàn giao (khách VIP, folio dở, sự cố, kỹ thuật), đóng việc đã xử lý | ✓ | ✓ |  | ✓ |  | ✓ |  |  |  |
 | `FA.CAPEX` | Dự án cải tạo: ngân sách, mốc thanh toán nhà thầu, phòng thi công / phòng sát công trình | ✓ |  | ✓ |  |  |  |  |  |  |
 | `FA.CAPEX.CERTIFY` | Nghiệm thu mốc công trình (biên bản có chữ ký nhà thầu) để mở khoá thanh toán | ✓ |  |  |  |  |  |  |  |  |
@@ -169,6 +170,9 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `GL.PERIOD.REOPEN` | Mở lại kỳ đã khoá |  |  |  |  |  |  |  |  |  |
 | `AR.ACCOUNT` | Tài khoản công nợ phải thu | ✓ |  | ✓ |  |  |  | ✓ |  |  |
 | `AR.PAYMENT` | Thu công nợ, đối trừ, bỏ đối trừ | ✓ |  | ✓ |  |  |  |  |  |  |
+| `AR.DUNNING` | Nhắc nợ đối tác theo mốc (sao kê T-3, T+1, T+15), xem khoá tín dụng | ✓ |  | ✓ |  |  |  |  |  |  |
+| `AR.CREDIT.OVERRIDE` | Cho phép tạm vượt khoá tín dụng của đối tác quá hạn (chỉ quản trị hệ thống) |  |  |  |  |  |  |  |  |  |
+| `GL.EXPORT` | Ánh xạ tài khoản và xuất chứng từ ghi sổ sang MISA / FAST | ✓ |  | ✓ |  |  |  |  |  |  |
 | `AR.TRANSFER` | Chuyển folio sang công nợ (city ledger) | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `AP.VENDOR` | Nhà cung cấp | ✓ |  | ✓ |  |  |  |  |  |  |
 | `AP.INVOICE` | Hoá đơn đầu vào | ✓ |  | ✓ |  |  |  |  |  |  |
@@ -197,6 +201,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `HR.TIMESHEET.UNLOCK` | Mở khoá bảng công | ✓ |  |  |  |  |  |  |  |  |
 | `HR.SOP.CERTIFY` | Cấp / thu hồi chứng chỉ SOP (Night Audit, thu ngân, duyệt giá dưới sàn) | ✓ |  |  |  |  |  |  |  |  |
 | `HR.HEADCOUNT` | Định biên theo bộ phận, cảnh báo hợp đồng sắp hết hạn, BHXH | ✓ |  |  |  |  |  |  |  | ✓ |
+| `HR.KPI` | Bảng KPI tháng theo bộ phận: xem, chốt để tính thưởng, huỷ chốt | ✓ |  |  |  |  |  |  |  | ✓ |
 | `HR.SC` | Tính quỹ phí phục vụ (SC) | ✓ |  |  |  |  |  |  |  |  |
 | `HR.SC.APPROVE` | Duyệt chia quỹ SC (ghi sổ) | ✓ |  |  |  |  |  |  |  |  |
 | `PAY.COMPUTE` | Lập bảng lương, nhập thưởng | ✓ |  | ✓ |  |  |  |  |  | ✓ |

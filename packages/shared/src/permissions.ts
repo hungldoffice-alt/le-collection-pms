@@ -105,6 +105,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'HK.ASSIGN', module: 'HK', label: 'Phân công dọn phòng', smile: 'HKHousekeepingMessage', roles: [MG, FO] },
   { code: 'HK.OOO', module: 'HK', label: 'Khoá phòng hỏng (OOO / OOS) và trả lại', smile: 'HKOutOfOrder, HKOOS', roles: [MG, FO], sensitive: true },
   { code: 'HK.LINEN', module: 'HK', label: 'Giao nhận đồ vải với xưởng giặt (gửi, đếm nhận về), danh mục đồ vải', smile: '-', roles: [HK, MG] },
+  { code: 'HK.CHECKOUT.INSPECT', module: 'HK', label: 'Nhận yêu cầu kiểm phòng khi khách trả phòng: báo không dùng gì, hoặc ghi minibar / bồi thường kèm ảnh vào folio', smile: '-', roles: [HK, MG] },
   { code: 'HK.SHIFTLOG', module: 'HK', label: 'Sổ giao ca: ghi việc bàn giao (khách VIP, folio dở, sự cố, kỹ thuật), đóng việc đã xử lý', smile: '-', roles: [FO, HK, MG, FNB] },
   { code: 'FA.CAPEX', module: 'BO', label: 'Dự án cải tạo: ngân sách, mốc thanh toán nhà thầu, phòng thi công / phòng sát công trình', smile: '-', roles: [MG, AC] },
   { code: 'FA.CAPEX.CERTIFY', module: 'BO', label: 'Nghiệm thu mốc công trình (biên bản có chữ ký nhà thầu) để mở khoá thanh toán', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
@@ -156,6 +157,9 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'GL.PERIOD.REOPEN', module: 'BO', label: 'Mở lại kỳ đã khoá', smile: 'GL_PeriodBack', roles: [], sensitive: true },
   { code: 'AR.ACCOUNT', module: 'BO', label: 'Tài khoản công nợ phải thu', smile: 'AR_NewAccount, AR_ChangeAccount', roles: [AC, MG, SA] },
   { code: 'AR.PAYMENT', module: 'BO', label: 'Thu công nợ, đối trừ, bỏ đối trừ', smile: 'AR_PostPayment, ARBatchPaymentApply', roles: [AC, MG] },
+  { code: 'AR.DUNNING', module: 'BO', label: 'Nhắc nợ đối tác theo mốc (sao kê T-3, T+1, T+15), xem khoá tín dụng', smile: '-', roles: [AC, MG] },
+  { code: 'AR.CREDIT.OVERRIDE', module: 'SYS', label: 'Cho phép tạm vượt khoá tín dụng của đối tác quá hạn (chỉ quản trị hệ thống)', smile: '-', roles: [], sensitive: true, requiresAuditLog: true },
+  { code: 'GL.EXPORT', module: 'BO', label: 'Ánh xạ tài khoản và xuất chứng từ ghi sổ sang MISA / FAST', smile: '-', roles: [AC, MG], requiresAuditLog: true },
   { code: 'AR.TRANSFER', module: 'BO', label: 'Chuyển folio sang công nợ (city ledger)', smile: 'ARCityLedgerTransfer', roles: [FO, MG, AC] },
   { code: 'AP.VENDOR', module: 'BO', label: 'Nhà cung cấp', smile: 'AP_NewAccount, AP_ChangeAccount', roles: [AC, MG] },
   { code: 'AP.INVOICE', module: 'BO', label: 'Hoá đơn đầu vào', smile: 'AP_PostInvoice', roles: [AC, MG] },
@@ -185,6 +189,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'HR.TIMESHEET.UNLOCK', module: 'HR', label: 'Mở khoá bảng công', smile: 'HR Timesheet', roles: [MG], sensitive: true },
   { code: 'HR.SOP.CERTIFY', module: 'HR', label: 'Cấp / thu hồi chứng chỉ SOP (Night Audit, thu ngân, duyệt giá dưới sàn)', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'HR.HEADCOUNT', module: 'HR', label: 'Định biên theo bộ phận, cảnh báo hợp đồng sắp hết hạn, BHXH', smile: '-', roles: [MG, HRr] },
+  { code: 'HR.KPI', module: 'HR', label: 'Bảng KPI tháng theo bộ phận: xem, chốt để tính thưởng, huỷ chốt', smile: '-', roles: [MG, HRr], requiresAuditLog: true },
   { code: 'HR.SC', module: 'HR', label: 'Tính quỹ phí phục vụ (SC)', smile: 'Payroll', roles: [MG] },
   { code: 'HR.SC.APPROVE', module: 'HR', label: 'Duyệt chia quỹ SC (ghi sổ)', smile: 'Payroll', roles: [MG], sensitive: true },
   { code: 'PAY.COMPUTE', module: 'HR', label: 'Lập bảng lương, nhập thưởng', smile: 'Payroll', roles: [MG, AC, HRr] },
@@ -265,8 +270,8 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'CONCIERGE', name: 'Hành lý, concierge', department: 'Lễ tân', roles: ['FRONT_OFFICE'], perms: ['HK.LOSTFOUND', 'FO.RES.EDIT'] },
   // Buồng phòng, kỹ thuật
   { code: 'EHK', name: 'Trưởng bộ phận buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING', 'MANAGER'], perms: ['*:HK', 'FO.RES.EDIT', 'PC.REQUEST'] },
-  { code: 'HK-SUP', name: 'Giám sát buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST'] },
-  { code: 'RA', name: 'Nhân viên buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND'] },
+  { code: 'HK-SUP', name: 'Giám sát buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST', 'HK.CHECKOUT.INSPECT'] },
+  { code: 'RA', name: 'Nhân viên buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'HK.CHECKOUT.INSPECT'] },
   { code: 'ENG', name: 'Kỹ thuật', department: 'Kỹ thuật', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'PC.REQUEST', 'HK.INSPECT'] },
   // Nhà hàng, spa
   { code: 'FBM', name: 'Trưởng bộ phận nhà hàng', department: 'Ẩm thực', roles: ['FNB', 'MANAGER'], perms: ['*:POS', '-SPA.BOOK', '-SPA.CONFIG', 'CH.POST', 'CH.PAYMENT', 'PC.REQUEST', 'SM.EVENT', 'SM.EVENT.TASK'] },
@@ -280,7 +285,7 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   // Kế toán
   { code: 'FC', name: 'Kế toán trưởng', department: 'Kế toán', roles: ['ACCOUNTANT', 'MANAGER'], perms: ['*:BO', '*:CH', 'FO.NA', 'SM.COMMISSION', 'PAY.APPROVE', 'PAY.SETTINGS', 'PAY.COMPUTE', 'HR.SC', 'HR.SC.APPROVE', 'SYS.CONFIG.COMPANY', 'SYS.CONFIG.FX'] },
   { code: 'GA', name: 'Kế toán tổng hợp', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['GL.JV', 'GL.REVERSE', 'GL.COA', 'GL.PERIOD', 'TAX.VAT', 'AP.INVOICE', 'AP.PAYMENT', 'AR.PAYMENT', 'FA.DEPRECIATION'] },
-  { code: 'AR', name: 'Kế toán công nợ phải thu', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['AR.ACCOUNT', 'AR.PAYMENT', 'AR.TRANSFER', 'CH.PAYMENT', 'CH.EINVOICE', 'SM.COMMISSION'] },
+  { code: 'AR', name: 'Kế toán công nợ phải thu', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['AR.ACCOUNT', 'AR.PAYMENT', 'AR.TRANSFER', 'AR.DUNNING', 'CH.PAYMENT', 'CH.EINVOICE', 'SM.COMMISSION'] },
   { code: 'AP', name: 'Kế toán công nợ phải trả', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['AP.VENDOR', 'AP.INVOICE', 'AP.PAYMENT'] },
   { code: 'IA', name: 'Kế toán doanh thu (kiểm soát thu)', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['FO.NA', 'CH.VOID', 'CH.REBATE', 'CH.TRANSFER', 'CH.EINVOICE', 'CH.EINVOICE.ADJUST'] },
   { code: 'GC', name: 'Thủ quỹ', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['CH.PAYMENT', 'POS.SHIFT', 'AR.PAYMENT', 'AP.PAYMENT'] },
@@ -314,7 +319,7 @@ export const LEAN_POSITION_TEMPLATES: PositionTemplate[] = [
   // Tại cơ sở (gán theo cơ sở; một người gán được nhiều cơ sở)
   { code: 'QL-CS', name: 'Quản lý cơ sở (kiêm trưởng lễ tân, buồng, nhà hàng)', department: LEAN, roles: ['MANAGER'], perms: ['*:FO', '*:CH', '*:HK', '*:POS', '-CH.REBATE', 'SM.RATE', 'SM.EVENT', 'SM.EVENT.TASK', 'AR.TRANSFER', 'PC.REQUEST', 'PC.APPROVE', 'HR.ROSTER', 'HR.ATTENDANCE', 'HR.LEAVE.APPROVE'] },
   { code: 'LT-DN', name: 'Lễ tân đa năng (đặt phòng, thu ngân, kiểm toán đêm)', department: LEAN, roles: ['FRONT_OFFICE'], perms: ['FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.REINSTATE', 'FO.CHECKIN', 'FO.CHECKOUT', 'FO.GUEST.EDIT', 'FO.RESIDENCE', 'FO.NA', 'CH.POST', 'CH.PAYMENT', 'CH.CLOSE', 'CH.EINVOICE', 'CH.TRANSFER', 'AR.TRANSFER', 'HK.STATUS', 'HK.ASSIGN', 'HK.LOSTFOUND', 'SPA.BOOK', 'POS.ORDER', 'POS.SPLIT', 'POS.PAY', 'POS.SHIFT', 'POS.VOUCHER', 'PC.REQUEST', 'FO.TRANSFER'] },
-  { code: 'BP-KT', name: 'Buồng phòng kiêm kỹ thuật', department: LEAN, roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST'] },
+  { code: 'BP-KT', name: 'Buồng phòng kiêm kỹ thuật', department: LEAN, roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST', 'HK.CHECKOUT.INSPECT'] },
   { code: 'NH-DN', name: 'Nhà hàng đa năng (phục vụ kiêm thu ngân, bar)', department: LEAN, roles: ['FNB'], perms: ['POS.ORDER', 'POS.SPLIT', 'POS.PAY', 'POS.SHIFT', 'POS.VOUCHER', 'CH.POST', 'CH.PAYMENT', 'CH.EINVOICE', 'PC.REQUEST'] },
   { code: 'SPA-DN', name: 'Spa đa năng (lễ tân spa kiêm kỹ thuật viên)', department: LEAN, roles: ['SPA'], perms: ['SPA.BOOK', 'POS.SHIFT', 'POS.VOUCHER', 'CH.POST', 'CH.PAYMENT', 'CH.CLOSE', 'CH.EINVOICE', 'PC.REQUEST'] },
 ];

@@ -9,6 +9,7 @@ import { hasPermAt } from '@/lib/perm';
 import { AutoRefresh, RoomCard } from './room-card';
 import { NewWorkAlert } from '@/components/pms/chime';
 import { AssignLink } from './assign/assign-link';
+import { CheckoutInspections, type PendingInspection } from './checkout-inspections';
 
 /** Màn hình buồng phòng cho điện thoại: phòng cần dọn xếp theo ưu tiên, bấm một chạm để đổi trạng thái. */
 const FILTERS = ['DIRTY', 'CLEANING', 'CLEAN', 'INSPECTED', 'REQUEST'] as const;
@@ -24,6 +25,8 @@ export default async function HkPage({ searchParams }: { searchParams: { propert
   const board = await api<HkBoard>(`/properties/${pid}/housekeeping${onlyMine ? '?mine=1' : ''}`);
   const canInspect = me.roles.some((r) => (r.propertyId === null || r.propertyId === pid) && ['HOUSEKEEPING', 'MANAGER', 'ADMIN'].includes(r.role));
   const canLost = hasPermAt(me, 'HK.LOSTFOUND', pid);
+  const canCharge = hasPermAt(me, 'HK.CHECKOUT.INSPECT', pid);
+  const inspections = await api<PendingInspection[]>(`/properties/${pid}/checkout-inspections`).catch(() => [] as PendingInspection[]);
   const filter = FILTERS.find((f) => f === searchParams.status);
   const q = (o: Record<string, string>) => '?' + new URLSearchParams({ property: pid, ...(onlyMine ? {} : { all: '1' }), ...(filter ? { status: filter } : {}), ...o }).toString();
   // Lọc theo ô thống kê (bấm lại để bỏ lọc); "Khách yêu cầu" = phòng có yêu cầu đang mở
@@ -47,6 +50,7 @@ export default async function HkPage({ searchParams }: { searchParams: { propert
         <NewWorkAlert scope="hk" ids={board.rooms.filter((r) => r.hkStatus === 'DIRTY').map((r) => r.id)} resetKey={`${pid}|${onlyMine ? 'mine' : 'all'}`} label="Có {n} phòng mới cần dọn" />
         </div>
       </div>
+      <CheckoutInspections pid={pid} items={inspections} canCharge={canCharge} />
       {mine.length > 1 && (
         <PropertyChips items={mine} active={pid} href={(id) => `/hk?property=${id}${onlyMine ? '' : '&all=1'}`} />
       )}

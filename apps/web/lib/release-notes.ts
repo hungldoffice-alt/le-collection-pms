@@ -24,6 +24,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-18',
+    date: '2026-12-12',
+    title: 'Nhắc nợ tự động và khoá tín dụng; buồng phòng kiểm phòng khi trả phòng; chứng từ ghi sổ MISA / FAST; KPI tháng',
+    prs: 'Gia cố Phase 89–92',
+    items: [
+      { kind: 'Mới', text: 'Trang "Tuổi nợ, nhắc nợ, khoá tín dụng": công nợ theo pháp nhân, cơ sở, đối tác chia 0–30, 31–60, 61–90, trên 90 ngày quá hạn. Hệ thống tự gửi sao kê cho đối tác 3 ngày trước hạn, quá hạn 1 ngày và 15 ngày.', roles: [AC, MG, SA] },
+      { kind: 'Thay đổi', text: 'Đối tác còn hoá đơn quá hạn trên 30 ngày không chuyển thêm công nợ và không nhận đặt phòng trả sau được. Thu đủ phần quá hạn là hết khoá; chỉ quản trị hệ thống cho vượt có thời hạn.', roles: [FO, AC, SA, MG] },
+      { kind: 'Mới', text: 'Danh sách khách đi có nút "Gọi kiểm phòng": màn hình buồng phòng báo chuông ngay, buồng phòng bấm "Không dùng gì" hoặc kê minibar, bồi thường hư hỏng (kèm ảnh) vào folio trước khi thu tiền.', roles: [FO, HK, MG] },
+      { kind: 'Mới', text: 'Trang "Chứng từ ghi sổ MISA / FAST": xuất sổ cái thành cặp Nợ / Có theo ngày hoặc gộp tháng, đổi số tài khoản theo bảng ánh xạ (ví dụ doanh thu phòng, spa riêng tài khoản chi tiết).', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Trang "KPI tháng theo bộ phận": điểm lễ tân, buồng phòng, xưởng tính từ số liệu thật trong hệ thống; hết tháng bấm Chốt để tính thưởng.', roles: [HR, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-17',
     date: '2026-12-12',
     title: 'Dự án cải tạo theo mốc nghiệm thu; kiểm nước trước khi giao; sổ kiểm thực 3 bước; sổ giao ca',

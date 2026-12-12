@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–88, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–92, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -27,7 +27,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #101 `fix/hardening-73-76` | 73–76 | Chờ gộp (sau #100) |
 | #102 `fix/hardening-77-80` | 77–80 | Chờ gộp (sau #101) |
 | #103 `fix/hardening-81-84` | 81–84 | Chờ gộp (sau #102) |
-| PR này `fix/hardening-85-88` | 85–88 | Chờ gộp (sau #103) |
+| #104 `fix/hardening-85-88` | 85–88 | Chờ gộp (sau #103) |
+| PR này `fix/hardening-89-92` | 89–92 | Chờ gộp (sau #104) |
 
 ## Ma trận kiểm soát
 
@@ -203,6 +204,16 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 87 | Xác nhận bàn giao khi mở ca | Mở ca thu ngân lễ tân (không gắn điểm bán) phải gửi đủ id các việc Cao / Khẩn đang mở, thiếu → 409 `HANDOVER_ACK_REQUIRED` kèm danh sách; ghi `shift_log_acks` (việc, ca, người, giờ) cùng transaction mở ca; hộp mở ca trên `/front-desk` bắt tick từng việc | jest `hardening-23` P87; thử trên trình duyệt |
 | 88 | E2E 5 luồng doanh thu | Playwright `e2e/` trên API + web bản build thật: (1) tạo đặt phòng trên giao diện, đặt trùng và hai lệnh cùng phòng cùng lúc chỉ một thành công; (2) ghi CCCD rồi nhận phòng, phòng từ trống sạch sang có khách; (3) ghi dịch vụ, thu tiền, số dư 0; (4) trả phòng, folio đóng không ghi thêm được; (5) Night Audit, ngày kinh doanh sang ngày mới; job `e2e` trong CI (CSDL thử seed mới, lưu báo cáo khi lỗi) | `npx playwright test` 5/5; CI `e2e` |
 | 88 | Bản build API khởi động được | E2E chạy `node dist/main.js` nên bắt được lỗi chỉ có ở bản build (đã bắt và sửa: import trực tiếp `multer` không khai báo, đẩy lên PR #103) | CI `e2e` |
+| 89 | Tuổi nợ theo pháp nhân, cơ sở, đối tác | `GET ar/aging`: hoá đơn công nợ còn mở chia chưa đến hạn, 0–30, 31–60, 61–90, trên 90 ngày quá hạn; nhóm theo pháp nhân (`legalEntityFor`: MST riêng hoặc công ty chính), cơ sở, đối tác; trang `/ar/dunning`; kiểm toán độc lập đọc được | jest `hardening-24` P89; vitest `finance-ops.test.ts` |
+| 89 | Nhắc nợ theo mốc T-3, T+1, T+15 | `DunningService` chạy định kỳ (`AR_DUNNING_INTERVAL_MS`, khoá Redis) hoặc bấm tay (`AR.DUNNING`): gửi sao kê (hoá đơn đến hạn + tổng dư nợ, quá hạn) qua email nhận sao kê của đối tác; `ar_dunning_notices` UNIQUE(hoá đơn, mốc) nên không nhắc trùng; chỉ mốc đang hiệu lực (hoá đơn cũ không nhận 3 thư một lúc); chưa có email / SMTP thì ghi SKIPPED, lỗi gửi ghi FAILED và thử lại lượt sau | jest `hardening-24` P89 |
+| 89 | Khoá tín dụng quá 30 ngày | `assertAgentCreditTx`: đối tác còn hoá đơn quá hạn > `AR_CREDIT_HOLD_DAYS` (30) → 409 `CREDIT_HOLD` khi chuyển công nợ (folio, thu ngân nhà hàng, trả phòng) và khi tạo đặt phòng gắn đối tác (hợp đồng, sự kiện, đoàn); tính theo dữ liệu hiện tại nên thu đủ là hết khoá ngay; lượt quét đặt / gỡ cờ `credit_hold_at` và ghi nhật ký `ar.credit_hold` / `ar.credit_release` | jest `hardening-24` P89 |
+| 89 | Quản trị cho vượt khoá | `AR.CREDIT.OVERRIDE` (nhóm SYS, không vị trí nào có sẵn, chỉ quản trị hệ thống toàn chuỗi); bắt buộc lý do ≥ 10 ký tự, tối đa 30 ngày, hỏi lại mức 2, nhật ký nhạy cảm; huỷ cho vượt sớm được | jest `hardening-24` P89 |
+| 90 | Gọi buồng phòng kiểm phòng khi trả phòng | `POST reservations/:id/checkout-inspection` (lễ tân, `FO.CHECKOUT`): ghi giờ gọi, phát `CHECKOUT_INSPECTION_REQUEST` tới màn hình buồng phòng của cơ sở và người được phân công dọn phòng đó hôm nay (`user:<id>`); phòng đã kiểm thì không gọi lại; nút "Gọi kiểm phòng" trên danh sách khách đi; thẻ "Kiểm phòng khách trả" có chuông trên `/hk` | jest `hardening-24` P90; thử trên trình duyệt |
+| 90 | Một chạm "Không dùng gì" hoặc kê minibar / bồi thường kèm ảnh | `departure-check` thêm `noConsumption`, `damages` (bộ phận DAMAGE, TK 711, không VAT), `photoId` (kho ảnh nhóm `DAMAGE`, riêng tư, tải qua route handler); không được vừa "không dùng gì" vừa kê; kết quả `departure_result` (CHECK NO_CONSUMPTION / CHARGED); ghi bồi thường hỏi lại mức 2; quyền `HK.CHECKOUT.INSPECT` (buồng, quản lý); lễ tân thấy kết quả trước khi thu tiền | jest `hardening-24` P90, `hardening-3` |
+| 91 | Ánh xạ tài khoản theo TT99/2025 | `coa_mappings` (phần mềm ALL / MISA / FAST, TK PMS, bộ phận USALI tuỳ chọn → TK chi tiết bên phần mềm; CHECK mã; UNIQUE); ưu tiên đúng phần mềm + bộ phận → phần mềm → chung + bộ phận → chung; không có dòng thì giữ số PMS; TK PMS phải có trong hệ thống tài khoản; quyền `GL.EXPORT`, nhật ký `gl.coa_mapping` | jest `hardening-24` P91; vitest `finance-ops.test.ts` |
+| 91 | Chứng từ ghi sổ cân, xuất MISA / FAST | `GET accounting/journal-vouchers`: lấy sổ cái (`gl_entries`, đã cân bằng trigger), tách cặp Nợ / Có (`entryToPairs`), theo ngày hoặc gộp tháng `CTGS-yyyymm`; tổng cặp = tổng Nợ = tổng Có, lệch thì 400; CSV (dòng 1 là tiêu đề cột, nhập thẳng) hoặc Excel có tiêu đề công ty; cột theo mẫu MISA / FAST; trang `/accounting/journal-export` | jest `hardening-24` P91 |
+| 92 | KPI tháng từ số liệu thật | `GET properties/:id/kpi`: lễ tân (doanh thu nâng hạng do mình chào, ca thu ngân lễ tân khớp tiền, điểm khảo sát khách mình làm nhận phòng), buồng phòng (số lần dọn xong, dọn phòng vừa trả trong `KPI_HK_TURNAROUND_MIN` từ `turnoverMin` ghi vào nhật ký, tỉ lệ phòng mình dọn được kiểm đạt), xưởng (phiếu đồ vải nhận về đúng hạn + lô kiểm chất lượng đúng hạn, lô đạt hiệu suất + phiếu không thiếu); chỉ tiêu không số liệu bỏ khỏi điểm; mục tiêu `KPI_*`; quyền `HR.KPI`; trang `/hr/kpi`, tải Excel / CSV | jest `hardening-24` P92; vitest `finance-ops.test.ts` |
+| 92 | Chốt KPI để tính thưởng | `kpi_scorecards`: chỉ chốt tháng đã kết thúc; trigger `KPI_SCORECARD_IMMUTABLE` cấm sửa số / xoá; một bản còn hiệu lực mỗi người mỗi tháng (UNIQUE có điều kiện); quản lý huỷ chốt có lý do rồi chốt lại; hỏi lại mức 2 | jest `hardening-24` P92 |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
@@ -211,6 +222,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 89–92 (không làm lại)
+- Hoá đơn công nợ khi chuyển City Ledger, hạn thanh toán theo đối tác, phiếu thu cấn trừ, sao kê, chặn chuyển công nợ khi đối tác có hạn mức còn hoá đơn quá hạn (Phase 22); báo cáo tuổi nợ theo đối tác (`ar-aging`); pháp nhân theo cơ sở (Phase 56); gửi email SMTP.
+- Buồng phòng kiểm phòng / minibar trước khi trả phòng ghi vào folio, cờ "đã kiểm" cho lễ tân (Phase 7); bộ phận DAMAGE (TK 711); kho ảnh riêng tư (Phase 82).
+- Bút toán tổng hợp kiểm toán đêm theo TT99/2025 và file MISA của từng đêm (`night-audits/:id/misa.csv`); sổ cái, sổ nhật ký chung, bảng cân đối phát sinh xuất CSV.
+- Ca thu ngân, nâng hạng phòng có người chào (Phase 55), khảo sát sau lưu trú, nhật ký đổi trạng thái phòng, phiếu đồ vải (Phase 25), lô sản xuất (Phase 69).
 
 ### Đã có sẵn trước Phase 85–88 (không làm lại)
 - Tài sản cố định, khấu hao, điều chuyển (Phase 53); công nợ nhà cung cấp, đối chiếu 3 chiều giữ thanh toán (Phase 49); phòng OOO / OOS có lý do và hạn (Phase 21).
@@ -355,6 +372,11 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 87 ca buồng phòng / nhà hàng không có thao tác "mở ca" trong hệ thống nên chỉ ca thu ngân lễ tân bắt buộc xác nhận; bộ phận khác đọc sổ giao ca trên trang.
 - 88 E2E chỉ chạy trên CSDL thử mới seed (luồng cuối chạy Night Audit thật); không chạy trên HUNGLD. Một trình duyệt (Chromium); điện thoại chưa có kịch bản riêng.
 
+- 89 khoá tín dụng không chặn khách tự trả (tiền mặt, thẻ) hay đặt phòng không gắn đối tác; OTA thu hộ không có hoá đơn công nợ nên không bị khoá. "SUPER_ADMIN" của đặc tả = quản trị hệ thống toàn chuỗi (`ADMIN`). Thư nhắc chỉ qua email (chưa Zalo ZNS cho doanh nghiệp).
+- 90 "thiết bị buồng phòng được phân công" = tài khoản được phân công dọn phòng đó hôm nay (`hk_assignments`) cộng màn hình buồng phòng của cơ sở; không đẩy thông báo ứng dụng điện thoại. Không bắt buộc kiểm phòng mới trả phòng được (lễ tân vẫn trả được, nhật ký ghi phòng chưa kiểm như trước).
+- 91 không tự đổi số tài khoản trong sổ PMS (sổ PMS giữ TT99 cấp 1-2); ánh xạ chỉ áp khi xuất. Tên cột theo mẫu nhập phổ biến của MISA SME / FAST; kế toán chọn dòng tiêu đề khi nhập nếu mẫu bên đó khác.
+- 92 không tự tính tiền thưởng vào bảng lương: chỉ chốt điểm. Doanh thu nâng hạng tính theo người tạo lời chào (`upgrade_offers.created_by`), chưa tính bán thêm dịch vụ khác. KPI nhà hàng, spa chưa có trong đặc tả đợt này.
+
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
 - Jest từng bộ (chạy cả bộ một lần có lỗi chéo dữ liệu có từ trước, xem PR #79).
@@ -416,3 +438,6 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Ngưỡng kiểm nước (`WATER_QC_PH_MIN/MAX`, `WATER_QC_TDS_MAX`) theo hồ sơ công bố sản phẩm nước đóng bình.
 - Giờ kết thúc từng bữa để kiểm đủ sổ kiểm thực (`FOOD_MEAL_END_*`), thời gian lưu mẫu (`FOOD_SAMPLE_RETAIN_HOURS`, tối thiểu 24) và kênh nhận cảnh báo bếp (`FOOD_SAFETY_WEBHOOK_URL`).
 - Dự án cải tạo thật đầu tiên (mã, ngân sách, nhà thầu, các mốc) và danh sách phòng thi công / phòng sát công trình.
+- Ngưỡng khoá tín dụng (`AR_CREDIT_HOLD_DAYS`, mặc định 30 ngày) và email nhận sao kê của từng đối tác (thiếu email thì không gửi được nhắc nợ).
+- Số tài khoản chi tiết bên MISA / FAST cho doanh thu phòng, ăn uống, spa, giặt là, nước đóng chai (bảng ánh xạ để trống đến khi kế toán trưởng điền).
+- Mục tiêu KPI (`KPI_*`: doanh thu nâng hạng / tháng, % ca khớp tiền, điểm khảo sát, số phòng dọn / tháng, phút dọn phòng vừa trả, % kiểm đạt, % đúng hạn xưởng) và mức thưởng theo điểm.

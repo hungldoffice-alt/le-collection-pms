@@ -44,7 +44,7 @@ export const AUDITOR_READ_ROUTES: RegExp[] = [
   /^\/api\/print-header$/,
   /^\/api\/reports(\/|$)/,
   /^\/api\/accounting\//,
-  /^\/api\/ar\/(accounts|invoices|receipts|statement)/,
+  /^\/api\/ar\/(accounts|invoices|receipts|statement|aging)/,
   /^\/api\/folios\/[0-9a-f-]{36}(\/einvoice-preview)?$/,
   /^\/api\/einvoices\/[0-9a-f-]{36}$/,
   /^\/api\/einvoice-series$/,
