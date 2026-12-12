@@ -1,3 +1,4 @@
+import { matchReceiptInvoiceTx } from '../accounting/three-way-match';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, PurchaseInvoiceStatus, Role, StockDocStatus, StockDocType, VoucherType } from '@lc/db';
 import { addDays, fmtDate, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
@@ -373,9 +374,12 @@ export class InventoryService {
       if (invoice) {
         const sup = await tx.supplier.findUniqueOrThrow({ where: { id: invoice.supplierId } });
         const mainAcc = [...gl].filter((l) => INVENTORY_ACCOUNTS.includes(l.account) && l.debit).sort((a, b) => Number((b.debit ?? 0n) - (a.debit ?? 0n)))[0].account;
-        await tx.purchaseInvoice.create({
-          data: { supplierId: sup.id, propertyId: wh.propertyId, serial: invoice.serial, invoiceNo: invoice.invoiceNo, invoiceDate: toDbDate(invoice.invoiceDate), postingDate: toDbDate(docDate), dueDate: toDbDate(addDays(invoice.invoiceDate, sup.paymentTermDays)), description: `${docNo} ${dto.description}`, expenseAccount: mainAcc, usaliDept: dept, net, vatRateBp: dto.vatRateBp ?? null, vat, total: net + vat, glEntryId: e.id, stockDocId: doc.id, createdBy: u.username },
+        // Phase 49: phiếu nhập theo đơn mua: đối chiếu 3 chiều ngay khi ghi hoá đơn
+        const match = dto.purchaseOrderId ? await matchReceiptInvoiceTx(tx, doc.id, net) : null;
+        const pi = await tx.purchaseInvoice.create({
+          data: { supplierId: sup.id, propertyId: wh.propertyId, serial: invoice.serial, invoiceNo: invoice.invoiceNo, invoiceDate: toDbDate(invoice.invoiceDate), postingDate: toDbDate(docDate), dueDate: toDbDate(addDays(invoice.invoiceDate, sup.paymentTermDays)), description: `${docNo} ${dto.description}`, expenseAccount: mainAcc, usaliDept: dept, net, vatRateBp: dto.vatRateBp ?? null, vat, total: net + vat, glEntryId: e.id, stockDocId: doc.id, createdBy: u.username, purchaseOrderId: dto.purchaseOrderId ?? null, ...(match ? { matchStatus: match.status, matchDetail: match as unknown as Prisma.InputJsonValue } : {}) },
         });
+        if (match?.status === 'VARIANCE') await this.audit.log(tx, { actor: u.username, propertyId: wh.propertyId, action: 'purchase_invoice.match_variance', entity: 'purchase_invoice', entityId: pi.id, after: { docNo, reasons: match.reasons } });
       }
     }
     await this.audit.log(tx, { actor: u.username, propertyId: wh.propertyId, action: `stock_doc.${dto.type.toLowerCase()}`, entity: 'stock_doc', entityId: doc.id, after: { docNo, net, vat, voucherNo, lines: lines.length } });

@@ -1,3 +1,4 @@
+import { runsBackground } from '../common/runtime-role';
 import { fmtDate } from '@lc/shared';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Role } from '@lc/db';
@@ -32,6 +33,7 @@ export class ReportMailerService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
+    if (!runsBackground()) return; // Phase 52: bản sao chỉ phục vụ HTTP không chạy tác vụ nền
     const every = +(process.env.REPORT_EMAIL_INTERVAL_MS ?? 300_000);
     if (every > 0 && process.env.REPORT_EMAIL_TO) this.timer = setInterval(() => void this.tick().catch((e) => this.log.error(e)), every);
   }

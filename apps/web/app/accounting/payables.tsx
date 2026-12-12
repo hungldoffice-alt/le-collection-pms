@@ -9,6 +9,7 @@ import { ExportButtons } from '@/components/pms/export-buttons';
 const dmy = (s: string | null | undefined) => fmtDate(s);
 const n = (s: string) => (s === '0' ? '' : vnd(s));
 const ACCOUNTS = [['131', 'Phải thu khách hàng'], ['331', 'Phải trả người bán'], ['334', 'Phải trả người lao động'], ['3388', 'Phải trả khác (SC)'], ['1388', 'Phải thu khác'], ['141', 'Tạm ứng']] as const;
+const MATCH_VI: Record<string, string> = { MATCHED: 'Khớp PO, nhập kho', VARIANCE: 'Lệch đối chiếu: chặn trả', VARIANCE_APPROVED: 'Đã duyệt chênh lệch' };
 const TYPE_VI: Record<string, string> = { AGENT: 'Đối tác', SUPPLIER: 'Nhà cung cấp', EMPLOYEE: 'Nhân viên', GUEST: 'Khách', NONE: '' };
 
 /** Tab Công nợ: tổng hợp theo đối tượng, sổ chi tiết một đối tượng, tuổi nợ; thu/trả công nợ. */
@@ -119,6 +120,7 @@ export async function Purchases(p: { from: string; to: string; pid: string; prop
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
       <div className="space-y-4">
+        <div className="text-sm"><Link href="/accounting/match" className="text-primary underline-offset-4 hover:underline">Đối chiếu 3 chiều đơn mua / nhập kho / hoá đơn</Link></div>
         <div className="flex justify-between text-sm"><span className="text-muted-foreground">{live.length} hoá đơn · tiền hàng {vnd(sum((i) => i.net))} · thuế {vnd(sum((i) => i.vat))}</span><ExportButtons href={`/accounting/export/purchase-invoices?${qs}`} csv csvLabel="CSV (MISA)" /></div>
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
@@ -128,7 +130,7 @@ export async function Purchases(p: { from: string; to: string; pid: string; prop
               {list.map((i) => (
                 <tr key={i.id} className={cn('border-t border-border', i.status === 'CANCELLED' && 'text-muted-foreground line-through decoration-1')}>
                   <td className="px-3 py-1 text-xs">{dmy(i.invoiceDate)}</td>
-                  <td className="font-mono text-xs">{i.serial}/{i.invoiceNo}</td>
+                  <td className="font-mono text-xs">{i.serial}/{i.invoiceNo}{i.matchStatus && i.matchStatus !== 'NOT_APPLICABLE' && <div className={cn('font-sans', i.matchStatus === 'VARIANCE' ? 'text-destructive' : 'text-muted-foreground')}>{MATCH_VI[i.matchStatus]}</div>}</td>
                   <td className="text-xs">{i.supplier.name}<div className="text-muted-foreground">{i.supplier.taxCode}</div></td>
                   <td className="text-xs">{i.description}<div className="text-muted-foreground">{i.propertyId}</div></td>
                   <td className="font-mono text-xs">{i.expenseAccount}</td>

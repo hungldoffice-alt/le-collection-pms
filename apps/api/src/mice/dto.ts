@@ -16,6 +16,8 @@ export class CreateSpaceDto {
   @IsOptional() @Matches(VND) halfDayRate?: string;
   @IsOptional() @Matches(VND) fullDayRate?: string;
   @IsOptional() @IsBoolean() outdoor?: boolean;
+  @IsOptional() @IsInt() @Min(0) @Max(720) setupMinutes?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(720) teardownMinutes?: number;
 }
 
 export class UpdateSpaceDto {
@@ -26,6 +28,8 @@ export class UpdateSpaceDto {
   @IsOptional() @Matches(VND) fullDayRate?: string;
   @IsOptional() @IsBoolean() outdoor?: boolean;
   @IsOptional() @IsBoolean() isActive?: boolean;
+  @IsOptional() @IsInt() @Min(0) @Max(720) setupMinutes?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(720) teardownMinutes?: number;
 }
 
 export class CreateEventDto {
@@ -74,6 +78,26 @@ export class SessionDto {
   @IsEnum(FunctionSetup) setup: FunctionSetup;
   @IsInt() @Min(1) @Max(5000) pax: number;
   @IsOptional() @IsString() @MaxLength(2000) note?: string;
+  /** Phase 50: phút dựng trước giờ bắt đầu / dọn sau giờ kết thúc; bỏ trống = mặc định của không gian */
+  @IsOptional() @IsInt() @Min(0) @Max(720) setupMinutes?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(720) teardownMinutes?: number;
+}
+
+export class MilestoneDto {
+  @IsString() @MinLength(2) @MaxLength(80) label: string;
+  @Matches(DATE) dueDate: string;
+  @Matches(VND, { message: 'Số tiền là số nguyên VND' }) amount: string;
+}
+
+export class MilestonesDto {
+  @IsArray() @ArrayMaxSize(12) @ValidateNested({ each: true }) @Type(() => MilestoneDto) milestones: MilestoneDto[];
+}
+
+export class TaskQuery {
+  @IsOptional() @IsIn(['FNB', 'AV_ENGINEERING', 'SETUP', 'OTHER']) department?: string;
+  @Matches(DATE) from: string;
+  @Matches(DATE) to: string;
+  @IsOptional() @IsIn(['OPEN', 'DONE', 'ALL']) status?: string;
 }
 
 export class ItemDto {

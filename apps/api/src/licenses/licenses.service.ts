@@ -1,3 +1,4 @@
+import { runsBackground } from '../common/runtime-role';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ComplianceKind } from '@lc/db';
 import { addDays, fmtDate, fromDbDate, nightsBetween, toDbDate, type IsoDate } from '@lc/shared';
@@ -41,6 +42,7 @@ export class LicensesService implements OnModuleInit, OnModuleDestroy {
   constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly redis: RedisService) {}
 
   onModuleInit() {
+    if (!runsBackground()) return; // Phase 52: bản sao chỉ phục vụ HTTP không chạy tác vụ nền
     const every = +(process.env.COMPLIANCE_CHECK_INTERVAL_MS ?? 6 * 3600_000); // chạy vài lần mỗi ngày, mỗi mốc chỉ báo một lần
     if (every > 0) {
       this.timer = setInterval(() => void this.runCheck().catch((e) => this.log.error(e)), every);

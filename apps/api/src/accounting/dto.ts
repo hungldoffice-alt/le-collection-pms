@@ -87,6 +87,19 @@ export class PurchaseInvoiceDto {
   @IsOptional() @IsIn([0, 500, 800, 1000]) vatRateBp?: number;
   /** Tiền thuế ghi trên hoá đơn; bỏ trống = tự tính */
   @IsOptional() @Matches(VND) vat?: string;
+  /** Phase 49: hoá đơn của đơn mua nào (đối chiếu 3 chiều với đơn mua và phiếu nhập kho) */
+  @IsOptional() @IsUUID() purchaseOrderId?: string;
+}
+
+/** Phase 49: quản lý ký duyệt chênh lệch đối chiếu 3 chiều */
+export class ApproveVarianceDto {
+  @IsString() @MinLength(10) @MaxLength(500) reason: string;
+}
+
+export class MatchQuery {
+  @IsOptional() @IsIn(['VARIANCE', 'VARIANCE_APPROVED', 'MATCHED', 'NOT_APPLICABLE']) status?: string;
+  @IsOptional() @IsString() propertyId?: string;
+  @IsOptional() @IsUUID() supplierId?: string;
 }
 
 export class CancelInvoiceDto {
@@ -112,6 +125,8 @@ export class SettlementDto {
   @Matches(DATE) postingDate: string;
   @IsOptional() @IsString() propertyId?: string;
   @IsOptional() @IsString() @MaxLength(300) description?: string;
+  /** Phase 49: các hoá đơn được trả bằng khoản chi này (trả NCC); hoá đơn lệch đối chiếu chưa duyệt thì bị chặn */
+  @IsOptional() @IsArray() @ArrayMaxSize(100) @IsUUID('all', { each: true }) purchaseInvoiceIds?: string[];
 }
 
 export class PartnerQuery {

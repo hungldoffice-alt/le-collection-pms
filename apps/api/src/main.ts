@@ -4,9 +4,16 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { setupApp } from './setup-app';
+import { RedisIoAdapter, realtimeRedisEnabled } from './realtime/redis-io.adapter';
 
 async function bootstrap() {
   const app = setupApp(await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true }));
+  // Phase 52: nhiều bản sao API sau cân bằng tải: socket.io dùng chung qua Redis
+  if (realtimeRedisEnabled()) {
+    const adapter = new RedisIoAdapter(app);
+    adapter.connect();
+    app.useWebSocketAdapter(adapter);
+  }
   // Sau reverse proxy (Caddy trong deploy/): lấy IP thật của khách từ X-Forwarded-For để giới hạn tần suất đặt phòng online
   if (process.env.TRUST_PROXY) app.set('trust proxy', +process.env.TRUST_PROXY || process.env.TRUST_PROXY);
   app.enableCors({ origin: process.env.WEB_ORIGIN?.split(',') ?? ['http://localhost:3000'] });

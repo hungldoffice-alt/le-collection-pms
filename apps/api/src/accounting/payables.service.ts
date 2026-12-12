@@ -1,12 +1,13 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { NormalSide, Prisma, PurchaseInvoiceStatus } from '@lc/db';
+import { NormalSide, Prisma, PurchaseInvoiceStatus, PurchaseMatchStatus } from '@lc/db';
 import { addDays, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AccountingService } from './accounting.service';
-import { CancelInvoiceDto, PurchaseInvoiceDto, SettlementDto, SupplierDto, UpdateSupplierDto } from './dto';
+import { ApproveVarianceDto, CancelInvoiceDto, PurchaseInvoiceDto, SettlementDto, SupplierDto, UpdateSupplierDto } from './dto';
+import { matchManualInvoiceTx, readyForPayment } from './three-way-match';
 import { LedgerService } from './ledger.service';
 
 /** Tài khoản được ghi Nợ từ hoá đơn mua vào: vật tư, hàng hoá, TSCĐ, XDCB, chi phí trả trước, chi phí SXKD, chi phí khác. */
@@ -89,8 +90,16 @@ export class PayablesService {
     const dup = await this.prisma.purchaseInvoice.findUnique({ where: { supplierId_serial_invoiceNo: { supplierId: supplier.id, serial, invoiceNo: dto.invoiceNo } } });
     if (dup) throw new ConflictException(`Hoá đơn ${serial} số ${dto.invoiceNo} của ${supplier.name} đã nhập`);
 
+    if (dto.purchaseOrderId) {
+      const po = await this.prisma.purchaseOrder.findUnique({ where: { id: dto.purchaseOrderId }, select: { supplierId: true, propertyId: true, status: true } });
+      if (!po || po.propertyId !== dto.propertyId) throw new BadRequestException('Đơn mua không thuộc cơ sở này');
+      if (po.supplierId !== supplier.id) throw new BadRequestException('Đơn mua của nhà cung cấp khác');
+      if (po.status === 'CANCELLED') throw new BadRequestException('Đơn mua đã huỷ');
+    }
+
     await this.prisma.$transaction(async (tx) => {
       const desc = `${dto.description} (HĐ ${serial}/${dto.invoiceNo})`;
+      const match = dto.purchaseOrderId ? await matchManualInvoiceTx(tx, dto.purchaseOrderId, net) : null;
       const e = await this.ledger.postTx(tx, {
         voucherType: 'TH',
         postingDate,
@@ -108,17 +117,72 @@ export class PayablesService {
         ],
       });
       await tx.purchaseInvoice.create({
-        data: { id, supplierId: supplier.id, propertyId: dto.propertyId, serial, invoiceNo: dto.invoiceNo, invoiceDate: toDbDate(dto.invoiceDate), postingDate: toDbDate(postingDate), dueDate: toDbDate(dueDate), description: dto.description, expenseAccount: dto.expenseAccount, usaliDept: dto.usaliDept ?? null, net, vatRateBp: rate, vat, total, glEntryId: e.id, createdBy: u.username },
+        data: { id, supplierId: supplier.id, propertyId: dto.propertyId, serial, invoiceNo: dto.invoiceNo, invoiceDate: toDbDate(dto.invoiceDate), postingDate: toDbDate(postingDate), dueDate: toDbDate(dueDate), description: dto.description, expenseAccount: dto.expenseAccount, usaliDept: dto.usaliDept ?? null, net, vatRateBp: rate, vat, total, glEntryId: e.id, createdBy: u.username, purchaseOrderId: dto.purchaseOrderId ?? null, ...(match ? { matchStatus: match.status, matchDetail: match as unknown as Prisma.InputJsonValue } : {}) },
       });
+      if (match?.status === PurchaseMatchStatus.VARIANCE) await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'purchase_invoice.match_variance', entity: 'purchase_invoice', entityId: id, after: { reasons: match.reasons } });
       await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'purchase_invoice.create', entity: 'purchase_invoice', entityId: id, after: { supplier: supplier.code, serial, invoiceNo: dto.invoiceNo, total, voucherNo: e.voucherNo } });
     });
     return this.invoice(id);
   }
 
   async invoice(id: string) {
-    const i = await this.prisma.purchaseInvoice.findUnique({ where: { id }, include: { supplier: { select: { code: true, name: true, taxCode: true } } } });
+    const i = await this.prisma.purchaseInvoice.findUnique({ where: { id }, include: { supplier: { select: { code: true, name: true, taxCode: true } }, purchaseOrder: { select: { orderNo: true } } } });
     if (!i) throw new NotFoundException('Không có hoá đơn');
-    return i;
+    return { ...i, readyForPayment: readyForPayment(i) };
+  }
+
+  // ------------------------------------------------------------ Phase 49: đối chiếu 3 chiều
+
+  /** Danh sách hoá đơn theo trạng thái đối chiếu (mặc định: đang lệch, chờ quản lý duyệt). */
+  async matchQueue(q: { status?: string; propertyId?: string; supplierId?: string }) {
+    const list = await this.prisma.purchaseInvoice.findMany({
+      where: { matchStatus: (q.status as PurchaseMatchStatus | undefined) ?? PurchaseMatchStatus.VARIANCE, status: PurchaseInvoiceStatus.POSTED, propertyId: q.propertyId, supplierId: q.supplierId },
+      include: { supplier: { select: { code: true, name: true } }, purchaseOrder: { select: { orderNo: true } } },
+      orderBy: [{ invoiceDate: 'asc' }],
+      take: 500,
+    });
+    return list.map((i) => ({ ...i, readyForPayment: readyForPayment(i) }));
+  }
+
+  /**
+   * Quản lý ký duyệt chênh lệch: hoá đơn chuyển VARIANCE_APPROVED và được thanh toán. Người lập hoá đơn không tự duyệt.
+   * Quyền AP.MATCH.APPROVE (quản lý), nhật ký nhạy cảm.
+   */
+  async approveVariance(id: string, dto: ApproveVarianceDto, u: AuthUser) {
+    const inv = await this.invoice(id);
+    this.acc.assertScope(u, inv.propertyId);
+    if (inv.status !== PurchaseInvoiceStatus.POSTED) throw new ConflictException('Hoá đơn đã huỷ');
+    if (inv.matchStatus !== PurchaseMatchStatus.VARIANCE) throw new ConflictException('Hoá đơn không có chênh lệch chờ duyệt');
+    if (inv.createdBy && inv.createdBy === u.username) throw new ConflictException('Người lập hoá đơn không tự duyệt chênh lệch: nhờ quản lý khác');
+    await this.prisma.$transaction(async (tx) => {
+      const n = await tx.purchaseInvoice.updateMany({ where: { id, matchStatus: PurchaseMatchStatus.VARIANCE }, data: { matchStatus: PurchaseMatchStatus.VARIANCE_APPROVED, varianceApprovedBy: u.username, varianceApprovedAt: new Date(), varianceReason: dto.reason.trim() } });
+      if (n.count !== 1) throw new ConflictException('Hoá đơn vừa được duyệt');
+      await this.audit.log(tx, { actor: u.username, propertyId: inv.propertyId, action: 'purchase_invoice.variance_approve', entity: 'purchase_invoice', entityId: id, before: { matchStatus: inv.matchStatus, detail: inv.matchDetail }, after: { reason: dto.reason.trim() }, sensitive: true });
+    });
+    return this.invoice(id);
+  }
+
+  /**
+   * Chặn trả NCC khi còn hoá đơn lệch chưa duyệt: khoản trả không vượt công nợ 331 của NCC trừ tổng hoá đơn đang lệch.
+   * Nếu chỉ định hoá đơn được trả thì mọi hoá đơn đó phải sẵn sàng thanh toán.
+   */
+  private async assertPayable(tx: Prisma.TransactionClient, supplierId: string, amount: bigint, invoiceIds?: string[]) {
+    if (invoiceIds?.length) {
+      const list = await tx.purchaseInvoice.findMany({ where: { id: { in: invoiceIds } }, select: { id: true, serial: true, invoiceNo: true, supplierId: true, status: true, matchStatus: true } });
+      if (list.length !== new Set(invoiceIds).size) throw new BadRequestException('Có hoá đơn không tồn tại');
+      for (const i of list) {
+        if (i.supplierId !== supplierId) throw new BadRequestException(`Hoá đơn ${i.serial}/${i.invoiceNo} của nhà cung cấp khác`);
+        if (!readyForPayment(i)) throw new ConflictException(`Hoá đơn ${i.serial}/${i.invoiceNo} ${i.status !== 'POSTED' ? 'đã huỷ' : 'lệch đối chiếu PO / nhập kho, chờ quản lý duyệt chênh lệch'}`);
+      }
+    }
+    const held = await tx.purchaseInvoice.aggregate({ where: { supplierId, status: PurchaseInvoiceStatus.POSTED, matchStatus: PurchaseMatchStatus.VARIANCE }, _sum: { total: true } });
+    const heldTotal = held._sum.total ?? 0n;
+    if (heldTotal === 0n) return;
+    const [r] = await tx.$queryRaw<{ bal: bigint | null }[]>`
+      SELECT SUM(l.credit - l.debit)::bigint AS bal FROM gl_lines l
+      WHERE l.account_code LIKE '331%' AND l.partner_type = 'SUPPLIER' AND l.partner_id = ${supplierId}`;
+    const payable = (r?.bal ?? 0n) - heldTotal;
+    if (amount > payable) throw new ConflictException(`Nhà cung cấp còn ${heldTotal} ₫ hoá đơn lệch đối chiếu chưa được duyệt: chỉ trả được tối đa ${payable > 0n ? payable : 0n} ₫`);
   }
 
   /** Huỷ hoá đơn đã nhập: lập bút toán đảo ở ngày chỉ định (kỳ cũ đã khoá thì ghi vào kỳ đang mở). */
@@ -152,6 +216,7 @@ export class PayablesService {
     const description = dto.description?.trim() || (receive ? `Thu tiền công nợ ${name}` : `Trả tiền ${name}`);
     const partner = { partnerType: dto.partnerType, partnerId: dto.partnerId };
     const id = await this.prisma.$transaction(async (tx) => {
+      if (!receive) await this.assertPayable(tx, dto.partnerId, amount, dto.purchaseInvoiceIds);
       const e = await this.ledger.postTx(tx, {
         voucherType,
         postingDate: dto.postingDate as IsoDate,
@@ -164,7 +229,7 @@ export class PayablesService {
           ? [{ account: cash, debit: amount, description }, { account: '131', credit: amount, description, ...partner }]
           : [{ account: '331', debit: amount, description, ...partner }, { account: cash, credit: amount, description }],
       });
-      await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'gl.settlement', entity: 'gl_entry', entityId: e.id, after: { voucherNo: e.voucherNo, partner: name, amount } });
+      await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'gl.settlement', entity: 'gl_entry', entityId: e.id, after: { voucherNo: e.voucherNo, partner: name, amount, invoices: dto.purchaseInvoiceIds } });
       return e.id;
     });
     return this.acc.entry(id);

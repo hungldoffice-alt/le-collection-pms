@@ -1,5 +1,7 @@
+import { JobQueueService } from '../jobs/job-queue.service';
+import { runsBackground } from '../common/runtime-role';
 import { fmtDate } from '@lc/shared';
-import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ReportFrequency, ReportPeriod, type ReportSchedule } from '@lc/db';
 import { addDays, type IsoDate } from '@lc/shared';
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
@@ -95,11 +97,16 @@ export class ReportSchedulesService implements OnModuleInit, OnModuleDestroy {
     private readonly reports: ReportsService,
     private readonly audit: AuditService,
     private readonly ex: ExportService,
+    @Optional() private readonly jobs?: JobQueueService,
   ) {}
 
   onModuleInit() {
+    this.jobs?.register('report-schedules.tick', () => this.tick());
+    if (!runsBackground()) return; // Phase 52: bản sao chỉ phục vụ HTTP không chạy tác vụ nền
     const every = +(process.env.REPORT_EMAIL_INTERVAL_MS ?? 300_000);
-    if (every > 0 && this.email.configured()) this.timer = setInterval(() => void this.tick().catch((e) => this.log.error(e)), every);
+    // Phase 52: lập và gửi báo cáo định kỳ (Excel lớn) qua hàng đợi khi có Redis queue
+    const tick = () => (this.jobs?.mode() === 'redis' ? this.jobs.enqueue('report-schedules.tick', { actor: 'system:report-schedules' }) : this.tick());
+    if (every > 0 && this.email.configured()) this.timer = setInterval(() => void tick().catch((e) => this.log.error(e)), every);
   }
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);

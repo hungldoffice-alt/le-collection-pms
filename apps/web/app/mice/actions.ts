@@ -33,3 +33,5 @@ export type RoomingRow = { line: number; fullName: string; roomType: string | nu
 export const roomingList = (id: string, rows: Record<string, unknown>[], dryRun: boolean) => run(() => send<{ created: boolean; errors: number; rows: RoomingRow[] }>(`/events/${id}/rooming-list`, 'POST', { rows, dryRun }));
 export const groupCheckIn = (id: string) => run(() => send<{ done: string[]; failed: { code: string; error: string }[] }>(`/events/${id}/check-in`, 'POST', {}));
 export const groupCheckOut = (id: string) => run(() => send<{ done: string[]; failed: { code: string; error: string }[] }>(`/events/${id}/check-out`, 'POST', {}));
+export const setMilestones = (id: string, milestones: { label: string; dueDate: string; amount: string }[]) => run(() => send(`/events/${id}/deposit-milestones`, 'PUT', { milestones }));
+export const completeTask = (id: string) => run(() => send(`/event-tasks/${id}/done`, 'POST'));

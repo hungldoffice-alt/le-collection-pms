@@ -23,6 +23,18 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-8',
+    date: '2026-12-12',
+    title: 'Đối chiếu mua hàng, việc sự kiện theo bộ phận, chứng chỉ quy trình',
+    prs: 'Gia cố Phase 49–52',
+    items: [
+      { kind: 'Mới', text: 'Đối chiếu 3 chiều: hoá đơn nhà cung cấp được so với đơn mua và phiếu nhập kho. Lệch giá hoặc lệch tiền quá ngưỡng thì không trả tiền được cho đến khi quản lý ghi lý do duyệt. Xem ở Kế toán > Đối chiếu 3 chiều.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Sự kiện: mỗi buổi có thời gian dựng trước và dọn sau; hệ thống không cho sự kiện khác chen vào khoảng đó. Phát hành BEO sẽ tạo việc cho bếp, kỹ thuật và đội dựng / dọn ở trang Việc sự kiện theo bộ phận; làm xong thì bấm Xong.', roles: [SA, MG, FNB, HK] },
+      { kind: 'Mới', text: 'Sự kiện: đặt các mốc cọc (ký hợp đồng, trước 7 ngày…); hệ thống tự đối chiếu với tiền đã thu trên folio tổng và báo mốc quá hạn.', roles: [SA, MG, AC] },
+      { kind: 'Mới', text: 'Nhân sự > Chứng chỉ SOP: quản lý cấp chứng chỉ cho người được chạy Night Audit, hoàn tiền mặt, duyệt giá dưới sàn. Hiện chỉ ghi nhận; khi công ty bật bắt buộc, người chưa có chứng chỉ sẽ bị chặn ở các thao tác này.', roles: [MG, HR, FO] },
+    ],
+  },
+  {
     id: '2026-12-12-7',
     date: '2026-12-12',
     title: 'Đưa đón, hoa hồng spa, giấy phép, bảng điều hành chuỗi',

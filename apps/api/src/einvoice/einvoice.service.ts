@@ -1,3 +1,4 @@
+import { runsBackground } from '../common/runtime-role';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { BuyerType, EInvoiceKind as K, EInvoiceStatus as S, FolioStatus, Prisma, Role } from '@lc/db';
 import { randomBytes } from 'crypto';
@@ -38,6 +39,7 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
+    if (!runsBackground()) return; // Phase 52: bản sao chỉ phục vụ HTTP không chạy tác vụ nền
     const every = +(process.env.EINVOICE_INTERVAL_MS ?? 300_000);
     if (every > 0) this.timer = setInterval(() => void this.run().catch((e) => this.log.error(e)), every);
   }

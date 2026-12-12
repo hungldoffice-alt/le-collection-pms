@@ -1,13 +1,18 @@
+import { assertSopCert } from '../sop/sop-cert';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Perm } from '../auth/decorators';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
-import { Role } from '@lc/db';
+import { PaymentMethod, Role } from '@lc/db';
 import { FxAdjustDto, PaymentDto, PostChargeDto, RebateDto, TransferDto, VoidDto } from './dto';
 import { FolioService } from './folio.service';
+import { PrismaService } from '../prisma/prisma.service';
 
 @Controller()
 export class FolioController {
-  constructor(private readonly folio: FolioService) {}
+  constructor(
+    private readonly folio: FolioService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   @Allow(R.CASHIER, 'folio')
   @Get('folios/:id')
@@ -25,7 +30,9 @@ export class FolioController {
   @Allow(R.CASHIER, 'folio')
   @Post('folios/:id/payments')
   @Perm('CH.PAYMENT')
-  pay(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PaymentDto, @CurrentUser() u?: AuthUser) {
+  async pay(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PaymentDto, @CurrentUser() u?: AuthUser) {
+    // Phase 51: hoàn tiền mặt (số âm, tiền mặt) cần chứng chỉ SOP thu ngân khi bật SOP_CERT_ENFORCE
+    if (dto.method === PaymentMethod.CASH && ((dto.amount ?? '').startsWith('-') || (dto.foreignAmount ?? '').startsWith('-'))) await assertSopCert(this.prisma, u, 'SOP_CASHIER');
     return this.folio.pay(id, dto, u?.username);
   }
 

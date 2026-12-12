@@ -12,3 +12,4 @@ export * from './confirm';
 export * from './id-scan';
 export * from './property';
 export * from './promo';
+export * from './sop';

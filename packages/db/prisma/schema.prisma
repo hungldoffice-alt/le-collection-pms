@@ -1093,41 +1093,42 @@ enum EmploymentStatus {
 
 /// Hồ sơ nhân viên (tối thiểu cho chia SC; mở rộng HR sau). Dữ liệu cá nhân: chỉ quản lý, kế toán xem.
 model Employee {
-  id          String               @id @default(uuid()) @db.Uuid
-  code        String               @unique
-  fullName    String               @map("full_name")
-  propertyId  String               @map("property_id") // cơ sở làm việc chính, quỹ SC của cơ sở này
-  department  String // FO, HK, FB, SPA, KITCHEN, ENG, ADMIN…
-  position    String
-  gradeId     String               @map("grade_id") @db.Uuid
-  phone       String?
-  startDate   DateTime             @map("start_date") @db.Date
-  endDate     DateTime?            @map("end_date") @db.Date
-  status      EmploymentStatus     @default(ACTIVE)
-  userId      String?              @unique @map("user_id") @db.Uuid
-  createdAt   DateTime             @default(now()) @map("created_at")
+  id                String               @id @default(uuid()) @db.Uuid
+  code              String               @unique
+  fullName          String               @map("full_name")
+  propertyId        String               @map("property_id") // cơ sở làm việc chính, quỹ SC của cơ sở này
+  department        String // FO, HK, FB, SPA, KITCHEN, ENG, ADMIN…
+  position          String
+  gradeId           String               @map("grade_id") @db.Uuid
+  phone             String?
+  startDate         DateTime             @map("start_date") @db.Date
+  endDate           DateTime?            @map("end_date") @db.Date
+  status            EmploymentStatus     @default(ACTIVE)
+  userId            String?              @unique @map("user_id") @db.Uuid
+  sopCertifications SopCertification[]
+  createdAt         DateTime             @default(now()) @map("created_at")
   // hồ sơ mở rộng (PR 39): dữ liệu cá nhân, chỉ nhân sự / quản lý / kế toán xem
-  gender      String? // M | F | O
-  birthDate   DateTime?            @map("birth_date") @db.Date
-  idNumber    String?              @map("id_number") // CCCD
-  idIssuedOn  DateTime?            @map("id_issued_on") @db.Date
-  address     String?
-  email       String?
-  taxCode     String?              @map("tax_code") // MST cá nhân (= số CCCD từ 07/2025)
-  insuranceNo String?              @map("insurance_no") // mã số BHXH
-  bankName    String?              @map("bank_name")
-  bankAccount String?              @map("bank_account")
-  dependents  Int                  @default(0) // số người phụ thuộc đăng ký giảm trừ
-  grade       ScGrade              @relation(fields: [gradeId], references: [id])
-  scEntries   ScEntry[]
-  contracts   EmploymentContract[]
-  roster      RosterEntry[]
-  attendance  Attendance[]
-  leaves      LeaveRequest[]
-  payslips    PayrollLine[]
-  compCredits CompLeaveCredit[]
-  trainings   TrainingRecord[]
-  driverJobs  TransferJob[]
+  gender            String? // M | F | O
+  birthDate         DateTime?            @map("birth_date") @db.Date
+  idNumber          String?              @map("id_number") // CCCD
+  idIssuedOn        DateTime?            @map("id_issued_on") @db.Date
+  address           String?
+  email             String?
+  taxCode           String?              @map("tax_code") // MST cá nhân (= số CCCD từ 07/2025)
+  insuranceNo       String?              @map("insurance_no") // mã số BHXH
+  bankName          String?              @map("bank_name")
+  bankAccount       String?              @map("bank_account")
+  dependents        Int                  @default(0) // số người phụ thuộc đăng ký giảm trừ
+  grade             ScGrade              @relation(fields: [gradeId], references: [id])
+  scEntries         ScEntry[]
+  contracts         EmploymentContract[]
+  roster            RosterEntry[]
+  attendance        Attendance[]
+  leaves            LeaveRequest[]
+  payslips          PayrollLine[]
+  compCredits       CompLeaveCredit[]
+  trainings         TrainingRecord[]
+  driverJobs        TransferJob[]
 
   @@index([propertyId, status])
   @@map("employees")
@@ -1482,33 +1483,42 @@ enum PurchaseInvoiceStatus {
 
 /// Hoá đơn mua vào: ghi Nợ chi phí/vật tư + Nợ 1331, Có 331 theo nhà cung cấp. Huỷ = bút toán đảo.
 model PurchaseInvoice {
-  id             String                @id @default(uuid()) @db.Uuid
-  supplierId     String                @map("supplier_id") @db.Uuid
-  propertyId     String                @map("property_id")
-  serial         String // ký hiệu hoá đơn
-  invoiceNo      String                @map("invoice_no")
-  invoiceDate    DateTime              @map("invoice_date") @db.Date
-  postingDate    DateTime              @map("posting_date") @db.Date
-  dueDate        DateTime              @map("due_date") @db.Date
-  description    String
-  expenseAccount String                @map("expense_account")
-  usaliDept      String?               @map("usali_dept")
-  net            BigInt
-  vatRateBp      Int?                  @map("vat_rate_bp") // null = không chịu thuế
-  vat            BigInt                @default(0)
-  total          BigInt
-  status         PurchaseInvoiceStatus @default(POSTED)
-  glEntryId      String?               @map("gl_entry_id") @db.Uuid
-  cancelEntryId  String?               @map("cancel_entry_id") @db.Uuid
-  cancelReason   String?               @map("cancel_reason")
-  stockDocId     String?               @unique @map("stock_doc_id") @db.Uuid // hoá đơn ghi từ phiếu nhập kho: huỷ ở phiếu kho
-  createdBy      String?               @map("created_by")
-  createdAt      DateTime              @default(now()) @map("created_at")
-  supplier       Supplier              @relation(fields: [supplierId], references: [id])
-  property       Property              @relation(fields: [propertyId], references: [id])
+  id                 String                @id @default(uuid()) @db.Uuid
+  supplierId         String                @map("supplier_id") @db.Uuid
+  propertyId         String                @map("property_id")
+  serial             String // ký hiệu hoá đơn
+  invoiceNo          String                @map("invoice_no")
+  invoiceDate        DateTime              @map("invoice_date") @db.Date
+  postingDate        DateTime              @map("posting_date") @db.Date
+  dueDate            DateTime              @map("due_date") @db.Date
+  description        String
+  expenseAccount     String                @map("expense_account")
+  usaliDept          String?               @map("usali_dept")
+  net                BigInt
+  vatRateBp          Int?                  @map("vat_rate_bp") // null = không chịu thuế
+  vat                BigInt                @default(0)
+  total              BigInt
+  status             PurchaseInvoiceStatus @default(POSTED)
+  glEntryId          String?               @map("gl_entry_id") @db.Uuid
+  cancelEntryId      String?               @map("cancel_entry_id") @db.Uuid
+  cancelReason       String?               @map("cancel_reason")
+  stockDocId         String?               @unique @map("stock_doc_id") @db.Uuid // hoá đơn ghi từ phiếu nhập kho: huỷ ở phiếu kho
+  createdBy          String?               @map("created_by")
+  createdAt          DateTime              @default(now()) @map("created_at")
+  /// Phase 49: đối chiếu 3 chiều đơn mua (PO) / phiếu nhập (GRN) / hoá đơn
+  purchaseOrderId    String?               @map("purchase_order_id") @db.Uuid
+  matchStatus        PurchaseMatchStatus   @default(NOT_APPLICABLE) @map("match_status")
+  matchDetail        Json?                 @map("match_detail")
+  varianceApprovedBy String?               @map("variance_approved_by")
+  varianceApprovedAt DateTime?             @map("variance_approved_at")
+  varianceReason     String?               @map("variance_reason")
+  purchaseOrder      PurchaseOrder?        @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  supplier           Supplier              @relation(fields: [supplierId], references: [id])
+  property           Property              @relation(fields: [propertyId], references: [id])
 
   @@unique([supplierId, serial, invoiceNo])
   @@index([postingDate])
+  @@index([supplierId, matchStatus])
   @@map("purchase_invoices")
 }
 
@@ -1572,18 +1582,21 @@ enum BeoCategory {
 
 /// Không gian tổ chức sự kiện của một cơ sở: phòng họp, sảnh tiệc, bãi cỏ, bãi biển.
 model FunctionSpace {
-  id          String         @id @default(uuid()) @db.Uuid
-  propertyId  String         @map("property_id")
-  code        String
-  name        String
-  areaM2      Int?           @map("area_m2")
-  capacity    Json // sức chứa theo kiểu bố trí: { "THEATRE": 120, "BANQUET": 80 }
-  halfDayRate BigInt         @default(0) @map("half_day_rate") // giá thuê nửa ngày, đã gồm phí phục vụ và VAT
-  fullDayRate BigInt         @default(0) @map("full_day_rate")
-  outdoor     Boolean        @default(false)
-  isActive    Boolean        @default(true) @map("is_active")
-  property    Property       @relation(fields: [propertyId], references: [id])
-  sessions    EventSession[]
+  id              String         @id @default(uuid()) @db.Uuid
+  propertyId      String         @map("property_id")
+  code            String
+  name            String
+  areaM2          Int?           @map("area_m2")
+  capacity        Json // sức chứa theo kiểu bố trí: { "THEATRE": 120, "BANQUET": 80 }
+  halfDayRate     BigInt         @default(0) @map("half_day_rate") // giá thuê nửa ngày, đã gồm phí phục vụ và VAT
+  fullDayRate     BigInt         @default(0) @map("full_day_rate")
+  outdoor         Boolean        @default(false)
+  isActive        Boolean        @default(true) @map("is_active")
+  /// Phase 50: thời gian dựng / dọn mặc định cho buổi mới
+  setupMinutes    Int            @default(0) @map("setup_minutes")
+  teardownMinutes Int            @default(0) @map("teardown_minutes")
+  property        Property       @relation(fields: [propertyId], references: [id])
+  sessions        EventSession[]
 
   @@unique([propertyId, code])
   @@map("function_spaces")
@@ -1598,36 +1611,38 @@ enum BillingRoute {
 }
 
 model Event {
-  id              String           @id @default(uuid()) @db.Uuid
-  code            String           @unique
-  propertyId      String           @map("property_id")
-  name            String
-  kind            String           @default("MEETING") // MEETING, CONFERENCE, WEDDING, GALA, INCENTIVE, TEAM_BUILDING, OTHER
-  status          EventStatus      @default(INQUIRY)
-  agentId         String?          @map("agent_id") @db.Uuid // công ty / đại lý đặt sự kiện (thu công nợ)
-  contactName     String           @map("contact_name")
-  contactPhone    String?          @map("contact_phone")
-  contactEmail    String?          @map("contact_email")
-  pax             Int
-  startDate       DateTime         @map("start_date") @db.Date
-  endDate         DateTime         @map("end_date") @db.Date
-  optionDate      DateTime?        @map("option_date") @db.Date // hạn giữ chỗ TENTATIVE
-  blockCutoff     DateTime?        @map("block_cutoff") @db.Date // sau ngày này khối phòng chưa đặt tự nhả
-  depositRequired BigInt           @default(0) @map("deposit_required")
-  folioId         String?          @unique @map("folio_id") @db.Uuid // folio tổng, mở khi DEFINITE
-  roomBilling     BillingRoute     @default(GUEST) @map("room_billing") // mặc định cho phòng đoàn đặt mới
-  beoVersion      Int              @default(0) @map("beo_version")
-  note            String?
-  lostReason      String?          @map("lost_reason")
-  createdAt       DateTime         @default(now()) @map("created_at")
-  createdBy       String?          @map("created_by")
-  property        Property         @relation(fields: [propertyId], references: [id])
-  agent           SalesAgent?      @relation(fields: [agentId], references: [id], onDelete: Restrict)
-  folio           Folio?           @relation(fields: [folioId], references: [id])
-  sessions        EventSession[]
-  blocks          EventRoomBlock[]
-  beos            BeoVersion[]
-  reservations    Reservation[]
+  id                String                  @id @default(uuid()) @db.Uuid
+  code              String                  @unique
+  propertyId        String                  @map("property_id")
+  name              String
+  kind              String                  @default("MEETING") // MEETING, CONFERENCE, WEDDING, GALA, INCENTIVE, TEAM_BUILDING, OTHER
+  status            EventStatus             @default(INQUIRY)
+  agentId           String?                 @map("agent_id") @db.Uuid // công ty / đại lý đặt sự kiện (thu công nợ)
+  contactName       String                  @map("contact_name")
+  contactPhone      String?                 @map("contact_phone")
+  contactEmail      String?                 @map("contact_email")
+  pax               Int
+  startDate         DateTime                @map("start_date") @db.Date
+  endDate           DateTime                @map("end_date") @db.Date
+  optionDate        DateTime?               @map("option_date") @db.Date // hạn giữ chỗ TENTATIVE
+  blockCutoff       DateTime?               @map("block_cutoff") @db.Date // sau ngày này khối phòng chưa đặt tự nhả
+  depositRequired   BigInt                  @default(0) @map("deposit_required")
+  folioId           String?                 @unique @map("folio_id") @db.Uuid // folio tổng, mở khi DEFINITE
+  roomBilling       BillingRoute            @default(GUEST) @map("room_billing") // mặc định cho phòng đoàn đặt mới
+  beoVersion        Int                     @default(0) @map("beo_version")
+  note              String?
+  lostReason        String?                 @map("lost_reason")
+  createdAt         DateTime                @default(now()) @map("created_at")
+  createdBy         String?                 @map("created_by")
+  property          Property                @relation(fields: [propertyId], references: [id])
+  agent             SalesAgent?             @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  folio             Folio?                  @relation(fields: [folioId], references: [id])
+  sessions          EventSession[]
+  blocks            EventRoomBlock[]
+  beos              BeoVersion[]
+  reservations      Reservation[]
+  tasks             EventTask[]
+  depositMilestones EventDepositMilestone[]
 
   @@index([propertyId, startDate])
   @@index([status])
@@ -1636,21 +1651,27 @@ model Event {
 
 /// Một buổi của sự kiện tại một không gian. Buổi đang giữ chỗ (holds_space) không được chồng giờ trên cùng không gian.
 model EventSession {
-  id         String        @id @default(uuid()) @db.Uuid
-  eventId    String        @map("event_id") @db.Uuid
-  spaceId    String        @map("space_id") @db.Uuid
-  title      String
-  date       DateTime      @db.Date // ngày kinh doanh ghi doanh thu buổi này
-  startsAt   DateTime      @map("starts_at") @db.Timestamptz(6)
-  endsAt     DateTime      @map("ends_at") @db.Timestamptz(6)
-  setup      FunctionSetup
-  pax        Int
-  holdsSpace Boolean       @default(false) @map("holds_space") // TENTATIVE/DEFINITE và buổi chưa huỷ
-  cancelled  Boolean       @default(false)
-  note       String? // ghi chú vận hành chung
-  event      Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  space      FunctionSpace @relation(fields: [spaceId], references: [id])
-  items      EventItem[]
+  id              String        @id @default(uuid()) @db.Uuid
+  eventId         String        @map("event_id") @db.Uuid
+  spaceId         String        @map("space_id") @db.Uuid
+  title           String
+  date            DateTime      @db.Date // ngày kinh doanh ghi doanh thu buổi này
+  startsAt        DateTime      @map("starts_at") @db.Timestamptz(6)
+  endsAt          DateTime      @map("ends_at") @db.Timestamptz(6)
+  setup           FunctionSetup
+  pax             Int
+  holdsSpace      Boolean       @default(false) @map("holds_space") // TENTATIVE/DEFINITE và buổi chưa huỷ
+  cancelled       Boolean       @default(false)
+  note            String? // ghi chú vận hành chung
+  /// Phase 50: thời gian dựng / dọn; không gian bị giữ trong [bắt đầu − dựng, kết thúc + dọn) (trigger tính block_*)
+  setupMinutes    Int           @default(0) @map("setup_minutes")
+  teardownMinutes Int           @default(0) @map("teardown_minutes")
+  blockStartsAt   DateTime?     @map("block_starts_at") @db.Timestamptz(6)
+  blockEndsAt     DateTime?     @map("block_ends_at") @db.Timestamptz(6)
+  tasks           EventTask[]
+  event           Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  space           FunctionSpace @relation(fields: [spaceId], references: [id])
+  items           EventItem[]
 
   @@index([eventId])
   @@index([spaceId, startsAt])
@@ -1689,6 +1710,84 @@ model EventRoomBlock {
 }
 
 /// Bản BEO đã phát hành: ảnh chụp toàn bộ chi tiết tại thời điểm phát hành để các bộ phận đối chiếu thay đổi.
+enum PurchaseMatchStatus {
+  NOT_APPLICABLE // không có đơn mua: không đối chiếu
+  MATCHED
+  VARIANCE // lệch quá ngưỡng: chặn thanh toán đến khi quản lý duyệt
+  VARIANCE_APPROVED
+}
+
+enum BeoTaskDept {
+  FNB
+  AV_ENGINEERING
+  SETUP
+  OTHER
+}
+
+enum BeoTaskStatus {
+  OPEN
+  DONE
+  CANCELLED
+}
+
+/// Phase 50: việc của từng bộ phận sinh từ BEO đã phát hành (bếp / F&B, kỹ thuật âm thanh ánh sáng, dựng / dọn)
+model EventTask {
+  id         String        @id @default(uuid()) @db.Uuid
+  eventId    String        @map("event_id") @db.Uuid
+  sessionId  String?       @map("session_id") @db.Uuid
+  department BeoTaskDept
+  title      String
+  detail     String?
+  dueAt      DateTime      @map("due_at") @db.Timestamptz(6)
+  status     BeoTaskStatus @default(OPEN)
+  beoVersion Int           @map("beo_version")
+  doneBy     String?       @map("done_by")
+  doneAt     DateTime?     @map("done_at")
+  createdAt  DateTime      @default(now()) @map("created_at")
+  event      Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  session    EventSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+  @@index([department, dueAt])
+  @@map("event_tasks")
+}
+
+/// Phase 50: mốc đặt cọc của sự kiện, đối chiếu với tiền đã thu trên folio tổng
+model EventDepositMilestone {
+  id        String   @id @default(uuid()) @db.Uuid
+  eventId   String   @map("event_id") @db.Uuid
+  seq       Int
+  label     String
+  dueDate   DateTime @map("due_date") @db.Date
+  amount    BigInt
+  createdBy String   @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, seq])
+  @@map("event_deposit_milestones")
+}
+
+/// Phase 51: chứng chỉ SOP của nhân viên (quy trình rủi ro cao: Night Audit, thu ngân hoàn tiền, duyệt giá dưới sàn)
+model SopCertification {
+  id                String    @id @default(uuid()) @db.Uuid
+  employeeId        String    @map("employee_id") @db.Uuid
+  sopCode           String    @map("sop_code")
+  certifiedAt       DateTime  @map("certified_at") @db.Timestamptz(6)
+  expiresAt         DateTime? @map("expires_at") @db.Timestamptz(6)
+  certifiedByUserId String    @map("certified_by_user_id") @db.Uuid
+  certifiedBy       String    @map("certified_by")
+  note              String?
+  revokedAt         DateTime? @map("revoked_at")
+  revokedBy         String?   @map("revoked_by")
+  revokeReason      String?   @map("revoke_reason")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  employee          Employee  @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@index([employeeId, sopCode])
+  @@map("sop_certifications")
+}
+
 model BeoVersion {
   id       String   @id @default(uuid()) @db.Uuid
   eventId  String   @map("event_id") @db.Uuid
@@ -2284,6 +2383,7 @@ model PurchaseOrder {
   request      PurchaseRequest?    @relation(fields: [requestId], references: [id])
   lines        PurchaseOrderLine[]
   receipts     StockDoc[]
+  invoices     PurchaseInvoice[]
 
   @@index([propertyId, status])
   @@map("purchase_orders")

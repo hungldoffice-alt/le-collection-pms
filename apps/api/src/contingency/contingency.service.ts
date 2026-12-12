@@ -1,4 +1,6 @@
-import { Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { JobQueueService } from '../jobs/job-queue.service';
+import { runsBackground } from '../common/runtime-role';
+import { Injectable, Optional, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { addDays, fromDbDate, toDbDate } from '@lc/shared';
@@ -37,14 +39,21 @@ export type Snapshot = {
 export class ContingencyService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger(ContingencyService.name);
   private timer?: NodeJS.Timeout;
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly jobs?: JobQueueService,
+  ) {}
 
   onModuleInit() {
+    this.jobs?.register('contingency.export', () => this.runAll());
+    if (!runsBackground()) return; // Phase 52: bản sao chỉ phục vụ HTTP không chạy tác vụ nền
     if (process.env.NODE_ENV === 'test' || process.env.CONTINGENCY_DISABLED === '1') return;
     const { intervalMs } = contingencyConfig();
-    this.timer = setInterval(() => void this.runAll().catch((e) => this.log.error(e)), intervalMs);
+    // Phase 52: có hàng đợi Redis thì đẩy việc để một worker bất kỳ làm (không chiếm tiến trình đang hẹn giờ)
+    const tick = () => (this.jobs?.mode() === 'redis' ? this.jobs.enqueue('contingency.export', { actor: 'system:contingency' }) : this.runAll());
+    this.timer = setInterval(() => void tick().catch((e) => this.log.error(e)), intervalMs);
     // bản đầu tiên sau khi khởi động 1 phút (không chặn lúc khởi động)
-    setTimeout(() => void this.runAll().catch((e) => this.log.error(e)), 60_000).unref();
+    setTimeout(() => void tick().catch((e) => this.log.error(e)), 60_000).unref();
   }
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);

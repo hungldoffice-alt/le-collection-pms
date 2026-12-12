@@ -13,7 +13,7 @@ import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { type EventDetail, type FunctionSpace, BILLING_LABEL, CATEGORY_LABEL, KIND_LABEL, SETUP_LABEL, STATUS_LABEL } from '../types';
 import { GroupStayActions, RoomingListDialog } from './rooming-client';
-import { BillingForm, BlockForm, BookFromBlock, CancelSessionButton, ReservationBillingSelect, DeleteItemButton, IssueBeoButton, ItemForm, PostChargesButton, SessionForm, StatusActions } from './event-client';
+import { MilestonesCard, TaskList, BillingForm, BlockForm, BookFromBlock, CancelSessionButton, ReservationBillingSelect, DeleteItemButton, IssueBeoButton, ItemForm, PostChargesButton, SessionForm, StatusActions } from './event-client';
 
 interface RoomType { id: string; code: string; name: string }
 
@@ -90,6 +90,7 @@ export default async function EventPage({ params }: { params: { id: string } }) 
                     <Badge variant="outline">{s.space.name}</Badge>
                     <Badge variant="outline">{SETUP_LABEL[s.setup]}</Badge>
                     <Badge variant="outline">{s.pax} khách</Badge>
+                    {(s.setupMinutes > 0 || s.teardownMinutes > 0) && <Badge variant="outline">Dựng {s.setupMinutes}′ · dọn {s.teardownMinutes}′</Badge>}
                     {s.cancelled ? <Badge variant="destructive">Đã huỷ</Badge> : s.holdsSpace ? <Badge variant="success">Đang giữ không gian</Badge> : <Badge variant="secondary">Chưa giữ không gian</Badge>}
                   </div>
                 </div>
@@ -126,6 +127,17 @@ export default async function EventPage({ params }: { params: { id: string } }) 
             </Card>
           );
         })}
+      </section>
+
+      <section className="grid gap-3 lg:grid-cols-2">
+        <MilestonesCard eventId={e.id} items={e.depositMilestones} canEdit={canEdit} endDate={e.endDate.slice(0, 10)} />
+        <Card>
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <CardTitle>Việc theo bộ phận (BEO bản {e.beoVersion || '–'})</CardTitle>
+            <Link href="/mice/tasks" className="text-sm text-primary underline-offset-4 hover:underline">Bảng việc các bộ phận</Link>
+          </CardHeader>
+          <CardContent><TaskList tasks={e.tasks} canDo={has('SALES', 'MANAGER', 'FNB', 'HOUSEKEEPING')} /></CardContent>
+        </Card>
       </section>
 
       <section className="space-y-3">

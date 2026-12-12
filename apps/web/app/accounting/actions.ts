@@ -27,3 +27,4 @@ export const cancelPurchaseInvoice = (id: string, postingDate: string, reason: s
 export const settle = (body: Record<string, unknown>) => run(() => send<{ voucherNo: string }>('/accounting/settlements', 'POST', body));
 export const fileVat = (period: string) => run(() => send<{ payable: string; carryForward: string }>(`/accounting/vat-returns/${period}/file`, 'POST'));
 export const revokeVat = (period: string, reason: string) => run(() => send(`/accounting/vat-returns/${period}/revoke`, 'POST', { reason }));
+export const approveVariance = (id: string, reason: string) => run(() => send(`/accounting/purchase-invoices/${id}/approve-variance`, 'POST', { reason }));

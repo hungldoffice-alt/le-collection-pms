@@ -1,3 +1,4 @@
+import { runsBackground } from '../common/runtime-role';
 import { BadRequestException, ConflictException, GoneException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ReservationStatus } from '@lc/db';
 import { fromDbDate, nightsBetween, toDbDate, hasRooms } from '@lc/shared';
@@ -46,6 +47,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit() {
+    if (!runsBackground()) return; // Phase 52: bản sao chỉ phục vụ HTTP không chạy tác vụ nền
     const every = +(process.env.HOLD_SWEEP_INTERVAL_MS ?? 30_000);
     if (every > 0) this.timer = setInterval(() => void this.releaseExpiredBookingHolds().catch((e) => this.log.error(e)), every);
   }

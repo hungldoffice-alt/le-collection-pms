@@ -8,11 +8,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input, MoneyInput, NativeSelect, Textarea } from '@/components/ui/input';
 import { Field } from '@/components/ui/label';
+import { fmtDate, fmtDateTime } from '@lc/shared';
 import { money } from '@/lib/format';
+import { DateInput } from '@/components/pms/date-input';
 import { cn } from '@/lib/utils';
 import { freeRooms } from '../../sales/actions';
-import { addItem, addSession, bookFromBlock, cancelSession, deleteItem, issueBeo, postCharges, setBlock, setEventBilling, setEventStatus, setReservationBilling } from '../actions';
-import { type BeoCategory, type BillingRoute, type EventStatus, type FunctionSpace, type Setup, BILLING_HINT, BILLING_LABEL, CATEGORY_LABEL, SETUP_LABEL, STATUS_ACTION } from '../types';
+import { addItem, addSession, bookFromBlock, cancelSession, completeTask, deleteItem, issueBeo, setMilestones, postCharges, setBlock, setEventBilling, setEventStatus, setReservationBilling } from '../actions';
+import { type DepositMilestone, type EventTask, MILESTONE_LABEL, type BeoCategory, type BillingRoute, type EventStatus, type FunctionSpace, type Setup, BILLING_HINT, BILLING_LABEL, CATEGORY_LABEL, SETUP_LABEL, STATUS_ACTION } from '../types';
 
 type R = { error?: string };
 /** Chạy một thao tác máy chủ, hiện lỗi tại chỗ, làm mới trang khi xong */
@@ -105,7 +107,7 @@ export function PostChargesButton({ id, pending: count }: { id: string; pending:
 export function SessionForm({ eventId, spaces, defaults }: { eventId: string; spaces: FunctionSpace[]; defaults: { date: string; pax: number } }) {
   const { pending, err, act } = useAct();
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ spaceId: spaces[0]?.id ?? '', title: '', date: defaults.date, start: '08:00', end: '12:00', setup: 'THEATRE' as Setup, pax: String(defaults.pax), note: '' });
+  const [f, setF] = useState({ spaceId: spaces[0]?.id ?? '', title: '', date: defaults.date, start: '08:00', end: '12:00', setup: 'THEATRE' as Setup, pax: String(defaults.pax), note: '', setupMinutes: '', teardownMinutes: '' });
   const space = spaces.find((s) => s.id === f.spaceId);
   const cap = space?.capacity[f.setup];
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
@@ -127,11 +129,13 @@ export function SessionForm({ eventId, spaces, defaults }: { eventId: string; sp
           <Field label="Số khách" htmlFor="ss-pax"><Input id="ss-pax" type="number" inputMode="numeric" min={1} value={f.pax} onChange={set('pax')} aria-invalid={!!cap && Number(f.pax) > cap} /></Field>
           <Field label="Bắt đầu" htmlFor="ss-start"><Input id="ss-start" type="time" value={f.start} onChange={set('start')} /></Field>
           <Field label="Kết thúc" htmlFor="ss-end"><Input id="ss-end" type="time" value={f.end} onChange={set('end')} /></Field>
+          <Field label="Phút dựng trước giờ bắt đầu" htmlFor="ss-setupm" hint={`Để trống: theo không gian (${space?.setupMinutes ?? 0} phút)`}><Input id="ss-setupm" type="number" inputMode="numeric" min={0} max={720} value={f.setupMinutes} onChange={set('setupMinutes')} /></Field>
+          <Field label="Phút dọn sau giờ kết thúc" htmlFor="ss-teardown" hint={`Để trống: theo không gian (${space?.teardownMinutes ?? 0} phút)`}><Input id="ss-teardown" type="number" inputMode="numeric" min={0} max={720} value={f.teardownMinutes} onChange={set('teardownMinutes')} /></Field>
           <Field label="Ghi chú vận hành" htmlFor="ss-note" className="sm:col-span-2"><Textarea id="ss-note" value={f.note} onChange={set('note')} placeholder="Sân khấu, backdrop, bàn đón khách, lối đi xe lăn" /></Field>
         </div>
         {err && <Alert variant="destructive">{err}</Alert>}
         <DialogFooter>
-          <Button size="touch" className="w-full sm:h-9 sm:w-auto" disabled={pending || f.title.length < 2 || !cap} onClick={() => act(() => addSession(eventId, { ...f, pax: Number(f.pax), note: f.note || undefined }), undefined, () => setOpen(false))}>Thêm buổi</Button>
+          <Button size="touch" className="w-full sm:h-9 sm:w-auto" disabled={pending || f.title.length < 2 || !cap} onClick={() => act(() => addSession(eventId, { ...f, pax: Number(f.pax), note: f.note || undefined, setupMinutes: f.setupMinutes === '' ? undefined : Number(f.setupMinutes), teardownMinutes: f.teardownMinutes === '' ? undefined : Number(f.teardownMinutes) }), undefined, () => setOpen(false))}>Thêm buổi</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -305,5 +309,86 @@ export function ReservationBillingSelect({ id, value, disabled }: { id: string; 
       </NativeSelect>
       {err && <span role="alert" className="text-xs text-destructive">{err}</span>}
     </span>
+  );
+}
+
+/** Phase 50: mốc đặt cọc, đối chiếu với tiền đã thu trên folio tổng */
+export function MilestonesCard({ eventId, items, canEdit, endDate }: { eventId: string; items: DepositMilestone[]; canEdit: boolean; endDate: string }) {
+  const { pending, err, msg, act } = useAct();
+  const [rows, setRows] = useState(items.map((m) => ({ label: m.label, dueDate: m.dueDate, amount: m.amount })));
+  const [editing, setEditing] = useState(false);
+  const total = rows.reduce((a, r) => a + (r.amount ? BigInt(r.amount) : 0n), 0n);
+  return (
+    <Card>
+      <CardHeader className="flex-row items-center justify-between space-y-0"><CardTitle>Mốc đặt cọc</CardTitle>{canEdit && !editing && <Button variant="outline" size="sm" onClick={() => setEditing(true)}>Sửa mốc</Button>}</CardHeader>
+      <CardContent className="space-y-3">
+        {!editing ? (
+          items.length ? (
+            <ul className="divide-y rounded-lg border text-sm">
+              {items.map((m) => (
+                <li key={m.seq} className="flex flex-wrap items-center gap-3 px-3 py-2">
+                  <span className="min-w-0 flex-1 font-medium">{m.label}</span>
+                  <span className="text-xs text-muted-foreground">Hạn {fmtDate(m.dueDate)}</span>
+                  <span className="tabular-nums">{money(m.covered)} / {money(m.amount)} ₫</span>
+                  <span className={cn('rounded px-1.5 py-0.5 text-xs', m.status === 'PAID' ? 'bg-success/10 text-success' : m.status === 'OVERDUE' ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground')}>{MILESTONE_LABEL[m.status]}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">Chưa có mốc cọc. Thêm các mốc (ký hợp đồng, 30 ngày trước sự kiện…) để theo dõi tiền thu trên folio tổng.</p>
+          )
+        ) : (
+          <div className="space-y-2">
+            {rows.map((r, i) => (
+              <div key={i} className="grid gap-2 sm:grid-cols-[1fr_10rem_10rem_auto]">
+                <Input aria-label="Tên mốc" placeholder="Ký hợp đồng" value={r.label} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
+                <DateInput aria-label="Hạn" value={r.dueDate} max={endDate} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, dueDate: e.target.value } : x)))} />
+                <MoneyInput aria-label="Số tiền" value={r.amount} onValueChange={(v) => setRows(rows.map((x, j) => (j === i ? { ...x, amount: v } : x)))} />
+                <Button variant="ghost" size="icon" aria-label="Bỏ mốc" onClick={() => setRows(rows.filter((_, j) => j !== i))}><Trash2 /></Button>
+              </div>
+            ))}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" size="sm" disabled={rows.length >= 12} onClick={() => setRows([...rows, { label: '', dueDate: '', amount: '' }])}><Plus />Thêm mốc</Button>
+              <span className="text-sm text-muted-foreground">Tổng {money(String(total))} ₫ (thành tiền cọc yêu cầu)</span>
+            </div>
+            <div className="flex gap-2">
+              <Button disabled={pending || rows.some((r) => r.label.trim().length < 2 || !r.dueDate || !r.amount)} onClick={() => act(() => setMilestones(eventId, rows), () => 'Đã lưu mốc cọc', () => setEditing(false))}>Lưu mốc</Button>
+              <Button variant="outline" onClick={() => setEditing(false)}>Thôi</Button>
+            </div>
+          </div>
+        )}
+        {(err || msg) && <Alert variant={err ? 'destructive' : 'success'}>{err || msg}</Alert>}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Phase 50: đánh dấu xong một việc BEO của bộ phận */
+export function TaskDoneButton({ id }: { id: string }) {
+  const { pending, err, act } = useAct();
+  return (
+    <span className="inline-flex items-center gap-2">
+      <Button size="sm" variant="outline" disabled={pending} onClick={() => act(() => completeTask(id))}>Xong</Button>
+      {err && <span className="text-xs text-destructive">{err}</span>}
+    </span>
+  );
+}
+
+export function TaskList({ tasks, canDo }: { tasks: EventTask[]; canDo: boolean }) {
+  if (!tasks.length) return <p className="text-sm text-muted-foreground">Phát hành BEO để tạo việc cho bếp, kỹ thuật và đội dựng / dọn.</p>;
+  return (
+    <ul className="divide-y rounded-lg border text-sm">
+      {tasks.map((t) => (
+        <li key={t.id} className={cn('flex flex-wrap items-start gap-3 px-3 py-2', t.status === 'DONE' && 'opacity-60')}>
+          <div className="w-28 shrink-0 text-xs tabular-nums text-muted-foreground">{fmtDateTime(t.dueAt)}</div>
+          <div className="min-w-0 flex-1">
+            <div className="font-medium">{t.title}</div>
+            <div className="text-xs text-muted-foreground">{t.departmentLabel}{t.event ? ` · ${t.event.code} ${t.event.name}` : ''}</div>
+            {t.detail && <div className="mt-1 whitespace-pre-line text-xs">{t.detail}</div>}
+          </div>
+          {t.status === 'DONE' ? <span className="text-xs text-success">Xong · {t.doneBy}</span> : canDo && <TaskDoneButton id={t.id} />}
+        </li>
+      ))}
+    </ul>
   );
 }

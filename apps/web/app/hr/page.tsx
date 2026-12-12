@@ -13,6 +13,7 @@ import { addDaysIso, ATT_VI, LEAVE_STATUS_VI, mondayOf, TRAINING_KIND_VI, TRAINI
 import { AttendanceDialog, CompDialog, LeaveActions, LeaveDialog, LockButton, RosterGrid, ShiftDialog, TrainingDialog } from './hr-client';
 import { money } from '@/lib/format';
 import { ClockPolicyForm, OtRow } from './overtime-client';
+import { SopTab } from './sop';
 
 const TABS = [
   ['roster', 'Lịch ca'],
@@ -20,6 +21,7 @@ const TABS = [
   ['leave', 'Nghỉ phép'],
   ['timesheet', 'Bảng công'],
   ['overtime', 'Tăng ca'],
+  ['sop', 'Chứng chỉ SOP'],
   ['training', 'Đào tạo'],
   ['staff', 'Nhân viên'],
   ['shifts', 'Ca làm việc'],
@@ -56,6 +58,7 @@ export default async function HrPage({ searchParams: sp }: { searchParams: SP })
       {tab === 'leave' && <LeaveTab pid={pid} status={sp.status} href={href} canEdit={canEdit} me={me} />}
       {tab === 'timesheet' && <TimesheetTab pid={pid} month={sp.month && MONTH.test(sp.month) ? sp.month : today.slice(0, 7)} href={href} canEdit={canEdit} isManager={isManager} />}
       {tab === 'overtime' && <OvertimeTab pid={pid} isManager={isManager} props={props} />}
+      {tab === 'sop' && <SopTab pid={pid} isManager={isManager} />}
       {tab === 'training' && <TrainingTab pid={pid} year={sp.month && /^\d{4}$/.test(sp.month) ? Number(sp.month) : Number(today.slice(0, 4))} href={href} canEdit={canEdit} />}
       {tab === 'staff' && <StaffTab pid={pid} canEdit={canEdit} />}
       {tab === 'shifts' && <ShiftsTab pid={pid} canEdit={canEdit} />}
