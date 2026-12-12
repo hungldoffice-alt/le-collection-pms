@@ -79,7 +79,7 @@ export class ConfigController {
   }
 
   /** Nhật ký hệ thống: quản lý xem cơ sở của mình, quản trị xem toàn chuỗi */
-  @Allow(MG, 'any')
+  @Allow([...MG, Role.EXTERNAL_AUDITOR], 'any')
   @Get('audit-logs')
   logs(@Query() q: AuditQuery, @CurrentUser() u: AuthUser) {
     return this.cfg.auditLogs(q, u);

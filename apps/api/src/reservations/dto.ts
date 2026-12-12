@@ -66,6 +66,8 @@ export class CreateReservationDto {
   @IsOptional() @IsString() @MaxLength(300) houseUseReason?: string;
   /** Lý do duyệt giá thấp hơn giá sàn của hạng phòng (quản lý, FO.RES.RATE.FLOOR) */
   @IsOptional() @IsString() @MaxLength(300) rateFloorReason?: string;
+  /** Lý do nhận đặt phòng vi phạm giới hạn bán (quản lý, FO.RES.RESTRICTION; Phase 37) */
+  @IsOptional() @IsString() @MaxLength(300) restrictionOverrideReason?: string;
   /** Mã khuyến mãi (Phase 33): áp vào giá từng đêm theo mã giá / giá gốc; không dùng cùng giá nhập tay */
   @IsOptional() @IsArray() @ArrayMaxSize(5) @IsString({ each: true }) @Matches(/^[A-Za-z0-9_-]{2,20}$/, { each: true, message: 'Mã khuyến mãi: chữ, số, - _ (2–20 ký tự)' }) promoCodes?: string[];
   /** Đặt phòng bằng ngoại tệ (Phase 34): tiền tệ, số tiền gốc, tỷ giá OTA (bỏ trống = tỷ giá ngày) */

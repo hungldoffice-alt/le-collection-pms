@@ -12,6 +12,11 @@ import { InventoryService } from '../reservations/inventory.service';
 import { ReservationsService } from '../reservations/reservations.service';
 
 const HOLD_SECONDS = () => +(process.env.ONLINE_HOLD_SECONDS ?? 600);
+/** Phase 37: đặt online đã xác nhận nhưng chờ chuyển khoản VietQR chỉ giữ phòng trong N phút (mặc định 20) */
+const PAYMENT_HOLD_MINUTES = () => {
+  const v = Number(process.env.BOOKING_PAYMENT_TTL_MINUTES ?? 20);
+  return Number.isFinite(v) && v >= 0 ? v : 20;
+};
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
 /**
@@ -42,7 +47,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     const every = +(process.env.HOLD_SWEEP_INTERVAL_MS ?? 30_000);
-    if (every > 0) this.timer = setInterval(() => void this.sweep().catch((e) => this.log.error(e)), every);
+    if (every > 0) this.timer = setInterval(() => void this.releaseExpiredBookingHolds().catch((e) => this.log.error(e)), every);
   }
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
@@ -134,11 +139,17 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     await this.redis.client.del(`hold:${sha(token)}`);
     const total = held.rooms.reduce((a, rr) => a + rr.ratePerNight * BigInt(nightsBetween(fromDbDate(held.checkIn), fromDbDate(held.checkOut)).length), 0n);
     let payment: { paymentRef: string; amount: bigint; qrPayload: string } | null = null;
+    let payBy: Date | null = null;
     if (process.env.VIETQR_ACCOUNT_NO && held.folios[0] && total > 0n) {
       const pr = await this.payments.createRequest(held.folios[0].id, total.toString(), 'booking-engine');
       payment = { paymentRef: pr.paymentRef, amount: pr.amount, qrPayload: pr.qrPayload };
+      // Chờ thanh toán: giữ phòng có hạn; quá hạn chưa nhận đồng nào thì tự huỷ, trả phòng cho người khác đặt
+      if (PAYMENT_HOLD_MINUTES() > 0) {
+        payBy = new Date(Date.now() + PAYMENT_HOLD_MINUTES() * 60_000);
+        await this.prisma.reservation.update({ where: { id: out.id }, data: { holdExpiresAt: payBy } });
+      }
     }
-    return { reservationCode: out.code, status: out.status, total, payment };
+    return { reservationCode: out.code, status: out.status, total, payment, payBy };
   }
 
   async release(token: string) {
@@ -148,29 +159,50 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     return { released: true };
   }
 
-  /** Dọn hold quá hạn. Chạy định kỳ; khoá Redis để nhiều tiến trình API không cùng chạy. */
-  async sweep(now = new Date()) {
+  /** Giữ tên cũ cho chỗ gọi cũ */
+  sweep(now = new Date()) {
+    return this.releaseExpiredBookingHolds(now);
+  }
+
+  /**
+   * Phase 37: dọn giữ phòng online quá hạn. Chạy định kỳ (HOLD_SWEEP_INTERVAL_MS); khoá Redis để nhiều tiến trình API không cùng chạy.
+   * 1. Giữ chỗ chưa điền thông tin (TENTATIVE) quá ONLINE_HOLD_SECONDS.
+   * 2. Đã xác nhận online, chờ chuyển khoản (holdExpiresAt còn đặt) quá BOOKING_PAYMENT_TTL_MINUTES mà folio chưa nhận đồng nào:
+   *    huỷ, huỷ mã VietQR đang chờ, trả phòng ngay. Đã nhận một phần trở lên thì giữ (webhook đã xoá hạn).
+   */
+  async releaseExpiredBookingHolds(now = new Date()) {
     const unlock = await this.redis.tryLock('hold-sweeper', 25_000);
     if (!unlock) return 0;
     try {
       const due = await this.prisma.reservation.findMany({ where: { status: ReservationStatus.TENTATIVE, holdExpiresAt: { lt: now } }, select: { id: true }, take: 200 });
-      return due.length ? await this.expire(due.map((d) => d.id), 'Hết thời gian giữ phòng online') : 0;
+      let n = due.length ? await this.expire(due.map((d) => d.id), 'Hết thời gian giữ phòng online') : 0;
+      const unpaid = await this.prisma.reservation.findMany({
+        where: { status: ReservationStatus.CONFIRMED, channel: 'WEB', holdExpiresAt: { lt: now }, folios: { none: { payments: { some: {} } } } },
+        select: { id: true }, take: 200,
+      });
+      if (unpaid.length) n += await this.expire(unpaid.map((d) => d.id), 'Quá hạn chuyển khoản đặt phòng online', ReservationStatus.CONFIRMED);
+      return n;
     } finally {
       await unlock();
     }
   }
 
-  private async expire(ids: string[], reason: string) {
+  private async expire(ids: string[], reason: string, from: ReservationStatus = ReservationStatus.TENTATIVE) {
     let n = 0;
     for (const id of ids) {
       await this.prisma.serializable(async (tx) => {
         const r = await tx.reservation.findUnique({ where: { id }, include: { rooms: true } });
-        if (!r || r.status !== ReservationStatus.TENTATIVE) return;
+        if (!r || r.status !== from) return;
         await this.inventory.lockRooms(tx, r.rooms.map((x) => x.roomId));
         const again = await tx.reservation.findUniqueOrThrow({ where: { id } });
-        if (again.status !== ReservationStatus.TENTATIVE) return; // vừa được xác nhận
+        if (again.status !== from || !again.holdExpiresAt) return; // vừa được xác nhận / vừa nhận tiền
+        if (from === ReservationStatus.CONFIRMED) {
+          if (await tx.payment.count({ where: { folio: { reservationId: id } } })) return; // tiền vừa về
+          const folioIds = (await tx.folio.findMany({ where: { reservationId: id }, select: { id: true } })).map((f) => f.id);
+          await tx.paymentRequest.updateMany({ where: { folioId: { in: folioIds }, status: 'PENDING' }, data: { status: 'CANCELLED' } });
+        }
         const freed = await this.inventory.release(tx, r.rooms.map((x) => x.id));
-        await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CANCELLED, holdExpiresAt: null } });
+        await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CANCELLED, holdExpiresAt: null, ...(from === ReservationStatus.CONFIRMED ? { cancelReason: reason, cancelledAt: new Date(), cancelledBy: 'booking-engine' } : {}) } });
         await this.audit.log(tx, { actor: 'booking-engine', propertyId: r.propertyId, action: 'reservation.hold_released', entity: 'reservation', entityId: id, after: { reason, freedNights: freed } });
         n++;
       });

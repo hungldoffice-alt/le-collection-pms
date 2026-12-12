@@ -14,14 +14,16 @@ const fmt = (s: string) => new Date(s).toLocaleString('vi-VN', { timeZone: 'Asia
 export default async function SecurityPage({ searchParams }: { searchParams: { all?: string } }) {
   const all = searchParams.all === '1';
   let rows: SecurityAlert[];
+  const chain = await api<AuditChain>('/security/audit-chain').catch(() => null);
   try {
     rows = await api<SecurityAlert[]>(`/security/alerts${all ? '' : '?open=1'}`);
   } catch (e) {
-    if (e instanceof ApiError && e.status === 403) return <p>Chỉ quản lý có quyền xem cảnh báo bất thường.</p>;
+    if (e instanceof ApiError && e.status === 403) return <div className="max-w-5xl space-y-4">{chain && <ChainCard c={chain} />}<p>Chỉ quản lý có quyền xem cảnh báo bất thường.</p></div>;
     throw e;
   }
   return (
     <div className="max-w-5xl space-y-4">
+      {chain && <ChainCard c={chain} />}
       <div>
         <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Cảnh báo bất thường</h1>
         <p className="text-sm text-muted-foreground">
@@ -52,5 +54,24 @@ export default async function SecurityPage({ searchParams }: { searchParams: { a
         </ul>
       )}
     </div>
+  );
+}
+
+type AuditChain = { ok: boolean; checked: number; headSeq: number | null; headHash: string | null; badSeq: number | null; reason: string | null; unsealed: number; verifiedAt: string };
+
+/** Phase 39: tình trạng chuỗi băm nhật ký, tính lại mỗi lần mở trang */
+function ChainCard({ c }: { c: AuditChain }) {
+  return (
+    <section className={`space-y-1 rounded-lg border p-3 text-sm ${c.ok ? 'border-border' : 'border-destructive/50 bg-destructive/10'}`}>
+      <h2 className="font-medium">{c.ok ? 'Nhật ký hệ thống nguyên vẹn' : 'Nhật ký hệ thống đã bị sửa'}</h2>
+      {c.ok ? (
+        <p className="text-xs text-muted-foreground">
+          Đã kiểm tra lại {c.checked.toLocaleString('vi-VN')} dòng lúc {fmt(c.verifiedAt)}. {c.unsealed ? `${c.unsealed} dòng mới chờ niêm phong (máy chủ niêm phong mỗi phút).` : 'Mọi dòng đã niêm phong.'}
+        </p>
+      ) : (
+        <p role="alert" className="text-xs">Dòng số {c.badSeq}: {c.reason}. Báo ngay quản trị hệ thống và kế toán trưởng; không xoá hay sửa thêm dữ liệu.</p>
+      )}
+      {c.headHash && <p className="break-all text-2xs text-muted-foreground">Mốc đầu chuỗi #{c.headSeq}: {c.headHash}. Ghi mốc này vào biên bản kiểm toán để lần sau đối chiếu.</p>}
+    </section>
   );
 }

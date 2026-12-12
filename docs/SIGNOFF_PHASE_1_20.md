@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–36, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–40, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -12,8 +12,9 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #84 `fix/hardening-17-20` | 17–20 | Đã gộp |
 | #85 `fix/hardening-21-24` | 21–24 | Đã gộp |
 | #86 `fix/hardening-25-28` | 25–28 | Đã gộp |
-| #87 `fix/hardening-29-32` | 29–32 | Chờ gộp |
-| PR này `fix/hardening-33-36` (nối sau #87) | 33–36 | Chờ gộp |
+| #87 `fix/hardening-29-32` | 29–32 | Đã gộp |
+| #88 `fix/hardening-33-36` | 33–36 | Đã gộp |
+| PR này `fix/hardening-37-40` | 37–40, thông báo "Có gì mới" | Chờ gộp |
 
 ## Ma trận kiểm soát
 
@@ -86,6 +87,14 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 35 | Mã danh mục viết hoa, không trùng trong cơ sở | `@@unique([propertyId, code])` có sẵn; mới: CHECK `code = upper(code)` trên `room_types`, `rate_plans`, `special_services`, `rate_promotions` (dữ liệu cũ được đổi sang in hoa khi không trùng) | `hardening-10.spec` |
 | 36 | WebSocket không nhân đôi, không rò khi mở cả ca | `lib/realtime.ts` `useRealtime`: một hàm bọc cố định mỗi sự kiện, `socket.off(event, fn)` + ngắt khi rời màn hình, hàm xử lý mới đọc qua ref; 3 chỗ dùng (Yêu cầu khách, trang thanh toán QR, trang khách lưu trú) chuyển sang; `scripts/check-web-listeners.mjs` trong CI chặn mở socket trực tiếp, listener / interval không gỡ | CI; 246 tệp, 0 lỗi |
 | 36 | Không mất dữ liệu đang nhập | `components/pms/unsaved.tsx`: `beforeunload` + hỏi lại khi bấm sang màn hình khác (quy định `sys.discard_changes`); dùng ở Đặt phòng mới / khách vãng lai, Thu tiền + ghi dịch vụ folio (cả khi thu gọn folio), Night Audit đang chạy | `tsc`, `next build` |
+| 37 | Đặt online chờ chuyển khoản có hạn, quá hạn trả phòng | xác nhận online đặt `hold_expires_at` = `BOOKING_PAYMENT_TTL_MINUTES` (mặc định 20 phút), trả `payBy`; bộ dọn (khoá Redis) huỷ đặt phòng WEB chưa có khoản thu nào, huỷ mã VietQR chờ, trả đêm phòng, nhật ký `reservation.hold_released`; tiền về: xoá hạn; tiền về sau khi huỷ: vẫn ghi folio + nhật ký `reservation.late_payment` | `hardening-11.spec`, `booking.spec` |
+| 37 | Đóng bán / CTA / CTD / số đêm tối thiểu, tối đa được thực thi | tạo đặt phòng kiểm `checkRestrictions` từng hạng: vi phạm → 409; quyền mới `FO.RES.RESTRICTION` (quản lý) + lý do ≥ 5 ký tự để vượt, nhật ký nhạy cảm `reservation.restriction_override`; nội bộ, đoàn hợp đồng, khối sự kiện không áp; form đặt phòng hiện ô lý do cho người có quyền | `hardening-11.spec` |
+| 38 | Phiếu quà tặng không tiêu trùng | khoá `FOR UPDATE` khi thu bằng phiếu (có sẵn); mới: CHECK `gift_vouchers_balance_chk` (0 ≤ số dư ≤ mệnh giá); hai lần dùng đồng thời chỉ một thành công | `hardening-11.spec`, `gift-vouchers.spec` |
+| 38 | Nợ phiếu chưa dùng theo dõi như doanh thu chưa thực hiện | bán phiếu Có 3387, dùng phiếu Nợ 3387 (có sẵn); mới: báo cáo `voucher-liability` (số dư tại ngày tính lại từ lượt dùng, phiếu hết hạn còn dư tách riêng, đối chiếu số dư TK 3387 sổ cái) | `hardening-11.spec` |
+| 39 | Nhật ký chống sửa có thể kiểm chứng | `audit_logs.chain_seq / prev_hash / entry_hash`; hàm CSDL `audit_chain_seal` (mỗi phút, ngoài giao dịch nghiệp vụ) băm SHA-256(băm trước, số thứ tự, nội dung); `audit_chain_verify()`; trigger `audit_logs_guard`: không xoá, không sửa nội dung, dòng đã niêm phong bất biến; `pnpm --filter @lc/db verify:audit-chain [--seal] [--at=seq:hash]`; trang Cảnh báo hiện tình trạng + mốc đầu chuỗi | `hardening-11.spec` (sửa khi tắt trigger bị phát hiện) |
+| 39 | Vai trò kiểm toán độc lập chỉ đọc | `Role.EXTERNAL_AUDITOR`; `AuthGuard`: chỉ GET trong `AUDITOR_READ_ROUTES`, không route `@Sensitive`; nhật ký chỉ thực thể tài chính; menu chỉ trang sổ sách | `hardening-11.spec` |
+| 40 | Tài liệu bàn giao | `docs/RBAC_PERMISSION_MATRIX.md` (quy tắc, ngưỡng duyệt, bảng quyền sinh bằng `scripts/gen-rbac-matrix.mjs`), `docs/UAT_ACCEPTANCE_SCRIPT.md` (38 ca cho 7 nhóm, bảng ký) | đọc duyệt |
+| (yêu cầu 12/12) | Thông báo "Có gì mới" sau mỗi lần cập nhật | `apps/web/lib/release-notes.ts`, hộp thoại một lần / tài khoản theo vai trò, trang `/whats-new`, `users.last_seen_release`, `GET/POST auth/me/release`; quy tắc viết ở `docs/RELEASE_NOTES.md` | `hardening-11.spec`, `next build` |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
 - MCP chỉ có công cụ đọc; tài khoản AI dùng vai trò VIEWER và không có quyền ghi.
@@ -93,6 +102,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 37–40 (không làm lại)
+- Giữ phòng online TENTATIVE có hạn (`ONLINE_HOLD_SECONDS` 600) và bộ dọn có khoá Redis; tìm phòng online đã bỏ hạng bị đóng bán / vi phạm giới hạn.
+- Phiếu quà tặng: khoá `FOR UPDATE`, hoàn số dư khi huỷ thu, doanh thu chưa thực hiện TK 3387, hoá đơn khi dùng phiếu.
+- Nhật ký có `actor_type`, cảnh báo bất thường đọc nhật ký đã commit; vai trò `VIEWER` chỉ đọc.
+- Chưa có chương trình điểm thưởng khách (loyalty): không xây khi chưa có chính sách; khuyến mãi theo mã không giới hạn số lần dùng nên không có chuyện tiêu trùng.
 
 ### Đã có sẵn trước Phase 33–36 (không làm lại)
 - Gói trong giá (`rate_plan_packages`) đã được Night Audit tách sang bộ phận của gói, mỗi bộ phận tính VAT / phí phục vụ riêng.
@@ -127,3 +142,6 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Hãng khoá cửa (khi chọn), giờ trả phòng chuẩn và thời gian ân hạn thẻ.
 - Trần khép chênh lệch tỷ giá mỗi folio (`FX_ADJUST_MAX_VND`, mặc định 200.000 ₫) và ai được khép (mặc định lễ tân, kế toán, quản lý).
 - Danh sách mã khuyến mãi thật (mã, mức giảm, cộng dồn hay không, thứ tự áp).
+- Thời gian chờ chuyển khoản đặt online (`BOOKING_PAYMENT_TTL_MINUTES`, mặc định 20 phút).
+- Phiếu quà tặng hết hạn còn số dư: ghi thu nhập (TK 711 hay 5113) hay gia hạn. Hệ thống chỉ báo cáo, không tự ghi; kế toán trưởng quyết.
+- Ai giữ mốc đầu chuỗi nhật ký (ghi vào biên bản mỗi tháng / mỗi lần kiểm toán).

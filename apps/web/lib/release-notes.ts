@@ -1,0 +1,74 @@
+/**
+ * Ghi chú phát hành "Có gì mới": hiện một lần cho từng tài khoản sau mỗi lần cập nhật máy, xem lại ở /whats-new.
+ * QUY TẮC: mỗi PR có thay đổi người dùng thấy được phải thêm MỘT mục ở ĐẦU danh sách (id mới lớn hơn mục cũ, dạng
+ * YYYY-MM-DD-<số>). Viết cho nhân viên, tiếng Việt dễ hiểu, không thuật ngữ kỹ thuật. Mục chỉ dành cho một số vai trò
+ * thì ghi `roles`; không ghi = mọi người. Xem docs/RELEASE_NOTES.md.
+ */
+export type NoteRole = 'MANAGER' | 'FRONT_OFFICE' | 'ACCOUNTANT' | 'HOUSEKEEPING' | 'SPA' | 'FNB' | 'SALES' | 'STOREKEEPER' | 'HR' | 'VIEWER' | 'EXTERNAL_AUDITOR';
+export interface ReleaseItem {
+  kind: 'Mới' | 'Thay đổi' | 'Lưu ý';
+  text: string;
+  roles?: NoteRole[];
+}
+export interface ReleaseNote {
+  id: string;
+  date: string;
+  title: string;
+  /** Các PR trong lần cập nhật (để đối chiếu với bản cài trên máy) */
+  prs: string;
+  items: ReleaseItem[];
+}
+
+const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'ACCOUNTANT', HK: NoteRole = 'HOUSEKEEPING', HR: NoteRole = 'HR', SA: NoteRole = 'SALES', FNB: NoteRole = 'FNB', SPA: NoteRole = 'SPA', AUD: NoteRole = 'EXTERNAL_AUDITOR';
+
+export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    id: '2026-12-12-2',
+    date: '2026-12-12',
+    title: 'Giữ phòng đặt online, giới hạn bán, nhật ký chống sửa',
+    prs: 'Gia cố Phase 37–40',
+    items: [
+      { kind: 'Mới', text: 'Mục "Có gì mới" này: sau mỗi lần cập nhật máy, mỗi người thấy một lần những thay đổi liên quan đến việc của mình. Xem lại bất cứ lúc nào ở menu tài khoản.' },
+      { kind: 'Thay đổi', text: 'Đặt phòng trên trang web chờ chuyển khoản VietQR chỉ được giữ 20 phút. Quá hạn mà chưa có tiền, hệ thống tự huỷ và trả phòng về để bán. Tiền về muộn vẫn được ghi vào folio và báo để xử lý hoàn.', roles: [FO, MG, AC, SA] },
+      { kind: 'Thay đổi', text: 'Đặt phòng vi phạm giới hạn bán (đóng bán, không nhận khách đến / đi ngày đó, số đêm tối thiểu / tối đa) giờ bị chặn. Quản lý có quyền vẫn tạo được nhưng phải nhập lý do; lý do được ghi nhật ký.', roles: [FO, MG, SA] },
+      { kind: 'Mới', text: 'Báo cáo "Nợ phiếu quà tặng chưa dùng": số dư phiếu còn nợ khách tại một ngày, phiếu hết hạn còn dư tách riêng, đối chiếu với tài khoản 3387.', roles: [AC, MG, AUD] },
+      { kind: 'Mới', text: 'Nhật ký hệ thống được niêm phong bằng chuỗi mã băm mỗi phút: không ai sửa hay xoá được dòng nhật ký mà không bị phát hiện. Trang Cảnh báo bất thường hiện tình trạng chuỗi.', roles: [MG, AC, AUD] },
+      { kind: 'Mới', text: 'Vai trò "Kiểm toán độc lập": chỉ xem sổ sách, báo cáo tài chính, folio, hoá đơn, kiểm toán đêm và nhật ký tài chính; không thao tác ghi, không xem giấy tờ tuỳ thân của khách.', roles: [MG, AC, AUD] },
+    ],
+  },
+  {
+    id: '2026-12-12-1',
+    date: '2026-12-12',
+    title: 'Tổng hợp các cập nhật ngày 12/12',
+    prs: '#77–#88 (gia cố Phase 1–36)',
+    items: [
+      { kind: 'Mới', text: 'Trang "Quyền của tôi" trong menu tài khoản: xem mình đang có chức danh, quyền gì ở từng cơ sở.' },
+      { kind: 'Thay đổi', text: 'Đăng nhập sai nhiều lần sẽ bị khoá tạm. Máy để lâu không dùng sẽ tự khoá màn hình; nhập lại mật khẩu để tiếp tục.' },
+      { kind: 'Lưu ý', text: 'Chỉ nhận phòng khi phòng đã Sạch hoặc Đã kiểm tra. Nhận phòng bẩn cần quản lý duyệt và ghi lý do.', roles: [FO, MG, HK] },
+      { kind: 'Mới', text: 'Bán vượt có kiểm soát: quản lý đặt giới hạn theo hạng phòng và ngày; trang "Bán vượt" theo dõi và ghi nhận chuyển khách sang cơ sở khác.', roles: [FO, MG, SA] },
+      { kind: 'Thay đổi', text: 'Giá phòng thấp hơn giá sàn của hạng cần quản lý duyệt kèm lý do. Khuyến mãi theo mã (cộng dồn hoặc không) được áp ngay khi tạo đặt phòng và không bao giờ đưa giá xuống dưới sàn.', roles: [FO, MG, SA] },
+      { kind: 'Mới', text: 'Khách trả bằng ngoại tệ: nhập số tiền VND thực nhận; chênh lệch tỷ giá nhỏ được khép bằng nút "Khép chênh lệch tỷ giá" trên folio.', roles: [FO, AC, MG] },
+      { kind: 'Lưu ý', text: 'Trả phòng bị chặn khi còn sự cố trong kỳ ở chưa xử lý (hỏng đồ, phàn nàn...). Xử lý xong hoặc xác nhận để tiếp tục.', roles: [FO, MG] },
+      { kind: 'Thay đổi', text: 'Ca thu ngân đã đóng và ngày đã chạy kiểm toán đêm không sửa được nữa; sai sót ghi điều chỉnh ở ngày đang mở. Huỷ, hoàn, giảm tiền phải ghi lý do từ 10 ký tự.', roles: [FO, AC, MG, FNB, SPA] },
+      { kind: 'Mới', text: 'Biên bản giao nhận đồ vải giặt là (Buồng phòng > Đồ vải) và báo cáo hao hụt đồ vải.', roles: [HK, MG, AC] },
+      { kind: 'Thay đổi', text: 'Tăng ca do nhân sự nhập giờ chỉ là đề nghị; quản lý trực tiếp duyệt (không tự duyệt cho mình). Ca đêm tính thêm phụ cấp 30%. Chấm công có thể giới hạn theo mạng / vị trí cơ sở.', roles: [HR, MG] },
+      { kind: 'Mới', text: 'Kế toán: chi phí thuê, điện nước theo cơ sở; ghi phí nội bộ giữa các cơ sở; báo cáo lãi lỗ toàn chuỗi; báo cáo tổng hợp thuế và ngoại lệ giá.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Trợ lý AI muốn thay đổi dữ liệu phải chờ quản lý duyệt ở trang "Duyệt thao tác AI".', roles: [MG] },
+      { kind: 'Mới', text: 'Cảnh báo bất thường cho quản lý: sai mật khẩu liên tiếp, đăng nhập máy lạ, huỷ / hoàn dồn dập trong ca, thao tác nhạy cảm ngoài giờ.', roles: [MG] },
+      { kind: 'Lưu ý', text: 'Mỗi 4 giờ máy chủ lưu một bản danh sách khách, phòng, số dư để dùng khi mất mạng / mất điện. Hỏi quản lý nơi lưu.', roles: [FO, MG] },
+    ],
+  },
+];
+
+export const LATEST_RELEASE = RELEASE_NOTES[0]?.id ?? '';
+
+/** Mục của một lần cập nhật dành cho các vai trò này (quản trị, quản lý, người xem thấy hết) */
+export function itemsFor(note: ReleaseNote, roles: string[]): ReleaseItem[] {
+  if (roles.some((r) => r === 'ADMIN' || r === 'MANAGER' || r === 'VIEWER')) return note.items;
+  return note.items.filter((i) => !i.roles || i.roles.some((r) => roles.includes(r)));
+}
+
+/** Các lần cập nhật mới hơn lần đã xem (tối đa 3, để hộp thông báo không quá dài) */
+export function unseen(lastSeen: string | null, roles: string[]) {
+  return RELEASE_NOTES.filter((n) => !lastSeen || n.id > lastSeen).slice(0, 3).map((n) => ({ ...n, items: itemsFor(n, roles) })).filter((n) => n.items.length > 0);
+}

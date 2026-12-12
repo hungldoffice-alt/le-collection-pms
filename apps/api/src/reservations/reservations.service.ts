@@ -17,6 +17,7 @@ import { hasPerm, type AuthUser } from '../auth/auth.types';
 import { assertPlan, planNightlyRates, stayNights } from '../rates/pricing';
 import { promoNightly, resolvePromotions } from '../rates/promotions';
 import { resolveSourceFx } from './source-fx';
+import { checkRestrictions } from '../revenue/restrictions';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD', LE_HARMONY: 'HMN' };
 
@@ -73,6 +74,19 @@ export class ReservationsService {
     }
     const promos = dto.promoCodes?.length ? await resolvePromotions(tx, prop.id, dto.promoCodes, stayNights(dto.checkIn, dto.checkOut)) : [];
     const fx = await resolveSourceFx(tx, prop.businessDate, { sourceCurrency: dto.sourceCurrency, sourceAmount: dto.sourceAmount, sourceExchangeRate: dto.sourceExchangeRate });
+    // Phase 37: giới hạn bán (ngừng bán, CTA, CTD, MinLOS, MaxLOS) là bắt buộc. Kênh online / không đăng nhập: từ chối.
+    // Lễ tân: chỉ quản lý (FO.RES.RESTRICTION) nhận được, kèm lý do. Hợp đồng đại lý, khối sự kiện, Nội bộ không áp.
+    let restrictionHits: { roomType: string; code: string; message: string }[] = [];
+    if (!houseUse && !opts.sales && !opts.event) {
+      const types = await tx.room.findMany({ where: { id: { in: dto.rooms.map((r) => r.roomId) }, propertyId: prop.id }, select: { roomTypeId: true, roomType: { select: { code: true } } } });
+      const uniq = new Map(types.map((t) => [t.roomTypeId, t.roomType.code]));
+      for (const [typeId, typeCode] of uniq) for (const w of await checkRestrictions(tx, typeId, dto.checkIn as IsoDate, dto.checkOut as IsoDate)) restrictionHits.push({ roomType: typeCode, code: w.code, message: w.message });
+      if (restrictionHits.length) {
+        const msg = restrictionHits.map((h) => `${h.roomType}: ${h.message}`).join('; ');
+        if (!opts.user || !hasPerm(opts.user, 'FO.RES.RESTRICTION', prop.id)) throw new ConflictException(`Vi phạm giới hạn bán (${msg}). Chọn ngày, hạng khác hoặc nhờ quản lý duyệt.`);
+        if ((dto.restrictionOverrideReason ?? '').trim().length < 5) throw new BadRequestException(`Vi phạm giới hạn bán (${msg}): nhập lý do bỏ qua (tối thiểu 5 ký tự)`);
+      }
+    } else restrictionHits = [];
     const segment = dto.segment ?? (await tx.bookingSource.findUnique({ where: { propertyId_name: { propertyId: prop.id, name: channel } }, select: { defaultSegment: true } }))?.defaultSegment ?? undefined;
 
     {
@@ -164,6 +178,7 @@ export class ReservationsService {
       }
       await tx.folio.create({ data: { propertyId: prop.id, reservationId: res.id, label: 'Khách' } });
       await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.create', entity: 'reservation', entityId: res.id, after: { code, checkIn: dto.checkIn, checkOut: dto.checkOut, rooms: dto.rooms, walkIn: dto.walkIn ?? false } });
+      if (restrictionHits.length) await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.restriction_override', entity: 'reservation', entityId: res.id, after: { code, hits: restrictionHits, reason: dto.restrictionOverrideReason!.trim() }, sensitive: true });
       if (promos.length) await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.promo', entity: 'reservation', entityId: res.id, after: { code, promos: promos.map((p) => ({ code: p.code, stackable: p.stackable, priority: p.priority })), rooms: promoLog } });
       if (houseUse) await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.house_use', entity: 'reservation', entityId: res.id, after: { code, rooms: picked.map((r) => r.number), checkIn: dto.checkIn, checkOut: dto.checkOut, reason: dto.houseUseReason!.trim() }, sensitive: true });
       return tx.reservation.findUniqueOrThrow({ where: { id: res.id }, include: { guest: true, rooms: { include: { room: { select: { number: true, kind: true } } } }, folios: true } });

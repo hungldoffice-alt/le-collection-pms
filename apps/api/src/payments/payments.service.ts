@@ -112,6 +112,13 @@ export class PaymentsService {
     if (folio.status === FolioStatus.CLOSED) return { txn: await record(BankTransactionStatus.UNMATCHED, `Folio của mã ${ref} đã đóng`, { paymentRequestId: req.id }) };
 
     const payment = await this.folio.payTx(tx, { folioId: req.folioId, method: PaymentMethod.VIETQR, amount: t.amount, reference: `${t.provider}:${t.providerTxnId} ${ref}`, actor: 'bank-webhook' });
+    // Phase 37: đặt online chờ chuyển khoản đã nhận tiền thì bỏ hạn giữ phòng (không bị tự huỷ nữa).
+    // Tiền về sau khi đã tự huỷ vẫn ghi vào folio (không mất tiền) và ghi nhật ký để lễ tân khôi phục đặt phòng hoặc hoàn tiền.
+    if (folio.reservationId) {
+      const r = await tx.reservation.findUnique({ where: { id: folio.reservationId }, select: { id: true, status: true, holdExpiresAt: true, propertyId: true, code: true } });
+      if (r?.holdExpiresAt && r.status === 'CONFIRMED') await tx.reservation.update({ where: { id: r.id }, data: { holdExpiresAt: null } });
+      if (r?.status === 'CANCELLED') await this.audit.log(tx, { actor: 'bank-webhook', propertyId: r.propertyId, action: 'reservation.late_payment', entity: 'reservation', entityId: r.id, after: { code: r.code, amount: t.amount.toString(), paymentRef: ref } });
+    }
     const fresh = await tx.paymentRequest.findUniqueOrThrow({ where: { id: req.id } });
     const received = fresh.received + t.amount;
     // Đối soát theo số tiền: thiếu thì giữ PARTIAL (không bao giờ coi là đã trả đủ), thừa thì phần dư thành tiền dư của khách trên folio

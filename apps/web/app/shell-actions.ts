@@ -92,3 +92,9 @@ export async function searchAction(q: string, propertyIds: string[]): Promise<Se
     })),
   ];
 }
+
+/** Đánh dấu đã xem "Có gì mới" tới mục này (lưu theo tài khoản trên máy chủ, đổi máy không hiện lại) */
+export async function markReleaseSeenAction(id: string) {
+  if (!/^[\w.-]{1,40}$/.test(id)) return;
+  await api('/auth/me/release', { method: 'POST', body: JSON.stringify({ id }) }).catch(() => null);
+}

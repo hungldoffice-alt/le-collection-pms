@@ -18,8 +18,33 @@ export function rolesAt(u: AuthUser, propertyId: string | null): Set<Role> {
 export function can(u: AuthUser, roles: Role[], propertyId: string | null): boolean {
   const have = propertyId === null ? new Set(u.roles.map((r) => r.role)) : rolesAt(u, propertyId);
   if (have.has(Role.ADMIN)) return true;
+  // Kiểm toán độc lập đọc được những gì kế toán đọc được. AuthGuard đã chặn mọi thao tác ghi và mọi route ngoài danh sách
+  // AUDITOR_READ_ROUTES, nên ở đây chỉ còn là quyền đọc.
+  if (have.has(Role.EXTERNAL_AUDITOR) && roles.includes(Role.ACCOUNTANT)) return true;
   return roles.some((r) => have.has(r));
 }
+
+export const isAuditor = (u: AuthUser) => u.roles.some((r) => r.role === Role.EXTERNAL_AUDITOR);
+
+/**
+ * Phase 39: route kiểm toán độc lập được đọc (GET, sau tiền tố /api): sổ sách, báo cáo, folio, hoá đơn, Night Audit,
+ * công nợ, nhật ký (chỉ dòng tài chính) và chuỗi băm. Không có hồ sơ khách, giấy tờ tuỳ thân, lương, khai báo lưu trú.
+ */
+export const AUDITOR_READ_ROUTES: RegExp[] = [
+  /^\/api\/auth\/me(\/access|\/release)?$/,
+  /^\/api\/properties$/,
+  /^\/api\/reports(\/|$)/,
+  /^\/api\/accounting\//,
+  /^\/api\/ar\/(accounts|invoices|receipts|statement)/,
+  /^\/api\/folios\/[0-9a-f-]{36}(\/einvoice-preview)?$/,
+  /^\/api\/einvoices\/[0-9a-f-]{36}$/,
+  /^\/api\/einvoice-series$/,
+  /^\/api\/company$/,
+  /^\/api\/properties\/[^/]+\/(einvoices(\.csv)?|night-audits)$/,
+  /^\/api\/night-audits\/[0-9a-f-]{36}(\/misa\.csv)?$/,
+  /^\/api\/audit-logs$/,
+  /^\/api\/security\/audit-chain$/,
+];
 
 /** Có quyền chi tiết tại cơ sở (propertyId null = ở bất kỳ cơ sở nào). Quản trị luôn có. */
 export function hasPerm(u: AuthUser, code: string, propertyId: string | null): boolean {
@@ -30,3 +55,11 @@ export function hasPerm(u: AuthUser, code: string, propertyId: string | null): b
 }
 
 export const permLabel = (code: string) => PERMISSIONS.find((p) => p.code === code)?.label ?? code;
+
+/** Nhật ký kiểm toán độc lập được xem: nghiệp vụ tiền, giá, sổ sách, hoá đơn, kho, công nợ (không khách, nhân sự, lương) */
+export const AUDITOR_LOG_ENTITIES = [
+  'folio', 'folio_line', 'payment', 'payment_request', 'bank_transaction', 'night_audit', 'gl_entry', 'accounting_period', 'ledger_account', 'journal_template', 'allocation_rule',
+  'einvoice', 'einvoice_series', 'vat_return', 'reservation', 'rate_plan', 'rate_promotion', 'sell_restriction', 'exchange_rate', 'gift_voucher', 'commission', 'sales_contract',
+  'ar_receipt', 'ar_allocation', 'purchase_invoice', 'purchase_order', 'supplier', 'stock_doc', 'fnb_check', 'fnb_check_item', 'shift', 'cashier_shift', 'asset', 'property_lease',
+  'utility_reading', 'sc_period', 'report',
+];

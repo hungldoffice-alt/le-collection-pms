@@ -1,0 +1,176 @@
+# Ma trận phân quyền (RBAC)
+
+Phase 40. Tài liệu bàn giao: vai trò nào được mở màn hình nào, gọi API nào, duyệt tới mức nào.
+Nguồn sự thật là mã nguồn: `@Allow` / `@Perm` trên từng route API, `packages/shared/src/permissions.ts` (mã quyền, chức danh mẫu),
+`packages/shared/src/confirm.ts` (mức xác nhận), `apps/web/lib/modules.ts` (menu). Tài liệu này tóm tắt để nghiệm thu.
+
+Tên vai trò trong đề bài gốc khác tên trong hệ thống; bảng dưới quy đổi.
+
+| Đề bài | Trong hệ thống | Ghi chú |
+|---|---|---|
+| SUPER_ADMIN | `ADMIN` (gán cấp chuỗi) | Mọi quyền; vẫn bị kiểm soát hai người khi đảo bút toán / duyệt lương của chính mình |
+| PROPERTY_MANAGER | `MANAGER` (gán theo cơ sở) + chức danh GM / FOM | Quyền chi tiết theo chức danh |
+| FRONT_DESK | `FRONT_OFFICE` + chức danh GSA / FO-SUP / NA | |
+| HOUSEKEEPING | `HOUSEKEEPING` | |
+| ACCOUNTANT | `ACCOUNTANT` + chức danh KTT / KTV | |
+| EXTERNAL_AUDITOR | `EXTERNAL_AUDITOR` (mới, Phase 39) | Chỉ đọc, xem mục 2 |
+| AI_AGENT | Tài khoản `VIEWER` gọi qua MCP với `X-Actor-Type: AI_AGENT` | Đọc được; ghi / đọc hàng loạt phải chờ người duyệt (Phase 27) |
+| (thêm) | `SPA`, `FNB`, `SALES`, `STOREKEEPER`, `HR`, `VIEWER` | |
+
+## 1. Quy tắc chung (áp ở `AuthGuard`, mọi route)
+
+1. Chưa đăng nhập: chỉ route `@Public` (đăng nhập, trang đặt phòng online, webhook ngân hàng có chữ ký, trang khách quét QR).
+2. Route không khai báo `@Allow`: chỉ `ADMIN`. Quên khai báo thì an toàn.
+3. `@Allow(vai trò, phạm vi)`: vai trò phải có hiệu lực **tại cơ sở của dữ liệu** (lấy từ tham số, thân yêu cầu, hoặc folio / đặt phòng / hoá đơn… được chạm tới). Vai trò gán cấp chuỗi có hiệu lực ở mọi cơ sở.
+4. `@Perm('A|B')`: thêm điều kiện có một trong các mã quyền tại cơ sở đó (từ vai trò gán trực tiếp hoặc từ chức danh).
+5. `VIEWER`: mọi route GET có `@Allow`, trừ route `@Sensitive` (giấy tờ tuỳ thân, lương, xuất dữ liệu cá nhân, mã QR phòng).
+6. `EXTERNAL_AUDITOR`: xem mục 2.
+7. Trợ lý AI: mọi thao tác ghi và đọc hàng loạt trả 202 chờ duyệt ở `/ai-approvals` (quyền `SYS.AI.APPROVE`), dùng một lần trong 24 giờ.
+8. Thao tác tiền (huỷ thu, hoàn, giảm, điều chỉnh, vượt giá sàn…) cần lý do ≥ 10 ký tự và được ghi nhật ký; nhật ký được niêm phong bằng chuỗi băm (Phase 39).
+
+## 2. Kiểm toán độc lập (`EXTERNAL_AUDITOR`)
+
+- Chỉ phương thức GET, và chỉ các đường dẫn trong `AUDITOR_READ_ROUTES` (`apps/api/src/auth/auth.types.ts`):
+  báo cáo (`/reports/*`), kế toán (`/accounting/*`: sổ cái, nhật ký chung, cân đối, báo cáo tài chính, tờ khai VAT, nhà cung cấp),
+  công nợ phải thu (`/ar/accounts|invoices|receipts|statement`), folio (`/folios/:id`), hoá đơn điện tử, Night Audit và tệp MISA,
+  nhật ký hệ thống (chỉ thực thể tài chính, `AUDITOR_LOG_ENTITIES`), tình trạng chuỗi băm (`/security/audit-chain`).
+- Ghi duy nhất được: đổi mật khẩu của mình, đánh dấu đã xem "Có gì mới", vé WebSocket.
+- Không bao giờ: route `@Sensitive`, hồ sơ khách (`/guests`), khai báo lưu trú, nhân sự, lương, cấu hình.
+- Trong dịch vụ, kiểm toán viên được coi như kế toán **chỉ để đọc** (hàm `can()`), vì guard đã chặn mọi thao tác ghi trước đó.
+- Menu web chỉ hiện: Kế toán, Công nợ, Hoá đơn điện tử, Trung tâm báo cáo, Kiểm toán đêm, Nhật ký hệ thống, Cảnh báo (chuỗi băm).
+- Kiểm thử: `apps/api/test/hardening-11.spec.ts`.
+
+## 3. Màn hình theo vai trò (menu `apps/web/lib/modules.ts`)
+
+| Phân hệ | MG | FO | AC | HK | SA | FNB / SPA | ST | HR | VIEWER | Kiểm toán |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Lễ tân: quầy, đặt phòng, lịch phòng, thu ngân, kiểm toán đêm | ✓ | ✓ | một phần | lịch / sơ đồ | đặt phòng | | | | xem | Night Audit |
+| Khai báo lưu trú | ✓ | ✓ | | | | | | | | |
+| Buồng phòng, đồ vải, bảo trì | ✓ | xem | | ✓ | | | | | xem | |
+| Kinh doanh: giá, khuyến mãi, đại lý, hợp đồng, MICE, bán vượt | ✓ | giá xem | | | ✓ | | | | xem | |
+| POS nhà hàng / spa, phiếu quà tặng | ✓ | phiếu | xem | | | ✓ | | | xem | |
+| Kho, mua hàng | ✓ | | xem | | | yêu cầu | ✓ | | xem | |
+| Kế toán, công nợ, hoá đơn, tài sản, chi phí cơ sở | ✓ | hoá đơn | ✓ | | công nợ | | | | xem | ✓ (chỉ đọc) |
+| Nhân sự, chấm công, lương | ✓ | | | | | | | ✓ | | |
+| Hệ thống: người dùng, cấu hình, nhật ký, cảnh báo, duyệt AI | ✓ (theo quyền) | | | | | | | | | nhật ký, chuỗi băm |
+
+## 4. Ngưỡng duyệt
+
+| Việc | Ai làm | Ai duyệt / điều kiện |
+|---|---|---|
+| Giá dưới giá sàn hạng phòng | FO, SA | Quyền `FO.RES.RATE.FLOOR` (GM, FOM; không FO-SUP) + lý do ≥ 10 ký tự |
+| Vượt giới hạn bán (đóng bán, CTA / CTD, số đêm) | | Quyền `FO.RES.RESTRICTION` (quản lý) + lý do ≥ 5 ký tự, nhật ký nhạy cảm |
+| Bán vượt (đặt chưa gán phòng quá tồn) | | `FO.RES.OVERBOOK` (MG, FOM, FO-SUP) trong giới hạn do `RM.OVERBOOK.LIMIT` đặt, trần `OVERBOOK_MAX_PCT` |
+| Nhận phòng bẩn | FO | `FO.CHECKIN.DIRTY` + lý do |
+| Huỷ thu, hoàn, giảm, điều chỉnh folio | FO, AC | Một người (ca đêm làm một mình), bắt buộc lý do, xác nhận mức 2, cảnh báo khi dồn dập |
+| Khép chênh lệch tỷ giá | FO, AC | `CH.FX.ADJUST`, tối đa `FX_ADJUST_MAX_VND` (mặc định 200.000) |
+| Đảo bút toán sổ cái | AC | Hai người: người lập không tự đảo (kể cả ADMIN) |
+| Duyệt bảng lương | HR, MG | Hai người: người tính / sửa không tự duyệt |
+| Duyệt tăng ca | MG | Không tự duyệt cho mình |
+| Thao tác ghi của trợ lý AI | AI | `SYS.AI.APPROVE` |
+| Xem số giấy tờ khách đầy đủ | | `FO.GUEST.PII` (quản lý), mỗi lần xem ghi nhật ký |
+
+Mức xác nhận trên giao diện (hộp thoại, gõ lại mã, lý do) xem `docs/CONFIRM.md`.
+
+## 5. Mã quyền chi tiết × vai trò mặc định
+
+Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh có thể thêm / bớt quyền so với mặc định của vai trò.
+`ADMIN` có mọi quyền; `VIEWER` và `EXTERNAL_AUDITOR` không có mã quyền ghi nào.
+
+| Mã quyền | Ý nghĩa | MG | FO | AC | HK | SPA | FNB | SA | ST | HR |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `FO.RES.NEW` | Tạo đặt phòng, đặt chờ, sao chép, đặt theo hợp đồng / đoàn | ✓ | ✓ |  |  |  |  | ✓ |  |  |
+| `FO.RES.EDIT` | Sửa đặt phòng: đổi phòng, đổi ngày, giường phụ, ở ghép, dịch vụ kèm | ✓ | ✓ |  | ✓ |  |  | ✓ |  |  |
+| `FO.RES.RATE` | Đổi giá phòng thủ công | ✓ | ✓ |  |  |  |  |  |  |  |
+| `FO.RES.RESTRICTION` | Nhận đặt phòng vi phạm giới hạn bán (ngừng bán, CTA, CTD, số đêm tối thiểu / tối đa), có lý do | ✓ |  |  |  |  |  |  |  |  |
+| `FO.RES.OVERBOOK` | Bán vượt: nhận đặt phòng theo hạng khi hết phòng (trong giới hạn bán vượt), chuyển khách sang nơi khác | ✓ |  |  |  |  |  |  |  |  |
+| `RM.OVERBOOK.LIMIT` | Đặt giới hạn bán vượt theo hạng phòng và ngày | ✓ |  |  |  |  |  |  |  |  |
+| `FO.RES.RATE.FLOOR` | Duyệt giá thấp hơn giá sàn của hạng phòng | ✓ |  |  |  |  |  |  |  |  |
+| `FO.RES.HOUSE_USE` | Đặt phòng Nội bộ / Khách mời (giá 0, không tính phòng bán), gồm phòng loại Nội bộ | ✓ |  |  |  |  |  |  |  |  |
+| `FO.RES.CANCEL` | Huỷ đặt phòng, đánh không đến (no-show) | ✓ | ✓ |  |  |  |  |  |  |  |
+| `FO.FEE.WAIVE` | Miễn hoặc giảm phí huỷ, phí không đến so với chính sách | ✓ |  |  |  |  |  |  |  |  |
+| `FO.RES.REINSTATE` | Khôi phục đặt phòng đã huỷ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `FO.CHECKIN` | Nhận phòng (cả đoàn) | ✓ | ✓ |  |  |  |  |  |  |  |
+| `FO.CHECKIN.DIRTY` | Cho nhận phòng khi phòng chưa sạch (ghi lý do) | ✓ |  |  |  |  |  |  |  |  |
+| `FO.CHECKOUT` | Trả phòng (cả đoàn) | ✓ | ✓ |  |  |  |  |  |  |  |
+| `FO.CHECKOUT.UNDO` | Huỷ trả phòng (mở lại phòng đã trả) | ✓ |  |  |  |  |  |  |  |  |
+| `FO.GUEST.EDIT` | Sửa hồ sơ khách, VIP, danh sách đen | ✓ | ✓ |  |  |  |  | ✓ |  |  |
+| `FO.GUEST.MERGE` | Gộp hồ sơ khách trùng | ✓ | ✓ |  |  |  |  |  |  |  |
+| `FO.NA` | Chạy kiểm toán đêm (Night Audit) | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `FO.GUEST.PII` | Xem đầy đủ số CCCD, hộ chiếu trên hồ sơ khách (nơi khác chỉ hiện 4 số cuối) | ✓ |  |  |  |  |  |  |  |  |
+| `FO.GUEST.EXPORT` | Xuất dữ liệu khách hàng loạt | ✓ |  |  |  |  |  |  |  |  |
+| `FO.RESIDENCE` | Khai báo lưu trú với công an | ✓ | ✓ |  |  |  |  |  |  |  |
+| `CH.POST` | Ghi phí vào folio, mở folio mới | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |
+| `CH.PAYMENT` | Thu tiền, đặt cọc, VietQR, khớp giao dịch ngân hàng | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |
+| `CH.VOID` | Huỷ dòng phí / dòng thanh toán trong ngày | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `CH.REBATE` | Điều chỉnh giảm (rebate) sau kiểm toán đêm | ✓ |  | ✓ |  |  |  |  |  |  |
+| `CH.FX.ADJUST` | Khép chênh lệch tỷ giá nhỏ trên folio ngoại tệ (lãi 515 / lỗ 635) | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `CH.TRANSFER` | Chuyển dòng sang folio khác | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `CH.CLOSE` | Đóng folio | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |
+| `CH.EINVOICE` | Xuất, gửi hoá đơn điện tử | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |
+| `CH.EINVOICE.ADJUST` | Thay thế, điều chỉnh hoá đơn điện tử | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |
+| `HK.STATUS` | Cập nhật trạng thái phòng (sạch, bẩn, kiểm) | ✓ | ✓ |  | ✓ |  |  |  |  |  |
+| `HK.ASSIGN` | Phân công dọn phòng | ✓ | ✓ |  |  |  |  |  |  |  |
+| `HK.OOO` | Khoá phòng hỏng (OOO / OOS) và trả lại | ✓ | ✓ |  |  |  |  |  |  |  |
+| `HK.LINEN` | Giao nhận đồ vải với xưởng giặt (gửi, đếm nhận về), danh mục đồ vải | ✓ |  |  | ✓ |  |  |  |  |  |
+| `HK.LOSTFOUND` | Ghi nhận, trả đồ thất lạc | ✓ | ✓ |  | ✓ |  |  |  |  |  |
+| `SM.AGENT` | Tạo, sửa đại lý / công ty | ✓ |  |  |  |  |  | ✓ |  |  |
+| `SM.CONTRACT` | Hợp đồng, allotment | ✓ |  |  |  |  |  | ✓ |  |  |
+| `SM.RATE` | Mã giá, bảng giá, gói, dịch vụ đặc biệt | ✓ | ✓ |  |  |  |  | ✓ |  |  |
+| `SM.EVENT` | Sự kiện MICE, BEO, giữ phòng đoàn | ✓ |  |  |  |  |  | ✓ |  |  |
+| `SM.COMMISSION` | Tính, chi, huỷ hoa hồng đại lý | ✓ |  | ✓ |  |  |  |  |  |  |
+| `POS.ORDER` | Mở bàn, gọi món, gửi bếp | ✓ | ✓ |  |  |  | ✓ |  |  |  |
+| `POS.DISCOUNT` | Giảm giá hoá đơn | ✓ | ✓ |  |  |  | ✓ |  |  |  |
+| `POS.VOID` | Huỷ món, huỷ hoá đơn | ✓ | ✓ |  |  |  | ✓ |  |  |  |
+| `POS.REOPEN` | Mở lại hoá đơn đã thanh toán | ✓ |  |  |  |  |  |  |  |  |
+| `POS.SPLIT` | Tách, gộp, chuyển bàn | ✓ | ✓ |  |  |  | ✓ |  |  |  |
+| `POS.PAY` | Thanh toán, chuyển vào phòng | ✓ | ✓ |  |  |  | ✓ |  |  |  |
+| `POS.VOUCHER` | Bán phiếu quà tặng | ✓ | ✓ |  |  | ✓ | ✓ |  |  |  |
+| `POS.VOUCHER.VOID` | Huỷ phiếu quà tặng chưa dùng | ✓ |  |  |  |  |  |  |  |  |
+| `POS.SHIFT` | Mở, đóng ca thu ngân | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |
+| `POS.MENU` | Điểm bán, thực đơn, giá món | ✓ |  |  |  |  |  |  |  |  |
+| `SPA.BOOK` | Đặt lịch, cập nhật, hoàn tất liệu trình spa | ✓ | ✓ |  |  | ✓ |  |  |  |  |
+| `SPA.CONFIG` | Dịch vụ, kỹ thuật viên, phòng trị liệu spa | ✓ |  |  |  |  |  |  |  |  |
+| `GL.JV` | Lập chứng từ tay, bút toán mẫu | ✓ |  | ✓ |  |  |  |  |  |  |
+| `GL.REVERSE` | Đảo chứng từ | ✓ |  | ✓ |  |  |  |  |  |  |
+| `GL.LEASE` | Hợp đồng thuê mặt bằng, chỉ số điện nước, phân bổ chi phí nội bộ giữa các cơ sở | ✓ |  | ✓ |  |  |  |  |  |  |
+| `GL.COA` | Thêm tài khoản kế toán | ✓ |  | ✓ |  |  |  |  |  |  |
+| `GL.PERIOD` | Khoá sổ kỳ kế toán | ✓ |  | ✓ |  |  |  |  |  |  |
+| `GL.PERIOD.REOPEN` | Mở lại kỳ đã khoá |  |  |  |  |  |  |  |  |  |
+| `AR.ACCOUNT` | Tài khoản công nợ phải thu | ✓ |  | ✓ |  |  |  | ✓ |  |  |
+| `AR.PAYMENT` | Thu công nợ, đối trừ, bỏ đối trừ | ✓ |  | ✓ |  |  |  |  |  |  |
+| `AR.TRANSFER` | Chuyển folio sang công nợ (city ledger) | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `AP.VENDOR` | Nhà cung cấp | ✓ |  | ✓ |  |  |  |  |  |  |
+| `AP.INVOICE` | Hoá đơn đầu vào | ✓ |  | ✓ |  |  |  |  |  |  |
+| `AP.PAYMENT` | Thanh toán nhà cung cấp, đối trừ | ✓ |  | ✓ |  |  |  |  |  |  |
+| `TAX.VAT` | Nộp tờ khai thuế GTGT | ✓ |  | ✓ |  |  |  |  |  |  |
+| `IV.ITEM` | Mặt hàng, kho | ✓ |  | ✓ |  |  |  |  | ✓ |  |
+| `IV.DOC` | Nhập, xuất, chuyển kho, kiểm kê | ✓ |  | ✓ |  |  |  |  | ✓ |  |
+| `PC.REQUEST` | Lập yêu cầu mua hàng | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| `PC.APPROVE` | Duyệt yêu cầu mua hàng | ✓ |  |  |  |  |  |  |  |  |
+| `PC.ORDER` | Lập, huỷ đơn mua hàng | ✓ |  | ✓ |  |  |  |  |  |  |
+| `PC.RECEIVE` | Nhận hàng theo đơn mua | ✓ |  | ✓ |  |  |  |  | ✓ |  |
+| `FA.ASSET` | Ghi tăng, sửa, thanh lý tài sản | ✓ |  | ✓ |  |  |  |  |  |  |
+| `FA.DEPRECIATION` | Chạy, huỷ khấu hao và phân bổ | ✓ |  | ✓ |  |  |  |  |  |  |
+| `HR.EMPLOYEE` | Hồ sơ nhân viên | ✓ |  |  |  |  |  |  |  | ✓ |
+| `HR.CONTRACT` | Hợp đồng lao động | ✓ |  |  |  |  |  |  |  | ✓ |
+| `HR.ROSTER` | Ca làm việc, xếp lịch | ✓ |  |  |  |  |  |  |  | ✓ |
+| `HR.ATTENDANCE` | Sửa chấm công | ✓ |  |  |  |  |  |  |  | ✓ |
+| `HR.LEAVE.APPROVE` | Duyệt nghỉ phép | ✓ |  |  |  |  |  |  |  | ✓ |
+| `HR.TIMESHEET` | Khoá bảng công tháng | ✓ |  |  |  |  |  |  |  | ✓ |
+| `HR.TIMESHEET.UNLOCK` | Mở khoá bảng công | ✓ |  |  |  |  |  |  |  |  |
+| `HR.SC` | Tính quỹ phí phục vụ (SC) | ✓ |  |  |  |  |  |  |  |  |
+| `HR.SC.APPROVE` | Duyệt chia quỹ SC (ghi sổ) | ✓ |  |  |  |  |  |  |  |  |
+| `PAY.COMPUTE` | Lập bảng lương, nhập thưởng | ✓ |  | ✓ |  |  |  |  |  | ✓ |
+| `PAY.APPROVE` | Duyệt, chi, huỷ bảng lương | ✓ |  | ✓ |  |  |  |  |  |  |
+| `PAY.SETTINGS` | Tham số lương, thuế, bảo hiểm | ✓ |  | ✓ |  |  |  |  |  |  |
+| `SYS.USER` | Tài khoản, chức danh, khoá / mở tài khoản |  |  |  |  |  |  |  |  |  |
+| `SYS.CONFIG` | Cấu hình toàn bộ (gồm mọi nhóm cấu hình bên dưới) | ✓ |  |  |  |  |  |  |  |  |
+| `SYS.CONFIG.COMPANY` | Cấu hình công ty, cơ sở, thuế, phí phục vụ, ký hiệu hoá đơn điện tử | ✓ |  | ✓ |  |  |  |  |  |  |
+| `SYS.CONFIG.ROOM` | Cấu hình hạng phòng, phòng | ✓ |  |  |  |  |  |  |  |  |
+| `SYS.CONFIG.SALES` | Cấu hình nguồn khách, phân khúc thị trường | ✓ |  |  |  |  |  | ✓ |  |  |
+| `SYS.CONFIG.FX` | Nhập tỷ giá ngoại tệ | ✓ |  | ✓ |  |  |  |  |  |  |
+| `SYS.CONFIG.MSG` | Mẫu tin nhắn, email gửi khách | ✓ |  |  |  |  |  | ✓ |  |  |
+| `SYS.SECURITY` | Xem và xử lý cảnh báo bất thường (đăng nhập lạ, huỷ / hoàn dồn dập, xuất dữ liệu ngoài giờ) | ✓ |  |  |  |  |  |  |  |  |
+| `SYS.AI.APPROVE` | Duyệt thao tác trợ lý AI xin làm (ghi, sửa tiền, đổi giá, huỷ, xuất dữ liệu) | ✓ |  |  |  |  |  |  |  |  |
+| `SYS.PRIVACY` | Ẩn danh dữ liệu khách (luật bảo vệ dữ liệu cá nhân) | ✓ |  |  |  |  |  |  |  |  |

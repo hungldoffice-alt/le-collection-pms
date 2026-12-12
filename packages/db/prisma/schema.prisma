@@ -650,6 +650,10 @@ model AuditLog {
   sensitive  Boolean  @default(false)
   /// HUMAN hoặc AI_AGENT (trợ lý AI gọi qua MCP)
   actorType  String   @default("HUMAN") @map("actor_type")
+  /// Phase 39: chuỗi băm chống sửa. Bộ niêm phong gán số thứ tự và băm cho dòng đã commit (xem migration audit_hash_chain).
+  chainSeq   BigInt?  @unique @map("chain_seq")
+  prevHash   String?  @map("prev_hash")
+  entryHash  String?  @map("entry_hash")
 
   @@index([entity, entityId])
   @@index([at])
@@ -732,6 +736,7 @@ enum Role {
   STOREKEEPER // thủ kho: nhập, xuất, chuyển, kiểm kê
   HR // nhân sự: hồ sơ, hợp đồng, xếp ca, chấm công, nghỉ phép, bảng lương
   VIEWER // chỉ xem (GET) mọi báo cáo của cơ sở, trừ dữ liệu nhạy cảm; dùng cho trợ lý AI OpenClaw qua MCP, ban giám đốc
+  EXTERNAL_AUDITOR // kiểm toán độc lập / cơ quan thuế: chỉ đọc sổ sách, báo cáo tài chính, folio, hoá đơn, nhật ký; không ghi, không xem giấy tờ khách
 }
 
 model User {
@@ -753,6 +758,8 @@ model User {
   reportSchedules ReportSchedule[]
 
   @@map("users")
+  /// Mục "Có gì mới" đã xem gần nhất (id ghi chú phát hành trong apps/web/lib/release-notes.ts)
+  lastSeenRelease String? @map("last_seen_release")
 }
 
 /// Vai trò theo cơ sở. property_id rỗng = áp dụng cho toàn chuỗi.

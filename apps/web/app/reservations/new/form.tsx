@@ -70,6 +70,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   const [houseUse, setHouseUse] = useState(false);
   const [err, setErr] = useState('');
   const [floorReason, setFloorReason] = useState('');
+  const [restrictReason, setRestrictReason] = useState('');
   const [sister, setSister] = useState<SisterAvailability | null>(null);
   const [pending, start] = useTransition();
   const nights = nightsOf(stay.checkIn, stay.checkOut);
@@ -161,6 +162,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
         ratePlanId: (!houseUse && planId) || undefined, mealPlan: meal || undefined, noPost: noPost || undefined,
         ...(houseUse ? { houseUse: true, houseUseReason } : {}),
         ...(floorReason.trim() ? { rateFloorReason: floorReason.trim() } : {}),
+        ...(!houseUse && limits.length > 0 && restrictReason.trim() ? { restrictionOverrideReason: restrictReason.trim() } : {}),
         ...(!houseUse && planId && promoKey ? { promoCodes: promoKey.split(',') } : {}),
         ...(fx.currency && fx.amount ? { sourceCurrency: fx.currency, sourceAmount: fx.amount, ...(fx.rate ? { sourceExchangeRate: fx.rate } : {}) } : {}),
         ...tripBody(),
@@ -430,7 +432,11 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
           <div role="status" className="space-y-1 rounded-lg border border-warning/40 bg-warning/10 p-2 text-xs text-foreground">
             <p className="font-medium">Vi phạm giới hạn bán</p>
             <ul className="list-disc space-y-0.5 pl-4">{limits.map((w, i) => <li key={i}>{w.message}</li>)}</ul>
-            <p>Vẫn tạo được, hãy chắc chắn đã được quản lý đồng ý.</p>
+            {houseUse ? <p>Đặt nội bộ không bị giới hạn bán chặn.</p> : can('FO.RES.RESTRICTION', propertyId) ? (
+              <label className="block">Lý do vượt giới hạn (bắt buộc, được ghi nhật ký)
+                <input className={ui.input} value={restrictReason} onChange={(e) => setRestrictReason(e.target.value)} placeholder="Ví dụ: khách VIP, GM đồng ý" />
+              </label>
+            ) : <p>Hệ thống sẽ chặn đặt phòng này. Chọn ngày hoặc hạng phòng khác, hoặc nhờ quản lý tạo.</p>}
           </div>
         )}
         {canHouseUse && (
