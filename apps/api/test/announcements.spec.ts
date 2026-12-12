@@ -36,12 +36,19 @@ describe('Phát thông báo ra loa', () => {
     return { id: s.id as string, key: `${s.id}.${req.secret}`, code: req.code as string, requestId: req.requestId as string };
   };
 
+  const prevRoomQr = process.env.CONCIERGE_ROOM_QR;
   beforeAll(async () => {
+    // Phase 116 tắt QR in sẵn trong phòng theo mặc định; bộ này thử đọc tự động khi khách gửi yêu cầu qua QR phòng
+    process.env.CONCIERGE_ROOM_QR = 'on';
     ctx = await makeApp();
     await ctx.http().post('/api/users').send({ username: 'ann.fo', fullName: 'ann.fo', password: PW, roles: [{ role: 'FRONT_OFFICE', propertyId: L }] }).expect(201);
     await ctx.http().post('/api/users').send({ username: 'ann.hk', fullName: 'ann.hk', password: PW, roles: [{ role: 'HOUSEKEEPING', propertyId: L }] }).expect(201);
   });
-  afterAll(async () => ctx.app.close());
+  afterAll(async () => {
+    if (prevRoomQr === undefined) delete process.env.CONCIERGE_ROOM_QR;
+    else process.env.CONCIERGE_ROOM_QR = prevRoomQr;
+    await ctx.app.close();
+  });
 
   it('ghép máy loa bằng mã 6 số; mã sai / đã dùng không ghép được; khoá máy chỉ đọc được cấu hình của chính nó', async () => {
     const hk = await pairDevice('Loa buồng phòng', 'STAFF', ['HOUSEKEEPING']);
