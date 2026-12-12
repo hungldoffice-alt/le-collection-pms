@@ -116,6 +116,10 @@ export interface HkRoom {
   assignedTo: { id: string; name: string } | null;
   /** khách vừa trả phòng: dọn gấp */
   turnover?: boolean;
+  /** Phòng loại Nội bộ (không mở bán): vẫn dọn bình thường */
+  houseUse?: boolean;
+  /** Yêu cầu của khách đang mở (buồng phòng, kỹ thuật) */
+  requests?: { id: string; kind: 'HOUSEKEEPING' | 'MAINTENANCE'; status: 'NEW' | 'ACKNOWLEDGED'; text: string; note: string | null; preferredTime: string | null }[];
   priority: number;
 }
 export type HotelStatusRoom = Omit<HkRoom, 'priority'> & {
