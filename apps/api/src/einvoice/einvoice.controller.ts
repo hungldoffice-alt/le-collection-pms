@@ -1,23 +1,31 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Res } from '@nestjs/common';
 import { Role } from '@lc/db';
+import { fmtDate } from '@lc/shared';
 import type { Response } from 'express';
+import { ExportService } from '../common/export.service';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Public, R, Sensitive, Perm } from '../auth/decorators';
 import { AdjustDto, BuyerDto, CompanyDto, EmailDto, ListQuery, ReplaceDto, SeriesDto } from './dto';
 import { EInvoiceService } from './einvoice.service';
 
-const csv = (rows: unknown[][]) => '﻿' + rows.map((r) => r.map((v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n') + '\r\n';
 
 /** Hoá đơn điện tử khởi tạo từ máy tính tiền */
 @Controller()
 export class EInvoiceController {
-  constructor(private readonly e: EInvoiceService) {}
+  constructor(private readonly e: EInvoiceService, private readonly ex: ExportService) {}
 
   // ---- khách tra cứu (không đăng nhập)
   @Public()
   @Get('invoice-lookup/:code')
   lookup(@Param('code') code: string) {
     return this.e.publicView(code.toUpperCase());
+  }
+
+  // ---- tiêu đề bản in / file tải về (mọi nhân viên): tên công ty, MST, địa chỉ, cơ sở. Không có tài khoản ngân hàng.
+  @Allow([Role.MANAGER, Role.FRONT_OFFICE, Role.ACCOUNTANT, Role.HOUSEKEEPING, Role.SPA, Role.FNB, Role.SALES, Role.STOREKEEPER, Role.HR, Role.VIEWER], 'any')
+  @Get('print-header')
+  printHeader(@Query('propertyId') propertyId?: string) {
+    return this.e.printHeader(propertyId || null);
   }
 
   // ---- người bán, ký hiệu
@@ -75,11 +83,9 @@ export class EInvoiceController {
 
   @Allow(R.FINANCE, 'param:propertyId')
   @Get('properties/:propertyId/einvoices.csv')
-  async csv(@Param('propertyId') propertyId: string, @Query() q: ListQuery, @Res() res: Response) {
+  async csv(@Param('propertyId') propertyId: string, @Query() q: ListQuery, @CurrentUser() u: AuthUser, @Res() res: Response) {
     const rows = await this.e.csvRows(propertyId, q.from, q.to);
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="HOA_DON_BAN_RA_${propertyId}_${q.from}_${q.to}.csv"`);
-    res.send(csv(rows));
+    return this.ex.send(res, u, q.format, { module: 'HOA_DON_BAN_RA', propertyId, title: 'Bảng kê hoá đơn bán ra', subtitle: `Từ ${fmtDate(q.from)} đến ${fmtDate(q.to)}`, date: q.to, grid: rows, csvName: `HOA_DON_BAN_RA_${propertyId}_${q.from}_${q.to}.csv` });
   }
 
   /** Quản lý chạy ngay tác vụ tự xuất và gửi (bình thường chạy mỗi 5 phút) */

@@ -4,14 +4,14 @@ import { headers } from 'next/headers';
 import QRCode from 'qrcode';
 import { BrandLogo } from '@/components/pms/brand';
 import { API_URL, vnd } from '@/lib/api';
-import { PrintButton } from './print-button';
+import { PrintButton } from '@/components/pms/print-button';
 import { vndWords } from './words';
 
 export const metadata: Metadata = { title: 'Hoá đơn điện tử · Le Collection', robots: { index: false, follow: false } };
 
 interface View {
   seller: { name: string; taxCode: string; address: string; phone: string | null; email: string | null; bankInfo: string | null } | null;
-  store: { name: string; address: string | null } | null;
+  store: { id?: string; name: string; address: string | null } | null;
   invoice: {
     kind: 'ORIGINAL' | 'REPLACEMENT' | 'ADJUSTMENT';
     status: string;
@@ -86,7 +86,8 @@ export default async function InvoiceView({ params }: { params: { code: string }
         )}
 
         <header className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:justify-between">
-          <div className="min-w-0 space-y-0.5 text-sm">
+          <BrandLogo propertyId={store?.id} name={store?.name ?? seller?.name} className="w-20 shrink-0 self-start print:[print-color-adjust:exact]" />
+          <div className="min-w-0 flex-1 space-y-0.5 text-sm">
             <p className="font-display text-lg font-semibold leading-tight">{seller?.name}</p>
             <p>Mã số thuế: <span className="font-medium tabular-nums">{seller?.taxCode}</span></p>
             <p>Địa chỉ: {seller?.address}</p>

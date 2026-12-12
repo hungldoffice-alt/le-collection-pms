@@ -6,7 +6,8 @@ import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, 
 import { toAuthUser } from '../auth/auth.guard';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
-import { tableToXlsx } from '../common/xlsx';
+import { ExportService } from '../common/export.service';
+import { exportFilename } from '../common/xlsx';
 import { EmailProvider } from '../messaging/providers';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { ReportsService, type ReportQuery } from './reports.service';
@@ -93,6 +94,7 @@ export class ReportSchedulesService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly reports: ReportsService,
     private readonly audit: AuditService,
+    private readonly ex: ExportService,
   ) {}
 
   onModuleInit() {
@@ -207,7 +209,7 @@ export class ReportSchedulesService implements OnModuleInit, OnModuleDestroy {
       if (r.rows.length > first.length) lines.push(`… và ${r.rows.length - first.length} dòng nữa trong file Excel.`);
       if (!r.rows.length) lines.push('Không có số liệu trong kỳ.');
       lines.push('', `Lịch gửi do ${u.fullName} (${u.username}) đặt trong Le Collection PMS. Tắt hoặc sửa lịch tại Báo cáo → Gửi định kỳ.`);
-      const res = await this.email.send(s.email, `${r.title} · ${PERIOD_VI[s.period]}`, lines.join('\n'), [{ filename: `${s.reportKey}-${range.to}.xlsx`, content: await tableToXlsx(r) }]);
+      const res = await this.email.send(s.email, `${r.title} · ${PERIOD_VI[s.period]}`, lines.join('\n'), [{ filename: exportFilename(r.title.slice(0, 40), s.propertyId, range.to), content: await this.ex.xlsxBuffer({ module: s.reportKey, propertyId: s.propertyId, title: r.title, table: r, date: range.to }, u.username) }]);
       if (!res.ok) throw new Error(res.error ?? 'Không gửi được email');
       if (mark) await this.prisma.reportSchedule.update({ where: { id: s.id }, data: { lastSentOn: new Date(`${today}T00:00:00Z`), lastError: null } });
       await this.audit.log(this.prisma as unknown as Tx, { actor: mark ? 'system' : u.username, propertyId: s.propertyId ?? undefined, action: 'report.schedule.send', entity: 'report_schedule', entityId: s.id, after: { report: s.reportKey, from: range.from, to: range.to, rows: r.rows.length, owner: u.username } });

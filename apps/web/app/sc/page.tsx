@@ -4,6 +4,7 @@ import { api } from '@/lib/server-api';
 import { PropertyChips } from '@/components/pms/property';
 import { cn } from '@/lib/utils';
 import { EmployeeForm, EmployeeStatus, NewPeriod, PeriodTable } from './sc-client';
+import { ExportButtons } from '@/components/pms/export-buttons';
 
 const thisMonth = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 7);
 
@@ -54,7 +55,7 @@ async function ScTab({ pid, periodId, canEdit }: { pid: string; periodId?: strin
         <section className="space-y-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Quỹ phí phục vụ tháng {period.month.split('-').reverse().join('/')}</h1>
-            <a href={`/sc/${period.id}/export.csv`} className="rounded-md border border-border px-3 py-1.5 text-sm">Xuất file lương (CSV)</a>
+            <ExportButtons href={`/sc/${period.id}/export.csv`} csv csvLabel="CSV cho kế toán lương" />
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[

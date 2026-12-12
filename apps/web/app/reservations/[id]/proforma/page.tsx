@@ -1,10 +1,9 @@
-import { fmtDateTime } from '@lc/shared';
 import type { Metadata } from 'next';
 import type { FolioDetail, ReservationOverview } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { Alert } from '@/components/ui/alert';
 import { dmy } from '@/lib/format';
-import { PrintButton } from './print-button';
+import { PrintDocument } from '@/components/pms/print-document';
 
 export const metadata: Metadata = { title: 'Pro-forma · Le Collection', robots: { index: false, follow: false } };
 
@@ -30,14 +29,7 @@ export default async function ProformaPage({ params }: { params: { id: string } 
   const cell = 'border-b border-border px-2 py-1.5';
 
   return (
-    <article className="mx-auto max-w-3xl space-y-5 bg-card p-6 text-sm print:max-w-none print:p-0">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-semibold">{r.property.name}</h1>
-          <p className="text-muted-foreground">Folio tạm tính / Pro-forma folio</p>
-        </div>
-        <div className="print:hidden"><PrintButton /></div>
-      </div>
+    <PrintDocument propertyId={r.property.id} title="Folio tạm tính" titleEn="Pro-forma folio" docNo={r.code} date={p.businessDate} signatures={['Khách / Guest', 'Lễ tân / Front desk']}>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-1">
         <div><dt className="text-xs text-muted-foreground">Khách / Guest</dt><dd className="font-medium">{r.guest.fullName}</dd></div>
         <div><dt className="text-xs text-muted-foreground">Mã đặt phòng / Confirmation</dt><dd className="tabular-nums">{r.code}{r.agentRef && ` · ${r.agentRef}`}</dd></div>
@@ -70,7 +62,7 @@ export default async function ProformaPage({ params }: { params: { id: string } 
         Giá đã bao gồm phí phục vụ 5% và VAT. Đây là bảng tạm tính, không phải hoá đơn; số tiền cuối cùng theo folio khi trả phòng.
         <br />Prices include 5% service charge and VAT. This is a pro-forma statement, not a tax invoice; final amounts follow the folio at check-out.
       </p>
-      <p className="text-2xs text-muted-foreground">In lúc / Printed {fmtDateTime(new Date())} · ngày kinh doanh / business date {dmy(p.businessDate)}</p>
-    </article>
+      <p className="text-2xs text-muted-foreground">Ngày kinh doanh / Business date {dmy(p.businessDate)}</p>
+    </PrintDocument>
   );
 }

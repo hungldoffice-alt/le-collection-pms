@@ -346,6 +346,6 @@ export class SalesService {
       ['Mã đối tác', 'Đối tác', 'Mã đặt phòng', 'Mã voucher', 'Khách', 'Đến', 'Đi', 'Doanh thu phòng net', 'Tỷ lệ %', 'Hoa hồng', 'Trạng thái', 'Chứng từ chi'],
       ...rows.map((c) => [c.agent.code, c.agent.name, c.reservation.code, c.reservation.agentRef ?? '', c.reservation.guest.fullName, fromDbDate(c.reservation.checkIn), fromDbDate(c.reservation.checkOut), c.base, c.bp / 100, c.amount, st[c.status], c.paidRef ?? '']),
     ];
-    return { filename: `HOA_HONG_${propertyId}${status ? '_' + status : ''}.csv`, body: '﻿' + lines.map((r) => r.map(esc).join(',')).join('\r\n') + '\r\n' };
+    return { grid: lines as unknown[][], filename: `HOA_HONG_${propertyId}${status ? '_' + status : ''}.csv`, body: '﻿' + lines.map((r) => r.map(esc).join(',')).join('\r\n') + '\r\n' };
   }
 }

@@ -23,6 +23,18 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-5',
+    date: '2026-12-12',
+    title: 'Bản in và file Excel thống nhất',
+    prs: 'Chuẩn hoá bản in, tải về',
+    items: [
+      { kind: 'Mới', text: 'Bản in (folio tạm tính, BEO sự kiện, mọi báo cáo, sao kê công nợ) có cùng một khung: logo cơ sở, tên công ty, mã số thuế, địa chỉ, tên chứng từ in hoa, ngày dd/mm/yyyy, ô ký và số trang.' },
+      { kind: 'Mới', text: 'Nút "Tải Excel" ở sổ kế toán, báo cáo tài chính, tờ khai thuế GTGT, bảng kê hoá đơn, công nợ, hoa hồng, chia phí phục vụ: file có tiêu đề công ty và cơ sở, ngày dd/mm/yyyy, số tiền có dấu phân cách, dòng tổng, bộ lọc, in vừa khổ A4.', roles: [AC, MG, SA, HR] },
+      { kind: 'Lưu ý', text: 'Nút CSV vẫn giữ để nhập MISA, HTKK. File bút toán Night Audit cho MISA, khai báo lưu trú và file chuyển khoản lương giữ nguyên định dạng CSV.', roles: [AC, MG, FO] },
+      { kind: 'Thay đổi', text: 'Tên file Excel theo mẫu TÊN_CƠ SỞ_ngày, ví dụ SO_CAI_111_LE_GARDEN_20261231.xlsx. Mỗi lần tải file đều được ghi vào nhật ký.', roles: [AC, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-4',
     date: '2026-12-12',
     title: 'Logo Le Collection và từng cơ sở',

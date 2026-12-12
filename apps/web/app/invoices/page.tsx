@@ -10,6 +10,7 @@ import { LinkTabs } from '@/components/ui/link-tabs';
 import { cn } from '@/lib/utils';
 import { CompanyForm, InvoiceRowView, IssueButton, RunNowButton, SeriesForm } from './invoices-client';
 import { STATUS_LABEL, type Company, type InvStatus, type InvoiceList, type PendingFolio, type Series } from './types';
+import { ExportButtons } from '@/components/pms/export-buttons';
 
 const CASHIER = ['FRONT_OFFICE', 'ACCOUNTANT', 'MANAGER', 'SPA', 'FNB', 'VIEWER'];
 const STATUSES: InvStatus[] = ['ISSUED', 'PENDING', 'FAILED', 'REPLACED'];
@@ -102,9 +103,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: { p
             <label className="grid gap-1 text-sm">Đến ngày<DateInput name="to" defaultValue={to} className="h-11 rounded-md border border-input bg-card px-2" /></label>
             <Button variant="outline" className="h-10">Xem</Button>
             {isFinance && (
-              <Button asChild variant="ghost" className="h-10">
-                <a href={`/invoices/export.csv?property=${pid}&from=${from}&to=${to}`}>Tải bảng kê (CSV)</a>
-              </Button>
+              <ExportButtons href={`/invoices/export.csv?property=${pid}&from=${from}&to=${to}`} csv />
             )}
           </form>
           <div className="flex flex-wrap gap-2">

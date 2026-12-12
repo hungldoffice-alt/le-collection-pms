@@ -1,22 +1,20 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, Res } from '@nestjs/common';
+import { fmtDate } from '@lc/shared';
 import type { Response } from 'express';
+import { ExportService } from '../common/export.service';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
 import { AccountingService, BOOK_ROLES } from './accounting.service';
 import { CreateAccountDto, JournalQuery, LedgerQuery, ManualEntryDto, RangeQuery, ReopenDto, ReverseDto } from './dto';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-const csv = (rows: unknown[][]) => '﻿' + rows.map((r) => r.map((v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n') + '\r\n';
-const send = (res: Response, filename: string, body: string) => {
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-  res.send(body);
-};
 
 /** Sổ kế toán pháp lý (TT99). Quyền chi tiết theo cơ sở kiểm trong service: sổ toàn công ty cần vai trò toàn chuỗi. */
 @Controller('accounting')
 export class AccountingController {
-  constructor(private readonly acc: AccountingService) {}
+  constructor(
+    private readonly ex: ExportService,
+    private readonly acc: AccountingService) {}
 
   @Allow(BOOK_ROLES, 'any')
   @Get('accounts')
@@ -68,7 +66,7 @@ export class AccountingController {
     const list = await this.acc.journal(q.from, q.to, q.propertyId, q.type);
     const rows: unknown[][] = [['Ngày ghi sổ', 'Số chứng từ', 'Ngày chứng từ', 'Diễn giải', 'Tài khoản', 'Tên tài khoản', 'Nợ', 'Có', 'Cơ sở']];
     for (const e of list) for (const l of e.lines) rows.push([e.postingDate.toISOString().slice(0, 10), e.voucherNo, e.docDate.toISOString().slice(0, 10), l.description ?? e.description, l.accountCode, l.account.name, l.debit, l.credit, l.propertyId ?? '']);
-    send(res, `SO_NHAT_KY_CHUNG_${q.from}_${q.to}.csv`, csv(rows));
+    return this.ex.send(res, u, q.format, { module: 'SO_NHAT_KY_CHUNG', propertyId: q.propertyId, title: 'Sổ nhật ký chung', subtitle: `Từ ${fmtDate(q.from)} đến ${fmtDate(q.to)}`, date: q.to, grid: rows, csvName: `SO_NHAT_KY_CHUNG_${q.from}_${q.to}.csv` });
   }
 
   @Allow(BOOK_ROLES, 'any')
@@ -86,7 +84,7 @@ export class AccountingController {
     const rows: unknown[][] = [['Số hiệu TK', 'Tên tài khoản', 'Dư Nợ đầu kỳ', 'Dư Có đầu kỳ', 'Phát sinh Nợ', 'Phát sinh Có', 'Dư Nợ cuối kỳ', 'Dư Có cuối kỳ']];
     for (const l of t.lines) rows.push([l.code, l.name, l.opening.debit, l.opening.credit, l.period.debit, l.period.credit, l.closing.debit, l.closing.credit]);
     rows.push(['Tổng cộng', '', t.totals.opening.debit, t.totals.opening.credit, t.totals.period.debit, t.totals.period.credit, t.totals.closing.debit, t.totals.closing.credit]);
-    send(res, `CAN_DOI_SO_PHAT_SINH_${q.from}_${q.to}.csv`, csv(rows));
+    return this.ex.send(res, u, q.format, { module: 'CAN_DOI_SO_PHAT_SINH', propertyId: q.propertyId, title: 'Bảng cân đối số phát sinh', subtitle: `Từ ${fmtDate(q.from)} đến ${fmtDate(q.to)}`, date: q.to, grid: rows, csvName: `CAN_DOI_SO_PHAT_SINH_${q.from}_${q.to}.csv` });
   }
 
   @Allow(BOOK_ROLES, 'any')
@@ -104,7 +102,7 @@ export class AccountingController {
     const rows: unknown[][] = [[`Sổ cái TK ${b.account.code} - ${b.account.name}`], ['Ngày ghi sổ', 'Số chứng từ', 'Diễn giải', 'TK', 'TK đối ứng', 'Nợ', 'Có', 'Số dư'], ['', '', 'Số dư đầu kỳ', '', '', '', '', b.opening]];
     for (const r of b.rows) rows.push([r.date, r.voucherNo, r.description, r.account, r.contra.join(' '), r.debit, r.credit, r.balance]);
     rows.push(['', '', 'Cộng phát sinh', '', '', b.totals.debit, b.totals.credit, ''], ['', '', 'Số dư cuối kỳ', '', '', '', '', b.closing]);
-    send(res, `SO_CAI_${q.account}_${q.from}_${q.to}.csv`, csv(rows));
+    return this.ex.send(res, u, q.format, { module: `SO_CAI_${q.account}`, propertyId: q.propertyId, title: `Sổ cái tài khoản ${q.account}`, subtitle: `Từ ${fmtDate(q.from)} đến ${fmtDate(q.to)}`, date: q.to, grid: rows, csvName: `SO_CAI_${q.account}_${q.from}_${q.to}.csv` });
   }
 
   @Allow(BOOK_ROLES, 'any')

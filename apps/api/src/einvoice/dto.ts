@@ -41,6 +41,7 @@ export class ListQuery {
   @Matches(DATE) from: string;
   @Matches(DATE) to: string;
   @IsOptional() @IsIn(Object.values(EInvoiceStatus)) status?: EInvoiceStatus;
+  @IsOptional() @IsIn(['csv', 'xlsx']) format?: 'csv' | 'xlsx';
 }
 
 export class CompanyDto {

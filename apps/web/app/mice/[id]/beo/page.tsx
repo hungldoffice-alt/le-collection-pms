@@ -8,7 +8,8 @@ import { dmy, weekday } from '@/lib/format';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { type BeoCategory, type BeoDoc, CATEGORY_DEPT, CATEGORY_LABEL, KIND_LABEL, SETUP_LABEL, STATUS_LABEL } from '../../types';
-import { PrintButton } from './print-button';
+import { PrintButton } from '@/components/pms/print-button';
+import { loadPrintHeader, PrintLetterhead, SignatureBlock } from '@/components/pms/print-document';
 
 /** Thứ tự bộ phận trên BEO: ai chuẩn bị trước đứng trước */
 const DEPTS = ['Banquet', 'Bếp', 'Bar, phục vụ', 'Kỹ thuật'];
@@ -20,6 +21,7 @@ const DEPTS = ['Banquet', 'Bếp', 'Bar, phục vụ', 'Kỹ thuật'];
 export default async function BeoPage({ params, searchParams }: { params: { id: string }; searchParams: { v?: string; prices?: string } }) {
   const v = Number(searchParams.v) || undefined;
   const doc = await api<BeoDoc>(`/events/${params.id}/beo${v ? `/${v}` : ''}`);
+  const head = await loadPrintHeader(doc.propertyId);
   const d = doc.data;
   const prices = searchParams.prices !== '0';
   const ps = propertyStyle(doc.propertyId);
@@ -37,6 +39,7 @@ export default async function BeoPage({ params, searchParams }: { params: { id: 
       </div>
       {doc.version === null && <Alert variant="warning" className="print:hidden">Đây là bản nháp theo dữ liệu hiện tại, chưa phát hành. Các bộ phận làm theo bản đã phát hành có số phiên bản.</Alert>}
 
+      <div className="hidden print:block"><PrintLetterhead data={head} propertyId={doc.propertyId} /></div>
       <header className="overflow-hidden rounded-xl border bg-card print:rounded-none print:border-0">
         <div className={cn('h-1.5', ps.dot)} aria-hidden />
         <div className="flex flex-wrap items-start justify-between gap-3 p-5 print:p-0 print:pt-2">
@@ -116,11 +119,7 @@ export default async function BeoPage({ params, searchParams }: { params: { id: 
           <Money value={String(total)} className="font-semibold" />
         </div>
       )}
-      <div className="hidden grid-cols-3 gap-6 pt-8 text-center text-xs print:grid">
-        <div>Khách hàng xác nhận<div className="mt-14 border-t pt-1">Ký, ghi rõ họ tên</div></div>
-        <div>Kinh doanh<div className="mt-14 border-t pt-1">Ký, ghi rõ họ tên</div></div>
-        <div>Quản lý cơ sở<div className="mt-14 border-t pt-1">Ký, ghi rõ họ tên</div></div>
-      </div>
+      <div className="hidden print:block"><SignatureBlock roles={['Khách hàng xác nhận', 'Kinh doanh', 'Quản lý cơ sở']} /></div>
     </div>
   );
 }

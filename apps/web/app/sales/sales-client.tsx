@@ -6,6 +6,7 @@ import { vnd, type CommissionRow, type SalesAgent, type SalesContract } from '@/
 import { cn } from '@/lib/utils';
 import { accrue, bookForContract, createAgent, createContract, freeRooms, hardBlockStatement, payCommissions, setAllotment, updateAgent, updateContract } from './actions';
 import { ui } from '@/lib/ui';
+import { ExportButtons } from '@/components/pms/export-buttons';
 
 const input = ui.input;
 const primary = ui.primary;
@@ -173,7 +174,7 @@ export function CommissionTable({ propertyId, rows, canPay }: { propertyId: stri
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span>Chờ chi: <b>{vnd(total.toString())} ₫</b> ({due.length} đặt phòng)</span>
         {canPay && <button className={ghost} disabled={pending} onClick={() => act(() => accrue(propertyId), (d: { accrued: number }) => `Ghi nhận thêm ${d.accrued} dòng`)}>Ghi nhận hoa hồng mới</button>}
-        <a className={ghost} href={`/sales/commissions.csv?property=${propertyId}`}>Xuất bảng kê (CSV)</a>
+        <ExportButtons href={`/sales/commissions.csv?property=${propertyId}`} csv />
         {canPay && sel.length > 0 && (
           <>
             <input className="rounded-md border border-border px-2 py-1.5" placeholder="Số chứng từ chi (UNC…)" value={ref} onChange={(e) => setRef(e.target.value)} />

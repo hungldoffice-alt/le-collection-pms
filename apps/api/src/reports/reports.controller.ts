@@ -5,7 +5,8 @@ import { IsOptional, Matches } from 'class-validator';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser } from '../auth/decorators';
 import { AuditService } from '../common/audit.service';
-import { attachment, tableToXlsx, XLSX_TYPE } from '../common/xlsx';
+import { ExportService } from '../common/export.service';
+import { attachment, exportFilename, XLSX_TYPE } from '../common/xlsx';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { ReportMailerService } from './report-mailer.service';
 import { ReportsService, type ReportQuery } from './reports.service';
@@ -23,6 +24,7 @@ export class ReportsController {
     private readonly reports: ReportsService,
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly ex: ExportService,
     private readonly mailer: ReportMailerService,
   ) {}
 
@@ -64,10 +66,10 @@ export class ReportsController {
   @Allow(ANY, 'any')
   async xlsx(@Param('key') key: string, @Query() q: ReportQuery, @CurrentUser() u: AuthUser, @Res() res: Response) {
     const r = await this.reports.run(key, q, u);
-    const buf = await tableToXlsx(r);
+    const buf = await this.ex.xlsxBuffer({ module: key, propertyId: r.params.pid, title: r.title, table: r, date: r.params.to ?? undefined }, u.username);
     await this.audit.log(this.prisma as unknown as Tx, { actor: u.username, propertyId: r.params.pid ?? undefined, action: 'report.export', entity: 'report', entityId: key, after: r.params });
     res.setHeader('Content-Type', XLSX_TYPE);
-    res.setHeader('Content-Disposition', attachment(`${key}-${r.params.pid ?? 'all'}-${r.params.from}-${r.params.to}.xlsx`));
+    res.setHeader('Content-Disposition', attachment(exportFilename(r.title.slice(0, 40), r.params.pid, r.params.to ?? undefined)));
     res.send(buf);
   }
 }

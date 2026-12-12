@@ -52,7 +52,8 @@ export const DateInput = forwardRef<HTMLInputElement, Props>(function DateInput(
   };
 
   return (
-    <span className={cn('relative block', className?.includes('w-') ? '' : 'w-full')}>
+    // Bọc ôm sát ô nhập: trong hàng flex rộng bằng ô (~10rem), trong lưới/ô có w-full thì giãn theo; nút lịch luôn nằm trong ô
+    <span className={cn('relative', /(^|\s)w-full(\s|$)/.test(className ?? '') ? 'lc-date flex w-full' : 'inline-flex max-w-full self-start justify-self-start align-middle')}>
       <input
         {...rest}
         ref={ref}
@@ -65,7 +66,7 @@ export const DateInput = forwardRef<HTMLInputElement, Props>(function DateInput(
         required={required}
         aria-invalid={bad || undefined}
         title={bad ? `Ngày không hợp lệ (dd/mm/yyyy)${min ? `, từ ${fmtDate(String(min))}` : ''}${max ? `, đến ${fmtDate(String(max))}` : ''}` : rest.title}
-        className={cn(className, 'pr-9 tabular-nums', bad && 'border-destructive focus-visible:ring-destructive/30')}
+        className={cn(className, /(^|\s)w-/.test(className ?? '') ? '' : 'w-[10.5rem] min-w-0', 'lc-date-input pr-9 tabular-nums', bad && 'border-destructive focus-visible:ring-destructive/30')}
         value={text}
         onChange={(e) => {
           setText(e.target.value);
@@ -85,7 +86,7 @@ export const DateInput = forwardRef<HTMLInputElement, Props>(function DateInput(
         tabIndex={-1}
         disabled={disabled}
         aria-label="Chọn ngày trên lịch"
-        className="absolute inset-y-0 right-0 grid w-9 place-items-center text-muted-foreground hover:text-foreground disabled:opacity-50"
+        className="lc-date-btn absolute inset-y-0 right-0 grid w-9 place-items-center text-muted-foreground hover:text-foreground disabled:opacity-50"
         onClick={() => {
           const p = picker.current;
           if (!p) return;

@@ -33,6 +33,7 @@ export const isAuditor = (u: AuthUser) => u.roles.some((r) => r.role === Role.EX
 export const AUDITOR_READ_ROUTES: RegExp[] = [
   /^\/api\/auth\/me(\/access|\/release)?$/,
   /^\/api\/properties$/,
+  /^\/api\/print-header$/,
   /^\/api\/reports(\/|$)/,
   /^\/api\/accounting\//,
   /^\/api\/ar\/(accounts|invoices|receipts|statement)/,

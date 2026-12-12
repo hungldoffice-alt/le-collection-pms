@@ -19,7 +19,7 @@ export function WhatsNew({ notes, latest }: { notes: ReleaseNote[]; latest: stri
   if (!notes.length) return null;
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="lc-whats-new max-h-[85dvh] overflow-y-auto sm:max-w-lg print:hidden">
         <DialogHeader>
           <DialogTitle>Có gì mới</DialogTitle>
           <DialogDescription>Hệ thống vừa được cập nhật. Những thay đổi liên quan đến công việc của anh/chị:</DialogDescription>

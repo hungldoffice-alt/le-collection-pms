@@ -157,7 +157,16 @@
   body[data-sidebar='collapsed'] .lc-sidebar { width: 4rem; }
 }
 @media print {
-  @page { size: A4; margin: 12mm; }
+  @page {
+    size: A4; margin: 12mm 12mm 14mm;
+    @bottom-right { content: 'Trang ' counter(page) '/' counter(pages); font-size: 8pt; color: #666; }
+  }
+  .lc-print-doc img { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  /* Hộp "Có gì mới" không lẫn vào bản in */
+  div:has(+ .lc-whats-new), .lc-whats-new { display: none !important; }
+  /* Bảng nhiều cột (báo cáo > 8 cột) in khổ ngang */
+  @page wide { size: A4 landscape; }
+  .lc-print-landscape { page: wide; }
   .lc-main { padding-left: 0 !important; }
   html, body { background: #fff !important; }
   /* Phiếu đăng ký, folio, biên lai: không cắt ngang một dòng, đầu bảng lặp lại mỗi trang, bỏ bóng đổ / nền mờ */
@@ -203,3 +212,10 @@ input[data-busy]::after { content: none; }
 /* Lỗi theo ô nhập (feedback.tsx markFields): viền đỏ + dòng chữ ngay dưới ô */
 [data-lc-invalid] { border-color: hsl(var(--destructive)) !important; box-shadow: 0 0 0 2px hsl(var(--destructive) / 0.2); }
 .lc-field-error { margin-top: 0.25rem; font-size: 0.8125rem; line-height: 1.25rem; color: hsl(var(--destructive)); font-weight: 500; }
+
+/* Ô ngày (components/pms/date-input.tsx) trong cột hẹp: ẩn nút lịch để đủ chỗ hiện trọn dd/mm/yyyy */
+.lc-date { container-type: inline-size; }
+@container (max-width: 8.75rem) {
+  .lc-date-btn { display: none; }
+  .lc-date-input { padding-right: 0.375rem !important; padding-left: 0.375rem !important; font-size: 13px !important; }
+}
