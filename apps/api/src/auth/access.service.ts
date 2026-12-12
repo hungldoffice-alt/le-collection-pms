@@ -1,3 +1,4 @@
+import { revokeAllSessionsTx } from './session-store';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { hashPassword, Role } from '@lc/db';
@@ -171,6 +172,7 @@ export class AccessService implements OnModuleInit {
       }
       const lock = d.isActive === false && before.isActive ? { lockReason: before.lockReason ?? 'Khoá bởi quản trị', lockedAt: new Date(), lockedBy: actor.username } : d.isActive === true ? { lockReason: null, lockedAt: null, lockedBy: null } : {};
       const u = await tx.user.update({ where: { id }, data: { fullName: d.fullName?.trim(), isActive: d.isActive, passwordHash: d.password ? hashPassword(d.password) : undefined, ...lock, ...(d.password || d.isActive === false ? { tokenVersion: { increment: 1 } } : {}) }, select: USER_SELECT });
+      if (d.password || (d.isActive === false && before.isActive)) await revokeAllSessionsTx(tx, id, actor.username, d.password ? 'Quản trị đặt lại mật khẩu' : 'Khoá tài khoản');
       await this.audit.log(tx, { actor: actor.username, action: 'user.update', entity: 'user', entityId: id, before: { isActive: before.isActive, roles: before.roles.map((r) => ({ role: r.role, propertyId: r.propertyId })) }, after: { isActive: u.isActive, roles: u.roles, passwordReset: !!d.password }, sensitive: true });
       return u;
     });
@@ -211,6 +213,7 @@ export class AccessService implements OnModuleInit {
     const r = await this.prisma.$transaction(async (tx) => {
       const r = await tx.user.update({ where: { id }, data: { isActive: false, lockReason: reason.trim(), lockedAt: new Date(), lockedBy: actor.username, tokenVersion: { increment: 1 } }, select: USER_SELECT });
       await this.audit.log(tx, { actor: actor.username, action: 'user.lock', entity: 'user', entityId: id, after: { reason }, sensitive: true });
+      await revokeAllSessionsTx(tx, id, actor.username, `Khoá tài khoản: ${reason.trim()}`.slice(0, 300));
       return r;
     });
     this.realtime.disconnectUser(id);

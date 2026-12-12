@@ -1,7 +1,7 @@
 import { assertRateFloorTx } from './rate-floor';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { FolioStatus, HousekeepingStatus, PaymentMethod, ReservationStatus, BillingRoute, Gender, IdDocType } from '@lc/db';
-import { nightsBetween, toDbDate, fromDbDate, hasRooms, type IsoDate } from '@lc/shared';
+import { nightsBetween, toDbDate, fromDbDate, hasRooms, type IsoDate, pickAttribution } from '@lc/shared';
 import { randomBytes } from 'crypto';
 import { IncidentsService } from '../incidents/incidents.service';
 import { SmartLockService } from '../smart-lock/smart-lock.service';
@@ -155,6 +155,7 @@ export class ReservationsService {
           ownerContractId: dto.ownerContractId ?? null,
           promoCodes: promos.map((p) => p.code),
           ...(fx ?? {}),
+          ...pickAttribution(dto),
           createdBy: actor,
         },
       });

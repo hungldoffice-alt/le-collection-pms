@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsEmail, IsInt, IsOptional, IsString, IsUUID, Matches, Max, Min, MinLength, ValidateNested } from 'class-validator';
+import { IsBoolean, IsEmail, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -15,6 +15,11 @@ export class CreateHoldDto {
   @Matches(DATE) checkIn: string;
   @Matches(DATE) checkOut: string;
   @IsOptional() @IsInt() @Min(1) @Max(20) adults?: number;
+  /** Phase 71: nguồn tiếp thị (utm_source / utm_medium / utm_campaign) và mã giới thiệu; giá trị không hợp lệ bị bỏ qua */
+  @IsOptional() @IsString() @MaxLength(100) utmSource?: string;
+  @IsOptional() @IsString() @MaxLength(100) utmMedium?: string;
+  @IsOptional() @IsString() @MaxLength(100) utmCampaign?: string;
+  @IsOptional() @IsString() @MaxLength(100) referralCode?: string;
 }
 
 export class HoldGuestDto {

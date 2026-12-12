@@ -23,6 +23,21 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-13',
+    date: '2026-12-12',
+    title: 'Xưởng giặt, nước đóng chai; chấm công chống gian lận; quản lý thiết bị đăng nhập; hiệu quả tiếp thị',
+    prs: 'Gia cố Phase 69–72',
+    items: [
+      { kind: 'Mới', text: 'Trang Xưởng giặt, nước, vỏ bình: ghi từng mẻ (thành phẩm, phế phẩm), xem hiệu suất so với mục tiêu; nguyên liệu lấy từ kho được xuất kho cùng lúc. Sổ vỏ bình 20L theo dõi số vỏ đang ở từng nơi nhận và tiền ký quỹ.', roles: ['STOREKEEPER', HK, MG, AC] },
+      { kind: 'Mới', text: 'Chấm công: có ô nhập mã điểm chấm công. Cơ sở bật yêu cầu thì nhân viên nhập mã 6 số đang hiện trên màn hình đặt tại cơ sở (mã đổi mỗi phút). Điện thoại báo vị trí giả bị từ chối.' },
+      { kind: 'Mới', text: 'Màn hình mã chấm công: quản lý mở trên máy tính bảng tại quầy hoặc phòng nhân viên.', roles: [MG, HR] },
+      { kind: 'Mới', text: 'Của tôi > Bảo mật đăng nhập: xem các máy đang đăng nhập tài khoản của bạn, thu hồi máy lạ hoặc máy dùng chung quên đăng xuất, hoặc đăng xuất mọi máy khác.' },
+      { kind: 'Mới', text: 'Quản trị > Tài khoản > Thiết bị: quản lý thu hồi phiên trên máy bị mất của nhân viên mà không khoá cả tài khoản.', roles: [MG] },
+      { kind: 'Mới', text: 'Trang Chiến dịch, hiệu quả tiếp thị: tạo chiến dịch (mã trùng utm_campaign trên đường dẫn quảng cáo), ghi chi phí quảng cáo, xem doanh thu ròng theo kênh và chiến dịch sau hoa hồng, giảm giá và quảng cáo.', roles: [SA, MG, AC] },
+      { kind: 'Lưu ý', text: 'Sau lần cập nhật này mỗi người đăng nhập lại một lần trên mỗi máy để hệ thống ghi nhận thiết bị.' },
+    ],
+  },
+  {
     id: '2026-12-12-12',
     date: '2026-12-12',
     title: 'Bất khả kháng (bão, huỷ chuyến), định biên nhân sự, kiểm soát sau Night Audit',

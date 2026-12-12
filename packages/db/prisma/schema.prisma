@@ -151,6 +151,7 @@ model Room {
   upgradeOffers UpgradeOffer[]     @relation("UpgradeOfferRoom")
 
   @@unique([propertyId, number])
+  @@index([roomTypeId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("rooms")
 }
 
@@ -297,6 +298,11 @@ model Reservation {
   checkedOutOn        DateTime?               @map("checked_out_on") @db.Date // ngày kinh doanh lúc trả phòng (huỷ trả phòng chỉ trong ngày này)
   /// Phase 65: tiền cọc giữ làm tín dụng cho lần đặt sau (bất khả kháng) đến ngày này; không vào danh sách phải hoàn
   depositCreditUntil  DateTime?               @map("deposit_credit_until") @db.Date
+  /// Phase 71: nguồn tiếp thị (UTM / mã giới thiệu), viết thường
+  utmSource           String?                 @map("utm_source")
+  utmMedium           String?                 @map("utm_medium")
+  utmCampaign         String?                 @map("utm_campaign")
+  referralCode        String?                 @map("referral_code")
   forceMajeureActions ForceMajeureActionLog[]
   createdAt           DateTime                @default(now()) @map("created_at")
   createdBy           String?                 @map("created_by")
@@ -328,6 +334,9 @@ model Reservation {
   @@index([contractId])
   @@index([status, holdExpiresAt])
   @@index([eventId])
+  @@index([guestId]) // Phase 72: khoá ngoại có chỉ mục
+  @@index([agentId]) // Phase 72: khoá ngoại có chỉ mục
+  @@index([ratePlanId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("reservations")
 }
 
@@ -383,6 +392,7 @@ model ReservationRoom {
   nightRates         ReservationNightRate[]
 
   @@index([reservationId])
+  @@index([roomId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("reservation_rooms")
 }
 
@@ -486,6 +496,8 @@ model Payment {
   giftRedemption GiftVoucherRedemption?
 
   @@index([propertyId, businessDate])
+  @@index([folioId]) // Phase 72: khoá ngoại có chỉ mục
+  @@index([agentId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("payments")
 }
 
@@ -913,6 +925,7 @@ model User {
   /// miễn giới hạn mạng nội bộ của cơ sở (ví dụ trưởng ca làm từ xa có duyệt)
   ipExempt        Boolean          @default(false) @map("ip_exempt")
   apiKeys         ApiKey[]
+  sessions        UserSession[]
 
   @@map("users")
 }
@@ -1171,6 +1184,7 @@ model FnbCheck {
   items         FnbCheckItem[]
 
   @@index([outletId, status])
+  @@index([reservationId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("fnb_checks")
 }
 
@@ -1329,6 +1343,7 @@ model ScEntry {
   employee   Employee @relation(fields: [employeeId], references: [id])
 
   @@unique([periodId, employeeId])
+  @@index([employeeId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("sc_entries")
 }
 
@@ -1376,6 +1391,7 @@ model StayOccupant {
 
   @@index([reservationId])
   @@index([idNumber])
+  @@index([roomId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("stay_occupants")
 }
 
@@ -1508,6 +1524,7 @@ model Commission {
   agent         SalesAgent       @relation(fields: [agentId], references: [id])
 
   @@index([propertyId, status])
+  @@index([agentId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("commissions")
 }
 
@@ -1681,6 +1698,7 @@ model PurchaseInvoice {
   @@unique([supplierId, serial, invoiceNo])
   @@index([postingDate])
   @@index([supplierId, matchStatus])
+  @@index([purchaseOrderId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("purchase_invoices")
 }
 
@@ -1911,6 +1929,7 @@ model EventTask {
 
   @@index([eventId])
   @@index([department, dueAt])
+  @@index([sessionId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("event_tasks")
 }
 
@@ -2084,6 +2103,7 @@ model GuestRequest {
 
   @@index([propertyId, status, createdAt])
   @@index([reservationId])
+  @@index([roomId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("guest_requests")
 }
 
@@ -2369,6 +2389,7 @@ model ReservationService {
   service       SpecialService           @relation(fields: [serviceId], references: [id])
 
   @@index([serviceDate, status])
+  @@index([reservationId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("reservation_services")
 }
 
@@ -2469,6 +2490,7 @@ model StockBalance {
   item        StockItem @relation(fields: [itemId], references: [id])
 
   @@id([warehouseId, itemId])
+  @@index([itemId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("stock_balances")
 }
 
@@ -2537,6 +2559,8 @@ model StockDocLine {
   doc        StockDoc  @relation(fields: [docId], references: [id])
   item       StockItem @relation(fields: [itemId], references: [id])
 
+  @@index([docId]) // Phase 72: khoá ngoại có chỉ mục
+  @@index([itemId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("stock_doc_lines")
 }
 
@@ -2557,6 +2581,8 @@ model StockMove {
   doc          StockDoc  @relation(fields: [docId], references: [id])
 
   @@index([warehouseId, itemId, createdAt])
+  @@index([docId]) // Phase 72: khoá ngoại có chỉ mục
+  @@index([itemId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("stock_moves")
 }
 
@@ -2598,6 +2624,7 @@ model PurchaseRequestLine {
   note      String?
   request   PurchaseRequest @relation(fields: [requestId], references: [id])
 
+  @@index([requestId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("purchase_request_lines")
 }
 
@@ -2641,6 +2668,7 @@ model PurchaseOrderLine {
   receivedQty Decimal       @default(0) @map("received_qty") @db.Decimal(19, 4)
   order       PurchaseOrder @relation(fields: [orderId], references: [id])
 
+  @@index([orderId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("purchase_order_lines")
 }
 
@@ -2896,6 +2924,7 @@ model RosterEntry {
 
   @@unique([employeeId, date])
   @@index([date])
+  @@index([shiftId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("roster_entries")
 }
 
@@ -3500,14 +3529,20 @@ model AiActionRequest {
 
 /// Phase 29: điều kiện chấm công tại cơ sở: mạng nội bộ (dải IP) và / hoặc vùng địa lý (toạ độ + bán kính)
 model ClockPolicy {
-  propertyId   String   @id @map("property_id")
-  enforce      Boolean  @default(false) // bật thì chấm công ngoài mạng / ngoài vùng bị từ chối
-  allowedCidrs String[] @default([]) @map("allowed_cidrs") // ví dụ 113.161.0.0/16, 192.168.1.0/24
-  lat          Decimal? @db.Decimal(9, 6)
-  lng          Decimal? @db.Decimal(9, 6)
-  radiusM      Int?     @map("radius_m")
-  updatedBy    String?  @map("updated_by")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  propertyId        String   @id @map("property_id")
+  enforce           Boolean  @default(false) // bật thì chấm công ngoài mạng / ngoài vùng bị từ chối
+  allowedCidrs      String[] @default([]) @map("allowed_cidrs") // ví dụ 113.161.0.0/16, 192.168.1.0/24
+  lat               Decimal? @db.Decimal(9, 6)
+  lng               Decimal? @db.Decimal(9, 6)
+  radiusM           Int?     @map("radius_m")
+  /// Phase 70: BSSID Wi-Fi của cơ sở (ứng dụng điện thoại gửi lên); khớp một BSSID là đạt
+  allowedBssids     String[] @default([]) @map("allowed_bssids")
+  /// Phase 70: bắt buộc mã điểm chấm công đổi mỗi phút (màn hình tại cơ sở) khi không khớp Wi-Fi
+  requireCheckpoint Boolean  @default(false) @map("require_checkpoint")
+  /// Phase 70: sai số định vị tối đa chấp nhận (m); vượt hoặc bằng 0 (giả lập) bị từ chối
+  maxAccuracyM      Int?     @map("max_accuracy_m")
+  updatedBy         String?  @map("updated_by")
+  updatedAt         DateTime @updatedAt @map("updated_at")
 
   @@map("clock_policies")
 }
@@ -3679,6 +3714,7 @@ model StockLot {
   warehouse    Warehouse      @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
 
   @@index([warehouseId, itemId, expiryDate])
+  @@index([itemId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("stock_lots")
 }
 
@@ -3691,6 +3727,7 @@ model StockLotMove {
   lot   StockLot @relation(fields: [lotId], references: [id])
 
   @@index([docId])
+  @@index([lotId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("stock_lot_moves")
 }
 
@@ -3918,6 +3955,7 @@ model ForceMajeureActionLog {
 
   @@index([propertyId, createdAt])
   @@index([reservationId])
+  @@index([eventId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("force_majeure_actions")
 }
 
@@ -3982,6 +4020,7 @@ model AuditException {
 
   @@unique([rule, refKey])
   @@index([propertyId, status, businessDate])
+  @@index([nightAuditId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("audit_exceptions")
 }
 
@@ -4032,4 +4071,135 @@ model ApiKey {
   user               User      @relation(fields: [userId], references: [id], onDelete: Restrict, map: "api_keys_user_fk")
 
   @@map("api_keys")
+}
+
+// ---------------------------------------------------------------- Phase 69: xưởng giặt / nước đóng chai, vỏ bình ký quỹ
+
+enum ProductionPlant {
+  LAUNDRY
+  WATER
+}
+
+/// Một mẻ sản xuất: nguyên liệu vào (phôi PET, nắp, nhãn, hoá chất…), thành phẩm, phế phẩm; hiệu suất so với mục tiêu.
+model ProductionBatch {
+  id            String          @id @default(uuid()) @db.Uuid
+  batchNo       String          @unique @map("batch_no")
+  propertyId    String          @map("property_id")
+  plant         ProductionPlant
+  product       String
+  runDate       DateTime        @map("run_date") @db.Date
+  unit          String
+  /// [{ itemId?, name, qty, unit }]
+  inputs        Json            @default("[]")
+  outputQty     Decimal         @map("output_qty") @db.Decimal(14, 3)
+  scrapQty      Decimal         @default(0) @map("scrap_qty") @db.Decimal(14, 3)
+  /// thành phẩm / (thành phẩm + phế phẩm), phần vạn
+  yieldBp       Int             @map("yield_bp")
+  targetYieldBp Int             @map("target_yield_bp")
+  belowTarget   Boolean         @map("below_target")
+  stockDocId    String?         @map("stock_doc_id") @db.Uuid
+  note          String?
+  createdBy     String          @map("created_by")
+  createdAt     DateTime        @default(now()) @map("created_at")
+
+  @@index([propertyId, plant, runDate])
+  @@map("production_batches")
+}
+
+enum ContainerMoveKind {
+  DELIVER // giao bình đầy (thu ký quỹ)
+  RETURN // nhận vỏ rỗng (hoàn ký quỹ)
+  LOSS // mất / vỡ: ký quỹ không hoàn
+}
+
+/// Sổ vỏ bình 20L theo từng nơi nhận: cơ sở trong chuỗi hoặc khách sỉ bên ngoài.
+model ContainerAccount {
+  id                     String          @id @default(uuid()) @db.Uuid
+  plantPropertyId        String          @map("plant_property_id")
+  containerType          String          @default("20L") @map("container_type")
+  /// property:<id> hoặc customer:<tên viết thường>
+  counterpartyKey        String          @map("counterparty_key")
+  counterpartyPropertyId String?         @map("counterparty_property_id")
+  customerName           String?         @map("customer_name")
+  depositPerUnit         BigInt          @default(0) @map("deposit_per_unit")
+  isActive               Boolean         @default(true) @map("is_active")
+  createdBy              String          @map("created_by")
+  createdAt              DateTime        @default(now()) @map("created_at")
+  moves                  ContainerMove[]
+
+  @@unique([plantPropertyId, containerType, counterpartyKey])
+  @@map("container_accounts")
+}
+
+model ContainerMove {
+  id            String            @id @default(uuid()) @db.Uuid
+  accountId     String            @map("account_id") @db.Uuid
+  moveDate      DateTime          @map("move_date") @db.Date
+  kind          ContainerMoveKind
+  qty           Int
+  /// ký quỹ thu (giao) / hoàn (nhận vỏ) / giữ lại (mất)
+  depositAmount BigInt            @default(0) @map("deposit_amount")
+  ref           String?
+  note          String?
+  createdBy     String            @map("created_by")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  account       ContainerAccount  @relation(fields: [accountId], references: [id], onDelete: Restrict, map: "container_moves_account_fk")
+
+  @@index([accountId, moveDate])
+  @@map("container_moves")
+}
+
+// ---------------------------------------------------------------- Phase 70: phiên đăng nhập theo thiết bị
+
+/// Mỗi lần đăng nhập là một phiên (JWT mang sid). Quản lý thu hồi được phiên của máy bị mất.
+model UserSession {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  deviceId     String?   @map("device_id")
+  userAgent    String?   @map("user_agent")
+  lastIp       String?   @map("last_ip")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  lastActiveAt DateTime  @default(now()) @map("last_active_at")
+  expiresAt    DateTime  @map("expires_at")
+  revokedAt    DateTime? @map("revoked_at")
+  revokedBy    String?   @map("revoked_by")
+  revokeReason String?   @map("revoke_reason")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Restrict, map: "user_sessions_user_fk")
+
+  @@index([userId, revokedAt])
+  @@map("user_sessions")
+}
+
+// ---------------------------------------------------------------- Phase 71: chiến dịch tiếp thị
+
+model MarketingCampaign {
+  id         String          @id @default(uuid()) @db.Uuid
+  /// null = cả chuỗi
+  propertyId String?         @map("property_id")
+  /// = utm_campaign (viết thường)
+  code       String          @unique
+  name       String
+  channel    String?
+  startDate  DateTime?       @map("start_date") @db.Date
+  endDate    DateTime?       @map("end_date") @db.Date
+  isActive   Boolean         @default(true) @map("is_active")
+  createdBy  String          @map("created_by")
+  createdAt  DateTime        @default(now()) @map("created_at")
+  spends     CampaignSpend[]
+
+  @@map("marketing_campaigns")
+}
+
+model CampaignSpend {
+  id         String            @id @default(uuid()) @db.Uuid
+  campaignId String            @map("campaign_id") @db.Uuid
+  spendDate  DateTime          @map("spend_date") @db.Date
+  amount     BigInt
+  note       String?
+  createdBy  String            @map("created_by")
+  createdAt  DateTime          @default(now()) @map("created_at")
+  campaign   MarketingCampaign @relation(fields: [campaignId], references: [id], onDelete: Restrict, map: "campaign_spends_campaign_fk")
+
+  @@index([campaignId, spendDate])
+  @@map("campaign_spends")
 }

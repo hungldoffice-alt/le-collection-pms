@@ -74,7 +74,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       .filter((t) => t.available > 0);
   }
 
-  async hold(dto: { propertyId: string; roomTypeId: string; checkIn: string; checkOut: string; adults?: number }, clientIp: string) {
+  async hold(dto: { propertyId: string; roomTypeId: string; checkIn: string; checkOut: string; adults?: number; utmSource?: string; utmMedium?: string; utmCampaign?: string; referralCode?: string }, clientIp: string) {
     if (!(await this.redis.rateLimit(`hold:${clientIp}`, +(process.env.HOLD_RATE_LIMIT ?? 20), 60))) throw new ConflictException('Quá nhiều yêu cầu giữ phòng, vui lòng thử lại sau ít phút');
     const type = await this.prisma.roomType.findFirst({ where: { id: dto.roomTypeId, propertyId: dto.propertyId } });
     if (!type) throw new NotFoundException('Không có hạng phòng này');
@@ -88,7 +88,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       if (!roomId) throw new ConflictException('Hạng phòng này vừa hết cho ngày đã chọn');
       return this.reservations.createTx(
         tx,
-        { propertyId: dto.propertyId, guest: { fullName: 'Khách đặt online (đang giữ chỗ)' }, checkIn: dto.checkIn, checkOut: dto.checkOut, rooms: [{ roomId }], channel: 'WEB', adults: dto.adults, note: `hold:${sha(token).slice(0, 16)}` },
+        { propertyId: dto.propertyId, guest: { fullName: 'Khách đặt online (đang giữ chỗ)' }, checkIn: dto.checkIn, checkOut: dto.checkOut, rooms: [{ roomId }], channel: 'WEB', adults: dto.adults, utmSource: dto.utmSource, utmMedium: dto.utmMedium, utmCampaign: dto.utmCampaign, referralCode: dto.referralCode, note: `hold:${sha(token).slice(0, 16)}` },
         { actor: 'booking-engine', status: ReservationStatus.TENTATIVE, holdExpiresAt: expiresAt },
       );
     });

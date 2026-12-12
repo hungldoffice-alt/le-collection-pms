@@ -53,6 +53,8 @@ export const CONFIRM_RULES = {
   'gl.reverse': { level: 2, label: 'Đảo chứng từ' },
   'sys.user_lock': { level: 2, label: 'Khoá tài khoản' },
   'sys.api_key_revoke': { level: 2, label: 'Thu hồi khoá API đối tác' },
+  'sys.session_revoke': { level: 2, label: 'Thu hồi phiên đăng nhập trên một thiết bị' },
+  'iv.container_loss': { level: 2, label: 'Ghi mất / vỡ vỏ bình (ký quỹ không hoàn)' },
   // Mức 3: không đảo ngược được hoặc có hệ quả pháp lý, tài chính
   'fo.night_audit': { level: 3, label: 'Chạy kiểm toán đêm' },
   'einv.issue': { level: 3, label: 'Phát hành hoá đơn điện tử' },

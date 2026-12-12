@@ -13,6 +13,7 @@ import { ipInCidr } from '../hr/labor';
 import { mfaEnforcedRoles } from './totp';
 import { aiGate, isAiAgent } from '../security/ai-gate';
 import { API_KEY_RE, matchKey } from '../integrations/api-key';
+import { checkSession } from './session-store';
 
 /**
  * Chốt chặn chung cho mọi API: bắt buộc đăng nhập (trừ route @Public), rồi kiểm vai trò theo cơ sở của dữ liệu
@@ -32,7 +33,7 @@ export class AuthGuard implements CanActivate {
     if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) return true;
     const req = ctx.switchToHttp().getRequest<Request & { user?: AuthUser }>();
     const xKey = req.headers['x-api-key'];
-    const user = await this.authenticate(req.headers.authorization ?? (typeof xKey === 'string' ? `ApiKey ${xKey}` : undefined));
+    const user = await this.authenticate(req.headers.authorization ?? (typeof xKey === 'string' ? `ApiKey ${xKey}` : undefined), false, req.ip);
     req.user = user;
     // Phase 64: vai trò bắt buộc 2 lớp (MFA_ENFORCE_ROLES) chưa bật thì chỉ vào được trang tài khoản để bật (khoá API máy gọi máy thì không áp)
     const must = mfaEnforcedRoles();
@@ -103,7 +104,7 @@ export class AuthGuard implements CanActivate {
    * @param allowSocketTicket vé WebSocket (typ "ws", sống 2 phút) chỉ dùng được để mở kết nối realtime, không gọi được REST.
    * Nhờ vậy trình duyệt không cần cầm token đăng nhập (cookie httpOnly) để nghe sự kiện.
    */
-  async authenticate(header?: string, allowSocketTicket = false): Promise<AuthUser> {
+  async authenticate(header?: string, allowSocketTicket = false, ip?: string): Promise<AuthUser> {
     const k = header?.match(/^ApiKey\s+(\S+)$/i);
     if (k) {
       if (allowSocketTicket) throw new UnauthorizedException('Khoá API không dùng cho kết nối realtime');
@@ -114,8 +115,10 @@ export class AuthGuard implements CanActivate {
     let sub: string;
     let tv: number;
     let amr: string | undefined;
+    let sid: string | undefined;
     try {
-      const p = await this.jwt.verifyAsync<{ sub: string; typ?: string; tv?: number; amr?: string }>(m[1]);
+      const p = await this.jwt.verifyAsync<{ sub: string; typ?: string; tv?: number; amr?: string; sid?: string }>(m[1]);
+      sid = typeof p.sid === 'string' ? p.sid : undefined;
       if (p.typ === 'ws' && !allowSocketTicket) throw new Error('vé WebSocket');
       if (p.typ === 'mfa') throw new Error('vé chờ mã 2 lớp');
       amr = p.amr;
@@ -130,7 +133,12 @@ export class AuthGuard implements CanActivate {
     if (tv !== u.tokenVersion) throw new UnauthorizedException('Phiên đăng nhập đã hết hiệu lực, vui lòng đăng nhập lại');
     // đã bật 2 lớp mà phiên không qua bước nhập mã (token cũ): đăng nhập lại
     if (u.totpEnabledAt && amr !== 'mfa' && !allowSocketTicket) throw new UnauthorizedException('Tài khoản đã bật xác thực 2 lớp: vui lòng đăng nhập lại');
-    return { ...toAuthUser(u), mfa: { enabled: !!u.totpEnabledAt, verified: amr === 'mfa' }, ipExempt: u.ipExempt };
+    // Phase 70: token mang sid thì phiên thiết bị phải còn (thu hồi một máy không ảnh hưởng máy khác). Token cũ không có sid hết hạn tự nhiên.
+    if (sid) {
+      const bad = await checkSession(this.prisma, sid, u.id, allowSocketTicket ? undefined : ip);
+      if (bad) throw new UnauthorizedException(bad);
+    }
+    return { ...toAuthUser(u), mfa: { enabled: !!u.totpEnabledAt, verified: amr === 'mfa' }, ipExempt: u.ipExempt, sessionId: sid };
   }
 
   /** Phase 68: khoá API đối tác. Đúng khoá chính, hoặc khoá cũ còn trong ân hạn sau khi xoay; tài khoản gắn khoá phải còn hoạt động. */

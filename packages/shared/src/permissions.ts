@@ -110,6 +110,7 @@ export const PERMISSIONS: PermDef[] = [
   // Kinh doanh
   { code: 'SM.AGENT', module: 'SM', label: 'Tạo, sửa đại lý / công ty', smile: 'TANew, TAChange', roles: [SA, MG] },
   { code: 'SM.CONTRACT', module: 'SM', label: 'Hợp đồng, allotment', smile: 'AllotmentContrac', roles: [SA, MG] },
+  { code: 'SM.CAMPAIGN', module: 'SM', label: 'Chiến dịch tiếp thị (mã UTM), chi phí quảng cáo, báo cáo lợi nhuận theo kênh', smile: '-', roles: [MG, SA] },
   { code: 'SM.RATE', module: 'SM', label: 'Mã giá, bảng giá, gói, dịch vụ đặc biệt', smile: 'RRateLevel, MOPackageConfig, SB_ConfigService', roles: [MG, SA, FO] },
   { code: 'SM.EVENT', module: 'SM', label: 'Sự kiện MICE, BEO, giữ phòng đoàn', smile: 'GNewGroupMaster, GGroupRoomBlocking', roles: [SA, MG] },
   { code: 'SM.EVENT.TASK', module: 'SM', label: 'Đánh dấu xong việc BEO của bộ phận (bếp, kỹ thuật, dựng / dọn)', smile: '-', roles: [SA, MG, FNB, HK] },
@@ -151,6 +152,8 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'TAX.FCT', module: 'BO', label: 'Thuế nhà thầu nước ngoài: đánh dấu OTA nước ngoài, ghi hoá đơn hoa hồng, bảng kê tháng', smile: '-', roles: [AC, MG], sensitive: true },
   { code: 'IV.ITEM', module: 'BO', label: 'Mặt hàng, kho', smile: 'IV_NewItem, IV_EditItem, IV_Location', roles: [ST, AC, MG] },
   { code: 'IV.DOC', module: 'BO', label: 'Nhập, xuất, chuyển kho, kiểm kê', smile: 'IV_Receiving, IV_StockTransaction, IV_PhisicalInventory', roles: [ST, AC, MG] },
+  { code: 'IV.PRODUCTION', module: 'BO', label: 'Ghi mẻ sản xuất xưởng giặt / nước đóng chai, theo dõi hiệu suất thành phẩm', smile: '-', roles: [ST, HK, MG] },
+  { code: 'IV.CONTAINER', module: 'BO', label: 'Sổ vỏ bình 20L ký quỹ: giao, nhận vỏ, mất vỏ theo từng nơi nhận', smile: '-', roles: [ST, AC, MG] },
   { code: 'PC.REQUEST', module: 'BO', label: 'Lập yêu cầu mua hàng', smile: 'PC_AddManualPRItem', roles: [FNB, HK, SPA, FO, SA, ST, AC, MG] },
   { code: 'PC.APPROVE', module: 'BO', label: 'Duyệt yêu cầu mua hàng', smile: 'PC_ApprovePR', roles: [MG], sensitive: true },
   { code: 'PC.ORDER', module: 'BO', label: 'Lập, huỷ đơn mua hàng', smile: 'PC_AddPOManual', roles: [AC, MG] },
@@ -182,6 +185,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'SYS.CONFIG.FX', module: 'SYS', label: 'Nhập tỷ giá ngoại tệ', smile: 'MOHotelConfig', roles: [MG, AC] },
   { code: 'SYS.CONFIG.MSG', module: 'SYS', label: 'Mẫu tin nhắn, email gửi khách', smile: 'MOHotelConfig', roles: [MG, SA] },
   { code: 'SYS.AUDIT.EXCEPTION', module: 'SYS', label: 'Xem và giải trình ngoại lệ kiểm soát sau Night Audit (giá 0, nợ sau trả phòng, chia nhỏ giảm trừ)', smile: '-', roles: [MG, AC], requiresAuditLog: true },
+  { code: 'SYS.SESSION', module: 'SYS', label: 'Xem và thu hồi phiên đăng nhập trên thiết bị của nhân viên (máy mất, nghỉ việc)', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'SYS.SECURITY', module: 'SYS', label: 'Xem và xử lý cảnh báo bất thường (đăng nhập lạ, huỷ / hoàn dồn dập, xuất dữ liệu ngoài giờ)', smile: '-', roles: [MG], sensitive: true },
   { code: 'SYS.COMPLIANCE', module: 'SYS', label: 'Giấy phép (PCCC, ANTT, ATTP, nước), bảo hiểm, hợp đồng bảo trì và cảnh báo sắp hết hạn', smile: '-', roles: [MG, AC] },
   { code: 'SYS.AI.APPROVE', module: 'SYS', label: 'Duyệt thao tác trợ lý AI xin làm (ghi, sửa tiền, đổi giá, huỷ, xuất dữ liệu)', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
@@ -269,12 +273,12 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'FA', name: 'Kế toán tài sản, công cụ', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['FA.ASSET', 'FA.DEPRECIATION', 'FA.TRANSFER', 'GL.JV'] },
   { code: 'PAYROLL', name: 'Kế toán lương', department: 'Kế toán', roles: ['ACCOUNTANT', 'HR'], perms: ['PAY.COMPUTE', 'HR.TIMESHEET', 'HR.SC'] },
   { code: 'PUR', name: 'Nhân viên mua hàng', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['PC.ORDER', 'PC.REQUEST', 'AP.VENDOR'] },
-  { code: 'STORE', name: 'Thủ kho', department: 'Kế toán', roles: ['STOREKEEPER'], perms: ['IV.DOC', 'PC.RECEIVE', 'PC.REQUEST'] },
+  { code: 'STORE', name: 'Thủ kho', department: 'Kế toán', roles: ['STOREKEEPER'], perms: ['IV.DOC', 'PC.RECEIVE', 'PC.REQUEST', 'IV.PRODUCTION', 'IV.CONTAINER'] },
   // Nhân sự
   { code: 'HRM', name: 'Trưởng bộ phận nhân sự', department: 'Nhân sự', roles: ['HR'], perms: ['*:HR', '-PAY.APPROVE', '-PAY.SETTINGS', '-HR.SC.APPROVE', '-HR.TIMESHEET.UNLOCK'] },
   { code: 'HR-OFFICER', name: 'Chuyên viên nhân sự', department: 'Nhân sự', roles: ['HR'], perms: ['HR.EMPLOYEE', 'HR.ROSTER', 'HR.ATTENDANCE'] },
   // CNTT
-  { code: 'ITM', name: 'Trưởng bộ phận CNTT', department: 'CNTT', roles: ['VIEWER'], perms: ['SYS.USER', 'SYS.CONFIG.MSG', 'SYS.CONFIG.ROOM'] },
+  { code: 'ITM', name: 'Trưởng bộ phận CNTT', department: 'CNTT', roles: ['VIEWER'], perms: ['SYS.USER', 'SYS.SESSION', 'SYS.CONFIG.MSG', 'SYS.CONFIG.ROOM'] },
 ];
 
 const LEAN = 'Bộ gọn (kiêm nhiệm)';

@@ -18,7 +18,7 @@ const post = async (path: string, body: unknown) => {
 const today = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 const plus = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
-export function BookingFlow({ properties }: { properties: { id: string; name: string }[] }) {
+export function BookingFlow({ properties, utm }: { properties: { id: string; name: string }[]; utm?: { utmSource?: string; utmMedium?: string; utmCampaign?: string; referralCode?: string } }) {
   const router = useRouter();
   const [propertyId, setProperty] = useState(properties[0].id);
   const [checkIn, setIn] = useState(plus(today(), 1));
@@ -49,7 +49,7 @@ export function BookingFlow({ properties }: { properties: { id: string; name: st
     setErr(null);
     setBusy(true);
     try {
-      const h = (await post('/booking/holds', { propertyId, roomTypeId: t.roomTypeId, checkIn, checkOut })) as Hold;
+      const h = (await post('/booking/holds', { propertyId, roomTypeId: t.roomTypeId, checkIn, checkOut, ...(utm ?? {}) })) as Hold;
       setHold(h);
       setLeft(Math.floor((Date.parse(h.expiresAt) - Date.now()) / 1000));
     } catch (e) {

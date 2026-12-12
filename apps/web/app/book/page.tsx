@@ -3,7 +3,12 @@ import { API_URL, type Property } from '@/lib/api';
 import { BookingFlow } from './booking-flow';
 
 /** Trang đặt phòng công khai cho khách (nhúng vào website hoặc gửi link). */
-export default async function BookPage() {
+type SP = { utm_source?: string; utm_medium?: string; utm_campaign?: string; ref?: string };
+
+export default async function BookPage({ searchParams }: { searchParams: SP }) {
+  // Phase 71: nguồn tiếp thị từ đường dẫn quảng cáo (?utm_source=…&utm_campaign=…, ?ref=mã giới thiệu)
+  const pick = (v: unknown) => (typeof v === 'string' && /^[A-Za-z0-9_. -]{2,60}$/.test(v) ? v : undefined);
+  const utm = { utmSource: pick(searchParams.utm_source), utmMedium: pick(searchParams.utm_medium), utmCampaign: pick(searchParams.utm_campaign), referralCode: pick(searchParams.ref) };
   // Cơ sở lưu trú đang hoạt động, đọc từ API công khai (cơ sở thêm mới tự hiện khi kích hoạt)
   const props = await fetch(`${API_URL}/booking/properties`, { cache: 'no-store' })
     .then((r) => (r.ok ? (r.json() as Promise<Pick<Property, 'id' | 'name'>[]>) : []))
@@ -14,7 +19,7 @@ export default async function BookPage() {
         <BrandLogo className="w-20 shrink-0" />
         <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Đặt phòng Le Collection</h1>
       </div>
-      <BookingFlow properties={props} />
+      <BookingFlow properties={props} utm={utm} />
     </div>
   );
 }

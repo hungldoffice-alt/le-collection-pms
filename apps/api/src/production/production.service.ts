@@ -1,0 +1,216 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { Prisma } from '@lc/db';
+import { addDays, fmtDate, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
+import type { AuthUser } from '../auth/auth.types';
+import { AuditService } from '../common/audit.service';
+import { InventoryService } from '../inventory/inventory.service';
+import { OutboundWebhookService } from '../integrations/outbound-webhook.service';
+import { PrismaService, type Tx } from '../prisma/prisma.service';
+import type { BatchDto, ContainerAccountDto, ContainerAccountPatchDto, ContainerMoveDto } from './dto';
+import { containerBalance, defaultTargetBp, yieldBp } from './yield';
+
+const D = Prisma.Decimal;
+const PLANT_LABEL = { LAUNDRY: 'Xưởng giặt', WATER: 'Xưởng nước' } as const;
+
+/**
+ * Phase 69: xưởng giặt / nước đóng chai.
+ * - Mỗi mẻ ghi thành phẩm và phế phẩm; hiệu suất dưới mục tiêu được đánh dấu và báo qua webhook production.yield.
+ * - Có chọn kho thì nguyên liệu (dòng có mặt hàng) được xuất kho bằng phiếu xuất thường, cùng transaction.
+ * - Sổ vỏ bình 20L: giao / nhận vỏ / mất vỏ theo từng nơi nhận; nhận về không vượt số đang nằm ở nơi nhận.
+ *   Ký quỹ vỏ chỉ theo dõi trên sổ và báo cáo, không tự ghi sổ cái (kế toán hạch toán 3386 theo chứng từ thu).
+ */
+@Injectable()
+export class ProductionService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly inv: InventoryService,
+    @Optional() private readonly hooks?: OutboundWebhookService,
+  ) {}
+
+  private async businessDate(tx: Tx | PrismaService, propertyId: string): Promise<IsoDate> {
+    const p = await tx.property.findUnique({ where: { id: propertyId }, select: { businessDate: true } });
+    if (!p) throw new NotFoundException('Không có cơ sở');
+    return fromDbDate(p.businessDate);
+  }
+
+  private static day(d: string | undefined, bd: IsoDate, what: string): IsoDate {
+    const v = (d?.slice(0, 10) ?? bd) as IsoDate;
+    if (v > bd) throw new BadRequestException(`${what} không sau ngày kinh doanh ${fmtDate(bd)}`);
+    if (v < addDays(bd, -62)) throw new BadRequestException(`${what} quá cũ (hơn 2 tháng trước ngày kinh doanh)`);
+    return v;
+  }
+
+  // ------------------------------------------------------------ mẻ sản xuất
+
+  async batches(propertyId: string, q: { from?: string; to?: string; plant?: string }) {
+    const rows = await this.prisma.productionBatch.findMany({
+      where: {
+        propertyId,
+        plant: q.plant === 'LAUNDRY' || q.plant === 'WATER' ? q.plant : undefined,
+        runDate: { gte: q.from ? toDbDate(q.from) : undefined, lte: q.to ? toDbDate(q.to) : undefined },
+      },
+      orderBy: [{ runDate: 'desc' }, { createdAt: 'desc' }],
+      take: 500,
+    });
+    return rows.map((b) => ({ ...b, runDate: fromDbDate(b.runDate), outputQty: b.outputQty.toString(), scrapQty: b.scrapQty.toString() }));
+  }
+
+  async createBatch(propertyId: string, dto: BatchDto, u: AuthUser) {
+    const output = new D(dto.outputQty);
+    const scrap = new D(dto.scrapQty ?? '0');
+    if (output.add(scrap).lte(0)) throw new BadRequestException('Mẻ phải có thành phẩm hoặc phế phẩm');
+    const inputs = (dto.inputs ?? []).map((i) => ({ itemId: i.itemId ?? null, name: i.name.trim(), qty: i.qty, unit: i.unit.trim() }));
+    const stockLines = inputs.filter((i) => i.itemId);
+    if (stockLines.length && !dto.warehouseId) throw new BadRequestException('Nguyên liệu lấy từ kho: chọn kho xuất');
+    const y = yieldBp(output, scrap);
+    const target = dto.targetYieldBp ?? defaultTargetBp(dto.plant);
+    const below = y < target;
+
+    const row = await this.prisma.$transaction(async (tx) => {
+      const bd = await this.businessDate(tx, propertyId);
+      const runDate = ProductionService.day(dto.runDate, bd, 'Ngày sản xuất');
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'production:' + propertyId}))`;
+      const prefix = `SX${dto.plant === 'WATER' ? 'N' : 'G'}${runDate.replace(/-/g, '').slice(2)}`;
+      const n = await tx.productionBatch.count({ where: { batchNo: { startsWith: prefix } } });
+      const batchNo = `${prefix}-${String(n + 1).padStart(3, '0')}`;
+      let stockDocId: string | null = null;
+      if (stockLines.length && dto.warehouseId) {
+        const wh = await tx.warehouse.findUnique({ where: { id: dto.warehouseId }, select: { propertyId: true } });
+        if (!wh || wh.propertyId !== propertyId) throw new BadRequestException('Kho không thuộc cơ sở này');
+        stockDocId = await this.inv.postDocTx(tx, { type: 'ISSUE', warehouseId: dto.warehouseId, docDate: runDate, description: `Nguyên liệu mẻ ${batchNo} ${dto.product}`, expenseAccount: dto.expenseAccount ?? '632', lines: stockLines.map((l) => ({ itemId: l.itemId!, qty: l.qty })) }, u);
+      }
+      const b = await tx.productionBatch.create({
+        data: { batchNo, propertyId, plant: dto.plant, product: dto.product.trim(), runDate: toDbDate(runDate), unit: dto.unit.trim(), inputs: inputs as unknown as Prisma.InputJsonValue, outputQty: output, scrapQty: scrap, yieldBp: y, targetYieldBp: target, belowTarget: below, stockDocId, note: dto.note?.trim() || null, createdBy: u.username },
+      });
+      await this.audit.log(tx, { actor: u.username, propertyId, action: 'production.batch', entity: 'production_batch', entityId: b.id, after: { batchNo, plant: dto.plant, product: b.product, output: output.toString(), scrap: scrap.toString(), yieldBp: y, targetYieldBp: target, stockDocId } });
+      return b;
+    }, { timeout: 20_000 });
+
+    if (below) {
+      await this.hooks?.enqueue('production.yield', process.env.PRODUCTION_ALERT_WEBHOOK_URL, {
+        text: `${PLANT_LABEL[dto.plant]}: mẻ ${row.batchNo} (${row.product}) đạt ${(y / 100).toFixed(2)}%, dưới mục tiêu ${(target / 100).toFixed(2)}%`,
+        propertyId, batchNo: row.batchNo, yieldBp: y, targetYieldBp: target,
+      }).catch(() => undefined);
+    }
+    return { ...row, runDate: fromDbDate(row.runDate), outputQty: row.outputQty.toString(), scrapQty: row.scrapQty.toString() };
+  }
+
+  /** Tổng hợp hiệu suất theo xưởng và sản phẩm trong kỳ (hiệu suất gộp tính trên tổng số lượng, không lấy trung bình các mẻ) */
+  async yieldReport(propertyId: string, from: string, to: string) {
+    const rows = await this.prisma.productionBatch.findMany({ where: { propertyId, runDate: { gte: toDbDate(from), lte: toDbDate(to) } }, orderBy: { runDate: 'asc' } });
+    const groups = new Map<string, { plant: string; product: string; unit: string; batches: number; output: Prisma.Decimal; scrap: Prisma.Decimal; below: number; targetYieldBp: number }>();
+    for (const b of rows) {
+      const k = `${b.plant}|${b.product}|${b.unit}`;
+      const g = groups.get(k) ?? { plant: b.plant, product: b.product, unit: b.unit, batches: 0, output: new D(0), scrap: new D(0), below: 0, targetYieldBp: b.targetYieldBp };
+      g.batches++;
+      g.output = g.output.add(b.outputQty);
+      g.scrap = g.scrap.add(b.scrapQty);
+      if (b.belowTarget) g.below++;
+      g.targetYieldBp = b.targetYieldBp;
+      groups.set(k, g);
+    }
+    return {
+      from, to,
+      rows: [...groups.values()].map((g) => ({ ...g, output: g.output.toString(), scrap: g.scrap.toString(), yieldBp: yieldBp(g.output, g.scrap) })),
+    };
+  }
+
+  // ------------------------------------------------------------ vỏ bình ký quỹ
+
+  async containerAccounts(plantPropertyId: string) {
+    const accs = await this.prisma.containerAccount.findMany({ where: { plantPropertyId }, include: { moves: { select: { kind: true, qty: true, depositAmount: true } } }, orderBy: { createdAt: 'asc' } });
+    return accs.map(({ moves, ...a }) => ({ ...a, ...containerBalance(moves) }));
+  }
+
+  async createContainerAccount(plantPropertyId: string, dto: ContainerAccountDto, u: AuthUser) {
+    const prop = dto.counterpartyPropertyId?.trim() || null;
+    const cust = dto.customerName?.trim().replace(/\s+/g, ' ') || null;
+    if (!!prop === !!cust) throw new BadRequestException('Chọn một nơi nhận: cơ sở trong chuỗi hoặc tên khách sỉ');
+    if (prop) {
+      const p = await this.prisma.property.findUnique({ where: { id: prop }, select: { id: true } });
+      if (!p) throw new BadRequestException('Không có cơ sở nhận');
+      if (prop === plantPropertyId) throw new BadRequestException('Nơi nhận phải khác cơ sở có xưởng');
+    }
+    const containerType = (dto.containerType?.trim() || '20L').toUpperCase();
+    const counterpartyKey = prop ? `property:${prop}` : `customer:${cust!.toLowerCase()}`;
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const a = await tx.containerAccount.create({ data: { plantPropertyId, containerType, counterpartyKey, counterpartyPropertyId: prop, customerName: cust, depositPerUnit: BigInt(dto.depositPerUnit), createdBy: u.username } });
+        await this.audit.log(tx, { actor: u.username, propertyId: plantPropertyId, action: 'container.account.create', entity: 'container_account', entityId: a.id, after: { containerType, counterpartyKey, depositPerUnit: dto.depositPerUnit } });
+        return a;
+      });
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new ConflictException('Nơi nhận này đã có sổ vỏ bình loại này');
+      throw e;
+    }
+  }
+
+  private async account(plantPropertyId: string, id: string, tx: Tx | PrismaService = this.prisma) {
+    const a = await tx.containerAccount.findUnique({ where: { id } });
+    if (!a || a.plantPropertyId !== plantPropertyId) throw new NotFoundException('Không có sổ vỏ bình ở cơ sở này');
+    return a;
+  }
+
+  async patchContainerAccount(plantPropertyId: string, id: string, dto: ContainerAccountPatchDto, u: AuthUser) {
+    const a = await this.account(plantPropertyId, id);
+    return this.prisma.$transaction(async (tx) => {
+      const r = await tx.containerAccount.update({ where: { id }, data: { depositPerUnit: dto.depositPerUnit !== undefined ? BigInt(dto.depositPerUnit) : undefined, isActive: dto.isActive } });
+      await this.audit.log(tx, { actor: u.username, propertyId: plantPropertyId, action: 'container.account.update', entity: 'container_account', entityId: id, before: { depositPerUnit: a.depositPerUnit.toString(), isActive: a.isActive }, after: { depositPerUnit: r.depositPerUnit.toString(), isActive: r.isActive } });
+      return r;
+    });
+  }
+
+  async moves(plantPropertyId: string, id: string) {
+    const a = await this.account(plantPropertyId, id);
+    const rows = await this.prisma.containerMove.findMany({ where: { accountId: id }, orderBy: [{ moveDate: 'asc' }, { createdAt: 'asc' }] });
+    let running = 0;
+    return {
+      account: a,
+      moves: rows.map((m) => {
+        running += m.kind === 'DELIVER' ? m.qty : -m.qty;
+        return { ...m, moveDate: fromDbDate(m.moveDate), outstandingAfter: running };
+      }),
+      ...containerBalance(rows),
+    };
+  }
+
+  /** Giao / nhận / mất vỏ. Khoá sổ của nơi nhận để hai người ghi cùng lúc không nhận vỏ vượt số đang giữ. */
+  async addMove(plantPropertyId: string, id: string, dto: ContainerMoveDto, u: AuthUser) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM container_accounts WHERE id = ${id}::uuid FOR UPDATE`;
+      const a = await this.account(plantPropertyId, id, tx);
+      if (!a.isActive && dto.kind === 'DELIVER') throw new BadRequestException('Sổ vỏ bình đã ngừng, không giao thêm');
+      const bd = await this.businessDate(tx, plantPropertyId);
+      const moveDate = ProductionService.day(dto.moveDate, bd, 'Ngày giao nhận');
+      const bal = containerBalance(await tx.containerMove.findMany({ where: { accountId: id }, select: { kind: true, qty: true, depositAmount: true } }));
+      if (dto.kind !== 'DELIVER' && dto.qty > bal.outstanding) throw new BadRequestException(`Nơi nhận chỉ còn giữ ${bal.outstanding} vỏ, không ${dto.kind === 'RETURN' ? 'nhận về' : 'ghi mất'} ${dto.qty}`);
+      if (dto.kind === 'LOSS' && !dto.note?.trim()) throw new BadRequestException('Ghi mất / vỡ vỏ cần ghi chú lý do');
+      // Ký quỹ: giao thu theo đơn giá hiện hành; nhận vỏ hoàn theo bình quân ký quỹ đang giữ (đổi đơn giá giữa chừng không hoàn sai)
+      // Mất vỏ: phần ký quỹ bình quân của số vỏ đó chuyển sang "giữ lại", không hoàn
+      const depositAmount =
+        dto.kind === 'DELIVER' ? a.depositPerUnit * BigInt(dto.qty)
+        : bal.outstanding > 0 ? (bal.depositHeld * BigInt(dto.qty)) / BigInt(bal.outstanding)
+        : 0n;
+      const m = await tx.containerMove.create({ data: { accountId: id, moveDate: toDbDate(moveDate), kind: dto.kind, qty: dto.qty, depositAmount, ref: dto.ref?.trim() || null, note: dto.note?.trim() || null, createdBy: u.username } });
+      await this.audit.log(tx, { actor: u.username, propertyId: plantPropertyId, action: `container.${dto.kind.toLowerCase()}`, entity: 'container_move', entityId: m.id, after: { accountId: id, qty: dto.qty, depositAmount: m.depositAmount.toString(), outstandingBefore: bal.outstanding } });
+      return { ...m, moveDate: fromDbDate(m.moveDate) };
+    });
+  }
+
+  /** Báo cáo ký quỹ vỏ bình: số vỏ đang ở từng nơi nhận, ký quỹ đang giữ (nợ phải hoàn) và ký quỹ giữ lại do mất vỏ */
+  async containerReport(plantPropertyId: string) {
+    const accs = await this.prisma.containerAccount.findMany({ where: { plantPropertyId }, include: { moves: { select: { kind: true, qty: true, depositAmount: true } } } });
+    const rows = accs.map((a) => {
+      return { id: a.id, containerType: a.containerType, counterparty: a.customerName ?? a.counterpartyPropertyId, isActive: a.isActive, ...containerBalance(a.moves) };
+    });
+    return {
+      rows,
+      totals: {
+        outstanding: rows.reduce((s, r) => s + r.outstanding, 0),
+        depositHeld: rows.reduce((s, r) => s + r.depositHeld, 0n),
+        forfeited: rows.reduce((s, r) => s + r.forfeited, 0n),
+      },
+    };
+  }
+}

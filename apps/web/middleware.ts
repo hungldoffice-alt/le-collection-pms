@@ -6,6 +6,13 @@ import { PROPERTY_COOKIE, propertyParam } from './lib/property-pages';
  * của khách công khai. Trang /stay, /survey gắn header x-lc-guest để layout bỏ thanh điều hướng PMS.
  */
 export function middleware(req: NextRequest) {
+  const res = route(req);
+  // Phase 70: mã thiết bị ngẫu nhiên (không chứa thông tin cá nhân) để quản lý thu hồi phiên đăng nhập theo máy
+  if (!req.cookies.get('lc_did')) res.cookies.set('lc_did', crypto.randomUUID().replace(/-/g, ''), { path: '/', maxAge: 60 * 60 * 24 * 365 * 2, sameSite: 'lax', httpOnly: true, secure: req.nextUrl.protocol === 'https:' });
+  return res;
+}
+
+function route(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   // Bản thể hiện hoá đơn điện tử cho khách tra cứu (QR, email): công khai, không có thanh điều hướng PMS
   if (pathname.startsWith('/invoice/')) {

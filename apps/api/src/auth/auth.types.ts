@@ -14,6 +14,8 @@ export interface AuthUser {
   ipExempt?: boolean;
   /** Phase 68: gọi bằng khoá API đối tác (máy gọi máy), không phải phiên người dùng */
   apiKeyId?: string;
+  /** Phase 70: phiên đăng nhập (thiết bị) của token này */
+  sessionId?: string;
 }
 
 /** Vai trò có hiệu lực tại một cơ sở: vai trò gán riêng cho cơ sở đó cộng vai trò toàn chuỗi. */

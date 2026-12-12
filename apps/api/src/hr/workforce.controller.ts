@@ -111,6 +111,13 @@ export class WorkforceController {
   clockPolicy(@Param('propertyId') pid: string) {
     return this.wf.clockPolicy(pid);
   }
+  /** Phase 70: màn hình mã điểm chấm công đặt tại cơ sở (đăng nhập bằng tài khoản quản lý) */
+  @Get('properties/:propertyId/clock-checkpoint')
+  @Allow([Role.MANAGER, Role.HR], 'param:propertyId')
+  @Perm('HR.ATTENDANCE')
+  clockCheckpoint(@Param('propertyId') pid: string) {
+    return this.wf.clockCheckpoint(pid);
+  }
   @Put('properties/:propertyId/clock-policy')
   @Allow([Role.MANAGER], 'param:propertyId')
   setClockPolicy(@Param('propertyId') pid: string, @Body() dto: ClockPolicyDto, @CurrentUser() u: AuthUser) {
@@ -177,7 +184,7 @@ export class WorkforceController {
   @Post('me/clock')
   @Allow(ANYONE, 'any')
   clock(@Body() dto: ClockDto, @CurrentUser() u: AuthUser, @Req() req: Request) {
-    return this.wf.clock(u, dto.action, new Date(), { ip: req.ip, lat: dto.lat, lng: dto.lng, propertyId: dto.propertyId });
+    return this.wf.clock(u, dto.action, new Date(), { ip: req.ip, lat: dto.lat, lng: dto.lng, propertyId: dto.propertyId, accuracy: dto.accuracy, mocked: dto.mocked, bssid: dto.bssid, checkpoint: dto.checkpoint });
   }
   @Post('me/leave-requests')
   @Allow(ANYONE, 'any')

@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { API_URL } from './api';
 
 export const TOKEN_COOKIE = 'lc_token';
+export const DEVICE_COOKIE = 'lc_did';
 
 /** Gọi API từ server component / server action, tự gắn token trong cookie httpOnly. Hết phiên thì về trang đăng nhập. */
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
@@ -42,7 +43,9 @@ export function fwdHeaders(): Record<string, string> {
   try {
     const h = headers();
     const ip = (h.get('x-forwarded-for') ?? '').split(',')[0].trim() || h.get('x-real-ip') || '';
-    return ip ? { 'X-Forwarded-For': ip } : {};
+    // Phase 70: mã thiết bị (cookie lc_did do middleware đặt) để API ghi phiên đăng nhập theo máy
+    const did = cookies().get(DEVICE_COOKIE)?.value ?? '';
+    return { ...(ip ? { 'X-Forwarded-For': ip } : {}), ...(/^[A-Za-z0-9_-]{8,64}$/.test(did) ? { 'X-Device-Id': did } : {}) };
   } catch {
     return {};
   }
