@@ -1,12 +1,13 @@
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
-import type { OverbookBoard, OverbookReport, Property } from '@/lib/api';
+import type { OverbookBoard, OverbookReport, Property, WalkPlan } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { PropertyChips } from '@/components/pms/property';
 import { EmptyState, Money, PageHeader } from '@/components/pms/layout';
 import { Alert } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
 import { LimitForm } from './limit-form';
+import { WalkPlanForm } from './walk-plan';
 
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 import { dm, dmHeader } from '@/lib/format';
@@ -20,9 +21,10 @@ export default async function Overbook({ searchParams: sp }: { searchParams: { p
   const bd = prop.businessDate.slice(0, 10);
   const from = sp.from && /^\d{4}-\d{2}-\d{2}$/.test(sp.from) ? sp.from : bd;
   const to = addDays(from, 14);
-  const [board, rep] = await Promise.all([
+  const [board, rep, plan] = await Promise.all([
     api<OverbookBoard>(`/properties/${pid}/overbook?from=${from}&to=${to}`).catch(() => null),
     api<OverbookReport>(`/properties/${pid}/overbook/report?from=${addDays(bd, -30)}&to=${addDays(bd, 90)}`).catch(() => null),
+    api<WalkPlan>(`/properties/${pid}/walk-plan`).catch(() => null),
   ]);
   const dates = board?.roomTypes[0]?.nights.map((n) => n.date) ?? [];
   return (
@@ -53,8 +55,9 @@ export default async function Overbook({ searchParams: sp }: { searchParams: { p
                   <tr key={t.id} className="border-t">
                     <th className="p-1 text-left font-medium">{t.name}<span className="block text-2xs font-normal text-muted-foreground">{t.rooms} phòng · trần {t.cap}</span></th>
                     {t.nights.map((n) => (
-                      <td key={n.date} title={`Giới hạn ${n.limit}, đã bán vượt ${n.used}, còn ${n.left}`} className={cn('p-1 text-center', n.used > 0 && 'bg-warning/15 font-medium text-warning', n.limit === 0 && 'text-muted-foreground')}>
-                        {n.limit ? `${n.used}/${n.limit}` : '·'}
+                      <td key={n.date} title={`Giới hạn ${n.limit}, đã bán vượt ${n.used}, còn ${n.left}${n.cushion != null ? `; dự kiến khách không đến ${n.expectedNoShow ?? 0} phòng → tối đa ${n.cushion}` : ''}`} className={cn('p-1 text-center', n.used > 0 && 'bg-warning/15 font-medium text-warning', n.limit === 0 && 'text-muted-foreground')}>
+                        {n.limit ? `${n.used}/${n.effectiveLimit ?? n.limit}` : '·'}
+                        {n.cushion != null && n.cushion > 0 && <span className="block text-2xs text-muted-foreground">≤{n.cushion}</span>}
                       </td>
                     ))}
                   </tr>
@@ -62,8 +65,15 @@ export default async function Overbook({ searchParams: sp }: { searchParams: { p
               </tbody>
             </table>
           </div>
-          <p className="text-xs text-muted-foreground">Ô ghi đã bán vượt / giới hạn. Dấu chấm: chưa mở bán vượt (giới hạn 0). Trần mỗi hạng là 10% số phòng, tối thiểu 1.</p>
+          <p className="text-xs text-muted-foreground">Ô ghi đã bán vượt / giới hạn đang áp. Dấu chấm: chưa mở bán vượt (giới hạn 0). Trần mỗi hạng là 10% số phòng, tối thiểu 1.{board.noShowCap ? <> Giới hạn không vượt số phòng dự kiến khách không đến (dòng ≤ dưới ô, xem <Link className="underline" href={`/no-show-risk?property=${pid}`}>rủi ro không đến</Link>); phải có kế hoạch chuyển khách mới mở bán vượt.</> : null}</p>
           <LimitForm propertyId={pid} from={from} roomTypes={board.roomTypes.map((t) => ({ id: t.id, name: t.name, cap: t.cap }))} />
+        </section>
+      )}
+      {plan && (
+        <section className="space-y-2 rounded-xl border bg-card p-4">
+          <h2 className="font-medium">Kế hoạch chuyển khách</h2>
+          <p className="text-xs text-muted-foreground">Hết phòng thật thì chuyển khách sang cơ sở chị em cùng cụm theo thứ tự này; bỏ qua cơ sở xếp trên còn phòng phải ghi lý do.</p>
+          <WalkPlanForm propertyId={pid} plan={plan} />
         </section>
       )}
       {rep && (

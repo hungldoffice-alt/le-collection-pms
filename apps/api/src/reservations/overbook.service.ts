@@ -1,13 +1,17 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ReservationStatus } from '@lc/db';
 import { IsoDate, fromDbDate, hasRooms, nightsBetween, toDbDate } from '@lc/shared';
+import { hasPerm, type AuthUser } from '../auth/auth.types';
 import { randomBytes } from 'crypto';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
 import { PrismaService, Tx } from '../prisma/prisma.service';
-import type { OverbookDto, OverbookLimitDto, WalkDto } from './dto';
+import type { OverbookDto, OverbookLimitDto, WalkDto, WalkPlanDto } from './dto';
+import { FrontDeskService } from './front-desk.service';
+import { noShowCapOn, noShowForecast } from './noshow';
 import { InventoryService } from './inventory.service';
 import { resolveGuestTx } from '../guests/identity';
+import { channelClosureCheckTx } from '../common/channel-closure';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD', LE_HARMONY: 'HMN' };
 
@@ -28,7 +32,16 @@ export class OverbookService {
     private readonly prisma: PrismaService,
     private readonly inventory: InventoryService,
     private readonly audit: AuditService,
+    private readonly desk: FrontDeskService,
   ) {}
+
+  /**
+   * Phase 118: trần theo dự báo không đến. Bật (mặc định) thì mỗi hạng × đêm chỉ bán vượt tối đa
+   * min(giới hạn quản lý đặt, số phòng dự kiến khách không đến làm tròn xuống). Tắt (OVERBOOK_NOSHOW_CAP=off) = cách cũ.
+   */
+  private async cushions(db: Tx | PrismaService, propertyId: string, from: IsoDate, to: IsoDate, roomTypeId?: string) {
+    return noShowCapOn() ? noShowForecast(db, propertyId, from, to, roomTypeId) : null;
+  }
 
   /** Số phòng bán vượt chưa xếp theo hạng × đêm trong khoảng */
   private async usage(db: Tx | PrismaService, propertyId: string, from: IsoDate, to: IsoDate, roomTypeId?: string) {
@@ -51,15 +64,17 @@ export class OverbookService {
     const nights = from < to ? nightsBetween(from, to) : [];
     if (!nights.length || nights.length > 62) throw new BadRequestException('Khoảng ngày 1-62 đêm');
     const types = await this.prisma.roomType.findMany({ where: { propertyId, isSellable: true, rooms: { some: { isActive: true } } }, select: { id: true, code: true, name: true, _count: { select: { rooms: { where: { isActive: true } } } } }, orderBy: { code: 'asc' } });
-    const [used, lim] = await Promise.all([this.usage(this.prisma, propertyId, from, to), this.limits(this.prisma, propertyId, from, to)]);
+    const [used, lim, cush, plan] = await Promise.all([this.usage(this.prisma, propertyId, from, to), this.limits(this.prisma, propertyId, from, to), this.cushions(this.prisma, propertyId, from, to), this.prisma.walkPriority.count({ where: { propertyId } })]);
     return {
-      propertyId, from, to,
+      propertyId, from, to, noShowCap: cush !== null, walkPlanSisters: plan,
       roomTypes: types.map((t) => ({
         id: t.id, code: t.code, name: t.name, rooms: t._count.rooms, cap: overbookCap(t._count.rooms),
         nights: nights.map((d) => {
           const limit = lim.get(`${t.id}|${d}`) ?? 0;
           const u = used.get(`${t.id}|${d}`) ?? 0;
-          return { date: d, limit, used: u, left: Math.max(0, limit - u) };
+          const c = cush ? cush.get(`${t.id}|${d}`) ?? { expected: 0, cushion: 0 } : null;
+          const effective = c ? Math.min(limit, c.cushion) : limit;
+          return { date: d, limit, used: u, left: Math.max(0, effective - u), expectedNoShow: c?.expected ?? null, cushion: c?.cushion ?? null, effectiveLimit: effective };
         }),
       })),
     };
@@ -76,6 +91,16 @@ export class OverbookService {
     if (dto.limit > cap) throw new BadRequestException(`Giới hạn tối đa ${cap} phòng cho hạng ${type.code} (${process.env.OVERBOOK_MAX_PCT ?? 10}% số phòng)`);
     return this.prisma.$transaction(async (tx) => {
       await this.lockType(tx, propertyId, type.id);
+      // Phase 118: chỉ bán vượt khi đã có thứ tự cơ sở chị em nhận khách, và không vượt số phòng dự kiến khách không đến
+      if (dto.limit > 0 && noShowCapOn()) {
+        if (!(await tx.walkPriority.count({ where: { propertyId } }))) throw new ConflictException({ statusCode: 409, code: 'WALK_PLAN_REQUIRED', message: 'Chưa có thứ tự cơ sở chị em nhận khách: khai báo ở Bán vượt → Kế hoạch chuyển khách trước khi mở bán vượt' });
+        const cush = (await this.cushions(tx, propertyId, dto.from, dto.to, type.id))!;
+        const above = nights.filter((d) => dto.limit > (cush.get(`${type.id}|${d}`)?.cushion ?? 0));
+        if (above.length) {
+          const detail = above.slice(0, 10).map((d) => `${d.split('-').reverse().join('/')}: ${cush.get(`${type.id}|${d}`)?.cushion ?? 0}`).join(', ');
+          throw new ConflictException({ statusCode: 409, code: 'OVERBOOK_ABOVE_NOSHOW_FORECAST', message: `Giới hạn ${dto.limit} vượt số phòng dự kiến khách không đến (${detail}${above.length > 10 ? '…' : ''})`, nights: above });
+        }
+      }
       const used = await this.usage(tx, propertyId, dto.from, dto.to, type.id);
       const over = nights.filter((d) => (used.get(`${type.id}|${d}`) ?? 0) > dto.limit);
       if (over.length) throw new ConflictException(`Đã bán vượt nhiều hơn ${dto.limit} phòng các đêm ${over.join(', ')}: xếp phòng hoặc chuyển khách trước khi hạ giới hạn`);
@@ -110,9 +135,11 @@ export class OverbookService {
     return this.prisma.$transaction(async (tx) => {
       await lockPropertyShared(tx, prop.id);
       await this.lockType(tx, prop.id, type.id);
-      const [used, lim] = await Promise.all([this.usage(tx, prop.id, dto.checkIn, dto.checkOut, type.id), this.limits(tx, prop.id, dto.checkIn, dto.checkOut, type.id)]);
-      const short = nights.filter((d) => (used.get(`${type.id}|${d}`) ?? 0) + need > (lim.get(`${type.id}|${d}`) ?? 0));
-      if (short.length) throw new ConflictException(`Hết chỗ bán vượt hạng ${type.code} các đêm ${short.join(', ')} (giới hạn do quản lý đặt)`);
+      const [used, lim, cush] = await Promise.all([this.usage(tx, prop.id, dto.checkIn, dto.checkOut, type.id), this.limits(tx, prop.id, dto.checkIn, dto.checkOut, type.id), this.cushions(tx, prop.id, dto.checkIn as IsoDate, dto.checkOut as IsoDate, type.id)]);
+      const allowed = (d: string) => Math.min(lim.get(`${type.id}|${d}`) ?? 0, cush ? cush.get(`${type.id}|${d}`)?.cushion ?? 0 : Infinity);
+      const short = nights.filter((d) => (used.get(`${type.id}|${d}`) ?? 0) + need > allowed(d));
+      if (short.length) throw new ConflictException(`Hết chỗ bán vượt hạng ${type.code} các đêm ${short.join(', ')} (giới hạn do quản lý đặt${cush ? ', không quá số phòng dự kiến khách không đến' : ''})`);
+      const closure = await channelClosureCheckTx(tx, { propertyId: prop.id, channel, checkIn: dto.checkIn as IsoDate, checkOut: dto.checkOut as IsoDate, reason: dto.channelClosureReason });
       const guest = await resolveGuestTx(tx, dto.guest, actor, this.audit);
       const res = await tx.reservation.create({
         data: {
@@ -120,10 +147,11 @@ export class OverbookService {
           propertyId: prop.id, guestId: guest.id, status: ReservationStatus.CONFIRMED, channel, segment: dto.segment,
           checkIn: toDbDate(dto.checkIn), checkOut: toDbDate(dto.checkOut), adults: dto.adults ?? 2, children: dto.children ?? 0,
           note: dto.note, specialRequest: dto.specialRequest, waitlistRoomTypeId: type.id, waitlistRooms: need,
-          overbooked: true, overbookRate: dto.ratePerNight !== undefined ? BigInt(dto.ratePerNight) : type.baseRate, createdBy: actor,
+          overbooked: true, overbookRate: dto.ratePerNight !== undefined ? BigInt(dto.ratePerNight) : type.baseRate, createdBy: actor, channelLeak: closure.leak,
         },
       });
       await tx.folio.create({ data: { propertyId: prop.id, reservationId: res.id, label: 'Khách' } });
+      if (closure.leak) await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.channel_leak', entity: 'reservation', entityId: res.id, after: { code: res.code, channel, nights: closure.list, reason: closure.reason, closures: closure.closures }, sensitive: true });
       await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.overbook', entity: 'reservation', entityId: res.id, after: { code: res.code, roomType: type.code, rooms: need, checkIn: dto.checkIn, checkOut: dto.checkOut, reason: dto.reason }, sensitive: true });
       return res;
     });
@@ -137,14 +165,110 @@ export class OverbookService {
       if (r.status !== ReservationStatus.CONFIRMED) throw new ConflictException('Chỉ chuyển được đặt phòng đã xác nhận, chưa nhận phòng');
       if (!r.overbooked) throw new ForbiddenException('Đặt phòng đã có phòng: dùng đổi phòng hoặc huỷ thay cho chuyển khách');
       if (dto.destinationPropertyId && !(await tx.property.findUnique({ where: { id: dto.destinationPropertyId } }))) throw new NotFoundException('Không có cơ sở nhận khách');
+      const skip = await this.walkPriorityCheck(tx, r, dto);
       const comp = dto.compensation ? BigInt(dto.compensation) : 0n;
       const out = await tx.reservation.update({
         where: { id },
-        data: { status: ReservationStatus.CANCELLED, overbooked: false, cancelReason: `Chuyển khách (hết phòng): ${dto.reason}`, cancelledAt: new Date(), cancelledBy: actor, walkedAt: new Date(), walkedTo: dto.destinationPropertyId ? `${dto.destinationPropertyId}: ${dto.destination}` : dto.destination, walkCompensation: comp },
+        data: { status: ReservationStatus.CANCELLED, overbooked: false, cancelReason: `Chuyển khách (hết phòng): ${dto.reason}`, cancelledAt: new Date(), cancelledBy: actor, walkedAt: new Date(), walkedTo: dto.destinationPropertyId ? `${dto.destinationPropertyId}: ${dto.destination}` : dto.destination, walkCompensation: comp, walkedToPropertyId: dto.destinationPropertyId ?? null },
       });
-      await this.audit.log(tx, { actor, propertyId: r.propertyId, action: 'reservation.walk', entity: 'reservation', entityId: id, after: { code: r.code, to: out.walkedTo, reason: dto.reason, compensation: comp.toString() }, sensitive: true });
+      await this.audit.log(tx, { actor, propertyId: r.propertyId, action: 'reservation.walk', entity: 'reservation', entityId: id, after: { code: r.code, to: out.walkedTo, reason: dto.reason, compensation: comp.toString(), skipped: skip.skipped, skipReason: skip.skipped.length ? dto.skipReason : undefined }, sensitive: true });
       return { id, code: r.code, walkedTo: out.walkedTo, compensation: comp.toString() };
     });
+  }
+
+  // ------------------------------------------------------------ Phase 118: kế hoạch chuyển khách theo cụm
+
+  /** Cụm của cơ sở và thứ tự cơ sở chị em nhận khách; kèm các cơ sở lưu trú có thể chọn (cùng cụm hoặc chưa có cụm) */
+  async walkPlan(propertyId: string) {
+    const p = await this.prisma.property.findUnique({ where: { id: propertyId }, select: { id: true, kind: true, cluster: true } });
+    if (!p || !hasRooms(p.kind)) throw new NotFoundException('Không có cơ sở lưu trú ' + propertyId);
+    const [plan, props] = await Promise.all([
+      this.prisma.walkPriority.findMany({ where: { propertyId }, orderBy: { rank: 'asc' } }),
+      this.prisma.property.findMany({ where: { id: { not: propertyId }, status: 'ACTIVE' }, select: { id: true, name: true, shortName: true, kind: true, cluster: true }, orderBy: { id: 'asc' } }),
+    ]);
+    const name = new Map(props.map((x) => [x.id, x.shortName ?? x.name]));
+    return {
+      propertyId, cluster: p.cluster,
+      sisters: plan.map((x) => ({ propertyId: x.sisterPropertyId, name: name.get(x.sisterPropertyId) ?? x.sisterPropertyId, rank: x.rank, note: x.note, updatedBy: x.updatedBy, updatedAt: x.updatedAt })),
+      candidates: props.filter((x) => hasRooms(x.kind) && (!p.cluster || !x.cluster || x.cluster === p.cluster)).map((x) => ({ propertyId: x.id, name: x.shortName ?? x.name, cluster: x.cluster })),
+    };
+  }
+
+  /**
+   * Lưu cụm và thứ tự nhận khách (thứ tự trong danh sách = ưu tiên). Cơ sở chị em phải cùng cụm; cơ sở chưa có cụm
+   * chỉ được gán cụm nếu người lưu cũng có quyền RM.WALK.PLAN tại đó. Danh sách rỗng = bỏ kế hoạch (khi đó không mở bán vượt được).
+   */
+  async setWalkPlan(propertyId: string, dto: WalkPlanDto, u: AuthUser) {
+    const p = await this.prisma.property.findUnique({ where: { id: propertyId }, select: { id: true, kind: true, cluster: true } });
+    if (!p || !hasRooms(p.kind)) throw new NotFoundException('Không có cơ sở lưu trú ' + propertyId);
+    const ids = dto.sisters.map((x) => x.propertyId);
+    if (new Set(ids).size !== ids.length) throw new BadRequestException('Mỗi cơ sở chị em chỉ một lần');
+    if (ids.includes(propertyId)) throw new BadRequestException('Không chọn chính cơ sở này');
+    const sisters = await this.prisma.property.findMany({ where: { id: { in: ids } }, select: { id: true, kind: true, status: true, cluster: true } });
+    const byId = new Map(sisters.map((x) => [x.id, x]));
+    const adopt: string[] = [];
+    for (const id of ids) {
+      const s = byId.get(id);
+      if (!s || !hasRooms(s.kind) || s.status !== 'ACTIVE') throw new NotFoundException(`Không có cơ sở lưu trú đang hoạt động ${id}`);
+      if (s.cluster && s.cluster !== dto.cluster) throw new ConflictException({ statusCode: 409, code: 'WALK_CLUSTER_MISMATCH', message: `${id} thuộc cụm ${s.cluster}, khác cụm ${dto.cluster}: chỉ chuyển khách trong cùng cụm` });
+      if (!s.cluster) {
+        if (!hasPerm(u, 'RM.WALK.PLAN', id)) throw new ConflictException({ statusCode: 409, code: 'WALK_CLUSTER_MISMATCH', message: `${id} chưa thuộc cụm nào: quản lý ${id} cần gán cụm ${dto.cluster} trước` });
+        adopt.push(id);
+      }
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const before = await tx.walkPriority.findMany({ where: { propertyId }, orderBy: { rank: 'asc' }, select: { sisterPropertyId: true, rank: true } });
+      if (p.cluster !== dto.cluster) await tx.property.update({ where: { id: propertyId }, data: { cluster: dto.cluster } });
+      if (adopt.length) await tx.property.updateMany({ where: { id: { in: adopt }, cluster: null }, data: { cluster: dto.cluster } });
+      await tx.walkPriority.deleteMany({ where: { propertyId } });
+      if (ids.length) await tx.walkPriority.createMany({ data: dto.sisters.map((x, i) => ({ propertyId, sisterPropertyId: x.propertyId, rank: i + 1, note: x.note?.trim() || null, updatedBy: u.username })) });
+      await this.audit.log(tx, { actor: u.username, propertyId, action: 'rm.walk_plan', entity: 'property', entityId: propertyId, before: { cluster: p.cluster, sisters: before.map((x) => x.sisterPropertyId) }, after: { cluster: dto.cluster, sisters: ids, adoptedCluster: adopt } });
+      return { propertyId, cluster: dto.cluster, sisters: ids.map((id, i) => ({ propertyId: id, rank: i + 1 })) };
+    });
+  }
+
+  /** Phòng trống mọi đêm ở cơ sở chị em (hạng bán được) */
+  private async sisterFree(sisterId: string, checkIn: IsoDate, checkOut: IsoDate) {
+    const a = await this.desk.availability(sisterId, checkIn, checkOut);
+    return a.roomTypes.filter((t) => !t.houseUse).reduce((x, t) => x + t.available, 0);
+  }
+
+  /** Cơ sở chị em theo thứ tự ưu tiên, còn bao nhiêu phòng trống cho đặt phòng bán vượt cần chuyển */
+  async walkOptions(id: string) {
+    const r = await this.prisma.reservation.findUnique({ where: { id }, select: { id: true, code: true, propertyId: true, status: true, overbooked: true, checkIn: true, checkOut: true, waitlistRooms: true } });
+    if (!r) throw new NotFoundException('Không có đặt phòng');
+    const plan = await this.walkPlan(r.propertyId);
+    const ci = fromDbDate(r.checkIn);
+    const co = fromDbDate(r.checkOut);
+    const need = r.waitlistRooms ?? 1;
+    const options = [];
+    for (const s of plan.sisters) {
+      const free = await this.sisterFree(s.propertyId, ci, co);
+      options.push({ ...s, available: free, enough: free >= need });
+    }
+    return { reservationId: r.id, code: r.code, overbooked: r.overbooked, status: r.status, checkIn: ci, checkOut: co, rooms: need, cluster: plan.cluster, options, firstWithRooms: options.find((o) => o.enough)?.propertyId ?? null };
+  }
+
+  /**
+   * Khi cơ sở có kế hoạch chuyển khách: nơi nhận là cơ sở chị em phải nằm trong kế hoạch; bỏ qua cơ sở xếp trên còn đủ phòng
+   * (hoặc chuyển ra khách sạn ngoài khi cơ sở chị em còn phòng) phải ghi lý do ít nhất 10 ký tự.
+   */
+  private async walkPriorityCheck(tx: Tx, r: { propertyId: string; checkIn: Date; checkOut: Date; waitlistRooms: number | null }, dto: WalkDto) {
+    const plan = await tx.walkPriority.findMany({ where: { propertyId: r.propertyId }, orderBy: { rank: 'asc' } });
+    if (!plan.length) return { skipped: [] as string[] };
+    const dest = dto.destinationPropertyId ?? null;
+    const destRank = dest ? plan.find((x) => x.sisterPropertyId === dest)?.rank : Infinity;
+    if (dest && destRank === undefined) throw new ConflictException({ statusCode: 409, code: 'WALK_NOT_IN_PLAN', message: `${dest} không có trong kế hoạch chuyển khách của cơ sở: chọn cơ sở trong danh sách hoặc khách sạn ngoài` });
+    const need = r.waitlistRooms ?? 1;
+    const skipped: string[] = [];
+    for (const x of plan) {
+      if (x.rank >= (destRank ?? Infinity)) break;
+      if ((await this.sisterFree(x.sisterPropertyId, fromDbDate(r.checkIn), fromDbDate(r.checkOut))) >= need) skipped.push(x.sisterPropertyId);
+    }
+    if (skipped.length && !(dto.skipReason && dto.skipReason.trim().length >= 10)) {
+      throw new ConflictException({ statusCode: 409, code: 'WALK_PRIORITY_SKIPPED', message: `Cơ sở ưu tiên hơn còn phòng (${skipped.join(', ')}): ghi lý do bỏ qua (ít nhất 10 ký tự)`, skipped });
+    }
+    return { skipped };
   }
 
   /** Báo cáo bán vượt: đang chờ xếp phòng và các lần chuyển khách trong khoảng */

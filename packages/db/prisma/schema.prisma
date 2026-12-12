@@ -32,6 +32,8 @@ enum PropertyStatus {
 }
 
 model Property {
+  walkPlan           WalkPriority[]      @relation("WalkPlanFrom")
+  walkPlanSisterOf   WalkPriority[]      @relation("WalkPlanTo")
   id                 String              @id // LE_BOUTIQUE, LE_GARDEN, LE_LODGE, LE_JARDIN, LE_HARMONY
   name               String
   kind               PropertyKind
@@ -42,6 +44,8 @@ model Property {
   minCashReserve     BigInt?             @map("min_cash_reserve")
   /// Phase 64: dải mạng nội bộ (CIDR) của cơ sở; lễ tân, thu ngân chỉ thu chi / tải file khi ở trong dải này. Rỗng = không giới hạn
   allowedIpCidrs     String[]            @default([]) @map("allowed_ip_cidrs")
+  /// Phase 118: cụm địa lý (vd PHU_QUOC); chỉ chuyển khách bán vượt sang cơ sở chị em cùng cụm
+  cluster            String?
   statementLines     BankStatementLine[]
   forceMajeureEvents ForceMajeureEvent[]
   defaultVatBp       Int                 @default(800) @map("default_vat_bp")
@@ -262,89 +266,94 @@ enum ReservationStatus {
 }
 
 model Reservation {
-  id                  String                  @id @default(uuid()) @db.Uuid
-  code                String                  @unique
-  propertyId          String                  @map("property_id")
-  guestId             String                  @map("guest_id") @db.Uuid
-  status              ReservationStatus       @default(CONFIRMED)
-  channel             String                  @default("DIRECT")
-  checkIn             DateTime                @map("check_in") @db.Date
-  checkOut            DateTime                @map("check_out") @db.Date
-  adults              Int                     @default(2)
-  children            Int                     @default(0)
+  id                  String                      @id @default(uuid()) @db.Uuid
+  code                String                      @unique
+  propertyId          String                      @map("property_id")
+  guestId             String                      @map("guest_id") @db.Uuid
+  status              ReservationStatus           @default(CONFIRMED)
+  channel             String                      @default("DIRECT")
+  checkIn             DateTime                    @map("check_in") @db.Date
+  checkOut            DateTime                    @map("check_out") @db.Date
+  adults              Int                         @default(2)
+  children            Int                         @default(0)
   note                String?
-  holdExpiresAt       DateTime?               @map("hold_expires_at") // giữ phòng online (TENTATIVE): quá hạn thì tự nhả
-  agentId             String?                 @map("agent_id") @db.Uuid // đặt qua đại lý / công ty
-  contractId          String?                 @map("contract_id") @db.Uuid
-  agentRef            String?                 @map("agent_ref") // mã voucher / booking của đại lý
+  holdExpiresAt       DateTime?                   @map("hold_expires_at") // giữ phòng online (TENTATIVE): quá hạn thì tự nhả
+  agentId             String?                     @map("agent_id") @db.Uuid // đặt qua đại lý / công ty
+  contractId          String?                     @map("contract_id") @db.Uuid
+  agentRef            String?                     @map("agent_ref") // mã voucher / booking của đại lý
   segment             String? // phân khúc thị trường (tên trong market_segments của cơ sở)
-  specialRequest      String?                 @map("special_request") // yêu cầu đặc biệt của khách (giường phụ, tầng cao…)
-  cancelReason        String?                 @map("cancel_reason")
-  cancelNo            String?                 @unique @map("cancel_no") // số huỷ báo cho khách / đại lý
-  cancelledAt         DateTime?               @map("cancelled_at")
-  cancelledBy         String?                 @map("cancelled_by")
+  specialRequest      String?                     @map("special_request") // yêu cầu đặc biệt của khách (giường phụ, tầng cao…)
+  cancelReason        String?                     @map("cancel_reason")
+  cancelNo            String?                     @unique @map("cancel_no") // số huỷ báo cho khách / đại lý
+  cancelledAt         DateTime?                   @map("cancelled_at")
+  cancelledBy         String?                     @map("cancelled_by")
   eta                 String? // giờ đến dự kiến HH:MM
   etd                 String? // giờ đi dự kiến HH:MM
-  arrivalFlight       String?                 @map("arrival_flight")
-  departureFlight     String?                 @map("departure_flight")
-  pickup              Boolean                 @default(false) // cần đón sân bay
-  dropoff             Boolean                 @default(false) // cần tiễn sân bay
-  waitlistRoomTypeId  String?                 @map("waitlist_room_type_id") @db.Uuid // danh sách chờ: hạng phòng muốn đặt
-  waitlistRooms       Int?                    @map("waitlist_rooms") // danh sách chờ: số phòng
-  overbooked          Boolean                 @default(false) // bán vượt: đã xác nhận theo hạng phòng (waitlistRoomTypeId × waitlistRooms), chưa xếp số phòng
-  overbookRate        BigInt?                 @map("overbook_rate") // giá mỗi đêm áp khi xếp phòng
-  walkedAt            DateTime?               @map("walked_at") // chuyển khách sang nơi khác vì hết phòng thật
-  walkedTo            String?                 @map("walked_to")
-  walkCompensation    BigInt?                 @map("walk_compensation") // chi phí đền bù khách sạn chịu (không tính cho khách)
-  copiedFromId        String?                 @map("copied_from_id") @db.Uuid // nhân bản từ đặt phòng này
-  ratePlanId          String?                 @map("rate_plan_id") @db.Uuid // mã giá (BAR, BB, NRF…)
-  mealPlan            MealPlan                @default(RO) @map("meal_plan") // ăn sáng / bữa ăn kèm theo của đặt phòng; mặc định theo mã giá, lễ tân sửa được
-  noPost              Boolean                 @default(false) @map("no_post") // không cho ghi nợ vào phòng (F&B, spa phải thu ngay)
-  roomChargeLimit     BigInt?                 @map("room_charge_limit") // hạn mức ghi nợ vào phòng (F&B, spa); null = không giới hạn
-  otaCollect          Boolean                 @default(false) @map("ota_collect") // OTA đã thu tiền phòng (Expedia Collect…): tiền phòng vào folio "OTA thu hộ", dịch vụ khác vào folio khách
-  houseUse            Boolean                 @default(false) @map("house_use") // Nội bộ / Khách mời: giá 0, không tính phòng bán
+  arrivalFlight       String?                     @map("arrival_flight")
+  departureFlight     String?                     @map("departure_flight")
+  pickup              Boolean                     @default(false) // cần đón sân bay
+  dropoff             Boolean                     @default(false) // cần tiễn sân bay
+  waitlistRoomTypeId  String?                     @map("waitlist_room_type_id") @db.Uuid // danh sách chờ: hạng phòng muốn đặt
+  waitlistRooms       Int?                        @map("waitlist_rooms") // danh sách chờ: số phòng
+  overbooked          Boolean                     @default(false) // bán vượt: đã xác nhận theo hạng phòng (waitlistRoomTypeId × waitlistRooms), chưa xếp số phòng
+  overbookRate        BigInt?                     @map("overbook_rate") // giá mỗi đêm áp khi xếp phòng
+  walkedAt            DateTime?                   @map("walked_at") // chuyển khách sang nơi khác vì hết phòng thật
+  walkedTo            String?                     @map("walked_to")
+  walkCompensation    BigInt?                     @map("walk_compensation") // chi phí đền bù khách sạn chịu (không tính cho khách)
+  copiedFromId        String?                     @map("copied_from_id") @db.Uuid // nhân bản từ đặt phòng này
+  ratePlanId          String?                     @map("rate_plan_id") @db.Uuid // mã giá (BAR, BB, NRF…)
+  mealPlan            MealPlan                    @default(RO) @map("meal_plan") // ăn sáng / bữa ăn kèm theo của đặt phòng; mặc định theo mã giá, lễ tân sửa được
+  noPost              Boolean                     @default(false) @map("no_post") // không cho ghi nợ vào phòng (F&B, spa phải thu ngay)
+  roomChargeLimit     BigInt?                     @map("room_charge_limit") // hạn mức ghi nợ vào phòng (F&B, spa); null = không giới hạn
+  otaCollect          Boolean                     @default(false) @map("ota_collect") // OTA đã thu tiền phòng (Expedia Collect…): tiền phòng vào folio "OTA thu hộ", dịch vụ khác vào folio khách
+  houseUse            Boolean                     @default(false) @map("house_use") // Nội bộ / Khách mời: giá 0, không tính phòng bán
   /// Phase 41: chủ sở hữu căn / cơ sở tự ở (luôn kèm houseUse): trừ vào hạn mức đêm miễn phí của hợp đồng
-  ownerContractId     String?                 @map("owner_contract_id") @db.Uuid
-  ownerContract       OwnerContract?          @relation(fields: [ownerContractId], references: [id], onDelete: Restrict)
+  ownerContractId     String?                     @map("owner_contract_id") @db.Uuid
+  ownerContract       OwnerContract?              @relation(fields: [ownerContractId], references: [id], onDelete: Restrict)
   transfers           TransferJob[]
-  promoCodes          String[]                @default([]) @map("promo_codes") // mã khuyến mãi đã áp vào giá từng đêm (Phase 33)
+  promoCodes          String[]                    @default([]) @map("promo_codes") // mã khuyến mãi đã áp vào giá từng đêm (Phase 33)
   /// Đặt phòng bằng ngoại tệ (OTA báo giá USD…): số tiền gốc, tỷ giá áp dụng và số VND quy đổi (Phase 34)
-  sourceCurrency      String?                 @map("source_currency")
-  sourceAmount        Decimal?                @map("source_amount") @db.Decimal(19, 2)
-  sourceExchangeRate  Decimal?                @map("source_exchange_rate") @db.Decimal(19, 4)
-  sourceVndAmount     BigInt?                 @map("source_vnd_amount")
-  checkedOutAt        DateTime?               @map("checked_out_at")
-  checkedOutOn        DateTime?               @map("checked_out_on") @db.Date // ngày kinh doanh lúc trả phòng (huỷ trả phòng chỉ trong ngày này)
+  sourceCurrency      String?                     @map("source_currency")
+  sourceAmount        Decimal?                    @map("source_amount") @db.Decimal(19, 2)
+  sourceExchangeRate  Decimal?                    @map("source_exchange_rate") @db.Decimal(19, 4)
+  sourceVndAmount     BigInt?                     @map("source_vnd_amount")
+  checkedOutAt        DateTime?                   @map("checked_out_at")
+  checkedOutOn        DateTime?                   @map("checked_out_on") @db.Date // ngày kinh doanh lúc trả phòng (huỷ trả phòng chỉ trong ngày này)
   /// Phase 65: tiền cọc giữ làm tín dụng cho lần đặt sau (bất khả kháng) đến ngày này; không vào danh sách phải hoàn
-  depositCreditUntil  DateTime?               @map("deposit_credit_until") @db.Date
+  depositCreditUntil  DateTime?                   @map("deposit_credit_until") @db.Date
   /// Phase 71: nguồn tiếp thị (UTM / mã giới thiệu), viết thường
-  utmSource           String?                 @map("utm_source")
-  utmMedium           String?                 @map("utm_medium")
-  utmCampaign         String?                 @map("utm_campaign")
-  referralCode        String?                 @map("referral_code")
+  utmSource           String?                     @map("utm_source")
+  utmMedium           String?                     @map("utm_medium")
+  utmCampaign         String?                     @map("utm_campaign")
+  referralCode        String?                     @map("referral_code")
+  /// Phase 117: nhận đặt phòng từ kênh đang bị đóng (OTA đã bán trước khi đóng trên kênh), có lý do
+  channelLeak         Boolean                     @default(false) @map("channel_leak")
+  /// Phase 118: cơ sở chị em nhận khách khi chuyển khách bán vượt
+  walkedToPropertyId  String?                     @map("walked_to_property_id")
+  reconfirmations     ReservationReconfirmation[]
   forceMajeureActions ForceMajeureActionLog[]
-  createdAt           DateTime                @default(now()) @map("created_at")
-  createdBy           String?                 @map("created_by")
-  property            Property                @relation(fields: [propertyId], references: [id])
-  guest               Guest                   @relation(fields: [guestId], references: [id])
+  createdAt           DateTime                    @default(now()) @map("created_at")
+  createdBy           String?                     @map("created_by")
+  property            Property                    @relation(fields: [propertyId], references: [id])
+  guest               Guest                       @relation(fields: [guestId], references: [id])
   rooms               ReservationRoom[]
   folios              Folio[]
   spaAppointments     SpaAppointment[]
   fnbChecks           FnbCheck[]
   breakfastChecks     BreakfastCheck[]
   occupants           StayOccupant[]
-  agent               SalesAgent?             @relation(fields: [agentId], references: [id], onDelete: Restrict)
-  contract            SalesContract?          @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  agent               SalesAgent?                 @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  contract            SalesContract?              @relation(fields: [contractId], references: [id], onDelete: Restrict)
   commission          Commission?
-  eventId             String?                 @map("event_id") @db.Uuid // đặt phòng thuộc khối phòng của sự kiện (MICE, đoàn)
-  billingRoute        BillingRoute            @default(GUEST) @map("billing_route") // chuyển phát sinh vào folio tổng của sự kiện
-  event               Event?                  @relation(fields: [eventId], references: [id])
+  eventId             String?                     @map("event_id") @db.Uuid // đặt phòng thuộc khối phòng của sự kiện (MICE, đoàn)
+  billingRoute        BillingRoute                @default(GUEST) @map("billing_route") // chuyển phát sinh vào folio tổng của sự kiện
+  event               Event?                      @relation(fields: [eventId], references: [id])
   guestRequests       GuestRequest[]
   stayPasses          StayPass[]
   stayFeedback        StayFeedback[]
   guestMessages       GuestMessage[]
   survey              StaySurvey?
-  ratePlan            RatePlan?               @relation(fields: [ratePlanId], references: [id], onDelete: Restrict)
+  ratePlan            RatePlan?                   @relation(fields: [ratePlanId], references: [id], onDelete: Restrict)
   services            ReservationService[]
 
   upgradeOffers UpgradeOffer[]
@@ -377,6 +386,8 @@ model BookingSource {
   defaultSegment String?           @map("default_segment")
   isActive       Boolean           @default(true) @map("is_active")
   sortOrder      Int               @default(100) @map("sort_order")
+  /// Phase 117: hoa hồng kênh (phần vạn, 1800 = 18%); null = chưa khai, không bị đóng tự động
+  commissionBp   Int?              @map("commission_bp")
   property       Property          @relation(fields: [propertyId], references: [id])
 
   @@unique([propertyId, name])
@@ -2274,6 +2285,7 @@ enum MessageKind {
   DEPOSIT_REMINDER // Phase 42: nhắc đặt cọc (theo ngày đến, đổi ngày thì nhắc lại)
   PRE_ARRIVAL // trước ngày đến
   POST_STAY // sau khi trả phòng, kèm khảo sát
+  RECONFIRM_REQUEST // Phase 118: nhờ khách xác nhận lại (rủi ro không đến cao, trước ngày đến 48 giờ)
 }
 
 enum MessageStatus {
@@ -4524,6 +4536,8 @@ enum MediaCategory {
   CERTIFICATE
   /// Phase 90: ảnh hư hỏng khi buồng phòng kiểm phòng trả, không bao giờ công khai
   DAMAGE
+  /// Phase 119: ảnh kiểm định thương hiệu và bằng chứng khắc phục, không bao giờ công khai
+  QA
 }
 
 enum MediaStatus {
@@ -5703,4 +5717,280 @@ model StayPass {
   @@index([reservationId])
   @@index([roomId])
   @@map("stay_passes")
+}
+
+// ---------------------------------------------------------------- Phase 117: đóng kênh OTA hoa hồng cao khi công suất cao
+
+enum ThrottleAction {
+  CLOSE // ngừng bán trên kênh
+  MIN_STAY // chỉ nhận đặt từ số đêm tối thiểu
+}
+
+enum ChannelClosureStatus {
+  OPEN
+  LIFTED
+}
+
+/// Quy tắc của cơ sở: đêm có công suất từ occupancy_pct thì đóng / hạn chế các kênh có hoa hồng từ min_commission_bp
+model ChannelThrottleRule {
+  id              String           @id @default(uuid()) @db.Uuid
+  propertyId      String           @map("property_id")
+  occupancyPct    Int              @map("occupancy_pct")
+  minCommissionBp Int              @map("min_commission_bp")
+  action          ThrottleAction
+  minStay         Int?             @map("min_stay")
+  /// xét các đêm từ ngày kinh doanh đến số ngày này
+  horizonDays     Int              @default(90) @map("horizon_days")
+  isActive        Boolean          @default(true) @map("is_active")
+  note            String?
+  createdBy       String           @map("created_by")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  deactivatedBy   String?          @map("deactivated_by")
+  deactivatedAt   DateTime?        @map("deactivated_at")
+  closures        ChannelClosure[]
+
+  @@index([propertyId, isActive])
+  @@map("channel_throttle_rules")
+}
+
+/// Một kênh bị đóng / hạn chế cho một đêm. PMS không đẩy lên kênh (OneCMS chỉ đọc): người phụ trách áp trên kênh rồi đánh dấu đã áp.
+model ChannelClosure {
+  id               String               @id @default(uuid()) @db.Uuid
+  propertyId       String               @map("property_id")
+  ruleId           String               @map("rule_id") @db.Uuid
+  channel          String
+  stayDate         DateTime             @map("stay_date") @db.Date
+  action           ThrottleAction
+  minStay          Int?                 @map("min_stay")
+  commissionBp     Int                  @map("commission_bp")
+  thresholdPct     Int                  @map("threshold_pct")
+  occupancyPct     Int                  @map("occupancy_pct")
+  status           ChannelClosureStatus @default(OPEN)
+  openedAt         DateTime             @default(now()) @map("opened_at")
+  liftedAt         DateTime?            @map("lifted_at")
+  liftOccupancyPct Int?                 @map("lift_occupancy_pct")
+  appliedAt        DateTime?            @map("applied_at")
+  appliedBy        String?              @map("applied_by")
+  liftAppliedAt    DateTime?            @map("lift_applied_at")
+  liftAppliedBy    String?              @map("lift_applied_by")
+  rule             ChannelThrottleRule  @relation(fields: [ruleId], references: [id], onDelete: Restrict)
+
+  @@index([propertyId, stayDate, status])
+  @@index([ruleId])
+  @@map("channel_closures")
+}
+
+// ---------------------------------------------------------------- Phase 118: rủi ro không đến, xác nhận lại, chuyển khách sang cơ sở chị em
+
+enum NoShowTier {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum ReconfirmStatus {
+  PENDING
+  CONFIRMED // khách xác nhận sẽ đến
+  NO_RESPONSE // đã liên hệ, không trả lời
+}
+
+/// Lần nhắc xác nhận lại của đặt phòng rủi ro cao trước ngày đến 48 giờ (mỗi ngày đến một lần)
+model ReservationReconfirmation {
+  id            String          @id @default(uuid()) @db.Uuid
+  reservationId String          @map("reservation_id") @db.Uuid
+  propertyId    String          @map("property_id")
+  checkIn       DateTime        @map("check_in") @db.Date
+  tier          NoShowTier
+  score         Int
+  factors       Json            @default("[]")
+  status        ReconfirmStatus @default(PENDING)
+  promptedAt    DateTime        @default(now()) @map("prompted_at")
+  outcomeAt     DateTime?       @map("outcome_at")
+  outcomeBy     String?         @map("outcome_by")
+  note          String?
+  reservation   Reservation     @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+
+  @@unique([reservationId, checkIn])
+  @@index([propertyId, status, checkIn])
+  @@map("reservation_reconfirmations")
+}
+
+/// Thứ tự cơ sở chị em nhận khách khi chuyển khách bán vượt (cùng cụm địa lý)
+model WalkPriority {
+  propertyId       String   @map("property_id")
+  sisterPropertyId String   @map("sister_property_id")
+  rank             Int
+  note             String?
+  updatedBy        String   @map("updated_by")
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
+  property         Property @relation("WalkPlanFrom", fields: [propertyId], references: [id], onDelete: Restrict, map: "walk_priorities_property_fk")
+  sister           Property @relation("WalkPlanTo", fields: [sisterPropertyId], references: [id], onDelete: Restrict, map: "walk_priorities_sister_fk")
+
+  @@id([propertyId, sisterPropertyId])
+  @@unique([propertyId, rank])
+  @@map("walk_priorities")
+}
+
+// ---------------------------------------------------------------- Phase 119: kiểm định chất lượng thương hiệu, CAPA
+
+enum QaAuditStatus {
+  DRAFT
+  SUBMITTED
+}
+
+enum CapaSeverity {
+  CRITICAL
+  MAJOR
+  MINOR
+}
+
+enum CapaStatus {
+  OPEN
+  RESOLVED // bộ phận đã khắc phục, chờ kiểm lại
+  VERIFIED // quản lý kiểm lại đạt (người khác người khắc phục)
+}
+
+/// Bộ tiêu chuẩn kiểm định của chuỗi. Đã có lượt kiểm thì không sửa tiêu chí, chỉ ngừng dùng và tạo bản mới.
+model QaTemplate {
+  id        String           @id @default(uuid()) @db.Uuid
+  code      String           @unique
+  name      String
+  version   Int              @default(1)
+  isActive  Boolean          @default(true) @map("is_active")
+  createdBy String?          @map("created_by")
+  createdAt DateTime         @default(now()) @map("created_at")
+  items     QaTemplateItem[]
+  audits    QaAudit[]
+
+  @@map("qa_templates")
+}
+
+model QaTemplateItem {
+  id            String     @id @default(uuid()) @db.Uuid
+  templateId    String     @map("template_id") @db.Uuid
+  zone          String
+  code          String
+  label         String
+  weight        Int        @default(1)
+  photoRequired Boolean    @default(false) @map("photo_required")
+  sortOrder     Int        @default(0) @map("sort_order")
+  template      QaTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+
+  @@unique([templateId, code])
+  @@map("qa_template_items")
+}
+
+model QaAudit {
+  id          String        @id @default(uuid()) @db.Uuid
+  propertyId  String        @map("property_id")
+  templateId  String        @map("template_id") @db.Uuid
+  auditDate   DateTime      @map("audit_date") @db.Date
+  auditor     String
+  status      QaAuditStatus @default(DRAFT)
+  /// điểm có trọng số 0–100 (bỏ tiêu chí không áp dụng)
+  score       Decimal?      @db.Decimal(5, 2)
+  /// [{ zone, score, weight }]
+  zoneScores  Json          @default("[]") @map("zone_scores")
+  note        String?
+  createdAt   DateTime      @default(now()) @map("created_at")
+  submittedAt DateTime?     @map("submitted_at")
+  template    QaTemplate    @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  items       QaAuditItem[]
+  capas       CapaAction[]
+
+  @@index([propertyId, auditDate])
+  @@index([templateId])
+  @@map("qa_audits")
+}
+
+model QaAuditItem {
+  id             String      @id @default(uuid()) @db.Uuid
+  auditId        String      @map("audit_id") @db.Uuid
+  templateItemId String      @map("template_item_id") @db.Uuid
+  zone           String
+  label          String
+  weight         Int
+  photoRequired  Boolean     @map("photo_required")
+  /// 0–100; null = chưa chấm
+  score          Int?
+  notApplicable  Boolean     @default(false) @map("not_applicable")
+  note           String?
+  photoId        String?     @map("photo_id") @db.Uuid
+  audit          QaAudit     @relation(fields: [auditId], references: [id], onDelete: Restrict)
+  capa           CapaAction?
+
+  @@unique([auditId, templateItemId])
+  @@map("qa_audit_items")
+}
+
+/// Phiếu khắc phục / phòng ngừa tự tạo cho tiêu chí dưới ngưỡng khi nộp lượt kiểm
+model CapaAction {
+  id               String       @id @default(uuid()) @db.Uuid
+  propertyId       String       @map("property_id")
+  auditId          String       @map("audit_id") @db.Uuid
+  auditItemId      String       @unique @map("audit_item_id") @db.Uuid
+  zone             String
+  title            String
+  finding          String?
+  score            Int
+  severity         CapaSeverity
+  dueDate          DateTime     @map("due_date") @db.Date
+  status           CapaStatus   @default(OPEN)
+  rootCause        String?      @map("root_cause")
+  correctiveAction String?      @map("corrective_action")
+  preventiveAction String?      @map("preventive_action")
+  evidencePhotoId  String?      @map("evidence_photo_id") @db.Uuid
+  resolvedBy       String?      @map("resolved_by")
+  resolvedAt       DateTime?    @map("resolved_at")
+  verifiedBy       String?      @map("verified_by")
+  verifiedAt       DateTime?    @map("verified_at")
+  reopenCount      Int          @default(0) @map("reopen_count")
+  reopenNote       String?      @map("reopen_note")
+  overdueAlertedAt DateTime?    @map("overdue_alerted_at")
+  createdAt        DateTime     @default(now()) @map("created_at")
+  audit            QaAudit      @relation(fields: [auditId], references: [id], onDelete: Restrict)
+  auditItem        QaAuditItem  @relation(fields: [auditItemId], references: [id], onDelete: Restrict)
+
+  @@index([propertyId, status, dueDate])
+  @@index([auditId])
+  @@map("capa_actions")
+}
+
+// ---------------------------------------------------------------- Phase 120: bản tin thời tiết / giao thông, hồ sơ thiệt hại gián đoạn kinh doanh
+
+enum DisruptionKind {
+  TYPHOON_ALERT // tin bão, áp thấp
+  FERRY_SUSPENSION // dừng tàu, phà
+  FLIGHT_SUSPENSION // huỷ / dừng chuyến bay, đóng sân bay
+  GRID_OUTAGE // mất điện lưới
+  OTHER
+}
+
+/// Bản tin chính thức có ngày giờ và nguồn (số bản tin, thông báo), làm chứng cứ cho bảo hiểm và thuế
+model DisruptionAdvisory {
+  id                  String         @id @default(uuid()) @db.Uuid
+  propertyId          String         @map("property_id")
+  kind                DisruptionKind
+  title               String
+  level               String?
+  /// cơ quan phát (Trung tâm Dự báo KTTV quốc gia, Cảng vụ, Cảng hàng không, Điện lực…)
+  source              String
+  /// số / ký hiệu bản tin, thông báo, hoặc đường dẫn
+  reference           String
+  startsAt            DateTime       @map("starts_at")
+  endsAt              DateTime?      @map("ends_at")
+  /// số giờ mất điện lưới (GRID_OUTAGE)
+  outageHours         Decimal?       @map("outage_hours") @db.Decimal(6, 2)
+  forceMajeureEventId String?        @map("force_majeure_event_id") @db.Uuid
+  recordedBy          String         @map("recorded_by")
+  recordedAt          DateTime       @default(now()) @map("recorded_at")
+  verifiedBy          String?        @map("verified_by")
+  verifiedAt          DateTime?      @map("verified_at")
+  voidedBy            String?        @map("voided_by")
+  voidedAt            DateTime?      @map("voided_at")
+  voidReason          String?        @map("void_reason")
+
+  @@index([propertyId, startsAt])
+  @@index([forceMajeureEventId])
+  @@map("disruption_advisories")
 }

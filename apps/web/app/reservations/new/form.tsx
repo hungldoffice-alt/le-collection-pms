@@ -73,6 +73,9 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   // Phase 41: chủ sở hữu tự ở (đặt phòng Nội bộ gắn hợp đồng; hệ thống kiểm ngày cấm và số đêm miễn phí)
   const [ownerContractId, setOwnerContractId] = useState('');
   const [err, setErr] = useState('');
+  /** Phase 117: kênh OTA đang đóng / hạn chế vì công suất cao: nhận đặt phòng đã bán trước khi đóng thì ghi lý do */
+  const [closureReason, setClosureReason] = useState('');
+  const channelClosed = /đang đóng \/ hạn chế/.test(err) || closureReason.length > 0;
   const [floorReason, setFloorReason] = useState('');
   const [restrictReason, setRestrictReason] = useState('');
   const [sister, setSister] = useState<SisterAvailability | null>(null);
@@ -170,6 +173,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
         ...(!houseUse && planId && promoKey ? { promoCodes: promoKey.split(',') } : {}),
         ...(fx.currency && fx.amount ? { sourceCurrency: fx.currency, sourceAmount: fx.amount, ...(fx.rate ? { sourceExchangeRate: fx.rate } : {}) } : {}),
         ...tripBody(),
+        ...(closureReason.trim() ? { channelClosureReason: closureReason.trim() } : {}),
       });
       if (r.error || !r.data) return setErr(r.error ?? 'Không tạo được đặt phòng');
       router.push(`/reservations/${r.data.id}?created=1`);
@@ -191,6 +195,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
       const r = await createOverbook({
         propertyId, guest: g, checkIn: stay.checkIn, checkOut: stay.checkOut, roomTypeId, rooms: 1, channel, segment: segment || undefined,
         adults: pax.adults, children: pax.children, note: note.trim() || undefined, specialRequest: special.trim() || undefined, ratePerNight: baseRate, reason: ok.reason ?? 'Bán vượt',
+        ...(closureReason.trim() ? { channelClosureReason: closureReason.trim() } : {}),
       });
       if (r.error || !r.data) return setErr(r.error ?? 'Không nhận được bán vượt');
       router.push(`/reservations/${r.data.id}?created=1`);
@@ -459,6 +464,11 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
         )}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={noPost} onChange={(e) => setNoPost(e.target.checked)} />Không cho ghi nợ nhà hàng, spa vào phòng</label>
         {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
+        {channelClosed && (
+          <label className="block text-xs text-muted-foreground">Lý do nhận từ kênh đang đóng (vd OTA đã bán trước khi đóng trên kênh)
+            <input className={ui.input} value={closureReason} maxLength={300} onChange={(e) => setClosureReason(e.target.value)} placeholder="Ít nhất 5 ký tự, rồi bấm tạo lại" />
+          </label>
+        )}
         {(/giá sàn/.test(err) || floorReason) && can('FO.RES.RATE.FLOOR', propertyId) && (
           <label className="block text-xs text-muted-foreground">Lý do duyệt giá dưới sàn (ít nhất 10 ký tự)
             <input className={ui.input} value={floorReason} onChange={(e) => setFloorReason(e.target.value)} placeholder="Ví dụ: khách quen, GM đồng ý" />

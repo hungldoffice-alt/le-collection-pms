@@ -1,8 +1,8 @@
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Sensitive, Perm } from '../auth/decorators';
 import { Role } from '@lc/db';
-import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { OverbookDto, OverbookLimitDto, WalkDto, AddSharerDto, CheckInDto, CancelReservationDto, ChangeDatesDto, ConfirmWaitlistDto, CopyReservationDto, ExtraBedDto, WaitlistDto, CreateReservationDto, ListReservationsQuery, MoveRoomDto, NoShowDto, FeeQuery, SetRateDto, UpdateReservationDto } from './dto';
+import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { OverbookDto, OverbookLimitDto, WalkDto, WalkPlanDto, AddSharerDto, CheckInDto, CancelReservationDto, ChangeDatesDto, ConfirmWaitlistDto, CopyReservationDto, ExtraBedDto, WaitlistDto, CreateReservationDto, ListReservationsQuery, MoveRoomDto, NoShowDto, FeeQuery, SetRateDto, UpdateReservationDto } from './dto';
 import { AddFolioDto, CheckOutDto } from '../folio/dto';
 import { FrontDeskService } from './front-desk.service';
 import { DashboardService } from './dashboard.service';
@@ -54,6 +54,26 @@ export class ReservationsController {
   @Perm('FO.RES.OVERBOOK')
   walk(@Param('id', ParseUUIDPipe) id: string, @Body() dto: WalkDto, @CurrentUser() u: AuthUser) {
     return this.overbook.walk(id, dto, u.username);
+  }
+
+  /** Phase 118: cụm và thứ tự cơ sở chị em nhận khách khi bán vượt phải chuyển khách */
+  @Allow([Role.FRONT_OFFICE, Role.MANAGER, Role.SALES], 'param:propertyId')
+  @Get('properties/:propertyId/walk-plan')
+  walkPlan(@Param('propertyId') propertyId: string) {
+    return this.overbook.walkPlan(propertyId);
+  }
+
+  @Allow([Role.MANAGER], 'param:propertyId')
+  @Put('properties/:propertyId/walk-plan')
+  @Perm('RM.WALK.PLAN')
+  setWalkPlan(@Param('propertyId') propertyId: string, @Body() dto: WalkPlanDto, @CurrentUser() u: AuthUser) {
+    return this.overbook.setWalkPlan(propertyId, dto, u);
+  }
+
+  @Allow(R.FRONT, 'reservation')
+  @Get('reservations/:id/walk-options')
+  walkOptions(@Param('id', ParseUUIDPipe) id: string) {
+    return this.overbook.walkOptions(id);
   }
 
   /** Danh sách đặt phòng: tìm theo mã, mã đại lý/OTA, tên khách, số phòng; lọc theo ngày, trạng thái, nguồn. */

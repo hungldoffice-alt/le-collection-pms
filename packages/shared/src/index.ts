@@ -33,3 +33,7 @@ export * from './tax-rules';
 export * from './guest-identity';
 export * from './procurement-ops';
 export * from './fleet-ops';
+export * from './channel-ops';
+export * from './noshow-risk';
+export * from './qa-ops';
+export * from './disruption-ops';

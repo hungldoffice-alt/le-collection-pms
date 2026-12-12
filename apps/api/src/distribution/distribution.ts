@@ -11,6 +11,7 @@ import { runsBackground } from '../common/runtime-role';
 import { OutboundWebhookService } from '../integrations/outbound-webhook.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
+import { ChannelThrottleController, ChannelThrottleService } from './throttle';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TZ = 7 * 3_600_000;
@@ -361,5 +362,5 @@ export class DistributionController {
   }
 }
 
-@Module({ controllers: [DistributionController], providers: [ParityService, MetaSearchService] })
+@Module({ controllers: [DistributionController, ChannelThrottleController], providers: [ParityService, MetaSearchService, ChannelThrottleService] })
 export class DistributionModule {}

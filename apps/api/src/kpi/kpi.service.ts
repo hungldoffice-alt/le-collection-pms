@@ -1,11 +1,11 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, UpgradeOfferStatus } from '@lc/db';
+import { CapaStatus, Prisma, QaAuditStatus, Role, UpgradeOfferStatus } from '@lc/db';
 import { kpiScore, KPI_DEPT_LABEL, type KpiMetric } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { isUniqueViolation, PrismaService } from '../prisma/prisma.service';
 
-type Dept = 'FO' | 'HK' | 'OPS';
+type Dept = 'FO' | 'HK' | 'OPS' | 'GM';
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const envNum = (k: string, d: number) => {
   const v = Number(process.env[k]);
@@ -24,6 +24,8 @@ export const kpiTargets = () => ({
   opsLinenReturnHours: envNum('KPI_LINEN_RETURN_HOURS', 48),
   opsBatchQcHours: envNum('KPI_BATCH_QC_HOURS', 24),
   opsScrapOkPct: envNum('KPI_OPS_SCRAP_OK_PCT', 95),
+  gmQaScore: envNum('KPI_QA_SCORE_TARGET', 90),
+  gmCapaOnTimePct: envNum('KPI_CAPA_ONTIME_PCT', 90),
 });
 const monthRange = (m: string) => {
   const [y, mo] = m.split('-').map(Number);
@@ -168,6 +170,34 @@ export class KpiService {
         push(username, 'OPS', [
           { key: 'onTime', label: `Giao / kiểm đúng hạn (${a.ops.onTime}/${a.ops.due})`, value: pct(a.ops.onTime, a.ops.due), target: T.opsOnTimePct, weight: 50, unit: '%' },
           { key: 'scrapOk', label: `Lô đạt hiệu suất, phiếu không thiếu (${a.ops.ok}/${a.ops.checked})`, value: pct(a.ops.ok, a.ops.checked), target: T.opsScrapOkPct, weight: 50, unit: '%' },
+        ]);
+      }
+    }
+    // ---------------- Quản lý cơ sở (Phase 119): điểm kiểm định chất lượng thương hiệu và phiếu khắc phục đúng hạn của cơ sở,
+    // tính cho tài khoản có vai trò quản lý gắn đúng cơ sở (không tính quản lý toàn chuỗi)
+    const audits = await this.prisma.qaAudit.findMany({ where: { propertyId, status: QaAuditStatus.SUBMITTED, submittedAt: r }, select: { score: true } });
+    const [y, mo] = month.split('-').map(Number);
+    const dueFrom = new Date(Date.UTC(y, mo - 1, 1));
+    const dueTo = new Date(Date.UTC(y, mo, 1));
+    const capas = await this.prisma.capaAction.findMany({ where: { propertyId, dueDate: { gte: dueFrom, lt: dueTo } }, select: { dueDate: true, status: true, resolvedAt: true } });
+    let capaDue = 0;
+    let capaOnTime = 0;
+    for (const c of capas) {
+      const endOfDue = c.dueDate.getTime() + 86_400_000 - 7 * 3600_000; // hết ngày hạn theo giờ Việt Nam
+      const done = c.status !== CapaStatus.OPEN && c.resolvedAt;
+      if (!done && endOfDue >= now) continue; // chưa tới hạn
+      capaDue++;
+      if (done && c.resolvedAt!.getTime() <= endOfDue) capaOnTime++;
+    }
+    if (audits.length || capaDue) {
+      const gms = await this.prisma.userRole.findMany({ where: { propertyId, role: Role.MANAGER, user: { isActive: true } }, select: { user: { select: { id: true, username: true, fullName: true } } } });
+      const gmEmps = new Map((await this.prisma.employee.findMany({ where: { userId: { in: gms.map((g) => g.user.id) } }, select: { id: true, code: true, userId: true } })).map((e) => [e.userId, e]));
+      for (const g of gms) uMap.set(g.user.username, { ...g.user, employee: gmEmps.get(g.user.id) ?? null });
+      const qaAvg = audits.length ? Math.round((audits.reduce((a, x) => a + Number(x.score ?? 0), 0) / audits.length) * 10) / 10 : null;
+      for (const g of gms) {
+        push(g.user.username, 'GM', [
+          { key: 'qaScore', label: `Điểm kiểm định chất lượng (${audits.length} lượt)`, value: qaAvg, target: T.gmQaScore, weight: 60, unit: 'điểm' },
+          { key: 'capaOnTime', label: `Phiếu khắc phục đúng hạn (${capaOnTime}/${capaDue})`, value: pct(capaOnTime, capaDue), target: T.gmCapaOnTimePct, weight: 40, unit: '%' },
         ]);
       }
     }

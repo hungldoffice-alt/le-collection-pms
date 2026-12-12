@@ -13,7 +13,10 @@ describe('Bán vượt có kiểm soát', () => {
   let typeRooms: number;
   const ob = (name: string, extra: Record<string, unknown> = {}) => ({ propertyId: P, guest: { fullName: name }, checkIn: ci, checkOut: co, roomTypeId: typeId, rooms: 1, reason: 'Hết phòng, khách quen đặt trước', ...extra });
 
+  const prevCap = process.env.OVERBOOK_NOSHOW_CAP;
   beforeAll(async () => {
+    // Phase 118: bộ thử này kiểm cách giới hạn cũ (chỉ giới hạn quản lý đặt); trần theo dự báo không đến thử ở hardening-31
+    process.env.OVERBOOK_NOSHOW_CAP = 'off';
     ctx = await makeApp();
     await ctx.http().post('/api/users').send({ username: 'ob.fo', fullName: 'Lễ tân bán vượt', password: PW, roles: [{ role: 'FRONT_OFFICE', propertyId: P }] }).expect(201);
     bd = (await ctx.prisma.property.findUniqueOrThrow({ where: { id: P } })).businessDate.toISOString().slice(0, 10);
@@ -24,7 +27,11 @@ describe('Bán vượt có kiểm soát', () => {
     typeId = t.id;
     typeRooms = t._count.rooms;
   });
-  afterAll(async () => ctx.app.close());
+  afterAll(async () => {
+    if (prevCap === undefined) delete process.env.OVERBOOK_NOSHOW_CAP;
+    else process.env.OVERBOOK_NOSHOW_CAP = prevCap;
+    await ctx.app.close();
+  });
 
   it('mặc định giới hạn 0; lễ tân không có quyền; giới hạn không vượt trần', async () => {
     const a = ctx.http();

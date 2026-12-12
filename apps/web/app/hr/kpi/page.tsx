@@ -11,7 +11,7 @@ import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { FreezeButton, VoidButton } from './kpi-client';
 
-type Row = { username: string; fullName: string | null; employeeCode: string | null; department: 'FO' | 'HK' | 'OPS'; departmentLabel: string; metrics: KpiMetric[]; score: number; frozen: { id: string; score: number; frozenAt: string; frozenBy: string } | null };
+type Row = { username: string; fullName: string | null; employeeCode: string | null; department: 'FO' | 'HK' | 'OPS' | 'GM'; departmentLabel: string; metrics: KpiMetric[]; score: number; frozen: { id: string; score: number; frozenAt: string; frozenBy: string } | null };
 type Kpi = { month: string; rows: Row[] };
 const fmtVal = (m: KpiMetric) => (m.value === null ? 'Chưa có số liệu' : m.unit === 'VND' ? money(m.value) : m.unit === '%' ? `${m.value}%` : `${m.value} ${m.unit}`);
 const fmtTarget = (m: KpiMetric) => (m.unit === 'VND' ? money(m.target) : m.unit === '%' ? `${m.target}%` : `${m.target} ${m.unit}`);
@@ -46,7 +46,7 @@ export default async function KpiPage({ searchParams: sp }: { searchParams: { pr
         <ExportButtons href={`/hr/kpi/export?p=${pid}&month=${month}`} csv />
       </div>
       {k.rows.length === 0 ? <EmptyState title="Tháng này chưa có số liệu KPI" description="Số liệu lấy từ nâng hạng phòng, ca thu ngân, khảo sát khách, đổi trạng thái buồng phòng, phiếu đồ vải và lô sản xuất." /> : (
-        (['FO', 'HK', 'OPS'] as const).filter((d) => k.rows.some((r) => r.department === d)).map((d) => (
+        (['GM', 'FO', 'HK', 'OPS'] as const).filter((d) => k.rows.some((r) => r.department === d)).map((d) => (
           <section key={d} className="space-y-2">
             <h2 className="font-medium">{KPI_DEPT_LABEL[d]}</h2>
             <div className="overflow-x-auto">

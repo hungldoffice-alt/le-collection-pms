@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–116, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–120, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -35,7 +35,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #109 `fix/hardening-105-108` | 105–108 | Chờ gộp (sau #108) |
 | #110 `feat/voice-announcements` | Phát thông báo ra loa (yêu cầu 12/12, chọn “Cả 3 phần”) | Chờ gộp (sau #109) |
 | #111 `fix/hardening-109-112` | 109–112 | Chờ gộp (sau #110) |
-| PR này `fix/hardening-113-116` | 113–116 | Chờ gộp (sau #111) |
+| #112 `fix/hardening-113-116` | 113–116 | Chờ gộp (sau #111) |
+| PR này `fix/hardening-117-120` | 117–120 | Chờ gộp (sau #112) |
 
 ## Ma trận kiểm soát
 
@@ -271,6 +272,20 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 115 | Ngoại lệ một nguồn | `sole_source_exceptions` (nhà cung cấp, trần tiền, lý do ≥ 20 ký tự; quyền đề nghị `PC.SOLE_SOURCE`); chỉ quản trị hệ thống duyệt (`PC.SOLE_SOURCE.APPROVE`, đặc tả `SUPER_ADMIN`), không tự duyệt; mỗi ngoại lệ dùng cho một đơn, vượt trần → 409 `SOLE_SOURCE_LIMIT`; huỷ đơn thì ngoại lệ trở lại "đã duyệt"; trigger chỉ cho chuyển trạng thái hợp lệ | jest `hardening-30` P115 |
 | 116 | QR dịch vụ phòng theo lượt ở | `stay_passes` (mã 32 ký tự hex, một mã còn hiệu lực cho mỗi phòng của đặt phòng, không xoá); cấp khi nhận phòng / đổi sang phòng mới, thu hồi khi đổi phòng (phòng cũ), trả phòng, huỷ, không đến, trong cùng giao dịch (theo vòng đời thẻ phòng); trang khách `/stay/<mã>` bị ngắt ngay khi thu hồi (realtime `stay.revoked`); QR cũ dán cố định trong phòng tắt mặc định (`CONCIERGE_ROOM_QR`); in phiếu QR song ngữ `/reservations/<id>/stay-pass`, cấp lại (quyền `FO.STAY_PASS`) | jest `hardening-30` P116, `concierge` |
 | 116 | Hạn tiếp nhận 15 phút, báo quản lý trực | `guest_requests.sla_due_at` (mặc định 15 phút, đặt riêng theo loại `GUEST_REQUEST_SLA_MIN_<KIND>`), quét mỗi phút: yêu cầu chưa ai nhận quá hạn → realtime `guest.request.escalated` tới tài khoản có `FO.GUEST.SLA` tại cơ sở (không có thì người có quyền toàn chuỗi; không tính quản trị thuần), mỗi yêu cầu một lần (`escalated_at`, `escalated_to`), webhook `guest_request.sla_breach`; bảng yêu cầu hiện "Sắp quá hạn", "Quá hạn nhận việc"; báo cáo đúng hạn `GET …/guest-requests/sla`, tab Đúng hạn trên `/requests` | jest `hardening-30` P116 |
+| 117 | Bậc hoa hồng kênh | `booking_sources.commission_bp` (0–50%, chỉ kênh OTA / đại lý; `PUT …/channels/commission`, nhật ký trước / sau); bậc thấp / vừa / cao theo 10% / 15% (`commissionTier`); quyền `RM.CHANNEL` | vitest `phase-117-120`; jest `hardening-31` P117 |
+| 117 | Đóng / hạn chế kênh theo công suất | `channel_throttle_rules` (ngưỡng công suất 50–100%, bậc hoa hồng tối thiểu, đóng hoặc tối thiểu N đêm, số ngày nhìn trước; chỉ ngừng dùng, không sửa); quét mỗi 15 phút (`CHANNEL_THROTTLE_SCAN_MS`): công suất đêm = đêm phòng đã bán + bán vượt chưa xếp / phòng bán được; đạt ngưỡng → `channel_closures` mở (một dòng mở cho mỗi kênh, đêm, unique một phần), xuống dưới ngưỡng trừ khoảng đệm (`CHANNEL_THROTTLE_HYSTERESIS_PCT`) → gợi ý mở lại; web trực tiếp, vãng lai không bao giờ bị đóng; realtime + webhook `channel.throttle` | vitest `phase-117-120`; jest `hardening-31` P117 |
+| 117 | OneCMS chỉ đọc: việc cho người phụ trách | PMS không đẩy lên kênh; người phụ trách đóng / mở trên OneCMS rồi bấm "Đã đóng trên kênh" / "Đã mở lại" (`POST …/channel-throttle/applied`, nhật ký); lịch đóng không sửa / xoá (trigger `CHANNEL_CLOSURE_IMMUTABLE`, chỉ chuyển trạng thái hợp lệ); trang `/revenue/channels` | jest `hardening-31` P117 |
+| 117 | Đặt phòng lọt kênh đang đóng | tạo đặt phòng (thường và bán vượt) từ kênh đang đóng / hạn chế các đêm đó → 409 `CHANNEL_CLOSED` trừ khi có `channelClosureReason` (≥ 5 ký tự); có lý do thì lưu `reservations.channel_leak` và nhật ký `reservation.channel_leak`; ô lý do trên màn hình đặt phòng mới | jest `hardening-31` P117 |
+| 118 | Điểm rủi ro không đến | điểm cố định (không học máy) từ bảo đảm thanh toán (trả đủ / cọc / công nợ / chưa có), loại kênh, số ngày đặt trước, số lần không đến trước (trừ lần được miễn do bất khả kháng), đã xác nhận lại (−30); bậc `LOW` / `MEDIUM` / `HIGH` theo `NOSHOW_MEDIUM_SCORE` 25, `NOSHOW_HIGH_SCORE` 50; `GET properties/:id/arrivals/risk`, `GET reservations/:id/no-show-risk`; trang `/no-show-risk`, ô rủi ro trên trang đặt phòng | vitest `phase-117-120`; jest `hardening-31` P118 |
+| 118 | Xác nhận lại trước 48 giờ | quét mỗi giờ (`NOSHOW_SCAN_MS`): khách `HIGH` đến trong `NOSHOW_RECONFIRM_DAYS` (2) ngày → `reservation_reconfirmations` `PENDING` (một dòng cho mỗi đặt phòng + ngày đến; đổi ngày đến là lượt mới), realtime, mẫu tin `RECONFIRM_REQUEST` (mặc định tắt); lễ tân ghi Đã xác nhận / Khách huỷ / Không liên lạc được (ghi chú ≥ 5 ký tự), quyền `FO.RES.RECONFIRM`; kết quả không sửa (trigger `RECONFIRM_IMMUTABLE`) | jest `hardening-31` P118 |
+| 118 | Trần bán vượt theo dự báo không đến | số khách dự kiến không đến theo hạng / đêm = Σ xác suất theo bậc (`NOSHOW_PROB_*_PCT` 2 / 10 / 30%), làm tròn xuống; giới hạn hiệu lực = min(giới hạn quản lý đặt, dự báo); đặt giới hạn > 0 vượt dự báo → 409 `OVERBOOK_ABOVE_NOSHOW_FORECAST`; tạo bán vượt quá giới hạn hiệu lực bị chặn; bảng bán vượt hiện dự báo và giới hạn hiệu lực; `OVERBOOK_NOSHOW_CAP=off` = như trước | jest `hardening-31` P118, `overbooking` |
+| 118 | Thứ tự chuyển khách trong cụm | `properties.cluster`, `walk_priorities` (cơ sở chị em, thứ tự; `PUT properties/:id/walk-plan`, quyền `RM.WALK.PLAN`); cơ sở khác cụm → 409 `WALK_CLUSTER_MISMATCH`; bật giới hạn bán vượt cần kế hoạch (409 `WALK_PLAN_REQUIRED`); chuyển khách tới nơi ngoài kế hoạch → 409 `WALK_NOT_IN_PLAN`, bỏ qua cơ sở xếp trên còn phòng phải ghi lý do ≥ 10 ký tự (409 `WALK_PRIORITY_SKIPPED`); `GET reservations/:id/walk-options` hiện phòng trống từng cơ sở; lưu `walked_to_property_id` | jest `hardening-31` P118 |
+| 119 | Bộ tiêu chuẩn thương hiệu | `qa_templates` + `qa_template_items` (khu Sảnh, Phòng khách / đồ vải / tiện nghi, Cảnh quan, Spa, F&B, Xưởng giặt, Khác; trọng số, điểm tối đa, bắt buộc ảnh, mức độ CAPA); bộ LC-BRAND 21 mục có sẵn; sửa = tạo phiên bản mới, bản cũ ngừng dùng (trigger `QA_TEMPLATE_LOCKED`); quyền `QA.TEMPLATE` (quản trị) | vitest `phase-117-120`; jest `hardening-31` P119 |
+| 119 | Lượt kiểm có ảnh, điểm có trọng số | `qa_audits` + `qa_audit_items` (chép mục của bộ tiêu chuẩn lúc bắt đầu); chấm 0..tối đa hoặc không áp dụng; ảnh loại `QA` (riêng tư, theo cơ sở); nộp khi đủ mục, mục bắt buộc ảnh / dưới ngưỡng phải có ảnh, mục dưới ngưỡng phải có ghi chú; điểm = Σ(điểm/tối đa × trọng số) / Σ trọng số theo khu và tổng; nộp xong không sửa (trigger `QA_AUDIT_IMMUTABLE`); quyền `QA.AUDIT`; trang `/qa`, `/qa/<id>` | vitest `phase-117-120`; jest `hardening-31` P119 |
+| 119 | CAPA có hạn | mục dưới `QA_CAPA_THRESHOLD_PCT` (85%) → `capa_actions` (bộ phận theo khu, mức độ, hạn = ngày kiểm + `QA_CAPA_DAYS_*` 2 / 7 / 14 ngày); bộ phận ghi nguyên nhân, khắc phục, phòng ngừa (≥ 10 ký tự) và ảnh sau sửa (`QA.CAPA`); quản lý khác người khắc phục xác nhận đóng hoặc mở lại (`QA.CAPA.VERIFY`, 409 `CAPA_SELF_VERIFY`); quá hạn báo một lần (realtime, webhook `qa.capa_overdue`); trigger `CAPA_IMMUTABLE` | jest `hardening-31` P119 |
+| 119 | Điểm QA vào KPI quản lý cơ sở | KPI tháng thêm bộ phận `GM` (quản lý gắn với cơ sở): điểm QA bình quân lượt đã nộp (60%, mục tiêu `KPI_QA_SCORE_TARGET` 90) và tỷ lệ CAPA đóng đúng hạn (40%, `KPI_CAPA_ONTIME_PCT` 90) | jest `hardening-31` P119, `hardening-24` |
+| 120 | Bản tin gián đoạn có nguồn | `disruption_advisories` (bão, dừng tàu / bay, mất điện lưới, khác; nội dung, cấp độ, cơ quan phát, số hiệu, giờ bắt đầu / kết thúc, giờ mất điện) theo cơ sở; quyền `BI.DISRUPTION`; quản lý khác người ghi xác minh (`BI.DISRUPTION.VERIFY`, 409 `DISRUPTION_SELF_VERIFY`); gắn sự kiện bất khả kháng khi chưa xác minh; huỷ có lý do; không sửa / xoá (trigger `DISRUPTION_IMMUTABLE`); trang `/business-interruption` | vitest `phase-117-120`; jest `hardening-31` P120 |
+| 120 | Báo cáo thiệt hại gián đoạn | `GET properties/:id/business-interruption` theo sự kiện hoặc ≤ 92 ngày (quyền `BI.LOSS.REPORT`, kế toán / quản lý): phí huỷ / không đến được miễn, doanh thu phòng mất (giá × đêm, mỗi đặt phòng một lần), giảm giá gia hạn hỗ trợ, cọc giữ làm tín dụng, chi phí điện / nước / dầu tăng so với `BI_BASELINE_DAYS` (28) ngày trước, giờ mất điện; tách phần sự kiện có bản tin đã xác minh và phần chưa; tải Excel / CSV (`ExportService`), bản in có ô ký `/business-interruption/print` | vitest `phase-117-120`; jest `hardening-31` P120 |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
@@ -279,6 +294,13 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 117–120 (không làm lại)
+- Nguồn đặt theo cơ sở (OTA, đại lý, web, trực tiếp, vãng lai), hoa hồng OTA theo đặt phòng, so giá web với OTA (Phase 110), giá đối thủ (Phase 102).
+- Bán vượt có kiểm soát theo hạng / đêm, chuyển khách sang cơ sở chị em có ghi đền bù (PR #83), giới hạn bán vượt đặt tay.
+- Đặt cọc, mốc nhắc cọc (Phase 41), không đến do Night Audit, mẫu tin tự động (mặc định tắt).
+- Kiểm tra PCCC / thiết bị bằng tem QR và ảnh (Phase 83), kho ảnh riêng tư, KPI tháng theo bộ phận (Phase 91).
+- Sự kiện bất khả kháng và thao tác miễn phí / giữ cọc / giá hỗ trợ (Phase 65), chỉ số điện / nước / dầu và cảnh báo tăng đột biến (Phase 54).
 
 ### Đã có sẵn trước Phase 113–116 (không làm lại)
 - Yêu cầu mua, duyệt, đơn mua, nhận hàng theo đơn, đối chiếu 3 chiều (Phase 49), nhà cung cấp, công nợ phải trả.
@@ -492,6 +514,11 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 115 không gửi yêu cầu báo giá qua email cho nhà cung cấp; báo giá nhập tay. Hàng giao chưa có ngày hẹn thì không tính vào tỷ lệ đúng hạn. Không tự ngừng nhà cung cấp điểm thấp.
 - 116 QR không mở cửa phòng (khoá cửa chưa nối hãng). Không có ứng dụng cho khách; trang web mở bằng camera. QR in theo lượt ở cần lễ tân in / đưa khách khi nhận phòng (hoặc khách quét trên phiếu đăng ký).
 
+- 117 không có thư mục `ota/` và không đẩy ARI lên kênh (OneCMS chỉ đọc, không đồng bộ): PMS tính lịch đóng / mở, người phụ trách thao tác trên OneCMS rồi bấm xác nhận. Không tự lấy công suất từ kênh; công suất tính từ đêm phòng trong PMS.
+- 118 không dùng mô hình học máy: điểm và xác suất cố định, chỉnh bằng biến môi trường. Không tự gửi tin xác nhận lại khi mẫu tin chưa bật; không tự huỷ đặt phòng không trả lời. Chuyển khách vẫn chỉ quản lý làm (như PR #83).
+- 119 làm mô-đun `qa/` riêng (không có `compliance/` theo đặc tả). Bộ tiêu chuẩn LC-BRAND là bản khởi đầu, chủ đầu tư chỉnh theo chuẩn thật. CAPA không tạo phiếu bảo trì tự động (bộ phận tự mở phiếu nếu cần sửa thiết bị).
+- 120 không tự lấy tin thời tiết / giao thông từ internet và không đọc đồng hồ điện thông minh: bản tin và chỉ số nhập tay từ nguồn chính thức. Báo cáo là chứng từ quản trị để gửi bảo hiểm / cơ quan thuế, không tự ghi bút toán.
+
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
 - Jest từng bộ (chạy cả bộ một lần có lỗi chéo dữ liệu có từ trước, xem PR #79).
@@ -578,3 +605,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Phase 114: định mức lít / 100 km từng xe, danh sách tuyến và km chuẩn (cảng, sân bay, chợ, kho), ngưỡng cảnh báo (12%) và kênh nhận (`FLEET_WEBHOOK_URL`).
 - Phase 115: ngưỡng phải có 3 báo giá (`RFQ_THRESHOLD_VND`, mặc định 20 triệu chưa VAT), trọng số điểm nhà cung cấp (40 / 35 / 25) và ngưỡng cần xem lại (70).
 - Phase 116: có bật lại QR dán cố định trong phòng không (mặc định tắt); số phút nhận việc từng loại yêu cầu (mặc định 15) và kênh báo quản lý trực (`GUEST_REQUEST_ESCALATION_WEBHOOK_URL`).
+- Phase 117: tỷ lệ hoa hồng từng kênh OTA / đại lý, ngưỡng công suất đóng kênh (đặc tả gợi ý 82%), đóng hẳn hay chỉ đặt tối thiểu số đêm, ai trên OneCMS nhận việc đóng / mở (`CHANNEL_THROTTLE_WEBHOOK_URL`).
+- Phase 118: cơ sở nào thuộc cùng cụm (mặc định chưa gán; Phú Quốc / Côn Đảo…), thứ tự chuyển khách giữa các cơ sở chị em; bật mẫu tin "Xin xác nhận lại" không; xác suất không đến theo bậc (2 / 10 / 30%) có hợp số liệu thật không.
+- Phase 119: bộ tiêu chuẩn thương hiệu thật (mục, trọng số, mục bắt buộc ảnh), ngưỡng CAPA (85%), hạn khắc phục theo mức độ (2 / 7 / 14 ngày), tần suất kiểm mỗi cơ sở và người kiểm (quản lý cơ sở hay đoàn kiểm chuỗi).
+- Phase 120: ai ghi bản tin ở mỗi cơ sở (lễ tân trực hay quản lý), nguồn chính thức được chấp nhận (Trung tâm KTTV, Cảng vụ, hãng bay, điện lực), số ngày kỳ gốc so chi phí điện / nước (`BI_BASELINE_DAYS`, 28) và hợp đồng bảo hiểm gián đoạn kinh doanh (nếu có) để khớp mẫu báo cáo.

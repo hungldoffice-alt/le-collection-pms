@@ -1,5 +1,7 @@
 import { PREF_LABEL, fmtDateTime, type PrefCategory } from '@lc/shared';
 import Link from 'next/link';
+import { ReconfirmButtons } from '@/app/no-show-risk/reconfirm';
+import { hasPermAt } from '@/lib/perm';
 import { ChevronLeft } from 'lucide-react';
 import type { BookingCatalog, KeyCredential, Me, ReservationOverview, ReservationServiceRow, SpecialService, StayIncident } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
@@ -35,6 +37,8 @@ export default async function ReservationDetail({ params, searchParams }: { para
     api<Me>('/auth/me').catch(() => null),
     api<{ passes: StayPassRow[] }>(`/reservations/${r.id}/stay-passes`).catch(() => null),
   ]);
+  // Phase 118: rủi ro không đến (đặt phòng đã xác nhận, chưa nhận phòng)
+  const risk = r.status === 'CONFIRMED' ? await api<{ applicable: boolean; tier?: string; tierLabel?: string; score?: number; reconfirmStatus?: string | null; factors?: { label: string; points: number }[] }>(`/reservations/${r.id}/no-show-risk`).catch(() => null) : null;
   // Phase 116: QR dịch vụ phòng của lượt ở (ảnh QR dựng ở server)
   const origin = stayPasses?.passes.some((p) => p.token) ? guestOrigin() : '';
   const passQr = Object.fromEntries(await Promise.all((stayPasses?.passes ?? []).filter((p) => p.token && p.path).map(async (p) => [p.token!, await qrSvg(origin + p.path!)] as const)));
@@ -95,6 +99,12 @@ export default async function ReservationDetail({ params, searchParams }: { para
             {(r.arrival.etd || r.arrival.departureFlight || r.arrival.dropoff) && <Item k="Đi">{[r.arrival.etd, r.arrival.departureFlight, r.arrival.dropoff && 'cần tiễn'].filter(Boolean).join(' · ')}</Item>}
             {r.houseUse && <Item k="Loại đặt phòng">Nội bộ / Khách mời (giá 0, không tính phòng bán)</Item>}
             <Item k="Nguồn">{r.channel}</Item>
+            {risk?.applicable && (
+              <Item k="Rủi ro không đến">
+                <Link className={risk.tier === 'HIGH' ? 'text-destructive underline' : risk.tier === 'MEDIUM' ? 'text-warning underline' : 'underline'} href={`/no-show-risk?property=${r.property.id}`} title={risk.factors?.map((f) => `${f.label} (${f.points})`).join('\n')}>{risk.tierLabel} · {risk.score} điểm</Link>
+                {me && hasPermAt(me, 'FO.RES.RECONFIRM', r.property.id) && <div className="mt-1"><ReconfirmButtons id={r.id} status={risk.reconfirmStatus ?? null} /></div>}
+              </Item>
+            )}
             <Item k="Phân khúc">{r.segment ?? '–'}</Item>
             <Item k="Mã giá">{r.ratePlan ? `${r.ratePlan.code} · ${r.ratePlan.name}` : 'Giá công bố'}</Item>
             <Item k="Ăn sáng"><MealPlanSelect resId={r.id} value={r.mealPlan} planMeal={r.ratePlan?.mealPlan ?? null} editable={r.actions.edit} /></Item>
