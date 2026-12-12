@@ -24,6 +24,21 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-24',
+    date: '2026-12-12',
+    title: 'Hồ sơ khách chung toàn chuỗi, dị ứng, hoá đơn nội bộ, thuế TTĐB, so giá OTA',
+    prs: 'Phase 109–112',
+    items: [
+      { kind: 'Thay đổi', text: 'Khách cũ đặt lại (cùng số điện thoại hoặc email và cùng họ tên, kể cả gõ không dấu, số viết kiểu khác) được nhận ra và dùng lại hồ sơ cũ, không tạo hồ sơ trùng. Email, điện thoại của đại lý dùng cho nhiều khách khác tên thì không gộp.', roles: [FO, MG, SA] },
+      { kind: 'Mới', text: 'Ghi dị ứng, ăn kiêng, gối, giường, phòng ưa thích của khách một lần, mọi cơ sở đều thấy. Dị ứng hiện đỏ trên đặt phòng và hồ sơ khách.', roles: [FO, MG, SA, FNB, SPA] },
+      { kind: 'Mới', text: 'Hồ sơ khách có giá trị khách toàn chuỗi (phòng, nhà hàng, spa) và hạng VIP gợi ý theo số đêm, doanh thu; người có quyền bấm Áp hạng.', roles: [FO, MG, SA] },
+      { kind: 'Mới', text: 'Gửi đồ giặt ở xưởng của cơ sở chị em: chọn cơ sở đó trên phiếu gửi giặt để cuối tháng lập hoá đơn nội bộ.', roles: [HK, MG] },
+      { kind: 'Mới', text: 'Hoá đơn nội bộ giữa các cơ sở (nước bình 20L, giặt là) lập theo kỳ từ sổ giao bình và phiếu giặt; lãi lỗ toàn chuỗi loại trừ phần nội bộ.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Quy tắc thuế theo bộ phận: mát-xa, karaoke chịu thuế tiêu thụ đặc biệt 30%, phí phục vụ không tính VAT, phí thu hộ, khoản chi hộ. Không đặt quy tắc thì tính như cũ.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'So giá web với OTA: nhập giá Agoda, Booking… theo đêm, đêm nào web đắt hơn thì báo đỏ. Trang Google Hotel Ads, Tripadvisor tính chi phí trên doanh thu so với hoa hồng OTA.', roles: [MG, SA] },
+    ],
+  },
+  {
     id: '2026-12-12-23',
     date: '2026-12-12',
     title: 'Phát thông báo ra loa bằng giọng nói',

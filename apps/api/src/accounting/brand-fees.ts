@@ -28,6 +28,7 @@ export async function computeBrandFees(tx: Tx, month: string, propertyId?: strin
      WHERE l.posting_date BETWEEN ${start}::date AND ${end}::date AND l.property_id = ANY(${pids})
        AND (l.account_code LIKE '511%' OR l.account_code LIKE '521%')
        AND e.source IS DISTINCT FROM 'CLOSING' AND e.source IS DISTINCT FROM 'INTERCOMPANY'
+       AND NOT EXISTS (SELECT 1 FROM gl_entries o WHERE o.id = e.reversal_of_id AND o.source = 'INTERCOMPANY') -- Phase 109: chứng từ đảo của chứng từ nội bộ cũng là nội bộ
      GROUP BY l.property_id`;
   const keys = await tx.room.groupBy({ by: ['propertyId'], where: { ...SELLABLE_ROOM, propertyId: { in: pids } }, _count: { _all: true } });
   const pos = (v: bigint) => (v > 0n ? v : 0n);

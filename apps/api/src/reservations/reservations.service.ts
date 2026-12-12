@@ -23,6 +23,7 @@ import { shadowObserve } from '../common/shadow-run';
 import { promoNightly, resolvePromotions } from '../rates/promotions';
 import { resolveSourceFx } from './source-fx';
 import { checkRestrictions } from '../revenue/restrictions';
+import { findGuestMatchTx } from '../guests/identity';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD', LE_HARMONY: 'HMN' };
 
@@ -116,8 +117,13 @@ export class ReservationsService {
       if (doc.idType === 'CCCD' && doc.idNumber && !/^\d{12}$/.test(doc.idNumber)) throw new BadRequestException('Số CCCD phải đủ 12 chữ số');
       let found = existingId ? await tx.guest.findUnique({ where: { id: existingId } }) : null;
       if (existingId && !found) throw new NotFoundException('Không có hồ sơ khách');
-      // Có số giấy tờ (quét CCCD / hộ chiếu) mà chưa chọn hồ sơ: dùng lại hồ sơ cũ cùng số, không tạo hồ sơ trùng
-      if (!existingId && doc.idNumber) found = await tx.guest.findFirst({ where: { idNumber: { equals: doc.idNumber, mode: 'insensitive' }, mergedIntoId: null, anonymizedAt: null }, orderBy: { createdAt: 'asc' } });
+      // Phase 112: chưa chọn hồ sơ thì tìm hồ sơ cũ của cùng một người (số giấy tờ, email/điện thoại kèm họ tên, họ tên kèm ngày sinh).
+      // Chỉ dùng lại khi khớp chắc chắn; email/điện thoại của đại lý mà khác tên khách thì không gộp.
+      let autoMatch: Awaited<ReturnType<typeof findGuestMatchTx>> = null;
+      if (!existingId) {
+        const m = await findGuestMatchTx(tx, { fullName: dto.guest.fullName, phone: dto.guest.phone, email: dto.guest.email, idNumber: doc.idNumber, dateOfBirth: dto.guest.dateOfBirth });
+        if (m?.auto) (found = m.guest), (autoMatch = m);
+      }
       if (found?.mergedIntoId) found = await tx.guest.findUniqueOrThrow({ where: { id: found.mergedIntoId } });
       if (found?.anonymizedAt) throw new ConflictException('Hồ sơ khách đã được ẩn danh, tạo hồ sơ mới');
       if (found && doc.idNumber && found.idNumber && found.idNumber.toUpperCase() !== doc.idNumber) {
@@ -127,6 +133,7 @@ export class ReservationsService {
         ? // Hồ sơ cũ: chỉ điền các ô còn trống, không ghi đè thông tin đã có
           await tx.guest.update({ where: { id: found.id }, data: fillEmpty(found, { ...doc, phone: dto.guest.phone, email: dto.guest.email, nationality: dto.guest.nationality?.toUpperCase() }) })
         : await tx.guest.create({ data: { fullName: dto.guest.fullName, phone: dto.guest.phone, email: dto.guest.email, nationality: dto.guest.nationality?.toUpperCase(), ...doc } });
+      if (autoMatch) await this.audit.log(tx, { actor, propertyId: prop.id, action: 'guest.auto_match', entity: 'guest', entityId: guest.id, after: { reasons: autoMatch.reasons, score: autoMatch.score, context: 'reservation' } });
       const code = `${SHORT[prop.id] ?? 'LC'}-${randomBytes(4).toString('hex').toUpperCase()}`;
       const res = await tx.reservation.create({
         data: {

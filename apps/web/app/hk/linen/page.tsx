@@ -25,7 +25,7 @@ export default async function LinenPage({ searchParams }: { searchParams: { prop
       <Link href={`/hk?property=${pid}`} className="inline-flex h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Buồng phòng</Link>
       <PageHeader title="Giao nhận đồ vải" description="Ghi số đồ gửi đi giặt; khi nhận về đếm đồ sạch và đồ hỏng. Lệch số phải ghi lý do và được báo quản lý." />
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/hk/linen?property=${id}`} />}
-      {active.length ? <DispatchForm propertyId={pid} items={active} /> : <p className="text-sm text-muted-foreground">Chưa có danh mục đồ vải. Quản lý thêm loại đồ vải bên dưới.</p>}
+      {active.length ? <DispatchForm propertyId={pid} items={active} sisters={props.filter((p) => p.id !== pid).map((p) => ({ id: p.id, name: p.name }))} /> : <p className="text-sm text-muted-foreground">Chưa có danh mục đồ vải. Quản lý thêm loại đồ vải bên dưới.</p>}
       <ul className="divide-y divide-border rounded-lg border border-border">
         {rows.length === 0 && <li className="p-3 text-sm text-muted-foreground">Chưa có phiếu giao nhận nào.</li>}
         {rows.map((m) => (

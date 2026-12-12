@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–108, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–112, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -33,7 +33,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #107 `fix/hardening-97-100` | 97–100, mục lục kiểm định 100 phase | Chờ gộp (sau #106) |
 | #108 `fix/hardening-101-104` | 101–104 | Chờ gộp (sau #107) |
 | #109 `fix/hardening-105-108` | 105–108 | Chờ gộp (sau #108) |
-| PR này `feat/voice-announcements` | Phát thông báo ra loa (yêu cầu 12/12, chọn “Cả 3 phần”) | Chờ gộp (sau #109) |
+| #110 `feat/voice-announcements` | Phát thông báo ra loa (yêu cầu 12/12, chọn “Cả 3 phần”) | Chờ gộp (sau #109) |
+| PR này `fix/hardening-109-112` | 109–112 | Chờ gộp (sau #110) |
 
 ## Ma trận kiểm soát
 
@@ -250,6 +251,14 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 107 | Bảo hành, hạn hãng phản hồi | `assets.warranty_supplier_id`, `warranty_sla_hours` (1–720), `warranty_contact`; chọn thiết bị khi báo hỏng hiện bảo hành và phụ tùng (`GET …/assets/:id/coverage`); phiếu sửa chữa thiết bị còn bảo hành ghi `warranty_respond_by`, quá hạn hiện đỏ | jest `hardening-28` P107 |
 | 108 | Bản sao CSDL ở vùng dự phòng | `deploy/dr/`: `primary-setup.sh` (vai trò `lcpms_repl`, slot `dr_standby`, chỉ in dòng pg_hba), `standby-entrypoint.sh` (pg_basebackup -R, hot standby), `docker-compose.dr.yml` (ứng dụng tắt tới khi thăng cấp, `media-sync` rclone 2 phút), `lag-check.sh` (mã thoát theo RPO), `promote.sh` (xác nhận, thăng cấp, bật ứng dụng) | chạy thử `primary-setup.sh`, `lag-check.sh` trên Postgres 16 |
 | 108 | Theo dõi RTO / RPO, sổ tay chuyển và quay về | `GET health/replication` (quản trị) độ trễ từng bản sao so RPO 5 phút, slot giữ WAL; trang `/admin/replication`; `docs/DR_MULTI_REGION.md`: kiến trúc, ngân sách 14 phút, dựng một lần, thăng cấp, DNS kiểm tra sức khoẻ TTL 60, quay về, diễn tập quý | jest `hardening-28` P108; tài liệu |
+| 109 | Hoá đơn nội bộ từ chứng từ gốc | `ic_service_rates` (giá theo cơ sở cung cấp, dịch vụ, loại đồ vải, ngày hiệu lực; trigger không sửa / xoá); `POST intercompany/invoices/generate` gom lượt giao bình 20L (sổ vỏ bình, cơ sở nhận là cơ sở chị em) và phiếu giặt đã nhận về có `counterpart_property_id` trong kỳ, mỗi chứng từ một lần (`ic_billed_sources` khoá chính); khác pháp nhân thì từ chối; quyền `GL.INTERCOMPANY`; trang `/accounting/intercompany` | jest `hardening-29` P109 |
+| 109 | Ghi sổ hai bên, loại trừ toàn chuỗi | phát hành: Nợ 632 bên nhận theo bộ phận / Có 5113 bên cung cấp, nguồn `INTERCOMPANY`, ngày cuối kỳ; huỷ: chứng từ đảo cũng nguồn `INTERCOMPANY` (lãi lỗ chuỗi, phí thương hiệu, mô phỏng đều loại cả chứng từ đảo); hoá đơn đã phát hành không sửa / xoá (trigger); ma trận đối chiếu `GET intercompany/matrix` và dòng cảnh báo lệch trên lãi lỗ chuỗi | jest `hardening-29` P109 |
+| 110 | So giá web với OTA | `ota_rate_observations` nhập tay / CSV (`PUT properties/:id/parity/rates`, không lấy tự động); giá web = giá web đặt phòng đang bán (`publicNightlyRate`, dùng chung với trang đặt phòng); `rate_parity_alerts` mở / cập nhật / tự đóng, mỗi (hạng, đêm, kênh) một cảnh báo mở (unique một phần); giá cũ quá `PARITY_OBS_MAX_AGE_HOURS` bỏ qua; webhook `parity.breach`; quyền `RM.PARITY`; trang `/revenue/parity` | jest `hardening-29` P110 |
+| 110 | Meta-search | `meta_search_settings` (CPC / hoa hồng / miễn phí), `meta_search_costs` theo ngày; đặt phòng gán kênh theo UTM (`metaChannelOf`); `GET marketing/meta-search/report` chi phí / doanh thu, CPA, tỷ lệ đặt, so hoa hồng OTA cùng kỳ; ROI tiếp thị tách nguồn meta-search; quyền `SM.META`; trang `/marketing/meta-search` | jest `hardening-29` P110 |
+| 111 | Thuế nhiều tầng theo bộ phận | `charge_tax_rules` (cơ sở hoặc cả chuỗi, ngày hiệu lực không trước ngày kinh doanh, không sửa / xoá, chỉ ngừng dùng); `splitByRule`: phí phục vụ, TTĐB (trên giá hoặc giá + phí), VAT (trên giá + phí + TTĐB, hoặc phí ngoài giá tính VAT), phí thu hộ (% và / hoặc theo đơn vị), chi hộ (TK 1388, không thuế); dòng folio lưu `excise`, `levy`, `vat_on_service_charge`, `tax_rule_id`; không có quy tắc thì đúng như cũ (vitest so từng số) | vitest `phase-109-112`; jest `hardening-29` P111 |
+| 111 | Thuế đi theo sổ, hoá đơn, tờ khai | Night Audit ghi TTĐB Có 3332, phí thu hộ Có 3339, TK theo quy tắc; hoá đơn điện tử: TTĐB vào giá chưa thuế, phí thu hộ / chi hộ không lên hoá đơn GTGT, phí phục vụ không chịu VAT thì dòng phí VAT 0; tờ khai VAT: giá tính thuế gồm TTĐB, phần không chịu vào dòng không kê khai; giảm trừ / chuyển folio tách theo tỷ lệ phần còn lại; quyền `TAX.RULES`; trang `/accounting/tax-rules` | jest `hardening-29` P111, `night-audit`, `einvoice`, `statements` |
+| 112 | Nhận diện khách | CSDL tự tính khoá chuẩn hoá (`phone_e164`, `email_norm`, `id_number_norm`, `name_key` không dấu, bỏ thứ tự) bằng trigger, có chỉ mục; `findGuestMatchTx` chấm điểm: cùng giấy tờ, hoặc email / điện thoại kèm họ tên giống ≥ 0,66 mới tự dùng lại; email / điện thoại đại lý khác tên không gộp; giấy tờ khác nhau không bao giờ tự gộp; áp ở đặt phòng, bán vượt, chờ phòng, đặt online (hồ sơ tạm đánh dấu gộp), spa vãng lai; nhật ký `guest.auto_match`; trang nghi trùng dùng khoá chuẩn hoá | jest `hardening-29` P112, `guests` |
+| 112 | Hồ sơ hợp nhất, sở thích, dị ứng | `GET guests/:id/golden`: số lần, đêm theo cơ sở, doanh thu thuần trọn đời (phòng, nhà hàng, spa; chỉ 511), ADR, hạng gợi ý (`GUEST_TIER_RULES`, chỉ nâng, bấm áp dụng `FO.GUEST.EDIT`); `guest_preferences` có cấu trúc (không sửa, xoá = đánh dấu; dị ứng ghi nhật ký nhạy cảm; gộp hồ sơ chuyển theo; xoá hẳn khi ẩn danh); nhà hàng, spa ghi được cho khách mình phục vụ (`FO.GUEST.PREF`); dị ứng hiện đỏ trên đặt phòng | jest `hardening-29` P112 |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
@@ -258,6 +267,13 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 109–112 (không làm lại)
+- Lãi lỗ toàn chuỗi đã loại trừ chứng từ nguồn `INTERCOMPANY` (Phase 26), phí nội bộ nhập tay `POST intercompany-charges` (632 / 5113) giữ nguyên.
+- Sổ vỏ bình 20L theo cơ sở nhận (Phase 69), phiếu giặt gửi / nhận có đếm (Phase 25).
+- Giá đối thủ, chỉ số ARI (Phase 102); UTM, mã giới thiệu, ROI chiến dịch (Phase 72); hoa hồng OTA theo đặt phòng.
+- Danh mục nhóm thuế hoá đơn (`taxCategoryOf`, Phase 93), thuế nhà thầu (Phase 59), tờ khai VAT, gói đối chiếu thuế năm (Phase 96).
+- Hồ sơ khách dùng chung toàn chuỗi, lịch sử ở, trang nghi trùng và gộp (trước gia cố), che giấy tờ (Phase 62), ẩn danh (Phase 97).
 
 ### Đã có sẵn trước Phase 105–108 (không làm lại)
 - Khai báo lưu trú: nhập người ở, kiểm tra thiếu trường, xuất CSV (VN / NA17), đánh dấu đã khai (trước gia cố); khách ở chung có folio riêng.
@@ -448,6 +464,11 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 96 hoá đơn ghi trước PR này giữ "Dưới ngưỡng" (không biết đã trả thế nào). Khoản trả không chỉ rõ hoá đơn thì hoá đơn vẫn "Chờ thanh toán" đến khi kế toán ghi số chứng từ. Chi phí không được trừ khi quyết toán TNDN chỉ liệt kê trong gói đối chiếu, không tự lập bút toán thuế.
 - Loa thông báo: không dùng giọng đọc đám mây (FPT.AI, Viettel AI, giọng “Online” của Edge) làm mặc định vì chữ thông báo phải gửi ra ngoài; máy loa dùng giọng có sẵn của hệ điều hành. Không có ứng dụng cài trên điện thoại nhân viên: loa là một trang web mở cả ngày. PMS không điều khiển ampli hay hệ thống âm thanh công cộng (PA) có sẵn; máy loa cắm vào ampli như một nguồn âm thanh.
 
+- 109 không lấy số lượng từ bảng khác ngoài sổ vỏ bình và phiếu giặt; dịch vụ nội bộ khác (sửa chữa, vận chuyển) vẫn nhập tay bằng phí nội bộ có sẵn. Cơ sở khác pháp nhân không dùng hoá đơn nội bộ: phải xuất hoá đơn GTGT thật qua công nợ. Hoá đơn nội bộ là chứng từ quản trị, không gửi cơ quan thuế.
+- 110 không lấy giá OTA tự động (không cào trang, không dùng API kênh) và không đẩy giá lên kênh (OneCMS chỉ đọc). Chưa có giá thành viên trong hệ thống nên chỉ so giá công khai. Chi phí Google Hotel Ads / Tripadvisor nhập tay từ báo cáo của kênh, không kết nối tài khoản quảng cáo.
+- 111 không đổi phát sinh đã ghi (quy tắc chỉ áp từ ngày hiệu lực, không trước ngày kinh doanh); dòng cũ giữ cách tính cũ. Thuế TTĐB đồ uống có cồn vẫn nộp ở khâu sản xuất / nhập khẩu (như Phase 93), quy tắc TTĐB dành cho dịch vụ (mát-xa, karaoke, vũ trường, golf).
+- 112 không tự gộp hồ sơ cũ đã trùng (chỉ báo nghi trùng, người gộp); nhận diện chỉ khi tạo đặt phòng / lịch spa mới. Không có chương trình hội viên tích điểm; hạng chỉ gợi ý, không tự đổi. Nhà hàng, spa ghi sở thích qua API và hồ sơ khách (màn hình gọi món, lịch spa chưa có ô nhập riêng).
+
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
 - Jest từng bộ (chạy cả bộ một lần có lỗi chéo dữ liệu có từ trước, xem PR #79).
@@ -526,3 +547,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Danh sách phụ tùng thiết yếu và nhà cung cấp bảo hành của từng thiết bị trọng yếu.
 - Có dựng vùng dự phòng không (nhà cung cấp, tỉnh / quốc gia, chi phí máy thứ hai) và dịch vụ DNS có kiểm tra sức khoẻ.
 - Loa thông báo: chỗ đặt loa từng cơ sở (bếp, buồng phòng, kỹ thuật, lễ tân; loa sảnh / nhà hàng có cần không), loại việc nào bật đọc tự động, và ai ngoài quản lý, lễ tân, giám sát buồng / nhà hàng được phát thông báo.
+- Phase 109: giá nội bộ nước bình 20L và giặt từng loại đồ vải (giá vốn hay giá thị trường); bộ phận nhận chi phí (mặc định nước vào F&B, giặt vào buồng phòng); ai phát hành hoá đơn nội bộ hằng tháng.
+- Phase 110: mức chênh cho phép giữa web và OTA (`PARITY_TOLERANCE_BP`, mặc định 0) và kênh nhận cảnh báo (`PARITY_WEBHOOK_URL`); có dùng Google Hotel Ads / Tripadvisor không, trả theo lượt bấm hay hoa hồng khi khách ở, tỷ lệ hoa hồng.
+- Phase 111: dịch vụ spa của Le Harmony có thuộc diện "mát-xa" chịu TTĐB 30% không (kế toán trưởng xác nhận theo Luật 66/2025/QH15 và giấy phép kinh doanh); phí phục vụ có tính VAT không; có khoản phí thu hộ hay chi hộ nào (vé tham quan, vé tàu) và TK hạch toán.
+- Phase 112: ngưỡng hạng khách (`GUEST_TIER_RULES`, mặc định VIP1 5 đêm hoặc 20 triệu, VIP2 15 đêm hoặc 60 triệu, VIP3 30 đêm hoặc 150 triệu doanh thu thuần) và quyền lợi từng hạng.

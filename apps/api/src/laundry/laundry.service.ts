@@ -43,18 +43,25 @@ export class LaundryService {
     if (new Set(ids).size !== ids.length) throw new BadRequestException('Mỗi loại đồ vải chỉ ghi một dòng');
     const found = await this.prisma.linenItem.count({ where: { id: { in: ids }, isActive: true } });
     if (found !== ids.length) throw new BadRequestException('Có loại đồ vải không tồn tại hoặc đã ngừng dùng');
+    let counterpart = dto.counterpart.trim();
+    if (dto.counterpartPropertyId) {
+      if (dto.counterpartPropertyId === propertyId) throw new BadRequestException('Cơ sở giặt phải khác cơ sở gửi');
+      const cp = await this.prisma.property.findUnique({ where: { id: dto.counterpartPropertyId }, select: { name: true, status: true } });
+      if (!cp || cp.status === 'CLOSED') throw new BadRequestException('Không có cơ sở giặt này');
+      counterpart ||= cp.name;
+    }
     return this.prisma.serializable(async (tx) => {
       const day = new Date().toISOString().slice(2, 10).replace(/-/g, '');
       const n = await tx.linenManifest.count({ where: { propertyId, manifestNo: { startsWith: `GD${day}-${propertyId.slice(0, 6)}` } } });
       const m = await tx.linenManifest.create({
         data: {
           manifestNo: `GD${day}-${propertyId.slice(0, 6)}-${String(n + 1).padStart(3, '0')}`,
-          propertyId, counterpart: dto.counterpart.trim(), dispatchedBy: u.username, note: dto.note?.trim() || null,
+          propertyId, counterpart, counterpartPropertyId: dto.counterpartPropertyId ?? null, dispatchedBy: u.username, note: dto.note?.trim() || null,
           lines: { create: dto.lines.map((l) => ({ itemId: l.itemId, sentQty: l.sentQty })) },
         },
         include: { lines: true },
       });
-      await this.audit.log(tx, { actor: u.username, propertyId, action: 'linen.dispatch', entity: 'linen_manifest', entityId: m.id, after: { no: m.manifestNo, counterpart: m.counterpart, lines: dto.lines } });
+      await this.audit.log(tx, { actor: u.username, propertyId, action: 'linen.dispatch', entity: 'linen_manifest', entityId: m.id, after: { no: m.manifestNo, counterpart: m.counterpart, counterpartPropertyId: m.counterpartPropertyId, lines: dto.lines } });
       return m;
     });
   }

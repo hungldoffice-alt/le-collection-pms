@@ -27,3 +27,7 @@ export * from './governance';
 export * from './margin-ops';
 export * from './wholesale-ops';
 export * from './voice';
+export * from './intercompany';
+export * from './parity';
+export * from './tax-rules';
+export * from './guest-identity';

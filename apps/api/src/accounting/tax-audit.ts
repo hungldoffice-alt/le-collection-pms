@@ -18,8 +18,11 @@ export class TaxPackQuery {
 }
 
 const TZ = 7 * 3_600_000;
-/** Doanh thu thuộc phạm vi hoá đơn: bỏ bồi thường, thu nhập khác (711), bán phiếu quà tặng (3387), chênh lệch tỷ giá (515, 635) */
-const IN_SCOPE = Prisma.sql`fl.night_audit_id IS NOT NULL AND fl.revenue_account NOT IN ('3387', '515', '635') AND fl.revenue_account NOT LIKE '711%'`;
+/**
+ * Doanh thu thuộc phạm vi hoá đơn: chỉ doanh thu bán hàng 511x (bỏ bồi thường, thu nhập khác 711, bán phiếu quà tặng 3387,
+ * chênh lệch tỷ giá 515 / 635, chi hộ / thu hộ theo quy tắc thuế Phase 111). Giá chưa VAT trên hoá đơn gồm TTĐB.
+ */
+const IN_SCOPE = Prisma.sql`fl.night_audit_id IS NOT NULL AND fl.revenue_account LIKE '511%'`;
 
 type Pair = { value: bigint; vat: bigint };
 const z = (): Pair => ({ value: 0n, vat: 0n });
@@ -46,11 +49,11 @@ export class TaxAuditService {
     // doanh thu theo folio, tách trước / trong / sau năm
     const rev = await this.prisma.$queryRaw<{ folio_id: string; pv: bigint; pt: bigint; cv: bigint; ct: bigint; av: bigint; at: bigint }[]>`
       SELECT fl.folio_id,
-        coalesce(sum(fl.net + fl.service_charge) FILTER (WHERE fl.business_date < ${toDbDate(ys)}::date), 0)::bigint AS pv,
+        coalesce(sum(fl.net + fl.service_charge + fl.excise) FILTER (WHERE fl.business_date < ${toDbDate(ys)}::date), 0)::bigint AS pv,
         coalesce(sum(fl.vat) FILTER (WHERE fl.business_date < ${toDbDate(ys)}::date), 0)::bigint AS pt,
-        coalesce(sum(fl.net + fl.service_charge) FILTER (WHERE fl.business_date BETWEEN ${toDbDate(ys)}::date AND ${toDbDate(ye)}::date), 0)::bigint AS cv,
+        coalesce(sum(fl.net + fl.service_charge + fl.excise) FILTER (WHERE fl.business_date BETWEEN ${toDbDate(ys)}::date AND ${toDbDate(ye)}::date), 0)::bigint AS cv,
         coalesce(sum(fl.vat) FILTER (WHERE fl.business_date BETWEEN ${toDbDate(ys)}::date AND ${toDbDate(ye)}::date), 0)::bigint AS ct,
-        coalesce(sum(fl.net + fl.service_charge) FILTER (WHERE fl.business_date > ${toDbDate(ye)}::date), 0)::bigint AS av,
+        coalesce(sum(fl.net + fl.service_charge + fl.excise) FILTER (WHERE fl.business_date > ${toDbDate(ye)}::date), 0)::bigint AS av,
         coalesce(sum(fl.vat) FILTER (WHERE fl.business_date > ${toDbDate(ye)}::date), 0)::bigint AS at
       FROM folio_lines fl WHERE ${IN_SCOPE} ${prop}
         AND fl.folio_id IN (SELECT folio_id FROM folio_lines x WHERE x.business_date BETWEEN ${toDbDate(ys)}::date AND ${toDbDate(ye)}::date
