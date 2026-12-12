@@ -1,3 +1,4 @@
+import { ExceptionScannerService } from './exception-scanner.service';
 import { JobQueueService } from '../jobs/job-queue.service';
 import { ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { RedisService } from '../redis/redis.service';
@@ -52,6 +53,7 @@ export class NightAuditService {
     private readonly ledger: LedgerService,
     @Optional() private readonly redis?: RedisService,
     @Optional() private readonly jobs?: JobQueueService,
+    @Optional() private readonly exceptions?: ExceptionScannerService,
   ) {}
   private readonly log = new Logger('NightAudit');
 
@@ -145,7 +147,13 @@ export class NightAuditService {
       this.log.warn(`Không lấy được khoá Redis, chạy tiếp với khoá CSDL: ${String(e)}`);
     }
     try {
-      return await this.prisma.$transaction((tx) => this.runTx(tx, propertyId, opts, actor), { maxWait: 20_000, timeout: 120_000 });
+      const done = await this.prisma.$transaction((tx) => this.runTx(tx, propertyId, opts, actor), { maxWait: 20_000, timeout: 120_000 });
+      // Phase 67: quét ngoại lệ kiểm soát ngay sau khi Night Audit commit; lỗi quét không làm hỏng Night Audit
+      const exceptions = await this.exceptions?.scan(done.id).catch((e) => {
+        this.log.error(`Quét ngoại lệ sau Night Audit lỗi: ${String(e)}`);
+        return null;
+      });
+      return { ...done, exceptions: exceptions ?? null };
     } catch (e) {
       if (isUniqueViolation(e)) throw new ConflictException('Ngày kinh doanh này đã được Night Audit');
       throw e;

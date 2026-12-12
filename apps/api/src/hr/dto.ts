@@ -23,6 +23,13 @@ export class UpdateEmployeeDto {
   @IsOptional() @IsEnum(EmploymentStatus) status?: EmploymentStatus;
   @IsOptional() @Matches(DATE) endDate?: string;
   @IsOptional() @Matches(/^[0-9+ ]{8,15}$/) phone?: string;
+  /** Phase 66: đã đăng ký BHXH bắt buộc */
+  @IsOptional() @IsBoolean() siEnrolled?: boolean;
+}
+
+export class HeadcountDto {
+  @IsString() @MinLength(2) @MaxLength(30) department: string;
+  @IsInt() @Min(0) @Max(999) approved: number;
 }
 
 export class CreatePeriodDto {

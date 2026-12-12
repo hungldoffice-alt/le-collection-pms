@@ -311,9 +311,14 @@ export class FrontDeskService {
    * Đang ở: không đổi được ngày đến, ngày đi mới không trước ngày kinh doanh.
    */
   async changeDates(id: string, dto: ChangeDatesDto, actor?: string) {
+    return this.prisma.serializable((tx) => this.changeDatesTx(tx, id, dto, actor));
+  }
+
+  /** Đổi ngày trong transaction có sẵn (Phase 65: gia hạn giá hỗ trợ ghi giá đêm mới cùng transaction). */
+  async changeDatesTx(tx: Tx, id: string, dto: ChangeDatesDto, actor?: string) {
     const nights = nightsBetween(dto.checkIn, dto.checkOut); // kiểm tra ngày
     if (nights.length > 90) throw new BadRequestException('Tối đa 90 đêm');
-    return this.prisma.serializable(async (tx) => {
+    {
       const res = await this.load(tx, id);
       const prop = await lockPropertyShared(tx, res.propertyId);
       await this.inventory.lockRooms(tx, res.rooms.map((r) => r.roomId));
@@ -352,7 +357,7 @@ export class FrontDeskService {
       }
       await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.change_dates', entity: 'reservation', entityId: id, before: { checkIn: oldIn, checkOut: oldOut }, after: { checkIn: dto.checkIn, checkOut: dto.checkOut, addedNights: added, releasedNights: released.count } });
       return { id, checkIn: dto.checkIn, checkOut: dto.checkOut, added, released: released.count };
-    });
+    }
   }
 
   /** Đổi giá mỗi đêm của một phòng (áp dụng cho các đêm Night Audit chưa ghi). */
@@ -376,7 +381,7 @@ export class FrontDeskService {
   }
 
   /** Khách không đến: từ ngày đến trở đi, nhả toàn bộ đêm. */
-  async noShow(id: string, reason: string | undefined, actor?: string, fee?: { feeAmount?: string; user?: AuthUser }) {
+  async noShow(id: string, reason: string | undefined, actor?: string, fee?: { feeAmount?: string; user?: AuthUser; forceMajeureEventId?: string }) {
     return this.prisma.serializable(async (tx) => {
       const res = await this.load(tx, id);
       const prop = await lockPropertyShared(tx, res.propertyId);
@@ -384,7 +389,7 @@ export class FrontDeskService {
       if (res.status !== ReservationStatus.CONFIRMED) throw new ConflictException(`Đặt phòng ${LABEL[res.status]}, không đánh dấu không đến được`);
       if (fromDbDate(res.checkIn) > fromDbDate(prop.businessDate)) throw new ConflictException('Chưa tới ngày đến');
       const freed = await this.inventory.release(tx, res.rooms.map((r) => r.id));
-      const charged = await chargeFee(tx, this.folio, { reservationId: id, code: res.code, property: prop, kind: 'NO_SHOW', feeAmount: fee?.feeAmount, user: fee?.user, actor });
+      const charged = await chargeFee(tx, this.folio, { reservationId: id, code: res.code, property: prop, kind: 'NO_SHOW', feeAmount: fee?.feeAmount, user: fee?.user, actor, forceMajeureEventId: fee?.forceMajeureEventId, reason });
       const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.NO_SHOW, cancelReason: reason } });
       await this.locks.revokeTx(tx, id, actor, 'no_show');
       await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.no_show', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, reason, freedNights: freed, ...(charged ? { fee: charged.charged.toString(), policyFee: charged.amount.toString(), policy: charged.policy } : {}) } });
@@ -466,14 +471,16 @@ export class FrontDeskService {
   async deposits(propertyId: string) {
     const rows = await this.prisma.reservation.findMany({
       where: { propertyId, status: { in: [ReservationStatus.TENTATIVE, ReservationStatus.CONFIRMED, ReservationStatus.CANCELLED, ReservationStatus.NO_SHOW] }, folios: { some: { payments: { some: { isDeposit: true } } } } },
-      select: { id: true, code: true, status: true, checkIn: true, checkOut: true, guest: { select: { fullName: true } }, folios: { select: { id: true } } },
+      select: { id: true, code: true, status: true, checkIn: true, checkOut: true, depositCreditUntil: true, guest: { select: { fullName: true } }, folios: { select: { id: true } } },
       orderBy: { checkIn: 'asc' },
     });
     const bal = await this.balances(rows.flatMap((r) => r.folios.map((f) => f.id)));
+    const today = new Date().toISOString().slice(0, 10);
     return rows
-      .map((r) => ({ id: r.id, code: r.code, status: r.status, guest: r.guest.fullName, checkIn: fromDbDate(r.checkIn), checkOut: fromDbDate(r.checkOut), held: (-r.folios.reduce((a, f) => a + (bal.get(f.id) ?? 0n), 0n)) }))
+      .map((r) => ({ id: r.id, code: r.code, status: r.status, guest: r.guest.fullName, checkIn: fromDbDate(r.checkIn), checkOut: fromDbDate(r.checkOut), creditUntil: r.depositCreditUntil ? fromDbDate(r.depositCreditUntil) : null, held: (-r.folios.reduce((a, f) => a + (bal.get(f.id) ?? 0n), 0n)) }))
       .filter((r) => r.held > 0n)
-      .map((r) => ({ ...r, held: r.held.toString(), refundDue: r.status === ReservationStatus.CANCELLED || r.status === ReservationStatus.NO_SHOW }));
+      // Phase 65: cọc giữ làm tín dụng theo bất khả kháng còn hạn thì chưa phải hoàn
+      .map((r) => ({ ...r, held: r.held.toString(), refundDue: (r.status === ReservationStatus.CANCELLED || r.status === ReservationStatus.NO_SHOW) && !(r.creditUntil && r.creditUntil >= today) }));
   }
 
   /** Mở thêm folio cho đặt phòng (tách hoá đơn: công ty trả tiền phòng, khách tự trả dịch vụ…). */

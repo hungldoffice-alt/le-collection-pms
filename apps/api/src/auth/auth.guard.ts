@@ -12,6 +12,7 @@ import { ALLOW, IS_PUBLIC, ON_PREMISE, PERM, SENSITIVE, Scope } from './decorato
 import { ipInCidr } from '../hr/labor';
 import { mfaEnforcedRoles } from './totp';
 import { aiGate, isAiAgent } from '../security/ai-gate';
+import { API_KEY_RE, matchKey } from '../integrations/api-key';
 
 /**
  * Chốt chặn chung cho mọi API: bắt buộc đăng nhập (trừ route @Public), rồi kiểm vai trò theo cơ sở của dữ liệu
@@ -30,11 +31,12 @@ export class AuthGuard implements CanActivate {
     const targets = [ctx.getHandler(), ctx.getClass()];
     if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) return true;
     const req = ctx.switchToHttp().getRequest<Request & { user?: AuthUser }>();
-    const user = await this.authenticate(req.headers.authorization);
+    const xKey = req.headers['x-api-key'];
+    const user = await this.authenticate(req.headers.authorization ?? (typeof xKey === 'string' ? `ApiKey ${xKey}` : undefined));
     req.user = user;
-    // Phase 64: vai trò bắt buộc 2 lớp (MFA_ENFORCE_ROLES) chưa bật thì chỉ vào được trang tài khoản để bật
+    // Phase 64: vai trò bắt buộc 2 lớp (MFA_ENFORCE_ROLES) chưa bật thì chỉ vào được trang tài khoản để bật (khoá API máy gọi máy thì không áp)
     const must = mfaEnforcedRoles();
-    if (must.length && user.roles.some((r) => must.includes(r.role)) && !user.mfa?.enabled && !/^\/api\/auth\//.test(req.path)) {
+    if (must.length && !user.apiKeyId && user.roles.some((r) => must.includes(r.role)) && !user.mfa?.enabled && !/^\/api\/auth\//.test(req.path)) {
       throw new ForbiddenException('MFA_REQUIRED: tài khoản của bạn phải bật xác thực 2 lớp. Vào Tài khoản của tôi > Bảo mật đăng nhập để bật.');
     }
     // Phase 39: tài khoản kiểm toán độc lập chỉ đọc, chỉ trong danh sách route tài chính; không route @Sensitive (giấy tờ khách, lương)
@@ -102,6 +104,11 @@ export class AuthGuard implements CanActivate {
    * Nhờ vậy trình duyệt không cần cầm token đăng nhập (cookie httpOnly) để nghe sự kiện.
    */
   async authenticate(header?: string, allowSocketTicket = false): Promise<AuthUser> {
+    const k = header?.match(/^ApiKey\s+(\S+)$/i);
+    if (k) {
+      if (allowSocketTicket) throw new UnauthorizedException('Khoá API không dùng cho kết nối realtime');
+      return this.authenticateApiKey(k[1]);
+    }
     const m = header?.match(/^Bearer\s+(.+)$/i);
     if (!m) throw new UnauthorizedException('Chưa đăng nhập');
     let sub: string;
@@ -124,6 +131,20 @@ export class AuthGuard implements CanActivate {
     // đã bật 2 lớp mà phiên không qua bước nhập mã (token cũ): đăng nhập lại
     if (u.totpEnabledAt && amr !== 'mfa' && !allowSocketTicket) throw new UnauthorizedException('Tài khoản đã bật xác thực 2 lớp: vui lòng đăng nhập lại');
     return { ...toAuthUser(u), mfa: { enabled: !!u.totpEnabledAt, verified: amr === 'mfa' }, ipExempt: u.ipExempt };
+  }
+
+  /** Phase 68: khoá API đối tác. Đúng khoá chính, hoặc khoá cũ còn trong ân hạn sau khi xoay; tài khoản gắn khoá phải còn hoạt động. */
+  private async authenticateApiKey(raw: string): Promise<AuthUser> {
+    const m = raw.match(API_KEY_RE);
+    if (!m) throw new UnauthorizedException('Khoá API không hợp lệ');
+    const key = await this.prisma.apiKey.findUnique({ where: { prefix: m[1] } });
+    const which = key ? matchKey(key, m[2]) : null;
+    if (!key || !which) throw new UnauthorizedException('Khoá API không hợp lệ, đã thu hồi hoặc hết thời gian ân hạn');
+    const u = await this.prisma.user.findUnique({ where: { id: key.userId }, include: { roles: true, positions: { include: { position: true } } } });
+    if (!u || !u.isActive) throw new UnauthorizedException('Tài khoản dịch vụ của khoá API đang bị khoá');
+    // ghi lần dùng gần nhất, tối đa 5 phút một lần để không ghi CSDL mỗi request
+    if (!key.lastUsedAt || Date.now() - key.lastUsedAt.getTime() > 300_000) await this.prisma.apiKey.update({ where: { id: key.id }, data: { lastUsedAt: new Date() } }).catch(() => undefined);
+    return { ...toAuthUser(u), mfa: { enabled: false, verified: false }, ipExempt: u.ipExempt, apiKeyId: key.id };
   }
 
   private async resolveProperty(scope: Exclude<Scope, 'any'>, req: Request): Promise<string> {

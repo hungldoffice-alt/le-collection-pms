@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–64, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–68, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -21,7 +21,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #95 `fix/hardening-49-52` | 49–52 | Chờ gộp (sau #94) |
 | #96 `fix/hardening-53-56` | 53–56 | Chờ gộp (sau #95) |
 | #97 `fix/hardening-57-60` | 57–60 | Chờ gộp (sau #96) |
-| PR này `fix/hardening-61-64` | 61–64 | Chờ gộp (sau #97) |
+| #98 `fix/hardening-61-64` | 61–64 | Chờ gộp (sau #97) |
+| PR này `fix/hardening-65-68` | 65–68 | Chờ gộp (sau #98) |
 
 ## Ma trận kiểm soát
 
@@ -149,6 +150,14 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 63 | Cảnh báo thanh khoản | `properties.min_cash_reserve`, `organizations.min_cash_reserve` (CHECK ≥ 0), công ty chính `COMPANY_MIN_CASH_RESERVE`; tuần đầu tiên dưới mức hiện trên trang dự báo và `bi/executive.liquidity` (bảng điều hành) | `hardening-17.spec` |
 | 64 | Xác thực 2 lớp (TOTP) | RFC 6238 (HMAC-SHA1, 6 số, 30 giây, lệch ±1 bước), không thư viện ngoài; mã bí mật mã hoá AES-256-GCM (`TOTP_ENC_KEY`); đăng nhập 2 bước (vé chờ mã 5 phút không gọi API được), một mã chỉ dùng một lần (Redis), sai nhiều lần khoá như mật khẩu; 8 mã khôi phục băm SHA-256 dùng một lần; bật / tắt đăng xuất mọi máy khác; quản trị đặt lại có lý do; `MFA_ENFORCE_ROLES` (ví dụ ADMIN,MANAGER,ACCOUNTANT) bắt buộc: chưa bật chỉ vào được trang tài khoản; trang `/me/security` | `hardening-17.spec` (gồm véc-tơ thử RFC) |
 | 64 | Thu chi trong mạng nội bộ cơ sở | `properties.allowed_ip_cidrs` (chỉ quản trị sửa, có lý do); `@OnPremise` trên thu tiền, huỷ phí / huỷ thu, giảm trừ, chuyển folio, khép tỷ giá, thanh toán / huỷ / chuyển phiếu nhà hàng, huỷ phiếu quà tặng; tải Excel / CSV / tệp ngân hàng cũng bị kiểm; áp cho `ONPREM_ROLES` (mặc định lễ tân, nhà hàng, spa) không có vai trò quản lý tại cơ sở; miễn theo tài khoản `users.ip_exempt` (quản trị, lý do); chặn ghi nhật ký `security.network_block`; web chuyển IP thật (`X-Forwarded-For`), API cần `TRUST_PROXY=1` | `hardening-17.spec` |
+| 65 | Sự kiện bất khả kháng | bảng `force_majeure_events` (quản lý khai báo, quyền `FO.FM.DECLARE`; tối đa 31 ngày, không khai lùi quá 7 ngày; CHECK ngày, căn cứ ≥ 10 ký tự, trần giá hỗ trợ, số ngày giữ cọc 1–730; kết thúc ghi người / lúc); trang `/force-majeure` | `hardening-18.spec` |
+| 65 | Miễn phí, giữ cọc, giá hỗ trợ có gắn nhãn | chỉ khi sự kiện ACTIVE và ngày kinh doanh / ngày đến nằm trong khoảng; quyền `FO.FM.ACTION` (lễ tân, quản lý), lý do ≥ 10 ký tự: huỷ / không đến có `forceMajeureEventId` được thu thấp hơn chính sách không cần `FO.FEE.WAIVE`; `defer-deposit` giữ cọc trên folio làm tín dụng đến `deposit_credit_until` (không vào danh sách phải hoàn); `extend` gia hạn khách đang ở, giá ≤ giá đang ở và ≤ trần sự kiện, được dưới giá sàn, ghi giá từng đêm gia hạn cùng transaction; mỗi thao tác một dòng `force_majeure_actions` (số tiền miễn / giữ / chênh lệch) + nhật ký `force_majeure.*`; báo cáo theo sự kiện | `hardening-18.spec`, `cancel-fees.spec` |
+| 66 | Khoá truy cập khi đình chỉ / nghỉ việc | trạng thái mới `SUSPENDED`; đổi sang `SUSPENDED` / `TERMINATED`: khoá tài khoản + tăng `token_version` (mọi JWT cũ hết hiệu lực), ngắt socket realtime phòng `user:<id>` (cả qua Redis emitter), gỡ lịch ca từ hôm nay, nhật ký `hr.employee.offboard`; xếp ca cho người đình chỉ / nghỉ hoặc sau ngày nghỉ việc bị chặn; khoá tài khoản tay cũng ngắt socket | `hardening-18.spec`, `hr.spec`, `auth.spec` |
+| 66 | Định biên, hợp đồng, BHXH | `headcount_budgets` theo cơ sở + bộ phận (quyền `HR.HEADCOUNT`), `employees.si_enrolled`; quét 6 giờ / lần (`HR_ALERT_INTERVAL_MS`): hợp đồng hết hạn trong `HR_CONTRACT_ALERT_DAYS` (30) ngày, bộ phận vượt định biên (mỗi tháng / mỗi mức một lần), đi làm quá `HR_SI_GRACE_DAYS` (30) ngày chưa BHXH; `hr_alerts.ref_key UNIQUE` chống báo trùng; gửi `HR_ALERT_WEBHOOK_URL` qua hàng đợi (chỉ mã nhân viên); trang `/hr/headcount` | `hardening-18.spec` |
+| 67 | Quét ngoại lệ ngay sau Night Audit | `ExceptionScannerService.scan` chạy sau khi Night Audit commit (lỗi quét không làm hỏng Night Audit): (1) phòng có khách đêm đó giá 0 không phải Nội bộ / chủ ở / giá hỗ trợ bất khả kháng; (2) trả phòng quá 24 giờ còn số dư folio (trừ folio OTA thu hộ); (3) cùng người ≥ 2 lần giảm trừ / điều chỉnh / hoàn / đảo thu, mỗi lần dưới `SPLIT_ACTION_THRESHOLD_VND` (1.000.000) mà tổng vượt; ≥ 3 bill giảm giá trong 5 điểm % sát trần nhân viên; `audit_exceptions UNIQUE(rule, ref_key)` không lặp lại; `night_audits.exception_count` | `hardening-18.spec`, `night-audit.spec` |
+| 67 | Báo cáo cho điều hành / kiểm toán | bản tóm tắt không tên khách gửi `AUDIT_DIGEST_WEBHOOK_URL` / `ALERT_WEBHOOK_URL`; `bi/executive.auditExceptions` đếm đang mở theo cơ sở; trang `/audit-exceptions` (kiểm toán độc lập đọc được); giải trình ≥ 10 ký tự, quyền `SYS.AUDIT.EXCEPTION`, người bị nêu tên không tự giải trình | `hardening-18.spec` |
+| 68 | Hàng đợi webhook gửi đi + hàng chết | `webhook_deliveries` (CHECK URL http/https); mọi webhook cũ (cảnh báo bảo mật, giấy phép, điện nước, khảo sát điểm thấp) chuyển qua `OutboundWebhookService.enqueue`; gửi ngay một lần, lỗi thì thử lại 30 giây × 2ⁿ (trần 6 giờ, nhiễu 10%), quá `WEBHOOK_MAX_ATTEMPTS` (8) vào `DEAD`; nhận việc bằng `FOR UPDATE SKIP LOCKED` (nhiều worker không gửi trùng); chữ ký `X-LC-Signature` HMAC-SHA256 trên `timestamp.body` (`WEBHOOK_SIGNING_SECRET`), `X-LC-Delivery` để đối tác chống trùng; xem / gửi lại một hoặc hàng loạt (quản trị chuỗi, nhật ký `webhook.replay`); danh sách ẩn query của URL; trang `/admin/integrations` | `hardening-18.spec` |
+| 68 | Khoá API đối tác xoay không gián đoạn | `api_keys` (chỉ lưu SHA-256, so sánh hằng thời gian), gắn tài khoản dịch vụ (không gắn tài khoản quản trị) nên dùng chung phân quyền; header `X-API-Key` / `Authorization: ApiKey`; xoay: khoá mới dùng ngay, khoá cũ còn hiệu lực `graceHours` (mặc định `API_KEY_GRACE_HOURS` 24, tối đa 168), tắt sớm được; thu hồi có lý do; khoá hiện một lần; không dùng cho realtime; không áp bắt buộc 2 lớp cho khoá máy | `hardening-18.spec` |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
 - MCP chỉ có công cụ đọc; tài khoản AI dùng vai trò VIEWER và không có quyền ghi.
@@ -156,6 +165,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 65–68 (không làm lại)
+- Phí huỷ / không đến theo chính sách mã giá, miễn giảm cần `FO.FEE.WAIVE`; danh sách cọc đang giữ; giá sàn và nhật ký ghi đè giá (Phase 18).
+- Nghỉ việc đã khoá vĩnh viễn tài khoản gắn nhân viên và tăng `token_version` (PR 41); hợp đồng lao động có ngày kết thúc; chấm công chặn người nghỉ việc.
+- Báo cáo kiểm soát huỷ / hoàn / ghi đè giá (PR 70), cảnh báo huỷ / hoàn dồn dập trong ca (Phase 22), báo cáo khách đã đi còn nợ.
+- Webhook nhận vào (SePay / Casso) có HMAC và chống trùng; hàng đợi việc nặng BullMQ (Phase 52).
 
 ### Đã có sẵn trước Phase 61–64 (không làm lại)
 - Webhook VietQR (SePay / Casso) khớp tự động khoản chuyển khoản với yêu cầu thanh toán, chống ghi trùng `UNIQUE(provider, provider_txn_id)`, gán tay giao dịch chưa khớp.
@@ -236,6 +251,10 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 63 gửi cảnh báo thanh khoản qua tin nhắn: chưa (hiện trên trang dự báo và bảng điều hành).
 - 64 `SUPER_ADMIN`, `PROPERTY_MANAGER`: hệ thống dùng `ADMIN`, `MANAGER`; 2 lớp mặc định tự chọn đến khi đặt `MFA_ENFORCE_ROLES`. Kế toán không bị giới hạn mạng mặc định (làm từ xa), thêm vào `ONPREM_ROLES` nếu muốn.
 
+- 65 `SUPER_ADMIN` / `PROPERTY_MANAGER`: dùng `ADMIN` / `MANAGER`. Night Audit vẫn tự thu phí không đến như thường (không tự miễn để không có miễn phí không người chịu trách nhiệm): ngày bão, lễ tân đánh không đến miễn phí trên trang Bất khả kháng trước khi chạy. Tín dụng cọc chưa tự chuyển sang đặt phòng mới: lễ tân chuyển dòng / phiếu thu bằng chuyển folio có sẵn.
+- 66 "refresh token": hệ thống không có refresh token, phiên là JWT + `token_version` nên tăng phiên bản là thu hồi mọi token. Hết đình chỉ thì mở khoá tài khoản tay (Tài khoản > Mở khoá), không tự mở.
+- 68 webhook hoá đơn điện tử, xuất kế toán, khoá cửa: các tích hợp này hiện gọi ra theo yêu cầu (đồng bộ) hoặc chưa nối hãng, không phải webhook gửi đi; chỉ các webhook cảnh báo có sẵn được chuyển qua hàng đợi. Trợ lý MCP vẫn đăng nhập bằng tài khoản như cũ.
+
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
 - Jest từng bộ (chạy cả bộ một lần có lỗi chéo dữ liệu có từ trước, xem PR #79).
@@ -274,3 +293,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Mức tiền tối thiểu phải giữ của từng cơ sở và công ty (`COMPANY_MIN_CASH_RESERVE`); ngày trả lương (`PAYROLL_PAY_DAY`, mặc định 5) và nộp thuế (`TAX_PAY_DAY`, 20).
 - Bắt buộc 2 lớp cho vai trò nào và từ khi nào (`MFA_ENFORCE_ROLES`, đề xuất ADMIN,MANAGER,ACCOUNTANT sau khi mọi người đã bật); đặt `TOTP_ENC_KEY` riêng.
 - Dải mạng nội bộ (IP / CIDR) của từng cơ sở để giới hạn thu chi; ai được miễn; có giới hạn thêm kế toán không (`ONPREM_ROLES`).
+- Phase 65: ai được khai báo sự kiện bất khả kháng (mặc định quản lý cơ sở), trần giá hỗ trợ mặc định, số ngày giữ cọc (mặc định 365); có cho Night Audit tự miễn phí không đến trong sự kiện không (hiện: không).
+- Phase 66: định biên được duyệt từng bộ phận từng cơ sở; ai nhận cảnh báo nhân sự (`HR_ALERT_WEBHOOK_URL`); số ngày báo trước hợp đồng (30) và hạn đăng ký BHXH (30).
+- Phase 67: ngưỡng chia nhỏ giảm trừ / hoàn (`SPLIT_ACTION_THRESHOLD_VND`, mặc định 1.000.000 ₫); ai nhận bản tóm tắt mỗi đêm (`AUDIT_DIGEST_WEBHOOK_URL`).
+- Phase 68: đặt `WEBHOOK_SIGNING_SECRET` và gửi cho bên nhận; số lần thử trước khi vào hàng chết (`WEBHOOK_MAX_ATTEMPTS`, 8); đối tác nào cần khoá API và tài khoản dịch vụ cho từng đối tác.

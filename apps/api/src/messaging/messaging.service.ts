@@ -1,5 +1,6 @@
+import { OutboundWebhookService } from '../integrations/outbound-webhook.service';
 import { runsBackground } from '../common/runtime-role';
-import { BadRequestException, ConflictException, ForbiddenException, GoneException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, GoneException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { MessageChannel as C, MessageKind as K, MessageStatus as S, Prisma, PropertyKind, ReservationStatus, Role, type MessageTemplate } from '@lc/db';
 import { addDays, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
 import { randomBytes } from 'crypto';
@@ -49,6 +50,7 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
     private readonly audit: AuditService,
     private readonly redis: RedisService,
     private readonly rt: RealtimeGateway,
+    @Optional() private readonly hooks?: OutboundWebhookService,
   ) {
     this.zns = new ZnsProvider(prisma);
   }
@@ -337,7 +339,7 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
       // Phase 30: điểm thấp → báo riêng cho quản lý (realtime, nhật ký, webhook nếu cấu hình), không mời đánh giá công khai
       this.rt.emit([`property:${s.propertyId}`], 'guest.alert', { kind: 'survey', id: s.id, rating: dto.rating, recommend: dto.recommend ?? null, reservationCode: s.reservation.code });
       await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: 'guest', propertyId: s.propertyId, action: 'survey.escalated', entity: 'stay_survey', entityId: s.id, after: { rating: dto.rating, recommend: dto.recommend ?? null, reservation: s.reservation.code } }));
-      void escalateLowScore({ propertyId: s.propertyId, property: s.reservation.property.name, reservationCode: s.reservation.code, rating: dto.rating, recommend: dto.recommend ?? null });
+      void escalateLowScore(this.hooks, { propertyId: s.propertyId, property: s.reservation.property.name, reservationCode: s.reservation.code, rating: dto.rating, recommend: dto.recommend ?? null });
       return { thanks: true, needsAttention };
     }
     // điểm cao (4–5 sao và sẵn lòng giới thiệu 9–10 nếu có trả lời) → mời để lại đánh giá công khai
@@ -405,11 +407,11 @@ export function reviewLinks(v: unknown): { name: string; url: string }[] {
 }
 
 /** Gửi cảnh báo điểm thấp tới kênh quản lý (GUEST_ALERT_WEBHOOK_URL), không chặn khách nếu lỗi */
-async function escalateLowScore(p: { propertyId: string; property: string; reservationCode: string; rating: number; recommend: number | null }) {
+async function escalateLowScore(hooks: OutboundWebhookService | undefined, p: { propertyId: string; property: string; reservationCode: string; rating: number; recommend: number | null }) {
   const url = process.env.GUEST_ALERT_WEBHOOK_URL;
   if (!url) return;
   try {
-    await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'SURVEY_LOW_SCORE', ...p, at: new Date().toISOString() }), signal: AbortSignal.timeout(5000) });
+    await hooks?.enqueue('guest.low_score', url, { kind: 'SURVEY_LOW_SCORE', ...p });
   } catch {
     /* kênh cảnh báo lỗi: vẫn còn trên PMS (mục Khảo sát) */
   }

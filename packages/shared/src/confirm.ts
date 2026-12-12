@@ -36,6 +36,7 @@ export const CONFIRM_RULES = {
   'sys.room_toggle': { level: 1, label: 'Ngừng dùng, dùng lại phòng' },
   'sys.room_type_house_use': { level: 1, label: 'Chuyển loại phòng sang Nội bộ hoặc mở bán lại' },
   'sys.user_unlock': { level: 1, label: 'Mở khoá tài khoản' },
+  'hr.employee_offboard': { level: 1, label: 'Tạm đình chỉ / cho nghỉ việc (khoá tài khoản, gỡ lịch ca)' },
   'sys.discard_changes': { level: 1, label: 'Bỏ thay đổi chưa lưu' },
   'ch.fx_adjust': { level: 2, label: 'Khép chênh lệch tỷ giá' },
   'fo.guest_merge': { level: 2, label: 'Gộp hồ sơ khách' },
@@ -51,6 +52,7 @@ export const CONFIRM_RULES = {
   'hk.oos': { level: 2, label: 'Tạm ngừng phòng' },
   'gl.reverse': { level: 2, label: 'Đảo chứng từ' },
   'sys.user_lock': { level: 2, label: 'Khoá tài khoản' },
+  'sys.api_key_revoke': { level: 2, label: 'Thu hồi khoá API đối tác' },
   // Mức 3: không đảo ngược được hoặc có hệ quả pháp lý, tài chính
   'fo.night_audit': { level: 3, label: 'Chạy kiểm toán đêm' },
   'einv.issue': { level: 3, label: 'Phát hành hoá đơn điện tử' },
@@ -68,5 +70,5 @@ export const confirmLevel = (a: ConfirmAction): ConfirmLevel => CONFIRM_RULES[a]
 export const MIN_REASON = 3;
 /** Thao tác đụng tới tiền (huỷ dòng, điều chỉnh giảm, hoàn tiền mặt, giảm giá bill): lý do tối thiểu 10 ký tự, ghi nhật ký */
 export const MONEY_REASON = 10;
-export const MONEY_REASON_ACTIONS: readonly ConfirmAction[] = ['ch.void', 'ch.rebate', 'ch.refund', 'pos.discount', 'ch.fx_adjust'];
+export const MONEY_REASON_ACTIONS: readonly ConfirmAction[] = ['ch.void', 'ch.rebate', 'ch.refund', 'pos.discount', 'ch.fx_adjust', 'sys.api_key_revoke'];
 export const reasonMin = (a: ConfirmAction): number => (MONEY_REASON_ACTIONS.includes(a) ? MONEY_REASON : MIN_REASON);

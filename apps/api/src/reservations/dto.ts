@@ -82,6 +82,8 @@ export class CancelReservationDto {
   @IsString() @MinLength(3) reason: string;
   /** Phí huỷ thu vào folio (VND). Bỏ trống = không thu; thấp hơn chính sách cần quyền FO.FEE.WAIVE */
   @IsOptional() @Matches(/^\d{1,12}$/, { message: 'Phí phải là số nguyên VND' }) feeAmount?: string;
+  /** Phase 65: miễn / giảm phí theo sự kiện bất khả kháng đang hiệu lực (quyền FO.FM.ACTION) */
+  @IsOptional() @IsUUID() forceMajeureEventId?: string;
 }
 
 export class GuestPatch {
@@ -157,6 +159,7 @@ export class ListReservationsQuery {
 export class NoShowDto {
   @IsOptional() @IsString() @MaxLength(200) reason?: string;
   @IsOptional() @Matches(/^\d{1,12}$/, { message: 'Phí phải là số nguyên VND' }) feeAmount?: string;
+  @IsOptional() @IsUUID() forceMajeureEventId?: string;
 }
 export class FeeQuery {
   @IsIn(['CANCEL', 'NO_SHOW']) kind: 'CANCEL' | 'NO_SHOW';
@@ -230,4 +233,26 @@ export class WalkDto {
   @IsString() @MinLength(2) @MaxLength(200) destination: string;
   @IsString() @MinLength(3) @MaxLength(300) reason: string;
   @IsOptional() @Matches(/^\d{1,15}$/, { message: 'compensation phải là số nguyên VND' }) compensation?: string;
+}
+
+// ---------------------------------------------------------------- Phase 65: bất khả kháng
+export const FM_KINDS = ['TYPHOON', 'FLIGHT', 'FERRY', 'OTHER'] as const;
+export class DeclareForceMajeureDto {
+  @IsIn(FM_KINDS as unknown as string[]) kind: string;
+  @IsString() @MinLength(3) @MaxLength(120) title: string;
+  @Matches(DATE) startDate: string;
+  @Matches(DATE) endDate: string;
+  @IsOptional() @Matches(/^\d{1,12}$/, { message: 'Giá hỗ trợ phải là số nguyên VND' }) distressRate?: string;
+  @IsOptional() @IsInt() @Min(1) @Max(730) creditDays?: number;
+  @IsString() @MinLength(10) @MaxLength(500) reason: string;
+}
+export class FmDeferDepositDto {
+  @IsUUID() reservationId: string;
+  @IsString() @MinLength(10) @MaxLength(300) reason: string;
+}
+export class FmExtendDto {
+  @IsUUID() reservationId: string;
+  @Matches(DATE) checkOut: string;
+  @Matches(/^\d{1,12}$/, { message: 'Giá phải là số nguyên VND' }) rate: string;
+  @IsString() @MinLength(10) @MaxLength(300) reason: string;
 }

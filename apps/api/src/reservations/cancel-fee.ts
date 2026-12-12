@@ -1,9 +1,11 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import type { Property } from '@lc/db';
 import { fromDbDate, nightsBetween, type IsoDate } from '@lc/shared';
 import { AuthUser, hasPerm } from '../auth/auth.types';
 import type { FolioService } from '../folio/folio.service';
 import type { Tx } from '../prisma/prisma.service';
+import { ForceMajeureAction } from '@lc/db';
+import { activeEventTx, assertFmActor, fmReason, logFmActionTx } from './force-majeure';
 
 export type FeeKind = 'CANCEL' | 'NO_SHOW';
 export interface FeeQuote {
@@ -59,12 +61,23 @@ export async function quoteFee(tx: Tx, reservationId: string, kind: FeeKind, bus
 export async function chargeFee(
   tx: Tx,
   folio: FolioService,
-  a: { reservationId: string; code: string; property: Property; kind: FeeKind; feeAmount?: string; user?: AuthUser; actor?: string },
+  a: { reservationId: string; code: string; property: Property; kind: FeeKind; feeAmount?: string; user?: AuthUser; actor?: string; forceMajeureEventId?: string; reason?: string },
 ) {
+  if (a.feeAmount === undefined && a.forceMajeureEventId) throw new BadRequestException('Miễn phí theo bất khả kháng: nhập số phí thu (0 = miễn toàn bộ)');
   if (a.feeAmount === undefined) return null;
-  const q = await quoteFee(tx, a.reservationId, a.kind, fromDbDate(a.property.businessDate));
+  const bd = fromDbDate(a.property.businessDate);
+  const q = await quoteFee(tx, a.reservationId, a.kind, bd);
   const fee = BigInt(a.feeAmount);
-  if (fee < q.amount && a.user && !hasPerm(a.user, 'FO.FEE.WAIVE', a.property.id)) {
+  // Phase 65: trong sự kiện bất khả kháng đang hiệu lực (theo ngày kinh doanh hoặc ngày đến), lễ tân có FO.FM.ACTION được
+  // miễn / giảm phí mà không cần FO.FEE.WAIVE; phần miễn ghi force_majeure_actions để báo cáo tách khỏi giảm giá thường.
+  if (a.forceMajeureEventId) {
+    assertFmActor(a.user, a.property.id);
+    const res = await tx.reservation.findUniqueOrThrow({ where: { id: a.reservationId }, select: { checkIn: true } });
+    const ev = await activeEventTx(tx, { eventId: a.forceMajeureEventId, propertyId: a.property.id, dates: [bd, fromDbDate(res.checkIn)] });
+    const reason = fmReason(a.reason);
+    if (fee > q.amount) throw new BadRequestException('Phí thu không vượt chính sách');
+    if (fee < q.amount) await logFmActionTx(tx, { eventId: ev.id, propertyId: a.property.id, reservationId: a.reservationId, action: ForceMajeureAction.WAIVE_FEE, amount: q.amount - fee, reason, actor: a.user.username, detail: { kind: a.kind, policy: q.policy, policyFee: q.amount.toString(), charged: fee.toString(), event: ev.title } });
+  } else if (fee < q.amount && a.user && !hasPerm(a.user, 'FO.FEE.WAIVE', a.property.id)) {
     throw new ForbiddenException(`Chính sách thu ${q.amount.toLocaleString('vi-VN')} ₫ (${q.policy}). Miễn hoặc giảm phí cần quản lý duyệt`);
   }
   if (fee === 0n) return { ...q, charged: 0n };
