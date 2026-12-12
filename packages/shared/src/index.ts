@@ -24,3 +24,4 @@ export * from './ops';
 export * from './finance-ops';
 export * from './tax-ops';
 export * from './governance';
+export * from './margin-ops';
