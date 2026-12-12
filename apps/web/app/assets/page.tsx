@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { dmy } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { BASIS_VI, KIND_VI, STATUS_VI } from './labels';
-import { AssetDialog, DisposeDialog, EditAssetDialog, PostTemplateDialog, ReverseRunButton, RuleDialog, RunDepreciationButton, RunRuleButton, TemplateDialog } from './assets-client';
+import { AssetDialog, DisposeDialog, EditAssetDialog, PostTemplateDialog, ReverseRunButton, RuleDialog, RunDepreciationButton, RunRuleButton, TemplateDialog, TransferDialog } from './assets-client';
 
 const TABS = [
   ['list', 'Tài sản'],
@@ -58,7 +58,7 @@ export default async function AssetsPage({ searchParams: sp }: { searchParams: S
         actions={canEdit && tab === 'list' ? <AssetDialog props={props} suppliers={await api<Supplier[]>('/accounting/suppliers').catch(() => [] as Supplier[])} defaultProperty={pid} /> : undefined}
       />
       <LinkTabs active={tab} items={TABS.map(([k, label]) => ({ key: k, label, href: `/assets?${new URLSearchParams({ tab: k, ...(pid ? { property: pid } : {}) })}` }))} />
-      {tab === 'list' && <ListTab pid={pid} status={sp.status} chips={PropertyChips} href={href} pname={pname} canEdit={canEdit} today={today} />}
+      {tab === 'list' && <ListTab props={props} pid={pid} status={sp.status} chips={PropertyChips} href={href} pname={pname} canEdit={canEdit} today={today} />}
       {tab === 'depreciation' && <DepTab pid={pid} period={period} chips={PropertyChips} nav={PeriodNav} pname={pname} canEdit={canEdit} today={today} />}
       {tab === 'templates' && <TemplatesTab props={props} pname={pname} canEdit={canEdit} chain={chain} today={today} />}
       {tab === 'allocation' && <AllocationTab props={props} period={period} nav={PeriodNav} pname={pname} chain={chain} />}
@@ -66,7 +66,7 @@ export default async function AssetsPage({ searchParams: sp }: { searchParams: S
   );
 }
 
-async function ListTab({ pid, status, chips, href, pname, canEdit, today }: { pid: string; status?: string; chips: React.ReactNode; href: (p: Partial<SP>) => string; pname: (id: string | null) => string; canEdit: boolean; today: string }) {
+async function ListTab({ pid, status, chips, href, pname, canEdit, today, props }: { props: Property[]; pid: string; status?: string; chips: React.ReactNode; href: (p: Partial<SP>) => string; pname: (id: string | null) => string; canEdit: boolean; today: string }) {
   const q = new URLSearchParams(Object.entries({ propertyId: pid, status }).filter(([, v]) => v) as [string, string][]);
   const rows = await api<AssetRow[]>(`/assets?${q}`).catch(() => [] as AssetRow[]);
   const live = rows.filter((r) => r.status !== 'DISPOSED');
@@ -104,7 +104,7 @@ async function ListTab({ pid, status, chips, href, pname, canEdit, today }: { pi
                 <TableCell className="text-right"><Money value={r.bookValue} /></TableCell>
                 <TableCell className="whitespace-nowrap text-sm tabular-nums">{r.monthsPosted}/{r.months} tháng<div className="text-xs text-muted-foreground">từ {r.startMonth.slice(5)}/{r.startMonth.slice(0, 4)}</div></TableCell>
                 <TableCell><Badge variant={r.status === 'ACTIVE' ? 'default' : r.status === 'DISPOSED' ? 'outline' : 'secondary'}>{STATUS_VI[r.status]}</Badge>{r.disposedOn && <div className="text-xs text-muted-foreground">{dmy(r.disposedOn)}</div>}</TableCell>
-                <TableCell className="space-x-1 whitespace-nowrap text-right">{canEdit && r.status !== 'DISPOSED' && <><EditAssetDialog asset={r} /><DisposeDialog asset={r} today={today} /></>}</TableCell>
+                <TableCell className="space-x-1 whitespace-nowrap text-right">{canEdit && r.status !== 'DISPOSED' && <><EditAssetDialog asset={r} /><TransferDialog asset={r} props={props} today={today} /><DisposeDialog asset={r} today={today} /></>}</TableCell>
               </TableRow>
             ))}
           </TableBody>

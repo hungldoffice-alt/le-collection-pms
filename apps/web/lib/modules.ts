@@ -1,4 +1,4 @@
-import { GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
+import { ArrowBigUpDash, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
 import { permImplies } from './perm';
 import type { Me } from './api';
 
@@ -44,6 +44,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/tape-chart', label: 'Lịch phòng', icon: ChartGantt, roles: [FO, MG, HK, AC, SA, VW] },
       { href: '/reservations', label: 'Đặt phòng', icon: CalendarCheck, roles: [FO, MG, SA, AC, VW] },
       { href: '/overbook', label: 'Bán vượt', icon: CalendarPlus, roles: [FO, MG, SA] },
+      { href: '/upsell', label: 'Mời nâng hạng phòng', icon: ArrowBigUpDash, roles: [FO, MG, SA] },
       { href: '/guests', label: 'Khách hàng', icon: BookUser, roles: [FO, MG, SA] },
       { href: '/hotel-status', label: 'Sơ đồ phòng', icon: LayoutGrid, roles: [FO, MG, HK, VW] },
       { href: '/ws/cashier', label: 'Thu ngân', icon: Banknote, roles: [FO, MG, AC] },

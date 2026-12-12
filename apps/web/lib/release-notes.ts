@@ -23,6 +23,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-9',
+    date: '2026-12-12',
+    title: 'Điều chuyển tài sản, cảnh báo điện nước, mời nâng hạng phòng',
+    prs: 'Gia cố Phase 53–56',
+    items: [
+      { kind: 'Mới', text: 'Tài sản: ghi nhóm (nội thất, dụng cụ, CNTT…), số serial, ngày hết bảo hành. Nút Điều chuyển chuyển tài sản sang cơ sở khác, tự ghi bút toán nguyên giá và hao mòn; khấu hao tháng sau tính cho cơ sở nhận.', roles: [AC, MG] },
+      { kind: 'Thay đổi', text: 'Báo cáo Lãi lỗ toàn chuỗi: khấu hao tài sản cố định tách xuống dưới GOP, thêm cột Sau khấu hao.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Chỉ số điện, nước, gas, dầu: khi tiêu thụ trên mỗi đêm phòng có khách tăng quá ngưỡng so với các kỳ trước, trang Chi phí cơ sở hiện cảnh báo để kỹ thuật kiểm tra rò rỉ và ghi kết quả.', roles: [AC, MG, HK] },
+      { kind: 'Mới', text: 'Trang Mời nâng hạng phòng: tạo lời mời cho khách đến trong 1–2 ngày tới khi hạng cao hơn còn trống, chép link gửi khách. Khách bấm nhận thì hệ thống tự đổi phòng và ghi phụ thu vào folio.', roles: [FO, MG, SA] },
+      { kind: 'Mới', text: 'Công ty, cơ sở: có thể khai báo pháp nhân riêng cho cơ sở thuộc công ty khác (MST, tài khoản nhận tiền). Mặc định mọi cơ sở vẫn thuộc công ty chính, không có gì thay đổi.', roles: [MG, AC] },
+    ],
+  },
+  {
     id: '2026-12-12-8',
     date: '2026-12-12',
     title: 'Đối chiếu mua hàng, việc sự kiện theo bộ phận, chứng chỉ quy trình',

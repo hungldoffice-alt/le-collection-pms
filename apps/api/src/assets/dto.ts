@@ -17,6 +17,8 @@ export const KIND_ACCOUNTS: Record<AssetKind, { asset: string; accum: string | n
   PREPAID: { asset: '242', accum: null },
 };
 
+export const ASSET_CATEGORIES = ['FFE', 'OSE', 'IT', 'VEHICLE', 'BUILDING', 'OTHER'];
+
 export class AssetDto {
   @IsString() @Matches(/^[A-Z0-9_.-]{2,30}$/, { message: 'Mã tài sản: chữ in hoa, số, dấu - _ . (2–30 ký tự)' }) code!: string;
   @IsString() @MinLength(2) @MaxLength(200) name!: string;
@@ -39,6 +41,11 @@ export class AssetDto {
   @IsIn(ASSET_SOURCES) source!: AssetSource;
   @IsOptional() @IsUUID() supplierId?: string;
   @IsOptional() @IsString() @MaxLength(500) note?: string;
+  /** Phase 53: nhóm FF&E / OS&E, phòng đang đặt, số sê-ri, hạn bảo hành */
+  @IsOptional() @IsIn(ASSET_CATEGORIES) category?: string;
+  @IsOptional() @IsUUID() roomId?: string | null;
+  @IsOptional() @IsString() @MaxLength(60) serialNo?: string;
+  @IsOptional() @IsDateString() warrantyExpiresAt?: string | null;
 }
 
 export class UpdateAssetDto {
@@ -47,6 +54,18 @@ export class UpdateAssetDto {
   @IsOptional() @IsString() @MaxLength(100) location?: string;
   @IsOptional() @Matches(ACCOUNT) expenseAccount?: string;
   @IsOptional() @IsString() @MaxLength(500) note?: string;
+  /** Phase 53: nhóm FF&E / OS&E, phòng đang đặt, số sê-ri, hạn bảo hành */
+  @IsOptional() @IsIn(ASSET_CATEGORIES) category?: string;
+  @IsOptional() @IsUUID() roomId?: string | null;
+  @IsOptional() @IsString() @MaxLength(60) serialNo?: string;
+  @IsOptional() @IsDateString() warrantyExpiresAt?: string | null;
+}
+
+export class TransferAssetDto {
+  @IsString() toPropertyId!: string;
+  @IsDateString() date!: string;
+  @IsString() @MinLength(5) @MaxLength(300) reason!: string;
+  @IsOptional() @IsUUID() roomId?: string;
 }
 
 export class DisposeDto {

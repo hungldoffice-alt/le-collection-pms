@@ -6,7 +6,7 @@ import { R } from '../auth/decorators';
 import { LedgerService, type PostLine } from '../accounting/ledger.service';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { EXPENSE_PREFIXES, KIND_ACCOUNTS, type AssetDto, type DisposeDto, type UpdateAssetDto } from './dto';
+import { EXPENSE_PREFIXES, KIND_ACCOUNTS, type AssetDto, type DisposeDto, type TransferAssetDto, type UpdateAssetDto } from './dto';
 import { lastDay, monthsBetween, monthlyAmount, prevPeriod } from './period';
 
 const ACQUIRE: Record<string, { account: string; voucher: VoucherType } | null> = {
@@ -59,11 +59,16 @@ export class AssetsService {
     if (!a?.isPostable || !a.isActive) throw new BadRequestException(`${what}: TK ${code} không có hoặc là tài khoản tổng hợp`);
   }
 
+  private async assertRoom(roomId: string, propertyId: string) {
+    const r = await this.prisma.room.findUnique({ where: { id: roomId }, select: { propertyId: true } });
+    if (!r || r.propertyId !== propertyId) throw new BadRequestException('Phòng không thuộc cơ sở của tài sản');
+  }
+
   private view(a: WithDeps) {
     const posted = a.depreciations.reduce((s, d) => s + d.amount, 0n);
     const accum = a.openingAccum + posted;
     const last = a.depreciations.map((d) => d.period).sort().at(-1) ?? null;
-    return { ...a, acquiredOn: fromDbDate(a.acquiredOn), disposedOn: a.disposedOn ? fromDbDate(a.disposedOn) : null, accumulated: accum, bookValue: a.cost - accum, monthsPosted: a.depreciations.length, lastPeriod: last, depreciations: undefined };
+    return { ...a, acquiredOn: fromDbDate(a.acquiredOn), disposedOn: a.disposedOn ? fromDbDate(a.disposedOn) : null, warrantyExpiresAt: a.warrantyExpiresAt ? fromDbDate(a.warrantyExpiresAt) : null, accumulated: accum, bookValue: a.cost - accum, monthsPosted: a.depreciations.length, lastPeriod: last, depreciations: undefined };
   }
 
   async list(u: AuthUser, q: { propertyId?: string; status?: AssetStatus; kind?: string }) {
@@ -118,6 +123,7 @@ export class AssetsService {
     const acquiredOn = dto.acquiredOn.slice(0, 10) as IsoDate;
     const startMonth = dto.startMonth ?? acquiredOn.slice(0, 7);
     if (startMonth < acquiredOn.slice(0, 7) && dto.source !== 'OPENING') throw new BadRequestException('Tháng bắt đầu khấu hao không trước tháng mua');
+    if (dto.roomId) await this.assertRoom(dto.roomId, dto.propertyId);
 
     return this.prisma.$transaction(async (tx) => {
       const a = await tx.asset.create({
@@ -140,6 +146,10 @@ export class AssetsService {
           supplierId: dto.supplierId ?? null,
           status: openingAccum === cost ? AssetStatus.FULLY_DEPRECIATED : AssetStatus.ACTIVE,
           note: dto.note ?? null,
+          category: dto.category ?? null,
+          roomId: dto.roomId ?? null,
+          serialNo: dto.serialNo?.trim() || null,
+          warrantyExpiresAt: dto.warrantyExpiresAt ? toDbDate(dto.warrantyExpiresAt.slice(0, 10) as IsoDate) : null,
           createdBy: u.username,
         },
       });
@@ -171,8 +181,10 @@ export class AssetsService {
     if (!a) throw new NotFoundException('Không có tài sản');
     this.assert(u, a.propertyId);
     if (dto.expenseAccount) await this.assertAccount(dto.expenseAccount, 'TK chi phí', EXPENSE_PREFIXES);
+    if (dto.roomId) await this.assertRoom(dto.roomId, a.propertyId);
+    const { warrantyExpiresAt, ...rest } = dto;
     return this.prisma.$transaction(async (tx) => {
-      const n = await tx.asset.update({ where: { id }, data: dto });
+      const n = await tx.asset.update({ where: { id }, data: { ...rest, ...(warrantyExpiresAt !== undefined ? { warrantyExpiresAt: warrantyExpiresAt ? toDbDate(warrantyExpiresAt.slice(0, 10) as IsoDate) : null } : {}) } });
       await this.audit.log(tx, { actor: u.username, propertyId: a.propertyId, action: 'asset.update', entity: 'asset', entityId: id, before: a, after: n });
       return n;
     });
@@ -312,5 +324,52 @@ export class AssetsService {
       return { ...n, bookValue: nbv, voucherNo };
     });
   }
-}
 
+  /**
+   * Phase 53: chuyển tài sản sang cơ sở khác cùng công ty. Bút toán chuyển nguyên giá và hao mòn luỹ kế theo cơ sở
+   * (cùng tài khoản, khác cơ sở); khấu hao các kỳ sau ghi cho cơ sở mới. Cần quyền kế toán ở cả hai cơ sở; nhật ký.
+   */
+  async transfer(u: AuthUser, id: string, dto: TransferAssetDto) {
+    const date = dto.date.slice(0, 10) as IsoDate;
+    const pre = await this.prisma.asset.findUnique({ where: { id } });
+    if (!pre) throw new NotFoundException('Không có tài sản');
+    this.assert(u, pre.propertyId);
+    this.assert(u, dto.toPropertyId);
+    if (pre.propertyId === dto.toPropertyId) throw new BadRequestException('Cơ sở nhận phải khác cơ sở hiện tại');
+    if (!(await this.prisma.property.findUnique({ where: { id: dto.toPropertyId }, select: { id: true } }))) throw new BadRequestException('Không có cơ sở nhận');
+    if (dto.roomId) await this.assertRoom(dto.roomId, dto.toPropertyId);
+    return this.prisma.$transaction(async (tx) => {
+      for (const pid of [pre.propertyId, dto.toPropertyId].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'dep:' + pid}))`;
+      const a = await tx.asset.findUniqueOrThrow({ where: { id }, include: { depreciations: true } });
+      if (a.propertyId !== pre.propertyId) throw new ConflictException('Tài sản vừa được chuyển');
+      if (a.status === AssetStatus.DISPOSED) throw new ConflictException('Tài sản đã thanh lý');
+      if (date < fromDbDate(a.acquiredOn)) throw new BadRequestException('Ngày chuyển trước ngày mua');
+      const late = a.depreciations.find((d) => d.period >= date.slice(0, 7));
+      if (late) throw new ConflictException(`Đã ghi khấu hao kỳ ${late.period} ở cơ sở cũ: chuyển từ tháng sau hoặc huỷ lần chạy đó`);
+      const accum = a.openingAccum + a.depreciations.reduce((s, d) => s + d.amount, 0n);
+      const d = `Chuyển ${a.code} ${a.name}: ${a.propertyId} → ${dto.toPropertyId}`;
+      // Có TK hao mòn: chuyển nguyên giá và hao mòn; công cụ / trả trước (242): chuyển giá trị còn lại
+      const lines: PostLine[] = a.accumAccount
+        ? [
+            { account: a.assetAccount, debit: a.cost, description: d, propertyId: dto.toPropertyId },
+            { account: a.assetAccount, credit: a.cost, description: d, propertyId: a.propertyId },
+            ...(accum > 0n ? [{ account: a.accumAccount, debit: accum, description: d, propertyId: a.propertyId }, { account: a.accumAccount, credit: accum, description: d, propertyId: dto.toPropertyId }] : []),
+          ]
+        : [
+            { account: a.assetAccount, debit: a.cost - accum, description: d, propertyId: dto.toPropertyId },
+            { account: a.assetAccount, credit: a.cost - accum, description: d, propertyId: a.propertyId },
+          ];
+      let entryId: string | null = null;
+      let voucherNo: string | null = null;
+      if (lines.some((l) => (l.debit ?? 0n) > 0n)) {
+        const e = await this.ledger.postTx(tx, { voucherType: 'TH', postingDate: date, propertyId: dto.toPropertyId, description: `${d}: ${dto.reason}`, source: SRC_ASSET, sourceRef: `TRANSFER:${a.id}:${date}`, actor: u.username, lines });
+        entryId = e.id;
+        voucherNo = e.voucherNo;
+      }
+      const t = await tx.assetTransfer.create({ data: { assetId: a.id, fromPropertyId: a.propertyId, toPropertyId: dto.toPropertyId, transferDate: toDbDate(date), cost: a.cost, accumulated: accum, glEntryId: entryId, reason: dto.reason.trim(), createdBy: u.username } });
+      const n = await tx.asset.update({ where: { id }, data: { propertyId: dto.toPropertyId, roomId: dto.roomId ?? null } });
+      await this.audit.log(tx, { actor: u.username, propertyId: dto.toPropertyId, action: 'asset.transfer', entity: 'asset', entityId: id, before: { propertyId: a.propertyId, roomId: a.roomId }, after: { propertyId: n.propertyId, roomId: n.roomId, date, reason: dto.reason, voucherNo, transferId: t.id }, sensitive: true });
+      return { ...n, voucherNo, accumulated: accum, bookValue: a.cost - accum };
+    });
+  }
+}

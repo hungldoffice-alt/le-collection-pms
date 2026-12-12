@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { PROPERTY_COOKIE, propertyParam } from './lib/property-pages';
 
 /**
- * Chưa đăng nhập thì chuyển về /login. Trang đặt phòng (/book), QR thanh toán (/pay) và QR concierge trong phòng (/stay), khảo sát sau lưu trú (/survey)
+ * Chưa đăng nhập thì chuyển về /login. Trang đặt phòng (/book), QR thanh toán (/pay) và QR concierge trong phòng (/stay), khảo sát sau lưu trú (/survey), lời mời nâng hạng phòng (/upgrade)
  * của khách công khai. Trang /stay, /survey gắn header x-lc-guest để layout bỏ thanh điều hướng PMS.
  */
 export function middleware(req: NextRequest) {
@@ -13,7 +13,7 @@ export function middleware(req: NextRequest) {
     headers.set('x-lc-guest', '1');
     return NextResponse.next({ request: { headers } });
   }
-  if (pathname.startsWith('/stay/') || pathname.startsWith('/survey/')) {
+  if (pathname.startsWith('/stay/') || pathname.startsWith('/survey/') || pathname.startsWith('/upgrade/')) {
     const headers = new Headers(req.headers);
     headers.set('x-lc-guest', '1');
     return NextResponse.next({ request: { headers } });

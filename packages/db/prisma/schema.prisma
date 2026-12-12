@@ -42,6 +42,9 @@ model Property {
   address         String?
   /// Tên ngắn trên chip, chọn cơ sở (Boutique, Garden…); trống = tự rút từ mã
   shortName       String?        @map("short_name")
+  /// Phase 56: pháp nhân sở hữu / vận hành cơ sở. Trống = công ty chính (company_profile), mặc định cho mọi cơ sở hiện có.
+  organizationId  String?        @map("organization_id") @db.Uuid
+  organization    Organization?  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   status          PropertyStatus @default(ACTIVE)
   openedOn        DateTime?      @map("opened_on") @db.Date
   closedOn        DateTime?      @map("closed_on") @db.Date
@@ -92,6 +95,8 @@ model RoomType {
   eventBlocks   EventRoomBlock[]
   ratePrices    RatePlanPrice[]
   restrictions  SellRestriction[]
+  upgradeFrom   UpgradeOffer[]    @relation("UpgradeFrom")
+  upgradeTo     UpgradeOffer[]    @relation("UpgradeTo")
 
   @@unique([propertyId, code])
   @@map("room_types")
@@ -129,11 +134,13 @@ model Room {
   roomType      RoomType           @relation(fields: [roomTypeId], references: [id])
   guestRequests GuestRequest[]
 
-  parents   RoomRelationship[] @relation("child")
-  children  RoomRelationship[] @relation("parent")
-  nights    RoomNight[]
-  stays     ReservationRoom[]
-  occupants StayOccupant[]
+  parents       RoomRelationship[] @relation("child")
+  children      RoomRelationship[] @relation("parent")
+  nights        RoomNight[]
+  stays         ReservationRoom[]
+  occupants     StayOccupant[]
+  assets        Asset[]
+  upgradeOffers UpgradeOffer[]     @relation("UpgradeOfferRoom")
 
   @@unique([propertyId, number])
   @@map("rooms")
@@ -302,6 +309,8 @@ model Reservation {
   survey             StaySurvey?
   ratePlan           RatePlan?            @relation(fields: [ratePlanId], references: [id], onDelete: Restrict)
   services           ReservationService[]
+
+  upgradeOffers UpgradeOffer[]
 
   @@index([propertyId, checkIn])
   @@index([propertyId, status, checkIn, checkOut])
@@ -491,6 +500,38 @@ model CompanyProfile {
   updatedBy      String?   @map("updated_by")
 
   @@map("company_profile")
+}
+
+enum OrganizationKind {
+  OWNED // công ty con / pháp nhân riêng của chủ đầu tư
+  MANAGED // chủ sở hữu khác, Le Collection quản lý vận hành
+  FRANCHISE // nhượng quyền thương hiệu
+}
+
+/// Phase 56: pháp nhân riêng cho cơ sở (MST, địa chỉ, tài khoản nhận tiền, logo). Cơ sở không gắn = công ty chính.
+model Organization {
+  id              String           @id @default(uuid()) @db.Uuid
+  code            String           @unique
+  name            String
+  taxCode         String           @unique @map("tax_code")
+  address         String
+  kind            OrganizationKind @default(OWNED)
+  legalRep        String?          @map("legal_rep")
+  phone           String?
+  email           String?
+  bankBin         String?          @map("bank_bin")
+  bankAccountNo   String?          @map("bank_account_no")
+  bankAccountName String?          @map("bank_account_name")
+  logoPath        String?          @map("logo_path") // đường dẫn ảnh trong web /public/brand
+  /// Đã có tài khoản hoá đơn điện tử, ký hiệu riêng của pháp nhân này: chưa bật thì không xuất hoá đơn cho cơ sở gắn với nó
+  einvoiceReady   Boolean          @default(false) @map("einvoice_ready")
+  isActive        Boolean          @default(true) @map("is_active")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  updatedBy       String?          @map("updated_by")
+  properties      Property[]
+
+  @@map("organizations")
 }
 
 /// Ký hiệu hoá đơn của từng cơ sở: mẫu số 1 (GTGT) + C + năm + M + 2 chữ tự đặt, ví dụ 1C26MGD.
@@ -1788,6 +1829,87 @@ model SopCertification {
   @@map("sop_certifications")
 }
 
+/// Phase 53: chuyển tài sản giữa các cơ sở (bút toán chuyển nguyên giá / hao mòn theo cơ sở, nhật ký)
+model AssetTransfer {
+  id             String   @id @default(uuid()) @db.Uuid
+  assetId        String   @map("asset_id") @db.Uuid
+  fromPropertyId String   @map("from_property_id")
+  toPropertyId   String   @map("to_property_id")
+  transferDate   DateTime @map("transfer_date") @db.Date
+  cost           BigInt
+  accumulated    BigInt
+  glEntryId      String?  @map("gl_entry_id") @db.Uuid
+  reason         String
+  createdBy      String   @map("created_by")
+  createdAt      DateTime @default(now()) @map("created_at")
+  asset          Asset    @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  @@index([assetId])
+  @@map("asset_transfers")
+}
+
+/// Phase 54: tiêu thụ điện / nước / nhiên liệu tăng bất thường theo đêm phòng có khách
+model UtilityAlert {
+  id          String    @id @default(uuid()) @db.Uuid
+  propertyId  String    @map("property_id")
+  readingId   String    @unique @map("reading_id") @db.Uuid
+  meter       String
+  meterCode   String    @map("meter_code")
+  periodFrom  DateTime  @map("period_from") @db.Date
+  periodTo    DateTime  @map("period_to") @db.Date
+  usage       Decimal   @db.Decimal(19, 3)
+  roomNights  Int       @map("room_nights")
+  perUnit     Decimal   @map("per_unit") @db.Decimal(19, 4) // trên mỗi đêm phòng có khách (hoặc mỗi ngày khi không có khách)
+  baseline    Decimal   @db.Decimal(19, 4)
+  increasePct Decimal   @map("increase_pct") @db.Decimal(9, 2)
+  basis       String // ORN | DAY
+  ackBy       String?   @map("ack_by")
+  ackAt       DateTime? @map("ack_at")
+  ackNote     String?   @map("ack_note")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([propertyId, createdAt])
+  @@map("utility_alerts")
+}
+
+enum UpgradeOfferStatus {
+  OFFERED
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  CANCELLED
+}
+
+/// Phase 55: mời nâng hạng phòng trước ngày đến (24–48 giờ), chỉ khi hạng cao hơn còn dư phòng
+model UpgradeOffer {
+  id                String             @id @default(uuid()) @db.Uuid
+  propertyId        String             @map("property_id")
+  reservationId     String             @map("reservation_id") @db.Uuid
+  reservationRoomId String             @map("reservation_room_id") @db.Uuid
+  fromRoomTypeId    String             @map("from_room_type_id") @db.Uuid
+  toRoomTypeId      String             @map("to_room_type_id") @db.Uuid
+  nights            Int
+  pricePerNight     BigInt             @map("price_per_night") // phụ thu mỗi đêm, đã gồm phí và VAT
+  total             BigInt
+  token             String             @unique
+  status            UpgradeOfferStatus @default(OFFERED)
+  expiresAt         DateTime           @map("expires_at")
+  acceptedAt        DateTime?          @map("accepted_at")
+  acceptedBy        String?            @map("accepted_by") // GUEST hoặc tên đăng nhập lễ tân
+  roomId            String?            @map("room_id") @db.Uuid // phòng mới khi nhận
+  folioLineId       String?            @map("folio_line_id") @db.Uuid
+  createdBy         String             @map("created_by")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  reservation       Reservation        @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  fromRoomType      RoomType           @relation("UpgradeFrom", fields: [fromRoomTypeId], references: [id], onDelete: Restrict)
+  toRoomType        RoomType           @relation("UpgradeTo", fields: [toRoomTypeId], references: [id], onDelete: Restrict)
+  room              Room?              @relation("UpgradeOfferRoom", fields: [roomId], references: [id], onDelete: Restrict)
+
+  @@index([propertyId, status])
+  @@index([reservationId])
+  @@map("upgrade_offers")
+}
+
 model BeoVersion {
   id       String   @id @default(uuid()) @db.Uuid
   eventId  String   @map("event_id") @db.Uuid
@@ -2489,32 +2611,39 @@ enum AssetStatus {
 
 /// Tài sản dài hạn: khấu hao / phân bổ đường thẳng theo tháng, ghi sổ tự động mỗi kỳ.
 model Asset {
-  id             String              @id @default(uuid()) @db.Uuid
-  code           String              @unique
-  name           String
-  kind           AssetKind
-  propertyId     String              @map("property_id")
-  usaliDept      String?             @map("usali_dept")
-  location       String?
-  assetAccount   String              @map("asset_account") // 211 / 213 / 242
-  accumAccount   String?             @map("accum_account") // 2141 / 2143; CCDC, trả trước: ghi Có thẳng 242
-  expenseAccount String              @map("expense_account")
-  cost           BigInt
-  openingAccum   BigInt              @default(0) @map("opening_accum") // hao mòn luỹ kế khi đưa vào sổ (tài sản cũ)
-  months         Int // thời gian khấu hao / phân bổ (tháng)
-  startMonth     String              @map("start_month") // YYYY-MM: tháng bắt đầu khấu hao
-  acquiredOn     DateTime            @map("acquired_on") @db.Date
-  source         String // OPENING | CASH | BANK | PAYABLE | STOCK
-  supplierId     String?             @map("supplier_id") @db.Uuid
-  status         AssetStatus         @default(ACTIVE)
-  acquireEntryId String?             @map("acquire_entry_id") @db.Uuid
-  disposedOn     DateTime?           @map("disposed_on") @db.Date
-  disposeEntryId String?             @map("dispose_entry_id") @db.Uuid
-  note           String?
-  createdBy      String?             @map("created_by")
-  createdAt      DateTime            @default(now()) @map("created_at")
-  property       Property            @relation(fields: [propertyId], references: [id])
-  depreciations  AssetDepreciation[]
+  id                String              @id @default(uuid()) @db.Uuid
+  code              String              @unique
+  name              String
+  kind              AssetKind
+  propertyId        String              @map("property_id")
+  usaliDept         String?             @map("usali_dept")
+  location          String?
+  assetAccount      String              @map("asset_account") // 211 / 213 / 242
+  accumAccount      String?             @map("accum_account") // 2141 / 2143; CCDC, trả trước: ghi Có thẳng 242
+  expenseAccount    String              @map("expense_account")
+  cost              BigInt
+  openingAccum      BigInt              @default(0) @map("opening_accum") // hao mòn luỹ kế khi đưa vào sổ (tài sản cũ)
+  months            Int // thời gian khấu hao / phân bổ (tháng)
+  startMonth        String              @map("start_month") // YYYY-MM: tháng bắt đầu khấu hao
+  acquiredOn        DateTime            @map("acquired_on") @db.Date
+  source            String // OPENING | CASH | BANK | PAYABLE | STOCK
+  supplierId        String?             @map("supplier_id") @db.Uuid
+  status            AssetStatus         @default(ACTIVE)
+  acquireEntryId    String?             @map("acquire_entry_id") @db.Uuid
+  disposedOn        DateTime?           @map("disposed_on") @db.Date
+  disposeEntryId    String?             @map("dispose_entry_id") @db.Uuid
+  note              String?
+  /// Phase 53: FF&E / OS&E, gắn phòng, bảo hành
+  category          String? // FFE, OSE, IT, VEHICLE, BUILDING, OTHER
+  roomId            String?             @map("room_id") @db.Uuid
+  serialNo          String?             @map("serial_no")
+  warrantyExpiresAt DateTime?           @map("warranty_expires_at") @db.Date
+  room              Room?               @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  transfers         AssetTransfer[]
+  createdBy         String?             @map("created_by")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  property          Property            @relation(fields: [propertyId], references: [id])
+  depreciations     AssetDepreciation[]
 
   @@index([propertyId, status])
   @@map("assets")

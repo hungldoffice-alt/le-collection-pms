@@ -81,6 +81,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `FO.RES.NEW` | Tạo đặt phòng, đặt chờ, sao chép, đặt theo hợp đồng / đoàn | ✓ | ✓ |  |  |  |  | ✓ |  |  |
 | `FO.RES.EDIT` | Sửa đặt phòng: đổi phòng, đổi ngày, giường phụ, ở ghép, dịch vụ kèm | ✓ | ✓ |  | ✓ |  |  | ✓ |  |  |
 | `FO.RES.RATE` | Đổi giá phòng thủ công | ✓ | ✓ |  |  |  |  |  |  |  |
+| `FO.UPSELL` | Mời khách nâng hạng phòng trước khi đến, nhận / huỷ lời mời thay khách | ✓ | ✓ |  |  |  |  | ✓ |  |  |
 | `FO.RES.RESTRICTION` | Nhận đặt phòng vi phạm giới hạn bán (ngừng bán, CTA, CTD, số đêm tối thiểu / tối đa), có lý do | ✓ |  |  |  |  |  |  |  |  |
 | `FO.RES.OVERBOOK` | Bán vượt: nhận đặt phòng theo hạng khi hết phòng (trong giới hạn bán vượt), chuyển khách sang nơi khác | ✓ |  |  |  |  |  |  |  |  |
 | `RM.OVERBOOK.LIMIT` | Đặt giới hạn bán vượt theo hạng phòng và ngày | ✓ |  |  |  |  |  |  |  |  |
@@ -115,6 +116,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `HK.ASSIGN` | Phân công dọn phòng | ✓ | ✓ |  |  |  |  |  |  |  |
 | `HK.OOO` | Khoá phòng hỏng (OOO / OOS) và trả lại | ✓ | ✓ |  |  |  |  |  |  |  |
 | `HK.LINEN` | Giao nhận đồ vải với xưởng giặt (gửi, đếm nhận về), danh mục đồ vải | ✓ |  |  | ✓ |  |  |  |  |  |
+| `HK.UTILITY.ALERT` | Xử lý cảnh báo điện, nước, gas tăng bất thường (kiểm tra rò rỉ, ghi kết quả) | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `HK.LOSTFOUND` | Ghi nhận, trả đồ thất lạc | ✓ | ✓ |  | ✓ |  |  |  |  |  |
 | `SM.AGENT` | Tạo, sửa đại lý / công ty | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SM.CONTRACT` | Hợp đồng, allotment | ✓ |  |  |  |  |  | ✓ |  |  |
@@ -160,6 +162,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `PC.RECEIVE` | Nhận hàng theo đơn mua | ✓ |  | ✓ |  |  |  |  | ✓ |  |
 | `FA.ASSET` | Ghi tăng, sửa, thanh lý tài sản | ✓ |  | ✓ |  |  |  |  |  |  |
 | `FA.DEPRECIATION` | Chạy, huỷ khấu hao và phân bổ | ✓ |  | ✓ |  |  |  |  |  |  |
+| `FA.TRANSFER` | Điều chuyển tài sản giữa các cơ sở | ✓ |  | ✓ |  |  |  |  |  |  |
 | `HR.EMPLOYEE` | Hồ sơ nhân viên | ✓ |  |  |  |  |  |  |  | ✓ |
 | `HR.CONTRACT` | Hợp đồng lao động | ✓ |  |  |  |  |  |  |  | ✓ |
 | `HR.ROSTER` | Ca làm việc, xếp lịch | ✓ |  |  |  |  |  |  |  | ✓ |
