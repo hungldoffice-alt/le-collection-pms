@@ -29,7 +29,7 @@ export class ConfigService {
     });
     return {
       property: { id: prop.id, name: prop.name },
-      roomTypes: types.map((t) => ({ id: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, isSellable: t.isSellable, baseRate: String(t.baseRate), extraBedRate: String(t.extraBedRate), minRate: t.minRate?.toString() ?? null, rooms: t.rooms })),
+      roomTypes: types.map((t) => ({ id: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, isSellable: t.isSellable, isActive: t.isActive, archivedAt: t.archivedAt, baseRate: String(t.baseRate), extraBedRate: String(t.extraBedRate), minRate: t.minRate?.toString() ?? null, rooms: t.rooms })),
     };
   }
 
@@ -86,8 +86,23 @@ export class ConfigService {
     if (d.extraBedRate !== undefined) data.extraBedRate = BigInt(d.extraBedRate);
     if (d.minRate !== undefined) data.minRate = d.minRate === '' ? null : BigInt(d.minRate);
     if (d.isSellable !== undefined && d.isSellable !== t.isSellable) data.isSellable = d.isSellable;
+    // Phase 35: lưu trữ thay vì xoá; mở lại thì bỏ dấu lưu trữ
+    if (d.isActive !== undefined && d.isActive !== t.isActive) {
+      data.isActive = d.isActive;
+      data.archivedAt = d.isActive ? null : new Date();
+    }
     if (!Object.keys(data).length) throw new BadRequestException('Không có gì để sửa');
     return this.prisma.$transaction(async (tx) => {
+      if (data.isActive === false) {
+        // Lưu trữ hạng phòng: không còn phòng đang dùng, không còn đặt phòng chờ xếp / bán vượt theo hạng, hợp đồng, khối sự kiện
+        const p = await tx.property.findUniqueOrThrow({ where: { id: t.propertyId }, select: { businessDate: true } });
+        const rooms = await tx.room.count({ where: { roomTypeId: id, isActive: true } });
+        if (rooms) throw new ConflictException(`Còn ${rooms} phòng đang dùng thuộc hạng ${t.code}: chuyển hạng hoặc ngừng dùng các phòng đó trước`);
+        const waiting = await tx.reservation.findMany({ where: { waitlistRoomTypeId: id, status: { notIn: ['CANCELLED', 'NO_SHOW', 'CHECKED_OUT'] } }, select: { code: true }, take: 5 });
+        if (waiting.length) throw new ConflictException(`Còn đặt phòng chờ xếp theo hạng ${t.code} (${waiting.map((r) => r.code).join(', ')}): xếp phòng hoặc huỷ trước`);
+        if (await tx.contractRate.count({ where: { roomTypeId: id, contract: { isActive: true } } })) throw new ConflictException('Hạng phòng đang có giá trong hợp đồng đại lý. Bỏ giá hợp đồng trước.');
+        if (await tx.eventRoomBlock.count({ where: { roomTypeId: id, night: { gte: p.businessDate }, rooms: { gt: 0 } } })) throw new ConflictException('Hạng phòng đang giữ khối cho sự kiện. Bỏ khối phòng trước.');
+      }
       if (data.isSellable === false) {
         // Chuyển sang Nội bộ: không còn đêm phòng bán (khác Nội bộ / Khách mời) từ ngày kinh doanh, không còn trong hợp đồng / khối sự kiện
         const p = await tx.property.findUniqueOrThrow({ where: { id: t.propertyId }, select: { businessDate: true } });
@@ -106,16 +121,17 @@ export class ConfigService {
         action: 'config.room_type.update',
         entity: 'room_type',
         entityId: id,
-        before: { name: t.name, maxAdults: t.maxAdults, baseRate: String(t.baseRate), extraBedRate: String(t.extraBedRate), minRate: t.minRate?.toString() ?? null, isSellable: t.isSellable },
-        after: { name: n.name, maxAdults: n.maxAdults, baseRate: String(n.baseRate), extraBedRate: String(n.extraBedRate), minRate: n.minRate?.toString() ?? null, isSellable: n.isSellable },
+        before: { name: t.name, maxAdults: t.maxAdults, baseRate: String(t.baseRate), extraBedRate: String(t.extraBedRate), minRate: t.minRate?.toString() ?? null, isSellable: t.isSellable, isActive: t.isActive },
+        after: { name: n.name, maxAdults: n.maxAdults, baseRate: String(n.baseRate), extraBedRate: String(n.extraBedRate), minRate: n.minRate?.toString() ?? null, isSellable: n.isSellable, isActive: n.isActive },
       });
       return { id, code: n.code };
     });
   }
 
   async createRoom(propertyId: string, d: CreateRoomDto, u: AuthUser) {
-    const t = await this.prisma.roomType.findUnique({ where: { id: d.roomTypeId }, select: { propertyId: true, code: true } });
+    const t = await this.prisma.roomType.findUnique({ where: { id: d.roomTypeId }, select: { propertyId: true, code: true, isActive: true } });
     if (!t || t.propertyId !== propertyId) throw new BadRequestException('Hạng phòng không thuộc cơ sở này');
+    if (!t.isActive) throw new BadRequestException(`Hạng ${t.code} đã lưu trữ: mở lại hạng trước khi thêm phòng`);
     try {
       return await this.prisma.$transaction(async (tx) => {
         const r = await tx.room.create({ data: { propertyId, number: d.number.toUpperCase(), roomTypeId: d.roomTypeId } });
@@ -140,8 +156,9 @@ export class ConfigService {
     if (!changeType && d.isActive === undefined) throw new BadRequestException('Không có gì để sửa');
     let newType: { code: string } | null = null;
     if (changeType) {
-      const t = await this.prisma.roomType.findUnique({ where: { id: d.roomTypeId! }, select: { propertyId: true, code: true } });
+      const t = await this.prisma.roomType.findUnique({ where: { id: d.roomTypeId! }, select: { propertyId: true, code: true, isActive: true } });
       if (!t || t.propertyId !== r.propertyId) throw new BadRequestException('Hạng phòng không thuộc cơ sở này');
+      if (!t.isActive) throw new BadRequestException(`Hạng ${t.code} đã lưu trữ: mở lại hạng trước khi chuyển phòng sang`);
       newType = t;
     }
     if (changeType || deactivate) {

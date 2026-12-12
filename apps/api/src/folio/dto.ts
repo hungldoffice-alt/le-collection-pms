@@ -1,10 +1,10 @@
 import { PaymentMethod } from '@lc/db';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
-import { DEPARTMENTS } from '@lc/shared';
+import { POSTABLE_DEPARTMENTS } from '@lc/shared';
 
 export class PostChargeDto {
-  @IsIn(Object.keys(DEPARTMENTS)) department: string;
+  @IsIn(POSTABLE_DEPARTMENTS) department: string;
   /** Số tiền khách trả (đã gồm phí phục vụ và VAT), VND nguyên dạng chuỗi */
   @Matches(/^\d{1,15}$/, { message: 'gross phải là số nguyên VND dương' }) gross: string;
   @IsString() @MinLength(1) description: string;
@@ -33,6 +33,11 @@ export class PaymentDto {
   @ValidateIf((o: PaymentDto) => !!o.currency && o.currency !== 'VND')
   @Matches(/^-?\d{1,12}(\.\d{1,2})?$/, { message: 'foreignAmount phải là số, tối đa 2 số lẻ' })
   foreignAmount?: string;
+  /**
+   * Thẻ / chuyển khoản ngoại tệ: số VND ngân hàng thực ghi có (tỷ giá thanh toán). Bỏ trống = quy đổi theo tỷ giá ngày.
+   * Tỷ giá suy ra phải trong khoảng ±5% tỷ giá ngày, nếu không là nhập nhầm.
+   */
+  @IsOptional() @Matches(/^-?\d{1,15}$/, { message: 'vndAmount phải là số nguyên VND' }) vndAmount?: string;
   @IsOptional() @IsString() reference?: string;
   /** CITY_LEDGER: đối tác nhận công nợ; bỏ trống = đối tác của đặt phòng */
   @IsOptional() @IsUUID() agentId?: string;
@@ -74,4 +79,8 @@ export class CheckOutDto {
 
 export class AddFolioDto {
   @IsString() @MinLength(2) label: string;
+}
+
+export class FxAdjustDto {
+  @IsString() @MinLength(10, { message: 'Lý do tối thiểu 10 ký tự' }) @MaxLength(300) reason: string;
 }

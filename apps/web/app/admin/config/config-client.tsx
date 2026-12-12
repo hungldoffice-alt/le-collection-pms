@@ -124,6 +124,21 @@ export function RoomChip({ room, types }: { room: Room; types: RT[] }) {
   );
 }
 
+/** Phase 35: lưu trữ hạng phòng thay vì xoá (giữ lịch sử đặt phòng, giá); mở lại được */
+export function RoomTypeArchive({ id, active, code }: { id: string; active: boolean; code: string }) {
+  const { go, pending, note } = useAct();
+  const ask = useConfirm();
+  return (
+    <span className="inline-flex flex-col items-end gap-1">
+      <button className={ui.small} disabled={pending} onClick={async () => {
+        if (active && !(await ask({ action: 'sys.room_toggle', subject: `Hạng ${code}`, details: ['Lưu trữ: không còn chọn khi thêm phòng, không hiện khi tìm phòng trống. Lịch sử đặt phòng, giá vẫn giữ.', 'Chỉ làm được khi hạng không còn phòng đang dùng và không còn đặt phòng chờ xếp.'], confirmLabel: 'Lưu trữ hạng', danger: false }))) return;
+        go(() => updateRoomType(id, { isActive: !active }));
+      }}>{active ? 'Lưu trữ hạng' : 'Mở lại hạng'}</button>
+      {note}
+    </span>
+  );
+}
+
 export function InactiveBadge({ n }: { n: number }) {
   return n ? <Badge variant="outline">{n} phòng ngừng dùng</Badge> : null;
 }

@@ -435,9 +435,11 @@ export interface CashierShift { id: string; propertyId: string; outletId: string
 // ---------------------------------------------------------------- giá và dịch vụ
 export type MealPlan = 'RO' | 'BB' | 'HB' | 'FB';
 export interface RatePlanPrice { id: string; ratePlanId: string; roomTypeId: string; fromDate: string; toDate: string; price: string }
-export interface RatePlanPackage { id: string; ratePlanId: string; department: string; name: string; adultAmount: string; childAmount: string }
-export interface RatePlan { id: string; propertyId: string; code: string; name: string; mealPlan: MealPlan; refundable: boolean; description: string | null; isActive: boolean; sort: number; cancelFreeDays: number; cancelFeeNights: number; noShowFeeNights: number; prices: RatePlanPrice[]; packages: RatePlanPackage[] }
-export interface RateQuote { ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan; refundable: boolean }; nights: { night: string; rate: string }[]; total: string; average: string; packages: RatePlanPackage[] }
+export interface RatePlanPackage { id: string; ratePlanId: string; department: string; name: string; adultAmount: string; childAmount: string; perStay?: boolean }
+export interface RatePlan { id: string; propertyId: string; code: string; name: string; mealPlan: MealPlan; refundable: boolean; description: string | null; isActive: boolean; sort: number; cancelFreeDays: number; cancelFeeNights: number; noShowFeeNights: number; archivedAt?: string | null; prices: RatePlanPrice[]; packages: RatePlanPackage[] }
+export interface RateQuote { ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan; refundable: boolean } | null; nights: { night: string; rate: string; baseRate?: string; discount?: string; floorApplied?: boolean }[]; total: string; average: string; packages: RatePlanPackage[]; promotions?: { code: string; name: string; stackable: boolean; priority: number }[]; floor?: string | null }
+/** Mã khuyến mãi giá phòng (Phase 33) */
+export interface RatePromotion { id: string; propertyId: string; code: string; name: string; kind: 'PERCENT' | 'AMOUNT'; valueBp: number; amount: string; stackable: boolean; priority: number; stayFrom: string | null; stayTo: string | null; minNights: number; isActive: boolean; archivedAt: string | null }
 export interface ExchangeRateRow { currency: string; date: string; rate: string; createdBy: string | null }
 export interface SpecialService { id: string; propertyId: string; code: string; name: string; price: string; department: string; forHousekeeping: boolean; isActive: boolean }
 export type ReservationServiceStatus = 'PENDING' | 'DONE' | 'CANCELLED';
@@ -545,7 +547,7 @@ export interface InboxItem {
 /** Cấu hình phòng (GET properties/:id/config/rooms) */
 export interface RoomConfig {
   property: { id: string; name: string };
-  roomTypes: { id: string; code: string; name: string; maxAdults: number; isSellable: boolean; baseRate: string; extraBedRate: string; minRate?: string | null; rooms: { id: string; number: string; kind: string; isActive: boolean; hkStatus: string }[] }[];
+  roomTypes: { id: string; code: string; name: string; maxAdults: number; isSellable: boolean; isActive?: boolean; archivedAt?: string | null; baseRate: string; extraBedRate: string; minRate?: string | null; rooms: { id: string; number: string; kind: string; isActive: boolean; hkStatus: string }[] }[];
 }
 /** Nhật ký hệ thống (GET audit-logs) */
 export interface AuditLogPage {

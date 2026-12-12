@@ -35,8 +35,11 @@ export interface Built {
   excluded: bigint;
 }
 
-/** Bồi thường, thu nhập khác (TK 711) và tiền bán phiếu quà tặng (TK 3387, lập hoá đơn khi khách dùng phiếu) không lập hoá đơn ở đây */
-const outOfScope = (l: SrcLine) => l.revenueAccount.startsWith('711') || l.revenueAccount === '3387';
+/**
+ * Bồi thường, thu nhập khác (TK 711), tiền bán phiếu quà tặng (TK 3387, lập hoá đơn khi khách dùng phiếu) và
+ * chênh lệch tỷ giá (515 / 635, không phải doanh thu bán hàng) không lập hoá đơn ở đây
+ */
+const outOfScope = (l: SrcLine) => l.revenueAccount.startsWith('711') || l.revenueAccount === '3387' || l.revenueAccount === '515' || l.revenueAccount === '635';
 const unitOf = (dept: string) => (dept === 'ROOM' || dept === 'EXTRA_BED' ? 'Đêm' : 'Lần');
 const round = (n: bigint, bp: number) => (n * BigInt(bp) + 5000n) / 10000n;
 

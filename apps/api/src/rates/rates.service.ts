@@ -7,8 +7,9 @@ import { lockPropertyShared } from '../common/property-lock';
 import { FolioService } from '../folio/folio.service';
 import { routeFolioTx } from '../folio/routing';
 import { PrismaService } from '../prisma/prisma.service';
-import type { BookServiceDto, CloseLostItemDto, ExchangeRateDto, LostItemDto, PackagesDto, QuoteQuery, RatePlanDto, RatePriceDto, SpecialServiceDto, UpdateRatePlanDto, UpdateSpecialServiceDto } from './dto';
+import type { BookServiceDto, CloseLostItemDto, ExchangeRateDto, LostItemDto, PackagesDto, PromotionDto, QuoteQuery, RatePlanDto, RatePriceDto, SpecialServiceDto, UpdatePromotionDto, UpdateRatePlanDto, UpdateSpecialServiceDto } from './dto';
 import { planNightlyRates, stayNights } from './pricing';
+import { promoNightly, resolvePromotions } from './promotions';
 
 /** Sửa mã giá, giá theo mùa, gói: quản lý và kinh doanh */
 export const RATE_ROLES: Role[] = [Role.MANAGER, Role.SALES];
@@ -56,12 +57,88 @@ export class RatesService {
     return p;
   }
 
+  /**
+   * Sửa mã giá. Phase 35: ngừng bán = lưu trữ (archivedAt), không xoá. Còn đặt phòng sắp đến / đang chờ (CONFIRMED, TENTATIVE)
+   * dùng mã này thì phải chuyển sang mã khác trước (migrateToRatePlanId), giữ nguyên giá từng đêm đã báo khách.
+   * Khách đang ở vẫn giữ mã cũ đến khi trả phòng (Night Audit vẫn tách gói theo mã cũ).
+   */
   async updatePlan(id: string, dto: UpdateRatePlanDto, u: AuthUser) {
     const before = await this.plan(id);
     this.assert(u, before.propertyId, RATE_ROLES, 'sửa mã giá');
+    const { migrateToRatePlanId, ...fields } = dto;
+    if (migrateToRatePlanId && fields.isActive !== false) throw new BadRequestException('Chỉ chuyển đặt phòng sang mã khác khi ngừng bán mã này');
     return this.prisma.$transaction(async (tx) => {
-      const p = await tx.ratePlan.update({ where: { id }, data: dto });
-      await this.audit.log(tx, { actor: u.username, propertyId: p.propertyId, action: 'rate_plan.update', entity: 'rate_plan', entityId: id, before, after: p });
+      const data: Prisma.RatePlanUpdateInput = { ...fields };
+      let migrated: string[] = [];
+      if (fields.isActive === false && before.isActive) {
+        const waiting = await tx.reservation.findMany({ where: { ratePlanId: id, status: { in: [ReservationStatus.CONFIRMED, ReservationStatus.TENTATIVE] } }, select: { id: true, code: true } });
+        if (waiting.length && !migrateToRatePlanId) throw new ConflictException(`Còn ${waiting.length} đặt phòng chưa đến dùng mã ${before.code} (${waiting.slice(0, 5).map((r) => r.code).join(', ')}${waiting.length > 5 ? '…' : ''}). Chọn mã giá để chuyển các đặt phòng này trước khi ngừng bán.`);
+        if (waiting.length) {
+          const to = await tx.ratePlan.findUnique({ where: { id: migrateToRatePlanId! } });
+          if (!to || to.propertyId !== before.propertyId || !to.isActive || to.id === id) throw new BadRequestException('Mã giá chuyển sang phải đang bán, cùng cơ sở và khác mã đang ngừng');
+          await tx.reservation.updateMany({ where: { id: { in: waiting.map((r) => r.id) } }, data: { ratePlanId: to.id } });
+          migrated = waiting.map((r) => r.code);
+          await this.audit.log(tx, { actor: u.username, propertyId: before.propertyId, action: 'rate_plan.migrate', entity: 'rate_plan', entityId: id, before: { ratePlan: before.code }, after: { ratePlan: to.code, reservations: migrated } });
+        }
+        data.archivedAt = new Date();
+      }
+      if (fields.isActive === true && !before.isActive) data.archivedAt = null;
+      const p = await tx.ratePlan.update({ where: { id }, data });
+      await this.audit.log(tx, { actor: u.username, propertyId: p.propertyId, action: fields.isActive === false && before.isActive ? 'rate_plan.archive' : 'rate_plan.update', entity: 'rate_plan', entityId: id, before, after: p });
+      return { ...p, migrated };
+    });
+  }
+
+  // ------------------------------------------------------------ khuyến mãi (Phase 33)
+
+  promotions(propertyId: string, all = false) {
+    return this.prisma.ratePromotion.findMany({ where: { propertyId, ...(all ? {} : { isActive: true }) }, orderBy: [{ isActive: 'desc' }, { priority: 'asc' }, { code: 'asc' }] });
+  }
+
+  private promoValue(kind: 'PERCENT' | 'AMOUNT', valueBp?: number, amount?: string) {
+    if (kind === 'PERCENT') {
+      if (!valueBp) throw new BadRequestException('Nhập phần trăm giảm');
+      return { valueBp, amount: 0n };
+    }
+    if (!amount || BigInt(amount) <= 0n) throw new BadRequestException('Nhập số tiền giảm mỗi đêm');
+    return { valueBp: 0, amount: BigInt(amount) };
+  }
+
+  async createPromotion(propertyId: string, dto: PromotionDto, u: AuthUser) {
+    this.assert(u, propertyId, RATE_ROLES, 'tạo khuyến mãi');
+    if (dto.stayFrom && dto.stayTo && dto.stayTo < dto.stayFrom) throw new BadRequestException('Đến ngày phải sau từ ngày');
+    const code = dto.code.toUpperCase();
+    if (await this.prisma.ratePromotion.findUnique({ where: { propertyId_code: { propertyId, code } } })) throw new ConflictException(`Mã khuyến mãi ${code} đã có (kể cả mã đã lưu trữ): dùng mã khác hoặc mở lại mã cũ`);
+    return this.prisma.$transaction(async (tx) => {
+      const p = await tx.ratePromotion.create({
+        data: { propertyId, code, name: dto.name.trim(), kind: dto.kind, ...this.promoValue(dto.kind, dto.valueBp, dto.amount), stackable: dto.stackable ?? false, priority: dto.priority ?? 100, stayFrom: dto.stayFrom ? toDbDate(dto.stayFrom) : null, stayTo: dto.stayTo ? toDbDate(dto.stayTo) : null, minNights: dto.minNights ?? 1, createdBy: u.username },
+      });
+      await this.audit.log(tx, { actor: u.username, propertyId, action: 'promotion.create', entity: 'rate_promotion', entityId: p.id, after: p });
+      return p;
+    });
+  }
+
+  async updatePromotion(id: string, dto: UpdatePromotionDto, u: AuthUser) {
+    const before = await this.prisma.ratePromotion.findUnique({ where: { id } });
+    if (!before) throw new NotFoundException('Không có mã khuyến mãi');
+    this.assert(u, before.propertyId, RATE_ROLES, 'sửa khuyến mãi');
+    const data: Prisma.RatePromotionUpdateInput = {};
+    if (dto.name !== undefined) data.name = dto.name.trim();
+    if (dto.stackable !== undefined) data.stackable = dto.stackable;
+    if (dto.priority !== undefined) data.priority = dto.priority;
+    if (dto.minNights !== undefined) data.minNights = dto.minNights;
+    if (dto.valueBp !== undefined || dto.amount !== undefined) Object.assign(data, this.promoValue(before.kind, dto.valueBp ?? before.valueBp, dto.amount ?? before.amount.toString()));
+    if (dto.stayFrom !== undefined) data.stayFrom = dto.stayFrom ? toDbDate(dto.stayFrom) : null;
+    if (dto.stayTo !== undefined) data.stayTo = dto.stayTo ? toDbDate(dto.stayTo) : null;
+    if (dto.isActive !== undefined && dto.isActive !== before.isActive) {
+      data.isActive = dto.isActive;
+      data.archivedAt = dto.isActive ? null : new Date();
+    }
+    if (!Object.keys(data).length) throw new BadRequestException('Không có gì để sửa');
+    return this.prisma.$transaction(async (tx) => {
+      const p = await tx.ratePromotion.update({ where: { id }, data });
+      if (p.stayFrom && p.stayTo && p.stayTo < p.stayFrom) throw new BadRequestException('Đến ngày phải sau từ ngày');
+      await this.audit.log(tx, { actor: u.username, propertyId: p.propertyId, action: dto.isActive === false ? 'promotion.archive' : 'promotion.update', entity: 'rate_promotion', entityId: id, before, after: p });
       return p;
     });
   }
@@ -104,21 +181,33 @@ export class RatesService {
     return this.prisma.$transaction(async (tx) => {
       const before = await tx.ratePlanPackage.findMany({ where: { ratePlanId: id } });
       await tx.ratePlanPackage.deleteMany({ where: { ratePlanId: id } });
-      await tx.ratePlanPackage.createMany({ data: dto.packages.map((x) => ({ ratePlanId: id, department: x.department, name: x.name, adultAmount: BigInt(x.adultAmount), childAmount: BigInt(x.childAmount ?? '0') })) });
+      await tx.ratePlanPackage.createMany({ data: dto.packages.map((x) => ({ ratePlanId: id, department: x.department, name: x.name, adultAmount: BigInt(x.adultAmount), childAmount: BigInt(x.childAmount ?? '0'), perStay: x.perStay ?? false })) });
       await this.audit.log(tx, { actor: u.username, propertyId: p.propertyId, action: 'rate_plan.packages', entity: 'rate_plan', entityId: id, before, after: dto.packages });
       return tx.ratePlanPackage.findMany({ where: { ratePlanId: id } });
     });
   }
 
-  /** Báo giá: giá từng đêm theo mã giá cho một hạng phòng */
+  /** Báo giá: giá từng đêm theo mã giá (hoặc giá gốc) cho một hạng phòng, kèm mã khuyến mãi nếu có */
   async quote(propertyId: string, q: QuoteQuery) {
     if (q.checkOut <= q.checkIn) throw new BadRequestException('Ngày đi phải sau ngày đến');
-    const p = await this.plan(q.ratePlanId);
-    if (p.propertyId !== propertyId) throw new BadRequestException('Mã giá không thuộc cơ sở này');
-    const nights = await planNightlyRates(this.prisma as never, p.id, q.roomTypeId, stayNights(q.checkIn, q.checkOut));
+    const rt = await this.prisma.roomType.findUnique({ where: { id: q.roomTypeId } });
+    if (!rt || rt.propertyId !== propertyId) throw new BadRequestException('Hạng phòng không thuộc cơ sở này');
+    const p = q.ratePlanId ? await this.plan(q.ratePlanId) : null;
+    if (p && p.propertyId !== propertyId) throw new BadRequestException('Mã giá không thuộc cơ sở này');
+    const stay = stayNights(q.checkIn, q.checkOut);
+    let nights: { night: IsoDate; rate: bigint; baseRate?: bigint; discount?: bigint; floorApplied?: boolean; seasonal?: boolean }[] = p
+      ? await planNightlyRates(this.prisma as never, p.id, q.roomTypeId, stay)
+      : stay.map((night) => ({ night, rate: rt.baseRate, seasonal: false }));
+    const promos = q.promo ? await resolvePromotions(this.prisma as never, propertyId, q.promo.split(','), stay) : [];
+    if (promos.length) nights = promoNightly(nights, promos, rt.minRate).map((n) => ({ night: n.night, rate: n.rate, baseRate: n.baseRate, discount: n.discount, floorApplied: n.floorApplied }));
     const total = nights.reduce((a, n) => a + n.rate, 0n);
-    const pk = await this.prisma.ratePlanPackage.findMany({ where: { ratePlanId: p.id } });
-    return { ratePlan: { id: p.id, code: p.code, name: p.name, mealPlan: p.mealPlan, refundable: p.refundable }, nights, total, average: nights.length ? total / BigInt(nights.length) : 0n, packages: pk };
+    const pk = p ? await this.prisma.ratePlanPackage.findMany({ where: { ratePlanId: p.id } }) : [];
+    return {
+      ratePlan: p ? { id: p.id, code: p.code, name: p.name, mealPlan: p.mealPlan, refundable: p.refundable } : null,
+      nights, total, average: nights.length ? total / BigInt(nights.length) : 0n, packages: pk,
+      promotions: promos.map((x) => ({ code: x.code, name: x.name, stackable: x.stackable, priority: x.priority })),
+      floor: rt.minRate,
+    };
   }
 
   // ------------------------------------------------------------ tỷ giá

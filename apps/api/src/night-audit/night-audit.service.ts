@@ -180,8 +180,10 @@ export class NightAuditService {
     for (const r of inHouse) {
       const folio = r.folios[0] ?? (await tx.folio.create({ data: { propertyId, reservationId: r.id, label: 'Khách' } }));
       const night = `${bdIso.slice(8, 10)}/${bdIso.slice(5, 7)}`;
-      // Gói dịch vụ trong giá (ăn sáng, combo…): tách khỏi tiền phòng, ghi vào bộ phận của gói, tính theo số khách
-      const pkgs = (r.ratePlan?.packages ?? []).map((p) => ({ ...p, amount: p.adultAmount * BigInt(r.adults) + p.childAmount * BigInt(r.children) })).filter((p) => p.amount > 0n);
+      // Gói dịch vụ trong giá (ăn sáng, spa, đưa đón…): tách khỏi tiền phòng, ghi vào bộ phận của gói (VAT, phí phục vụ
+      // theo bộ phận đó), tính theo số khách. Gói "mỗi kỳ ở" (perStay, vd đưa đón) chỉ ghi ở đêm đầu.
+      const firstNight = fromDbDate(r.checkIn) === bdIso;
+      const pkgs = (r.ratePlan?.packages ?? []).filter((p) => !p.perStay || firstNight).map((p) => ({ ...p, amount: p.adultAmount * BigInt(r.adults) + p.childAmount * BigInt(r.children) })).filter((p) => p.amount > 0n);
       let pkgLeft = pkgs.reduce((a, p) => a + p.amount, 0n);
       let pkgTaken = 0n;
       for (const rr of r.rooms) {

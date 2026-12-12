@@ -1,13 +1,12 @@
 'use client';
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { io } from 'socket.io-client';
 import { Bell, Printer, RefreshCw, Star } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/pms/status';
-import { API_ORIGIN } from '@/lib/api';
+import { useRealtime } from '@/lib/realtime';
 import { cn } from '@/lib/utils';
 import { handleFeedback, rotateQr, setRequestStatus, socketTicket } from './actions';
 import { KIND_LABEL, type FeedbackRow, type StaffRequest } from './types';
@@ -16,32 +15,27 @@ import { KIND_LABEL, type FeedbackRow, type StaffRequest } from './types';
 export function LiveRefresh({ propertyId }: { propertyId: string }) {
   const router = useRouter();
   const [flash, setFlash] = useState<string | null>(null);
+  const ping = (msg: string) => {
+    setFlash(msg);
+    router.refresh();
+  };
+  useRealtime({
+    rooms: [`property:${propertyId}`],
+    ticket: socketTicket,
+    // kết nối lại sau khi rớt mạng: tải lại để không sót yêu cầu phát sinh lúc mất kết nối
+    onReconnect: () => router.refresh(),
+    handlers: {
+      'guest.request': (e: { room: string; label: string }) => ping(`Phòng ${e.room}: ${e.label}`),
+      'guest.request.updated': () => router.refresh(),
+      'payment.mismatch': (e: { kind: string; difference: string }) => ping(`Chuyển khoản ${e.kind === 'UNDERPAID' ? 'thiếu' : 'thừa'} ${Math.abs(Number(e.difference)).toLocaleString('vi-VN')}đ: xem Số dư gộp`),
+      'guest.alert': (e: { kind?: string; room?: string; rating: number; reservationCode?: string }) =>
+        ping(e.kind === 'survey' ? `Khảo sát sau lưu trú ${e.reservationCode}: ${e.rating} sao` : `Phòng ${e.room} chấm ${e.rating} sao`),
+    },
+  });
   useEffect(() => {
-    // Mỗi lần (kết nối lại) lấy vé mới, không đưa token đăng nhập xuống trình duyệt
-    const sock = io(`${API_ORIGIN}/realtime`, { transports: ['websocket'], auth: (cb) => void socketTicket().then((token) => cb({ token })) });
-    let connectedBefore = false;
-    sock.on('connect', () => {
-      sock.emit('subscribe', { rooms: [`property:${propertyId}`] });
-      // kết nối lại sau khi rớt mạng: tải lại để không sót yêu cầu phát sinh lúc mất kết nối
-      if (connectedBefore) router.refresh();
-      connectedBefore = true;
-    });
-    const ping = (msg: string) => {
-      setFlash(msg);
-      router.refresh();
-    };
-    sock.on('guest.request', (e: { room: string; label: string }) => ping(`Phòng ${e.room}: ${e.label}`));
-    sock.on('guest.request.updated', () => router.refresh());
-    sock.on('payment.mismatch', (e: { kind: string; difference: string }) => ping(`Chuyển khoản ${e.kind === 'UNDERPAID' ? 'thiếu' : 'thừa'} ${Math.abs(Number(e.difference)).toLocaleString('vi-VN')}đ: xem Số dư gộp`));
-    sock.on('guest.alert', (e: { kind?: string; room?: string; rating: number; reservationCode?: string }) =>
-      ping(e.kind === 'survey' ? `Khảo sát sau lưu trú ${e.reservationCode}: ${e.rating} sao` : `Phòng ${e.room} chấm ${e.rating} sao`),
-    );
     const t = setInterval(() => router.refresh(), 60_000); // dự phòng khi mất kết nối
-    return () => {
-      sock.close();
-      clearInterval(t);
-    };
-  }, [propertyId, router]);
+    return () => clearInterval(t);
+  }, [router]);
   useEffect(() => {
     if (!flash) return;
     const id = setTimeout(() => setFlash(null), 6000);

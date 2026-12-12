@@ -2,9 +2,16 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { applyVoucherTx, checkVoucherTx } from '../vouchers/redeem';
 import { syncArInvoiceTx } from '../ar/ar-invoice';
 import { FolioLineType, FolioStatus, PaymentMethod, Prisma, Property } from '@lc/db';
-import { addDays, DEPARTMENTS, DepartmentCode, DepartmentDef, fromDbDate, isDepartment, splitInclusive, toDbDate } from '@lc/shared';
+import { addDays, DEPARTMENTS, DepartmentCode, DepartmentDef, FX_GAIN_ACCOUNT, FX_LOSS_ACCOUNT, fromDbDate, isDepartment, splitInclusive, SYSTEM_DEPARTMENTS, toDbDate } from '@lc/shared';
 
 const FOREIGN_METHODS: PaymentMethod[] = [PaymentMethod.CASH, PaymentMethod.CARD, PaymentMethod.BANK_TRANSFER];
+/** Tỷ giá thanh toán của ngân hàng chỉ được lệch tối đa 5% so với tỷ giá ngày (chặn nhập nhầm số) */
+const SETTLE_RATE_MAX_DEVIATION = new Prisma.Decimal('0.05');
+/** Chênh lệch tỷ giá tối đa được khép tự động trên một folio (VND); lớn hơn là sai sót cần kế toán xem */
+export const fxAdjustMax = () => {
+  const v = Number(process.env.FX_ADJUST_MAX_VND ?? 200000);
+  return BigInt(Number.isFinite(v) && v >= 0 ? Math.floor(v) : 200000);
+};
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
 import { PrismaService, Tx } from '../prisma/prisma.service';
@@ -22,7 +29,7 @@ export class FolioService {
   ) {}
 
   async postCharge(folioId: string, input: { department: string; gross: string; description: string; quantity?: number }, actor?: string) {
-    if (!isDepartment(input.department)) throw new BadRequestException('Bộ phận không hợp lệ');
+    if (!isDepartment(input.department) || SYSTEM_DEPARTMENTS.includes(input.department)) throw new BadRequestException('Bộ phận không hợp lệ');
     const gross = BigInt(input.gross);
     if (gross <= 0n) throw new BadRequestException('Số tiền phải lớn hơn 0');
     return this.prisma.$transaction(async (tx) => {
@@ -69,7 +76,7 @@ export class FolioService {
   }
 
   /** Thu tiền (số dương) hoặc hoàn tiền (số âm) vào folio, ghi theo ngày kinh doanh hiện tại. */
-  async pay(folioId: string, input: { method: PaymentMethod; amount?: string; reference?: string; agentId?: string; voucherCode?: string; isDeposit?: boolean; currency?: string; foreignAmount?: string; reason?: string }, actor?: string) {
+  async pay(folioId: string, input: { method: PaymentMethod; amount?: string; reference?: string; agentId?: string; voucherCode?: string; isDeposit?: boolean; currency?: string; foreignAmount?: string; vndAmount?: string; reason?: string }, actor?: string) {
     // Hoàn tiền mặt cho khách: bắt buộc lý do (một người làm được, ca đêm chỉ có một lễ tân; được ghi nhật ký nhạy cảm)
     const negative = (input.amount ?? '').startsWith('-') || (input.foreignAmount ?? '').startsWith('-');
     if (negative && input.method === PaymentMethod.CASH && (input.reason ?? '').trim().length < 10) throw new BadRequestException('Hoàn tiền mặt cần lý do tối thiểu 10 ký tự');
@@ -85,9 +92,20 @@ export class FolioService {
         if (!fx) throw new ConflictException(`Chưa có tỷ giá ${currency} cho ngày ${fromDbDate(prop.businessDate)}: kế toán nhập tỷ giá trước`);
         const foreign = new Prisma.Decimal(input.foreignAmount ?? '0');
         if (foreign.isZero()) throw new BadRequestException('Số tiền phải khác 0');
-        const amount = BigInt(foreign.mul(fx.rate).toFixed(0, Prisma.Decimal.ROUND_HALF_UP));
-        const ref = `${foreign.toFixed(2)} ${currency} × ${fx.rate.toFixed(0)}${input.reference ? ` · ${input.reference}` : ''}`;
-        return this.payTx(tx, { folioId, method: input.method, amount, reference: ref, agentId: input.agentId, isDeposit: input.isDeposit, actor, reason: input.reason, fx: { currency, foreignAmount: foreign, exchangeRate: fx.rate } });
+        // Thẻ / chuyển khoản: ngân hàng quy đổi theo tỷ giá của họ; nhập số VND thực nhận để folio khớp sao kê
+        let rate = fx.rate;
+        let amount = BigInt(foreign.mul(fx.rate).toFixed(0, Prisma.Decimal.ROUND_HALF_UP));
+        if (input.vndAmount !== undefined) {
+          if (input.method === PaymentMethod.CASH) throw new BadRequestException('Tiền mặt ngoại tệ quy đổi theo tỷ giá ngày; số VND ngân hàng chỉ dùng cho thẻ, chuyển khoản');
+          const vnd = BigInt(input.vndAmount);
+          if (vnd === 0n || (vnd > 0n) !== foreign.isPositive()) throw new BadRequestException('Số VND thực nhận phải cùng dấu với số ngoại tệ');
+          rate = new Prisma.Decimal(vnd.toString()).div(foreign).toDecimalPlaces(4, Prisma.Decimal.ROUND_HALF_UP);
+          const dev = rate.sub(fx.rate).abs().div(fx.rate);
+          if (dev.gt(SETTLE_RATE_MAX_DEVIATION)) throw new BadRequestException(`Tỷ giá suy ra ${rate.toFixed(0)} lệch hơn 5% so với tỷ giá ngày ${fx.rate.toFixed(0)}: kiểm tra lại số tiền`);
+          amount = vnd;
+        }
+        const ref = `${foreign.toFixed(2)} ${currency} × ${rate.toFixed(rate.isInteger() ? 0 : 2)}${input.vndAmount !== undefined ? ' (tỷ giá ngân hàng)' : ''}${input.reference ? ` · ${input.reference}` : ''}`;
+        return this.payTx(tx, { folioId, method: input.method, amount, reference: ref, agentId: input.agentId, isDeposit: input.isDeposit, actor, reason: input.reason, fx: { currency, foreignAmount: foreign, exchangeRate: rate } });
       });
     }
     const amount = BigInt(input.amount ?? '0');
@@ -122,6 +140,51 @@ export class FolioService {
     if (voucherId) await applyVoucherTx(tx, voucherId, p, a.actor);
     await this.audit.log(tx, { actor: a.actor, propertyId: property.id, action: a.reversalOfId ? 'folio.payment_reversal' : a.isDeposit ? 'folio.deposit' : a.amount > 0n ? 'folio.payment' : 'folio.refund', entity: 'payment', entityId: p.id, after: a.reason ? { ...p, reason: a.reason.trim() } : p, sensitive: a.amount < 0n });
     return p;
+  }
+
+  /**
+   * Phase 34: khép số dư lẻ do chênh lệch tỷ giá (tỷ giá OTA / ngày đặt khác tỷ giá ngân hàng thanh toán) về 0.
+   * Chỉ cho folio có thanh toán ngoại tệ hoặc đặt phòng khai báo tiền tệ gốc, số dư trong ngưỡng FX_ADJUST_MAX_VND.
+   * Khách trả thiếu: dòng âm TK 635 (Nợ 635 / Có 131). Khách trả thừa: dòng dương TK 515 (Nợ 131 / Có 515).
+   * Không VAT, không phí phục vụ, không vào doanh thu bán hàng, không lên hoá đơn.
+   */
+  async fxAdjust(folioId: string, reason: string, actor?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const folio = await tx.folio.findUnique({ where: { id: folioId }, include: { reservation: { select: { code: true, sourceCurrency: true } } } });
+      if (!folio) throw new NotFoundException('Không có folio');
+      const property = await lockPropertyShared(tx, folio.propertyId);
+      if (folio.status === FolioStatus.CLOSED) throw new ConflictException('Folio đã đóng');
+      const foreignPaid = await tx.payment.count({ where: { folioId, currency: { not: 'VND' } } });
+      if (!foreignPaid && !folio.reservation?.sourceCurrency) throw new BadRequestException('Folio không có thanh toán ngoại tệ và đặt phòng không khai tiền tệ gốc: không phải chênh lệch tỷ giá');
+      const balance = await this.balanceTx(tx, folioId);
+      if (balance === 0n) throw new BadRequestException('Folio đã cân, không có chênh lệch');
+      const max = fxAdjustMax();
+      const abs = balance < 0n ? -balance : balance;
+      if (abs > max) throw new ConflictException(`Chênh lệch ${abs.toLocaleString('vi-VN')} ₫ vượt ngưỡng ${max.toLocaleString('vi-VN')} ₫: kiểm tra lại thanh toán, không khép bằng tỷ giá`);
+      const gross = -balance; // khách trả thiếu (balance > 0) → dòng âm (lỗ); trả thừa → dòng dương (lãi)
+      const gain = gross > 0n;
+      const line = await tx.folioLine.create({
+        data: {
+          folioId,
+          propertyId: property.id,
+          businessDate: property.businessDate,
+          type: FolioLineType.ADJUSTMENT,
+          department: 'FX_GAIN_LOSS',
+          usaliDept: DEPARTMENTS.FX_GAIN_LOSS.usali,
+          revenueAccount: gain ? FX_GAIN_ACCOUNT : FX_LOSS_ACCOUNT,
+          description: `${gain ? 'Lãi' : 'Lỗ'} chênh lệch tỷ giá${folio.reservation?.sourceCurrency ? ` (${folio.reservation.sourceCurrency})` : ''}: ${reason.trim()}`,
+          net: gross,
+          serviceCharge: 0n,
+          vat: 0n,
+          gross,
+          serviceChargeBp: 0,
+          vatBp: 0,
+          createdBy: actor,
+        },
+      });
+      await this.audit.log(tx, { actor, propertyId: property.id, action: 'folio.fx_adjust', entity: 'folio_line', entityId: line.id, before: { folioId, balance: balance.toString() }, after: { gross: gross.toString(), account: line.revenueAccount, reason: reason.trim(), reservation: folio.reservation?.code ?? null }, sensitive: true });
+      return { line, balance: '0' };
+    });
   }
 
   /** Số dư còn phải thu của folio (tổng phát sinh trừ đã thu). */

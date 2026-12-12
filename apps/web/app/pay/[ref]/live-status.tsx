@@ -1,7 +1,6 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { io } from 'socket.io-client';
-import { API_ORIGIN } from '@/lib/api';
+import { useState } from 'react';
+import { useRealtime } from '@/lib/realtime';
 import { cn } from '@/lib/utils';
 
 type State = { status: string; received: string; amount: string; expired?: boolean };
@@ -9,14 +8,7 @@ type State = { status: string; received: string; amount: string; expired?: boole
 /** Nghe sự kiện payment.received qua WebSocket: chuyển sang "Đã nhận tiền" ngay khi ngân hàng báo về. */
 export function LiveStatus({ paymentRef, initial }: { paymentRef: string; initial: State }) {
   const [s, setS] = useState<State>(initial);
-  useEffect(() => {
-    const sock = io(`${API_ORIGIN}/realtime`, { transports: ['websocket'] });
-    sock.on('connect', () => sock.emit('subscribe', { rooms: [`pay:${paymentRef}`] }));
-    sock.on('payment.received', (e: State) => setS((old) => ({ ...old, ...e })));
-    return () => {
-      sock.close();
-    };
-  }, [paymentRef]);
+  useRealtime({ rooms: [`pay:${paymentRef}`], handlers: { 'payment.received': (e: State) => setS((old) => ({ ...old, ...e })) } });
 
   const vnd = (x: string) => Number(x).toLocaleString('vi-VN');
   const view =

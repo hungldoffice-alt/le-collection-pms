@@ -38,10 +38,24 @@ export const DEPARTMENTS = {
   GIFT_VOUCHER: { name: 'Bán phiếu quà tặng', usali: 'NONOP', revenueAccount: '3387', vatBp: 0, serviceCharge: false },
   /** Phí huỷ, không đến: khoản bồi thường vi phạm hợp đồng, không chịu VAT (TT 219 điều 5), hạch toán thu nhập khác */
   CANCEL_FEE: { name: 'Phí huỷ, không đến', usali: 'ROOMS', revenueAccount: '711', vatBp: 0, serviceCharge: false },
+  /**
+   * Chênh lệch tỷ giá (Phase 34): khép số dư lẻ giữa tỷ giá OTA / ngày đặt và tỷ giá ngân hàng thanh toán.
+   * Số dương (khách trả thừa) = lãi tỷ giá Có 515; số âm (khách trả thiếu) ghi vào 635 (Nợ 635 / Có 131).
+   * Không VAT, không phí phục vụ, không lập hoá đơn. Chỉ hệ thống ghi (POST folios/:id/fx-adjust), không ghi tay.
+   */
+  FX_GAIN_LOSS: { name: 'Chênh lệch tỷ giá', usali: 'NONOP', revenueAccount: '515', vatBp: 0, serviceCharge: false },
 } as const satisfies Record<string, DepartmentDef>;
 
 export type DepartmentCode = keyof typeof DEPARTMENTS;
 export const isDepartment = (c: string): c is DepartmentCode => Object.prototype.hasOwnProperty.call(DEPARTMENTS, c);
 
 /** Bộ phận không phải doanh thu bán hàng (không vào báo cáo doanh thu, tờ khai VAT, hoá đơn điện tử) */
-export const NON_REVENUE_DEPARTMENTS: readonly string[] = ['GIFT_VOUCHER'];
+export const NON_REVENUE_DEPARTMENTS: readonly string[] = ['GIFT_VOUCHER', 'FX_GAIN_LOSS'];
+
+/** Bộ phận chỉ hệ thống ghi (không chọn khi ghi phát sinh tay, gói, dịch vụ) */
+export const SYSTEM_DEPARTMENTS: readonly string[] = ['FX_GAIN_LOSS'];
+export const POSTABLE_DEPARTMENTS: string[] = Object.keys(DEPARTMENTS).filter((c) => !SYSTEM_DEPARTMENTS.includes(c));
+
+/** Tài khoản của dòng chênh lệch tỷ giá theo dấu: lãi 515, lỗ 635 */
+export const FX_GAIN_ACCOUNT = '515';
+export const FX_LOSS_ACCOUNT = '635';

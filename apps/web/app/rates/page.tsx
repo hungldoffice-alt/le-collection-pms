@@ -1,5 +1,5 @@
 import { hasRooms } from '@lc/shared';
-import type { Availability, ExchangeRateRow, Me, Property, RatePlan, SpecialService } from '@/lib/api';
+import type { Availability, ExchangeRateRow, Me, Property, RatePlan, RatePromotion, SpecialService } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, Money, PageHeader } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
@@ -7,9 +7,9 @@ import { LinkTabs } from '@/components/ui/link-tabs';
 import { dmy } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { FX_CURRENCIES, MEAL_PLAN } from './labels';
-import { FxForm, PackagesEditor, PlanForm, PlanToggle, PolicyEditor, PriceDelete, PriceForm, ServiceForm, ServiceToggle } from './rates-client';
+import { FxForm, PackagesEditor, PlanForm, PlanToggle, PolicyEditor, PriceDelete, PriceForm, PromotionForm, PromotionToggle, ServiceForm, ServiceToggle } from './rates-client';
 
-const TABS = [['plans', 'Mã giá'], ['services', 'Dịch vụ đặc biệt'], ['fx', 'Tỷ giá']] as const;
+const TABS = [['plans', 'Mã giá'], ['promos', 'Khuyến mãi'], ['services', 'Dịch vụ đặc biệt'], ['fx', 'Tỷ giá']] as const;
 const addDays = (s: string, n: number) => new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
 /** Mã giá (giá theo mùa, gói ăn sáng), danh mục dịch vụ đặc biệt và tỷ giá ngoại tệ. */
@@ -29,6 +29,7 @@ export default async function RatesPage({ searchParams }: { searchParams: { prop
       <PropertyChips items={allowed} active={prop.id} href={(id) => `/rates?property=${id}&tab=${tab}`} />
       <LinkTabs items={TABS.map(([k, label]) => ({ key: k, label, href: `/rates?property=${prop.id}&tab=${k}` }))} active={tab} />
       {tab === 'plans' && <Plans pid={prop.id} bd={bd} canEdit={has('MANAGER', 'SALES')} />}
+      {tab === 'promos' && <Promos pid={prop.id} canEdit={has('MANAGER', 'SALES')} />}
       {tab === 'services' && <Services pid={prop.id} canEdit={has('MANAGER', 'FRONT_OFFICE')} />}
       {tab === 'fx' && <Fx bd={bd} canEdit={has('ACCOUNTANT', 'MANAGER')} />}
     </div>
@@ -51,7 +52,7 @@ async function Plans({ pid, bd, canEdit }: { pid: string; bd: string; canEdit: b
                 <span>{MEAL_PLAN[p.mealPlan] ?? p.mealPlan}</span>
                 <span>{p.refundable ? 'Được hoàn huỷ' : 'Không hoàn huỷ'}</span>
                 {!p.isActive && <span>Ngừng bán</span>}
-                {canEdit && <PlanToggle id={p.id} active={p.isActive} />}
+                {canEdit && <PlanToggle id={p.id} active={p.isActive} others={plans.filter((o) => o.isActive && o.id !== p.id).map((o) => ({ id: o.id, label: `${o.code} · ${o.name}` }))} />}
               </div>
             </div>
             {p.description && <p className="text-sm text-muted-foreground">{p.description}</p>}
@@ -84,13 +85,42 @@ async function Plans({ pid, bd, canEdit }: { pid: string; bd: string; canEdit: b
             {canEdit && (
               <div className="grid gap-3 md:grid-cols-2">
                 <PriceForm planId={p.id} types={types} bd={bd} />
-                <PackagesEditor planId={p.id} initial={p.packages.map((k) => ({ department: k.department, name: k.name, adultAmount: k.adultAmount, childAmount: k.childAmount }))} />
+                <PackagesEditor planId={p.id} initial={p.packages.map((k) => ({ department: k.department, name: k.name, adultAmount: k.adultAmount, childAmount: k.childAmount, perStay: !!k.perStay }))} />
               </div>
             )}
           </section>
         ))}
       </div>
       {canEdit ? <PlanForm propertyId={pid} /> : <p className="text-sm text-muted-foreground">Chỉ quản lý và kinh doanh được sửa mã giá.</p>}
+    </div>
+  );
+}
+
+/** Phase 33: mã khuyến mãi áp vào giá theo mã giá khi đặt phòng; mã không cộng dồn chỉ dùng một mình, không phá giá sàn */
+async function Promos({ pid, canEdit }: { pid: string; canEdit: boolean }) {
+  const list = await api<RatePromotion[]>(`/properties/${pid}/promotions?all=1`);
+  return (
+    <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+      <section className="overflow-x-auto rounded-xl border bg-card">
+        {list.length === 0 ? <EmptyState title="Chưa có mã khuyến mãi" description="Tạo mã ở bên phải. Lễ tân nhập mã khi đặt phòng có chọn mã giá." /> : (
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="p-3">Mã</th><th>Giảm</th><th>Cộng dồn</th><th>Thứ tự</th><th>Đêm ở</th><th className="p-3" /></tr></thead>
+            <tbody>
+              {list.map((x) => (
+                <tr key={x.id} className={cn('border-t', !x.isActive && 'opacity-60')}>
+                  <td className="p-3"><span className="font-medium tabular-nums">{x.code}</span><div className="text-xs text-muted-foreground">{x.name}</div></td>
+                  <td className="tabular-nums">{x.kind === 'PERCENT' ? `${x.valueBp / 100}%` : <Money value={x.amount} />}</td>
+                  <td>{x.stackable ? 'Được' : 'Dùng một mình'}</td>
+                  <td className="tabular-nums">{x.priority}</td>
+                  <td className="text-xs">{x.stayFrom || x.stayTo ? `${x.stayFrom ? dmy(x.stayFrom.slice(0, 10)) : '…'} – ${x.stayTo ? dmy(x.stayTo.slice(0, 10)) : '…'}` : 'Mọi ngày'}{x.minNights > 1 ? ` · từ ${x.minNights} đêm` : ''}</td>
+                  <td className="p-3 text-right">{canEdit ? <PromotionToggle id={x.id} active={x.isActive} /> : !x.isActive && <span className="text-xs">Đã lưu trữ</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+      {canEdit ? <PromotionForm propertyId={pid} /> : <p className="text-sm text-muted-foreground">Chỉ quản lý và kinh doanh được tạo khuyến mãi.</p>}
     </div>
   );
 }

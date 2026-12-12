@@ -5,7 +5,8 @@ import { api, ApiError } from '@/lib/server-api';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState, Money, PageHeader } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
-import { AddRoom, InactiveBadge, RoomChip, RoomTypeDialog } from './config-client';
+import { AddRoom, InactiveBadge, RoomChip, RoomTypeArchive, RoomTypeDialog } from './config-client';
+import { cn } from '@/lib/utils';
 
 /** Cấu hình phòng: hạng phòng (giá công bố, sức chứa, giường phụ) và danh sách phòng. Quản lý có quyền SYS.CONFIG sửa được. */
 export default async function ConfigPage({ searchParams }: { searchParams: { property?: string } }) {
@@ -35,25 +36,26 @@ export default async function ConfigPage({ searchParams }: { searchParams: { pro
           {cfg.roomTypes.map((t) => {
             const inactive = t.rooms.filter((r) => !r.isActive).length;
             return (
-              <li key={t.id} className="space-y-3 rounded-xl border bg-card p-4">
+              <li key={t.id} className={cn('space-y-3 rounded-xl border bg-card p-4', t.isActive === false && 'opacity-60')}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs text-muted-foreground">{t.code}</span>
                       <h2 className="font-semibold">{t.name}</h2>
                       {!t.isSellable && <Badge variant="outline">Nội bộ</Badge>}
+                      {t.isActive === false && <Badge variant="outline">Đã lưu trữ</Badge>}
                       <InactiveBadge n={inactive} />
                     </div>
                     <p className="text-sm text-muted-foreground">
                       <Money value={t.baseRate} /> ₫ mỗi đêm, tối đa {t.maxAdults} người lớn{t.extraBedRate !== '0' ? <>, giường phụ <Money value={t.extraBedRate} /> ₫</> : ''}. {t.rooms.length - inactive} phòng đang dùng.
                     </p>
                   </div>
-                  {canEdit && <RoomTypeDialog propertyId={pid!} type={t} />}
+                  {canEdit && <span className="flex items-start gap-2"><RoomTypeArchive id={t.id} active={t.isActive !== false} code={t.code} /><RoomTypeDialog propertyId={pid!} type={t} /></span>}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {t.rooms.map((r) => (canEdit ? <RoomChip key={r.id} room={r} types={cfg.roomTypes} /> : <span key={r.id} className="inline-flex h-11 min-w-14 items-center justify-center rounded-md border px-3 text-sm tabular-nums">{r.number}</span>))}
                 </div>
-                {canEdit && <AddRoom propertyId={pid!} roomTypeId={t.id} />}
+                {canEdit && t.isActive !== false && <AddRoom propertyId={pid!} roomTypeId={t.id} />}
               </li>
             );
           })}

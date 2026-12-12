@@ -2,7 +2,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Perm } from '../auth/decorators';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { Role } from '@lc/db';
-import { PaymentDto, PostChargeDto, RebateDto, TransferDto, VoidDto } from './dto';
+import { FxAdjustDto, PaymentDto, PostChargeDto, RebateDto, TransferDto, VoidDto } from './dto';
 import { FolioService } from './folio.service';
 
 @Controller()
@@ -34,6 +34,14 @@ export class FolioController {
   @Perm('CH.CLOSE')
   close(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u?: AuthUser) {
     return this.folio.close(id, u?.username);
+  }
+
+  /** Khép chênh lệch tỷ giá nhỏ của folio ngoại tệ về 0 (lãi 515 / lỗ 635) */
+  @Allow([Role.FRONT_OFFICE, Role.ACCOUNTANT, Role.MANAGER], 'folio')
+  @Post('folios/:id/fx-adjust')
+  @Perm('CH.FX.ADJUST')
+  fxAdjust(@Param('id', ParseUUIDPipe) id: string, @Body() dto: FxAdjustDto, @CurrentUser() u?: AuthUser) {
+    return this.folio.fxAdjust(id, dto.reason, u?.username);
   }
 
   /** Giảm trừ, điều chỉnh: chỉ kế toán và quản lý */

@@ -27,7 +27,7 @@ export const createPosition = (body: Record<string, unknown>) => run(() => send(
 export const updatePosition = (id: string, body: Record<string, unknown>) => run(() => send(`/positions/${id}`, 'PATCH', body));
 export const loadTemplates = (set: 'smile' | 'lean' = 'smile') => run(() => send<{ created: number }>(`/positions/load-templates?set=${set}`, 'POST'));
 export const createRoomType = (propertyId: string, body: { code: string; name: string; maxAdults: number; baseRate: string; extraBedRate?: string; isSellable?: boolean }) => run(() => send(`/properties/${propertyId}/room-types`, 'POST', body));
-export const updateRoomType = (id: string, body: { name?: string; maxAdults?: number; baseRate?: string; extraBedRate?: string; minRate?: string; isSellable?: boolean }) => run(() => send(`/room-types/${id}`, 'PATCH', body));
+export const updateRoomType = (id: string, body: { name?: string; maxAdults?: number; baseRate?: string; extraBedRate?: string; minRate?: string; isSellable?: boolean; isActive?: boolean }) => run(() => send(`/room-types/${id}`, 'PATCH', body));
 export const createRoom = (propertyId: string, body: { number: string; roomTypeId: string }) => run(() => send(`/properties/${propertyId}/rooms`, 'POST', body));
 export const updateRoom = (id: string, body: { roomTypeId?: string; isActive?: boolean }) => run(() => send(`/rooms/${id}`, 'PATCH', body));
 export const updatePropertySettings = (propertyId: string, body: { name?: string; address?: string; serviceChargeBp?: number; defaultVatBp?: number }) => run(() => send(`/properties/${propertyId}/settings`, 'PATCH', body));

@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Delete, Get, Param, ParseUUIDPip
 import { LostItemStatus, Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Perm } from '../auth/decorators';
-import { BookServiceDto, CloseLostItemDto, ExchangeRateDto, LostItemDto, PackagesDto, QuoteQuery, RatePlanDto, RatePriceDto, SpecialServiceDto, UpdateRatePlanDto, UpdateSpecialServiceDto } from './dto';
+import { BookServiceDto, CloseLostItemDto, ExchangeRateDto, LostItemDto, PackagesDto, PromotionDto, QuoteQuery, RatePlanDto, RatePriceDto, SpecialServiceDto, UpdatePromotionDto, UpdateRatePlanDto, UpdateSpecialServiceDto } from './dto';
 import { RATE_ROLES, RatesService, SERVICE_ROLES } from './rates.service';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -52,6 +52,25 @@ export class RatesController {
   @Allow(VIEW, 'param:propertyId')
   quote(@Param('propertyId') pid: string, @Query() q: QuoteQuery) {
     return this.rates.quote(pid, q);
+  }
+
+  // khuyến mãi (Phase 33)
+  @Get('properties/:propertyId/promotions')
+  @Allow(VIEW, 'param:propertyId')
+  promotions(@Param('propertyId') pid: string, @Query('all') all?: string) {
+    return this.rates.promotions(pid, all === '1');
+  }
+  @Post('properties/:propertyId/promotions')
+  @Allow(RATE_ROLES, 'param:propertyId')
+  @Perm('SM.RATE')
+  createPromotion(@Param('propertyId') pid: string, @Body() dto: PromotionDto, @CurrentUser() u: AuthUser) {
+    return this.rates.createPromotion(pid, dto, u);
+  }
+  @Patch('promotions/:id')
+  @Allow(RATE_ROLES, 'any')
+  @Perm('SM.RATE')
+  updatePromotion(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdatePromotionDto, @CurrentUser() u: AuthUser) {
+    return this.rates.updatePromotion(id, dto, u);
   }
 
   // tỷ giá

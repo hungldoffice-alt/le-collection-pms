@@ -14,6 +14,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { AccessProvider } from '@/components/pms/access';
 import { ConfirmProvider } from '@/components/pms/confirm';
 import { FeedbackProvider } from '@/components/pms/feedback';
+import { UnsavedGuard } from '@/components/pms/unsaved';
 import { PwaRegister } from '@/components/pms/pwa';
 import './globals.css';
 
@@ -54,6 +55,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <FeedbackProvider>
           <ConfirmProvider>
           {user && <IdleLock />}
+          {user && <UnsavedGuard />}
           <header className="sticky top-0 z-40 border-b border-border bg-white/80 pt-[env(safe-area-inset-top)] text-foreground backdrop-blur-md print:hidden">
             <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-2 sm:px-4">
               <Link href="/" className="mr-1 flex shrink-0 items-baseline gap-1.5 lg:w-[13.5rem]">
