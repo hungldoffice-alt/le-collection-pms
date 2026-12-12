@@ -82,6 +82,36 @@ export function NoPostToggle({ resId, value, editable }: { resId: string; value:
   );
 }
 
+/** OTA thu hộ tiền phòng (Expedia Collect, Agoda trả trước…): tiền phòng vào folio "OTA thu hộ" để chuyển công nợ OTA */
+export function OtaCollectToggle({ resId, value, editable }: { resId: string; value: boolean; editable: boolean }) {
+  const { act, pending, err } = useAct();
+  return (
+    <span className="inline-flex flex-col items-end gap-0.5">
+      <label className="inline-flex items-center gap-2">
+        <input type="checkbox" className="size-4" checked={value} disabled={!editable || pending} onChange={(e) => act(() => updateReservation(resId, { otaCollect: e.target.checked }))} />
+        {value ? 'OTA đã thu tiền phòng' : 'Khách trả tiền phòng'}
+      </label>
+      {err && <span role="alert" className="text-xs text-destructive">{err}</span>}
+    </span>
+  );
+}
+
+/** Hạn mức ghi nợ vào phòng (F&B, spa): vượt thì điểm bán phải thu tiền ngay. Trống = không giới hạn. */
+export function RoomChargeLimit({ resId, value, editable }: { resId: string; value: string | null; editable: boolean }) {
+  const { act, pending, err } = useAct();
+  const [v, setV] = useState(value ?? '');
+  const changed = v !== (value ?? '');
+  return (
+    <span className="inline-flex flex-col items-end gap-0.5">
+      <span className="inline-flex items-center gap-2">
+        <input aria-label="Hạn mức ghi nợ vào phòng" inputMode="numeric" className={cn(ui.input, 'h-9 w-36 text-right')} placeholder="Không giới hạn" value={v} disabled={!editable || pending} onChange={(e) => setV(e.target.value.replace(/\D/g, ''))} />
+        {changed && <button className={ui.small} disabled={pending} onClick={() => act(() => updateReservation(resId, { roomChargeLimit: v === '' ? null : v }))}>Lưu</button>}
+      </span>
+      {err && <span role="alert" className="text-xs text-destructive">{err}</span>}
+    </span>
+  );
+}
+
 /** Ăn sáng của đặt phòng: luôn hiện rõ; sửa được khi đặt phòng còn sửa được (danh sách ăn sáng nhà hàng lấy từ đây) */
 export function MealPlanSelect({ resId, value, planMeal, editable }: { resId: string; value: MealPlan; planMeal: MealPlan | null; editable: boolean }) {
   const { act, pending, err } = useAct();

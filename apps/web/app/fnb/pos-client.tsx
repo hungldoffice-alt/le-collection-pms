@@ -49,7 +49,7 @@ export function WalkInButton({ propertyId, outletId, inHouse, roomService }: { p
     <div className="space-y-2 rounded-lg border border-border p-2">
       <select className={input} value={reservationId} onChange={(e) => setReservationId(e.target.value)}>
         <option value="">Khách vãng lai</option>
-        {inHouse.map((g) => <option key={g.reservationId} value={g.reservationId}>{g.propertyId} · {g.rooms.join(', ')} · {g.guestName}</option>)}
+        {inHouse.map((g) => <option key={g.reservationId} value={g.reservationId}>{g.propertyId} · {g.rooms.join(', ')} · {g.guestName}{g.noPost ? ' · thu ngay (No-Post)' : ''}</option>)}
       </select>
       <button disabled={pending} className={cn(primary, 'w-full')} onClick={() => start(async () => {
         const r = await openCheck(propertyId, outletId, reservationId ? { reservationId } : { guestName: 'Khách vãng lai' });
@@ -214,7 +214,7 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [], c
           <div className="space-y-2 rounded-md bg-muted p-2">
             <select className={input} value={roomRes} onChange={(e) => setRoomRes(e.target.value)}>
               <option value="">Chọn khách để ghi vào phòng</option>
-              {inHouse.map((g) => <option key={g.reservationId} value={g.reservationId}>{g.propertyId} · {g.rooms.join(', ')} · {g.guestName}</option>)}
+              {inHouse.map((g) => <option key={g.reservationId} value={g.reservationId}>{g.propertyId} · {g.rooms.join(', ')} · {g.guestName}{g.noPost ? ' · thu ngay (No-Post)' : ''}</option>)}
             </select>
             <div className="grid grid-cols-2 gap-2">
               <button disabled={pending || !roomRes || check.items.every((i) => i.voidedAt)} className={primary} onClick={async () => { const g = inHouse.find((x) => x.reservationId === roomRes); if (await ask({ action: 'pos.settle_room', subject: `Bill ${check.number} → phòng ${g?.rooms.join(', ') ?? ''}${g ? ` (${g.guestName})` : ''}` })) act(() => settleCheck(check.id, 'ROOM', roomRes)); }}>Ghi vào phòng</button>

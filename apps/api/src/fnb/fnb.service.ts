@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { routeFolioTx } from '../folio/routing';
+import { assertRoomChargeLimitTx } from '../folio/room-charge';
 import { FnbCheck, FnbCheckItem, FnbCheckStatus as C, FnbSettlement, FolioStatus, PaymentMethod, Prisma, PropertyKind, ReservationStatus, Role } from '@lc/db';
 import { allocate, DEPARTMENTS, DepartmentCode } from '@lc/shared';
 import { randomBytes } from 'crypto';
@@ -298,6 +299,7 @@ export class FnbService {
         if (!r) throw new NotFoundException('Không có đặt phòng');
         if (r.status !== ReservationStatus.CHECKED_IN) throw new ConflictException('Khách chưa nhận phòng hoặc đã trả phòng, không ghi vào phòng được');
         if (r.noPost) throw new ConflictException('Đặt phòng này không cho ghi nợ vào phòng (No-Post): thu tiền ngay');
+        await assertRoomChargeLimitTx(tx, r, t.total);
         if (!r.folios.length) throw new ConflictException('Đặt phòng không có folio đang mở');
         property = await lockPropertyShared(tx, r.propertyId);
         // Đoàn chọn "mọi khoản vào folio tổng": ghi thẳng vào folio tổng của sự kiện
@@ -483,7 +485,8 @@ export class FnbService {
       take: 200,
     });
     return rs
-      .map((r) => ({ reservationId: r.id, code: r.code, propertyId: r.propertyId, rooms: r.rooms.map((x) => x.room.number), guestName: r.guest.fullName }))
+      // Điểm bán chỉ thấy tên che bớt (họ + chữ cái đầu) và cờ No-Post: đủ để đối chiếu với khách, không lộ hồ sơ khách
+      .map((r) => ({ reservationId: r.id, code: r.code, propertyId: r.propertyId, rooms: r.rooms.map((x) => x.room.number), guestName: maskGuestName(r.guest.fullName), noPost: r.noPost }))
       .sort((a, b) => Number(b.propertyId === propertyId) - Number(a.propertyId === propertyId) || a.propertyId.localeCompare(b.propertyId) || (a.rooms[0] ?? '').localeCompare(b.rooms[0] ?? ''));
   }
 
@@ -501,4 +504,12 @@ export class FnbService {
     if (c.status !== C.OPEN) throw new ConflictException('Order đã đóng');
     return c;
   }
+}
+
+/** "Nguyễn Văn An" -> "Nguyễn V. A." ; tên một chữ giữ chữ cái đầu. */
+export function maskGuestName(full: string): string {
+  const parts = full.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '';
+  if (parts.length === 1) return `${parts[0][0]}.`;
+  return `${parts[0]} ${parts.slice(1).map((p) => `${p[0]}.`).join(' ')}`;
 }

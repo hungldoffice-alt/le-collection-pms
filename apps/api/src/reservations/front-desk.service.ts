@@ -177,7 +177,7 @@ export class FrontDeskService {
       arrival: { eta: r.eta, etd: r.etd, arrivalFlight: r.arrivalFlight, departureFlight: r.departureFlight, pickup: r.pickup, dropoff: r.dropoff },
       waitlist: r.status === ReservationStatus.WAITLIST ? { roomType: wlType, rooms: r.waitlistRooms ?? 1 } : null,
       agentRef: r.agentRef, agent: r.agent, contract: r.contract, event: r.event,
-      ratePlan: r.ratePlan, mealPlan: r.mealPlan, noPost: r.noPost, houseUse: r.houseUse,
+      ratePlan: r.ratePlan, mealPlan: r.mealPlan, noPost: r.noPost, otaCollect: r.otaCollect, roomChargeLimit: r.roomChargeLimit?.toString() ?? null, houseUse: r.houseUse,
       property: { id: r.property.id, name: r.property.name, businessDate: bd },
       checkIn, checkOut, nights, adults: r.adults, children: r.children,
       createdAt: r.createdAt.toISOString(), createdBy: r.createdBy,
@@ -234,7 +234,8 @@ export class FrontDeskService {
         await tx.guest.update({ where: { id: res.guestId }, data: dto.guest });
       }
       const data: Prisma.ReservationUpdateInput = {};
-      for (const k of ['adults', 'children', 'note', 'specialRequest', 'channel', 'segment', 'agentRef', 'eta', 'etd', 'arrivalFlight', 'departureFlight', 'pickup', 'dropoff', 'noPost', 'mealPlan'] as const) if (dto[k] !== undefined) (data as Record<string, unknown>)[k] = dto[k];
+      for (const k of ['adults', 'children', 'note', 'specialRequest', 'channel', 'segment', 'agentRef', 'eta', 'etd', 'arrivalFlight', 'departureFlight', 'pickup', 'dropoff', 'noPost', 'otaCollect', 'mealPlan'] as const) if (dto[k] !== undefined) (data as Record<string, unknown>)[k] = dto[k];
+      if (dto.roomChargeLimit !== undefined) data.roomChargeLimit = dto.roomChargeLimit === null || dto.roomChargeLimit === '' ? null : BigInt(dto.roomChargeLimit);
       if (dto.channel && dto.segment === undefined && !res.segment) {
         const src = await tx.bookingSource.findUnique({ where: { propertyId_name: { propertyId: res.propertyId, name: dto.channel } } });
         if (src?.defaultSegment) data.segment = src.defaultSegment;

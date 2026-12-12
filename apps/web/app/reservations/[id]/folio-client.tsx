@@ -23,6 +23,8 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
   const [show, setShow] = useState(false);
   const [f, setF] = useState<FolioDetail | null>(null);
   const [err, setErr] = useState('');
+  // khoá chống ghi trùng: giữ nguyên khi bấm lại (mạng chậm, bấm hai lần), đổi sau mỗi lần ghi thành công
+  const [idem, setIdem] = useState(() => crypto.randomUUID());
   const [pay, setPay] = useState({ method: 'CASH', amount: '', reference: '', isDeposit: false, currency: 'VND', foreignAmount: '' });
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [to, setTo] = useState(others[0]?.id ?? '');
@@ -142,7 +144,7 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                     {depositAllowed && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={pay.isDeposit} onChange={(e) => setPay({ ...pay, isDeposit: e.target.checked })} />Tiền đặt cọc</label>}
                     <div className="flex gap-2">
                       {String(f.totals.balance) !== '0' && !String(f.totals.balance).startsWith('-') && <button type="button" className={ui.ghost} onClick={() => setPay({ ...pay, amount: String(f.totals.balance) })}>Thu đủ</button>}
-                      <button className={cn(ui.primary, 'flex-1')} disabled={pending || (pay.currency === 'VND' ? !/^-?\d+$/.test(pay.amount) || pay.amount === '0' : !/^\d+(\.\d{1,2})?$/.test(pay.foreignAmount) || Number(pay.foreignAmount) <= 0)} onClick={async () => { const refund = pay.currency === 'VND' && pay.method === 'CASH' && pay.amount.startsWith('-'); const ok = refund ? await ask({ action: 'ch.refund', subject: `Hoàn ${vnd(pay.amount.slice(1))} tiền mặt`, details: ['Ghi nhật ký nhạy cảm, kiểm soát thu đối chiếu cuối ngày.'] }) : {}; if (!ok) return; act(() => addPayment(folioId, resId, pay.currency === 'VND' ? (pay.method === 'GIFT_VOUCHER' ? { method: pay.method, amount: pay.amount, voucherCode: pay.reference.trim() } : { method: pay.method, amount: pay.amount, reference: pay.reference || undefined, isDeposit: pay.isDeposit || undefined, reason: ok.reason }) : { method: pay.method, currency: pay.currency, foreignAmount: pay.foreignAmount, reference: pay.reference || undefined, isDeposit: pay.isDeposit || undefined }), () => setPay({ ...pay, amount: '', foreignAmount: '', reference: '', isDeposit: false })); }}>Ghi thanh toán</button>
+                      <button className={cn(ui.primary, 'flex-1')} disabled={pending || (pay.currency === 'VND' ? !/^-?\d+$/.test(pay.amount) || pay.amount === '0' : !/^\d+(\.\d{1,2})?$/.test(pay.foreignAmount) || Number(pay.foreignAmount) <= 0)} onClick={async () => { const refund = pay.currency === 'VND' && pay.method === 'CASH' && pay.amount.startsWith('-'); const ok = refund ? await ask({ action: 'ch.refund', subject: `Hoàn ${vnd(pay.amount.slice(1))} tiền mặt`, details: ['Ghi nhật ký nhạy cảm, kiểm soát thu đối chiếu cuối ngày.'] }) : {}; if (!ok) return; act(() => addPayment(folioId, resId, pay.currency === 'VND' ? (pay.method === 'GIFT_VOUCHER' ? { method: pay.method, amount: pay.amount, voucherCode: pay.reference.trim() } : { method: pay.method, amount: pay.amount, reference: pay.reference || undefined, isDeposit: pay.isDeposit || undefined, reason: ok.reason }) : { method: pay.method, currency: pay.currency, foreignAmount: pay.foreignAmount, reference: pay.reference || undefined, isDeposit: pay.isDeposit || undefined }, idem), () => { setIdem(crypto.randomUUID()); setPay({ ...pay, amount: '', foreignAmount: '', reference: '', isDeposit: false }); }); }}>Ghi thanh toán</button>
                     </div>
                   </div>}
                   {canPost && <div className="space-y-2 rounded-lg border p-3">
@@ -150,7 +152,7 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                     <select className={ui.input} value={chg.department} onChange={(e) => setChg({ ...chg, department: e.target.value })} aria-label="Loại dịch vụ">{DEPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
                     <input className={ui.input} placeholder="Mô tả" value={chg.description} onChange={(e) => setChg({ ...chg, description: e.target.value })} aria-label="Mô tả" />
                     <input className={ui.input} inputMode="numeric" placeholder="Số tiền đã gồm phí và VAT" value={chg.gross} onChange={(e) => setChg({ ...chg, gross: e.target.value.replace(/\D/g, '') })} aria-label="Số tiền" />
-                    <button className={cn(ui.primary, 'w-full')} disabled={pending || !chg.gross || !chg.description.trim()} onClick={() => act(() => addCharge(folioId, resId, { department: chg.department, gross: chg.gross, description: chg.description.trim() }), () => setChg({ ...chg, gross: '', description: '' }))}>Ghi vào folio</button>
+                    <button className={cn(ui.primary, 'w-full')} disabled={pending || !chg.gross || !chg.description.trim()} onClick={() => act(() => addCharge(folioId, resId, { department: chg.department, gross: chg.gross, description: chg.description.trim() }, idem), () => { setIdem(crypto.randomUUID()); setChg({ ...chg, gross: '', description: '' }); })}>Ghi vào folio</button>
                   </div>}
                 </div>
               )}

@@ -79,7 +79,7 @@ describe('Spa: lịch hẹn, chống trùng lịch, ghi tiền', () => {
     expect(found.body).toHaveLength(0); // chưa nhận phòng
     await ctx.http().post(`/api/reservations/${res.body.id}/check-in`).expect(201);
     const f2 = await spa.get(`/api/properties/${S}/spa/in-house?q=301`).expect(200);
-    expect(f2.body[0]).toMatchObject({ reservationId: res.body.id, propertyId: P, rooms: ['301'], guestName: 'Nguyễn Thị Spa' });
+    expect(f2.body[0]).toMatchObject({ reservationId: res.body.id, propertyId: P, rooms: ['301'], guestName: 'Nguyễn T. S.' }); // tên che bớt ở điểm bán
     expect(f2.body[0].phone).toBeUndefined();
 
     const d = window(1).checkIn;
