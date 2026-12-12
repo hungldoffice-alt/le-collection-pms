@@ -91,6 +91,7 @@ function OccupantRow({ o, checked, toggle }: { o: Occupant; checked: boolean; to
       <td className="text-right text-xs">
         {o.declaredAt ? <span className="text-success">Đã khai {fmtDateTime(o.declaredAt)}</span>
           : o.missing.length ? <span className="text-destructive">Thiếu: {o.missing.join(', ')}</span>
+          : o.status === 'EXPORTED' && o.exportedAt ? <span className="text-warning">Đã xuất file {fmtDateTime(o.exportedAt)}, chưa khai trên cổng</span>
           : <span className="text-info">Sẵn sàng khai</span>}
       </td>
     </tr>

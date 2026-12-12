@@ -403,6 +403,7 @@ model ReservationRoom {
   room                  Room                   @relation(fields: [roomId], references: [id])
   nights                RoomNight[]
   nightRates            ReservationNightRate[]
+  focGrants             GroupFocGrant[]
 
   @@index([reservationId])
   @@index([roomId]) // Phase 72: khoá ngoại có chỉ mục
@@ -1423,6 +1424,9 @@ model StayOccupant {
   /// Phase 97: giấy tờ đã ghi lúc nào, đã xoá theo hạn lưu lúc nào
   idVerifiedAt  DateTime?   @map("id_verified_at")
   idPurgedAt    DateTime?   @map("id_purged_at")
+  /// Phase 105: đã đưa vào file khai báo (EXPORTED) trước khi đánh dấu đã khai trên cổng (declaredAt = SUBMITTED_ASM)
+  exportedAt    DateTime?   @map("exported_at")
+  exportedBy    String?     @map("exported_by")
   createdAt     DateTime    @default(now()) @map("created_at")
   updatedAt     DateTime    @updatedAt @map("updated_at")
   reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
@@ -1504,25 +1508,30 @@ model SalesAgent {
 
 /// Hợp đồng giá của một đối tác tại một cơ sở: giá theo hạng phòng, allotment và hạn nhả phòng (cut-off).
 model SalesContract {
-  id            String               @id @default(uuid()) @db.Uuid
-  code          String               @unique
-  agentId       String               @map("agent_id") @db.Uuid
-  propertyId    String               @map("property_id")
-  rateType      ContractRateType     @map("rate_type")
-  commissionBp  Int                  @default(0) @map("commission_bp")
-  validFrom     DateTime             @map("valid_from") @db.Date
-  validTo       DateTime             @map("valid_to") @db.Date // ngày lưu trú cuối được áp dụng (tính theo đêm)
-  allotmentKind AllotmentKind        @default(SOFT) @map("allotment_kind")
-  cutoffDays    Int                  @default(7) @map("cutoff_days") // allotment SOFT chưa bán tự nhả khi còn ít hơn số ngày này
-  isActive      Boolean              @default(true) @map("is_active")
-  note          String?
-  createdAt     DateTime             @default(now()) @map("created_at")
-  createdBy     String?              @map("created_by")
-  agent         SalesAgent           @relation(fields: [agentId], references: [id])
-  rates         ContractRate[]
-  allotments    Allotment[]
-  reservations  Reservation[]
-  seasons       ContractRateSeason[]
+  id             String                  @id @default(uuid()) @db.Uuid
+  code           String                  @unique
+  agentId        String                  @map("agent_id") @db.Uuid
+  propertyId     String                  @map("property_id")
+  rateType       ContractRateType        @map("rate_type")
+  commissionBp   Int                     @default(0) @map("commission_bp")
+  validFrom      DateTime                @map("valid_from") @db.Date
+  validTo        DateTime                @map("valid_to") @db.Date // ngày lưu trú cuối được áp dụng (tính theo đêm)
+  allotmentKind  AllotmentKind           @default(SOFT) @map("allotment_kind")
+  cutoffDays     Int                     @default(7) @map("cutoff_days") // allotment SOFT chưa bán tự nhả khi còn ít hơn số ngày này
+  isActive       Boolean                 @default(true) @map("is_active")
+  note           String?
+  createdAt      DateTime                @default(now()) @map("created_at")
+  createdBy      String?                 @map("created_by")
+  /// Phase 106: đoàn được 1 phòng-đêm miễn phí (FOC) cho mỗi N phòng-đêm trả tiền, tối đa focMaxPerGroup mỗi đoàn
+  focPerPaid     Int?                    @map("foc_per_paid")
+  focMaxPerGroup Int?                    @map("foc_max_per_group")
+  agent          SalesAgent              @relation(fields: [agentId], references: [id])
+  rates          ContractRate[]
+  allotments     Allotment[]
+  reservations   Reservation[]
+  seasons        ContractRateSeason[]
+  rebateTiers    ContractRebateTier[]
+  rebateAccruals ContractRebateAccrual[]
 
   @@index([propertyId])
   @@map("sales_contracts")
@@ -1720,6 +1729,7 @@ model Supplier {
   isActive        Boolean           @default(true) @map("is_active")
   createdAt       DateTime          @default(now()) @map("created_at")
   invoices        PurchaseInvoice[]
+  warrantyAssets  Asset[]           @relation("AssetWarrantySupplier")
   stockDocs       StockDoc[]
   purchaseOrders  PurchaseOrder[]
 
@@ -1908,6 +1918,7 @@ model Event {
   reservations      Reservation[]
   tasks             EventTask[]
   depositMilestones EventDepositMilestone[]
+  focGrants         GroupFocGrant[]
 
   @@index([propertyId, startDate])
   @@index([status])
@@ -2545,6 +2556,7 @@ model StockItem {
   moves            StockMove[]
   lots             StockLot[]
   recipeLines      MenuRecipeLine[]
+  spareFor         AssetSparePart[]
 
   @@map("stock_items")
 }
@@ -2881,6 +2893,12 @@ model Asset {
   equipmentType       String?             @map("equipment_type")
   serviceIntervalDays Int                 @default(90) @map("service_interval_days")
   lastServicedAt      DateTime?           @map("last_serviced_at") @db.Date
+  /// Phase 107: nhà cung cấp bảo hành và cam kết thời gian phản hồi (giờ)
+  warrantySupplierId  String?             @map("warranty_supplier_id") @db.Uuid
+  warrantySlaHours    Int?                @map("warranty_sla_hours")
+  warrantyContact     String?             @map("warranty_contact")
+  warrantySupplier    Supplier?           @relation("AssetWarrantySupplier", fields: [warrantySupplierId], references: [id], onDelete: Restrict)
+  spareParts          AssetSparePart[]
   workOrders          WorkOrder[]
   transfers           AssetTransfer[]
   createdBy           String?             @map("created_by")
@@ -3572,17 +3590,19 @@ model PropertyLease {
 
 /// Chỉ số đồng hồ điện / nước / gas theo kỳ; tiêu thụ = chỉ số kỳ này − kỳ trước
 model UtilityReading {
-  id          String   @id @default(uuid()) @db.Uuid
-  propertyId  String   @map("property_id")
-  meter       String // ELECTRIC, WATER, GAS
-  meterCode   String   @default("MAIN") @map("meter_code")
-  readingDate DateTime @map("reading_date") @db.Date
-  reading     Decimal  @db.Decimal(19, 3)
-  usage       Decimal? @db.Decimal(19, 3)
-  unitCost    BigInt?  @map("unit_cost")
-  amount      BigInt?
-  createdBy   String?  @map("created_by")
-  createdAt   DateTime @default(now()) @map("created_at")
+  id           String   @id @default(uuid()) @db.Uuid
+  propertyId   String   @map("property_id")
+  meter        String // ELECTRIC, WATER, GAS
+  meterCode    String   @default("MAIN") @map("meter_code")
+  readingDate  DateTime @map("reading_date") @db.Date
+  reading      Decimal  @db.Decimal(19, 3)
+  usage        Decimal? @db.Decimal(19, 3)
+  unitCost     BigInt?  @map("unit_cost")
+  amount       BigInt?
+  /// Phase 103: công tơ 3 giá đọc riêng từng biểu (mã công tơ dạng MAIN:PEAK); null = tổng
+  tariffWindow String?  @map("tariff_window")
+  createdBy    String?  @map("created_by")
+  createdAt    DateTime @default(now()) @map("created_at")
 
   @@unique([propertyId, meter, meterCode, readingDate])
   @@map("utility_readings")
@@ -4217,6 +4237,13 @@ model ProductionBatch {
   qcAt                  DateTime?       @map("qc_at")
   /// số đơn vị đã giao (bình đầy) từ lô này
   dispatchedQty         Int             @default(0) @map("dispatched_qty")
+  /// Phase 103: giờ chạy mẻ và khung giá điện (OFF_PEAK / STANDARD / PEAK); chạy giờ cao điểm cần lý do khẩn
+  startedAt             DateTime?       @map("started_at")
+  endedAt               DateTime?       @map("ended_at")
+  tariffWindow          String?         @map("tariff_window")
+  peakMinutes           Int?            @map("peak_minutes")
+  peakOverrideReason    String?         @map("peak_override_reason")
+  peakAlertedAt         DateTime?       @map("peak_alerted_at")
   note                  String?
   createdBy             String          @map("created_by")
   createdAt             DateTime        @default(now()) @map("created_at")
@@ -4899,21 +4926,23 @@ enum WorkOrderStatus {
 
 /// Phase 98: phiếu công việc kỹ thuật gắn thiết bị. Phiếu sửa chữa 90 ngày qua là số lần hỏng trong điểm sức khoẻ.
 model WorkOrder {
-  id          String          @id @default(uuid()) @db.Uuid
-  propertyId  String          @map("property_id")
-  assetId     String?         @map("asset_id") @db.Uuid
-  kind        WorkOrderKind
-  status      WorkOrderStatus @default(OPEN)
-  title       String
-  description String?
-  healthScore Int?            @map("health_score")
-  openedBy    String          @map("opened_by")
-  openedAt    DateTime        @default(now()) @map("opened_at")
-  startedAt   DateTime?       @map("started_at")
-  doneAt      DateTime?       @map("done_at")
-  doneBy      String?         @map("done_by")
-  resultNote  String?         @map("result_note")
-  asset       Asset?          @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  id                String          @id @default(uuid()) @db.Uuid
+  propertyId        String          @map("property_id")
+  assetId           String?         @map("asset_id") @db.Uuid
+  kind              WorkOrderKind
+  status            WorkOrderStatus @default(OPEN)
+  title             String
+  description       String?
+  healthScore       Int?            @map("health_score")
+  /// Phase 107: thiết bị còn bảo hành lúc mở phiếu hỏng -> hạn nhà cung cấp phải phản hồi
+  warrantyRespondBy DateTime?       @map("warranty_respond_by")
+  openedBy          String          @map("opened_by")
+  openedAt          DateTime        @default(now()) @map("opened_at")
+  startedAt         DateTime?       @map("started_at")
+  doneAt            DateTime?       @map("done_at")
+  doneBy            String?         @map("done_by")
+  resultNote        String?         @map("result_note")
+  asset             Asset?          @relation(fields: [assetId], references: [id], onDelete: Restrict)
 
   @@index([propertyId, status])
   @@index([assetId, kind, openedAt])
@@ -4933,4 +4962,249 @@ model RevenueTarget {
 
   @@unique([propertyId, month])
   @@map("revenue_targets")
+}
+
+// ---------------------------------------------------------------- Phase 102: khách sạn đối thủ (compset) và giá chụp theo ngày
+
+model CompsetProperty {
+  id         String        @id @default(uuid()) @db.Uuid
+  propertyId String        @map("property_id")
+  name       String
+  /// mã / đường dẫn tham khảo trên OTA (chỉ để người nhập tra lại, hệ thống không tự lấy giá)
+  reference  String?
+  isActive   Boolean       @default(true) @map("is_active")
+  createdBy  String?       @map("created_by")
+  createdAt  DateTime      @default(now()) @map("created_at")
+  rates      CompsetRate[]
+
+  @@unique([propertyId, name])
+  @@map("compset_properties")
+}
+
+/// Giá phòng tiêu chuẩn của đối thủ cho một đêm ở (VND, gồm thuế phí), mỗi đêm một giá mới nhất
+model CompsetRate {
+  id         String          @id @default(uuid()) @db.Uuid
+  compsetId  String          @map("compset_id") @db.Uuid
+  stayDate   DateTime        @map("stay_date") @db.Date
+  rate       BigInt
+  /// MANUAL | CSV
+  source     String          @default("MANUAL")
+  capturedAt DateTime        @default(now()) @map("captured_at")
+  capturedBy String?         @map("captured_by")
+  compset    CompsetProperty @relation(fields: [compsetId], references: [id], onDelete: Cascade)
+
+  @@unique([compsetId, stayDate])
+  @@index([stayDate])
+  @@map("compset_rates")
+}
+
+// ---------------------------------------------------------------- Phase 104: chạy song song bộ tính mới, ghi chênh lệch
+
+model ShadowRunDiff {
+  id        BigInt   @id @default(autoincrement())
+  engine    String
+  inputHash String   @map("input_hash")
+  input     Json
+  live      Json?
+  candidate Json?
+  diffPaths String[] @default([]) @map("diff_paths")
+  error     String?
+  liveMs    Int?     @map("live_ms")
+  candMs    Int?     @map("cand_ms")
+  at        DateTime @default(now())
+
+  @@index([engine, at])
+  @@map("shadow_run_diffs")
+}
+
+// ---------------------------------------------------------------- Phase 106: phòng miễn phí cho đoàn, thưởng sản lượng đại lý
+
+/// Phase 106: một phòng-đêm của đoàn được cho miễn phí theo hợp đồng (giá đêm đó đặt về 0, giữ giá gốc để hoàn lại)
+model GroupFocGrant {
+  id                String          @id @default(uuid()) @db.Uuid
+  eventId           String          @map("event_id") @db.Uuid
+  reservationRoomId String          @map("reservation_room_id") @db.Uuid
+  night             DateTime        @db.Date
+  originalRate      BigInt          @map("original_rate")
+  reason            String
+  grantedBy         String          @map("granted_by")
+  grantedAt         DateTime        @default(now()) @map("granted_at")
+  event             Event           @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  reservationRoom   ReservationRoom @relation(fields: [reservationRoomId], references: [id], onDelete: Cascade)
+
+  @@unique([reservationRoomId, night])
+  @@index([eventId])
+  @@map("group_foc_grants")
+}
+
+/// Phase 106: bậc thưởng sản lượng năm của hợp đồng đại lý: đạt từ minRoomNights phòng-đêm thì thưởng rebateBp (100 = 1%) trên doanh thu phòng thuần
+model ContractRebateTier {
+  id            String        @id @default(uuid()) @db.Uuid
+  contractId    String        @map("contract_id") @db.Uuid
+  minRoomNights Int           @map("min_room_nights")
+  rebateBp      Int           @map("rebate_bp")
+  contract      SalesContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  @@unique([contractId, minRoomNights])
+  @@map("contract_rebate_tiers")
+}
+
+/// Phase 106: trích trước thưởng sản lượng theo tháng (luỹ kế năm), ghi sổ Nợ 521 / Có 3388
+model ContractRebateAccrual {
+  id         String        @id @default(uuid()) @db.Uuid
+  contractId String        @map("contract_id") @db.Uuid
+  period     String // YYYY-MM
+  roomNights Int           @map("room_nights") // luỹ kế từ đầu năm
+  base       BigInt // doanh thu phòng thuần luỹ kế
+  rebateBp   Int           @map("rebate_bp")
+  cumulative BigInt // thưởng luỹ kế phải trả
+  delta      BigInt // phần ghi thêm kỳ này (âm = ghi giảm)
+  entryId    String?       @map("entry_id") @db.Uuid
+  createdBy  String        @map("created_by")
+  createdAt  DateTime      @default(now()) @map("created_at")
+  contract   SalesContract @relation(fields: [contractId], references: [id], onDelete: Restrict)
+
+  @@unique([contractId, period])
+  @@map("contract_rebate_accruals")
+}
+
+// ---------------------------------------------------------------- Phase 107: phụ tùng thiết yếu theo thiết bị
+
+/// Phase 107: phụ tùng thay thế phải luôn có sẵn trong kho của cơ sở cho thiết bị (tối thiểu minSpareQty, >= 1)
+model AssetSparePart {
+  id          String    @id @default(uuid()) @db.Uuid
+  assetId     String    @map("asset_id") @db.Uuid
+  itemId      String    @map("item_id") @db.Uuid
+  minSpareQty Int       @default(1) @map("min_spare_qty")
+  note        String?
+  createdBy   String?   @map("created_by")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  asset       Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  item        StockItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@unique([assetId, itemId])
+  @@index([itemId])
+  @@map("asset_spare_parts")
+}
+
+// ---------------------------------------------------------------- Phát thông báo ra loa (giọng nói)
+
+/// Bộ phận nhận thông báo; ALL = mọi loa khu nhân viên
+enum AnnouncementDepartment {
+  ALL
+  FRONT_OFFICE
+  HOUSEKEEPING
+  KITCHEN
+  ENGINEERING
+}
+
+enum AnnouncementKind {
+  MANUAL
+  AUTO
+}
+
+enum AnnouncementStatus {
+  SCHEDULED
+  SENT
+  CANCELLED
+}
+
+/// Loa đặt ở khu nhân viên đọc được mọi nội dung; loa khu khách (sảnh, nhà hàng) chỉ đọc câu người gửi chọn phát cho khách, không bao giờ đọc tên khách hay số tiền
+enum SpeakerArea {
+  STAFF
+  GUEST
+}
+
+/// Máy làm loa (máy tính nhỏ, TV box, điện thoại cũ cắm ampli) đã ghép với cơ sở. Máy giữ khoá riêng, không đăng nhập tài khoản nhân viên.
+model AnnouncementSpeaker {
+  id          String                   @id @default(uuid()) @db.Uuid
+  propertyId  String                   @map("property_id")
+  name        String
+  area        SpeakerArea              @default(STAFF)
+  departments AnnouncementDepartment[]
+  secretHash  String?                  @map("secret_hash") // sha256 của khoá máy; null = đã thu hồi
+  isActive    Boolean                  @default(true) @map("is_active")
+  pairedBy    String                   @map("paired_by")
+  pairedAt    DateTime                 @default(now()) @map("paired_at")
+  lastSeenAt  DateTime?                @map("last_seen_at")
+  voiceName   String?                  @map("voice_name")
+  voiceOk     Boolean?                 @map("voice_ok") // máy có giọng tiếng Việt
+  userAgent   String?                  @map("user_agent")
+  revokedBy   String?                  @map("revoked_by")
+  revokedAt   DateTime?                @map("revoked_at")
+  deliveries  AnnouncementDelivery[]
+  pairRequest SpeakerPairRequest?
+
+  @@index([propertyId, isActive])
+  @@map("announcement_speakers")
+}
+
+/// Máy mới mở trang Loa thông báo tự xin mã ghép 6 số (sống 15 phút); quản lý nhập mã trong PMS để nhận máy về cơ sở
+model SpeakerPairRequest {
+  id         String               @id @default(uuid()) @db.Uuid
+  code       String
+  secretHash String               @map("secret_hash")
+  createdAt  DateTime             @default(now()) @map("created_at")
+  expiresAt  DateTime             @map("expires_at")
+  userAgent  String?              @map("user_agent")
+  claimedAt  DateTime?            @map("claimed_at")
+  speakerId  String?              @unique @map("speaker_id") @db.Uuid
+  speaker    AnnouncementSpeaker? @relation(fields: [speakerId], references: [id], onDelete: SetNull)
+
+  @@index([code, claimedAt])
+  @@map("speaker_pair_requests")
+}
+
+/// Thông báo phát ra loa: quản lý / lễ tân gõ (MANUAL) hoặc hệ thống tự đọc việc mới (AUTO)
+model Announcement {
+  id          String                 @id @default(uuid()) @db.Uuid
+  propertyId  String                 @map("property_id")
+  kind        AnnouncementKind       @default(MANUAL)
+  autoType    String?                @map("auto_type")
+  department  AnnouncementDepartment
+  text        String
+  publicText  String?                @map("public_text") // null = không phát ở loa khu khách
+  urgent      Boolean                @default(false)
+  repeatCount Int                    @default(1) @map("repeat_count")
+  status      AnnouncementStatus     @default(SENT)
+  scheduledAt DateTime?              @map("scheduled_at")
+  sentAt      DateTime?              @map("sent_at")
+  expiresAt   DateTime?              @map("expires_at") // máy mất mạng nối lại trước giờ này vẫn phát bù
+  createdBy   String?                @map("created_by")
+  createdAt   DateTime               @default(now()) @map("created_at")
+  cancelledBy String?                @map("cancelled_by")
+  cancelledAt DateTime?              @map("cancelled_at")
+  deliveries  AnnouncementDelivery[]
+
+  @@index([propertyId, createdAt])
+  @@index([status, scheduledAt])
+  @@map("announcements")
+}
+
+/// Loa nào phải phát, đã nhận lúc nào, đã đọc xong lúc nào
+model AnnouncementDelivery {
+  id             String              @id @default(uuid()) @db.Uuid
+  announcementId String              @map("announcement_id") @db.Uuid
+  speakerId      String              @map("speaker_id") @db.Uuid
+  createdAt      DateTime            @default(now()) @map("created_at")
+  receivedAt     DateTime?           @map("received_at")
+  playedAt       DateTime?           @map("played_at")
+  announcement   Announcement        @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  speaker        AnnouncementSpeaker @relation(fields: [speakerId], references: [id], onDelete: Restrict)
+
+  @@unique([announcementId, speakerId])
+  @@index([speakerId, receivedAt])
+  @@map("announcement_deliveries")
+}
+
+/// Bật / tắt đọc tự động từng loại việc mới theo cơ sở (mặc định tắt)
+model VoiceAutoRule {
+  propertyId String   @map("property_id")
+  type       String
+  enabled    Boolean  @default(false)
+  updatedBy  String   @map("updated_by")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@id([propertyId, type])
+  @@map("voice_auto_rules")
 }

@@ -48,9 +48,11 @@ export class ExceptionScannerService {
       return (rr.nightRates[0]?.rate ?? rr.ratePerNight) <= 0n;
     });
     const fmTagged = new Set((await this.prisma.forceMajeureActionLog.findMany({ where: { reservationId: { in: zero.map((n) => n.reservationRoom!.reservation.id) }, action: ForceMajeureAction.DISTRESS_RATE }, select: { reservationId: true } })).map((x) => x.reservationId));
+    // Phase 106: đêm miễn phí của đoàn theo hợp đồng (FOC) không phải ngoại lệ
+    const focNights = new Set((await this.prisma.groupFocGrant.findMany({ where: { night: bd, reservationRoomId: { in: zero.map((n) => n.reservationRoomId!) } }, select: { reservationRoomId: true } })).map((x) => x.reservationRoomId));
     for (const n of zero) {
       const r = n.reservationRoom!.reservation;
-      if (fmTagged.has(r.id)) continue;
+      if (fmTagged.has(r.id) || focNights.has(n.reservationRoomId!)) continue;
       found.push({ rule: 'ZERO_RATE_OCCUPIED', refKey: `${n.reservationRoomId}:${bdIso}`, entity: 'reservation', entityId: r.id, title: `Phòng ${n.room.number} (${r.code}) có khách đêm ${bdIso.split('-').reverse().join('/')} giá 0 ₫`, amount: 0n, detail: { room: n.room.number, reservation: r.code } });
     }
 

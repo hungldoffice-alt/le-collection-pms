@@ -4,10 +4,11 @@ import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { hasPermAt } from '@/lib/perm';
 import { cn } from '@/lib/utils';
-import { DEFAULT_WATER_QC } from '@lc/shared';
+import { DEFAULT_WATER_QC, TARIFF_LABEL } from '@lc/shared';
+import Link from 'next/link';
 import { BatchForm, ContainerMoveForm, NewContainerAccount, WaterQcForm } from './production-client';
 
-type Batch = { id: string; batchNo: string; plant: 'LAUNDRY' | 'WATER'; product: string; runDate: string; unit: string; outputQty: string; scrapQty: string; yieldBp: number; targetYieldBp: number; belowTarget: boolean; stockDocId: string | null; createdBy: string; qcStatus: 'QC_PENDING' | 'QC_PASSED' | 'QC_REJECTED' | null; qcPh: number | null; qcTdsPpm: number | null; qcIssues: string[]; qcBy: string | null; dispatchedQty: number };
+type Batch = { id: string; batchNo: string; plant: 'LAUNDRY' | 'WATER'; product: string; runDate: string; unit: string; outputQty: string; scrapQty: string; yieldBp: number; targetYieldBp: number; belowTarget: boolean; stockDocId: string | null; createdBy: string; qcStatus: 'QC_PENDING' | 'QC_PASSED' | 'QC_REJECTED' | null; qcPh: number | null; qcTdsPpm: number | null; qcIssues: string[]; qcBy: string | null; dispatchedQty: number; tariffWindow: 'OFF_PEAK' | 'STANDARD' | 'PEAK' | null; peakMinutes: number | null; peakOverrideReason: string | null };
 type YieldRow = { plant: string; product: string; unit: string; batches: number; output: string; scrap: string; below: number; yieldBp: number; targetYieldBp: number };
 type Acc = { id: string; containerType: string; counterpartyPropertyId: string | null; customerName: string | null; depositPerUnit: string; isActive: boolean; delivered: number; returned: number; lost: number; outstanding: number; depositHeld: string; forfeited: string };
 const pct = (bp: number) => `${(bp / 100).toFixed(2)}%`;
@@ -39,7 +40,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: {
   const QC: Record<string, string> = { QC_PENDING: 'Chờ kiểm tra', QC_PASSED: 'Đạt', QC_REJECTED: 'Không đạt' };
   return (
     <div className="max-w-6xl space-y-6">
-      <PageHeader title="Xưởng giặt, nước đóng chai" description="Ghi từng mẻ: thành phẩm và phế phẩm để theo dõi hiệu suất so với mục tiêu (mẻ dưới mục tiêu được đánh dấu và báo về kênh cảnh báo). Nguyên liệu lấy từ kho được xuất kho cùng lúc. Lô nước phải đạt kiểm tra pH, TDS và tiệt trùng mới được giao. Sổ vỏ bình 20L theo dõi số vỏ đang nằm ở từng nơi nhận và tiền ký quỹ phải hoàn." />
+      <PageHeader title="Xưởng giặt, nước đóng chai" description="Ghi từng mẻ: thành phẩm và phế phẩm để theo dõi hiệu suất so với mục tiêu (mẻ dưới mục tiêu được đánh dấu và báo về kênh cảnh báo). Nguyên liệu lấy từ kho được xuất kho cùng lúc. Lô nước phải đạt kiểm tra pH, TDS và tiệt trùng mới được giao. Sổ vỏ bình 20L theo dõi số vỏ đang nằm ở từng nơi nhận và tiền ký quỹ phải hoàn." actions={<Link href="/production/energy" className="rounded-md border border-border px-3 py-1.5 text-sm">Điện theo khung giờ</Link>} />
       <form className="flex items-center gap-2 text-sm">
         <select name="p" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <button className="rounded-md border border-border px-2 py-1">Xem</button>
@@ -79,7 +80,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: {
             <tbody>
               {batches.map((b) => (
                 <tr key={b.id} className="border-t border-border">
-                  <td className="py-1 font-mono text-xs">{b.batchNo}</td><td>{fmtDate(b.runDate)}</td><td>{b.product}</td>
+                  <td className="py-1 font-mono text-xs">{b.batchNo}</td><td>{fmtDate(b.runDate)}{b.tariffWindow && <div className={cn('text-xs', b.tariffWindow === 'PEAK' && !b.peakOverrideReason && 'text-destructive')} title={b.peakOverrideReason ?? ''}>{TARIFF_LABEL[b.tariffWindow]}{b.tariffWindow === 'PEAK' ? ` ${b.peakMinutes} phút${b.peakOverrideReason ? ' (khẩn)' : ''}` : ''}</div>}</td><td>{b.product}</td>
                   <td className="text-right tabular-nums">{Number(b.outputQty).toLocaleString('vi-VN')} {b.unit}</td>
                   <td className="text-right tabular-nums">{Number(b.scrapQty).toLocaleString('vi-VN')}</td>
                   <td className={cn('text-right tabular-nums', b.belowTarget && 'text-destructive')}>{pct(b.yieldBp)}</td>

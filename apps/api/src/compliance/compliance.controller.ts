@@ -5,6 +5,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Sensitive, Perm } from '../auth/decorators';
 import { AnonymizeDto, ConsentDto, PrivacyRequestDto, PrivacyRequestQuery, PrivacyResolveDto, DeclareDto, GuestSearchQuery, ResidenceCsvQuery, ResidenceQuery, RetentionDto, SetOccupantsDto } from './dto';
 import { PrivacyService } from './privacy.service';
+import { ResidenceAlertService } from './residence-alert.service';
 import { ResidenceService } from './residence.service';
 
 const PRIVACY = [Role.MANAGER];
@@ -14,6 +15,7 @@ export class ComplianceController {
   constructor(
     private readonly residence: ResidenceService,
     private readonly privacy: PrivacyService,
+    private readonly residenceAlert: ResidenceAlertService,
   ) {}
 
   // ------------------------------------------------------------ khai báo lưu trú (lễ tân)
@@ -37,6 +39,22 @@ export class ComplianceController {
   @Get('properties/:propertyId/residence')
   report(@Param('propertyId') pid: string, @Query() q: ResidenceQuery) {
     return this.residence.report(pid, q.date);
+  }
+
+  /** Phase 105: khách đang ở chưa khai báo trên cổng (dùng cho cảnh báo 21:30, không có số giấy tờ) */
+  @Allow(R.FRONT, 'param:propertyId')
+  @Get('properties/:propertyId/residence/pending')
+  pending(@Param('propertyId') pid: string, @Query() q: ResidenceQuery) {
+    return this.residence.pending(pid, q.date);
+  }
+
+  /** Phase 105: gửi nhắc ngay (không chờ 21:30), vd sau khi đổi ca */
+  @Allow([Role.MANAGER, Role.FRONT_OFFICE], 'param:propertyId')
+  @Post('properties/:propertyId/residence/alert')
+  @HttpCode(200)
+  @Perm('FO.RESIDENCE')
+  alertNow(@Param('propertyId') pid: string) {
+    return this.residenceAlert.runIfDue(new Date(), true, pid);
   }
 
   @Allow(R.FRONT, 'param:propertyId')

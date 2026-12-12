@@ -244,6 +244,10 @@ export interface Occupant {
   entryPort: string | null;
   declaredAt: string | null;
   declaredBy: string | null;
+  /** Phase 105: PENDING chưa khai, EXPORTED đã xuất file chưa khai trên cổng, SUBMITTED_ASM đã khai */
+  exportedAt?: string | null;
+  status?: 'PENDING' | 'EXPORTED' | 'SUBMITTED_ASM';
+  statusLabel?: string;
   missing: string[];
   anonymized: boolean;
 }
@@ -263,7 +267,7 @@ export interface ResidenceReport {
   propertyId: string;
   date: string;
   stays: ResidenceStay[];
-  summary: { stays: number; people: number; declared: number; ready: number; incomplete: number; foreign: number };
+  summary: { stays: number; people: number; declared: number; exported?: number; ready: number; incomplete: number; foreign: number };
 }
 export interface OccupantForm {
   reservation: { id: string; code: string; status: string; adults: number; children: number };

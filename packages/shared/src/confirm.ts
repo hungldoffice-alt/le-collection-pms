@@ -38,6 +38,8 @@ export const CONFIRM_RULES = {
   'sys.user_unlock': { level: 1, label: 'Mở khoá tài khoản' },
   'hr.employee_offboard': { level: 1, label: 'Tạm đình chỉ / cho nghỉ việc (khoá tài khoản, gỡ lịch ca)' },
   'sys.discard_changes': { level: 1, label: 'Bỏ thay đổi chưa lưu' },
+  'sys.announce_cancel': { level: 1, label: 'Huỷ thông báo hẹn giờ' },
+  'sys.speaker_revoke': { level: 1, label: 'Thu hồi máy loa thông báo' },
   'ch.fx_adjust': { level: 2, label: 'Khép chênh lệch tỷ giá' },
   'fo.guest_merge': { level: 2, label: 'Gộp hồ sơ khách' },
   'fnb.breakfast_uncheck': { level: 1, label: 'Bỏ lượt ăn sáng đã soát' },

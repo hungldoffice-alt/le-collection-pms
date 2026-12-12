@@ -1,3 +1,4 @@
+import { VoiceAnnouncer } from '../announcements/voice-announcer.service';
 import { runsBackground } from '../common/runtime-role';
 import { BadRequestException, ConflictException, GoneException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { ReservationStatus } from '@lc/db';
@@ -40,6 +41,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     private readonly redis: RedisService,
     private readonly audit: AuditService,
     @Optional() private readonly media?: MediaService,
+    @Optional() private readonly voice?: VoiceAnnouncer,
   ) {}
 
   /** Cơ sở lưu trú đang hoạt động (bỏ spa, nhà hàng, cơ sở đang thiết lập, tạm ngưng, đã đóng) */
@@ -148,6 +150,8 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       return upd;
     });
     await this.redis.client.del(`hold:${sha(token)}`);
+    // loa lễ tân (nếu bật đọc tự động): có đặt phòng mới qua web
+    void this.voice?.webBooking(out.id);
     const total = held.rooms.reduce((a, rr) => a + rr.ratePerNight * BigInt(nightsBetween(fromDbDate(held.checkIn), fromDbDate(held.checkOut)).length), 0n);
     let payment: { paymentRef: string; amount: bigint; qrPayload: string } | null = null;
     let payBy: Date | null = null;

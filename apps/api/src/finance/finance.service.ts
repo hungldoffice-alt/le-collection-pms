@@ -81,7 +81,8 @@ export class FinanceService {
   }
 
   async addReading(propertyId: string, dto: UtilityReadingDto, u: AuthUser) {
-    const meterCode = dto.meterCode ?? 'MAIN';
+    if (dto.tariffWindow && dto.meter !== 'ELECTRIC') throw new BadRequestException('Chỉ công tơ điện có biểu giá theo giờ');
+    const meterCode = dto.tariffWindow ? `${dto.meterCode ?? 'MAIN'}:${dto.tariffWindow}` : (dto.meterCode ?? 'MAIN');
     const out = await this.prisma.serializable(async (tx) => {
       const date = toDbDate(dto.readingDate as IsoDate);
       const prev = await tx.utilityReading.findFirst({ where: { propertyId, meter: dto.meter, meterCode, readingDate: { lt: date } }, orderBy: { readingDate: 'desc' } });
@@ -95,7 +96,7 @@ export class FinanceService {
       }
       const unitCost = dto.unitCost ? BigInt(dto.unitCost) : (prev?.unitCost ?? null);
       const amount = usage !== null && unitCost !== null ? BigInt(usage.mul(unitCost.toString()).toDecimalPlaces(0).toFixed(0)) : null;
-      const r = await tx.utilityReading.create({ data: { propertyId, meter: dto.meter, meterCode, readingDate: date, reading, usage, unitCost, amount, createdBy: u.username } });
+      const r = await tx.utilityReading.create({ data: { propertyId, meter: dto.meter, meterCode, readingDate: date, reading, usage, unitCost, amount, tariffWindow: dto.tariffWindow ?? null, createdBy: u.username } });
       await this.audit.log(tx, { actor: u.username, propertyId, action: 'utility.reading', entity: 'utility_reading', entityId: r.id, after: { meter: dto.meter, meterCode, date: dto.readingDate, reading: dto.reading, usage: usage?.toString() ?? null, amount, reset: !!dto.meterReset } });
       const alert = await checkUtilityTx(tx, r);
       return { ...r, alert };

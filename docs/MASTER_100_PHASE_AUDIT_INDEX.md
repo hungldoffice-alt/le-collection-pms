@@ -36,7 +36,7 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 | 81 | Giới hạn kết nối CSDL / Giám sát sức khoẻ máy chủ / Xoay vòng nhật ký, dọn tệp tạm | #103 | Chờ gộp | docker compose config; jest hardening-22 P81 |
 | 84 | Bản in cho khách vi / en / Chặn chữ gõ cứng trong bản in cho khách | #103 | Chờ gộp | CI; thử chèn chữ cứng (bị chặn); en |
 | 88 | E2E 5 luồng doanh thu / Bản build API khởi động được | #104 | Chờ gộp | CI e2e; npx playwright test 5/5; CI e2e |
-| 100 | Biến môi trường khớp .env.example (CI); mục lục kiểm định 100 phase | PR này | Chờ gộp | check-env-example |
+| 100 | Biến môi trường khớp .env.example (CI); mục lục kiểm định 100 phase | #107 | Chờ gộp | check-env-example |
 
 ## Tài chính và thuế
 
@@ -94,8 +94,8 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 | 86 | Giữ lô nước chờ kiểm tra / Chỉ giao bình đầy từ lô đạt / Sổ kiểm thực 3 bước, lưu mẫu 24 giờ | #104 | Chờ gộp | jest hardening-23 P86; jest hardening-23 P86, hardening-19; jest hardening-23 P86; vitest ops.test.ts |
 | 87 | Sổ giao ca điện tử / Xác nhận bàn giao khi mở ca | #104 | Chờ gộp | jest hardening-23 P87; jest hardening-23 P87; thử trên trình duyệt |
 | 90 | Gọi buồng phòng kiểm phòng khi trả phòng / Một chạm "Không dùng gì" hoặc kê minibar / bồi thường kèm ảnh | #105 | Chờ gộp | jest hardening-24 P90, hardening-3; jest hardening-24 P90; thử trên trình duyệt |
-| 98 | Điểm sức khoẻ thiết bị trọng yếu, tự mở phiếu kiểm tra phòng ngừa | PR này | Chờ gộp | hardening-26 |
-| 99 | Bản tin điều hành 07:30: doanh thu so chỉ tiêu, tiền thu, khách đến đi, cờ đỏ | PR này | Chờ gộp | hardening-26 |
+| 98 | Điểm sức khoẻ thiết bị trọng yếu, tự mở phiếu kiểm tra phòng ngừa | #107 | Chờ gộp | hardening-26 |
+| 99 | Bản tin điều hành 07:30: doanh thu so chỉ tiêu, tiền thu, khách đến đi, cờ đỏ | #107 | Chờ gộp | hardening-26 |
 
 ## Tích hợp ERP (kho, tài sản, nhân sự, mua hàng)
 
@@ -137,7 +137,20 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 | 67 | Quét ngoại lệ ngay sau Night Audit / Báo cáo cho điều hành / kiểm toán | #99 | Chờ gộp | hardening-18.spec; hardening-18.spec, night-audit.spec |
 | 68 | Hàng đợi webhook gửi đi + hàng chết / Khoá API đối tác xoay không gián đoạn | #99 | Chờ gộp | hardening-18.spec |
 | 76 | Khoá khẩn cấp toàn hệ thống / Sổ tay sự cố an ninh mạng | #101 | Chờ gộp | jest hardening-20 P76; tài liệu |
-| 97 | Sổ yêu cầu của khách về dữ liệu cá nhân, hạn 72 giờ; đánh dấu đã xoá số giấy tờ | PR này | Chờ gộp | hardening-26 |
+| 97 | Sổ yêu cầu của khách về dữ liệu cá nhân, hạn 72 giờ; đánh dấu đã xoá số giấy tờ | #107 | Chờ gộp | hardening-26 |
+
+## Phase sau 100 (bổ sung theo từng PR)
+
+| Phase | Trụ cột | Kiểm soát chính | PR | Trạng thái | Kiểm chứng |
+|---|---|---|---|---|---|
+| 101 | Vận hành nhiều cơ sở | Dự báo nhân sự 14 ngày theo khối lượng việc, báo lệch > 15% so với lịch phân ca | #108 | Chờ gộp | hardening-27 |
+| 102 | Tài chính và thuế | Giá đối thủ theo đêm, chỉ số ARI, cờ ngoài hành lang giá | #108 | Chờ gộp | hardening-27 |
+| 103 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Khung giá điện theo giờ, mẻ giặt / đóng chai chạy giờ cao điểm phải có lý do khẩn | #108 | Chờ gộp | hardening-27 |
+| 104 | Kiến trúc kỹ thuật | Chạy song song bộ tính giá / thuế mới, ghi chênh lệch, không ảnh hưởng người dùng | #108 | Chờ gộp | hardening-27 |
+| 105 | Vận hành nhiều cơ sở | Trạng thái khai báo lưu trú từng người (chưa / đã xuất file / đã khai), nhắc lễ tân 21:30 | #109 | Chờ gộp | hardening-28 |
+| 106 | Tài chính và thuế | Phòng miễn phí cho đoàn theo hợp đồng, chặn trả phòng khi vượt; thưởng sản lượng năm theo bậc, trích trước Nợ 521 / Có 3388 | #109 | Chờ gộp | hardening-28 |
+| 107 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Phụ tùng thiết yếu tối thiểu theo thiết bị, báo thiếu hằng ngày; bảo hành và hạn hãng phản hồi trên phiếu hỏng | #109 | Chờ gộp | hardening-28 |
+| 108 | Kiến trúc kỹ thuật | Bản sao CSDL ở vùng dự phòng, đồng bộ ảnh, thăng cấp có xác nhận, theo dõi độ trễ so RPO 5 phút / RTO 15 phút | #109 | Chờ gộp | hardening-28, DR_MULTI_REGION.md |
 
 ## Không làm theo quy tắc dự án (tóm tắt)
 

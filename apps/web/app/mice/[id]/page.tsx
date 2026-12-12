@@ -49,6 +49,7 @@ export default async function EventPage({ params }: { params: { id: string } }) 
         actions={
           <>
             <Link className={buttonVariants({ variant: 'outline' })} href={`/mice/${e.id}/beo`}><Printer />Xem BEO</Link>
+            <Link className={buttonVariants({ variant: 'outline' })} href={`/mice/${e.id}/foc`}>Phòng miễn phí (FOC)</Link>
             {canEdit && <StatusActions id={e.id} next={next} />}
           </>
         }
