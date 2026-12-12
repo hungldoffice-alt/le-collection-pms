@@ -8,6 +8,8 @@ export class SetHkStatusDto {
   @IsOptional() @IsString() @MaxLength(500) note?: string;
   /** Hoàn tác lần đổi trạng thái vừa rồi của chính mình (trong 10 phút): được về trạng thái cũ kể cả khi quy trình thường không cho */
   @IsOptional() @IsBoolean() revert?: boolean;
+  /** Tạm ngừng (OUT_OF_SERVICE): dự kiến xong, bắt buộc cùng lý do (note) */
+  @IsOptional() @Matches(DATE) until?: string;
 }
 
 export class AssignDto {
@@ -20,4 +22,6 @@ export class OutOfOrderDto {
   @Matches(DATE) from: string;
   @Matches(DATE) to: string;
   @IsString() @MinLength(3) @MaxLength(500) reason: string;
+  /** Số phiếu sửa chữa / yêu cầu kỹ thuật */
+  @IsOptional() @IsString() @MaxLength(60) ticketRef?: string;
 }

@@ -43,6 +43,7 @@ export const CONFIRM_RULES = {
   'pos.reopen': { level: 2, label: 'Mở lại hoá đơn đã thanh toán' },
   'pos.voucher_void': { level: 2, label: 'Huỷ phiếu quà tặng' },
   'hk.ooo': { level: 2, label: 'Khoá phòng hỏng' },
+  'hk.oos': { level: 2, label: 'Tạm ngừng phòng' },
   'gl.reverse': { level: 2, label: 'Đảo chứng từ' },
   'sys.user_lock': { level: 2, label: 'Khoá tài khoản' },
   // Mức 3: không đảo ngược được hoặc có hệ quả pháp lý, tài chính

@@ -114,6 +114,10 @@ export class WorkspaceService {
     });
     const assigned = await this.prisma.hkAssignment.findMany({ where: { propertyId, businessDate: bd }, select: { roomId: true } });
     const unassigned = await this.prisma.room.count({ where: { propertyId, isActive: true, hkStatus: 'DIRTY', id: { notIn: assigned.map((a) => a.roomId) } } });
+    const [oooLate, oosLate] = await Promise.all([
+      this.prisma.roomOutOfOrder.count({ where: { propertyId, releasedAt: null, toDate: { lte: bd } } }),
+      this.prisma.room.count({ where: { propertyId, hkStatus: 'OUT_OF_SERVICE', oosUntil: { lt: bd } } }),
+    ]);
     return {
       stats: [
         { key: 'dirty', label: 'Phòng bẩn', value: String(n('DIRTY')) },
@@ -125,6 +129,7 @@ export class WorkspaceService {
         this.task('arrival-dirty', 'Phòng có khách đến hôm nay chưa sạch', arrivalsDirty, `/hotel-status?${q}&f=arr`, 'warn'),
         this.task('unassigned', 'Phòng bẩn chưa phân công', unassigned, `/hk?${q}&all=1`),
         this.task('to-inspect', 'Phòng sạch chờ kiểm', n('CLEAN'), `/hk?${q}&all=1`),
+        this.task('maint-overdue', 'Phòng hỏng, tạm ngừng quá hạn sửa', oooLate + oosLate, `/hotel-status?${q}`, 'warn'),
       ],
     };
   }
@@ -216,6 +221,8 @@ export class WorkspaceService {
       acc ? this.prisma.accountingPeriod.count({ where: { status: 'OPEN', month: { lt: month(new Date(bd.getUTCFullYear(), bd.getUTCMonth() - 1, 15)) } } }) : 0,
       acc ? this.prisma.eInvoice.count({ where: { propertyId, status: 'FAILED' } }) : 0,
     ]);
+    // Cảnh báo bất thường chưa xử lý (đăng nhập lạ không gắn cơ sở nên tính cả chuỗi)
+    const alerts = has([MG]) ? await this.prisma.securityAlert.count({ where: { ackAt: null, OR: [{ propertyId }, { propertyId: null }] } }) : 0;
     const stats: WorkspaceStat[] = [];
     if (overdue) stats.push({ key: 'ar-overdue', label: 'Phải thu quá hạn', value: String(overdue._sum.amount ?? 0n), kind: 'money', sub: `${overdue._count} hoá đơn công nợ` });
     if (apDue) stats.push({ key: 'ap-due', label: 'Phải trả đến hạn 7 ngày', value: String(apDue._sum.total ?? 0n), kind: 'money', sub: `${apDue._count} hoá đơn mua vào` });
@@ -227,6 +234,7 @@ export class WorkspaceService {
         this.task('purchase-approved', 'Yêu cầu mua đã duyệt, chờ lên đơn', prApproved, `/inventory?${q}&tab=requests`),
         this.task('periods', 'Kỳ kế toán trước tháng trước chưa khoá', openPeriods, `/accounting?${q}&tab=periods`),
         this.task('einv-failed', 'Hoá đơn điện tử phát hành lỗi', einvFailed, `/invoices?${q}`, 'warn'),
+        this.task('security-alerts', 'Cảnh báo bất thường chưa xử lý', alerts, `/security?${q}`, 'warn'),
       ],
     };
   }

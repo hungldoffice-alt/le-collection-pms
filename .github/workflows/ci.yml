@@ -1,0 +1,94 @@
+# Phase 24: cổng an toàn trước khi gộp vào main
+# Migration (không phá dữ liệu, không sửa migration cũ, schema khớp), kiểm kiểu, test từng bộ, thử tải, build api + web.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DATABASE_ADMIN_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+      SHADOW_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/lc_shadow
+      REDIS_URL: redis://127.0.0.1:6379
+      JWT_SECRET: ci-only-not-a-secret-0123456789abcdef
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - run: pnpm install --frozen-lockfile
+
+      - name: Prisma validate + generate
+        working-directory: packages/db
+        run: npx prisma validate && npx prisma generate
+      - name: Build gói dùng chung
+        run: npx tsc -p packages/shared && npx tsc -p packages/db/tsconfig.json
+
+      - name: Cổng migration (phá dữ liệu, sửa migration cũ, schema lệch)
+        run: |
+          psql "$TEST_DATABASE_ADMIN_URL" -c "CREATE DATABASE lc_shadow"
+          BASE_REF=${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }} node packages/db/scripts/check-migrations.mjs
+
+      - name: Kiểm kiểu api
+        working-directory: apps/api
+        run: npx tsc --noEmit -p tsconfig.json
+      - name: Kiểm kiểu web
+        working-directory: apps/web
+        run: npx tsc --noEmit -p .
+
+      - name: Unit test gói dùng chung
+        working-directory: packages/shared
+        run: npx vitest run
+
+      # Mỗi bộ test chạy riêng một CSDL mới (chạy chung một tiến trình có bộ dẫm dữ liệu của nhau)
+      - name: Test tích hợp api (từng bộ)
+        working-directory: apps/api
+        run: |
+          failed=""
+          for f in test/*.spec.ts; do
+            echo "::group::$f"
+            if ! npx jest --runInBand --forceExit "$f"; then failed="$failed $f"; fi
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then echo "Bộ test lỗi:$failed"; exit 1; fi
+
+      - name: Thử tải đồng thời
+        working-directory: apps/api
+        env:
+          LOAD_TEST: '1'
+        run: npx jest --runInBand --forceExit test/load/pms-stress.spec.ts
+
+      - name: Build api
+        working-directory: apps/api
+        run: npx tsc -p tsconfig.build.json
+      - name: Build web
+        working-directory: apps/web
+        run: npx next build

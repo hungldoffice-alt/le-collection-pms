@@ -19,19 +19,19 @@ export class AuthService {
     return { ticket: await this.jwt.signAsync({ sub: user.id, typ: 'ws', tv: tokenVersion }, { expiresIn: '2m' }), expiresIn: 120 };
   }
 
-  async login(username: string, password: string) {
+  async login(username: string, password: string, device?: { ip?: string; ua?: string }) {
     const u = await this.prisma.user.findUnique({ where: { username: username.trim().toLowerCase() }, include: { roles: true } });
     // Luôn chạy scrypt kể cả khi không có tài khoản để thời gian phản hồi không lộ tên đăng nhập.
     const ok = verifyPassword(password, u?.passwordHash ?? 'scrypt$00000000000000000000000000000000$' + '0'.repeat(64));
     if (!u || !ok || !u.isActive) {
-      await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: username, action: 'auth.login_failed', entity: 'user', entityId: u?.id }));
+      await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: username, action: 'auth.login_failed', entity: 'user', entityId: u?.id, after: device }));
       // chỉ nói tài khoản bị khoá khi mật khẩu đúng, để không lộ tài khoản nào tồn tại
       if (u && ok && !u.isActive) throw new UnauthorizedException(`Tài khoản đang bị khoá${u.lockReason ? `: ${u.lockReason}` : ''}. Liên hệ bộ phận CNTT.`);
       throw new UnauthorizedException('Sai tên đăng nhập hoặc mật khẩu');
     }
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: u.id }, data: { lastLoginAt: new Date() } });
-      await this.audit.log(tx, { actor: u.username, action: 'auth.login', entity: 'user', entityId: u.id });
+      await this.audit.log(tx, { actor: u.username, action: 'auth.login', entity: 'user', entityId: u.id, after: device });
     });
     const accessToken = await this.jwt.signAsync({ sub: u.id, username: u.username, tv: u.tokenVersion });
     return { accessToken, user: { id: u.id, username: u.username, fullName: u.fullName, roles: u.roles.map((r) => ({ role: r.role, propertyId: r.propertyId })) } };

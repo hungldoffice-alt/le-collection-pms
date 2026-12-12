@@ -152,6 +152,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'SYS.CONFIG.SALES', module: 'SYS', label: 'Cấu hình nguồn khách, phân khúc thị trường', smile: 'MOHotelConfig', roles: [MG, SA] },
   { code: 'SYS.CONFIG.FX', module: 'SYS', label: 'Nhập tỷ giá ngoại tệ', smile: 'MOHotelConfig', roles: [MG, AC] },
   { code: 'SYS.CONFIG.MSG', module: 'SYS', label: 'Mẫu tin nhắn, email gửi khách', smile: 'MOHotelConfig', roles: [MG, SA] },
+  { code: 'SYS.SECURITY', module: 'SYS', label: 'Xem và xử lý cảnh báo bất thường (đăng nhập lạ, huỷ / hoàn dồn dập, xuất dữ liệu ngoài giờ)', smile: '-', roles: [MG], sensitive: true },
   { code: 'SYS.PRIVACY', module: 'SYS', label: 'Ẩn danh dữ liệu khách (luật bảo vệ dữ liệu cá nhân)', smile: '-', roles: [MG], sensitive: true },
 ];
 

@@ -146,12 +146,13 @@ export class HousekeepingService {
     return { propertyId, businessDate: b.businessDate, summary, rooms: rooms.map(({ priority: _p, ...r }) => r) };
   }
 
-  async setStatus(roomId: string, to: HousekeepingStatus, user: AuthUser, note?: string, revert = false) {
+  async setStatus(roomId: string, to: HousekeepingStatus, user: AuthUser, note?: string, revert = false, until?: string) {
     const room = await this.prisma.room.findUnique({ where: { id: roomId } });
     if (!room) throw new NotFoundException('Không có phòng');
     if (to === S.OUT_OF_ORDER) throw new BadRequestException('Báo hỏng dùng chức năng Out of Order (có ngày và lý do)');
     if (to === S.INSPECTED && !can(user, [Role.MANAGER, Role.HOUSEKEEPING], room.propertyId)) throw new ForbiddenException('Không có quyền kiểm phòng');
     if (to === S.OUT_OF_SERVICE && !can(user, [Role.MANAGER, Role.FRONT_OFFICE], room.propertyId)) throw new ForbiddenException('Chỉ lễ tân, quản lý được tạm ngừng phòng');
+    if (to === S.OUT_OF_SERVICE && !revert && ((note ?? '').trim().length < 3 || !until)) throw new BadRequestException('Tạm ngừng phòng cần lý do và ngày dự kiến xong');
     const out = await this.prisma.$transaction(async (tx) => {
       // khoá dòng phòng để hai người bấm cùng lúc không chuyển sai
       await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${roomId}::uuid FOR UPDATE`;
@@ -166,7 +167,8 @@ export class HousekeepingService {
         undo = !!last && last.actor === user.username && Date.now() - last.at.getTime() <= 10 * 60_000 && b === to && a === cur.hkStatus;
         if (!undo) throw new ConflictException('Không hoàn tác được: đã quá 10 phút hoặc phòng đã được người khác đổi');
       } else if (!NEXT[cur.hkStatus].includes(to)) throw new ConflictException(`Không chuyển được từ ${cur.hkStatus} sang ${to}`);
-      const upd = await tx.room.update({ where: { id: roomId }, data: { hkStatus: to } });
+      const oos = to === S.OUT_OF_SERVICE ? { oosReason: note?.trim() ?? null, oosUntil: until ? toDbDate(until) : null } : cur.hkStatus === S.OUT_OF_SERVICE ? { oosReason: null, oosUntil: null } : {};
+      const upd = await tx.room.update({ where: { id: roomId }, data: { hkStatus: to, ...oos } });
       await this.audit.log(tx, { actor: user.username, propertyId: cur.propertyId, action: 'room.hk_status', entity: 'room', entityId: roomId, before: { hkStatus: cur.hkStatus }, after: { hkStatus: to, note, ...(undo ? { revert: true } : {}) } });
       return upd;
     });
@@ -213,7 +215,7 @@ export class HousekeepingService {
   }
 
   /** Báo hỏng: ghi room_nights OUT_OF_ORDER cho các đêm [from, to) nên phòng không bán được. */
-  async outOfOrder(roomId: string, d: { from: string; to: string; reason: string }, user: AuthUser) {
+  async outOfOrder(roomId: string, d: { from: string; to: string; reason: string; ticketRef?: string }, user: AuthUser) {
     const nights = nightsBetween(d.from, d.to);
     const room = await this.prisma.room.findUnique({ where: { id: roomId } });
     if (!room) throw new NotFoundException('Không có phòng');
@@ -221,9 +223,21 @@ export class HousekeepingService {
       const prop = await lockPropertyShared(tx, room.propertyId);
       if (d.from < fromDbDate(prop.businessDate)) throw new BadRequestException('Ngày bắt đầu trước ngày kinh doanh');
       const links = (await this.inventory.lockRooms(tx, [roomId])).get(roomId)!;
-      const busy = await tx.roomNight.findFirst({ where: { roomId: { in: [roomId, ...links.parents, ...links.children] }, night: { in: nights.map(toDbDate) } }, orderBy: { night: 'asc' } });
-      if (busy) throw new ConflictException(`Phòng (hoặc phòng liên kết) đã có chiếm dụng đêm ${fromDbDate(busy.night)}: chuyển khách trước khi báo hỏng`);
-      const ooo = await tx.roomOutOfOrder.create({ data: { propertyId: room.propertyId, roomId, fromDate: toDbDate(d.from), toDate: toDbDate(d.to), reason: d.reason, createdBy: user.username } });
+      const busy = await tx.roomNight.findMany({ where: { roomId: { in: [roomId, ...links.parents, ...links.children] }, night: { in: nights.map(toDbDate) } }, orderBy: { night: 'asc' }, select: { night: true, kind: true, reservationRoom: { select: { reservation: { select: { id: true, code: true, status: true, guest: { select: { fullName: true } } } } } } } });
+      if (busy.length) {
+        // Liệt kê mọi đặt phòng bị ảnh hưởng để lễ tân đổi phòng trước khi báo hỏng
+        const byRes = new Map<string, { id: string; code: string; status: string; guest: string; nights: string[] }>();
+        for (const b of busy) {
+          const r = b.reservationRoom?.reservation;
+          const k = r?.id ?? b.kind;
+          const e = byRes.get(k) ?? { id: r?.id ?? '', code: r?.code ?? (b.kind === RoomNightKind.OUT_OF_ORDER ? 'Đang báo hỏng' : 'Khoá phòng liên kết'), status: r?.status ?? b.kind, guest: r?.guest.fullName ?? '', nights: [] };
+          e.nights.push(fromDbDate(b.night));
+          byRes.set(k, e);
+        }
+        const conflicts = [...byRes.values()];
+        throw new ConflictException({ statusCode: 409, message: `Phòng (hoặc phòng liên kết) đã có ${conflicts.length} chiếm dụng trong khoảng này (${conflicts.map((c) => c.code).join(', ')}): đổi phòng cho khách trước khi báo hỏng`, conflicts });
+      }
+      const ooo = await tx.roomOutOfOrder.create({ data: { propertyId: room.propertyId, roomId, fromDate: toDbDate(d.from), toDate: toDbDate(d.to), reason: d.reason, ticketRef: d.ticketRef?.trim() || null, createdBy: user.username } });
       try {
         await tx.roomNight.createMany({ data: nights.map((n) => ({ propertyId: room.propertyId, roomId, night: toDbDate(n), kind: RoomNightKind.OUT_OF_ORDER, outOfOrderId: ooo.id })) });
       } catch (e) {
@@ -257,8 +271,26 @@ export class HousekeepingService {
     return { freedNights: out.freedNights };
   }
 
-  listOutOfOrder(propertyId: string) {
-    return this.prisma.roomOutOfOrder.findMany({ where: { propertyId, releasedAt: null }, orderBy: { fromDate: 'asc' } });
+  /** Phiếu báo hỏng đang mở; overdue = đã quá ngày dự kiến xong mà chưa trả phòng về hoạt động */
+  async listOutOfOrder(propertyId: string) {
+    const prop = await this.prisma.property.findUnique({ where: { id: propertyId }, select: { businessDate: true } });
+    const rows = await this.prisma.roomOutOfOrder.findMany({ where: { propertyId, releasedAt: null }, orderBy: { fromDate: 'asc' } });
+    return rows.map((o) => ({ ...o, overdue: !!prop && o.toDate <= prop.businessDate }));
+  }
+
+  /** Phòng hỏng quá hạn sửa và phòng tạm ngừng quá ngày dự kiến (chuông nhắc quản lý, kỹ thuật) */
+  async overdueMaintenance(propertyId: string) {
+    const prop = await this.prisma.property.findUnique({ where: { id: propertyId }, select: { businessDate: true } });
+    if (!prop) return [];
+    const [ooo, oos] = await Promise.all([
+      this.prisma.roomOutOfOrder.findMany({ where: { propertyId, releasedAt: null, toDate: { lte: prop.businessDate } }, select: { id: true, roomId: true, toDate: true, reason: true, ticketRef: true } }),
+      this.prisma.room.findMany({ where: { propertyId, hkStatus: S.OUT_OF_SERVICE, oosUntil: { lt: prop.businessDate } }, select: { id: true, number: true, oosUntil: true, oosReason: true } }),
+    ]);
+    const nums = new Map((await this.prisma.room.findMany({ where: { id: { in: ooo.map((o) => o.roomId) } }, select: { id: true, number: true } })).map((r) => [r.id, r.number]));
+    return [
+      ...ooo.map((o) => ({ kind: 'OOO' as const, id: o.id, room: nums.get(o.roomId) ?? '?', due: fromDbDate(o.toDate), reason: o.reason, ticketRef: o.ticketRef })),
+      ...oos.map((r) => ({ kind: 'OOS' as const, id: r.id, room: r.number, due: r.oosUntil ? fromDbDate(r.oosUntil) : null, reason: r.oosReason, ticketRef: null })),
+    ];
   }
 }
 

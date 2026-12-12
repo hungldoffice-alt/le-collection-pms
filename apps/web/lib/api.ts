@@ -604,3 +604,6 @@ export interface HkStaff { id: string; fullName: string; rooms: number; todo: nu
 export type HkStatus = 'DIRTY' | 'CLEANING' | 'CLEAN' | 'INSPECTED' | 'OUT_OF_ORDER' | 'OUT_OF_SERVICE';
 /** Ăn sáng / bữa ăn kèm của đặt phòng */
 export const MEAL_PLAN_VI: Record<MealPlan, string> = { RO: 'Không ăn sáng', BB: 'Kèm ăn sáng', HB: 'Ăn sáng + 1 bữa', FB: 'Ăn 3 bữa' };
+
+/** Phase 23: cảnh báo bất thường */
+export interface SecurityAlert { id: string; createdAt: string; kind: string; severity: 'HIGH' | 'MEDIUM'; actor: string | null; propertyId: string | null; title: string; detail: unknown; ackAt: string | null; ackBy: string | null; ackNote: string | null }
