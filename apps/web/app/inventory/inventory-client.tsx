@@ -181,13 +181,13 @@ export function CancelDocButton({ id, docNo }: { id: string; docNo: string }) {
 /** Thêm hoặc sửa mặt hàng */
 export function ItemDialog({ item }: { item?: StockItem }) {
   const [open, setOpen] = useState(false);
-  const init = { code: item?.code ?? '', name: item?.name ?? '', unit: item?.unit ?? '', group: item?.group ?? 'FOOD', inventoryAccount: item?.inventoryAccount ?? '152', expenseAccount: item?.expenseAccount ?? '632', reorderLevel: item?.reorderLevel ? String(Number(item.reorderLevel)) : '', perishable: item?.perishable ?? false, isActive: item?.isActive ?? true };
+  const init = { code: item?.code ?? '', name: item?.name ?? '', unit: item?.unit ?? '', group: item?.group ?? 'FOOD', inventoryAccount: item?.inventoryAccount ?? '152', expenseAccount: item?.expenseAccount ?? '632', reorderLevel: item?.reorderLevel ? String(Number(item.reorderLevel)) : '', perishable: item?.perishable ?? false, transitLeadDays: item?.transitLeadDays != null ? String(item.transitLeadDays) : '', isActive: item?.isActive ?? true };
   const [f, setF] = useState(init);
   const { go, pending, note } = useAct();
   const save = () =>
     item
-      ? go(() => updateItem(item.id, { name: f.name, unit: f.unit, group: f.group, expenseAccount: f.expenseAccount, reorderLevel: f.reorderLevel || null, perishable: f.perishable, isActive: f.isActive }), () => setOpen(false))
-      : go(() => createItem({ code: f.code.toUpperCase(), name: f.name, unit: f.unit, group: f.group, inventoryAccount: f.inventoryAccount, expenseAccount: f.expenseAccount, perishable: f.perishable, ...(f.reorderLevel ? { reorderLevel: f.reorderLevel } : {}) }), () => { setOpen(false); setF(init); });
+      ? go(() => updateItem(item.id, { name: f.name, unit: f.unit, group: f.group, expenseAccount: f.expenseAccount, reorderLevel: f.reorderLevel || null, perishable: f.perishable, transitLeadDays: f.transitLeadDays ? Number(f.transitLeadDays) : null, isActive: f.isActive }), () => setOpen(false))
+      : go(() => createItem({ code: f.code.toUpperCase(), name: f.name, unit: f.unit, group: f.group, inventoryAccount: f.inventoryAccount, expenseAccount: f.expenseAccount, perishable: f.perishable, ...(f.reorderLevel ? { reorderLevel: f.reorderLevel } : {}), ...(f.transitLeadDays ? { transitLeadDays: Number(f.transitLeadDays) } : {}) }), () => { setOpen(false); setF(init); });
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger className={item ? ui.small : ui.primary}>{item ? 'Sửa' : 'Thêm mặt hàng'}</DialogTrigger>
@@ -201,6 +201,7 @@ export function ItemDialog({ item }: { item?: StockItem }) {
           <label className="space-y-1">TK kho<select className={ui.input} disabled={!!item} value={f.inventoryAccount} onChange={(e) => setF({ ...f, inventoryAccount: e.target.value })}><option value="152">152 Nguyên liệu, vật liệu</option><option value="153">153 Công cụ, dụng cụ</option><option value="156">156 Hàng hoá</option></select></label>
           <label className="space-y-1">TK chi phí khi xuất<input className={ui.input} inputMode="numeric" value={f.expenseAccount} onChange={(e) => setF({ ...f, expenseAccount: digits(e.target.value) })} /></label>
           <label className="space-y-1">Tồn tối thiểu<input className={ui.input} inputMode="decimal" value={f.reorderLevel} onChange={(e) => setF({ ...f, reorderLevel: decimal(e.target.value) })} /></label>
+          <label className="space-y-1">Ngày hàng đi đường ra đảo<input className={ui.input} inputMode="numeric" placeholder="mặc định của máy chủ" value={f.transitLeadDays} onChange={(e) => setF({ ...f, transitLeadDays: e.target.value.replace(/\D/g, '').slice(0, 2) })} /></label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={f.perishable} onChange={(e) => setF({ ...f, perishable: e.target.checked })} /> Có hạn dùng (nhập ghi lô, hạn; xuất theo hạn gần nhất trước)</label>
           {item && <label className="flex items-center gap-2"><input type="checkbox" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Đang dùng</label>}
         </div>

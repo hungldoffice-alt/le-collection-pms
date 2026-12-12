@@ -5,6 +5,7 @@ import { AiApprovalsService } from './ai-approvals.service';
 import { AuditChainService } from './audit-chain.service';
 import { PanScanService } from './pan-scan.service';
 import { SecurityController } from './security.controller';
+import { LockdownService } from './lockdown.service';
 
-@Module({ imports: [RealtimeModule], controllers: [SecurityController], providers: [AnomalyService, AiApprovalsService, AuditChainService, PanScanService], exports: [AnomalyService, AuditChainService] })
+@Module({ imports: [RealtimeModule], controllers: [SecurityController], providers: [LockdownService, AnomalyService, AiApprovalsService, AuditChainService, PanScanService], exports: [AnomalyService, AuditChainService] })
 export class SecurityModule {}

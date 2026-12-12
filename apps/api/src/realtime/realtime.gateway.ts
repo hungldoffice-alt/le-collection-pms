@@ -58,6 +58,21 @@ export class RealtimeGateway {
     this.disconnectRoom(`session:${sessionId}`);
   }
 
+  /** Phase 76: khoá khẩn cấp: ngắt mọi kết nối realtime (người được phép sẽ tự kết nối lại bằng token còn hiệu lực) */
+  disconnectAll() {
+    try {
+      if (this.server) {
+        this.server.disconnectSockets(true);
+        return;
+      }
+      if (!realtimeRedisEnabled()) return;
+      this.emitter ??= createRealtimeEmitter();
+      this.emitter.disconnectSockets(true);
+    } catch {
+      /* bỏ qua */
+    }
+  }
+
   private disconnectRoom(room: string) {
     try {
       if (this.server) {

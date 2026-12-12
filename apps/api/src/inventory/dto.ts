@@ -24,6 +24,8 @@ export class StockItemDto {
   @IsOptional() @Matches(QTY) parPerOccRoom?: string;
   /** Phase 44: hàng có hạn dùng (nhập ghi hạn, xuất hết hạn trước) */
   @IsOptional() @IsBoolean() perishable?: boolean;
+  /** Phase 73: số ngày hàng đi đường ra đảo */
+  @IsOptional() @IsInt() @Min(0) @Max(60) transitLeadDays?: number;
 }
 export class UpdateStockItemDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(200) name?: string;
@@ -33,6 +35,7 @@ export class UpdateStockItemDto {
   @IsOptional() @Matches(QTY) reorderLevel?: string | null;
   @IsOptional() @Matches(QTY) parPerOccRoom?: string | null;
   @IsOptional() @IsBoolean() perishable?: boolean;
+  @IsOptional() @IsInt() @Min(0) @Max(60) transitLeadDays?: number | null;
   @IsOptional() @IsBoolean() isActive?: boolean;
 }
 

@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { LockdownState } from '../common/lockdown-state';
+import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger, Optional, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { hashPassword, verifyPassword } from '@lc/db';
 import { AuditService } from '../common/audit.service';
@@ -16,6 +17,7 @@ export class AuthService {
     private readonly audit: AuditService,
     private readonly redis: RedisService,
     private readonly sessions: SessionService,
+    @Optional() private readonly lockdown?: LockdownState,
   ) {}
 
   private readonly log = new Logger('Auth');
@@ -80,6 +82,11 @@ export class AuthService {
   }
 
   private async finishLogin(u: { id: string; username: string; fullName: string; tokenVersion: number; roles: { role: string; propertyId: string | null }[] }, device: DeviceInfo | undefined, mfa: boolean) {
+    // Phase 76: đang khoá khẩn cấp thì chỉ quản trị hệ thống được đăng nhập
+    if (this.lockdown && (await this.lockdown.active()) && !u.roles.some((r) => r.role === 'ADMIN')) {
+      await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: u.username, action: 'auth.login_blocked_lockdown', entity: 'user', entityId: u.id, after: device }));
+      throw LockdownState.error();
+    }
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: u.id }, data: { lastLoginAt: new Date() } });
       await this.audit.log(tx, { actor: u.username, action: 'auth.login', entity: 'user', entityId: u.id, after: { ...device, mfa } });

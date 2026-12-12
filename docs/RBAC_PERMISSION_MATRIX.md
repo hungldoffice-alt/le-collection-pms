@@ -121,10 +121,12 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `HK.ASSIGN` | Phân công dọn phòng | ✓ | ✓ |  |  |  |  |  |  |  |
 | `HK.OOO` | Khoá phòng hỏng (OOO / OOS) và trả lại | ✓ | ✓ |  |  |  |  |  |  |  |
 | `HK.LINEN` | Giao nhận đồ vải với xưởng giặt (gửi, đếm nhận về), danh mục đồ vải | ✓ |  |  | ✓ |  |  |  |  |  |
+| `HK.ECO` | Ghi khách chọn dùng lại khăn / bỏ dọn phòng (sống xanh) | ✓ | ✓ |  | ✓ |  |  |  |  |  |
 | `HK.UTILITY.ALERT` | Xử lý cảnh báo điện, nước, gas tăng bất thường (kiểm tra rò rỉ, ghi kết quả) | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `HK.LOSTFOUND` | Ghi nhận, trả đồ thất lạc | ✓ | ✓ |  | ✓ |  |  |  |  |  |
 | `SM.AGENT` | Tạo, sửa đại lý / công ty | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SM.CONTRACT` | Hợp đồng, allotment | ✓ |  |  |  |  |  | ✓ |  |  |
+| `SM.ESG` | Báo cáo phát triển bền vững (ESG): nhựa tránh được, điện nước mỗi đêm khách, khách chọn sống xanh | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SM.CAMPAIGN` | Chiến dịch tiếp thị (mã UTM), chi phí quảng cáo, báo cáo lợi nhuận theo kênh | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SM.RATE` | Mã giá, bảng giá, gói, dịch vụ đặc biệt | ✓ | ✓ |  |  |  |  | ✓ |  |  |
 | `SM.EVENT` | Sự kiện MICE, BEO, giữ phòng đoàn | ✓ |  |  |  |  |  | ✓ |  |  |
@@ -166,6 +168,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `IV.ITEM` | Mặt hàng, kho | ✓ |  | ✓ |  |  |  |  | ✓ |  |
 | `IV.DOC` | Nhập, xuất, chuyển kho, kiểm kê | ✓ |  | ✓ |  |  |  |  | ✓ |  |
 | `IV.PRODUCTION` | Ghi mẻ sản xuất xưởng giặt / nước đóng chai, theo dõi hiệu suất thành phẩm | ✓ |  |  | ✓ |  |  |  | ✓ |  |
+| `IV.REORDER` | Đặt hệ số đệm theo mùa, ngày hàng đi đường cho điểm đặt hàng động | ✓ |  |  |  |  |  |  | ✓ |  |
 | `IV.CONTAINER` | Sổ vỏ bình 20L ký quỹ: giao, nhận vỏ, mất vỏ theo từng nơi nhận | ✓ |  | ✓ |  |  |  |  | ✓ |  |
 | `PC.REQUEST` | Lập yêu cầu mua hàng | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `PC.APPROVE` | Duyệt yêu cầu mua hàng | ✓ |  |  |  |  |  |  |  |  |
@@ -196,6 +199,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `SYS.CONFIG.FX` | Nhập tỷ giá ngoại tệ | ✓ |  | ✓ |  |  |  |  |  |  |
 | `SYS.CONFIG.MSG` | Mẫu tin nhắn, email gửi khách | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SYS.AUDIT.EXCEPTION` | Xem và giải trình ngoại lệ kiểm soát sau Night Audit (giá 0, nợ sau trả phòng, chia nhỏ giảm trừ) | ✓ |  | ✓ |  |  |  |  |  |  |
+| `SYS.LOCKDOWN` | Khoá khẩn cấp toàn hệ thống khi có sự cố an ninh mạng (chỉ quản trị hệ thống) |  |  |  |  |  |  |  |  |  |
 | `SYS.SESSION` | Xem và thu hồi phiên đăng nhập trên thiết bị của nhân viên (máy mất, nghỉ việc) | ✓ |  |  |  |  |  |  |  |  |
 | `SYS.SECURITY` | Xem và xử lý cảnh báo bất thường (đăng nhập lạ, huỷ / hoàn dồn dập, xuất dữ liệu ngoài giờ) | ✓ |  |  |  |  |  |  |  |  |
 | `SYS.COMPLIANCE` | Giấy phép (PCCC, ANTT, ATTP, nước), bảo hiểm, hợp đồng bảo trì và cảnh báo sắp hết hạn | ✓ |  | ✓ |  |  |  |  |  |  |

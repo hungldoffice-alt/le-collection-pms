@@ -16,6 +16,14 @@ import { AiApprovalsService } from './ai-approvals.service';
 import { AuditChainService } from './audit-chain.service';
 import { PanScanService } from './pan-scan.service';
 import { isAiAgent } from './ai-gate';
+import { LockdownService } from './lockdown.service';
+
+class LockdownDto {
+  @IsString() @Length(10, 500) reason!: string;
+}
+class LockdownEndDto {
+  @IsString() @Length(10, 500) note!: string;
+}
 
 class AckDto {
   @IsOptional() @IsString() @MaxLength(500) note?: string;
@@ -28,6 +36,7 @@ export class SecurityController {
     private readonly anomaly: AnomalyService,
     private readonly ai: AiApprovalsService,
     private readonly chain: AuditChainService,
+    private readonly lockdown: LockdownService,
     private readonly pan: PanScanService,
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
@@ -121,5 +130,25 @@ export class SecurityController {
   @HttpCode(200)
   aiReject(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AckDto, @CurrentUser() u: AuthUser, @Req() req: Request) {
     return this.ai.decide(id, false, u, dto.note, isAiAgent(req));
+  }
+
+  // Phase 76: khoá khẩn cấp. Không khai báo @Allow = chỉ ADMIN.
+  @Get('security/lockdown')
+  lockdownStatus() {
+    return this.lockdown.status();
+  }
+
+  @Perm('SYS.LOCKDOWN')
+  @HttpCode(200)
+  @Post('security/lockdown')
+  startLockdown(@Body() dto: LockdownDto, @CurrentUser() u: AuthUser) {
+    return this.lockdown.start(dto.reason, u);
+  }
+
+  @Perm('SYS.LOCKDOWN')
+  @HttpCode(200)
+  @Post('security/lockdown/end')
+  endLockdown(@Body() dto: LockdownEndDto, @CurrentUser() u: AuthUser) {
+    return this.lockdown.end(dto.note, u);
   }
 }

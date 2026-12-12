@@ -4,8 +4,9 @@ import type { Response } from 'express';
 import { ExportService } from '../common/export.service';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
-import { AgentBookingDto, CommissionQuery, CreateAgentDto, CreateContractDto, PayCommissionsDto, RangeQuery, SetAllotmentDto, UpdateAgentDto, UpdateContractDto, VoidCommissionDto } from './dto';
+import { AgentBookingDto, CommissionQuery, CreateAgentDto, CreateContractDto, PayCommissionsDto, RangeQuery, SetAllotmentDto, SetContractSeasonsDto, UpdateAgentDto, UpdateContractDto, VoidCommissionDto } from './dto';
 import { SalesService } from './sales.service';
+import { AllotmentReleaseService } from './allotment-release.service';
 
 /** Kinh doanh quản lý đối tác, hợp đồng, allotment; lễ tân xem và đặt phòng theo hợp đồng; kế toán chi hoa hồng. */
 const SALES = [Role.SALES, Role.MANAGER];
@@ -15,7 +16,7 @@ const PAY = [Role.ACCOUNTANT, Role.MANAGER];
 
 @Controller()
 export class SalesController {
-  constructor(private readonly sales: SalesService, private readonly ex: ExportService) {}
+  constructor(private readonly sales: SalesService, private readonly ex: ExportService, private readonly release: AllotmentReleaseService) {}
 
   @Allow(VIEW, 'any')
   @Get('sales/agents')
@@ -68,6 +69,28 @@ export class SalesController {
   @Perm('SM.CONTRACT')
   setAllotment(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SetAllotmentDto, @CurrentUser() u: AuthUser) {
     return this.sales.setAllotment(id, dto, u);
+  }
+
+  @Allow(VIEW, 'contract')
+  @Get('contracts/:id/seasons')
+  seasons(@Param('id', ParseUUIDPipe) id: string) {
+    return this.sales.seasons(id);
+  }
+
+  @Allow(SALES, 'contract')
+  @Put('contracts/:id/seasons')
+  @Perm('SM.CONTRACT')
+  setSeasons(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SetContractSeasonsDto, @CurrentUser() u: AuthUser) {
+    return this.sales.setSeasons(id, dto, u);
+  }
+
+  /** Phase 74: chạy ngay job nhả allotment / hết hạn hợp đồng cho một cơ sở (job nền tự chạy mỗi giờ) */
+  @Allow(SALES, 'param:propertyId')
+  @Perm('SM.CONTRACT')
+  @HttpCode(200)
+  @Post('properties/:propertyId/allotments/release')
+  runRelease(@Param('propertyId') propertyId: string, @CurrentUser() u: AuthUser) {
+    return this.release.run(propertyId, u.username);
   }
 
   @Allow(VIEW, 'contract')

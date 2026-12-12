@@ -1,4 +1,5 @@
-import { Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { LockdownState } from '../common/lockdown-state';
+import { Injectable, Logger, NotFoundException, Optional, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Prisma, WebhookStatus } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
@@ -16,7 +17,7 @@ export class OutboundWebhookService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('OutboundWebhook');
   private timer?: NodeJS.Timeout;
 
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, @Optional() private readonly lockdown?: LockdownState) {}
 
   onModuleInit() {
     if (!runsBackground()) return;
@@ -41,6 +42,8 @@ export class OutboundWebhookService implements OnModuleInit, OnModuleDestroy {
 
   /** Lấy các bản tin đến hạn (khoá SKIP LOCKED để nhiều worker không gửi trùng) rồi gửi */
   async drain(limit = 20) {
+    // Phase 76: khoá khẩn cấp thì tạm ngừng gửi ra ngoài; bản tin vẫn nằm trong hàng đợi, gửi tiếp khi mở khoá
+    if (this.lockdown && (await this.lockdown.active())) return 0;
     const ids = await this.claim(limit);
     for (const id of ids) await this.send(id);
     return ids.length;
@@ -59,6 +62,7 @@ export class OutboundWebhookService implements OnModuleInit, OnModuleDestroy {
 
   /** Thử gửi ngay một bản tin (nếu đang đến hạn và chưa có ai cầm) */
   async attempt(id: string) {
+    if (this.lockdown && (await this.lockdown.active())) return;
     const [got] = await this.claim(1, id);
     if (got) await this.send(got);
   }

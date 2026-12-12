@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–72, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–76, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -23,7 +23,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #97 `fix/hardening-57-60` | 57–60 | Chờ gộp (sau #96) |
 | #98 `fix/hardening-61-64` | 61–64 | Chờ gộp (sau #97) |
 | #99 `fix/hardening-65-68` | 65–68 | Chờ gộp (sau #98) |
-| PR này `fix/hardening-69-72` | 69–72 | Chờ gộp (sau #99) |
+| #100 `fix/hardening-69-72` | 69–72 | Chờ gộp (sau #99) |
+| PR này `fix/hardening-73-76` | 73–76 | Chờ gộp (sau #100) |
 
 ## Ma trận kiểm soát
 
@@ -167,6 +168,13 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 71 | Gắn nguồn tiếp thị cho đặt phòng | `reservations.utm_source / utm_medium / utm_campaign / referral_code` (chuẩn hoá viết thường, giá trị lạ bị bỏ; chỉ mục theo chiến dịch); trang đặt phòng `/book?utm_…&ref=` chuyển vào giữ phòng; form / API đặt phòng nhận các trường này | `hardening-19.spec`, `@lc/shared attribution.test` |
 | 71 | Lợi nhuận ròng theo kênh / chiến dịch | `marketing_campaigns` (mã = utm_campaign, CHECK chữ thường), `campaign_spends` (CHECK > 0); quyền `SM.CAMPAIGN` (quản lý, kinh doanh), chiến dịch chung chuỗi chỉ tài khoản toàn chuỗi; `GET marketing/roi`: theo ngày đến, đặt phòng đã xác nhận / đang ở / đã đi, không tính Nội bộ; doanh thu = giá từng đêm + giường phụ; hoa hồng = bảng hoa hồng đã ghi nhận; giảm giá khuyến mãi từ nhật ký áp mã; ròng = doanh thu − hoa hồng − quảng cáo; hiệu quả = ròng / (hoa hồng + giảm giá + quảng cáo); trang `/marketing` | `hardening-19.spec` |
 | 72 | Dọn mã, phụ thuộc, chỉ mục | `scripts/check-console.mjs` (không sót `console.log` / `debugger`), `scripts/check-unused-deps.mjs` (dependencies khai mà không dùng) chạy trong CI; thêm 27 chỉ mục cho khoá ngoại bảng nhiều dòng (đặt phòng, thanh toán, kho, lịch ca…); `packages/db/scripts/check-fk-indexes.mjs` liệt kê 32 khoá ngoại còn lại (bảng cấu hình nhỏ) | CI, `check-migrations.mjs` |
+| 73 | Điểm đặt hàng động theo phòng đã đặt | `stock_items.transit_lead_days` (CHECK 0–60, null = `ISLAND_TRANSIT_LEAD_DAYS`), `stock_season_buffers` (CHECK ngày, hệ số 50–300%); nhu cầu trong (ngày đi đường + `REORDER_SAFETY_DAYS`) = định mức × phòng có khách đã đặt (room_nights) hoặc bình quân xuất 30 ngày, nhân hệ số mùa cao nhất; trừ tồn và PO chưa nhận đủ; quyền `IV.REORDER` cho mùa đệm; `GET stock/dynamic-reorder`, trang `/inventory/reorder`; chỉ đề xuất | vitest `reorder.test.ts`; jest `hardening-20` P73 |
+| 74 | Giá hợp đồng theo mùa | `contract_rate_seasons` (CHECK ngày, giá ≥ 0): mùa phải trong hạn hợp đồng, hạng phải có giá hợp đồng, cùng hạng không chồng ngày; đặt phòng theo hợp đồng ghi giá từng đêm (`reservation_night_rates`); audit `sales.contract.seasons` | jest `hardening-20` P74 |
+| 74 | Job nhả allotment, tắt hợp đồng hết hạn | `AllotmentReleaseService` mỗi giờ (`ALLOTMENT_RELEASE_INTERVAL_MS`, 0 = tắt; chạy tay `POST allotments/release`): ghi `allotments.released_at / released_rooms` (CHECK ≤ số giữ) cho phần SOFT quá cut-off, một lần; hợp đồng có đêm cuối < ngày kinh doanh bị tắt; audit `allotment.release`, `sales.contract.expire` | jest `hardening-20` P74 (chạy lại không ghi trùng) |
+| 75 | Báo cáo ESG | `GET esg`: điện (kWh), nước (m³) mỗi đêm khách / phòng có khách từ `utility_readings`; chai nhựa tránh được = thành phẩm nước × `production_batches.plastic_avoided_per_unit` (CHECK 0–1000) hoặc `ESG_BOTTLES_PER_WATER_UNIT`; CO₂ chỉ khi đặt `ESG_GRID_KG_CO2_PER_KWH`; quyền `SM.ESG`; trang `/esg` | jest `hardening-20` P75 |
+| 75 | Khách chọn sống xanh | `eco_opt_ins` (UNIQUE đặt phòng + đêm + loại): chỉ khách đang ở, đêm trong kỳ lưu trú; quyền `HK.ECO` (buồng, lễ tân, quản lý); tiết kiệm ước tính theo `ESG_LINEN_REUSE_*`, `ESG_SKIP_SERVICE_*` | jest `hardening-20` P75 |
+| 76 | Khoá khẩn cấp toàn hệ thống | `system_lockdowns` (chỉ một bản đang bật: chỉ mục duy nhất từng phần); chỉ ADMIN (`SYS.LOCKDOWN`, hỏi lại mức 3, gõ KHOA): ảnh chụp pháp chứng (kiểm chuỗi audit, phiên mở, khoá API, cảnh báo gần nhất, đăng nhập 24 giờ), tăng `token_version` mọi tài khoản trừ người bật, thu hồi mọi phiên, ngắt mọi socket; trong lúc khoá: chỉ ADMIN đăng nhập / gọi API, khoá API và route công khai (webhook thanh toán, đặt phòng trực tuyến) trả 503, hàng đợi webhook ra ngoài dừng; audit `security.lockdown.start/end`, cảnh báo `LOCKDOWN` | jest `hardening-20` P76 |
+| 76 | Sổ tay sự cố an ninh mạng | `docs/CYBER_INCIDENT_PLAYBOOK.md`: phân loại, 15 phút đầu, giữ chứng cứ, khôi phục, thông báo (Nghị định 13/2023 về dữ liệu cá nhân: 72 giờ), bài học | tài liệu |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
@@ -175,6 +183,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 73–76 (không làm lại)
+- Mức tồn tối thiểu tay (`reorder_level`), định mức / phòng có khách (Phase 25), PO và nhận hàng một phần.
+- Hợp đồng đại lý có hạn hiệu lực, cut-off, allotment SOFT / HARD; nhả SOFT tính động theo ngày kinh doanh (đã chặn bán ngoài hạn).
+- Chỉ số đồng hồ điện / nước / gas, cảnh báo tăng bất thường (Phase 54); mẻ nước đóng chai (Phase 69).
+- Khoá từng tài khoản, thu hồi phiên từng máy (Phase 66, 70), chuỗi băm audit (Phase 39), cảnh báo bất thường (Phase 23), sổ tay khôi phục thảm hoạ.
 
 ### Đã có sẵn trước Phase 69–72 (không làm lại)
 - Phiếu xuất kho theo bộ phận và tài khoản chi phí, khoá tồn chống xuất âm; giao nhận đồ vải với xưởng giặt (Phase 25).
@@ -275,6 +289,10 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 70 đọc BSSID Wi-Fi và cờ vị trí giả lập: chỉ ứng dụng điện thoại gốc đọc được; trình duyệt (PWA) không đọc được nên nhân viên dùng trình duyệt chấm bằng mạng cơ sở, vị trí hoặc mã điểm chấm công. Phát hiện root / jailbreak, khoá thiết bị (device binding) cần ứng dụng gốc: chưa làm. Hệ thống không có refresh token nên "thu hồi refresh token" là thu hồi phiên (`sid`).
 - 71 kéo chi phí quảng cáo tự động (Facebook / Google Ads API) và hoa hồng OTA chưa ghi nhận (đặt phòng tương lai): chưa có kết nối, chi phí nhập tay, hoa hồng chỉ tính phần đã ghi nhận. Đặt phòng từ OTA không mang UTM (OneCMS chỉ đọc).
 - 72 xoá mã chết tự động: không chạy công cụ xoá hàng loạt (rủi ro); đã kiểm `console.log`, `debugger`, phụ thuộc thừa (không có) và thêm chỉ mục khoá ngoại. "Release sign-off" là bảng này cộng thẻ thao tác nhanh; nghiệm thu với người dùng theo `docs/UAT_ACCEPTANCE_SCRIPT.md`.
+- 73 lập đơn mua tự động: không làm, chỉ đề xuất (mua hàng vẫn qua duyệt). Thời tiết / lịch tàu thật không có nguồn dữ liệu: dùng mùa đệm khai tay.
+- 74 đẩy giá mùa / nhả allotment lên kênh OTA: OneCMS chỉ đọc, không đồng bộ.
+- 75 hệ số quy đổi CO₂, nước tiết kiệm mỗi lần dùng lại khăn: không tự đặt số liệu ngoài, để trống tới khi chủ đầu tư / kỹ thuật cung cấp. Bỏ dọn phòng chưa tự bỏ việc trên bảng buồng phòng (buồng phòng xem danh sách trên trang /esg).
+- 76 "ngừng mọi thay đổi webhook / khoá API": làm bằng cách chặn hẳn khoá API và hàng đợi gửi đi trong lúc khoá; không chặn quản trị (người xử lý sự cố). Không tự ngắt mạng / tắt máy chủ (việc của CNTT theo sổ tay).
 
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
@@ -322,3 +340,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Phase 70: cơ sở nào bắt buộc mã điểm chấm công; BSSID Wi-Fi từng cơ sở (khi có ứng dụng điện thoại); sai số định vị tối đa (đề xuất 100 m); đặt `CLOCK_CHECKPOINT_SECRET` riêng.
 - Phase 71: danh sách chiến dịch thật và người nhập chi phí quảng cáo hằng ngày / tuần.
 - Phase 72: trưởng bộ phận ký thẻ thao tác nhanh trước khi dán tại quầy.
+- Phase 73: số ngày hàng đi đường ra đảo theo nhóm hàng (mặc định 3), ngày an toàn (2), chu kỳ đặt hàng (7); mùa biển động và mức cộng thêm.
+- Phase 74: bảng giá mùa của từng hợp đồng đại lý (nhập trên trang Kinh doanh).
+- Phase 75: hệ số quy đổi ESG (chai nhựa / bình, nước và điện tiết kiệm mỗi lần dùng lại khăn / bỏ dọn phòng, hệ số CO₂ lưới điện).
+- Phase 76: ai được bật khoá khẩn cấp ngoài quản trị (hiện chỉ ADMIN); số điện thoại đường dây nóng sự cố trong sổ tay; đơn vị ứng cứu bên ngoài.

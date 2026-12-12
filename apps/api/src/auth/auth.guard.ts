@@ -14,6 +14,8 @@ import { mfaEnforcedRoles } from './totp';
 import { aiGate, isAiAgent } from '../security/ai-gate';
 import { API_KEY_RE, matchKey } from '../integrations/api-key';
 import { checkSession } from './session-store';
+import { LockdownState } from '../common/lockdown-state';
+import { Optional } from '@nestjs/common';
 
 /**
  * Chốt chặn chung cho mọi API: bắt buộc đăng nhập (trừ route @Public), rồi kiểm vai trò theo cơ sở của dữ liệu
@@ -25,16 +27,23 @@ export class AuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly jwt: JwtService,
     private readonly prisma: PrismaService,
+    @Optional() private readonly lockdown?: LockdownState,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     if (ctx.getType() !== 'http') return true;
     const targets = [ctx.getHandler(), ctx.getClass()];
-    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) return true;
     const req = ctx.switchToHttp().getRequest<Request & { user?: AuthUser }>();
+    // Phase 76: khoá khẩn cấp: route công khai chỉ còn đăng nhập (quản trị) và kiểm tra sức khoẻ; webhook thanh toán trả 503 để ngân hàng gửi lại sau
+    const locked = this.lockdown ? await this.lockdown.active() : null;
+    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) {
+      if (locked && !/^\/api\/(auth\/login|health)/.test(req.path)) throw LockdownState.error();
+      return true;
+    }
     const xKey = req.headers['x-api-key'];
     const user = await this.authenticate(req.headers.authorization ?? (typeof xKey === 'string' ? `ApiKey ${xKey}` : undefined), false, req.ip);
     req.user = user;
+    if (locked && (user.apiKeyId || !user.roles.some((r) => r.role === Role.ADMIN))) throw LockdownState.error();
     // Phase 64: vai trò bắt buộc 2 lớp (MFA_ENFORCE_ROLES) chưa bật thì chỉ vào được trang tài khoản để bật (khoá API máy gọi máy thì không áp)
     const must = mfaEnforcedRoles();
     if (must.length && !user.apiKeyId && user.roles.some((r) => must.includes(r.role)) && !user.mfa?.enabled && !/^\/api\/auth\//.test(req.path)) {

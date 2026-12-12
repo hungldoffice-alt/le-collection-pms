@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AllotmentKind, CommissionStatus, ContractRateType, FolioStatus, ReservationStatus, Role } from '@lc/db';
-import { addDays, fromDbDate, nightsBetween, toDbDate, hasRooms } from '@lc/shared';
+import { addDays, contractNightly, fmtDate, fromDbDate, nightsBetween, toDbDate, hasRooms, type IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { FctService } from '../fct/fct.service';
 import { AuditService } from '../common/audit.service';
@@ -9,7 +9,7 @@ import { InventoryService } from '../reservations/inventory.service';
 import { ReservationsService } from '../reservations/reservations.service';
 import { allotmentCells, protectedRooms } from './allotment';
 import { LedgerService } from '../accounting/ledger.service';
-import { AgentBookingDto, CreateAgentDto, CreateContractDto, SetAllotmentDto, UpdateAgentDto, UpdateContractDto } from './dto';
+import { AgentBookingDto, CreateAgentDto, CreateContractDto, SetAllotmentDto, SetContractSeasonsDto, UpdateAgentDto, UpdateContractDto } from './dto';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD' };
 const pct2bp = (p?: number) => Math.round((p ?? 0) * 100);
@@ -231,17 +231,56 @@ export class SalesService {
         if (free - (others.get(`${typeId}|${n}`) ?? 0) < k) throw new ConflictException(`Đêm ${n}: phòng trống còn lại đang giữ cho đối tác khác`);
       }
 
+    // Phase 74: hạng có giá mùa trong kỳ lưu trú thì ghi giá từng đêm
+    const seasons = await this.prisma.contractRateSeason.findMany({ where: { contractId, roomTypeId: { in: [...need.keys()] }, startDate: { lte: toDbDate(nights[nights.length - 1]) }, endDate: { gte: toDbDate(nights[0]) } } });
+    const contractNightlyMap = new Map<string, { night: IsoDate; rate: bigint }[]>();
+    for (const typeId of need.keys()) {
+      const mine = seasons.filter((s) => s.roomTypeId === typeId).map((s) => ({ startDate: fromDbDate(s.startDate), endDate: fromDbDate(s.endDate), rate: s.rate }));
+      if (mine.length) contractNightlyMap.set(typeId, contractNightly(nights, rate.get(typeId)!, mine).map((n) => ({ night: n.night as IsoDate, rate: n.rate })));
+    }
     const res = await this.prisma.serializable((tx) =>
       this.reservations.createTx(
         tx,
         { propertyId: c.propertyId, guest: dto.guest, checkIn: dto.checkIn, checkOut: dto.checkOut, rooms: rooms.map((r) => ({ roomId: r.id, ratePerNight: String(rate.get(r.roomTypeId)) })), channel: c.agent.kind, adults: dto.adults, children: dto.children, note: dto.note },
-        { actor: u.username, sales: { agentId: c.agentId, contractId, agentRef: dto.agentRef } },
+        { actor: u.username, sales: { agentId: c.agentId, contractId, agentRef: dto.agentRef }, contractNightly: contractNightlyMap },
       ),
     );
     const cells = await allotmentCells(this.prisma, c.propertyId, dto.checkIn, dto.checkOut, contractId);
     const over = cells.filter((x) => x.picked > x.rooms).map((x) => x.night);
     const covered = nights.every((n) => rooms.every((r) => cells.some((x) => x.night === n && x.roomTypeId === r.roomTypeId)));
     return { ...res, allotment: { covered: covered && over.length === 0, overNights: over } };
+  }
+
+  // ------------------------------------------------------------ Phase 74: giá theo mùa
+
+  async seasons(contractId: string) {
+    await this.contract(contractId);
+    const rows = await this.prisma.contractRateSeason.findMany({ where: { contractId }, include: { roomType: { select: { code: true, name: true } } }, orderBy: [{ roomTypeId: 'asc' }, { startDate: 'asc' }] });
+    return rows.map((s) => ({ id: s.id, roomTypeId: s.roomTypeId, roomType: s.roomType, name: s.name, startDate: fromDbDate(s.startDate), endDate: fromDbDate(s.endDate), rate: s.rate.toString() }));
+  }
+
+  /** Thay toàn bộ bảng giá mùa của hợp đồng. Mùa phải nằm trong thời hạn hợp đồng, hạng phòng phải có giá hợp đồng, cùng hạng không chồng ngày. */
+  async setSeasons(contractId: string, dto: SetContractSeasonsDto, u: AuthUser) {
+    const c = await this.contract(contractId);
+    const from = fromDbDate(c.validFrom), to = fromDbDate(c.validTo);
+    const typed = new Set(c.rates.map((r) => r.roomTypeId));
+    const list = dto.seasons.map((s) => ({ ...s, rateN: BigInt(s.rate) }));
+    for (const s of list) {
+      if (s.endDate < s.startDate) throw new BadRequestException(`Mùa "${s.name}": ngày kết thúc trước ngày bắt đầu`);
+      if (s.startDate < from || s.endDate > to) throw new BadRequestException(`Mùa "${s.name}" nằm ngoài thời hạn hợp đồng ${fmtDate(from)}–${fmtDate(to)}`);
+      if (!typed.has(s.roomTypeId)) throw new BadRequestException(`Mùa "${s.name}": hạng phòng chưa có giá hợp đồng`);
+      if (s.rateN <= 0n) throw new BadRequestException(`Mùa "${s.name}": giá phải lớn hơn 0`);
+    }
+    for (const a of list)
+      for (const b of list)
+        if (a !== b && a.roomTypeId === b.roomTypeId && a.startDate <= b.endDate && b.startDate <= a.endDate) throw new BadRequestException(`Mùa "${a.name}" và "${b.name}" chồng ngày trên cùng hạng phòng`);
+    const before = await this.seasons(contractId);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.contractRateSeason.deleteMany({ where: { contractId } });
+      if (list.length) await tx.contractRateSeason.createMany({ data: list.map((s) => ({ contractId, roomTypeId: s.roomTypeId, name: s.name, startDate: toDbDate(s.startDate as IsoDate), endDate: toDbDate(s.endDate as IsoDate), rate: s.rateN, createdBy: u.username })) });
+      await this.audit.log(tx, { actor: u.username, propertyId: c.propertyId, action: 'sales.contract.seasons', entity: 'sales_contract', entityId: contractId, before: before.map(({ id: _id, roomType: _rt, ...r }) => r), after: list.map(({ rateN: _r, ...r }) => r) });
+    });
+    return this.seasons(contractId);
   }
 
   // ------------------------------------------------------------ hoa hồng

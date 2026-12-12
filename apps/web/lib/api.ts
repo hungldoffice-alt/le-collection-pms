@@ -453,7 +453,7 @@ export interface LostItem { id: string; itemNo: string; propertyId: string; foun
 
 // ---------------------------------------------------------------- Kho và mua hàng
 export type StockGroup = 'BEVERAGE' | 'FOOD' | 'AMENITY' | 'MINIBAR' | 'SPA' | 'CLEANING' | 'ENGINEERING' | 'OFFICE' | 'OTHER';
-export interface StockItem { id: string; code: string; name: string; unit: string; group: StockGroup; inventoryAccount: string; expenseAccount: string; reorderLevel: string | null; perishable?: boolean; isActive: boolean }
+export interface StockItem { id: string; code: string; name: string; unit: string; group: StockGroup; inventoryAccount: string; expenseAccount: string; reorderLevel: string | null; perishable?: boolean; transitLeadDays?: number | null; isActive: boolean }
 export interface Warehouse { id: string; code: string; propertyId: string; name: string; usaliDept: string | null; isActive: boolean }
 export interface StockBalanceRow { warehouseId: string; warehouse: { code: string; name: string; propertyId: string }; item: { id: string; code: string; name: string; unit: string; group: StockGroup; reorderLevel: string | null }; qty: string; value: string; avgCost: string; low: boolean }
 export type StockDocType = 'RECEIPT' | 'ISSUE' | 'TRANSFER' | 'COUNT';

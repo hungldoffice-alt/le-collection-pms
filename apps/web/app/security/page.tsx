@@ -3,6 +3,8 @@ import type { SecurityAlert } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { AckButton } from './ack-button';
 import { NetworkRow, PanScanCard } from './pci-client';
+import { LockdownCard } from './lockdown-client';
+import type { Lockdown } from './actions';
 import type { Me } from '@/lib/api';
 
 const KIND: Record<string, string> = {
@@ -26,8 +28,10 @@ export default async function SecurityPage({ searchParams }: { searchParams: { a
   }
   const [me, network] = await Promise.all([api<Me>('/auth/me'), api<{ id: string; name: string; allowedIpCidrs: string[] }[]>('/security/network').catch(() => [])]);
   const admin = me.roles.some((r) => r.role === 'ADMIN');
+  const lock = admin ? await api<{ active: Lockdown | null; history: Lockdown[] }>('/security/lockdown').catch(() => null) : null;
   return (
     <div className="max-w-5xl space-y-4">
+      {lock && <LockdownCard active={lock.active} history={lock.history} />}
       {chain && <ChainCard c={chain} />}
       <PanScanCard />
       {network.length > 0 && (

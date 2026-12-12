@@ -33,3 +33,26 @@ export async function setNetwork(propertyId: string, cidrs: string[], reason: st
     throw e;
   }
 }
+
+/** Phase 76: khoá khẩn cấp (chỉ ADMIN) */
+export type Lockdown = { id: string; reason: string; startedBy: string; startedAt: string; endedAt: string | null; endedBy: string | null; endNote: string | null };
+export async function startLockdown(reason: string): Promise<{ error?: string; data?: { usersLoggedOut: number; sessionsRevoked: number } }> {
+  try {
+    const data = await api<{ usersLoggedOut: number; sessionsRevoked: number }>('/security/lockdown', { method: 'POST', body: JSON.stringify({ reason }) });
+    revalidatePath('/security');
+    return { data };
+  } catch (e) {
+    if (e instanceof ApiError) return { error: Array.isArray(e.message) ? e.message.join(', ') : e.message };
+    throw e;
+  }
+}
+export async function endLockdown(note: string): Promise<{ error?: string }> {
+  try {
+    await api('/security/lockdown/end', { method: 'POST', body: JSON.stringify({ note }) });
+    revalidatePath('/security');
+    return {};
+  } catch (e) {
+    if (e instanceof ApiError) return { error: Array.isArray(e.message) ? e.message.join(', ') : e.message };
+    throw e;
+  }
+}

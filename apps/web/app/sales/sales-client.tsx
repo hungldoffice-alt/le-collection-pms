@@ -4,7 +4,8 @@ import { NumInput } from '@/components/ui/num-input';
 import { useState, useTransition } from 'react';
 import { vnd, type CommissionRow, type SalesAgent, type SalesContract } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { accrue, bookForContract, createAgent, createContract, freeRooms, hardBlockStatement, payCommissions, setAllotment, updateAgent, updateContract } from './actions';
+import { accrue, bookForContract, createAgent, createContract, freeRooms, getSeasons, hardBlockStatement, payCommissions, runRelease, setAllotment, setSeasons, updateAgent, updateContract, type ContractSeason } from './actions';
+import { fmtDate } from '@lc/shared';
 import { ui } from '@/lib/ui';
 import { ExportButtons } from '@/components/pms/export-buttons';
 
@@ -231,5 +232,57 @@ export function HardBlockStatement({ contract, businessDate }: { contract: Sales
       )}
       {note}
     </div>
+  );
+}
+
+/** Phase 74: giá hợp đồng theo mùa: trong khoảng ngày của mùa, giá mùa thay giá phẳng của hợp đồng (ghi theo từng đêm) */
+export function SeasonsForm({ contract }: { contract: SalesContract }) {
+  const [rows, setRows] = useState<ContractSeason[] | null>(null);
+  const { act, pending, note } = useAct();
+  const [loadErr, setLoadErr] = useState('');
+  const open = async () => {
+    const r = await getSeasons(contract.id);
+    if (r.error) setLoadErr(r.error);
+    else setRows(r.data ?? []);
+  };
+  if (!rows) return (
+    <>
+      <button className={ghost} onClick={() => void open()}>Giá theo mùa</button>
+      {loadErr && <p className="text-xs text-destructive">{loadErr}</p>}
+    </>
+  );
+  const set = (i: number, k: keyof ContractSeason, v: string) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  const from = contract.validFrom.slice(0, 10);
+  return (
+    <div className="w-full space-y-2 rounded-md bg-muted p-2 text-xs">
+      <p className="text-muted-foreground">Mùa phải nằm trong hạn hợp đồng ({fmtDate(contract.validFrom)} – {fmtDate(contract.validTo)}); cùng hạng phòng không được chồng ngày. Ngày cuối là đêm cuối áp dụng.</p>
+      {rows.map((r, i) => (
+        <div key={i} className="flex flex-wrap items-end gap-2">
+          <label>Hạng<select className={input} value={r.roomTypeId} onChange={(e) => set(i, 'roomTypeId', e.target.value)}>{contract.rates.map((x) => <option key={x.roomTypeId} value={x.roomTypeId}>{x.roomType.name}</option>)}</select></label>
+          <label>Tên mùa<input className={cn(input, 'w-32')} value={r.name} onChange={(e) => set(i, 'name', e.target.value)} /></label>
+          <label>Từ đêm<DateInput className={input} value={r.startDate} onChange={(e) => set(i, 'startDate', e.target.value)} /></label>
+          <label>Đến đêm<DateInput className={input} value={r.endDate} onChange={(e) => set(i, 'endDate', e.target.value)} /></label>
+          <label>Giá / đêm<NumInput className={cn(input, 'w-32')} value={r.rate} onChange={(e) => set(i, 'rate', e.target.value.replace(/\D/g, ''))} /></label>
+          <button className={ghost} onClick={() => setRows(rows.filter((_, j) => j !== i))}>Bỏ</button>
+        </div>
+      ))}
+      <div className="flex flex-wrap gap-2">
+        <button className={ghost} onClick={() => setRows([...rows, { roomTypeId: contract.rates[0]?.roomTypeId ?? '', name: 'Cao điểm', startDate: from, endDate: from, rate: contract.rates[0]?.rate ?? '' }])}>Thêm mùa</button>
+        <button className={primary} disabled={pending || rows.some((r) => !r.name.trim() || !r.rate)} onClick={() => act(() => setSeasons(contract.id, rows), (d: ContractSeason[]) => `Đã lưu ${d.length} mùa`)}>Lưu bảng giá mùa</button>
+        <button className={ghost} onClick={() => setRows(null)}>Đóng</button>
+      </div>
+      {note}
+    </div>
+  );
+}
+
+/** Phase 74: chạy ngay việc nhả allotment quá cut-off và tắt hợp đồng hết hạn (máy chủ tự chạy mỗi giờ) */
+export function ReleaseButton({ propertyId }: { propertyId: string }) {
+  const { act, pending, note } = useAct();
+  return (
+    <span className="inline-flex items-center gap-2">
+      <button className={ghost} disabled={pending} onClick={() => act(() => runRelease(propertyId), (d: { releasedCells: number; releasedRooms: number; expiredContracts: string[] }) => `Đã nhả ${d.releasedRooms} phòng (${d.releasedCells} ô)${d.expiredContracts.length ? `; tắt hợp đồng hết hạn: ${d.expiredContracts.join(', ')}` : ''}`)}>Chạy nhả allotment ngay</button>
+      {note}
+    </span>
   );
 }

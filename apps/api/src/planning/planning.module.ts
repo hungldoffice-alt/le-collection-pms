@@ -1,0 +1,7 @@
+import { Module } from '@nestjs/common';
+import { EsgService } from './esg.service';
+import { PlanningController } from './planning.controller';
+import { ReorderService } from './reorder.service';
+
+@Module({ controllers: [PlanningController], providers: [ReorderService, EsgService] })
+export class PlanningModule {}
