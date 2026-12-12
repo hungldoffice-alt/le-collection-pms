@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { VoiceAnnouncer } from '../announcements/voice-announcer.service';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { routeFolioTx } from '../folio/routing';
 import { assertRoomChargeLimitTx } from '../folio/room-charge';
 import { FnbCheck, FnbCheckItem, FnbCheckStatus as C, FnbSettlement, FolioStatus, PaymentMethod, Prisma, PropertyKind, ReservationStatus, Role } from '@lc/db';
@@ -43,6 +44,7 @@ export class FnbService {
     private readonly folio: FolioService,
     private readonly audit: AuditService,
     private readonly rt: RealtimeGateway,
+    @Optional() private readonly voice?: VoiceAnnouncer,
   ) {}
 
   // ------------------------------------------------------------ điểm bán, thực đơn
@@ -186,7 +188,10 @@ export class FnbService {
       }
       return { propertyId: c.propertyId, tickets };
     });
-    for (const t of out.tickets) this.rt.emit([`property:${out.propertyId}`], 'fnb.ticket', t);
+    for (const t of out.tickets) {
+      this.rt.emit([`property:${out.propertyId}`], 'fnb.ticket', t);
+      void this.voice?.kitchenTicket(out.propertyId, t);
+    }
     // giữ dạng cũ (một phiếu) cho màn hình đang dùng: gộp món của mọi phiếu
     const first = out.tickets[0];
     return { ...first, items: out.tickets.flatMap((t) => t.items), tickets: out.tickets };

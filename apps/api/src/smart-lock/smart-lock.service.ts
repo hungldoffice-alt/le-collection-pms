@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { KeyCredentialStatus } from '@lc/db';
 import { fromDbDate } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
+import { STAY_PASS_REVOKE_REASONS, issueStayPassesTx, revokeStayPassesTx } from '../common/stay-pass';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { SMART_LOCK_PROVIDER, type SmartLockProvider } from './provider';
 
@@ -54,6 +55,8 @@ export class SmartLockService {
       await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'key.issue', entity: 'key_credential', entityId: k.id, after: { reservation: res.code, room: rr.room.number, validUntil: validUntil.toISOString(), provider: k.provider, reason } });
       out.push(k);
     }
+    // Phase 116: QR dịch vụ phòng cùng vòng đời thẻ phòng (chỉ cấp khi đang ở, không cấp lại khi đổi ngày)
+    await issueStayPassesTx(tx, reservationId, actor, this.audit);
     return out;
   }
 
@@ -66,6 +69,7 @@ export class SmartLockService {
       await tx.keyCredential.update({ where: { id: k.id }, data: { status: KeyCredentialStatus.REVOKED, revokedAt: now, revokedBy: actor ?? null, revokeReason: reason } });
       await this.audit.log(tx, { actor, propertyId: k.propertyId, action: 'key.revoke', entity: 'key_credential', entityId: k.id, after: { room: k.roomNumber, reason } });
     }
+    if ((STAY_PASS_REVOKE_REASONS as readonly string[]).includes(reason)) await revokeStayPassesTx(tx, reservationId, actor, reason, this.audit, roomId);
     return keys.length;
   }
 

@@ -64,7 +64,8 @@ export interface NightAuditSummary {
   revpar: string;
   revenueByUsali: Record<string, { net: string; serviceCharge: string; vat: string; gross: string }>;
   paymentsByMethod: Record<string, string>;
-  totals: { net: string; serviceCharge: string; vat: string; gross: string; paid: string };
+  /** excise, levy: Phase 111 (TTĐB, phí thu hộ); chốt ngày cũ không có */
+  totals: { net: string; serviceCharge: string; vat: string; gross: string; paid: string; excise?: string; levy?: string };
 }
 export interface NightAuditRow {
   id: string;
@@ -244,6 +245,10 @@ export interface Occupant {
   entryPort: string | null;
   declaredAt: string | null;
   declaredBy: string | null;
+  /** Phase 105: PENDING chưa khai, EXPORTED đã xuất file chưa khai trên cổng, SUBMITTED_ASM đã khai */
+  exportedAt?: string | null;
+  status?: 'PENDING' | 'EXPORTED' | 'SUBMITTED_ASM';
+  statusLabel?: string;
   missing: string[];
   anonymized: boolean;
 }
@@ -263,7 +268,7 @@ export interface ResidenceReport {
   propertyId: string;
   date: string;
   stays: ResidenceStay[];
-  summary: { stays: number; people: number; declared: number; ready: number; incomplete: number; foreign: number };
+  summary: { stays: number; people: number; declared: number; exported?: number; ready: number; incomplete: number; foreign: number };
 }
 export interface OccupantForm {
   reservation: { id: string; code: string; status: string; adults: number; children: number };
@@ -387,7 +392,7 @@ export interface ReservationOverview {
   ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan } | null; mealPlan: MealPlan; noPost: boolean; otaCollect?: boolean; roomChargeLimit?: string | null; houseUse?: boolean;
   property: { id: string; name: string; businessDate: string };
   checkIn: string; checkOut: string; nights: number; adults: number; children: number; createdAt: string; createdBy: string | null;
-  guest: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; hasIdDocument: boolean; vip: string | null; tags: string[]; preferences: string | null; blacklisted: boolean; blacklistReason: string | null; history?: { stays: number; nights: number; properties: number; lastStay: { checkOut: string; property: string } | null; lifetimeSpend: string } };
+  guest: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; hasIdDocument: boolean; vip: string | null; tags: string[]; preferences: string | null; blacklisted: boolean; blacklistReason: string | null; history?: { stays: number; nights: number; properties: number; lastStay: { checkOut: string; property: string } | null; lifetimeSpend: string; ltvNet?: string; suggestedTier?: string | null; tierReason?: string | null; allergies?: GuestPref[]; preferences?: GuestPref[] } };
   rooms: { id: string; roomId: string; number: string; hkStatus: string; type: { code: string; name: string }; ratePerNight: string; extraBeds: number; extraBedRate: string; nights: { date: string; room: string }[]; segments?: { room: string; from: string; to: string }[] }[];
   roomTotal: string; balance: string; deposit: string; checkedOutAt: string | null;
   folios: { id: string; label: string; status: 'OPEN' | 'CLOSED'; balance: string }[];
@@ -430,6 +435,17 @@ export interface GuestDetail {
   mergedFrom: { id: string; fullName: string; mergedAt: string }[];
   mergedInto: { id: string; fullName: string } | null;
   duplicates: GuestDuplicate[];
+  /** Phase 112: hồ sơ hợp nhất toàn chuỗi (null khi đã ẩn danh) */
+  golden?: GoldenProfile | null;
+  canEditPrefs?: boolean;
+}
+/** Phase 112: một sở thích / dị ứng có cấu trúc, dùng chung toàn chuỗi */
+export interface GuestPref { id: string; category: string; value: string; note: string | null; createdAt?: string; createdBy?: string }
+export interface GoldenProfile {
+  stays: number; nights: number; properties: { id: string; name: string; stays: number; nights: number }[];
+  firstStay: string | null; lastStay: { checkOut: string; property: string } | null; nextStay: string | null;
+  ltv: { room: string; fnb: string; spa: string; other: string; net: string; gross: string }; adr: string | null;
+  vip: string | null; suggestedTier: string | null; tierReason: string | null; allergies: GuestPref[]; preferences: GuestPref[];
 }
 export interface DuplicateCluster { reasons: GuestDuplicate['reasons']; guests: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; createdAt: string; stays: number; lastStay: string | null }[] }
 export interface ShiftTotals { byMethod: Record<string, { amount: string; count: number }>; cashIn: string; total: string; expectedCash: string }
@@ -466,10 +482,21 @@ export interface StockDocDetail extends Omit<StockDocRow, '_count' | 'supplier'>
   lines: { id: string; lineNo: number; itemId: string; qty: string; unitCost: string; amount: string; systemQty: string | null; countedQty: string | null; item: { code: string; name: string; unit: string } }[];
 }
 export interface StockCard { warehouse: { id: string; code: string; name: string }; item: StockItem; opening: { qty: string; value: string }; moves: { id: string; moveDate: string; qty: string; value: string; balanceQty: string; balanceValue: string; doc: { docNo: string; type: StockDocType; description: string; status: string } }[] }
-export type PurchaseRequestStatus = 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'ORDERED' | 'CANCELLED';
-export interface PurchaseRequestRow { id: string; requestNo: string; propertyId: string; department: string; neededBy: string | null; note: string | null; status: PurchaseRequestStatus; requestedBy: string; decidedBy: string | null; decidedAt: string | null; decisionNote: string | null; createdAt: string; lines: { id: string; itemId: string; qty: string; estPrice: string | null; note: string | null }[]; orders: { id: string; orderNo: string; status: string }[] }
+export type PurchaseRequestStatus = 'SUBMITTED' | 'BUDGET_OVERRIDE_REQUIRED' | 'APPROVED' | 'REJECTED' | 'ORDERED' | 'CANCELLED';
+/** Phase 113: ảnh chụp lần kiểm ngân sách (tiền dạng chuỗi) */
+export interface BudgetCheckSnapshot { at: string; configured: boolean; ok: boolean; needed: string; unpricedLines?: number; positions: { periodKind: 'MONTH' | 'QUARTER'; periodStart: string; amount: string; actual: string; committed: string; available: string; over: boolean }[] }
+export interface PurchaseQuoteRow { id: string; supplierId: string; total: string; validUntil: string | null; reference: string | null; note: string | null; createdBy: string; createdAt: string; supplier: { code: string; name: string } }
+export interface PurchaseRequestRow { id: string; requestNo: string; propertyId: string; department: string; neededBy: string | null; note: string | null; status: PurchaseRequestStatus; requestedBy: string; decidedBy: string | null; decidedAt: string | null; decisionNote: string | null; createdAt: string; estTotal?: string; budgetCheck?: BudgetCheckSnapshot | null; budgetOverrideBy?: string | null; budgetOverrideReason?: string | null; quotes?: PurchaseQuoteRow[]; lines: { id: string; itemId: string; qty: string; estPrice: string | null; note: string | null }[]; orders: { id: string; orderNo: string; status: string }[] }
 export type PurchaseOrderStatus = 'OPEN' | 'PARTIAL' | 'RECEIVED' | 'CANCELLED';
-export interface PurchaseOrderRow { id: string; orderNo: string; propertyId: string; supplierId: string; warehouseId: string; requestId: string | null; expectedDate: string | null; vatRateBp: number | null; note: string | null; status: PurchaseOrderStatus; createdBy: string; createdAt: string; supplier: { code: string; name: string }; request: { requestNo: string } | null; lines: { id: string; itemId: string; qty: string; unitPrice: string; receivedQty: string }[] }
+export interface PurchaseOrderRow { id: string; orderNo: string; propertyId: string; supplierId: string; warehouseId: string; requestId: string | null; expectedDate: string | null; vatRateBp: number | null; note: string | null; status: PurchaseOrderStatus; createdBy: string; createdAt: string; budgetOverrideReason?: string | null; rfqQuoteCount?: number | null; rfqJustification?: string | null; soleSourceExceptionId?: string | null; supplier: { code: string; name: string }; request: { requestNo: string } | null; lines: { id: string; itemId: string; qty: string; unitPrice: string; receivedQty: string }[] }
+/** Phase 113: bảng ngân sách theo bộ phận của một cơ sở */
+export interface BudgetView { envelopeId: string; periodStart: string; periodEnd: string; amount: string; actual: string; committed: string; available: string; usedPct: number | null; detail: { receipts: string; invoices: string; openOrders: string; approvedRequests: string } }
+export interface BudgetBoard { propertyId: string; on: string; month: { start: string; end: string }; quarter: { start: string; end: string }; heldRequests: number; rows: { department: string; label: string; month: BudgetView | null; quarter: BudgetView | null }[] }
+/** Phase 115: ngoại lệ mua một nguồn, điểm nhà cung cấp */
+export type SoleSourceStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'USED';
+export interface SoleSourceRow { id: string; propertyId: string; supplierId: string; requestId: string | null; maxAmount: string; reason: string; status: SoleSourceStatus; requestedBy: string; requestedAt: string; decidedBy: string | null; decidedAt: string | null; decisionNote: string | null; supplier: { code: string; name: string }; orders: { id: string; orderNo: string; status: string }[] }
+export interface VendorScoreRow { supplierId: string; code: string; name: string; isActive: boolean; deliveries: number; onTime: number; receipts: number; qualityPass: number; invoices: number; priceMatched: number; rejectedQty: string; score: number | null; onTimePct: number | null; qualityPct: number | null; priceStabilityPct: number | null; underperforming: boolean; enoughData: boolean }
+export interface VendorScorecard { propertyId: string | null; days: number; threshold: number; minReceipts: number; weights: { onTime: number; quality: number; price: number }; rfq: { threshold: string; minQuotes: number; splitWindowDays: number }; rows: VendorScoreRow[] }
 
 // ---------------------------------------------------------------- công nợ phải thu, báo cáo
 export interface ArAccount { id: string; code: string; name: string; kind: string; taxCode: string | null; email: string | null; billingEmail: string | null; phone: string | null; address: string | null; isActive: boolean; paymentTermDays: number; creditLimit: string | null; outstanding: string; overdue: string; openInvoices: number; unapplied: string; available: string | null }

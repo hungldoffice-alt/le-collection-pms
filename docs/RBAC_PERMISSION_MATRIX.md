@@ -84,12 +84,18 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `FO.UPSELL` | Mời khách nâng hạng phòng trước khi đến, nhận / huỷ lời mời thay khách | ✓ | ✓ |  |  |  |  | ✓ |  |  |
 | `FO.RES.RESTRICTION` | Nhận đặt phòng vi phạm giới hạn bán (ngừng bán, CTA, CTD, số đêm tối thiểu / tối đa), có lý do | ✓ |  |  |  |  |  |  |  |  |
 | `FO.RES.OVERBOOK` | Bán vượt: nhận đặt phòng theo hạng khi hết phòng (trong giới hạn bán vượt), chuyển khách sang nơi khác | ✓ |  |  |  |  |  |  |  |  |
+| `RM.COMPSET` | Khai báo khách sạn đối thủ, nhập giá chụp theo ngày, xem chỉ số giá ARI | ✓ |  |  |  |  |  |  |  |  |
+| `RM.PARITY` | Giá ngang bằng: nhập giá của mình trên OTA (tay, CSV), xem đêm web trực tiếp đắt hơn OTA, ghi nhận cảnh báo | ✓ |  |  |  |  |  | ✓ |  |  |
 | `RM.YIELD` | Quy tắc giá theo công suất, khoá giá ngày sự kiện | ✓ |  |  |  |  |  |  |  |  |
 | `RM.OVERBOOK.LIMIT` | Đặt giới hạn bán vượt theo hạng phòng và ngày | ✓ |  |  |  |  |  |  |  |  |
 | `FO.RES.RATE.FLOOR` | Duyệt giá thấp hơn giá sàn của hạng phòng | ✓ |  |  |  |  |  |  |  |  |
 | `FO.RES.HOUSE_USE` | Đặt phòng Nội bộ / Khách mời (giá 0, không tính phòng bán), gồm phòng loại Nội bộ | ✓ |  |  |  |  |  |  |  |  |
 | `FO.TRANSFER` | Đưa đón sân bay / bến tàu: lập chuyến, xếp xe, tài xế, hoàn tất | ✓ | ✓ |  |  |  |  |  |  |  |
 | `FO.TRANSFER.CONFIG` | Danh mục xe đưa đón (số chỗ, hành lý) | ✓ |  |  |  |  |  |  |  |  |
+| `FLEET.TRIP` | Ghi chuyến xe chở hàng, việc khác có công tơ mét đầu / cuối chuyến | ✓ | ✓ |  |  |  |  |  | ✓ |  |
+| `FLEET.FUEL` | Ghi đổ nhiên liệu, xem tiêu hao lít / 100 km và cảnh báo vượt định mức | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `FO.STAY_PASS` | In, cấp lại QR dịch vụ phòng của lượt ở | ✓ | ✓ |  |  |  |  |  |  |  |
+| `FO.GUEST.SLA` | Nhận báo yêu cầu của khách quá hạn chưa ai nhận (quản lý trực) | ✓ |  |  |  |  |  |  |  |  |
 | `FO.TRANSFER.COMP` | Miễn phí chuyến đưa đón không nằm trong gói giá | ✓ |  |  |  |  |  |  |  |  |
 | `FO.RES.CANCEL` | Huỷ đặt phòng, đánh không đến (no-show) | ✓ | ✓ |  |  |  |  |  |  |  |
 | `FO.FEE.WAIVE` | Miễn hoặc giảm phí huỷ, phí không đến so với chính sách | ✓ |  |  |  |  |  |  |  |  |
@@ -102,6 +108,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `FO.CHECKOUT.UNDO` | Huỷ trả phòng (mở lại phòng đã trả) | ✓ |  |  |  |  |  |  |  |  |
 | `FO.GUEST.EDIT` | Sửa hồ sơ khách, VIP, danh sách đen | ✓ | ✓ |  |  |  |  | ✓ |  |  |
 | `FO.GUEST.MERGE` | Gộp hồ sơ khách trùng | ✓ | ✓ |  |  |  |  |  |  |  |
+| `FO.GUEST.PREF` | Ghi sở thích, dị ứng, ăn kiêng của khách (dùng chung toàn chuỗi, hiện khi đặt và nhận phòng) | ✓ | ✓ |  |  | ✓ | ✓ | ✓ |  |  |
 | `FO.NA` | Chạy kiểm toán đêm (Night Audit) | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `FO.GUEST.PII` | Xem đầy đủ số CCCD, hộ chiếu trên hồ sơ khách (nơi khác chỉ hiện 4 số cuối) | ✓ |  |  |  |  |  |  |  |  |
 | `FO.GUEST.EXPORT` | Xuất dữ liệu khách hàng loạt | ✓ |  |  |  |  |  |  |  |  |
@@ -139,6 +146,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `SM.MEDIA.APPROVE` | Duyệt / từ chối ảnh trước khi dùng cho trang đặt phòng, báo giá | ✓ |  |  |  |  |  |  |  |  |
 | `SM.ESG` | Báo cáo phát triển bền vững (ESG): nhựa tránh được, điện nước mỗi đêm khách, khách chọn sống xanh | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SM.CAMPAIGN` | Chiến dịch tiếp thị (mã UTM), chi phí quảng cáo, báo cáo lợi nhuận theo kênh | ✓ |  |  |  |  |  | ✓ |  |  |
+| `SM.META` | Kênh meta-search (Google Hotel Ads, Tripadvisor): cách tính phí, nhập lượt bấm và chi phí, báo cáo tỷ lệ chi phí | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SM.RATE` | Mã giá, bảng giá, gói, dịch vụ đặc biệt | ✓ | ✓ |  |  |  |  | ✓ |  |  |
 | `SM.EVENT` | Sự kiện MICE, BEO, giữ phòng đoàn | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SM.EVENT.TASK` | Đánh dấu xong việc BEO của bộ phận (bếp, kỹ thuật, dựng / dọn) | ✓ |  |  | ✓ |  | ✓ | ✓ |  |  |
@@ -166,12 +174,14 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `GL.BRANDFEE` | Quy tắc phí thương hiệu, tiếp thị chung, quản lý theo cơ sở; bảng kê phí tháng | ✓ |  | ✓ |  |  |  |  |  |  |
 | `FIN.CASHFLOW` | Dự báo dòng tiền 13 tuần, đặt mức tiền tối thiểu phải giữ | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.LEASE` | Hợp đồng thuê mặt bằng, chỉ số điện nước, phân bổ chi phí nội bộ giữa các cơ sở | ✓ |  | ✓ |  |  |  |  |  |  |
+| `GL.INTERCOMPANY` | Hoá đơn nội bộ xưởng nước, xưởng giặt cho cơ sở chị em: giá nội bộ, lập theo kỳ, phát hành, huỷ | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.COA` | Thêm tài khoản kế toán | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.PERIOD` | Khoá sổ kỳ kế toán | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.PERIOD.REOPEN` | Mở lại kỳ đã khoá |  |  |  |  |  |  |  |  |  |
 | `AR.ACCOUNT` | Tài khoản công nợ phải thu | ✓ |  | ✓ |  |  |  | ✓ |  |  |
 | `AR.PAYMENT` | Thu công nợ, đối trừ, bỏ đối trừ | ✓ |  | ✓ |  |  |  |  |  |  |
 | `AR.DUNNING` | Nhắc nợ đối tác theo mốc (sao kê T-3, T+1, T+15), xem khoá tín dụng | ✓ |  | ✓ |  |  |  |  |  |  |
+| `SYS.SHADOW` | Xem kết quả chạy song song bộ tính giá / thuế mới với bộ đang dùng (chỉ quản trị hệ thống) |  |  |  |  |  |  |  |  |  |
 | `AR.CREDIT.OVERRIDE` | Cho phép tạm vượt khoá tín dụng của đối tác quá hạn (chỉ quản trị hệ thống) |  |  |  |  |  |  |  |  |  |
 | `GL.EXPORT` | Ánh xạ tài khoản và xuất chứng từ ghi sổ sang MISA / FAST | ✓ |  | ✓ |  |  |  |  |  |  |
 | `AR.TRANSFER` | Chuyển folio sang công nợ (city ledger) | ✓ | ✓ | ✓ |  |  |  |  |  |  |
@@ -181,9 +191,11 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `AP.MATCH.APPROVE` | Duyệt chênh lệch đối chiếu đơn mua / nhập kho / hoá đơn để được thanh toán | ✓ |  |  |  |  |  |  |  |  |
 | `TAX.VAT` | Nộp tờ khai thuế GTGT | ✓ |  | ✓ |  |  |  |  |  |  |
 | `TAX.AUDIT` | Gói đối chiếu thuế năm: doanh thu PMS, hoá đơn điện tử, tiền trả trước cuối năm; hoá đơn mua trả tiền mặt từ 5 triệu | ✓ |  | ✓ |  |  |  |  |  |  |
+| `TAX.RULES` | Quy tắc thuế theo bộ phận: phí phục vụ, thuế TTĐB, cơ sở tính VAT, phí thu hộ, chi hộ và tài khoản hạch toán | ✓ |  | ✓ |  |  |  |  |  |  |
 | `TAX.FCT` | Thuế nhà thầu nước ngoài: đánh dấu OTA nước ngoài, ghi hoá đơn hoa hồng, bảng kê tháng | ✓ |  | ✓ |  |  |  |  |  |  |
 | `IV.ITEM` | Mặt hàng, kho | ✓ |  | ✓ |  |  |  |  | ✓ |  |
 | `IV.DOC` | Nhập, xuất, chuyển kho, kiểm kê | ✓ |  | ✓ |  |  |  |  | ✓ |  |
+| `IV.PRODUCTION.PEAK` | Cho chạy mẻ giặt / đóng chai vào giờ cao điểm giá điện (ghi lý do khẩn) | ✓ |  |  |  |  |  |  |  |  |
 | `IV.PRODUCTION` | Ghi mẻ sản xuất xưởng giặt / nước đóng chai, theo dõi hiệu suất thành phẩm | ✓ |  |  | ✓ |  |  |  | ✓ |  |
 | `IV.REORDER` | Đặt hệ số đệm theo mùa, ngày hàng đi đường cho điểm đặt hàng động | ✓ |  |  |  |  |  |  | ✓ |  |
 | `IV.CONTAINER` | Sổ vỏ bình 20L ký quỹ: giao, nhận vỏ, mất vỏ theo từng nơi nhận | ✓ |  | ✓ |  |  |  |  | ✓ |  |
@@ -191,6 +203,11 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `PC.APPROVE` | Duyệt yêu cầu mua hàng | ✓ |  |  |  |  |  |  |  |  |
 | `PC.ORDER` | Lập, huỷ đơn mua hàng | ✓ |  | ✓ |  |  |  |  |  |  |
 | `PC.RECEIVE` | Nhận hàng theo đơn mua | ✓ |  | ✓ |  |  |  |  | ✓ |  |
+| `PC.QUOTE` | Ghi, rút báo giá nhà cung cấp cho yêu cầu mua (quy tắc 3 báo giá) | ✓ |  | ✓ |  |  |  |  |  |  |
+| `PC.SOLE_SOURCE` | Đề nghị ngoại lệ mua một nguồn khi không đủ báo giá | ✓ |  | ✓ |  |  |  |  |  |  |
+| `PC.SOLE_SOURCE.APPROVE` | Duyệt ngoại lệ mua một nguồn (chỉ quản trị hệ thống) |  |  |  |  |  |  |  |  |  |
+| `FIN.BUDGET` | Ngân sách mua hàng theo bộ phận: đặt ngân sách tháng / quý, xem đã ghi sổ, đã cam kết, còn lại | ✓ |  | ✓ |  |  |  |  |  |  |
+| `FIN.BUDGET.OVERRIDE` | Duyệt yêu cầu mua, đơn mua vượt ngân sách bộ phận (ban giám đốc) | ✓ |  |  |  |  |  |  |  |  |
 | `FA.ASSET` | Ghi tăng, sửa, thanh lý tài sản | ✓ |  | ✓ |  |  |  |  |  |  |
 | `FA.DEPRECIATION` | Chạy, huỷ khấu hao và phân bổ | ✓ |  | ✓ |  |  |  |  |  |  |
 | `FA.TRANSFER` | Điều chuyển tài sản giữa các cơ sở | ✓ |  | ✓ |  |  |  |  |  |  |
@@ -202,6 +219,10 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `HR.TIMESHEET` | Khoá bảng công tháng | ✓ |  |  |  |  |  |  |  | ✓ |
 | `HR.TIMESHEET.UNLOCK` | Mở khoá bảng công | ✓ |  |  |  |  |  |  |  |  |
 | `HR.SOP.CERTIFY` | Cấp / thu hồi chứng chỉ SOP (Night Audit, thu ngân, duyệt giá dưới sàn) | ✓ |  |  |  |  |  |  |  |  |
+| `SM.GROUP.FOC` | Cho phòng-đêm miễn phí (FOC) của đoàn theo hợp đồng đại lý, thu hồi khi đoàn giảm phòng | ✓ |  |  |  |  |  | ✓ |  |  |
+| `SM.REBATE` | Bậc thưởng sản lượng năm của hợp đồng đại lý, xem sản lượng phòng-đêm, trích trước thưởng (Nợ 521 / Có 3388) | ✓ |  | ✓ |  |  |  |  |  |  |
+| `HK.SPARES` | Phụ tùng thiết yếu theo thiết bị (mức tồn tối thiểu), nhà cung cấp bảo hành và thời gian phản hồi | ✓ |  |  | ✓ |  |  |  | ✓ |  |
+| `HR.LABOR.FORECAST` | Dự báo số người cần theo bộ phận 14 ngày tới, so với lịch phân ca | ✓ |  |  |  |  |  |  |  | ✓ |
 | `HR.HEADCOUNT` | Định biên theo bộ phận, cảnh báo hợp đồng sắp hết hạn, BHXH | ✓ |  |  |  |  |  |  |  | ✓ |
 | `HR.KPI` | Bảng KPI tháng theo bộ phận: xem, chốt để tính thưởng, huỷ chốt | ✓ |  |  |  |  |  |  |  | ✓ |
 | `HR.SC` | Tính quỹ phí phục vụ (SC) | ✓ |  |  |  |  |  |  |  |  |
@@ -220,6 +241,8 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `SYS.LOCKDOWN` | Khoá khẩn cấp toàn hệ thống khi có sự cố an ninh mạng (chỉ quản trị hệ thống) |  |  |  |  |  |  |  |  |  |
 | `SYS.SESSION` | Xem và thu hồi phiên đăng nhập trên thiết bị của nhân viên (máy mất, nghỉ việc) | ✓ |  |  |  |  |  |  |  |  |
 | `SYS.SECURITY` | Xem và xử lý cảnh báo bất thường (đăng nhập lạ, huỷ / hoàn dồn dập, xuất dữ liệu ngoài giờ) | ✓ |  |  |  |  |  |  |  |  |
+| `SYS.ANNOUNCE` | Phát thông báo ra loa theo bộ phận: gõ nội dung, hẹn giờ, đọc lặp, khẩn; xem nhật ký loa đã nhận | ✓ | ✓ |  |  |  |  |  |  |  |
+| `SYS.SPEAKER` | Ghép, sửa, thu hồi máy loa thông báo; bật tắt đọc tự động việc mới theo từng loại | ✓ |  |  |  |  |  |  |  |  |
 | `SYS.PRIVACY.REQUEST` | Ghi nhận và xử lý yêu cầu của khách về dữ liệu cá nhân (xoá, xem, rút đồng ý) trong 72 giờ | ✓ |  |  |  |  |  |  |  |  |
 | `BI.BRIEFING` | Bản tin điều hành buổi sáng toàn chuỗi; đặt chỉ tiêu doanh thu tháng | ✓ |  | ✓ |  |  |  |  |  |  |
 | `SYS.COMPLIANCE` | Giấy phép (PCCC, ANTT, ATTP, nước), bảo hiểm, hợp đồng bảo trì và cảnh báo sắp hết hạn | ✓ |  | ✓ |  |  |  |  |  |  |

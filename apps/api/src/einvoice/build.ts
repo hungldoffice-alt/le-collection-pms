@@ -13,6 +13,10 @@ export interface SrcLine {
   gross: bigint;
   vatBp: number;
   serviceChargeBp: number;
+  /** Phase 111: TTĐB nằm trong giá chưa VAT trên hoá đơn; phí thu hộ nhà nước không lên hoá đơn GTGT */
+  excise?: bigint;
+  levy?: bigint;
+  vatOnServiceCharge?: boolean;
 }
 
 export interface InvLine {
@@ -41,7 +45,8 @@ export interface Built {
  * Bồi thường, thu nhập khác (TK 711), tiền bán phiếu quà tặng (TK 3387, lập hoá đơn khi khách dùng phiếu) và
  * chênh lệch tỷ giá (515 / 635, không phải doanh thu bán hàng) không lập hoá đơn ở đây
  */
-const outOfScope = (l: SrcLine) => l.revenueAccount.startsWith('711') || l.revenueAccount === '3387' || l.revenueAccount === '515' || l.revenueAccount === '635';
+// Phase 111: chỉ doanh thu bán hàng (511x) lên hoá đơn; chi hộ / thu hộ (1388, 3388…) cũng ngoài hoá đơn
+const outOfScope = (l: SrcLine) => !l.revenueAccount.startsWith('511');
 const unitOf = (dept: string) => (dept === 'ROOM' || dept === 'EXTRA_BED' ? 'Đêm' : 'Lần');
 const round = (n: bigint, bp: number) => (n * BigInt(bp) + 5000n) / 10000n;
 
@@ -51,7 +56,7 @@ const round = (n: bigint, bp: number) => (n * BigInt(bp) + 5000n) / 10000n;
  * (trừ khoản bồi thường).
  */
 export function buildLines(src: SrcLine[]): Built {
-  type G = { dept: string; vatBp: number; scBp: number; qty: number; net: bigint; sc: bigint; vat: bigint; parts: number };
+  type G = { dept: string; vatBp: number; scBp: number; scTaxed: boolean; qty: number; net: bigint; sc: bigint; vat: bigint; parts: number };
   const groups = new Map<string, G>();
   let excluded = 0n;
   for (const l of src) {
@@ -59,10 +64,13 @@ export function buildLines(src: SrcLine[]): Built {
       excluded += l.gross;
       continue;
     }
-    const k = `${l.department}|${l.vatBp}`;
-    const g = groups.get(k) ?? { dept: l.department, vatBp: l.vatBp, scBp: l.serviceChargeBp, qty: 0, net: 0n, sc: 0n, vat: 0n, parts: 0 };
+    const scTaxed = l.vatOnServiceCharge !== false;
+    const k = `${l.department}|${l.vatBp}|${scTaxed ? 1 : 0}`;
+    const g = groups.get(k) ?? { dept: l.department, vatBp: l.vatBp, scBp: l.serviceChargeBp, scTaxed, qty: 0, net: 0n, sc: 0n, vat: 0n, parts: 0 };
     if (l.type === 'CHARGE') g.qty += l.quantity;
-    g.net += l.net;
+    // TTĐB là một phần giá bán chưa VAT (giá tính VAT gồm TTĐB); phí thu hộ nhà nước không thuộc hoá đơn GTGT
+    g.net += l.net + (l.excise ?? 0n);
+    excluded += l.levy ?? 0n;
     g.sc += l.serviceCharge;
     g.vat += l.vat;
     g.parts++;
@@ -71,10 +79,11 @@ export function buildLines(src: SrcLine[]): Built {
   }
   const lines: InvLine[] = [];
   const sc = new Map<string, { scBp: number; vatBp: number; net: bigint; vat: bigint }>();
+  // phí phục vụ ngoài giá tính VAT (quy tắc BASE_AMOUNT): dòng phí phục vụ không tính thuế
   for (const g of [...groups.values()].sort((a, b) => order(a.dept) - order(b.dept) || a.vatBp - b.vatBp)) {
     if (g.net === 0n && g.sc === 0n && g.vat === 0n) continue;
     if (g.net < 0n || g.sc < 0n) throw new Error(`Bộ phận ${g.dept} có tổng âm sau giảm trừ, không lập hoá đơn được`);
-    const vatSc = round(g.sc, g.vatBp);
+    const vatSc = g.scTaxed ? round(g.sc, g.vatBp) : 0n;
     const vatNet = g.vat - vatSc;
     // Phase 93: mỗi dòng một thuế suất; thuế của dòng phải đúng thuế suất đó (chỉ cho lệch làm tròn của từng dòng folio)
     if (!lineVatConsistent(g.net, g.vatBp, vatNet, 2 * g.parts + 1)) throw new Error(`Thuế GTGT của bộ phận ${g.dept} không khớp thuế suất ${g.vatBp / 100}%: kiểm tra lại dòng folio trước khi lập hoá đơn`);
@@ -83,8 +92,9 @@ export function buildLines(src: SrcLine[]): Built {
     const name = isDepartment(g.dept) ? DEPARTMENTS[g.dept].name : g.dept;
     lines.push({ lineNo: 0, name, unit: qty === 1 && g.qty !== 1 ? 'Lần' : unitOf(g.dept), quantity: qty, unitPrice: g.net / BigInt(qty), net: g.net, vatBp: g.vatBp, vat: vatNet, amount: g.net + vatNet, taxCategory: taxCategoryOf(g.dept) });
     if (g.sc > 0n) {
-      const k = `${g.scBp}|${g.vatBp}`;
-      const s = sc.get(k) ?? { scBp: g.scBp, vatBp: g.vatBp, net: 0n, vat: 0n };
+      const scVatBp = g.scTaxed ? g.vatBp : 0;
+      const k = `${g.scBp}|${scVatBp}`;
+      const s = sc.get(k) ?? { scBp: g.scBp, vatBp: scVatBp, net: 0n, vat: 0n };
       s.net += g.sc;
       s.vat += vatSc;
       sc.set(k, s);

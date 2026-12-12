@@ -1,13 +1,17 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, Public, Sensitive } from '../auth/decorators';
+import { Allow, CurrentUser, Perm, Public, Sensitive } from '../auth/decorators';
 import { ConciergeService, STAFF } from './concierge.service';
-import { FeedbackDto, FeedbackListQuery, GuestRequestDto, HandleFeedbackDto, RequestListQuery, RequestStatusDto } from './dto';
+import { GuestRequestSlaService } from './sla.service';
+import { FeedbackDto, FeedbackListQuery, GuestRequestDto, HandleFeedbackDto, RequestListQuery, RequestStatusDto, SlaReportQuery } from './dto';
 
 @Controller()
 export class ConciergeController {
-  constructor(private readonly c: ConciergeService) {}
+  constructor(
+    private readonly c: ConciergeService,
+    private readonly sla: GuestRequestSlaService,
+  ) {}
 
   // ---- khách quét QR trong phòng (không đăng nhập)
   @Public()
@@ -70,5 +74,36 @@ export class ConciergeController {
   @HttpCode(200)
   rotate(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
     return this.c.rotate(id, u);
+  }
+
+  // ---- Phase 116: QR của lượt ở, hạn tiếp nhận
+  /** QR là bí mật của lượt ở: VIEWER không xem */
+  @Allow([Role.FRONT_OFFICE, Role.MANAGER], 'reservation')
+  @Sensitive()
+  @Get('reservations/:id/stay-passes')
+  stayPasses(@Param('id', ParseUUIDPipe) id: string) {
+    return this.c.stayPasses(id);
+  }
+
+  @Allow([Role.FRONT_OFFICE, Role.MANAGER], 'reservation')
+  @Perm('FO.STAY_PASS')
+  @Post('reservations/:id/stay-passes/reissue')
+  @HttpCode(200)
+  reissue(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
+    return this.c.reissueStayPasses(id, u);
+  }
+
+  @Allow([Role.FRONT_OFFICE, Role.MANAGER], 'param:propertyId')
+  @Get('properties/:propertyId/guest-requests/sla')
+  slaReport(@Param('propertyId') propertyId: string, @Query() q: SlaReportQuery) {
+    return this.c.slaReport(propertyId, q.from, q.to);
+  }
+
+  /** Chạy ngay một lượt quét quá hạn (quản lý; máy chủ tự quét mỗi phút) */
+  @Allow([Role.MANAGER], 'any')
+  @Post('guest-requests/sla/scan')
+  @HttpCode(200)
+  scan() {
+    return this.sla.scan();
   }
 }

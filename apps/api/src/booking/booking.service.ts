@@ -1,3 +1,5 @@
+import { VoiceAnnouncer } from '../announcements/voice-announcer.service';
+import { publicNightlyRate } from './public-rate';
 import { runsBackground } from '../common/runtime-role';
 import { BadRequestException, ConflictException, GoneException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { ReservationStatus } from '@lc/db';
@@ -12,6 +14,7 @@ import { RedisService } from '../redis/redis.service';
 import { InventoryService } from '../reservations/inventory.service';
 import { ReservationsService } from '../reservations/reservations.service';
 import { MediaService, mediaImage } from '../media/media.service';
+import { fillEmptyGuest, findGuestMatchTx } from '../guests/identity';
 
 const HOLD_SECONDS = () => +(process.env.ONLINE_HOLD_SECONDS ?? 600);
 /** Phase 37: đặt online đã xác nhận nhưng chờ chuyển khoản VietQR chỉ giữ phòng trong N phút (mặc định 20) */
@@ -40,6 +43,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     private readonly redis: RedisService,
     private readonly audit: AuditService,
     @Optional() private readonly media?: MediaService,
+    @Optional() private readonly voice?: VoiceAnnouncer,
   ) {}
 
   /** Cơ sở lưu trú đang hoạt động (bỏ spa, nhà hàng, cơ sở đang thiết lập, tạm ngưng, đã đóng) */
@@ -78,7 +82,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       .map((t) => {
         const row = inv.find((i) => i.roomTypeId === t.id);
         const available = row ? Math.max(0, Math.min(...nights.map((n) => (row.available[n] ?? 0) - (held.get(`${t.id}|${n}`) ?? 0)))) : 0;
-        return { roomTypeId: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, ratePerNight: t.baseRate, nights: nights.length, total: t.baseRate * BigInt(nights.length), available, images: imgs.filter((m) => m.roomTypeId === t.id).slice(0, 8).map(mediaImage) };
+        return { roomTypeId: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, ratePerNight: publicNightlyRate(t), nights: nights.length, total: publicNightlyRate(t) * BigInt(nights.length), available, images: imgs.filter((m) => m.roomTypeId === t.id).slice(0, 8).map(mediaImage) };
       })
       .filter((t) => t.available > 0);
   }
@@ -142,12 +146,25 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       await this.inventory.lockRooms(tx, held.rooms.map((r) => r.roomId));
       const r = await tx.reservation.findUniqueOrThrow({ where: { id: held.id } });
       if (r.status !== ReservationStatus.TENTATIVE || !r.holdExpiresAt || r.holdExpiresAt < new Date()) throw new GoneException('Hết thời gian giữ phòng, vui lòng chọn lại');
-      await tx.guest.update({ where: { id: r.guestId }, data: { fullName: dto.guest.fullName, phone: dto.guest.phone, email: dto.guest.email, nationality: dto.guest.nationality, consentAt: new Date() } });
-      const upd = await tx.reservation.update({ where: { id: r.id }, data: { status: ReservationStatus.CONFIRMED, holdExpiresAt: null, note: dto.note ?? null } });
+      // Phase 112: khách đặt lại qua web (cùng email / điện thoại và họ tên): gắn vào hồ sơ cũ, không tạo hồ sơ trùng.
+      // Không ghi đè thông tin đã có của hồ sơ cũ từ biểu mẫu công khai, chỉ điền ô trống; hồ sơ tạm khi giữ phòng đánh dấu đã gộp.
+      const m = await findGuestMatchTx(tx, { fullName: dto.guest.fullName, phone: dto.guest.phone, email: dto.guest.email }, { excludeId: r.guestId });
+      let guestId = r.guestId;
+      if (m?.auto) {
+        guestId = m.guest.id;
+        await tx.guest.update({ where: { id: guestId }, data: { ...fillEmptyGuest(m.guest, { phone: dto.guest.phone, email: dto.guest.email ?? null, nationality: dto.guest.nationality ?? null }), consentAt: new Date() } });
+        await tx.guest.update({ where: { id: r.guestId }, data: { fullName: dto.guest.fullName, mergedIntoId: guestId, mergedAt: new Date() } });
+        await this.audit.log(tx, { actor: 'booking-engine', propertyId: r.propertyId, action: 'guest.auto_match', entity: 'guest', entityId: guestId, after: { reasons: m.reasons, score: m.score, context: 'booking', reservationId: r.id } });
+      } else {
+        await tx.guest.update({ where: { id: r.guestId }, data: { fullName: dto.guest.fullName, phone: dto.guest.phone, email: dto.guest.email, nationality: dto.guest.nationality, consentAt: new Date() } });
+      }
+      const upd = await tx.reservation.update({ where: { id: r.id }, data: { guestId, status: ReservationStatus.CONFIRMED, holdExpiresAt: null, note: dto.note ?? null } });
       await this.audit.log(tx, { actor: 'booking-engine', propertyId: r.propertyId, action: 'reservation.online_confirm', entity: 'reservation', entityId: r.id, before: { status: 'TENTATIVE' }, after: { status: 'CONFIRMED' } });
       return upd;
     });
     await this.redis.client.del(`hold:${sha(token)}`);
+    // loa lễ tân (nếu bật đọc tự động): có đặt phòng mới qua web
+    void this.voice?.webBooking(out.id);
     const total = held.rooms.reduce((a, rr) => a + rr.ratePerNight * BigInt(nightsBetween(fromDbDate(held.checkIn), fromDbDate(held.checkOut)).length), 0n);
     let payment: { paymentRef: string; amount: bigint; qrPayload: string } | null = null;
     let payBy: Date | null = null;

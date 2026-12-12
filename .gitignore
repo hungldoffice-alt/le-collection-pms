@@ -16,3 +16,6 @@ apps/api/contingency/
 deploy/wal-archive/
 deploy/media/
 apps/api/media/
+
+# Phase 108: cấu hình rclone của máy dự phòng (có khoá đăng nhập)
+deploy/dr/rclone.conf

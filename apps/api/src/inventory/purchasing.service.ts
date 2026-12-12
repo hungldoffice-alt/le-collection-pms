@@ -1,11 +1,13 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, PurchaseOrderStatus, PurchaseRequestStatus, Role } from '@lc/db';
 import { fromDbDate, toDbDate } from '@lc/shared';
-import { AuthUser, can } from '../auth/auth.types';
+import { AuthUser, can, hasPerm } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
-import type { DecideDto, PurchaseOrderDto, PurchaseRequestDto, ReceiveDto } from './dto';
+import { budgetCheckTx, budgetSnapshot, estimateRequestTx, lockBudgetTx } from './budget';
+import type { BudgetOverrideDto, DecideDto, PurchaseOrderDto, PurchaseRequestDto, ReceiveDto } from './dto';
 import { InventoryService } from './inventory.service';
+import { orderTotalOf, rfqCheckTx } from './rfq';
 
 const D = Prisma.Decimal;
 
@@ -48,14 +50,14 @@ export class PurchasingService {
   requests(u: AuthUser, propertyId?: string, status?: PurchaseRequestStatus) {
     return this.prisma.purchaseRequest.findMany({
       where: { propertyId: this.where(u, propertyId), status },
-      include: { lines: true, orders: { select: { id: true, orderNo: true, status: true } } },
+      include: { lines: true, orders: { select: { id: true, orderNo: true, status: true } }, quotes: { where: { withdrawnAt: null }, include: { supplier: { select: { code: true, name: true } } }, orderBy: { total: 'asc' } } },
       orderBy: { createdAt: 'desc' },
       take: 300,
     });
   }
 
   async request(u: AuthUser, id: string) {
-    const r = await this.prisma.purchaseRequest.findUnique({ where: { id }, include: { lines: true, orders: { select: { id: true, orderNo: true, status: true } } } });
+    const r = await this.prisma.purchaseRequest.findUnique({ where: { id }, include: { lines: true, orders: { select: { id: true, orderNo: true, status: true } }, quotes: { where: { withdrawnAt: null }, include: { supplier: { select: { code: true, name: true } } }, orderBy: { total: 'asc' } } } });
     if (!r) throw new NotFoundException('Không có yêu cầu mua');
     this.where(u, r.propertyId);
     return r;
@@ -68,12 +70,23 @@ export class PurchasingService {
     if (dto.lines.some((l) => new D(l.qty).lte(0))) throw new BadRequestException('Số lượng phải lớn hơn 0');
     const p = await this.prisma.property.findUnique({ where: { id: dto.propertyId } });
     if (!p) throw new NotFoundException('Không có cơ sở');
+    const bd = fromDbDate(p.businessDate);
     const id = await this.prisma.$transaction(async (tx) => {
-      const requestNo = await this.inv.nextNo(tx, 'YC', fromDbDate(p.businessDate));
+      // Phase 113: kiểm ngân sách bộ phận trước khi chi; vượt thì chờ ban giám đốc duyệt vượt
+      await lockBudgetTx(tx, dto.propertyId, dto.department);
+      const est = await estimateRequestTx(tx, dto.propertyId, dto.lines.map((l) => ({ itemId: l.itemId, qty: new D(l.qty), estPrice: l.estPrice ? BigInt(l.estPrice) : null })));
+      const verdict = await budgetCheckTx(tx, dto.propertyId, dto.department, bd, est.total);
+      const status = verdict.ok ? PurchaseRequestStatus.SUBMITTED : PurchaseRequestStatus.BUDGET_OVERRIDE_REQUIRED;
+      const requestNo = await this.inv.nextNo(tx, 'YC', bd);
       const r = await tx.purchaseRequest.create({
-        data: { requestNo, propertyId: dto.propertyId, department: dto.department, neededBy: dto.neededBy ? toDbDate(dto.neededBy) : null, note: dto.note ?? null, requestedBy: u.username, lines: { create: dto.lines.map((l) => ({ itemId: l.itemId, qty: new D(l.qty), estPrice: l.estPrice ? BigInt(l.estPrice) : null, note: l.note ?? null })) } },
+        data: {
+          requestNo, propertyId: dto.propertyId, department: dto.department, neededBy: dto.neededBy ? toDbDate(dto.neededBy) : null, note: dto.note ?? null, requestedBy: u.username, status,
+          estTotal: est.total, budgetCheck: { ...budgetSnapshot(verdict, bd), unpricedLines: est.unpriced },
+          lines: { create: dto.lines.map((l) => ({ itemId: l.itemId, qty: new D(l.qty), estPrice: l.estPrice ? BigInt(l.estPrice) : null, note: l.note ?? null })) },
+        },
       });
-      await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'purchase_request.create', entity: 'purchase_request', entityId: r.id, after: { requestNo, lines: dto.lines.length } });
+      await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'purchase_request.create', entity: 'purchase_request', entityId: r.id, after: { requestNo, lines: dto.lines.length, estTotal: est.total.toString(), budget: verdict.configured ? (verdict.ok ? 'OK' : 'OVER') : 'NONE' } });
+      if (!verdict.ok) await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'purchase_request.budget_hold', entity: 'purchase_request', entityId: r.id, after: budgetSnapshot(verdict, bd) });
       return r.id;
     });
     return this.request(u, id);
@@ -85,11 +98,48 @@ export class PurchasingService {
     this.assert(u, r.propertyId, [Role.MANAGER], 'duyệt yêu cầu mua');
     if (r.requestedBy === u.username && !u.roles.some((x) => x.role === Role.ADMIN)) throw new ForbiddenException('Không tự duyệt yêu cầu do mình lập');
     if (dto.decision === 'REJECT' && !dto.note?.trim()) throw new BadRequestException('Từ chối cần ghi lý do');
-    const status = dto.decision === 'APPROVE' ? PurchaseRequestStatus.APPROVED : PurchaseRequestStatus.REJECTED;
+    if (r.status === PurchaseRequestStatus.BUDGET_OVERRIDE_REQUIRED) throw new ConflictException({ statusCode: 409, code: 'BUDGET_OVERRIDE_REQUIRED', message: 'Yêu cầu vượt ngân sách bộ phận: chờ ban giám đốc duyệt vượt' });
+    let status: PurchaseRequestStatus = dto.decision === 'APPROVE' ? PurchaseRequestStatus.APPROVED : PurchaseRequestStatus.REJECTED;
     await this.prisma.$transaction(async (tx) => {
-      const n = await tx.purchaseRequest.updateMany({ where: { id, status: PurchaseRequestStatus.SUBMITTED }, data: { status, decidedBy: u.username, decidedAt: new Date(), decisionNote: dto.note ?? null } });
+      // Phase 113: kiểm lại lúc duyệt (các yêu cầu khác có thể đã dùng hết ngân sách từ lúc lập)
+      let snapshot: object | undefined;
+      if (status === PurchaseRequestStatus.APPROVED) {
+        await lockBudgetTx(tx, r.propertyId, r.department);
+        const bd = fromDbDate((await tx.property.findUniqueOrThrow({ where: { id: r.propertyId }, select: { businessDate: true } })).businessDate);
+        const v = await budgetCheckTx(tx, r.propertyId, r.department, bd, r.estTotal, id);
+        if (!v.ok) {
+          status = PurchaseRequestStatus.BUDGET_OVERRIDE_REQUIRED;
+          snapshot = budgetSnapshot(v, bd);
+        }
+      }
+      const n = await tx.purchaseRequest.updateMany({
+        where: { id, status: PurchaseRequestStatus.SUBMITTED },
+        data: status === PurchaseRequestStatus.BUDGET_OVERRIDE_REQUIRED ? { status, budgetCheck: snapshot } : { status, decidedBy: u.username, decidedAt: new Date(), decisionNote: dto.note ?? null },
+      });
       if (n.count !== 1) throw new ConflictException('Yêu cầu không còn ở trạng thái chờ duyệt');
-      await this.audit.log(tx, { actor: u.username, propertyId: r.propertyId, action: `purchase_request.${dto.decision.toLowerCase()}`, entity: 'purchase_request', entityId: id, after: { note: dto.note } });
+      if (status === PurchaseRequestStatus.BUDGET_OVERRIDE_REQUIRED) await this.audit.log(tx, { actor: u.username, propertyId: r.propertyId, action: 'purchase_request.budget_hold', entity: 'purchase_request', entityId: id, after: snapshot });
+      else await this.audit.log(tx, { actor: u.username, propertyId: r.propertyId, action: `purchase_request.${dto.decision.toLowerCase()}`, entity: 'purchase_request', entityId: id, after: { note: dto.note } });
+    });
+    return this.request(u, id);
+  }
+
+  /** Phase 113: ban giám đốc duyệt / từ chối yêu cầu vượt ngân sách; không tự duyệt yêu cầu của mình, phải ghi lý do */
+  async budgetOverride(id: string, dto: BudgetOverrideDto, u: AuthUser) {
+    const r = await this.request(u, id);
+    if (!hasPerm(u, 'FIN.BUDGET.OVERRIDE', r.propertyId)) throw new ForbiddenException('Chỉ ban giám đốc duyệt được yêu cầu vượt ngân sách');
+    if (r.requestedBy === u.username && !u.roles.some((x) => x.role === Role.ADMIN)) throw new ForbiddenException('Không tự duyệt vượt ngân sách yêu cầu do mình lập');
+    const reason = dto.reason.trim();
+    const approve = dto.decision === 'APPROVE';
+    await this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const n = await tx.purchaseRequest.updateMany({
+        where: { id, status: PurchaseRequestStatus.BUDGET_OVERRIDE_REQUIRED },
+        data: approve
+          ? { status: PurchaseRequestStatus.APPROVED, decidedBy: u.username, decidedAt: now, decisionNote: reason, budgetOverrideBy: u.username, budgetOverrideAt: now, budgetOverrideReason: reason }
+          : { status: PurchaseRequestStatus.REJECTED, decidedBy: u.username, decidedAt: now, decisionNote: reason },
+      });
+      if (n.count !== 1) throw new ConflictException('Yêu cầu không còn chờ duyệt vượt ngân sách');
+      await this.audit.log(tx, { actor: u.username, propertyId: r.propertyId, action: approve ? 'purchase_request.budget_override' : 'purchase_request.budget_reject', entity: 'purchase_request', entityId: id, after: { reason, estTotal: r.estTotal.toString(), budgetCheck: r.budgetCheck }, sensitive: true });
     });
     return this.request(u, id);
   }
@@ -98,7 +148,7 @@ export class PurchasingService {
     const r = await this.request(u, id);
     if (r.requestedBy !== u.username) this.assert(u, r.propertyId, [Role.MANAGER], 'huỷ yêu cầu mua');
     await this.prisma.$transaction(async (tx) => {
-      const n = await tx.purchaseRequest.updateMany({ where: { id, status: { in: [PurchaseRequestStatus.SUBMITTED, PurchaseRequestStatus.APPROVED] } }, data: { status: PurchaseRequestStatus.CANCELLED } });
+      const n = await tx.purchaseRequest.updateMany({ where: { id, status: { in: [PurchaseRequestStatus.SUBMITTED, PurchaseRequestStatus.APPROVED, PurchaseRequestStatus.BUDGET_OVERRIDE_REQUIRED] } }, data: { status: PurchaseRequestStatus.CANCELLED } });
       if (n.count !== 1) throw new ConflictException('Chỉ huỷ được yêu cầu chờ duyệt hoặc đã duyệt chưa lên đơn');
       await this.audit.log(tx, { actor: u.username, propertyId: r.propertyId, action: 'purchase_request.cancel', entity: 'purchase_request', entityId: id });
     });
@@ -136,19 +186,46 @@ export class PurchasingService {
     const items = await this.prisma.stockItem.findMany({ where: { id: { in: dto.lines.map((l) => l.itemId) }, isActive: true } });
     if (items.length !== dto.lines.length) throw new BadRequestException('Mặt hàng không hợp lệ hoặc bị lặp');
     if (dto.lines.some((l) => new D(l.qty).lte(0))) throw new BadRequestException('Số lượng phải lớn hơn 0');
+    let req: { id: string; department: string; estTotal: bigint } | null = null;
     if (dto.requestId) {
       const r = await this.prisma.purchaseRequest.findUnique({ where: { id: dto.requestId } });
       if (!r || r.propertyId !== wh.propertyId) throw new BadRequestException('Yêu cầu mua không thuộc cơ sở của kho nhận');
       if (r.status !== PurchaseRequestStatus.APPROVED && r.status !== PurchaseRequestStatus.ORDERED) throw new ConflictException('Yêu cầu mua chưa được duyệt');
+      req = r;
     }
     const p = await this.prisma.property.findUniqueOrThrow({ where: { id: wh.propertyId } });
+    const bd = fromDbDate(p.businessDate);
+    const total = orderTotalOf(dto.lines);
+    const department = req?.department ?? wh.usaliDept;
     const id = await this.prisma.$transaction(async (tx) => {
-      const orderNo = await this.inv.nextNo(tx, 'DH', fromDbDate(p.businessDate));
+      // Phase 113: đơn mua cũng không được vượt ngân sách. Đơn từ yêu cầu đã duyệt chỉ kiểm phần vượt giá trị đã duyệt
+      // (giá trị yêu cầu đã nằm trong phần cam kết); đơn không có yêu cầu kiểm cả đơn theo bộ phận của kho nhận.
+      let budgetOverrideReason: string | null = null;
+      const needed = req ? (total > req.estTotal ? total - req.estTotal : 0n) : total;
+      if (department && needed > 0n) {
+        await lockBudgetTx(tx, wh.propertyId, department);
+        const v = await budgetCheckTx(tx, wh.propertyId, department, bd, needed);
+        if (!v.ok) {
+          const reason = dto.budgetOverrideReason?.trim();
+          if (!reason || reason.length < 10 || !hasPerm(u, 'FIN.BUDGET.OVERRIDE', wh.propertyId)) {
+            throw new ConflictException({ statusCode: 409, code: 'BUDGET_OVERRIDE_REQUIRED', message: `Đơn vượt ngân sách bộ phận ${department} (còn ${v.tightest?.available.toString() ?? '0'} đồng, cần thêm ${needed.toString()} đồng): cần ban giám đốc duyệt vượt, ghi lý do`, budget: budgetSnapshot(v, bd) });
+          }
+          budgetOverrideReason = reason;
+        }
+      }
+      // Phase 115: từ ngưỡng phải đủ báo giá hoặc ngoại lệ một nguồn đã duyệt
+      const rfq = await rfqCheckTx(tx, { propertyId: wh.propertyId, supplierId: sup.id, requestId: req?.id ?? null, orderTotal: total, today: bd, soleSourceExceptionId: dto.soleSourceExceptionId, justification: dto.rfqJustification });
+      const orderNo = await this.inv.nextNo(tx, 'DH', bd);
       const o = await tx.purchaseOrder.create({
-        data: { orderNo, propertyId: wh.propertyId, supplierId: sup.id, warehouseId: wh.id, requestId: dto.requestId ?? null, expectedDate: dto.expectedDate ? toDbDate(dto.expectedDate) : null, vatRateBp: dto.vatRateBp ?? null, note: dto.note ?? null, createdBy: u.username, lines: { create: dto.lines.map((l) => ({ itemId: l.itemId, qty: new D(l.qty), unitPrice: BigInt(l.unitPrice) })) } },
+        data: {
+          orderNo, propertyId: wh.propertyId, supplierId: sup.id, warehouseId: wh.id, requestId: dto.requestId ?? null, expectedDate: dto.expectedDate ? toDbDate(dto.expectedDate) : null, vatRateBp: dto.vatRateBp ?? null, note: dto.note ?? null, createdBy: u.username,
+          budgetOverrideReason, rfqQuoteCount: rfq.quoteCount, rfqJustification: rfq.justification, soleSourceExceptionId: rfq.soleSourceExceptionId,
+          lines: { create: dto.lines.map((l) => ({ itemId: l.itemId, qty: new D(l.qty), unitPrice: BigInt(l.unitPrice) })) },
+        },
       });
       if (dto.requestId) await tx.purchaseRequest.update({ where: { id: dto.requestId }, data: { status: PurchaseRequestStatus.ORDERED } });
-      await this.audit.log(tx, { actor: u.username, propertyId: wh.propertyId, action: 'purchase_order.create', entity: 'purchase_order', entityId: o.id, after: { orderNo, supplier: sup.code, lines: dto.lines.length } });
+      await this.audit.log(tx, { actor: u.username, propertyId: wh.propertyId, action: 'purchase_order.create', entity: 'purchase_order', entityId: o.id, after: { orderNo, supplier: sup.code, lines: dto.lines.length, total: total.toString(), rfqQuotes: rfq.quoteCount, soleSource: rfq.soleSourceExceptionId, cheapest: rfq.cheapest } });
+      if (budgetOverrideReason) await this.audit.log(tx, { actor: u.username, propertyId: wh.propertyId, action: 'purchase_order.budget_override', entity: 'purchase_order', entityId: o.id, after: { department, total: total.toString(), reason: budgetOverrideReason }, sensitive: true });
       return o.id;
     });
     return this.order(u, id);
@@ -161,6 +238,8 @@ export class PurchasingService {
     await this.prisma.$transaction(async (tx) => {
       const n = await tx.purchaseOrder.updateMany({ where: { id, status: { in: [PurchaseOrderStatus.OPEN, PurchaseOrderStatus.PARTIAL] } }, data: { status: PurchaseOrderStatus.CANCELLED } });
       if (n.count !== 1) throw new ConflictException('Đơn không còn mở');
+      // Phase 115: huỷ đơn thì ngoại lệ một nguồn được dùng lại
+      if (o.soleSourceExceptionId) await tx.soleSourceException.updateMany({ where: { id: o.soleSourceExceptionId, status: 'USED' }, data: { status: 'APPROVED' } });
       // Yêu cầu gốc quay lại "đã duyệt" nếu không còn đơn nào khác đang mở
       if (o.requestId) {
         const other = await tx.purchaseOrder.count({ where: { requestId: o.requestId, id: { not: id }, status: { not: PurchaseOrderStatus.CANCELLED } } });
@@ -171,11 +250,21 @@ export class PurchasingService {
     return this.order(u, id);
   }
 
-  /** Nhận hàng theo đơn: tạo phiếu nhập kho (ghi 331 cho nhà cung cấp của đơn), cộng số đã nhận, cập nhật trạng thái đơn. */
+  /**
+   * Nhận hàng theo đơn: tạo phiếu nhập kho (ghi 331 cho nhà cung cấp của đơn), cộng số đã nhận, cập nhật trạng thái đơn.
+   * Phase 115: dòng có thể trả lại hàng lỗi (rejectedQty, không nhập kho, đơn vẫn chờ giao bù); mỗi lần nhận ghi kết quả kiểm
+   * (đúng hẹn, số nhận, số trả lại) để chấm điểm nhà cung cấp.
+   */
   async receive(id: string, dto: ReceiveDto, u: AuthUser) {
     const o = await this.order(u, id);
     if (o.status !== PurchaseOrderStatus.OPEN && o.status !== PurchaseOrderStatus.PARTIAL) throw new ConflictException('Đơn không còn mở để nhận hàng');
     const byLine = new Map(o.lines.map((l) => [l.id, l]));
+    const accepted = dto.lines.filter((r) => new D(r.qty).gt(0));
+    const rejectedQty = dto.lines.reduce((a, r) => a.add(r.rejectedQty ?? '0'), new D(0));
+    const rejectNote = dto.lines.filter((r) => r.rejectNote?.trim()).map((r) => r.rejectNote!.trim()).join('; ') || null;
+    if (rejectedQty.gt(0) && !rejectNote) throw new BadRequestException('Trả lại hàng lỗi cần ghi lý do');
+    const p = await this.prisma.property.findUniqueOrThrow({ where: { id: o.propertyId }, select: { businessDate: true } });
+    const receivedOn = dto.docDate ?? fromDbDate(p.businessDate);
     const docId = await this.prisma.$transaction(
       async (tx) => {
         // Khoá đơn để hai lần nhận đồng thời không vượt số lượng đặt
@@ -185,35 +274,47 @@ export class PurchasingService {
           const l = fresh.get(r.poLineId);
           if (!l) throw new BadRequestException('Dòng không thuộc đơn này');
           const left = l.qty.sub(l.receivedQty);
-          if (new D(r.qty).lte(0)) throw new BadRequestException('Số lượng nhận phải lớn hơn 0');
-          if (new D(r.qty).gt(left)) throw new BadRequestException(`Nhận vượt số còn lại của đơn (còn ${left.toString()})`);
+          const q = new D(r.qty);
+          const rej = new D(r.rejectedQty ?? '0');
+          if (q.lt(0) || rej.lt(0) || (q.lte(0) && rej.lte(0))) throw new BadRequestException('Số lượng nhận phải lớn hơn 0 (hoặc ghi số trả lại)');
+          if (q.gt(left)) throw new BadRequestException(`Nhận vượt số còn lại của đơn (còn ${left.toString()})`);
         }
-        const docId = await this.inv.postDocTx(
-          tx,
-          {
-            type: 'RECEIPT',
-            warehouseId: o.warehouseId,
-            docDate: dto.docDate,
-            description: dto.description?.trim() || `Nhận hàng theo đơn ${o.orderNo} – ${o.supplier.name}`,
-            payMethod: 'SUPPLIER',
-            supplierId: o.supplierId,
-            invoiceSerial: dto.invoiceSerial,
-            invoiceNo: dto.invoiceNo,
-            invoiceDate: dto.invoiceDate,
-            vatRateBp: dto.invoiceNo ? (o.vatRateBp ?? undefined) : undefined,
-            vat: dto.invoiceNo ? dto.vat : undefined,
-            purchaseOrderId: id,
-            lines: dto.lines.map((r) => ({ itemId: byLine.get(r.poLineId)!.itemId, qty: r.qty, unitPrice: r.unitPrice ?? String(byLine.get(r.poLineId)!.unitPrice), poLineId: r.poLineId, lotNo: r.lotNo, expiryDate: r.expiryDate })),
+        const docId = accepted.length
+          ? await this.inv.postDocTx(
+              tx,
+              {
+                type: 'RECEIPT',
+                warehouseId: o.warehouseId,
+                docDate: dto.docDate,
+                description: dto.description?.trim() || `Nhận hàng theo đơn ${o.orderNo} – ${o.supplier.name}`,
+                payMethod: 'SUPPLIER',
+                supplierId: o.supplierId,
+                invoiceSerial: dto.invoiceSerial,
+                invoiceNo: dto.invoiceNo,
+                invoiceDate: dto.invoiceDate,
+                vatRateBp: dto.invoiceNo ? (o.vatRateBp ?? undefined) : undefined,
+                vat: dto.invoiceNo ? dto.vat : undefined,
+                purchaseOrderId: id,
+                lines: accepted.map((r) => ({ itemId: byLine.get(r.poLineId)!.itemId, qty: r.qty, unitPrice: r.unitPrice ?? String(byLine.get(r.poLineId)!.unitPrice), poLineId: r.poLineId, lotNo: r.lotNo, expiryDate: r.expiryDate })),
+              },
+              u,
+            )
+          : null;
+        for (const r of accepted) await tx.purchaseOrderLine.update({ where: { id: r.poLineId }, data: { receivedQty: { increment: new D(r.qty) } } });
+        if (accepted.length) await this.inv.refreshOrderStatus(tx, id);
+        const expected = o.expectedDate ? fromDbDate(o.expectedDate) : null;
+        const check = await tx.poReceiptCheck.create({
+          data: {
+            orderId: id, supplierId: o.supplierId, propertyId: o.propertyId, stockDocId: docId, receivedOn: toDbDate(receivedOn), expectedDate: o.expectedDate,
+            onTime: expected ? receivedOn <= expected : null, qtyAccepted: accepted.reduce((a, r) => a.add(r.qty), new D(0)), qtyRejected: rejectedQty, rejectNote, createdBy: u.username,
           },
-          u,
-        );
-        for (const r of dto.lines) await tx.purchaseOrderLine.update({ where: { id: r.poLineId }, data: { receivedQty: { increment: new D(r.qty) } } });
-        await this.inv.refreshOrderStatus(tx, id);
+        });
+        if (rejectedQty.gt(0)) await this.audit.log(tx, { actor: u.username, propertyId: o.propertyId, action: 'purchase_order.reject_goods', entity: 'purchase_order', entityId: id, after: { checkId: check.id, rejected: rejectedQty.toString(), note: rejectNote } });
         return docId;
       },
       { timeout: 20_000 },
     );
-    return { order: await this.order(u, id), doc: await this.inv.doc(u, docId) };
+    return { order: await this.order(u, id), doc: docId ? await this.inv.doc(u, docId) : null };
   }
 }
 

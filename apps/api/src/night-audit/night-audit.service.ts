@@ -250,7 +250,10 @@ export class NightAuditService {
     const lockedPayments = await tx.payment.updateMany({ where: { propertyId, businessDate: { lte: bd }, nightAuditId: null }, data: { nightAuditId: na.id } });
 
     // ---- Bước 4: thống kê và bút toán tổng hợp
-    const lines = await tx.folioLine.findMany({ where: { nightAuditId: na.id }, select: { usaliDept: true, revenueAccount: true, net: true, serviceCharge: true, vat: true, gross: true, sourceKey: true } });
+    const lines = await tx.folioLine.findMany({ where: { nightAuditId: na.id }, select: { usaliDept: true, revenueAccount: true, net: true, serviceCharge: true, vat: true, gross: true, excise: true, levy: true, taxRuleId: true, sourceKey: true } });
+    // Phase 111: tài khoản phí phục vụ / VAT / TTĐB / phí thu hộ theo quy tắc thuế của từng dòng
+    const ruleIds = [...new Set(lines.map((l) => l.taxRuleId).filter((x): x is string => !!x))];
+    const ruleAccts = new Map((ruleIds.length ? await tx.chargeTaxRule.findMany({ where: { id: { in: ruleIds } }, select: { id: true, scAccount: true, vatAccount: true, exciseAccount: true, levyAccount: true } }) : []).map((r) => [r.id, { serviceCharge: r.scAccount, vat: r.vatAccount, excise: r.exciseAccount, levy: r.levyAccount }]));
     const payments = await tx.payment.findMany({ where: { nightAuditId: na.id }, select: { method: true, amount: true, agentId: true } });
 
     // Không tính loại phòng Nội bộ (isSellable = false) và đặt phòng Nội bộ / Khách mời vào công suất.
@@ -309,12 +312,14 @@ export class NightAuditService {
         net: lines.reduce((a, l) => a + l.net, 0n),
         serviceCharge: lines.reduce((a, l) => a + l.serviceCharge, 0n),
         vat: lines.reduce((a, l) => a + l.vat, 0n),
+        excise: lines.reduce((a, l) => a + l.excise, 0n),
+        levy: lines.reduce((a, l) => a + l.levy, 0n),
         gross: lines.reduce((a, l) => a + l.gross, 0n),
         paid: payments.reduce((a, p) => a + p.amount, 0n),
       },
     };
     const voucherNo = `NA-${SHORT[propertyId] ?? propertyId}-${bdIso.replace(/-/g, '')}`;
-    const journal = buildJournal(lines, payments);
+    const journal = buildJournal(lines.map((l) => ({ ...l, accounts: l.taxRuleId ? ruleAccts.get(l.taxRuleId) : null })), payments);
     if (journal.length) {
       await tx.journalLine.createMany({
         data: journal.map((j, i) => ({ nightAuditId: na.id, propertyId, businessDate: bd, voucherNo, lineNo: i + 1, description: j.description, debitAccount: j.debitAccount, creditAccount: j.creditAccount, amount: j.amount, usaliDept: j.usaliDept })),

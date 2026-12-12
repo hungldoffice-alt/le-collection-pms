@@ -1,6 +1,7 @@
 import { DateInput } from '@/components/pms/date-input';
 import Link from 'next/link';
-import type { Me, Property, PurchaseOrderRow, PurchaseRequestRow, StockBalanceRow, StockDocRow, StockItem, Supplier, Warehouse } from '@/lib/api';
+import type { BudgetBoard, BudgetView, Me, Property, PurchaseOrderRow, PurchaseRequestRow, SoleSourceRow, StockBalanceRow, StockDocRow, StockItem, Supplier, VendorScorecard, Warehouse } from '@/lib/api';
+import { hasPermAt } from '@/lib/perm';
 import { api } from '@/lib/server-api';
 import { ActionBar, EmptyState, Money, PageHeader, Stat } from '@/components/pms/layout';
 import { StatusBadge } from '@/components/pms/status';
@@ -11,12 +12,15 @@ import { dmy } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { DEPTS, DOC_VI, GROUP_VI } from './labels';
 import { CancelOrderButton, DocDialog, ItemDialog, OrderDialog, ReceiveDialog, RequestActions, RequestDialog, WarehouseDialog } from './inventory-client';
+import { BudgetForm, OverrideActions, QuotePanel, SoleSourceDecide, SoleSourceDialog, soleSourceLabel } from './procurement-client';
 
 const TABS = [
   ['stock', 'Tồn kho'],
   ['docs', 'Phiếu kho'],
   ['requests', 'Yêu cầu mua'],
   ['orders', 'Đơn mua'],
+  ['budget', 'Ngân sách'],
+  ['vendors', 'Nhà cung cấp'],
   ['items', 'Danh mục'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
@@ -70,8 +74,10 @@ export default async function InventoryPage({ searchParams: sp }: { searchParams
 
       {tab === 'stock' && <StockTab balances={balances.filter((b) => !sp.warehouse || b.warehouseId === sp.warehouse)} warehouses={warehouses} active={sp.warehouse} href={href} />}
       {tab === 'docs' && <DocsTab q={`from=${from}&to=${to}${pq ? `&${pq}` : ''}${sp.type ? `&type=${sp.type}` : ''}`} from={from} to={to} type={sp.type} pid={pid} whName={whName} />}
-      {tab === 'requests' && <RequestsTab pq={pq} me={me} has={has} canBuy={canBuy} props={scopeProps} items={activeItems} itemName={itemName} warehouses={warehouses} suppliers={suppliers} lowItems={balances.filter((b) => b.low).map((b) => b.item.id)} />}
-      {tab === 'orders' && <OrdersTab pq={pq} canBuy={canBuy} canStore={canStore} items={items} itemName={itemName} warehouses={warehouses} suppliers={suppliers} whName={whName} />}
+      {tab === 'requests' && <RequestsTab pq={pq} me={me} has={has} canBuy={canBuy} props={scopeProps} items={activeItems} itemName={itemName} warehouses={warehouses} suppliers={suppliers} lowItems={balances.filter((b) => b.low).map((b) => b.item.id)} today={bd} />}
+      {tab === 'orders' && <OrdersTab pq={pq} me={me} canBuy={canBuy} canStore={canStore} items={items} itemName={itemName} warehouses={warehouses} suppliers={suppliers} whName={whName} props={scopeProps} />}
+      {tab === 'budget' && <BudgetTab pid={pid} me={me} href={href} />}
+      {tab === 'vendors' && <VendorsTab pid={pid} me={me} props={scopeProps} suppliers={suppliers} />}
       {canStore && warehouses.length > 0 && (tab === 'stock' || tab === 'docs') && (
         <>
           <div className="h-16 sm:hidden" aria-hidden />
@@ -192,8 +198,21 @@ async function DocsTab({ q, from, to, type, pid, whName }: { q: string; from: st
   );
 }
 
-async function RequestsTab({ pq, me, has, canBuy, props, items, itemName, warehouses, suppliers, lowItems }: { pq: string; me: Me; has: (r: string[], pid?: string | null) => boolean; canBuy: boolean; props: Property[]; items: StockItem[]; itemName: (id: string) => StockItem | undefined; warehouses: Warehouse[]; suppliers: Supplier[]; lowItems: string[] }) {
-  const reqs = await api<PurchaseRequestRow[]>(`/purchase-requests?${pq}`).catch(() => [] as PurchaseRequestRow[]);
+/** Ngoại lệ một nguồn đã duyệt của các cơ sở người dùng lên đơn được (để chọn khi lập đơn) */
+async function approvedSoleSources(me: Me, props: Property[]) {
+  const mine = props.filter((p) => hasPermAt(me, 'PC.ORDER', p.id) || hasPermAt(me, 'PC.SOLE_SOURCE', p.id));
+  const lists = await Promise.all(mine.map((p) => api<SoleSourceRow[]>(`/sole-source-exceptions?propertyId=${p.id}&status=APPROVED`).catch(() => [] as SoleSourceRow[])));
+  return lists.flat();
+}
+const rfqThresholdOf = async () => (await api<VendorScorecard>('/suppliers/scorecard?days=1').catch(() => null))?.rfq.threshold;
+
+async function RequestsTab({ pq, me, has, canBuy, props, items, itemName, warehouses, suppliers, lowItems, today }: { pq: string; me: Me; has: (r: string[], pid?: string | null) => boolean; canBuy: boolean; props: Property[]; items: StockItem[]; itemName: (id: string) => StockItem | undefined; warehouses: Warehouse[]; suppliers: Supplier[]; lowItems: string[]; today: string }) {
+  const [reqs, soleSources, rfqThreshold] = await Promise.all([
+    api<PurchaseRequestRow[]>(`/purchase-requests?${pq}`).catch(() => [] as PurchaseRequestRow[]),
+    canBuy ? approvedSoleSources(me, props) : Promise.resolve([] as SoleSourceRow[]),
+    canBuy ? rfqThresholdOf() : Promise.resolve(undefined),
+  ]);
+  const admin = me.roles.some((x) => x.role === 'ADMIN');
   const mayRequest = props.filter((p) => has(['FNB', 'HOUSEKEEPING', 'SPA', 'FRONT_OFFICE', 'SALES', 'STOREKEEPER', 'ACCOUNTANT', 'MANAGER'], p.id));
   return (
     <div className="space-y-3">
@@ -208,17 +227,27 @@ async function RequestsTab({ pq, me, has, canBuy, props, items, itemName, wareho
                 <span className="font-mono text-xs">{r.requestNo}</span>
                 <StatusBadge status={r.status} />
                 <span className="text-muted-foreground">{r.propertyId} · {deptVi(r.department)} · {r.requestedBy} · {dmy(r.createdAt)}{r.neededBy ? ` · cần trước ${dmy(r.neededBy)}` : ''}</span>
+                {r.estTotal && r.estTotal !== '0' && <span className="tabular-nums">ước tính <Money value={r.estTotal} /> đ</span>}
                 {r.orders.map((o) => <Badge key={o.id} variant="outline">{o.orderNo}</Badge>)}
               </div>
+              {r.status === 'BUDGET_OVERRIDE_REQUIRED' && r.budgetCheck && (
+                <p className="rounded-md bg-destructive/10 px-2 py-1 text-destructive">
+                  Vượt ngân sách {deptVi(r.department)}:{' '}
+                  {r.budgetCheck.positions.filter((p) => p.over).map((p) => `${p.periodKind === 'MONTH' ? 'tháng' : 'quý'} từ ${dmy(p.periodStart)} còn ${Number(p.available).toLocaleString('vi-VN')} đ`).join('; ')}, cần {Number(r.budgetCheck.needed).toLocaleString('vi-VN')} đ. Chờ ban giám đốc duyệt vượt.
+                </p>
+              )}
+              {r.budgetOverrideBy && <p className="text-muted-foreground">Duyệt vượt ngân sách ({r.budgetOverrideBy}): {r.budgetOverrideReason}</p>}
               <ul className="grid gap-x-6 sm:grid-cols-2">
                 {r.lines.map((l) => <li key={l.id}>{itemName(l.itemId)?.name ?? l.itemId}: <b className="tabular-nums">{qty(l.qty)}</b> {itemName(l.itemId)?.unit}{l.estPrice ? <span className="text-muted-foreground"> · dự kiến <Money value={l.estPrice} /></span> : null}</li>)}
               </ul>
               {r.note && <p className="text-muted-foreground">{r.note}</p>}
               {r.decisionNote && <p className="text-muted-foreground">Ý kiến duyệt ({r.decidedBy}): {r.decisionNote}</p>}
               <div className="flex flex-wrap gap-2">
-                <RequestActions r={r} canDecide={has(['MANAGER'], r.propertyId) && (r.requestedBy !== me.username || me.roles.some((x) => x.role === 'ADMIN'))} canCancel={r.requestedBy === me.username || has(['MANAGER'], r.propertyId)} />
-                {canBuy && r.status === 'APPROVED' && has(['ACCOUNTANT', 'MANAGER'], r.propertyId) && <OrderDialog warehouses={warehouses} suppliers={suppliers} items={items} request={r} label="Lên đơn mua" />}
+                <RequestActions r={r} canDecide={has(['MANAGER'], r.propertyId) && (r.requestedBy !== me.username || admin)} canCancel={r.requestedBy === me.username || has(['MANAGER'], r.propertyId)} />
+                {r.status === 'BUDGET_OVERRIDE_REQUIRED' && hasPermAt(me, 'FIN.BUDGET.OVERRIDE', r.propertyId) && (r.requestedBy !== me.username || admin) && <OverrideActions r={r} />}
+                {canBuy && r.status === 'APPROVED' && has(['ACCOUNTANT', 'MANAGER'], r.propertyId) && <OrderDialog warehouses={warehouses} suppliers={suppliers} items={items} request={r} label="Lên đơn mua" soleSources={soleSources} canOverride={hasPermAt(me, 'FIN.BUDGET.OVERRIDE', r.propertyId)} rfqThreshold={rfqThreshold} />}
               </div>
+              <QuotePanel r={r} suppliers={suppliers} canQuote={hasPermAt(me, 'PC.QUOTE', r.propertyId)} today={today} />
             </div>
           ))}
         </div>
@@ -227,11 +256,15 @@ async function RequestsTab({ pq, me, has, canBuy, props, items, itemName, wareho
   );
 }
 
-async function OrdersTab({ pq, canBuy, canStore, items, itemName, warehouses, suppliers, whName }: { pq: string; canBuy: boolean; canStore: boolean; items: StockItem[]; itemName: (id: string) => StockItem | undefined; warehouses: Warehouse[]; suppliers: Supplier[]; whName: (id: string) => Warehouse | undefined }) {
-  const orders = await api<PurchaseOrderRow[]>(`/purchase-orders?${pq}`).catch(() => [] as PurchaseOrderRow[]);
+async function OrdersTab({ pq, me, canBuy, canStore, items, itemName, warehouses, suppliers, whName, props }: { pq: string; me: Me; canBuy: boolean; canStore: boolean; items: StockItem[]; itemName: (id: string) => StockItem | undefined; warehouses: Warehouse[]; suppliers: Supplier[]; whName: (id: string) => Warehouse | undefined; props: Property[] }) {
+  const [orders, soleSources, rfqThreshold] = await Promise.all([
+    api<PurchaseOrderRow[]>(`/purchase-orders?${pq}`).catch(() => [] as PurchaseOrderRow[]),
+    canBuy ? approvedSoleSources(me, props) : Promise.resolve([] as SoleSourceRow[]),
+    canBuy ? rfqThresholdOf() : Promise.resolve(undefined),
+  ]);
   return (
     <div className="space-y-3">
-      <div className="flex justify-end">{canBuy && warehouses.length > 0 && <OrderDialog warehouses={warehouses} suppliers={suppliers} items={items.filter((i) => i.isActive)} />}</div>
+      <div className="flex justify-end">{canBuy && warehouses.length > 0 && <OrderDialog warehouses={warehouses} suppliers={suppliers} items={items.filter((i) => i.isActive)} soleSources={soleSources} canOverride={props.some((p) => hasPermAt(me, 'FIN.BUDGET.OVERRIDE', p.id))} rfqThreshold={rfqThreshold} />}</div>
       {orders.length === 0 ? (
         <EmptyState title="Chưa có đơn mua" />
       ) : (
@@ -247,6 +280,13 @@ async function OrdersTab({ pq, canBuy, canStore, items, itemName, warehouses, su
                   <span className="text-muted-foreground">→ {whName(o.warehouseId)?.code ?? o.propertyId}{o.expectedDate ? ` · giao ${dmy(o.expectedDate)}` : ''}{o.request ? ` · từ ${o.request.requestNo}` : ''}</span>
                   <span className="ml-auto tabular-nums"><Money value={Math.round(total)} /> đ{o.vatRateBp ? ` + VAT ${o.vatRateBp / 100}%` : ''}</span>
                 </div>
+                {(o.rfqQuoteCount || o.soleSourceExceptionId || o.budgetOverrideReason) && (
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    {o.rfqQuoteCount ? <Badge variant="outline">{o.rfqQuoteCount} báo giá{o.rfqJustification ? `, không chọn giá thấp nhất: ${o.rfqJustification}` : ''}</Badge> : null}
+                    {o.soleSourceExceptionId && <Badge variant="outline">Mua một nguồn (đã duyệt)</Badge>}
+                    {o.budgetOverrideReason && <Badge variant="warning">Vượt ngân sách: {o.budgetOverrideReason}</Badge>}
+                  </div>
+                )}
                 <ul className="grid gap-x-6 sm:grid-cols-2">
                   {o.lines.map((l) => (
                     <li key={l.id}>
@@ -263,6 +303,125 @@ async function OrdersTab({ pq, canBuy, canStore, items, itemName, warehouses, su
           })}
         </div>
       )}
+    </div>
+  );
+}
+
+const pct = (v: number | null) => (v === null ? '–' : `${v}%`);
+function BudgetCells({ v }: { v: BudgetView | null }) {
+  if (!v) return <TableCell colSpan={4} className="text-muted-foreground">Chưa đặt</TableCell>;
+  const neg = BigInt(v.available) < 0n;
+  return (
+    <>
+      <TableCell className="text-right"><Money value={v.amount} /></TableCell>
+      <TableCell className="text-right"><Money value={v.actual} /><span className="block text-xs text-muted-foreground">cam kết <Money value={v.committed} /></span></TableCell>
+      <TableCell className={cn('text-right font-medium', neg && 'text-destructive')}><Money value={v.available} accounting /></TableCell>
+      <TableCell className="w-28">
+        <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden><div className={cn('h-full rounded-full', (v.usedPct ?? 0) > 100 ? 'bg-destructive' : (v.usedPct ?? 0) >= 85 ? 'bg-warning' : 'bg-primary')} style={{ width: `${Math.min(v.usedPct ?? 0, 100)}%` }} /></div>
+        <span className="text-xs tabular-nums text-muted-foreground">{pct(v.usedPct)}</span>
+      </TableCell>
+    </>
+  );
+}
+
+/** Phase 113: ngân sách mua hàng theo bộ phận: đã ghi sổ (phiếu nhập, hoá đơn không qua kho), cam kết (đơn mở, yêu cầu đã duyệt), còn lại */
+async function BudgetTab({ pid, me, href }: { pid: string; me: Me; href: (p: Partial<SP>) => string }) {
+  if (!pid) return <EmptyState title="Chọn một cơ sở" description="Ngân sách đặt theo từng cơ sở và bộ phận. Chọn cơ sở ở hàng trên để xem." />;
+  const canView = ['FIN.BUDGET', 'PC.APPROVE', 'FIN.BUDGET.OVERRIDE'].some((c) => hasPermAt(me, c, pid));
+  if (!canView) return <EmptyState title="Bạn không xem được ngân sách của cơ sở này" description="Kế toán, quản lý cơ sở và ban giám đốc xem được." />;
+  const board = await api<BudgetBoard>(`/budgets?propertyId=${pid}`).catch(() => null);
+  if (!board) return <EmptyState title="Không tải được ngân sách" />;
+  const rows = board.rows.filter((r) => r.month || r.quarter);
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Tháng {dmy(board.month.start).slice(3)}, quý từ {dmy(board.quarter.start)}. Yêu cầu mua và đơn mua vượt phần còn lại phải được ban giám đốc duyệt vượt, có lý do.
+        {board.heldRequests > 0 && <> <Link className="text-primary underline-offset-4 hover:underline" href={href({ tab: 'requests' })}>{board.heldRequests} yêu cầu đang chờ duyệt vượt</Link>.</>}
+      </p>
+      {rows.length === 0 ? (
+        <EmptyState title="Chưa đặt ngân sách cho bộ phận nào" description="Bộ phận chưa có ngân sách thì không bị chặn khi mua." />
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow><TableHead rowSpan={2}>Bộ phận</TableHead><TableHead colSpan={4} className="text-center">Tháng</TableHead><TableHead colSpan={4} className="text-center">Quý</TableHead></TableRow>
+            <TableRow><TableHead className="text-right">Ngân sách</TableHead><TableHead className="text-right">Đã ghi sổ</TableHead><TableHead className="text-right">Còn lại</TableHead><TableHead>Đã dùng</TableHead><TableHead className="text-right">Ngân sách</TableHead><TableHead className="text-right">Đã ghi sổ</TableHead><TableHead className="text-right">Còn lại</TableHead><TableHead>Đã dùng</TableHead></TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((r) => (
+              <TableRow key={r.department}><TableCell>{r.label}</TableCell><BudgetCells v={r.month} /><BudgetCells v={r.quarter} /></TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      {hasPermAt(me, 'FIN.BUDGET', pid) && <BudgetForm propertyId={pid} on={board.on} />}
+    </div>
+  );
+}
+
+/** Phase 115: điểm nhà cung cấp (đúng hẹn, chất lượng, giá khớp đơn), ngoại lệ mua một nguồn */
+async function VendorsTab({ pid, me, props, suppliers }: { pid: string; me: Me; props: Property[]; suppliers: Supplier[] }) {
+  const card = await api<VendorScorecard>(`/suppliers/scorecard${pid ? `?propertyId=${pid}` : ''}`).catch(() => null);
+  const ssProps = props.filter((p) => ['PC.SOLE_SOURCE', 'PC.SOLE_SOURCE.APPROVE', 'PC.ORDER'].some((c) => hasPermAt(me, c, p.id)));
+  const sole = (await Promise.all(ssProps.map((p) => api<SoleSourceRow[]>(`/sole-source-exceptions?propertyId=${p.id}`).catch(() => [] as SoleSourceRow[])))).flat();
+  const canDecide = me.roles.some((r) => r.role === 'ADMIN');
+  const canAsk = ssProps.filter((p) => hasPermAt(me, 'PC.SOLE_SOURCE', p.id));
+  return (
+    <div className="space-y-6">
+      <section className="space-y-2">
+        <h2 className="font-semibold">Điểm nhà cung cấp</h2>
+        {!card ? (
+          <EmptyState title="Bạn không xem được điểm nhà cung cấp" description="Kế toán và quản lý xem được." />
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground">
+              {card.days} ngày gần nhất{pid ? ` tại ${pid}` : ', toàn chuỗi'}. Điểm = đúng hẹn {card.weights.onTime}%, không trả hàng lỗi {card.weights.quality}%, hoá đơn khớp đơn mua {card.weights.price}%; cần ít nhất {card.minReceipts} lần nhận hàng. Dưới {card.threshold} điểm là cần xem lại.
+              {' '}Đơn từ {Number(card.rfq.threshold).toLocaleString('vi-VN')} đ cần {card.rfq.minQuotes} báo giá (cộng các đơn cùng nhà cung cấp trong {card.rfq.splitWindowDays} ngày).
+            </p>
+            {card.rows.length === 0 ? (
+              <EmptyState title="Chưa có lần nhận hàng nào trong kỳ" />
+            ) : (
+              <Table>
+                <TableHeader><TableRow><TableHead>Nhà cung cấp</TableHead><TableHead className="text-right">Điểm</TableHead><TableHead className="text-right">Đúng hẹn</TableHead><TableHead className="text-right">Không lỗi</TableHead><TableHead className="text-right">Giá khớp</TableHead><TableHead className="text-right">Lần nhận</TableHead><TableHead className="text-right">Trả lại</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {card.rows.map((r) => (
+                    <TableRow key={r.supplierId}>
+                      <TableCell>{r.name} <span className="text-xs text-muted-foreground">{r.code}</span>{r.underperforming && <Badge variant="destructive" className="ml-2">Dưới {card.threshold}</Badge>}{!r.enoughData && <Badge variant="outline" className="ml-2">Chưa đủ dữ liệu</Badge>}</TableCell>
+                      <TableCell className={cn('text-right font-semibold tabular-nums', r.underperforming && 'text-destructive')}>{r.score ?? '–'}</TableCell>
+                      <TableCell className="text-right tabular-nums">{pct(r.onTimePct)}<span className="block text-xs text-muted-foreground">{r.onTime}/{r.deliveries}</span></TableCell>
+                      <TableCell className="text-right tabular-nums">{pct(r.qualityPct)}<span className="block text-xs text-muted-foreground">{r.qualityPass}/{r.receipts}</span></TableCell>
+                      <TableCell className="text-right tabular-nums">{pct(r.priceStabilityPct)}<span className="block text-xs text-muted-foreground">{r.priceMatched}/{r.invoices}</span></TableCell>
+                      <TableCell className="text-right tabular-nums">{r.receipts}</TableCell>
+                      <TableCell className="text-right tabular-nums">{qty(r.rejectedQty)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </>
+        )}
+      </section>
+      <section className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Ngoại lệ mua một nguồn</h2>{canAsk.length > 0 && <SoleSourceDialog props={canAsk} suppliers={suppliers} />}</div>
+        {sole.length === 0 ? (
+          <EmptyState title="Chưa có đề nghị mua một nguồn" description="Dùng khi chỉ một nhà cung cấp bán được, nên không đủ báo giá. Quản trị hệ thống duyệt." />
+        ) : (
+          <ul className="space-y-2">
+            {sole.map((x) => (
+              <li key={x.id} className="space-y-1 rounded-lg border p-3 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{x.supplier.name}</span>
+                  <Badge variant={x.status === 'APPROVED' ? 'success' : x.status === 'REJECTED' ? 'destructive' : x.status === 'PENDING' ? 'warning' : 'outline'}>{soleSourceLabel(x.status)}</Badge>
+                  <span className="text-muted-foreground">{x.propertyId} · trần <Money value={x.maxAmount} /> đ · {x.requestedBy} · {dmy(x.requestedAt)}</span>
+                  {x.orders.map((o) => <Badge key={o.id} variant="outline">{o.orderNo}</Badge>)}
+                </div>
+                <p>{x.reason}</p>
+                {x.decidedBy && <p className="text-xs text-muted-foreground">Quyết định: {x.decidedBy}{x.decisionNote ? `, ${x.decisionNote}` : ''}</p>}
+                {canDecide && x.status === 'PENDING' && x.requestedBy !== me.username && <SoleSourceDecide x={x} />}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

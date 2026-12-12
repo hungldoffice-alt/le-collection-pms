@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDP
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
-import { BatchDto, ContainerAccountDto, ContainerAccountPatchDto, ContainerMoveDto, WaterQcDto } from './dto';
+import { BatchDto, ContainerAccountDto, ContainerAccountPatchDto, ContainerMoveDto, TouQuery, WaterQcDto } from './dto';
 import { ProductionService } from './production.service';
 
 const PLANT = [Role.STOREKEEPER, Role.HOUSEKEEPING, Role.MANAGER];
@@ -31,6 +31,13 @@ export class ProductionController {
   @Post('production-batches')
   create(@Param('propertyId') pid: string, @Body() dto: BatchDto, @CurrentUser() u: AuthUser) {
     return this.svc.createBatch(pid, dto, u);
+  }
+
+  /** Phase 103: điện theo khung giá và mẻ chạy giờ cao điểm */
+  @Allow(VIEW, 'param:propertyId')
+  @Get('energy-tou')
+  tou(@Param('propertyId') pid: string, @Query() q: TouQuery) {
+    return this.svc.touReport(pid, q.from, q.to);
   }
 
   /** Phase 86: kiểm tra pH / TDS / tiệt trùng; lô nước chỉ được giao khi đạt */

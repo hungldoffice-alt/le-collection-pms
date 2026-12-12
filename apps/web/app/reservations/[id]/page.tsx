@@ -1,4 +1,4 @@
-import { fmtDateTime } from '@lc/shared';
+import { PREF_LABEL, fmtDateTime, type PrefCategory } from '@lc/shared';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import type { BookingCatalog, KeyCredential, Me, ReservationOverview, ReservationServiceRow, SpecialService, StayIncident } from '@/lib/api';
@@ -10,9 +10,10 @@ import { Alert } from '@/components/ui/alert';
 import { dm, dmy, weekday } from '@/lib/format';
 import { ReservationActions } from './actions-client';
 import { FolioPanel } from './folio-client';
-import { IncidentsPanel, KeysPanel } from './incidents-client';
+import { IncidentsPanel, KeysPanel, StayPassPanel, type StayPassRow } from './incidents-client';
+import { guestOrigin, qrSvg } from '@/lib/guest-origin';
 import { SharersPanel } from './sharers-client';
-import { GuestFlags } from '../../guests/ui';
+import { AllergyBadges, GuestFlags } from '../../guests/ui';
 import { MealPlanSelect, NoPostToggle, OtaCollectToggle, RoomChargeLimit, ServicesPanel } from './services-client';
 
 /** Chi tiết đặt phòng cho lễ tân: lưu trú, khách, phòng và giá, folio; thao tác theo trạng thái. */
@@ -28,11 +29,15 @@ export default async function ReservationDetail({ params, searchParams }: { para
     api<ReservationServiceRow[]>(`/reservations/${r.id}/services`).catch(() => null),
     api<SpecialService[]>(`/properties/${r.property.id}/special-services`).catch(() => [] as SpecialService[]),
   ]);
-  const [incidents, keys, me] = await Promise.all([
+  const [incidents, keys, me, stayPasses] = await Promise.all([
     api<StayIncident[]>(`/reservations/${r.id}/incidents`).catch(() => null),
     api<KeyCredential[]>(`/reservations/${r.id}/keys`).catch(() => null),
     api<Me>('/auth/me').catch(() => null),
+    api<{ passes: StayPassRow[] }>(`/reservations/${r.id}/stay-passes`).catch(() => null),
   ]);
+  // Phase 116: QR dịch vụ phòng của lượt ở (ảnh QR dựng ở server)
+  const origin = stayPasses?.passes.some((p) => p.token) ? guestOrigin() : '';
+  const passQr = Object.fromEntries(await Promise.all((stayPasses?.passes ?? []).filter((p) => p.token && p.path).map(async (p) => [p.token!, await qrSvg(origin + p.path!)] as const)));
   const roleAt = (roles: string[]) => !!me?.roles.some((x) => x.role === 'ADMIN' || (roles.includes(x.role) && (x.propertyId === null || x.propertyId === r.property.id)));
   const openIncidents = incidents?.filter((i) => i.status !== 'RESOLVED').length ?? 0;
   const lastNight = new Date(Date.parse(r.checkOut + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10);
@@ -109,8 +114,13 @@ export default async function ReservationDetail({ params, searchParams }: { para
             <Item k="Email"><span className="break-all">{r.guest.email ?? '–'}</span></Item>
             <Item k="Quốc tịch">{r.guest.nationality ?? '–'}</Item>
             <Item k="Đã ở trong chuỗi">{r.guest.history && r.guest.history.stays > 0 ? <>{r.guest.history.stays} lần, {r.guest.history.nights} đêm{r.guest.history.properties > 1 ? ` tại ${r.guest.history.properties} cơ sở` : ''}, chi tiêu <Money value={r.guest.history.lifetimeSpend} />{r.guest.history.lastStay && <span className="text-muted-foreground"> · gần nhất {dmy(r.guest.history.lastStay.checkOut)} ({r.guest.history.lastStay.property})</span>}</> : 'Khách mới'}</Item>
+            {r.guest.history?.suggestedTier && (r.guest.vip ?? '') < r.guest.history.suggestedTier && <Item k="Hạng gợi ý"><Link className="underline" href={`/guests/${r.guest.id}`}>{r.guest.history.suggestedTier}</Link><span className="text-muted-foreground"> · {r.guest.history.tierReason}</span></Item>}
             <Item k="Giấy tờ">{r.guest.hasIdDocument ? 'Đã có' : <Link className="underline" href={`/residence?property=${r.property.id}`}>Chưa khai báo lưu trú</Link>}</Item>
           </dl>
+          {r.guest.history?.allergies?.length ? <div className="mt-3 border-t pt-3"><AllergyBadges items={r.guest.history.allergies} /></div> : null}
+          {r.guest.history?.preferences?.length ? (
+            <ul className="mt-2 flex flex-wrap gap-1 text-xs">{r.guest.history.preferences.map((p) => <li key={p.id} className="rounded-full border px-2 py-0.5">{PREF_LABEL[p.category as PrefCategory] ?? p.category}: {p.value}</li>)}</ul>
+          ) : null}
           {(r.specialRequest || r.note || r.guest.preferences) && (
             <div className="mt-3 space-y-2 border-t pt-3 text-sm">
               {r.guest.preferences && <p className="whitespace-pre-line"><span className="text-muted-foreground">Sở thích: </span>{r.guest.preferences}</p>}
@@ -176,6 +186,7 @@ export default async function ReservationDetail({ params, searchParams }: { para
         <IncidentsPanel resId={r.id} list={incidents} rooms={r.rooms.map((x) => x.number)} canEdit={r.status === 'CHECKED_IN' || r.status === 'CONFIRMED'} canResolve={roleAt(['FRONT_OFFICE', 'MANAGER'])} />
       )}
       {keys && (keys.length > 0 || r.status === 'CHECKED_IN') && <KeysPanel resId={r.id} keys={keys} canReissue={r.status === 'CHECKED_IN'} />}
+      {stayPasses && (stayPasses.passes.length > 0 || r.status === 'CHECKED_IN') && <StayPassPanel resId={r.id} passes={stayPasses.passes} qr={passQr} canReissue={r.status === 'CHECKED_IN' && !!me && (me.roles.some((x) => x.role === 'ADMIN') || !!me.perms?.some((p) => (p.propertyId === null || p.propertyId === r.property.id) && p.codes.includes('FO.STAY_PASS')))} />}
 
       <div id="folio" className="scroll-mt-20" />
       {r.folios.map((f) => <FolioPanel key={f.id} folioId={f.id} resId={r.id} label={f.label} open={f.status === 'OPEN'} others={r.folios.filter((o) => o.id !== f.id && o.status === 'OPEN').map((o) => ({ id: o.id, label: o.label }))} depositAllowed={r.status === 'CONFIRMED' || r.status === 'TENTATIVE'} />)}

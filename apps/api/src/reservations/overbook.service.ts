@@ -7,6 +7,7 @@ import { lockPropertyShared } from '../common/property-lock';
 import { PrismaService, Tx } from '../prisma/prisma.service';
 import type { OverbookDto, OverbookLimitDto, WalkDto } from './dto';
 import { InventoryService } from './inventory.service';
+import { resolveGuestTx } from '../guests/identity';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD', LE_HARMONY: 'HMN' };
 
@@ -112,7 +113,7 @@ export class OverbookService {
       const [used, lim] = await Promise.all([this.usage(tx, prop.id, dto.checkIn, dto.checkOut, type.id), this.limits(tx, prop.id, dto.checkIn, dto.checkOut, type.id)]);
       const short = nights.filter((d) => (used.get(`${type.id}|${d}`) ?? 0) + need > (lim.get(`${type.id}|${d}`) ?? 0));
       if (short.length) throw new ConflictException(`Hết chỗ bán vượt hạng ${type.code} các đêm ${short.join(', ')} (giới hạn do quản lý đặt)`);
-      const guest = await tx.guest.create({ data: { fullName: dto.guest.fullName, phone: dto.guest.phone, email: dto.guest.email, nationality: dto.guest.nationality } });
+      const guest = await resolveGuestTx(tx, dto.guest, actor, this.audit);
       const res = await tx.reservation.create({
         data: {
           code: `${SHORT[prop.id] ?? 'LC'}-${randomBytes(4).toString('hex').toUpperCase()}`,

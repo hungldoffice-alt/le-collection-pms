@@ -42,3 +42,22 @@ export const CONCIERGE_KIND_LABEL: Record<ConciergeKind, { vi: string; en: strin
 };
 
 export const conciergePreset = (code: string) => CONCIERGE_PRESETS.find((p) => p.code === code);
+
+// ------------------------------------------------------------ Phase 116: QR theo lượt ở, hạn tiếp nhận
+
+/** Mã QR của lượt ở (32 ký tự hex) và mã QR in sẵn của phòng (20 ký tự hex, chỉ dùng khi bật CONCIERGE_ROOM_QR=on) */
+export const STAY_PASS_TOKEN = /^[a-f0-9]{32}$/;
+export const ROOM_QR_TOKEN = /^[a-f0-9]{20}$/;
+export const isConciergeToken = (t: string) => STAY_PASS_TOKEN.test(t) || ROOM_QR_TOKEN.test(t);
+
+export type SlaState = 'ON_TIME' | 'DUE_SOON' | 'OVERDUE' | 'MET' | 'MISSED';
+/**
+ * Trạng thái hạn tiếp nhận: chưa nhận thì còn hạn / sắp hết (dưới 5 phút) / quá hạn; đã nhận thì đạt / trễ.
+ * Thời điểm là mili giây.
+ */
+export function slaState(r: { slaDueAt: number; acknowledgedAt: number | null }, now: number): SlaState {
+  if (r.acknowledgedAt !== null) return r.acknowledgedAt <= r.slaDueAt ? 'MET' : 'MISSED';
+  if (now > r.slaDueAt) return 'OVERDUE';
+  return r.slaDueAt - now <= 5 * 60_000 ? 'DUE_SOON' : 'ON_TIME';
+}
+export const SLA_STATE_LABEL: Record<SlaState, string> = { ON_TIME: 'Trong hạn', DUE_SOON: 'Sắp quá hạn', OVERDUE: 'Quá hạn', MET: 'Nhận đúng hạn', MISSED: 'Nhận trễ' };

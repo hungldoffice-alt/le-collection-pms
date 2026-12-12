@@ -33,6 +33,17 @@ export function BatchForm({ pid, today, warehouses, items }: { pid: string; toda
   const [lines, setLines] = useState<InLine[]>([]);
   const [note, setNote] = useState('');
   const [plastic, setPlastic] = useState('');
+  const [startHm, setStartHm] = useState('');
+  const [endHm, setEndHm] = useState('');
+  const [peakReason, setPeakReason] = useState('');
+  // Phase 103: giờ chạy máy (giờ Việt Nam); kết thúc trước giờ bắt đầu = sang ngày hôm sau
+  const runTimes = () => {
+    if (!/^\d{2}:\d{2}$/.test(startHm) || !/^\d{2}:\d{2}$/.test(endHm)) return {};
+    const st = new Date(`${runDate}T${startHm}:00+07:00`);
+    let en = new Date(`${runDate}T${endHm}:00+07:00`);
+    if (en <= st) en = new Date(en.getTime() + 864e5);
+    return { startedAt: st.toISOString(), endedAt: en.toISOString(), ...(peakReason.trim() ? { peakOverrideReason: peakReason.trim() } : {}) };
+  };
   const set = (i: number, k: keyof InLine, v: string) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v, ...(k === 'itemId' ? { name: items.find((x) => x.id === v)?.name ?? l.name, unit: items.find((x) => x.id === v)?.unit ?? l.unit } : {}) } : l)));
   return (
     <div className="space-y-3 rounded-xl border bg-card p-4 text-sm">
@@ -43,6 +54,9 @@ export function BatchForm({ pid, today, warehouses, items }: { pid: string; toda
         <label>Thành phẩm<input className={cn(ui.input, 'mt-1')} inputMode="decimal" value={output} onChange={(e) => setOutput(e.target.value.replace(/[^\d.]/g, ''))} /></label>
         <label>Phế phẩm (hỏng, giặt lại)<input className={cn(ui.input, 'mt-1')} inputMode="decimal" value={scrap} onChange={(e) => setScrap(e.target.value.replace(/[^\d.]/g, ''))} /></label>
         <label>Đơn vị<input className={cn(ui.input, 'mt-1')} value={unit} onChange={(e) => setUnit(e.target.value)} /></label>
+        <label>Máy chạy từ (giờ)<input className={cn(ui.input, 'mt-1')} type="time" value={startHm} onChange={(e) => setStartHm(e.target.value)} /></label>
+        <label>đến (giờ)<input className={cn(ui.input, 'mt-1')} type="time" value={endHm} onChange={(e) => setEndHm(e.target.value)} /></label>
+        <label>Lý do chạy giờ cao điểm (nếu khẩn)<input className={cn(ui.input, 'mt-1')} value={peakReason} onChange={(e) => setPeakReason(e.target.value)} placeholder="Giờ cao điểm 17:30-22:30, thứ Hai đến thứ Bảy" /></label>
         {plant === 'WATER' && <label>Chai nhựa tránh được / đơn vị (ESG)<input className={cn(ui.input, 'mt-1')} inputMode="numeric" value={plastic} onChange={(e) => setPlastic(e.target.value.replace(/\D/g, ''))} placeholder="vd 1 bình thuỷ tinh = 1 chai" /></label>}
       </div>
       <fieldset className="space-y-2">
@@ -67,7 +81,8 @@ export function BatchForm({ pid, today, warehouses, items }: { pid: string; toda
         inputs: lines.filter((l) => l.name.trim() && l.qty).map((l) => ({ ...(l.itemId ? { itemId: l.itemId } : {}), name: l.name, qty: l.qty, unit: l.unit || unit })),
         ...(wh ? { warehouseId: wh } : {}),
         ...(plant === 'WATER' && plastic ? { plasticAvoidedPerUnit: Number(plastic) } : {}),
-      }), 'Đã ghi mẻ', () => { setOutput(''); setScrap('0'); setLines([]); setNote(''); })}>Ghi mẻ sản xuất</button>
+        ...runTimes(),
+      }), 'Đã ghi mẻ', () => { setOutput(''); setScrap('0'); setLines([]); setNote(''); setPeakReason(''); })}>Ghi mẻ sản xuất</button>
       {node}
     </div>
   );
