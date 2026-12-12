@@ -26,6 +26,13 @@ export class AuthController {
     return user;
   }
 
+  /** Quyền của tôi: chức danh theo cơ sở, vai trò và mã quyền hiệu lực (trang /me/access) */
+  @Allow(ANYONE, 'any')
+  @Get('auth/me/access')
+  access(@CurrentUser() user: AuthUser) {
+    return this.auth.myAccess(user);
+  }
+
   /** Vé 2 phút để mở WebSocket từ trình duyệt; mọi tài khoản đã đăng nhập */
   @Allow(ANYONE, 'any')
   @Post('auth/socket-ticket')

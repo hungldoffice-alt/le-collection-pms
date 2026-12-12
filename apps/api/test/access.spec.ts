@@ -27,6 +27,16 @@ describe('Phân quyền theo chức danh', () => {
     expect(cat.permissions.length).toBeGreaterThan(60);
   });
 
+  it('quyền của tôi: chức danh theo cơ sở và mã quyền hiệu lực, không lộ dữ liệu khác', async () => {
+    const u = await mkUser('pq.toi', [{ code: 'GSA' }, { code: 'RA', propertyId: 'LE_BOUTIQUE' }]);
+    const me = (await u.c.get('/api/auth/me/access').expect(200)).body;
+    expect(me.username).toBe('pq.toi');
+    expect(me.positions.map((p: { code: string; propertyId: string }) => `${p.code}@${p.propertyId}`).sort()).toEqual(['GSA@LE_GARDEN', 'RA@LE_BOUTIQUE']);
+    expect(me.perms.find((p: { propertyId: string }) => p.propertyId === P).codes).toContain('FO.RES.NEW');
+    expect(Object.keys(me).sort()).toEqual(['fullName', 'perms', 'positions', 'roles', 'username']);
+    await ctx.anon().get('/api/auth/me/access').expect(401);
+  });
+
   it('lễ tân tạo được đặt phòng nhưng không huỷ, không đổi giá; trưởng lễ tân thì được; chỉ trong cơ sở được cấp', async () => {
     const gsa = await mkUser('pq.gsa', [{ code: 'GSA' }]);
     const fom = await mkUser('pq.fom', [{ code: 'FOM' }]);

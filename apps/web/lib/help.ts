@@ -50,6 +50,7 @@ export const PAGE_HELP: Record<string, PageHelp> = {
   '/payroll': { title: 'Bảng lương', intro: 'Tính lương tháng, bảo hiểm, thuế TNCN; duyệt thì ghi sổ kế toán.' },
   '/sc': { title: 'Quỹ phí phục vụ', intro: 'Chia phí phục vụ 5% cho nhân viên theo ngày công và KPI.' },
   '/me': { title: 'Của tôi', intro: 'Chấm công, đơn nghỉ phép, phiếu lương của chính mình.' },
+  '/me/access': { title: 'Quyền của tôi', intro: 'Chức danh, vai trò và các thao tác bạn được phép làm ở từng cơ sở. Cần thêm quyền thì nhờ quản trị chuỗi.' },
   '/admin': { title: 'Quản trị', intro: 'Tài khoản, chức danh và quyền, công ty và cơ sở, cấu hình phòng, nhật ký hệ thống.', tips: ['Chỉ quản trị toàn chuỗi cấp được quyền quản trị.'] },
   '/admin/users': { title: 'Tài khoản', intro: 'Tạo tài khoản, gán chức danh theo cơ sở, khoá/mở khoá.', tips: ['Khoá tài khoản phải ghi lý do; nhân viên nghỉ việc tự khoá vĩnh viễn.'] },
   '/admin/positions': { title: 'Chức danh, phân quyền', intro: 'Ma trận quyền theo chức danh; một người có nhiều chức danh thì cộng quyền.' },
