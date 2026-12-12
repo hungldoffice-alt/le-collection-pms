@@ -37,6 +37,7 @@ export const CONFIRM_RULES = {
   'sys.room_type_house_use': { level: 1, label: 'Chuyển loại phòng sang Nội bộ hoặc mở bán lại' },
   'sys.user_unlock': { level: 1, label: 'Mở khoá tài khoản' },
   'sys.discard_changes': { level: 1, label: 'Bỏ thay đổi chưa lưu' },
+  'ch.fx_adjust': { level: 2, label: 'Khép chênh lệch tỷ giá' },
   'fo.guest_merge': { level: 2, label: 'Gộp hồ sơ khách' },
   'fnb.breakfast_uncheck': { level: 1, label: 'Bỏ lượt ăn sáng đã soát' },
   'ch.void': { level: 2, label: 'Huỷ dòng phí, dòng thanh toán' },
@@ -67,5 +68,5 @@ export const confirmLevel = (a: ConfirmAction): ConfirmLevel => CONFIRM_RULES[a]
 export const MIN_REASON = 3;
 /** Thao tác đụng tới tiền (huỷ dòng, điều chỉnh giảm, hoàn tiền mặt, giảm giá bill): lý do tối thiểu 10 ký tự, ghi nhật ký */
 export const MONEY_REASON = 10;
-export const MONEY_REASON_ACTIONS: readonly ConfirmAction[] = ['ch.void', 'ch.rebate', 'ch.refund', 'pos.discount'];
+export const MONEY_REASON_ACTIONS: readonly ConfirmAction[] = ['ch.void', 'ch.rebate', 'ch.refund', 'pos.discount', 'ch.fx_adjust'];
 export const reasonMin = (a: ConfirmAction): number => (MONEY_REASON_ACTIONS.includes(a) ? MONEY_REASON : MIN_REASON);

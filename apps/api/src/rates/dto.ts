@@ -1,7 +1,7 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { MealPlan } from '@lc/db';
-import { DEPARTMENTS } from '@lc/shared';
+import { POSTABLE_DEPARTMENTS } from '@lc/shared';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const VND = /^\d{1,15}$/;
@@ -25,6 +25,8 @@ export class UpdateRatePlanDto {
   @IsOptional() @IsString() @MaxLength(500) description?: string;
   @IsOptional() @IsInt() @Min(0) @Max(999) sort?: number;
   @IsOptional() @IsBoolean() isActive?: boolean;
+  /** Ngừng bán khi còn đặt phòng sắp đến dùng mã này: chuyển các đặt phòng đó sang mã giá khác (giữ nguyên giá từng đêm) */
+  @IsOptional() @IsUUID() migrateToRatePlanId?: string;
   @IsOptional() @IsInt() @Min(0) @Max(60) cancelFreeDays?: number;
   @IsOptional() @IsInt() @Min(0) @Max(30) cancelFeeNights?: number;
   @IsOptional() @IsInt() @Min(0) @Max(30) noShowFeeNights?: number;
@@ -36,19 +38,49 @@ export class RatePriceDto {
   @Matches(VND) price!: string;
 }
 export class PackageLine {
-  @IsIn(Object.keys(DEPARTMENTS)) department!: string;
+  @IsIn(POSTABLE_DEPARTMENTS) department!: string;
   @IsString() @MinLength(2) @MaxLength(100) name!: string;
   @Matches(VND) adultAmount!: string;
   @IsOptional() @Matches(VND) childAmount?: string;
+  /** Tính một lần cho cả kỳ ở (đưa đón…), ghi vào đêm đầu */
+  @IsOptional() @IsBoolean() perStay?: boolean;
 }
 export class PackagesDto {
   @IsArray() @ArrayMaxSize(10) @ValidateNested({ each: true }) @Type(() => PackageLine) packages!: PackageLine[];
 }
 export class QuoteQuery {
-  @IsUUID() ratePlanId!: string;
+  @IsOptional() @IsUUID() ratePlanId?: string;
   @IsUUID() roomTypeId!: string;
   @Matches(DATE) checkIn!: string;
   @Matches(DATE) checkOut!: string;
+  /** Mã khuyến mãi, cách nhau dấu phẩy */
+  @IsOptional() @Matches(/^[A-Za-z0-9_,-]{2,120}$/) promo?: string;
+}
+
+export class PromotionDto {
+  @Matches(/^[A-Z0-9_-]{2,20}$/, { message: 'Mã khuyến mãi: chữ in hoa, số, - _ (2–20 ký tự)' }) code!: string;
+  @IsString() @MinLength(2) @MaxLength(100) name!: string;
+  @IsIn(['PERCENT', 'AMOUNT']) kind!: 'PERCENT' | 'AMOUNT';
+  /** PERCENT: phần vạn (1000 = 10%) */
+  @IsOptional() @IsInt() @Min(1) @Max(10000) valueBp?: number;
+  /** AMOUNT: VND mỗi đêm */
+  @IsOptional() @Matches(VND) amount?: string;
+  @IsOptional() @IsBoolean() stackable?: boolean;
+  @IsOptional() @IsInt() @Min(0) @Max(999) priority?: number;
+  @IsOptional() @Matches(DATE) stayFrom?: string;
+  @IsOptional() @Matches(DATE) stayTo?: string;
+  @IsOptional() @IsInt() @Min(1) @Max(60) minNights?: number;
+}
+export class UpdatePromotionDto {
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(100) name?: string;
+  @IsOptional() @IsBoolean() stackable?: boolean;
+  @IsOptional() @IsInt() @Min(0) @Max(999) priority?: number;
+  @IsOptional() @IsInt() @Min(1) @Max(10000) valueBp?: number;
+  @IsOptional() @Matches(VND) amount?: string;
+  @IsOptional() @Matches(/^(\d{4}-\d{2}-\d{2})?$/) stayFrom?: string;
+  @IsOptional() @Matches(/^(\d{4}-\d{2}-\d{2})?$/) stayTo?: string;
+  @IsOptional() @IsInt() @Min(1) @Max(60) minNights?: number;
+  @IsOptional() @IsBoolean() isActive?: boolean;
 }
 export class ExchangeRateDto {
   @IsIn(FX_CURRENCIES) currency!: string;
@@ -60,13 +92,13 @@ export class SpecialServiceDto {
   @Matches(/^[A-Z0-9_-]{2,20}$/) code!: string;
   @IsString() @MinLength(2) @MaxLength(100) name!: string;
   @IsOptional() @Matches(VND) price?: string;
-  @IsOptional() @IsIn(Object.keys(DEPARTMENTS)) department?: string;
+  @IsOptional() @IsIn(POSTABLE_DEPARTMENTS) department?: string;
   @IsOptional() @IsBoolean() forHousekeeping?: boolean;
 }
 export class UpdateSpecialServiceDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(100) name?: string;
   @IsOptional() @Matches(VND) price?: string;
-  @IsOptional() @IsIn(Object.keys(DEPARTMENTS)) department?: string;
+  @IsOptional() @IsIn(POSTABLE_DEPARTMENTS) department?: string;
   @IsOptional() @IsBoolean() forHousekeeping?: boolean;
   @IsOptional() @IsBoolean() isActive?: boolean;
 }

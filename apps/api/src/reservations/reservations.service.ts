@@ -1,7 +1,7 @@
 import { assertRateFloorTx } from './rate-floor';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { FolioStatus, HousekeepingStatus, PaymentMethod, ReservationStatus, BillingRoute, Gender, IdDocType } from '@lc/db';
-import { nightsBetween, toDbDate, fromDbDate, hasRooms } from '@lc/shared';
+import { nightsBetween, toDbDate, fromDbDate, hasRooms, type IsoDate } from '@lc/shared';
 import { randomBytes } from 'crypto';
 import { IncidentsService } from '../incidents/incidents.service';
 import { SmartLockService } from '../smart-lock/smart-lock.service';
@@ -15,6 +15,8 @@ import { InventoryService } from './inventory.service';
 import { chargeFee, quoteFee, type FeeKind } from './cancel-fee';
 import { hasPerm, type AuthUser } from '../auth/auth.types';
 import { assertPlan, planNightlyRates, stayNights } from '../rates/pricing';
+import { promoNightly, resolvePromotions } from '../rates/promotions';
+import { resolveSourceFx } from './source-fx';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD', LE_HARMONY: 'HMN' };
 
@@ -64,6 +66,13 @@ export class ReservationsService {
     }
     const channel = dto.channel ?? (houseUse ? 'Nội bộ' : 'DIRECT');
     const plan = dto.ratePlanId && !houseUse ? await assertPlan(tx, dto.ratePlanId, prop.id) : null;
+    // Phase 33: mã khuyến mãi chỉ áp vào giá hệ thống (mã giá / giá gốc), không áp cho giá nhập tay, hợp đồng, sự kiện, Nội bộ
+    if (dto.promoCodes?.length) {
+      if (houseUse || opts.sales || opts.event) throw new BadRequestException('Đặt phòng Nội bộ, theo hợp đồng hoặc sự kiện không áp mã khuyến mãi');
+      if (dto.rooms.some((r) => r.ratePerNight !== undefined)) throw new BadRequestException('Giá nhập tay không áp mã khuyến mãi: bỏ giá tay hoặc bỏ mã');
+    }
+    const promos = dto.promoCodes?.length ? await resolvePromotions(tx, prop.id, dto.promoCodes, stayNights(dto.checkIn, dto.checkOut)) : [];
+    const fx = await resolveSourceFx(tx, prop.businessDate, { sourceCurrency: dto.sourceCurrency, sourceAmount: dto.sourceAmount, sourceExchangeRate: dto.sourceExchangeRate });
     const segment = dto.segment ?? (await tx.bookingSource.findUnique({ where: { propertyId_name: { propertyId: prop.id, name: channel } }, select: { defaultSegment: true } }))?.defaultSegment ?? undefined;
 
     {
@@ -122,9 +131,12 @@ export class ReservationsService {
           noPost: dto.noPost ?? false,
           otaCollect: dto.otaCollect ?? false,
           houseUse,
+          promoCodes: promos.map((p) => p.code),
+          ...(fx ?? {}),
           createdBy: actor,
         },
       });
+      const promoLog: { room: string; nights: number; base: string; rate: string; floorApplied: boolean }[] = [];
       for (const line of dto.rooms) {
         const room = await tx.room.findFirst({ where: { id: line.roomId, propertyId: prop.id }, include: { roomType: true } });
         if (!room) throw new NotFoundException('Không tìm thấy phòng trong cơ sở này');
@@ -132,7 +144,13 @@ export class ReservationsService {
         // Giá nhập tay thấp hơn giá sàn của hạng: quản lý duyệt, có lý do (giá hợp đồng đại lý / sự kiện không áp sàn)
         if (!houseUse && line.ratePerNight !== undefined && !opts.sales && !opts.event) await assertRateFloorTx(tx, this.audit, { propertyId: prop.id, roomTypeId: room.roomTypeId, rate: BigInt(line.ratePerNight), user: opts.user, actor: opts.actor, reason: dto.rateFloorReason, reservationId: res.id, context: 'create' });
         // Có mã giá và không nhập giá tay: giá từng đêm theo mùa của mã giá
-        const nightly = plan && line.ratePerNight === undefined ? await planNightlyRates(tx, plan.id, room.roomTypeId, stayNights(dto.checkIn, dto.checkOut)) : null;
+        let nightly: { night: IsoDate; rate: bigint }[] | null = plan && line.ratePerNight === undefined ? await planNightlyRates(tx, plan.id, room.roomTypeId, stayNights(dto.checkIn, dto.checkOut)) : null;
+        if (promos.length) {
+          const base = nightly ?? stayNights(dto.checkIn, dto.checkOut).map((night) => ({ night, rate: room.roomType.baseRate }));
+          const after = promoNightly(base, promos, room.roomType.minRate);
+          promoLog.push({ room: room.number, nights: after.length, base: base.reduce((a, n) => a + n.rate, 0n).toString(), rate: after.reduce((a, n) => a + n.rate, 0n).toString(), floorApplied: after.some((n) => n.floorApplied) });
+          nightly = after.map((n) => ({ night: n.night, rate: n.rate }));
+        }
         const rr = await tx.reservationRoom.create({
           data: {
             reservationId: res.id, roomId: room.id,
@@ -146,6 +164,7 @@ export class ReservationsService {
       }
       await tx.folio.create({ data: { propertyId: prop.id, reservationId: res.id, label: 'Khách' } });
       await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.create', entity: 'reservation', entityId: res.id, after: { code, checkIn: dto.checkIn, checkOut: dto.checkOut, rooms: dto.rooms, walkIn: dto.walkIn ?? false } });
+      if (promos.length) await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.promo', entity: 'reservation', entityId: res.id, after: { code, promos: promos.map((p) => ({ code: p.code, stackable: p.stackable, priority: p.priority })), rooms: promoLog } });
       if (houseUse) await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.house_use', entity: 'reservation', entityId: res.id, after: { code, rooms: picked.map((r) => r.number), checkIn: dto.checkIn, checkOut: dto.checkOut, reason: dto.houseUseReason!.trim() }, sensitive: true });
       return tx.reservation.findUniqueOrThrow({ where: { id: res.id }, include: { guest: true, rooms: { include: { room: { select: { number: true, kind: true } } } }, folios: true } });
     }

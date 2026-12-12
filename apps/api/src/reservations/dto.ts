@@ -1,10 +1,14 @@
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { MealPlan } from '@lc/db';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const VND = /^-?\d{1,15}$/;
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const FX_AMOUNT = /^\d{1,12}(\.\d{1,2})?$/;
+const FX_RATE = /^\d{1,9}(\.\d{1,4})?$/;
+/** Tiền tệ gốc của đặt phòng OTA (Phase 34) */
+export const SOURCE_CURRENCIES = ['USD', 'EUR', 'KRW', 'CNY', 'JPY', 'AUD'] as const;
 
 export class GuestInput {
   @IsString() @MinLength(2) fullName: string;
@@ -62,6 +66,12 @@ export class CreateReservationDto {
   @IsOptional() @IsString() @MaxLength(300) houseUseReason?: string;
   /** Lý do duyệt giá thấp hơn giá sàn của hạng phòng (quản lý, FO.RES.RATE.FLOOR) */
   @IsOptional() @IsString() @MaxLength(300) rateFloorReason?: string;
+  /** Mã khuyến mãi (Phase 33): áp vào giá từng đêm theo mã giá / giá gốc; không dùng cùng giá nhập tay */
+  @IsOptional() @IsArray() @ArrayMaxSize(5) @IsString({ each: true }) @Matches(/^[A-Za-z0-9_-]{2,20}$/, { each: true, message: 'Mã khuyến mãi: chữ, số, - _ (2–20 ký tự)' }) promoCodes?: string[];
+  /** Đặt phòng bằng ngoại tệ (Phase 34): tiền tệ, số tiền gốc, tỷ giá OTA (bỏ trống = tỷ giá ngày) */
+  @IsOptional() @IsIn(SOURCE_CURRENCIES) sourceCurrency?: string;
+  @IsOptional() @Matches(FX_AMOUNT, { message: 'Số tiền gốc tối đa 2 số lẻ' }) sourceAmount?: string;
+  @IsOptional() @Matches(FX_RATE, { message: 'Tỷ giá tối đa 4 số lẻ' }) sourceExchangeRate?: string;
 }
 
 export class CancelReservationDto {
@@ -98,6 +108,10 @@ export class UpdateReservationDto {
   @IsOptional() @IsString() @MaxLength(20) departureFlight?: string;
   @IsOptional() @IsBoolean() pickup?: boolean;
   @IsOptional() @IsBoolean() dropoff?: boolean;
+  /** Tiền tệ gốc (Phase 34); 'VND' = bỏ khai báo ngoại tệ */
+  @IsOptional() @IsIn(['VND', ...SOURCE_CURRENCIES]) sourceCurrency?: string;
+  @IsOptional() @Matches(FX_AMOUNT, { message: 'Số tiền gốc tối đa 2 số lẻ' }) sourceAmount?: string;
+  @IsOptional() @Matches(FX_RATE, { message: 'Tỷ giá tối đa 4 số lẻ' }) sourceExchangeRate?: string;
 }
 
 export class MoveRoomDto {

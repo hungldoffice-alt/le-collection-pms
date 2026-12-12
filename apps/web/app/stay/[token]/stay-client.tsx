@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState, useTransition } from 'react';
-import { io } from 'socket.io-client';
+import { useRealtime } from '@/lib/realtime';
 import {
   AirVent, AlarmClock, Bath, BedDouble, CarTaxiFront, Check, Clock, Droplets, Flower2, GlassWater, Lightbulb, Luggage, MessageCircle, Moon, ShowerHead, Sparkles, Star, UtensilsCrossed, Wifi,
   type LucideIcon,
@@ -11,7 +11,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PropertyStripe } from '@/components/pms/app-shell';
 import { propertyStyle } from '@/components/pms/property';
-import { API_ORIGIN } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { sendFeedback, sendRequest } from './actions';
 import type { ConciergePreset, ConciergeView, GuestRequestView } from './types';
@@ -82,17 +81,14 @@ export function StayClient({ token, initial }: { token: string; initial: Concier
   };
 
   // Nhân viên bấm "Nhận"/"Xong" thì trạng thái đổi ngay trên điện thoại khách
-  useEffect(() => {
-    if (!initial.active) return;
-    const sock = io(`${API_ORIGIN}/realtime`, { transports: ['websocket'] });
-    sock.on('connect', () => sock.emit('subscribe', { rooms: [`stay:${token}`] }));
-    sock.on('guest.request.updated', (e: { id: string; status: GuestRequestView['status']; staffNote: string | null }) =>
-      setRequests((rs) => rs.map((r) => (r.id === e.id ? { ...r, status: e.status, staffNote: e.staffNote } : r))),
-    );
-    return () => {
-      sock.close();
-    };
-  }, [token, initial.active]);
+  useRealtime({
+    rooms: [`stay:${token}`],
+    enabled: initial.active,
+    handlers: {
+      'guest.request.updated': (e: { id: string; status: GuestRequestView['status']; staffNote: string | null }) =>
+        setRequests((rs) => rs.map((r) => (r.id === e.id ? { ...r, status: e.status, staffNote: e.staffNote } : r))),
+    },
+  });
 
   useEffect(() => {
     if (!toast) return;

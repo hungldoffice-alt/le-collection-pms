@@ -84,6 +84,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'CH.PAYMENT', module: 'CH', label: 'Thu tiền, đặt cọc, VietQR, khớp giao dịch ngân hàng', smile: 'CHPayment, CHAdvRmChg', roles: CASHIER },
   { code: 'CH.VOID', module: 'CH', label: 'Huỷ dòng phí / dòng thanh toán trong ngày', smile: 'CHEditTransactions, CHCancelBill', roles: [FO, AC, MG], sensitive: true },
   { code: 'CH.REBATE', module: 'CH', label: 'Điều chỉnh giảm (rebate) sau kiểm toán đêm', smile: 'CHEditBill', roles: [AC, MG], sensitive: true },
+  { code: 'CH.FX.ADJUST', module: 'CH', label: 'Khép chênh lệch tỷ giá nhỏ trên folio ngoại tệ (lãi 515 / lỗ 635)', smile: '-', roles: [FO, AC, MG], sensitive: true },
   { code: 'CH.TRANSFER', module: 'CH', label: 'Chuyển dòng sang folio khác', smile: 'CHMoveTrn, CHMoveTrnCO', roles: [FO, AC, MG] },
   { code: 'CH.CLOSE', module: 'CH', label: 'Đóng folio', smile: 'CHCheckOut', roles: CASHIER },
   { code: 'CH.EINVOICE', module: 'CH', label: 'Xuất, gửi hoá đơn điện tử', smile: 'CHInvoice', roles: CASHIER },

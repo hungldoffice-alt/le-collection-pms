@@ -2,7 +2,7 @@
 import { useState, useTransition } from 'react';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { addPrice, createPlan, createService, deletePrice, setExchangeRate, setPackages, updatePlan, updateService } from './actions';
+import { addPrice, createPlan, createPromotion, createService, deletePrice, setExchangeRate, setPackages, updatePlan, updatePromotion, updateService } from './actions';
 import { MEAL_PLAN, PKG_DEPTS, SERVICE_DEPTS } from './labels';
 
 function useAct() {
@@ -46,9 +46,74 @@ export function PlanForm({ propertyId }: { propertyId: string }) {
   );
 }
 
-export function PlanToggle({ id, active }: { id: string; active: boolean }) {
-  const { act, pending } = useAct();
-  return <button className="underline disabled:opacity-50" disabled={pending} onClick={() => act(() => updatePlan(id, { isActive: !active }), '')}>{active ? 'Ngừng bán' : 'Bán lại'}</button>;
+/**
+ * Ngừng bán = lưu trữ (Phase 35). Còn đặt phòng chưa đến dùng mã này thì máy chủ từ chối: chọn mã giá để chuyển
+ * các đặt phòng đó sang (giữ nguyên giá từng đêm đã báo khách) rồi ngừng bán.
+ */
+export function PlanToggle({ id, active, others = [] }: { id: string; active: boolean; others?: { id: string; label: string }[] }) {
+  const [blocked, setBlocked] = useState('');
+  const [to, setTo] = useState(others[0]?.id ?? '');
+  const [pending, start] = useTransition();
+  const run = (body: Record<string, unknown>) =>
+    start(async () => {
+      const r = await updatePlan(id, body);
+      setBlocked(r.error && /đặt phòng chưa đến/.test(r.error) ? r.error : r.error ?? '');
+    });
+  return (
+    <span className="inline-flex flex-col items-end gap-1">
+      <button className="underline disabled:opacity-50" disabled={pending} onClick={() => run({ isActive: !active })}>{active ? 'Ngừng bán' : 'Bán lại'}</button>
+      {blocked && (
+        <span role="alert" className="max-w-xs space-y-1 text-right text-destructive">
+          <span className="block">{blocked}</span>
+          {/đặt phòng chưa đến/.test(blocked) && others.length > 0 && (
+            <span className="flex items-center gap-1">
+              <select className={cn(ui.input, 'h-9 text-xs')} value={to} onChange={(e) => setTo(e.target.value)} aria-label="Chuyển đặt phòng sang mã giá">{others.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select>
+              <button className={ui.small} disabled={pending || !to} onClick={() => run({ isActive: false, migrateToRatePlanId: to })}>Chuyển và ngừng bán</button>
+            </span>
+          )}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function PromotionForm({ propertyId }: { propertyId: string }) {
+  const empty = { code: '', name: '', kind: 'PERCENT', pct: '', amount: '', stackable: false, priority: '100', stayFrom: '', stayTo: '', minNights: '1' };
+  const [f, setF] = useState(empty);
+  const { act, pending, note } = useAct();
+  const ok = /^[A-Z0-9_-]{2,20}$/.test(f.code) && f.name.trim().length >= 2 && (f.kind === 'PERCENT' ? Number(f.pct) > 0 && Number(f.pct) <= 100 : /^\d+$/.test(f.amount) && f.amount !== '0');
+  return (
+    <div className="h-fit space-y-2 rounded-xl border bg-card p-4 text-sm">
+      <div className="font-medium">Thêm mã khuyến mãi</div>
+      <input className={ui.input} placeholder="Mã (VD: EARLY20)" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} aria-label="Mã khuyến mãi" />
+      <input className={ui.input} placeholder="Tên (VD: Đặt sớm 30 ngày)" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} aria-label="Tên khuyến mãi" />
+      <div className="grid grid-cols-2 gap-2">
+        <select className={ui.input} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} aria-label="Kiểu giảm"><option value="PERCENT">Giảm %</option><option value="AMOUNT">Giảm số tiền / đêm</option></select>
+        {f.kind === 'PERCENT'
+          ? <input className={ui.input} inputMode="decimal" placeholder="% giảm" value={f.pct} onChange={(e) => setF({ ...f, pct: e.target.value.replace(/[^\d.]/g, '') })} aria-label="Phần trăm giảm" />
+          : <input className={ui.input} inputMode="numeric" placeholder="VND mỗi đêm" value={f.amount} onChange={(e) => setF({ ...f, amount: digits(e.target.value) })} aria-label="Số tiền giảm" />}
+      </div>
+      <label className="flex items-center gap-2"><input type="checkbox" className="size-4" checked={f.stackable} onChange={(e) => setF({ ...f, stackable: e.target.checked })} />Cộng dồn được với mã khác</label>
+      <label className="block text-xs text-muted-foreground">Thứ tự áp (nhỏ áp trước)<input className={ui.input} inputMode="numeric" value={f.priority} onChange={(e) => setF({ ...f, priority: digits(e.target.value) })} /></label>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-xs text-muted-foreground">Đêm ở từ<input type="date" className={ui.input} value={f.stayFrom} onChange={(e) => setF({ ...f, stayFrom: e.target.value })} /></label>
+        <label className="text-xs text-muted-foreground">Đến<input type="date" className={ui.input} min={f.stayFrom || undefined} value={f.stayTo} onChange={(e) => setF({ ...f, stayTo: e.target.value })} /></label>
+      </div>
+      <label className="block text-xs text-muted-foreground">Số đêm tối thiểu<input className={ui.input} inputMode="numeric" value={f.minNights} onChange={(e) => setF({ ...f, minNights: digits(e.target.value) })} /></label>
+      <button className={cn(ui.primary, 'w-full')} disabled={pending || !ok} onClick={() => act(() => createPromotion(propertyId, {
+        code: f.code, name: f.name.trim(), kind: f.kind, stackable: f.stackable, priority: Number(f.priority || 100), minNights: Number(f.minNights || 1),
+        ...(f.kind === 'PERCENT' ? { valueBp: Math.round(Number(f.pct) * 100) } : { amount: f.amount }),
+        ...(f.stayFrom ? { stayFrom: f.stayFrom } : {}), ...(f.stayTo ? { stayTo: f.stayTo } : {}),
+      }), 'Đã thêm mã khuyến mãi', () => setF(empty))}>Thêm mã</button>
+      <p className="text-2xs text-muted-foreground">Giá sau khuyến mãi không thấp hơn giá sàn của hạng phòng. Bán dưới sàn phải nhập giá tay và quản lý duyệt.</p>
+      {note}
+    </div>
+  );
+}
+
+export function PromotionToggle({ id, active }: { id: string; active: boolean }) {
+  const { act, pending, note } = useAct();
+  return <span className="inline-flex flex-col items-end"><button className="text-xs underline disabled:opacity-50" disabled={pending} onClick={() => act(() => updatePromotion(id, { isActive: !active }), '')}>{active ? 'Lưu trữ' : 'Dùng lại'}</button>{note}</span>;
 }
 
 export function PriceForm({ planId, types, bd }: { planId: string; types: { id: string; name: string; baseRate: string }[]; bd: string }) {
@@ -78,7 +143,7 @@ export function PriceDelete({ id }: { id: string }) {
   return <span className="inline-flex flex-col items-end"><button className="text-xs text-destructive underline disabled:opacity-50" disabled={pending} onClick={() => act(() => deletePrice(id), '')}>Xoá</button>{note}</span>;
 }
 
-type Pkg = { department: string; name: string; adultAmount: string; childAmount: string };
+type Pkg = { department: string; name: string; adultAmount: string; childAmount: string; perStay: boolean };
 export function PackagesEditor({ planId, initial }: { planId: string; initial: Pkg[] }) {
   const [rows, setRows] = useState<Pkg[]>(initial);
   const { act, pending, note } = useAct();
@@ -86,7 +151,7 @@ export function PackagesEditor({ planId, initial }: { planId: string; initial: P
   const ok = rows.every((r) => r.name.trim().length >= 2 && /^\d+$/.test(r.adultAmount) && /^\d*$/.test(r.childAmount));
   return (
     <div className="space-y-2 rounded-lg border p-3">
-      <div className="text-sm font-medium">Gói kèm theo mỗi đêm</div>
+      <div className="text-sm font-medium">Gói kèm theo</div>
       {rows.map((r, i) => (
         <div key={i} className="space-y-1.5 border-b pb-2 last:border-0">
           <div className="flex gap-2">
@@ -98,10 +163,11 @@ export function PackagesEditor({ planId, initial }: { planId: string; initial: P
             <input className={ui.input} inputMode="numeric" placeholder="Mỗi người lớn" value={r.adultAmount} onChange={(e) => set(i, { adultAmount: digits(e.target.value) })} aria-label="Giá người lớn" />
             <input className={ui.input} inputMode="numeric" placeholder="Mỗi trẻ em" value={r.childAmount} onChange={(e) => set(i, { childAmount: digits(e.target.value) })} aria-label="Giá trẻ em" />
           </div>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" className="size-4" checked={r.perStay} onChange={(e) => set(i, { perStay: e.target.checked })} />Một lần cho cả kỳ ở (đưa đón…), ghi vào đêm đầu</label>
         </div>
       ))}
       <div className="flex gap-2">
-        <button type="button" className={ui.ghost} onClick={() => setRows([...rows, { department: 'FB_FOOD', name: 'Ăn sáng', adultAmount: '', childAmount: '' }])}>Thêm dòng</button>
+        <button type="button" className={ui.ghost} onClick={() => setRows([...rows, { department: 'FB_FOOD', name: 'Ăn sáng', adultAmount: '', childAmount: '', perStay: false }])}>Thêm dòng</button>
         <button className={cn(ui.primary, 'flex-1')} disabled={pending || !ok} onClick={() => act(() => setPackages(planId, rows.map((r) => ({ ...r, name: r.name.trim(), childAmount: r.childAmount || '0' }))), 'Đã lưu gói')}>Lưu gói</button>
       </div>
       <p className="text-2xs text-muted-foreground">Night Audit lấy giá đêm trừ đi tiền gói (theo số người lớn, trẻ em) và ghi phần gói vào bộ phận đã chọn, để doanh thu phòng không lẫn tiền ăn sáng.</p>

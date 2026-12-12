@@ -5,6 +5,7 @@ import { IsoDate, addDays, fromDbDate, nightsBetween, toDbDate } from '@lc/share
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
 import { PrismaService, Tx } from '../prisma/prisma.service';
+import { resolveSourceFx } from './source-fx';
 import { ChangeDatesDto, ListReservationsQuery, MoveRoomDto, RES_STATUSES, SetRateDto, UpdateReservationDto } from './dto';
 import { InventoryService } from './inventory.service';
 import { SmartLockService } from '../smart-lock/smart-lock.service';
@@ -244,6 +245,12 @@ export class FrontDeskService {
       const data: Prisma.ReservationUpdateInput = {};
       for (const k of ['adults', 'children', 'note', 'specialRequest', 'channel', 'segment', 'agentRef', 'eta', 'etd', 'arrivalFlight', 'departureFlight', 'pickup', 'dropoff', 'noPost', 'otaCollect', 'mealPlan'] as const) if (dto[k] !== undefined) (data as Record<string, unknown>)[k] = dto[k];
       if (dto.roomChargeLimit !== undefined) data.roomChargeLimit = dto.roomChargeLimit === null || dto.roomChargeLimit === '' ? null : BigInt(dto.roomChargeLimit);
+      const fxIn = { sourceCurrency: dto.sourceCurrency, sourceAmount: dto.sourceAmount, sourceExchangeRate: dto.sourceExchangeRate };
+      if (fxIn.sourceCurrency !== undefined || fxIn.sourceAmount !== undefined || fxIn.sourceExchangeRate !== undefined) {
+        const prop = await tx.property.findUniqueOrThrow({ where: { id: res.propertyId }, select: { businessDate: true } });
+        const fx = await resolveSourceFx(tx, prop.businessDate, fxIn);
+        if (fx) Object.assign(data, fx);
+      }
       if (dto.channel && dto.segment === undefined && !res.segment) {
         const src = await tx.bookingSource.findUnique({ where: { propertyId_name: { propertyId: res.propertyId, name: dto.channel } } });
         if (src?.defaultSegment) data.segment = src.defaultSegment;
@@ -389,7 +396,7 @@ export class FrontDeskService {
     const n = nightsBetween(from, to);
     if (n.length > 60) throw new BadRequestException('Tối đa 60 đêm');
     const grid = await this.inventory.grid(propertyId, from, to);
-    const types = await this.prisma.roomType.findMany({ where: { propertyId }, select: { id: true, code: true, name: true, baseRate: true, maxAdults: true, isSellable: true }, orderBy: { baseRate: 'asc' } });
+    const types = await this.prisma.roomType.findMany({ where: { propertyId, isActive: true }, select: { id: true, code: true, name: true, baseRate: true, maxAdults: true, isSellable: true }, orderBy: { baseRate: 'asc' } });
     const free = new Map<string, { id: string; number: string; kind: RoomKind; hkStatus: HousekeepingStatus }[]>();
     for (const r of grid.rooms) {
       if (!r.nights.every((x) => x.state === 'FREE')) continue;

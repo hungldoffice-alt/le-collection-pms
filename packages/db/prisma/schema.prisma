@@ -60,6 +60,7 @@ model Property {
   bookingSources   BookingSource[]
   marketSegments   MarketSegment[]
   ratePlans        RatePlan[]
+  promotions       RatePromotion[]
   specialServices  SpecialService[]
   lostItems        LostItem[]
   warehouses       Warehouse[]
@@ -81,6 +82,9 @@ model RoomType {
   /// false = phòng nội bộ: không mở bán (OTA, đặt trực tuyến, tìm phòng trống, lưới giá), không tính công suất / ADR / RevPAR.
   /// Chỉ đặt dạng "Nội bộ / Khách mời" (reservations.house_use) với quyền FO.RES.HOUSE_USE.
   isSellable    Boolean           @default(true) @map("is_sellable")
+  /// Lưu trữ thay vì xoá (Phase 35): ngừng dùng khi không còn phòng hoạt động và không còn đặt phòng chờ xếp theo hạng này
+  isActive      Boolean           @default(true) @map("is_active")
+  archivedAt    DateTime?         @map("archived_at")
   property      Property          @relation(fields: [propertyId], references: [id])
   rooms         Room[]
   contractRates ContractRate[]
@@ -264,6 +268,12 @@ model Reservation {
   roomChargeLimit    BigInt?              @map("room_charge_limit") // hạn mức ghi nợ vào phòng (F&B, spa); null = không giới hạn
   otaCollect         Boolean              @default(false) @map("ota_collect") // OTA đã thu tiền phòng (Expedia Collect…): tiền phòng vào folio "OTA thu hộ", dịch vụ khác vào folio khách
   houseUse           Boolean              @default(false) @map("house_use") // Nội bộ / Khách mời: giá 0, không tính phòng bán
+  promoCodes         String[]             @default([]) @map("promo_codes") // mã khuyến mãi đã áp vào giá từng đêm (Phase 33)
+  /// Đặt phòng bằng ngoại tệ (OTA báo giá USD…): số tiền gốc, tỷ giá áp dụng và số VND quy đổi (Phase 34)
+  sourceCurrency     String?              @map("source_currency")
+  sourceAmount       Decimal?             @map("source_amount") @db.Decimal(19, 2)
+  sourceExchangeRate Decimal?             @map("source_exchange_rate") @db.Decimal(19, 4)
+  sourceVndAmount    BigInt?              @map("source_vnd_amount")
   checkedOutAt       DateTime?            @map("checked_out_at")
   checkedOutOn       DateTime?            @map("checked_out_on") @db.Date // ngày kinh doanh lúc trả phòng (huỷ trả phòng chỉ trong ngày này)
   createdAt          DateTime             @default(now()) @map("created_at")
@@ -276,8 +286,8 @@ model Reservation {
   fnbChecks          FnbCheck[]
   breakfastChecks    BreakfastCheck[]
   occupants          StayOccupant[]
-  agent              SalesAgent?          @relation(fields: [agentId], references: [id])
-  contract           SalesContract?       @relation(fields: [contractId], references: [id])
+  agent              SalesAgent?          @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  contract           SalesContract?       @relation(fields: [contractId], references: [id], onDelete: Restrict)
   commission         Commission?
   eventId            String?              @map("event_id") @db.Uuid // đặt phòng thuộc khối phòng của sự kiện (MICE, đoàn)
   billingRoute       BillingRoute         @default(GUEST) @map("billing_route") // chuyển phát sinh vào folio tổng của sự kiện
@@ -286,7 +296,7 @@ model Reservation {
   stayFeedback       StayFeedback[]
   guestMessages      GuestMessage[]
   survey             StaySurvey?
-  ratePlan           RatePlan?            @relation(fields: [ratePlanId], references: [id])
+  ratePlan           RatePlan?            @relation(fields: [ratePlanId], references: [id], onDelete: Restrict)
   services           ReservationService[]
 
   @@index([propertyId, checkIn])
@@ -444,7 +454,7 @@ model Payment {
   foreignAmount  Decimal?               @map("foreign_amount") @db.Decimal(19, 2)
   exchangeRate   Decimal?               @map("exchange_rate") @db.Decimal(19, 4)
   folio          Folio                  @relation(fields: [folioId], references: [id])
-  agent          SalesAgent?            @relation(fields: [agentId], references: [id])
+  agent          SalesAgent?            @relation(fields: [agentId], references: [id], onDelete: Restrict)
   giftRedemption GiftVoucherRedemption?
 
   @@index([propertyId, businessDate])
@@ -1186,7 +1196,7 @@ model StayOccupant {
   createdAt     DateTime    @default(now()) @map("created_at")
   updatedAt     DateTime    @updatedAt @map("updated_at")
   reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
-  room          Room?       @relation(fields: [roomId], references: [id])
+  room          Room?       @relation(fields: [roomId], references: [id], onDelete: Restrict)
   folio         Folio?      @relation(fields: [folioId], references: [id])
 
   @@index([reservationId])
@@ -1592,7 +1602,7 @@ model Event {
   createdAt       DateTime         @default(now()) @map("created_at")
   createdBy       String?          @map("created_by")
   property        Property         @relation(fields: [propertyId], references: [id])
-  agent           SalesAgent?      @relation(fields: [agentId], references: [id])
+  agent           SalesAgent?      @relation(fields: [agentId], references: [id], onDelete: Restrict)
   folio           Folio?           @relation(fields: [folioId], references: [id])
   sessions        EventSession[]
   blocks          EventRoomBlock[]
@@ -1858,6 +1868,7 @@ model RatePlan {
   cancelFreeDays  Int               @default(1) @map("cancel_free_days")
   cancelFeeNights Int               @default(1) @map("cancel_fee_nights")
   noShowFeeNights Int               @default(1) @map("no_show_fee_nights")
+  archivedAt      DateTime?         @map("archived_at") // ngừng bán (isActive = false) lúc nào
   createdAt       DateTime          @default(now()) @map("created_at")
   property        Property          @relation(fields: [propertyId], references: [id])
   prices          RatePlanPrice[]
@@ -1892,9 +1903,41 @@ model RatePlanPackage {
   name        String
   adultAmount BigInt   @map("adult_amount") // mỗi người lớn mỗi đêm, đã gồm phí và VAT
   childAmount BigInt   @default(0) @map("child_amount")
+  /// true = tính một lần cho cả kỳ ở (đưa đón sân bay…), ghi vào đêm đầu; false = mỗi đêm (ăn sáng…)
+  perStay     Boolean  @default(false) @map("per_stay")
   ratePlan    RatePlan @relation(fields: [ratePlanId], references: [id], onDelete: Cascade)
 
   @@map("rate_plan_packages")
+}
+
+enum PromotionKind {
+  PERCENT // giảm theo phần vạn của giá đêm
+  AMOUNT // giảm số tiền cố định mỗi đêm
+}
+
+/// Mã khuyến mãi áp vào giá phòng từng đêm (Phase 33). Không cộng dồn (stackable = false) thì không dùng chung với mã khác;
+/// thứ tự áp theo priority nhỏ trước. Giá sau khuyến mãi không bao giờ thấp hơn giá sàn của hạng phòng.
+model RatePromotion {
+  id         String        @id @default(uuid()) @db.Uuid
+  propertyId String        @map("property_id")
+  code       String
+  name       String
+  kind       PromotionKind
+  valueBp    Int           @default(0) @map("value_bp") // PERCENT: 1000 = 10%
+  amount     BigInt        @default(0) // AMOUNT: VND mỗi đêm
+  stackable  Boolean       @default(false)
+  priority   Int           @default(100)
+  stayFrom   DateTime?     @map("stay_from") @db.Date
+  stayTo     DateTime?     @map("stay_to") @db.Date
+  minNights  Int           @default(1) @map("min_nights")
+  isActive   Boolean       @default(true) @map("is_active")
+  archivedAt DateTime?     @map("archived_at")
+  createdAt  DateTime      @default(now()) @map("created_at")
+  createdBy  String?       @map("created_by")
+  property   Property      @relation(fields: [propertyId], references: [id])
+
+  @@unique([propertyId, code])
+  @@map("rate_promotions")
 }
 
 /// Giá từng đêm của một phòng trong đặt phòng (theo mùa của mã giá). Không có dòng cho đêm nào thì dùng rate_per_night.
@@ -2097,7 +2140,7 @@ model StockDoc {
   cancelReason    String?        @map("cancel_reason")
   createdBy       String?        @map("created_by")
   createdAt       DateTime       @default(now()) @map("created_at")
-  supplier        Supplier?      @relation(fields: [supplierId], references: [id])
+  supplier        Supplier?      @relation(fields: [supplierId], references: [id], onDelete: Restrict)
   purchaseOrder   PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
   lines           StockDocLine[]
   moves           StockMove[]

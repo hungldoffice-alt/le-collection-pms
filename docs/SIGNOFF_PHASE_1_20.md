@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–32, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–36, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -12,7 +12,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #84 `fix/hardening-17-20` | 17–20 | Đã gộp |
 | #85 `fix/hardening-21-24` | 21–24 | Đã gộp |
 | #86 `fix/hardening-25-28` | 25–28 | Đã gộp |
-| PR này `fix/hardening-29-32` | 29–32 | Chờ gộp |
+| #87 `fix/hardening-29-32` | 29–32 | Chờ gộp |
+| PR này `fix/hardening-33-36` (nối sau #87) | 33–36 | Chờ gộp |
 
 ## Ma trận kiểm soát
 
@@ -74,6 +75,17 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 31 | Thẻ phòng có thời hạn; thu hồi ngay khi đổi phòng, trả phòng, huỷ, không đến | `SmartLockProvider` + `NoopLockProvider` (chưa chọn hãng), `key_credentials` (một thẻ hiệu lực / phòng, CHECK hạn), nhật ký `key.issue` / `key.revoke`, `docs/SMART_LOCK.md` | `hardening-9.spec` |
 | 32 | Không dùng thư viện copyleft | `scripts/check-licenses.mjs` (pnpm licenses), chạy trong CI. Kết quả 12/12/2026: 899 thư viện, không có GPL / AGPL / SSPL; `jszip` giấy phép kép MIT hoặc GPL → dùng MIT; `buffers` MIT/X11 (đã xem nguồn) | CI |
 | 32 | Chặn đưa khoá bí mật vào git | `scripts/check-secrets.mjs` (tệp .env, khoá riêng, token GitHub / AWS / Slack / Stripe / Google / Anthropic / OpenAI, JWT, chuỗi kết nối có mật khẩu), bước CI đầu tiên, `.githooks/pre-commit` (`pnpm hooks:install`) | CI; thử với tệp giả: chặn đúng 3 chỗ |
+| 33 | Mã khuyến mãi không cộng dồn thì không dùng chung; cộng dồn áp theo thứ tự ưu tiên | `rate_promotions` (`stackable`, `priority`, khoảng đêm ở, số đêm tối thiểu, CHECK giá trị); `@lc/shared` `applyPromotions` / `promoStackingError`; đặt phòng nhận `promoCodes`, lưu `reservations.promo_codes`, giá từng đêm sau khuyến mãi, nhật ký `reservation.promo`; báo giá `rate-quote?promo=`; tab Giá → Khuyến mãi | `promo.test.ts`, `hardening-10.spec` |
+| 33 | Khuyến mãi không phá giá sàn | giá sau khuyến mãi bị kéo lên `room_types.min_rate` (trả bớt phần giảm của mã áp sau); giá tay và mã không đi chung (bán dưới sàn vẫn phải quản lý duyệt, Phase 17) | `promo.test.ts`, `hardening-10.spec` |
+| 33 | Gói trọn (phòng + ăn sáng / spa / đưa đón) tách doanh thu theo bộ phận | Night Audit tách gói sang bộ phận của gói (VAT, phí phục vụ theo bộ phận), tổng đúng giá trọn gói; mới: `rate_plan_packages.per_stay` (đưa đón tính một lần, ghi đêm đầu); gói không chọn được bộ phận hệ thống | `hardening-10.spec`, `night-audit.spec` |
+| 34 | Đặt phòng ngoại tệ lưu đủ: tiền tệ, số tiền gốc, tỷ giá áp dụng, VND quy đổi | `reservations.source_currency / source_amount / source_exchange_rate / source_vnd_amount` (CHECK đủ bộ hoặc trống); tỷ giá bỏ trống = tỷ giá ngày; form đặt phòng mục "Đặt phòng bằng ngoại tệ" | `hardening-10.spec` |
+| 34 | Thẻ / chuyển khoản ngoại tệ ghi đúng số VND ngân hàng | `vndAmount` khi thu ngoại tệ bằng thẻ, chuyển khoản; tỷ giá suy ra lưu vào `payments.exchange_rate`, lệch > 5% tỷ giá ngày bị chặn; tiền mặt luôn theo tỷ giá ngày | `hardening-10.spec` |
+| 34 | Chênh lệch tỷ giá khép folio về 0 đúng tài khoản | bộ phận `FX_GAIN_LOSS` (chỉ hệ thống ghi), `POST folios/:id/fx-adjust` (quyền `CH.FX.ADJUST`, lý do ≥ 10 ký tự, nhật ký `folio.fx_adjust`): khách trả thiếu → Nợ 635 / Có 131, trả thừa → Nợ 131 / Có 515; không VAT, không phí phục vụ, không vào doanh thu, không lên hoá đơn; chỉ folio có ngoại tệ, trần `FX_ADJUST_MAX_VND` (mặc định 200.000 ₫) | `hardening-10.spec` |
+| 35 | Danh mục đã dùng thì lưu trữ, không xoá | không có API xoá hạng phòng, phòng, mã giá, dịch vụ; mới: `room_types.is_active / archived_at`, `rate_plans.archived_at`, `rate_promotions.archived_at` (CHECK ngừng thì phải có thời điểm lưu trữ); khoá ngoại lịch sử chuyển SET NULL → RESTRICT (đặt phòng → mã giá / đại lý / hợp đồng, thanh toán → đại lý, sự kiện → đại lý, phiếu kho → nhà cung cấp, người ở → phòng) | `hardening-10.spec` |
+| 35 | Không ngừng hạng phòng / mã giá khi còn đặt phòng chưa đến | mã giá còn đặt phòng CONFIRMED / TENTATIVE: 409, chọn mã để chuyển (`migrateToRatePlanId`, giữ giá từng đêm, nhật ký `rate_plan.migrate`); hạng phòng còn phòng đang dùng, đặt phòng chờ xếp, hợp đồng, khối sự kiện: 409; hạng lưu trữ không thêm / chuyển phòng vào, không hiện khi tìm phòng | `hardening-10.spec` |
+| 35 | Mã danh mục viết hoa, không trùng trong cơ sở | `@@unique([propertyId, code])` có sẵn; mới: CHECK `code = upper(code)` trên `room_types`, `rate_plans`, `special_services`, `rate_promotions` (dữ liệu cũ được đổi sang in hoa khi không trùng) | `hardening-10.spec` |
+| 36 | WebSocket không nhân đôi, không rò khi mở cả ca | `lib/realtime.ts` `useRealtime`: một hàm bọc cố định mỗi sự kiện, `socket.off(event, fn)` + ngắt khi rời màn hình, hàm xử lý mới đọc qua ref; 3 chỗ dùng (Yêu cầu khách, trang thanh toán QR, trang khách lưu trú) chuyển sang; `scripts/check-web-listeners.mjs` trong CI chặn mở socket trực tiếp, listener / interval không gỡ | CI; 246 tệp, 0 lỗi |
+| 36 | Không mất dữ liệu đang nhập | `components/pms/unsaved.tsx`: `beforeunload` + hỏi lại khi bấm sang màn hình khác (quy định `sys.discard_changes`); dùng ở Đặt phòng mới / khách vãng lai, Thu tiền + ghi dịch vụ folio (cả khi thu gọn folio), Night Audit đang chạy | `tsc`, `next build` |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
 - MCP chỉ có công cụ đọc; tài khoản AI dùng vai trò VIEWER và không có quyền ghi.
@@ -81,6 +93,13 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 33–36 (không làm lại)
+- Gói trong giá (`rate_plan_packages`) đã được Night Audit tách sang bộ phận của gói, mỗi bộ phận tính VAT / phí phục vụ riêng.
+- Thu ngoại tệ (tiền mặt, thẻ, chuyển khoản) đã lưu `currency`, `foreign_amount`, `exchange_rate`, tiền VND là số nguyên.
+- Phòng, mã giá, dịch vụ đặc biệt đã ngừng dùng bằng `is_active`; đổi hạng / ngừng phòng đã bị chặn khi còn đêm đặt.
+- Mã viết hoa đã được kiểm ở API; `@@unique([propertyId, code])` đã có.
+- Ctrl K (⌘K) tìm khách / phòng / đặt phòng cả chuỗi (PR #67); Esc đóng hộp thoại (Radix Dialog); hộp thoại Night Audit không đóng được khi đang chạy; hộp thoại sửa tài khoản, chức danh đã hỏi trước khi bỏ thay đổi.
 
 ### Đã có sẵn trước Phase 29–32 (không làm lại)
 - Chấm công tự phục vụ, ca qua đêm, khoá bảng công, bảng lương có tăng ca (PR 35–40).
@@ -90,6 +109,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 ## Không làm theo quy tắc dự án
 - 13.1 đẩy tồn phòng lên OTA: OneCMS chỉ đọc.
 - 31: chưa nối hãng khoá cụ thể; chỉ có giao diện và nhật ký.
+- 34 webhook OTA: không có kết nối OTA ghi (OneCMS chỉ đọc), nên tiền tệ gốc nhập ở form đặt phòng / sửa đặt phòng; tiền vẫn là BigInt VND, không dùng Decimal cho số tiền VND.
+- 35 `ChargeCode`, `PaymentMethod`: trong hệ thống là danh mục cố định trong mã nguồn (`DEPARTMENTS`, enum), không có bảng để xoá.
 
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
@@ -104,3 +125,5 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Dải IP / toạ độ chấm công của từng cơ sở, và có bật kiểm tra hay không.
 - Liên kết Google / Tripadvisor / OTA để mời khách hài lòng đánh giá; kênh nhận cảnh báo khảo sát điểm thấp (`GUEST_ALERT_WEBHOOK_URL`).
 - Hãng khoá cửa (khi chọn), giờ trả phòng chuẩn và thời gian ân hạn thẻ.
+- Trần khép chênh lệch tỷ giá mỗi folio (`FX_ADJUST_MAX_VND`, mặc định 200.000 ₫) và ai được khép (mặc định lễ tân, kế toán, quản lý).
+- Danh sách mã khuyến mãi thật (mã, mức giảm, cộng dồn hay không, thứ tự áp).

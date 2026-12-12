@@ -47,6 +47,9 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
       - name: Quét khoá bí mật (tệp .env, khoá riêng, token)
         run: node scripts/check-secrets.mjs
+
+      - name: Rò sự kiện trên web (WebSocket, listener, interval)
+        run: node scripts/check-web-listeners.mjs
       - run: pnpm install --frozen-lockfile
       - name: Giấy phép thư viện (chặn GPL / AGPL / SSPL)
         run: node scripts/check-licenses.mjs

@@ -17,6 +17,7 @@ import { IdScanButton } from '@/components/pms/id-scan';
 import { quote, restrictionCheck, type RestrictionWarning } from '../../rates/actions';
 import { useCan } from '@/components/pms/access';
 import { useConfirm } from '@/components/pms/confirm';
+import { useUnsavedChanges } from '@/components/pms/unsaved';
 
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const nightsOf = (a: string, b: string) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 864e5));
@@ -53,6 +54,10 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   const [avail, setAvail] = useState<Availability | null>(null);
   const [picked, setPicked] = useState<Picked[]>([]);
   const [planId, setPlanId] = useState('');
+  // Phase 33: mã khuyến mãi (chỉ áp cho giá theo mã giá); Phase 34: tiền tệ gốc của đặt phòng OTA
+  const [promo, setPromo] = useState('');
+  const promoKey = promo.split(/[\s,]+/).map((c) => c.trim().toUpperCase()).filter(Boolean).join(',');
+  const [fx, setFx] = useState({ currency: '', amount: '', rate: '' });
   // Ăn sáng bắt buộc chọn rõ: theo mã giá thì tự điền, lễ tân vẫn sửa được
   const [meal, setMeal] = useState<MealPlan | ''>('');
   const [quotes, setQuotes] = useState<Record<string, RateQuote | string>>({});
@@ -106,11 +111,11 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
     if (!planId || !typeKey || nights < 1) return setQuotes({});
     let stop = false;
     Promise.all(typeKey.split(',').map(async (t) => {
-      const r = await quote(propertyId, { ratePlanId: planId, roomTypeId: t, checkIn: stay.checkIn, checkOut: stay.checkOut });
+      const r = await quote(propertyId, { ratePlanId: planId, roomTypeId: t, checkIn: stay.checkIn, checkOut: stay.checkOut, promo: promoKey || undefined });
       return [t, r.data ?? r.error ?? 'Lỗi báo giá'] as const;
     })).then((rows) => !stop && setQuotes(Object.fromEntries(rows)));
     return () => { stop = true; };
-  }, [planId, typeKey, stay.checkIn, stay.checkOut, nights, propertyId]);
+  }, [planId, typeKey, stay.checkIn, stay.checkOut, nights, propertyId, promoKey]);
   // giới hạn bán (ngừng bán, CTA/CTD, số đêm tối thiểu…): chỉ cảnh báo, lễ tân vẫn được tạo
   const [limits, setLimits] = useState<RestrictionWarning[]>([]);
   useEffect(() => {
@@ -136,6 +141,9 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   const stale = avail && (avail.from !== stay.checkIn || avail.to !== stay.checkOut);
   const ready = !!meal && guest.fullName.trim().length >= 2 && picked.length > 0 && nights > 0 && !stale && (!internalPicked || houseUse) && (houseUse || (planId ? picked.every((x) => planQuote(x.typeId)) : picked.every((x) => /^\d+$/.test(x.rate))));
 
+  // Phase 36: có thông tin đã nhập mà chưa tạo đặt phòng thì hỏi lại trước khi rời màn hình / đóng tab
+  useUnsavedChanges(guest.fullName.trim().length > 0 || guest.phone.trim().length > 0 || picked.length > 0 || note.trim().length > 0 || special.trim().length > 0, walkIn ? 'Khách vãng lai' : 'Đặt phòng mới');
+
   const submit = async () => {
     let houseUseReason: string | undefined;
     if (houseUse) {
@@ -153,6 +161,8 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
         ratePlanId: (!houseUse && planId) || undefined, mealPlan: meal || undefined, noPost: noPost || undefined,
         ...(houseUse ? { houseUse: true, houseUseReason } : {}),
         ...(floorReason.trim() ? { rateFloorReason: floorReason.trim() } : {}),
+        ...(!houseUse && planId && promoKey ? { promoCodes: promoKey.split(',') } : {}),
+        ...(fx.currency && fx.amount ? { sourceCurrency: fx.currency, sourceAmount: fx.amount, ...(fx.rate ? { sourceExchangeRate: fx.rate } : {}) } : {}),
         ...tripBody(),
       });
       if (r.error || !r.data) return setErr(r.error ?? 'Không tạo được đặt phòng');
@@ -228,6 +238,29 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
               </select>
             </label>
           )}
+          {planId && !houseUse && (
+            <label className="block text-xs text-muted-foreground">Mã khuyến mãi
+              <input className={ui.input} value={promo} onChange={(e) => setPromo(e.target.value.toUpperCase())} placeholder="VD: EARLY20 hoặc MEM10, LOYAL" aria-describedby="promo-help" />
+              <span id="promo-help" className="mt-1 block">Mã không cộng dồn chỉ dùng một mình. Giá sau khuyến mãi không thấp hơn giá sàn của hạng phòng.</span>
+            </label>
+          )}
+          <details className="rounded-lg border border-border p-2 text-sm" open={!!fx.currency}>
+            <summary className="cursor-pointer text-xs text-muted-foreground">Đặt phòng bằng ngoại tệ (OTA báo giá USD…)</summary>
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              <label className="block text-xs text-muted-foreground">Tiền tệ gốc
+                <select className={ui.input} value={fx.currency} onChange={(e) => setFx({ ...fx, currency: e.target.value })}>
+                  <option value="">VND (không khai)</option>
+                  {['USD', 'EUR', 'KRW', 'CNY', 'JPY', 'AUD'].map((c) => <option key={c}>{c}</option>)}
+                </select>
+              </label>
+              <label className="block text-xs text-muted-foreground">Số tiền gốc
+                <input className={ui.input} inputMode="decimal" disabled={!fx.currency} value={fx.amount} onChange={(e) => setFx({ ...fx, amount: e.target.value.replace(/[^\d.]/g, '') })} placeholder="VD: 250.00" />
+              </label>
+              <label className="block text-xs text-muted-foreground">Tỷ giá OTA
+                <input className={ui.input} inputMode="decimal" disabled={!fx.currency} value={fx.rate} onChange={(e) => setFx({ ...fx, rate: e.target.value.replace(/[^\d.]/g, '') })} placeholder="Bỏ trống = tỷ giá ngày" />
+              </label>
+            </div>
+          </details>
           <fieldset className="space-y-1">
             <legend className="text-xs text-muted-foreground">Ăn sáng <span className="text-destructive">*</span></legend>
             <div role="radiogroup" aria-label="Ăn sáng" className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1 sm:grid-cols-4">

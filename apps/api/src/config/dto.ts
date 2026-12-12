@@ -20,6 +20,8 @@ export class UpdateRoomTypeDto {
   @IsOptional() @IsBoolean() isSellable?: boolean;
   /** Giá sàn (đã gồm phí, VAT); chuỗi rỗng = bỏ giá sàn */
   @IsOptional() @Matches(/^(\d{1,12})?$/, { message: 'Giá sàn phải là số nguyên VND' }) minRate?: string;
+  /** false = lưu trữ hạng phòng (không xoá): chỉ khi không còn phòng đang dùng, đặt phòng chờ xếp, hợp đồng, khối sự kiện */
+  @IsOptional() @IsBoolean() isActive?: boolean;
 }
 export class CreateRoomDto {
   @Matches(/^[A-Za-z0-9-]{1,12}$/, { message: 'Số phòng: tối đa 12 ký tự chữ, số hoặc -' }) number: string;

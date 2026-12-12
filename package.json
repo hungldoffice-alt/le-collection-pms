@@ -16,6 +16,7 @@
     "db:generate": "pnpm --filter @lc/db generate",
     "check:secrets": "node scripts/check-secrets.mjs",
     "check:licenses": "node scripts/check-licenses.mjs",
+    "check:listeners": "node scripts/check-web-listeners.mjs",
     "hooks:install": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
