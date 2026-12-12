@@ -259,10 +259,17 @@ export class ReportsService {
       const open = inv.map((i) => ({ ...i, open: i.amount - sum(i.allocations, (a) => a.amount) })).filter((i) => i.open > 0n);
       ar = { invoices: open.length, open: sum(open, (i) => i.open), overdue: sum(open.filter((i) => fromDbDate(i.dueDate) < today), (i) => i.open), agents: new Set(open.map((i) => i.agentId)).size };
     }
+    // Chuyển khoản VietQR lệch số tiền: còn thiếu (PARTIAL) hoặc thừa trong 3 ngày qua
+    const mism = await this.prisma.$queryRaw<{ ref: string; folio_id: string; code: string | null; status: string; amount: bigint; received: bigint }[]>`
+      SELECT pr.payment_ref AS ref, pr.folio_id, r.code, pr.status::text AS status, pr.amount, pr.received
+      FROM payment_requests pr JOIN folios f ON f.id = pr.folio_id LEFT JOIN reservations r ON r.id = f.reservation_id
+      WHERE pr.property_id = ${pid} AND (pr.status = 'PARTIAL' OR (pr.status = 'PAID' AND pr.received > pr.amount AND pr.paid_at > now() - interval '3 days'))
+      ORDER BY pr.created_at DESC LIMIT 20`;
     return {
       propertyId: pid,
       name: prop.name,
       businessDate: today,
+      paymentMismatches: mism.map((m) => ({ paymentRef: m.ref, folioId: m.folio_id, reservationCode: m.code, kind: m.status === 'PARTIAL' ? 'UNDERPAID' : 'OVERPAID', requested: m.amount, received: m.received, difference: m.received - m.amount })),
       deposits: { count: deposits.length, held: depositHeld, forfeitable: deposits.filter((x) => x.r.status === ReservationStatus.CANCELLED || x.r.status === ReservationStatus.NO_SHOW).length },
       inHouse: { count: inh.length, balance: inHouse, owing: inh.filter((x) => x.balance > 0n).length },
       departed: { count: departed.length, balance: departedBal, owing: sum(departed.filter((x) => x.balance > 0n), (x) => x.balance), refund: -sum(departed.filter((x) => x.balance < 0n), (x) => x.balance) },

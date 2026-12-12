@@ -110,6 +110,11 @@ function Row({ r, tab, canAct }: { r: MovementRow; tab: Tab; canAct: boolean }) 
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <MealBadge plan={r.mealPlan} />
           {tab === 'arrivals' && r.status === 'CONFIRMED' && <RoomReadiness rooms={r.roomStatus} />}
+          {tab === 'departures' && r.status === 'CHECKED_IN' && r.departureCheck && (
+            r.departureCheck.every((d) => d.checkedAt)
+              ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-800" title={r.departureCheck.map((d) => `${d.number}: ${d.by ?? ''}${d.note ? ` · ${d.note}` : ''}`).join('\n')}>Buồng phòng đã kiểm phòng, minibar</span>
+              : <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-900">Chưa kiểm phòng: {r.departureCheck.filter((d) => !d.checkedAt).map((d) => d.number).join(', ')}</span>
+          )}
         </div>
       </Link>
       {canAct && <RowActions id={r.id} code={r.code} status={r.status} tab={tab} rooms={r.roomStatus} />}

@@ -41,6 +41,7 @@ export function RoomCard({ r, canInspect }: { r: HkRoom; canInspect: boolean }) 
           <div className="flex items-center gap-2">
             <span className="font-display text-3xl font-semibold tabular-nums leading-none">{r.number}</span>
             {r.priority === 1 && <span className="rounded-full bg-gold/15 px-2 py-0.5 text-2xs font-semibold text-gold">Ưu tiên</span>}
+            {r.turnover && <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-2xs font-semibold text-destructive">Vừa trả phòng, dọn gấp</span>}
           </div>
           <div className="text-xs text-muted-foreground">{r.roomType}</div>
         </div>

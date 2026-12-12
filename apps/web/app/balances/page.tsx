@@ -58,6 +58,19 @@ export default async function BalancesPage({ searchParams }: { searchParams: { p
       {err && <Alert variant="destructive" title="Không tải được số dư">{err}</Alert>}
       {d && l && (
         <>
+          {!!d.paymentMismatches?.length && (
+            <Alert variant="destructive" title={`${d.paymentMismatches.length} chuyển khoản VietQR lệch số tiền`}>
+              <p>Khách chuyển thiếu thì folio chưa được coi là đã trả đủ; chuyển thừa thì phần dư nằm trên folio, cần hoàn hoặc trừ vào phát sinh.</p>
+              <ul className="mt-2 space-y-1">
+                {d.paymentMismatches.map((m) => (
+                  <li key={m.paymentRef} className="tabular-nums">
+                    {m.reservationCode ? <Link className="font-medium underline" href={`/reservations?q=${m.reservationCode}`}>{m.reservationCode}</Link> : m.paymentRef}
+                    {' · '}{m.kind === 'UNDERPAID' ? 'Thiếu' : 'Thừa'} {vnd(Math.abs(Number(m.difference)))} (yêu cầu {vnd(m.requested)}, đã nhận {vnd(m.received)})
+                  </li>
+                ))}
+              </ul>
+            </Alert>
+          )}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Tile
               title="Tiền cọc đang giữ"
