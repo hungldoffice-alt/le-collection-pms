@@ -1,4 +1,6 @@
 'use client';
+import { fmtDateTime } from '@lc/shared';
+import { DateInput } from '@/components/pms/date-input';
 import { useState, useTransition } from 'react';
 import type { ScannedId } from '@lc/shared';
 import { IdScanButton } from '@/components/pms/id-scan';
@@ -87,7 +89,7 @@ function OccupantRow({ o, checked, toggle }: { o: Occupant; checked: boolean; to
       <td>{o.kind === 'VN' ? 'Việt Nam' : o.nationality}</td>
       <td className="font-mono text-xs">{o.idNumber ?? '—'}</td>
       <td className="text-right text-xs">
-        {o.declaredAt ? <span className="text-success">Đã khai {new Date(o.declaredAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</span>
+        {o.declaredAt ? <span className="text-success">Đã khai {fmtDateTime(o.declaredAt)}</span>
           : o.missing.length ? <span className="text-destructive">Thiếu: {o.missing.join(', ')}</span>
           : <span className="text-info">Sẵn sàng khai</span>}
       </td>
@@ -127,7 +129,7 @@ function OccupantEditor({ form, onDone }: { form: OccupantForm; onDone: () => vo
             <label className="text-xs">Giới tính
               <select className={input} value={d.gender} onChange={(e) => set(i, 'gender', e.target.value)}><option value="">—</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option><option value="OTHER">Khác</option></select>
             </label>
-            <label className="text-xs">Ngày sinh<input type="date" className={input} value={d.dateOfBirth} onChange={(e) => set(i, 'dateOfBirth', e.target.value)} /></label>
+            <label className="text-xs">Ngày sinh<DateInput className={input} value={d.dateOfBirth} onChange={(e) => set(i, 'dateOfBirth', e.target.value)} /></label>
             <label className="text-xs">Quốc tịch (mã 2 chữ)<input className={input} maxLength={2} value={d.nationality} onChange={(e) => set(i, 'nationality', e.target.value.toUpperCase())} /></label>
             <label className="text-xs">Phòng
               <select className={input} value={d.roomId} onChange={(e) => set(i, 'roomId', e.target.value)}>{form.rooms.map((r) => <option key={r.id} value={r.id}>{r.number}</option>)}</select>
@@ -139,7 +141,7 @@ function OccupantEditor({ form, onDone }: { form: OccupantForm; onDone: () => vo
             {foreign ? (
               <>
                 <label className="text-xs">Loại thị thực<input className={input} value={d.visaType} onChange={(e) => set(i, 'visaType', e.target.value)} placeholder="Miễn thị thực, DL…" /></label>
-                <label className="text-xs">Ngày nhập cảnh<input type="date" className={input} value={d.entryDate} onChange={(e) => set(i, 'entryDate', e.target.value)} /></label>
+                <label className="text-xs">Ngày nhập cảnh<DateInput className={input} value={d.entryDate} onChange={(e) => set(i, 'entryDate', e.target.value)} /></label>
                 <label className="text-xs">Cửa khẩu<input className={input} value={d.entryPort} onChange={(e) => set(i, 'entryPort', e.target.value)} placeholder="Sân bay Phú Quốc" /></label>
               </>
             ) : (

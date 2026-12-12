@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/pms/date-input';
 import { hasRooms } from '@lc/shared';
 import type { Me, Property, RateCalendar } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -32,7 +33,7 @@ export default async function RevenuePage({ searchParams }: { searchParams: { pr
       <PropertyChips items={allowed} active={prop.id} href={(id) => `/revenue?property=${id}`} />
       <form className="flex flex-wrap items-end gap-2" action="/revenue">
         <input type="hidden" name="property" value={prop.id} />
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">Từ ngày<input type="date" name="from" defaultValue={from} className={cn(ui.input, "w-40")} /></label>
+        <label className="flex flex-col gap-1 text-xs text-muted-foreground">Từ ngày<DateInput name="from" defaultValue={from} className={cn(ui.input, "w-40")} /></label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">Số ngày
           <select name="days" defaultValue={String(days)} className={cn(ui.input, 'w-28')}><option value="14">14 ngày</option><option value="30">30 ngày</option></select>
         </label>

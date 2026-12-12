@@ -1,4 +1,5 @@
 'use client';
+import { fmtDate } from '@lc/shared';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRealtime } from '@/lib/realtime';
 import {
@@ -59,7 +60,7 @@ const T = {
   },
 };
 
-const dmy = (d: string, lang: Lang) => new Date(d + 'T00:00:00Z').toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const dmy = (d: string, _lang: Lang) => fmtDate(d);
 const hm = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
 
 export function StayClient({ token, initial }: { token: string; initial: ConciergeView }) {

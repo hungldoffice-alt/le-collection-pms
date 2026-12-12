@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/pms/date-input';
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { Download } from 'lucide-react';
@@ -235,8 +236,8 @@ async function Statement({ accounts, sp }: { accounts: ArAccount[]; sp: SP }) {
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </label>
-        <label className="text-xs text-muted-foreground">Từ ngày<input type="date" name="from" defaultValue={from} className={ui.input} /></label>
-        <label className="text-xs text-muted-foreground">Đến ngày<input type="date" name="to" defaultValue={to} className={ui.input} /></label>
+        <label className="text-xs text-muted-foreground">Từ ngày<DateInput name="from" defaultValue={from} className={ui.input} /></label>
+        <label className="text-xs text-muted-foreground">Đến ngày<DateInput name="to" defaultValue={to} className={ui.input} /></label>
         <button className={ui.primary}>Xem sao kê</button>
         {s && (
           <span className="ml-auto flex gap-2">

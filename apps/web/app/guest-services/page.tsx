@@ -1,3 +1,4 @@
+import { fmtDateTime } from '@lc/shared';
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import type { LostItem, Me, Property, ServiceTasks } from '@/lib/api';
@@ -11,7 +12,7 @@ import { LostCloseForm, LostForm, TaskButtons } from './services-client';
 
 const TABS = [['tasks', 'Việc dịch vụ hôm nay'], ['lost', 'Đồ thất lạc']] as const;
 const LOST_STATUS: Record<string, string> = { HELD: 'Đang giữ', RETURNED: 'Đã trả khách', DISPOSED: 'Đã thanh lý' };
-const time = (s: string) => new Date(s).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' });
+const time = (s: string) => fmtDateTime(s);
 
 /** Dịch vụ đặc biệt cần chuẩn bị trong ngày (hoa, bánh, trái cây…) và sổ đồ thất lạc. */
 export default async function GuestServicesPage({ searchParams }: { searchParams: { property?: string; tab?: string; status?: string } }) {

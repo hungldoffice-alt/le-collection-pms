@@ -1,4 +1,5 @@
 'use client';
+import { fmtDate } from '@lc/shared';
 import { useConfirm } from '@/components/pms/confirm';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -70,7 +71,7 @@ export function ShiftBar({ propertyId, outletId, shift }: { propertyId: string; 
             <>
               <DialogHeader><DialogTitle>Đã đóng ca</DialogTitle><DialogDescription>Báo cáo ca từ {hhmm(closed.openedAt)} đến {hhmm(closed.closedAt!)}.</DialogDescription></DialogHeader>
               <div className="print-area space-y-2">
-                <p className="hidden text-sm print:block">Biên bản bàn giao ca thu ngân: {closed.fullName ?? closed.username}, ngày kinh doanh {closed.businessDate}, {hhmm(closed.openedAt)} đến {hhmm(closed.closedAt!)}</p>
+                <p className="hidden text-sm print:block">Biên bản bàn giao ca thu ngân: {closed.fullName ?? closed.username}, ngày kinh doanh {fmtDate(closed.businessDate)}, {hhmm(closed.openedAt)} đến {hhmm(closed.closedAt!)}</p>
                 <ShiftReport s={closed} />
                 {closed.note && <p className="text-sm">Ghi chú: {closed.note}</p>}
                 <div className="hidden grid-cols-2 gap-8 pt-10 text-center text-sm print:grid"><span>Người giao ca</span><span>Người nhận ca / Kế toán</span></div>

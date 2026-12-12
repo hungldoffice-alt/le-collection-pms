@@ -8,7 +8,7 @@ import { Alert } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
 import { LinkTabs } from '@/components/ui/link-tabs';
 import type { Me, Property, SalesAgent } from '@/lib/api';
-import { dm, dmy, weekday } from '@/lib/format';
+import { dm, dmHeader, dmy, weekday } from '@/lib/format';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { NewEventButton } from './mice-client';
@@ -133,7 +133,7 @@ async function DiaryView({ pid, from }: { pid: string; from: string }) {
               {days.map((day) => (
                 <th key={day} className={cn('min-w-32 p-1.5 font-normal', ['T7', 'CN'].includes(weekday(day)) && 'bg-secondary')}>
                   <div className="text-2xs text-muted-foreground">{weekday(day)}</div>
-                  <div className="tabular-nums">{dm(day)}</div>
+                  <div className="tabular-nums">{dmHeader(day)}</div>
                 </th>
               ))}
             </tr>

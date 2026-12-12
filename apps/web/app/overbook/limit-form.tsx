@@ -1,4 +1,6 @@
 'use client';
+import { fmtDate } from '@lc/shared';
+import { DateInput } from '@/components/pms/date-input';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCan } from '@/components/pms/access';
@@ -21,7 +23,7 @@ export function LimitForm({ propertyId, from, roomTypes }: { propertyId: string;
   const save = async () => {
     setErr('');
     const t = roomTypes.find((x) => x.id === f.roomTypeId);
-    const ok = await ask({ action: 'fo.overbook_limit', subject: t?.name ?? '', details: [`${f.from} → ${f.to} (không gồm ngày cuối)`, `Giới hạn ${f.limit} phòng mỗi đêm`] });
+    const ok = await ask({ action: 'fo.overbook_limit', subject: t?.name ?? '', details: [`${fmtDate(f.from)} → ${fmtDate(f.to)} (không gồm ngày cuối)`, `Giới hạn ${f.limit} phòng mỗi đêm`] });
     if (!ok) return;
     start(async () => {
       const r = await setOverbookLimit(propertyId, { ...f, reason: ok.reason ?? 'Đặt giới hạn bán vượt' });
@@ -36,8 +38,8 @@ export function LimitForm({ propertyId, from, roomTypes }: { propertyId: string;
         <label className="text-xs text-muted-foreground">Hạng phòng
           <select className={ui.input} value={f.roomTypeId} onChange={(e) => setF({ ...f, roomTypeId: e.target.value, limit: 0 })}>{roomTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
         </label>
-        <label className="text-xs text-muted-foreground">Từ đêm<input type="date" className={ui.input} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value, to: f.to > e.target.value ? f.to : addDays(e.target.value, 1) })} /></label>
-        <label className="text-xs text-muted-foreground">Đến (không gồm)<input type="date" className={ui.input} min={addDays(f.from, 1)} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
+        <label className="text-xs text-muted-foreground">Từ đêm<DateInput className={ui.input} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value, to: f.to > e.target.value ? f.to : addDays(e.target.value, 1) })} /></label>
+        <label className="text-xs text-muted-foreground">Đến (không gồm)<DateInput className={ui.input} min={addDays(f.from, 1)} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
         <label className="text-xs text-muted-foreground">Số phòng mỗi đêm (tối đa {cap})
           <select className={ui.input} value={f.limit} onChange={(e) => setF({ ...f, limit: +e.target.value })}>{Array.from({ length: cap + 1 }, (_, i) => <option key={i} value={i}>{i === 0 ? '0 (tắt)' : i}</option>)}</select>
         </label>

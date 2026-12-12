@@ -1,4 +1,5 @@
 'use client';
+import { fmtDate } from '@lc/shared';
 import { useState, useTransition } from 'react';
 import { Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -36,7 +37,7 @@ const T = {
 
 const REVIEW_NAME: Record<string, string> = { google: 'Google', tripadvisor: 'Tripadvisor', booking: 'Booking.com', agoda: 'Agoda', expedia: 'Expedia' };
 
-const dmy = (d: string, lang: 'vi' | 'en') => new Date(d + 'T00:00:00Z').toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const dmy = (d: string, _lang: 'vi' | 'en') => fmtDate(d);
 
 export function SurveyForm({ token, view }: { token: string; view: SurveyView }) {
   const [lang, setLang] = useState(view.language);

@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from '@/components/pms/date-input';
 import { useState, useTransition } from 'react';
 import { vnd, type LedgerAccountRow, type Property, type SalesAgent, type Supplier } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -51,7 +52,7 @@ export function SettlementForm({ agents, suppliers, props, chainWide, defaultPro
       <div className="grid grid-cols-2 gap-2 text-xs">
         <label>Hình thức<select className={input} value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })}><option value="BANK">Chuyển khoản (112)</option><option value="CASH">Tiền mặt (111)</option></select></label>
         <label>Số tiền<input className={input} inputMode="numeric" value={f.amount} onChange={(e) => setF({ ...f, amount: digits(e.target.value) })} /></label>
-        <label>Ngày hạch toán<input type="date" className={input} value={f.postingDate} onChange={(e) => setF({ ...f, postingDate: e.target.value })} /></label>
+        <label>Ngày hạch toán<DateInput className={input} value={f.postingDate} onChange={(e) => setF({ ...f, postingDate: e.target.value })} /></label>
         <label>Cơ sở<select className={input} value={f.propertyId} onChange={(e) => setF({ ...f, propertyId: e.target.value })}>{chainWide && <option value="">Văn phòng công ty</option>}{props.map((p) => <option key={p.id} value={p.id}>{p.id}</option>)}</select></label>
       </div>
       <input className={input} placeholder="Diễn giải (tuỳ chọn)" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
@@ -77,7 +78,7 @@ export function PurchaseInvoiceForm({ suppliers, accounts, props, defaultPropert
       <div className="grid grid-cols-3 gap-2 text-xs">
         <label>Ký hiệu<input className={input} placeholder="1C25TAA" value={f.serial} onChange={set('serial')} /></label>
         <label>Số HĐ<input className={input} inputMode="numeric" value={f.invoiceNo} onChange={set('invoiceNo')} /></label>
-        <label>Ngày HĐ<input type="date" className={input} value={f.invoiceDate} onChange={set('invoiceDate')} /></label>
+        <label>Ngày HĐ<DateInput className={input} value={f.invoiceDate} onChange={set('invoiceDate')} /></label>
       </div>
       <input className={input} placeholder="Nội dung mua hàng" value={f.description} onChange={set('description')} />
       <div className="grid grid-cols-2 gap-2 text-xs">
@@ -108,7 +109,7 @@ export function CancelInvoiceButton({ id }: { id: string }) {
   if (!open) return <button className="text-xs text-destructive hover:underline" onClick={() => setOpen(true)}>Huỷ</button>;
   return (
     <div className="flex flex-wrap items-center gap-1">
-      <input type="date" className="rounded border border-border px-1 py-0.5 text-xs" value={f.postingDate} onChange={(e) => setF({ ...f, postingDate: e.target.value })} />
+      <DateInput className="rounded border border-border px-1 py-0.5 text-xs" value={f.postingDate} onChange={(e) => setF({ ...f, postingDate: e.target.value })} />
       <input className="rounded border border-border px-1 py-0.5 text-xs" placeholder="Lý do huỷ" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
       <button disabled={pending || f.reason.length < 5} className={ghost} onClick={() => act(() => cancelPurchaseInvoice(id, f.postingDate, f.reason), () => 'Đã huỷ')}>Xác nhận</button>
       {note}

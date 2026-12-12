@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from '@/components/pms/date-input';
 import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
 import { Money } from '@/components/pms/layout';
@@ -94,7 +95,7 @@ export function ReceiptForm({ agents, agentId, props, today }: { agents: { id: s
       </select>
       <div className="grid grid-cols-2 gap-2">
         <select className={ui.input} value={f.method} onChange={(e) => setF({ ...f, method: e.target.value as 'CASH' | 'BANK' })} aria-label="Hình thức"><option value="BANK">Ngân hàng (BC)</option><option value="CASH">Tiền mặt (PT)</option></select>
-        <input type="date" className={ui.input} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} aria-label="Ngày" />
+        <DateInput className={ui.input} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} aria-label="Ngày" />
       </div>
       <input className={ui.input} inputMode="numeric" placeholder="Số tiền (VND)" value={f.amount} onChange={(e) => setF({ ...f, amount: digits(e.target.value) })} aria-label="Số tiền" />
       <input className={ui.input} placeholder="Diễn giải (tuỳ chọn)" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} aria-label="Diễn giải" />

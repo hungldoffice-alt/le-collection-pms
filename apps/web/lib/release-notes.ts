@@ -23,6 +23,17 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-3',
+    date: '2026-12-12',
+    title: 'Ngày tháng thống nhất dd/mm/yyyy',
+    prs: 'Định dạng ngày',
+    items: [
+      { kind: 'Thay đổi', text: 'Mọi ngày trên màn hình, bản in, file Excel, email báo cáo và thông báo lỗi hiện dạng ngày/tháng/năm (vd 05/01/2026); có giờ thì thêm giờ:phút theo giờ Việt Nam.' },
+      { kind: 'Thay đổi', text: 'Ô nhập ngày luôn là dd/mm/yyyy trên mọi máy, kể cả máy cài tiếng Anh. Gõ thẳng 05/01/2026, 5/1/26 hoặc 05012026, hoặc bấm biểu tượng lịch để chọn. Gõ ngày không có thật (vd 31/02) ô sẽ báo đỏ.' },
+      { kind: 'Lưu ý', text: 'Lịch phòng và biểu đồ vẫn ghi ngày/tháng ở đầu cột cho gọn; năm ghi ở tiêu đề.' },
+    ],
+  },
+  {
     id: '2026-12-12-2',
     date: '2026-12-12',
     title: 'Giữ phòng đặt online, giới hạn bán, nhật ký chống sửa',

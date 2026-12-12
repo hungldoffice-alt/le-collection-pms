@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 import { LimitForm } from './limit-form';
 
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+import { dm, dmHeader } from '@/lib/format';
 
 /** Bán vượt có kiểm soát: giới hạn theo hạng × đêm, đang chờ xếp phòng, các lần chuyển khách */
 export default async function Overbook({ searchParams: sp }: { searchParams: { property?: string; from?: string } }) {
@@ -45,7 +45,7 @@ export default async function Overbook({ searchParams: sp }: { searchParams: { p
               <thead>
                 <tr className="text-muted-foreground">
                   <th className="p-1 text-left font-medium">Hạng phòng</th>
-                  {dates.map((d) => <th key={d} className="p-1 font-normal">{dm(d)}</th>)}
+                  {dates.map((d) => <th key={d} className="p-1 font-normal">{dmHeader(d)}</th>)}
                 </tr>
               </thead>
               <tbody>

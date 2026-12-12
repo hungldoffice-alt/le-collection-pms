@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/pms/date-input';
 import { hasRooms } from '@lc/shared';
 import type { Me, Property, ResidenceReport } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -27,7 +28,7 @@ export default async function ResidencePage({ searchParams }: { searchParams: { 
         </div>
         <form className="flex items-center gap-2 text-sm">
           <input type="hidden" name="property" value={prop.id} />
-          <input type="date" name="date" defaultValue={date} className="rounded-md border border-border px-3 py-1.5" />
+          <DateInput name="date" defaultValue={date} className="rounded-md border border-border px-3 py-1.5" />
           <button className="rounded-md border border-border px-3 py-1.5">Xem</button>
         </form>
       </div>

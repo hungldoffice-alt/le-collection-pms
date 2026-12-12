@@ -23,7 +23,7 @@ export function RunAuditButton({ propertyId, businessDate, ready, pendingArrival
   const task = useLongTask();
   const ack = warningCount === 0 || checked;
   // Phase 36: đang chốt ngày thì hỏi lại nếu đóng tab / tải lại trang / bấm sang màn hình khác
-  useUnsavedChanges(task.state === 'running', `Night Audit ngày ${businessDate} đang chạy`);
+  useUnsavedChanges(task.state === 'running', `Night Audit ngày ${fmtDate(businessDate)} đang chạy`);
   const run = async (markNoShows: boolean) => {
     const ok = await ask({ action: 'fo.night_audit', subject: `Ngày kinh doanh ${businessDate}`, typeToConfirm: businessDate, details: ['Ghi tiền phòng đêm nay vào folio, chuyển sang ngày kinh doanh mới. Không hoàn tác được.', ...(markNoShows ? [`Đánh ${pendingArrivals} khách chưa đến là no-show.`] : []), ...(warningCount ? [`Còn ${warningCount} cảnh báo chưa xử lý.`] : [])] });
     if (!ok) return;

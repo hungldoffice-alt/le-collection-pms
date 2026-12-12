@@ -1,4 +1,6 @@
 'use client';
+import { fmtDate } from '@lc/shared';
+import { DateInput } from '@/components/pms/date-input';
 import { NumInput } from '@/components/ui/num-input';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -180,7 +182,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   const overbook = async (roomTypeId: string, baseRate: string) => {
     setErr('');
     if (guest.fullName.trim().length < 2) return setErr('Nhập họ tên khách trước khi nhận bán vượt');
-    const ok = await ask({ action: 'fo.overbook', subject: guest.fullName.trim(), details: [`${stay.checkIn} → ${stay.checkOut}, 1 phòng`, 'Chưa xếp phòng: xếp trước ngày đến, hết phòng thật thì chuyển khách'] });
+    const ok = await ask({ action: 'fo.overbook', subject: guest.fullName.trim(), details: [`${fmtDate(stay.checkIn)} → ${fmtDate(stay.checkOut)}, 1 phòng`, 'Chưa xếp phòng: xếp trước ngày đến, hết phòng thật thì chuyển khách'] });
     if (!ok) return;
     start(async () => {
       const g = Object.fromEntries(Object.entries(guest).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
@@ -214,10 +216,10 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
           <h2 className="font-medium">Ngày ở và nguồn</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <label className="text-xs text-muted-foreground">Ngày đến
-              <input type="date" className={ui.input} min={businessDate} value={stay.checkIn} disabled={walkIn} onChange={(e) => setStay((s) => ({ checkIn: e.target.value, checkOut: s.checkOut > e.target.value ? s.checkOut : addDays(e.target.value, 1) }))} />
+              <DateInput className={ui.input} min={businessDate} value={stay.checkIn} disabled={walkIn} onChange={(e) => setStay((s) => ({ checkIn: e.target.value, checkOut: s.checkOut > e.target.value ? s.checkOut : addDays(e.target.value, 1) }))} />
             </label>
             <label className="text-xs text-muted-foreground">Ngày đi
-              <input type="date" className={ui.input} min={addDays(stay.checkIn, 1)} value={stay.checkOut} onChange={(e) => setStay((s) => ({ ...s, checkOut: e.target.value }))} />
+              <DateInput className={ui.input} min={addDays(stay.checkIn, 1)} value={stay.checkOut} onChange={(e) => setStay((s) => ({ ...s, checkOut: e.target.value }))} />
             </label>
             <label className="text-xs text-muted-foreground">Nguồn đặt
               <select className={ui.input} value={channel} onChange={(e) => setChannel(e.target.value)}>

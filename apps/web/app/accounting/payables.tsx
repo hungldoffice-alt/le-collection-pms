@@ -1,10 +1,11 @@
+import { fmtDate } from '@lc/shared';
 import Link from 'next/link';
 import { vnd, type Aging, type LedgerAccountRow, type PartnerBalances, type PartnerLedger, type Property, type PurchaseInvoiceRow, type SalesAgent, type Supplier } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { CancelInvoiceButton, PurchaseInvoiceForm, SettlementForm, SupplierForm } from './payables-client';
 
-const dmy = (s: string) => s.slice(0, 10).split('-').reverse().join('/');
+const dmy = (s: string | null | undefined) => fmtDate(s);
 const n = (s: string) => (s === '0' ? '' : vnd(s));
 const ACCOUNTS = [['131', 'Phải thu khách hàng'], ['331', 'Phải trả người bán'], ['334', 'Phải trả người lao động'], ['3388', 'Phải trả khác (SC)'], ['1388', 'Phải thu khác'], ['141', 'Tạm ứng']] as const;
 const TYPE_VI: Record<string, string> = { AGENT: 'Đối tác', SUPPLIER: 'Nhà cung cấp', EMPLOYEE: 'Nhân viên', GUEST: 'Khách', NONE: '' };

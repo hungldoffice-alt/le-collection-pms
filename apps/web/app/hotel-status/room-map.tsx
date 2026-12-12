@@ -1,4 +1,5 @@
 'use client';
+import { fmtDate } from '@lc/shared';
 import { useConfirm } from '@/components/pms/confirm';
 import { useCheckIn } from '@/components/pms/check-in';
 import Link from 'next/link';
@@ -230,7 +231,7 @@ function RoomPanel({ r, propertyId, businessDate, access, onDone }: { r: HotelSt
         </Button>
       )}
       {ooo && <OooForm roomId={r.id} from={businessDate} pending={pending} onSubmit={async (to, ticket) => {
-        const ok = await ask({ action: 'hk.ooo', subject: `Phòng ${r.number}`, details: [`Khoá bán từ đêm ${businessDate} đến ngày ${to}`, 'Phòng không bán được và không nhận khách trong thời gian này.', ...(ticket ? [`Phiếu sửa chữa: ${ticket}`] : [])], confirmLabel: 'Báo hỏng phòng' });
+        const ok = await ask({ action: 'hk.ooo', subject: `Phòng ${r.number}`, details: [`Khoá bán từ đêm ${fmtDate(businessDate)} đến ngày ${fmtDate(to)}`, 'Phòng không bán được và không nhận khách trong thời gian này.', ...(ticket ? [`Phiếu sửa chữa: ${ticket}`] : [])], confirmLabel: 'Báo hỏng phòng' });
         if (ok) run(() => roomOutOfOrder(r.id, businessDate, to, ok.reason ?? '', ticket));
       }} />}
       {oos && <OooForm roomId={r.id} from={businessDate} pending={pending} mode="oos" onSubmit={async (until) => {

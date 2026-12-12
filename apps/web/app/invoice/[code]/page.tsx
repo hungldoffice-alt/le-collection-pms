@@ -1,3 +1,4 @@
+import { fmtDateTime } from '@lc/shared';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import QRCode from 'qrcode';
@@ -43,7 +44,7 @@ interface View {
   };
 }
 
-const date = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const date = (iso: string) => fmtDateTime(iso);
 const TITLE = { ORIGINAL: 'HOÁ ĐƠN GIÁ TRỊ GIA TĂNG', REPLACEMENT: 'HOÁ ĐƠN GIÁ TRỊ GIA TĂNG (THAY THẾ)', ADJUSTMENT: 'HOÁ ĐƠN GIÁ TRỊ GIA TĂNG (ĐIỀU CHỈNH)' };
 
 /** Bản thể hiện hoá đơn cho khách tra cứu qua mã QR, đường dẫn trong email. Không cần đăng nhập. */

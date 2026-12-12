@@ -1,4 +1,5 @@
 'use client';
+import { fmtDate } from '@lc/shared';
 import Link from 'next/link';
 import { useState } from 'react';
 import { markReleaseSeenAction } from '@/app/shell-actions';
@@ -6,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import type { ReleaseNote } from '@/lib/release-notes';
 import { ui } from '@/lib/ui';
 
-const dmy = (s: string) => s.split('-').reverse().join('/');
+const dmy = (s: string | null | undefined) => fmtDate(s);
 
 /** Hộp "Có gì mới": hiện một lần sau mỗi lần cập nhật máy, chỉ các mục liên quan đến vai trò của người dùng */
 export function WhatsNew({ notes, latest }: { notes: ReleaseNote[]; latest: string }) {

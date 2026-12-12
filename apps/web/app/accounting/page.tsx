@@ -1,3 +1,5 @@
+import { fmtDate } from '@lc/shared';
+import { DateInput } from '@/components/pms/date-input';
 import Link from 'next/link';
 import { vnd, type GlEntryRow, type LedgerAccountRow, type LedgerBook, type Me, type PeriodRow, type Property, type TrialBalance } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -8,7 +10,7 @@ import { Statements, VatReturn } from './statements';
 
 const TABS = [['journal', 'Nhật ký chung'], ['ledger', 'Sổ cái / sổ quỹ'], ['partners', 'Công nợ'], ['purchases', 'Mua vào'], ['tb', 'Cân đối phát sinh'], ['fs', 'Báo cáo tài chính'], ['vat', 'Thuế GTGT'], ['periods', 'Khoá sổ'], ['accounts', 'Hệ thống tài khoản']] as const;
 const TYPE_VI: Record<string, string> = { PT: 'Phiếu thu', PC: 'Phiếu chi', BC: 'Báo có', BN: 'Báo nợ', NA: 'Night Audit', KC: 'Kết chuyển', TH: 'Tổng hợp' };
-const dmy = (s: string) => s.slice(0, 10).split('-').reverse().join('/');
+const dmy = (s: string | null | undefined) => fmtDate(s);
 const n = (s: string) => (s === '0' ? '' : vnd(s));
 const thisMonth = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 7);
 const monthEnd = (m: string) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10);
@@ -46,8 +48,8 @@ export default async function AccountingPage({ searchParams }: { searchParams: {
               {chainWide && <option value="">Toàn công ty</option>}
               {scopeProps.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-            <input type="date" name="from" defaultValue={from} className="h-11 rounded-md border border-border px-2" />
-            <input type="date" name="to" defaultValue={to} className="h-11 rounded-md border border-border px-2" />
+            <DateInput name="from" defaultValue={from} className="h-11 rounded-md border border-border px-2" />
+            <DateInput name="to" defaultValue={to} className="h-11 rounded-md border border-border px-2" />
             <button className="h-11 rounded-md border border-border px-4">Xem</button>
           </form>
         )}

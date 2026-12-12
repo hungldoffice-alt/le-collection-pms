@@ -1,3 +1,4 @@
+import { fmtDateTime } from '@lc/shared';
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
@@ -7,7 +8,7 @@ import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
 import { DispatchForm, LinenItemForm, ReceiveForm } from './linen-client';
 
-const dt = (s: string) => new Date(s).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' });
+const dt = (s: string) => fmtDateTime(s);
 
 /** Phase 25: giao nhận đồ vải hai chiều với xưởng giặt */
 export default async function LinenPage({ searchParams }: { searchParams: { property?: string } }) {

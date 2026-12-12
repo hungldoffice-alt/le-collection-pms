@@ -1,3 +1,5 @@
+import { dmyText } from '@lc/shared';
+import { DateInput } from '@/components/pms/date-input';
 import Link from 'next/link';
 import type { AuditLogPage, Me, Property } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
@@ -47,8 +49,8 @@ export default async function AuditPage({ searchParams: sp }: { searchParams: SP
           {typeof data !== 'string' && data.entities.map((e) => <option key={e} value={e}>{e}</option>)}
         </select>
         <input name="action" aria-label="Thao tác" defaultValue={sp.action} placeholder="Thao tác, vd checkin" className={ui.input} />
-        <input type="date" name="from" aria-label="Từ ngày" defaultValue={sp.from} className={ui.input} />
-        <input type="date" name="to" aria-label="Đến ngày" defaultValue={sp.to} className={ui.input} />
+        <DateInput name="from" aria-label="Từ ngày" defaultValue={sp.from} className={ui.input} />
+        <DateInput name="to" aria-label="Đến ngày" defaultValue={sp.to} className={ui.input} />
         <button className={ui.primary}>Lọc</button>
       </form>
 
@@ -93,9 +95,9 @@ export default async function AuditPage({ searchParams: sp }: { searchParams: SP
                             {d.slice(0, 6).map((x) => (
                               <li key={x.key} className="break-words">
                                 {x.key && <span className="text-muted-foreground">{x.key}: </span>}
-                                {x.from && <span className="line-through decoration-destructive/60">{x.from}</span>}
+                                {x.from && <span className="line-through decoration-destructive/60">{dmyText(x.from)}</span>}
                                 {x.from && x.to && ' → '}
-                                <span>{x.to}</span>
+                                <span>{x.to ? dmyText(x.to) : x.to}</span>
                               </li>
                             ))}
                             {d.length > 6 && <li className="text-muted-foreground">và {d.length - 6} trường khác</li>}

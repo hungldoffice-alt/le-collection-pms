@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from '@/components/pms/date-input';
 import { useState, useTransition } from 'react';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
@@ -96,8 +97,8 @@ export function PromotionForm({ propertyId }: { propertyId: string }) {
       <label className="flex items-center gap-2"><input type="checkbox" className="size-4" checked={f.stackable} onChange={(e) => setF({ ...f, stackable: e.target.checked })} />Cộng dồn được với mã khác</label>
       <label className="block text-xs text-muted-foreground">Thứ tự áp (nhỏ áp trước)<input className={ui.input} inputMode="numeric" value={f.priority} onChange={(e) => setF({ ...f, priority: digits(e.target.value) })} /></label>
       <div className="grid grid-cols-2 gap-2">
-        <label className="text-xs text-muted-foreground">Đêm ở từ<input type="date" className={ui.input} value={f.stayFrom} onChange={(e) => setF({ ...f, stayFrom: e.target.value })} /></label>
-        <label className="text-xs text-muted-foreground">Đến<input type="date" className={ui.input} min={f.stayFrom || undefined} value={f.stayTo} onChange={(e) => setF({ ...f, stayTo: e.target.value })} /></label>
+        <label className="text-xs text-muted-foreground">Đêm ở từ<DateInput className={ui.input} value={f.stayFrom} onChange={(e) => setF({ ...f, stayFrom: e.target.value })} /></label>
+        <label className="text-xs text-muted-foreground">Đến<DateInput className={ui.input} min={f.stayFrom || undefined} value={f.stayTo} onChange={(e) => setF({ ...f, stayTo: e.target.value })} /></label>
       </div>
       <label className="block text-xs text-muted-foreground">Số đêm tối thiểu<input className={ui.input} inputMode="numeric" value={f.minNights} onChange={(e) => setF({ ...f, minNights: digits(e.target.value) })} /></label>
       <button className={cn(ui.primary, 'w-full')} disabled={pending || !ok} onClick={() => act(() => createPromotion(propertyId, {
@@ -127,8 +128,8 @@ export function PriceForm({ planId, types, bd }: { planId: string; types: { id: 
         {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
       </select>
       <div className="grid grid-cols-2 gap-2">
-        <label className="text-xs text-muted-foreground">Từ ngày<input type="date" className={ui.input} value={f.fromDate} onChange={(e) => setF({ ...f, fromDate: e.target.value, toDate: f.toDate < e.target.value ? e.target.value : f.toDate })} /></label>
-        <label className="text-xs text-muted-foreground">Đến ngày<input type="date" className={ui.input} min={f.fromDate} value={f.toDate} onChange={(e) => setF({ ...f, toDate: e.target.value })} /></label>
+        <label className="text-xs text-muted-foreground">Từ ngày<DateInput className={ui.input} value={f.fromDate} onChange={(e) => setF({ ...f, fromDate: e.target.value, toDate: f.toDate < e.target.value ? e.target.value : f.toDate })} /></label>
+        <label className="text-xs text-muted-foreground">Đến ngày<DateInput className={ui.input} min={f.fromDate} value={f.toDate} onChange={(e) => setF({ ...f, toDate: e.target.value })} /></label>
       </div>
       <input className={ui.input} inputMode="numeric" placeholder={base ? `Giá/đêm (giá công bố ${Number(base).toLocaleString('vi-VN')})` : 'Giá/đêm'} value={f.price} onChange={(e) => setF({ ...f, price: digits(e.target.value) })} aria-label="Giá mỗi đêm" />
       <button className={cn(ui.primary, 'w-full')} disabled={pending || !f.price || !f.roomTypeId} onClick={() => act(() => addPrice(planId, f), 'Đã thêm giá', () => setF({ ...f, price: '' }))}>Thêm giá</button>
@@ -207,7 +208,7 @@ export function FxForm({ bd, currencies }: { bd: string; currencies: string[] })
       <div className="font-medium">Nhập tỷ giá</div>
       <div className="grid grid-cols-2 gap-2">
         <select className={ui.input} value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })} aria-label="Ngoại tệ">{currencies.map((c) => <option key={c}>{c}</option>)}</select>
-        <input type="date" className={ui.input} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} aria-label="Ngày áp dụng" />
+        <DateInput className={ui.input} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} aria-label="Ngày áp dụng" />
       </div>
       <input className={ui.input} inputMode="decimal" placeholder="1 đơn vị = ? VND (VD: 25350)" value={f.rate} onChange={(e) => setF({ ...f, rate: e.target.value.replace(/[^\d.]/g, '') })} aria-label="Tỷ giá" />
       <button className={cn(ui.primary, 'w-full')} disabled={pending || !/^\d+(\.\d{1,4})?$/.test(f.rate) || Number(f.rate) <= 0} onClick={() => act(() => setExchangeRate(f), `Đã lưu tỷ giá ${f.currency}`, () => setF({ ...f, rate: '' }))}>Lưu tỷ giá</button>

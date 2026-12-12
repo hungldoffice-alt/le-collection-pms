@@ -1,4 +1,5 @@
 'use client';
+import { fmtDateTime } from '@lc/shared';
 import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
 import { ExternalLink, FilePlus2, Mail, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
@@ -13,7 +14,7 @@ import { cn } from '@/lib/utils';
 import { adjustInvoice, emailInvoice, issueInvoice, previewFolio, replaceInvoice, retryInvoice, runNow, saveCompany, saveSeries } from './actions';
 import { BUYER_LABEL, KIND_LABEL, STATUS_LABEL, type Buyer, type BuyerType, type Company, type InvoiceRow, type Preview, type Series } from './types';
 
-const vnTime = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const vnTime = (iso: string) => fmtDateTime(iso);
 const STATUS_TONE = { ISSUED: 'success', PENDING: 'warning', FAILED: 'destructive', REPLACED: 'secondary' } as const;
 
 export function RunNowButton({ propertyId }: { propertyId: string }) {

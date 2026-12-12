@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from '@/components/pms/date-input';
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { hasOutlets, hasRooms, PROPERTY_ID_RE, PROPERTY_KINDS, PROPERTY_STATUS, PROPERTY_TRANSITIONS, type PropertyStatusCode } from '@lc/shared';
@@ -130,7 +131,7 @@ export function NewPropertyDialog({ templates }: { templates: PropertySettings[]
               <label className="space-y-1">Thuế GTGT mặc định
                 <select className={ui.input} value={f.vat} onChange={(e) => set('vat', e.target.value)}>{VATS.map((v) => <option key={v} value={v}>{v / 100}%</option>)}</select>
               </label>
-              <label className="space-y-1">Ngày kinh doanh đầu tiên<input name="businessDate" type="date" className={ui.input} value={f.businessDate} onChange={(e) => set('businessDate', e.target.value)} /></label>
+              <label className="space-y-1">Ngày kinh doanh đầu tiên<DateInput name="businessDate" className={ui.input} value={f.businessDate} onChange={(e) => set('businessDate', e.target.value)} /></label>
               <label className="space-y-1">Ký hiệu hoá đơn (2 chữ cuối)<input name="einvoiceSuffix" className={cn(ui.input, 'font-mono')} value={f.suffix} onChange={(e) => set('suffix', e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2))} placeholder="SR" /></label>
             </fieldset>
 

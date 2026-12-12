@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/pms/date-input';
 import Link from 'next/link';
 import type { StockCard } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -23,8 +24,8 @@ export default async function StockCardPage({ searchParams: sp }: { searchParams
       <form className="flex flex-wrap items-end gap-2 text-sm">
         <input type="hidden" name="warehouse" value={sp.warehouse} />
         <input type="hidden" name="item" value={sp.item} />
-        <label className="space-y-1">Từ ngày<input type="date" name="from" defaultValue={from} className="block h-11 rounded-md border px-2" /></label>
-        <label className="space-y-1">Đến ngày<input type="date" name="to" defaultValue={to} className="block h-11 rounded-md border px-2" /></label>
+        <label className="space-y-1">Từ ngày<DateInput name="from" defaultValue={from} className="block h-11 rounded-md border px-2" /></label>
+        <label className="space-y-1">Đến ngày<DateInput name="to" defaultValue={to} className="block h-11 rounded-md border px-2" /></label>
         <button className="h-11 rounded-md border px-3">Xem</button>
       </form>
       <Table>

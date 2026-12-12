@@ -1,3 +1,4 @@
+import { fmtDateTime } from '@lc/shared';
 import Link from 'next/link';
 import type { PositionRow, Property, UserRow } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
@@ -10,7 +11,7 @@ import { NewUserDialog, UserDialog } from '../admin-client';
 import { ROLE_VI } from '../labels';
 
 type SP = { q?: string; status?: string };
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Chưa đăng nhập');
+const when = (iso: string | null) => (iso ? fmtDateTime(iso) : 'Chưa đăng nhập');
 
 /** Tài khoản người dùng (theo quy chế Smile): cấp theo chức danh, kiêm nhiệm, khoá khi nghỉ việc */
 export default async function UsersPage({ searchParams: sp }: { searchParams: SP }) {

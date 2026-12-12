@@ -1,3 +1,4 @@
+import { fmtDateTime } from '@lc/shared';
 import type { SecurityAlert } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { AckButton } from './ack-button';
@@ -8,7 +9,7 @@ const KIND: Record<string, string> = {
   VOID_REFUND_BURST: 'Huỷ, hoàn, giảm giá dồn dập',
   OFF_HOURS_SENSITIVE: 'Thao tác nhạy cảm ngoài giờ',
 };
-const fmt = (s: string) => new Date(s).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' });
+const fmt = (s: string) => fmtDateTime(s);
 
 /** Phase 23: cảnh báo bất thường dựng từ nhật ký thao tác. Quản lý có quyền SYS.SECURITY xem và đánh dấu đã xử lý. */
 export default async function SecurityPage({ searchParams }: { searchParams: { all?: string } }) {

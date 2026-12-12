@@ -1,9 +1,10 @@
+import { fmtDate } from '@lc/shared';
 import { API_URL, type Me } from '@/lib/api';
 import { itemsFor, RELEASE_NOTES } from '@/lib/release-notes';
 import { api } from '@/lib/server-api';
 
 export const metadata = { title: 'Có gì mới' };
-const dmy = (s: string) => s.split('-').reverse().join('/');
+const dmy = (s: string | null | undefined) => fmtDate(s);
 
 /** Lịch sử cập nhật hệ thống; mặc định chỉ mục liên quan đến vai trò, ?all=1 xem hết */
 export default async function WhatsNewPage({ searchParams }: { searchParams: { all?: string } }) {

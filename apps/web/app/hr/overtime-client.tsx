@@ -1,4 +1,5 @@
 'use client';
+import { fmtDate } from '@lc/shared';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { ClockPolicy, PendingOt } from '@/lib/api';
@@ -22,7 +23,7 @@ export function OtRow({ r, names, canDecide }: { r: PendingOt; names: Record<str
     <li className="space-y-2 p-3 text-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-medium">{r.employee.fullName} <span className="text-muted-foreground">({r.employee.code}, {r.employee.department})</span></span>
-        <span>{r.date} · {hm(r.checkIn)}–{hm(r.checkOut)}</span>
+        <span>{fmtDate(r.date)} · {hm(r.checkIn)}–{hm(r.checkOut)}</span>
       </div>
       {r.workedPropertyId !== r.homePropertyId && <p className="text-xs text-muted-foreground">Điều động: làm tại {names[r.workedPropertyId] ?? r.workedPropertyId}, cơ sở chính {names[r.homePropertyId] ?? r.homePropertyId}</p>}
       <p>Đề nghị: quá ca {r.otRequestedMinutes} phút, làm đêm (22:00–06:00) {r.nightRequestedMinutes} phút.</p>

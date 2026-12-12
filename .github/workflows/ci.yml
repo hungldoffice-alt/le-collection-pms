@@ -50,6 +50,8 @@ jobs:
 
       - name: Rò sự kiện trên web (WebSocket, listener, interval)
         run: node scripts/check-web-listeners.mjs
+      - name: Ngày hiển thị dd/mm/yyyy
+        run: node scripts/check-date-format.mjs
       - run: pnpm install --frozen-lockfile
       - name: Giấy phép thư viện (chặn GPL / AGPL / SSPL)
         run: node scripts/check-licenses.mjs

@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from '@/components/pms/date-input';
 import { useState, useTransition } from 'react';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
@@ -29,12 +30,12 @@ export function LeaseForm({ pid }: { pid: string }) {
       <input className={ui.input} placeholder="Bên cho thuê" {...f.bind('lessor')} />
       <input className={ui.input} placeholder="Số hợp đồng" {...f.bind('contractNo')} />
       <input className={ui.input} placeholder="Tiền thuê / tháng (VND)" inputMode="numeric" {...f.bind('monthlyRent')} />
-      <label className="text-xs">Bắt đầu<input type="date" className={ui.input} {...f.bind('startDate')} /></label>
-      <label className="text-xs">Hết hạn<input type="date" className={ui.input} {...f.bind('endDate')} /></label>
+      <label className="text-xs">Bắt đầu<DateInput className={ui.input} {...f.bind('startDate')} /></label>
+      <label className="text-xs">Hết hạn<DateInput className={ui.input} {...f.bind('endDate')} /></label>
       <input className={ui.input} placeholder="Tăng giá % (vd 5)" inputMode="decimal" {...f.bind('escalationPct')} />
       <input className={ui.input} placeholder="Tăng mỗi bao nhiêu tháng" inputMode="numeric" {...f.bind('escalationEveryMonths')} />
       <input className={ui.input} placeholder="Tiền cọc (VND)" inputMode="numeric" {...f.bind('depositAmount')} />
-      <label className="text-xs">Ngày đặt cọc<input type="date" className={ui.input} {...f.bind('depositPaidOn')} /></label>
+      <label className="text-xs">Ngày đặt cọc<DateInput className={ui.input} {...f.bind('depositPaidOn')} /></label>
       <Submit label="Thêm hợp đồng thuê" onRun={async () => {
         const { escalationPct, escalationEveryMonths, ...rest } = f.v;
         const r = await addLease(pid, { ...clean(rest), escalationBp: escalationPct ? Math.round(Number(escalationPct) * 100) : 0, escalationEveryMonths: Number(escalationEveryMonths || 12) });
@@ -52,7 +53,7 @@ export function ReadingForm({ pid }: { pid: string }) {
     <div className="flex flex-wrap items-end gap-2">
       <select className={cn(ui.input, 'w-28')} {...f.bind('meter')}><option value="ELECTRIC">Điện</option><option value="WATER">Nước</option><option value="GAS">Gas</option></select>
       <input className={cn(ui.input, 'w-28')} placeholder="Mã đồng hồ" {...f.bind('meterCode')} />
-      <input type="date" className={cn(ui.input, 'w-40')} {...f.bind('readingDate')} />
+      <DateInput className={cn(ui.input, 'w-40')} {...f.bind('readingDate')} />
       <input className={cn(ui.input, 'w-32')} placeholder="Chỉ số" inputMode="decimal" {...f.bind('reading')} />
       <input className={cn(ui.input, 'w-32')} placeholder="Đơn giá (VND)" inputMode="numeric" {...f.bind('unitCost')} />
       <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={reset} onChange={(e) => setReset(e.target.checked)} />Đồng hồ mới</label>
@@ -67,7 +68,7 @@ export function InterCompanyForm({ props }: { props: { id: string; name: string 
     <div className="flex flex-wrap items-end gap-2">
       <label className="text-xs">Cơ sở cung cấp<select className={ui.input} {...f.bind('fromPropertyId')}>{props.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       <label className="text-xs">Cơ sở nhận<select className={ui.input} {...f.bind('toPropertyId')}>{props.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-      <input type="date" className={cn(ui.input, 'w-40')} {...f.bind('postingDate')} />
+      <DateInput className={cn(ui.input, 'w-40')} {...f.bind('postingDate')} />
       <input className={cn(ui.input, 'w-36')} placeholder="Số tiền (VND)" inputMode="numeric" {...f.bind('amount')} />
       <input className={cn(ui.input, 'w-64')} placeholder="Nội dung, vd Giặt là tháng 12" {...f.bind('description')} />
       <Submit label="Ghi phân bổ nội bộ" onRun={async () => { const r = await addInterCompany(clean(f.v)); if (!r.error) f.reset(); return r; }} />

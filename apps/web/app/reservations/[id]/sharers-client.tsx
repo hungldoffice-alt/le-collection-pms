@@ -1,4 +1,5 @@
 'use client';
+import { fmtDateTime } from '@lc/shared';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { ReservationOverview } from '@/lib/api';
@@ -22,7 +23,7 @@ export function SharersPanel({ r }: { r: ReservationOverview }) {
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <div>
                 <div className="font-medium">{s.fullName} <span className="text-xs text-muted-foreground">{s.nationality}{s.room ? ` · phòng ${s.room}` : ''}</span></div>
-                <div className="text-xs text-muted-foreground">{f ? `Folio riêng${f.status === 'CLOSED' ? ' (đã đóng)' : ''}` : 'Dùng folio chung'}{s.leftAt ? ` · đã tách lúc ${new Date(s.leftAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}` : ''}</div>
+                <div className="text-xs text-muted-foreground">{f ? `Folio riêng${f.status === 'CLOSED' ? ' (đã đóng)' : ''}` : 'Dùng folio chung'}{s.leftAt ? ` · đã tách lúc ${fmtDateTime(s.leftAt)}` : ''}</div>
               </div>
               {!s.leftAt && r.status === 'CHECKED_IN' && (
                 <button className={ui.small} disabled={pending} onClick={() => start(async () => { setErr(''); const x = await breakShare(r.id, s.id); if (x.error) return setErr(x.error); router.refresh(); })}>Tách (trả phòng trước)</button>

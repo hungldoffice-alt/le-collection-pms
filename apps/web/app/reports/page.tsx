@@ -1,3 +1,5 @@
+import { fmtDateTime } from '@lc/shared';
+import { DateInput } from '@/components/pms/date-input';
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { Download } from 'lucide-react';
@@ -105,12 +107,12 @@ export default async function ReportsPage({ searchParams: sp }: { searchParams: 
                     {hotels.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
                 </label>
-                {def.params.includes('date') && <label className="text-xs text-muted-foreground">Ngày<input type="date" name="date" defaultValue={result?.params.date ?? sp.date} className={ui.input} /></label>}
-                {def.params.includes('asOf') && <label className="text-xs text-muted-foreground">Tính đến ngày<input type="date" name="asOf" defaultValue={result?.params.date ?? sp.asOf} className={ui.input} /></label>}
+                {def.params.includes('date') && <label className="text-xs text-muted-foreground">Ngày<DateInput name="date" defaultValue={result?.params.date ?? sp.date} className={ui.input} /></label>}
+                {def.params.includes('asOf') && <label className="text-xs text-muted-foreground">Tính đến ngày<DateInput name="asOf" defaultValue={result?.params.date ?? sp.asOf} className={ui.input} /></label>}
                 {def.params.includes('range') && (
                   <>
-                    <label className="text-xs text-muted-foreground">Từ ngày<input type="date" name="from" defaultValue={result?.params.from ?? sp.from} className={ui.input} /></label>
-                    <label className="text-xs text-muted-foreground">Đến ngày<input type="date" name="to" defaultValue={result?.params.to ?? sp.to} className={ui.input} /></label>
+                    <label className="text-xs text-muted-foreground">Từ ngày<DateInput name="from" defaultValue={result?.params.from ?? sp.from} className={ui.input} /></label>
+                    <label className="text-xs text-muted-foreground">Đến ngày<DateInput name="to" defaultValue={result?.params.to ?? sp.to} className={ui.input} /></label>
                   </>
                 )}
                 <button className={ui.primary}>Xem báo cáo</button>
@@ -150,7 +152,7 @@ export default async function ReportsPage({ searchParams: sp }: { searchParams: 
                       </table>
                     </div>
                   )}
-                  <p className="hidden text-2xs text-muted-foreground print:block">In lúc {new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>
+                  <p className="hidden text-2xs text-muted-foreground print:block">In lúc {fmtDateTime(new Date())}</p>
                 </article>
               )}
             </>
