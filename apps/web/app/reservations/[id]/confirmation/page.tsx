@@ -104,8 +104,8 @@ export default async function ConfirmationPage({ params, searchParams }: { param
         {row('nightsCount', String(r.nights))}
         {row('guests', guests)}
         {row('mealPlan', t(`meal${r.mealPlan}` as PrintKey))}
-        {(r.guest.phone || r.guest.email) && row('contact', [r.guest.phone, r.guest.email].filter(Boolean).join(' · '), true)}
         {r.arrival.eta && row('eta', r.arrival.eta)}
+        {(r.guest.phone || r.guest.email) && row('contact', [r.guest.phone, r.guest.email].filter(Boolean).join(' · '), true)}
         {r.arrival.arrivalFlight && row('arrivalFlight', r.arrival.arrivalFlight)}
         {r.arrival.pickup && row('airportPickup', t('yes'))}
         {r.agent && row('company', r.agent.name)}
