@@ -37,6 +37,33 @@ const fingerprint = (o: { roomId?: string | null; fullName: string; gender?: Gen
  * (khách Việt Nam: thông báo lưu trú; khách nước ngoài: khai báo tạm trú mẫu NA17), rồi đánh dấu đã khai báo.
  * Nhận phòng không bị chặn khi thiếu giấy tờ, nhưng danh sách sẽ báo đỏ cho tới khi khai báo xong.
  */
+/** Chuẩn hoá một người ở (dùng chung cho lễ tân nhập và khách tự khai qua liên kết nhận phòng trước, Phase 167) */
+export function normalizeOccupant(o: OccupantInput, i: number, roomIds: Set<string>, onlyRoom: string | null) {
+  const roomId = o.roomId ?? onlyRoom;
+  if (roomId && !roomIds.has(roomId)) throw new BadRequestException(`Người thứ ${i + 1}: phòng không thuộc đặt phòng này`);
+  const idNumber = o.idNumber?.replace(/\s+/g, '').toUpperCase() || null;
+  const idType = o.idType ?? (idNumber ? (o.nationality === 'VN' ? IdDocType.CCCD : IdDocType.PASSPORT) : null);
+  if (idType === IdDocType.CCCD && idNumber && !/^\d{12}$/.test(idNumber)) throw new BadRequestException(`Người thứ ${i + 1}: số CCCD/định danh phải đủ 12 chữ số`);
+  if (idType === IdDocType.PASSPORT && idNumber && !/^[A-Z0-9]{5,20}$/.test(idNumber)) throw new BadRequestException(`Người thứ ${i + 1}: số hộ chiếu không hợp lệ`);
+  const dob = day(o.dateOfBirth);
+  if (dob && (dob > new Date() || dob < new Date('1900-01-01'))) throw new BadRequestException(`Người thứ ${i + 1}: ngày sinh không hợp lệ`);
+  const foreign = o.nationality !== 'VN';
+  return {
+    roomId,
+    isPrimary: !!o.isPrimary,
+    fullName: o.fullName.trim().replace(/\s+/g, ' '),
+    gender: o.gender ?? null,
+    dateOfBirth: dob,
+    nationality: o.nationality,
+    idType,
+    idNumber,
+    address: foreign ? null : o.address?.trim() || null,
+    visaType: foreign ? o.visaType?.trim() || null : null,
+    entryDate: foreign ? day(o.entryDate) : null,
+    entryPort: foreign ? o.entryPort?.trim() || null : null,
+  };
+}
+
 @Injectable()
 export class ResidenceService {
   constructor(
@@ -72,7 +99,7 @@ export class ResidenceService {
       if (res.guest.anonymizedAt) throw new ConflictException('Khách đã được ẩn danh theo yêu cầu, không nhập lại dữ liệu cá nhân được');
       if (res.status === ReservationStatus.CANCELLED || res.status === ReservationStatus.NO_SHOW) throw new ConflictException(`Đặt phòng đã ${res.status === ReservationStatus.CANCELLED ? 'huỷ' : 'no-show'}`);
       const roomIds = new Set(res.rooms.map((r) => r.roomId));
-      const list = dto.occupants.map((o, i) => this.normalize(o, i, roomIds, res.rooms.length === 1 ? res.rooms[0].roomId : null));
+      const list = dto.occupants.map((o, i) => normalizeOccupant(o, i, roomIds, res.rooms.length === 1 ? res.rooms[0].roomId : null));
       const primaries = list.filter((o) => o.isPrimary).length;
       if (primaries > 1) throw new BadRequestException('Chỉ một người là khách chính');
       if (primaries === 0 && list.length > 0) list[0].isPrimary = true;
@@ -233,32 +260,6 @@ export class ResidenceService {
       await this.audit.log(tx, { actor, propertyId, action: 'residence.declare', entity: 'property', entityId: propertyId, after: { marked: n.count }, sensitive: true });
       return { marked: n.count, declaredAt: now };
     });
-  }
-
-  private normalize(o: OccupantInput, i: number, roomIds: Set<string>, onlyRoom: string | null) {
-    const roomId = o.roomId ?? onlyRoom;
-    if (roomId && !roomIds.has(roomId)) throw new BadRequestException(`Người thứ ${i + 1}: phòng không thuộc đặt phòng này`);
-    const idNumber = o.idNumber?.replace(/\s+/g, '').toUpperCase() || null;
-    const idType = o.idType ?? (idNumber ? (o.nationality === 'VN' ? IdDocType.CCCD : IdDocType.PASSPORT) : null);
-    if (idType === IdDocType.CCCD && idNumber && !/^\d{12}$/.test(idNumber)) throw new BadRequestException(`Người thứ ${i + 1}: số CCCD/định danh phải đủ 12 chữ số`);
-    if (idType === IdDocType.PASSPORT && idNumber && !/^[A-Z0-9]{5,20}$/.test(idNumber)) throw new BadRequestException(`Người thứ ${i + 1}: số hộ chiếu không hợp lệ`);
-    const dob = day(o.dateOfBirth);
-    if (dob && (dob > new Date() || dob < new Date('1900-01-01'))) throw new BadRequestException(`Người thứ ${i + 1}: ngày sinh không hợp lệ`);
-    const foreign = o.nationality !== 'VN';
-    return {
-      roomId,
-      isPrimary: !!o.isPrimary,
-      fullName: o.fullName.trim().replace(/\s+/g, ' '),
-      gender: o.gender ?? null,
-      dateOfBirth: dob,
-      nationality: o.nationality,
-      idType,
-      idNumber,
-      address: foreign ? null : o.address?.trim() || null,
-      visaType: foreign ? o.visaType?.trim() || null : null,
-      entryDate: foreign ? day(o.entryDate) : null,
-      entryPort: foreign ? o.entryPort?.trim() || null : null,
-    };
   }
 
   private view(o: OccupantRow) {

@@ -116,7 +116,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
 
   /** Khoá mọi phòng của hạng (theo id) rồi chọn phòng đầu tiên trống cả kỳ, kể cả phòng liên kết (villa).
    *  Bỏ qua phòng có khoá cửa đang mất kết nối chưa xử lý (Phase 151). */
-  private async pickFreeRoom(tx: Tx, propertyId: string, roomTypeId: string, checkIn: string, checkOut: string) {
+  async pickFreeRoom(tx: Tx, propertyId: string, roomTypeId: string, checkIn: string, checkOut: string) {
     const blocked = await lockBlockedRoomIds(tx, propertyId);
     const rooms = (await tx.room.findMany({ where: { propertyId, roomTypeId, isActive: true }, orderBy: { number: 'asc' }, select: { id: true } })).filter((r) => !blocked.has(r.id));
     if (!rooms.length) return null;
@@ -208,7 +208,8 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     const unlock = await this.redis.tryLock('hold-sweeper', 25_000);
     if (!unlock) return 0;
     try {
-      const due = await this.prisma.reservation.findMany({ where: { status: ReservationStatus.TENTATIVE, holdExpiresAt: { lt: now } }, select: { id: true }, take: 200 });
+      // Phase 166: giữ phòng chờ cọc (soft hold) có bộ quét riêng, khoá theo thứ tự payment_requests → soft_holds → rooms
+      const due = await this.prisma.reservation.findMany({ where: { status: ReservationStatus.TENTATIVE, holdExpiresAt: { lt: now }, softHold: { is: null } }, select: { id: true }, take: 200 });
       let n = due.length ? await this.expire(due.map((d) => d.id), 'Hết thời gian giữ phòng online') : 0;
       const unpaid = await this.prisma.reservation.findMany({
         where: { status: ReservationStatus.CONFIRMED, channel: 'WEB', holdExpiresAt: { lt: now }, folios: { none: { payments: { some: {} } } } },

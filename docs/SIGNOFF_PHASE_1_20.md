@@ -44,10 +44,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #118 `fix/hardening-137-140` | 137–140 | Đã gộp |
 | #119 `fix/hardening-141-144` | 141–144 | Đã gộp |
 | #120 `fix/hardening-145-148` | 145–148 | Đã gộp |
-| #121 `fix/hardening-149-152` | 149–152 | Chờ gộp |
-| #122 `fix/hardening-153-156` | 153–156 | Chờ gộp |
-| #123 `fix/hardening-157-160` | 157–160 | Chờ gộp |
-| PR này `fix/hardening-161-164` | 161–164 | Chờ gộp |
+| #121 `fix/hardening-149-152` | 149–152 | Đã gộp |
+| #122 `fix/hardening-153-156` | 153–156 | Đã gộp |
+| #123 `fix/hardening-157-160` | 157–160 | Đã gộp |
+| #124 `fix/hardening-161-164` | 161–164 | Đã gộp |
+| #126 `fix/ui-audit-8-modules` | Rà giao diện 13/12 | Chờ gộp |
+| PR này `fix/hardening-165-168` | 165–168 | Chờ gộp |
 
 ## Ma trận kiểm soát
 
@@ -405,6 +407,10 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 163 | Trả tiền giữ lại chỉ khi qua hạn bảo hành, không còn lỗi mở | hạn bảo hành từ nghiệm thu hoàn thành + `defect_liability_months`; `capex_snags` (không xoá, đóng thì khoá `SNAG_LOCKED`); `release` 409 `RETENTION_NOT_DUE` / `RETENTION_OPEN_SNAGS`, cần `FA.CAPEX.RETENTION`, nhật ký nhạy cảm | `hardening-42.spec.ts` (P163) |
 | 164 | Mở bán dần 30% → 60% → 100% số phòng | `property_ramp_stages`; `assertRampTx` trong `InventoryService.hold` (mọi đường giữ phòng) đếm đêm OCCUPIED, khoá advisory theo cơ sở → 409 `RAMP_CAP_EXCEEDED`; không bán vượt khi đang mở bán dần (`RAMP_NO_OVERBOOK`); giai đoạn đã bắt đầu khoá (`RAMP_PAST_LOCKED`); `RAMP_GUARD` | `hardening-42.spec.ts` (P164), vitest |
 | 164 | Kế hoạch tuyển trước khai trương theo bộ phận và mốc | `preopening_hiring_plans`; đã nhận việc theo bộ phận và ngày vào làm; bộ quét nhân sự tạo `PREOPENING_HIRING_GAP` khi thiếu người còn ≤ `PREOPENING_HIRING_ALERT_DAYS` ngày hoặc quá mốc | `hardening-42.spec.ts` (P164) |
+| 165 | Hộp thư khách hợp nhất Zalo OA / WhatsApp / chat web | `omnichannel/guest-inbox.ts`: webhook Zalo kiểm `X-ZEvent-Signature` (sha256 app_id + nội dung thô + timestamp + khoá OA, lệch giờ > 10 phút từ chối), WhatsApp kiểm `X-Hub-Signature-256` (HMAC app secret) và xác minh `hub.verify_token`; tin trùng bỏ qua (UNIQUE cuộc trò chuyện + mã tin); tự gắn hồ sơ khi số điện thoại / email khớp đúng một hồ sơ; trả lời chặn ngoài khung kênh (Zalo 48 giờ, WhatsApp 24 giờ) 409 `INBOX_WINDOW_CLOSED`; STOP / HỦY / DỪNG đặt `guests.marketing_opt_out_at`; chat web có mã phiên 32 ký tự, giới hạn theo IP, cần đồng ý xử lý dữ liệu; ẩn danh khách xoá nội dung tin | `hardening-43.spec.ts` (P165), vitest phase-165-168 |
+| 166 | Giữ phòng 15 phút kèm VietQR cọc, tự nhả khi hết giờ | `omnichannel/soft-hold.ts`: đặt phòng TENTATIVE có đêm phòng thật (không bán trùng, kể cả kênh đọc tồn PMS), `soft_holds` + mã VietQR hết hạn cùng lúc; tiền về qua webhook ngân hàng → `convertSoftHoldTx` xác nhận trong cùng giao dịch ghi tiền; bộ quét 30 giây nhả phòng, huỷ mã cọc; khoá theo thứ tự payment_requests → soft_holds → rooms; bộ quét giữ phòng online bỏ qua lượt giữ chờ cọc; mỗi khách một lượt (`SOFTHOLD_ACTIVE_EXISTS`), mỗi nhân viên tối đa `SOFT_HOLD_MAX_PER_USER` | `hardening-43.spec.ts` (P166) |
+| 167 | Liên kết nhận phòng trước 48 giờ trước ngày đến | `omnichannel/prearrival.ts`: tin `PREARRIVAL_CHECKIN` kèm `/checkin/<mã>`; khách tự khai người ở (`stay_occupants.self_reported`, điền sẵn khai báo lưu trú, không ghi đè hồ sơ khách, không trả lại số giấy tờ), giờ đến, chuyến bay, xin xe đón (lệnh xe REQUESTED, không tạo trùng), đặt trước spa (yêu cầu khách chờ xác nhận); lễ tân đã nhập người ở thì khoá (`PREARRIVAL_LOCKED`); cần đồng ý dùng giấy tờ cho khai báo lưu trú | `hardening-43.spec.ts` (P167) |
+| 168 | Mời khách cũ quay lại 90 / 180 ngày, chỉ kênh trực tiếp | `omnichannel/winback.ts`: mỗi ngày phát mã riêng `WBxxxxxx` (UNIQUE khách + mốc + lần ở, không phát trùng) cho khách đã đồng ý nhận tin, chưa quay lại, không nhắn ngừng; tin `WINBACK_90 / WINBACK_180` qua hộp thư đi; mã đổi sang khuyến mãi của chương trình chỉ cho kênh trực tiếp (`WINBACK_DIRECT_ONLY`), đúng khách (`WINBACK_GUEST_MISMATCH`), một lần (`WINBACK_USED`, khoá FOR UPDATE); báo cáo tỉ lệ đổi mã, doanh thu, hoa hồng OTA tránh được, khách cũ đặt lại trực tiếp so với OTA | `hardening-43.spec.ts` (P168) |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
@@ -413,6 +419,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 165–168 (không làm lại)
+- Hộp thư đi tin khách (ZNS / WhatsApp / email, giờ gửi 8–21h, mẫu tin theo loại) và tin trước ngày đến (Phase 54); số điện thoại chuẩn E.164, không lộ đường dẫn nội bộ (Phase 42).
+- Mã VietQR động theo folio, webhook SePay / Casso tự gạch nợ, không ghi trùng (Phase 37); giữ phòng online có hạn (trang /book).
+- Hồ sơ khách gộp, giá trị trọn đời (Phase 112), đồng ý xử lý dữ liệu và ẩn danh (Luật BVDLCN).
+- Khai báo lưu trú, quét CCCD / hộ chiếu trên trình duyệt (PR 60); đưa đón sân bay; yêu cầu khách có hạn xử lý; khuyến mãi theo mã, mỗi khách một lần (Phase 157).
 
 ### Đã có sẵn trước Phase 161–164 (không làm lại)
 - Dự án cải tạo có ngân sách, mốc thanh toán, biên bản nghiệm thu có bản scan, hoá đơn của mốc chưa nghiệm thu không trả được, phòng thi công tạm ngừng (Phase 85).
@@ -752,6 +764,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 162 không có thư mục `compliance/` mới: làm trong `config/` (opening-readiness.ts) cạnh luồng thêm cơ sở. Spec gọi `ACTIVE_SELLING` và `SUPER_ADMIN`; trạng thái thật là `ACTIVE`, vai trò ký là quản trị toàn chuỗi (không có SUPER_ADMIN). Thử OTA chỉ kiểm cấu hình trong PMS, không gọi sang OTA (quy tắc chỉ đọc).
 - 163 không có thư mục `procurement/` mới: làm trong `capex/` (capex-retention.ts) và bộ chặn trả 331 có sẵn. Tiền giữ lại không có bút toán riêng (vẫn trong 331, chỉ bị chặn khi trả); trả một lần cả dự án. Chưa hỗ trợ bảo lãnh bảo hành ngân hàng thay tiền giữ lại.
 - 164 không có thư mục `rates/` mới cho trần: kiểm trong `reservations/` (ramp-up.ts, gọi từ `InventoryService.hold`); trần theo cả cơ sở, không theo hạng phòng; không tự đóng / mở bán trên kênh OTA. Tuyển dụng trong `hr/` (preopening-hiring.ts).
+- 165–168 không rải vào `guests/`, `notifications/`, `rates/`, `events/` như spec ghi: gộp một thư mục `omnichannel/` (hộp thư, giữ phòng, nhận phòng trước, mời quay lại) vì dùng chung cuộc trò chuyện, mã cọc và hộp thư đi. Spec gọi `GoldenGuestProfile`: dùng hồ sơ khách gộp có sẵn (`goldenProfile`). Giữ phòng 15 phút không đẩy tồn lên OTA (OneCMS chỉ đọc): chỉ chặn bán trùng trong PMS. Zalo OA và WhatsApp cần anh khai webhook và khoá; chưa khai thì webhook trả 503, phần còn lại vẫn chạy.
 
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
@@ -887,3 +900,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Phase 162: danh mục hạng mục riêng ngoài 7 hạng mục bắt buộc; ai ở quản trị toàn chuỗi ký; cơ sở chưa có bếp có cần VSATTP không.
 - Phase 163: mức giữ lại chuẩn (`CAPEX_RETENTION_BP` 5%) và thời hạn bảo hành (12 tháng) theo hợp đồng nhà thầu; ai được trả tiền giữ lại (`FA.CAPEX.RETENTION`).
 - Phase 164: các giai đoạn mở bán dần của cơ sở mới (gợi ý 30% → 60% → 100% mỗi 2 tuần); kế hoạch tuyển từng bộ phận và ngày cần đủ người.
+- Phase 165: khoá OA Zalo (`ZALO_OA_SECRET_KEY`), app secret và verify token WhatsApp Business (`WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`), ai trực hộp thư ngoài giờ.
+- Phase 166: thời gian giữ (mặc định 15 phút) và mức cọc (mặc định tiền đêm đầu).
+- Phase 167: nội dung mẫu tin `PREARRIVAL_CHECKIN` (Việt / Anh), điểm đón sân bay, giá xe đón.
+- Phase 168: mã khuyến mãi cho khách quay lại (vd giảm 10%), số ngày mã còn hạn, nội dung mẫu tin `WINBACK_90` / `WINBACK_180`.

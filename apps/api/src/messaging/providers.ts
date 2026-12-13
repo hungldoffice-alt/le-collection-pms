@@ -29,7 +29,8 @@ export class ZnsProvider {
     return !!(process.env.ZALO_APP_ID && process.env.ZALO_APP_SECRET && (process.env.ZALO_REFRESH_TOKEN || process.env.ZALO_ACCESS_TOKEN));
   }
 
-  private async token(force = false): Promise<string> {
+  /** Phase 165: dùng chung cho tin tư vấn (CS) trong hộp thư Zalo OA */
+  async token(force = false): Promise<string> {
     const row = await this.prisma.zaloToken.findUnique({ where: { id: 'oa' } });
     if (row && !force && row.expiresAt.getTime() > Date.now() + 5 * 60_000) return row.accessToken;
     if (!row && !force && process.env.ZALO_ACCESS_TOKEN) return process.env.ZALO_ACCESS_TOKEN;
@@ -50,7 +51,7 @@ export class ZnsProvider {
   async send(phone84: string, templateId: string, vars: TemplateVars, trackingId: string): Promise<SendResult> {
     if (!this.configured()) return { ok: false, error: 'Chưa cấu hình Zalo OA (ZALO_APP_ID, ZALO_APP_SECRET, ZALO_REFRESH_TOKEN)', permanent: true };
     // Tham số ZNS là chuỗi, tối đa 30 ký tự với tên khách; cắt bớt để không bị Zalo từ chối
-    const data = Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, String(v ?? '').slice(0, k === 'survey_url' ? 200 : 100)]));
+    const data = Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, String(v ?? '').slice(0, k.endsWith('_url') ? 200 : 100)]));
     const body = JSON.stringify({ phone: phone84, template_id: templateId, template_data: data, tracking_id: trackingId, ...(process.env.ZNS_MODE === 'development' ? { mode: 'development' } : {}) });
     const call = async (token: string) => {
       const r = await this.http('https://business.openapi.zalo.me/message/template', { method: 'POST', headers: { 'content-type': 'application/json', access_token: token }, body });

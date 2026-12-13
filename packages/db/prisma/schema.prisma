@@ -83,6 +83,7 @@ model Property {
   readinessItems PropertyReadinessItem[]
   rampStages     PropertyRampStage[]
   hiringPlans    PreopeningHiringPlan[]
+  winbackSetting WinbackSetting?
 
   @@map("properties")
 }
@@ -213,48 +214,53 @@ model RoomNight {
 // ---------------------------------------------------------------- Khách, đặt phòng
 
 model Guest {
-  id              String           @id @default(uuid()) @db.Uuid
-  fullName        String           @map("full_name")
-  phone           String?
-  email           String?
-  nationality     String?
-  idType          String?          @map("id_type") // CCCD, PASSPORT
-  idNumber        String?          @map("id_number")
-  dateOfBirth     DateTime?        @map("date_of_birth") @db.Date
-  gender          Gender?
-  address         String? // nơi thường trú (khách Việt Nam)
-  consentAt       DateTime?        @map("consent_at") // đồng ý xử lý dữ liệu (Luật BVDLCN 2025)
-  anonymizedAt    DateTime?        @map("anonymized_at")
+  id                String           @id @default(uuid()) @db.Uuid
+  fullName          String           @map("full_name")
+  phone             String?
+  email             String?
+  nationality       String?
+  idType            String?          @map("id_type") // CCCD, PASSPORT
+  idNumber          String?          @map("id_number")
+  dateOfBirth       DateTime?        @map("date_of_birth") @db.Date
+  gender            Gender?
+  address           String? // nơi thường trú (khách Việt Nam)
+  consentAt         DateTime?        @map("consent_at") // đồng ý xử lý dữ liệu (Luật BVDLCN 2025)
+  anonymizedAt      DateTime?        @map("anonymized_at")
   /// Phase 97: lần cuối giấy tờ được ghi / quét (giữ lại sau khi xoá số giấy tờ theo hạn lưu) và lúc đã xoá
-  idVerifiedAt    DateTime?        @map("id_verified_at")
-  idVerifiedBy    String?          @map("id_verified_by")
-  idPurgedAt      DateTime?        @map("id_purged_at")
-  createdAt       DateTime         @default(now()) @map("created_at")
-  privacyRequests PrivacyRequest[]
+  idVerifiedAt      DateTime?        @map("id_verified_at")
+  idVerifiedBy      String?          @map("id_verified_by")
+  idPurgedAt        DateTime?        @map("id_purged_at")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  privacyRequests   PrivacyRequest[]
   /// CRM: hạng khách thân thiết / VIP (VIP1 thấp nhất, VIP3 cao nhất), nhãn tự do, sở thích, ghi chú nội bộ
-  vip             String?
-  tags            String[]         @default([])
-  preferences     String?
-  notes           String?
+  vip               String?
+  tags              String[]         @default([])
+  preferences       String?
+  notes             String?
   /// Khách không nhận (blacklist): lễ tân thấy cảnh báo khi đặt và nhận phòng
-  blacklisted     Boolean          @default(false)
-  blacklistReason String?          @map("blacklist_reason")
+  blacklisted       Boolean          @default(false)
+  blacklistReason   String?          @map("blacklist_reason")
+  /// Phase 168: khách không muốn nhận tin quảng bá (mã mời quay lại): nhắn STOP / HỦY hoặc lễ tân đánh dấu
+  marketingOptOutAt DateTime?        @map("marketing_opt_out_at")
   /// Hồ sơ trùng đã gộp vào hồ sơ này; giữ lại dòng để tra cứu, không còn đặt phòng nào trỏ tới
-  mergedIntoId    String?          @map("merged_into_id") @db.Uuid
-  mergedAt        DateTime?        @map("merged_at")
+  mergedIntoId      String?          @map("merged_into_id") @db.Uuid
+  mergedAt          DateTime?        @map("merged_at")
   /// Phase 112: khoá nhận diện chuẩn hoá do CSDL tự tính (trigger guests_identity): điện thoại E.164, email viết thường,
   /// số giấy tờ bỏ khoảng trắng / gạch, họ tên bỏ dấu và xếp theo chữ cái (Nguyễn Văn Hùng = HUNG NGUYEN VAN = "hung nguyen van")
-  phoneE164       String?          @map("phone_e164")
-  emailNorm       String?          @map("email_norm")
-  idNumberNorm    String?          @map("id_number_norm")
-  nameKey         String?          @map("name_key")
+  phoneE164         String?          @map("phone_e164")
+  emailNorm         String?          @map("email_norm")
+  idNumberNorm      String?          @map("id_number_norm")
+  nameKey           String?          @map("name_key")
 
   reservations    Reservation[]
   preferenceItems GuestPreference[]
   spaAppointments SpaAppointment[]
   /// Phase 131: ví điểm thưởng, bill lẻ (ăn uống, spa) gắn thành viên
   loyaltyWallet   LoyaltyWallet?
-  loyaltyFolios   Folio[]           @relation("FolioLoyaltyGuest")
+  loyaltyFolios   Folio[]             @relation("FolioLoyaltyGuest")
+  /// Phase 165, 168
+  conversations   GuestConversation[]
+  winbackOffers   WinbackOffer[]
 
   @@index([phone])
   @@index([email])
@@ -366,6 +372,9 @@ model Reservation {
   stayFeedback        StayFeedback[]
   guestMessages       GuestMessage[]
   survey              StaySurvey?
+  /// Phase 166, 167
+  softHold            SoftHold?
+  prearrival          PrearrivalCheckin?
   ratePlan            RatePlan?                   @relation(fields: [ratePlanId], references: [id], onDelete: Restrict)
   services            ReservationService[]
 
@@ -1542,6 +1551,8 @@ model StayOccupant {
   /// Phase 105: đã đưa vào file khai báo (EXPORTED) trước khi đánh dấu đã khai trên cổng (declaredAt = SUBMITTED_ASM)
   exportedAt    DateTime?   @map("exported_at")
   exportedBy    String?     @map("exported_by")
+  /// Phase 167: khách tự khai qua liên kết nhận phòng trước, lễ tân chưa đối chiếu giấy tờ (lưu lại từ màn lễ tân thì về false)
+  selfReported  Boolean     @default(false) @map("self_reported")
   createdAt     DateTime    @default(now()) @map("created_at")
   updatedAt     DateTime    @updatedAt @map("updated_at")
   reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
@@ -2377,6 +2388,9 @@ enum MessageKind {
   PRE_ARRIVAL // trước ngày đến
   POST_STAY // sau khi trả phòng, kèm khảo sát
   RECONFIRM_REQUEST // Phase 118: nhờ khách xác nhận lại (rủi ro không đến cao, trước ngày đến 48 giờ)
+  PREARRIVAL_CHECKIN // Phase 167: liên kết nhận phòng trước (48 giờ trước ngày đến); có mẫu này thì thay tin PRE_ARRIVAL
+  WINBACK_90 // Phase 168: mời quay lại sau 90 ngày, kèm mã cá nhân
+  WINBACK_180 // Phase 168: mời quay lại sau 180 ngày, kèm mã cá nhân
 }
 
 enum MessageStatus {
@@ -2543,26 +2557,28 @@ enum PromotionKind {
 /// Mã khuyến mãi áp vào giá phòng từng đêm (Phase 33). Không cộng dồn (stackable = false) thì không dùng chung với mã khác;
 /// thứ tự áp theo priority nhỏ trước. Giá sau khuyến mãi không bao giờ thấp hơn giá sàn của hạng phòng.
 model RatePromotion {
-  id             String            @id @default(uuid()) @db.Uuid
-  propertyId     String            @map("property_id")
-  code           String
-  name           String
-  kind           PromotionKind
-  valueBp        Int               @default(0) @map("value_bp") // PERCENT: 1000 = 10%
-  amount         BigInt            @default(0) // AMOUNT: VND mỗi đêm
-  stackable      Boolean           @default(false)
-  priority       Int               @default(100)
-  stayFrom       DateTime?         @map("stay_from") @db.Date
-  stayTo         DateTime?         @map("stay_to") @db.Date
-  minNights      Int               @default(1) @map("min_nights")
+  id              String            @id @default(uuid()) @db.Uuid
+  propertyId      String            @map("property_id")
+  code            String
+  name            String
+  kind            PromotionKind
+  valueBp         Int               @default(0) @map("value_bp") // PERCENT: 1000 = 10%
+  amount          BigInt            @default(0) // AMOUNT: VND mỗi đêm
+  stackable       Boolean           @default(false)
+  priority        Int               @default(100)
+  stayFrom        DateTime?         @map("stay_from") @db.Date
+  stayTo          DateTime?         @map("stay_to") @db.Date
+  minNights       Int               @default(1) @map("min_nights")
   /// Phase 157: UNLIMITED | ONCE_PER_GUEST | FIRST_STAY (đối chiếu số giấy tờ / số điện thoại trên mọi lần ở)
-  redemptionRule String            @default("UNLIMITED") @map("redemption_rule")
-  isActive       Boolean           @default(true) @map("is_active")
-  archivedAt     DateTime?         @map("archived_at")
-  createdAt      DateTime          @default(now()) @map("created_at")
-  createdBy      String?           @map("created_by")
-  property       Property          @relation(fields: [propertyId], references: [id])
-  redemptions    PromoRedemption[]
+  redemptionRule  String            @default("UNLIMITED") @map("redemption_rule")
+  isActive        Boolean           @default(true) @map("is_active")
+  archivedAt      DateTime?         @map("archived_at")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  createdBy       String?           @map("created_by")
+  property        Property          @relation(fields: [propertyId], references: [id])
+  redemptions     PromoRedemption[]
+  winbackSettings WinbackSetting[]
+  winbackOffers   WinbackOffer[]
 
   @@unique([propertyId, code])
   @@map("rate_promotions")
@@ -8160,4 +8176,167 @@ model PreopeningHiringPlan {
 
   @@unique([propertyId, department, needBy])
   @@map("preopening_hiring_plans")
+}
+
+// ---------------------------------------------------------------- Phase 165–168: hộp thư khách hợp nhất, giữ phòng 15 phút, nhận phòng trước, mời khách quay lại
+
+enum ConvoChannel {
+  ZALO // tin khách nhắn Zalo Official Account
+  WHATSAPP // tin khách nhắn số WhatsApp Business
+  WEBCHAT // khung chat trên trang đặt phòng
+}
+
+/// Phase 165: một cuộc trò chuyện của khách trên một kênh (một người dùng Zalo của OA / một số WhatsApp / một phiên chat web)
+model GuestConversation {
+  id            String                     @id @default(uuid()) @db.Uuid
+  channel       ConvoChannel
+  /// Zalo: user id theo OA; WhatsApp: số (wa_id); chat web: mã phiên đã băm
+  externalId    String                     @map("external_id")
+  /// null = chưa phân cơ sở (Zalo OA, WhatsApp dùng chung chuỗi)
+  propertyId    String?                    @map("property_id")
+  displayName   String?                    @map("display_name")
+  phoneE164     String?                    @map("phone_e164")
+  email         String?
+  language      String                     @default("vi")
+  guestId       String?                    @map("guest_id") @db.Uuid
+  /// 'auto' (khớp chắc chắn theo số điện thoại / email) hoặc tên đăng nhập người gắn tay
+  linkedBy      String?                    @map("linked_by")
+  linkedAt      DateTime?                  @map("linked_at")
+  status        String                     @default("OPEN")
+  assignedTo    String?                    @map("assigned_to")
+  unread        Int                        @default(0)
+  lastMessageAt DateTime                   @default(now()) @map("last_message_at")
+  lastInboundAt DateTime?                  @map("last_inbound_at")
+  /// khách nhắn từ ngừng nhận tin (STOP, HỦY…)
+  optOutAt      DateTime?                  @map("opt_out_at")
+  /// chat web: khách đồng ý xử lý dữ liệu khi mở chat
+  consentAt     DateTime?                  @map("consent_at")
+  createdAt     DateTime                   @default(now()) @map("created_at")
+  guest         Guest?                     @relation(fields: [guestId], references: [id], onDelete: Restrict)
+  messages      GuestConversationMessage[]
+  softHolds     SoftHold[]
+
+  @@unique([channel, externalId])
+  @@index([status, lastMessageAt])
+  @@index([propertyId, lastMessageAt])
+  @@index([guestId])
+  @@map("guest_conversations")
+}
+
+/// Tin trong cuộc trò chuyện: chỉ thêm, không sửa nội dung, không xoá
+model GuestConversationMessage {
+  id                String            @id @default(uuid()) @db.Uuid
+  conversationId    String            @map("conversation_id") @db.Uuid
+  /// IN (khách gửi) | OUT (nhân viên trả lời) | NOTE (ghi chú nội bộ, không gửi khách)
+  direction         String
+  body              String
+  providerMessageId String?           @map("provider_message_id")
+  /// RECEIVED | SENT | FAILED | NOTE
+  status            String            @default("RECEIVED")
+  error             String?
+  sentBy            String?           @map("sent_by")
+  createdAt         DateTime          @default(now()) @map("created_at")
+  conversation      GuestConversation @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+
+  @@unique([conversationId, providerMessageId])
+  @@index([conversationId, createdAt])
+  @@map("guest_conversation_messages")
+}
+
+/// Phase 166: giữ phòng mềm 15 phút (đặt phòng TENTATIVE + mã VietQR cọc); nhận tiền thì xác nhận, hết giờ thì nhả
+model SoftHold {
+  id               String             @id @default(uuid()) @db.Uuid
+  propertyId       String             @map("property_id")
+  reservationId    String             @unique @map("reservation_id") @db.Uuid
+  conversationId   String?            @map("conversation_id") @db.Uuid
+  paymentRequestId String?            @unique @map("payment_request_id") @db.Uuid
+  paymentRef       String?            @map("payment_ref")
+  deposit          BigInt
+  total            BigInt
+  expiresAt        DateTime           @map("expires_at") @db.Timestamptz(3)
+  /// ACTIVE | CONVERTED | EXPIRED | RELEASED
+  status           String             @default("ACTIVE")
+  createdBy        String             @map("created_by")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  convertedAt      DateTime?          @map("converted_at")
+  closedAt         DateTime?          @map("closed_at")
+  closedBy         String?            @map("closed_by")
+  closeReason      String?            @map("close_reason")
+  reservation      Reservation        @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  conversation     GuestConversation? @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+
+  @@index([status, expiresAt])
+  @@index([propertyId, createdAt])
+  @@index([conversationId])
+  @@map("soft_holds")
+}
+
+/// Phase 167: liên kết nhận phòng trước của một đặt phòng (khách tự khai người ở, giờ đến, xe đón, spa)
+model PrearrivalCheckin {
+  id            String      @id @default(uuid()) @db.Uuid
+  propertyId    String      @map("property_id")
+  reservationId String      @unique @map("reservation_id") @db.Uuid
+  token         String      @unique
+  expiresAt     DateTime    @map("expires_at")
+  openedAt      DateTime?   @map("opened_at")
+  submittedAt   DateTime?   @map("submitted_at")
+  submitCount   Int         @default(0) @map("submit_count")
+  /// số người khách tự khai (chi tiết ở stay_occupants, self_reported = true)
+  occupants     Int         @default(0)
+  eta           String?
+  arrivalFlight String?     @map("arrival_flight")
+  pickup        Boolean     @default(false)
+  transferJobId String?     @map("transfer_job_id") @db.Uuid
+  /// [{ serviceId, name, date, time, requestId }]
+  spaRequests   Json        @default("[]") @map("spa_requests")
+  note          String?
+  reviewedAt    DateTime?   @map("reviewed_at")
+  reviewedBy    String?     @map("reviewed_by")
+  createdBy     String      @default("system") @map("created_by")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+
+  @@index([propertyId, submittedAt])
+  @@map("prearrival_checkins")
+}
+
+/// Phase 168: chương trình mời quay lại của cơ sở: mã khuyến mãi áp dụng, số ngày hiệu lực của mã cá nhân
+model WinbackSetting {
+  propertyId  String         @id @map("property_id")
+  enabled     Boolean        @default(false)
+  promotionId String?        @map("promotion_id") @db.Uuid
+  validDays   Int            @default(60) @map("valid_days")
+  updatedBy   String?        @map("updated_by")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+  property    Property       @relation(fields: [propertyId], references: [id])
+  promotion   RatePromotion? @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+
+  @@map("winback_settings")
+}
+
+/// Phase 168: mã mời quay lại cá nhân (WBxxxxxx) gửi khách cũ 90 / 180 ngày sau lần trả phòng gần nhất
+model WinbackOffer {
+  id                    String        @id @default(uuid()) @db.Uuid
+  propertyId            String        @map("property_id")
+  guestId               String        @map("guest_id") @db.Uuid
+  anchorReservationId   String        @map("anchor_reservation_id") @db.Uuid
+  /// D90 | D180
+  window                String
+  code                  String        @unique
+  promotionId           String        @map("promotion_id") @db.Uuid
+  validUntil            DateTime      @map("valid_until") @db.Date
+  /// ISSUED | REDEEMED | EXPIRED | VOID
+  status                String        @default("ISSUED")
+  redeemedReservationId String?       @unique @map("redeemed_reservation_id") @db.Uuid
+  redeemedPropertyId    String?       @map("redeemed_property_id")
+  redeemedAt            DateTime?     @map("redeemed_at")
+  redeemedChannel       String?       @map("redeemed_channel")
+  createdAt             DateTime      @default(now()) @map("created_at")
+  guest                 Guest         @relation(fields: [guestId], references: [id], onDelete: Restrict)
+  promotion             RatePromotion @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+
+  @@unique([guestId, window, anchorReservationId])
+  @@index([propertyId, createdAt])
+  @@index([status, validUntil])
+  @@map("winback_offers")
 }

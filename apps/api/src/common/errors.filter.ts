@@ -25,7 +25,7 @@ export class ErrorsFilter implements ExceptionFilter {
     // Phase 143-144: quyền dùng gói đã xử lý, dòng chi phí hạ tầng
     // Phase 145-147: lịch bảo trì đã kết thúc / huỷ, phiên bản quy chuẩn thương hiệu đã khoá
     // Phase 149-152: đồ thất lạc đã đóng, lỗi khoá đã xử lý, khoản điều chỉnh thuế
-    const gl = e instanceof Error ? /((?:GL|FOLIO|SHIFT|LIABILITY|FISCAL|PRICE|AFFILIATE|APPEND|PACKAGE|FINOPS|MAINTENANCE|BRAND|LOST|LOCK|TAX|ATTRITION|LAUNDRY|ECONTRACT|PROMO|LOYALTY|WATER|RECALL|BATCH|KEYROLE|ACTING|RISK|RETENTION|SNAG|READINESS|RAMP)_[A-Z_]+): ([^\n"\\]+)/.exec(e.message) : null;
+    const gl = e instanceof Error ? /((?:GL|FOLIO|SHIFT|LIABILITY|FISCAL|PRICE|AFFILIATE|APPEND|PACKAGE|FINOPS|MAINTENANCE|BRAND|LOST|LOCK|TAX|ATTRITION|LAUNDRY|ECONTRACT|PROMO|LOYALTY|WATER|RECALL|BATCH|KEYROLE|ACTING|RISK|RETENTION|SNAG|READINESS|RAMP|INBOX|SOFTHOLD|PREARRIVAL|WINBACK)_[A-Z_]+): ([^\n"\\]+)/.exec(e.message) : null;
     if (gl) return res.status(HttpStatus.CONFLICT).json({ statusCode: 409, code: gl[1], message: dmyText(gl[2].trim()) });
     if (e instanceof RangeError) return res.status(HttpStatus.BAD_REQUEST).json({ statusCode: 400, message: dmyText(e.message) });
     this.log.error(e);

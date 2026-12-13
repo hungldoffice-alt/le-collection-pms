@@ -9,7 +9,7 @@ const PAGES = [
   '/accounting', '/accounting/cards', '/ar', '/assets', '/balances', '/breakfast', '/dashboard', '/fnb', '/fnb/recipes', '/front-desk', '/force-majeure', '/business-interruption', '/no-show-risk', '/qa', '/hr/headcount', '/hr/kpi', '/audit-exceptions', '/gift-vouchers', '/guest-services', '/hk', '/hk/assign', '/hk/linen', '/hk/linen/par', '/laundry', '/sales/econtracts', '/production', '/production/trace', '/capex', '/haccp', '/shift-log', '/announcements', '/announcements/speakers', '/inventory/reorder', '/inventory/rebalance', '/maintenance/environment', '/maintenance/locks', '/inventory/local-purchases', '/inventory/price-guard', '/liability', '/sales/affiliates', '/integrity', '/automation', '/esg', '/media', '/inspections', '/hr/checkpoint', '/property-costs', '/owners', '/reviews', '/reviews/hub', '/package-entitlements', '/transfers', '/spa/therapists', '/spa/rotation', '/spa/statement', '/breakfast/forecast', '/fnb/food-cost', '/hotel-status', '/hr', '/inventory', '/invoices',
   '/kitchen',
   '/messages', '/mice', '/mice/tasks', '/night-audit', '/overbook', '/upsell', '/payroll', '/rates', '/reports', '/requests', '/reservations', '/reservations/new', '/residence', '/revenue', '/revenue/yield', '/revenue/parity', '/revenue/channels', '/revenue/channel-mix', '/revenue/segment-margin', '/sales', '/sc', '/spa',
-  '/tape-chart',
+  '/tape-chart', '/guest-inbox', '/prearrival', '/winback',
 ];
 const SET = new Set(PAGES);
 

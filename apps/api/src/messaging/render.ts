@@ -1,5 +1,5 @@
 /** Biến dùng trong mẫu tin. ZNS/WhatsApp: mẫu đăng ký với Zalo/Meta phải đặt tham số đúng các tên này. */
-export const TEMPLATE_VARS = ['guest_name', 'property_name', 'reservation_code', 'check_in', 'check_out', 'nights', 'room_type', 'hotline', 'survey_url'] as const;
+export const TEMPLATE_VARS = ['guest_name', 'property_name', 'reservation_code', 'check_in', 'check_out', 'nights', 'room_type', 'hotline', 'survey_url', 'checkin_url', 'promo_code', 'promo_expires', 'promo_name'] as const;
 export type TemplateVars = Partial<Record<(typeof TEMPLATE_VARS)[number], string>>;
 
 /** Thay {{biến}}; biến không có giá trị thành chuỗi rỗng, chữ ngoài {{}} giữ nguyên. */
@@ -33,10 +33,11 @@ export function e164(phone?: string | null): string | null {
 }
 
 /**
- * Phase 42: tin gửi khách chỉ được chứa đường dẫn công khai có mã bảo vệ (khảo sát, trang QR phòng, tra cứu hoá đơn, đặt phòng).
+ * Phase 42: tin gửi khách chỉ được chứa đường dẫn công khai có mã bảo vệ (khảo sát, trang QR phòng, tra cứu hoá đơn, đặt phòng;
+ * Phase 165–167: nhận phòng trước, trang thanh toán cọc, nâng hạng, chat web).
  * Đường dẫn vào màn hình nhân viên (/reservations, /folios, /guests…) bị gỡ khỏi nội dung.
  */
-const PUBLIC_PATHS = /^\/(survey|stay|invoice)\/[A-Za-z0-9_-]{8,}|^\/book(\/|$|\?)/;
+const PUBLIC_PATHS = /^\/(survey|stay|invoice|checkin|pay|upgrade)\/[A-Za-z0-9_-]{8,}|^\/(book|chat)(\/|$|\?)/;
 export function stripDeepLinks(text: string, publicBase = process.env.PUBLIC_WEB_URL ?? process.env.WEB_ORIGIN?.split(',')[0] ?? ''): string {
   return text.replace(/https?:\/\/[^\s<>"')]+/g, (url) => {
     try {

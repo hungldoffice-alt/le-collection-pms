@@ -298,6 +298,10 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'RM.RAMP', module: 'FO', label: 'Mở bán dần sau khai trương: giai đoạn phần trăm phòng được bán mỗi đêm (30% → 60% → 100%)', smile: '-', roles: [MG], requiresAuditLog: true },
   { code: 'HR.PREOPENING', module: 'HR', label: 'Kế hoạch tuyển dụng trước khai trương theo bộ phận và mốc cần đủ người', smile: '-', roles: [MG, HRr], requiresAuditLog: true },
   { code: 'FA.CAPEX.RETENTION', module: 'BO', label: 'Trả tiền giữ lại bảo hành công trình cho nhà thầu (qua hạn bảo hành, không còn lỗi mở)', smile: '-', roles: [MG, AC], sensitive: true, requiresAuditLog: true },
+  { code: 'FO.INBOX', module: 'FO', label: 'Hộp thư khách: đọc, trả lời tin Zalo OA / WhatsApp / chat web, gắn hồ sơ khách, xem phòng trống', smile: '-', roles: [FO, SA, MG], requiresAuditLog: true },
+  { code: 'FO.SOFTHOLD', module: 'FO', label: 'Giữ phòng 15 phút kèm mã VietQR đặt cọc, nhả phòng giữ sớm', smile: '-', roles: [FO, SA, MG], requiresAuditLog: true },
+  { code: 'FO.PREARRIVAL', module: 'FO', label: 'Nhận phòng trước: gửi lại liên kết, xem khách tự khai giấy tờ, giờ đến, xe đón, spa', smile: '-', roles: [FO, MG], requiresAuditLog: true },
+  { code: 'SM.WINBACK', module: 'SM', label: 'Mời khách cũ quay lại đặt trực tiếp: bật chương trình, chọn khuyến mãi, xem tỉ lệ đổi mã', smile: '-', roles: [SA, MG], requiresAuditLog: true },
 ];
 
 export type PermCode = string;
@@ -348,13 +352,13 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'LEGAL', name: 'Pháp chế, tuân thủ', department: 'Ban giám đốc', roles: ['VIEWER'], perms: ['SEC.LIABILITY.READ'] },
   // Kinh doanh
   { code: 'DOS', name: 'Giám đốc kinh doanh', department: 'Kinh doanh', roles: ['SALES'], perms: ['*:SM', '-SM.COMMISSION', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.RATE', 'FO.RES.CANCEL', 'FO.GUEST.EDIT', 'FO.GUEST.PREF', 'AR.ACCOUNT', 'SYS.CONFIG.SALES', 'SYS.CONFIG.MSG'] },
-  { code: 'SALES-EXEC', name: 'Nhân viên kinh doanh', department: 'Kinh doanh', roles: ['SALES'], perms: ['SM.AGENT', 'SM.CONTRACT', 'SM.ECONTRACT', 'SM.EVENT', 'SM.EVENT.TASK', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.GUEST.EDIT', 'FO.GUEST.PREF'] },
+  { code: 'SALES-EXEC', name: 'Nhân viên kinh doanh', department: 'Kinh doanh', roles: ['SALES'], perms: ['SM.AGENT', 'SM.CONTRACT', 'SM.ECONTRACT', 'SM.EVENT', 'SM.EVENT.TASK', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.GUEST.EDIT', 'FO.GUEST.PREF', 'FO.INBOX', 'FO.SOFTHOLD', 'SM.WINBACK'] },
   { code: 'SALES-ONLINE', name: 'Kinh doanh online (OTA, giá)', department: 'Kinh doanh', roles: ['SALES'], perms: ['SM.RATE', 'SM.CONTRACT', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.CANCEL'] },
-  { code: 'RSVN', name: 'Nhân viên đặt phòng', department: 'Kinh doanh', roles: ['SALES', 'FRONT_OFFICE'], perms: ['FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.CANCEL', 'FO.RES.REINSTATE', 'FO.GUEST.EDIT', 'FO.GUEST.PREF', 'CH.PAYMENT'] },
+  { code: 'RSVN', name: 'Nhân viên đặt phòng', department: 'Kinh doanh', roles: ['SALES', 'FRONT_OFFICE'], perms: ['FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.CANCEL', 'FO.RES.REINSTATE', 'FO.GUEST.EDIT', 'FO.GUEST.PREF', 'CH.PAYMENT', 'FO.INBOX', 'FO.SOFTHOLD'] },
   // Lễ tân
   { code: 'FOM', name: 'Trưởng bộ phận lễ tân', department: 'Lễ tân', roles: ['FRONT_OFFICE', 'MANAGER'], perms: ['*:FO', '*:CH', 'HK.STATUS', 'HK.ASSIGN', 'HK.OOO', 'HK.LOSTFOUND', 'HK.LOSTFOUND.SAFE', 'SM.RATE', 'AR.TRANSFER', 'PC.REQUEST', '-CH.REBATE'] },
   { code: 'FO-SUP', name: 'Giám sát lễ tân', department: 'Lễ tân', roles: ['FRONT_OFFICE'], perms: ['*:FO', '-RM.OVERBOOK.LIMIT', '-FO.RES.RATE.FLOOR', '*:CH', '-FO.CHECKOUT.UNDO', '-CH.REBATE', '-CH.EINVOICE.ADJUST', 'HK.STATUS', 'HK.LOSTFOUND', 'HK.LOSTFOUND.SAFE', 'AR.TRANSFER'] },
-  { code: 'GSA', name: 'Nhân viên lễ tân', department: 'Lễ tân', roles: ['FRONT_OFFICE'], perms: ['FO.RES.NEW', 'FO.RES.EDIT', 'FO.CHECKIN', 'FO.CHECKOUT', 'FO.GUEST.EDIT', 'FO.GUEST.PREF', 'FO.RESIDENCE', 'CH.POST', 'CH.PAYMENT', 'CH.CLOSE', 'CH.EINVOICE', 'HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST'] },
+  { code: 'GSA', name: 'Nhân viên lễ tân', department: 'Lễ tân', roles: ['FRONT_OFFICE'], perms: ['FO.RES.NEW', 'FO.RES.EDIT', 'FO.CHECKIN', 'FO.CHECKOUT', 'FO.GUEST.EDIT', 'FO.GUEST.PREF', 'FO.RESIDENCE', 'CH.POST', 'CH.PAYMENT', 'CH.CLOSE', 'CH.EINVOICE', 'HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST', 'FO.INBOX', 'FO.SOFTHOLD', 'FO.PREARRIVAL'] },
   { code: 'NIGHT-AUDIT', name: 'Kiểm toán đêm', department: 'Lễ tân', roles: ['FRONT_OFFICE'], perms: ['FO.NA', 'FO.CHECKIN', 'FO.CHECKOUT', 'FO.RES.EDIT', 'CH.POST', 'CH.PAYMENT', 'CH.CLOSE', 'CH.EINVOICE', 'CH.VOID'] },
   { code: 'CONCIERGE', name: 'Hành lý, concierge', department: 'Lễ tân', roles: ['FRONT_OFFICE'], perms: ['HK.LOSTFOUND', 'FO.RES.EDIT', 'HK.VALET'] },
   // Buồng phòng, kỹ thuật
