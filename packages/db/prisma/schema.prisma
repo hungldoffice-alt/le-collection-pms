@@ -9028,3 +9028,37 @@ model RoomDefect {
   @@index([roomId, createdAt])
   @@map("room_defects")
 }
+
+/// Sổ tiền cọc (bản sửa 5 sau đánh giá kiến trúc): mỗi lần Kiểm toán đêm ghi một lần chụp (run) và số cọc còn giữ của
+/// từng đặt phòng chưa nhận phòng (hoặc đã huỷ, không đến mà chưa hoàn). Tổng các dòng của lần chụp = số dư TK 131 đối
+/// tượng DEPOSIT của cơ sở sau Kiểm toán đêm (bút toán kết chuyển NA-DEP). Chỉ ghi thêm, không sửa, không xoá.
+model DepositLedgerRun {
+  id           String                  @id @default(uuid()) @db.Uuid
+  propertyId   String                  @map("property_id")
+  businessDate DateTime                @map("business_date") @db.Date
+  nightAuditId String                  @unique @map("night_audit_id") @db.Uuid
+  total        BigInt
+  reservations Int
+  /// chênh lệch đã kết chuyển trong lần này (dương = cọc tăng); 0 thì không có bút toán
+  transferred  BigInt
+  glEntryId    String?                 @map("gl_entry_id") @db.Uuid
+  createdAt    DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  lines        DepositLedgerSnapshot[]
+
+  @@index([propertyId, businessDate])
+  @@map("deposit_ledger_runs")
+}
+
+model DepositLedgerSnapshot {
+  id            String           @id @default(uuid()) @db.Uuid
+  runId         String           @map("run_id") @db.Uuid
+  propertyId    String           @map("property_id")
+  businessDate  DateTime         @map("business_date") @db.Date
+  reservationId String           @map("reservation_id") @db.Uuid
+  held          BigInt
+  run           DepositLedgerRun @relation(fields: [runId], references: [id], onDelete: Restrict)
+
+  @@unique([runId, reservationId])
+  @@index([reservationId])
+  @@map("deposit_ledger_snapshots")
+}

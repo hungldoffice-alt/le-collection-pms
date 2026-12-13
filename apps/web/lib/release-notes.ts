@@ -26,6 +26,16 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-57',
+    date: '2026-12-14',
+    title: 'Sổ tiền cọc riêng',
+    prs: 'Sổ tiền cọc',
+    items: [
+      { kind: 'Mới', text: 'Kế toán, Sổ tiền cọc: xem cọc đầu kỳ, nhận cọc, hoàn, phí huỷ, cấn trừ khi nhận phòng và cọc cuối kỳ của từng đặt phòng, có dòng đối chiếu với sổ cái.', roles: [AC, MG] },
+      { kind: 'Thay đổi', text: 'Mỗi lần Kiểm toán đêm, cọc khách trả trước được kết chuyển trong TK 131 sang đối tượng tiền cọc. Bảng cân đối trình bày cọc ở chỉ tiêu 312 (người mua trả tiền trước), không còn bù trừ với phải thu. Lễ tân thu cọc như cũ.', roles: [AC, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-53',
     date: '2026-12-14',
     title: 'Bản in dùng logo đứng',
