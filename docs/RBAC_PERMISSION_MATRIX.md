@@ -282,3 +282,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `SM.REVIEW.RECOVERY` | Khôi phục khách đánh giá thấp: nhận cảnh báo 30 phút, ghi đã liên hệ, đã xử lý | ✓ | ✓ |  |  |  |  | ✓ |  |  |
 | `POS.PACKAGE.REDEEM` | Ghi đã phục vụ quyền dùng trong gói của khách ở cơ sở anh em (spa, ăn uống, đưa đón) | ✓ | ✓ |  |  | ✓ | ✓ |  |  |  |
 | `SYS.FINOPS` | Chi phí hạ tầng: nhập hoá đơn máy chủ, lưu trữ; xem dung lượng, chi phí mỗi phòng; chạy nén ảnh, chuyển kho lạnh |  |  |  |  |  |  |  |  |  |
+| `SYS.MAINTENANCE` | Lên lịch bảo trì: báo trước 30 phút, trong giờ bảo trì mọi người chỉ xem được; kết thúc sớm, gia hạn, huỷ |  |  |  |  |  |  |  |  |  |
+| `PC.SPEC` | Danh mục quy chuẩn thương hiệu: thêm, sửa (phiên bản mới), ngừng quy chuẩn đồ vải, nội thất, vật liệu, thiết bị, cây cảnh; gắn mặt hàng kho với quy chuẩn |  |  |  |  |  |  |  |  |  |
+| `PC.SPEC.WAIVE` | Duyệt yêu cầu mua cho dự án cải tạo có mặt hàng lệch quy chuẩn thương hiệu |  |  |  |  |  |  |  |  |  |
+| `RM.SEGMENT` | Lợi nhuận góp theo phân khúc khách: doanh thu phòng trừ khuyến mãi, hoa hồng, chi phí biến đổi mỗi đêm phòng | ✓ |  | ✓ |  |  |  | ✓ |  |  |

@@ -15,6 +15,8 @@ import { aiGate, isAiAgent } from '../security/ai-gate';
 import { API_KEY_RE, matchKey } from '../integrations/api-key';
 import { checkSession } from './session-store';
 import { LockdownState } from '../common/lockdown-state';
+import { MaintenanceState } from '../common/maintenance-state';
+import { isMaintenanceSafeWrite } from '@lc/shared';
 import { Optional } from '@nestjs/common';
 
 /**
@@ -28,6 +30,7 @@ export class AuthGuard implements CanActivate {
     private readonly jwt: JwtService,
     private readonly prisma: PrismaService,
     @Optional() private readonly lockdown?: LockdownState,
+    @Optional() private readonly maintenance?: MaintenanceState,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -36,6 +39,12 @@ export class AuthGuard implements CanActivate {
     const req = ctx.switchToHttp().getRequest<Request & { user?: AuthUser }>();
     // Phase 76: khoá khẩn cấp: route công khai chỉ còn đăng nhập (quản trị) và kiểm tra sức khoẻ; webhook thanh toán trả 503 để ngân hàng gửi lại sau
     const locked = this.lockdown ? await this.lockdown.active() : null;
+    // Phase 145: đang bảo trì: chỉ xem; thao tác ghi (kể cả route công khai như đặt phòng web, webhook) trả 503 để thử lại sau,
+    // trừ đăng nhập / đăng xuất / vé realtime và lệnh điều khiển bảo trì
+    if (this.maintenance && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !isMaintenanceSafeWrite(req.path)) {
+      const m = await this.maintenance.active();
+      if (m) throw MaintenanceState.error(m);
+    }
     if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) {
       if (locked && !/^\/api\/(auth\/login|health)/.test(req.path)) throw LockdownState.error();
       return true;

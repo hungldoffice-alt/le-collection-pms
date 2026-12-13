@@ -272,6 +272,10 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'SM.REVIEW.RECOVERY', module: 'SM', label: 'Khôi phục khách đánh giá thấp: nhận cảnh báo 30 phút, ghi đã liên hệ, đã xử lý', smile: '-', roles: [MG, FO, SA], requiresAuditLog: true },
   { code: 'POS.PACKAGE.REDEEM', module: 'POS', label: 'Ghi đã phục vụ quyền dùng trong gói của khách ở cơ sở anh em (spa, ăn uống, đưa đón)', smile: '-', roles: [SPA, FNB, FO, MG], requiresAuditLog: true },
   { code: 'SYS.FINOPS', module: 'SYS', label: 'Chi phí hạ tầng: nhập hoá đơn máy chủ, lưu trữ; xem dung lượng, chi phí mỗi phòng; chạy nén ảnh, chuyển kho lạnh', smile: '-', roles: [], sensitive: true, requiresAuditLog: true },
+  { code: 'SYS.MAINTENANCE', module: 'SYS', label: 'Lên lịch bảo trì: báo trước 30 phút, trong giờ bảo trì mọi người chỉ xem được; kết thúc sớm, gia hạn, huỷ', smile: '-', roles: [], sensitive: true, requiresAuditLog: true },
+  { code: 'PC.SPEC', module: 'BO', label: 'Danh mục quy chuẩn thương hiệu: thêm, sửa (phiên bản mới), ngừng quy chuẩn đồ vải, nội thất, vật liệu, thiết bị, cây cảnh; gắn mặt hàng kho với quy chuẩn', smile: '-', roles: [], requiresAuditLog: true },
+  { code: 'PC.SPEC.WAIVE', module: 'BO', label: 'Duyệt yêu cầu mua cho dự án cải tạo có mặt hàng lệch quy chuẩn thương hiệu', smile: '-', roles: [], sensitive: true, requiresAuditLog: true },
+  { code: 'RM.SEGMENT', module: 'FO', label: 'Lợi nhuận góp theo phân khúc khách: doanh thu phòng trừ khuyến mãi, hoa hồng, chi phí biến đổi mỗi đêm phòng', smile: '-', roles: [MG, AC, SA] },
 ];
 
 export type PermCode = string;

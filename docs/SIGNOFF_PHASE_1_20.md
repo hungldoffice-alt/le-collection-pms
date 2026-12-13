@@ -31,18 +31,19 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #105 `fix/hardening-89-92` | 89–92 | Đã gộp |
 | #106 `fix/hardening-93-96` | 93–96 | Đã gộp |
 | #107 `fix/hardening-97-100` | 97–100, mục lục kiểm định 100 phase | Đã gộp |
-| #108 `fix/hardening-101-104` | 101–104 | Chờ gộp |
-| #109 `fix/hardening-105-108` | 105–108 | Chờ gộp (sau #108) |
-| #110 `feat/voice-announcements` | Phát thông báo ra loa (yêu cầu 12/12, chọn “Cả 3 phần”) | Chờ gộp (sau #109) |
-| #111 `fix/hardening-109-112` | 109–112 | Chờ gộp (sau #110) |
-| #112 `fix/hardening-113-116` | 113–116 | Chờ gộp (sau #111) |
-| #113 `fix/hardening-117-120` | 117–120 | Chờ gộp (sau #112) |
-| #114 `fix/hardening-121-124` | 121–124 | Chờ gộp (sau #113) |
-| #115 `fix/hardening-125-128` | 125–128 | Chờ gộp (sau #114) |
-| #116 `fix/hardening-129-132` | 129–132 | Chờ gộp (sau #115) |
-| #117 `fix/hardening-133-136` | 133–136 | Chờ gộp (sau #116) |
-| #118 `fix/hardening-137-140` | 137–140 | Chờ gộp (sau #117) |
-| PR này `fix/hardening-141-144` | 141–144 | Chờ gộp (sau #118) |
+| #108 `fix/hardening-101-104` | 101–104 | Đã gộp |
+| #109 `fix/hardening-105-108` | 105–108 | Đã gộp |
+| #110 `feat/voice-announcements` | Phát thông báo ra loa (yêu cầu 12/12, chọn “Cả 3 phần”) | Đã gộp |
+| #111 `fix/hardening-109-112` | 109–112 | Đã gộp |
+| #112 `fix/hardening-113-116` | 113–116 | Đã gộp |
+| #113 `fix/hardening-117-120` | 117–120 | Đã gộp |
+| #114 `fix/hardening-121-124` | 121–124 | Đã gộp |
+| #115 `fix/hardening-125-128` | 125–128 | Đã gộp |
+| #116 `fix/hardening-129-132` | 129–132 | Đã gộp |
+| #117 `fix/hardening-133-136` | 133–136 | Đã gộp |
+| #118 `fix/hardening-137-140` | 137–140 | Đã gộp |
+| #119 `fix/hardening-141-144` | 141–144 | Chờ gộp |
+| PR này `fix/hardening-145-148` | 145–148 | Chờ gộp (sau #119) |
 
 ## Ma trận kiểm soát
 
@@ -359,6 +360,13 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 143 | Ghi đã phục vụ chuyển doanh thu quản trị | chỉ nhân viên cơ sở phục vụ có `POS.PACKAGE.REDEEM` (khoá dòng `FOR UPDATE`, 409 `PACKAGE_ENTITLEMENT_STATE`, `PACKAGE_EXPIRED`); bút toán TH nguồn `PACKAGE_XFER` (`PKGX:<id>`) Nợ TK doanh thu cơ sở bán / Có cùng TK cơ sở phục vụ, cùng bộ phận USALI; quá hạn Night Audit đánh dấu Hết hạn; huỷ lượt chưa dùng quản lý một trong hai cơ sở, lý do ≥ 10 ký tự; trigger `package_entitlements_guard` chặn sửa số tiền / hạn và lùi trạng thái (`PACKAGE_ENTITLEMENT_LOCKED`); trang /package-entitlements, bảng chuyển doanh thu theo tháng | jest `hardening-37` P143 |
 | 144 | Nén ảnh cũ, kho lạnh hồ sơ | ảnh QA / kiểm tra thiết bị ≥ 300 KB cũ hơn 60 ngày nén về cạnh 1600px, JPEG 75, chỉ thay khi nhỏ hơn 90%, giữ kích thước và SHA-256 gốc (`tierAction`, `recompressImage`); hồ sơ pháp lý / sự cố / môi trường cũ hơn 365 ngày chép nguyên vẹn sang `MEDIA_COLD_DIR`, đọc lại kiểm SHA-256 rồi mới xoá bản nóng; đọc tệp tự theo tầng, tệp niêm phong vẫn khớp mã băm; lượt chạy có khoá Redis (409 `STORAGE_TIER_BUSY`), `storage_tier_runs`, nhật ký `media.compress` / `media.cold`; chưa đặt kho lạnh thì không chuyển | vitest `phase-141-144`; jest `hardening-37` P144 |
 | 144 | Chi phí hạ tầng mỗi phòng | `finops_costs` theo tháng và loại, không sửa / xoá, huỷ có lý do (trigger `finops_costs_guard`, `FINOPS_COST_LOCKED`); chia lưu trữ + sao lưu theo dung lượng tệp của cơ sở, còn lại theo số phòng đang bán, khớp từng đồng (`allocateInfraCost`); chốt tháng này / tháng trước vào `finops_snapshots`; quyền `SYS.FINOPS` (nhạy cảm, mặc định chỉ quản trị); không ghi sổ kế toán; trang /admin/finops, tải Excel / CSV | vitest `phase-141-144`; jest `hardening-37` P144 |
+| 145 | Lịch bảo trì báo trước, chỉ xem trong giờ bảo trì | `maintenance_windows` (bắt đầu, kết thúc, nội dung 10–300 ký tự, khẩn cấp + lý do ≥ 10, CHECK tối đa 12 giờ); lên lịch chỉ quản trị hoặc tài khoản cấp chuỗi có `SYS.MAINTENANCE` (nhạy cảm, hỏi lại mức 2), báo trước ≥ 30 phút trừ khẩn cấp, không trùng giờ (409 `MAINTENANCE_OVERLAP`); kết thúc sớm / gia hạn (tổng ≤ 12 giờ) / huỷ có lý do theo đúng giai đoạn (409 `MAINTENANCE_STATE`); trigger `maintenance_windows_guard` không xoá, khoá bản đã kết thúc / huỷ, không sửa người tạo và nội dung (`MAINTENANCE_LOCKED`); nhật ký `maintenance.*` | vitest `phase-145-148`; jest `hardening-38` P145 |
+| 145 | 503 cho thao tác ghi, xem vẫn chạy | `AuthGuard` trả `503 MAINTENANCE_READ_ONLY` (kèm giờ kết thúc) cho mọi phương thức khác GET / HEAD / OPTIONS khi có lịch đang diễn ra; trừ đăng nhập / đăng xuất / làm mới phiên / vé realtime / MFA / đã xem ghi chú phát hành, `system/maintenance`, `health` (`isMaintenanceSafeWrite`); trạng thái nhớ 5 giây mỗi tiến trình (`MAINTENANCE_CACHE_MS`), xoá ngay khi đổi; băng đếm ngược T-30 và băng chỉ xem trên mọi trang (hỏi lại mỗi phút + realtime `system.maintenance`); trang /admin/maintenance | jest `hardening-38` P145 |
+| 146 | Dư nợ tín dụng tổng của đối tác | công nợ chưa thu (hoá đơn mở − tiền nộp chưa cấn trừ) + số dư folio khách đang ở + tiền phòng đêm chưa ghi của đặt phòng đã xác nhận / đang ở trừ cọc đã thu, trên mọi cơ sở (`agentExposureTx`, `evaluateExposure`, tiền nộp trước bù vào phần còn lại); cảnh báo từ `CREDIT_EXPOSURE_WARN_PCT` (80%); chỉ tài khoản cấp chuỗi xem; trang /ar tab Hạn mức tín dụng tổng | vitest `phase-145-148`; jest `hardening-38` P146 |
+| 146 | Chặn đặt phòng trả sau khi vượt hạn mức | trong giao dịch tạo đặt phòng có đối tác thanh toán (hợp đồng, sự kiện, đặt có đối tác), sau khi tạo folio, khoá theo đối tác `ar-agent:<id>` rồi tính lại dư nợ đã gồm đặt phòng mới; vượt hạn mức huỷ cả giao dịch, 409 `CREDIT_EXPOSURE_EXCEEDED` kèm từng phần; mở lại bằng thu cọc, phiếu thu nộp trước, tăng hạn mức hoặc quản trị cho vượt có thời hạn (Phase 89) | jest `hardening-38` P146; jest `ar`, `hardening-24`, `sales` |
+| 147 | Danh mục quy chuẩn thương hiệu có phiên bản | `brand_specs` (mã `^[A-Z0-9][A-Z0-9_-]{2,39}$`, nhóm đồ vải / nội thất / hoàn thiện / điều hoà / vệ sinh / đèn / cây cảnh / đồ dùng phòng, mô tả ≥ 10 ký tự, thuộc tính mảng ≤ 20, CHECK); một phiên bản đang áp dụng mỗi mã (chỉ mục duy nhất có điều kiện); phiên bản mới ngừng bản cũ (`supersedes_id`), ngừng có lý do (hỏi lại mức 2, nhật ký nhạy cảm); trigger `brand_specs_guard` không xoá, không sửa nội dung, bản đã ngừng bị khoá (`BRAND_SPEC_LOCKED`); sửa danh mục chỉ quản trị hoặc tài khoản cấp chuỗi có `PC.SPEC`; mặt hàng kho gắn mã hoặc chỉ nhóm (`specStatusOf`) | vitest `phase-145-148`; jest `hardening-38` P147 |
+| 147 | Yêu cầu mua cải tạo lệch quy chuẩn phải có lý do và người duyệt lệch | mọi dòng yêu cầu mua lưu `spec_status` + `brand_spec_id`, yêu cầu lưu `off_spec_lines`; yêu cầu gắn dự án capex (cùng cơ sở, chưa xong / huỷ, 409 `CAPEX_CLOSED`) có dòng lệch chuẩn mà chưa có lý do ≥ 10 ký tự → 409 `OFF_SPEC_ITEMS`; duyệt và duyệt vượt ngân sách cần `PC.SPEC.WAIVE` tại cơ sở (403 `OFF_SPEC_WAIVER_REQUIRED`), ghi người / giờ duyệt lệch, nhật ký nhạy cảm `purchase_request.off_spec_waive`; trang /inventory/brand-specs | jest `hardening-38` P147; jest `hardening-36`, `inventory` |
+| 148 | Lợi nhuận góp theo phân khúc khách | phân khúc dài ngày (`SEGMENT_LONG_STAY_NIGHTS` 14) → đoàn / MICE (sự kiện hoặc phân khúc đoàn) → bán buôn → OTA bán lẻ → doanh nghiệp → trực tiếp (`segmentOf`, dùng `classifyChannel`); doanh thu net từ dòng tiền phòng đã ghi trong kỳ, khuyến mãi theo nhật ký áp mã + đêm FOC quy về net và chia theo đêm, hoa hồng đã ghi nhận / hợp đồng / % kênh; CPOR = (vật tư xuất ROOMS + 632 nội bộ khối phòng + điện nước × `SEGMENT_UTILITY_ROOMS_PCT`) ÷ đêm có khách; lợi nhuận góp = giá gốc − khuyến mãi − hoa hồng − CPOR × đêm (`contributionRow`); `RM.SEGMENT` theo cơ sở, toàn chuỗi cộng theo CPOR từng cơ sở; tải Excel; trang /revenue/segment-margin | vitest `phase-145-148`; jest `hardening-38` P148 |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
@@ -367,6 +375,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 145–148 (không làm lại)
+- Phong toả khẩn cấp chặn ghi toàn hệ thống (Phase 76), bản dự phòng lễ tân in / tải khi mất mạng (Phase 13), realtime theo phòng cơ sở, ghi chú phát hành sau mỗi lần cập nhật máy.
+- Hạn mức công nợ đối tác khi chuyển công nợ, khoá tín dụng khi nợ quá hạn và quản trị cho vượt có thời hạn (Phase 35, 89), tuổi nợ, nhắc nợ.
+- Danh mục vật tư chung chuỗi, yêu cầu mua → duyệt → đơn mua, ngân sách bộ phận và duyệt vượt (Phase 113), dự án cải tạo (capex) có mốc nghiệm thu, đối chiếu 3 chiều.
+- Chi phí vật tư mỗi phòng có khách (CPOR, Phase 25), hoa hồng đại lý và % hoa hồng kênh (Phase 117), khuyến mãi áp vào giá từng đêm (Phase 33), FOC đoàn (Phase 106), hiệu quả tiếp thị (Phase 71), tỉ trọng kênh (Phase 140), hoá đơn nội bộ giặt / nước (Phase 109).
 
 ### Đã có sẵn trước Phase 141–144 (không làm lại)
 - Tỷ giá kế toán theo ngày (`exchange_rates`), đặt phòng ngoại tệ lưu tiền gốc và tỷ giá, thu thẻ / chuyển khoản ngoại tệ theo số VND ngân hàng, khép chênh lệch tỷ giá folio Nợ 635 / Có 515 (Phase 34); công nợ phải thu có hoá đơn, phiếu thu, cấn trừ, sao kê, tuổi nợ (Phase 35, 48).
@@ -655,6 +669,10 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 142 không có thư mục `reputation/collectors` và không kết nối API Google / OTA để lấy hay trả lời đánh giá (OneCMS chỉ đọc): ghi tay hoặc CSV. Phân chủ đề theo từ khoá, không dùng mô hình ngôn ngữ. Không có vai trò SUPER_ADMIN: quá hạn báo quản trị chuỗi.
 - 143 không có thư mục `packages/` hay sổ "inter-property clearing" riêng: làm trong `rates/` (package-entitlements.ts). Cùng một công ty nên chỉ là bút toán doanh thu quản trị giữa cơ sở, không có hoá đơn hay công nợ nội bộ; khác pháp nhân thì chặn. Không giữ chỗ lịch spa / bàn ăn tự động cho lượt dùng (lễ tân, spa đặt như thường).
 - 144 không có S3 / Glacier hay vòng đời bucket: kho lạnh là thư mục do người triển khai gắn (`MEDIA_COLD_DIR`), không sửa `docker-compose.yml`, dịch vụ backup chưa sao kho lạnh (cần sao lưu riêng). Chi phí hạ tầng nhập tay theo hoá đơn, không đọc hoá đơn nhà cung cấp đám mây tự động. Không nén ảnh phòng, ảnh đại diện, bộ nhận diện; không nén PDF.
+- 145 không có `READ_ONLY_MAINTENANCE` dạng biến môi trường hay vai trò SUPER_ADMIN: lịch bảo trì lưu trong CSDL, quản trị (ADMIN) hoặc chức danh cấp chuỗi có `SYS.MAINTENANCE` điều khiển. Chặn ghi ở `AuthGuard` của API; việc chạy nền (night audit tự động, đồng bộ, quét) không dừng (chọn giờ ngoài giờ chốt ngày, hoặc dùng phong toả Phase 76 / dừng worker khi khôi phục CSDL). Webhook bên ngoài gọi vào trong giờ bảo trì nhận 503 (bên gửi tự gửi lại).
+- 146 không có thư mục `agencies/` hay `folios/` riêng: làm trong `ar/` (credit-exposure.ts) và chèn kiểm vào tạo đặt phòng. Đặt phòng có đối tác coi là trả sau; khách tự trả thì thu cọc trên folio để trừ. Chưa kiểm khi gia hạn ngày ở, thêm phòng vào đặt phòng có sẵn hay đổi giá sau khi đặt (lần đặt kế tiếp sẽ bị chặn nếu vượt). Spec ghi `SUPER_ADMIN` cho vượt hạn mức: dùng quyền cho vượt có thời hạn sẵn có của ADMIN.
+- 147 không có thư mục `procurement/` hay `assets/` mới: làm trong `inventory/` (brand-spec.ts) và yêu cầu mua. Không lưu ảnh mẫu / bản vẽ trên quy chuẩn (đính kèm qua kho tệp thương hiệu nếu cần). Chỉ chặn yêu cầu mua gắn dự án cải tạo; mua thường chỉ đánh dấu. Tài sản cố định chưa gắn mã quy chuẩn.
+- 148 không có thư mục `finance/` hay `rates/` mới: làm trong `reports/` (segment-margin.ts). Doanh thu chỉ tính tiền phòng đã ghi folio (đêm tương lai bằng 0); hoa hồng OTA chỉ đúng khi đã khai % kênh; điện nước chia theo tỉ lệ cố định; không phân bổ chi phí cố định (đây là lợi nhuận góp). Spec ghi gồm cả phân khúc dữ liệu OTA: chỉ dùng đặt phòng trong PMS (OneCMS chỉ đọc).
 
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
@@ -770,3 +788,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Phase 142: ngưỡng điểm cần khôi phục (4,0 / 5 và 7,5 / 10) và thời hạn 30 phút có giữ không; kênh nhận cảnh báo (`REPUTATION_WEBHOOK_URL`); ai trực liên hệ khách ngoài giờ hành chính.
 - Phase 143: gói nào kèm dịch vụ ở cơ sở khác (ví dụ ở Boutique dùng spa Garden); lượt dùng còn hạn thêm bao nhiêu ngày sau trả phòng (`PACKAGE_ENTITLEMENT_GRACE_DAYS`, mặc định 0).
 - Phase 144: có bật kho lạnh không, đặt ở đâu (ổ / bucket) và sao lưu kho lạnh thế nào; có bật chạy tự động không (`STORAGE_TIER_INTERVAL_MS`, mặc định tắt, chỉ chạy khi bấm); số ngày nén ảnh (60) và chuyển lạnh (365); giao `SYS.FINOPS` cho chức danh nào (kế toán trưởng?).
+- Phase 145: ai được lên lịch bảo trì ngoài quản trị (tích `SYS.MAINTENANCE` cho chức danh cấp chuỗi nào); khung giờ bảo trì ưu tiên (ngoài giờ chốt ngày, ví dụ 14:00–16:00).
+- Phase 146: hạn mức tín dụng từng đại lý / công ty; ngưỡng cảnh báo (`CREDIT_EXPOSURE_WARN_PCT`, mặc định 80%); có cần chặn cả khi gia hạn ngày ở không.
+- Phase 147: danh mục quy chuẩn thật (mã, mô tả) cho đồ vải, nội thất, sơn, điều hoà, thiết bị vệ sinh, đèn, cây cảnh; tích `PC.SPEC` cho chức danh cấp chuỗi nào, `PC.SPEC.WAIVE` cho ai (giám đốc vận hành, kỹ sư trưởng).
+- Phase 148: tỉ lệ điện nước tính cho khối phòng (`SEGMENT_UTILITY_ROOMS_PCT`, mặc định 60%), số đêm tính lưu trú dài ngày (`SEGMENT_LONG_STAY_NIGHTS`, 14); khai % hoa hồng cho các kênh OTA để số hoa hồng đúng.

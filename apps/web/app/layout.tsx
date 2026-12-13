@@ -18,6 +18,8 @@ import { FeedbackProvider } from '@/components/pms/feedback';
 import { UnsavedGuard } from '@/components/pms/unsaved';
 import { PwaRegister } from '@/components/pms/pwa';
 import { WhatsNew } from '@/components/pms/whats-new';
+import { MaintenanceBanner } from '@/components/pms/maintenance-banner';
+import { maintenanceStatusAction } from './shell-actions';
 import { LATEST_RELEASE, unseen } from '@/lib/release-notes';
 import './globals.css';
 
@@ -39,13 +41,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     );
   }
   // Vai trò và quyền để menu chỉ hiện phân hệ dùng được (máy chủ API vẫn kiểm lại từng thao tác)
-  const [full, props, release] = user
+  const [full, props, release, maintenance] = user
     ? await Promise.all([
         api<Me>('/auth/me').catch(() => null),
         api<ShellProperty[]>('/properties').catch(() => [] as ShellProperty[]),
         api<{ lastSeen: string | null }>('/auth/me/release').catch(() => null),
+        maintenanceStatusAction(),
       ])
-    : [null, [] as ShellProperty[], null];
+    : [null, [] as ShellProperty[], null, null];
   // "Có gì mới" sau mỗi lần cập nhật máy: chỉ khi đọc được trạng thái đã xem (lỗi mạng thì không làm phiền)
   const fresh = full && release ? unseen(release.lastSeen, full.roles.map((r) => r.role)) : [];
   // Cơ sở làm việc: tài khoản cấp chuỗi thấy mọi cơ sở và chọn được "Toàn chuỗi"; còn lại chỉ cơ sở được phân
@@ -89,6 +92,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               )}
             </div>
             <PropertyStripe />
+            {user && <MaintenanceBanner initial={maintenance} />}
           </header>
           {user && <Sidebar me={me} collapsed={collapsed} />}
           <div className={user ? 'lc-main' : undefined}>

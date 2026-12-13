@@ -9,6 +9,7 @@ import { attachment, exportFilename, XLSX_TYPE } from '../common/xlsx';
 import { AuditService } from '../common/audit.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { AR_ROLES, ArService } from './ar.service';
+import { CreditExposureService } from './credit-exposure';
 import { AccountUpdateDto, ApplyDto, CompanyDto, FxConvertDto, FxRevaluationQuery, InvoiceQuery, ReceiptDto, TransferDto } from './dto';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -21,12 +22,24 @@ export class ArController {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly ex: ExportService,
+    private readonly exposure: CreditExposureService,
   ) {}
 
   @Get('ar/accounts')
   @Allow(VIEW, 'any')
   accounts(@Query('asOf') asOf?: string) {
     return this.ar.accounts(asOf && DATE.test(asOf) ? asOf : undefined);
+  }
+  /** Phase 146: dư nợ tín dụng tổng (công nợ + khách đang ở + đặt phòng sắp tới) so hạn mức, mọi cơ sở */
+  @Get('ar/credit-exposure')
+  @Allow(VIEW, 'any')
+  creditExposure(@CurrentUser() u: AuthUser) {
+    return this.exposure.list(u);
+  }
+  @Get('ar/accounts/:id/exposure')
+  @Allow(VIEW, 'any')
+  accountExposure(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
+    return this.exposure.detail(id, u);
   }
   @Post('ar/companies')
   @Allow([...AR_ROLES, Role.SALES], 'any')

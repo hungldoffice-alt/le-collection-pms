@@ -238,29 +238,41 @@ export function WarehouseDialog({ props }: { props: Property[] }) {
 
 // ---------------------------------------------------------------- mua hàng
 
-export function RequestDialog({ props, items, lowItems }: { props: Property[]; items: StockItem[]; lowItems: string[] }) {
+export function RequestDialog({ props, items, lowItems, capex = [] }: { props: Property[]; items: StockItem[]; lowItems: string[]; capex?: { id: string; code: string; name: string; propertyId: string }[] }) {
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ propertyId: props[0]?.id ?? '', department: 'FB', neededBy: '', note: '' });
+  const [f, setF] = useState({ propertyId: props[0]?.id ?? '', department: 'FB', neededBy: '', note: '', capexProjectId: '' });
+  const [offReason, setOffReason] = useState('');
   const [rows, setRows] = useState<Row[]>(lowItems.length ? lowItems.map((itemId) => ({ itemId, qty: '', unitPrice: '' })) : [{ itemId: '', qty: '', unitPrice: '' }]);
   const { go, pending, note, err } = useAct();
   const ask = useConfirm();
   const ok = f.propertyId && rows.length && rows.every((r) => r.itemId && r.qty);
-  const body = (extra: Record<string, unknown> = {}) => ({ ...f, neededBy: f.neededBy || undefined, note: f.note || undefined, lines: rows.map((r) => ({ itemId: r.itemId, qty: r.qty, ...(r.unitPrice ? { estPrice: r.unitPrice } : {}) })), ...extra });
+  const body = (extra: Record<string, unknown> = {}) => ({ ...f, neededBy: f.neededBy || undefined, note: f.note || undefined, capexProjectId: f.capexProjectId || undefined, lines: rows.map((r) => ({ itemId: r.itemId, qty: r.qty, ...(r.unitPrice ? { estPrice: r.unitPrice } : {}) })), ...extra });
   // Phase 139: cơ sở cùng cụm còn hàng chuyển được → 409; đề xuất điều chuyển, hoặc ghi lý do mua ngoài
   const transferBlocked = /còn hàng chuyển được/i.test(err);
+  // Phase 147: mua cho dự án cải tạo mà có mặt hàng lệch quy chuẩn thương hiệu → 409; đổi mặt hàng hoặc ghi lý do
+  const offSpecBlocked = /lệch quy chuẩn thương hiệu/i.test(err);
+  const projects = capex.filter((c) => c.propertyId === f.propertyId);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger className={ui.primary}>Lập yêu cầu mua</DialogTrigger>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader><DialogTitle>Lập yêu cầu mua</DialogTitle><DialogDescription>Quản lý cơ sở duyệt, sau đó kế toán lên đơn mua gửi nhà cung cấp.{lowItems.length ? ' Đã điền sẵn các mặt hàng dưới mức tồn tối thiểu.' : ''}</DialogDescription></DialogHeader>
         <div className="grid gap-3 text-sm sm:grid-cols-3">
-          <label className="space-y-1">Cơ sở<select className={ui.input} value={f.propertyId} onChange={(e) => setF({ ...f, propertyId: e.target.value })}>{props.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          <label className="space-y-1">Cơ sở<select className={ui.input} value={f.propertyId} onChange={(e) => setF({ ...f, propertyId: e.target.value, capexProjectId: '' })}>{props.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
           <label className="space-y-1">Bộ phận<select className={ui.input} value={f.department} onChange={(e) => setF({ ...f, department: e.target.value })}>{DEPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           <label className="space-y-1">Cần trước ngày<DateInput className={ui.input} value={f.neededBy} onChange={(e) => setF({ ...f, neededBy: e.target.value })} /></label>
-          <label className="space-y-1 sm:col-span-3">Ghi chú<input className={ui.input} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
+          <label className="space-y-1 sm:col-span-2">Ghi chú<input className={ui.input} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
+          <label className="space-y-1">Dự án cải tạo<select className={ui.input} value={f.capexProjectId} onChange={(e) => setF({ ...f, capexProjectId: e.target.value })}><option value="">Không thuộc dự án</option>{projects.map((c) => <option key={c.id} value={c.id}>{c.code} {c.name}</option>)}</select></label>
         </div>
         <LinesEditor rows={rows} setRows={setRows} items={items} price="optional" />
         {note}
+        {offSpecBlocked && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <input className={cn(ui.input, 'h-11 min-w-64 flex-1')} placeholder="Lý do mua lệch quy chuẩn (hết mẫu, thay thế tạm…)" value={offReason} onChange={(e) => setOffReason(e.target.value)} />
+            <button className={ui.ghost} disabled={pending || offReason.trim().length < 10} onClick={() => go(() => createRequest(body({ offSpecReason: offReason.trim() })), () => { setOpen(false); setOffReason(''); })}>Gửi kèm lý do</button>
+            <a className="text-xs underline" href="/inventory/brand-specs">Xem danh mục quy chuẩn</a>
+          </div>
+        )}
         {transferBlocked && (
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <a className={ui.ghost} href={`/inventory/rebalance?property=${f.propertyId}`}>Đề xuất điều chuyển từ cơ sở cùng cụm</a>
@@ -276,15 +288,23 @@ export function RequestDialog({ props, items, lowItems }: { props: Property[]; i
   );
 }
 
-export function RequestActions({ r, canDecide, canCancel }: { r: PurchaseRequestRow; canDecide: boolean; canCancel: boolean }) {
+export function RequestActions({ r, canDecide, canCancel, canWaive = false }: { r: PurchaseRequestRow; canDecide: boolean; canCancel: boolean; canWaive?: boolean }) {
   const [rejecting, setRejecting] = useState(false);
   const [why, setWhy] = useState('');
   const { go, pending, note } = useAct();
+  const ask = useConfirm();
+  // Phase 147: yêu cầu mua cho dự án cải tạo có mặt hàng lệch quy chuẩn: chỉ người có quyền duyệt lệch mới duyệt được
+  const needsWaiver = !!r.capexProjectId && !!r.offSpecLines;
+  const approve = async () => {
+    if (!needsWaiver) return go(() => decideRequest(r.id, 'APPROVE'));
+    const c = await ask({ action: 'pc.spec_waive', subject: `${r.requestNo}: ${r.offSpecLines} mặt hàng lệch quy chuẩn`, details: [`Lý do người lập: ${r.offSpecReason ?? ''}`, 'Tên người duyệt lệch được lưu trên yêu cầu mua và nhật ký kiểm soát'] });
+    if (c?.reason) go(() => decideRequest(r.id, 'APPROVE', c.reason));
+  };
   return (
     <div className="flex flex-wrap items-center gap-2">
       {canDecide && r.status === 'SUBMITTED' && !rejecting && (
         <>
-          <button className={ui.small} disabled={pending} onClick={() => go(() => decideRequest(r.id, 'APPROVE'))}>Duyệt</button>
+          {(!needsWaiver || canWaive) && <button className={ui.small} disabled={pending} onClick={approve}>{needsWaiver ? 'Duyệt lệch quy chuẩn' : 'Duyệt'}</button>}
           <button className={ui.small} disabled={pending} onClick={() => setRejecting(true)}>Từ chối</button>
         </>
       )}

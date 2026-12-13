@@ -98,3 +98,12 @@ export async function markReleaseSeenAction(id: string) {
   if (!/^[\w.-]{1,40}$/.test(id)) return;
   await api('/auth/me/release', { method: 'POST', body: JSON.stringify({ id }) }).catch(() => null);
 }
+
+export type MaintenanceBannerState = { phase: 'COUNTDOWN' | 'ACTIVE'; id: string; startsAt: string; endsAt: string; message: string; urgent: boolean } | null;
+
+/** Phase 145: băng bảo trì trên mọi trang (đếm ngược 30 phút trước, đang bảo trì thì chỉ xem). Lỗi mạng = không hiện băng. */
+export async function maintenanceStatusAction(): Promise<MaintenanceBannerState> {
+  const s = await api<{ banner: (Exclude<MaintenanceBannerState, null> & Record<string, unknown>) | null }>('/system/maintenance/status').catch(() => null);
+  const b = s?.banner;
+  return b ? { phase: b.phase, id: b.id, startsAt: String(b.startsAt), endsAt: String(b.endsAt), message: b.message, urgent: !!b.urgent } : null;
+}

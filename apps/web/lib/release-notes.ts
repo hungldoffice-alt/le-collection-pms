@@ -24,6 +24,21 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-33',
+    date: '2026-12-13',
+    title: 'Lịch bảo trì chỉ xem, hạn mức tín dụng tổng của đối tác, danh mục quy chuẩn thương hiệu, lợi nhuận theo phân khúc khách',
+    prs: 'Phase 145–148',
+    items: [
+      { kind: 'Mới', text: 'Khi có lịch bảo trì hệ thống, mọi màn hình hiện băng đếm ngược từ 30 phút trước để mọi người lưu việc đang làm. Trong giờ bảo trì vẫn xem được sơ đồ phòng, danh sách khách đang ở, nhưng chưa lưu được thay đổi (nhận phòng, thu tiền, ghi folio): ghi tay và nhập lại sau.' },
+      { kind: 'Mới', text: 'Quản trị lên lịch bảo trì ở trang Lịch bảo trì hệ thống: chọn giờ bắt đầu (báo trước ít nhất 30 phút), thời lượng, nội dung báo; kết thúc sớm, gia hạn hoặc huỷ. Bảo trì khẩn cấp bắt đầu ngay và phải ghi lý do.', roles: [MG] },
+      { kind: 'Mới', text: 'Đối tác có hạn mức công nợ: máy cộng công nợ chưa thu, khách đang ở và các đặt phòng sắp tới trên mọi cơ sở. Vượt hạn mức thì không nhận thêm đặt phòng trả sau của đối tác đó; thu cọc trên đặt phòng, nhận tiền đối tác nộp trước, hoặc quản trị cho vượt có thời hạn thì đặt tiếp được.', roles: [FO, SA, AC, MG] },
+      { kind: 'Mới', text: 'Trang Công nợ có tab Hạn mức tín dụng tổng (tài khoản cấp chuỗi): từng đối tác đã dùng bao nhiêu phần trăm hạn mức, đặt phòng nào đang tính vào dư nợ.', roles: [AC, SA, MG] },
+      { kind: 'Mới', text: 'Danh mục quy chuẩn thương hiệu chung chuỗi: ga gối, nội thất, sơn, điều hoà, thiết bị vệ sinh, đèn, cây cảnh, đồ dùng phòng. Mặt hàng kho gắn mã quy chuẩn; đổi quy chuẩn thì tạo phiên bản mới, bản cũ vẫn giữ để đối chiếu.', roles: [ST, AC, MG, HK, FNB, SPA] },
+      { kind: 'Thay đổi', text: 'Yêu cầu mua có thể chọn dự án cải tạo. Nếu trong yêu cầu có mặt hàng lệch quy chuẩn, người lập phải ghi lý do và yêu cầu chờ người có quyền duyệt lệch quy chuẩn; mua thường vẫn được đánh dấu lệch chuẩn để theo dõi nhưng không bị chặn.', roles: [ST, AC, MG, HK, FNB, SPA] },
+      { kind: 'Mới', text: 'Lợi nhuận góp theo phân khúc khách (trực tiếp, OTA, doanh nghiệp, đoàn MICE, đại lý, lưu trú dài ngày): doanh thu phòng trừ khuyến mãi, phòng miễn phí, hoa hồng kênh và chi phí vật tư, giặt là, điện nước mỗi đêm phòng. Xem từng cơ sở hoặc toàn chuỗi, tải Excel.', roles: [MG, AC, SA] },
+    ],
+  },
+  {
     id: '2026-12-12-32',
     date: '2026-12-13',
     title: 'Công nợ ngoại tệ, trung tâm danh tiếng, gói dùng dịch vụ ở cơ sở khác, chi phí hạ tầng mỗi phòng',

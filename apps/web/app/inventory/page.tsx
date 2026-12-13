@@ -215,9 +215,12 @@ async function RequestsTab({ pq, me, has, canBuy, props, items, itemName, wareho
   ]);
   const admin = me.roles.some((x) => x.role === 'ADMIN');
   const mayRequest = props.filter((p) => has(['FNB', 'HOUSEKEEPING', 'SPA', 'FRONT_OFFICE', 'SALES', 'STOREKEEPER', 'ACCOUNTANT', 'MANAGER'], p.id));
+  // Phase 147: dự án cải tạo đang làm của các cơ sở (yêu cầu mua cho dự án thì đối chiếu quy chuẩn thương hiệu)
+  const capex = (await Promise.all(mayRequest.map((p) => api<{ projects: { id: string; code: string; name: string; status: string }[] }>(`/properties/${p.id}/capex`).then((r) => r.projects.filter((x) => x.status === 'PLANNED' || x.status === 'ACTIVE').map((x) => ({ id: x.id, code: x.code, name: x.name, propertyId: p.id })), () => [])))).flat();
+  const capexName = new Map(capex.map((c) => [c.id, `${c.code} ${c.name}`]));
   return (
     <div className="space-y-3">
-      <div className="flex justify-end">{mayRequest.length > 0 && <RequestDialog props={mayRequest} items={items} lowItems={[...new Set(lowItems)]} />}</div>
+      <div className="flex justify-end">{mayRequest.length > 0 && <RequestDialog props={mayRequest} items={items} lowItems={[...new Set(lowItems)]} capex={capex} />}</div>
       {reqs.length === 0 ? (
         <EmptyState title="Chưa có yêu cầu mua" description="Bộ phận lập yêu cầu, quản lý cơ sở duyệt, kế toán lên đơn mua." />
       ) : (
@@ -230,7 +233,15 @@ async function RequestsTab({ pq, me, has, canBuy, props, items, itemName, wareho
                 <span className="text-muted-foreground">{r.propertyId} · {deptVi(r.department)} · {r.requestedBy} · {dmy(r.createdAt)}{r.neededBy ? ` · cần trước ${dmy(r.neededBy)}` : ''}</span>
                 {r.estTotal && r.estTotal !== '0' && <span className="tabular-nums">ước tính <Money value={r.estTotal} /> đ</span>}
                 {r.orders.map((o) => <Badge key={o.id} variant="outline">{o.orderNo}</Badge>)}
+                {r.capexProjectId && <Badge variant="info">Dự án {capexName.get(r.capexProjectId) ?? 'cải tạo'}</Badge>}
+                {!!r.offSpecLines && <Badge variant={r.capexProjectId && !r.offSpecWaivedBy ? 'warning' : 'outline'}>Lệch quy chuẩn: {r.offSpecLines} mặt hàng</Badge>}
               </div>
+              {!!r.offSpecLines && r.capexProjectId && (
+                <p className="text-muted-foreground">
+                  Lý do mua lệch quy chuẩn: {r.offSpecReason}.{' '}
+                  {r.offSpecWaivedBy ? `Đã duyệt lệch (${r.offSpecWaivedBy}).` : 'Chờ người có quyền duyệt lệch quy chuẩn (PC.SPEC.WAIVE).'}
+                </p>
+              )}
               {r.status === 'BUDGET_OVERRIDE_REQUIRED' && r.budgetCheck && (
                 <p className="rounded-md bg-destructive/10 px-2 py-1 text-destructive">
                   Vượt ngân sách {deptVi(r.department)}:{' '}
@@ -239,12 +250,12 @@ async function RequestsTab({ pq, me, has, canBuy, props, items, itemName, wareho
               )}
               {r.budgetOverrideBy && <p className="text-muted-foreground">Duyệt vượt ngân sách ({r.budgetOverrideBy}): {r.budgetOverrideReason}</p>}
               <ul className="grid gap-x-6 sm:grid-cols-2">
-                {r.lines.map((l) => <li key={l.id}>{itemName(l.itemId)?.name ?? l.itemId}: <b className="tabular-nums">{qty(l.qty)}</b> {itemName(l.itemId)?.unit}{l.estPrice ? <span className="text-muted-foreground"> · dự kiến <Money value={l.estPrice} /></span> : null}</li>)}
+                {r.lines.map((l) => <li key={l.id}>{itemName(l.itemId)?.name ?? l.itemId}: <b className="tabular-nums">{qty(l.qty)}</b> {itemName(l.itemId)?.unit}{l.estPrice ? <span className="text-muted-foreground"> · dự kiến <Money value={l.estPrice} /></span> : null}{l.specStatus === 'OFF_SPEC' && <span className="text-warning"> · lệch quy chuẩn</span>}</li>)}
               </ul>
               {r.note && <p className="text-muted-foreground">{r.note}</p>}
               {r.decisionNote && <p className="text-muted-foreground">Ý kiến duyệt ({r.decidedBy}): {r.decisionNote}</p>}
               <div className="flex flex-wrap gap-2">
-                <RequestActions r={r} canDecide={has(['MANAGER'], r.propertyId) && (r.requestedBy !== me.username || admin)} canCancel={r.requestedBy === me.username || has(['MANAGER'], r.propertyId)} />
+                <RequestActions r={r} canDecide={has(['MANAGER'], r.propertyId) && (r.requestedBy !== me.username || admin)} canCancel={r.requestedBy === me.username || has(['MANAGER'], r.propertyId)} canWaive={hasPermAt(me, 'PC.SPEC.WAIVE', r.propertyId)} />
                 {r.status === 'BUDGET_OVERRIDE_REQUIRED' && hasPermAt(me, 'FIN.BUDGET.OVERRIDE', r.propertyId) && (r.requestedBy !== me.username || admin) && <OverrideActions r={r} />}
                 {canBuy && r.status === 'APPROVED' && has(['ACCOUNTANT', 'MANAGER'], r.propertyId) && <OrderDialog warehouses={warehouses} suppliers={suppliers} items={items} request={r} label="Lên đơn mua" soleSources={soleSources} canOverride={hasPermAt(me, 'FIN.BUDGET.OVERRIDE', r.propertyId)} rfqThreshold={rfqThreshold} />}
               </div>
