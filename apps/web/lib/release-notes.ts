@@ -36,6 +36,17 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     ],
   },
   {
+    id: '2026-12-12-54',
+    date: '2026-12-14',
+    title: 'In xác nhận đặt phòng',
+    prs: 'Bản in xác nhận đặt phòng',
+    items: [
+      { kind: 'Mới', text: 'Menu "In chứng từ" của đặt phòng có thêm "Xác nhận đặt phòng" để gửi khách hoặc đối tác (Tiếng Việt / English / song ngữ): mã đặt phòng, trạng thái (đã xác nhận / chờ xác nhận), ngày đến, ngày đi, số khách, bữa ăn, hạng phòng và giá, tổng tiền phòng, tiền cọc đã nhận, số còn lại, yêu cầu đặc biệt, chính sách huỷ theo mã giá, giờ nhận / trả phòng.', roles: [FO, SA, MG] },
+      { kind: 'Thay đổi', text: 'Tiêu đề bản in gọn hơn (mã số thuế, điện thoại, email, web chung một dòng) để phiếu đăng ký lưu trú song ngữ và các bản in khác vẫn vừa 1 trang khi có đủ tên công ty, tên tiếng Anh, địa chỉ.' },
+      { kind: 'Lưu ý', text: 'Bản xác nhận in hạng phòng, không in số phòng (phòng có thể đổi trước ngày đến). Đặt phòng OTA thu hộ không in giá, chỉ ghi thanh toán qua đối tác. Đặt phòng đã huỷ, không đến hoặc trong danh sách chờ thì không in xác nhận.', roles: [FO, SA, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-53',
     date: '2026-12-14',
     title: 'Bản in dùng logo đứng',

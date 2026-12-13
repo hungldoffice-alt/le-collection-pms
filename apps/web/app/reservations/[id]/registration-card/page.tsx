@@ -28,14 +28,15 @@ export default async function RegistrationCardPage({ params, searchParams }: { p
   const title = lang === 'en' ? { title: t('regCardTitle') } : { title: L('vi', 'regCardTitle'), titleEn: lang === 'both' ? L('en', 'regCardTitle') : undefined };
   const row = (k: PrintKey, v: React.ReactNode, wide = false) => (
     <div className={wide ? 'col-span-2' : undefined}>
-      <dt className="text-xs text-muted-foreground">{t(k)}</dt>
-      <dd className="min-h-[1.75rem] border-b border-dotted border-border pb-0.5 font-medium">{v}</dd>
+      <dt className="text-xs text-muted-foreground print:leading-tight">{t(k)}</dt>
+      {/* ô trống đủ cao để khách tự ghi; in thì thấp hơn chút để bản song ngữ vừa 1 trang với tiêu đề công ty đầy đủ */}
+      <dd className="min-h-[1.75rem] border-b border-dotted border-border pb-0.5 font-medium print:min-h-[1.6rem]">{v}</dd>
     </div>
   );
   const rate = r.rooms.length ? r.rooms.map((x) => n(x.ratePerNight)).join(' / ') : '';
   return (
     <PrintDocument lang={lang} propertyId={r.property.id} {...title} docNo={r.code} date={r.checkIn} signatures={[t('guestSignature'), t('frontDesk')]} actions={<PrintLangSwitch base={`/reservations/${r.id}/registration-card`} lang={lang} />}>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-2">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 print:gap-y-1.5">
         {row('fullName', r.guest.fullName, true)}
         {row('nationality', r.guest.nationality ?? '')}
         {row('dateOfBirth', '')}
@@ -45,7 +46,7 @@ export default async function RegistrationCardPage({ params, searchParams }: { p
         {row('vehicle', '')}
         {row('address', '', true)}
       </dl>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3 print:gap-y-1.5">
         {row('arrival', dmy(r.checkIn))}
         {row('departure', dmy(r.checkOut))}
         {row('nights', String(r.nights))}

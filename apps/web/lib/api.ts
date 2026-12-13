@@ -428,7 +428,7 @@ export interface ReservationOverview {
   walk?: { at: string; to: string | null; compensation: string } | null;
   sharers: { id: string; fullName: string; nationality: string; folioId: string | null; leftAt: string | null; room: string | null }[];
   agentRef: string | null; agent: { id: string; code: string; name: string } | null; contract: { id: string; code: string } | null; event: { id: string; code: string; name: string } | null;
-  ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan } | null; mealPlan: MealPlan; noPost: boolean; otaCollect?: boolean; roomChargeLimit?: string | null; houseUse?: boolean;
+  ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan; refundable?: boolean; cancelFreeDays?: number; cancelFeeNights?: number; noShowFeeNights?: number } | null; mealPlan: MealPlan; noPost: boolean; otaCollect?: boolean; roomChargeLimit?: string | null; houseUse?: boolean;
   property: { id: string; name: string; businessDate: string };
   checkIn: string; checkOut: string; nights: number; adults: number; children: number; createdAt: string; createdBy: string | null;
   guest: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; hasIdDocument: boolean; vip: string | null; tags: string[]; preferences: string | null; blacklisted: boolean; blacklistReason: string | null; history?: { stays: number; nights: number; properties: number; lastStay: { checkOut: string; property: string } | null; lifetimeSpend: string; ltvNet?: string; suggestedTier?: string | null; tierReason?: string | null; allergies?: GuestPref[]; preferences?: GuestPref[] } };

@@ -158,7 +158,8 @@ export class FrontDeskService {
         agent: { select: { id: true, code: true, name: true } },
         contract: { select: { id: true, code: true } },
         event: { select: { id: true, code: true, name: true } },
-        ratePlan: { select: { id: true, code: true, name: true, mealPlan: true } },
+        // chính sách huỷ đi kèm để in xác nhận đặt phòng
+        ratePlan: { select: { id: true, code: true, name: true, mealPlan: true, refundable: true, cancelFreeDays: true, cancelFeeNights: true, noShowFeeNights: true } },
         property: { select: { id: true, name: true, businessDate: true } },
         rooms: { include: { room: { select: { id: true, number: true, hkStatus: true, roomType: { select: { code: true, name: true } } } }, nights: { select: { night: true, roomId: true, kind: true }, orderBy: { night: 'asc' } } } },
         folios: { select: { id: true, label: true, status: true, _count: { select: { einvoices: true } } } },

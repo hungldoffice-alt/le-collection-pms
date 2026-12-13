@@ -76,7 +76,10 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0, ca
   const [preview, setPreview] = useState<PrintDoc | null>(null);
   const lang = defaultPrintLang(r.guest.nationality);
   const folios = r.folios.map((f) => ({ id: f.id, label: f.label }));
+  // Xác nhận đặt phòng gửi khách / đối tác: không in khi đã huỷ, không đến, danh sách chờ
+  const confirmable = ['TENTATIVE', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT'].includes(r.status);
   const docs: PrintDoc[] = [
+    ...(confirmable ? [{ title: 'Xác nhận đặt phòng', href: `/reservations/${r.id}/confirmation`, langs: true, lang }] : []),
     ...(stayed && folios.length ? [{ title: r.status === 'CHECKED_OUT' ? 'Folio (bản chốt)' : 'Folio (đến hôm nay)', href: `/reservations/${r.id}/folio`, langs: true, lang, folios, folioId: folios[0].id }] : []),
     ...(r.status !== 'CHECKED_OUT' ? [{ title: 'Folio tạm tính (pro-forma)', href: `/reservations/${r.id}/proforma`, langs: true, lang }] : []),
     { title: 'Phiếu đăng ký lưu trú', href: `/reservations/${r.id}/registration-card`, langs: true, lang },
