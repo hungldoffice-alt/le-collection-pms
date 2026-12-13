@@ -189,13 +189,17 @@ export class PayablesService {
       },
       _sum: { total: true },
     });
-    const heldTotal = held._sum.total ?? 0n;
+    // Phase 163: tiền giữ lại bảo hành của mốc đã nghiệm thu, chưa đến lúc trả
+    const [ret] = await tx.$queryRaw<{ s: bigint | null }[]>`
+      SELECT SUM(m.retention_amount)::bigint AS s FROM capex_milestones m JOIN purchase_invoices i ON i.id = m.purchase_invoice_id
+      WHERE m.status = 'CERTIFIED' AND m.retention_released_at IS NULL AND m.retention_amount > 0 AND i.status = 'POSTED' AND i.supplier_id = ${supplierId}::uuid`;
+    const heldTotal = (held._sum.total ?? 0n) + (ret?.s ?? 0n);
     if (heldTotal === 0n) return;
     const [r] = await tx.$queryRaw<{ bal: bigint | null }[]>`
       SELECT SUM(l.credit - l.debit)::bigint AS bal FROM gl_lines l
       WHERE l.account_code LIKE '331%' AND l.partner_type = 'SUPPLIER' AND l.partner_id = ${supplierId}`;
     const payable = (r?.bal ?? 0n) - heldTotal;
-    if (amount > payable) throw new ConflictException(`Nhà cung cấp còn ${heldTotal} ₫ hoá đơn lệch đối chiếu chưa được duyệt (hoặc gắn mốc công trình chưa nghiệm thu): chỉ trả được tối đa ${payable > 0n ? payable : 0n} ₫`);
+    if (amount > payable) throw new ConflictException(`Nhà cung cấp còn ${heldTotal} ₫ hoá đơn lệch đối chiếu chưa được duyệt, gắn mốc công trình chưa nghiệm thu hoặc tiền giữ lại bảo hành chưa đến hạn trả: chỉ trả được tối đa ${payable > 0n ? payable : 0n} ₫`);
   }
 
   /** Huỷ hoá đơn đã nhập: lập bút toán đảo ở ngày chỉ định (kỳ cũ đã khoá thì ghi vào kỳ đang mở). */

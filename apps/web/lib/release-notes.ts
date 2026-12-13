@@ -24,6 +24,22 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-37',
+    date: '2026-12-13',
+    title: 'Khai trương cơ sở mới: cổng nghiệm thu nhà thầu, danh mục sẵn sàng khai trương, giữ lại tiền bảo hành, mở bán dần',
+    prs: 'Phase 161–164',
+    items: [
+      { kind: 'Mới', text: 'Trang Dự án cải tạo có thêm loại "Trước khai trương". Mỗi mốc của dự án này là một cổng nghiệm thu: bàn giao mặt bằng, hoàn thiện 50%, chạy thử cơ điện, nghiệm thu hoàn thành. Phải nghiệm thu đúng thứ tự, nghiệm thu hoàn thành xong mới hoàn tất được dự án.', roles: [MG, AC] },
+      { kind: 'Thay đổi', text: 'Hoá đơn nhà thầu gắn vào mốc dự án phải ghi vào tài khoản xây dựng dở dang, chi phí trả trước hoặc tài sản (2413, 242, 211, 213), không ghi vào chi phí vận hành. Hoá đơn ghi sai tài khoản cần huỷ và nhập lại.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Dự án mới mặc định giữ lại 5% mỗi hoá đơn nhà thầu đến hết thời hạn bảo hành (mặc định 12 tháng từ ngày nghiệm thu hoàn thành). Phần giữ lại không trả được khi lập phiếu chi cho nhà thầu. Trang dự án hiện số được trả và số đang giữ lại.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Ghi lỗi công trình trong thời hạn bảo hành ngay trên trang dự án. Còn lỗi đang mở thì chưa trả tiền giữ lại. Quản lý đóng lỗi khi nhà thầu sửa xong, hoặc miễn kèm lý do.', roles: [MG, AC, HK] },
+      { kind: 'Mới', text: 'Trang Khai trương cơ sở mới: danh mục sẵn sàng gồm giấy phép kinh doanh, nghiệm thu PCCC, giấy chứng nhận ANTT, VSATTP, chạy thử phần mềm, kênh OTA và nhận tiền VietQR. Máy tự kiểm giấy phép trong kho hồ sơ và thiết lập phần mềm. Quản lý đánh dấu xong kèm bằng chứng, quản trị toàn chuỗi ký từng mục.', roles: [MG, AC, HR] },
+      { kind: 'Lưu ý', text: 'Cơ sở mới chỉ chuyển sang Đang hoạt động (mở bán công khai) khi mọi mục bắt buộc trong danh mục sẵn sàng đã được ký.', roles: [MG] },
+      { kind: 'Mới', text: 'Mở bán dần sau khai trương: quản lý đặt các giai đoạn, ví dụ 30% số phòng trong 2 tuần đầu, 60% hai tuần sau, rồi 100%. Mỗi đêm bán tới trần thì máy từ chối đặt thêm, kể cả qua kênh. Trong thời gian này không mở bán vượt.', roles: [MG, SA, FO] },
+      { kind: 'Mới', text: 'Kế hoạch tuyển dụng trước khai trương: số người cần cho từng bộ phận trước một ngày. Máy so với nhân viên đã nhận việc và báo bộ phận còn thiếu người khi còn 14 ngày tới mốc.', roles: [MG, HR] },
+    ],
+  },
+  {
     id: '2026-12-12-36',
     date: '2026-12-13',
     title: 'Chống lạm dụng khuyến mãi và điểm thưởng, truy xuất và thu hồi lô nước, người dự phòng vị trí then chốt, sổ rủi ro',

@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { OpeningReadinessService } from './opening-readiness';
 import { Prisma, PropertyKind, PropertyStatus, Role } from '@lc/db';
 import { hasOutlets, hasRooms, PROPERTY_TRANSITIONS, type PropertyStatusCode } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
@@ -50,6 +51,7 @@ export class PropertySetupService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly readiness: OpeningReadinessService,
   ) {}
 
   private chainAdmin(u: AuthUser) {
@@ -123,6 +125,11 @@ export class PropertySetupService {
     }
     if (d.status === 'ACTIVE' && hasRooms(p.kind) && !(await this.prisma.room.count({ where: { propertyId: id, isActive: true } })))
       throw new BadRequestException('Cơ sở lưu trú chưa có phòng nào: thêm hạng phòng và phòng trước khi kích hoạt');
+    // Phase 162: khai trương lần đầu cần mọi hạng mục sẵn sàng bắt buộc đã được quản trị toàn chuỗi ký
+    if (d.status === 'ACTIVE' && p.status === 'SETUP') {
+      const block = await this.readiness.blockers(id);
+      if (block.length) throw new ConflictException({ statusCode: 409, code: 'READINESS_GATE_BLOCKED', message: `Chưa đủ điều kiện khai trương: ${block.join('; ')}` });
+    }
     return this.prisma.$transaction(async (tx) => {
       await tx.property.update({
         where: { id },

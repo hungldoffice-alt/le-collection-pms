@@ -7,6 +7,8 @@ import { FoodSafetyService, vnToday } from '../src/food-safety/food-safety.servi
 
 // Phase 158: bộ này kiểm lô nước theo pH / TDS; kiểm nhật ký xử lý nước (RO / UV / ozone) có bộ riêng (hardening-41)
 process.env.WATER_TRACE_GUARD = 'off';
+// Phase 163: kịch bản cũ trả đủ hoá đơn sau nghiệm thu, không giữ lại bảo hành
+process.env.CAPEX_RETENTION_BP = '0';
 
 const MEDIA = fs.mkdtempSync(path.join(os.tmpdir(), 'lcpms-media-test-'));
 process.env.MEDIA_DIR = MEDIA;

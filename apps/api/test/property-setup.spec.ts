@@ -1,6 +1,9 @@
 import { expandRooms } from '../src/config/property-setup.service';
 import { client, login, makeApp } from './helpers';
 
+// Phase 162: kịch bản cũ kích hoạt cơ sở mới không qua danh mục sẵn sàng khai trương
+process.env.READINESS_GATE = 'off';
+
 /** Thêm cơ sở mới cho chuỗi: sao chép thiết lập, tạo phòng hàng loạt, vòng đời cơ sở, quyền quản trị toàn chuỗi */
 describe('Thêm cơ sở mới', () => {
   let ctx: Awaited<ReturnType<typeof makeApp>>;

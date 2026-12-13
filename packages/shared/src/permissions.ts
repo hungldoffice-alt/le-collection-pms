@@ -294,6 +294,10 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'GOV.RISK.EDIT', module: 'BO', label: 'Ghi rủi ro nhập tay, rà soát, đóng rủi ro', smile: '-', roles: [MG], requiresAuditLog: true },
   { code: 'HK.LOCK', module: 'HK', label: 'Khoá cửa thông minh: khai khoá theo phòng, nhập pin / tín hiệu, xử lý xong lỗi khoá để phòng được xếp lại', smile: '-', roles: [HK, MG], requiresAuditLog: true },
   { code: 'TAX.PROVISION', module: 'BO', label: 'Dự phòng thuế: GTGT phải nộp từng kỳ, TNDN tạm tính luỹ kế, khoản điều chỉnh chi phí không được trừ, giữ tiền nộp thuế trong dòng tiền 13 tuần', smile: '-', roles: [AC, MG], requiresAuditLog: true },
+  { code: 'PROP.READINESS', module: 'SYS', label: 'Danh mục sẵn sàng khai trương cơ sở mới: đánh dấu xong kèm bằng chứng (giấy phép, PCCC, ANTT, VSATTP, chạy thử PMS / OTA / VietQR); quản trị toàn chuỗi ký', smile: '-', roles: [MG, AC, HRr], requiresAuditLog: true },
+  { code: 'RM.RAMP', module: 'FO', label: 'Mở bán dần sau khai trương: giai đoạn phần trăm phòng được bán mỗi đêm (30% → 60% → 100%)', smile: '-', roles: [MG], requiresAuditLog: true },
+  { code: 'HR.PREOPENING', module: 'HR', label: 'Kế hoạch tuyển dụng trước khai trương theo bộ phận và mốc cần đủ người', smile: '-', roles: [MG, HRr], requiresAuditLog: true },
+  { code: 'FA.CAPEX.RETENTION', module: 'BO', label: 'Trả tiền giữ lại bảo hành công trình cho nhà thầu (qua hạn bảo hành, không còn lỗi mở)', smile: '-', roles: [MG, AC], sensitive: true, requiresAuditLog: true },
 ];
 
 export type PermCode = string;
@@ -381,7 +385,7 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'STORE', name: 'Thủ kho', department: 'Kế toán', roles: ['STOREKEEPER'], perms: ['IV.DOC', 'PC.RECEIVE', 'PC.REQUEST', 'IV.PRODUCTION', 'IV.CONTAINER', 'IV.REORDER', 'IV.REBALANCE', 'IV.LAUNDRY', 'IV.WATER.TRACE'] },
   // Nhân sự
   { code: 'HRM', name: 'Trưởng bộ phận nhân sự', department: 'Nhân sự', roles: ['HR'], perms: ['*:HR', '-PAY.APPROVE', '-PAY.SETTINGS', '-HR.SC.APPROVE', '-HR.TIMESHEET.UNLOCK', '-HR.ACTING'] },
-  { code: 'HR-OFFICER', name: 'Chuyên viên nhân sự', department: 'Nhân sự', roles: ['HR'], perms: ['HR.EMPLOYEE', 'HR.ROSTER', 'HR.ATTENDANCE', 'HR.KEYROLE'] },
+  { code: 'HR-OFFICER', name: 'Chuyên viên nhân sự', department: 'Nhân sự', roles: ['HR'], perms: ['HR.EMPLOYEE', 'HR.ROSTER', 'HR.ATTENDANCE', 'HR.KEYROLE', 'HR.PREOPENING'] },
   // CNTT
   { code: 'ITM', name: 'Trưởng bộ phận CNTT', department: 'CNTT', roles: ['VIEWER'], perms: ['SYS.USER', 'SYS.SESSION', 'SYS.CONFIG.MSG', 'SYS.CONFIG.ROOM'] },
 ];

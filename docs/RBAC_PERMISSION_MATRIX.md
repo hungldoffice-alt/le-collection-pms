@@ -304,3 +304,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `GOV.RISK.EDIT` | Ghi rủi ro nhập tay, rà soát, đóng rủi ro | ✓ |  |  |  |  |  |  |  |  |
 | `HK.LOCK` | Khoá cửa thông minh: khai khoá theo phòng, nhập pin / tín hiệu, xử lý xong lỗi khoá để phòng được xếp lại | ✓ |  |  | ✓ |  |  |  |  |  |
 | `TAX.PROVISION` | Dự phòng thuế: GTGT phải nộp từng kỳ, TNDN tạm tính luỹ kế, khoản điều chỉnh chi phí không được trừ, giữ tiền nộp thuế trong dòng tiền 13 tuần | ✓ |  | ✓ |  |  |  |  |  |  |
+| `PROP.READINESS` | Danh mục sẵn sàng khai trương cơ sở mới: đánh dấu xong kèm bằng chứng (giấy phép, PCCC, ANTT, VSATTP, chạy thử PMS / OTA / VietQR); quản trị toàn chuỗi ký | ✓ |  | ✓ |  |  |  |  |  | ✓ |
+| `RM.RAMP` | Mở bán dần sau khai trương: giai đoạn phần trăm phòng được bán mỗi đêm (30% → 60% → 100%) | ✓ |  |  |  |  |  |  |  |  |
+| `HR.PREOPENING` | Kế hoạch tuyển dụng trước khai trương theo bộ phận và mốc cần đủ người | ✓ |  |  |  |  |  |  |  | ✓ |
+| `FA.CAPEX.RETENTION` | Trả tiền giữ lại bảo hành công trình cho nhà thầu (qua hạn bảo hành, không còn lỗi mở) | ✓ |  | ✓ |  |  |  |  |  |  |

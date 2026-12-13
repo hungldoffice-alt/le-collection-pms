@@ -80,6 +80,10 @@ model Property {
 
   assets Asset[]
 
+  readinessItems PropertyReadinessItem[]
+  rampStages     PropertyRampStage[]
+  hiringPlans    PreopeningHiringPlan[]
+
   @@map("properties")
 }
 
@@ -5044,22 +5048,33 @@ enum CapexRoomImpact {
 
 /// Phase 85: dự án cải tạo / đầu tư (ngân sách, nhà thầu, thời gian thi công)
 model CapexProject {
-  id               String            @id @default(uuid()) @db.Uuid
-  propertyId       String            @map("property_id")
-  code             String
-  name             String
-  budget           BigInt
-  supplierId       String?           @map("supplier_id") @db.Uuid
-  startDate        DateTime          @map("start_date") @db.Date
-  endDate          DateTime          @map("end_date") @db.Date
-  status           CapexStatus       @default(PLANNED)
-  note             String?
-  createdBy        String            @map("created_by")
-  createdAt        DateTime          @default(now()) @map("created_at")
-  updatedAt        DateTime          @updatedAt @map("updated_at")
-  milestones       CapexMilestone[]
-  rooms            CapexRoom[]
-  purchaseRequests PurchaseRequest[]
+  id                    String            @id @default(uuid()) @db.Uuid
+  propertyId            String            @map("property_id")
+  code                  String
+  name                  String
+  budget                BigInt
+  supplierId            String?           @map("supplier_id") @db.Uuid
+  startDate             DateTime          @map("start_date") @db.Date
+  endDate               DateTime          @map("end_date") @db.Date
+  status                CapexStatus       @default(PLANNED)
+  note                  String?
+  createdBy             String            @map("created_by")
+  createdAt             DateTime          @default(now()) @map("created_at")
+  updatedAt             DateTime          @updatedAt @map("updated_at")
+  milestones            CapexMilestone[]
+  rooms                 CapexRoom[]
+  purchaseRequests      PurchaseRequest[]
+  /// Phase 161: cải tạo hay trước khai trương
+  budgetType            CapexBudgetType   @default(RENOVATION) @map("budget_type")
+  /// Phase 163: giữ lại bảo hành (điểm cơ bản trên tổng hoá đơn: 0 hoặc 500–1000)
+  retentionBp           Int               @default(0) @map("retention_bp")
+  defectLiabilityMonths Int               @default(12) @map("defect_liability_months")
+  finalAcceptedOn       DateTime?         @map("final_accepted_on") @db.Date
+  dlpEndsOn             DateTime?         @map("dlp_ends_on") @db.Date
+  retentionReleasedAt   DateTime?         @map("retention_released_at")
+  retentionReleasedBy   String?           @map("retention_released_by")
+  retentionReleaseNote  String?           @map("retention_release_note")
+  snags                 CapexSnag[]
 
   @@unique([propertyId, code])
   @@index([propertyId, status])
@@ -5068,24 +5083,30 @@ model CapexProject {
 
 /// Mốc thanh toán nhà thầu: chỉ trả khi có biên bản nghiệm thu (CERTIFIED)
 model CapexMilestone {
-  id                 String               @id @default(uuid()) @db.Uuid
-  projectId          String               @map("project_id") @db.Uuid
-  project            CapexProject         @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  seq                Int
-  name               String
-  amount             BigInt
-  dueDate            DateTime?            @map("due_date") @db.Date
-  status             CapexMilestoneStatus @default(PENDING)
+  id                  String               @id @default(uuid()) @db.Uuid
+  projectId           String               @map("project_id") @db.Uuid
+  project             CapexProject         @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  seq                 Int
+  name                String
+  amount              BigInt
+  dueDate             DateTime?            @map("due_date") @db.Date
+  status              CapexMilestoneStatus @default(PENDING)
   /// hoá đơn mua vào của nhà thầu cho mốc này: bị giữ, không trả được đến khi nghiệm thu
-  purchaseInvoiceId  String?              @unique @map("purchase_invoice_id") @db.Uuid
-  certificateNo      String?              @map("certificate_no")
-  contractorSignedBy String?              @map("contractor_signed_by")
-  certificateAssetId String?              @map("certificate_asset_id") @db.Uuid
-  certifiedBy        String?              @map("certified_by")
-  certifiedAt        DateTime?            @map("certified_at")
-  createdAt          DateTime             @default(now()) @map("created_at")
+  purchaseInvoiceId   String?              @unique @map("purchase_invoice_id") @db.Uuid
+  certificateNo       String?              @map("certificate_no")
+  contractorSignedBy  String?              @map("contractor_signed_by")
+  certificateAssetId  String?              @map("certificate_asset_id") @db.Uuid
+  certifiedBy         String?              @map("certified_by")
+  certifiedAt         DateTime?            @map("certified_at")
+  createdAt           DateTime             @default(now()) @map("created_at")
+  /// Phase 161: cổng nghiệm thu chuẩn (dự án trước khai trương bắt buộc)
+  gate                CapexGate?
+  /// Phase 163: tiền giữ lại trên hoá đơn của mốc, chỉ trả khi hết hạn bảo hành
+  retentionAmount     BigInt               @default(0) @map("retention_amount")
+  retentionReleasedAt DateTime?            @map("retention_released_at")
 
   @@unique([projectId, seq])
+  @@unique([projectId, gate])
   @@map("capex_milestones")
 }
 
@@ -8042,4 +8063,101 @@ model RiskRegisterReview {
 
   @@index([entryId])
   @@map("risk_register_reviews")
+}
+
+// ---------------------------------------------------------------- Phase 161–164: mở cơ sở mới
+
+/// Phase 161: ngân sách cải tạo hay trước khai trương (cả hai ngoài P&L vận hành: hoá đơn ghi 241 / 242 / 211 / 213)
+enum CapexBudgetType {
+  RENOVATION
+  PRE_OPENING
+}
+
+/// Phase 161: cổng nghiệm thu chuẩn, nghiệm thu theo thứ tự
+enum CapexGate {
+  SITE_HANDOVER
+  FIT_OUT_50
+  MEP_COMMISSIONED
+  FINAL_ACCEPTANCE
+}
+
+/// Phase 163: lỗi công trình trong thời hạn bảo hành (còn lỗi mở thì không trả tiền giữ lại)
+model CapexSnag {
+  id           String       @id @default(uuid()) @db.Uuid
+  projectId    String       @map("project_id") @db.Uuid
+  project      CapexProject @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  roomId       String?      @map("room_id") @db.Uuid
+  title        String
+  location     String?
+  /// LOW | MEDIUM | HIGH
+  severity     String       @default("MEDIUM")
+  /// OPEN | FIXED | WAIVED
+  status       String       @default("OPEN")
+  photoAssetId String?      @map("photo_asset_id") @db.Uuid
+  reportedBy   String       @map("reported_by")
+  reportedAt   DateTime     @default(now()) @map("reported_at")
+  closedBy     String?      @map("closed_by")
+  closedAt     DateTime?    @map("closed_at")
+  closeNote    String?      @map("close_note")
+
+  @@index([projectId, status])
+  @@map("capex_snags")
+}
+
+/// Phase 162: hạng mục sẵn sàng khai trương của cơ sở mới; hạng mục bắt buộc phải được quản trị ký trước khi chuyển sang hoạt động
+model PropertyReadinessItem {
+  id           String    @id @default(uuid()) @db.Uuid
+  propertyId   String    @map("property_id")
+  property     Property  @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  /// READINESS_ITEMS hoặc CUSTOM-<n>
+  code         String
+  title        String
+  mandatory    Boolean   @default(false)
+  dueDate      DateTime? @map("due_date") @db.Date
+  owner        String?
+  /// OPEN | DONE | SIGNED_OFF | NOT_APPLICABLE
+  status       String    @default("OPEN")
+  evidenceNote String?   @map("evidence_note")
+  doneBy       String?   @map("done_by")
+  doneAt       DateTime? @map("done_at")
+  signedOffBy  String?   @map("signed_off_by")
+  signedOffAt  DateTime? @map("signed_off_at")
+  signOffNote  String?   @map("sign_off_note")
+  createdBy    String    @map("created_by")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  @@unique([propertyId, code])
+  @@map("property_readiness_items")
+}
+
+/// Phase 164: mở bán dần: từ ngày fromDate chỉ bán tối đa capPct % số phòng đang dùng mỗi đêm
+model PropertyRampStage {
+  id         String   @id @default(uuid()) @db.Uuid
+  propertyId String   @map("property_id")
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  fromDate   DateTime @map("from_date") @db.Date
+  capPct     Int      @map("cap_pct")
+  note       String?
+  createdBy  String   @map("created_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@unique([propertyId, fromDate])
+  @@map("property_ramp_stages")
+}
+
+/// Phase 164: kế hoạch tuyển dụng trước khai trương theo bộ phận và mốc cần đủ người
+model PreopeningHiringPlan {
+  id              String   @id @default(uuid()) @db.Uuid
+  propertyId      String   @map("property_id")
+  property        Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  department      String
+  needBy          DateTime @map("need_by") @db.Date
+  targetHeadcount Int      @map("target_headcount")
+  note            String?
+  createdBy       String   @map("created_by")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@unique([propertyId, department, needBy])
+  @@map("preopening_hiring_plans")
 }
