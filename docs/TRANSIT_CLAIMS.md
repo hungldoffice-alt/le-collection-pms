@@ -5,7 +5,7 @@
 Thủ kho, kế toán, quản lý của cơ sở nhận (quyền `PC.RECEIVE`) mở lô đang đi đường hoặc đã cập cảng, mục **Dỡ hàng tại …**:
 
 - Mỗi dòng đếm một lần: **đủ + thiếu + hỏng = số xếp**.
-- Thiếu hoặc hỏng: ghi mô tả (≥ 5 ký tự), chọn bên chịu (mặc định thiếu: nhà cung cấp, hỏng: nhà xe).
+- Thiếu hoặc hỏng: ghi mô tả (≥ 5 ký tự), chọn bên chịu (mặc định nhà xe / hãng tàu chịu cả thiếu lẫn hỏng, theo chủ đầu tư chốt 13/12/2026; đổi sang nhà cung cấp khi hàng bị xếp thiếu từ kho nhà cung cấp).
 - Hỏng, ướt: chụp ít nhất một ảnh. Ảnh lưu riêng tư (loại `FREIGHT`), phải là ảnh dỡ hàng của chính cơ sở và chưa dùng cho phiếu khác.
 - Ghi kèm số lô, hạn dùng (hàng có hạn dùng bắt buộc) và hoá đơn nhà cung cấp giao kèm hàng (nếu có).
 

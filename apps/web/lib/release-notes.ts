@@ -24,6 +24,17 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-44',
+    date: '2026-12-13',
+    title: 'Logo theo quy chuẩn thương hiệu, hàng thiếu hỏng mặc định nhà xe chịu',
+    prs: 'Quy chuẩn thương hiệu 1.0',
+    items: [
+      { kind: 'Thay đổi', text: 'Logo công ty và các cơ sở lấy theo file Quy chuẩn thương hiệu 1.0 (bản dọc, nền màu từng đơn vị) trên chọn cơ sở, bản in, hoá đơn, trang khách. Villa Jardin tạm dùng logo dòng Le Boutique kèm tên cơ sở.' },
+      { kind: 'Thay đổi', text: 'Dỡ hàng ra đảo: phần thiếu và phần hỏng mặc định nhà xe / hãng tàu chịu. Hàng bị xếp thiếu từ kho nhà cung cấp thì chọn lại Nhà cung cấp ở từng dòng.', roles: [ST, AC, MG] },
+      { kind: 'Thay đổi', text: 'Khách xin xe đón qua liên kết nhận phòng trước: lệnh xe ghi sẵn điểm đón Sân bay Phú Quốc.', roles: [FO] },
+    ],
+  },
+  {
     id: '2026-12-12-43',
     date: '2026-12-13',
     title: 'Nhân bản cơ sở mới, chia lợi nhuận hợp tác, hệ thống chịu lỗi tốt hơn',

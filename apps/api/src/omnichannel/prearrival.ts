@@ -164,7 +164,7 @@ export class PrearrivalService {
           const base = { scheduledAt: at, endsAt: new Date(at.getTime() + 90 * 60_000), flightNumber: flight ?? r.arrivalFlight ?? null, passengerCount: Math.max(1, r.adults + r.children) };
           if (prev?.status === 'REQUESTED') await tx.transferJob.update({ where: { id: prev.id }, data: base });
           else if (!prev || prev.status === 'CANCELLED') {
-            const t = await tx.transferJob.create({ data: { ...base, propertyId: r.propertyId, reservationId: r.id, direction: 'PICKUP', location: 'AIRPORT', place: process.env.PREARRIVAL_PICKUP_PLACE || null, guestName: r.guest.fullName, status: 'REQUESTED', note: 'Khách xin xe đón qua liên kết nhận phòng trước: lễ tân báo giá, xếp xe', createdBy: actor } });
+            const t = await tx.transferJob.create({ data: { ...base, propertyId: r.propertyId, reservationId: r.id, direction: 'PICKUP', location: 'AIRPORT', place: process.env.PREARRIVAL_PICKUP_PLACE || 'Sân bay Phú Quốc', guestName: r.guest.fullName, status: 'REQUESTED', note: 'Khách xin xe đón qua liên kết nhận phòng trước: lễ tân báo giá, xếp xe', createdBy: actor } });
             transferJobId = t.id;
           }
         } else if (prev?.status === 'REQUESTED') {

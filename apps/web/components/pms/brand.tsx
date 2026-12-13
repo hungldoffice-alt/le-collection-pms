@@ -1,28 +1,38 @@
-import { BRAND_COLORS } from '@lc/shared';
+import { BRAND_COLORS, contrastRatio, UNIT_BRANDS } from '@lc/shared';
 import { cn } from '@/lib/utils';
 import { LC_MARK_BOX, LC_MARK_PATH, LC_MARK_VIEWBOX } from './brand-mark-path';
 
 /**
- * Logo công ty và từng cơ sở (ảnh trong public/brand, nền màu thương hiệu sẵn trong ảnh).
- * Cơ sở chưa có logo (Le Jardin, cơ sở thêm sau) dùng logo Le Collection.
- * Thêm logo cho cơ sở mới: đặt ảnh vào public/brand/<ten>.png và thêm một dòng vào BRAND_LOGOS.
+ * Logo công ty và từng cơ sở: bản dọc cắt từ file Quy chuẩn thương hiệu 1.0 (trang "Hệ thống logo", 640 × 558, nền màu đơn vị có sẵn trong ảnh).
+ * Tạm dùng tới khi có bộ SVG trong thư mục logos/ của quy chuẩn (chủ đầu tư chốt "lấy tạm trong file", 13/12/2026).
+ * Villa Jardin chưa có logo riêng: dùng logo dòng Le Boutique (bỏ dòng phụ "Hotel Phú Quốc"), tên cơ sở hiện kèm (`shared`).
+ * Cơ sở thêm sau chưa có logo dùng logo Le Collection. Thêm logo: đặt ảnh vào public/brand/<ten>.png và thêm một dòng vào BRAND_LOGOS.
  */
 export const COMPANY_LOGO = '/brand/collection.png';
 export const COMPANY_MARK = '/brand/mark.svg';
-/** Teal Le Collection theo quy chuẩn 1.0 (ảnh logo cũ nền #084C4C, lệch không thấy bằng mắt) */
 export const BRAND_TEAL = BRAND_COLORS.teal;
 
-export const BRAND_LOGOS: Record<string, { src: string; w: number; h: number; bg: string }> = {
-  LE_COLLECTION: { src: COMPANY_LOGO, w: 640, h: 489, bg: '#084C4C' }, // nền đúng màu có sẵn trong ảnh để không lộ viền
-  LE_GARDEN: { src: '/brand/garden.png', w: 640, h: 603, bg: '#084C4C' },
-  LE_BOUTIQUE: { src: '/brand/boutique.png', w: 640, h: 599, bg: '#084C4C' },
-  LE_HARMONY: { src: '/brand/harmony.png', w: 640, h: 505, bg: '#000000' },
-  LE_LODGE: { src: '/brand/lodge.png', w: 640, h: 500, bg: '#0A4C4B' },
+type LogoAsset = { src: string; w: number; h: number; bg: string; shared?: boolean };
+const UNIT_LOGO = (file: string, bg: string, shared = false): LogoAsset => ({ src: `/brand/${file}.png`, w: 640, h: 558, bg, shared });
+
+export const BRAND_LOGOS: Record<string, LogoAsset> = {
+  LE_COLLECTION: UNIT_LOGO('collection', BRAND_COLORS.teal),
+  LE_GARDEN: UNIT_LOGO('garden', UNIT_BRANDS.LE_GARDEN.bg),
+  LE_LODGE: UNIT_LOGO('lodge', UNIT_BRANDS.LE_LODGE.bg),
+  LE_BOUTIQUE: UNIT_LOGO('boutique', UNIT_BRANDS.LE_BOUTIQUE.bg),
+  LE_JARDIN: UNIT_LOGO('boutique-line', UNIT_BRANDS.LE_JARDIN.bg, true),
+  LE_HARMONY: UNIT_LOGO('harmony', UNIT_BRANDS.LE_HARMONY.bg),
 };
 
 /** Logo của cơ sở; không có thì logo công ty. */
 export const propertyLogo = (id?: string | null) => (id && BRAND_LOGOS[id]) || BRAND_LOGOS.LE_COLLECTION;
-export const hasOwnLogo = (id?: string | null) => !!id && !!BRAND_LOGOS[id] && id !== 'LE_COLLECTION';
+/** Logo mang tên riêng cơ sở (logo chung dòng hay logo công ty thì nơi hiển thị in thêm tên cơ sở) */
+export const hasOwnLogo = (id?: string | null) => !!id && !!BRAND_LOGOS[id] && id !== 'LE_COLLECTION' && !BRAND_LOGOS[id].shared;
+/** Nền dải tiêu đề chữ trắng theo cơ sở: màu nền logo nếu chữ trắng đọc được (≥ 4,5 : 1), không thì Teal */
+export const headerBg = (id?: string | null) => {
+  const bg = propertyLogo(id).bg;
+  return contrastRatio(bg, '#FFFFFF') >= 4.5 ? bg : BRAND_COLORS.teal;
+};
 
 /**
  * Biểu tượng LC vector (giọt nước / chiếc lá). Mặc định vàng phẳng trên ô Teal; `tone` đổi bản màu theo quy chuẩn
