@@ -85,6 +85,8 @@ model Property {
   rampStages     PropertyRampStage[]
   hiringPlans    PreopeningHiringPlan[]
   winbackSetting WinbackSetting?
+  aiSetting      AiSetting?
+  aiUsageLogs    AiUsageLog[]
 
   @@map("properties")
 }
@@ -8872,4 +8874,72 @@ model JobLease {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("job_leases")
+}
+
+// ---------- Bộ AI (13/12/2026): cổng AI dùng chung, đọc giấy tờ bằng AI, trợ lý điều hành, lễ tân AI ----------
+
+enum AiFeature {
+  OCR // đọc CCCD / hộ chiếu / thị thực khi máy không đọc được mã QR / MRZ
+  COPILOT // trợ lý điều hành (chỉ đọc số liệu theo quyền)
+  CONCIERGE // lễ tân AI trả lời khách qua hộp thư
+}
+
+enum AiCallStatus {
+  OK
+  ERROR
+  TIMEOUT
+  REFUSED // nhà cung cấp từ chối trả lời
+  BUDGET // hết giới hạn token trong ngày của cơ sở
+  INVALID_OUTPUT // trả về sai định dạng
+}
+
+/// Cách gửi ảnh giấy tờ cho AI. Chủ quyết định 13/12/2026: chỉ khi máy không đọc được QR / MRZ, không lưu ảnh.
+enum AiOcrMode {
+  OFF
+  FALLBACK
+}
+
+/// Cài đặt AI theo cơ sở. Mặc định tắt hết. Khoá nhà cung cấp chỉ nằm trong deploy/.env, không lưu ở đây.
+model AiSetting {
+  propertyId       String    @id @map("property_id")
+  /// Công tắc chung của cơ sở: tắt là mọi tính năng AI ở cơ sở này dừng ngay
+  enabled          Boolean   @default(false)
+  ocrMode          AiOcrMode @default(OFF) @map("ocr_mode")
+  copilotEnabled   Boolean   @default(false) @map("copilot_enabled")
+  conciergeEnabled Boolean   @default(false) @map("concierge_enabled")
+  /// Giới hạn token mỗi ngày (giờ Việt Nam); trống = theo AI_DAILY_TOKEN_CAP; 0 = chặn hẳn
+  dailyTokenCap    Int?      @map("daily_token_cap")
+  updatedBy        String?   @map("updated_by")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  property         Property  @relation(fields: [propertyId], references: [id])
+
+  @@map("ai_settings")
+}
+
+/// Mỗi lần gọi nhà cung cấp AI: tính năng, mô hình, token, thời gian, kết quả. Không lưu câu hỏi, ảnh hay câu trả lời.
+model AiUsageLog {
+  id           String       @id @default(uuid()) @db.Uuid
+  propertyId   String       @map("property_id")
+  /// Ngày theo giờ Việt Nam, để cộng giới hạn token mỗi ngày
+  day          DateTime     @db.Date
+  feature      AiFeature
+  provider     String
+  model        String
+  actor        String
+  status       AiCallStatus
+  errorCode    String?      @map("error_code")
+  inputTokens  Int          @default(0) @map("input_tokens")
+  outputTokens Int          @default(0) @map("output_tokens")
+  cachedTokens Int          @default(0) @map("cached_tokens")
+  latencyMs    Int          @default(0) @map("latency_ms")
+  /// Đã chuyển sang mô hình dự phòng (lỗi tạm thời hoặc nhà cung cấp từ chối)
+  fallbackUsed Boolean      @default(false) @map("fallback_used")
+  /// Số chỗ dữ liệu cá nhân đã che trước khi gửi
+  piiRedacted  Int          @default(0) @map("pii_redacted")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  property     Property     @relation(fields: [propertyId], references: [id])
+
+  @@index([propertyId, day])
+  @@index([createdAt])
+  @@map("ai_usage_logs")
 }

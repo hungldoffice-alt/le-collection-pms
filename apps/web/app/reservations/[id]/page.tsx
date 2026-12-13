@@ -18,7 +18,7 @@ import { FolioPanel } from './folio-client';
 import { IncidentsPanel, KeysPanel, StayPassPanel, type StayPassRow } from './incidents-client';
 import { guestOrigin, qrSvg } from '@/lib/guest-origin';
 import { SharersPanel } from './sharers-client';
-import { ResidenceBanner } from './residence-banner';
+import { OccupantSheetButton, ResidenceBanner } from './residence-banner';
 import { Badge } from '@/components/ui/badge';
 import { AllergyBadges, GuestFlags } from '../../guests/ui';
 import { MealPlanSelect, NoPostToggle, OtaCollectToggle, RoomChargeLimit, ServicesPanel } from './services-client';
@@ -140,6 +140,7 @@ export default async function ReservationDetail({ params, searchParams }: { para
             {r.guest.history?.suggestedTier && (r.guest.vip ?? '') < r.guest.history.suggestedTier && <Item k="Hạng gợi ý"><Link className="underline" href={`/guests/${r.guest.id}`}>{r.guest.history.suggestedTier}</Link><span className="text-muted-foreground"> · {r.guest.history.tierReason}</span></Item>}
             <Item k="Giấy tờ">{r.guest.hasIdDocument ? 'Đã có' : <Link className="underline" href={`/residence?property=${r.property.id}`}>Chưa khai báo lưu trú</Link>}</Item>
           </dl>
+          {!['CANCELLED', 'NO_SHOW', 'WAITLIST'].includes(r.status) && <div className="mt-2"><OccupantSheetButton resId={r.id} propertyId={r.property.id} /></div>}
           {r.guest.history?.allergies?.length ? <div className="mt-3 border-t pt-3"><AllergyBadges items={r.guest.history.allergies} /></div> : null}
           {r.guest.history?.preferences?.length ? (
             <ul className="mt-2 flex flex-wrap gap-1 text-xs">{r.guest.history.preferences.map((p) => <li key={p.id} className="rounded-full border px-2 py-0.5">{PREF_LABEL[p.category as PrefCategory] ?? p.category}: {p.value}</li>)}</ul>

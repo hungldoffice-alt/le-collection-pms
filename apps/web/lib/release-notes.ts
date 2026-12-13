@@ -24,6 +24,18 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-45',
+    date: '2026-12-13',
+    title: 'AI đọc CCCD, hộ chiếu khi máy không đọc được mã QR / MRZ',
+    prs: 'Bộ AI, phần 1–2',
+    items: [
+      { kind: 'Mới', text: 'Hộp Quét giấy tờ có thêm thẻ AI đọc ở cơ sở đã bật: dùng khi mã QR CCCD hay MRZ hộ chiếu không đọc được (ảnh mờ, thẻ cũ, thị thực, dấu nhập cảnh). Ảnh chụp không đọc được có nút chuyển thẳng sang AI. Cần khách đồng ý; ảnh không được lưu.', roles: [FO, MG] },
+      { kind: 'Mới', text: 'Kết quả AI hiện cạnh ảnh để đối chiếu: ô AI không chắc tô vàng, ô bắt buộc còn trống tô đỏ. Số CCCD được kiểm với ngày sinh, giới tính; hộ chiếu được kiểm với MRZ. Sửa xong mới điền vào hồ sơ.', roles: [FO, MG] },
+      { kind: 'Mới', text: 'Khai báo lưu trú: nút Quét nhiều giấy tờ (AI) đọc một lần giấy tờ của khách chính và người ở cùng, gộp hộ chiếu với thị thực của cùng người, rồi điền vào từng dòng. Thẻ Khách trên đặt phòng có nút Giấy tờ, khai báo lưu trú.', roles: [FO, MG] },
+      { kind: 'Mới', text: 'Quản trị > Trí tuệ nhân tạo (AI): bật tắt AI theo cơ sở (mặc định tắt), giới hạn token mỗi ngày, nút tắt AI mọi cơ sở, mức dùng 7 ngày. Khoá AI đặt trên máy chủ, trang không hiện khoá.', roles: [MG] },
+    ],
+  },
+  {
     id: '2026-12-12-44',
     date: '2026-12-13',
     title: 'Logo theo quy chuẩn thương hiệu, hàng thiếu hỏng mặc định nhà xe chịu',

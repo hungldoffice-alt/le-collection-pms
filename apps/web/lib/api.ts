@@ -302,7 +302,7 @@ export interface ResidenceReport {
   summary: { stays: number; people: number; declared: number; exported?: number; ready: number; incomplete: number; foreign: number };
 }
 export interface OccupantForm {
-  reservation: { id: string; code: string; status: string; adults: number; children: number };
+  reservation: { id: string; code: string; propertyId: string; status: string; adults: number; children: number };
   rooms: { id: string; number: string }[];
   occupants: Occupant[];
   suggested: Record<string, unknown>[];
