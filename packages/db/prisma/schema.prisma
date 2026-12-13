@@ -86,6 +86,7 @@ model Property {
   hiringPlans    PreopeningHiringPlan[]
   winbackSetting WinbackSetting?
   aiSetting      AiSetting?
+  hkSetting      HousekeepingSetting?
   aiUsageLogs    AiUsageLog[]
 
   @@map("properties")
@@ -167,6 +168,8 @@ model Room {
   assets        Asset[]
   upgradeOffers UpgradeOffer[]     @relation("UpgradeOfferRoom")
   lock          RoomLock?
+  checks        RoomCheck[]
+  defects       RoomDefect[]
 
   @@unique([propertyId, number])
   @@index([roomTypeId]) // Phase 72: khoá ngoại có chỉ mục
@@ -4912,6 +4915,10 @@ enum MediaCategory {
   CONTRACT
   /// Phase 175: ảnh dỡ hàng ra đảo (hàng hỏng, ướt, thiếu, niêm phong container), không bao giờ công khai
   FREIGHT
+  /// 13/12/2026: ảnh, video buồng phòng kiểm tra phòng trước khi dọn; chỉ mở qua màn hình buồng phòng
+  HK_CHECK
+  /// 13/12/2026: ảnh, video báo lỗi phòng (kèm phiếu kỹ thuật); chỉ mở qua màn hình buồng phòng
+  ROOM_DEFECT
 }
 
 enum MediaStatus {
@@ -4955,6 +4962,8 @@ model MediaAsset {
   originalSizeBytes Int?      @map("original_size_bytes")
   originalSha256    String?   @map("original_sha256")
   coldAt            DateTime? @map("cold_at")
+  /// 13/12/2026: video kiểm tra phòng đã tự xoá tệp sau số ngày giữ (dòng giữ lại để biết đã từng có)
+  purgedAt          DateTime? @map("purged_at")
 
   @@index([propertyId, category, status])
   @@index([roomTypeId, status])
@@ -5418,6 +5427,7 @@ model WorkOrder {
   /// Phase 151: NORMAL | HIGH (khoá cửa lỗi khi khách sắp đến)
   priority          String          @default("NORMAL")
   asset             Asset?          @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  roomDefect        RoomDefect?
 
   @@index([propertyId, status])
   @@index([assetId, kind, openedAt])
@@ -8942,4 +8952,74 @@ model AiUsageLog {
   @@index([propertyId, day])
   @@index([createdAt])
   @@map("ai_usage_logs")
+}
+
+
+// ============================================================================================ 13/12/2026: ảnh, video buồng phòng
+
+enum HkPrecleanMode {
+  OFF
+  OPTIONAL
+  /// bắt buộc với phòng khách vừa trả (turnover) trước khi bấm Bắt đầu dọn
+  REQUIRED
+}
+
+/// Cài đặt buồng phòng theo cơ sở: kiểm tra trước khi dọn, số ngày giữ video
+model HousekeepingSetting {
+  propertyId         String         @id @map("property_id")
+  precleanMode       HkPrecleanMode @default(OPTIONAL) @map("preclean_mode")
+  videoRetentionDays Int            @default(30) @map("video_retention_days")
+  updatedBy          String?        @map("updated_by")
+  updatedAt          DateTime       @updatedAt @map("updated_at")
+  property           Property       @relation(fields: [propertyId], references: [id])
+
+  @@map("housekeeping_settings")
+}
+
+/// Kiểm tra phòng trước khi dọn: ảnh, video lúc mở cửa phòng. Chỉ ghi thêm (bằng chứng), không sửa, không xoá.
+model RoomCheck {
+  id            String       @id @default(uuid()) @db.Uuid
+  propertyId    String       @map("property_id")
+  roomId        String       @map("room_id") @db.Uuid
+  /// đặt phòng vừa trả / đang ở lúc kiểm (nếu có), để đối chiếu khi khách khiếu nại hay tính phí hư hỏng
+  reservationId String?      @map("reservation_id") @db.Uuid
+  businessDate  DateTime     @map("business_date") @db.Date
+  /// OK | ISSUES
+  result        String
+  note          String?
+  mediaIds      String[]     @map("media_ids") @db.Uuid
+  checkedBy     String       @map("checked_by")
+  checkedByName String?      @map("checked_by_name")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  room          Room         @relation(fields: [roomId], references: [id])
+  defects       RoomDefect[]
+
+  @@index([propertyId, businessDate])
+  @@index([roomId, createdAt])
+  @@map("room_checks")
+}
+
+/// Lỗi phòng buồng phòng báo bằng ảnh; mỗi lỗi mở một phiếu kỹ thuật. Chỉ ghi thêm; trạng thái sửa theo phiếu kỹ thuật.
+model RoomDefect {
+  id          String     @id @default(uuid()) @db.Uuid
+  propertyId  String     @map("property_id")
+  roomId      String     @map("room_id") @db.Uuid
+  checkId     String?    @map("check_id") @db.Uuid
+  /// ROOM_DEFECT_CATEGORIES (shared/hk-check.ts)
+  category    String
+  location    String?
+  /// LOW | MEDIUM | HIGH
+  severity    String
+  note        String
+  mediaIds    String[]   @map("media_ids") @db.Uuid
+  workOrderId String?    @unique @map("work_order_id") @db.Uuid
+  reportedBy  String     @map("reported_by")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  room        Room       @relation(fields: [roomId], references: [id])
+  check       RoomCheck? @relation(fields: [checkId], references: [id])
+  workOrder   WorkOrder? @relation(fields: [workOrderId], references: [id])
+
+  @@index([propertyId, createdAt])
+  @@index([roomId, createdAt])
+  @@map("room_defects")
 }
