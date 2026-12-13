@@ -24,6 +24,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-30',
+    date: '2026-12-13',
+    title: 'Hồ sơ sự cố khách niêm phong, cộng tác viên giới thiệu, chặn giá mua bất thường, khoá sổ năm',
+    prs: 'Phase 133–136',
+    items: [
+      { kind: 'Mới', text: 'Hồ sơ sự cố khách (trượt ngã, chấn thương, ngộ độc, mất cắp…): lập ngay tại chỗ gồm diễn biến, sơ cứu, chuyển viện, nhân chứng, đoạn camera, ảnh. Bấm "Nộp và niêm phong" thì không ai sửa được nữa, thông tin mới ghi bằng phụ lục. Toàn văn chỉ quản lý cơ sở, pháp chế, quản trị xem được, mỗi lần xem đều ghi lại.', roles: [FO, HK, SPA, FNB, MG] },
+      { kind: 'Mới', text: 'Cộng tác viên giới thiệu khách: ghi mã giới thiệu trên đặt phòng, hoa hồng tính trên tiền phòng khi khách đã trả phòng và thanh toán đủ; đặt phòng huỷ thì huỷ hoa hồng.', roles: [SA, MG, AC, FO] },
+      { kind: 'Mới', text: 'Chi hoa hồng cộng tác viên cá nhân từ 5 triệu đồng một lần trở lên máy khấu trừ 10% thuế TNCN (theo Nghị định 253/2026, từ 01/07/2026), ghi sổ và lập sổ khấu trừ tải Excel để khai 05/KK-TNCN. Nhân viên có hợp đồng lao động thì chi qua lương.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Chặn giá mua bất thường: đơn mua, nhận hàng, phiếu nhập từ nhà cung cấp có giá vượt giá trần hợp đồng hoặc cao hơn giá bình quân 90 ngày quá 8% sẽ bị giữ lại, chờ quản trị hoặc kế toán trưởng duyệt mới nhận hàng được.', roles: [ST, AC, MG] },
+      { kind: 'Mới', text: 'Khoá sổ năm: kiểm đủ 12 tháng đã khoá, cân đối, TK 911 bằng 0; đặt cạnh nhau sổ cái và sổ chi tiết của phải thu, phải trả, tiền cọc, điểm thưởng, kho; khoá thì chốt số dư đầu năm sau (tải Excel, CSV nhập MISA) và chuyển 4212 sang 4211. Năm đã khoá không mở lại được tháng nào.', roles: [AC, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-29',
     date: '2026-12-13',
     title: 'Lịch nộp thuế và BHXH, tồn và định mức đồ vải, điểm thưởng cả chuỗi, sức khoẻ kết nối ngoài',

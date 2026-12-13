@@ -311,15 +311,18 @@ export class PayablesService {
   private async partnerNames(keys: PartnerKey[]) {
     const ids = (t: string) => [...new Set(keys.filter((k) => k.partnerType === t && k.partnerId).map((k) => k.partnerId as string))];
     const uuid = (xs: string[]) => xs.filter((x) => /^[0-9a-f-]{36}$/i.test(x));
-    const [agents, suppliers, employees] = await Promise.all([
+    const [agents, suppliers, employees, affiliates] = await Promise.all([
       this.prisma.salesAgent.findMany({ where: { id: { in: uuid(ids('AGENT')) } }, select: { id: true, code: true, name: true, paymentTermDays: true } }),
       this.prisma.supplier.findMany({ where: { id: { in: uuid(ids('SUPPLIER')) } }, select: { id: true, code: true, name: true, paymentTermDays: true } }),
       this.prisma.employee.findMany({ where: { id: { in: uuid(ids('EMPLOYEE')) } }, select: { id: true, code: true, fullName: true } }),
+      // Phase 134: cộng tác viên giới thiệu (TK 331)
+      this.prisma.affiliate.findMany({ where: { id: { in: uuid(ids('AFFILIATE')) } }, select: { id: true, code: true, name: true } }),
     ]);
     const out = new Map<string, { code: string; name: string; termDays: number }>();
     for (const a of agents) out.set(`AGENT:${a.id}`, { code: a.code, name: a.name, termDays: a.paymentTermDays });
     for (const s of suppliers) out.set(`SUPPLIER:${s.id}`, { code: s.code, name: s.name, termDays: s.paymentTermDays });
     for (const e of employees) out.set(`EMPLOYEE:${e.id}`, { code: e.code, name: e.fullName, termDays: 0 });
+    for (const a of affiliates) out.set(`AFFILIATE:${a.id}`, { code: a.code, name: a.name, termDays: 0 });
     for (const k of keys) {
       if (out.has(key(k))) continue;
       if (!k.partnerType) out.set(key(k), { code: '', name: 'Khách lẻ / không theo dõi đối tượng', termDays: 0 });

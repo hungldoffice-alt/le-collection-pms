@@ -1,5 +1,5 @@
 import { matchReceiptInvoiceTx } from '../accounting/three-way-match';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, PurchaseInvoiceStatus, Role, StockDocStatus, StockDocType, VoucherType } from '@lc/db';
 import { addDays, deductibilityOnCreate, fmtDate, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
 import { noncashThreshold } from '../accounting/payables.service';
@@ -10,6 +10,7 @@ import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { INVENTORY_ACCOUNTS, ISSUE_PREFIXES, type CancelDocDto, type StockDocDto, type StockItemDto, type UpdateStockItemDto, type WarehouseDto } from './dto';
 
 import { lotConsume, lotReceive, lotReverse } from './lots';
+import { PriceGuardService } from './price-guard';
 const D = Prisma.Decimal;
 type Dec = Prisma.Decimal;
 
@@ -44,6 +45,7 @@ export class InventoryService {
     private readonly prisma: PrismaService,
     private readonly ledger: LedgerService,
     private readonly audit: AuditService,
+    @Optional() private readonly price?: PriceGuardService,
   ) {}
 
   assert(u: AuthUser, propertyId: string, roles = STORE_ROLES) {
@@ -182,7 +184,20 @@ export class InventoryService {
   }
 
   async createDoc(dto: StockDocDto, u: AuthUser) {
-    const id = await this.prisma.$transaction((tx) => this.postDocTx(tx, dto, u), { timeout: 20_000 });
+    // Phase 135: phiếu nhập trực tiếp từ nhà cung cấp cũng qua chặn giá (vượt trần / tăng quá ngưỡng cần lần duyệt còn dùng được)
+    let holds: string[] = [];
+    if (dto.type === 'RECEIPT' && dto.supplierId && this.price) {
+      const wh = await this.prisma.warehouse.findUnique({ where: { id: dto.warehouseId }, select: { propertyId: true, property: { select: { businessDate: true } } } });
+      if (wh) {
+        this.assert(u, wh.propertyId);
+        holds = await this.price.assertDirectReceipt({ propertyId: wh.propertyId, supplierId: dto.supplierId, lines: dto.lines.map((l) => ({ itemId: l.itemId, unitPrice: BigInt(l.unitPrice ?? '0') })), asOf: dto.docDate?.slice(0, 10) ?? fromDbDate(wh.property.businessDate), actor: u.username });
+      }
+    }
+    const id = await this.prisma.$transaction(async (tx) => {
+      const docId = await this.postDocTx(tx, dto, u);
+      await this.price?.consumeTx(tx, holds, docId);
+      return docId;
+    }, { timeout: 20_000 });
     return this.doc(u, id);
   }
 

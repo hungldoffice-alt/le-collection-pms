@@ -260,6 +260,11 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'SM.LOYALTY', module: 'SM', label: 'Chương trình điểm thưởng: tỷ lệ tích theo bộ phận của cơ sở, tra ví điểm của khách', smile: '-', roles: [MG] },
   { code: 'FIN.LOYALTY', module: 'BO', label: 'Nợ phải trả điểm thưởng, bù trừ điểm giữa các cơ sở, ghi sổ tích điểm', smile: '-', roles: [AC, MG] },
   { code: 'SYS.INTEGRATION', module: 'SYS', label: 'Bảng sức khoẻ kết nối (hoá đơn điện tử, webhook, VietQR, khoá, tạm trú, OTA): chạy lại hàng đợi, xử lý sự cố', smile: '-', roles: [MG], sensitive: true },
+  { code: 'SEC.LIABILITY.READ', module: 'SYS', label: 'Xem toàn văn hồ sơ sự cố khách đã niêm phong (y tế, nhân chứng, camera, tệp đính kèm); mỗi lần xem ghi nhật ký', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
+  { code: 'SM.AFFILIATE', module: 'SM', label: 'Cộng tác viên giới thiệu khách: khai báo, mã giới thiệu, tỷ lệ hoa hồng', smile: '-', roles: [SA, MG] },
+  { code: 'PC.PRICE.CEILING', module: 'BO', label: 'Giá trần mua theo hợp đồng / bảng giá nhà cung cấp', smile: '-', roles: [AC, MG], requiresAuditLog: true },
+  { code: 'PC.PRICE.OVERRIDE', module: 'BO', label: 'Duyệt giá mua vượt trần hoặc tăng bất thường so với bình quân 90 ngày (quản trị hệ thống, kế toán trưởng)', smile: '-', roles: [], sensitive: true, requiresAuditLog: true },
+  { code: 'GL.YEAR.CLOSE', module: 'BO', label: 'Khoá sổ năm tài chính, chốt số dư đầu năm sau (quản trị hệ thống, kế toán trưởng)', smile: '-', roles: [], sensitive: true, requiresAuditLog: true },
 ];
 
 export type PermCode = string;
@@ -307,6 +312,7 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'DGM-FB', name: 'Phó giám đốc ẩm thực', department: 'Ban giám đốc', roles: ['MANAGER'], perms: ['*:POS', 'CH.POST', 'CH.PAYMENT', 'PC.REQUEST', 'PC.APPROVE', 'SM.EVENT', 'SM.EVENT.TASK'] },
   { code: 'DGM-HR', name: 'Phó giám đốc nhân sự', department: 'Ban giám đốc', roles: ['MANAGER', 'HR'], perms: ['*:HR', '-PAY.SETTINGS'] },
   { code: 'BOD-VIEW', name: 'Hội đồng quản trị (chỉ xem)', department: 'Ban giám đốc', roles: ['VIEWER'], perms: [] },
+  { code: 'LEGAL', name: 'Pháp chế, tuân thủ', department: 'Ban giám đốc', roles: ['VIEWER'], perms: ['SEC.LIABILITY.READ'] },
   // Kinh doanh
   { code: 'DOS', name: 'Giám đốc kinh doanh', department: 'Kinh doanh', roles: ['SALES'], perms: ['*:SM', '-SM.COMMISSION', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.RATE', 'FO.RES.CANCEL', 'FO.GUEST.EDIT', 'FO.GUEST.PREF', 'AR.ACCOUNT', 'SYS.CONFIG.SALES', 'SYS.CONFIG.MSG'] },
   { code: 'SALES-EXEC', name: 'Nhân viên kinh doanh', department: 'Kinh doanh', roles: ['SALES'], perms: ['SM.AGENT', 'SM.CONTRACT', 'SM.EVENT', 'SM.EVENT.TASK', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.GUEST.EDIT', 'FO.GUEST.PREF'] },
@@ -363,7 +369,7 @@ export const LEAN_POSITION_TEMPLATES: PositionTemplate[] = [
   // Văn phòng chung (gán toàn chuỗi)
   { code: 'GD-CHUOI', name: 'Giám đốc chuỗi', department: LEAN, roles: ['MANAGER'], perms: ['@MANAGER', 'GL.PERIOD.REOPEN'] },
   { code: 'KTT', name: 'Kế toán trưởng (kiêm thuế, duyệt chi)', department: LEAN, roles: ['ACCOUNTANT', 'MANAGER'], perms: ['*:BO', '-GL.PERIOD.REOPEN', 'CH.VOID', 'CH.REBATE', 'CH.TRANSFER', 'CH.EINVOICE', 'CH.EINVOICE.ADJUST', 'FO.NA', 'SM.COMMISSION', 'PAY.COMPUTE', 'PAY.SETTINGS', 'HR.SC', 'SYS.CONFIG.COMPANY', 'SYS.CONFIG.FX'] },
-  { code: 'KTV-TH', name: 'Kế toán viên tổng hợp (công nợ, kho, mua hàng, tài sản, lương)', department: LEAN, roles: ['ACCOUNTANT', 'STOREKEEPER'], perms: ['*:BO', '-GL.PERIOD', '-GL.PERIOD.REOPEN', '-PC.APPROVE', '-TAX.VAT', 'SM.COMMISSION', 'PAY.COMPUTE', 'HR.TIMESHEET', 'HR.SC'] },
+  { code: 'KTV-TH', name: 'Kế toán viên tổng hợp (công nợ, kho, mua hàng, tài sản, lương)', department: LEAN, roles: ['ACCOUNTANT', 'STOREKEEPER'], perms: ['*:BO', '-GL.PERIOD', '-GL.PERIOD.REOPEN', '-GL.YEAR.CLOSE', '-PC.APPROVE', '-PC.PRICE.OVERRIDE', '-TAX.VAT', 'SM.COMMISSION', 'PAY.COMPUTE', 'HR.TIMESHEET', 'HR.SC'] },
   { code: 'NS-HC', name: 'Nhân sự kiêm hành chính', department: LEAN, roles: ['HR'], perms: ['*:HR', '-PAY.APPROVE', '-PAY.SETTINGS', '-HR.SC.APPROVE', '-HR.TIMESHEET.UNLOCK', 'PC.REQUEST'] },
   { code: 'KD-DP', name: 'Kinh doanh kiêm đặt phòng, online', department: LEAN, roles: ['SALES', 'FRONT_OFFICE'], perms: ['*:SM', '-SM.COMMISSION', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.RATE', 'FO.RES.CANCEL', 'FO.RES.REINSTATE', 'FO.GUEST.EDIT', 'FO.GUEST.PREF', 'AR.ACCOUNT', 'CH.PAYMENT'] },
   // Tại cơ sở (gán theo cơ sở; một người gán được nhiều cơ sở)

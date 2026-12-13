@@ -9,6 +9,7 @@ import { assertMakerChecker } from '../common/maker-checker';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAccountDto, ManualEntryDto } from './dto';
 import { LedgerService, type PostLine } from './ledger.service';
+import { assertMonthNotInClosedYear } from './year-end';
 
 export const BOOK_ROLES = [Role.ACCOUNTANT, Role.MANAGER];
 const monthEnd = (month: string) => {
@@ -267,6 +268,8 @@ export class AccountingService {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('gl:close'))`;
       const p = await tx.accountingPeriod.findUnique({ where: { month } });
       if (p?.status !== PeriodStatus.CLOSED) throw new ConflictException('Kỳ đang mở');
+      // Phase 136: tháng thuộc năm đã khoá sổ năm thì không mở lại
+      await assertMonthNotInClosedYear(tx, month);
       const later = await tx.accountingPeriod.findFirst({ where: { month: { gt: month }, status: PeriodStatus.CLOSED } });
       if (later) throw new ConflictException(`Mở lại tháng ${later.month} trước`);
       await tx.accountingPeriod.update({ where: { month }, data: { status: PeriodStatus.OPEN, closedAt: null, closedBy: null, closingEntryId: null } });
