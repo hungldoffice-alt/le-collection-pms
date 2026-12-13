@@ -39,6 +39,7 @@ export default async function ChannelsPage({ searchParams: sp }: { searchParams:
         <select name="property" defaultValue={pid} aria-label="Cơ sở" className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <button className="rounded-md border border-border px-2 py-1">Xem</button>
         <ScanButton pid={pid} />
+        <a href={`/revenue/channel-mix?property=${pid}`} className="text-primary underline-offset-2 hover:underline">Tỉ trọng doanh thu theo kênh</a>
       </form>
 
       <div className="grid gap-4 lg:grid-cols-2">

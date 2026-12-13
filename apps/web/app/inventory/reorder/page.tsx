@@ -27,6 +27,7 @@ export default async function ReorderPage({ searchParams }: { searchParams: { p?
         <select name="p" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <label className="flex items-center gap-1"><input type="checkbox" name="all" value="1" defaultChecked={all} /> Hiện cả hàng còn đủ</label>
         <button className="rounded-md border border-border px-2 py-1">Xem</button>
+        <a href={`/inventory/rebalance?property=${pid}`} className="text-primary underline-offset-2 hover:underline">Hàng cơ sở cùng cụm chuyển được</a>
       </form>
       {rep.items.length === 0 ? <p className="text-sm text-muted-foreground">Không có mặt hàng nào dưới điểm đặt hàng.</p> : (
         <table className="w-full text-sm">

@@ -8,9 +8,12 @@ import { PrismaService } from '../prisma/prisma.service';
 import type { MediaListQuery, MediaReviewDto, MediaUpdateDto, MediaUploadDto } from './dto';
 import { makeThumbnail, mediaMaxBytes, readMedia, writeMedia } from './media-storage';
 
-const PRIVATE: MediaCategory[] = [MediaCategory.INSPECTION, MediaCategory.CERTIFICATE, MediaCategory.DAMAGE, MediaCategory.QA, MediaCategory.LOCAL_PURCHASE, MediaCategory.INCIDENT];
-/** Phase 133: tệp hồ sơ sự cố chỉ mở qua hồ sơ (kiểm quyền SEC.LIABILITY.READ, ghi nhật ký), không qua đường tệp chung */
-const SEALED: MediaCategory[] = [MediaCategory.INCIDENT];
+const PRIVATE: MediaCategory[] = [MediaCategory.INSPECTION, MediaCategory.CERTIFICATE, MediaCategory.DAMAGE, MediaCategory.QA, MediaCategory.LOCAL_PURCHASE, MediaCategory.INCIDENT, MediaCategory.ENVIRONMENT];
+/**
+ * Phase 133: tệp hồ sơ sự cố chỉ mở qua hồ sơ (kiểm quyền SEC.LIABILITY.READ, ghi nhật ký), không qua đường tệp chung.
+ * Phase 137: bản scan chứng từ chất thải nguy hại chỉ mở qua chứng từ (HK.ENV, ghi nhật ký).
+ */
+const SEALED: MediaCategory[] = [MediaCategory.INCIDENT, MediaCategory.ENVIRONMENT];
 const isPrivate = (c: MediaCategory) => PRIVATE.includes(c);
 
 const ERR: Record<string, string> = {

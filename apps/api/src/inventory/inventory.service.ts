@@ -202,7 +202,8 @@ export class InventoryService {
   }
 
   /** Lập và ghi một phiếu kho trong transaction của nghiệp vụ gọi (nhận hàng theo PO cũng đi qua đây). Trả id phiếu. */
-  async postDocTx(tx: Tx, dto: StockDocDto & { purchaseOrderId?: string }, u: AuthUser): Promise<string> {
+  /** opts.toWarehouseTrusted: Phase 139, phiếu chuyển do cơ sở cho xác nhận đề xuất của cơ sở nhận (không cần quyền ở kho nhận) */
+  async postDocTx(tx: Tx, dto: StockDocDto & { purchaseOrderId?: string }, u: AuthUser, opts?: { toWarehouseTrusted?: boolean }): Promise<string> {
     const wh = await tx.warehouse.findUnique({ where: { id: dto.warehouseId }, include: { property: { select: { businessDate: true } } } });
     if (!wh?.isActive) throw new BadRequestException('Kho không có hoặc đã ngừng');
     this.assert(u, wh.propertyId);
@@ -216,7 +217,7 @@ export class InventoryService {
       if (!dto.toWarehouseId || dto.toWarehouseId === dto.warehouseId) throw new BadRequestException('Chọn kho nhận khác kho xuất');
       toWh = await tx.warehouse.findUnique({ where: { id: dto.toWarehouseId } });
       if (!toWh?.isActive) throw new BadRequestException('Kho nhận không có hoặc đã ngừng');
-      this.assert(u, toWh.propertyId);
+      if (!opts?.toWarehouseTrusted) this.assert(u, toWh.propertyId);
     }
 
     const itemIds = [...new Set(dto.lines.map((l) => l.itemId))];

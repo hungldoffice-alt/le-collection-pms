@@ -6,6 +6,8 @@ import { ProcurementService } from './procurement.service';
 import { PurchasingService } from './purchasing.service';
 import { LocalPurchaseController, LocalPurchaseService } from './local-purchase';
 import { PriceGuardController, PriceGuardService } from './price-guard';
+import { RebalanceController, RebalanceService } from './rebalance';
+import { PlanningModule } from '../planning/planning.module';
 
-@Module({ controllers: [InventoryController, ProcurementController, LocalPurchaseController, PriceGuardController], providers: [InventoryService, PurchasingService, ProcurementService, LocalPurchaseService, PriceGuardService], exports: [InventoryService, PriceGuardService] })
+@Module({ imports: [PlanningModule], controllers: [InventoryController, ProcurementController, LocalPurchaseController, PriceGuardController, RebalanceController], providers: [InventoryService, PurchasingService, ProcurementService, LocalPurchaseService, PriceGuardService, RebalanceService], exports: [InventoryService, PriceGuardService] })
 export class InventoryModule {}

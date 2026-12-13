@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–136, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–140, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -40,7 +40,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #114 `fix/hardening-121-124` | 121–124 | Chờ gộp (sau #113) |
 | #115 `fix/hardening-125-128` | 125–128 | Chờ gộp (sau #114) |
 | #116 `fix/hardening-129-132` | 129–132 | Chờ gộp (sau #115) |
-| PR này `fix/hardening-133-136` | 133–136 | Chờ gộp (sau #116) |
+| #117 `fix/hardening-133-136` | 133–136 | Chờ gộp (sau #116) |
+| PR này `fix/hardening-137-140` | 137–140 | Chờ gộp (sau #117) |
 
 ## Ma trận kiểm soát
 
@@ -336,6 +337,18 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 136 | Điều kiện khoá năm | đủ 12 tháng đã khoá, phát sinh cân, 911 bằng 0, năm trước đã khoá (`yearCloseBlockers`, 409 `YEAR_CLOSE_BLOCKED`); năm theo hồ sơ thuế công ty | vitest `phase-133-136`; jest `hardening-35` P136 |
 | 136 | Đối chiếu khoản chuyển sang | phải thu / phải trả theo đối tượng, tiền cọc đặt phòng đến sau năm, điểm thưởng còn nợ, kho sổ cái so thẻ kho; lệch kho → 409 `YEAR_CLOSE_VARIANCE`, khoá được khi xác nhận + giải trình ≥ 10 ký tự (lưu cùng bản chốt) | jest `hardening-35` P136 |
 | 136 | Chốt số dư đầu năm, không mở lại năm đã khoá | `opening_balances` theo tài khoản / cơ sở / đối tượng + dấu SHA-256, `fiscal_carry_forwards`; Nợ 4212 / Có 4211 ngày đầu năm sau (`FY:<năm>:4212`); kiểm lại so sổ cái; trigger `fiscal_year_closes_guard`, `append_only_guard`, `accounting_periods_year_guard` (409 `FISCAL_YEAR_CLOSED` cả với quản trị); quyền `GL.YEAR.CLOSE`; tải Excel / CSV; trang /accounting/year-end | jest `hardening-35` P136 |
+| 137 | Trạm nước thải, giới hạn theo quy chuẩn | `wastewater_plants`: QCVN 14:2025/BTNMT bảng 2 cột A/B/C (mặc định B, `QCVN14_2025_TABLE2`) hoặc giới hạn theo giấy phép (CUSTOM, bắt buộc số giấy phép và ít nhất một giới hạn); giấy phép chặt hơn ghi đè (`effectiveLimits`); chỉ quản lý có `HK.ENV` khai báo | vitest `phase-137-140`; jest `hardening-36` P137 |
+| 137 | Nhật ký ngày chỉ ghi thêm | `wastewater_logs` một bản gốc mỗi trạm mỗi ngày (chỉ mục duy nhất từng phần), không sau ngày kinh doanh, không cũ quá 62 ngày; số phòng thí nghiệm bắt số phiếu (400 `LAB_REF_REQUIRED`, CHECK); sửa bằng bản sửa có lý do ≥ 10 ký tự, mỗi bản gốc một bản sửa; trigger `append_only_guard` (APPEND_ONLY) | jest `hardening-36` P137 (sửa / xoá trực tiếp CSDL bị chặn) |
+| 137 | Vượt chuẩn mở phiếu sửa chữa, báo ngay | pH ngoài khoảng, chỉ tiêu vượt, lưu lượng vượt công suất (`wwExceedances`) → `env_exceedances` + một phiếu CORRECTIVE, realtime `env.exceedance`, webhook `ENV_WEBHOOK_URL`; đóng cần biện pháp ≥ 10 ký tự, đã đóng không sửa (`ENV_EXCEEDANCE_LOCKED`); sổ tháng tải Excel / CSV; trang /maintenance/environment | jest `hardening-36` P137 |
+| 137 | Chứng từ chất thải nguy hại | `hazardous_waste_manifests` (mã CTNH dạng `16 01 06`, CHECK), lưu giữ tối đa 365 ngày báo trước 30 (`hazStatus`), chuyển giao cần đơn vị, số giấy phép, số chứng từ; sau chuyển giao / huỷ chỉ ghi thêm một lần ngày nhận lại liên chứng từ và bản scan (`HAZWASTE_LOCKED`); liên chứng từ quá 6 tháng báo; bản scan nhóm tệp `ENVIRONMENT` niêm phong, mở qua chứng từ có nhật ký; huỷ chỉ quản lý, lý do ≥ 10 ký tự; kiểm tra định kỳ báo một lần | vitest `phase-137-140`; jest `hardening-36` P137 |
+| 138 | Tip điện tử thu hộ | `guest_tips` (thẻ, VietQR, chuyển khoản; không tiền mặt), Nợ 1121 / Có 3388 (`TIP:<id>`), huỷ có lý do ≥ 10 ký tự đảo Nợ 3388 / Có 1121 (`TIPV:<id>`); `HR.TIP` (quản lý, kế toán); kỳ đã duyệt thì 409 `SC_PERIOD_APPROVED` (khoá dòng kỳ `FOR UPDATE`); không sửa / xoá, đã chia không đổi kỳ (`TIP_LOCKED`) | jest `hardening-36` P138 |
+| 138 | Chia theo giờ công đã chấm × trọng số bộ phận | kỳ chọn `basis` DAYS (như cũ) hoặc HOURS: giờ công các ngày có mặt trên bảng công (chấm tay không giờ = số công × 480 phút), vắng không phép không tính và đếm riêng (`verifiedMinutes`), trọng số bộ phận `sc_dept_weights` 0,1–3 (`scPoints`); duyệt cần bảng công đã khoá (409 `TIMESHEET_NOT_LOCKED`) | vitest `phase-137-140`; jest `hardening-36` P138 |
+| 138 | Tip vào quỹ, vào lương | tip đích danh trả thẳng, tip chung chia cùng tỉ lệ, tổng khớp từng đồng (`splitPool`, CHECK `tip_pool + tip_direct = tip_collected`); duyệt ghi Nợ 3388 / Có 334 cả quỹ SC và tip (`SC:<id>`), gắn tip vào kỳ; bảng lương lấy SC + tip; CSV có giờ công, vắng, trọng số, tip, tổng chịu thuế; trang /sc tab Tip | jest `hardening-36` P138; jest `sc-pool`, `payroll` |
+| 139 | Gợi ý điều chuyển trong cụm | cụm theo `properties.cluster`; mặt hàng dưới điểm đặt hàng so với tồn dư (tồn − 1,5 × điểm đặt hàng của cơ sở cho, `excessQty`) và lô ≤ 45 ngày hạn không dùng kịp (`nearExpiryQty`); lô sắp hết hạn trước (`proposeTransfers`); trừ phần đang chờ chuyển; trang /inventory/rebalance | vitest `phase-137-140`; jest `hardening-36` P139 |
+| 139 | Đề xuất → cơ sở cho xác nhận → phiếu chuyển kho | `stock_transfer_proposals` (`IV.REBALANCE` ở cả hai phía), không quá phần cho được (409 `OVER_TRANSFERABLE`, `NOT_IN_CLUSTER_SURPLUS`); đồng ý lập phiếu CK (giá bình quân, lô FEFO giữ hạn, sổ cái chuyển giá trị giữa hai cơ sở); từ chối có lý do; đã xử lý không sửa / xoá (`TRANSFER_PROPOSAL_LOCKED`) | jest `hardening-36` P139 |
+| 139 | Mua ngoài khi cụm còn hàng phải ghi lý do | lập yêu cầu mua → 409 `TRANSFER_AVAILABLE` (danh sách dòng, cơ sở cho); ghi lý do 10–300 ký tự thì lập được, lưu `transfer_check`, người, lý do trên PR và nhật ký `purchase_request.transfer_override`; `REBALANCE_GUARD=off` để tắt chặn | jest `hardening-36` P139 |
+| 140 | Tỉ trọng doanh thu phòng theo kênh | doanh thu phòng theo đêm có khách (giá đêm, không nội bộ / huỷ), 30 ngày qua và 60 ngày tới; nhóm theo đại lý (OTA, doanh nghiệp, TA/TO) rồi loại nguồn đặt, phân khúc Corporate (`classifyChannel`); một OTA > 40% hoặc trực tiếp + doanh nghiệp < 25% (`evaluateMix`, `CHANNEL_*`), dưới 30 đêm phòng chưa xét | vitest `phase-137-140`; jest `hardening-36` P140 |
+| 140 | Cảnh báo tự mở / đóng, quản lý ghi kế hoạch | `channel_mix_snapshots` mỗi ngày, `channel_concentration_alerts` một cảnh báo mở mỗi cửa sổ + loại + kênh (chỉ mục duy nhất từng phần), realtime `channel.concentration` + webhook, hết vượt tự đóng; ghi nhận cần kế hoạch ≥ 10 ký tự (CHECK), `RM.CHANNEL`; quét 6 giờ, khoá Redis; trang /revenue/channel-mix | jest `hardening-36` P140 |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
@@ -344,6 +357,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 137–140 (không làm lại)
+- Phiếu công việc bảo trì (Phase 97), xưởng giặt và nhà máy nước có tiêu thụ điện nước, nhật ký sản xuất (Phase 30, 101), giấy phép có hạn nhắc (Phase 47), kho tệp riêng tư / niêm phong (Phase 85, 133).
+- Chia quỹ phí phục vụ theo hệ số × ngày công × KPI, tổng khớp từng đồng, bút toán Nợ 3388 / Có 334 (Phase 32); bảng công có giờ làm, trạng thái có mặt / vắng / nghỉ, khoá bảng công (Phase 38); bảng lương lấy tiền SC tháng.
+- Điểm đặt hàng động theo phòng đã đặt và mùa (Phase 73), lô FEFO có hạn dùng (Phase 46), phiếu chuyển kho giữa hai cơ sở có sổ cái hai bên, cụm cơ sở khai ở kế hoạch chuyển khách (Phase 118).
+- Nguồn đặt có loại (OTA, trực tiếp, đại lý), đại lý có loại (TA, TO, OTA, doanh nghiệp), hoa hồng kênh và đóng kênh theo công suất (Phase 117), so giá web với OTA (Phase 110).
 
 ### Đã có sẵn trước Phase 133–136 (không làm lại)
 - Kho tệp riêng tư có mã băm SHA-256, loại tệp riêng tư (Phase 85, 89), nhật ký nhạy cảm và chuỗi băm nhật ký (Phase 24), báo động realtime cho quản lý.
@@ -612,6 +631,10 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 134 đặc tả ghi khấu trừ khi "trên 2 triệu đồng"; từ 01/07/2026 ngưỡng là từ 5 triệu đồng / lần (Nghị định 253/2026/NĐ-CP, khoản 2 Điều 50) nên máy theo ngưỡng mới, trước ngày đó vẫn 2 triệu; đặt lại được bằng `PIT_WITHHOLD_THRESHOLD_VND`. Không làm mẫu cam kết 08/CK-TNCN (chờ hướng dẫn mới). Không có cổng riêng cho cộng tác viên tự xem hoa hồng; không có liên kết theo dõi (cookie) trên trang đặt phòng: mã nhập trên đặt phòng. Không tách điểm thưởng khỏi phiếu quà tặng trong TK 3387 ở sổ cái (chỉ sổ chi tiết).
 - 135 không có thư mục `procurement/` hay `vendor-contracts/`: làm trong `inventory/` (price-guard.ts). Giá trần nhập tay theo hợp đồng / bảng giá, không đọc hợp đồng tự động. Mua không hoá đơn (bảng kê 02/TNDN) và phiếu nhập không có nhà cung cấp không qua chặn giá. Chức danh đã tạo trước bản cập nhật không tự có quyền `PC.PRICE.OVERRIDE`, `GL.YEAR.CLOSE`: quản trị tích ở Chức danh, phân quyền.
 - 136 không có thư mục `year-end/` hay `closing/`: làm trong `accounting/` (year-end.ts). Không lập báo cáo tài chính năm hay quyết toán thuế tự động (dùng B01 / B02, gói đối chiếu thuế năm có sẵn). Tiền cọc, điểm thưởng là sổ chi tiết để đối chiếu, không tự lập bút toán phân loại 3387 / 3388. Không đóng năm tài chính theo từng pháp nhân riêng (kỳ kế toán đang chung một công ty).
+- 137 không có thư mục `compliance/` hay `utilities/` cho nước thải: mô-đun `environment/`. Không nối thiết bị quan trắc tự động (số nhập tay / theo phiếu phòng thí nghiệm). QCVN 14:2025 chỉ cho nước thải sinh hoạt; xưởng giặt và nguồn xả vào ao hồ khai giới hạn theo giấy phép. Cơ sở được áp QCVN 14:2008 tới hết 2031 thì khai theo giấy phép. Không tự gửi báo cáo cho cơ quan môi trường. Mã CTNH gợi ý chỉ để tham khảo.
+- 138 không có thư mục `folios/` hay `finance/` cho quỹ: làm trong `hr/` (tips.ts, hr.service). Quỹ SC vẫn theo dòng folio đã chốt sổ (dồn tích), không theo tiền đã thu. Tip tiền mặt không ghi; tip đã ghi trên lịch hẹn spa vẫn riêng của kỹ thuật viên (Phase 125), không ghi lại ở quỹ. Không có vai trò thu ngân riêng: thu ngân cần `HR.TIP` thì quản trị cấp. Kỳ chia cũ (trước bản cập nhật) giữ cách chia theo ngày công.
+- 139 không có thư mục `procurement/` hay `transfers/` cho hàng hoá: làm trong `inventory/` (rebalance.ts). "safetyStock" của đặc tả dùng điểm đặt hàng động của cơ sở cho. Mỗi cơ sở cho lấy kho nhiều hàng nhất. Không tự lập đề xuất: người ở cơ sở nhận bấm đề xuất. Chi phí vận chuyển giữa hai cơ sở không tính vào giá.
+- 140 không có thư mục `ota/`: làm trong `distribution/` (concentration.ts). Chỉ dùng đặt phòng trong PMS; không lấy số từ OTA / OneCMS, không đóng / mở kênh tự động. Doanh thu phòng tính gồm phí phục vụ và VAT như giá đêm đang lưu.
 
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
@@ -719,3 +742,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Phase 134: danh sách cộng tác viên thật, tỷ lệ hoa hồng; có giữ ngưỡng khấu trừ theo luật (5 triệu / lần từ 01/07/2026) hay đặt khác (`PIT_WITHHOLD_THRESHOLD_VND`).
 - Phase 135: giá trần theo hợp đồng của các nhà cung cấp chính; ngưỡng tăng giá (`PRICE_SPIKE_PCT`, mặc định 8%) và số ngày tính bình quân (90); tích quyền `PC.PRICE.OVERRIDE` cho chức danh kế toán trưởng đang dùng.
 - Phase 136: tích quyền `GL.YEAR.CLOSE` cho kế toán trưởng; khoá sổ năm 2025 khi nào (sau khi đủ 12 tháng đã khoá).
+- Phase 137: trạm xử lý nước thải từng cơ sở (mã, công suất thiết kế), số giấy phép môi trường và giới hạn xả thải ghi trong giấy phép (hoặc cột QCVN 14:2025 áp dụng; cơ sở cũ còn áp QCVN 14:2008 không); đơn vị thu gom chất thải nguy hại và số giấy phép của họ; cấp `HK.ENV` cho kỹ thuật viên từng cơ sở.
+- Phase 138: có chuyển kỳ chia phí phục vụ sang chia theo giờ công không; trọng số từng bộ phận; thu ngân có được ghi tip điện tử không (cấp `HR.TIP`).
+- Phase 139: các cơ sở cùng cụm (mã cụm, khai ở trang Bán vượt); có bật chặn mua ngoài khi cụm còn hàng (`REBALANCE_GUARD`, đang bật); tích `IV.REBALANCE` cho chức danh thủ kho đang dùng.
+- Phase 140: ngưỡng một kênh OTA (40%) và trực tiếp + doanh nghiệp (25%) có giữ không; kênh nhận cảnh báo (`CHANNEL_MIX_WEBHOOK_URL`).

@@ -265,6 +265,9 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'PC.PRICE.CEILING', module: 'BO', label: 'Giá trần mua theo hợp đồng / bảng giá nhà cung cấp', smile: '-', roles: [AC, MG], requiresAuditLog: true },
   { code: 'PC.PRICE.OVERRIDE', module: 'BO', label: 'Duyệt giá mua vượt trần hoặc tăng bất thường so với bình quân 90 ngày (quản trị hệ thống, kế toán trưởng)', smile: '-', roles: [], sensitive: true, requiresAuditLog: true },
   { code: 'GL.YEAR.CLOSE', module: 'BO', label: 'Khoá sổ năm tài chính, chốt số dư đầu năm sau (quản trị hệ thống, kế toán trưởng)', smile: '-', roles: [], sensitive: true, requiresAuditLog: true },
+  { code: 'HK.ENV', module: 'HK', label: 'Môi trường: nhật ký trạm xử lý nước thải (lưu lượng, pH, COD, TSS, hoá chất), xử lý vượt chuẩn, chứng từ chất thải nguy hại', smile: '-', roles: [MG], requiresAuditLog: true },
+  { code: 'HR.TIP', module: 'HR', label: 'Ghi tip điện tử của khách (thẻ, VietQR, chuyển khoản) vào quỹ tip; huỷ dòng chưa chia', smile: '-', roles: [MG, AC], requiresAuditLog: true },
+  { code: 'IV.REBALANCE', module: 'BO', label: 'Đề xuất, xác nhận điều chuyển hàng giữa các cơ sở cùng cụm trước khi mua ngoài; mua ngoài khi cụm còn hàng (ghi lý do)', smile: '-', roles: [ST, AC, MG], requiresAuditLog: true },
 ];
 
 export type PermCode = string;
@@ -328,7 +331,7 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'EHK', name: 'Trưởng bộ phận buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING', 'MANAGER'], perms: ['*:HK', 'FO.RES.EDIT', 'PC.REQUEST'] },
   { code: 'HK-SUP', name: 'Giám sát buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST', 'HK.CHECKOUT.INSPECT', 'SYS.ANNOUNCE'] },
   { code: 'RA', name: 'Nhân viên buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'HK.CHECKOUT.INSPECT'] },
-  { code: 'ENG', name: 'Kỹ thuật', department: 'Kỹ thuật', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'PC.REQUEST', 'HK.INSPECT', 'HK.MAINT', 'HK.SPARES'] },
+  { code: 'ENG', name: 'Kỹ thuật', department: 'Kỹ thuật', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'PC.REQUEST', 'HK.INSPECT', 'HK.MAINT', 'HK.SPARES', 'HK.ENV'] },
   // Nhà hàng, spa
   { code: 'FBM', name: 'Trưởng bộ phận nhà hàng', department: 'Ẩm thực', roles: ['FNB', 'MANAGER'], perms: ['*:POS', '-SPA.BOOK', '-SPA.CONFIG', 'CH.POST', 'CH.PAYMENT', 'PC.REQUEST', 'SM.EVENT', 'SM.EVENT.TASK'] },
   { code: 'FB-SUP', name: 'Giám sát nhà hàng, bar', department: 'Ẩm thực', roles: ['FNB'], perms: ['POS.ORDER', 'POS.DISCOUNT', 'POS.VOID', 'POS.REOPEN', 'POS.SPLIT', 'POS.PAY', 'POS.SHIFT', 'PC.REQUEST', 'SYS.ANNOUNCE', 'FO.GUEST.PREF'] },
@@ -347,9 +350,9 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'GC', name: 'Thủ quỹ', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['CH.PAYMENT', 'POS.SHIFT', 'AR.PAYMENT', 'AP.PAYMENT'] },
   { code: 'COST', name: 'Kế toán giá thành, kho', department: 'Kế toán', roles: ['ACCOUNTANT', 'STOREKEEPER'], perms: ['IV.ITEM', 'IV.DOC', 'PC.RECEIVE'] },
   { code: 'FA', name: 'Kế toán tài sản, công cụ', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['FA.ASSET', 'FA.DEPRECIATION', 'FA.TRANSFER', 'GL.JV'] },
-  { code: 'PAYROLL', name: 'Kế toán lương', department: 'Kế toán', roles: ['ACCOUNTANT', 'HR'], perms: ['PAY.COMPUTE', 'HR.TIMESHEET', 'HR.SC'] },
+  { code: 'PAYROLL', name: 'Kế toán lương', department: 'Kế toán', roles: ['ACCOUNTANT', 'HR'], perms: ['PAY.COMPUTE', 'HR.TIMESHEET', 'HR.SC', 'HR.TIP'] },
   { code: 'PUR', name: 'Nhân viên mua hàng', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['PC.ORDER', 'PC.REQUEST', 'AP.VENDOR'] },
-  { code: 'STORE', name: 'Thủ kho', department: 'Kế toán', roles: ['STOREKEEPER'], perms: ['IV.DOC', 'PC.RECEIVE', 'PC.REQUEST', 'IV.PRODUCTION', 'IV.CONTAINER', 'IV.REORDER'] },
+  { code: 'STORE', name: 'Thủ kho', department: 'Kế toán', roles: ['STOREKEEPER'], perms: ['IV.DOC', 'PC.RECEIVE', 'PC.REQUEST', 'IV.PRODUCTION', 'IV.CONTAINER', 'IV.REORDER', 'IV.REBALANCE'] },
   // Nhân sự
   { code: 'HRM', name: 'Trưởng bộ phận nhân sự', department: 'Nhân sự', roles: ['HR'], perms: ['*:HR', '-PAY.APPROVE', '-PAY.SETTINGS', '-HR.SC.APPROVE', '-HR.TIMESHEET.UNLOCK'] },
   { code: 'HR-OFFICER', name: 'Chuyên viên nhân sự', department: 'Nhân sự', roles: ['HR'], perms: ['HR.EMPLOYEE', 'HR.ROSTER', 'HR.ATTENDANCE'] },

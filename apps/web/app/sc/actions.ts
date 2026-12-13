@@ -17,10 +17,10 @@ async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
   }
 }
 
-export async function createPeriod(propertyId: string, month: string, retainPct: number) {
+export async function createPeriod(propertyId: string, month: string, retainPct: number, basis: 'DAYS' | 'HOURS' = 'DAYS') {
   let id: string;
   try {
-    id = (await send<{ id: string }>(`/properties/${propertyId}/sc-periods`, 'POST', { month, retainPct })).id;
+    id = (await send<{ id: string }>(`/properties/${propertyId}/sc-periods`, 'POST', { month, retainPct, basis })).id;
   } catch (e) {
     if (e instanceof ApiError) return { error: e.message };
     throw e;
@@ -33,3 +33,8 @@ export const recompute = (periodId: string) => run(() => send(`/sc-periods/${per
 export const approve = (periodId: string) => run(() => send(`/sc-periods/${periodId}/approve`, 'POST'));
 export const createEmployee = (propertyId: string, body: Record<string, unknown>) => run(() => send(`/properties/${propertyId}/employees`, 'POST', body));
 export const updateEmployee = (id: string, body: Record<string, unknown>) => run(() => send(`/employees/${id}`, 'PATCH', body));
+
+/** Phase 138: tip điện tử của khách (thu hộ nhân viên) và trọng số bộ phận khi chia theo giờ công */
+export const recordTip = (propertyId: string, body: { source: string; method: string; amount: string; ref?: string; employeeId?: string }) => run(() => send(`/properties/${propertyId}/guest-tips`, 'POST', body));
+export const voidTip = (id: string, reason: string) => run(() => send(`/guest-tips/${id}/void`, 'POST', { reason }));
+export const saveWeights = (propertyId: string, weights: { department: string; weightBp: number }[]) => run(() => send(`/properties/${propertyId}/sc-dept-weights`, 'PUT', { weights }));

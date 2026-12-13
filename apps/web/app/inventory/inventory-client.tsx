@@ -5,6 +5,7 @@ import { useState, useTransition } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { Property, PurchaseOrderRow, PurchaseRequestRow, SoleSourceRow, StockBalanceRow, StockDocType, StockItem, Supplier, Warehouse } from '@/lib/api';
 import { Alert } from '@/components/ui/alert';
+import { useConfirm } from '@/components/pms/confirm';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
@@ -36,7 +37,7 @@ function useAct() {
       router.refresh();
     });
   const note = err ? <Alert variant="destructive" className="text-sm">{err}</Alert> : null;
-  return { go, pending, note, setErr };
+  return { go, pending, note, setErr, err };
 }
 
 type Row = { itemId: string; qty: string; unitPrice: string; lotNo?: string; expiryDate?: string };
@@ -241,8 +242,12 @@ export function RequestDialog({ props, items, lowItems }: { props: Property[]; i
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ propertyId: props[0]?.id ?? '', department: 'FB', neededBy: '', note: '' });
   const [rows, setRows] = useState<Row[]>(lowItems.length ? lowItems.map((itemId) => ({ itemId, qty: '', unitPrice: '' })) : [{ itemId: '', qty: '', unitPrice: '' }]);
-  const { go, pending, note } = useAct();
+  const { go, pending, note, err } = useAct();
+  const ask = useConfirm();
   const ok = f.propertyId && rows.length && rows.every((r) => r.itemId && r.qty);
+  const body = (extra: Record<string, unknown> = {}) => ({ ...f, neededBy: f.neededBy || undefined, note: f.note || undefined, lines: rows.map((r) => ({ itemId: r.itemId, qty: r.qty, ...(r.unitPrice ? { estPrice: r.unitPrice } : {}) })), ...extra });
+  // Phase 139: cơ sở cùng cụm còn hàng chuyển được → 409; đề xuất điều chuyển, hoặc ghi lý do mua ngoài
+  const transferBlocked = /còn hàng chuyển được/i.test(err);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger className={ui.primary}>Lập yêu cầu mua</DialogTrigger>
@@ -256,7 +261,16 @@ export function RequestDialog({ props, items, lowItems }: { props: Property[]; i
         </div>
         <LinesEditor rows={rows} setRows={setRows} items={items} price="optional" />
         {note}
-        <DialogFooter><button className={ui.primary} disabled={!ok || pending} onClick={() => go(() => createRequest({ ...f, neededBy: f.neededBy || undefined, note: f.note || undefined, lines: rows.map((r) => ({ itemId: r.itemId, qty: r.qty, ...(r.unitPrice ? { estPrice: r.unitPrice } : {}) })) }), () => setOpen(false))}>Gửi yêu cầu</button></DialogFooter>
+        {transferBlocked && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <a className={ui.ghost} href={`/inventory/rebalance?property=${f.propertyId}`}>Đề xuất điều chuyển từ cơ sở cùng cụm</a>
+            <button className={ui.ghost} disabled={pending} onClick={async () => {
+              const r = await ask({ action: 'pc.buy_despite_transfer', subject: 'Yêu cầu mua ngoài', details: [err, 'Lý do được lưu trên yêu cầu mua và nhật ký kiểm soát'] });
+              if (r?.reason) go(() => createRequest(body({ transferOverrideReason: r.reason })), () => setOpen(false));
+            }}>Vẫn mua ngoài (ghi lý do)</button>
+          </div>
+        )}
+        <DialogFooter><button className={ui.primary} disabled={!ok || pending} onClick={() => go(() => createRequest(body()), () => setOpen(false))}>Gửi yêu cầu</button></DialogFooter>
       </DialogContent>
     </Dialog>
   );

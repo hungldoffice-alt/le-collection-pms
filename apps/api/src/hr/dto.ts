@@ -36,6 +36,8 @@ export class CreatePeriodDto {
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'month dạng YYYY-MM' }) month: string;
   /** Phần trăm giữ lại trước khi chia (quỹ đền bù hư hỏng, dự phòng…) */
   @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100) retainPct?: number;
+  /** Phase 138: DAYS = theo ngày công (cũ), HOURS = theo giờ công đã chấm × trọng số bộ phận */
+  @IsOptional() @IsIn(['DAYS', 'HOURS']) basis?: 'DAYS' | 'HOURS';
 }
 
 export class EntryInputDto {

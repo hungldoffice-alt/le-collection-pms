@@ -8,6 +8,7 @@ import { budgetCheckTx, budgetSnapshot, estimateRequestTx, lockBudgetTx } from '
 import type { BudgetOverrideDto, DecideDto, PurchaseOrderDto, PurchaseRequestDto, ReceiveDto } from './dto';
 import { InventoryService } from './inventory.service';
 import { PriceGuardService } from './price-guard';
+import { RebalanceService } from './rebalance';
 import { orderTotalOf, rfqCheckTx } from './rfq';
 
 const D = Prisma.Decimal;
@@ -28,6 +29,7 @@ export class PurchasingService {
     private readonly inv: InventoryService,
     private readonly audit: AuditService,
     private readonly price: PriceGuardService,
+    private readonly rebalance: RebalanceService,
   ) {}
 
   private assert(u: AuthUser, propertyId: string, roles: Role[], what: string) {
@@ -73,6 +75,12 @@ export class PurchasingService {
     const p = await this.prisma.property.findUnique({ where: { id: dto.propertyId } });
     if (!p) throw new NotFoundException('Không có cơ sở');
     const bd = fromDbDate(p.businessDate);
+    // Phase 139: cơ sở cùng cụm còn hàng dư / lô sắp hết hạn thì đề xuất điều chuyển trước; mua ngoài phải ghi lý do
+    const transfer = await this.rebalance.checkLines(dto.propertyId, dto.lines.map((l) => ({ itemId: l.itemId, qty: new D(l.qty) })));
+    const override = dto.transferOverrideReason?.trim() || null;
+    if (transfer.length && !override) {
+      throw new ConflictException({ statusCode: 409, code: 'TRANSFER_AVAILABLE', message: `Cơ sở cùng cụm còn hàng chuyển được: ${transfer.map((t) => `${t.code} ${t.transferable} ${t.unit} (${t.from.map((f) => f.propertyName).join(', ')})`).join('; ')}. Đề xuất điều chuyển trước, hoặc ghi lý do mua ngoài`, items: transfer });
+    }
     const id = await this.prisma.$transaction(async (tx) => {
       // Phase 113: kiểm ngân sách bộ phận trước khi chi; vượt thì chờ ban giám đốc duyệt vượt
       await lockBudgetTx(tx, dto.propertyId, dto.department);
@@ -84,11 +92,13 @@ export class PurchasingService {
         data: {
           requestNo, propertyId: dto.propertyId, department: dto.department, neededBy: dto.neededBy ? toDbDate(dto.neededBy) : null, note: dto.note ?? null, requestedBy: u.username, status,
           estTotal: est.total, budgetCheck: { ...budgetSnapshot(verdict, bd), unpricedLines: est.unpriced },
+          ...(transfer.length ? { transferCheck: transfer as unknown as Prisma.InputJsonValue, transferOverrideBy: u.username, transferOverrideReason: override } : {}),
           lines: { create: dto.lines.map((l) => ({ itemId: l.itemId, qty: new D(l.qty), estPrice: l.estPrice ? BigInt(l.estPrice) : null, note: l.note ?? null })) },
         },
       });
       await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'purchase_request.create', entity: 'purchase_request', entityId: r.id, after: { requestNo, lines: dto.lines.length, estTotal: est.total.toString(), budget: verdict.configured ? (verdict.ok ? 'OK' : 'OVER') : 'NONE' } });
       if (!verdict.ok) await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'purchase_request.budget_hold', entity: 'purchase_request', entityId: r.id, after: budgetSnapshot(verdict, bd) });
+      if (transfer.length) await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'purchase_request.transfer_override', entity: 'purchase_request', entityId: r.id, after: { reason: override, items: transfer } });
       return r.id;
     });
     return this.request(u, id);

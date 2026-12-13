@@ -24,6 +24,21 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-31',
+    date: '2026-12-13',
+    title: 'Sổ nước thải và chất thải nguy hại, tip điện tử chia theo giờ công, điều chuyển hàng trong cụm, tỉ trọng kênh',
+    prs: 'Phase 137–140',
+    items: [
+      { kind: 'Mới', text: 'Sổ vận hành trạm xử lý nước thải: ghi mỗi ngày lưu lượng, pH, hoá chất và kết quả phòng thí nghiệm. Số đo vượt QCVN 14:2025 hoặc giới hạn giấy phép thì máy tự mở phiếu sửa chữa và báo quản lý. Ghi rồi không sửa, sai thì ghi bản sửa có lý do. Tải sổ tháng Excel để xuất trình khi kiểm tra.', roles: [HK, MG] },
+      { kind: 'Mới', text: 'Chất thải nguy hại (bóng đèn huỳnh quang, pin, ắc quy, can hoá chất, dầu thải…): ghi từng lô, máy nhắc trước khi quá 1 năm lưu giữ; ghi chuyển giao cho đơn vị có giấy phép, ngày nhận lại liên chứng từ và lưu bản scan.', roles: [HK, MG] },
+      { kind: 'Mới', text: 'Tip khách trả qua thẻ, VietQR, chuyển khoản: kế toán ghi ở trang Chia phí phục vụ, tab Tip. Tip đích danh trả thẳng người được tip, tip chung chia cùng quỹ phí phục vụ cuối tháng và cộng vào lương.', roles: [AC, MG, HR] },
+      { kind: 'Mới', text: 'Kỳ chia phí phục vụ có thể chọn chia theo giờ công đã chấm nhân trọng số bộ phận (ngày vắng không phép không được tính). Duyệt kỳ cần bảng công tháng đã khoá.', roles: [MG, AC, HR] },
+      { kind: 'Mới', text: 'Điều chuyển hàng giữa các cơ sở cùng cụm: mặt hàng sắp thiếu được so với hàng dư và lô sắp hết hạn ở cơ sở gần; đề xuất nhận, cơ sở bên kia đồng ý là phiếu chuyển kho lập ngay.', roles: [ST, AC, MG] },
+      { kind: 'Thay đổi', text: 'Lập yêu cầu mua mà cơ sở cùng cụm còn hàng chuyển được thì máy báo; muốn vẫn mua ngoài phải ghi lý do.', roles: [ST, AC, MG, FNB, HK] },
+      { kind: 'Mới', text: 'Tỉ trọng doanh thu theo kênh 30 ngày qua và 60 ngày tới: máy báo khi một OTA chiếm quá 40% hoặc khách trực tiếp cộng doanh nghiệp dưới 25%; quản lý ghi kế hoạch xử lý.', roles: [MG, SA] },
+    ],
+  },
+  {
     id: '2026-12-12-30',
     date: '2026-12-13',
     title: 'Hồ sơ sự cố khách niêm phong, cộng tác viên giới thiệu, chặn giá mua bất thường, khoá sổ năm',
