@@ -11,6 +11,8 @@ import { StrategyModule } from './strategy/strategy.module';
 import { MediaModule } from './media/media.module';
 import { InspectionsModule } from './inspections/inspections.module';
 import { MaintenanceModule } from './maintenance/maintenance.module';
+import { CompsetModule } from './compset/compset.module';
+import { ShadowModule } from './common/shadow.module';
 import { CapexModule } from './capex/capex.module';
 import { FoodSafetyModule } from './food-safety/food-safety.module';
 import { ShiftLogModule } from './shift-log/shift-log.module';
@@ -64,5 +66,5 @@ import { RealtimeModule } from './realtime/realtime.module';
 import { PropertiesController } from './properties/properties.controller';
 import { ReservationsModule } from './reservations/reservations.module';
 
-@Module({ imports: [PrismaModule, CommonModule, AuthModule, ReservationsModule, FolioModule, NightAuditModule, RealtimeModule, PaymentsModule, RedisModule, BookingModule, HousekeepingModule, SpaModule, FnbModule, HrModule, ComplianceModule, SalesModule, MiceModule, AccountingModule, ConciergeModule, MessagingModule, EInvoiceModule, RatesModule, InventoryModule, ArModule, ReportsModule, AssetsModule, GuestsModule, PayrollModule, InboxModule, PmsConfigModule, RevenueModule, BreakfastModule, VouchersModule, HealthModule, SecurityModule, LaundryModule, FinanceModule, ContingencyModule, IncidentsModule, SmartLockModule, OwnersModule, ReputationModule, TransfersModule, LicensesModule, BiModule, SopModule, JobsModule, UpsellModule, OrganizationsModule, CardsModule, FctModule, IntegrationsModule, ProductionModule, MarketingModule, PlanningModule, StrategyModule, MediaModule, InspectionsModule, CapexModule, FoodSafetyModule, ShiftLogModule, KpiModule, MaintenanceModule], controllers: [PropertiesController] })
+@Module({ imports: [PrismaModule, CommonModule, AuthModule, ReservationsModule, FolioModule, NightAuditModule, RealtimeModule, PaymentsModule, RedisModule, BookingModule, HousekeepingModule, SpaModule, FnbModule, HrModule, ComplianceModule, SalesModule, MiceModule, AccountingModule, ConciergeModule, MessagingModule, EInvoiceModule, RatesModule, InventoryModule, ArModule, ReportsModule, AssetsModule, GuestsModule, PayrollModule, InboxModule, PmsConfigModule, RevenueModule, BreakfastModule, VouchersModule, HealthModule, SecurityModule, LaundryModule, FinanceModule, ContingencyModule, IncidentsModule, SmartLockModule, OwnersModule, ReputationModule, TransfersModule, LicensesModule, BiModule, SopModule, JobsModule, UpsellModule, OrganizationsModule, CardsModule, FctModule, IntegrationsModule, ProductionModule, MarketingModule, PlanningModule, StrategyModule, MediaModule, InspectionsModule, CapexModule, FoodSafetyModule, ShiftLogModule, KpiModule, MaintenanceModule, CompsetModule, ShadowModule], controllers: [PropertiesController] })
 export class AppModule {}

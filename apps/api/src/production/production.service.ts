@@ -1,6 +1,8 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, QcStatus } from '@lc/db';
-import { addDays, DEFAULT_WATER_QC, evaluateWaterQc, fmtDate, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
+import { addDays, classifyRun, DEFAULT_WATER_QC, evaluateWaterQc, fmtDate, fmtDateTime, fromDbDate, TARIFF_LABEL, toDbDate, type IsoDate, type TariffWindow } from '@lc/shared';
+import { hasPerm } from '../auth/auth.types';
+import { touConfig } from './tou';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { InventoryService } from '../inventory/inventory.service';
@@ -73,6 +75,18 @@ export class ProductionService {
     const y = yieldBp(output, scrap);
     const target = dto.targetYieldBp ?? defaultTargetBp(dto.plant);
     const below = y < target;
+    // Phase 103: khung giá điện của lần chạy máy
+    let tou: ReturnType<typeof classifyRun> | null = null;
+    if (dto.startedAt || dto.endedAt) {
+      if (!dto.startedAt || !dto.endedAt) throw new BadRequestException('Ghi cả giờ bắt đầu và giờ kết thúc mẻ');
+      const st = new Date(dto.startedAt), en = new Date(dto.endedAt);
+      if (en <= st) throw new BadRequestException('Giờ kết thúc phải sau giờ bắt đầu');
+      if (en.getTime() - st.getTime() > 24 * 3_600_000) throw new BadRequestException('Một mẻ không quá 24 giờ');
+      tou = classifyRun(st, en, touConfig());
+    }
+    const override = dto.peakOverrideReason?.trim() || null;
+    if (override && tou?.window !== 'PEAK') throw new BadRequestException('Chỉ ghi lý do khẩn khi mẻ chạy vào giờ cao điểm');
+    if (override && !hasPerm(u, 'IV.PRODUCTION.PEAK', propertyId)) throw new ForbiddenException('Chạy giờ cao điểm cần quản lý cho phép (quyền IV.PRODUCTION.PEAK)');
 
     const row = await this.prisma.$transaction(async (tx) => {
       const bd = await this.businessDate(tx, propertyId);
@@ -88,9 +102,10 @@ export class ProductionService {
         stockDocId = await this.inv.postDocTx(tx, { type: 'ISSUE', warehouseId: dto.warehouseId, docDate: runDate, description: `Nguyên liệu mẻ ${batchNo} ${dto.product}`, expenseAccount: dto.expenseAccount ?? '632', lines: stockLines.map((l) => ({ itemId: l.itemId!, qty: l.qty })) }, u);
       }
       const b = await tx.productionBatch.create({
-        data: { batchNo, propertyId, plant: dto.plant, product: dto.product.trim(), runDate: toDbDate(runDate), unit: dto.unit.trim(), inputs: inputs as unknown as Prisma.InputJsonValue, outputQty: output, scrapQty: scrap, yieldBp: y, targetYieldBp: target, belowTarget: below, stockDocId, plasticAvoidedPerUnit: dto.plant === 'WATER' ? (dto.plasticAvoidedPerUnit ?? null) : null, qcStatus: dto.plant === 'WATER' ? QcStatus.QC_PENDING : null, note: dto.note?.trim() || null, createdBy: u.username },
+        data: { batchNo, propertyId, plant: dto.plant, product: dto.product.trim(), runDate: toDbDate(runDate), unit: dto.unit.trim(), inputs: inputs as unknown as Prisma.InputJsonValue, outputQty: output, scrapQty: scrap, yieldBp: y, targetYieldBp: target, belowTarget: below, stockDocId, plasticAvoidedPerUnit: dto.plant === 'WATER' ? (dto.plasticAvoidedPerUnit ?? null) : null, qcStatus: dto.plant === 'WATER' ? QcStatus.QC_PENDING : null, note: dto.note?.trim() || null, createdBy: u.username,
+          ...(tou ? { startedAt: new Date(dto.startedAt!), endedAt: new Date(dto.endedAt!), tariffWindow: tou.window, peakMinutes: tou.minutes.PEAK, peakOverrideReason: override } : {}) },
       });
-      await this.audit.log(tx, { actor: u.username, propertyId, action: 'production.batch', entity: 'production_batch', entityId: b.id, after: { batchNo, plant: dto.plant, product: b.product, output: output.toString(), scrap: scrap.toString(), yieldBp: y, targetYieldBp: target, stockDocId } });
+      await this.audit.log(tx, { actor: u.username, propertyId, action: 'production.batch', entity: 'production_batch', entityId: b.id, after: { batchNo, plant: dto.plant, product: b.product, output: output.toString(), scrap: scrap.toString(), yieldBp: y, targetYieldBp: target, stockDocId, tariffWindow: tou?.window ?? null, peakMinutes: tou?.minutes.PEAK ?? null, peakOverrideReason: override } });
       return b;
     }, { timeout: 20_000 });
 
@@ -100,7 +115,39 @@ export class ProductionService {
         propertyId, batchNo: row.batchNo, yieldBp: y, targetYieldBp: target,
       }).catch(() => undefined);
     }
-    return ProductionService.batchView(row);
+    if (tou?.window === 'PEAK' && !override) await this.alertPeak(row);
+    return ProductionService.batchView(await this.prisma.productionBatch.findUniqueOrThrow({ where: { id: row.id } }));
+  }
+
+  /** Phase 103: mẻ chạy giờ cao điểm không có lý do khẩn: báo trưởng xưởng (webhook), ghi mốc đã báo */
+  private async alertPeak(b: { id: string; batchNo: string; propertyId: string; plant: 'LAUNDRY' | 'WATER'; product: string; startedAt: Date | null; endedAt: Date | null; peakMinutes: number | null }) {
+    const text = `${PLANT_LABEL[b.plant]}: mẻ ${b.batchNo} (${b.product}) chạy ${b.peakMinutes} phút giờ cao điểm giá điện (${fmtDateTime(b.startedAt)} - ${fmtDateTime(b.endedAt)}), không có lý do khẩn`;
+    const url = process.env.PRODUCTION_ALERT_WEBHOOK_URL || process.env.ALERT_WEBHOOK_URL;
+    if (url) await this.hooks?.enqueue('production.peak_tariff', url, { text, title: text, severity: 'MEDIUM', propertyId: b.propertyId, batchNo: b.batchNo, peakMinutes: b.peakMinutes }).catch(() => undefined);
+    await this.prisma.productionBatch.update({ where: { id: b.id }, data: { peakAlertedAt: new Date() } });
+  }
+
+  /** Phase 103: điện theo khung giá (công tơ 3 giá) và giờ chạy mẻ theo khung giá trong khoảng ngày */
+  async touReport(propertyId: string, fromIn?: string, toIn?: string) {
+    const bd = await this.businessDate(this.prisma, propertyId);
+    const to = (toIn?.slice(0, 10) ?? bd) as IsoDate;
+    const from = (fromIn?.slice(0, 10) ?? addDays(to, -29)) as IsoDate;
+    const [readings, batches] = await Promise.all([
+      this.prisma.utilityReading.groupBy({ by: ['tariffWindow'], where: { propertyId, meter: 'ELECTRIC', tariffWindow: { not: null }, readingDate: { gte: toDbDate(from), lte: toDbDate(to) } }, _sum: { usage: true, amount: true } }),
+      this.prisma.productionBatch.findMany({ where: { propertyId, runDate: { gte: toDbDate(from), lte: toDbDate(to) }, startedAt: { not: null } }, select: { id: true, batchNo: true, plant: true, product: true, startedAt: true, endedAt: true, tariffWindow: true, peakMinutes: true, peakOverrideReason: true, peakAlertedAt: true }, orderBy: { startedAt: 'desc' } }),
+    ]);
+    const windows: TariffWindow[] = ['OFF_PEAK', 'STANDARD', 'PEAK'];
+    const kwh = windows.map((w) => {
+      const r = readings.find((x) => x.tariffWindow === w);
+      return { window: w, label: TARIFF_LABEL[w], usage: r?._sum.usage?.toString() ?? '0', amount: (r?._sum.amount ?? 0n).toString() };
+    });
+    const total = kwh.reduce((a, x) => a + Number(x.usage), 0);
+    return {
+      propertyId, from, to, config: touConfig(),
+      electricity: kwh.map((x) => ({ ...x, pct: total ? Math.round((Number(x.usage) / total) * 1000) / 10 : null })),
+      runs: windows.map((w) => ({ window: w, label: TARIFF_LABEL[w], count: batches.filter((b) => b.tariffWindow === w).length })),
+      peakRuns: batches.filter((b) => b.tariffWindow === 'PEAK'),
+    };
   }
 
   /**

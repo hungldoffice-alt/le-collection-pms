@@ -24,6 +24,8 @@ export class UtilityReadingDto {
   @IsOptional() @Matches(MONEY) unitCost?: string;
   /** đồng hồ thay mới / quay về 0: chỉ số kỳ này là mốc mới, không tính tiêu thụ */
   @IsOptional() @IsBoolean() meterReset?: boolean;
+  /** Phase 103: công tơ điện 3 giá: chỉ số riêng của biểu thấp điểm / bình thường / cao điểm (lưu với mã công tơ MAIN:PEAK…) */
+  @IsOptional() @IsIn(['OFF_PEAK', 'STANDARD', 'PEAK']) tariffWindow?: 'OFF_PEAK' | 'STANDARD' | 'PEAK';
 }
 
 export class InterCompanyDto {

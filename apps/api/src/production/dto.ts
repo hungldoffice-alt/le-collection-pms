@@ -28,6 +28,15 @@ export class BatchDto {
   /** Phase 75: xưởng nước: số chai nhựa dùng một lần tránh được cho mỗi đơn vị thành phẩm */
   @IsOptional() @IsInt() @Min(0) @Max(1000) plasticAvoidedPerUnit?: number;
   @IsOptional() @IsString() @MaxLength(500) note?: string;
+  /** Phase 103: giờ máy chạy (ISO). Chạy vào giờ cao điểm giá điện thì báo trưởng xưởng, trừ khi có lý do khẩn (quyền IV.PRODUCTION.PEAK) */
+  @IsOptional() @IsDateString() startedAt?: string;
+  @IsOptional() @IsDateString() endedAt?: string;
+  @IsOptional() @IsString() @MinLength(10) @MaxLength(300) peakOverrideReason?: string;
+}
+
+export class TouQuery {
+  @IsOptional() @IsDateString() from?: string;
+  @IsOptional() @IsDateString() to?: string;
 }
 
 export class ContainerAccountDto {

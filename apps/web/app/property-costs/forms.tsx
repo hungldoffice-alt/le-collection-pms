@@ -47,17 +47,18 @@ export function LeaseForm({ pid }: { pid: string }) {
 }
 
 export function ReadingForm({ pid }: { pid: string }) {
-  const f = useForm({ meter: 'ELECTRIC', meterCode: '', readingDate: '', reading: '', unitCost: '' });
+  const f = useForm({ meter: 'ELECTRIC', meterCode: '', readingDate: '', reading: '', unitCost: '', tariffWindow: '' });
   const [reset, setReset] = useState(false);
   return (
     <div className="flex flex-wrap items-end gap-2">
       <select className={cn(ui.input, 'w-28')} {...f.bind('meter')}><option value="ELECTRIC">Điện</option><option value="WATER">Nước</option><option value="GAS">Gas</option><option value="FUEL">Dầu (máy phát, lò hơi)</option></select>
       <input className={cn(ui.input, 'w-28')} placeholder="Mã đồng hồ" {...f.bind('meterCode')} />
+      {f.v.meter === 'ELECTRIC' && <select className={cn(ui.input, 'w-40')} aria-label="Biểu giá (công tơ 3 giá)" {...f.bind('tariffWindow')}><option value="">Tổng (1 giá)</option><option value="OFF_PEAK">Thấp điểm</option><option value="STANDARD">Bình thường</option><option value="PEAK">Cao điểm</option></select>}
       <DateInput className={cn(ui.input, 'w-40')} {...f.bind('readingDate')} />
       <input className={cn(ui.input, 'w-32')} placeholder="Chỉ số" inputMode="decimal" {...f.bind('reading')} />
       <input className={cn(ui.input, 'w-32')} placeholder="Đơn giá (VND)" inputMode="numeric" {...f.bind('unitCost')} />
       <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={reset} onChange={(e) => setReset(e.target.checked)} />Đồng hồ mới</label>
-      <Submit label="Ghi chỉ số" onRun={async () => { const r = await addReading(pid, { ...clean({ ...f.v, meterCode: f.v.meterCode.toUpperCase() }), meterReset: reset || undefined }); if (!r.error) f.reset(); return r; }} />
+      <Submit label="Ghi chỉ số" onRun={async () => { const r = await addReading(pid, { ...clean({ ...f.v, meterCode: f.v.meterCode.toUpperCase(), tariffWindow: f.v.meter === 'ELECTRIC' ? f.v.tariffWindow : '' }), meterReset: reset || undefined }); if (!r.error) f.reset(); return r; }} />
     </div>
   );
 }

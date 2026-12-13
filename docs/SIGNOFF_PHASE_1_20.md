@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–100, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–104, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -30,7 +30,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #104 `fix/hardening-85-88` | 85–88 | Chờ gộp (sau #103) |
 | #105 `fix/hardening-89-92` | 89–92 | Chờ gộp (sau #104) |
 | #106 `fix/hardening-93-96` | 93–96 | Chờ gộp (sau #105) |
-| PR này `fix/hardening-97-100` | 97–100, mục lục kiểm định 100 phase | Chờ gộp (sau #106) |
+| #107 `fix/hardening-97-100` | 97–100, mục lục kiểm định 100 phase | Chờ gộp (sau #106) |
+| PR này `fix/hardening-101-104` | 101–104 | Chờ gộp (sau #107) |
 
 ## Ma trận kiểm soát
 
@@ -230,6 +231,14 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 99 | Bản tin điều hành 07:30 | `GET bi/morning-briefing`: doanh thu thuần hôm qua theo dòng so chỉ tiêu ngày (`revenue_targets` tháng / số ngày), tiền thu theo hình thức, khách đến / đi / VIP / đoàn hôm nay, cờ đỏ (phòng hỏng quá ngày dự kiến, sự cố chưa đóng, hàng dưới mức đặt hàng, ngoại lệ sau NA, hoá đơn điện tử trễ); gửi email `MORNING_BRIEFING_TO` + webhook lúc `MORNING_BRIEFING_AT`, một lần mỗi ngày (nhật ký `bi.briefing_sent` + khoá Redis); quyền `BI.BRIEFING`; trang `/executive/briefing` | jest `hardening-26` P99 |
 | 100 | Biến môi trường đủ trong `.env.example` | `scripts/check-env-example.mjs` quét `process.env.*` ở api, web, mcp, shared; thiếu thì CI đỏ; bổ sung 54 biến trước đây chưa ghi | CI; jest `hardening-26` P100 |
 | 100 | Mục lục kiểm định 100 phase | `docs/MASTER_100_PHASE_AUDIT_INDEX.md`: 5 trụ cột (kiến trúc, tài chính thuế, vận hành nhiều cơ sở, ERP, bảo mật), PR, trạng thái, kiểm chứng; bảng ký chứng nhận | tài liệu |
+| 101 | Dự báo nhân sự 14 ngày | `GET properties/:id/labor-forecast`: khối lượng việc mỗi ngày từ sổ đặt phòng (phòng khách trả, ở tiếp, lượt nhận / trả, khách lưu trú), liệu trình spa, khách sự kiện; `recommendHeadcount` theo trọng số `LABOR_*`; so với lịch phân ca (`roster_entries` theo bộ phận nhân viên); trang `/hr/labor-forecast`; quyền `HR.LABOR.FORECAST` | jest `hardening-27` P101; vitest `margin-ops.test.ts` |
+| 101 | Báo lệch > 15% | quét định kỳ (`LABOR_FORECAST_INTERVAL_MS`, khoá Redis): ngày đã xếp lịch mà lệch quá `LABOR_DEVIATION_PCT` → `hr_alerts` LABOR_DEVIATION (`ref_key` duy nhất: mỗi ngày mỗi bộ phận một lần) + webhook `HR_ALERT_WEBHOOK_URL`; hiện ở `/hr/headcount` | jest `hardening-27` P101 |
+| 102 | Đối thủ và giá chụp theo đêm | `compset_properties` (UNIQUE cơ sở + tên), `compset_rates` (UNIQUE đối thủ + đêm, giá > 0, nguồn MANUAL / CSV, người và giờ nhập); nhập lưới hoặc dán CSV; không tự lấy giá OTA; quyền `RM.COMPSET` | jest `hardening-27` P102 |
+| 102 | Chỉ số ARI, cờ ngoài hành lang | `GET properties/:id/compset/ari`: ADR, công suất, RevPAR của mình trên sổ (bỏ Nội bộ), giá đối thủ trung bình / thấp / cao, ARI; ngoài `COMPSET_ARI_MIN`..`COMPSET_ARI_MAX` (90..115) đánh dấu; trang `/revenue/compset` | jest `hardening-27` P102; vitest |
+| 103 | Phân loại khung giá điện | `classifyRun` / `tariffWindowAt` theo giờ Việt Nam, mặc định QĐ 963/QĐ-BCT 2026 (cao điểm 17:30-22:30 thứ Hai–thứ Bảy, thấp điểm 00:00-06:00), đổi bằng `TOU_*`; mẻ sản xuất ghi `started_at`, `ended_at`, `tariff_window`, `peak_minutes` (CHECK); công tơ 3 giá ghi chỉ số từng biểu (`tariff_window`, mã công tơ `MAIN:PEAK`, CHECK chỉ điện) | jest `hardening-27` P103; vitest |
+| 103 | Báo mẻ chạy giờ cao điểm | không có lý do khẩn → webhook `production.peak_tariff` + `peak_alerted_at`; có lý do (≥ 10 ký tự) cần quyền `IV.PRODUCTION.PEAK` (quản lý), lý do chỉ nhận khi mẻ thực sự vào giờ cao điểm; trang `/production/energy` | jest `hardening-27` P103 |
+| 104 | Chạy song song bộ tính mới | `common/shadow-run.ts`: `registerShadow` / `shadowObserve`, gắn ở tính giá đêm (`pricing`) và tách dòng hoá đơn (`einvoice-lines`); bật bằng `SHADOW_RUN_ENGINES`, lấy mẫu, giới hạn thời gian và số lượt cùng lúc; chạy sau phản hồi (setImmediate), lỗi / chậm không ảnh hưởng người dùng; chụp đầu vào lúc gọi | jest `hardening-27` P104 |
+| 104 | Ghi chênh lệch | `shadow_run_diffs` (bộ tính, băm đầu vào, đầu vào, kết quả hai bên, đường dẫn khác nhau, lỗi, thời gian); `GET admin/shadow-runs` (quản trị, `SYS.SHADOW`), trang `/admin/shadow-runs`; tắt máy êm chờ các lượt đang dở | jest `hardening-27` P104 |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
@@ -238,6 +247,13 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 101–104 (không làm lại)
+- Lịch phân ca, chấm công, định biên và cảnh báo nhân sự (Phase 66), KPI tháng (Phase 92); giá theo công suất, khoá giá (Phase 57); chỉ số điện nước và cảnh báo tăng bất thường (Phase 54); mẻ sản xuất xưởng giặt / nước (Phase 69, 86).
+- 101 trọng số mặc định là ước lượng phổ biến, chỉnh bằng `LABOR_*` theo thực tế từng cơ sở; chưa tự xếp ca.
+- 102 chỉ có ARI: MPI / RGI cần công suất của đối thủ (STR hoặc báo cáo thị trường), PMS chưa có nguồn này. Không tự lấy giá OTA (quy tắc chỉ đọc, không đồng bộ).
+- 103 công tơ tổng chỉ ghi theo ngày nên không chia được theo giờ: chia theo biểu khi công tơ 3 giá ghi riêng từng biểu. Khung giờ mới của QĐ 963 áp dụng khi điện lực cài lại công tơ; trước đó đặt `TOU_*` theo khung cũ nếu cần.
+- 104 chưa có bộ tính mới nào được đăng ký; khung chạy song song sẵn sàng cho lần nâng cấp bộ tính giá / thuế tới.
 
 ### Đã có sẵn trước Phase 97–100 (không làm lại)
 - Ẩn danh khách (giữ chứng từ kế toán), xuất toàn bộ dữ liệu một khách, ghi / rút đồng ý, ẩn danh hàng loạt hết hạn lưu trữ (`GUEST_RETENTION_MONTHS`); xoá số giấy tờ quá hạn (Phase 19); PMS không lưu ảnh CCCD / hộ chiếu.
@@ -432,7 +448,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Ai giữ mốc đầu chuỗi nhật ký (ghi vào biên bản mỗi tháng / mỗi lần kiểm toán).
 - Ngưỡng cảnh báo điện nước (`UTILITY_SPIKE_PCT`, mặc định 20%) và ai nhận cảnh báo (`UTILITY_WEBHOOK_URL`).
 - Mời nâng hạng: mức giảm so với chênh lệch giá (`UPSELL_DISCOUNT_PCT`, mặc định 50%), số phòng giữ lại (`UPSELL_BUFFER_ROOMS`, 2), có tự tạo lời mời hằng ngày không (`UPSELL_INTERVAL_MS`).
-- Phase 56: giữ một công ty hay khai báo pháp nhân riêng cho cơ sở nào (đang hỏi trên thẻ quyết định).
+- Phase 56: đã quyết 13/12 (thẻ quyết định) "Làm khung, mặc định một công ty", đúng như PR #96; không cần sửa thêm.
 - Có hợp đồng chủ sở hữu thật không (căn hộ, phòng gửi khai thác): phí quản lý, quỹ FF&E, số đêm tự ở, ngày cấm.
 - Bật mẫu tin xác nhận đặt phòng / nhắc cọc (đang tắt) và số ngày nhắc cọc trước ngày đến (`DEPOSIT_REMINDER_DAYS`, mặc định 7).
 - Danh sách xe, giá đưa đón chuẩn từng tuyến, ai được miễn phí chuyến.
@@ -481,3 +497,6 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Hạn xử lý yêu cầu dữ liệu cá nhân (`PRIVACY_REQUEST_SLA_HOURS`, mặc định 72 giờ) và ai được xử lý (mặc định quản lý).
 - Danh sách thiết bị trọng yếu từng cơ sở, chu kỳ bảo dưỡng từng loại, ngưỡng điểm (`EQUIPMENT_HEALTH_THRESHOLD`, 60) và kênh báo (`MAINTENANCE_WEBHOOK_URL`).
 - Người nhận bản tin sáng (`MORNING_BRIEFING_TO`), giờ gửi (`MORNING_BRIEFING_AT`, 07:30) và chỉ tiêu doanh thu tháng từng cơ sở.
+- Trọng số khối lượng việc từng bộ phận (`LABOR_*`) và ngưỡng lệch (15%).
+- Danh sách khách sạn đối thủ của từng cơ sở và hành lang ARI chấp nhận (mặc định 90–115).
+- Cơ sở nào dùng công tơ 3 giá; khung giờ điện đang áp dụng tại công tơ (mới theo QĐ 963 hay khung cũ).

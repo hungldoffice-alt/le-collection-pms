@@ -24,6 +24,18 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-21',
+    date: '2026-12-12',
+    title: 'Dự báo nhân sự 14 ngày, giá đối thủ và chỉ số ARI, điện theo khung giờ cao điểm',
+    prs: 'Gia cố Phase 101–104',
+    items: [
+      { kind: 'Mới', text: 'Dự báo nhân sự 14 ngày: số người cần cho lễ tân, buồng phòng, spa, ăn uống tính từ sổ đặt phòng, so với lịch phân ca. Lệch quá 15% thì có cảnh báo nhân sự.', roles: [MG, HR] },
+      { kind: 'Mới', text: 'Giá đối thủ: thêm khách sạn đối thủ, nhập giá từng đêm (hoặc dán từ bảng tính), xem chỉ số ARI cạnh công suất và RevPAR. Đêm giá lệch nhiều so với đối thủ được tô màu.', roles: [MG] },
+      { kind: 'Mới', text: 'Xưởng giặt, nước: khi ghi mẻ, ghi thêm giờ máy chạy. Mẻ chạy giờ cao điểm giá điện (17:30-22:30, thứ Hai đến thứ Bảy) mà không có lý do khẩn sẽ báo trưởng xưởng. Trang mới "Điện theo khung giờ".', roles: [ST, HK, MG, AC] },
+      { kind: 'Mới', text: 'Ghi chỉ số công tơ điện 3 giá: chọn biểu thấp điểm, bình thường hoặc cao điểm khi ghi.', roles: [MG, AC] },
+    ],
+  },
+  {
     id: '2026-12-12-20',
     date: '2026-12-12',
     title: 'Sổ yêu cầu của khách về dữ liệu cá nhân, điểm sức khoẻ thiết bị, bản tin sáng 07:30',

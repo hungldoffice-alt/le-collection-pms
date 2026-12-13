@@ -17,6 +17,7 @@ import { InventoryService } from './inventory.service';
 import { chargeFee, quoteFee, type FeeKind } from './cancel-fee';
 import { hasPerm, type AuthUser } from '../auth/auth.types';
 import { assertPlan, planNightlyRates, stayNights } from '../rates/pricing';
+import { shadowObserve } from '../common/shadow-run';
 import { promoNightly, resolvePromotions } from '../rates/promotions';
 import { resolveSourceFx } from './source-fx';
 import { checkRestrictions } from '../revenue/restrictions';
@@ -172,6 +173,8 @@ export class ReservationsService {
         if (!houseUse && line.ratePerNight !== undefined && !opts.sales && !opts.event) await assertRateFloorTx(tx, this.audit, { propertyId: prop.id, roomTypeId: room.roomTypeId, rate: BigInt(line.ratePerNight), user: opts.user, actor: opts.actor, reason: dto.rateFloorReason, reservationId: res.id, context: 'create' });
         // Có mã giá và không nhập giá tay: giá từng đêm theo mùa của mã giá
         let nightly: { night: IsoDate; rate: bigint }[] | null = plan && line.ratePerNight === undefined ? await planNightlyRates(tx, plan.id, room.roomTypeId, stayNights(dto.checkIn, dto.checkOut)) : null;
+        // Phase 104: bộ tính giá mới (nếu đã đăng ký và bật SHADOW_RUN_ENGINES) chạy song song, chỉ ghi chênh lệch
+        if (nightly && plan) shadowObserve('pricing', { ratePlanId: plan.id, roomTypeId: room.roomTypeId, nights: stayNights(dto.checkIn, dto.checkOut) }, nightly);
         // Phase 74: giá hợp đồng theo mùa (giá từng đêm do SalesService tính sẵn theo hạng phòng)
         const cn = opts.sales ? opts.contractNightly?.get(room.roomTypeId) : undefined;
         if (cn?.length) nightly = cn;

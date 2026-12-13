@@ -3572,17 +3572,19 @@ model PropertyLease {
 
 /// Chỉ số đồng hồ điện / nước / gas theo kỳ; tiêu thụ = chỉ số kỳ này − kỳ trước
 model UtilityReading {
-  id          String   @id @default(uuid()) @db.Uuid
-  propertyId  String   @map("property_id")
-  meter       String // ELECTRIC, WATER, GAS
-  meterCode   String   @default("MAIN") @map("meter_code")
-  readingDate DateTime @map("reading_date") @db.Date
-  reading     Decimal  @db.Decimal(19, 3)
-  usage       Decimal? @db.Decimal(19, 3)
-  unitCost    BigInt?  @map("unit_cost")
-  amount      BigInt?
-  createdBy   String?  @map("created_by")
-  createdAt   DateTime @default(now()) @map("created_at")
+  id           String   @id @default(uuid()) @db.Uuid
+  propertyId   String   @map("property_id")
+  meter        String // ELECTRIC, WATER, GAS
+  meterCode    String   @default("MAIN") @map("meter_code")
+  readingDate  DateTime @map("reading_date") @db.Date
+  reading      Decimal  @db.Decimal(19, 3)
+  usage        Decimal? @db.Decimal(19, 3)
+  unitCost     BigInt?  @map("unit_cost")
+  amount       BigInt?
+  /// Phase 103: công tơ 3 giá đọc riêng từng biểu (mã công tơ dạng MAIN:PEAK); null = tổng
+  tariffWindow String?  @map("tariff_window")
+  createdBy    String?  @map("created_by")
+  createdAt    DateTime @default(now()) @map("created_at")
 
   @@unique([propertyId, meter, meterCode, readingDate])
   @@map("utility_readings")
@@ -4217,6 +4219,13 @@ model ProductionBatch {
   qcAt                  DateTime?       @map("qc_at")
   /// số đơn vị đã giao (bình đầy) từ lô này
   dispatchedQty         Int             @default(0) @map("dispatched_qty")
+  /// Phase 103: giờ chạy mẻ và khung giá điện (OFF_PEAK / STANDARD / PEAK); chạy giờ cao điểm cần lý do khẩn
+  startedAt             DateTime?       @map("started_at")
+  endedAt               DateTime?       @map("ended_at")
+  tariffWindow          String?         @map("tariff_window")
+  peakMinutes           Int?            @map("peak_minutes")
+  peakOverrideReason    String?         @map("peak_override_reason")
+  peakAlertedAt         DateTime?       @map("peak_alerted_at")
   note                  String?
   createdBy             String          @map("created_by")
   createdAt             DateTime        @default(now()) @map("created_at")
@@ -4933,4 +4942,57 @@ model RevenueTarget {
 
   @@unique([propertyId, month])
   @@map("revenue_targets")
+}
+
+// ---------------------------------------------------------------- Phase 102: khách sạn đối thủ (compset) và giá chụp theo ngày
+
+model CompsetProperty {
+  id         String        @id @default(uuid()) @db.Uuid
+  propertyId String        @map("property_id")
+  name       String
+  /// mã / đường dẫn tham khảo trên OTA (chỉ để người nhập tra lại, hệ thống không tự lấy giá)
+  reference  String?
+  isActive   Boolean       @default(true) @map("is_active")
+  createdBy  String?       @map("created_by")
+  createdAt  DateTime      @default(now()) @map("created_at")
+  rates      CompsetRate[]
+
+  @@unique([propertyId, name])
+  @@map("compset_properties")
+}
+
+/// Giá phòng tiêu chuẩn của đối thủ cho một đêm ở (VND, gồm thuế phí), mỗi đêm một giá mới nhất
+model CompsetRate {
+  id         String          @id @default(uuid()) @db.Uuid
+  compsetId  String          @map("compset_id") @db.Uuid
+  stayDate   DateTime        @map("stay_date") @db.Date
+  rate       BigInt
+  /// MANUAL | CSV
+  source     String          @default("MANUAL")
+  capturedAt DateTime        @default(now()) @map("captured_at")
+  capturedBy String?         @map("captured_by")
+  compset    CompsetProperty @relation(fields: [compsetId], references: [id], onDelete: Cascade)
+
+  @@unique([compsetId, stayDate])
+  @@index([stayDate])
+  @@map("compset_rates")
+}
+
+// ---------------------------------------------------------------- Phase 104: chạy song song bộ tính mới, ghi chênh lệch
+
+model ShadowRunDiff {
+  id        BigInt   @id @default(autoincrement())
+  engine    String
+  inputHash String   @map("input_hash")
+  input     Json
+  live      Json?
+  candidate Json?
+  diffPaths String[] @default([]) @map("diff_paths")
+  error     String?
+  liveMs    Int?     @map("live_ms")
+  candMs    Int?     @map("cand_ms")
+  at        DateTime @default(now())
+
+  @@index([engine, at])
+  @@map("shadow_run_diffs")
 }

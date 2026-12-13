@@ -10,6 +10,7 @@ import { AuditService } from '../common/audit.service';
 import { legalEntityFor } from '../common/legal-entity';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { EmailProvider } from '../messaging/providers';
+import { shadowObserve } from '../common/shadow-run';
 import { RedisService } from '../redis/redis.service';
 import { buildLines, paymentLabel, symbolFor, vatNote, type InvLine } from './build';
 import type { AdjustDto, BuyerDto, CompanyDto, ReplaceDto, SeriesDto } from './dto';
@@ -132,7 +133,9 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
 
   private build(f: Awaited<ReturnType<EInvoiceService['folioSource']>>) {
     try {
-      return buildLines(f.lines);
+      const out = buildLines(f.lines);
+      shadowObserve('einvoice-lines', f.lines, out); // Phase 104: bộ tách dòng / thuế mới chạy song song nếu bật
+      return out;
     } catch (e) {
       throw new ConflictException((e as Error).message);
     }
