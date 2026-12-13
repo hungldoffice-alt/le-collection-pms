@@ -168,6 +168,14 @@
     size: A4; margin: 12mm 12mm 14mm;
     @bottom-right { content: 'Trang ' counter(page) '/' counter(pages); font-size: 8pt; color: #666; }
   }
+  /*
+   * Bản in gọn hơn màn hình: cỡ chữ gốc 14px (chữ thường ~9pt, chữ nhỏ ~8pt), mọi khoảng cách tính theo rem co theo.
+   * Thân trang bỏ chiều cao tối thiểu bằng khung nhìn (min-h-dvh): khi in, 100dvh = đúng một trang, cộng thêm bất kỳ
+   * khoảng nào là sinh trang 2 trắng. Tắt hiệu ứng hiện trang để không in ra lúc nội dung còn mờ.
+   */
+  html { font-size: 14px; }
+  body, .min-h-dvh, .min-h-screen { min-height: 0 !important; }
+  .animate-tide-in { animation: none !important; opacity: 1 !important; transform: none !important; }
   .lc-print-doc img { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   /* Hộp "Có gì mới" không lẫn vào bản in */
   div:has(+ .lc-whats-new), .lc-whats-new { display: none !important; }
@@ -178,6 +186,8 @@
   html, body { background: #fff !important; }
   /* Phiếu đăng ký, folio, biên lai: không cắt ngang một dòng, đầu bảng lặp lại mỗi trang, bỏ bóng đổ / nền mờ */
   tr, img, svg, .lc-print-keep { break-inside: avoid; page-break-inside: avoid; }
+  /* Cụm cuối chứng từ (ghi chú, ô ký, chân trang): không tách, không bị đẩy một mình sang đầu trang sau */
+  .lc-print-tail { break-inside: avoid; page-break-inside: avoid; break-before: avoid; page-break-before: avoid; }
   thead { display: table-header-group; }
   tfoot { display: table-footer-group; }
   h1, h2, h3 { break-after: avoid; }

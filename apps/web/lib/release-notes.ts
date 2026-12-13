@@ -26,6 +26,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-51',
+    date: '2026-12-14',
+    title: 'Bản in vừa một trang A4, in folio chính thức',
+    prs: 'Rà soát trang in, in folio',
+    items: [
+      { kind: 'Thay đổi', text: 'Các bản in giao khách không còn nhảy sang trang 2 (nhiều khi trang trắng): phiếu đăng ký lưu trú, folio tạm tính, phiếu thu cọc, phiếu ăn sáng, phiếu dịch vụ phòng qua QR đều vừa một trang A4, kể cả song ngữ và tên khách dài. Bản in nhiều trang thì ô ký luôn đi cùng bảng tổng, không đứng một mình ở trang sau.' },
+      { kind: 'Mới', text: 'In folio: trong "In chứng từ" có mục Folio cho từng folio (khách, công ty), hoặc bấm "In folio" ngay trong ngăn folio. Bản in có đủ các khoản phát sinh, các lần thanh toán, tổng hợp thuế phí theo từng mức thuế, số dư, đơn vị nhận công nợ (tên, mã số thuế, địa chỉ), số và mã tra cứu hoá đơn điện tử nếu đã xuất, chữ ký khách và thu ngân. Tiếng Việt, English hoặc song ngữ.', roles: [FO, MG, AC] },
+      { kind: 'Thay đổi', text: 'Khách đã trả phòng thì in Folio (bản chốt); "Folio tạm tính" chỉ còn khi khách chưa trả phòng. Khách đang ở in Folio là bảng kê đến ngày kinh doanh, chưa cộng các đêm còn lại.', roles: [FO, MG, AC] },
+      { kind: 'Lưu ý', text: 'Folio đã chốt in từ lần thứ hai trở đi có dấu "Bản in lại · lần in thứ n". Mỗi lần in đều ghi nhật ký người in và thời điểm.', roles: [FO, MG, AC] },
+      { kind: 'Thay đổi', text: 'Sửa folio tạm tính: khoản phí hoặc khoản thu đã huỷ, khoản đã chuyển sang folio khác trước đây vẫn in dòng âm làm lệch tổng; nay không in cả hai dòng, tổng khớp folio.', roles: [FO, MG, AC] },
+    ],
+  },
+  {
     id: '2026-12-12-50',
     date: '2026-12-13',
     title: 'Giao diện theo quy chuẩn thương hiệu 2.0',

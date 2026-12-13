@@ -1,6 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import type { Availability, FolioDetail, PaymentRequest } from '@/lib/api';
+import type { Availability, FolioDetail, FolioPrints, PaymentRequest } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { vnd, type Notice } from '@/lib/notice';
 
@@ -75,6 +75,15 @@ export const setRate = (id: string, reservationRoomId: string, ratePerNight: str
 export const folioDetail = async (folioId: string) => {
   try {
     return { data: await api<FolioDetail>(`/folios/${folioId}`) };
+  } catch (e) {
+    if (e instanceof ApiError) return { error: Array.isArray(e.message) ? e.message.join(', ') : e.message };
+    throw e;
+  }
+};
+/** Ghi nhật ký một lần in folio giao khách (không làm mới trang) */
+export const recordFolioPrint = async (folioId: string, lang: string) => {
+  try {
+    return { data: await send<FolioPrints>(`/folios/${folioId}/prints`, 'POST', { lang }) };
   } catch (e) {
     if (e instanceof ApiError) return { error: Array.isArray(e.message) ? e.message.join(', ') : e.message };
     throw e;

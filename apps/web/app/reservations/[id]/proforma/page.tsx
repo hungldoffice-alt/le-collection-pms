@@ -6,6 +6,7 @@ import { Alert } from '@/components/ui/alert';
 import { dmy } from '@/lib/format';
 import { PrintDocument } from '@/components/pms/print-document';
 import { defaultPrintLang, PrintLangSwitch } from '@/components/pms/print-lang';
+import { printableRows } from '@/lib/folio-print';
 
 export const metadata: Metadata = { title: 'Pro-forma · Le Collection', robots: { index: false, follow: false } };
 
@@ -26,17 +27,33 @@ export default async function ProformaPage({ params, searchParams }: { params: {
   const lang: PrintLangMode = parsePrintLang(searchParams.lang, defaultPrintLang(r.guest.nationality));
   const t = (k: Parameters<typeof L>[1]) => L(lang, k);
   const folios = await Promise.all(r.folios.map((f) => api<FolioDetail>(`/folios/${f.id}`)));
-  const lines = folios.flatMap((f) => f.lines.filter((l) => !l.cancelled).map((l) => ({ date: l.businessDate, description: l.description, amount: BigInt(l.gross) })));
-  const pays = folios.flatMap((f) => f.payments.filter((x) => !x.cancelled).map((x) => ({ date: x.businessDate, method: x.method, fx: x.currency && x.currency !== 'VND' ? `${x.foreignAmount} ${x.currency}` : '', amount: BigInt(x.amount) })));
+  // dòng đã huỷ / chuyển hết: bỏ cả dòng gốc lẫn dòng âm trỏ về nó (trước đây dòng âm vẫn in, tổng bị lệch)
+  const lines = folios.flatMap((f) => printableRows(f.lines).map((l) => ({ date: l.businessDate, description: l.description, amount: BigInt(l.gross) })));
+  const pays = folios.flatMap((f) => printableRows(f.payments).map((x) => ({ date: x.businessDate, method: x.method, fx: x.currency && x.currency !== 'VND' ? `${x.foreignAmount} ${x.currency}` : '', amount: BigInt(x.amount) })));
   const posted = lines.reduce((a, l) => a + l.amount, 0n);
   const paid = pays.reduce((a, x) => a + x.amount, 0n);
   const projected = BigInt(p.projectedTotal);
   const total = posted + projected;
-  const cell = 'border-b border-border px-2 py-1.5';
+  const cell = 'border-b border-border px-2 py-1.5 print:py-[3px]';
   const title = lang === 'en' ? { title: t('proformaTitle') } : { title: L('vi', 'proformaTitle'), titleEn: lang === 'both' ? L('en', 'proformaTitle') : undefined };
 
   return (
-    <PrintDocument lang={lang} propertyId={r.property.id} {...title} docNo={r.code} date={p.businessDate} signatures={[t('guestSignature'), t('frontDesk')]} actions={<PrintLangSwitch base={`/reservations/${r.id}/proforma`} lang={lang} />}>
+    <PrintDocument
+      lang={lang}
+      propertyId={r.property.id}
+      {...title}
+      docNo={r.code}
+      date={p.businessDate}
+      signatures={[t('guestSignature'), t('frontDesk')]}
+      actions={<PrintLangSwitch base={`/reservations/${r.id}/proforma`} lang={lang} />}
+      // ghi chú đi cùng ô ký: tràn trang thì cả bảng tổng, ghi chú, ô ký sang trang sau, ô ký không đứng một mình
+      note={
+        <>
+          {(lang === 'both' ? (['vi', 'en'] as PrintLang[]) : [lang]).map((lg, i) => <span key={lg}>{i > 0 && <br />}{L(lg, 'taxIncludedNote')} {L(lg, 'proformaNote')}</span>)}
+          <span className="mt-1 block text-2xs">{t('businessDate')} {dmy(p.businessDate)}</span>
+        </>
+      }
+    >
       <dl className="grid grid-cols-2 gap-x-6 gap-y-1">
         <div><dt className="text-xs text-muted-foreground">{t('guest')}</dt><dd className="font-medium">{r.guest.fullName}</dd></div>
         <div><dt className="text-xs text-muted-foreground">{t('confirmation')}</dt><dd className="tabular-nums">{r.code}{r.agentRef && ` · ${r.agentRef}`}</dd></div>
@@ -46,7 +63,7 @@ export default async function ProformaPage({ params, searchParams }: { params: {
         {r.agent && <div><dt className="text-xs text-muted-foreground">{t('company')}</dt><dd>{r.agent.name}</dd></div>}
       </dl>
 
-      <table className="w-full">
+      <table className="w-full print:leading-tight">
         <thead className="text-left text-xs text-muted-foreground">
           <tr><th className={cell}>{t('date')}</th><th className={cell}>{t('description')}</th><th className={`${cell} text-right`}>{t('amountVnd')}</th></tr>
         </thead>
@@ -57,18 +74,13 @@ export default async function ProformaPage({ params, searchParams }: { params: {
         </tbody>
       </table>
 
-      <dl className="ml-auto w-full max-w-sm space-y-1">
+      <dl className="lc-print-keep ml-auto w-full max-w-sm space-y-1">
         <div className="flex justify-between"><dt>{t('posted')}</dt><dd className="tabular-nums">{n(posted)}</dd></div>
         <div className="flex justify-between text-muted-foreground"><dt>{t('estimatedToDeparture')}</dt><dd className="tabular-nums">{n(projected)}</dd></div>
         <div className="flex justify-between font-medium"><dt>{t('total')}</dt><dd className="tabular-nums">{n(total)}</dd></div>
-        {pays.map((x, i) => <div key={i} className="flex justify-between text-muted-foreground"><dt>{t('paid')} {dmy(x.date)}{x.fx && ` · ${x.fx}`}</dt><dd className="tabular-nums">−{n(x.amount)}</dd></div>)}
+        {pays.map((x, i) => <div key={i} className="flex justify-between text-muted-foreground"><dt>{t('paid')} {dmy(x.date)}{x.fx && ` · ${x.fx}`}</dt><dd className="tabular-nums">{x.amount < 0n ? '+' : '−'}{n(x.amount < 0n ? -x.amount : x.amount)}</dd></div>)}
         <div className="flex justify-between border-t pt-1 text-base font-semibold"><dt>{t('balanceDue')}</dt><dd className="tabular-nums">{n(total - paid)}</dd></div>
       </dl>
-
-      <p className="text-xs text-muted-foreground">
-        {(lang === 'both' ? (['vi', 'en'] as PrintLang[]) : [lang]).map((lg, i) => <span key={lg}>{i > 0 && <br />}{L(lg, 'taxIncludedNote')} {L(lg, 'proformaNote')}</span>)}
-      </p>
-      <p className="text-2xs text-muted-foreground">{t('businessDate')} {dmy(p.businessDate)}</p>
     </PrintDocument>
   );
 }

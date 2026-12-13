@@ -10,6 +10,26 @@
 - Dữ liệu tiêu đề: `GET /api/print-header?propertyId=` (mọi nhân viên, kiểm toán độc lập; không trả tài khoản ngân hàng).
 - Đã áp dụng: folio tạm tính, phiếu ăn sáng (biểu tượng), BEO, mọi báo cáo ở /reports, sao kê công nợ, hoá đơn tra cứu (logo cơ sở).
 
+### Vừa trang A4 (rà soát 14/12/2026)
+- Khi in, `@media print` trong `globals.css`: cỡ chữ gốc 14px; `body`, `.min-h-dvh`, `.min-h-screen` bỏ chiều cao tối thiểu (100dvh khi in
+  bằng đúng một trang, cộng thêm bất kỳ khoảng nào là sinh trang 2 trắng); tắt hiệu ứng hiện trang.
+- Tiêu đề `print:!mt-0`: hàng nút ẩn khi in vẫn là phần tử anh em, `space-y` đẩy tiêu đề xuống thêm một khoảng.
+- Nhiều chứng từ trên một trang web (phiếu cọc, folio từng folio): `print:break-after-page print:last:break-after-auto`, không ép ngắt sau tờ cuối.
+- Cụm cuối `.lc-print-tail` (ghi chú, ô ký, chân trang): không tách, không đứng một mình ở trang sau (`break-before: avoid`). Ghi chú cuối
+  chứng từ truyền qua prop `note` để đi cùng ô ký; bảng tổng đặt `lc-print-keep`.
+- Bảng dòng tiền khi in: `print:py-[3px]` + `print:leading-tight`.
+- Kiểm thử: `e2e/tests/print-pages.spec.ts` in PDF bằng Chromium và đếm trang (phiếu đăng ký vi/en/song ngữ, folio tạm tính, phiếu cọc,
+  folio, phiếu ăn sáng, phiếu QR: mỗi bản 1 trang với tên khách dài, 12 khoản dịch vụ).
+
+### Folio giao khách `/reservations/[id]/folio?f=<folioId>&lang=vi|en|both`
+- Mỗi folio một trang (không có `f` thì in mọi folio của đặt phòng). Khách đã trả phòng / folio đã đóng: bản chốt; khách đang ở: bảng kê đến
+  ngày kinh doanh, không cộng đêm còn lại. Folio tạm tính (`/proforma`) chỉ hiện trong menu khi khách chưa trả phòng.
+- Nội dung: khách (khách ở ghép có folio riêng thì tên khách đó), đơn vị nhận công nợ (khoản CITY_LEDGER còn hiệu lực gần nhất: tên, MST, địa chỉ),
+  các khoản phát sinh và thanh toán theo ngày, tổng hợp thuế phí theo thuế suất GTGT, tổng, số dư, số + mã tra cứu hoá đơn điện tử đã xuất, ký khách + thu ngân.
+- Dòng đã huỷ / chuyển hết bỏ cả hai vế (`lib/folio-print.ts printableRows`), áp dụng cả folio tạm tính.
+- Nhật ký in: `POST /folios/:id/prints` (sự kiện `beforeprint`, ghi audit `folio.print` với `final`, `lang`), `GET /folios/:id/prints` (số lần in bản chốt).
+  Bản chốt đã in trước đó hiện dấu "Bản in lại · lần in thứ n". Cùng quyền với xem folio.
+
 ## File tải về (API)
 - Excel chuẩn `apps/api/src/common/xlsx.ts` `tableToXlsx(table, meta)`: dòng công ty + MST, cơ sở, TÊN BÁO CÁO, mô tả kỳ,
   "Xuất lúc … · người xuất", hàng tiêu đề cột nền xanh cố định + bộ lọc, ngày là ngày thật định dạng dd/mm/yyyy, tiền #,##0,
