@@ -327,3 +327,4 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 13/12/2026). Chức danh c
 | `HSE.INCIDENT` | Sổ tai nạn lao động và sự cố suýt xảy ra: điều tra nguyên nhân gốc, hành động khắc phục, việc theo quy định, báo cáo 6 tháng / năm | ✓ |  |  |  |  |  |  |  | ✓ |
 | `AI.OCR` | Đọc CCCD / hộ chiếu / thị thực bằng AI khi máy không đọc được mã QR / MRZ (gửi ảnh cho nhà cung cấp AI, cần khách đồng ý, không lưu ảnh) | ✓ | ✓ |  |  |  |  |  |  |  |
 | `AI.SETTINGS` | Cài đặt AI theo cơ sở: bật tắt từng tính năng, giới hạn token mỗi ngày, tắt khẩn cấp; xem mức dùng | ✓ |  |  |  |  |  |  |  |  |
+| `AI.COPILOT` | Trợ lý AI điều hành (Ctrl+J): hỏi số liệu bằng tiếng Việt; AI chỉ đọc dữ liệu tài khoản được xem, gửi số liệu cho nhà cung cấp AI, tên khách rút thành chữ cái đầu | ✓ |  | ✓ |  |  |  |  |  |  |

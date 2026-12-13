@@ -6,6 +6,7 @@ import { Suspense } from 'react';
 import { fmtDateTime, hasRooms } from '@lc/shared';
 import { BottomNav, ModuleBar, PropertyStripe, Sidebar } from '@/components/pms/app-shell';
 import { BrandMark } from '@/components/pms/brand';
+import { CopilotButton } from '@/components/pms/copilot';
 import { BusinessDate, CommandPalette, InboxBell, PropertySwitcher, QuickCreate, UserMenu, type ShellProperty } from '@/components/pms/topbar';
 import type { Me } from '@/lib/api';
 import { PROPERTY_COOKIE, SIDEBAR_COOKIE } from '@/lib/property-pages';
@@ -86,6 +87,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   {current && <BusinessDate date={current.businessDate} />}
                   <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
                     <CommandPalette me={me} propertyId={current?.id ?? null} searchIn={(current ? [current] : mine).filter((p) => !p.kind || hasRooms(p.kind)).map(({ id, name, businessDate }) => ({ id, name, businessDate }))} />
+                    <CopilotButton propertyId={current?.id ?? null} />
                     <QuickCreate me={me} propertyId={current?.id ?? null} chainWide={!current && mine.length > 1} />
                     <InboxBell propertyIds={(current ? [current] : mine).map((p) => p.id)} />
                     <UserMenu name={user} />

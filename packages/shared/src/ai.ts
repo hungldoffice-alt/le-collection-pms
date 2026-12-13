@@ -495,6 +495,10 @@ export const COPILOT_MAX_CHARS = 4000;
 /** Khoảng ngày tối đa của báo cáo doanh thu */
 export const COPILOT_MAX_RANGE_DAYS = 92;
 
+/** Số dòng báo cáo tối đa gửi cho AI mỗi lần (còn lại báo "đã cắt"), số kết quả tìm mỗi loại hồ sơ */
+export const COPILOT_REPORT_ROWS = 60;
+export const COPILOT_SEARCH_LIMIT = 8;
+
 /** "Nguyễn Văn An" → "N. V. A.": trợ lý không gửi họ tên khách cho nhà cung cấp AI */
 export function guestInitials(name: string | null | undefined): string {
   const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
@@ -507,6 +511,72 @@ export function safeInternalHref(href: string | null | undefined): string | null
   const h = (href ?? '').trim();
   if (!/^\/(?!\/)[\w\-./?=&%#:+,~]*$/.test(h) || h.includes('\\') || /^\/[^?#]*:/.test(h)) return null;
   return h.slice(0, 300);
+}
+
+/* ---------------------------------------------- bảng báo cáo gửi cho AI: rút tên khách, che số liên lạc, bỏ cột định danh */
+
+export interface AiTableIn {
+  title: string;
+  subtitle?: string;
+  columns: { key: string; label: string; type?: string }[];
+  rows: Record<string, unknown>[];
+  totals?: Record<string, unknown> | null;
+}
+export interface AiTableOut {
+  title: string;
+  subtitle: string;
+  columns: string[];
+  rows: (string | number)[][];
+  totals: (string | number)[] | null;
+  rowCount: number;
+  truncated: boolean;
+}
+
+/** Cột tên khách: rút thành chữ cái đầu */
+const isGuestCol = (c: { key: string; label: string }) => c.key === 'guest' || c.key === 'guestName' || /^(khách|tên khách|họ tên khách|người liên hệ)$/i.test(c.label.trim());
+/** Cột định danh, liên lạc: không gửi */
+const DROP_COL = /phone|mobile|email|idno|docno|document|passport|cccd|address|dob|birth/i;
+/** Cột mã (mã đặt phòng, số hoá đơn, số phòng): giữ nguyên, không chạy bộ che (mã có thể giống số giấy tờ) */
+const CODE_COL = /^(code|no|ref|orderNo|invoiceNo|number|room|rooms|account)$/;
+
+function aiCell(v: unknown, col: { key: string; label: string; type?: string }, count: (n: number) => void): string | number {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'bigint') return v.toString();
+  if (typeof v === 'number') return Number.isFinite(v) ? v : '';
+  if (typeof v === 'boolean') return v ? 'có' : 'không';
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? '' : v.toISOString().slice(0, 10);
+  const s = typeof v === 'string' ? v : JSON.stringify(v);
+  if (isGuestCol(col)) return guestInitials(s);
+  if (col.type && col.type !== 'text') return s.slice(0, 40);
+  if (CODE_COL.test(col.key)) return s.slice(0, 60);
+  const r = scrubPii(s.slice(0, 240));
+  count(r.hits);
+  return r.text;
+}
+
+/**
+ * Bảng báo cáo (cột + dòng + tổng) thành dạng gọn cho trợ lý AI: dòng là mảng theo thứ tự cột, tiền là số nguyên VND dạng chuỗi.
+ * Tên khách rút thành chữ cái đầu, cột điện thoại / email / giấy tờ / địa chỉ bị bỏ, chữ tự do được che số điện thoại, email, số giấy tờ.
+ */
+export function tableForAi(t: AiTableIn, maxRows = COPILOT_REPORT_ROWS): { table: AiTableOut; piiRedacted: number } {
+  let pii = 0;
+  const count = (n: number) => (pii += n);
+  const cols = t.columns.filter((c) => !DROP_COL.test(c.key) && !/điện thoại|email|giấy tờ|cccd|hộ chiếu|địa chỉ|ngày sinh/i.test(c.label));
+  const head = cols.map((c) => `${c.label}${c.type === 'money' && !/₫|vnd/i.test(c.label) ? ' (₫)' : c.type === 'percent' && !c.label.includes('%') ? ' (%)' : ''}`);
+  const row = (r: Record<string, unknown>) => cols.map((c) => aiCell(r[c.key], c, count));
+  const rows = t.rows.slice(0, Math.max(0, maxRows)).map(row);
+  return {
+    table: {
+      title: t.title,
+      subtitle: t.subtitle ?? '',
+      columns: head,
+      rows,
+      totals: t.totals ? row(t.totals) : null,
+      rowCount: t.rows.length,
+      truncated: t.rows.length > rows.length,
+    },
+    piiRedacted: pii,
+  };
 }
 
 export function copilotSystemPrompt(ctx: { today: string; properties: { id: string; name: string }[]; current: string | null }): string {
