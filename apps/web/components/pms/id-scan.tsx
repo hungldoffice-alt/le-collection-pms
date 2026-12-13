@@ -1,7 +1,8 @@
 'use client';
 import { fmtDate } from '@lc/shared';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, ImageUp, ScanLine, X } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import { Camera, ImageUp, ScanLine } from 'lucide-react';
+import { CameraScan, PhotoScan } from '@/components/pms/id-scan-capture';
 import { parseIdText, type ScannedId } from '@lc/shared';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ui } from '@/lib/ui';
@@ -11,44 +12,9 @@ type Mode = 'device' | 'camera' | 'photo';
 const dmy = (iso?: string) => (iso ? fmtDate(iso) : '—');
 const SEX: Record<string, string> = { MALE: 'Nam', FEMALE: 'Nữ', OTHER: 'Khác' };
 
-/** Đọc mã QR trong khung ảnh (jsQR chạy trên máy, không gửi ảnh đi đâu) */
-async function readQr(img: ImageData): Promise<string | null> {
-  const { default: jsQR } = await import('jsqr');
-  return jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' })?.data ?? null;
-}
-
-/** Nhận dạng chữ MRZ ở phần dưới ảnh. Bộ nhận dạng chạy trong trình duyệt; lần đầu tải dữ liệu chữ (khoảng 10 MB) rồi trình duyệt giữ lại. */
-async function readMrz(canvas: HTMLCanvasElement): Promise<string> {
-  const { createWorker } = await import('tesseract.js');
-  const worker = await createWorker('eng');
-  try {
-    await worker.setParameters({ tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<' });
-    // MRZ nằm ở 1/3 dưới trang hộ chiếu
-    const h = Math.round(canvas.height * 0.4);
-    const crop = document.createElement('canvas');
-    crop.width = canvas.width;
-    crop.height = h;
-    crop.getContext('2d')!.drawImage(canvas, 0, canvas.height - h, canvas.width, h, 0, 0, canvas.width, h);
-    const full = await worker.recognize(crop);
-    if (parseIdText(full.data.text)) return full.data.text;
-    return (await worker.recognize(canvas)).data.text;
-  } finally {
-    await worker.terminate();
-  }
-}
-
-function frame(src: CanvasImageSource, w: number, h: number) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
-  ctx.drawImage(src, 0, 0, w, h);
-  return { c, img: ctx.getImageData(0, 0, w, h) };
-}
-
 /**
  * Quét giấy tờ cho khai báo lưu trú: CCCD (mã QR) và hộ chiếu (MRZ).
- * Ba cách: súng quét 2D / máy đọc hộ chiếu cắm USB (gõ như bàn phím vào ô), camera, hoặc ảnh chụp.
+ * Ba cách: súng quét 2D / máy đọc hộ chiếu cắm USB (gõ như bàn phím vào ô), camera (khung ngắm đúng cỡ thẻ / trang hộ chiếu), hoặc ảnh chụp.
  * Chỉ lấy các trường thông tin để điền form, không lưu và không gửi ảnh giấy tờ.
  */
 export function IdScanButton({ onResult, label = 'Quét giấy tờ', className }: { onResult: (r: ScannedId) => void; label?: string; className?: string }) {
@@ -83,7 +49,7 @@ function IdScanDialog({ onClose, onResult }: { onClose: () => void; onResult: (r
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Quét giấy tờ</DialogTitle>
-          <DialogDescription>CCCD: quét mã QR mặt trước. Hộ chiếu: đọc 2 dòng chữ cuối trang thông tin (MRZ). Ảnh giấy tờ không được lưu.</DialogDescription>
+          <DialogDescription>CCCD gắn chip, thẻ căn cước: mã QR mặt trước (hoặc 3 dòng chữ mặt sau). Hộ chiếu: 2 dòng chữ cuối trang thông tin (MRZ). Đọc ngay trên máy, ảnh không lưu, không gửi đi.</DialogDescription>
         </DialogHeader>
         {!res ? (
           <>
@@ -133,97 +99,5 @@ function IdScanDialog({ onClose, onResult }: { onClose: () => void; onResult: (r
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function CameraScan({ onText, setStatus }: { onText: (t: string) => ScannedId | null; setStatus: (s: string) => void }) {
-  const video = useRef<HTMLVideoElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    let stream: MediaStream | null = null;
-    let timer = 0;
-    let stop = false;
-    (async () => {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
-        if (stop || !video.current) return;
-        video.current.srcObject = stream;
-        await video.current.play();
-        setReady(true);
-        setStatus('Đưa mã QR của CCCD vào khung hình. Hộ chiếu: giữ yên trang thông tin rồi bấm "Đọc hộ chiếu".');
-        // Tự dò mã QR mỗi 300 ms
-        const tick = async () => {
-          const v = video.current;
-          if (stop || !v || !v.videoWidth) return;
-          const scale = Math.min(1, 960 / v.videoWidth);
-          const qr = await readQr(frame(v, Math.round(v.videoWidth * scale), Math.round(v.videoHeight * scale)).img);
-          if (qr && onText(qr)) return;
-          timer = window.setTimeout(tick, 300);
-        };
-        tick();
-      } catch {
-        setStatus('Không mở được camera. Cho phép trình duyệt dùng camera, hoặc dùng cách Ảnh chụp.');
-      }
-    })();
-    return () => {
-      stop = true;
-      window.clearTimeout(timer);
-      stream?.getTracks().forEach((t) => t.stop());
-    };
-  }, [onText, setStatus]);
-  const mrz = async () => {
-    const v = video.current;
-    if (!v?.videoWidth) return;
-    setBusy(true);
-    setStatus('Đang đọc chữ trên hộ chiếu…');
-    try {
-      const t = await readMrz(frame(v, v.videoWidth, v.videoHeight).c);
-      if (!onText(t)) setStatus('Chưa đọc được MRZ. Đưa hộ chiếu gần hơn, đủ sáng, không loá rồi thử lại.');
-    } catch {
-      setStatus('Không tải được bộ nhận dạng chữ (cần internet lần đầu). Dùng máy đọc hộ chiếu hoặc nhập tay.');
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="space-y-2">
-      <div className="relative overflow-hidden rounded-lg bg-black">
-        <video ref={video} playsInline muted className="aspect-video w-full object-cover" />
-        <div className="pointer-events-none absolute inset-x-6 bottom-4 h-1/4 rounded border-2 border-dashed border-white/70" aria-hidden />
-      </div>
-      <button type="button" className={cn(ui.ghost, 'w-full')} disabled={!ready || busy} onClick={mrz}>{busy ? 'Đang đọc…' : 'Đọc hộ chiếu (MRZ trong khung)'}</button>
-    </div>
-  );
-}
-
-function PhotoScan({ onText, setStatus }: { onText: (t: string) => ScannedId | null; setStatus: (s: string) => void }) {
-  const [busy, setBusy] = useState(false);
-  const [name, setName] = useState('');
-  const pick = async (file: File | undefined) => {
-    if (!file) return;
-    setName(file.name);
-    setBusy(true);
-    setStatus('Đang đọc ảnh…');
-    try {
-      const bmp = await createImageBitmap(file);
-      const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
-      const { c, img } = frame(bmp, Math.round(bmp.width * scale), Math.round(bmp.height * scale));
-      const qr = await readQr(img);
-      if (qr && onText(qr)) return;
-      if (!onText(await readMrz(c))) setStatus('Không thấy mã QR CCCD hay MRZ hộ chiếu trong ảnh. Chụp thẳng, rõ nét, đủ sáng rồi thử lại.');
-    } catch {
-      setStatus('Không đọc được ảnh. Thử ảnh khác hoặc nhập tay.');
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <label className={cn('flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 text-center text-sm text-muted-foreground hover:bg-muted/50', busy && 'opacity-60')}>
-      <ImageUp className="size-6" aria-hidden />
-      {busy ? 'Đang đọc…' : name || 'Chụp hoặc chọn ảnh mặt trước CCCD / trang thông tin hộ chiếu'}
-      <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={(e) => pick(e.target.files?.[0])} />
-      {name && !busy && <span className="inline-flex items-center gap-1 text-xs"><X className="size-3" aria-hidden />Chọn ảnh khác</span>}
-    </label>
   );
 }

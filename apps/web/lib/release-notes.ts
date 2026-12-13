@@ -26,6 +26,17 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-45',
+    date: '2026-12-13',
+    title: 'Quét CCCD, hộ chiếu đọc được ngay, có khung ngắm',
+    prs: 'Sửa quét giấy tờ',
+    items: [
+      { kind: 'Thay đổi', text: 'Quét giấy tờ có khung ngắm: chọn CCCD / thẻ hoặc Hộ chiếu, đặt giấy tờ vừa khung, giữ yên 1–2 giây. CCCD gắn chip đọc mã QR mặt trước (có dấu đầy đủ); hộ chiếu đọc 2 dòng chữ cuối trang thông tin.', roles: [FO, MG] },
+      { kind: 'Thay đổi', text: 'Tab Ảnh chụp có hai nút: Chụp giấy tờ (mở camera điện thoại) và Chọn ảnh có sẵn. Ảnh xoay ngang, chụp nghiêng nhẹ vẫn đọc được; mặt sau CCCD đọc được số CCCD, ngày sinh, giới tính (họ tên không dấu, cần sửa lại cho đúng thẻ).', roles: [FO, MG] },
+      { kind: 'Lưu ý', text: 'Camera trực tiếp trong trình duyệt chỉ chạy khi trang mở bằng https. Khi mở bằng địa chỉ http trong mạng nội bộ, dùng nút Chụp giấy tờ. Ảnh chỉ đọc trên máy, không lưu, không gửi đi.', roles: [FO, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-44',
     date: '2026-12-13',
     title: 'Logo theo quy chuẩn thương hiệu, hàng thiếu hỏng mặc định nhà xe chịu',
