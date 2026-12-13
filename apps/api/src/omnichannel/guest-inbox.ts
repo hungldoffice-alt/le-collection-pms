@@ -55,6 +55,8 @@ export class AvailabilityQuery {
 }
 
 type Inbound = Omit<InboundMessage, 'channel'> & { channel: ConvoChannel; email?: string | null; propertyId?: string | null; consent?: boolean; language?: string };
+/** Tin khách mới (không trùng) đã ghi: lễ tân AI (Bộ AI phần 4) đăng ký nghe để trả lời */
+export type InboundListener = (e: { conversationId: string; stop: boolean }) => void;
 
 /**
  * Phase 165: hộp thư khách hợp nhất. Tin khách nhắn Zalo OA, WhatsApp và khung chat trên trang đặt phòng về một chỗ; mỗi người một cuộc
@@ -64,6 +66,7 @@ type Inbound = Omit<InboundMessage, 'channel'> & { channel: ConvoChannel; email?
 @Injectable()
 export class GuestInboxService {
   private readonly log = new Logger('GuestInbox');
+  private readonly listeners: InboundListener[] = [];
 
   constructor(
     private readonly prisma: PrismaService,
@@ -75,6 +78,11 @@ export class GuestInboxService {
   ) {}
 
   // ------------------------------------------------------------ nhận tin
+
+  /** Đăng ký nghe tin khách mới (lễ tân AI); lỗi của bên nghe không làm hỏng việc nhận tin */
+  onInbound(fn: InboundListener) {
+    this.listeners.push(fn);
+  }
 
   /** Ghi một tin khách gửi. Tin trùng (kênh gửi lại webhook) bỏ qua. */
   async ingest(m: Inbound): Promise<{ conversationId: string; duplicate: boolean }> {
@@ -107,7 +115,16 @@ export class GuestInboxService {
       if (stop && guestId) await this.optOutTx(tx, guestId, 'guest-message', c.propertyId);
       return { c, duplicate: false, stop };
     });
-    if (!out.duplicate) await this.notify(out.c.propertyId, 'guest-inbox.message', { conversationId: out.c.id, channel: m.channel, preview: m.text.slice(0, 80) });
+    if (!out.duplicate) {
+      await this.notify(out.c.propertyId, 'guest-inbox.message', { conversationId: out.c.id, channel: m.channel, preview: m.text.slice(0, 80) });
+      for (const l of this.listeners) {
+        try {
+          l({ conversationId: out.c.id, stop: out.stop });
+        } catch (e) {
+          this.log.error(`Bên nghe tin khách lỗi: ${(e as Error).message}`);
+        }
+      }
+    }
     return { conversationId: out.c.id, duplicate: out.duplicate };
   }
 
@@ -157,7 +174,7 @@ export class GuestInboxService {
       take: 200,
       include: {
         guest: { select: { id: true, fullName: true, vip: true, blacklisted: true } },
-        messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { direction: true, body: true, createdAt: true } },
+        messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { direction: true, body: true, createdAt: true, sentBy: true } },
         softHolds: { where: { status: 'ACTIVE' }, select: { id: true, expiresAt: true } },
       },
     });
@@ -169,6 +186,7 @@ export class GuestInboxService {
       conversations: visible.map((c) => ({
         id: c.id, channel: c.channel, status: c.status, propertyId: c.propertyId, displayName: c.displayName, phone: c.phoneE164, unread: c.unread, assignedTo: c.assignedTo,
         lastMessageAt: c.lastMessageAt, last: c.messages[0] ?? null, guest: c.guest, optOut: !!c.optOutAt, activeHold: c.softHolds[0]?.expiresAt ?? null,
+        aiMode: c.aiMode, aiModeBy: c.aiModeBy, aiHandoffAt: c.aiHandoffAt,
         window: replyWindow(c.channel, c.lastInboundAt, now),
       })),
     };
@@ -213,8 +231,12 @@ export class GuestInboxService {
     return this.sendOut(c, text.trim(), u.username);
   }
 
-  /** Gửi một tin đi (dùng chung cho trả lời tay và tin giữ phòng / mã cọc) */
-  async sendOut(c: { id: string; channel: ConvoChannel; externalId: string; phoneE164: string | null; lastInboundAt: Date | null; propertyId: string | null; assignedTo: string | null }, text: string, actor: string) {
+  /**
+   * Gửi một tin đi (dùng chung cho trả lời tay, tin giữ phòng / mã cọc và lễ tân AI).
+   * Nhân viên gửi (người gửi không bắt đầu bằng "ai:") thì cuộc trò chuyện chuyển sang nhân viên: AI thôi trả lời.
+   * assign: false = không nhận cuộc trò chuyện về người gửi (tin của AI).
+   */
+  async sendOut(c: { id: string; channel: ConvoChannel; externalId: string; phoneE164: string | null; lastInboundAt: Date | null; propertyId: string | null; assignedTo: string | null }, text: string, actor: string, opts: { assign?: boolean } = {}) {
     if (!text) throw new BadRequestException('Nhập nội dung tin');
     text = stripDeepLinks(text); // không lộ đường dẫn màn hình nhân viên ra ngoài (Phase 42)
     const w = replyWindow(c.channel, c.lastInboundAt);
@@ -222,7 +244,8 @@ export class GuestInboxService {
     const res = c.channel === 'ZALO' ? await sendZaloText(this.messaging.zns, c.externalId, text) : c.channel === 'WHATSAPP' ? await sendWhatsAppText(c.phoneE164 ?? '+' + c.externalId, text) : { ok: true as const, providerId: undefined, error: undefined };
     const msg = await this.prisma.$transaction(async (tx) => {
       const m = await tx.guestConversationMessage.create({ data: { conversationId: c.id, direction: 'OUT', body: text, providerMessageId: res.providerId ?? null, status: res.ok ? 'SENT' : 'FAILED', error: res.ok ? null : (res.error ?? 'Gửi lỗi').slice(0, 500), sentBy: actor } });
-      await tx.guestConversation.update({ where: { id: c.id }, data: { lastMessageAt: new Date(), ...(res.ok ? { status: 'WAITING', unread: 0 } : {}), assignedTo: c.assignedTo ?? actor } });
+      const human = !actor.startsWith('ai:');
+      await tx.guestConversation.update({ where: { id: c.id }, data: { lastMessageAt: new Date(), ...(res.ok ? { status: 'WAITING', unread: 0 } : {}), assignedTo: opts.assign === false ? c.assignedTo : (c.assignedTo ?? actor), ...(human ? { aiMode: 'HUMAN', aiModeBy: actor } : {}) } });
       return m;
     });
     if (!res.ok) throw new HttpException({ statusCode: 502, code: 'INBOX_SEND_FAILED', message: `Gửi không được: ${res.error ?? 'lỗi kênh'}. Tin đã lưu lại với trạng thái lỗi.`, messageId: msg.id }, HttpStatus.BAD_GATEWAY);
@@ -259,7 +282,8 @@ export class GuestInboxService {
 
   async setStatus(u: AuthUser, id: string, status: ConvoStatus) {
     await this.load(u, id);
-    return this.prisma.guestConversation.update({ where: { id }, data: { status, ...(status === 'CLOSED' ? { unread: 0 } : {}) } });
+    // Đánh dấu xong: lần sau khách nhắn, cuộc trò chuyện theo lại công tắc lễ tân AI của cơ sở
+    return this.prisma.guestConversation.update({ where: { id }, data: { status, ...(status === 'CLOSED' ? { unread: 0, aiMode: 'HUMAN', aiModeBy: null } : {}) } });
   }
 
   async assign(u: AuthUser, id: string, dto: AssignDto) {

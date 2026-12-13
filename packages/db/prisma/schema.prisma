@@ -86,6 +86,7 @@ model Property {
   hiringPlans    PreopeningHiringPlan[]
   winbackSetting WinbackSetting?
   aiSetting      AiSetting?
+  hkSetting      HousekeepingSetting?
   aiUsageLogs    AiUsageLog[]
 
   @@map("properties")
@@ -167,6 +168,8 @@ model Room {
   assets        Asset[]
   upgradeOffers UpgradeOffer[]     @relation("UpgradeOfferRoom")
   lock          RoomLock?
+  checks        RoomCheck[]
+  defects       RoomDefect[]
 
   @@unique([propertyId, number])
   @@index([roomTypeId]) // Phase 72: khoá ngoại có chỉ mục
@@ -4912,6 +4915,10 @@ enum MediaCategory {
   CONTRACT
   /// Phase 175: ảnh dỡ hàng ra đảo (hàng hỏng, ướt, thiếu, niêm phong container), không bao giờ công khai
   FREIGHT
+  /// 13/12/2026: ảnh, video buồng phòng kiểm tra phòng trước khi dọn; chỉ mở qua màn hình buồng phòng
+  HK_CHECK
+  /// 13/12/2026: ảnh, video báo lỗi phòng (kèm phiếu kỹ thuật); chỉ mở qua màn hình buồng phòng
+  ROOM_DEFECT
 }
 
 enum MediaStatus {
@@ -4955,6 +4962,8 @@ model MediaAsset {
   originalSizeBytes Int?      @map("original_size_bytes")
   originalSha256    String?   @map("original_sha256")
   coldAt            DateTime? @map("cold_at")
+  /// 13/12/2026: video kiểm tra phòng đã tự xoá tệp sau số ngày giữ (dòng giữ lại để biết đã từng có)
+  purgedAt          DateTime? @map("purged_at")
 
   @@index([propertyId, category, status])
   @@index([roomTypeId, status])
@@ -5418,6 +5427,7 @@ model WorkOrder {
   /// Phase 151: NORMAL | HIGH (khoá cửa lỗi khi khách sắp đến)
   priority          String          @default("NORMAL")
   asset             Asset?          @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  roomDefect        RoomDefect?
 
   @@index([propertyId, status])
   @@index([assetId, kind, openedAt])
@@ -8210,33 +8220,39 @@ enum ConvoChannel {
 
 /// Phase 165: một cuộc trò chuyện của khách trên một kênh (một người dùng Zalo của OA / một số WhatsApp / một phiên chat web)
 model GuestConversation {
-  id            String                     @id @default(uuid()) @db.Uuid
-  channel       ConvoChannel
+  id              String                     @id @default(uuid()) @db.Uuid
+  channel         ConvoChannel
   /// Zalo: user id theo OA; WhatsApp: số (wa_id); chat web: mã phiên đã băm
-  externalId    String                     @map("external_id")
+  externalId      String                     @map("external_id")
   /// null = chưa phân cơ sở (Zalo OA, WhatsApp dùng chung chuỗi)
-  propertyId    String?                    @map("property_id")
-  displayName   String?                    @map("display_name")
-  phoneE164     String?                    @map("phone_e164")
-  email         String?
-  language      String                     @default("vi")
-  guestId       String?                    @map("guest_id") @db.Uuid
+  propertyId      String?                    @map("property_id")
+  displayName     String?                    @map("display_name")
+  phoneE164       String?                    @map("phone_e164")
+  email           String?
+  language        String                     @default("vi")
+  guestId         String?                    @map("guest_id") @db.Uuid
   /// 'auto' (khớp chắc chắn theo số điện thoại / email) hoặc tên đăng nhập người gắn tay
-  linkedBy      String?                    @map("linked_by")
-  linkedAt      DateTime?                  @map("linked_at")
-  status        String                     @default("OPEN")
-  assignedTo    String?                    @map("assigned_to")
-  unread        Int                        @default(0)
-  lastMessageAt DateTime                   @default(now()) @map("last_message_at")
-  lastInboundAt DateTime?                  @map("last_inbound_at")
+  linkedBy        String?                    @map("linked_by")
+  linkedAt        DateTime?                  @map("linked_at")
+  status          String                     @default("OPEN")
+  assignedTo      String?                    @map("assigned_to")
+  unread          Int                        @default(0)
+  lastMessageAt   DateTime                   @default(now()) @map("last_message_at")
+  lastInboundAt   DateTime?                  @map("last_inbound_at")
   /// khách nhắn từ ngừng nhận tin (STOP, HỦY…)
-  optOutAt      DateTime?                  @map("opt_out_at")
+  optOutAt        DateTime?                  @map("opt_out_at")
   /// chat web: khách đồng ý xử lý dữ liệu khi mở chat
-  consentAt     DateTime?                  @map("consent_at")
-  createdAt     DateTime                   @default(now()) @map("created_at")
-  guest         Guest?                     @relation(fields: [guestId], references: [id], onDelete: Restrict)
-  messages      GuestConversationMessage[]
-  softHolds     SoftHold[]
+  consentAt       DateTime?                  @map("consent_at")
+  createdAt       DateTime                   @default(now()) @map("created_at")
+  /// Bộ AI phần 4: AI | HUMAN. Chỉ có hiệu lực khi ai_mode_by có giá trị; trống = theo công tắc lễ tân AI của cơ sở
+  aiMode          String                     @default("HUMAN") @map("ai_mode")
+  /// 'ai-handoff' (AI chuyển nhân viên) hoặc tên đăng nhập người đổi / trả lời tay; đánh dấu xong thì xoá (lần sau theo công tắc cơ sở)
+  aiModeBy        String?                    @map("ai_mode_by")
+  aiHandoffAt     DateTime?                  @map("ai_handoff_at") @db.Timestamptz(3)
+  aiHandoffReason String?                    @map("ai_handoff_reason")
+  guest           Guest?                     @relation(fields: [guestId], references: [id], onDelete: Restrict)
+  messages        GuestConversationMessage[]
+  softHolds       SoftHold[]
 
   @@unique([channel, externalId])
   @@index([status, lastMessageAt])
@@ -8942,4 +8958,73 @@ model AiUsageLog {
   @@index([propertyId, day])
   @@index([createdAt])
   @@map("ai_usage_logs")
+}
+
+// ============================================================================================ 13/12/2026: ảnh, video buồng phòng
+
+enum HkPrecleanMode {
+  OFF
+  OPTIONAL
+  /// bắt buộc với phòng khách vừa trả (turnover) trước khi bấm Bắt đầu dọn
+  REQUIRED
+}
+
+/// Cài đặt buồng phòng theo cơ sở: kiểm tra trước khi dọn, số ngày giữ video
+model HousekeepingSetting {
+  propertyId         String         @id @map("property_id")
+  precleanMode       HkPrecleanMode @default(OPTIONAL) @map("preclean_mode")
+  videoRetentionDays Int            @default(30) @map("video_retention_days")
+  updatedBy          String?        @map("updated_by")
+  updatedAt          DateTime       @updatedAt @map("updated_at")
+  property           Property       @relation(fields: [propertyId], references: [id])
+
+  @@map("housekeeping_settings")
+}
+
+/// Kiểm tra phòng trước khi dọn: ảnh, video lúc mở cửa phòng. Chỉ ghi thêm (bằng chứng), không sửa, không xoá.
+model RoomCheck {
+  id            String       @id @default(uuid()) @db.Uuid
+  propertyId    String       @map("property_id")
+  roomId        String       @map("room_id") @db.Uuid
+  /// đặt phòng vừa trả / đang ở lúc kiểm (nếu có), để đối chiếu khi khách khiếu nại hay tính phí hư hỏng
+  reservationId String?      @map("reservation_id") @db.Uuid
+  businessDate  DateTime     @map("business_date") @db.Date
+  /// OK | ISSUES
+  result        String
+  note          String?
+  mediaIds      String[]     @map("media_ids") @db.Uuid
+  checkedBy     String       @map("checked_by")
+  checkedByName String?      @map("checked_by_name")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  room          Room         @relation(fields: [roomId], references: [id])
+  defects       RoomDefect[]
+
+  @@index([propertyId, businessDate])
+  @@index([roomId, createdAt])
+  @@map("room_checks")
+}
+
+/// Lỗi phòng buồng phòng báo bằng ảnh; mỗi lỗi mở một phiếu kỹ thuật. Chỉ ghi thêm; trạng thái sửa theo phiếu kỹ thuật.
+model RoomDefect {
+  id          String     @id @default(uuid()) @db.Uuid
+  propertyId  String     @map("property_id")
+  roomId      String     @map("room_id") @db.Uuid
+  checkId     String?    @map("check_id") @db.Uuid
+  /// ROOM_DEFECT_CATEGORIES (shared/hk-check.ts)
+  category    String
+  location    String?
+  /// LOW | MEDIUM | HIGH
+  severity    String
+  note        String
+  mediaIds    String[]   @map("media_ids") @db.Uuid
+  workOrderId String?    @unique @map("work_order_id") @db.Uuid
+  reportedBy  String     @map("reported_by")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  room        Room       @relation(fields: [roomId], references: [id])
+  check       RoomCheck? @relation(fields: [checkId], references: [id])
+  workOrder   WorkOrder? @relation(fields: [workOrderId], references: [id])
+
+  @@index([propertyId, createdAt])
+  @@index([roomId, createdAt])
+  @@map("room_defects")
 }

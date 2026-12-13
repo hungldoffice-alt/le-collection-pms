@@ -310,6 +310,8 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 13/12/2026). Chức danh c
 | `FIN.PROFIT_SHARE` | Chia lợi nhuận hợp đồng BCC / liên doanh / quản lý: xem hợp đồng, thác chia tạm tính (doanh thu → GOP → phí quản lý → quỹ FF&E → phần các bên), bảng chia đã chốt | ✓ |  | ✓ |  |  |  |  |  |  |
 | `FIN.PROFIT_SHARE.EDIT` | Lập, kết thúc hợp đồng chia lợi nhuận; chốt bảng chia kỳ đã khoá sổ, huỷ bảng chia có lý do |  |  | ✓ |  |  |  |  |  |  |
 | `HK.LOCK` | Khoá cửa thông minh: khai khoá theo phòng, nhập pin / tín hiệu, xử lý xong lỗi khoá để phòng được xếp lại | ✓ |  |  | ✓ |  |  |  |  |  |
+| `HK.ROOMCHECK` | Kiểm tra phòng trước khi dọn: chụp ảnh, quay video ngay trên trang; báo lỗi phòng bằng ảnh (tự mở phiếu kỹ thuật); xem ảnh, video của phòng | ✓ |  |  | ✓ |  |  |  |  |  |
+| `HK.ROOMCHECK.CONFIG` | Cài đặt kiểm tra phòng trước khi dọn (tắt, tuỳ chọn, bắt buộc với phòng vừa trả) và số ngày giữ video | ✓ |  |  |  |  |  |  |  |  |
 | `TAX.PROVISION` | Dự phòng thuế: GTGT phải nộp từng kỳ, TNDN tạm tính luỹ kế, khoản điều chỉnh chi phí không được trừ, giữ tiền nộp thuế trong dòng tiền 13 tuần | ✓ |  | ✓ |  |  |  |  |  |  |
 | `PROP.READINESS` | Danh mục sẵn sàng khai trương cơ sở mới: đánh dấu xong kèm bằng chứng (giấy phép, PCCC, ANTT, VSATTP, chạy thử PMS / OTA / VietQR); quản trị toàn chuỗi ký | ✓ |  | ✓ |  |  |  |  |  | ✓ |
 | `RM.RAMP` | Mở bán dần sau khai trương: giai đoạn phần trăm phòng được bán mỗi đêm (30% → 60% → 100%) | ✓ |  |  |  |  |  |  |  |  |
@@ -325,3 +327,4 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 13/12/2026). Chức danh c
 | `HSE.INCIDENT` | Sổ tai nạn lao động và sự cố suýt xảy ra: điều tra nguyên nhân gốc, hành động khắc phục, việc theo quy định, báo cáo 6 tháng / năm | ✓ |  |  |  |  |  |  |  | ✓ |
 | `AI.OCR` | Đọc CCCD / hộ chiếu / thị thực bằng AI khi máy không đọc được mã QR / MRZ (gửi ảnh cho nhà cung cấp AI, cần khách đồng ý, không lưu ảnh) | ✓ | ✓ |  |  |  |  |  |  |  |
 | `AI.SETTINGS` | Cài đặt AI theo cơ sở: bật tắt từng tính năng, giới hạn token mỗi ngày, tắt khẩn cấp; xem mức dùng | ✓ |  |  |  |  |  |  |  |  |
+| `AI.COPILOT` | Trợ lý AI điều hành (Ctrl+J): hỏi số liệu bằng tiếng Việt; AI chỉ đọc dữ liệu tài khoản được xem, gửi số liệu cho nhà cung cấp AI, tên khách rút thành chữ cái đầu | ✓ |  | ✓ |  |  |  |  |  |  |

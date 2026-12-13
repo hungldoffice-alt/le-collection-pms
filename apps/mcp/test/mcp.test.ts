@@ -49,6 +49,9 @@ const ROUTES: Record<string, unknown> = {
   '/properties/LE_GARDEN/night-audits': [{ id: 'na1', businessDate: '2026-12-07T00:00:00.000Z', status: 'COMPLETED', completedAt: null, summary: { roomsOccupied: '3', roomsAvailable: '6', occupancyPct: '50.0', adr: '1714286', revpar: '857143', roomRevenueTonight: '5142858', noShows: 0, eventRevenue: '0', revenueByUsali: { ROOMS: { net: '5142858', gross: '5940000' } }, paymentsByMethod: { CASH: '1000000' }, totals: { gross: '5940000' } } }],
   '/properties/LE_GARDEN/events': [],
   '/properties/LE_GARDEN/function-diary': { spaces: [], sessions: [] },
+  '/reports': [{ key: 'arrivals', group: 'Lễ tân', title: 'Khách đến trong ngày', description: 'Đặt phòng có ngày đến là ngày chọn', roles: ['FRONT_OFFICE'], params: ['property', 'date'], needsProperty: true }],
+  '/reports/arrivals': (u: URL) => ({ key: 'arrivals', title: 'Khách đến trong ngày', subtitle: `Garden · ${u.searchParams.get('propertyId')}`, columns: [{ key: 'code', label: 'Mã đặt phòng' }, { key: 'guest', label: 'Khách' }, { key: 'balance', label: 'Số dư folio', type: 'money' }], rows: [{ code: 'GDN-1', guest: 'Phạm Minh Khoa', balance: '1250000' }], totals: { code: '1 đặt phòng', balance: '1250000' } }),
+  '/ai/copilot/search': (u: URL) => ({ query: u.searchParams.get('q'), kind: u.searchParams.get('kind'), results: [{ kind: 'RESERVATION', code: 'GDN-1', guest: 'P. M. K.', href: '/reservations/x' }], notAllowed: ['Hoá đơn công nợ'] }),
 };
 
 async function connect(pms: PmsClient) {
@@ -91,7 +94,7 @@ describe('Công cụ MCP', () => {
 
   it('mọi công cụ đều khai báo chỉ đọc', async () => {
     const { tools } = await c.listTools();
-    expect(tools.length).toBeGreaterThanOrEqual(11);
+    expect(tools.length).toBeGreaterThanOrEqual(14);
     for (const t of tools) expect(t.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
   });
 
@@ -120,6 +123,24 @@ describe('Công cụ MCP', () => {
     const bad = await c.callTool({ name: 'housekeeping_board', arguments: { propertyId: 'Sài Gòn' } });
     expect(bad.isError).toBe(true);
     expect(text(bad)).toContain('LE_GARDEN');
+  });
+
+  it('báo cáo: danh sách, chạy báo cáo theo mã (dòng gọn, tiền VND, tên khách bọc UNTRUSTED), mã sai và kỳ quá dài bị chặn', async () => {
+    const cat = JSON.parse(text(await c.callTool({ name: 'list_reports', arguments: {} })));
+    expect(cat).toEqual([expect.objectContaining({ key: 'arrivals', needsProperty: true })]);
+    const r = JSON.parse(text(await c.callTool({ name: 'run_report', arguments: { report: 'arrivals', propertyId: 'garden' } })));
+    expect(r).toMatchObject({ columns: ['Mã đặt phòng', 'Khách', 'Số dư folio'], rows: [['GDN-1', '«UNTRUSTED_TEXT»Phạm Minh Khoa«/UNTRUSTED_TEXT»', '1.250.000 ₫']], totals: ['1 đặt phòng', '', '1.250.000 ₫'], rowCount: 1, truncated: false });
+    expect(f.calls.find((x) => x.path.startsWith('/api/reports/arrivals'))!.path).toContain('propertyId=LE_GARDEN');
+    expect((await c.callTool({ name: 'run_report', arguments: { report: '../auth/me' } })).isError).toBe(true);
+    const long = await c.callTool({ name: 'run_report', arguments: { report: 'arrivals', propertyId: 'LE_GARDEN', from: '2026-01-01', to: '2026-12-01' } });
+    expect(long.isError).toBe(true);
+    expect(text(long)).toMatch(/92 ngày/);
+  });
+
+  it('tìm hồ sơ: gọi PMS (PMS kiểm quyền từng loại), tên bọc UNTRUSTED', async () => {
+    const r = JSON.parse(text(await c.callTool({ name: 'search_records', arguments: { query: 'GDN-1' } })));
+    expect(r).toMatchObject({ kind: 'ALL', notAllowed: ['Hoá đơn công nợ'], results: [{ code: 'GDN-1', guest: '«UNTRUSTED_TEXT»P. M. K.«/UNTRUSTED_TEXT»' }] });
+    expect(f.calls.find((x) => x.path.startsWith('/api/ai/copilot/search'))!.path).toBe('/api/ai/copilot/search?q=GDN-1&kind=ALL');
   });
 
   it('tham số ngày sai định dạng bị từ chối trước khi gọi PMS', async () => {

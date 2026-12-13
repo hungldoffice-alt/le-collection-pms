@@ -57,6 +57,7 @@ export class StorageTierService implements OnModuleInit, OnModuleDestroy {
     if (every > 0) {
       this.timer = setInterval(() => void this.run('system').catch((e) => this.log.error(e)), every);
       this.timer.unref();
+      this.log.log(`Nén ảnh cũ / chuyển kho lạnh mỗi ${Math.round(every / 3_600_000)} giờ`);
     }
   }
   onModuleDestroy() {

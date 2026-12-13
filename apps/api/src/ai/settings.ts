@@ -43,7 +43,7 @@ export class AiSettingsService {
       provider: st.provider ? AI_PROVIDER_LABEL[st.provider as keyof typeof AI_PROVIDER_LABEL] : null,
       ocr: feature(st.ocrMode === 'FALLBACK', 'AI.OCR', 'Đọc giấy tờ bằng AI đang tắt ở cơ sở này'),
       copilot: feature(st.copilotEnabled, 'AI.COPILOT', 'Trợ lý AI điều hành đang tắt ở cơ sở này'),
-      concierge: feature(st.conciergeEnabled, 'AI.CONCIERGE', 'Lễ tân AI đang tắt ở cơ sở này'),
+      concierge: feature(st.conciergeEnabled, 'FO.INBOX', 'Lễ tân AI đang tắt ở cơ sở này'),
     };
   }
 

@@ -16,6 +16,6 @@ import { WinbackController, WinbackService } from './winback';
   imports: [ReservationsModule, PaymentsModule, BookingModule, MessagingModule],
   controllers: [GuestInboxController, SoftHoldController, PrearrivalController, WinbackController],
   providers: [GuestInboxService, SoftHoldService, PrearrivalService, WinbackService],
-  exports: [GuestInboxService],
+  exports: [GuestInboxService, SoftHoldService],
 })
 export class OmnichannelModule {}

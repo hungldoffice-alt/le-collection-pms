@@ -26,6 +26,42 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-49',
+    date: '2026-12-13',
+    title: 'Lễ tân AI trả lời khách trong hộp thư',
+    prs: 'Lễ tân AI',
+    items: [
+      { kind: 'Mới', text: 'Cơ sở bật lễ tân AI thì khách nhắn chat trên trang đặt phòng được AI trả lời ngay, cả ban đêm: xem phòng trống và giá công bố, giữ phòng 15 phút và gửi khách liên kết đặt cọc VietQR. Tin đầu tiên AI tự giới thiệu là trợ lý ảo và chỉ cách gặp nhân viên.', roles: [FO, SA, MG] },
+      { kind: 'Mới', text: 'AI tự chuyển cho nhân viên khi khách xin gặp người, phàn nàn, hỏi đổi hoặc huỷ đặt phòng cũ, thanh toán, giảm giá, đặt đoàn, hoặc khi AI không chắc. Cuộc trò chuyện về mục Chờ trả lời, có nhãn "AI chuyển nhân viên" và ghi chú lý do.', roles: [FO, SA, MG] },
+      { kind: 'Mới', text: 'Trong mỗi cuộc trò chuyện có nút Để AI trả lời / Để nhân viên trả lời. Anh/chị gửi tin tay thì AI dừng ngay; đánh dấu xong thì lần sau khách nhắn, AI trả lời lại. Tin của AI ghi "Lễ tân AI".', roles: [FO, SA, MG] },
+      { kind: 'Lưu ý', text: 'Mặc định tắt. Quản lý bật ở Quản trị > Trí tuệ nhân tạo, mục Lễ tân AI, cho từng cơ sở. AI không đọc hồ sơ khách, folio hay đặt phòng cũ; tin khách gửi cho AI đã che số điện thoại, email, giấy tờ. Zalo, WhatsApp chạy khi có khoá kênh và cuộc trò chuyện đã phân cơ sở.', roles: [MG] },
+    ],
+  },
+  {
+    id: '2026-12-12-48',
+    date: '2026-12-13',
+    title: 'Trợ lý AI điều hành (Ctrl+J): hỏi số liệu bằng tiếng Việt',
+    prs: 'Trợ lý điều hành',
+    items: [
+      { kind: 'Mới', text: 'Nút ✦ trên thanh trên (hoặc Ctrl+J, ⌘J trên Mac) mở Trợ lý điều hành: hỏi bằng tiếng Việt như "công suất hôm qua từng cơ sở", "sổ đặt phòng 30 ngày tới so cùng kỳ", "đối tác nào nợ quá hạn". Trợ lý tự tra báo cáo, bảng điều hành, tình hình buồng phòng và kỹ thuật, tìm đặt phòng, sự kiện, đơn mua, hoá đơn công nợ, rồi trả lời kèm bảng và liên kết.', roles: [MG, AC] },
+      { kind: 'Lưu ý', text: 'Trợ lý chỉ đọc, không sửa được gì, và chỉ thấy đúng những gì tài khoản của anh/chị xem được trên PMS. Tên khách gửi cho AI chỉ còn chữ cái đầu, số điện thoại, email, giấy tờ bị che. Hội thoại không lưu trên máy chủ, đóng thẻ trình duyệt là mất.', roles: [MG, AC] },
+      { kind: 'Lưu ý', text: 'Mặc định tắt. Quản lý bật ở Quản trị > Trí tuệ nhân tạo, mục Trợ lý điều hành, cho từng cơ sở; số token dùng tính vào giới hạn AI hằng ngày của cơ sở đang chọn.', roles: [MG] },
+    ],
+  },
+  {
+    id: '2026-12-12-47',
+    date: '2026-12-13',
+    title: 'Buồng phòng chụp ảnh, quay video kiểm tra phòng và báo lỗi phòng',
+    prs: 'Ảnh, video buồng phòng',
+    items: [
+      { kind: 'Mới', text: 'Thẻ phòng có nút Kiểm tra phòng: chụp ảnh, quay video ngắn (tối đa 30 giây) ngay trên trang trước khi dọn, ghi đồ khách để quên, vết bẩn, hư hỏng. Ảnh, video gửi thẳng lên PMS, không cần lưu trên điện thoại.', roles: [HK, MG] },
+      { kind: 'Mới', text: 'Báo lỗi phòng bằng ảnh: chọn loại lỗi, mức lỗi, vị trí. Mỗi lỗi tự mở phiếu kỹ thuật kèm ảnh, lỗi nặng được ưu tiên; thẻ phòng hiện số lỗi đang sửa.', roles: [HK, MG] },
+      { kind: 'Mới', text: 'Nút Ảnh phòng xem lại các lần kiểm tra và lỗi phòng 30 ngày gần nhất. Ảnh chỉ mở được trong màn hình Buồng phòng, mỗi lần mở được ghi nhật ký.', roles: [HK, MG] },
+      { kind: 'Mới', text: 'Phân công buồng phòng > Ảnh, video kiểm tra phòng: chọn Tắt, Tuỳ chọn hoặc Bắt buộc với phòng khách vừa trả (chưa chụp kiểm tra thì không bấm Bắt đầu dọn được), và số ngày giữ video (mặc định 30 ngày, lỗi còn đang sửa thì giữ đến khi sửa xong).', roles: [MG] },
+      { kind: 'Lưu ý', text: 'Trên trang http, nút Quay video mở camera quay của máy; trang https quay ngay trên trang và tự dừng ở 30 giây.', roles: [HK, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-46',
     date: '2026-12-13',
     title: 'AI đọc CCCD, hộ chiếu khi máy không đọc được mã QR / MRZ',

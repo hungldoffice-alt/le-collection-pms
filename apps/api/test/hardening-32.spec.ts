@@ -229,8 +229,14 @@ describe('Gia cố đợt 32', () => {
     const mg2 = await as('h32.mgg2');
     const hk = await as('h32.hkg');
     const fo = await as('h32.fog');
-    const bd = await bdOf(G);
+    let bd = await bdOf(G);
     expect(bd <= vnToday()).toBe(true);
+    // Lượt mở khoá dưới đây lúc 00:30 và 01:10 của ngày bd. Dữ liệu mẫu đặt ngày kinh doanh = hôm nay, nên chạy ngay sau nửa đêm
+    // thì các giờ đó còn ở tương lai và bị từ chối đúng luật. Lùi ngày kinh doanh một ngày, như khách sạn thật chưa chạy Kiểm toán đêm.
+    if (Date.now() < new Date(`${bd}T01:30:00+07:00`).getTime()) {
+      bd = addDays(bd, -1);
+      await ctx.prisma.property.update({ where: { id: G }, data: { businessDate: toDbDate(bd) } });
+    }
     const y = addDays(bd, -1);
     await ctx.prisma.room.updateMany({ where: { propertyId: G }, data: { hkStatus: 'CLEAN' } });
     const rooms = await freeRooms(G, addDays(bd, -2), addDays(bd, 1), 6);

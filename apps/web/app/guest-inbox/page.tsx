@@ -1,4 +1,4 @@
-import { CONVO_CHANNEL_LABEL, CONVO_STATUS_LABEL, fmtDate, fmtDateTime, formatVnd, hasRooms, SOFT_HOLD_STATUS_LABEL, type ConvoStatus, type SoftHoldStatus } from '@lc/shared';
+import { CONCIERGE_ACTOR, CONVO_CHANNEL_LABEL, CONVO_STATUS_LABEL, effectiveAiMode, fmtDate, fmtDateTime, formatVnd, hasRooms, SOFT_HOLD_STATUS_LABEL, type ConvoStatus, type SoftHoldStatus } from '@lc/shared';
 import Link from 'next/link';
 import { EmptyState, PageHeader, Stat } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
@@ -7,8 +7,8 @@ import { LinkTabs } from '@/components/ui/link-tabs';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
-import { AutoRefresh, Composer, ConvoActions, Countdown, GuestLink, HoldPanel, ReleaseHold } from './client';
-import type { ConvoList, ConvoView, HoldList } from './types';
+import { AiModeToggle, AutoRefresh, Composer, ConvoActions, Countdown, GuestLink, HoldPanel, ReleaseHold } from './client';
+import type { AiModeState, ConvoList, ConvoView, HoldList } from './types';
 
 const CH_TONE = { ZALO: 'info', WHATSAPP: 'success', WEBCHAT: 'secondary' } as const;
 const HOLD_VARIANT: Record<SoftHoldStatus, 'warning' | 'success' | 'secondary' | 'outline'> = { ACTIVE: 'warning', CONVERTED: 'success', EXPIRED: 'secondary', RELEASED: 'outline' };
@@ -81,7 +81,12 @@ export default async function GuestInboxPage({ searchParams }: { searchParams: {
   }
 
   const list = await api<ConvoList>(`/guest-conversations?propertyId=${pid}${f === 'mine' ? '&mine=1' : `&status=${f}`}`).catch(() => null);
-  const selected = searchParams.c && /^[0-9a-f-]{36}$/.test(searchParams.c) ? await api<ConvoView>(`/guest-conversations/${searchParams.c}`).catch(() => null) : null;
+  const cid = searchParams.c && /^[0-9a-f-]{36}$/.test(searchParams.c) ? searchParams.c : null;
+  const [selected, aiState, conciergeOn] = await Promise.all([
+    cid ? api<ConvoView>(`/guest-conversations/${cid}`).catch(() => null) : null,
+    cid ? api<AiModeState>(`/guest-conversations/${cid}/ai-mode`).catch(() => null) : null,
+    api<{ on: boolean }>(`/properties/${pid}/ai-concierge`).then((r) => r.on).catch(() => false),
+  ]);
   // số phút giữ phòng do máy chủ cấu hình (SOFT_HOLD_MINUTES), lấy kèm danh sách đang giữ
   const holdMinutes = canHold ? ((await api<HoldList>(`/properties/${pid}/soft-holds?status=ACTIVE`).catch(() => null))?.minutes ?? 15) : 15;
   return (
@@ -102,20 +107,22 @@ export default async function GuestInboxPage({ searchParams }: { searchParams: {
                 <span className={cn('truncate', c.unread > 0 && 'font-semibold')}>{c.guest?.fullName ?? c.displayName ?? c.phone ?? 'Khách chưa rõ tên'}</span>
                 <span className="shrink-0 text-2xs text-muted-foreground">{fmtDateTime(c.lastMessageAt)}</span>
               </div>
-              <div className="mt-0.5 flex items-center gap-1.5">
+              <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                 <Badge variant={CH_TONE[c.channel]}>{CONVO_CHANNEL_LABEL[c.channel]}</Badge>
                 {c.unread > 0 && <Badge variant="destructive">{c.unread} mới</Badge>}
                 {c.activeHold && <Badge variant="warning">Đang giữ phòng</Badge>}
                 {!c.propertyId && <Badge variant="outline">Chưa phân cơ sở</Badge>}
+                {c.propertyId === pid && effectiveAiMode(c, conciergeOn) === 'AI' && <Badge variant="info">AI đang trả lời</Badge>}
+                {c.aiModeBy === 'ai-handoff' && c.status === 'OPEN' && <Badge variant="warning">AI chuyển nhân viên</Badge>}
                 {c.guest?.vip && <Badge variant="gold">VIP</Badge>}
               </div>
-              {c.last && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{c.last.direction === 'OUT' ? 'Mình: ' : c.last.direction === 'NOTE' ? 'Ghi chú: ' : ''}{c.last.body}</p>}
+              {c.last && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{c.last.direction === 'OUT' ? (c.last.sentBy === CONCIERGE_ACTOR ? 'AI: ' : 'Mình: ') : c.last.direction === 'NOTE' ? 'Ghi chú: ' : ''}{c.last.body}</p>}
             </Link>
           ))}
         </aside>
         <section>
           {!selected ? <EmptyState title="Chọn một cuộc trò chuyện" description="Trả lời khách, gắn hồ sơ, xem phòng trống và giữ phòng kèm mã cọc ngay tại đây." /> : (
-            <Conversation v={selected} me={me.username} pid={pid} today={today} canHold={canHold} minutes={holdMinutes} properties={mine.map((p) => ({ id: p.id, name: p.shortName || p.name }))} />
+            <Conversation v={selected} ai={aiState} me={me.username} pid={pid} today={today} canHold={canHold} minutes={holdMinutes} properties={mine.map((p) => ({ id: p.id, name: p.shortName || p.name }))} />
           )}
         </section>
       </div>
@@ -127,14 +134,14 @@ export default async function GuestInboxPage({ searchParams }: { searchParams: {
 function Header({ pid, mine, qs, tab }: { pid: string; mine: Property[]; qs: (o: Record<string, string | undefined>) => string; tab: string }) {
   return (
     <>
-      <PageHeader title="Hộp thư khách" description="Tin khách nhắn Zalo OA, WhatsApp và chat trên trang đặt phòng về một chỗ. Trả lời trong khung giờ kênh cho phép (Zalo 48 giờ, WhatsApp 24 giờ từ tin cuối của khách), giữ phòng 15 phút và gửi mã VietQR đặt cọc." />
+      <PageHeader title="Hộp thư khách" description="Tin khách nhắn Zalo OA, WhatsApp và chat trên trang đặt phòng về một chỗ. Trả lời trong khung giờ kênh cho phép (Zalo 48 giờ, WhatsApp 24 giờ từ tin cuối của khách), giữ phòng 15 phút và gửi mã VietQR đặt cọc. Cơ sở bật lễ tân AI thì AI trả lời trước, chuyển nhân viên khi cần." />
       {mine.length > 1 && <PropertyChips items={mine.map((p) => ({ id: p.id, name: p.name }))} active={pid} href={(id) => `/guest-inbox?property=${id}${tab === 'holds' ? '&tab=holds' : ''}`} />}
       <LinkTabs active={tab} items={[{ key: 'inbox', label: 'Hộp thư', href: qs({ tab: undefined, c: undefined }) }, { key: 'holds', label: 'Giữ phòng chờ cọc', href: qs({ tab: 'holds', c: undefined, f: undefined }) }]} />
     </>
   );
 }
 
-function Conversation({ v, me, pid, today, canHold, minutes, properties }: { v: ConvoView; me: string; pid: string; today: string; canHold: boolean; minutes: number; properties: { id: string; name: string }[] }) {
+function Conversation({ v, ai, me, pid, today, canHold, minutes, properties }: { v: ConvoView; ai: AiModeState | null; me: string; pid: string; today: string; canHold: boolean; minutes: number; properties: { id: string; name: string }[] }) {
   const c = v.conversation;
   const g = v.guest;
   const name = g?.fullName ?? c.displayName ?? '';
@@ -151,20 +158,25 @@ function Conversation({ v, me, pid, today, canHold, minutes, properties }: { v: 
           </div>
           <ConvoActions id={c.id} status={c.status} assignedTo={c.assignedTo} me={me} propertyId={c.propertyId} properties={properties} />
         </div>
+        {ai && <AiModeToggle id={c.id} state={ai} />}
+        {ai?.mode === 'HUMAN' && ai.by === 'ai-handoff' && ai.handoffReason && (
+          <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs">Lễ tân AI chuyển cho nhân viên{ai.handoffAt && ` lúc ${fmtDateTime(ai.handoffAt)}`}: {ai.handoffReason}</p>
+        )}
         <ol className="max-h-[52vh] space-y-2 overflow-y-auto rounded-lg border border-border bg-secondary/30 p-3">
           {v.messages.map((m) => (
             <li key={m.id} className={cn('flex', m.direction === 'IN' ? 'justify-start' : 'justify-end')}>
               <div className={cn('max-w-[80%] whitespace-pre-wrap rounded-lg px-3 py-2 text-sm', m.direction === 'IN' ? 'bg-card shadow-sm' : m.direction === 'NOTE' ? 'border border-warning/40 bg-warning/10' : 'bg-primary text-primary-foreground')}>
                 {m.direction === 'NOTE' && <div className="mb-0.5 text-2xs font-medium">Ghi chú nội bộ</div>}
+                {m.direction === 'OUT' && m.sentBy === CONCIERGE_ACTOR && <div className="mb-0.5 text-2xs font-medium text-primary-foreground/80">Lễ tân AI</div>}
                 {m.body}
                 <div className={cn('mt-1 text-2xs', m.direction === 'OUT' ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
-                  {fmtDateTime(m.createdAt)}{m.sentBy && ` · ${m.sentBy}`}{m.status === 'FAILED' && <span className="ml-1 font-medium text-destructive">Gửi lỗi: {m.error}</span>}
+                  {fmtDateTime(m.createdAt)}{m.sentBy && m.sentBy !== CONCIERGE_ACTOR && ` · ${m.sentBy}`}{m.status === 'FAILED' && <span className="ml-1 font-medium text-destructive">Gửi lỗi: {m.error}</span>}
                 </div>
               </div>
             </li>
           ))}
         </ol>
-        <Composer id={c.id} windowOpen={c.window.open} channel={c.channel} />
+        <Composer id={c.id} windowOpen={c.window.open} channel={c.channel} aiActive={ai?.mode === 'AI'} />
       </div>
       <aside className="space-y-4 text-sm">
         <div className="space-y-2 rounded-lg border border-border p-3">

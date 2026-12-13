@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { PNG } from 'pngjs';
-import { addDays, fiscalYearOf, fromDbDate, statutoryDue } from '@lc/shared';
+import { addDays, fiscalYearOf, fromDbDate, statutoryDue, toDbDate } from '@lc/shared';
 import { AuditService } from '../src/common/audit.service';
 import { LedgerService } from '../src/accounting/ledger.service';
 import { TaxProvisionService } from '../src/finance/tax-provision';
@@ -180,7 +180,14 @@ describe('Gia cố đợt 39', () => {
     expect((await ctx.prisma.workOrder.findUniqueOrThrow({ where: { id: f1.workOrderId! } })).status).toBe('DONE');
 
     // phòng 2: khoá mất tín hiệu; khách đến sau hơn 4 giờ: ưu tiên thường; khi giờ đến vào trong 4 giờ: nâng ưu tiên cao
-    const bd = await bdOf(L);
+    let bd = await bdOf(L);
+    // Hai lần quét giả lập lúc 09:00 và 12:00 ngày bd; khoá phòng 1 vừa gửi tín hiệu lúc chạy test. Chạy trước trưa (dữ liệu mẫu đặt
+    // ngày kinh doanh = hôm nay) thì giờ quét nằm sau tín hiệu thật của phòng 1 quá 30 phút, phòng 1 cũng thành mất kết nối.
+    // Lùi ngày kinh doanh một ngày để giờ quét luôn ở quá khứ.
+    if (Date.now() < new Date(`${bd}T15:00:00+07:00`).getTime()) {
+      bd = addDays(bd, -1);
+      await ctx.prisma.property.update({ where: { id: L }, data: { businessDate: toDbDate(bd) } });
+    }
     const res = (await ctx.http().post('/api/reservations').send({ propertyId: L, guest: { fullName: 'Khách H39 khoá' }, checkIn: bd, checkOut: addDays(bd, 1), channel: 'DIRECT', eta: '15:00', rooms: [{ roomId: rooms[1].id, ratePerNight: '900000' }] }).expect(201)).body;
     const arrival = new Date(`${bd}T15:00:00+07:00`);
     const lock2 = await ctx.prisma.roomLock.findUniqueOrThrow({ where: { roomId: rooms[1].id } });

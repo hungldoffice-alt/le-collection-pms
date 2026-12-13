@@ -5,7 +5,7 @@
  *   365 ngày: chuyển nguyên vẹn sang kho lạnh (thư mục / bucket gắn ngoài), kiểm SHA-256 trước khi xoá bản nóng; KHÔNG nén.
  * - Tệp niêm phong (hồ sơ sự cố, môi trường) không bao giờ nén; chuyển lạnh như chứng từ.
  */
-export const COMPRESSIBLE_CATEGORIES = ['QA', 'INSPECTION'] as const;
+export const COMPRESSIBLE_CATEGORIES = ['QA', 'INSPECTION', 'HK_CHECK'] as const;
 export const COLD_CATEGORIES = ['CERTIFICATE', 'DAMAGE', 'LOCAL_PURCHASE', 'INCIDENT', 'ENVIRONMENT'] as const;
 /** Ảnh công khai (ảnh phòng, ảnh đại diện, thực đơn spa…) phục vụ web đặt phòng: giữ nóng, không nén */
 export const HOT_ONLY_CATEGORIES = ['HERO', 'ROOM_GALLERY', 'SPA_MENU', 'BRAND_KIT', 'FLOOR_PLAN'] as const;
