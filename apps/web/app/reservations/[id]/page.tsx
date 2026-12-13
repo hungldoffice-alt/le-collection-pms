@@ -78,6 +78,13 @@ export default async function ReservationDetail({ params, searchParams }: { para
           {r.cancelNo && <span className="block text-xs">Số huỷ {r.cancelNo}{r.cancelledBy ? ` · ${r.cancelledBy}` : ''}{r.cancelledAt ? ` · ${fmtDateTime(r.cancelledAt)}` : ''}</span>}
         </Alert>
       )}
+      {r.status === 'TENTATIVE' && r.tentative && (
+        <Alert variant={r.tentative.expired ? 'destructive' : 'warning'}>
+          {r.tentative.online
+            ? `Giữ phòng online / chờ cọc${r.tentative.optionUntil ? ` đến ${fmtDateTime(r.tentative.optionUntil)}` : ''}. Đặt phòng tự xác nhận khi khách xác nhận hoặc tiền cọc về.`
+            : `Chờ xác nhận${r.tentative.reason ? ` (${r.tentative.reason})` : ''}: phòng đang được giữ${r.tentative.optionUntil ? ` đến ${fmtDateTime(r.tentative.optionUntil)}` : ''}. ${r.tentative.expired ? 'Đã quá hạn giữ chỗ: liên hệ khách rồi Xác nhận, Đổi hạn giữ chỗ hoặc Huỷ đặt phòng.' : 'Bấm Xác nhận đặt phòng khi khách chốt; nhận cọc thì tự xác nhận. Quá hạn hệ thống không tự huỷ mà báo đỏ để lễ tân xử lý.'} Chưa nhận phòng được khi chưa xác nhận.`}
+        </Alert>
+      )}
       {r.waitlist && !r.overbook && (
         <Alert variant="warning">
           Danh sách chờ: {r.waitlist.rooms} phòng {r.waitlist.roomType?.name ?? ''}. Chưa giữ phòng nào; bấm Xác nhận đặt phòng khi có phòng trống.

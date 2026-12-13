@@ -14,6 +14,7 @@ export const CONFIRM_RULES = {
   'fo.overbook': { level: 2, label: 'Bán vượt (nhận đặt phòng khi hết phòng)' },
   'fo.overbook_limit': { level: 2, label: 'Đặt giới hạn bán vượt' },
   'fo.walk': { level: 2, label: 'Chuyển khách sang nơi khác (hết phòng)' },
+  'fo.res_confirm': { level: 1, label: 'Xác nhận đặt phòng chờ xác nhận' },
   'fo.checkout': { level: 1, label: 'Trả phòng' },
   'fo.move_room': { level: 1, label: 'Đổi phòng' },
   'pay.pay': { level: 1, label: 'Ghi sổ chi lương' },

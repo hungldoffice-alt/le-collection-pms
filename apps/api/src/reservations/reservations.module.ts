@@ -11,6 +11,7 @@ import { ForceMajeureController } from './force-majeure.controller';
 import { ForceMajeureService } from './force-majeure.service';
 import { NoShowController, NoShowService } from './noshow.service';
 import { RampUpController, RampUpService } from './ramp-up';
+import { TentativeSweeper } from './tentative-sweeper';
 
-@Module({ imports: [FolioModule], controllers: [ReservationsController, ForceMajeureController, NoShowController, RampUpController], providers: [ReservationsService, InventoryService, DashboardService, FrontDeskService, ReservationExtrasService, OverbookService, ForceMajeureService, NoShowService, RampUpService], exports: [InventoryService, ReservationsService] })
+@Module({ imports: [FolioModule], controllers: [ReservationsController, ForceMajeureController, NoShowController, RampUpController], providers: [ReservationsService, InventoryService, DashboardService, FrontDeskService, ReservationExtrasService, OverbookService, ForceMajeureService, NoShowService, RampUpService, TentativeSweeper], exports: [InventoryService, ReservationsService] })
 export class ReservationsModule {}

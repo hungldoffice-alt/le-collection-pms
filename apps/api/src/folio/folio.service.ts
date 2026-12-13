@@ -1,3 +1,4 @@
+import { confirmTentativeOnPaymentTx } from '../common/tentative';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { applyVoucherTx, checkVoucherTx } from '../vouchers/redeem';
 import { applyLoyaltyTx, checkLoyaltyTx } from '../loyalty/wallet';
@@ -173,6 +174,8 @@ export class FolioService {
     if (loyalty) await applyLoyaltyTx(tx, loyalty, p);
     if (loyalty?.velocityOverride) await this.audit.log(tx, { actor: a.actor, propertyId: property.id, action: 'loyalty.velocity_override', entity: 'payment', entityId: p.id, after: { cap: loyalty.velocityOverride, amount: a.amount, reason: a.reason?.trim() }, sensitive: true });
     await this.audit.log(tx, { actor: a.actor, propertyId: property.id, action: a.reversalOfId ? 'folio.payment_reversal' : a.isDeposit ? 'folio.deposit' : a.amount > 0n ? 'folio.payment' : 'folio.refund', entity: 'payment', entityId: p.id, after: a.reason ? { ...p, reason: a.reason.trim() } : p, sensitive: a.amount < 0n });
+    // Đặt phòng chờ xác nhận nhận được tiền (cọc tay, VietQR) thì tự xác nhận
+    if (folio.reservationId && folio.reservation?.status === 'TENTATIVE' && a.amount > 0n && !a.reversalOfId) await confirmTentativeOnPaymentTx(tx, folio.reservationId, this.audit, a.actor ?? 'system', p.id);
     return p;
   }
 
