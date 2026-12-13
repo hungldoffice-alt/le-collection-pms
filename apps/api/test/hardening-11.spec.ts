@@ -140,5 +140,10 @@ describe('Gia cố đợt 11', () => {
     expect((await aud.get('/api/auth/me/release').expect(200)).body).toEqual({ lastSeen: '2026-12-12-2' });
     await aud.post('/api/auth/me/release').send({ id: '2026-12-12-1' }).expect(200); // không lùi
     expect((await aud.get('/api/auth/me/release').expect(200)).body).toEqual({ lastSeen: '2026-12-12-2' });
+    // so theo số thứ tự, không so chữ: '-33' mới hơn '-7'
+    await aud.post('/api/auth/me/release').send({ id: '2026-12-12-33' }).expect(200);
+    expect((await aud.get('/api/auth/me/release').expect(200)).body).toEqual({ lastSeen: '2026-12-12-33' });
+    await aud.post('/api/auth/me/release').send({ id: '2026-12-12-7' }).expect(200);
+    expect((await aud.get('/api/auth/me/release').expect(200)).body).toEqual({ lastSeen: '2026-12-12-33' });
   });
 });

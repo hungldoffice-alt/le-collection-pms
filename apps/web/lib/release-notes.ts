@@ -4,6 +4,8 @@
  * YYYY-MM-DD-<số>). Viết cho nhân viên, tiếng Việt dễ hiểu, không thuật ngữ kỹ thuật. Mục chỉ dành cho một số vai trò
  * thì ghi `roles`; không ghi = mọi người. Xem docs/RELEASE_NOTES.md.
  */
+import { isNewerRelease } from '@lc/shared';
+
 export type NoteRole = 'MANAGER' | 'FRONT_OFFICE' | 'ACCOUNTANT' | 'HOUSEKEEPING' | 'SPA' | 'FNB' | 'SALES' | 'STOREKEEPER' | 'HR' | 'VIEWER' | 'EXTERNAL_AUDITOR';
 export interface ReleaseItem {
   kind: 'Mới' | 'Thay đổi' | 'Lưu ý';
@@ -663,5 +665,6 @@ export function itemsFor(note: ReleaseNote, roles: string[]): ReleaseItem[] {
 
 /** Các lần cập nhật mới hơn lần đã xem (tối đa 3, để hộp thông báo không quá dài) */
 export function unseen(lastSeen: string | null, roles: string[]) {
-  return RELEASE_NOTES.filter((n) => !lastSeen || n.id > lastSeen).slice(0, 3).map((n) => ({ ...n, items: itemsFor(n, roles) })).filter((n) => n.items.length > 0);
+  // So theo ngày rồi số thứ tự (compareReleaseId), không so chuỗi: '2026-12-12-7' > '2026-12-12-33' khi so chuỗi
+  return RELEASE_NOTES.filter((n) => isNewerRelease(n.id, lastSeen)).slice(0, 3).map((n) => ({ ...n, items: itemsFor(n, roles) })).filter((n) => n.items.length > 0);
 }
