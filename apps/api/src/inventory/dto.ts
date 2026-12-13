@@ -98,6 +98,8 @@ export class PurchaseRequestDto {
   @IsOptional() @IsDateString() neededBy?: string;
   @IsOptional() @IsString() @MaxLength(500) note?: string;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => PrLineDto) lines!: PrLineDto[];
+  /** Phase 139: cơ sở cùng cụm còn hàng chuyển được mà vẫn mua ngoài: lý do (hàng không đạt, cần gấp, khác quy cách…) */
+  @IsOptional() @IsString() @MinLength(10) @MaxLength(300) transferOverrideReason?: string;
 }
 export class BudgetOverrideDto {
   @IsIn(['APPROVE', 'REJECT']) decision!: 'APPROVE' | 'REJECT';

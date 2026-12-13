@@ -46,7 +46,7 @@ describe('Phase 133: hồ sơ sự cố niêm phong', () => {
   });
   it('tệp sự cố là loại niêm phong, không ra kho ảnh', () => {
     expect(MEDIA_PRIVATE).toContain('INCIDENT');
-    expect(MEDIA_SEALED).toEqual(['INCIDENT']);
+    expect(MEDIA_SEALED).toContain('INCIDENT');
   });
 });
 

@@ -33,6 +33,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
         <button className="rounded-md border border-border px-2 py-1">Xem</button>
         {isManager && <ScanButton pid={pid} />}
         <a href={`/maintenance/spares?p=${pid}`} className="text-primary underline-offset-2 hover:underline">Phụ tùng thiết yếu, bảo hành</a>
+        <a href={`/maintenance/environment?property=${pid}`} className="text-primary underline-offset-2 hover:underline">Nước thải, chất thải nguy hại</a>
       </form>
       <section className="space-y-2">
         <h2 className="font-medium">Sức khoẻ thiết bị trọng yếu</h2>

@@ -275,3 +275,6 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `PC.PRICE.CEILING` | Giá trần mua theo hợp đồng / bảng giá nhà cung cấp | ✓ |  | ✓ |  |  |  |  |  |  |
 | `PC.PRICE.OVERRIDE` | Duyệt giá mua vượt trần hoặc tăng bất thường so với bình quân 90 ngày (quản trị hệ thống, kế toán trưởng) |  |  |  |  |  |  |  |  |  |
 | `GL.YEAR.CLOSE` | Khoá sổ năm tài chính, chốt số dư đầu năm sau (quản trị hệ thống, kế toán trưởng) |  |  |  |  |  |  |  |  |  |
+| `HK.ENV` | Môi trường: nhật ký trạm xử lý nước thải (lưu lượng, pH, COD, TSS, hoá chất), xử lý vượt chuẩn, chứng từ chất thải nguy hại | ✓ |  |  |  |  |  |  |  |  |
+| `HR.TIP` | Ghi tip điện tử của khách (thẻ, VietQR, chuyển khoản) vào quỹ tip; huỷ dòng chưa chia | ✓ |  | ✓ |  |  |  |  |  |  |
+| `IV.REBALANCE` | Đề xuất, xác nhận điều chuyển hàng giữa các cơ sở cùng cụm trước khi mua ngoài; mua ngoài khi cụm còn hàng (ghi lý do) | ✓ |  | ✓ |  |  |  |  | ✓ |  |

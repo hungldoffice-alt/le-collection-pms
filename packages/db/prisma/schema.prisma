@@ -1437,20 +1437,27 @@ enum ScPeriodStatus {
 
 /// Kỳ chia quỹ SC theo tháng của một cơ sở. Quỹ = tổng phí phục vụ trên các dòng folio đã qua Night Audit trong tháng.
 model ScPeriod {
-  id          String         @id @default(uuid()) @db.Uuid
-  propertyId  String         @map("property_id")
-  month       String // YYYY-MM
-  status      ScPeriodStatus @default(DRAFT)
-  collected   BigInt         @default(0) // phí phục vụ thu được trong tháng (đã chốt sổ)
-  retainBp    Int            @default(0) @map("retain_bp") // phần giữ lại (quỹ đền bù hư hỏng…), phần vạn
-  pool        BigInt         @default(0) // phần đem chia = collected - giữ lại
-  totalPoints BigInt         @default(0) @map("total_points")
-  computedAt  DateTime?      @map("computed_at")
-  approvedAt  DateTime?      @map("approved_at")
-  approvedBy  String?        @map("approved_by")
-  createdAt   DateTime       @default(now()) @map("created_at")
-  createdBy   String?        @map("created_by")
-  entries     ScEntry[]
+  id           String         @id @default(uuid()) @db.Uuid
+  propertyId   String         @map("property_id")
+  month        String // YYYY-MM
+  status       ScPeriodStatus @default(DRAFT)
+  collected    BigInt         @default(0) // phí phục vụ thu được trong tháng (đã chốt sổ)
+  retainBp     Int            @default(0) @map("retain_bp") // phần giữ lại (quỹ đền bù hư hỏng…), phần vạn
+  pool         BigInt         @default(0) // phần đem chia = collected - giữ lại
+  totalPoints  BigInt         @default(0) @map("total_points")
+  computedAt   DateTime?      @map("computed_at")
+  approvedAt   DateTime?      @map("approved_at")
+  approvedBy   String?        @map("approved_by")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  createdBy    String?        @map("created_by")
+  /// Phase 138: DAYS = hệ số bậc × ngày công × KPI (cũ); HOURS = hệ số bậc × trọng số bộ phận × phút công đã chấm × KPI
+  basis        String         @default("DAYS")
+  /// Phase 138: tip điện tử trong tháng: tổng, phần chia chung, phần đích danh
+  tipCollected BigInt         @default(0) @map("tip_collected")
+  tipPool      BigInt         @default(0) @map("tip_pool")
+  tipDirect    BigInt         @default(0) @map("tip_direct")
+  entries      ScEntry[]
+  tips         GuestTip[]
 
   @@unique([propertyId, month])
   @@map("sc_periods")
@@ -1458,17 +1465,23 @@ model ScPeriod {
 
 /// Dòng chia SC cho một nhân viên: điểm = hệ số bậc × ngày công × KPI; tiền = quỹ × điểm / tổng điểm (chia số dư lớn nhất).
 model ScEntry {
-  id         String   @id @default(uuid()) @db.Uuid
-  periodId   String   @map("period_id") @db.Uuid
-  employeeId String   @map("employee_id") @db.Uuid
-  coefBp     Int      @map("coef_bp") // chụp hệ số lúc tính
-  workDays   Decimal  @map("work_days") @db.Decimal(5, 1)
-  kpiBp      Int      @default(10000) @map("kpi_bp") // 10000 = 100%
-  points     BigInt   @default(0)
-  amount     BigInt   @default(0)
-  note       String?
-  period     ScPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
-  employee   Employee @relation(fields: [employeeId], references: [id])
+  id           String   @id @default(uuid()) @db.Uuid
+  periodId     String   @map("period_id") @db.Uuid
+  employeeId   String   @map("employee_id") @db.Uuid
+  coefBp       Int      @map("coef_bp") // chụp hệ số lúc tính
+  workDays     Decimal  @map("work_days") @db.Decimal(5, 1)
+  kpiBp        Int      @default(10000) @map("kpi_bp") // 10000 = 100%
+  points       BigInt   @default(0)
+  amount       BigInt   @default(0)
+  note         String?
+  /// Phase 138: phút công trên bảng công (ngày có mặt), ngày vắng không phép, trọng số bộ phận chụp lúc tính, tiền tip được chia
+  workMinutes  Int      @default(0) @map("work_minutes")
+  absentDays   Int      @default(0) @map("absent_days")
+  deptWeightBp Int      @default(10000) @map("dept_weight_bp")
+  tipAmount    BigInt   @default(0) @map("tip_amount")
+  tipDirect    BigInt   @default(0) @map("tip_direct")
+  period       ScPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  employee     Employee @relation(fields: [employeeId], references: [id])
 
   @@unique([periodId, employeeId])
   @@index([employeeId]) // Phase 72: khoá ngoại có chỉ mục
@@ -2797,27 +2810,31 @@ enum PurchaseRequestStatus {
 
 /// Yêu cầu mua hàng (PR) của bộ phận, quản lý duyệt
 model PurchaseRequest {
-  id                   String                @id @default(uuid()) @db.Uuid
-  requestNo            String                @unique @map("request_no")
-  propertyId           String                @map("property_id")
-  department           String
-  neededBy             DateTime?             @map("needed_by") @db.Date
-  note                 String?
-  status               PurchaseRequestStatus @default(SUBMITTED)
-  requestedBy          String                @map("requested_by")
-  decidedBy            String?               @map("decided_by")
-  decidedAt            DateTime?             @map("decided_at")
-  decisionNote         String?               @map("decision_note")
-  createdAt            DateTime              @default(now()) @map("created_at")
+  id                     String                @id @default(uuid()) @db.Uuid
+  requestNo              String                @unique @map("request_no")
+  propertyId             String                @map("property_id")
+  department             String
+  neededBy               DateTime?             @map("needed_by") @db.Date
+  note                   String?
+  status                 PurchaseRequestStatus @default(SUBMITTED)
+  requestedBy            String                @map("requested_by")
+  decidedBy              String?               @map("decided_by")
+  decidedAt              DateTime?             @map("decided_at")
+  decisionNote           String?               @map("decision_note")
+  createdAt              DateTime              @default(now()) @map("created_at")
   /// Phase 113: giá trị ước tính (số lượng × giá dự kiến, thiếu giá dùng giá nhập gần nhất) và ảnh chụp lần kiểm ngân sách
-  estTotal             BigInt                @default(0) @map("est_total")
-  budgetCheck          Json?                 @map("budget_check")
-  budgetOverrideBy     String?               @map("budget_override_by")
-  budgetOverrideAt     DateTime?             @map("budget_override_at")
-  budgetOverrideReason String?               @map("budget_override_reason")
-  lines                PurchaseRequestLine[]
-  orders               PurchaseOrder[]
-  quotes               PurchaseQuote[]
+  estTotal               BigInt                @default(0) @map("est_total")
+  budgetCheck            Json?                 @map("budget_check")
+  budgetOverrideBy       String?               @map("budget_override_by")
+  budgetOverrideAt       DateTime?             @map("budget_override_at")
+  budgetOverrideReason   String?               @map("budget_override_reason")
+  /// Phase 139: kết quả xem hàng các cơ sở cùng cụm lúc lập; mua ngoài khi cụm còn hàng phải ghi lý do
+  transferCheck          Json?                 @map("transfer_check")
+  transferOverrideBy     String?               @map("transfer_override_by")
+  transferOverrideReason String?               @map("transfer_override_reason")
+  lines                  PurchaseRequestLine[]
+  orders                 PurchaseOrder[]
+  quotes                 PurchaseQuote[]
 
   @@index([propertyId, status])
   @@map("purchase_requests")
@@ -4688,6 +4705,8 @@ enum MediaCategory {
   LOCAL_PURCHASE
   /// Phase 133: tệp hồ sơ sự cố khách (ảnh hiện trường, giấy y tế), niêm phong: chỉ mở qua hồ sơ sự cố
   INCIDENT
+  /// Phase 137: phiếu kết quả quan trắc nước thải, chứng từ chất thải nguy hại (bản scan), không bao giờ công khai
+  ENVIRONMENT
 }
 
 enum MediaStatus {
@@ -6907,4 +6926,242 @@ model FiscalCarryForward {
 
   @@index([closeId])
   @@map("fiscal_carry_forwards")
+}
+
+// ---------------------------------------------------------------- Phase 137: nước thải, chất thải nguy hại
+
+/// Trạm xử lý nước thải của cơ sở (khu nghỉ, xưởng giặt). Giới hạn có hiệu lực lưu sẵn (chuẩn + giấy phép môi trường).
+model WastewaterPlant {
+  id               String          @id @default(uuid()) @db.Uuid
+  propertyId       String          @map("property_id")
+  code             String
+  name             String
+  kind             String          @default("DOMESTIC")
+  standard         String          @default("QCVN14_2025")
+  column           String?         @default("B")
+  designCapacityM3 Decimal?        @map("design_capacity_m3") @db.Decimal(12, 2)
+  permitRef        String?         @map("permit_ref")
+  phMin            Decimal?        @map("ph_min") @db.Decimal(4, 2)
+  phMax            Decimal?        @map("ph_max") @db.Decimal(4, 2)
+  bod5Max          Decimal?        @map("bod5_max") @db.Decimal(12, 2)
+  codMax           Decimal?        @map("cod_max") @db.Decimal(12, 2)
+  tssMax           Decimal?        @map("tss_max") @db.Decimal(12, 2)
+  nh4Max           Decimal?        @map("nh4_max") @db.Decimal(12, 2)
+  totalNMax        Decimal?        @map("total_n_max") @db.Decimal(12, 2)
+  totalPMax        Decimal?        @map("total_p_max") @db.Decimal(12, 2)
+  coliformMax      Decimal?        @map("coliform_max") @db.Decimal(14, 0)
+  oilGreaseMax     Decimal?        @map("oil_grease_max") @db.Decimal(12, 2)
+  isActive         Boolean         @default(true) @map("is_active")
+  createdBy        String          @map("created_by")
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedBy        String?         @map("updated_by")
+  updatedAt        DateTime        @updatedAt @map("updated_at")
+  logs             WastewaterLog[]
+  exceedances      EnvExceedance[]
+
+  @@unique([propertyId, code])
+  @@map("wastewater_plants")
+}
+
+/// Nhật ký ngày của trạm: không sửa, không xoá; sai thì ghi bản sửa (corrects_id) có lý do
+model WastewaterLog {
+  id               String          @id @default(uuid()) @db.Uuid
+  plantId          String          @map("plant_id") @db.Uuid
+  propertyId       String          @map("property_id")
+  logDate          DateTime        @map("log_date") @db.Date
+  dischargeM3      Decimal         @map("discharge_m3") @db.Decimal(12, 2)
+  influentPh       Decimal?        @map("influent_ph") @db.Decimal(4, 2)
+  effluentPh       Decimal?        @map("effluent_ph") @db.Decimal(4, 2)
+  bod5             Decimal?        @db.Decimal(12, 2)
+  cod              Decimal?        @db.Decimal(12, 2)
+  tss              Decimal?        @db.Decimal(12, 2)
+  nh4              Decimal?        @db.Decimal(12, 2)
+  totalN           Decimal?        @map("total_n") @db.Decimal(12, 2)
+  totalP           Decimal?        @map("total_p") @db.Decimal(12, 2)
+  coliform         Decimal?        @db.Decimal(14, 0)
+  oilGrease        Decimal?        @map("oil_grease") @db.Decimal(12, 2)
+  labRef           String?         @map("lab_ref")
+  /// [{name, qty, unit}] hoá chất châm trong ngày
+  chemicals        Json            @default("[]")
+  /// giới hạn đã dùng để so và danh sách vượt (chụp lúc ghi)
+  limits           Json
+  exceeded         Json            @default("[]")
+  note             String?
+  correctsId       String?         @unique @map("corrects_id") @db.Uuid
+  correctionReason String?         @map("correction_reason")
+  recordedBy       String          @map("recorded_by")
+  createdAt        DateTime        @default(now()) @map("created_at")
+  plant            WastewaterPlant @relation(fields: [plantId], references: [id], onDelete: Restrict, map: "wastewater_logs_plant_fk")
+  corrects         WastewaterLog?  @relation("WwCorrection", fields: [correctsId], references: [id], onDelete: Restrict, map: "wastewater_logs_corrects_fk")
+  correctedBy      WastewaterLog?  @relation("WwCorrection")
+  exceedances      EnvExceedance[]
+
+  @@index([plantId, logDate])
+  @@index([propertyId, logDate])
+  @@map("wastewater_logs")
+}
+
+/// Thông số vượt chuẩn: mở ngay khi ghi nhật ký, báo kỹ thuật; đóng khi ghi biện pháp khắc phục
+model EnvExceedance {
+  id               String          @id @default(uuid()) @db.Uuid
+  propertyId       String          @map("property_id")
+  plantId          String          @map("plant_id") @db.Uuid
+  logId            String          @map("log_id") @db.Uuid
+  parameter        String
+  value            Decimal         @db.Decimal(14, 2)
+  limitText        String          @map("limit_text")
+  status           String          @default("OPEN")
+  correctiveAction String?         @map("corrective_action")
+  /// phiếu công việc kỹ thuật mở cùng lúc (báo kỹ thuật xử lý ngay)
+  workOrderId      String?         @map("work_order_id") @db.Uuid
+  resolvedBy       String?         @map("resolved_by")
+  resolvedAt       DateTime?       @map("resolved_at")
+  createdAt        DateTime        @default(now()) @map("created_at")
+  plant            WastewaterPlant @relation(fields: [plantId], references: [id], onDelete: Restrict, map: "env_exceedances_plant_fk")
+  log              WastewaterLog   @relation(fields: [logId], references: [id], onDelete: Restrict, map: "env_exceedances_log_fk")
+
+  @@index([propertyId, status])
+  @@index([plantId])
+  @@index([logId])
+  @@map("env_exceedances")
+}
+
+/// Lô chất thải nguy hại lưu giữ tại cơ sở → chuyển giao cho đơn vị có giấy phép (chứng từ CTNH)
+model HazardousWasteManifest {
+  id                 String    @id @default(uuid()) @db.Uuid
+  code               String    @unique
+  propertyId         String    @map("property_id")
+  category           String
+  wasteCode          String    @map("waste_code")
+  description        String
+  quantityKg         Decimal   @map("quantity_kg") @db.Decimal(12, 2)
+  unitCount          Int?      @map("unit_count")
+  storedFrom         DateTime  @map("stored_from") @db.Date
+  storageLocation    String?   @map("storage_location")
+  status             String    @default("STORED")
+  transferDate       DateTime? @map("transfer_date") @db.Date
+  collectorName      String?   @map("collector_name")
+  collectorLicenseNo String?   @map("collector_license_no")
+  manifestNo         String?   @map("manifest_no")
+  transferredBy      String?   @map("transferred_by")
+  returnedCopyAt     DateTime? @map("returned_copy_at") @db.Date
+  scanMediaId        String?   @map("scan_media_id") @db.Uuid
+  scanSha256         String?   @map("scan_sha256")
+  voidReason         String?   @map("void_reason")
+  createdBy          String    @map("created_by")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  @@index([propertyId, status])
+  @@map("hazardous_waste_manifests")
+}
+
+// ---------------------------------------------------------------- Phase 138: quỹ tip, trọng số bộ phận
+
+/// Trọng số bộ phận khi chia SC / tip theo giờ công (phần vạn, 10000 = 1,0)
+model ScDeptWeight {
+  propertyId String   @map("property_id")
+  department String
+  weightBp   Int      @map("weight_bp")
+  updatedBy  String   @map("updated_by")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@id([propertyId, department])
+  @@map("sc_dept_weights")
+}
+
+/// Tip điện tử của khách (thẻ, VietQR, chuyển khoản) thu hộ người lao động: Nợ 1121 / Có 3388; chia qua kỳ SC tháng
+model GuestTip {
+  id           String    @id @default(uuid()) @db.Uuid
+  propertyId   String    @map("property_id")
+  businessDate DateTime  @map("business_date") @db.Date
+  source       String
+  method       String
+  amount       BigInt
+  ref          String?
+  employeeId   String?   @map("employee_id") @db.Uuid
+  periodId     String?   @map("period_id") @db.Uuid
+  recordedBy   String    @map("recorded_by")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  voidedAt     DateTime? @map("voided_at")
+  voidedBy     String?   @map("voided_by")
+  voidReason   String?   @map("void_reason")
+  period       ScPeriod? @relation(fields: [periodId], references: [id], onDelete: Restrict, map: "guest_tips_period_fk")
+
+  @@index([propertyId, businessDate])
+  @@index([periodId])
+  @@map("guest_tips")
+}
+
+// ---------------------------------------------------------------- Phase 139: điều chuyển hàng trong cụm
+
+/// Đề xuất chuyển hàng từ cơ sở dư / có lô sắp hết hạn sang cơ sở thiếu (cùng cụm); cơ sở cho xác nhận thì lập phiếu chuyển kho
+model StockTransferProposal {
+  id              String    @id @default(uuid()) @db.Uuid
+  code            String    @unique
+  itemId          String    @map("item_id") @db.Uuid
+  fromPropertyId  String    @map("from_property_id")
+  fromWarehouseId String    @map("from_warehouse_id") @db.Uuid
+  toPropertyId    String    @map("to_property_id")
+  toWarehouseId   String    @map("to_warehouse_id") @db.Uuid
+  qty             Decimal   @db.Decimal(19, 4)
+  reason          String
+  earliestExpiry  DateTime? @map("earliest_expiry") @db.Date
+  status          String    @default("PROPOSED")
+  requestedBy     String    @map("requested_by")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  decidedBy       String?   @map("decided_by")
+  decidedAt       DateTime? @map("decided_at")
+  declineReason   String?   @map("decline_reason")
+  stockDocId      String?   @map("stock_doc_id") @db.Uuid
+
+  @@index([toPropertyId, status])
+  @@index([fromPropertyId, status])
+  @@index([itemId])
+  @@map("stock_transfer_proposals")
+}
+
+// ---------------------------------------------------------------- Phase 140: tỉ trọng kênh
+
+/// Ảnh chụp tỉ trọng doanh thu phòng theo kênh mỗi ngày (30 ngày qua, 60 ngày tới)
+model ChannelMixSnapshot {
+  id           String   @id @default(uuid()) @db.Uuid
+  propertyId   String   @map("property_id")
+  snapshotDate DateTime @map("snapshot_date") @db.Date
+  window       String
+  total        BigInt
+  roomNights   Int      @map("room_nights")
+  rows         Json
+  directBp     Int      @map("direct_bp")
+  topOta       String?  @map("top_ota")
+  topOtaBp     Int?     @map("top_ota_bp")
+  breaches     Json     @default("[]")
+  evaluated    Boolean
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@unique([propertyId, snapshotDate, window])
+  @@map("channel_mix_snapshots")
+}
+
+/// Cảnh báo phụ thuộc kênh: mở khi vượt ngưỡng, tự đóng khi hết vượt; quản lý doanh thu ghi kế hoạch xử lý
+model ChannelConcentrationAlert {
+  id          String    @id @default(uuid()) @db.Uuid
+  propertyId  String    @map("property_id")
+  key         String
+  window      String
+  kind        String
+  channel     String?
+  firstBp     Int       @map("first_bp")
+  lastBp      Int       @map("last_bp")
+  thresholdBp Int       @map("threshold_bp")
+  status      String    @default("OPEN")
+  openedAt    DateTime  @default(now()) @map("opened_at")
+  lastSeenOn  DateTime  @map("last_seen_on") @db.Date
+  ackBy       String?   @map("ack_by")
+  ackAt       DateTime? @map("ack_at")
+  ackNote     String?   @map("ack_note")
+  resolvedAt  DateTime? @map("resolved_at")
+
+  @@index([propertyId, status])
+  @@map("channel_concentration_alerts")
 }

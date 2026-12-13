@@ -2,7 +2,7 @@ import { revokeAllSessionsTx } from '../auth/session-store';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { EmploymentStatus, Prisma, ScPeriodStatus } from '@lc/db';
-import { allocate, fromDbDate } from '@lc/shared';
+import { DEFAULT_DEPT_WEIGHT_BP, fromDbDate, scPoints, splitPool, verifiedMinutes, type ScBasis } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
@@ -116,7 +116,7 @@ export class HrService {
     const { from, to } = monthRange(dto.month);
     try {
       const id = await this.prisma.$transaction(async (tx) => {
-        const p = await tx.scPeriod.create({ data: { propertyId, month: dto.month, retainBp: Math.round((dto.retainPct ?? 0) * 100), createdBy: u.username } });
+        const p = await tx.scPeriod.create({ data: { propertyId, month: dto.month, retainBp: Math.round((dto.retainPct ?? 0) * 100), basis: dto.basis ?? 'DAYS', createdBy: u.username } });
         const staff = await tx.employee.findMany({
           where: { propertyId, status: { not: EmploymentStatus.TERMINATED }, startDate: { lt: to }, OR: [{ endDate: null }, { endDate: { gte: from } }] },
           include: { grade: true },
@@ -127,7 +127,7 @@ export class HrService {
           await tx.scEntry.create({ data: { periodId: p.id, employeeId: e.id, coefBp: e.grade.coefBp, workDays: eligibleDays(e, from, to), kpiBp: 10000 } });
         }
         await this.compute(tx, p.id);
-        await this.audit.log(tx, { actor: u.username, propertyId, action: 'sc.period.create', entity: 'sc_period', entityId: p.id, after: { month: dto.month, retainBp: p.retainBp, staff: staff.length + left.length } });
+        await this.audit.log(tx, { actor: u.username, propertyId, action: 'sc.period.create', entity: 'sc_period', entityId: p.id, after: { month: dto.month, retainBp: p.retainBp, basis: p.basis, staff: staff.length + left.length } });
         return p.id;
       });
       return this.get(id);
@@ -166,24 +166,36 @@ export class HrService {
       const prop = await tx.property.findUniqueOrThrow({ where: { id: p.propertyId } });
       const { to } = monthRange(p.month);
       if (prop.businessDate < to) throw new ConflictException(`Tháng ${p.month} chưa chốt sổ hết (ngày kinh doanh hiện tại ${fromDbDate(prop.businessDate)}), chưa duyệt được`);
+      // Phase 138: chia theo giờ công thì bảng công tháng phải khoá (giờ công đã xác nhận)
+      if (p.basis === 'HOURS') {
+        const ts = await tx.timesheetPeriod.findUnique({ where: { propertyId_month: { propertyId: p.propertyId, month: p.month } } });
+        if (!ts?.lockedAt) throw new ConflictException({ statusCode: 409, code: 'TIMESHEET_NOT_LOCKED', message: `Bảng công tháng ${p.month.slice(5)}/${p.month.slice(0, 4)} chưa khoá: khoá bảng công trước khi duyệt chia theo giờ công` });
+      }
       const c = await this.compute(tx, id);
-      if (c.pool > 0n && c.totalPoints === 0n) throw new ConflictException('Chưa có ngày công nào để chia');
+      if ((c.pool > 0n || c.tipCollected > 0n) && c.totalPoints === 0n) throw new ConflictException(p.basis === 'HOURS' ? 'Chưa có giờ công nào để chia' : 'Chưa có ngày công nào để chia');
       await tx.scPeriod.update({ where: { id }, data: { status: ScPeriodStatus.APPROVED, approvedAt: new Date(), approvedBy: u.username } });
-      // Ghi sổ: quỹ phí phục vụ chuyển thành khoản phải trả người lao động, ngày cuối tháng
-      if (c.pool > 0n) {
+      // tip điện tử của tháng gắn vào kỳ này (sau đó không huỷ được)
+      await tx.guestTip.updateMany({ where: { propertyId: p.propertyId, businessDate: { gte: monthRange(p.month).from, lt: to }, voidedAt: null, periodId: null }, data: { periodId: id } });
+      // Ghi sổ: quỹ phí phục vụ và tip thu hộ chuyển thành khoản phải trả người lao động, ngày cuối tháng
+      if (c.pool > 0n || c.tipCollected > 0n) {
         const last = new Date(to.getTime() - 86400_000).toISOString().slice(0, 10);
+        const mm = `${p.month.slice(5)}/${p.month.slice(0, 4)}`;
+        const lines = [
+          ...(c.pool > 0n ? [{ account: '3388', debit: c.pool, description: `Quỹ phí phục vụ tháng ${mm}` }, { account: '334', credit: c.pool, description: `Quỹ phí phục vụ tháng ${mm}` }] : []),
+          ...(c.tipCollected > 0n ? [{ account: '3388', debit: c.tipCollected, description: `Tip điện tử của khách tháng ${mm}` }, { account: '334', credit: c.tipCollected, description: `Tip điện tử của khách tháng ${mm}` }] : []),
+        ];
         await this.ledger.postTx(tx, {
           voucherType: 'TH',
           postingDate: last,
           propertyId: p.propertyId,
-          description: `Phân bổ quỹ phí phục vụ tháng ${p.month.slice(5)}/${p.month.slice(0, 4)} cho nhân viên`,
+          description: `Phân bổ quỹ phí phục vụ${c.tipCollected > 0n ? ' và tip' : ''} tháng ${mm} cho nhân viên`,
           source: 'SC_POOL',
           sourceRef: `SC:${id}`,
           actor: u.username,
-          lines: [{ account: '3388', debit: c.pool }, { account: '334', credit: c.pool }],
+          lines,
         });
       }
-      await this.audit.log(tx, { actor: u.username, propertyId: p.propertyId, action: 'sc.period.approve', entity: 'sc_period', entityId: id, after: { pool: c.pool, collected: c.collected } });
+      await this.audit.log(tx, { actor: u.username, propertyId: p.propertyId, action: 'sc.period.approve', entity: 'sc_period', entityId: id, after: { pool: c.pool, collected: c.collected, basis: p.basis, tipCollected: c.tipCollected, tipPool: c.tipPool } });
     });
     return this.get(id);
   }
@@ -205,13 +217,15 @@ export class HrService {
       return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     const rows = [
-      ['Mã NV', 'Họ tên', 'Bộ phận', 'Chức danh', 'Bậc', 'Hệ số', 'Ngày công', 'KPI %', 'Điểm', 'Số tiền SC (VND)', 'Ghi chú'],
-      ...p.entries.map((e) => [e.employee.code, e.employee.fullName, e.employee.department, e.employee.position, e.employee.grade.code, (e.coefBp / 10000).toFixed(2), e.workDays, e.kpiBp / 100, e.points, e.amount, e.note ?? '']),
+      ['Mã NV', 'Họ tên', 'Bộ phận', 'Chức danh', 'Bậc', 'Hệ số', p.basis === 'HOURS' ? 'Giờ công' : 'Ngày công', 'Vắng không phép', 'Trọng số bộ phận', 'KPI %', 'Điểm', 'Số tiền SC (VND)', 'Tip (VND)', 'Trong đó tip đích danh', 'Tổng chịu thuế TNCN', 'Ghi chú'],
+      ...p.entries.map((e) => [e.employee.code, e.employee.fullName, e.employee.department, e.employee.position, e.employee.grade.code, (e.coefBp / 10000).toFixed(2), p.basis === 'HOURS' ? Math.round(e.workMinutes / 6) / 10 : e.workDays, e.absentDays, p.basis === 'HOURS' ? (e.deptWeightBp / 10000).toFixed(2) : '', e.kpiBp / 100, e.points, e.amount, e.tipAmount, e.tipDirect, e.amount + e.tipAmount, e.note ?? '']),
       [],
-      ['Phí phục vụ thu trong tháng', '', '', '', '', '', '', '', '', p.collected],
-      ['Giữ lại', `${p.retainBp / 100}%`, '', '', '', '', '', '', '', p.retained],
-      ['Tổng chia', '', '', '', '', '', '', '', p.totalPoints, p.pool],
-      ['Bút toán gợi ý', 'Nợ 3388 / Có 334', '', '', '', '', '', '', '', p.pool],
+      ['Cách chia', p.basis === 'HOURS' ? 'Theo giờ công đã chấm (bảng công đã khoá)' : 'Theo ngày công'],
+      ['Phí phục vụ thu trong tháng', '', '', '', '', '', '', '', '', '', '', p.collected],
+      ['Giữ lại', `${p.retainBp / 100}%`, '', '', '', '', '', '', '', '', '', p.retained],
+      ['Tổng chia SC', '', '', '', '', '', '', '', '', '', p.totalPoints, p.pool],
+      ['Tip điện tử trong tháng', '', '', '', '', '', '', '', '', '', '', '', p.tipCollected, p.tipDirect],
+      ['Bút toán gợi ý', 'Nợ 3388 / Có 334', '', '', '', '', '', '', '', '', '', p.pool + p.tipCollected],
     ];
     return {
       grid: rows as unknown[][],
@@ -223,17 +237,34 @@ export class HrService {
   }
 
   private async compute(tx: Tx, id: string) {
-    const p = await tx.scPeriod.findUniqueOrThrow({ where: { id }, include: { entries: { orderBy: { id: 'asc' } } } });
+    const p = await tx.scPeriod.findUniqueOrThrow({ where: { id }, include: { entries: { orderBy: { id: 'asc' }, include: { employee: { select: { department: true } } } } } });
     const { from, to } = monthRange(p.month);
     const agg = await tx.folioLine.aggregate({ where: { propertyId: p.propertyId, businessDate: { gte: from, lt: to }, nightAuditId: { not: null } }, _sum: { serviceCharge: true } });
     const collected = agg._sum.serviceCharge ?? 0n;
     const pool = collected > 0n ? collected - (collected * BigInt(p.retainBp)) / 10000n : 0n;
-    const points = p.entries.map((e) => BigInt(e.coefBp) * tenths(e.workDays) * BigInt(e.kpiBp));
-    const totalPoints = points.reduce((a, b) => a + b, 0n);
-    const amounts = totalPoints > 0n ? allocate(pool, points) : points.map(() => 0n);
-    for (const [i, e] of p.entries.entries()) await tx.scEntry.update({ where: { id: e.id }, data: { points: points[i], amount: amounts[i] } });
-    await tx.scPeriod.update({ where: { id }, data: { collected, pool, totalPoints, computedAt: new Date() } });
-    return { collected, pool, totalPoints };
+    const basis = p.basis as ScBasis;
+    // Phase 138: giờ công đã chấm (ngày có mặt), ngày vắng không phép, trọng số bộ phận lấy lại mỗi lần tính cho tới khi duyệt
+    const extra = new Map<string, { workMinutes: number; absentDays: number; deptWeightBp: number }>();
+    if (basis === 'HOURS') {
+      const weights = new Map((await tx.scDeptWeight.findMany({ where: { propertyId: p.propertyId } })).map((w) => [w.department, w.weightBp]));
+      const att = await tx.attendance.findMany({ where: { employeeId: { in: p.entries.map((e) => e.employeeId) }, date: { gte: from, lt: to } }, select: { employeeId: true, status: true, workedMinutes: true, workDays: true } });
+      for (const e of p.entries) {
+        const v = verifiedMinutes(att.filter((a) => a.employeeId === e.employeeId).map((a) => ({ status: a.status, workedMinutes: a.workedMinutes, workDays: Number(a.workDays) })));
+        extra.set(e.id, { workMinutes: v.minutes, absentDays: v.absentDays, deptWeightBp: weights.get(e.employee.department) ?? DEFAULT_DEPT_WEIGHT_BP });
+      }
+    }
+    const points = p.entries.map((e) => {
+      const x = extra.get(e.id);
+      return scPoints({ employeeId: e.employeeId, coefBp: e.coefBp, deptWeightBp: x?.deptWeightBp ?? e.deptWeightBp, workMinutes: x?.workMinutes ?? e.workMinutes, workDaysTenths: tenths(e.workDays), kpiBp: e.kpiBp }, basis);
+    });
+    const tips = await tx.guestTip.findMany({ where: { propertyId: p.propertyId, businessDate: { gte: from, lt: to }, voidedAt: null }, select: { amount: true, employeeId: true } });
+    const split = splitPool(p.entries.map((e, i) => ({ employeeId: e.employeeId, points: points[i] })), pool, tips);
+    for (const [i, e] of p.entries.entries()) {
+      const r = split.rows[i];
+      await tx.scEntry.update({ where: { id: e.id }, data: { points: r.points, amount: r.amount, tipAmount: r.tipAmount, tipDirect: r.tipDirect, ...(extra.get(e.id) ?? {}) } });
+    }
+    await tx.scPeriod.update({ where: { id }, data: { collected, pool, totalPoints: split.totalPoints, tipCollected: split.tipCollected, tipPool: split.tipPool, tipDirect: split.tipDirect, computedAt: new Date() } });
+    return { collected, pool, totalPoints: split.totalPoints, tipCollected: split.tipCollected, tipPool: split.tipPool };
   }
 
   private async lockDraft(tx: Tx, id: string) {

@@ -279,7 +279,7 @@ export class PayrollService {
     const skipped: { code: string; fullName: string; reason: string }[] = [];
     for (const r of ts.rows) {
       const c = contracts.find((x) => x.employeeId === r.employee.id) ?? null;
-      const scAmount = sc?.status === ScPeriodStatus.APPROVED ? sum(sc.entries.filter((x) => x.employeeId === r.employee.id), (x) => x.amount) : 0n;
+      const scAmount = sc?.status === ScPeriodStatus.APPROVED ? sum(sc.entries.filter((x) => x.employeeId === r.employee.id), (x) => x.amount + x.tipAmount) : 0n; // Phase 138: SC + tip đã chia (thu nhập từ tiền lương, tiền công)
       if (!c && (scAmount === 0n || !cfg.includeSc)) {
         skipped.push({ code: r.employee.code, fullName: r.employee.fullName, reason: 'Chưa có hợp đồng lao động' });
         continue;

@@ -4,7 +4,8 @@ import { useConfirm } from '@/components/pms/confirm';
 import { useEffect, useState, useTransition } from 'react';
 import { vnd, type ScGrade, type ScPeriod } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { approve, createEmployee, createPeriod, recompute, saveEntries, updateEmployee } from './actions';
+import { approve, createEmployee, createPeriod, recompute, recordTip, saveEntries, saveWeights, updateEmployee, voidTip } from './actions';
+import { MoneyInput } from '@/components/ui/input';
 import { ui } from '@/lib/ui';
 
 const input = ui.input;
@@ -14,6 +15,7 @@ const ghost = ui.ghost;
 export function NewPeriod({ propertyId, defaultMonth }: { propertyId: string; defaultMonth: string }) {
   const [month, setMonth] = useState(defaultMonth);
   const [retain, setRetain] = useState('0');
+  const [basis, setBasis] = useState<'DAYS' | 'HOURS'>('DAYS');
   const [err, setErr] = useState('');
   const [pending, start] = useTransition();
   return (
@@ -21,8 +23,14 @@ export function NewPeriod({ propertyId, defaultMonth }: { propertyId: string; de
       <div className="font-medium">Tạo kỳ chia</div>
       <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={input} />
       <label className="flex items-center gap-2">Giữ lại <input type="text" inputMode="decimal" value={retain} onChange={(e) => setRetain(e.target.value.replace(',', '.').replace(/[^\d.]/g, ''))} className={cn(input, 'w-20 text-right')} />%</label>
+      <label className="block text-xs">Cách chia
+        <select value={basis} onChange={(e) => setBasis(e.target.value as 'DAYS' | 'HOURS')} className={cn(input, 'block')}>
+          <option value="DAYS">Theo ngày công (nhập tay)</option>
+          <option value="HOURS">Theo giờ công đã chấm × trọng số bộ phận</option>
+        </select>
+      </label>
       <button disabled={pending || !month || !(Number(retain) >= 0 && Number(retain) <= 100)} className={cn(primary, 'w-full')} onClick={() => start(async () => {
-        const r = await createPeriod(propertyId, month, Number(retain) || 0);
+        const r = await createPeriod(propertyId, month, Number(retain) || 0, basis);
         if (r?.error) setErr(r.error);
       })}>Tạo và tính quỹ</button>
       {err && <p className="text-destructive">{err}</p>}
@@ -65,13 +73,15 @@ export function PeriodTable({ period, canEdit }: { period: ScPeriod; canEdit: bo
     else setMsg(ok);
   });
   const total = period.entries.reduce((a, e) => a + BigInt(e.amount), 0n);
+  const hours = period.basis === 'HOURS';
+  const tips = BigInt(period.tipCollected ?? '0') > 0n;
 
   return (
     <div className="space-y-3">
       <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-sm">
           <thead className="bg-muted text-left text-xs text-muted-foreground">
-            <tr><th className="px-3 py-2">Nhân viên</th><th>Bộ phận</th><th>Bậc</th><th className="text-right">Hệ số</th><th className="w-24 text-right">Ngày công</th><th className="w-24 text-right">KPI %</th><th className="text-right">Tỷ lệ</th><th className="px-3 text-right">Số tiền</th><th className="px-3">Ghi chú</th></tr>
+            <tr><th className="px-3 py-2">Nhân viên</th><th>Bộ phận</th><th>Bậc</th><th className="text-right">Hệ số</th>{hours ? <><th className="text-right">Giờ công</th><th className="text-right">Vắng</th><th className="text-right">Trọng số</th></> : <th className="w-24 text-right">Ngày công</th>}<th className="w-24 text-right">KPI %</th><th className="text-right">Tỷ lệ</th><th className="px-3 text-right">Số tiền SC</th>{tips && <th className="px-3 text-right">Tip</th>}<th className="px-3">Ghi chú</th></tr>
           </thead>
           <tbody>
             {period.entries.map((e) => {
@@ -84,17 +94,24 @@ export function PeriodTable({ period, canEdit }: { period: ScPeriod; canEdit: bo
                   <td>{e.employee.department}</td>
                   <td>{e.employee.grade.code}</td>
                   <td className="text-right tabular-nums">{(e.coefBp / 10000).toFixed(2)}</td>
-                  <td className="text-right">{canEdit ? <input type="text" inputMode="decimal" aria-label={`Ngày công ${e.employee.fullName}`} aria-invalid={!!b.workDays || undefined} title={b.workDays || undefined} value={r.workDays} onChange={(ev) => set(e.employeeId, 'workDays', numIn(ev.target.value))} onFocus={(ev) => ev.target.select()} className={cn('h-11 w-20 rounded border px-2 text-right', b.workDays ? 'border-destructive' : 'border-border')} /> : Number(e.workDays)}</td>
+                  {hours ? (
+                    <>
+                      <td className="text-right tabular-nums">{String(Math.round(e.workMinutes / 6) / 10).replace('.', ',')}</td>
+                      <td className="text-right tabular-nums">{e.absentDays || ''}</td>
+                      <td className="text-right tabular-nums">{(e.deptWeightBp / 10000).toFixed(2).replace('.', ',')}</td>
+                    </>
+                  ) : <td className="text-right">{canEdit ? <input type="text" inputMode="decimal" aria-label={`Ngày công ${e.employee.fullName}`} aria-invalid={!!b.workDays || undefined} title={b.workDays || undefined} value={r.workDays} onChange={(ev) => set(e.employeeId, 'workDays', numIn(ev.target.value))} onFocus={(ev) => ev.target.select()} className={cn('h-11 w-20 rounded border px-2 text-right', b.workDays ? 'border-destructive' : 'border-border')} /> : Number(e.workDays)}</td>}
                   <td className="text-right">{canEdit ? <input type="text" inputMode="numeric" aria-label={`KPI ${e.employee.fullName}`} aria-invalid={!!b.kpiPct || undefined} title={b.kpiPct || undefined} value={r.kpiPct} onChange={(ev) => set(e.employeeId, 'kpiPct', ev.target.value.replace(/\D/g, ''))} onFocus={(ev) => ev.target.select()} className={cn('h-11 w-20 rounded border px-2 text-right', b.kpiPct ? 'border-destructive' : 'border-border')} /> : e.kpiBp / 100}</td>
                   <td className="text-right tabular-nums text-muted-foreground">{share.toFixed(2)}%</td>
                   <td className="px-3 text-right font-medium tabular-nums">{vnd(e.amount)}</td>
+                  {tips && <td className="px-3 text-right tabular-nums">{vnd(e.tipAmount)}{BigInt(e.tipDirect) > 0n && <span className="block text-xs text-muted-foreground">đích danh {vnd(e.tipDirect)}</span>}</td>}
                   <td className="px-3">{canEdit ? <input value={r.note} onChange={(ev) => set(e.employeeId, 'note', ev.target.value)} className="w-full min-w-28 rounded border border-border px-2 py-1 text-xs" /> : e.note}</td>
                 </tr>
               );
             })}
           </tbody>
           <tfoot>
-            <tr className="border-t-2 border-border font-semibold"><td className="px-3 py-2" colSpan={7}>Tổng {period.entries.length} người</td><td className="px-3 text-right tabular-nums">{vnd(total.toString())} ₫</td><td /></tr>
+            <tr className="border-t-2 border-border font-semibold"><td className="px-3 py-2" colSpan={hours ? 9 : 7}>Tổng {period.entries.length} người</td><td className="px-3 text-right tabular-nums">{vnd(total.toString())} ₫</td>{tips && <td className="px-3 text-right tabular-nums">{vnd(period.tipCollected)} ₫</td>}<td /></tr>
           </tfoot>
         </table>
       </div>
@@ -174,5 +191,107 @@ export function EmployeeStatus({ id, status }: { id: string; status: string }) {
       </select>
       {err && <span className="text-xs text-destructive" title={err}>!</span>}
     </span>
+  );
+}
+
+const TIP_SOURCES = [['FNB', 'Nhà hàng, quầy bar'], ['FOLIO', 'Lễ tân (folio)'], ['SPA', 'Spa'], ['OTHER', 'Khác']] as const;
+const TIP_METHODS = [['CARD', 'Thẻ'], ['VIETQR', 'VietQR'], ['BANK_TRANSFER', 'Chuyển khoản']] as const;
+
+/** Phase 138: ghi tip điện tử của khách (thẻ, VietQR, chuyển khoản). Tiền mặt nhân viên nhận tay, không ghi ở đây. */
+export function TipForm({ propertyId, employees }: { propertyId: string; employees: { id: string; label: string }[] }) {
+  const [source, setSource] = useState('FNB');
+  const [method, setMethod] = useState('CARD');
+  const [amount, setAmount] = useState('');
+  const [ref, setRef] = useState('');
+  const [employeeId, setEmployee] = useState('');
+  const [err, setErr] = useState('');
+  const [ok, setOk] = useState(false);
+  const [pending, start] = useTransition();
+  const valid = /^[1-9]\d*$/.test(amount);
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2 rounded-lg border border-border p-3 text-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        start(async () => {
+          const r = await recordTip(propertyId, { source, method, amount, ref: ref.trim() || undefined, employeeId: employeeId || undefined });
+          setErr(r.error ?? '');
+          setOk(!r.error);
+          if (!r.error) { setAmount(''); setRef(''); setEmployee(''); }
+        });
+      }}
+    >
+      <label className="block text-xs">Bộ phận nhận
+        <select className={cn(input, 'block w-44')} value={source} onChange={(e) => setSource(e.target.value)}>{TIP_SOURCES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+      </label>
+      <label className="block text-xs">Hình thức
+        <select className={cn(input, 'block w-36')} value={method} onChange={(e) => setMethod(e.target.value)}>{TIP_METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+      </label>
+      <label className="block text-xs">Số tiền<div className="w-36"><MoneyInput value={amount} onValueChange={setAmount} aria-label="Số tiền tip" /></div></label>
+      <label className="block text-xs">Số giao dịch, số hoá đơn
+        <input className={cn(input, 'block w-40')} value={ref} onChange={(e) => setRef(e.target.value)} maxLength={120} />
+      </label>
+      <label className="block text-xs">Khách tip đích danh (bỏ trống = vào quỹ chung)
+        <select className={cn(input, 'block w-60')} value={employeeId} onChange={(e) => setEmployee(e.target.value)}>
+          <option value="">Quỹ tip chung</option>
+          {employees.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+        </select>
+      </label>
+      <button className={primary} disabled={pending || !valid}>Ghi tip</button>
+      {ok && <span className="text-xs text-success">Đã ghi: Nợ 1121 / Có 3388</span>}
+      {err && <span className="w-full text-xs text-destructive">{err}</span>}
+    </form>
+  );
+}
+
+export function VoidTip({ id, subject }: { id: string; subject: string }) {
+  const ask = useConfirm();
+  const [err, setErr] = useState('');
+  const [pending, start] = useTransition();
+  return (
+    <span>
+      <button className={ui.small} disabled={pending} onClick={async () => {
+        const ok = await ask({ action: 'hr.tip_void', subject, details: ['Ghi bút toán đảo Nợ 3388 / Có 1121', 'Dòng tip đã chia trong kỳ đã duyệt thì không huỷ được'], danger: true });
+        if (!ok?.reason) return;
+        start(async () => setErr((await voidTip(id, ok.reason!)).error ?? ''));
+      }}>Huỷ</button>
+      {err && <span className="block text-xs text-destructive">{err}</span>}
+    </span>
+  );
+}
+
+/** Trọng số bộ phận (1,00 = bình thường; 0,10 đến 3,00) dùng khi chia theo giờ công */
+export function WeightsForm({ propertyId, rows }: { propertyId: string; rows: { department: string; weightBp: number; configured: boolean }[] }) {
+  const init = () => Object.fromEntries(rows.map((r) => [r.department, String(r.weightBp / 10000).replace('.', ',')]));
+  const [vals, setVals] = useState<Record<string, string>>(init);
+  const [err, setErr] = useState('');
+  const [ok, setOk] = useState(false);
+  const [pending, start] = useTransition();
+  const bp = (v: string) => Math.round(Number(v.replace(',', '.')) * 10000);
+  const bad = (v: string) => !(bp(v) >= 1000 && bp(v) <= 30000);
+  const invalid = rows.some((r) => bad(vals[r.department] ?? ''));
+  if (!rows.length) return <p className="text-sm text-muted-foreground">Chưa có nhân viên nào nên chưa có bộ phận.</p>;
+  return (
+    <div className="space-y-2 text-sm">
+      <table className="text-sm">
+        <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 pr-6">Bộ phận</th><th className="text-right">Trọng số</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.department} className="border-t border-border">
+              <td className="py-1 pr-6">{r.department}{!r.configured && <span className="block text-xs text-muted-foreground">mặc định</span>}</td>
+              <td className="text-right"><input inputMode="decimal" aria-label={`Trọng số ${r.department}`} aria-invalid={bad(vals[r.department] ?? '') || undefined} value={vals[r.department] ?? ''} onChange={(e) => setVals((v) => ({ ...v, [r.department]: e.target.value.replace(/[^\d,.]/g, '') }))} className={cn(input, 'w-20 text-right', bad(vals[r.department] ?? '') && 'border-destructive')} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <button className={primary} disabled={pending || invalid} onClick={() => start(async () => {
+        const r = await saveWeights(propertyId, rows.map((x) => ({ department: x.department, weightBp: bp(vals[x.department]) })));
+        setErr(r.error ?? '');
+        setOk(!r.error);
+      })}>Lưu trọng số</button>
+      {invalid && <p className="text-xs text-destructive">Trọng số từ 0,1 đến 3.</p>}
+      {ok && <span className="ml-2 text-xs text-success">Đã lưu. Kỳ chia nháp theo giờ công tính lại khi bấm Cập nhật quỹ.</span>}
+      {err && <p className="text-xs text-destructive">{err}</p>}
+    </div>
   );
 }
