@@ -4,6 +4,7 @@ import { fromDbDate, PRIVACY_SLA_HOURS, privacyDueAt } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
+import { anonymizeOmnichannelTx } from '../omnichannel/anonymize';
 
 const ACTIVE: ReservationStatus[] = [ReservationStatus.TENTATIVE, ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN];
 /** Thời gian giữ dữ liệu cá nhân của khách sau lần lưu trú cuối, mặc định 36 tháng. Đổi bằng biến môi trường GUEST_RETENTION_MONTHS. */
@@ -167,13 +168,16 @@ export class PrivacyService {
     // Hộp thư đi: xoá số điện thoại/email đã dùng, tin chưa gửi thì huỷ
     await tx.guestMessage.updateMany({ where: { reservationId: { in: resIds }, status: 'QUEUED' }, data: { status: 'SKIPPED', error: 'Khách đã được ẩn danh' } });
     await tx.guestMessage.updateMany({ where: { reservationId: { in: resIds } }, data: { recipient: null } });
+    // Phase 165–168: hộp thư khách (tin nhắn, số điện thoại, tên hiển thị), nhận phòng trước (ghi chú, chuyến bay), mã mời quay lại chưa dùng
+    const convos = await anonymizeOmnichannelTx(tx, guestId);
+    await tx.prearrivalCheckin.updateMany({ where: { reservationId: { in: resIds } }, data: { note: null, arrivalFlight: null, eta: null } });
     await this.audit.log(tx, {
       actor,
       propertyId: g.reservations[0]?.propertyId,
       action: 'privacy.anonymize',
       entity: 'guest',
       entityId: guestId,
-      after: { reason, reservations: resIds.length, occupants: occ.count, spa: spa.count, fnb: fnb.count, guestRequests: reqs.count, preferences: prefs.count },
+      after: { reason, reservations: resIds.length, occupants: occ.count, spa: spa.count, fnb: fnb.count, guestRequests: reqs.count, preferences: prefs.count, conversations: convos },
       sensitive: true,
     });
     return { id: guestId, anonymizedAt: now, alias, reservations: resIds.length, occupants: occ.count };

@@ -203,10 +203,14 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 | 158 | Vận hành nhiều cơ sở | Truy xuất hai chiều lô nước: nhật ký RO / UV / ozone theo ca (lô đạt cần nhật ký đạt), lô vật tư, kiểm nghiệm ↔ từng nơi nhận; tra ngược lô vật tư; thu hồi một lần bấm khoá số còn lại, lập danh sách nơi nhận có mã băm, báo cơ sở nhận, ghi kết quả từng nơi, đóng khi đủ | #123 | Chờ gộp | hardening-41, vitest phase-157-160 |
 | 159 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Vị trí then chốt (kế toán trưởng, kiểm toán đêm, trưởng buồng phòng, trưởng kỹ thuật, trưởng xưởng) có người phụ trách và người dự phòng có chứng nhận, cờ thiếu dự phòng và cảnh báo hằng tháng; quyền thay có thời hạn, có nhật ký, tự hết hiệu lực | #123 | Chờ gộp | hardening-41, vitest phase-157-160 |
 | 160 | Bảo mật và kiểm soát | Sổ rủi ro doanh nghiệp: chỉ báo sống từ các sổ kiểm soát theo 5 nhóm (tài chính thuế, pháp lý, vận hành, an ninh dữ liệu, cung ứng xưởng), điểm khả năng × ảnh hưởng, bản đồ nhiệt theo cơ sở / pháp nhân / chuỗi; rủi ro ghi tay có người chịu trách nhiệm, hạn rà soát, lịch sử chỉ thêm | #123 | Chờ gộp | hardening-41, vitest phase-157-160 |
-| 161 | Tài chính và thuế | Ngân sách trước khai trương / cải tạo ngoài P&L vận hành (hoá đơn nhà thầu chỉ ghi 241x / 242 / 211 / 213); bốn cổng nghiệm thu bàn giao mặt bằng → hoàn thiện 50% → chạy thử cơ điện → nghiệm thu hoàn thành, nghiệm thu theo thứ tự mới trả nhà thầu; bảng giải ngân | PR này | Chờ gộp | hardening-42, vitest phase-161-164 |
-| 162 | Bảo mật và kiểm soát | Cổng sẵn sàng khai trương: giấy phép kinh doanh, PCCC, ANTT, VSATTP, chạy thử PMS / OTA / VietQR có bằng chứng tự kiểm, quản trị toàn chuỗi ký từng hạng mục; chưa đủ thì không chuyển cơ sở sang hoạt động | PR này | Chờ gộp | hardening-42 |
-| 163 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Giữ lại 5–10% trên hoá đơn nhà thầu, chặn khi trả 331; lỗi công trình trong hạn bảo hành; chỉ trả tiền giữ lại khi qua hạn bảo hành và không còn lỗi mở, nhật ký nhạy cảm | PR này | Chờ gộp | hardening-42, vitest phase-161-164 |
-| 164 | Vận hành nhiều cơ sở | Mở bán dần theo giai đoạn (30% → 60% → 100% số phòng) chặn ở mọi đường giữ phòng, không bán vượt khi đang mở bán dần; kế hoạch tuyển trước khai trương theo bộ phận và mốc, cảnh báo thiếu người | PR này | Chờ gộp | hardening-42, vitest phase-161-164 |
+| 161 | Tài chính và thuế | Ngân sách trước khai trương / cải tạo ngoài P&L vận hành (hoá đơn nhà thầu chỉ ghi 241x / 242 / 211 / 213); bốn cổng nghiệm thu bàn giao mặt bằng → hoàn thiện 50% → chạy thử cơ điện → nghiệm thu hoàn thành, nghiệm thu theo thứ tự mới trả nhà thầu; bảng giải ngân | #124 | Chờ gộp | hardening-42, vitest phase-161-164 |
+| 162 | Bảo mật và kiểm soát | Cổng sẵn sàng khai trương: giấy phép kinh doanh, PCCC, ANTT, VSATTP, chạy thử PMS / OTA / VietQR có bằng chứng tự kiểm, quản trị toàn chuỗi ký từng hạng mục; chưa đủ thì không chuyển cơ sở sang hoạt động | #124 | Chờ gộp | hardening-42 |
+| 163 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Giữ lại 5–10% trên hoá đơn nhà thầu, chặn khi trả 331; lỗi công trình trong hạn bảo hành; chỉ trả tiền giữ lại khi qua hạn bảo hành và không còn lỗi mở, nhật ký nhạy cảm | #124 | Chờ gộp | hardening-42, vitest phase-161-164 |
+| 164 | Vận hành nhiều cơ sở | Mở bán dần theo giai đoạn (30% → 60% → 100% số phòng) chặn ở mọi đường giữ phòng, không bán vượt khi đang mở bán dần; kế hoạch tuyển trước khai trương theo bộ phận và mốc, cảnh báo thiếu người | #124 | Chờ gộp | hardening-42, vitest phase-161-164 |
+| 165 | Vận hành nhiều cơ sở | Hộp thư khách hợp nhất Zalo OA / WhatsApp / chat web, kiểm chữ ký webhook, tự gắn hồ sơ khách, trả lời trong khung kênh cho phép, STOP ngừng nhận tin | PR này | Chờ gộp | hardening-43, vitest phase-165-168 |
+| 166 | Vận hành nhiều cơ sở | Giữ phòng 15 phút kèm mã VietQR cọc gửi ngay vào cuộc trò chuyện; tiền về tự xác nhận, hết giờ tự nhả | PR này | Chờ gộp | hardening-43 |
+| 167 | Bảo mật và kiểm soát | Liên kết nhận phòng trước: khách tự khai giấy tờ (điền sẵn khai báo lưu trú, lễ tân vẫn đối chiếu), giờ đến, xe đón, spa | PR này | Chờ gộp | hardening-43 |
+| 168 | Tài chính và thuế | Mời khách cũ quay lại sau 90 / 180 ngày bằng mã riêng chỉ dùng kênh trực tiếp, đo tỉ lệ đổi mã và hoa hồng OTA tránh được | PR này | Chờ gộp | hardening-43, vitest phase-165-168 |
 
 ## Không làm theo quy tắc dự án (tóm tắt)
 
@@ -219,7 +223,7 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 
 - `node packages/db/scripts/check-migrations.mjs` (migration không phá dữ liệu, không khoá bảng), `prisma validate`.
 - `tsc --noEmit` cho api, web, mcp; `next build`; vitest `@lc/shared`.
-- Jest từng bộ `apps/api/test/*.spec.ts` (hardening-2 … hardening-42 và các bộ nghiệp vụ).
+- Jest từng bộ `apps/api/test/*.spec.ts` (hardening-2 … hardening-43 và các bộ nghiệp vụ).
 - E2E Playwright `e2e/` (5 luồng doanh thu).
 - Kịch bản CI: `check-secrets`, `check-licenses`, `check-date-format`, `check-web-listeners`, `check-console`, `check-print-i18n`, `check-unused-deps`, `check-env-example`.
 

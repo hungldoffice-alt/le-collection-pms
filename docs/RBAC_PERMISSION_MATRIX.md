@@ -74,7 +74,7 @@ Mức xác nhận trên giao diện (hộp thoại, gõ lại mã, lý do) xem `
 
 ## 5. Mã quyền chi tiết × vai trò mặc định
 
-Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh có thể thêm / bớt quyền so với mặc định của vai trò.
+Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 13/12/2026). Chức danh có thể thêm / bớt quyền so với mặc định của vai trò.
 `ADMIN` có mọi quyền; `VIEWER` và `EXTERNAL_AUDITOR` không có mã quyền ghi nào.
 | Mã quyền | Ý nghĩa | MG | FO | AC | HK | SPA | FNB | SA | ST | HR |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -308,3 +308,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `RM.RAMP` | Mở bán dần sau khai trương: giai đoạn phần trăm phòng được bán mỗi đêm (30% → 60% → 100%) | ✓ |  |  |  |  |  |  |  |  |
 | `HR.PREOPENING` | Kế hoạch tuyển dụng trước khai trương theo bộ phận và mốc cần đủ người | ✓ |  |  |  |  |  |  |  | ✓ |
 | `FA.CAPEX.RETENTION` | Trả tiền giữ lại bảo hành công trình cho nhà thầu (qua hạn bảo hành, không còn lỗi mở) | ✓ |  | ✓ |  |  |  |  |  |  |
+| `FO.INBOX` | Hộp thư khách: đọc, trả lời tin Zalo OA / WhatsApp / chat web, gắn hồ sơ khách, xem phòng trống | ✓ | ✓ |  |  |  |  | ✓ |  |  |
+| `FO.SOFTHOLD` | Giữ phòng 15 phút kèm mã VietQR đặt cọc, nhả phòng giữ sớm | ✓ | ✓ |  |  |  |  | ✓ |  |  |
+| `FO.PREARRIVAL` | Nhận phòng trước: gửi lại liên kết, xem khách tự khai giấy tờ, giờ đến, xe đón, spa | ✓ | ✓ |  |  |  |  |  |  |  |
+| `SM.WINBACK` | Mời khách cũ quay lại đặt trực tiếp: bật chương trình, chọn khuyến mãi, xem tỉ lệ đổi mã | ✓ |  |  |  |  |  | ✓ |  |  |

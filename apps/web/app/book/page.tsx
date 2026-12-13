@@ -1,6 +1,7 @@
 import { BrandLogo } from '@/components/pms/brand';
 import { API_URL, type Property } from '@/lib/api';
 import { BookingFlow } from './booking-flow';
+import { WebChat } from './web-chat';
 
 /** Trang đặt phòng công khai cho khách (nhúng vào website hoặc gửi link). */
 type BookProp = Pick<Property, 'id' | 'name'> & { heroImage?: { url: string; thumbUrl: string; alt: string; width: number | null; height: number | null } | null };
@@ -21,6 +22,7 @@ export default async function BookPage({ searchParams }: { searchParams: SP }) {
         <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Đặt phòng Le Collection</h1>
       </div>
       <BookingFlow properties={props} utm={utm} />
+      <WebChat properties={props.map((p) => ({ id: p.id, name: p.name }))} />
     </div>
   );
 }

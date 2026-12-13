@@ -9,6 +9,7 @@ import { FolioService } from '../folio/folio.service';
 import { PrismaService, Tx, isUniqueViolation } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { BankTxn } from './providers';
+import { convertSoftHoldTx } from '../omnichannel/soft-hold-convert';
 
 export function bankConfig() {
   return {
@@ -126,6 +127,8 @@ export class PaymentsService {
     // Phase 37: đặt online chờ chuyển khoản đã nhận tiền thì bỏ hạn giữ phòng (không bị tự huỷ nữa).
     // Tiền về sau khi đã tự huỷ vẫn ghi vào folio (không mất tiền) và ghi nhật ký để lễ tân khôi phục đặt phòng hoặc hoàn tiền.
     if (folio.reservationId) {
+      // Phase 166: giữ phòng chờ cọc từ hộp thư khách nhận được tiền thì xác nhận đặt phòng (khoá payment_requests → soft_holds như bộ quét)
+      await convertSoftHoldTx(tx, folio.reservationId, this.audit);
       const r = await tx.reservation.findUnique({ where: { id: folio.reservationId }, select: { id: true, status: true, holdExpiresAt: true, propertyId: true, code: true } });
       if (r?.holdExpiresAt && r.status === 'CONFIRMED') await tx.reservation.update({ where: { id: r.id }, data: { holdExpiresAt: null } });
       if (r?.status === 'CANCELLED') await this.audit.log(tx, { actor: 'bank-webhook', propertyId: r.propertyId, action: 'reservation.late_payment', entity: 'reservation', entityId: r.id, after: { code: r.code, amount: t.amount.toString(), paymentRef: ref } });

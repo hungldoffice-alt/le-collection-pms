@@ -1,4 +1,4 @@
-import { Grid3x3, FileSignature, WashingMachine, Hourglass, Droplets, Shuffle, ChartPie, FileLock2, Link2, BadgeAlert, BookLock, CalendarClock, Shirt, Award, HeartPulse, Network, ListOrdered, CookingPot, Coffee, ShoppingBasket, Fingerprint, Workflow, ClipboardCheck, PhoneCall, Shrink, Fuel, PiggyBank, ArrowLeftRight, Percent, Radar, SearchCheck, Split, Zap, BarChart3, Wrench, Sunrise, Target, AlarmClock, FileOutput, Hammer, NotebookPen, ShieldPlus, Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
+import { Inbox, ClipboardSignature, Repeat2, Grid3x3, FileSignature, WashingMachine, Hourglass, Droplets, Shuffle, ChartPie, FileLock2, Link2, BadgeAlert, BookLock, CalendarClock, Shirt, Award, HeartPulse, Network, ListOrdered, CookingPot, Coffee, ShoppingBasket, Fingerprint, Workflow, ClipboardCheck, PhoneCall, Shrink, Fuel, PiggyBank, ArrowLeftRight, Percent, Radar, SearchCheck, Split, Zap, BarChart3, Wrench, Sunrise, Target, AlarmClock, FileOutput, Hammer, NotebookPen, ShieldPlus, Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
 import { permImplies } from './perm';
 import type { Me } from './api';
 
@@ -52,7 +52,9 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/night-audit', label: 'Kiểm toán đêm', icon: MoonStar, roles: [FO, AC, MG] },
       { href: '/requests', label: 'Yêu cầu khách', icon: BellRing, roles: [FO, MG, HK, FNB, SPA] },
       { href: '/announcements', label: 'Phát thông báo ra loa', icon: Megaphone, roles: [FO, MG, HK, FNB], perm: 'SYS.ANNOUNCE' },
+      { href: '/guest-inbox', label: 'Hộp thư khách (Zalo, WhatsApp, chat)', icon: Inbox, roles: [FO, MG, SA], perm: 'FO.INBOX' },
       { href: '/messages', label: 'Tin nhắn khách', icon: MessagesSquare, roles: [FO, MG, SA] },
+      { href: '/prearrival', label: 'Nhận phòng trước', icon: ClipboardSignature, roles: [FO, MG], perm: 'FO.PREARRIVAL' },
       { href: '/transfers', label: 'Đưa đón sân bay, bến tàu', icon: CarFront, roles: [FO, MG, AC] },
       { href: '/reviews', label: 'Đánh giá & uy tín', icon: Star, roles: [FO, MG, SA, VW] },
       { href: '/guest-services', label: 'Dịch vụ, thất lạc', icon: Luggage, roles: [FO, MG, HK] },
@@ -100,6 +102,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/rates', label: 'Giá, gói, dịch vụ', icon: Tags, roles: [SA, MG, FO, AC, HK] },
       { href: '/overbook', label: 'Bán vượt', icon: CalendarPlus, roles: [FO, MG, SA] },
       { href: '/upsell', label: 'Mời nâng hạng phòng', icon: ArrowBigUpDash, roles: [FO, MG, SA] },
+      { href: '/winback', label: 'Mời khách cũ quay lại', icon: Repeat2, roles: [MG, SA], perm: 'SM.WINBACK' },
       { href: '/package-entitlements', label: 'Gói liên cơ sở', icon: PackagePlus, roles: [FO, MG, SPA, FNB, AC] },
       { href: '/revenue', label: 'Lịch giá, giới hạn bán', icon: CalendarCog, roles: [SA, MG, FO, AC] },
       { href: '/revenue/yield', label: 'Giá theo công suất', icon: TrendingUp, roles: [SA, MG, FO] },

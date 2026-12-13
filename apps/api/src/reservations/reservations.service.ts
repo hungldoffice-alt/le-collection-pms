@@ -25,6 +25,7 @@ import { hasPerm, type AuthUser } from '../auth/auth.types';
 import { assertPlan, planNightlyRates, stayNights } from '../rates/pricing';
 import { shadowObserve } from '../common/shadow-run';
 import { promoNightly, resolvePromotions } from '../rates/promotions';
+import { redeemWinbackTx, resolveWinbackTx } from '../omnichannel/winback-redeem';
 import { resolveSourceFx } from './source-fx';
 import { checkRestrictions } from '../revenue/restrictions';
 import { findGuestMatchTx } from '../guests/identity';
@@ -97,7 +98,10 @@ export class ReservationsService {
       if (houseUse || opts.sales || opts.event) throw new BadRequestException('Đặt phòng Nội bộ, theo hợp đồng hoặc sự kiện không áp mã khuyến mãi');
       if (dto.rooms.some((r) => r.ratePerNight !== undefined)) throw new BadRequestException('Giá nhập tay không áp mã khuyến mãi: bỏ giá tay hoặc bỏ mã');
     }
-    const promos = dto.promoCodes?.length ? await resolvePromotions(tx, prop.id, dto.promoCodes, stayNights(dto.checkIn, dto.checkOut)) : [];
+    // Phase 168: mã mời quay lại (WBxxxxxx) chỉ cho kênh trực tiếp, đổi sang mã khuyến mãi của chương trình rồi áp như mã thường
+    const winback = dto.promoCodes?.length ? await resolveWinbackTx(tx, { propertyId: prop.id, codes: dto.promoCodes, channel, agentId: billedAgent }) : null;
+    const promoCodes = winback ? winback.codes : dto.promoCodes;
+    const promos = promoCodes?.length ? await resolvePromotions(tx, prop.id, promoCodes, stayNights(dto.checkIn, dto.checkOut)) : [];
     const fx = await resolveSourceFx(tx, prop.businessDate, { sourceCurrency: dto.sourceCurrency, sourceAmount: dto.sourceAmount, sourceExchangeRate: dto.sourceExchangeRate });
     // Phase 37: giới hạn bán (ngừng bán, CTA, CTD, MinLOS, MaxLOS) là bắt buộc. Kênh online / không đăng nhập: từ chối.
     // Lễ tân: chỉ quản lý (FO.RES.RESTRICTION) nhận được, kèm lý do. Hợp đồng đại lý, khối sự kiện, Nội bộ không áp.
@@ -187,6 +191,7 @@ export class ReservationsService {
         },
       });
       // Phase 157: mã khuyến mãi có giới hạn: đối chiếu số giấy tờ / số điện thoại trên mọi lần ở
+      if (winback?.offers.length) await redeemWinbackTx(tx, winback.offers, { reservationId: res.id, guestId: guest.id, propertyId: prop.id, channel, actor }, this.audit);
       if (promos.length) await assertPromoIdentityTx(tx, { promos, reservationId: res.id, propertyId: prop.id, guest: { id: guest.id, phoneE164: guest.phoneE164, idNumberNorm: guest.idNumberNorm }, actor });
       const promoLog: { room: string; nights: number; base: string; rate: string; floorApplied: boolean }[] = [];
       for (const line of dto.rooms) {

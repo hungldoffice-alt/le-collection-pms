@@ -24,6 +24,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-39',
+    date: '2026-12-13',
+    title: 'Hộp thư khách Zalo, WhatsApp, chat web; giữ phòng 15 phút kèm cọc VietQR; khách tự khai trước khi đến; mời khách cũ quay lại',
+    prs: 'Phase 165–168',
+    items: [
+      { kind: 'Mới', text: 'Hộp thư khách: tin khách nhắn Zalo OA, WhatsApp và khung chat trên trang đặt phòng về một chỗ. Trả lời ngay trong PMS, thấy lịch sử ở và giá trị của khách (tự gắn hồ sơ khi số điện thoại khớp), ghi chú nội bộ, nhận về mình. Zalo chỉ cho nhắn tự do trong 48 giờ, WhatsApp 24 giờ từ tin cuối của khách.', roles: [FO, MG, SA] },
+      { kind: 'Mới', text: 'Từ cuộc trò chuyện, xem phòng trống rồi bấm "Giữ 15 phút và gửi mã cọc": máy giữ đúng một phòng (không bán trùng qua OTA) và gửi khách liên kết VietQR. Tiền cọc về thì đặt phòng tự xác nhận; quá 15 phút chưa có tiền thì phòng tự nhả. Tab "Giữ phòng chờ cọc" theo dõi tỉ lệ chốt cọc.', roles: [FO, MG, SA] },
+      { kind: 'Mới', text: 'Nhận phòng trước: tin gửi khách 48 giờ trước ngày đến có liên kết riêng để khách tự khai người ở (quét CCCD / hộ chiếu trên điện thoại), giờ đến, chuyến bay, xin xe đón và đặt trước spa. Trang "Nhận phòng trước" cho lễ tân xem ai đã khai; lễ tân vẫn đối chiếu giấy tờ gốc lúc nhận phòng.', roles: [FO, MG] },
+      { kind: 'Mới', text: 'Mời khách cũ quay lại: khách trả phòng cách đây 90 hoặc 180 ngày (đã đồng ý nhận tin, chưa quay lại) nhận mã riêng chỉ dùng khi đặt trực tiếp. Trang "Mời khách cũ quay lại" bật chương trình, chọn mã khuyến mãi và xem tỉ lệ đổi mã, hoa hồng OTA tránh được.', roles: [MG, SA] },
+      { kind: 'Lưu ý', text: 'Khách nhắn STOP, HỦY hoặc DỪNG thì không nhận mã mời quay lại nữa. Khi xoá dữ liệu khách theo yêu cầu, tin nhắn hộp thư và mã chưa dùng của khách cũng bị xoá.' },
+    ],
+  },
+  {
     id: '2026-12-12-38',
     date: '2026-12-13',
     title: 'Giao diện gọn và mượt hơn: trang chủ lễ tân, chi tiết đặt phòng, cảnh báo theo mức khẩn',

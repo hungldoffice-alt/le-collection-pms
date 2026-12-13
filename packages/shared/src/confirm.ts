@@ -145,6 +145,13 @@ export const CONFIRM_RULES = {
   'rm.ramp_save': { level: 1, label: 'Lưu giai đoạn mở bán dần' },
   'fa.capex_snag_waive': { level: 1, label: 'Miễn lỗi công trình (không yêu cầu nhà thầu sửa)' },
   'fa.capex_retention_release': { level: 2, label: 'Trả tiền giữ lại bảo hành công trình' },
+  'fo.softhold_create': { level: 1, label: 'Giữ phòng 15 phút và gửi mã VietQR đặt cọc cho khách' },
+  'fo.softhold_release': { level: 2, label: 'Nhả phòng đang giữ trước hạn' },
+  'fo.inbox_unlink': { level: 1, label: 'Gỡ hồ sơ khách khỏi cuộc trò chuyện' },
+  'fo.inbox_optout': { level: 1, label: 'Đánh dấu khách ngừng nhận tin quảng cáo' },
+  'sm.winback_save': { level: 1, label: 'Lưu chương trình mời khách cũ quay lại' },
+  'sm.winback_run': { level: 1, label: 'Phát mã mời quay lại ngay (không chờ lịch hằng ngày)' },
+  'sm.winback_reopen': { level: 1, label: 'Mở lại mã mời quay lại (đặt phòng dùng mã đã huỷ hoặc không đến)' },
 } as const satisfies Record<string, { level: ConfirmLevel; label: string }>;
 
 export type ConfirmAction = keyof typeof CONFIRM_RULES;

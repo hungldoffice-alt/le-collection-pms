@@ -12,12 +12,17 @@ import { RedisService } from '../redis/redis.service';
 import type { CreateTemplateDto, SurveyDto, TemplateDto } from './dto';
 import { recordSurveyReviewTx } from '../reputation/hub';
 import { EmailProvider, WhatsAppProvider, ZnsProvider, type SendResult } from './providers';
+import { ensurePrearrivalTx, prearrivalUrl } from '../omnichannel/prearrival-link';
 import { TEMPLATE_VARS, e164, isEmail, mask, render, stripDeepLinks, vnMobile, type TemplateVars } from './render';
 
 const TZ_MS = 7 * 3600_000;
 const SURVEY_DAYS = 30;
 const MAX_ATTEMPTS = 3;
 const CONSENT_SKIP = 'Khách chưa đồng ý nhận tin chăm sóc sau lưu trú (Luật BVDLCN)';
+const OPTOUT_SKIP = 'Khách đã từ chối nhận tin tiếp thị (nhắn STOP / HỦY)';
+const PREARRIVAL_REPLACED = 'Đã thay bằng tin liên kết nhận phòng trước';
+const WINBACK_KINDS: K[] = [K.WINBACK_90, K.WINBACK_180];
+const publicWeb = () => (process.env.PUBLIC_WEB_URL ?? process.env.WEB_ORIGIN?.split(',')[0] ?? 'http://localhost:3000').replace(/\/$/, '');
 
 const dmy = (d: Date) => fromDbDate(d).split('-').reverse().join('/');
 
@@ -112,6 +117,7 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
   async plan(now = new Date(), propertyId?: string) {
     const props = await this.prisma.property.findMany({ where: { kind: { not: PropertyKind.SPA }, ...(propertyId ? { id: propertyId } : {}) } });
     const preDays = +(process.env.PRE_ARRIVAL_DAYS ?? 2);
+    const prearrivalOn = (process.env.PREARRIVAL_LINK ?? 'on') !== 'off';
     let queued = 0;
     let skipped = 0;
     for (const p of props) {
@@ -165,6 +171,13 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
             rows.push({ ...base, status: S.SKIPPED, error: CONSENT_SKIP });
             continue;
           }
+          // Phase 167: có mẫu PREARRIVAL_CHECKIN cho kênh này thì gửi tin kèm liên kết nhận phòng trước thay cho tin trước ngày đến
+          if (kind === K.PRE_ARRIVAL && prearrivalOn && (await this.template(K.PREARRIVAL_CHECKIN, t.channel, p.id, lang))) {
+            await ensurePrearrivalTx(this.prisma, r, 'messaging');
+            if (!have.has(`${r.id}|${K.PREARRIVAL_CHECKIN}|${t.channel}|`)) rows.push({ ...base, kind: K.PREARRIVAL_CHECKIN, status: S.QUEUED, scheduledFor: inSendingWindow(t.channel, now) });
+            rows.push({ ...base, status: S.SKIPPED, error: PREARRIVAL_REPLACED });
+            continue;
+          }
           const tpl = await this.template(kind, t.channel, p.id, lang);
           if (!tpl) rows.push({ ...base, status: S.SKIPPED, error: `Chưa bật mẫu ${kind} cho kênh ${t.channel}` });
           else rows.push({ ...base, status: S.QUEUED, scheduledFor: inSendingWindow(t.channel, now) });
@@ -178,12 +191,37 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
     return { queued, skipped };
   }
 
+  /**
+   * Phase 168: xếp một loại tin cho một đặt phòng ngoài lịch tự động (tin mời quay lại mang mã ở `milestone`).
+   * Tin tiếp thị cần khách đã đồng ý và chưa từ chối; thiếu mẫu cho kênh thì ghi SKIPPED để quản lý thấy lý do.
+   */
+  async queue(
+    r: { id: string; propertyId: string; guest: { phone: string | null; email: string | null; nationality: string | null; consentAt: Date | null; anonymizedAt: Date | null; marketingOptOutAt?: Date | null } },
+    kind: K,
+    milestone: string,
+    now = new Date(),
+  ): Promise<{ queued: number; skipped: number }> {
+    if (r.guest.anonymizedAt) return { queued: 0, skipped: 0 };
+    const lang = this.language(r.guest);
+    const rows: Prisma.GuestMessageCreateManyInput[] = [];
+    for (const t of this.recipients(r.guest, lang)) {
+      const base = { propertyId: r.propertyId, reservationId: r.id, kind, channel: t.channel, recipient: t.to, language: lang, milestone };
+      if (WINBACK_KINDS.includes(kind) && !r.guest.consentAt) rows.push({ ...base, status: S.SKIPPED, error: CONSENT_SKIP });
+      else if (WINBACK_KINDS.includes(kind) && r.guest.marketingOptOutAt) rows.push({ ...base, status: S.SKIPPED, error: OPTOUT_SKIP });
+      else if (!(await this.template(kind, t.channel, r.propertyId, lang))) rows.push({ ...base, status: S.SKIPPED, error: `Chưa bật mẫu ${kind} cho kênh ${t.channel}` });
+      else rows.push({ ...base, status: S.QUEUED, scheduledFor: inSendingWindow(t.channel, now) });
+    }
+    if (!rows.length) return { queued: 0, skipped: 0 };
+    await this.prisma.guestMessage.createMany({ data: rows, skipDuplicates: true });
+    return { queued: rows.filter((x) => x.status === S.QUEUED).length, skipped: rows.filter((x) => x.status === S.SKIPPED).length };
+  }
+
   // ------------------------------------------------------------ gửi
 
   async dispatch(now = new Date(), propertyId?: string) {
     const due = await this.prisma.guestMessage.findMany({
       where: { status: S.QUEUED, scheduledFor: { lte: now }, ...(propertyId ? { propertyId } : {}) },
-      include: { reservation: { include: { guest: true, property: true, survey: true, rooms: { take: 1, include: { room: { include: { roomType: true } } } } } } },
+      include: { reservation: { include: { guest: true, property: true, survey: true, prearrival: true, rooms: { take: 1, include: { room: { include: { roomType: true } } } } } } },
       orderBy: { scheduledFor: 'asc' },
       take: 100,
     });
@@ -200,11 +238,23 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
         nights: String(nightsBetween(fromDbDate(r.checkIn), fromDbDate(r.checkOut)).length),
         room_type: r.rooms[0]?.room.roomType.name ?? '',
         hotline: process.env.GUEST_HOTLINE ?? '',
-        survey_url: r.survey ? `${(process.env.PUBLIC_WEB_URL ?? process.env.WEB_ORIGIN?.split(',')[0] ?? 'http://localhost:3000').replace(/\/$/, '')}/survey/${r.survey.token}` : '',
+        survey_url: r.survey ? `${publicWeb()}/survey/${r.survey.token}` : '',
       };
+      // Phase 167–168: biến riêng của tin nhận phòng trước / mời quay lại; thiếu dữ liệu thì không gửi
+      let blocked: string | null = null;
+      if (m.kind === K.PREARRIVAL_CHECKIN) {
+        if (!r.prearrival || r.prearrival.expiresAt < now || r.status !== ReservationStatus.CONFIRMED) blocked = 'Liên kết nhận phòng trước không còn dùng được';
+        else vars.checkin_url = prearrivalUrl(r.prearrival.token);
+      } else if (WINBACK_KINDS.includes(m.kind)) {
+        const offer = await this.prisma.winbackOffer.findUnique({ where: { code: m.milestone }, include: { promotion: { select: { name: true } } } });
+        if (!offer || offer.status !== 'ISSUED') blocked = 'Mã mời quay lại đã dùng, hết hạn hoặc bị thu hồi';
+        else if (!r.guest.consentAt || r.guest.marketingOptOutAt) blocked = r.guest.marketingOptOutAt ? OPTOUT_SKIP : CONSENT_SKIP;
+        else Object.assign(vars, { promo_code: offer.code, promo_expires: dmy(offer.validUntil), promo_name: offer.promotion.name });
+      }
       const tpl = await this.template(m.kind, m.channel, m.propertyId, m.language);
       let res: SendResult;
-      if (!tpl || !m.recipient) res = { ok: false, error: tpl ? 'Thiếu người nhận' : 'Mẫu tin đã bị tắt', permanent: true };
+      if (blocked) res = { ok: false, error: blocked, permanent: true };
+      else if (!tpl || !m.recipient) res = { ok: false, error: tpl ? 'Thiếu người nhận' : 'Mẫu tin đã bị tắt', permanent: true };
       else if (m.channel === C.ZNS) res = await this.zns.send(m.recipient, tpl.providerTemplate!, vars, m.id);
       else if (m.channel === C.WHATSAPP) res = await this.whatsapp.send(m.recipient, tpl.providerTemplate!, tpl.language, vars);
       else res = await this.email.send(m.recipient, stripDeepLinks(render(tpl.subject!, vars)), stripDeepLinks(render(tpl.body!, vars)));
@@ -247,7 +297,9 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
     const m = await this.prisma.guestMessage.findUnique({ where: { id }, include: { reservation: { include: { guest: true } } } });
     if (!m) throw new NotFoundException('Không có tin');
     if (m.status !== S.FAILED && m.status !== S.SKIPPED) throw new ConflictException('Chỉ gửi lại tin lỗi hoặc bị bỏ qua');
-    if (m.kind === K.POST_STAY && !m.reservation.guest.consentAt) throw new ConflictException(CONSENT_SKIP);
+    if ((m.kind === K.POST_STAY || WINBACK_KINDS.includes(m.kind)) && !m.reservation.guest.consentAt) throw new ConflictException(CONSENT_SKIP);
+    if (WINBACK_KINDS.includes(m.kind) && m.reservation.guest.marketingOptOutAt) throw new ConflictException(OPTOUT_SKIP);
+    if (m.error === PREARRIVAL_REPLACED) throw new ConflictException('Tin này đã được thay bằng tin liên kết nhận phòng trước');
     if (m.reservation.guest.anonymizedAt) throw new ConflictException('Khách đã được ẩn danh');
     // Lấy lại người nhận hiện tại (lễ tân có thể vừa sửa số điện thoại, email)
     const target = this.recipients(m.reservation.guest, m.language).find((t) => t.channel === m.channel);
