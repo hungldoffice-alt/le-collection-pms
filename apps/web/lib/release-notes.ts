@@ -24,6 +24,20 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-29',
+    date: '2026-12-13',
+    title: 'Lịch nộp thuế và BHXH, tồn và định mức đồ vải, điểm thưởng cả chuỗi, sức khoẻ kết nối ngoài',
+    prs: 'Phase 129–132',
+    items: [
+      { kind: 'Mới', text: 'Lịch nộp thuế, BHXH, báo cáo: máy tự lập hạn tờ khai GTGT, TNCN, tạm nộp và quyết toán TNDN, thuế nhà thầu, BHXH, báo cáo tài chính năm (hạn rơi vào cuối tuần, ngày lễ thì dời sang ngày làm việc). Nhắc trước 30, 15, 3 ngày. Bấm "Đã nộp" phải ghi số biên nhận.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Giấy phép ANTT, PCCC, an toàn thực phẩm và công bố hợp quy nước đóng chai được nhắc thêm trước 15 và 3 ngày; gia hạn phải ghi số giấy phép mới.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Tồn, định mức đồ vải: xem số đồ tại cơ sở, đang chuyển, ở xưởng giặt; so với định mức 3 lượt cho toàn bộ phòng, dưới 2,8 lượt máy báo mua thêm. Ghi nhập đồ mới, kiểm đếm, ghi hỏng / mất (quản lý).', roles: [HK, MG, AC, ST] },
+      { kind: 'Thay đổi', text: 'Giao nhận đồ vải: khi nhận về có thêm cột "Giặt lại" (đồ xưởng giữ lại giặt lại, không tính thiếu) và nút "Xưởng đã nhận".', roles: [HK, MG] },
+      { kind: 'Mới', text: 'Điểm thưởng cả chuỗi (chưa bật, chờ chủ đầu tư chốt tỉ lệ): khách thành viên tích điểm khi trả phòng, ăn uống, spa và dùng điểm như một hình thức thanh toán ở bất kỳ cơ sở nào. Bill nhà hàng không gắn phòng thì nhập số điện thoại khách để tích hoặc trả bằng điểm.', roles: [FO, FNB, SPA, MG, AC] },
+      { kind: 'Mới', text: 'Sức khoẻ kết nối ngoài: một màn hình cho biết hoá đơn điện tử, webhook, VietQR, khoá cửa, khai báo lưu trú đang ổn hay trễ. Trễ quá 5 phút máy tự gửi lại; ngừng quá 30 phút máy báo quản trị.', roles: [MG] },
+    ],
+  },
+  {
     id: '2026-12-12-28',
     date: '2026-12-13',
     title: 'Spa xoay tua và liệu trình đôi, dự báo ăn sáng cho bếp, giá vốn món theo tuần, hợp đồng thuê, doanh thu nhiều chiều',

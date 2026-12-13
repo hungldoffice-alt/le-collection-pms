@@ -45,3 +45,7 @@ export * from './spa-ops';
 export * from './fnb-forecast';
 export * from './lease-engine';
 export * from './bi-drill';
+export * from './statutory';
+export * from './linen-par';
+export * from './loyalty';
+export * from './integration-health';

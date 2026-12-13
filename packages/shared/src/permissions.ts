@@ -255,6 +255,11 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'SYS.COMPLIANCE', module: 'SYS', label: 'Giấy phép (PCCC, ANTT, ATTP, nước), bảo hiểm, hợp đồng bảo trì và cảnh báo sắp hết hạn', smile: '-', roles: [MG, AC] },
   { code: 'SYS.AI.APPROVE', module: 'SYS', label: 'Duyệt thao tác trợ lý AI xin làm (ghi, sửa tiền, đổi giá, huỷ, xuất dữ liệu)', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'SYS.PRIVACY', module: 'SYS', label: 'Ẩn danh dữ liệu khách (luật bảo vệ dữ liệu cá nhân)', smile: '-', roles: [MG], sensitive: true },
+  // Phase 129–132
+  { code: 'TAX.CALENDAR', module: 'BO', label: 'Lịch nộp thuế, BHXH, báo cáo tài chính của pháp nhân: hoàn tất kỳ phải ghi số biên nhận, sửa hạn khi luật đổi', smile: '-', roles: [AC, MG], requiresAuditLog: true },
+  { code: 'SM.LOYALTY', module: 'SM', label: 'Chương trình điểm thưởng: tỷ lệ tích theo bộ phận của cơ sở, tra ví điểm của khách', smile: '-', roles: [MG] },
+  { code: 'FIN.LOYALTY', module: 'BO', label: 'Nợ phải trả điểm thưởng, bù trừ điểm giữa các cơ sở, ghi sổ tích điểm', smile: '-', roles: [AC, MG] },
+  { code: 'SYS.INTEGRATION', module: 'SYS', label: 'Bảng sức khoẻ kết nối (hoá đơn điện tử, webhook, VietQR, khoá, tạm trú, OTA): chạy lại hàng đợi, xử lý sự cố', smile: '-', roles: [MG], sensitive: true },
 ];
 
 export type PermCode = string;

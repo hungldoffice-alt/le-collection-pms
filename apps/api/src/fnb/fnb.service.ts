@@ -9,6 +9,7 @@ import { AuthUser, can, hasPerm } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
 import { FolioService } from '../folio/folio.service';
+import { memberByPhoneTx } from '../loyalty/wallet';
 import { PrismaService, Tx } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { AddItemsDto, CreateMenuItemDto, CreateOutletDto, DiscountDto, OpenCheckDto, PayDto, SettleDto, SplitDto, UpdateMenuItemDto } from './dto';
@@ -313,7 +314,9 @@ export class FnbService {
         routedPrefix = to.prefix;
       } else {
         property = await lockPropertyShared(tx, c.propertyId);
-        folioId = (await tx.folio.create({ data: { propertyId: c.propertyId, label: `${outlet.name} ${c.number}` } })).id;
+        // Phase 131: bill lẻ có số điện thoại khách thành viên: gắn khách để tích điểm, trả bằng điểm
+        const memberId = dto.memberPhone?.trim() ? await memberByPhoneTx(tx, dto.memberPhone) : null;
+        folioId = (await tx.folio.create({ data: { propertyId: c.propertyId, label: `${outlet.name} ${c.number}`, guestId: memberId } })).id;
       }
       // món chưa báo bếp coi như phục vụ luôn lúc tính tiền
       await tx.fnbCheckItem.updateMany({ where: { checkId: id, sentAt: null, voidedAt: null }, data: { sentAt: new Date(), held: false } });
@@ -392,7 +395,7 @@ export class FnbService {
    */
   async pay(id: string, dto: PayDto, u: AuthUser) {
     return this.prisma.$transaction(async (tx) => {
-      const s = await this.settleTx(tx, id, { settlement: FnbSettlement.DIRECT }, u);
+      const s = await this.settleTx(tx, id, { settlement: FnbSettlement.DIRECT, memberPhone: dto.memberPhone }, u);
       const total = s.totals.total;
       const tendered = dto.payments.reduce((a, p) => a + BigInt(p.amount), 0n);
       const cash = dto.payments.filter((p) => p.method === 'CASH').reduce((a, p) => a + BigInt(p.amount), 0n);

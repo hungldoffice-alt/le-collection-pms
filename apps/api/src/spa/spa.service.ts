@@ -373,7 +373,8 @@ export class SpaService {
         routedPrefix = to.prefix;
       } else {
         property = await lockPropertyShared(tx, a.propertyId);
-        folioId = (await tx.folio.create({ data: { propertyId: a.propertyId, label: `Spa: ${a.guestName}` } })).id;
+        // Phase 131: khách đã có hồ sơ (đặt spa có số điện thoại khớp) thì bill lẻ tích điểm cho khách đó
+        folioId = (await tx.folio.create({ data: { propertyId: a.propertyId, label: `Spa: ${a.guestName}`, guestId: a.guestId ?? null } })).id;
       }
       const line = await this.folio.chargeTx(tx, { folioId, property, department: 'SPA', gross: a.price, description: routedPrefix + description, sourceKey: `SPA:${a.id}`, actor: u.username });
       const tip = BigInt(dto.tipAmount ?? '0');

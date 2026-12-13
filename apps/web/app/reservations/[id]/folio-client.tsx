@@ -9,12 +9,12 @@ import { Money } from '@/components/pms/layout';
 import { dm } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { addCharge, addPayment, folioDetail, fxAdjust, transferItems, voidLine, voidPayment } from '../actions';
+import { addCharge, addPayment, folioDetail, folioLoyalty, fxAdjust, transferItems, voidLine, voidPayment, type FolioLoyalty } from '../actions';
 import { useDiscardGuard, useUnsavedChanges } from '@/components/pms/unsaved';
 const FX = ['USD', 'EUR', 'AUD', 'KRW', 'JPY', 'CNY'];
 const FX_METHODS = ['CASH', 'CARD', 'BANK_TRANSFER'];
 
-const METHODS = [['CASH', 'Tiền mặt'], ['BANK_TRANSFER', 'Chuyển khoản'], ['CARD', 'Thẻ'], ['VIETQR', 'VietQR'], ['EWALLET', 'Ví điện tử'], ['CITY_LEDGER', 'Công nợ đối tác'], ['GIFT_VOUCHER', 'Phiếu quà tặng']] as const;
+const METHODS = [['CASH', 'Tiền mặt'], ['BANK_TRANSFER', 'Chuyển khoản'], ['CARD', 'Thẻ'], ['VIETQR', 'VietQR'], ['EWALLET', 'Ví điện tử'], ['CITY_LEDGER', 'Công nợ đối tác'], ['GIFT_VOUCHER', 'Phiếu quà tặng'], ['LOYALTY', 'Điểm thưởng']] as const;
 const DEPTS = [['MINIBAR', 'Minibar'], ['LAUNDRY', 'Giặt là'], ['TRANSFER', 'Đưa đón'], ['TOUR', 'Tour'], ['EXTRA_BED', 'Giường phụ'], ['EARLY_CHECKIN', 'Nhận phòng sớm'], ['LATE_CHECKOUT', 'Trả phòng muộn'], ['DAMAGE', 'Bồi thường hư hỏng'], ['MISC', 'Thu khác']] as const;
 const METHOD_LABEL = Object.fromEntries(METHODS) as Record<string, string>;
 
@@ -27,6 +27,7 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
   // khoá chống ghi trùng: giữ nguyên khi bấm lại (mạng chậm, bấm hai lần), đổi sau mỗi lần ghi thành công
   const [idem, setIdem] = useState(() => crypto.randomUUID());
   const [pay, setPay] = useState({ method: 'CASH', cardScheme: '', amount: '', reference: '', isDeposit: false, currency: 'VND', foreignAmount: '', vndAmount: '' });
+  const [wallet, setWallet] = useState<FolioLoyalty | { error: string } | null>(null);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [to, setTo] = useState(others[0]?.id ?? '');
   const [reason, setReason] = useState('');
@@ -141,7 +142,7 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                   {canPay && <div className="space-y-2 rounded-lg border p-3">
                     <div className="text-sm font-medium">Thu tiền</div>
                     <div className="flex gap-2">
-                      <select className={ui.input} value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })} aria-label="Hình thức">{METHODS.filter(([v]) => pay.currency === 'VND' || FX_METHODS.includes(v)).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+                      <select className={ui.input} value={pay.method} onChange={(e) => { setPay({ ...pay, method: e.target.value }); if (e.target.value === 'LOYALTY' && !wallet) folioLoyalty(folioId).then((x) => setWallet(x.data ?? { error: x.error ?? 'Không tải được ví điểm' })); }} aria-label="Hình thức">{METHODS.filter(([v]) => pay.currency === 'VND' || FX_METHODS.includes(v)).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
                       <select className={cn(ui.input, 'w-28')} value={pay.currency} onChange={(e) => setPay({ ...pay, currency: e.target.value, method: e.target.value === 'VND' || FX_METHODS.includes(pay.method) ? pay.method : 'CASH' })} aria-label="Loại tiền">{['VND', ...FX].map((c) => <option key={c}>{c}</option>)}</select>
                     </div>
                     {pay.currency === 'VND' ? (
@@ -152,6 +153,11 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                         {pay.method !== 'CASH' && <input className={ui.input} inputMode="numeric" placeholder="Số VND ngân hàng ghi có (tuỳ chọn)" value={pay.vndAmount} onChange={(e) => setPay({ ...pay, vndAmount: e.target.value.replace(/\D/g, '') })} aria-label="Số VND ngân hàng ghi có" />}
                         <p className="text-2xs text-muted-foreground">Quy đổi theo tỷ giá kế toán nhập gần nhất (trong 7 ngày). Thẻ, chuyển khoản: nhập số VND ngân hàng thực ghi có để folio khớp sao kê. Chưa có tỷ giá thì hệ thống báo lỗi.</p>
                       </>
+                    )}
+                    {pay.method === 'LOYALTY' && (
+                      <p className="text-xs text-muted-foreground">
+                        {!wallet ? 'Đang tải ví điểm…' : 'error' in wallet ? <span className="text-destructive">{wallet.error}</span> : !wallet.enabled ? 'Điểm thưởng đang tắt.' : !wallet.member.guestId ? 'Folio chưa gắn khách thành viên.' : <>Ví của {wallet.member.fullName} ({wallet.member.phone}): {Number(wallet.member.points).toLocaleString('vi-VN')} điểm = {vnd(wallet.member.value)} ₫. Số tiền phải là bội số của {vnd(wallet.pointValue)} ₫.</>}
+                      </p>
                     )}
                     {pay.method === 'CARD' && <select className={ui.input} value={pay.cardScheme} onChange={(e) => setPay({ ...pay, cardScheme: e.target.value })} aria-label="Loại thẻ"><option value="">Loại thẻ (để tính phí)</option>{['VISA', 'MASTERCARD', 'JCB', 'AMEX', 'UNIONPAY', 'NAPAS'].map((c) => <option key={c}>{c}</option>)}</select>}
                     <input className={ui.input} placeholder={pay.method === 'GIFT_VOUCHER' ? 'Mã phiếu quà tặng (GV-…)' : 'Tham chiếu (số giao dịch, số biên lai)'} value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} aria-label={pay.method === 'GIFT_VOUCHER' ? 'Mã phiếu quà tặng' : 'Tham chiếu'} />

@@ -4,6 +4,7 @@ import { DIGITAL_ASSET_LABEL } from '@lc/shared';
 export const KIND: Record<string, string> = {
   FIRE_SAFETY: 'PCCC', SECURITY_ORDER: 'An ninh trật tự', FOOD_HYGIENE: 'An toàn thực phẩm', WATER_QUALITY: 'Chất lượng nước',
   BUSINESS_LICENSE: 'Giấy phép kinh doanh, lưu trú', INSURANCE: 'Bảo hiểm', MAINTENANCE_CONTRACT: 'Hợp đồng bảo trì', OTHER: 'Khác',
+  BOTTLED_WATER_CONFORMITY: 'Công bố hợp quy nước đóng chai',
   ...DIGITAL_ASSET_LABEL,
 };
 

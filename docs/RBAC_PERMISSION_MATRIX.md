@@ -266,3 +266,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `SYS.COMPLIANCE` | Giấy phép (PCCC, ANTT, ATTP, nước), bảo hiểm, hợp đồng bảo trì và cảnh báo sắp hết hạn | ✓ |  | ✓ |  |  |  |  |  |  |
 | `SYS.AI.APPROVE` | Duyệt thao tác trợ lý AI xin làm (ghi, sửa tiền, đổi giá, huỷ, xuất dữ liệu) | ✓ |  |  |  |  |  |  |  |  |
 | `SYS.PRIVACY` | Ẩn danh dữ liệu khách (luật bảo vệ dữ liệu cá nhân) | ✓ |  |  |  |  |  |  |  |  |
+| `TAX.CALENDAR` | Lịch nộp thuế, BHXH, báo cáo tài chính của pháp nhân: hoàn tất kỳ phải ghi số biên nhận, sửa hạn khi luật đổi | ✓ |  | ✓ |  |  |  |  |  |  |
+| `SM.LOYALTY` | Chương trình điểm thưởng: tỷ lệ tích theo bộ phận của cơ sở, tra ví điểm của khách | ✓ |  |  |  |  |  |  |  |  |
+| `FIN.LOYALTY` | Nợ phải trả điểm thưởng, bù trừ điểm giữa các cơ sở, ghi sổ tích điểm | ✓ |  | ✓ |  |  |  |  |  |  |
+| `SYS.INTEGRATION` | Bảng sức khoẻ kết nối (hoá đơn điện tử, webhook, VietQR, khoá, tạm trú, OTA): chạy lại hàng đợi, xử lý sự cố | ✓ |  |  |  |  |  |  |  |  |

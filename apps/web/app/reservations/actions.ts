@@ -78,6 +78,16 @@ export const folioDetail = async (folioId: string) => {
     throw e;
   }
 };
+/** Phase 131: ví điểm thưởng của khách gắn với folio (để thu bằng điểm) */
+export type FolioLoyalty = { enabled: boolean; pointValue: number; member: { guestId: string | null; fullName: string; phone: string; points: string; value: string; nextExpiry: { date: string; points: string } | null } };
+export const folioLoyalty = async (folioId: string) => {
+  try {
+    return { data: await api<FolioLoyalty>(`/folios/${folioId}/loyalty`) };
+  } catch (e) {
+    if (e instanceof ApiError) return { error: Array.isArray(e.message) ? e.message.join(', ') : e.message };
+    throw e;
+  }
+};
 export const addCharge = (folioId: string, resId: string, body: { department: string; gross: string; description: string }, idemKey?: string) => run(() => send(`/folios/${folioId}/charges`, 'POST', body, idemKey), [`/reservations/${resId}`], () => ({ text: `Đã ghi phí ${body.description}: ${vnd(body.gross)}` }));
 export const fxAdjust = (folioId: string, resId: string, reason: string) => run(() => send(`/folios/${folioId}/fx-adjust`, 'POST', { reason }), [`/reservations/${resId}`], () => ({ text: 'Đã khép chênh lệch tỷ giá, folio về 0' }));
 export const addPayment = (folioId: string, resId: string, body: { method: string; amount?: string; currency?: string; foreignAmount?: string; vndAmount?: string; reference?: string; voucherCode?: string; isDeposit?: boolean; reason?: string; cardScheme?: string }, idemKey?: string) => run(() => send(`/folios/${folioId}/payments`, 'POST', body, idemKey), [`/reservations/${resId}`], () => ({ text: `${body.isDeposit ? 'Đã nhận tiền cọc' : 'Đã thu'} ${body.currency && body.currency !== 'VND' ? `${body.foreignAmount ?? ''} ${body.currency}` : vnd(body.amount)}` }));

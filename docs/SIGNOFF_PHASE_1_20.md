@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–128, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–132, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -38,7 +38,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #112 `fix/hardening-113-116` | 113–116 | Chờ gộp (sau #111) |
 | #113 `fix/hardening-117-120` | 117–120 | Chờ gộp (sau #112) |
 | #114 `fix/hardening-121-124` | 121–124 | Chờ gộp (sau #113) |
-| PR này `fix/hardening-125-128` | 125–128 | Chờ gộp (sau #114) |
+| #115 `fix/hardening-125-128` | 125–128 | Chờ gộp (sau #114) |
+| PR này `fix/hardening-129-132` | 129–132 | Chờ gộp (sau #115) |
 
 ## Ma trận kiểm soát
 
@@ -310,6 +311,17 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 127 | Trích trước tiền thuê | sau khi tháng kết thúc (409 `LEASE_MONTH_OPEN` nếu chưa): Nợ 6427 / Có 335, nguồn `LEASE_ACCRUAL`, `sourceRef LEASE:<id>:<tháng>` không ghi trùng, khoá theo hợp đồng; `lease_accruals` không sửa / xoá (trigger); dự báo dòng tiền dùng lịch mới (0 khi miễn) + phần % doanh thu; trang Chi phí cơ sở có xem trước và lịch sử | jest `hardening-33` P127 |
 | 128 | Đi xuống nhiều cấp | toàn chuỗi → pháp nhân → cơ sở → trung tâm lợi nhuận (phòng, ẩm thực, spa, giặt là, nhà máy nước, khác) → kênh bán; doanh thu thuần folio, đêm phòng, giá phòng TB; doanh thu nội bộ (hoá đơn nội bộ đã phát hành) loại khi cộng lên pháp nhân / chuỗi; `GET bi/explorer` + tải Excel / CSV, trang /executive/explorer; quyền `BI.EXPLORE` | vitest `phase-125-128`; jest `hardening-33` P128 |
 | 128 | Chỉ đọc, giới hạn thời gian, không dữ liệu khách | mỗi lần xem chạy trong giao dịch `READ ONLY` (RepeatableRead) với `statement_timeout = BI_STATEMENT_TIMEOUT_MS` (15 giây); lệnh ghi bị từ chối, truy vấn quá giờ bị huỷ; kết quả qua `findPii` / `stripPii`; tối đa 366 ngày mỗi lần | jest `hardening-33` P128 (ghi bị từ chối, `pg_sleep` quá giờ) |
+| 129 | Lịch nghĩa vụ theo pháp nhân | `statutory_profiles` (kỳ khai GTGT / TNCN tháng hay quý, nhà thầu, BHXH, năm tài chính 3 / 6 / 9 / 12) cho công ty mặc định hoặc từng tổ chức; `statutory_obligations` sinh trước 100 ngày, không trùng (`entity_key + kind + period`): GTGT, TNCN, tạm nộp TNDN, quyết toán TNDN / TNCN, nhà thầu nước ngoài, BHXH, báo cáo tài chính; hạn luật dời qua thứ Bảy, Chủ nhật, ngày lễ (`STATUTORY_HOLIDAYS`); không có lệ phí môn bài (bãi bỏ từ 2026) | vitest `phase-129-132`; jest `hardening-34` P129 |
+| 129 | Nhắc 30 / 15 / 3 ngày, đóng kỳ có biên nhận | `statutory_alerts` mỗi mốc một lần, realtime `statutory.due`, webhook; hoàn tất bắt buộc số biên nhận (400 `RECEIPT_REQUIRED`, CHECK ở CSDL), bản scan loại CERTIFICATE tuỳ chọn; không phát sinh cần lý do; đổi hạn cần lý do, giữ hạn luật; trigger `statutory_obligations_guard` (không xoá, kỳ đã đóng không sửa, 409 `STATUTORY_CLOSED`); quyền `TAX.CALENDAR`; trang /accounting/statutory-calendar | vitest `phase-129-132`; jest `hardening-34` P129 |
+| 129 | Giấy phép bắt buộc | ANTT, PCCC, an toàn thực phẩm, công bố hợp quy nước đóng chai (loại mới) hiện trên lịch; mốc 60 / 30 / 15 / 7 / 3 / hết hạn; gia hạn phải có số văn bản mới (400 `PERMIT_REF_REQUIRED`); cảnh báo cơ sở chưa khai ANTT / PCCC | jest `hardening-34` P129, `hardening-13` |
+| 130 | Tồn đồ vải 3 trạng thái | sổ `linen_movements` không sửa / xoá (trigger `LINEN_MOVEMENT_IMMUTABLE`): tại cơ sở, đang chuyển, ở xưởng; phiếu giao nhận tự ghi gửi / xưởng nhận / nhận về / hỏng; nút "Xưởng đã nhận"; nhập mới, số đầu kỳ, kiểm đếm có lý do, ghi hỏng / mất chỉ quản lý, không quá số đang có | vitest `phase-129-132`; jest `hardening-34` P130 |
+| 130 | Định mức toàn chuỗi 3,0 lần, báo dưới 2,8 | `linen_items.per_room_qty` / `par_pct` (300); số phòng thường đang hoạt động; tồn dùng được / một lượt; dưới `LINEN_PAR_ALERT_PCT` (280) thì `linen_par_alerts` (mỗi loại mỗi ngày), realtime `linen.par_low`, webhook mua hàng; trang /hk/linen/par | vitest `phase-129-132`; jest `hardening-34` P130 |
+| 130 | Giặt lại, hỏng, mất, chi phí trên phòng có khách | nhận về có cột giặt lại (không tính thiếu, ở lại xưởng); đồ hỏng tính cho cơ sở gửi theo đơn giá; vòng đời theo kỳ: tỉ lệ giặt lại, mất, giá trị hao hụt / đêm phòng có khách, số lần giặt bình quân, báo sắp hết tuổi thọ (80%) | vitest `phase-129-132`; jest `hardening-34` P130 |
+| 131 | Ví điểm thưởng cả chuỗi | `loyalty_wallets` / `loyalty_lots` (mỗi folio đã đóng một lô, hết hạn cuối tháng sau 24 tháng); tỉ lệ theo bộ phận từng cơ sở (`loyalty_earn_rates`, `SM.LOYALTY`); không tính phần trả bằng công nợ, phiếu quà tặng, điểm; khách bị xoá dữ liệu / danh sách đen không tích; bill lẻ nhà hàng gắn khách theo số điện thoại; mặc định tắt (`LOYALTY_ENABLED`) | vitest `phase-129-132`; jest `hardening-34` P131 |
+| 131 | Nợ phải trả điểm (3387) | tích: Nợ 5113 / Có 3387 tại cơ sở tích (`LOYALTY_EARN:<lô>`); dùng điểm là hình thức thanh toán `LOYALTY` (FIFO theo hạn, bội số giá trị điểm, khoá ví; không làm cọc), Night Audit ghi Nợ 3387 / Có 131; huỷ thanh toán trả đúng lô; báo cáo nợ phải trả, điểm hết hạn chỉ báo cáo (`FIN.LOYALTY`, trang /loyalty) | jest `hardening-34` P131 |
+| 131 | Bù trừ khi dùng ở cơ sở khác | `loyalty_clearings` + 2 bút toán (`LOYALTY_CLEAR:<id>:EARN` / `:REDEEM`): cùng pháp nhân 3387→336 và 136→3387; khác pháp nhân 3388 / 1388; huỷ thì đảo; lô, lượt dùng, bù trừ không sửa / xoá (trigger `LOYALTY_IMMUTABLE`) | jest `hardening-34` P131 |
+| 132 | Bảng sức khoẻ kết nối | hoá đơn điện tử, webhook gửi đi, cổng báo có VietQR, khoá thông minh, khai báo lưu trú ASM, kênh OTA (luôn "chưa kết nối", OneCMS chỉ đọc): đang chờ, trễ, được / lỗi 24 giờ, lần được gần nhất, trạng thái theo ngưỡng (`INTEGRATION_*`); quyền `SYS.INTEGRATION`; trang /admin/integrations/health | vitest `phase-129-132`; jest `hardening-34` P132 |
+| 132 | Tự chạy lại có giới hạn, báo quản trị | trễ quá 5 phút thì tự chạy lại hàng đợi hoá đơn / webhook (tối đa `INTEGRATION_RESYNC_MAX` việc, `integration_resync_runs`, khoá Redis); sự cố `integration_incidents` (một sự cố mở mỗi kết nối); ngừng quá 30 phút mở một cảnh báo bảo mật `INTEGRATION_OUTAGE` cho quản trị chuỗi (ADMIN) | jest `hardening-34` P132 |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
@@ -318,6 +330,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 129–132 (không làm lại)
+- Giấy phép, bảo hiểm, tài sản số có hạn và mốc nhắc 60 / 30 / 7 / hết hạn (Phase 47, 95); báo cáo thuế GTGT, thuế nhà thầu (Phase 59), gói đối chiếu thuế năm (Phase 96); pháp nhân theo cơ sở (Phase 56).
+- Phiếu giao nhận đồ vải hai chiều với xưởng, lệch số có lý do (Phase 25), báo cáo hao hụt đồ vải và chi phí trên phòng có khách (Phase 25), hoá đơn nội bộ giặt theo đồ sạch nhận về (Phase 109).
+- Hồ sơ khách hợp nhất (Phase 112), phiếu quà tặng có số dư và báo cáo nợ phải trả (Phase 37), bút toán Night Audit theo hình thức thanh toán, hoá đơn nội bộ 136 / 336.
+- Hàng đợi webhook có thử lại và hàng chết (Phase 68), gửi lại hoá đơn điện tử lỗi, `/health` (Phase 11, 81), cảnh báo bảo mật cho quản trị (Phase 24).
 
 ### Đã có sẵn trước Phase 125–128 (không làm lại)
 - Spa: đặt lịch theo giờ trống, phòng trị liệu chống trùng (ràng buộc loại trừ), giới tính kỹ thuật viên, hoa hồng ghi nhận khi đã thu đủ (Phase 46), lịch phân ca nhân viên.
@@ -565,6 +583,11 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 127 không có thư mục `leases/` riêng: làm trong `finance/` (lease-accrual.service.ts). Không có chuẩn mực IFRS 16 / VAS (tài sản quyền sử dụng, nợ thuê): ghi chi phí thuê theo tháng như hiện hành. Không tự trích khi chưa ai bấm (trích sau khi tháng kết thúc, kế toán bấm); không tự ghi hoàn cọc vào sổ cái.
 - 128 không có kho dữ liệu (data warehouse) hay bản sao đọc riêng: đọc trên CSDL chính trong giao dịch chỉ đọc có giới hạn thời gian. Không có biểu đồ kéo thả tự do; các cấp cố định. Kênh = nguồn đặt phòng (không đọc kênh từ OneCMS).
 
+- 129 không có thư mục `compliance/` hay `notifications/` mới: mô-đun `statutory/`, giấy phép vẫn ở `licenses/`. Không nộp tờ khai hay đóng tiền tự động (không kết nối cổng thuế điện tử / BHXH); máy chỉ nhắc và lưu biên nhận. Lệ phí môn bài không còn (Nghị quyết 198/2025/QH15). Tết âm lịch, Giỗ Tổ, ngày nghỉ bù khai tay ở `STATUTORY_HOLIDAYS`. Chưa có nút tải bản scan biên nhận trên lịch (gắn tệp có sẵn trong kho tài liệu qua API).
+- 130 không có thư mục `rooms/` hay `reports/` mới: làm trong `laundry/` (linen-stock.service.ts). Không gắn chip RFID cho từng cái; số đồ theo phiếu và kiểm đếm. Số lần giặt là bình quân (tổng lượt về sạch / số cái đưa vào dùng), không theo từng cái. Không tự tạo yêu cầu mua khi dưới định mức (báo mua hàng).
+- 131 không có thư mục `guests/` hay `finance/` mới: mô-đun `loyalty/`. Không có hạng thẻ thành viên, đổi điểm lấy quà hay liên kết hãng bay. Điểm hết hạn chỉ báo cáo, không tự ghi thu nhập (kế toán quyết). Folio đặt phòng chỉ tích cho khách đứng tên.
+- 132 không có thư mục `ota/` và không đồng bộ ARI lên kênh (OneCMS chỉ đọc), nên OTA luôn "chưa kết nối" và không có hàng đợi để chạy lại. VietQR là ngân hàng đẩy vào, không kéo lại được. Khai báo lưu trú nhập cổng ASM làm tay. Dự án không có vai trò SUPER_ADMIN: báo quản trị chuỗi (ADMIN).
+
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
 - Jest từng bộ (chạy cả bộ một lần có lỗi chéo dữ liệu có từ trước, xem PR #79).
@@ -663,3 +686,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Phase 126: giờ gửi dự báo ăn sáng (`BREAKFAST_FORECAST_AT`, 18:00) và kênh bếp nhận (`BREAKFAST_FORECAST_WEBHOOK_URL`); ngưỡng lệch giá vốn (`FOOD_COST_VARIANCE_PCT`, 3%), giờ rà sáng thứ Hai (`FOOD_COST_REVIEW_AT`, 10:00) và kênh nhận cảnh báo (`FOOD_COST_WEBHOOK_URL`).
 - Phase 127: nhập đủ điều khoản các hợp đồng thuê thật (bậc tăng giá, thời gian miễn tiền thuê, % doanh thu và ngưỡng); kế toán xác nhận cách hạch toán trích trước (Nợ 6427 / Có 335, hoá đơn bên cho thuê Nợ 335 / Có 331).
 - Phase 128: ai được xem doanh thu nhiều chiều ngoài quản lý, kế toán; giới hạn thời gian mỗi lần xem (`BI_STATEMENT_TIMEOUT_MS`, 15 giây).
+- Phase 129: kỳ khai GTGT, TNCN của công ty là tháng hay quý (theo doanh thu năm trước); danh sách ngày nghỉ Tết, Giỗ Tổ, nghỉ bù năm 2027 (`STATUTORY_HOLIDAYS`); kênh nhận nhắc hạn (`COMPLIANCE_WEBHOOK_URL`); nhập số giấy phép ANTT, PCCC, an toàn thực phẩm, công bố hợp quy nước đóng chai của từng cơ sở.
+- Phase 130: số cái mỗi phòng từng loại đồ vải, đơn giá, số lần giặt dự kiến; số đầu kỳ ở từng cơ sở; ngưỡng báo mua (`LINEN_PAR_ALERT_PCT`, 2,8 lần) và kênh mua hàng (`LINEN_PAR_WEBHOOK_URL`).
+- Phase 131: có làm điểm thưởng không (`LOYALTY_ENABLED`, đang tắt); tỉ lệ tích từng bộ phận từng cơ sở (mặc định 1%), giá trị 1 điểm (1.000 ₫), thời hạn điểm (24 tháng); kế toán trưởng xác nhận hạch toán 3387 và bù trừ 136 / 336.
+- Phase 132: ngưỡng trễ (`INTEGRATION_LAG_MINUTES`, 5 phút), thời gian ngừng trước khi báo (`INTEGRATION_ESCALATE_MINUTES`, 30 phút) và kênh nhận cảnh báo (`ALERT_WEBHOOK_URL`).
