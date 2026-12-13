@@ -160,6 +160,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/accounting', label: 'Kế toán', icon: BookOpenCheck, roles: [AC, MG, VW] },
       { href: '/accounting/match', label: 'Đối chiếu 3 chiều mua hàng', icon: GitCompare, roles: [AC, MG] },
       { href: '/accounting/cards', label: 'Đối soát cà thẻ', icon: CreditCard, roles: [AC, MG] },
+      { href: '/accounting/deposit-ledger', label: 'Sổ tiền cọc', icon: PiggyBank, roles: [AC, MG] },
       { href: '/accounting/fct', label: 'Thuế nhà thầu nước ngoài', icon: Landmark, roles: [AC, MG] },
       { href: '/accounting/tax-audit', label: 'Đối chiếu thuế năm', icon: Landmark, roles: [AC, MG] },
       { href: '/accounting/statutory-calendar', label: 'Lịch nộp thuế, BHXH, báo cáo', icon: CalendarClock, roles: [AC, MG], perm: 'TAX.CALENDAR' },
