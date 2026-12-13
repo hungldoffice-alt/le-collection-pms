@@ -1,4 +1,6 @@
+import { BRAND_SECONDARY, TRI_COLOR_MARK, UNIT_BRANDS } from '@lc/shared';
 import { Plus, Save } from 'lucide-react';
+import { BrandLogo, BrandMark, UnitMark } from '@/components/pms/brand';
 import { ActionBar, EmptyState, Money, PageHeader, Stat } from '@/components/pms/layout';
 import { PROPERTIES, PropertyTag } from '@/components/pms/property';
 import { ROOM_STATUS, RoomStatusBadge, StatusBadge } from '@/components/pms/status';
@@ -33,7 +35,6 @@ const TYPE = [
   ['text-xs font-medium uppercase tracking-[0.09em] text-muted-foreground', 'Montserrat Medium, giãn 9% · nhãn', 'Ngày kinh doanh'],
   ['text-sm', 'Montserrat Regular 14 · nội dung, bảng', 'Khách đến lúc 14:00, đã đặt cọc qua VietQR.'],
   ['text-base font-bold tabular-nums', 'Montserrat Bold · số điện thoại', '+84 792 932 666'],
-  ['font-serif text-3xl font-semibold', 'Cormorant Garamond (đề xuất) · tiêu đề cảm xúc trang khách', 'Chào mừng quý khách'],
   ['text-2xl font-semibold tabular-nums', 'Số liệu · chữ số đều', '12.450.000'],
 ] as const;
 
@@ -55,11 +56,29 @@ export default function StyleGuide() {
     <div className="space-y-10">
       <PageHeader
         title="Quy chuẩn giao diện"
-        description="Theo quy chuẩn thương hiệu Le Collection 1.0 (12/2026): sang, ấm, nhưng thao tác nhanh. Tài liệu chi tiết ở docs/BRAND_GUIDELINE.md và docs/DESIGN.md."
+        description="Theo quy chuẩn thương hiệu Le Collection 2.0 (13/12/2026): sang, ấm, nhưng thao tác nhanh. Tài liệu chi tiết ở docs/BRAND_GUIDELINE.md và docs/DESIGN.md."
         actions={<><Button variant="outline">Hành động phụ</Button><Button><Plus />Hành động chính</Button></>}
       />
 
-      <Section title="Màu nền tảng" description="Quy chuẩn thương hiệu Le Collection 1.0: Teal 60, Ngà 25, Vàng 10, Mực 5. Vàng chỉ điểm xuyết, không làm nền lớn; chữ vàng trên teal chỉ dùng cho chữ lớn.">
+      <Section title="Logo" description="Quy chuẩn 2.0: logo công ty ba sắc (vòng Teal, cánh trái Xanh rừng, cánh phải San hô; trên nền Teal đổi sang Ngà, Vàng sáng, San hô sáng). Mỗi cơ sở có logo riêng, bản dọc cho thẻ và trang khách, bản ngang cho tiêu đề bản in; bản trong suốt cho giấy trắng. Không đổi tỉ lệ, không thêm hiệu ứng.">
+        <div className="flex flex-wrap items-center gap-4 rounded-xl border bg-card p-4">
+          <BrandMark tone="tri" className="h-14" />
+          <BrandMark className="h-14" />
+          <BrandLogo variant="lightHorizontal" className="h-14 w-auto rounded-none" />
+          <BrandLogo className="h-24 w-auto" />
+          <span className="text-xs text-muted-foreground">Ba sắc nền sáng {TRI_COLOR_MARK.light.loop} · {TRI_COLOR_MARK.light.left} · {TRI_COLOR_MARK.light.right}; nền tối {TRI_COLOR_MARK.dark.loop} · {TRI_COLOR_MARK.dark.left} · {TRI_COLOR_MARK.dark.right}</span>
+        </div>
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {Object.entries(UNIT_BRANDS).map(([id, u]) => (
+            <li key={id} className="space-y-2 rounded-xl border bg-card p-3">
+              <BrandLogo propertyId={id} name={u.name} className="mx-auto h-36 w-auto max-w-full object-contain" />
+              <div className="flex items-center gap-2 text-xs"><UnitMark propertyId={id} className="h-7" /><span className="font-medium">{u.short}</span></div>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section title="Màu nền tảng" description="Quy chuẩn thương hiệu Le Collection (giữ nguyên ở 2.0): Teal 60, Ngà 25, Vàng 10, Mực 5. Vàng chỉ điểm xuyết, không làm nền lớn; chữ vàng trên teal chỉ dùng cho chữ lớn.">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {CORE.map(([name, token, use, cls]) => (
             <div key={token} className="overflow-hidden rounded-xl border bg-card">
@@ -78,7 +97,18 @@ export default function StyleGuide() {
         </div>
       </Section>
 
-      <Section title="Màu cơ sở" description="Theo quy chuẩn thương hiệu 1.0: Le Garden và Le Lodge chung xanh rừng #163626, Le Boutique và Villa Jardin chung san hô #F2795B (chữ nhỏ dùng #A8442C), Le Harmony san hô đậm #D9603F. Hai cơ sở cùng màu phân biệt bằng tên. Dải teal + vàng dưới thanh đầu trang là chữ ký của chuỗi.">
+      <Section title="Bảng màu phụ" description="Quy chuẩn 2.0: chỉ cho biểu đồ và ô thông tin, tối đa 20% bề mặt; không thay màu chính, không làm nền lớn. Lớp Tailwind accent2-*.">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {Object.entries(BRAND_SECONDARY).map(([k, c]) => (
+            <div key={k} className="flex items-center gap-3 rounded-xl border bg-card p-3">
+              <span className="size-8 shrink-0 rounded-lg" style={{ backgroundColor: c.hex }} />
+              <div className="text-xs"><p className="font-medium">{c.name} {c.hex}</p><code className="text-muted-foreground">accent2-{k}</code></div>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Màu cơ sở" description="Theo quy chuẩn thương hiệu (giữ nguyên ở 2.0): Le Garden và Le Lodge chung xanh rừng #163626, Le Boutique và Villa Jardin chung san hô #F2795B (chữ nhỏ dùng #A8442C), Le Harmony san hô đậm #D9603F. Hai cơ sở cùng màu phân biệt bằng tên. Dải teal + vàng dưới thanh đầu trang là chữ ký của chuỗi.">
         <ul className="grid gap-2 sm:grid-cols-5">
           {Object.entries(PROPERTIES).map(([id, p]) => (
             <li key={id} className={cn('rounded-xl border border-l-4 bg-card p-3', p.border)}>
@@ -99,7 +129,7 @@ export default function StyleGuide() {
         </div>
       </Section>
 
-      <Section title="Chữ" description="Montserrat cho toàn bộ giao diện: SemiBold 600 cho tên và tiêu đề, Medium 500 cho nhãn, Regular 400 cho nội dung và bảng, Bold 700 cho số điện thoại. Cormorant Garamond (đề xuất, chưa chốt) chỉ dùng cho tiêu đề cảm xúc trên trang khách, luôn chữ số thẳng hàng. Thang 1.2, số liệu dùng chữ số đều.">
+      <Section title="Chữ" description="Montserrat cho toàn bộ giao diện: SemiBold 600 cho tên và tiêu đề, Medium 500 cho nhãn, Regular 400 cho nội dung và bảng, Bold 700 cho số điện thoại. Quy chuẩn 2.0 chỉ dùng Montserrat, kể cả trang khách. Thang 1.2, số liệu dùng chữ số đều.">
         <div className="divide-y rounded-xl border bg-card">
           {TYPE.map(([cls, meta, sample]) => (
             <div key={meta} className="grid gap-1 p-4 sm:grid-cols-[14rem_1fr] sm:items-baseline">

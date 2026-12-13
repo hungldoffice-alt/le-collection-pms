@@ -67,7 +67,7 @@ export function SurveyForm({ token, view }: { token: string; view: SurveyView })
             ))}
           </div>
         </div>
-        <h1 className="mt-6 font-serif text-4xl font-semibold leading-tight">{t.title}</h1>
+        <h1 className="mt-6 font-display text-3xl font-semibold leading-tight">{t.title}</h1>
         <p className="mt-2 text-sm text-white/75">{dmy(view.stay.checkIn, lang)} – {dmy(view.stay.checkOut, lang)}</p>
       </header>
       <PropertyStripe />

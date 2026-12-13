@@ -42,9 +42,11 @@ export default {
         module: { hotel: 'var(--color-module-hotel)', fnb: 'var(--color-module-fnb)', spa: 'var(--color-module-spa)', hk: 'var(--color-brand-secondary)', 'hotel-soft': 'var(--color-module-hotel-soft)', 'fnb-soft': 'var(--color-module-fnb-soft)', 'spa-soft': 'var(--color-module-spa-soft)', 'hk-soft': 'var(--color-module-hk-soft)' },
         surface: { canvas: 'var(--surface-canvas)', card: 'var(--surface-card)', subtle: 'var(--surface-subtle)', glass: 'var(--surface-glass)' },
         status: { available: 'var(--status-available)', occupied: 'var(--status-occupied)', dirty: 'var(--status-dirty)', error: 'var(--status-error)' },
-        // Nhận diện cơ sở theo quy chuẩn 1.0: Garden + Lodge Xanh rừng #163626 (phân biệt bằng tên), Boutique + Villa Jardin San hô #F2795B,
+        // Nhận diện cơ sở theo quy chuẩn 1.0 (giữ nguyên ở 2.0): Garden + Lodge Xanh rừng #163626 (phân biệt bằng tên), Boutique + Villa Jardin San hô #F2795B,
         // Harmony San hô nhấn #D9603F. Chữ nhỏ màu san hô dùng San hô trầm #A8442C (coral-deep). Dùng cho chấm màu, viền trái thẻ, chip lọc
         property: { boutique: '#F2795B', garden: '#163626', lodge: '#163626', jardin: '#F2795B', harmony: '#D9603F', 'coral-deep': '#A8442C', p6: '#1D5FA8', p7: '#B0640C', p8: '#0F7A86', p9: '#8E2F52', p10: '#56751A', p11: '#7A3E2C' },
+        // Bảng màu phụ quy chuẩn 2.0 (biểu đồ, ô thông tin, tối đa 20% bề mặt): Cát, Biển, Rêu, Hoàng hôn, Đá
+        accent2: { sand: '#E8DCC6', sea: '#4F8F8C', moss: '#6F7F4E', sunset: '#E59A62', stone: '#8C8578' },
         // Trạng thái phòng (housekeeping, tape chart)
         room: { clean: 'var(--status-available)', dirty: 'var(--status-dirty)', inspected: '#2E8C86', occupied: 'var(--status-occupied)', ooo: 'var(--status-error)', oos: '#78716C' },
       },
@@ -52,7 +54,6 @@ export default {
         // Montserrat (chữ chính, đã chốt); chữ Hàn rơi về Noto Sans KR nếu máy có
         sans: ['var(--font-sans)', 'Montserrat', 'Arial', '"Noto Sans KR"', 'system-ui', 'sans-serif'],
         display: ['var(--font-sans)', 'Montserrat', 'Arial', '"Noto Sans KR"', 'sans-serif'],
-        serif: ['var(--font-serif)', '"Cormorant Garamond"', 'Georgia', 'serif'],
       },
       fontSize: {
         // Thang chữ 1.2 (minor third) cho giao diện vận hành, dày thông tin

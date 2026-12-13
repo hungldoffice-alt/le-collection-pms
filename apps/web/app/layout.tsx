@@ -21,11 +21,10 @@ import { WhatsNew } from '@/components/pms/whats-new';
 import { MaintenanceBanner } from '@/components/pms/maintenance-banner';
 import { maintenanceStatusAction } from './shell-actions';
 import { LATEST_RELEASE, unseen } from '@/lib/release-notes';
-// Quy chuẩn thương hiệu 1.0: Montserrat là chữ chính (SemiBold 600 tiêu đề, Medium 500 nhãn, Regular 400 nội dung, Bold 700 số điện thoại).
-// Cormorant Garamond (đề xuất) chỉ cho tiêu đề cảm xúc trên trang khách. Phông đóng gói sẵn trong bản build (fontsource, OFL):
-// không tải từ Google khi build nên build trên CI hay máy chủ không có mạng vẫn chạy; trình duyệt chỉ tải phần chữ cần (unicode-range).
+// Quy chuẩn thương hiệu 2.0: chỉ Montserrat (SemiBold 600 tiêu đề, Medium 500 nhãn, Regular 400 nội dung, Bold 700 số điện thoại).
+// Phông đóng gói sẵn trong bản build (fontsource, OFL): không tải từ Google khi build nên build trên CI hay máy chủ không có mạng vẫn chạy;
+// trình duyệt chỉ tải phần chữ cần (unicode-range).
 import '@fontsource-variable/montserrat/wght.css';
-import '@fontsource-variable/cormorant-garamond/wght.css';
 import './globals.css';
 
 
@@ -74,7 +73,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <header className="sticky top-0 z-40 border-b border-border bg-white/80 pt-[env(safe-area-inset-top)] text-foreground backdrop-blur-md print:hidden">
             <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-2 sm:px-4">
               <Link href="/" className="mr-1 flex shrink-0 items-center gap-2 lg:w-[13.5rem]">
-                <BrandMark className="h-9" />
+                <BrandMark tone="tri" className="h-9" />
                 {/* Biểu tượng + tên: chữ tên không đứng một mình; tên in hoa Montserrat SemiBold như logo */}
                 <span className="hidden whitespace-nowrap text-[13px] font-semibold uppercase tracking-[0.06em] text-primary sm:inline">Le Collection</span>
                 <span className="hidden text-xs text-muted-foreground sm:inline">PMS</span>

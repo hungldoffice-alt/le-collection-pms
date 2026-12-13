@@ -1,5 +1,5 @@
 /**
- * Quy chuẩn thương hiệu Le Collection, phiên bản 1.0 (12/2026). Nguồn: docs/BRAND_GUIDELINE.md.
+ * Quy chuẩn thương hiệu Le Collection, phiên bản 2.0 (13/12/2026, thay bản 1.0 ở phần khác nhau). Nguồn: docs/BRAND_GUIDELINE.md.
  * Mục "đã chốt" do Giám đốc quyết định: làm theo, không tự đổi. Đổi ở đây thì giao diện, bản in, tin nhắn khách và dữ liệu mẫu cùng đổi.
  */
 
@@ -10,6 +10,24 @@ export const BRAND_COLORS = {
   ivory: '#F4EEDF',
   ink: '#1E2A2A',
   goldGradient: ['#C89028', '#F0E888'] as const,
+} as const;
+
+/**
+ * Quy chuẩn 2.0: logo công ty ba sắc (đã chốt). Nền sáng: vòng Teal, cánh trái Xanh rừng, cánh phải San hô đậm.
+ * Nền tối / Teal: vòng Ngà, cánh trái Vàng sáng, cánh phải San hô sáng. Bản chuyển sắc chỉ dùng trên màn hình.
+ */
+export const TRI_COLOR_MARK = {
+  light: { loop: '#0A4C4B', left: '#163626', right: '#D9603F' },
+  dark: { loop: '#F4EEDF', left: '#E2BE6A', right: '#F2795B' },
+} as const;
+
+/** Quy chuẩn 2.0: bảng màu phụ (đã chốt) cho biểu đồ và ô thông tin, tối đa 20% bề mặt; không thay màu chính, không làm nền lớn. */
+export const BRAND_SECONDARY = {
+  sand: { name: 'Cát', hex: '#E8DCC6' },
+  sea: { name: 'Biển', hex: '#4F8F8C' },
+  moss: { name: 'Rêu', hex: '#6F7F4E' },
+  sunset: { name: 'Hoàng hôn', hex: '#E59A62' },
+  stone: { name: 'Đá', hex: '#8C8578' },
 } as const;
 
 /** Một số điện thoại chung cho cả hệ thống (đã chốt). Số 0972 932 666 là sai, không dùng. */

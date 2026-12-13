@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PropertyStripe } from '@/components/pms/app-shell';
-import { BrandLogo, hasOwnLogo, propertyLogo } from '@/components/pms/brand';
+import { BrandLogo, hasOwnLogo, headerBg } from '@/components/pms/brand';
 import { cn } from '@/lib/utils';
 import { sendFeedback, sendRequest } from './actions';
 import type { ConciergePreset, ConciergeView, GuestRequestView } from './types';
@@ -103,7 +103,7 @@ export function StayClient({ token, initial }: { token: string; initial: Concier
 
   return (
     <div lang={lang} className="mx-auto min-h-dvh max-w-md bg-background pb-[env(safe-area-inset-bottom)]">
-      <header className="px-5 pb-7 pt-[calc(1rem+env(safe-area-inset-top))] text-white" style={{ backgroundColor: propertyLogo(initial.property.id).bg }}>
+      <header className="px-5 pb-7 pt-[calc(1rem+env(safe-area-inset-top))] text-white" style={{ backgroundColor: headerBg(initial.property.id) }}>
         <div className="flex items-center justify-between gap-3">
           <p className="flex min-w-0 items-center gap-2 text-sm text-white/80">
             <BrandLogo propertyId={initial.property.id} name={initial.property.name} className="w-24 shrink-0 rounded-none" />
@@ -117,7 +117,7 @@ export function StayClient({ token, initial }: { token: string; initial: Concier
             ))}
           </div>
         </div>
-        <h1 className="mt-6 font-serif text-5xl font-semibold leading-none">
+        <h1 className="mt-6 font-display text-4xl font-semibold leading-tight">
           {t.room} {initial.room.number}
         </h1>
         <p className="mt-2 text-sm text-white/75">{initial.room.type}</p>

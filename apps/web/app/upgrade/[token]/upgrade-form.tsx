@@ -20,7 +20,7 @@ export function UpgradeForm({ token, view }: { token: string; view: UpgradeView 
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 px-6 py-10">
       <BrandLogo className="mx-auto w-40" />
       <div className="space-y-1 text-center">
-        <h1 className="font-serif text-3xl font-semibold leading-tight">Nâng hạng phòng tại {view.property}</h1>
+        <h1 className="font-display text-2xl font-semibold leading-tight">Nâng hạng phòng tại {view.property}</h1>
         <p className="text-sm text-muted-foreground">Room upgrade offer</p>
       </div>
       <div className="space-y-2 rounded-lg border border-border p-4 text-sm">

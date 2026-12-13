@@ -12,7 +12,6 @@
        Vàng chỉ để nhấn (viền, biểu tượng), không làm nền lớn, không làm chữ nhỏ trên nền sáng. Xem docs/BRAND_GUIDELINE.md. */
     /* Phông đóng gói sẵn (@fontsource-variable, nhập ở app/layout.tsx) */
     --font-sans: 'Montserrat Variable';
-    --font-serif: 'Cormorant Garamond Variable';
     --color-brand-primary: #0A4C4B;
     --color-brand-primary-hover: #073B3A;
     --color-brand-primary-soft: #E8F1F0;
@@ -125,10 +124,8 @@
   html { -webkit-text-size-adjust: 100%; }
   body { @apply bg-background font-sans text-foreground antialiased; font-feature-settings: 'tnum' 1; }
   h1, h2, h3 { text-wrap: balance; }
-  /* Montserrat cho mọi chữ giao diện (quy chuẩn 1.0): SemiBold tiêu đề, Medium nhãn, Regular nội dung. */
+  /* Quy chuẩn 2.0: chỉ dùng Montserrat cho mọi chữ (SemiBold tiêu đề, Medium nhãn, Regular nội dung). */
   .font-display { letter-spacing: -0.01em; }
-  /* Cormorant Garamond: tiêu đề cảm xúc cho khách (thư cảm ơn, chào mừng); bật chữ số thẳng hàng để số 1 không giống chữ I */
-  .font-serif { font-variant-numeric: lining-nums; }
   :focus-visible { @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

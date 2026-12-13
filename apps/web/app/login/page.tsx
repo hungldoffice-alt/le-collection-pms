@@ -20,7 +20,10 @@ export default function LoginPage() {
   return (
     <div className="mx-auto mt-6 max-w-sm overflow-hidden rounded-2xl border bg-card shadow-float sm:mt-16">
       <div className="px-6 pb-5 pt-6 text-center text-white" style={{ backgroundColor: BRAND_TEAL }}>
-        <BrandLogo className="mx-auto w-48 rounded-none" name="Le Collection" />
+        {/* Khung vòm cùng tông (Quy chuẩn 2.0: Teal #0A4C4B / #11605E) quanh logo */}
+        <div className="mx-auto w-fit rounded-t-full border-2 border-b-0 border-[#11605E] px-8 pt-12">
+          <BrandLogo className="w-44 rounded-none" name="Le Collection" />
+        </div>
         <p className="mt-1 text-sm text-white/75">Quản lý khách sạn và spa tại Phú Quốc</p>
       </div>
       <PropertyStripe />
