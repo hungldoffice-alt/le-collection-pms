@@ -13,6 +13,7 @@ import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { InventoryService } from '../reservations/inventory.service';
 import { MediaService } from '../media/media.service';
 import { missingFields } from '../compliance/residence.service';
+import { RoomChecksService } from './room-checks';
 
 const S = HousekeepingStatus;
 /** Chuyển trạng thái hợp lệ. OUT_OF_ORDER chỉ vào/ra qua báo hỏng (khoá bán phòng theo ngày). */
@@ -41,6 +42,7 @@ export class HousekeepingService {
     private readonly folio: FolioService,
     private readonly media: MediaService,
     @Optional() private readonly automation?: AutomationService,
+    @Optional() private readonly checks?: RoomChecksService,
   ) {}
 
   async board(propertyId: string, user: AuthUser, onlyMine = false) {
@@ -70,6 +72,8 @@ export class HousekeepingService {
     // Rà giao diện 13/12: khoá cửa đang lỗi (pin yếu dưới ngưỡng, mất tín hiệu) hiện ngay trên thẻ phòng buồng phòng
     const lockFaults = new Map((await this.prisma.roomLockFault.findMany({ where: { propertyId, clearedAt: null }, select: { roomId: true, kind: true, batteryPct: true }, orderBy: { openedAt: 'desc' } })).map((f) => [f.roomId, { kind: f.kind, batteryPct: f.batteryPct }]));
     const byRoom = (id: string, night: Date) => nights.find((n) => n.roomId === id && n.night.getTime() === night.getTime());
+    // 13/12/2026: kiểm tra phòng trước khi dọn (ảnh, video) và lỗi phòng còn đang sửa
+    const rc = this.checks ? await this.checks.boardInfo(propertyId, rooms) : null;
 
     const out = rooms.map((r) => {
       const own = [r.id, ...r.parents.map((p) => p.parentRoomId)];
@@ -118,12 +122,15 @@ export class HousekeepingService {
         deepCleanDue: !!r.deepCleanDueAt,
         arrival: arrival ? { eta: arrival.eta, vip: arrival.guest.vip, earlyCheckIn: arrival.earlyCheckIn } : null,
         lockFault: lockFaults.get(r.id) ?? null,
+        precleanDone: rc?.checked.has(r.id) ?? false,
+        precleanRequired: rc?.mode === 'REQUIRED' && turnover && !rc.checked.has(r.id),
+        openDefects: rc?.defects.get(r.id) ?? 0,
       };
     });
     const list = onlyMine ? out.filter((r) => r.assignedTo?.id === user.id) : out;
     list.sort((a, b) => hkQueueCompare({ priority: a.priority, vip: !!a.arrival?.vip, earlyCheckIn: !!a.arrival?.earlyCheckIn, eta: a.arrival?.eta ?? null, number: a.number }, { priority: b.priority, vip: !!b.arrival?.vip, earlyCheckIn: !!b.arrival?.earlyCheckIn, eta: b.arrival?.eta ?? null, number: b.number }));
     const count = (s: HousekeepingStatus) => out.filter((r) => r.hkStatus === s).length;
-    return { propertyId, businessDate: fromDbDate(bd), summary: { dirty: count(S.DIRTY), cleaning: count(S.CLEANING), clean: count(S.CLEAN), inspected: count(S.INSPECTED), outOfOrder: out.filter((r) => r.frontStatus === 'OUT_OF_ORDER').length }, rooms: list };
+    return { propertyId, businessDate: fromDbDate(bd), precleanMode: rc?.mode ?? 'OFF', summary: { dirty: count(S.DIRTY), cleaning: count(S.CLEANING), clean: count(S.CLEAN), inspected: count(S.INSPECTED), outOfOrder: out.filter((r) => r.frontStatus === 'OUT_OF_ORDER').length }, rooms: list };
   }
 
   /** Phase 121: điểm công từng loại việc của cơ sở (mặc định khi chưa đặt) */
@@ -317,6 +324,10 @@ export class HousekeepingService {
         undo = !!last && last.actor === user.username && Date.now() - last.at.getTime() <= 10 * 60_000 && b === to && a === cur.hkStatus;
         if (!undo) throw new ConflictException('Không hoàn tác được: đã quá 10 phút hoặc phòng đã được người khác đổi');
       } else if (!NEXT[cur.hkStatus].includes(to)) throw new ConflictException(`Không chuyển được từ ${cur.hkStatus} sang ${to}`);
+      // 13/12/2026: cơ sở bắt buộc kiểm tra trước khi dọn: phòng khách vừa trả phải có ảnh / video kiểm tra từ lúc trả
+      if (!undo && cur.hkStatus === S.DIRTY && (to === S.CLEANING || to === S.CLEAN) && cur.turnoverAt && (await this.checks?.precleanMissing(tx, cur.propertyId, roomId, cur.turnoverAt))) {
+        throw new ConflictException({ statusCode: 409, code: 'PRECLEAN_CHECK_REQUIRED', message: `Phòng ${cur.number} khách vừa trả: chụp ảnh / quay video kiểm tra phòng trước khi dọn` });
+      }
       const oos = to === S.OUT_OF_SERVICE ? { oosReason: note?.trim() ?? null, oosUntil: until ? toDbDate(until) : null } : cur.hkStatus === S.OUT_OF_SERVICE ? { oosReason: null, oosUntil: null } : {};
       // phòng đã sạch / đã kiểm: hết cờ dọn gấp sau trả phòng
       const upd = await tx.room.update({ where: { id: roomId }, data: { hkStatus: to, ...oos, ...(to === S.CLEAN || to === S.INSPECTED ? { turnoverAt: null, ...(cur.deepCleanDueAt && !undo ? { deepCleanDueAt: null, lastDeepCleanAt: new Date() } : {}) } : {}) } });

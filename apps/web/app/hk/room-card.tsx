@@ -7,7 +7,9 @@ import { useRealtime } from '@/lib/realtime';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { ui } from '@/lib/ui';
+import { Camera, History, Wrench } from 'lucide-react';
 import { reportFoundUsed, reportLost, setGuestRequest, setHkStatus, socketTicket } from './actions';
+import { DefectSheet, RoomCheckSheet, RoomHistorySheet } from './room-media';
 
 /** Màu trạng thái buồng phòng lấy từ token room.* (xem docs/DESIGN.md); viền trái thẻ cùng màu để quét nhanh. */
 export const HK: Record<HkRoom['hkStatus'], { label: string; cls: string; edge: string }> = {
@@ -32,10 +34,27 @@ const ACTIONS: Partial<Record<HkRoom['hkStatus'], { to: string; label: string }[
   CLEAN: [{ to: 'INSPECTED', label: 'Kiểm đạt' }, { to: 'DIRTY', label: 'Chưa đạt' }],
 };
 
-export function RoomCard({ r, canInspect, propertyId, canLost }: { r: HkRoom; canInspect: boolean; propertyId: string; canLost: boolean }) {
+export function RoomCard({ r, canInspect, propertyId, canLost, canCheck = false, precleanMode = 'OFF' }: { r: HkRoom; canInspect: boolean; propertyId: string; canLost: boolean; canCheck?: boolean; precleanMode?: 'OFF' | 'OPTIONAL' | 'REQUIRED' }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
+  // 13/12/2026: kiểm tra phòng trước khi dọn (ảnh, video), báo lỗi phòng, xem ảnh phòng
+  const [sheet, setSheet] = useState<null | { kind: 'check'; then?: { to: string; label: string } } | { kind: 'defect' } | { kind: 'history' }>(null);
+  const toStatus = (to: string) =>
+    start(async () => {
+      setErr(null);
+      const res = await setHkStatus(r.id, to, r.number, r.hkStatus);
+      if (res.code === 'PRECLEAN_CHECK_REQUIRED' && canCheck) setSheet({ kind: 'check', then: { to, label: ACTIONS[r.hkStatus]?.find((a) => a.to === to)?.label ?? 'Bắt đầu dọn' } });
+      else if (res.error) setErr(res.error);
+      else router.refresh();
+    });
+  // câu báo đã lưu hiện qua thông báo chung (server action trả notice)
+  const saved = () => {
+    const then = sheet?.kind === 'check' ? sheet.then : undefined;
+    setSheet(null);
+    if (then) toStatus(then.to);
+    else router.refresh();
+  };
   const [lost, setLost] = useState<{ open: boolean; desc: string; at: string }>({ open: false, desc: '', at: '' });
   const [used, setUsed] = useState<{ open: boolean; note: string; sent: boolean }>({ open: false, note: '', sent: false });
   const act = (fn: () => Promise<{ error?: string }>, after?: () => void) =>
@@ -60,6 +79,9 @@ export function RoomCard({ r, canInspect, propertyId, canLost }: { r: HkRoom; ca
                 Khoá cửa: {LOCK_FAULT_LABEL[r.lockFault.kind as LockFaultKind] ?? r.lockFault.kind}{r.lockFault.batteryPct !== null ? ` ${r.lockFault.batteryPct}%` : ''}
               </span>
             )}
+            {r.precleanRequired && <span className="whitespace-nowrap rounded-full bg-destructive/10 px-2 py-0.5 text-2xs font-semibold text-destructive">Chụp kiểm tra trước khi dọn</span>}
+            {r.turnover && r.precleanDone && <span className="whitespace-nowrap rounded-full bg-room-clean/10 px-2 py-0.5 text-2xs font-semibold text-room-clean">Đã chụp kiểm tra</span>}
+            {!!r.openDefects && <span className="whitespace-nowrap rounded-full bg-warning/15 px-2 py-0.5 text-2xs font-semibold text-warning">{r.openDefects} lỗi đang sửa</span>}
           </div>
           <div className="text-xs text-muted-foreground">{r.roomType}</div>
           <div className="mt-1"><QueueBadges r={r} /></div>
@@ -75,14 +97,7 @@ export function RoomCard({ r, canInspect, propertyId, canLost }: { r: HkRoom; ca
             <button
               key={a.to}
               disabled={pending}
-              onClick={() =>
-                start(async () => {
-                  setErr(null);
-                  const res = await setHkStatus(r.id, a.to, r.number, r.hkStatus);
-                  if (res.error) setErr(res.error);
-                  else router.refresh();
-                })
-              }
+              onClick={() => (r.precleanRequired && canCheck && (a.to === 'CLEANING' || a.to === 'CLEAN') ? setSheet({ kind: 'check', then: a }) : toStatus(a.to))}
               className={cn(buttonVariants({ variant: a.to === 'DIRTY' ? 'outline' : 'default', size: 'touch' }), 'flex-1', pending && 'opacity-60')}
             >
               {a.label}
@@ -90,6 +105,27 @@ export function RoomCard({ r, canInspect, propertyId, canLost }: { r: HkRoom; ca
           ))}
         </div>
       )}
+      {canCheck && (
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          {precleanMode !== 'OFF' && (
+            <button type="button" className="inline-flex min-h-11 items-center gap-1.5 text-muted-foreground underline underline-offset-4" onClick={() => setSheet({ kind: 'check' })}>
+              <Camera className="size-4" aria-hidden />
+              Kiểm tra phòng
+            </button>
+          )}
+          <button type="button" className="inline-flex min-h-11 items-center gap-1.5 text-muted-foreground underline underline-offset-4" onClick={() => setSheet({ kind: 'defect' })}>
+            <Wrench className="size-4" aria-hidden />
+            Báo lỗi phòng
+          </button>
+          <button type="button" className="inline-flex min-h-11 items-center gap-1.5 text-muted-foreground underline underline-offset-4" onClick={() => setSheet({ kind: 'history' })}>
+            <History className="size-4" aria-hidden />
+            Ảnh phòng
+          </button>
+        </div>
+      )}
+      {sheet?.kind === 'check' && <RoomCheckSheet room={r} propertyId={propertyId} thenLabel={sheet.then?.label} onClose={() => setSheet(null)} onSaved={saved} />}
+      {sheet?.kind === 'defect' && <DefectSheet room={r} propertyId={propertyId} onClose={() => setSheet(null)} onSaved={saved} />}
+      {sheet?.kind === 'history' && <RoomHistorySheet room={r} propertyId={propertyId} onClose={() => setSheet(null)} />}
       {!!r.requests?.length && (
         <ul className="mt-3 space-y-2 border-t pt-3">
           {r.requests.map((q) => (

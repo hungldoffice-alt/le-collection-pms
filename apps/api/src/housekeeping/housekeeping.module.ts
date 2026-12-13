@@ -5,6 +5,7 @@ import { MediaModule } from '../media/media.module';
 import { HousekeepingController } from './housekeeping.controller';
 import { HousekeepingService } from './housekeeping.service';
 import { HkCreditController, HkCreditService } from './credits';
+import { HkMediaPurgeService, RoomChecksController, RoomChecksService } from './room-checks';
 
-@Module({ imports: [ReservationsModule, FolioModule, MediaModule], controllers: [HousekeepingController, HkCreditController], providers: [HousekeepingService, HkCreditService], exports: [HousekeepingService] })
+@Module({ imports: [ReservationsModule, FolioModule, MediaModule], controllers: [HousekeepingController, HkCreditController, RoomChecksController], providers: [HousekeepingService, HkCreditService, RoomChecksService, HkMediaPurgeService], exports: [HousekeepingService, RoomChecksService] })
 export class HousekeepingModule {}
