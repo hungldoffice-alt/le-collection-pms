@@ -15,11 +15,31 @@ export interface RoutedFolio {
   prefix: string;
 }
 
+/** Quy tắc định tuyến của đặt phòng có áp cho bộ phận này không */
+export function ruleMatches(rule: { allDepartments: boolean; departments: string[] }, department: string): boolean {
+  return rule.allDepartments || rule.departments.includes(department);
+}
+
 /**
- * Chọn folio nhận một khoản phát sinh của đặt phòng: folio của khách, hoặc folio tổng của sự kiện khi đặt phòng thuộc
- * đoàn đã chốt, folio tổng còn mở và quy tắc chuyển khớp bộ phận. Không khớp thì luôn về folio của khách.
+ * Chọn folio nhận một khoản phát sinh tự động của đặt phòng, theo thứ tự:
+ * 1. folio tổng của sự kiện khi đặt phòng thuộc đoàn đã chốt, folio tổng còn mở và quy tắc chuyển của đoàn khớp bộ phận;
+ * 2. folio "OTA thu hộ" cho tiền phòng khi OTA đã thu của khách;
+ * 3. quy tắc định tuyến của đặt phòng (mới nhất trước) khi folio đích còn mở;
+ * 4. folio của khách.
  */
 export async function routeFolioTx(tx: Tx, reservationId: string, department: string, guestFolioId: string): Promise<RoutedFolio> {
+  const base = await baseRouteTx(tx, reservationId, department, guestFolioId);
+  if (base.routed) return base;
+  const rules = await tx.folioRoutingRule.findMany({
+    where: { reservationId, endedAt: null },
+    orderBy: { createdAt: 'desc' },
+    select: { allDepartments: true, departments: true, targetFolioId: true, targetFolio: { select: { status: true } } },
+  });
+  const hit = rules.find((x) => ruleMatches(x, department) && x.targetFolio.status === FolioStatus.OPEN && x.targetFolioId !== guestFolioId);
+  return hit ? { folioId: hit.targetFolioId, routed: true, prefix: '' } : base;
+}
+
+async function baseRouteTx(tx: Tx, reservationId: string, department: string, guestFolioId: string): Promise<RoutedFolio> {
   const r = await tx.reservation.findUnique({
     where: { id: reservationId },
     select: { propertyId: true, otaCollect: true, billingRoute: true, guest: { select: { fullName: true } }, rooms: { select: { room: { select: { number: true } } } }, event: { select: { status: true, folio: { select: { id: true, status: true } } } } },

@@ -61,3 +61,8 @@ export const POSTABLE_DEPARTMENTS: string[] = Object.keys(DEPARTMENTS).filter((c
 /** Tài khoản của dòng chênh lệch tỷ giá theo dấu: lãi 515, lỗ 635 */
 export const FX_GAIN_ACCOUNT = '515';
 export const FX_LOSS_ACCOUNT = '635';
+
+/** Bộ phận chọn được trong quy tắc định tuyến folio (không gồm khoản không phải bán hàng) */
+export const ROUTABLE_DEPARTMENTS: string[] = Object.keys(DEPARTMENTS).filter((c) => !NON_REVENUE_DEPARTMENTS.includes(c));
+/** Nhóm "tiền phòng" trong quy tắc định tuyến (giống nhóm chuyển tiền phòng của đoàn) */
+export const ROUTE_ROOM_GROUP: string[] = ['ROOM', 'EXTRA_BED', 'EARLY_CHECKIN', 'LATE_CHECKOUT'];

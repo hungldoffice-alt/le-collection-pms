@@ -7,6 +7,7 @@
    - Đặt phòng chưa gán phòng: tự chọn phòng trống cùng hạng; không còn phòng trống thì báo, vẫn nạp đặt phòng. */
 import { PrismaClient, ReservationStatus, RoomNightKind } from '@prisma/client';
 import { readFileSync } from 'fs';
+import { encryptPii, idBlindIndex } from '../src/pii';
 
 const PROP: Record<string, string> = { B: 'LE_BOUTIQUE', G: 'LE_GARDEN' };
 const STATUS: Record<string, ReservationStatus> = { CO: 'CONFIRMED', IN: 'CHECKED_IN', CH: 'CHECKED_OUT', CA: 'CANCELLED' };
@@ -44,7 +45,7 @@ async function main() {
     const holdsNights = status !== 'CANCELLED';
 
     await prisma.$transaction(async (tx) => {
-      const guest = await tx.guest.create({ data: { fullName: name, email: email || null, phone: phone || null, idNumber: idNumber || null } });
+      const guest = await tx.guest.create({ data: { fullName: name, email: email || null, phone: phone || null, idNumber: idNumber ? encryptPii(idNumber) : null, idNumberNorm: idBlindIndex(idNumber) } });
       const note = [`Nhập từ ASTA Cloud, mã ${ref}${ota ? `, OTA ${ota}` : ''}`, `tổng ${total.toLocaleString('vi-VN')}đ`, paidK ? `đã thu ${vnd(paidK).toLocaleString('vi-VN')}đ` : ''].filter(Boolean).join('; ');
       const res = await tx.reservation.create({
         data: { code, propertyId, guestId: guest.id, status, channel: src || 'DIRECT', checkIn, checkOut, adults: Number(adults) || 1, children: Number(children) || 0, agentRef: ref, note, createdBy: ACTOR },

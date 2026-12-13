@@ -94,11 +94,14 @@ services:
       APP_VERSION: ${APP_VERSION:-}
       CONTINGENCY_DIR: /app/contingency
       MEDIA_DIR: /app/media
+      BACKUP_STATUS_DIR: /app/backup-status
     volumes:
       # Phase 82: kho ảnh / tài liệu thương hiệu (ảnh gốc + ảnh thu nhỏ), nằm ngoài CSDL, cần sao lưu cùng backups
       - ${MEDIA_DIR:-./media}:/app/media
       # Phase 28: bản dự phòng lễ tân (HTML, có dữ liệu khách, giữ 48 giờ) ghi ra máy chủ để mở được khi PMS ngừng
       - ${CONTINGENCY_DIR:-./contingency}:/app/contingency
+      # trạng thái sao lưu / PITR / bản ngoài máy (chỉ đọc) cho trang Sức khoẻ kết nối và cảnh báo (docs/BACKUP_3-2-1.md)
+      - ${BACKUP_DIR:-./backups}/.status:/app/backup-status:ro
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
@@ -128,9 +131,11 @@ services:
       API_ROLE: worker
       CONTINGENCY_DIR: /app/contingency
       MEDIA_DIR: /app/media
+      BACKUP_STATUS_DIR: /app/backup-status
     volumes:
       - ${MEDIA_DIR:-./media}:/app/media
       - ${CONTINGENCY_DIR:-./contingency}:/app/contingency
+      - ${BACKUP_DIR:-./backups}/.status:/app/backup-status:ro
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
@@ -197,6 +202,27 @@ services:
     entrypoint: [sh, /scripts/backup.sh]
     depends_on:
       migrate: { condition: service_completed_successfully }
+
+  # Bản sao thứ ba (3-2-1), ĐÃ MÃ HOÁ, ra ngoài máy bằng rclone (tuỳ chọn): docker compose --profile offsite up -d
+  # Cấu hình remote kiểu crypt trong deploy/offsite/rclone.conf (không vào git), xem docs/BACKUP_3-2-1.md
+  offsite:
+    logging: *default-logging
+    image: rclone/rclone:1.71
+    profiles: [offsite]
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      OFFSITE_REMOTE: ${OFFSITE_REMOTE:-}
+      OFFSITE_INTERVAL_MIN: ${OFFSITE_INTERVAL_MIN:-60}
+      OFFSITE_KEEP_DAYS: ${OFFSITE_KEEP_DAYS:-90}
+    volumes:
+      - ${BACKUP_DIR:-./backups}:/backups:ro
+      - ${BACKUP_DIR:-./backups}/.status:/status
+      - ${WAL_ARCHIVE_DIR:-./wal-archive}:/wal-archive:ro
+      - ./offsite:/config/rclone
+      - ./backup:/scripts:ro
+    entrypoint: [sh, /scripts/offsite.sh]
+    depends_on: [backup]
 
   # MCP server cho OpenClaw (tuỳ chọn): docker compose --profile ai up -d
   mcp:

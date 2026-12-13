@@ -1,3 +1,4 @@
+import { idBlindIndex } from '@lc/db';
 import { addDays, fromDbDate } from '@lc/shared';
 import { HrAlertService } from '../src/hr/hr-alert.service';
 import { ActingService } from '../src/hr/key-roles';
@@ -77,9 +78,11 @@ describe('Gia cố đợt 41', () => {
     const r2 = (await book({ fullName: 'Khách Dùng Lại', phone: '0901157001' }, ['ONCE10'], 1, 201)).body;
     setEnv('PROMO_IDENTITY_GUARD', undefined);
     // nhận phòng: giấy tờ đã xác minh trùng với lượt dùng trước => đánh dấu (không chặn), báo quản lý qua cảnh báo an ninh
-    await raw(`UPDATE promo_redemptions SET id_number_norm = '079157000001' WHERE reservation_id = '${r1.id}'`);
+    // số giấy tờ mã hoá trong CSDL: lượt áp lưu chỉ mục mù, hồ sơ khách ghi qua Prisma (tự mã hoá)
+    await raw(`UPDATE promo_redemptions SET id_number_norm = '${idBlindIndex('079157000001')}' WHERE reservation_id = '${r1.id}'`);
     const g2 = (await ctx.prisma.reservation.findUniqueOrThrow({ where: { id: r2.id } })).guestId;
-    await ctx.prisma.$executeRawUnsafe(`UPDATE guests SET id_number = '079157000001', id_verified_at = now() WHERE id = '${g2}'`);
+    await ctx.prisma.guest.update({ where: { id: g2 }, data: { idNumber: '079157000001' } });
+    await ctx.prisma.$executeRawUnsafe(`UPDATE guests SET id_verified_at = now() WHERE id = '${g2}'`);
     const flags = await ctx.prisma.$transaction((tx) => recheckPromoAtCheckInTx(tx, r2.id));
     expect(flags).toHaveLength(1);
     expect(flags[0].reason).toContain(r1.code);
