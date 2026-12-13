@@ -1,4 +1,4 @@
-import { CalendarClock, Shirt, Award, HeartPulse, Network, ListOrdered, CookingPot, Coffee, ShoppingBasket, Fingerprint, Workflow, ClipboardCheck, PhoneCall, Shrink, CloudRainWind, Fuel, PiggyBank, ArrowLeftRight, Percent, Radar, SearchCheck, Split, Zap, BarChart3, Wrench, Sunrise, Target, AlarmClock, FileOutput, Hammer, NotebookPen, ShieldPlus, Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
+import { FileLock2, Link2, BadgeAlert, BookLock, CalendarClock, Shirt, Award, HeartPulse, Network, ListOrdered, CookingPot, Coffee, ShoppingBasket, Fingerprint, Workflow, ClipboardCheck, PhoneCall, Shrink, CloudRainWind, Fuel, PiggyBank, ArrowLeftRight, Percent, Radar, SearchCheck, Split, Zap, BarChart3, Wrench, Sunrise, Target, AlarmClock, FileOutput, Hammer, NotebookPen, ShieldPlus, Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
 import { permImplies } from './perm';
 import type { Me } from './api';
 
@@ -83,6 +83,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/maintenance/spares', label: 'Phụ tùng thiết yếu, bảo hành', icon: Wrench, roles: [HK, MG, ST], perm: 'HK.SPARES' },
       { href: '/hotel-status', label: 'Sơ đồ phòng', icon: LayoutGrid, roles: [FO, MG, HK, VW] },
       { href: '/guest-services', label: 'Đồ thất lạc', icon: Luggage, roles: [FO, MG, HK] },
+      { href: '/liability', label: 'Hồ sơ sự cố khách (niêm phong)', icon: FileLock2, roles: [FO, HK, SPA, FNB, MG], perm: 'SEC.LIABILITY.READ' },
     ],
   },
   {
@@ -95,6 +96,7 @@ export const NAV_MODULES: NavModule[] = [
     items: [
       { href: '/ws/sm', label: 'Trang chủ', icon: House, roles: [SA, MG, VW] },
       { href: '/sales', label: 'Đại lý, hợp đồng', icon: Handshake, roles: [SA, MG, AC, FO] },
+      { href: '/sales/affiliates', label: 'Cộng tác viên giới thiệu, hoa hồng', icon: Link2, roles: [SA, MG, AC] },
       { href: '/rates', label: 'Giá, gói, dịch vụ', icon: Tags, roles: [SA, MG, FO, AC, HK] },
       { href: '/revenue', label: 'Lịch giá, giới hạn bán', icon: CalendarCog, roles: [SA, MG, FO, AC] },
       { href: '/revenue/yield', label: 'Giá theo công suất', icon: TrendingUp, roles: [SA, MG, FO] },
@@ -161,9 +163,11 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/ar', label: 'Công nợ phải thu', icon: HandCoins, roles: [AC, MG, SA] },
       { href: '/ar/dunning', label: 'Tuổi nợ, nhắc nợ, khoá tín dụng', icon: AlarmClock, roles: [AC, MG, SA] },
       { href: '/accounting/journal-export', label: 'Chứng từ ghi sổ MISA / FAST', icon: FileOutput, roles: [AC, MG] },
+      { href: '/accounting/year-end', label: 'Khoá sổ năm, số dư đầu năm', icon: BookLock, roles: [AC, MG] },
       { href: '/invoices', label: 'Hoá đơn điện tử', icon: ReceiptText, roles: [AC, MG, FO] },
       { href: '/inventory', label: 'Kho, mua hàng', icon: Warehouse, roles: [ST, AC, MG, FNB, HK, SPA, FO, SA] },
       { href: '/inventory/reorder', label: 'Điểm đặt hàng động', icon: PackageSearch, roles: [ST, AC, MG] },
+      { href: '/inventory/price-guard', label: 'Chặn giá mua bất thường', icon: BadgeAlert, roles: [ST, AC, MG] },
       { href: '/inventory/local-purchases', label: 'Mua không hoá đơn, bảng kê 02/TNDN', icon: ShoppingBasket, roles: [ST, AC, MG], perm: 'IV.LOCAL_PURCHASE' },
       { href: '/inventory?tab=budget', label: 'Ngân sách mua hàng theo bộ phận', icon: PiggyBank, roles: [AC, MG] },
       { href: '/production', label: 'Xưởng giặt, nước, vỏ bình', icon: Factory, roles: [ST, HK, MG, AC] },

@@ -8,7 +8,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import type { MediaListQuery, MediaReviewDto, MediaUpdateDto, MediaUploadDto } from './dto';
 import { makeThumbnail, mediaMaxBytes, readMedia, writeMedia } from './media-storage';
 
-const PRIVATE: MediaCategory[] = [MediaCategory.INSPECTION, MediaCategory.CERTIFICATE, MediaCategory.DAMAGE, MediaCategory.QA, MediaCategory.LOCAL_PURCHASE];
+const PRIVATE: MediaCategory[] = [MediaCategory.INSPECTION, MediaCategory.CERTIFICATE, MediaCategory.DAMAGE, MediaCategory.QA, MediaCategory.LOCAL_PURCHASE, MediaCategory.INCIDENT];
+/** Phase 133: tệp hồ sơ sự cố chỉ mở qua hồ sơ (kiểm quyền SEC.LIABILITY.READ, ghi nhật ký), không qua đường tệp chung */
+const SEALED: MediaCategory[] = [MediaCategory.INCIDENT];
 const isPrivate = (c: MediaCategory) => PRIVATE.includes(c);
 
 const ERR: Record<string, string> = {
@@ -143,7 +145,16 @@ export class MediaService {
   /** Tệp cho nhân viên (mọi trạng thái) */
   async file(propertyId: string, id: string, thumb: boolean) {
     const m = await this.get(propertyId, id);
+    if (SEALED.includes(m.category)) throw new NotFoundException('Không tìm thấy ảnh');
     return this.read(m, thumb);
+  }
+
+  /** Phase 133: tệp niêm phong (hồ sơ sự cố); nơi gọi đã kiểm quyền và ghi nhật ký. Kèm sha256 tính lại từ tệp để đối chiếu. */
+  async sealedFile(propertyId: string, id: string) {
+    const m = await this.get(propertyId, id);
+    if (!SEALED.includes(m.category)) throw new NotFoundException('Không tìm thấy tệp');
+    const f = await this.read(m, false);
+    return { ...f, sha256: createHash('sha256').update(f.data).digest('hex'), storedSha256: m.sha256 };
   }
 
   /** Tệp công khai: chỉ ảnh đã duyệt, không phải ảnh kiểm tra */

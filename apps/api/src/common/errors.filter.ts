@@ -21,8 +21,9 @@ export class ErrorsFilter implements ExceptionFilter {
     const res = host.switchToHttp().getResponse<Response>();
     if (e instanceof HttpException) return res.status(e.getStatus()).json(vnDates(e.getResponse()));
     // Lỗi do trigger sổ kế toán trong CSDL (GL_PERIOD_CLOSED, GL_UNBALANCED…): trả 409 kèm thông điệp tiếng Việt
-    const gl = e instanceof Error ? /(?:GL|FOLIO|SHIFT)_[A-Z_]+: ([^\n"\\]+)/.exec(e.message) : null;
-    if (gl) return res.status(HttpStatus.CONFLICT).json({ statusCode: 409, message: dmyText(gl[1].trim()) });
+    // Phase 133-136: hồ sơ niêm phong, năm đã khoá, dòng giữ giá, hoa hồng đã chốt, bảng chỉ ghi thêm
+    const gl = e instanceof Error ? /((?:GL|FOLIO|SHIFT|LIABILITY|FISCAL|PRICE|AFFILIATE|APPEND)_[A-Z_]+): ([^\n"\\]+)/.exec(e.message) : null;
+    if (gl) return res.status(HttpStatus.CONFLICT).json({ statusCode: 409, code: gl[1], message: dmyText(gl[2].trim()) });
     if (e instanceof RangeError) return res.status(HttpStatus.BAD_REQUEST).json({ statusCode: 400, message: dmyText(e.message) });
     this.log.error(e);
     return res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ statusCode: 500, message: 'Lỗi máy chủ' });

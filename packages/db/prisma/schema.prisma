@@ -4686,6 +4686,8 @@ enum MediaCategory {
   QA
   /// Phase 122: ảnh nhận hàng mua của người sản xuất không có hoá đơn (cân, hàng, người bán), không bao giờ công khai
   LOCAL_PURCHASE
+  /// Phase 133: tệp hồ sơ sự cố khách (ảnh hiện trường, giấy y tế), niêm phong: chỉ mở qua hồ sơ sự cố
+  INCIDENT
 }
 
 enum MediaStatus {
@@ -6621,4 +6623,288 @@ model IntegrationResyncRun {
 
   @@index([connector, startedAt])
   @@map("integration_resync_runs")
+}
+
+// ---------------------------------------------------------------- Phase 133–136
+
+enum LiabilityStatus {
+  DRAFT
+  SUBMITTED
+}
+
+/// Phase 133: hồ sơ sự cố khách có thể dẫn tới trách nhiệm pháp lý. Nộp thì niêm phong (CSDL chặn sửa, xoá); bổ sung bằng phụ lục.
+model LiabilityIncident {
+  id              String              @id @default(uuid()) @db.Uuid
+  code            String              @unique
+  propertyId      String              @map("property_id")
+  reservationId   String?             @map("reservation_id") @db.Uuid
+  occurredAt      DateTime            @map("occurred_at")
+  zone            String
+  zoneDetail      String?             @map("zone_detail")
+  category        String
+  severity        String
+  /// người bị ảnh hưởng (khách hoặc người ngoài)
+  personName      String              @map("person_name")
+  description     String
+  firstAidGiven   Boolean?            @map("first_aid_given")
+  firstAidDetail  String?             @map("first_aid_detail")
+  medicalReferral Boolean?            @map("medical_referral")
+  hospitalName    String?             @map("hospital_name")
+  ambulanceCalled Boolean             @default(false) @map("ambulance_called")
+  policeNotified  Boolean             @default(false) @map("police_notified")
+  policeRef       String?             @map("police_ref")
+  /// [{name, role, contact, statement}]
+  witnesses       Json                @default("[]")
+  /// [{camera, from, to, note}]: đoạn camera phải giữ
+  cctv            Json                @default("[]")
+  noCctvReason    String?             @map("no_cctv_reason")
+  /// [{mediaId, sha256, label}]: tệp loại INCIDENT
+  attachments     Json                @default("[]")
+  status          LiabilityStatus     @default(DRAFT)
+  reportedBy      String              @map("reported_by")
+  submittedAt     DateTime?           @map("submitted_at")
+  submittedBy     String?             @map("submitted_by")
+  /// sha256 của nội dung niêm phong (JSON xếp khoá)
+  sealHash        String?             @map("seal_hash")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+  addenda         LiabilityAddendum[]
+
+  @@index([propertyId, status, occurredAt])
+  @@map("liability_incidents")
+}
+
+/// Phụ lục của hồ sơ đã niêm phong: chỉ ghi thêm
+model LiabilityAddendum {
+  id         String            @id @default(uuid()) @db.Uuid
+  incidentId String            @map("incident_id") @db.Uuid
+  kind       String
+  body       String
+  mediaId    String?           @map("media_id") @db.Uuid
+  sha256     String?
+  createdBy  String            @map("created_by")
+  createdAt  DateTime          @default(now()) @map("created_at")
+  incident   LiabilityIncident @relation(fields: [incidentId], references: [id], onDelete: Restrict, map: "liability_addenda_incident_fk")
+
+  @@index([incidentId, createdAt])
+  @@map("liability_addenda")
+}
+
+enum AffiliateCommissionStatus {
+  PENDING_ACCRUAL
+  ELIGIBLE_FOR_PAYOUT
+  PAID
+  VOID
+}
+
+/// Phase 134: cộng tác viên giới thiệu khách bằng mã giới thiệu (cá nhân hoặc tổ chức)
+model Affiliate {
+  id           String                @id @default(uuid()) @db.Uuid
+  code         String                @unique
+  name         String
+  kind         String                @default("INDIVIDUAL")
+  /// null = dùng ở mọi cơ sở
+  propertyId   String?               @map("property_id")
+  commissionBp Int                   @map("commission_bp")
+  taxCode      String?               @map("tax_code")
+  isResident   Boolean               @default(true) @map("is_resident")
+  /// đang có hợp đồng lao động với công ty: hoa hồng đi qua bảng lương
+  isEmployee   Boolean               @default(false) @map("is_employee")
+  contact      String?
+  isActive     Boolean               @default(true) @map("is_active")
+  createdBy    String                @map("created_by")
+  createdAt    DateTime              @default(now()) @map("created_at")
+  updatedAt    DateTime              @updatedAt @map("updated_at")
+  commissions  AffiliateCommission[]
+  payouts      AffiliatePayout[]
+
+  @@map("affiliates")
+}
+
+model AffiliateCommission {
+  id            String                    @id @default(uuid()) @db.Uuid
+  affiliateId   String                    @map("affiliate_id") @db.Uuid
+  reservationId String                    @unique @map("reservation_id") @db.Uuid
+  propertyId    String                    @map("property_id")
+  status        AffiliateCommissionStatus @default(PENDING_ACCRUAL)
+  bp            Int
+  /// ước tính lúc tạo đặt phòng (tiền phòng dự kiến × tỷ lệ)
+  estimate      BigInt                    @default(0)
+  /// doanh thu phòng net khi đủ điều kiện
+  base          BigInt?
+  amount        BigInt?
+  eligibleAt    DateTime?                 @map("eligible_at")
+  glEntryId     String?                   @map("gl_entry_id") @db.Uuid
+  payoutId      String?                   @map("payout_id") @db.Uuid
+  voidedAt      DateTime?                 @map("voided_at")
+  voidReason    String?                   @map("void_reason")
+  createdAt     DateTime                  @default(now()) @map("created_at")
+  affiliate     Affiliate                 @relation(fields: [affiliateId], references: [id], onDelete: Restrict, map: "affiliate_commissions_affiliate_fk")
+  payout        AffiliatePayout?          @relation(fields: [payoutId], references: [id], onDelete: Restrict, map: "affiliate_commissions_payout_fk")
+
+  @@index([affiliateId, status])
+  @@index([propertyId, status])
+  @@index([payoutId])
+  @@map("affiliate_commissions")
+}
+
+/// Một lần chi hoa hồng cho cộng tác viên (không sửa, không xoá)
+model AffiliatePayout {
+  id          String                @id @default(uuid()) @db.Uuid
+  affiliateId String                @map("affiliate_id") @db.Uuid
+  propertyId  String                @map("property_id")
+  gross       BigInt
+  pitWithheld BigInt                @map("pit_withheld")
+  net         BigInt
+  paidRef     String                @map("paid_ref")
+  paidOn      DateTime              @map("paid_on") @db.Date
+  glEntryId   String?               @map("gl_entry_id") @db.Uuid
+  paidBy      String                @map("paid_by")
+  createdAt   DateTime              @default(now()) @map("created_at")
+  affiliate   Affiliate             @relation(fields: [affiliateId], references: [id], onDelete: Restrict, map: "affiliate_payouts_affiliate_fk")
+  commissions AffiliateCommission[]
+  withholding PitWithholding?
+
+  @@index([affiliateId, paidOn])
+  @@index([propertyId, paidOn])
+  @@map("affiliate_payouts")
+}
+
+/// Sổ khấu trừ thuế TNCN: mỗi lần chi một dòng (kể cả không khấu trừ), để lập tờ khai 05/KK-TNCN và chứng từ khấu trừ
+model PitWithholding {
+  id           String          @id @default(uuid()) @db.Uuid
+  payoutId     String          @unique @map("payout_id") @db.Uuid
+  propertyId   String          @map("property_id")
+  payeeType    String          @default("AFFILIATE") @map("payee_type")
+  payeeId      String          @map("payee_id") @db.Uuid
+  payeeName    String          @map("payee_name")
+  taxCode      String?         @map("tax_code")
+  resident     Boolean
+  /// tháng phát sinh "YYYY-MM" (theo ngày chi)
+  periodMonth  String          @map("period_month")
+  paidOn       DateTime        @map("paid_on") @db.Date
+  gross        BigInt
+  rateBp       Int             @map("rate_bp")
+  thresholdVnd BigInt          @map("threshold_vnd")
+  withheld     BigInt
+  reason       String
+  /// cảnh báo chia nhỏ lần chi để né ngưỡng
+  splitWarning Boolean         @default(false) @map("split_warning")
+  createdBy    String          @map("created_by")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  payout       AffiliatePayout @relation(fields: [payoutId], references: [id], onDelete: Restrict, map: "pit_withholdings_payout_fk")
+
+  @@index([periodMonth, propertyId])
+  @@index([payeeId])
+  @@map("pit_withholdings")
+}
+
+/// Phase 135: giá trần mua theo hợp đồng / bảng giá nhà cung cấp. Không sửa; thôi áp dụng thì ngừng (voided_at).
+model SupplierPriceCeiling {
+  id           String    @id @default(uuid()) @db.Uuid
+  supplierId   String    @map("supplier_id") @db.Uuid
+  itemId       String    @map("item_id") @db.Uuid
+  maxUnitPrice BigInt    @map("max_unit_price")
+  validFrom    DateTime  @map("valid_from") @db.Date
+  validTo      DateTime? @map("valid_to") @db.Date
+  contractRef  String    @map("contract_ref")
+  createdBy    String    @map("created_by")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  voidedAt     DateTime? @map("voided_at")
+  voidedBy     String?   @map("voided_by")
+
+  @@index([supplierId, itemId])
+  @@map("supplier_price_ceilings")
+}
+
+enum PriceHoldStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Dòng mua bị giữ vì vượt giá trần hoặc tăng bất thường; chỉ PC.PRICE.OVERRIDE duyệt
+model PriceVarianceHold {
+  id           String          @id @default(uuid()) @db.Uuid
+  propertyId   String          @map("property_id")
+  /// PO (lập đơn) hoặc GRN (nhận hàng / phiếu nhập trực tiếp)
+  stage        String
+  orderId      String?         @map("order_id") @db.Uuid
+  poLineId     String?         @map("po_line_id") @db.Uuid
+  supplierId   String          @map("supplier_id") @db.Uuid
+  itemId       String          @map("item_id") @db.Uuid
+  unitPrice    BigInt          @map("unit_price")
+  ceiling      BigInt?
+  avgCost      BigInt?         @map("avg_cost")
+  varianceBp   Int?            @map("variance_bp")
+  reasons      String[]
+  status       PriceHoldStatus @default(PENDING)
+  requestedBy  String          @map("requested_by")
+  requestedAt  DateTime        @default(now()) @map("requested_at")
+  decidedBy    String?         @map("decided_by")
+  decidedAt    DateTime?       @map("decided_at")
+  decisionNote String?         @map("decision_note")
+  /// phiếu nhập đã dùng lần duyệt này (nhập trực tiếp không theo đơn)
+  stockDocId   String?         @map("stock_doc_id") @db.Uuid
+
+  @@index([propertyId, status])
+  @@index([poLineId])
+  @@index([supplierId, itemId, status])
+  @@map("price_variance_holds")
+}
+
+/// Phase 136: khoá sổ năm tài chính (toàn công ty; kỳ kế toán chung theo tháng)
+model FiscalYearClose {
+  id              String               @id @default(uuid()) @db.Uuid
+  fiscalYear      Int                  @unique @map("fiscal_year")
+  fromDate        DateTime             @map("from_date") @db.Date
+  toDate          DateTime             @map("to_date") @db.Date
+  openingDate     DateTime             @map("opening_date") @db.Date
+  /// kết quả kiểm trước khi khoá (tháng, cân đối, 911, đối chiếu sổ chi tiết)
+  checks          Json
+  /// sha256 của bảng số dư đầu năm
+  snapshotHash    String               @map("snapshot_hash")
+  /// bút toán chuyển 4212 → 4211 ngày đầu năm sau (khi tháng đó đang mở)
+  retainedEntryId String?              @map("retained_entry_id") @db.Uuid
+  closedBy        String               @map("closed_by")
+  closedAt        DateTime             @default(now()) @map("closed_at")
+  openingBalances OpeningBalance[]
+  carryForwards   FiscalCarryForward[]
+
+  @@map("fiscal_year_closes")
+}
+
+/// Số dư đầu năm theo tài khoản, cơ sở, đối tượng (chụp từ sổ cái tại ngày cuối năm); không sửa, không xoá
+model OpeningBalance {
+  id          String          @id @default(uuid()) @db.Uuid
+  closeId     String          @map("close_id") @db.Uuid
+  fiscalYear  Int             @map("fiscal_year")
+  openingDate DateTime        @map("opening_date") @db.Date
+  propertyId  String?         @map("property_id")
+  accountCode String          @map("account_code")
+  partnerType String?         @map("partner_type")
+  partnerId   String?         @map("partner_id")
+  category    String
+  debit       BigInt          @default(0)
+  credit      BigInt          @default(0)
+  close       FiscalYearClose @relation(fields: [closeId], references: [id], onDelete: Restrict, map: "opening_balances_close_fk")
+
+  @@index([closeId])
+  @@index([fiscalYear, accountCode])
+  @@map("opening_balances")
+}
+
+/// Năm khoản chuyển sang năm sau theo cơ sở: số trên sổ cái và số trên sổ chi tiết (cọc, điểm, kho)
+model FiscalCarryForward {
+  id         String          @id @default(uuid()) @db.Uuid
+  closeId    String          @map("close_id") @db.Uuid
+  fiscalYear Int             @map("fiscal_year")
+  propertyId String?         @map("property_id")
+  category   String
+  glAmount   BigInt?         @map("gl_amount")
+  subAmount  BigInt?         @map("sub_amount")
+  close      FiscalYearClose @relation(fields: [closeId], references: [id], onDelete: Restrict, map: "fiscal_carry_forwards_close_fk")
+
+  @@index([closeId])
+  @@map("fiscal_carry_forwards")
 }

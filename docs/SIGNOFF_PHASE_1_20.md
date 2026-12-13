@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–132, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–136, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -39,7 +39,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #113 `fix/hardening-117-120` | 117–120 | Chờ gộp (sau #112) |
 | #114 `fix/hardening-121-124` | 121–124 | Chờ gộp (sau #113) |
 | #115 `fix/hardening-125-128` | 125–128 | Chờ gộp (sau #114) |
-| PR này `fix/hardening-129-132` | 129–132 | Chờ gộp (sau #115) |
+| #116 `fix/hardening-129-132` | 129–132 | Chờ gộp (sau #115) |
+| PR này `fix/hardening-133-136` | 133–136 | Chờ gộp (sau #116) |
 
 ## Ma trận kiểm soát
 
@@ -322,6 +323,19 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 131 | Bù trừ khi dùng ở cơ sở khác | `loyalty_clearings` + 2 bút toán (`LOYALTY_CLEAR:<id>:EARN` / `:REDEEM`): cùng pháp nhân 3387→336 và 136→3387; khác pháp nhân 3388 / 1388; huỷ thì đảo; lô, lượt dùng, bù trừ không sửa / xoá (trigger `LOYALTY_IMMUTABLE`) | jest `hardening-34` P131 |
 | 132 | Bảng sức khoẻ kết nối | hoá đơn điện tử, webhook gửi đi, cổng báo có VietQR, khoá thông minh, khai báo lưu trú ASM, kênh OTA (luôn "chưa kết nối", OneCMS chỉ đọc): đang chờ, trễ, được / lỗi 24 giờ, lần được gần nhất, trạng thái theo ngưỡng (`INTEGRATION_*`); quyền `SYS.INTEGRATION`; trang /admin/integrations/health | vitest `phase-129-132`; jest `hardening-34` P132 |
 | 132 | Tự chạy lại có giới hạn, báo quản trị | trễ quá 5 phút thì tự chạy lại hàng đợi hoá đơn / webhook (tối đa `INTEGRATION_RESYNC_MAX` việc, `integration_resync_runs`, khoá Redis); sự cố `integration_incidents` (một sự cố mở mỗi kết nối); ngừng quá 30 phút mở một cảnh báo bảo mật `INTEGRATION_OUTAGE` cho quản trị chuỗi (ADMIN) | jest `hardening-34` P132 |
+| 133 | Hồ sơ sự cố khách, nháp rồi niêm phong | `liability_incidents` (khu vực, loại, mức độ, diễn biến, sơ cứu, chuyển y tế, 115, công an, nhân chứng, camera hoặc lý do không có, tệp); nộp chỉ khi đủ (`liabilitySubmitErrors`, 400 `LIABILITY_INCOMPLETE`), nghiêm trọng mà không sơ cứu / không chuyển y tế bị chặn; dấu SHA-256 trên JSON chuẩn hoá (`liabilitySealPayload`), so mã băm tệp với kho tệp; báo quản lý khi nghiêm trọng; trang /liability | vitest `phase-133-136`; jest `hardening-35` P133 |
+| 133 | Không sửa sau niêm phong, chỉ phụ lục | trigger `liability_incidents_guard` (không xoá, không sửa sau khi nộp: `LIABILITY_SEALED`), `liability_addenda_guard` (chỉ thêm, chỉ vào hồ sơ đã niêm phong); tệp thêm sau niêm phong thành phụ lục; kiểm niêm phong tính lại dấu và mã băm tệp trên đĩa | jest `hardening-35` P133 (sửa / xoá trực tiếp CSDL bị chặn) |
+| 133 | Toàn văn chỉ người có quyền, ghi nhật ký mỗi lần xem | `SEC.LIABILITY.READ` (quản lý cơ sở, quản trị, chức danh Pháp chế `LEGAL`); người lập chỉ thấy tóm tắt sau khi nộp; nhật ký nhạy cảm `liability.view` / `file_view` / `verify`, danh sách người đã xem; tệp loại `INCIDENT` niêm phong: kho ảnh chung trả 404, chỉ mở qua hồ sơ, không lưu đệm | jest `hardening-35` P133 |
+| 133 | Nhắc trích xuất camera | `LIABILITY_CCTV_OVERWRITE_DAYS` (15): mỗi đoạn hiện hạn trích xuất; chưa có phụ lục "Đã trích xuất camera" thì nhắc | vitest `phase-133-136`; jest `hardening-35` P133 |
+| 134 | Mã giới thiệu → hoa hồng chờ | `affiliates` (`SM.AFFILIATE`), đặt phòng có `referralCode` hợp lệ (không qua đại lý, không nội bộ) → `affiliate_commissions` PENDING_ACCRUAL, ước tính theo giá phòng; mỗi đặt phòng một dòng | vitest `phase-133-136`; jest `hardening-35` P134 |
+| 134 | Đủ điều kiện mới ghi sổ | đối chiếu mỗi giờ / bấm tay (`SM.COMMISSION`): huỷ / không đến → VOID; đã trả phòng, folio đóng hết, công nợ thu đủ → chốt tiền phòng net × tỷ lệ, Nợ 6417 / Có 331 (`AFFILIATE`), `AFF:<id>`; huỷ sau khi ghi thì đảo; trigger `AFFILIATE_COMMISSION_LOCKED` | jest `hardening-35` P134 |
+| 134 | Chi kèm khấu trừ TNCN | nhân viên có HĐLĐ → 409 `AFFILIATE_IS_EMPLOYEE`; thiếu mã số thuế → 409 `TAX_CODE_REQUIRED`; cá nhân cư trú từ ngưỡng (5 triệu từ 01/07/2026 theo NĐ 253/2026, trước đó 2 triệu) khấu trừ 10%, không cư trú 20%, tổ chức 0; Nợ 331 / Có 3335 / Có 1121 (`AFFPAY:<id>`); cảnh báo chia nhỏ 7 ngày; `pit_withholdings` chỉ thêm, tải Excel / CSV (05/KK-TNCN); trang /sales/affiliates | vitest `phase-133-136`; jest `hardening-35` P134 |
+| 135 | So giá trần và bình quân 90 ngày | `supplier_price_ceilings` (thấp nhất còn hiệu lực, không sửa: ngừng rồi thêm), bình quân gia quyền phiếu nhập đã ghi `PRICE_AVG_WINDOW_DAYS` (cơ sở, chưa có thì cả chuỗi); vượt trần hoặc > `PRICE_SPIKE_PCT` (8%) → `price_variance_holds`; `PRICE_GUARD=off` để tắt; thử giá trước khi lập đơn | vitest `phase-133-136`; jest `hardening-35` P135 |
+| 135 | Đơn mua, nhận hàng, nhập trực tiếp đều chặn | đơn mua lập được nhưng nhận hàng 409 `PRICE_VARIANCE_HOLD` khi còn dòng chờ / từ chối; nhận giá cao hơn đơn → dòng giữ bước nhận hàng; phiếu nhập trực tiếp có nhà cung cấp cần lần duyệt còn dùng được, mỗi lần duyệt dùng một phiếu; trigger `PRICE_HOLD_IMMUTABLE` | jest `hardening-35` P135 |
+| 135 | Chỉ quản trị / kế toán trưởng duyệt | `PC.PRICE.OVERRIDE` (không có ở vai trò nào; quản trị, chức danh FC / KTT), lý do ≥ 10 ký tự, nhật ký nhạy cảm; kế toán viên, quản lý cơ sở 403; giá trần `PC.PRICE.CEILING` cấp toàn chuỗi; trang /inventory/price-guard | jest `hardening-35` P135 |
+| 136 | Điều kiện khoá năm | đủ 12 tháng đã khoá, phát sinh cân, 911 bằng 0, năm trước đã khoá (`yearCloseBlockers`, 409 `YEAR_CLOSE_BLOCKED`); năm theo hồ sơ thuế công ty | vitest `phase-133-136`; jest `hardening-35` P136 |
+| 136 | Đối chiếu khoản chuyển sang | phải thu / phải trả theo đối tượng, tiền cọc đặt phòng đến sau năm, điểm thưởng còn nợ, kho sổ cái so thẻ kho; lệch kho → 409 `YEAR_CLOSE_VARIANCE`, khoá được khi xác nhận + giải trình ≥ 10 ký tự (lưu cùng bản chốt) | jest `hardening-35` P136 |
+| 136 | Chốt số dư đầu năm, không mở lại năm đã khoá | `opening_balances` theo tài khoản / cơ sở / đối tượng + dấu SHA-256, `fiscal_carry_forwards`; Nợ 4212 / Có 4211 ngày đầu năm sau (`FY:<năm>:4212`); kiểm lại so sổ cái; trigger `fiscal_year_closes_guard`, `append_only_guard`, `accounting_periods_year_guard` (409 `FISCAL_YEAR_CLOSED` cả với quản trị); quyền `GL.YEAR.CLOSE`; tải Excel / CSV; trang /accounting/year-end | jest `hardening-35` P136 |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
@@ -330,6 +344,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 133–136 (không làm lại)
+- Kho tệp riêng tư có mã băm SHA-256, loại tệp riêng tư (Phase 85, 89), nhật ký nhạy cảm và chuỗi băm nhật ký (Phase 24), báo động realtime cho quản lý.
+- Hoa hồng đại lý / OTA và chi hoa hồng (`SM.COMMISSION`), mã giới thiệu trên đặt phòng (trường `referralCode` có sẵn), công nợ phải thu theo đặt phòng, bảng lương có thuế TNCN luỹ tiến (Phase 40).
+- Đơn mua, nhận hàng, phiếu nhập, đối chiếu 3 chiều (Phase 49), ngân sách mua hàng và chào giá 3 nhà cung cấp (Phase 113, 115), thẻ kho có giá trị tồn.
+- Khoá sổ kỳ tháng có kết chuyển 911 → 4212, chỉ quản trị mở lại kỳ (Phase 37), bảng cân đối số phát sinh, báo cáo tài chính B01 / B02, hồ sơ thuế công ty có tháng kết thúc năm (Phase 129).
 
 ### Đã có sẵn trước Phase 129–132 (không làm lại)
 - Giấy phép, bảo hiểm, tài sản số có hạn và mốc nhắc 60 / 30 / 7 / hết hạn (Phase 47, 95); báo cáo thuế GTGT, thuế nhà thầu (Phase 59), gói đối chiếu thuế năm (Phase 96); pháp nhân theo cơ sở (Phase 56).
@@ -588,6 +608,11 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 131 không có thư mục `guests/` hay `finance/` mới: mô-đun `loyalty/`. Không có hạng thẻ thành viên, đổi điểm lấy quà hay liên kết hãng bay. Điểm hết hạn chỉ báo cáo, không tự ghi thu nhập (kế toán quyết). Folio đặt phòng chỉ tích cho khách đứng tên.
 - 132 không có thư mục `ota/` và không đồng bộ ARI lên kênh (OneCMS chỉ đọc), nên OTA luôn "chưa kết nối" và không có hàng đợi để chạy lại. VietQR là ngân hàng đẩy vào, không kéo lại được. Khai báo lưu trú nhập cổng ASM làm tay. Dự án không có vai trò SUPER_ADMIN: báo quản trị chuỗi (ADMIN).
 
+- 133 không có thư mục `incidents/` hay vai trò SUPER_ADMIN / LEGAL như đặc tả: mô-đun `liability/`; người xem toàn văn là quản trị, quản lý cơ sở và chức danh Pháp chế (vai trò chỉ xem + `SEC.LIABILITY.READ`). Không lưu video camera trong máy (chỉ ghi camera, giờ, hạn trích xuất; bản trích xuất giữ ngoài, ghi phụ lục). Không gửi hồ sơ cho bảo hiểm tự động. Không có chữ ký số trên hồ sơ (dấu SHA-256 do máy chủ tính).
+- 134 đặc tả ghi khấu trừ khi "trên 2 triệu đồng"; từ 01/07/2026 ngưỡng là từ 5 triệu đồng / lần (Nghị định 253/2026/NĐ-CP, khoản 2 Điều 50) nên máy theo ngưỡng mới, trước ngày đó vẫn 2 triệu; đặt lại được bằng `PIT_WITHHOLD_THRESHOLD_VND`. Không làm mẫu cam kết 08/CK-TNCN (chờ hướng dẫn mới). Không có cổng riêng cho cộng tác viên tự xem hoa hồng; không có liên kết theo dõi (cookie) trên trang đặt phòng: mã nhập trên đặt phòng. Không tách điểm thưởng khỏi phiếu quà tặng trong TK 3387 ở sổ cái (chỉ sổ chi tiết).
+- 135 không có thư mục `procurement/` hay `vendor-contracts/`: làm trong `inventory/` (price-guard.ts). Giá trần nhập tay theo hợp đồng / bảng giá, không đọc hợp đồng tự động. Mua không hoá đơn (bảng kê 02/TNDN) và phiếu nhập không có nhà cung cấp không qua chặn giá. Chức danh đã tạo trước bản cập nhật không tự có quyền `PC.PRICE.OVERRIDE`, `GL.YEAR.CLOSE`: quản trị tích ở Chức danh, phân quyền.
+- 136 không có thư mục `year-end/` hay `closing/`: làm trong `accounting/` (year-end.ts). Không lập báo cáo tài chính năm hay quyết toán thuế tự động (dùng B01 / B02, gói đối chiếu thuế năm có sẵn). Tiền cọc, điểm thưởng là sổ chi tiết để đối chiếu, không tự lập bút toán phân loại 3387 / 3388. Không đóng năm tài chính theo từng pháp nhân riêng (kỳ kế toán đang chung một công ty).
+
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
 - Jest từng bộ (chạy cả bộ một lần có lỗi chéo dữ liệu có từ trước, xem PR #79).
@@ -690,3 +715,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Phase 130: số cái mỗi phòng từng loại đồ vải, đơn giá, số lần giặt dự kiến; số đầu kỳ ở từng cơ sở; ngưỡng báo mua (`LINEN_PAR_ALERT_PCT`, 2,8 lần) và kênh mua hàng (`LINEN_PAR_WEBHOOK_URL`).
 - Phase 131: có làm điểm thưởng không (`LOYALTY_ENABLED`, đang tắt); tỉ lệ tích từng bộ phận từng cơ sở (mặc định 1%), giá trị 1 điểm (1.000 ₫), thời hạn điểm (24 tháng); kế toán trưởng xác nhận hạch toán 3387 và bù trừ 136 / 336.
 - Phase 132: ngưỡng trễ (`INTEGRATION_LAG_MINUTES`, 5 phút), thời gian ngừng trước khi báo (`INTEGRATION_ESCALATE_MINUTES`, 30 phút) và kênh nhận cảnh báo (`ALERT_WEBHOOK_URL`).
+- Phase 133: ai trong công ty giữ chức danh Pháp chế (xem toàn văn hồ sơ sự cố); đầu ghi camera từng cơ sở ghi đè sau bao nhiêu ngày (`LIABILITY_CCTV_OVERWRITE_DAYS`, mặc định 15).
+- Phase 134: danh sách cộng tác viên thật, tỷ lệ hoa hồng; có giữ ngưỡng khấu trừ theo luật (5 triệu / lần từ 01/07/2026) hay đặt khác (`PIT_WITHHOLD_THRESHOLD_VND`).
+- Phase 135: giá trần theo hợp đồng của các nhà cung cấp chính; ngưỡng tăng giá (`PRICE_SPIKE_PCT`, mặc định 8%) và số ngày tính bình quân (90); tích quyền `PC.PRICE.OVERRIDE` cho chức danh kế toán trưởng đang dùng.
+- Phase 136: tích quyền `GL.YEAR.CLOSE` cho kế toán trưởng; khoá sổ năm 2025 khi nào (sau khi đủ 12 tháng đã khoá).

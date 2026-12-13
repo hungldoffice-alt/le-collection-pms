@@ -86,6 +86,11 @@ export const CONFIRM_RULES = {
   'ar.credit_override': { level: 2, label: 'Cho phép đối tác đang bị khoá tín dụng nhận thêm công nợ / đặt phòng trả sau' },
   'hk.damage_charge': { level: 2, label: 'Ghi bồi thường hư hỏng vào folio của khách' },
   'hr.kpi_freeze': { level: 2, label: 'Chốt bảng KPI tháng (dùng tính thưởng, không sửa được)' },
+  'sec.liability_submit': { level: 1, label: 'Nộp hồ sơ sự cố khách (niêm phong: không sửa được nữa, chỉ bổ sung phụ lục)' },
+  'sm.affiliate_payout': { level: 1, label: 'Chi hoa hồng cộng tác viên (ghi sổ, khấu trừ thuế TNCN)' },
+  'sm.affiliate_void': { level: 2, label: 'Huỷ hoa hồng cộng tác viên' },
+  'pc.price_override': { level: 2, label: 'Duyệt giá mua vượt trần hoặc tăng bất thường' },
+  'pc.price_reject': { level: 2, label: 'Từ chối giá mua (đơn không nhận hàng được với giá này)' },
   // Mức 3: không đảo ngược được hoặc có hệ quả pháp lý, tài chính
   'sys.lockdown': { level: 3, label: 'Khoá khẩn cấp toàn hệ thống: đăng xuất mọi người, ngừng khoá API và webhook' },
   'fo.night_audit': { level: 3, label: 'Chạy kiểm toán đêm' },
@@ -96,6 +101,7 @@ export const CONFIRM_RULES = {
   'pay.approve': { level: 3, label: 'Duyệt, chi, huỷ bảng lương' },
   'hr.sc_post': { level: 3, label: 'Ghi sổ chia quỹ phí phục vụ' },
   'privacy.anonymize': { level: 3, label: 'Ẩn danh dữ liệu khách' },
+  'gl.year_close': { level: 3, label: 'Khoá sổ năm tài chính (chốt số dư đầu năm sau; không mở lại được tháng nào của năm này)' },
 } as const satisfies Record<string, { level: ConfirmLevel; label: string }>;
 
 export type ConfirmAction = keyof typeof CONFIRM_RULES;
@@ -104,5 +110,5 @@ export const confirmLevel = (a: ConfirmAction): ConfirmLevel => CONFIRM_RULES[a]
 export const MIN_REASON = 3;
 /** Thao tác đụng tới tiền (huỷ dòng, điều chỉnh giảm, hoàn tiền mặt, giảm giá bill): lý do tối thiểu 10 ký tự, ghi nhật ký */
 export const MONEY_REASON = 10;
-export const MONEY_REASON_ACTIONS: readonly ConfirmAction[] = ['ch.void', 'ch.rebate', 'ch.refund', 'pos.discount', 'ch.fx_adjust', 'sys.api_key_revoke', 'pc.budget_override', 'fleet.void', 'iv.local_purchase_void', 'sec.integrity_clear'];
+export const MONEY_REASON_ACTIONS: readonly ConfirmAction[] = ['ch.void', 'ch.rebate', 'ch.refund', 'pos.discount', 'ch.fx_adjust', 'sys.api_key_revoke', 'pc.budget_override', 'fleet.void', 'iv.local_purchase_void', 'sec.integrity_clear', 'sm.affiliate_void', 'pc.price_override', 'pc.price_reject', 'gl.year_close'];
 export const reasonMin = (a: ConfirmAction): number => (MONEY_REASON_ACTIONS.includes(a) ? MONEY_REASON : MIN_REASON);

@@ -270,3 +270,8 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `SM.LOYALTY` | Chương trình điểm thưởng: tỷ lệ tích theo bộ phận của cơ sở, tra ví điểm của khách | ✓ |  |  |  |  |  |  |  |  |
 | `FIN.LOYALTY` | Nợ phải trả điểm thưởng, bù trừ điểm giữa các cơ sở, ghi sổ tích điểm | ✓ |  | ✓ |  |  |  |  |  |  |
 | `SYS.INTEGRATION` | Bảng sức khoẻ kết nối (hoá đơn điện tử, webhook, VietQR, khoá, tạm trú, OTA): chạy lại hàng đợi, xử lý sự cố | ✓ |  |  |  |  |  |  |  |  |
+| `SEC.LIABILITY.READ` | Xem toàn văn hồ sơ sự cố khách đã niêm phong (y tế, nhân chứng, camera, tệp đính kèm); mỗi lần xem ghi nhật ký | ✓ |  |  |  |  |  |  |  |  |
+| `SM.AFFILIATE` | Cộng tác viên giới thiệu khách: khai báo, mã giới thiệu, tỷ lệ hoa hồng | ✓ |  |  |  |  |  | ✓ |  |  |
+| `PC.PRICE.CEILING` | Giá trần mua theo hợp đồng / bảng giá nhà cung cấp | ✓ |  | ✓ |  |  |  |  |  |  |
+| `PC.PRICE.OVERRIDE` | Duyệt giá mua vượt trần hoặc tăng bất thường so với bình quân 90 ngày (quản trị hệ thống, kế toán trưởng) |  |  |  |  |  |  |  |  |  |
+| `GL.YEAR.CLOSE` | Khoá sổ năm tài chính, chốt số dư đầu năm sau (quản trị hệ thống, kế toán trưởng) |  |  |  |  |  |  |  |  |  |

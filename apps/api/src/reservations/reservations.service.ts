@@ -12,6 +12,7 @@ import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { OwnersService } from '../owners/owners.service';
 import { assertGroupFocTx } from '../common/group-foc';
 import { channelClosureCheckTx } from '../common/channel-closure';
+import { attachAffiliateTx } from '../common/affiliate-attach';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
 import { FolioService } from '../folio/folio.service';
@@ -215,6 +216,8 @@ export class ReservationsService {
         await this.inventory.hold(tx, { propertyId: prop.id, roomId: room.id, reservationRoomId: rr.id, checkIn: dto.checkIn, checkOut: dto.checkOut });
       }
       await tx.folio.create({ data: { propertyId: prop.id, reservationId: res.id, label: 'Khách' } });
+      // Phase 134: mã giới thiệu của cộng tác viên → hoa hồng chờ ghi nhận
+      await attachAffiliateTx(tx, this.audit, { reservationId: res.id, propertyId: prop.id, referralCode: res.referralCode, agentId: res.agentId, houseUse, actor });
       await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.create', entity: 'reservation', entityId: res.id, after: { code, checkIn: dto.checkIn, checkOut: dto.checkOut, rooms: dto.rooms, walkIn: dto.walkIn ?? false } });
       if (closure?.leak) await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.channel_leak', entity: 'reservation', entityId: res.id, after: { code, channel, nights: closure.list, reason: closure.reason, closures: closure.closures }, sensitive: true });
       if (restrictionHits.length) await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.restriction_override', entity: 'reservation', entityId: res.id, after: { code, hits: restrictionHits, reason: dto.restrictionOverrideReason!.trim() }, sensitive: true });

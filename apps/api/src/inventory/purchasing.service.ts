@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { budgetCheckTx, budgetSnapshot, estimateRequestTx, lockBudgetTx } from './budget';
 import type { BudgetOverrideDto, DecideDto, PurchaseOrderDto, PurchaseRequestDto, ReceiveDto } from './dto';
 import { InventoryService } from './inventory.service';
+import { PriceGuardService } from './price-guard';
 import { orderTotalOf, rfqCheckTx } from './rfq';
 
 const D = Prisma.Decimal;
@@ -26,6 +27,7 @@ export class PurchasingService {
     private readonly prisma: PrismaService,
     private readonly inv: InventoryService,
     private readonly audit: AuditService,
+    private readonly price: PriceGuardService,
   ) {}
 
   private assert(u: AuthUser, propertyId: string, roles: Role[], what: string) {
@@ -174,7 +176,9 @@ export class PurchasingService {
     if (!o) throw new NotFoundException('Không có đơn mua');
     this.where(u, o.propertyId);
     const total = o.lines.reduce((a, l) => a + BigInt(l.qty.mul(l.unitPrice.toString()).toFixed(0, D.ROUND_HALF_UP)), 0n);
-    return { ...o, total, receipts: o.receipts.map((r) => ({ ...r, docDate: fromDbDate(r.docDate) })) };
+    // Phase 135: dòng giữ giá của đơn
+    const priceHolds = await this.prisma.priceVarianceHold.findMany({ where: { orderId: id }, orderBy: { requestedAt: 'asc' }, select: { id: true, stage: true, poLineId: true, itemId: true, unitPrice: true, ceiling: true, avgCost: true, varianceBp: true, reasons: true, status: true, decidedBy: true, decisionNote: true } });
+    return { ...o, total, priceHolds, receipts: o.receipts.map((r) => ({ ...r, docDate: fromDbDate(r.docDate) })) };
   }
 
   async createOrder(dto: PurchaseOrderDto, u: AuthUser) {
@@ -224,6 +228,9 @@ export class PurchasingService {
         },
       });
       if (dto.requestId) await tx.purchaseRequest.update({ where: { id: dto.requestId }, data: { status: PurchaseRequestStatus.ORDERED } });
+      // Phase 135: dòng vượt giá trần / tăng quá ngưỡng so với bình quân 90 ngày → giữ giá chờ duyệt (đơn vẫn lập, chưa nhận hàng được)
+      const lines = await tx.purchaseOrderLine.findMany({ where: { orderId: o.id }, select: { id: true, itemId: true, unitPrice: true } });
+      await this.price.orderHoldsTx(tx, { id: o.id, propertyId: wh.propertyId, supplierId: sup.id, lines }, bd, u.username);
       await this.audit.log(tx, { actor: u.username, propertyId: wh.propertyId, action: 'purchase_order.create', entity: 'purchase_order', entityId: o.id, after: { orderNo, supplier: sup.code, lines: dto.lines.length, total: total.toString(), rfqQuotes: rfq.quoteCount, soleSource: rfq.soleSourceExceptionId, cheapest: rfq.cheapest } });
       if (budgetOverrideReason) await this.audit.log(tx, { actor: u.username, propertyId: wh.propertyId, action: 'purchase_order.budget_override', entity: 'purchase_order', entityId: o.id, after: { department, total: total.toString(), reason: budgetOverrideReason }, sensitive: true });
       return o.id;
@@ -265,6 +272,8 @@ export class PurchasingService {
     if (rejectedQty.gt(0) && !rejectNote) throw new BadRequestException('Trả lại hàng lỗi cần ghi lý do');
     const p = await this.prisma.property.findUniqueOrThrow({ where: { id: o.propertyId }, select: { businessDate: true } });
     const receivedOn = dto.docDate ?? fromDbDate(p.businessDate);
+    // Phase 135: còn dòng giữ giá hoặc giá nhận cao bất thường thì chặn (409 PRICE_VARIANCE_HOLD)
+    await this.price.assertReceive({ id: o.id, propertyId: o.propertyId, supplierId: o.supplierId, lines: o.lines.map((l) => ({ id: l.id, itemId: l.itemId, unitPrice: l.unitPrice })) }, accepted.map((r) => ({ poLineId: r.poLineId, unitPrice: r.unitPrice })), fromDbDate(p.businessDate), u.username);
     const docId = await this.prisma.$transaction(
       async (tx) => {
         // Khoá đơn để hai lần nhận đồng thời không vượt số lượng đặt
