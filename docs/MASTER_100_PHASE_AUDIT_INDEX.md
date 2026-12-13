@@ -207,10 +207,14 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 | 162 | Bảo mật và kiểm soát | Cổng sẵn sàng khai trương: giấy phép kinh doanh, PCCC, ANTT, VSATTP, chạy thử PMS / OTA / VietQR có bằng chứng tự kiểm, quản trị toàn chuỗi ký từng hạng mục; chưa đủ thì không chuyển cơ sở sang hoạt động | #124 | Đã gộp | hardening-42 |
 | 163 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Giữ lại 5–10% trên hoá đơn nhà thầu, chặn khi trả 331; lỗi công trình trong hạn bảo hành; chỉ trả tiền giữ lại khi qua hạn bảo hành và không còn lỗi mở, nhật ký nhạy cảm | #124 | Đã gộp | hardening-42, vitest phase-161-164 |
 | 164 | Vận hành nhiều cơ sở | Mở bán dần theo giai đoạn (30% → 60% → 100% số phòng) chặn ở mọi đường giữ phòng, không bán vượt khi đang mở bán dần; kế hoạch tuyển trước khai trương theo bộ phận và mốc, cảnh báo thiếu người | #124 | Đã gộp | hardening-42, vitest phase-161-164 |
-| 165 | Vận hành nhiều cơ sở | Hộp thư khách hợp nhất Zalo OA / WhatsApp / chat web, kiểm chữ ký webhook, tự gắn hồ sơ khách, trả lời trong khung kênh cho phép, STOP ngừng nhận tin | PR này | Chờ gộp | hardening-43, vitest phase-165-168 |
-| 166 | Vận hành nhiều cơ sở | Giữ phòng 15 phút kèm mã VietQR cọc gửi ngay vào cuộc trò chuyện; tiền về tự xác nhận, hết giờ tự nhả | PR này | Chờ gộp | hardening-43 |
-| 167 | Bảo mật và kiểm soát | Liên kết nhận phòng trước: khách tự khai giấy tờ (điền sẵn khai báo lưu trú, lễ tân vẫn đối chiếu), giờ đến, xe đón, spa | PR này | Chờ gộp | hardening-43 |
-| 168 | Tài chính và thuế | Mời khách cũ quay lại sau 90 / 180 ngày bằng mã riêng chỉ dùng kênh trực tiếp, đo tỉ lệ đổi mã và hoa hồng OTA tránh được | PR này | Chờ gộp | hardening-43, vitest phase-165-168 |
+| 165 | Vận hành nhiều cơ sở | Hộp thư khách hợp nhất Zalo OA / WhatsApp / chat web, kiểm chữ ký webhook, tự gắn hồ sơ khách, trả lời trong khung kênh cho phép, STOP ngừng nhận tin | #127 | Chờ gộp | hardening-43, vitest phase-165-168 |
+| 166 | Vận hành nhiều cơ sở | Giữ phòng 15 phút kèm mã VietQR cọc gửi ngay vào cuộc trò chuyện; tiền về tự xác nhận, hết giờ tự nhả | #127 | Chờ gộp | hardening-43 |
+| 167 | Bảo mật và kiểm soát | Liên kết nhận phòng trước: khách tự khai giấy tờ (điền sẵn khai báo lưu trú, lễ tân vẫn đối chiếu), giờ đến, xe đón, spa | #127 | Chờ gộp | hardening-43 |
+| 168 | Tài chính và thuế | Mời khách cũ quay lại sau 90 / 180 ngày bằng mã riêng chỉ dùng kênh trực tiếp, đo tỉ lệ đổi mã và hoa hồng OTA tránh được | #127 | Chờ gộp | hardening-43, vitest phase-165-168 |
+| 169 | Bảo mật và kiểm soát | Giấy khám sức khoẻ và tập huấn ATTP bắt buộc theo bộ phận (nhà hàng, bếp, xưởng nước, spa), chứng chỉ PCCC / cứu hộ / sơ cứu; chỉ thêm, thu hồi có lý do; cảnh báo trước 30 ngày | PR này | Chờ gộp | hardening-44, vitest phase-169-172 |
+| 170 | Vận hành nhiều cơ sở | Người trực PCCC / cứu hộ / sơ cứu có chứng chỉ còn hạn mỗi ca theo lịch xếp ca, báo ca thiếu; biên bản diễn tập chỉ thêm, nhắc đến hạn | PR này | Chờ gộp | hardening-44 |
+| 171 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Phiếu an toàn hoá chất gắn mặt hàng kho, báo hoá chất tồn kho chưa có phiếu; đồ bảo hộ bắt buộc theo khu, cấp phát theo người, nhắc hạn thay | PR này | Chờ gộp | hardening-44 |
+| 172 | Bảo mật và kiểm soát | Sổ sự cố / tai nạn lao động: mọi nhân viên báo, điều tra nguyên nhân gốc, hành động khắc phục người khác xác nhận, danh mục việc theo quy định, đóng sổ khoá; báo cáo 6 tháng / năm và LTIFR | PR này | Chờ gộp | hardening-44, vitest phase-169-172 |
 
 ## Không làm theo quy tắc dự án (tóm tắt)
 
@@ -223,7 +227,7 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 
 - `node packages/db/scripts/check-migrations.mjs` (migration không phá dữ liệu, không khoá bảng), `prisma validate`.
 - `tsc --noEmit` cho api, web, mcp; `next build`; vitest `@lc/shared`.
-- Jest từng bộ `apps/api/test/*.spec.ts` (hardening-2 … hardening-43 và các bộ nghiệp vụ).
+- Jest từng bộ `apps/api/test/*.spec.ts` (hardening-2 … hardening-44 và các bộ nghiệp vụ).
 - E2E Playwright `e2e/` (5 luồng doanh thu).
 - Kịch bản CI: `check-secrets`, `check-licenses`, `check-date-format`, `check-web-listeners`, `check-console`, `check-print-i18n`, `check-unused-deps`, `check-env-example`.
 

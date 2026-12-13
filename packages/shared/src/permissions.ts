@@ -302,6 +302,10 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'FO.SOFTHOLD', module: 'FO', label: 'Giữ phòng 15 phút kèm mã VietQR đặt cọc, nhả phòng giữ sớm', smile: '-', roles: [FO, SA, MG], requiresAuditLog: true },
   { code: 'FO.PREARRIVAL', module: 'FO', label: 'Nhận phòng trước: gửi lại liên kết, xem khách tự khai giấy tờ, giờ đến, xe đón, spa', smile: '-', roles: [FO, MG], requiresAuditLog: true },
   { code: 'SM.WINBACK', module: 'SM', label: 'Mời khách cũ quay lại đặt trực tiếp: bật chương trình, chọn khuyến mãi, xem tỉ lệ đổi mã', smile: '-', roles: [SA, MG], requiresAuditLog: true },
+  { code: 'HSE.CERT', module: 'HR', label: 'Giấy khám sức khoẻ, thẻ tập huấn an toàn thực phẩm, chứng chỉ PCCC / cứu hộ / sơ cứu của nhân viên; cảnh báo trước khi hết hạn', smile: '-', roles: [MG, HRr], requiresAuditLog: true },
+  { code: 'HSE.SAFETY', module: 'HR', label: 'Người trực an toàn theo ca (PCCC, cứu hộ, sơ cứu): số người có chứng chỉ mỗi ca, sổ diễn tập', smile: '-', roles: [MG, HRr], requiresAuditLog: true },
+  { code: 'HSE.CHEM', module: 'HK', label: 'Phiếu an toàn hoá chất (SDS) và cấp phát đồ bảo hộ cho nhân viên giặt là, buồng phòng, kỹ thuật, xưởng nước', smile: '-', roles: [MG, HK, ST], requiresAuditLog: true },
+  { code: 'HSE.INCIDENT', module: 'HR', label: 'Sổ tai nạn lao động và sự cố suýt xảy ra: điều tra nguyên nhân gốc, hành động khắc phục, việc theo quy định, báo cáo 6 tháng / năm', smile: '-', roles: [MG, HRr], sensitive: true, requiresAuditLog: true },
 ];
 
 export type PermCode = string;
@@ -363,9 +367,9 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'CONCIERGE', name: 'Hành lý, concierge', department: 'Lễ tân', roles: ['FRONT_OFFICE'], perms: ['HK.LOSTFOUND', 'FO.RES.EDIT', 'HK.VALET'] },
   // Buồng phòng, kỹ thuật
   { code: 'EHK', name: 'Trưởng bộ phận buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING', 'MANAGER'], perms: ['*:HK', 'FO.RES.EDIT', 'PC.REQUEST'] },
-  { code: 'HK-SUP', name: 'Giám sát buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST', 'HK.CHECKOUT.INSPECT', 'SYS.ANNOUNCE', 'HK.VALET', 'IV.LAUNDRY'] },
+  { code: 'HK-SUP', name: 'Giám sát buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST', 'HK.CHECKOUT.INSPECT', 'SYS.ANNOUNCE', 'HK.VALET', 'IV.LAUNDRY', 'HSE.CHEM'] },
   { code: 'RA', name: 'Nhân viên buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'HK.CHECKOUT.INSPECT'] },
-  { code: 'ENG', name: 'Kỹ thuật', department: 'Kỹ thuật', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'PC.REQUEST', 'HK.INSPECT', 'HK.MAINT', 'HK.SPARES', 'HK.ENV', 'HK.LOCK'] },
+  { code: 'ENG', name: 'Kỹ thuật', department: 'Kỹ thuật', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'PC.REQUEST', 'HK.INSPECT', 'HK.MAINT', 'HK.SPARES', 'HK.ENV', 'HK.LOCK', 'HSE.CHEM'] },
   // Nhà hàng, spa
   { code: 'FBM', name: 'Trưởng bộ phận nhà hàng', department: 'Ẩm thực', roles: ['FNB', 'MANAGER'], perms: ['*:POS', '-SPA.BOOK', '-SPA.CONFIG', 'CH.POST', 'CH.PAYMENT', 'PC.REQUEST', 'SM.EVENT', 'SM.EVENT.TASK'] },
   { code: 'FB-SUP', name: 'Giám sát nhà hàng, bar', department: 'Ẩm thực', roles: ['FNB'], perms: ['POS.ORDER', 'POS.DISCOUNT', 'POS.VOID', 'POS.REOPEN', 'POS.SPLIT', 'POS.PAY', 'POS.SHIFT', 'PC.REQUEST', 'SYS.ANNOUNCE', 'FO.GUEST.PREF'] },
@@ -386,10 +390,10 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'FA', name: 'Kế toán tài sản, công cụ', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['FA.ASSET', 'FA.DEPRECIATION', 'FA.TRANSFER', 'GL.JV'] },
   { code: 'PAYROLL', name: 'Kế toán lương', department: 'Kế toán', roles: ['ACCOUNTANT', 'HR'], perms: ['PAY.COMPUTE', 'HR.TIMESHEET', 'HR.SC', 'HR.TIP'] },
   { code: 'PUR', name: 'Nhân viên mua hàng', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['PC.ORDER', 'PC.REQUEST', 'AP.VENDOR'] },
-  { code: 'STORE', name: 'Thủ kho', department: 'Kế toán', roles: ['STOREKEEPER'], perms: ['IV.DOC', 'PC.RECEIVE', 'PC.REQUEST', 'IV.PRODUCTION', 'IV.CONTAINER', 'IV.REORDER', 'IV.REBALANCE', 'IV.LAUNDRY', 'IV.WATER.TRACE'] },
+  { code: 'STORE', name: 'Thủ kho', department: 'Kế toán', roles: ['STOREKEEPER'], perms: ['IV.DOC', 'PC.RECEIVE', 'PC.REQUEST', 'IV.PRODUCTION', 'IV.CONTAINER', 'IV.REORDER', 'IV.REBALANCE', 'IV.LAUNDRY', 'IV.WATER.TRACE', 'HSE.CHEM'] },
   // Nhân sự
   { code: 'HRM', name: 'Trưởng bộ phận nhân sự', department: 'Nhân sự', roles: ['HR'], perms: ['*:HR', '-PAY.APPROVE', '-PAY.SETTINGS', '-HR.SC.APPROVE', '-HR.TIMESHEET.UNLOCK', '-HR.ACTING'] },
-  { code: 'HR-OFFICER', name: 'Chuyên viên nhân sự', department: 'Nhân sự', roles: ['HR'], perms: ['HR.EMPLOYEE', 'HR.ROSTER', 'HR.ATTENDANCE', 'HR.KEYROLE', 'HR.PREOPENING'] },
+  { code: 'HR-OFFICER', name: 'Chuyên viên nhân sự', department: 'Nhân sự', roles: ['HR'], perms: ['HR.EMPLOYEE', 'HR.ROSTER', 'HR.ATTENDANCE', 'HR.KEYROLE', 'HR.PREOPENING', 'HSE.CERT', 'HSE.SAFETY', 'HSE.INCIDENT'] },
   // CNTT
   { code: 'ITM', name: 'Trưởng bộ phận CNTT', department: 'CNTT', roles: ['VIEWER'], perms: ['SYS.USER', 'SYS.SESSION', 'SYS.CONFIG.MSG', 'SYS.CONFIG.ROOM'] },
 ];
@@ -407,12 +411,12 @@ export const LEAN_POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'GD-CHUOI', name: 'Giám đốc chuỗi', department: LEAN, roles: ['MANAGER'], perms: ['@MANAGER', 'GL.PERIOD.REOPEN'] },
   { code: 'KTT', name: 'Kế toán trưởng (kiêm thuế, duyệt chi)', department: LEAN, roles: ['ACCOUNTANT', 'MANAGER'], perms: ['*:BO', '-GL.PERIOD.REOPEN', 'CH.VOID', 'CH.REBATE', 'CH.TRANSFER', 'CH.EINVOICE', 'CH.EINVOICE.ADJUST', 'FO.NA', 'SM.COMMISSION', 'PAY.COMPUTE', 'PAY.SETTINGS', 'HR.SC', 'SYS.CONFIG.COMPANY', 'SYS.CONFIG.FX'] },
   { code: 'KTV-TH', name: 'Kế toán viên tổng hợp (công nợ, kho, mua hàng, tài sản, lương)', department: LEAN, roles: ['ACCOUNTANT', 'STOREKEEPER'], perms: ['*:BO', '-GL.PERIOD', '-GL.PERIOD.REOPEN', '-GL.YEAR.CLOSE', '-PC.APPROVE', '-PC.PRICE.OVERRIDE', '-TAX.VAT', 'SM.COMMISSION', 'PAY.COMPUTE', 'HR.TIMESHEET', 'HR.SC'] },
-  { code: 'NS-HC', name: 'Nhân sự kiêm hành chính', department: LEAN, roles: ['HR'], perms: ['*:HR', '-PAY.APPROVE', '-PAY.SETTINGS', '-HR.SC.APPROVE', '-HR.TIMESHEET.UNLOCK', 'PC.REQUEST'] },
+  { code: 'NS-HC', name: 'Nhân sự kiêm hành chính', department: LEAN, roles: ['HR'], perms: ['*:HR', '-PAY.APPROVE', '-PAY.SETTINGS', '-HR.SC.APPROVE', '-HR.TIMESHEET.UNLOCK', 'PC.REQUEST', 'HSE.CERT', 'HSE.SAFETY', 'HSE.INCIDENT'] },
   { code: 'KD-DP', name: 'Kinh doanh kiêm đặt phòng, online', department: LEAN, roles: ['SALES', 'FRONT_OFFICE'], perms: ['*:SM', '-SM.COMMISSION', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.RATE', 'FO.RES.CANCEL', 'FO.RES.REINSTATE', 'FO.GUEST.EDIT', 'FO.GUEST.PREF', 'AR.ACCOUNT', 'CH.PAYMENT'] },
   // Tại cơ sở (gán theo cơ sở; một người gán được nhiều cơ sở)
   { code: 'QL-CS', name: 'Quản lý cơ sở (kiêm trưởng lễ tân, buồng, nhà hàng)', department: LEAN, roles: ['MANAGER'], perms: ['*:FO', '*:CH', '*:HK', '*:POS', '-CH.REBATE', 'SM.RATE', 'SM.EVENT', 'SM.EVENT.TASK', 'AR.TRANSFER', 'PC.REQUEST', 'PC.APPROVE', 'HR.ROSTER', 'HR.ATTENDANCE', 'HR.LEAVE.APPROVE'] },
   { code: 'LT-DN', name: 'Lễ tân đa năng (đặt phòng, thu ngân, kiểm toán đêm)', department: LEAN, roles: ['FRONT_OFFICE'], perms: ['FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.REINSTATE', 'FO.CHECKIN', 'FO.CHECKOUT', 'FO.GUEST.EDIT', 'FO.GUEST.PREF', 'FO.RESIDENCE', 'FO.NA', 'CH.POST', 'CH.PAYMENT', 'CH.CLOSE', 'CH.EINVOICE', 'CH.TRANSFER', 'AR.TRANSFER', 'HK.STATUS', 'HK.ASSIGN', 'HK.LOSTFOUND', 'SPA.BOOK', 'POS.ORDER', 'POS.SPLIT', 'POS.PAY', 'POS.SHIFT', 'POS.VOUCHER', 'PC.REQUEST', 'FO.TRANSFER'] },
-  { code: 'BP-KT', name: 'Buồng phòng kiêm kỹ thuật', department: LEAN, roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST', 'HK.CHECKOUT.INSPECT'] },
+  { code: 'BP-KT', name: 'Buồng phòng kiêm kỹ thuật', department: LEAN, roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST', 'HK.CHECKOUT.INSPECT', 'HSE.CHEM'] },
   { code: 'NH-DN', name: 'Nhà hàng đa năng (phục vụ kiêm thu ngân, bar)', department: LEAN, roles: ['FNB'], perms: ['POS.ORDER', 'POS.SPLIT', 'POS.PAY', 'POS.SHIFT', 'POS.VOUCHER', 'CH.POST', 'CH.PAYMENT', 'CH.EINVOICE', 'PC.REQUEST'] },
   { code: 'SPA-DN', name: 'Spa đa năng (lễ tân spa kiêm kỹ thuật viên)', department: LEAN, roles: ['SPA'], perms: ['SPA.BOOK', 'POS.SHIFT', 'POS.VOUCHER', 'CH.POST', 'CH.PAYMENT', 'CH.CLOSE', 'CH.EINVOICE', 'PC.REQUEST', 'FO.GUEST.PREF', 'POS.PACKAGE.REDEEM'] },
 ];

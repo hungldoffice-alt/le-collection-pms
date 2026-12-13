@@ -15,7 +15,7 @@ const FLAG_LABEL = { OK: 'Đủ người', AT_RISK: 'Sắp tới hạn còn thi�
 const FLAG_VARIANT = { OK: 'success', AT_RISK: 'warning', LATE: 'destructive', UPCOMING: 'secondary' } as const;
 /** Hạng mục bắt buộc theo thứ tự chuẩn, hạng mục thêm xếp sau */
 const order = (code: string) => { const i = (READINESS_ITEMS as readonly string[]).indexOf(code); return i < 0 ? 100 + Number(code.replace(/\D/g, '') || 0) : i; };
-const DEPT_LABEL: Record<string, string> = { FO: 'Lễ tân', HK: 'Buồng phòng', FB: 'Nhà hàng', KITCHEN: 'Bếp', SPA: 'Spa', ENG: 'Kỹ thuật', SEC: 'An ninh', ADMIN: 'Hành chính, kế toán' };
+const DEPT_LABEL: Record<string, string> = { FO: 'Lễ tân', HK: 'Buồng phòng', FB: 'Nhà hàng', KITCHEN: 'Bếp', SPA: 'Spa', ENG: 'Kỹ thuật', SEC: 'An ninh', LAUNDRY: 'Xưởng giặt', PLANT: 'Xưởng nước', ADMIN: 'Hành chính, kế toán' };
 const TABS = [['readiness', 'Sẵn sàng khai trương'], ['ramp', 'Mở bán dần'], ['hiring', 'Tuyển dụng']] as const;
 type Tab = (typeof TABS)[number][0];
 

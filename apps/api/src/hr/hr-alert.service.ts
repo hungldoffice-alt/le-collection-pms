@@ -10,6 +10,7 @@ import { RedisService } from '../redis/redis.service';
 import { contractAlertDays, expiringSoon, overBudget, siGraceDays } from './hr-alert';
 import { keyRoleMatrixTx } from './key-roles';
 import { hiringAlertDays, hiringFlag } from './preopening-hiring';
+import { hseAlertsTx, HSE_ALERT_KINDS } from '../hse/hse-alerts';
 
 const todayVN = (now = new Date()) => new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10) as IsoDate;
 /** Nhân viên còn trong biên chế (tính định biên): đang làm, nghỉ phép, tạm đình chỉ */
@@ -134,13 +135,16 @@ export class HrAlertService implements OnModuleInit, OnModuleDestroy {
         }
       }
 
+      // 6. Phase 169–172: an toàn lao động (giấy sức khoẻ, ca thiếu người trực, diễn tập, phiếu SDS, đồ bảo hộ, hành động khắc phục quá hạn)
+      created.push(...(await hseAlertsTx(this.prisma, kpids, today)));
+
       if (!created.length) return { created: 0 };
       const existing = new Set((await this.prisma.hrAlert.findMany({ where: { refKey: { in: created.map((c) => c.refKey) } }, select: { refKey: true } })).map((x) => x.refKey));
       const fresh = created.filter((c) => !existing.has(c.refKey));
       if (fresh.length) await this.prisma.hrAlert.createMany({ data: fresh, skipDuplicates: true });
       const url = process.env.HR_ALERT_WEBHOOK_URL || process.env.ALERT_WEBHOOK_URL;
       // không gửi tên / dữ liệu cá nhân ra ngoài: chỉ mã nhân viên trong tiêu đề
-      for (const a of fresh) await this.hooks?.enqueue('hr.alert', url, { kind: a.kind, propertyId: a.propertyId, department: a.department ?? null, title: a.title, severity: a.kind === 'HEADCOUNT_OVER' || a.kind === 'KEY_ROLE_COVERAGE' || a.kind === 'PREOPENING_HIRING_GAP' ? 'MEDIUM' : 'LOW' }).catch(() => undefined);
+      for (const a of fresh) await this.hooks?.enqueue('hr.alert', url, { kind: a.kind, propertyId: a.propertyId, department: a.department ?? null, title: a.title, severity: a.kind === 'SAFETY_COVERAGE_GAP' || a.kind === 'HSE_ACTION_OVERDUE' ? 'HIGH' : a.kind === 'HEADCOUNT_OVER' || a.kind === 'KEY_ROLE_COVERAGE' || a.kind === 'PREOPENING_HIRING_GAP' || (HSE_ALERT_KINDS as readonly string[]).includes(a.kind) ? 'MEDIUM' : 'LOW' }).catch(() => undefined);
       return { created: fresh.length };
     } finally {
       await unlock?.();

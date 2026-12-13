@@ -8,7 +8,11 @@ import { AckHr, BudgetCell, NewBudget, ScanButton } from './headcount-client';
 
 type Row = { department: string; approved: number | null; active: number; over: number; updatedBy: string | null };
 type Alert = { id: string; kind: string; title: string; department: string | null; createdAt: string; ackAt: string | null; ackBy: string | null };
-const KIND: Record<string, string> = { CONTRACT_EXPIRY: 'Hợp đồng sắp hết hạn', HEADCOUNT_OVER: 'Vượt định biên', SI_MISSING: 'Chưa đăng ký BHXH' };
+const KIND: Record<string, string> = {
+  CONTRACT_EXPIRY: 'Hợp đồng sắp hết hạn', HEADCOUNT_OVER: 'Vượt định biên', SI_MISSING: 'Chưa đăng ký BHXH', LABOR_DEVIATION: 'Xếp ca lệch dự báo', KEY_ROLE_COVERAGE: 'Vị trí then chốt thiếu người',
+  PREOPENING_HIRING_GAP: 'Tuyển dụng khai trương còn thiếu', HSE_CERT_EXPIRING: 'Giấy sức khoẻ / chứng chỉ sắp hết hạn', HSE_CERT_MISSING: 'Thiếu giấy sức khoẻ / ATTP', SAFETY_COVERAGE_GAP: 'Ca thiếu người trực an toàn',
+  SAFETY_DRILL_DUE: 'Đến hạn diễn tập', SDS_REVIEW_DUE: 'Phiếu an toàn hoá chất cần bản mới', PPE_DUE: 'Đồ bảo hộ cần cấp / thay', HSE_ACTION_OVERDUE: 'Hành động khắc phục quá hạn', SAFETY_INCIDENT_SERIOUS: 'Tai nạn lao động nặng',
+};
 
 /** Phase 66: định biên theo bộ phận, cảnh báo hợp đồng sắp hết hạn / vượt định biên / chưa BHXH */
 export default async function HeadcountPage({ searchParams }: { searchParams: { p?: string; all?: string } }) {

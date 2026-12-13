@@ -65,6 +65,21 @@ export class InboxService {
     }
     // Giá web trực tiếp đắt hơn OTA chưa xử lý
     if (hasPerm(u, 'RM.PARITY', propertyId)) jobs.push(this.prisma.rateParityAlert.count({ where: { propertyId, status: 'OPEN' } }).then(item('parity', 'Giá web cao hơn OTA chưa xử lý', `/revenue/parity?${q}`, 'warn')));
+    // Phase 165: tin khách nhắn qua Zalo / WhatsApp / chat web đang chờ trả lời
+    if (hasPerm(u, 'FO.INBOX', propertyId)) jobs.push(this.prisma.guestConversation.count({ where: { propertyId, status: 'OPEN' } }).then(item('guest-inbox', 'Tin khách chờ trả lời', `/guest-inbox?${q}`, 'warn')));
+    // Phase 170: ca từ hôm nay trở đi thiếu người trực an toàn có chứng chỉ (cảnh báo chưa xử lý); Phase 172: sự cố an toàn lao động chưa đóng
+    const today = new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
+    add([MG, HR], () =>
+      this.prisma.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM hr_alerts WHERE property_id = ${propertyId} AND ack_at IS NULL AND kind = 'SAFETY_COVERAGE_GAP' AND detail->>'date' >= ${today}`
+        .then((r) => item('hse-gap', 'Ca sắp tới thiếu người trực an toàn có chứng chỉ', `/hse?${q}&tab=coverage`, 'warn', 'URGENT')(Number(r[0]?.n ?? 0))));
+    if (hasPerm(u, 'HSE.INCIDENT', propertyId)) {
+      jobs.push(
+        Promise.all([
+          this.prisma.safetyIncident.count({ where: { propertyId, status: { not: 'CLOSED' } } }),
+          this.prisma.safetyIncident.count({ where: { propertyId, status: 'OPEN', severity: { in: ['SERIOUS', 'FATAL'] } } }),
+        ]).then(([open, serious]) => item('hse-incidents', serious ? `Sự cố an toàn lao động chưa đóng (${serious} tai nạn nặng chưa điều tra)` : 'Sự cố an toàn lao động chưa đóng', `/hse?${q}&tab=incidents`, 'warn', serious ? 'URGENT' : 'OPS')(open)),
+      );
+    }
     // Hệ thống: tin gửi khách lỗi 24 giờ qua, sự cố kết nối ngoài đang mở (cấp chuỗi)
     add([FO, MG], () => this.prisma.guestMessage.count({ where: { propertyId, status: 'FAILED', createdAt: { gte: new Date(now.getTime() - 86_400_000) } } }).then(item('msg-failed', 'Tin nhắn khách gửi lỗi 24 giờ qua', `/messages?${q}&status=FAILED`, 'info', 'SYSTEM')));
     if (hasPerm(u, 'SYS.INTEGRATION', null)) jobs.push(this.prisma.integrationIncident.count({ where: { resolvedAt: null } }).then(item('integration', 'Kết nối ngoài đang gặp sự cố', '/admin/integrations/health', 'warn', 'SYSTEM')));

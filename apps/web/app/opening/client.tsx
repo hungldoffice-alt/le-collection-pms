@@ -125,7 +125,7 @@ export function RampEditor({ pid, stages, businessDate }: { pid: string; stages:
   );
 }
 
-const DEPTS = [['FO', 'Lễ tân'], ['HK', 'Buồng phòng'], ['FB', 'Nhà hàng'], ['KITCHEN', 'Bếp'], ['SPA', 'Spa'], ['ENG', 'Kỹ thuật'], ['SEC', 'An ninh'], ['ADMIN', 'Hành chính, kế toán']] as const;
+const DEPTS = [['FO', 'Lễ tân'], ['HK', 'Buồng phòng'], ['FB', 'Nhà hàng'], ['KITCHEN', 'Bếp'], ['SPA', 'Spa'], ['ENG', 'Kỹ thuật'], ['SEC', 'An ninh'], ['LAUNDRY', 'Xưởng giặt'], ['PLANT', 'Xưởng nước'], ['ADMIN', 'Hành chính, kế toán']] as const;
 
 /** Phase 164: kế hoạch tuyển theo bộ phận và mốc cần đủ người (mã bộ phận khớp bộ phận trên hồ sơ nhân viên) */
 export function HiringForm({ pid, today, departments }: { pid: string; today: string; departments: string[] }) {

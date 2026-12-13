@@ -152,6 +152,14 @@ export const CONFIRM_RULES = {
   'sm.winback_save': { level: 1, label: 'Lưu chương trình mời khách cũ quay lại' },
   'sm.winback_run': { level: 1, label: 'Phát mã mời quay lại ngay (không chờ lịch hằng ngày)' },
   'sm.winback_reopen': { level: 1, label: 'Mở lại mã mời quay lại (đặt phòng dùng mã đã huỷ hoặc không đến)' },
+  'hse.cert_revoke': { level: 2, label: 'Thu hồi giấy sức khoẻ / chứng chỉ an toàn đã ghi (ghi nhầm, giấy giả, kết quả khám lại)' },
+  'hse.rule_save': { level: 1, label: 'Lưu quy định số người trực an toàn mỗi ca' },
+  'hse.drill_record': { level: 1, label: 'Ghi lần diễn tập (không sửa được sau khi lưu)' },
+  'hse.sds_withdraw': { level: 2, label: 'Ngừng dùng phiếu an toàn hoá chất (hoá chất không còn dùng hoặc có bản mới)' },
+  'hse.ppe_issue': { level: 1, label: 'Ghi cấp phát đồ bảo hộ cho nhân viên' },
+  'hse.incident_report': { level: 1, label: 'Gửi báo cáo sự cố / suýt xảy ra tai nạn' },
+  'hse.incident_close': { level: 2, label: 'Đóng sổ sự cố an toàn lao động (khoá điều tra, hành động, danh mục việc)' },
+  'hse.action_verify': { level: 1, label: 'Xác nhận hành động khắc phục đã làm xong' },
 } as const satisfies Record<string, { level: ConfirmLevel; label: string }>;
 
 export type ConfirmAction = keyof typeof CONFIRM_RULES;
