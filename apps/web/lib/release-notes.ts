@@ -26,6 +26,15 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-53',
+    date: '2026-12-14',
+    title: 'Bản in dùng logo đứng',
+    prs: 'Logo đứng trên bản in',
+    items: [
+      { kind: 'Thay đổi', text: 'Đầu mọi bản in dùng logo đứng của cơ sở (Villa Jardin có logo riêng; bản in cấp công ty dùng logo Le Collection), bản không nền cho giấy trắng. Bản in vẫn vừa một trang A4.' },
+    ],
+  },
+  {
     id: '2026-12-12-52',
     date: '2026-12-14',
     title: 'In chứng từ trong cửa sổ ngay trên trang',

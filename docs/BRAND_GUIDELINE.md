@@ -73,7 +73,7 @@ PMS dùng khung vòm Teal / #11605E quanh logo ở trang đăng nhập. Quy chu�
 - Sáu đơn vị có logo SVG chính thức (bản dọc, bản ngang; có nền màu đơn vị và trong suốt), xem `docs/BRANDING.md`. Villa Jardin đã có logo riêng.
 - Biểu tượng LC (giọt nước / chiếc lá) là đường vector lấy trực tiếp từ file SVG của quy chuẩn, không vẽ lại: `apps/web/components/pms/brand-mark-path.ts`.
 - Icon ứng dụng (favicon, PWA, apple-touch) là biểu tượng ba sắc trên nền Teal #0A4C4B.
-- Ấn phẩm khách lưu trú dùng logo đơn vị (trang khai nhận phòng trước, trang dịch vụ tại phòng, khảo sát). Bản in dùng logo ngang trong suốt.
+- Ấn phẩm khách lưu trú dùng logo đơn vị (trang khai nhận phòng trước, trang dịch vụ tại phòng, khảo sát). Bản in dùng logo đứng trong suốt (đổi từ logo ngang ngày 14/12/2026).
 
 ## Còn mở
 
