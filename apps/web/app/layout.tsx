@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from 'next';
 import { IdleLock } from '@/components/pms/idle-lock';
-import { Cormorant_Garamond, Montserrat } from 'next/font/google';
 import { cookies, headers } from 'next/headers';
 import Link from 'next/link';
 import { Suspense } from 'react';
@@ -21,12 +20,13 @@ import { WhatsNew } from '@/components/pms/whats-new';
 import { MaintenanceBanner } from '@/components/pms/maintenance-banner';
 import { maintenanceStatusAction } from './shell-actions';
 import { LATEST_RELEASE, unseen } from '@/lib/release-notes';
+// Quy chuẩn thương hiệu 1.0: Montserrat là chữ chính (SemiBold 600 tiêu đề, Medium 500 nhãn, Regular 400 nội dung, Bold 700 số điện thoại).
+// Cormorant Garamond (đề xuất) chỉ cho tiêu đề cảm xúc trên trang khách. Phông đóng gói sẵn trong bản build (fontsource, OFL):
+// không tải từ Google khi build nên build trên CI hay máy chủ không có mạng vẫn chạy; trình duyệt chỉ tải phần chữ cần (unicode-range).
+import '@fontsource-variable/montserrat/wght.css';
+import '@fontsource-variable/cormorant-garamond/wght.css';
 import './globals.css';
 
-// Quy chuẩn thương hiệu 1.0: Montserrat là chữ chính (SemiBold 600 tiêu đề, Medium 500 nhãn, Regular 400 nội dung, Bold 700 số điện thoại).
-// Cormorant Garamond (đề xuất) chỉ cho tiêu đề cảm xúc trên trang khách, không tải sẵn.
-const sans = Montserrat({ subsets: ['latin', 'vietnamese'], weight: ['400', '500', '600', '700'], variable: '--font-sans', display: 'swap' });
-const serif = Cormorant_Garamond({ subsets: ['latin', 'vietnamese'], weight: ['500', '600'], variable: '--font-serif', display: 'swap', preload: false });
 
 export const metadata: Metadata = { title: 'Le Collection PMS', description: 'Hệ thống quản lý chuỗi Le Collection', appleWebApp: { capable: true, title: 'Le Collection', statusBarStyle: 'default' }, icons: { icon: [{ url: '/icons/icon-192.png', type: 'image/png', sizes: '192x192' }], apple: '/icons/apple-touch-icon.png' } };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#FAF9F6' };
@@ -36,7 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Trang khách quét QR trong phòng: không có giao diện PMS
   if (headers().get('x-lc-guest') === '1') {
     return (
-      <html lang="vi" className={`${sans.variable} ${serif.variable}`}>
+      <html lang="vi">
         <body className="min-h-dvh">{children}</body>
       </html>
     );
@@ -61,7 +61,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const me = full ? { roles: full.roles, perms: full.perms, pid: current?.id ?? null } : null;
   const collapsed = cookies().get(SIDEBAR_COOKIE)?.value === 'collapsed';
   return (
-    <html lang="vi" className={`${sans.variable} ${serif.variable}`}>
+    <html lang="vi">
       <body className="min-h-dvh" data-sidebar={user ? (collapsed ? 'collapsed' : 'open') : undefined}>
         <TooltipProvider>
         <AccessProvider value={me}>
