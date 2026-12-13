@@ -3,7 +3,7 @@ import { useState, useTransition } from 'react';
 import type { LinenItem, LinenManifest } from '@/lib/api';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { dispatchLinen, receiveLinen, saveLinenItem } from './actions';
+import { dispatchLinen, plantIntakeLinen, receiveLinen, saveLinenItem } from './actions';
 
 const num = (v: string) => (/^\d+$/.test(v) ? Number(v) : 0);
 
@@ -43,29 +43,45 @@ export function DispatchForm({ propertyId, items, sisters = [] }: { propertyId: 
   );
 }
 
-/** Nhận về: đếm đồ sạch và đồ hỏng từng loại; lệch thì phải ghi lý do */
+/** Nhận về: đếm đồ sạch, đồ hỏng và đồ xưởng giữ lại giặt lại từng loại; lệch thì phải ghi lý do */
 export function ReceiveForm({ m }: { m: LinenManifest }) {
+  type Row = { clean: string; damaged: string; rewash: string };
   const [open, setOpen] = useState(false);
-  const [v, setV] = useState<Record<string, { clean: string; damaged: string }>>(() => Object.fromEntries(m.lines.map((l) => [l.itemId, { clean: String(l.sentQty), damaged: '0' }])));
+  const [v, setV] = useState<Record<string, Row>>(() => Object.fromEntries(m.lines.map((l) => [l.itemId, { clean: String(l.sentQty), damaged: '0', rewash: '0' }])));
   const [note, setNote] = useState('');
   const [err, setErr] = useState<string>();
   const [busy, start] = useTransition();
-  const short = m.lines.reduce((a, l) => a + l.sentQty - num(v[l.itemId].clean) - num(v[l.itemId].damaged), 0);
+  const short = m.lines.reduce((a, l) => a + l.sentQty - num(v[l.itemId].clean) - num(v[l.itemId].damaged) - num(v[l.itemId].rewash), 0);
+  const set = (id: string, k: keyof Row, x: string) => setV({ ...v, [id]: { ...v[id], [k]: x.replace(/\D/g, '') } });
   if (!open) return <button className={ui.small} onClick={() => setOpen(true)}>Nhận về, đếm</button>;
   return (
     <div className="mt-2 space-y-2 rounded-md bg-muted/40 p-2">
+      <div className="grid grid-cols-[1fr_4.5rem_4.5rem_4.5rem] gap-2 text-xs text-muted-foreground"><span /><span>Sạch</span><span>Hỏng</span><span>Giặt lại</span></div>
       {m.lines.map((l) => (
-        <div key={l.itemId} className="grid grid-cols-[1fr_5rem_5rem] items-center gap-2 text-sm">
+        <div key={l.itemId} className="grid grid-cols-[1fr_4.5rem_4.5rem_4.5rem] items-center gap-2 text-sm">
           <span>{l.item.name} <span className="text-muted-foreground">(gửi {l.sentQty})</span></span>
-          <input aria-label="Sạch" inputMode="numeric" className={ui.input} value={v[l.itemId].clean} onChange={(e) => setV({ ...v, [l.itemId]: { ...v[l.itemId], clean: e.target.value.replace(/\D/g, '') } })} />
-          <input aria-label="Hỏng" inputMode="numeric" className={ui.input} value={v[l.itemId].damaged} onChange={(e) => setV({ ...v, [l.itemId]: { ...v[l.itemId], damaged: e.target.value.replace(/\D/g, '') } })} />
+          <input aria-label="Sạch" inputMode="numeric" className={ui.input} value={v[l.itemId].clean} onChange={(e) => set(l.itemId, 'clean', e.target.value)} />
+          <input aria-label="Hỏng" inputMode="numeric" className={ui.input} value={v[l.itemId].damaged} onChange={(e) => set(l.itemId, 'damaged', e.target.value)} />
+          <input aria-label="Giặt lại" inputMode="numeric" className={ui.input} value={v[l.itemId].rewash} onChange={(e) => set(l.itemId, 'rewash', e.target.value)} />
         </div>
       ))}
-      <div className="text-xs text-muted-foreground">Cột 1: đồ sạch nhận về, cột 2: đồ hỏng. {short !== 0 && <b className="text-warning">{short > 0 ? `Thiếu ${short} món` : `Dư ${-short} món`}: ghi rõ lý do.</b>}</div>
+      <div className="text-xs text-muted-foreground">Giặt lại: đồ còn vết bẩn xưởng giữ lại, về ở chuyến sau, không tính thiếu. Hỏng: loại khỏi sổ, tính hao hụt cho cơ sở. {short !== 0 && <b className="text-warning">{short > 0 ? `Thiếu ${short} món` : `Dư ${-short} món`}: ghi rõ lý do.</b>}</div>
       <input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder={short !== 0 ? 'Lý do lệch (ít nhất 10 ký tự)' : 'Ghi chú (không bắt buộc)'} />
       {err && <p className="text-sm text-destructive">{err}</p>}
-      <button className={ui.primary} disabled={busy} onClick={() => start(async () => { const r = await receiveLinen(m.id, m.lines.map((l) => ({ itemId: l.itemId, receivedCleanQty: num(v[l.itemId].clean), damagedQty: num(v[l.itemId].damaged) })), note); setErr(r.error); })}>Xác nhận đã đếm</button>
+      <button className={ui.primary} disabled={busy} onClick={() => start(async () => { const r = await receiveLinen(m.id, m.lines.map((l) => ({ itemId: l.itemId, receivedCleanQty: num(v[l.itemId].clean), damagedQty: num(v[l.itemId].damaged), rewashQty: num(v[l.itemId].rewash) })), note); setErr(r.error); })}>Xác nhận đã đếm</button>
     </div>
+  );
+}
+
+/** Xưởng giặt (của cơ sở chị em hoặc người nhận ở xưởng) bấm khi nhận chuyến hàng */
+export function PlantIntakeButton({ id }: { id: string }) {
+  const [err, setErr] = useState<string>();
+  const [busy, start] = useTransition();
+  return (
+    <span className="inline-flex items-center gap-2">
+      <button className={ui.small} disabled={busy} onClick={() => start(async () => { const r = await plantIntakeLinen(id); setErr(r.error); })}>Xưởng đã nhận</button>
+      {err && <span className="text-xs text-destructive">{err}</span>}
+    </span>
   );
 }
 

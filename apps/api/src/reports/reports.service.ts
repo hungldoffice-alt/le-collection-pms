@@ -40,7 +40,7 @@ const LIVE: ReservationStatus[] = [ReservationStatus.CONFIRMED, ReservationStatu
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0);
 const div = (a: bigint, b: number) => (b > 0 ? a / BigInt(b) : 0n);
 const STATUS_VI: Record<string, string> = { WAITLIST: 'Chờ', TENTATIVE: 'Tạm giữ', CONFIRMED: 'Đã xác nhận', CHECKED_IN: 'Đang ở', CHECKED_OUT: 'Đã trả phòng', CANCELLED: 'Đã huỷ', NO_SHOW: 'Không đến' };
-const METHOD_VI: Record<string, string> = { CASH: 'Tiền mặt', BANK_TRANSFER: 'Chuyển khoản', CARD: 'Thẻ', VIETQR: 'VietQR', EWALLET: 'Ví điện tử', CITY_LEDGER: 'Công nợ đối tác', GIFT_VOUCHER: 'Phiếu quà tặng' };
+const METHOD_VI: Record<string, string> = { CASH: 'Tiền mặt', BANK_TRANSFER: 'Chuyển khoản', CARD: 'Thẻ', VIETQR: 'VietQR', EWALLET: 'Ví điện tử', CITY_LEDGER: 'Công nợ đối tác', GIFT_VOUCHER: 'Phiếu quà tặng', LOYALTY: 'Điểm thưởng' };
 const dmy = (s: string) => s.slice(0, 10).split('-').reverse().join('/');
 const sum = <T>(xs: T[], f: (x: T) => bigint) => xs.reduce((a, x) => a + f(x), 0n);
 

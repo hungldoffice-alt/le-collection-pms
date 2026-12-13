@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { arAgents, mergeCheck, payCheck, splitCheck } from './actions';
 import { METHOD_VI } from './shift-client';
 
-const METHODS = ['CASH', 'CARD', 'BANK_TRANSFER', 'EWALLET', 'CITY_LEDGER', 'GIFT_VOUCHER'] as const;
+const METHODS = ['CASH', 'CARD', 'BANK_TRANSFER', 'EWALLET', 'CITY_LEDGER', 'GIFT_VOUCHER', 'LOYALTY'] as const;
 const digits = (v: string) => v.replace(/\D/g, '');
 
 /** Tách bill, gộp bill, thanh toán nhiều hình thức cho một order đang mở */
@@ -30,10 +30,13 @@ export function BillActions({ check, others, backHref }: { check: FnbCheck; othe
     if (needAgents && agents === null) arAgents().then((r) => setAgents(r.data ?? []));
   }, [needAgents, agents]);
   const [done, setDone] = useState<{ change: string } | null>(null);
+  // Phase 131: số điện thoại khách thành viên (bill không gắn phòng): tích điểm khi đóng bill, bắt buộc khi trả bằng điểm
+  const [memberPhone, setMemberPhone] = useState('');
+  const usesPoints = rows.some((r) => r.method === 'LOYALTY');
   const tendered = rows.reduce((a, r) => a + BigInt(r.amount || '0'), 0n);
   const cash = rows.filter((r) => r.method === 'CASH').reduce((a, r) => a + BigInt(r.amount || '0'), 0n);
   const change = tendered - total;
-  const payOk = rows.length > 0 && tendered >= total && change <= cash && rows.every((r) => r.amount !== '' && BigInt(r.amount) > 0n && (r.method !== 'CITY_LEDGER' || !!r.agentId) && (r.method !== 'GIFT_VOUCHER' || r.reference.trim().length >= 4));
+  const payOk = rows.length > 0 && tendered >= total && change <= cash && rows.every((r) => r.amount !== '' && BigInt(r.amount) > 0n && (r.method !== 'CITY_LEDGER' || !!r.agentId) && (r.method !== 'GIFT_VOUCHER' || r.reference.trim().length >= 4)) && (!usesPoints || memberPhone.replace(/\D/g, '').length >= 9);
   const picked = Object.entries(qty).filter(([, q]) => q > 0);
   const close = () => { setMode(null); setErr(''); };
   const go = <T,>(fn: () => Promise<{ error?: string; data?: T }>, after: (d: T | undefined) => void) =>
@@ -98,9 +101,14 @@ export function BillActions({ check, others, backHref }: { check: FnbCheck; othe
                           {agents?.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
                         </select>
                       )}
-                      {r.method !== 'CASH' && r.method !== 'CITY_LEDGER' && <input aria-label={r.method === 'GIFT_VOUCHER' ? 'Mã phiếu quà tặng' : 'Mã giao dịch'} placeholder={r.method === 'GIFT_VOUCHER' ? 'Mã phiếu quà tặng (GV-…)' : 'Mã giao dịch (tuỳ chọn)'} className={cn(ui.input, 'col-span-3')} value={r.reference} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, reference: e.target.value } : x)))} />}
+                      {r.method !== 'CASH' && r.method !== 'CITY_LEDGER' && r.method !== 'LOYALTY' && <input aria-label={r.method === 'GIFT_VOUCHER' ? 'Mã phiếu quà tặng' : 'Mã giao dịch'} placeholder={r.method === 'GIFT_VOUCHER' ? 'Mã phiếu quà tặng (GV-…)' : 'Mã giao dịch (tuỳ chọn)'} className={cn(ui.input, 'col-span-3')} value={r.reference} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, reference: e.target.value } : x)))} />}
                     </div>
                   ))}
+                  {!check.reservationId && (
+                    <label className="block text-sm">Số điện thoại khách thành viên {usesPoints ? '(bắt buộc khi trả bằng điểm)' : '(để tích điểm, không bắt buộc)'}
+                      <input aria-label="Số điện thoại khách thành viên" inputMode="tel" className={cn(ui.input, 'mt-1')} value={memberPhone} onChange={(e) => setMemberPhone(e.target.value.replace(/[^\d+ ]/g, ''))} maxLength={20} />
+                    </label>
+                  )}
                   <button className={ui.small} disabled={rows.length >= 6} onClick={() => setRows([...rows, { method: 'CARD', amount: total > tendered ? String(total - tendered) : '', reference: '' }])}>Thêm hình thức</button>
                   <p className={cn('text-sm tabular-nums', tendered < total || change > cash ? 'text-destructive' : 'text-success')}>
                     {tendered < total ? `Còn thiếu ${money(String(total - tendered))}` : change > cash ? 'Chỉ tiền mặt được đưa dư' : change > 0n ? `Tiền thối ${money(String(change))}` : 'Đủ tiền'}
@@ -110,7 +118,7 @@ export function BillActions({ check, others, backHref }: { check: FnbCheck; othe
               {err && <Alert variant="destructive">{err}</Alert>}
               <DialogFooter>
                 {done ? <button className={ui.primary} onClick={() => router.push(backHref)}>Về sơ đồ bàn</button> : (
-                  <button className={ui.primary} disabled={pending || !payOk} onClick={() => go(() => payCheck(check.id, rows.map(({ reference, agentId, ...x }) => (x.method === 'GIFT_VOUCHER' ? { ...x, voucherCode: reference.trim() } : { ...x, ...(x.method === 'CITY_LEDGER' && agentId ? { agentId } : {}), ...(reference.trim() ? { reference: reference.trim() } : {}) }))), (d) => setDone({ change: (d as { change: string }).change }))}>Thu tiền và đóng bill</button>
+                  <button className={ui.primary} disabled={pending || !payOk} onClick={() => go(() => payCheck(check.id, rows.map(({ reference, agentId, ...x }) => (x.method === 'GIFT_VOUCHER' ? { ...x, voucherCode: reference.trim() } : { ...x, ...(x.method === 'CITY_LEDGER' && agentId ? { agentId } : {}), ...(reference.trim() && x.method !== 'LOYALTY' ? { reference: reference.trim() } : {}) })), memberPhone.trim() || undefined), (d) => setDone({ change: (d as { change: string }).change }))}>Thu tiền và đóng bill</button>
                 )}
               </DialogFooter>
             </>

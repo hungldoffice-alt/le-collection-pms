@@ -23,8 +23,27 @@ function Submit({ label, onRun }: { label: string; onRun: () => Promise<{ error?
   );
 }
 
+type Step = { months: string; pct: string };
+/** Bậc tăng giá: sau N tháng kể từ ngày bắt đầu, tăng X% so với giá đang áp dụng */
+export function StepRows({ rows, onChange }: { rows: Step[]; onChange: (r: Step[]) => void }) {
+  return (
+    <div className="space-y-1 text-xs">
+      {rows.map((r, i) => (
+        <div key={i} className="flex items-center gap-1">
+          Sau<input className={cn(ui.input, 'w-20')} inputMode="numeric" value={r.months} onChange={(e) => onChange(rows.map((x, j) => (j === i ? { ...x, months: e.target.value } : x)))} aria-label="Sau số tháng" />tháng tăng
+          <input className={cn(ui.input, 'w-20')} inputMode="decimal" value={r.pct} onChange={(e) => onChange(rows.map((x, j) => (j === i ? { ...x, pct: e.target.value } : x)))} aria-label="Tăng phần trăm" />%
+          <button type="button" className={ui.ghost} onClick={() => onChange(rows.filter((_, j) => j !== i))}>Bỏ</button>
+        </div>
+      ))}
+      <button type="button" className={ui.small} onClick={() => onChange([...rows, { months: String(((rows.length ? Number(rows[rows.length - 1].months) || 0 : 0) + 12)), pct: '5' }])}>Thêm bậc tăng giá</button>
+    </div>
+  );
+}
+export const stepsBody = (rows: Step[]) => rows.filter((r) => r.months && r.pct).map((r) => ({ afterMonths: Number(r.months), increaseBp: Math.round(Number(r.pct.replace(',', '.')) * 100) }));
+
 export function LeaseForm({ pid }: { pid: string }) {
-  const f = useForm({ lessor: '', contractNo: '', startDate: '', endDate: '', monthlyRent: '', escalationPct: '', escalationEveryMonths: '12', depositAmount: '', depositPaidOn: '' });
+  const f = useForm({ lessor: '', contractNo: '', startDate: '', endDate: '', monthlyRent: '', escalationPct: '', escalationEveryMonths: '12', depositAmount: '', depositPaidOn: '', rentFreeUntil: '', revenueSharePct: '', revenueShareThreshold: '' });
+  const [steps, setSteps] = useState<Step[]>([]);
   return (
     <div className="grid gap-2 sm:grid-cols-3">
       <input className={ui.input} placeholder="Bên cho thuê" {...f.bind('lessor')} />
@@ -32,14 +51,24 @@ export function LeaseForm({ pid }: { pid: string }) {
       <input className={ui.input} placeholder="Tiền thuê / tháng (VND)" inputMode="numeric" {...f.bind('monthlyRent')} />
       <label className="text-xs">Bắt đầu<DateInput className={ui.input} {...f.bind('startDate')} /></label>
       <label className="text-xs">Hết hạn<DateInput className={ui.input} {...f.bind('endDate')} /></label>
-      <input className={ui.input} placeholder="Tăng giá % (vd 5)" inputMode="decimal" {...f.bind('escalationPct')} />
-      <input className={ui.input} placeholder="Tăng mỗi bao nhiêu tháng" inputMode="numeric" {...f.bind('escalationEveryMonths')} />
+      <label className="text-xs">Miễn tiền thuê đến (nếu có)<DateInput className={ui.input} {...f.bind('rentFreeUntil')} /></label>
+      <input className={ui.input} placeholder="Tăng giá đều % (vd 5)" inputMode="decimal" {...f.bind('escalationPct')} disabled={steps.length > 0} title={steps.length ? 'Đã khai bậc tăng giá riêng' : undefined} />
+      <input className={ui.input} placeholder="Tăng mỗi bao nhiêu tháng" inputMode="numeric" {...f.bind('escalationEveryMonths')} disabled={steps.length > 0} />
+      <div className="sm:row-span-2"><StepRows rows={steps} onChange={setSteps} /></div>
+      <input className={ui.input} placeholder="% doanh thu trả thêm (vd 2)" inputMode="decimal" {...f.bind('revenueSharePct')} />
+      <input className={ui.input} placeholder="Doanh thu tháng miễn tính % (VND)" inputMode="numeric" {...f.bind('revenueShareThreshold')} />
       <input className={ui.input} placeholder="Tiền cọc (VND)" inputMode="numeric" {...f.bind('depositAmount')} />
       <label className="text-xs">Ngày đặt cọc<DateInput className={ui.input} {...f.bind('depositPaidOn')} /></label>
       <Submit label="Thêm hợp đồng thuê" onRun={async () => {
-        const { escalationPct, escalationEveryMonths, ...rest } = f.v;
-        const r = await addLease(pid, { ...clean(rest), escalationBp: escalationPct ? Math.round(Number(escalationPct) * 100) : 0, escalationEveryMonths: Number(escalationEveryMonths || 12) });
-        if (!r.error) f.reset();
+        const { escalationPct, escalationEveryMonths, revenueSharePct, ...rest } = f.v;
+        const r = await addLease(pid, {
+          ...clean(rest),
+          escalationBp: escalationPct && !steps.length ? Math.round(Number(escalationPct) * 100) : 0,
+          escalationEveryMonths: Number(escalationEveryMonths || 12),
+          ...(steps.length ? { stepSchedule: stepsBody(steps) } : {}),
+          ...(revenueSharePct ? { revenueShareBp: Math.round(Number(revenueSharePct.replace(',', '.')) * 100) } : {}),
+        });
+        if (!r.error) { f.reset(); setSteps([]); }
         return r;
       }} />
     </div>

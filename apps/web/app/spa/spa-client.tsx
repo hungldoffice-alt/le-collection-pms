@@ -1,10 +1,12 @@
 'use client';
 import { NumInput } from '@/components/ui/num-input';
+import { MoneyInput } from '@/components/ui/input';
+import { SPA_TIP_METHODS, SPA_TIP_METHOD_LABEL, type SpaTipMethod } from '@lc/shared';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { vnd, type InHouseGuest, type SpaAppointment, type SpaServiceItem, type SpaSlot, type SpaTherapist } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { bookSpa, completeSpa, payCashAndClose, setSpaStatus, spaSlots, vietQr } from './actions';
+import { bookSpa, completeSpa, payCashAndClose, recordSpaTip, setSpaStatus, spaSlots, vietQr } from './actions';
 import { ui } from '@/lib/ui';
 
 const input = ui.input;
@@ -28,12 +30,17 @@ export function BookingForm({ propertyId, date, services, therapists, inHouse }:
   const [slots, setSlots] = useState<SpaSlot[] | null>(null);
   const [time, setTime] = useState('');
   const [therapistId, setTherapistId] = useState('');
+  const [therapistId2, setTherapistId2] = useState('');
+  const [requested, setRequested] = useState(false);
+  const [requested2, setRequested2] = useState(false);
+  const [guestName2, setGuestName2] = useState('');
   const [guestKind, setGuestKind] = useState<'inhouse' | 'walkin'>(inHouse.length ? 'inhouse' : 'walkin');
   const [reservationId, setReservationId] = useState('');
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
   const [discountPct, setDiscountPct] = useState(0);
   const [discountNote, setDiscountNote] = useState('');
   const service = services.find((s) => s.id === serviceId);
+  const pax = service?.pax ?? 1;
   const groups = Object.entries(services.reduce<Record<string, SpaServiceItem[]>>((g, s) => ((g[s.category] ??= []).push(s), g), {}));
   const [pending, start] = useTransition();
 
@@ -45,14 +52,20 @@ export function BookingForm({ propertyId, date, services, therapists, inHouse }:
   }, [propertyId, serviceId, date, gender]);
 
   const slot = slots?.find((s) => s.time === time);
-  const freeTherapists = therapists.filter((t) => slot?.therapistIds.includes(t.id));
+  // giữ thứ tự xoay tua máy chủ trả về: người đầu danh sách là người nhận tua kế tiếp
+  const freeTherapists = (slot?.therapistIds ?? []).map((id) => therapists.find((t) => t.id === id)).filter((t): t is SpaTherapist => !!t);
+  const pickTherapist = (id: string) => { setTherapistId(id); if (!id) setRequested(false); if (id && id === therapistId2) setTherapistId2(''); };
 
   function submit(fd: FormData) {
     setMsg({});
     const body: Record<string, unknown> = { serviceId, startsAt: `${date}T${time}:00+07:00`, note: fd.get('note') || undefined };
     if (discountPct > 0) Object.assign(body, { discountPct, discountNote });
-    if (therapistId) body.therapistId = therapistId;
+    if (therapistId) Object.assign(body, { therapistId, requested: requested || undefined });
     else if (gender) body.therapistGender = gender;
+    if (pax > 1) {
+      if (therapistId2) Object.assign(body, { therapistId2, requested2: requested2 || undefined });
+      if (guestName2.trim()) body.guestName2 = guestName2.trim();
+    }
     if (guestKind === 'inhouse') body.reservationId = reservationId;
     else {
       body.guestName = fd.get('guestName');
@@ -65,6 +78,10 @@ export function BookingForm({ propertyId, date, services, therapists, inHouse }:
       setMsg({ ok: `Đã đặt ${a.start} · KTV ${a.therapistName} · ${a.resourceName}` });
       setTime('');
       setTherapistId('');
+      setTherapistId2('');
+      setRequested(false);
+      setRequested2(false);
+      setGuestName2('');
       spaSlots(propertyId, serviceId, date, gender || undefined).then((x) => setSlots(x.data?.slots ?? []));
     });
   }
@@ -76,7 +93,7 @@ export function BookingForm({ propertyId, date, services, therapists, inHouse }:
         <select className={input} value={serviceId} onChange={(e) => setServiceId(e.target.value)}>
           {groups.map(([cat, list]) => (
             <optgroup key={cat} label={CATEGORY[cat] ?? cat}>
-              {list.map((s) => <option key={s.id} value={s.id}>{s.name} · {vnd(s.price)} ₫</option>)}
+              {list.map((s) => <option key={s.id} value={s.id}>{s.name}{(s.pax ?? 1) > 1 ? ' (đôi)' : ''}{s.vipOnly ? ' · VIP' : ''} · {vnd(s.price)} ₫</option>)}
             </optgroup>
           ))}
         </select>
@@ -93,20 +110,40 @@ export function BookingForm({ propertyId, date, services, therapists, inHouse }:
         {slots === null ? <p className="text-muted-foreground">Đang tải…</p> : slots.length === 0 ? <p className="text-muted-foreground">Hết giờ trống trong ngày</p> : (
           <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
             {slots.map((s) => (
-              <button type="button" key={s.time} onClick={() => { setTime(s.time); setTherapistId(''); }} className={cn('rounded border px-2 py-1 text-xs tabular-nums', s.time === time ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>
+              <button type="button" key={s.time} onClick={() => { setTime(s.time); setTherapistId(''); setTherapistId2(''); setRequested(false); setRequested2(false); }} className={cn('rounded border px-2 py-1 text-xs tabular-nums', s.time === time ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>
                 {s.time}<span className="ml-1 opacity-60">{s.therapistIds.length}</span>
               </button>
             ))}
           </div>
         )}
       </div>
+      {pax > 1 && <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">Liệu trình đôi: hai khách, hai kỹ thuật viên cùng giờ, một phòng đôi.{service?.vipOnly ? ' Chỉ xếp phòng VIP.' : ''}</p>}
+      {pax === 1 && service?.vipOnly && <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">Dịch vụ VIP: chỉ xếp phòng VIP.</p>}
       {slot && (
-        <label className="block text-sm">Chọn người làm
-          <select className={input} value={therapistId} onChange={(e) => setTherapistId(e.target.value)}>
-            <option value="">Tự xếp</option>
-            {freeTherapists.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-        </label>
+        <div className="space-y-2">
+          <label className="block text-sm">{pax > 1 ? 'Người làm cho khách 1' : 'Chọn người làm'}
+            <select className={input} value={therapistId} onChange={(e) => pickTherapist(e.target.value)}>
+              <option value="">Tự xếp theo xoay tua{freeTherapists[0] ? ` (kế tiếp: ${freeTherapists[0].name})` : ''}</option>
+              {freeTherapists.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </label>
+          {therapistId && (
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={requested} onChange={(e) => setRequested(e.target.checked)} />Khách yêu cầu đích danh (không tính vào lượt xoay tua)</label>
+          )}
+          {pax > 1 && (
+            <>
+              <label className="block text-sm">Người làm cho khách 2
+                <select className={input} value={therapistId2} onChange={(e) => { setTherapistId2(e.target.value); if (!e.target.value) setRequested2(false); }}>
+                  <option value="">Tự xếp theo xoay tua</option>
+                  {freeTherapists.filter((t) => t.id !== therapistId).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              </label>
+              {therapistId2 && (
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={requested2} onChange={(e) => setRequested2(e.target.checked)} />Khách 2 yêu cầu đích danh</label>
+              )}
+            </>
+          )}
+        </div>
       )}
       <div className="flex gap-2 text-sm">
         <button type="button" onClick={() => setGuestKind('inhouse')} className={cn('flex-1 rounded-md border px-2 py-1.5', guestKind === 'inhouse' ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>Khách lưu trú</button>
@@ -123,6 +160,7 @@ export function BookingForm({ propertyId, date, services, therapists, inHouse }:
           <input name="guestPhone" placeholder="Điện thoại" className={input} />
         </div>
       )}
+      {pax > 1 && <input value={guestName2} onChange={(e) => setGuestName2(e.target.value)} placeholder="Tên khách thứ hai (không bắt buộc)" className={input} />}
       <input name="note" placeholder="Ghi chú (dị ứng, lực massage…)" className={input} />
       <div className="space-y-2 rounded-md bg-muted p-3 text-sm">
         <div className="flex items-center justify-between gap-2">
@@ -133,7 +171,7 @@ export function BookingForm({ propertyId, date, services, therapists, inHouse }:
           <NumInput type="number" min={0} max={50} value={discountPct} onChange={(e) => setDiscountPct(Math.max(0, Math.min(50, +e.target.value || 0)))} className={input} aria-label="Phần trăm giảm" />
           <input value={discountNote} onChange={(e) => setDiscountNote(e.target.value)} placeholder="Tên chương trình" className={input} disabled={!discountPct} />
         </div>
-        {service && <div className="text-right">Khách trả <b>{vnd(String((BigInt(service.price) * BigInt(100 - discountPct)) / 100n))} ₫</b>{discountPct > 0 && <span className="ml-1 text-muted-foreground line-through">{vnd(service.price)}</span>}</div>}
+        {service && <div className="text-right">{pax > 1 ? 'Mỗi khách trả' : 'Khách trả'} <b>{vnd(String((BigInt(service.price) * BigInt(100 - discountPct)) / 100n))} ₫</b>{discountPct > 0 && <span className="ml-1 text-muted-foreground line-through">{vnd(service.price)}</span>}</div>}
       </div>
       <button disabled={pending || !time || (guestKind === 'inhouse' && !reservationId) || (discountPct > 0 && discountNote.trim().length < 3)} className={cn(primary, 'w-full py-2')}>{pending ? 'Đang đặt…' : time ? `Đặt lịch ${time}` : 'Chọn giờ'}</button>
       {msg.ok && <p className="text-sm text-success">{msg.ok}</p>}
@@ -157,6 +195,9 @@ function AppointmentRow({ a }: { a: SpaAppointment }) {
   const [error, setError] = useState('');
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
+  const [tip, setTip] = useState('');
+  const [tipMethod, setTipMethod] = useState<SpaTipMethod>('CASH');
+  const [editTip, setEditTip] = useState(false);
   const act = (fn: () => Promise<{ error?: string }>) => start(async () => {
     setError('');
     const r = await fn();
@@ -171,6 +212,8 @@ function AppointmentRow({ a }: { a: SpaAppointment }) {
           <span className="font-semibold tabular-nums">{a.start}–{a.end}</span>
           <span className="ml-2 font-medium">{a.guestName}</span>
           {a.inHouse && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs">{a.inHouse.propertyId} · phòng {a.inHouse.rooms.join(', ')}</span>}
+          {a.pairId && <span className="ml-2 rounded bg-info/10 px-1.5 py-0.5 text-xs text-info">Đôi</span>}
+          {a.requested && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs">Khách yêu cầu</span>}
         </div>
         <span className="text-xs text-muted-foreground">{STATUS[a.status]}{a.settlement === 'ROOM' ? ' · đã ghi vào phòng' : a.settlement === 'SPA' ? (a.folioStatus === 'CLOSED' ? ' · đã thu' : ' · chờ thu tiền') : ''}</span>
       </div>
@@ -178,14 +221,30 @@ function AppointmentRow({ a }: { a: SpaAppointment }) {
         {a.service.name} · {a.therapist.name} · {a.resource.name} · {vnd(a.price)} ₫
         {a.discountBp > 0 && <span className="ml-1 rounded bg-warning/10 px-1.5 text-xs text-warning">−{a.discountBp / 100}% {a.discountNote}</span>}
         {a.note ? ` · ${a.note}` : ''}
+        {a.tipAmount && a.tipAmount !== '0' && <span className="ml-1 rounded bg-success/10 px-1.5 text-xs text-success">Tip {vnd(a.tipAmount)} ₫{a.tipMethod ? ` · ${SPA_TIP_METHOD_LABEL[a.tipMethod]}` : ''}</span>}
       </div>
+      {(a.status === 'CHECKED_IN' || a.status === 'IN_PROGRESS' || editTip) && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Tip cho kỹ thuật viên</span>
+          <MoneyInput value={tip} onValueChange={setTip} className="w-32" aria-label="Tiền tip" placeholder="0" />
+          <select value={tipMethod} onChange={(e) => setTipMethod(e.target.value as SpaTipMethod)} className={cn(input, 'w-60 py-1.5')} aria-label="Hình thức tip">
+            {SPA_TIP_METHODS.map((m) => <option key={m} value={m}>{SPA_TIP_METHOD_LABEL[m]}</option>)}
+          </select>
+          {editTip && (
+            <>
+              <button disabled={pending || !/^\d+$/.test(tip)} className={primary} onClick={() => act(async () => { const r = await recordSpaTip(a.id, tip, tipMethod); if (!r.error) setEditTip(false); return r; })}>Lưu tip</button>
+              <button className={ghost} onClick={() => setEditTip(false)}>Thôi</button>
+            </>
+          )}
+        </div>
+      )}
       <div className="mt-2 flex flex-wrap gap-2">
         {a.status === 'BOOKED' && <button disabled={pending} className={primary} onClick={() => act(() => setSpaStatus(a.id, 'CHECKED_IN'))}>Đón khách</button>}
         {a.status === 'CHECKED_IN' && <button disabled={pending} className={ghost} onClick={() => act(() => setSpaStatus(a.id, 'IN_PROGRESS'))}>Bắt đầu</button>}
         {(a.status === 'CHECKED_IN' || a.status === 'IN_PROGRESS') && (
           <>
-            {a.reservationId && <button disabled={pending} className={primary} onClick={() => act(() => completeSpa(a.id, 'ROOM'))}>Xong · ghi vào phòng</button>}
-            <button disabled={pending} className={a.reservationId ? ghost : primary} onClick={() => act(() => completeSpa(a.id, 'SPA'))}>Xong · thu tại spa</button>
+            {a.reservationId && <button disabled={pending} className={primary} onClick={() => act(() => completeSpa(a.id, 'ROOM', { amount: tip, method: tipMethod }))}>Xong · ghi vào phòng</button>}
+            <button disabled={pending} className={a.reservationId ? ghost : primary} onClick={() => act(() => completeSpa(a.id, 'SPA', { amount: tip, method: tipMethod }))}>Xong · thu tại spa</button>
           </>
         )}
         {a.settlement === 'SPA' && a.folioId && a.folioStatus === 'OPEN' && (
@@ -197,6 +256,9 @@ function AppointmentRow({ a }: { a: SpaAppointment }) {
               router.push(`/pay/${r.data!.paymentRef}`);
             })}>VietQR</button>
           </>
+        )}
+        {a.status === 'COMPLETED' && !editTip && (
+          <button disabled={pending} className={ghost} onClick={() => { setTip(a.tipAmount && a.tipAmount !== '0' ? a.tipAmount : ''); setTipMethod(a.tipMethod ?? 'CASH'); setEditTip(true); }}>{a.tipAmount && a.tipAmount !== '0' ? 'Sửa tip' : 'Ghi tip'}</button>
         )}
         {a.status === 'BOOKED' && !cancelling && <button disabled={pending} className={ghost} onClick={() => act(() => setSpaStatus(a.id, 'NO_SHOW'))}>Không đến</button>}
         {(a.status === 'BOOKED' || a.status === 'CHECKED_IN') && !cancelling && <button disabled={pending} className={ghost} onClick={() => setCancelling(true)}>Huỷ</button>}

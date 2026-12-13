@@ -59,7 +59,7 @@ export const TRIGGER_FIELDS: Record<AutomationTriggerCode, FieldDef[]> = {
   ],
   PAYMENT_RECEIVED: [
     { key: 'amount', label: 'Số tiền (đồng)', type: 'number' },
-    { key: 'method', label: 'Hình thức', type: 'enum', values: ['CASH', 'BANK_TRANSFER', 'CARD', 'EWALLET', 'VIETQR', 'CITY_LEDGER', 'GIFT_VOUCHER'] },
+    { key: 'method', label: 'Hình thức', type: 'enum', values: ['CASH', 'BANK_TRANSFER', 'CARD', 'EWALLET', 'VIETQR', 'CITY_LEDGER', 'GIFT_VOUCHER', 'LOYALTY'] },
   ],
 };
 

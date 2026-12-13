@@ -5,7 +5,8 @@ import type { AuthUser } from '../auth/auth.types';
 import { can } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { firstBreach, monthlyDates, project, rentAt, weekStart, WEEKS, type FlowItem } from './cash-forecast';
+import { firstBreach, monthlyDates, project, weekStart, WEEKS, type FlowItem } from './cash-forecast';
+import { LeaseAccrualService, leaseTerms } from './lease-accrual.service';
 
 const todayVN = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10) as IsoDate;
 const MAIN = '__MAIN__';
@@ -64,11 +65,17 @@ export class CashForecastService {
       const left = i.total - cover;
       if (left > 0n && D(i.dueDate) <= end) items.push({ propertyId: i.propertyId, date: D(i.dueDate), amount: -left, kind: 'AP', label: `${i.supplier.name} ${i.invoiceNo}`, overdue: D(i.dueDate) < today });
     }
-    // 5. Tiền thuê mặt bằng: trả hằng tháng vào ngày của ngày bắt đầu hợp đồng, có tăng giá theo kỳ
-    const leases = await this.prisma.propertyLease.findMany({ where: { propertyId: { in: pids }, isActive: true, endDate: { gte: toDbDate(today) } } });
+    // 5. Tiền thuê mặt bằng: trả hằng tháng vào ngày của ngày bắt đầu hợp đồng, theo bậc tăng giá / tăng đều, bỏ tháng còn miễn tiền thuê (Phase 127);
+    //    hợp đồng có % doanh thu cộng thêm phần % doanh thu của tháng đã trích gần nhất (ước tính)
+    const leases = await this.prisma.propertyLease.findMany({ where: { propertyId: { in: pids }, isActive: true, endDate: { gte: toDbDate(today) } }, include: { accruals: { orderBy: { month: 'desc' }, take: 1, select: { revenueShare: true, month: true } } } });
     for (const l of leases) {
-      const start = D(l.startDate);
-      for (const d of monthlyDates(+start.slice(8), today, end)) if (d >= start && d <= D(l.endDate)) items.push({ propertyId: l.propertyId, date: d, amount: -rentAt(l.monthlyRent, l.escalationBp, l.escalationEveryMonths, start, d), kind: 'LEASE', label: `Thuê ${l.lessor}` });
+      const t = leaseTerms(l);
+      const share = l.revenueShareBp > 0 ? (l.accruals[0]?.revenueShare ?? 0n) : 0n;
+      for (const d of monthlyDates(+t.startDate.slice(8), today, end)) {
+        if (d < t.startDate || d > t.endDate) continue;
+        const rent = LeaseAccrualService.cashRentOn(t, d) + share;
+        if (rent > 0n) items.push({ propertyId: l.propertyId, date: d, amount: -rent, kind: 'LEASE', label: `Thuê ${l.lessor}${share > 0n ? ` (gồm % doanh thu ước theo tháng ${l.accruals[0]!.month.slice(5)}/${l.accruals[0]!.month.slice(0, 4)})` : ''}` });
+      }
     }
     // 6. Lương: bảng lương đã duyệt chưa trả trả ngay; các tháng sau ước bằng bảng lương gần nhất (thực lĩnh + BH doanh nghiệp)
     const payDay = day(process.env.PAYROLL_PAY_DAY, 5);

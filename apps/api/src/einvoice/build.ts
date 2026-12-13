@@ -118,7 +118,7 @@ export const vnYear = (at: Date) => new Date(at.getTime() + 7 * 3_600_000).getUT
 
 /** Hình thức thanh toán ghi trên hoá đơn */
 export function paymentLabel(methods: string[]): string {
-  const set = new Set<string>(methods.map((m) => (m === 'CASH' ? 'TM' : m === 'CITY_LEDGER' ? 'Công nợ' : m === 'GIFT_VOUCHER' ? 'Phiếu quà tặng' : 'CK')));
+  const set = new Set<string>(methods.map((m) => (m === 'CASH' ? 'TM' : m === 'CITY_LEDGER' ? 'Công nợ' : m === 'GIFT_VOUCHER' ? 'Phiếu quà tặng' : m === 'LOYALTY' ? 'Điểm thưởng' : 'CK')));
   if (!set.size) return 'TM/CK';
   return ['TM', 'CK', 'Công nợ'].filter((x) => set.has(x)).join('/');
 }

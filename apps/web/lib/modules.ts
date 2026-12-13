@@ -1,4 +1,4 @@
-import { ShoppingBasket, Fingerprint, Workflow, ClipboardCheck, PhoneCall, Shrink, CloudRainWind, Fuel, PiggyBank, ArrowLeftRight, Percent, Radar, SearchCheck, Split, Zap, BarChart3, Wrench, Sunrise, Target, AlarmClock, FileOutput, Hammer, NotebookPen, ShieldPlus, Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
+import { CalendarClock, Shirt, Award, HeartPulse, Network, ListOrdered, CookingPot, Coffee, ShoppingBasket, Fingerprint, Workflow, ClipboardCheck, PhoneCall, Shrink, CloudRainWind, Fuel, PiggyBank, ArrowLeftRight, Percent, Radar, SearchCheck, Split, Zap, BarChart3, Wrench, Sunrise, Target, AlarmClock, FileOutput, Hammer, NotebookPen, ShieldPlus, Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
 import { permImplies } from './perm';
 import type { Me } from './api';
 
@@ -74,6 +74,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/ws/hk', label: 'Trang chủ', icon: House, roles: [HK, FO, MG] },
       { href: '/hk', label: 'Buồng phòng', icon: BrushCleaning, roles: [HK, FO, MG] },
       { href: '/hk/linen', label: 'Giao nhận đồ vải', icon: Luggage, roles: [HK, MG] },
+      { href: '/hk/linen/par', label: 'Tồn, định mức đồ vải', icon: Shirt, roles: [HK, MG, AC, ST] },
       { href: '/shift-log', label: 'Sổ giao ca', icon: NotebookPen, roles: [FO, HK, MG, FNB, AC] },
       { href: '/announcements', label: 'Phát thông báo ra loa', icon: Megaphone, roles: [FO, MG, HK, FNB], perm: 'SYS.ANNOUNCE' },
       { href: '/inspections', label: 'Kiểm tra PCCC, thiết bị', icon: FireExtinguisher, roles: [HK, FO, MG] },
@@ -109,6 +110,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/dashboard', label: 'Báo cáo kinh doanh', icon: ChartLine, roles: [MG, SA, AC, FO, VW] },
       { href: '/executive', label: 'Bảng điều hành chuỗi', icon: Gauge, roles: [MG, AC] },
       { href: '/executive/briefing', label: 'Bản tin sáng 07:30', icon: Sunrise, roles: [MG, AC], perm: 'BI.BRIEFING' },
+      { href: '/executive/explorer', label: 'Doanh thu nhiều chiều', icon: Network, roles: [MG, AC], perm: 'BI.EXPLORE' },
     ],
   },
   {
@@ -122,12 +124,17 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/ws/pos', label: 'Trang chủ', icon: House, roles: [FNB, SPA, MG] },
       { href: '/fnb', label: 'Nhà hàng, bar', icon: UtensilsCrossed, roles: [FNB, MG, FO, AC] },
       { href: '/breakfast', label: 'Soát ăn sáng', icon: Croissant, roles: [FNB, FO, MG] },
+      { href: '/breakfast/forecast', label: 'Dự báo ăn sáng', icon: Coffee, roles: [FNB, FO, MG] },
       { href: '/fnb/recipes', label: 'Định mức món', icon: ScrollText, roles: [FNB, MG] },
+      { href: '/fnb/food-cost', label: 'Giá vốn món theo tuần', icon: CookingPot, roles: [MG, AC], perm: 'POS.FOODCOST' },
       { href: '/haccp', label: 'Sổ kiểm thực 3 bước', icon: ShieldPlus, roles: [FNB, MG] },
       { href: '/kitchen', label: 'Màn hình bếp, bar', icon: ChefHat, roles: [FNB, MG] },
       { href: '/spa', label: 'Spa', icon: Flower2, roles: [SPA, MG, FO] },
       { href: '/spa/therapists', label: 'Kỹ thuật viên, hoa hồng', icon: BadgePercent, roles: [MG] },
+      { href: '/spa/rotation', label: 'Xoay tua kỹ thuật viên', icon: ListOrdered, roles: [SPA, MG, FO] },
+      { href: '/spa/statement', label: 'Bảng kê hoa hồng, tip', icon: ReceiptText, roles: [MG, AC], perm: 'SPA.COMMISSION' },
       { href: '/gift-vouchers', label: 'Phiếu quà tặng', icon: Gift, roles: [FNB, SPA, FO, MG, AC] },
+      { href: '/loyalty', label: 'Điểm thưởng cả chuỗi', icon: Award, roles: [FNB, SPA, FO, MG, AC] },
     ],
   },
   {
@@ -144,6 +151,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/accounting/cards', label: 'Đối soát cà thẻ', icon: CreditCard, roles: [AC, MG] },
       { href: '/accounting/fct', label: 'Thuế nhà thầu nước ngoài', icon: Landmark, roles: [AC, MG] },
       { href: '/accounting/tax-audit', label: 'Đối chiếu thuế năm', icon: Landmark, roles: [AC, MG] },
+      { href: '/accounting/statutory-calendar', label: 'Lịch nộp thuế, BHXH, báo cáo', icon: CalendarClock, roles: [AC, MG], perm: 'TAX.CALENDAR' },
       { href: '/accounting/tax-rules', label: 'Quy tắc thuế theo bộ phận (TTĐB)', icon: Percent, roles: [AC, MG], perm: 'TAX.RULES' },
       { href: '/accounting/intercompany', label: 'Hoá đơn nội bộ giữa cơ sở', icon: ArrowLeftRight, roles: [AC, MG], perm: 'GL.INTERCOMPANY' },
       { href: '/accounting/bank-recon', label: 'Đối soát ngân hàng', icon: Scale, roles: [AC, MG] },
@@ -207,6 +215,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/licenses', label: 'Giấy phép, tài sản số', icon: FileBadge, roles: [MG, AC], perm: 'SYS.COMPLIANCE' },
       { href: '/audit-exceptions', label: 'Ngoại lệ kiểm soát sau Night Audit', icon: FileWarning, roles: [MG, AC], perm: 'SYS.AUDIT.EXCEPTION' },
       { href: '/admin/integrations', label: 'Tích hợp đối tác, webhook', icon: Webhook },
+      { href: '/admin/integrations/health', label: 'Sức khoẻ kết nối ngoài', icon: HeartPulse, roles: [MG], perm: 'SYS.INTEGRATION' },
       { href: '/admin/shadow-runs', label: 'Chạy song song bộ tính mới', icon: Split },
       { href: '/admin/replication', label: 'Dự phòng khác vùng', icon: Split },
       { href: '/announcements/speakers', label: 'Máy loa thông báo', icon: Megaphone, roles: [MG], perm: 'SYS.SPEAKER' },

@@ -9,9 +9,12 @@ import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
 import { FolioService } from '../folio/folio.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
-import { BookSpaDto, CompleteSpaDto, CreateResourceDto, CreateSpaServiceDto, CreateTherapistDto, UpdateSpaServiceDto, UpdateTherapistDto } from './dto';
+import { BookSpaDto, CompleteSpaDto, CreateResourceDto, CreateSpaServiceDto, CreateTherapistDto, SpaTipDto, UpdateResourceDto, UpdateSpaServiceDto, UpdateTherapistDto } from './dto';
 import { accrueCommissionTx } from './commission';
 import { findGuestMatchTx } from '../guests/identity';
+import { randomUUID } from 'node:crypto';
+import { fmtDate, rotationSpread, SPA_TIP_MAX_VND, SPA_TIP_METHOD_LABEL, spaQualified, spaRoomsFor, spaRotation, type SpaTipMethod } from '@lc/shared';
+import { spaOnDuty, spaSkillMap, spaTurnsOn } from './duty';
 
 /** Giờ mở cửa mặc định (giờ Việt Nam, UTC+7, không đổi giờ mùa hè). Dịch vụ phải kết thúc trước giờ đóng cửa. */
 export const SPA_OPEN = '09:00';
@@ -78,8 +81,9 @@ export class SpaService {
       this.prisma.spaTherapist.findMany({ where: { propertyId }, orderBy: { name: 'asc' } }),
       this.prisma.spaResource.findMany({ where: { propertyId }, orderBy: { name: 'asc' } }),
     ]);
+    const skills = await spaSkillMap(this.prisma, therapists.map((t) => t.id));
     // tỷ lệ hoa hồng là thông tin lương: không trả cho màn hình đặt lịch
-    return { services, therapists: therapists.map(({ commissionBp: _c, ...t }) => t), resources, open: SPA_OPEN, close: SPA_CLOSE };
+    return { services, therapists: therapists.map(({ commissionBp: _c, ...t }) => ({ ...t, serviceIds: [...(skills.get(t.id) ?? [])] })), resources, open: SPA_OPEN, close: SPA_CLOSE };
   }
 
   async createService(propertyId: string, dto: CreateSpaServiceDto, u: AuthUser) {
@@ -87,7 +91,7 @@ export class SpaService {
     return this.prisma.$transaction(async (tx) => {
       const exists = await tx.spaService.findUnique({ where: { propertyId_code: { propertyId, code: dto.code } } });
       if (exists) throw new ConflictException(`Mã dịch vụ ${dto.code} đã có`);
-      const s = await tx.spaService.create({ data: { propertyId, code: dto.code, name: dto.name, category: dto.category ?? 'MASSAGE', resourceKind: dto.resourceKind ?? 'ROOM', durationMin: dto.durationMin, bufferMin: dto.bufferMin ?? 15, price: BigInt(dto.price) } });
+      const s = await tx.spaService.create({ data: { propertyId, code: dto.code, name: dto.name, category: dto.category ?? 'MASSAGE', resourceKind: dto.resourceKind ?? 'ROOM', durationMin: dto.durationMin, bufferMin: dto.bufferMin ?? 15, price: BigInt(dto.price), pax: dto.pax ?? 1, vipOnly: dto.vipOnly ?? false } });
       await this.audit.log(tx, { actor: u.username, propertyId, action: 'spa.service.create', entity: 'spa_service', entityId: s.id, after: s });
       return s;
     });
@@ -135,7 +139,7 @@ export class SpaService {
   async createResource(propertyId: string, dto: CreateResourceDto) {
     await this.spaProperty(propertyId);
     if (await this.prisma.spaResource.findUnique({ where: { propertyId_name: { propertyId, name: dto.name } } })) throw new ConflictException('Tên phòng trị liệu đã có');
-    return this.prisma.spaResource.create({ data: { propertyId, name: dto.name, kind: dto.kind ?? 'ROOM' } });
+    return this.prisma.spaResource.create({ data: { propertyId, name: dto.name, kind: dto.kind ?? 'ROOM', capacity: dto.capacity ?? 1, isVip: dto.isVip ?? false } });
   }
 
   // ------------------------------------------------------------ lịch trong ngày, giờ trống
@@ -176,39 +180,58 @@ export class SpaService {
     };
   }
 
-  /** Giờ còn trống cho một dịch vụ trong ngày: mỗi khung 15 phút kèm danh sách kỹ thuật viên rảnh. */
+  /**
+   * Giờ còn trống cho một dịch vụ trong ngày: mỗi khung 15 phút kèm danh sách kỹ thuật viên trong ca, đủ kỹ năng, rảnh (theo thứ tự xoay tua).
+   * Phase 125: liệu trình đôi cần 2 kỹ thuật viên và một phòng đôi trống; dịch vụ VIP chỉ xếp phòng VIP.
+   */
   async availability(propertyId: string, serviceId: string, date: string, gender?: 'F' | 'M') {
     const service = await this.prisma.spaService.findFirst({ where: { id: serviceId, propertyId, isActive: true } });
     if (!service) throw new NotFoundException('Không có dịch vụ');
-    const { therapists, resources, busy } = await this.load(propertyId, date, gender, service.resourceKind);
+    const { therapists, resources, busy, onDuty } = await this.load(propertyId, date, gender, service);
     const slots: { time: string; therapistIds: string[]; resources: number }[] = [];
     const close = at(date, SPA_CLOSE);
     const now = Date.now();
     for (let s = at(date, SPA_OPEN); s.getTime() + service.durationMin * MIN <= close.getTime(); s = new Date(s.getTime() + SLOT_MIN * MIN)) {
       if (s.getTime() < now) continue;
       const e = new Date(s.getTime() + (service.durationMin + service.bufferMin) * MIN);
-      const freeT = therapists.filter((t) => !busy.some((b) => b.therapistId === t.id && overlaps(s, e, b.startsAt, b.blockedUntil)));
+      const freeT = therapists.filter((t) => onDuty.has(t.id) && !busy.some((b) => b.therapistId === t.id && overlaps(s, e, b.startsAt, b.blockedUntil)));
       const freeR = resources.filter((r) => !busy.some((b) => b.resourceId === r.id && overlaps(s, e, b.startsAt, b.blockedUntil)));
-      if (freeT.length && freeR.length) slots.push({ time: localTime(s), therapistIds: freeT.map((t) => t.id), resources: freeR.length });
+      if (freeT.length >= service.pax && freeR.length) slots.push({ time: localTime(s), therapistIds: freeT.map((t) => t.id), resources: freeR.length });
     }
-    return { date, service: { id: service.id, name: service.name, durationMin: service.durationMin }, slots };
+    return { date, service: { id: service.id, name: service.name, durationMin: service.durationMin, pax: service.pax, vipOnly: service.vipOnly }, slots };
   }
 
-  private async load(propertyId: string, date: string, gender: 'F' | 'M' | undefined, resourceKind: string) {
+  /**
+   * Nguồn lực cho một dịch vụ trong ngày: kỹ thuật viên đang làm việc, đủ kỹ năng, đúng giới tính khách yêu cầu (xếp theo thứ tự xoay tua);
+   * phòng trị liệu đúng loại, đủ giường cho số khách, VIP nếu dịch vụ yêu cầu; lịch đang giữ chỗ; ai trong ca.
+   */
+  private async load(propertyId: string, date: string, gender: 'F' | 'M' | undefined, service: { id: string; resourceKind: string; pax: number; vipOnly: boolean }) {
     const from = dayStart(date);
-    const [therapists, resources, busy] = await Promise.all([
+    const [all, rooms, busy, turns] = await Promise.all([
       this.prisma.spaTherapist.findMany({ where: { propertyId, isActive: true, ...(gender ? { gender } : {}) }, orderBy: { name: 'asc' } }),
-      this.prisma.spaResource.findMany({ where: { propertyId, isActive: true, kind: resourceKind }, orderBy: { name: 'asc' } }),
+      this.prisma.spaResource.findMany({ where: { propertyId, isActive: true, kind: service.resourceKind }, orderBy: { name: 'asc' } }),
       this.prisma.spaAppointment.findMany({
         where: { propertyId, status: { in: HOLDING }, startsAt: { lt: new Date(from.getTime() + 26 * 3600_000) }, blockedUntil: { gt: new Date(from.getTime() - 2 * 3600_000) } },
         select: { therapistId: true, resourceId: true, startsAt: true, blockedUntil: true },
       }),
+      spaTurnsOn(this.prisma, propertyId, date),
     ]);
-    return { therapists, resources, busy };
+    const skills = await spaSkillMap(this.prisma, all.map((t) => t.id));
+    const qualified = all.filter((t) => spaQualified(skills.get(t.id), service.id));
+    const order = new Map(spaRotation(qualified, turns).map((r, i) => [r.therapistId, i]));
+    const therapists = [...qualified].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+    const { onDuty, rosterMissing } = await spaOnDuty(this.prisma, date, all);
+    return { therapists, resources: spaRoomsFor(rooms, service.pax, service.vipOnly), busy, skills, all, onDuty, rosterMissing };
   }
 
   // ------------------------------------------------------------ đặt lịch
 
+  /**
+   * Phase 125: kiểm 3 nguồn lực cùng lúc trên [bắt đầu, kết thúc + thời gian dọn): kỹ thuật viên đủ kỹ năng (và đúng giới tính khách yêu cầu),
+   * phòng trị liệu đúng loại / đủ giường / VIP, không trùng lịch. Tự xếp theo thứ tự xoay tua của kỹ thuật viên trong ca;
+   * khách yêu cầu đích danh thì đánh dấu để không tính tua. Liệu trình đôi: hai lịch cùng pair_id, hai kỹ thuật viên, chung một phòng đôi.
+   * Chốt chặn cuối trong CSDL: exclusion constraint chống trùng kỹ thuật viên / phòng, trigger kiểm kỹ năng.
+   */
   async book(propertyId: string, dto: BookSpaDto, u: AuthUser) {
     await this.spaProperty(propertyId);
     const service = await this.prisma.spaService.findFirst({ where: { id: dto.serviceId, propertyId, isActive: true } });
@@ -219,6 +242,8 @@ export class SpaService {
     const blockedUntil = new Date(endsAt.getTime() + service.bufferMin * MIN);
     if (startsAt < at(date, SPA_OPEN) || endsAt > at(date, SPA_CLOSE)) throw new BadRequestException(`Spa nhận khách từ ${SPA_OPEN}, dịch vụ phải xong trước ${SPA_CLOSE}`);
     if (startsAt.getTime() < Date.now() - 10 * MIN) throw new BadRequestException('Không đặt lịch vào giờ đã qua');
+    if (service.pax < 2 && (dto.therapistId2 || dto.guestName2)) throw new BadRequestException('Dịch vụ này cho một khách: bỏ kỹ thuật viên / khách thứ hai');
+    if (dto.therapistId2 && dto.therapistId2 === dto.therapistId) throw new BadRequestException('Liệu trình đôi cần hai kỹ thuật viên khác nhau');
 
     const pct = dto.discountPct ?? 0;
     if (pct > SPA_STAFF_MAX_DISCOUNT_PCT && !can(u, [Role.MANAGER], propertyId)) throw new ForbiddenException(`Giảm trên ${SPA_STAFF_MAX_DISCOUNT_PCT}% cần quản lý duyệt`);
@@ -241,44 +266,61 @@ export class SpaService {
       if (m?.auto) guestId = m.guest.id;
     }
 
-    const { therapists, resources, busy } = await this.load(propertyId, date, dto.therapistId ? undefined : dto.therapistGender, service.resourceKind);
-    const free = <T extends { id: string }>(list: T[], key: 'therapistId' | 'resourceId', want?: string) =>
-      list.filter((x) => (!want || x.id === want) && !busy.some((b) => b[key] === x.id && overlaps(startsAt, blockedUntil, b.startsAt, b.blockedUntil)));
-    if (dto.therapistId && !therapists.some((t) => t.id === dto.therapistId)) throw new NotFoundException('Không có kỹ thuật viên');
-    if (dto.resourceId && !resources.some((r) => r.id === dto.resourceId)) throw new BadRequestException('Phòng trị liệu không phù hợp với dịch vụ này');
-    // Tự xếp: ưu tiên kỹ thuật viên ít lịch nhất trong ngày để chia đều việc
-    const load = (id: string) => busy.filter((b) => b.therapistId === id).length;
-    const tList = free(therapists, 'therapistId', dto.therapistId).sort((a, b) => load(a.id) - load(b.id));
-    const rList = free(resources, 'resourceId', dto.resourceId);
-    if (!tList.length) throw new ConflictException(dto.therapistId ? 'Kỹ thuật viên đã kín lịch giờ này' : 'Không còn kỹ thuật viên rảnh giờ này');
-    if (!rList.length) throw new ConflictException('Không còn phòng trị liệu trống giờ này');
+    const explicit = [dto.therapistId, dto.therapistId2].filter((x): x is string => !!x);
+    const { therapists, resources, busy, skills, all, onDuty } = await this.load(propertyId, date, explicit.length ? undefined : dto.therapistGender, service);
+    for (const id of explicit) {
+      const t = all.find((x) => x.id === id);
+      if (!t) throw new NotFoundException('Không có kỹ thuật viên');
+      if (!spaQualified(skills.get(id), service.id)) throw new ConflictException({ statusCode: 409, code: 'SPA_THERAPIST_UNQUALIFIED', message: `Kỹ thuật viên ${t.name} chưa được giao dịch vụ ${service.name}` });
+    }
+    if (dto.resourceId && !resources.some((r) => r.id === dto.resourceId)) throw new BadRequestException(service.pax > 1 ? 'Liệu trình đôi cần phòng đôi (từ 2 giường) đúng loại' : service.vipOnly ? 'Dịch vụ này chỉ làm ở phòng VIP' : 'Phòng trị liệu không phù hợp với dịch vụ này');
+    const isFree = (key: 'therapistId' | 'resourceId', id: string) => !busy.some((b) => b[key] === id && overlaps(startsAt, blockedUntil, b.startsAt, b.blockedUntil));
+    // Tự xếp: kỹ thuật viên trong ca theo thứ tự xoay tua (ít tua thường nhất trước); chọn đích danh thì không xét ca
+    const pool = therapists.filter((t) => onDuty.has(t.id) && isFree('therapistId', t.id));
+    for (const id of explicit) if (!isFree('therapistId', id)) throw new ConflictException(`Kỹ thuật viên ${all.find((x) => x.id === id)!.name} đã kín lịch giờ này`);
+    const picks: string[] = [];
+    const want = service.pax;
+    for (const slot of [dto.therapistId, dto.therapistId2].slice(0, want)) {
+      const id = slot ?? pool.find((t) => !picks.includes(t.id) && !explicit.includes(t.id))?.id;
+      if (!id) throw new ConflictException(want > 1 ? 'Không đủ hai kỹ thuật viên trong ca rảnh giờ này' : explicit.length ? 'Kỹ thuật viên đã kín lịch giờ này' : 'Không còn kỹ thuật viên trong ca rảnh giờ này');
+      picks.push(id);
+    }
+    const rList = resources.filter((r) => (!dto.resourceId || r.id === dto.resourceId) && isFree('resourceId', r.id));
+    if (!rList.length) throw new ConflictException(service.pax > 1 ? 'Không còn phòng đôi trống giờ này' : service.vipOnly ? 'Không còn phòng VIP trống giờ này' : 'Không còn phòng trị liệu trống giờ này');
+    const requested = [!!dto.therapistId && !!dto.requested, !!dto.therapistId2 && !!dto.requested2];
+    const names = [guestName, dto.guestName2?.trim() || `${guestName} (khách 2)`];
 
-    // Ràng buộc exclusion trong CSDL là chốt chặn cuối: hai người đặt cùng lúc thì một người nhận lỗi trùng và thử cặp kế tiếp.
-    // Gặp trùng kỹ thuật viên thì chuyển người kế tiếp; trùng phòng thì bỏ phòng đó và thử phòng khác.
-    const takenRes = new Set<string>();
+    // Ràng buộc exclusion trong CSDL là chốt chặn cuối: hai người đặt cùng lúc thì một người nhận lỗi trùng.
+    // Một khách: trùng phòng thì thử phòng kế tiếp, trùng kỹ thuật viên tự xếp thì thử người kế tiếp theo tua.
+    const tryOrder = want === 1 && !dto.therapistId ? pool.map((t) => t.id) : [picks];
     let tries = 0;
-    for (const t of tList) {
+    for (const cand of tryOrder) {
+      const tIds = Array.isArray(cand) ? cand : [cand];
       for (const r of rList) {
-        if (takenRes.has(r.id)) continue;
         if (++tries > 40) break;
         try {
           return await this.prisma.$transaction(async (tx) => {
             // Xếp hàng các lượt đặt của cùng một spa: hai ràng buộc exclusion kiểm tra song song dễ gây deadlock
             await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'spa:' + propertyId}))`;
-            const a = await tx.spaAppointment.create({
-              data: { propertyId, serviceId: service.id, therapistId: t.id, resourceId: r.id, startsAt, endsAt, blockedUntil, guestName: guestName!, guestPhone: dto.guestPhone, guestId, reservationId: dto.reservationId, listPrice: service.price, discountBp, discountNote: pct ? dto.discountNote : null, price, note: dto.note, createdBy: u.username },
-            });
-            await this.audit.log(tx, { actor: u.username, propertyId, action: 'spa.book', entity: 'spa_appointment', entityId: a.id, after: a });
-            return { ...a, therapistName: t.name, resourceName: r.name, serviceName: service.name, start: localTime(startsAt), end: localTime(endsAt) };
+            const pairId = tIds.length > 1 ? randomUUID() : null;
+            const made: SpaAppointment[] = [];
+            for (let i = 0; i < tIds.length; i++) {
+              const a = await tx.spaAppointment.create({
+                data: { propertyId, serviceId: service.id, therapistId: tIds[i], resourceId: r.id, startsAt, endsAt, blockedUntil, pairId, requested: requested[i], guestName: names[i]!, guestPhone: dto.guestPhone, guestId: i === 0 ? guestId : null, reservationId: dto.reservationId, listPrice: service.price, discountBp, discountNote: pct ? dto.discountNote : null, price, note: dto.note, createdBy: u.username },
+              });
+              await this.audit.log(tx, { actor: u.username, propertyId, action: 'spa.book', entity: 'spa_appointment', entityId: a.id, after: { ...a, pairId, requested: requested[i] } });
+              made.push(a);
+            }
+            const tName = (id: string) => all.find((x) => x.id === id)?.name ?? '';
+            return { ...made[0], therapistName: tIds.map(tName).join(' + '), resourceName: r.name, serviceName: service.name, start: localTime(startsAt), end: localTime(endsAt), pair: made.length > 1 ? made.map((m) => ({ id: m.id, therapistId: m.therapistId, therapistName: tName(m.therapistId), guestName: m.guestName })) : undefined };
           });
         } catch (e) {
+          const m = e instanceof Error ? e.message : String(e);
+          if (m.includes('SPA_THERAPIST_UNQUALIFIED')) throw new ConflictException({ statusCode: 409, code: 'SPA_THERAPIST_UNQUALIFIED', message: 'Kỹ thuật viên chưa được giao dịch vụ này' });
           const which = overlapKind(e);
           if (!which) throw e;
-          if (which === 'resource') {
-            takenRes.add(r.id);
-            continue;
-          }
-          break; // kỹ thuật viên này vừa bị đặt: sang người kế tiếp
+          if (which === 'resource') continue;
+          break; // kỹ thuật viên vừa bị đặt: sang người kế tiếp (một khách tự xếp) hoặc báo trùng
         }
       }
     }
@@ -331,13 +373,16 @@ export class SpaService {
         routedPrefix = to.prefix;
       } else {
         property = await lockPropertyShared(tx, a.propertyId);
-        folioId = (await tx.folio.create({ data: { propertyId: a.propertyId, label: `Spa: ${a.guestName}` } })).id;
+        // Phase 131: khách đã có hồ sơ (đặt spa có số điện thoại khớp) thì bill lẻ tích điểm cho khách đó
+        folioId = (await tx.folio.create({ data: { propertyId: a.propertyId, label: `Spa: ${a.guestName}`, guestId: a.guestId ?? null } })).id;
       }
       const line = await this.folio.chargeTx(tx, { folioId, property, department: 'SPA', gross: a.price, description: routedPrefix + description, sourceKey: `SPA:${a.id}`, actor: u.username });
-      const done = await tx.spaAppointment.update({ where: { id }, data: { status: S.COMPLETED, settlement: dto.settlement, folioId, folioLineId: line.id, reservationId: dto.settlement === SpaSettlement.ROOM ? (dto.reservationId ?? a.reservationId) : a.reservationId } });
+      const tip = BigInt(dto.tipAmount ?? '0');
+      if (tip > SPA_TIP_MAX_VND) throw new BadRequestException('Tiền tip quá lớn, kiểm tra lại số');
+      const done = await tx.spaAppointment.update({ where: { id }, data: { status: S.COMPLETED, settlement: dto.settlement, folioId, folioLineId: line.id, reservationId: dto.settlement === SpaSettlement.ROOM ? (dto.reservationId ?? a.reservationId) : a.reservationId, ...(tip > 0n ? { tipAmount: tip, tipMethod: dto.tipMethod, tipRecordedAt: new Date(), tipRecordedBy: u.username } : {}) } });
       // Phase 46: ghi phòng khách đang ở thì hoa hồng ghi nhận ngay; thu tại spa thì chờ folio thu đủ
       const commission = await accrueCommissionTx(tx, id);
-      await this.audit.log(tx, { actor: u.username, propertyId: a.propertyId, action: 'spa.complete', entity: 'spa_appointment', entityId: id, before: { status: a.status }, after: { status: S.COMPLETED, settlement: dto.settlement, folioId, folioLineId: line.id, chargedProperty: property.id, commission: commission?.toString() ?? null } });
+      await this.audit.log(tx, { actor: u.username, propertyId: a.propertyId, action: 'spa.complete', entity: 'spa_appointment', entityId: id, before: { status: a.status }, after: { status: S.COMPLETED, settlement: dto.settlement, folioId, folioLineId: line.id, chargedProperty: property.id, commission: commission?.toString() ?? null, tip: tip.toString(), tipMethod: tip > 0n ? dto.tipMethod : null } });
       return { appointment: done, folioId, line };
     });
   }
@@ -358,6 +403,102 @@ export class SpaService {
       take: 100,
     });
     return rs.map((r) => ({ reservationId: r.id, code: r.code, propertyId: r.propertyId, propertyName: r.property.name, rooms: r.rooms.map((x) => x.room.number), guestName: maskGuestName(r.guest.fullName), noPost: r.noPost, checkOut: r.checkOut.toISOString().slice(0, 10) }));
+  }
+
+  // ------------------------------------------------------------ Phase 125: kỹ năng, phòng, xoay tua, tip, bảng kê
+
+  /** Đặt danh sách dịch vụ kỹ thuật viên được làm (rỗng = làm mọi dịch vụ). Lịch đã đặt không đổi. */
+  async setSkills(therapistId: string, serviceIds: string[], u: AuthUser) {
+    const t = await this.prisma.spaTherapist.findUnique({ where: { id: therapistId } });
+    if (!t) throw new NotFoundException('Không có kỹ thuật viên');
+    if (!hasPerm(u, 'SPA.CONFIG', t.propertyId)) throw new ForbiddenException('Cần quyền SPA.CONFIG tại cơ sở này');
+    const ids = [...new Set(serviceIds)];
+    const found = await this.prisma.spaService.count({ where: { id: { in: ids }, propertyId: t.propertyId } });
+    if (found !== ids.length) throw new BadRequestException('Có dịch vụ không thuộc spa này');
+    return this.prisma.$transaction(async (tx) => {
+      const before = (await tx.spaTherapistSkill.findMany({ where: { therapistId }, select: { serviceId: true } })).map((x) => x.serviceId).sort();
+      await tx.spaTherapistSkill.deleteMany({ where: { therapistId } });
+      if (ids.length) await tx.spaTherapistSkill.createMany({ data: ids.map((serviceId) => ({ therapistId, serviceId, createdBy: u.username })) });
+      await this.audit.log(tx, { actor: u.username, propertyId: t.propertyId, action: 'spa.therapist.skills', entity: 'spa_therapist', entityId: therapistId, before: { serviceIds: before }, after: { serviceIds: ids.sort() } });
+      return { therapistId, serviceIds: ids, allServices: ids.length === 0 };
+    });
+  }
+
+  async updateResource(id: string, dto: UpdateResourceDto, u: AuthUser) {
+    const before = await this.prisma.spaResource.findUnique({ where: { id } });
+    if (!before) throw new NotFoundException('Không có phòng trị liệu');
+    if (!hasPerm(u, 'SPA.CONFIG', before.propertyId)) throw new ForbiddenException('Cần quyền SPA.CONFIG tại cơ sở này');
+    return this.prisma.$transaction(async (tx) => {
+      const r = await tx.spaResource.update({ where: { id }, data: dto });
+      await this.audit.log(tx, { actor: u.username, propertyId: r.propertyId, action: 'spa.resource.update', entity: 'spa_resource', entityId: id, before, after: r });
+      return r;
+    });
+  }
+
+  /** Bảng xoay tua trong ngày: kỹ thuật viên trong ca theo thứ tự nhận tua kế tiếp; lịch khách yêu cầu đích danh tính riêng */
+  async rotation(propertyId: string, date: string) {
+    await this.spaProperty(propertyId);
+    const therapists = await this.prisma.spaTherapist.findMany({ where: { propertyId, isActive: true }, select: { id: true, name: true, gender: true, userId: true }, orderBy: { name: 'asc' } });
+    const [turns, duty, skills] = await Promise.all([spaTurnsOn(this.prisma, propertyId, date), spaOnDuty(this.prisma, date, therapists), spaSkillMap(this.prisma, therapists.map((t) => t.id))]);
+    const rows = spaRotation(therapists, turns).map((r) => ({ ...r, onDuty: duty.onDuty.has(r.therapistId), gender: therapists.find((t) => t.id === r.therapistId)?.gender ?? null, skills: skills.get(r.therapistId)?.size ?? 0 }));
+    const on = rows.filter((r) => r.onDuty);
+    return { date, rosterMissing: duty.rosterMissing, next: on[0]?.therapistId ?? null, spread: rotationSpread(on), rows: [...on, ...rows.filter((r) => !r.onDuty)] };
+  }
+
+  /** Ghi tip cho lịch đã hoàn tất. Đã ghi rồi thì chỉ quản lý sửa (có lý do trong nhật ký). Tip không vào folio, không phải doanh thu. */
+  async recordTip(id: string, dto: SpaTipDto, u: AuthUser) {
+    const amount = BigInt(dto.amount);
+    if (amount > SPA_TIP_MAX_VND) throw new BadRequestException('Tiền tip quá lớn, kiểm tra lại số');
+    return this.prisma.$transaction(async (tx) => {
+      const a = await this.lockAppt(tx, id);
+      if (a.status !== S.COMPLETED) throw new ConflictException('Chỉ ghi tip cho lịch đã hoàn tất');
+      if (a.tipRecordedAt && !can(u, [Role.MANAGER], a.propertyId)) throw new ForbiddenException('Tip đã ghi, chỉ quản lý được sửa');
+      const b = await tx.spaAppointment.update({ where: { id }, data: { tipAmount: amount, tipMethod: amount > 0n ? dto.method : null, tipRecordedAt: new Date(), tipRecordedBy: u.username } });
+      await this.audit.log(tx, { actor: u.username, propertyId: a.propertyId, action: 'spa.tip', entity: 'spa_appointment', entityId: id, before: { tipAmount: a.tipAmount.toString(), tipMethod: a.tipMethod }, after: { tipAmount: amount.toString(), tipMethod: dto.method }, sensitive: !!a.tipRecordedAt });
+      return { id: b.id, tipAmount: b.tipAmount, tipMethod: b.tipMethod };
+    });
+  }
+
+  /**
+   * Bảng kê từng lịch của kỹ thuật viên: hoa hồng (đã ghi nhận) và tip theo ngày làm. Không có tên khách.
+   * Lịch hoàn tất chưa thu đủ tiền (thu tại spa) có tip nhưng chưa có hoa hồng: ghi "chờ thu".
+   */
+  async statement(propertyId: string, from: string, to: string, therapistId?: string) {
+    await this.spaProperty(propertyId);
+    if (to < from) throw new BadRequestException('Đến ngày phải sau từ ngày');
+    await this.accruePendingCommissions(propertyId);
+    const start = dayStart(from);
+    const end = new Date(dayStart(to).getTime() + 86_400_000);
+    const appts = await this.prisma.spaAppointment.findMany({
+      where: { propertyId, status: S.COMPLETED, startsAt: { gte: start, lt: end }, ...(therapistId ? { therapistId } : {}) },
+      select: { id: true, startsAt: true, endsAt: true, therapistId: true, price: true, requested: true, pairId: true, commissionBp: true, commissionAmount: true, commissionAccruedAt: true, tipAmount: true, tipMethod: true, service: { select: { name: true } }, therapist: { select: { name: true } } },
+      orderBy: [{ startsAt: 'asc' }],
+    });
+    const by = new Map<string, { therapistId: string; therapist: string; lines: Record<string, unknown>[]; count: number; base: bigint; commission: bigint; tips: bigint; tipsByMethod: Record<string, bigint>; requested: number; waiting: number }>();
+    for (const a of appts) {
+      const r = by.get(a.therapistId) ?? by.set(a.therapistId, { therapistId: a.therapistId, therapist: a.therapist.name, lines: [], count: 0, base: 0n, commission: 0n, tips: 0n, tipsByMethod: {}, requested: 0, waiting: 0 }).get(a.therapistId)!;
+      const accrued = !!a.commissionAccruedAt;
+      r.count++;
+      if (a.requested) r.requested++;
+      if (accrued) { r.base += a.price; r.commission += a.commissionAmount ?? 0n; } else r.waiting++;
+      r.tips += a.tipAmount;
+      if (a.tipAmount > 0n && a.tipMethod) r.tipsByMethod[a.tipMethod] = (r.tipsByMethod[a.tipMethod] ?? 0n) + a.tipAmount;
+      r.lines.push({ id: a.id, date: localDate(a.startsAt), start: localTime(a.startsAt), end: localTime(a.endsAt), service: a.service.name, couple: !!a.pairId, requested: a.requested, price: a.price, commissionBp: accrued ? a.commissionBp : null, commission: accrued ? a.commissionAmount : null, status: accrued ? 'ACCRUED' : 'WAITING_PAYMENT', tip: a.tipAmount, tipMethod: a.tipMethod });
+    }
+    const therapists = [...by.values()].sort((a, b) => a.therapist.localeCompare(b.therapist, 'vi'));
+    const sum = (k: 'base' | 'commission' | 'tips') => therapists.reduce((a, t) => a + t[k], 0n);
+    return { propertyId, from, to, therapists, totals: { count: appts.length, base: sum('base'), commission: sum('commission'), tips: sum('tips'), payable: sum('commission') + sum('tips') } };
+  }
+
+  /** Lưới xuất Excel / CSV của bảng kê */
+  statementGrid(st: Awaited<ReturnType<SpaService['statement']>>) {
+    const grid: unknown[][] = [['Kỹ thuật viên', 'Ngày', 'Giờ', 'Dịch vụ', 'Đôi', 'Khách yêu cầu', 'Giá khách trả', 'Tỷ lệ hoa hồng (%)', 'Hoa hồng', 'Tip', 'Hình thức tip', 'Trạng thái']];
+    for (const t of st.therapists) {
+      for (const l of t.lines) grid.push([t.therapist, fmtDate(l.date as string), `${l.start}–${l.end}`, l.service, l.couple ? 'Có' : '', l.requested ? 'Có' : '', String(l.price), l.commissionBp === null ? '' : Number(l.commissionBp) / 100, l.commission === null ? '' : String(l.commission), String(l.tip), l.tipMethod ? SPA_TIP_METHOD_LABEL[l.tipMethod as SpaTipMethod] : '', l.status === 'ACCRUED' ? 'Đã tính hoa hồng' : 'Chờ thu tiền']);
+      grid.push([`Cộng ${t.therapist}`, '', `${t.count} lịch`, '', '', String(t.requested), String(t.base), '', String(t.commission), String(t.tips), '', `Phải trả ${String(t.commission + t.tips)}`]);
+    }
+    grid.push(['Tổng cộng', '', `${st.totals.count} lịch`, '', '', '', String(st.totals.base), '', String(st.totals.commission), String(st.totals.tips), '', `Phải trả ${String(st.totals.payable)}`]);
+    return grid;
   }
 
   private async lockAppt(tx: Tx, id: string): Promise<SpaAppointment> {

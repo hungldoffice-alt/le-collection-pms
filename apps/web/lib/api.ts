@@ -168,9 +168,9 @@ export interface HkBoard {
 }
 
 export type SpaStatus = 'BOOKED' | 'CHECKED_IN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
-export interface SpaServiceItem { id: string; code: string; name: string; category: string; durationMin: number; price: string; isActive: boolean }
-export interface SpaTherapist { id: string; name: string; gender: string | null; isActive: boolean }
-export interface SpaResource { id: string; name: string; isActive: boolean }
+export interface SpaServiceItem { id: string; code: string; name: string; category: string; durationMin: number; price: string; isActive: boolean; pax?: number; vipOnly?: boolean }
+export interface SpaTherapist { id: string; name: string; gender: string | null; isActive: boolean; serviceIds?: string[] }
+export interface SpaResource { id: string; name: string; isActive: boolean; kind?: string; capacity?: number; isVip?: boolean }
 export interface SpaAppointment {
   id: string;
   serviceId: string;
@@ -194,6 +194,11 @@ export interface SpaAppointment {
   therapist: { name: string };
   resource: { name: string };
   inHouse: { code: string; propertyId: string; rooms: string[] } | null;
+  /** Phase 125: hai lịch cùng pairId là một liệu trình đôi */
+  pairId?: string | null;
+  requested?: boolean;
+  tipAmount?: string;
+  tipMethod?: 'CASH' | 'CARD' | 'TRANSFER' | null;
 }
 export interface SpaDay {
   date: string;
@@ -672,11 +677,13 @@ export const MEAL_PLAN_VI: Record<MealPlan, string> = { RO: 'Không ăn sáng', 
 export interface SecurityAlert { id: string; createdAt: string; kind: string; severity: 'HIGH' | 'MEDIUM'; actor: string | null; propertyId: string | null; title: string; detail: unknown; ackAt: string | null; ackBy: string | null; ackNote: string | null }
 
 /** Phase 25: đồ vải */
-export interface LinenItem { id: string; code: string; name: string; isActive: boolean }
+export interface LinenItem { id: string; code: string; name: string; isActive: boolean; perRoomQty?: number; parPct?: number; unitCost?: string | null; expectedLifeCycles?: number | null }
 export interface LinenManifest {
   id: string; manifestNo: string; propertyId: string; counterpart: string; status: 'DISPATCHED' | 'RECEIVED_VERIFIED' | 'CANCELLED';
   dispatchedAt: string; dispatchedBy: string; receivedAt: string | null; receivedBy: string | null; hasShortage: boolean; note: string | null; receiveNote: string | null;
-  lines: { id: string; itemId: string; sentQty: number; receivedCleanQty: number | null; damagedQty: number | null; shortageQty: number | null; item: { code: string; name: string } }[];
+  /** Phase 130: xưởng xác nhận đã nhận chuyến */
+  plantReceivedAt?: string | null; plantReceivedBy?: string | null;
+  lines: { id: string; itemId: string; sentQty: number; receivedCleanQty: number | null; damagedQty: number | null; rewashQty?: number | null; shortageQty: number | null; item: { code: string; name: string } }[];
   totals: { sent: number; clean: number; damaged: number; shortage: number };
 }
 

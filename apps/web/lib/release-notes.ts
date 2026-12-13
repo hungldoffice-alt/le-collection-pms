@@ -24,6 +24,36 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-29',
+    date: '2026-12-13',
+    title: 'Lịch nộp thuế và BHXH, tồn và định mức đồ vải, điểm thưởng cả chuỗi, sức khoẻ kết nối ngoài',
+    prs: 'Phase 129–132',
+    items: [
+      { kind: 'Mới', text: 'Lịch nộp thuế, BHXH, báo cáo: máy tự lập hạn tờ khai GTGT, TNCN, tạm nộp và quyết toán TNDN, thuế nhà thầu, BHXH, báo cáo tài chính năm (hạn rơi vào cuối tuần, ngày lễ thì dời sang ngày làm việc). Nhắc trước 30, 15, 3 ngày. Bấm "Đã nộp" phải ghi số biên nhận.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Giấy phép ANTT, PCCC, an toàn thực phẩm và công bố hợp quy nước đóng chai được nhắc thêm trước 15 và 3 ngày; gia hạn phải ghi số giấy phép mới.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Tồn, định mức đồ vải: xem số đồ tại cơ sở, đang chuyển, ở xưởng giặt; so với định mức 3 lượt cho toàn bộ phòng, dưới 2,8 lượt máy báo mua thêm. Ghi nhập đồ mới, kiểm đếm, ghi hỏng / mất (quản lý).', roles: [HK, MG, AC, ST] },
+      { kind: 'Thay đổi', text: 'Giao nhận đồ vải: khi nhận về có thêm cột "Giặt lại" (đồ xưởng giữ lại giặt lại, không tính thiếu) và nút "Xưởng đã nhận".', roles: [HK, MG] },
+      { kind: 'Mới', text: 'Điểm thưởng cả chuỗi (chưa bật, chờ chủ đầu tư chốt tỉ lệ): khách thành viên tích điểm khi trả phòng, ăn uống, spa và dùng điểm như một hình thức thanh toán ở bất kỳ cơ sở nào. Bill nhà hàng không gắn phòng thì nhập số điện thoại khách để tích hoặc trả bằng điểm.', roles: [FO, FNB, SPA, MG, AC] },
+      { kind: 'Mới', text: 'Sức khoẻ kết nối ngoài: một màn hình cho biết hoá đơn điện tử, webhook, VietQR, khoá cửa, khai báo lưu trú đang ổn hay trễ. Trễ quá 5 phút máy tự gửi lại; ngừng quá 30 phút máy báo quản trị.', roles: [MG] },
+    ],
+  },
+  {
+    id: '2026-12-12-28',
+    date: '2026-12-13',
+    title: 'Spa xoay tua và liệu trình đôi, dự báo ăn sáng cho bếp, giá vốn món theo tuần, hợp đồng thuê, doanh thu nhiều chiều',
+    prs: 'Phase 125–128',
+    items: [
+      { kind: 'Mới', text: 'Spa: trang Xoay tua kỹ thuật viên cho biết ai nhận khách kế tiếp (ít tua nhất, ít phút hơn, tua cũ hơn). Đặt lịch "Tự xếp" theo đúng thứ tự này và chỉ xếp người trong ca, đủ kỹ năng. Khách yêu cầu đích danh thì đánh dấu, người đó không mất lượt.', roles: [SPA, MG, FO] },
+      { kind: 'Mới', text: 'Spa: đặt liệu trình đôi (hai khách cùng giờ, hai kỹ thuật viên, một phòng đôi); dịch vụ VIP chỉ xếp phòng VIP.', roles: [SPA, MG, FO] },
+      { kind: 'Mới', text: 'Spa: ghi tip khi xong lịch hoặc sau đó (tiền mặt, thẻ, chuyển khoản). Tip là tiền của kỹ thuật viên, không vào hoá đơn khách. Đã ghi thì chỉ quản lý sửa.', roles: [SPA, MG, FO] },
+      { kind: 'Mới', text: 'Quản lý khai kỹ năng từng kỹ thuật viên, phòng 2 giường và phòng VIP ở Kỹ thuật viên, hoa hồng. Bảng kê hoa hồng và tip theo kỳ: tải Excel, in có ô ký.', roles: [MG, AC] },
+      { kind: 'Mới', text: 'Dự báo ăn sáng: 18:00 hằng ngày máy gửi bếp số khách ăn sáng sáng mai (người lớn, trẻ em, theo gói ăn và quốc tịch). Có đặt mới hay huỷ sau giờ gửi thì màn hình báo chênh lệch, bấm "Tính lại và gửi bếp".', roles: [FNB, FO, MG] },
+      { kind: 'Mới', text: 'Giá vốn món theo tuần: sáng thứ Hai máy so nguyên liệu thực xuất cho nhà hàng, bar với định mức món đã bán của tuần trước. Lệch quá 3% (thừa hoặc thiếu) thì báo bếp trưởng, quản lý; bếp trưởng ghi giải trình một lần.', roles: [FNB, MG, AC] },
+      { kind: 'Mới', text: 'Hợp đồng thuê mặt bằng: khai bậc tăng giá từng năm, thời gian miễn tiền thuê, phần trăm doanh thu trả thêm và hoàn cọc. Cuối tháng kế toán bấm "Trích trước tháng này" để ghi chi phí thuê (Nợ 6427 / Có 335); khi nhận hoá đơn bên cho thuê ghi Nợ 335 / Có 331.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Doanh thu nhiều chiều: xem doanh thu toàn chuỗi, bấm để đi xuống pháp nhân, cơ sở, phòng / ẩm thực / spa / giặt là / nhà máy nước, rồi kênh bán. Doanh thu nội bộ giữa các cơ sở được loại khi cộng chuỗi. Tải Excel được.', roles: [MG, AC] },
+    ],
+  },
+  {
     id: '2026-12-12-27',
     date: '2026-12-12',
     title: 'Chia phòng theo điểm công, mua hàng không hoá đơn (bảng kê 02/TNDN), đối soát phòng thực tế, quy tắc tự động',

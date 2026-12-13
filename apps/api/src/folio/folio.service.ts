@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { applyVoucherTx, checkVoucherTx } from '../vouchers/redeem';
+import { applyLoyaltyTx, checkLoyaltyTx } from '../loyalty/wallet';
 import { syncArInvoiceTx } from '../ar/ar-invoice';
 import { FolioLineType, FolioStatus, PaymentMethod, Prisma, Property } from '@lc/db';
 import { addDays, DEPARTMENTS, DepartmentCode, DepartmentDef, FX_GAIN_ACCOUNT, FX_LOSS_ACCOUNT, fromDbDate, isDepartment, splitByRule, splitInclusive, splitLike, SYSTEM_DEPARTMENTS, toDbDate } from '@lc/shared';
@@ -149,12 +150,16 @@ export class FolioService {
     // Phiếu quà tặng: khoá phiếu, kiểm tra hiệu lực và số dư trước khi ghi
     const voucherId = a.method === PaymentMethod.GIFT_VOUCHER ? await checkVoucherTx(tx, { amount: a.amount, voucherCode: a.voucherCode, reversalOfId: a.reversalOfId, businessDate: property.businessDate }) : null;
     if (a.isDeposit && voucherId) throw new BadRequestException('Không nhận cọc bằng phiếu quà tặng');
+    // Phase 131: điểm thưởng: khoá ví, trừ theo lô sắp hết hạn trước
+    if (a.method === PaymentMethod.LOYALTY && a.isDeposit) throw new BadRequestException('Không nhận cọc bằng điểm thưởng');
+    const loyalty = a.method === PaymentMethod.LOYALTY ? await checkLoyaltyTx(tx, { folioId: a.folioId, amount: a.amount, reversalOfId: a.reversalOfId, businessDate: property.businessDate }) : null;
     if (a.cardScheme && a.method !== PaymentMethod.CARD) throw new BadRequestException('Loại thẻ chỉ ghi cho thanh toán thẻ');
     // Phase 58: phí cà thẻ ước tính (folio vẫn ghi đủ số khách trả); phí thực đối soát theo sao kê ở card_settlements
     const mdrFeeEstimate = a.method === PaymentMethod.CARD && a.amount > 0n ? mdrEstimate(a.amount, a.cardScheme) : null;
-    const p = await tx.payment.create({ data: { cardScheme: a.cardScheme ?? null, mdrFeeEstimate, folioId: a.folioId, propertyId: property.id, businessDate: property.businessDate, method: a.method, amount: a.amount, reference: a.reference ?? (a.voucherCode && !a.reversalOfId ? `Phiếu ${a.voucherCode.trim().toUpperCase()}` : undefined), agentId, isDeposit: a.isDeposit ?? false, reversalOfId: a.reversalOfId, createdBy: a.actor, ...(a.fx ? { currency: a.fx.currency, foreignAmount: a.fx.foreignAmount, exchangeRate: a.fx.exchangeRate } : {}) } });
+    const p = await tx.payment.create({ data: { cardScheme: a.cardScheme ?? null, mdrFeeEstimate, folioId: a.folioId, propertyId: property.id, businessDate: property.businessDate, method: a.method, amount: a.amount, reference: a.reference ?? (a.voucherCode && !a.reversalOfId ? `Phiếu ${a.voucherCode.trim().toUpperCase()}` : loyalty && !a.reversalOfId ? `Điểm thưởng: ${loyalty.parts.reduce((s, x) => s + x.points, 0n).toString()} điểm` : undefined), agentId, isDeposit: a.isDeposit ?? false, reversalOfId: a.reversalOfId, createdBy: a.actor, ...(a.fx ? { currency: a.fx.currency, foreignAmount: a.fx.foreignAmount, exchangeRate: a.fx.exchangeRate } : {}) } });
     await syncArInvoiceTx(tx, p, a.actor);
     if (voucherId) await applyVoucherTx(tx, voucherId, p, a.actor);
+    if (loyalty) await applyLoyaltyTx(tx, loyalty, p);
     await this.audit.log(tx, { actor: a.actor, propertyId: property.id, action: a.reversalOfId ? 'folio.payment_reversal' : a.isDeposit ? 'folio.deposit' : a.amount > 0n ? 'folio.payment' : 'folio.refund', entity: 'payment', entityId: p.id, after: a.reason ? { ...p, reason: a.reason.trim() } : p, sensitive: a.amount < 0n });
     return p;
   }

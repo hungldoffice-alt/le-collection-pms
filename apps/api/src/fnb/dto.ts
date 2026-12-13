@@ -74,6 +74,8 @@ export class TransferDto {
 export class SettleDto {
   @IsEnum(FnbSettlement) settlement: FnbSettlement;
   @IsOptional() @IsUUID() reservationId?: string;
+  /** Phase 131: số điện thoại khách thành viên của bill lẻ (tích điểm, trả bằng điểm) */
+  @IsOptional() @IsString() @MaxLength(20) memberPhone?: string;
 }
 
 export class SplitLine {
@@ -91,7 +93,7 @@ export class MergeDto {
   @IsUUID() fromCheckId: string;
 }
 
-export const POS_METHODS = ['CASH', 'CARD', 'BANK_TRANSFER', 'EWALLET', 'CITY_LEDGER', 'GIFT_VOUCHER'] as const;
+export const POS_METHODS = ['CASH', 'CARD', 'BANK_TRANSFER', 'EWALLET', 'CITY_LEDGER', 'GIFT_VOUCHER', 'LOYALTY'] as const;
 export class TenderLine {
   @IsIn(POS_METHODS) method: (typeof POS_METHODS)[number];
   /** CITY_LEDGER: đối tác nhận công nợ (bill tính cho công ty, đoàn, đại lý) */
@@ -105,6 +107,8 @@ export class TenderLine {
 /** Thanh toán tại quầy nhiều hình thức: tiền khách đưa có thể dư (chỉ phần tiền mặt), hệ thống tính tiền thối */
 export class PayDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(6) @ValidateNested({ each: true }) @Type(() => TenderLine) payments: TenderLine[];
+  /** Phase 131: số điện thoại khách thành viên (bill lẻ): tích điểm khi đóng bill, bắt buộc khi trả bằng điểm */
+  @IsOptional() @IsString() @MaxLength(20) memberPhone?: string;
 }
 
 export class OpenShiftDto {

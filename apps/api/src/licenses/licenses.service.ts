@@ -2,7 +2,7 @@ import { OutboundWebhookService } from '../integrations/outbound-webhook.service
 import { runsBackground } from '../common/runtime-role';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { ComplianceKind } from '@lc/db';
-import { addDays, DIGITAL_ASSET_LABEL, DIGITAL_ASSET_STAGES, fmtDate, fromDbDate, isDigitalAsset, nightsBetween, toDbDate, type IsoDate } from '@lc/shared';
+import { addDays, DIGITAL_ASSET_LABEL, DIGITAL_ASSET_STAGES, fmtDate, fromDbDate, isDigitalAsset, isStatutoryPermit, nightsBetween, STATUTORY_PERMIT_STAGES, toDbDate, type IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { hasPerm } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
@@ -13,6 +13,7 @@ import type { ComplianceDocDto, RenewDocDto } from './dto';
 export const KIND_LABEL: Record<ComplianceKind, string> = {
   FIRE_SAFETY: 'PCCC', SECURITY_ORDER: 'An ninh trật tự', FOOD_HYGIENE: 'An toàn thực phẩm', WATER_QUALITY: 'Chất lượng nước',
   BUSINESS_LICENSE: 'Giấy phép kinh doanh, lưu trú', INSURANCE: 'Bảo hiểm', MAINTENANCE_CONTRACT: 'Hợp đồng bảo trì', OTHER: 'Khác',
+  BOTTLED_WATER_CONFORMITY: 'Công bố hợp quy nước đóng chai',
   ...DIGITAL_ASSET_LABEL,
 };
 
@@ -29,7 +30,8 @@ export const daysLeft = (today: IsoDate, expiry: IsoDate) => (expiry >= today ? 
 export function stageFor(left: number, leadDays: number, kind?: string): number | null {
   if (left <= 0) return 0;
   // Phase 95: tài sản số (tên miền, chữ ký số, SSL, thuê bao) báo ở mốc 45 và 15 ngày
-  const base = kind && isDigitalAsset(kind) ? DIGITAL_ASSET_STAGES : STAGES;
+  // Phase 129: giấy phép bắt buộc (ANTT, PCCC, ATTP, hợp quy nước đóng chai) thêm mốc 15 và 3 ngày
+  const base = kind && isDigitalAsset(kind) ? DIGITAL_ASSET_STAGES : kind && isStatutoryPermit(kind) ? STATUTORY_PERMIT_STAGES : STAGES;
   const stages = [...new Set([...base, leadDays])].filter((s) => s > 0).sort((a, b) => a - b);
   return stages.find((s) => left <= s) ?? null;
 }
@@ -132,6 +134,8 @@ export class LicensesService implements OnModuleInit, OnModuleDestroy {
     const old = await this.own(id, u);
     if (old.renewedById) throw new ConflictException('Giấy này đã được gia hạn');
     if (dto.expiryDate <= fromDbDate(old.expiryDate)) throw new BadRequestException(`Hạn mới phải sau hạn cũ ${fmtDate(fromDbDate(old.expiryDate))}`);
+    // Phase 129: giấy phép bắt buộc chỉ coi là đã gia hạn khi có số giấy phép / văn bản mới
+    if (isStatutoryPermit(old.kind) && (dto.docNumber ?? '').trim().length < 2) throw new BadRequestException({ statusCode: 400, code: 'PERMIT_REF_REQUIRED', message: 'Gia hạn giấy phép bắt buộc: ghi số giấy phép hoặc số văn bản mới' });
     this.check(dto);
     return this.prisma.$transaction(async (tx) => {
       const d = await tx.complianceDocument.create({

@@ -150,6 +150,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `FA.CAPEX.CERTIFY` | Nghiệm thu mốc công trình (biên bản có chữ ký nhà thầu) để mở khoá thanh toán | ✓ |  |  |  |  |  |  |  |  |
 | `IV.WATER.QC` | Kiểm tra chất lượng lô nước đóng chai (pH, TDS, tiệt trùng) trước khi giao | ✓ |  |  |  |  |  |  | ✓ |  |
 | `POS.HACCP` | Sổ kiểm thực 3 bước và lưu mẫu thức ăn 24 giờ | ✓ |  |  |  |  | ✓ |  |  |  |
+| `POS.FOODCOST` | Rà chênh lệch giá vốn món theo tuần (thực xuất so với định mức), giải trình | ✓ |  | ✓ |  |  | ✓ |  |  |  |
 | `HK.MAINT` | Phiếu công việc kỹ thuật: báo hỏng, nhận việc, hoàn tất; điểm sức khoẻ thiết bị trọng yếu | ✓ |  |  | ✓ |  |  |  |  |  |
 | `HK.INSPECT` | Kiểm tra PCCC, máy phát, hồ bơi: quét mã QR tại điểm, chụp ảnh, ghi số đo | ✓ | ✓ |  | ✓ |  |  |  |  |  |
 | `HK.INSPECT.CONFIG` | Danh mục điểm kiểm tra, in tem QR, xem lịch sử và xử lý cảnh báo bỏ sót / bất thường | ✓ |  |  |  |  |  |  |  |  |
@@ -261,6 +262,11 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `SYS.SPEAKER` | Ghép, sửa, thu hồi máy loa thông báo; bật tắt đọc tự động việc mới theo từng loại | ✓ |  |  |  |  |  |  |  |  |
 | `SYS.PRIVACY.REQUEST` | Ghi nhận và xử lý yêu cầu của khách về dữ liệu cá nhân (xoá, xem, rút đồng ý) trong 72 giờ | ✓ |  |  |  |  |  |  |  |  |
 | `BI.BRIEFING` | Bản tin điều hành buổi sáng toàn chuỗi; đặt chỉ tiêu doanh thu tháng | ✓ |  | ✓ |  |  |  |  |  |  |
+| `BI.EXPLORE` | Bảng điều hành nhiều chiều: chuỗi, pháp nhân, cơ sở, trung tâm lợi nhuận, kênh (số tổng hợp, không dữ liệu khách) | ✓ |  | ✓ |  |  |  |  |  |  |
 | `SYS.COMPLIANCE` | Giấy phép (PCCC, ANTT, ATTP, nước), bảo hiểm, hợp đồng bảo trì và cảnh báo sắp hết hạn | ✓ |  | ✓ |  |  |  |  |  |  |
 | `SYS.AI.APPROVE` | Duyệt thao tác trợ lý AI xin làm (ghi, sửa tiền, đổi giá, huỷ, xuất dữ liệu) | ✓ |  |  |  |  |  |  |  |  |
 | `SYS.PRIVACY` | Ẩn danh dữ liệu khách (luật bảo vệ dữ liệu cá nhân) | ✓ |  |  |  |  |  |  |  |  |
+| `TAX.CALENDAR` | Lịch nộp thuế, BHXH, báo cáo tài chính của pháp nhân: hoàn tất kỳ phải ghi số biên nhận, sửa hạn khi luật đổi | ✓ |  | ✓ |  |  |  |  |  |  |
+| `SM.LOYALTY` | Chương trình điểm thưởng: tỷ lệ tích theo bộ phận của cơ sở, tra ví điểm của khách | ✓ |  |  |  |  |  |  |  |  |
+| `FIN.LOYALTY` | Nợ phải trả điểm thưởng, bù trừ điểm giữa các cơ sở, ghi sổ tích điểm | ✓ |  | ✓ |  |  |  |  |  |  |
+| `SYS.INTEGRATION` | Bảng sức khoẻ kết nối (hoá đơn điện tử, webhook, VietQR, khoá, tạm trú, OTA): chạy lại hàng đợi, xử lý sự cố | ✓ |  |  |  |  |  |  |  |  |

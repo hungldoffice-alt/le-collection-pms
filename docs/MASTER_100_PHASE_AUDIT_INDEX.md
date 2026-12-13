@@ -27,16 +27,16 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 | 24 | CI: migration không phá dữ liệu, không sửa migration cũ, schema khớp; kiểm kiểu; test từng bộ; build api + web / Thử tải đồng thời: đọc sơ đồ phòng, tạo đặt phòng, ghi folio | #85 | Đã gộp | 100 lượt đọc p95 51 ms, không 5xx / deadlock; chạy script trên máy dev |
 | 28 | Bản dự phòng lễ tân khi PMS ngừng / Quy trình khôi phục sau sự cố | #86 | Đã gộp | hardening-8.spec; tài liệu; diễn tập khôi phục 12/12 (0 lỗi) |
 | 36 | WebSocket không nhân đôi, không rò khi mở cả ca / Không mất dữ liệu đang nhập | #88 | Đã gộp | CI; 246 tệp, 0 lỗi; tsc, next build |
-| 40 | Tài liệu bàn giao | #89 | Chờ gộp | đọc duyệt |
-| 52 | Tách việc nặng khỏi API lễ tân / Realtime nhiều bản sao | #95 | Chờ gộp | build; hardening-14.spec (chế độ trong tiến trình), build |
-| 60 | Khôi phục theo thời điểm (PITR) | #97 | Chờ gộp | diễn tập khôi phục PG16 tới thời điểm đích (dòng sau mốc bị loại), bash -n |
-| 72 | Dọn mã, phụ thuộc, chỉ mục / Thẻ thao tác nhanh | #100 | Chờ gộp | CI, check-migrations.mjs; tài liệu |
-| 79 | Tắt máy êm / Migration không khoá bảng | #102 | Chờ gộp | CI; thử với migration vi phạm (3 lỗi); jest hardening-21 P79; docker compose config |
-| 80 | Kiểm tra kiến trúc tự động / Hiến chương kiến trúc | #102 | Chờ gộp | jest architecture 4/4 (CI); tài liệu |
-| 81 | Giới hạn kết nối CSDL / Giám sát sức khoẻ máy chủ / Xoay vòng nhật ký, dọn tệp tạm | #103 | Chờ gộp | docker compose config; jest hardening-22 P81 |
-| 84 | Bản in cho khách vi / en / Chặn chữ gõ cứng trong bản in cho khách | #103 | Chờ gộp | CI; thử chèn chữ cứng (bị chặn); en |
-| 88 | E2E 5 luồng doanh thu / Bản build API khởi động được | #104 | Chờ gộp | CI e2e; npx playwright test 5/5; CI e2e |
-| 100 | Biến môi trường khớp .env.example (CI); mục lục kiểm định 100 phase | #107 | Chờ gộp | check-env-example |
+| 40 | Tài liệu bàn giao | #89 | Đã gộp | đọc duyệt |
+| 52 | Tách việc nặng khỏi API lễ tân / Realtime nhiều bản sao | #95 | Đã gộp | build; hardening-14.spec (chế độ trong tiến trình), build |
+| 60 | Khôi phục theo thời điểm (PITR) | #97 | Đã gộp | diễn tập khôi phục PG16 tới thời điểm đích (dòng sau mốc bị loại), bash -n |
+| 72 | Dọn mã, phụ thuộc, chỉ mục / Thẻ thao tác nhanh | #100 | Đã gộp | CI, check-migrations.mjs; tài liệu |
+| 79 | Tắt máy êm / Migration không khoá bảng | #102 | Đã gộp | CI; thử với migration vi phạm (3 lỗi); jest hardening-21 P79; docker compose config |
+| 80 | Kiểm tra kiến trúc tự động / Hiến chương kiến trúc | #102 | Đã gộp | jest architecture 4/4 (CI); tài liệu |
+| 81 | Giới hạn kết nối CSDL / Giám sát sức khoẻ máy chủ / Xoay vòng nhật ký, dọn tệp tạm | #103 | Đã gộp | docker compose config; jest hardening-22 P81 |
+| 84 | Bản in cho khách vi / en / Chặn chữ gõ cứng trong bản in cho khách | #103 | Đã gộp | CI; thử chèn chữ cứng (bị chặn); en |
+| 88 | E2E 5 luồng doanh thu / Bản build API khởi động được | #104 | Đã gộp | CI e2e; npx playwright test 5/5; CI e2e |
+| 100 | Biến môi trường khớp .env.example (CI); mục lục kiểm định 100 phase | #107 | Đã gộp | check-env-example |
 
 ## Tài chính và thuế
 
@@ -50,20 +50,20 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 | 18 | Kỳ đã khoá sổ không ghi thêm vào folio / Tình trạng hoá đơn điện tử của folio, không xuất trùng / Tổng hợp doanh thu theo thuế suất | #84 | Đã gộp | hardening-6.spec; hardening-6.spec, einvoice.spec |
 | 21 | Đối tác có hạn mức còn hoá đơn quá hạn thì không chuyển thêm công nợ / Hoa hồng chỉ tính khi khách đã trả phòng, folio đóng và công nợ đã thu đủ; tính trên tiền phòng chưa SC / VAT | #85 | Đã gộp | hardening-7.spec, ar.spec; sales.spec |
 | 34 | Đặt phòng ngoại tệ lưu đủ: tiền tệ, số tiền gốc, tỷ giá áp dụng, VND quy đổi / Thẻ / chuyển khoản ngoại tệ ghi đúng số VND ngân hàng / Chênh lệch tỷ giá khép folio về 0 đúng tài khoản | #88 | Đã gộp | hardening-10.spec |
-| 38 | Phiếu quà tặng không tiêu trùng / Nợ phiếu chưa dùng theo dõi như doanh thu chưa thực hiện | #89 | Chờ gộp | hardening-11.spec; hardening-11.spec, gift-vouchers.spec |
-| 48 | Bảng điều hành chuỗi | #94 | Chờ gộp | hardening-13.spec |
-| 49 | Đối chiếu 3 chiều PO / phiếu nhập / hoá đơn / Chặn thanh toán khi lệch, quản lý ký duyệt | #95 | Chờ gộp | hardening-14.spec |
-| 57 | Giá theo công suất / Khoá giá ngày đã hứa | #97 | Chờ gộp | SM.RATE), chỉ quản lý gỡ; trang /revenue/yield; hardening-16.spec, rates.spec, revenue.spec |
-| 58 | Phí cà thẻ (MDR) / Hồ sơ khiếu nại thẻ (chargeback) | #97 | Chờ gộp | hardening-16.spec; hardening-16.spec, folio.spec, payments.spec |
-| 59 | Thuế nhà thầu nước ngoài | #97 | Chờ gộp | hardening-16.spec, sales.spec |
-| 61 | Đối soát sao kê ngân hàng / Khoản treo chặn khoá sổ | #98 | Chờ gộp | hardening-17.spec; hardening-17.spec, accounting.spec |
-| 63 | Dự báo dòng tiền 13 tuần / Cảnh báo thanh khoản | #98 | Chờ gộp | hardening-17.spec |
-| 78 | Phí thương hiệu / tiếp thị / công nghệ / quản lý | #102 | Chờ gộp | jest hardening-21 P78; accounting (khoá sổ) |
-| 89 | Tuổi nợ theo pháp nhân, cơ sở, đối tác / Nhắc nợ theo mốc T-3, T+1, T+15 / Khoá tín dụng quá 30 ngày / Quản trị cho vượt khoá | #105 | Chờ gộp | jest hardening-24 P89; jest hardening-24 P89; vitest finance-ops.test.ts |
-| 91 | Ánh xạ tài khoản theo TT99/2025 / Chứng từ ghi sổ cân, xuất MISA / FAST | #105 | Chờ gộp | jest hardening-24 P91; jest hardening-24 P91; vitest finance-ops.test.ts |
-| 93 | Dòng hoá đơn theo nhóm thuế, không thuế suất bình quân / Lưu XML đã gửi, mốc gửi, mã CQT / Cảnh báo gửi trễ trong ngày | #106 | Chờ gộp | hardening-25 |
-| 94 | GOP trước phân bổ và lợi nhuận sau phân bổ | #106 | Chờ gộp | hardening-25, hardening-8, hardening-15 |
-| 96 | Hoá đơn mua từ 5 triệu phải trả không dùng tiền mặt / Gói đối chiếu thuế năm | #106 | Chờ gộp | hardening-25; hardening-25, hardening-23 |
+| 38 | Phiếu quà tặng không tiêu trùng / Nợ phiếu chưa dùng theo dõi như doanh thu chưa thực hiện | #89 | Đã gộp | hardening-11.spec; hardening-11.spec, gift-vouchers.spec |
+| 48 | Bảng điều hành chuỗi | #94 | Đã gộp | hardening-13.spec |
+| 49 | Đối chiếu 3 chiều PO / phiếu nhập / hoá đơn / Chặn thanh toán khi lệch, quản lý ký duyệt | #95 | Đã gộp | hardening-14.spec |
+| 57 | Giá theo công suất / Khoá giá ngày đã hứa | #97 | Đã gộp | SM.RATE), chỉ quản lý gỡ; trang /revenue/yield; hardening-16.spec, rates.spec, revenue.spec |
+| 58 | Phí cà thẻ (MDR) / Hồ sơ khiếu nại thẻ (chargeback) | #97 | Đã gộp | hardening-16.spec; hardening-16.spec, folio.spec, payments.spec |
+| 59 | Thuế nhà thầu nước ngoài | #97 | Đã gộp | hardening-16.spec, sales.spec |
+| 61 | Đối soát sao kê ngân hàng / Khoản treo chặn khoá sổ | #98 | Đã gộp | hardening-17.spec; hardening-17.spec, accounting.spec |
+| 63 | Dự báo dòng tiền 13 tuần / Cảnh báo thanh khoản | #98 | Đã gộp | hardening-17.spec |
+| 78 | Phí thương hiệu / tiếp thị / công nghệ / quản lý | #102 | Đã gộp | jest hardening-21 P78; accounting (khoá sổ) |
+| 89 | Tuổi nợ theo pháp nhân, cơ sở, đối tác / Nhắc nợ theo mốc T-3, T+1, T+15 / Khoá tín dụng quá 30 ngày / Quản trị cho vượt khoá | #105 | Đã gộp | jest hardening-24 P89; jest hardening-24 P89; vitest finance-ops.test.ts |
+| 91 | Ánh xạ tài khoản theo TT99/2025 / Chứng từ ghi sổ cân, xuất MISA / FAST | #105 | Đã gộp | jest hardening-24 P91; jest hardening-24 P91; vitest finance-ops.test.ts |
+| 93 | Dòng hoá đơn theo nhóm thuế, không thuế suất bình quân / Lưu XML đã gửi, mốc gửi, mã CQT / Cảnh báo gửi trễ trong ngày | #106 | Đã gộp | hardening-25 |
+| 94 | GOP trước phân bổ và lợi nhuận sau phân bổ | #106 | Đã gộp | hardening-25, hardening-8, hardening-15 |
+| 96 | Hoá đơn mua từ 5 triệu phải trả không dùng tiền mặt / Gói đối chiếu thuế năm | #106 | Đã gộp | hardening-25; hardening-25, hardening-23 |
 
 ## Vận hành nhiều cơ sở
 
@@ -78,24 +78,24 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 | 31 | Thẻ phòng có thời hạn; thu hồi ngay khi đổi phòng, trả phòng, huỷ, không đến | #87 | Đã gộp | hardening-9.spec |
 | 33 | Mã khuyến mãi không cộng dồn thì không dùng chung; cộng dồn áp theo thứ tự ưu tiên / Khuyến mãi không phá giá sàn / Gói trọn (phòng + ăn sáng / spa / đưa đón) tách doanh thu theo bộ phận | #88 | Đã gộp | hardening-10.spec, night-audit.spec; promo.test.ts, hardening-10.spec |
 | 35 | Danh mục đã dùng thì lưu trữ, không xoá / Không ngừng hạng phòng / mã giá khi còn đặt phòng chưa đến / Mã danh mục viết hoa, không trùng trong cơ sở | #88 | Đã gộp | hardening-10.spec |
-| 37 | Đặt online chờ chuyển khoản có hạn, quá hạn trả phòng / Đóng bán / CTA / CTD / số đêm tối thiểu, tối đa được thực thi | #89 | Chờ gộp | hardening-11.spec; hardening-11.spec, booking.spec |
-| 41 | Hợp đồng chủ sở hữu, hạn mức tự ở / Quyết toán chủ sở hữu không lộ dữ liệu khách | #93 | Chờ gộp | hardening-12.spec |
-| 42 | Tin xác nhận đặt phòng, nhắc cọc / Không lộ đường dẫn nội bộ, số điện thoại chuẩn | #93 | Chờ gộp | hardening-12.spec; hardening-12.spec, messaging.spec |
-| 43 | Đánh giá khách, phân loại / Phản hồi rủi ro phải được duyệt, không tự đăng | #93 | Chờ gộp | hardening-12.spec |
-| 45 | Đưa đón gắn đặt phòng, không trùng xe / tài xế, không quá chỗ / Phí đưa đón vào folio, miễn phí theo gói | #94 | Chờ gộp | hardening-13.spec |
-| 46 | Chống trùng phòng trị liệu + kỹ thuật viên có thời gian dọn / Hoa hồng kỹ thuật viên chỉ khi hoàn tất và tiền chắc chắn | #94 | Chờ gộp | hardening-13.spec; spa.spec |
-| 50 | Chống trùng không gian tính cả thời gian dựng / dọn / BEO tách việc theo bộ phận / Mốc cọc gắn folio tổng | #95 | Chờ gộp | hardening-14.spec |
-| 55 | Mời nâng hạng trước khi đến / Khách nhận qua link, nguyên tử | #96 | Chờ gộp | hardening-15.spec |
-| 65 | Sự kiện bất khả kháng / Miễn phí, giữ cọc, giá hỗ trợ có gắn nhãn | #99 | Chờ gộp | hardening-18.spec; hardening-18.spec, cancel-fees.spec |
-| 74 | Giá hợp đồng theo mùa / Job nhả allotment, tắt hợp đồng hết hạn | #101 | Chờ gộp | jest hardening-20 P74; jest hardening-20 P74 (chạy lại không ghi trùng) |
-| 77 | Mô phỏng mở cơ sở mới | #102 | Chờ gộp | vitest feasibility.test.ts; jest hardening-21 P77 |
-| 83 | Kiểm tra PCCC, thiết bị bằng QR / Cảnh báo bất thường / bỏ sót | #103 | Chờ gộp | jest hardening-22 P83; vitest media.test.ts (kỳ, ngưỡng); jest hardening-22 P83 |
-| 85 | Dự án cải tạo theo mốc nghiệm thu / Chặn trả nhà thầu khi chưa nghiệm thu / Phòng thi công / phòng sát công trình | #104 | Chờ gộp | jest hardening-23 P85; jest hardening-23 P85, hardening-14; jest hardening-23 P85; vitest ops.test.ts |
-| 86 | Giữ lô nước chờ kiểm tra / Chỉ giao bình đầy từ lô đạt / Sổ kiểm thực 3 bước, lưu mẫu 24 giờ | #104 | Chờ gộp | jest hardening-23 P86; jest hardening-23 P86, hardening-19; jest hardening-23 P86; vitest ops.test.ts |
-| 87 | Sổ giao ca điện tử / Xác nhận bàn giao khi mở ca | #104 | Chờ gộp | jest hardening-23 P87; jest hardening-23 P87; thử trên trình duyệt |
-| 90 | Gọi buồng phòng kiểm phòng khi trả phòng / Một chạm "Không dùng gì" hoặc kê minibar / bồi thường kèm ảnh | #105 | Chờ gộp | jest hardening-24 P90, hardening-3; jest hardening-24 P90; thử trên trình duyệt |
-| 98 | Điểm sức khoẻ thiết bị trọng yếu, tự mở phiếu kiểm tra phòng ngừa | #107 | Chờ gộp | hardening-26 |
-| 99 | Bản tin điều hành 07:30: doanh thu so chỉ tiêu, tiền thu, khách đến đi, cờ đỏ | #107 | Chờ gộp | hardening-26 |
+| 37 | Đặt online chờ chuyển khoản có hạn, quá hạn trả phòng / Đóng bán / CTA / CTD / số đêm tối thiểu, tối đa được thực thi | #89 | Đã gộp | hardening-11.spec; hardening-11.spec, booking.spec |
+| 41 | Hợp đồng chủ sở hữu, hạn mức tự ở / Quyết toán chủ sở hữu không lộ dữ liệu khách | #93 | Đã gộp | hardening-12.spec |
+| 42 | Tin xác nhận đặt phòng, nhắc cọc / Không lộ đường dẫn nội bộ, số điện thoại chuẩn | #93 | Đã gộp | hardening-12.spec; hardening-12.spec, messaging.spec |
+| 43 | Đánh giá khách, phân loại / Phản hồi rủi ro phải được duyệt, không tự đăng | #93 | Đã gộp | hardening-12.spec |
+| 45 | Đưa đón gắn đặt phòng, không trùng xe / tài xế, không quá chỗ / Phí đưa đón vào folio, miễn phí theo gói | #94 | Đã gộp | hardening-13.spec |
+| 46 | Chống trùng phòng trị liệu + kỹ thuật viên có thời gian dọn / Hoa hồng kỹ thuật viên chỉ khi hoàn tất và tiền chắc chắn | #94 | Đã gộp | hardening-13.spec; spa.spec |
+| 50 | Chống trùng không gian tính cả thời gian dựng / dọn / BEO tách việc theo bộ phận / Mốc cọc gắn folio tổng | #95 | Đã gộp | hardening-14.spec |
+| 55 | Mời nâng hạng trước khi đến / Khách nhận qua link, nguyên tử | #96 | Đã gộp | hardening-15.spec |
+| 65 | Sự kiện bất khả kháng / Miễn phí, giữ cọc, giá hỗ trợ có gắn nhãn | #99 | Đã gộp | hardening-18.spec; hardening-18.spec, cancel-fees.spec |
+| 74 | Giá hợp đồng theo mùa / Job nhả allotment, tắt hợp đồng hết hạn | #101 | Đã gộp | jest hardening-20 P74; jest hardening-20 P74 (chạy lại không ghi trùng) |
+| 77 | Mô phỏng mở cơ sở mới | #102 | Đã gộp | vitest feasibility.test.ts; jest hardening-21 P77 |
+| 83 | Kiểm tra PCCC, thiết bị bằng QR / Cảnh báo bất thường / bỏ sót | #103 | Đã gộp | jest hardening-22 P83; vitest media.test.ts (kỳ, ngưỡng); jest hardening-22 P83 |
+| 85 | Dự án cải tạo theo mốc nghiệm thu / Chặn trả nhà thầu khi chưa nghiệm thu / Phòng thi công / phòng sát công trình | #104 | Đã gộp | jest hardening-23 P85; jest hardening-23 P85, hardening-14; jest hardening-23 P85; vitest ops.test.ts |
+| 86 | Giữ lô nước chờ kiểm tra / Chỉ giao bình đầy từ lô đạt / Sổ kiểm thực 3 bước, lưu mẫu 24 giờ | #104 | Đã gộp | jest hardening-23 P86; jest hardening-23 P86, hardening-19; jest hardening-23 P86; vitest ops.test.ts |
+| 87 | Sổ giao ca điện tử / Xác nhận bàn giao khi mở ca | #104 | Đã gộp | jest hardening-23 P87; jest hardening-23 P87; thử trên trình duyệt |
+| 90 | Gọi buồng phòng kiểm phòng khi trả phòng / Một chạm "Không dùng gì" hoặc kê minibar / bồi thường kèm ảnh | #105 | Đã gộp | jest hardening-24 P90, hardening-3; jest hardening-24 P90; thử trên trình duyệt |
+| 98 | Điểm sức khoẻ thiết bị trọng yếu, tự mở phiếu kiểm tra phòng ngừa | #107 | Đã gộp | hardening-26 |
+| 99 | Bản tin điều hành 07:30: doanh thu so chỉ tiêu, tiền thu, khách đến đi, cờ đỏ | #107 | Đã gộp | hardening-26 |
 
 ## Tích hợp ERP (kho, tài sản, nhân sự, mua hàng)
 
@@ -104,21 +104,21 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 | 25 | Giao nhận đồ vải với xưởng giặt: phiếu gửi, đếm khi nhận, lệch phải ghi lý do / Chi phí vật tư mỗi phòng có khách (CPOR) so định mức | #86 | Đã gộp | hardening-8.spec |
 | 26 | Hợp đồng thuê mặt bằng: tiền thuê theo bậc tăng, cọc, sắp hết hạn / Chỉ số điện nước theo thứ tự ngày; đồng hồ mới không tính tiêu thụ / Phân bổ nội bộ giữa các cơ sở, P&L chuỗi loại trừ nội bộ | #86 | Đã gộp | hardening-8.spec |
 | 29 | Nhân viên điều động: giờ làm ghi theo cơ sở làm thực tế, chi phí nhân công chia theo nơi làm / Chấm công chỉ trong mạng / vùng của cơ sở / Tăng ca và làm đêm chỉ vào bảng lương khi quản lý duyệt | #87 | Đã gộp | hardening-9.spec; hardening-9.spec, hr.spec, payroll.spec |
-| 44 | Hàng có hạn dùng theo lô, FEFO / Định mức món, chênh lệch food cost | #93 | Chờ gộp | hardening-12.spec; hardening-12.spec, inventory.spec |
-| 47 | Kho giấy phép, bảo hiểm, hợp đồng bảo trì / Cảnh báo leo thang 60 / 30 / 7 ngày | #94 | Chờ gộp | hardening-13.spec |
-| 51 | Chứng chỉ SOP của nhân viên / Chặn thao tác rủi ro cao khi chưa có chứng chỉ | #95 | Chờ gộp | hardening-14.spec |
-| 53 | Tài sản theo nhóm, phòng, bảo hành / Điều chuyển tài sản giữa cơ sở / Khấu hao dưới GOP | #96 | Chờ gộp | hardening-15.spec |
-| 54 | Cảnh báo điện, nước, gas, dầu tăng bất thường / Kỹ thuật ghi kết quả kiểm tra | #96 | Chờ gộp | hardening-15.spec |
-| 56 | Khung pháp nhân theo cơ sở (mặc định một công ty) / Chứng từ theo pháp nhân | #96 | Chờ gộp | hardening-15.spec; hardening-15.spec, einvoice.spec, payments.spec |
-| 66 | Khoá truy cập khi đình chỉ / nghỉ việc / Định biên, hợp đồng, BHXH | #99 | Chờ gộp | hardening-18.spec; hardening-18.spec, hr.spec, auth.spec |
-| 69 | Hiệu suất mẻ sản xuất / Sổ vỏ bình 20L ký quỹ | #100 | Chờ gộp | hardening-19.spec |
-| 70 | Chặn chấm công giả vị trí / Mã điểm chấm công đổi mỗi phút / Phiên đăng nhập theo thiết bị, thu hồi từng máy | #100 | Chờ gộp | hardening-19.spec; hardening-19.spec, auth.spec, access.spec, hardening-17.spec; hardening-19.spec, hr.spec |
-| 71 | Gắn nguồn tiếp thị cho đặt phòng / Lợi nhuận ròng theo kênh / chiến dịch | #100 | Chờ gộp | hardening-19.spec; hardening-19.spec, @lc/shared attribution.test |
-| 73 | Điểm đặt hàng động theo phòng đã đặt | #101 | Chờ gộp | vitest reorder.test.ts; jest hardening-20 P73 |
-| 75 | Báo cáo ESG / Khách chọn sống xanh | #101 | Chờ gộp | jest hardening-20 P75 |
-| 82 | Kho ảnh / tài liệu (DAM) / Chỉ ảnh đã duyệt ra ngoài | #103 | Chờ gộp | jest hardening-22 P82; vitest media.test.ts; jest hardening-22 P82 |
-| 92 | KPI tháng từ số liệu thật / Chốt KPI để tính thưởng | #105 | Chờ gộp | jest hardening-24 P92; jest hardening-24 P92; vitest finance-ops.test.ts |
-| 95 | Tài sản số: tên miền, chữ ký số, SSL, thuê bao OTA, email | #106 | Chờ gộp | hardening-25 |
+| 44 | Hàng có hạn dùng theo lô, FEFO / Định mức món, chênh lệch food cost | #93 | Đã gộp | hardening-12.spec; hardening-12.spec, inventory.spec |
+| 47 | Kho giấy phép, bảo hiểm, hợp đồng bảo trì / Cảnh báo leo thang 60 / 30 / 7 ngày | #94 | Đã gộp | hardening-13.spec |
+| 51 | Chứng chỉ SOP của nhân viên / Chặn thao tác rủi ro cao khi chưa có chứng chỉ | #95 | Đã gộp | hardening-14.spec |
+| 53 | Tài sản theo nhóm, phòng, bảo hành / Điều chuyển tài sản giữa cơ sở / Khấu hao dưới GOP | #96 | Đã gộp | hardening-15.spec |
+| 54 | Cảnh báo điện, nước, gas, dầu tăng bất thường / Kỹ thuật ghi kết quả kiểm tra | #96 | Đã gộp | hardening-15.spec |
+| 56 | Khung pháp nhân theo cơ sở (mặc định một công ty) / Chứng từ theo pháp nhân | #96 | Đã gộp | hardening-15.spec; hardening-15.spec, einvoice.spec, payments.spec |
+| 66 | Khoá truy cập khi đình chỉ / nghỉ việc / Định biên, hợp đồng, BHXH | #99 | Đã gộp | hardening-18.spec; hardening-18.spec, hr.spec, auth.spec |
+| 69 | Hiệu suất mẻ sản xuất / Sổ vỏ bình 20L ký quỹ | #100 | Đã gộp | hardening-19.spec |
+| 70 | Chặn chấm công giả vị trí / Mã điểm chấm công đổi mỗi phút / Phiên đăng nhập theo thiết bị, thu hồi từng máy | #100 | Đã gộp | hardening-19.spec; hardening-19.spec, auth.spec, access.spec, hardening-17.spec; hardening-19.spec, hr.spec |
+| 71 | Gắn nguồn tiếp thị cho đặt phòng / Lợi nhuận ròng theo kênh / chiến dịch | #100 | Đã gộp | hardening-19.spec; hardening-19.spec, @lc/shared attribution.test |
+| 73 | Điểm đặt hàng động theo phòng đã đặt | #101 | Đã gộp | vitest reorder.test.ts; jest hardening-20 P73 |
+| 75 | Báo cáo ESG / Khách chọn sống xanh | #101 | Đã gộp | jest hardening-20 P75 |
+| 82 | Kho ảnh / tài liệu (DAM) / Chỉ ảnh đã duyệt ra ngoài | #103 | Đã gộp | jest hardening-22 P82; vitest media.test.ts; jest hardening-22 P82 |
+| 92 | KPI tháng từ số liệu thật / Chốt KPI để tính thưởng | #105 | Đã gộp | jest hardening-24 P92; jest hardening-24 P92; vitest finance-ops.test.ts |
+| 95 | Tài sản số: tên miền, chữ ký số, SSL, thuê bao OTA, email | #106 | Đã gộp | hardening-25 |
 
 ## Quản trị bảo mật
 
@@ -131,13 +131,13 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 | 23 | Cảnh báo bất thường: sai mật khẩu liên tiếp, quản lý đăng nhập máy lạ, huỷ / hoàn / giảm giá dồn dập trong ca, xuất dữ liệu khách / cho ở nội bộ ngoài giờ | #85 | Đã gộp | hardening-7.spec |
 | 27 | Trợ lý AI không tự ghi hay đọc hàng loạt: cần nhân viên khác duyệt, mã dùng một lần, khớp đúng nội dung, hết hạn 24 giờ / Chống chèn lệnh qua dữ liệu khách (ghi chú, tên, phản hồi) | #86 | Đã gộp | apps/mcp vitest; hardening-8.spec |
 | 32 | Không dùng thư viện copyleft / Chặn đưa khoá bí mật vào git | #87 | Đã gộp | CI; CI; thử với tệp giả: chặn đúng 3 chỗ |
-| 39 | Nhật ký chống sửa có thể kiểm chứng / Vai trò kiểm toán độc lập chỉ đọc | #89 | Chờ gộp | hardening-11.spec; hardening-11.spec (sửa khi tắt trigger bị phát hiện) |
-| 62 | Không lưu số thẻ / CVV / Che thông tin cá nhân | #98 | Chờ gộp | guests.spec; hardening-17.spec, pan.test.ts (vitest) |
-| 64 | Xác thực 2 lớp (TOTP) / Thu chi trong mạng nội bộ cơ sở | #98 | Chờ gộp | hardening-17.spec; hardening-17.spec (gồm véc-tơ thử RFC) |
-| 67 | Quét ngoại lệ ngay sau Night Audit / Báo cáo cho điều hành / kiểm toán | #99 | Chờ gộp | hardening-18.spec; hardening-18.spec, night-audit.spec |
-| 68 | Hàng đợi webhook gửi đi + hàng chết / Khoá API đối tác xoay không gián đoạn | #99 | Chờ gộp | hardening-18.spec |
-| 76 | Khoá khẩn cấp toàn hệ thống / Sổ tay sự cố an ninh mạng | #101 | Chờ gộp | jest hardening-20 P76; tài liệu |
-| 97 | Sổ yêu cầu của khách về dữ liệu cá nhân, hạn 72 giờ; đánh dấu đã xoá số giấy tờ | #107 | Chờ gộp | hardening-26 |
+| 39 | Nhật ký chống sửa có thể kiểm chứng / Vai trò kiểm toán độc lập chỉ đọc | #89 | Đã gộp | hardening-11.spec; hardening-11.spec (sửa khi tắt trigger bị phát hiện) |
+| 62 | Không lưu số thẻ / CVV / Che thông tin cá nhân | #98 | Đã gộp | guests.spec; hardening-17.spec, pan.test.ts (vitest) |
+| 64 | Xác thực 2 lớp (TOTP) / Thu chi trong mạng nội bộ cơ sở | #98 | Đã gộp | hardening-17.spec; hardening-17.spec (gồm véc-tơ thử RFC) |
+| 67 | Quét ngoại lệ ngay sau Night Audit / Báo cáo cho điều hành / kiểm toán | #99 | Đã gộp | hardening-18.spec; hardening-18.spec, night-audit.spec |
+| 68 | Hàng đợi webhook gửi đi + hàng chết / Khoá API đối tác xoay không gián đoạn | #99 | Đã gộp | hardening-18.spec |
+| 76 | Khoá khẩn cấp toàn hệ thống / Sổ tay sự cố an ninh mạng | #101 | Đã gộp | jest hardening-20 P76; tài liệu |
+| 97 | Sổ yêu cầu của khách về dữ liệu cá nhân, hạn 72 giờ; đánh dấu đã xoá số giấy tờ | #107 | Đã gộp | hardening-26 |
 
 ## Phase sau 100 (bổ sung theo từng PR)
 
@@ -163,10 +163,18 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 | 118 | Vận hành nhiều cơ sở | Điểm rủi ro không đến cố định (bảo đảm, kênh, đặt trước, lịch sử, đã xác nhận lại); xác nhận lại trước 48 giờ cho bậc cao; giới hạn bán vượt không vượt dự báo không đến, cần thứ tự chuyển khách cùng cụm | #113 | Chờ gộp | hardening-31, overbooking, vitest phase-117-120 |
 | 119 | Vận hành nhiều cơ sở | Kiểm định chất lượng thương hiệu theo khu, có trọng số và ảnh; mục dưới 85% thành CAPA có hạn, quản lý khác người sửa xác nhận đóng; điểm QA và CAPA đúng hạn vào KPI quản lý cơ sở | #113 | Chờ gộp | hardening-31, hardening-24, vitest phase-117-120 |
 | 120 | Tài chính và thuế | Bản tin bão / dừng tàu, bay / mất điện có nguồn và xác minh hai người; báo cáo thiệt hại gián đoạn (phí miễn, doanh thu phòng mất, giá hỗ trợ, cọc giữ, chi phí điện / nước / dầu tăng) tách phần có chứng cứ, tải Excel, in có ô ký | #113 | Chờ gộp | hardening-31, vitest phase-117-120 |
-| 121 | Vận hành nhiều cơ sở | Điểm công theo loại việc (trả phòng, ở tiếp, tổng vệ sinh, biệt thự); chia phòng cân bằng cho người có ca, lệch trung bình ≤ 10%; khách VIP / xin nhận sớm / đến sớm được dọn trước, tự xếp lại khi sửa đặt phòng | PR này | Chờ gộp | hardening-32, vitest phase-121-124 |
-| 122 | Tài chính và thuế | Mua hải sản, rau quả không hoá đơn: ảnh nhận hàng, người bán + căn cước, chứng từ trả tiền, nhập kho cùng lúc; tiền mặt cùng người bán cùng ngày từ 5 triệu không được trừ; Bảng kê 02/TNDN theo tháng và pháp nhân, tải Excel, in có ô ký | PR này | Chờ gộp | hardening-32, vitest phase-121-124 |
-| 123 | Quản trị bảo mật | Đối soát phòng thực tế với PMS: thẻ khách / thẻ nhân viên ban đêm mở phòng không có khách, buồng phòng báo đã có người ở, thẻ chưa thu hồi, điện nước phòng trống, phòng sạch bị chuyển bẩn; cảnh báo CRITICAL_UNBILLED_OCCUPANCY, giải trình bởi người khác | PR này | Chờ gộp | hardening-32, vitest phase-121-124 |
-| 124 | Vận hành nhiều cơ sở | Quy tắc tự động khi / nếu / thì theo cơ sở: điều kiện khai báo sẵn, chỉ hành động duyệt sẵn (nhãn khách, báo bộ phận, đồ chào mừng không tính tiền, dọn trước), không đụng tiền / giá; phiên bản, thử trước, nhật ký chạy, trần mỗi ngày | PR này | Chờ gộp | hardening-32, vitest phase-121-124 |
+| 121 | Vận hành nhiều cơ sở | Điểm công theo loại việc (trả phòng, ở tiếp, tổng vệ sinh, biệt thự); chia phòng cân bằng cho người có ca, lệch trung bình ≤ 10%; khách VIP / xin nhận sớm / đến sớm được dọn trước, tự xếp lại khi sửa đặt phòng | #114 | Chờ gộp | hardening-32, vitest phase-121-124 |
+| 122 | Tài chính và thuế | Mua hải sản, rau quả không hoá đơn: ảnh nhận hàng, người bán + căn cước, chứng từ trả tiền, nhập kho cùng lúc; tiền mặt cùng người bán cùng ngày từ 5 triệu không được trừ; Bảng kê 02/TNDN theo tháng và pháp nhân, tải Excel, in có ô ký | #114 | Chờ gộp | hardening-32, vitest phase-121-124 |
+| 123 | Quản trị bảo mật | Đối soát phòng thực tế với PMS: thẻ khách / thẻ nhân viên ban đêm mở phòng không có khách, buồng phòng báo đã có người ở, thẻ chưa thu hồi, điện nước phòng trống, phòng sạch bị chuyển bẩn; cảnh báo CRITICAL_UNBILLED_OCCUPANCY, giải trình bởi người khác | #114 | Chờ gộp | hardening-32, vitest phase-121-124 |
+| 124 | Vận hành nhiều cơ sở | Quy tắc tự động khi / nếu / thì theo cơ sở: điều kiện khai báo sẵn, chỉ hành động duyệt sẵn (nhãn khách, báo bộ phận, đồ chào mừng không tính tiền, dọn trước), không đụng tiền / giá; phiên bản, thử trước, nhật ký chạy, trần mỗi ngày | #114 | Chờ gộp | hardening-32, vitest phase-121-124 |
+| 125 | Vận hành nhiều cơ sở | Spa: kỹ năng từng kỹ thuật viên theo dịch vụ; xoay tua công bằng (ít tua, ít phút, tua cũ hơn trước; khách yêu cầu đích danh không mất lượt) theo người trong ca; liệu trình đôi (2 kỹ thuật viên, 1 phòng đôi), phòng VIP; tip ghi riêng ngoài doanh thu; bảng kê hoa hồng và tip không tên khách | #115 | Chờ gộp | hardening-33, vitest phase-125-128 |
+| 126 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Dự báo ăn sáng 18:00 gửi bếp (người lớn, trẻ em, gói ăn, quốc tịch), so với thực tế đã soát; rà giá vốn món theo tuần mỗi thứ Hai: thực xuất kho so giá vốn theo công thức, lệch quá 3% cả hai chiều thì gắn cờ, bếp trưởng giải trình một lần | #115 | Chờ gộp | hardening-33, vitest phase-125-128 |
+| 127 | Tài chính và thuế | Hợp đồng thuê: bậc tăng giá nhiều năm, thời gian miễn tiền thuê, % doanh thu vượt ngưỡng, hoàn cọc; trích trước tiền thuê tháng đã kết thúc Nợ 6427 / Có 335 không ghi trùng, không sửa / xoá; dự báo dòng tiền theo lịch mới | #115 | Chờ gộp | hardening-33, vitest phase-125-128 |
+| 128 | Kiến trúc kỹ thuật | Doanh thu nhiều chiều: toàn chuỗi → pháp nhân → cơ sở → trung tâm lợi nhuận → kênh, loại doanh thu nội bộ khi cộng lên; giao dịch chỉ đọc có giới hạn thời gian; không có dữ liệu khách; tải Excel / CSV | #115 | Chờ gộp | hardening-33, vitest phase-125-128 |
+| 129 | Tài chính và thuế | Lịch nghĩa vụ theo pháp nhân: GTGT, TNCN, tạm nộp và quyết toán TNDN, quyết toán TNCN, nhà thầu nước ngoài, BHXH, báo cáo tài chính; hạn dời qua cuối tuần, ngày lễ; nhắc 30 / 15 / 3 ngày và đúng hạn; đóng kỳ bắt buộc số biên nhận; giấy phép ANTT, PCCC, an toàn thực phẩm, hợp quy nước đóng chai nhắc thêm 15 / 3 ngày, gia hạn cần số văn bản mới | PR này | Chờ gộp | hardening-34, vitest phase-129-132 |
+| 130 | Vận hành nhiều cơ sở | Tồn đồ vải 3 trạng thái (tại cơ sở, đang chuyển, ở xưởng) bằng sổ luân chuyển không sửa được; định mức 3 lượt theo số phòng toàn chuỗi, dưới 2,8 lượt báo mua; giặt lại, hỏng, mất, số lần giặt bình quân, hao hụt trên phòng có khách theo cơ sở gửi | PR này | Chờ gộp | hardening-34, vitest phase-129-132 |
+| 131 | Tài chính và thuế | Điểm thưởng cả chuỗi (mặc định tắt): tích khi đóng folio theo tỉ lệ bộ phận từng cơ sở, Nợ 5113 / Có 3387; dùng điểm như hình thức thanh toán ở mọi cơ sở; bù trừ 136 / 336 (khác pháp nhân 1388 / 3388) khi dùng ở cơ sở khác; điểm hết hạn chỉ báo cáo | PR này | Chờ gộp | hardening-34, vitest phase-129-132 |
+| 132 | Kiến trúc kỹ thuật | Bảng sức khoẻ kết nối (hoá đơn điện tử, webhook, VietQR, khoá, khai báo lưu trú, OTA chỉ đọc): trễ, lỗi, lần được gần nhất; trễ quá 5 phút tự chạy lại hàng đợi có giới hạn; ngừng quá 30 phút báo quản trị chuỗi một lần | PR này | Chờ gộp | hardening-34, vitest phase-129-132 |
 
 ## Không làm theo quy tắc dự án (tóm tắt)
 
@@ -179,7 +187,7 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 
 - `node packages/db/scripts/check-migrations.mjs` (migration không phá dữ liệu, không khoá bảng), `prisma validate`.
 - `tsc --noEmit` cho api, web, mcp; `next build`; vitest `@lc/shared`.
-- Jest từng bộ `apps/api/test/*.spec.ts` (hardening-2 … hardening-32 và các bộ nghiệp vụ).
+- Jest từng bộ `apps/api/test/*.spec.ts` (hardening-2 … hardening-34 và các bộ nghiệp vụ).
 - E2E Playwright `e2e/` (5 luồng doanh thu).
 - Kịch bản CI: `check-secrets`, `check-licenses`, `check-date-format`, `check-web-listeners`, `check-console`, `check-print-i18n`, `check-unused-deps`, `check-env-example`.
 

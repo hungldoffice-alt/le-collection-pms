@@ -1,13 +1,14 @@
 import { OutboundWebhookService } from '../integrations/outbound-webhook.service';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, Role } from '@lc/db';
-import { fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
+import { fromDbDate, leaseRentOn, toDbDate, type IsoDate } from '@lc/shared';
 import { LedgerService } from '../accounting/ledger.service';
-import { can, type AuthUser } from '../auth/auth.types';
+import { can, hasPerm, type AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { InterCompanyDto, LeaseDto, UtilityReadingDto } from './dto';
 import { checkUtilityTx, utilityCfg } from './utility-anomaly';
+import { assertLeaseTerms, leaseTerms, nextLeaseStep } from './lease-accrual.service';
 
 /** Số tháng tròn giữa hai ngày (theo ngày trong tháng) */
 export function monthsBetween(a: IsoDate, b: IsoDate) {
@@ -48,27 +49,42 @@ export class FinanceService {
   ) {}
 
   async leases(propertyId: string, asOf: IsoDate) {
-    const rows = await this.prisma.propertyLease.findMany({ where: { propertyId }, orderBy: { startDate: 'desc' } });
-    return rows.map((l) => {
+    const rows = await this.prisma.propertyLease.findMany({ where: { propertyId }, orderBy: { startDate: 'desc' }, include: { accruals: { orderBy: { month: 'desc' }, take: 1, select: { month: true, total: true, revenueShare: true } } } });
+    return rows.map(({ accruals, ...l }) => {
       const s = fromDbDate(l.startDate);
       const e = fromDbDate(l.endDate);
+      // Phase 127: bậc tăng giá nhiều năm, miễn tiền thuê, % doanh thu
+      const t = leaseTerms(l);
       const r = rentAt({ startDate: s, monthlyRent: l.monthlyRent, escalationBp: l.escalationBp, escalationEveryMonths: l.escalationEveryMonths }, asOf);
+      const rentFree = !!t.rentFreeUntil && asOf <= t.rentFreeUntil;
       return {
-        ...l, startDate: s, endDate: e, depositPaidOn: l.depositPaidOn ? fromDbDate(l.depositPaidOn) : null,
-        currentRent: r.rent, escalations: r.steps, nextEscalation: r.nextEscalation && r.nextEscalation < e ? r.nextEscalation : null,
+        ...l, startDate: s, endDate: e, depositPaidOn: l.depositPaidOn ? fromDbDate(l.depositPaidOn) : null, depositRefundedOn: l.depositRefundedOn ? fromDbDate(l.depositRefundedOn) : null, rentFreeUntil: t.rentFreeUntil,
+        currentRent: leaseRentOn(t, asOf < s ? s : asOf > e ? e : asOf), rentFreeNow: rentFree, escalations: t.stepSchedule?.length ? t.stepSchedule.filter((x) => asOf >= s && monthsBetween(s, asOf) >= x.afterMonths).length : r.steps, nextEscalation: nextLeaseStep(t, asOf),
+        depositHeld: l.depositRefundedOn ? 0n : l.depositAmount,
+        lastAccrual: accruals[0] ?? null,
         monthsLeft: Math.max(0, monthsBetween(asOf, e)), expiringSoon: l.isActive && e >= asOf && monthsBetween(asOf, e) < 6,
       };
     });
   }
 
+  /** Phase 127: người sửa hợp đồng phải có quyền GL.LEASE tại cơ sở của hợp đồng */
+  async assertLeasePerm(id: string, u: AuthUser) {
+    const l = await this.prisma.propertyLease.findUnique({ where: { id }, select: { propertyId: true } });
+    if (!l) throw new NotFoundException('Không có hợp đồng thuê');
+    if (!hasPerm(u, 'GL.LEASE', l.propertyId)) throw new ForbiddenException('Cần quyền GL.LEASE tại cơ sở này');
+  }
+
   async addLease(propertyId: string, dto: LeaseDto, u: AuthUser) {
     if (dto.endDate <= dto.startDate) throw new BadRequestException('Ngày hết hạn phải sau ngày bắt đầu');
+    const steps = (dto.stepSchedule ?? []).map((x) => ({ afterMonths: x.afterMonths, increaseBp: x.increaseBp }));
+    assertLeaseTerms({ startDate: dto.startDate as IsoDate, endDate: dto.endDate as IsoDate, monthlyRent: BigInt(dto.monthlyRent), escalationBp: dto.escalationBp ?? 0, escalationEveryMonths: dto.escalationEveryMonths ?? 12, rentFreeUntil: (dto.rentFreeUntil as IsoDate) ?? null, stepSchedule: steps });
     return this.prisma.$transaction(async (tx) => {
       const l = await tx.propertyLease.create({
         data: {
           propertyId, lessor: dto.lessor.trim(), contractNo: dto.contractNo?.trim() || null, startDate: toDbDate(dto.startDate as IsoDate), endDate: toDbDate(dto.endDate as IsoDate),
           monthlyRent: BigInt(dto.monthlyRent), escalationBp: dto.escalationBp ?? 0, escalationEveryMonths: dto.escalationEveryMonths ?? 12,
           depositAmount: BigInt(dto.depositAmount ?? '0'), depositPaidOn: dto.depositPaidOn ? toDbDate(dto.depositPaidOn as IsoDate) : null, note: dto.note?.trim() || null, createdBy: u.username,
+          rentFreeUntil: dto.rentFreeUntil ? toDbDate(dto.rentFreeUntil as IsoDate) : null, stepSchedule: steps, revenueShareBp: dto.revenueShareBp ?? 0, revenueShareThreshold: BigInt(dto.revenueShareThreshold ?? '0'),
         },
       });
       await this.audit.log(tx, { actor: u.username, propertyId, action: 'lease.create', entity: 'property_lease', entityId: l.id, after: l });

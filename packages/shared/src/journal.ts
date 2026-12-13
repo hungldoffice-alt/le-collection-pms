@@ -21,6 +21,7 @@ export const LEDGER_ACCOUNTS = {
     EWALLET: '1121',
     VIETQR: '1121',
     GIFT_VOUCHER: '3387', // khách dùng phiếu quà tặng: giảm doanh thu chưa thực hiện
+    LOYALTY: '3387', // Phase 131: khách dùng điểm thưởng: giảm doanh thu chưa thực hiện (nợ phải trả điểm)
   } as Record<string, string>,
 };
 
@@ -56,7 +57,7 @@ const USALI_VI: Record<string, string> = {
   ROOMS: 'Phòng', FB: 'Ẩm thực', SPA: 'Spa', MINIBAR: 'Minibar', OOD: 'Dịch vụ khác', MISC: 'Thu nhập khác',
 };
 const METHOD_VI: Record<string, string> = {
-  CASH: 'tiền mặt', BANK_TRANSFER: 'chuyển khoản', CARD: 'thẻ', EWALLET: 'ví điện tử', VIETQR: 'VietQR', GIFT_VOUCHER: 'phiếu quà tặng',
+  CASH: 'tiền mặt', BANK_TRANSFER: 'chuyển khoản', CARD: 'thẻ', EWALLET: 'ví điện tử', VIETQR: 'VietQR', GIFT_VOUCHER: 'phiếu quà tặng', LOYALTY: 'điểm thưởng',
 };
 
 function pair(description: string, debit: string, credit: string, amount: bigint, usaliDept: string | null): JournalPair | null {

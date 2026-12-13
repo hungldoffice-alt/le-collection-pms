@@ -247,6 +247,9 @@ model Guest {
   reservations    Reservation[]
   preferenceItems GuestPreference[]
   spaAppointments SpaAppointment[]
+  /// Phase 131: ví điểm thưởng, bill lẻ (ăn uống, spa) gắn thành viên
+  loyaltyWallet   LoyaltyWallet?
+  loyaltyFolios   Folio[]           @relation("FolioLoyaltyGuest")
 
   @@index([phone])
   @@index([email])
@@ -462,8 +465,13 @@ model Folio {
   event         Event?
   einvoices     EInvoice[]
   sharer        StayOccupant?
+  /// Phase 131: khách thành viên của bill lẻ không gắn đặt phòng (ăn uống, spa) để tích điểm
+  guestId       String?       @map("guest_id") @db.Uuid
+  guest         Guest?        @relation("FolioLoyaltyGuest", fields: [guestId], references: [id], onDelete: Restrict, map: "folios_guest_fk")
+  loyaltyLot    LoyaltyLot?
 
   @@index([reservationId])
+  @@index([guestId])
   @@map("folios")
 }
 
@@ -520,32 +528,34 @@ enum PaymentMethod {
   VIETQR
   CITY_LEDGER
   GIFT_VOUCHER // trừ vào phiếu quà tặng đã bán (Nợ 3387)
+  LOYALTY // Phase 131: trừ điểm thưởng trong ví khách (Nợ 3387)
 }
 
 model Payment {
-  id             String                 @id @default(uuid()) @db.Uuid
-  folioId        String                 @map("folio_id") @db.Uuid
-  propertyId     String                 @map("property_id")
-  businessDate   DateTime               @map("business_date") @db.Date
-  method         PaymentMethod
-  amount         BigInt
-  reference      String?
-  nightAuditId   String?                @map("night_audit_id") @db.Uuid // khác null = đã chốt
-  createdAt      DateTime               @default(now()) @map("created_at")
-  createdBy      String?                @map("created_by")
-  agentId        String?                @map("agent_id") @db.Uuid // CITY_LEDGER: chuyển công nợ sang đối tác
-  isDeposit      Boolean                @default(false) @map("is_deposit") // tiền đặt cọc nhận trước ngày đến
-  reversalOfId   String?                @map("reversal_of_id") @db.Uuid // huỷ thu (void) hoặc chuyển đi: dòng âm trỏ về dòng gốc
-  currency       String                 @default("VND") // thu ngoại tệ: amount là số VND quy đổi theo tỷ giá ngày
-  foreignAmount  Decimal?               @map("foreign_amount") @db.Decimal(19, 2)
-  exchangeRate   Decimal?               @map("exchange_rate") @db.Decimal(19, 4)
+  id                 String                 @id @default(uuid()) @db.Uuid
+  folioId            String                 @map("folio_id") @db.Uuid
+  propertyId         String                 @map("property_id")
+  businessDate       DateTime               @map("business_date") @db.Date
+  method             PaymentMethod
+  amount             BigInt
+  reference          String?
+  nightAuditId       String?                @map("night_audit_id") @db.Uuid // khác null = đã chốt
+  createdAt          DateTime               @default(now()) @map("created_at")
+  createdBy          String?                @map("created_by")
+  agentId            String?                @map("agent_id") @db.Uuid // CITY_LEDGER: chuyển công nợ sang đối tác
+  isDeposit          Boolean                @default(false) @map("is_deposit") // tiền đặt cọc nhận trước ngày đến
+  reversalOfId       String?                @map("reversal_of_id") @db.Uuid // huỷ thu (void) hoặc chuyển đi: dòng âm trỏ về dòng gốc
+  currency           String                 @default("VND") // thu ngoại tệ: amount là số VND quy đổi theo tỷ giá ngày
+  foreignAmount      Decimal?               @map("foreign_amount") @db.Decimal(19, 2)
+  exchangeRate       Decimal?               @map("exchange_rate") @db.Decimal(19, 4)
   /// Phase 58: thẻ: folio ghi nhận 100% số khách trả (amount); phí cà thẻ ước tính lúc thu, số thực ở card_settlements
-  cardScheme     String?                @map("card_scheme") // VISA, MASTERCARD, JCB, AMEX, UNIONPAY, NAPAS
-  mdrFeeEstimate BigInt?                @map("mdr_fee_estimate") // ước tính theo CARD_MDR_BP lúc thu
-  cardSettlement CardSettlement?
-  folio          Folio                  @relation(fields: [folioId], references: [id])
-  agent          SalesAgent?            @relation(fields: [agentId], references: [id], onDelete: Restrict)
-  giftRedemption GiftVoucherRedemption?
+  cardScheme         String?                @map("card_scheme") // VISA, MASTERCARD, JCB, AMEX, UNIONPAY, NAPAS
+  mdrFeeEstimate     BigInt?                @map("mdr_fee_estimate") // ước tính theo CARD_MDR_BP lúc thu
+  cardSettlement     CardSettlement?
+  folio              Folio                  @relation(fields: [folioId], references: [id])
+  agent              SalesAgent?            @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  giftRedemption     GiftVoucherRedemption?
+  loyaltyRedemptions LoyaltyRedemption[]
 
   @@index([propertyId, businessDate])
   @@index([folioId]) // Phase 72: khoá ngoại có chỉ mục
@@ -1070,10 +1080,15 @@ model SpaService {
   bufferMin    Int      @default(15) @map("buffer_min") // dọn phòng trị liệu sau mỗi ca
   resourceKind String   @default("ROOM") @map("resource_kind") // loại phòng trị liệu cần: ROOM, FOOT, HAMMAM…
   price        BigInt
+  /// Phase 125: số khách một lượt (2 = liệu trình đôi: hai kỹ thuật viên, chung một phòng đôi); giá tính theo từng khách
+  pax          Int      @default(1)
+  /// Phase 125: chỉ làm ở phòng VIP
+  vipOnly      Boolean  @default(false) @map("vip_only")
   isActive     Boolean  @default(true) @map("is_active")
   createdAt    DateTime @default(now()) @map("created_at")
 
   appointments SpaAppointment[]
+  skills       SpaTherapistSkill[]
 
   @@unique([propertyId, code])
   @@map("spa_services")
@@ -1092,8 +1107,23 @@ model SpaTherapist {
   createdAt    DateTime @default(now()) @map("created_at")
 
   appointments SpaAppointment[]
+  skills       SpaTherapistSkill[]
 
   @@map("spa_therapists")
+}
+
+/// Phase 125: dịch vụ kỹ thuật viên được làm. Kỹ thuật viên chưa khai báo dòng nào làm được mọi dịch vụ (như trước).
+model SpaTherapistSkill {
+  therapistId String       @map("therapist_id") @db.Uuid
+  serviceId   String       @map("service_id") @db.Uuid
+  createdBy   String       @map("created_by")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  therapist   SpaTherapist @relation(fields: [therapistId], references: [id], onDelete: Cascade)
+  service     SpaService   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([therapistId, serviceId])
+  @@index([serviceId])
+  @@map("spa_therapist_skills")
 }
 
 /// Phòng / giường trị liệu.
@@ -1102,6 +1132,10 @@ model SpaResource {
   propertyId String   @map("property_id")
   name       String
   kind       String   @default("ROOM") // ROOM (giường massage), FOOT (ghế massage chân)…
+  /// Phase 125: số giường trong phòng (2 = phòng đôi cho liệu trình đôi)
+  capacity   Int      @default(1)
+  /// Phase 125: phòng VIP
+  isVip      Boolean  @default(false) @map("is_vip")
   isActive   Boolean  @default(true) @map("is_active")
   createdAt  DateTime @default(now()) @map("created_at")
 
@@ -1155,6 +1189,15 @@ model SpaAppointment {
   commissionAmount    BigInt?              @map("commission_amount")
   commissionAccruedAt DateTime?            @map("commission_accrued_at")
   commissionBasis     String?              @map("commission_basis") // PAID (folio spa đã thu đủ) | ROOM_IN_HOUSE (ghi phòng khách đang ở)
+  /// Phase 125: hai lịch của một liệu trình đôi dùng chung pair_id (được chung phòng đôi, cùng giờ)
+  pairId              String?              @map("pair_id") @db.Uuid
+  /// Phase 125: khách yêu cầu đích danh kỹ thuật viên (không tính vào xoay tua)
+  requested           Boolean              @default(false)
+  /// Phase 125: tiền tip khách cho kỹ thuật viên (không phải doanh thu, không vào folio)
+  tipAmount           BigInt               @default(0) @map("tip_amount")
+  tipMethod           String?              @map("tip_method") // CASH, CARD, TRANSFER
+  tipRecordedAt       DateTime?            @map("tip_recorded_at")
+  tipRecordedBy       String?              @map("tip_recorded_by")
   createdAt           DateTime             @default(now()) @map("created_at")
   createdBy           String?              @map("created_by")
   service             SpaService           @relation(fields: [serviceId], references: [id])
@@ -1166,6 +1209,7 @@ model SpaAppointment {
   @@index([propertyId, startsAt])
   @@index([reservationId])
   @@index([guestId])
+  @@index([pairId])
   @@map("spa_appointments")
 }
 
@@ -3459,6 +3503,51 @@ model BreakfastCheck {
   @@map("breakfast_checks")
 }
 
+/// Phase 126: dự báo suất ăn sáng cho bếp (mặc định 18:00 hôm trước). Chỉ số lượng, không tên khách.
+model BreakfastForecast {
+  id            String   @id @default(uuid()) @db.Uuid
+  propertyId    String   @map("property_id")
+  serviceDate   DateTime @map("service_date") @db.Date
+  rooms         Int
+  adults        Int
+  children      Int
+  inHouse       Json     @map("in_house")
+  arrivals      Json
+  byMealPlan    Json     @map("by_meal_plan")
+  byNationality Json     @map("by_nationality")
+  revision      Int      @default(1)
+  generatedBy   String   @map("generated_by")
+  generatedAt   DateTime @default(now()) @map("generated_at")
+
+  @@unique([propertyId, serviceDate])
+  @@map("breakfast_forecasts")
+}
+
+/// Phase 126: rà giá vốn món theo tuần: giá vốn thực xuất kho so với lý thuyết (món bán × định mức). Chỉ ghi thêm giải trình một lần.
+model FoodCostReview {
+  id             String    @id @default(uuid()) @db.Uuid
+  propertyId     String    @map("property_id")
+  weekFrom       DateTime  @map("week_from") @db.Date
+  weekTo         DateTime  @map("week_to") @db.Date
+  theoAmount     BigInt    @map("theo_amount")
+  actAmount      BigInt    @map("act_amount")
+  varianceAmount BigInt    @map("variance_amount")
+  variancePct    Decimal?  @map("variance_pct") @db.Decimal(9, 2)
+  thresholdPct   Decimal   @map("threshold_pct") @db.Decimal(5, 2)
+  flagged        Boolean
+  topItems       Json      @map("top_items")
+  noRecipeItems  Int       @default(0) @map("no_recipe_items")
+  explanation    String?
+  explainedBy    String?   @map("explained_by")
+  explainedAt    DateTime? @map("explained_at")
+  createdBy      String    @map("created_by")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  @@unique([propertyId, weekFrom])
+  @@index([flagged, explainedAt])
+  @@map("food_cost_reviews")
+}
+
 /// Giới hạn bán theo ngày của một hạng phòng (quản lý doanh thu): số đêm tối thiểu/tối đa tính theo ngày đến,
 /// không nhận khách đến (CTA), không trả phòng (CTD), ngừng bán. Không có dòng = bán bình thường.
 model SellRestriction {
@@ -3584,12 +3673,19 @@ model SecurityScanCursor {
 
 /// Loại đồ vải (khăn tắm, ga giường, áo gối...) dùng chung cả chuỗi
 model LinenItem {
-  id        String              @id @default(uuid()) @db.Uuid
-  code      String              @unique
-  name      String
-  isActive  Boolean             @default(true) @map("is_active")
-  createdAt DateTime            @default(now()) @map("created_at")
-  lines     LinenManifestLine[]
+  id                 String              @id @default(uuid()) @db.Uuid
+  code               String              @unique
+  name               String
+  isActive           Boolean             @default(true) @map("is_active")
+  createdAt          DateTime            @default(now()) @map("created_at")
+  /// Phase 130: số cái mỗi phòng một lượt (0 = không theo dõi định mức), định mức phần trăm (300 = 3,0 lần), đơn giá, số lần giặt dự kiến
+  perRoomQty         Int                 @default(0) @map("per_room_qty")
+  parPct             Int                 @default(300) @map("par_pct")
+  unitCost           BigInt?             @map("unit_cost")
+  expectedLifeCycles Int?                @map("expected_life_cycles")
+  lines              LinenManifestLine[]
+  movements          LinenMovement[]
+  parAlerts          LinenParAlert[]
 
   @@map("linen_items")
 }
@@ -3617,7 +3713,11 @@ model LinenManifest {
   hasShortage           Boolean             @default(false) @map("has_shortage")
   note                  String?
   receiveNote           String?             @map("receive_note")
+  /// Phase 130: xưởng giặt xác nhận đã nhận (đang chuyển → tại xưởng)
+  plantReceivedAt       DateTime?           @map("plant_received_at")
+  plantReceivedBy       String?             @map("plant_received_by")
   lines                 LinenManifestLine[]
+  movements             LinenMovement[]
 
   @@index([propertyId, status])
   @@map("linen_manifests")
@@ -3631,6 +3731,8 @@ model LinenManifestLine {
   receivedCleanQty Int?          @map("received_clean_qty")
   damagedQty       Int?          @map("damaged_qty")
   shortageQty      Int?          @map("shortage_qty")
+  /// Phase 130: đồ còn vết bẩn xưởng giữ lại giặt lại (về sau, ở chuyến khác)
+  rewashQty        Int?          @map("rewash_qty")
   manifest         LinenManifest @relation(fields: [manifestId], references: [id])
   item             LinenItem     @relation(fields: [itemId], references: [id])
 
@@ -3642,25 +3744,58 @@ model LinenManifestLine {
 
 /// Hợp đồng thuê mặt bằng của một cơ sở (khách sạn thuê lại): tiền thuê, mốc tăng giá, tiền cọc
 model PropertyLease {
-  id                    String    @id @default(uuid()) @db.Uuid
-  propertyId            String    @map("property_id")
+  id                    String         @id @default(uuid()) @db.Uuid
+  propertyId            String         @map("property_id")
   lessor                String
-  contractNo            String?   @map("contract_no")
-  startDate             DateTime  @map("start_date") @db.Date
-  endDate               DateTime  @map("end_date") @db.Date
-  monthlyRent           BigInt    @map("monthly_rent")
+  contractNo            String?        @map("contract_no")
+  startDate             DateTime       @map("start_date") @db.Date
+  endDate               DateTime       @map("end_date") @db.Date
+  monthlyRent           BigInt         @map("monthly_rent")
   /// tăng giá: % (điểm cơ bản, 500 = 5%) mỗi escalationEveryMonths tháng, tính từ ngày bắt đầu
-  escalationBp          Int       @default(0) @map("escalation_bp")
-  escalationEveryMonths Int       @default(12) @map("escalation_every_months")
-  depositAmount         BigInt    @default(0) @map("deposit_amount")
-  depositPaidOn         DateTime? @map("deposit_paid_on") @db.Date
+  escalationBp          Int            @default(0) @map("escalation_bp")
+  escalationEveryMonths Int            @default(12) @map("escalation_every_months")
+  depositAmount         BigInt         @default(0) @map("deposit_amount")
+  depositPaidOn         DateTime?      @map("deposit_paid_on") @db.Date
+  /// Phase 127: hoàn cọc
+  depositRefundedOn     DateTime?      @map("deposit_refunded_on") @db.Date
+  depositRefundAmount   BigInt?        @map("deposit_refund_amount")
+  /// Phase 127: miễn tiền thuê cố định đến hết ngày này (sửa chữa, chuẩn bị kinh doanh)
+  rentFreeUntil         DateTime?      @map("rent_free_until") @db.Date
+  /// Phase 127: bậc tăng giá [{afterMonths, increaseBp}], cộng dồn; có bậc thì bỏ qua tăng đều escalationBp
+  stepSchedule          Json           @default("[]") @map("step_schedule")
+  /// Phase 127: % doanh thu thuần tháng vượt ngưỡng (phần vạn) cộng vào tiền thuê cố định
+  revenueShareBp        Int            @default(0) @map("revenue_share_bp")
+  revenueShareThreshold BigInt         @default(0) @map("revenue_share_threshold")
   note                  String?
-  isActive              Boolean   @default(true) @map("is_active")
-  createdBy             String?   @map("created_by")
-  createdAt             DateTime  @default(now()) @map("created_at")
+  isActive              Boolean        @default(true) @map("is_active")
+  createdBy             String?        @map("created_by")
+  createdAt             DateTime       @default(now()) @map("created_at")
+  accruals              LeaseAccrual[]
 
   @@index([propertyId])
   @@map("property_leases")
+}
+
+/// Phase 127: tiền thuê trích trước từng tháng (Nợ 6427 gắn cơ sở / Có 335). Đã ghi không sửa, không xoá.
+model LeaseAccrual {
+  id           String        @id @default(uuid()) @db.Uuid
+  leaseId      String        @map("lease_id") @db.Uuid
+  propertyId   String        @map("property_id")
+  month        String // YYYY-MM
+  baseRent     BigInt        @map("base_rent")
+  rentFreeDays Int           @map("rent_free_days")
+  revenueBasis BigInt        @map("revenue_basis")
+  revenueShare BigInt        @map("revenue_share")
+  total        BigInt
+  detail       Json
+  glEntryId    String?       @unique @map("gl_entry_id") @db.Uuid
+  createdBy    String        @map("created_by")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  lease        PropertyLease @relation(fields: [leaseId], references: [id], onDelete: Restrict)
+
+  @@unique([leaseId, month])
+  @@index([propertyId, month])
+  @@map("lease_accruals")
 }
 
 /// Chỉ số đồng hồ điện / nước / gas theo kỳ; tiêu thụ = chỉ số kỳ này − kỳ trước
@@ -4025,6 +4160,8 @@ enum ComplianceKind {
   SSL_CERT // chứng chỉ SSL
   OTA_SUBSCRIPTION // phí kênh OTA, channel manager
   WORKSPACE_TENANT // email, Google Workspace / Microsoft 365, phần mềm thuê bao
+  // Phase 129: công bố hợp quy nước uống đóng chai (xưởng nước của chuỗi)
+  BOTTLED_WATER_CONFORMITY
 }
 
 model ComplianceDocument {
@@ -6221,4 +6358,267 @@ model AutomationRun {
   @@index([ruleId, at])
   @@index([propertyId, at])
   @@map("automation_runs")
+}
+
+// ---------------------------------------------------------------- Phase 129: lịch nộp thuế, BHXH, báo cáo tài chính
+
+enum FilingPeriod {
+  MONTHLY
+  QUARTERLY
+}
+
+enum StatutoryKind {
+  VAT
+  PIT
+  CIT_PROVISIONAL
+  CIT_ANNUAL
+  PIT_ANNUAL
+  FCT
+  SOCIAL_INSURANCE
+  FINANCIAL_STATEMENTS
+}
+
+enum StatutoryStatus {
+  OPEN
+  COMPLETED
+  NOT_APPLICABLE
+}
+
+/// Hồ sơ kê khai của pháp nhân. entityKey = 'COMPANY' (công ty mặc định, company_profile) hoặc id của organizations.
+model StatutoryProfile {
+  entityKey          String       @id @map("entity_key")
+  vatPeriod          FilingPeriod @default(MONTHLY) @map("vat_period")
+  pitPeriod          FilingPeriod @default(MONTHLY) @map("pit_period")
+  fctEnabled         Boolean      @default(false) @map("fct_enabled")
+  siEnabled          Boolean      @default(true) @map("si_enabled")
+  fiscalYearEndMonth Int          @default(12) @map("fiscal_year_end_month")
+  isActive           Boolean      @default(true) @map("is_active")
+  updatedAt          DateTime     @default(now()) @updatedAt @map("updated_at")
+  updatedBy          String?      @map("updated_by")
+
+  @@map("statutory_profiles")
+}
+
+/// Một kỳ nghĩa vụ. Hoàn tất phải có số biên nhận; đã hoàn tất hoặc đánh dấu không phát sinh thì không sửa, không xoá (trigger).
+model StatutoryObligation {
+  id              String           @id @default(uuid()) @db.Uuid
+  entityKey       String           @map("entity_key")
+  kind            StatutoryKind
+  /// "2026-11" (tháng), "2026-Q4" (quý), "2026" (năm)
+  period          String
+  dueDate         DateTime         @map("due_date") @db.Date
+  /// hạn tính theo luật lúc sinh kỳ; dueDate khác thì phải có lý do
+  legalDueDate    DateTime         @map("legal_due_date") @db.Date
+  dueChangeReason String?          @map("due_change_reason")
+  status          StatutoryStatus  @default(OPEN)
+  receiptRef      String?          @map("receipt_ref")
+  /// bản scan biên nhận (media CERTIFICATE, không công khai)
+  receiptMediaId  String?          @map("receipt_media_id") @db.Uuid
+  note            String?
+  completedAt     DateTime?        @map("completed_at")
+  completedBy     String?          @map("completed_by")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  alerts          StatutoryAlert[]
+
+  @@unique([entityKey, kind, period])
+  @@index([status, dueDate])
+  @@map("statutory_obligations")
+}
+
+/// Mốc nhắc đã phát (30 / 15 / 3 ngày, 0 = đến hạn): mỗi mốc một lần
+model StatutoryAlert {
+  id           String              @id @default(uuid()) @db.Uuid
+  obligationId String              @map("obligation_id") @db.Uuid
+  stage        Int
+  daysLeft     Int                 @map("days_left")
+  createdAt    DateTime            @default(now()) @map("created_at")
+  notifiedAt   DateTime?           @map("notified_at")
+  ackAt        DateTime?           @map("ack_at")
+  ackBy        String?             @map("ack_by")
+  obligation   StatutoryObligation @relation(fields: [obligationId], references: [id], onDelete: Restrict)
+
+  @@unique([obligationId, stage])
+  @@map("statutory_alerts")
+}
+
+// ---------------------------------------------------------------- Phase 130: đồ vải luân chuyển, định mức, vòng đời
+
+enum LinenState {
+  ON_PROPERTY_CLEAN
+  IN_TRANSIT
+  AT_LAUNDRY_PLANT
+}
+
+enum LinenMoveKind {
+  OPENING
+  PURCHASE
+  DISPATCH
+  PLANT_INTAKE
+  RETURN_CLEAN
+  DISCARD
+  LOST
+  COUNT_ADJUST
+}
+
+/// Sổ luân chuyển đồ vải của cơ sở sở hữu: từ trạng thái → sang trạng thái (null = vào sổ / ra khỏi sổ). Không sửa, không xoá.
+model LinenMovement {
+  id         String         @id @default(uuid()) @db.Uuid
+  propertyId String         @map("property_id")
+  itemId     String         @map("item_id") @db.Uuid
+  kind       LinenMoveKind
+  fromState  LinenState?    @map("from_state")
+  toState    LinenState?    @map("to_state")
+  qty        Int
+  manifestId String?        @map("manifest_id") @db.Uuid
+  /// đơn giá lúc ghi (đồ hỏng, mất tính giá trị theo đơn giá này)
+  unitCost   BigInt?        @map("unit_cost")
+  reason     String?
+  createdAt  DateTime       @default(now()) @map("created_at")
+  createdBy  String?        @map("created_by")
+  item       LinenItem      @relation(fields: [itemId], references: [id], onDelete: Restrict, map: "linen_movements_item_fk")
+  manifest   LinenManifest? @relation(fields: [manifestId], references: [id], onDelete: Restrict, map: "linen_movements_manifest_fk")
+
+  @@index([propertyId, itemId])
+  @@index([itemId])
+  @@index([manifestId])
+  @@map("linen_movements")
+}
+
+/// Cảnh báo tồn đồ vải toàn chuỗi dưới ngưỡng (mặc định 2,8 lần): mỗi loại mỗi ngày một lần
+model LinenParAlert {
+  id         String    @id @default(uuid()) @db.Uuid
+  itemId     String    @map("item_id") @db.Uuid
+  alertDate  DateTime  @map("alert_date") @db.Date
+  ratioPct   Int       @map("ratio_pct")
+  usable     Int
+  target     Int
+  shortfall  Int
+  createdAt  DateTime  @default(now()) @map("created_at")
+  notifiedAt DateTime? @map("notified_at")
+  ackAt      DateTime? @map("ack_at")
+  ackBy      String?   @map("ack_by")
+  item       LinenItem @relation(fields: [itemId], references: [id], onDelete: Restrict, map: "linen_par_alerts_item_fk")
+
+  @@unique([itemId, alertDate])
+  @@map("linen_par_alerts")
+}
+
+// ---------------------------------------------------------------- Phase 131: ví điểm thưởng toàn chuỗi
+
+/// Tỷ lệ tích điểm theo bộ phận (USALI) của từng cơ sở, phần vạn. Chưa khai báo thì dùng LOYALTY_EARN_RATE_BP cho phòng, ăn uống, spa.
+model LoyaltyEarnRate {
+  propertyId String   @map("property_id")
+  usaliDept  String   @map("usali_dept")
+  rateBp     Int      @map("rate_bp")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
+  updatedBy  String?  @map("updated_by")
+
+  @@id([propertyId, usaliDept])
+  @@map("loyalty_earn_rates")
+}
+
+model LoyaltyWallet {
+  id        String       @id @default(uuid()) @db.Uuid
+  guestId   String       @unique @map("guest_id") @db.Uuid
+  createdAt DateTime     @default(now()) @map("created_at")
+  guest     Guest        @relation(fields: [guestId], references: [id], onDelete: Restrict, map: "loyalty_wallets_guest_fk")
+  lots      LoyaltyLot[]
+
+  @@map("loyalty_wallets")
+}
+
+/// Một lần tích điểm (một folio đã đóng): giá trị ghi nợ phải trả (3387) tại cơ sở tích
+model LoyaltyLot {
+  id              String              @id @default(uuid()) @db.Uuid
+  walletId        String              @map("wallet_id") @db.Uuid
+  earnPropertyId  String              @map("earn_property_id")
+  folioId         String?             @unique @map("folio_id") @db.Uuid
+  points          BigInt
+  pointValue      BigInt              @map("point_value")
+  remainingPoints BigInt              @map("remaining_points")
+  /// doanh thu tính điểm
+  baseAmount      BigInt              @map("base_amount")
+  earnedOn        DateTime            @map("earned_on") @db.Date
+  expiresOn       DateTime?           @map("expires_on") @db.Date
+  glEntryId       String?             @map("gl_entry_id") @db.Uuid
+  createdAt       DateTime            @default(now()) @map("created_at")
+  wallet          LoyaltyWallet       @relation(fields: [walletId], references: [id], onDelete: Restrict, map: "loyalty_lots_wallet_fk")
+  folio           Folio?              @relation(fields: [folioId], references: [id], onDelete: Restrict, map: "loyalty_lots_folio_fk")
+  redemptions     LoyaltyRedemption[]
+
+  @@index([walletId])
+  @@map("loyalty_lots")
+}
+
+/// Điểm đã dùng cho một khoản thanh toán LOYALTY (âm = huỷ thu, trả điểm về lô)
+model LoyaltyRedemption {
+  id               String           @id @default(uuid()) @db.Uuid
+  lotId            String           @map("lot_id") @db.Uuid
+  paymentId        String           @map("payment_id") @db.Uuid
+  redeemPropertyId String           @map("redeem_property_id")
+  points           BigInt
+  value            BigInt
+  createdAt        DateTime         @default(now()) @map("created_at")
+  lot              LoyaltyLot       @relation(fields: [lotId], references: [id], onDelete: Restrict, map: "loyalty_redemptions_lot_fk")
+  payment          Payment          @relation(fields: [paymentId], references: [id], onDelete: Restrict, map: "loyalty_redemptions_payment_fk")
+  clearing         LoyaltyClearing?
+
+  @@index([lotId])
+  @@index([paymentId])
+  @@map("loyalty_redemptions")
+}
+
+/// Bù trừ khi điểm tích ở cơ sở A được dùng ở cơ sở B: ghi sổ ở cả hai cơ sở (cùng pháp nhân 336/136, khác pháp nhân 3388/1388)
+model LoyaltyClearing {
+  id              String            @id @default(uuid()) @db.Uuid
+  redemptionId    String            @unique @map("redemption_id") @db.Uuid
+  fromPropertyId  String            @map("from_property_id")
+  toPropertyId    String            @map("to_property_id")
+  amount          BigInt
+  crossEntity     Boolean           @map("cross_entity")
+  postedAt        DateTime?         @map("posted_at")
+  earnGlEntryId   String?           @map("earn_gl_entry_id") @db.Uuid
+  redeemGlEntryId String?           @map("redeem_gl_entry_id") @db.Uuid
+  createdAt       DateTime          @default(now()) @map("created_at")
+  redemption      LoyaltyRedemption @relation(fields: [redemptionId], references: [id], onDelete: Restrict, map: "loyalty_clearings_redemption_fk")
+
+  @@index([postedAt])
+  @@map("loyalty_clearings")
+}
+
+// ---------------------------------------------------------------- Phase 132: sức khoẻ kết nối
+
+/// Sự cố của một kết nối: mở khi trạng thái không còn ổn định, đóng khi ổn định lại; mở quá ngưỡng thì báo quản trị
+model IntegrationIncident {
+  id              String    @id @default(uuid()) @db.Uuid
+  connector       String
+  worstStatus     String    @map("worst_status")
+  lastStatus      String    @map("last_status")
+  openedAt        DateTime  @default(now()) @map("opened_at")
+  lastSeenAt      DateTime  @default(now()) @map("last_seen_at")
+  resolvedAt      DateTime? @map("resolved_at")
+  escalatedAt     DateTime? @map("escalated_at")
+  securityAlertId String?   @map("security_alert_id") @db.Uuid
+  detail          Json?
+
+  @@index([connector, resolvedAt])
+  @@map("integration_incidents")
+}
+
+/// Lần chạy lại hàng đợi (tự động khi trễ quá ngưỡng hoặc bấm tay), có giới hạn số việc mỗi lần
+model IntegrationResyncRun {
+  id         String    @id @default(uuid()) @db.Uuid
+  connector  String
+  trigger    String
+  actor      String?
+  lagMinutes Int?      @map("lag_minutes")
+  attempted  Int       @default(0)
+  succeeded  Int       @default(0)
+  failed     Int       @default(0)
+  error      String?
+  startedAt  DateTime  @default(now()) @map("started_at")
+  finishedAt DateTime? @map("finished_at")
+
+  @@index([connector, startedAt])
+  @@map("integration_resync_runs")
 }
