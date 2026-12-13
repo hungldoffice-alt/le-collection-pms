@@ -12,7 +12,7 @@ import { normalizeOccupant } from '../compliance/residence.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { RedisService } from '../redis/redis.service';
-import { ensurePrearrivalTx, prearrivalUrl } from './prearrival-link';
+import { ensurePrearrivalTx, prearrivalUrl } from '../common/prearrival-link';
 
 export { ensurePrearrivalTx, prearrivalUrl };
 
