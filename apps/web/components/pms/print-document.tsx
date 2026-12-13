@@ -1,4 +1,4 @@
-import { fmtDate, fmtDateTime, printLabel, type PrintLangMode } from '@lc/shared';
+import { brandPhone, fmtDate, fmtDateTime, printLabel, type PrintLangMode } from '@lc/shared';
 import type { ReactNode } from 'react';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
@@ -21,15 +21,16 @@ export function PrintLetterhead({ data, propertyId, lang = 'vi' }: { data: Print
   const logo = propertyLogo(pid);
   const c = data.company;
   return (
-    <header className="lc-print-keep flex items-center gap-4 border-b-2 border-[#084C4C] pb-3">
+    // Quy chuẩn 1.0: kẻ Teal dưới tiêu đề kèm một đường Vàng mảnh; một số điện thoại chung, số cũ in nhầm không bao giờ in ra
+    <header className="lc-print-keep flex items-center gap-4 border-b-2 border-[#0A4C4B] pb-3 shadow-[0_3px_0_0_#C9A24A]" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={logo.src} alt="" width={logo.w} height={logo.h} className="h-16 w-auto shrink-0 rounded-md print:h-14" style={{ backgroundColor: logo.bg, printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
       <div className="min-w-0 flex-1 text-xs leading-snug">
-        <p className="text-sm font-semibold uppercase text-[#084C4C]">{lang === 'en' && c.nameEn ? c.nameEn : c.name}</p>
+        <p className="text-sm font-semibold uppercase tracking-wide text-[#0A4C4B]">{lang === 'en' && c.nameEn ? c.nameEn : c.name}</p>
         {lang === 'both' && c.nameEn && <p className="text-2xs uppercase text-muted-foreground">{c.nameEn}</p>}
         {c.taxCode && <p>{printLabel(lang, 'taxCode')}: {c.taxCode}</p>}
         {c.address && <p>{c.address}</p>}
-        {(c.phone || c.email || c.website) && <p>{[c.phone && `${printLabel(lang, 'phone')}: ${c.phone}`, c.email, c.website].filter(Boolean).join(' · ')}</p>}
+        <p>{[`${printLabel(lang, 'phone')}: ${brandPhone(c.phone)}`, c.email, c.website].filter(Boolean).join(' · ')}</p>
       </div>
       {data.property && (
         <div className="max-w-[40%] text-right text-xs leading-snug">

@@ -24,6 +24,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-41',
+    date: '2026-12-13',
+    title: 'Giao diện theo quy chuẩn thương hiệu Le Collection 1.0',
+    prs: 'Quy chuẩn thương hiệu',
+    items: [
+      { kind: 'Thay đổi', text: 'Màu và chữ mới theo quy chuẩn thương hiệu: xanh Teal làm màu chính, nền ngà, vàng chỉ để nhấn, chữ Montserrat. Biểu tượng LC và biểu tượng ứng dụng trên điện thoại vẽ lại từ file gốc cho sắc nét.' },
+      { kind: 'Thay đổi', text: 'Tên và địa chỉ các cơ sở theo đúng quy chuẩn: Le Garden Resort & Spa Phú Quốc, Le Lodge & Glamping Cây Sao, Le Boutique Hotel Phú Quốc, Le Boutique Villa Jardin, Le Harmony Spa & Wellness. Chip chọn cơ sở hiện tên ngắn (Le Garden, Le Lodge, Le Boutique, Villa Jardin, Le Harmony).' },
+      { kind: 'Thay đổi', text: 'Màu cơ sở: Le Garden và Le Lodge cùng màu xanh rừng, Le Boutique và Villa Jardin cùng màu san hô, Le Harmony san hô đậm. Hai cơ sở cùng màu thì nhìn tên để phân biệt.' },
+      { kind: 'Lưu ý', text: 'Mọi bản in và tin nhắn gửi khách dùng một số điện thoại chung +84 792 932 666. Số 0972 932 666 là số sai, máy tự thay bằng số đúng. Tên pháp lý trên hoá đơn không đổi.' },
+      { kind: 'Mới', text: 'Trang khách (khai nhận phòng trước, dịch vụ tại phòng, khảo sát, nâng hạng phòng) hiện logo của cơ sở và tiêu đề kiểu chữ có chân nhẹ nhàng hơn.', roles: [MG, FO] },
+    ],
+  },
+  {
     id: '2026-12-12-40',
     date: '2026-12-13',
     title: 'An toàn lao động: báo sự cố, giấy khám sức khoẻ và an toàn thực phẩm, người trực PCCC / cứu hộ, phiếu hoá chất và đồ bảo hộ',

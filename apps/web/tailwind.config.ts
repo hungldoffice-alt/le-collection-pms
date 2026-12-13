@@ -28,25 +28,31 @@ export default {
         info: { DEFAULT: 'hsl(var(--info))', foreground: 'hsl(var(--info-foreground))' },
         card: { DEFAULT: 'hsl(var(--card))', foreground: 'hsl(var(--card-foreground))' },
         popover: { DEFAULT: 'hsl(var(--popover))', foreground: 'hsl(var(--popover-foreground))' },
-        // Bảng màu thương hiệu (tên theo cảnh Phú Quốc)
-        lagoon: { 50: '#EEF6F4', 100: '#D5EBE6', 200: '#AAD6CD', 300: '#76BBAE', 400: '#4FA196', 500: '#2E8C86', 600: '#1F6E69', 700: '#17534F', 800: '#123F3D', 900: '#0E2E2D' },
-        sand: { 50: '#FBF9F5', 100: '#F4EFE5', 200: '#EDE6D8', 300: '#DED2BC', 400: '#C9B796', 500: '#AE9870' },
-        gold: { DEFAULT: '#C8932A', soft: '#F3E6C8' },
+        // Thang màu cũ giữ tên cho các màn hình đang dùng, đổi giá trị theo quy chuẩn 1.0: lagoon-700 = Teal #0A4C4B, sand-200 = Ngà #F4EEDF
+        lagoon: { 50: '#EEF5F4', 100: '#D9EAE8', 200: '#B0D3D0', 300: '#7DB5B1', 400: '#4E9793', 500: '#2E7A77', 600: '#1A605E', 700: '#0A4C4B', 800: '#083B3A', 900: '#062B2A' },
+        sand: { 50: '#FCFAF5', 100: '#F9F5EC', 200: '#F4EEDF', 300: '#E6DCC4', 400: '#CDBE9C', 500: '#A99A74' },
+        // Quy chuẩn 1.0: Vàng phẳng #C9A24A (nhấn, không làm chữ nhỏ trên nền sáng), Ngà #F4EEDF, Mực #1E2A2A
+        gold: { DEFAULT: '#C9A24A', soft: '#F5ECD6', deep: '#8A6A1F' },
+        ivory: '#F4EEDF',
+        ink: '#1E2A2A',
         bougainvillea: { DEFAULT: '#B8336A', soft: '#F6DCE7' },
         // Giữ tương thích các màn hình cũ: bg-brand, text-brand-fg, text-brand-gold
-        brand: { DEFAULT: 'hsl(var(--primary))', fg: 'hsl(var(--primary-foreground))', gold: '#C8932A', hover: 'var(--color-brand-primary-hover)', soft: 'var(--color-brand-primary-soft)', secondary: 'hsl(var(--brand-secondary))' },
+        brand: { DEFAULT: 'hsl(var(--primary))', fg: 'hsl(var(--primary-foreground))', gold: '#C9A24A', hover: 'var(--color-brand-primary-hover)', soft: 'var(--color-brand-primary-soft)', secondary: 'hsl(var(--brand-secondary))' },
         // Màu phân hệ: lưu trú, nhà hàng, spa (chấm màu, viền trái, biểu tượng menu)
         module: { hotel: 'var(--color-module-hotel)', fnb: 'var(--color-module-fnb)', spa: 'var(--color-module-spa)', hk: 'var(--color-brand-secondary)', 'hotel-soft': 'var(--color-module-hotel-soft)', 'fnb-soft': 'var(--color-module-fnb-soft)', 'spa-soft': 'var(--color-module-spa-soft)', 'hk-soft': 'var(--color-module-hk-soft)' },
         surface: { canvas: 'var(--surface-canvas)', card: 'var(--surface-card)', subtle: 'var(--surface-subtle)', glass: 'var(--surface-glass)' },
         status: { available: 'var(--status-available)', occupied: 'var(--status-occupied)', dirty: 'var(--status-dirty)', error: 'var(--status-error)' },
-        // Nhận diện 5 cơ sở: dùng cho chấm màu, viền trái thẻ, chip lọc
-        property: { boutique: '#134E4A', garden: '#3F7D3A', lodge: '#8A5A35', jardin: '#B8336A', harmony: '#6E5BA8', p6: '#1D5FA8', p7: '#B0640C', p8: '#0F7A86', p9: '#8E2F52', p10: '#56751A', p11: '#7A3E2C' },
+        // Nhận diện cơ sở theo quy chuẩn 1.0: Garden + Lodge Xanh rừng #163626 (phân biệt bằng tên), Boutique + Villa Jardin San hô #F2795B,
+        // Harmony San hô nhấn #D9603F. Chữ nhỏ màu san hô dùng San hô trầm #A8442C (coral-deep). Dùng cho chấm màu, viền trái thẻ, chip lọc
+        property: { boutique: '#F2795B', garden: '#163626', lodge: '#163626', jardin: '#F2795B', harmony: '#D9603F', 'coral-deep': '#A8442C', p6: '#1D5FA8', p7: '#B0640C', p8: '#0F7A86', p9: '#8E2F52', p10: '#56751A', p11: '#7A3E2C' },
         // Trạng thái phòng (housekeeping, tape chart)
         room: { clean: 'var(--status-available)', dirty: 'var(--status-dirty)', inspected: '#2E8C86', occupied: 'var(--status-occupied)', ooo: 'var(--status-error)', oos: '#78716C' },
       },
       fontFamily: {
-        sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
-        display: ['var(--font-display)', 'Georgia', 'serif'],
+        // Montserrat (chữ chính, đã chốt); chữ Hàn rơi về Noto Sans KR nếu máy có
+        sans: ['var(--font-sans)', 'Montserrat', 'Arial', '"Noto Sans KR"', 'system-ui', 'sans-serif'],
+        display: ['var(--font-sans)', 'Montserrat', 'Arial', '"Noto Sans KR"', 'sans-serif'],
+        serif: ['var(--font-serif)', '"Cormorant Garamond"', 'Georgia', 'serif'],
       },
       fontSize: {
         // Thang chữ 1.2 (minor third) cho giao diện vận hành, dày thông tin

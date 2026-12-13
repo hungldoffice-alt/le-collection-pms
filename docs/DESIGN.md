@@ -1,11 +1,11 @@
 # Quy chuẩn giao diện Le Collection PMS
 
-Phong cách: **Tropical Boutique Hospitality meets Modern SaaS**. Sang và ấm như một khách sạn boutique ở Phú Quốc, nhưng thao tác nhanh, gọn như một phần mềm SaaS hiện đại. Xem trực tiếp tại `/styleguide`.
+Phong cách: **Tropical Boutique Hospitality meets Modern SaaS**, theo quy chuẩn thương hiệu Le Collection 1.0 (`docs/BRAND_GUIDELINE.md`). Sang và ấm như một khách sạn boutique ở Phú Quốc, nhưng thao tác nhanh, gọn như một phần mềm SaaS hiện đại. Xem trực tiếp tại `/styleguide`.
 
 Nguyên tắc chung:
 
 1. **Dữ liệu trước, trang trí sau.** Màu chỉ dùng để mang thông tin (cơ sở, trạng thái). Không dùng gradient hay hoạ tiết để trang trí.
-2. **Một điểm nhấn.** Dải 5 màu cơ sở dưới thanh đầu trang là chữ ký của chuỗi. Gold chỉ xuất hiện tối đa một chỗ trên mỗi màn hình.
+2. **Một điểm nhấn.** Dải Teal + Vàng dưới thanh đầu trang là chữ ký của chuỗi. Vàng chỉ xuất hiện tối đa một chỗ trên mỗi màn hình, không làm nền lớn.
 3. **Một tay trên điện thoại.** Đọc ở nửa trên, thao tác ở nửa dưới (vùng ngón cái).
 
 ## Kỹ thuật
@@ -20,25 +20,26 @@ Nguyên tắc chung:
 
 | Token | Giá trị | Dùng cho |
 |---|---|---|
-| `primary` (lagoon-700) | #17534F | Nút chính, thanh đầu trang, liên kết |
-| `secondary` (sand) | #EDE6D8 | Nền phụ, cột cuối tuần, vùng nhóm |
-| `accent` (sea glass) | xanh nhạt | Hover, mục đang chọn trong menu |
-| `gold` | #C8932A | VIP, ưu tiên, số lượng trong giỏ. Hiếm. |
-| `background` | xám xanh rất nhạt | Nền trang, dịu mắt khi trực đêm |
+| `primary` (Teal) | #0A4C4B | Nút chính, thanh đầu trang, liên kết |
+| `secondary` (Ngà) | #F4EEDF | Nền phụ, cột cuối tuần, vùng nhóm |
+| `accent` (teal nhạt) | #E8F1F0 | Hover, mục đang chọn trong menu |
+| `gold` (Vàng phẳng) | #C9A24A | VIP, ưu tiên, số lượng trong giỏ. Hiếm, không làm nền lớn. |
+| `foreground` (Mực) | #1E2A2A | Chữ nội dung |
+| `background` | #FAF7EF (ngà pha trắng) | Nền trang, dịu mắt khi trực đêm |
 | `card` | trắng | Thẻ, bảng, hộp thoại |
 | `success` / `warning` / `destructive` / `info` | | Trạng thái. Không dùng `red-*`, `emerald-*`, `sky-*`… trực tiếp. |
 
-Bảng màu đầy đủ: `lagoon-50…900`, `sand-50…500`, `bougainvillea`.
+Bảng màu đầy đủ: `lagoon-50…900` (700 = Teal), `sand-50…500` (200 = Ngà), `gold` / `gold-soft` / `gold-deep`, `ivory`, `ink`, `bougainvillea`.
 
 ### Màu cơ sở
 
 | Cơ sở | Token | Hex |
 |---|---|---|
-| Le Boutique Hotel | `property-boutique` | #17534F |
-| Le Garden Resort & Spa | `property-garden` | #3F7D3A |
-| Le Lodge & Glamping | `property-lodge` | #8A5A35 |
-| Le Boutique Villa Jardin | `property-jardin` | #B8336A |
-| Le Harmony Spa | `property-harmony` | #6E5BA8 |
+| Le Boutique Hotel Phú Quốc | `property-boutique` | #F2795B (chữ nhỏ #A8442C) |
+| Le Garden Resort & Spa Phú Quốc | `property-garden` | #163626 |
+| Le Lodge & Glamping Cây Sao | `property-lodge` | #163626 (cùng Garden, phân biệt bằng tên) |
+| Le Boutique Villa Jardin | `property-jardin` | #F2795B (chữ nhỏ #A8442C) |
+| Le Harmony Spa & Wellness | `property-harmony` | #D9603F |
 
 Dùng qua `propertyStyle(id)` (`dot`, `border`, `soft`, `text`), `<PropertyTag>`, `<PropertyChips>`. Ô "có khách" trên lịch phòng tô màu cơ sở.
 
@@ -50,8 +51,8 @@ Trạng thái đặt phòng, folio, chứng từ: `<StatusBadge status="CHECKED_
 
 ## Chữ
 
-- **Lora** (có chân) cho tiêu đề trang và khối: `font-display`. Gợi chất boutique.
-- **Be Vietnam Pro** cho mọi thứ còn lại: thiết kế cho tiếng Việt, dấu không chồng.
+- **Montserrat** cho toàn bộ giao diện (`font-sans`, `font-display`): SemiBold 600 tiêu đề, Medium 500 nhãn, Regular 400 nội dung, Bold 700 số điện thoại.
+- **Cormorant Garamond** (đề xuất) chỉ cho tiêu đề cảm xúc trên trang khách: `font-serif`, chữ số thẳng hàng.
 - Thang tỉ lệ 1.2: `2xs` 11, `xs` 12, `sm` 14, `base` 16, `lg` 18, `xl` 20, `2xl` 24, `3xl` 30.
 - Số liệu và tiền: `tabular-nums` (hoặc `<Money>`), căn phải trong bảng. Số âm kế toán trong ngoặc: `<Money value accounting />`.
 - Tiêu đề trang: `<PageHeader title description actions />`.
@@ -60,7 +61,7 @@ Trạng thái đặt phòng, folio, chứng từ: `<StatusBadge status="CHECKED_
 
 - Lưới 4px. Khoảng giữa khối trên trang `space-y-5`/`space-y-6`; trong thẻ `p-4` (điện thoại) và `p-5` (máy tính).
 - Bo góc gốc `--radius` = 12px: thẻ `rounded-xl`, nút và ô nhập `rounded-lg`, chip `rounded-full`, bottom sheet `rounded-t-2xl`.
-- Bóng: thẻ `shadow-sm`. `shadow-float` (ánh xanh lagoon) chỉ cho lớp nổi: hộp thoại, menu, giỏ món đang dính đáy.
+- Bóng: thẻ `shadow-sm`. `shadow-float` (ánh màu mực) chỉ cho lớp nổi: hộp thoại, menu, giỏ món đang dính đáy.
 
 ## Component
 
@@ -132,7 +133,7 @@ Nguồn chuẩn là khối `:root` trong `apps/web/app/globals.css`. Giá trị 
 | Token | Dùng qua Tailwind |
 |---|---|
 | brand-primary / hover / soft | `bg-primary`, `hover:bg-primary-hover`, `bg-accent` (`bg-brand-soft`) |
-| brand-secondary #B45309 | `bg-brand-secondary`, `text-brand-secondary` |
+| brand-secondary #8A6A1F (vàng trầm) | `bg-brand-secondary`, `text-brand-secondary` |
 | module hotel / fnb / spa | `bg-module-hotel`, `text-module-fnb`, `border-module-spa` |
 | surface canvas / card / subtle / glass | `bg-background`, `bg-card`, `bg-muted` (`bg-surface-*`) |
 | text primary / secondary / muted | `text-foreground`, `text-muted-foreground`, `text-faint` (chỉ chữ cỡ lớn hoặc biểu tượng, độ tương phản thấp) |
@@ -145,10 +146,10 @@ Nguồn chuẩn là khối `:root` trong `apps/web/app/globals.css`. Giá trị 
 
 ## Chuẩn Tropical Boutique Luxury 2026–2027 (áp cho mọi phân hệ, cả máy tính và điện thoại)
 
-- **Nền**: canvas `#FAF9F6`, thẻ và form `#FFFFFF` bo 16px (`rounded-lg`/`rounded-xl`), hộp thoại và ngăn kéo bo 24px (`rounded-2xl`/`rounded-t-sheet`), viền `#E5E2DC`.
-- **Ô nhập, nút phân đoạn**: nền `#F3F1EC` (`bg-secondary`); ô nhập chuyển sang nền trắng khi đang gõ.
+- **Nền**: canvas `#FAF7EF`, thẻ và form `#FFFFFF` bo 16px (`rounded-lg`/`rounded-xl`), hộp thoại và ngăn kéo bo 24px (`rounded-2xl`/`rounded-t-sheet`), viền `#E3DBC9`.
+- **Ô nhập, nút phân đoạn**: nền Ngà `#F4EEDF` (`bg-secondary`); ô nhập chuyển sang nền trắng khi đang gõ.
 - **Kính mờ có kiểm soát**: `bg-white/80 backdrop-blur-md border-border` cho thanh trên cùng, thanh phân hệ trên điện thoại, thanh tab dưới cùng và lớp phủ của hộp thoại, ngăn kéo.
-- **Màu phân hệ** (mục menu đang chọn, gạch chân thanh phân hệ): Khách sạn `#134E4A`, Nhà hàng `#C2410C`, Spa `#4D7C0F`, Buồng phòng và VIP `#B45309`. Nền nhẹ: `bg-module-*-soft`.
+- **Màu phân hệ** (mục menu đang chọn, gạch chân thanh phân hệ): Khách sạn `#0A4C4B`, Nhà hàng `#C2410C`, Spa `#4D7C0F`, Buồng phòng và VIP `#B45309`. Nền nhẹ: `bg-module-*-soft`.
 - **Kích thước**: nút và ô nhập tối thiểu 44px (`h-11`) ở mọi màn hình, ô nhập 48px trên điện thoại; chữ trong ô nhập 16px (điện thoại), 15px (máy tính). Không thu nhỏ trên máy tính.
 - **Chữ**: nhỏ nhất `text-xs` = 13px. Chữ số đều cột (`tnum`) bật sẵn cho toàn trang: tiền VND, số phòng, giờ, điện thoại.
 - **Điện thoại**: thanh tab dưới cùng 4 mục theo vai trò + Phân hệ, chừa vùng tai thỏ, thanh vuốt; form và tìm kiếm mở toàn màn hình.

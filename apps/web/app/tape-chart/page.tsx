@@ -139,7 +139,7 @@ export default async function TapeChart({ searchParams }: { searchParams: { prop
         </div>
       )}
       <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground" aria-label="Chú thích">
-        <li className="flex items-center gap-2"><span className={cn('inline-block h-3 w-6 rounded', ps.dot)} />Đang ở</li>
+        <li className="flex items-center gap-2"><span className={cn('inline-block h-3 w-6 rounded', ps.solid)} />Đang ở</li>
         <li className="flex items-center gap-2"><span className={cn('inline-block h-3 w-6 rounded border-l-4', ps.soft, ps.border)} />Sắp đến (đã xác nhận)</li>
         <li className="flex items-center gap-2"><span className="inline-block h-3 w-6 rounded bg-muted" />Đã trả phòng</li>
         {(['VIRTUAL_BLOCK', 'OUT_OF_ORDER'] as const).map((k) => (
@@ -197,7 +197,7 @@ function Group({ pid, name, rooms, dates, bd, free, ps, ob, obList }: { pid: str
             const cut = { left: res.checkIn < d, right: res.checkOut > addDays(dates[s.start + s.span - 1], 1) };
             const tip = [`${res.code} · ${res.guest}`, `${dmy(res.checkIn)} → ${dmy(res.checkOut)} (${nightsOf(res)} đêm) · ${res.pax} khách`, `Nguồn: ${res.source}`, `Giá/đêm: ${money(res.ratePerNight)}`].join('\n');
             const look =
-              res.status === 'CHECKED_IN' ? cn(ps.dot, 'text-white') : res.status === 'CHECKED_OUT' ? 'bg-muted text-muted-foreground' : cn(ps.soft, ps.border, 'border-l-4 text-foreground');
+              res.status === 'CHECKED_IN' ? ps.solid : res.status === 'CHECKED_OUT' ? 'bg-muted text-muted-foreground' : cn(ps.soft, ps.border, 'border-l-4 text-foreground');
             return (
               <td key={d} colSpan={s.span} className={cn('h-11 border-b border-l p-0.5 sm:h-10', today && 'bg-primary/5')}>
                 <Link href={`/reservations/${res.id}`} title={tip} aria-label={tip.replace(/\n/g, '. ')} className={cn('flex h-full min-w-0 flex-col justify-center overflow-hidden px-1.5 leading-tight hover:brightness-95', look, cut.left ? 'rounded-r-md' : 'rounded-md', cut.right && 'rounded-r-none')}>

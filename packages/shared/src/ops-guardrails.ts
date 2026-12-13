@@ -60,11 +60,11 @@ export function spaUtilizationPct(bookedMinutes: number, rooms: number, open: st
 
 /** Nhãn cơ sở đứng trước kết quả tìm nhanh (Ctrl K) */
 export const PROPERTY_SEARCH_TAG: Record<string, string> = {
-  LE_BOUTIQUE: 'Boutique',
-  LE_GARDEN: 'Garden',
+  LE_BOUTIQUE: 'Le Boutique',
+  LE_GARDEN: 'Le Garden',
   LE_JARDIN: 'Villa Jardin',
-  LE_LODGE: 'Lodge Cây Sao',
-  LE_HARMONY: 'Harmony Spa',
+  LE_LODGE: 'Le Lodge',
+  LE_HARMONY: 'Le Harmony',
 };
 
 /** Tổng hợp theo từng mức thuế suất (bảng tổng hợp trên hoá đơn điện tử theo NĐ 70/2025), mức cao trước */

@@ -14,12 +14,12 @@ import { cn } from '@/lib/utils';
 import { DemoInteractive } from './interactive';
 
 const CORE = [
-  ['Lagoon', 'primary', 'Màu chủ đạo: nút chính, thanh đầu trang, liên kết', 'bg-primary text-primary-foreground'],
-  ['Sand', 'secondary', 'Nền phụ, ngày cuối tuần, vùng nhóm', 'bg-secondary text-secondary-foreground'],
-  ['Sea glass', 'accent', 'Hover, mục đang chọn trong menu', 'bg-accent text-accent-foreground'],
-  ['Gold', 'gold', 'Điểm nhấn hiếm: VIP, ưu tiên, số lượng trong giỏ', 'bg-gold text-white'],
-  ['Nền', 'background', 'Nền trang, hơi xanh để dịu mắt khi trực đêm', 'bg-background text-foreground border'],
-  ['Thẻ', 'card', 'Bề mặt thẻ, bảng, hộp thoại', 'bg-card text-card-foreground border'],
+  ['Teal #0A4C4B', 'primary', 'Màu chủ đạo (60%): nút chính, thanh đầu trang, liên kết', 'bg-primary text-primary-foreground'],
+  ['Ngà #F4EEDF', 'secondary', 'Nền giấy (25%): nền phụ, ngày cuối tuần, vùng nhóm', 'bg-secondary text-secondary-foreground'],
+  ['Teal nhạt', 'accent', 'Hover, mục đang chọn trong menu', 'bg-accent text-accent-foreground'],
+  ['Vàng #C9A24A', 'gold', 'Điểm nhấn (10%): VIP, ưu tiên. Không làm nền lớn', 'bg-gold text-ink'],
+  ['Nền', 'background', 'Nền trang, ngà rất nhạt để dịu mắt khi trực đêm', 'bg-background text-foreground border'],
+  ['Mực #1E2A2A', 'foreground', 'Chữ nội dung (5%) trên nền sáng', 'bg-ink text-ivory'],
 ] as const;
 const SEMANTIC = [
   ['success', 'Thành công, đã thu, đã kiểm', 'bg-success text-success-foreground'],
@@ -28,11 +28,12 @@ const SEMANTIC = [
   ['info', 'Thông tin, đã xác nhận', 'bg-info text-info-foreground'],
 ] as const;
 const TYPE = [
-  ['text-3xl font-display font-semibold', 'Lora 30/36 · tiêu đề trang', 'Le Garden Resort & Spa'],
-  ['text-xl font-display font-semibold', 'Lora 20/28 · tiêu đề khối', 'Phòng trống tối nay'],
-  ['text-base font-semibold', 'Be Vietnam Pro 16 đậm · tiêu đề thẻ', 'Folio phòng 204'],
-  ['text-sm', 'Be Vietnam Pro 14 · nội dung, bảng', 'Khách đến lúc 14:00, đã đặt cọc qua VietQR.'],
-  ['text-xs text-muted-foreground', 'Be Vietnam Pro 12 · chú thích', 'Ngày kinh doanh 07/12/2026'],
+  ['text-3xl font-display font-semibold', 'Montserrat SemiBold 30/36 · tiêu đề trang', 'Le Garden Resort & Spa Phú Quốc'],
+  ['text-xl font-display font-semibold', 'Montserrat SemiBold 20/28 · tiêu đề khối', 'Phòng trống tối nay'],
+  ['text-xs font-medium uppercase tracking-[0.09em] text-muted-foreground', 'Montserrat Medium, giãn 9% · nhãn', 'Ngày kinh doanh'],
+  ['text-sm', 'Montserrat Regular 14 · nội dung, bảng', 'Khách đến lúc 14:00, đã đặt cọc qua VietQR.'],
+  ['text-base font-bold tabular-nums', 'Montserrat Bold · số điện thoại', '+84 792 932 666'],
+  ['font-serif text-3xl font-semibold', 'Cormorant Garamond (đề xuất) · tiêu đề cảm xúc trang khách', 'Chào mừng quý khách'],
   ['text-2xl font-semibold tabular-nums', 'Số liệu · chữ số đều', '12.450.000'],
 ] as const;
 
@@ -54,11 +55,11 @@ export default function StyleGuide() {
     <div className="space-y-10">
       <PageHeader
         title="Quy chuẩn giao diện"
-        description="Tropical Boutique Hospitality gặp Modern SaaS: sang, ấm, nhưng thao tác nhanh. Tài liệu chi tiết ở docs/DESIGN.md."
+        description="Theo quy chuẩn thương hiệu Le Collection 1.0 (12/2026): sang, ấm, nhưng thao tác nhanh. Tài liệu chi tiết ở docs/BRAND_GUIDELINE.md và docs/DESIGN.md."
         actions={<><Button variant="outline">Hành động phụ</Button><Button><Plus />Hành động chính</Button></>}
       />
 
-      <Section title="Màu nền tảng" description="Lagoon (xanh đầm phá) là màu thương hiệu. Sand và sea glass làm nền. Gold chỉ dùng điểm xuyết, tối đa một chỗ trên mỗi màn hình.">
+      <Section title="Màu nền tảng" description="Quy chuẩn thương hiệu Le Collection 1.0: Teal 60, Ngà 25, Vàng 10, Mực 5. Vàng chỉ điểm xuyết, không làm nền lớn; chữ vàng trên teal chỉ dùng cho chữ lớn.">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {CORE.map(([name, token, use, cls]) => (
             <div key={token} className="overflow-hidden rounded-xl border bg-card">
@@ -77,13 +78,13 @@ export default function StyleGuide() {
         </div>
       </Section>
 
-      <Section title="Màu cơ sở" description="Mỗi cơ sở một màu, dùng cho chấm màu, chip lọc, viền trái thẻ và ô có khách trên lịch phòng. Dải 5 màu dưới thanh đầu trang là chữ ký của chuỗi.">
+      <Section title="Màu cơ sở" description="Theo quy chuẩn thương hiệu 1.0: Le Garden và Le Lodge chung xanh rừng #163626, Le Boutique và Villa Jardin chung san hô #F2795B (chữ nhỏ dùng #A8442C), Le Harmony san hô đậm #D9603F. Hai cơ sở cùng màu phân biệt bằng tên. Dải teal + vàng dưới thanh đầu trang là chữ ký của chuỗi.">
         <ul className="grid gap-2 sm:grid-cols-5">
           {Object.entries(PROPERTIES).map(([id, p]) => (
             <li key={id} className={cn('rounded-xl border border-l-4 bg-card p-3', p.border)}>
               <PropertyTag id={id} />
               <p className="mt-1 text-sm font-medium">{p.name}</p>
-              <code className="text-2xs text-muted-foreground">property-{p.short.toLowerCase()}</code>
+              <code className="text-2xs text-muted-foreground">{p.dot.replace(/^bg-/, '')}</code>
             </li>
           ))}
         </ul>
@@ -98,7 +99,7 @@ export default function StyleGuide() {
         </div>
       </Section>
 
-      <Section title="Chữ" description="Lora (có chân) cho tiêu đề, gợi chất boutique. Be Vietnam Pro cho mọi thứ còn lại: thiết kế cho tiếng Việt, dấu không bị chồng. Thang 1.2, số liệu dùng chữ số đều.">
+      <Section title="Chữ" description="Montserrat cho toàn bộ giao diện: SemiBold 600 cho tên và tiêu đề, Medium 500 cho nhãn, Regular 400 cho nội dung và bảng, Bold 700 cho số điện thoại. Cormorant Garamond (đề xuất, chưa chốt) chỉ dùng cho tiêu đề cảm xúc trên trang khách, luôn chữ số thẳng hàng. Thang 1.2, số liệu dùng chữ số đều.">
         <div className="divide-y rounded-xl border bg-card">
           {TYPE.map(([cls, meta, sample]) => (
             <div key={meta} className="grid gap-1 p-4 sm:grid-cols-[14rem_1fr] sm:items-baseline">
