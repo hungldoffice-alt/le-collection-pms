@@ -1,4 +1,4 @@
-import type { AuditService } from '../common/audit.service';
+import type { AuditService } from './audit.service';
 import type { Tx } from '../prisma/prisma.service';
 
 /**
