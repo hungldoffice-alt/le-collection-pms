@@ -1,21 +1,26 @@
 'use client';
 import { DateInput } from '@/components/pms/date-input';
 import { useState, useTransition } from 'react';
+import { VOUCHER_KIND_LABEL, VOUCHER_KINDS } from '@lc/shared';
+import { useConfirm } from '@/components/pms/confirm';
 import type { GiftVoucher, GiftVoucherDetail } from '@/lib/api';
 import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { lookupVoucher, sellVoucher, voidVoucher } from './actions';
+import { lookupVoucher, reinstateVoucher, sellVoucher, voidVoucher } from './actions';
 import { dmy, SALE_METHODS, STATUS_VI } from './labels';
 
 const Err = ({ msg }: { msg?: string }) => (msg ? <p className="text-sm text-destructive">{msg}</p> : null);
 
-export function SellForm({ propertyId }: { propertyId: string }) {
+export function SellForm({ propertyId, outlets }: { propertyId: string; outlets: { id: string; name: string }[] }) {
   const [pending, start] = useTransition();
   const [err, setErr] = useState('');
   const [sold, setSold] = useState<GiftVoucher | null>(null);
-  const [f, setF] = useState({ faceValue: '', expiresOn: '', buyerName: '', recipient: '', note: '', method: 'CASH', reference: '' });
-  const ok = /^\d+$/.test(f.faceValue) && Number(f.faceValue) >= 10000;
+  const blank = { faceValue: '', expiresOn: '', buyerName: '', recipient: '', note: '', method: 'CASH', reference: '', kind: 'STORED_VALUE' as (typeof VOUCHER_KINDS)[number], serviceName: '', outlets: [] as string[] };
+  const [f, setF] = useState(blank);
+  const pkg = f.kind === 'SERVICE_PACKAGE';
+  const ok = /^\d+$/.test(f.faceValue) && Number(f.faceValue) >= 10000 && (!pkg || f.serviceName.trim().length >= 3);
+  const others = outlets.filter((o) => o.id !== propertyId);
   const submit = () => start(async () => {
     setErr('');
     const r = await sellVoucher(propertyId, {
@@ -25,15 +30,20 @@ export function SellForm({ propertyId }: { propertyId: string }) {
       recipient: f.recipient.trim() || undefined,
       note: f.note.trim() || undefined,
       payments: [{ method: f.method, amount: f.faceValue, ...(f.reference.trim() ? { reference: f.reference.trim() } : {}) }],
+      kind: f.kind,
+      ...(pkg ? { serviceName: f.serviceName.trim() } : {}),
+      ...(f.outlets.length ? { participatingPropertyIds: [propertyId, ...f.outlets] } : {}),
     });
     if (r.error) return setErr(r.error);
     setSold(r.data!);
-    setF({ faceValue: '', expiresOn: '', buyerName: '', recipient: '', note: '', method: 'CASH', reference: '' });
+    setF(blank);
   });
   return (
     <div className="space-y-2 rounded-lg border border-border p-4">
       <h2 className="font-semibold">Bán phiếu mới</h2>
-      <label className="flex flex-col gap-1 text-sm">Mệnh giá (VND)<input className={ui.input} inputMode="numeric" value={f.faceValue} onChange={(e) => setF({ ...f, faceValue: e.target.value.replace(/\D/g, '') })} placeholder="500000" /></label>
+      <label className="flex flex-col gap-1 text-sm">Loại phiếu<select className={ui.input} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as (typeof VOUCHER_KINDS)[number] })}>{VOUCHER_KINDS.map((k) => <option key={k} value={k}>{VOUCHER_KIND_LABEL[k]}</option>)}</select></label>
+      {pkg && <label className="flex flex-col gap-1 text-sm">Dịch vụ trong gói<input className={ui.input} value={f.serviceName} onChange={(e) => setF({ ...f, serviceName: e.target.value })} placeholder="VD: Massage đá nóng 90 phút cho 2 người" /><span className="text-xs text-muted-foreground">Gói dùng một lần, trừ hết mệnh giá khi khách dùng.</span></label>}
+      <label className="flex flex-col gap-1 text-sm">{pkg ? 'Giá gói (VND)' : 'Mệnh giá (VND)'}<input className={ui.input} inputMode="numeric" value={f.faceValue} onChange={(e) => setF({ ...f, faceValue: e.target.value.replace(/\D/g, '') })} placeholder="500000" /></label>
       {ok && <p className="text-xs text-muted-foreground">{money(f.faceValue)} ₫</p>}
       <label className="flex flex-col gap-1 text-sm">Người mua<input className={ui.input} value={f.buyerName} onChange={(e) => setF({ ...f, buyerName: e.target.value })} /></label>
       <label className="flex flex-col gap-1 text-sm">Người nhận (in trên phiếu)<input className={ui.input} value={f.recipient} onChange={(e) => setF({ ...f, recipient: e.target.value })} /></label>
@@ -42,6 +52,15 @@ export function SellForm({ propertyId }: { propertyId: string }) {
         <label className="flex flex-col gap-1 text-sm">Thu bằng<select className={ui.input} value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })}>{SALE_METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
         <label className="flex flex-col gap-1 text-sm">Mã giao dịch<input className={ui.input} value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} disabled={f.method === 'CASH'} /></label>
       </div>
+      {others.length > 0 && (
+        <fieldset className="space-y-1 text-sm">
+          <legend>Dùng được tại</legend>
+          <p className="text-xs text-muted-foreground">Bỏ trống = mọi cơ sở cùng công ty. Chọn để giới hạn (luôn gồm cơ sở bán).</p>
+          {others.map((o) => (
+            <label key={o.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={f.outlets.includes(o.id)} onChange={(e) => setF({ ...f, outlets: e.target.checked ? [...f.outlets, o.id] : f.outlets.filter((x) => x !== o.id) })} />{o.name}</label>
+          ))}
+        </fieldset>
+      )}
       <label className="flex flex-col gap-1 text-sm">Ghi chú<input className={ui.input} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
       <button className={cn(ui.primary, 'w-full')} disabled={pending || !ok} onClick={submit}>Thu {ok ? `${money(f.faceValue)} ₫` : 'tiền'} và phát hành phiếu</button>
       <Err msg={err} />
@@ -95,6 +114,36 @@ export function VoidButton({ propertyId, id, code }: { propertyId: string; id: s
       <input autoFocus className="w-full rounded border border-border px-2 py-1 text-xs" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={`Lý do huỷ ${code} (hoàn tiền cho khách)`} />
       <div className="flex gap-2">
         <button className="rounded bg-destructive px-2 py-0.5 text-xs text-white disabled:opacity-50" disabled={pending || reason.trim().length < 3} onClick={() => start(async () => { const r = await voidVoucher(propertyId, id, reason.trim()); if (r.error) setErr(r.error); else setOpen(false); })}>Huỷ và hoàn tiền</button>
+        <button className="text-xs" onClick={() => setOpen(false)}>Thôi</button>
+      </div>
+      {err && <p className="text-xs text-destructive">{err}</p>}
+    </div>
+  );
+}
+
+/** Phase 150: khôi phục phiếu đã hết hạn (đảo bút toán thu nhập), cần FIN.VOUCHER */
+export function ReinstateButton({ propertyId, id, code, amount, minDate }: { propertyId: string; id: string; code: string; amount: string; minDate: string }) {
+  const [pending, start] = useTransition();
+  const [open, setOpen] = useState(false);
+  const [expiresOn, setExpiresOn] = useState('');
+  const [err, setErr] = useState('');
+  const ask = useConfirm();
+  if (!open) return <button className="text-xs underline" onClick={() => setOpen(true)}>Khôi phục</button>;
+  const go = async () => {
+    const r = await ask({ action: 'fin.voucher_reinstate', subject: `Phiếu ${code}`, details: [`Đảo ${money(amount)} ₫ đã ghi thu nhập, trả lại số dư cho phiếu`, `Hạn mới ${dmy(expiresOn)}`] });
+    if (!r?.reason) return;
+    start(async () => {
+      setErr('');
+      const x = await reinstateVoucher(propertyId, id, { expiresOn, reason: r.reason! });
+      if (x.error) setErr(x.error);
+      else setOpen(false);
+    });
+  };
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <div className="w-36"><DateInput className={ui.input} value={expiresOn} min={minDate} onChange={(e) => setExpiresOn(e.target.value)} aria-label="Hạn mới" /></div>
+      <div className="flex gap-2">
+        <button className={ui.small} disabled={pending || !expiresOn || expiresOn <= minDate} onClick={go}>Khôi phục</button>
         <button className="text-xs" onClick={() => setOpen(false)}>Thôi</button>
       </div>
       {err && <p className="text-xs text-destructive">{err}</p>}

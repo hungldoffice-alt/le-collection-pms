@@ -286,3 +286,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `PC.SPEC` | Danh mục quy chuẩn thương hiệu: thêm, sửa (phiên bản mới), ngừng quy chuẩn đồ vải, nội thất, vật liệu, thiết bị, cây cảnh; gắn mặt hàng kho với quy chuẩn |  |  |  |  |  |  |  |  |  |
 | `PC.SPEC.WAIVE` | Duyệt yêu cầu mua cho dự án cải tạo có mặt hàng lệch quy chuẩn thương hiệu |  |  |  |  |  |  |  |  |  |
 | `RM.SEGMENT` | Lợi nhuận góp theo phân khúc khách: doanh thu phòng trừ khuyến mãi, hoa hồng, chi phí biến đổi mỗi đêm phòng | ✓ |  | ✓ |  |  |  | ✓ |  |  |
+| `HK.LOSTFOUND.SAFE` | Đồ thất lạc giá trị cao: niêm phong cất két, mở niêm phong, trả khách / gửi chuyển phát có đối chiếu giấy tờ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `FIN.VOUCHER` | Phiếu quà tặng: xem nợ phiếu, phiếu hết hạn đã ghi nhận thu nhập; khôi phục phiếu hết hạn (đảo bút toán thu nhập) | ✓ |  | ✓ |  |  |  |  |  |  |
+| `HK.LOCK` | Khoá cửa thông minh: khai khoá theo phòng, nhập pin / tín hiệu, xử lý xong lỗi khoá để phòng được xếp lại | ✓ |  |  | ✓ |  |  |  |  |  |
+| `TAX.PROVISION` | Dự phòng thuế: GTGT phải nộp từng kỳ, TNDN tạm tính luỹ kế, khoản điều chỉnh chi phí không được trừ, giữ tiền nộp thuế trong dòng tiền 13 tuần | ✓ |  | ✓ |  |  |  |  |  |  |

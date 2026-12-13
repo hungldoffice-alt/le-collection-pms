@@ -19,7 +19,7 @@ type Obligation = {
 };
 type Permit = { id: string; propertyId: string; property: string; kind: string; name: string; docNumber: string | null; expiryDate: string; daysLeft: number };
 type Calendar = { from: string; to: string; today: string; entities: { entityKey: string; name: string; taxCode: string | null }[]; obligations: Obligation[]; permits: Permit[]; missingPermits: { propertyId: string; property: string; kind: string }[] };
-type ProfileRow = { entityKey: string; name: string; taxCode: string | null; saved: boolean; profile: { vatPeriod: string; pitPeriod: string; fctEnabled: boolean; siEnabled: boolean; fiscalYearEndMonth: number } };
+type ProfileRow = { entityKey: string; name: string; taxCode: string | null; saved: boolean; profile: { vatPeriod: string; pitPeriod: string; fctEnabled: boolean; siEnabled: boolean; fiscalYearEndMonth: number; citRateBp?: number | null } };
 
 function DueBadge({ o }: { o: Pick<Obligation, 'status' | 'daysLeft'> }) {
   if (o.status === 'COMPLETED') return <Badge variant="success">Đã nộp</Badge>;

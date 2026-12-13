@@ -113,18 +113,3 @@ export class BookServiceDto {
   @IsOptional() @IsString() @MaxLength(300) note?: string;
 }
 
-export class LostItemDto {
-  @IsString() propertyId!: string;
-  @IsString() @MinLength(2) @MaxLength(100) location!: string;
-  @IsOptional() @IsString() @MaxLength(20) roomNumber?: string;
-  @IsString() @MinLength(3) @MaxLength(500) description!: string;
-  @IsOptional() @IsString() @MaxLength(100) storedAt?: string;
-  @IsOptional() @IsString() @MaxLength(100) guestName?: string;
-  /** Thời điểm tìm thấy; mặc định bây giờ */
-  @IsOptional() @IsString() foundAt?: string;
-}
-export class CloseLostItemDto {
-  @IsIn(['RETURNED', 'DISPOSED']) status!: 'RETURNED' | 'DISPOSED';
-  @IsOptional() @IsString() @MaxLength(100) returnedTo?: string;
-  @IsString() @MinLength(3) @MaxLength(300) note!: string;
-}

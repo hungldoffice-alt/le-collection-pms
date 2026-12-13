@@ -65,3 +65,7 @@ export * from './maintenance-window';
 export * from './credit-exposure';
 export * from './brand-spec';
 export * from './segment-margin';
+export * from './lost-found';
+export * from './gift-voucher';
+export * from './lock-telemetry';
+export * from './tax-provision';

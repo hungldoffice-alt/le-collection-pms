@@ -2,7 +2,9 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestj
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm, OnPremise } from '../auth/decorators';
-import { SellVoucherDto, VoidVoucherDto } from './dto';
+
+const FIN = [Role.ACCOUNTANT, Role.MANAGER];
+import { ReinstateVoucherDto, SellVoucherDto, VoidVoucherDto } from './dto';
 import { VouchersService } from './vouchers.service';
 
 /** Thu ngân nhà hàng, spa, lễ tân, quản lý; kế toán xem */
@@ -39,5 +41,20 @@ export class VouchersController {
   @Perm('POS.VOUCHER.VOID')
   voidVoucher(@Param('propertyId') pid: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: VoidVoucherDto, @CurrentUser() u: AuthUser) {
     return this.vouchers.void(pid, id, dto.reason, u);
+  }
+
+  /** Phase 150: phiếu hết hạn đã ghi nhận thu nhập, phiếu sắp hết hạn */
+  @Allow(FIN, 'param:propertyId')
+  @Get('properties/:propertyId/gift-vouchers/breakage')
+  @Perm('FIN.VOUCHER')
+  breakage(@Param('propertyId') pid: string, @Query('from') from?: string, @Query('to') to?: string) {
+    return this.vouchers.breakageReport(pid, from, to);
+  }
+
+  @Allow(FIN, 'param:propertyId')
+  @Post('properties/:propertyId/gift-vouchers/:id/reinstate')
+  @Perm('FIN.VOUCHER')
+  reinstate(@Param('propertyId') pid: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReinstateVoucherDto, @CurrentUser() u: AuthUser) {
+    return this.vouchers.reinstate(pid, id, dto, u);
   }
 }

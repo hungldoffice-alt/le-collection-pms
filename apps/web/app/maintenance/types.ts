@@ -28,6 +28,8 @@ export interface WorkOrderRow {
   resultNote: string | null;
   /** Phase 107: thiết bị còn bảo hành lúc báo hỏng: hạn hãng phải phản hồi */
   warrantyRespondBy?: string | null;
+  /** Phase 151: HIGH = ưu tiên cao (khoá cửa pin yếu / mất kết nối sát giờ khách đến) */
+  priority?: 'NORMAL' | 'HIGH';
   asset: { code: string; name: string; location: string | null } | null;
 }
 /** Phase 107: phụ tùng thiết yếu của thiết bị */

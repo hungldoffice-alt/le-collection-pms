@@ -148,7 +148,7 @@ export class FolioService {
       if (a.amount <= 0n) throw new BadRequestException('Tiền cọc phải lớn hơn 0; hoàn cọc ghi số âm không đánh dấu cọc');
     }
     // Phiếu quà tặng: khoá phiếu, kiểm tra hiệu lực và số dư trước khi ghi
-    const voucherId = a.method === PaymentMethod.GIFT_VOUCHER ? await checkVoucherTx(tx, { amount: a.amount, voucherCode: a.voucherCode, reversalOfId: a.reversalOfId, businessDate: property.businessDate }) : null;
+    const voucherId = a.method === PaymentMethod.GIFT_VOUCHER ? await checkVoucherTx(tx, { amount: a.amount, voucherCode: a.voucherCode, reversalOfId: a.reversalOfId, businessDate: property.businessDate, propertyId: property.id }) : null;
     if (a.isDeposit && voucherId) throw new BadRequestException('Không nhận cọc bằng phiếu quà tặng');
     // Phase 131: điểm thưởng: khoá ví, trừ theo lô sắp hết hạn trước
     if (a.method === PaymentMethod.LOYALTY && a.isDeposit) throw new BadRequestException('Không nhận cọc bằng điểm thưởng');

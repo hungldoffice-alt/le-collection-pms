@@ -1,13 +1,16 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { FolioLineType, FolioStatus, GiftVoucherStatus, PaymentMethod, Prisma } from '@lc/db';
-import { addDays, fromDbDate, toDbDate } from '@lc/shared';
+import { FolioLineType, FolioStatus, GiftVoucherKind, GiftVoucherStatus, PaymentMethod, Prisma } from '@lc/db';
+import { addDays, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
 import { randomInt } from 'crypto';
 import { AuthUser } from '../auth/auth.types';
+import { LedgerService } from '../accounting/ledger.service';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
 import { FolioService } from '../folio/folio.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { SellVoucherDto } from './dto';
+import { breakageAccount } from './breakage';
+import { ReinstateVoucherDto, SellVoucherDto } from './dto';
+import { entityOfTx } from './redeem';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // bỏ I, O, 0, 1 cho dễ đọc
 const newCode = () => 'GV-' + Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
@@ -24,6 +27,7 @@ export class VouchersService {
     private readonly prisma: PrismaService,
     private readonly folio: FolioService,
     private readonly audit: AuditService,
+    private readonly ledger: LedgerService,
   ) {}
 
   async list(propertyId: string, q?: string, status?: string) {
@@ -37,11 +41,12 @@ export class VouchersService {
       orderBy: { createdAt: 'desc' },
       take: 300,
     });
-    const all = await this.prisma.giftVoucher.groupBy({ by: ['status'], where: { propertyId }, _sum: { balance: true, faceValue: true }, _count: { _all: true } });
+    const all = await this.prisma.giftVoucher.groupBy({ by: ['status'], where: { propertyId }, _sum: { balance: true, faceValue: true, breakageAmount: true }, _count: { _all: true } });
     const active = all.find((a) => a.status === GiftVoucherStatus.ACTIVE);
+    const expired = all.find((a) => a.status === GiftVoucherStatus.EXPIRED);
     return {
       vouchers: rows,
-      summary: { sold: all.filter((a) => a.status !== GiftVoucherStatus.VOID).reduce((n, a) => n + a._count._all, 0), outstanding: active?._sum.balance ?? 0n, activeCount: active?._count._all ?? 0 },
+      summary: { sold: all.filter((a) => a.status !== GiftVoucherStatus.VOID).reduce((n, a) => n + a._count._all, 0), outstanding: active?._sum.balance ?? 0n, activeCount: active?._count._all ?? 0, breakage: expired?._sum.breakageAmount ?? 0n, expiredCount: expired?._count._all ?? 0 },
     };
   }
 
@@ -63,23 +68,35 @@ export class VouchersService {
     if (face < MIN_FACE || face > MAX_FACE) throw new BadRequestException('Mệnh giá từ 10.000 đến 1.000.000.000 VND');
     const paid = dto.payments.reduce((a, p) => a + BigInt(p.amount), 0n);
     if (paid !== face) throw new BadRequestException(`Thu đủ đúng mệnh giá: đang ${paid.toLocaleString('vi-VN')} / ${face.toLocaleString('vi-VN')} VND`);
+    const kind = dto.kind === 'SERVICE_PACKAGE' ? GiftVoucherKind.SERVICE_PACKAGE : GiftVoucherKind.STORED_VALUE;
+    const serviceName = dto.serviceName?.trim() || null;
+    if (kind === GiftVoucherKind.SERVICE_PACKAGE && (!serviceName || serviceName.length < 3)) throw new BadRequestException('Phiếu gói dịch vụ: ghi tên dịch vụ (ví dụ Massage đá nóng 90 phút)');
+    const participating = [...new Set((dto.participatingPropertyIds ?? []).map((x) => x.trim()).filter(Boolean))];
     return this.prisma.$transaction(async (tx) => {
       const property = await lockPropertyShared(tx, propertyId);
+      // Phase 150: cơ sở áp dụng phải cùng pháp nhân với cơ sở bán
+      if (participating.length) {
+        const sellEntity = await entityOfTx(tx, propertyId);
+        const found = await tx.property.findMany({ where: { id: { in: participating } }, select: { id: true } });
+        if (found.length !== participating.length) throw new BadRequestException('Có cơ sở áp dụng không tồn tại');
+        for (const pid of participating) if ((await entityOfTx(tx, pid)) !== sellEntity) throw new BadRequestException(`Cơ sở ${pid} khác pháp nhân với cơ sở bán, không áp dụng phiếu được`);
+        if (!participating.includes(propertyId)) participating.unshift(propertyId);
+      }
       const bd = fromDbDate(property.businessDate);
       const expires = dto.expiresOn ?? addDays(bd, 365);
       if (expires <= bd) throw new BadRequestException('Hạn dùng phải sau ngày kinh doanh hiện tại');
       let code = newCode();
       while (await tx.giftVoucher.findUnique({ where: { code } })) code = newCode();
       const folio = await tx.folio.create({ data: { propertyId, label: `Phiếu quà tặng ${code}` } });
-      await this.folio.chargeTx(tx, { folioId: folio.id, property, department: 'GIFT_VOUCHER', gross: face, description: `Bán phiếu quà tặng ${code}${dto.recipient ? ` tặng ${dto.recipient}` : ''}`, sourceKey: `GV:${code}`, actor: u.username });
+      await this.folio.chargeTx(tx, { folioId: folio.id, property, department: 'GIFT_VOUCHER', gross: face, description: `Bán phiếu quà tặng ${code}${serviceName ? ` (${serviceName})` : ''}${dto.recipient ? ` tặng ${dto.recipient}` : ''}`, sourceKey: `GV:${code}`, actor: u.username });
       for (const p of dto.payments) {
         if (BigInt(p.amount) > 0n) await this.folio.payTx(tx, { folioId: folio.id, method: p.method as PaymentMethod, amount: BigInt(p.amount), reference: p.reference, actor: u.username });
       }
       await tx.folio.update({ where: { id: folio.id }, data: { status: FolioStatus.CLOSED, closedAt: new Date() } });
       const v = await tx.giftVoucher.create({
-        data: { code, propertyId, faceValue: face, balance: face, expiresOn: toDbDate(expires), buyerName: dto.buyerName?.trim() || null, recipient: dto.recipient?.trim() || null, note: dto.note?.trim() || null, saleFolioId: folio.id, createdBy: u.username },
+        data: { code, propertyId, faceValue: face, balance: face, expiresOn: toDbDate(expires), buyerName: dto.buyerName?.trim() || null, recipient: dto.recipient?.trim() || null, note: dto.note?.trim() || null, saleFolioId: folio.id, createdBy: u.username, kind, serviceName, participatingPropertyIds: participating },
       });
-      await this.audit.log(tx, { actor: u.username, propertyId, action: 'voucher.sell', entity: 'gift_voucher', entityId: v.id, after: { code, faceValue: face, expiresOn: expires, methods: dto.payments.map((p) => p.method) } });
+      await this.audit.log(tx, { actor: u.username, propertyId, action: 'voucher.sell', entity: 'gift_voucher', entityId: v.id, after: { code, faceValue: face, expiresOn: expires, methods: dto.payments.map((p) => p.method), kind, serviceName, participating } });
       return v;
     });
   }
@@ -118,5 +135,50 @@ export class VouchersService {
       await this.audit.log(tx, { actor: u.username, propertyId, action: 'voucher.void', entity: 'gift_voucher', entityId: id, before: { status: v.status, balance: v.balance }, after: { reason, refunded }, sensitive: true });
       return { ...done, refunded: String(refunded) };
     });
+  }
+
+  /**
+   * Phase 150: khôi phục phiếu đã hết hạn (khách xin gia hạn, chính sách chăm sóc khách): đảo bút toán thu nhập vào ngày kinh doanh
+   * hiện tại, trả lại số dư, đặt hạn mới. Kế toán / quản lý có FIN.VOUCHER, lý do bắt buộc, nhật ký nhạy cảm.
+   */
+  async reinstate(propertyId: string, id: string, dto: ReinstateVoucherDto, u: AuthUser) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM gift_vouchers WHERE id = ${id}::uuid FOR UPDATE`;
+      const v = await tx.giftVoucher.findUnique({ where: { id } });
+      if (!v || v.propertyId !== propertyId) throw new NotFoundException('Không có phiếu quà tặng');
+      if (v.status !== GiftVoucherStatus.EXPIRED || !v.breakageEntryId) throw new ConflictException({ statusCode: 409, code: 'VOUCHER_STATE', message: 'Chỉ khôi phục phiếu đã hết hạn và đã ghi nhận thu nhập' });
+      const property = await lockPropertyShared(tx, propertyId);
+      const bd = fromDbDate(property.businessDate) as IsoDate;
+      if (dto.expiresOn <= bd) throw new BadRequestException('Hạn mới phải sau ngày kinh doanh hiện tại');
+      const gl = await this.ledger.reverseTx(tx, v.breakageEntryId, bd, `Khôi phục phiếu ${v.code}: ${dto.reason.trim()}`, u.username, 'VOUCHER_BREAKAGE_REVERSAL');
+      const done = await tx.giftVoucher.update({
+        where: { id },
+        data: { status: GiftVoucherStatus.ACTIVE, balance: v.breakageAmount, breakageAmount: 0n, breakageAt: null, breakageEntryId: null, expiresOn: toDbDate(dto.expiresOn as IsoDate), reinstatedAt: new Date(), reinstatedBy: u.username, reinstateReason: dto.reason.trim() },
+      });
+      await this.audit.log(tx, { actor: u.username, propertyId, action: 'voucher.reinstate', entity: 'gift_voucher', entityId: id, before: { status: v.status, breakage: v.breakageAmount, expiresOn: fromDbDate(v.expiresOn) }, after: { status: 'ACTIVE', balance: v.breakageAmount, expiresOn: dto.expiresOn, reason: dto.reason.trim(), reversalVoucherNo: gl.voucherNo }, sensitive: true });
+      return { ...done, reversalVoucherNo: gl.voucherNo };
+    });
+  }
+
+  /** Phase 150: phiếu hết hạn đã ghi nhận thu nhập trong kỳ, và phiếu sắp hết hạn (30 ngày tới) còn số dư */
+  async breakageReport(propertyId: string, from?: string, to?: string) {
+    const prop = await this.prisma.property.findUniqueOrThrow({ where: { id: propertyId }, select: { businessDate: true } });
+    const bd = fromDbDate(prop.businessDate) as IsoDate;
+    const f = (from && /^\d{4}-\d{2}-\d{2}$/.test(from) ? from : `${bd.slice(0, 4)}-01-01`) as IsoDate;
+    const t = (to && /^\d{4}-\d{2}-\d{2}$/.test(to) ? to : bd) as IsoDate;
+    if (f > t) throw new BadRequestException('Từ ngày phải trước đến ngày');
+    const [expired, soon] = await Promise.all([
+      this.prisma.giftVoucher.findMany({ where: { propertyId, status: GiftVoucherStatus.EXPIRED, breakageAt: { gte: toDbDate(f), lte: toDbDate(t) } }, orderBy: { breakageAt: 'asc' }, take: 500 }),
+      this.prisma.giftVoucher.findMany({ where: { propertyId, status: GiftVoucherStatus.ACTIVE, balance: { gt: 0n }, expiresOn: { gte: toDbDate(bd), lte: toDbDate(addDays(bd, 30)) } }, orderBy: { expiresOn: 'asc' }, take: 500 }),
+    ]);
+    const ids = expired.map((v) => v.breakageEntryId).filter((x): x is string => !!x);
+    const entries = ids.length ? await this.prisma.glEntry.findMany({ where: { id: { in: ids } }, select: { id: true, voucherNo: true } }) : [];
+    return {
+      from: f, to: t, businessDate: bd, account: breakageAccount(),
+      expired: expired.map((v) => ({ id: v.id, code: v.code, kind: v.kind, serviceName: v.serviceName, faceValue: v.faceValue, breakage: v.breakageAmount, expiresOn: fromDbDate(v.expiresOn), breakageOn: v.breakageAt ? fromDbDate(v.breakageAt) : null, voucherNo: entries.find((e) => e.id === v.breakageEntryId)?.voucherNo ?? null })),
+      totalBreakage: expired.reduce((a, v) => a + v.breakageAmount, 0n),
+      expiringSoon: soon.map((v) => ({ id: v.id, code: v.code, kind: v.kind, serviceName: v.serviceName, balance: v.balance, expiresOn: fromDbDate(v.expiresOn), recipient: v.recipient })),
+      expiringBalance: soon.reduce((a, v) => a + v.balance, 0n),
+    };
   }
 }

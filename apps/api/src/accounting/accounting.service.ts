@@ -95,6 +95,8 @@ export class AccountingService {
     if (o.voucherType === 'KC') throw new ConflictException('Bút toán kết chuyển chỉ đảo bằng mở lại kỳ');
     if (o.source === 'ASSET' || o.source === 'DEPRECIATION') throw new ConflictException('Chứng từ tài sản / khấu hao: huỷ tại màn hình Tài sản');
     if (o.source === 'PAYROLL' || o.source === 'PAYROLL_PAY') throw new ConflictException('Chứng từ lương: huỷ tại màn hình Bảng lương');
+    // Phase 150: thu nhập phiếu hết hạn và chuyển 3387 giữa cơ sở gắn với trạng thái phiếu: khôi phục tại màn hình Phiếu quà tặng
+    if (o.source === 'VOUCHER_BREAKAGE' || o.source === 'VOUCHER_XFER') throw new ConflictException('Chứng từ phiếu quà tặng: khôi phục phiếu tại màn hình Phiếu quà tặng');
     // Kiểm soát hai người: người lập chứng từ không tự đảo chứng từ của mình
     assertMakerChecker([o.createdBy], u.username, 'GL_ENTRY_REVERSE', `chứng từ ${o.voucherNo} do tài khoản này lập, cần một người khác có quyền đảo thực hiện.`);
     const rid = await this.prisma.$transaction(async (tx) => {

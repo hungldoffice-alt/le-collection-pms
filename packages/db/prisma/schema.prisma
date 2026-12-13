@@ -158,6 +158,7 @@ model Room {
   occupants     StayOccupant[]
   assets        Asset[]
   upgradeOffers UpgradeOffer[]     @relation("UpgradeOfferRoom")
+  lock          RoomLock?
 
   @@unique([propertyId, number])
   @@index([roomTypeId]) // Phase 72: khoá ngoại có chỉ mục
@@ -2619,6 +2620,8 @@ enum LostItemStatus {
   HELD // đang giữ
   RETURNED // đã trả khách
   DISPOSED // đã thanh lý / chuyển từ thiện
+  SEALED_IN_SAFE // Phase 149: đồ giá trị cao đã niêm phong cất két
+  SHIPPED // Phase 149: đã gửi chuyển phát cho khách
 }
 
 /// Sổ đồ thất lạc (Lost & Found)
@@ -2641,8 +2644,48 @@ model LostItem {
   createdAt   DateTime       @default(now()) @map("created_at")
   property    Property       @relation(fields: [propertyId], references: [id])
 
+  /// Phase 149: nhóm đồ, ước giá; đồ giá trị cao (tiền, trang sức, điện tử, giấy tờ hoặc ≥ LOST_HIGH_VALUE_VND) theo quy trình két
+  category         String          @default("OTHER")
+  estimatedValue   BigInt?         @map("estimated_value")
+  highValue        Boolean         @default(false) @map("high_value")
+  /// tài khoản người nhặt (foundBy là họ tên hiển thị)
+  foundByUser      String?         @map("found_by_user")
+  /// đặt phòng trả phòng gần nhất (hoặc đang ở) của phòng nơi nhặt, tự tra khi ghi sổ
+  reservationId    String?         @map("reservation_id") @db.Uuid
+  matchKind        String?         @map("match_kind")
+  sealNo           String?         @map("seal_no")
+  sealedAt         DateTime?       @map("sealed_at")
+  sealedBy         String?         @map("sealed_by")
+  /// trả khách: loại giấy tờ + 4 ký tự cuối đã đối chiếu (không lưu số đầy đủ)
+  recipientIdType  String?         @map("recipient_id_type")
+  recipientIdLast4 String?         @map("recipient_id_last4")
+  releasedBy       String?         @map("released_by")
+  carrier          String?
+  trackingNo       String?         @map("tracking_no")
+  disposalMethod   String?         @map("disposal_method")
+  disposalRef      String?         @map("disposal_ref")
+  events           LostItemEvent[]
+
   @@index([propertyId, status])
   @@map("lost_items")
+}
+
+/// Phase 149: chuỗi giao nhận đồ thất lạc (chỉ thêm, không sửa / xoá). Ảnh là tệp LOST_FOUND niêm phong, mở qua đồ thất lạc.
+model LostItemEvent {
+  id       String   @id @default(uuid()) @db.Uuid
+  itemId   String   @map("item_id") @db.Uuid
+  kind     String
+  stage    String?
+  mediaId  String?  @map("media_id") @db.Uuid
+  sha256   String?
+  location String?
+  note     String?
+  actor    String
+  at       DateTime @default(now())
+  item     LostItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@index([itemId, at])
+  @@map("lost_item_events")
 }
 
 // ---------------------------------------------------------------- Kho và mua hàng (PR 35)
@@ -3502,6 +3545,13 @@ enum GiftVoucherStatus {
   ACTIVE // còn giá trị
   USED // đã dùng hết
   VOID // đã huỷ phiếu
+  EXPIRED // Phase 150: hết hạn, số dư đã ghi nhận vào thu nhập
+}
+
+/// Phase 150: phiếu giá trị trừ dần hoặc phiếu gói dịch vụ dùng một lần đúng mệnh giá
+enum GiftVoucherKind {
+  STORED_VALUE
+  SERVICE_PACKAGE
 }
 
 /// Phiếu quà tặng bán tại một cơ sở, dùng được ở mọi cơ sở trong chuỗi (một pháp nhân).
@@ -3525,21 +3575,35 @@ model GiftVoucher {
   voidReason  String?                 @map("void_reason")
   redemptions GiftVoucherRedemption[]
 
+  kind                     GiftVoucherKind @default(STORED_VALUE)
+  serviceName              String?         @map("service_name")
+  /// cơ sở dùng được phiếu (rỗng = mọi cơ sở cùng pháp nhân với cơ sở bán)
+  participatingPropertyIds String[]        @default([]) @map("participating_property_ids")
+  breakageAmount           BigInt          @default(0) @map("breakage_amount")
+  breakageAt               DateTime?       @map("breakage_at")
+  breakageEntryId          String?         @map("breakage_entry_id") @db.Uuid
+  reinstatedAt             DateTime?       @map("reinstated_at")
+  reinstatedBy             String?         @map("reinstated_by")
+  reinstateReason          String?         @map("reinstate_reason")
+
   @@index([propertyId, createdAt])
+  @@index([status, expiresOn])
   @@map("gift_vouchers")
 }
 
 /// Mỗi lần dùng phiếu = một khoản thanh toán GIFT_VOUCHER; huỷ thu ghi dòng âm trỏ về khoản gốc và hoàn số dư.
 model GiftVoucherRedemption {
-  id         String      @id @default(uuid()) @db.Uuid
-  voucherId  String      @map("voucher_id") @db.Uuid
-  paymentId  String      @unique @map("payment_id") @db.Uuid
-  propertyId String      @map("property_id")
-  amount     BigInt // âm = hoàn lại phiếu khi huỷ thu
-  createdAt  DateTime    @default(now()) @map("created_at")
-  createdBy  String?     @map("created_by")
-  voucher    GiftVoucher @relation(fields: [voucherId], references: [id])
-  payment    Payment     @relation(fields: [paymentId], references: [id])
+  id              String      @id @default(uuid()) @db.Uuid
+  voucherId       String      @map("voucher_id") @db.Uuid
+  paymentId       String      @unique @map("payment_id") @db.Uuid
+  propertyId      String      @map("property_id")
+  amount          BigInt // âm = hoàn lại phiếu khi huỷ thu
+  createdAt       DateTime    @default(now()) @map("created_at")
+  createdBy       String?     @map("created_by")
+  /// Phase 150: bút toán chuyển 3387 giữa cơ sở bán và cơ sở dùng phiếu (Night Audit cơ sở dùng)
+  transferEntryId String?     @map("transfer_entry_id") @db.Uuid
+  voucher         GiftVoucher @relation(fields: [voucherId], references: [id])
+  payment         Payment     @relation(fields: [paymentId], references: [id])
 
   @@index([voucherId])
   @@map("gift_voucher_redemptions")
@@ -4777,6 +4841,8 @@ enum MediaCategory {
   INCIDENT
   /// Phase 137: phiếu kết quả quan trắc nước thải, chứng từ chất thải nguy hại (bản scan), không bao giờ công khai
   ENVIRONMENT
+  /// Phase 149: ảnh đồ thất lạc (lúc tìm thấy, niêm phong, biên bản trả / gửi), niêm phong: chỉ mở qua sổ đồ thất lạc
+  LOST_FOUND
 }
 
 enum MediaStatus {
@@ -5263,6 +5329,8 @@ model WorkOrder {
   doneAt            DateTime?       @map("done_at")
   doneBy            String?         @map("done_by")
   resultNote        String?         @map("result_note")
+  /// Phase 151: NORMAL | HIGH (khoá cửa lỗi khi khách sắp đến)
+  priority          String          @default("NORMAL")
   asset             Asset?          @relation(fields: [assetId], references: [id], onDelete: Restrict)
 
   @@index([propertyId, status])
@@ -6491,6 +6559,8 @@ model StatutoryProfile {
   fctEnabled         Boolean      @default(false) @map("fct_enabled")
   siEnabled          Boolean      @default(true) @map("si_enabled")
   fiscalYearEndMonth Int          @default(12) @map("fiscal_year_end_month")
+  /// Phase 152: thuế suất TNDN đặt tay (điểm cơ bản); trống = theo doanh thu năm trước (Luật 67/2025/QH15)
+  citRateBp          Int?         @map("cit_rate_bp")
   isActive           Boolean      @default(true) @map("is_active")
   updatedAt          DateTime     @default(now()) @updatedAt @map("updated_at")
   updatedBy          String?      @map("updated_by")
@@ -7387,4 +7457,93 @@ model BrandSpec {
   @@unique([code, version])
   @@index([category, status])
   @@map("brand_specs")
+}
+
+// ---------------------------------------------------------------- Phase 151: khoá cửa thông minh, pin và kết nối
+
+/// Khoá của một phòng: tín hiệu cuối (pin, giờ nhận tín hiệu). Nguồn: webhook của hãng khoá, nhập tay, tải CSV.
+model RoomLock {
+  id              String          @id @default(uuid()) @db.Uuid
+  propertyId      String          @map("property_id")
+  roomId          String          @unique @map("room_id") @db.Uuid
+  deviceId        String          @map("device_id")
+  vendor          String?
+  batteryPct      Int?            @map("battery_pct")
+  lastHeartbeatAt DateTime?       @map("last_heartbeat_at")
+  lastSource      String?         @map("last_source")
+  isActive        Boolean         @default(true) @map("is_active")
+  createdBy       String?         @map("created_by")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  room            Room            @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  faults          RoomLockFault[]
+
+  @@unique([propertyId, deviceId])
+  @@map("room_locks")
+}
+
+/// Lỗi khoá (mất kết nối, pin yếu): mở phiếu kỹ thuật; chỉ kỹ thuật đóng được khi tín hiệu đã ổn. Mỗi loại một lỗi mở mỗi khoá.
+model RoomLockFault {
+  id                   String    @id @default(uuid()) @db.Uuid
+  lockId               String    @map("lock_id") @db.Uuid
+  propertyId           String    @map("property_id")
+  roomId               String    @map("room_id") @db.Uuid
+  kind                 String
+  batteryPct           Int?      @map("battery_pct")
+  priority             String    @default("NORMAL")
+  openedAt             DateTime  @default(now()) @map("opened_at")
+  escalatedAt          DateTime? @map("escalated_at")
+  arrivalReservationId String?   @map("arrival_reservation_id") @db.Uuid
+  workOrderId          String?   @map("work_order_id") @db.Uuid
+  clearedAt            DateTime? @map("cleared_at")
+  clearedBy            String?   @map("cleared_by")
+  clearNote            String?   @map("clear_note")
+  lock                 RoomLock  @relation(fields: [lockId], references: [id], onDelete: Restrict)
+
+  @@index([propertyId, clearedAt])
+  @@index([roomId, clearedAt])
+  @@map("room_lock_faults")
+}
+
+// ---------------------------------------------------------------- Phase 152: dự phòng thuế, giữ tiền nộp thuế
+
+/// Khoản điều chỉnh thu nhập tính thuế TNDN của pháp nhân trong năm tài chính (cộng chi phí không được trừ / trừ thu nhập miễn thuế).
+/// Không sửa, không xoá; huỷ có lý do.
+model TaxProvisionAdjustment {
+  id         String    @id @default(uuid()) @db.Uuid
+  entityKey  String    @map("entity_key")
+  fiscalYear Int       @map("fiscal_year")
+  kind       String
+  amount     BigInt
+  reason     String
+  ref        String?
+  createdBy  String    @map("created_by")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  voidedAt   DateTime? @map("voided_at")
+  voidedBy   String?   @map("voided_by")
+  voidReason String?   @map("void_reason")
+
+  @@index([entityKey, fiscalYear])
+  @@map("tax_provision_adjustments")
+}
+
+/// Nhắc chuẩn bị tiền nộp thuế T−10 ngày (mỗi kỳ nghĩa vụ một lần): số phải nộp, tiền hiện có, số thiếu dự kiến.
+model TaxFundingAlert {
+  id            String    @id @default(uuid()) @db.Uuid
+  obligationId  String    @unique @map("obligation_id") @db.Uuid
+  entityKey     String    @map("entity_key")
+  kind          String
+  period        String
+  dueDate       DateTime  @map("due_date") @db.Date
+  amount        BigInt
+  cashAvailable BigInt    @map("cash_available")
+  projectedCash BigInt?   @map("projected_cash")
+  shortfall     BigInt    @default(0)
+  severity      String
+  createdAt     DateTime  @default(now()) @map("created_at")
+  notifiedAt    DateTime? @map("notified_at")
+  ackAt         DateTime? @map("ack_at")
+  ackBy         String?   @map("ack_by")
+
+  @@index([entityKey, createdAt])
+  @@map("tax_funding_alerts")
 }
