@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// Phase 84: bản in giao khách (folio tạm tính, phiếu đăng ký, phiếu thu cọc) và khung in chung không được gõ cứng chữ tiếng Việt:
+// Phase 84: bản in giao khách (folio, folio tạm tính, phiếu đăng ký, phiếu thu cọc) và khung in chung không được gõ cứng chữ tiếng Việt:
 // nhãn phải lấy từ từ điển packages/shared/src/print-i18n.ts (vi / en). Bỏ qua chú thích và dòng có "i18n-ok" (thông báo cho nhân viên).
 import { readFileSync } from 'node:fs';
 
 const FILES = [
   'apps/web/components/pms/print-document.tsx',
   'apps/web/app/reservations/[id]/proforma/page.tsx',
+  'apps/web/app/reservations/[id]/folio/page.tsx',
   'apps/web/app/reservations/[id]/registration-card/page.tsx',
   'apps/web/app/reservations/[id]/deposit-receipt/page.tsx',
   'apps/web/app/reservations/[id]/stay-pass/page.tsx',

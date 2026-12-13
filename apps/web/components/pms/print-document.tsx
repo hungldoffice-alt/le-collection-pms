@@ -23,7 +23,8 @@ export function PrintLetterhead({ data, propertyId, lang = 'vi' }: { data: Print
   const c = data.company;
   return (
     // Kẻ Teal dưới tiêu đề kèm một đường Vàng mảnh; một số điện thoại chung, số cũ in nhầm không bao giờ in ra
-    <header className="lc-print-keep flex items-center gap-4 border-b-2 border-[#0A4C4B] pb-3 shadow-[0_3px_0_0_#C9A24A]" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}>
+    // print:!mt-0: hàng nút phía trên ẩn khi in nhưng vẫn là phần tử anh em, space-y sẽ đẩy tiêu đề xuống thêm một khoảng
+    <header className="lc-print-keep flex items-center gap-4 border-b-2 print:!mt-0 border-[#0A4C4B] pb-3 shadow-[0_3px_0_0_#C9A24A]" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={logo.src} alt="" width={logo.w} height={logo.h} className="h-14 w-auto shrink-0 print:h-12" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
       <div className="min-w-0 flex-1 text-xs leading-snug">
@@ -52,7 +53,7 @@ export function SignatureBlock({ roles, lang = 'vi' }: { roles: string[]; lang?:
         <div key={r} className="space-y-1">
           <p className="font-semibold">{r}</p>
           <p className="text-2xs italic text-muted-foreground">{printLabel(lang, 'signHint')}</p>
-          <div className="h-16" />
+          <div className="h-16 print:h-12" />
         </div>
       ))}
     </section>
@@ -84,7 +85,7 @@ export async function PrintDocument({
 }) {
   const data = header ?? (await loadPrintHeader(propertyId));
   return (
-    <article className={cn('lc-print-doc mx-auto max-w-4xl space-y-5 rounded-xl bg-card p-6 text-sm shadow-card print:max-w-none print:rounded-none print:p-0 print:shadow-none', className)}>
+    <article className={cn('lc-print-doc mx-auto max-w-4xl space-y-5 rounded-xl bg-card p-6 text-sm shadow-card print:max-w-none print:space-y-3 print:rounded-none print:p-0 print:shadow-none', className)}>
       <div className="flex flex-wrap justify-end gap-2 print:hidden" data-print="hide">{actions}<PrintButton /></div>
       <PrintLetterhead data={data} propertyId={propertyId} lang={lang} />
       <div className="text-center">
@@ -100,9 +101,12 @@ export async function PrintDocument({
         {meta && <div className="mt-1 text-xs text-muted-foreground">{meta}</div>}
       </div>
       {children}
-      {note && <div className="text-xs text-muted-foreground">{note}</div>}
-      <SignatureBlock roles={signatures} lang={lang} />
-      <footer className="border-t pt-2 text-2xs text-muted-foreground">{printLabel(lang, 'printedAt')} {fmtDateTime(new Date())} · {data.company.name}</footer>
+      {/* Ghi chú, ô ký, chân trang đi liền nhau và không đứng một mình đầu trang sau (globals.css .lc-print-tail) */}
+      <div className="lc-print-tail space-y-5 print:space-y-3">
+        {note && <div className="text-xs text-muted-foreground">{note}</div>}
+        <SignatureBlock roles={signatures} lang={lang} />
+        <footer className="border-t pt-2 text-2xs text-muted-foreground">{printLabel(lang, 'printedAt')} {fmtDateTime(new Date())} · {data.company.name}</footer>
+      </div>
     </article>
   );
 }

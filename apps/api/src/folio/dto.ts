@@ -59,6 +59,11 @@ export class VoidDto {
   @IsString() @MinLength(10, MONEY_REASON_MSG) reason: string;
 }
 
+/** Nhật ký in folio giao khách: ngôn ngữ bản in */
+export class PrintLogDto {
+  @IsOptional() @IsIn(['vi', 'en', 'both']) lang?: 'vi' | 'en' | 'both';
+}
+
 /** Chuyển dòng phát sinh / thanh toán sang folio khác cùng cơ sở (folio khác của khách, folio công ty, folio tổng đoàn, phòng khác). */
 export class TransferDto {
   @IsUUID() toFolioId: string;

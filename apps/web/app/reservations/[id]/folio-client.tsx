@@ -4,7 +4,7 @@ import { useConfirm } from '@/components/pms/confirm';
 import { useEffect, useState, useTransition } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRouter } from 'next/navigation';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Printer } from 'lucide-react';
 import { vnd, type FolioDetail } from '@/lib/api';
 import { Money } from '@/components/pms/layout';
 import { dm } from '@/lib/format';
@@ -142,7 +142,14 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                   <p className="w-full">Huỷ chỉ áp dụng cho dòng chưa chốt Night Audit; dòng đã chốt nhờ kế toán giảm trừ. Dòng đã chốt khi chuyển sẽ ghi một dòng âm và một dòng dương ở ngày hôm nay.</p>
                 </div>
               )}
-              <div className="flex justify-between border-t pt-2 text-sm font-medium"><span>Số dư</span><Money value={String(f.totals.balance)} /></div>
+              <div className="flex items-center justify-between gap-2 border-t pt-2 text-sm font-medium">
+                <span>Số dư</span>
+                <span className="flex items-center gap-3">
+                  {/* In folio giao khách: đã trả phòng là bản chốt, đang ở là bảng kê đến ngày kinh doanh */}
+                  <a href={`/reservations/${resId}/folio?f=${folioId}`} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-xs font-normal text-primary hover:underline"><Printer className="size-3.5" />In folio</a>
+                  <Money value={String(f.totals.balance)} />
+                </span>
+              </div>
               {locked && isOpen && <p className="text-xs text-muted-foreground">Khách đã trả phòng: không huỷ, chuyển dòng ở đây. Cần điều chỉnh thì nhờ kế toán giảm trừ.</p>}
               {isOpen && canPay && due > 0n && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">

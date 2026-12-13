@@ -462,11 +462,15 @@ export interface Movements {
 export interface MovementRow { id: string; code: string; status: ReservationStatus; channel: string; guest: string; nationality: string | null; checkIn: string; checkOut: string; nights: number; adults: number; children: number; rooms: string[]; agent: string | null; agentRef: string | null; event: string | null; note: string | null; eta: string | null; etd: string | null; arrivalFlight: string | null; departureFlight: string | null; pickup: boolean; dropoff: boolean; mealPlan: MealPlan; overbooked?: boolean; roomStatus: { number: string; hkStatus: HkStatus; ready: boolean }[]; departureCheck?: { number: string; checkedAt: string | null; by: string | null; note: string | null; result?: 'NO_CONSUMPTION' | 'CHARGED' | null; photoId?: string | null; requestedAt?: string | null }[] }
 export interface FolioDetail {
   id: string; label: string; status: 'OPEN' | 'CLOSED';
-  lines: { id: string; businessDate: string; type: string; department: string; description: string; quantity: number; gross: string; nightAuditId: string | null; reversalOfId: string | null; cancelled: boolean }[];
+  lines: { id: string; businessDate: string; type: string; department: string; description: string; quantity: number; gross: string; nightAuditId: string | null; reversalOfId: string | null; cancelled: boolean; net?: string; serviceCharge?: string; vat?: string; vatBp?: number; excise?: string; levy?: string }[];
   payments: { id: string; businessDate: string; method: string; amount: string; reference: string | null; nightAuditId: string | null; reversalOfId: string | null; isDeposit: boolean; cancelled: boolean; currency?: string; foreignAmount?: string | null; exchangeRate?: string | null }[];
   totals: { gross: string; paid: string; balance: string };
-  einvoice?: { einvoiceStatus: 'NOT_ISSUED' | 'ISSUED' | 'ADJUSTED' | 'CANCELLED'; pending: boolean; einvoiceSerial: string | null; einvoiceNumber: number | null; einvoiceIssuedAt: string | null };
+  einvoice?: { einvoiceStatus: 'NOT_ISSUED' | 'ISSUED' | 'ADJUSTED' | 'CANCELLED'; pending: boolean; einvoiceSerial: string | null; einvoiceNumber: number | null; einvoiceIssuedAt: string | null; einvoiceLookupCode?: string | null; einvoiceLookupUrl?: string | null };
+  /** Đơn vị nhận công nợ (khoản chuyển công nợ còn hiệu lực gần nhất), in trên folio giao khách */
+  billTo?: { name: string; taxCode: string | null; address: string | null } | null;
 }
+/** Nhật ký in folio: số lần đã in bản chốt */
+export interface FolioPrints { final: boolean; finalPrints: number; last: { at: string; actor: string | null } | null }
 
 export interface GuestRow { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; vip: string | null; tags: string[]; blacklisted: boolean; stays: number; nights: number; revenue: string; lastStay: string | null; nextStay: string | null }
 export interface GuestDuplicate { id: string; fullName: string; phone: string | null; email: string | null; reasons: ('PHONE' | 'EMAIL' | 'ID' | 'NAME_DOB' | 'NAME')[]; reservations: string[] }
