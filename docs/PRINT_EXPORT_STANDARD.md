@@ -2,7 +2,7 @@
 
 ## Bản in (web)
 - Khung chung `apps/web/components/pms/print-document.tsx`:
-  - `PrintDocument`: tiêu đề công ty (logo cơ sở, tên công ty, MST, địa chỉ, điện thoại) + tên cơ sở, tên chứng từ IN HOA (song ngữ khi gửi khách),
+  - `PrintDocument`: tiêu đề công ty (logo đứng của cơ sở, bản trong suốt, cao 18 mm khi in; tên công ty, MST, địa chỉ, điện thoại) + tên cơ sở, tên chứng từ IN HOA (song ngữ khi gửi khách),
     số chứng từ, ngày dd/mm/yyyy, nội dung, ô ký "(Ký, ghi rõ họ tên)", chân "In lúc dd/mm/yyyy HH:mm".
   - `PrintLetterhead`, `SignatureBlock`, `loadPrintHeader(propertyId)` cho trang có bố cục riêng.
   - Nút In chung: `components/pms/print-button.tsx`.
