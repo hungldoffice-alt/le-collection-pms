@@ -41,6 +41,32 @@ export function playChime(vol = 0.6) {
   });
 }
 
+/** Mở khoá âm thanh (gọi trong lúc người dùng bấm): trình duyệt chỉ cho phát tiếng sau một lần chạm */
+export function unlockAudio() {
+  audio();
+}
+
+/** Âm báo khẩn: ba tiếng ngắn đi lên, lặp hai lần (khác hẳn tiếng "ting-tong" thường) */
+export function playUrgent(vol = 0.8) {
+  const a = audio();
+  if (!a) return;
+  const t0 = a.currentTime + 0.02;
+  const notes: [number, number][] = [];
+  for (const base of [0, 0.75]) [[880, 0], [1108.7, 0.16], [1318.5, 0.32]].forEach(([f, d]) => notes.push([f, base + d]));
+  for (const [f, d] of notes) {
+    const o = a.createOscillator();
+    const g = a.createGain();
+    o.type = 'triangle';
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0 + d);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.001, vol * 0.55), t0 + d + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.14);
+    o.connect(g).connect(a.destination);
+    o.start(t0 + d);
+    o.stop(t0 + d + 0.16);
+  }
+}
+
 /** resetKey: bộ lọc đang xem (cơ sở, quầy…); đổi bộ lọc thì không coi là việc mới */
 export function NewWorkAlert({ ids, scope, label, resetKey = '', className }: { ids: string[]; scope: 'kitchen' | 'hk'; /** Câu thông báo, {n} là số việc mới */ label: string; resetKey?: string; className?: string }) {
   const toast = useToast();

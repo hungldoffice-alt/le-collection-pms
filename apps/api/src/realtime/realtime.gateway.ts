@@ -5,6 +5,9 @@ import { AuthGuard } from '../auth/auth.guard';
 import { can, type AuthUser } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { createRealtimeEmitter, realtimeRedisEnabled } from './redis-io.adapter';
+import { verifySpeakerKey } from './speaker-auth';
+import { LockdownState } from '../common/lockdown-state';
+import { Optional } from '@nestjs/common';
 
 /**
  * Kênh realtime (socket.io, namespace /realtime). Màn hình lễ tân, màn hình QR của khách và app buồng phòng
@@ -19,7 +22,27 @@ export class RealtimeGateway {
   constructor(
     private readonly auth: AuthGuard,
     private readonly prisma: PrismaService,
+    @Optional() private readonly lockdown?: LockdownState,
   ) {}
+
+  /**
+   * Máy loa thông báo (trang /loa) đăng ký bằng khoá riêng của máy, chỉ vào phòng "speaker:<id>" để nhận thông báo của
+   * chính nó. Khoá khẩn cấp đang bật thì không nhận.
+   */
+  @SubscribeMessage('speaker')
+  async speaker(@ConnectedSocket() socket: Socket, @MessageBody() body: { key?: string }) {
+    if (this.lockdown && (await this.lockdown.active())) return { ok: false, error: 'LOCKDOWN' };
+    const s = await verifySpeakerKey(this.prisma, body?.key);
+    if (!s) return { ok: false, error: 'SPEAKER_KEY_INVALID' };
+    await socket.join(`speaker:${s.id}`);
+    await this.prisma.announcementSpeaker.update({ where: { id: s.id }, data: { lastSeenAt: new Date() } }).catch(() => undefined);
+    return { ok: true, speakerId: s.id };
+  }
+
+  /** Thu hồi máy loa: ngắt ngay kết nối của máy đó */
+  disconnectSpeaker(speakerId: string) {
+    this.disconnectRoom(`speaker:${speakerId}`);
+  }
 
   /**
    * Phòng "pay:<ref>" và "stay:<mã QR phòng>" công khai (trang QR của khách; mã đủ dài để không đoán được). Phòng "folio:" và "property:" cần token đăng nhập

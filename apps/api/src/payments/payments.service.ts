@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { VoiceAnnouncer } from '../announcements/voice-announcer.service';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { BankTransactionStatus, FolioStatus, PaymentMethod, PaymentRequestStatus, Prisma } from '@lc/db';
 import { BANK_BINS, buildVietQr, findPaymentRef, newPaymentRef, reconcileVietQRPayment } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
@@ -31,6 +32,7 @@ export class PaymentsService {
     private readonly folio: FolioService,
     private readonly audit: AuditService,
     private readonly rt: RealtimeGateway,
+    @Optional() private readonly voice?: VoiceAnnouncer,
   ) {}
 
   async createRequest(folioId: string, amount?: string, actor?: string) {
@@ -92,6 +94,8 @@ export class PaymentsService {
     }
     if (result.event) {
       this.rt.emit(result.event.rooms, 'payment.received', result.event.payload);
+      const ev = result.event.payload;
+      void this.voice?.transferReceived({ propertyId: ev.propertyId, folioId: ev.folioId, amount: ev.amount, match: ev.match });
       // Khách chuyển thiếu / thừa so với mã QR: báo ngay màn lễ tân của cơ sở, không coi là đã thanh toán đủ
       const p = result.event.payload;
       if (p.match !== 'MATCHED_FULL') {

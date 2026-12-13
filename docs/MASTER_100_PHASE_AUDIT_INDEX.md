@@ -147,10 +147,10 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 | 102 | Tài chính và thuế | Giá đối thủ theo đêm, chỉ số ARI, cờ ngoài hành lang giá | #108 | Chờ gộp | hardening-27 |
 | 103 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Khung giá điện theo giờ, mẻ giặt / đóng chai chạy giờ cao điểm phải có lý do khẩn | #108 | Chờ gộp | hardening-27 |
 | 104 | Kiến trúc kỹ thuật | Chạy song song bộ tính giá / thuế mới, ghi chênh lệch, không ảnh hưởng người dùng | #108 | Chờ gộp | hardening-27 |
-| 105 | Vận hành nhiều cơ sở | Trạng thái khai báo lưu trú từng người (chưa / đã xuất file / đã khai), nhắc lễ tân 21:30 | PR này | Chờ gộp | hardening-28 |
-| 106 | Tài chính và thuế | Phòng miễn phí cho đoàn theo hợp đồng, chặn trả phòng khi vượt; thưởng sản lượng năm theo bậc, trích trước Nợ 521 / Có 3388 | PR này | Chờ gộp | hardening-28 |
-| 107 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Phụ tùng thiết yếu tối thiểu theo thiết bị, báo thiếu hằng ngày; bảo hành và hạn hãng phản hồi trên phiếu hỏng | PR này | Chờ gộp | hardening-28 |
-| 108 | Kiến trúc kỹ thuật | Bản sao CSDL ở vùng dự phòng, đồng bộ ảnh, thăng cấp có xác nhận, theo dõi độ trễ so RPO 5 phút / RTO 15 phút | PR này | Chờ gộp | hardening-28, DR_MULTI_REGION.md |
+| 105 | Vận hành nhiều cơ sở | Trạng thái khai báo lưu trú từng người (chưa / đã xuất file / đã khai), nhắc lễ tân 21:30 | #109 | Chờ gộp | hardening-28 |
+| 106 | Tài chính và thuế | Phòng miễn phí cho đoàn theo hợp đồng, chặn trả phòng khi vượt; thưởng sản lượng năm theo bậc, trích trước Nợ 521 / Có 3388 | #109 | Chờ gộp | hardening-28 |
+| 107 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Phụ tùng thiết yếu tối thiểu theo thiết bị, báo thiếu hằng ngày; bảo hành và hạn hãng phản hồi trên phiếu hỏng | #109 | Chờ gộp | hardening-28 |
+| 108 | Kiến trúc kỹ thuật | Bản sao CSDL ở vùng dự phòng, đồng bộ ảnh, thăng cấp có xác nhận, theo dõi độ trễ so RPO 5 phút / RTO 15 phút | #109 | Chờ gộp | hardening-28, DR_MULTI_REGION.md |
 
 ## Không làm theo quy tắc dự án (tóm tắt)
 

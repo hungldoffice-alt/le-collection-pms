@@ -24,6 +24,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-23',
+    date: '2026-12-12',
+    title: 'Phát thông báo ra loa bằng giọng nói',
+    prs: 'Phát thông báo ra loa',
+    items: [
+      { kind: 'Mới', text: 'Phát thông báo ra loa: gõ câu, chọn bộ phận (lễ tân, buồng phòng, bếp, kỹ thuật hoặc tất cả). Loa của bộ phận đó kêu chuông, đọc bằng giọng tiếng Việt và hiện chữ. Có hẹn giờ, đọc lặp 2 đến 3 lần, thông báo khẩn (chuông khác, màn hình đỏ).', roles: [FO, MG, HK, FNB] },
+      { kind: 'Mới', text: 'Nhật ký thông báo ghi ai gửi, lúc nào, loa nào đã nhận và đã đọc.', roles: [FO, MG, HK, FNB] },
+      { kind: 'Mới', text: 'Quản lý: dựng loa bằng máy tính nhỏ, TV box hoặc điện thoại cũ cắm ampli, mở trang /loa, nhập mã 6 số trên màn hình máy vào mục Máy loa. Máy loa không cần tài khoản nhân viên.', roles: [MG] },
+      { kind: 'Mới', text: 'Quản lý bật đọc tự động từng loại việc mới: phòng vừa trả cần dọn, khách gửi yêu cầu từ mã QR trong phòng, bếp có món mới, đặt phòng mới qua web, nhận chuyển khoản, báo hỏng cho kỹ thuật. Mặc định tắt.', roles: [MG] },
+      { kind: 'Lưu ý', text: 'Loa đặt ở sảnh, nhà hàng (khu khách) chỉ đọc câu người gửi chọn phát cho khách; không đọc tên khách, số tiền hay việc tự động.' },
+    ],
+  },
+  {
     id: '2026-12-12-22',
     date: '2026-12-12',
     title: 'Nhắc khai báo lưu trú 21:30, phòng miễn phí cho đoàn, phụ tùng thiết yếu và bảo hành thiết bị',

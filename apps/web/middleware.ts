@@ -20,7 +20,8 @@ function route(req: NextRequest) {
     headers.set('x-lc-guest', '1');
     return NextResponse.next({ request: { headers } });
   }
-  if (pathname.startsWith('/stay/') || pathname.startsWith('/survey/') || pathname.startsWith('/upgrade/')) {
+  // /loa: máy loa thông báo (TV box, máy tính nhỏ cắm ampli) không đăng nhập tài khoản nhân viên, ghép bằng mã 6 số
+  if (pathname.startsWith('/stay/') || pathname.startsWith('/survey/') || pathname.startsWith('/upgrade/') || pathname === '/loa') {
     const headers = new Headers(req.headers);
     headers.set('x-lc-guest', '1');
     return NextResponse.next({ request: { headers } });
