@@ -24,6 +24,21 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-32',
+    date: '2026-12-13',
+    title: 'Công nợ ngoại tệ, trung tâm danh tiếng, gói dùng dịch vụ ở cơ sở khác, chi phí hạ tầng mỗi phòng',
+    prs: 'Phase 141–144',
+    items: [
+      { kind: 'Mới', text: 'Công nợ đại lý tính bằng USD hoặc EUR: đặt tiền tệ thanh toán cho đại lý, hoá đơn ghi số ngoại tệ và tỷ giá. Khi thu tiền, nhập số ngoại tệ và tỷ giá ngân hàng; lúc cấn trừ máy tự tính chênh lệch tỷ giá lãi hoặc lỗ và ghi sổ.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Trang Công nợ có thêm tab Tỷ giá, đánh giá lại: xem số dư ngoại tệ còn mở theo tỷ giá mới (chỉ để xem, không ghi sổ) và tải Excel.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Trung tâm danh tiếng: đánh giá nhập tay hoặc tải tệp CSV được tự gắn chủ đề (phòng, sạch sẽ, nhân viên, ăn uống, spa, giá…). Đánh giá thấp phải có người liên hệ khách trong 30 phút, quá hạn máy báo quản lý.', roles: [FO, MG, SA] },
+      { kind: 'Thay đổi', text: 'Khảo sát sau lưu trú có điểm thấp được chuyển thành đánh giá cần khôi phục, hiện trong hàng chờ của trung tâm danh tiếng.', roles: [FO, MG, SA] },
+      { kind: 'Mới', text: 'Gói giá có thể kèm dịch vụ dùng ở cơ sở khác cùng công ty (ví dụ ở Boutique, dùng spa ở Garden). Mỗi đêm kiểm toán máy tạo phiếu quyền dùng; nhân viên cơ sở cung cấp bấm "Đã dùng" ở trang Quyền dùng gói, doanh thu được chuyển sang cơ sở đó.', roles: [FO, SPA, FNB, MG, AC] },
+      { kind: 'Lưu ý', text: 'Quyền dùng gói hết hạn sau ngày trả phòng; quản lý có thể huỷ quyền chưa dùng kèm lý do.', roles: [FO, SPA, FNB, MG] },
+      { kind: 'Mới', text: 'Ảnh kiểm tra cũ được nén nhỏ lại, hồ sơ pháp lý cũ chuyển sang kho lưu trữ giá rẻ (khi quản trị bật), mở xem vẫn như cũ. Trang Chi phí hạ tầng ghi chi phí máy chủ, sao lưu và chia cho từng cơ sở theo dung lượng và số phòng.', roles: [MG, AC] },
+    ],
+  },
+  {
     id: '2026-12-12-31',
     date: '2026-12-13',
     title: 'Sổ nước thải và chất thải nguy hại, tip điện tử chia theo giờ công, điều chuyển hàng trong cụm, tỉ trọng kênh',

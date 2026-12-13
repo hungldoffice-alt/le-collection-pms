@@ -2,7 +2,7 @@ import { DateInput } from '@/components/pms/date-input';
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { FileSpreadsheet } from 'lucide-react';
-import type { ArAccount, ArInvoiceRow, ArReceiptRow, ArStatement, CityLedgerQueue, Me, Property } from '@/lib/api';
+import type { ArAccount, ArFxRevaluation, ArInvoiceRow, ArReceiptRow, ArStatement, CityLedgerQueue, Me, Property } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { EmptyState, Money, PageHeader, Stat } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
@@ -15,9 +15,12 @@ import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { PrintButton } from '@/components/pms/print-button';
 import { loadPrintHeader, PrintLetterhead, SignatureBlock } from '@/components/pms/print-document';
-import { AccountEdit, ApplyForm, CompanyForm, ReceiptForm, TransferTable, UnapplyButton } from './ar-client';
+import { ExportButtons } from '@/components/pms/export-buttons';
+import { AccountEdit, ApplyForm, CompanyForm, FxConvertButton, ReceiptForm, TransferTable, UnapplyButton } from './ar-client';
 
-type SP = { tab?: string; agentId?: string; status?: string; property?: string; from?: string; to?: string; all?: string };
+type SP = { tab?: string; agentId?: string; status?: string; property?: string; from?: string; to?: string; all?: string; asOf?: string };
+/** số ngoại tệ kèm mã tiền: 1.234,5 USD */
+const fx = (v: string | null, c: string) => (v === null ? '' : `${Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} ${c}`);
 const KIND: Record<string, string> = { TA: 'Đại lý', TO: 'Lữ hành', OTA: 'OTA', CORPORATE: 'Công ty' };
 const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 
@@ -33,6 +36,7 @@ export default async function ArPage({ searchParams: sp }: { searchParams: SP })
     ...(books ? [['receipts', 'Thu tiền, cấn trừ']] : []),
     ...(books || front ? [['transfer', 'Chuyển công nợ']] : []),
     ...(books || sales ? [['statement', 'Sao kê']] : []),
+    ...(books ? [['fx', 'Tỷ giá, đánh giá lại']] : []),
   ] as [string, string][];
   if (!tabs.length) return <EmptyState title="Phần công nợ dành cho kế toán, kinh doanh, lễ tân và quản lý" />;
   const tab = tabs.some(([k]) => k === sp.tab) ? sp.tab! : tabs[0][0];
@@ -47,10 +51,11 @@ export default async function ArPage({ searchParams: sp }: { searchParams: SP })
       </div>
       <div className="print:hidden"><LinkTabs items={tabs.map(([k, label]) => ({ key: k, label, href: href(k) }))} active={tab} /></div>
       {tab === 'accounts' && <Accounts accounts={accounts} canEdit={books} canCreate={books || sales} />}
-      {tab === 'invoices' && <Invoices accounts={accounts} sp={sp} />}
+      {tab === 'invoices' && <Invoices accounts={accounts} sp={sp} canConvert={books} />}
       {tab === 'receipts' && <Receipts accounts={accounts} sp={sp} props={props.filter((p) => hasRooms(p.kind))} />}
       {tab === 'transfer' && <Transfer props={props.filter((p) => hasRooms(p.kind) && (me.roles.some((r) => r.propertyId === null) || me.roles.some((r) => r.propertyId === p.id)))} sp={sp} canAddPartner={books || sales} />}
       {tab === 'statement' && <Statement accounts={accounts} sp={sp} />}
+      {tab === 'fx' && <FxRevaluation sp={sp} />}
     </div>
   );
 }
@@ -69,7 +74,7 @@ function Accounts({ accounts, canEdit, canCreate }: { accounts: ArAccount[]; can
         <section className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full text-sm">
             <thead className="bg-muted text-left text-xs text-muted-foreground">
-              <tr><th className="px-3 py-2 font-medium">Đối tác</th><th className="px-3 py-2 font-medium">Loại</th><th className="px-3 py-2 text-right font-medium">Còn nợ</th><th className="px-3 py-2 text-right font-medium">Quá hạn</th><th className="px-3 py-2 text-right font-medium">Hạn mức</th><th className="px-3 py-2 font-medium">Hạn trả</th>{canEdit && <th />}</tr>
+              <tr><th className="px-3 py-2 font-medium">Đối tác</th><th className="px-3 py-2 font-medium">Loại</th><th className="px-3 py-2 text-right font-medium">Còn nợ</th><th className="px-3 py-2 text-right font-medium">Quá hạn</th><th className="px-3 py-2 text-right font-medium">Hạn mức</th><th className="px-3 py-2 font-medium">Hạn trả</th><th className="px-3 py-2 font-medium">Tiền tệ</th>{canEdit && <th />}</tr>
             </thead>
             <tbody>
               {rows.map((a) => (
@@ -80,7 +85,8 @@ function Accounts({ accounts, canEdit, canCreate }: { accounts: ArAccount[]; can
                   <td className={cn('px-3 py-2 text-right', a.overdue !== '0' && 'text-destructive')}><Money value={a.overdue} /></td>
                   <td className="px-3 py-2 text-right">{a.creditLimit === null ? <span className="text-muted-foreground">Không giới hạn</span> : <><Money value={a.creditLimit} /><div className={cn('text-xs', a.available?.startsWith('-') ? 'text-destructive' : 'text-muted-foreground')}>còn <Money value={a.available ?? '0'} /></div></>}</td>
                   <td className="px-3 py-2">{a.paymentTermDays} ngày</td>
-                  {canEdit && <td className="px-3 py-2"><AccountEdit id={a.id} creditLimit={a.creditLimit} paymentTermDays={a.paymentTermDays} /></td>}
+                  <td className="px-3 py-2">{a.billingCurrency}</td>
+                  {canEdit && <td className="px-3 py-2"><AccountEdit id={a.id} creditLimit={a.creditLimit} paymentTermDays={a.paymentTermDays} billingCurrency={a.billingCurrency} /></td>}
                 </tr>
               ))}
             </tbody>
@@ -92,7 +98,7 @@ function Accounts({ accounts, canEdit, canCreate }: { accounts: ArAccount[]; can
   );
 }
 
-async function Invoices({ accounts, sp }: { accounts: ArAccount[]; sp: SP }) {
+async function Invoices({ accounts, sp, canConvert }: { accounts: ArAccount[]; sp: SP; canConvert: boolean }) {
   const st = sp.status && ['OPEN', 'PAID', 'VOID'].includes(sp.status) ? sp.status : 'OPEN';
   const q = new URLSearchParams({ status: st, ...(sp.agentId ? { agentId: sp.agentId } : {}) });
   const rows = await api<ArInvoiceRow[]>(`/ar/invoices?${q}`);
@@ -124,9 +130,9 @@ async function Invoices({ accounts, sp }: { accounts: ArAccount[]; sp: SP }) {
                   <td className={cn('px-3 py-2 tabular-nums', i.status === 'OPEN' && i.dueDate.slice(0, 10) < today_ && 'text-destructive')}>{dmy(i.dueDate)}</td>
                   <td className="px-3 py-2">{i.agent.name}</td>
                   <td className="px-3 py-2">{i.reservationId ? <Link className="underline" href={`/reservations/${i.reservationId}`}>{i.guestName}</Link> : i.guestName}<div className="text-xs text-muted-foreground">{i.propertyId}</div></td>
-                  <td className="px-3 py-2 text-right"><Money value={i.amount} /></td>
-                  <td className="px-3 py-2 text-right"><Money value={i.open} />{i.allocations.length > 0 && <div className="text-xs text-muted-foreground">{i.allocations.map((a) => a.receipt.receiptNo).join(', ')}</div>}</td>
-                  <td className="px-3 py-2"><StatusBadge status={i.status === 'OPEN' ? 'UNPAID' : i.status === 'VOID' ? 'CANCELLED' : 'PAID'} /></td>
+                  <td className="px-3 py-2 text-right"><Money value={i.amount} />{i.currency !== 'VND' && <div className="whitespace-nowrap text-xs text-muted-foreground">{fx(i.foreignAmount, i.currency)} × {Number(i.invoicedFxRate).toLocaleString('vi-VN')}</div>}</td>
+                  <td className="px-3 py-2 text-right"><Money value={i.open} />{i.currency !== 'VND' && i.status === 'OPEN' && <div className="whitespace-nowrap text-xs text-muted-foreground">còn {fx(i.foreignOpen, i.currency)}</div>}{i.allocations.length > 0 && <div className="text-xs text-muted-foreground">{i.allocations.map((a) => a.receipt.receiptNo).join(', ')}</div>}</td>
+                  <td className="px-3 py-2"><StatusBadge status={i.status === 'OPEN' ? 'UNPAID' : i.status === 'VOID' ? 'CANCELLED' : 'PAID'} />{canConvert && i.status === 'OPEN' && i.currency === 'VND' && i.allocations.length === 0 && <div className="mt-1"><FxConvertButton id={i.id} invoiceNo={i.invoiceNo} amount={i.amount} /></div>}</td>
                 </tr>
               ))}
             </tbody>
@@ -163,21 +169,27 @@ async function Receipts({ accounts, sp, props }: { accounts: ArAccount[]; sp: SP
               <li key={r.id} className="space-y-2 rounded-xl border bg-card p-4 text-sm">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="font-medium"><span className="tabular-nums">{r.receiptNo}</span> · {r.agent.name}</span>
-                  <span className="tabular-nums">{dmy(r.date)} · {r.method === 'CASH' ? 'Tiền mặt' : 'Ngân hàng'} · <Money value={r.amount} /></span>
+                  <span className="tabular-nums">{dmy(r.date)} · {r.method === 'CASH' ? 'Tiền mặt' : 'Ngân hàng'} · <Money value={r.amount} />{r.currency !== 'VND' && <> ({fx(r.foreignAmount, r.currency)} × {Number(r.settledFxRate).toLocaleString('vi-VN')})</>}</span>
                 </div>
                 {r.description && <p className="text-muted-foreground">{r.description}</p>}
                 {r.allocations.length > 0 && (
                   <ul className="divide-y rounded-md border">
                     {r.allocations.map((a) => (
                       <li key={a.id} className={cn('flex items-center justify-between gap-2 px-3 py-1.5', a.unappliedAt && 'text-muted-foreground line-through')}>
-                        <span>Cấn trừ {a.invoice.invoiceNo}</span>
-                        <span className="flex items-center gap-3"><Money value={a.amount} />{!a.unappliedAt && <UnapplyButton id={a.id} />}</span>
+                        <span>Cấn trừ {a.invoice.invoiceNo}{a.foreignAmount && <span className="text-muted-foreground"> · {fx(a.foreignAmount, r.currency)}</span>}{a.fxDiff !== '0' && <span className={cn('ml-1 text-xs', a.fxDiff.startsWith('-') ? 'text-destructive' : 'text-success')}>{a.fxDiff.startsWith('-') ? 'lỗ' : 'lãi'} tỷ giá <Money value={a.fxDiff.replace('-', '')} /></span>}</span>
+                        <span className="flex items-center gap-3"><Money value={a.receiptAmount ?? a.amount} />{!a.unappliedAt && <UnapplyButton id={a.id} />}</span>
                       </li>
                     ))}
                   </ul>
                 )}
-                <div className="flex justify-between text-xs text-muted-foreground"><span>Đã cấn trừ <Money value={r.applied} /></span><span>Chưa cấn trừ <Money value={r.unapplied} /></span></div>
-                {agentId && r.unapplied !== '0' && open.length > 0 && <ApplyForm receiptId={r.id} free={r.unapplied} invoices={open.map((i) => ({ id: i.id, label: `${i.invoiceNo} · ${i.guestName ?? ''} · còn ${Number(i.open).toLocaleString('vi-VN')}`, open: i.open }))} />}
+                <div className="flex justify-between text-xs text-muted-foreground"><span>Đã cấn trừ <Money value={r.applied} /></span><span>Chưa cấn trừ <Money value={r.unapplied} />{r.currency !== 'VND' && <> ({fx(r.foreignUnapplied, r.currency)})</>}</span></div>
+                {agentId && r.unapplied !== '0' && (() => {
+                  const same = open.filter((i) => i.currency === r.currency);
+                  if (!same.length) return r.currency !== 'VND' && open.length > 0 ? <p className="text-xs text-muted-foreground">Không có hoá đơn {r.currency} nào còn nợ để cấn trừ phiếu này.</p> : null;
+                  return r.currency === 'VND'
+                    ? <ApplyForm receiptId={r.id} free={r.unapplied} invoices={same.map((i) => ({ id: i.id, label: `${i.invoiceNo} · ${i.guestName ?? ''} · còn ${Number(i.open).toLocaleString('vi-VN')}`, open: i.open }))} />
+                    : <ApplyForm receiptId={r.id} currency={r.currency} free={r.foreignUnapplied ?? '0'} invoices={same.map((i) => ({ id: i.id, label: `${i.invoiceNo} · ${i.guestName ?? ''} · còn ${fx(i.foreignOpen, i.currency)}`, open: i.foreignOpen ?? '0' }))} />;
+                })()}
               </li>
             ))}
           </ul>
@@ -276,6 +288,52 @@ async function Statement({ accounts, sp }: { accounts: ArAccount[]; sp: SP }) {
           <div className="hidden print:block"><SignatureBlock roles={['Xác nhận của đối tác', 'Kế toán công nợ', 'Kế toán trưởng']} /></div>
         </article>
       )}
+    </div>
+  );
+}
+
+/** Phase 141: đánh giá lại số dư công nợ ngoại tệ theo tỷ giá kế toán nhập cho ngày chọn. Chỉ để đối chiếu, không ghi sổ. */
+async function FxRevaluation({ sp }: { sp: SP }) {
+  const asOf = sp.asOf && /^\d{4}-\d{2}-\d{2}$/.test(sp.asOf) ? sp.asOf : today();
+  const r = await api<ArFxRevaluation>(`/ar/fx-revaluation?asOf=${asOf}`);
+  const sum = (k: 'gain' | 'loss') => r.totals.reduce((a, t) => a + BigInt(t[k]), 0n).toString();
+  return (
+    <div className="space-y-3">
+      <form className="flex flex-wrap items-end gap-3" action="/ar">
+        <input type="hidden" name="tab" value="fx" />
+        <label className="text-xs text-muted-foreground">Ngày đánh giá<div className="w-36"><DateInput name="asOf" defaultValue={asOf} className={ui.input} /></div></label>
+        <button className={ui.ghost}>Xem</button>
+        <ExportButtons className="ml-auto" href={`/ar/fx-revaluation.xlsx?asOf=${asOf}`} />
+      </form>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Lãi tỷ giá đã thực hiện từ đầu năm" value={<Money value={r.realizedYtd} />} />
+        <Stat label="Lãi chưa thực hiện" value={<Money value={sum('gain')} />} />
+        <Stat label="Lỗ chưa thực hiện" value={<Money value={sum('loss')} />} />
+        <Stat label="Tỷ giá cuối kỳ" value={<span className="text-sm">{r.totals.length ? r.totals.map((t) => `${t.currency} ${t.closingRate ? Number(t.closingRate).toLocaleString('vi-VN') : 'chưa có'}`).join(' · ') : 'Không có số dư ngoại tệ'}</span>} />
+      </div>
+      {r.totals.some((t) => t.missingRate) && <Alert variant="destructive">Chưa có tỷ giá {r.totals.filter((t) => t.missingRate).map((t) => t.currency).join(', ')} cho ngày {dmy(asOf)} hoặc 7 ngày trước đó: nhập ở <Link className="underline" href="/rates?tab=fx">Giá, tỷ giá</Link>.</Alert>}
+      {r.rows.length === 0 ? <EmptyState title="Không có hoá đơn hay tiền thu ngoại tệ nào còn số dư" /> : (
+        <div className="overflow-x-auto rounded-xl border bg-card">
+          <table className="w-full text-sm">
+            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Chứng từ</th><th className="px-3 py-2 font-medium">Đối tác</th><th className="px-3 py-2 font-medium">Ngày</th><th className="px-3 py-2 text-right font-medium">Số dư ngoại tệ</th><th className="px-3 py-2 text-right font-medium">Tỷ giá ghi sổ</th><th className="px-3 py-2 text-right font-medium">Số dư VND</th><th className="px-3 py-2 text-right font-medium">Tỷ giá cuối kỳ</th><th className="px-3 py-2 text-right font-medium">Lãi (+) / lỗ (−)</th></tr></thead>
+            <tbody>
+              {r.rows.map((x) => (
+                <tr key={x.id} className="border-t">
+                  <td className="px-3 py-2"><span className="tabular-nums">{x.no}</span><div className="text-xs text-muted-foreground">{x.kind === 'INVOICE' ? 'Hoá đơn còn phải thu' : 'Tiền thu chưa cấn trừ'}</div></td>
+                  <td className="px-3 py-2">{x.agent}</td>
+                  <td className="px-3 py-2 tabular-nums">{dmy(x.date)}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{fx(x.openForeign, x.currency)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{Number(x.bookRate).toLocaleString('vi-VN')}</td>
+                  <td className="px-3 py-2 text-right"><Money value={x.openVnd} /></td>
+                  <td className="px-3 py-2 text-right tabular-nums">{x.closingRate ? Number(x.closingRate).toLocaleString('vi-VN') : '—'}</td>
+                  <td className={cn('px-3 py-2 text-right', x.diff?.startsWith('-') ? 'text-destructive' : x.diff && x.diff !== '0' ? 'text-success' : '')}>{x.diff === null ? '—' : <Money value={x.diff} />}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="text-2xs text-muted-foreground">Chênh lệch đã thực hiện ghi ngay khi cấn trừ (lãi 515, lỗ 635). Bảng này chỉ tính chênh lệch chưa thực hiện để kế toán đối chiếu cuối kỳ; việc ghi TK 413 theo Thông tư 99/2025 do kế toán trưởng quyết định, phần mềm không tự ghi.</p>
     </div>
   );
 }

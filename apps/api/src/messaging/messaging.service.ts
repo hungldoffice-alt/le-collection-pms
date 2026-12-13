@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { RedisService } from '../redis/redis.service';
 import type { CreateTemplateDto, SurveyDto, TemplateDto } from './dto';
+import { recordSurveyReviewTx } from '../reputation/hub';
 import { EmailProvider, WhatsAppProvider, ZnsProvider, type SendResult } from './providers';
 import { TEMPLATE_VARS, e164, isEmail, mask, render, stripDeepLinks, vnMobile, type TemplateVars } from './render';
 
@@ -337,7 +338,13 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
     if (s.expiresAt < new Date()) throw new GoneException('Khảo sát đã hết hạn');
     if (!(await this.redis.rateLimit(`survey:${token}`, 10, 600))) throw new ConflictException('Thử lại sau ít phút');
     const needsAttention = dto.rating < 4 || (dto.recommend !== undefined && dto.recommend <= 6);
-    const n = await this.prisma.staySurvey.updateMany({ where: { id: s.id, submittedAt: null }, data: { rating: dto.rating, recommend: dto.recommend ?? null, comment: dto.comment?.trim() || null, submittedAt: new Date(), needsAttention } });
+    const submittedAt = new Date();
+    const n = await this.prisma.$transaction(async (tx) => {
+      const c = await tx.staySurvey.updateMany({ where: { id: s.id, submittedAt: null }, data: { rating: dto.rating, recommend: dto.recommend ?? null, comment: dto.comment?.trim() || null, submittedAt, needsAttention } });
+      // Phase 142: khảo sát vào trung tâm danh tiếng (gắn đặt phòng); điểm thấp mở việc khôi phục 30 phút
+      if (c.count) await recordSurveyReviewTx(tx, { id: s.id, propertyId: s.propertyId, reservationId: s.reservationId, rating: dto.rating, comment: dto.comment?.trim() || null, submittedAt });
+      return c;
+    });
     if (!n.count) throw new ConflictException('Quý khách đã gửi khảo sát này. Cảm ơn quý khách!');
     if (needsAttention) {
       // Phase 30: điểm thấp → báo riêng cho quản lý (realtime, nhật ký, webhook nếu cấu hình), không mời đánh giá công khai
@@ -395,6 +402,8 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
     if (s.handledAt) throw new ConflictException('Khảo sát đã được xử lý');
     return this.prisma.$transaction(async (tx) => {
       const out = await tx.staySurvey.update({ where: { id }, data: { handledAt: new Date(), handledBy: user.username, handleNote: note.trim() } });
+      // Phase 142: việc khôi phục của khảo sát này đóng cùng (cần ghi cách xử lý từ 10 ký tự)
+      if (note.trim().length >= 10) await tx.guestReview.updateMany({ where: { surveyId: id, recoveryStatus: { in: ['UNANSWERED', 'OUTREACH_SENT'] } }, data: { recoveryStatus: 'RESOLVED', resolvedAt: new Date(), resolvedBy: user.username, resolutionNote: note.trim() } });
       await this.audit.log(tx, { actor: user.username, propertyId: s.propertyId, action: 'stay_survey.handle', entity: 'stay_survey', entityId: id, after: { note } });
       return out;
     });

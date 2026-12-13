@@ -15,6 +15,7 @@ import { chargeFee, quoteFee } from '../reservations/cancel-fee';
 import { postNightAuditTx } from '../accounting/accounting.service';
 import { LedgerService } from '../accounting/ledger.service';
 import { postEventChargesTx } from '../mice/posting';
+import { createEntitlementsTx, expireEntitlementsTx } from '../rates/package-entitlements';
 import { SELLABLE_ROOM, SOLD_NIGHT } from '../common/sellable';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD', LE_HARMONY: 'HMN' };
@@ -199,6 +200,7 @@ export class NightAuditService {
       orderBy: { code: 'asc' },
     });
     let roomChargesPosted = 0;
+    let entitlementsCreated = 0;
     for (const r of inHouse) {
       const folio = r.folios[0] ?? (await tx.folio.create({ data: { propertyId, reservationId: r.id, label: 'Khách' } }));
       const night = `${bdIso.slice(8, 10)}/${bdIso.slice(5, 7)}`;
@@ -232,7 +234,9 @@ export class NightAuditService {
           const sourceKey = `PKG:${r.id}:${p.id}:${bdIso}`;
           if (amt <= 0n || (await tx.folioLine.findUnique({ where: { sourceKey } }))) continue;
           const to = await routeFolioTx(tx, r.id, 'ROOM', folio.id);
-          await this.folio.chargeTx(tx, { folioId: to.folioId, property: prop, department: p.department as DepartmentCode, gross: amt, description: `${to.routed ? `${r.guest.fullName}: ` : ''}${p.name} (gói ${r.ratePlan!.code}) đêm ${night}`, sourceKey, actor: actor ?? 'night-audit' });
+          const line = await this.folio.chargeTx(tx, { folioId: to.folioId, property: prop, department: p.department as DepartmentCode, gross: amt, description: `${to.routed ? `${r.guest.fullName}: ` : ''}${p.name} (gói ${r.ratePlan!.code}) đêm ${night}`, sourceKey, actor: actor ?? 'night-audit' });
+          // Phase 143: thành phần do cơ sở anh em cung cấp sinh lượt quyền dùng (doanh thu chuyển khi cơ sở đó phục vụ)
+          if (p.deliveryPropertyId && p.deliveryPropertyId !== propertyId) entitlementsCreated += await createEntitlementsTx(tx, { line, pkg: p, reservationId: r.id, checkOut: fromDbDate(r.checkOut), sellingPropertyId: propertyId });
         }
       }
       // Phụ thu giường phụ mỗi đêm
@@ -247,6 +251,8 @@ export class NightAuditService {
 
     // Doanh thu tiệc, sự kiện (BEO) của các buổi hôm nay chưa ghi: vào folio tổng của sự kiện đã chốt
     const events = await postEventChargesTx(tx, this.folio, prop, actor ?? 'night-audit');
+    // Phase 143: lượt gói liên cơ sở quá hạn chưa dùng: hết hạn, doanh thu ở lại cơ sở bán
+    const entitlementsExpired = await expireEntitlementsTx(tx, propertyId, bdIso);
 
     // Phòng có khách qua đêm nay cần dọn vào sáng mai (kể cả phòng con của villa nguyên căn).
     const stayRooms = await tx.roomNight.findMany({ where: { propertyId, night: bd, reservationRoom: { reservation: { status: ReservationStatus.CHECKED_IN } } }, select: { roomId: true } });
@@ -297,6 +303,8 @@ export class NightAuditService {
       businessDate: bdIso,
       noShows,
       roomChargesPosted,
+      entitlementsCreated,
+      entitlementsExpired,
       eventChargesPosted: events.lines,
       eventRevenue: events.gross,
       roomsMarkedDirty: markedDirty,

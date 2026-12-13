@@ -9,7 +9,7 @@ import { attachment, exportFilename, XLSX_TYPE } from '../common/xlsx';
 import { AuditService } from '../common/audit.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { AR_ROLES, ArService } from './ar.service';
-import { AccountUpdateDto, ApplyDto, CompanyDto, InvoiceQuery, ReceiptDto, TransferDto } from './dto';
+import { AccountUpdateDto, ApplyDto, CompanyDto, FxConvertDto, FxRevaluationQuery, InvoiceQuery, ReceiptDto, TransferDto } from './dto';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const VIEW: Role[] = [...AR_ROLES, Role.SALES];
@@ -68,6 +68,37 @@ export class ArController {
   @Perm('AR.PAYMENT')
   unapply(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
     return this.ar.unapply(id, u);
+  }
+
+  // Phase 141: hoá đơn ngoại tệ, đánh giá lại tỷ giá
+  @Post('ar/invoices/:id/currency')
+  @Allow(AR_ROLES, 'any')
+  @Perm('AR.FX')
+  convert(@Param('id', ParseUUIDPipe) id: string, @Body() dto: FxConvertDto, @CurrentUser() u: AuthUser) {
+    return this.ar.convertInvoice(id, dto, u);
+  }
+  @Get('ar/fx-revaluation')
+  @Allow(AR_ROLES, 'any')
+  @Perm('AR.FX')
+  revaluation(@Query() q: FxRevaluationQuery) {
+    return this.ar.revaluation(q.asOf);
+  }
+  @Get('ar/fx-revaluation.xlsx')
+  @Allow(AR_ROLES, 'any')
+  @Perm('AR.FX')
+  async revaluationXlsx(@Query() q: FxRevaluationQuery, @CurrentUser() u: AuthUser, @Res() res: Response) {
+    const r = await this.ar.revaluation(q.asOf);
+    const buf = await this.ex.xlsxBuffer({ module: 'DANH_GIA_LAI_TY_GIA', title: 'Đánh giá lại số dư công nợ ngoại tệ', date: r.asOf, table: {
+      title: 'Đánh giá lại số dư công nợ ngoại tệ',
+      subtitle: `Ngày ${fmtDate(r.asOf)} · ${r.totals.map((t) => `${t.currency} ${t.closingRate ?? 'chưa có tỷ giá'}`).join(' · ')} · Chỉ để đối chiếu, chưa ghi sổ (TK 413)`,
+      columns: [{ key: 'kind', label: 'Loại' }, { key: 'no', label: 'Số chứng từ' }, { key: 'agent', label: 'Đối tác' }, { key: 'date', label: 'Ngày', type: 'date' }, { key: 'currency', label: 'Tiền tệ' }, { key: 'openForeign', label: 'Số dư ngoại tệ' }, { key: 'bookRate', label: 'Tỷ giá ghi sổ' }, { key: 'openVnd', label: 'Số dư VND theo sổ', type: 'money' }, { key: 'closingRate', label: 'Tỷ giá cuối kỳ' }, { key: 'revaluedVnd', label: 'VND đánh giá lại', type: 'money' }, { key: 'diff', label: 'Lãi (+) / lỗ (−)', type: 'money' }],
+      rows: r.rows.map((x) => ({ ...x, kind: x.kind === 'INVOICE' ? 'Hoá đơn còn phải thu' : 'Tiền thu chưa cấn trừ' })),
+      totals: { kind: 'Cộng', diff: r.rows.reduce((a, x) => a + (x.diff ?? 0n), 0n) },
+    } }, u.username);
+    await this.audit.log(this.prisma as unknown as Tx, { actor: u.username, action: 'ar.fx_revaluation_export', entity: 'ar_invoice', entityId: r.asOf, after: { rows: r.rows.length } });
+    res.setHeader('Content-Type', XLSX_TYPE);
+    res.setHeader('Content-Disposition', attachment(exportFilename('DANH_GIA_LAI_TY_GIA', null, r.asOf)));
+    res.send(buf);
   }
 
   private period(from?: string, to?: string) {

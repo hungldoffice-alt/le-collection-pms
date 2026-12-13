@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { ArInvoiceStatus, PaymentMethod, type Payment } from '@lc/db';
-import { addDays, daysPastDue, fromDbDate, shouldCreditHold, toDbDate, type IsoDate } from '@lc/shared';
+import { ArInvoiceStatus, PaymentMethod, Prisma, type Payment } from '@lc/db';
+import { addDays, daysPastDue, foreignOf, fromDbDate, shouldCreditHold, toDbDate, type IsoDate } from '@lc/shared';
+import { decStr, fxRateOnTx } from './ar-fx';
 import type { Tx } from '../prisma/prisma.service';
 
 /** Số chứng từ công nợ theo tháng: CLyymm-0001 (hoá đơn công nợ). Khoá tư vấn chống trùng số. */
@@ -85,8 +86,23 @@ export async function syncArInvoiceTx(tx: Tx, p: Payment, actor?: string) {
         throw new ConflictException(`Vượt hạn mức công nợ của ${agent.name}: đang nợ ${owed.toLocaleString('vi-VN')}, hạn mức ${agent.creditLimit.toLocaleString('vi-VN')} VND`);
       }
     }
-    const folio = await tx.folio.findUniqueOrThrow({ where: { id: p.folioId }, include: { reservation: { select: { id: true, guest: { select: { fullName: true } } } } } });
+    const folio = await tx.folio.findUniqueOrThrow({ where: { id: p.folioId }, include: { reservation: { select: { id: true, sourceCurrency: true, sourceExchangeRate: true, guest: { select: { fullName: true } } } } } });
     const issue = fromDbDate(p.businessDate);
+    // Phase 141: đối tác lập hoá đơn ngoại tệ: quy đổi theo tỷ giá kế toán nhập cho ngày (7 ngày trước); chưa có tỷ giá thì để VND,
+    // kế toán chuyển sau ở Công nợ phải thu
+    let fx: { currency: string; foreignAmount: Prisma.Decimal; invoicedFxRate: Prisma.Decimal; bookedFxRate: Prisma.Decimal | null } | null = null;
+    if (agent.billingCurrency !== 'VND') {
+      const rate = await fxRateOnTx(tx, agent.billingCurrency, issue);
+      if (rate) {
+        const r = folio.reservation;
+        fx = {
+          currency: agent.billingCurrency,
+          foreignAmount: new Prisma.Decimal(foreignOf(p.amount, rate.rate, agent.billingCurrency)),
+          invoicedFxRate: new Prisma.Decimal(rate.rate),
+          bookedFxRate: r?.sourceCurrency === agent.billingCurrency && r.sourceExchangeRate ? r.sourceExchangeRate : null,
+        };
+      }
+    }
     return tx.arInvoice.create({
       data: {
         invoiceNo: await nextArNo(tx, 'CL', issue),
@@ -100,6 +116,7 @@ export async function syncArInvoiceTx(tx: Tx, p: Payment, actor?: string) {
         dueDate: toDbDate(addDays(issue, agent.paymentTermDays)),
         amount: p.amount,
         createdBy: actor,
+        ...(fx ?? {}),
       },
     });
   }
@@ -109,5 +126,7 @@ export async function syncArInvoiceTx(tx: Tx, p: Payment, actor?: string) {
   const used = await tx.arAllocation.count({ where: { invoiceId: inv.id, unappliedAt: null } });
   if (used) throw new ConflictException(`Hoá đơn công nợ ${inv.invoiceNo} đã cấn trừ phiếu thu: kế toán huỷ cấn trừ trước`);
   const left = inv.amount + p.amount;
-  return tx.arInvoice.update({ where: { id: inv.id }, data: left > 0n ? { amount: left } : { status: ArInvoiceStatus.VOID, voidedAt: new Date() } });
+  // Phase 141: hoá đơn ngoại tệ giảm một phần: số ngoại tệ tính lại theo tỷ giá ghi sổ
+  const foreign = left > 0n && inv.currency !== 'VND' && inv.invoicedFxRate ? { foreignAmount: new Prisma.Decimal(foreignOf(left, decStr(inv.invoicedFxRate, 4), inv.currency)) } : {};
+  return tx.arInvoice.update({ where: { id: inv.id }, data: left > 0n ? { amount: left, ...foreign } : { status: ArInvoiceStatus.VOID, voidedAt: new Date() } });
 }

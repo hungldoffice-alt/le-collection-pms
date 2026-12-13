@@ -4,8 +4,8 @@ import { DateInput } from '@/components/pms/date-input';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { declareEvent, endEvent, fmCancel, fmDefer, fmExtend } from './actions';
+import { FM_KIND } from './kinds';
 
-export const FM_KIND: Record<string, string> = { TYPHOON: 'Bão, áp thấp', FLIGHT: 'Huỷ / hoãn chuyến bay', FERRY: 'Tàu, phà ngừng chạy', OTHER: 'Khác' };
 
 function useRun() {
   const [msg, setMsg] = useState<{ ok?: string; err?: string }>({});

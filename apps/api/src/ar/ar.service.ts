@@ -1,16 +1,24 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AgentKind, ArInvoiceStatus, FolioStatus, PaymentMethod, Prisma, ReservationStatus, Role } from '@lc/db';
-import { fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
+import { applyFx, currencyDp, foreignOf, fromDbDate, fromScaled, isArFxCurrency, toDbDate, toScaled, unrealizedFx, vndAt, type IsoDate } from '@lc/shared';
 import { AuthUser, can } from '../auth/auth.types';
 import { LedgerService } from '../accounting/ledger.service';
 import { AuditService } from '../common/audit.service';
 import { FolioService } from '../folio/folio.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { agentOutstandingTx } from './ar-invoice';
-import type { AccountUpdateDto, AllocationLine, CompanyDto, InvoiceQuery, ReceiptDto, TransferDto } from './dto';
+import { decStr, fxRateOnTx, requireFxRateTx, sumForeign } from './ar-fx';
+import type { AccountUpdateDto, AllocationLine, CompanyDto, FxConvertDto, InvoiceQuery, ReceiptDto, TransferDto } from './dto';
 
 export const AR_ROLES: Role[] = [Role.ACCOUNTANT, Role.MANAGER];
 const CASH = { CASH: '1111', BANK: '1121' } as const;
+/** Phase 141: tiền ngoại tệ (tài khoản chi tiết tự mở theo TT 99/2025) */
+const CASH_FX = { CASH: '1112', BANK: '1122' } as const;
+const FX_GAIN = '515';
+const FX_LOSS = '635';
+const vnToday = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10) as IsoDate;
+/** số VND phiếu thu đã dùng: dòng cấn trừ ngoại tệ dùng receiptAmount (theo tỷ giá lúc thu) */
+const usedVnd = (a: { amount: bigint; receiptAmount?: bigint | null }) => a.receiptAmount ?? a.amount;
 
 /**
  * Công nợ phải thu theo hoá đơn (Smile BO - AR): hoá đơn công nợ sinh khi chuyển công nợ từ folio,
@@ -37,16 +45,16 @@ export class ArService {
     const today = (asOf ?? new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)) as IsoDate;
     const agents = await this.prisma.salesAgent.findMany({ orderBy: { name: 'asc' } });
     const inv = await this.prisma.arInvoice.findMany({ where: { status: { not: ArInvoiceStatus.VOID } }, include: { allocations: { where: { unappliedAt: null }, select: { amount: true } } } });
-    const rec = await this.prisma.arReceipt.findMany({ include: { allocations: { where: { unappliedAt: null }, select: { amount: true } } } });
+    const rec = await this.prisma.arReceipt.findMany({ include: { allocations: { where: { unappliedAt: null }, select: { amount: true, receiptAmount: true } } } });
     const sum = (xs: { amount: bigint }[]) => xs.reduce((a, x) => a + x.amount, 0n);
     return agents.map((a) => {
       const mine = inv.filter((i) => i.agentId === a.id).map((i) => ({ ...i, open: i.amount - sum(i.allocations) }));
       const open = mine.filter((i) => i.open > 0n);
-      const unapplied = rec.filter((r) => r.agentId === a.id).reduce((s, r) => s + r.amount - sum(r.allocations), 0n);
+      const unapplied = rec.filter((r) => r.agentId === a.id).reduce((s, r) => s + r.amount - r.allocations.reduce((t, x) => t + usedVnd(x), 0n), 0n);
       const outstanding = open.reduce((s, i) => s + i.open, 0n);
       return {
         id: a.id, code: a.code, name: a.name, kind: a.kind, taxCode: a.taxCode, email: a.email, billingEmail: a.billingEmail, phone: a.phone, address: a.address, isActive: a.isActive,
-        paymentTermDays: a.paymentTermDays, creditLimit: a.creditLimit,
+        paymentTermDays: a.paymentTermDays, creditLimit: a.creditLimit, billingCurrency: a.billingCurrency,
         outstanding, overdue: open.filter((i) => fromDbDate(i.dueDate) < today).reduce((s, i) => s + i.open, 0n), openInvoices: open.length, unapplied,
         available: a.creditLimit === null ? null : a.creditLimit - outstanding,
       };
@@ -76,10 +84,10 @@ export class ArService {
         where: { id: agentId },
         data: {
           creditLimit: dto.creditLimit === undefined ? undefined : dto.creditLimit === null || dto.creditLimit === '' ? null : BigInt(dto.creditLimit),
-          paymentTermDays: dto.paymentTermDays, billingEmail: dto.billingEmail,
+          paymentTermDays: dto.paymentTermDays, billingEmail: dto.billingEmail, billingCurrency: dto.billingCurrency,
         },
       });
-      await this.audit.log(tx, { actor: u.username, action: 'ar.account_update', entity: 'sales_agent', entityId: agentId, before: { creditLimit: before.creditLimit, paymentTermDays: before.paymentTermDays }, after: { creditLimit: a.creditLimit, paymentTermDays: a.paymentTermDays } });
+      await this.audit.log(tx, { actor: u.username, action: 'ar.account_update', entity: 'sales_agent', entityId: agentId, before: { creditLimit: before.creditLimit, paymentTermDays: before.paymentTermDays, billingCurrency: before.billingCurrency }, after: { creditLimit: a.creditLimit, paymentTermDays: a.paymentTermDays, billingCurrency: a.billingCurrency } });
       return a;
     });
   }
@@ -99,7 +107,8 @@ export class ArService {
     });
     return rows.map((i) => {
       const paid = i.allocations.reduce((a, x) => a + x.amount, 0n);
-      return { ...i, paid, open: i.status === ArInvoiceStatus.VOID ? 0n : i.amount - paid };
+      const foreignOpen = i.currency === 'VND' || i.foreignAmount === null ? null : i.status === ArInvoiceStatus.VOID ? '0' : decStr(new Prisma.Decimal(i.foreignAmount).minus(sumForeign(i.allocations)), currencyDp(i.currency));
+      return { ...i, paid, open: i.status === ArInvoiceStatus.VOID ? 0n : i.amount - paid, foreignOpen };
     });
   }
 
@@ -111,21 +120,40 @@ export class ArService {
       take: 1000,
     });
     return rows.map((r) => {
-      const applied = r.allocations.filter((a) => !a.unappliedAt).reduce((s, a) => s + a.amount, 0n);
-      return { ...r, applied, unapplied: r.amount - applied };
+      const live = r.allocations.filter((a) => !a.unappliedAt);
+      const applied = live.reduce((s, a) => s + usedVnd(a), 0n);
+      const foreignUnapplied = r.currency === 'VND' || r.foreignAmount === null ? null : decStr(new Prisma.Decimal(r.foreignAmount).minus(sumForeign(live)), currencyDp(r.currency));
+      return { ...r, applied, unapplied: r.amount - applied, foreignUnapplied };
     });
   }
 
   // ------------------------------------------------------------ phiếu thu, cấn trừ
 
-  /** Thu tiền đối tác: Nợ 111/112, Có 131 (đối tác); cấn trừ ngay theo danh sách hoặc tự cấn hoá đơn cũ nhất trước. */
+  /**
+   * Thu tiền đối tác: Nợ 111/112, Có 131 (đối tác); cấn trừ ngay theo danh sách hoặc tự cấn hoá đơn cũ nhất trước.
+   * Phase 141: thu ngoại tệ: số VND = số ngoại tệ × tỷ giá lúc thu (bỏ trống = tỷ giá kế toán nhập cho ngày thu), Nợ 1112 / 1122.
+   */
   async createReceipt(dto: ReceiptDto, u: AuthUser) {
     this.assertBooks(u, dto.propertyId);
     const agent = await this.prisma.salesAgent.findUnique({ where: { id: dto.agentId } });
     if (!agent) throw new BadRequestException('Không có đối tác');
-    const amount = BigInt(dto.amount);
+    const currency = dto.currency && dto.currency !== 'VND' ? dto.currency : 'VND';
     const id = await this.prisma.$transaction(async (tx) => {
-      const description = dto.description?.trim() || `Thu tiền công nợ ${agent.name}`;
+      let amount: bigint;
+      let fx: { foreignAmount: string; settledFxRate: string } | null = null;
+      if (currency !== 'VND') {
+        if (!isArFxCurrency(currency)) throw new BadRequestException('Đồng tiền không hỗ trợ');
+        const foreign = dto.foreignAmount ?? '';
+        if (toScaled(foreign, currencyDp(currency)) === null || toScaled(foreign, currencyDp(currency))! <= 0n) throw new BadRequestException(currencyDp(currency) === 0 ? `Số ${currency} là số nguyên dương` : 'Số ngoại tệ phải lớn hơn 0, tối đa 2 số lẻ');
+        const rate = dto.settledFxRate ?? (await requireFxRateTx(tx, currency, dto.date as IsoDate));
+        amount = vndAt(foreign, rate, currency);
+        if (amount <= 0n) throw new BadRequestException('Số tiền quy đổi phải lớn hơn 0');
+        fx = { foreignAmount: foreign, settledFxRate: rate };
+      } else {
+        if (!dto.amount) throw new BadRequestException('Nhập số tiền VND');
+        amount = BigInt(dto.amount);
+      }
+      const description = dto.description?.trim() || `Thu tiền công nợ ${agent.name}${fx ? ` ${fx.foreignAmount} ${currency} × ${fx.settledFxRate}` : ''}`;
       const e = await this.ledger.postTx(tx, {
         voucherType: dto.method === 'CASH' ? 'PT' : 'BC',
         postingDate: dto.date as IsoDate,
@@ -135,22 +163,41 @@ export class ArService {
         source: 'AR_RECEIPT',
         actor: u.username,
         lines: [
-          { account: CASH[dto.method], debit: amount, description },
+          { account: (fx ? CASH_FX : CASH)[dto.method], debit: amount, description },
           { account: '131', credit: amount, description, partnerType: 'AGENT', partnerId: agent.id },
         ],
       });
-      const r = await tx.arReceipt.create({ data: { receiptNo: e.voucherNo, agentId: agent.id, propertyId: dto.propertyId ?? null, date: toDbDate(dto.date), method: dto.method, amount, glEntryId: e.id, description, createdBy: u.username } });
-      await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'ar.receipt', entity: 'ar_receipt', entityId: r.id, after: { receiptNo: r.receiptNo, agent: agent.name, amount } });
-      const lines = dto.allocations?.length ? dto.allocations : dto.autoApply ? await this.oldestFirst(tx, agent.id, amount) : [];
+      const r = await tx.arReceipt.create({
+        data: {
+          receiptNo: e.voucherNo, agentId: agent.id, propertyId: dto.propertyId ?? null, date: toDbDate(dto.date), method: dto.method, amount, glEntryId: e.id, description, createdBy: u.username,
+          currency, foreignAmount: fx ? new Prisma.Decimal(fx.foreignAmount) : null, settledFxRate: fx ? new Prisma.Decimal(fx.settledFxRate) : null,
+        },
+      });
+      await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'ar.receipt', entity: 'ar_receipt', entityId: r.id, after: { receiptNo: r.receiptNo, agent: agent.name, amount, currency, ...(fx ?? {}) } });
+      const lines = dto.allocations?.length ? dto.allocations : dto.autoApply ? await this.oldestFirst(tx, agent.id, amount, fx ? { currency, foreign: fx.foreignAmount } : null) : [];
       if (lines.length) await this.applyTx(tx, r.id, lines, u);
       return r.id;
     });
     return (await this.receipts(dto.agentId)).find((r) => r.id === id)!;
   }
 
-  private async oldestFirst(tx: Tx, agentId: string, amount: bigint) {
-    const inv = await tx.arInvoice.findMany({ where: { agentId, status: ArInvoiceStatus.OPEN }, include: { allocations: { where: { unappliedAt: null } } }, orderBy: [{ dueDate: 'asc' }, { invoiceNo: 'asc' }] });
+  /** Tự cấn hoá đơn cũ nhất trước; phiếu thu ngoại tệ chỉ cấn hoá đơn cùng đồng tiền, tính theo số ngoại tệ */
+  private async oldestFirst(tx: Tx, agentId: string, amount: bigint, fx: { currency: string; foreign: string } | null) {
+    const inv = await tx.arInvoice.findMany({ where: { agentId, status: ArInvoiceStatus.OPEN, currency: fx?.currency ?? 'VND' }, include: { allocations: { where: { unappliedAt: null } } }, orderBy: [{ dueDate: 'asc' }, { invoiceNo: 'asc' }] });
     const out: AllocationLine[] = [];
+    if (fx) {
+      const dp = currencyDp(fx.currency);
+      let left = toScaled(fx.foreign, dp)!;
+      for (const i of inv) {
+        if (left <= 0n || i.foreignAmount === null) continue;
+        const open = toScaled(decStr(new Prisma.Decimal(i.foreignAmount).minus(sumForeign(i.allocations)), dp), dp) ?? 0n;
+        if (open <= 0n) continue;
+        const take = open < left ? open : left;
+        out.push({ invoiceId: i.id, foreignAmount: fromScaled(take, dp) });
+        left -= take;
+      }
+      return out;
+    }
     let left = amount;
     for (const i of inv) {
       if (left <= 0n) break;
@@ -171,33 +218,91 @@ export class ArService {
     return (await this.receipts(r.agentId)).find((x) => x.id === receiptId)!;
   }
 
-  /** Cấn trừ: khoá phiếu thu và các hoá đơn (FOR UPDATE), không vượt số còn lại của cả hai phía. */
+  /**
+   * Cấn trừ: khoá phiếu thu và các hoá đơn (FOR UPDATE), không vượt số còn lại của cả hai phía.
+   * Phase 141: phiếu thu và hoá đơn phải cùng đồng tiền. Ngoại tệ: hoá đơn giảm theo tỷ giá ghi sổ, phiếu thu dùng theo
+   * tỷ giá lúc thu; phần chênh ghi ngay Nợ 131 / Có 515 (lãi) hoặc Nợ 635 / Có 131 (lỗ), lần cuối khép hoá đơn về đúng 0.
+   */
   private async applyTx(tx: Tx, receiptId: string, lines: AllocationLine[], u: AuthUser) {
     const ids = [...new Set(lines.map((l) => l.invoiceId))].sort();
     if (ids.length !== lines.length) throw new BadRequestException('Mỗi hoá đơn chỉ cấn trừ một dòng');
     await tx.$queryRaw`SELECT id FROM ar_receipts WHERE id = ${receiptId}::uuid FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM ar_invoices WHERE id IN (${Prisma.join(ids.map((i) => Prisma.sql`${i}::uuid`))}) ORDER BY id FOR UPDATE`;
-    const r = await tx.arReceipt.findUniqueOrThrow({ where: { id: receiptId }, include: { allocations: { where: { unappliedAt: null } } } });
-    let free = r.amount - r.allocations.reduce((a, x) => a + x.amount, 0n);
+    const r = await tx.arReceipt.findUniqueOrThrow({ where: { id: receiptId }, include: { allocations: { where: { unappliedAt: null } }, agent: { select: { name: true } } } });
+    const rFx = r.currency !== 'VND';
+    const dp = currencyDp(r.currency);
+    let free = r.amount - r.allocations.reduce((a, x) => a + usedVnd(x), 0n);
+    let freeF = rFx ? toScaled(decStr(new Prisma.Decimal(r.foreignAmount!).minus(sumForeign(r.allocations)), dp), dp)! : 0n;
     for (const l of lines) {
-      const amt = BigInt(l.amount);
-      if (amt <= 0n) throw new BadRequestException('Số tiền cấn trừ phải lớn hơn 0');
       const inv = await tx.arInvoice.findUnique({ where: { id: l.invoiceId }, include: { allocations: { where: { unappliedAt: null } } } });
       if (!inv || inv.agentId !== r.agentId) throw new BadRequestException('Hoá đơn không thuộc đối tác của phiếu thu');
       if (inv.status === ArInvoiceStatus.VOID) throw new ConflictException(`Hoá đơn ${inv.invoiceNo} đã huỷ`);
+      if (inv.currency !== r.currency) throw new ConflictException({ code: 'FX_CURRENCY_MISMATCH', message: `Hoá đơn ${inv.invoiceNo} lập bằng ${inv.currency}, phiếu thu ${r.receiptNo} bằng ${r.currency}: chỉ cấn trừ cùng đồng tiền` });
       const open = inv.amount - inv.allocations.reduce((a, x) => a + x.amount, 0n);
-      if (amt > open) throw new ConflictException(`Hoá đơn ${inv.invoiceNo} chỉ còn ${open.toLocaleString('vi-VN')} VND`);
-      if (amt > free) throw new ConflictException(`Phiếu thu ${r.receiptNo} chỉ còn ${free.toLocaleString('vi-VN')} VND chưa cấn trừ`);
-      await tx.arAllocation.create({ data: { receiptId, invoiceId: inv.id, amount: amt, createdBy: u.username } });
-      free -= amt;
-      if (amt === open) await tx.arInvoice.update({ where: { id: inv.id }, data: { status: ArInvoiceStatus.PAID } });
+      if (!rFx) {
+        if (!l.amount) throw new BadRequestException('Nhập số tiền VND cấn trừ');
+        const amt = BigInt(l.amount);
+        if (amt <= 0n) throw new BadRequestException('Số tiền cấn trừ phải lớn hơn 0');
+        if (amt > open) throw new ConflictException(`Hoá đơn ${inv.invoiceNo} chỉ còn ${open.toLocaleString('vi-VN')} VND`);
+        if (amt > free) throw new ConflictException(`Phiếu thu ${r.receiptNo} chỉ còn ${free.toLocaleString('vi-VN')} VND chưa cấn trừ`);
+        await tx.arAllocation.create({ data: { receiptId, invoiceId: inv.id, amount: amt, createdBy: u.username } });
+        free -= amt;
+        if (amt === open) await tx.arInvoice.update({ where: { id: inv.id }, data: { status: ArInvoiceStatus.PAID } });
+        continue;
+      }
+      if (!l.foreignAmount) throw new BadRequestException(`Phiếu thu ${r.currency}: nhập số ${r.currency} cấn trừ`);
+      const invOpenF = decStr(new Prisma.Decimal(inv.foreignAmount!).minus(sumForeign(inv.allocations)), dp);
+      const res = applyFx({
+        currency: r.currency, foreign: l.foreignAmount,
+        invoiceOpenForeign: invOpenF, invoiceOpenVnd: open, invoiceRate: decStr(inv.invoicedFxRate!, 4),
+        receiptFreeForeign: fromScaled(freeF, dp), receiptFreeVnd: free, settleRate: decStr(r.settledFxRate!, 4),
+      });
+      if ('error' in res) {
+        if (res.error === 'OVER_INVOICE') throw new ConflictException(`Hoá đơn ${inv.invoiceNo} chỉ còn ${invOpenF} ${r.currency}`);
+        if (res.error === 'OVER_RECEIPT') throw new ConflictException(`Phiếu thu ${r.receiptNo} chỉ còn ${fromScaled(freeF, dp)} ${r.currency} chưa cấn trừ`);
+        throw new BadRequestException(dp === 0 ? `Số ${r.currency} là số nguyên dương` : 'Số ngoại tệ phải lớn hơn 0, tối đa 2 số lẻ');
+      }
+      const a = await tx.arAllocation.create({ data: { receiptId, invoiceId: inv.id, amount: res.carryingVnd, receiptAmount: res.settledVnd, foreignAmount: new Prisma.Decimal(l.foreignAmount), fxDiff: res.diff, createdBy: u.username } });
+      if (res.diff !== 0n) {
+        const e = await this.postFxTx(tx, { id: a.id, diff: res.diff, receiptDate: fromDbDate(r.date), propertyId: inv.propertyId, agentId: r.agentId, agentName: r.agent.name, what: `${l.foreignAmount} ${r.currency} hoá đơn ${inv.invoiceNo} (${decStr(inv.invoicedFxRate!, 4)}) thu ${r.receiptNo} (${decStr(r.settledFxRate!, 4)})`, actor: u.username, reverse: false });
+        await tx.arAllocation.update({ where: { id: a.id }, data: { fxGlEntryId: e.id } });
+      }
+      free -= res.settledVnd;
+      freeF -= toScaled(l.foreignAmount, dp)!;
+      if (res.closesInvoice) await tx.arInvoice.update({ where: { id: inv.id }, data: { status: ArInvoiceStatus.PAID } });
     }
     await this.audit.log(tx, { actor: u.username, propertyId: r.propertyId ?? undefined, action: 'ar.apply', entity: 'ar_receipt', entityId: receiptId, after: { lines } });
   }
 
-  /** Huỷ cấn trừ: giữ dòng cũ (đánh dấu), hoá đơn mở lại. */
+  /**
+   * Bút toán chênh lệch tỷ giá đã thực hiện của một dòng cấn trừ (và bút toán ngược khi huỷ cấn trừ).
+   * Ngày ghi: ngày thu tiền; kỳ đó đã khoá thì ghi ngày hôm nay.
+   */
+  private async postFxTx(tx: Tx, a: { id: string; diff: bigint; receiptDate: IsoDate; propertyId: string; agentId: string; agentName: string; what: string; actor: string; reverse: boolean }) {
+    const period = await tx.accountingPeriod.findUnique({ where: { month: a.receiptDate.slice(0, 7) } });
+    const postingDate = period?.status === 'CLOSED' ? vnToday() : a.receiptDate;
+    const gain = a.diff > 0n !== a.reverse;
+    const abs = a.diff < 0n ? -a.diff : a.diff;
+    const description = `${a.reverse ? 'Huỷ cấn trừ: đảo ' : ''}${a.diff > 0n ? 'lãi' : 'lỗ'} chênh lệch tỷ giá đã thực hiện ${a.what}`;
+    const ar = { account: '131', description, partnerType: 'AGENT', partnerId: a.agentId };
+    return this.ledger.postTx(tx, {
+      voucherType: 'TH',
+      postingDate,
+      propertyId: a.propertyId,
+      description,
+      counterparty: a.agentName,
+      source: 'AR_FX',
+      sourceRef: `${a.reverse ? 'FXRV' : 'FXR'}:${a.id}`,
+      actor: a.actor,
+      lines: a.diff > 0n
+        ? gain ? [{ ...ar, debit: abs }, { account: FX_GAIN, credit: abs, description }] : [{ account: FX_GAIN, debit: abs, description }, { ...ar, credit: abs }]
+        : !gain ? [{ account: FX_LOSS, debit: abs, description }, { ...ar, credit: abs }] : [{ ...ar, debit: abs }, { account: FX_LOSS, credit: abs, description }],
+    });
+  }
+
+  /** Huỷ cấn trừ: giữ dòng cũ (đánh dấu), hoá đơn mở lại; dòng ngoại tệ có chênh lệch tỷ giá thì ghi bút toán ngược. */
   async unapply(allocationId: string, u: AuthUser) {
-    const a = await this.prisma.arAllocation.findUnique({ where: { id: allocationId }, include: { receipt: true, invoice: true } });
+    const a = await this.prisma.arAllocation.findUnique({ where: { id: allocationId }, include: { receipt: { include: { agent: { select: { name: true } } } }, invoice: true } });
     if (!a) throw new NotFoundException('Không có dòng cấn trừ');
     this.assertBooks(u, a.receipt.propertyId);
     if (a.unappliedAt) throw new ConflictException('Dòng cấn trừ đã huỷ');
@@ -205,10 +310,84 @@ export class ArService {
       await tx.$queryRaw`SELECT id FROM ar_invoices WHERE id = ${a.invoiceId}::uuid FOR UPDATE`;
       const n = await tx.arAllocation.updateMany({ where: { id: allocationId, unappliedAt: null }, data: { unappliedAt: new Date(), unappliedBy: u.username } });
       if (!n.count) throw new ConflictException('Dòng cấn trừ đã huỷ');
+      if (a.fxDiff !== 0n) {
+        const e = await this.postFxTx(tx, { id: a.id, diff: a.fxDiff, receiptDate: vnToday(), propertyId: a.invoice.propertyId, agentId: a.receipt.agentId, agentName: a.receipt.agent.name, what: `${a.foreignAmount ? decStr(a.foreignAmount, 2) : ''} ${a.invoice.currency} hoá đơn ${a.invoice.invoiceNo}`, actor: u.username, reverse: true });
+        await tx.arAllocation.update({ where: { id: a.id }, data: { fxReversalGlEntryId: e.id } });
+      }
       if (a.invoice.status === ArInvoiceStatus.PAID) await tx.arInvoice.update({ where: { id: a.invoiceId }, data: { status: ArInvoiceStatus.OPEN } });
-      await this.audit.log(tx, { actor: u.username, propertyId: a.receipt.propertyId ?? undefined, action: 'ar.unapply', entity: 'ar_allocation', entityId: allocationId, before: { invoice: a.invoice.invoiceNo, receipt: a.receipt.receiptNo, amount: a.amount } });
+      await this.audit.log(tx, { actor: u.username, propertyId: a.receipt.propertyId ?? undefined, action: 'ar.unapply', entity: 'ar_allocation', entityId: allocationId, before: { invoice: a.invoice.invoiceNo, receipt: a.receipt.receiptNo, amount: a.amount, foreignAmount: a.foreignAmount, fxDiff: a.fxDiff } });
     });
     return { ok: true };
+  }
+
+  // ------------------------------------------------------------ Phase 141: hoá đơn ngoại tệ, đánh giá lại
+
+  /**
+   * Chuyển hoá đơn công nợ VND còn mở, chưa cấn trừ sang ngoại tệ: số VND giữ nguyên (đã ghi Nợ 131), số ngoại tệ = VND ÷ tỷ giá
+   * ghi sổ (bỏ trống = tỷ giá kế toán nhập cho ngày lập hoá đơn). Tỷ giá lúc đặt phòng lưu để đối chiếu.
+   */
+  async convertInvoice(invoiceId: string, dto: FxConvertDto, u: AuthUser) {
+    const inv0 = await this.prisma.arInvoice.findUnique({ where: { id: invoiceId } });
+    if (!inv0) throw new NotFoundException('Không có hoá đơn công nợ');
+    this.assertBooks(u, inv0.propertyId);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM ar_invoices WHERE id = ${invoiceId}::uuid FOR UPDATE`;
+      const inv = await tx.arInvoice.findUniqueOrThrow({ where: { id: invoiceId }, include: { allocations: { where: { unappliedAt: null } } } });
+      if (inv.status !== ArInvoiceStatus.OPEN) throw new ConflictException(`Hoá đơn ${inv.invoiceNo} không còn mở`);
+      if (inv.currency !== 'VND') throw new ConflictException({ code: 'FX_ALREADY', message: `Hoá đơn ${inv.invoiceNo} đã lập bằng ${inv.currency}` });
+      if (inv.allocations.length) throw new ConflictException(`Hoá đơn ${inv.invoiceNo} đã cấn trừ phiếu thu VND: huỷ cấn trừ trước khi đổi đồng tiền`);
+      const rate = dto.invoicedFxRate ?? (await requireFxRateTx(tx, dto.currency, fromDbDate(inv.issueDate)));
+      const foreign = foreignOf(inv.amount, rate, dto.currency);
+      if (toScaled(foreign, currencyDp(dto.currency))! <= 0n) throw new BadRequestException('Số ngoại tệ quy đổi bằng 0: kiểm tra tỷ giá');
+      const res = inv.reservationId ? await tx.reservation.findUnique({ where: { id: inv.reservationId }, select: { sourceCurrency: true, sourceExchangeRate: true } }) : null;
+      const booked = res?.sourceCurrency === dto.currency && res.sourceExchangeRate ? res.sourceExchangeRate : null;
+      const out = await tx.arInvoice.update({ where: { id: inv.id }, data: { currency: dto.currency, foreignAmount: new Prisma.Decimal(foreign), invoicedFxRate: new Prisma.Decimal(rate), bookedFxRate: booked } });
+      await this.audit.log(tx, { actor: u.username, propertyId: inv.propertyId, action: 'ar.fx_convert', entity: 'ar_invoice', entityId: inv.id, before: { currency: 'VND', amount: inv.amount }, after: { currency: dto.currency, foreignAmount: foreign, invoicedFxRate: rate, bookedFxRate: booked, reason: dto.reason?.trim() || null } });
+      return out;
+    });
+  }
+
+  /**
+   * Đánh giá lại số dư ngoại tệ (hoá đơn còn mở, tiền thu chưa cấn trừ) theo tỷ giá kế toán nhập cho ngày asOf (hoặc 7 ngày trước).
+   * Chỉ tính để kế toán xem / tải về; không tự ghi sổ (chênh lệch chưa thực hiện cuối năm hạch toán qua TK 413 theo TT 99/2025).
+   */
+  async revaluation(asOf?: string) {
+    const date = (asOf ?? vnToday()) as IsoDate;
+    const [inv, rec] = await Promise.all([
+      this.prisma.arInvoice.findMany({ where: { currency: { not: 'VND' }, status: ArInvoiceStatus.OPEN, issueDate: { lte: toDbDate(date) } }, include: { agent: { select: { code: true, name: true } }, allocations: { where: { unappliedAt: null } } }, orderBy: [{ currency: 'asc' }, { issueDate: 'asc' }] }),
+      this.prisma.arReceipt.findMany({ where: { currency: { not: 'VND' }, date: { lte: toDbDate(date) } }, include: { agent: { select: { code: true, name: true } }, allocations: { where: { unappliedAt: null } } }, orderBy: [{ currency: 'asc' }, { date: 'asc' }] }),
+    ]);
+    const currencies = [...new Set([...inv.map((i) => i.currency), ...rec.map((r) => r.currency)])].sort();
+    const rates: Record<string, { rate: string; date: IsoDate } | null> = {};
+    await this.prisma.$transaction(async (tx) => {
+      for (const c of currencies) rates[c] = await fxRateOnTx(tx, c, date);
+    });
+    const rows: { kind: 'INVOICE' | 'RECEIPT'; id: string; no: string; agent: string; propertyId: string | null; date: IsoDate; currency: string; bookRate: string; openForeign: string; openVnd: bigint; closingRate: string | null; revaluedVnd: bigint | null; diff: bigint | null }[] = [];
+    for (const i of inv) {
+      const dp = currencyDp(i.currency);
+      const openForeign = decStr(new Prisma.Decimal(i.foreignAmount!).minus(sumForeign(i.allocations)), dp);
+      const openVnd = i.amount - i.allocations.reduce((a, x) => a + x.amount, 0n);
+      if (openVnd === 0n && toScaled(openForeign, dp) === 0n) continue;
+      const cr = rates[i.currency]?.rate ?? null;
+      const diff = cr ? unrealizedFx(openForeign, openVnd, cr, i.currency) : null;
+      rows.push({ kind: 'INVOICE', id: i.id, no: i.invoiceNo, agent: i.agent.name, propertyId: i.propertyId, date: fromDbDate(i.issueDate), currency: i.currency, bookRate: decStr(i.invoicedFxRate!, 4), openForeign, openVnd, closingRate: cr, revaluedVnd: diff === null ? null : openVnd + diff, diff });
+    }
+    for (const r of rec) {
+      const dp = currencyDp(r.currency);
+      const openForeign = decStr(new Prisma.Decimal(r.foreignAmount!).minus(sumForeign(r.allocations)), dp);
+      const openVnd = r.amount - r.allocations.reduce((a, x) => a + usedVnd(x), 0n);
+      if (openVnd === 0n && toScaled(openForeign, dp) === 0n) continue;
+      const cr = rates[r.currency]?.rate ?? null;
+      // tiền thu trước chưa cấn trừ là số dư Có 131: tỷ giá tăng thì nợ phải trả lại tăng (lỗ)
+      const diff = cr ? -unrealizedFx(openForeign, openVnd, cr, r.currency) : null;
+      rows.push({ kind: 'RECEIPT', id: r.id, no: r.receiptNo, agent: r.agent.name, propertyId: r.propertyId, date: fromDbDate(r.date), currency: r.currency, bookRate: decStr(r.settledFxRate!, 4), openForeign, openVnd, closingRate: cr, revaluedVnd: diff === null ? null : openVnd - diff, diff });
+    }
+    const totals = currencies.map((c) => {
+      const mine = rows.filter((x) => x.currency === c);
+      return { currency: c, closingRate: rates[c]?.rate ?? null, rateDate: rates[c]?.date ?? null, gain: mine.reduce((a, x) => a + (x.diff !== null && x.diff > 0n ? x.diff : 0n), 0n), loss: mine.reduce((a, x) => a + (x.diff !== null && x.diff < 0n ? -x.diff : 0n), 0n), missingRate: !rates[c] };
+    });
+    const realized = await this.prisma.arAllocation.aggregate({ where: { unappliedAt: null, fxDiff: { not: 0n }, receipt: { date: { gte: toDbDate(`${date.slice(0, 4)}-01-01`), lte: toDbDate(date) } } }, _sum: { fxDiff: true } });
+    return { asOf: date, rows, totals, realizedYtd: realized._sum.fxDiff ?? 0n };
   }
 
   // ------------------------------------------------------------ sao kê
@@ -224,10 +403,17 @@ export class ArService {
       this.prisma.arInvoice.findMany({ where: { ...live, issueDate: { gte: toDbDate(from), lte: toDbDate(to) } }, orderBy: [{ issueDate: 'asc' }, { invoiceNo: 'asc' }] }),
       this.prisma.arReceipt.findMany({ where: { agentId, date: { gte: toDbDate(from), lte: toDbDate(to) } }, orderBy: [{ date: 'asc' }, { receiptNo: 'asc' }] }),
     ]);
-    const opening = (invBefore._sum.amount ?? 0n) - (recBefore._sum.amount ?? 0n);
+    // Phase 141: chênh lệch tỷ giá đã thực hiện cũng ghi vào 131 của đối tác (lãi tăng, lỗ giảm số phải thu)
+    const fxWhere = { accountCode: '131', partnerType: 'AGENT', partnerId: agentId, entry: { source: 'AR_FX' } };
+    const [fxBefore, fx] = await Promise.all([
+      this.prisma.glLine.aggregate({ where: { ...fxWhere, postingDate: { lt: toDbDate(from) } }, _sum: { debit: true, credit: true } }),
+      this.prisma.glLine.findMany({ where: { ...fxWhere, postingDate: { gte: toDbDate(from), lte: toDbDate(to) } }, include: { entry: { select: { voucherNo: true } } }, orderBy: { postingDate: 'asc' } }),
+    ]);
+    const opening = (invBefore._sum.amount ?? 0n) - (recBefore._sum.amount ?? 0n) + (fxBefore._sum.debit ?? 0n) - (fxBefore._sum.credit ?? 0n);
     const rows = [
-      ...inv.map((i) => ({ date: fromDbDate(i.issueDate), no: i.invoiceNo, description: `${i.guestName ?? ''} (${i.propertyId})`.trim(), dueDate: fromDbDate(i.dueDate), debit: i.amount, credit: 0n })),
+      ...inv.map((i) => ({ date: fromDbDate(i.issueDate), no: i.invoiceNo, description: `${i.guestName ?? ''} (${i.propertyId})${i.currency !== 'VND' && i.foreignAmount ? ` ${decStr(i.foreignAmount, currencyDp(i.currency))} ${i.currency} × ${decStr(i.invoicedFxRate!, 4)}` : ''}`.trim(), dueDate: fromDbDate(i.dueDate), debit: i.amount, credit: 0n })),
       ...rec.map((r) => ({ date: fromDbDate(r.date), no: r.receiptNo, description: r.description ?? 'Thu tiền', dueDate: null as string | null, debit: 0n, credit: r.amount })),
+      ...fx.map((l) => ({ date: fromDbDate(l.postingDate), no: l.entry.voucherNo, description: l.description ?? 'Chênh lệch tỷ giá', dueDate: null as string | null, debit: l.debit, credit: l.credit })),
     ].sort((a, b) => a.date.localeCompare(b.date) || (a.debit > 0n ? -1 : 1));
     let bal = opening;
     const lines = rows.map((r) => ({ ...r, balance: (bal += r.debit - r.credit) }));

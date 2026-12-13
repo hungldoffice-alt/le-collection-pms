@@ -31,18 +31,20 @@ export async function writeMedia(key: string, data: Uint8Array): Promise<void> {
 
 export const readMedia = (key: string) => fs.readFile(mediaPath(key));
 
-/** Thu nhỏ ảnh (JPEG / PNG) bằng thư viện JS thuần (không cần libvips): lấy trung bình theo ô, ra JPEG chất lượng 80. WebP / PDF: không tạo. */
-export function makeThumbnail(data: Uint8Array, mime: MediaMime): Uint8Array | null {
-  let src: { width: number; height: number; data: Uint8Array };
+type Rgba = { width: number; height: number; data: Uint8Array };
+
+function decodeImage(data: Uint8Array, mime: string): Rgba | null {
   try {
-    if (mime === 'image/jpeg') src = jpeg.decode(Buffer.from(data), { useTArray: true, maxResolutionInMP: 60, maxMemoryUsageInMB: 384 });
-    else if (mime === 'image/png') src = PNG.sync.read(Buffer.from(data));
-    else return null;
+    if (mime === 'image/jpeg') return jpeg.decode(Buffer.from(data), { useTArray: true, maxResolutionInMP: 60, maxMemoryUsageInMB: 384 });
+    if (mime === 'image/png') return PNG.sync.read(Buffer.from(data));
   } catch {
     return null;
   }
-  const tw = Math.min(THUMB_W(), src.width);
-  const th = Math.max(1, Math.round((src.height * tw) / src.width));
+  return null;
+}
+
+/** Thu nhỏ theo ô (lấy trung bình), nền trắng cho ảnh PNG trong suốt */
+function resizeRgba(src: Rgba, tw: number, th: number): Buffer {
   const out = Buffer.alloc(tw * th * 4);
   const sx = src.width / tw;
   const sy = src.height / th;
@@ -57,7 +59,6 @@ export function makeThumbnail(data: Uint8Array, mime: MediaMime): Uint8Array | n
         for (let xx = x0; xx < x1; xx += Math.max(1, Math.floor((x1 - x0) / 4))) {
           const i = (yy * src.width + xx) * 4;
           const a = src.data[i + 3] / 255;
-          // nền trắng cho ảnh PNG trong suốt
           r += src.data[i] * a + 255 * (1 - a);
           g += src.data[i + 1] * a + 255 * (1 - a);
           b += src.data[i + 2] * a + 255 * (1 - a);
@@ -71,5 +72,62 @@ export function makeThumbnail(data: Uint8Array, mime: MediaMime): Uint8Array | n
       out[o + 3] = 255;
     }
   }
-  return jpeg.encode({ data: out, width: tw, height: th }, 80).data;
+  return out;
 }
+
+/** Thu nhỏ ảnh (JPEG / PNG) bằng thư viện JS thuần (không cần libvips): lấy trung bình theo ô, ra JPEG chất lượng 80. WebP / PDF: không tạo. */
+export function makeThumbnail(data: Uint8Array, mime: MediaMime): Uint8Array | null {
+  const src = decodeImage(data, mime);
+  if (!src) return null;
+  const tw = Math.min(THUMB_W(), src.width);
+  const th = Math.max(1, Math.round((src.height * tw) / src.width));
+  return jpeg.encode({ data: resizeRgba(src, tw, th), width: tw, height: th }, 80).data;
+}
+
+/**
+ * Phase 144: nén lại ảnh vận hành cũ: cạnh dài tối đa `width`×`height` đã tính sẵn (fitWithin), JPEG chất lượng `quality`.
+ * Trả null nếu không đọc được ảnh.
+ */
+export function recompressImage(data: Uint8Array, mime: string, fit: (w: number, h: number) => { width: number; height: number }, quality: number): { data: Uint8Array; width: number; height: number } | null {
+  const src = decodeImage(data, mime);
+  if (!src) return null;
+  const t = fit(src.width, src.height);
+  const rgba = t.width === src.width && t.height === src.height && mime === 'image/jpeg' ? Buffer.from(src.data) : resizeRgba(src, t.width, t.height);
+  return { data: jpeg.encode({ data: rgba, width: t.width, height: t.height }, quality).data, width: t.width, height: t.height };
+}
+
+// ---------------------------------------------------------------- Phase 144: kho lạnh
+
+/** Thư mục kho lạnh (ổ chậm / bucket gắn qua rclone mount). Chưa đặt = không chuyển lạnh. */
+export const mediaColdRoot = () => process.env.MEDIA_COLD_DIR || '';
+
+/** Đường dẫn trong kho lạnh, cùng khoá như kho nóng */
+export function coldPath(key: string): string {
+  const rootEnv = mediaColdRoot();
+  if (!rootEnv) throw new Error('MEDIA_COLD_DISABLED');
+  if (!/^[A-Za-z0-9/_.-]+$/.test(key) || key.includes('..') || key.startsWith('/')) throw new Error('MEDIA_BAD_KEY');
+  const root = path.resolve(rootEnv);
+  const full = path.resolve(root, key);
+  if (!full.startsWith(root + path.sep)) throw new Error('MEDIA_BAD_KEY');
+  return full;
+}
+
+/** Đọc tệp theo tầng lưu trữ (HOT: MEDIA_DIR, COLD: MEDIA_COLD_DIR) */
+export const readMediaTier = (key: string, tier: string | null | undefined) => (tier === 'COLD' ? fs.readFile(coldPath(key)) : readMedia(key));
+
+/**
+ * Chép tệp sang kho lạnh, đọc lại kiểm SHA-256 khớp `sha256` rồi mới trả true. Không xoá bản nóng (nơi gọi xoá sau khi
+ * đã ghi tầng COLD vào CSDL, để máy tắt giữa chừng vẫn còn một bản đọc được).
+ */
+export async function copyToCold(key: string, sha256: string, hash: (b: Uint8Array) => string): Promise<boolean> {
+  const data = await readMedia(key);
+  if (hash(data) !== sha256) return false;
+  const full = coldPath(key);
+  await fs.mkdir(path.dirname(full), { recursive: true });
+  const tmp = `${full}.${process.pid}.${Date.now()}.tmp`;
+  await fs.writeFile(tmp, data, { mode: 0o640 });
+  await fs.rename(tmp, full);
+  return hash(await fs.readFile(full)) === sha256;
+}
+
+export const removeHot = (key: string) => fs.rm(mediaPath(key), { force: true });

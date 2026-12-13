@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, ReviewResponseStatus as RS } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { hasPerm } from '../auth/auth.types';
@@ -6,6 +6,7 @@ import { AuditService } from '../common/audit.service';
 import { currentActorType } from '../common/request-context';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CreateReviewDto, ReviewListQuery } from './dto';
+import { findReservationTx, radarFields, ReputationHubService } from './hub';
 import { toRating10, triageReview } from './triage';
 
 /**
@@ -14,7 +15,7 @@ import { toRating10, triageReview } from './triage';
  */
 @Injectable()
 export class ReputationService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, @Optional() private readonly hub?: ReputationHubService) {}
 
   async list(propertyId: string, q: ReviewListQuery) {
     const where: Prisma.GuestReviewWhereInput = { propertyId, ...(q.status ? { responseStatus: q.status as RS } : {}), ...(q.source ? { source: q.source } : {}) };
@@ -26,24 +27,61 @@ export class ReputationService {
     return { rows: rows.map((r) => ({ ...r, rating: r.rating10 / 10 })), pending, bySource: stats.map((s) => ({ source: s.source, count: s._count._all, avg: s._avg.rating10 ? Math.round(s._avg.rating10) / 10 : null })) };
   }
 
+  /**
+   * Ghi một đánh giá. Phase 142: lưu điểm gốc, chủ đề, đặt phòng liên quan; điểm thấp mở việc khôi phục 30 phút và báo quản lý ngay.
+   */
   async create(propertyId: string, dto: CreateReviewDto, u: AuthUser) {
+    const out = await this.createOne(propertyId, dto, u);
+    return out.recoveryStatus ? this.alertOf(out) : out;
+  }
+
+  private async alertOf(r: { id: string; propertyId: string; source: string; ratingRaw: Prisma.Decimal | null; ratingScale: number | null; topics: string[]; recoveryDueAt: Date | null; reservationId: string | null }) {
+    const res = r.reservationId ? await this.prisma.reservation.findUnique({ where: { id: r.reservationId }, select: { code: true } }) : null;
+    await this.hub?.alert({ ...r, reservationCode: res?.code ?? null });
+    return this.prisma.guestReview.update({ where: { id: r.id }, data: { recoveryAlertedAt: new Date() } });
+  }
+
+  private async createOne(propertyId: string, dto: CreateReviewDto, u: AuthUser) {
     const rating10 = toRating10(dto.rating, dto.scale);
     const t = triageReview(rating10, dto.title, dto.body);
     try {
       return await this.prisma.$transaction(async (tx) => {
+        const res = await findReservationTx(tx, propertyId, dto.reservationRef);
+        if (dto.reservationRef?.trim() && !res) throw new BadRequestException(`Không thấy đặt phòng ${dto.reservationRef} tại cơ sở này`);
+        const radar = radarFields(dto.rating, dto.scale, dto.title, dto.body, dto.topics, new Date());
         const r = await tx.guestReview.create({
           data: {
             propertyId, source: dto.source, externalId: dto.externalId?.trim() || null, rating10, language: dto.language ?? 'vi', title: dto.title?.trim() || null, body: dto.body.trim(),
             reviewerName: dto.reviewerName?.trim() || null, reviewedAt: new Date(dto.reviewedAt), sentiment: t.sentiment, tags: t.tags, needsApproval: t.needsApproval, createdBy: u.username,
+            reservationId: res?.id ?? null, ...radar,
           },
         });
-        await this.audit.log(tx, { actor: u.username, propertyId, action: 'review.create', entity: 'guest_review', entityId: r.id, after: { source: r.source, rating10, tags: t.tags, needsApproval: t.needsApproval } });
+        await this.audit.log(tx, { actor: u.username, propertyId, action: 'review.create', entity: 'guest_review', entityId: r.id, after: { source: r.source, rating10, tags: t.tags, topics: r.topics, needsApproval: t.needsApproval, recovery: r.recoveryStatus } });
         return { ...r, reasons: t.reasons };
       });
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new ConflictException('Đánh giá này đã được ghi nhận (trùng mã trên kênh)');
       throw e;
     }
+  }
+
+  /** Phase 142: nhập nhiều đánh giá (CSV tải từ Google / OTA): trùng mã trên kênh thì bỏ qua, dòng lỗi báo lại số dòng */
+  async importMany(propertyId: string, rows: CreateReviewDto[], u: AuthUser) {
+    const out = { created: 0, duplicates: 0, recovery: 0, errors: [] as { row: number; message: string }[] };
+    for (const [i, dto] of rows.entries()) {
+      try {
+        const r = await this.createOne(propertyId, dto, u);
+        out.created++;
+        if (r.recoveryStatus) {
+          out.recovery++;
+          await this.alertOf(r);
+        }
+      } catch (e) {
+        if (e instanceof ConflictException) out.duplicates++;
+        else out.errors.push({ row: i + 1, message: (e as Error).message });
+      }
+    }
+    return out;
   }
 
   private async load(id: string, u: AuthUser, perm: string) {

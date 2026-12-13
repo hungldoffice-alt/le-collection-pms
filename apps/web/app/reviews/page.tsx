@@ -1,15 +1,17 @@
-import { fmtDate } from '@lc/shared';
+import Link from 'next/link';
+import { fmtDate, RECOVERY_STATUS_LABEL, REPUTATION_TOPIC_LABEL, type RecoveryStatus, type ReputationTopic } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
 import { hasPermAt } from '@/lib/perm';
-import { AddReviewForm, ReviewActions, SOURCES } from './forms';
+import { AddReviewForm, ReviewActions } from './forms';
+import { SOURCES } from './sources';
 
 type Review = {
   id: string; source: string; rating: number; language: string; title: string | null; body: string; reviewerName: string | null; reviewedAt: string;
   sentiment: string; tags: string[]; needsApproval: boolean; responseDraft: string | null; responseBy: string | null; responseByType: string | null;
-  responseStatus: string; approvedBy: string | null; publishedAt: string | null;
+  responseStatus: string; approvedBy: string | null; publishedAt: string | null; topics: ReputationTopic[]; recoveryStatus: RecoveryStatus | null;
 };
 type List = { rows: Review[]; pending: number; bySource: { source: string; count: number; avg: number | null }[] };
 
@@ -32,6 +34,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: { pr
     <div className="max-w-5xl space-y-6">
       <PageHeader title="Đánh giá khách" description="Ghi nhận đánh giá từ Google, OTA, khảo sát. Điểm dưới 4/5 hoặc nhắc tới an toàn, vệ sinh thì phản hồi phải được quản lý duyệt. Hệ thống không tự đăng lên kênh." />
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/reviews?property=${id}`} />}
+      <Link href={`/reviews/hub?property=${pid}`} className="text-sm text-primary underline underline-offset-4">Trung tâm danh tiếng: chủ đề, khách đánh giá thấp cần liên hệ</Link>
       <div className="flex flex-wrap gap-3 text-sm">
         {data.bySource.map((s) => <span key={s.source} className="rounded-md border border-border px-2 py-1">{SOURCES[s.source]?.label ?? s.source}: <b>{s.avg ?? '–'}</b>/5 ({s.count})</span>)}
         {data.pending > 0 && <a href={href('PENDING_MANAGER_APPROVAL')} className="rounded-md border border-warning px-2 py-1 text-warning">{data.pending} phản hồi chờ duyệt</a>}
@@ -48,6 +51,8 @@ export default async function ReviewsPage({ searchParams }: { searchParams: { pr
                 <span>{SOURCES[r.source]?.label ?? r.source}</span>
                 <span className="text-muted-foreground">{fmtDate(r.reviewedAt)}{r.reviewerName ? `, ${r.reviewerName}` : ''}</span>
                 {r.tags.map((t) => <span key={t} className="rounded bg-secondary px-1.5 text-xs">{TAG[t] ?? t}</span>)}
+                {r.topics?.map((t) => <span key={t} className="rounded border border-border px-1.5 text-xs">{REPUTATION_TOPIC_LABEL[t] ?? t}</span>)}
+                {r.recoveryStatus && <Link href={`/reviews/hub?property=${pid}`} className={`rounded border px-1.5 text-xs ${r.recoveryStatus === 'RESOLVED' ? 'border-success text-success' : 'border-destructive text-destructive'}`}>{RECOVERY_STATUS_LABEL[r.recoveryStatus]}</Link>}
                 {r.needsApproval && <span className="rounded border border-warning px-1.5 text-xs text-warning">Cần quản lý duyệt</span>}
                 <span className="ml-auto text-xs text-muted-foreground">{STATUS[r.responseStatus] ?? r.responseStatus}</span>
               </div>
