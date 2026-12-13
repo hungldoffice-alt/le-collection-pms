@@ -134,7 +134,7 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0, ca
         </SheetContent>
       </Sheet>
       {stateActions && <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 flex gap-2 overflow-x-auto border-t bg-card/95 px-4 py-3 backdrop-blur sm:static sm:z-auto sm:flex-wrap sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
-        {a.confirm && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.res_confirm', subject: `${r.code} · ${r.guest.fullName}` })) run(() => confirmTentative(r.id), 'Đã xác nhận đặt phòng'); }}>Xác nhận đặt phòng</button>}
+        {a.confirm && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.res_confirm', subject: `${r.code} · ${r.guest.fullName}`, details: ['Đặt phòng chuyển sang Đã xác nhận, nhận phòng được vào ngày đến.'], confirmLabel: 'Xác nhận đặt phòng', danger: false })) run(() => confirmTentative(r.id), 'Đã xác nhận đặt phòng'); }}>Xác nhận đặt phòng</button>}
         {a.changeOption && <button className={btn} onClick={() => setOpen('option')}>Đổi hạn giữ chỗ</button>}
         {a.checkIn && (ciState.ready || ciState.override ? (
           <button className={cn(ui.primary, 'shrink-0', !ciState.ready && 'bg-brand-secondary hover:bg-brand-secondary/90')} disabled={pending} onClick={async () => { const x = await ci.run(r.id, `${r.code} · ${r.guest.fullName}`, arrivalRooms); if (x) run(async () => x, 'Đã nhận phòng'); }}>
