@@ -15,6 +15,7 @@ import { Alert } from '@/components/ui/alert';
 import { dm, dmy, weekday } from '@/lib/format';
 import { ReservationActions } from './actions-client';
 import { FolioPanel } from './folio-client';
+import { FolioRoutesPanel } from './folio-routes-client';
 import { IncidentsPanel, KeysPanel, StayPassPanel, type StayPassRow } from './incidents-client';
 import { guestOrigin, qrSvg } from '@/lib/guest-origin';
 import { SharersPanel } from './sharers-client';
@@ -228,6 +229,7 @@ export default async function ReservationDetail({ params, searchParams }: { para
       {stayPasses && (stayPasses.passes.length > 0 || r.status === 'CHECKED_IN') && <StayPassPanel resId={r.id} passes={stayPasses.passes} qr={passQr} canReissue={r.status === 'CHECKED_IN' && !!me && (me.roles.some((x) => x.role === 'ADMIN') || !!me.perms?.some((p) => (p.propertyId === null || p.propertyId === r.property.id) && p.codes.includes('FO.STAY_PASS')))} />}
 
       <div id="folio" className="scroll-mt-20" />
+      <FolioRoutesPanel resId={r.id} folios={r.folios.map((f) => ({ id: f.id, label: f.label, status: f.status }))} editable={r.status === 'CHECKED_IN' || r.status === 'CONFIRMED' || r.status === 'TENTATIVE'} />
       {r.folios.map((f) => <FolioPanel key={f.id} folioId={f.id} resId={r.id} label={f.label} open={f.status === 'OPEN'} others={r.folios.filter((o) => o.id !== f.id && o.status === 'OPEN').map((o) => ({ id: o.id, label: o.label }))} depositAllowed={r.status === 'CONFIRMED' || r.status === 'TENTATIVE'} locked={r.status === 'CHECKED_OUT'} />)}
     </div>
   );

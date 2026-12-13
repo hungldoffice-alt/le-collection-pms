@@ -9,6 +9,7 @@ import { OutboundWebhookService } from '../integrations/outbound-webhook.service
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { RedisService } from '../redis/redis.service';
+import { readBackupStatus, type BackupItem } from './backup-status';
 
 /** Khai báo tạm trú làm tay (xuất file, nhập cổng ASM): được phép chờ 12 giờ trước khi tính là trễ */
 const RESIDENCE_ALLOW_MIN = 12 * 60;
@@ -204,6 +205,7 @@ export class IntegrationHealthService implements OnModuleInit, OnModuleDestroy {
           escalated++;
         }
       }
+      escalated += await this.checkBackups(now);
       return { resynced, escalated, snapshot: snap };
     } finally {
       await unlock();
@@ -218,21 +220,45 @@ export class IntegrationHealthService implements OnModuleInit, OnModuleDestroy {
       .create({ data: { kind: 'INTEGRATION_OUTAGE', severity: c.status === 'DOWN' ? 'CRITICAL' : 'HIGH', title, detail: { connector: c.connector, lagMinutes: c.lagMinutes, pending: c.pending, failed24h: c.failed24h } as Prisma.InputJsonValue, dedupeKey: key } })
       .catch(async () => this.prisma.securityAlert.findUniqueOrThrow({ where: { dedupeKey: key } }));
     await this.prisma.integrationIncident.update({ where: { id: incidentId }, data: { escalatedAt: now, securityAlertId: alert.id } });
-    const admins = await this.prisma.userRole.findMany({ where: { role: Role.ADMIN }, select: { userId: true }, distinct: ['userId'] });
-    const payload = { kind: 'integration.outage', connector: c.connector, status: c.status, severity: c.status === 'DOWN' ? 'CRITICAL' : 'HIGH', title };
-    if (admins.length) this.rt?.emit(admins.map((a) => `user:${a.userId}`), 'security.alert', payload);
-    const url = process.env.ALERT_WEBHOOK_URL;
-    if (url) await this.hooks?.enqueue('integration.outage', url, payload).catch((e) => this.log.warn(`Không gửi được cảnh báo kết nối: ${(e as Error).message}`));
+    await this.notifyAdmins({ kind: 'integration.outage', connector: c.connector, status: c.status, severity: c.status === 'DOWN' ? 'CRITICAL' : 'HIGH', title });
   }
 
-  /** Bảng sức khoẻ: trạng thái hiện tại, sự cố đang mở và gần đây, các lần chạy lại gần nhất */
+  /**
+   * Sao lưu 3-2-1 (backup-status.ts): việc nào DOWN (lỗi, quá hạn) thì báo quản trị một lần mỗi ngày cho mỗi việc
+   * (cảnh báo bảo mật BACKUP_FAILURE, realtime, ALERT_WEBHOOK_URL). WARN (PITR tắt, chưa có bản ngoài máy) chỉ hiện trên trang.
+   */
+  async checkBackups(now = new Date(), dir?: string): Promise<number> {
+    const { configured, items } = await readBackupStatus(dir, now);
+    if (!configured) return 0;
+    let n = 0;
+    for (const it of items.filter((x) => x.status === 'DOWN')) {
+      const key = `backup:${it.job}:${now.toISOString().slice(0, 10)}`;
+      const created = await this.prisma.securityAlert
+        .create({ data: { kind: 'BACKUP_FAILURE', severity: 'CRITICAL', title: `${it.label}: ${it.detail}`.slice(0, 300), detail: { job: it.job, at: it.at, ageHours: it.ageHours } as Prisma.InputJsonValue, dedupeKey: key } })
+        .catch(() => null);
+      if (!created) continue; // đã báo hôm nay
+      n++;
+      await this.notifyAdmins({ kind: 'backup.failure', job: it.job, severity: 'CRITICAL', title: created.title });
+    }
+    return n;
+  }
+
+  private async notifyAdmins(payload: Record<string, unknown> & { kind: string }) {
+    const admins = await this.prisma.userRole.findMany({ where: { role: Role.ADMIN }, select: { userId: true }, distinct: ['userId'] });
+    if (admins.length) this.rt?.emit(admins.map((a) => `user:${a.userId}`), 'security.alert', payload);
+    const url = process.env.ALERT_WEBHOOK_URL;
+    if (url) await this.hooks?.enqueue(payload.kind, url, payload).catch((e) => this.log.warn(`Không gửi được cảnh báo: ${(e as Error).message}`));
+  }
+
+  /** Bảng sức khoẻ: trạng thái hiện tại, sự cố đang mở và gần đây, các lần chạy lại gần nhất, sao lưu 3-2-1 */
   async dashboard(now = new Date()) {
-    const [snapshot, incidents, runs] = await Promise.all([
+    const [snapshot, incidents, runs, backup] = await Promise.all([
       this.snapshot(now),
       this.prisma.integrationIncident.findMany({ orderBy: { openedAt: 'desc' }, take: 30 }),
       this.prisma.integrationResyncRun.findMany({ orderBy: { startedAt: 'desc' }, take: 30 }),
+      readBackupStatus(undefined, now),
     ]);
-    return { at: now, limits: this.limits(), connectors: snapshot, incidents: incidents.map((i) => ({ ...i, label: CONNECTOR_LABEL[i.connector as ConnectorCode] ?? i.connector })), runs: runs.map((r) => ({ ...r, label: CONNECTOR_LABEL[r.connector as ConnectorCode] ?? r.connector })) };
+    return { at: now, limits: this.limits(), connectors: snapshot, backup: backup as { configured: boolean; items: BackupItem[] }, incidents: incidents.map((i) => ({ ...i, label: CONNECTOR_LABEL[i.connector as ConnectorCode] ?? i.connector })), runs: runs.map((r) => ({ ...r, label: CONNECTOR_LABEL[r.connector as ConnectorCode] ?? r.connector })) };
   }
 
 }

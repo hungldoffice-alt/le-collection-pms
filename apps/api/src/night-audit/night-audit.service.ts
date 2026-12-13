@@ -4,6 +4,7 @@ import { JobQueueService } from '../jobs/job-queue.service';
 import { ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { RedisService } from '../redis/redis.service';
 import { routeFolioTx } from '../folio/routing';
+import { depositLedgerNightTx } from '../accounting/deposit-ledger';
 import { HousekeepingStatus, NightAuditStatus, Prisma, ReservationStatus, RoomKind, RoomNightKind } from '@lc/db';
 import { addDays, buildJournal, type DepartmentCode, fromDbDate, journalToMisaCsv, toDbDate } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
@@ -360,11 +361,13 @@ export class NightAuditService {
     await postNightAuditTx(this.ledger, tx, { id: na.id, propertyId, businessDate: bdIso, actor }, journal, payments);
     // Phase 150: chuyển 3387 của phiếu dùng ở cơ sở khác về cơ sở bán; phiếu hết hạn còn dư ghi nhận vào thu nhập
     const vouchers = await voucherNightTx(this.ledger, this.audit, tx, { propertyId, businessDate: bdIso, nightAuditId: na.id, actor });
+    // Bản sửa 5 sau đánh giá kiến trúc: chụp sổ cọc, kết chuyển cọc còn giữ sang TK 131 đối tượng DEPOSIT
+    const deposits = await depositLedgerNightTx(this.ledger, tx, { propertyId, businessDate: bdIso, nightAuditId: na.id, actor });
 
     // ---- Bước 5: chuyển ngày kinh doanh
     const next = addDays(bdIso, 1);
     await tx.property.update({ where: { id: propertyId }, data: { businessDate: toDbDate(next) } });
-    const json = JSON.parse(JSON.stringify({ ...summary, vouchers })) as Prisma.InputJsonValue; // BigInt → chuỗi
+    const json = JSON.parse(JSON.stringify({ ...summary, vouchers, deposits })) as Prisma.InputJsonValue; // BigInt → chuỗi
     const done = await tx.nightAudit.update({ where: { id: na.id }, data: { status: NightAuditStatus.COMPLETED, step: 5, completedAt: new Date(), summary: json } });
     await this.audit.log(tx, { actor, propertyId, action: 'night_audit.complete', entity: 'night_audit', entityId: na.id, before: { businessDate: bdIso }, after: { businessDate: next, voucherNo, journalLines: journal.length, warnings: iss.warnings.map((w) => ({ kind: w.kind, count: w.items.length, refs: w.items.map((x) => x.ref) })) } });
     return { ...done, voucherNo, nextBusinessDate: next, journal };

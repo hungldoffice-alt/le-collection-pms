@@ -26,7 +26,7 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-12-54',
+    id: '2026-12-12-58',
     date: '2026-12-14',
     title: 'Đặt phòng "Chờ xác nhận"',
     prs: 'Trạng thái chờ xác nhận đặt phòng',
@@ -34,6 +34,37 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { kind: 'Mới', text: 'Đặt phòng mới có ô Trạng thái: Chờ xác nhận hoặc Đã xác nhận. Đặt qua điện thoại, email, trực tiếp mặc định là Chờ xác nhận; đặt qua OTA, đại lý mặc định là Đã xác nhận. Chờ xác nhận thì chọn giữ chỗ đến lúc nào (mặc định 24 giờ, không muộn hơn 18:00 ngày đến) và lý do chờ (chờ đặt cọc, chờ khách chốt…).', roles: [FO, MG, SA] },
       { kind: 'Mới', text: 'Phòng của đặt phòng chờ xác nhận vẫn được giữ, không ai bán trùng. Khi khách chốt, mở đặt phòng bấm "Xác nhận đặt phòng"; nhận tiền cọc (tiền mặt, thẻ hay VietQR) thì hệ thống tự xác nhận. Cần thêm thời gian thì bấm "Đổi hạn giữ chỗ".', roles: [FO, MG, SA] },
       { kind: 'Lưu ý', text: 'Quá hạn giữ chỗ hệ thống KHÔNG tự huỷ: đặt phòng báo đỏ "Quá hạn giữ" trong danh sách Chờ xác nhận và trên trang đặt phòng, Night Audit nhắc trước khi chốt ngày. Lễ tân liên hệ khách rồi xác nhận, gia hạn hoặc huỷ. Chưa xác nhận thì chưa nhận phòng được.', roles: [FO, MG, SA] },
+    ],
+  },
+  {
+    id: '2026-12-12-57',
+    date: '2026-12-14',
+    title: 'Sổ tiền cọc riêng',
+    prs: 'Sổ tiền cọc',
+    items: [
+      { kind: 'Mới', text: 'Kế toán, Sổ tiền cọc: xem cọc đầu kỳ, nhận cọc, hoàn, phí huỷ, cấn trừ khi nhận phòng và cọc cuối kỳ của từng đặt phòng, có dòng đối chiếu với sổ cái.', roles: [AC, MG] },
+      { kind: 'Thay đổi', text: 'Mỗi lần Kiểm toán đêm, cọc khách trả trước được kết chuyển trong TK 131 sang đối tượng tiền cọc. Bảng cân đối trình bày cọc ở chỉ tiêu 312 (người mua trả tiền trước), không còn bù trừ với phải thu. Lễ tân thu cọc như cũ.', roles: [AC, MG] },
+    ],
+  },
+  {
+    id: '2026-12-12-56',
+    date: '2026-12-14',
+    title: 'Định tuyến folio cho đặt phòng lẻ',
+    prs: 'Định tuyến folio',
+    items: [
+      { kind: 'Mới', text: 'Trên trang đặt phòng có mục "Định tuyến folio": chọn loại khoản nào tự ghi vào folio nào, ví dụ công ty trả tiền phòng còn khách tự trả minibar và ăn uống. Đêm phòng ở Kiểm toán đêm, minibar, bồi thường, ăn uống ghi phòng, spa, giặt là đều tự vào đúng folio.', roles: [FO, AC, MG] },
+      { kind: 'Lưu ý', text: 'Quy tắc chỉ áp cho khoản ghi từ lúc đặt quy tắc; khoản đã ghi thì vẫn dùng "Chuyển dòng". Đoàn có folio tổng thì theo quy tắc của đoàn trước. Muốn đổi thì bấm "Kết thúc" rồi đặt quy tắc mới, lịch sử vẫn giữ.', roles: [FO, AC, MG] },
+    ],
+  },
+  {
+    id: '2026-12-12-54',
+    date: '2026-12-14',
+    title: 'In xác nhận đặt phòng',
+    prs: 'Bản in xác nhận đặt phòng',
+    items: [
+      { kind: 'Mới', text: 'Menu "In chứng từ" của đặt phòng có thêm "Xác nhận đặt phòng" để gửi khách hoặc đối tác (Tiếng Việt / English / song ngữ): mã đặt phòng, trạng thái (đã xác nhận / chờ xác nhận), ngày đến, ngày đi, số khách, bữa ăn, hạng phòng và giá, tổng tiền phòng, tiền cọc đã nhận, số còn lại, yêu cầu đặc biệt, chính sách huỷ theo mã giá, giờ nhận / trả phòng.', roles: [FO, SA, MG] },
+      { kind: 'Thay đổi', text: 'Tiêu đề bản in gọn hơn (mã số thuế, điện thoại, email, web chung một dòng) để phiếu đăng ký lưu trú song ngữ và các bản in khác vẫn vừa 1 trang khi có đủ tên công ty, tên tiếng Anh, địa chỉ.' },
+      { kind: 'Lưu ý', text: 'Bản xác nhận in hạng phòng, không in số phòng (phòng có thể đổi trước ngày đến). Đặt phòng OTA thu hộ không in giá, chỉ ghi thanh toán qua đối tác. Đặt phòng đã huỷ, không đến hoặc trong danh sách chờ thì không in xác nhận.', roles: [FO, SA, MG] },
     ],
   },
   {

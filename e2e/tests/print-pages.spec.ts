@@ -39,7 +39,7 @@ async function stay(api: Api, roomId: string, bd: string, guest: Record<string, 
 }
 
 test.describe.serial('Bản in giao khách vừa một trang A4', () => {
-  test('phiếu đăng ký, folio tạm tính, phiếu cọc, phiếu ăn sáng, folio: mỗi bản 1 trang; in lại folio đã chốt có dấu', async ({ page, api }) => {
+  test('phiếu đăng ký, xác nhận đặt phòng, folio tạm tính, phiếu cọc, phiếu ăn sáng, folio: mỗi bản 1 trang; in lại folio đã chốt có dấu', async ({ page, api }) => {
     const props = await json<{ id: string; businessDate: string }[]>(await api.get('properties'), 200);
     const bd = props.find((p) => p.id === G)!.businessDate.slice(0, 10);
     const hs = await json<{ rooms: { id: string; frontStatus: string; hkStatus: string }[] }>(await api.get(`properties/${G}/hotel-status`), 200);
@@ -57,6 +57,7 @@ test.describe.serial('Bản in giao khách vừa một trang A4', () => {
     };
     for (const r of [vn, us]) {
       for (const lang of ['vi', 'en', 'both']) await check(`/reservations/${r.id}/registration-card?lang=${lang}`);
+      for (const lang of ['vi', 'en', 'both']) await check(`/reservations/${r.id}/confirmation?lang=${lang}`);
       for (const lang of ['vi', 'both']) {
         await check(`/reservations/${r.id}/proforma?lang=${lang}`);
         await check(`/reservations/${r.id}/deposit-receipt?lang=${lang}`);
@@ -65,6 +66,12 @@ test.describe.serial('Bản in giao khách vừa một trang A4', () => {
       await check(`/reservations/${r.id}/breakfast`);
       await check(`/reservations/${r.id}/stay-pass`);
     }
+
+    // Xác nhận đặt phòng: hạng phòng, tổng tiền phòng, cọc, chính sách huỷ theo mã giá (không mã giá: 1 ngày / 1 đêm / 1 đêm)
+    await page.goto(`/reservations/${us.id}/confirmation?lang=en`, { waitUntil: 'networkidle' });
+    await expect(page.getByText('BOOKING CONFIRMATION', { exact: false }).first()).toBeVisible();
+    await expect(page.getByText('Total room charges')).toBeVisible();
+    await expect(page.getByText(/Later cancellation is charged the first 1 night/)).toBeVisible();
 
     // Cửa sổ xem trước (14/12): bản in nạp trong khung ?embed=1 không có thanh trên, menu; in ra vẫn 1 trang
     for (const u of [`/reservations/${vn.id}/registration-card?lang=both`, `/reservations/${vn.id}/folio?lang=both`, `/reservations/${us.id}/proforma?lang=both`]) {
