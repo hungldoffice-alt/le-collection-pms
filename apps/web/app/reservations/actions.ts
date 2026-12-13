@@ -36,6 +36,16 @@ export const sisterAvailability = async (propertyId: string, from: string, to: s
   }
 };
 
+/** Phase 118: cơ sở chị em theo thứ tự ưu tiên nhận khách (kế hoạch chuyển khách của cụm) và số phòng còn trống */
+export type WalkOptions = { reservationId: string; code: string; rooms: number; cluster: string | null; firstWithRooms: string | null; options: { propertyId: string; name: string; rank: number; note: string | null; available: number; enough: boolean }[] };
+export const walkOptions = async (id: string) => {
+  try {
+    return { data: await api<WalkOptions>(`/reservations/${id}/walk-options`) };
+  } catch (e) {
+    return { error: e instanceof ApiError ? (Array.isArray(e.message) ? e.message.join(', ') : e.message) : 'Không tải được kế hoạch chuyển khách' };
+  }
+};
+
 export const availability = async (propertyId: string, from: string, to: string) => {
   try {
     return { data: await api<Availability>(`/properties/${propertyId}/availability?from=${from}&to=${to}`) };
@@ -73,7 +83,9 @@ export const fxAdjust = (folioId: string, resId: string, reason: string) => run(
 export const addPayment = (folioId: string, resId: string, body: { method: string; amount?: string; currency?: string; foreignAmount?: string; vndAmount?: string; reference?: string; voucherCode?: string; isDeposit?: boolean; reason?: string; cardScheme?: string }, idemKey?: string) => run(() => send(`/folios/${folioId}/payments`, 'POST', body, idemKey), [`/reservations/${resId}`], () => ({ text: `${body.isDeposit ? 'Đã nhận tiền cọc' : 'Đã thu'} ${body.currency && body.currency !== 'VND' ? `${body.foreignAmount ?? ''} ${body.currency}` : vnd(body.amount)}` }));
 export const addWaitlist = (body: Record<string, unknown>) => run(() => send<{ id: string; code: string }>('/reservations/waitlist', 'POST', body));
 export const createOverbook = (body: Record<string, unknown>) => run(() => send<{ id: string; code: string }>('/reservations/overbook', 'POST', body), [], (d) => ({ text: `Đã nhận đặt phòng bán vượt ${d.code}`, detail: 'Chưa xếp phòng: xếp phòng trước ngày đến, hoặc chuyển khách nếu hết phòng thật.' }));
-export const walkReservation = (id: string, body: { destinationPropertyId?: string; destination: string; reason: string; compensation?: string }) => run(() => send<{ code: string; walkedTo: string }>(`/reservations/${id}/walk`, 'POST', body), [`/reservations/${id}`], (d) => ({ text: `Đã chuyển khách ${d.code} sang ${d.walkedTo}` }));
+export const walkReservation = (id: string, body: { destinationPropertyId?: string; destination: string; reason: string; compensation?: string; skipReason?: string }) => run(() => send<{ code: string; walkedTo: string }>(`/reservations/${id}/walk`, 'POST', body), [`/reservations/${id}`], (d) => ({ text: `Đã chuyển khách ${d.code} sang ${d.walkedTo}` }));
+/** Phase 118: lưu cụm và thứ tự cơ sở chị em nhận khách */
+export const saveWalkPlan = (propertyId: string, body: { cluster: string; sisters: { propertyId: string; note?: string }[] }) => run(() => send<{ cluster: string }>(`/properties/${propertyId}/walk-plan`, 'PUT', body), ['/overbook'], (d) => ({ text: `Đã lưu kế hoạch chuyển khách cụm ${d.cluster}` }));
 export const setOverbookLimit = (propertyId: string, body: { roomTypeId: string; from: string; to: string; limit: number; reason: string }) => run(() => send<{ nights: number }>(`/properties/${propertyId}/overbook-limits`, 'POST', body), ['/overbook'], (d) => ({ text: `Đã đặt giới hạn bán vượt ${body.limit} phòng cho ${d.nights} đêm` }));
 export const confirmWaitlist = (id: string) => run(() => send(`/reservations/${id}/confirm-waitlist`, 'POST', {}), [`/reservations/${id}`]);
 export const reinstate = (id: string) => run(() => send(`/reservations/${id}/reinstate`, 'POST'), [`/reservations/${id}`], async () => { const w = await who(id); return { text: `Đã khôi phục đặt phòng ${w.code}` }; });

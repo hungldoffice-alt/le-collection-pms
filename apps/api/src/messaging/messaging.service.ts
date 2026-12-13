@@ -132,7 +132,11 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
           include: { guest: true, folios: { select: { payments: { select: { amount: true } } } } },
         }).then((rs) => rs.filter((r) => r.folios.flatMap((f) => f.payments).reduce((a, x) => a + x.amount, 0n) <= 0n)),
       ]);
+      // Phase 118: khách rủi ro không đến cao chờ gọi xác nhận lại: gửi tin xin xác nhận (mốc = ngày đến, đổi ngày thì hỏi lại)
+      const reconfirm = (await this.prisma.reservationReconfirmation.findMany({ where: { propertyId: p.id, status: 'PENDING', checkIn: { gte: p.businessDate } }, select: { checkIn: true, reservation: { include } } }))
+        .filter((x) => x.reservation.status === ReservationStatus.CONFIRMED && x.reservation.checkIn.getTime() === x.checkIn.getTime());
       const all: { r: (typeof pre)[number]; kind: K; milestone: string }[] = [
+        ...reconfirm.map((x) => ({ r: x.reservation, kind: K.RECONFIRM_REQUEST, milestone: fromDbDate(x.checkIn) })),
         ...pre.map((r) => ({ r, kind: K.PRE_ARRIVAL, milestone: '' })),
         ...post.map((r) => ({ r, kind: K.POST_STAY, milestone: '' })),
         ...confirmed.map((r) => ({ r, kind: K.BOOKING_CONFIRMED, milestone: '' })),

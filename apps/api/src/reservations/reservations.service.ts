@@ -10,6 +10,7 @@ import { SmartLockService } from '../smart-lock/smart-lock.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { OwnersService } from '../owners/owners.service';
 import { assertGroupFocTx } from '../common/group-foc';
+import { channelClosureCheckTx } from '../common/channel-closure';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
 import { FolioService } from '../folio/folio.service';
@@ -104,6 +105,8 @@ export class ReservationsService {
       }
     } else restrictionHits = [];
     const segment = dto.segment ?? (await tx.bookingSource.findUnique({ where: { propertyId_name: { propertyId: prop.id, name: channel } }, select: { defaultSegment: true } }))?.defaultSegment ?? undefined;
+    // Phase 117: kênh đang đóng / hạn chế vì công suất cao: nhận được khi có lý do (OTA đã bán trước khi đóng), đánh dấu lọt kênh
+    const closure = houseUse ? null : await channelClosureCheckTx(tx, { propertyId: prop.id, channel, checkIn: dto.checkIn as IsoDate, checkOut: dto.checkOut as IsoDate, reason: dto.channelClosureReason });
 
     {
       await this.inventory.lockRooms(tx, dto.rooms.map((r) => r.roomId));
@@ -167,6 +170,7 @@ export class ReservationsService {
           noPost: dto.noPost ?? false,
           otaCollect: dto.otaCollect ?? false,
           houseUse,
+          channelLeak: closure?.leak ?? false,
           ownerContractId: dto.ownerContractId ?? null,
           promoCodes: promos.map((p) => p.code),
           ...(fx ?? {}),
@@ -207,6 +211,7 @@ export class ReservationsService {
       }
       await tx.folio.create({ data: { propertyId: prop.id, reservationId: res.id, label: 'Khách' } });
       await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.create', entity: 'reservation', entityId: res.id, after: { code, checkIn: dto.checkIn, checkOut: dto.checkOut, rooms: dto.rooms, walkIn: dto.walkIn ?? false } });
+      if (closure?.leak) await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.channel_leak', entity: 'reservation', entityId: res.id, after: { code, channel, nights: closure.list, reason: closure.reason, closures: closure.closures }, sensitive: true });
       if (restrictionHits.length) await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.restriction_override', entity: 'reservation', entityId: res.id, after: { code, hits: restrictionHits, reason: dto.restrictionOverrideReason!.trim() }, sensitive: true });
       if (promos.length) await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.promo', entity: 'reservation', entityId: res.id, after: { code, promos: promos.map((p) => ({ code: p.code, stackable: p.stackable, priority: p.priority })), rooms: promoLog } });
       if (houseUse) await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.house_use', entity: 'reservation', entityId: res.id, after: { code, rooms: picked.map((r) => r.number), checkIn: dto.checkIn, checkOut: dto.checkOut, reason: dto.houseUseReason!.trim() }, sensitive: true });

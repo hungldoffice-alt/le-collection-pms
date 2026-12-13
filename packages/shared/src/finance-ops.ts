@@ -159,4 +159,4 @@ export function kpiScore(metrics: KpiMetric[]) {
   return { metrics: scored, score: total };
 }
 
-export const KPI_DEPT_LABEL: Record<'FO' | 'HK' | 'OPS', string> = { FO: 'Lễ tân', HK: 'Buồng phòng', OPS: 'Xưởng / vận hành' };
+export const KPI_DEPT_LABEL: Record<'FO' | 'HK' | 'OPS' | 'GM', string> = { FO: 'Lễ tân', HK: 'Buồng phòng', OPS: 'Xưởng / vận hành', GM: 'Quản lý cơ sở' };

@@ -96,6 +96,16 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `FLEET.FUEL` | Ghi đổ nhiên liệu, xem tiêu hao lít / 100 km và cảnh báo vượt định mức | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `FO.STAY_PASS` | In, cấp lại QR dịch vụ phòng của lượt ở | ✓ | ✓ |  |  |  |  |  |  |  |
 | `FO.GUEST.SLA` | Nhận báo yêu cầu của khách quá hạn chưa ai nhận (quản lý trực) | ✓ |  |  |  |  |  |  |  |  |
+| `RM.CHANNEL` | Hoa hồng từng kênh, quy tắc đóng kênh OTA hoa hồng cao khi công suất cao, đánh dấu đã đóng / mở trên kênh | ✓ |  |  |  |  |  | ✓ |  |  |
+| `FO.RES.RECONFIRM` | Ghi kết quả xác nhận lại với khách rủi ro không đến cao | ✓ | ✓ |  |  |  |  |  |  |  |
+| `RM.WALK.PLAN` | Cụm địa lý và thứ tự cơ sở chị em nhận khách khi chuyển khách bán vượt | ✓ |  |  |  |  |  |  |  |  |
+| `BI.DISRUPTION` | Ghi bản tin bão, dừng tàu / bay, mất điện (có nguồn, số bản tin) | ✓ | ✓ |  |  |  |  |  |  |  |
+| `BI.DISRUPTION.VERIFY` | Xác minh / huỷ bản tin gián đoạn (người khác người ghi) | ✓ |  |  |  |  |  |  |  |  |
+| `BI.LOSS.REPORT` | Hồ sơ thiệt hại gián đoạn kinh doanh (bảo hiểm, thuế): xem, xuất | ✓ |  | ✓ |  |  |  |  |  |  |
+| `QA.TEMPLATE` | Bộ tiêu chuẩn kiểm định thương hiệu của chuỗi (tạo bản mới, ngừng dùng) |  |  |  |  |  |  |  |  |  |
+| `QA.AUDIT` | Kiểm định chất lượng thương hiệu: chấm điểm theo khu, chụp ảnh, nộp lượt kiểm | ✓ |  |  |  |  |  |  |  |  |
+| `QA.CAPA` | Ghi khắc phục cho phiếu CAPA của bộ phận (nguyên nhân, khắc phục, phòng ngừa, ảnh) | ✓ | ✓ |  | ✓ | ✓ | ✓ |  |  |  |
+| `QA.CAPA.VERIFY` | Kiểm lại phiếu CAPA đã khắc phục (người khác người khắc phục) | ✓ |  |  |  |  |  |  |  |  |
 | `FO.TRANSFER.COMP` | Miễn phí chuyến đưa đón không nằm trong gói giá | ✓ |  |  |  |  |  |  |  |  |
 | `FO.RES.CANCEL` | Huỷ đặt phòng, đánh không đến (no-show) | ✓ | ✓ |  |  |  |  |  |  |  |
 | `FO.FEE.WAIVE` | Miễn hoặc giảm phí huỷ, phí không đến so với chính sách | ✓ |  |  |  |  |  |  |  |  |

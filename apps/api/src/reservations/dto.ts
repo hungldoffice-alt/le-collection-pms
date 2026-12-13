@@ -70,6 +70,8 @@ export class CreateReservationDto {
   @IsOptional() @IsString() @MaxLength(300) rateFloorReason?: string;
   /** Lý do nhận đặt phòng vi phạm giới hạn bán (quản lý, FO.RES.RESTRICTION; Phase 37) */
   @IsOptional() @IsString() @MaxLength(300) restrictionOverrideReason?: string;
+  /** Phase 117: kênh đang đóng vì công suất cao mà OTA đã bán trước khi đóng: ghi lý do để nhận (đánh dấu lọt kênh) */
+  @IsOptional() @IsString() @MaxLength(300) channelClosureReason?: string;
   /** Mã khuyến mãi (Phase 33): áp vào giá từng đêm theo mã giá / giá gốc; không dùng cùng giá nhập tay */
   @IsOptional() @IsArray() @ArrayMaxSize(5) @IsString({ each: true }) @Matches(/^[A-Za-z0-9_-]{2,20}$/, { each: true, message: 'Mã khuyến mãi: chữ, số, - _ (2–20 ký tự)' }) promoCodes?: string[];
   /** Đặt phòng bằng ngoại tệ (Phase 34): tiền tệ, số tiền gốc, tỷ giá OTA (bỏ trống = tỷ giá ngày) */
@@ -230,6 +232,7 @@ export class OverbookLimitDto {
 export class OverbookDto extends WaitlistDto {
   @IsOptional() @Matches(VND, { message: 'ratePerNight phải là số nguyên VND' }) ratePerNight?: string;
   @IsString() @MinLength(3) @MaxLength(200) reason: string;
+  @IsOptional() @IsString() @MaxLength(300) channelClosureReason?: string;
 }
 
 /** Chuyển khách (walk) vì hết phòng thật: ghi nơi nhận, lý do, chi phí đền bù khách sạn chịu */
@@ -238,6 +241,23 @@ export class WalkDto {
   @IsString() @MinLength(2) @MaxLength(200) destination: string;
   @IsString() @MinLength(3) @MaxLength(300) reason: string;
   @IsOptional() @Matches(/^\d{1,15}$/, { message: 'compensation phải là số nguyên VND' }) compensation?: string;
+  /** Phase 118: bỏ qua cơ sở chị em xếp trước còn phòng thì ghi lý do (khách yêu cầu, hạng không tương đương…) */
+  @IsOptional() @IsString() @MaxLength(300) skipReason?: string;
+}
+
+/** Phase 118: cụm địa lý và thứ tự cơ sở chị em nhận khách */
+export class WalkPlanSister {
+  @IsString() @MaxLength(40) propertyId: string;
+  @IsOptional() @IsString() @MaxLength(200) note?: string;
+}
+export class WalkPlanDto {
+  @Matches(/^[A-Z0-9_]{2,30}$/, { message: 'Mã cụm viết hoa, không dấu, vd PHU_QUOC' }) cluster: string;
+  @IsArray() @ArrayMaxSize(20) @ValidateNested({ each: true }) @Type(() => WalkPlanSister) sisters: WalkPlanSister[];
+}
+/** Phase 118: kết quả gọi xác nhận lại */
+export class ReconfirmDto {
+  @IsIn(['CONFIRMED', 'NO_RESPONSE']) outcome: 'CONFIRMED' | 'NO_RESPONSE';
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
 }
 
 // ---------------------------------------------------------------- Phase 65: bất khả kháng

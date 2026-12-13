@@ -24,6 +24,20 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-26',
+    date: '2026-12-12',
+    title: 'Điều tiết kênh OTA, khách có thể không đến, kiểm tra chất lượng (QA), bản tin bão và báo cáo thiệt hại',
+    prs: 'Phase 117–120',
+    items: [
+      { kind: 'Mới', text: 'Trang Điều tiết kênh OTA: khi đêm gần kín, hệ thống gợi ý đóng hoặc đặt tối thiểu số đêm cho kênh hoa hồng cao. Anh/chị đóng trên OneCMS rồi bấm "Đã đóng trên kênh"; công suất giảm thì có gợi ý mở lại.', roles: [MG, SA] },
+      { kind: 'Thay đổi', text: 'Tạo đặt phòng từ kênh đang đóng / hạn chế phải ghi lý do; đặt phòng đó được đánh dấu lọt kênh để đối chiếu.', roles: [FO, MG, SA] },
+      { kind: 'Mới', text: 'Trang Khách có thể không đến: điểm rủi ro theo cọc, ngày đặt, kênh, lịch sử. Khách rủi ro cao vào danh sách cần gọi xác nhận lại; trang đặt phòng có nút Đã xác nhận / Khách huỷ / Không liên lạc được.', roles: [FO, MG, SA] },
+      { kind: 'Thay đổi', text: 'Giới hạn bán vượt giờ không vượt số khách dự kiến không đến của hạng / đêm đó, và cần kế hoạch chuyển khách (thứ tự cơ sở chị em cùng cụm) trước khi bật. Chuyển khách phải theo thứ tự đó; bỏ qua cơ sở còn phòng thì ghi lý do.', roles: [FO, MG, SA] },
+      { kind: 'Mới', text: 'Kiểm tra chất lượng (QA): quản lý chấm theo bộ tiêu chuẩn thương hiệu, có ảnh. Mục dưới ngưỡng tự thành việc khắc phục (CAPA) có hạn cho bộ phận; quản lý khác người sửa mới được đóng. Điểm QA vào KPI tháng của quản lý cơ sở.', roles: [MG, FO, HK, FNB, SPA, HR] },
+      { kind: 'Mới', text: 'Trang Bản tin bão, mất điện, thiệt hại: ghi bản tin chính thức (cơ quan phát, số hiệu, giờ), quản lý khác người ghi xác minh và gắn vào sự kiện bất khả kháng. Báo cáo thiệt hại (tải Excel, in có ô ký) tách phần đã có chứng cứ để gửi bảo hiểm.', roles: [FO, MG, AC] },
+    ],
+  },
+  {
     id: '2026-12-12-25',
     date: '2026-12-12',
     title: 'Ngân sách mua hàng, 3 báo giá, điểm nhà cung cấp, đội xe, QR dịch vụ phòng theo lượt ở',
