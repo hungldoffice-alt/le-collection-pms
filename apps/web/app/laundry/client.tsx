@@ -54,7 +54,7 @@ export function ValetIntakeForm({ pid, guests, plants }: { pid: string; guests: 
         )}
         <label className="inline-flex h-9 items-center gap-1.5"><input type="checkbox" checked={express} onChange={(e) => setExpress(e.target.checked)} />Giặt nhanh (có phụ thu)</label>
       </div>
-      <table className="w-full text-sm">
+      <table className="w-full text-sm [&_td]:px-1.5 [&_th]:px-1.5">
         <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Món</th><th>Dịch vụ</th><th className="text-right">Đơn giá</th><th>Tình trạng trước giặt</th><th>Ghi rõ vết / hỏng</th><th></th></tr></thead>
         <tbody>
           {rows.map((r, i) => (

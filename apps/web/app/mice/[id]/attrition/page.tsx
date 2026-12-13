@@ -42,7 +42,7 @@ export default async function AttritionPage({ params }: { params: { id: string }
       <section className="space-y-2">
         <h2 className="font-medium">Mốc soát</h2>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mốc</th><th>Ngày</th><th>Kết quả</th><th className="text-right">Hụt</th><th className="text-right">Ghi phạt phòng</th><th className="text-right">Ghi bù ăn uống</th><th>Người soát</th></tr></thead>
             <tbody>
               {v.schedule.map((m) => (

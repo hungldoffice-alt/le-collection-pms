@@ -27,7 +27,7 @@ const tone = (m: Month, k: Flag['metric']) => {
 function Table({ b }: { b: Block }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">
+      <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
         <thead className="text-left text-xs text-muted-foreground">
           <tr><th className="py-1">Tháng</th><th className="text-right">DSO</th><th className="text-right">DIO</th><th className="text-right">DPO</th><th className="text-right">CCC</th><th className="text-right">Phải thu cuối tháng</th><th className="text-right">Tồn kho</th><th className="text-right">Phải trả</th><th className="text-right">Doanh thu (gồm VAT)</th><th>Cảnh báo</th></tr>
         </thead>
