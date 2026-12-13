@@ -1,28 +1,47 @@
-import { BRAND_COLORS, contrastRatio, UNIT_BRANDS } from '@lc/shared';
+import { BRAND_COLORS, TRI_COLOR_MARK, contrastRatio, UNIT_BRANDS } from '@lc/shared';
 import { cn } from '@/lib/utils';
-import { LC_MARK_BOX, LC_MARK_PATH, LC_MARK_VIEWBOX } from './brand-mark-path';
+import { LC_MARK_BOX, LC_MARK_LOOP, LC_MARK_SPLIT, LC_MARK_VIEWBOX, LC_MARK_WINGS } from './brand-mark-path';
 
 /**
- * Logo công ty và từng cơ sở: bản dọc cắt từ file Quy chuẩn thương hiệu 1.0 (trang "Hệ thống logo", 640 × 558, nền màu đơn vị có sẵn trong ảnh).
- * Tạm dùng tới khi có bộ SVG trong thư mục logos/ của quy chuẩn (chủ đầu tư chốt "lấy tạm trong file", 13/12/2026).
- * Villa Jardin chưa có logo riêng: dùng logo dòng Le Boutique (bỏ dòng phụ "Hotel Phú Quốc"), tên cơ sở hiện kèm (`shared`).
- * Cơ sở thêm sau chưa có logo dùng logo Le Collection. Thêm logo: đặt ảnh vào public/brand/<ten>.png và thêm một dòng vào BRAND_LOGOS.
+ * Logo công ty và từng cơ sở theo Quy chuẩn thương hiệu 2.0 (13/12/2026): bộ SVG chính thức trong thư mục logos/ của quy chuẩn
+ * (bản gốc lưu ở nhánh chuyển tệp, chép vào public/brand/, đã bỏ phần siêu dữ liệu). Mỗi cơ sở có bản dọc (dùng trên thẻ, trang khách)
+ * và bản ngang (tiêu đề bản in), mỗi bản có nền màu đơn vị và bản trong suốt cho nền sáng / giấy trắng.
+ * Logo công ty là logo ba sắc (vòng Teal, cánh trái Xanh rừng, cánh phải San hô; trên nền Teal: Ngà, Vàng sáng, San hô sáng).
+ * Cơ sở thêm sau chưa có logo dùng logo Le Collection. Thêm logo: chép SVG vào public/brand/<ten>-<dung|ngang>[-sang].svg và thêm một dòng vào BRAND_LOGOS.
  */
-export const COMPANY_LOGO = '/brand/collection.png';
-export const COMPANY_MARK = '/brand/mark.svg';
 export const BRAND_TEAL = BRAND_COLORS.teal;
 
-type LogoAsset = { src: string; w: number; h: number; bg: string; shared?: boolean };
-const UNIT_LOGO = (file: string, bg: string, shared = false): LogoAsset => ({ src: `/brand/${file}.png`, w: 640, h: 558, bg, shared });
+type Art = { src: string; w: number; h: number };
+type LogoAsset = Art & {
+  /** Màu nền đơn vị (đã có sẵn trong bản có nền) */
+  bg: string;
+  /** Bản ngang có nền, bản dọc / ngang trong suốt cho nền sáng */
+  horizontal: Art;
+  light: Art;
+  lightHorizontal: Art;
+  /** Logo dùng chung với cơ sở khác: nơi hiển thị in thêm tên cơ sở */
+  shared?: boolean;
+};
+const art = (file: string, w: number, h: number): Art => ({ src: `/brand/${file}.svg`, w, h });
+/** Kích thước theo viewBox của từng file SVG */
+const LOGO = (key: string, bg: string, dung: [number, number], ngang: [number, number], shared = false): LogoAsset => ({
+  ...art(`${key}-dung`, ...dung),
+  bg,
+  horizontal: art(`${key}-ngang`, ...ngang),
+  light: art(`${key}-dung-sang`, ...dung),
+  lightHorizontal: art(`${key}-ngang-sang`, ...ngang),
+  shared,
+});
 
 export const BRAND_LOGOS: Record<string, LogoAsset> = {
-  LE_COLLECTION: UNIT_LOGO('collection', BRAND_COLORS.teal),
-  LE_GARDEN: UNIT_LOGO('garden', UNIT_BRANDS.LE_GARDEN.bg),
-  LE_LODGE: UNIT_LOGO('lodge', UNIT_BRANDS.LE_LODGE.bg),
-  LE_BOUTIQUE: UNIT_LOGO('boutique', UNIT_BRANDS.LE_BOUTIQUE.bg),
-  LE_JARDIN: UNIT_LOGO('boutique-line', UNIT_BRANDS.LE_JARDIN.bg, true),
-  LE_HARMONY: UNIT_LOGO('harmony', UNIT_BRANDS.LE_HARMONY.bg),
+  LE_COLLECTION: LOGO('collection', BRAND_COLORS.teal, [2309, 1538], [3678, 1464]),
+  LE_GARDEN: LOGO('garden', UNIT_BRANDS.LE_GARDEN.bg, [1776, 1679], [3009, 1464]),
+  LE_LODGE: LOGO('lodge', UNIT_BRANDS.LE_LODGE.bg, [2064, 1679], [3367, 1464]),
+  LE_BOUTIQUE: LOGO('boutique', UNIT_BRANDS.LE_BOUTIQUE.bg, [2050, 1679], [3353, 1464]),
+  LE_JARDIN: LOGO('jardin', UNIT_BRANDS.LE_JARDIN.bg, [2050, 1679], [3353, 1464]),
+  LE_HARMONY: LOGO('harmony', UNIT_BRANDS.LE_HARMONY.bg, [2050, 1679], [3353, 1464]),
 };
+export const COMPANY_LOGO = BRAND_LOGOS.LE_COLLECTION.src;
 
 /** Logo của cơ sở; không có thì logo công ty. */
 export const propertyLogo = (id?: string | null) => (id && BRAND_LOGOS[id]) || BRAND_LOGOS.LE_COLLECTION;
@@ -34,34 +53,77 @@ export const headerBg = (id?: string | null) => {
   return contrastRatio(bg, '#FFFFFF') >= 4.5 ? bg : BRAND_COLORS.teal;
 };
 
+export type MarkTone = 'tri' | 'tri-on-teal' | 'gold-on-teal' | 'white-on-teal' | 'teal' | 'gold' | 'white' | 'gold-on-black';
+const TONES: Record<MarkTone, { tile: string | null; loop: string; left: string; right: string }> = {
+  tri: { tile: null, ...TRI_COLOR_MARK.light },
+  'tri-on-teal': { tile: BRAND_COLORS.teal, ...TRI_COLOR_MARK.dark },
+  'gold-on-teal': { tile: BRAND_COLORS.teal, loop: BRAND_COLORS.gold, left: BRAND_COLORS.gold, right: BRAND_COLORS.gold },
+  'white-on-teal': { tile: BRAND_COLORS.teal, loop: '#FFFFFF', left: '#FFFFFF', right: '#FFFFFF' },
+  teal: { tile: null, loop: BRAND_COLORS.teal, left: BRAND_COLORS.teal, right: BRAND_COLORS.teal },
+  gold: { tile: null, loop: BRAND_COLORS.gold, left: BRAND_COLORS.gold, right: BRAND_COLORS.gold },
+  white: { tile: null, loop: '#FFFFFF', left: '#FFFFFF', right: '#FFFFFF' },
+  'gold-on-black': { tile: '#111111', loop: BRAND_COLORS.gold, left: BRAND_COLORS.gold, right: BRAND_COLORS.gold },
+};
+
+/** Ba phần của biểu tượng (vòng, cánh trái, cánh phải) theo màu đã chọn; `id` để clipPath không trùng giữa các biểu tượng trên trang */
+function MarkParts({ id, loop, left, right }: { id: string; loop: string; left: string; right: string }) {
+  return (
+    <>
+      <defs>
+        <clipPath id={`${id}-l`}><rect x="-10" y="-10" width={LC_MARK_SPLIT + 10} height={LC_MARK_BOX.h + 20} /></clipPath>
+        <clipPath id={`${id}-r`}><rect x={LC_MARK_SPLIT} y="-10" width={LC_MARK_BOX.w - LC_MARK_SPLIT + 10} height={LC_MARK_BOX.h + 20} /></clipPath>
+      </defs>
+      <path d={LC_MARK_LOOP} fill={loop} fillRule="evenodd" />
+      <path d={LC_MARK_WINGS} fill={left} clipPath={`url(#${id}-l)`} />
+      <path d={LC_MARK_WINGS} fill={right} clipPath={`url(#${id}-r)`} />
+    </>
+  );
+}
+
 /**
- * Biểu tượng LC vector (giọt nước / chiếc lá). Mặc định vàng phẳng trên ô Teal; `tone` đổi bản màu theo quy chuẩn
- * (vàng trên teal, trắng trên teal, teal trong suốt, vàng trên đen, vàng / trắng trong suốt). Không đổi tỉ lệ, không thêm hiệu ứng.
+ * Biểu tượng Le Collection vector (giọt nước / chiếc lá). Mặc định bản ba sắc trên ô Teal (biểu tượng công ty theo quy chuẩn 2.0);
+ * `tone` đổi bản màu: ba sắc trên nền sáng, vàng / trắng trên teal, teal, vàng, trắng, vàng trên đen. `colors` tô theo màu đơn vị.
+ * Không đổi tỉ lệ, không thêm hiệu ứng.
  */
-export function BrandMark({ className, title = 'Le Collection', tone = 'gold-on-teal' }: { className?: string; title?: string; tone?: 'gold-on-teal' | 'white-on-teal' | 'teal' | 'gold' | 'white' | 'gold-on-black' }) {
-  const tile = tone === 'gold-on-teal' || tone === 'white-on-teal' ? BRAND_COLORS.teal : tone === 'gold-on-black' ? '#111111' : null;
-  const fill = tone === 'teal' ? BRAND_COLORS.teal : tone === 'white' || tone === 'white-on-teal' ? '#FFFFFF' : BRAND_COLORS.gold;
-  // Ô vuông 100 × 100: biểu tượng cao 68, căn giữa (vùng an toàn quanh biểu tượng ≥ 1 X)
-  const s = 68 / LC_MARK_BOX.h;
-  const tx = 50 - (LC_MARK_BOX.w * s) / 2;
-  if (!tile) {
+export function BrandMark({ className, title = 'Le Collection', tone = 'tri-on-teal', colors }: { className?: string; title?: string; tone?: MarkTone; colors?: { tile: string | null; fill: string } }) {
+  const t = colors ? { tile: colors.tile, loop: colors.fill, left: colors.fill, right: colors.fill } : TONES[tone];
+  const id = `lcm-${tone}-${(colors?.tile ?? '').replace('#', '')}${(colors?.fill ?? '').replace('#', '')}`;
+  // title rỗng: biểu tượng trang trí (tên đã có chữ bên cạnh), trình đọc màn hình bỏ qua
+  const a11y = title ? { role: 'img', 'aria-label': title } : { 'aria-hidden': true };
+  if (!t.tile) {
     return (
-      <svg viewBox={LC_MARK_VIEWBOX} role="img" aria-label={title} className={cn('h-8 w-auto', className)}>
-        <path fillRule="evenodd" fill={fill} d={LC_MARK_PATH} />
+      <svg viewBox={LC_MARK_VIEWBOX} {...a11y} className={cn('h-8 w-auto', className)}>
+        <MarkParts id={id} loop={t.loop} left={t.left} right={t.right} />
       </svg>
     );
   }
+  // Ô vuông 100 × 100: biểu tượng cao 68, căn giữa (vùng an toàn quanh biểu tượng ≥ 1 X)
+  const s = 68 / LC_MARK_BOX.h;
+  const tx = 50 - (LC_MARK_BOX.w * s) / 2;
   return (
-    <svg viewBox="0 0 100 100" role="img" aria-label={title} className={cn('h-8 w-auto', className)}>
-      <rect width="100" height="100" rx="20" fill={tile} />
-      <path fillRule="evenodd" fill={fill} d={LC_MARK_PATH} transform={`translate(${tx} 16) scale(${s}) translate(${-LC_MARK_BOX.x} ${-LC_MARK_BOX.y})`} />
+    <svg viewBox="0 0 100 100" {...a11y} className={cn('h-8 w-auto', className)}>
+      <rect width="100" height="100" rx="20" fill={t.tile} />
+      <g transform={`translate(${tx} 16) scale(${s})`}>
+        <MarkParts id={id} loop={t.loop} left={t.left} right={t.right} />
+      </g>
     </svg>
   );
 }
 
-/** Logo đầy đủ (biểu tượng + tên) của cơ sở hoặc công ty. */
-export function BrandLogo({ propertyId, name, className }: { propertyId?: string | null; name?: string; className?: string }) {
+/** Biểu tượng theo màu đơn vị (ô màu nền đơn vị, biểu tượng màu chữ đơn vị); công ty và cơ sở chưa có bộ màu: ba sắc trên Teal */
+export function UnitMark({ propertyId, className, title }: { propertyId?: string | null; className?: string; title?: string }) {
+  const u = propertyId ? UNIT_BRANDS[propertyId] : undefined;
+  if (!u) return <BrandMark className={className} title={title} />;
+  return <BrandMark className={className} title={title ?? u.short} colors={{ tile: u.bg, fill: u.fg }} />;
+}
+
+/**
+ * Logo đầy đủ (biểu tượng + tên) của cơ sở hoặc công ty. Mặc định bản dọc có nền màu đơn vị; `variant`:
+ * horizontal (ngang có nền), light / lightHorizontal (trong suốt, cho nền sáng và giấy trắng).
+ */
+export function BrandLogo({ propertyId, name, className, variant = 'solid' }: { propertyId?: string | null; name?: string; className?: string; variant?: 'solid' | 'horizontal' | 'light' | 'lightHorizontal' }) {
   const l = propertyLogo(propertyId);
+  const a: Art = variant === 'solid' ? l : l[variant];
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={l.src} alt={name ?? 'Le Collection'} width={l.w} height={l.h} className={cn('h-auto rounded-xl', className)} style={{ backgroundColor: l.bg }} />;
+  return <img src={a.src} alt={name ?? 'Le Collection'} width={a.w} height={a.h} className={cn('h-auto rounded-xl', className)} style={variant === 'solid' || variant === 'horizontal' ? { backgroundColor: l.bg } : undefined} />;
 }

@@ -52,7 +52,8 @@ Trạng thái đặt phòng, folio, chứng từ: `<StatusBadge status="CHECKED_
 ## Chữ
 
 - **Montserrat** cho toàn bộ giao diện (`font-sans`, `font-display`): SemiBold 600 tiêu đề, Medium 500 nhãn, Regular 400 nội dung, Bold 700 số điện thoại.
-- **Cormorant Garamond** (đề xuất) chỉ cho tiêu đề cảm xúc trên trang khách: `font-serif`, chữ số thẳng hàng.
+- Quy chuẩn 2.0 chỉ dùng Montserrat (không có phông chữ có chân).
+- Bảng màu phụ `accent2-*` (Cát, Biển, Rêu, Hoàng hôn, Đá) chỉ cho biểu đồ nhiều chuỗi và ô thông tin, tối đa 20% bề mặt.
 - Thang tỉ lệ 1.2: `2xs` 11, `xs` 12, `sm` 14, `base` 16, `lg` 18, `xl` 20, `2xl` 24, `3xl` 30.
 - Số liệu và tiền: `tabular-nums` (hoặc `<Money>`), căn phải trong bảng. Số âm kế toán trong ngoặc: `<Money value accounting />`.
 - Tiêu đề trang: `<PageHeader title description actions />`.

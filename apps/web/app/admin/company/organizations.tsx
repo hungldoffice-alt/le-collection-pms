@@ -36,7 +36,7 @@ export function OrganizationDialog({ org }: { org?: Organization }) {
           <label className="space-y-1">Mã BIN ngân hàng<input className={ui.input} value={f.bankBin} onChange={set('bankBin')} inputMode="numeric" placeholder="970422" /></label>
           <label className="space-y-1">Số tài khoản<input className={ui.input} value={f.bankAccountNo} onChange={set('bankAccountNo')} inputMode="numeric" /></label>
           <label className="space-y-1">Tên tài khoản<input className={ui.input} value={f.bankAccountName} onChange={set('bankAccountName')} /></label>
-          <label className="space-y-1">Logo<input className={ui.input} value={f.logoPath} onChange={set('logoPath')} placeholder="/brand/ten-logo.png" /></label>
+          <label className="space-y-1">Logo<input className={ui.input} value={f.logoPath} onChange={set('logoPath')} placeholder="/brand/ten-logo.svg" /></label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={f.einvoiceReady} onChange={set('einvoiceReady')} />Đã có hoá đơn điện tử riêng</label>
           {org && <label className="flex items-center gap-2"><input type="checkbox" checked={f.isActive} onChange={set('isActive')} />Đang dùng</label>}
         </div>

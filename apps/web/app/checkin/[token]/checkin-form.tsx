@@ -72,7 +72,7 @@ export function CheckinForm({ token, view }: { token: string; view: PrearrivalVi
   if (done) {
     return (
       <Shell property={view.property}>
-        <p className="text-center font-serif text-2xl font-semibold">{t.sent}</p>
+        <p className="text-center font-display text-2xl font-semibold">{t.sent}</p>
         <p className="text-center text-sm text-muted-foreground">{t.again}</p>
         {view.upgradeUrl && <a className={cn(ui.primary, 'mx-auto block w-fit')} href={view.upgradeUrl}>{t.upgrade}</a>}
       </Shell>

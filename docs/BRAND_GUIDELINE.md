@@ -1,8 +1,10 @@
-# Quy chuẩn thương hiệu trên PMS (Le Collection 1.0, 12/2026)
+# Quy chuẩn thương hiệu trên PMS (Le Collection 2.0, 13/12/2026)
 
-Nguồn: tài liệu "Quy chuẩn thương hiệu Le Collection" phiên bản 1.0 (12/2026), bản PDF lưu trong thư mục dự án. Mục "ĐÃ CHỐT" làm theo đúng; mục "ĐỀ XUẤT" dùng ở mức tối thiểu và ghi rõ dưới đây để đổi lại được dễ.
+Nguồn: tài liệu "Quy chuẩn thương hiệu Le Collection" phiên bản 2.0 (13/12/2026), mọi mục đều ĐÃ CHỐT. Bản 2.0 thay bản 1.0 ở logo công ty
+(logo ba sắc), bộ logo SVG sáu đơn vị, bảng màu phụ và phông chữ (chỉ Montserrat). Màu chính, màu đơn vị, tên, địa chỉ, số điện thoại không đổi.
+Bản PDF và bộ logo gốc lưu ở nhánh chuyển tệp `claude/project-thread-ww0wt1`, thư mục `design/brand-v2/` (không gộp nhánh này).
 
-Dữ liệu thương hiệu dùng chung nằm ở `packages/shared/src/brand.ts` (`BRAND_COLORS`, `BRAND_PHONE`, `UNIT_BRANDS`, `COMPANY_BRAND`, `brandPhone`, `contrastRatio`). Web, API và seed đều đọc từ đây; không gõ lại tên, địa chỉ, số điện thoại ở chỗ khác.
+Dữ liệu thương hiệu dùng chung nằm ở `packages/shared/src/brand.ts` (`BRAND_COLORS`, `TRI_COLOR_MARK`, `BRAND_SECONDARY`, `BRAND_PHONE`, `UNIT_BRANDS`, `COMPANY_BRAND`, `brandPhone`, `contrastRatio`). Web, API và seed đều đọc từ đây; không gõ lại tên, địa chỉ, số điện thoại ở chỗ khác.
 
 ## Màu (đã chốt)
 
@@ -28,10 +30,31 @@ Dữ liệu thương hiệu dùng chung nằm ở `packages/shared/src/brand.ts`
 
 Màu đơn vị dùng cho chấm màu, chip lọc, viền trái thẻ, ô có khách trên lịch phòng (`propertyStyle(id)`, `<PropertyTag>`). Dải dưới thanh trên của ứng dụng là Teal 6 phần + Vàng 1 phần.
 
+## Logo ba sắc (2.0)
+
+| Phần | Trên nền sáng | Trên nền Teal |
+|---|---|---|
+| Vòng (chữ C) | Teal #0A4C4B | Ngà #F4EEDF |
+| Cánh trái | Xanh rừng #163626 | Vàng sáng #E2BE6A |
+| Cánh phải | San hô đậm #D9603F | San hô sáng #F2795B |
+
+`TRI_COLOR_MARK.light` / `.dark`. Bản chuyển sắc chỉ dùng trên màn hình quảng bá, PMS không dùng.
+
+## Bảng màu phụ (2.0)
+
+Cát #E8DCC6, Biển #4F8F8C, Rêu #6F7F4E, Hoàng hôn #E59A62, Đá #8C8578 (`BRAND_SECONDARY`, Tailwind `accent2-sand|sea|moss|sunset|stone`).
+Tối đa 20% bề mặt, chỉ cho biểu đồ nhiều chuỗi và ô thông tin. Biểu đồ một chuỗi theo cơ sở vẫn dùng màu đơn vị (màu theo đối tượng).
+Không dùng màu phụ cho trạng thái (thành công, cảnh báo, lỗi).
+
+## Khung vòm, hoạ tiết cùng tông (2.0)
+
+Collection #0A4C4B / #11605E, Garden và Lodge #163626 / #244C38, Boutique #F2795B / #F48A6F, Harmony #F7EFE3 / #EEDCC6.
+PMS dùng khung vòm Teal / #11605E quanh logo ở trang đăng nhập. Quy chuẩn chưa kèm file hoạ tiết SVG nên chưa dùng hoạ tiết.
+
 ## Chữ
 
 - **Montserrat** (đã chốt) cho toàn bộ giao diện và bản in: SemiBold 600 tên và tiêu đề, Medium 500 giãn chữ 9% cho nhãn, Regular 400 nội dung và bảng, Bold 700 số điện thoại. Phông đóng gói sẵn trong bản build (`@fontsource-variable/montserrat`, giấy phép OFL), không tải từ Google khi build hay khi mở trang; trình duyệt chỉ tải phần chữ cần (latin, tiếng Việt). Máy chưa tải xong thì tạm hiện Arial.
-- **Cormorant Garamond** (đề xuất) chỉ dùng qua lớp `font-serif` cho tiêu đề cảm xúc trên trang khách: lời cảm ơn khi khai nhận phòng trước, tiêu đề khảo sát, số phòng trên trang dịch vụ tại phòng, tiêu đề nâng hạng phòng. Luôn chữ số thẳng hàng (`lining-nums`). Không tải sẵn. Bỏ đề xuất: xoá `font-serif` ở bốn chỗ đó.
+- Quy chuẩn 2.0 chỉ dùng Montserrat: đã bỏ Cormorant Garamond (lớp `font-serif`, gói `@fontsource-variable/cormorant-garamond`). Bốn tiêu đề trên trang khách trước đây dùng chữ có chân nay dùng `font-display`.
 - **Noto Sans KR** đứng sau Montserrat trong danh sách font để chữ Hàn hiện đúng (Le Harmony) nếu máy có cài.
 
 ## Tên, địa chỉ, điện thoại (đã chốt)
@@ -46,11 +69,12 @@ Màu đơn vị dùng cho chấm màu, chip lọc, viền trái thẻ, ô có kh
 
 ## Logo
 
-- Biểu tượng LC (giọt nước / chiếc lá) là đường vector lấy trực tiếp từ file quy chuẩn, không vẽ lại: `apps/web/components/pms/brand-mark-path.ts`, `public/brand/mark.svg` (vàng trên teal), `mark-gold.svg`, `mark-teal.svg`. `<BrandMark tone>` có các bản màu theo quy chuẩn.
-- Icon ứng dụng (favicon, PWA, apple-touch) sinh lại từ vector trên nền Teal #0A4C4B.
-- Logo đầy đủ của công ty và từng đơn vị vẫn là ảnh PNG cũ (`public/brand/*.png`) vì PMS chưa có thư mục `logos/` (SVG 6 màu) nêu trong quy chuẩn. Khi có file, thay ảnh và sửa `BRAND_LOGOS` trong `components/pms/brand.tsx`.
-- Ấn phẩm khách lưu trú dùng logo đơn vị (trang khai nhận phòng trước, trang dịch vụ tại phòng, khảo sát). Villa Jardin chưa có logo đầy đủ: dùng logo Le Collection kèm tên.
+- Logo công ty là logo ba sắc. Thanh trên của ứng dụng dùng biểu tượng ba sắc trên nền sáng (`<BrandMark tone="tri">`).
+- Sáu đơn vị có logo SVG chính thức (bản dọc, bản ngang; có nền màu đơn vị và trong suốt), xem `docs/BRANDING.md`. Villa Jardin đã có logo riêng.
+- Biểu tượng LC (giọt nước / chiếc lá) là đường vector lấy trực tiếp từ file SVG của quy chuẩn, không vẽ lại: `apps/web/components/pms/brand-mark-path.ts`.
+- Icon ứng dụng (favicon, PWA, apple-touch) là biểu tượng ba sắc trên nền Teal #0A4C4B.
+- Ấn phẩm khách lưu trú dùng logo đơn vị (trang khai nhận phòng trước, trang dịch vụ tại phòng, khảo sát). Bản in dùng logo ngang trong suốt.
 
-## Còn mở trong quy chuẩn
+## Còn mở
 
-Logo vector gốc Le Collection và Le Boutique, logo đầy đủ Villa Jardin, khẩu hiệu, tên miền và email chung.
+Tên miền lecollection.vn đã chốt nhưng PMS chưa chạy https trên tên miền này. Màu đồng phục Kem #EEE7DA không dùng trên PMS.

@@ -26,6 +26,17 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-50',
+    date: '2026-12-13',
+    title: 'Giao diện theo quy chuẩn thương hiệu 2.0',
+    prs: 'Quy chuẩn thương hiệu 2.0',
+    items: [
+      { kind: 'Thay đổi', text: 'Logo Le Collection mới ba màu trên thanh trên, trang đăng nhập và biểu tượng ứng dụng trên điện thoại, máy tính. Đã cài PMS lên màn hình chính thì biểu tượng đổi sau khi mở lại ứng dụng.' },
+      { kind: 'Thay đổi', text: 'Logo từng cơ sở theo bộ logo chính thức, kể cả logo riêng của Villa Jardin: trên trang khai nhận phòng trước, trang dịch vụ tại phòng, khảo sát, hoá đơn và đầu bản in (bản in dùng logo ngang trên nền trắng).' },
+      { kind: 'Thay đổi', text: 'Bộ chọn cơ sở trên thanh trên hiện biểu tượng theo màu từng cơ sở. Chữ trên toàn bộ phần mềm và trang khách chỉ dùng một kiểu Montserrat.' },
+    ],
+  },
+  {
     id: '2026-12-12-49',
     date: '2026-12-13',
     title: 'Lễ tân AI trả lời khách trong hộp thư',

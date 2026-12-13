@@ -6,7 +6,7 @@ import { BedDouble, Bell, Building2, CalendarDays, Check, ChevronDown, CornerDow
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { propertyStyle } from '@/components/pms/property';
-import { propertyLogo } from '@/components/pms/brand';
+import { UnitMark } from '@/components/pms/brand';
 import { StatusBadge } from '@/components/pms/status';
 import { useCan } from '@/components/pms/access';
 import { useConfirm } from '@/components/pms/confirm';
@@ -86,8 +86,7 @@ export function PropertySwitcher({ properties, current, chain, wanted = '' }: { 
         )}
         {properties.map((p) => (
           <DropdownMenuItem key={p.id} onSelect={() => pick(p.id)} className="gap-2.5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={propertyLogo(p.id).src} alt="" width={36} height={32} className="h-8 w-9 shrink-0 rounded object-contain p-0.5" style={{ backgroundColor: propertyLogo(p.id).bg }} />
+            <UnitMark propertyId={p.id} title="" className="!size-7 shrink-0" />
             <span className="flex-1">{p.name}</span>
             {cur?.id === p.id && <Check className="text-primary" />}
           </DropdownMenuItem>
