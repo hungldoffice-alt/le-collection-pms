@@ -7,8 +7,8 @@ import { DateInput } from '@/components/pms/date-input';
 import { MoneyInput } from '@/components/ui/input';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { assignConvo, convoAvailability, createHold, linkConvo, noteConvo, optOutConvo, releaseHold, replyConvo, setConvoStatus, unlinkConvo } from './actions';
-import type { Avail, ConvoView } from './types';
+import { assignConvo, convoAvailability, createHold, linkConvo, noteConvo, optOutConvo, releaseHold, replyConvo, setAiMode, setConvoStatus, unlinkConvo } from './actions';
+import type { AiModeState, Avail, ConvoView } from './types';
 
 /** Tải lại danh sách mỗi 20 giây khi tab đang mở (tin mới từ Zalo / WhatsApp / chat web) */
 export function AutoRefresh({ seconds = 20 }: { seconds?: number }) {
@@ -37,8 +37,27 @@ export function Countdown({ until, expired = 'Hết giờ' }: { until: string; e
   return <span className={cn('tabular-nums', left <= 180 ? 'text-destructive' : left <= 600 ? 'text-warning' : 'text-foreground')}>{h ? `${h} giờ ${m} phút` : `${m}:${String(s).padStart(2, '0')}`}</span>;
 }
 
+/** Lễ tân AI: AI đang trả lời hay nhân viên; đổi tay. Nhân viên gửi tin thì máy chủ tự chuyển sang nhân viên. */
+export function AiModeToggle({ id, state }: { id: string; state: AiModeState }) {
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState('');
+  const ai = state.mode === 'AI';
+  const go = (mode: 'AI' | 'HUMAN') => start(async () => setMsg((await setAiMode(id, mode)).error ?? ''));
+  if (!state.available && !ai) return null;
+  return (
+    <div className={cn('flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs', ai ? 'border-info/40 bg-info/10' : 'border-border')}>
+      <span className="font-medium">{ai ? 'Lễ tân AI đang trả lời cuộc này' : 'Nhân viên đang trả lời cuộc này'}</span>
+      {!ai && state.by && state.by !== 'ai-handoff' && <span className="text-muted-foreground">(chuyển bởi {state.by})</span>}
+      {ai
+        ? <button className={ui.small} disabled={pending} onClick={() => go('HUMAN')}>Để nhân viên trả lời</button>
+        : <button className={ui.small} disabled={pending || !state.available} onClick={() => go('AI')}>Để AI trả lời</button>}
+      {msg && <span className="text-destructive">{msg}</span>}
+    </div>
+  );
+}
+
 /** Ô trả lời khách và ghi chú nội bộ */
-export function Composer({ id, windowOpen, channel }: { id: string; windowOpen: boolean; channel: string }) {
+export function Composer({ id, windowOpen, channel, aiActive = false }: { id: string; windowOpen: boolean; channel: string; aiActive?: boolean }) {
   const [text, setText] = useState('');
   const [mode, setMode] = useState<'reply' | 'note'>(windowOpen || channel === 'WEBCHAT' ? 'reply' : 'note');
   const [msg, setMsg] = useState('');
@@ -65,6 +84,7 @@ export function Composer({ id, windowOpen, channel }: { id: string; windowOpen: 
       />
       <div className="flex flex-wrap items-center gap-2">
         <button className={mode === 'reply' ? ui.primary : ui.ghost} disabled={pending || !text.trim() || closed} onClick={submit}>{mode === 'reply' ? 'Gửi' : 'Lưu ghi chú'}</button>
+        {aiActive && mode === 'reply' && <span className="text-xs text-muted-foreground">Bạn gửi tin thì lễ tân AI dừng, cuộc trò chuyện chuyển sang nhân viên.</span>}
         {closed && <span className="text-xs text-warning">Đã quá {channel === 'ZALO' ? '48' : '24'} giờ từ tin cuối của khách: kênh không cho nhắn tự do. Gọi điện hoặc chờ khách nhắn lại.</span>}
         {msg && <span className="text-xs text-destructive">{msg}</span>}
       </div>

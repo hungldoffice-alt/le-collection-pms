@@ -26,6 +26,18 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-49',
+    date: '2026-12-13',
+    title: 'Lễ tân AI trả lời khách trong hộp thư',
+    prs: 'Lễ tân AI',
+    items: [
+      { kind: 'Mới', text: 'Cơ sở bật lễ tân AI thì khách nhắn chat trên trang đặt phòng được AI trả lời ngay, cả ban đêm: xem phòng trống và giá công bố, giữ phòng 15 phút và gửi khách liên kết đặt cọc VietQR. Tin đầu tiên AI tự giới thiệu là trợ lý ảo và chỉ cách gặp nhân viên.', roles: [FO, SA, MG] },
+      { kind: 'Mới', text: 'AI tự chuyển cho nhân viên khi khách xin gặp người, phàn nàn, hỏi đổi hoặc huỷ đặt phòng cũ, thanh toán, giảm giá, đặt đoàn, hoặc khi AI không chắc. Cuộc trò chuyện về mục Chờ trả lời, có nhãn "AI chuyển nhân viên" và ghi chú lý do.', roles: [FO, SA, MG] },
+      { kind: 'Mới', text: 'Trong mỗi cuộc trò chuyện có nút Để AI trả lời / Để nhân viên trả lời. Anh/chị gửi tin tay thì AI dừng ngay; đánh dấu xong thì lần sau khách nhắn, AI trả lời lại. Tin của AI ghi "Lễ tân AI".', roles: [FO, SA, MG] },
+      { kind: 'Lưu ý', text: 'Mặc định tắt. Quản lý bật ở Quản trị > Trí tuệ nhân tạo, mục Lễ tân AI, cho từng cơ sở. AI không đọc hồ sơ khách, folio hay đặt phòng cũ; tin khách gửi cho AI đã che số điện thoại, email, giấy tờ. Zalo, WhatsApp chạy khi có khoá kênh và cuộc trò chuyện đã phân cơ sở.', roles: [MG] },
+    ],
+  },
+  {
     id: '2026-12-12-48',
     date: '2026-12-13',
     title: 'Trợ lý AI điều hành (Ctrl+J): hỏi số liệu bằng tiếng Việt',

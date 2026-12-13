@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { api, ApiError } from '@/lib/server-api';
-import type { Avail } from './types';
+import type { AiModeState, Avail } from './types';
 
 type R<T = unknown> = { error?: string; data?: T };
 async function run<T>(fn: () => Promise<T>, revalidate = true): Promise<R<T>> {
@@ -29,3 +29,4 @@ export const convoAvailability = async (id: string, q: { propertyId: string; che
 export const createHold = async (body: Record<string, unknown>) =>
   run(() => send<{ id: string; reservationCode: string; payUrl: string; expiresAt: string; deposit: string; sent: boolean | null; sendError: string | null }>('/soft-holds', body));
 export const releaseHold = async (id: string, reason: string) => run(() => send(`/soft-holds/${id}/release`, { reason }));
+export const setAiMode = async (id: string, mode: 'AI' | 'HUMAN') => run(() => send<AiModeState>(`${c(id)}/ai-mode`, { mode }));

@@ -81,7 +81,8 @@ export class SoftHoldService implements OnModuleInit, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
   }
 
-  async create(u: AuthUser, dto: SoftHoldDto) {
+  /** opts.maxActive: số lượt giữ đang chờ cọc tối đa của người tạo (lễ tân AI dùng mức riêng, mặc định SOFT_HOLD_MAX_PER_USER) */
+  async create(u: AuthUser, dto: SoftHoldDto, opts: { maxActive?: number } = {}) {
     if (!hasPerm(u, 'FO.SOFTHOLD', dto.propertyId)) throw new ForbiddenException('Bạn chưa được cấp quyền giữ phòng 15 phút tại cơ sở này (FO.SOFTHOLD)');
     if (dto.checkOut <= dto.checkIn) throw new BadRequestException('Ngày đi phải sau ngày đến');
     const prop = await this.prisma.property.findUnique({ where: { id: dto.propertyId }, select: { id: true, kind: true, status: true, businessDate: true } });
@@ -92,7 +93,7 @@ export class SoftHoldService implements OnModuleInit, OnModuleDestroy {
     if (dto.conversationId && !convo) throw new NotFoundException('Không có cuộc trò chuyện');
     if (convo && !hasPerm(u, 'FO.INBOX', convo.propertyId)) throw new ForbiddenException('Bạn chưa có quyền hộp thư khách của cuộc trò chuyện này');
     if (convo && (await this.prisma.softHold.count({ where: { conversationId: convo.id, status: 'ACTIVE' } }))) throw new ConflictException({ statusCode: 409, code: 'SOFTHOLD_ACTIVE_EXISTS', message: 'Khách này đang có một phòng giữ chờ cọc: nhả phòng cũ hoặc chờ hết giờ trước khi giữ phòng khác' });
-    const max = Math.max(1, +(process.env.SOFT_HOLD_MAX_PER_USER ?? 5));
+    const max = Math.max(1, opts.maxActive ?? +(process.env.SOFT_HOLD_MAX_PER_USER ?? 5));
     if ((await this.prisma.softHold.count({ where: { createdBy: u.username, status: 'ACTIVE' } })) >= max) throw new ConflictException({ statusCode: 409, code: 'SOFTHOLD_LIMIT', message: `Mỗi người giữ tối đa ${max} phòng chờ cọc cùng lúc` });
 
     const guestId = dto.guestId ?? convo?.guestId ?? undefined;
@@ -154,7 +155,7 @@ export class SoftHoldService implements OnModuleInit, OnModuleDestroy {
           ? `We are holding a ${type} for you, ${fmtDate(dto.checkIn)} to ${fmtDate(dto.checkOut)}, until ${hhmm(expiresAt)} (Vietnam time). Please pay the deposit of ${vnd(deposit)} VND by VietQR here: ${payUrl}. If the deposit has not arrived by then, the room is released automatically. Booking ref ${res.code}.`
           : `Le Collection đang giữ phòng ${type} cho quý khách, từ ${fmtDate(dto.checkIn)} đến ${fmtDate(dto.checkOut)}, đến ${hhmm(expiresAt)}. Quý khách vui lòng đặt cọc ${vnd(deposit)} ₫ bằng mã VietQR tại: ${payUrl}. Quá giờ chưa nhận cọc thì phòng tự nhả. Mã đặt phòng ${res.code}.`;
       try {
-        await this.inbox.sendOut(convo, text, u.username);
+        await this.inbox.sendOut(convo, text, u.username, { assign: !u.username.startsWith('ai:') });
         sent = true;
       } catch (e) {
         sent = false;
