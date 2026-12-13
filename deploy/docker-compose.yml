@@ -162,6 +162,10 @@ services:
     restart: unless-stopped
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      # HTTPS (docs/HTTPS.md): CADDY_TLS="tls internal" ép chứng chỉ nội bộ cho một tên miền chỉ dùng trong LAN;
+      # HSTS_MAX_AGE chỉ đặt khác 0 sau khi mọi máy đã vào được bằng https
+      CADDY_TLS: ${CADDY_TLS:-}
+      HSTS_MAX_AGE: ${HSTS_MAX_AGE:-0}
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"

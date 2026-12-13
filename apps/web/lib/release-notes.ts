@@ -26,7 +26,7 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-12-53',
+    id: '2026-12-12-54',
     date: '2026-12-14',
     title: 'Đặt phòng "Chờ xác nhận"',
     prs: 'Trạng thái chờ xác nhận đặt phòng',
@@ -34,6 +34,15 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { kind: 'Mới', text: 'Đặt phòng mới có ô Trạng thái: Chờ xác nhận hoặc Đã xác nhận. Đặt qua điện thoại, email, trực tiếp mặc định là Chờ xác nhận; đặt qua OTA, đại lý mặc định là Đã xác nhận. Chờ xác nhận thì chọn giữ chỗ đến lúc nào (mặc định 24 giờ, không muộn hơn 18:00 ngày đến) và lý do chờ (chờ đặt cọc, chờ khách chốt…).', roles: [FO, MG, SA] },
       { kind: 'Mới', text: 'Phòng của đặt phòng chờ xác nhận vẫn được giữ, không ai bán trùng. Khi khách chốt, mở đặt phòng bấm "Xác nhận đặt phòng"; nhận tiền cọc (tiền mặt, thẻ hay VietQR) thì hệ thống tự xác nhận. Cần thêm thời gian thì bấm "Đổi hạn giữ chỗ".', roles: [FO, MG, SA] },
       { kind: 'Lưu ý', text: 'Quá hạn giữ chỗ hệ thống KHÔNG tự huỷ: đặt phòng báo đỏ "Quá hạn giữ" trong danh sách Chờ xác nhận và trên trang đặt phòng, Night Audit nhắc trước khi chốt ngày. Lễ tân liên hệ khách rồi xác nhận, gia hạn hoặc huỷ. Chưa xác nhận thì chưa nhận phòng được.', roles: [FO, MG, SA] },
+    ],
+  },
+  {
+    id: '2026-12-12-53',
+    date: '2026-12-14',
+    title: 'Bản in dùng logo đứng',
+    prs: 'Logo đứng trên bản in',
+    items: [
+      { kind: 'Thay đổi', text: 'Đầu mọi bản in dùng logo đứng của cơ sở (Villa Jardin có logo riêng; bản in cấp công ty dùng logo Le Collection), bản không nền cho giấy trắng. Bản in vẫn vừa một trang A4.' },
     ],
   },
   {

@@ -145,7 +145,12 @@ Kiểm tra số dòng các bảng chính, migration không dở dang, mọi bút
 
 Kiểm tra hệ thống còn sống: mở `https://<địa chỉ>/api/health` (trả `status: ok`, CSDL và Redis). `docker compose ps` hiện `healthy` cho api, web, mcp.
 
-## 6. Giới hạn khi chạy trong mạng nội bộ
+## 6. HTTPS và giới hạn khi chạy trong mạng nội bộ
+
+Vận hành thật phải có HTTPS: trên http mật khẩu và số CCCD đi qua Wi-Fi dạng chữ thường, và trình duyệt chặn camera trực tiếp
+(quét CCCD, quay video kiểm phòng). Trong mạng nội bộ, đặt `SITE_ADDRESS=<IP máy>` để Caddy dùng chứng chỉ nội bộ, rồi cài chứng
+chỉ gốc (`https://<IP máy>/lc-root-ca.crt`) một lần lên từng máy. Các bước đầy đủ, cả cách dùng tên miền thật: `docs/HTTPS.md`.
+
 
 Chỉ thiết bị cùng mạng với máy này vào được PMS. Các tính năng sau cần địa chỉ Internet công khai, chưa dùng được ở chế độ này:
 
