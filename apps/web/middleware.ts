@@ -59,5 +59,5 @@ function withProperty(req: NextRequest) {
   return res;
 }
 
-// Tệp PWA (manifest, service worker, trang mất mạng, biểu tượng) mở không cần đăng nhập
-export const config = { matcher: ['/((?!_next/|favicon.ico|manifest.webmanifest|sw.js|offline.html|icons/|brand/).*)'] };
+// Tệp PWA (manifest, service worker, trang mất mạng, biểu tượng) và bộ đọc giấy tờ (scan/: mã QR, chữ MRZ, dùng cả ở trang khách tự nhận phòng) mở không cần đăng nhập
+export const config = { matcher: ['/((?!_next/|favicon.ico|manifest.webmanifest|sw.js|offline.html|icons/|brand/|scan/).*)'] };
