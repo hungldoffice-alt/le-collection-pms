@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { routeFolioTx } from '../folio/routing';
 import { AutomationService } from '../automation/automation.service';
 import { HousekeepingStatus, MediaStatus, ReservationStatus, Role, RoomKind, RoomNightKind } from '@lc/db';
 import { conciergePreset, DEFAULT_HK_CREDITS, fromDbDate, type RoomFlag, hkQueueCompare, hkTaskType, nightsBetween, toDbDate, type HkTaskTypeCode } from '@lc/shared';
@@ -210,13 +211,15 @@ export class HousekeepingService {
       for (const it of items) {
         const gross = BigInt(it.gross);
         if (gross <= 0n) throw new BadRequestException('Số tiền minibar phải lớn hơn 0');
-        await this.folio.chargeTx(tx, { folioId: res.folios[0].id, property, department: 'MINIBAR', gross, description: `Minibar phòng ${rr.room.number}: ${it.description}`, quantity: it.quantity, actor: user.username });
+        const to = await routeFolioTx(tx, res.id, 'MINIBAR', res.folios[0].id);
+        await this.folio.chargeTx(tx, { folioId: to.folioId, property, department: 'MINIBAR', gross, description: `${to.prefix}Minibar phòng ${rr.room.number}: ${it.description}`, quantity: it.quantity, actor: user.username });
         posted += gross;
       }
       for (const d of damages) {
         const gross = BigInt(d.gross);
         if (gross <= 0n) throw new BadRequestException('Số tiền bồi thường phải lớn hơn 0');
-        await this.folio.chargeTx(tx, { folioId: res.folios[0].id, property, department: 'DAMAGE', gross, description: `Bồi thường phòng ${rr.room.number}: ${d.description}${dto.photoId ? ' (có ảnh)' : ''}`, actor: user.username });
+        const to = await routeFolioTx(tx, res.id, 'DAMAGE', res.folios[0].id);
+        await this.folio.chargeTx(tx, { folioId: to.folioId, property, department: 'DAMAGE', gross, description: `${to.prefix}Bồi thường phòng ${rr.room.number}: ${d.description}${dto.photoId ? ' (có ảnh)' : ''}`, actor: user.username });
         damageTotal += gross;
       }
       const now = new Date();

@@ -14,6 +14,7 @@ import { ChevronDown, Copy, Ellipsis, FileWarning, Printer, ReceiptText, Undo2 }
 import { FolioPanel } from './folio-client';
 import { PrintPreviewDialog, type PrintDoc } from '@/components/pms/print-preview';
 import { defaultPrintLang } from '@/components/pms/print-lang';
+import { FolioRoutesPanel } from './folio-routes-client';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { addFolio, addSharer, availability, cancelFee, cancelReservation, changeDates, walkReservation, walkOptions, type WalkOptions, checkOut, confirmWaitlist, copyReservation, moveRoom, noShow, reinstate, setExtraBed, setRate, undoCheckOut, updateReservation, type FeeQuote } from '../actions';
@@ -131,6 +132,7 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0, ca
             <SheetDescription>{r.guest.fullName}. Thu tiền, ghi dịch vụ, chuyển dòng ngay tại đây.</SheetDescription>
           </SheetHeader>
           {r.folios.map((f) => <FolioPanel key={f.id} folioId={f.id} resId={r.id} label={f.label} open={f.status === 'OPEN'} others={r.folios.filter((o) => o.id !== f.id && o.status === 'OPEN').map((o) => ({ id: o.id, label: o.label }))} depositAllowed={r.status === 'CONFIRMED' || r.status === 'TENTATIVE'} locked={r.status === 'CHECKED_OUT'} defaultOpen />)}
+          <FolioRoutesPanel resId={r.id} folios={r.folios.map((f) => ({ id: f.id, label: f.label, status: f.status }))} editable={r.status === 'CHECKED_IN' || r.status === 'CONFIRMED' || r.status === 'TENTATIVE'} />
         </SheetContent>
       </Sheet>
       {stateActions && <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 flex gap-2 overflow-x-auto border-t bg-card/95 px-4 py-3 backdrop-blur sm:static sm:z-auto sm:flex-wrap sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
