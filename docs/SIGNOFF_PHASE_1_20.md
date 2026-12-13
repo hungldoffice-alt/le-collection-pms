@@ -44,8 +44,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #118 `fix/hardening-137-140` | 137–140 | Đã gộp |
 | #119 `fix/hardening-141-144` | 141–144 | Đã gộp |
 | #120 `fix/hardening-145-148` | 145–148 | Đã gộp |
-| #121 `fix/hardening-149-152` | 149–152 | Chờ gộp |
-| #122 `fix/hardening-153-156` | 153–156 | Chờ gộp |
+| #121 `fix/hardening-149-152` | 149–152 | Đã gộp |
+| #122 `fix/hardening-153-156` | 153–156 | Đã gộp |
 | #123 `fix/hardening-157-160` | 157–160 | Đã gộp |
 | #124 `fix/hardening-161-164` | 161–164 | Đã gộp |
 | #126 `fix/ui-audit-8-modules` | Rà giao diện 13/12 | Chờ gộp |
