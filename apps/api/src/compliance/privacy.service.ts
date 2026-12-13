@@ -4,7 +4,7 @@ import { fromDbDate, PRIVACY_SLA_HOURS, privacyDueAt } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
-import { anonymizeOmnichannelTx } from '../omnichannel/anonymize';
+import { anonymizeOmnichannelTx } from '../common/omnichannel-anonymize';
 
 const ACTIVE: ReservationStatus[] = [ReservationStatus.TENTATIVE, ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN];
 /** Thời gian giữ dữ liệu cá nhân của khách sau lần lưu trú cuối, mặc định 36 tháng. Đổi bằng biến môi trường GUEST_RETENTION_MONTHS. */
