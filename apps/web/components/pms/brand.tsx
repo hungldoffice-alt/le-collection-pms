@@ -5,7 +5,7 @@ import { LC_MARK_BOX, LC_MARK_LOOP, LC_MARK_SPLIT, LC_MARK_VIEWBOX, LC_MARK_WING
 /**
  * Logo công ty và từng cơ sở theo Quy chuẩn thương hiệu 2.0 (13/12/2026): bộ SVG chính thức trong thư mục logos/ của quy chuẩn
  * (bản gốc lưu ở nhánh chuyển tệp, chép vào public/brand/, đã bỏ phần siêu dữ liệu). Mỗi cơ sở có bản dọc (dùng trên thẻ, trang khách)
- * và bản ngang (tiêu đề bản in), mỗi bản có nền màu đơn vị và bản trong suốt cho nền sáng / giấy trắng.
+ * và bản ngang; tiêu đề bản in dùng bản dọc trong suốt (giấy trắng). Mỗi bản có nền màu đơn vị và bản trong suốt cho nền sáng / giấy trắng.
  * Logo công ty là logo ba sắc (vòng Teal, cánh trái Xanh rừng, cánh phải San hô; trên nền Teal: Ngà, Vàng sáng, San hô sáng).
  * Cơ sở thêm sau chưa có logo dùng logo Le Collection. Thêm logo: chép SVG vào public/brand/<ten>-<dung|ngang>[-sang].svg và thêm một dòng vào BRAND_LOGOS.
  */

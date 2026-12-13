@@ -18,15 +18,15 @@ export const loadPrintHeader = (propertyId?: string | null) =>
 /** Tiêu đề chuẩn (logo cơ sở, tên công ty, MST, địa chỉ, tên cơ sở) cho bản in. Dùng được ở trang không đăng nhập khi truyền sẵn data. */
 export function PrintLetterhead({ data, propertyId, lang = 'vi' }: { data: PrintHeaderData; propertyId?: string | null; lang?: PrintLangMode }) {
   const pid = propertyId ?? data.property?.id ?? null;
-  // Quy chuẩn 2.0: bản in dùng logo ngang trong suốt (giấy trắng), không tô nền
-  const logo = propertyLogo(pid).lightHorizontal;
+  // Bản in dùng logo đứng trong suốt (giấy trắng), không tô nền. Logo cao bằng khối chữ bên cạnh (5 dòng) nên tiêu đề không cao thêm
+  const logo = propertyLogo(pid).light;
   const c = data.company;
   return (
     // Kẻ Teal dưới tiêu đề kèm một đường Vàng mảnh; một số điện thoại chung, số cũ in nhầm không bao giờ in ra
     // print:!mt-0: hàng nút phía trên ẩn khi in nhưng vẫn là phần tử anh em, space-y sẽ đẩy tiêu đề xuống thêm một khoảng
     <header className="lc-print-keep flex items-center gap-4 border-b-2 print:!mt-0 border-[#0A4C4B] pb-3 shadow-[0_3px_0_0_#C9A24A]" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={logo.src} alt="" width={logo.w} height={logo.h} className="h-14 w-auto shrink-0 print:h-12" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
+      <img src={logo.src} alt="" width={logo.w} height={logo.h} className="h-20 w-auto max-w-[7rem] shrink-0 object-contain print:h-[18mm] print:max-w-[30mm]" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
       <div className="min-w-0 flex-1 text-xs leading-snug">
         <p className="text-sm font-semibold uppercase tracking-wide text-[#0A4C4B]">{lang === 'en' && c.nameEn ? c.nameEn : c.name}</p>
         {lang === 'both' && c.nameEn && <p className="text-2xs uppercase text-muted-foreground">{c.nameEn}</p>}
