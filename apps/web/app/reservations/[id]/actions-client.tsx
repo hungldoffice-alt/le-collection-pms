@@ -12,6 +12,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { ChevronDown, Copy, Ellipsis, FileWarning, Printer, ReceiptText, Undo2 } from 'lucide-react';
 import { FolioPanel } from './folio-client';
+import { PrintPreviewDialog, type PrintDoc } from '@/components/pms/print-preview';
+import { defaultPrintLang } from '@/components/pms/print-lang';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { addFolio, addSharer, availability, cancelFee, cancelReservation, changeDates, walkReservation, walkOptions, type WalkOptions, checkOut, confirmWaitlist, copyReservation, moveRoom, noShow, reinstate, setExtraBed, setRate, undoCheckOut, updateReservation, type FeeQuote } from '../actions';
@@ -67,20 +69,18 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0, ca
   const btn = cn(ui.small, 'whitespace-nowrap');
   const stateActions = a.checkIn || a.checkOut || a.edit || a.moveRoom || a.changeDates || a.confirmWaitlist || a.walk || a.reinstate || a.extraBed || a.share || a.noShow || a.cancel || rate || canAddFolio;
   const [folioOpen, setFolioOpen] = useState(false);
-  // Folio tạm tính chỉ trước khi trả phòng; đang ở / đã trả phòng thì in folio (đã trả phòng: bản chốt), mỗi folio một mục
+  // Folio tạm tính chỉ trước khi trả phòng; đang ở / đã trả phòng thì in folio (đã trả phòng: bản chốt), chọn folio trong cửa sổ in
   const stayed = r.status === 'CHECKED_IN' || r.status === 'CHECKED_OUT';
-  const folioDocs = !stayed || !r.folios.length ? [] : [
-    ...r.folios.map((f) => ({ href: `/reservations/${r.id}/folio?f=${f.id}`, label: `Folio ${f.label}${r.status === 'CHECKED_OUT' ? ', bản chốt' : ', đến hôm nay'}` })),
-    ...(r.folios.length > 1 ? [{ href: `/reservations/${r.id}/folio`, label: 'Tất cả folio (mỗi folio một trang)' }] : []),
-  ];
-  const docs = [
-    ...folioDocs,
-    ...(r.status !== 'CHECKED_OUT' ? [{ href: `/reservations/${r.id}/proforma`, label: 'Folio tạm tính (pro-forma)' }] : []),
-    { href: `/reservations/${r.id}/registration-card?lang=vi`, label: 'Phiếu đăng ký lưu trú, tiếng Việt' },
-    { href: `/reservations/${r.id}/registration-card?lang=en`, label: 'Phiếu đăng ký lưu trú, English' },
-    { href: `/reservations/${r.id}/registration-card?lang=both`, label: 'Phiếu đăng ký lưu trú, song ngữ' },
-    { href: `/reservations/${r.id}/breakfast`, label: 'Phiếu ăn sáng' },
-    ...(BigInt(r.deposit || '0') > 0n ? [{ href: `/reservations/${r.id}/deposit-receipt`, label: 'Phiếu thu cọc' }] : []),
+  // In chứng từ mở cửa sổ xem trước ngay trên trang (không mở tab mới); ngôn ngữ mặc định theo quốc tịch khách, đổi trong cửa sổ
+  const [preview, setPreview] = useState<PrintDoc | null>(null);
+  const lang = defaultPrintLang(r.guest.nationality);
+  const folios = r.folios.map((f) => ({ id: f.id, label: f.label }));
+  const docs: PrintDoc[] = [
+    ...(stayed && folios.length ? [{ title: r.status === 'CHECKED_OUT' ? 'Folio (bản chốt)' : 'Folio (đến hôm nay)', href: `/reservations/${r.id}/folio`, langs: true, lang, folios, folioId: folios[0].id }] : []),
+    ...(r.status !== 'CHECKED_OUT' ? [{ title: 'Folio tạm tính (pro-forma)', href: `/reservations/${r.id}/proforma`, langs: true, lang }] : []),
+    { title: 'Phiếu đăng ký lưu trú', href: `/reservations/${r.id}/registration-card`, langs: true, lang },
+    { title: 'Phiếu ăn sáng', href: `/reservations/${r.id}/breakfast` },
+    ...(BigInt(r.deposit || '0') > 0n ? [{ title: 'Phiếu thu cọc', href: `/reservations/${r.id}/deposit-receipt`, langs: true, lang }] : []),
   ];
   const more = a.copy || canChargeback || r.status === 'CHECKED_OUT';
 
@@ -93,16 +93,17 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0, ca
           <DropdownMenuTrigger className={cn(btn, 'gap-2')}><Printer className="size-4" />In chứng từ<ChevronDown className="size-4 text-muted-foreground" /></DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-72">
             {docs.map((d) => (
-              <DropdownMenuItem key={d.href} asChild><a href={d.href} target="_blank" rel="noopener">{d.label}</a></DropdownMenuItem>
+              <DropdownMenuItem key={d.href} onSelect={() => setPreview(d)}>{d.title}</DropdownMenuItem>
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
+        <PrintPreviewDialog doc={preview} onClose={() => setPreview(null)} />
         {more && (
           <DropdownMenu>
             <DropdownMenuTrigger className={cn(btn, 'w-11 justify-center px-0')} aria-label="Thao tác khác"><Ellipsis className="size-4" /></DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-72">
               {a.copy && <DropdownMenuItem onSelect={() => setOpen('copy')}><Copy />Nhân bản</DropdownMenuItem>}
-              {canChargeback && <DropdownMenuItem asChild><a href={`/reservations/${r.id}/chargeback`} target="_blank" rel="noopener"><FileWarning />Hồ sơ khiếu nại thẻ</a></DropdownMenuItem>}
+              {canChargeback && <DropdownMenuItem onSelect={() => setPreview({ title: 'Hồ sơ khiếu nại thẻ', href: `/reservations/${r.id}/chargeback` })}><FileWarning />Hồ sơ khiếu nại thẻ</DropdownMenuItem>}
               {r.status === 'CHECKED_OUT' && (
                 <>
                   <DropdownMenuSeparator />

@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { type EventDetail, type FunctionSpace, BILLING_LABEL, CATEGORY_LABEL, KIND_LABEL, SETUP_LABEL, STATUS_LABEL } from '../types';
 import { GroupStayActions, RoomingListDialog } from './rooming-client';
 import { MilestonesCard, TaskList, BillingForm, BlockForm, BookFromBlock, CancelSessionButton, ReservationBillingSelect, DeleteItemButton, IssueBeoButton, ItemForm, PostChargesButton, SessionForm, StatusActions } from './event-client';
+import { PrintPreviewButton } from '@/components/pms/print-preview';
 
 interface RoomType { id: string; code: string; name: string }
 
@@ -48,7 +49,7 @@ export default async function EventPage({ params }: { params: { id: string } }) 
         description={`${e.startDate === e.endDate ? dmy(e.startDate) : `${dmy(e.startDate)} đến ${dmy(e.endDate)}`} · ${e.pax} khách · ${e.agent?.name ?? 'Khách trực tiếp'}`}
         actions={
           <>
-            <Link className={buttonVariants({ variant: 'outline' })} href={`/mice/${e.id}/beo`}><Printer />Xem BEO</Link>
+            <PrintPreviewButton className={buttonVariants({ variant: 'outline' })} doc={{ title: `BEO ${e.code}`, href: `/mice/${e.id}/beo` }}><Printer />Xem BEO</PrintPreviewButton>
             <Link className={buttonVariants({ variant: 'outline' })} href={`/mice/${e.id}/foc`}>Phòng miễn phí (FOC)</Link>
             <Link className={buttonVariants({ variant: 'outline' })} href={`/mice/${e.id}/attrition`}>Hụt phòng / ăn uống</Link>
             {canEdit && <StatusActions id={e.id} next={next} />}
@@ -71,7 +72,7 @@ export default async function EventPage({ params }: { params: { id: string } }) 
       <div className="flex flex-wrap gap-2">
         {canEdit && <IssueBeoButton id={e.id} disabled={!live.length || !['TENTATIVE', 'DEFINITE'].includes(e.status)} />}
         {canPost && <PostChargesButton id={e.id} pending={unposted} />}
-        {e.beos.map((b) => <Link key={b.version} href={`/mice/${e.id}/beo?v=${b.version}`} className={buttonVariants({ variant: 'ghost', size: 'sm' })}><FileText />Bản {b.version}</Link>)}
+        {e.beos.map((b) => <PrintPreviewButton key={b.version} doc={{ title: `BEO ${e.code}, bản ${b.version}`, href: `/mice/${e.id}/beo?v=${b.version}` }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}><FileText />Bản {b.version}</PrintPreviewButton>)}
       </div>
 
       <section className="space-y-3">

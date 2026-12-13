@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { fmtDateTime, INSPECTION_FREQ_LABEL, type InspectionFrequencyCode } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -6,6 +5,7 @@ import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { hasPermAt } from '@/lib/perm';
 import { cn } from '@/lib/utils';
 import { AckForm, CheckpointAdmin, CheckpointForm, InspectionAlertsLive } from './inspections-client';
+import { PrintPreviewButton } from '@/components/pms/print-preview';
 
 type Board = {
   rows: { id: string; code: string; name: string; kindLabel: string; location: string | null; frequency: InspectionFrequencyCode; periodKey: string; periodEnd: string; done: { result: 'OK' | 'ABNORMAL'; checkedAt: string; checkedBy: string } | null; lastCheckedAt: string | null; openAlerts: number }[];
@@ -29,7 +29,7 @@ export default async function InspectionsPage({ searchParams }: { searchParams: 
       <form className="flex flex-wrap items-center gap-2 text-sm">
         <select name="p" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <button className="rounded-md border border-border px-2 py-1">Xem</button>
-        {cfg && <Link href={`/inspections/labels?p=${pid}`} className="rounded-md border border-border px-2 py-1">In tem QR</Link>}
+        {cfg && <PrintPreviewButton doc={{ title: 'Tem QR kiểm tra', href: `/inspections/labels?p=${pid}` }} className="rounded-md border border-border px-2 py-1">In tem QR</PrintPreviewButton>}
         {cfg && <a href={`/inspections/export?p=${pid}&format=xlsx`} className="rounded-md border border-border px-2 py-1">Tải nhật ký 30 ngày (Excel)</a>}
       </form>
       <div className="grid gap-3 sm:grid-cols-4">

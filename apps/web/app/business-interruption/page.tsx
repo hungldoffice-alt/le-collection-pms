@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
@@ -12,6 +11,7 @@ import { fmtDate, fmtDateTime } from '@lc/shared';
 import { AdvisoryActions, AdvisoryForm } from './bi-client';
 import { LossDetail, LossTotals } from './report-view';
 import { reportQuery, type Advisory, type FmEvent, type LossReport } from './types';
+import { PrintPreviewButton } from '@/components/pms/print-preview';
 
 /** Phase 120: bản tin bão / dừng tàu, bay / mất điện có nguồn chính thức, và báo cáo thiệt hại gián đoạn kinh doanh gửi bảo hiểm */
 export default async function BusinessInterruptionPage({ searchParams }: { searchParams: { property?: string; ev?: string; from?: string; to?: string } }) {
@@ -81,7 +81,7 @@ export default async function BusinessInterruptionPage({ searchParams }: { searc
               <p className="text-sm text-muted-foreground">{fmtDate(report.from)} – {fmtDate(report.to)} ({report.days} ngày){report.unverifiedAdvisories > 0 && ` · ${report.unverifiedAdvisories} bản tin chưa xác minh`}</p>
               <div className="flex flex-wrap items-center gap-2">
                 <ExportButtons href={`/business-interruption/export?property=${pid}&${q.qs}`} csv />
-                <Link className={ui.ghost} href={`/business-interruption/print?p=${pid}&${q.eventId ? `ev=${q.eventId}` : `from=${q.from}&to=${q.to}`}`}>In báo cáo</Link>
+                <PrintPreviewButton className={ui.ghost} doc={{ title: 'Báo cáo gián đoạn kinh doanh', href: `/business-interruption/print?p=${pid}&${q.eventId ? `ev=${q.eventId}` : `from=${q.from}&to=${q.to}`}` }}>In báo cáo</PrintPreviewButton>
               </div>
               <LossTotals r={report} />
               <LossDetail r={report} />

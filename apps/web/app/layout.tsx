@@ -41,6 +41,22 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </html>
     );
   }
+  // Bản in mở trong cửa sổ xem trước (iframe ?embed=1): chỉ nội dung bản in, không thanh trên, menu, "Có gì mới", khoá màn hình
+  if (user && headers().get('x-lc-embed') === '1') {
+    return (
+      <html lang="vi">
+        <body className="lc-embed min-h-dvh bg-muted/40">
+          <TooltipProvider>
+            <FeedbackProvider>
+              <ConfirmProvider>
+                <main className="px-3 py-4 sm:px-6 print:p-0">{children}</main>
+              </ConfirmProvider>
+            </FeedbackProvider>
+          </TooltipProvider>
+        </body>
+      </html>
+    );
+  }
   // Vai trò và quyền để menu chỉ hiện phân hệ dùng được (máy chủ API vẫn kiểm lại từng thao tác)
   const [full, props, release, maintenance] = user
     ? await Promise.all([
