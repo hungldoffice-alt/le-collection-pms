@@ -48,3 +48,10 @@
 - Giữ CSV (định dạng nhập phần mềm khác): bút toán Night Audit cho MISA, khai báo lưu trú, file chuyển khoản lương;
   các sổ kế toán, B01/B02, tờ khai 01/GTGT, bảng kê hoá đơn, hoa hồng, chia SC có cả Excel và CSV.
 - Web: nút chung `components/pms/export-buttons.tsx` ("Tải Excel" + nút CSV ghi rõ mục đích).
+
+## Xác nhận đặt phòng (14/12/2026)
+- Trang `/reservations/[id]/confirmation?lang=vi|en|both`, mục đầu của menu "In chứng từ" (mở trong cửa sổ xem trước). In cho đặt phòng chờ xác nhận, đã xác nhận, đang ở, đã trả phòng; đã huỷ, không đến, danh sách chờ thì báo cho nhân viên, không in.
+- Nội dung: lời chào (chờ xác nhận: câu riêng, nói rõ chưa đảm bảo), mã đặt phòng + mã đối tác, trạng thái, khách, ngày đến / đi, số đêm, số khách, bữa ăn, liên hệ, giờ đến, chuyến bay, đón sân bay, đối tác, mã giá; bảng hạng phòng (gộp theo hạng + giá, không in số phòng), giường phụ; tổng tiền phòng, cọc, còn lại (tạm tính). OTA thu hộ hoặc phòng nội bộ: không in giá.
+- Chính sách huỷ theo mã giá, cùng quy tắc `quoteFee` (`apps/api/src/reservations/cancel-fee.ts`): không hoàn huỷ thu cả kỳ; còn lại huỷ miễn phí đến hết ngày (ngày đến − `cancelFreeDays`), muộn hơn thu `cancelFeeNights` đêm đầu, không đến thu `noShowFeeNights` đêm đầu; không có mã giá dùng 1 / 1 / 1; theo hợp đồng thì ghi điều kiện theo hợp đồng. Overview đặt phòng trả thêm các trường này trong `ratePlan`.
+- Chính sách huỷ, giờ nhận / trả phòng (14:00 / 12:00 như phiếu đăng ký), lưu ý xuất trình giấy tờ nằm trong khối cuối cùng ô ký (vừa 1 trang, kể cả song ngữ).
+
