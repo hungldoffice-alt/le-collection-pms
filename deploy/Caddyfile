@@ -10,7 +10,13 @@
 	handle {
 		reverse_proxy web:3000
 	}
-	request_body {
+	# 13/12/2026: video kiểm tra phòng / báo lỗi phòng tải lên tới 64 MB, các đường khác giữ 20 MB
+	@hkupload path /hk/upload /api/properties/*/hk/media
+	@normalbody not path /hk/upload /api/properties/*/hk/media
+	request_body @hkupload {
+		max_size 64MB
+	}
+	request_body @normalbody {
 		max_size 20MB
 	}
 	header {

@@ -1,27 +1,28 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException, PayloadTooLargeException, UnsupportedMediaTypeException } from '@nestjs/common';
+import { BadRequestException, ConflictException, GoneException, Injectable, NotFoundException, PayloadTooLargeException, UnsupportedMediaTypeException } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import { MediaCategory, MediaStatus } from '@lc/db';
-import { MEDIA_EXT, imageSize, validateMedia, type MediaCategoryCode } from '@lc/shared';
+import { MEDIA_EXT, imageSize, isVideoMime, sniffMime, validateMedia, type MediaCategoryCode } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { MediaListQuery, MediaReviewDto, MediaUpdateDto, MediaUploadDto } from './dto';
-import { makeThumbnail, mediaMaxBytes, readMedia, readMediaTier, writeMedia } from './media-storage';
+import { makeThumbnail, mediaMaxBytes, mediaVideoMaxBytes, readMedia, readMediaTier, writeMedia } from './media-storage';
 
-const PRIVATE: MediaCategory[] = [MediaCategory.INSPECTION, MediaCategory.CERTIFICATE, MediaCategory.DAMAGE, MediaCategory.QA, MediaCategory.LOCAL_PURCHASE, MediaCategory.INCIDENT, MediaCategory.ENVIRONMENT, MediaCategory.LOST_FOUND, MediaCategory.LAUNDRY, MediaCategory.CONTRACT, MediaCategory.FREIGHT];
+const PRIVATE: MediaCategory[] = [MediaCategory.INSPECTION, MediaCategory.CERTIFICATE, MediaCategory.DAMAGE, MediaCategory.QA, MediaCategory.LOCAL_PURCHASE, MediaCategory.INCIDENT, MediaCategory.ENVIRONMENT, MediaCategory.LOST_FOUND, MediaCategory.LAUNDRY, MediaCategory.CONTRACT, MediaCategory.FREIGHT, MediaCategory.HK_CHECK, MediaCategory.ROOM_DEFECT];
 /**
  * Phase 133: tệp hồ sơ sự cố chỉ mở qua hồ sơ (kiểm quyền SEC.LIABILITY.READ, ghi nhật ký), không qua đường tệp chung.
  * Phase 137: bản scan chứng từ chất thải nguy hại chỉ mở qua chứng từ (HK.ENV, ghi nhật ký).
  * Phase 149: ảnh đồ thất lạc chỉ mở qua sổ đồ thất lạc (HK.LOSTFOUND, ghi nhật ký).
+ * 13/12/2026: ảnh, video kiểm tra phòng và báo lỗi phòng chỉ mở qua màn hình buồng phòng (HK.ROOMCHECK / HK.MAINT, ghi nhật ký).
  */
-const SEALED: MediaCategory[] = [MediaCategory.INCIDENT, MediaCategory.ENVIRONMENT, MediaCategory.LOST_FOUND, MediaCategory.LAUNDRY, MediaCategory.CONTRACT, MediaCategory.FREIGHT];
+const SEALED: MediaCategory[] = [MediaCategory.INCIDENT, MediaCategory.ENVIRONMENT, MediaCategory.LOST_FOUND, MediaCategory.LAUNDRY, MediaCategory.CONTRACT, MediaCategory.FREIGHT, MediaCategory.HK_CHECK, MediaCategory.ROOM_DEFECT];
 const isPrivate = (c: MediaCategory) => PRIVATE.includes(c);
 
 const ERR: Record<string, string> = {
   EMPTY: 'Tệp rỗng',
   TOO_LARGE: 'Tệp quá lớn',
-  UNKNOWN_TYPE: 'Không nhận ra định dạng tệp. Chỉ nhận JPEG, PNG, WebP hoặc PDF (kiểm theo nội dung tệp, không theo đuôi tên).',
-  TYPE_NOT_ALLOWED: 'Loại tệp này không dùng được cho mục đã chọn (ảnh phòng / ảnh đại diện chỉ nhận ảnh)',
+  UNKNOWN_TYPE: 'Không nhận ra định dạng tệp. Chỉ nhận JPEG, PNG, WebP, PDF, hoặc video MP4 / WebM / MOV cho kiểm tra phòng (kiểm theo nội dung tệp, không theo đuôi tên).',
+  TYPE_NOT_ALLOWED: 'Loại tệp này không dùng được cho mục đã chọn (ảnh phòng / ảnh đại diện chỉ nhận ảnh, video chỉ dùng cho kiểm tra phòng, báo lỗi phòng)',
 };
 
 /** Đường dẫn công khai (tương đối với API) cho ảnh đã duyệt */
@@ -45,9 +46,12 @@ export class MediaService {
   async store(propertyId: string, file: { buffer: Buffer; originalname?: string } | undefined, meta: { category: MediaCategoryCode; roomTypeId?: string | null; title?: string; altText?: string; status?: MediaStatus }, u: AuthUser) {
     if (!file?.buffer) throw new BadRequestException('Chưa chọn tệp');
     const bytes = new Uint8Array(file.buffer);
-    const v = validateMedia(bytes, meta.category, mediaMaxBytes());
+    const v = validateMedia(bytes, meta.category, mediaMaxBytes(), mediaVideoMaxBytes());
     if ('error' in v) {
-      if (v.error === 'TOO_LARGE') throw new PayloadTooLargeException(`${ERR.TOO_LARGE} (tối đa ${Math.round(mediaMaxBytes() / 1048576)} MB)`);
+      if (v.error === 'TOO_LARGE') {
+        const video = isVideoMime(sniffMime(bytes));
+        throw new PayloadTooLargeException(`${ERR.TOO_LARGE} (tối đa ${Math.round((video ? mediaVideoMaxBytes() : mediaMaxBytes()) / 1048576)} MB${video ? ' cho video' : ''})`);
+      }
       if (v.error === 'EMPTY') throw new BadRequestException(ERR.EMPTY);
       throw new UnsupportedMediaTypeException(ERR[v.error]);
     }
@@ -64,7 +68,7 @@ export class MediaService {
     const ext = MEDIA_EXT[v.mime];
     const month = new Date().toISOString().slice(0, 7);
     const base = `${propertyId.replace(/[^A-Za-z0-9_-]/g, '_')}/${month}/${id}`;
-    const size = v.mime === 'application/pdf' ? null : imageSize(bytes, v.mime);
+    const size = v.mime === 'application/pdf' || isVideoMime(v.mime) ? null : imageSize(bytes, v.mime);
     await writeMedia(`${base}.${ext}`, bytes);
     const thumb = makeThumbnail(bytes, v.mime);
     if (thumb) await writeMedia(`${base}.thumb.jpg`, thumb);
@@ -153,12 +157,16 @@ export class MediaService {
     return this.read(m, thumb);
   }
 
-  /** Phase 133: tệp niêm phong (hồ sơ sự cố); nơi gọi đã kiểm quyền và ghi nhật ký. Kèm sha256 tính lại từ tệp để đối chiếu. */
-  async sealedFile(propertyId: string, id: string) {
+  /**
+   * Phase 133: tệp niêm phong (hồ sơ sự cố); nơi gọi đã kiểm quyền và ghi nhật ký. Kèm sha256 tính lại từ tệp để đối chiếu.
+   * 13/12/2026: `thumb` cho ảnh thu nhỏ (danh sách ảnh kiểm tra phòng); video đã tự xoá sau số ngày giữ trả 410.
+   */
+  async sealedFile(propertyId: string, id: string, thumb = false) {
     const m = await this.get(propertyId, id);
     if (!SEALED.includes(m.category)) throw new NotFoundException('Không tìm thấy tệp');
-    const f = await this.read(m, false);
-    return { ...f, sha256: createHash('sha256').update(f.data).digest('hex'), storedSha256: m.sha256 };
+    if (m.purgedAt) throw new GoneException('Tệp đã tự xoá khi hết hạn lưu');
+    const f = await this.read(m, thumb);
+    return { ...f, sha256: thumb ? m.sha256 : createHash('sha256').update(f.data).digest('hex'), storedSha256: m.sha256 };
   }
 
   /** Tệp công khai: chỉ ảnh đã duyệt, không phải ảnh kiểm tra */

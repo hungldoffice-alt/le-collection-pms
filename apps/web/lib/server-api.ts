@@ -20,7 +20,10 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     const body = await r.clone().json().catch(() => ({}));
     if (typeof body?.message === 'string' && body.message.startsWith('MFA_REQUIRED')) redirect('/me/security?required=1');
   }
-  if (!r.ok) throw new ApiError(r.status, (await r.json().catch(() => ({})))?.message ?? `Lỗi ${r.status}`);
+  if (!r.ok) {
+    const body = await r.json().catch(() => ({}));
+    throw new ApiError(r.status, body?.message ?? `Lỗi ${r.status}`, typeof body?.code === 'string' ? body.code : undefined);
+  }
   // API trả null (ví dụ chưa có thông tin công ty) thành thân rỗng: coi là null thay vì lỗi đọc JSON
   const text = await r.text();
   return (text ? JSON.parse(text) : null) as T;
@@ -30,6 +33,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** mã lỗi máy chủ trả kèm (vd PRECLEAN_CHECK_REQUIRED) để trang mở đúng bước tiếp theo */
+    public code?: string,
   ) {
     super(message);
   }

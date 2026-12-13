@@ -2,14 +2,14 @@
 import { revalidatePath } from 'next/cache';
 import { HK_VI, type Notice } from '@/lib/notice';
 import { api, ApiError } from '@/lib/server-api';
-import type { HkAutoAssignPlan } from '@/lib/api';
+import type { HkAutoAssignPlan, HkRoomHistory } from '@/lib/api';
 
 /** Đổi trạng thái buồng phòng. Truyền số phòng và trạng thái cũ để câu báo rõ ràng và có nút Hoàn tác. */
-export async function setHkStatus(roomId: string, status: string, room?: string, prev?: string, revert = false): Promise<{ error?: string; notice?: Notice }> {
+export async function setHkStatus(roomId: string, status: string, room?: string, prev?: string, revert = false): Promise<{ error?: string; code?: string; notice?: Notice }> {
   try {
     await api(`/rooms/${roomId}/hk-status`, { method: 'POST', body: JSON.stringify(revert ? { status, revert } : { status }) });
   } catch (e) {
-    if (e instanceof ApiError) return { error: e.message };
+    if (e instanceof ApiError) return { error: e.message, code: e.code };
     throw e;
   }
   revalidatePath('/hk');
@@ -147,5 +147,59 @@ export async function reportFoundUsed(roomId: string, note: string): Promise<{ e
     if (m) return { error: m };
     throw e;
   }
+  return {};
+}
+
+// ---------------------------------------------------------------- 13/12/2026: ảnh, video kiểm tra phòng, báo lỗi phòng
+
+export type RoomDefectInput = { category: string; severity: string; location?: string; note: string; mediaIds: string[] };
+
+/** Lưu kiểm tra phòng (ảnh, video đã tải lên từng tệp) kèm lỗi phòng thấy lúc kiểm */
+export async function submitRoomCheck(propertyId: string, dto: { roomId: string; result: 'OK' | 'ISSUES'; note?: string; mediaIds: string[]; defects?: RoomDefectInput[] }, room: string): Promise<{ error?: string; notice?: Notice; defects?: number }> {
+  try {
+    const r = await api<{ defects: unknown[] }>(`/properties/${propertyId}/hk/room-checks`, { method: 'POST', body: JSON.stringify(dto) });
+    revalidatePath('/hk');
+    revalidatePath('/maintenance');
+    const n = r.defects.length;
+    return { defects: n, notice: { text: `Phòng ${room}: đã lưu kiểm tra (${dto.mediaIds.length} tệp)${n ? `, mở ${n} phiếu kỹ thuật` : ''}` } };
+  } catch (e) {
+    if (e instanceof ApiError) return { error: e.message };
+    throw e;
+  }
+}
+
+/** Báo lỗi phòng bằng ảnh: tự mở phiếu kỹ thuật */
+export async function submitRoomDefect(propertyId: string, dto: RoomDefectInput & { roomId: string }, room: string): Promise<{ error?: string; notice?: Notice }> {
+  try {
+    await api(`/properties/${propertyId}/hk/room-defects`, { method: 'POST', body: JSON.stringify(dto) });
+    revalidatePath('/hk');
+    revalidatePath('/maintenance');
+    return { notice: { text: `Phòng ${room}: đã báo lỗi, kỹ thuật nhận phiếu` } };
+  } catch (e) {
+    if (e instanceof ApiError) return { error: e.message };
+    throw e;
+  }
+}
+
+/** Lịch sử kiểm tra, lỗi phòng (30 ngày, kèm lỗi còn đang sửa) */
+export async function loadRoomHistory(propertyId: string, roomId: string): Promise<{ error?: string; data?: HkRoomHistory }> {
+  try {
+    return { data: await api<HkRoomHistory>(`/properties/${propertyId}/hk/rooms/${roomId}/history`) };
+  } catch (e) {
+    if (e instanceof ApiError) return { error: e.message };
+    throw e;
+  }
+}
+
+/** Cài đặt kiểm tra trước khi dọn và số ngày giữ video (quyền HK.ROOMCHECK.CONFIG) */
+export async function saveRoomCheckSettings(propertyId: string, precleanMode: string, videoRetentionDays: number): Promise<{ error?: string }> {
+  try {
+    await api(`/properties/${propertyId}/hk/settings`, { method: 'PUT', body: JSON.stringify({ precleanMode, videoRetentionDays }) });
+  } catch (e) {
+    if (e instanceof ApiError) return { error: e.message };
+    throw e;
+  }
+  revalidatePath('/hk');
+  revalidatePath('/hk/assign');
   return {};
 }
