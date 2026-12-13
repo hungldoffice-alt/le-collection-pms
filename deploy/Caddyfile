@@ -1,8 +1,26 @@
-# SITE_ADDRESS trong deploy/.env:
-#   :80                    chạy http trong mạng nội bộ (vào bằng http://<IP máy>)
-#   pms.lecollection.vn    tên miền thật trỏ về máy: Caddy tự lấy chứng chỉ HTTPS (mở cổng 80, 443)
+# Cổng vào duy nhất của PMS. Cấu hình bằng biến trong deploy/.env, xem docs/HTTPS.md.
+#
+# SITE_ADDRESS
+#   :80                         http trong mạng nội bộ (chỉ để thử; camera quét CCCD trực tiếp KHÔNG chạy)
+#   192.168.1.10                HTTPS bằng chứng chỉ nội bộ của Caddy (địa chỉ IP luôn dùng chứng chỉ nội bộ);
+#                               cài chứng chỉ gốc một lần lên từng máy: tải ở https://<địa chỉ>/lc-root-ca.crt
+#   pms.lecollection.vn         tên miền thật trỏ về máy: Caddy tự lấy chứng chỉ công khai (mở cổng 80, 443)
+#   pms.lecollection.vn, 192.168.1.10   nhiều địa chỉ, cách nhau dấu phẩy
+# CADDY_TLS          để trống = tự chọn; "tls internal" = ép chứng chỉ nội bộ cho một tên miền chỉ dùng trong LAN
+#   192.168.1.10, http://192.168.1.10   https và http song song (lúc đang cài chứng chỉ cho các máy); bỏ http:// khi xong
+#                               thì http tự chuyển sang https
+# HSTS_MAX_AGE       0 (mặc định) = không bật HSTS. Chỉ đặt 31536000 SAU KHI đã vào được bằng https trên mọi máy
 {$SITE_ADDRESS} {
+	{$CADDY_TLS:}
 	encode zstd gzip
+	# Chứng chỉ gốc nội bộ (chỉ có khi dùng chứng chỉ nội bộ) để cài lên máy nhân viên. Là chứng chỉ công khai, không phải khoá.
+	handle /lc-root-ca.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		header Content-Disposition "attachment; filename=le-collection-root-ca.crt"
+		file_server
+	}
 	@api path /api/* /socket.io/*
 	handle @api {
 		reverse_proxy api:4000
@@ -22,6 +40,8 @@
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
+		# trình duyệt bỏ qua HSTS trên http và trên địa chỉ IP; max-age=0 = tắt
+		Strict-Transport-Security "max-age={$HSTS_MAX_AGE:0}"
 		-Server
 	}
 }
