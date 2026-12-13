@@ -222,6 +222,10 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 13/12/2026). Chức danh c
 | `IV.CONTAINER` | Sổ vỏ bình 20L ký quỹ: giao, nhận vỏ, mất vỏ theo từng nơi nhận | ✓ |  | ✓ |  |  |  |  | ✓ |  |
 | `IV.WATER.TRACE` | Xưởng nước: nhật ký xử lý nước theo ca (RO, UV, ozone), truy xuất lô hai chiều | ✓ |  |  |  |  |  |  | ✓ |  |
 | `IV.RECALL` | Thu hồi lô nước: khoá lô còn trong kho, lập danh sách nơi nhận phải thu hồi, ghi kết quả thu hồi | ✓ |  |  |  |  |  |  |  |  |
+| `PC.FREIGHT` | Lô hàng ghép từ đất liền ra đảo: gom đơn mua, khai cước, phí cảng, cho tàu chạy (ghi hàng đi đường TK 151), dời giờ đến, báo cập cảng | ✓ |  | ✓ |  |  |  |  |  |  |
+| `PC.FREIGHT.CLAIM` | Tất toán phiếu đòi tiền hàng thiếu, hỏng khi vận chuyển: trừ vào tiền phải trả, thu tiền, xoá (công ty chịu, ghi lý do) | ✓ |  | ✓ |  |  |  |  |  |  |
+| `IV.PACKAGING` | Vỏ bao bì ký quỹ của nhà cung cấp (pallet, phuy, két, bình gas): khai loại vỏ, nhận kèm hàng, gửi trả về đất liền | ✓ |  | ✓ |  |  |  |  | ✓ |  |
+| `IV.PACKAGING.SETTLE` | Ghi nhà cung cấp hoàn ký quỹ vỏ, vỏ không được nhận lại, vỏ mất tại cơ sở (ghi chi phí) | ✓ |  | ✓ |  |  |  |  |  |  |
 | `PC.REQUEST` | Lập yêu cầu mua hàng | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `PC.APPROVE` | Duyệt yêu cầu mua hàng | ✓ |  |  |  |  |  |  |  |  |
 | `PC.ORDER` | Lập, huỷ đơn mua hàng | ✓ |  | ✓ |  |  |  |  |  |  |

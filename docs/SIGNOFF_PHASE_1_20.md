@@ -50,7 +50,9 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #124 `fix/hardening-161-164` | 161–164 | Đã gộp |
 | #126 `fix/ui-audit-8-modules` | Rà giao diện 13/12 | Chờ gộp |
 | #127 `fix/hardening-165-168` | 165–168 | Chờ gộp |
-| PR này `fix/hardening-169-172` | 169–172 | Chờ gộp |
+| #128 `fix/hardening-169-172` | 169–172 | Chờ gộp |
+| #129 `fix/brand-guideline` | Quy chuẩn thương hiệu 1.0 | Chờ gộp |
+| PR này `fix/hardening-173-176` | 173–176 | Chờ gộp |
 
 ## Ma trận kiểm soát
 
@@ -417,6 +419,10 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 171 | Hoá chất có phiếu an toàn (SDS), đồ bảo hộ cấp theo người | `hse/chemicals.ts`: `chemical_sds` (một phiếu đang dùng mỗi mặt hàng kho `HSE_SDS_EXISTS`, ăn mòn / độc bắt buộc đồ bảo hộ, khu dùng ⊂ danh mục CHECK, không sửa, ngừng dùng có lý do); hoá chất tồn kho chưa có phiếu; đồ bảo hộ bắt buộc = phiếu của khu bộ phận; `ppe_issues` chỉ thêm (nhân viên đúng cơ sở, trong 30 ngày, không trùng loại); `SDS_REVIEW_DUE`, `PPE_DUE`; quyền `HSE.CHEM` | `hardening-44.spec.ts` (P171), vitest phase-169-172 |
 | 172 | Sổ sự cố, tai nạn lao động: điều tra nguyên nhân gốc, hành động khắc phục người khác xác nhận, danh mục việc theo quy định, báo cáo định kỳ | `hse/incidents.ts`: mọi nhân viên báo (tai nạn không ẩn danh, mã `AT-YYYY-NNNN` dưới khoá tư vấn), nặng / chết người → `SAFETY_INCIDENT_SERIOUS`; người báo chỉ thấy báo cáo của mình; xác nhận hành động khác người làm (CHECK + `HSE_SELF_VERIFY`); đóng sổ cần đủ điều kiện `closeBlockers` (`HSE_CLOSE_BLOCKED`), đã đóng khoá (`HSE_LOCKED`, trigger), không xoá; báo cáo 6 tháng / năm, LTIFR theo giờ chấm công; quyền `HSE.INCIDENT` (nhạy cảm) | `hardening-44.spec.ts` (P172), vitest phase-169-172 |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
+| 173 | Gom nhiều đơn mua đất liền thành một lô hàng ra đảo, chia cước và phí cảng vào giá nhập | `freight/shipments.ts`: `freight_shipments` mã `LH yymm-nnnn` (khoá tư vấn), dòng = dòng đơn mua (UNIQUE lô + dòng đơn, không xếp vượt số còn lại kể cả lô khác đang mở), DRAFT → DEPARTED → ARRIVED → CLOSED / CANCELLED (trigger `freight_shipments_guard` chặn xoá, khoá cước, nhà xe, đơn giá sau DRAFT, chỉ cho chuyển trạng thái hợp lệ); cước + phí cảng + phí khác chia theo khối lượng (gram, bắt buộc kg mọi dòng) hoặc giá trị bằng phần dư lớn nhất (`allocateFreight`); thuế GTGT cước bắt buộc hoá đơn (CHECK); quyền `PC.FREIGHT` (ghi nhật ký) | `hardening-45.spec.ts` (P173), vitest phase-173-176 |
+| 174 | Hàng đi đường TK 151 từ lúc tàu chạy đến lúc nhập kho, báo lô trễ giờ đến | tàu chạy: kiểm giá đơn mua (Phase 135), ghi Nợ 151 (theo cơ sở của từng đơn) / Có 331 từng nhà cung cấp theo đơn giá đơn mua, cước Nợ 151 + 1331 / Có 331 nhà xe, hoá đơn cước vào sổ hoá đơn đầu vào cùng bút toán; nhận theo đơn bị chặn khi dòng đang trên lô (`FREIGHT_IN_TRANSIT`), huỷ đơn bị chặn (`FREIGHT_ORDER_ON_SHIPMENT`); sổ hàng đi đường đối chiếu số dư 151 trên sổ cái từng cơ sở; lượt quét `FREIGHT_SCAN_INTERVAL_MS` báo một lần khi quá giờ đến + `FREIGHT_DELAY_GRACE_HOURS` (12), dời giờ đến cần lý do và báo lại; chuông `freight-delayed` | `hardening-45.spec.ts` (P173, P174) |
+| 175 | Hàng thiếu / hỏng khi dỡ: ảnh, phiếu đòi tiền nhà xe hoặc nhà cung cấp, không đội giá vốn | `freight/claims.ts`: mỗi dòng dỡ một lần, đủ + thiếu + hỏng = số xếp (CHECK), thiếu / hỏng cần mô tả ≥ 5 ký tự, hỏng cần ảnh `FREIGHT` (riêng tư, của chính cơ sở, không dùng lại); phần đủ nhập kho theo đơn giá đơn mua + cước phân bổ (`stock_doc_lines.freight_value`, Có 151 thay vì 331, hoá đơn chỉ thêm thuế vào 331), phần thiếu / hỏng thành phiếu `GBN` mỗi bên chịu: Nợ 1388 / Có 151; phiếu nhập không huỷ (`FREIGHT_RECEIPT_LOCKED`); tất toán trừ 331 (không vượt số còn nợ), thu tiền mặt / chuyển khoản, xoá vào 811 cần lý do ≥ 10 ký tự; sổ chi tiết chỉ thêm (trigger); quyền `PC.FREIGHT.CLAIM` (nhạy cảm) | `hardening-45.spec.ts` (P175), vitest phase-173-176 |
+| 176 | Vỏ pallet, phuy, két có ký quỹ gửi trả nhà cung cấp đất liền | `freight/packaging.ts`: danh mục loại vỏ (mã UNIQUE, ký quỹ / vỏ); nhận Nợ 244 / Có 331; gửi trả không vượt số đang giữ (`PACKAGING_NOT_ENOUGH`, khoá tư vấn cơ sở + loại vỏ), phiếu `TV`; nhà cung cấp hoàn: số nhận lại + từ chối = số gửi, Nợ 331 hoặc 112 / Nợ 811 phần từ chối / Có 244, đã hoàn thì khoá (`PACKAGING_LOCKED`); mất vỏ Nợ 811 / Có 244 cần lý do; nhắc vỏ giữ quá `PACKAGING_RETURN_DAYS` (60), chuyến trả quá `PACKAGING_CREDIT_DAYS` (30) chưa hoàn; quyền `IV.PACKAGING`, `IV.PACKAGING.SETTLE` | `hardening-45.spec.ts` (P176), vitest phase-173-176 |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
 - MCP chỉ có công cụ đọc; tài khoản AI dùng vai trò VIEWER và không có quyền ghi.
@@ -424,6 +430,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 173–176 (không làm lại)
+- Đơn mua có duyệt, nhận theo dòng, chấm điểm giao hàng nhà cung cấp (`po_receipt_checks`), đối chiếu 3 bên đơn mua / phiếu nhập / hoá đơn, chặn giá mua bất thường (Phase 135): giữ nguyên; lô hàng chỉ gọi lại các bước này.
+- Số ngày hàng đi đường ra đảo (`ISLAND_TRANSIT_LEAD_DAYS`, `stock_items.transit_lead_days`, Phase 73) dùng làm giờ đến dự kiến khi lô chưa khai giờ.
+- Công nợ nhà cung cấp theo sổ cái TK 331 từng đối tượng; ảnh riêng tư lưu kho tệp (MediaService); chuông việc cần làm, phát sự kiện thời gian thực.
+- Vỏ bình nước 20 lít công ty cho khách mượn (`IV.CONTAINER`, xưởng nước): chiều ngược lại, giữ nguyên.
 
 ### Đã có sẵn trước Phase 169–172 (không làm lại)
 - Hồ sơ nhân viên có bộ phận, trạng thái; lịch xếp ca (`roster_entries` loại SHIFT, `shifts`), giờ công chấm công (`worked_minutes`); lượt quét cảnh báo nhân sự 6 giờ một lần (`hr_alerts`, mỗi ref_key một lần) và chuông việc cần làm.
@@ -776,6 +788,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 163 không có thư mục `procurement/` mới: làm trong `capex/` (capex-retention.ts) và bộ chặn trả 331 có sẵn. Tiền giữ lại không có bút toán riêng (vẫn trong 331, chỉ bị chặn khi trả); trả một lần cả dự án. Chưa hỗ trợ bảo lãnh bảo hành ngân hàng thay tiền giữ lại.
 - 164 không có thư mục `rates/` mới cho trần: kiểm trong `reservations/` (ramp-up.ts, gọi từ `InventoryService.hold`); trần theo cả cơ sở, không theo hạng phòng; không tự đóng / mở bán trên kênh OTA. Tuyển dụng trong `hr/` (preopening-hiring.ts).
 - 165–168 không rải vào `guests/`, `notifications/`, `rates/`, `events/` như spec ghi: gộp một thư mục `omnichannel/` (hộp thư, giữ phòng, nhận phòng trước, mời quay lại) vì dùng chung cuộc trò chuyện, mã cọc và hộp thư đi. Spec gọi `GoldenGuestProfile`: dùng hồ sơ khách gộp có sẵn (`goldenProfile`). Giữ phòng 15 phút không đẩy tồn lên OTA (OneCMS chỉ đọc): chỉ chặn bán trùng trong PMS. Zalo OA và WhatsApp cần anh khai webhook và khoá; chưa khai thì webhook trả 503, phần còn lại vẫn chạy.
+- 173–176 không rải vào `procurement/`, `inventory/`, `accounting/` như spec ghi: gộp một thư mục `freight/` (lô hàng, hàng đi đường, phiếu đòi tiền, vỏ bao bì) và trang `/freight`. Spec gọi `ConsolidatedShipment`, `GOODS_IN_TRANSIT`, `SHORT_SHIPPED` / `TRANSIT_DAMAGED`: bảng thật là `freight_shipments`, TK 151 Hàng mua đang đi đường (Thông tư 200), loại chênh lệch đúng tên spec. "Debit note" tự động là phiếu đòi tiền ghi Nợ 1388 (chưa xuất hoá đơn điều chỉnh, nhà cung cấp xuất khi đồng ý). Nhà xe khai trong danh mục nhà cung cấp. Báo trễ cảng theo giờ đến đã khai hoặc ngày tàu chạy + số ngày đi đường, không lấy lịch tàu tự động.
 - 169–172 không rải vào `hr/`, `inventory/`, `compliance/`, `reports/` như spec ghi: gộp một thư mục `hse/` (dùng chung danh mục bộ phận, lượt quét cảnh báo và trang `/hse`). Spec nói báo `PROPERTY_MANAGER`: báo cho quản lý và nhân sự của cơ sở qua cảnh báo nhân sự và chuông. Không chặn xếp ca khi thiếu giấy hay thiếu người trực (quản lý tự quyết). Danh mục giấy bắt buộc, chu kỳ diễn tập, hạn thay đồ bảo hộ là mặc định nội bộ, cần đối chiếu quy định hiện hành; hệ thống không tự nộp báo cáo cho cơ quan nhà nước.
 
 ## Lệnh kiểm chứng của PR này
@@ -920,3 +933,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Phase 170: số người trực PCCC / cứu hộ / sơ cứu tối thiểu mỗi ca của từng cơ sở, giờ mở cửa hồ bơi; chu kỳ diễn tập theo yêu cầu Công an PCCC địa phương.
 - Phase 171: nơi lưu phiếu SDS (thư mục chung hay bản giấy), danh sách hoá chất đang dùng ở từng cơ sở để nhập phiếu ban đầu.
 - Phase 172: ai là người điều tra tai nạn ở từng cơ sở, người ký báo cáo định kỳ gửi Sở Nội vụ.
+- Phase 173: danh sách nhà xe, hãng tàu thường dùng (khai trong danh mục nhà cung cấp, có MST để ghi hoá đơn cước); chia cước mặc định theo khối lượng hay giá trị.
+- Phase 174: số giờ trễ được chờ trước khi báo (`FREIGHT_DELAY_GRACE_HOURS`, 12); ai nhận báo lô trễ ngoài kế toán, thủ kho.
+- Phase 175: quy ước bên chịu mặc định (thiếu: nhà cung cấp, hỏng: nhà xe) có đúng hợp đồng vận chuyển không; ai được xoá phiếu đòi tiền vào chi phí.
+- Phase 176: các loại vỏ có ký quỹ đang dùng (pallet, phuy dầu, két bia, bình gas…), mức ký quỹ mỗi vỏ, nhà cung cấp nhận lại; số ngày nhắc gửi trả (`PACKAGING_RETURN_DAYS`, 60) và nhắc hoàn ký quỹ (`PACKAGING_CREDIT_DAYS`, 30).

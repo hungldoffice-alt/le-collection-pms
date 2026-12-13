@@ -211,10 +211,14 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 | 166 | Vận hành nhiều cơ sở | Giữ phòng 15 phút kèm mã VietQR cọc gửi ngay vào cuộc trò chuyện; tiền về tự xác nhận, hết giờ tự nhả | #127 | Chờ gộp | hardening-43 |
 | 167 | Bảo mật và kiểm soát | Liên kết nhận phòng trước: khách tự khai giấy tờ (điền sẵn khai báo lưu trú, lễ tân vẫn đối chiếu), giờ đến, xe đón, spa | #127 | Chờ gộp | hardening-43 |
 | 168 | Tài chính và thuế | Mời khách cũ quay lại sau 90 / 180 ngày bằng mã riêng chỉ dùng kênh trực tiếp, đo tỉ lệ đổi mã và hoa hồng OTA tránh được | #127 | Chờ gộp | hardening-43, vitest phase-165-168 |
-| 169 | Bảo mật và kiểm soát | Giấy khám sức khoẻ và tập huấn ATTP bắt buộc theo bộ phận (nhà hàng, bếp, xưởng nước, spa), chứng chỉ PCCC / cứu hộ / sơ cứu; chỉ thêm, thu hồi có lý do; cảnh báo trước 30 ngày | PR này | Chờ gộp | hardening-44, vitest phase-169-172 |
-| 170 | Vận hành nhiều cơ sở | Người trực PCCC / cứu hộ / sơ cứu có chứng chỉ còn hạn mỗi ca theo lịch xếp ca, báo ca thiếu; biên bản diễn tập chỉ thêm, nhắc đến hạn | PR này | Chờ gộp | hardening-44 |
-| 171 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Phiếu an toàn hoá chất gắn mặt hàng kho, báo hoá chất tồn kho chưa có phiếu; đồ bảo hộ bắt buộc theo khu, cấp phát theo người, nhắc hạn thay | PR này | Chờ gộp | hardening-44 |
-| 172 | Bảo mật và kiểm soát | Sổ sự cố / tai nạn lao động: mọi nhân viên báo, điều tra nguyên nhân gốc, hành động khắc phục người khác xác nhận, danh mục việc theo quy định, đóng sổ khoá; báo cáo 6 tháng / năm và LTIFR | PR này | Chờ gộp | hardening-44, vitest phase-169-172 |
+| 169 | Bảo mật và kiểm soát | Giấy khám sức khoẻ và tập huấn ATTP bắt buộc theo bộ phận (nhà hàng, bếp, xưởng nước, spa), chứng chỉ PCCC / cứu hộ / sơ cứu; chỉ thêm, thu hồi có lý do; cảnh báo trước 30 ngày | #128 | Chờ gộp | hardening-44, vitest phase-169-172 |
+| 170 | Vận hành nhiều cơ sở | Người trực PCCC / cứu hộ / sơ cứu có chứng chỉ còn hạn mỗi ca theo lịch xếp ca, báo ca thiếu; biên bản diễn tập chỉ thêm, nhắc đến hạn | #128 | Chờ gộp | hardening-44 |
+| 171 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Phiếu an toàn hoá chất gắn mặt hàng kho, báo hoá chất tồn kho chưa có phiếu; đồ bảo hộ bắt buộc theo khu, cấp phát theo người, nhắc hạn thay | #128 | Chờ gộp | hardening-44 |
+| 172 | Bảo mật và kiểm soát | Sổ sự cố / tai nạn lao động: mọi nhân viên báo, điều tra nguyên nhân gốc, hành động khắc phục người khác xác nhận, danh mục việc theo quy định, đóng sổ khoá; báo cáo 6 tháng / năm và LTIFR | #128 | Chờ gộp | hardening-44, vitest phase-169-172 |
+| 173 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Gom nhiều đơn mua đất liền thành một lô hàng ra đảo, chia cước, phí cảng theo khối lượng hoặc giá trị vào giá nhập | PR này | Chờ gộp | hardening-45, vitest phase-173-176 |
+| 174 | Tài chính và thuế | Hàng đi đường TK 151 từ lúc tàu chạy (Có 331 nhà cung cấp, nhà xe) đến lúc dỡ hàng, đối chiếu sổ cái; báo lô trễ giờ đến | PR này | Chờ gộp | hardening-45 |
+| 175 | Bảo mật và kiểm soát | Dỡ hàng đếm đủ / thiếu / hỏng (hỏng cần ảnh), phần thiếu hỏng thành phiếu đòi tiền Nợ 1388 bên chịu, không đội giá vốn; tất toán trừ công nợ, thu tiền, xoá có lý do | PR này | Chờ gộp | hardening-45, vitest phase-173-176 |
+| 176 | Vận hành nhiều cơ sở | Vỏ pallet, phuy có ký quỹ: nhận Nợ 244, gửi trả, nhà cung cấp hoàn hoặc từ chối, mất vỏ; nhắc giữ quá hạn | PR này | Chờ gộp | hardening-45, vitest phase-173-176 |
 
 ## Không làm theo quy tắc dự án (tóm tắt)
 
