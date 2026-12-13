@@ -1,12 +1,26 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { Prisma, PrismaClient } from '@lc/db';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Prisma, PrismaClient, assertPiiKey } from '@lc/db';
+import { piiExtension } from './pii-extension';
+import { backfillGuestPii } from './pii-backfill';
 
 export type Tx = Prisma.TransactionClient;
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+  /**
+   * Trả về client đã gắn phần mở rộng mã hoá số giấy tờ khách (pii-extension.ts). Các phương thức của lớp này (serializable…)
+   * vẫn dùng được; `this.$transaction` trong đó cũng mang phần mở rộng. Thiếu GUEST_PII_ENC_KEY khi chạy chính thức: dừng ngay.
+   */
+  constructor() {
+    super();
+    assertPiiKey();
+    return this.$extends(piiExtension) as unknown as PrismaService;
+  }
+
   async onModuleInit() {
     await this.$connect();
+    // số giấy tờ cũ còn chữ thường: mã hoá lại trước khi phục vụ (chạy lại an toàn, xem pii-backfill.ts)
+    await backfillGuestPii(this).catch((e) => new Logger('PiiBackfill').error(`Chưa mã hoá xong số giấy tờ cũ: ${(e as Error).message}`));
   }
   async onModuleDestroy() {
     await this.$disconnect();
