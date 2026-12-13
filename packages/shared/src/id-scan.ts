@@ -4,7 +4,8 @@
  * - Vùng MRZ (dòng chữ máy đọc) của hộ chiếu (TD3, 2 dòng x 44) và thẻ căn cước nước ngoài (TD1, 3 dòng x 30), theo ICAO 9303.
  */
 export interface ScannedId {
-  source: 'CCCD_QR' | 'MRZ';
+  /** AI_OCR: AI đọc ảnh khi máy không đọc được mã QR / MRZ (bộ AI 13/12/2026) */
+  source: 'CCCD_QR' | 'MRZ' | 'AI_OCR';
   idType: 'CCCD' | 'PASSPORT' | 'OTHER';
   idNumber: string;
   fullName: string;
@@ -16,6 +17,12 @@ export interface ScannedId {
   address?: string;
   /** Ngày hết hạn giấy tờ YYYY-MM-DD (chỉ để cảnh báo, không lưu) */
   expiry?: string;
+  /** Khách nước ngoài: thị thực, ngày và cửa khẩu nhập cảnh (chỉ AI đọc được từ thị thực / dấu nhập cảnh) */
+  visaType?: string;
+  entryDate?: string;
+  entryPort?: string;
+  /** Ô cần đối chiếu lại với giấy tờ (AI đọc không chắc chắn hoặc còn trống), theo tên trường khai báo lưu trú */
+  lowConfidence?: string[];
   /** Cảnh báo khi đọc (số kiểm tra sai, giấy tờ hết hạn…) */
   warnings: string[];
   /** MRZ: mọi số kiểm tra ICAO đều khớp (đọc bằng camera chỉ tự nhận khi true, sai thì đọc tiếp khung hình sau) */

@@ -1,9 +1,14 @@
 'use client';
 import { fmtDateTime } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
+import { Sparkles } from 'lucide-react';
 import type { ScannedId } from '@lc/shared';
 import { IdScanButton } from '@/components/pms/id-scan';
+import { AiIdScan } from '@/components/pms/ai-id-scan';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { aiStatus } from '@/app/ai/actions';
+import type { AiStatus } from '@/app/ai/types';
 import type { Occupant, OccupantForm, ResidenceReport, ResidenceStay } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { loadOccupants, markDeclared, saveOccupants } from './actions';
@@ -109,15 +114,33 @@ export function OccupantEditor({ form, onDone }: { form: OccupantForm; onDone: (
   const [rows, setRows] = useState<Draft[]>(init.length ? init : [{ ...blank(firstRoom), isPrimary: true }]);
   const [err, setErr] = useState('');
   const [pending, start] = useTransition();
+  const pid = form.reservation.propertyId;
+  // Bộ AI: cơ sở bật đọc giấy tờ bằng AI thì có nút quét nhiều giấy tờ một lần (khách chính và người ở cùng)
+  const [ai, setAi] = useState<AiStatus | null>(null);
+  const [batch, setBatch] = useState(false);
+  useEffect(() => {
+    let live = true;
+    aiStatus(pid).then((s) => live && setAi(s?.ocr.available ? s : null)).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [pid]);
   const set = (i: number, k: keyof Draft, v: string | boolean) => setRows((r) => r.map((x, j) => (j === i ? { ...x, [k]: v } : k === 'isPrimary' && v ? { ...x, isPrimary: false } : x)));
   // Điền từ giấy tờ đã quét; giữ phòng, khách chính, thị thực đã nhập
-  const fromScan = (d: Draft, x: ScannedId): Draft => ({ ...d, fullName: x.fullName, gender: x.gender ?? d.gender, dateOfBirth: x.dateOfBirth ?? d.dateOfBirth, nationality: x.nationality || d.nationality, idType: x.idType, idNumber: x.idNumber, address: x.address ?? (x.nationality === 'VN' ? d.address : '') });
+  const fromScan = (d: Draft, x: ScannedId): Draft => ({ ...d, fullName: x.fullName, gender: x.gender ?? d.gender, dateOfBirth: x.dateOfBirth ?? d.dateOfBirth, nationality: x.nationality || d.nationality, idType: x.idType, idNumber: x.idNumber, address: x.address ?? (x.nationality === 'VN' ? d.address : ''), visaType: x.visaType ?? d.visaType, entryDate: x.entryDate ?? d.entryDate, entryPort: x.entryPort ?? d.entryPort });
   const scanInto = (i: number, x: ScannedId) => setRows((rs) => rs.map((d, j) => (j === i ? fromScan(d, x) : d)));
   // Quét người tiếp theo: điền vào dòng trống đầu tiên, không có thì thêm dòng
-  const scanNext = (x: ScannedId) => setRows((rs) => {
-    const k = rs.findIndex((d) => !d.fullName.trim() && !d.idNumber.trim());
+  const nextInto = (rs: Draft[], x: ScannedId): Draft[] => {
+    // Cùng số giấy tờ thì cập nhật đúng người đó; không thì điền dòng trống đầu tiên (khách chính trước), hết dòng thì thêm
+    const same = x.idNumber ? rs.findIndex((d) => d.idNumber.trim() === x.idNumber) : -1;
+    const k = same >= 0 ? same : rs.findIndex((d) => !d.fullName.trim() && !d.idNumber.trim());
     return k >= 0 ? rs.map((d, j) => (j === k ? fromScan(d, x) : d)) : [...rs, fromScan({ ...blank(firstRoom), isPrimary: rs.length === 0 }, x)];
-  });
+  };
+  const scanNext = (x: ScannedId) => setRows((rs) => nextInto(rs, x));
+  const applyAll = (list: ScannedId[]) => {
+    setRows((rs) => list.reduce(nextInto, rs));
+    setBatch(false);
+  };
   const clean = (d: Draft) => Object.fromEntries(Object.entries(d).filter(([, v]) => v !== '')) as Record<string, unknown>;
 
   return (
@@ -150,14 +173,17 @@ export function OccupantEditor({ form, onDone }: { form: OccupantForm; onDone: (
             )}
             <div className="flex items-end gap-3 text-xs sm:col-span-6">
               <label className="flex items-center gap-1"><input type="radio" checked={d.isPrimary} onChange={() => set(i, 'isPrimary', true)} /> Khách chính</label>
-              <IdScanButton label={d.idNumber ? 'Quét lại' : 'Quét giấy tờ'} onResult={(x) => scanInto(i, x)} />
+              <IdScanButton propertyId={pid} label={d.idNumber ? 'Quét lại' : 'Quét giấy tờ'} onResult={(x) => scanInto(i, x)} />
               <button className="text-destructive" onClick={() => setRows((r) => r.filter((_, j) => j !== i))}>Xoá người này</button>
             </div>
           </div>
         );
       })}
       <div className="flex flex-wrap items-center gap-2">
-        <IdScanButton label="Quét người tiếp theo" onResult={scanNext} />
+        <IdScanButton propertyId={pid} label="Quét người tiếp theo" onResult={scanNext} />
+        {ai && (
+          <button type="button" className={cn(ui.small, 'gap-1.5')} onClick={() => setBatch(true)}><Sparkles className="size-4" aria-hidden />Quét nhiều giấy tờ (AI)</button>
+        )}
         <button className={ghost} onClick={() => setRows((r) => [...r, blank(firstRoom)])}>+ Thêm người</button>
         <button className={primary} disabled={pending} onClick={() => start(async () => {
           setErr('');
@@ -169,6 +195,17 @@ export function OccupantEditor({ form, onDone }: { form: OccupantForm; onDone: (
         <span className="text-xs text-muted-foreground">{form.reservation.adults} người lớn, {form.reservation.children} trẻ em trên đặt phòng</span>
       </div>
       {err && <p className="text-sm text-destructive">{err}</p>}
+      {ai && (
+        <Dialog open={batch} onOpenChange={setBatch}>
+          <DialogContent className="sm:max-w-3xl">
+            <DialogHeader>
+              <DialogTitle>Quét nhiều giấy tờ bằng AI</DialogTitle>
+              <DialogDescription>Chỉ dùng khi máy không đọc được mã QR / MRZ. Chụp giấy tờ của khách chính và người ở cùng; AI gộp theo từng người, lễ tân đối chiếu rồi áp dụng. Áp dụng xong bấm Lưu.</DialogDescription>
+            </DialogHeader>
+            {batch && <AiIdScan propertyId={pid} provider={ai.provider} multiple onApply={applyAll} />}
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

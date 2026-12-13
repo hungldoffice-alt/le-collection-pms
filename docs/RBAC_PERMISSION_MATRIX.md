@@ -323,3 +323,5 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 13/12/2026). Chức danh c
 | `HSE.SAFETY` | Người trực an toàn theo ca (PCCC, cứu hộ, sơ cứu): số người có chứng chỉ mỗi ca, sổ diễn tập | ✓ |  |  |  |  |  |  |  | ✓ |
 | `HSE.CHEM` | Phiếu an toàn hoá chất (SDS) và cấp phát đồ bảo hộ cho nhân viên giặt là, buồng phòng, kỹ thuật, xưởng nước | ✓ |  |  | ✓ |  |  |  | ✓ |  |
 | `HSE.INCIDENT` | Sổ tai nạn lao động và sự cố suýt xảy ra: điều tra nguyên nhân gốc, hành động khắc phục, việc theo quy định, báo cáo 6 tháng / năm | ✓ |  |  |  |  |  |  |  | ✓ |
+| `AI.OCR` | Đọc CCCD / hộ chiếu / thị thực bằng AI khi máy không đọc được mã QR / MRZ (gửi ảnh cho nhà cung cấp AI, cần khách đồng ý, không lưu ảnh) | ✓ | ✓ |  |  |  |  |  |  |  |
+| `AI.SETTINGS` | Cài đặt AI theo cơ sở: bật tắt từng tính năng, giới hạn token mỗi ngày, tắt khẩn cấp; xem mức dùng | ✓ |  |  |  |  |  |  |  |  |

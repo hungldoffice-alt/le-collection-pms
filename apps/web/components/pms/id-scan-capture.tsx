@@ -7,7 +7,7 @@ import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 
 type OnText = (t: string) => ScannedId | null;
-type Props = { onText: OnText; setStatus: (s: string) => void; onLocalFail?: () => void };
+type Props = { onText: OnText; setStatus: (s: string) => void; onLocalFail?: (file?: Blob) => void };
 
 /** Đọc bằng camera cần trang chạy https (hoặc localhost): trên http trình duyệt không cho mở camera trực tiếp */
 const liveCameraOk = () => typeof window !== 'undefined' && window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;

@@ -177,6 +177,9 @@ export const CONFIRM_RULES = {
   'fin.profit_share_end': { level: 1, label: 'Kết thúc hợp đồng' },
   'fin.profit_share_issue': { level: 1, label: 'Chốt bảng chia' },
   'fin.profit_share_void': { level: 2, label: 'Huỷ bảng chia' },
+  // Bộ AI (13/12/2026)
+  'ai.ocr_enable': { level: 1, label: 'Bật đọc giấy tờ bằng AI' },
+  'ai.pause_all': { level: 1, label: 'Tắt AI mọi cơ sở' },
 } as const satisfies Record<string, { level: ConfirmLevel; label: string }>;
 
 export type ConfirmAction = keyof typeof CONFIRM_RULES;
