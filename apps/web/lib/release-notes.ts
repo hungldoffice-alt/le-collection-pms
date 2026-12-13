@@ -24,6 +24,22 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-35',
+    date: '2026-12-13',
+    title: 'Phạt hụt phòng của đoàn, xưởng giặt ba luồng, hợp đồng điện tử ký số, vốn lưu động',
+    prs: 'Phase 153–156',
+    items: [
+      { kind: 'Mới', text: 'Sự kiện, đoàn có trang Hụt phòng / ăn uống: ghi số đêm phòng cam kết, phần trăm được hụt, doanh thu ăn uống tối thiểu và giá phạt. Trước ngày đến 30, 14 và 7 ngày, chốt ngày tự so số phòng khách đã đặt với mức cam kết và ghi phần phạt vào folio tổng của đoàn, rồi mới nhả phòng chưa đặt.', roles: [SA, MG, AC, FO] },
+      { kind: 'Lưu ý', text: 'Từ mốc soát đầu tiên, điều khoản hụt phòng bị khoá. Muốn đổi thì làm phụ lục hợp đồng và điều chỉnh trên folio. Phí phạt đã ghi không tự hoàn khi đoàn đặt thêm phòng.', roles: [SA, MG, AC] },
+      { kind: 'Mới', text: 'Trang Xưởng giặt: nhận đồ giặt của khách theo từng món, mỗi món có mã thẻ. Món có vết bẩn, rách, phai phải chụp ảnh trước khi giặt. Màn hình đếm ngược giờ trả, quá hạn thì báo. Khi giao đồ, tiền giặt tự ghi vào folio của khách.', roles: [FO, HK, MG] },
+      { kind: 'Mới', text: 'Xưởng giặt nhận đồ của khách sỉ bên ngoài: ghi số lượng nhận, khi giao ghi số giao, số hỏng và người nhận ký ngay trên màn hình. Thiếu hoặc hỏng thì máy tự mở khiếu nại; quản lý quyết bồi thường, kế toán ghi đã trả.', roles: [HK, ST, MG, AC] },
+      { kind: 'Thay đổi', text: 'Đồ vải giữa các cơ sở gửi giặt tự hiện ở tab Đồ vải nội bộ của xưởng. Một mẻ giặt chỉ chạy một loại (đồ khách, khách sỉ hoặc đồ vải), không trộn lẫn.', roles: [HK, ST, MG] },
+      { kind: 'Mới', text: 'Trang Hợp đồng điện tử: lập hợp đồng giá, hợp đồng tín dụng hoặc hợp đồng nhà cung cấp, tải bản nháp, bản đối tác đã ký số và bản công ty ký số. Máy kiểm tra tệp có đủ chữ ký và đúng là ký tiếp trên bản trước. Hợp đồng sắp hết hạn được báo trước 30 ngày.', roles: [SA, MG, AC] },
+      { kind: 'Thay đổi', text: 'Hợp đồng giá mới tạo sẽ ở trạng thái "Chờ hợp đồng điện tử ký đủ" và chỉ có hiệu lực khi hợp đồng điện tử gắn kèm được hai bên ký số. Tăng hạn mức công nợ cho đối tác cần hợp đồng tín dụng đã ký đủ; hợp đồng hết hạn thì hợp đồng giá ngừng và hạn mức hạ xuống.', roles: [SA, MG, AC] },
+      { kind: 'Mới', text: 'Trang Vốn lưu động: số ngày thu tiền khách, số ngày tồn kho, số ngày trả nhà cung cấp và chu kỳ tiền mặt theo từng tháng, từng công ty và cả chuỗi. Chỉ số vượt ngưỡng hoặc tăng mạnh được đánh dấu.', roles: [AC, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-34',
     date: '2026-12-13',
     title: 'Sổ đồ thất lạc có ảnh và niêm phong két, phiếu quà tặng hết hạn, theo dõi pin khoá cửa, dự phòng thuế GTGT và TNDN',

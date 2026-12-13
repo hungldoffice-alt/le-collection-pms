@@ -3,6 +3,9 @@ import request from 'supertest';
 import { AnomalyService, isQuietHour } from '../src/security/anomaly.service';
 import { client, login, makeApp, window } from './helpers';
 
+// Phase 155: bộ này kiểm luồng hợp đồng giá / hạn mức cũ; kiểm soát hợp đồng điện tử được kiểm ở hardening-40
+process.env.ECONTRACT_GUARD = 'off';
+
 /** Gia cố đợt 7 (Phase 21–24): chặn ghi nợ đối tác quá hạn, phiếu bảo trì, cảnh báo bất thường */
 describe('Gia cố đợt 7', () => {
   let ctx: Awaited<ReturnType<typeof makeApp>>;

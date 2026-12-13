@@ -6,6 +6,7 @@ import { can, hasPerm } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { DispatchDto, LinenItemDto, ReceiveDto } from './dto';
+import { chainLinenOrderTx } from './laundry-orders';
 
 /**
  * Phase 25: giao nhận đồ vải hai chiều giữa cơ sở và xưởng giặt.
@@ -106,6 +107,8 @@ export class LaundryService {
         data: { status: LinenManifestStatus.RECEIVED_VERIFIED, receivedAt: new Date(), receivedBy: u.username, hasShortage: flagged, receiveNote: dto.note?.trim() || null },
         include: { lines: true },
       });
+      // Phase 154: phiếu luồng đồ vải nội bộ ở xưởng cơ sở chị em giao xong theo số đếm khi nhận về
+      await chainLinenOrderTx(tx, done, u.username, true);
       await this.audit.log(tx, {
         actor: u.username, propertyId: m.propertyId, action: flagged ? 'linen.receive_shortage' : 'linen.receive', entity: 'linen_manifest', entityId: id,
         after: { no: m.manifestNo, lines: result.map((x) => ({ itemId: x.line.itemId, sent: x.line.sentQty, clean: x.clean, damaged: x.damaged, rewash: x.rewash, shortage: x.shortage })), note: dto.note },
@@ -125,6 +128,8 @@ export class LaundryService {
       if (m.plantReceivedAt) throw new ConflictException('Xưởng đã xác nhận nhận chuyến này');
       await tx.linenMovement.createMany({ data: m.lines.map((l) => ({ propertyId: m.propertyId, itemId: l.itemId, kind: LinenMoveKind.PLANT_INTAKE, fromState: LinenState.IN_TRANSIT, toState: LinenState.AT_LAUNDRY_PLANT, qty: l.sentQty, manifestId: id, createdBy: u.username })) });
       const done = await tx.linenManifest.update({ where: { id }, data: { plantReceivedAt: new Date(), plantReceivedBy: u.username } });
+      // Phase 154: xưởng nhận chuyến đồ vải nội bộ thành phiếu luồng CHAIN_INTERNAL_LINEN
+      await chainLinenOrderTx(tx, m, u.username, false);
       await this.audit.log(tx, { actor: u.username, propertyId: m.propertyId, action: 'linen.plant_intake', entity: 'linen_manifest', entityId: id, after: { no: m.manifestNo } });
       return done;
     });

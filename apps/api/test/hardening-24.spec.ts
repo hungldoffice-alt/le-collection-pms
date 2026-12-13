@@ -6,6 +6,9 @@ import { addDays, fromDbDate, toDbDate } from '@lc/shared';
 import { client, login, makeApp, window } from './helpers';
 import { RealtimeGateway } from '../src/realtime/realtime.gateway';
 
+// Phase 155: bộ này kiểm luồng hợp đồng giá / hạn mức cũ; kiểm soát hợp đồng điện tử được kiểm ở hardening-40
+process.env.ECONTRACT_GUARD = 'off';
+
 const MEDIA = fs.mkdtempSync(path.join(os.tmpdir(), 'lcpms-media-test-'));
 process.env.MEDIA_DIR = MEDIA;
 process.env.SMTP_URL = 'json'; // gửi thư giả lập, không ra ngoài

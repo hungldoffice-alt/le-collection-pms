@@ -1,6 +1,9 @@
 import { addDays, type IsoDate } from '@lc/shared';
 import { client, login, makeApp, window } from './helpers';
 
+// Phase 155: bộ này kiểm luồng hợp đồng giá / hạn mức cũ; kiểm soát hợp đồng điện tử được kiểm ở hardening-40
+process.env.ECONTRACT_GUARD = 'off';
+
 /** Công nợ theo hoá đơn: hạn mức, phiếu thu, cấn trừ / huỷ cấn trừ, sao kê, chuyển công nợ hàng loạt; trang Báo cáo. */
 describe('Công nợ phải thu theo hoá đơn và báo cáo', () => {
   let ctx: Awaited<ReturnType<typeof makeApp>>;

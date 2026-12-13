@@ -1,6 +1,9 @@
 import { addDays } from '@lc/shared';
 import { client, login, makeApp, room, window } from './helpers';
 
+// Phase 155: bộ này kiểm luồng hợp đồng giá / hạn mức cũ; kiểm soát hợp đồng điện tử được kiểm ở hardening-40
+process.env.ECONTRACT_GUARD = 'off';
+
 /** LC-SALES B2B: đối tác, hợp đồng giá, allotment có hạn nhả, đặt phòng theo hợp đồng, hoa hồng. */
 describe('Kinh doanh B2B', () => {
   let ctx: Awaited<ReturnType<typeof makeApp>>;
