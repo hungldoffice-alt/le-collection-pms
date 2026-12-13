@@ -16,6 +16,7 @@ import { postNightAuditTx } from '../accounting/accounting.service';
 import { LedgerService } from '../accounting/ledger.service';
 import { postEventChargesTx } from '../mice/posting';
 import { createEntitlementsTx, expireEntitlementsTx } from '../rates/package-entitlements';
+import { voucherNightTx } from '../vouchers/breakage';
 import { SELLABLE_ROOM, SOLD_NIGHT } from '../common/sellable';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD', LE_HARMONY: 'HMN' };
@@ -342,11 +343,13 @@ export class NightAuditService {
     }
     // Ghi sổ cái pháp lý (TT99) trong cùng transaction: kỳ đã khoá thì Night Audit không chạy được
     await postNightAuditTx(this.ledger, tx, { id: na.id, propertyId, businessDate: bdIso, actor }, journal, payments);
+    // Phase 150: chuyển 3387 của phiếu dùng ở cơ sở khác về cơ sở bán; phiếu hết hạn còn dư ghi nhận vào thu nhập
+    const vouchers = await voucherNightTx(this.ledger, this.audit, tx, { propertyId, businessDate: bdIso, nightAuditId: na.id, actor });
 
     // ---- Bước 5: chuyển ngày kinh doanh
     const next = addDays(bdIso, 1);
     await tx.property.update({ where: { id: propertyId }, data: { businessDate: toDbDate(next) } });
-    const json = JSON.parse(JSON.stringify(summary)) as Prisma.InputJsonValue; // BigInt → chuỗi
+    const json = JSON.parse(JSON.stringify({ ...summary, vouchers })) as Prisma.InputJsonValue; // BigInt → chuỗi
     const done = await tx.nightAudit.update({ where: { id: na.id }, data: { status: NightAuditStatus.COMPLETED, step: 5, completedAt: new Date(), summary: json } });
     await this.audit.log(tx, { actor, propertyId, action: 'night_audit.complete', entity: 'night_audit', entityId: na.id, before: { businessDate: bdIso }, after: { businessDate: next, voucherNo, journalLines: journal.length, warnings: iss.warnings.map((w) => ({ kind: w.kind, count: w.items.length, refs: w.items.map((x) => x.ref) })) } });
     return { ...done, voucherNo, nextBusinessDate: next, journal };

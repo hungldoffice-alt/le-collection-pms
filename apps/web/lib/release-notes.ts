@@ -24,6 +24,23 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-34',
+    date: '2026-12-13',
+    title: 'Sổ đồ thất lạc có ảnh và niêm phong két, phiếu quà tặng hết hạn, theo dõi pin khoá cửa, dự phòng thuế GTGT và TNDN',
+    prs: 'Phase 149–152',
+    items: [
+      { kind: 'Thay đổi', text: 'Sổ đồ thất lạc: chọn nhóm đồ và giá ước tính khi ghi sổ. Ghi số phòng thì máy tự tìm khách đang ở hoặc khách vừa trả phòng đó để liên hệ. Mỗi lần chuyển nơi cất, thêm ảnh, ghi chú đều lưu lại, không sửa được. Ô tìm kiếm tìm đồ ở mọi cơ sở.', roles: [FO, HK, MG] },
+      { kind: 'Mới', text: 'Đồ giá trị cao (tiền, trang sức, điện thoại, máy tính, giấy tờ tuỳ thân hoặc giá từ 2 triệu): chụp ảnh lúc tìm thấy, niêm phong cất két ghi số niêm phong. Khi trả khách phải ghi loại giấy tờ và 4 ký tự cuối số giấy tờ đã đối chiếu, chụp biên bản có chữ ký; gửi chuyển phát phải có mã vận đơn và ảnh biên nhận.', roles: [FO, HK, MG] },
+      { kind: 'Lưu ý', text: 'Đồ thường giữ đủ 90 ngày mới thanh lý; đồ giá trị cao không có người nhận chỉ được giao nộp công an hoặc UBND xã kèm biên bản. Thanh lý do quản lý thực hiện.', roles: [FO, HK, MG] },
+      { kind: 'Mới', text: 'Bán phiếu quà tặng có hai loại: phiếu giá trị (dùng nhiều lần đến hết tiền) và phiếu gói dịch vụ (ví dụ một lần massage, dùng một lần). Chọn cơ sở được dùng phiếu; để trống là dùng ở mọi cơ sở cùng công ty.', roles: [FO, SPA, FNB, AC, MG] },
+      { kind: 'Mới', text: 'Phiếu quà tặng hết hạn còn tiền: chốt ngày tự ghi số còn lại vào thu nhập và chuyển phiếu sang Hết hạn. Kế toán xem danh sách phiếu đã hết hạn, phiếu sắp hết hạn trong 30 ngày để nhắc khách, và khôi phục phiếu (gia hạn) khi có lý do.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Trang Khoá cửa thông minh: khai khoá cho từng phòng, nhập phần trăm pin hoặc tải danh sách. Pin dưới 20% hoặc khoá mất tín hiệu sẽ tự mở phiếu kỹ thuật; nếu khách sắp đến phòng đó trong 4 giờ thì phiếu ưu tiên cao, đứng đầu danh sách bảo trì.', roles: [HK, MG, FO] },
+      { kind: 'Thay đổi', text: 'Phòng có khoá mất tín hiệu sẽ không được máy tự xếp cho khách đặt online, danh sách chờ hay nâng hạng cho đến khi kỹ thuật bấm xử lý xong. Lễ tân vẫn xếp tay được nếu cần.', roles: [FO, HK, MG] },
+      { kind: 'Mới', text: 'Trang Dự phòng thuế GTGT, TNDN: số thuế GTGT phải nộp từng kỳ, thuế TNDN tạm tính từ đầu năm (đã cộng chi phí không được trừ), số đã nộp, còn phải nộp. Kế toán ghi thêm khoản điều chỉnh có lý do; chỉ huỷ được, không sửa.', roles: [AC, MG] },
+      { kind: 'Thay đổi', text: 'Dự báo dòng tiền 13 tuần giữ sẵn tiền nộp thuế theo đúng hạn từng kỳ. Trước hạn nộp 10 ngày máy nhắc chuẩn bị tiền, báo rõ nếu tiền mặt và tiền gửi không đủ. Ở Lịch thuế có thể chọn thuế suất TNDN cho từng công ty.', roles: [AC, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-33',
     date: '2026-12-13',
     title: 'Lịch bảo trì chỉ xem, hạn mức tín dụng tổng của đối tác, danh mục quy chuẩn thương hiệu, lợi nhuận theo phân khúc khách',

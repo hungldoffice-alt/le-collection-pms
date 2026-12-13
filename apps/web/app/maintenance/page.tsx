@@ -34,6 +34,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
         {isManager && <ScanButton pid={pid} />}
         <a href={`/maintenance/spares?p=${pid}`} className="text-primary underline-offset-2 hover:underline">Phụ tùng thiết yếu, bảo hành</a>
         <a href={`/maintenance/environment?property=${pid}`} className="text-primary underline-offset-2 hover:underline">Nước thải, chất thải nguy hại</a>
+        <a href={`/maintenance/locks?property=${pid}`} className="text-primary underline-offset-2 hover:underline">Khoá cửa thông minh</a>
       </form>
       <section className="space-y-2">
         <h2 className="font-medium">Sức khoẻ thiết bị trọng yếu</h2>
@@ -67,9 +68,9 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Việc</th><th className="px-3 py-2">Loại</th><th className="px-3 py-2">Mở</th><th className="px-3 py-2">Trạng thái</th><th className="px-3 py-2">Xử lý</th></tr></thead>
               <tbody>
-                {orders.map((w) => (
+                {[...orders].sort((a, b) => (a.priority === 'HIGH' ? 0 : 1) - (b.priority === 'HIGH' ? 0 : 1)).map((w) => (
                   <tr key={w.id} className="border-t border-border align-top">
-                    <td className="px-3 py-2"><div className="font-medium">{w.title}</div>{w.asset && <div className="text-xs text-muted-foreground">{w.asset.code} {w.asset.name}</div>}{w.description && <div className="text-xs text-muted-foreground">{w.description}</div>}</td>
+                    <td className="px-3 py-2"><div className="font-medium">{w.priority === 'HIGH' && <span className="mr-1.5 rounded bg-destructive/10 px-1.5 py-0.5 text-2xs font-semibold text-destructive">Ưu tiên cao</span>}{w.title}</div>{w.asset && <div className="text-xs text-muted-foreground">{w.asset.code} {w.asset.name}</div>}{w.description && <div className="text-xs text-muted-foreground">{w.description}</div>}</td>
                     <td className="px-3 py-2 text-xs">{WO_KIND_LABEL[w.kind]}</td>
                     <td className="px-3 py-2 text-xs whitespace-nowrap">{fmtDateTime(w.openedAt)}<br />{w.openedBy}{w.warrantyRespondBy && <div className={cn(['OPEN', 'IN_PROGRESS'].includes(w.status) && new Date(w.warrantyRespondBy).getTime() < Date.now() ? 'text-destructive' : 'text-info')}>Hãng phản hồi trước {fmtDateTime(w.warrantyRespondBy)}</div>}</td>
                     <td className="px-3 py-2 text-xs">{WO_STATUS_LABEL[w.status]}{w.doneAt && <div className="text-muted-foreground">{w.doneBy}, {fmtDateTime(w.doneAt)}{w.resultNote ? `: ${w.resultNote}` : ''}</div>}</td>

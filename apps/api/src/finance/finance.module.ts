@@ -6,6 +6,8 @@ import { CashForecastService } from './cash-forecast.service';
 import { FinanceController } from './finance.controller';
 import { FinanceService } from './finance.service';
 import { LeaseAccrualService } from './lease-accrual.service';
+import { StatutoryModule } from '../statutory/statutory.module';
+import { TaxProvisionController, TaxProvisionService } from './tax-provision';
 
-@Module({ controllers: [FinanceController, BankReconController, CashForecastController], providers: [FinanceService, BankReconService, CashForecastService, LeaseAccrualService], exports: [CashForecastService] })
+@Module({ imports: [StatutoryModule], controllers: [FinanceController, BankReconController, CashForecastController, TaxProvisionController], providers: [FinanceService, BankReconService, CashForecastService, LeaseAccrualService, TaxProvisionService], exports: [CashForecastService, TaxProvisionService] })
 export class FinanceModule {}

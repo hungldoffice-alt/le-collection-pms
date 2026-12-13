@@ -27,6 +27,8 @@ export async function voucherLiability(db: PrismaService, pid: string | null, as
     const used = v.redemptions.filter((r) => r.payment.businessDate <= day).reduce((a, r) => a + r.amount, 0n);
     const balance = v.faceValue - used;
     if (balance <= 0n) continue;
+    // Phase 150: phiếu hết hạn đã ghi nhận vào thu nhập (Nợ 3387) từ ngày Night Audit đó: không còn là nợ phiếu
+    if (v.status === GiftVoucherStatus.EXPIRED && v.breakageAt && v.breakageAt <= day) continue;
     const isExpired = v.expiresOn < day;
     if (isExpired) expired += balance;
     outstanding += balance;

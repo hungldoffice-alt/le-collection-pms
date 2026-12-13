@@ -12,7 +12,7 @@ function useRun() {
   return { err, busy, go };
 }
 
-type Profile = { vatPeriod: string; pitPeriod: string; fctEnabled: boolean; siEnabled: boolean; fiscalYearEndMonth: number };
+type Profile = { vatPeriod: string; pitPeriod: string; fctEnabled: boolean; siEnabled: boolean; fiscalYearEndMonth: number; citRateBp?: number | null };
 
 export function ProfileForm({ entityKey, profile }: { entityKey: string; profile: Profile }) {
   const [v, setV] = useState(profile);
@@ -34,9 +34,15 @@ export function ProfileForm({ entityKey, profile }: { entityKey: string; profile
           {[12, 3, 6, 9].map((m) => <option key={m} value={m}>Tháng {m}</option>)}
         </select>
       </label>
+      <label className="block text-xs">Thuế suất TNDN
+        <select className={cn(ui.input, 'w-44')} value={v.citRateBp ?? ''} onChange={(e) => setV({ ...v, citRateBp: e.target.value === '' ? null : Number(e.target.value) })}>
+          <option value="">Tự theo doanh thu năm trước</option>
+          {[2000, 1700, 1500, 1000].map((bp) => <option key={bp} value={bp}>{bp / 100}%</option>)}
+        </select>
+      </label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.fctEnabled} onChange={(e) => setV({ ...v, fctEnabled: e.target.checked })} />Có thuế nhà thầu nước ngoài</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.siEnabled} onChange={(e) => setV({ ...v, siEnabled: e.target.checked })} />Có đóng BHXH</label>
-      <button className={ui.small} disabled={busy} onClick={() => go(() => saveStatutoryProfile(entityKey, v))}>Lưu hồ sơ kê khai</button>
+      <button className={ui.small} disabled={busy} onClick={() => go(() => saveStatutoryProfile(entityKey, { ...v, citRateBp: v.citRateBp ?? null }))}>Lưu hồ sơ kê khai</button>
       {err && <span className="text-xs text-destructive">{err}</span>}
     </div>
   );

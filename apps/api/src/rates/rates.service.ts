@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { FolioStatus, LostItemStatus, Prisma, ReservationServiceStatus, ReservationStatus, Role } from '@lc/db';
+import { FolioStatus, Prisma, ReservationServiceStatus, ReservationStatus, Role } from '@lc/db';
 import { fromDbDate, toDbDate, type DepartmentCode, type IsoDate } from '@lc/shared';
 import { CROSS_PROPERTY_DEPARTMENTS } from '@lc/shared';
 import { AuthUser, can } from '../auth/auth.types';
@@ -8,7 +8,7 @@ import { lockPropertyShared } from '../common/property-lock';
 import { FolioService } from '../folio/folio.service';
 import { routeFolioTx } from '../folio/routing';
 import { PrismaService } from '../prisma/prisma.service';
-import type { BookServiceDto, CloseLostItemDto, ExchangeRateDto, LostItemDto, PackagesDto, PromotionDto, QuoteQuery, RatePlanDto, RatePriceDto, SpecialServiceDto, UpdatePromotionDto, UpdateRatePlanDto, UpdateSpecialServiceDto } from './dto';
+import type { BookServiceDto, ExchangeRateDto, PackagesDto, PromotionDto, QuoteQuery, RatePlanDto, RatePriceDto, SpecialServiceDto, UpdatePromotionDto, UpdateRatePlanDto, UpdateSpecialServiceDto } from './dto';
 import { planNightlyRates, stayNights } from './pricing';
 import { promoNightly, resolvePromotions } from './promotions';
 
@@ -362,35 +362,4 @@ export class RatesService {
     return { businessDate: bd, projected, projectedTotal: projected.reduce((a, x) => a + x.amount, 0n) };
   }
 
-  // ------------------------------------------------------------ đồ thất lạc
-
-  lostItems(propertyId: string, status?: LostItemStatus) {
-    return this.prisma.lostItem.findMany({ where: { propertyId, status }, orderBy: { foundAt: 'desc' }, take: 500 });
-  }
-
-  async createLost(dto: LostItemDto, u: AuthUser) {
-    const foundAt = dto.foundAt ? new Date(dto.foundAt) : new Date();
-    if (Number.isNaN(foundAt.getTime()) || foundAt.getTime() > Date.now() + 5 * 60_000) throw new BadRequestException('Thời điểm tìm thấy không hợp lệ');
-    return this.prisma.$transaction(async (tx) => {
-      const ym = new Date(foundAt.getTime() + 7 * 3600_000).toISOString().slice(2, 7).replace('-', '');
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'lost:' + ym}))`;
-      const n = await tx.lostItem.count({ where: { itemNo: { startsWith: `LF${ym}-` } } });
-      const it = await tx.lostItem.create({ data: { itemNo: `LF${ym}-${String(n + 1).padStart(4, '0')}`, propertyId: dto.propertyId, foundAt, location: dto.location, roomNumber: dto.roomNumber ?? null, description: dto.description, storedAt: dto.storedAt ?? null, guestName: dto.guestName ?? null, foundBy: u.fullName || u.username, createdBy: u.username } });
-      await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'lost_item.create', entity: 'lost_item', entityId: it.id, after: { itemNo: it.itemNo } });
-      return it;
-    });
-  }
-
-  async closeLost(id: string, dto: CloseLostItemDto, u: AuthUser) {
-    const it = await this.prisma.lostItem.findUnique({ where: { id } });
-    if (!it) throw new NotFoundException('Không có đồ thất lạc');
-    this.assert(u, it.propertyId, dto.status === 'DISPOSED' ? [Role.MANAGER] : SERVICE_ROLES, dto.status === 'DISPOSED' ? 'thanh lý đồ thất lạc' : 'trả đồ thất lạc');
-    if (dto.status === 'RETURNED' && !dto.returnedTo?.trim()) throw new BadRequestException('Ghi tên người nhận lại đồ');
-    return this.prisma.$transaction(async (tx) => {
-      const n = await tx.lostItem.updateMany({ where: { id, status: LostItemStatus.HELD }, data: { status: dto.status, returnedTo: dto.returnedTo ?? null, closeNote: dto.note, closedAt: new Date() } });
-      if (n.count !== 1) throw new ConflictException('Đồ này đã được xử lý');
-      await this.audit.log(tx, { actor: u.username, propertyId: it.propertyId, action: `lost_item.${dto.status.toLowerCase()}`, entity: 'lost_item', entityId: id, after: dto });
-      return tx.lostItem.findUniqueOrThrow({ where: { id } });
-    });
-  }
 }

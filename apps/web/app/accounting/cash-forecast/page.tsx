@@ -50,7 +50,7 @@ export default async function CashForecastPage() {
   return (
     <div className="space-y-5">
       <Link href="/accounting" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Kế toán</Link>
-      <PageHeader title="Dự báo dòng tiền 13 tuần" description={`Từ ${fmtDate(f.start)} đến ${fmtDate(f.end)}. Đầu kỳ = tiền mặt + tiền gửi trên sổ. Thu: công nợ đến hạn, khách đang / sắp ở trả khi trả phòng, cọc sự kiện. Chi: hoá đơn nhà cung cấp đến hạn, tiền thuê, lương (ước theo tháng gần nhất), thuế. Khoản quá hạn dồn vào tuần đầu. Đơn vị: triệu đồng.`} />
+      <PageHeader title="Dự báo dòng tiền 13 tuần" description={`Từ ${fmtDate(f.start)} đến ${fmtDate(f.end)}. Đầu kỳ = tiền mặt + tiền gửi trên sổ. Thu: công nợ đến hạn, khách đang / sắp ở trả khi trả phòng, cọc sự kiện. Chi: hoá đơn nhà cung cấp đến hạn, tiền thuê, lương (ước theo tháng gần nhất), thuế (GTGT và TNDN tạm nộp giữ tiền theo từng kỳ chưa nộp, đúng hạn nộp của kỳ). Khoản quá hạn dồn vào tuần đầu. Đơn vị: triệu đồng.`} />
       {f.warnings.length > 0 ? (
         <Alert variant="destructive">
           <p className="font-medium">Cảnh báo thanh khoản</p>

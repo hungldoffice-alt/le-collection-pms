@@ -16,7 +16,7 @@ async function run(fn: () => Promise<unknown>): Promise<{ error?: string }> {
 const post = (path: string, body?: unknown) => api(path, { method: 'POST', body: JSON.stringify(body ?? {}) });
 
 /** Phase 129: hồ sơ kê khai của pháp nhân (kỳ khai GTGT, TNCN, nhà thầu, BHXH, năm tài chính) */
-export async function saveStatutoryProfile(entityKey: string, body: { vatPeriod: string; pitPeriod: string; fctEnabled: boolean; siEnabled: boolean; fiscalYearEndMonth: number }) {
+export async function saveStatutoryProfile(entityKey: string, body: { vatPeriod: string; pitPeriod: string; fctEnabled: boolean; siEnabled: boolean; fiscalYearEndMonth: number; citRateBp?: number | null }) {
   return run(() => api(`/statutory/profiles/${encodeURIComponent(entityKey)}`, { method: 'PUT', body: JSON.stringify(body) }));
 }
 export async function runStatutory() {

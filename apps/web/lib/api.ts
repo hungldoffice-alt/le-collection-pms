@@ -491,8 +491,18 @@ export interface SpecialService { id: string; propertyId: string; code: string; 
 export type ReservationServiceStatus = 'PENDING' | 'DONE' | 'CANCELLED';
 export interface ReservationServiceRow { id: string; reservationId: string; serviceId: string; serviceDate: string; quantity: number; note: string | null; status: ReservationServiceStatus; doneBy: string | null; doneAt: string | null; folioLineId: string | null; createdBy: string | null; service: SpecialService }
 export interface ServiceTasks { date: string; tasks: (ReservationServiceRow & { reservation: { id: string; code: string; status: ReservationStatus; guest: { fullName: string }; rooms: { room: { number: string } }[] } })[] }
-export type LostItemStatus = 'HELD' | 'RETURNED' | 'DISPOSED';
-export interface LostItem { id: string; itemNo: string; propertyId: string; foundAt: string; location: string; roomNumber: string | null; description: string; foundBy: string; storedAt: string | null; status: LostItemStatus; guestName: string | null; returnedTo: string | null; closedAt: string | null; closeNote: string | null }
+export type LostItemStatus = 'HELD' | 'SEALED_IN_SAFE' | 'RETURNED' | 'SHIPPED' | 'DISPOSED';
+/** Phase 149: một bước trong chuỗi giao nhận (chỉ thêm) */
+export interface LostItemEvent { id: string; itemId: string; kind: string; stage: string | null; location: string | null; note: string | null; actor: string; at: string }
+export interface LostItem {
+  id: string; itemNo: string; propertyId: string; foundAt: string; location: string; roomNumber: string | null; description: string; foundBy: string; storedAt: string | null; status: LostItemStatus; guestName: string | null; returnedTo: string | null; closedAt: string | null; closeNote: string | null;
+  category?: string; estimatedValue?: string | null; highValue?: boolean; foundByUser?: string | null; reservationId?: string | null; matchKind?: string | null;
+  sealNo?: string | null; sealedAt?: string | null; sealedBy?: string | null; recipientIdType?: string | null; recipientIdLast4?: string | null; releasedBy?: string | null;
+  carrier?: string | null; trackingNo?: string | null; disposalMethod?: string | null; disposalRef?: string | null;
+  photoStages?: string[]; photos?: { id: string; stage: string | null; at: string; actor: string }[]; events?: LostItemEvent[];
+  match?: { reservationId: string; code: string; guestName: string; checkIn: string; checkOut: string; kind: string | null } | null;
+  sealOverdue?: boolean;
+}
 
 // ---------------------------------------------------------------- Kho và mua hàng
 export type StockGroup = 'BEVERAGE' | 'FOOD' | 'AMENITY' | 'MINIBAR' | 'SPA' | 'CLEANING' | 'ENGINEERING' | 'OFFICE' | 'OTHER';
@@ -627,9 +637,21 @@ export interface Workspace {
 export interface CompBalance { earned: number; used: number; pending: number; remaining: number; nextExpiry: string | null }
 export interface TrainingRecord { id: string; employeeId: string; kind: 'INTERNAL' | 'EXTERNAL' | 'CERTIFICATE'; title: string; provider: string | null; startDate: string; endDate: string | null; hours: string; cost: string; result: string | null; certificateNo: string | null; expiresOn: string | null; note: string | null; employee?: { code: string; fullName: string; department: string } }
 export interface TrainingView { year: number; records: TrainingRecord[]; summary: { courses: number; people: number; hours: number; cost: string }; expiring: (TrainingRecord & { expired: boolean })[] }
-export interface GiftVoucher { id: string; code: string; propertyId: string; faceValue: string; balance: string; status: 'ACTIVE' | 'USED' | 'VOID'; expiresOn: string; buyerName: string | null; recipient: string | null; note: string | null; saleFolioId: string | null; createdAt: string; createdBy: string | null; voidedAt: string | null; voidReason: string | null }
+export interface GiftVoucher {
+  id: string; code: string; propertyId: string; faceValue: string; balance: string; status: 'ACTIVE' | 'USED' | 'VOID' | 'EXPIRED'; expiresOn: string; buyerName: string | null; recipient: string | null; note: string | null; saleFolioId: string | null; createdAt: string; createdBy: string | null; voidedAt: string | null; voidReason: string | null;
+  /** Phase 150 */
+  kind?: 'STORED_VALUE' | 'SERVICE_PACKAGE'; serviceName?: string | null; participatingPropertyIds?: string[]; breakageAmount?: string; breakageAt?: string | null; reinstatedAt?: string | null; reinstatedBy?: string | null; reinstateReason?: string | null;
+}
+/** Phase 150: phiếu hết hạn đã ghi nhận thu nhập, phiếu sắp hết hạn */
+export interface VoucherBreakageReport {
+  from: string; to: string; businessDate: string; account: string;
+  expired: { id: string; code: string; kind: string; serviceName: string | null; faceValue: string; breakage: string; expiresOn: string; breakageOn: string | null; voucherNo: string | null }[];
+  totalBreakage: string;
+  expiringSoon: { id: string; code: string; kind: string; serviceName: string | null; balance: string; expiresOn: string; recipient: string | null }[];
+  expiringBalance: string;
+}
 export interface GiftVoucherDetail extends GiftVoucher { redemptions: { id: string; amount: string; propertyId: string; createdAt: string; createdBy: string | null; businessDate: string; folio: string }[] }
-export interface GiftVoucherList { vouchers: GiftVoucher[]; summary: { sold: number; outstanding: string; activeCount: number } }
+export interface GiftVoucherList { vouchers: GiftVoucher[]; summary: { sold: number; outstanding: string; activeCount: number; breakage?: string; expiredCount?: number } }
 export interface BreakfastCheckRow { id: string; adults: number; children: number; extraAdults: number; extraChildren: number; extraAmount: string; by: string; at: string; note: string | null }
 export interface BreakfastList {
   propertyId: string;

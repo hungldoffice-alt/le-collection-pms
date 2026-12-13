@@ -1,8 +1,8 @@
 import { BadRequestException, Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
-import { LostItemStatus, Role } from '@lc/db';
+import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Perm } from '../auth/decorators';
-import { BookServiceDto, CloseLostItemDto, ExchangeRateDto, LostItemDto, PackagesDto, PromotionDto, QuoteQuery, RatePlanDto, RatePriceDto, SpecialServiceDto, UpdatePromotionDto, UpdateRatePlanDto, UpdateSpecialServiceDto } from './dto';
+import { BookServiceDto, ExchangeRateDto, PackagesDto, PromotionDto, QuoteQuery, RatePlanDto, RatePriceDto, SpecialServiceDto, UpdatePromotionDto, UpdateRatePlanDto, UpdateSpecialServiceDto } from './dto';
 import { RATE_ROLES, RatesService, SERVICE_ROLES } from './rates.service';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -139,24 +139,5 @@ export class RatesController {
   tasks(@Param('propertyId') pid: string, @Query('date') date?: string) {
     if (date && !DATE.test(date)) throw new BadRequestException('date phải dạng YYYY-MM-DD');
     return this.rates.serviceTasks(pid, date);
-  }
-
-  // đồ thất lạc
-  @Get('properties/:propertyId/lost-items')
-  @Allow(SERVICE_ROLES, 'param:propertyId')
-  lost(@Param('propertyId') pid: string, @Query('status') status?: string) {
-    return this.rates.lostItems(pid, Object.values(LostItemStatus).includes(status as LostItemStatus) ? (status as LostItemStatus) : undefined);
-  }
-  @Post('lost-items')
-  @Allow(SERVICE_ROLES, 'body:propertyId')
-  @Perm('HK.LOSTFOUND')
-  createLost(@Body() dto: LostItemDto, @CurrentUser() u: AuthUser) {
-    return this.rates.createLost(dto, u);
-  }
-  @Post('lost-items/:id/close')
-  @Allow(SERVICE_ROLES, 'any')
-  @Perm('HK.LOSTFOUND')
-  closeLost(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CloseLostItemDto, @CurrentUser() u: AuthUser) {
-    return this.rates.closeLost(id, dto, u);
   }
 }

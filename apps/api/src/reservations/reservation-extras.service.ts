@@ -10,6 +10,7 @@ import { AddSharerDto, ConfirmWaitlistDto, CopyReservationDto, ExtraBedDto, Wait
 import { InventoryService } from './inventory.service';
 import { ReservationsService } from './reservations.service';
 import { resolveGuestTx } from '../guests/identity';
+import { lockBlockedRoomIds } from '../smart-lock/lock-health';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD', LE_HARMONY: 'HMN' };
 
@@ -27,10 +28,11 @@ export class ReservationExtrasService {
     private readonly reservations: ReservationsService,
   ) {}
 
-  /** Phòng trống MỌI đêm trong khoảng của một hạng phòng (đọc ngoài transaction; hold() kiểm tra lại khi giữ). */
+  /** Phòng trống MỌI đêm trong khoảng của một hạng phòng (đọc ngoài transaction; hold() kiểm tra lại khi giữ).
+   *  Bỏ phòng có khoá cửa đang mất kết nối chưa xử lý: hệ thống không tự xếp khách vào (Phase 151). */
   private async freeRooms(propertyId: string, roomTypeId: string, from: IsoDate, to: IsoDate) {
-    const g = await this.inventory.grid(propertyId, from, to);
-    return g.rooms.filter((r) => r.roomType.id === roomTypeId && r.nights.every((n) => n.state === 'FREE')).map((r) => r.id);
+    const [g, blocked] = await Promise.all([this.inventory.grid(propertyId, from, to), lockBlockedRoomIds(this.prisma, propertyId)]);
+    return g.rooms.filter((r) => r.roomType.id === roomTypeId && !blocked.has(r.id) && r.nights.every((n) => n.state === 'FREE')).map((r) => r.id);
   }
 
   /** Đưa khách vào danh sách chờ: không giữ phòng, không tạo folio. */
@@ -169,8 +171,8 @@ export class ReservationExtrasService {
     if (!src) throw new NotFoundException('Không có đặt phòng');
     if (src.status === ReservationStatus.WAITLIST) throw new ConflictException('Đặt phòng ở danh sách chờ chưa có phòng để nhân bản');
     if (src.guest.anonymizedAt) throw new ConflictException('Hồ sơ khách đã ẩn danh');
-    const g = await this.inventory.grid(src.propertyId, dto.checkIn, dto.checkOut);
-    const free = new Set(g.rooms.filter((r) => r.nights.every((n) => n.state === 'FREE')).map((r) => r.id));
+    const [g, blocked] = await Promise.all([this.inventory.grid(src.propertyId, dto.checkIn, dto.checkOut), lockBlockedRoomIds(this.prisma, src.propertyId)]);
+    const free = new Set(g.rooms.filter((r) => !blocked.has(r.id) && r.nights.every((n) => n.state === 'FREE')).map((r) => r.id));
     const typeOf = new Map(g.rooms.map((r) => [r.id, r.roomType.id]));
     const lines: { roomId: string; ratePerNight: string; extraBeds: number; extraBedRate: string }[] = [];
     for (const rr of src.rooms) {

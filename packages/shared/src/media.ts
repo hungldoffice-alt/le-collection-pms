@@ -6,11 +6,11 @@ export type MediaMime = 'image/jpeg' | 'image/png' | 'image/webp' | 'application
 
 export const MEDIA_EXT: Record<MediaMime, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
 
-export const MEDIA_CATEGORIES = ['HERO', 'ROOM_GALLERY', 'SPA_MENU', 'BRAND_KIT', 'FLOOR_PLAN', 'INSPECTION', 'CERTIFICATE', 'DAMAGE', 'QA', 'LOCAL_PURCHASE', 'INCIDENT', 'ENVIRONMENT'] as const;
+export const MEDIA_CATEGORIES = ['HERO', 'ROOM_GALLERY', 'SPA_MENU', 'BRAND_KIT', 'FLOOR_PLAN', 'INSPECTION', 'CERTIFICATE', 'DAMAGE', 'QA', 'LOCAL_PURCHASE', 'INCIDENT', 'ENVIRONMENT', 'LOST_FOUND'] as const;
 /** Loại chỉ dùng nội bộ: không bao giờ ra trang công khai, không hiện trong kho ảnh */
-export const MEDIA_PRIVATE: readonly string[] = ['INSPECTION', 'CERTIFICATE', 'DAMAGE', 'QA', 'LOCAL_PURCHASE', 'INCIDENT', 'ENVIRONMENT'];
-/** Phase 133: tệp hồ sơ sự cố niêm phong: không mở qua kho ảnh, chỉ qua hồ sơ sự cố (có quyền, ghi nhật ký). Phase 137: bản scan chứng từ CTNH chỉ mở qua sổ môi trường */
-export const MEDIA_SEALED: readonly string[] = ['INCIDENT', 'ENVIRONMENT'];
+export const MEDIA_PRIVATE: readonly string[] = ['INSPECTION', 'CERTIFICATE', 'DAMAGE', 'QA', 'LOCAL_PURCHASE', 'INCIDENT', 'ENVIRONMENT', 'LOST_FOUND'];
+/** Phase 133: tệp hồ sơ sự cố niêm phong: không mở qua kho ảnh, chỉ qua hồ sơ sự cố (có quyền, ghi nhật ký). Phase 137: bản scan chứng từ CTNH chỉ mở qua sổ môi trường. Phase 149: ảnh đồ thất lạc chỉ mở qua sổ đồ thất lạc */
+export const MEDIA_SEALED: readonly string[] = ['INCIDENT', 'ENVIRONMENT', 'LOST_FOUND'];
 export type MediaCategoryCode = (typeof MEDIA_CATEGORIES)[number];
 
 export const MEDIA_CATEGORY_LABEL: Record<MediaCategoryCode, string> = {
@@ -26,6 +26,7 @@ export const MEDIA_CATEGORY_LABEL: Record<MediaCategoryCode, string> = {
   LOCAL_PURCHASE: 'Ảnh nhận hàng mua không hoá đơn',
   INCIDENT: 'Tệp hồ sơ sự cố khách (niêm phong)',
   ENVIRONMENT: 'Phiếu kết quả quan trắc, chứng từ chất thải nguy hại',
+  LOST_FOUND: 'Ảnh đồ thất lạc (niêm phong)',
 };
 
 /** Loại nào được nhận định dạng gì: ảnh phòng / ảnh chính chỉ là ảnh; thực đơn, sơ đồ, bộ nhận diện nhận thêm PDF */
@@ -42,6 +43,7 @@ export const MEDIA_ALLOWED: Record<MediaCategoryCode, MediaMime[]> = {
   LOCAL_PURCHASE: ['image/jpeg', 'image/png', 'image/webp'],
   INCIDENT: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
   ENVIRONMENT: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
+  LOST_FOUND: ['image/jpeg', 'image/png', 'image/webp'],
 };
 
 const starts = (b: Uint8Array, sig: number[], at = 0) => b.length >= at + sig.length && sig.every((v, i) => b[at + i] === v);

@@ -16,6 +16,7 @@ import { InventoryService } from '../reservations/inventory.service';
 import { ReservationsService } from '../reservations/reservations.service';
 import { MediaService, mediaImage } from '../media/media.service';
 import { fillEmptyGuest, findGuestMatchTx } from '../guests/identity';
+import { lockBlockedRoomIds } from '../smart-lock/lock-health';
 
 const HOLD_SECONDS = () => +(process.env.ONLINE_HOLD_SECONDS ?? 600);
 /** Phase 37: đặt online đã xác nhận nhưng chờ chuyển khoản VietQR chỉ giữ phòng trong N phút (mặc định 20) */
@@ -113,9 +114,11 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     return { holdToken: token, expiresAt, reservationCode: res.code, roomType: type.name, nights, ratePerNight: rate, total: rate * BigInt(nights) };
   }
 
-  /** Khoá mọi phòng của hạng (theo id) rồi chọn phòng đầu tiên trống cả kỳ, kể cả phòng liên kết (villa). */
+  /** Khoá mọi phòng của hạng (theo id) rồi chọn phòng đầu tiên trống cả kỳ, kể cả phòng liên kết (villa).
+   *  Bỏ qua phòng có khoá cửa đang mất kết nối chưa xử lý (Phase 151). */
   private async pickFreeRoom(tx: Tx, propertyId: string, roomTypeId: string, checkIn: string, checkOut: string) {
-    const rooms = await tx.room.findMany({ where: { propertyId, roomTypeId, isActive: true }, orderBy: { number: 'asc' }, select: { id: true } });
+    const blocked = await lockBlockedRoomIds(tx, propertyId);
+    const rooms = (await tx.room.findMany({ where: { propertyId, roomTypeId, isActive: true }, orderBy: { number: 'asc' }, select: { id: true } })).filter((r) => !blocked.has(r.id));
     if (!rooms.length) return null;
     const links = await this.inventory.lockRooms(tx, rooms.map((r) => r.id));
     const dates = nightsBetween(checkIn, checkOut).map(toDbDate);

@@ -58,7 +58,7 @@ export class StatutoryService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Pháp nhân và các cơ sở thuộc pháp nhân; cơ sở chưa gắn pháp nhân riêng thuộc công ty mặc định */
-  private async entities(): Promise<EntityScope[]> {
+  async entities(): Promise<EntityScope[]> {
     const props = await this.prisma.property.findMany({ where: { status: { not: PropertyStatus.CLOSED } }, select: { id: true, organization: { select: { id: true, name: true, taxCode: true, isActive: true } } }, orderBy: { id: 'asc' } });
     const company = await this.prisma.companyProfile.findUnique({ where: { id: 'company' }, select: { name: true, taxCode: true } });
     const map = new Map<string, EntityScope>();
@@ -84,7 +84,7 @@ export class StatutoryService implements OnModuleInit, OnModuleDestroy {
   }
 
   private defaults(entityKey: string) {
-    return { entityKey, vatPeriod: FilingPeriod.MONTHLY, pitPeriod: FilingPeriod.MONTHLY, fctEnabled: false, siEnabled: true, fiscalYearEndMonth: 12, isActive: true, updatedAt: null as Date | null, updatedBy: null as string | null };
+    return { entityKey, vatPeriod: FilingPeriod.MONTHLY, pitPeriod: FilingPeriod.MONTHLY, fctEnabled: false, siEnabled: true, fiscalYearEndMonth: 12, citRateBp: null as number | null, isActive: true, updatedAt: null as Date | null, updatedBy: null as string | null };
   }
 
   async profiles(u: AuthUser) {
@@ -93,12 +93,12 @@ export class StatutoryService implements OnModuleInit, OnModuleDestroy {
     return scopes.map((s) => ({ ...s, profile: rows.find((r) => r.entityKey === s.entityKey) ?? this.defaults(s.entityKey), saved: rows.some((r) => r.entityKey === s.entityKey) }));
   }
 
-  async saveProfile(entityKey: string, dto: { vatPeriod: FilingPeriod; pitPeriod: FilingPeriod; fctEnabled: boolean; siEnabled: boolean; fiscalYearEndMonth: number; isActive?: boolean }, u: AuthUser) {
+  async saveProfile(entityKey: string, dto: { vatPeriod: FilingPeriod; pitPeriod: FilingPeriod; fctEnabled: boolean; siEnabled: boolean; fiscalYearEndMonth: number; citRateBp?: number | null; isActive?: boolean }, u: AuthUser) {
     const scope = await this.scopeOf(u, entityKey);
     if (![3, 6, 9, 12].includes(dto.fiscalYearEndMonth)) throw new BadRequestException('Năm tài chính kết thúc vào cuối quý: tháng 3, 6, 9 hoặc 12');
     const saved = await this.prisma.$transaction(async (tx) => {
       const before = await tx.statutoryProfile.findUnique({ where: { entityKey } });
-      const data = { vatPeriod: dto.vatPeriod, pitPeriod: dto.pitPeriod, fctEnabled: dto.fctEnabled, siEnabled: dto.siEnabled, fiscalYearEndMonth: dto.fiscalYearEndMonth, isActive: dto.isActive ?? true, updatedBy: u.username };
+      const data = { vatPeriod: dto.vatPeriod, pitPeriod: dto.pitPeriod, fctEnabled: dto.fctEnabled, siEnabled: dto.siEnabled, fiscalYearEndMonth: dto.fiscalYearEndMonth, ...(dto.citRateBp !== undefined ? { citRateBp: dto.citRateBp } : {}), isActive: dto.isActive ?? true, updatedBy: u.username };
       const p = await tx.statutoryProfile.upsert({ where: { entityKey }, create: { entityKey, ...data }, update: data });
       await this.audit.log(tx, { actor: u.username, propertyId: scope.propertyIds[0], action: 'statutory.profile', entity: 'statutory_profile', entityId: entityKey, before, after: p });
       return p;

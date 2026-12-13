@@ -1,12 +1,13 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ArInvoiceStatus, PayrollStatus, PropertyStatus, ReservationStatus, Role } from '@lc/db';
-import { addDays, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
+import { addDays, fmtDate, fromDbDate, periodLabel, STATUTORY_LABEL, toDbDate, type IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { can } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { firstBreach, monthlyDates, project, weekStart, WEEKS, type FlowItem } from './cash-forecast';
 import { LeaseAccrualService, leaseTerms } from './lease-accrual.service';
+import { TaxProvisionService } from './tax-provision';
 
 const todayVN = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10) as IsoDate;
 const MAIN = '__MAIN__';
@@ -14,7 +15,7 @@ const day = (v: string | undefined, d: number) => Math.min(28, Math.max(1, Numbe
 
 @Injectable()
 export class CashForecastService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly tax: TaxProvisionService) {}
 
   private async scope(u: AuthUser) {
     const props = await this.prisma.property.findMany({ where: { status: { not: PropertyStatus.CLOSED } }, select: { id: true, name: true, minCashReserve: true, organizationId: true }, orderBy: { id: 'asc' } });
@@ -90,12 +91,20 @@ export class CashForecastService {
         if (forMonth && !unpaid.some((r) => r.month === d.slice(0, 7))) items.push({ propertyId: pid, date: d, amount: -(last.net + last.employerCost), kind: 'PAYROLL', label: `Lương ước tính (theo ${last.month})` });
       }
     }
-    // 7. Thuế phải nộp (GTGT 3331x, thuế nhà thầu 3338, TNDN tạm nộp 3334): số dư hiện tại nộp ngày TAX_PAY_DAY tháng sau
-    const tax = await this.prisma.glLine.groupBy({ by: ['propertyId'], where: { propertyId: { in: pids }, OR: [{ accountCode: { startsWith: '3331' } }, { accountCode: { startsWith: '3338' } }, { accountCode: { startsWith: '3334' } }], postingDate: { lte: toDbDate(today) } }, _sum: { debit: true, credit: true } });
+    // 7. Thuế GTGT và TNDN tạm nộp (Phase 152): giữ tiền theo từng kỳ chưa hoàn tất trên lịch nghĩa vụ, đúng hạn nộp của kỳ,
+    //    chia cho các cơ sở của pháp nhân theo phần phát sinh; kỳ quá hạn còn mở dồn vào hôm nay
+    for (const m of await this.tax.earmarks(today, end, pids)) {
+      const label = `${STATUTORY_LABEL[m.kind]} kỳ ${periodLabel(m.period)} (hạn ${fmtDate(m.dueDate)}${m.estimated ? ', tạm tính đến hôm nay' : ''})`;
+      for (const [pid, amt] of m.byProperty) {
+        if (amt > 0n && pids.includes(pid)) items.push({ propertyId: pid, date: m.dueDate < today ? today : m.dueDate, amount: -amt, kind: 'TAX', label, overdue: m.dueDate < today });
+      }
+    }
+    //    Thuế nhà thầu nộp thay (3338): số dư hiện tại nộp ngày TAX_PAY_DAY tháng sau
+    const fct = await this.prisma.glLine.groupBy({ by: ['propertyId'], where: { propertyId: { in: pids }, accountCode: { startsWith: '3338' }, postingDate: { lte: toDbDate(today) } }, _sum: { debit: true, credit: true } });
     const taxDay = monthlyDates(day(process.env.TAX_PAY_DAY, 20), addDays(`${today.slice(0, 7)}-01` as IsoDate, 32), end)[0];
-    for (const t of tax) {
+    for (const t of fct) {
       const bal = (t._sum.credit ?? 0n) - (t._sum.debit ?? 0n);
-      if (bal > 0n && t.propertyId && taxDay) items.push({ propertyId: t.propertyId, date: taxDay, amount: -bal, kind: 'TAX', label: 'Thuế phải nộp (số dư hiện tại)' });
+      if (bal > 0n && t.propertyId && taxDay) items.push({ propertyId: t.propertyId, date: taxDay, amount: -bal, kind: 'TAX', label: 'Thuế nhà thầu nộp thay (số dư hiện tại)' });
     }
     return items;
   }

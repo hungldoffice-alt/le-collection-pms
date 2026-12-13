@@ -11,6 +11,7 @@ import { FolioService } from '../folio/folio.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { InventoryService } from '../reservations/inventory.service';
+import { lockBlockedRoomIds } from '../smart-lock/lock-health';
 import { nextTier, upgradePrice, upsellCfg } from './upsell';
 
 /**
@@ -56,13 +57,15 @@ export class UpsellService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Số phòng trống (không có đêm nào bị chiếm) của một hạng cho cả kỳ ở */
-  private freeRooms(tx: Tx | PrismaService, propertyId: string, roomTypeId: string, checkIn: Date, checkOut: Date) {
-    return tx.room.findMany({
+  /** Số phòng trống (không có đêm nào bị chiếm) của một hạng cho cả kỳ ở; bỏ phòng có khoá cửa đang mất kết nối (Phase 151) */
+  private async freeRooms(tx: Tx | PrismaService, propertyId: string, roomTypeId: string, checkIn: Date, checkOut: Date) {
+    const blocked = await lockBlockedRoomIds(tx, propertyId);
+    const rooms = await tx.room.findMany({
       where: { ...SELLABLE_ROOM, propertyId, roomTypeId, nights: { none: { night: { gte: checkIn, lt: checkOut } } } },
       select: { id: true, number: true, hkStatus: true },
       orderBy: { number: 'asc' },
     });
+    return rooms.filter((r) => !blocked.has(r.id));
   }
 
   private async expireOld() {
