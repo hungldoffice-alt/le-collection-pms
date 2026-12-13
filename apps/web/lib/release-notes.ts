@@ -26,6 +26,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-51',
+    date: '2026-12-14',
+    title: 'Buồng phòng bản web trên máy tính',
+    prs: 'Buồng phòng bản web',
+    items: [
+      { kind: 'Mới', text: 'Mở Buồng phòng trên máy tính (màn hình rộng) thì thấy toàn màn hình: sáu ô thống kê bấm để lọc (Bẩn, Đang dọn, Sạch, Đã kiểm, Hỏng / tạm ngừng, Khách yêu cầu), ô tìm số phòng, tên khách, người dọn, và lọc theo người dọn. Điện thoại vẫn như cũ.', roles: [HK, FO, MG] },
+      { kind: 'Mới', text: 'Hai dạng xem: Sơ đồ (ô phòng xếp theo tầng hoặc khu) và Bảng (bấm đầu cột để sắp xếp theo phòng, trạng thái, giờ khách đến, người dọn, điểm công). Phần mềm nhớ dạng xem và cách sắp xếp anh/chị chọn.', roles: [HK, FO, MG] },
+      { kind: 'Mới', text: 'Bấm một phòng để mở ngăn bên phải: đổi trạng thái (có Hoàn tác), kiểm tra phòng bằng ảnh / video, báo lỗi phòng, ghi đồ thất lạc, xem ảnh phòng, nhận và xong yêu cầu của khách.', roles: [HK, FO, MG] },
+      { kind: 'Mới', text: 'Chọn nhiều phòng (ô vuông trên từng phòng, Chọn cả tầng, hoặc phím A) rồi bấm Dọn xong, Kiểm đạt, hoặc Giao cho nhân viên. Chỉ hiện nút tài khoản có quyền; phòng nào không đổi được (ví dụ chưa chụp kiểm tra khi cơ sở bắt buộc) thì báo rõ và giữ lại trong phần chọn.', roles: [HK, MG] },
+      { kind: 'Mới', text: 'Phím tắt: / tìm, V đổi Sơ đồ / Bảng, 1 đến 6 lọc theo ô thống kê, 0 bỏ lọc, A chọn hết phòng đang hiện, Esc bỏ chọn.', roles: [HK, FO, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-50',
     date: '2026-12-13',
     title: 'Giao diện theo quy chuẩn thương hiệu 2.0',

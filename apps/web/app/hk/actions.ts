@@ -203,3 +203,31 @@ export async function saveRoomCheckSettings(propertyId: string, precleanMode: st
   revalidatePath('/hk/assign');
   return {};
 }
+
+/**
+ * Bản web (13/12/2026): đổi trạng thái nhiều phòng một lần (Dọn xong, Kiểm đạt). Từng phòng vẫn đi qua API thường nên
+ * quyền, thứ tự trạng thái và quy định chụp kiểm tra trước khi dọn được kiểm lại; phòng không đổi được thì báo lý do.
+ */
+export async function bulkHkStatus(rooms: { id: string; number: string }[], status: 'CLEAN' | 'INSPECTED'): Promise<{ error?: string; notice?: Notice; failed?: { number: string; error: string }[] }> {
+  const ok: string[] = [];
+  const failed: { number: string; error: string }[] = [];
+  for (const r of rooms.slice(0, 200)) {
+    try {
+      await api(`/rooms/${r.id}/hk-status`, { method: 'POST', body: JSON.stringify({ status }) });
+      ok.push(r.number);
+    } catch (e) {
+      if (!(e instanceof ApiError)) throw e;
+      failed.push({ number: r.number, error: Array.isArray(e.message) ? e.message.join(', ') : e.message });
+    }
+  }
+  if (ok.length) {
+    revalidatePath('/hk');
+    revalidatePath('/hotel-status');
+  }
+  const list = (xs: string[]) => `${xs.slice(0, 8).join(', ')}${xs.length > 8 ? ` và ${xs.length - 8} phòng khác` : ''}`;
+  if (!ok.length) return { error: `Không đổi được phòng nào: ${failed.map((f) => `${f.number} (${f.error})`).slice(0, 3).join('; ')}`, failed };
+  return {
+    notice: { text: `${HK_VI[status]}: phòng ${list(ok)}`, ...(failed.length ? { tone: 'warning' as const, detail: `Chưa đổi: ${failed.slice(0, 5).map((f) => `${f.number} (${f.error})`).join('; ')}${failed.length > 5 ? ` và ${failed.length - 5} phòng khác` : ''}` } : {}) },
+    failed,
+  };
+}

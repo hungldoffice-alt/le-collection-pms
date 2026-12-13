@@ -36,7 +36,7 @@ export function CheckoutInspections({ pid, items, canCharge }: { pid: string; it
     <section className="space-y-2 rounded-xl border border-sky-300 bg-sky-50/60 p-3">
       <h2 className="text-sm font-semibold">Kiểm phòng khách trả ({items.length})</h2>
       {alert && <p role="status" className="text-xs text-sky-900">{alert}</p>}
-      <ul className="space-y-2">{items.map((it) => <InspectionCard key={`${it.reservationId}|${it.roomId}`} it={it} canCharge={canCharge} />)}</ul>
+      <ul className="grid gap-2 lg:grid-cols-2 xl:grid-cols-3">{items.map((it) => <InspectionCard key={`${it.reservationId}|${it.roomId}`} it={it} canCharge={canCharge} />)}</ul>
     </section>
   );
 }

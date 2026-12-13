@@ -12,8 +12,15 @@ import { socketTicket } from './actions';
 import { NewWorkAlert } from '@/components/pms/chime';
 import { AssignLink } from './assign/assign-link';
 import { CheckoutInspections, type PendingInspection } from './checkout-inspections';
+import { cookies } from 'next/headers';
+import type { HkStaff } from '@/lib/api';
+import { HkDesk } from './desk';
+import { HK_VIEW_COOKIE } from './desk-prefs';
 
-/** Màn hình buồng phòng cho điện thoại: phòng cần dọn xếp theo ưu tiên, bấm một chạm để đổi trạng thái. */
+/**
+ * Buồng phòng. Điện thoại, máy tính bảng dọc (dưới 1024px): phòng cần dọn xếp theo ưu tiên, bấm một chạm để đổi trạng thái.
+ * Máy tính (từ 1024px, 13/12/2026): bản web toàn màn hình trong desk.tsx (sơ đồ theo tầng / bảng, ngăn chi tiết, chọn nhiều phòng).
+ */
 const FILTERS = ['DIRTY', 'CLEANING', 'CLEAN', 'INSPECTED', 'REQUEST'] as const;
 
 export default async function HkPage({ searchParams }: { searchParams: { property?: string; all?: string; status?: string } }) {
@@ -29,8 +36,14 @@ export default async function HkPage({ searchParams }: { searchParams: { propert
   const canLost = hasPermAt(me, 'HK.LOSTFOUND', pid);
   const canCharge = hasPermAt(me, 'HK.CHECKOUT.INSPECT', pid);
   const canCheck = hasPermAt(me, 'HK.ROOMCHECK', pid);
-  const inspections = await api<PendingInspection[]>(`/properties/${pid}/checkout-inspections`).catch(() => [] as PendingInspection[]);
+  const [inspections, staff] = await Promise.all([
+    api<PendingInspection[]>(`/properties/${pid}/checkout-inspections`).catch(() => [] as PendingInspection[]),
+    // Danh sách nhân viên để giao phòng ngay trên bản web: chỉ tải khi có quyền phân công
+    hasPermAt(me, 'HK.ASSIGN', pid) ? api<HkStaff[]>(`/properties/${pid}/housekeeping/staff`).catch(() => [] as HkStaff[]) : Promise.resolve([] as HkStaff[]),
+  ]);
+  const view = cookies().get(HK_VIEW_COOKIE)?.value === 'table' ? 'table' : 'grid';
   const filter = FILTERS.find((f) => f === searchParams.status);
+  const deskFilter = searchParams.status === 'OOO' ? 'OOO' : filter ?? null;
   const q = (o: Record<string, string>) => '?' + new URLSearchParams({ property: pid, ...(onlyMine ? {} : { all: '1' }), ...(filter ? { status: filter } : {}), ...o }).toString();
   // Lọc theo ô thống kê (bấm lại để bỏ lọc); "Khách yêu cầu" = phòng có yêu cầu đang mở
   const asked = board.rooms.filter((r) => r.requests?.length).length;
@@ -41,15 +54,15 @@ export default async function HkPage({ searchParams }: { searchParams: { propert
   };
 
   return (
-    <div className="mx-auto max-w-md space-y-4">
+    <div className="mx-auto max-w-md space-y-4 lg:max-w-none">
       <AutoRefresh propertyId={pid} />
       <AutomationNotices propertyId={pid} departments={['HK']} ticket={socketTicket} />
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-3 lg:items-center">
         <div className="space-y-0.5">
           <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Buồng phòng</h1>
           <p className="text-sm text-muted-foreground">Ngày kinh doanh {board.businessDate.split('-').reverse().join('/')}</p>
         </div>
-        <div className="flex flex-col items-end gap-2">
+        <div className="flex flex-col items-end gap-2 lg:flex-row-reverse lg:items-center lg:gap-3">
         <AssignLink propertyId={pid} />
         <NewWorkAlert scope="hk" ids={board.rooms.filter((r) => r.hkStatus === 'DIRTY').map((r) => r.id)} resetKey={`${pid}|${onlyMine ? 'mine' : 'all'}`} label="Có {n} phòng mới cần dọn" />
         </div>
@@ -58,6 +71,12 @@ export default async function HkPage({ searchParams }: { searchParams: { propert
       {mine.length > 1 && (
         <PropertyChips items={mine} active={pid} href={(id) => `/hk?property=${id}${onlyMine ? '' : '&all=1'}`} />
       )}
+      {/* Máy tính: bản web */}
+      <div className="hidden lg:block">
+        <HkDesk key={`${pid}|${onlyMine ? 'mine' : 'all'}`} board={board} propertyId={pid} onlyMine={onlyMine} initialView={view} initialFilter={deskFilter} staff={staff} canInspect={canInspect} canLost={canLost} canCheck={canCheck} />
+      </div>
+      {/* Điện thoại: giữ nguyên danh sách thẻ */}
+      <div className="space-y-4 lg:hidden">
       <div className="grid grid-cols-4 gap-2 text-center text-xs">
         {([['DIRTY', 'Bẩn', board.summary.dirty, 'text-room-dirty'], ['CLEANING', 'Đang dọn', board.summary.cleaning, 'text-warning'], ['CLEAN', 'Sạch', board.summary.clean, 'text-room-clean'], ['INSPECTED', 'Đã kiểm', board.summary.inspected, 'text-room-inspected']] as const).map(([f, k, v, c]) => (
           <Link key={f} href={tile(f)} aria-pressed={filter === f} className={cn('rounded-xl border bg-card px-1 py-2', filter === f && 'border-primary ring-1 ring-primary')}>
@@ -83,6 +102,7 @@ export default async function HkPage({ searchParams }: { searchParams: { propert
           <Link href={`/hk?property=${pid}`} aria-current={onlyMine ? 'page' : undefined} className={cn('flex h-11 items-center justify-center rounded-lg', onlyMine ? 'bg-card shadow-sm' : 'text-muted-foreground')}>Phòng của tôi</Link>
           <Link href={q({ all: '1' })} aria-current={!onlyMine ? 'page' : undefined} className={cn('flex h-11 items-center justify-center rounded-lg', !onlyMine ? 'bg-card shadow-sm' : 'text-muted-foreground')}>Tất cả phòng</Link>
         </div>
+      </div>
       </div>
     </div>
   );
