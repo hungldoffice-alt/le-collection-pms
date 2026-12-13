@@ -84,7 +84,7 @@ export function NewContract({ properties, orgs }: { properties: { id: string; na
             <legend className="mb-1 font-medium">Thác chia</legend>
             <label className="block space-y-1"><span className="block">Phí quản lý cơ bản (%)</span><input inputMode="decimal" className={ui.input} value={f.baseFee} onChange={(e) => set('baseFee', e.target.value)} /></label>
             <label className="block space-y-1"><span className="block">Tính trên</span>
-              <select className={ui.input} value={f.baseFeeOn} onChange={(e) => set('baseFeeOn', e.target.value)}>{BASE_FEE_ON.map((k) => <option key={k} value={k}>{BASE_FEE_ON_LABEL[k]}</option>)}</select>
+              <select className={ui.input} value={f.baseFeeOn} onChange={(e) => set('baseFeeOn', e.target.value)}>{BASE_FEE_ON.map((k) => <option key={k} value={k}>{k === 'GOP' ? 'GOP' : 'Doanh thu thuần'}</option>)}</select>
             </label>
             <label className="block space-y-1"><span className="block">Quỹ thay thế FF&E (% doanh thu)</span><input inputMode="decimal" className={ui.input} value={f.ffe} onChange={(e) => set('ffe', e.target.value)} /></label>
             <label className="block space-y-1"><span className="block">Phí khuyến khích (% GOP sau phí cơ bản)</span><input inputMode="decimal" className={ui.input} value={f.incentive} onChange={(e) => set('incentive', e.target.value)} /></label>
@@ -97,7 +97,7 @@ export function NewContract({ properties, orgs }: { properties: { id: string; na
           <fieldset className="space-y-2">
             <legend className="mb-1 font-medium">Các bên và tỉ lệ chia</legend>
             {parts.map((p, i) => (
-              <div key={i} className="grid grid-cols-[1fr_5rem_auto] items-end gap-2 sm:grid-cols-[1fr_8rem_5rem_auto]">
+              <div key={i} className="grid grid-cols-[1fr_5rem_auto] items-end gap-2 sm:grid-cols-[1fr_10rem_5rem_auto]">
                 <label className="col-span-3 block space-y-1 text-xs sm:col-span-1"><span className="block">Tên bên</span><input className={ui.input} value={p.name} maxLength={150} onChange={(e) => setParts((x) => x.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)))} /></label>
                 <label className="block space-y-1 text-xs"><span className="block">Vai trò</span>
                   <select className={ui.input} value={p.role} onChange={(e) => setParts((x) => x.map((y, j) => (j === i ? { ...y, role: e.target.value } : y)))}>{PARTNER_ROLES.map((r) => <option key={r} value={r}>{PARTNER_ROLE_LABEL[r]}</option>)}</select>
@@ -135,7 +135,7 @@ export function PeriodPicker({ contractId, period }: { contractId: string; perio
   return (
     <div className="flex items-center gap-2 text-sm">
       <span>Kỳ</span>
-      <select aria-label="Tháng" className={cn(ui.input, 'w-24')} value={m} onChange={(e) => go(y, e.target.value)}>
+      <select aria-label="Tháng" className={cn(ui.input, 'w-32')} value={m} onChange={(e) => go(y, e.target.value)}>
         {Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0')).map((x) => <option key={x} value={x}>Tháng {Number(x)}</option>)}
       </select>
       <select aria-label="Năm" className={cn(ui.input, 'w-24')} value={y} onChange={(e) => go(e.target.value, m)}>

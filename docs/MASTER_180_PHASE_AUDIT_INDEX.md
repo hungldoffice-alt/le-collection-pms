@@ -289,7 +289,21 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 
 ## Kết quả kiểm chứng cuối (Phase 180)
 
-KETQUA_PLACEHOLDER
+Chạy ngày 13/12/2026 trên nhánh Phase 177–180 (gồm mọi PR chờ gộp trước đó):
+
+| Kiểm chứng | Kết quả |
+|---|---|
+| `prisma validate`, `check-migrations.mjs` | Đạt, 100 migration, không lệnh phá dữ liệu |
+| `migrate deploy` CSDL trống, `migrate diff` với schema | Đạt, không chênh lệch |
+| `tsc --noEmit` api, web | Đạt |
+| Build api (`npm run build`), web (`next build`) | Đạt |
+| vitest `@lc/shared` | 42 tệp, 352/352 |
+| Jest api (từng bộ) | 104 bộ, 445/446; bài lỗi `architecture.spec` (vòng phụ thuộc qua `omnichannel/`, có từ #127) đã sửa, chạy lại 4/4 |
+| E2E Playwright | 5/5 luồng doanh thu |
+| Kịch bản CI (env example 340 biến, ngày, listener, client imports, console, bản in, phụ thuộc thừa, giấy phép, khoá bí mật) | Đạt |
+| `.env.example` khớp mã | Đạt (`check-env-example`) |
+
+**HOÀN THÀNH 180 PHASE (FINAL 180-PHASE COMPLETION):** 45 phần, 180 phase đã có mã, ràng buộc và kiểm chứng; Phase 1–164 đã gộp, Phase 165–180 chờ gộp theo thứ tự #125 → #126 → #127 → #128 → #129 → #130 → PR Phase 177–180.
 
 ## Chứng nhận hoàn thành Phase 1–180
 

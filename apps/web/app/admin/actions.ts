@@ -1,5 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
+import type { BlueprintResult } from '@lc/shared';
 import type { UserAccess } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 
@@ -57,7 +58,7 @@ export const propertyBlueprint = async (id: string) => {
     throw e;
   }
 };
-export const applyBlueprint = (id: string, copyFrom: string, copy: string[]) => run(() => send<{ groups: string[]; copied: Record<string, number>; skipped: Record<string, number> }>(`/config/properties/${id}/blueprint`, 'POST', { copyFrom, copy }));
+export const applyBlueprint = (id: string, copyFrom: string, copy: string[]) => run(() => send<BlueprintResult>(`/config/properties/${id}/blueprint`, 'POST', { copyFrom, copy }));
 export const setPropertyStatus = (id: string, status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED', reason: string) => run(() => send(`/config/properties/${id}/status`, 'POST', { status, reason }));
 
 /** Phase 56: pháp nhân riêng theo cơ sở */

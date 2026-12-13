@@ -95,5 +95,5 @@ export function cloneClockPolicy<T extends { enforce: boolean; allowedCidrs: str
   return { ...p, enforce: false, allowedCidrs: [], allowedBssids: [], lat: null, lng: null, radiusM: null };
 }
 
-/** Kết quả chép theo nhóm: số dòng đã chép, nhóm bỏ qua vì cơ sở nhận đã có dữ liệu */
-export interface BlueprintResult { copied: Record<string, number>; skipped: { group: BlueprintGroup; reason: string }[] }
+/** Kết quả chép: số dòng đã chép và số dòng bỏ qua (cơ sở nhận đã có mã đó) theo loại mục (khoá của BLUEPRINT_ITEM_LABEL) */
+export interface BlueprintResult { groups: BlueprintGroup[]; copied: Record<string, number>; skipped: Record<string, number> }
