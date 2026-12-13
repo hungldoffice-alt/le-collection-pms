@@ -30,6 +30,7 @@ import { resolveSourceFx } from './source-fx';
 import { checkRestrictions } from '../revenue/restrictions';
 import { findGuestMatchTx } from '../guests/identity';
 import { assertPromoIdentityTx, recheckPromoAtCheckInTx } from '../rates/promo-identity';
+import { DEFAULT_TENTATIVE_REASON, defaultOptionUntil, isStaffTentative, latestOption, tentativeAutoRelease } from '../common/tentative';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD', LE_HARMONY: 'HMN' };
 
@@ -91,6 +92,8 @@ export class ReservationsService {
     // Phase 89: đối tác đang khoá tín dụng (nợ quá hạn > AR_CREDIT_HOLD_DAYS) không nhận đặt phòng trả sau mới
     const billedAgent = opts.sales?.agentId ?? opts.event?.agentId ?? opts.agentId;
     if (billedAgent && !houseUse) await assertAgentCreditTx(tx, billedAgent, fromDbDate(prop.businessDate), 'nhận đặt phòng trả sau mới');
+    // Chờ xác nhận do nhân viên tạo: giữ phòng đến hạn giữ chỗ (option date), có lý do
+    const tentative = dto.tentative === true && !opts.status ? tentativeFields(dto) : null;
     const channel = dto.channel ?? (houseUse ? (dto.ownerContractId ? 'Chủ sở hữu' : 'Nội bộ') : 'DIRECT');
     const plan = dto.ratePlanId && !houseUse ? await assertPlan(tx, dto.ratePlanId, prop.id) : null;
     // Phase 33: mã khuyến mãi chỉ áp vào giá hệ thống (mã giá / giá gốc), không áp cho giá nhập tay, hợp đồng, sự kiện, Nội bộ
@@ -155,8 +158,9 @@ export class ReservationsService {
           code,
           propertyId: prop.id,
           guestId: guest.id,
-          status: opts.status ?? (dto.walkIn ? ReservationStatus.CHECKED_IN : ReservationStatus.CONFIRMED),
+          status: opts.status ?? (dto.walkIn ? ReservationStatus.CHECKED_IN : tentative ? ReservationStatus.TENTATIVE : ReservationStatus.CONFIRMED),
           holdExpiresAt: opts.holdExpiresAt,
+          ...(tentative ?? { confirmedAt: opts.status ? null : new Date(), confirmedBy: opts.status ? null : actor ?? null }),
           agentId: opts.sales?.agentId ?? opts.event?.agentId ?? opts.agentId ?? undefined,
           eventId: opts.event?.eventId,
           billingRoute: opts.event?.billingRoute,
@@ -246,6 +250,75 @@ export class ReservationsService {
     return { ...q, amount: q.amount.toString() };
   }
 
+  /** Xác nhận đặt phòng chờ xác nhận (TENTATIVE do nhân viên tạo) → CONFIRMED. Kiểm tra lại hạn mức tín dụng của đối tác trả sau. */
+  async confirmTentative(id: string, actor?: string, note?: string) {
+    return this.prisma.serializable(async (tx) => {
+      const res = await tx.reservation.findUnique({ where: { id }, include: { rooms: true } });
+      if (!res) throw new NotFoundException('Không có đặt phòng');
+      await this.inventory.lockRooms(tx, res.rooms.map((r) => r.roomId));
+      const r = await tx.reservation.findUniqueOrThrow({ where: { id } });
+      if (r.status === ReservationStatus.CONFIRMED) return r;
+      if (r.status !== ReservationStatus.TENTATIVE) throw new ConflictException(`Không xác nhận được đặt phòng ở trạng thái ${r.status}`);
+      if (r.holdExpiresAt) throw new ConflictException('Đây là giữ phòng online / chờ cọc 15 phút: đặt phòng tự xác nhận khi khách điền thông tin hoặc tiền cọc về');
+      if (r.agentId && !r.houseUse) await assertCreditExposureTx(tx, r.agentId);
+      const now = new Date();
+      const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CONFIRMED, optionUntil: null, confirmedAt: now, confirmedBy: actor ?? null } });
+      await this.audit.log(tx, { actor, propertyId: r.propertyId, action: 'reservation.confirm', entity: 'reservation', entityId: id, before: { status: r.status, optionUntil: r.optionUntil, reason: r.tentativeReason }, after: { status: out.status, via: 'manual', ...(note?.trim() ? { note: note.trim() } : {}) } });
+      return out;
+    });
+  }
+
+  /** Đổi hạn giữ chỗ (gia hạn hoặc rút ngắn) của đặt phòng chờ xác nhận */
+  async setTentativeOption(id: string, optionUntil: string, reason: string | undefined, actor?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const [row] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM reservations WHERE id = ${id}::uuid FOR UPDATE`;
+      if (!row) throw new NotFoundException('Không có đặt phòng');
+      const r = await tx.reservation.findUniqueOrThrow({ where: { id } });
+      if (!isStaffTentative(r)) throw new ConflictException('Chỉ đổi hạn giữ chỗ cho đặt phòng đang chờ xác nhận');
+      const until = new Date(optionUntil);
+      if (Number.isNaN(until.getTime()) || until.getTime() <= Date.now() + 60_000) throw new BadRequestException('Hạn giữ chỗ phải sau thời điểm hiện tại');
+      if (until > latestOption(fromDbDate(r.checkIn))) throw new BadRequestException('Hạn giữ chỗ không được muộn hơn 23:59 ngày đến');
+      const tentativeReason = reason?.trim() || r.tentativeReason;
+      const out = await tx.reservation.update({ where: { id }, data: { optionUntil: until, tentativeReason } });
+      await this.audit.log(tx, { actor, propertyId: r.propertyId, action: 'reservation.option_change', entity: 'reservation', entityId: id, before: { optionUntil: r.optionUntil, reason: r.tentativeReason }, after: { optionUntil: until, reason: tentativeReason } });
+      return out;
+    });
+  }
+
+  /**
+   * Chỉ chạy khi bật TENTATIVE_AUTO_RELEASE=true (mặc định tắt: quá hạn chỉ cảnh báo trên đặt phòng, danh sách Chờ xác nhận, Night Audit).
+   * Nhả các đặt phòng chờ xác nhận quá hạn giữ chỗ: huỷ, trả phòng (không thu phí). Đã có tiền trên folio thì xác nhận thay vì huỷ.
+   */
+  async releaseExpiredTentatives(now = new Date(), force = false) {
+    if (!force && !tentativeAutoRelease()) return 0;
+    const due = await this.prisma.reservation.findMany({ where: { status: ReservationStatus.TENTATIVE, holdExpiresAt: null, optionUntil: { lt: now } }, select: { id: true }, take: 200 });
+    let n = 0;
+    for (const d of due) {
+      const done = await this.prisma.serializable(async (tx) => {
+        const res = await tx.reservation.findUnique({ where: { id: d.id }, include: { rooms: true } });
+        if (!res) return false;
+        await this.inventory.lockRooms(tx, res.rooms.map((r) => r.roomId));
+        const r = await tx.reservation.findUniqueOrThrow({ where: { id: d.id } });
+        if (!isStaffTentative(r) || !r.optionUntil || r.optionUntil >= now) return false;
+        const paid = await tx.payment.aggregate({ where: { folio: { reservationId: r.id } }, _sum: { amount: true } });
+        if ((paid._sum.amount ?? 0n) > 0n) {
+          await tx.reservation.update({ where: { id: r.id }, data: { status: ReservationStatus.CONFIRMED, optionUntil: null, confirmedAt: now, confirmedBy: 'system' } });
+          await this.audit.log(tx, { actor: 'system', propertyId: r.propertyId, action: 'reservation.confirm', entity: 'reservation', entityId: r.id, before: { status: r.status, optionUntil: r.optionUntil }, after: { status: 'CONFIRMED', via: 'expiry_with_payment' } });
+          return true;
+        }
+        const freed = await this.inventory.release(tx, res.rooms.map((x) => x.id));
+        const reason = `Quá hạn giữ chỗ, chưa xác nhận (${r.tentativeReason ?? DEFAULT_TENTATIVE_REASON})`;
+        const cancelNo = `${r.code}-X${randomBytes(2).toString('hex').toUpperCase()}`;
+        await tx.reservation.update({ where: { id: r.id }, data: { status: ReservationStatus.CANCELLED, cancelReason: reason, cancelNo, cancelledAt: now, cancelledBy: 'system' } });
+        await this.locks.revokeTx(tx, r.id, 'system', 'cancel');
+        await this.audit.log(tx, { actor: 'system', propertyId: r.propertyId, action: 'reservation.option_expired', entity: 'reservation', entityId: r.id, before: { status: r.status, optionUntil: r.optionUntil }, after: { status: 'CANCELLED', reason, cancelNo, freedNights: freed } });
+        return true;
+      });
+      if (done) n++;
+    }
+    return n;
+  }
+
   async cancel(id: string, reason: string, actor?: string, fee?: { feeAmount?: string; user?: AuthUser; forceMajeureEventId?: string }) {
     return this.prisma.serializable(async (tx) => {
       const res = await tx.reservation.findUnique({ where: { id }, include: { rooms: true } });
@@ -276,6 +349,7 @@ export class ReservationsService {
       const res = await tx.reservation.findUnique({ where: { id }, include: { rooms: { include: { room: { select: { number: true, hkStatus: true } } } } } });
       if (!res) throw new NotFoundException('Không có đặt phòng');
       const prop = await lockPropertyShared(tx, res.propertyId);
+      if (res.status === ReservationStatus.TENTATIVE) throw new ConflictException({ statusCode: 409, code: 'RES_TENTATIVE', message: 'Đặt phòng đang chờ xác nhận: bấm Xác nhận đặt phòng trước khi nhận phòng' });
       if (res.status !== ReservationStatus.CONFIRMED) throw new ConflictException(`Không nhận phòng được ở trạng thái ${res.status}`);
       if (res.overbooked || !res.rooms.length) throw new ConflictException('Chưa xếp phòng cho đặt phòng này (bán vượt). Xếp phòng trống, hoặc chuyển khách sang cơ sở khác.');
       if (fromDbDate(res.checkIn) !== fromDbDate(prop.businessDate)) throw new ConflictException(`Ngày đến ${fromDbDate(res.checkIn)} khác ngày kinh doanh ${fromDbDate(prop.businessDate)}`);
@@ -466,4 +540,15 @@ function guestDoc(g: { idType?: 'CCCD' | 'PASSPORT' | 'OTHER'; idNumber?: string
 /** Chỉ lấy các trường hồ sơ đang trống */
 function fillEmpty<T extends Record<string, unknown>>(cur: Record<string, unknown>, next: T): Partial<T> {
   return Object.fromEntries(Object.entries(next).filter(([k, v]) => v !== undefined && v !== '' && (cur[k] === null || cur[k] === undefined || cur[k] === ''))) as Partial<T>;
+}
+
+/** Kiểm tra và tính hạn giữ chỗ cho đặt phòng chờ xác nhận do nhân viên tạo */
+function tentativeFields(dto: CreateReservationDto, now = new Date()) {
+  if (dto.walkIn) throw new BadRequestException('Khách vãng lai nhận phòng ngay, không đặt dạng chờ xác nhận');
+  const latest = latestOption(dto.checkIn);
+  const optionUntil = dto.optionUntil ? new Date(dto.optionUntil) : defaultOptionUntil(dto.checkIn, now);
+  if (Number.isNaN(optionUntil.getTime())) throw new BadRequestException('Hạn giữ chỗ không hợp lệ');
+  if (optionUntil.getTime() <= now.getTime() + 60_000) throw new BadRequestException('Hạn giữ chỗ phải sau thời điểm hiện tại');
+  if (optionUntil > latest) throw new BadRequestException('Hạn giữ chỗ không được muộn hơn 23:59 ngày đến');
+  return { optionUntil, tentativeReason: (dto.tentativeReason ?? '').trim() || DEFAULT_TENTATIVE_REASON };
 }

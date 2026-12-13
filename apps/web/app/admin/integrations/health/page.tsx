@@ -12,7 +12,11 @@ type Status = 'OK' | 'DEGRADED' | 'DOWN' | 'NOT_CONFIGURED';
 type Connector = { connector: string; label: string; status: Status; statusLabel: string; configured: boolean; lastSuccessAt: string | null; lagMinutes: number | null; pending: number; ok24h: number; failed24h: number; failureRatePct: number | null; note: string | null; resyncable: boolean };
 type Incident = { id: string; connector: string; label: string; worstStatus: Status; lastStatus: Status; openedAt: string; lastSeenAt: string; resolvedAt: string | null; escalatedAt: string | null };
 type Run = { id: string; connector: string; label: string; trigger: 'AUTO' | 'MANUAL'; actor: string | null; lagMinutes: number | null; attempted: number; succeeded: number; failed: number; error: string | null; startedAt: string; finishedAt: string | null };
-type Dash = { at: string; limits: { lagMinutes: number; degradedFailPct: number; downFailPct: number; downLagMinutes: number; escalateMinutes: number; resyncMax: number }; connectors: Connector[]; incidents: Incident[]; runs: Run[] };
+type BackupStatus = 'OK' | 'WARN' | 'DOWN' | 'NOT_CONFIGURED';
+type BackupItem = { job: string; label: string; status: BackupStatus; at: string | null; ageHours: number | null; detail: string };
+type Dash = { at: string; limits: { lagMinutes: number; degradedFailPct: number; downFailPct: number; downLagMinutes: number; escalateMinutes: number; resyncMax: number }; connectors: Connector[]; incidents: Incident[]; runs: Run[]; backup?: { configured: boolean; items: BackupItem[] } };
+const B_VARIANT: Record<BackupStatus, 'success' | 'warning' | 'destructive' | 'outline'> = { OK: 'success', WARN: 'warning', DOWN: 'destructive', NOT_CONFIGURED: 'outline' };
+const B_LABEL: Record<BackupStatus, string> = { OK: 'Ổn định', WARN: 'Cần xử lý', DOWN: 'Lỗi', NOT_CONFIGURED: 'Chưa cấu hình' };
 
 const VARIANT: Record<Status, 'success' | 'warning' | 'destructive' | 'outline'> = { OK: 'success', DEGRADED: 'warning', DOWN: 'destructive', NOT_CONFIGURED: 'outline' };
 const LABEL: Record<Status, string> = { OK: 'Ổn định', DEGRADED: 'Chậm, có lỗi', DOWN: 'Ngừng', NOT_CONFIGURED: 'Chưa kết nối' };
@@ -43,6 +47,29 @@ export default async function IntegrationHealthPage() {
         actions={<CheckButton />}
       />
       {down.length > 0 && <Alert variant="destructive">Đang ngừng: {down.map((c) => c.label).join(', ')}. Xem cột ghi chú, chạy lại hàng đợi hoặc liên hệ nhà cung cấp.</Alert>}
+
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold">Sao lưu 3-2-1</h2>
+        {!d.backup?.configured ? (
+          <p className="text-sm text-muted-foreground">Máy chủ chưa gửi trạng thái sao lưu (cần bản cài mới của container backup). Xem hướng dẫn sao lưu 3-2-1.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-muted-foreground">
+              <tr><th className="py-1">Việc</th><th className="px-3">Tình trạng</th><th className="whitespace-nowrap px-3">Lần ghi gần nhất</th><th className="px-3">Ghi chú</th></tr>
+            </thead>
+            <tbody>
+              {d.backup.items.map((b) => (
+                <tr key={b.job} className="border-t border-border align-top">
+                  <td className="py-1.5">{b.label}</td>
+                  <td className="px-3 py-1.5"><Badge variant={B_VARIANT[b.status]}>{B_LABEL[b.status]}</Badge></td>
+                  <td className="whitespace-nowrap px-3 py-1.5 tabular-nums">{b.at ? fmtDateTime(b.at) : '—'}</td>
+                  <td className="px-3 py-1.5 text-xs text-muted-foreground">{b.detail}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
 
       <table className="w-full text-sm">
         <thead className="text-left text-xs text-muted-foreground">

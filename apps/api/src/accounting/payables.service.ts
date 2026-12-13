@@ -330,6 +330,7 @@ export class PayablesService {
     for (const k of keys) {
       if (out.has(key(k))) continue;
       if (!k.partnerType) out.set(key(k), { code: '', name: 'Khách lẻ / không theo dõi đối tượng', termDays: 0 });
+      else if (k.partnerType === 'DEPOSIT') out.set(key(k), { code: k.partnerId ?? '', name: `Tiền cọc khách trả trước (sổ cọc ${k.partnerId ?? ''})`.trim(), termDays: 0 });
       else out.set(key(k), { code: k.partnerId ?? '', name: `${k.partnerType} ${k.partnerId ?? ''}`.trim(), termDays: 0 });
     }
     return out;

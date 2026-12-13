@@ -61,7 +61,7 @@ export interface PermDef {
 export const PERMISSIONS: PermDef[] = [
   // Lễ tân
   { code: 'FO.RES.NEW', module: 'FO', label: 'Tạo đặt phòng, đặt chờ, sao chép, đặt theo hợp đồng / đoàn', smile: 'RNewReservation, RCopyReservation, GNewReservation', roles: [FO, MG, SA] },
-  { code: 'FO.RES.EDIT', module: 'FO', label: 'Sửa đặt phòng: đổi phòng, đổi ngày, giường phụ, ở ghép, dịch vụ kèm', smile: 'RChangeReservation, GChangeReservation, FD_Share', roles: [FO, MG, HK, SA] },
+  { code: 'FO.RES.EDIT', module: 'FO', label: 'Sửa đặt phòng: đổi phòng, đổi ngày, giường phụ, ở ghép, dịch vụ kèm, xác nhận đặt phòng chờ xác nhận', smile: 'RChangeReservation, GChangeReservation, FD_Share', roles: [FO, MG, HK, SA] },
   { code: 'FO.RES.RATE', module: 'FO', label: 'Đổi giá phòng thủ công', smile: 'RChangeRate, RateOveride', roles: [FO, MG], sensitive: true },
   { code: 'FO.UPSELL', module: 'FO', label: 'Mời khách nâng hạng phòng trước khi đến, nhận / huỷ lời mời thay khách', smile: '-', roles: [FO, MG, SA] },
   { code: 'FO.RES.RESTRICTION', module: 'FO', label: 'Nhận đặt phòng vi phạm giới hạn bán (ngừng bán, CTA, CTD, số đêm tối thiểu / tối đa), có lý do', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },

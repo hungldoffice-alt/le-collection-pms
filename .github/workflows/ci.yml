@@ -134,6 +134,7 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
       REDIS_URL: redis://127.0.0.1:6379
       JWT_SECRET: ci-only-not-a-secret-0123456789abcdef
+      GUEST_PII_ENC_KEY: ci-only-not-a-secret-guest-pii-0123456789
       SEED_ADMIN_PASSWORD: ci-e2e-only-Admin-2027
       E2E_ADMIN_PASSWORD: ci-e2e-only-Admin-2027
       E2E_API_URL: http://localhost:4000/api

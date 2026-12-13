@@ -10,6 +10,7 @@ import { Money } from '@/components/pms/layout';
 import { RoomStatusBadge } from '@/components/pms/status';
 import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
+import { TENTATIVE_REASONS, defaultOption, fromVnInput, latestOption, toVnInput } from '@/lib/tentative';
 import { cn } from '@/lib/utils';
 import { addWaitlist, availability, createOverbook, createReservation, sisterAvailability, type SisterAvailability } from '../actions';
 import { lookupGuests } from '../../guests/actions';
@@ -32,6 +33,11 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   const [stay, setStay] = useState({ checkIn: initial.checkIn, checkOut: initial.checkOut ?? addDays(initial.checkIn, 1) });
   const [channel, setChannel] = useState(walkIn ? 'Walk-in' : sources[0]?.name ?? 'DIRECT');
   const [segment, setSegment] = useState('');
+  // Trạng thái khi tạo: Chờ xác nhận (giữ phòng đến hạn giữ chỗ, có lý do) hoặc Đã xác nhận.
+  // Mặc định theo nguồn: OTA / đại lý (đã bảo đảm) = Đã xác nhận; điện thoại, email, trực tiếp… = Chờ xác nhận. Lễ tân đổi được.
+  const [statusPick, setStatusPick] = useState<'' | 'TENTATIVE' | 'CONFIRMED'>('');
+  const [optionAt, setOptionAt] = useState('');
+  const [tentReason, setTentReason] = useState(TENTATIVE_REASONS[0]);
   const [guest, setGuest] = useState({ fullName: '', phone: '', email: '', nationality: '' });
   const [known, setKnown] = useState<GuestRow | null>(null);
   const [matches, setMatches] = useState<GuestRow[] | null>(null);
@@ -82,6 +88,12 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   const [pending, start] = useTransition();
   const nights = nightsOf(stay.checkIn, stay.checkOut);
   const defaultSegment = sources.find((s) => s.name === channel)?.defaultSegment ?? '';
+  const sourceKind = sources.find((s) => s.name === channel)?.kind;
+  const tentative = !walkIn && !houseUse && (statusPick || (sourceKind === 'OTA' || sourceKind === 'AGENT' ? 'CONFIRMED' : 'TENTATIVE')) === 'TENTATIVE';
+  const optionDefault = toVnInput(defaultOption(stay.checkIn));
+  const optionValue = optionAt || optionDefault;
+  const optionMax = toVnInput(latestOption(stay.checkIn));
+  const optionBad = tentative && (optionValue > optionMax || Date.parse(fromVnInput(optionValue)) <= Date.now() + 60_000);
 
   const search = (preselect?: string) =>
     start(async () => {
@@ -174,6 +186,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
         ...(fx.currency && fx.amount ? { sourceCurrency: fx.currency, sourceAmount: fx.amount, ...(fx.rate ? { sourceExchangeRate: fx.rate } : {}) } : {}),
         ...tripBody(),
         ...(closureReason.trim() ? { channelClosureReason: closureReason.trim() } : {}),
+        ...(tentative ? { tentative: true, optionUntil: fromVnInput(optionValue), tentativeReason: tentReason.trim() || undefined } : {}),
       });
       if (r.error || !r.data) return setErr(r.error ?? 'Không tạo được đặt phòng');
       router.push(`/reservations/${r.data.id}?created=1`);
@@ -462,6 +475,34 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
             </select>
           </label>
         )}
+        {!walkIn && !houseUse && (
+          <fieldset className="space-y-2 rounded-lg border p-2">
+            <legend className="px-1 text-xs text-muted-foreground">Trạng thái đặt phòng</legend>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup">
+              {(['TENTATIVE', 'CONFIRMED'] as const).map((k) => (
+                <label key={k} className={cn('flex min-h-11 cursor-pointer items-center justify-center rounded-md border px-2 text-sm', (tentative ? 'TENTATIVE' : 'CONFIRMED') === k ? 'border-primary bg-primary/10 font-medium' : 'text-muted-foreground')}>
+                  <input type="radio" name="resStatus" className="sr-only" checked={(tentative ? 'TENTATIVE' : 'CONFIRMED') === k} onChange={() => setStatusPick(k)} />
+                  {k === 'TENTATIVE' ? 'Chờ xác nhận' : 'Đã xác nhận'}
+                </label>
+              ))}
+            </div>
+            {tentative ? (
+              <>
+                <label className="block text-xs text-muted-foreground">Giữ chỗ đến (giờ Việt Nam)
+                  <input type="datetime-local" className={ui.input} value={optionValue} max={optionMax} onChange={(e) => setOptionAt(e.target.value)} />
+                </label>
+                <label className="block text-xs text-muted-foreground">Lý do chờ
+                  <input className={ui.input} list="tentative-reasons-new" value={tentReason} maxLength={200} onChange={(e) => setTentReason(e.target.value)} />
+                </label>
+                <datalist id="tentative-reasons-new">{TENTATIVE_REASONS.map((x) => <option key={x} value={x} />)}</datalist>
+                <p className="text-2xs text-muted-foreground">Phòng được giữ như đặt thật. Nhận cọc thì tự xác nhận; quá hạn chưa xác nhận thì báo đỏ để lễ tân xác nhận hoặc huỷ. Chưa nhận phòng được khi chưa xác nhận.</p>
+                {optionBad && <p className="text-2xs text-destructive">Hạn giữ phải sau bây giờ và không muộn hơn 23:59 ngày đến.</p>}
+              </>
+            ) : (
+              <p className="text-2xs text-muted-foreground">{sourceKind === 'OTA' || sourceKind === 'AGENT' ? 'Đặt qua OTA / đại lý đã được bảo đảm nên mặc định Đã xác nhận.' : 'Đặt phòng được xác nhận ngay.'}</p>
+            )}
+          </fieldset>
+        )}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={noPost} onChange={(e) => setNoPost(e.target.checked)} />Không cho ghi nợ nhà hàng, spa vào phòng</label>
         {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
         {channelClosed && (
@@ -474,7 +515,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
             <input className={ui.input} value={floorReason} onChange={(e) => setFloorReason(e.target.value)} placeholder="Ví dụ: khách quen, GM đồng ý" />
           </label>
         )}
-        <button className={cn(ui.primary, 'w-full')} disabled={!ready || pending} onClick={submit}>{walkIn ? 'Tạo và nhận phòng' : 'Tạo đặt phòng'}</button>
+        <button className={cn(ui.primary, 'w-full')} disabled={!ready || pending || optionBad} onClick={submit}>{walkIn ? 'Tạo và nhận phòng' : tentative ? 'Tạo đặt phòng chờ xác nhận' : 'Tạo đặt phòng'}</button>
         {!ready && <p className="text-2xs text-muted-foreground">Cần chọn ăn sáng, họ tên khách và ít nhất một phòng.</p>}
       </aside>
     </div>

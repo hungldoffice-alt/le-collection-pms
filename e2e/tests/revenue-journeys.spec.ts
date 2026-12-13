@@ -33,10 +33,16 @@ test.describe.serial('Luồng doanh thu chính', () => {
     await page.getByRole('button', { name: roomNo, exact: true }).click();
     await expect(page.getByRole('button', { name: roomNo, exact: true })).toHaveAttribute('aria-pressed', 'true');
     await page.getByLabel('Họ tên khách đặt').fill('Khách E2E Doanh Thu');
-    await page.getByRole('button', { name: 'Tạo đặt phòng' }).click();
+    // nguồn trực tiếp mặc định Chờ xác nhận: tạo, rồi xác nhận trên trang đặt phòng
+    await expect(page.getByRole('radio', { name: 'Chờ xác nhận' })).toBeChecked();
+    await page.getByRole('button', { name: 'Tạo đặt phòng chờ xác nhận' }).click();
     await page.waitForURL(/\/reservations\/[0-9a-f-]{36}(\?|$)/);
     resId = new URL(page.url()).pathname.split('/').pop()!;
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Khách E2E Doanh Thu');
+    expect((await json(await api.get(`reservations/${resId}`), 200)).status).toBe('TENTATIVE');
+    await page.getByRole('button', { name: 'Xác nhận đặt phòng' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận đặt phòng' }).click();
+    await expect.poll(async () => (await json(await api.get(`reservations/${resId}`), 200)).status).toBe('CONFIRMED');
 
     const res = await json(await api.get(`reservations/${resId}`), 200);
     expect(res).toMatchObject({ status: 'CONFIRMED', mealPlan: 'RO' });

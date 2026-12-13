@@ -416,6 +416,8 @@ export interface ReservationRow {
   id: string; code: string; status: ReservationStatus; channel: string; segment: string | null; agent: string | null; agentId: string | null; agentRef: string | null;
   guest: string; nationality: string | null; checkIn: string; checkOut: string; nights: number; adults: number; children: number;
   rooms: { number: string; type: string }[]; adr: string; roomTotal: string; balance: string; createdAt: string; createdBy: string | null;
+  /** Chờ xác nhận: hạn giữ chỗ, lý do */
+  optionUntil?: string | null; tentativeReason?: string | null;
 }
 export interface ReservationList { total: number; page: number; size: number; rows: ReservationRow[] }
 export interface ReservationOverview {
@@ -426,9 +428,12 @@ export interface ReservationOverview {
   /** Bán vượt chưa xếp phòng (giá đã chốt khi nhận) */
   overbook?: { rate: string } | null;
   walk?: { at: string; to: string | null; compensation: string } | null;
+  /** Chờ xác nhận: hạn giữ chỗ, lý do; online = giữ phòng online / chờ cọc 15 phút */
+  tentative?: { optionUntil: string | null; reason: string | null; online: boolean; expired: boolean } | null;
+  confirmedAt?: string | null; confirmedBy?: string | null;
   sharers: { id: string; fullName: string; nationality: string; folioId: string | null; leftAt: string | null; room: string | null }[];
   agentRef: string | null; agent: { id: string; code: string; name: string } | null; contract: { id: string; code: string } | null; event: { id: string; code: string; name: string } | null;
-  ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan } | null; mealPlan: MealPlan; noPost: boolean; otaCollect?: boolean; roomChargeLimit?: string | null; houseUse?: boolean;
+  ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan; refundable?: boolean; cancelFreeDays?: number; cancelFeeNights?: number; noShowFeeNights?: number } | null; mealPlan: MealPlan; noPost: boolean; otaCollect?: boolean; roomChargeLimit?: string | null; houseUse?: boolean;
   property: { id: string; name: string; businessDate: string };
   checkIn: string; checkOut: string; nights: number; adults: number; children: number; createdAt: string; createdBy: string | null;
   guest: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; hasIdDocument: boolean; vip: string | null; tags: string[]; preferences: string | null; blacklisted: boolean; blacklistReason: string | null; history?: { stays: number; nights: number; properties: number; lastStay: { checkOut: string; property: string } | null; lifetimeSpend: string; ltvNet?: string; suggestedTier?: string | null; tierReason?: string | null; allergies?: GuestPref[]; preferences?: GuestPref[] } };
@@ -437,7 +442,7 @@ export interface ReservationOverview {
   folios: { id: string; label: string; status: 'OPEN' | 'CLOSED'; balance: string }[];
   /** Rà giao diện 13/12: đã xuất hoá đơn điện tử cho lượt ở */
   einvoiced?: boolean;
-  actions: { checkIn: boolean; checkOut: boolean; undoCheckOut: boolean; edit: boolean; moveRoom: boolean; changeDates: boolean; cancel: boolean; noShow: boolean; reinstate: boolean; copy: boolean; confirmWaitlist: boolean; share: boolean; extraBed: boolean; assignOverbook?: boolean; walk?: boolean };
+  actions: { checkIn: boolean; checkOut: boolean; undoCheckOut: boolean; edit: boolean; moveRoom: boolean; changeDates: boolean; cancel: boolean; noShow: boolean; reinstate: boolean; copy: boolean; confirmWaitlist: boolean; share: boolean; extraBed: boolean; assignOverbook?: boolean; walk?: boolean; confirm?: boolean; changeOption?: boolean };
 }
 export interface OverbookBoard { propertyId: string; from: string; to: string; noShowCap?: boolean; walkPlanSisters?: number; roomTypes: { id: string; code: string; name: string; rooms: number; cap: number; nights: { date: string; limit: number; used: number; left: number; expectedNoShow?: number | null; cushion?: number | null; effectiveLimit?: number }[] }[] }
 /** Phase 118: cụm và thứ tự cơ sở chị em nhận khách khi chuyển khách */

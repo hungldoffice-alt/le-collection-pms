@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { MealPlan } from '@lc/db';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -83,6 +83,21 @@ export class CreateReservationDto {
   @IsOptional() @IsString() @MaxLength(100) utmMedium?: string;
   @IsOptional() @IsString() @MaxLength(100) utmCampaign?: string;
   @IsOptional() @IsString() @MaxLength(100) referralCode?: string;
+  /** Chờ xác nhận (TENTATIVE): giữ phòng đến hạn giữ chỗ; xác nhận tay hoặc nhận cọc thì thành CONFIRMED, quá hạn thì tự nhả */
+  @IsOptional() @IsBoolean() tentative?: boolean;
+  /** Hạn giữ chỗ (ISO, có giờ). Bỏ trống = bây giờ + TENTATIVE_OPTION_HOURS (mặc định 24 giờ), không muộn hơn 18:00 ngày đến */
+  @IsOptional() @IsISO8601({ strict: true }) optionUntil?: string;
+  /** Lý do chờ: chờ cọc, chờ khách chốt, chờ đại lý xác nhận… */
+  @IsOptional() @IsString() @MaxLength(200) tentativeReason?: string;
+}
+
+export class ConfirmTentativeDto {
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
+}
+
+export class TentativeOptionDto {
+  @IsISO8601({ strict: true }) optionUntil: string;
+  @IsOptional() @IsString() @MaxLength(200) reason?: string;
 }
 
 export class CancelReservationDto {

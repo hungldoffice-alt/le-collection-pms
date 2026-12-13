@@ -108,6 +108,8 @@ export const walkReservation = (id: string, body: { destinationPropertyId?: stri
 /** Phase 118: lưu cụm và thứ tự cơ sở chị em nhận khách */
 export const saveWalkPlan = (propertyId: string, body: { cluster: string; sisters: { propertyId: string; note?: string }[] }) => run(() => send<{ cluster: string }>(`/properties/${propertyId}/walk-plan`, 'PUT', body), ['/overbook'], (d) => ({ text: `Đã lưu kế hoạch chuyển khách cụm ${d.cluster}` }));
 export const setOverbookLimit = (propertyId: string, body: { roomTypeId: string; from: string; to: string; limit: number; reason: string }) => run(() => send<{ nights: number }>(`/properties/${propertyId}/overbook-limits`, 'POST', body), ['/overbook'], (d) => ({ text: `Đã đặt giới hạn bán vượt ${body.limit} phòng cho ${d.nights} đêm` }));
+export const confirmTentative = (id: string, note?: string) => run(() => send(`/reservations/${id}/confirm`, 'POST', note ? { note } : {}), [`/reservations/${id}`, '/reservations']);
+export const setTentativeOption = (id: string, optionUntil: string, reason?: string) => run(() => send(`/reservations/${id}/option`, 'POST', { optionUntil, ...(reason ? { reason } : {}) }), [`/reservations/${id}`, '/reservations']);
 export const confirmWaitlist = (id: string) => run(() => send(`/reservations/${id}/confirm-waitlist`, 'POST', {}), [`/reservations/${id}`]);
 export const reinstate = (id: string) => run(() => send(`/reservations/${id}/reinstate`, 'POST'), [`/reservations/${id}`], async () => { const w = await who(id); return { text: `Đã khôi phục đặt phòng ${w.code}` }; });
 export const copyReservation = (id: string, checkIn: string, checkOut: string) => run(() => send<{ id: string; code: string }>(`/reservations/${id}/copy`, 'POST', { checkIn, checkOut }), [], (d) => ({ text: `Đã sao chép thành đặt phòng ${d.code}` }));
@@ -124,3 +126,16 @@ export const updateIncident = (resId: string, incidentId: string, input: { statu
 /** Phase 116: cấp lại QR dịch vụ phòng của lượt ở (QR cũ hết hiệu lực ngay) */
 export const reissueStayPasses = (id: string) => run(() => send<{ passes: { revokedAt: string | null }[] }>(`/reservations/${id}/stay-passes/reissue`, 'POST', {}), [`/reservations/${id}`], () => ({ text: 'Đã cấp QR mới, QR cũ không dùng được nữa' }));
 export const reissueKeys = (id: string, reason: string) => run(() => send<{ revoked: number; issued: number }>(`/reservations/${id}/keys/reissue`, 'POST', { reason }), [`/reservations/${id}`], (d) => ({ text: `Đã thu hồi ${d.revoked} thẻ, cấp ${d.issued} thẻ mới` }));
+
+/** Quy tắc định tuyến folio của đặt phòng (bản sửa 4 sau đánh giá kiến trúc) */
+export type FolioRoute = { id: string; targetFolioId: string; departments: string[]; allDepartments: boolean; departmentNames: string[]; note: string | null; createdBy: string; createdAt: string; endedBy: string | null; endedAt: string | null; targetFolio: { id: string; label: string; status: string } };
+export const folioRoutes = async (resId: string) => {
+  try {
+    return { data: await api<FolioRoute[]>(`/reservations/${resId}/folio-routes`) };
+  } catch (e) {
+    return { error: e instanceof ApiError ? (Array.isArray(e.message) ? e.message.join(', ') : e.message) : 'Không tải được quy tắc định tuyến' };
+  }
+};
+export const addFolioRoute = (resId: string, body: { targetFolioId?: string; newFolioLabel?: string; departments?: string[]; allDepartments?: boolean; note?: string }) =>
+  run(() => send<FolioRoute>(`/reservations/${resId}/folio-routes`, 'POST', body), [`/reservations/${resId}`], () => ({ text: 'Đã đặt quy tắc định tuyến folio', detail: 'Áp cho các khoản ghi từ bây giờ. Khoản đã ghi thì dùng "Chuyển dòng".' }));
+export const endFolioRoute = (resId: string, ruleId: string) => run(() => send(`/reservations/${resId}/folio-routes/${ruleId}/end`, 'POST', {}), [`/reservations/${resId}`], () => ({ text: 'Đã kết thúc quy tắc định tuyến' }));

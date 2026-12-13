@@ -1,4 +1,4 @@
-import { Prisma, type Guest } from '@lc/db';
+import { Prisma, idBlindIndex, type Guest } from '@lc/db';
 import { fromDbDate, matchScore, parseTierRules, suggestTier, type MatchReason } from '@lc/shared';
 import type { PrismaService, Tx } from '../prisma/prisma.service';
 import type { AuditService } from '../common/audit.service';
@@ -28,14 +28,16 @@ export async function findGuestMatchTx(db: Db, input: IdentityInput, opts: { exc
   const name = input.fullName?.trim();
   if (!name) return null;
   const ex = opts.excludeId ? Prisma.sql`AND g.id <> ${opts.excludeId}::uuid` : Prisma.empty;
+  // số giấy tờ mã hoá trong CSDL: so theo chỉ mục mù do ứng dụng tính (packages/db/src/pii.ts)
+  const idIdx = idBlindIndex(input.idNumber);
   const rows = await db.$queryRaw<{ id: string }[]>`
     SELECT g.id::text AS id FROM guests g
      WHERE g.merged_into_id IS NULL AND g.anonymized_at IS NULL ${ex}
-       AND (g.id_number_norm = lc_id_norm(${input.idNumber ?? null}::text)
+       AND (g.id_number_norm = ${idIdx}::text
          OR g.email_norm = lc_email_norm(${input.email ?? null}::text)
          OR g.phone_e164 = lc_phone_e164(${input.phone ?? null}::text)
          OR g.name_key = lc_name_key(${name}::text))
-     ORDER BY (g.id_number_norm = lc_id_norm(${input.idNumber ?? null}::text)
+     ORDER BY (g.id_number_norm = ${idIdx}::text
             OR g.email_norm = lc_email_norm(${input.email ?? null}::text)
             OR g.phone_e164 = lc_phone_e164(${input.phone ?? null}::text)) IS TRUE DESC, g.created_at ASC
      LIMIT 50`;

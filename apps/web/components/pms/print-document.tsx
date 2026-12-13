@@ -27,15 +27,16 @@ export function PrintLetterhead({ data, propertyId, lang = 'vi' }: { data: Print
     <header className="lc-print-keep flex items-center gap-4 border-b-2 print:!mt-0 border-[#0A4C4B] pb-3 shadow-[0_3px_0_0_#C9A24A]" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={logo.src} alt="" width={logo.w} height={logo.h} className="h-20 w-auto max-w-[7rem] shrink-0 object-contain print:h-[18mm] print:max-w-[30mm]" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
-      <div className="min-w-0 flex-1 text-xs leading-snug">
-        <p className="text-sm font-semibold uppercase tracking-wide text-[#0A4C4B]">{lang === 'en' && c.nameEn ? c.nameEn : c.name}</p>
+      {/* Gọn cho bản in: MST, điện thoại, email, web chung một dòng; tên cơ sở bên phải hẹp hơn để tên công ty dài, tên tiếng Anh,
+          địa chỉ thật không xuống dòng nhiều (phiếu song ngữ trên máy chủ từng lố 1 trang vì tiêu đề 9 dòng) */}
+      <div className="min-w-0 flex-1 text-xs leading-snug print:leading-tight">
+        <p className="text-sm font-semibold uppercase tracking-wide text-[#0A4C4B] print:text-xs">{lang === 'en' && c.nameEn ? c.nameEn : c.name}</p>
         {lang === 'both' && c.nameEn && <p className="text-2xs uppercase text-muted-foreground">{c.nameEn}</p>}
-        {c.taxCode && <p>{printLabel(lang, 'taxCode')}: {c.taxCode}</p>}
         {c.address && <p>{c.address}</p>}
-        <p>{[`${printLabel(lang, 'phone')}: ${brandPhone(c.phone)}`, c.email, c.website].filter(Boolean).join(' · ')}</p>
+        <p>{[c.taxCode && `${printLabel(lang, 'taxCode')}: ${c.taxCode}`, `${printLabel(lang, 'phone')}: ${brandPhone(c.phone)}`, c.email, c.website].filter(Boolean).join(' · ')}</p>
       </div>
       {data.property && (
-        <div className="max-w-[40%] text-right text-xs leading-snug">
+        <div className="max-w-[32%] text-right text-xs leading-snug print:leading-tight">
           <p className="font-semibold">{data.property.name}</p>
           {data.property.address && <p className="text-muted-foreground">{data.property.address}</p>}
         </div>
@@ -48,7 +49,7 @@ export function PrintLetterhead({ data, propertyId, lang = 'vi' }: { data: Print
 export function SignatureBlock({ roles, lang = 'vi' }: { roles: string[]; lang?: PrintLangMode }) {
   if (!roles.length) return null;
   return (
-    <section className="lc-print-keep mt-8 grid gap-4 text-center text-sm" style={{ gridTemplateColumns: `repeat(${roles.length}, minmax(0, 1fr))` }}>
+    <section className="lc-print-keep mt-8 grid gap-4 text-center text-sm print:mt-4" style={{ gridTemplateColumns: `repeat(${roles.length}, minmax(0, 1fr))` }}>
       {roles.map((r) => (
         <div key={r} className="space-y-1">
           <p className="font-semibold">{r}</p>

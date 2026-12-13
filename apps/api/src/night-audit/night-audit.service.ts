@@ -4,6 +4,7 @@ import { JobQueueService } from '../jobs/job-queue.service';
 import { ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { RedisService } from '../redis/redis.service';
 import { routeFolioTx } from '../folio/routing';
+import { depositLedgerNightTx } from '../accounting/deposit-ledger';
 import { HousekeepingStatus, NightAuditStatus, Prisma, ReservationStatus, RoomKind, RoomNightKind } from '@lc/db';
 import { addDays, buildJournal, type DepartmentCode, fromDbDate, journalToMisaCsv, toDbDate } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
@@ -33,7 +34,7 @@ export interface AuditIssues {
 }
 
 export interface AuditWarning {
-  kind: 'ZERO_RATE' | 'OPEN_FNB' | 'OPEN_SPA' | 'DUE_OUT_BALANCE' | 'OCCUPIED_BLOCKED' | 'ARRIVAL_NOT_READY';
+  kind: 'ZERO_RATE' | 'OPEN_FNB' | 'OPEN_SPA' | 'DUE_OUT_BALANCE' | 'OCCUPIED_BLOCKED' | 'ARRIVAL_NOT_READY' | 'TENTATIVE_ARRIVAL';
   title: string;
   items: { id: string; ref: string; text: string; href?: string }[];
 }
@@ -85,7 +86,7 @@ export class NightAuditService {
     const end = new Date(bd.getTime() + 864e5);
     const tomorrow = toDbDate(addDays(fromDbDate(bd), 1));
     const vnd = (v: bigint) => Number(v).toLocaleString('vi-VN') + ' ₫';
-    const [zero, fnb, spa, dueOut, blocked, arrivals] = await Promise.all([
+    const [zero, fnb, spa, dueOut, blocked, arrivals, tentative] = await Promise.all([
       tx.reservationRoom.findMany({
         where: { ratePerNight: 0n, reservation: { propertyId, status: ReservationStatus.CHECKED_IN }, nights: { some: { night: bd } } },
         select: { room: { select: { number: true } }, reservation: { select: { id: true, code: true } } },
@@ -105,6 +106,8 @@ export class NightAuditService {
         where: { reservation: { propertyId, status: { in: [ReservationStatus.CONFIRMED, ReservationStatus.TENTATIVE] }, checkIn: tomorrow }, room: { hkStatus: { in: [HousekeepingStatus.DIRTY, HousekeepingStatus.CLEANING, HousekeepingStatus.OUT_OF_SERVICE, HousekeepingStatus.OUT_OF_ORDER] } } },
         select: { room: { select: { number: true, hkStatus: true } }, reservation: { select: { id: true, code: true } } },
       }),
+      // đặt phòng chờ xác nhận đến ngày mai trở về trước, hoặc đã quá hạn giữ chỗ: nhắc lễ tân xác nhận hoặc huỷ (không tự huỷ)
+      tx.reservation.findMany({ where: { propertyId, status: ReservationStatus.TENTATIVE, holdExpiresAt: null, OR: [{ checkIn: { lte: tomorrow } }, { optionUntil: { lt: new Date() } }] }, select: { id: true, code: true, checkIn: true, optionUntil: true, tentativeReason: true, guest: { select: { fullName: true } } }, orderBy: [{ checkIn: 'asc' }, { code: 'asc' }] }),
     ]);
     const balances: { id: string; ref: string; text: string; href: string }[] = [];
     for (const r of dueOut) {
@@ -120,6 +123,15 @@ export class NightAuditService {
       { kind: 'OPEN_SPA', title: 'Lịch spa trong ngày chưa hoàn tất', items: spa.map((a) => ({ id: a.id, ref: hhmm(a.startsAt), text: `${a.guestName}: ${a.service.name}`, href: '/spa' })) },
       { kind: 'DUE_OUT_BALANCE', title: 'Khách trả phòng ngày mai còn nợ', items: balances },
       { kind: 'OCCUPIED_BLOCKED', title: 'Phòng có khách đang ở nhưng báo hỏng hoặc tạm ngừng', items: blocked.map((n) => ({ id: n.reservationRoom!.reservation.id, ref: n.reservationRoom!.reservation.code, text: `Phòng ${n.room.number} (${HK_VI[n.room.hkStatus] ?? n.room.hkStatus})`, href: `/reservations/${n.reservationRoom!.reservation.id}` })) },
+      {
+        kind: 'TENTATIVE_ARRIVAL', title: 'Đặt phòng chờ xác nhận đến sắp tới hoặc đã quá hạn giữ chỗ: xác nhận hoặc huỷ',
+        items: tentative.map((x) => {
+          const overdue = !!x.optionUntil && x.optionUntil < new Date();
+          const late = x.checkIn <= bd;
+          const tag = late ? 'đến hôm nay, chưa nhận phòng được' : fromDbDate(x.checkIn) === fromDbDate(tomorrow) ? 'đến ngày mai' : 'quá hạn giữ chỗ';
+          return { id: x.id, ref: x.code, text: `${x.guest.fullName} (${tag}${overdue && tag !== 'quá hạn giữ chỗ' ? ', quá hạn giữ chỗ' : ''})${x.tentativeReason ? `: ${x.tentativeReason}` : ''}`, href: `/reservations/${x.id}` };
+        }),
+      },
       { kind: 'ARRIVAL_NOT_READY', title: 'Phòng cho khách đến ngày mai chưa sạch', items: arrivals.map((x) => ({ id: x.reservation.id, ref: x.reservation.code, text: `Phòng ${x.room.number} (${HK_VI[x.room.hkStatus] ?? x.room.hkStatus})`, href: `/reservations/${x.reservation.id}` })) },
     ];
     return all.filter((w) => w.items.length > 0);
@@ -349,11 +361,13 @@ export class NightAuditService {
     await postNightAuditTx(this.ledger, tx, { id: na.id, propertyId, businessDate: bdIso, actor }, journal, payments);
     // Phase 150: chuyển 3387 của phiếu dùng ở cơ sở khác về cơ sở bán; phiếu hết hạn còn dư ghi nhận vào thu nhập
     const vouchers = await voucherNightTx(this.ledger, this.audit, tx, { propertyId, businessDate: bdIso, nightAuditId: na.id, actor });
+    // Bản sửa 5 sau đánh giá kiến trúc: chụp sổ cọc, kết chuyển cọc còn giữ sang TK 131 đối tượng DEPOSIT
+    const deposits = await depositLedgerNightTx(this.ledger, tx, { propertyId, businessDate: bdIso, nightAuditId: na.id, actor });
 
     // ---- Bước 5: chuyển ngày kinh doanh
     const next = addDays(bdIso, 1);
     await tx.property.update({ where: { id: propertyId }, data: { businessDate: toDbDate(next) } });
-    const json = JSON.parse(JSON.stringify({ ...summary, vouchers })) as Prisma.InputJsonValue; // BigInt → chuỗi
+    const json = JSON.parse(JSON.stringify({ ...summary, vouchers, deposits })) as Prisma.InputJsonValue; // BigInt → chuỗi
     const done = await tx.nightAudit.update({ where: { id: na.id }, data: { status: NightAuditStatus.COMPLETED, step: 5, completedAt: new Date(), summary: json } });
     await this.audit.log(tx, { actor, propertyId, action: 'night_audit.complete', entity: 'night_audit', entityId: na.id, before: { businessDate: bdIso }, after: { businessDate: next, voucherNo, journalLines: journal.length, warnings: iss.warnings.map((w) => ({ kind: w.kind, count: w.items.length, refs: w.items.map((x) => x.ref) })) } });
     return { ...done, voucherNo, nextBusinessDate: next, journal };

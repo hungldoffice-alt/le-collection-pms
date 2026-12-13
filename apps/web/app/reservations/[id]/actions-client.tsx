@@ -14,11 +14,13 @@ import { ChevronDown, Copy, Ellipsis, FileWarning, Printer, ReceiptText, Undo2 }
 import { FolioPanel } from './folio-client';
 import { PrintPreviewDialog, type PrintDoc } from '@/components/pms/print-preview';
 import { defaultPrintLang } from '@/components/pms/print-lang';
+import { FolioRoutesPanel } from './folio-routes-client';
 import { ui } from '@/lib/ui';
+import { TENTATIVE_REASONS, fromVnInput, latestOption, toVnInput } from '@/lib/tentative';
 import { cn } from '@/lib/utils';
-import { addFolio, addSharer, availability, cancelFee, cancelReservation, changeDates, walkReservation, walkOptions, type WalkOptions, checkOut, confirmWaitlist, copyReservation, moveRoom, noShow, reinstate, setExtraBed, setRate, undoCheckOut, updateReservation, type FeeQuote } from '../actions';
+import { addFolio, addSharer, availability, cancelFee, cancelReservation, changeDates, walkReservation, walkOptions, type WalkOptions, checkOut, confirmTentative, setTentativeOption, confirmWaitlist, copyReservation, moveRoom, noShow, reinstate, setExtraBed, setRate, undoCheckOut, updateReservation, type FeeQuote } from '../actions';
 
-type Kind = 'edit' | 'move' | 'dates' | 'rate' | 'cancel' | 'noShow' | 'reinstate' | 'copy' | 'extraBed' | 'share' | 'checkOut' | 'undoCheckOut' | 'folio' | 'walk' | null;
+type Kind = 'edit' | 'move' | 'dates' | 'rate' | 'cancel' | 'noShow' | 'reinstate' | 'copy' | 'extraBed' | 'share' | 'checkOut' | 'undoCheckOut' | 'folio' | 'walk' | 'option' | null;
 const METHODS = [['CASH', 'Tiền mặt'], ['BANK_TRANSFER', 'Chuyển khoản'], ['CARD', 'Thẻ'], ['VIETQR', 'VietQR'], ['EWALLET', 'Ví điện tử'], ['CITY_LEDGER', 'Công nợ đối tác']] as const;
 const vnd = (v: string | number) => Number(v).toLocaleString('vi-VN') + ' ₫';
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -56,6 +58,8 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0, ca
     moveRoom: r.actions.moveRoom && edit,
     changeDates: r.actions.changeDates && edit,
     confirmWaitlist: r.actions.confirmWaitlist && edit,
+    confirm: !!r.actions.confirm && edit,
+    changeOption: !!r.actions.changeOption && edit,
     walk: !!r.actions.walk && can('FO.RES.OVERBOOK'),
     extraBed: r.actions.extraBed && edit,
     share: r.actions.share && edit,
@@ -67,7 +71,7 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0, ca
   const rate = r.actions.edit && can('FO.RES.RATE');
   const canAddFolio = can('CH.POST');
   const btn = cn(ui.small, 'whitespace-nowrap');
-  const stateActions = a.checkIn || a.checkOut || a.edit || a.moveRoom || a.changeDates || a.confirmWaitlist || a.walk || a.reinstate || a.extraBed || a.share || a.noShow || a.cancel || rate || canAddFolio;
+  const stateActions = a.confirm || a.changeOption || a.checkIn || a.checkOut || a.edit || a.moveRoom || a.changeDates || a.confirmWaitlist || a.walk || a.reinstate || a.extraBed || a.share || a.noShow || a.cancel || rate || canAddFolio;
   const [folioOpen, setFolioOpen] = useState(false);
   // Folio tạm tính chỉ trước khi trả phòng; đang ở / đã trả phòng thì in folio (đã trả phòng: bản chốt), chọn folio trong cửa sổ in
   const stayed = r.status === 'CHECKED_IN' || r.status === 'CHECKED_OUT';
@@ -75,7 +79,10 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0, ca
   const [preview, setPreview] = useState<PrintDoc | null>(null);
   const lang = defaultPrintLang(r.guest.nationality);
   const folios = r.folios.map((f) => ({ id: f.id, label: f.label }));
+  // Xác nhận đặt phòng gửi khách / đối tác: không in khi đã huỷ, không đến, danh sách chờ
+  const confirmable = ['TENTATIVE', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT'].includes(r.status);
   const docs: PrintDoc[] = [
+    ...(confirmable ? [{ title: 'Xác nhận đặt phòng', href: `/reservations/${r.id}/confirmation`, langs: true, lang }] : []),
     ...(stayed && folios.length ? [{ title: r.status === 'CHECKED_OUT' ? 'Folio (bản chốt)' : 'Folio (đến hôm nay)', href: `/reservations/${r.id}/folio`, langs: true, lang, folios, folioId: folios[0].id }] : []),
     ...(r.status !== 'CHECKED_OUT' ? [{ title: 'Folio tạm tính (pro-forma)', href: `/reservations/${r.id}/proforma`, langs: true, lang }] : []),
     { title: 'Phiếu đăng ký lưu trú', href: `/reservations/${r.id}/registration-card`, langs: true, lang },
@@ -128,9 +135,12 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0, ca
             <SheetDescription>{r.guest.fullName}. Thu tiền, ghi dịch vụ, chuyển dòng ngay tại đây.</SheetDescription>
           </SheetHeader>
           {r.folios.map((f) => <FolioPanel key={f.id} folioId={f.id} resId={r.id} label={f.label} open={f.status === 'OPEN'} others={r.folios.filter((o) => o.id !== f.id && o.status === 'OPEN').map((o) => ({ id: o.id, label: o.label }))} depositAllowed={r.status === 'CONFIRMED' || r.status === 'TENTATIVE'} locked={r.status === 'CHECKED_OUT'} defaultOpen />)}
+          <FolioRoutesPanel resId={r.id} folios={r.folios.map((f) => ({ id: f.id, label: f.label, status: f.status }))} editable={r.status === 'CHECKED_IN' || r.status === 'CONFIRMED' || r.status === 'TENTATIVE'} />
         </SheetContent>
       </Sheet>
       {stateActions && <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 flex gap-2 overflow-x-auto border-t bg-card/95 px-4 py-3 backdrop-blur sm:static sm:z-auto sm:flex-wrap sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+        {a.confirm && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.res_confirm', subject: `${r.code} · ${r.guest.fullName}`, details: ['Đặt phòng chuyển sang Đã xác nhận, nhận phòng được vào ngày đến.'], confirmLabel: 'Xác nhận đặt phòng', danger: false })) run(() => confirmTentative(r.id), 'Đã xác nhận đặt phòng'); }}>Xác nhận đặt phòng</button>}
+        {a.changeOption && <button className={btn} onClick={() => setOpen('option')}>Đổi hạn giữ chỗ</button>}
         {a.checkIn && (ciState.ready || ciState.override ? (
           <button className={cn(ui.primary, 'shrink-0', !ciState.ready && 'bg-brand-secondary hover:bg-brand-secondary/90')} disabled={pending} onClick={async () => { const x = await ci.run(r.id, `${r.code} · ${r.guest.fullName}`, arrivalRooms); if (x) run(async () => x, 'Đã nhận phòng'); }}>
             {ciState.ready ? 'Nhận phòng' : 'Nhận phòng chưa sạch'}
@@ -170,6 +180,7 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0, ca
           {open === 'checkOut' && <CheckOutForm r={r} pending={pending} openIncidents={openIncidents} onSave={async (payments, ack) => { if (await ask({ action: 'fo.checkout', subject: `${r.code} · ${r.guest.fullName}` })) run(() => checkOut(r.id, payments, ack), 'Đã trả phòng'); }} />}
           {open === 'undoCheckOut' && <ReasonForm title="Huỷ trả phòng" description="Chỉ quản lý, trong cùng ngày kinh doanh và khi chưa xuất hoá đơn điện tử. Khách trở lại trạng thái đang ở, folio mở lại, giữ lại các đêm còn lại. Lý do ghi vào nhật ký kiểm soát." label="Lý do (bắt buộc, ít nhất 5 ký tự)" min={5} cta="Huỷ trả phòng" pending={pending} onSave={(reason) => run(() => undoCheckOut(r.id, reason), 'Đã huỷ trả phòng')} />}
           {open === 'folio' && <ReasonForm title="Mở thêm folio" description="Dùng để tách chi phí, ví dụ folio công ty và folio cá nhân." label="Tên folio" min={2} cta="Mở folio" safe pending={pending} onSave={(label) => run(() => addFolio(r.id, label), 'Đã mở folio mới')} />}
+          {open === 'option' && <OptionForm r={r} pending={pending} onSave={(until, reason) => run(() => setTentativeOption(r.id, until, reason), 'Đã đổi hạn giữ chỗ')} />}
           {open === 'walk' && <WalkForm id={r.id} pending={pending} onSave={async (body) => { const ok = await ask({ action: 'fo.walk', subject: `${r.code} · ${r.guest.fullName}`, details: [`Nơi nhận: ${body.destination}`, `Đền bù: ${vnd(body.compensation || '0')} (khách sạn chịu)`] }); if (ok) run(() => walkReservation(r.id, { ...body, reason: ok.reason || body.reason }), 'Đã chuyển khách'); }} />}
           {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
         </DialogContent>
@@ -344,6 +355,24 @@ function FeeForm({ id, kind, title, description, label, min, cta, pending, onSav
         <label className="block text-xs text-muted-foreground">{label}<input className={ui.input} value={v} onChange={(e) => setV(e.target.value)} /></label>
       </div>
       <DialogFooter><button className={ui.danger} disabled={pending || v.trim().length < min || fee === ''} onClick={() => onSave(v.trim(), fee)}>{cta}</button></DialogFooter>
+    </>
+  );
+}
+
+/** Đổi hạn giữ chỗ của đặt phòng chờ xác nhận (giờ Việt Nam), không muộn hơn 23:59 ngày đến */
+function OptionForm({ r, pending, onSave }: { r: ReservationOverview; pending: boolean; onSave: (optionUntil: string, reason?: string) => void }) {
+  const [v, setV] = useState(() => toVnInput(r.tentative?.optionUntil ?? new Date()));
+  const [reason, setReason] = useState(r.tentative?.reason ?? '');
+  const max = toVnInput(latestOption(r.checkIn));
+  const ok = v.length === 16 && v <= max && Date.parse(fromVnInput(v)) > Date.now() + 60_000;
+  return (
+    <>
+      <DialogHeader><DialogTitle>Đổi hạn giữ chỗ</DialogTitle><DialogDescription>Phòng vẫn được giữ. Quá hạn mà chưa xác nhận hoặc chưa nhận cọc thì đặt phòng báo đỏ để lễ tân xử lý (không tự huỷ).</DialogDescription></DialogHeader>
+      <label className="text-xs text-muted-foreground">Giữ đến (giờ Việt Nam)<input type="datetime-local" className={ui.input} value={v} max={max} onChange={(e) => setV(e.target.value)} /></label>
+      <label className="text-xs text-muted-foreground">Lý do chờ<input className={ui.input} list="tentative-reasons" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} /></label>
+      <datalist id="tentative-reasons">{TENTATIVE_REASONS.map((x) => <option key={x} value={x} />)}</datalist>
+      {!ok && <p className="text-xs text-destructive">Hạn giữ phải sau bây giờ và không muộn hơn 23:59 ngày đến.</p>}
+      <DialogFooter><button className={ui.primary} disabled={pending || !ok} onClick={() => onSave(fromVnInput(v), reason.trim() || undefined)}>Lưu hạn giữ chỗ</button></DialogFooter>
     </>
   );
 }
