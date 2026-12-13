@@ -6,6 +6,8 @@ import { PropertyChips } from '@/components/pms/property';
 import { cn } from '@/lib/utils';
 import { STATION_VI } from '../fnb/labels';
 import { AutoRefresh, TicketCard } from './client';
+import { AutomationNotices } from '@/components/pms/automation-notices';
+import { socketTicket } from '../requests/actions';
 import { NewWorkAlert } from '@/components/pms/chime';
 
 /** Màn hình bếp, bar (KDS): phiếu chưa xong theo khu chế biến, cũ nhất lên trước, tự làm mới. */
@@ -31,6 +33,7 @@ export default async function KitchenPage({ searchParams }: { searchParams: { pr
   return (
     <div className="space-y-4">
       <AutoRefresh seconds={15} />
+      <AutomationNotices propertyId={pid} departments={['FNB']} ticket={socketTicket} />
       <NewWorkAlert scope="kitchen" ids={board.tickets.map((t) => t.id)} resetKey={`${pid}|${station ?? ''}|${outlet ?? ''}`} label="Có {n} phiếu mới" />
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/kitchen?property=${id}`} />}
       <div className="flex flex-wrap items-center gap-2">

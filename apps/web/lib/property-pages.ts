@@ -6,7 +6,7 @@ export const PROPERTY_COOKIE = 'lc_property';
 export const SIDEBAR_COOKIE = 'lc_sidebar';
 
 const PAGES = [
-  '/accounting', '/accounting/cards', '/ar', '/assets', '/balances', '/breakfast', '/dashboard', '/fnb', '/fnb/recipes', '/front-desk', '/force-majeure', '/business-interruption', '/no-show-risk', '/qa', '/hr/headcount', '/hr/kpi', '/audit-exceptions', '/gift-vouchers', '/guest-services', '/hk', '/hk/assign', '/hk/linen', '/production', '/capex', '/haccp', '/shift-log', '/announcements', '/announcements/speakers', '/inventory/reorder', '/esg', '/media', '/inspections', '/hr/checkpoint', '/property-costs', '/owners', '/reviews', '/transfers', '/spa/therapists', '/hotel-status', '/hr', '/inventory', '/invoices',
+  '/accounting', '/accounting/cards', '/ar', '/assets', '/balances', '/breakfast', '/dashboard', '/fnb', '/fnb/recipes', '/front-desk', '/force-majeure', '/business-interruption', '/no-show-risk', '/qa', '/hr/headcount', '/hr/kpi', '/audit-exceptions', '/gift-vouchers', '/guest-services', '/hk', '/hk/assign', '/hk/linen', '/production', '/capex', '/haccp', '/shift-log', '/announcements', '/announcements/speakers', '/inventory/reorder', '/inventory/local-purchases', '/integrity', '/automation', '/esg', '/media', '/inspections', '/hr/checkpoint', '/property-costs', '/owners', '/reviews', '/transfers', '/spa/therapists', '/hotel-status', '/hr', '/inventory', '/invoices',
   '/kitchen',
   '/messages', '/mice', '/mice/tasks', '/night-audit', '/overbook', '/upsell', '/payroll', '/rates', '/reports', '/requests', '/reservations', '/reservations/new', '/residence', '/revenue', '/revenue/yield', '/revenue/parity', '/revenue/channels', '/sales', '/sc', '/spa',
   '/tape-chart',

@@ -125,6 +125,24 @@ export interface HkRoom {
   /** Yêu cầu của khách đang mở (buồng phòng, kỹ thuật) */
   requests?: { id: string; kind: 'HOUSEKEEPING' | 'MAINTENANCE'; status: 'NEW' | 'ACKNOWLEDGED'; text: string; note: string | null; preferredTime: string | null }[];
   priority: number;
+  /** Phase 121: loại việc và điểm công (null = phòng không cần dọn) */
+  taskType?: HkTaskType | null;
+  credits?: number;
+  deepCleanDue?: boolean;
+  /** Khách đến hôm nay: giờ đến, VIP, xin nhận sớm (để dọn trước) */
+  arrival?: { eta: string | null; vip: boolean; earlyCheckIn: boolean } | null;
+}
+export type HkTaskType = 'CHECKOUT_DIRTY' | 'STAY_OVER' | 'DEEP_CLEAN' | 'VILLA_TURNOVER';
+export interface HkCreditWeight { taskType: HkTaskType; label: string; credits: number }
+export interface HkAutoAssignPlan {
+  businessDate: string;
+  rosterMissing: boolean;
+  corridorPct: number;
+  mean: number;
+  spreadPct: number;
+  withinCorridor: boolean;
+  applied: boolean;
+  attendants: { id: string; fullName: string; credits: number; kept: string[]; rooms: { id: string; number: string; taskType: HkTaskType; credits: number }[] }[];
 }
 export type HotelStatusRoom = Omit<HkRoom, 'priority'> & {
   reservationCode: string | null; reservationId: string | null; inHouse: { adults: number; children: number; checkOut: string } | null;
@@ -402,7 +420,7 @@ export interface OverbookBoard { propertyId: string; from: string; to: string; n
 /** Phase 118: cụm và thứ tự cơ sở chị em nhận khách khi chuyển khách */
 export interface WalkPlan { propertyId: string; cluster: string | null; sisters: { propertyId: string; name: string; rank: number; note: string | null; updatedBy: string; updatedAt: string }[]; candidates: { propertyId: string; name: string; cluster: string | null }[] }
 export interface OverbookReport { pending: { id: string; code: string; checkIn: string; checkOut: string; roomType: string | null; rooms: number }[]; walks: { id: string; code: string; checkIn: string; walkedAt: string; walkedTo: string | null; compensation: string; reason: string | null; by: string | null }[]; totalCompensation: string }
-export interface ArrivalInfo { eta: string | null; etd: string | null; arrivalFlight: string | null; departureFlight: string | null; pickup: boolean; dropoff: boolean }
+export interface ArrivalInfo { eta: string | null; etd: string | null; arrivalFlight: string | null; departureFlight: string | null; pickup: boolean; dropoff: boolean; earlyCheckIn?: boolean }
 export interface WaitlistRow { id: string; code: string; guest: string; checkIn: string; checkOut: string; adults: number; children: number; channel: string; note: string | null; roomType: { id: string; code: string; name: string } | null; rooms: number; available: number; canConfirm: boolean; createdAt: string }
 export interface AvailabilityRoom { id: string; number: string; kind: string; hkStatus: string }
 export interface Availability { propertyId: string; from: string; to: string; nights: number; roomTypes: { id: string; code: string; name: string; maxAdults: number; houseUse?: boolean; baseRate: string; totalRooms: number; available: number; rooms: AvailabilityRoom[] }[] }

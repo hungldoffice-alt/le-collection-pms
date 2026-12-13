@@ -121,6 +121,8 @@ export class UpdateReservationDto {
   @IsOptional() @IsString() @MaxLength(20) departureFlight?: string;
   @IsOptional() @IsBoolean() pickup?: boolean;
   @IsOptional() @IsBoolean() dropoff?: boolean;
+  /** Phase 121: khách xin nhận phòng sớm, buồng phòng ưu tiên dọn phòng này */
+  @IsOptional() @IsBoolean() earlyCheckIn?: boolean;
   /** Tiền tệ gốc (Phase 34); 'VND' = bỏ khai báo ngoại tệ */
   @IsOptional() @IsIn(['VND', ...SOURCE_CURRENCIES]) sourceCurrency?: string;
   @IsOptional() @Matches(FX_AMOUNT, { message: 'Số tiền gốc tối đa 2 số lẻ' }) sourceAmount?: string;

@@ -1,4 +1,5 @@
 import { VoiceAnnouncer } from '../announcements/voice-announcer.service';
+import { AutomationService } from '../automation/automation.service';
 import { assertAgentCreditTx } from '../ar/ar-invoice';
 import { assertRateFloorTx } from './rate-floor';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
@@ -44,10 +45,14 @@ export class ReservationsService {
     private readonly incidents: IncidentsService,
     private readonly owners: OwnersService,
     @Optional() private readonly voice?: VoiceAnnouncer,
+    @Optional() private readonly automation?: AutomationService,
   ) {}
 
   async create(dto: CreateReservationDto, actor?: string, user?: AuthUser) {
-    return this.prisma.serializable((tx) => this.createTx(tx, dto, { actor, user }));
+    const out = await this.prisma.serializable((tx) => this.createTx(tx, dto, { actor, user }));
+    // Phase 124: quy tắc tự động của cơ sở (sau commit, không làm hỏng thao tác)
+    if (out?.id && out.status !== ReservationStatus.CANCELLED) this.automation?.fire('RESERVATION_CREATED', dto.propertyId, out.id);
+    return out;
   }
 
   /**
@@ -247,6 +252,12 @@ export class ReservationsService {
 
   /** Nhận phòng: chỉ đúng ngày đến (theo ngày kinh doanh của cơ sở). */
   async checkIn(id: string, actor?: string, opt: { user?: AuthUser; dirtyReason?: string } = {}) {
+    const out = await this.checkInTx(id, actor, opt);
+    this.automation?.fire('RESERVATION_CHECKED_IN', out.propertyId, id);
+    return out;
+  }
+
+  private async checkInTx(id: string, actor?: string, opt: { user?: AuthUser; dirtyReason?: string } = {}) {
     return this.prisma.$transaction(async (tx) => {
       const res = await tx.reservation.findUnique({ where: { id }, include: { rooms: { include: { room: { select: { number: true, hkStatus: true } } } } } });
       if (!res) throw new NotFoundException('Không có đặt phòng');
@@ -279,6 +290,7 @@ export class ReservationsService {
    */
   async checkOut(id: string, actor?: string, payments: { folioId: string; method: PaymentMethod; amount: string; reference?: string; agentId?: string; voucherCode?: string }[] = [], ackOpenIncidents = false) {
     const out = await this.checkOutTx(id, actor, payments, ackOpenIncidents);
+    this.automation?.fire('RESERVATION_CHECKED_OUT', out.reservation.propertyId, id);
     // Báo ngay buồng phòng: phòng vừa trả cần dọn gấp (ưu tiên trên bảng phòng tới khi sạch)
     this.rt.emit([`property:${out.reservation.propertyId}`], 'hk.turnover', { reservationId: id, code: out.reservation.code, rooms: out.rooms });
     // loa buồng phòng (nếu bật đọc tự động): phòng vừa trả cần dọn, có khách nhận hôm nay thì báo dọn gấp

@@ -6,9 +6,9 @@ export type MediaMime = 'image/jpeg' | 'image/png' | 'image/webp' | 'application
 
 export const MEDIA_EXT: Record<MediaMime, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
 
-export const MEDIA_CATEGORIES = ['HERO', 'ROOM_GALLERY', 'SPA_MENU', 'BRAND_KIT', 'FLOOR_PLAN', 'INSPECTION', 'CERTIFICATE', 'DAMAGE', 'QA'] as const;
+export const MEDIA_CATEGORIES = ['HERO', 'ROOM_GALLERY', 'SPA_MENU', 'BRAND_KIT', 'FLOOR_PLAN', 'INSPECTION', 'CERTIFICATE', 'DAMAGE', 'QA', 'LOCAL_PURCHASE'] as const;
 /** Loại chỉ dùng nội bộ: không bao giờ ra trang công khai, không hiện trong kho ảnh */
-export const MEDIA_PRIVATE: readonly string[] = ['INSPECTION', 'CERTIFICATE', 'DAMAGE', 'QA'];
+export const MEDIA_PRIVATE: readonly string[] = ['INSPECTION', 'CERTIFICATE', 'DAMAGE', 'QA', 'LOCAL_PURCHASE'];
 export type MediaCategoryCode = (typeof MEDIA_CATEGORIES)[number];
 
 export const MEDIA_CATEGORY_LABEL: Record<MediaCategoryCode, string> = {
@@ -21,6 +21,7 @@ export const MEDIA_CATEGORY_LABEL: Record<MediaCategoryCode, string> = {
   CERTIFICATE: 'Biên bản nghiệm thu',
   DAMAGE: 'Ảnh hư hỏng khi trả phòng',
   QA: 'Ảnh kiểm tra chất lượng (QA / CAPA)',
+  LOCAL_PURCHASE: 'Ảnh nhận hàng mua không hoá đơn',
 };
 
 /** Loại nào được nhận định dạng gì: ảnh phòng / ảnh chính chỉ là ảnh; thực đơn, sơ đồ, bộ nhận diện nhận thêm PDF */
@@ -34,6 +35,7 @@ export const MEDIA_ALLOWED: Record<MediaCategoryCode, MediaMime[]> = {
   CERTIFICATE: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
   DAMAGE: ['image/jpeg', 'image/png', 'image/webp'],
   QA: ['image/jpeg', 'image/png', 'image/webp'],
+  LOCAL_PURCHASE: ['image/jpeg', 'image/png', 'image/webp'],
 };
 
 const starts = (b: Uint8Array, sig: number[], at = 0) => b.length >= at + sig.length && sig.every((v, i) => b[at + i] === v);

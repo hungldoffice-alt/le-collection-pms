@@ -131,22 +131,25 @@ enum HousekeepingStatus {
 }
 
 model Room {
-  id            String             @id @default(uuid()) @db.Uuid
-  propertyId    String             @map("property_id")
-  roomTypeId    String             @map("room_type_id") @db.Uuid
-  number        String
-  kind          RoomKind           @default(STANDARD)
-  hkStatus      HousekeepingStatus @default(CLEAN) @map("hk_status")
-  oosReason     String?            @map("oos_reason") // tạm ngừng (OOS): lý do
-  oosUntil      DateTime?          @map("oos_until") @db.Date // tạm ngừng: dự kiến xong
-  turnoverAt    DateTime?          @map("turnover_at") // khách vừa trả phòng: dọn gấp; xoá khi phòng sạch
-  isActive      Boolean            @default(true) @map("is_active")
+  id              String             @id @default(uuid()) @db.Uuid
+  propertyId      String             @map("property_id")
+  roomTypeId      String             @map("room_type_id") @db.Uuid
+  number          String
+  kind            RoomKind           @default(STANDARD)
+  hkStatus        HousekeepingStatus @default(CLEAN) @map("hk_status")
+  oosReason       String?            @map("oos_reason") // tạm ngừng (OOS): lý do
+  oosUntil        DateTime?          @map("oos_until") @db.Date // tạm ngừng: dự kiến xong
+  turnoverAt      DateTime?          @map("turnover_at") // khách vừa trả phòng: dọn gấp; xoá khi phòng sạch
+  /// Phase 121: trưởng bộ phận yêu cầu tổng vệ sinh (tính điểm công DEEP_CLEAN); xoá khi phòng sạch
+  deepCleanDueAt  DateTime?          @map("deep_clean_due_at")
+  lastDeepCleanAt DateTime?          @map("last_deep_clean_at")
+  isActive        Boolean            @default(true) @map("is_active")
   /// Mã bí mật in trên QR trong phòng (trang /stay/<mã>); đổi mã khi QR bị lộ
-  qrToken       String             @unique @default(dbgenerated("substr(md5(random()::text || clock_timestamp()::text), 1, 20)")) @map("qr_token")
-  property      Property           @relation(fields: [propertyId], references: [id])
-  roomType      RoomType           @relation(fields: [roomTypeId], references: [id])
-  guestRequests GuestRequest[]
-  stayPasses    StayPass[]
+  qrToken         String             @unique @default(dbgenerated("substr(md5(random()::text || clock_timestamp()::text), 1, 20)")) @map("qr_token")
+  property        Property           @relation(fields: [propertyId], references: [id])
+  roomType        RoomType           @relation(fields: [roomTypeId], references: [id])
+  guestRequests   GuestRequest[]
+  stayPasses      StayPass[]
 
   parents       RoomRelationship[] @relation("child")
   children      RoomRelationship[] @relation("parent")
@@ -330,6 +333,8 @@ model Reservation {
   channelLeak         Boolean                     @default(false) @map("channel_leak")
   /// Phase 118: cơ sở chị em nhận khách khi chuyển khách bán vượt
   walkedToPropertyId  String?                     @map("walked_to_property_id")
+  /// Phase 121: khách xin nhận phòng sớm: phòng được dọn trước trong hàng đợi buồng phòng
+  earlyCheckIn        Boolean                     @default(false) @map("early_check_in")
   reconfirmations     ReservationReconfirmation[]
   forceMajeureActions ForceMajeureActionLog[]
   createdAt           DateTime                    @default(now()) @map("created_at")
@@ -1017,13 +1022,17 @@ model UserRole {
 
 /// Phân công dọn phòng theo ngày kinh doanh: mỗi phòng một người phụ trách mỗi ngày.
 model HkAssignment {
-  id           String   @id @default(uuid()) @db.Uuid
-  propertyId   String   @map("property_id")
-  businessDate DateTime @map("business_date") @db.Date
-  roomId       String   @map("room_id") @db.Uuid
-  userId       String   @map("user_id") @db.Uuid
-  assignedBy   String?  @map("assigned_by")
-  createdAt    DateTime @default(now()) @map("created_at")
+  id           String      @id @default(uuid()) @db.Uuid
+  propertyId   String      @map("property_id")
+  businessDate DateTime    @map("business_date") @db.Date
+  roomId       String      @map("room_id") @db.Uuid
+  userId       String      @map("user_id") @db.Uuid
+  assignedBy   String?     @map("assigned_by")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  /// Phase 121: loại việc và điểm công (phần trăm, 100 = 1 công) lúc phân công; chia tự động hay tay
+  taskType     HkTaskType? @map("task_type")
+  credits      Int?
+  autoAssigned Boolean     @default(false) @map("auto_assigned")
 
   @@unique([roomId, businessDate])
   @@index([propertyId, businessDate, userId])
@@ -4538,6 +4547,8 @@ enum MediaCategory {
   DAMAGE
   /// Phase 119: ảnh kiểm định thương hiệu và bằng chứng khắc phục, không bao giờ công khai
   QA
+  /// Phase 122: ảnh nhận hàng mua của người sản xuất không có hoá đơn (cân, hàng, người bán), không bao giờ công khai
+  LOCAL_PURCHASE
 }
 
 enum MediaStatus {
@@ -5993,4 +6004,221 @@ model DisruptionAdvisory {
   @@index([propertyId, startsAt])
   @@index([forceMajeureEventId])
   @@map("disruption_advisories")
+}
+
+// ---------------------------------------------------------------- Phase 121: điểm công buồng phòng, chia việc cân bằng
+
+enum HkTaskType {
+  CHECKOUT_DIRTY
+  STAY_OVER
+  DEEP_CLEAN
+  VILLA_TURNOVER
+}
+
+/// Điểm công từng loại việc dọn phòng của cơ sở (phần trăm: 100 = 1,00 công). Không có dòng = mặc định
+model HkCreditWeight {
+  propertyId String     @map("property_id")
+  taskType   HkTaskType @map("task_type")
+  credits    Int
+  updatedBy  String     @map("updated_by")
+  updatedAt  DateTime   @default(now()) @updatedAt @map("updated_at")
+
+  @@id([propertyId, taskType])
+  @@map("hk_credit_weights")
+}
+
+// ---------------------------------------------------------------- Phase 122: mua của người sản xuất không có hoá đơn, bảng kê 02/TNDN
+
+enum LocalPurchaseCategory {
+  AGRI_FISHERY_PRODUCER
+  HANDICRAFT_PRODUCER
+  SCRAP_COLLECTOR
+  HOUSEHOLD_ASSET
+  SMALL_HOUSEHOLD_BUSINESS
+}
+
+enum LocalPurchaseStatus {
+  POSTED
+  VOIDED
+}
+
+/// Lần mua hàng tươi sống / nông sản của người trực tiếp sản xuất, không có hoá đơn. Đủ người bán (họ tên, địa chỉ, số căn cước),
+/// chứng từ thanh toán và ảnh nhận hàng thì mới nhập kho (phiếu nhập kho tạo cùng lúc). Không sửa, chỉ huỷ (huỷ cả phiếu nhập).
+model LocalPurchase {
+  id             String                @id @default(uuid()) @db.Uuid
+  propertyId     String                @map("property_id")
+  /// pháp nhân lúc mua (null = công ty mặc định)
+  organizationId String?               @map("organization_id") @db.Uuid
+  purchaseNo     String                @unique @map("purchase_no")
+  purchaseDate   DateTime              @map("purchase_date") @db.Date
+  category       LocalPurchaseCategory
+  sellerName     String                @map("seller_name")
+  sellerAddress  String                @map("seller_address")
+  sellerIdNumber String                @map("seller_id_number")
+  sellerPhone    String?               @map("seller_phone")
+  /// nơi tổ chức thu mua (chợ, bến cá, vườn)
+  purchasePlace  String                @map("purchase_place")
+  /// người phụ trách thu mua
+  buyerName      String                @map("buyer_name")
+  payMethod      String                @map("pay_method")
+  /// số phiếu chi (tiền mặt) hoặc mã giao dịch ngân hàng
+  paymentRef     String                @map("payment_ref")
+  total          BigInt
+  /// cùng người bán cùng ngày từ ngưỡng (TAX_NONCASH_THRESHOLD_VND) mà trả tiền mặt: không được trừ khi tính thuế TNDN
+  deductible     Boolean               @default(true)
+  photoId        String                @map("photo_id") @db.Uuid
+  warehouseId    String                @map("warehouse_id") @db.Uuid
+  stockDocId     String                @unique @map("stock_doc_id") @db.Uuid
+  note           String?
+  createdBy      String                @map("created_by")
+  createdAt      DateTime              @default(now()) @map("created_at")
+  status         LocalPurchaseStatus   @default(POSTED)
+  voidedBy       String?               @map("voided_by")
+  voidedAt       DateTime?             @map("voided_at")
+  voidReason     String?               @map("void_reason")
+  lines          LocalPurchaseLine[]
+
+  @@index([propertyId, purchaseDate])
+  @@index([organizationId, purchaseDate])
+  @@index([sellerIdNumber, purchaseDate])
+  @@map("local_purchases")
+}
+
+model LocalPurchaseLine {
+  id         String        @id @default(uuid()) @db.Uuid
+  purchaseId String        @map("purchase_id") @db.Uuid
+  itemId     String        @map("item_id") @db.Uuid
+  itemName   String        @map("item_name")
+  unit       String
+  qty        Decimal       @db.Decimal(19, 3)
+  unitPrice  BigInt        @map("unit_price")
+  amount     BigInt
+  purchase   LocalPurchase @relation(fields: [purchaseId], references: [id], onDelete: Restrict, map: "local_purchase_lines_purchase_fk")
+
+  @@index([purchaseId])
+  @@map("local_purchase_lines")
+}
+
+// ---------------------------------------------------------------- Phase 123: đối chiếu hoạt động thực tế của phòng với doanh thu
+
+enum LockCardKind {
+  GUEST
+  STAFF
+  MASTER
+  UNKNOWN
+}
+
+/// Lượt mở khoá phòng do hệ thống khoá gửi về (API) hoặc nhập tệp; không sửa, không xoá
+model LockAccessEvent {
+  id            String       @id @default(uuid()) @db.Uuid
+  propertyId    String       @map("property_id")
+  roomId        String       @map("room_id") @db.Uuid
+  roomNumber    String       @map("room_number")
+  occurredAt    DateTime     @map("occurred_at")
+  cardKind      LockCardKind @map("card_kind")
+  credentialRef String?      @map("credential_ref")
+  source        String
+  dedupeKey     String       @unique @map("dedupe_key")
+  importedBy    String       @map("imported_by")
+  importedAt    DateTime     @default(now()) @map("imported_at")
+
+  @@index([propertyId, occurredAt])
+  @@index([roomId, occurredAt])
+  @@map("lock_access_events")
+}
+
+enum OccupancySignalKind {
+  LOCK_GUEST
+  LOCK_STAFF_NIGHT
+  HK_FOUND_USED
+  HK_DIRTY_VACANT
+  UTILITY_SPIKE
+  KEY_NOT_REVOKED
+}
+
+enum OccupancySignalStatus {
+  OPEN
+  CLEARED
+}
+
+/// Dấu hiệu có người ở / dùng phòng mà PMS ghi phòng trống, đặt phòng đã huỷ, không đến hoặc đã trả. CRITICAL thì báo ngay
+/// (cảnh báo bảo mật CRITICAL_UNBILLED_OCCUPANCY). Chỉ ghi giải trình, không sửa / xoá
+model OccupancySignal {
+  id              String                @id @default(uuid()) @db.Uuid
+  propertyId      String                @map("property_id")
+  roomId          String                @map("room_id") @db.Uuid
+  roomNumber      String                @map("room_number")
+  kind            OccupancySignalKind
+  severity        String
+  occurredAt      DateTime              @map("occurred_at")
+  businessDate    DateTime              @map("business_date") @db.Date
+  /// trạng thái trên PMS lúc đó: VACANT, CANCELLED, NO_SHOW, CHECKED_OUT
+  pmsState        String                @map("pms_state")
+  reservationId   String?               @map("reservation_id") @db.Uuid
+  detail          Json                  @default("{}")
+  dedupeKey       String                @unique @map("dedupe_key")
+  securityAlertId String?               @map("security_alert_id") @db.Uuid
+  createdAt       DateTime              @default(now()) @map("created_at")
+  status          OccupancySignalStatus @default(OPEN)
+  clearedBy       String?               @map("cleared_by")
+  clearedAt       DateTime?             @map("cleared_at")
+  clearNote       String?               @map("clear_note")
+
+  @@index([propertyId, status, businessDate])
+  @@index([roomId, occurredAt])
+  @@map("occupancy_signals")
+}
+
+// ---------------------------------------------------------------- Phase 124: quy tắc tự động "khi … nếu … thì …" (chỉ hành động an toàn)
+
+enum AutomationTrigger {
+  RESERVATION_CREATED
+  RESERVATION_CHECKED_IN
+  RESERVATION_CHECKED_OUT
+  ROOM_STATUS_CHANGED
+  PAYMENT_RECEIVED
+}
+
+/// Quy tắc theo cơ sở. Sửa = phiên bản mới (cùng code), bản cũ ngừng; hành động chỉ trong danh sách duyệt sẵn, không đụng tiền / giá
+model AutomationRule {
+  id            String            @id @default(uuid()) @db.Uuid
+  propertyId    String            @map("property_id")
+  code          String
+  version       Int
+  name          String
+  trigger       AutomationTrigger
+  /// ALL = mọi điều kiện đúng, ANY = một điều kiện đúng
+  match         String            @default("ALL")
+  conditions    Json              @default("[]")
+  actions       Json
+  maxRunsPerDay Int               @default(200) @map("max_runs_per_day")
+  isActive      Boolean           @default(true) @map("is_active")
+  createdBy     String            @map("created_by")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  deactivatedBy String?           @map("deactivated_by")
+  deactivatedAt DateTime?         @map("deactivated_at")
+  runs          AutomationRun[]
+
+  @@unique([propertyId, code, version])
+  @@index([propertyId, trigger, isActive])
+  @@map("automation_rules")
+}
+
+/// Mỗi lần quy tắc khớp một sự kiện (mỗi quy tắc, sự kiện, đối tượng một lần); kết quả từng hành động; không sửa / xoá
+model AutomationRun {
+  id         String            @id @default(uuid()) @db.Uuid
+  ruleId     String            @map("rule_id") @db.Uuid
+  propertyId String            @map("property_id")
+  trigger    AutomationTrigger
+  entity     String
+  entityId   String            @map("entity_id")
+  dedupeKey  String            @unique @map("dedupe_key")
+  results    Json              @default("[]")
+  ok         Boolean           @default(true)
+  at         DateTime          @default(now())
+  rule       AutomationRule    @relation(fields: [ruleId], references: [id], onDelete: Restrict, map: "automation_runs_rule_fk")
+
+  @@index([ruleId, at])
+  @@index([propertyId, at])
+  @@map("automation_runs")
 }

@@ -1,7 +1,10 @@
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
-import type { HkBoard, HkStaff, Me, Property } from '@/lib/api';
+import type { HkBoard, HkCreditWeight, HkStaff, Me, Property } from '@/lib/api';
+import { hasPermAt } from '@/lib/perm';
+import { AutoRefresh } from '../room-card';
+import { CreditWeights } from './credit-weights';
 import { api, ApiError } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
@@ -20,9 +23,14 @@ export default async function HkAssignPage({ searchParams }: { searchParams: { p
   if (!pid) return <EmptyState title="Tài khoản chưa được gán cơ sở nào" />;
   let board: HkBoard | null = null;
   let staff: HkStaff[] = [];
+  let weights: HkCreditWeight[] = [];
   let err = '';
   try {
-    [board, staff] = await Promise.all([api<HkBoard>(`/properties/${pid}/housekeeping`), api<HkStaff[]>(`/properties/${pid}/housekeeping/staff`)]);
+    [board, staff, weights] = await Promise.all([
+      api<HkBoard>(`/properties/${pid}/housekeeping`),
+      api<HkStaff[]>(`/properties/${pid}/housekeeping/staff`),
+      api<HkCreditWeight[]>(`/properties/${pid}/housekeeping/credits`).catch(() => [] as HkCreditWeight[]),
+    ]);
   } catch (e) {
     err = e instanceof ApiError ? (Array.isArray(e.message) ? e.message.join(', ') : e.message) : 'Không tải được buồng phòng';
   }
@@ -32,7 +40,9 @@ export default async function HkAssignPage({ searchParams }: { searchParams: { p
       <PageHeader title="Phân công buồng phòng" description={board ? `Ngày kinh doanh ${board.businessDate.split('-').reverse().join('/')} · chạm phòng để chọn, rồi giao cho nhân viên` : undefined} />
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/hk/assign?property=${id}`} />}
       {err && <Alert variant="destructive" title="Không tải được">{err}</Alert>}
+      <AutoRefresh propertyId={pid} />
       {board && <AssignClient propertyId={pid} rooms={board.rooms} staff={staff} />}
+      {weights.length > 0 && <CreditWeights key={pid} propertyId={pid} items={weights} canEdit={hasPermAt(me, 'HK.CREDIT', pid)} />}
     </div>
   );
 }

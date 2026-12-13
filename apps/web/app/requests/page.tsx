@@ -8,6 +8,8 @@ import { EmptyState, PageHeader, Stat } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
 import { LinkTabs } from '@/components/ui/link-tabs';
 import { FeedbackCard, LiveRefresh, PrintButton, RequestCard, RotateButton } from './requests-client';
+import { AutomationNotices } from '@/components/pms/automation-notices';
+import { socketTicket } from './actions';
 import { KIND_LABEL, type FeedbackBoard, type RequestBoard, type RoomQr, type SlaReport } from './types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -39,6 +41,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: { p
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <LiveRefresh propertyId={pid} />
+      <AutomationNotices propertyId={pid} departments="all" ticket={socketTicket} />
       <PageHeader title="Yêu cầu khách" description={isSpa ? 'Yêu cầu đặt spa từ QR trong phòng của mọi cơ sở' : 'Khách gửi từ QR trong phòng, nhân viên nhận và báo xong ngay trên điện thoại'} />
       {allowed.length > 1 && <PropertyChips items={allowed} active={pid} href={(id) => `/requests?property=${id}`} />}
       <div className="grid grid-cols-3 gap-2">

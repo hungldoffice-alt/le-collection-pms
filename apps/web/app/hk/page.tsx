@@ -7,6 +7,8 @@ import { PropertyChips } from '@/components/pms/property';
 import { cn } from '@/lib/utils';
 import { hasPermAt } from '@/lib/perm';
 import { AutoRefresh, RoomCard } from './room-card';
+import { AutomationNotices } from '@/components/pms/automation-notices';
+import { socketTicket } from './actions';
 import { NewWorkAlert } from '@/components/pms/chime';
 import { AssignLink } from './assign/assign-link';
 import { CheckoutInspections, type PendingInspection } from './checkout-inspections';
@@ -39,7 +41,8 @@ export default async function HkPage({ searchParams }: { searchParams: { propert
 
   return (
     <div className="mx-auto max-w-md space-y-4">
-      <AutoRefresh />
+      <AutoRefresh propertyId={pid} />
+      <AutomationNotices propertyId={pid} departments={['HK']} ticket={socketTicket} />
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-0.5">
           <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Buồng phòng</h1>

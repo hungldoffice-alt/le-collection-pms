@@ -1,3 +1,4 @@
+import { OccupancyIntegrityService } from '../integrity/integrity.service';
 import { ExceptionScannerService } from './exception-scanner.service';
 import { JobQueueService } from '../jobs/job-queue.service';
 import { ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
@@ -54,6 +55,7 @@ export class NightAuditService {
     @Optional() private readonly redis?: RedisService,
     @Optional() private readonly jobs?: JobQueueService,
     @Optional() private readonly exceptions?: ExceptionScannerService,
+    @Optional() private readonly integrity?: OccupancyIntegrityService,
   ) {}
   private readonly log = new Logger('NightAudit');
 
@@ -153,7 +155,12 @@ export class NightAuditService {
         this.log.error(`Quét ngoại lệ sau Night Audit lỗi: ${String(e)}`);
         return null;
       });
-      return { ...done, exceptions: exceptions ?? null };
+      // Phase 123: đối chiếu phòng trống / huỷ / không đến với thẻ chưa thu hồi, điện nước phòng, buồng phòng; lỗi không làm hỏng Night Audit
+      const integrity = await this.integrity?.nightly(propertyId, fromDbDate(done.businessDate)).catch((e) => {
+        this.log.error(`Đối chiếu phòng sau Night Audit lỗi: ${String(e)}`);
+        return null;
+      });
+      return { ...done, exceptions: exceptions ?? null, integrity: integrity ?? null };
     } catch (e) {
       if (isUniqueViolation(e)) throw new ConflictException('Ngày kinh doanh này đã được Night Audit');
       throw e;

@@ -2,6 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { HK_VI, type Notice } from '@/lib/notice';
 import { api, ApiError } from '@/lib/server-api';
+import type { HkAutoAssignPlan } from '@/lib/api';
 
 /** Đổi trạng thái buồng phòng. Truyền số phòng và trạng thái cũ để câu báo rõ ràng và có nút Hoàn tác. */
 export async function setHkStatus(roomId: string, status: string, room?: string, prev?: string, revert = false): Promise<{ error?: string; notice?: Notice }> {
@@ -81,4 +82,70 @@ export async function hkSocketTicket(): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+/** Phase 121: vé mở WebSocket để màn hình buồng phòng tự xếp lại khi giờ đến / VIP / phân công đổi */
+export async function socketTicket(): Promise<string | null> {
+  try {
+    return (await api<{ ticket: string }>('/auth/socket-ticket', { method: 'POST' })).ticket;
+  } catch {
+    return null;
+  }
+}
+
+const msg = (e: unknown) => (e instanceof ApiError ? (Array.isArray(e.message) ? e.message.join(', ') : e.message) : null);
+
+/** Phase 121: xem trước (apply=false) hoặc áp dụng chia phòng cân bằng theo điểm công */
+export async function autoAssignHk(propertyId: string, apply: boolean): Promise<{ error?: string; plan?: HkAutoAssignPlan }> {
+  try {
+    const plan = await api<HkAutoAssignPlan>(`/properties/${propertyId}/housekeeping/auto-assign`, { method: 'POST', body: JSON.stringify({ apply }) });
+    if (apply) {
+      revalidatePath('/hk');
+      revalidatePath('/hk/assign');
+    }
+    return { plan };
+  } catch (e) {
+    const m = msg(e);
+    if (m) return { error: m };
+    throw e;
+  }
+}
+
+/** Phase 121: điểm công từng loại việc của cơ sở */
+export async function saveHkCredits(propertyId: string, items: { taskType: string; credits: number }[]): Promise<{ error?: string }> {
+  try {
+    await api(`/properties/${propertyId}/housekeeping/credits`, { method: 'PUT', body: JSON.stringify({ items }) });
+  } catch (e) {
+    const m = msg(e);
+    if (m) return { error: m };
+    throw e;
+  }
+  revalidatePath('/hk/assign');
+  return {};
+}
+
+/** Phase 121: đánh dấu / bỏ đánh dấu cần tổng vệ sinh cho các phòng đã chọn */
+export async function setDeepClean(roomIds: string[], due: boolean): Promise<{ error?: string }> {
+  try {
+    for (const id of roomIds) await api(`/rooms/${id}/deep-clean`, { method: 'POST', body: JSON.stringify({ due }) });
+  } catch (e) {
+    const m = msg(e);
+    if (m) return { error: m };
+    throw e;
+  }
+  revalidatePath('/hk');
+  revalidatePath('/hk/assign');
+  return {};
+}
+
+/** Phase 123: phòng trống trên PMS mà buồng phòng thấy đã có người ở (giường nằm, khăn dùng, rác): báo ngay cho quản lý */
+export async function reportFoundUsed(roomId: string, note: string): Promise<{ error?: string }> {
+  try {
+    await api(`/rooms/${roomId}/found-used`, { method: 'POST', body: JSON.stringify({ note }) });
+  } catch (e) {
+    const m = msg(e);
+    if (m) return { error: m };
+    throw e;
+  }
+  return {};
 }

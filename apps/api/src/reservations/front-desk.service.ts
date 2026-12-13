@@ -1,5 +1,6 @@
 import { assertRateFloorTx } from './rate-floor';
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { HousekeepingStatus, Prisma, ReservationStatus, RoomKind } from '@lc/db';
 import { IsoDate, addDays, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
@@ -51,6 +52,7 @@ export class FrontDeskService {
     private readonly folio: FolioService,
     private readonly locks: SmartLockService,
     private readonly owners: OwnersService,
+    @Optional() private readonly rt?: RealtimeGateway,
   ) {}
 
   /** Danh sách đặt phòng có lọc. Chỉ trả họ tên khách, không trả liên hệ hay giấy tờ. */
@@ -182,7 +184,7 @@ export class FrontDeskService {
     return {
       id: r.id, code: r.code, status: r.status, channel: r.channel, segment: r.segment, note: r.note, specialRequest: r.specialRequest, cancelReason: r.cancelReason,
       cancelNo: r.cancelNo, cancelledAt: r.cancelledAt?.toISOString() ?? null, cancelledBy: r.cancelledBy, copiedFromId: r.copiedFromId,
-      arrival: { eta: r.eta, etd: r.etd, arrivalFlight: r.arrivalFlight, departureFlight: r.departureFlight, pickup: r.pickup, dropoff: r.dropoff },
+      arrival: { eta: r.eta, etd: r.etd, arrivalFlight: r.arrivalFlight, departureFlight: r.departureFlight, pickup: r.pickup, dropoff: r.dropoff, earlyCheckIn: r.earlyCheckIn },
       waitlist: r.status === ReservationStatus.WAITLIST || ob ? { roomType: wlType, rooms: r.waitlistRooms ?? 1 } : null,
       overbook: ob ? { rate: (r.overbookRate ?? 0n).toString() } : null,
       walk: r.walkedAt ? { at: r.walkedAt.toISOString(), to: r.walkedTo, compensation: (r.walkCompensation ?? 0n).toString() } : null,
@@ -238,6 +240,13 @@ export class FrontDeskService {
   }
 
   async update(id: string, dto: UpdateReservationDto, actor?: string) {
+    const out = await this.updateTx(id, dto, actor);
+    // Phase 121: giờ đến / VIP / nhận sớm đổi thì hàng đợi buồng phòng xếp lại ngay
+    if (dto.eta !== undefined || dto.earlyCheckIn !== undefined) this.rt?.emit([`property:${out.propertyId}`], 'hk.queue', { reservationId: id });
+    return out;
+  }
+
+  private async updateTx(id: string, dto: UpdateReservationDto, actor?: string) {
     return this.prisma.$transaction(async (tx) => {
       const res = await this.load(tx, id);
       this.editable(res.status);
@@ -246,7 +255,7 @@ export class FrontDeskService {
         await tx.guest.update({ where: { id: res.guestId }, data: dto.guest });
       }
       const data: Prisma.ReservationUpdateInput = {};
-      for (const k of ['adults', 'children', 'note', 'specialRequest', 'channel', 'segment', 'agentRef', 'eta', 'etd', 'arrivalFlight', 'departureFlight', 'pickup', 'dropoff', 'noPost', 'otaCollect', 'mealPlan'] as const) if (dto[k] !== undefined) (data as Record<string, unknown>)[k] = dto[k];
+      for (const k of ['adults', 'children', 'note', 'specialRequest', 'channel', 'segment', 'agentRef', 'eta', 'etd', 'arrivalFlight', 'departureFlight', 'pickup', 'dropoff', 'noPost', 'otaCollect', 'mealPlan', 'earlyCheckIn'] as const) if (dto[k] !== undefined) (data as Record<string, unknown>)[k] = dto[k];
       if (dto.roomChargeLimit !== undefined) data.roomChargeLimit = dto.roomChargeLimit === null || dto.roomChargeLimit === '' ? null : BigInt(dto.roomChargeLimit);
       const fxIn = { sourceCurrency: dto.sourceCurrency, sourceAmount: dto.sourceAmount, sourceExchangeRate: dto.sourceExchangeRate };
       if (fxIn.sourceCurrency !== undefined || fxIn.sourceAmount !== undefined || fxIn.sourceExchangeRate !== undefined) {

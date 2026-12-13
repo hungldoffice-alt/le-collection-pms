@@ -24,6 +24,22 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-27',
+    date: '2026-12-12',
+    title: 'Chia phòng theo điểm công, mua hàng không hoá đơn (bảng kê 02/TNDN), đối soát phòng thực tế, quy tắc tự động',
+    prs: 'Phase 121–124',
+    items: [
+      { kind: 'Mới', text: 'Phân công buồng phòng: nút "Chia cân bằng theo điểm công" chia phòng cho người có ca hôm nay sao cho tổng điểm mỗi người gần bằng nhau (phòng trả 100, khách ở tiếp 50, tổng vệ sinh 200, villa 150; quản lý chỉnh được). Xem trước rồi mới áp dụng.', roles: [HK, MG] },
+      { kind: 'Thay đổi', text: 'Thẻ phòng trên màn Buồng phòng hiện loại việc, điểm, khách VIP đến, xin nhận sớm và giờ đến; phòng của khách VIP / nhận sớm / đến sớm được xếp dọn trước và tự cập nhật khi lễ tân sửa đặt phòng.', roles: [HK, MG, FO] },
+      { kind: 'Mới', text: 'Sửa đặt phòng có ô "Khách xin nhận phòng sớm" để buồng phòng dọn phòng đó trước.', roles: [FO, MG] },
+      { kind: 'Mới', text: 'Mua hàng không hoá đơn (hải sản, rau quả của người đánh bắt, trồng): chụp ảnh hàng lúc nhận, ghi người bán và số căn cước, chứng từ trả tiền; lưu là nhập kho luôn. Kế toán lập Bảng kê 02/TNDN theo tháng, theo pháp nhân (tải Excel, in có ô ký).', roles: [ST, AC, MG] },
+      { kind: 'Lưu ý', text: 'Mua của cùng người bán trong ngày từ 5 triệu đồng phải chuyển khoản mới được trừ khi tính thuế; trả tiền mặt thì hệ thống hỏi xác nhận và ghi là không được trừ.', roles: [ST, AC, MG] },
+      { kind: 'Mới', text: 'Trang Đối soát phòng thực tế: phòng trống / huỷ / không đến / đã trả mà vẫn có người mở cửa, buồng phòng thấy đã có người ở, điện nước tăng hay thẻ chưa thu hồi. Dấu hiệu nghiêm trọng báo ngay cho quản lý; mỗi dấu hiệu cần giải trình.', roles: [MG] },
+      { kind: 'Mới', text: 'Màn Buồng phòng có nút "Phòng trống mà có người đã ở" để báo ngay cho quản lý.', roles: [HK, MG] },
+      { kind: 'Mới', text: 'Quy tắc tự động: khi có đặt phòng mới, khách nhận / trả phòng, phòng đổi trạng thái hay thu tiền, nếu đúng điều kiện thì tự gắn nhãn khách, báo bộ phận, yêu cầu đồ chào mừng hoặc dọn phòng trước. Không có hành động về tiền hay giá; có thử trước và nhật ký từng lần chạy.', roles: [MG] },
+    ],
+  },
+  {
     id: '2026-12-12-26',
     date: '2026-12-12',
     title: 'Điều tiết kênh OTA, khách có thể không đến, kiểm tra chất lượng (QA), bản tin bão và báo cáo thiệt hại',
