@@ -24,6 +24,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-22',
+    date: '2026-12-12',
+    title: 'Nhắc khai báo lưu trú 21:30, phòng miễn phí cho đoàn, phụ tùng thiết yếu và bảo hành thiết bị',
+    prs: 'Gia cố Phase 105–108',
+    items: [
+      { kind: 'Mới', text: 'Khai báo lưu trú: mỗi người có trạng thái chưa khai, đã xuất file (chờ khai trên cổng) hoặc đã khai. 21:30 mỗi tối hệ thống nhắc lễ tân các khách đang ở chưa khai báo để xong trước 23 giờ.', roles: [FO, MG] },
+      { kind: 'Mới', text: 'Đoàn theo hợp đồng đại lý: cho phòng-đêm miễn phí (FOC, vd 1 phòng cho mỗi 15 phòng trả tiền) trên trang sự kiện. Đoàn giảm phòng làm vượt điều kiện thì phải thu hồi trước khi trả phòng.', roles: [SA, MG, FO] },
+      { kind: 'Mới', text: 'Hợp đồng đại lý có bậc thưởng sản lượng năm: xem số phòng-đêm đã ở, bậc đạt, còn bao nhiêu tới bậc sau; kế toán trích trước thưởng hằng tháng.', roles: [SA, MG, AC] },
+      { kind: 'Mới', text: 'Phụ tùng thiết yếu theo thiết bị (máy phát, chiller, lọc RO…): luôn giữ tối thiểu trong kho, thiếu thì báo hằng ngày. Báo hỏng thiết bị còn bảo hành hiện ngay hãng bảo hành và hạn hãng phải phản hồi.', roles: [HK, MG, ST] },
+      { kind: 'Mới', text: 'Quản trị hệ thống: trang Dự phòng khác vùng theo dõi bản sao dữ liệu ở máy dự phòng (mất tối đa 5 phút dữ liệu, chạy lại trong 15 phút).', roles: [MG] },
+    ],
+  },
+  {
     id: '2026-12-12-21',
     date: '2026-12-12',
     title: 'Dự báo nhân sự 14 ngày, giá đối thủ và chỉ số ARI, điện theo khung giờ cao điểm',

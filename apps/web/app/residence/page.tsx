@@ -32,10 +32,11 @@ export default async function ResidencePage({ searchParams }: { searchParams: { 
           <button className="rounded-md border border-border px-3 py-1.5">Xem</button>
         </form>
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
         {[
           ['Người lưu trú', s.people, ''],
           ['Đã khai báo', s.declared, 'text-success'],
+          ['Đã xuất file, chưa khai', s.exported ?? 0, s.exported ? 'text-warning' : ''],
           ['Sẵn sàng khai', s.ready, 'text-info'],
           ['Thiếu thông tin', s.incomplete, s.incomplete ? 'text-destructive' : ''],
           ['Khách nước ngoài', s.foreign, ''],
@@ -54,7 +55,8 @@ export default async function ResidencePage({ searchParams }: { searchParams: { 
       </div>
       <p className="text-xs text-muted-foreground">
         Theo Luật Cư trú, khách đến trước 23 giờ phải được thông báo lưu trú trước 23 giờ cùng ngày; đến sau 23 giờ thì trước 8 giờ sáng hôm sau. Khách nước ngoài khai báo tạm trú trong 12 giờ (24 giờ ở vùng sâu, xa).
-        File chỉ gồm người đủ thông tin; khai trên cổng của Bộ Công an rồi bấm &quot;Đánh dấu đã khai báo&quot;.
+        File chỉ gồm người đủ thông tin; khai trên cổng của Bộ Công an rồi bấm &quot;Đánh dấu đã khai báo&quot;. Người đã có trong file chuyển sang &quot;đã xuất file&quot; cho tới khi đánh dấu.
+        21:30 mỗi tối hệ thống nhắc lễ tân các khách đang ở chưa khai báo.
       </p>
       <ResidenceBoard report={rep} />
     </div>

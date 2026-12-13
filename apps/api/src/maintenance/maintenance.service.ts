@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { AssetStatus, Prisma, WorkOrderKind, WorkOrderStatus } from '@lc/db';
-import { EQUIPMENT_LABEL, HEALTH_THRESHOLD, fromDbDate, healthScore, type EquipmentType } from '@lc/shared';
+import { EQUIPMENT_LABEL, HEALTH_THRESHOLD, fromDbDate, healthScore, warrantyActive, warrantyRespondBy, type EquipmentType } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { runsBackground } from '../common/runtime-role';
@@ -134,13 +134,17 @@ export class MaintenanceService implements OnModuleInit, OnModuleDestroy {
   }
 
   async create(propertyId: string, dto: WorkOrderDto, u: AuthUser) {
+    const now = new Date();
+    let respondBy: Date | null = null;
     if (dto.assetId) {
-      const a = await this.prisma.asset.findUnique({ where: { id: dto.assetId }, select: { propertyId: true, status: true } });
+      const a = await this.prisma.asset.findUnique({ where: { id: dto.assetId }, select: { propertyId: true, status: true, warrantyExpiresAt: true, warrantySlaHours: true } });
       if (!a || a.propertyId !== propertyId) throw new BadRequestException('Thiết bị không thuộc cơ sở này');
       if (a.status === AssetStatus.DISPOSED) throw new BadRequestException('Thiết bị đã thanh lý');
+      // Phase 107: báo hỏng thiết bị còn bảo hành -> ghi hạn nhà cung cấp phải phản hồi
+      if (dto.kind === WorkOrderKind.CORRECTIVE && warrantyActive(a.warrantyExpiresAt, now)) respondBy = warrantyRespondBy(now, a.warrantySlaHours);
     }
     return this.prisma.$transaction(async (tx) => {
-      const w = await tx.workOrder.create({ data: { propertyId, assetId: dto.assetId ?? null, kind: dto.kind, title: dto.title.trim(), description: dto.description?.trim() || null, openedBy: u.username } });
+      const w = await tx.workOrder.create({ data: { propertyId, assetId: dto.assetId ?? null, kind: dto.kind, title: dto.title.trim(), description: dto.description?.trim() || null, openedBy: u.username, openedAt: now, warrantyRespondBy: respondBy } });
       await this.audit.log(tx, { actor: u.username, propertyId, action: 'maintenance.work_order_open', entity: 'work_order', entityId: w.id, after: w });
       return w;
     });

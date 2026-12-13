@@ -1,0 +1,48 @@
+# Phase 108: lớp phủ cho máy ở VÙNG DỰ PHÒNG (active-passive). Dùng cùng docker-compose.yml, trong thư mục deploy/:
+#   docker compose -f docker-compose.yml -f dr/docker-compose.dr.yml up -d postgres redis media-sync
+# Bình thường chỉ chạy postgres (bản sao chỉ đọc) + đồng bộ ảnh; api / web / worker chỉ bật khi thăng cấp (dr/promote.sh, profile app).
+services:
+  postgres:
+    entrypoint: [sh, /dr/standby-entrypoint.sh]
+    command: []
+    environment:
+      DR_PRIMARY_HOST: ${DR_PRIMARY_HOST:?Đặt DR_PRIMARY_HOST trong deploy/.env của máy dự phòng}
+      DR_PRIMARY_PORT: ${DR_PRIMARY_PORT:-5432}
+      DR_SLOT_NAME: ${DR_SLOT_NAME:-dr_standby}
+      DR_SSLMODE: ${DR_SSLMODE:-require}
+      DR_RPO_MINUTES: ${DR_RPO_MINUTES:-5}
+      REPL_PASSWORD: ${REPL_PASSWORD:?Đặt REPL_PASSWORD}
+    volumes:
+      - ./dr:/dr:ro
+
+  api: { profiles: [app] }
+  web: { profiles: [app] }
+  worker: { profiles: [app] }
+  migrate: { profiles: [app] }
+  backup: { profiles: [app] }
+  caddy: { profiles: [app] }
+
+  # Kéo ảnh / chứng từ (MEDIA_DIR) và bản sao lưu từ máy chính về vùng dự phòng mỗi DR_MEDIA_SYNC_SECONDS giây (mặc định 120)
+  # bằng rclone (SFTP trong kênh WireGuard, hoặc kho đối tượng S3 / R2). Chỉ chép thêm, không xoá gì ở máy chính.
+  media-sync:
+    image: rclone/rclone:1.68
+    restart: unless-stopped
+    environment:
+      RCLONE_CONFIG: /config/rclone.conf
+      DR_MEDIA_REMOTE: ${DR_MEDIA_REMOTE:-primary:media}
+      DR_BACKUP_REMOTE: ${DR_BACKUP_REMOTE:-primary:backups}
+      DR_MEDIA_SYNC_SECONDS: ${DR_MEDIA_SYNC_SECONDS:-120}
+    volumes:
+      - ${MEDIA_DIR:-./media}:/media
+      - ${BACKUP_DIR:-./backups}:/backups
+      - ${DR_RCLONE_CONFIG:-./dr/rclone.conf}:/config/rclone.conf:ro
+    entrypoint:
+      - sh
+      - -c
+      - |
+        while true; do
+          rclone copy --checksum --transfers 4 "$$DR_MEDIA_REMOTE" /media &&
+            rclone copy --checksum --transfers 2 --max-age 72h "$$DR_BACKUP_REMOTE" /backups &&
+            date '+%F %T dong bo xong' > /media/.dr-sync-ok
+          sleep "$$DR_MEDIA_SYNC_SECONDS"
+        done

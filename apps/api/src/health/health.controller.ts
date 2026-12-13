@@ -1,7 +1,9 @@
 import { Controller, Get, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { promises as fs } from 'node:fs';
-import { Public } from '../auth/decorators';
+import { Role } from '@lc/db';
+import { DR_TARGET, replicaLagStatus } from '@lc/shared';
+import { Allow, Perm, Public } from '../auth/decorators';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { ShutdownService } from '../common/shutdown.service';
@@ -85,5 +87,31 @@ export class HealthController {
       alerts,
       checks: { db: strip(db), redis: strip(redis), pool, memory, disks },
     };
+  }
+
+  /**
+   * Phase 108: tình trạng bản sao CSDL ở vùng dự phòng (streaming replication). Trên máy chính: các bản sao đang nối và độ trễ
+   * so với RPO (DR_RPO_MINUTES, mặc định 5 phút). Trên máy dự phòng (đang ở chế độ standby): thời điểm giao dịch cuối đã áp.
+   * Không có bản sao thì configured = false (chưa dựng vùng dự phòng).
+   */
+  @Allow([Role.ADMIN], 'any')
+  @Perm('SYS.SECURITY')
+  @Get('health/replication')
+  async replication() {
+    const rpo = num('DR_RPO_MINUTES', DR_TARGET.rpoMinutes);
+    const [{ standby }] = await this.prisma.$queryRaw<{ standby: boolean }[]>`SELECT pg_is_in_recovery() AS standby`;
+    if (standby) {
+      const [r] = await this.prisma.$queryRaw<{ lag: number | null; last: Date | null }[]>`
+        SELECT EXTRACT(EPOCH FROM now() - pg_last_xact_replay_timestamp())::float8 AS lag, pg_last_xact_replay_timestamp() AS last`;
+      return { role: 'standby', configured: true, rpoMinutes: rpo, rtoMinutes: DR_TARGET.rtoMinutes, lastReplayAt: r?.last ?? null, lagSeconds: r?.lag ?? null, status: replicaLagStatus(r?.lag ?? null, rpo) };
+    }
+    const reps = await this.prisma.$queryRaw<{ application_name: string; client_addr: string | null; state: string; sync_state: string; replay_lag: number | null; slot_name: string | null }[]>`
+      SELECT a.application_name, a.client_addr::text, a.state, a.sync_state, EXTRACT(EPOCH FROM a.replay_lag)::float8 AS replay_lag, s.slot_name
+      FROM pg_stat_replication a LEFT JOIN pg_replication_slots s ON s.active_pid = a.pid`;
+    const slots = await this.prisma.$queryRaw<{ slot_name: string; active: boolean; retained_mb: number }[]>`
+      SELECT slot_name, active, (pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn) / 1048576)::float8 AS retained_mb FROM pg_replication_slots WHERE slot_type = 'physical'`;
+    const replicas = reps.map((r) => ({ name: r.application_name, addr: r.client_addr, state: r.state, sync: r.sync_state, slot: r.slot_name, lagSeconds: r.replay_lag ?? 0, status: replicaLagStatus(r.replay_lag ?? 0, rpo) }));
+    const worst = replicas.some((r) => r.status === 'BREACH') ? 'BREACH' : replicas.some((r) => r.status === 'WARN') ? 'WARN' : replicas.length ? 'OK' : slots.length ? 'BREACH' : 'UNKNOWN';
+    return { role: 'primary', configured: replicas.length > 0 || slots.length > 0, rpoMinutes: rpo, rtoMinutes: DR_TARGET.rtoMinutes, replicas, slots, status: worst };
   }
 }

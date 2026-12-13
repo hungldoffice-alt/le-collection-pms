@@ -8,6 +8,7 @@ import { IncidentsService } from '../incidents/incidents.service';
 import { SmartLockService } from '../smart-lock/smart-lock.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { OwnersService } from '../owners/owners.service';
+import { assertGroupFocTx } from '../common/group-foc';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
 import { FolioService } from '../folio/folio.service';
@@ -280,6 +281,8 @@ export class ReservationsService {
       const openIncidents = await this.incidents.openFor(tx, id);
       if (openIncidents.length && !ackOpenIncidents)
         throw new ConflictException({ statusCode: 409, code: 'OPEN_INCIDENTS', message: `Khách còn ${openIncidents.length} sự cố chưa xử lý: ${openIncidents.map((i) => i.description).slice(0, 3).join('; ')}. Xử lý hoặc xác nhận trên trang đặt phòng trước khi trả phòng.`, incidents: openIncidents });
+      // Phase 106: đoàn đã giảm phòng mà số đêm miễn phí (FOC) vượt điều kiện hợp đồng thì chặn quyết toán
+      await assertGroupFocTx(tx, res.eventId);
       // Trả phòng một bước: ghi các khoản thanh toán trước rồi mới kiểm số dư (lỗi thì huỷ toàn bộ)
       for (const p of payments) {
         if (!res.folios.some((f) => f.id === p.folioId)) throw new BadRequestException('Folio không thuộc đặt phòng này');
