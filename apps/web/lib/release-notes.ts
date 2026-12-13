@@ -26,6 +26,17 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-48',
+    date: '2026-12-13',
+    title: 'Trợ lý AI điều hành (Ctrl+J): hỏi số liệu bằng tiếng Việt',
+    prs: 'Trợ lý điều hành',
+    items: [
+      { kind: 'Mới', text: 'Nút ✦ trên thanh trên (hoặc Ctrl+J, ⌘J trên Mac) mở Trợ lý điều hành: hỏi bằng tiếng Việt như "công suất hôm qua từng cơ sở", "sổ đặt phòng 30 ngày tới so cùng kỳ", "đối tác nào nợ quá hạn". Trợ lý tự tra báo cáo, bảng điều hành, tình hình buồng phòng và kỹ thuật, tìm đặt phòng, sự kiện, đơn mua, hoá đơn công nợ, rồi trả lời kèm bảng và liên kết.', roles: [MG, AC] },
+      { kind: 'Lưu ý', text: 'Trợ lý chỉ đọc, không sửa được gì, và chỉ thấy đúng những gì tài khoản của anh/chị xem được trên PMS. Tên khách gửi cho AI chỉ còn chữ cái đầu, số điện thoại, email, giấy tờ bị che. Hội thoại không lưu trên máy chủ, đóng thẻ trình duyệt là mất.', roles: [MG, AC] },
+      { kind: 'Lưu ý', text: 'Mặc định tắt. Quản lý bật ở Quản trị > Trí tuệ nhân tạo, mục Trợ lý điều hành, cho từng cơ sở; số token dùng tính vào giới hạn AI hằng ngày của cơ sở đang chọn.', roles: [MG] },
+    ],
+  },
+  {
     id: '2026-12-12-47',
     date: '2026-12-13',
     title: 'Buồng phòng chụp ảnh, quay video kiểm tra phòng và báo lỗi phòng',

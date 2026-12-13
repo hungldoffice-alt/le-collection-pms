@@ -43,7 +43,7 @@ export function AiPropertyForm({ row, defaultCap }: { row: AiSettingsRow; defaul
       <div className="grid gap-3 sm:grid-cols-2">
         {box('enabled', 'Bật AI ở cơ sở này', 'Công tắc chung: tắt là mọi tính năng AI của cơ sở dừng ngay.')}
         {box('ocr', 'Đọc giấy tờ bằng AI', 'Chỉ khi máy không đọc được mã QR / MRZ; cần khách đồng ý; không lưu ảnh.', !f.enabled)}
-        {box('copilotEnabled', 'Trợ lý AI điều hành', 'Hỏi đáp số liệu vận hành theo quyền của từng người (Ctrl+J). Có ở bản cập nhật sau.', !f.enabled)}
+        {box('copilotEnabled', 'Trợ lý AI điều hành', 'Hỏi đáp số liệu vận hành bằng tiếng Việt (Ctrl+J), chỉ đọc, đúng quyền của từng người. Người dùng cần quyền AI.COPILOT (quản lý, kế toán).', !f.enabled)}
         {box('conciergeEnabled', 'Lễ tân AI trả lời khách', 'Trả lời khách qua hộp thư, giữ phòng chờ cọc, chuyển nhân viên khi cần. Có ở bản cập nhật sau.', !f.enabled)}
       </div>
       <div className="flex flex-wrap items-end gap-3">

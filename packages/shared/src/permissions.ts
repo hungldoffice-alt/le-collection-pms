@@ -317,6 +317,7 @@ export const PERMISSIONS: PermDef[] = [
   // Bộ AI (13/12/2026): ảnh giấy tờ chỉ gửi AI khi máy không đọc được QR / MRZ, tắt mặc định, bật theo cơ sở
   { code: 'AI.OCR', module: 'FO', label: 'Đọc CCCD / hộ chiếu / thị thực bằng AI khi máy không đọc được mã QR / MRZ (gửi ảnh cho nhà cung cấp AI, cần khách đồng ý, không lưu ảnh)', smile: '-', roles: [FO, MG], sensitive: true, requiresAuditLog: true },
   { code: 'AI.SETTINGS', module: 'SYS', label: 'Cài đặt AI theo cơ sở: bật tắt từng tính năng, giới hạn token mỗi ngày, tắt khẩn cấp; xem mức dùng', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
+  { code: 'AI.COPILOT', module: 'BO', label: 'Trợ lý AI điều hành (Ctrl+J): hỏi số liệu bằng tiếng Việt; AI chỉ đọc dữ liệu tài khoản được xem, gửi số liệu cho nhà cung cấp AI, tên khách rút thành chữ cái đầu', smile: '-', roles: [MG, AC], requiresAuditLog: true },
 ];
 
 export type PermCode = string;

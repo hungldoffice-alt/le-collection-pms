@@ -12,6 +12,10 @@ interface HkBoard { businessDate: string; summary: Record<string, number>; rooms
 interface NightAudit { id: string; businessDate: string; status: string; completedAt: string | null; summary: Record<string, unknown> | null }
 interface SpaDay { date: string; open: string; close: string; appointments: { start: string; end: string; status: string; guestName: string; price: string; discountBp: number; discountNote: string | null; note: string | null; service: { name: string }; therapist: { name: string }; resource: { name: string }; inHouse: { code: string; propertyId: string; rooms: string[] } | null; folioStatus: string | null }[]; summary: { booked: number; completed: number; revenue: string; cancelled: number } }
 interface EventRow { code: string; name: string; kind: string; status: string; pax: number; startDate: string; endDate: string; optionDate: string | null; blockCutoff: string | null; depositRequired: string | null; contactName: string; agent: { name: string } | null; sessionCount: number; roomNights: number; estimate?: { beo?: string; rooms?: string } }
+interface ReportCol { key: string; label: string; type?: string }
+interface ReportTable { key: string; title: string; subtitle?: string; columns: ReportCol[]; rows: Record<string, unknown>[]; totals?: Record<string, unknown> | null }
+interface ReportDef { key: string; group: string; title: string; description: string; params: string[]; needsProperty: boolean }
+
 interface Diary { spaces: { id: string; code: string; name: string }[]; sessions: { spaceId: string; title: string; date: string; start: string; end: string; setup: string; pax: number; event: { code: string; name: string; status: string } }[] }
 
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày dạng YYYY-MM-DD');
@@ -183,6 +187,38 @@ export class PmsTools {
     };
   }
 
+  /** Thư viện báo cáo của PMS mà tài khoản MCP được xem */
+  async reportCatalog() {
+    const list = await this.pms.get<ReportDef[]>('/reports');
+    return list.map((r) => ({ key: r.key, group: r.group, title: r.title, description: r.description, params: r.params, needsProperty: r.needsProperty }));
+  }
+
+  /**
+   * Chạy một báo cáo: dòng là mảng theo thứ tự cột (gọn cho AI), tối đa 60 dòng; chữ tự do và tên khách / đối tác
+   * bọc UNTRUSTED_TEXT, tiền định dạng VND.
+   */
+  async report(key: string, q: { propertyId?: string; date?: string; from?: string; to?: string; asOf?: string }) {
+    if (!/^[a-z0-9-]{2,40}$/.test(key)) throw new Error('Mã báo cáo không hợp lệ: xem list_reports');
+    const r = await this.pms.get<ReportTable>(`/reports/${key}`, q);
+    const TEXT_FREE = /^(guest|who|note|reason|agent|source|client|partner|supplier|description|title|name)$/i;
+    const cell = (c: ReportCol, v: unknown): unknown => {
+      if (v === null || v === undefined || v === '') return '';
+      if (c.type === 'money') return vnd(String(v));
+      if (c.type === 'date') return isoDate(String(v));
+      if (typeof v === 'string' && (TEXT_FREE.test(c.key) || c.label === 'Khách')) return untrusted(v) ?? '';
+      return v;
+    };
+    const row = (x: Record<string, unknown>) => r.columns.map((c) => cell(c, x[c.key]));
+    return { report: key, title: r.title, subtitle: r.subtitle, columns: r.columns.map((c) => c.label), rows: r.rows.slice(0, 60).map(row), totals: r.totals ? row(r.totals) : null, rowCount: r.rows.length, truncated: r.rows.length > 60 };
+  }
+
+  /** Tìm hồ sơ theo mã / chữ (đặt phòng, phiếu kỹ thuật, đơn mua, sự kiện, hoá đơn công nợ); PMS kiểm quyền từng loại */
+  async search(q: string, kind: string, propertyId?: string) {
+    const r = await this.pms.get<{ query: string; kind: string; results: Record<string, unknown>[]; notAllowed?: string[] }>('/ai/copilot/search', { q, kind, propertyId });
+    const wrap = new Set(['guest', 'client', 'partner', 'supplier', 'name', 'title', 'source']);
+    return { ...r, results: r.results.map((x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, wrap.has(k) && typeof v === 'string' ? untrusted(v) : v]))) };
+  }
+
   async flash(p: Property, date?: string) {
     const d = date ?? isoDate(p.businessDate)!;
     const head = { propertyId: p.id, name: p.name, businessDate: isoDate(p.businessDate), date: d };
@@ -320,6 +356,40 @@ export function buildServer(pms: PmsClient, version = '0.1.0'): McpServer {
     const f = await bd(p.id, from);
     return t.allotments(p.id, f, addDays(f, nights));
   }));
+
+  server.registerTool('list_reports', {
+    title: 'Danh sách báo cáo',
+    description: 'Thư viện báo cáo của PMS mà tài khoản được xem: mã báo cáo, nhóm, mô tả, tham số (property, date, range, asOf), có cần chọn cơ sở không. Dùng mã ở đây cho run_report.',
+    annotations: READ_ONLY,
+  }, () => run(() => t.reportCatalog()));
+
+  server.registerTool('run_report', {
+    title: 'Chạy báo cáo',
+    description: 'Chạy một báo cáo của PMS (xem list_reports): báo cáo nhanh quản lý (flash), dự báo, sản lượng theo nguồn, doanh thu theo ngày, thu tiền, tuổi nợ, tiền cọc, lãi lỗ chuỗi... Trả cột, dòng (tối đa 60) và dòng tổng. Kỳ tối đa 92 ngày.',
+    inputSchema: {
+      report: z.string().regex(/^[a-z0-9-]{2,40}$/).describe('Mã báo cáo, ví dụ flash, forecast, daily-revenue, ar-aging'),
+      propertyId: propArg.optional(),
+      date: dateArg,
+      from: DATE.optional().describe('Từ ngày (báo cáo theo kỳ)'),
+      to: DATE.optional().describe('Đến ngày (báo cáo theo kỳ)'),
+      asOf: DATE.optional().describe('Tại ngày (báo cáo số dư)'),
+    },
+    annotations: READ_ONLY,
+  }, ({ report, propertyId, date, from, to, asOf }) => run(async () => {
+    if (from && to && (Date.parse(to) - Date.parse(from)) / 86_400_000 > 92) throw new Error('Kỳ tối đa 92 ngày: chia nhỏ kỳ');
+    return t.report(report, { propertyId: propertyId ? (await t.property(propertyId)).id : undefined, date, from, to, asOf });
+  }));
+
+  server.registerTool('search_records', {
+    title: 'Tìm hồ sơ',
+    description: 'Tìm theo mã hoặc chữ trong tên: đặt phòng (RESERVATION), phiếu kỹ thuật (WORK_ORDER), đơn mua hàng (PURCHASE_ORDER), sự kiện (EVENT), hoá đơn công nợ (AR_INVOICE) hoặc tất cả (ALL). Tên khách chỉ có chữ cái đầu. Loại nào tài khoản không được xem thì nằm trong notAllowed.',
+    inputSchema: {
+      query: z.string().min(2).max(80).describe('Mã hồ sơ hoặc chữ cần tìm'),
+      kind: z.enum(['ALL', 'RESERVATION', 'WORK_ORDER', 'PURCHASE_ORDER', 'EVENT', 'AR_INVOICE']).default('ALL'),
+      propertyId: propArg.optional(),
+    },
+    annotations: READ_ONLY,
+  }, ({ query, kind, propertyId }) => run(async () => t.search(query, kind, propertyId ? (await t.property(propertyId)).id : undefined)));
 
   return server;
 }

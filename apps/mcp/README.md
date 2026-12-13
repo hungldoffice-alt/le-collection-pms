@@ -33,6 +33,9 @@ Nhân viên (Zalo / Telegram) → OpenClaw → MCP server (apps/mcp) → PMS RES
 | `events_and_functions` | Sự kiện MICE/tiệc, hạn option, hạn trả khối phòng, lịch sảnh |
 | `allotment_board` | Phòng giữ cho đại lý và đã lấy theo đêm |
 | `guest_requests` | Yêu cầu khách từ QR trong phòng đang chờ, số phút chờ; đánh giá dưới 4 sao chưa xử lý |
+| `list_reports` | Thư viện báo cáo của PMS mà tài khoản MCP xem được (mã, mô tả, tham số) |
+| `run_report` | Chạy một báo cáo theo mã (flash, forecast, daily-revenue, ar-aging...): cột, tối đa 60 dòng, dòng tổng; kỳ tối đa 92 ngày |
+| `search_records` | Tìm đặt phòng, phiếu kỹ thuật, đơn mua, sự kiện, hoá đơn công nợ theo mã / chữ (PMS kiểm quyền từng loại, tên khách chỉ có chữ cái đầu) |
 
 Mã cơ sở nhận cả tên gần đúng ("garden", "jardin"). Bỏ trống ngày nghĩa là ngày kinh doanh hiện tại của cơ sở.
 
