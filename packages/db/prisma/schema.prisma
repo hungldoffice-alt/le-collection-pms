@@ -32,35 +32,36 @@ enum PropertyStatus {
 }
 
 model Property {
-  walkPlan           WalkPriority[]      @relation("WalkPlanFrom")
-  walkPlanSisterOf   WalkPriority[]      @relation("WalkPlanTo")
-  id                 String              @id // LE_BOUTIQUE, LE_GARDEN, LE_LODGE, LE_JARDIN, LE_HARMONY
-  name               String
-  kind               PropertyKind
-  timezone           String              @default("Asia/Ho_Chi_Minh")
-  businessDate       DateTime            @map("business_date") @db.Date
-  serviceChargeBp    Int                 @default(500) @map("service_charge_bp")
+  walkPlan             WalkPriority[]        @relation("WalkPlanFrom")
+  profitShareContracts ProfitShareContract[] @relation("ProfitShareProperty")
+  walkPlanSisterOf     WalkPriority[]        @relation("WalkPlanTo")
+  id                   String                @id // LE_BOUTIQUE, LE_GARDEN, LE_LODGE, LE_JARDIN, LE_HARMONY
+  name                 String
+  kind                 PropertyKind
+  timezone             String                @default("Asia/Ho_Chi_Minh")
+  businessDate         DateTime              @map("business_date") @db.Date
+  serviceChargeBp      Int                   @default(500) @map("service_charge_bp")
   /// Phase 63: tiền tối thiểu phải giữ (VND); dự báo dòng tiền tuần nào xuống dưới mức này thì cảnh báo
-  minCashReserve     BigInt?             @map("min_cash_reserve")
+  minCashReserve       BigInt?               @map("min_cash_reserve")
   /// Phase 64: dải mạng nội bộ (CIDR) của cơ sở; lễ tân, thu ngân chỉ thu chi / tải file khi ở trong dải này. Rỗng = không giới hạn
-  allowedIpCidrs     String[]            @default([]) @map("allowed_ip_cidrs")
+  allowedIpCidrs       String[]              @default([]) @map("allowed_ip_cidrs")
   /// Phase 118: cụm địa lý (vd PHU_QUOC); chỉ chuyển khách bán vượt sang cơ sở chị em cùng cụm
-  cluster            String?
-  statementLines     BankStatementLine[]
-  forceMajeureEvents ForceMajeureEvent[]
-  defaultVatBp       Int                 @default(800) @map("default_vat_bp")
-  address            String?
+  cluster              String?
+  statementLines       BankStatementLine[]
+  forceMajeureEvents   ForceMajeureEvent[]
+  defaultVatBp         Int                   @default(800) @map("default_vat_bp")
+  address              String?
   /// Tên ngắn trên chip, chọn cơ sở (Boutique, Garden…); trống = tự rút từ mã
-  shortName          String?             @map("short_name")
+  shortName            String?               @map("short_name")
   /// Phase 56: pháp nhân sở hữu / vận hành cơ sở. Trống = công ty chính (company_profile), mặc định cho mọi cơ sở hiện có.
-  organizationId     String?             @map("organization_id") @db.Uuid
-  organization       Organization?       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  status             PropertyStatus      @default(ACTIVE)
-  openedOn           DateTime?           @map("opened_on") @db.Date
-  closedOn           DateTime?           @map("closed_on") @db.Date
+  organizationId       String?               @map("organization_id") @db.Uuid
+  organization         Organization?         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  status               PropertyStatus        @default(ACTIVE)
+  openedOn             DateTime?             @map("opened_on") @db.Date
+  closedOn             DateTime?             @map("closed_on") @db.Date
   /// Phase 30: liên kết đánh giá công khai (Google, Tripadvisor, OTA) mời khách hài lòng để lại đánh giá
-  reviewLinks        Json?               @map("review_links")
-  createdAt          DateTime            @default(now()) @map("created_at")
+  reviewLinks          Json?                 @map("review_links")
+  createdAt            DateTime              @default(now()) @map("created_at")
 
   roomTypes        RoomType[]
   rooms            Room[]
@@ -475,6 +476,8 @@ model Folio {
   status        FolioStatus   @default(OPEN)
   closedAt      DateTime?     @map("closed_at") // mốc để tự xuất hoá đơn máy tính tiền
   createdAt     DateTime      @default(now()) @map("created_at")
+  /// Phase 179: trigger tăng mỗi lần ghi dòng / thanh toán vào folio (khoá dòng folio, giao dịch trả phòng SERIALIZABLE thấy xung đột)
+  postingSeq    BigInt        @default(0) @map("posting_seq")
   property      Property      @relation(fields: [propertyId], references: [id])
   reservation   Reservation?  @relation(fields: [reservationId], references: [id])
   lines         FolioLine[]
@@ -618,28 +621,29 @@ enum OrganizationKind {
 
 /// Phase 56: pháp nhân riêng cho cơ sở (MST, địa chỉ, tài khoản nhận tiền, logo). Cơ sở không gắn = công ty chính.
 model Organization {
-  id              String           @id @default(uuid()) @db.Uuid
+  id                  String               @id @default(uuid()) @db.Uuid
   /// Phase 63: tiền tối thiểu của pháp nhân (cộng các cơ sở thuộc pháp nhân)
-  minCashReserve  BigInt?          @map("min_cash_reserve")
-  code            String           @unique
-  name            String
-  taxCode         String           @unique @map("tax_code")
-  address         String
-  kind            OrganizationKind @default(OWNED)
-  legalRep        String?          @map("legal_rep")
-  phone           String?
-  email           String?
-  bankBin         String?          @map("bank_bin")
-  bankAccountNo   String?          @map("bank_account_no")
-  bankAccountName String?          @map("bank_account_name")
-  logoPath        String?          @map("logo_path") // đường dẫn ảnh trong web /public/brand
+  minCashReserve      BigInt?              @map("min_cash_reserve")
+  code                String               @unique
+  name                String
+  taxCode             String               @unique @map("tax_code")
+  address             String
+  kind                OrganizationKind     @default(OWNED)
+  legalRep            String?              @map("legal_rep")
+  phone               String?
+  email               String?
+  bankBin             String?              @map("bank_bin")
+  bankAccountNo       String?              @map("bank_account_no")
+  bankAccountName     String?              @map("bank_account_name")
+  logoPath            String?              @map("logo_path") // đường dẫn ảnh trong web /public/brand
+  profitSharePartners ProfitSharePartner[] @relation("ProfitSharePartnerOrg")
   /// Đã có tài khoản hoá đơn điện tử, ký hiệu riêng của pháp nhân này: chưa bật thì không xuất hoá đơn cho cơ sở gắn với nó
-  einvoiceReady   Boolean          @default(false) @map("einvoice_ready")
-  isActive        Boolean          @default(true) @map("is_active")
-  createdAt       DateTime         @default(now()) @map("created_at")
-  updatedAt       DateTime         @updatedAt @map("updated_at")
-  updatedBy       String?          @map("updated_by")
-  properties      Property[]
+  einvoiceReady       Boolean              @default(false) @map("einvoice_ready")
+  isActive            Boolean              @default(true) @map("is_active")
+  createdAt           DateTime             @default(now()) @map("created_at")
+  updatedAt           DateTime             @updatedAt @map("updated_at")
+  updatedBy           String?              @map("updated_by")
+  properties          Property[]
 
   @@map("organizations")
 }
@@ -2859,23 +2863,23 @@ model StockDoc {
 }
 
 model StockDocLine {
-  id         String    @id @default(uuid()) @db.Uuid
-  docId      String    @map("doc_id") @db.Uuid
-  lineNo     Int       @map("line_no")
-  itemId     String    @map("item_id") @db.Uuid
-  qty        Decimal   @db.Decimal(19, 4) // kiểm kê: chênh lệch (thực tế − sổ sách), có thể âm
-  unitCost   BigInt    @map("unit_cost")
-  amount     BigInt
-  systemQty  Decimal?  @map("system_qty") @db.Decimal(19, 4)
-  countedQty Decimal?  @map("counted_qty") @db.Decimal(19, 4)
-  poLineId   String?   @map("po_line_id") @db.Uuid
+  id           String    @id @default(uuid()) @db.Uuid
+  docId        String    @map("doc_id") @db.Uuid
+  lineNo       Int       @map("line_no")
+  itemId       String    @map("item_id") @db.Uuid
+  qty          Decimal   @db.Decimal(19, 4) // kiểm kê: chênh lệch (thực tế − sổ sách), có thể âm
+  unitCost     BigInt    @map("unit_cost")
+  amount       BigInt
+  systemQty    Decimal?  @map("system_qty") @db.Decimal(19, 4)
+  countedQty   Decimal?  @map("counted_qty") @db.Decimal(19, 4)
+  poLineId     String?   @map("po_line_id") @db.Uuid
   /// Phase 44: lô nhập (hàng có hạn dùng)
-  lotNo      String?   @map("lot_no")
-  expiryDate DateTime? @map("expiry_date") @db.Date
+  lotNo        String?   @map("lot_no")
+  expiryDate   DateTime? @map("expiry_date") @db.Date
   /// Phase 173: cước + phí cảng phân bổ vào giá nhập (lô hàng ghép ra đảo); giá trị vào kho = amount + freightValue
-  freightValue BigInt  @default(0) @map("freight_value")
-  doc        StockDoc  @relation(fields: [docId], references: [id])
-  item       StockItem @relation(fields: [itemId], references: [id])
+  freightValue BigInt    @default(0) @map("freight_value")
+  doc          StockDoc  @relation(fields: [docId], references: [id])
+  item         StockItem @relation(fields: [itemId], references: [id])
 
   @@index([docId]) // Phase 72: khoá ngoại có chỉ mục
   @@index([itemId]) // Phase 72: khoá ngoại có chỉ mục
@@ -8753,4 +8757,119 @@ model PackagingReturn {
   @@index([supplierId])
   @@index([propertyId, status])
   @@map("packaging_returns")
+}
+
+// ---------------------------------------------------------------- Phase 178: chia lợi nhuận BCC / liên doanh / hợp đồng quản lý
+
+/// Hợp đồng chia lợi nhuận của một cơ sở: phí quản lý (cơ bản + khuyến khích), quỹ FF&E, bù lỗ, tỉ lệ các bên.
+/// Đã có bảng chia chốt thì không sửa điều khoản: kết thúc hợp đồng và lập hợp đồng mới (phụ lục) từ kỳ sau.
+model ProfitShareContract {
+  id                    String                 @id @default(uuid()) @db.Uuid
+  code                  String                 @unique
+  propertyId            String                 @map("property_id")
+  kind                  String                 @default("BCC") // BCC / JV / HMA
+  name                  String
+  startDate             DateTime               @map("start_date") @db.Date
+  endDate               DateTime?              @map("end_date") @db.Date
+  baseFeeBp             Int                    @default(0) @map("base_fee_bp")
+  baseFeeOn             String                 @default("REVENUE") @map("base_fee_on") // REVENUE / GOP
+  incentiveFeeBp        Int                    @default(0) @map("incentive_fee_bp")
+  incentiveHurdleBp     Int                    @default(0) @map("incentive_hurdle_bp")
+  ffeReserveBp          Int                    @default(0) @map("ffe_reserve_bp")
+  /// trừ phần chi phí chung công ty đã phân bổ về cơ sở (bút toán phân bổ) trước khi tính GOP
+  includeCorporateAlloc Boolean                @default(false) @map("include_corporate_alloc")
+  lossCarryForward      Boolean                @default(true) @map("loss_carry_forward")
+  isActive              Boolean                @default(true) @map("is_active")
+  note                  String?
+  createdBy             String                 @map("created_by")
+  createdAt             DateTime               @default(now()) @map("created_at")
+  updatedBy             String?                @map("updated_by")
+  updatedAt             DateTime               @updatedAt @map("updated_at")
+  property              Property               @relation("ProfitShareProperty", fields: [propertyId], references: [id], onDelete: Restrict, map: "profit_share_contracts_property_fk")
+  partners              ProfitSharePartner[]
+  statements            ProfitShareStatement[]
+
+  @@index([propertyId])
+  @@map("profit_share_contracts")
+}
+
+model ProfitSharePartner {
+  id             String                  @id @default(uuid()) @db.Uuid
+  contractId     String                  @map("contract_id") @db.Uuid
+  name           String
+  role           String                  @default("INVESTOR") // OPERATOR / INVESTOR / OWNER
+  organizationId String?                 @map("organization_id") @db.Uuid
+  shareBp        Int                     @map("share_bp")
+  sortOrder      Int                     @default(0) @map("sort_order")
+  contract       ProfitShareContract     @relation(fields: [contractId], references: [id], onDelete: Cascade, map: "profit_share_partners_contract_fk")
+  organization   Organization?           @relation("ProfitSharePartnerOrg", fields: [organizationId], references: [id], onDelete: Restrict, map: "profit_share_partners_org_fk")
+  allocations    ProfitShareAllocation[]
+
+  @@unique([contractId, name])
+  @@index([organizationId])
+  @@map("profit_share_partners")
+}
+
+/// Bảng chia một kỳ (tháng) đã chốt: số liệu sổ cái và điều khoản chép lại tại thời điểm chốt, không sửa (trigger); huỷ có lý do để chốt lại.
+model ProfitShareStatement {
+  id             String                  @id @default(uuid()) @db.Uuid
+  statementNo    String                  @unique @map("statement_no")
+  contractId     String                  @map("contract_id") @db.Uuid
+  propertyId     String                  @map("property_id")
+  period         String // YYYY-MM
+  revenue        BigInt
+  directCost     BigInt                  @map("direct_cost")
+  fixedCost      BigInt                  @map("fixed_cost")
+  corporateAlloc BigInt                  @map("corporate_alloc")
+  gop            BigInt
+  baseFee        BigInt                  @map("base_fee")
+  incentiveFee   BigInt                  @map("incentive_fee")
+  ffeReserve     BigInt                  @map("ffe_reserve")
+  ndp            BigInt
+  lossIn         BigInt                  @map("loss_in")
+  lossUsed       BigInt                  @map("loss_used")
+  lossOut        BigInt                  @map("loss_out")
+  shortfall      BigInt
+  distributable  BigInt
+  terms          Json
+  status         String                  @default("ISSUED") // ISSUED / VOID
+  issuedBy       String                  @map("issued_by")
+  issuedAt       DateTime                @default(now()) @map("issued_at")
+  voidedBy       String?                 @map("voided_by")
+  voidedAt       DateTime?               @map("voided_at")
+  voidReason     String?                 @map("void_reason")
+  contract       ProfitShareContract     @relation(fields: [contractId], references: [id], onDelete: Restrict, map: "profit_share_statements_contract_fk")
+  allocations    ProfitShareAllocation[]
+
+  @@index([contractId, period])
+  @@index([propertyId, period])
+  @@map("profit_share_statements")
+}
+
+model ProfitShareAllocation {
+  id          String               @id @default(uuid()) @db.Uuid
+  statementId String               @map("statement_id") @db.Uuid
+  partnerId   String               @map("partner_id") @db.Uuid
+  partnerName String               @map("partner_name")
+  role        String
+  shareBp     Int                  @map("share_bp")
+  amount      BigInt
+  statement   ProfitShareStatement @relation(fields: [statementId], references: [id], onDelete: Restrict, map: "profit_share_allocations_statement_fk")
+  partner     ProfitSharePartner   @relation(fields: [partnerId], references: [id], onDelete: Restrict, map: "profit_share_allocations_partner_fk")
+
+  @@unique([statementId, partnerId])
+  @@index([partnerId])
+  @@map("profit_share_allocations")
+}
+
+// ---------------------------------------------------------------- Phase 179: khoá tác vụ nền dự phòng khi Redis mất kết nối
+
+/// Khoá thuê (lease) của tác vụ nền trong CSDL: dùng khi Redis lỗi để mỗi tác vụ quét vẫn chỉ chạy ở một máy. Hết hạn thì máy khác lấy lại.
+model JobLease {
+  key       String   @id
+  token     String
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("job_leases")
 }

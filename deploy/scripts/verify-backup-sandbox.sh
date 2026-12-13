@@ -92,5 +92,13 @@ unbal="$(psqlq "SELECT count(*) FROM (SELECT entry_id FROM gl_lines GROUP BY ent
 echo "  bút toán lệch Nợ/Có: $unbal"; [ "$unbal" = 0 ] || fail=1
 dup="$(psqlq "SELECT count(*) FROM (SELECT room_id, night FROM room_nights GROUP BY 1,2 HAVING count(*) > 1) x")"
 echo "  đêm phòng trùng: $dup"; [ "$dup" = 0 ] || fail=1
+# Phase 179: thêm các kiểm tra toàn vẹn dùng chung (backup/integrity-checks.sql)
+if [ -f backup/integrity-checks.sql ]; then
+  while IFS='|' read -r name bad; do
+    [ -n "$name" ] || continue
+    printf '  %-28s %s\n' "$name" "$bad"
+    case "$name" in warn_*) ;; *) [ "$bad" = 0 ] || fail=1 ;; esac
+  done < <(docker exec -i "$ID" psql -U "$PGU" -d "${DB:-postgres}" -tA -F '|' < backup/integrity-checks.sql)
+fi
 [ "$fail" = 0 ] || { echo "LỖI: bản khôi phục không qua kiểm tra"; exit 5; }
 echo "Diễn tập khôi phục OK ($MODE). Container và volume tạm sẽ được xoá."

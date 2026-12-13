@@ -108,7 +108,8 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
         { actor: 'booking-engine', status: ReservationStatus.TENTATIVE, holdExpiresAt: expiresAt },
       );
     });
-    await this.redis.client.set(`hold:${sha(token)}`, res.id, 'EX', HOLD_SECONDS());
+    // Phase 179: Redis lỗi thì vẫn giữ phòng được: mã giữ chỗ còn nằm ở ghi chú đặt phòng (hold:<băm>), tra lại trong CSDL
+    await this.redis.client.set(`hold:${sha(token)}`, res.id, 'EX', HOLD_SECONDS()).catch((e) => this.log.warn(`Redis lỗi khi lưu mã giữ chỗ, dùng CSDL: ${String(e)}`));
     const rate = res.rooms[0].ratePerNight;
     const nights = nightsBetween(dto.checkIn, dto.checkOut).length;
     return { holdToken: token, expiresAt, reservationCode: res.code, roomType: type.name, nights, ratePerNight: rate, total: rate * BigInt(nights) };
@@ -132,7 +133,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async resolve(token: string) {
-    const id = await this.redis.client.get(`hold:${sha(token)}`);
+    const id = await this.redis.client.get(`hold:${sha(token)}`).catch(async () => (await this.prisma.reservation.findFirst({ where: { note: `hold:${sha(token).slice(0, 16)}`, status: ReservationStatus.TENTATIVE }, select: { id: true } }))?.id ?? null);
     const res = id ? await this.prisma.reservation.findUnique({ where: { id }, include: { rooms: true, folios: true } }) : null;
     if (!res || res.status !== ReservationStatus.TENTATIVE || !res.holdExpiresAt || res.holdExpiresAt < new Date()) throw new GoneException('Hết thời gian giữ phòng, vui lòng chọn lại');
     return res;
@@ -167,7 +168,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       await this.audit.log(tx, { actor: 'booking-engine', propertyId: r.propertyId, action: 'reservation.online_confirm', entity: 'reservation', entityId: r.id, before: { status: 'TENTATIVE' }, after: { status: 'CONFIRMED' } });
       return upd;
     });
-    await this.redis.client.del(`hold:${sha(token)}`);
+    await this.redis.client.del(`hold:${sha(token)}`).catch(() => undefined);
     // loa lễ tân (nếu bật đọc tự động): có đặt phòng mới qua web
     void this.voice?.webBooking(out.id);
     this.automation?.fire('RESERVATION_CREATED', out.propertyId, out.id);
@@ -189,7 +190,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
   async release(token: string) {
     const r = await this.resolve(token);
     await this.expire([r.id], 'Khách huỷ giữ chỗ');
-    await this.redis.client.del(`hold:${sha(token)}`);
+    await this.redis.client.del(`hold:${sha(token)}`).catch(() => undefined);
     return { released: true };
   }
 

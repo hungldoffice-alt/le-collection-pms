@@ -16,7 +16,7 @@ import { channelClosureCheckTx } from '../common/channel-closure';
 import { attachAffiliateTx } from '../common/affiliate-attach';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
-import { FolioService } from '../folio/folio.service';
+import { FolioService, lockFoliosTx } from '../folio/folio.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
 import { CreateReservationDto } from './dto';
 import { InventoryService } from './inventory.service';
@@ -344,6 +344,8 @@ export class ReservationsService {
         throw new ConflictException({ statusCode: 409, code: 'OPEN_INCIDENTS', message: `Khách còn ${openIncidents.length} sự cố chưa xử lý: ${openIncidents.map((i) => i.description).slice(0, 3).join('; ')}. Xử lý hoặc xác nhận trên trang đặt phòng trước khi trả phòng.`, incidents: openIncidents });
       // Phase 106: đoàn đã giảm phòng mà số đêm miễn phí (FOC) vượt điều kiện hợp đồng thì chặn quyết toán
       await assertGroupFocTx(tx, res.eventId);
+      // Phase 179: khoá folio trước khi thu và kiểm số dư: lượt thu tiền / ghi phát sinh chạy cùng lúc xong trước, hoặc bị từ chối sau khi đóng
+      const locked = await lockFoliosTx(tx, res.folios.map((f) => f.id));
       // Trả phòng một bước: ghi các khoản thanh toán trước rồi mới kiểm số dư (lỗi thì huỷ toàn bộ)
       for (const p of payments) {
         if (!res.folios.some((f) => f.id === p.folioId)) throw new BadRequestException('Folio không thuộc đặt phòng này');
@@ -352,7 +354,7 @@ export class ReservationsService {
         await this.folio.payTx(tx, { folioId: p.folioId, method: p.method, amount, reference: p.reference, agentId: p.agentId, voucherCode: p.voucherCode, actor });
       }
       for (const f of res.folios) {
-        if (f.status === FolioStatus.CLOSED) continue;
+        if ((locked.get(f.id) ?? f.status) === FolioStatus.CLOSED) continue;
         const bal = await this.folio.balanceTx(tx, f.id);
         if (bal !== 0n) throw new ConflictException(`Folio "${f.label}" còn số dư ${bal} VND`);
       }

@@ -1,24 +1,58 @@
 'use client';
 import { DateInput } from '@/components/pms/date-input';
-import { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
-import { hasOutlets, hasRooms, PROPERTY_ID_RE, PROPERTY_KINDS, PROPERTY_STATUS, PROPERTY_TRANSITIONS, type PropertyStatusCode } from '@lc/shared';
+import { useEffect, useState } from 'react';
+import { Copy, Plus, Trash2 } from 'lucide-react';
+import { BLUEPRINT_GROUP_INFO, BLUEPRINT_GROUPS, BLUEPRINT_ITEM_LABEL, blueprintApplies, hasRooms, PROPERTY_ID_RE, PROPERTY_KINDS, PROPERTY_STATUS, PROPERTY_TRANSITIONS, type PropertyStatusCode } from '@lc/shared';
 import type { PropertySettings } from '@/lib/api';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useConfirm } from '@/components/pms/confirm';
 import { ResultTable, useLongTask } from '@/components/pms/long-task';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { createProperty, setPropertyStatus } from '../actions';
+import { applyBlueprint, createProperty, propertyBlueprint, setPropertyStatus, type BlueprintPreview } from '../actions';
 import { useAct } from '../admin-client';
 
 type RT = { code: string; name: string; maxAdults: string; baseRate: string; rooms: string };
-const COPY: { key: string; label: string; hint: string; when: (kind: string) => boolean }[] = [
-  { key: 'SALES', label: 'Kinh doanh', hint: 'nguồn khách, phân khúc, mã giá, dịch vụ đặc biệt', when: hasRooms },
-  { key: 'FNB', label: 'Nhà hàng', hint: 'điểm bán, sơ đồ bàn, thực đơn', when: hasOutlets },
-  { key: 'SPA', label: 'Spa', hint: 'dịch vụ, phòng trị liệu', when: () => true },
-  { key: 'HR', label: 'Nhân sự', hint: 'ca làm việc', when: () => true },
-];
+/** Phase 177: 7 nhóm thiết lập chép từ cơ sở mẫu (danh mục, quy tắc; không chép sổ sách) */
+const COPY: { key: string; label: string; hint: string; when: (kind: string) => boolean }[] = BLUEPRINT_GROUPS.map((g) => ({ key: g, ...BLUEPRINT_GROUP_INFO[g], when: (kind: string) => blueprintApplies(g, kind) }));
+const itemLabel = (k: string) => BLUEPRINT_ITEM_LABEL[k] ?? k;
+
+/** Số mục từng nhóm ở cơ sở mẫu (xem trước trước khi chép) */
+function useBlueprint(from: string) {
+  const [bp, setBp] = useState<BlueprintPreview | null>(null);
+  useEffect(() => {
+    let live = true;
+    setBp(null);
+    if (from) void propertyBlueprint(from).then((r) => { if (live && r.data) setBp(r.data); });
+    return () => { live = false; };
+  }, [from]);
+  return bp;
+}
+
+/** Ô chọn nhóm kèm số mục ở cơ sở mẫu */
+function GroupPicker({ kind, copy, setCopy, bp }: { kind: string; copy: Set<string>; setCopy: (f: (s: Set<string>) => Set<string>) => void; bp: BlueprintPreview | null }) {
+  return (
+    <div className="space-y-2">
+      <div className="grid gap-1.5 sm:grid-cols-2">
+        {COPY.filter((c) => c.when(kind)).map((c) => {
+          const g = bp?.groups.find((x) => x.group === c.key);
+          return (
+            <label key={c.key} className="flex min-h-10 items-start gap-2 rounded-md border p-2">
+              <input type="checkbox" className="mt-0.5 size-4" checked={copy.has(c.key)} onChange={(e) => setCopy((s) => { const n = new Set(s); if (e.target.checked) n.add(c.key); else n.delete(c.key); return n; })} />
+              <span>
+                <span className="font-medium">{c.label}</span>
+                {g && <span className="ml-1 text-xs tabular-nums text-muted-foreground">({g.total} mục)</span>}
+                <span className="block text-xs text-muted-foreground">{c.hint}</span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {bp && <p className="text-xs text-muted-foreground">Không bao giờ chép: {bp.isolated.join('; ')}. Dùng chung cả chuỗi, không cần chép: {bp.chainShared.qaTemplates} bộ tiêu chuẩn kiểm định, {bp.chainShared.chainTaxRules} quy tắc thuế chung, danh mục hàng kho.</p>}
+    </div>
+  );
+}
+
 const VATS = [0, 500, 800, 1000];
 const blankRt = (): RT => ({ code: '', name: '', maxAdults: '2', baseRate: '', rooms: '' });
 /** Đếm số phòng từ "101-110, 201" để xem trước */
@@ -36,7 +70,8 @@ export function NewPropertyDialog({ templates }: { templates: PropertySettings[]
   const ask = useConfirm();
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ id: 'LE_', name: '', shortName: '', kind: 'HOTEL', address: '', sc: '5', vat: '800', businessDate: '', copyFrom: '', suffix: '' });
-  const [copy, setCopy] = useState<Set<string>>(new Set(['SALES', 'FNB', 'HR']));
+  const [copy, setCopy] = useState<Set<string>>(new Set(['SALES', 'FNB', 'HR', 'FINANCE', 'QA', 'OPS']));
+  const bp = useBlueprint(f.copyFrom);
   const [rts, setRts] = useState<RT[]>([blankRt()]);
   const { pending, note, setErr } = useAct();
   const task = useLongTask();
@@ -89,7 +124,7 @@ export function NewPropertyDialog({ templates }: { templates: PropertySettings[]
         }),
       result: (d) => (
         <div className="space-y-2">
-          <ResultTable rows={[['Mã cơ sở', d.id], ['Số phòng', String(d.rooms)], ...Object.entries(d.copied ?? {}).filter(([, n]) => n).map(([k, n]) => [`Đã chép ${COPY.find((c) => c.key === k)?.label ?? k}`, `${n} mục`] as [string, string])]} />
+          <ResultTable rows={[['Mã cơ sở', d.id], ['Số phòng', String(d.rooms)], ...Object.entries(d.copied ?? {}).filter(([, n]) => n).map(([k, n]) => [`Đã chép: ${itemLabel(k)}`, String(n)] as [string, string])]} />
           <p className="text-sm">Tiếp theo: gán chức danh cho nhân viên tại cơ sở mới, kiểm tra giá rồi bấm Kích hoạt.</p>
         </div>
       ),
@@ -141,16 +176,7 @@ export function NewPropertyDialog({ templates }: { templates: PropertySettings[]
                 <option value="">Không sao chép (dùng danh mục mặc định)</option>
                 {tpl.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
-              {f.copyFrom && (
-                <div className="grid gap-1.5 sm:grid-cols-2">
-                  {COPY.filter((c) => c.when(f.kind)).map((c) => (
-                    <label key={c.key} className="flex min-h-10 items-start gap-2 rounded-md border p-2">
-                      <input type="checkbox" className="mt-0.5 size-4" checked={copy.has(c.key)} onChange={(e) => setCopy((s) => { const n = new Set(s); if (e.target.checked) n.add(c.key); else n.delete(c.key); return n; })} />
-                      <span><span className="font-medium">{c.label}</span><span className="block text-xs text-muted-foreground">{c.hint}</span></span>
-                    </label>
-                  ))}
-                </div>
-              )}
+              {f.copyFrom && <GroupPicker kind={f.kind} copy={copy} setCopy={setCopy} bp={bp} />}
             </fieldset>
 
             {rooms && (
@@ -173,6 +199,72 @@ export function NewPropertyDialog({ templates }: { templates: PropertySettings[]
             )}
             {note}
             <button className={ui.primary} disabled={pending || !valid} onClick={save}>Thêm cơ sở</button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Phase 177: áp mẫu thiết lập cho cơ sở đang thiết lập (tạo trước mà chưa chép, hoặc cần thêm nhóm).
+ * Chỉ thêm mục còn thiếu, không ghi đè; cơ sở đã có sổ sách (đặt phòng, folio, chứng từ) thì máy chủ từ chối.
+ */
+export function ApplyBlueprintDialog({ p, templates }: { p: PropertySettings; templates: PropertySettings[] }) {
+  const ask = useConfirm();
+  const [open, setOpen] = useState(false);
+  const [from, setFrom] = useState('');
+  const [copy, setCopy] = useState<Set<string>>(new Set(['FINANCE', 'QA', 'OPS']));
+  const { pending, note, setErr } = useAct();
+  const task = useLongTask();
+  const bp = useBlueprint(from);
+  const groups = [...copy].filter((g) => blueprintApplies(g as (typeof BLUEPRINT_GROUPS)[number], p.kind));
+  const save = async () => {
+    const ok = await ask({
+      action: 'sys.property_blueprint',
+      subject: `${from} → ${p.name}`,
+      details: [`Nhóm: ${groups.map((g) => BLUEPRINT_GROUP_INFO[g as (typeof BLUEPRINT_GROUPS)[number]].label).join(', ')}`, 'Chỉ thêm mục còn thiếu, mục đã có giữ nguyên.', 'Không chép sổ sách vận hành.'],
+    });
+    if (!ok) return;
+    await task.run({
+      steps: [{ label: 'Kiểm cơ sở còn trống sổ sách', ms: 400 }, { label: `Chép ${groups.length} nhóm từ ${from}`, ms: 1500 }],
+      run: () => applyBlueprint(p.id, from, groups),
+      result: (d) => (
+        <ResultTable rows={[
+          ...Object.entries(d.copied ?? {}).filter(([, n]) => n).map(([k, n]) => [`Đã chép: ${itemLabel(k)}`, String(n)] as [string, string]),
+          ...Object.entries(d.skipped ?? {}).filter(([, n]) => n).map(([k, n]) => [`Đã có, bỏ qua: ${itemLabel(k)}`, String(n)] as [string, string]),
+        ]} />
+      ),
+    });
+  };
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (task.state === 'running') return; setOpen(o); setErr(''); if (!o) task.reset(); }}>
+      <DialogTrigger className={cn(ui.small, 'inline-flex items-center gap-1')}>
+        <Copy className="size-3.5" aria-hidden />
+        Áp mẫu
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Áp mẫu thiết lập cho {p.name}</DialogTitle>
+          <DialogDescription>Chép danh mục, quy tắc từ một cơ sở đang chạy. Cơ sở phải đang thiết lập và chưa có đặt phòng, folio, chứng từ.</DialogDescription>
+        </DialogHeader>
+        {task.state !== 'idle' ? (
+          <div className="space-y-3">
+            {task.view}
+            {task.state !== 'running' && <button className={ui.ghost} onClick={() => { if (task.state === 'error') task.reset(); else setOpen(false); }}>{task.state === 'error' ? 'Chọn lại' : 'Đóng'}</button>}
+          </div>
+        ) : (
+          <div className="space-y-3 text-sm">
+            <label className="block space-y-1">
+              <span className="block">Cơ sở mẫu</span>
+              <select className={ui.input} value={from} onChange={(e) => setFrom(e.target.value)}>
+                <option value="">Chọn cơ sở mẫu</option>
+                {templates.filter((t) => t.id !== p.id && t.status !== 'CLOSED').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </label>
+            {from && <GroupPicker kind={p.kind} copy={copy} setCopy={setCopy} bp={bp} />}
+            {note}
+            <button className={ui.primary} disabled={pending || !from || !groups.length} onClick={save}>Áp mẫu</button>
           </div>
         )}
       </DialogContent>

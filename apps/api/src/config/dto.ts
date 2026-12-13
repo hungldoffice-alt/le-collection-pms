@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { BLUEPRINT_GROUPS, type BlueprintGroup } from '@lc/shared';
 
 const MONEY = /^\d{1,12}$/;
 
@@ -73,11 +74,17 @@ export class CreatePropertyDto {
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) businessDate?: string;
   /** Sao chép thiết lập từ cơ sở có sẵn */
   @IsOptional() @IsString() @MaxLength(30) copyFrom?: string;
-  /** Nhóm thiết lập sao chép: SALES (nguồn khách, phân khúc, mã giá, dịch vụ đặc biệt), FNB (điểm bán, thực đơn), SPA (dịch vụ, phòng trị liệu), HR (ca làm việc) */
-  @IsOptional() @IsIn(['SALES', 'FNB', 'SPA', 'HR'], { each: true }) copy?: ('SALES' | 'FNB' | 'SPA' | 'HR')[];
+  /** Nhóm thiết lập sao chép (Phase 177): SALES, FNB, SPA, HR, FINANCE (thuế, phí phục vụ, tích điểm, bút toán mẫu), QA (khai trương, tuần tra, trực an toàn), OPS (kho phụ, buồng phòng, tin nhắn, tự động, loa, chấm công) */
+  @IsOptional() @IsIn([...BLUEPRINT_GROUPS], { each: true }) copy?: BlueprintGroup[];
   @IsOptional() @ValidateNested({ each: true }) @Type(() => SetupRoomTypeDto) roomTypes?: SetupRoomTypeDto[];
   /** 2 chữ cuối ký hiệu hoá đơn điện tử (vd SR -> 1C26MSR) */
   @IsOptional() @Matches(/^[A-Z]{2}$/, { message: 'Ký hiệu hoá đơn: 2 chữ in hoa' }) einvoiceSuffix?: string;
+}
+
+/** Phase 177: áp mẫu thiết lập cho cơ sở đang thiết lập, chưa có sổ sách */
+export class ApplyBlueprintDto {
+  @IsString() @MaxLength(30) copyFrom: string;
+  @IsArray() @ArrayMinSize(1) @IsIn([...BLUEPRINT_GROUPS], { each: true }) copy: BlueprintGroup[];
 }
 
 export class PropertyStatusDto {

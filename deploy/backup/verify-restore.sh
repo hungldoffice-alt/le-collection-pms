@@ -31,4 +31,13 @@ done
 n="$(psql -d "$db" -tAc "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL")"
 echo "  migrations     $n"
 [ "$fail" = 0 ] || { echo "LỖI: thiếu bảng trong bản sao lưu"; exit 3; }
+# Phase 179: kiểm tra toàn vẹn (sổ cái cân, không trùng đêm phòng / giao dịch ngân hàng, đủ trigger bảo vệ)
+if [ -f "$(dirname "$0")/integrity-checks.sql" ]; then
+  echo "Kiểm tra toàn vẹn:"
+  psql -d "$db" -tA -F ' ' -f "$(dirname "$0")/integrity-checks.sql" | while read -r name bad; do
+    printf '  %-28s %s\n' "$name" "$bad"
+    case "$name" in warn_*) ;; *) [ "$bad" = 0 ] || echo "FAIL $name" ;; esac
+  done | tee /tmp/lc-integrity.txt
+  if grep -q '^FAIL ' /tmp/lc-integrity.txt; then echo "LỖI: bản sao lưu không qua kiểm tra toàn vẹn"; exit 4; fi
+fi
 echo "Diễn tập khôi phục OK ($f)."

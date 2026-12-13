@@ -31,6 +31,17 @@ export function mdrEstimate(amount: bigint, scheme?: string | null, env = proces
   return (amount * BigInt(Math.round(bp)) + 5000n) / 10000n;
 }
 
+/**
+ * Phase 179: khoá các folio (thứ tự theo id, tránh khoá chéo) trước khi kiểm số dư để đóng / trả phòng.
+ * Mỗi lần ghi dòng / thanh toán, trigger CSDL tăng posting_seq của folio (cũng khoá dòng folio), nên việc đóng chờ các lượt ghi đang chạy
+ * xong rồi mới tính số dư; lượt ghi đến sau khi đã đóng bị CSDL từ chối (FOLIO_CLOSED). Trả trạng thái mới nhất của từng folio.
+ */
+export async function lockFoliosTx(tx: Tx, ids: string[]): Promise<Map<string, FolioStatus>> {
+  if (!ids.length) return new Map();
+  const rows = await tx.$queryRaw<{ id: string; status: FolioStatus }[]>`SELECT id::text AS id, status::text AS status FROM folios WHERE id = ANY(${ids}::uuid[]) ORDER BY id FOR UPDATE`;
+  return new Map(rows.map((r) => [r.id, r.status]));
+}
+
 @Injectable()
 export class FolioService {
   constructor(
@@ -226,6 +237,8 @@ export class FolioService {
   /** Giảm trừ trong transaction có sẵn (dùng khi mở lại bill nhà hàng). */
   async rebateTx(tx: Tx, lineId: string, reason: string, amount?: string, actor?: string) {
     {
+      // Phase 179: khoá dòng gốc: giảm trừ / huỷ đồng thời không vượt quá phần còn lại
+      await tx.$queryRaw`SELECT id FROM folio_lines WHERE id = ${lineId}::uuid FOR UPDATE`;
       const orig = await tx.folioLine.findUnique({ where: { id: lineId }, include: { folio: true } });
       if (!orig) throw new NotFoundException('Không có dòng folio');
       const property = await lockPropertyShared(tx, orig.propertyId);
@@ -276,7 +289,7 @@ export class FolioService {
       if (!f) throw new NotFoundException('Không có folio');
       await lockPropertyShared(tx, f.propertyId);
       if (f.reservationId) throw new ConflictException('Folio của đặt phòng đóng khi trả phòng');
-      if (f.status === FolioStatus.CLOSED) throw new ConflictException('Folio đã đóng');
+      if ((await lockFoliosTx(tx, [folioId])).get(folioId) === FolioStatus.CLOSED) throw new ConflictException('Folio đã đóng');
       const bal = await this.balanceTx(tx, folioId);
       if (bal !== 0n) throw new ConflictException(`Folio còn số dư ${bal} VND`);
       const c = await tx.folio.update({ where: { id: folioId }, data: { status: FolioStatus.CLOSED, closedAt: new Date() } });
@@ -315,6 +328,8 @@ export class FolioService {
   /** Huỷ một khoản thu trong ngày (trước Night Audit): ghi khoản âm trỏ về khoản gốc. */
   async voidPayment(folioId: string, paymentId: string, reason: string, actor?: string) {
     return this.prisma.$transaction(async (tx) => {
+      // Phase 179: khoá khoản thu gốc: hai người bấm huỷ cùng lúc không ghi hai dòng hoàn
+      await tx.$queryRaw`SELECT id FROM payments WHERE id = ${paymentId}::uuid FOR UPDATE`;
       const p = await tx.payment.findUnique({ where: { id: paymentId } });
       if (!p || p.folioId !== folioId) throw new NotFoundException('Không có khoản thu này trong folio');
       if (p.reversalOfId) throw new BadRequestException('Không huỷ được dòng huỷ / chuyển');
@@ -340,7 +355,11 @@ export class FolioService {
       if (!src || !dst) throw new NotFoundException('Không có folio');
       if (src.propertyId !== dst.propertyId) throw new BadRequestException('Chỉ chuyển giữa các folio cùng cơ sở');
       const property = await lockPropertyShared(tx, src.propertyId);
-      if (src.status === FolioStatus.CLOSED || dst.status === FolioStatus.CLOSED) throw new ConflictException('Folio đã đóng');
+      // Phase 179: khoá hai folio và các dòng được chuyển (chuyển đồng thời không nhân đôi, không chuyển vào folio vừa đóng)
+      const st = await lockFoliosTx(tx, [src.id, dst.id]);
+      if (st.get(src.id) === FolioStatus.CLOSED || st.get(dst.id) === FolioStatus.CLOSED) throw new ConflictException('Folio đã đóng');
+      if (lineIds.length) await tx.$queryRaw`SELECT id FROM folio_lines WHERE id = ANY(${lineIds}::uuid[]) ORDER BY id FOR UPDATE`;
+      if (paymentIds.length) await tx.$queryRaw`SELECT id FROM payments WHERE id = ANY(${paymentIds}::uuid[]) ORDER BY id FOR UPDATE`;
       const note = (d: string) => `${d}${input.reason ? ` · ${input.reason}` : ''}`;
       let moved = 0;
       let reposted = 0;

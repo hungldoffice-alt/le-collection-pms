@@ -24,6 +24,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-43',
+    date: '2026-12-13',
+    title: 'Nhân bản cơ sở mới, chia lợi nhuận hợp tác, hệ thống chịu lỗi tốt hơn',
+    prs: 'Phase 177–180',
+    items: [
+      { kind: 'Mới', text: 'Thêm cơ sở mới: chọn cơ sở mẫu và các nhóm cần chép (kinh doanh, nhà hàng, spa, ca làm việc, thuế phí, kiểm định an toàn, vận hành). Máy đếm sẵn số mục từng nhóm, chép trong một lần, không chép sổ sách, đặt phòng, kho, công nợ hay lương. Cơ sở đang thiết lập có thêm nút Áp mẫu thiết lập.', roles: [MG] },
+      { kind: 'Lưu ý', text: 'Sau khi chép: quy tắc tự động đang tắt, chấm công chưa có vị trí; rà lại giá, mẫu tin và bật từng quy tắc trước khi khai trương.', roles: [MG] },
+      { kind: 'Mới', text: 'Trang Chia lợi nhuận BCC, liên doanh: lập hợp đồng theo cơ sở với phí quản lý, phí khuyến khích, quỹ FF&E và tỉ lệ các bên. Mỗi tháng máy tính từ sổ cái: doanh thu, GOP, các khoản phí, bù lỗ kỳ trước và số tiền từng bên.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Chốt bảng chia khi tháng đã khoá sổ, theo thứ tự tháng. Đã chốt thì không sửa; sai thì huỷ có lý do (chỉ tháng mới nhất) rồi chốt lại.', roles: [AC, MG] },
+      { kind: 'Thay đổi', text: 'Hệ thống chịu lỗi tốt hơn: khi máy chủ phụ trợ bị gián đoạn, đăng nhập và đặt phòng không bị treo; đóng folio hay trả phòng đúng lúc có người đang thu tiền sẽ không còn để folio đóng mà vẫn còn số dư.' },
+    ],
+  },
+  {
     id: '2026-12-12-42',
     date: '2026-12-13',
     title: 'Hàng ra đảo: gom lô, hàng đi đường, hàng thiếu hỏng, vỏ bao bì',

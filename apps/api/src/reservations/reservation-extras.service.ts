@@ -4,7 +4,7 @@ import { IsoDate, fromDbDate, nightsBetween, toDbDate, hasRooms } from '@lc/shar
 import { randomBytes } from 'crypto';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
-import { FolioService } from '../folio/folio.service';
+import { FolioService, lockFoliosTx } from '../folio/folio.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AddSharerDto, ConfirmWaitlistDto, CopyReservationDto, ExtraBedDto, WaitlistDto } from './dto';
 import { InventoryService } from './inventory.service';
@@ -220,6 +220,7 @@ export class ReservationExtrasService {
       if (occ.isPrimary) throw new BadRequestException('Khách chính trả phòng bằng nút Trả phòng');
       if (occ.leftAt) throw new ConflictException('Khách đã tách trước đó');
       if (occ.folioId) {
+        await lockFoliosTx(tx, [occ.folioId]);
         const bal = await this.folio.balanceTx(tx, occ.folioId);
         if (bal !== 0n) throw new ConflictException(`Folio của khách còn số dư ${bal} VND`);
         await tx.folio.update({ where: { id: occ.folioId }, data: { status: FolioStatus.CLOSED, closedAt: new Date() } });

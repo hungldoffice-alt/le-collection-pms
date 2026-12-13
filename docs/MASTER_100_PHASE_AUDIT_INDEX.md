@@ -2,6 +2,8 @@
 
 Tài liệu này gom 100 phase của chương trình gia cố (đặc tả ngoài, 12/12/2026) thành 5 trụ cột để chủ đầu tư, kiểm toán và đội vận hành tra nhanh: mỗi phase làm gì, nằm ở PR nào, kiểm chứng bằng gì. Chi tiết cơ chế từng kiểm soát xem `docs/SIGNOFF_PHASE_1_20.md` (ma trận kiểm soát, mục "Đã có sẵn", "Không làm").
 
+> Bản đầy đủ 180 phase / 45 phần, được cập nhật tiếp: `docs/MASTER_180_PHASE_AUDIT_INDEX.md`. Tệp này giữ làm lịch sử Phase 1–100.
+
 Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = PR mở, gộp theo đúng thứ tự số trong tiêu đề PR ("[n] gộp sau #x"). Một kiểm soát chỉ ghi Đạt khi có test tự động, ràng buộc CSDL hoặc build.
 
 ## Tổng quan
@@ -215,10 +217,10 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 | 170 | Vận hành nhiều cơ sở | Người trực PCCC / cứu hộ / sơ cứu có chứng chỉ còn hạn mỗi ca theo lịch xếp ca, báo ca thiếu; biên bản diễn tập chỉ thêm, nhắc đến hạn | #128 | Chờ gộp | hardening-44 |
 | 171 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Phiếu an toàn hoá chất gắn mặt hàng kho, báo hoá chất tồn kho chưa có phiếu; đồ bảo hộ bắt buộc theo khu, cấp phát theo người, nhắc hạn thay | #128 | Chờ gộp | hardening-44 |
 | 172 | Bảo mật và kiểm soát | Sổ sự cố / tai nạn lao động: mọi nhân viên báo, điều tra nguyên nhân gốc, hành động khắc phục người khác xác nhận, danh mục việc theo quy định, đóng sổ khoá; báo cáo 6 tháng / năm và LTIFR | #128 | Chờ gộp | hardening-44, vitest phase-169-172 |
-| 173 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Gom nhiều đơn mua đất liền thành một lô hàng ra đảo, chia cước, phí cảng theo khối lượng hoặc giá trị vào giá nhập | PR này | Chờ gộp | hardening-45, vitest phase-173-176 |
-| 174 | Tài chính và thuế | Hàng đi đường TK 151 từ lúc tàu chạy (Có 331 nhà cung cấp, nhà xe) đến lúc dỡ hàng, đối chiếu sổ cái; báo lô trễ giờ đến | PR này | Chờ gộp | hardening-45 |
-| 175 | Bảo mật và kiểm soát | Dỡ hàng đếm đủ / thiếu / hỏng (hỏng cần ảnh), phần thiếu hỏng thành phiếu đòi tiền Nợ 1388 bên chịu, không đội giá vốn; tất toán trừ công nợ, thu tiền, xoá có lý do | PR này | Chờ gộp | hardening-45, vitest phase-173-176 |
-| 176 | Vận hành nhiều cơ sở | Vỏ pallet, phuy có ký quỹ: nhận Nợ 244, gửi trả, nhà cung cấp hoàn hoặc từ chối, mất vỏ; nhắc giữ quá hạn | PR này | Chờ gộp | hardening-45, vitest phase-173-176 |
+| 173 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Gom nhiều đơn mua đất liền thành một lô hàng ra đảo, chia cước, phí cảng theo khối lượng hoặc giá trị vào giá nhập | #130 | Chờ gộp | hardening-45, vitest phase-173-176 |
+| 174 | Tài chính và thuế | Hàng đi đường TK 151 từ lúc tàu chạy (Có 331 nhà cung cấp, nhà xe) đến lúc dỡ hàng, đối chiếu sổ cái; báo lô trễ giờ đến | #130 | Chờ gộp | hardening-45 |
+| 175 | Bảo mật và kiểm soát | Dỡ hàng đếm đủ / thiếu / hỏng (hỏng cần ảnh), phần thiếu hỏng thành phiếu đòi tiền Nợ 1388 bên chịu, không đội giá vốn; tất toán trừ công nợ, thu tiền, xoá có lý do | #130 | Chờ gộp | hardening-45, vitest phase-173-176 |
+| 176 | Vận hành nhiều cơ sở | Vỏ pallet, phuy có ký quỹ: nhận Nợ 244, gửi trả, nhà cung cấp hoàn hoặc từ chối, mất vỏ; nhắc giữ quá hạn | #130 | Chờ gộp | hardening-45, vitest phase-173-176 |
 
 ## Không làm theo quy tắc dự án (tóm tắt)
 
