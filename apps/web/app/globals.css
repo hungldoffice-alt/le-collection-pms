@@ -10,6 +10,9 @@
   :root {
     /* Quy chuẩn thương hiệu 1.0 (12/2026): Teal #0A4C4B, Vàng #C9A24A, Ngà #F4EEDF, Mực #1E2A2A. Tỉ lệ Teal 60 · Ngà 25 · Vàng 10 · Mực 5.
        Vàng chỉ để nhấn (viền, biểu tượng), không làm nền lớn, không làm chữ nhỏ trên nền sáng. Xem docs/BRAND_GUIDELINE.md. */
+    /* Phông đóng gói sẵn (@fontsource-variable, nhập ở app/layout.tsx) */
+    --font-sans: 'Montserrat Variable';
+    --font-serif: 'Cormorant Garamond Variable';
     --color-brand-primary: #0A4C4B;
     --color-brand-primary-hover: #073B3A;
     --color-brand-primary-soft: #E8F1F0;

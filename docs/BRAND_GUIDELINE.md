@@ -30,7 +30,7 @@ Màu đơn vị dùng cho chấm màu, chip lọc, viền trái thẻ, ô có kh
 
 ## Chữ
 
-- **Montserrat** (đã chốt) cho toàn bộ giao diện và bản in: SemiBold 600 tên và tiêu đề, Medium 500 giãn chữ 9% cho nhãn, Regular 400 nội dung và bảng, Bold 700 số điện thoại. Tải qua `next/font` (latin + tiếng Việt). Không có mạng thì rơi về Arial.
+- **Montserrat** (đã chốt) cho toàn bộ giao diện và bản in: SemiBold 600 tên và tiêu đề, Medium 500 giãn chữ 9% cho nhãn, Regular 400 nội dung và bảng, Bold 700 số điện thoại. Phông đóng gói sẵn trong bản build (`@fontsource-variable/montserrat`, giấy phép OFL), không tải từ Google khi build hay khi mở trang; trình duyệt chỉ tải phần chữ cần (latin, tiếng Việt). Máy chưa tải xong thì tạm hiện Arial.
 - **Cormorant Garamond** (đề xuất) chỉ dùng qua lớp `font-serif` cho tiêu đề cảm xúc trên trang khách: lời cảm ơn khi khai nhận phòng trước, tiêu đề khảo sát, số phòng trên trang dịch vụ tại phòng, tiêu đề nâng hạng phòng. Luôn chữ số thẳng hàng (`lining-nums`). Không tải sẵn. Bỏ đề xuất: xoá `font-serif` ở bốn chỗ đó.
 - **Noto Sans KR** đứng sau Montserrat trong danh sách font để chữ Hàn hiện đúng (Le Harmony) nếu máy có cài.
 
