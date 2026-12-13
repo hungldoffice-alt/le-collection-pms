@@ -137,6 +137,10 @@ export interface HkRoom {
   arrival?: { eta: string | null; vip: boolean; earlyCheckIn: boolean } | null;
   /** Khoá cửa đang lỗi (pin yếu, mất tín hiệu): hiện trên thẻ phòng buồng phòng */
   lockFault?: { kind: string; batteryPct: number | null } | null;
+  /** 13/12/2026: phòng vừa trả đã chụp ảnh / quay video kiểm tra từ lúc trả; cơ sở bắt buộc mà chưa kiểm; số lỗi phòng còn đang sửa */
+  precleanDone?: boolean;
+  precleanRequired?: boolean;
+  openDefects?: number;
 }
 export type HkTaskType = 'CHECKOUT_DIRTY' | 'STAY_OVER' | 'DEEP_CLEAN' | 'VILLA_TURNOVER';
 export interface HkCreditWeight { taskType: HkTaskType; label: string; credits: number }
@@ -171,6 +175,8 @@ export interface HotelStatus {
 export interface HkBoard {
   propertyId: string;
   businessDate: string;
+  /** 13/12/2026: kiểm tra phòng trước khi dọn: OFF | OPTIONAL | REQUIRED */
+  precleanMode?: 'OFF' | 'OPTIONAL' | 'REQUIRED';
   summary: { dirty: number; cleaning: number; clean: number; inspected: number; outOfOrder: number };
   rooms: HkRoom[];
 }
@@ -736,3 +742,13 @@ export const INCIDENT_STATUS_VI: Record<IncidentStatus, string> = { OPEN: 'Mới
 
 /** Phase 31: thẻ phòng */
 export interface KeyCredential { id: string; roomNumber: string; provider: string; kind: string; validFrom: string; validUntil: string; status: 'ACTIVE' | 'REVOKED'; issuedBy: string | null; issuedAt: string; revokedAt: string | null; revokeReason: string | null }
+
+/** 13/12/2026: ảnh, video kiểm tra phòng / lỗi phòng */
+export interface HkMediaRef { id: string; video: boolean; mime: string; sizeBytes: number; hasThumb: boolean; purged: boolean; at: string | null }
+export interface HkRoomHistory {
+  room: { id: string; number: string };
+  videoRetentionDays: number;
+  checks: { id: string; businessDate: string; result: 'OK' | 'ISSUES'; note: string | null; checkedBy: string; createdAt: string; reservationId: string | null; media: HkMediaRef[] }[];
+  defects: { id: string; checkId: string | null; category: string; severity: string; location: string | null; note: string; reportedBy: string; createdAt: string; open: boolean; workOrder: { id: string; status: string; doneAt: string | null; doneBy: string | null; resultNote: string | null } | null; media: HkMediaRef[] }[];
+}
+export interface HkRoomCheckSettings { propertyId: string; precleanMode: 'OFF' | 'OPTIONAL' | 'REQUIRED'; videoRetentionDays: number; updatedBy: string | null; updatedAt: string | null }

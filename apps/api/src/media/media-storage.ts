@@ -7,6 +7,8 @@ import type { MediaMime } from '@lc/shared';
 /** Phase 82: thư mục kho ảnh (volume Docker ./media). Không nằm trong CSDL để bản sao lưu CSDL không phình to. */
 export const mediaRoot = () => process.env.MEDIA_DIR || path.resolve(process.cwd(), 'media');
 export const mediaMaxBytes = () => Math.max(100_000, Number(process.env.MEDIA_MAX_BYTES) || 10 * 1024 * 1024);
+/** 13/12/2026: video kiểm tra phòng, báo lỗi phòng (30 giây ≈ 5 MB ở bitrate đề nghị; iPhone quay MOV có thể to hơn) */
+export const mediaVideoMaxBytes = () => Math.min(200 * 1024 * 1024, Math.max(1024 * 1024, Number(process.env.MEDIA_VIDEO_MAX_BYTES) || 40 * 1024 * 1024));
 const THUMB_W = () => Math.min(1200, Math.max(120, Number(process.env.MEDIA_THUMB_WIDTH) || 480));
 
 /** Ghép đường dẫn an toàn: khoá chỉ gồm chữ, số, gạch, chấm, gạch chéo; không ra ngoài thư mục gốc. */
@@ -131,3 +133,5 @@ export async function copyToCold(key: string, sha256: string, hash: (b: Uint8Arr
 }
 
 export const removeHot = (key: string) => fs.rm(mediaPath(key), { force: true });
+/** Xoá tệp ở kho lạnh (video hết hạn giữ đã chuyển lạnh) */
+export const removeCold = (key: string) => fs.rm(coldPath(key), { force: true });

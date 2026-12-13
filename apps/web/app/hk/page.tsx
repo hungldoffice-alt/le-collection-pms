@@ -28,6 +28,7 @@ export default async function HkPage({ searchParams }: { searchParams: { propert
   const canInspect = me.roles.some((r) => (r.propertyId === null || r.propertyId === pid) && ['HOUSEKEEPING', 'MANAGER', 'ADMIN'].includes(r.role));
   const canLost = hasPermAt(me, 'HK.LOSTFOUND', pid);
   const canCharge = hasPermAt(me, 'HK.CHECKOUT.INSPECT', pid);
+  const canCheck = hasPermAt(me, 'HK.ROOMCHECK', pid);
   const inspections = await api<PendingInspection[]>(`/properties/${pid}/checkout-inspections`).catch(() => [] as PendingInspection[]);
   const filter = FILTERS.find((f) => f === searchParams.status);
   const q = (o: Record<string, string>) => '?' + new URLSearchParams({ property: pid, ...(onlyMine ? {} : { all: '1' }), ...(filter ? { status: filter } : {}), ...o }).toString();
@@ -73,7 +74,7 @@ export default async function HkPage({ searchParams }: { searchParams: { propert
       )}
       {shown.length === 0 && filter ? <EmptyState title="Không có phòng nào ở mục này" /> : board.rooms.length === 0 ? <EmptyState title={onlyMine ? 'Hôm nay chưa có phòng nào giao cho bạn' : 'Không có phòng cần xử lý'} description={onlyMine ? 'Xem tất cả phòng để nhận thêm việc, hoặc báo trưởng bộ phận phân công.' : undefined} /> : (
         <ul className="space-y-3">
-          {shown.map((r) => <RoomCard key={r.id} r={r} canInspect={canInspect} propertyId={pid} canLost={canLost} />)}
+          {shown.map((r) => <RoomCard key={r.id} r={r} canInspect={canInspect} propertyId={pid} canLost={canLost} canCheck={canCheck} precleanMode={board.precleanMode} />)}
         </ul>
       )}
       {/* Chuyển phạm vi ở đáy màn hình: vùng ngón cái */}

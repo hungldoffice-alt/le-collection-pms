@@ -1,10 +1,11 @@
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
-import type { HkBoard, HkCreditWeight, HkStaff, Me, Property } from '@/lib/api';
+import type { HkBoard, HkCreditWeight, HkRoomCheckSettings, HkStaff, Me, Property } from '@/lib/api';
 import { hasPermAt } from '@/lib/perm';
 import { AutoRefresh } from '../room-card';
 import { CreditWeights } from './credit-weights';
+import { RoomCheckSettings } from './room-check-settings';
 import { api, ApiError } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
@@ -24,12 +25,14 @@ export default async function HkAssignPage({ searchParams }: { searchParams: { p
   let board: HkBoard | null = null;
   let staff: HkStaff[] = [];
   let weights: HkCreditWeight[] = [];
+  let rc: HkRoomCheckSettings | null = null;
   let err = '';
   try {
-    [board, staff, weights] = await Promise.all([
+    [board, staff, weights, rc] = await Promise.all([
       api<HkBoard>(`/properties/${pid}/housekeeping`),
       api<HkStaff[]>(`/properties/${pid}/housekeeping/staff`),
       api<HkCreditWeight[]>(`/properties/${pid}/housekeeping/credits`).catch(() => [] as HkCreditWeight[]),
+      api<HkRoomCheckSettings>(`/properties/${pid}/hk/settings`).catch(() => null),
     ]);
   } catch (e) {
     err = e instanceof ApiError ? (Array.isArray(e.message) ? e.message.join(', ') : e.message) : 'Không tải được buồng phòng';
@@ -43,6 +46,7 @@ export default async function HkAssignPage({ searchParams }: { searchParams: { p
       <AutoRefresh propertyId={pid} />
       {board && <AssignClient propertyId={pid} rooms={board.rooms} staff={staff} />}
       {weights.length > 0 && <CreditWeights key={pid} propertyId={pid} items={weights} canEdit={hasPermAt(me, 'HK.CREDIT', pid)} />}
+      {rc && <RoomCheckSettings key={`rc-${pid}`} s={rc} canEdit={hasPermAt(me, 'HK.ROOMCHECK.CONFIG', pid)} />}
     </div>
   );
 }
