@@ -1,19 +1,37 @@
 'use client';
 import { fmtDate } from '@lc/shared';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { markReleaseSeenAction } from '@/app/shell-actions';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { ReleaseNote } from '@/lib/release-notes';
 import { ui } from '@/lib/ui';
 
 const dmy = (s: string | null | undefined) => fmtDate(s);
+const SEEN_KEY = 'lc-whats-new-seen';
 
 /** Hộp "Có gì mới": hiện một lần sau mỗi lần cập nhật máy, chỉ các mục liên quan đến vai trò của người dùng */
 export function WhatsNew({ notes, latest }: { notes: ReleaseNote[]; latest: string }) {
-  const [open, setOpen] = useState(notes.length > 0);
+  // Mở sau khi tải trang (không mở lúc dựng ở máy chủ). Đã bấm Đã hiểu cho bản này trong phiên thì không mở lại,
+  // kể cả khi máy chủ chưa ghi nhận kịp (mất mạng, lỗi), để hộp không hiện lại ở mọi trang.
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!notes.length) return;
+    let seen = '';
+    try {
+      seen = window.sessionStorage.getItem(SEEN_KEY) ?? '';
+    } catch {
+      seen = '';
+    }
+    if (seen !== latest) setOpen(true);
+  }, [notes.length, latest]);
   const close = () => {
     setOpen(false);
+    try {
+      window.sessionStorage.setItem(SEEN_KEY, latest);
+    } catch {
+      /* trình duyệt chặn lưu trữ: vẫn dựa vào máy chủ */
+    }
     void markReleaseSeenAction(latest);
   };
   if (!notes.length) return null;

@@ -77,3 +77,4 @@ export * from './promo-abuse';
 export * from './water-trace';
 export * from './key-person';
 export * from './risk-heatmap';
+export * from './release-id';
