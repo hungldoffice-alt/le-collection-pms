@@ -194,7 +194,7 @@ export function MediaCapture({ propertyId, roomId, kind, items, onChange, allowV
   return (
     <div className="space-y-2">
       {items.length > 0 && (
-        <ul className="grid grid-cols-4 gap-2">
+        <ul className="grid grid-cols-4 gap-2 lg:grid-cols-6">
           {items.map((i) => (
             <li key={i.key} className="relative aspect-square overflow-hidden rounded-md border bg-muted">
               {i.video ? <video src={i.preview} muted playsInline preload="metadata" className="h-full w-full object-cover" /> : <img src={i.preview} alt="" className="h-full w-full object-cover" />}
@@ -220,7 +220,8 @@ export function MediaCapture({ propertyId, roomId, kind, items, onChange, allowV
         <div className="flex gap-2">
           <button type="button" disabled={full} className={cn(ui.primary, 'flex-1 gap-1.5')} onClick={() => photoIn.current?.click()}>
             <Camera className="size-4" aria-hidden />
-            Chụp ảnh
+            {/* Máy tính không có camera sau: nút mở hộp chọn tệp */}
+            <span className="lg:hidden">Chụp ảnh</span><span className="hidden lg:inline">Chụp / chọn ảnh</span>
           </button>
           {allowVideo && (
             <button type="button" disabled={full || videos >= HK_MAX_VIDEOS} className={cn(ui.ghost, 'flex-1 gap-1.5')} onClick={() => (liveVideoOk() ? setLive(true) : videoIn.current?.click())}>

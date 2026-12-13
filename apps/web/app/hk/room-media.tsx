@@ -90,7 +90,7 @@ export function RoomCheckSheet({ room, propertyId, onClose, onSaved, thenLabel }
     });
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg lg:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Kiểm tra phòng {room.number} trước khi dọn</DialogTitle>
           <DialogDescription>Chụp toàn cảnh, giường, phòng tắm, minibar; quay video ngắn nếu cần. Ghi lại đồ khách để quên, vết bẩn, hư hỏng trước khi đụng vào.</DialogDescription>
@@ -152,7 +152,7 @@ export function DefectSheet({ room, propertyId, onClose, onSaved }: { room: Room
     });
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg lg:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Báo lỗi phòng {room.number}</DialogTitle>
           <DialogDescription>Chụp rõ chỗ hỏng. Báo xong, kỹ thuật nhận phiếu sửa chữa kèm ảnh; lỗi nặng được ưu tiên.</DialogDescription>
@@ -175,7 +175,7 @@ const fileUrl = (pid: string, id: string, thumb = false) => `/hk/media/${id}?${n
 
 function Thumbs({ media, pid, open, retention }: { media: HkMediaRef[]; pid: string; open: (m: HkMediaRef) => void; retention: number }) {
   return (
-    <div className="grid grid-cols-5 gap-1">
+    <div className="grid grid-cols-5 gap-1 lg:grid-cols-8">
       {media.map((m) =>
         m.purged ? (
           <div key={m.id} className="grid aspect-square place-items-center rounded bg-muted p-1 text-center text-2xs leading-tight text-muted-foreground">{m.video ? `Video đã xoá sau ${retention} ngày` : 'Đã xoá'}</div>
@@ -203,7 +203,7 @@ export function RoomHistorySheet({ room, propertyId, onClose }: { room: Room; pr
   }, [propertyId, room.id]);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg lg:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Ảnh, video phòng {room.number}</DialogTitle>
           <DialogDescription>Kiểm tra trước khi dọn và lỗi phòng 30 ngày gần nhất. Mỗi lần mở ảnh gốc được ghi nhật ký.</DialogDescription>
