@@ -1,5 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
+import type { BlueprintResult } from '@lc/shared';
 import type { UserAccess } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 
@@ -47,6 +48,17 @@ export type NewProperty = {
   roomTypes?: { code: string; name: string; maxAdults: number; baseRate: string; rooms?: string }[];
 };
 export const createProperty = (body: NewProperty) => run(() => send<{ id: string; rooms: number; copied: Record<string, number> }>('/config/properties', 'POST', body));
+/** Phase 177: mẫu thiết lập của một cơ sở (số mục từng nhóm) và áp mẫu cho cơ sở đang thiết lập */
+export type BlueprintPreview = { property: { id: string; name: string; kind: string; status: string }; groups: { group: string; label: string; hint: string; items: Record<string, number>; total: number }[]; chainShared: { qaTemplates: number; chainTaxRules: number }; isolated: string[] };
+export const propertyBlueprint = async (id: string) => {
+  try {
+    return { data: await api<BlueprintPreview>(`/config/properties/${id}/blueprint`) };
+  } catch (e) {
+    if (e instanceof ApiError) return { error: Array.isArray(e.message) ? e.message.join(', ') : e.message };
+    throw e;
+  }
+};
+export const applyBlueprint = (id: string, copyFrom: string, copy: string[]) => run(() => send<BlueprintResult>(`/config/properties/${id}/blueprint`, 'POST', { copyFrom, copy }));
 export const setPropertyStatus = (id: string, status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED', reason: string) => run(() => send(`/config/properties/${id}/status`, 'POST', { status, reason }));
 
 /** Phase 56: pháp nhân riêng theo cơ sở */

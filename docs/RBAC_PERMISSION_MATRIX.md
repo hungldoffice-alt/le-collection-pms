@@ -307,6 +307,8 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 13/12/2026). Chức danh c
 | `FIN.WORKING_CAPITAL` | Vốn lưu động theo pháp nhân: số ngày thu tiền (DSO), tồn kho (DIO), trả tiền (DPO), chu kỳ tiền mặt (CCC), cảnh báo | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GOV.RISK` | Sổ rủi ro doanh nghiệp và bản đồ nhiệt (khả năng × ảnh hưởng) theo cơ sở, pháp nhân | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GOV.RISK.EDIT` | Ghi rủi ro nhập tay, rà soát, đóng rủi ro | ✓ |  |  |  |  |  |  |  |  |
+| `FIN.PROFIT_SHARE` | Chia lợi nhuận hợp đồng BCC / liên doanh / quản lý: xem hợp đồng, thác chia tạm tính (doanh thu → GOP → phí quản lý → quỹ FF&E → phần các bên), bảng chia đã chốt | ✓ |  | ✓ |  |  |  |  |  |  |
+| `FIN.PROFIT_SHARE.EDIT` | Lập, kết thúc hợp đồng chia lợi nhuận; chốt bảng chia kỳ đã khoá sổ, huỷ bảng chia có lý do |  |  | ✓ |  |  |  |  |  |  |
 | `HK.LOCK` | Khoá cửa thông minh: khai khoá theo phòng, nhập pin / tín hiệu, xử lý xong lỗi khoá để phòng được xếp lại | ✓ |  |  | ✓ |  |  |  |  |  |
 | `TAX.PROVISION` | Dự phòng thuế: GTGT phải nộp từng kỳ, TNDN tạm tính luỹ kế, khoản điều chỉnh chi phí không được trừ, giữ tiền nộp thuế trong dòng tiền 13 tuần | ✓ |  | ✓ |  |  |  |  |  |  |
 | `PROP.READINESS` | Danh mục sẵn sàng khai trương cơ sở mới: đánh dấu xong kèm bằng chứng (giấy phép, PCCC, ANTT, VSATTP, chạy thử PMS / OTA / VietQR); quản trị toàn chuỗi ký | ✓ |  | ✓ |  |  |  |  |  | ✓ |

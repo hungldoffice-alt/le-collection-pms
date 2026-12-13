@@ -84,3 +84,5 @@ export * from './guest-journey';
 export * from './hse';
 export * from './brand';
 export * from './freight';
+export * from './blueprint';
+export * from './profit-share';

@@ -296,6 +296,8 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'FIN.WORKING_CAPITAL', module: 'BO', label: 'Vốn lưu động theo pháp nhân: số ngày thu tiền (DSO), tồn kho (DIO), trả tiền (DPO), chu kỳ tiền mặt (CCC), cảnh báo', smile: '-', roles: [AC, MG] },
   { code: 'GOV.RISK', module: 'BO', label: 'Sổ rủi ro doanh nghiệp và bản đồ nhiệt (khả năng × ảnh hưởng) theo cơ sở, pháp nhân', smile: '-', roles: [MG, AC] },
   { code: 'GOV.RISK.EDIT', module: 'BO', label: 'Ghi rủi ro nhập tay, rà soát, đóng rủi ro', smile: '-', roles: [MG], requiresAuditLog: true },
+  { code: 'FIN.PROFIT_SHARE', module: 'BO', label: 'Chia lợi nhuận hợp đồng BCC / liên doanh / quản lý: xem hợp đồng, thác chia tạm tính (doanh thu → GOP → phí quản lý → quỹ FF&E → phần các bên), bảng chia đã chốt', smile: '-', roles: [AC, MG] },
+  { code: 'FIN.PROFIT_SHARE.EDIT', module: 'BO', label: 'Lập, kết thúc hợp đồng chia lợi nhuận; chốt bảng chia kỳ đã khoá sổ, huỷ bảng chia có lý do', smile: '-', roles: [AC], sensitive: true, requiresAuditLog: true },
   { code: 'HK.LOCK', module: 'HK', label: 'Khoá cửa thông minh: khai khoá theo phòng, nhập pin / tín hiệu, xử lý xong lỗi khoá để phòng được xếp lại', smile: '-', roles: [HK, MG], requiresAuditLog: true },
   { code: 'TAX.PROVISION', module: 'BO', label: 'Dự phòng thuế: GTGT phải nộp từng kỳ, TNDN tạm tính luỹ kế, khoản điều chỉnh chi phí không được trừ, giữ tiền nộp thuế trong dòng tiền 13 tuần', smile: '-', roles: [AC, MG], requiresAuditLog: true },
   { code: 'PROP.READINESS', module: 'SYS', label: 'Danh mục sẵn sàng khai trương cơ sở mới: đánh dấu xong kèm bằng chứng (giấy phép, PCCC, ANTT, VSATTP, chạy thử PMS / OTA / VietQR); quản trị toàn chuỗi ký', smile: '-', roles: [MG, AC, HRr], requiresAuditLog: true },

@@ -170,6 +170,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/accounting/bank-recon', label: 'Đối soát ngân hàng', icon: Scale, roles: [AC, MG] },
       { href: '/accounting/cash-forecast', label: 'Dự báo dòng tiền 13 tuần', icon: Waves, roles: [AC, MG] },
       { href: '/accounting/brand-fees', label: 'Phí thương hiệu, quản lý', icon: Stamp, roles: [AC, MG] },
+      { href: '/accounting/profit-share', label: 'Chia lợi nhuận BCC, liên doanh', icon: Handshake, roles: [AC, MG], perm: 'FIN.PROFIT_SHARE' },
       { href: '/strategy/feasibility', label: 'Mô phỏng mở cơ sở mới', icon: Calculator, roles: [MG, AC] },
       { href: '/ar', label: 'Công nợ phải thu', icon: HandCoins, roles: [AC, MG, SA] },
       { href: '/ar/dunning', label: 'Tuổi nợ, nhắc nợ, khoá tín dụng', icon: AlarmClock, roles: [AC, MG, SA] },

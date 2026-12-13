@@ -85,7 +85,8 @@ export class HealthController {
       uptimeSec: Math.round(process.uptime()),
       time: new Date().toISOString(),
       alerts,
-      checks: { db: strip(db), redis: strip(redis), pool, memory, disks },
+      // Phase 179: số lần đã dùng đường dự phòng khi Redis lỗi (đếm tần suất trong bộ nhớ, khoá tác vụ nền trong CSDL)
+      checks: { db: strip(db), redis: { ...strip(redis), fallbacks: this.redis.fallbacks, lastErrorAt: this.redis.lastError?.at ?? null }, pool, memory, disks },
     };
   }
 

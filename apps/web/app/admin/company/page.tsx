@@ -7,7 +7,7 @@ import { CompanyForm, SeriesForm } from '../../invoices/invoices-client';
 import type { Company, Series } from '../../invoices/types';
 import { PropertyDialog } from './property-client';
 import { AssignOrganization, OrganizationDialog, type OrgList } from './organizations';
-import { NewPropertyDialog, PropertyStatusActions } from './new-property';
+import { ApplyBlueprintDialog, NewPropertyDialog, PropertyStatusActions } from './new-property';
 import { PROPERTY_KINDS, PROPERTY_STATUS } from '@lc/shared';
 import { cn } from '@/lib/utils';
 
@@ -52,7 +52,7 @@ export default async function CompanyPage() {
                   <td className="px-3 py-2 text-right tabular-nums">{p.serviceChargeBp / 100}%</td>
                   <td className="px-3 py-2 text-right tabular-nums">{p.defaultVatBp / 100}%</td>
                   <td className="px-3 py-2 tabular-nums">{p.businessDate.slice(0, 10).split('-').reverse().join('/')}</td>
-                  <td className="px-3 py-2 text-right"><span className="inline-flex flex-wrap justify-end gap-1">{p.status !== 'CLOSED' && hasPermAt(me, 'SYS.CONFIG.COMPANY', p.id) && <PropertyDialog p={p} />}{chainAdmin && <PropertyStatusActions p={p} />}</span></td>
+                  <td className="px-3 py-2 text-right"><span className="inline-flex flex-wrap justify-end gap-1">{p.status !== 'CLOSED' && hasPermAt(me, 'SYS.CONFIG.COMPANY', p.id) && <PropertyDialog p={p} />}{chainAdmin && p.status === 'SETUP' && <ApplyBlueprintDialog p={p} templates={props} />}{chainAdmin && <PropertyStatusActions p={p} />}</span></td>
                 </tr>
               ))}
             </tbody>

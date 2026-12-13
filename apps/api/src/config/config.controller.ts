@@ -4,7 +4,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
 import { ConfigService } from './config.service';
 import { PropertySetupService } from './property-setup.service';
-import { AuditQuery, CreatePropertyDto, CreateRoomDto, CreateRoomTypeDto, PropertyStatusDto, UpdatePropertyDto, UpdateRoomDto, UpdateRoomTypeDto } from './dto';
+import { ApplyBlueprintDto, AuditQuery, CreatePropertyDto, CreateRoomDto, CreateRoomTypeDto, PropertyStatusDto, UpdatePropertyDto, UpdateRoomDto, UpdateRoomTypeDto } from './dto';
 
 const MG = [Role.MANAGER];
 
@@ -27,6 +27,20 @@ export class ConfigController {
   @Post('config/properties/:propertyId/status')
   setPropertyStatus(@Param('propertyId') pid: string, @Body() dto: PropertyStatusDto, @CurrentUser() u: AuthUser) {
     return this.setup.setStatus(pid, dto, u);
+  }
+
+  /** Phase 177: xem trước mẫu thiết lập của một cơ sở (số mục từng nhóm, phần dùng chung chuỗi, sổ sách không chép) */
+  @Allow([Role.ADMIN], 'any')
+  @Get('config/properties/:propertyId/blueprint')
+  blueprint(@Param('propertyId') pid: string, @CurrentUser() u: AuthUser) {
+    return this.setup.blueprint(pid, u);
+  }
+
+  /** Phase 177: áp mẫu từ cơ sở khác cho cơ sở đang thiết lập, chưa có sổ sách (chỉ thêm mục còn thiếu) */
+  @Allow([Role.ADMIN], 'any')
+  @Post('config/properties/:propertyId/blueprint')
+  applyBlueprint(@Param('propertyId') pid: string, @Body() dto: ApplyBlueprintDto, @CurrentUser() u: AuthUser) {
+    return this.setup.applyBlueprint(pid, dto, u);
   }
 
   /** Danh mục cơ sở kèm phí phục vụ, thuế mặc định (quản lý xem, quyền SYS.CONFIG.COMPANY sửa) */
