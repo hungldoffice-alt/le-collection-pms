@@ -10,6 +10,7 @@ import { InventoryService } from './inventory.service';
 import { PriceGuardService } from './price-guard';
 import { RebalanceService } from './rebalance';
 import { orderTotalOf, rfqCheckTx } from './rfq';
+import { specCheckTx } from './brand-spec';
 
 const D = Prisma.Decimal;
 
@@ -81,6 +82,20 @@ export class PurchasingService {
     if (transfer.length && !override) {
       throw new ConflictException({ statusCode: 409, code: 'TRANSFER_AVAILABLE', message: `Cơ sở cùng cụm còn hàng chuyển được: ${transfer.map((t) => `${t.code} ${t.transferable} ${t.unit} (${t.from.map((f) => f.propertyName).join(', ')})`).join('; ')}. Đề xuất điều chuyển trước, hoặc ghi lý do mua ngoài`, items: transfer });
     }
+    // Phase 147: dự án cải tạo phải cùng cơ sở và còn đang làm
+    const capexId = dto.capexProjectId ?? null;
+    if (capexId) {
+      const cp = await this.prisma.capexProject.findUnique({ where: { id: capexId }, select: { propertyId: true, status: true, code: true } });
+      if (!cp || cp.propertyId !== dto.propertyId) throw new BadRequestException('Dự án cải tạo không thuộc cơ sở này');
+      if (cp.status === 'COMPLETED' || cp.status === 'CANCELLED') throw new ConflictException({ statusCode: 409, code: 'CAPEX_CLOSED', message: `Dự án ${cp.code} đã ${cp.status === 'COMPLETED' ? 'hoàn thành' : 'huỷ'}: không lập thêm yêu cầu mua` });
+    }
+    // Phase 147: đối chiếu danh mục quy chuẩn thương hiệu; mua cho dự án cải tạo mà lệch quy chuẩn phải ghi lý do và chờ người có quyền duyệt lệch
+    const spec = await specCheckTx(this.prisma, dto.lines.map((l) => l.itemId));
+    const off = dto.lines.map((l) => ({ itemId: l.itemId, ...spec.get(l.itemId)! })).filter((x) => x.status === 'OFF_SPEC');
+    const offReason = dto.offSpecReason?.trim() || null;
+    if (capexId && off.length && !offReason) {
+      throw new ConflictException({ statusCode: 409, code: 'OFF_SPEC_ITEMS', message: `Mặt hàng lệch quy chuẩn thương hiệu: ${off.map((o) => `${o.code} ${o.name}${o.brandSpecCode ? ` (quy chuẩn ${o.brandSpecCode} đã ngừng)` : ` (chưa gắn quy chuẩn ${o.specCategory ?? ''})`}`).join('; ')}. Chọn mặt hàng đúng quy chuẩn, hoặc ghi lý do để người có quyền duyệt lệch`, items: off });
+    }
     const id = await this.prisma.$transaction(async (tx) => {
       // Phase 113: kiểm ngân sách bộ phận trước khi chi; vượt thì chờ ban giám đốc duyệt vượt
       await lockBudgetTx(tx, dto.propertyId, dto.department);
@@ -93,12 +108,14 @@ export class PurchasingService {
           requestNo, propertyId: dto.propertyId, department: dto.department, neededBy: dto.neededBy ? toDbDate(dto.neededBy) : null, note: dto.note ?? null, requestedBy: u.username, status,
           estTotal: est.total, budgetCheck: { ...budgetSnapshot(verdict, bd), unpricedLines: est.unpriced },
           ...(transfer.length ? { transferCheck: transfer as unknown as Prisma.InputJsonValue, transferOverrideBy: u.username, transferOverrideReason: override } : {}),
-          lines: { create: dto.lines.map((l) => ({ itemId: l.itemId, qty: new D(l.qty), estPrice: l.estPrice ? BigInt(l.estPrice) : null, note: l.note ?? null })) },
+          capexProjectId: capexId, offSpecLines: off.length, offSpecReason: off.length ? offReason : null,
+          lines: { create: dto.lines.map((l) => ({ itemId: l.itemId, qty: new D(l.qty), estPrice: l.estPrice ? BigInt(l.estPrice) : null, note: l.note ?? null, specStatus: spec.get(l.itemId)?.status ?? 'NOT_GOVERNED', brandSpecId: spec.get(l.itemId)?.brandSpecId ?? null })) },
         },
       });
       await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'purchase_request.create', entity: 'purchase_request', entityId: r.id, after: { requestNo, lines: dto.lines.length, estTotal: est.total.toString(), budget: verdict.configured ? (verdict.ok ? 'OK' : 'OVER') : 'NONE' } });
       if (!verdict.ok) await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'purchase_request.budget_hold', entity: 'purchase_request', entityId: r.id, after: budgetSnapshot(verdict, bd) });
       if (transfer.length) await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'purchase_request.transfer_override', entity: 'purchase_request', entityId: r.id, after: { reason: override, items: transfer } });
+      if (off.length) await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'purchase_request.off_spec', entity: 'purchase_request', entityId: r.id, after: { capexProjectId: capexId, reason: offReason, items: off.map((o) => ({ code: o.code, brandSpecCode: o.brandSpecCode, specCategory: o.specCategory })) } });
       return r.id;
     });
     return this.request(u, id);
@@ -111,6 +128,7 @@ export class PurchasingService {
     if (r.requestedBy === u.username && !u.roles.some((x) => x.role === Role.ADMIN)) throw new ForbiddenException('Không tự duyệt yêu cầu do mình lập');
     if (dto.decision === 'REJECT' && !dto.note?.trim()) throw new BadRequestException('Từ chối cần ghi lý do');
     if (r.status === PurchaseRequestStatus.BUDGET_OVERRIDE_REQUIRED) throw new ConflictException({ statusCode: 409, code: 'BUDGET_OVERRIDE_REQUIRED', message: 'Yêu cầu vượt ngân sách bộ phận: chờ ban giám đốc duyệt vượt' });
+    const waive = dto.decision === 'APPROVE' && this.offSpecGate(r, u);
     let status: PurchaseRequestStatus = dto.decision === 'APPROVE' ? PurchaseRequestStatus.APPROVED : PurchaseRequestStatus.REJECTED;
     await this.prisma.$transaction(async (tx) => {
       // Phase 113: kiểm lại lúc duyệt (các yêu cầu khác có thể đã dùng hết ngân sách từ lúc lập)
@@ -126,9 +144,10 @@ export class PurchasingService {
       }
       const n = await tx.purchaseRequest.updateMany({
         where: { id, status: PurchaseRequestStatus.SUBMITTED },
-        data: status === PurchaseRequestStatus.BUDGET_OVERRIDE_REQUIRED ? { status, budgetCheck: snapshot } : { status, decidedBy: u.username, decidedAt: new Date(), decisionNote: dto.note ?? null },
+        data: status === PurchaseRequestStatus.BUDGET_OVERRIDE_REQUIRED ? { status, budgetCheck: snapshot } : { status, decidedBy: u.username, decidedAt: new Date(), decisionNote: dto.note ?? null, ...(waive && status === PurchaseRequestStatus.APPROVED ? { offSpecWaivedBy: u.username, offSpecWaivedAt: new Date() } : {}) },
       });
       if (n.count !== 1) throw new ConflictException('Yêu cầu không còn ở trạng thái chờ duyệt');
+      if (waive && status === PurchaseRequestStatus.APPROVED) await this.audit.log(tx, { actor: u.username, propertyId: r.propertyId, action: 'purchase_request.off_spec_waive', entity: 'purchase_request', entityId: id, after: { offSpecLines: r.offSpecLines, reason: r.offSpecReason }, sensitive: true });
       if (status === PurchaseRequestStatus.BUDGET_OVERRIDE_REQUIRED) await this.audit.log(tx, { actor: u.username, propertyId: r.propertyId, action: 'purchase_request.budget_hold', entity: 'purchase_request', entityId: id, after: snapshot });
       else await this.audit.log(tx, { actor: u.username, propertyId: r.propertyId, action: `purchase_request.${dto.decision.toLowerCase()}`, entity: 'purchase_request', entityId: id, after: { note: dto.note } });
     });
@@ -142,18 +161,30 @@ export class PurchasingService {
     if (r.requestedBy === u.username && !u.roles.some((x) => x.role === Role.ADMIN)) throw new ForbiddenException('Không tự duyệt vượt ngân sách yêu cầu do mình lập');
     const reason = dto.reason.trim();
     const approve = dto.decision === 'APPROVE';
+    const waive = approve && this.offSpecGate(r, u);
     await this.prisma.$transaction(async (tx) => {
       const now = new Date();
       const n = await tx.purchaseRequest.updateMany({
         where: { id, status: PurchaseRequestStatus.BUDGET_OVERRIDE_REQUIRED },
         data: approve
-          ? { status: PurchaseRequestStatus.APPROVED, decidedBy: u.username, decidedAt: now, decisionNote: reason, budgetOverrideBy: u.username, budgetOverrideAt: now, budgetOverrideReason: reason }
+          ? { status: PurchaseRequestStatus.APPROVED, decidedBy: u.username, decidedAt: now, decisionNote: reason, budgetOverrideBy: u.username, budgetOverrideAt: now, budgetOverrideReason: reason, ...(waive ? { offSpecWaivedBy: u.username, offSpecWaivedAt: now } : {}) }
           : { status: PurchaseRequestStatus.REJECTED, decidedBy: u.username, decidedAt: now, decisionNote: reason },
       });
       if (n.count !== 1) throw new ConflictException('Yêu cầu không còn chờ duyệt vượt ngân sách');
+      if (waive) await this.audit.log(tx, { actor: u.username, propertyId: r.propertyId, action: 'purchase_request.off_spec_waive', entity: 'purchase_request', entityId: id, after: { offSpecLines: r.offSpecLines, reason: r.offSpecReason }, sensitive: true });
       await this.audit.log(tx, { actor: u.username, propertyId: r.propertyId, action: approve ? 'purchase_request.budget_override' : 'purchase_request.budget_reject', entity: 'purchase_request', entityId: id, after: { reason, estTotal: r.estTotal.toString(), budgetCheck: r.budgetCheck }, sensitive: true });
     });
     return this.request(u, id);
+  }
+
+  /**
+   * Phase 147: yêu cầu mua cho dự án cải tạo có mặt hàng lệch quy chuẩn chỉ người có PC.SPEC.WAIVE tại cơ sở duyệt được.
+   * Trả true khi lần duyệt này là duyệt lệch (ghi người duyệt lệch).
+   */
+  private offSpecGate(r: { capexProjectId: string | null; offSpecLines: number; propertyId: string }, u: AuthUser): boolean {
+    if (!r.capexProjectId || r.offSpecLines <= 0) return false;
+    if (!hasPerm(u, 'PC.SPEC.WAIVE', r.propertyId)) throw new ForbiddenException({ statusCode: 403, code: 'OFF_SPEC_WAIVER_REQUIRED', message: `Yêu cầu có ${r.offSpecLines} mặt hàng lệch quy chuẩn thương hiệu cho dự án cải tạo: cần người có quyền duyệt lệch quy chuẩn (PC.SPEC.WAIVE)` });
+    return true;
   }
 
   async cancelRequest(id: string, u: AuthUser) {

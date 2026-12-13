@@ -100,6 +100,10 @@ export class PurchaseRequestDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => PrLineDto) lines!: PrLineDto[];
   /** Phase 139: cơ sở cùng cụm còn hàng chuyển được mà vẫn mua ngoài: lý do (hàng không đạt, cần gấp, khác quy cách…) */
   @IsOptional() @IsString() @MinLength(10) @MaxLength(300) transferOverrideReason?: string;
+  /** Phase 147: yêu cầu mua cho dự án cải tạo / đầu tư (capex) thì đối chiếu danh mục quy chuẩn thương hiệu */
+  @IsOptional() @IsUUID() capexProjectId?: string;
+  /** Phase 147: dự án cải tạo có mặt hàng lệch quy chuẩn: lý do (hết mẫu, thay thế tạm, chủ đầu tư yêu cầu…) */
+  @IsOptional() @IsString() @MinLength(10) @MaxLength(300) offSpecReason?: string;
 }
 export class BudgetOverrideDto {
   @IsIn(['APPROVE', 'REJECT']) decision!: 'APPROVE' | 'REJECT';

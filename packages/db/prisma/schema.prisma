@@ -2683,6 +2683,10 @@ model StockItem {
   lots             StockLot[]
   recipeLines      MenuRecipeLine[]
   spareFor         AssetSparePart[]
+  /// Phase 147: mã quy chuẩn thương hiệu (brand_specs.code) mặt hàng này đáp ứng; nhóm quy chuẩn (LINEN, FFE…) = mặt hàng thuộc
+  /// danh mục phải theo quy chuẩn (chưa gắn mã thì là lệch quy chuẩn)
+  brandSpecCode    String?          @map("brand_spec_code")
+  specCategory     String?          @map("spec_category")
 
   @@map("stock_items")
 }
@@ -2844,24 +2848,37 @@ model PurchaseRequest {
   transferCheck          Json?                 @map("transfer_check")
   transferOverrideBy     String?               @map("transfer_override_by")
   transferOverrideReason String?               @map("transfer_override_reason")
+  /// Phase 147: yêu cầu mua cho dự án cải tạo; dòng lệch quy chuẩn phải có lý do, người có PC.SPEC.WAIVE mới duyệt được
+  capexProjectId         String?               @map("capex_project_id") @db.Uuid
+  offSpecLines           Int                   @default(0) @map("off_spec_lines")
+  offSpecReason          String?               @map("off_spec_reason")
+  offSpecWaivedBy        String?               @map("off_spec_waived_by")
+  offSpecWaivedAt        DateTime?             @map("off_spec_waived_at")
+  capexProject           CapexProject?         @relation(fields: [capexProjectId], references: [id], onDelete: Restrict, map: "purchase_requests_capex_project_fk")
   lines                  PurchaseRequestLine[]
   orders                 PurchaseOrder[]
   quotes                 PurchaseQuote[]
 
   @@index([propertyId, status])
+  @@index([capexProjectId])
   @@map("purchase_requests")
 }
 
 model PurchaseRequestLine {
-  id        String          @id @default(uuid()) @db.Uuid
-  requestId String          @map("request_id") @db.Uuid
-  itemId    String          @map("item_id") @db.Uuid
-  qty       Decimal         @db.Decimal(19, 4)
-  estPrice  BigInt?         @map("est_price")
-  note      String?
-  request   PurchaseRequest @relation(fields: [requestId], references: [id])
+  id          String          @id @default(uuid()) @db.Uuid
+  requestId   String          @map("request_id") @db.Uuid
+  itemId      String          @map("item_id") @db.Uuid
+  qty         Decimal         @db.Decimal(19, 4)
+  estPrice    BigInt?         @map("est_price")
+  note        String?
+  /// Phase 147: so với danh mục quy chuẩn lúc lập (ON_SPEC, OFF_SPEC, NOT_GOVERNED) và phiên bản quy chuẩn đã đối chiếu
+  specStatus  String          @default("NOT_GOVERNED") @map("spec_status")
+  brandSpecId String?         @map("brand_spec_id") @db.Uuid
+  request     PurchaseRequest @relation(fields: [requestId], references: [id])
+  brandSpec   BrandSpec?      @relation(fields: [brandSpecId], references: [id], onDelete: Restrict, map: "purchase_request_lines_brand_spec_fk")
 
   @@index([requestId]) // Phase 72: khoá ngoại có chỉ mục
+  @@index([brandSpecId])
   @@map("purchase_request_lines")
 }
 
@@ -4934,21 +4951,22 @@ enum CapexRoomImpact {
 
 /// Phase 85: dự án cải tạo / đầu tư (ngân sách, nhà thầu, thời gian thi công)
 model CapexProject {
-  id         String           @id @default(uuid()) @db.Uuid
-  propertyId String           @map("property_id")
-  code       String
-  name       String
-  budget     BigInt
-  supplierId String?          @map("supplier_id") @db.Uuid
-  startDate  DateTime         @map("start_date") @db.Date
-  endDate    DateTime         @map("end_date") @db.Date
-  status     CapexStatus      @default(PLANNED)
-  note       String?
-  createdBy  String           @map("created_by")
-  createdAt  DateTime         @default(now()) @map("created_at")
-  updatedAt  DateTime         @updatedAt @map("updated_at")
-  milestones CapexMilestone[]
-  rooms      CapexRoom[]
+  id               String            @id @default(uuid()) @db.Uuid
+  propertyId       String            @map("property_id")
+  code             String
+  name             String
+  budget           BigInt
+  supplierId       String?           @map("supplier_id") @db.Uuid
+  startDate        DateTime          @map("start_date") @db.Date
+  endDate          DateTime          @map("end_date") @db.Date
+  status           CapexStatus       @default(PLANNED)
+  note             String?
+  createdBy        String            @map("created_by")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+  milestones       CapexMilestone[]
+  rooms            CapexRoom[]
+  purchaseRequests PurchaseRequest[]
 
   @@unique([propertyId, code])
   @@index([propertyId, status])
@@ -7318,4 +7336,55 @@ model StorageTierRun {
 
   @@index([startedAt])
   @@map("storage_tier_runs")
+}
+
+// ---------------------------------------------------------------- Phase 145: cửa sổ bảo trì, chỉ đọc
+
+/// Lịch bảo trì: báo trước 30 phút trên mọi phiên; trong cửa sổ chỉ cho xem, thao tác ghi trả 503 MAINTENANCE_READ_ONLY
+model MaintenanceWindow {
+  id              String    @id @default(uuid()) @db.Uuid
+  startsAt        DateTime  @map("starts_at")
+  endsAt          DateTime  @map("ends_at")
+  message         String
+  urgent          Boolean   @default(false)
+  urgentReason    String?   @map("urgent_reason")
+  createdBy       String    @map("created_by")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  announcedAt     DateTime? @map("announced_at")
+  startNotifiedAt DateTime? @map("start_notified_at")
+  extendedCount   Int       @default(0) @map("extended_count")
+  endedAt         DateTime? @map("ended_at")
+  endedBy         String?   @map("ended_by")
+  cancelledAt     DateTime? @map("cancelled_at")
+  cancelledBy     String?   @map("cancelled_by")
+  cancelReason    String?   @map("cancel_reason")
+
+  @@index([startsAt])
+  @@map("maintenance_windows")
+}
+
+// ---------------------------------------------------------------- Phase 147: danh mục quy chuẩn thương hiệu
+
+/// Quy chuẩn vật tư chung chuỗi (đồ vải, nội thất, sơn, thiết bị, cây cảnh). Sửa = phiên bản mới; bản cũ ngừng. Không xoá.
+model BrandSpec {
+  id                String                @id @default(uuid()) @db.Uuid
+  code              String
+  version           Int                   @default(1)
+  category          String
+  name              String
+  specText          String                @map("spec_text")
+  attributes        Json                  @default("[]")
+  approvedSuppliers String?               @map("approved_suppliers")
+  status            String                @default("ACTIVE")
+  supersedesId      String?               @map("supersedes_id") @db.Uuid
+  createdBy         String                @map("created_by")
+  createdAt         DateTime              @default(now()) @map("created_at")
+  retiredAt         DateTime?             @map("retired_at")
+  retiredBy         String?               @map("retired_by")
+  retiredReason     String?               @map("retired_reason")
+  requestLines      PurchaseRequestLine[]
+
+  @@unique([code, version])
+  @@index([category, status])
+  @@map("brand_specs")
 }

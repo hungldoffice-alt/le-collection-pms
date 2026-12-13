@@ -1,5 +1,5 @@
 import { DateInput } from '@/components/pms/date-input';
-import { hasRooms } from '@lc/shared';
+import { EXPOSURE_STATUS_LABEL, fmtDateTime, hasRooms, type ExposureStatus } from '@lc/shared';
 import Link from 'next/link';
 import { FileSpreadsheet } from 'lucide-react';
 import type { ArAccount, ArFxRevaluation, ArInvoiceRow, ArReceiptRow, ArStatement, CityLedgerQueue, Me, Property } from '@/lib/api';
@@ -8,6 +8,7 @@ import { EmptyState, Money, PageHeader, Stat } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
 import { StatusBadge } from '@/components/pms/status';
 import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { LinkTabs } from '@/components/ui/link-tabs';
 import { dmy, vndShort } from '@/lib/format';
@@ -37,6 +38,8 @@ export default async function ArPage({ searchParams: sp }: { searchParams: SP })
     ...(books || front ? [['transfer', 'Chuyển công nợ']] : []),
     ...(books || sales ? [['statement', 'Sao kê']] : []),
     ...(books ? [['fx', 'Tỷ giá, đánh giá lại']] : []),
+    // Phase 146: dư nợ tính trên mọi cơ sở nên chỉ tài khoản cấp chuỗi (hoặc quản trị) xem
+    ...((books || sales) && me.roles.some((r) => r.role === 'ADMIN' || (r.propertyId === null && ['ACCOUNTANT', 'MANAGER', 'SALES'].includes(r.role))) ? [['exposure', 'Hạn mức tín dụng tổng']] : []),
   ] as [string, string][];
   if (!tabs.length) return <EmptyState title="Phần công nợ dành cho kế toán, kinh doanh, lễ tân và quản lý" />;
   const tab = tabs.some(([k]) => k === sp.tab) ? sp.tab! : tabs[0][0];
@@ -56,6 +59,7 @@ export default async function ArPage({ searchParams: sp }: { searchParams: SP })
       {tab === 'transfer' && <Transfer props={props.filter((p) => hasRooms(p.kind) && (me.roles.some((r) => r.propertyId === null) || me.roles.some((r) => r.propertyId === p.id)))} sp={sp} canAddPartner={books || sales} />}
       {tab === 'statement' && <Statement accounts={accounts} sp={sp} />}
       {tab === 'fx' && <FxRevaluation sp={sp} />}
+      {tab === 'exposure' && <Exposure sp={sp} />}
     </div>
   );
 }
@@ -334,6 +338,98 @@ async function FxRevaluation({ sp }: { sp: SP }) {
         </div>
       )}
       <p className="text-2xs text-muted-foreground">Chênh lệch đã thực hiện ghi ngay khi cấn trừ (lãi 515, lỗ 635). Bảng này chỉ tính chênh lệch chưa thực hiện để kế toán đối chiếu cuối kỳ; việc ghi TK 413 theo Thông tư 99/2025 do kế toán trưởng quyết định, phần mềm không tự ghi.</p>
+    </div>
+  );
+}
+
+type ExposureRow = {
+  id: string; code: string; name: string; kind: string; limit: string | null; ar: string; inHouse: string; future: string; total: string;
+  available: string | null; usedBp: number | null; status: ExposureStatus; override: { until: string; reason: string | null } | null; reservations: number;
+};
+type ExposureDetail = {
+  agent: { id: string; name: string; creditLimit: string | null; creditOverrideUntil: string | null; creditOverrideReason: string | null };
+  outstanding: string; unapplied: string; total: string; status: ExposureStatus;
+  reservations: { id: string; code: string; status: string; property: string; guest: string; checkIn: string; checkOut: string; unpostedNights: number; unpostedValue: string; folioBalance: string; inHouse: string; future: string }[];
+};
+const EXPOSURE_VARIANT: Record<ExposureStatus, 'destructive' | 'warning' | 'success' | 'outline'> = { OVER: 'destructive', WARN: 'warning', OK: 'success', NO_LIMIT: 'outline' };
+
+/** Phase 146: dư nợ tín dụng tổng của từng đối tác trên mọi cơ sở = công nợ chưa thu + khách đang ở + đặt phòng sắp tới */
+async function Exposure({ sp }: { sp: SP }) {
+  let r: { warnPct: number; items: ExposureRow[] };
+  try {
+    r = await api<{ warnPct: number; items: ExposureRow[] }>('/ar/credit-exposure');
+  } catch (e) {
+    return <Alert variant="destructive">{e instanceof ApiError ? e.message : 'Không tải được dư nợ tín dụng.'}</Alert>;
+  }
+  const sel = sp.agentId && r.items.some((x) => x.id === sp.agentId) ? sp.agentId : null;
+  const d = sel ? await api<ExposureDetail>(`/ar/accounts/${sel}/exposure`).catch(() => null) : null;
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Đối tác có hạn mức: dư nợ tổng vượt hạn mức thì không nhận đặt phòng trả sau mới (lễ tân, kinh doanh, đặt theo hợp đồng). Mở lại bằng cách thu cọc trên đặt phòng,
+        thu nợ / nhận tiền đối tác nộp trước, hoặc quản trị cho vượt có thời hạn ở trang nhắc nợ. Cảnh báo khi dùng từ {r.warnPct}% hạn mức.
+      </p>
+      {r.items.length === 0 ? (
+        <EmptyState title="Chưa có đối tác nào đặt hạn mức hoặc có dư nợ" />
+      ) : (
+        <div className="overflow-x-auto rounded-xl border bg-card">
+          <table className="w-full min-w-[880px] text-sm">
+            <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
+              <tr><th className="px-3 py-2">Đối tác</th><th className="px-3 py-2 text-right">Hạn mức</th><th className="px-3 py-2 text-right">Công nợ chưa thu</th><th className="px-3 py-2 text-right">Khách đang ở</th><th className="px-3 py-2 text-right">Đặt phòng sắp tới</th><th className="px-3 py-2 text-right">Dư nợ tổng</th><th className="w-40 px-3 py-2">Đã dùng</th><th className="px-3 py-2">Trạng thái</th></tr>
+            </thead>
+            <tbody>
+              {r.items.map((a) => (
+                <tr key={a.id} className={cn('border-t border-border', sel === a.id && 'bg-muted/40')}>
+                  <td className="px-3 py-2"><Link className="font-medium underline-offset-2 hover:underline" href={`/ar?tab=exposure&agentId=${a.id}`}>{a.name}</Link><div className="text-xs text-muted-foreground">{a.code} · {KIND[a.kind] ?? a.kind} · {a.reservations} đặt phòng</div></td>
+                  <td className="px-3 py-2 text-right tabular-nums">{a.limit === null ? '–' : <Money value={a.limit} />}</td>
+                  <td className="px-3 py-2 text-right tabular-nums"><Money value={a.ar} /></td>
+                  <td className="px-3 py-2 text-right tabular-nums"><Money value={a.inHouse} /></td>
+                  <td className="px-3 py-2 text-right tabular-nums"><Money value={a.future} /></td>
+                  <td className="px-3 py-2 text-right font-medium tabular-nums"><Money value={a.total} /></td>
+                  <td className="px-3 py-2">
+                    {a.usedBp === null ? '–' : (
+                      <span className="flex items-center gap-2">
+                        <span className="h-2 flex-1 rounded-full bg-muted"><span className={cn('block h-2 rounded-full', a.status === 'OVER' ? 'bg-destructive' : a.status === 'WARN' ? 'bg-warning' : 'bg-success')} style={{ width: `${Math.min(100, a.usedBp / 100)}%` }} /></span>
+                        <span className="w-12 text-right text-xs tabular-nums">{Math.round(a.usedBp / 100)}%</span>
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2">
+                    <Badge variant={EXPOSURE_VARIANT[a.status]}>{EXPOSURE_STATUS_LABEL[a.status]}</Badge>
+                    {a.override && <div className="text-xs text-muted-foreground">Cho vượt đến {fmtDateTime(a.override.until)}</div>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {d && (
+        <section className="space-y-2 rounded-xl border bg-card p-4">
+          <h2 className="font-semibold">{d.agent.name}: đặt phòng đang tính vào dư nợ</h2>
+          <p className="text-xs text-muted-foreground">Hoá đơn công nợ chưa thu {vndShort(d.outstanding)}, tiền đối tác nộp chưa cấn trừ {vndShort(d.unapplied)}. Đặt phòng sắp tới tính tiền phòng các đêm chưa ghi (từ ngày kinh doanh), trừ tiền cọc đã thu trên folio.</p>
+          {d.reservations.length === 0 ? <p className="text-sm text-muted-foreground">Không có đặt phòng đã xác nhận hoặc đang ở.</p> : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 pr-3">Đặt phòng</th><th className="py-1 pr-3">Cơ sở</th><th className="py-1 pr-3">Ngày ở</th><th className="py-1 pr-3 text-right">Đêm chưa ghi</th><th className="py-1 pr-3 text-right">Số dư folio</th><th className="py-1 pr-3 text-right">Đang ở</th><th className="py-1 text-right">Sắp tới</th></tr></thead>
+                <tbody>
+                  {d.reservations.map((x) => (
+                    <tr key={x.id} className="border-t border-border">
+                      <td className="py-1 pr-3"><Link className="underline-offset-2 hover:underline" href={`/reservations/${x.id}`}>{x.code}</Link> <span className="text-xs text-muted-foreground">{x.guest}</span></td>
+                      <td className="py-1 pr-3">{x.property}</td>
+                      <td className="py-1 pr-3 tabular-nums">{dmy(x.checkIn)} – {dmy(x.checkOut)}</td>
+                      <td className="py-1 pr-3 text-right tabular-nums">{x.unpostedNights}</td>
+                      <td className="py-1 pr-3 text-right tabular-nums"><Money value={x.folioBalance} /></td>
+                      <td className="py-1 pr-3 text-right tabular-nums"><Money value={x.inHouse} /></td>
+                      <td className="py-1 text-right tabular-nums"><Money value={x.future} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

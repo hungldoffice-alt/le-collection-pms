@@ -1,6 +1,7 @@
 import { VoiceAnnouncer } from '../announcements/voice-announcer.service';
 import { AutomationService } from '../automation/automation.service';
 import { assertAgentCreditTx } from '../ar/ar-invoice';
+import { assertCreditExposureTx } from '../ar/credit-exposure';
 import { assertRateFloorTx } from './rate-floor';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { FolioStatus, HousekeepingStatus, PaymentMethod, ReservationStatus, BillingRoute, Gender, IdDocType } from '@lc/db';
@@ -216,6 +217,8 @@ export class ReservationsService {
         await this.inventory.hold(tx, { propertyId: prop.id, roomId: room.id, reservationRoomId: rr.id, checkIn: dto.checkIn, checkOut: dto.checkOut });
       }
       await tx.folio.create({ data: { propertyId: prop.id, reservationId: res.id, label: 'Khách' } });
+      // Phase 146: đối tác có hạn mức: dư nợ tổng (công nợ + khách đang ở + đặt phòng sắp tới, gồm đặt phòng này) không vượt hạn mức
+      if (billedAgent && !houseUse && (res.status === ReservationStatus.CONFIRMED || res.status === ReservationStatus.CHECKED_IN)) await assertCreditExposureTx(tx, billedAgent);
       // Phase 134: mã giới thiệu của cộng tác viên → hoa hồng chờ ghi nhận
       await attachAffiliateTx(tx, this.audit, { reservationId: res.id, propertyId: prop.id, referralCode: res.referralCode, agentId: res.agentId, houseUse, actor });
       await this.audit.log(tx, { actor, propertyId: prop.id, action: 'reservation.create', entity: 'reservation', entityId: res.id, after: { code, checkIn: dto.checkIn, checkOut: dto.checkOut, rooms: dto.rooms, walkIn: dto.walkIn ?? false } });
