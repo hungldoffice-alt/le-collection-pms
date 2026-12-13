@@ -32,7 +32,12 @@ export function avgValue(balQty: Dec, balValue: bigint, qty: Dec): bigint {
   return BigInt(new D(balValue.toString()).mul(qty).div(balQty).toFixed(0, D.ROUND_HALF_UP));
 }
 
-type Line = { itemId: string; qty: Dec; unitCost: bigint; amount: bigint; systemQty?: Dec; countedQty?: Dec; poLineId?: string; lotNo?: string | null; expiryDate?: string | null };
+type Line = { itemId: string; qty: Dec; unitCost: bigint; amount: bigint; freightValue?: bigint; systemQty?: Dec; countedQty?: Dec; poLineId?: string; lotNo?: string | null; expiryDate?: string | null };
+/**
+ * Phase 174: nhận hàng của lô hàng ghép đã đi đường: `goods` = giá trị hàng đã ghi Nợ 151 / Có 331 lúc tàu chạy (ghi Có 151 thay vì 331),
+ * `freight` = cước + phí phân bổ theo dòng đơn mua (khoá poLineId, vào giá nhập, ghi Có 151). Thuế GTGT trên hoá đơn vẫn ghi Có 331.
+ */
+export type TransitReceipt = { goods: bigint; freight: Map<string, bigint> };
 
 /**
  * Kho theo Smile BO: danh mục vật tư, nhiều kho theo cơ sở/bộ phận, phiếu nhập/xuất/chuyển/kiểm kê, thẻ kho.
@@ -203,7 +208,7 @@ export class InventoryService {
 
   /** Lập và ghi một phiếu kho trong transaction của nghiệp vụ gọi (nhận hàng theo PO cũng đi qua đây). Trả id phiếu. */
   /** opts.toWarehouseTrusted: Phase 139, phiếu chuyển do cơ sở cho xác nhận đề xuất của cơ sở nhận (không cần quyền ở kho nhận) */
-  async postDocTx(tx: Tx, dto: StockDocDto & { purchaseOrderId?: string }, u: AuthUser, opts?: { toWarehouseTrusted?: boolean }): Promise<string> {
+  async postDocTx(tx: Tx, dto: StockDocDto & { purchaseOrderId?: string }, u: AuthUser, opts?: { toWarehouseTrusted?: boolean; transit?: TransitReceipt }): Promise<string> {
     const wh = await tx.warehouse.findUnique({ where: { id: dto.warehouseId }, include: { property: { select: { businessDate: true } } } });
     if (!wh?.isActive) throw new BadRequestException('Kho không có hoặc đã ngừng');
     this.assert(u, wh.propertyId);
@@ -257,6 +262,7 @@ export class InventoryService {
       if (dto.supplierId && !supplier?.isActive) throw new BadRequestException('Nhà cung cấp không có hoặc đã ngừng');
       if (method === 'SUPPLIER' && !supplier) throw new BadRequestException('Ghi công nợ cần chọn nhà cung cấp');
       const byAcc = new Map<string, bigint>();
+      let transitFreight = 0n;
       for (const l of dto.lines) {
         if (!l.unitPrice) throw new BadRequestException(`${name(l.itemId)}: cần đơn giá nhập`);
         const qty = new D(l.qty);
@@ -265,12 +271,16 @@ export class InventoryService {
         const it = items.get(l.itemId)!;
         if (it.perishable && !l.expiryDate) throw new BadRequestException(`${name(l.itemId)}: hàng có hạn dùng, nhập hạn dùng của lô`);
         if (l.expiryDate && l.expiryDate.slice(0, 10) < docDate) throw new BadRequestException(`${name(l.itemId)}: lô đã hết hạn (${fmtDate(l.expiryDate)}), không nhập kho`);
-        await move(wh.id, l.itemId, qty, amount);
+        const freight = opts?.transit?.freight.get(l.poLineId ?? l.itemId) ?? 0n;
+        await move(wh.id, l.itemId, qty, amount + freight);
         if (it.perishable || l.expiryDate) await lotReceive(tx, { docId: doc.id, warehouseId: wh.id, itemId: l.itemId, qty, lotNo: l.lotNo?.trim() || null, expiryDate: (l.expiryDate?.slice(0, 10) as IsoDate) ?? null });
-        lines.push({ itemId: l.itemId, qty, unitCost: unit, amount, poLineId: l.poLineId, lotNo: l.lotNo?.trim() || null, expiryDate: l.expiryDate?.slice(0, 10) ?? null });
-        sum(byAcc, items.get(l.itemId)!.inventoryAccount, amount);
+        lines.push({ itemId: l.itemId, qty, unitCost: unit, amount, freightValue: freight, poLineId: l.poLineId, lotNo: l.lotNo?.trim() || null, expiryDate: l.expiryDate?.slice(0, 10) ?? null });
+        sum(byAcc, items.get(l.itemId)!.inventoryAccount, amount + freight);
         net += amount;
+        transitFreight += freight;
       }
+      const transitGoods = opts?.transit?.goods ?? 0n;
+      if (transitGoods < 0n || transitGoods > net) throw new BadRequestException('Giá trị hàng đi đường vượt tiền hàng của phiếu');
       const rate = dto.vatRateBp ?? null;
       const calc = rate === null ? 0n : (net * BigInt(rate) + 5000n) / 10000n;
       vat = dto.vat !== undefined ? BigInt(dto.vat) : calc;
@@ -288,7 +298,8 @@ export class InventoryService {
       for (const [acc, v] of byAcc) gl.push({ account: acc, debit: v, description: desc, usaliDept: dept });
       gl.push({ account: '1331', debit: vat, description: `Thuế GTGT đầu vào ${desc}` });
       const c = CREDIT[method];
-      gl.push({ account: c.account, credit: net + vat, description: desc, ...(method === 'SUPPLIER' ? { partnerType: 'SUPPLIER', partnerId: supplier!.id } : {}) });
+      if (transitGoods + transitFreight > 0n) gl.push({ account: '151', credit: transitGoods + transitFreight, description: `Hàng đi đường về kho ${desc}` });
+      gl.push({ account: c.account, credit: net - transitGoods + vat, description: desc, ...(method === 'SUPPLIER' ? { partnerType: 'SUPPLIER', partnerId: supplier!.id } : {}) });
       voucher = c.voucher;
       await tx.stockDoc.update({
         where: { id: doc.id },
@@ -380,7 +391,7 @@ export class InventoryService {
       await tx.stockDoc.update({ where: { id: doc.id }, data: { net } });
     }
 
-    await tx.stockDocLine.createMany({ data: lines.map((l, i) => ({ docId: doc.id, lineNo: i + 1, itemId: l.itemId, qty: l.qty, unitCost: l.unitCost, amount: l.amount, systemQty: l.systemQty ?? null, countedQty: l.countedQty ?? null, poLineId: l.poLineId ?? null, lotNo: l.lotNo ?? null, expiryDate: l.expiryDate ? toDbDate(l.expiryDate as IsoDate) : null })) });
+    await tx.stockDocLine.createMany({ data: lines.map((l, i) => ({ docId: doc.id, lineNo: i + 1, itemId: l.itemId, qty: l.qty, unitCost: l.unitCost, amount: l.amount, freightValue: l.freightValue ?? 0n, systemQty: l.systemQty ?? null, countedQty: l.countedQty ?? null, poLineId: l.poLineId ?? null, lotNo: l.lotNo ?? null, expiryDate: l.expiryDate ? toDbDate(l.expiryDate as IsoDate) : null })) });
 
     let voucherNo: string | null = null;
     if (gl.some((l) => (l.debit ?? 0n) > 0n || (l.credit ?? 0n) > 0n)) {
@@ -409,6 +420,10 @@ export class InventoryService {
     if (!d) throw new NotFoundException('Không có phiếu kho');
     this.assert(u, d.propertyId, [Role.ACCOUNTANT, Role.MANAGER]);
     if (d.status === StockDocStatus.CANCELLED) throw new ConflictException('Phiếu đã huỷ');
+    // Phase 175: phiếu nhận từ lô hàng ghép đã chuyển giá trị khỏi TK 151 và chốt số đủ / thiếu / hỏng: không huỷ
+    if (await this.prisma.freightShipmentLine.findFirst({ where: { stockDocId: id }, select: { id: true } })) {
+      throw new ConflictException({ statusCode: 409, code: 'FREIGHT_RECEIPT_LOCKED', message: 'Phiếu nhận từ lô hàng ghép ra đảo không huỷ được: hàng sai thì ghi phiếu xuất điều chỉnh hoặc phiếu đòi tiền' });
+    }
     await this.prisma.$transaction(async (tx) => {
       const n = await tx.stockDoc.updateMany({ where: { id, status: StockDocStatus.POSTED }, data: { status: StockDocStatus.CANCELLED, cancelReason: dto.reason } });
       if (n.count !== 1) throw new ConflictException('Phiếu đã huỷ');

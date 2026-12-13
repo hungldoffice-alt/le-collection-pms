@@ -283,6 +283,9 @@ export class PurchasingService {
     const o = await this.order(u, id);
     this.assert(u, o.propertyId, BUY_ROLES, 'huỷ đơn mua');
     if (o.receipts.some((r) => r.status === 'POSTED')) throw new ConflictException('Đơn đã nhận hàng: huỷ các phiếu nhập trước');
+    // Phase 173: đơn đang nằm trong lô hàng ghép (đang gom hoặc đang đi đường) không huỷ
+    const onShipment = await this.prisma.freightShipmentLine.findFirst({ where: { orderId: id, shipment: { status: { in: ['DRAFT', 'DEPARTED', 'ARRIVED'] } } }, select: { shipment: { select: { code: true, status: true } } } });
+    if (onShipment) throw new ConflictException({ statusCode: 409, code: 'FREIGHT_ORDER_ON_SHIPMENT', message: onShipment.shipment.status === 'DRAFT' ? `Đơn đang trong lô hàng ${onShipment.shipment.code}: bỏ khỏi lô trước khi huỷ` : `Đơn đang đi đường trong lô hàng ${onShipment.shipment.code}, không huỷ được` });
     await this.prisma.$transaction(async (tx) => {
       const n = await tx.purchaseOrder.updateMany({ where: { id, status: { in: [PurchaseOrderStatus.OPEN, PurchaseOrderStatus.PARTIAL] } }, data: { status: PurchaseOrderStatus.CANCELLED } });
       if (n.count !== 1) throw new ConflictException('Đơn không còn mở');
@@ -306,6 +309,9 @@ export class PurchasingService {
   async receive(id: string, dto: ReceiveDto, u: AuthUser) {
     const o = await this.order(u, id);
     if (o.status !== PurchaseOrderStatus.OPEN && o.status !== PurchaseOrderStatus.PARTIAL) throw new ConflictException('Đơn không còn mở để nhận hàng');
+    // Phase 174: dòng đang đi đường trong lô hàng ghép nhận ở bước dỡ hàng của lô (giá trị đã nằm ở TK 151)
+    const inTransit = await this.prisma.freightShipmentLine.findFirst({ where: { poLineId: { in: dto.lines.map((l) => l.poLineId) }, unloadedAt: null, shipment: { status: { in: ['DEPARTED', 'ARRIVED'] } } }, select: { shipment: { select: { code: true } } } });
+    if (inTransit) throw new ConflictException({ statusCode: 409, code: 'FREIGHT_IN_TRANSIT', message: `Hàng của đơn đang đi đường trong lô ${inTransit.shipment.code}: nhận ở trang Hàng ra đảo (dỡ hàng của lô)` });
     const byLine = new Map(o.lines.map((l) => [l.id, l]));
     const accepted = dto.lines.filter((r) => new D(r.qty).gt(0));
     const rejectedQty = dto.lines.reduce((a, r) => a.add(r.rejectedQty ?? '0'), new D(0));

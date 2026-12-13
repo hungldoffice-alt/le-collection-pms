@@ -24,6 +24,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-42',
+    date: '2026-12-13',
+    title: 'Hàng ra đảo: gom lô, hàng đi đường, hàng thiếu hỏng, vỏ bao bì',
+    prs: 'Phase 173–176',
+    items: [
+      { kind: 'Mới', text: 'Trang Hàng ra đảo: gom nhiều đơn mua từ đất liền thành một lô xe / tàu, khai cước và phí cảng, máy chia vào giá nhập theo khối lượng hoặc giá trị hàng.', roles: [AC, MG, ST] },
+      { kind: 'Mới', text: 'Từ lúc tàu chạy đến lúc dỡ hàng, giá trị hàng nằm ở TK 151 hàng đi đường và đã ghi công nợ nhà cung cấp, nhà xe. Lô quá giờ đến dự kiến hiện trên chuông; dời giờ đến cần ghi lý do.', roles: [AC, MG, ST] },
+      { kind: 'Thay đổi', text: 'Hàng đang trên lô thì không nhận trực tiếp theo đơn mua nữa: dỡ hàng ở trang Hàng ra đảo, đếm đủ / thiếu / hỏng từng dòng. Hàng hỏng, ướt phải chụp ảnh.', roles: [AC, MG, ST] },
+      { kind: 'Mới', text: 'Hàng thiếu, hỏng không vào kho mà thành phiếu đòi tiền nhà xe hoặc nhà cung cấp; kế toán trừ vào tiền phải trả, thu tiền hoặc xoá có lý do.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Theo dõi vỏ pallet, phuy, két có ký quỹ: nhận kèm hàng, gửi trả đất liền, nhà cung cấp hoàn tiền hoặc từ chối, ghi mất vỏ. Vỏ giữ quá 60 ngày được nhắc.', roles: [AC, MG, ST] },
+    ],
+  },
+  {
     id: '2026-12-12-41',
     date: '2026-12-13',
     title: 'Giao diện theo quy chuẩn thương hiệu Le Collection 1.0',

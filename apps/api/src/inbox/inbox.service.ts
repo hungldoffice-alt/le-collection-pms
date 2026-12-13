@@ -3,6 +3,9 @@ import { Role } from '@lc/db';
 import { fmtDate, fromDbDate, nightAuditLagDays, type AlertCategory } from '@lc/shared';
 import { can, hasPerm, type AuthUser } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
+import { openClaimCount } from '../freight/claims';
+import { packagingOverdueCount } from '../freight/packaging';
+import { delayedShipmentCount } from '../freight/transit';
 
 export interface InboxItem {
   key: string;
@@ -80,6 +83,10 @@ export class InboxService {
         ]).then(([open, serious]) => item('hse-incidents', serious ? `Sự cố an toàn lao động chưa đóng (${serious} tai nạn nặng chưa điều tra)` : 'Sự cố an toàn lao động chưa đóng', `/hse?${q}&tab=incidents`, 'warn', serious ? 'URGENT' : 'OPS')(open)),
       );
     }
+    // Phase 174-176: lô hàng ra đảo quá giờ đến, phiếu đòi tiền hàng thiếu / hỏng chưa tất toán, vỏ bao bì giữ quá hạn chưa gửi trả
+    if (hasPerm(u, 'PC.FREIGHT', propertyId) || hasPerm(u, 'PC.RECEIVE', propertyId)) jobs.push(delayedShipmentCount(this.prisma, propertyId).then(item('freight-delayed', 'Lô hàng ra đảo trễ giờ đến', `/freight?${q}&tab=transit`, 'warn', 'URGENT')));
+    if (hasPerm(u, 'PC.FREIGHT.CLAIM', propertyId)) jobs.push(openClaimCount(this.prisma, propertyId).then(item('freight-claims', 'Phiếu đòi tiền hàng thiếu, hỏng chưa tất toán', `/freight?${q}&tab=claims`, 'info')));
+    if (hasPerm(u, 'IV.PACKAGING', propertyId)) jobs.push(packagingOverdueCount(this.prisma, propertyId).then(item('packaging-overdue', 'Vỏ bao bì giữ quá hạn chưa gửi trả', `/freight?${q}&tab=packaging`, 'info')));
     // Hệ thống: tin gửi khách lỗi 24 giờ qua, sự cố kết nối ngoài đang mở (cấp chuỗi)
     add([FO, MG], () => this.prisma.guestMessage.count({ where: { propertyId, status: 'FAILED', createdAt: { gte: new Date(now.getTime() - 86_400_000) } } }).then(item('msg-failed', 'Tin nhắn khách gửi lỗi 24 giờ qua', `/messages?${q}&status=FAILED`, 'info', 'SYSTEM')));
     if (hasPerm(u, 'SYS.INTEGRATION', null)) jobs.push(this.prisma.integrationIncident.count({ where: { resolvedAt: null } }).then(item('integration', 'Kết nối ngoài đang gặp sự cố', '/admin/integrations/health', 'warn', 'SYSTEM')));

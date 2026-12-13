@@ -1854,25 +1854,30 @@ model GlLine {
 // ---------------------------------------------------------------- Công nợ phải trả: nhà cung cấp, hoá đơn đầu vào
 
 model Supplier {
-  id              String                @id @default(uuid()) @db.Uuid
-  code            String                @unique
-  name            String
-  taxCode         String?               @map("tax_code")
-  address         String?
-  phone           String?
-  email           String?
-  bankAccount     String?               @map("bank_account")
-  paymentTermDays Int                   @default(0) @map("payment_term_days")
-  isActive        Boolean               @default(true) @map("is_active")
-  createdAt       DateTime              @default(now()) @map("created_at")
-  invoices        PurchaseInvoice[]
-  warrantyAssets  Asset[]               @relation("AssetWarrantySupplier")
-  stockDocs       StockDoc[]
-  purchaseOrders  PurchaseOrder[]
-  quotes          PurchaseQuote[]
-  soleSources     SoleSourceException[]
+  id               String                @id @default(uuid()) @db.Uuid
+  code             String                @unique
+  name             String
+  taxCode          String?               @map("tax_code")
+  address          String?
+  phone            String?
+  email            String?
+  bankAccount      String?               @map("bank_account")
+  paymentTermDays  Int                   @default(0) @map("payment_term_days")
+  isActive         Boolean               @default(true) @map("is_active")
+  createdAt        DateTime              @default(now()) @map("created_at")
+  invoices         PurchaseInvoice[]
+  warrantyAssets   Asset[]               @relation("AssetWarrantySupplier")
+  stockDocs        StockDoc[]
+  purchaseOrders   PurchaseOrder[]
+  quotes           PurchaseQuote[]
+  soleSources      SoleSourceException[]
   /// Phase 155: hợp đồng điện tử ký số với nhà cung cấp
-  eContracts      EContract[]
+  eContracts       EContract[]
+  /// Phase 173-176: nhà xe / hãng tàu chở lô hàng ghép, phiếu đòi tiền, vỏ bao bì ký quỹ
+  freightShipments FreightShipment[]     @relation("FreightCarrier")
+  freightClaims    FreightClaim[]
+  packagingTypes   PackagingType[]
+  packagingReturns PackagingReturn[]     @relation("PackagingReturnSupplier")
 
   @@map("suppliers")
 }
@@ -2741,22 +2746,22 @@ enum StockGroup {
 
 /// Danh mục vật tư, hàng hoá dùng chung cho cả chuỗi
 model StockItem {
-  id               String           @id @default(uuid()) @db.Uuid
-  code             String           @unique
+  id               String                @id @default(uuid()) @db.Uuid
+  code             String                @unique
   name             String
   unit             String
   group            StockGroup
-  inventoryAccount String           @default("152") @map("inventory_account") // 152 / 153 / 156
-  expenseAccount   String           @default("632") @map("expense_account") // TK ghi Nợ mặc định khi xuất dùng
-  reorderLevel     Decimal?         @map("reorder_level") @db.Decimal(19, 4)
+  inventoryAccount String                @default("152") @map("inventory_account") // 152 / 153 / 156
+  expenseAccount   String                @default("632") @map("expense_account") // TK ghi Nợ mặc định khi xuất dùng
+  reorderLevel     Decimal?              @map("reorder_level") @db.Decimal(19, 4)
   /// Phase 25: định mức dùng cho mỗi phòng có khách (CPOR); vượt thì báo quản lý
-  parPerOccRoom    Decimal?         @map("par_per_occ_room") @db.Decimal(19, 4)
+  parPerOccRoom    Decimal?              @map("par_per_occ_room") @db.Decimal(19, 4)
   /// Phase 44: hàng có hạn dùng: nhập phải ghi hạn, xuất theo lô hết hạn trước (FEFO)
-  perishable       Boolean          @default(false)
+  perishable       Boolean               @default(false)
   /// Phase 73: số ngày hàng đi đường ra đảo (null = ISLAND_TRANSIT_LEAD_DAYS)
-  transitLeadDays  Int?             @map("transit_lead_days")
-  isActive         Boolean          @default(true) @map("is_active")
-  createdAt        DateTime         @default(now()) @map("created_at")
+  transitLeadDays  Int?                  @map("transit_lead_days")
+  isActive         Boolean               @default(true) @map("is_active")
+  createdAt        DateTime              @default(now()) @map("created_at")
   balances         StockBalance[]
   docLines         StockDocLine[]
   moves            StockMove[]
@@ -2764,10 +2769,11 @@ model StockItem {
   recipeLines      MenuRecipeLine[]
   spareFor         AssetSparePart[]
   safetySheets     ChemicalSds[]
+  freightLines     FreightShipmentLine[]
   /// Phase 147: mã quy chuẩn thương hiệu (brand_specs.code) mặt hàng này đáp ứng; nhóm quy chuẩn (LINEN, FFE…) = mặt hàng thuộc
   /// danh mục phải theo quy chuẩn (chưa gắn mã thì là lệch quy chuẩn)
-  brandSpecCode    String?          @map("brand_spec_code")
-  specCategory     String?          @map("spec_category")
+  brandSpecCode    String?               @map("brand_spec_code")
+  specCategory     String?               @map("spec_category")
 
   @@map("stock_items")
 }
@@ -2866,6 +2872,8 @@ model StockDocLine {
   /// Phase 44: lô nhập (hàng có hạn dùng)
   lotNo      String?   @map("lot_no")
   expiryDate DateTime? @map("expiry_date") @db.Date
+  /// Phase 173: cước + phí cảng phân bổ vào giá nhập (lô hàng ghép ra đảo); giá trị vào kho = amount + freightValue
+  freightValue BigInt  @default(0) @map("freight_value")
   doc        StockDoc  @relation(fields: [docId], references: [id])
   item       StockItem @relation(fields: [itemId], references: [id])
 
@@ -2972,30 +2980,32 @@ enum PurchaseOrderStatus {
 
 /// Đơn mua hàng (PO) gửi nhà cung cấp; nhận hàng tạo phiếu nhập kho
 model PurchaseOrder {
-  id                    String               @id @default(uuid()) @db.Uuid
-  orderNo               String               @unique @map("order_no")
-  propertyId            String               @map("property_id")
-  supplierId            String               @map("supplier_id") @db.Uuid
-  warehouseId           String               @map("warehouse_id") @db.Uuid
-  requestId             String?              @map("request_id") @db.Uuid
-  expectedDate          DateTime?            @map("expected_date") @db.Date
-  vatRateBp             Int?                 @map("vat_rate_bp")
+  id                    String                @id @default(uuid()) @db.Uuid
+  orderNo               String                @unique @map("order_no")
+  propertyId            String                @map("property_id")
+  supplierId            String                @map("supplier_id") @db.Uuid
+  warehouseId           String                @map("warehouse_id") @db.Uuid
+  requestId             String?               @map("request_id") @db.Uuid
+  expectedDate          DateTime?             @map("expected_date") @db.Date
+  vatRateBp             Int?                  @map("vat_rate_bp")
   note                  String?
-  status                PurchaseOrderStatus  @default(OPEN)
-  createdBy             String               @map("created_by")
-  createdAt             DateTime             @default(now()) @map("created_at")
+  status                PurchaseOrderStatus   @default(OPEN)
+  createdBy             String                @map("created_by")
+  createdAt             DateTime              @default(now()) @map("created_at")
   /// Phase 113/115: ngân sách và báo giá lúc lập đơn
-  budgetOverrideReason  String?              @map("budget_override_reason")
-  rfqQuoteCount         Int?                 @map("rfq_quote_count")
-  rfqJustification      String?              @map("rfq_justification")
-  soleSourceExceptionId String?              @map("sole_source_exception_id") @db.Uuid
-  supplier              Supplier             @relation(fields: [supplierId], references: [id])
-  request               PurchaseRequest?     @relation(fields: [requestId], references: [id])
-  soleSource            SoleSourceException? @relation(fields: [soleSourceExceptionId], references: [id], onDelete: Restrict)
+  budgetOverrideReason  String?               @map("budget_override_reason")
+  rfqQuoteCount         Int?                  @map("rfq_quote_count")
+  rfqJustification      String?               @map("rfq_justification")
+  soleSourceExceptionId String?               @map("sole_source_exception_id") @db.Uuid
+  supplier              Supplier              @relation(fields: [supplierId], references: [id])
+  request               PurchaseRequest?      @relation(fields: [requestId], references: [id])
+  soleSource            SoleSourceException?  @relation(fields: [soleSourceExceptionId], references: [id], onDelete: Restrict)
   receiptChecks         PoReceiptCheck[]
   lines                 PurchaseOrderLine[]
   receipts              StockDoc[]
   invoices              PurchaseInvoice[]
+  /// Phase 173: dòng của đơn đi trong lô hàng ghép ra đảo
+  freightLines          FreightShipmentLine[]
 
   @@index([propertyId, status])
   @@index([soleSourceExceptionId])
@@ -3003,13 +3013,14 @@ model PurchaseOrder {
 }
 
 model PurchaseOrderLine {
-  id          String        @id @default(uuid()) @db.Uuid
-  orderId     String        @map("order_id") @db.Uuid
-  itemId      String        @map("item_id") @db.Uuid
-  qty         Decimal       @db.Decimal(19, 4)
-  unitPrice   BigInt        @map("unit_price")
-  receivedQty Decimal       @default(0) @map("received_qty") @db.Decimal(19, 4)
-  order       PurchaseOrder @relation(fields: [orderId], references: [id])
+  id           String                @id @default(uuid()) @db.Uuid
+  orderId      String                @map("order_id") @db.Uuid
+  itemId       String                @map("item_id") @db.Uuid
+  qty          Decimal               @db.Decimal(19, 4)
+  unitPrice    BigInt                @map("unit_price")
+  receivedQty  Decimal               @default(0) @map("received_qty") @db.Decimal(19, 4)
+  order        PurchaseOrder         @relation(fields: [orderId], references: [id])
+  freightLines FreightShipmentLine[]
 
   @@index([orderId]) // Phase 72: khoá ngoại có chỉ mục
   @@map("purchase_order_lines")
@@ -4893,6 +4904,8 @@ enum MediaCategory {
   LAUNDRY
   /// Phase 155: tệp PDF hợp đồng điện tử từng bước ký; chỉ mở qua màn hình hợp đồng
   CONTRACT
+  /// Phase 175: ảnh dỡ hàng ra đảo (hàng hỏng, ướt, thiếu, niêm phong container), không bao giờ công khai
+  FREIGHT
 }
 
 enum MediaStatus {
@@ -8514,4 +8527,230 @@ model SafetyIncidentAction {
   @@index([incidentId])
   @@index([status, dueDate])
   @@map("safety_incident_actions")
+}
+
+// ---------------------------------------------------------------- Phase 173-176: hàng từ đất liền ra đảo
+
+enum FreightShipmentStatus {
+  DRAFT // đang gom đơn
+  DEPARTED // tàu đã chạy: hàng đi đường ở TK 151
+  ARRIVED // đã cập cảng, chờ dỡ
+  CLOSED // đã dỡ hết dòng
+  CANCELLED
+}
+
+/// Phase 173: lô hàng ghép nhiều đơn mua đi chung một chuyến từ đất liền ra đảo. Cước, phí cảng phân bổ vào giá nhập.
+model FreightShipment {
+  id               String                @id @default(uuid()) @db.Uuid
+  code             String                @unique // LH2612-0001
+  /// cơ sở lập lô (điều phối); dòng hàng thuộc cơ sở của đơn mua
+  propertyId       String                @map("property_id")
+  originHub        String                @map("origin_hub")
+  mode             String
+  carrierId        String?               @map("carrier_id") @db.Uuid
+  vesselRef        String?               @map("vessel_ref")
+  allocationMethod String                @default("WEIGHT") @map("allocation_method")
+  freightFee       BigInt                @default(0) @map("freight_fee")
+  portFee          BigInt                @default(0) @map("port_fee")
+  otherFee         BigInt                @default(0) @map("other_fee")
+  feeVat           BigInt                @default(0) @map("fee_vat")
+  feeInvoiceSerial String?               @map("fee_invoice_serial")
+  feeInvoiceNo     String?               @map("fee_invoice_no")
+  feeInvoiceDate   DateTime?             @map("fee_invoice_date") @db.Date
+  plannedDeparture DateTime?             @map("planned_departure") @db.Date
+  etaAt            DateTime?             @map("eta_at")
+  /// Phase 174: số lần dời giờ đến (biển động, tàu nghỉ) và lý do lần gần nhất
+  etaRevisions     Int                   @default(0) @map("eta_revisions")
+  etaNote          String?               @map("eta_note")
+  status           FreightShipmentStatus @default(DRAFT)
+  departedOn       DateTime?             @map("departed_on") @db.Date
+  departedAt       DateTime?             @map("departed_at")
+  departedBy       String?               @map("departed_by")
+  departGlEntryId  String?               @map("depart_gl_entry_id") @db.Uuid
+  arrivedAt        DateTime?             @map("arrived_at")
+  delayAlertedAt   DateTime?             @map("delay_alerted_at")
+  closedAt         DateTime?             @map("closed_at")
+  cancelReason     String?               @map("cancel_reason")
+  note             String?
+  createdBy        String                @map("created_by")
+  createdAt        DateTime              @default(now()) @map("created_at")
+  carrier          Supplier?             @relation("FreightCarrier", fields: [carrierId], references: [id], onDelete: Restrict, map: "freight_shipments_carrier_fk")
+  lines            FreightShipmentLine[]
+  claims           FreightClaim[]
+
+  @@index([status])
+  @@index([carrierId])
+  @@map("freight_shipments")
+}
+
+/// Một dòng đơn mua trên lô hàng ghép: số xếp lên tàu, khối lượng, giá trị hàng và cước phân bổ; khi dỡ: đủ / thiếu / hỏng
+model FreightShipmentLine {
+  id            String             @id @default(uuid()) @db.Uuid
+  shipmentId    String             @map("shipment_id") @db.Uuid
+  orderId       String             @map("order_id") @db.Uuid
+  poLineId      String             @map("po_line_id") @db.Uuid
+  propertyId    String             @map("property_id")
+  itemId        String             @map("item_id") @db.Uuid
+  loadedQty     Decimal            @map("loaded_qty") @db.Decimal(19, 4)
+  weightKg      Decimal?           @map("weight_kg") @db.Decimal(12, 3)
+  packages      Int?
+  /// chụp lúc tàu chạy: đơn giá đơn mua, giá trị hàng (TK 151 / 331 NCC), cước + phí phân bổ (TK 151 / 331 nhà xe)
+  unitPrice     BigInt             @default(0) @map("unit_price")
+  goodsValue    BigInt             @default(0) @map("goods_value")
+  freightAlloc  BigInt             @default(0) @map("freight_alloc")
+  unloadedAt    DateTime?          @map("unloaded_at")
+  unloadedBy    String?            @map("unloaded_by")
+  goodQty       Decimal?           @map("good_qty") @db.Decimal(19, 4)
+  shortQty      Decimal?           @map("short_qty") @db.Decimal(19, 4)
+  damagedQty    Decimal?           @map("damaged_qty") @db.Decimal(19, 4)
+  /// giá trị vào kho (hàng + cước của phần đủ) và giá trị chuyển sang phiếu đòi tiền (phần thiếu, hỏng)
+  receivedValue BigInt             @default(0) @map("received_value")
+  claimedValue  BigInt             @default(0) @map("claimed_value")
+  stockDocId    String?            @map("stock_doc_id") @db.Uuid
+  shipment      FreightShipment    @relation(fields: [shipmentId], references: [id], onDelete: Restrict, map: "freight_lines_shipment_fk")
+  order         PurchaseOrder      @relation(fields: [orderId], references: [id], onDelete: Restrict, map: "freight_lines_order_fk")
+  poLine        PurchaseOrderLine  @relation(fields: [poLineId], references: [id], onDelete: Restrict, map: "freight_lines_po_line_fk")
+  item          StockItem          @relation(fields: [itemId], references: [id], onDelete: Restrict, map: "freight_lines_item_fk")
+  claimLines    FreightClaimLine[]
+
+  @@unique([shipmentId, poLineId])
+  @@index([poLineId])
+  @@index([orderId])
+  @@index([itemId])
+  @@index([stockDocId])
+  @@map("freight_shipment_lines")
+}
+
+/// Phase 175: phiếu đòi tiền (giấy báo nợ) nhà xe / nhà cung cấp cho hàng thiếu, hỏng khi dỡ: Nợ 1388 / Có 151
+model FreightClaim {
+  id          String                   @id @default(uuid()) @db.Uuid
+  claimNo     String                   @unique @map("claim_no") // GBN2612-0001
+  shipmentId  String                   @map("shipment_id") @db.Uuid
+  propertyId  String                   @map("property_id")
+  partyType   String                   @map("party_type") // CARRIER / SUPPLIER
+  supplierId  String                   @map("supplier_id") @db.Uuid
+  amount      BigInt
+  settled     BigInt                   @default(0)
+  status      String                   @default("OPEN") // OPEN / CLOSED
+  glEntryId   String?                  @map("gl_entry_id") @db.Uuid
+  note        String?
+  createdBy   String                   @map("created_by")
+  createdAt   DateTime                 @default(now()) @map("created_at")
+  closedAt    DateTime?                @map("closed_at")
+  shipment    FreightShipment          @relation(fields: [shipmentId], references: [id], onDelete: Restrict, map: "freight_claims_shipment_fk")
+  supplier    Supplier                 @relation(fields: [supplierId], references: [id], onDelete: Restrict, map: "freight_claims_supplier_fk")
+  lines       FreightClaimLine[]
+  settlements FreightClaimSettlement[]
+
+  @@index([shipmentId])
+  @@index([supplierId])
+  @@index([propertyId, status])
+  @@map("freight_claims")
+}
+
+model FreightClaimLine {
+  id             String              @id @default(uuid()) @db.Uuid
+  claimId        String              @map("claim_id") @db.Uuid
+  shipmentLineId String              @map("shipment_line_id") @db.Uuid
+  kind           String // SHORT_SHIPPED / TRANSIT_DAMAGED
+  qty            Decimal             @db.Decimal(19, 4)
+  value          BigInt
+  note           String
+  photoIds       String[]            @default([]) @map("photo_ids")
+  claim          FreightClaim        @relation(fields: [claimId], references: [id], onDelete: Restrict, map: "freight_claim_lines_claim_fk")
+  shipmentLine   FreightShipmentLine @relation(fields: [shipmentLineId], references: [id], onDelete: Restrict, map: "freight_claim_lines_line_fk")
+
+  @@index([claimId])
+  @@index([shipmentLineId])
+  @@map("freight_claim_lines")
+}
+
+/// Tất toán phiếu đòi tiền: trừ vào tiền phải trả (Nợ 331), thu tiền (Nợ 111/112), xoá (Nợ 811, có lý do). Chỉ ghi thêm.
+model FreightClaimSettlement {
+  id        String       @id @default(uuid()) @db.Uuid
+  claimId   String       @map("claim_id") @db.Uuid
+  kind      String
+  amount    BigInt
+  reason    String?
+  glEntryId String       @map("gl_entry_id") @db.Uuid
+  createdBy String       @map("created_by")
+  createdAt DateTime     @default(now()) @map("created_at")
+  claim     FreightClaim @relation(fields: [claimId], references: [id], onDelete: Restrict, map: "freight_claim_settlements_claim_fk")
+
+  @@index([claimId])
+  @@map("freight_claim_settlements")
+}
+
+/// Phase 176: loại vỏ bao bì ký quỹ của nhà cung cấp (pallet, phuy, két, bình gas, bom bia)
+model PackagingType {
+  id             String            @id @default(uuid()) @db.Uuid
+  code           String            @unique
+  name           String
+  kind           String
+  supplierId     String            @map("supplier_id") @db.Uuid
+  depositPerUnit BigInt            @default(0) @map("deposit_per_unit")
+  isActive       Boolean           @default(true) @map("is_active")
+  createdBy      String            @map("created_by")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  supplier       Supplier          @relation(fields: [supplierId], references: [id], onDelete: Restrict, map: "packaging_types_supplier_fk")
+  moves          PackagingMove[]
+  returns        PackagingReturn[]
+
+  @@index([supplierId])
+  @@map("packaging_types")
+}
+
+/// Sổ vỏ bao bì theo cơ sở: nhận kèm hàng (Nợ 244 / Có 331), gửi trả, nhà cung cấp hoàn (Có 244), không nhận lại / mất (Nợ 811). Chỉ ghi thêm.
+model PackagingMove {
+  id         String           @id @default(uuid()) @db.Uuid
+  typeId     String           @map("type_id") @db.Uuid
+  propertyId String           @map("property_id")
+  kind       String
+  qty        Int
+  amount     BigInt           @default(0)
+  moveDate   DateTime         @map("move_date") @db.Date
+  returnId   String?          @map("return_id") @db.Uuid
+  shipmentId String?          @map("shipment_id") @db.Uuid
+  ref        String?
+  note       String?
+  glEntryId  String?          @map("gl_entry_id") @db.Uuid
+  createdBy  String           @map("created_by")
+  createdAt  DateTime         @default(now()) @map("created_at")
+  type       PackagingType    @relation(fields: [typeId], references: [id], onDelete: Restrict, map: "packaging_moves_type_fk")
+  return     PackagingReturn? @relation(fields: [returnId], references: [id], onDelete: Restrict, map: "packaging_moves_return_fk")
+
+  @@index([typeId, propertyId])
+  @@index([returnId])
+  @@map("packaging_moves")
+}
+
+/// Chuyến gửi trả vỏ về đất liền cho nhà cung cấp (TV2612-0001): DISPATCHED → SETTLED khi nhà cung cấp hoàn ký quỹ
+model PackagingReturn {
+  id               String          @id @default(uuid()) @db.Uuid
+  returnNo         String          @unique @map("return_no")
+  propertyId       String          @map("property_id")
+  typeId           String          @map("type_id") @db.Uuid
+  supplierId       String          @map("supplier_id") @db.Uuid
+  qty              Int
+  carrierName      String?         @map("carrier_name")
+  waybill          String?
+  dispatchedOn     DateTime        @map("dispatched_on") @db.Date
+  status           String          @default("DISPATCHED") // DISPATCHED / SETTLED
+  creditedQty      Int?            @map("credited_qty")
+  rejectedQty      Int?            @map("rejected_qty")
+  settleKind       String?         @map("settle_kind") // OFFSET / BANK
+  settledAt        DateTime?       @map("settled_at")
+  settledBy        String?         @map("settled_by")
+  overdueAlertedAt DateTime?       @map("overdue_alerted_at")
+  note             String?
+  createdBy        String          @map("created_by")
+  createdAt        DateTime        @default(now()) @map("created_at")
+  type             PackagingType   @relation(fields: [typeId], references: [id], onDelete: Restrict, map: "packaging_returns_type_fk")
+  supplier         Supplier        @relation("PackagingReturnSupplier", fields: [supplierId], references: [id], onDelete: Restrict, map: "packaging_returns_supplier_fk")
+  moves            PackagingMove[]
+
+  @@index([typeId])
+  @@index([supplierId])
+  @@index([propertyId, status])
+  @@map("packaging_returns")
 }

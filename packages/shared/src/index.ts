@@ -82,3 +82,4 @@ export * from './ops-guardrails';
 export * from './guest-journey';
 export * from './hse';
 export * from './brand';
+export * from './freight';
