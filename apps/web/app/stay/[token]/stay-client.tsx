@@ -117,7 +117,7 @@ export function StayClient({ token, initial }: { token: string; initial: Concier
             ))}
           </div>
         </div>
-        <h1 className="mt-6 font-display text-4xl font-semibold leading-none">
+        <h1 className="mt-6 font-serif text-5xl font-semibold leading-none">
           {t.room} {initial.room.number}
         </h1>
         <p className="mt-2 text-sm text-white/75">{initial.room.type}</p>

@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { IdleLock } from '@/components/pms/idle-lock';
-import { Be_Vietnam_Pro, Lora } from 'next/font/google';
+import { Cormorant_Garamond, Montserrat } from 'next/font/google';
 import { cookies, headers } from 'next/headers';
 import Link from 'next/link';
 import { Suspense } from 'react';
@@ -23,9 +23,10 @@ import { maintenanceStatusAction } from './shell-actions';
 import { LATEST_RELEASE, unseen } from '@/lib/release-notes';
 import './globals.css';
 
-// Be Vietnam Pro: chữ giao diện, thiết kế cho tiếng Việt, chữ số đều. Lora: tiêu đề, nét boutique.
-const sans = Be_Vietnam_Pro({ subsets: ['latin', 'vietnamese'], weight: ['400', '500', '600', '700'], variable: '--font-sans', display: 'swap' });
-const display = Lora({ subsets: ['latin', 'vietnamese'], weight: ['500', '600', '700'], variable: '--font-display', display: 'swap' });
+// Quy chuẩn thương hiệu 1.0: Montserrat là chữ chính (SemiBold 600 tiêu đề, Medium 500 nhãn, Regular 400 nội dung, Bold 700 số điện thoại).
+// Cormorant Garamond (đề xuất) chỉ cho tiêu đề cảm xúc trên trang khách, không tải sẵn.
+const sans = Montserrat({ subsets: ['latin', 'vietnamese'], weight: ['400', '500', '600', '700'], variable: '--font-sans', display: 'swap' });
+const serif = Cormorant_Garamond({ subsets: ['latin', 'vietnamese'], weight: ['500', '600'], variable: '--font-serif', display: 'swap', preload: false });
 
 export const metadata: Metadata = { title: 'Le Collection PMS', description: 'Hệ thống quản lý chuỗi Le Collection', appleWebApp: { capable: true, title: 'Le Collection', statusBarStyle: 'default' }, icons: { icon: [{ url: '/icons/icon-192.png', type: 'image/png', sizes: '192x192' }], apple: '/icons/apple-touch-icon.png' } };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#FAF9F6' };
@@ -35,7 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Trang khách quét QR trong phòng: không có giao diện PMS
   if (headers().get('x-lc-guest') === '1') {
     return (
-      <html lang="vi" className={`${sans.variable} ${display.variable}`}>
+      <html lang="vi" className={`${sans.variable} ${serif.variable}`}>
         <body className="min-h-dvh">{children}</body>
       </html>
     );
@@ -60,7 +61,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const me = full ? { roles: full.roles, perms: full.perms, pid: current?.id ?? null } : null;
   const collapsed = cookies().get(SIDEBAR_COOKIE)?.value === 'collapsed';
   return (
-    <html lang="vi" className={`${sans.variable} ${display.variable}`}>
+    <html lang="vi" className={`${sans.variable} ${serif.variable}`}>
       <body className="min-h-dvh" data-sidebar={user ? (collapsed ? 'collapsed' : 'open') : undefined}>
         <TooltipProvider>
         <AccessProvider value={me}>
@@ -73,7 +74,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-2 sm:px-4">
               <Link href="/" className="mr-1 flex shrink-0 items-center gap-2 lg:w-[13.5rem]">
                 <BrandMark className="h-9" />
-                <span className="font-display text-lg font-semibold text-primary"><span className="hidden sm:inline">Le Collection</span></span>
+                {/* Biểu tượng + tên: chữ tên không đứng một mình; tên in hoa Montserrat SemiBold như logo */}
+                <span className="hidden whitespace-nowrap text-[13px] font-semibold uppercase tracking-[0.06em] text-primary sm:inline">Le Collection</span>
                 <span className="hidden text-xs text-muted-foreground sm:inline">PMS</span>
               </Link>
               {user && (

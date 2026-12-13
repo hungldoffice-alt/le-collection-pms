@@ -2,7 +2,7 @@ import { OutboundWebhookService } from '../integrations/outbound-webhook.service
 import { runsBackground } from '../common/runtime-role';
 import { BadRequestException, ConflictException, ForbiddenException, GoneException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { MessageChannel as C, MessageKind as K, MessageStatus as S, Prisma, PropertyKind, ReservationStatus, Role, type MessageTemplate } from '@lc/db';
-import { addDays, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
+import { addDays, brandPhone, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
 import { randomBytes } from 'crypto';
 import { can, type AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
@@ -237,7 +237,8 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
         check_out: dmy(r.checkOut),
         nights: String(nightsBetween(fromDbDate(r.checkIn), fromDbDate(r.checkOut)).length),
         room_type: r.rooms[0]?.room.roomType.name ?? '',
-        hotline: process.env.GUEST_HOTLINE ?? '',
+        // Quy chuẩn thương hiệu: một số chung +84 792 932 666; số cũ 0972 932 666 in nhầm không bao giờ gửi khách
+        hotline: brandPhone(process.env.GUEST_HOTLINE),
         survey_url: r.survey ? `${publicWeb()}/survey/${r.survey.token}` : '',
       };
       // Phase 167–168: biến riêng của tin nhận phòng trước / mời quay lại; thiếu dữ liệu thì không gửi

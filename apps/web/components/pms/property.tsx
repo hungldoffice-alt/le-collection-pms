@@ -1,23 +1,44 @@
 import Link from 'next/link';
-import { shortFromId } from '@lc/shared';
+import { shortFromId, UNIT_BRANDS } from '@lc/shared';
 import { cn } from '@/lib/utils';
 
-/** Màu nhận diện từng cơ sở: dùng nhất quán ở chip lọc, chấm màu, viền trái thẻ, cột lịch phòng. */
-export const PROPERTIES: Record<string, { short: string; name: string; dot: string; border: string; soft: string; text: string; stroke: string; ring: string }> = {
-  LE_BOUTIQUE: { short: 'Boutique', name: 'Le Boutique Hotel', dot: 'bg-property-boutique', border: 'border-l-property-boutique', soft: 'bg-property-boutique/10', text: 'text-property-boutique', stroke: 'stroke-property-boutique', ring: 'ring-property-boutique' },
-  LE_GARDEN: { short: 'Garden', name: 'Le Garden Resort & Spa', dot: 'bg-property-garden', border: 'border-l-property-garden', soft: 'bg-property-garden/10', text: 'text-property-garden', stroke: 'stroke-property-garden', ring: 'ring-property-garden' },
-  LE_LODGE: { short: 'Lodge', name: 'Le Lodge & Glamping Cây Sao', dot: 'bg-property-lodge', border: 'border-l-property-lodge', soft: 'bg-property-lodge/10', text: 'text-property-lodge', stroke: 'stroke-property-lodge', ring: 'ring-property-lodge' },
-  LE_JARDIN: { short: 'Jardin', name: 'Le Boutique Villa Jardin', dot: 'bg-property-jardin', border: 'border-l-property-jardin', soft: 'bg-property-jardin/10', text: 'text-property-jardin', stroke: 'stroke-property-jardin', ring: 'ring-property-jardin' },
-  LE_HARMONY: { short: 'Harmony', name: 'Le Harmony Spa & Wellness', dot: 'bg-property-harmony', border: 'border-l-property-harmony', soft: 'bg-property-harmony/10', text: 'text-property-harmony', stroke: 'stroke-property-harmony', ring: 'ring-property-harmony' },
+/**
+ * Màu nhận diện từng cơ sở theo quy chuẩn thương hiệu 1.0: dùng nhất quán ở chip lọc, chấm màu, viền trái thẻ, cột lịch phòng.
+ * Tên đầy đủ và tên ngắn lấy từ quy chuẩn (UNIT_BRANDS). Chữ nhỏ của các đơn vị san hô dùng San hô trầm để đủ tương phản.
+ */
+const unit = (id: string, key: 'boutique' | 'garden' | 'lodge' | 'jardin' | 'harmony', textKey: string = key) => ({
+  short: UNIT_BRANDS[id].short,
+  name: UNIT_BRANDS[id].name,
+  dot: `bg-property-${key}`,
+  border: `border-l-property-${key}`,
+  soft: `bg-property-${key}/10`,
+  text: `text-property-${textKey}`,
+  stroke: `stroke-property-${key}`,
+  ring: `ring-property-${key}`,
+  // Nền đặc có chữ trắng cỡ nhỏ: san hô #F2795B / #D9603F chỉ đạt 2,7–3,7:1 với chữ trắng nên dùng San hô trầm #A8442C
+  solid: textKey === 'coral-deep' ? 'bg-property-coral-deep text-white' : `bg-property-${key} text-white`,
+});
+// Tên lớp viết đủ cho Tailwind sinh CSS: bg-property-boutique bg-property-garden bg-property-lodge bg-property-jardin bg-property-harmony
+// border-l-property-boutique border-l-property-garden border-l-property-lodge border-l-property-jardin border-l-property-harmony
+// bg-property-boutique/10 bg-property-garden/10 bg-property-lodge/10 bg-property-jardin/10 bg-property-harmony/10
+// text-property-garden text-property-lodge text-property-coral-deep stroke-property-boutique stroke-property-garden stroke-property-lodge
+// stroke-property-jardin stroke-property-harmony ring-property-boutique ring-property-garden ring-property-lodge ring-property-jardin ring-property-harmony
+// bg-property-coral-deep
+export const PROPERTIES: Record<string, { short: string; name: string; dot: string; border: string; soft: string; text: string; stroke: string; ring: string; solid: string }> = {
+  LE_BOUTIQUE: unit('LE_BOUTIQUE', 'boutique', 'coral-deep'),
+  LE_GARDEN: unit('LE_GARDEN', 'garden'),
+  LE_LODGE: unit('LE_LODGE', 'lodge'),
+  LE_JARDIN: unit('LE_JARDIN', 'jardin', 'coral-deep'),
+  LE_HARMONY: unit('LE_HARMONY', 'harmony', 'coral-deep'),
 };
 /** Màu cho cơ sở thêm sau (không ghi cứng): chọn theo mã cơ sở, cố định cho mỗi mã. Tên lớp viết đủ để Tailwind sinh CSS. */
 const EXTRA = [
-  { dot: 'bg-property-p6', border: 'border-l-property-p6', soft: 'bg-property-p6/10', text: 'text-property-p6', stroke: 'stroke-property-p6', ring: 'ring-property-p6' },
-  { dot: 'bg-property-p7', border: 'border-l-property-p7', soft: 'bg-property-p7/10', text: 'text-property-p7', stroke: 'stroke-property-p7', ring: 'ring-property-p7' },
-  { dot: 'bg-property-p8', border: 'border-l-property-p8', soft: 'bg-property-p8/10', text: 'text-property-p8', stroke: 'stroke-property-p8', ring: 'ring-property-p8' },
-  { dot: 'bg-property-p9', border: 'border-l-property-p9', soft: 'bg-property-p9/10', text: 'text-property-p9', stroke: 'stroke-property-p9', ring: 'ring-property-p9' },
-  { dot: 'bg-property-p10', border: 'border-l-property-p10', soft: 'bg-property-p10/10', text: 'text-property-p10', stroke: 'stroke-property-p10', ring: 'ring-property-p10' },
-  { dot: 'bg-property-p11', border: 'border-l-property-p11', soft: 'bg-property-p11/10', text: 'text-property-p11', stroke: 'stroke-property-p11', ring: 'ring-property-p11' },
+  { dot: 'bg-property-p6', border: 'border-l-property-p6', soft: 'bg-property-p6/10', text: 'text-property-p6', stroke: 'stroke-property-p6', ring: 'ring-property-p6', solid: 'bg-property-p6 text-white' },
+  { dot: 'bg-property-p7', border: 'border-l-property-p7', soft: 'bg-property-p7/10', text: 'text-property-p7', stroke: 'stroke-property-p7', ring: 'ring-property-p7', solid: 'bg-property-p7 text-white' },
+  { dot: 'bg-property-p8', border: 'border-l-property-p8', soft: 'bg-property-p8/10', text: 'text-property-p8', stroke: 'stroke-property-p8', ring: 'ring-property-p8', solid: 'bg-property-p8 text-white' },
+  { dot: 'bg-property-p9', border: 'border-l-property-p9', soft: 'bg-property-p9/10', text: 'text-property-p9', stroke: 'stroke-property-p9', ring: 'ring-property-p9', solid: 'bg-property-p9 text-white' },
+  { dot: 'bg-property-p10', border: 'border-l-property-p10', soft: 'bg-property-p10/10', text: 'text-property-p10', stroke: 'stroke-property-p10', ring: 'ring-property-p10', solid: 'bg-property-p10 text-white' },
+  { dot: 'bg-property-p11', border: 'border-l-property-p11', soft: 'bg-property-p11/10', text: 'text-property-p11', stroke: 'stroke-property-p11', ring: 'ring-property-p11', solid: 'bg-property-p11 text-white' },
 ];
 const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const cache = new Map<string, (typeof PROPERTIES)[string]>();

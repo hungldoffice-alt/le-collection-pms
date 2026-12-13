@@ -12,6 +12,8 @@ import { cn } from '@/lib/utils';
 type Access = MenuAccess | null;
 /** 4 mục hay dùng nhất nằm ở thanh đáy (vùng ngón cái); còn lại trong "Phân hệ". */
 const BOTTOM = ['/front-desk', '/tape-chart', '/hk'];
+/** Nhãn ngắn cho thanh tab dưới cùng (Montserrat rộng hơn, cột chỉ khoảng 78px trên điện thoại 390px) */
+const BOTTOM_LABEL: Record<string, string> = { '/': 'Tổng quan', '/front-desk': 'Lễ tân', '/tape-chart': 'Lịch phòng', '/hk': 'Buồng' };
 const PREF = 'lc.module';
 
 /** Phân hệ đang làm việc: nhớ lựa chọn gần nhất để trang dùng chung (vd Tình trạng phòng) giữ đúng thanh phân hệ */
@@ -28,7 +30,7 @@ function useModule(mods: NavModule[]) {
 
 /** Dải 5 màu cơ sở dưới thanh đầu trang: chữ ký thị giác của chuỗi. */
 /**
- * Màu theo phân hệ (chuẩn Tropical Boutique Luxury): Khách sạn teal #134E4A, Nhà hàng cam đất #C2410C,
+ * Màu theo phân hệ (chuẩn Tropical Boutique Luxury): Khách sạn Teal #0A4C4B, Nhà hàng cam đất #C2410C,
  * Spa ô liu #4D7C0F, Buồng phòng terracotta #B45309. Dùng cho mục menu đang chọn và gạch chân thanh phân hệ.
  */
 function accent(mod: string, href: string) {
@@ -41,7 +43,8 @@ function accent(mod: string, href: string) {
 export function PropertyStripe({ className }: { className?: string }) {
   return (
     <div className={cn('flex h-[3px]', className)} aria-hidden>
-      <span className="flex-1 bg-property-boutique" /><span className="flex-1 bg-property-garden" /><span className="flex-1 bg-property-lodge" /><span className="flex-1 bg-property-jardin" /><span className="flex-1 bg-property-harmony" />
+      {/* Quy chuẩn 1.0: Teal chủ đạo, Vàng nhấn (tỉ lệ 6 : 1) */}
+      <span className="flex-[6] bg-primary" /><span className="flex-1 bg-gold" />
     </div>
   );
 }
@@ -194,7 +197,7 @@ export function BottomNav({ me }: { me: Access }) {
             return (
               <Link key={n.href} href={n.href} aria-current={on ? 'page' : undefined} className={cn('flex flex-col items-center justify-center gap-0.5 text-xs font-medium', on ? 'text-primary' : 'text-muted-foreground')}>
                 <span className={cn('flex h-7 w-12 items-center justify-center rounded-full transition-colors', on && 'bg-accent')}><n.icon className="size-5" /></span>
-                <span className="max-w-full truncate px-1 leading-tight">{n.label}</span>
+                <span className="max-w-full truncate px-0.5 leading-tight tracking-tight">{BOTTOM_LABEL[n.href] ?? n.label}</span>
               </Link>
             );
           })}

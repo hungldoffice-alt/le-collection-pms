@@ -4,16 +4,19 @@ import { PrismaClient, PropertyKind, Role, RoomKind, StockGroup } from '@prisma/
 import { randomBytes } from 'crypto';
 import { hashPassword } from '../src/password';
 import { CHART_TT99, parentOf } from '../../shared/src/accounts';
+import { UNIT_BRANDS } from '../../shared/src/brand';
 
 const prisma = new PrismaClient();
 const today = new Date(new Date().toLocaleString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).slice(0, 10) + 'T00:00:00Z');
 
-const PROPERTIES: { id: string; name: string; kind: PropertyKind }[] = [
-  { id: 'LE_BOUTIQUE', name: 'Le Boutique Hotel Phú Quốc', kind: 'HOTEL' },
-  { id: 'LE_GARDEN', name: 'Le Garden Resort & Spa Phú Quốc', kind: 'RESORT' },
-  { id: 'LE_LODGE', name: 'Le Lodge & Glamping Cây Sao', kind: 'GLAMPING' },
-  { id: 'LE_JARDIN', name: 'Le Boutique Villa Jardin Phú Quốc', kind: 'VILLA' },
-  { id: 'LE_HARMONY', name: 'Le Harmony Spa & Wellness', kind: 'SPA' },
+/* Tên, tên ngắn, địa chỉ theo quy chuẩn thương hiệu 1.0 (packages/shared/src/brand.ts) */
+const brand = (id: string) => ({ name: UNIT_BRANDS[id].name, shortName: UNIT_BRANDS[id].short, address: UNIT_BRANDS[id].address });
+const PROPERTIES: { id: string; name: string; shortName: string; address: string; kind: PropertyKind }[] = [
+  { id: 'LE_BOUTIQUE', ...brand('LE_BOUTIQUE'), kind: 'HOTEL' },
+  { id: 'LE_GARDEN', ...brand('LE_GARDEN'), kind: 'RESORT' },
+  { id: 'LE_LODGE', ...brand('LE_LODGE'), kind: 'GLAMPING' },
+  { id: 'LE_JARDIN', ...brand('LE_JARDIN'), kind: 'VILLA' },
+  { id: 'LE_HARMONY', ...brand('LE_HARMONY'), kind: 'SPA' },
 ];
 
 /* Hạng phòng mẫu: giá đã gồm 5% phí phục vụ và VAT. Sửa theo thực tế trước khi chạy thật. */
@@ -50,7 +53,7 @@ const DEFAULT_SOURCES: [string, 'DIRECT' | 'WALK_IN' | 'OTA' | 'AGENT' | 'OTHER'
 
 async function main() {
   for (const p of PROPERTIES) {
-    await prisma.property.upsert({ where: { id: p.id }, update: { name: p.name, kind: p.kind }, create: { ...p, businessDate: today } });
+    await prisma.property.upsert({ where: { id: p.id }, update: { name: p.name, shortName: p.shortName, address: p.address, kind: p.kind }, create: { ...p, businessDate: today } });
     if (p.kind === 'SPA') continue;
     // Danh mục nguồn đặt và phân khúc mặc định (giống migration 20261216010000_front_office_sales)
     for (const [i, name] of ['Retail', 'Corporate', 'Corporate group', 'Contract', 'Tour group', 'Wholesale', 'MICE', 'Complimentary', 'House use'].entries())

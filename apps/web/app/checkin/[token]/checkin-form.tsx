@@ -1,7 +1,7 @@
 'use client';
 import { addDays, fmtDate, formatVnd, type ScannedId } from '@lc/shared';
 import { useState, useTransition } from 'react';
-import { BrandLogo } from '@/components/pms/brand';
+import { BrandLogo, hasOwnLogo } from '@/components/pms/brand';
 import { DateInput } from '@/components/pms/date-input';
 import { IdScanButton } from '@/components/pms/id-scan';
 import { ui } from '@/lib/ui';
@@ -64,22 +64,22 @@ export function CheckinForm({ token, view }: { token: string; view: PrearrivalVi
 
   if (view.closed) {
     return (
-      <Shell>
+      <Shell property={view.property}>
         <p className="text-center text-muted-foreground">{view.closed === 'CHECKED_IN' ? t.closedIn : t.closed}</p>
       </Shell>
     );
   }
   if (done) {
     return (
-      <Shell>
-        <p className="text-center text-lg">{t.sent}</p>
+      <Shell property={view.property}>
+        <p className="text-center font-serif text-2xl font-semibold">{t.sent}</p>
         <p className="text-center text-sm text-muted-foreground">{t.again}</p>
         {view.upgradeUrl && <a className={cn(ui.primary, 'mx-auto block w-fit')} href={view.upgradeUrl}>{t.upgrade}</a>}
       </Shell>
     );
   }
   return (
-    <Shell>
+    <Shell property={view.property}>
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">{t.title}</h1>
         <div className="flex gap-1 text-xs">
@@ -169,10 +169,12 @@ export function CheckinForm({ token, view }: { token: string; view: PrearrivalVi
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+/** Ấn phẩm khách lưu trú dùng logo đơn vị (quy chuẩn thương hiệu 1.0); đơn vị chưa có logo thì logo Le Collection kèm tên. */
+function Shell({ property, children }: { property: { id: string; name: string }; children: React.ReactNode }) {
   return (
     <main className="mx-auto max-w-lg space-y-4 px-4 py-6">
-      <BrandLogo className="mx-auto w-36" />
+      <BrandLogo propertyId={property.id} name={property.name} className="mx-auto w-36" />
+      {!hasOwnLogo(property.id) && <p className="text-center text-sm font-semibold text-primary">{property.name}</p>}
       {children}
     </main>
   );

@@ -8,28 +8,32 @@
  */
 @layer base {
   :root {
-    /* Bộ token thiết kế Le Collection (bản 2026-12-11). Giá trị gốc dạng hex để dùng thẳng trong CSS. */
-    --color-brand-primary: #134E4A;
-    --color-brand-primary-hover: #0F3F3C;
-    --color-brand-primary-soft: #F0FDFA;
-    --color-brand-secondary: #B45309;
-    --color-module-hotel: #134E4A;
+    /* Quy chuẩn thương hiệu 1.0 (12/2026): Teal #0A4C4B, Vàng #C9A24A, Ngà #F4EEDF, Mực #1E2A2A. Tỉ lệ Teal 60 · Ngà 25 · Vàng 10 · Mực 5.
+       Vàng chỉ để nhấn (viền, biểu tượng), không làm nền lớn, không làm chữ nhỏ trên nền sáng. Xem docs/BRAND_GUIDELINE.md. */
+    --color-brand-primary: #0A4C4B;
+    --color-brand-primary-hover: #073B3A;
+    --color-brand-primary-soft: #E8F1F0;
+    --color-brand-secondary: #8A6A1F;
+    --color-brand-gold: #C9A24A;
+    --color-brand-ivory: #F4EEDF;
+    --color-brand-ink: #1E2A2A;
+    --color-module-hotel: #0A4C4B;
     --color-module-fnb: #C2410C;
     --color-module-spa: #4D7C0F;
     /* Nền nhẹ theo phân hệ: mục menu đang chọn, thẻ nhấn */
-    --color-module-hotel-soft: #F0FDFA;
+    --color-module-hotel-soft: #E8F1F0;
     --color-module-fnb-soft: #FFF7ED;
     --color-module-spa-soft: #F7FEE7;
-    --color-module-hk-soft: #FFFBEB;
-    --surface-canvas: #FAF9F6;
+    --color-module-hk-soft: #F5ECD6;
+    --surface-canvas: #FAF7EF;   /* Ngà pha trắng: nền làm việc cả ngày không chói */
     --surface-card: #FFFFFF;
-    --surface-subtle: #F3F1EC;
+    --surface-subtle: #F4EEDF;   /* Ngà */
     --surface-glass: rgba(255, 255, 255, 0.82);
-    --border-default: #E5E2DC;
-    --border-focus: #134E4A;
-    --text-primary: #1C1917;
-    --text-secondary: #57534E;
-    --text-muted: #A8A29E;
+    --border-default: #E4DCC9;
+    --border-focus: #0A4C4B;
+    --text-primary: #1E2A2A;     /* Mực */
+    --text-secondary: #4A5857;
+    --text-muted: #8C9695;
     --status-available: #15803D;
     --status-occupied: #1D4ED8;
     --status-dirty: #B45309;
@@ -46,28 +50,28 @@
     --radius-lg: 16px;
     --radius-sheet: 24px;
     --radius-pill: 9999px;
-    --shadow-card: 0 2px 8px -2px rgba(28, 25, 23, 0.06);
-    --shadow-sticky: 0 -4px 16px rgba(28, 25, 23, 0.06);
-    --shadow-sheet: 0 -10px 30px -5px rgba(28, 25, 23, 0.15);
+    --shadow-card: 0 2px 8px -2px rgba(30, 42, 42, 0.07);
+    --shadow-sticky: 0 -4px 16px rgba(30, 42, 42, 0.06);
+    --shadow-sheet: 0 -10px 30px -5px rgba(30, 42, 42, 0.15);
 
     /* Ánh xạ token sang biến HSL của shadcn (không có hsl() để Tailwind ghép độ trong suốt: bg-primary/10) */
-    --background: 45 29% 97%;         /* surface-canvas #FAF9F6 */
-    --foreground: 24 10% 10%;         /* text-primary #1C1917 */
+    --background: 44 52% 96%;         /* surface-canvas #FAF7EF */
+    --foreground: 180 17% 14%;        /* Mực #1E2A2A */
     --card: 0 0% 100%;                /* surface-card */
-    --card-foreground: 24 10% 10%;
+    --card-foreground: 180 17% 14%;
     --popover: 0 0% 100%;
-    --popover-foreground: 24 10% 10%;
-    --primary: 176 61% 19%;           /* brand-primary #134E4A */
-    --primary-hover: 176 62% 15%;     /* brand-primary-hover #0F3F3C */
+    --popover-foreground: 180 17% 14%;
+    --primary: 179 77% 17%;           /* Teal #0A4C4B */
+    --primary-hover: 179 79% 13%;     /* #073B3A */
     --primary-foreground: 0 0% 100%;
-    --secondary: 43 23% 94%;          /* surface-subtle #F3F1EC (nền nút phụ) */
-    --secondary-foreground: 24 10% 10%;
-    --brand-secondary: 26 90% 37%;    /* brand-secondary #B45309 */
-    --accent: 166 76% 97%;            /* brand-primary-soft #F0FDFA */
-    --accent-foreground: 176 61% 19%;
-    --muted: 43 23% 94%;              /* surface-subtle */
-    --muted-foreground: 33 5% 32%;    /* text-secondary #57534E (text-muted #A8A29E quá nhạt cho chữ nhỏ: dùng text-faint) */
-    --faint: 24 5% 64%;               /* text-muted #A8A29E: chỉ cho chữ phụ cỡ lớn, biểu tượng mờ */
+    --secondary: 43 49% 92%;          /* Ngà #F4EEDF (nền nút phụ) */
+    --secondary-foreground: 180 17% 14%;
+    --brand-secondary: 42 63% 33%;    /* vàng trầm #8A6A1F: chữ nhấn đủ tương phản trên nền sáng */
+    --accent: 173 24% 93%;            /* teal nhạt #E8F1F0 */
+    --accent-foreground: 179 77% 17%;
+    --muted: 43 49% 92%;              /* Ngà */
+    --muted-foreground: 176 9% 32%;   /* #4A5857 (7,4 : 1 trên trắng) */
+    --faint: 174 5% 57%;              /* #8C9695: chỉ cho chữ phụ cỡ lớn, biểu tượng mờ */
     --destructive: 0 74% 42%;         /* status-error #B91C1C */
     --destructive-foreground: 0 0% 100%;
     --success: 142 72% 29%;           /* status-available #15803D */
@@ -76,19 +80,20 @@
     --warning-foreground: 0 0% 100%;
     --info: 224 76% 48%;              /* status-occupied #1D4ED8 */
     --info-foreground: 0 0% 100%;
-    --border: 40 15% 88%;             /* border-default #E5E2DC */
-    --input: 40 12% 80%;              /* viền ô nhập đậm hơn một bậc để thấy rõ trên nền ngà */
-    --ring: 176 61% 19%;              /* border-focus #134E4A */
+    --border: 42 33% 84%;             /* #E4DCC9 */
+    --input: 43 23% 74%;              /* #CBC2AC: viền ô nhập đậm hơn một bậc để thấy rõ trên nền ngà */
+    --ring: 179 77% 17%;              /* Teal */
     --radius: 0.75rem;                /* radius-md 12px */
   }
 
   .dark {
-    --background: 178 36% 8%;
-    --foreground: 150 14% 92%;
-    --card: 178 32% 11%;
-    --card-foreground: 150 14% 92%;
-    --popover: 178 32% 11%;
-    --popover-foreground: 150 14% 92%;
+    /* Nền tối lấy từ Mực #1E2A2A, chữ Ngà, nhấn Vàng */
+    --background: 180 18% 9%;
+    --foreground: 43 40% 92%;
+    --card: 180 17% 13%;
+    --card-foreground: 43 40% 92%;
+    --popover: 180 17% 13%;
+    --popover-foreground: 43 40% 92%;
     --primary: 174 40% 51%;
     --primary-foreground: 178 45% 10%;
     --secondary: 36 14% 20%;
@@ -109,16 +114,18 @@
     --input: 178 18% 26%;
     --ring: 174 40% 51%;
     --primary-hover: 174 40% 45%;
-    --brand-secondary: 32 80% 55%;
+    --brand-secondary: 42 54% 54%;    /* Vàng #C9A24A trên nền tối */
     --faint: 160 6% 50%;
   }
 
   * { @apply border-border; }
   html { -webkit-text-size-adjust: 100%; }
-  body { @apply bg-background font-sans text-foreground antialiased; font-feature-settings: 'tnum' 1, 'cv11' 1; }
+  body { @apply bg-background font-sans text-foreground antialiased; font-feature-settings: 'tnum' 1; }
   h1, h2, h3 { text-wrap: balance; }
-  /* Tiêu đề trang dùng chữ có chân; trong bảng, form vẫn dùng chữ không chân */
-  .font-display { font-optical-sizing: auto; letter-spacing: -0.01em; }
+  /* Montserrat cho mọi chữ giao diện (quy chuẩn 1.0): SemiBold tiêu đề, Medium nhãn, Regular nội dung. */
+  .font-display { letter-spacing: -0.01em; }
+  /* Cormorant Garamond: tiêu đề cảm xúc cho khách (thư cảm ơn, chào mừng); bật chữ số thẳng hàng để số 1 không giống chữ I */
+  .font-serif { font-variant-numeric: lining-nums; }
   :focus-visible { @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
@@ -189,7 +196,7 @@
 }
 .lc-progress::after {
   content: ''; position: absolute; inset: 0 auto 0 0; width: 40%;
-  background: var(--color-brand-gold, #C8932A);
+  background: var(--color-brand-gold, #C9A24A);
   animation: lc-progress 1.1s ease-in-out infinite;
 }
 @keyframes lc-progress { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
