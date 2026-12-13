@@ -21,6 +21,14 @@
 - Kiểm thử: `e2e/tests/print-pages.spec.ts` in PDF bằng Chromium và đếm trang (phiếu đăng ký vi/en/song ngữ, folio tạm tính, phiếu cọc,
   folio, phiếu ăn sáng, phiếu QR: mỗi bản 1 trang với tên khách dài, 12 khoản dịch vụ).
 
+### Cửa sổ xem trước bản in (14/12/2026)
+- `components/pms/print-preview.tsx`: `PrintPreviewDialog` (điều khiển bằng state, dùng trong component client) và `PrintPreviewButton`
+  (dùng được trong trang máy chủ). Không mở tab mới: trang in nạp trong khung cùng nguồn `?embed=1`; middleware gắn `x-lc-embed`, layout bỏ
+  thanh trên, menu, "Có gì mới", khoá màn hình; `body.lc-embed [data-print="hide"]` ẩn hàng nút của chính bản in (nút In, ngôn ngữ ở đầu cửa sổ).
+- `PrintDoc`: `title`, `href` (trang in sẵn có, vẫn mở riêng được), `langs` (nút vi / en / song ngữ đổi `?lang`), `folios` + `folioId` (chọn `?f`).
+- Nút In gọi `print()` của khung, nên `beforeprint` của trang in (nhật ký in folio, dấu "Bản in lại") chạy như in ở trang riêng.
+- Bản in mới: thêm trang in như cũ, nơi gọi dùng `PrintPreviewButton`, không dùng `<a target="_blank">` hay `<Link>` sang trang in.
+
 ### Folio giao khách `/reservations/[id]/folio?f=<folioId>&lang=vi|en|both`
 - Mỗi folio một trang (không có `f` thì in mọi folio của đặt phòng). Khách đã trả phòng / folio đã đóng: bản chốt; khách đang ở: bảng kê đến
   ngày kinh doanh, không cộng đêm còn lại. Folio tạm tính (`/proforma`) chỉ hiện trong menu khi khách chưa trả phòng.

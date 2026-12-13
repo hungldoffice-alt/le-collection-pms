@@ -66,6 +66,29 @@ test.describe.serial('Bản in giao khách vừa một trang A4', () => {
       await check(`/reservations/${r.id}/stay-pass`);
     }
 
+    // Cửa sổ xem trước (14/12): bản in nạp trong khung ?embed=1 không có thanh trên, menu; in ra vẫn 1 trang
+    for (const u of [`/reservations/${vn.id}/registration-card?lang=both`, `/reservations/${vn.id}/folio?lang=both`, `/reservations/${us.id}/proforma?lang=both`]) {
+      await page.goto(`${u}&embed=1`, { waitUntil: 'networkidle' });
+      await expect(page.locator('.lc-print-doc').first()).toBeVisible();
+      await expect(page.locator('header.sticky')).toHaveCount(0);
+      expect(pages(await page.pdf({ preferCSSPageSize: true, printBackground: true })), `${u} (cửa sổ xem trước) phải vừa 1 trang A4`).toBe(1);
+    }
+    // "In chứng từ" mở cửa sổ ngay trên trang đặt phòng, không mở tab mới, Esc đóng và vẫn ở trang cũ
+    await page.goto(`/reservations/${vn.id}`, { waitUntil: 'networkidle' });
+    let tabs = 0;
+    page.context().on('page', () => tabs++);
+    await page.getByRole('button', { name: /In chứng từ/ }).click();
+    await page.getByRole('menuitem', { name: 'Phiếu đăng ký lưu trú' }).click();
+    const dlg = page.getByRole('dialog');
+    await expect(dlg.getByRole('heading', { name: 'Phiếu đăng ký lưu trú' })).toBeVisible();
+    await expect(page.frameLocator('[role=dialog] iframe').locator('.lc-print-doc').first()).toBeVisible();
+    await dlg.getByRole('button', { name: 'English' }).click();
+    await expect(page.frameLocator('[role=dialog] iframe').getByText('REGISTRATION CARD', { exact: false }).first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dlg).toHaveCount(0);
+    expect(tabs, 'không mở tab mới').toBe(0);
+    await expect(page).toHaveURL(new RegExp(`/reservations/${vn.id}$`));
+
     // Trả phòng: folio đóng là bản chốt; lần in đầu không có dấu, lần sau có "Bản in lại"
     const f = await json<{ totals: { balance: string } }>(await api.get(`folios/${vn.folioId}`), 200);
     await ok(await api.post(`folios/${vn.folioId}/payments`, { data: { method: 'CARD', amount: f.totals.balance, cardScheme: 'VISA', reference: 'POS 004512' } }));

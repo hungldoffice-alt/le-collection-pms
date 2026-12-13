@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { fmtDate, SPA_TIP_METHOD_LABEL, type SpaTipMethod } from '@lc/shared';
 import { vnd, type Me, type Property } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
@@ -9,6 +8,7 @@ import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { ExportButtons } from '@/components/pms/export-buttons';
 import { Alert } from '@/components/ui/alert';
 import { defaultRange, ISO, payable, type Statement } from './types';
+import { PrintPreviewButton } from '@/components/pms/print-preview';
 
 /**
  * Phase 125: bảng kê từng lịch của kỹ thuật viên spa trong kỳ: hoa hồng đã ghi nhận và tip khách đưa.
@@ -55,7 +55,7 @@ export default async function SpaStatementPage({ searchParams }: { searchParams:
         <span>{fmtDate(from)} – {fmtDate(to)} · {st.totals.count} lịch · hoa hồng <b>{vnd(st.totals.commission)} ₫</b> · tip <b>{vnd(st.totals.tips)} ₫</b> · phải trả <b>{vnd(st.totals.payable)} ₫</b></span>
         <span className="flex flex-wrap gap-2">
           <ExportButtons href={`/spa/statement/export?${q}`} />
-          <Link className={ui.ghost} href={`/spa/statement/print?${q}`} target="_blank">In bảng kê</Link>
+          <PrintPreviewButton className={ui.ghost} doc={{ title: 'Bảng kê spa', href: `/spa/statement/print?${q}` }}>In bảng kê</PrintPreviewButton>
         </span>
       </div>
 

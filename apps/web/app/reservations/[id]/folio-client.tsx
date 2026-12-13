@@ -12,6 +12,7 @@ import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { addCharge, addPayment, folioDetail, folioLoyalty, folioVietQr, fxAdjust, transferItems, voidLine, voidPayment, type FolioLoyalty } from '../actions';
 import { useDiscardGuard, useUnsavedChanges } from '@/components/pms/unsaved';
+import { PrintPreviewDialog, type PrintDoc } from '@/components/pms/print-preview';
 const FX = ['USD', 'EUR', 'AUD', 'KRW', 'JPY', 'CNY'];
 const FX_METHODS = ['CASH', 'CARD', 'BANK_TRANSFER'];
 
@@ -35,6 +36,7 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
   const pick = (id: string) => setSel((x) => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [chg, setChg] = useState({ department: 'MINIBAR', gross: '', description: '' });
   const [pending, start] = useTransition();
+  const [printDoc, setPrintDoc] = useState<PrintDoc | null>(null);
   const ask = useConfirm();
   const allow = useCan();
   const canVoid = allow('CH.VOID'), canMove = allow('CH.TRANSFER') && others.length > 0, canPay = allow('CH.PAYMENT'), canPost = allow('CH.POST'), canFx = allow('CH.FX.ADJUST'), canLoyOverride = allow('LOY.VELOCITY');
@@ -146,7 +148,8 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                 <span>Số dư</span>
                 <span className="flex items-center gap-3">
                   {/* In folio giao khách: đã trả phòng là bản chốt, đang ở là bảng kê đến ngày kinh doanh */}
-                  <a href={`/reservations/${resId}/folio?f=${folioId}`} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-xs font-normal text-primary hover:underline"><Printer className="size-3.5" />In folio</a>
+                  <button type="button" onClick={() => setPrintDoc({ title: `Folio ${label}`, href: `/reservations/${resId}/folio?f=${folioId}`, langs: true })} className="inline-flex items-center gap-1 text-xs font-normal text-primary hover:underline"><Printer className="size-3.5" />In folio</button>
+                  <PrintPreviewDialog doc={printDoc} onClose={() => setPrintDoc(null)} />
                   <Money value={String(f.totals.balance)} />
                 </span>
               </div>

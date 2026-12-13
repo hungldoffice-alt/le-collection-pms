@@ -1,5 +1,6 @@
 'use client';
 import { fmtDateTime } from '@lc/shared';
+import { PrintPreviewButton } from '@/components/pms/print-preview';
 import { useState, useTransition } from 'react';
 import { INCIDENT_CATEGORY_VI, INCIDENT_STATUS_VI, type KeyCredential, type StayIncident } from '@/lib/api';
 import { ui } from '@/lib/ui';
@@ -121,7 +122,7 @@ export function StayPassPanel({ resId, passes, qr, canReissue }: { resId: string
     <section className="rounded-xl border bg-card p-4" aria-labelledby="staypass-h">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="staypass-h" className="font-medium">QR dịch vụ phòng</h2>
-        {active.length > 0 && <a className={ui.small} href={`/reservations/${resId}/stay-pass`} target="_blank" rel="noreferrer">In phiếu QR</a>}
+        {active.length > 0 && <PrintPreviewButton className={ui.small} doc={{ title: 'Phiếu QR dịch vụ phòng', href: `/reservations/${resId}/stay-pass`, langs: true }}>In phiếu QR</PrintPreviewButton>}
       </div>
       <p className="mt-1 text-xs text-muted-foreground">Mỗi phòng một mã riêng cho lượt ở này. Mã hết hiệu lực khi đổi phòng, trả phòng hoặc cấp lại, nên khách cũ không gửi được yêu cầu.</p>
       {active.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Mã được cấp khi nhận phòng.</p> : (

@@ -26,6 +26,17 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-52',
+    date: '2026-12-14',
+    title: 'In chứng từ trong cửa sổ ngay trên trang',
+    prs: 'Cửa sổ xem trước bản in',
+    items: [
+      { kind: 'Thay đổi', text: 'Bấm in chứng từ không còn mở sang tab mới: bản in hiện trong một cửa sổ lớn ngay trên trang đang làm (điện thoại: toàn màn hình). Trong cửa sổ đổi được Tiếng Việt / English / song ngữ, chọn folio, bấm In; xong bấm Đóng hoặc phím Esc là về đúng chỗ cũ. Cần thì bấm "Tab mới" để mở riêng.' },
+      { kind: 'Thay đổi', text: 'Áp dụng cho menu "In chứng từ" của đặt phòng (folio, folio tạm tính, phiếu đăng ký, phiếu ăn sáng, phiếu thu cọc), nút "In folio" trong ngăn folio, phiếu QR dịch vụ phòng, hồ sơ khiếu nại thẻ, BEO sự kiện, bảng kê spa, bảng kê mua hàng không hoá đơn, tem QR kiểm tra, báo cáo gián đoạn kinh doanh.' },
+      { kind: 'Lưu ý', text: 'Phiếu đăng ký lưu trú nay là một mục, chọn ngôn ngữ trong cửa sổ in (mặc định theo quốc tịch khách). Folio chọn từng folio hoặc tất cả trong cửa sổ in.', roles: [FO, MG, AC] },
+    ],
+  },
+  {
     id: '2026-12-12-51',
     date: '2026-12-14',
     title: 'Bản in vừa một trang A4, in folio chính thức',

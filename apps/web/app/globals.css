@@ -163,6 +163,8 @@
   body[data-sidebar] .lc-sidebar { width: 15rem; }
   body[data-sidebar='collapsed'] .lc-sidebar { width: 4rem; }
 }
+/* Bản in trong cửa sổ xem trước: nút In, chọn ngôn ngữ nằm trên đầu cửa sổ, ẩn hàng nút của chính bản in */
+body.lc-embed [data-print="hide"] { display: none !important; }
 @media print {
   @page {
     size: A4; margin: 12mm 12mm 14mm;

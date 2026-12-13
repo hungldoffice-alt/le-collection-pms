@@ -11,6 +11,7 @@ import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { LocalPurchaseForm, VoidLocalPurchase } from './lp-client';
 import { MONTH, qtyVn, vnd, type LocalPurchaseList, type TndnEntity, type TndnReport } from './types';
+import { PrintPreviewButton } from '@/components/pms/print-preview';
 
 /**
  * Phase 122: mua hải sản, rau quả của người sản xuất / đánh bắt không có hoá đơn. Ghi đủ người bán, chứng từ trả tiền, ảnh nhận hàng
@@ -93,7 +94,7 @@ export default async function LocalPurchasesPage({ searchParams: sp }: { searchP
             <>
               <div className="flex flex-wrap items-center gap-2">
                 <ExportButtons href={`/inventory/local-purchases/export?month=${month}&org=${tndn.org}`} csv />
-                <Link className={ui.ghost} href={`/inventory/local-purchases/print?month=${month}&org=${tndn.org}`}>In bảng kê</Link>
+                <PrintPreviewButton className={ui.ghost} doc={{ title: 'Bảng kê mua hàng không hoá đơn', href: `/inventory/local-purchases/print?month=${month}&org=${tndn.org}` }}>In bảng kê</PrintPreviewButton>
               </div>
               {tndn.partial && <p className="text-sm text-warning">Bảng kê chỉ gồm các cơ sở anh/chị có quyền: {tndn.properties.join(', ')}.</p>}
               <p className="text-sm">Tổng <span className="font-semibold tabular-nums">{vnd(tndn.total)} đ</span> · được trừ <span className="tabular-nums">{vnd(tndn.deductible)} đ</span>{tndn.nonDeductible !== '0' && <> · không được trừ <span className="tabular-nums text-warning">{vnd(tndn.nonDeductible)} đ</span></>} · {tndn.lines.length} dòng</p>
