@@ -310,8 +310,41 @@ export class FolioService {
     for (const p of f.payments) if (p.reversalOfId) prev.set(p.reversalOfId, (prev.get(p.reversalOfId) ?? 0n) + p.amount);
     const lines = f.lines.map((l) => ({ ...l, cancelled: l.type === FolioLineType.CHARGE && (rev.get(l.id) ?? 0n) + l.gross === 0n }));
     const payments = f.payments.map((p) => ({ ...p, cancelled: !p.reversalOfId && (prev.get(p.id) ?? 0n) + p.amount === 0n }));
-    const inv = await this.prisma.eInvoice.findMany({ where: { folioId }, select: { kind: true, status: true, template: true, symbol: true, number: true, issuedAt: true }, orderBy: { createdAt: 'asc' } });
-    return { ...f, lines, payments, einvoice: einvoiceState(inv), totals: { net: sum('net'), serviceCharge: sum('serviceCharge'), vat: sum('vat'), gross: sum('gross'), paid, balance: sum('gross') - paid } };
+    const inv = await this.prisma.eInvoice.findMany({ where: { folioId }, select: { kind: true, status: true, template: true, symbol: true, number: true, issuedAt: true, lookupCode: true, lookupUrl: true }, orderBy: { createdAt: 'asc' } });
+    const lastIssued = [...inv].reverse().find((i) => i.status === 'ISSUED');
+    // Bản in folio giao khách: mã tra cứu hoá đơn đã xuất, đơn vị nhận công nợ (khoản chuyển công nợ còn hiệu lực gần nhất)
+    const cl = [...payments].reverse().find((p) => p.method === PaymentMethod.CITY_LEDGER && p.agentId && !p.reversalOfId && !p.cancelled);
+    const billTo = cl?.agentId ? await this.prisma.salesAgent.findUnique({ where: { id: cl.agentId }, select: { name: true, taxCode: true, address: true } }) : null;
+    return {
+      ...f, lines, payments,
+      einvoice: { ...einvoiceState(inv), einvoiceLookupCode: lastIssued?.lookupCode ?? null, einvoiceLookupUrl: lastIssued?.lookupUrl ?? null },
+      billTo,
+      totals: { net: sum('net'), serviceCharge: sum('serviceCharge'), vat: sum('vat'), gross: sum('gross'), paid, balance: sum('gross') - paid },
+    };
+  }
+
+  /**
+   * Nhật ký in folio giao khách: mỗi lần in ghi một dòng audit (ai, lúc nào, ngôn ngữ, folio đã chốt hay chưa).
+   * Bản chốt (folio đã đóng hoặc khách đã trả phòng) in từ lần thứ hai trở đi là "bản in lại".
+   */
+  private async folioFinal(folioId: string) {
+    const f = await this.prisma.folio.findUnique({ where: { id: folioId }, select: { propertyId: true, status: true, reservation: { select: { status: true } } } });
+    if (!f) throw new NotFoundException('Không có folio');
+    return { propertyId: f.propertyId, final: f.status === FolioStatus.CLOSED || f.reservation?.status === 'CHECKED_OUT' };
+  }
+
+  async prints(folioId: string) {
+    const { final } = await this.folioFinal(folioId);
+    const where = { entity: 'folio', entityId: folioId, action: 'folio.print', after: { path: ['final'], equals: true } } satisfies Prisma.AuditLogWhereInput;
+    const [finalPrints, last] = await Promise.all([this.prisma.auditLog.count({ where }), this.prisma.auditLog.findFirst({ where, orderBy: { at: 'desc' }, select: { at: true, actor: true } })]);
+    return { final, finalPrints, last };
+  }
+
+  async recordPrint(folioId: string, lang: string | undefined, actor?: string) {
+    const { propertyId, final } = await this.folioFinal(folioId);
+    const lg = lang === 'vi' || lang === 'en' || lang === 'both' ? lang : 'vi';
+    await this.audit.log(this.prisma, { actor, propertyId, action: 'folio.print', entity: 'folio', entityId: folioId, after: { final, lang: lg } });
+    return this.prints(folioId);
   }
 
   /**

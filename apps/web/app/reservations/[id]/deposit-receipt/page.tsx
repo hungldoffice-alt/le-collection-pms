@@ -39,7 +39,7 @@ export default async function DepositReceiptPage({ params, searchParams }: { par
         const no = `${r.code}-C${all.indexOf(p) + 1}`;
         const line = (k: PrintKey, v: React.ReactNode) => <div className="flex gap-2 border-b border-dotted border-border py-1"><dt className="w-44 shrink-0 text-muted-foreground">{t(k)}</dt><dd className="font-medium">{v}</dd></div>;
         return (
-          <div key={p.id} className="print:break-after-page">
+          <div key={p.id} className="print:break-after-page print:last:break-after-auto">
             <PrintDocument lang={lang} propertyId={r.property.id} {...title} docNo={no} date={p.businessDate} signatures={[t('payer'), t('cashier')]} actions={sw} note={t('depositNote')}>
               <dl className="space-y-1">
                 {line('receivedFrom', r.guest.fullName)}

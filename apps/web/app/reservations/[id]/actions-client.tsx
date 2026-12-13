@@ -67,8 +67,15 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0, ca
   const btn = cn(ui.small, 'whitespace-nowrap');
   const stateActions = a.checkIn || a.checkOut || a.edit || a.moveRoom || a.changeDates || a.confirmWaitlist || a.walk || a.reinstate || a.extraBed || a.share || a.noShow || a.cancel || rate || canAddFolio;
   const [folioOpen, setFolioOpen] = useState(false);
+  // Folio tạm tính chỉ trước khi trả phòng; đang ở / đã trả phòng thì in folio (đã trả phòng: bản chốt), mỗi folio một mục
+  const stayed = r.status === 'CHECKED_IN' || r.status === 'CHECKED_OUT';
+  const folioDocs = !stayed || !r.folios.length ? [] : [
+    ...r.folios.map((f) => ({ href: `/reservations/${r.id}/folio?f=${f.id}`, label: `Folio ${f.label}${r.status === 'CHECKED_OUT' ? ', bản chốt' : ', đến hôm nay'}` })),
+    ...(r.folios.length > 1 ? [{ href: `/reservations/${r.id}/folio`, label: 'Tất cả folio (mỗi folio một trang)' }] : []),
+  ];
   const docs = [
-    { href: `/reservations/${r.id}/proforma`, label: 'Folio tạm tính (pro-forma)' },
+    ...folioDocs,
+    ...(r.status !== 'CHECKED_OUT' ? [{ href: `/reservations/${r.id}/proforma`, label: 'Folio tạm tính (pro-forma)' }] : []),
     { href: `/reservations/${r.id}/registration-card?lang=vi`, label: 'Phiếu đăng ký lưu trú, tiếng Việt' },
     { href: `/reservations/${r.id}/registration-card?lang=en`, label: 'Phiếu đăng ký lưu trú, English' },
     { href: `/reservations/${r.id}/registration-card?lang=both`, label: 'Phiếu đăng ký lưu trú, song ngữ' },

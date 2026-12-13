@@ -5,7 +5,7 @@ import { Allow, CurrentUser, R, Perm, OnPremise } from '../auth/decorators';
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Optional, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { AutomationService } from '../automation/automation.service';
 import { PaymentMethod, Role } from '@lc/db';
-import { FxAdjustDto, PaymentDto, PostChargeDto, RebateDto, TransferDto, VoidDto } from './dto';
+import { FxAdjustDto, PaymentDto, PostChargeDto, PrintLogDto, RebateDto, TransferDto, VoidDto } from './dto';
 import { FolioService } from './folio.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -21,6 +21,20 @@ export class FolioController {
   @Get('folios/:id')
   get(@Param('id', ParseUUIDPipe) id: string) {
     return this.folio.get(id);
+  }
+
+  /** Bản in folio giao khách: số lần đã in bản chốt (để ghi "bản in lại") */
+  @Allow(R.CASHIER, 'folio')
+  @Get('folios/:id/prints')
+  prints(@Param('id', ParseUUIDPipe) id: string) {
+    return this.folio.prints(id);
+  }
+
+  /** Ghi nhật ký một lần in folio (ai, lúc nào); cùng quyền với xem folio */
+  @Allow(R.CASHIER, 'folio')
+  @Post('folios/:id/prints')
+  recordPrint(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PrintLogDto, @CurrentUser() u?: AuthUser) {
+    return this.folio.recordPrint(id, dto?.lang, u?.username);
   }
 
   @Allow(R.CASHIER, 'folio')

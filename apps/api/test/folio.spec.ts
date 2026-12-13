@@ -50,6 +50,26 @@ describe('Folio: tách net / phí phục vụ / VAT, giảm trừ không sửa d
     expect(t.balance).toBe(t.gross);
   });
 
+  it('nhật ký in folio giao khách: ghi mỗi lần in, chỉ đếm bản chốt để ghi "bản in lại"', async () => {
+    const prints = async () => (await ctx.http().get(`/api/folios/${folioId}/prints`).expect(200)).body;
+    expect(await prints()).toMatchObject({ final: false, finalPrints: 0, last: null });
+    await ctx.http().post(`/api/folios/${folioId}/prints`).send({ lang: 'both' }).expect(201);
+    expect((await prints()).finalPrints).toBe(0); // folio đang mở: bảng kê, chưa phải bản chốt
+    await ctx.http().post(`/api/folios/${folioId}/prints`).send({ lang: 'fr' }).expect(400);
+    await ctx.prisma.folio.update({ where: { id: folioId }, data: { status: 'CLOSED' } });
+    try {
+      const r = await ctx.http().post(`/api/folios/${folioId}/prints`).send({ lang: 'vi' }).expect(201);
+      expect(r.body).toMatchObject({ final: true, finalPrints: 1 });
+      expect(r.body.last.actor).toBeTruthy();
+      const log = await ctx.prisma.auditLog.findFirstOrThrow({ where: { action: 'folio.print', entityId: folioId }, orderBy: { id: 'desc' } });
+      expect(log.after).toEqual({ final: true, lang: 'vi' });
+      const f = await ctx.http().get(`/api/folios/${folioId}`).expect(200);
+      expect(f.body).toMatchObject({ billTo: null, einvoice: { einvoiceLookupCode: null } });
+    } finally {
+      await ctx.prisma.folio.update({ where: { id: folioId }, data: { status: 'OPEN' } });
+    }
+  });
+
   it('từ chối số thập phân và bộ phận lạ', async () => {
     await ctx.http().post(`/api/folios/${folioId}/charges`).send({ department: 'ROOM', gross: '1000.5', description: 'x' }).expect(400);
     await ctx.http().post(`/api/folios/${folioId}/charges`).send({ department: 'CASINO', gross: '1000', description: 'x' }).expect(400);
