@@ -151,10 +151,14 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 | 106 | Tài chính và thuế | Phòng miễn phí cho đoàn theo hợp đồng, chặn trả phòng khi vượt; thưởng sản lượng năm theo bậc, trích trước Nợ 521 / Có 3388 | #109 | Chờ gộp | hardening-28 |
 | 107 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Phụ tùng thiết yếu tối thiểu theo thiết bị, báo thiếu hằng ngày; bảo hành và hạn hãng phản hồi trên phiếu hỏng | #109 | Chờ gộp | hardening-28 |
 | 108 | Kiến trúc kỹ thuật | Bản sao CSDL ở vùng dự phòng, đồng bộ ảnh, thăng cấp có xác nhận, theo dõi độ trễ so RPO 5 phút / RTO 15 phút | #109 | Chờ gộp | hardening-28, DR_MULTI_REGION.md |
-| 109 | Tài chính và thuế | Hoá đơn nội bộ nước 20L, giặt là lập từ sổ giao bình và phiếu giặt, mỗi chứng từ một lần; ghi sổ hai bên nguồn nội bộ, đảo khi huỷ, lãi lỗ chuỗi loại trừ, đối chiếu khớp hai bên | PR này | Chờ gộp | hardening-29 |
-| 110 | Vận hành nhiều cơ sở | So giá web với giá OTA nhập tay theo đêm, cảnh báo tự mở / tự đóng; meta-search (Google Hotel Ads, Tripadvisor) chi phí trên doanh thu so hoa hồng OTA | PR này | Chờ gộp | hardening-29 |
-| 111 | Tài chính và thuế | Quy tắc thuế theo bộ phận: TTĐB dịch vụ, phí phục vụ ngoài giá tính VAT, phí thu hộ, chi hộ; đi đúng vào Night Audit, hoá đơn, tờ khai VAT; không sửa, không áp ngược | PR này | Chờ gộp | hardening-29, vitest phase-109-112 |
-| 112 | Vận hành nhiều cơ sở | Nhận diện khách cũ theo khoá chuẩn hoá trong CSDL, không gộp nhầm email đại lý; hồ sơ hợp nhất (giá trị trọn đời, hạng gợi ý), sở thích / dị ứng dùng chung toàn chuỗi | PR này | Chờ gộp | hardening-29, guests |
+| 109 | Tài chính và thuế | Hoá đơn nội bộ nước 20L, giặt là lập từ sổ giao bình và phiếu giặt, mỗi chứng từ một lần; ghi sổ hai bên nguồn nội bộ, đảo khi huỷ, lãi lỗ chuỗi loại trừ, đối chiếu khớp hai bên | #111 | Chờ gộp | hardening-29 |
+| 110 | Vận hành nhiều cơ sở | So giá web với giá OTA nhập tay theo đêm, cảnh báo tự mở / tự đóng; meta-search (Google Hotel Ads, Tripadvisor) chi phí trên doanh thu so hoa hồng OTA | #111 | Chờ gộp | hardening-29 |
+| 111 | Tài chính và thuế | Quy tắc thuế theo bộ phận: TTĐB dịch vụ, phí phục vụ ngoài giá tính VAT, phí thu hộ, chi hộ; đi đúng vào Night Audit, hoá đơn, tờ khai VAT; không sửa, không áp ngược | #111 | Chờ gộp | hardening-29, vitest phase-109-112 |
+| 112 | Vận hành nhiều cơ sở | Nhận diện khách cũ theo khoá chuẩn hoá trong CSDL, không gộp nhầm email đại lý; hồ sơ hợp nhất (giá trị trọn đời, hạng gợi ý), sở thích / dị ứng dùng chung toàn chuỗi | #111 | Chờ gộp | hardening-29, guests |
+| 113 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Ngân sách mua hàng tháng / quý theo bộ phận; kiểm còn lại = ngân sách − đã ghi sổ − đã cam kết trước mỗi yêu cầu / đơn mua, vượt thì chờ ban giám đốc duyệt vượt | PR này | Chờ gộp | hardening-30, vitest phase-113-116 |
+| 114 | Vận hành nhiều cơ sở | Công tơ mét đầu / cuối bắt buộc, liên tục giữa các chuyến, so km chuẩn tuyến; lít / 100 km giữa hai lần đổ đầy, cảnh báo vượt định mức xe 12% | PR này | Chờ gộp | hardening-30, vitest phase-113-116 |
+| 115 | Tích hợp ERP (kho, tài sản, nhân sự, mua hàng) | Điểm nhà cung cấp 0–100 (đúng hẹn, hàng lỗi, khớp hoá đơn), dưới 70 cần xem lại; đơn từ 20 triệu cần 3 báo giá hoặc ngoại lệ một nguồn do quản trị duyệt, chống chia nhỏ đơn | PR này | Chờ gộp | hardening-30 |
+| 116 | Vận hành nhiều cơ sở | QR dịch vụ phòng theo lượt ở, hết hiệu lực khi đổi / trả phòng; hạn nhận việc 15 phút, quá hạn báo quản lý trực một lần, báo cáo đúng hạn | PR này | Chờ gộp | hardening-30, concierge |
 
 ## Không làm theo quy tắc dự án (tóm tắt)
 
@@ -167,7 +171,7 @@ Quy ước trạng thái: **Đã gộp** = đã trên `main`; **Chờ gộp** = 
 
 - `node packages/db/scripts/check-migrations.mjs` (migration không phá dữ liệu, không khoá bảng), `prisma validate`.
 - `tsc --noEmit` cho api, web, mcp; `next build`; vitest `@lc/shared`.
-- Jest từng bộ `apps/api/test/*.spec.ts` (hardening-2 … hardening-29 và các bộ nghiệp vụ).
+- Jest từng bộ `apps/api/test/*.spec.ts` (hardening-2 … hardening-30 và các bộ nghiệp vụ).
 - E2E Playwright `e2e/` (5 luồng doanh thu).
 - Kịch bản CI: `check-secrets`, `check-licenses`, `check-date-format`, `check-web-listeners`, `check-console`, `check-print-i18n`, `check-unused-deps`, `check-env-example`.
 

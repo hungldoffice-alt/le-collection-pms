@@ -3,7 +3,7 @@ import { DateInput } from '@/components/pms/date-input';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import type { Property, PurchaseOrderRow, PurchaseRequestRow, StockBalanceRow, StockDocType, StockItem, Supplier, Warehouse } from '@/lib/api';
+import type { Property, PurchaseOrderRow, PurchaseRequestRow, SoleSourceRow, StockBalanceRow, StockDocType, StockItem, Supplier, Warehouse } from '@/lib/api';
 import { Alert } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { money } from '@/lib/format';
@@ -280,21 +280,32 @@ export function RequestActions({ r, canDecide, canCancel }: { r: PurchaseRequest
           <button className={ui.small} disabled={pending || !why.trim()} onClick={() => go(() => decideRequest(r.id, 'REJECT', why.trim()), () => setRejecting(false))}>Từ chối</button>
         </>
       )}
-      {canCancel && (r.status === 'SUBMITTED' || r.status === 'APPROVED') && <button className={ui.small} disabled={pending} onClick={() => go(() => cancelRequest(r.id))}>Huỷ yêu cầu</button>}
+      {canCancel && (r.status === 'SUBMITTED' || r.status === 'APPROVED' || r.status === 'BUDGET_OVERRIDE_REQUIRED') && <button className={ui.small} disabled={pending} onClick={() => go(() => cancelRequest(r.id))}>Huỷ yêu cầu</button>}
       {note}
     </div>
   );
 }
 
-/** Lập đơn mua; có yêu cầu mua đã duyệt thì điền sẵn mặt hàng và số lượng */
-export function OrderDialog({ warehouses, suppliers, items, request, label = 'Lập đơn mua' }: { warehouses: Warehouse[]; suppliers: Supplier[]; items: StockItem[]; request?: PurchaseRequestRow; label?: string }) {
+/**
+ * Lập đơn mua; có yêu cầu mua đã duyệt thì điền sẵn mặt hàng, số lượng và nhà cung cấp báo giá thấp nhất.
+ * Phase 113 / 115: đơn từ ngưỡng cần đủ báo giá (hoặc ngoại lệ một nguồn đã duyệt); không chọn giá thấp nhất phải ghi lý do;
+ * vượt ngân sách bộ phận thì ban giám đốc ghi lý do duyệt vượt.
+ */
+export function OrderDialog({ warehouses, suppliers, items, request, label = 'Lập đơn mua', soleSources = [], canOverride = false, rfqThreshold }: { warehouses: Warehouse[]; suppliers: Supplier[]; items: StockItem[]; request?: PurchaseRequestRow; label?: string; soleSources?: SoleSourceRow[]; canOverride?: boolean; rfqThreshold?: string }) {
   const [open, setOpen] = useState(false);
   const whs = request ? warehouses.filter((w) => w.propertyId === request.propertyId) : warehouses;
-  const [f, setF] = useState({ supplierId: '', warehouseId: whs[0]?.id ?? '', expectedDate: '', vatRateBp: '800', note: '' });
+  const quotes = request?.quotes ?? [];
+  const cheapest = quotes.length ? quotes.reduce((a, q) => (BigInt(q.total) < BigInt(a.total) ? q : a)) : null;
+  const [f, setF] = useState({ supplierId: cheapest?.supplierId ?? '', warehouseId: whs[0]?.id ?? '', expectedDate: '', vatRateBp: '800', note: '', soleSourceExceptionId: '', rfqJustification: '', budgetOverrideReason: '' });
   const [rows, setRows] = useState<Row[]>(request ? request.lines.map((l) => ({ itemId: l.itemId, qty: String(Number(l.qty)), unitPrice: l.estPrice ?? '' })) : [{ itemId: '', qty: '', unitPrice: '' }]);
   const { go, pending, note } = useAct();
   const total = rows.reduce((a, r) => a + lineAmount(r.qty, r.unitPrice), 0n);
   const ok = f.supplierId && f.warehouseId && rows.length && rows.every((r) => r.itemId && r.qty && r.unitPrice);
+  const propertyId = whs.find((w) => w.id === f.warehouseId)?.propertyId;
+  const exceptions = soleSources.filter((x) => x.status === 'APPROVED' && x.supplierId === f.supplierId && x.propertyId === propertyId && (!x.requestId || x.requestId === request?.id));
+  const chosen = quotes.find((q) => q.supplierId === f.supplierId);
+  const notCheapest = !!chosen && !!cheapest && BigInt(chosen.total) > BigInt(cheapest.total);
+  const needsRfq = !!rfqThreshold && total >= BigInt(rfqThreshold);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger className={request ? ui.small : ui.primary}>{label}</DialogTrigger>
@@ -308,8 +319,39 @@ export function OrderDialog({ warehouses, suppliers, items, request, label = 'L�
         </div>
         <LinesEditor rows={rows} setRows={setRows} items={items} price="required" />
         {total > 0n && <p className="text-sm">Tiền hàng trước thuế <b className="tabular-nums">{money(total)}</b> đ</p>}
+        {quotes.length > 0 && <p className="text-xs text-muted-foreground">Báo giá trong yêu cầu: {quotes.map((q) => `${q.supplier.name} ${money(q.total)} đ`).join('; ')}.</p>}
+        {needsRfq && !quotes.length && !exceptions.length && <p className="text-xs text-warning">Đơn từ {money(rfqThreshold!)} đ (cộng các đơn cùng nhà cung cấp trong tuần) cần đủ báo giá trong yêu cầu mua, hoặc ngoại lệ một nguồn đã được duyệt.</p>}
+        <div className="grid gap-3 text-sm sm:grid-cols-2">
+          {exceptions.length > 0 && (
+            <label className="space-y-1"><span className="block text-xs text-muted-foreground">Ngoại lệ một nguồn đã duyệt</span><select className={ui.input} value={f.soleSourceExceptionId} onChange={(e) => setF({ ...f, soleSourceExceptionId: e.target.value })}><option value="">Không dùng</option>{exceptions.map((x) => <option key={x.id} value={x.id}>Trần {money(x.maxAmount)} đ · {x.reason.slice(0, 40)}</option>)}</select></label>
+          )}
+          {notCheapest && (
+            <label className="space-y-1 sm:col-span-2"><span className="block text-xs text-muted-foreground">Lý do không chọn báo giá thấp nhất ({cheapest!.supplier.name}, {money(cheapest!.total)} đ)</span><input className={ui.input} value={f.rfqJustification} onChange={(e) => setF({ ...f, rfqJustification: e.target.value })} /></label>
+          )}
+          {canOverride && (
+            <label className="space-y-1 sm:col-span-2"><span className="block text-xs text-muted-foreground">Lý do duyệt vượt ngân sách (chỉ điền khi đơn vượt ngân sách bộ phận, ít nhất 10 ký tự)</span><input className={ui.input} value={f.budgetOverrideReason} onChange={(e) => setF({ ...f, budgetOverrideReason: e.target.value })} /></label>
+          )}
+        </div>
         {note}
-        <DialogFooter><button className={ui.primary} disabled={!ok || pending} onClick={() => go(() => createOrder({ ...f, requestId: request?.id, expectedDate: f.expectedDate || undefined, vatRateBp: f.vatRateBp ? Number(f.vatRateBp) : undefined, note: f.note || undefined, lines: rows.map((r) => ({ itemId: r.itemId, qty: r.qty, unitPrice: r.unitPrice })) }), () => setOpen(false))}>Lập đơn mua</button></DialogFooter>
+        <DialogFooter>
+          <button
+            className={ui.primary}
+            disabled={!ok || pending}
+            onClick={() =>
+              go(
+                () =>
+                  createOrder({
+                    supplierId: f.supplierId, warehouseId: f.warehouseId, requestId: request?.id, expectedDate: f.expectedDate || undefined, vatRateBp: f.vatRateBp ? Number(f.vatRateBp) : undefined, note: f.note || undefined,
+                    ...(f.soleSourceExceptionId ? { soleSourceExceptionId: f.soleSourceExceptionId } : {}), ...(f.rfqJustification.trim() ? { rfqJustification: f.rfqJustification.trim() } : {}), ...(f.budgetOverrideReason.trim() ? { budgetOverrideReason: f.budgetOverrideReason.trim() } : {}),
+                    lines: rows.map((r) => ({ itemId: r.itemId, qty: r.qty, unitPrice: r.unitPrice })),
+                  }),
+                () => setOpen(false),
+              )
+            }
+          >
+            Lập đơn mua
+          </button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -319,11 +361,15 @@ export function OrderDialog({ warehouses, suppliers, items, request, label = 'L�
 export function ReceiveDialog({ order, items }: { order: PurchaseOrderRow; items: StockItem[] }) {
   const [open, setOpen] = useState(false);
   const left = (l: PurchaseOrderRow['lines'][number]) => Number(l.qty) - Number(l.receivedQty);
-  const init = () => Object.fromEntries(order.lines.map((l) => [l.id, { qty: left(l) > 0 ? String(+left(l).toFixed(4)) : '', price: l.unitPrice, lotNo: '', expiryDate: '' }]));
-  const [q, setQ] = useState<Record<string, { qty: string; price: string; lotNo: string; expiryDate: string }>>(init);
+  const init = () => Object.fromEntries(order.lines.map((l) => [l.id, { qty: left(l) > 0 ? String(+left(l).toFixed(4)) : '', price: l.unitPrice, lotNo: '', expiryDate: '', rejected: '', rejectNote: '' }]));
+  const [q, setQ] = useState<Record<string, { qty: string; price: string; lotNo: string; expiryDate: string; rejected: string; rejectNote: string }>>(init);
   const [inv, setInv] = useState({ invoiceSerial: '', invoiceNo: '', invoiceDate: '', docDate: '' });
   const { go, pending, note } = useAct();
   const lines = order.lines.filter((l) => q[l.id]?.qty && Number(q[l.id].qty) > 0);
+  // Phase 115: dòng chỉ trả lại hàng lỗi (không nhận) vẫn gửi để ghi kết quả kiểm hàng
+  const rejects = order.lines.filter((l) => q[l.id]?.rejected && Number(q[l.id].rejected) > 0);
+  const sendLines = order.lines.filter((l) => lines.includes(l) || rejects.includes(l));
+  const rejectOk = rejects.every((l) => q[l.id].rejectNote.trim());
   const net = lines.reduce((a, l) => a + lineAmount(q[l.id].qty, q[l.id].price), 0n);
   const name = (id: string) => items.find((i) => i.id === id);
   return (
@@ -339,6 +385,13 @@ export function ReceiveDialog({ order, items }: { order: PurchaseOrderRow; items
                 <div className="col-span-2 sm:col-span-1"><div className="font-medium">{it?.name ?? l.itemId}</div><div className="text-xs text-muted-foreground">Đặt {Number(l.qty)} {it?.unit}, đã nhận {Number(l.receivedQty)}</div></div>
                 <label className="text-xs text-muted-foreground">Nhận lần này<input className={ui.input} inputMode="decimal" value={q[l.id]?.qty ?? ''} disabled={left(l) <= 0} onChange={(e) => setQ({ ...q, [l.id]: { ...q[l.id], qty: decimal(e.target.value) } })} /></label>
                 <label className="text-xs text-muted-foreground">Đơn giá thực tế<input className={ui.input} inputMode="numeric" value={q[l.id]?.price ?? ''} onChange={(e) => setQ({ ...q, [l.id]: { ...q[l.id], price: digits(e.target.value) } })} /></label>
+                <details className="col-span-full text-xs text-muted-foreground" open={!!q[l.id]?.rejected}>
+                  <summary className="cursor-pointer">Trả lại hàng lỗi</summary>
+                  <div className="mt-1 grid grid-cols-2 gap-2 sm:max-w-lg">
+                    <label>Số trả lại<input className={ui.input} inputMode="decimal" value={q[l.id]?.rejected ?? ''} onChange={(e) => setQ({ ...q, [l.id]: { ...q[l.id], rejected: decimal(e.target.value) } })} /></label>
+                    <label>Lý do (bắt buộc khi trả)<input className={ui.input} value={q[l.id]?.rejectNote ?? ''} onChange={(e) => setQ({ ...q, [l.id]: { ...q[l.id], rejectNote: e.target.value } })} /></label>
+                  </div>
+                </details>
                 {it?.perishable && (
                   <div className="col-span-full grid grid-cols-2 gap-2 sm:max-w-md">
                     <label className="text-xs text-muted-foreground">Số lô<input className={ui.input} value={q[l.id]?.lotNo ?? ''} onChange={(e) => setQ({ ...q, [l.id]: { ...q[l.id], lotNo: e.target.value } })} /></label>
@@ -360,10 +413,22 @@ export function ReceiveDialog({ order, items }: { order: PurchaseOrderRow; items
         <DialogFooter>
           <button
             className={ui.primary}
-            disabled={pending || !lines.length || lines.some((l) => name(l.itemId)?.perishable && !q[l.id].expiryDate) || (!!inv.invoiceNo && (!inv.invoiceSerial || !inv.invoiceDate))}
-            onClick={() => go(() => receiveOrder(order.id, { ...(inv.docDate ? { docDate: inv.docDate } : {}), ...(inv.invoiceNo ? { invoiceSerial: inv.invoiceSerial, invoiceNo: inv.invoiceNo, invoiceDate: inv.invoiceDate } : {}), lines: lines.map((l) => ({ poLineId: l.id, qty: q[l.id].qty, ...(q[l.id].price !== l.unitPrice ? { unitPrice: q[l.id].price } : {}), ...(q[l.id].expiryDate ? { expiryDate: q[l.id].expiryDate } : {}), ...(q[l.id].lotNo ? { lotNo: q[l.id].lotNo.trim() } : {}) })) }), () => setOpen(false))}
+            disabled={pending || !sendLines.length || !rejectOk || lines.some((l) => name(l.itemId)?.perishable && !q[l.id].expiryDate) || (!!inv.invoiceNo && (!inv.invoiceSerial || !inv.invoiceDate))}
+            onClick={() =>
+              go(
+                () =>
+                  receiveOrder(order.id, {
+                    ...(inv.docDate ? { docDate: inv.docDate } : {}), ...(inv.invoiceNo ? { invoiceSerial: inv.invoiceSerial, invoiceNo: inv.invoiceNo, invoiceDate: inv.invoiceDate } : {}),
+                    lines: sendLines.map((l) => ({
+                      poLineId: l.id, qty: lines.includes(l) ? q[l.id].qty : '0', ...(q[l.id].price !== l.unitPrice ? { unitPrice: q[l.id].price } : {}), ...(q[l.id].expiryDate ? { expiryDate: q[l.id].expiryDate } : {}), ...(q[l.id].lotNo ? { lotNo: q[l.id].lotNo.trim() } : {}),
+                      ...(rejects.includes(l) ? { rejectedQty: q[l.id].rejected, rejectNote: q[l.id].rejectNote.trim() } : {}),
+                    })),
+                  }),
+                () => setOpen(false),
+              )
+            }
           >
-            Nhập kho
+            {lines.length ? 'Nhập kho' : 'Ghi trả lại hàng'}
           </button>
         </DialogFooter>
       </DialogContent>

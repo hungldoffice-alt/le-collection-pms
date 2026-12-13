@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { StockGroup } from '@lc/db';
+import { BUDGET_DEPTS } from '@lc/shared';
 
 /** Số lượng dạng chuỗi thập phân tối đa 4 số lẻ (kg, lít…) */
 const QTY = /^\d{1,12}(\.\d{1,4})?$/;
@@ -93,10 +94,40 @@ export class PrLineDto {
 }
 export class PurchaseRequestDto {
   @IsString() propertyId!: string;
-  @IsString() @MaxLength(20) department!: string;
+  @IsIn([...BUDGET_DEPTS]) department!: string;
   @IsOptional() @IsDateString() neededBy?: string;
   @IsOptional() @IsString() @MaxLength(500) note?: string;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => PrLineDto) lines!: PrLineDto[];
+}
+export class BudgetOverrideDto {
+  @IsIn(['APPROVE', 'REJECT']) decision!: 'APPROVE' | 'REJECT';
+  @IsString() @MinLength(10) @MaxLength(300) reason!: string;
+}
+export class BudgetEnvelopeDto {
+  @IsString() @MaxLength(40) propertyId!: string;
+  @IsIn([...BUDGET_DEPTS]) department!: string;
+  @IsIn(['MONTH', 'QUARTER']) periodKind!: 'MONTH' | 'QUARTER';
+  @IsDateString() periodStart!: string;
+  @Matches(MONEY) amount!: string;
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
+}
+export class QuoteDto {
+  @IsUUID() supplierId!: string;
+  @Matches(MONEY) total!: string;
+  @IsOptional() @IsDateString() validUntil?: string;
+  @IsOptional() @IsString() @MaxLength(80) reference?: string;
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
+}
+export class SoleSourceDto {
+  @IsString() @MaxLength(40) propertyId!: string;
+  @IsUUID() supplierId!: string;
+  @IsOptional() @IsUUID() requestId?: string;
+  @Matches(MONEY) maxAmount!: string;
+  @IsString() @MinLength(20) @MaxLength(500) reason!: string;
+}
+export class SoleSourceDecideDto {
+  @IsIn(['APPROVE', 'REJECT']) decision!: 'APPROVE' | 'REJECT';
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
 }
 export class DecideDto {
   @IsIn(['APPROVE', 'REJECT']) decision!: 'APPROVE' | 'REJECT';
@@ -116,6 +147,11 @@ export class PurchaseOrderDto {
   @IsOptional() @IsInt() @Min(0) @Max(1000) vatRateBp?: number;
   @IsOptional() @IsString() @MaxLength(500) note?: string;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => PoLineDto) lines!: PoLineDto[];
+  /** Phase 113: đơn vượt ngân sách bộ phận, người có quyền duyệt vượt ghi lý do */
+  @IsOptional() @IsString() @MaxLength(300) budgetOverrideReason?: string;
+  /** Phase 115: ngoại lệ một nguồn đã duyệt, hoặc lý do không chọn báo giá thấp nhất */
+  @IsOptional() @IsUUID() soleSourceExceptionId?: string;
+  @IsOptional() @IsString() @MaxLength(300) rfqJustification?: string;
 }
 export class ReceiveLineDto {
   @IsUUID() poLineId!: string;
@@ -125,6 +161,9 @@ export class ReceiveLineDto {
   /** Phase 44: lô và hạn dùng (bắt buộc với hàng có hạn dùng) */
   @IsOptional() @IsString() @MaxLength(40) lotNo?: string;
   @IsOptional() @IsDateString() expiryDate?: string;
+  /** Phase 115: số trả lại nhà cung cấp (hàng lỗi, sai quy cách), không nhập kho */
+  @IsOptional() @Matches(QTY) rejectedQty?: string;
+  @IsOptional() @IsString() @MaxLength(200) rejectNote?: string;
 }
 export class ReceiveDto {
   @IsOptional() @IsDateString() docDate?: string;

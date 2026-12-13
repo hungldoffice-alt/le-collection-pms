@@ -1,6 +1,8 @@
 import { TransferDirection } from '@lc/db';
 import { IsBoolean, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 
+const ODO = 9_999_999;
+
 export class VehicleDto {
   @Matches(/^[A-Z0-9-]{2,20}$/, { message: 'Mã xe 2-20 ký tự in hoa, số, gạch ngang' }) code: string;
   @IsString() @MinLength(2) @MaxLength(100) name: string;
@@ -8,6 +10,9 @@ export class VehicleDto {
   @IsInt() @Min(1) @Max(60) seats: number;
   @IsOptional() @IsInt() @Min(0) @Max(100) luggage?: number;
   @IsOptional() @IsBoolean() isActive?: boolean;
+  /** Phase 114: ghi công tơ mét mỗi chuyến (xe thuê ngoài có thể tắt), định mức lít / 100 km */
+  @IsOptional() @IsBoolean() trackOdometer?: boolean;
+  @IsOptional() @Matches(/^\d{1,2}(\.\d{1,2})?$/, { message: 'Định mức lít / 100 km dạng 8.5' }) fuelBaselineL100?: string | null;
 }
 
 export class CreateTransferDto {
@@ -40,6 +45,50 @@ export class AssignTransferDto {
 export class TransferStatusDto {
   @IsIn(['DONE', 'CANCELLED', 'NO_SHOW']) status: 'DONE' | 'CANCELLED' | 'NO_SHOW';
   @IsOptional() @IsString() @MaxLength(300) reason?: string;
+  /** Phase 114: công tơ mét đầu / cuối chuyến, bắt buộc khi hoàn tất với xe có ghi công tơ */
+  @IsOptional() @IsInt() @Min(0) @Max(ODO) odometerStart?: number;
+  @IsOptional() @IsInt() @Min(1) @Max(ODO) odometerEnd?: number;
+  @IsOptional() @IsUUID() routeId?: string;
+}
+
+export class FleetRouteDto {
+  @Matches(/^[A-Z0-9_-]{2,20}$/, { message: 'Mã tuyến 2-20 ký tự in hoa, số, gạch' }) code: string;
+  @IsString() @MinLength(2) @MaxLength(100) name: string;
+  @Matches(/^\d{1,4}(\.\d)?$/, { message: 'Số km dạng 42 hoặc 42.5' }) expectedKm: string;
+  @IsOptional() @IsBoolean() isActive?: boolean;
+}
+
+export class TripDto {
+  @IsUUID() vehicleId: string;
+  @IsIn(['LOGISTICS', 'OTHER', 'TRANSFER']) purpose: 'LOGISTICS' | 'OTHER' | 'TRANSFER';
+  @IsOptional() @IsUUID() routeId?: string;
+  @IsOptional() @IsString() @MaxLength(300) stops?: string;
+  @IsOptional() @IsString() @MaxLength(100) driverName?: string;
+  @IsOptional() @IsISO8601() startedAt?: string;
+  @IsInt() @Min(0) @Max(ODO) odometerStart: number;
+  @IsInt() @Min(1) @Max(ODO) odometerEnd: number;
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
+}
+
+export class FuelLogDto {
+  @IsUUID() vehicleId: string;
+  @IsOptional() @IsISO8601() filledAt?: string;
+  @IsInt() @Min(0) @Max(ODO) odometer: number;
+  @Matches(/^\d{1,4}(\.\d{1,2})?$/, { message: 'Số lít dạng 35.5' }) liters: string;
+  @Matches(/^\d{1,12}$/) amount: string;
+  @IsOptional() @IsBoolean() fullTank?: boolean;
+  @IsOptional() @IsString() @MaxLength(100) station?: string;
+  @IsOptional() @IsString() @MaxLength(40) receiptNo?: string;
+}
+
+export class VoidDto {
+  @IsString() @MinLength(10) @MaxLength(300) reason: string;
+}
+
+export class FleetQuery {
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) from: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) to: string;
+  @IsOptional() @IsUUID() vehicleId?: string;
 }
 
 export class TransferListQuery {

@@ -87,6 +87,8 @@ export function StayClient({ token, initial }: { token: string; initial: Concier
     handlers: {
       'guest.request.updated': (e: { id: string; status: GuestRequestView['status']; staffNote: string | null }) =>
         setRequests((rs) => rs.map((r) => (r.id === e.id ? { ...r, status: e.status, staffNote: e.staffNote } : r))),
+      // Phase 116: lễ tân cấp lại QR / khách đổi phòng: mã này hết hiệu lực, tải lại để hiện thông báo
+      'stay.revoked': () => window.location.reload(),
     },
   });
 

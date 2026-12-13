@@ -88,4 +88,6 @@ export const addIncident = (id: string, input: { category: string; severity: str
 export const updateIncident = (resId: string, incidentId: string, input: { status: string; recoveryNote?: string; compensation?: string }) =>
   run(() => send(`/incidents/${incidentId}`, 'PATCH', input), [`/reservations/${resId}`, '/requests'], () => ({ text: input.status === 'RESOLVED' ? 'Đã đóng sự cố' : 'Đã cập nhật sự cố' }));
 // Phase 31: thẻ phòng
+/** Phase 116: cấp lại QR dịch vụ phòng của lượt ở (QR cũ hết hiệu lực ngay) */
+export const reissueStayPasses = (id: string) => run(() => send<{ passes: { revokedAt: string | null }[] }>(`/reservations/${id}/stay-passes/reissue`, 'POST', {}), [`/reservations/${id}`], () => ({ text: 'Đã cấp QR mới, QR cũ không dùng được nữa' }));
 export const reissueKeys = (id: string, reason: string) => run(() => send<{ revoked: number; issued: number }>(`/reservations/${id}/keys/reissue`, 'POST', { reason }), [`/reservations/${id}`], (d) => ({ text: `Đã thu hồi ${d.revoked} thẻ, cấp ${d.issued} thẻ mới` }));

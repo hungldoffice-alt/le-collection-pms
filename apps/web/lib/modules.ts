@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Percent, Radar, SearchCheck, Split, Zap, BarChart3, Wrench, Sunrise, Target, AlarmClock, FileOutput, Hammer, NotebookPen, ShieldPlus, Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
+import { Fuel, PiggyBank, ArrowLeftRight, Percent, Radar, SearchCheck, Split, Zap, BarChart3, Wrench, Sunrise, Target, AlarmClock, FileOutput, Hammer, NotebookPen, ShieldPlus, Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
 import { permImplies } from './perm';
 import type { Me } from './api';
 
@@ -55,6 +55,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/announcements', label: 'Phát thông báo ra loa', icon: Megaphone, roles: [FO, MG, HK, FNB], perm: 'SYS.ANNOUNCE' },
       { href: '/messages', label: 'Tin nhắn khách', icon: MessagesSquare, roles: [FO, MG, SA] },
       { href: '/transfers', label: 'Đưa đón sân bay, bến tàu', icon: CarFront, roles: [FO, MG, AC] },
+      { href: '/transfers/fleet', label: 'Đội xe, công tơ, nhiên liệu', icon: Fuel, roles: [FO, MG, AC] },
       { href: '/reviews', label: 'Đánh giá khách', icon: Star, roles: [FO, MG, SA, VW] },
       { href: '/guest-services', label: 'Dịch vụ, thất lạc', icon: Luggage, roles: [FO, MG, HK] },
       { href: '/residence', label: 'Khai báo lưu trú', icon: IdCard, roles: [FO, MG] },
@@ -151,6 +152,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/invoices', label: 'Hoá đơn điện tử', icon: ReceiptText, roles: [AC, MG, FO] },
       { href: '/inventory', label: 'Kho, mua hàng', icon: Warehouse, roles: [ST, AC, MG, FNB, HK, SPA, FO, SA] },
       { href: '/inventory/reorder', label: 'Điểm đặt hàng động', icon: PackageSearch, roles: [ST, AC, MG] },
+      { href: '/inventory?tab=budget', label: 'Ngân sách mua hàng theo bộ phận', icon: PiggyBank, roles: [AC, MG] },
       { href: '/production', label: 'Xưởng giặt, nước, vỏ bình', icon: Factory, roles: [ST, HK, MG, AC] },
       { href: '/production/energy', label: 'Điện theo khung giờ', icon: Zap, roles: [ST, HK, MG, AC] },
       { href: '/assets', label: 'Tài sản', icon: Armchair, roles: [AC, MG] },

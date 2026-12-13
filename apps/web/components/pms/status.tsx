@@ -46,6 +46,7 @@ const STATUS: Record<string, { label: string; variant: BadgeProps['variant'] }> 
   COMPLETED: { label: 'Hoàn tất', variant: 'info' },
   LOST: { label: 'Không chốt được', variant: 'outline' },
   SUBMITTED: { label: 'Chờ duyệt', variant: 'warning' },
+  BUDGET_OVERRIDE_REQUIRED: { label: 'Vượt ngân sách, chờ duyệt vượt', variant: 'destructive' },
   APPROVED: { label: 'Đã duyệt', variant: 'info' },
   REJECTED: { label: 'Từ chối', variant: 'destructive' },
   ORDERED: { label: 'Đã lên đơn', variant: 'success' },

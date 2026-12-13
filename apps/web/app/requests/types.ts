@@ -16,10 +16,14 @@ export interface StaffRequest {
   minutesOpen: number | null;
   acknowledgedBy: string | null;
   doneBy: string | null;
+  /** Phase 116: hạn tiếp nhận, đã báo quản lý trực */
+  slaDueAt?: string;
+  escalatedAt?: string | null;
+  sla?: 'ON_TIME' | 'DUE_SOON' | 'OVERDUE' | 'MET' | 'MISSED';
 }
 export interface RequestBoard {
   propertyId: string;
-  summary: { open: number; new: number; byKind: Record<string, number> };
+  summary: { open: number; new: number; overdue?: number; byKind: Record<string, number> };
   items: StaffRequest[];
 }
 export interface FeedbackRow {
@@ -48,3 +52,10 @@ export interface RoomQr {
   path: string;
 }
 export const KIND_LABEL: Record<string, string> = { HOUSEKEEPING: 'Buồng phòng', MAINTENANCE: 'Kỹ thuật', FNB: 'Ẩm thực', SPA: 'Spa', FRONT_DESK: 'Lễ tân' };
+/** Phase 116: tỷ lệ tiếp nhận đúng hạn theo loại yêu cầu */
+export interface SlaReport {
+  from: string;
+  to: string;
+  totals: { total: number; met: number; missed: number; overdue: number; escalated: number; metPct: number | null };
+  kinds: { kind: string; total: number; met: number; missed: number; open: number; overdue: number; escalated: number; slaMinutes: number; metPct: number | null; medianAckMinutes: number | null }[];
+}

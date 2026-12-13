@@ -31,18 +31,24 @@ export default async function TransfersPage({ searchParams }: { searchParams: { 
   const valid = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : undefined);
   const from = valid(searchParams.from) ?? today;
   const to = valid(searchParams.to) ?? addDays(from, 2);
-  const [jobs, vehicles, drivers] = await Promise.all([
+  const [jobs, vehicles, drivers, fleet] = await Promise.all([
     api<Job[]>(`/properties/${pid}/transfers?from=${from}&to=${to}`),
     api<Vehicle[]>(`/properties/${pid}/vehicles`),
     api<Driver[]>(`/properties/${pid}/transfer-drivers`).catch(() => [] as Driver[]),
+    api<{ rows: { vehicleId: string; lastOdometer: number | null }[] }>(`/properties/${pid}/fleet/report?from=${today}&to=${today}`).catch(() => ({ rows: [] })),
   ]);
+  const lastOdo = new Map(fleet.rows.map((r) => [r.vehicleId, r.lastOdometer]));
   const canEdit = hasPermAt(me, 'FO.TRANSFER', pid) || me.roles.some((r) => r.role === 'ADMIN');
   const canConfig = hasPermAt(me, 'FO.TRANSFER.CONFIG', pid) || me.roles.some((r) => r.role === 'ADMIN');
   const canComp = hasPermAt(me, 'FO.TRANSFER.COMP', pid) || me.roles.some((r) => r.role === 'ADMIN');
   const days = [...new Set(jobs.map((j) => dayOf(j.scheduledAt)))];
   return (
     <div className="max-w-6xl space-y-6">
-      <PageHeader title="Đưa đón" description="Lịch đón, tiễn sân bay / bến tàu theo đặt phòng. Hệ thống chặn xếp một xe hoặc một tài xế cho hai chuyến trùng giờ và xếp quá số chỗ, số hành lý của xe." />
+      <PageHeader
+        title="Đưa đón"
+        description="Lịch đón, tiễn sân bay / bến tàu theo đặt phòng. Hệ thống chặn xếp một xe hoặc một tài xế cho hai chuyến trùng giờ và xếp quá số chỗ, số hành lý của xe. Hoàn tất chuyến thì nhập công tơ mét đầu và cuối."
+        actions={<a className={ui.small} href={`/transfers/fleet?property=${pid}`}>Đội xe, nhiên liệu</a>}
+      />
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/transfers?property=${id}`} />}
       <form action="/transfers" className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="property" value={pid} />
@@ -69,7 +75,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: { 
                   {j.complimentary ? `Miễn phí: ${j.compReason}` : Number(j.price) ? `Phí ${money(j.price)} ₫ ghi folio khi hoàn tất` : 'Không thu phí'}
                   {j.note && <span className="block whitespace-pre-line text-xs">{j.note}</span>}
                 </div>
-                {canEdit && <TransferActions id={j.id} status={j.status} vehicleId={j.vehicleId} driverId={j.driverId} vehicles={vehicles} drivers={drivers} />}
+                {canEdit && <TransferActions id={j.id} status={j.status} vehicleId={j.vehicleId} driverId={j.driverId} vehicles={vehicles} drivers={drivers} lastOdometer={j.vehicleId ? lastOdo.get(j.vehicleId) ?? null : null} />}
               </li>
             ))}
           </ul>
@@ -84,7 +90,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: { 
       <section className="space-y-2">
         <h2 className="font-medium">Xe</h2>
         {vehicles.length === 0 ? <p className="text-sm text-muted-foreground">Chưa khai báo xe.</p> : (
-          <ul className="flex flex-wrap gap-2 text-sm">{vehicles.map((x) => <li key={x.id} className="rounded-md border border-border px-2 py-1">{x.code} · {x.name}{x.plate ? ` · ${x.plate}` : ''} · {x.seats} chỗ{x.luggage ? `, ${x.luggage} kiện` : ''}{!x.isActive && ' (ngừng)'}</li>)}</ul>
+          <ul className="flex flex-wrap gap-2 text-sm">{vehicles.map((x) => <li key={x.id} className="rounded-md border border-border px-2 py-1">{x.code} · {x.name}{x.plate ? ` · ${x.plate}` : ''} · {x.seats} chỗ{x.luggage ? `, ${x.luggage} kiện` : ''}{x.fuelBaselineL100 ? ` · ${x.fuelBaselineL100} L/100 km` : ''}{x.trackOdometer === false ? ' · không ghi công tơ' : ''}{!x.isActive && ' (ngừng)'}</li>)}</ul>
         )}
         {canConfig && <VehicleForm pid={pid} />}
       </section>

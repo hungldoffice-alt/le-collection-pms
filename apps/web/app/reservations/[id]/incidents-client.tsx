@@ -4,7 +4,8 @@ import { useState, useTransition } from 'react';
 import { INCIDENT_CATEGORY_VI, INCIDENT_STATUS_VI, type KeyCredential, type StayIncident } from '@/lib/api';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { addIncident, reissueKeys, updateIncident } from '../actions';
+import { useConfirm } from '@/components/pms/confirm';
+import { addIncident, reissueKeys, reissueStayPasses, updateIncident } from '../actions';
 
 const SEV_VI = { LOW: 'Nhẹ', MEDIUM: 'Vừa', HIGH: 'Nặng' } as const;
 const time = (s: string) => fmtDateTime(s);
@@ -101,6 +102,53 @@ export function KeysPanel({ resId, keys, canReissue }: { resId: string; keys: Ke
           <input className={cn(ui.input, 'max-w-xs')} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do cấp lại (mất thẻ...)" aria-label="Lý do cấp lại" />
           <button className={ui.small} disabled={busy || reason.trim().length < 5} onClick={() => start(async () => { const r = await reissueKeys(resId, reason.trim()); setErr(r.error); if (!r.error) setReason(''); })}>Thu hồi và cấp lại</button>
         </div>
+      )}
+      {err && <p className="mt-2 text-sm text-destructive">{err}</p>}
+    </section>
+  );
+}
+
+export type StayPassRow = { id: string; room: string; token: string | null; path: string | null; issuedAt: string; revokedAt: string | null; revokeReason: string | null };
+const REVOKE_VI: Record<string, string> = { move_room: 'đổi phòng', check_out: 'trả phòng', cancel: 'huỷ đặt phòng', no_show: 'không đến', reissue: 'cấp lại' };
+
+/** Phase 116: QR dịch vụ phòng theo lượt ở (thay QR dán trong phòng); in phiếu đưa khách khi nhận phòng, cấp lại khi mất phiếu */
+export function StayPassPanel({ resId, passes, qr, canReissue }: { resId: string; passes: StayPassRow[]; qr: Record<string, string>; canReissue: boolean }) {
+  const ask = useConfirm();
+  const [err, setErr] = useState<string>();
+  const [busy, start] = useTransition();
+  const active = passes.filter((p) => !p.revokedAt);
+  return (
+    <section className="rounded-xl border bg-card p-4" aria-labelledby="staypass-h">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="staypass-h" className="font-medium">QR dịch vụ phòng</h2>
+        {active.length > 0 && <a className={ui.small} href={`/reservations/${resId}/stay-pass`} target="_blank" rel="noreferrer">In phiếu QR</a>}
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">Mỗi phòng một mã riêng cho lượt ở này. Mã hết hiệu lực khi đổi phòng, trả phòng hoặc cấp lại, nên khách cũ không gửi được yêu cầu.</p>
+      {active.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Mã được cấp khi nhận phòng.</p> : (
+        <ul className="mt-2 flex flex-wrap gap-3">
+          {active.map((p) => (
+            <li key={p.id} className="flex w-32 flex-col items-center gap-1 rounded-lg border p-2 text-center text-xs">
+              {p.token && qr[p.token] && <div className="w-24" dangerouslySetInnerHTML={{ __html: qr[p.token] }} />}
+              <span className="font-semibold">Phòng {p.room}</span>
+              <span className="text-muted-foreground">cấp {fmtDateTime(p.issuedAt)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {passes.some((p) => p.revokedAt) && (
+        <p className="mt-2 text-xs text-muted-foreground">Đã thu hồi: {passes.filter((p) => p.revokedAt).map((p) => `phòng ${p.room} (${REVOKE_VI[p.revokeReason ?? ''] ?? p.revokeReason})`).join(', ')}</p>
+      )}
+      {canReissue && active.length > 0 && (
+        <button
+          className={cn(ui.small, 'mt-3')}
+          disabled={busy}
+          onClick={async () => {
+            if (!(await ask({ action: 'fo.stay_pass_reissue', subject: active.map((p) => `Phòng ${p.room}`).join(', '), details: ['Mã đang dùng hết hiệu lực ngay, trang khách đang mở sẽ báo hết hạn.', 'In phiếu mới đưa khách.'], confirmLabel: 'Cấp lại QR' }))) return;
+            start(async () => { const r = await reissueStayPasses(resId); setErr(r.error); });
+          }}
+        >
+          Cấp lại QR
+        </button>
       )}
       {err && <p className="mt-2 text-sm text-destructive">{err}</p>}
     </section>

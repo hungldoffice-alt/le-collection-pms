@@ -56,10 +56,12 @@ describe('Gia cố đợt 13', () => {
     expect(j3.status).toBe('ASSIGNED');
 
     // hoàn tất: ghi folio đặt phòng, bộ phận TRANSFER, một lần
-    const done = (await fo.post(`/api/transfers/${j1.id}/status`).send({ status: 'DONE' }).expect(200)).body;
+    // Phase 114: xe có ghi công tơ thì phải nhập công tơ đầu / cuối chuyến
+    expect((await fo.post(`/api/transfers/${j1.id}/status`).send({ status: 'DONE' }).expect(400)).body.code).toBe('ODOMETER_REQUIRED');
+    const done = (await fo.post(`/api/transfers/${j1.id}/status`).send({ status: 'DONE', odometerStart: 1000, odometerEnd: 1036 }).expect(200)).body;
     expect(done.line).toMatchObject({ department: 'TRANSFER', gross: '350000' });
     expect(done.folioId).toBe(res.folios[0].id);
-    await fo.post(`/api/transfers/${j1.id}/status`).send({ status: 'DONE' }).expect(409);
+    await fo.post(`/api/transfers/${j1.id}/status`).send({ status: 'DONE', odometerStart: 1036, odometerEnd: 1070 }).expect(409);
     expect(await ctx.prisma.folioLine.count({ where: { sourceKey: `TRANSFER:${j1.id}` } })).toBe(1);
     await fo.post(`/api/transfers/${j2.id}/status`).send({ status: 'CANCELLED' }).expect(400); // cần lý do
     await fo.post(`/api/transfers/${j2.id}/status`).send({ status: 'CANCELLED', reason: 'Khách tự đi taxi' }).expect(200);

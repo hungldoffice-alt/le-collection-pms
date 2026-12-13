@@ -1,4 +1,4 @@
-# Bảng ký duyệt gia cố (Phase 1–112, bổ sung theo từng PR)
+# Bảng ký duyệt gia cố (Phase 1–116, bổ sung theo từng PR)
 
 Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi đã có kiểm chứng: test tự động, ràng buộc trong CSDL, hoặc build. PR chưa gộp thì kiểm soát của PR đó chưa có trên `main`.
 
@@ -34,7 +34,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #108 `fix/hardening-101-104` | 101–104 | Chờ gộp (sau #107) |
 | #109 `fix/hardening-105-108` | 105–108 | Chờ gộp (sau #108) |
 | #110 `feat/voice-announcements` | Phát thông báo ra loa (yêu cầu 12/12, chọn “Cả 3 phần”) | Chờ gộp (sau #109) |
-| PR này `fix/hardening-109-112` | 109–112 | Chờ gộp (sau #110) |
+| #111 `fix/hardening-109-112` | 109–112 | Chờ gộp (sau #110) |
+| PR này `fix/hardening-113-116` | 113–116 | Chờ gộp (sau #111) |
 
 ## Ma trận kiểm soát
 
@@ -259,6 +260,17 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 111 | Thuế đi theo sổ, hoá đơn, tờ khai | Night Audit ghi TTĐB Có 3332, phí thu hộ Có 3339, TK theo quy tắc; hoá đơn điện tử: TTĐB vào giá chưa thuế, phí thu hộ / chi hộ không lên hoá đơn GTGT, phí phục vụ không chịu VAT thì dòng phí VAT 0; tờ khai VAT: giá tính thuế gồm TTĐB, phần không chịu vào dòng không kê khai; giảm trừ / chuyển folio tách theo tỷ lệ phần còn lại; quyền `TAX.RULES`; trang `/accounting/tax-rules` | jest `hardening-29` P111, `night-audit`, `einvoice`, `statements` |
 | 112 | Nhận diện khách | CSDL tự tính khoá chuẩn hoá (`phone_e164`, `email_norm`, `id_number_norm`, `name_key` không dấu, bỏ thứ tự) bằng trigger, có chỉ mục; `findGuestMatchTx` chấm điểm: cùng giấy tờ, hoặc email / điện thoại kèm họ tên giống ≥ 0,66 mới tự dùng lại; email / điện thoại đại lý khác tên không gộp; giấy tờ khác nhau không bao giờ tự gộp; áp ở đặt phòng, bán vượt, chờ phòng, đặt online (hồ sơ tạm đánh dấu gộp), spa vãng lai; nhật ký `guest.auto_match`; trang nghi trùng dùng khoá chuẩn hoá | jest `hardening-29` P112, `guests` |
 | 112 | Hồ sơ hợp nhất, sở thích, dị ứng | `GET guests/:id/golden`: số lần, đêm theo cơ sở, doanh thu thuần trọn đời (phòng, nhà hàng, spa; chỉ 511), ADR, hạng gợi ý (`GUEST_TIER_RULES`, chỉ nâng, bấm áp dụng `FO.GUEST.EDIT`); `guest_preferences` có cấu trúc (không sửa, xoá = đánh dấu; dị ứng ghi nhật ký nhạy cảm; gộp hồ sơ chuyển theo; xoá hẳn khi ẩn danh); nhà hàng, spa ghi được cho khách mình phục vụ (`FO.GUEST.PREF`); dị ứng hiện đỏ trên đặt phòng | jest `hardening-29` P112 |
+| 113 | Ngân sách mua hàng theo bộ phận | `budget_envelopes` (cơ sở, bộ phận, tháng hoặc quý, số tiền ≥ 0, mỗi kỳ một dòng); bộ phận theo USALI có sẵn cộng `LAUNDRY`, `WATER` (đặc tả HOUSEKEEPING → ROOMS, FNB → FB, ENGINEERING → POM, WATER_PLANT → WATER); `PUT budgets` (quyền `FIN.BUDGET`, ghi nhật ký trước / sau); bảng ngân sách `GET budgets` (ngân sách, đã ghi sổ, đã cam kết, còn lại, % dùng); tab Ngân sách trên `/inventory` | jest `hardening-30` P113; vitest `phase-113-116` |
+| 113 | Kiểm ngân sách trước khi chi | còn lại = ngân sách − đã ghi sổ (phiếu nhập mua đã ghi, hoá đơn mua không qua kho, giá chưa VAT) − đã cam kết (phần chưa nhận của đơn mua còn mở, yêu cầu đã duyệt chưa lên đơn; cam kết kỳ trước chuyển sang); kiểm mọi kỳ bao ngày (tháng và quý), vượt kỳ nào là vượt; khoá theo (cơ sở, bộ phận) khi kiểm; yêu cầu mua vượt → `BUDGET_OVERRIDE_REQUIRED` ngay khi lập, kiểm lại khi duyệt; đơn mua không qua yêu cầu, hoặc tăng quá giá ước tính của yêu cầu, kiểm phần tăng → 409 `BUDGET_OVERRIDE_REQUIRED`; ảnh chụp lần kiểm lưu `purchase_requests.budget_check` | jest `hardening-30` P113 |
+| 113 | Ban giám đốc duyệt vượt ngân sách | `POST purchase-requests/:id/budget-override` (quyền `FIN.BUDGET.OVERRIDE`, quản lý; lý do ≥ 10 ký tự, không tự duyệt yêu cầu mình lập, nhật ký nhạy cảm); đơn mua vượt cần `budgetOverrideReason` và cùng quyền; không có ngân sách cho bộ phận / kỳ thì không chặn (như trước) | jest `hardening-30` P113 |
+| 114 | Công tơ mét đầu / cuối chuyến | `vehicles.track_odometer` (mặc định bật), `vehicle_trips` (một chuyến mỗi việc đưa đón, CHECK cuối > đầu, quãng đường = cuối − đầu); đưa đón chuyển `DONE` bằng xe có theo dõi công tơ phải nhập công tơ đầu, cuối (409 `ODOMETER_REQUIRED`, `ODOMETER_ORDER`); đầu chuyến sau nhỏ hơn cuối chuyến trước → 409 `ODOMETER_BACKWARDS`; hở quá `FLEET_ODOMETER_GAP_KM` đánh dấu; quá `FLEET_MAX_TRIP_KM` → 409 `TRIP_TOO_LONG`; chuyến chở hàng / việc khác ghi ở `/transfers/fleet` (quyền `FLEET.TRIP`) | jest `hardening-30` P114 |
+| 114 | Quãng đường chuẩn theo tuyến | `fleet_routes` (mã, km chuẩn > 0); chuyến đưa đón lấy tuyến có mã trùng điểm đón / tiễn (`AIRPORT`, `PIER`…) hoặc tuyến chọn khi hoàn tất; lệch quá `FLEET_ROUTE_TOLERANCE_PCT` (15%) đánh dấu trên chuyến và báo cáo | jest `hardening-30` P114 |
+| 114 | Tiêu hao nhiên liệu | `vehicle_fuel_logs` (công tơ, lít, tiền, đổ đầy hay không; quyền `FLEET.FUEL`); lít / 100 km tính từ lần đổ đầy trước tới lần đổ đầy này; `vehicles.fuel_baseline_l100`; vượt định mức quá `FLEET_FUEL_VARIANCE_PCT` (12%) → cờ, realtime, webhook `fleet.fuel_variance`; nhật ký chuyến / nhiên liệu không sửa / xoá (trigger), chỉ huỷ kèm lý do (`fleet.void`); `GET …/fleet/report` theo xe | jest `hardening-30` P114; vitest `phase-113-116` |
+| 115 | Điểm nhà cung cấp 0–100 | `po_receipt_checks` mỗi lần nhận hàng theo đơn mua (đúng hẹn so ngày hẹn giao, số lượng trả lại hàng lỗi kèm ghi chú; không sửa / xoá); điểm = đúng hẹn × 40 + không trả hàng lỗi × 35 + hoá đơn khớp đơn mua (đối chiếu 3 chiều `MATCHED`) × 25 (`VENDOR_SCORE_WEIGHTS`), 180 ngày gần nhất, cần ≥ 3 lần nhận; dưới 70 là "cần xem lại"; `GET suppliers/scorecard`; tab Nhà cung cấp trên `/inventory` | jest `hardening-30` P115; vitest `phase-113-116` |
+| 115 | Quy tắc 3 báo giá | `purchase_quotes` theo yêu cầu mua (mỗi nhà cung cấp một báo giá còn hiệu lực, không sửa, chỉ rút; quyền `PC.QUOTE`); đơn mua từ `RFQ_THRESHOLD_VND` (20 triệu, trước VAT) cần ≥ 3 báo giá (409 `RFQ_REQUIRED`), nhà cung cấp phải có báo giá (`RFQ_SUPPLIER_NOT_QUOTED`), không cao hơn báo giá (`RFQ_ORDER_ABOVE_QUOTE`), không chọn giá thấp nhất phải ghi lý do (`RFQ_JUSTIFICATION_REQUIRED`); chống chia nhỏ: cộng đơn cùng nhà cung cấp trong 7 ngày | jest `hardening-30` P115 |
+| 115 | Ngoại lệ một nguồn | `sole_source_exceptions` (nhà cung cấp, trần tiền, lý do ≥ 20 ký tự; quyền đề nghị `PC.SOLE_SOURCE`); chỉ quản trị hệ thống duyệt (`PC.SOLE_SOURCE.APPROVE`, đặc tả `SUPER_ADMIN`), không tự duyệt; mỗi ngoại lệ dùng cho một đơn, vượt trần → 409 `SOLE_SOURCE_LIMIT`; huỷ đơn thì ngoại lệ trở lại "đã duyệt"; trigger chỉ cho chuyển trạng thái hợp lệ | jest `hardening-30` P115 |
+| 116 | QR dịch vụ phòng theo lượt ở | `stay_passes` (mã 32 ký tự hex, một mã còn hiệu lực cho mỗi phòng của đặt phòng, không xoá); cấp khi nhận phòng / đổi sang phòng mới, thu hồi khi đổi phòng (phòng cũ), trả phòng, huỷ, không đến, trong cùng giao dịch (theo vòng đời thẻ phòng); trang khách `/stay/<mã>` bị ngắt ngay khi thu hồi (realtime `stay.revoked`); QR cũ dán cố định trong phòng tắt mặc định (`CONCIERGE_ROOM_QR`); in phiếu QR song ngữ `/reservations/<id>/stay-pass`, cấp lại (quyền `FO.STAY_PASS`) | jest `hardening-30` P116, `concierge` |
+| 116 | Hạn tiếp nhận 15 phút, báo quản lý trực | `guest_requests.sla_due_at` (mặc định 15 phút, đặt riêng theo loại `GUEST_REQUEST_SLA_MIN_<KIND>`), quét mỗi phút: yêu cầu chưa ai nhận quá hạn → realtime `guest.request.escalated` tới tài khoản có `FO.GUEST.SLA` tại cơ sở (không có thì người có quyền toàn chuỗi; không tính quản trị thuần), mỗi yêu cầu một lần (`escalated_at`, `escalated_to`), webhook `guest_request.sla_breach`; bảng yêu cầu hiện "Sắp quá hạn", "Quá hạn nhận việc"; báo cáo đúng hạn `GET …/guest-requests/sla`, tab Đúng hạn trên `/requests` | jest `hardening-30` P116 |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
@@ -267,6 +279,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 113–116 (không làm lại)
+- Yêu cầu mua, duyệt, đơn mua, nhận hàng theo đơn, đối chiếu 3 chiều (Phase 49), nhà cung cấp, công nợ phải trả.
+- Bộ phận theo USALI trên kho, phiếu xuất, hoá đơn mua; P&L theo bộ phận từng cơ sở.
+- Xe, tài xế, việc đưa đón không trùng giờ (Phase 45); hàng đợi webhook gửi đi (Phase 68).
+- QR concierge trong phòng, yêu cầu của khách, bảng yêu cầu realtime (PR concierge); vòng đời thẻ phòng nhận / đổi / trả phòng (Phase 31).
 
 ### Đã có sẵn trước Phase 109–112 (không làm lại)
 - Lãi lỗ toàn chuỗi đã loại trừ chứng từ nguồn `INTERCOMPANY` (Phase 26), phí nội bộ nhập tay `POST intercompany-charges` (632 / 5113) giữ nguyên.
@@ -469,6 +487,11 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 111 không đổi phát sinh đã ghi (quy tắc chỉ áp từ ngày hiệu lực, không trước ngày kinh doanh); dòng cũ giữ cách tính cũ. Thuế TTĐB đồ uống có cồn vẫn nộp ở khâu sản xuất / nhập khẩu (như Phase 93), quy tắc TTĐB dành cho dịch vụ (mát-xa, karaoke, vũ trường, golf).
 - 112 không tự gộp hồ sơ cũ đã trùng (chỉ báo nghi trùng, người gộp); nhận diện chỉ khi tạo đặt phòng / lịch spa mới. Không có chương trình hội viên tích điểm; hạng chỉ gợi ý, không tự đổi. Nhà hàng, spa ghi sở thích qua API và hồ sơ khách (màn hình gọi món, lịch spa chưa có ô nhập riêng).
 
+- 113 không có mô-đun `procurement/` hay `finance/` riêng: làm trong `inventory/` (mua hàng có sẵn). Ngân sách chỉ cho chi mua hàng (yêu cầu, đơn mua, hoá đơn mua); lương, khấu hao, điện nước không trừ vào ngân sách này. Yêu cầu mua cũ trước PR này có giá ước tính 0 (không kiểm lại).
+- 114 không có `DispatchTrip` riêng cho xe chở hàng ra đảo: dùng `vehicle_trips` chung cho đưa đón và chuyến khác. Không đọc GPS / thẻ nhiên liệu tự động; công tơ, lít nhập tay. Xe không bật theo dõi công tơ (xe thuê ngoài) thì không bắt buộc.
+- 115 không gửi yêu cầu báo giá qua email cho nhà cung cấp; báo giá nhập tay. Hàng giao chưa có ngày hẹn thì không tính vào tỷ lệ đúng hạn. Không tự ngừng nhà cung cấp điểm thấp.
+- 116 QR không mở cửa phòng (khoá cửa chưa nối hãng). Không có ứng dụng cho khách; trang web mở bằng camera. QR in theo lượt ở cần lễ tân in / đưa khách khi nhận phòng (hoặc khách quét trên phiếu đăng ký).
+
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
 - Jest từng bộ (chạy cả bộ một lần có lỗi chéo dữ liệu có từ trước, xem PR #79).
@@ -551,3 +574,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Phase 110: mức chênh cho phép giữa web và OTA (`PARITY_TOLERANCE_BP`, mặc định 0) và kênh nhận cảnh báo (`PARITY_WEBHOOK_URL`); có dùng Google Hotel Ads / Tripadvisor không, trả theo lượt bấm hay hoa hồng khi khách ở, tỷ lệ hoa hồng.
 - Phase 111: dịch vụ spa của Le Harmony có thuộc diện "mát-xa" chịu TTĐB 30% không (kế toán trưởng xác nhận theo Luật 66/2025/QH15 và giấy phép kinh doanh); phí phục vụ có tính VAT không; có khoản phí thu hộ hay chi hộ nào (vé tham quan, vé tàu) và TK hạch toán.
 - Phase 112: ngưỡng hạng khách (`GUEST_TIER_RULES`, mặc định VIP1 5 đêm hoặc 20 triệu, VIP2 15 đêm hoặc 60 triệu, VIP3 30 đêm hoặc 150 triệu doanh thu thuần) và quyền lợi từng hạng.
+- Phase 113: ngân sách mua hàng từng bộ phận từng cơ sở (tháng hay quý), ai được duyệt vượt (mặc định quản lý cơ sở).
+- Phase 114: định mức lít / 100 km từng xe, danh sách tuyến và km chuẩn (cảng, sân bay, chợ, kho), ngưỡng cảnh báo (12%) và kênh nhận (`FLEET_WEBHOOK_URL`).
+- Phase 115: ngưỡng phải có 3 báo giá (`RFQ_THRESHOLD_VND`, mặc định 20 triệu chưa VAT), trọng số điểm nhà cung cấp (40 / 35 / 25) và ngưỡng cần xem lại (70).
+- Phase 116: có bật lại QR dán cố định trong phòng không (mặc định tắt); số phút nhận việc từng loại yêu cầu (mặc định 15) và kênh báo quản lý trực (`GUEST_REQUEST_ESCALATION_WEBHOOK_URL`).

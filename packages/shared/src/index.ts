@@ -31,3 +31,5 @@ export * from './intercompany';
 export * from './parity';
 export * from './tax-rules';
 export * from './guest-identity';
+export * from './procurement-ops';
+export * from './fleet-ops';

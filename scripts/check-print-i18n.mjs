@@ -8,6 +8,7 @@ const FILES = [
   'apps/web/app/reservations/[id]/proforma/page.tsx',
   'apps/web/app/reservations/[id]/registration-card/page.tsx',
   'apps/web/app/reservations/[id]/deposit-receipt/page.tsx',
+  'apps/web/app/reservations/[id]/stay-pass/page.tsx',
 ];
 // chữ có dấu chỉ tiếng Việt dùng (không gồm é, à… có trong tiếng Anh vay mượn hiếm gặp: vẫn bắt vì bản in không có từ tiếng Pháp)
 const VI = /[ăâđêôơưĂÂĐÊÔƠƯàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/;

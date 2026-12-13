@@ -5,7 +5,7 @@ import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { addVehicle, assignTransfer, createTransfer, setTransferStatus } from './actions';
 
-export type Vehicle = { id: string; code: string; name: string; plate: string | null; seats: number; luggage: number; isActive: boolean };
+export type Vehicle = { id: string; code: string; name: string; plate: string | null; seats: number; luggage: number; isActive: boolean; trackOdometer?: boolean; fuelBaselineL100?: string | null };
 export type Driver = { id: string; code: string; fullName: string; department: string };
 
 function useRun() {
@@ -64,19 +64,31 @@ export function NewTransferForm({ pid, today, vehicles, drivers, canComp }: { pi
   );
 }
 
-/** Xếp xe, tài xế; hoàn tất; huỷ; khách không đến */
-export function TransferActions({ id, status, vehicleId, driverId, vehicles, drivers }: { id: string; status: string; vehicleId: string | null; driverId: string | null; vehicles: Vehicle[]; drivers: Driver[] }) {
+/** Xếp xe, tài xế; hoàn tất (Phase 114: xe có ghi công tơ thì nhập công tơ đầu / cuối chuyến); huỷ; khách không đến */
+export function TransferActions({ id, status, vehicleId, driverId, vehicles, drivers, lastOdometer }: { id: string; status: string; vehicleId: string | null; driverId: string | null; vehicles: Vehicle[]; drivers: Driver[]; lastOdometer?: number | null }) {
   const [veh, setVeh] = useState(vehicleId ?? '');
   const [drv, setDrv] = useState(driverId ?? '');
   const [reason, setReason] = useState('');
+  const [odo, setOdo] = useState({ start: lastOdometer != null ? String(lastOdometer) : '', end: '' });
   const { err, busy, go } = useRun();
   if (status !== 'REQUESTED' && status !== 'ASSIGNED') return null;
+  const assigned = vehicles.find((x) => x.id === vehicleId);
+  const needOdo = status === 'ASSIGNED' && assigned?.trackOdometer !== false;
+  const odoOk = !needOdo || (/^\d+$/.test(odo.start) && /^\d+$/.test(odo.end) && Number(odo.end) > Number(odo.start));
+  const km = odoOk && needOdo ? Number(odo.end) - Number(odo.start) : null;
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs">
       <select className={cn(ui.input, 'w-44')} value={veh} onChange={(e) => setVeh(e.target.value)} aria-label="Xe"><option value="">Chọn xe</option>{vehicles.filter((x) => x.isActive).map((x) => <option key={x.id} value={x.id}>{x.code} ({x.seats} chỗ)</option>)}</select>
       <select className={cn(ui.input, 'w-44')} value={drv} onChange={(e) => setDrv(e.target.value)} aria-label="Tài xế"><option value="">Tài xế</option>{drivers.map((d) => <option key={d.id} value={d.id}>{d.fullName}</option>)}</select>
       <button className={ui.small} disabled={busy || !veh} onClick={() => go(() => assignTransfer(id, { vehicleId: veh, ...(drv ? { driverId: drv } : {}) }))}>Xếp xe</button>
-      {status === 'ASSIGNED' && <button className={ui.small} disabled={busy} onClick={() => go(() => setTransferStatus(id, 'DONE'))}>Hoàn tất</button>}
+      {needOdo && (
+        <>
+          <label className="flex items-center gap-1">Công tơ đầu<input className={cn(ui.input, 'w-24')} inputMode="numeric" value={odo.start} onChange={(e) => setOdo({ ...odo, start: e.target.value.replace(/\D/g, '') })} /></label>
+          <label className="flex items-center gap-1">cuối<input className={cn(ui.input, 'w-24')} inputMode="numeric" value={odo.end} onChange={(e) => setOdo({ ...odo, end: e.target.value.replace(/\D/g, '') })} /></label>
+          {km !== null && <span className="text-muted-foreground">{km} km</span>}
+        </>
+      )}
+      {status === 'ASSIGNED' && <button className={ui.small} disabled={busy || !odoOk} onClick={() => go(() => setTransferStatus(id, 'DONE', undefined, needOdo ? { odometerStart: Number(odo.start), odometerEnd: Number(odo.end) } : undefined))}>Hoàn tất</button>}
       <input className={cn(ui.input, 'w-40')} placeholder="Lý do huỷ / vắng" value={reason} onChange={(e) => setReason(e.target.value)} />
       <button className={ui.small} disabled={busy || !reason.trim()} onClick={() => go(() => setTransferStatus(id, 'CANCELLED', reason))}>Huỷ</button>
       <button className={ui.small} disabled={busy || !reason.trim()} onClick={() => go(() => setTransferStatus(id, 'NO_SHOW', reason))}>Khách không đến</button>
@@ -86,7 +98,8 @@ export function TransferActions({ id, status, vehicleId, driverId, vehicles, dri
 }
 
 export function VehicleForm({ pid }: { pid: string }) {
-  const init = { code: '', name: '', plate: '', seats: '7', luggage: '0' };
+  const init = { code: '', name: '', plate: '', seats: '7', luggage: '0', baseline: '' };
+  const [track, setTrack] = useState(true);
   const [v, setV] = useState(init);
   const { err, busy, go } = useRun();
   const bind = (k: keyof typeof v) => ({ value: v[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value }) });
@@ -97,7 +110,9 @@ export function VehicleForm({ pid }: { pid: string }) {
       <input className={cn(ui.input, 'w-32')} placeholder="Biển số" {...bind('plate')} />
       <label className="text-xs">Số chỗ<input className={cn(ui.input, 'w-20')} inputMode="numeric" {...bind('seats')} /></label>
       <label className="text-xs">Hành lý tối đa (0 = không giới hạn)<input className={cn(ui.input, 'w-20')} inputMode="numeric" {...bind('luggage')} /></label>
-      <button className={ui.small} disabled={busy} onClick={() => go(() => addVehicle(pid, { code: v.code.toUpperCase(), name: v.name, ...(v.plate ? { plate: v.plate } : {}), seats: Number(v.seats), luggage: Number(v.luggage || 0) }), () => setV(init))}>Thêm xe</button>
+      <label className="text-xs">Định mức lít / 100 km<input className={cn(ui.input, 'w-20')} inputMode="decimal" placeholder="8.5" {...bind('baseline')} /></label>
+      <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={track} onChange={(e) => setTrack(e.target.checked)} />Ghi công tơ mét mỗi chuyến</label>
+      <button className={ui.small} disabled={busy} onClick={() => go(() => addVehicle(pid, { code: v.code.toUpperCase(), name: v.name, ...(v.plate ? { plate: v.plate } : {}), seats: Number(v.seats), luggage: Number(v.luggage || 0), trackOdometer: track, ...(v.baseline ? { fuelBaselineL100: v.baseline } : {}) }), () => { setV(init); setTrack(true); })}>Thêm xe</button>
       {err && <span className="text-destructive">{err}</span>}
     </div>
   );
