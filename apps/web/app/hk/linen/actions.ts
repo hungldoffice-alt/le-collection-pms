@@ -15,8 +15,8 @@ async function run(fn: () => Promise<unknown>): Promise<R> {
 }
 const post = (path: string, body: unknown) => api(path, { method: 'POST', body: JSON.stringify(body) });
 
-export const dispatchLinen = async (propertyId: string, counterpart: string, lines: { itemId: string; sentQty: number }[], note: string) =>
-  run(() => post(`/properties/${propertyId}/linen-manifests`, { counterpart, lines, note: note.trim() || undefined }));
+export const dispatchLinen = async (propertyId: string, counterpart: string, lines: { itemId: string; sentQty: number }[], note: string, counterpartPropertyId?: string) =>
+  run(() => post(`/properties/${propertyId}/linen-manifests`, { counterpart, counterpartPropertyId: counterpartPropertyId || undefined, lines, note: note.trim() || undefined }));
 export const receiveLinen = async (id: string, lines: { itemId: string; receivedCleanQty: number; damagedQty: number }[], note: string) =>
   run(() => post(`/linen-manifests/${id}/receive`, { lines, note: note.trim() || undefined }));
 export const saveLinenItem = async (code: string, name: string) => run(() => post('/linen-items', { code, name }));

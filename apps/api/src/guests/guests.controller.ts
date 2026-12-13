@@ -2,11 +2,13 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Que
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Sensitive, Perm } from '../auth/decorators';
-import { GuestListQuery, MergeGuestsDto, PiiRevealDto, PurgeIdDto, UpdateGuestDto } from './dto';
+import { AddPreferenceDto, GuestListQuery, MergeGuestsDto, PiiRevealDto, PurgeIdDto, RemovePreferenceDto, UpdateGuestDto } from './dto';
 import { GuestsService } from './guests.service';
 import { IdRetentionService } from './id-retention';
 
 const CRM = [Role.FRONT_OFFICE, Role.MANAGER, Role.SALES];
+/** Phase 112: nhà hàng, spa ghi được dị ứng / ăn kiêng cho khách mình phục vụ */
+const PREF = [...CRM, Role.FNB, Role.SPA];
 
 @Controller()
 export class GuestsController {
@@ -58,6 +60,42 @@ export class GuestsController {
   @Perm('FO.GUEST.EDIT')
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateGuestDto, @CurrentUser() u: AuthUser) {
     return this.guests.update(id, dto, u);
+  }
+
+  /** Phase 112: hồ sơ hợp nhất toàn chuỗi: giá trị trọn đời, số đêm theo cơ sở, hạng gợi ý */
+  @Allow(CRM, 'any')
+  @Get('guests/:id/golden')
+  golden(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
+    return this.guests.golden(id, u);
+  }
+
+  @Allow(PREF, 'any')
+  @Get('guests/:id/preferences')
+  preferences(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
+    return this.guests.preferences(id, u);
+  }
+
+  @Allow(PREF, 'any')
+  @Perm('FO.GUEST.PREF')
+  @Post('guests/:id/preferences')
+  addPreference(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AddPreferenceDto, @CurrentUser() u: AuthUser) {
+    return this.guests.addPreference(id, dto, u);
+  }
+
+  @Allow(PREF, 'any')
+  @Perm('FO.GUEST.PREF')
+  @HttpCode(200)
+  @Post('guests/:id/preferences/:prefId/remove')
+  removePreference(@Param('id', ParseUUIDPipe) id: string, @Param('prefId', ParseUUIDPipe) prefId: string, @Body() dto: RemovePreferenceDto, @CurrentUser() u: AuthUser) {
+    return this.guests.removePreference(id, prefId, dto.reason, u);
+  }
+
+  @Allow(CRM, 'any')
+  @Perm('FO.GUEST.EDIT')
+  @HttpCode(200)
+  @Post('guests/:id/apply-tier')
+  applyTier(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
+    return this.guests.applyTier(id, u);
   }
 
   @Allow([Role.FRONT_OFFICE, Role.MANAGER], 'any')

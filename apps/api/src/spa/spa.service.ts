@@ -11,6 +11,7 @@ import { FolioService } from '../folio/folio.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
 import { BookSpaDto, CompleteSpaDto, CreateResourceDto, CreateSpaServiceDto, CreateTherapistDto, UpdateSpaServiceDto, UpdateTherapistDto } from './dto';
 import { accrueCommissionTx } from './commission';
+import { findGuestMatchTx } from '../guests/identity';
 
 /** Giờ mở cửa mặc định (giờ Việt Nam, UTC+7, không đổi giờ mùa hè). Dịch vụ phải kết thúc trước giờ đóng cửa. */
 export const SPA_OPEN = '09:00';
@@ -225,13 +226,20 @@ export class SpaService {
     const price = (service.price * BigInt(10000 - discountBp)) / 10000n;
 
     let guestName = dto.guestName;
+    let guestId: string | null = null;
     if (dto.reservationId) {
       const r = await this.prisma.reservation.findUnique({ where: { id: dto.reservationId }, include: { guest: true, property: true } });
       if (!r || r.property.kind === PropertyKind.SPA) throw new NotFoundException('Không có đặt phòng');
       if (r.status !== ReservationStatus.CHECKED_IN && r.status !== ReservationStatus.CONFIRMED) throw new ConflictException('Đặt phòng không còn hiệu lực');
       guestName ??= r.guest.fullName;
+      guestId = r.guest.mergedIntoId ?? r.guestId;
     }
     if (!guestName) throw new BadRequestException('Cần tên khách hoặc đặt phòng');
+    // Phase 112: khách vãng lai có số điện thoại khớp chắc chắn (kèm họ tên) với hồ sơ cũ thì gắn lịch vào hồ sơ đó, để giá trị trọn đời tính cả spa
+    if (!guestId && dto.guestPhone) {
+      const m = await findGuestMatchTx(this.prisma, { fullName: guestName, phone: dto.guestPhone });
+      if (m?.auto) guestId = m.guest.id;
+    }
 
     const { therapists, resources, busy } = await this.load(propertyId, date, dto.therapistId ? undefined : dto.therapistGender, service.resourceKind);
     const free = <T extends { id: string }>(list: T[], key: 'therapistId' | 'resourceId', want?: string) =>
@@ -258,7 +266,7 @@ export class SpaService {
             // Xếp hàng các lượt đặt của cùng một spa: hai ràng buộc exclusion kiểm tra song song dễ gây deadlock
             await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'spa:' + propertyId}))`;
             const a = await tx.spaAppointment.create({
-              data: { propertyId, serviceId: service.id, therapistId: t.id, resourceId: r.id, startsAt, endsAt, blockedUntil, guestName: guestName!, guestPhone: dto.guestPhone, reservationId: dto.reservationId, listPrice: service.price, discountBp, discountNote: pct ? dto.discountNote : null, price, note: dto.note, createdBy: u.username },
+              data: { propertyId, serviceId: service.id, therapistId: t.id, resourceId: r.id, startsAt, endsAt, blockedUntil, guestName: guestName!, guestPhone: dto.guestPhone, guestId, reservationId: dto.reservationId, listPrice: service.price, discountBp, discountNote: pct ? dto.discountNote : null, price, note: dto.note, createdBy: u.username },
             });
             await this.audit.log(tx, { actor: u.username, propertyId, action: 'spa.book', entity: 'spa_appointment', entityId: a.id, after: a });
             return { ...a, therapistName: t.name, resourceName: r.name, serviceName: service.name, start: localTime(startsAt), end: localTime(endsAt) };

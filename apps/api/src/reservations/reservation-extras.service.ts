@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AddSharerDto, ConfirmWaitlistDto, CopyReservationDto, ExtraBedDto, WaitlistDto } from './dto';
 import { InventoryService } from './inventory.service';
 import { ReservationsService } from './reservations.service';
+import { resolveGuestTx } from '../guests/identity';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD', LE_HARMONY: 'HMN' };
 
@@ -44,7 +45,7 @@ export class ReservationExtrasService {
     const channel = dto.channel ?? 'DIRECT';
     const segment = dto.segment ?? (await this.prisma.bookingSource.findUnique({ where: { propertyId_name: { propertyId: prop.id, name: channel } }, select: { defaultSegment: true } }))?.defaultSegment ?? undefined;
     return this.prisma.$transaction(async (tx) => {
-      const guest = await tx.guest.create({ data: { fullName: dto.guest.fullName, phone: dto.guest.phone, email: dto.guest.email, nationality: dto.guest.nationality } });
+      const guest = await resolveGuestTx(tx, dto.guest, actor, this.audit);
       const res = await tx.reservation.create({
         data: {
           code: `${SHORT[prop.id] ?? 'LC'}-${randomBytes(4).toString('hex').toUpperCase()}`,

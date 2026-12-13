@@ -125,11 +125,18 @@ export class StatementsService {
     const filed = await this.prisma.vatReturn.findUnique({ where: { period } });
     const prev = await this.prisma.vatReturn.findFirst({ where: { status: VatReturnStatus.FILED, toDate: { lt: toDbDate(from) } }, orderBy: { toDate: 'desc' } });
 
+    // Phase 111: giá tính VAT gồm TTĐB; phí phục vụ ngoài giá tính VAT (quy tắc BASE_AMOUNT) và phí thu hộ nhà nước vào dòng không phải kê khai
     const sales = await this.prisma.$queryRaw<{ vat_bp: number; value: bigint; tax: bigint }[]>`
-      SELECT vat_bp, sum(net + service_charge)::bigint AS value, sum(vat)::bigint AS tax
+      SELECT vat_bp, sum(net + excise + CASE WHEN vat_on_service_charge THEN service_charge ELSE 0 END)::bigint AS value, sum(vat)::bigint AS tax
         FROM folio_lines WHERE business_date BETWEEN ${toDbDate(from)}::date AND ${toDbDate(to)}::date AND night_audit_id IS NOT NULL
          AND revenue_account <> '3387' -- tiền bán phiếu quà tặng: chịu VAT khi khách dùng phiếu
-       GROUP BY 1 ORDER BY 1`;
+       GROUP BY 1
+      UNION ALL
+      SELECT -1, sum(levy + CASE WHEN vat_on_service_charge THEN 0 ELSE service_charge END)::bigint, 0::bigint
+        FROM folio_lines WHERE business_date BETWEEN ${toDbDate(from)}::date AND ${toDbDate(to)}::date AND night_audit_id IS NOT NULL
+         AND revenue_account <> '3387' AND (levy <> 0 OR NOT vat_on_service_charge)
+      HAVING count(*) > 0
+      ORDER BY 1`;
     const pend = await this.prisma.folioLine.count({ where: { businessDate: { gte: toDbDate(from), lte: toDbDate(to) }, nightAuditId: null } });
     const purchases = await this.prisma.purchaseInvoice.findMany({ where: { postingDate: { gte: toDbDate(from), lte: toDbDate(to) }, status: PurchaseInvoiceStatus.POSTED } });
     // Hoá đơn đã huỷ sau khi kỳ này đã chốt thì điều chỉnh ở kỳ huỷ; ở đây chỉ lấy hoá đơn còn hiệu lực trong kỳ

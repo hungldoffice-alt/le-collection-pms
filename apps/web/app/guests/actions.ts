@@ -28,3 +28,7 @@ export const lookupGuests = async (q: string): Promise<GuestRow[]> => {
   }
 };
 export const revealGuestPii = (id: string, reason: string) => run(() => send<{ idType: string | null; idNumber: string | null; phone: string | null; email: string | null }>(`/guests/${id}/pii`, 'POST', { reason }));
+/** Phase 112: sở thích, dị ứng có cấu trúc; áp hạng gợi ý */
+export const addGuestPref = (id: string, body: { category: string; value: string; note?: string }) => run(() => send(`/guests/${id}/preferences`, 'POST', body));
+export const removeGuestPref = (id: string, prefId: string, reason?: string) => run(() => send(`/guests/${id}/preferences/${prefId}/remove`, 'POST', { reason }));
+export const applyGuestTier = (id: string) => run(() => send<{ vip: string }>(`/guests/${id}/apply-tier`, 'POST', {}));

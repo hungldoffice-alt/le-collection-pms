@@ -13,6 +13,8 @@ class SendLine {
 }
 export class DispatchDto {
   @IsString() @MinLength(2) @MaxLength(120) counterpart!: string;
+  /** Phase 109: giặt ở xưởng của cơ sở chị em: chọn cơ sở đó để cuối tháng tự lập hoá đơn nội bộ */
+  @IsOptional() @IsString() @MaxLength(40) counterpartPropertyId?: string;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => SendLine) lines!: SendLine[];
   @IsOptional() @IsString() @MaxLength(500) note?: string;
 }

@@ -6,6 +6,7 @@
  * - Doanh thu net:   Nợ 131 / Có 511x (hoặc 711) theo bộ phận
  * - Phí phục vụ 5%:  Nợ 131 / Có 3388 (quỹ phí phục vụ, chia cho nhân viên)
  * - VAT đầu ra:      Nợ 131 / Có 33311
+ * - Phase 111: TTĐB  Nợ 131 / Có 3332; phí, lệ phí thu hộ Nợ 131 / Có 3339; chi hộ Nợ 131 / Có 1388 (theo quy tắc thuế của dòng)
  * - Thu tiền:        Nợ 1111 / 1121 / Có 131
  * Số âm (giảm trừ, hoàn tiền) được đảo chiều Nợ/Có để mọi dòng xuất ra đều dương.
  */
@@ -32,7 +33,13 @@ export interface JournalChargeInput {
   net: bigint;
   serviceCharge: bigint;
   vat: bigint;
+  /** Phase 111: thuế TTĐB, phí thu hộ và tài khoản riêng theo quy tắc thuế của dòng (trống = tài khoản mặc định) */
+  excise?: bigint;
+  levy?: bigint;
+  accounts?: { serviceCharge?: string; vat?: string; excise?: string; levy?: string } | null;
 }
+export const EXCISE_ACCOUNT = '3332';
+export const LEVY_ACCOUNT = '3339';
 export interface JournalPaymentInput {
   method: string;
   amount: bigint;
@@ -61,15 +68,27 @@ function pair(description: string, debit: string, credit: string, amount: bigint
 
 export function buildJournal(charges: JournalChargeInput[], payments: JournalPaymentInput[], accounts = LEDGER_ACCOUNTS): JournalPair[] {
   const rev = new Map<string, { dept: string; acct: string; amt: bigint }>();
-  const sc = new Map<string, bigint>();
-  const vat = new Map<string, bigint>();
+  type Acc = { dept: string; acct: string; amt: bigint };
+  const sc = new Map<string, Acc>();
+  const vat = new Map<string, Acc>();
+  const excise = new Map<string, Acc>();
+  const levy = new Map<string, Acc>();
+  const add = (m: Map<string, Acc>, dept: string, acct: string, amt: bigint) => {
+    if (!amt) return;
+    const k = `${dept}|${acct}`;
+    const a = m.get(k) ?? { dept, acct, amt: 0n };
+    a.amt += amt;
+    m.set(k, a);
+  };
   for (const c of charges) {
     const k = `${c.usaliDept}|${c.revenueAccount}`;
     const r = rev.get(k) ?? { dept: c.usaliDept, acct: c.revenueAccount, amt: 0n };
     r.amt += c.net;
     rev.set(k, r);
-    sc.set(c.usaliDept, (sc.get(c.usaliDept) ?? 0n) + c.serviceCharge);
-    vat.set(c.usaliDept, (vat.get(c.usaliDept) ?? 0n) + c.vat);
+    add(sc, c.usaliDept, c.accounts?.serviceCharge ?? accounts.SERVICE_CHARGE, c.serviceCharge);
+    add(vat, c.usaliDept, c.accounts?.vat ?? accounts.VAT_OUTPUT, c.vat);
+    add(excise, c.usaliDept, c.accounts?.excise ?? EXCISE_ACCOUNT, c.excise ?? 0n);
+    add(levy, c.usaliDept, c.accounts?.levy ?? LEVY_ACCOUNT, c.levy ?? 0n);
   }
   const pay = new Map<string, bigint>();
   for (const p of payments) {
@@ -80,9 +99,13 @@ export function buildJournal(charges: JournalChargeInput[], payments: JournalPay
   }
   const byKey = <T>(m: Map<string, T>) => [...m.entries()].sort(([a], [b]) => a.localeCompare(b));
   const out: (JournalPair | null)[] = [];
-  for (const [, r] of byKey(rev)) out.push(pair(r.acct === '3387' ? 'Bán phiếu quà tặng (doanh thu chưa thực hiện)' : `Doanh thu ${USALI_VI[r.dept] ?? r.dept}`, accounts.RECEIVABLE, r.acct, r.amt, r.dept));
-  for (const [d, a] of byKey(sc)) out.push(pair(`Phí phục vụ ${USALI_VI[d] ?? d}`, accounts.RECEIVABLE, accounts.SERVICE_CHARGE, a, d));
-  for (const [d, a] of byKey(vat)) out.push(pair(`VAT đầu ra ${USALI_VI[d] ?? d}`, accounts.RECEIVABLE, accounts.VAT_OUTPUT, a, d));
+  const revLabel = (r: { dept: string; acct: string }) =>
+    r.acct === '3387' ? 'Bán phiếu quà tặng (doanh thu chưa thực hiện)' : /^(5|7)/.test(r.acct) ? `Doanh thu ${USALI_VI[r.dept] ?? r.dept}` : `Chi hộ, thu hộ ${USALI_VI[r.dept] ?? r.dept}`;
+  for (const [, r] of byKey(rev)) out.push(pair(revLabel(r), accounts.RECEIVABLE, r.acct, r.amt, r.dept));
+  for (const [, a] of byKey(sc)) out.push(pair(`Phí phục vụ ${USALI_VI[a.dept] ?? a.dept}`, accounts.RECEIVABLE, a.acct, a.amt, a.dept));
+  for (const [, a] of byKey(excise)) out.push(pair(`Thuế TTĐB ${USALI_VI[a.dept] ?? a.dept}`, accounts.RECEIVABLE, a.acct, a.amt, a.dept));
+  for (const [, a] of byKey(vat)) out.push(pair(`VAT đầu ra ${USALI_VI[a.dept] ?? a.dept}`, accounts.RECEIVABLE, a.acct, a.amt, a.dept));
+  for (const [, a] of byKey(levy)) out.push(pair(`Phí, lệ phí thu hộ ${USALI_VI[a.dept] ?? a.dept}`, accounts.RECEIVABLE, a.acct, a.amt, a.dept));
   for (const [m, a] of byKey(pay)) out.push(pair(`Thu tiền khách bằng ${METHOD_VI[m] ?? m}`, accounts.PAYMENT[m], accounts.RECEIVABLE, a, null));
   return out.filter((x): x is JournalPair => x !== null);
 }

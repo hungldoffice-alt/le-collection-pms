@@ -79,6 +79,8 @@ export default async function NightAuditPage({ searchParams }: { searchParams: {
               ['ADR', vnd(last.summary.adr), 'giá phòng bình quân (net)'],
               ['RevPAR', vnd(last.summary.revpar), 'doanh thu / phòng sẵn có'],
               ['Tổng phát sinh', vnd(last.summary.totals.gross), 'gồm phí phục vụ và VAT'],
+              ...(last.summary.totals.excise && last.summary.totals.excise !== '0' ? [['Thuế TTĐB', vnd(last.summary.totals.excise), 'mát-xa, karaoke… theo quy tắc thuế']] : []),
+              ...(last.summary.totals.levy && last.summary.totals.levy !== '0' ? [['Phí thu hộ', vnd(last.summary.totals.levy), 'không lên hoá đơn GTGT']] : []),
               ['Đã thu', vnd(last.summary.totals.paid), ''],
             ].map(([k, v, sub]) => (
               <div key={k} className="rounded-lg border border-border p-3">

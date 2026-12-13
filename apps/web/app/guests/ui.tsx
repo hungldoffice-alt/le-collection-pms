@@ -14,3 +14,13 @@ export function GuestFlags({ vip, blacklisted }: { vip: string | null; blacklist
     </>
   );
 }
+
+/** Phase 112: dị ứng của khách, hiện nổi bật ở đặt phòng, nhận phòng (dùng được ở trang máy chủ) */
+export function AllergyBadges({ items }: { items: { id: string; value: string; note: string | null }[] | undefined }) {
+  if (!items?.length) return null;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      {items.map((a) => <Badge key={a.id} variant="destructive">Dị ứng: {a.value}{a.note ? ` (${a.note})` : ''}</Badge>)}
+    </span>
+  );
+}

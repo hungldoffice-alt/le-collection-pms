@@ -8,8 +8,9 @@ import { dispatchLinen, receiveLinen, saveLinenItem } from './actions';
 const num = (v: string) => (/^\d+$/.test(v) ? Number(v) : 0);
 
 /** Gửi giặt: chọn nơi giặt, ghi số lượng từng loại đồ vải */
-export function DispatchForm({ propertyId, items }: { propertyId: string; items: LinenItem[] }) {
+export function DispatchForm({ propertyId, items, sisters = [] }: { propertyId: string; items: LinenItem[]; sisters?: { id: string; name: string }[] }) {
   const [counterpart, setCounterpart] = useState('Xưởng giặt');
+  const [sister, setSister] = useState('');
   const [qty, setQty] = useState<Record<string, string>>({});
   const [note, setNote] = useState('');
   const [err, setErr] = useState<string>();
@@ -18,6 +19,15 @@ export function DispatchForm({ propertyId, items }: { propertyId: string; items:
   return (
     <div className="space-y-3 rounded-lg border border-border p-3">
       <div className="font-medium">Gửi đồ đi giặt</div>
+      {sisters.length > 0 && (
+        <label className="block text-sm">Giặt ở xưởng của cơ sở chị em
+          <select className={cn(ui.input, 'mt-1')} value={sister} onChange={(e) => { setSister(e.target.value); const s = sisters.find((x) => x.id === e.target.value); setCounterpart(s ? `Xưởng giặt ${s.name}` : 'Xưởng giặt'); }}>
+            <option value="">Không: xưởng giặt bên ngoài</option>
+            {sisters.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+          {sister && <span className="mt-1 block text-xs text-muted-foreground">Cuối tháng kế toán lập hoá đơn nội bộ theo số đồ sạch nhận về.</span>}
+        </label>
+      )}
       <label className="block text-sm">Nơi giặt<input className={cn(ui.input, 'mt-1')} value={counterpart} onChange={(e) => setCounterpart(e.target.value)} /></label>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {items.map((i) => (
@@ -26,7 +36,7 @@ export function DispatchForm({ propertyId, items }: { propertyId: string; items:
       </div>
       <input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú (không bắt buộc)" />
       {err && <p className="text-sm text-destructive">{err}</p>}
-      <button className={ui.primary} disabled={busy || !lines.length || counterpart.trim().length < 2} onClick={() => start(async () => { const r = await dispatchLinen(propertyId, counterpart, lines, note); setErr(r.error); if (!r.error) { setQty({}); setNote(''); } })}>
+      <button className={ui.primary} disabled={busy || !lines.length || counterpart.trim().length < 2} onClick={() => start(async () => { const r = await dispatchLinen(propertyId, counterpart, lines, note, sister); setErr(r.error); if (!r.error) { setQty({}); setNote(''); } })}>
         Ghi phiếu gửi ({lines.reduce((a, l) => a + l.sentQty, 0)} món)
       </button>
     </div>

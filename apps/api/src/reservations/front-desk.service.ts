@@ -14,6 +14,7 @@ import { FolioService } from '../folio/folio.service';
 import type { AuthUser } from '../auth/auth.types';
 import { chargeFee } from './cancel-fee';
 import { guestIdsByName, likeSafe } from '../common/name-search';
+import { goldenProfile } from '../guests/identity';
 
 const EDITABLE: ReservationStatus[] = [ReservationStatus.TENTATIVE, ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN];
 const LABEL: Record<ReservationStatus, string> = {
@@ -438,12 +439,19 @@ export class FrontDeskService {
       ? await this.prisma.folioLine.aggregate({ where: { folio: { reservationId: { in: stays.map((x) => x.id) } } }, _sum: { gross: true } })
       : null;
     const last = stays[0];
+    // Phase 112: hồ sơ hợp nhất: giá trị trọn đời thuần (gồm spa, nhà hàng), hạng gợi ý, dị ứng và sở thích ghi chung toàn chuỗi
+    const gp = await goldenProfile(this.prisma, guestId);
     return {
       stays: stays.length,
       nights,
       properties: new Set(stays.map((x) => x.propertyId)).size,
       lastStay: last ? { checkOut: fromDbDate(last.checkOut), property: last.property.shortName ?? last.property.name } : null,
       lifetimeSpend: (spent?._sum?.gross ?? 0n).toString(),
+      ltvNet: gp.ltv.net.toString(),
+      suggestedTier: gp.suggestedTier,
+      tierReason: gp.tierReason,
+      allergies: gp.allergies,
+      preferences: gp.preferences.filter((p) => p.category !== 'ALLERGY').map((p) => ({ id: p.id, category: p.category, value: p.value, note: p.note })),
     };
   }
 

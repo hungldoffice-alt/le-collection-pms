@@ -85,6 +85,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `FO.RES.RESTRICTION` | Nhận đặt phòng vi phạm giới hạn bán (ngừng bán, CTA, CTD, số đêm tối thiểu / tối đa), có lý do | ✓ |  |  |  |  |  |  |  |  |
 | `FO.RES.OVERBOOK` | Bán vượt: nhận đặt phòng theo hạng khi hết phòng (trong giới hạn bán vượt), chuyển khách sang nơi khác | ✓ |  |  |  |  |  |  |  |  |
 | `RM.COMPSET` | Khai báo khách sạn đối thủ, nhập giá chụp theo ngày, xem chỉ số giá ARI | ✓ |  |  |  |  |  |  |  |  |
+| `RM.PARITY` | Giá ngang bằng: nhập giá của mình trên OTA (tay, CSV), xem đêm web trực tiếp đắt hơn OTA, ghi nhận cảnh báo | ✓ |  |  |  |  |  | ✓ |  |  |
 | `RM.YIELD` | Quy tắc giá theo công suất, khoá giá ngày sự kiện | ✓ |  |  |  |  |  |  |  |  |
 | `RM.OVERBOOK.LIMIT` | Đặt giới hạn bán vượt theo hạng phòng và ngày | ✓ |  |  |  |  |  |  |  |  |
 | `FO.RES.RATE.FLOOR` | Duyệt giá thấp hơn giá sàn của hạng phòng | ✓ |  |  |  |  |  |  |  |  |
@@ -103,6 +104,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `FO.CHECKOUT.UNDO` | Huỷ trả phòng (mở lại phòng đã trả) | ✓ |  |  |  |  |  |  |  |  |
 | `FO.GUEST.EDIT` | Sửa hồ sơ khách, VIP, danh sách đen | ✓ | ✓ |  |  |  |  | ✓ |  |  |
 | `FO.GUEST.MERGE` | Gộp hồ sơ khách trùng | ✓ | ✓ |  |  |  |  |  |  |  |
+| `FO.GUEST.PREF` | Ghi sở thích, dị ứng, ăn kiêng của khách (dùng chung toàn chuỗi, hiện khi đặt và nhận phòng) | ✓ | ✓ |  |  | ✓ | ✓ | ✓ |  |  |
 | `FO.NA` | Chạy kiểm toán đêm (Night Audit) | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `FO.GUEST.PII` | Xem đầy đủ số CCCD, hộ chiếu trên hồ sơ khách (nơi khác chỉ hiện 4 số cuối) | ✓ |  |  |  |  |  |  |  |  |
 | `FO.GUEST.EXPORT` | Xuất dữ liệu khách hàng loạt | ✓ |  |  |  |  |  |  |  |  |
@@ -140,6 +142,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `SM.MEDIA.APPROVE` | Duyệt / từ chối ảnh trước khi dùng cho trang đặt phòng, báo giá | ✓ |  |  |  |  |  |  |  |  |
 | `SM.ESG` | Báo cáo phát triển bền vững (ESG): nhựa tránh được, điện nước mỗi đêm khách, khách chọn sống xanh | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SM.CAMPAIGN` | Chiến dịch tiếp thị (mã UTM), chi phí quảng cáo, báo cáo lợi nhuận theo kênh | ✓ |  |  |  |  |  | ✓ |  |  |
+| `SM.META` | Kênh meta-search (Google Hotel Ads, Tripadvisor): cách tính phí, nhập lượt bấm và chi phí, báo cáo tỷ lệ chi phí | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SM.RATE` | Mã giá, bảng giá, gói, dịch vụ đặc biệt | ✓ | ✓ |  |  |  |  | ✓ |  |  |
 | `SM.EVENT` | Sự kiện MICE, BEO, giữ phòng đoàn | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SM.EVENT.TASK` | Đánh dấu xong việc BEO của bộ phận (bếp, kỹ thuật, dựng / dọn) | ✓ |  |  | ✓ |  | ✓ | ✓ |  |  |
@@ -167,6 +170,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `GL.BRANDFEE` | Quy tắc phí thương hiệu, tiếp thị chung, quản lý theo cơ sở; bảng kê phí tháng | ✓ |  | ✓ |  |  |  |  |  |  |
 | `FIN.CASHFLOW` | Dự báo dòng tiền 13 tuần, đặt mức tiền tối thiểu phải giữ | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.LEASE` | Hợp đồng thuê mặt bằng, chỉ số điện nước, phân bổ chi phí nội bộ giữa các cơ sở | ✓ |  | ✓ |  |  |  |  |  |  |
+| `GL.INTERCOMPANY` | Hoá đơn nội bộ xưởng nước, xưởng giặt cho cơ sở chị em: giá nội bộ, lập theo kỳ, phát hành, huỷ | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.COA` | Thêm tài khoản kế toán | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.PERIOD` | Khoá sổ kỳ kế toán | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.PERIOD.REOPEN` | Mở lại kỳ đã khoá |  |  |  |  |  |  |  |  |  |
@@ -183,6 +187,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `AP.MATCH.APPROVE` | Duyệt chênh lệch đối chiếu đơn mua / nhập kho / hoá đơn để được thanh toán | ✓ |  |  |  |  |  |  |  |  |
 | `TAX.VAT` | Nộp tờ khai thuế GTGT | ✓ |  | ✓ |  |  |  |  |  |  |
 | `TAX.AUDIT` | Gói đối chiếu thuế năm: doanh thu PMS, hoá đơn điện tử, tiền trả trước cuối năm; hoá đơn mua trả tiền mặt từ 5 triệu | ✓ |  | ✓ |  |  |  |  |  |  |
+| `TAX.RULES` | Quy tắc thuế theo bộ phận: phí phục vụ, thuế TTĐB, cơ sở tính VAT, phí thu hộ, chi hộ và tài khoản hạch toán | ✓ |  | ✓ |  |  |  |  |  |  |
 | `TAX.FCT` | Thuế nhà thầu nước ngoài: đánh dấu OTA nước ngoài, ghi hoá đơn hoa hồng, bảng kê tháng | ✓ |  | ✓ |  |  |  |  |  |  |
 | `IV.ITEM` | Mặt hàng, kho | ✓ |  | ✓ |  |  |  |  | ✓ |  |
 | `IV.DOC` | Nhập, xuất, chuyển kho, kiểm kê | ✓ |  | ✓ |  |  |  |  | ✓ |  |

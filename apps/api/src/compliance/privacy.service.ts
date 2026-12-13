@@ -156,7 +156,9 @@ export class PrivacyService {
     await tx.guest.update({ where: { id: guestId }, data: { fullName: alias, phone: null, email: null, idType: null, idNumber: null, dateOfBirth: null, gender: null, address: null, consentAt: null, preferences: null, notes: null, tags: [], blacklistReason: null, anonymizedAt: now } });
     // Giữ quốc tịch, phòng, ngày ở để thống kê; gỡ mọi thông tin nhận diện người đi cùng
     const occ = await tx.stayOccupant.updateMany({ where: { reservationId: { in: resIds } }, data: { fullName: 'Ẩn danh', gender: null, dateOfBirth: null, idType: null, idNumber: null, address: null, visaType: null, entryDate: null, entryPort: null, anonymizedAt: now } });
-    const spa = await tx.spaAppointment.updateMany({ where: { reservationId: { in: resIds } }, data: { guestName: alias, guestPhone: null } });
+    const spa = await tx.spaAppointment.updateMany({ where: { OR: [{ reservationId: { in: resIds } }, { guestId }] }, data: { guestName: alias, guestPhone: null } });
+    // Phase 112: sở thích, dị ứng là dữ liệu cá nhân (dị ứng là dữ liệu sức khoẻ): xoá hẳn
+    const prefs = await tx.guestPreference.deleteMany({ where: { guestId } });
     const fnb = await tx.fnbCheck.updateMany({ where: { reservationId: { in: resIds }, guestName: { not: null } }, data: { guestName: alias } });
     // Lời nhắn khách gõ ở QR concierge có thể chứa thông tin cá nhân: xoá nội dung, giữ loại yêu cầu và điểm đánh giá để thống kê
     const reqs = await tx.guestRequest.updateMany({ where: { reservationId: { in: resIds } }, data: { message: null, staffNote: null } });
@@ -171,7 +173,7 @@ export class PrivacyService {
       action: 'privacy.anonymize',
       entity: 'guest',
       entityId: guestId,
-      after: { reason, reservations: resIds.length, occupants: occ.count, spa: spa.count, fnb: fnb.count, guestRequests: reqs.count },
+      after: { reason, reservations: resIds.length, occupants: occ.count, spa: spa.count, fnb: fnb.count, guestRequests: reqs.count, preferences: prefs.count },
       sensitive: true,
     });
     return { id: guestId, anonymizedAt: now, alias, reservations: resIds.length, occupants: occ.count };

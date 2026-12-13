@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, PropertyStatus, ReservationStatus, Role } from '@lc/db';
-import { fromDbDate, nightsBetween, normUtm, roi, toDbDate } from '@lc/shared';
+import { fromDbDate, META_CHANNEL_LABEL, metaChannelOf, nightsBetween, normUtm, roi, toDbDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { can } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
@@ -143,8 +143,10 @@ export class MarketingService {
         gross += rm.extraBedRate * BigInt(rm.extraBeds * nights);
       }
       const add = { bookings: 1, roomNights: nights * r.rooms.length, gross, commission: r.commission?.amount ?? 0n, promoDiscount: promo.get(r.id) ?? 0n };
-      const ch = r.agent ? `agent:${r.agent.code}` : `channel:${r.channel ?? 'DIRECT'}`;
-      bump(byChannel, ch, r.agent ? r.agent.name : r.channel ?? 'Trực tiếp', add);
+      // Phase 110: đặt trên web nhưng đến từ meta-search (Google Hotel Ads, Tripadvisor) thì tách kênh riêng
+      const meta = r.agent ? null : metaChannelOf(r);
+      const ch = r.agent ? `agent:${r.agent.code}` : meta ? `meta:${meta}` : `channel:${r.channel ?? 'DIRECT'}`;
+      bump(byChannel, ch, r.agent ? r.agent.name : meta ? `Meta-search: ${META_CHANNEL_LABEL[meta]}` : r.channel ?? 'Trực tiếp', add);
       const camp = r.utmCampaign ?? (r.utmSource ? `(${r.utmSource})` : r.referralCode ? `(giới thiệu)` : '(không gắn nguồn)');
       bump(byCampaign, camp, camp, add);
     }

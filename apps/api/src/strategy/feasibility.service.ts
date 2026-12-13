@@ -37,7 +37,7 @@ export class FeasibilityService {
                  sum(CASE WHEN l.account_code LIKE '641%' OR l.account_code LIKE '642%' THEN l.debit - l.credit ELSE 0 END)::bigint AS fixed
             FROM gl_lines l JOIN gl_entries e ON e.id = l.entry_id
            WHERE l.property_id = ${p.id} AND l.posting_date >= ${toDbDate(from)}::date AND l.posting_date < ${toDbDate(to)}::date
-             AND e.source NOT IN ('CLOSING', 'INTERCOMPANY')`,
+             AND e.source NOT IN ('CLOSING', 'INTERCOMPANY') AND NOT EXISTS (SELECT 1 FROM gl_entries o WHERE o.id = e.reversal_of_id AND o.source = 'INTERCOMPANY')`,
         this.prisma.utilityReading.aggregate({ where: { propertyId: p.id, readingDate: { gte: toDbDate(from), lt: toDbDate(to) } }, _sum: { amount: true } }),
       ]);
       const occN = occ?.n ?? 0;

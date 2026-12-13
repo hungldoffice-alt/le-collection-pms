@@ -1,5 +1,5 @@
 import { Prisma, RoomKind, StockDocStatus, StockDocType } from '@lc/db';
-import { fmtDate, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
+import { fmtDate, fromDbDate, icImbalance, isInterCompanyEntry, toDbDate, type IsoDate } from '@lc/shared';
 import type { TableData } from '../common/xlsx';
 import type { PrismaService } from '../prisma/prisma.service';
 import { accrueCommissionTx } from '../spa/commission';
@@ -98,7 +98,8 @@ export async function chainPnl(db: PrismaService, from: IsoDate, to: IsoDate): P
     const a = l.accountCode;
     const cr = l.credit - l.debit;
     const dr = l.debit - l.credit;
-    const ic = l.entry.source === 'INTERCOMPANY';
+    // Phase 109: chứng từ nội bộ (hoá đơn nội bộ xưởng, phân bổ nội bộ) và chứng từ đảo của nó
+    const ic = isInterCompanyEntry(l.entry);
     const t = l.propertyId ? (by.get(l.propertyId) ?? by.set(l.propertyId, zero()).get(l.propertyId)!) : corp;
     // Phase 53: khấu hao TSCĐ (bút toán khấu hao, dòng "Khấu hao ...") nằm dưới GOP; phân bổ CCDC, trả trước vẫn là chi phí hoạt động
     // Phase 94: bút toán phân bổ chi phí chung công ty (quy tắc phân bổ, và bút toán đảo của nó) tách khỏi GOP:
@@ -124,6 +125,7 @@ export async function chainPnl(db: PrismaService, from: IsoDate, to: IsoDate): P
     for (const k of Object.keys(sum) as (keyof Acc)[]) sum[k] += x[k];
   }
   const propGop = sum.revenue - sum.direct - sum.fixed;
+  const icGap = icImbalance(sum.icRevenue, sum.icCost);
   rows.push(row('Cộng các cơ sở', sum, propGop, pct(propGop, sum.revenue)));
   // loại trừ nội bộ: doanh thu nội bộ của cơ sở cung cấp = chi phí nội bộ của cơ sở nhận
   rows.push(row('Loại trừ giao dịch nội bộ', { ...zero(), revenue: -sum.icRevenue, icRevenue: -sum.icRevenue, direct: -sum.icCost, icCost: -sum.icCost }, sum.icCost - sum.icRevenue, null));
@@ -134,7 +136,7 @@ export async function chainPnl(db: PrismaService, from: IsoDate, to: IsoDate): P
   const dep = sum.dep + corp.dep;
   const total = row('Toàn chuỗi', { revenue: rev, icRevenue: 0n, direct: sum.direct - sum.icCost + corp.direct, icCost: 0n, fixed: sum.fixed + corp.fixed, alloc: sum.alloc + corp.alloc, dep, nonOp: sum.nonOp + corp.nonOp }, op, pct(op, rev));
   return {
-    subtitle: `GOP các cơ sở (trước phân bổ) ${vnd(propGop)} · đã phân bổ về cơ sở ${vnd(allocated)} · chi phí chung công ty ${vnd(corp.fixed)} · lợi nhuận hoạt động toàn chuỗi ${vnd(op)} · khấu hao TSCĐ ${vnd(dep)} · lợi nhuận trước thuế ${vnd(op - dep + total.nonOp)}`,
+    subtitle: `${icGap ? `CẢNH BÁO: doanh thu nội bộ lệch chi phí nội bộ ${vnd(icGap)} (có chứng từ nội bộ ghi một chiều) · ` : ''}GOP các cơ sở (trước phân bổ) ${vnd(propGop)} · đã phân bổ về cơ sở ${vnd(allocated)} · chi phí chung công ty ${vnd(corp.fixed)} · lợi nhuận hoạt động toàn chuỗi ${vnd(op)} · khấu hao TSCĐ ${vnd(dep)} · lợi nhuận trước thuế ${vnd(op - dep + total.nonOp)}`,
     columns: [
       { key: 'line', label: 'Cơ sở / dòng' }, { key: 'revenue', label: 'Doanh thu thuần', type: 'money' }, { key: 'icRevenue', label: 'trong đó nội bộ', type: 'money' },
       { key: 'direct', label: 'Chi phí trực tiếp (632)', type: 'money' }, { key: 'icCost', label: 'trong đó nội bộ', type: 'money' }, { key: 'fixed', label: 'Chi phí cố định (641, 642)', type: 'money' },

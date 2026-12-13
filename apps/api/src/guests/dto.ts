@@ -47,3 +47,14 @@ export class PurgeIdDto {
 export class PiiRevealDto {
   @IsString() @Length(5, 200) reason!: string;
 }
+
+/** Phase 112: một sở thích / dị ứng / ăn kiêng của khách (dùng chung toàn chuỗi) */
+export class AddPreferenceDto {
+  @IsIn(['ALLERGY', 'DIET', 'PILLOW', 'BED', 'ROOM', 'AMENITY', 'OTHER']) category!: string;
+  @IsString() @Length(1, 120) value!: string;
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
+}
+
+export class RemovePreferenceDto {
+  @IsOptional() @IsString() @MaxLength(200) reason?: string;
+}

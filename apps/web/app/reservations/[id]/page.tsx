@@ -1,4 +1,4 @@
-import { fmtDateTime } from '@lc/shared';
+import { PREF_LABEL, fmtDateTime, type PrefCategory } from '@lc/shared';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import type { BookingCatalog, KeyCredential, Me, ReservationOverview, ReservationServiceRow, SpecialService, StayIncident } from '@/lib/api';
@@ -12,7 +12,7 @@ import { ReservationActions } from './actions-client';
 import { FolioPanel } from './folio-client';
 import { IncidentsPanel, KeysPanel } from './incidents-client';
 import { SharersPanel } from './sharers-client';
-import { GuestFlags } from '../../guests/ui';
+import { AllergyBadges, GuestFlags } from '../../guests/ui';
 import { MealPlanSelect, NoPostToggle, OtaCollectToggle, RoomChargeLimit, ServicesPanel } from './services-client';
 
 /** Chi tiết đặt phòng cho lễ tân: lưu trú, khách, phòng và giá, folio; thao tác theo trạng thái. */
@@ -109,8 +109,13 @@ export default async function ReservationDetail({ params, searchParams }: { para
             <Item k="Email"><span className="break-all">{r.guest.email ?? '–'}</span></Item>
             <Item k="Quốc tịch">{r.guest.nationality ?? '–'}</Item>
             <Item k="Đã ở trong chuỗi">{r.guest.history && r.guest.history.stays > 0 ? <>{r.guest.history.stays} lần, {r.guest.history.nights} đêm{r.guest.history.properties > 1 ? ` tại ${r.guest.history.properties} cơ sở` : ''}, chi tiêu <Money value={r.guest.history.lifetimeSpend} />{r.guest.history.lastStay && <span className="text-muted-foreground"> · gần nhất {dmy(r.guest.history.lastStay.checkOut)} ({r.guest.history.lastStay.property})</span>}</> : 'Khách mới'}</Item>
+            {r.guest.history?.suggestedTier && (r.guest.vip ?? '') < r.guest.history.suggestedTier && <Item k="Hạng gợi ý"><Link className="underline" href={`/guests/${r.guest.id}`}>{r.guest.history.suggestedTier}</Link><span className="text-muted-foreground"> · {r.guest.history.tierReason}</span></Item>}
             <Item k="Giấy tờ">{r.guest.hasIdDocument ? 'Đã có' : <Link className="underline" href={`/residence?property=${r.property.id}`}>Chưa khai báo lưu trú</Link>}</Item>
           </dl>
+          {r.guest.history?.allergies?.length ? <div className="mt-3 border-t pt-3"><AllergyBadges items={r.guest.history.allergies} /></div> : null}
+          {r.guest.history?.preferences?.length ? (
+            <ul className="mt-2 flex flex-wrap gap-1 text-xs">{r.guest.history.preferences.map((p) => <li key={p.id} className="rounded-full border px-2 py-0.5">{PREF_LABEL[p.category as PrefCategory] ?? p.category}: {p.value}</li>)}</ul>
+          ) : null}
           {(r.specialRequest || r.note || r.guest.preferences) && (
             <div className="mt-3 space-y-2 border-t pt-3 text-sm">
               {r.guest.preferences && <p className="whitespace-pre-line"><span className="text-muted-foreground">Sở thích: </span>{r.guest.preferences}</p>}

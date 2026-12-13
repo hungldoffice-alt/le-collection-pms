@@ -64,7 +64,8 @@ export interface NightAuditSummary {
   revpar: string;
   revenueByUsali: Record<string, { net: string; serviceCharge: string; vat: string; gross: string }>;
   paymentsByMethod: Record<string, string>;
-  totals: { net: string; serviceCharge: string; vat: string; gross: string; paid: string };
+  /** excise, levy: Phase 111 (TTĐB, phí thu hộ); chốt ngày cũ không có */
+  totals: { net: string; serviceCharge: string; vat: string; gross: string; paid: string; excise?: string; levy?: string };
 }
 export interface NightAuditRow {
   id: string;
@@ -391,7 +392,7 @@ export interface ReservationOverview {
   ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan } | null; mealPlan: MealPlan; noPost: boolean; otaCollect?: boolean; roomChargeLimit?: string | null; houseUse?: boolean;
   property: { id: string; name: string; businessDate: string };
   checkIn: string; checkOut: string; nights: number; adults: number; children: number; createdAt: string; createdBy: string | null;
-  guest: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; hasIdDocument: boolean; vip: string | null; tags: string[]; preferences: string | null; blacklisted: boolean; blacklistReason: string | null; history?: { stays: number; nights: number; properties: number; lastStay: { checkOut: string; property: string } | null; lifetimeSpend: string } };
+  guest: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; hasIdDocument: boolean; vip: string | null; tags: string[]; preferences: string | null; blacklisted: boolean; blacklistReason: string | null; history?: { stays: number; nights: number; properties: number; lastStay: { checkOut: string; property: string } | null; lifetimeSpend: string; ltvNet?: string; suggestedTier?: string | null; tierReason?: string | null; allergies?: GuestPref[]; preferences?: GuestPref[] } };
   rooms: { id: string; roomId: string; number: string; hkStatus: string; type: { code: string; name: string }; ratePerNight: string; extraBeds: number; extraBedRate: string; nights: { date: string; room: string }[]; segments?: { room: string; from: string; to: string }[] }[];
   roomTotal: string; balance: string; deposit: string; checkedOutAt: string | null;
   folios: { id: string; label: string; status: 'OPEN' | 'CLOSED'; balance: string }[];
@@ -434,6 +435,17 @@ export interface GuestDetail {
   mergedFrom: { id: string; fullName: string; mergedAt: string }[];
   mergedInto: { id: string; fullName: string } | null;
   duplicates: GuestDuplicate[];
+  /** Phase 112: hồ sơ hợp nhất toàn chuỗi (null khi đã ẩn danh) */
+  golden?: GoldenProfile | null;
+  canEditPrefs?: boolean;
+}
+/** Phase 112: một sở thích / dị ứng có cấu trúc, dùng chung toàn chuỗi */
+export interface GuestPref { id: string; category: string; value: string; note: string | null; createdAt?: string; createdBy?: string }
+export interface GoldenProfile {
+  stays: number; nights: number; properties: { id: string; name: string; stays: number; nights: number }[];
+  firstStay: string | null; lastStay: { checkOut: string; property: string } | null; nextStay: string | null;
+  ltv: { room: string; fnb: string; spa: string; other: string; net: string; gross: string }; adr: string | null;
+  vip: string | null; suggestedTier: string | null; tierReason: string | null; allergies: GuestPref[]; preferences: GuestPref[];
 }
 export interface DuplicateCluster { reasons: GuestDuplicate['reasons']; guests: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; createdAt: string; stays: number; lastStay: string | null }[] }
 export interface ShiftTotals { byMethod: Record<string, { amount: string; count: number }>; cashIn: string; total: string; expectedCash: string }

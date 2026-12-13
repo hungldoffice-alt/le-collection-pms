@@ -2,7 +2,8 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { applyVoucherTx, checkVoucherTx } from '../vouchers/redeem';
 import { syncArInvoiceTx } from '../ar/ar-invoice';
 import { FolioLineType, FolioStatus, PaymentMethod, Prisma, Property } from '@lc/db';
-import { addDays, DEPARTMENTS, DepartmentCode, DepartmentDef, FX_GAIN_ACCOUNT, FX_LOSS_ACCOUNT, fromDbDate, isDepartment, splitInclusive, SYSTEM_DEPARTMENTS, toDbDate } from '@lc/shared';
+import { addDays, DEPARTMENTS, DepartmentCode, DepartmentDef, FX_GAIN_ACCOUNT, FX_LOSS_ACCOUNT, fromDbDate, isDepartment, splitByRule, splitInclusive, splitLike, SYSTEM_DEPARTMENTS, toDbDate } from '@lc/shared';
+import { remainingOfTx, resolveTaxRuleTx } from '../common/tax-rule';
 
 const FOREIGN_METHODS: PaymentMethod[] = [PaymentMethod.CASH, PaymentMethod.CARD, PaymentMethod.BANK_TRANSFER];
 /** Tỷ giá thanh toán của ngân hàng chỉ được lệch tối đa 5% so với tỷ giá ngày (chặn nhập nhầm số) */
@@ -57,9 +58,9 @@ export class FolioService {
    */
   async chargeTx(tx: Tx, a: { folioId: string; property: Property; department: DepartmentCode; gross: bigint; description: string; quantity?: number; sourceKey?: string; actor?: string }) {
     const dep: DepartmentDef = DEPARTMENTS[a.department];
-    const scBp = dep.serviceCharge === false ? 0 : a.property.serviceChargeBp;
-    const vatBp = dep.vatBp ?? a.property.defaultVatBp;
-    const s = splitInclusive(a.gross, { serviceChargeBp: scBp, vatBp });
+    // Phase 111: quy tắc thuế của bộ phận (cơ sở trước, rồi mặc định chuỗi) theo ngày kinh doanh; không có thì cách tính cũ
+    const rule = await resolveTaxRuleTx(tx, a.property.id, a.department, a.property.businessDate);
+    const s = splitByRule(a.gross, a.quantity ?? 1, rule, { propertyScBp: a.property.serviceChargeBp, defaultVatBp: a.property.defaultVatBp, department: dep });
     return tx.folioLine.create({
       data: {
         folioId: a.folioId,
@@ -68,15 +69,20 @@ export class FolioService {
         type: FolioLineType.CHARGE,
         department: a.department,
         usaliDept: dep.usali,
-        revenueAccount: dep.revenueAccount,
+        revenueAccount: s.revenueAccount,
         description: a.description,
         quantity: a.quantity ?? 1,
         net: s.net,
         serviceCharge: s.serviceCharge,
         vat: s.vat,
         gross: s.gross,
-        serviceChargeBp: scBp,
-        vatBp,
+        serviceChargeBp: s.serviceChargeBp,
+        vatBp: s.vatBp,
+        excise: s.excise,
+        exciseBp: s.exciseBp,
+        levy: s.levy,
+        vatOnServiceCharge: s.vatOnServiceCharge,
+        taxRuleId: rule?.id ?? null,
         sourceKey: a.sourceKey,
         createdBy: a.actor,
       },
@@ -223,7 +229,8 @@ export class FolioService {
       const remaining = orig.gross + (already._sum.gross ?? 0n); // các dòng giảm trừ mang số âm
       const want = amount !== undefined ? BigInt(amount) : remaining;
       if (want <= 0n || want > remaining) throw new BadRequestException(`Số tiền giảm trừ phải trong khoảng 1–${remaining}`);
-      const s = splitInclusive(-want, { serviceChargeBp: orig.serviceChargeBp, vatBp: orig.vatBp });
+      // Phase 111: dòng có quy tắc thuế (TTĐB, phí thu hộ…) giảm theo đúng tỷ lệ các phần còn lại; dòng thường tính như cũ
+      const s = orig.taxRuleId ? splitLike(-want, await remainingOfTx(tx, orig)) : { ...splitInclusive(-want, { serviceChargeBp: orig.serviceChargeBp, vatBp: orig.vatBp }), excise: 0n, levy: 0n };
       const audited = orig.nightAuditId !== null;
       const line = await tx.folioLine.create({
         data: {
@@ -242,6 +249,11 @@ export class FolioService {
           gross: s.gross,
           serviceChargeBp: orig.serviceChargeBp,
           vatBp: orig.vatBp,
+          excise: s.excise,
+          exciseBp: orig.exciseBp,
+          levy: s.levy,
+          vatOnServiceCharge: orig.vatOnServiceCharge,
+          taxRuleId: orig.taxRuleId,
           reversalOfId: orig.id,
           createdBy: actor,
         },
@@ -338,11 +350,12 @@ export class FolioService {
           moved++;
           continue;
         }
-        const neg = splitInclusive(-remain, { serviceChargeBp: l.serviceChargeBp, vatBp: l.vatBp });
-        const pos = splitInclusive(remain, { serviceChargeBp: l.serviceChargeBp, vatBp: l.vatBp });
-        const base = { propertyId: l.propertyId, businessDate: property.businessDate, department: l.department, usaliDept: l.usaliDept, revenueAccount: l.revenueAccount, quantity: l.quantity, serviceChargeBp: l.serviceChargeBp, vatBp: l.vatBp, createdBy: actor };
-        await tx.folioLine.create({ data: { ...base, folioId, type: FolioLineType.TRANSFER, reversalOfId: l.id, description: note(`Chuyển sang folio ${dst.label}${dst.reservation ? ` (${dst.reservation.code})` : ''}: ${l.description}`), net: neg.net, serviceCharge: neg.serviceCharge, vat: neg.vat, gross: neg.gross } });
-        await tx.folioLine.create({ data: { ...base, folioId: dst.id, type: FolioLineType.CHARGE, description: note(`Chuyển từ folio ${src.label}: ${l.description}`), net: pos.net, serviceCharge: pos.serviceCharge, vat: pos.vat, gross: pos.gross } });
+        const rest = l.taxRuleId ? await remainingOfTx(tx, l) : null;
+        const neg = rest ? splitLike(-remain, rest) : { ...splitInclusive(-remain, { serviceChargeBp: l.serviceChargeBp, vatBp: l.vatBp }), excise: 0n, levy: 0n };
+        const pos = rest ? splitLike(remain, rest) : { ...splitInclusive(remain, { serviceChargeBp: l.serviceChargeBp, vatBp: l.vatBp }), excise: 0n, levy: 0n };
+        const base = { propertyId: l.propertyId, businessDate: property.businessDate, department: l.department, usaliDept: l.usaliDept, revenueAccount: l.revenueAccount, quantity: l.quantity, serviceChargeBp: l.serviceChargeBp, vatBp: l.vatBp, exciseBp: l.exciseBp, vatOnServiceCharge: l.vatOnServiceCharge, taxRuleId: l.taxRuleId, createdBy: actor };
+        await tx.folioLine.create({ data: { ...base, folioId, type: FolioLineType.TRANSFER, reversalOfId: l.id, description: note(`Chuyển sang folio ${dst.label}${dst.reservation ? ` (${dst.reservation.code})` : ''}: ${l.description}`), net: neg.net, serviceCharge: neg.serviceCharge, vat: neg.vat, excise: neg.excise, levy: neg.levy, gross: neg.gross } });
+        await tx.folioLine.create({ data: { ...base, folioId: dst.id, type: FolioLineType.CHARGE, description: note(`Chuyển từ folio ${src.label}: ${l.description}`), net: pos.net, serviceCharge: pos.serviceCharge, vat: pos.vat, excise: pos.excise, levy: pos.levy, gross: pos.gross } });
         reposted++;
       }
       const pays = await tx.payment.findMany({ where: { id: { in: paymentIds } } });
