@@ -26,7 +26,7 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-12-45',
+    id: '2026-12-12-46',
     date: '2026-12-13',
     title: 'AI đọc CCCD, hộ chiếu khi máy không đọc được mã QR / MRZ',
     prs: 'Bộ AI, phần 1–2',
@@ -35,6 +35,17 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { kind: 'Mới', text: 'Kết quả AI hiện cạnh ảnh để đối chiếu: ô AI không chắc tô vàng, ô bắt buộc còn trống tô đỏ. Số CCCD được kiểm với ngày sinh, giới tính; hộ chiếu được kiểm với MRZ. Sửa xong mới điền vào hồ sơ.', roles: [FO, MG] },
       { kind: 'Mới', text: 'Khai báo lưu trú: nút Quét nhiều giấy tờ (AI) đọc một lần giấy tờ của khách chính và người ở cùng, gộp hộ chiếu với thị thực của cùng người, rồi điền vào từng dòng. Thẻ Khách trên đặt phòng có nút Giấy tờ, khai báo lưu trú.', roles: [FO, MG] },
       { kind: 'Mới', text: 'Quản trị > Trí tuệ nhân tạo (AI): bật tắt AI theo cơ sở (mặc định tắt), giới hạn token mỗi ngày, nút tắt AI mọi cơ sở, mức dùng 7 ngày. Khoá AI đặt trên máy chủ, trang không hiện khoá.', roles: [MG] },
+    ],
+  },
+  {
+    id: '2026-12-12-45',
+    date: '2026-12-13',
+    title: 'Quét CCCD, hộ chiếu đọc được ngay, có khung ngắm',
+    prs: 'Sửa quét giấy tờ',
+    items: [
+      { kind: 'Thay đổi', text: 'Quét giấy tờ có khung ngắm: chọn CCCD / thẻ hoặc Hộ chiếu, đặt giấy tờ vừa khung, giữ yên 1–2 giây. CCCD gắn chip đọc mã QR mặt trước (có dấu đầy đủ); hộ chiếu đọc 2 dòng chữ cuối trang thông tin.', roles: [FO, MG] },
+      { kind: 'Thay đổi', text: 'Tab Ảnh chụp có hai nút: Chụp giấy tờ (mở camera điện thoại) và Chọn ảnh có sẵn. Ảnh xoay ngang, chụp nghiêng nhẹ vẫn đọc được; mặt sau CCCD đọc được số CCCD, ngày sinh, giới tính (họ tên không dấu, cần sửa lại cho đúng thẻ).', roles: [FO, MG] },
+      { kind: 'Lưu ý', text: 'Camera trực tiếp trong trình duyệt chỉ chạy khi trang mở bằng https. Khi mở bằng địa chỉ http trong mạng nội bộ, dùng nút Chụp giấy tờ. Ảnh chỉ đọc trên máy, không lưu, không gửi đi.', roles: [FO, MG] },
     ],
   },
   {
