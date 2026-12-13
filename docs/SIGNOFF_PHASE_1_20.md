@@ -46,7 +46,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #120 `fix/hardening-145-148` | 145–148 | Đã gộp |
 | #121 `fix/hardening-149-152` | 149–152 | Chờ gộp |
 | #122 `fix/hardening-153-156` | 153–156 | Chờ gộp |
-| PR này `fix/hardening-157-160` | 157–160 | Chờ gộp |
+| #123 `fix/hardening-157-160` | 157–160 | Chờ gộp |
+| PR này `fix/hardening-161-164` | 161–164 | Chờ gộp |
 
 ## Ma trận kiểm soát
 
@@ -396,6 +397,14 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 159 | Quyền thay có thời hạn, tự hết hiệu lực | `acting_delegations` (CHECK ≤ 90 ngày, lý do ≥ 10, trigger `ACTING_LOCKED`); AuthGuard chỉ cộng quyền chức danh trong khung giờ; không tự giao, không giao ADMIN, chức danh quản lý / giao quyền chỉ ADMIN giao, toàn chuỗi chỉ ADMIN; nhật ký nhạy cảm giao / thu hồi / hết hạn | `hardening-41.spec.ts` (P159), vitest `actingWindowError` |
 | 160 | Sổ rủi ro và bản đồ nhiệt theo cơ sở, pháp nhân, toàn chuỗi | `RiskRegisterService.view`: 15 chỉ báo sống từ các sổ kiểm soát + rủi ro ghi tay, điểm khả năng × ảnh hưởng, lưới 5 × 5; pháp nhân chỉ khi xem được mọi cơ sở của pháp nhân; toàn chuỗi cần vai trò và quyền gán toàn chuỗi | `hardening-41.spec.ts` (P160), vitest |
 | 160 | Rủi ro ghi tay có người chịu trách nhiệm, hạn rà soát, lịch sử chỉ thêm | `risk_register_entries` (trigger `RISK_LOCKED` sau khi đóng), `risk_register_reviews` chỉ thêm; ghi / rà soát cần quản lý + `GOV.RISK.EDIT` | `hardening-41.spec.ts` (P160) |
+| 161 | Ngân sách trước khai trương / cải tạo tách khỏi P&L vận hành | `capex_projects.budget_type`; hoá đơn gắn mốc phải ghi 241x / 242 / 211 / 213 (400 `CAPEX_OPERATING_ACCOUNT`, `CAPEX_GL_GUARD`); bảng giải ngân ngân sách → mốc → hoá đơn → nghiệm thu → giữ lại → được trả (`GET …/capex/:id/drawdown`) | `hardening-42.spec.ts` (P161), vitest phase-161-164 |
+| 161 | Bốn cổng nghiệm thu theo thứ tự trước khi trả nhà thầu | `capex_milestones.gate` (duy nhất mỗi dự án); dự án trước khai trương bắt buộc gắn cổng (`CAPEX_GATE_REQUIRED`); `gateBlocker` chặn nghiệm thu sai thứ tự và nghiệm thu hoàn thành khi còn mốc khác (409 `CAPEX_GATE_ORDER`); hoàn tất dự án có cổng cần nghiệm thu hoàn thành (`CAPEX_FINAL_ACCEPTANCE_REQUIRED`); hoá đơn của mốc chưa nghiệm thu vẫn bị giữ (Phase 85) | `hardening-42.spec.ts` (P161) |
+| 162 | Cổng sẵn sàng khai trương chặn chuyển cơ sở mới sang hoạt động | `property_readiness_items` 7 hạng mục bắt buộc; bằng chứng tự kiểm (kho giấy phép còn hạn, PMS có hạng phòng / phòng / giá / tài khoản, nguồn OTA, tài khoản VietQR); `PropertySetupService.setStatus` SETUP → ACTIVE gọi `blockers()` → 409 `READINESS_GATE_BLOCKED`; `READINESS_GATE` | `hardening-42.spec.ts` (P162) |
+| 162 | Chỉ quản trị toàn chuỗi ký từng hạng mục, đã ký thì khoá | đánh dấu xong cần quản lý + `PROP.READINESS` và bằng chứng đạt (`READINESS_EVIDENCE_MISSING`); ký / không áp dụng chỉ quản trị toàn chuỗi, nhật ký nhạy cảm; trigger `READINESS_LOCKED` khi đã ký hoặc cơ sở đã khai trương, không xoá | `hardening-42.spec.ts` (P162) |
+| 163 | Giữ lại 5–10% trên hoá đơn nhà thầu đến hết hạn bảo hành | `retention_bp` (0 hoặc 500–1000, mặc định `CAPEX_RETENTION_BP`), `retention_amount` tính lúc gắn hoá đơn; `assertPayable` cộng tiền giữ lại chưa trả vào phần bị giữ khi trả 331; trigger `RETENTION_LOCKED` | `hardening-42.spec.ts` (P163) |
+| 163 | Trả tiền giữ lại chỉ khi qua hạn bảo hành, không còn lỗi mở | hạn bảo hành từ nghiệm thu hoàn thành + `defect_liability_months`; `capex_snags` (không xoá, đóng thì khoá `SNAG_LOCKED`); `release` 409 `RETENTION_NOT_DUE` / `RETENTION_OPEN_SNAGS`, cần `FA.CAPEX.RETENTION`, nhật ký nhạy cảm | `hardening-42.spec.ts` (P163) |
+| 164 | Mở bán dần 30% → 60% → 100% số phòng | `property_ramp_stages`; `assertRampTx` trong `InventoryService.hold` (mọi đường giữ phòng) đếm đêm OCCUPIED, khoá advisory theo cơ sở → 409 `RAMP_CAP_EXCEEDED`; không bán vượt khi đang mở bán dần (`RAMP_NO_OVERBOOK`); giai đoạn đã bắt đầu khoá (`RAMP_PAST_LOCKED`); `RAMP_GUARD` | `hardening-42.spec.ts` (P164), vitest |
+| 164 | Kế hoạch tuyển trước khai trương theo bộ phận và mốc | `preopening_hiring_plans`; đã nhận việc theo bộ phận và ngày vào làm; bộ quét nhân sự tạo `PREOPENING_HIRING_GAP` khi thiếu người còn ≤ `PREOPENING_HIRING_ALERT_DAYS` ngày hoặc quá mốc | `hardening-42.spec.ts` (P164) |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
@@ -404,6 +413,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 161–164 (không làm lại)
+- Dự án cải tạo có ngân sách, mốc thanh toán, biên bản nghiệm thu có bản scan, hoá đơn của mốc chưa nghiệm thu không trả được, phòng thi công tạm ngừng (Phase 85).
+- Thêm cơ sở mới ở trạng thái Đang chuẩn bị, sao chép thiết lập từ cơ sở có sẵn, tạo phòng hàng loạt, kích hoạt / tạm ngưng / đóng chỉ quản trị toàn chuỗi (PR 61).
+- Kho giấy phép có hạn và nhắc gia hạn; tài khoản nhận VietQR theo pháp nhân; nguồn đặt OTA.
+- Giữ phòng tập trung một chỗ (`InventoryService.hold`, UNIQUE phòng / đêm), bán vượt có kiểm soát; định biên và cảnh báo nhân sự (Phase 66).
 
 ### Đã có sẵn trước Phase 157–160 (không làm lại)
 - Khuyến mãi có cộng dồn / ưu tiên, không phá giá sàn (Phase 33), giảm trừ / giảm giá bill có lý do ≥ 10 ký tự (Phase 10), cảnh báo huỷ / hoàn / giảm giá dồn dập trong ca (Phase 23); số giấy tờ chuẩn hoá và số điện thoại E.164 trên hồ sơ khách, quét giấy tờ lúc nhận phòng (PR 60).
@@ -733,6 +748,10 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 158 không có thư mục `transfers/` hay `compliance/` mới: làm trong `production/` (water-trace.ts). Spec gọi `batchCode`; mã thật là `batchNo`. Đơn vị bị khoá là số còn ở xưởng của lô (thành phẩm trừ đã giao), không có phiếu kho cách ly riêng. Chưa in biên bản thu hồi.
 - 159 không có thư mục `reports/` mới: làm trong `hr/` (key-roles.ts) và `auth/`. Vị trí then chốt cố định 5 loại theo spec. Quyền thay giao một chức danh có sẵn (không giao quyền lẻ), tự hết hiệu lực theo giờ ở mỗi yêu cầu, bộ quét chỉ đánh dấu và ghi nhật ký.
 - 160 không chấm điểm "cả 160 kiểm soát" từng cái: lấy 15 chỉ báo sống từ các sổ kiểm soát có dữ liệu mở (an ninh, ngoại lệ, công nợ, giấy phép, nước thải, hợp đồng, kỹ thuật, khoá cửa, vị trí then chốt, giặt, giá mua, lô nước, thu hồi, nghĩa vụ thuế, giữ tiền thuế) cộng rủi ro ghi tay. Làm trong `reports/` (risk-register.ts), không có thư mục `audit/` mới.
+- 161 không có thư mục `finance/` hay `organizations/` mới: mở rộng `capex/` (Phase 85). Ngân sách trước khai trương là một loại dự án; tách khỏi P&L vận hành bằng tài khoản ghi hoá đơn (241x / 242 / 211 / 213), không có sổ ngân sách riêng. Không tự kết chuyển 241 sang TSCĐ.
+- 162 không có thư mục `compliance/` mới: làm trong `config/` (opening-readiness.ts) cạnh luồng thêm cơ sở. Spec gọi `ACTIVE_SELLING` và `SUPER_ADMIN`; trạng thái thật là `ACTIVE`, vai trò ký là quản trị toàn chuỗi (không có SUPER_ADMIN). Thử OTA chỉ kiểm cấu hình trong PMS, không gọi sang OTA (quy tắc chỉ đọc).
+- 163 không có thư mục `procurement/` mới: làm trong `capex/` (capex-retention.ts) và bộ chặn trả 331 có sẵn. Tiền giữ lại không có bút toán riêng (vẫn trong 331, chỉ bị chặn khi trả); trả một lần cả dự án. Chưa hỗ trợ bảo lãnh bảo hành ngân hàng thay tiền giữ lại.
+- 164 không có thư mục `rates/` mới cho trần: kiểm trong `reservations/` (ramp-up.ts, gọi từ `InventoryService.hold`); trần theo cả cơ sở, không theo hạng phòng; không tự đóng / mở bán trên kênh OTA. Tuyển dụng trong `hr/` (preopening-hiring.ts).
 
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
@@ -864,3 +883,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Phase 158: ngưỡng xử lý nước theo quy trình xưởng (`WATER_RO_PERMEATE_TDS_MAX` 50 ppm, `WATER_RO_REJECTION_MIN_PCT` 90%, ozone 0,1–0,4 mg/L, đèn UV 9.000 giờ); bật kiểm soát ngay khi cập nhật máy không (`WATER_TRACE_GUARD`, mặc định on: ngày chạy mẻ phải có nhật ký đạt mới kết luận lô đạt); ai được thu hồi (`IV.RECALL`).
 - Phase 159: ai là người phụ trách và người dự phòng của từng vị trí ở từng cơ sở, số chứng nhận / biên bản đào tạo; số ngày tối đa một lần giao quyền thay (`ACTING_MAX_DAYS`, 30).
 - Phase 160: rủi ro ghi tay ban đầu của từng cơ sở (bão lũ, mất điện, nhà cung cấp chính…) và người chịu trách nhiệm; tích `GOV.RISK.EDIT` cho quản lý nào; có cần chỉnh mức ảnh hưởng mặc định của chỉ báo sống không.
+- Phase 161: dự án khai trương cơ sở mới đầu tiên (ngân sách, nhà thầu, giá trị bốn cổng); tài khoản ghi hoá đơn nhà thầu theo ý kế toán trưởng (2413 / 242 / 211).
+- Phase 162: danh mục hạng mục riêng ngoài 7 hạng mục bắt buộc; ai ở quản trị toàn chuỗi ký; cơ sở chưa có bếp có cần VSATTP không.
+- Phase 163: mức giữ lại chuẩn (`CAPEX_RETENTION_BP` 5%) và thời hạn bảo hành (12 tháng) theo hợp đồng nhà thầu; ai được trả tiền giữ lại (`FA.CAPEX.RETENTION`).
+- Phase 164: các giai đoạn mở bán dần của cơ sở mới (gợi ý 30% → 60% → 100% mỗi 2 tuần); kế hoạch tuyển từng bộ phận và ngày cần đủ người.

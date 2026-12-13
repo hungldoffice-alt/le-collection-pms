@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { rampActiveTx } from './ramp-up';
 import { ReservationStatus } from '@lc/db';
 import { IsoDate, fromDbDate, hasRooms, nightsBetween, toDbDate } from '@lc/shared';
 import { hasPerm, type AuthUser } from '../auth/auth.types';
@@ -132,6 +133,8 @@ export class OverbookService {
     if (!type) throw new NotFoundException('Hạng phòng bán được không thuộc cơ sở này');
     const need = dto.rooms ?? 1;
     const channel = dto.channel ?? 'DIRECT';
+    // Phase 164: không bán vượt khi đang mở bán dần
+    if (await rampActiveTx(this.prisma, dto.propertyId, dto.checkIn as IsoDate, dto.checkOut as IsoDate)) throw new ConflictException({ statusCode: 409, code: 'RAMP_NO_OVERBOOK', message: 'Cơ sở đang mở bán dần theo giai đoạn: không bán vượt trong các đêm này' });
     return this.prisma.$transaction(async (tx) => {
       await lockPropertyShared(tx, prop.id);
       await this.lockType(tx, prop.id, type.id);

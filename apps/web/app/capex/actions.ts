@@ -22,3 +22,6 @@ export const linkInvoice = async (pid: string, id: string, mid: string, purchase
 export const certify = async (pid: string, id: string, mid: string, body: Record<string, unknown>) => run(() => send(`${base(pid)}/${id}/milestones/${mid}/certify`, 'POST', body));
 export const setRooms = async (pid: string, id: string, rooms: { roomId: string; impact: string }[]) => run(() => send(`${base(pid)}/${id}/rooms`, 'PUT', { rooms }));
 export const setStatus = async (pid: string, id: string, status: string, note?: string) => run(() => send(`${base(pid)}/${id}/status`, 'POST', { status, note }));
+export const addSnag = async (pid: string, id: string, body: Record<string, unknown>) => run(() => send(`${base(pid)}/${id}/snags`, 'POST', body));
+export const closeSnag = async (pid: string, id: string, sid: string, status: 'FIXED' | 'WAIVED', note: string) => run(() => send(`${base(pid)}/${id}/snags/${sid}/close`, 'POST', { status, note }));
+export const releaseRetention = async (pid: string, id: string, note: string) => run(() => send(`${base(pid)}/${id}/retention/release`, 'POST', { note }));

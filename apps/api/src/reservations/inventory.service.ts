@@ -3,6 +3,7 @@ import { ReservationStatus, RoomKind, RoomNightKind } from '@lc/db';
 import { IsoDate, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
 import { PrismaService, Tx, isUniqueViolation } from '../prisma/prisma.service';
 import { assertConstructionClear } from '../capex/room-guard';
+import { assertRampTx } from './ramp-up';
 
 export type NightState = 'FREE' | 'OCCUPIED' | 'VIRTUAL_BLOCK' | 'OUT_OF_ORDER' | 'LINKED_UNAVAILABLE';
 
@@ -86,6 +87,8 @@ export class InventoryService {
       if (isUniqueViolation(e)) throw new ConflictException('Phòng vừa được giữ bởi giao dịch khác');
       throw e;
     }
+    // Phase 164: mở bán dần (khách đang ở đổi phòng không bị chặn)
+    await assertRampTx(tx, args.propertyId, nights, args.reservationRoomId);
     return { nights: nights.length, blockedChildren: l.kind === RoomKind.WHOLE_VILLA ? l.children.length : 0 };
   }
 

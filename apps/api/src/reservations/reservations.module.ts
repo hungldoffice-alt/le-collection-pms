@@ -10,6 +10,7 @@ import { OverbookService } from './overbook.service';
 import { ForceMajeureController } from './force-majeure.controller';
 import { ForceMajeureService } from './force-majeure.service';
 import { NoShowController, NoShowService } from './noshow.service';
+import { RampUpController, RampUpService } from './ramp-up';
 
-@Module({ imports: [FolioModule], controllers: [ReservationsController, ForceMajeureController, NoShowController], providers: [ReservationsService, InventoryService, DashboardService, FrontDeskService, ReservationExtrasService, OverbookService, ForceMajeureService, NoShowService], exports: [InventoryService, ReservationsService] })
+@Module({ imports: [FolioModule], controllers: [ReservationsController, ForceMajeureController, NoShowController, RampUpController], providers: [ReservationsService, InventoryService, DashboardService, FrontDeskService, ReservationExtrasService, OverbookService, ForceMajeureService, NoShowService, RampUpService], exports: [InventoryService, ReservationsService] })
 export class ReservationsModule {}
