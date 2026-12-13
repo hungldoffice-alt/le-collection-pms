@@ -8,9 +8,13 @@ describe('POS: chuyển bill sang công nợ đối tác', () => {
   let outlet: { id: string; code: string; tables: { id: string; name: string }[] };
   let item: string;
   let agentId: string;
+  // Sai mã trạng thái thì in cả nội dung lỗi (CI 13/12 có một lần 400 không tái hiện được trên máy)
+  const created = (r: { status: number; body: unknown }) => {
+    if (r.status !== 201) throw new Error(`expected 201, got ${r.status}: ${JSON.stringify(r.body)}`);
+  };
   const newCheck = async (c: ReturnType<typeof client>, table: string) => {
-    const k = (await c.post(`/api/fnb-outlets/${outlet.id}/checks`).send({ tableId: outlet.tables.find((t) => t.name === table)!.id, covers: 2 }).expect(201)).body;
-    const r = (await c.post(`/api/fnb-checks/${k.id}/items`).send({ items: [{ menuItemId: item, quantity: 2 }] }).expect(201)).body;
+    const k = (await c.post(`/api/fnb-outlets/${outlet.id}/checks`).send({ tableId: outlet.tables.find((t) => t.name === table)!.id, covers: 2 }).expect(created)).body;
+    const r = (await c.post(`/api/fnb-checks/${k.id}/items`).send({ items: [{ menuItemId: item, quantity: 2 }] }).expect(created)).body;
     return { id: k.id as string, number: k.number as string, total: r.totals.total as string };
   };
 
