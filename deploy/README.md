@@ -94,6 +94,7 @@ Container tự bật lại khi Docker Desktop khởi động. Không dùng `dock
 - Mỗi bản có file `.sha256` đi kèm và được kiểm tra đọc được (`pg_restore --list`). Bản hỏng bị bỏ, không ghi đè bản cũ.
 - File cũ hơn `BACKUP_KEEP_DAYS` ngày (mặc định 30) bị xoá.
 - Đặt `BACKUP_DIR` trong OneDrive hoặc Google Drive để có bản ngoài máy, phòng khi ổ cứng hỏng.
+- Bản thứ ba **đã mã hoá** ra ngoài máy (S3, OneDrive, ổ ngoài) và cảnh báo khi sao lưu lỗi / quá hạn: `docs/BACKUP_3-2-1.md`. Trạng thái xem ở Quản trị > Sức khoẻ kết nối.
 
 Sao lưu ngay, ví dụ trước khi cập nhật:
 
