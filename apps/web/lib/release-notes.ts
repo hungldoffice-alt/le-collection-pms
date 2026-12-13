@@ -26,6 +26,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-47',
+    date: '2026-12-13',
+    title: 'Buồng phòng chụp ảnh, quay video kiểm tra phòng và báo lỗi phòng',
+    prs: 'Ảnh, video buồng phòng',
+    items: [
+      { kind: 'Mới', text: 'Thẻ phòng có nút Kiểm tra phòng: chụp ảnh, quay video ngắn (tối đa 30 giây) ngay trên trang trước khi dọn, ghi đồ khách để quên, vết bẩn, hư hỏng. Ảnh, video gửi thẳng lên PMS, không cần lưu trên điện thoại.', roles: [HK, MG] },
+      { kind: 'Mới', text: 'Báo lỗi phòng bằng ảnh: chọn loại lỗi, mức lỗi, vị trí. Mỗi lỗi tự mở phiếu kỹ thuật kèm ảnh, lỗi nặng được ưu tiên; thẻ phòng hiện số lỗi đang sửa.', roles: [HK, MG] },
+      { kind: 'Mới', text: 'Nút Ảnh phòng xem lại các lần kiểm tra và lỗi phòng 30 ngày gần nhất. Ảnh chỉ mở được trong màn hình Buồng phòng, mỗi lần mở được ghi nhật ký.', roles: [HK, MG] },
+      { kind: 'Mới', text: 'Phân công buồng phòng > Ảnh, video kiểm tra phòng: chọn Tắt, Tuỳ chọn hoặc Bắt buộc với phòng khách vừa trả (chưa chụp kiểm tra thì không bấm Bắt đầu dọn được), và số ngày giữ video (mặc định 30 ngày, lỗi còn đang sửa thì giữ đến khi sửa xong).', roles: [MG] },
+      { kind: 'Lưu ý', text: 'Trên trang http, nút Quay video mở camera quay của máy; trang https quay ngay trên trang và tự dừng ở 30 giây.', roles: [HK, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-46',
     date: '2026-12-13',
     title: 'AI đọc CCCD, hộ chiếu khi máy không đọc được mã QR / MRZ',

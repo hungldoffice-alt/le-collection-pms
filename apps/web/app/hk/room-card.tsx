@@ -38,7 +38,6 @@ export function RoomCard({ r, canInspect, propertyId, canLost, canCheck = false,
   const router = useRouter();
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
-  const [okMsg, setOkMsg] = useState<string | null>(null);
   // 13/12/2026: kiểm tra phòng trước khi dọn (ảnh, video), báo lỗi phòng, xem ảnh phòng
   const [sheet, setSheet] = useState<null | { kind: 'check'; then?: { to: string; label: string } } | { kind: 'defect' } | { kind: 'history' }>(null);
   const toStatus = (to: string) =>
@@ -49,10 +48,10 @@ export function RoomCard({ r, canInspect, propertyId, canLost, canCheck = false,
       else if (res.error) setErr(res.error);
       else router.refresh();
     });
-  const saved = (msg: string) => {
+  // câu báo đã lưu hiện qua thông báo chung (server action trả notice)
+  const saved = () => {
     const then = sheet?.kind === 'check' ? sheet.then : undefined;
     setSheet(null);
-    setOkMsg(msg);
     if (then) toStatus(then.to);
     else router.refresh();
   };
@@ -127,7 +126,6 @@ export function RoomCard({ r, canInspect, propertyId, canLost, canCheck = false,
       {sheet?.kind === 'check' && <RoomCheckSheet room={r} propertyId={propertyId} thenLabel={sheet.then?.label} onClose={() => setSheet(null)} onSaved={saved} />}
       {sheet?.kind === 'defect' && <DefectSheet room={r} propertyId={propertyId} onClose={() => setSheet(null)} onSaved={saved} />}
       {sheet?.kind === 'history' && <RoomHistorySheet room={r} propertyId={propertyId} onClose={() => setSheet(null)} />}
-      {okMsg && !err && <p role="status" className="mt-2 text-sm text-room-clean">{okMsg}</p>}
       {!!r.requests?.length && (
         <ul className="mt-3 space-y-2 border-t pt-3">
           {r.requests.map((q) => (
