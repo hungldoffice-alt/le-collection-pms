@@ -1,6 +1,7 @@
 export * from './money';
 export * from './business-date';
 export * from './date-format';
+export * from './release-id';
 export * from './constants';
 export * from './departments';
 export * from './journal';
@@ -77,4 +78,3 @@ export * from './promo-abuse';
 export * from './water-trace';
 export * from './key-person';
 export * from './risk-heatmap';
-export * from './release-id';
