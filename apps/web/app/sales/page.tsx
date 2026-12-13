@@ -129,11 +129,16 @@ async function Contracts({ pid, canSell, canBook }: { pid: string; canSell: bool
 }
 
 async function Agents({ canSell }: { canSell: boolean }) {
-  const agents = await api<SalesAgent[]>('/sales/agents');
+  // Rà giao diện 13/12: thanh dư nợ tín dụng tổng so hạn mức (Phase 146) ngay trên danh sách đối tác; vai trò không xem được công nợ thì bỏ cột
+  const [agents, exposure] = await Promise.all([
+    api<SalesAgent[]>('/sales/agents'),
+    api<{ items: { id: string; limit: string | null; total: string; usedBp: number | null; status: 'OVER' | 'WARN' | 'OK' | 'NO_LIMIT' }[] }>('/ar/credit-exposure').catch(() => null),
+  ]);
+  const exp = new Map((exposure?.items ?? []).map((x) => [x.id, x]));
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-      <table className="w-full text-sm">
-        <thead className="text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th className="py-2">Mã</th><th>Tên</th><th>Loại</th><th>MST</th><th>Liên hệ</th><th>Hạn thanh toán</th><th>HĐ / đặt phòng</th><th /></tr></thead>
+      <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+        <thead className="text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th className="py-2">Mã</th><th>Tên</th><th>Loại</th><th>MST</th><th>Liên hệ</th><th>Hạn thanh toán</th>{exposure && <th className="min-w-36">Dư nợ / hạn mức</th>}<th>HĐ / đặt phòng</th><th /></tr></thead>
         <tbody>
           {agents.map((a) => (
             <tr key={a.id} className={cn('border-b border-border', !a.isActive && 'opacity-50')}>
@@ -143,15 +148,31 @@ async function Agents({ canSell }: { canSell: boolean }) {
               <td>{a.taxCode ?? '—'}</td>
               <td className="text-xs">{[a.contactName, a.phone, a.email].filter(Boolean).join(' · ') || '—'}</td>
               <td>{a.paymentTermDays} ngày</td>
+              {exposure && <td><ExposureBar e={exp.get(a.id)} /></td>}
               <td>{a._count.contracts} / {a._count.reservations}</td>
               <td>{canSell && <AgentToggle id={a.id} active={a.isActive} />}</td>
             </tr>
           ))}
-          {agents.length === 0 && <tr><td colSpan={8} className="py-4 text-muted-foreground">Chưa có đối tác.</td></tr>}
+          {agents.length === 0 && <tr><td colSpan={exposure ? 9 : 8} className="py-4 text-muted-foreground">Chưa có đối tác.</td></tr>}
         </tbody>
       </table>
       {canSell && <AgentForm />}
     </div>
+  );
+}
+
+/** Thanh dư nợ so hạn mức: xanh dưới ngưỡng cảnh báo, vàng gần hạn mức, đỏ vượt */
+function ExposureBar({ e }: { e?: { limit: string | null; total: string; usedBp: number | null; status: 'OVER' | 'WARN' | 'OK' | 'NO_LIMIT' } }) {
+  if (!e) return <span className="text-xs text-muted-foreground">—</span>;
+  if (e.limit === null || e.usedBp === null) return <span className="text-xs text-muted-foreground">Chưa đặt hạn mức{e.total !== '0' ? `, dư nợ ${vndShort(BigInt(e.total))}` : ''}</span>;
+  const pct = Math.round(e.usedBp / 100);
+  return (
+    <Link href={`/ar?tab=exposure`} className="block space-y-1" title="Xem chi tiết dư nợ tín dụng">
+      <span className="block h-1.5 overflow-hidden rounded-full bg-muted" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pct)} aria-label="Dư nợ so hạn mức">
+        <span className={cn('block h-full rounded-full', e.status === 'OVER' ? 'bg-destructive' : e.status === 'WARN' ? 'bg-warning' : 'bg-success')} style={{ width: `${Math.min(100, pct)}%` }} />
+      </span>
+      <span className={cn('block text-xs tabular-nums', e.status === 'OVER' ? 'font-medium text-destructive' : 'text-muted-foreground')}>{pct}% · {vndShort(BigInt(e.total))} / {vndShort(BigInt(e.limit))}</span>
+    </Link>
   );
 }
 

@@ -26,6 +26,30 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-38',
+    date: '2026-12-13',
+    title: 'Giao diện gọn và mượt hơn: trang chủ lễ tân, chi tiết đặt phòng, cảnh báo theo mức khẩn',
+    prs: 'Rà giao diện 8 phân hệ',
+    items: [
+      { kind: 'Thay đổi', text: 'Trang chủ Lễ tân chỉ còn 8 ô việc hằng ngày (Quầy lễ tân, Lịch phòng, Sơ đồ phòng, Đặt phòng, Thu ngân, Khai báo lưu trú, Yêu cầu khách, Kiểm toán đêm). Các công cụ khác nằm trong mục "Công cụ mở rộng", bấm để mở.', roles: [FO, MG] },
+      { kind: 'Mới', text: 'Việc cần làm của lễ tân có thêm: khách quá giờ trả phòng (đỏ), khách đến chưa xếp phòng, khách đang ở chưa khai báo lưu trú, yêu cầu của khách quá 15 phút chưa nhận. Ô "Đang ở" giờ đếm cả phòng quá giờ trả nên khớp với công suất.', roles: [FO, MG] },
+      { kind: 'Thay đổi', text: 'Sắp lại menu: Đội xe, công tơ, nhiên liệu chuyển sang Kế toán, kho. Bán vượt, Mời nâng hạng phòng, Gói liên cơ sở chuyển sang Kinh doanh. Đánh giá khách và Trung tâm danh tiếng gộp thành "Đánh giá & uy tín"; Bất khả kháng và Bản tin bão, mất điện gộp thành "Sự cố & bất khả kháng". Đường dẫn cũ vẫn mở được.' },
+      { kind: 'Mới', text: 'Chuông thông báo chia nhóm Khẩn cấp, Vận hành, Hệ thống; có việc khẩn thì số trên chuông chuyển đỏ. Thêm cảnh báo: chưa chạy Night Audit, khoá cửa lỗi hoặc pin yếu, giá OTA rẻ hơn giá web, tin nhắn gửi khách lỗi, kết nối ngoài bị gián đoạn.' },
+      { kind: 'Mới', text: 'Trang Tổng quan: dải số liệu toàn chuỗi (công suất, khách đến và đi, lịch spa hôm nay, cảnh báo chưa xử lý). Thẻ cơ sở báo "Trễ Night Audit" kèm nút chạy, thẻ đang chọn được viền nổi. Thẻ Harmony Spa có số lịch hẹn, % phòng trị liệu đã dùng, kỹ thuật viên trong ca. Ô chọn cơ sở có "Tất cả cơ sở".', roles: [MG, AC, FO] },
+      { kind: 'Mới', text: 'Sơ đồ phòng gắn nhãn VIP, Còn nợ, Thiếu khai báo ngay trên ô phòng. Thẻ phòng buồng phòng báo khoá cửa mất kết nối hoặc pin yếu.', roles: [FO, HK, MG] },
+      { kind: 'Mới', text: 'Chi tiết đặt phòng: thanh nút ở đầu trang gồm Mở folio (ngăn trượt bên phải, thu tiền ngay tại chỗ), In chứng từ (folio tạm tính, phiếu đăng ký lưu trú tiếng Việt, English, song ngữ, phiếu ăn sáng) và nút ••• (Nhân bản, Hồ sơ khiếu nại thẻ, Huỷ trả phòng).', roles: [FO, MG, AC] },
+      { kind: 'Thay đổi', text: 'Ô "Khách trả tiền phòng" giờ là ô tích cố định: tích = khách trả, bỏ tích = công ty, đại lý hoặc OTA trả. Khi bỏ tích, thẻ Tiền hiện riêng Folio công ty / đại lý (tiền phòng, trạng thái công nợ) và Folio khách phát sinh, để không ai nhầm là đặt phòng 0 đồng.', roles: [FO, MG, AC, SA] },
+      { kind: 'Mới', text: 'Khách đang ở hoặc đã trả phòng mà thiếu quốc tịch hoặc số giấy tờ: chi tiết đặt phòng hiện băng cảnh báo "Chưa khai báo lưu trú" và nút Bổ sung giấy tờ mở khung nhập (quét CCCD / hộ chiếu được) ngay tại chỗ.', roles: [FO, MG] },
+      { kind: 'Thay đổi', text: 'Sau khi trả phòng, đặt phòng chỉ xem: không sửa ghi nợ, hạn mức, không huỷ hay chuyển dòng folio (cần điều chỉnh thì nhờ kế toán giảm trừ). Huỷ trả phòng nằm trong nút •••, chỉ quản lý, bắt buộc ghi lý do, và bị khoá khi đã xuất hoá đơn điện tử.', roles: [FO, MG, AC] },
+      { kind: 'Mới', text: 'Folio có nút "Thanh toán VietQR": tạo mã QR đúng bằng số còn phải thu và mở trang cho khách quét.', roles: [FO, AC, MG] },
+      { kind: 'Mới', text: 'Yêu cầu của khách có đồng hồ đếm ngược 15 phút ngay trên thẻ, chuyển vàng khi còn dưới 5 phút và đỏ khi quá hạn.', roles: [FO, HK, MG] },
+      { kind: 'Lưu ý', text: 'Nhận phòng mà khách chính hoặc người ở cùng chưa có số giấy tờ: máy vẫn cho nhận nhưng ghi nhật ký kiểm soát. Nếu công ty bật chế độ chặn, quản lý ca ghi lý do để cho nhận.', roles: [FO, MG] },
+      { kind: 'Mới', text: 'Màn hình F&B hiện số suất ăn sáng sáng mai (bản gửi bếp lúc 18:00). Đóng ca thu ngân có chênh lệch thì hiện khung cảnh báo đỏ ghi rõ thừa hay thiếu bao nhiêu.', roles: [FNB, MG, AC] },
+      { kind: 'Mới', text: 'Xuất hoá đơn: bảng xem trước có dòng tổng hợp theo từng thuế suất (8%, 10%…). Danh sách đối tác có thanh dư nợ so hạn mức. Lịch giá báo khi OTA đang rẻ hơn giá đặt trực tiếp.', roles: [AC, SA, MG] },
+      { kind: 'Thay đổi', text: 'Giao diện mượt hơn: chuyển trang hiện mờ dần, khung chờ màu kem thay cho màn trắng, nút lún nhẹ khi bấm, hộp thoại và ngăn trượt mở êm. Máy bật chế độ giảm chuyển động thì tự tắt hiệu ứng.' },
+    ],
+  },
+  {
     id: '2026-12-12-37',
     date: '2026-12-13',
     title: 'Khai trương cơ sở mới: cổng nghiệm thu nhà thầu, danh mục sẵn sàng khai trương, giữ lại tiền bảo hành, mở bán dần',

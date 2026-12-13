@@ -3,6 +3,7 @@ import { fmtDate, RECOVERY_STATUS_LABEL, REPUTATION_TOPIC_LABEL, type RecoverySt
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
+import { MergedTabs } from '@/components/pms/merged-tabs';
 import { PropertyChips } from '@/components/pms/property';
 import { hasPermAt } from '@/lib/perm';
 import { AddReviewForm, ReviewActions } from './forms';
@@ -33,6 +34,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: { pr
   return (
     <div className="max-w-5xl space-y-6">
       <PageHeader title="Đánh giá khách" description="Ghi nhận đánh giá từ Google, OTA, khảo sát. Điểm dưới 4/5 hoặc nhắc tới an toàn, vệ sinh thì phản hồi phải được quản lý duyệt. Hệ thống không tự đăng lên kênh." />
+      <MergedTabs me={me} group="reputation" active="/reviews" property={pid} />
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/reviews?property=${id}`} />}
       <Link href={`/reviews/hub?property=${pid}`} className="text-sm text-primary underline underline-offset-4">Trung tâm danh tiếng: chủ đề, khách đánh giá thấp cần liên hệ</Link>
       <div className="flex flex-wrap gap-3 text-sm">

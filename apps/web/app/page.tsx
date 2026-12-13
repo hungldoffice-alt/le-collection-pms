@@ -1,16 +1,22 @@
-import { hasRooms, PROPERTY_KINDS, PROPERTY_STATUS } from '@lc/shared';
+import { hasRooms, nightAuditLagDays, PROPERTY_KINDS, PROPERTY_STATUS } from '@lc/shared';
 import Link from 'next/link';
-import { BarChart3, BedDouble, CalendarRange, Flower2, Sparkles, UtensilsCrossed } from 'lucide-react';
+import { cookies } from 'next/headers';
+import { BarChart3, BedDouble, CalendarRange, Flower2, Sparkles, UserRound, UtensilsCrossed } from 'lucide-react';
 import { OccupancyBars } from '@/components/pms/charts';
 import { PageHeader, Stat } from '@/components/pms/layout';
 import { propertyStyle } from '@/components/pms/property';
 import { Alert } from '@/components/ui/alert';
-import { type Dashboard, type Me, type Property } from '@/lib/api';
+import { Badge } from '@/components/ui/badge';
+import { type Dashboard, type InboxItem, type Me, type Property } from '@/lib/api';
 import { redirect } from 'next/navigation';
-import { homeFor, visibleModules } from '@/lib/modules';
+import { canSee, homeFor, NAV_MODULES, visibleModules } from '@/lib/modules';
+import { PROPERTY_COOKIE } from '@/lib/property-pages';
 import { dmy, vndShort } from '@/lib/format';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
+
+/** Spa hôm nay (GET properties/:id/spa/today) */
+interface SpaToday { appointments: number; inProgress: number; rooms: number; utilizationPct: number; therapistsOnDuty: number; therapists: number }
 
 /** Trang chủ toàn chuỗi: mỗi cơ sở một thẻ mang màu nhận diện, lối tắt tới việc hay làm nhất. */
 export default async function Home() {
@@ -34,6 +40,31 @@ export default async function Home() {
       api<Dashboard>(`/properties/${p.id}/dashboard?days=14`).then((d) => dash.set(p.id, d), () => undefined),
     ),
   );
+  // Rà giao diện 13/12: spa hôm nay và việc khẩn của từng cơ sở cho dải số liệu toàn chuỗi
+  const spaToday = new Map<string, SpaToday>();
+  const inbox = new Map<string, InboxItem[]>();
+  await Promise.all([
+    ...props.filter((p) => p.kind === 'SPA').map((p) => api<SpaToday>(`/properties/${p.id}/spa/today`).then((d) => spaToday.set(p.id, d), () => undefined)),
+    ...props.map((p) => api<{ items: InboxItem[] }>(`/properties/${p.id}/inbox`).then((r) => inbox.set(p.id, r.items), () => undefined)),
+  ]);
+  const spaAll = [...spaToday.values()].reduce((a, x) => ({ appts: a.appts + x.appointments, live: a.live + x.inProgress }), { appts: 0, live: 0 });
+  // Mục cấp chuỗi (sự cố kết nối) trả về ở mọi cơ sở: chỉ đếm một lần
+  let chainCounted = false;
+  const alerts = [...inbox.values()].flat().reduce(
+    (a, i) => {
+      if (i.key === 'integration') {
+        if (chainCounted) return a;
+        chainCounted = true;
+      }
+      const cat = i.category ?? (i.tone === 'warn' ? 'URGENT' : 'OPS');
+      return cat === 'URGENT' ? { ...a, urgent: a.urgent + i.count } : cat === 'SYSTEM' ? { ...a, system: a.system + i.count } : { ...a, ops: a.ops + i.count };
+    },
+    { urgent: 0, ops: 0, system: 0 },
+  );
+  const urgentOf = (pid: string) => (inbox.get(pid) ?? []).filter((i) => (i.category ?? (i.tone === 'warn' ? 'URGENT' : 'OPS')) === 'URGENT' && i.key !== 'integration').reduce((a, i) => a + i.count, 0);
+  const selected = cookies().get(PROPERTY_COOKIE)?.value ?? '';
+  const naItem = NAV_MODULES.flatMap((m) => m.items).find((i) => i.href === '/night-audit');
+  const now = new Date();
   const all = [...dash.values()];
   const total = all.reduce(
     (a, d) => ({ occ: a.occ + d.today.occupied, avail: a.avail + d.today.available, arr: a.arr + d.today.arrivals, dep: a.dep + d.today.departures, guests: a.guests + d.today.guests, rev14: a.rev14 + BigInt(d.period.revenue) }),
@@ -43,12 +74,16 @@ export default async function Home() {
     <div className="space-y-5">
       <PageHeader title={chain ? 'Toàn chuỗi' : 'Tổng quan'} description={chain ? `${props.length} cơ sở trong chuỗi. Chọn một cơ sở để mở lịch phòng, buồng phòng, nhà hàng hoặc lịch spa.` : 'Các cơ sở bạn được phân công.'} />
       {err && <Alert variant="destructive" title="Không kết nối được máy chủ API">{err}</Alert>}
-      {all.length > 0 && (
-        <section aria-label="Toàn chuỗi tối nay" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat label={chain ? 'Công suất tối nay (toàn chuỗi)' : 'Công suất tối nay'} value={`${total.avail ? Math.round((total.occ / total.avail) * 100) : 0}%`} sub={`${total.occ}/${total.avail} phòng · ${total.guests} khách`} />
-          <Stat label="Khách đến hôm nay" value={total.arr} />
-          <Stat label="Khách đi hôm nay" value={total.dep} />
-          <Stat label="Doanh thu phòng 14 ngày tới" value={vndShort(total.rev14)} sub="Đã đặt, giá gồm phí và VAT" />
+      {(all.length > 0 || spaToday.size > 0 || inbox.size > 0) && (
+        <section aria-label="Toàn chuỗi hôm nay" className="grid grid-cols-2 gap-3 pt-1 lg:grid-cols-4">
+          <Stat label={chain ? 'Công suất tối nay (toàn chuỗi)' : 'Công suất tối nay'} value={`${total.avail ? Math.round((total.occ / total.avail) * 100) : 0}%`} sub={`${total.occ}/${total.avail} phòng, ${total.guests} khách. Doanh thu phòng 14 ngày tới ${vndShort(total.rev14)}`} />
+          <Stat label="Khách đến, khách đi hôm nay" value={`${total.arr} đến, ${total.dep} đi`} sub="Các cơ sở lưu trú" />
+          <Stat label="Lịch spa hôm nay" value={spaAll.appts} sub={spaToday.size ? `${spaAll.live} khách đang làm dịch vụ` : 'Không có cơ sở spa được giao'} />
+          <Stat
+            label="Cảnh báo chưa xử lý"
+            value={<span className={cn(alerts.urgent > 0 && 'text-destructive')}>{alerts.urgent}</span>}
+            sub={`Khẩn cấp. Thêm ${alerts.ops} việc vận hành, ${alerts.system} việc hệ thống ở chuông thông báo`}
+          />
         </section>
       )}
       <section aria-labelledby="modules" className="space-y-2">
@@ -84,14 +119,30 @@ export default async function Home() {
                 { href: `/hk?property=${p.id}`, label: 'Buồng phòng', icon: BedDouble },
               ];
           const d = dash.get(p.id);
+          const sp = spaToday.get(p.id);
+          if (sp) links.push({ href: `/reports?key=spa-commission&propertyId=${p.id}`, label: 'Báo cáo', icon: BarChart3 }, { href: `/spa/therapists?property=${p.id}`, label: 'Kỹ thuật viên', icon: UserRound });
+          // Trễ kiểm toán đêm: ngày kinh doanh còn ở sau hôm nay (giờ Việt Nam, cho tới 6 giờ sáng)
+          const lag = hasRooms(p.kind) ? nightAuditLagDays(p.businessDate, now) : 0;
+          const canNa = !!me && !!naItem && canSee(me, naItem, p.id);
+          const urgent = urgentOf(p.id);
+          const flat = !!d && d.forecast.length > 0 && d.forecast.every((f) => f.occupancy === 0);
+          const on = p.id === selected;
           return (
-            <li key={p.id} className="overflow-hidden rounded-xl border bg-card shadow-sm">
+            <li key={p.id} aria-current={on ? 'true' : undefined} className={cn('overflow-hidden rounded-xl border bg-card shadow-sm', on && cn('ring-2 ring-offset-2 ring-offset-background', s.ring))}>
               <div className={cn('h-1.5', s.dot)} aria-hidden />
               <div className="flex items-start justify-between gap-3 p-4">
                 <div className="min-w-0">
                   <div className={cn('text-xs font-medium', s.text)}>{spa ? 'Spa & Wellness' : fnbOnly ? 'Nhà hàng' : PROPERTY_KINDS[p.kind as keyof typeof PROPERTY_KINDS] ?? 'Lưu trú'}{p.status && p.status !== 'ACTIVE' && ` · ${PROPERTY_STATUS[p.status]}`}</div>
                   <div className="mt-0.5 font-display text-lg font-semibold leading-snug">{p.name}</div>
                   <div className="mt-1 text-sm text-muted-foreground">Ngày kinh doanh {dmy(p.businessDate)}</div>
+                  {(lag > 0 || urgent > 0 || on) && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      {on && <Badge variant="secondary">Đang chọn</Badge>}
+                      {lag > 0 && <Badge variant="destructive">Trễ Night Audit {lag} ngày</Badge>}
+                      {lag > 0 && canNa && <Link href={`/night-audit?property=${p.id}`} className="text-xs font-medium text-destructive underline underline-offset-2">Chạy Night Audit</Link>}
+                      {urgent > 0 && <Badge variant="warning">{urgent} việc khẩn</Badge>}
+                    </div>
+                  )}
                   {d && (
                     <div className="mt-2 text-sm">
                       <span className="text-2xl font-semibold tabular-nums">{Math.round(d.today.occupancy)}%</span>{' '}
@@ -99,12 +150,29 @@ export default async function Home() {
                       <div className="text-xs text-muted-foreground">Đến {d.today.arrivals} · Đi {d.today.departures} · 14 ngày tới {d.period.occupancy}%</div>
                     </div>
                   )}
+                  {sp && (
+                    <div className="mt-2 text-sm">
+                      <span className="text-2xl font-semibold tabular-nums">{sp.appointments}</span> <span className="text-muted-foreground">lịch hẹn hôm nay, {sp.inProgress} đang làm</span>
+                      <div className="text-xs text-muted-foreground">Phòng trị liệu dùng {sp.utilizationPct}% ({sp.rooms} phòng). Kỹ thuật viên trong ca {sp.therapistsOnDuty}/{sp.therapists}</div>
+                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={sp.utilizationPct} aria-label="Phòng trị liệu đã dùng">
+                        <div className={cn('h-full rounded-full', s.dot)} style={{ width: `${Math.min(100, sp.utilizationPct)}%` }} />
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <span className={cn('grid size-10 shrink-0 place-items-center rounded-full', s.soft, s.text)}>
                   {spa ? <Sparkles className="size-5" /> : fnbOnly ? <UtensilsCrossed className="size-5" /> : <BedDouble className="size-5" />}
                 </span>
               </div>
-              {d && (
+              {d && flat && (
+                <Link href={`/dashboard?property=${p.id}`} className="block px-4 pb-3" aria-label={`Báo cáo ${p.name}`}>
+                  <div className="flex h-12 items-end">
+                    <div className="h-px w-full bg-border" aria-hidden />
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">Chưa có dữ liệu 14 ngày tới</p>
+                </Link>
+              )}
+              {d && !flat && (
                 <Link href={`/dashboard?property=${p.id}`} className="block px-4 pb-3" aria-label={`Báo cáo ${p.name}`}>
                   <OccupancyBars bare height={48} fill={s.dot} today={d.businessDate} data={d.forecast.map((f) => ({ date: f.date, value: f.occupancy, label: `${f.occupancy}% · ${f.occupied}/${f.available} phòng` }))} />
                 </Link>

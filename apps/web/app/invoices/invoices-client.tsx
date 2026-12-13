@@ -1,5 +1,5 @@
 'use client';
-import { fmtDateTime, TAX_CATEGORY_LABEL, type EInvoiceTaxCategory } from '@lc/shared';
+import { fmtDateTime, TAX_CATEGORY_LABEL, vatByRate, type EInvoiceTaxCategory } from '@lc/shared';
 import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
 import { ExternalLink, FilePlus2, Mail, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
@@ -124,6 +124,14 @@ export function IssueButton({ folioId, title }: { folioId: string; title: string
                 ))}
               </tbody>
               <tfoot className="border-t font-medium">
+                {/* Rà giao diện 13/12: bảng tổng hợp theo từng thuế suất (NĐ 70/2025) */}
+                {vatByRate(pv.lines).map((g) => (
+                  <tr key={g.vatBp} className="text-xs font-normal text-muted-foreground">
+                    <td className="px-2 py-1" colSpan={2}>Thuế suất {g.vatBp > 0 ? `${g.vatBp / 100}%` : '0% hoặc không chịu thuế'}</td>
+                    <td className="px-2 py-1 text-right tabular-nums">{vnd(g.net.toString())}</td>
+                    <td className="px-2 py-1 text-right tabular-nums">{vnd(g.vat.toString())}</td>
+                  </tr>
+                ))}
                 <tr><td className="px-2 py-1.5" colSpan={2}>Tổng thanh toán ({pv.paymentMethod})</td><td className="px-2 py-1.5 text-right tabular-nums" colSpan={2}>{vnd(pv.total)} ₫</td></tr>
               </tfoot>
             </table>

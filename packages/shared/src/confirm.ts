@@ -9,6 +9,7 @@ export const CONFIRM_RULES = {
   // Mức 1: việc hằng ngày nhưng đụng tới khách hoặc tiền
   'fo.checkin': { level: 1, label: 'Nhận phòng' },
   'fo.checkin_dirty': { level: 2, label: 'Nhận phòng khi phòng chưa sạch' },
+  'fo.checkin_missing_id': { level: 2, label: 'Nhận phòng khi khách còn thiếu số giấy tờ' },
   'fo.house_use': { level: 2, label: 'Đặt phòng Nội bộ / Khách mời (giá 0)' },
   'fo.overbook': { level: 2, label: 'Bán vượt (nhận đặt phòng khi hết phòng)' },
   'fo.overbook_limit': { level: 2, label: 'Đặt giới hạn bán vượt' },

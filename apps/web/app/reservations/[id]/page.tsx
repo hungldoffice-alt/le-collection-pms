@@ -1,4 +1,7 @@
 import { PREF_LABEL, fmtDateTime, type PrefCategory } from '@lc/shared';
+
+/** Nhãn folio tiền phòng công ty / đại lý trả (máy chủ: folio/routing.ts OTA_COLLECT_LABEL) */
+const OTA_COLLECT_LABEL = 'OTA thu hộ';
 import Link from 'next/link';
 import { ReconfirmButtons } from '@/app/no-show-risk/reconfirm';
 import { hasPermAt } from '@/lib/perm';
@@ -15,6 +18,8 @@ import { FolioPanel } from './folio-client';
 import { IncidentsPanel, KeysPanel, StayPassPanel, type StayPassRow } from './incidents-client';
 import { guestOrigin, qrSvg } from '@/lib/guest-origin';
 import { SharersPanel } from './sharers-client';
+import { ResidenceBanner } from './residence-banner';
+import { Badge } from '@/components/ui/badge';
 import { AllergyBadges, GuestFlags } from '../../guests/ui';
 import { MealPlanSelect, NoPostToggle, OtaCollectToggle, RoomChargeLimit, ServicesPanel } from './services-client';
 
@@ -49,6 +54,13 @@ export default async function ReservationDetail({ params, searchParams }: { para
     <div className="flex justify-between gap-3 py-1.5 text-sm"><dt className="text-muted-foreground">{k}</dt><dd className="min-w-0 text-right">{children}</dd></div>
   );
   const moved = r.rooms.some((x) => x.nights.some((n) => n.room !== x.number));
+  // Rà giao diện 13/12: đặt phòng công ty / đại lý trả tiền phòng (bỏ tích Khách trả tiền phòng): tách folio công ty và folio khách
+  const companyFolio = r.otaCollect ? r.folios.find((f) => f.label === OTA_COLLECT_LABEL) ?? null : null;
+  const guestFolios = r.otaCollect ? r.folios.filter((f) => f.label !== OTA_COLLECT_LABEL) : r.folios;
+  const guestBalance = guestFolios.reduce((a, f) => a + BigInt(f.balance), 0n);
+  // Khai báo lưu trú: khách chính đang ở hoặc đã trả phòng mà thiếu quốc tịch / giấy tờ
+  const missingId = [!r.guest.nationality && 'quốc tịch', !r.guest.hasIdDocument && 'số giấy tờ (CCCD / hộ chiếu)'].filter((x): x is string => !!x);
+  const checkedOut = r.status === 'CHECKED_OUT';
 
   return (
     <div className="space-y-4 pb-28 sm:pb-0">
@@ -86,11 +98,12 @@ export default async function ReservationDetail({ params, searchParams }: { para
       {r.status === 'CHECKED_IN' && openIncidents > 0 && (
         <Alert variant="destructive">Khách còn {openIncidents} sự cố chưa xử lý. Gặp khách để bù đắp trước khi trả phòng (mục Sự cố trong kỳ ở bên dưới).</Alert>
       )}
-      <ReservationActions openIncidents={r.status === 'CHECKED_IN' ? openIncidents : 0} r={r} segments={cat?.segments.filter((s) => s.isActive).map((s) => s.name) ?? []} sources={cat?.sources.filter((s) => s.isActive).map((s) => s.name) ?? []} />
+      {(r.status === 'CHECKED_IN' || checkedOut) && missingId.length > 0 && <ResidenceBanner resId={r.id} late={checkedOut} missing={missingId} />}
+      <ReservationActions canChargeback={roleAt(['ACCOUNTANT', 'MANAGER'])} openIncidents={r.status === 'CHECKED_IN' ? openIncidents : 0} r={r} segments={cat?.segments.filter((s) => s.isActive).map((s) => s.name) ?? []} sources={cat?.sources.filter((s) => s.isActive).map((s) => s.name) ?? []} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="rounded-xl border bg-card p-4">
-          <h2 className="mb-2 font-medium">Lưu trú</h2>
+          <h2 className="mb-2 flex items-center justify-between gap-2 font-medium">Lưu trú{checkedOut && <Badge variant="secondary">Đã trả phòng, chỉ xem</Badge>}</h2>
           <dl className="divide-y">
             <Item k="Ngày đến">{dmy(r.checkIn)}</Item>
             <Item k="Ngày đi">{dmy(r.checkOut)}</Item>
@@ -144,22 +157,30 @@ export default async function ReservationDetail({ params, searchParams }: { para
           <dl className="divide-y">
             <Item k="Tiền phòng dự kiến"><Money value={r.roomTotal} /></Item>
             {r.deposit !== '0' && <Item k="Đã đặt cọc"><Money value={r.deposit} /></Item>}
-            {r.folios.map((f) => <Item key={f.id} k={`Folio ${f.label}${f.status === 'CLOSED' ? ' (đã đóng)' : ''}`}><Money value={f.balance} /></Item>)}
+            {r.otaCollect ? (
+              <>
+                <div className="py-2">
+                  <div className="flex justify-between gap-3 text-sm"><dt className="font-medium">Folio công ty / đại lý{r.agent ? `: ${r.agent.name}` : ''}</dt><dd><Money value={companyFolio?.balance ?? '0'} /></dd></div>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Tiền phòng dự kiến <Money value={r.roomTotal} />, vào folio này mỗi đêm khi chạy Night Audit.{' '}
+                    {companyFolio?.status === 'CLOSED' ? <span className="font-medium text-success">Đã chuyển công nợ đối tác.</span> : 'Khi trả phòng thu bằng Công nợ đối tác để chuyển sang phải thu.'}
+                  </p>
+                </div>
+                <div className="py-2">
+                  <div className="flex justify-between gap-3 text-sm"><dt className="font-medium">Folio khách phát sinh</dt><dd><Money value={guestBalance.toString()} /></dd></div>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Dịch vụ khách tự trả (minibar, ăn uống, spa…){guestFolios.length > 1 ? `, gồm ${guestFolios.map((f) => f.label).join(', ')}` : ''}.</p>
+                </div>
+              </>
+            ) : (
+              r.folios.map((f) => <Item key={f.id} k={`Folio ${f.label}${f.status === 'CLOSED' ? ' (đã đóng)' : ''}`}><Money value={f.balance} /></Item>)
+            )}
             {r.balance.startsWith('-') ? (
               <Item k="Khách trả trước"><Money value={r.balance.slice(1)} className="text-base font-semibold text-success" /></Item>
             ) : (
               <Item k="Còn nợ"><Money value={r.balance} className="text-base font-semibold" /></Item>
             )}
           </dl>
-          <p className="mt-2 text-2xs text-muted-foreground">Tiền phòng vào folio mỗi đêm khi chạy Night Audit. Giá đã gồm phí phục vụ và VAT.</p>
-          <span className="mt-2 flex flex-wrap gap-x-3 text-sm">
-            <Link className="underline" href={`/reservations/${r.id}/proforma`} target="_blank">Folio tạm tính (pro-forma)</Link>
-            <Link className="underline" href={`/reservations/${r.id}/registration-card`} target="_blank">Phiếu đăng ký lưu trú</Link>
-            {BigInt(r.deposit || '0') > 0n && <Link className="underline" href={`/reservations/${r.id}/deposit-receipt`} target="_blank">Phiếu thu cọc</Link>}
-            <span className="text-xs text-muted-foreground">(Tiếng Việt / English / song ngữ)</span>
-          </span>
-          <Link className="mt-2 ml-4 inline-block text-sm underline" href={`/reservations/${r.id}/breakfast`} target="_blank">Phiếu ăn sáng</Link>
-          {roleAt(['ACCOUNTANT', 'MANAGER']) && <Link className="mt-2 ml-4 inline-block text-sm underline" href={`/reservations/${r.id}/chargeback`} target="_blank">Hồ sơ khiếu nại thẻ</Link>}
+          <p className="mt-2 text-2xs text-muted-foreground">Tiền phòng vào folio mỗi đêm khi chạy Night Audit. Giá đã gồm phí phục vụ và VAT. In folio tạm tính, phiếu đăng ký lưu trú, phiếu ăn sáng ở nút In chứng từ đầu trang.</p>
         </section>
       </div>
 
@@ -199,7 +220,7 @@ export default async function ReservationDetail({ params, searchParams }: { para
       {stayPasses && (stayPasses.passes.length > 0 || r.status === 'CHECKED_IN') && <StayPassPanel resId={r.id} passes={stayPasses.passes} qr={passQr} canReissue={r.status === 'CHECKED_IN' && !!me && (me.roles.some((x) => x.role === 'ADMIN') || !!me.perms?.some((p) => (p.propertyId === null || p.propertyId === r.property.id) && p.codes.includes('FO.STAY_PASS')))} />}
 
       <div id="folio" className="scroll-mt-20" />
-      {r.folios.map((f) => <FolioPanel key={f.id} folioId={f.id} resId={r.id} label={f.label} open={f.status === 'OPEN'} others={r.folios.filter((o) => o.id !== f.id && o.status === 'OPEN').map((o) => ({ id: o.id, label: o.label }))} depositAllowed={r.status === 'CONFIRMED' || r.status === 'TENTATIVE'} />)}
+      {r.folios.map((f) => <FolioPanel key={f.id} folioId={f.id} resId={r.id} label={f.label} open={f.status === 'OPEN'} others={r.folios.filter((o) => o.id !== f.id && o.status === 'OPEN').map((o) => ({ id: o.id, label: o.label }))} depositAllowed={r.status === 'CONFIRMED' || r.status === 'TENTATIVE'} locked={r.status === 'CHECKED_OUT'} />)}
     </div>
   );
 }

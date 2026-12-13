@@ -1,4 +1,4 @@
-import { hasOutlets } from '@lc/shared';
+import { fmtDate, fmtDateTime, hasOutlets, hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { vnd, type CashierShift, type FnbCheck, type FnbMenuItem, type FnbOutlet, type InHouseGuest, type Me, type Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -17,12 +17,20 @@ export default async function FnbPage({ searchParams }: { searchParams: { proper
   const outlets = await api<FnbOutlet[]>(`/properties/${pid}/fnb/outlets`);
   const outlet = outlets.find((o) => o.id === searchParams.outlet) ?? outlets[0];
   if (!outlet) return <p>Cơ sở này chưa có điểm bán F&B.</p>;
-  const [menu, check, inHouse, shift] = await Promise.all([
+  // Rà giao diện 13/12: dự báo ăn sáng sáng mai (bản gửi bếp 18:00) ngay trên màn hình F&B
+  const prop = mine.find((p) => p.id === pid)!;
+  const tomorrow = new Date(Date.parse(prop.businessDate.slice(0, 10) + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
+  type Covers = { rooms: number; adults: number; children: number };
+  const [menu, check, inHouse, shift, breakfast] = await Promise.all([
     api<FnbMenuItem[]>(`/fnb-outlets/${outlet.id}/menu`),
     searchParams.check ? api<FnbCheck>(`/fnb-checks/${searchParams.check}`) : Promise.resolve(null),
     api<InHouseGuest[]>(`/properties/${pid}/fnb/in-house`),
     api<CashierShift | null>(`/properties/${pid}/shifts/current`).catch(() => null),
+    hasRooms(prop.kind)
+      ? api<{ snapshot: (Covers & { revision: number; generatedAt: string }) | null; live: Covers; changedSinceSnapshot: number | null }>(`/properties/${pid}/breakfast/forecast?date=${tomorrow}`).catch(() => null)
+      : Promise.resolve(null),
   ]);
+  const bf = breakfast ? breakfast.snapshot ?? breakfast.live : null;
   const folioOpen = check?.settlement === 'DIRECT' && check.folioId ? (await api<{ status: string }>(`/folios/${check.folioId}`)).status === 'OPEN' : false;
   const base = `/fnb?property=${pid}&outlet=${outlet.id}`;
   const byTable = new Map(outlet.openChecks.filter((c) => c.tableId).map((c) => [c.tableId!, c]));
@@ -40,6 +48,14 @@ export default async function FnbPage({ searchParams }: { searchParams: { proper
       </div>
 
       <ShiftBar propertyId={pid} outletId={outlet.id} shift={shift} />
+      {breakfast && bf && (
+        <Link href={`/breakfast/forecast?property=${pid}&date=${tomorrow}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border bg-card px-4 py-3 text-sm hover:border-primary">
+          <span className="font-medium">Ăn sáng {fmtDate(tomorrow)}</span>
+          <span><span className="text-xl font-semibold tabular-nums">{bf.adults + bf.children}</span> suất <span className="text-muted-foreground">({bf.adults} người lớn, {bf.children} trẻ em, {bf.rooms} phòng)</span></span>
+          <span className="text-muted-foreground">{breakfast.snapshot ? `Đã gửi bếp lúc ${fmtDateTime(breakfast.snapshot.generatedAt)}` : 'Chưa gửi bếp, máy tự gửi lúc 18:00'}</span>
+          {!!breakfast.changedSinceSnapshot && <span className="font-medium text-warning">{breakfast.changedSinceSnapshot > 0 ? 'Tăng' : 'Giảm'} {Math.abs(breakfast.changedSinceSnapshot)} suất từ lúc gửi</span>}
+        </Link>
+      )}
       {check?.status === 'MERGED' && check.mergedIntoId && <p className="text-sm text-muted-foreground">Bill {check.number} đã gộp vào <Link className="underline" href={`${base}&check=${check.mergedIntoId}`}>bill khác</Link>.</p>}
 
       {/* Máy tính bảng ngang và máy tính nhỏ: 2 cột (bàn | món), hoá đơn xuống dưới; màn rộng: 3 cột */}

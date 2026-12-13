@@ -1,5 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
+import { LOCK_FAULT_LABEL, type LockFaultKind } from '@lc/shared';
 import { useEffect, useState, useTransition } from 'react';
 import type { HkRoom, HkTaskType } from '@/lib/api';
 import { useRealtime } from '@/lib/realtime';
@@ -54,6 +55,11 @@ export function RoomCard({ r, canInspect, propertyId, canLost }: { r: HkRoom; ca
             {r.priority === 1 && <span className="whitespace-nowrap rounded-full bg-gold/15 px-2 py-0.5 text-2xs font-semibold text-gold">Ưu tiên</span>}
             {r.turnover && <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-2xs font-semibold text-destructive">Vừa trả phòng, dọn gấp</span>}
             {r.houseUse && <span className="rounded-full border px-2 py-0.5 text-2xs">Nội bộ</span>}
+            {r.lockFault && (
+              <span className="whitespace-nowrap rounded-full bg-destructive/10 px-2 py-0.5 text-2xs font-semibold text-destructive">
+                Khoá cửa: {LOCK_FAULT_LABEL[r.lockFault.kind as LockFaultKind] ?? r.lockFault.kind}{r.lockFault.batteryPct !== null ? ` ${r.lockFault.batteryPct}%` : ''}
+              </span>
+            )}
           </div>
           <div className="text-xs text-muted-foreground">{r.roomType}</div>
           <div className="mt-1"><QueueBadges r={r} /></div>

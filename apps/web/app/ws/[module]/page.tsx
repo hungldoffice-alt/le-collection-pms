@@ -6,7 +6,7 @@ import type { Me, Property, Workspace } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { EmptyState, Money, PageHeader, Stat } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
-import { canSee, NAV_MODULES, WORKSPACES } from '@/lib/modules';
+import { canSee, NAV_MODULES, WORKSPACE_CORE, WORKSPACES, type NavItem } from '@/lib/modules';
 import { cn } from '@/lib/utils';
 
 /**
@@ -26,7 +26,20 @@ export default async function WorkspacePage({ params, searchParams }: { params: 
     throw e;
   });
   const mod = NAV_MODULES.find((m) => m.key === ws.nav);
-  const shortcuts = (mod?.items ?? []).filter((i) => !i.href.startsWith('/ws/') && canSee(me, i));
+  const own = `/ws/${ws.slug}`;
+  const shortcuts = (mod?.items ?? []).filter((i) => i.href !== own && (!i.href.startsWith('/ws/') || WORKSPACE_CORE[ws.slug]?.includes(i.href)) && canSee(me, i));
+  // Trang chủ lễ tân: 8 việc chính trước (đúng thứ tự), phần còn lại gom vào "Công cụ mở rộng"
+  const coreList = WORKSPACE_CORE[ws.slug];
+  const core = coreList ? coreList.map((h) => shortcuts.find((i) => i.href === h)).filter((i): i is NavItem => !!i) : shortcuts;
+  const extra = coreList ? shortcuts.filter((i) => !coreList.includes(i.href) && !i.href.startsWith('/ws/')) : [];
+  const tile = (i: NavItem) => (
+    <li key={i.href}>
+      <Link href={i.href.includes('?') ? i.href : `${i.href}?property=${pid}`} className="flex min-h-14 items-center gap-3 rounded-xl border bg-card px-3 text-sm font-medium hover:border-primary">
+        <i.icon className="size-5 shrink-0 text-primary" />
+        {i.label}
+      </Link>
+    </li>
+  );
   const value = (s: Workspace['stats'][number]) => (s.kind === 'money' ? <Money value={s.value} /> : s.kind === 'percent' ? `${s.value}%` : s.value);
 
   return (
@@ -38,7 +51,7 @@ export default async function WorkspacePage({ params, searchParams }: { params: 
         <EmptyState title="Tài khoản không dùng phân hệ này tại cơ sở đã chọn" description="Chọn cơ sở khác hoặc nhờ quản trị gán thêm chức danh." />
       ) : (
         <>
-          <div className={cn('grid grid-cols-2 gap-3', data.stats.length >= 4 ? 'md:grid-cols-4' : 'md:grid-cols-3')}>
+          <div className={cn('mt-2 grid grid-cols-2 gap-3 pt-1', data.stats.length >= 4 ? 'md:grid-cols-4' : 'md:grid-cols-3')}>
             {data.stats.map((s) => (
               <Stat key={s.key} label={s.label} value={value(s)} sub={s.sub} />
             ))}
@@ -53,9 +66,10 @@ export default async function WorkspacePage({ params, searchParams }: { params: 
                 {data.tasks.map((t) => (
                   <li key={t.key}>
                     <Link href={t.href} className="flex min-h-12 items-center gap-3 px-4 py-2.5 hover:bg-muted/60">
-                      <span className={cn('size-2 shrink-0 rounded-full', t.tone === 'warn' ? 'bg-gold' : 'bg-primary')} aria-hidden />
+                      <span className={cn('size-2 shrink-0 rounded-full', t.category === 'URGENT' ? 'bg-destructive' : t.tone === 'warn' ? 'bg-gold' : 'bg-primary')} aria-hidden />
                       <span className="flex-1 text-sm">{t.title}</span>
-                      <span className={cn('rounded-full px-2.5 text-sm font-semibold tabular-nums', t.tone === 'warn' ? 'bg-gold/15 text-gold' : 'bg-muted')}>{t.count}</span>
+                      {t.category === 'URGENT' && <span className="rounded-full bg-destructive/10 px-2 text-2xs font-medium text-destructive">Khẩn</span>}
+                      <span className={cn('rounded-full px-2.5 text-sm font-semibold tabular-nums', t.category === 'URGENT' ? 'bg-destructive/10 text-destructive' : t.tone === 'warn' ? 'bg-gold/15 text-gold' : 'bg-muted')}>{t.count}</span>
                       <ChevronRight className="size-4 text-muted-foreground" />
                     </Link>
                   </li>
@@ -66,20 +80,20 @@ export default async function WorkspacePage({ params, searchParams }: { params: 
         </>
       )}
 
-      {shortcuts.length > 0 && (
+      {core.length > 0 && (
         <section className="space-y-2" aria-labelledby="ws-links">
-          <h2 id="ws-links" className="text-sm font-semibold text-muted-foreground">Màn hình trong phân hệ</h2>
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-            {shortcuts.map(({ href, label, icon: Icon }) => (
-              <li key={href}>
-                <Link href={href.includes('?') ? href : `${href}?property=${pid}`} className="flex min-h-14 items-center gap-3 rounded-xl border bg-card px-3 text-sm font-medium hover:border-primary">
-                  <Icon className="size-5 shrink-0 text-primary" />
-                  {label}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <h2 id="ws-links" className="text-sm font-semibold text-muted-foreground">{coreList ? 'Việc hằng ngày' : 'Màn hình trong phân hệ'}</h2>
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{core.map(tile)}</ul>
         </section>
+      )}
+      {extra.length > 0 && (
+        <details className="group rounded-xl border bg-card">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-sm font-semibold text-muted-foreground [&::-webkit-details-marker]:hidden">
+            Công cụ mở rộng ({extra.length})
+            <ChevronRight className="size-4 transition-transform group-open:rotate-90" />
+          </summary>
+          <ul className="grid grid-cols-2 gap-2 border-t p-3 sm:grid-cols-3 lg:grid-cols-4">{extra.map(tile)}</ul>
+        </details>
       )}
     </div>
   );

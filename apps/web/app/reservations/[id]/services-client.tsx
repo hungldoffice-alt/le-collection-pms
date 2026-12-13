@@ -83,15 +83,17 @@ export function NoPostToggle({ resId, value, editable }: { resId: string; value:
   );
 }
 
-/** OTA thu hộ tiền phòng (Expedia Collect, Agoda trả trước…): tiền phòng vào folio "OTA thu hộ" để chuyển công nợ OTA */
+/** OTA thu hộ / công ty, đại lý trả tiền phòng (Expedia Collect, Agoda trả trước, khách đoàn công ty…): tiền phòng vào folio "OTA thu hộ" để chuyển công nợ */
 export function OtaCollectToggle({ resId, value, editable }: { resId: string; value: boolean; editable: boolean }) {
   const { act, pending, err } = useAct();
   return (
     <span className="inline-flex flex-col items-end gap-0.5">
       <label className="inline-flex items-center gap-2">
-        <input type="checkbox" className="size-4" checked={value} disabled={!editable || pending} onChange={(e) => act(() => updateReservation(resId, { otaCollect: e.target.checked }))} />
-        {value ? 'OTA đã thu tiền phòng' : 'Khách trả tiền phòng'}
+        {/* Rà giao diện 13/12: nhãn cố định, tích = khách trả; bỏ tích = công ty / đại lý / OTA trả (tiền phòng vào folio riêng) */}
+        <input type="checkbox" className="size-4" checked={!value} disabled={!editable || pending} onChange={(e) => act(() => updateReservation(resId, { otaCollect: !e.target.checked }))} />
+        Khách trả tiền phòng
       </label>
+      {value && <span className="text-xs text-muted-foreground">Công ty / đại lý trả: tiền phòng vào folio riêng</span>}
       {err && <span role="alert" className="text-xs text-destructive">{err}</span>}
     </span>
   );

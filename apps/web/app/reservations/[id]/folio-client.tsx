@@ -1,7 +1,8 @@
 'use client';
 import { useCan } from '@/components/pms/access';
 import { useConfirm } from '@/components/pms/confirm';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useRouter } from 'next/navigation';
 import { ChevronDown } from 'lucide-react';
 import { vnd, type FolioDetail } from '@/lib/api';
@@ -9,7 +10,7 @@ import { Money } from '@/components/pms/layout';
 import { dm } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { addCharge, addPayment, folioDetail, folioLoyalty, fxAdjust, transferItems, voidLine, voidPayment, type FolioLoyalty } from '../actions';
+import { addCharge, addPayment, folioDetail, folioLoyalty, folioVietQr, fxAdjust, transferItems, voidLine, voidPayment, type FolioLoyalty } from '../actions';
 import { useDiscardGuard, useUnsavedChanges } from '@/components/pms/unsaved';
 const FX = ['USD', 'EUR', 'AUD', 'KRW', 'JPY', 'CNY'];
 const FX_METHODS = ['CASH', 'CARD', 'BANK_TRANSFER'];
@@ -19,9 +20,9 @@ const DEPTS = [['MINIBAR', 'Minibar'], ['LAUNDRY', 'Giặt là'], ['TRANSFER', '
 const METHOD_LABEL = Object.fromEntries(METHODS) as Record<string, string>;
 
 /** Folio của đặt phòng: xem phát sinh, thanh toán; ghi thêm dịch vụ và thu tiền. */
-export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], depositAllowed = false }: { folioId: string; resId: string; label: string; open: boolean; others?: { id: string; label: string }[]; depositAllowed?: boolean }) {
+export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], depositAllowed = false, locked = false, defaultOpen = false }: { folioId: string; resId: string; label: string; open: boolean; others?: { id: string; label: string }[]; depositAllowed?: boolean; /** Đặt phòng đã trả phòng: khoá huỷ, chuyển dòng (rà giao diện 13/12) */ locked?: boolean; /** Mở sẵn (ngăn xem nhanh folio) */ defaultOpen?: boolean }) {
   const router = useRouter();
-  const [show, setShow] = useState(false);
+  const [show, setShow] = useState(defaultOpen);
   const [f, setF] = useState<FolioDetail | null>(null);
   const [err, setErr] = useState('');
   // khoá chống ghi trùng: giữ nguyên khi bấm lại (mạng chậm, bấm hai lần), đổi sau mỗi lần ghi thành công
@@ -46,6 +47,11 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
       if (x.error) setErr(x.error);
       else setF(x.data ?? null);
     });
+  // Mở sẵn trong ngăn xem nhanh: tải ngay khi hiện
+  useEffect(() => {
+    if (defaultOpen) load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const toggle = async () => {
     if (show && !(await discard(!!(pay.amount || pay.foreignAmount || pay.reference || chg.gross || chg.description), `Folio ${label}`))) return;
     if (show) { setPay((p) => ({ ...p, amount: '', foreignAmount: '', vndAmount: '', reference: '' })); setChg((c) => ({ ...c, gross: '', description: '' })); }
@@ -63,6 +69,8 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
       if (d.data) setF(d.data);
       router.refresh();
     });
+  // Số còn phải thu đúng bằng số dư folio (VietQR một chạm)
+  const due = f && /^-?\d+$/.test(String(f.totals.balance)) ? BigInt(String(f.totals.balance)) : 0n;
 
   return (
     <section className="rounded-xl border bg-card">
@@ -73,13 +81,17 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
       {show && (
         <div className="space-y-4 border-t p-4">
           {!f ? (
-            <p className="text-sm text-muted-foreground">{err || 'Đang tải…'}</p>
+            err ? <p className="text-sm text-destructive">{err}</p> : (
+              <div className="space-y-2" role="status" aria-label="Đang tải folio">
+                {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-7 w-full" />)}
+              </div>
+            )
           ) : (
             <>
               <table className="w-full text-sm">
                 <tbody>
                   {f.lines.map((l) => {
-                    const can = isOpen && (canVoid || canMove) && l.type === 'CHARGE' && !l.cancelled;
+                    const can = isOpen && !locked && (canVoid || canMove) && l.type === 'CHARGE' && !l.cancelled;
                     return (
                       <tr key={l.id} className={cn('border-b last:border-0', l.cancelled && 'text-muted-foreground line-through')}>
                         <td className="w-8 py-1.5">{can && <input type="checkbox" className="size-4" aria-label={`Chọn ${l.description}`} checked={sel.has('L' + l.id)} onChange={() => pick('L' + l.id)} />}</td>
@@ -90,7 +102,7 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                     );
                   })}
                   {f.payments.map((p) => {
-                    const can = isOpen && (canVoid || canMove) && !p.reversalOfId && !p.cancelled;
+                    const can = isOpen && !locked && (canVoid || canMove) && !p.reversalOfId && !p.cancelled;
                     return (
                       <tr key={p.id} className={cn('border-b text-success last:border-0', p.cancelled && 'text-muted-foreground line-through')}>
                         <td className="w-8 py-1.5">{can && <input type="checkbox" className="size-4" aria-label="Chọn khoản thu" checked={sel.has('P' + p.id)} onChange={() => pick('P' + p.id)} />}</td>
@@ -131,6 +143,18 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                 </div>
               )}
               <div className="flex justify-between border-t pt-2 text-sm font-medium"><span>Số dư</span><Money value={String(f.totals.balance)} /></div>
+              {locked && isOpen && <p className="text-xs text-muted-foreground">Khách đã trả phòng: không huỷ, chuyển dòng ở đây. Cần điều chỉnh thì nhờ kế toán giảm trừ.</p>}
+              {isOpen && canPay && due > 0n && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
+                  <span>Còn phải thu <span className="font-semibold tabular-nums">{vnd(String(due))} ₫</span></span>
+                  <button type="button" className={ui.primary} disabled={pending} onClick={() => start(async () => {
+                    setErr('');
+                    const r = await folioVietQr(folioId);
+                    if (r.error || !r.data) return setErr(r.error ?? 'Không tạo được mã VietQR');
+                    window.open(`/pay/${r.data.paymentRef}`, '_blank', 'noopener');
+                  })}>Thanh toán VietQR</button>
+                </div>
+              )}
               {f.einvoice && (
                 <div className="flex justify-between text-xs text-muted-foreground">
                   <span>Hoá đơn điện tử</span>

@@ -1,5 +1,5 @@
 'use client';
-import { fmtDate } from '@lc/shared';
+import { fmtDate, ROOM_FLAG_LABEL, type RoomFlag } from '@lc/shared';
 import { useConfirm } from '@/components/pms/confirm';
 import { useCheckIn } from '@/components/pms/check-in';
 import Link from 'next/link';
@@ -58,6 +58,9 @@ export function RoomMap({ floors, propertyId, businessDate, access }: { floors: 
   );
 }
 
+/** Cờ trên ô phòng (rà giao diện 13/12): VIP, còn nợ, thiếu khai báo lưu trú */
+const FLAG_TONE: Record<RoomFlag, string> = { VIP: 'bg-gold-soft text-[#7A5A14]', BALANCE: 'bg-warning/10 text-warning ring-1 ring-inset ring-warning/25', RESIDENCE: 'bg-destructive/10 text-destructive ring-1 ring-inset ring-destructive/25' };
+
 function Tile({ r, onOpen }: { r: HotelStatusRoom; onOpen: () => void }) {
   const arriving = r.frontStatus === 'ARRIVAL' || r.frontStatus === 'DUE_OUT_ARRIVAL';
   return (
@@ -81,6 +84,13 @@ function Tile({ r, onOpen }: { r: HotelStatusRoom; onOpen: () => void }) {
         </span>
       </span>
       <span className="truncate text-[11px] text-muted-foreground">{r.roomType}</span>
+      {r.flags && r.flags.length > 0 && (
+        <span className="mt-1 flex flex-wrap gap-1">
+          {r.flags.map((f) => (
+            <span key={f} className={cn('rounded px-1 text-[10px] font-semibold leading-4', FLAG_TONE[f])}>{ROOM_FLAG_LABEL[f]}</span>
+          ))}
+        </span>
+      )}
       <span className="mt-auto block space-y-0.5 pt-2 text-xs">
         {r.frontStatus !== 'VACANT' && <span className={cn('block font-medium', r.frontStatus === 'OUT_OF_ORDER' ? 'text-room-ooo' : r.inHouse ? 'text-room-occupied' : 'text-foreground')}>{FRONT_VI[r.frontStatus]}</span>}
         {r.guest && <span className="block truncate">{r.guest}</span>}

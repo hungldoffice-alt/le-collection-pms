@@ -216,9 +216,16 @@ export class AddSharerDto {
   @IsOptional() @IsBoolean() ownFolio?: boolean;
 }
 
+/** Rà giao diện 13/12: huỷ trả phòng ghi lý do vào nhật ký (màn hình bắt buộc; nút Hoàn tác trên thông báo gửi lý do mặc định) */
+export class UndoCheckOutDto {
+  @IsOptional() @IsString() @MaxLength(300) reason?: string;
+}
+
 export class CheckInDto {
   /** Phòng chưa sạch mà vẫn cho khách vào (khách VIP đến sớm…): bắt buộc lý do, quyền FO.CHECKIN.DIRTY */
   @IsOptional() @IsString() @MaxLength(300) dirtyReason?: string;
+  /** Rà giao diện 13/12: CHECKIN_ID_GUARD=on mà còn người thiếu số giấy tờ: quản lý ca (FO.CHECKIN.DIRTY) ghi lý do để cho nhận */
+  @IsOptional() @IsString() @MaxLength(300) idReason?: string;
 }
 
 /** Giới hạn bán vượt cho một hạng phòng trong khoảng ngày [from, to) */

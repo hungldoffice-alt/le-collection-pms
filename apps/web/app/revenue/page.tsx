@@ -8,6 +8,8 @@ import { dmy } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { RateGrid } from './grid';
+import Link from 'next/link';
+import { Alert } from '@/components/ui/alert';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const addDays = (s: string, n: number) => new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -27,10 +29,17 @@ export default async function RevenuePage({ searchParams }: { searchParams: { pr
   const canEdit = me.roles.some((r) => r.role === 'ADMIN' || (['MANAGER', 'SALES'].includes(r.role) && (r.propertyId === null || r.propertyId === prop.id)));
   const link = (o: Record<string, string>) => `/revenue?${new URLSearchParams({ property: prop.id, from, days: String(days), ...(cal.ratePlanId ? { plan: cal.ratePlanId } : {}), ...o }).toString()}`;
 
+  // Rà giao diện 13/12: cảnh báo chênh giá OTA (Phase 110) hiện ngay trên lịch giá; không có quyền RM.PARITY thì bỏ qua
+  const parity = await api<{ id: string; diffBp: number; status: string }[]>(`/properties/${prop.id}/parity/alerts`).then((x) => x.filter((a) => a.status === 'OPEN' && a.diffBp > 0), () => [] as { id: string; diffBp: number }[]);
   return (
     <div className="space-y-4">
       <PageHeader title="Lịch giá và giới hạn bán" meta={`${prop.name} · ngày kinh doanh ${dmy(bd)}`} description="Số phòng còn bán, giá mỗi đêm (đã gồm phí phục vụ và VAT) và giới hạn bán theo ngày. Đặt phòng online bị chặn khi vi phạm giới hạn; lễ tân vẫn tạo được nhưng thấy cảnh báo." />
       <PropertyChips items={allowed} active={prop.id} href={(id) => `/revenue?property=${id}`} />
+      {parity.length > 0 && (
+        <Alert variant="warning" title={`${parity.length} cảnh báo: OTA đang rẻ hơn giá đặt trực tiếp`}>
+          Chênh nhiều nhất {Math.max(...parity.map((a) => a.diffBp)) / 100}%. <Link className="font-medium underline underline-offset-2" href={`/revenue/parity?property=${prop.id}`}>Xem bảng so giá</Link> để chỉnh giá web hoặc báo đối tác.
+        </Alert>
+      )}
       <form className="flex flex-wrap items-end gap-2" action="/revenue">
         <input type="hidden" name="property" value={prop.id} />
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">Từ ngày<DateInput name="from" defaultValue={from} className={cn(ui.input, "w-40")} /></label>

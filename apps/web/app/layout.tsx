@@ -84,7 +84,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   {current && <BusinessDate date={current.businessDate} />}
                   <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
                     <CommandPalette me={me} propertyId={current?.id ?? null} searchIn={(current ? [current] : mine).filter((p) => !p.kind || hasRooms(p.kind)).map(({ id, name, businessDate }) => ({ id, name, businessDate }))} />
-                    <QuickCreate me={me} />
+                    <QuickCreate me={me} propertyId={current?.id ?? null} chainWide={!current && mine.length > 1} />
                     <InboxBell propertyIds={(current ? [current] : mine).map((p) => p.id)} />
                     <UserMenu name={user} />
                   </div>

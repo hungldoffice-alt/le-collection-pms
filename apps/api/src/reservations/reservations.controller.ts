@@ -2,7 +2,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Sensitive, Perm } from '../auth/decorators';
 import { Role } from '@lc/db';
 import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
-import { OverbookDto, OverbookLimitDto, WalkDto, WalkPlanDto, AddSharerDto, CheckInDto, CancelReservationDto, ChangeDatesDto, ConfirmWaitlistDto, CopyReservationDto, ExtraBedDto, WaitlistDto, CreateReservationDto, ListReservationsQuery, MoveRoomDto, NoShowDto, FeeQuery, SetRateDto, UpdateReservationDto } from './dto';
+import { OverbookDto, OverbookLimitDto, UndoCheckOutDto, WalkDto, WalkPlanDto, AddSharerDto, CheckInDto, CancelReservationDto, ChangeDatesDto, ConfirmWaitlistDto, CopyReservationDto, ExtraBedDto, WaitlistDto, CreateReservationDto, ListReservationsQuery, MoveRoomDto, NoShowDto, FeeQuery, SetRateDto, UpdateReservationDto } from './dto';
 import { AddFolioDto, CheckOutDto } from '../folio/dto';
 import { FrontDeskService } from './front-desk.service';
 import { DashboardService } from './dashboard.service';
@@ -234,7 +234,7 @@ export class ReservationsController {
   @Post('reservations/:id/check-in')
   @Perm('FO.CHECKIN')
   checkIn(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CheckInDto, @CurrentUser() u?: AuthUser) {
-    return this.reservations.checkIn(id, u?.username, { user: u, dirtyReason: dto?.dirtyReason });
+    return this.reservations.checkIn(id, u?.username, { user: u, dirtyReason: dto?.dirtyReason, idReason: dto?.idReason });
   }
 
   @Allow(R.FRONT, 'reservation')
@@ -263,8 +263,8 @@ export class ReservationsController {
   @Allow([Role.MANAGER], 'reservation')
   @Post('reservations/:id/undo-check-out')
   @Perm('FO.CHECKOUT.UNDO')
-  undoCheckOut(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u?: AuthUser) {
-    return this.reservations.undoCheckOut(id, u?.username);
+  undoCheckOut(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UndoCheckOutDto, @CurrentUser() u?: AuthUser) {
+    return this.reservations.undoCheckOut(id, u?.username, dto?.reason?.trim() || undefined);
   }
 
   /** Tape Chart: GET /properties/LE_JARDIN/grid?from=2026-12-20&to=2026-12-27 */

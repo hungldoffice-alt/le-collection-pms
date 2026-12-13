@@ -1,4 +1,4 @@
-import { Grid3x3, FileSignature, WashingMachine, Hourglass, Droplets, Shuffle, ChartPie, FileLock2, Link2, BadgeAlert, BookLock, CalendarClock, Shirt, Award, HeartPulse, Network, ListOrdered, CookingPot, Coffee, ShoppingBasket, Fingerprint, Workflow, ClipboardCheck, PhoneCall, Shrink, CloudRainWind, Fuel, PiggyBank, ArrowLeftRight, Percent, Radar, SearchCheck, Split, Zap, BarChart3, Wrench, Sunrise, Target, AlarmClock, FileOutput, Hammer, NotebookPen, ShieldPlus, Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
+import { Grid3x3, FileSignature, WashingMachine, Hourglass, Droplets, Shuffle, ChartPie, FileLock2, Link2, BadgeAlert, BookLock, CalendarClock, Shirt, Award, HeartPulse, Network, ListOrdered, CookingPot, Coffee, ShoppingBasket, Fingerprint, Workflow, ClipboardCheck, PhoneCall, Shrink, Fuel, PiggyBank, ArrowLeftRight, Percent, Radar, SearchCheck, Split, Zap, BarChart3, Wrench, Sunrise, Target, AlarmClock, FileOutput, Hammer, NotebookPen, ShieldPlus, Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
 import { permImplies } from './perm';
 import type { Me } from './api';
 
@@ -43,11 +43,8 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/front-desk', label: 'Quầy lễ tân', icon: LampDesk, roles: [FO, MG, AC] },
       { href: '/tape-chart', label: 'Lịch phòng', icon: ChartGantt, roles: [FO, MG, HK, AC, SA, VW] },
       { href: '/reservations', label: 'Đặt phòng', icon: CalendarCheck, roles: [FO, MG, SA, AC, VW] },
-      { href: '/overbook', label: 'Bán vượt', icon: CalendarPlus, roles: [FO, MG, SA] },
       { href: '/no-show-risk', label: 'Khách có thể không đến', icon: PhoneCall, roles: [FO, MG, SA], perm: 'FO.RES.RECONFIRM' },
-      { href: '/force-majeure', label: 'Bất khả kháng (bão, huỷ chuyến)', icon: CloudLightning, roles: [FO, MG, AC] },
-      { href: '/business-interruption', label: 'Bản tin bão, mất điện, thiệt hại', icon: CloudRainWind, roles: [FO, MG, AC], perm: 'BI.DISRUPTION' },
-      { href: '/upsell', label: 'Mời nâng hạng phòng', icon: ArrowBigUpDash, roles: [FO, MG, SA] },
+      { href: '/force-majeure', label: 'Sự cố & bất khả kháng', icon: CloudLightning, roles: [FO, MG, AC] },
       { href: '/guests', label: 'Khách hàng', icon: BookUser, roles: [FO, MG, SA] },
       { href: '/hotel-status', label: 'Sơ đồ phòng', icon: LayoutGrid, roles: [FO, MG, HK, VW] },
       { href: '/ws/cashier', label: 'Thu ngân', icon: Banknote, roles: [FO, MG, AC] },
@@ -57,10 +54,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/announcements', label: 'Phát thông báo ra loa', icon: Megaphone, roles: [FO, MG, HK, FNB], perm: 'SYS.ANNOUNCE' },
       { href: '/messages', label: 'Tin nhắn khách', icon: MessagesSquare, roles: [FO, MG, SA] },
       { href: '/transfers', label: 'Đưa đón sân bay, bến tàu', icon: CarFront, roles: [FO, MG, AC] },
-      { href: '/transfers/fleet', label: 'Đội xe, công tơ, nhiên liệu', icon: Fuel, roles: [FO, MG, AC] },
-      { href: '/reviews', label: 'Đánh giá khách', icon: Star, roles: [FO, MG, SA, VW] },
-      { href: '/reviews/hub', label: 'Trung tâm danh tiếng', icon: Radar, roles: [FO, MG, SA, VW] },
-      { href: '/package-entitlements', label: 'Gói liên cơ sở', icon: PackagePlus, roles: [FO, MG, SPA, FNB, AC] },
+      { href: '/reviews', label: 'Đánh giá & uy tín', icon: Star, roles: [FO, MG, SA, VW] },
       { href: '/guest-services', label: 'Dịch vụ, thất lạc', icon: Luggage, roles: [FO, MG, HK] },
       { href: '/residence', label: 'Khai báo lưu trú', icon: IdCard, roles: [FO, MG] },
     ],
@@ -104,6 +98,9 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/sales/affiliates', label: 'Cộng tác viên giới thiệu, hoa hồng', icon: Link2, roles: [SA, MG, AC] },
       { href: '/sales/econtracts', label: 'Hợp đồng điện tử ký số', icon: FileSignature, roles: [SA, MG, AC] },
       { href: '/rates', label: 'Giá, gói, dịch vụ', icon: Tags, roles: [SA, MG, FO, AC, HK] },
+      { href: '/overbook', label: 'Bán vượt', icon: CalendarPlus, roles: [FO, MG, SA] },
+      { href: '/upsell', label: 'Mời nâng hạng phòng', icon: ArrowBigUpDash, roles: [FO, MG, SA] },
+      { href: '/package-entitlements', label: 'Gói liên cơ sở', icon: PackagePlus, roles: [FO, MG, SPA, FNB, AC] },
       { href: '/revenue', label: 'Lịch giá, giới hạn bán', icon: CalendarCog, roles: [SA, MG, FO, AC] },
       { href: '/revenue/yield', label: 'Giá theo công suất', icon: TrendingUp, roles: [SA, MG, FO] },
       { href: '/revenue/compset', label: 'Giá đối thủ, chỉ số ARI', icon: BarChart3, roles: [MG], perm: 'RM.COMPSET' },
@@ -190,6 +187,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/capex', label: 'Dự án cải tạo, trước khai trương', icon: Hammer, roles: [AC, MG] },
       { href: '/opening', label: 'Khai trương cơ sở mới', icon: Sunrise, roles: [MG, AC, HR, SA] },
       { href: '/property-costs', label: 'Thuê mặt bằng, điện nước', icon: Building2, roles: [AC, MG] },
+      { href: '/transfers/fleet', label: 'Đội xe, công tơ, nhiên liệu', icon: Fuel, roles: [FO, MG, AC] },
       { href: '/owners', label: 'Chủ sở hữu, quyết toán', icon: KeyRound, roles: [AC, MG] },
       { href: '/reports', label: 'Trung tâm báo cáo', icon: FileChartColumn, roles: [AC, MG, VW, SA, FO] },
     ],
@@ -320,7 +318,20 @@ export function homeFor(me: Pick<Me, 'roles'> | null): string | null {
   return '/me';
 }
 
-export const isActive = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
+/** Trang đã gộp vào một mục menu (rà giao diện 13/12): đường dẫn cũ vẫn mở được, menu sáng mục gộp */
+const MERGED: Record<string, string> = { '/reviews/hub': '/reviews', '/business-interruption': '/force-majeure' };
+const merged = (path: string) => Object.entries(MERGED).find(([from]) => path === from || path.startsWith(`${from}/`))?.[1] ?? path;
+export const isActive = (path: string, href: string) => {
+  if (href === '/') return path === '/';
+  if (MERGED[href]) return path === href || path.startsWith(`${href}/`);
+  const p = merged(path);
+  return p === href || p.startsWith(`${href}/`) || path === href || path.startsWith(`${href}/`);
+};
+
+/** Trang chủ lễ tân: 8 việc chính hằng ngày; các màn hình khác gom vào "Công cụ mở rộng" */
+export const WORKSPACE_CORE: Record<string, string[]> = {
+  fo: ['/front-desk', '/tape-chart', '/hotel-status', '/reservations', '/ws/cashier', '/residence', '/requests', '/night-audit'],
+};
 
 /** Phân hệ của trang đang mở: ưu tiên phân hệ đã chọn gần nhất nếu trang nằm ở nhiều phân hệ */
 export function activeModule(mods: NavModule[], path: string, preferred?: string | null) {
