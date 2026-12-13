@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { BedDouble, Bell, Building2, CalendarDays, Check, ChevronDown, CornerDownLeft, History, LayoutGrid, Loader2, LogOut, Plus, Search, ShieldCheck, Sparkles, UserRound } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { PropertyTag, propertyStyle } from '@/components/pms/property';
+import { propertyStyle } from '@/components/pms/property';
 import { propertyLogo } from '@/components/pms/brand';
 import { StatusBadge } from '@/components/pms/status';
 import { useCan } from '@/components/pms/access';
@@ -15,6 +15,7 @@ import type { InboxItem, Me } from '@/lib/api';
 import { canSee, QUICK_CREATE, visibleModules, type MenuAccess } from '@/lib/modules';
 import { propertyParam } from '@/lib/property-pages';
 import { cn } from '@/lib/utils';
+import { ALERT_CATEGORIES, ALERT_CATEGORY_LABEL, nightAuditLagDays, PROPERTY_SEARCH_TAG } from '@lc/shared';
 import { logoutAction } from '@/app/login/actions';
 import { inboxAction, searchAction, setPropertyAction, type SearchHit } from '@/app/shell-actions';
 
@@ -71,7 +72,7 @@ export function PropertySwitcher({ properties, current, chain, wanted = '' }: { 
     <DropdownMenu>
       <DropdownMenuTrigger className={cn(btn, 'min-w-0 max-w-[11rem] border border-border bg-card sm:max-w-[16rem]', pending && 'opacity-60')} aria-label="Chọn cơ sở làm việc">
         {st ? <span className={cn('size-2.5 shrink-0 rounded-full ring-2 ring-white', st.dot)} aria-hidden /> : <Building2 className="size-4 shrink-0" />}
-        <span className="truncate">{cur ? propertyStyle(cur.id).short || cur.name : 'Toàn chuỗi'}</span>
+        <span className="truncate">{cur ? propertyStyle(cur.id).short || cur.name : 'Tất cả cơ sở'}</span>
         <ChevronDown className="size-3.5 shrink-0 opacity-70" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-64">
@@ -79,7 +80,7 @@ export function PropertySwitcher({ properties, current, chain, wanted = '' }: { 
         {chain && (
           <DropdownMenuItem onSelect={() => pick('')} className="gap-2.5">
             <Building2 className="text-muted-foreground" />
-            <span className="flex-1">Toàn chuỗi</span>
+            <span className="flex-1">Tất cả cơ sở</span>
             {!cur && <Check className="text-primary" />}
           </DropdownMenuItem>
         )}
@@ -99,20 +100,23 @@ export function PropertySwitcher({ properties, current, chain, wanted = '' }: { 
 /** Ngày kinh doanh của cơ sở đang chọn (chỉ đổi sau Kiểm toán đêm), khác ngày lịch thì đổi màu nhắc. */
 export function BusinessDate({ date: raw }: { date: string }) {
   const date = raw.slice(0, 10);
-  const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
-  const behind = date < today;
+  // Tính sau khi trang đã hiện (không dùng giờ lúc dựng trang trên máy chủ, tránh lệch giao diện)
+  const [lag, setLag] = useState(0);
+  useEffect(() => setLag(nightAuditLagDays(date)), [date]);
   return (
-    <span className={cn('hidden h-7 items-center gap-1.5 rounded-full px-2.5 text-xs md:inline-flex', behind ? 'bg-warning/10 text-warning' : 'bg-muted text-muted-foreground')} title={behind ? 'Ngày kinh doanh chưa qua Kiểm toán đêm' : 'Ngày kinh doanh'}>
+    <span className={cn('hidden h-7 items-center gap-1.5 rounded-full px-2.5 text-xs md:inline-flex', lag ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground')} title={lag ? `Trễ Kiểm toán đêm ${lag} ngày` : 'Ngày kinh doanh'}>
       <CalendarDays className="size-3.5" />
       <span className="tabular-nums">{fmtDate(date)}</span>
+      {lag > 0 && <span className="font-medium">· trễ {lag} ngày</span>}
     </span>
   );
 }
 
 /** Nút "+ Mới": tạo nhanh các chứng từ hay dùng theo vai trò */
-export function QuickCreate({ me }: { me: Access }) {
+export function QuickCreate({ me, propertyId = null, chainWide = false }: { me: Access; propertyId?: string | null; chainWide?: boolean }) {
   const items = QUICK_CREATE.filter((i) => canSee(me, i));
   if (!items.length) return null;
+  const st = propertyId ? propertyStyle(propertyId) : null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className={cn(btn, 'bg-primary px-3 text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground')} aria-label="Tạo mới">
@@ -121,6 +125,17 @@ export function QuickCreate({ me }: { me: Access }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
         <DropdownMenuLabel>Tạo nhanh</DropdownMenuLabel>
+        {/* Rà giao diện 13/12: nói rõ chứng từ sẽ tạo cho cơ sở nào để không nhập nhầm cơ sở */}
+        <div className={cn('mx-1 mb-1 flex items-center gap-2 rounded-md px-2 py-1.5 text-xs', st ? cn(st.soft, 'text-foreground') : 'bg-warning/10 text-warning')}>
+          {st && propertyId ? (
+            <>
+              <span className={cn('size-2.5 shrink-0 rounded-full', st.dot)} aria-hidden />
+              <span>Tạo cho <span className="font-semibold">{st.name}</span></span>
+            </>
+          ) : (
+            <span>{chainWide ? 'Đang xem tất cả cơ sở: chọn cơ sở ở bước sau' : 'Chọn cơ sở ở bước sau'}</span>
+          )}
+        </div>
         {items.map(({ href, label, icon: Icon }) => (
           <DropdownMenuItem key={href} asChild>
             <Link href={href}>
@@ -149,29 +164,46 @@ export function InboxBell({ propertyIds }: { propertyIds: string[] }) {
     return () => window.clearInterval(t);
   }, [load, path]);
   const total = items?.reduce((s, i) => s + i.count, 0) ?? 0;
+  const urgent = items?.some((i) => i.category === 'URGENT') ?? false;
   const many = propertyIds.length > 1;
   return (
     <DropdownMenu onOpenChange={(o) => o && load()}>
       <DropdownMenuTrigger className={cn(btn, 'relative w-9 justify-center px-0')} aria-label={total ? `Việc cần làm: ${total}` : 'Việc cần làm'}>
         <Bell className="size-[18px]" />
-        {total > 0 && <span className="absolute right-0.5 top-0.5 min-w-[1.1rem] rounded-full bg-brand-secondary px-1 text-center text-[0.7rem] font-semibold leading-[1.1rem] text-white tabular-nums">{total > 99 ? '99+' : total}</span>}
+        {total > 0 && <span className={cn('absolute right-0.5 top-0.5 min-w-[1.1rem] rounded-full px-1 text-center text-[0.7rem] font-semibold leading-[1.1rem] text-white tabular-nums', urgent ? 'bg-destructive' : 'bg-brand-secondary')}>{total > 99 ? '99+' : total}</span>}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80">
         <DropdownMenuLabel>Việc cần làm</DropdownMenuLabel>
         {items === null && <p className="px-2 py-3 text-sm text-muted-foreground">Đang tải...</p>}
         {items?.length === 0 && <p className="px-2 py-3 text-sm text-muted-foreground">Không có việc nào đang chờ bạn.</p>}
-        {items?.map((i) => (
-          <DropdownMenuItem key={`${i.propertyId}-${i.key}`} asChild>
-            <Link href={i.href} className="items-start gap-2.5 py-2">
-              <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', i.tone === 'warn' ? 'bg-brand-gold' : 'bg-primary')} aria-hidden />
-              <span className="flex-1">
-                <span className="block leading-snug">{i.title}</span>
-                {many && <span className="text-xs text-muted-foreground">{propertyStyle(i.propertyId).name}</span>}
-              </span>
-              <span className="rounded-full bg-muted px-2 text-xs font-semibold tabular-nums">{i.count}</span>
-            </Link>
-          </DropdownMenuItem>
-        ))}
+        {/* Rà giao diện 13/12: chia nhóm Khẩn cấp / Vận hành / Hệ thống; mục cấp chuỗi (sự cố kết nối) chỉ hiện một lần */}
+        {items && ALERT_CATEGORIES.map((cat) => {
+          let chainShown = false;
+          const list = items.filter((i) => (i.category ?? (i.tone === 'warn' ? 'URGENT' : 'OPS')) === cat).filter((i) => {
+            if (i.key !== 'integration') return true;
+            if (chainShown) return false;
+            chainShown = true;
+            return true;
+          });
+          if (!list.length) return null;
+          return (
+            <div key={cat} role="group" aria-label={ALERT_CATEGORY_LABEL[cat]}>
+              <div className={cn('px-2 pb-0.5 pt-2 text-2xs font-semibold', cat === 'URGENT' ? 'text-destructive' : 'text-muted-foreground')}>{ALERT_CATEGORY_LABEL[cat]}</div>
+              {list.map((i) => (
+                <DropdownMenuItem key={`${i.propertyId}-${i.key}`} asChild>
+                  <Link href={i.href} className="items-start gap-2.5 py-2">
+                    <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', cat === 'URGENT' ? 'bg-destructive' : i.tone === 'warn' ? 'bg-brand-gold' : 'bg-primary')} aria-hidden />
+                    <span className="flex-1">
+                      <span className="block leading-snug">{i.title}</span>
+                      {many && i.key !== 'integration' && <span className="text-xs text-muted-foreground">{propertyStyle(i.propertyId).name}</span>}
+                    </span>
+                    <span className={cn('rounded-full px-2 text-xs font-semibold tabular-nums', cat === 'URGENT' ? 'bg-destructive/10 text-destructive' : 'bg-muted')}>{i.count}</span>
+                  </Link>
+                </DropdownMenuItem>
+              ))}
+            </div>
+          );
+        })}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -460,7 +492,7 @@ export function CommandPalette({ me, propertyId, searchIn }: { me: Access; prope
             e.preventDefault();
             inputRef.current?.focus();
           }}
-          className="inset-0 top-0 flex h-dvh max-h-none flex-col gap-0 rounded-none p-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] sm:bottom-auto sm:right-auto sm:left-1/2 sm:top-[12%] sm:h-auto sm:max-h-[80dvh] sm:max-w-2xl sm:translate-y-0 sm:rounded-xl sm:pb-0 sm:pt-0"
+          className="inset-0 top-0 flex h-dvh max-h-none flex-col gap-0 rounded-none p-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] sm:bottom-auto sm:right-auto sm:left-1/2 sm:top-[12%] sm:h-auto sm:max-h-[80dvh] sm:max-w-2xl sm:translate-y-0 sm:rounded-xl sm:pb-0 sm:pt-0 sm:data-[state=open]:slide-in-from-top-3 sm:data-[state=closed]:slide-out-to-top-2"
         >
           <DialogTitle className="sr-only">Tìm kiếm và lệnh nhanh</DialogTitle>
           <div className="flex items-center gap-2 border-b pl-4 pr-14 sm:pr-12">
@@ -558,6 +590,7 @@ export function CommandPalette({ me, propertyId, searchIn }: { me: Access; prope
                         {isRes ? (
                           <>
                             <span className="flex min-w-0 items-center gap-2">
+                              {pid && <span className={cn('shrink-0 text-xs font-semibold', propertyStyle(pid).text)}>[{PROPERTY_SEARCH_TAG[pid] ?? propertyStyle(pid).short}]</span>}
                               <span className="truncate font-medium"><Mark text={h.guest ?? ''} q={term} /></span>
                               {h.status && <StatusBadge status={h.status} className="shrink-0" />}
                             </span>
@@ -565,7 +598,6 @@ export function CommandPalette({ me, propertyId, searchIn }: { me: Access; prope
                               <span className="font-medium text-foreground/80"><Mark text={h.code ?? ''} q={term} /></span>
                               <span className="tabular-nums">{dmShort(h.checkIn)} → {dmShort(h.checkOut)}</span>
                               {h.rooms && h.rooms.length > 0 && <span>Phòng <Mark text={h.rooms.join(', ')} q={term} /></span>}
-                              {pid && (searchIn.length > 1 || !propertyId) && <PropertyTag id={pid} className="font-normal" />}
                               {h.balance && Number(h.balance) !== 0 && <span className="tabular-nums">Số dư {Number(h.balance).toLocaleString('vi-VN')}</span>}
                             </span>
                           </>

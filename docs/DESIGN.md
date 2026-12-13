@@ -93,6 +93,25 @@ Trạng thái đặt phòng, folio, chứng từ: `<StatusBadge status="CHECKED_
 - **Giảm chuyển động** khi máy yêu cầu (`prefers-reduced-motion`). Chuyển động chỉ để trả lời thao tác: mở sheet, mở hộp thoại.
 - Trang dài có `padding-bottom` đủ cho thanh đáy + ActionBar (đã cấu hình trong `layout.tsx`).
 
+## Chuyển động (rà giao diện 13/12)
+
+Chuyển động chỉ để trả lời thao tác hoặc cho biết trang đang đổi; không có hiệu ứng trang trí tự chạy.
+
+| Token | Giá trị | Dùng ở |
+|---|---|---|
+| `transition` mặc định | 200 ms, `cubic-bezier(0.22, 1, 0.36, 1)` (`ease-brand`) | nút, ô nhập, thẻ, nhãn, mục menu bên (Tailwind `transitionDuration.DEFAULT`, `transitionTimingFunction.DEFAULT`) |
+| Nút bấm | `active:scale-[0.985]` | `buttonVariants`, `ui.primary/ghost/danger/small` |
+| Chuyển trang | `animate-tide-in`: mờ → rõ, trượt lên 4px, 180 ms | `app/template.tsx` bọc nội dung trang |
+| Thanh tiến trình | `.lc-progress` 3px trên cùng | chuyển trang bằng liên kết, mọi server action (đổi cơ sở) |
+| Ngăn trượt | `Sheet` trượt từ phải 220 ms (`duration-220 ease-brand`) | xem nhanh folio, bổ sung giấy tờ khách |
+| Hộp thoại | 220 ms; máy tính giữ dịch -50% để hộp không trôi ngang | `Dialog`, Ctrl+K |
+| Khung chờ | `Skeleton`: dải sáng màu kem `animate-shimmer` | folio đang tải, ngăn bổ sung giấy tờ |
+
+- `prefers-reduced-motion: reduce`: `globals.css` rút mọi animation, transition về 0,01 ms; `Skeleton` và `template` thêm `motion-reduce:animate-none`.
+- Không đặt `will-change: transform` lên khung bao trang: transform giữ lâu làm phần tử `position: fixed` bên trong (thanh thao tác đáy điện thoại) bám theo khung.
+- Không dùng thư viện chuyển động riêng; Tailwind + `tailwindcss-animate` là đủ.
+- Không đặt `loading.tsx` ở gốc `app/`: Next 14 hiện khung chờ cả khi server action làm mới trang (`revalidatePath`), làm thành phần client trên trang mất trạng thái (folio đang mở bị đóng lại sau khi ghi dịch vụ). Khung chờ đặt trong thành phần client tải dữ liệu.
+
 ## Viết chữ trên giao diện
 
 - Tiếng Việt, câu thường (không viết hoa toàn bộ), động từ rõ: "Nhận phòng", "Lưu folio", "Huỷ đặt phòng".

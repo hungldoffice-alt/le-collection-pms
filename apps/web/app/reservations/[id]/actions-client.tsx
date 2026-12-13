@@ -8,6 +8,10 @@ import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Availability, ReservationOverview } from '@/lib/api';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { ChevronDown, Copy, Ellipsis, FileWarning, Printer, ReceiptText, Undo2 } from 'lucide-react';
+import { FolioPanel } from './folio-client';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { addFolio, addSharer, availability, cancelFee, cancelReservation, changeDates, walkReservation, walkOptions, type WalkOptions, checkOut, confirmWaitlist, copyReservation, moveRoom, noShow, reinstate, setExtraBed, setRate, undoCheckOut, updateReservation, type FeeQuote } from '../actions';
@@ -18,7 +22,7 @@ const vnd = (v: string | number) => Number(v).toLocaleString('vi-VN') + ' ₫';
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
 /** Thanh thao tác theo trạng thái; mỗi thao tác sửa đổi mở một hộp thoại (trên điện thoại là bảng trượt từ đáy). */
-export function ReservationActions({ r, sources, segments, openIncidents = 0 }: { r: ReservationOverview; sources: string[]; segments: string[]; openIncidents?: number }) {
+export function ReservationActions({ r, sources, segments, openIncidents = 0, canChargeback = false }: { r: ReservationOverview; sources: string[]; segments: string[]; openIncidents?: number; /** Kế toán, quản lý: hồ sơ khiếu nại thẻ */ canChargeback?: boolean }) {
   const ask = useConfirm();
   const router = useRouter();
   const [open, setOpen] = useState<Kind>(null);
@@ -61,12 +65,64 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0 }: 
   const rate = r.actions.edit && can('FO.RES.RATE');
   const canAddFolio = can('CH.POST');
   const btn = cn(ui.small, 'whitespace-nowrap');
-  const any = Object.values(a).some(Boolean) || rate || canAddFolio;
-  if (!any) return null;
+  const stateActions = a.checkIn || a.checkOut || a.edit || a.moveRoom || a.changeDates || a.confirmWaitlist || a.walk || a.reinstate || a.extraBed || a.share || a.noShow || a.cancel || rate || canAddFolio;
+  const [folioOpen, setFolioOpen] = useState(false);
+  const docs = [
+    { href: `/reservations/${r.id}/proforma`, label: 'Folio tạm tính (pro-forma)' },
+    { href: `/reservations/${r.id}/registration-card?lang=vi`, label: 'Phiếu đăng ký lưu trú, tiếng Việt' },
+    { href: `/reservations/${r.id}/registration-card?lang=en`, label: 'Phiếu đăng ký lưu trú, English' },
+    { href: `/reservations/${r.id}/registration-card?lang=both`, label: 'Phiếu đăng ký lưu trú, song ngữ' },
+    { href: `/reservations/${r.id}/breakfast`, label: 'Phiếu ăn sáng' },
+    ...(BigInt(r.deposit || '0') > 0n ? [{ href: `/reservations/${r.id}/deposit-receipt`, label: 'Phiếu thu cọc' }] : []),
+  ];
+  const more = a.copy || canChargeback || r.status === 'CHECKED_OUT';
 
   return (
     <div className="space-y-2">
-      <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 flex gap-2 overflow-x-auto border-t bg-card/95 px-4 py-3 backdrop-blur sm:static sm:z-auto sm:flex-wrap sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+      {/* Rà giao diện 13/12: thanh thao tác chứng từ ở đầu trang thay cho các liên kết gạch chân cuối thẻ Tiền */}
+      <div className="flex flex-wrap items-center gap-2">
+        {r.folios.length > 0 && <button type="button" className={cn(ui.primary, 'shrink-0 gap-2')} onClick={() => setFolioOpen(true)}><ReceiptText className="size-4" />Mở folio</button>}
+        <DropdownMenu>
+          <DropdownMenuTrigger className={cn(btn, 'gap-2')}><Printer className="size-4" />In chứng từ<ChevronDown className="size-4 text-muted-foreground" /></DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-72">
+            {docs.map((d) => (
+              <DropdownMenuItem key={d.href} asChild><a href={d.href} target="_blank" rel="noopener">{d.label}</a></DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {more && (
+          <DropdownMenu>
+            <DropdownMenuTrigger className={cn(btn, 'w-11 justify-center px-0')} aria-label="Thao tác khác"><Ellipsis className="size-4" /></DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-72">
+              {a.copy && <DropdownMenuItem onSelect={() => setOpen('copy')}><Copy />Nhân bản</DropdownMenuItem>}
+              {canChargeback && <DropdownMenuItem asChild><a href={`/reservations/${r.id}/chargeback`} target="_blank" rel="noopener"><FileWarning />Hồ sơ khiếu nại thẻ</a></DropdownMenuItem>}
+              {r.status === 'CHECKED_OUT' && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>Chỉ quản lý, trong ngày trả phòng</DropdownMenuLabel>
+                  <DropdownMenuItem destructive disabled={!a.undoCheckOut || !!r.einvoiced} onSelect={() => setOpen('undoCheckOut')}>
+                    <Undo2 />
+                    <span className="grid">
+                      Huỷ trả phòng
+                      {r.einvoiced ? <span className="text-xs text-muted-foreground">Đã xuất hoá đơn điện tử: xử lý hoá đơn trước</span> : !r.actions.undoCheckOut ? <span className="text-xs text-muted-foreground">Đã qua ngày kinh doanh trả phòng</span> : !a.undoCheckOut ? <span className="text-xs text-muted-foreground">Cần quyền quản lý</span> : null}
+                    </span>
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
+      <Sheet open={folioOpen} onOpenChange={(o) => { setFolioOpen(o); if (!o) router.refresh(); }}>
+        <SheetContent wide>
+          <SheetHeader>
+            <SheetTitle>Folio {r.code}</SheetTitle>
+            <SheetDescription>{r.guest.fullName}. Thu tiền, ghi dịch vụ, chuyển dòng ngay tại đây.</SheetDescription>
+          </SheetHeader>
+          {r.folios.map((f) => <FolioPanel key={f.id} folioId={f.id} resId={r.id} label={f.label} open={f.status === 'OPEN'} others={r.folios.filter((o) => o.id !== f.id && o.status === 'OPEN').map((o) => ({ id: o.id, label: o.label }))} depositAllowed={r.status === 'CONFIRMED' || r.status === 'TENTATIVE'} locked={r.status === 'CHECKED_OUT'} defaultOpen />)}
+        </SheetContent>
+      </Sheet>
+      {stateActions && <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 flex gap-2 overflow-x-auto border-t bg-card/95 px-4 py-3 backdrop-blur sm:static sm:z-auto sm:flex-wrap sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
         {a.checkIn && (ciState.ready || ciState.override ? (
           <button className={cn(ui.primary, 'shrink-0', !ciState.ready && 'bg-brand-secondary hover:bg-brand-secondary/90')} disabled={pending} onClick={async () => { const x = await ci.run(r.id, `${r.code} · ${r.guest.fullName}`, arrivalRooms); if (x) run(async () => x, 'Đã nhận phòng'); }}>
             {ciState.ready ? 'Nhận phòng' : 'Nhận phòng chưa sạch'}
@@ -75,7 +131,6 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0 }: 
           <button className={cn(ui.primary, 'shrink-0')} disabled title="Phòng chưa sạch: đợi buồng phòng báo sạch hoặc đổi phòng">Chờ phòng sạch</button>
         ))}
         {a.checkOut && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={() => setOpen('checkOut')}>Trả phòng</button>}
-        {a.undoCheckOut && <button className={btn} onClick={() => setOpen('undoCheckOut')}>Huỷ trả phòng</button>}
         {canAddFolio && (r.status === 'CHECKED_IN' || r.status === 'CONFIRMED' || r.status === 'TENTATIVE') && <button className={btn} onClick={() => setOpen('folio')}>Mở thêm folio</button>}
         {a.edit && <button className={btn} onClick={() => setOpen('edit')}>Sửa thông tin</button>}
         {a.moveRoom && <button className={btn} onClick={() => setOpen('move')}>Đổi phòng</button>}
@@ -86,10 +141,9 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0 }: 
         {a.reinstate && <button className={cn(ui.primary, 'shrink-0')} onClick={() => setOpen('reinstate')}>Khôi phục</button>}
         {a.extraBed && <button className={btn} onClick={() => setOpen('extraBed')}>Giường phụ</button>}
         {a.share && <button className={btn} onClick={() => setOpen('share')}>Thêm khách ở chung</button>}
-        {a.copy && <button className={btn} onClick={() => setOpen('copy')}>Nhân bản</button>}
         {a.noShow && <button className={btn} onClick={() => setOpen('noShow')}>Không đến</button>}
         {a.cancel && <button className={cn(btn, 'text-destructive')} onClick={() => setOpen('cancel')}>Huỷ đặt phòng</button>}
-      </div>
+      </div>}
       {!open && err && <p role="alert" className="text-sm text-destructive">{err}</p>}
       {msg && <p className="text-sm text-success">{msg}</p>}
 
@@ -106,7 +160,7 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0 }: 
           {open === 'share' && <ShareForm r={r} pending={pending} onSave={(body) => run(() => addSharer(r.id, body), 'Đã thêm khách ở chung')} />}
           {open === 'noShow' && <FeeForm id={r.id} kind="NO_SHOW" title="Khách không đến" description="Đánh dấu không đến và nhả toàn bộ đêm phòng. Phí không đến ghi vào folio của đặt phòng." label="Ghi chú" min={0} cta="Xác nhận không đến" pending={pending} onSave={(reason, fee) => run(() => noShow(r.id, reason || undefined, fee), 'Đã đánh dấu không đến')} />}
           {open === 'checkOut' && <CheckOutForm r={r} pending={pending} openIncidents={openIncidents} onSave={async (payments, ack) => { if (await ask({ action: 'fo.checkout', subject: `${r.code} · ${r.guest.fullName}` })) run(() => checkOut(r.id, payments, ack), 'Đã trả phòng'); }} />}
-          {open === 'undoCheckOut' && <ReasonForm title="Huỷ trả phòng" description="Chỉ làm được trong cùng ngày kinh doanh và khi chưa xuất hoá đơn điện tử. Khách trở lại trạng thái đang ở, folio mở lại." label="Ghi chú" min={0} cta="Huỷ trả phòng" pending={pending} onSave={() => run(() => undoCheckOut(r.id), 'Đã huỷ trả phòng')} />}
+          {open === 'undoCheckOut' && <ReasonForm title="Huỷ trả phòng" description="Chỉ quản lý, trong cùng ngày kinh doanh và khi chưa xuất hoá đơn điện tử. Khách trở lại trạng thái đang ở, folio mở lại, giữ lại các đêm còn lại. Lý do ghi vào nhật ký kiểm soát." label="Lý do (bắt buộc, ít nhất 5 ký tự)" min={5} cta="Huỷ trả phòng" pending={pending} onSave={(reason) => run(() => undoCheckOut(r.id, reason), 'Đã huỷ trả phòng')} />}
           {open === 'folio' && <ReasonForm title="Mở thêm folio" description="Dùng để tách chi phí, ví dụ folio công ty và folio cá nhân." label="Tên folio" min={2} cta="Mở folio" safe pending={pending} onSave={(label) => run(() => addFolio(r.id, label), 'Đã mở folio mới')} />}
           {open === 'walk' && <WalkForm id={r.id} pending={pending} onSave={async (body) => { const ok = await ask({ action: 'fo.walk', subject: `${r.code} · ${r.guest.fullName}`, details: [`Nơi nhận: ${body.destination}`, `Đền bù: ${vnd(body.compensation || '0')} (khách sạn chịu)`] }); if (ok) run(() => walkReservation(r.id, { ...body, reason: ok.reason || body.reason }), 'Đã chuyển khách'); }} />}
           {err && <p role="alert" className="text-sm text-destructive">{err}</p>}

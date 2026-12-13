@@ -67,6 +67,13 @@ export class SpaController {
     return this.spa.createResource(pid, dto);
   }
 
+  /** Rà giao diện 13/12: số liệu thẻ spa trên trang tổng quan (không có dữ liệu khách) */
+  @Allow([...STAFF, Role.ACCOUNTANT], 'param:propertyId')
+  @Get('properties/:propertyId/spa/today')
+  today(@Param('propertyId') pid: string) {
+    return this.spa.todaySummary(pid);
+  }
+
   /** Lịch trong ngày (giờ Việt Nam) */
   @Allow(STAFF, 'param:propertyId')
   @Get('properties/:propertyId/spa/appointments')

@@ -3,7 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 /** Nhãn ngắn (1–3 từ). Màu mang nghĩa: success xong/đã thu, warning chờ xử lý, destructive lỗi/quá hạn, info đang diễn ra. */
-export const badgeVariants = cva('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium', {
+export const badgeVariants = cva('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium transition-colors', {
   variants: {
     variant: {
       default: 'bg-primary text-primary-foreground',

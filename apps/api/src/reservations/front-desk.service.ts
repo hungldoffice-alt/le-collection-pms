@@ -161,7 +161,7 @@ export class FrontDeskService {
         ratePlan: { select: { id: true, code: true, name: true, mealPlan: true } },
         property: { select: { id: true, name: true, businessDate: true } },
         rooms: { include: { room: { select: { id: true, number: true, hkStatus: true, roomType: { select: { code: true, name: true } } } }, nights: { select: { night: true, roomId: true, kind: true }, orderBy: { night: 'asc' } } } },
-        folios: { select: { id: true, label: true, status: true } },
+        folios: { select: { id: true, label: true, status: true, _count: { select: { einvoices: true } } } },
         occupants: { where: { isPrimary: false, anonymizedAt: null }, select: { id: true, fullName: true, nationality: true, folioId: true, leftAt: true, roomId: true }, orderBy: { createdAt: 'asc' } },
       },
     });
@@ -206,6 +206,8 @@ export class FrontDeskService {
       roomTotal: r.rooms.reduce((a, x) => a + (x.ratePerNight + x.extraBedRate * BigInt(x.extraBeds)) * BigInt(nights), 0n).toString(),
       sharers: r.occupants.map((o) => ({ id: o.id, fullName: o.fullName, nationality: o.nationality, folioId: o.folioId, leftAt: o.leftAt?.toISOString() ?? null, room: o.roomId ? roomNumber.get(o.roomId) ?? null : null })),
       folios: r.folios.map((f) => ({ id: f.id, label: f.label, status: f.status, balance: (bal.get(f.id) ?? 0n).toString() })),
+      // Rà giao diện 13/12: đã xuất hoá đơn điện tử cho lượt ở (màn hình khoá Huỷ trả phòng, máy chủ vẫn chặn)
+      einvoiced: r.folios.some((f) => f._count.einvoices > 0),
       balance: folioTotal.toString(),
       deposit: (dep._sum.amount ?? 0n).toString(),
       checkedOutAt: r.checkedOutAt?.toISOString() ?? null,

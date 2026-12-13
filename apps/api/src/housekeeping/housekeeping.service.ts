@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { AutomationService } from '../automation/automation.service';
 import { HousekeepingStatus, MediaStatus, ReservationStatus, Role, RoomKind, RoomNightKind } from '@lc/db';
-import { conciergePreset, DEFAULT_HK_CREDITS, fromDbDate, hkQueueCompare, hkTaskType, nightsBetween, toDbDate, type HkTaskTypeCode } from '@lc/shared';
+import { conciergePreset, DEFAULT_HK_CREDITS, fromDbDate, type RoomFlag, hkQueueCompare, hkTaskType, nightsBetween, toDbDate, type HkTaskTypeCode } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { can } from '../auth/auth.types';
 import { toAuthUser } from '../auth/auth.guard';
@@ -12,6 +12,7 @@ import { isUniqueViolation, PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { InventoryService } from '../reservations/inventory.service';
 import { MediaService } from '../media/media.service';
+import { missingFields } from '../compliance/residence.service';
 
 const S = HousekeepingStatus;
 /** Chuyển trạng thái hợp lệ. OUT_OF_ORDER chỉ vào/ra qua báo hỏng (khoá bán phòng theo ngày). */
@@ -66,6 +67,8 @@ export class HousekeepingService {
     });
     const users = new Map((await this.prisma.user.findMany({ where: { id: { in: assigns.map((a) => a.userId) } }, select: { id: true, fullName: true } })).map((u) => [u.id, u.fullName]));
     const weights = await this.creditWeights(propertyId);
+    // Rà giao diện 13/12: khoá cửa đang lỗi (pin yếu dưới ngưỡng, mất tín hiệu) hiện ngay trên thẻ phòng buồng phòng
+    const lockFaults = new Map((await this.prisma.roomLockFault.findMany({ where: { propertyId, clearedAt: null }, select: { roomId: true, kind: true, batteryPct: true }, orderBy: { openedAt: 'desc' } })).map((f) => [f.roomId, { kind: f.kind, batteryPct: f.batteryPct }]));
     const byRoom = (id: string, night: Date) => nights.find((n) => n.roomId === id && n.night.getTime() === night.getTime());
 
     const out = rooms.map((r) => {
@@ -114,6 +117,7 @@ export class HousekeepingService {
         credits: taskType ? weights[taskType] : 0,
         deepCleanDue: !!r.deepCleanDueAt,
         arrival: arrival ? { eta: arrival.eta, vip: arrival.guest.vip, earlyCheckIn: arrival.earlyCheckIn } : null,
+        lockFault: lockFaults.get(r.id) ?? null,
       };
     });
     const list = onlyMine ? out.filter((r) => r.assignedTo?.id === user.id) : out;
@@ -256,7 +260,40 @@ export class HousekeepingService {
       guests: { adults: inHouse.reduce((s, r) => s + (r.inHouse?.adults ?? 0), 0), children: inHouse.reduce((s, r) => s + (r.inHouse?.children ?? 0), 0) },
       arrivalNotReady: rooms.filter((r) => (r.frontStatus === 'ARRIVAL' || r.frontStatus === 'DUE_OUT_ARRIVAL') && r.hkStatus !== S.INSPECTED && r.hkStatus !== S.CLEAN).length,
     };
-    return { propertyId, businessDate: b.businessDate, summary, rooms: rooms.map(({ priority: _p, ...r }) => r) };
+    const flags = await this.roomFlags(rooms.filter((r) => r.reservationId).map((r) => r.reservationId!));
+    return { propertyId, businessDate: b.businessDate, summary, rooms: rooms.map(({ priority: _p, ...r }) => ({ ...r, flags: r.reservationId ? (flags.get(r.reservationId) ?? []) : [] })) };
+  }
+
+  /**
+   * Cờ trên ô phòng (rà giao diện 13/12): khách VIP, folio còn nợ (khách đang ở), thiếu thông tin khai báo lưu trú (khách đang ở:
+   * chưa khai người ở, hoặc người ở thiếu giới tính / ngày sinh / giấy tờ / ngày nhập cảnh). Chỉ trả cờ, không trả dữ liệu cá nhân.
+   */
+  private async roomFlags(ids: string[]): Promise<Map<string, RoomFlag[]>> {
+    const out = new Map<string, RoomFlag[]>();
+    if (!ids.length) return out;
+    const res = await this.prisma.reservation.findMany({
+      where: { id: { in: [...new Set(ids)] } },
+      select: { id: true, status: true, guest: { select: { vip: true } }, occupants: { where: { leftAt: null }, select: { fullName: true, gender: true, dateOfBirth: true, nationality: true, idType: true, idNumber: true, entryDate: true } }, folios: { select: { id: true } } },
+    });
+    const folioIds = res.flatMap((r) => r.folios.map((f) => f.id));
+    const [lines, pays] = folioIds.length
+      ? await Promise.all([
+          this.prisma.folioLine.groupBy({ by: ['folioId'], where: { folioId: { in: folioIds } }, _sum: { gross: true } }),
+          this.prisma.payment.groupBy({ by: ['folioId'], where: { folioId: { in: folioIds } }, _sum: { amount: true } }),
+        ])
+      : [[], []];
+    const bal = new Map<string, bigint>();
+    for (const l of lines) bal.set(l.folioId, (bal.get(l.folioId) ?? 0n) + (l._sum.gross ?? 0n));
+    for (const p of pays) bal.set(p.folioId, (bal.get(p.folioId) ?? 0n) - (p._sum.amount ?? 0n));
+    for (const r of res) {
+      const f: RoomFlag[] = [];
+      if (r.guest.vip) f.push('VIP');
+      const inHouse = r.status === ReservationStatus.CHECKED_IN;
+      if (inHouse && r.folios.reduce((a, x) => a + (bal.get(x.id) ?? 0n), 0n) > 0n) f.push('BALANCE');
+      if (inHouse && (!r.occupants.length || r.occupants.some((o) => missingFields(o).length > 0))) f.push('RESIDENCE');
+      out.set(r.id, f);
+    }
+    return out;
   }
 
   async setStatus(roomId: string, to: HousekeepingStatus, user: AuthUser, note?: string, revert = false, until?: string) {

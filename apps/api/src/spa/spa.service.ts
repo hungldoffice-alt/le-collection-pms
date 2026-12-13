@@ -13,8 +13,8 @@ import { BookSpaDto, CompleteSpaDto, CreateResourceDto, CreateSpaServiceDto, Cre
 import { accrueCommissionTx } from './commission';
 import { findGuestMatchTx } from '../guests/identity';
 import { randomUUID } from 'node:crypto';
-import { fmtDate, rotationSpread, SPA_TIP_MAX_VND, SPA_TIP_METHOD_LABEL, spaQualified, spaRoomsFor, spaRotation, type SpaTipMethod } from '@lc/shared';
-import { spaOnDuty, spaSkillMap, spaTurnsOn } from './duty';
+import { fmtDate, fromDbDate, spaUtilizationPct, type IsoDate, rotationSpread, SPA_TIP_MAX_VND, SPA_TIP_METHOD_LABEL, spaQualified, spaRoomsFor, spaRotation, type SpaTipMethod } from '@lc/shared';
+import { SPA_HOLDING, spaOnDuty, spaSkillMap, spaTurnsOn } from './duty';
 
 /** Giờ mở cửa mặc định (giờ Việt Nam, UTC+7, không đổi giờ mùa hè). Dịch vụ phải kết thúc trước giờ đóng cửa. */
 export const SPA_OPEN = '09:00';
@@ -140,6 +140,34 @@ export class SpaService {
     await this.spaProperty(propertyId);
     if (await this.prisma.spaResource.findUnique({ where: { propertyId_name: { propertyId, name: dto.name } } })) throw new ConflictException('Tên phòng trị liệu đã có');
     return this.prisma.spaResource.create({ data: { propertyId, name: dto.name, kind: dto.kind ?? 'ROOM', capacity: dto.capacity ?? 1, isVip: dto.isVip ?? false } });
+  }
+
+  /**
+   * Rà giao diện 13/12: số liệu thẻ spa ở trang tổng quan (ngày kinh doanh của cơ sở spa): lịch hẹn, đang làm,
+   * % sử dụng phòng trị liệu (phút đã đặt gồm thời gian dọn / số phòng × giờ mở cửa), kỹ thuật viên trong ca.
+   */
+  async todaySummary(propertyId: string) {
+    const p = await this.spaProperty(propertyId);
+    const date = fromDbDate(p.businessDate);
+    const from = dayStart(date);
+    const to = new Date(from.getTime() + 24 * 3600_000);
+    const [appts, rooms, therapists] = await Promise.all([
+      this.prisma.spaAppointment.findMany({ where: { propertyId, startsAt: { gte: from, lt: to }, status: { in: SPA_HOLDING } }, select: { status: true, startsAt: true, blockedUntil: true } }),
+      this.prisma.spaResource.count({ where: { propertyId, isActive: true } }),
+      this.prisma.spaTherapist.findMany({ where: { propertyId, isActive: true }, select: { id: true, userId: true } }),
+    ]);
+    const { onDuty } = await spaOnDuty(this.prisma, date as IsoDate, therapists);
+    const booked = appts.reduce((a, x) => a + Math.max(0, (x.blockedUntil.getTime() - x.startsAt.getTime()) / 60_000), 0);
+    return {
+      propertyId,
+      date,
+      appointments: appts.length,
+      inProgress: appts.filter((a) => a.status === S.IN_PROGRESS || a.status === S.CHECKED_IN).length,
+      rooms,
+      utilizationPct: spaUtilizationPct(booked, rooms, SPA_OPEN, SPA_CLOSE),
+      therapistsOnDuty: onDuty.size,
+      therapists: therapists.length,
+    };
   }
 
   // ------------------------------------------------------------ lịch trong ngày, giờ trống

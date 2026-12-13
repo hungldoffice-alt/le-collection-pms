@@ -105,7 +105,14 @@ export function ShiftBar({ propertyId, outletId, shift, handover = [] }: { prope
               <DialogHeader><DialogTitle>Đóng ca thu ngân</DialogTitle><DialogDescription>Đếm tiền mặt trong két rồi nhập số đếm được. Chênh lệch được lưu vào báo cáo ca.</DialogDescription></DialogHeader>
               <ShiftReport s={shift} />
               <label className="text-xs text-muted-foreground">Tiền mặt đếm được<input className={ui.input} inputMode="numeric" value={amount} onChange={(e) => setAmount(digits(e.target.value))} /></label>
-              {amount !== '' && <p className={cn('text-sm', BigInt(amount) === BigInt(shift.expectedCash) ? 'text-success' : 'text-destructive')}>Chênh lệch {money((BigInt(amount) - BigInt(shift.expectedCash)).toString())}</p>}
+              {/* Rà giao diện 13/12: chênh lệch hiện thành khung cảnh báo nổi bật, kèm hướng xử lý */}
+              {amount !== '' && (BigInt(amount) === BigInt(shift.expectedCash) ? (
+                <Alert variant="success" title="Khớp tiền mặt">Số đếm được bằng số máy tính ({money(shift.expectedCash)}).</Alert>
+              ) : (
+                <Alert variant="destructive" title={`${BigInt(amount) > BigInt(shift.expectedCash) ? 'Thừa' : 'Thiếu'} ${money((BigInt(amount) > BigInt(shift.expectedCash) ? BigInt(amount) - BigInt(shift.expectedCash) : BigInt(shift.expectedCash) - BigInt(amount)).toString())} so với sổ`}>
+                  Máy tính {money(shift.expectedCash)}, đếm được {money(amount)}. Đếm lại két trước khi đóng ca. Vẫn lệch thì ghi rõ lý do (ít nhất 10 ký tự); báo cáo ca gửi kế toán đối chiếu.
+                </Alert>
+              ))}
               <label className="text-xs text-muted-foreground">Ghi chú{amount !== '' && BigInt(amount) !== BigInt(shift.expectedCash) && ' (bắt buộc khi có chênh lệch)'}<input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} /></label>
               {err && <Alert variant="destructive">{err}</Alert>}
               <DialogFooter><button className={ui.primary} disabled={pending || amount === '' || (BigInt(amount) !== BigInt(shift.expectedCash) && note.trim().length < 10)} onClick={async () => { if (!(await ask({ action: 'pos.shift_close', subject: `Ca thu ngân, tiền mặt đếm được ${money(amount)}`, details: ['Sau khi đóng ca không ghi thêm thanh toán vào ca này được.'] }))) return; go(() => closeShift(shift.id, amount, note.trim() || undefined), (d) => { setOpen(null); setClosed(d as CashierShift); }); }}>Đóng ca</button></DialogFooter>

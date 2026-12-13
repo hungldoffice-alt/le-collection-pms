@@ -101,7 +101,7 @@ function OccupantRow({ o, checked, toggle }: { o: Occupant; checked: boolean; to
 type Draft = { roomId: string; isPrimary: boolean; fullName: string; gender: string; dateOfBirth: string; nationality: string; idType: string; idNumber: string; address: string; visaType: string; entryDate: string; entryPort: string };
 const blank = (roomId: string): Draft => ({ roomId, isPrimary: false, fullName: '', gender: '', dateOfBirth: '', nationality: 'VN', idType: '', idNumber: '', address: '', visaType: '', entryDate: '', entryPort: '' });
 
-function OccupantEditor({ form, onDone }: { form: OccupantForm; onDone: () => void }) {
+export function OccupantEditor({ form, onDone }: { form: OccupantForm; onDone: () => void }) {
   const firstRoom = form.rooms[0]?.id ?? '';
   const init: Draft[] = form.occupants.length
     ? form.occupants.map((o) => ({ roomId: o.roomId ?? firstRoom, isPrimary: o.isPrimary, fullName: o.fullName, gender: o.genderCode ?? '', dateOfBirth: o.dateOfBirthIso ?? '', nationality: o.nationality, idType: o.idType ?? '', idNumber: o.idNumber ?? '', address: o.address ?? '', visaType: o.visaType ?? '', entryDate: o.entryDateIso ?? '', entryPort: o.entryPort ?? '' }))

@@ -135,6 +135,8 @@ export interface HkRoom {
   deepCleanDue?: boolean;
   /** Khách đến hôm nay: giờ đến, VIP, xin nhận sớm (để dọn trước) */
   arrival?: { eta: string | null; vip: boolean; earlyCheckIn: boolean } | null;
+  /** Khoá cửa đang lỗi (pin yếu, mất tín hiệu): hiện trên thẻ phòng buồng phòng */
+  lockFault?: { kind: string; batteryPct: number | null } | null;
 }
 export type HkTaskType = 'CHECKOUT_DIRTY' | 'STAY_OVER' | 'DEEP_CLEAN' | 'VILLA_TURNOVER';
 export interface HkCreditWeight { taskType: HkTaskType; label: string; credits: number }
@@ -153,6 +155,8 @@ export type HotelStatusRoom = Omit<HkRoom, 'priority'> & {
   /** Phòng vừa trả vừa đến: đặt phòng đang trả */
   departing: { id: string; code: string; guest: string } | null;
   outOfOrderId: string | null;
+  /** Cờ trên ô phòng: VIP, còn nợ, thiếu khai báo lưu trú */
+  flags?: ('VIP' | 'BALANCE' | 'RESIDENCE')[];
 };
 export interface HotelStatus {
   propertyId: string;
@@ -425,6 +429,8 @@ export interface ReservationOverview {
   rooms: { id: string; roomId: string; number: string; hkStatus: string; type: { code: string; name: string }; ratePerNight: string; extraBeds: number; extraBedRate: string; nights: { date: string; room: string }[]; segments?: { room: string; from: string; to: string }[] }[];
   roomTotal: string; balance: string; deposit: string; checkedOutAt: string | null;
   folios: { id: string; label: string; status: 'OPEN' | 'CLOSED'; balance: string }[];
+  /** Rà giao diện 13/12: đã xuất hoá đơn điện tử cho lượt ở */
+  einvoiced?: boolean;
   actions: { checkIn: boolean; checkOut: boolean; undoCheckOut: boolean; edit: boolean; moveRoom: boolean; changeDates: boolean; cancel: boolean; noShow: boolean; reinstate: boolean; copy: boolean; confirmWaitlist: boolean; share: boolean; extraBed: boolean; assignOverbook?: boolean; walk?: boolean };
 }
 export interface OverbookBoard { propertyId: string; from: string; to: string; noShowCap?: boolean; walkPlanSisters?: number; roomTypes: { id: string; code: string; name: string; rooms: number; cap: number; nights: { date: string; limit: number; used: number; left: number; expectedNoShow?: number | null; cushion?: number | null; effectiveLimit?: number }[] }[] }
@@ -614,6 +620,8 @@ export interface InboxItem {
   count: number;
   href: string;
   tone: 'info' | 'warn';
+  /** Nhóm trên chuông: Khẩn cấp / Vận hành / Hệ thống (rà giao diện 13/12) */
+  category?: 'URGENT' | 'OPS' | 'SYSTEM';
 }
 
 /** Cấu hình phòng (GET properties/:id/config/rooms) */

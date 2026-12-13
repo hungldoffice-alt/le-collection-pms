@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Role } from '@lc/db';
-import { addDays, fromDbDate } from '@lc/shared';
+import { addDays, fmtDate, fromDbDate, nightAuditLagDays, toDbDate } from '@lc/shared';
 import { can, type AuthUser } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 import type { InboxItem } from './inbox.service';
@@ -61,11 +61,11 @@ export class WorkspaceService {
     const q = `property=${encodeURIComponent(propertyId)}`;
     const has = (roles: Role[]) => can(u, roles, propertyId);
     const out = await this[m](propertyId, bd, q, has);
-    return { module: m, businessDate: iso(bd), stats: out.stats, tasks: out.tasks.filter((t): t is InboxItem => !!t && t.count > 0) };
+    return { module: m, businessDate: iso(bd), stats: out.stats, tasks: (out.tasks as (InboxItem | null)[]).filter((t): t is InboxItem => !!t && t.count > 0) };
   }
 
   private task(key: string, title: string, count: number, href: string, tone: InboxItem['tone'] = 'info'): InboxItem {
-    return { key, title, count, href, tone };
+    return { key, title, count, href, tone, category: tone === 'warn' ? 'URGENT' : 'OPS' };
   }
 
   private async rooms(propertyId: string) {
@@ -73,37 +73,53 @@ export class WorkspaceService {
   }
 
   private async FO(propertyId: string, bd: Date, q: string) {
-    const [arr, arrDone, dep, depDone, inHouse, total, ooo, waitlist, unassigned] = await Promise.all([
+    const soon = toDbDate(addDays(fromDbDate(bd), 2)); // khách đến hôm nay và 2 ngày tới
+    const now = new Date();
+    const [arr, arrDone, dep, depLate, depDone, inHouse, total, ooo, waitlist, unassigned] = await Promise.all([
       this.prisma.reservation.count({ where: { propertyId, status: 'CONFIRMED', checkIn: { lte: bd } } }),
       this.prisma.reservation.count({ where: { propertyId, status: 'CHECKED_IN', checkIn: bd } }),
       this.prisma.reservation.count({ where: { propertyId, status: 'CHECKED_IN', checkOut: { lte: bd } } }),
+      this.prisma.reservation.count({ where: { propertyId, status: 'CHECKED_IN', checkOut: { lt: bd } } }),
       this.prisma.reservation.count({ where: { propertyId, status: 'CHECKED_OUT', checkOut: bd } }),
       this.prisma.reservation.count({ where: { propertyId, status: 'CHECKED_IN' } }),
       this.rooms(propertyId),
       this.prisma.roomNight.count({ where: { propertyId, night: bd, kind: 'OUT_OF_ORDER', room: SELLABLE_ROOM } }),
       this.prisma.reservation.count({ where: { propertyId, status: 'WAITLIST' } }),
-      this.prisma.reservation.count({ where: { propertyId, status: 'CONFIRMED', checkIn: { lte: bd }, rooms: { none: {} } } }),
+      this.prisma.reservation.count({ where: { propertyId, status: 'CONFIRMED', checkIn: { lte: soon }, rooms: { none: {} } } }),
     ]);
-    const occ = await this.prisma.roomNight.count({ where: { propertyId, night: bd, kind: 'OCCUPIED', AND: [SOLD_NIGHT] } });
+    // Công suất đêm nay: đêm phòng bán đã đặt (gồm khách sắp đến hôm nay). Đang ở: phòng thực có khách đã nhận phòng,
+    // cộng phòng của khách quá hạn trả (không còn đêm phòng tối nay) để hai số đối chiếu được với nhau.
+    const [occ, inHouseRooms, overdueRooms, residencePending] = await Promise.all([
+      this.prisma.roomNight.count({ where: { propertyId, night: bd, kind: 'OCCUPIED', AND: [SOLD_NIGHT] } }),
+      this.prisma.roomNight.count({ where: { propertyId, night: bd, kind: 'OCCUPIED', reservationRoom: { reservation: { status: 'CHECKED_IN' } } } }),
+      this.prisma.reservationRoom.count({ where: { reservation: { propertyId, status: 'CHECKED_IN', checkOut: { lte: bd } } } }),
+      this.prisma.reservation.count({ where: { propertyId, status: 'CHECKED_IN', OR: [{ occupants: { none: {} } }, { occupants: { some: { leftAt: null, declaredAt: null } } }] } }),
+    ]);
     const sellable = Math.max(total - ooo, 1);
-    const [requests, feedback, incidents, lowSurveys] = await Promise.all([
-      this.prisma.guestRequest.count({ where: { propertyId, status: 'NEW' } }),
+    const [requestsOpen, requestsLate, feedback, incidents, lowSurveys] = await Promise.all([
+      this.prisma.guestRequest.count({ where: { propertyId, status: { in: ['NEW', 'ACKNOWLEDGED'] } } }),
+      this.prisma.guestRequest.count({ where: { propertyId, status: 'NEW', slaDueAt: { lt: now } } }),
       this.prisma.stayFeedback.count({ where: { propertyId, needsAttention: true, handledAt: null } }),
       this.prisma.stayIncident.count({ where: { propertyId, status: { in: ['OPEN', 'IN_PROGRESS'] } } }),
       this.prisma.staySurvey.count({ where: { propertyId, needsAttention: true, handledAt: null, submittedAt: { not: null } } }),
     ]);
+    const lag = nightAuditLagDays(fromDbDate(bd), now);
+    const roomsNow = inHouseRooms + overdueRooms;
     return {
       stats: [
         { key: 'arrivals', label: 'Khách đến', value: `${arrDone}/${arrDone + arr}`, sub: 'đã nhận / tổng' },
-        { key: 'departures', label: 'Khách đi', value: `${depDone}/${depDone + dep}`, sub: 'đã trả / tổng' },
-        { key: 'inhouse', label: 'Đang ở', value: String(inHouse), sub: 'đặt phòng' },
-        { key: 'occ', label: 'Công suất đêm nay', value: String(Math.round((occ * 100) / sellable)), kind: 'percent' as const, sub: `${occ}/${sellable} phòng bán được` },
+        { key: 'departures', label: 'Khách đi', value: `${depDone}/${depDone + dep}`, sub: depLate ? `đã trả / tổng, ${depLate} quá hạn` : 'đã trả / tổng' },
+        { key: 'inhouse', label: 'Đang ở', value: String(roomsNow), sub: `phòng, ${inHouse} đặt phòng${overdueRooms ? `, ${overdueRooms} phòng quá hạn trả` : ''}` },
+        { key: 'occ', label: 'Công suất đêm nay', value: String(Math.round((occ * 100) / sellable)), kind: 'percent' as const, sub: `${occ}/${sellable} phòng bán, gồm khách sắp đến` },
       ],
       tasks: [
+        lag ? { key: 'na-late', title: `Trễ Kiểm toán đêm ${lag} ngày (ngày kinh doanh ${fmtDate(fromDbDate(bd))})`, count: lag, href: `/night-audit?${q}`, tone: 'warn' as const, category: 'URGENT' as const } : null,
+        this.task('departures-late', 'Khách quá hạn trả phòng', depLate, `/front-desk?${q}&tab=departures`, 'warn'),
         this.task('arrivals', 'Khách đến chưa nhận phòng', arr, `/front-desk?${q}&tab=arrivals`),
-        this.task('unassigned', 'Khách đến chưa gán phòng', unassigned, `/reservations?${q}&status=CONFIRMED`, 'warn'),
-        this.task('departures', 'Khách đến hạn trả phòng', dep, `/front-desk?${q}&tab=departures`),
-        this.task('requests', 'Yêu cầu khách chưa nhận', requests, `/requests?${q}`, 'warn'),
+        this.task('unassigned', 'Khách sắp đến (3 ngày) chưa gán phòng', unassigned, `/reservations?${q}&status=CONFIRMED`, 'warn'),
+        this.task('departures', 'Khách đến hạn trả phòng hôm nay', dep - depLate, `/front-desk?${q}&tab=departures`, lag ? 'warn' : 'info'),
+        this.task('residence', 'Khách đang ở chưa khai báo lưu trú (ASM)', residencePending, `/residence?${q}`, 'warn'),
+        { ...this.task('requests', requestsLate ? `Yêu cầu khách (QR) đang chờ xử lý, ${requestsLate} quá hạn tiếp nhận` : 'Yêu cầu khách (QR) đang chờ xử lý', requestsOpen, `/requests?${q}`, requestsLate ? 'warn' : 'info') },
         this.task('feedback', 'Đánh giá dưới 4 sao chưa xử lý', feedback, `/requests?${q}&tab=feedback`, 'warn'),
         this.task('incidents', 'Sự cố của khách chưa xử lý', incidents, `/requests?${q}&tab=incidents`, 'warn'),
         this.task('survey-low', 'Khảo sát sau lưu trú điểm thấp chưa xử lý', lowSurveys, `/messages?${q}&tab=surveys`, 'warn'),

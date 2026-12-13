@@ -8,7 +8,8 @@ import { cn } from '@/lib/utils';
  * `destructive` cho thao tác không hoàn tác (huỷ đặt phòng, đảo chứng từ). `gold` chỉ cho trải nghiệm khách (đặt phòng, VIP).
  */
 export const buttonVariants = cva(
-  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
+  // Rà giao diện 13/12: đổi màu, viền, bóng mượt 200 ms; bấm thì lún nhẹ (0,985) để tay cảm nhận đã nhận lệnh
+  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-[color,background-color,border-color,box-shadow,transform] active:scale-[0.985] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {

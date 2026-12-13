@@ -1,6 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import type { Availability, FolioDetail } from '@/lib/api';
+import type { Availability, FolioDetail, PaymentRequest } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { vnd, type Notice } from '@/lib/notice';
 
@@ -56,9 +56,11 @@ export const availability = async (propertyId: string, from: string, to: string)
 };
 export const createReservation = (body: Record<string, unknown>) => run(() => send<{ id: string; code: string }>('/reservations', 'POST', body), [], (d) => ({ text: `Đã tạo đặt phòng ${d.code}` }));
 export const updateReservation = (id: string, body: Record<string, unknown>) => run(() => send(`/reservations/${id}`, 'PATCH', body), [`/reservations/${id}`]);
-export const checkIn = (id: string, dirtyReason?: string) => run(() => send(`/reservations/${id}/check-in`, 'POST', dirtyReason ? { dirtyReason } : undefined), [`/reservations/${id}`], async () => { const w = await who(id); return { text: `Đã nhận ${w.rooms}${w.guest ? ` cho khách ${w.guest}` : ''}` }; });
+/** Rà giao diện 13/12: mã VietQR động đúng bằng số dư folio, mở trang /pay/<mã> cho khách quét */
+export const folioVietQr = (folioId: string) => run(() => send<PaymentRequest>(`/folios/${folioId}/payment-requests`, 'POST'));
+export const checkIn = (id: string, dirtyReason?: string, idReason?: string) => run(() => send(`/reservations/${id}/check-in`, 'POST', dirtyReason || idReason ? { dirtyReason, idReason } : undefined), [`/reservations/${id}`], async () => { const w = await who(id); return { text: `Đã nhận ${w.rooms}${w.guest ? ` cho khách ${w.guest}` : ''}` }; });
 export const checkOut = (id: string, payments: { folioId: string; method: string; amount: string; reference?: string }[] = [], ackOpenIncidents = false) => run(() => send(`/reservations/${id}/check-out`, 'POST', { payments, ...(ackOpenIncidents ? { ackOpenIncidents: true } : {}) }), [`/reservations/${id}`], async () => { const w = await who(id); return { text: `Đã trả ${w.rooms}${w.guest ? `, khách ${w.guest}` : ''}`, detail: 'Phòng chuyển sang Bẩn để buồng phòng dọn.', undo: { key: 'undoCheckOut', args: [id], perm: 'FO.CHECKOUT.UNDO' } }; });
-export const undoCheckOut = (id: string) => run(() => send(`/reservations/${id}/undo-check-out`, 'POST'), [`/reservations/${id}`], async () => { const w = await who(id); return { text: `Đã huỷ trả phòng, ${w.rooms} trở lại đang ở` }; });
+export const undoCheckOut = (id: string, reason?: string) => run(() => send(`/reservations/${id}/undo-check-out`, 'POST', reason ? { reason } : undefined), [`/reservations/${id}`], async () => { const w = await who(id); return { text: `Đã huỷ trả phòng, ${w.rooms} trở lại đang ở` }; });
 export const addFolio = (id: string, label: string) => run(() => send(`/reservations/${id}/folios`, 'POST', { label }), [`/reservations/${id}`], () => ({ text: `Đã thêm folio "${label}"` }));
 export const voidLine = (lineId: string, resId: string, reason: string) => run(() => send(`/folio-lines/${lineId}/void`, 'POST', { reason }), [`/reservations/${resId}`], () => ({ text: 'Đã huỷ khoản phí' }));
 export const voidPayment = (folioId: string, paymentId: string, resId: string, reason: string) => run(() => send(`/folios/${folioId}/payments/${paymentId}/void`, 'POST', { reason }), [`/reservations/${resId}`], () => ({ text: 'Đã huỷ khoản thanh toán' }));

@@ -2,6 +2,7 @@ import { fmtDate, fmtDateTime } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
+import { MergedTabs } from '@/components/pms/merged-tabs';
 import { hasPermAt } from '@/lib/perm';
 import { DeclareForm, EndButton, FmActions } from './fm-client';
 import { FM_KIND } from './kinds';
@@ -26,6 +27,7 @@ export default async function ForceMajeurePage({ searchParams }: { searchParams:
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader title="Bất khả kháng" description="Khi có bão, chuyến bay hoặc tàu bị huỷ, quản lý khai báo sự kiện theo ngày. Trong thời gian đó lễ tân được miễn phí huỷ / không đến, giữ cọc làm tín dụng cho lần đặt sau và gia hạn cho khách kẹt lại với giá hỗ trợ. Mọi thao tác ghi riêng để báo cáo không lẫn với giảm giá thường." />
+      <MergedTabs me={me} group="disruption" active="/force-majeure" />
       <form className="flex items-center gap-2 text-sm">
         <select name="p" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <button className="rounded-md border border-border px-2 py-1">Xem</button>

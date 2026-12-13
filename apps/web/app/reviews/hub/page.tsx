@@ -4,6 +4,7 @@ import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { hasPermAt } from '@/lib/perm';
 import { EmptyState, PageHeader, Stat } from '@/components/pms/layout';
+import { MergedTabs } from '@/components/pms/merged-tabs';
 import { PropertyChips } from '@/components/pms/property';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -50,6 +51,7 @@ export default async function ReputationHubPage({ searchParams }: { searchParams
         title="Trung tâm danh tiếng"
         description={`Đánh giá Google, OTA và khảo sát sau lưu trú theo chủ đề. Điểm dưới ${score(hub.limits.below5)}/5 hoặc ${score(hub.limits.below10)}/10 báo quản lý ngay, cần liên hệ khách trong ${hub.limits.minutes} phút.`}
       />
+      <MergedTabs me={me} group="reputation" active="/reviews/hub" property={pid} />
       <div className="flex flex-wrap items-center gap-3">
         {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => href(id)} />}
         <nav className="ml-auto flex gap-3 text-sm">

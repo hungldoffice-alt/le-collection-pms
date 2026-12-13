@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { slaCountdown } from '@lc/shared';
 import { Bell, Printer, RefreshCw, Star } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -54,6 +55,23 @@ export function LiveRefresh({ propertyId }: { propertyId: string }) {
   );
 }
 
+/** Rà giao diện 13/12: đồng hồ đếm ngược hạn tiếp nhận 15 phút, cập nhật mỗi giây (chỉ chạy ở trình duyệt) */
+function SlaClock({ dueAt }: { dueAt: string }) {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    setNow(new Date());
+    const t = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  if (!now) return null;
+  const c = slaCountdown(dueAt, now);
+  return (
+    <span role="timer" aria-live="off" className={cn('rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums', c.overdue ? 'bg-destructive text-destructive-foreground' : c.seconds <= 300 ? 'bg-warning/15 text-warning' : 'bg-muted text-foreground')}>
+      {c.text}
+    </span>
+  );
+}
+
 const age = (m: number | null) => (m === null ? '' : m < 60 ? `${m} phút` : `${Math.floor(m / 60)} giờ ${m % 60} phút`);
 
 export function RequestCard({ r, showProperty }: { r: StaffRequest; showProperty?: boolean }) {
@@ -80,6 +98,7 @@ export function RequestCard({ r, showProperty }: { r: StaffRequest; showProperty
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           <StatusBadge status={r.status} />
+          {r.status === 'NEW' && r.slaDueAt && <SlaClock dueAt={r.slaDueAt} />}
           {r.minutesOpen !== null && <span className={cn('text-xs tabular-nums', late ? 'font-semibold text-destructive' : 'text-muted-foreground')}>{age(r.minutesOpen)}</span>}
           {r.sla === 'OVERDUE' && <Badge variant="destructive">Quá hạn nhận việc</Badge>}
           {r.sla === 'DUE_SOON' && <Badge variant="warning">Sắp quá hạn</Badge>}

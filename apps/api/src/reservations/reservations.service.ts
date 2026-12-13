@@ -5,7 +5,7 @@ import { assertCreditExposureTx } from '../ar/credit-exposure';
 import { assertRateFloorTx } from './rate-floor';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { FolioStatus, HousekeepingStatus, PaymentMethod, ReservationStatus, BillingRoute, Gender, IdDocType } from '@lc/db';
-import { nightsBetween, toDbDate, fromDbDate, hasRooms, type IsoDate, pickAttribution } from '@lc/shared';
+import { nightsBetween, toDbDate, fromDbDate, hasRooms, type IsoDate, pickAttribution, checkinIdGuard, missingIdNames } from '@lc/shared';
 import { randomBytes } from 'crypto';
 import { IncidentsService } from '../incidents/incidents.service';
 import { SmartLockService } from '../smart-lock/smart-lock.service';
@@ -260,13 +260,13 @@ export class ReservationsService {
   }
 
   /** Nhận phòng: chỉ đúng ngày đến (theo ngày kinh doanh của cơ sở). */
-  async checkIn(id: string, actor?: string, opt: { user?: AuthUser; dirtyReason?: string } = {}) {
+  async checkIn(id: string, actor?: string, opt: { user?: AuthUser; dirtyReason?: string; idReason?: string } = {}) {
     const out = await this.checkInTx(id, actor, opt);
     this.automation?.fire('RESERVATION_CHECKED_IN', out.propertyId, id);
     return out;
   }
 
-  private async checkInTx(id: string, actor?: string, opt: { user?: AuthUser; dirtyReason?: string } = {}) {
+  private async checkInTx(id: string, actor?: string, opt: { user?: AuthUser; dirtyReason?: string; idReason?: string } = {}) {
     return this.prisma.$transaction(async (tx) => {
       const res = await tx.reservation.findUnique({ where: { id }, include: { rooms: { include: { room: { select: { number: true, hkStatus: true } } } } } });
       if (!res) throw new NotFoundException('Không có đặt phòng');
@@ -285,8 +285,24 @@ export class ReservationsService {
         if (reason.length < 5) throw new BadRequestException('Ghi rõ lý do cho nhận phòng chưa sạch (ít nhất 5 ký tự)');
         if (!opt.user || !hasPerm(opt.user, 'FO.CHECKIN.DIRTY', res.propertyId)) throw new ForbiddenException('Chỉ quản lý ca được cho nhận phòng khi phòng chưa sạch');
       }
+      // Rà giao diện 13/12: số giấy tờ của khách chính và người ở cùng. CHECKIN_ID_GUARD=warn (mặc định) cho nhận và ghi nhật ký;
+      // on = chặn, quản lý ca (FO.CHECKIN.DIRTY) ghi lý do để cho nhận; off = không kiểm
+      const idMode = checkinIdGuard(process.env.CHECKIN_ID_GUARD);
+      let missingIds: string[] = [];
+      if (idMode !== 'off') {
+        const g = await tx.guest.findUniqueOrThrow({ where: { id: res.guestId }, select: { fullName: true, idNumber: true } });
+        const occ = await tx.stayOccupant.findMany({ where: { reservationId: id }, select: { fullName: true, idNumber: true, leftAt: true }, orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }] });
+        missingIds = missingIdNames(g, occ);
+        if (missingIds.length && idMode === 'on') {
+          const why = opt.idReason?.trim();
+          if (!why) throw new ConflictException({ statusCode: 409, code: 'CHECKIN_ID_MISSING', message: `Thiếu số giấy tờ của: ${missingIds.join(', ')}. Nhập ở mục Người ở trước khi nhận phòng.`, missing: missingIds });
+          if (why.length < 5) throw new BadRequestException('Ghi rõ lý do cho nhận phòng khi thiếu giấy tờ (ít nhất 5 ký tự)');
+          if (!opt.user || !hasPerm(opt.user, 'FO.CHECKIN.DIRTY', res.propertyId)) throw new ForbiddenException('Chỉ quản lý ca được cho nhận phòng khi khách còn thiếu giấy tờ');
+        }
+      }
       const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CHECKED_IN } });
       await this.locks.issueTx(tx, id, actor, 'check_in');
+      if (missingIds.length) await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.check_in_missing_id', entity: 'reservation', entityId: id, after: { code: res.code, people: missingIds.length, mode: idMode, ...(opt.idReason?.trim() ? { reason: opt.idReason.trim() } : {}) }, sensitive: true });
       await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.check_in', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, ...(notReady.length ? { dirtyRooms: list, dirtyReason: opt.dirtyReason } : {}) }, sensitive: notReady.length > 0 });
       // Phase 157: kiểm lại mã khuyến mãi có giới hạn bằng giấy tờ đã xác minh (không chặn nhận phòng, báo quản lý)
       const promoFlags = await recheckPromoAtCheckInTx(tx, id);
@@ -352,7 +368,7 @@ export class ReservationsService {
    * Huỷ trả phòng (khách quay lại, bấm nhầm): chỉ trong cùng ngày kinh doanh đã trả phòng, chưa xuất hoá đơn cho folio.
    * Mở lại folio, giữ lại các đêm còn lại (nếu trả sớm), đưa về đang ở.
    */
-  async undoCheckOut(id: string, actor?: string) {
+  async undoCheckOut(id: string, actor?: string, reason?: string) {
     return this.prisma.serializable(async (tx) => {
       const res = await tx.reservation.findUnique({ where: { id }, include: { rooms: true, folios: { include: { einvoices: { select: { id: true } } } } } });
       if (!res) throw new NotFoundException('Không có đặt phòng');
@@ -368,7 +384,7 @@ export class ReservationsService {
       await tx.folio.updateMany({ where: { reservationId: id, status: FolioStatus.CLOSED, closedAt: { gte: res.checkedOutAt ?? new Date(0) } }, data: { status: FolioStatus.OPEN, closedAt: null } });
       const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CHECKED_IN, checkedOutAt: null, checkedOutOn: null } });
       await this.locks.issueTx(tx, id, actor, 'undo_check_out');
-      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.undo_check_out', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, reheldNights: held }, sensitive: true });
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.undo_check_out', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, reheldNights: held, ...(reason ? { reason } : {}) }, sensitive: true });
       return out;
     });
   }
