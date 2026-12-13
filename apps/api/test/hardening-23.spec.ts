@@ -5,6 +5,9 @@ import { addDays, evaluateWaterQc, fromDbDate, mealsEnded } from '@lc/shared';
 import { client, login, makeApp } from './helpers';
 import { FoodSafetyService, vnToday } from '../src/food-safety/food-safety.service';
 
+// Phase 158: bộ này kiểm lô nước theo pH / TDS; kiểm nhật ký xử lý nước (RO / UV / ozone) có bộ riêng (hardening-41)
+process.env.WATER_TRACE_GUARD = 'off';
+
 const MEDIA = fs.mkdtempSync(path.join(os.tmpdir(), 'lcpms-media-test-'));
 process.env.MEDIA_DIR = MEDIA;
 const P = 'LE_LODGE';

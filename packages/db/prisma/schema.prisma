@@ -991,33 +991,34 @@ enum Role {
 }
 
 model User {
-  id              String           @id @default(uuid()) @db.Uuid
-  username        String           @unique
-  fullName        String           @map("full_name")
-  passwordHash    String           @map("password_hash")
-  isActive        Boolean          @default(true) @map("is_active")
-  createdAt       DateTime         @default(now()) @map("created_at")
-  roles           UserRole[]
+  id                String             @id @default(uuid()) @db.Uuid
+  username          String             @unique
+  fullName          String             @map("full_name")
+  passwordHash      String             @map("password_hash")
+  isActive          Boolean            @default(true) @map("is_active")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  roles             UserRole[]
   // khoá tài khoản (PR 41): tạm khoá để điều tra / vi phạm, khoá vĩnh viễn khi nghỉ việc
-  lockReason      String?          @map("lock_reason")
-  lockedAt        DateTime?        @map("locked_at")
-  lockedBy        String?          @map("locked_by")
-  lastLoginAt     DateTime?        @map("last_login_at")
+  lockReason        String?            @map("lock_reason")
+  lockedAt          DateTime?          @map("locked_at")
+  lockedBy          String?            @map("locked_by")
+  lastLoginAt       DateTime?          @map("last_login_at")
   /// Tăng khi đổi / đặt lại mật khẩu hoặc khoá: mọi phiên đăng nhập cũ (JWT mang tv cũ) hết hiệu lực ngay
-  tokenVersion    Int              @default(0) @map("token_version")
-  positions       UserPosition[]
-  reportSchedules ReportSchedule[]
+  tokenVersion      Int                @default(0) @map("token_version")
+  positions         UserPosition[]
+  actingDelegations ActingDelegation[] @relation("ActingDelegate")
+  reportSchedules   ReportSchedule[]
   /// Mục "Có gì mới" đã xem gần nhất (id ghi chú phát hành trong apps/web/lib/release-notes.ts)
-  lastSeenRelease String?          @map("last_seen_release")
+  lastSeenRelease   String?            @map("last_seen_release")
   /// Phase 64: mã bí mật TOTP đã mã hoá (AES-GCM); có totpEnabledAt mới bắt buộc nhập mã khi đăng nhập
-  totpSecret      String?          @map("totp_secret")
-  totpEnabledAt   DateTime?        @map("totp_enabled_at")
+  totpSecret        String?            @map("totp_secret")
+  totpEnabledAt     DateTime?          @map("totp_enabled_at")
   /// mã khôi phục dùng một lần (băm SHA-256)
-  totpRecovery    String[]         @default([]) @map("totp_recovery")
+  totpRecovery      String[]           @default([]) @map("totp_recovery")
   /// miễn giới hạn mạng nội bộ của cơ sở (ví dụ trưởng ca làm từ xa có duyệt)
-  ipExempt        Boolean          @default(false) @map("ip_exempt")
-  apiKeys         ApiKey[]
-  sessions        UserSession[]
+  ipExempt          Boolean            @default(false) @map("ip_exempt")
+  apiKeys           ApiKey[]
+  sessions          UserSession[]
 
   @@map("users")
 }
@@ -1406,6 +1407,7 @@ model Employee {
   status            EmploymentStatus     @default(ACTIVE)
   userId            String?              @unique @map("user_id") @db.Uuid
   sopCertifications SopCertification[]
+  keyRoles          KeyRoleAssignment[]
   createdAt         DateTime             @default(now()) @map("created_at")
   // hồ sơ mở rộng (PR 39): dữ liệu cá nhân, chỉ nhân sự / quản lý / kế toán xem
   gender            String? // M | F | O
@@ -2537,23 +2539,26 @@ enum PromotionKind {
 /// Mã khuyến mãi áp vào giá phòng từng đêm (Phase 33). Không cộng dồn (stackable = false) thì không dùng chung với mã khác;
 /// thứ tự áp theo priority nhỏ trước. Giá sau khuyến mãi không bao giờ thấp hơn giá sàn của hạng phòng.
 model RatePromotion {
-  id         String        @id @default(uuid()) @db.Uuid
-  propertyId String        @map("property_id")
-  code       String
-  name       String
-  kind       PromotionKind
-  valueBp    Int           @default(0) @map("value_bp") // PERCENT: 1000 = 10%
-  amount     BigInt        @default(0) // AMOUNT: VND mỗi đêm
-  stackable  Boolean       @default(false)
-  priority   Int           @default(100)
-  stayFrom   DateTime?     @map("stay_from") @db.Date
-  stayTo     DateTime?     @map("stay_to") @db.Date
-  minNights  Int           @default(1) @map("min_nights")
-  isActive   Boolean       @default(true) @map("is_active")
-  archivedAt DateTime?     @map("archived_at")
-  createdAt  DateTime      @default(now()) @map("created_at")
-  createdBy  String?       @map("created_by")
-  property   Property      @relation(fields: [propertyId], references: [id])
+  id             String            @id @default(uuid()) @db.Uuid
+  propertyId     String            @map("property_id")
+  code           String
+  name           String
+  kind           PromotionKind
+  valueBp        Int               @default(0) @map("value_bp") // PERCENT: 1000 = 10%
+  amount         BigInt            @default(0) // AMOUNT: VND mỗi đêm
+  stackable      Boolean           @default(false)
+  priority       Int               @default(100)
+  stayFrom       DateTime?         @map("stay_from") @db.Date
+  stayTo         DateTime?         @map("stay_to") @db.Date
+  minNights      Int               @default(1) @map("min_nights")
+  /// Phase 157: UNLIMITED | ONCE_PER_GUEST | FIRST_STAY (đối chiếu số giấy tờ / số điện thoại trên mọi lần ở)
+  redemptionRule String            @default("UNLIMITED") @map("redemption_rule")
+  isActive       Boolean           @default(true) @map("is_active")
+  archivedAt     DateTime?         @map("archived_at")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  createdBy      String?           @map("created_by")
+  property       Property          @relation(fields: [propertyId], references: [id])
+  redemptions    PromoRedemption[]
 
   @@unique([propertyId, code])
   @@map("rate_promotions")
@@ -3465,18 +3470,19 @@ model PayrollLine {
 
 /// Chức danh (theo danh sách vị trí Smile): vai trò hệ thống mở màn hình + quyền chi tiết cho thao tác nhạy cảm.
 model Position {
-  id         String         @id @default(uuid()) @db.Uuid
-  code       String         @unique
-  name       String
-  department String
-  roles      Role[]
-  perms      String[]
-  isActive   Boolean        @default(true) @map("is_active")
-  note       String?
-  createdAt  DateTime       @default(now()) @map("created_at")
-  updatedAt  DateTime       @updatedAt @map("updated_at")
-  updatedBy  String?        @map("updated_by")
-  users      UserPosition[]
+  id                String             @id @default(uuid()) @db.Uuid
+  code              String             @unique
+  name              String
+  department        String
+  roles             Role[]
+  perms             String[]
+  isActive          Boolean            @default(true) @map("is_active")
+  note              String?
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  updatedBy         String?            @map("updated_by")
+  users             UserPosition[]
+  actingDelegations ActingDelegation[]
 
   @@map("positions")
 }
@@ -4626,6 +4632,10 @@ model ProductionBatch {
   /// Phase 154: xưởng giặt: mẻ chỉ giặt một luồng (đồ vải nội bộ / đồ khách / khách sỉ), gán khi gắn phiếu đầu tiên
   laundryStream         String?         @map("laundry_stream")
   laundryOrders         LaundryOrder[]
+  /// Phase 158: nhật ký xử lý nước (RO / UV / ozone) của ngày chạy mẻ; lô đã thu hồi thì không giao thêm
+  treatmentLogIds       String[]        @default([]) @map("treatment_log_ids") @db.Uuid
+  recalledAt            DateTime?       @map("recalled_at")
+  recall                BatchRecall?
   note                  String?
   createdBy             String          @map("created_by")
   createdAt             DateTime        @default(now()) @map("created_at")
@@ -7818,4 +7828,218 @@ model EContract {
   @@index([state, effectiveTo])
   @@index([propertyId, state])
   @@map("e_contracts")
+}
+
+// ---------------------------------------------------------------- Phase 157: chống lạm dụng khuyến mãi, điểm thưởng
+
+/// Một lần áp mã khuyến mãi có giới hạn (mỗi khách một lần / lần ở đầu tiên): lưu danh tính lúc áp để đối chiếu về sau
+model PromoRedemption {
+  id            String        @id @default(uuid()) @db.Uuid
+  promotionId   String        @map("promotion_id") @db.Uuid
+  code          String
+  rule          String
+  reservationId String        @map("reservation_id") @db.Uuid
+  propertyId    String        @map("property_id")
+  guestId       String        @map("guest_id") @db.Uuid
+  phoneE164     String?       @map("phone_e164")
+  idNumberNorm  String?       @map("id_number_norm")
+  createdBy     String?       @map("created_by")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  /// lúc nhận phòng đối chiếu lại số giấy tờ đã xác minh: trùng thì đánh dấu, báo quản lý
+  flaggedAt     DateTime?     @map("flagged_at")
+  flagReason    String?       @map("flag_reason")
+  promotion     RatePromotion @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+
+  @@unique([promotionId, reservationId])
+  @@index([promotionId, phoneE164])
+  @@index([promotionId, idNumberNorm])
+  @@index([reservationId])
+  @@map("promo_redemptions")
+}
+
+/// Điểm thưởng bị giữ vì vượt trần tích điểm trong ngày của ví: quản lý duyệt cộng hoặc từ chối
+model LoyaltyVelocityHold {
+  id         String    @id @default(uuid()) @db.Uuid
+  walletId   String    @map("wallet_id") @db.Uuid
+  guestId    String    @map("guest_id") @db.Uuid
+  folioId    String    @unique @map("folio_id") @db.Uuid
+  propertyId String    @map("property_id")
+  points     BigInt
+  value      BigInt
+  baseAmount BigInt    @map("base_amount")
+  reason     String
+  status     String    @default("HELD")
+  decidedBy  String?   @map("decided_by")
+  decidedAt  DateTime? @map("decided_at")
+  decideNote String?   @map("decide_note")
+  lotId      String?   @map("lot_id") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([status, createdAt])
+  @@index([walletId])
+  @@map("loyalty_velocity_holds")
+}
+
+// ---------------------------------------------------------------- Phase 158: truy xuất lô nước, thu hồi
+
+/// Nhật ký xử lý nước theo ca (RO, UV, ozone) của xưởng nước; chỉ thêm, ghi sai thì ghi dòng mới
+model WaterTreatmentLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  propertyId    String   @map("property_id")
+  logDate       DateTime @map("log_date") @db.Date
+  shift         String
+  operator      String
+  roFeedTds     Int      @map("ro_feed_tds")
+  roPermeateTds Int      @map("ro_permeate_tds")
+  roPressureBar Decimal? @map("ro_pressure_bar") @db.Decimal(5, 2)
+  uvOk          Boolean  @map("uv_ok")
+  uvLampHours   Int?     @map("uv_lamp_hours")
+  ozonePpm      Decimal  @map("ozone_ppm") @db.Decimal(5, 2)
+  issues        String[] @default([])
+  ok            Boolean
+  note          String?
+  createdBy     String   @map("created_by")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([propertyId, logDate])
+  @@map("water_treatment_logs")
+}
+
+/// Đợt thu hồi một lô nước: khoá số còn trong kho, danh sách nơi nhận phải thu hồi (mã băm danh sách lúc lập)
+model BatchRecall {
+  id             String            @id @default(uuid()) @db.Uuid
+  recallNo       String            @unique @map("recall_no")
+  batchId        String            @unique @map("batch_id") @db.Uuid
+  propertyId     String            @map("property_id")
+  recallClass    String            @map("recall_class")
+  reason         String
+  quarantinedQty Int               @map("quarantined_qty")
+  dispatchedQty  Int               @map("dispatched_qty")
+  manifest       Json
+  manifestSha256 String            @map("manifest_sha256")
+  status         String            @default("OPEN")
+  initiatedBy    String            @map("initiated_by")
+  initiatedAt    DateTime          @default(now()) @map("initiated_at")
+  closedBy       String?           @map("closed_by")
+  closedAt       DateTime?         @map("closed_at")
+  closeNote      String?           @map("close_note")
+  batch          ProductionBatch   @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  lines          BatchRecallLine[]
+
+  @@index([propertyId, status])
+  @@map("batch_recalls")
+}
+
+model BatchRecallLine {
+  id                     String      @id @default(uuid()) @db.Uuid
+  recallId               String      @map("recall_id") @db.Uuid
+  accountId              String      @map("account_id") @db.Uuid
+  label                  String
+  counterpartyPropertyId String?     @map("counterparty_property_id")
+  customerName           String?     @map("customer_name")
+  deliveredQty           Int         @map("delivered_qty")
+  firstDeliveredOn       DateTime    @map("first_delivered_on") @db.Date
+  lastDeliveredOn        DateTime    @map("last_delivered_on") @db.Date
+  status                 String      @default("PENDING")
+  retrievedQty           Int         @default(0) @map("retrieved_qty")
+  note                   String?
+  updatedBy              String?     @map("updated_by")
+  updatedAt              DateTime?   @map("updated_at")
+  recall                 BatchRecall @relation(fields: [recallId], references: [id], onDelete: Restrict)
+
+  @@unique([recallId, accountId])
+  @@index([counterpartyPropertyId, status])
+  @@map("batch_recall_lines")
+}
+
+// ---------------------------------------------------------------- Phase 159: vị trí then chốt, quyền thay
+
+/// Người phụ trách / người dự phòng của vị trí then chốt tại cơ sở (property_id rỗng = toàn chuỗi)
+model KeyRoleAssignment {
+  id               String    @id @default(uuid()) @db.Uuid
+  propertyId       String?   @map("property_id")
+  roleCode         String    @map("role_code")
+  employeeId       String    @map("employee_id") @db.Uuid
+  kind             String
+  certificationRef String?   @map("certification_ref")
+  certifiedOn      DateTime? @map("certified_on") @db.Date
+  validUntil       DateTime? @map("valid_until") @db.Date
+  note             String?
+  createdBy        String    @map("created_by")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  revokedAt        DateTime? @map("revoked_at")
+  revokedBy        String?   @map("revoked_by")
+  revokeReason     String?   @map("revoke_reason")
+  employee         Employee  @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@index([propertyId, roleCode])
+  @@index([employeeId])
+  @@map("key_role_assignments")
+}
+
+/// Quyền thay có thời hạn: người được giao có thêm quyền của chức danh tại cơ sở trong khung giờ; hết hạn tự mất quyền
+model ActingDelegation {
+  id             String    @id @default(uuid()) @db.Uuid
+  propertyId     String?   @map("property_id")
+  positionId     String    @map("position_id") @db.Uuid
+  keyRole        String?   @map("key_role")
+  delegateUserId String    @map("delegate_user_id") @db.Uuid
+  forUsername    String?   @map("for_username")
+  startsAt       DateTime  @map("starts_at")
+  endsAt         DateTime  @map("ends_at")
+  reason         String
+  createdBy      String    @map("created_by")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  revokedAt      DateTime? @map("revoked_at")
+  revokedBy      String?   @map("revoked_by")
+  revokeReason   String?   @map("revoke_reason")
+  expiredAt      DateTime? @map("expired_at")
+  position       Position  @relation(fields: [positionId], references: [id], onDelete: Restrict)
+  delegate       User      @relation("ActingDelegate", fields: [delegateUserId], references: [id], onDelete: Restrict)
+
+  @@index([delegateUserId, endsAt])
+  @@index([propertyId, endsAt])
+  @@map("acting_delegations")
+}
+
+// ---------------------------------------------------------------- Phase 160: sổ rủi ro doanh nghiệp
+
+/// Rủi ro nhập tay (ngoài chỉ báo sống từ các bộ quét): người chịu trách nhiệm, biện pháp, hạn rà soát
+model RiskRegisterEntry {
+  id         String               @id @default(uuid()) @db.Uuid
+  code       String               @unique
+  title      String
+  domain     String
+  propertyId String?              @map("property_id")
+  likelihood Int
+  impact     Int
+  owner      String
+  mitigation String
+  reviewDue  DateTime             @map("review_due") @db.Date
+  status     String               @default("OPEN")
+  createdBy  String               @map("created_by")
+  createdAt  DateTime             @default(now()) @map("created_at")
+  updatedAt  DateTime             @default(now()) @updatedAt @map("updated_at")
+  closedAt   DateTime?            @map("closed_at")
+  closedBy   String?              @map("closed_by")
+  reviews    RiskRegisterReview[]
+
+  @@index([status, domain])
+  @@map("risk_register_entries")
+}
+
+/// Lịch sử rà soát rủi ro, chỉ thêm
+model RiskRegisterReview {
+  id         String            @id @default(uuid()) @db.Uuid
+  entryId    String            @map("entry_id") @db.Uuid
+  likelihood Int
+  impact     Int
+  status     String
+  note       String
+  reviewedBy String            @map("reviewed_by")
+  reviewedAt DateTime          @default(now()) @map("reviewed_at")
+  entry      RiskRegisterEntry @relation(fields: [entryId], references: [id], onDelete: Restrict)
+
+  @@index([entryId])
+  @@map("risk_register_reviews")
 }

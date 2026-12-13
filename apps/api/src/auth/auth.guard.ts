@@ -145,7 +145,7 @@ export class AuthGuard implements CanActivate {
     } catch {
       throw new UnauthorizedException('Phiên đăng nhập không hợp lệ hoặc đã hết hạn');
     }
-    const u = await this.prisma.user.findUnique({ where: { id: sub }, include: { roles: true, positions: { include: { position: true } } } });
+    const u = await this.prisma.user.findUnique({ where: { id: sub }, include: { roles: true, positions: { include: { position: true } }, actingDelegations: actingInclude() } });
     if (!u || !u.isActive) throw new UnauthorizedException(u?.lockReason ? `Tài khoản đang bị khoá: ${u.lockReason}` : 'Tài khoản không còn hoạt động');
     // Mật khẩu đã đổi / đặt lại hoặc tài khoản từng bị khoá sau khi phát token này: bắt đăng nhập lại
     if (tv !== u.tokenVersion) throw new UnauthorizedException('Phiên đăng nhập đã hết hiệu lực, vui lòng đăng nhập lại');
@@ -306,14 +306,23 @@ type UserWithAccess = {
   fullName: string;
   roles: { role: Role; propertyId: string | null }[];
   positions: { propertyId: string | null; position: { code: string; roles: Role[]; perms: string[]; isActive: boolean } }[];
+  /** Phase 159: quyền thay có thời hạn (chỉ khi nạp kèm) */
+  actingDelegations?: { id: string; propertyId: string | null; startsAt: Date; endsAt: Date; revokedAt: Date | null; position: { code: string; name: string; roles: Role[]; perms: string[]; isActive: boolean } }[];
 };
+/** Phase 159: nạp kèm quyền thay đang hiệu lực khi tải người dùng cho một request */
+export const actingInclude = (now = new Date()) => ({
+  where: { revokedAt: null, startsAt: { lte: now }, endsAt: { gt: now } },
+  select: { id: true, propertyId: true, startsAt: true, endsAt: true, revokedAt: true, position: { select: { code: true, name: true, roles: true, perms: true, isActive: true } } },
+});
 
 /**
  * Vai trò hiệu lực = vai trò gán trực tiếp + vai trò của các chức danh (theo cơ sở).
  * Quyền chi tiết = bộ mặc định của vai trò gán trực tiếp + quyền của các chức danh (kiêm nhiệm cộng dồn).
  */
-export function toAuthUser(u: UserWithAccess): AuthUser {
-  const positions = u.positions.filter((p) => p.position.isActive);
+export function toAuthUser(u: UserWithAccess, now = new Date()): AuthUser {
+  // quyền thay: chức danh tạm thời tại đúng cơ sở, chỉ trong khung thời gian, không phải chức danh quản trị
+  const acting = (u.actingDelegations ?? []).filter((d) => !d.revokedAt && d.startsAt <= now && now < d.endsAt && d.position.isActive && !d.position.roles.includes(Role.ADMIN));
+  const positions = [...u.positions.filter((p) => p.position.isActive), ...acting.map((d) => ({ propertyId: d.propertyId, position: d.position }))];
   const roles = new Map<string, { role: Role; propertyId: string | null }>();
   for (const r of u.roles) roles.set(`${r.role}|${r.propertyId}`, { role: r.role, propertyId: r.propertyId });
   for (const p of positions) for (const role of p.position.roles) roles.set(`${role}|${p.propertyId}`, { role, propertyId: p.propertyId });
@@ -321,7 +330,9 @@ export function toAuthUser(u: UserWithAccess): AuthUser {
     ...u.roles.map((r) => ({ propertyId: r.propertyId, codes: roleDefaultPerms(r.role as RoleCode) })),
     ...positions.map((p) => ({ propertyId: p.propertyId, codes: p.position.perms })),
   ];
-  return { id: u.id, username: u.username, fullName: u.fullName, roles: [...roles.values()], perms };
+  const out: AuthUser = { id: u.id, username: u.username, fullName: u.fullName, roles: [...roles.values()], perms };
+  if (acting.length) out.acting = acting.map((d) => ({ id: d.id, positionCode: d.position.code, positionName: d.position.name, propertyId: d.propertyId, endsAt: d.endsAt.toISOString() }));
+  return out;
 }
 
 /** Tải file hàng loạt (Excel / CSV / tệp ngân hàng / MISA) */

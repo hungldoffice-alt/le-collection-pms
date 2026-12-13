@@ -4,6 +4,9 @@ import { checkpointCode, clockAllowed, verifyCheckpoint } from '../src/hr/labor'
 import { containerBalance, yieldBp } from '../src/production/yield';
 import { client, login, makeApp, window } from './helpers';
 
+// Phase 158: bộ này kiểm lô nước theo pH / TDS; kiểm nhật ký xử lý nước (RO / UV / ozone) có bộ riêng (hardening-41)
+process.env.WATER_TRACE_GUARD = 'off';
+
 /** Gia cố đợt 19 (Phase 69–72): xưởng sản xuất + vỏ bình, chấm công chống giả vị trí + phiên thiết bị, UTM + ROI */
 describe('Gia cố đợt 19', () => {
   let ctx: Awaited<ReturnType<typeof makeApp>>;

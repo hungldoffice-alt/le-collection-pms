@@ -51,6 +51,8 @@ export class PaymentDto {
   @IsOptional() @IsString() @MaxLength(300) reason?: string;
   /** Phase 58: loại thẻ (để ước tính phí cà thẻ, đối soát) */
   @IsOptional() @IsIn(CARD_SCHEMES) cardScheme?: string;
+  /** Phase 157: LOYALTY vượt trần dùng điểm trong ngày: người có LOY.VELOCITY cho phép, ghi lý do (reason ≥ 10 ký tự) */
+  @IsOptional() @IsBoolean() loyaltyVelocityOverride?: boolean;
 }
 
 export class VoidDto {

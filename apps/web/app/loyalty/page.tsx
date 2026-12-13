@@ -1,4 +1,4 @@
-import { fmtDate } from '@lc/shared';
+import { fmtDate, fmtDateTime } from '@lc/shared';
 import { vnd, type Me, type Property } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { hasPermAt } from '@/lib/perm';
@@ -8,7 +8,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { ui } from '@/lib/ui';
-import { MemberLookup, RatesForm, ScanButton } from './client';
+import { MemberLookup, RatesForm, ScanButton, VelocityHoldActions } from './client';
 
 type Liability = {
   from: string; to: string;
@@ -16,6 +16,8 @@ type Liability = {
   properties: { propertyId: string; property: string; outstanding: string; outstandingPoints: string; expiredUnused: string; earnedInPeriod: string; redeemedHere: string; redeemedElsewhere: string }[];
   clearings: { from: string; to: string; fromName: string; toName: string; crossEntity: boolean; amount: string; count: number; unposted: number }[];
 };
+
+type VelocityHold = { id: string; propertyId: string; folioId: string; folioLabel: string; guestName: string; phone: string | null; points: string; value: string; reason: string; status: string; createdAt: string };
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const vnToday = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
@@ -31,6 +33,9 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: { fr
   if (!desk.length) return <EmptyState title="Cần quyền lễ tân, nhà hàng, spa, quản lý hoặc kế toán" />;
   const rateProps = props.filter((p) => ROLE_AT(me, p.id, ['MANAGER', 'ACCOUNTANT']));
   const finance = props.some((p) => ROLE_AT(me, p.id, ['MANAGER', 'ACCOUNTANT']) && hasPermAt(me, 'FIN.LOYALTY', p.id));
+  const velocity = props.some((p) => ROLE_AT(me, p.id, ['MANAGER']) && hasPermAt(me, 'LOY.VELOCITY', p.id));
+  const holds = velocity ? await api<VelocityHold[]>('/loyalty/velocity-holds').catch(() => [] as VelocityHold[]) : [];
+  const pname = (id: string) => props.find((p) => p.id === id)?.name ?? id;
   const to = ISO.test(searchParams.to ?? '') ? searchParams.to! : vnToday();
   const from = ISO.test(searchParams.from ?? '') ? searchParams.from! : `${to.slice(0, 7)}-01`;
   let rates: Record<string, Record<string, number>> = {};
@@ -56,6 +61,32 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: { fr
       />
       {cfg && !cfg.enabled && <Alert variant="warning">Điểm thưởng đang tắt (LOYALTY_ENABLED). Máy chưa tích điểm cho folio nào; bật trong cấu hình máy chủ khi đã chốt tỉ lệ và giá trị điểm.</Alert>}
       {cfg && <p className="text-sm text-muted-foreground">1 điểm = {vnd(cfg.pointValue)} ₫ · tỉ lệ mặc định {String(cfg.defaultRateBp / 100).replace('.', ',')}% · điểm hết hạn sau {cfg.expiryMonths} tháng (cuối tháng).</p>}
+
+      {velocity && (
+        <section className="space-y-2">
+          <h2 className="font-semibold">Điểm bị giữ vì vượt trần trong ngày</h2>
+          <p className="text-sm text-muted-foreground">Một ví tích quá nhiều điểm hoặc quá nhiều folio trong một ngày thì điểm của folio vượt trần được giữ lại để quản lý kiểm (tách bill, dùng chung số điện thoại). Dùng điểm quá trần ngày bị chặn ở quầy, quản lý có thể cho phép kèm lý do.</p>
+          {holds.length === 0 ? <p className="text-sm text-muted-foreground">Không có điểm nào đang bị giữ.</p> : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Khách</th><th>Folio</th><th className="text-right">Điểm</th><th>Lý do giữ</th><th>Lúc</th><th /></tr></thead>
+                <tbody>
+                  {holds.map((h) => (
+                    <tr key={h.id} className="border-t border-border align-top">
+                      <td className="py-1.5">{h.guestName}<div className="text-xs text-muted-foreground">{h.phone ?? ''} · {pname(h.propertyId)}</div></td>
+                      <td className="whitespace-nowrap">{h.folioLabel}</td>
+                      <td className="text-right tabular-nums">{Number(h.points).toLocaleString('vi-VN')}<div className="text-xs text-muted-foreground">{vnd(h.value)} ₫</div></td>
+                      <td className="max-w-[18rem] whitespace-normal text-xs">{h.reason}</td>
+                      <td className="whitespace-nowrap text-xs">{fmtDateTime(h.createdAt)}</td>
+                      <td><VelocityHoldActions id={h.id} subject={`${h.guestName} · ${h.folioLabel}`} points={h.points} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="space-y-2">
         <h2 className="font-semibold">Tra ví khách</h2>

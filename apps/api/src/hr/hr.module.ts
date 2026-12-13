@@ -1,4 +1,5 @@
 import { TipController, TipService } from './tips';
+import { ActingService, KeyRoleController, KeyRoleService } from './key-roles';
 import { Module } from '@nestjs/common';
 import { HrController } from './hr.controller';
 import { DevelopmentController } from './development.controller';
@@ -9,5 +10,5 @@ import { TrainingService } from './training.service';
 import { WorkforceController } from './workforce.controller';
 import { WorkforceService } from './workforce.service';
 
-@Module({ controllers: [HrController, WorkforceController, DevelopmentController, LaborForecastController, TipController], providers: [HrService, HrAlertService, LaborForecastService, WorkforceService, TrainingService, TipService], exports: [WorkforceService] })
+@Module({ controllers: [HrController, WorkforceController, DevelopmentController, LaborForecastController, TipController, KeyRoleController], providers: [HrService, HrAlertService, LaborForecastService, WorkforceService, TrainingService, TipService, KeyRoleService, ActingService], exports: [WorkforceService, KeyRoleService] })
 export class HrModule {}

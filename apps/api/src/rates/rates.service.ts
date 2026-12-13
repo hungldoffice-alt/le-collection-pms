@@ -112,7 +112,7 @@ export class RatesService {
     if (await this.prisma.ratePromotion.findUnique({ where: { propertyId_code: { propertyId, code } } })) throw new ConflictException(`Mã khuyến mãi ${code} đã có (kể cả mã đã lưu trữ): dùng mã khác hoặc mở lại mã cũ`);
     return this.prisma.$transaction(async (tx) => {
       const p = await tx.ratePromotion.create({
-        data: { propertyId, code, name: dto.name.trim(), kind: dto.kind, ...this.promoValue(dto.kind, dto.valueBp, dto.amount), stackable: dto.stackable ?? false, priority: dto.priority ?? 100, stayFrom: dto.stayFrom ? toDbDate(dto.stayFrom) : null, stayTo: dto.stayTo ? toDbDate(dto.stayTo) : null, minNights: dto.minNights ?? 1, createdBy: u.username },
+        data: { propertyId, code, name: dto.name.trim(), kind: dto.kind, ...this.promoValue(dto.kind, dto.valueBp, dto.amount), stackable: dto.stackable ?? false, priority: dto.priority ?? 100, stayFrom: dto.stayFrom ? toDbDate(dto.stayFrom) : null, stayTo: dto.stayTo ? toDbDate(dto.stayTo) : null, minNights: dto.minNights ?? 1, redemptionRule: dto.redemptionRule ?? 'UNLIMITED', createdBy: u.username },
       });
       await this.audit.log(tx, { actor: u.username, propertyId, action: 'promotion.create', entity: 'rate_promotion', entityId: p.id, after: p });
       return p;
@@ -128,6 +128,7 @@ export class RatesService {
     if (dto.stackable !== undefined) data.stackable = dto.stackable;
     if (dto.priority !== undefined) data.priority = dto.priority;
     if (dto.minNights !== undefined) data.minNights = dto.minNights;
+    if (dto.redemptionRule !== undefined) data.redemptionRule = dto.redemptionRule;
     if (dto.valueBp !== undefined || dto.amount !== undefined) Object.assign(data, this.promoValue(before.kind, dto.valueBp ?? before.valueBp, dto.amount ?? before.amount.toString()));
     if (dto.stayFrom !== undefined) data.stayFrom = dto.stayFrom ? toDbDate(dto.stayFrom) : null;
     if (dto.stayTo !== undefined) data.stayTo = dto.stayTo ? toDbDate(dto.stayTo) : null;

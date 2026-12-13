@@ -24,6 +24,23 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-36',
+    date: '2026-12-13',
+    title: 'Chống lạm dụng khuyến mãi và điểm thưởng, truy xuất và thu hồi lô nước, người dự phòng vị trí then chốt, sổ rủi ro',
+    prs: 'Phase 157–160',
+    items: [
+      { kind: 'Mới', text: 'Chương trình khuyến mãi có thêm mục Cách dùng: "Mỗi khách một lần" hoặc "Chỉ lần ở đầu tiên". Máy so số điện thoại và số giấy tờ của khách với mọi lần ở trong chuỗi, nên một người tạo nhiều hồ sơ cũng không dùng lại được mã. Khi nhận phòng, giấy tờ đã quét được so lại; trùng thì quản lý được báo.', roles: [SA, MG, FO] },
+      { kind: 'Thay đổi', text: 'Mỗi ví điểm thưởng có trần tích và dùng điểm trong một ngày. Tích vượt trần thì điểm được giữ lại chờ quản lý duyệt ở trang Điểm thưởng. Dùng điểm vượt trần thì máy chặn; quản lý được giao quyền đánh dấu "Cho phép vượt trần" kèm lý do.', roles: [FO, MG, AC] },
+      { kind: 'Lưu ý', text: 'Khi đóng ca, nếu một thu ngân giảm giá tay trên hơn 5% số folio, bill đã thanh toán trong ca (ca có từ 20 folio, bill trở lên), quản lý nhận cảnh báo.', roles: [MG, AC] },
+      { kind: 'Mới', text: 'Trang Truy xuất, thu hồi lô nước: xưởng ghi nhật ký xử lý nước mỗi ca (TDS trước và sau RO, đèn UV, ozone dư). Mỗi lô nước truy được ngược về nhật ký của ngày chạy, lô phôi, nắp, nhãn đã dùng và kết quả kiểm nghiệm; xuôi tới từng nơi đã nhận.', roles: [ST, HK, MG, AC] },
+      { kind: 'Thay đổi', text: 'Lô nước chỉ kết luận đạt được khi ngày chạy mẻ có nhật ký xử lý nước đạt. Nhớ ghi nhật ký ca trước khi kiểm nghiệm lô.', roles: [ST, HK, MG] },
+      { kind: 'Mới', text: 'Thu hồi lô nước một lần bấm: số còn ở xưởng bị khoá không giao được nữa, máy lập danh sách nơi đã nhận và báo ngay các cơ sở đó. Quản lý cơ sở nhận ghi đã thu về, đã dùng hết hay đã huỷ; xưởng đóng đợt khi mọi nơi có kết quả.', roles: [ST, MG, FO, FNB] },
+      { kind: 'Mới', text: 'Trang Vị trí then chốt, quyền thay: kế toán trưởng, kiểm toán đêm, trưởng buồng phòng, trưởng kỹ thuật và trưởng xưởng cần một người phụ trách và ít nhất một người dự phòng đã được đào tạo. Chỗ nào thiếu người dự phòng được báo hằng tháng.', roles: [HR, MG] },
+      { kind: 'Mới', text: 'Khi ai đó vắng, quản lý giao quyền thay một chức danh cho người khác trong khoảng thời gian định sẵn (tối đa 30 ngày). Hết giờ thì quyền tự mất. Người đang dùng quyền thay thấy dòng báo ở đầu màn hình.', roles: [MG, HR] },
+      { kind: 'Mới', text: 'Trang Sổ rủi ro: bản đồ nhiệt theo từng cơ sở, từng công ty và cả chuỗi, gom tự động từ cảnh báo an ninh, công nợ quá hạn, giấy phép sắp hết hạn, nước thải, lỗi khoá cửa, thiếu người dự phòng, lô nước, nghĩa vụ thuế. Quản lý ghi thêm rủi ro riêng, người chịu trách nhiệm và hạn rà soát.', roles: [MG, AC] },
+    ],
+  },
+  {
     id: '2026-12-12-35',
     date: '2026-12-13',
     title: 'Phạt hụt phòng của đoàn, xưởng giặt ba luồng, hợp đồng điện tử ký số, vốn lưu động',

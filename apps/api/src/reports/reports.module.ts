@@ -5,6 +5,8 @@ import { ReportSchedulesService } from './report-schedules.service';
 import { ReportsController } from './reports.controller';
 import { ReportsService } from './reports.service';
 import { SegmentMarginController, SegmentMarginService } from './segment-margin';
+import { RiskRegisterController, RiskRegisterService } from './risk-register';
+import { StatutoryModule } from '../statutory/statutory.module';
 
-@Module({ controllers: [ReportsController, ReportSchedulesController, SegmentMarginController], providers: [ReportsService, ReportMailerService, ReportSchedulesService, SegmentMarginService] })
+@Module({ imports: [StatutoryModule], controllers: [ReportsController, ReportSchedulesController, SegmentMarginController, RiskRegisterController], providers: [ReportsService, ReportMailerService, ReportSchedulesService, SegmentMarginService, RiskRegisterService] })
 export class ReportsModule {}

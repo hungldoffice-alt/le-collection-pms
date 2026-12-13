@@ -1,4 +1,4 @@
-import { FileSignature, WashingMachine, Hourglass, Droplets, Shuffle, ChartPie, FileLock2, Link2, BadgeAlert, BookLock, CalendarClock, Shirt, Award, HeartPulse, Network, ListOrdered, CookingPot, Coffee, ShoppingBasket, Fingerprint, Workflow, ClipboardCheck, PhoneCall, Shrink, CloudRainWind, Fuel, PiggyBank, ArrowLeftRight, Percent, Radar, SearchCheck, Split, Zap, BarChart3, Wrench, Sunrise, Target, AlarmClock, FileOutput, Hammer, NotebookPen, ShieldPlus, Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
+import { Grid3x3, FileSignature, WashingMachine, Hourglass, Droplets, Shuffle, ChartPie, FileLock2, Link2, BadgeAlert, BookLock, CalendarClock, Shirt, Award, HeartPulse, Network, ListOrdered, CookingPot, Coffee, ShoppingBasket, Fingerprint, Workflow, ClipboardCheck, PhoneCall, Shrink, CloudRainWind, Fuel, PiggyBank, ArrowLeftRight, Percent, Radar, SearchCheck, Split, Zap, BarChart3, Wrench, Sunrise, Target, AlarmClock, FileOutput, Hammer, NotebookPen, ShieldPlus, Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
 import { permImplies } from './perm';
 import type { Me } from './api';
 
@@ -121,6 +121,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/executive', label: 'Bảng điều hành chuỗi', icon: Gauge, roles: [MG, AC] },
       { href: '/executive/briefing', label: 'Bản tin sáng 07:30', icon: Sunrise, roles: [MG, AC], perm: 'BI.BRIEFING' },
       { href: '/executive/explorer', label: 'Doanh thu nhiều chiều', icon: Network, roles: [MG, AC], perm: 'BI.EXPLORE' },
+      { href: '/governance/risk', label: 'Sổ rủi ro, bản đồ nhiệt', icon: Grid3x3, roles: [MG, AC], perm: 'GOV.RISK' },
     ],
   },
   {
@@ -184,6 +185,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/inventory?tab=budget', label: 'Ngân sách mua hàng theo bộ phận', icon: PiggyBank, roles: [AC, MG] },
       { href: '/production', label: 'Xưởng giặt, nước, vỏ bình', icon: Factory, roles: [ST, HK, MG, AC] },
       { href: '/production/energy', label: 'Điện theo khung giờ', icon: Zap, roles: [ST, HK, MG, AC] },
+      { href: '/production/trace', label: 'Truy xuất, thu hồi lô nước', icon: PackageSearch, roles: [ST, HK, MG, AC] },
       { href: '/assets', label: 'Tài sản', icon: Armchair, roles: [AC, MG] },
       { href: '/capex', label: 'Dự án cải tạo', icon: Hammer, roles: [AC, MG] },
       { href: '/property-costs', label: 'Thuê mặt bằng, điện nước', icon: Building2, roles: [AC, MG] },
@@ -205,6 +207,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/hr/kpi', label: 'KPI tháng theo bộ phận', icon: Target, roles: [HR, MG], perm: 'HR.KPI' },
       { href: '/hr/labor-forecast', label: 'Dự báo nhân sự 14 ngày', icon: UsersRound, roles: [HR, MG], perm: 'HR.LABOR.FORECAST' },
       { href: '/hr/checkpoint', label: 'Màn hình mã chấm công', icon: TimerReset, roles: [HR, MG], perm: 'HR.ATTENDANCE' },
+      { href: '/hr/key-roles', label: 'Vị trí then chốt, quyền thay', icon: UserCog, roles: [HR, MG], perm: 'HR.KEYROLE' },
       { href: '/payroll', label: 'Bảng lương', icon: Wallet, roles: [HR, MG, AC] },
       { href: '/sc', label: 'Quỹ phí phục vụ', icon: BadgePercent, roles: [MG, AC, HR] },
       { href: '/me', label: 'Của tôi', icon: UserRound, roles: 'ALL' },

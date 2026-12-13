@@ -103,6 +103,8 @@ export interface Me {
   roles: { role: string; propertyId: string | null }[];
   /** Quyền chi tiết theo cơ sở (từ vai trò và chức danh) */
   perms?: { propertyId: string | null; codes: string[] }[];
+  /** Phase 159: quyền thay có thời hạn đang hiệu lực (chức danh tạm giao) */
+  acting?: { id: string; positionCode: string; positionName: string; propertyId: string | null; endsAt: string }[];
 }
 /** Quyền của tôi (GET /auth/me/access) */
 export interface MyAccess {
@@ -487,7 +489,7 @@ export interface RatePlanPackage { id: string; ratePlanId: string; department: s
 export interface RatePlan { id: string; propertyId: string; code: string; name: string; mealPlan: MealPlan; refundable: boolean; description: string | null; isActive: boolean; sort: number; cancelFreeDays: number; cancelFeeNights: number; noShowFeeNights: number; archivedAt?: string | null; prices: RatePlanPrice[]; packages: RatePlanPackage[] }
 export interface RateQuote { ratePlan: { id: string; code: string; name: string; mealPlan: MealPlan; refundable: boolean } | null; nights: { night: string; rate: string; baseRate?: string; discount?: string; floorApplied?: boolean }[]; total: string; average: string; packages: RatePlanPackage[]; promotions?: { code: string; name: string; stackable: boolean; priority: number }[]; floor?: string | null }
 /** Mã khuyến mãi giá phòng (Phase 33) */
-export interface RatePromotion { id: string; propertyId: string; code: string; name: string; kind: 'PERCENT' | 'AMOUNT'; valueBp: number; amount: string; stackable: boolean; priority: number; stayFrom: string | null; stayTo: string | null; minNights: number; isActive: boolean; archivedAt: string | null }
+export interface RatePromotion { id: string; propertyId: string; code: string; name: string; kind: 'PERCENT' | 'AMOUNT'; valueBp: number; amount: string; stackable: boolean; priority: number; stayFrom: string | null; stayTo: string | null; minNights: number; isActive: boolean; archivedAt: string | null; redemptionRule?: string }
 export interface ExchangeRateRow { currency: string; date: string; rate: string; createdBy: string | null }
 export interface SpecialService { id: string; propertyId: string; code: string; name: string; price: string; department: string; forHousekeeping: boolean; isActive: boolean }
 export type ReservationServiceStatus = 'PENDING' | 'DONE' | 'CANCELLED';

@@ -31,3 +31,11 @@ export async function lookupMember(phone: string): Promise<{ error?: string; row
     return { error: msg(e) };
   }
 }
+
+/** Phase 157: điểm bị giữ vì vượt trần tích điểm trong ngày */
+export async function releaseVelocityHold(id: string, note: string) {
+  return run(() => api(`/loyalty/velocity-holds/${id}/release`, { method: 'POST', body: JSON.stringify({ note }) }));
+}
+export async function rejectVelocityHold(id: string, note: string) {
+  return run(() => api(`/loyalty/velocity-holds/${id}/reject`, { method: 'POST', body: JSON.stringify({ note }) }));
+}

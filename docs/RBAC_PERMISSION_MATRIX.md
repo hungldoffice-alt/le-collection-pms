@@ -219,6 +219,8 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `IV.LAUNDRY.CLAIM` | Quyết định, tất toán khiếu nại đồ giặt (hỏng, thiếu, giao trễ) của khách sỉ / khách lưu trú | ✓ |  | ✓ |  |  |  |  |  |  |
 | `IV.REORDER` | Đặt hệ số đệm theo mùa, ngày hàng đi đường cho điểm đặt hàng động | ✓ |  |  |  |  |  |  | ✓ |  |
 | `IV.CONTAINER` | Sổ vỏ bình 20L ký quỹ: giao, nhận vỏ, mất vỏ theo từng nơi nhận | ✓ |  | ✓ |  |  |  |  | ✓ |  |
+| `IV.WATER.TRACE` | Xưởng nước: nhật ký xử lý nước theo ca (RO, UV, ozone), truy xuất lô hai chiều | ✓ |  |  |  |  |  |  | ✓ |  |
+| `IV.RECALL` | Thu hồi lô nước: khoá lô còn trong kho, lập danh sách nơi nhận phải thu hồi, ghi kết quả thu hồi | ✓ |  |  |  |  |  |  |  |  |
 | `PC.REQUEST` | Lập yêu cầu mua hàng | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `PC.APPROVE` | Duyệt yêu cầu mua hàng | ✓ |  |  |  |  |  |  |  |  |
 | `PC.ORDER` | Lập, huỷ đơn mua hàng | ✓ |  | ✓ |  |  |  |  |  |  |
@@ -239,6 +241,8 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `HR.TIMESHEET` | Khoá bảng công tháng | ✓ |  |  |  |  |  |  |  | ✓ |
 | `HR.TIMESHEET.UNLOCK` | Mở khoá bảng công | ✓ |  |  |  |  |  |  |  |  |
 | `HR.SOP.CERTIFY` | Cấp / thu hồi chứng chỉ SOP (Night Audit, thu ngân, duyệt giá dưới sàn) | ✓ |  |  |  |  |  |  |  |  |
+| `HR.KEYROLE` | Vị trí then chốt: người phụ trách, người dự phòng đã đào tạo, cảnh báo thiếu dự phòng | ✓ |  |  |  |  |  |  |  | ✓ |
+| `HR.ACTING` | Giao quyền thay có thời hạn (tự thu hồi khi hết hạn), thu hồi sớm | ✓ |  |  |  |  |  |  |  |  |
 | `SM.GROUP.FOC` | Cho phòng-đêm miễn phí (FOC) của đoàn theo hợp đồng đại lý, thu hồi khi đoàn giảm phòng | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SM.ATTRITION` | Điều khoản hụt phòng / ăn uống của đoàn, sự kiện (cam kết, % được hụt, giá phạt, mốc soát T-30 / T-14 / T-7), soát ngay | ✓ |  |  |  |  |  | ✓ |  |  |
 | `SM.ECONTRACT` | Hợp đồng điện tử với đại lý, công ty, nhà cung cấp: lập, gửi, tải bản đối tác đã ký số | ✓ |  |  |  |  |  | ✓ |  |  |
@@ -275,6 +279,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `TAX.CALENDAR` | Lịch nộp thuế, BHXH, báo cáo tài chính của pháp nhân: hoàn tất kỳ phải ghi số biên nhận, sửa hạn khi luật đổi | ✓ |  | ✓ |  |  |  |  |  |  |
 | `SM.LOYALTY` | Chương trình điểm thưởng: tỷ lệ tích theo bộ phận của cơ sở, tra ví điểm của khách | ✓ |  |  |  |  |  |  |  |  |
 | `FIN.LOYALTY` | Nợ phải trả điểm thưởng, bù trừ điểm giữa các cơ sở, ghi sổ tích điểm | ✓ |  | ✓ |  |  |  |  |  |  |
+| `LOY.VELOCITY` | Duyệt điểm thưởng bị giữ vì vượt trần tích điểm trong ngày; cho dùng điểm vượt trần ngày | ✓ |  |  |  |  |  |  |  |  |
 | `SYS.INTEGRATION` | Bảng sức khoẻ kết nối (hoá đơn điện tử, webhook, VietQR, khoá, tạm trú, OTA): chạy lại hàng đợi, xử lý sự cố | ✓ |  |  |  |  |  |  |  |  |
 | `SEC.LIABILITY.READ` | Xem toàn văn hồ sơ sự cố khách đã niêm phong (y tế, nhân chứng, camera, tệp đính kèm); mỗi lần xem ghi nhật ký | ✓ |  |  |  |  |  |  |  |  |
 | `SM.AFFILIATE` | Cộng tác viên giới thiệu khách: khai báo, mã giới thiệu, tỷ lệ hoa hồng | ✓ |  |  |  |  |  | ✓ |  |  |
@@ -295,5 +300,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `HK.LOSTFOUND.SAFE` | Đồ thất lạc giá trị cao: niêm phong cất két, mở niêm phong, trả khách / gửi chuyển phát có đối chiếu giấy tờ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `FIN.VOUCHER` | Phiếu quà tặng: xem nợ phiếu, phiếu hết hạn đã ghi nhận thu nhập; khôi phục phiếu hết hạn (đảo bút toán thu nhập) | ✓ |  | ✓ |  |  |  |  |  |  |
 | `FIN.WORKING_CAPITAL` | Vốn lưu động theo pháp nhân: số ngày thu tiền (DSO), tồn kho (DIO), trả tiền (DPO), chu kỳ tiền mặt (CCC), cảnh báo | ✓ |  | ✓ |  |  |  |  |  |  |
+| `GOV.RISK` | Sổ rủi ro doanh nghiệp và bản đồ nhiệt (khả năng × ảnh hưởng) theo cơ sở, pháp nhân | ✓ |  | ✓ |  |  |  |  |  |  |
+| `GOV.RISK.EDIT` | Ghi rủi ro nhập tay, rà soát, đóng rủi ro | ✓ |  |  |  |  |  |  |  |  |
 | `HK.LOCK` | Khoá cửa thông minh: khai khoá theo phòng, nhập pin / tín hiệu, xử lý xong lỗi khoá để phòng được xếp lại | ✓ |  |  | ✓ |  |  |  |  |  |
 | `TAX.PROVISION` | Dự phòng thuế: GTGT phải nộp từng kỳ, TNDN tạm tính luỹ kế, khoản điều chỉnh chi phí không được trừ, giữ tiền nộp thuế trong dòng tiền 13 tuần | ✓ |  | ✓ |  |  |  |  |  |  |

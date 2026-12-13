@@ -10,6 +10,8 @@ class InputLine {
   @IsString() @MinLength(1) @MaxLength(120) name!: string;
   @Matches(QTY) qty!: string;
   @IsString() @MinLength(1) @MaxLength(20) unit!: string;
+  /** Phase 158: số lô vật tư / bao bì (nắp, vỏ chai, nhãn, lõi lọc) để truy ngược khi thu hồi */
+  @IsOptional() @IsString() @MaxLength(60) lotNo?: string;
 }
 
 export class BatchDto {

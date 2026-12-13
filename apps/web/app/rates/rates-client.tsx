@@ -1,5 +1,5 @@
 'use client';
-import { CROSS_PROPERTY_DEPARTMENTS } from '@lc/shared';
+import { CROSS_PROPERTY_DEPARTMENTS, PROMO_REDEMPTION_RULE_LABEL, PROMO_REDEMPTION_RULES } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import { useState, useTransition } from 'react';
 import { ui } from '@/lib/ui';
@@ -80,7 +80,7 @@ export function PlanToggle({ id, active, others = [] }: { id: string; active: bo
 }
 
 export function PromotionForm({ propertyId }: { propertyId: string }) {
-  const empty = { code: '', name: '', kind: 'PERCENT', pct: '', amount: '', stackable: false, priority: '100', stayFrom: '', stayTo: '', minNights: '1' };
+  const empty = { code: '', name: '', kind: 'PERCENT', pct: '', amount: '', stackable: false, priority: '100', stayFrom: '', stayTo: '', minNights: '1', redemptionRule: 'UNLIMITED' };
   const [f, setF] = useState(empty);
   const { act, pending, note } = useAct();
   const ok = /^[A-Z0-9_-]{2,20}$/.test(f.code) && f.name.trim().length >= 2 && (f.kind === 'PERCENT' ? Number(f.pct) > 0 && Number(f.pct) <= 100 : /^\d+$/.test(f.amount) && f.amount !== '0');
@@ -96,6 +96,11 @@ export function PromotionForm({ propertyId }: { propertyId: string }) {
           : <input className={ui.input} inputMode="numeric" placeholder="VND mỗi đêm" value={f.amount} onChange={(e) => setF({ ...f, amount: digits(e.target.value) })} aria-label="Số tiền giảm" />}
       </div>
       <label className="flex items-center gap-2"><input type="checkbox" className="size-4" checked={f.stackable} onChange={(e) => setF({ ...f, stackable: e.target.checked })} />Cộng dồn được với mã khác</label>
+      <label className="block text-xs text-muted-foreground">Giới hạn lượt dùng
+        <select className={cn(ui.input, 'block')} value={f.redemptionRule} onChange={(e) => setF({ ...f, redemptionRule: e.target.value })}>
+          {PROMO_REDEMPTION_RULES.map((r) => <option key={r} value={r}>{PROMO_REDEMPTION_RULE_LABEL[r]}</option>)}
+        </select></label>
+      {f.redemptionRule !== 'UNLIMITED' && <p className="text-2xs text-muted-foreground">Đối chiếu số điện thoại và số giấy tờ của khách với mọi lần ở trước ở tất cả cơ sở; đặt phòng phải có số điện thoại hoặc giấy tờ. Lúc nhận phòng, giấy tờ đã quét được kiểm lại.</p>}
       <label className="block text-xs text-muted-foreground">Thứ tự áp (nhỏ áp trước)<input className={ui.input} inputMode="numeric" value={f.priority} onChange={(e) => setF({ ...f, priority: digits(e.target.value) })} /></label>
       <div className="grid grid-cols-2 gap-2">
         <label className="text-xs text-muted-foreground">Đêm ở từ<DateInput className={ui.input} value={f.stayFrom} onChange={(e) => setF({ ...f, stayFrom: e.target.value })} /></label>
@@ -103,7 +108,7 @@ export function PromotionForm({ propertyId }: { propertyId: string }) {
       </div>
       <label className="block text-xs text-muted-foreground">Số đêm tối thiểu<input className={ui.input} inputMode="numeric" value={f.minNights} onChange={(e) => setF({ ...f, minNights: digits(e.target.value) })} /></label>
       <button className={cn(ui.primary, 'w-full')} disabled={pending || !ok} onClick={() => act(() => createPromotion(propertyId, {
-        code: f.code, name: f.name.trim(), kind: f.kind, stackable: f.stackable, priority: Number(f.priority || 100), minNights: Number(f.minNights || 1),
+        code: f.code, name: f.name.trim(), kind: f.kind, stackable: f.stackable, priority: Number(f.priority || 100), minNights: Number(f.minNights || 1), redemptionRule: f.redemptionRule,
         ...(f.kind === 'PERCENT' ? { valueBp: Math.round(Number(f.pct) * 100) } : { amount: f.amount }),
         ...(f.stayFrom ? { stayFrom: f.stayFrom } : {}), ...(f.stayTo ? { stayTo: f.stayTo } : {}),
       }), 'Đã thêm mã khuyến mãi', () => setF(empty))}>Thêm mã</button>
