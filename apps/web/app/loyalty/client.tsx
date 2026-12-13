@@ -4,7 +4,8 @@ import { fmtDate } from '@lc/shared';
 import { vnd } from '@/lib/api';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { lookupMember, runLoyaltyScan, saveLoyaltyRates, type MemberRow } from './actions';
+import { useConfirm } from '@/components/pms/confirm';
+import { lookupMember, rejectVelocityHold, releaseVelocityHold, runLoyaltyScan, saveLoyaltyRates, type MemberRow } from './actions';
 
 const DEPT: Record<string, string> = { ROOMS: 'Tiền phòng', FB: 'Ăn uống', SPA: 'Spa' };
 const pctText = (bp: number) => String(bp / 100).replace('.', ',');
@@ -68,5 +69,27 @@ export function ScanButton() {
       <button className={ui.ghost} disabled={busy} onClick={() => start(async () => { const r = await runLoyaltyScan(); setErr(r.error); })}>{busy ? 'Đang tích điểm…' : 'Tích điểm, ghi bù trừ ngay'}</button>
       {err && <span className="text-xs text-destructive">{err}</span>}
     </span>
+  );
+}
+
+/** Phase 157: duyệt hoặc từ chối điểm bị giữ vì vượt trần tích điểm trong ngày */
+export function VelocityHoldActions({ id, subject, points }: { id: string; subject: string; points: string }) {
+  const ask = useConfirm();
+  const [note, setNote] = useState('');
+  const [err, setErr] = useState<string>();
+  const [busy, start] = useTransition();
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <input className={cn(ui.input, 'w-56')} placeholder="Ghi chú duyệt (đã kiểm gì)" value={note} onChange={(e) => setNote(e.target.value)} aria-label="Ghi chú duyệt" />
+      <button className={ui.small} disabled={busy || note.trim().length < 5} onClick={async () => {
+        const ok = await ask({ action: 'loy.velocity_release', subject, details: [`Cộng ${Number(points).toLocaleString('vi-VN')} điểm vào ví khách và ghi sổ nợ phải trả điểm`] });
+        if (ok) start(async () => { const r = await releaseVelocityHold(id, note.trim()); setErr(r.error); });
+      }}>Duyệt cộng điểm</button>
+      <button className={ui.danger} disabled={busy} onClick={async () => {
+        const ok = await ask({ action: 'loy.velocity_reject', subject, details: ['Khách không được cộng điểm của folio này'] });
+        if (ok?.reason) start(async () => { const r = await rejectVelocityHold(id, ok.reason!); setErr(r.error); });
+      }}>Từ chối</button>
+      {err && <span className="w-full text-right text-xs text-destructive">{err}</span>}
+    </div>
   );
 }

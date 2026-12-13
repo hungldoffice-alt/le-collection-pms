@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { FolioStatus, PropertyStatus, Role, VoucherType } from '@lc/db';
-import { fmtDate, fromDbDate, LOYALTY_DEPTS, LOYALTY_EXCLUDED_METHODS, LOYALTY_LIABILITY_ACCOUNT, loyaltyClearingAccounts, loyaltyConfig, loyaltyEarn, loyaltyExpiry, phoneE164, toDbDate, type IsoDate } from '@lc/shared';
+import { earnVelocityReason, fmtDate, fromDbDate, LOYALTY_DEPTS, LOYALTY_EXCLUDED_METHODS, LOYALTY_LIABILITY_ACCOUNT, loyaltyClearingAccounts, loyaltyConfig, loyaltyEarn, loyaltyExpiry, phoneE164, toDbDate, type IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { can, hasPerm } from '../auth/auth.types';
 import { LedgerService } from '../accounting/ledger.service';
@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { RedisService } from '../redis/redis.service';
 import { folioMemberTx } from './wallet';
+import { earnedTodayTx, loyaltyVelocityCaps } from './velocity';
 
 const todayVN = (now = new Date()) => new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10) as IsoDate;
 const maskPhone = (p: string | null) => (p ? p.replace(/^(.*)(\d{3})$/, (_, a: string, b: string) => a.replace(/\d/g, '•') + b) : null);
@@ -91,23 +92,44 @@ export class LoyaltyService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Tích điểm cho một folio đã đóng (một lần mỗi folio) */
-  async earnFolio(folioId: string) {
+  /**
+   * Tích điểm cho một folio đã đóng (một lần mỗi folio). Phase 157: vượt trần tích điểm trong ngày của ví thì điểm bị giữ
+   * (loyalty_velocity_holds) chờ quản lý duyệt; duyệt (release) gọi lại hàm này với holdId để tạo lô điểm.
+   */
+  async earnFolio(folioId: string, release?: { holdId: string; actor: string; note: string }) {
     const cfg = this.config();
     return this.prisma.$transaction(async (tx) => {
       const f = await tx.folio.findUnique({ where: { id: folioId }, include: { lines: { select: { usaliDept: true, revenueAccount: true, net: true } }, payments: { select: { method: true, amount: true } }, property: { select: { businessDate: true } } } });
       if (!f || f.status !== FolioStatus.CLOSED) return null;
       if (await tx.loyaltyLot.findUnique({ where: { folioId } })) return null;
-      const guestId = await folioMemberTx(tx, folioId);
+      const held = await tx.loyaltyVelocityHold.findUnique({ where: { folioId } });
+      if (held && (!release || held.id !== release.holdId || held.status !== 'HELD')) return null;
+      const guestId = held?.guestId ?? (await folioMemberTx(tx, folioId));
       if (!guestId) return null;
       const guest = await tx.guest.findUnique({ where: { id: guestId }, select: { anonymizedAt: true, blacklisted: true } });
-      if (!guest || guest.anonymizedAt || guest.blacklisted) return null;
+      if (!guest || guest.anonymizedAt || guest.blacklisted) {
+        if (release) throw new ConflictException('Khách đã ẩn danh hoặc bị chặn: từ chối điểm bị giữ thay vì duyệt');
+        return null;
+      }
       const rates = await this.rates(f.propertyId);
       const total = f.payments.reduce((a, p) => a + p.amount, 0n);
       const excluded = f.payments.filter((p) => LOYALTY_EXCLUDED_METHODS.includes(p.method)).reduce((a, p) => a + p.amount, 0n);
       const r = loyaltyEarn(f.lines, rates, { total, excluded }, cfg.pointValue);
-      if (r.points <= 0n) return null;
+      if (r.points <= 0n) {
+        if (release) throw new ConflictException('Folio không còn điểm để tích (tỷ lệ tích đã đổi): từ chối điểm bị giữ');
+        return null;
+      }
       const wallet = await tx.loyaltyWallet.upsert({ where: { guestId }, create: { guestId }, update: {} });
+      if (!release) {
+        await tx.$queryRaw`SELECT id FROM loyalty_wallets WHERE id = ${wallet.id}::uuid FOR UPDATE`;
+        const why = earnVelocityReason(await earnedTodayTx(tx, wallet.id), r.points, loyaltyVelocityCaps());
+        if (why) {
+          const h = await tx.loyaltyVelocityHold.create({ data: { walletId: wallet.id, guestId, folioId, propertyId: f.propertyId, points: r.points, value: r.value, baseAmount: r.base, reason: why } });
+          await this.audit.log(tx, { actor: 'system', propertyId: f.propertyId, action: 'loyalty.velocity_hold', entity: 'loyalty_velocity_hold', entityId: h.id, after: { folioId, points: r.points.toString(), value: r.value.toString(), reason: why }, sensitive: true });
+          this.rt?.emit([`property:${f.propertyId}`], 'loyalty.velocity_hold', { folioId, points: r.points.toString() });
+          return null;
+        }
+      }
       const earnedOn = fromDbDate(f.property.businessDate);
       const lot = await tx.loyaltyLot.create({ data: { walletId: wallet.id, earnPropertyId: f.propertyId, folioId, points: r.points, pointValue: cfg.pointValue, remainingPoints: r.points, baseAmount: r.base, earnedOn: toDbDate(earnedOn), expiresOn: (() => { const e = loyaltyExpiry(earnedOn, cfg.expiryMonths); return e ? toDbDate(e) : null; })() } });
       const desc = `Tích ${r.points.toString()} điểm thưởng (folio ${f.label})`;
@@ -116,9 +138,52 @@ export class LoyaltyService implements OnModuleInit, OnModuleDestroy {
         lines: [...r.byAccount.map((b) => ({ account: b.account, debit: b.value, propertyId: f.propertyId, description: `${desc}: ghi giảm doanh thu` })), { account: LOYALTY_LIABILITY_ACCOUNT, credit: r.value, propertyId: f.propertyId, description: `${desc}: nợ phải trả điểm thưởng` }],
       });
       await tx.loyaltyLot.update({ where: { id: lot.id }, data: { glEntryId: e.id } });
-      await this.audit.log(tx, { actor: 'system', propertyId: f.propertyId, action: 'loyalty.earn', entity: 'loyalty_lot', entityId: lot.id, after: { folioId, points: r.points.toString(), value: r.value.toString(), base: r.base.toString() } });
+      await this.audit.log(tx, { actor: release?.actor ?? 'system', propertyId: f.propertyId, action: 'loyalty.earn', entity: 'loyalty_lot', entityId: lot.id, after: { folioId, points: r.points.toString(), value: r.value.toString(), base: r.base.toString(), ...(release ? { releasedHoldId: release.holdId } : {}) } });
+      if (release && held) {
+        await tx.loyaltyVelocityHold.update({ where: { id: held.id }, data: { status: 'RELEASED', decidedBy: release.actor, decidedAt: new Date(), decideNote: release.note, lotId: lot.id } });
+        await this.audit.log(tx, { actor: release.actor, propertyId: f.propertyId, action: 'loyalty.velocity_release', entity: 'loyalty_velocity_hold', entityId: held.id, before: { points: held.points.toString(), reason: held.reason }, after: { points: r.points.toString(), lotId: lot.id, note: release.note }, sensitive: true });
+      }
       this.rt?.emit([`property:${f.propertyId}`], 'loyalty.earned', { folioId, points: r.points.toString() });
       return lot;
+    });
+  }
+
+  /** Phase 157: điểm bị giữ vì vượt trần tích điểm trong ngày (quản lý có LOY.VELOCITY ở cơ sở tích) */
+  async velocityHolds(u: AuthUser, q: { propertyId?: string; status?: string }) {
+    const props = await this.prisma.property.findMany({ select: { id: true } });
+    const pids = (q.propertyId ? [q.propertyId] : props.map((p) => p.id)).filter((pid) => can(u, [Role.MANAGER], pid) && hasPerm(u, 'LOY.VELOCITY', pid));
+    if (q.propertyId && !pids.length) throw new ForbiddenException('Không có quyền duyệt trần điểm thưởng ở cơ sở này');
+    const rows = await this.prisma.loyaltyVelocityHold.findMany({ where: { propertyId: { in: pids }, ...(q.status === 'ALL' ? {} : { status: q.status && ['HELD', 'RELEASED', 'REJECTED'].includes(q.status) ? q.status : 'HELD' }) }, orderBy: { createdAt: 'desc' }, take: 300 });
+    const [guests, folios] = await Promise.all([
+      this.prisma.guest.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.guestId))] } }, select: { id: true, fullName: true, phoneE164: true } }),
+      this.prisma.folio.findMany({ where: { id: { in: rows.map((r) => r.folioId) } }, select: { id: true, label: true, closedAt: true } }),
+    ]);
+    const g = new Map(guests.map((x) => [x.id, x]));
+    const fo = new Map(folios.map((x) => [x.id, x]));
+    return rows.map((r) => ({ ...r, guestName: g.get(r.guestId)?.fullName ?? '', phone: maskPhone(g.get(r.guestId)?.phoneE164 ?? null), folioLabel: fo.get(r.folioId)?.label ?? '' }));
+  }
+
+  private async holdFor(u: AuthUser, id: string) {
+    const h = await this.prisma.loyaltyVelocityHold.findUnique({ where: { id } });
+    if (!h) throw new NotFoundException('Không có điểm bị giữ');
+    if (!(can(u, [Role.MANAGER], h.propertyId) && hasPerm(u, 'LOY.VELOCITY', h.propertyId))) throw new ForbiddenException('Không có quyền duyệt trần điểm thưởng ở cơ sở này');
+    if (h.status !== 'HELD') throw new ConflictException('Điểm bị giữ đã được quyết định');
+    return h;
+  }
+
+  async releaseHold(u: AuthUser, id: string, note: string) {
+    const h = await this.holdFor(u, id);
+    const lot = await this.earnFolio(h.folioId, { holdId: h.id, actor: u.username, note: note.trim() });
+    if (!lot) throw new ConflictException('Không tạo được lô điểm cho folio này');
+    return { id, status: 'RELEASED', lotId: lot.id, points: lot.points };
+  }
+
+  async rejectHold(u: AuthUser, id: string, note: string) {
+    const h = await this.holdFor(u, id);
+    return this.prisma.$transaction(async (tx) => {
+      const x = await tx.loyaltyVelocityHold.update({ where: { id: h.id }, data: { status: 'REJECTED', decidedBy: u.username, decidedAt: new Date(), decideNote: note.trim() } });
+      await this.audit.log(tx, { actor: u.username, propertyId: h.propertyId, action: 'loyalty.velocity_reject', entity: 'loyalty_velocity_hold', entityId: h.id, before: { points: h.points.toString(), value: h.value.toString(), reason: h.reason }, after: { note: note.trim() }, sensitive: true });
+      return x;
     });
   }
 

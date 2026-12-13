@@ -8,6 +8,8 @@ export interface AuthUser {
   roles: { role: Role; propertyId: string | null }[];
   /** Quyền chi tiết theo cơ sở: từ vai trò gán trực tiếp (bộ mặc định) và từ chức danh. Thiếu = suy từ vai trò. */
   perms?: { propertyId: string | null; codes: string[] }[];
+  /** Phase 159: quyền thay đang hiệu lực (chức danh tạm thời, hết hạn tự mất) */
+  acting?: { id: string; positionCode: string; positionName: string; propertyId: string | null; endsAt: string }[];
   /** Phase 64: đã bật 2 lớp / phiên này đã nhập mã */
   mfa?: { enabled: boolean; verified: boolean };
   /** Phase 64: được miễn giới hạn mạng nội bộ */

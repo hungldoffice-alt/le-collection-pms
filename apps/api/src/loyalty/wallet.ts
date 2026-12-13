@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { Payment } from '@lc/db';
-import { allocateRedemption, fromDbDate, phoneE164 } from '@lc/shared';
+import { allocateRedemption, burnVelocityReason, fromDbDate, phoneE164 } from '@lc/shared';
+import { burnedTodayTx, loyaltyVelocityCaps } from './velocity';
 import type { Tx } from '../prisma/prisma.service';
 
 /**
@@ -24,10 +25,12 @@ export interface LoyaltyPlan {
   walletId: string | null;
   /** thu: phân bổ theo lô; huỷ thu: trả về đúng lô đã trừ */
   parts: { lotId: string; earnPropertyId: string; points: bigint; value: bigint }[];
+  /** Phase 157: vượt trần dùng điểm trong ngày nhưng được người có LOY.VELOCITY cho phép */
+  velocityOverride?: string;
 }
 
 /** Kiểm trước khi ghi khoản LOYALTY: khoá ví, đủ điểm còn hạn; huỷ thu thì trả lại đúng các lô đã trừ */
-export async function checkLoyaltyTx(tx: Tx, a: { folioId: string; amount: bigint; reversalOfId?: string; businessDate: Date }): Promise<LoyaltyPlan> {
+export async function checkLoyaltyTx(tx: Tx, a: { folioId: string; amount: bigint; reversalOfId?: string; businessDate: Date; velocityOverride?: boolean }): Promise<LoyaltyPlan> {
   if (a.reversalOfId) {
     const orig = await tx.loyaltyRedemption.findMany({ where: { paymentId: a.reversalOfId }, include: { lot: { select: { earnPropertyId: true, walletId: true } } } });
     if (!orig.length) throw new ConflictException('Khoản thu gốc không trừ điểm thưởng');
@@ -40,13 +43,16 @@ export async function checkLoyaltyTx(tx: Tx, a: { folioId: string; amount: bigin
   if (!guestId) throw new BadRequestException('Folio chưa gắn khách thành viên nên không dùng được điểm thưởng');
   const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM loyalty_wallets WHERE guest_id = ${guestId}::uuid FOR UPDATE`;
   if (!rows.length) throw new ConflictException('Khách chưa có điểm thưởng');
+  // Phase 157: trần dùng điểm theo ngày (ví đã khoá nên đếm không bị chạy đua)
+  const why = burnVelocityReason(await burnedTodayTx(tx, rows[0].id), a.amount, loyaltyVelocityCaps());
+  if (why && !a.velocityOverride) throw new ConflictException({ code: 'LOYALTY_VELOCITY_CAP', message: `${why.replace(/(\d{4,}) ₫/g, (_, n) => `${BigInt(n).toLocaleString('vi-VN')} ₫`)}. Quản lý có quyền duyệt trần điểm thưởng cho phép kèm lý do.` });
   const lots = await tx.loyaltyLot.findMany({
     where: { walletId: rows[0].id, remainingPoints: { gt: 0n }, OR: [{ expiresOn: null }, { expiresOn: { gte: a.businessDate } }] },
     orderBy: [{ expiresOn: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
   });
   try {
     const parts = allocateRedemption(lots.map((l) => ({ id: l.id, remainingPoints: l.remainingPoints, pointValue: l.pointValue, earnPropertyId: l.earnPropertyId, expiresOn: l.expiresOn ? fromDbDate(l.expiresOn) : null })), a.amount);
-    return { walletId: rows[0].id, parts };
+    return { walletId: rows[0].id, parts, velocityOverride: why ?? undefined };
   } catch (e) {
     throw new ConflictException((e as Error).message.replace(/(\d+) VND/, (_, n) => `${BigInt(n).toLocaleString('vi-VN')} ₫`));
   }

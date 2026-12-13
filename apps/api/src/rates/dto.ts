@@ -1,7 +1,7 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { MealPlan } from '@lc/db';
-import { POSTABLE_DEPARTMENTS } from '@lc/shared';
+import { POSTABLE_DEPARTMENTS, PROMO_REDEMPTION_RULES, type PromoRedemptionRule } from '@lc/shared';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const VND = /^\d{1,15}$/;
@@ -74,6 +74,8 @@ export class PromotionDto {
   @IsOptional() @Matches(DATE) stayFrom?: string;
   @IsOptional() @Matches(DATE) stayTo?: string;
   @IsOptional() @IsInt() @Min(1) @Max(60) minNights?: number;
+  /** Phase 157: UNLIMITED | ONCE_PER_GUEST | FIRST_STAY */
+  @IsOptional() @IsIn(PROMO_REDEMPTION_RULES) redemptionRule?: PromoRedemptionRule;
 }
 export class UpdatePromotionDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(100) name?: string;
@@ -85,6 +87,7 @@ export class UpdatePromotionDto {
   @IsOptional() @Matches(/^(\d{4}-\d{2}-\d{2})?$/) stayTo?: string;
   @IsOptional() @IsInt() @Min(1) @Max(60) minNights?: number;
   @IsOptional() @IsBoolean() isActive?: boolean;
+  @IsOptional() @IsIn(PROMO_REDEMPTION_RULES) redemptionRule?: PromoRedemptionRule;
 }
 export class ExchangeRateDto {
   @IsIn(FX_CURRENCIES) currency!: string;

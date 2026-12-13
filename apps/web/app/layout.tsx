@@ -4,7 +4,7 @@ import { Be_Vietnam_Pro, Lora } from 'next/font/google';
 import { cookies, headers } from 'next/headers';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { hasRooms } from '@lc/shared';
+import { fmtDateTime, hasRooms } from '@lc/shared';
 import { BottomNav, ModuleBar, PropertyStripe, Sidebar } from '@/components/pms/app-shell';
 import { BrandMark } from '@/components/pms/brand';
 import { BusinessDate, CommandPalette, InboxBell, PropertySwitcher, QuickCreate, UserMenu, type ShellProperty } from '@/components/pms/topbar';
@@ -93,6 +93,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </div>
             <PropertyStripe />
             {user && <MaintenanceBanner initial={maintenance} />}
+            {full?.acting?.length ? (
+              <div role="status" className="border-t border-warning/40 bg-warning/10 px-4 py-1 text-xs">
+                Đang dùng quyền thay: {full.acting.map((a) => `${a.positionName} đến ${fmtDateTime(a.endsAt)}`).join('; ')}. Mọi thao tác được ghi nhật ký dưới tên của anh/chị.
+              </div>
+            ) : null}
           </header>
           {user && <Sidebar me={me} collapsed={collapsed} />}
           <div className={user ? 'lc-main' : undefined}>

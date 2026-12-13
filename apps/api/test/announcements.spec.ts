@@ -171,7 +171,11 @@ describe('Phát thông báo ra loa', () => {
     expect(req).toMatchObject({ department: 'HOUSEKEEPING', text: `Phòng ${room.number} yêu cầu: Thêm khăn tắm.`, publicText: null, createdBy: null });
 
     await ctx.http().post(`/api/reservations/${r.id}/check-out`).send({}).expect(201);
-    const co = await until(() => ctx.prisma.announcement.findFirst({ where: { kind: 'AUTO', autoType: 'HK_CHECKOUT_CLEAN' }, include: { deliveries: true } }));
+    // thông báo được ghi trước, dòng gửi tới loa ghi ngay sau: chờ có dòng gửi rồi mới kiểm
+    const co = await until(async () => {
+      const x = await ctx.prisma.announcement.findFirst({ where: { kind: 'AUTO', autoType: 'HK_CHECKOUT_CLEAN' }, include: { deliveries: true } });
+      return x?.deliveries.length ? x : null;
+    });
     expect(co?.text).toBe(`Phòng ${room.number} vừa trả phòng, cần dọn.`);
     expect(co?.text).not.toContain('Khách Loa');
     expect(co?.deliveries.map((d) => d.speakerId)).toEqual([hkId]); // loa sảnh (khu khách) không nhận câu tự động

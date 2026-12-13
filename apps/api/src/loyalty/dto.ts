@@ -12,3 +12,8 @@ export class LoyaltyRatesDto {
 export class MemberPhoneDto {
   @IsString() @MinLength(8) @MaxLength(20) phone!: string;
 }
+
+/** Phase 157: duyệt / từ chối điểm bị giữ vì vượt trần ngày */
+export class VelocityDecideDto {
+  @IsString() @MinLength(5) @MaxLength(500) note!: string;
+}

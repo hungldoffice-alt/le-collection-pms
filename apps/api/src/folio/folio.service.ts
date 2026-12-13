@@ -91,7 +91,7 @@ export class FolioService {
   }
 
   /** Thu tiền (số dương) hoặc hoàn tiền (số âm) vào folio, ghi theo ngày kinh doanh hiện tại. */
-  async pay(folioId: string, input: { method: PaymentMethod; amount?: string; reference?: string; agentId?: string; voucherCode?: string; isDeposit?: boolean; currency?: string; foreignAmount?: string; vndAmount?: string; reason?: string; cardScheme?: string }, actor?: string) {
+  async pay(folioId: string, input: { method: PaymentMethod; amount?: string; reference?: string; agentId?: string; voucherCode?: string; isDeposit?: boolean; currency?: string; foreignAmount?: string; vndAmount?: string; reason?: string; cardScheme?: string; loyaltyVelocityOverride?: boolean }, actor?: string) {
     // Hoàn tiền mặt cho khách: bắt buộc lý do (một người làm được, ca đêm chỉ có một lễ tân; được ghi nhật ký nhạy cảm)
     const negative = (input.amount ?? '').startsWith('-') || (input.foreignAmount ?? '').startsWith('-');
     if (negative && input.method === PaymentMethod.CASH && (input.reason ?? '').trim().length < 10) throw new BadRequestException('Hoàn tiền mặt cần lý do tối thiểu 10 ký tự');
@@ -125,11 +125,11 @@ export class FolioService {
     }
     const amount = BigInt(input.amount ?? '0');
     if (amount === 0n) throw new BadRequestException('Số tiền phải khác 0');
-    return this.prisma.$transaction((tx) => this.payTx(tx, { folioId, method: input.method, amount, reference: input.reference, agentId: input.agentId, voucherCode: input.voucherCode, isDeposit: input.isDeposit, actor, reason: input.reason, cardScheme: input.cardScheme }));
+    return this.prisma.$transaction((tx) => this.payTx(tx, { folioId, method: input.method, amount, reference: input.reference, agentId: input.agentId, voucherCode: input.voucherCode, isDeposit: input.isDeposit, actor, reason: input.reason, cardScheme: input.cardScheme, loyaltyVelocityOverride: input.loyaltyVelocityOverride }));
   }
 
   /** Ghi thanh toán trong transaction có sẵn: tự khoá chia sẻ cơ sở, chặn folio đã đóng. */
-  async payTx(tx: Tx, a: { folioId: string; method: PaymentMethod; amount: bigint; reference?: string; agentId?: string; voucherCode?: string; isDeposit?: boolean; reversalOfId?: string; actor?: string; reason?: string; cardScheme?: string; fx?: { currency: string; foreignAmount: Prisma.Decimal; exchangeRate: Prisma.Decimal } }) {
+  async payTx(tx: Tx, a: { folioId: string; method: PaymentMethod; amount: bigint; reference?: string; agentId?: string; voucherCode?: string; isDeposit?: boolean; reversalOfId?: string; actor?: string; reason?: string; cardScheme?: string; loyaltyVelocityOverride?: boolean; fx?: { currency: string; foreignAmount: Prisma.Decimal; exchangeRate: Prisma.Decimal } }) {
     const folio = await tx.folio.findUnique({ where: { id: a.folioId }, include: { reservation: { select: { agentId: true, status: true } } } });
     if (!folio) throw new NotFoundException('Không có folio');
     const property = await lockPropertyShared(tx, folio.propertyId);
@@ -152,7 +152,7 @@ export class FolioService {
     if (a.isDeposit && voucherId) throw new BadRequestException('Không nhận cọc bằng phiếu quà tặng');
     // Phase 131: điểm thưởng: khoá ví, trừ theo lô sắp hết hạn trước
     if (a.method === PaymentMethod.LOYALTY && a.isDeposit) throw new BadRequestException('Không nhận cọc bằng điểm thưởng');
-    const loyalty = a.method === PaymentMethod.LOYALTY ? await checkLoyaltyTx(tx, { folioId: a.folioId, amount: a.amount, reversalOfId: a.reversalOfId, businessDate: property.businessDate }) : null;
+    const loyalty = a.method === PaymentMethod.LOYALTY ? await checkLoyaltyTx(tx, { folioId: a.folioId, amount: a.amount, reversalOfId: a.reversalOfId, businessDate: property.businessDate, velocityOverride: a.loyaltyVelocityOverride }) : null;
     if (a.cardScheme && a.method !== PaymentMethod.CARD) throw new BadRequestException('Loại thẻ chỉ ghi cho thanh toán thẻ');
     // Phase 58: phí cà thẻ ước tính (folio vẫn ghi đủ số khách trả); phí thực đối soát theo sao kê ở card_settlements
     const mdrFeeEstimate = a.method === PaymentMethod.CARD && a.amount > 0n ? mdrEstimate(a.amount, a.cardScheme) : null;
@@ -160,6 +160,7 @@ export class FolioService {
     await syncArInvoiceTx(tx, p, a.actor);
     if (voucherId) await applyVoucherTx(tx, voucherId, p, a.actor);
     if (loyalty) await applyLoyaltyTx(tx, loyalty, p);
+    if (loyalty?.velocityOverride) await this.audit.log(tx, { actor: a.actor, propertyId: property.id, action: 'loyalty.velocity_override', entity: 'payment', entityId: p.id, after: { cap: loyalty.velocityOverride, amount: a.amount, reason: a.reason?.trim() }, sensitive: true });
     await this.audit.log(tx, { actor: a.actor, propertyId: property.id, action: a.reversalOfId ? 'folio.payment_reversal' : a.isDeposit ? 'folio.deposit' : a.amount > 0n ? 'folio.payment' : 'folio.refund', entity: 'payment', entityId: p.id, after: a.reason ? { ...p, reason: a.reason.trim() } : p, sensitive: a.amount < 0n });
     return p;
   }

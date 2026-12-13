@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { ContractStatus, EmploymentStatus, Prisma } from '@lc/db';
-import { addDays, fmtDate, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
+import { addDays, COVERAGE_FLAG_LABEL, fmtDate, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { runsBackground } from '../common/runtime-role';
@@ -8,6 +8,7 @@ import { OutboundWebhookService } from '../integrations/outbound-webhook.service
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { contractAlertDays, expiringSoon, overBudget, siGraceDays } from './hr-alert';
+import { keyRoleMatrixTx } from './key-roles';
 
 const todayVN = (now = new Date()) => new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10) as IsoDate;
 /** Nhân viên còn trong biên chế (tính định biên): đang làm, nghỉ phép, tạm đình chỉ */
@@ -110,6 +111,13 @@ export class HrAlertService implements OnModuleInit, OnModuleDestroy {
         select: { id: true, code: true, propertyId: true, department: true, startDate: true },
       });
       for (const e of noSi) created.push({ propertyId: e.propertyId, kind: 'SI_MISSING', refKey: `SI_MISSING:${e.id}`, employeeId: e.id, department: e.department, title: `${e.code} đi làm từ ${fmtDate(fromDbDate(e.startDate))} chưa đăng ký BHXH`, detail: { startDate: fromDbDate(e.startDate) } });
+      // 4. Phase 159: vị trí then chốt không có người dự phòng còn hiệu lực (báo lại mỗi tháng đến khi đủ)
+      const kpids = propertyId ? [propertyId] : (await this.prisma.property.findMany({ select: { id: true } })).map((p) => p.id);
+      for (const p of await keyRoleMatrixTx(this.prisma, kpids, today, now)) {
+        for (const r of p.roles.filter((x) => x.flag !== 'OK')) {
+          created.push({ propertyId: p.propertyId, kind: 'KEY_ROLE_COVERAGE', refKey: `KEY_ROLE_COVERAGE:${p.propertyId}:${r.roleCode}:${r.flag}:${today.slice(0, 7)}`, title: `${r.label}: ${COVERAGE_FLAG_LABEL[r.flag]}`, detail: { roleCode: r.roleCode, flag: r.flag, primaries: r.primaries, backups: r.backups } });
+        }
+      }
 
       if (!created.length) return { created: 0 };
       const existing = new Set((await this.prisma.hrAlert.findMany({ where: { refKey: { in: created.map((c) => c.refKey) } }, select: { refKey: true } })).map((x) => x.refKey));
@@ -117,7 +125,7 @@ export class HrAlertService implements OnModuleInit, OnModuleDestroy {
       if (fresh.length) await this.prisma.hrAlert.createMany({ data: fresh, skipDuplicates: true });
       const url = process.env.HR_ALERT_WEBHOOK_URL || process.env.ALERT_WEBHOOK_URL;
       // không gửi tên / dữ liệu cá nhân ra ngoài: chỉ mã nhân viên trong tiêu đề
-      for (const a of fresh) await this.hooks?.enqueue('hr.alert', url, { kind: a.kind, propertyId: a.propertyId, department: a.department ?? null, title: a.title, severity: a.kind === 'HEADCOUNT_OVER' ? 'MEDIUM' : 'LOW' }).catch(() => undefined);
+      for (const a of fresh) await this.hooks?.enqueue('hr.alert', url, { kind: a.kind, propertyId: a.propertyId, department: a.department ?? null, title: a.title, severity: a.kind === 'HEADCOUNT_OVER' || a.kind === 'KEY_ROLE_COVERAGE' ? 'MEDIUM' : 'LOW' }).catch(() => undefined);
       return { created: fresh.length };
     } finally {
       await unlock?.();

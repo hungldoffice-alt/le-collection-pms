@@ -1,8 +1,8 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
-import { Allow, CurrentUser, Perm } from '../auth/decorators';
-import { LoyaltyRatesDto, MemberPhoneDto } from './dto';
+import { Allow, CurrentUser, Perm, Sensitive } from '../auth/decorators';
+import { LoyaltyRatesDto, MemberPhoneDto, VelocityDecideDto } from './dto';
 import { LoyaltyService } from './loyalty.service';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -61,6 +61,32 @@ export class LoyaltyController {
   liability(@CurrentUser() u: AuthUser, @Query('from') from: string, @Query('to') to: string) {
     if (!DATE.test(from ?? '') || !DATE.test(to ?? '')) throw new BadRequestException('Chọn từ ngày, đến ngày');
     return this.svc.liability(u, from, to);
+  }
+
+  /** Phase 157: điểm bị giữ vì vượt trần tích điểm trong ngày */
+  @Allow([Role.MANAGER], 'any')
+  @Perm('LOY.VELOCITY')
+  @Get('loyalty/velocity-holds')
+  velocityHolds(@CurrentUser() u: AuthUser, @Query('propertyId') propertyId?: string, @Query('status') status?: string) {
+    return this.svc.velocityHolds(u, { propertyId: propertyId || undefined, status });
+  }
+
+  @Allow([Role.MANAGER], 'any')
+  @Perm('LOY.VELOCITY')
+  @Sensitive()
+  @Post('loyalty/velocity-holds/:id/release')
+  @HttpCode(200)
+  releaseHold(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: VelocityDecideDto) {
+    return this.svc.releaseHold(u, id, dto.note);
+  }
+
+  @Allow([Role.MANAGER], 'any')
+  @Perm('LOY.VELOCITY')
+  @Sensitive()
+  @Post('loyalty/velocity-holds/:id/reject')
+  @HttpCode(200)
+  rejectHold(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: VelocityDecideDto) {
+    return this.svc.rejectHold(u, id, dto.note);
   }
 
   /** Tích điểm và ghi sổ bù trừ ngay (tác vụ nền chạy mỗi 15 phút) */

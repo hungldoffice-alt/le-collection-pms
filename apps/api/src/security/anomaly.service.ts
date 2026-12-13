@@ -2,6 +2,7 @@ import { OutboundWebhookService } from '../integrations/outbound-webhook.service
 import { runsBackground } from '../common/runtime-role';
 import { Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { Prisma, Role } from '@lc/db';
+import { promoConcentration } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
@@ -19,7 +20,14 @@ export const anomalyConfig = () => ({
   /** giờ yên lặng theo giờ Việt Nam, dạng "22-6" (từ 22:00 đến trước 06:00) */
   quiet: (process.env.ALERT_QUIET_HOURS ?? '22-6').split('-').map((x) => Number(x)) as [number, number],
   webhook: process.env.ALERT_WEBHOOK_URL || null,
+  /** Phase 157: thu ngân giảm giá tay trên quá N% số folio / bill đã thanh toán trong ca */
+  promoPct: num(process.env.PROMO_CONCENTRATION_PCT, 5),
+  promoMinSettled: num(process.env.PROMO_CONCENTRATION_MIN_SETTLED, 20),
 });
+/** Phase 157: giảm giá tay theo người (giảm trừ folio, giảm giá bill, áp mã khuyến mãi khi đặt phòng) */
+export const MANUAL_DISCOUNT_ACTIONS = ['folio.rebate', 'fnb.check.discount', 'reservation.promo'];
+/** Folio / bill đã thanh toán xong trong ca */
+export const SETTLE_ACTIONS = ['folio.close', 'fnb.check.settle'];
 
 /** Giờ địa phương (Việt Nam, UTC+7, không đổi giờ mùa hè) */
 export const vnHour = (d: Date) => (d.getUTCHours() + 7) % 24;
@@ -124,6 +132,29 @@ export class AnomalyService implements OnModuleInit, OnModuleDestroy {
     // 3. Xuất dữ liệu cá nhân / khai báo lưu trú, cho ở nội bộ ngoài giờ
     if (OFF_HOURS_ACTIONS.includes(r.action) && isQuietHour(r.at, cfg.quiet)) {
       out.push({ ...base, kind: 'OFF_HOURS_SENSITIVE', severity: r.action === 'reservation.house_use' ? 'MEDIUM' : 'HIGH', title: `${r.actor ?? '?'} thực hiện ${LABEL[r.action] ?? r.action} lúc ${String(vnHour(r.at)).padStart(2, '0')}h (ngoài giờ)`, detail: { action: r.action, entity: r.entity, entityId: r.entityId }, dedupeKey: `offhours:${r.id}` });
+    }
+    // 4. Phase 157: lúc đóng ca: tỷ lệ folio / bill có giảm giá tay của thu ngân trên số đã thanh toán trong ca
+    if (r.action === 'shift.close' && r.entityId) {
+      const sh = await this.prisma.cashierShift.findUnique({ where: { id: r.entityId }, select: { id: true, username: true, propertyId: true, openedAt: true, closedAt: true } });
+      if (sh) {
+        const win = { gte: sh.openedAt, lte: sh.closedAt ?? r.at };
+        const settledRows = await this.prisma.auditLog.findMany({ where: { actor: sh.username, propertyId: sh.propertyId, action: { in: SETTLE_ACTIONS }, at: win }, select: { entityId: true } });
+        const settled = new Set(settledRows.map((x) => x.entityId).filter(Boolean)).size;
+        const disc = await this.prisma.auditLog.findMany({ where: { actor: sh.username, propertyId: sh.propertyId, action: { in: MANUAL_DISCOUNT_ACTIONS }, at: win }, select: { action: true, entityId: true } });
+        // giảm trừ folio ghi theo dòng folio: quy về folio
+        const lineIds = disc.filter((d) => d.action === 'folio.rebate' && d.entityId).map((d) => d.entityId!);
+        const lines = lineIds.length ? await this.prisma.folioLine.findMany({ where: { id: { in: lineIds } }, select: { folioId: true } }) : [];
+        const docs = new Set([...lines.map((l) => `folio:${l.folioId}`), ...disc.filter((d) => d.action !== 'folio.rebate' && d.entityId).map((d) => `${d.action}:${d.entityId}`)]);
+        const c = promoConcentration({ settled, discounted: docs.size, thresholdPct: cfg.promoPct, minSettled: cfg.promoMinSettled });
+        if (c.breach) {
+          out.push({ ...base, actor: sh.username, propertyId: sh.propertyId, kind: 'CASHIER_PROMO_CONCENTRATION_ALERT', severity: 'HIGH', title: `${sh.username} giảm giá tay trên ${docs.size}/${settled} folio / bill trong ca (${c.ratioPct}%, ngưỡng ${cfg.promoPct}%)`, detail: { shiftId: sh.id, settled, discounted: docs.size, ratioPct: c.ratioPct, thresholdPct: cfg.promoPct, minSettled: cfg.promoMinSettled }, dedupeKey: `promo_conc:${sh.id}` });
+        }
+      }
+    }
+    // 5. Phase 157: mã khuyến mãi có giới hạn bị dùng lại (phát hiện khi nhận phòng bằng giấy tờ đã xác minh)
+    if (r.action === 'promo.identity_flag') {
+      const a = (r.after ?? {}) as { code?: string; flags?: { code: string; reason: string }[] };
+      out.push({ ...base, kind: 'PROMO_IDENTITY_DUPLICATE', severity: 'MEDIUM', title: `Đặt phòng ${a.code ?? ''}: ${(a.flags ?? []).map((f) => `${f.code}: ${f.reason}`).join('; ')}`.slice(0, 300), detail: { reservationId: r.entityId, flags: a.flags ?? [] }, dedupeKey: `promo_ident:${r.id}` });
     }
     return out;
   }

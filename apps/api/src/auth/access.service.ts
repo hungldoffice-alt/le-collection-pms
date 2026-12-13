@@ -6,7 +6,7 @@ import { expandPerms, MODULES, PERM_CODES, PERMISSIONS, POSITION_TEMPLATES, ROLE
 import { AuditService } from '../common/audit.service';
 import { RedisService } from '../redis/redis.service';
 import { isUniqueViolation, PrismaService } from '../prisma/prisma.service';
-import { toAuthUser } from './auth.guard';
+import { actingInclude, toAuthUser } from './auth.guard';
 import { type AuthUser, rolesAt } from './auth.types';
 
 const USER_SELECT = {
@@ -116,7 +116,7 @@ export class AccessService implements OnModuleInit {
 
   /** Quyền hiệu lực của một tài khoản theo từng cơ sở (để kiểm tra trước khi bàn giao) */
   async access(id: string) {
-    const u = await this.prisma.user.findUnique({ where: { id }, include: { roles: true, positions: { include: { position: true } } } });
+    const u = await this.prisma.user.findUnique({ where: { id }, include: { roles: true, positions: { include: { position: true } }, actingDelegations: actingInclude() } });
     if (!u) throw new NotFoundException('Không có tài khoản');
     const au = toAuthUser(u);
     const props = await this.prisma.property.findMany({ select: { id: true, name: true }, orderBy: { id: 'asc' } });

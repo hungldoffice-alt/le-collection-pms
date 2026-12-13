@@ -1,4 +1,4 @@
-import { hasRooms } from '@lc/shared';
+import { hasRooms, PROMO_REDEMPTION_RULE_LABEL, type PromoRedemptionRule } from '@lc/shared';
 import type { Availability, ExchangeRateRow, Me, Property, RatePlan, RatePromotion, SpecialService } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, Money, PageHeader } from '@/components/pms/layout';
@@ -111,7 +111,7 @@ async function Promos({ pid, canEdit }: { pid: string; canEdit: boolean }) {
                 <tr key={x.id} className={cn('border-t', !x.isActive && 'opacity-60')}>
                   <td className="p-3"><span className="font-medium tabular-nums">{x.code}</span><div className="text-xs text-muted-foreground">{x.name}</div></td>
                   <td className="tabular-nums">{x.kind === 'PERCENT' ? `${x.valueBp / 100}%` : <Money value={x.amount} />}</td>
-                  <td>{x.stackable ? 'Được' : 'Dùng một mình'}</td>
+                  <td>{x.stackable ? 'Được' : 'Dùng một mình'}{x.redemptionRule && x.redemptionRule !== 'UNLIMITED' && <div className="text-xs text-muted-foreground">{PROMO_REDEMPTION_RULE_LABEL[x.redemptionRule as PromoRedemptionRule] ?? x.redemptionRule}</div>}</td>
                   <td className="tabular-nums">{x.priority}</td>
                   <td className="text-xs">{x.stayFrom || x.stayTo ? `${x.stayFrom ? dmy(x.stayFrom.slice(0, 10)) : '…'} – ${x.stayTo ? dmy(x.stayTo.slice(0, 10)) : '…'}` : 'Mọi ngày'}{x.minNights > 1 ? ` · từ ${x.minNights} đêm` : ''}</td>
                   <td className="p-3 text-right">{canEdit ? <PromotionToggle id={x.id} active={x.isActive} /> : !x.isActive && <span className="text-xs">Đã lưu trữ</span>}</td>

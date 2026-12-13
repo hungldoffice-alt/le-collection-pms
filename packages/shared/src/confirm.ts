@@ -131,6 +131,14 @@ export const CONFIRM_RULES = {
   'iv.laundry_claim_decide': { level: 2, label: 'Quyết định khiếu nại đồ giặt (chấp nhận bồi thường / từ chối)' },
   'sm.econtract_internal_sign': { level: 2, label: 'Ghi hợp đồng điện tử đã ký đủ (hợp đồng giá có hiệu lực, hạn mức công nợ được áp)' },
   'sm.econtract_void': { level: 2, label: 'Huỷ hợp đồng điện tử chưa ký đủ' },
+  'loy.velocity_release': { level: 1, label: 'Duyệt cộng điểm thưởng bị giữ vì vượt trần ngày' },
+  'loy.velocity_reject': { level: 2, label: 'Từ chối điểm thưởng bị giữ (khách không được cộng điểm của folio này)' },
+  'iv.recall_execute': { level: 2, label: 'Thu hồi lô nước: khoá toàn bộ số còn trong kho, báo mọi nơi đã nhận' },
+  'iv.recall_close': { level: 1, label: 'Đóng đợt thu hồi lô nước' },
+  'hr.keyrole_revoke': { level: 1, label: 'Thu hồi phân công vị trí then chốt' },
+  'hr.acting_grant': { level: 1, label: 'Giao quyền thay có thời hạn' },
+  'hr.acting_revoke': { level: 1, label: 'Thu hồi quyền thay trước hạn' },
+  'gov.risk_close': { level: 1, label: 'Đóng rủi ro trong sổ rủi ro' },
 } as const satisfies Record<string, { level: ConfirmLevel; label: string }>;
 
 export type ConfirmAction = keyof typeof CONFIRM_RULES;
@@ -139,5 +147,5 @@ export const confirmLevel = (a: ConfirmAction): ConfirmLevel => CONFIRM_RULES[a]
 export const MIN_REASON = 3;
 /** Thao tác đụng tới tiền (huỷ dòng, điều chỉnh giảm, hoàn tiền mặt, giảm giá bill): lý do tối thiểu 10 ký tự, ghi nhật ký */
 export const MONEY_REASON = 10;
-export const MONEY_REASON_ACTIONS: readonly ConfirmAction[] = ['ch.void', 'ch.rebate', 'ch.refund', 'pos.discount', 'ch.fx_adjust', 'sys.api_key_revoke', 'pc.budget_override', 'fleet.void', 'iv.local_purchase_void', 'sec.integrity_clear', 'sm.affiliate_void', 'pc.price_override', 'pc.price_reject', 'gl.year_close', 'hr.tip_void', 'pc.buy_despite_transfer', 'env.haz_void', 'pos.package_void', 'sys.finops_cost_void', 'sys.maintenance_cancel', 'pc.spec_retire', 'pc.spec_waive', 'hk.lost_dispose', 'fin.voucher_reinstate', 'tax.adjustment_void', 'iv.laundry_cancel', 'iv.laundry_claim_decide', 'sm.econtract_void'];
+export const MONEY_REASON_ACTIONS: readonly ConfirmAction[] = ['ch.void', 'ch.rebate', 'ch.refund', 'pos.discount', 'ch.fx_adjust', 'sys.api_key_revoke', 'pc.budget_override', 'fleet.void', 'iv.local_purchase_void', 'sec.integrity_clear', 'sm.affiliate_void', 'pc.price_override', 'pc.price_reject', 'gl.year_close', 'hr.tip_void', 'pc.buy_despite_transfer', 'env.haz_void', 'pos.package_void', 'sys.finops_cost_void', 'sys.maintenance_cancel', 'pc.spec_retire', 'pc.spec_waive', 'hk.lost_dispose', 'fin.voucher_reinstate', 'tax.adjustment_void', 'iv.laundry_cancel', 'iv.laundry_claim_decide', 'sm.econtract_void', 'loy.velocity_reject', 'iv.recall_execute'];
 export const reasonMin = (a: ConfirmAction): number => (MONEY_REASON_ACTIONS.includes(a) ? MONEY_REASON : MIN_REASON);

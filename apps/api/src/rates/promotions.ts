@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { applyPromotions, fromDbDate, promoStackingError, type IsoDate, type PromoRule } from '@lc/shared';
 import type { Tx } from '../prisma/prisma.service';
 
-export type ResolvedPromo = PromoRule & { id: string; name: string };
+export type ResolvedPromo = PromoRule & { id: string; name: string; redemptionRule?: string };
 
 /**
  * Tìm và kiểm tra mã khuyến mãi cho một kỳ ở (Phase 33): mã phải đang dùng, đúng cơ sở, mọi đêm nằm trong khoảng áp dụng,
@@ -22,7 +22,7 @@ export async function resolvePromotions(tx: Tx, propertyId: string, codes: strin
     const to = p.stayTo ? fromDbDate(p.stayTo) : null;
     if (nights.some((n) => (from && n < from) || (to && n > to))) throw new BadRequestException(`Mã ${code} chỉ áp cho đêm ở ${from ?? '…'} đến ${to ?? '…'}`);
     if (nights.length < p.minNights) throw new BadRequestException(`Mã ${code} cần ở tối thiểu ${p.minNights} đêm`);
-    out.push({ id: p.id, code: p.code, name: p.name, kind: p.kind, valueBp: p.valueBp, amount: p.amount, stackable: p.stackable, priority: p.priority });
+    out.push({ id: p.id, code: p.code, name: p.name, kind: p.kind, valueBp: p.valueBp, amount: p.amount, stackable: p.stackable, priority: p.priority, redemptionRule: p.redemptionRule });
   }
   const err = promoStackingError(out);
   if (err) throw new BadRequestException(err);

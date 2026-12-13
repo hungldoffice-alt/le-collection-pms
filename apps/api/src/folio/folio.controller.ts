@@ -1,7 +1,8 @@
 import { assertSopCert } from '../sop/sop-cert';
 import type { AuthUser } from '../auth/auth.types';
+import { can, hasPerm } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Perm, OnPremise } from '../auth/decorators';
-import { Body, Controller, Get, Optional, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Optional, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { AutomationService } from '../automation/automation.service';
 import { PaymentMethod, Role } from '@lc/db';
 import { FxAdjustDto, PaymentDto, PostChargeDto, RebateDto, TransferDto, VoidDto } from './dto';
@@ -36,6 +37,12 @@ export class FolioController {
   async pay(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PaymentDto, @CurrentUser() u?: AuthUser) {
     // Phase 51: hoàn tiền mặt (số âm, tiền mặt) cần chứng chỉ SOP thu ngân khi bật SOP_CERT_ENFORCE
     if (dto.method === PaymentMethod.CASH && ((dto.amount ?? '').startsWith('-') || (dto.foreignAmount ?? '').startsWith('-'))) await assertSopCert(this.prisma, u, 'SOP_CASHIER');
+    // Phase 157: cho dùng điểm thưởng vượt trần ngày: quản lý có LOY.VELOCITY tại cơ sở của folio, kèm lý do
+    if (dto.loyaltyVelocityOverride) {
+      const f = await this.prisma.folio.findUnique({ where: { id }, select: { propertyId: true } });
+      if (dto.method !== PaymentMethod.LOYALTY || !u || !f || !(can(u, [Role.MANAGER], f.propertyId) && hasPerm(u, 'LOY.VELOCITY', f.propertyId))) throw new ForbiddenException('Chỉ quản lý có quyền duyệt trần điểm thưởng mới cho dùng điểm vượt trần ngày');
+      if ((dto.reason ?? '').trim().length < 10) throw new BadRequestException('Cho dùng điểm vượt trần cần lý do tối thiểu 10 ký tự');
+    }
     const p = await this.folio.pay(id, dto, u?.username);
     // Phase 124: quy tắc tự động khi thu tiền (chỉ khoản thu dương)
     if (p && p.amount > 0n) this.automation?.fire('PAYMENT_RECEIVED', p.propertyId, p.id);

@@ -7,6 +7,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { OutboundWebhookService } from '../integrations/outbound-webhook.service';
+import { WaterTraceService } from './water-trace';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import type { BatchDto, ContainerAccountDto, ContainerAccountPatchDto, ContainerMoveDto, WaterQcDto } from './dto';
 import { containerBalance, defaultTargetBp, yieldBp } from './yield';
@@ -31,6 +32,7 @@ export class ProductionService {
     private readonly audit: AuditService,
     private readonly inv: InventoryService,
     @Optional() private readonly hooks?: OutboundWebhookService,
+    @Optional() private readonly trace?: WaterTraceService,
   ) {}
 
   private async businessDate(tx: Tx | PrismaService, propertyId: string): Promise<IsoDate> {
@@ -69,7 +71,7 @@ export class ProductionService {
     const output = new D(dto.outputQty);
     const scrap = new D(dto.scrapQty ?? '0');
     if (output.add(scrap).lte(0)) throw new BadRequestException('Mẻ phải có thành phẩm hoặc phế phẩm');
-    const inputs = (dto.inputs ?? []).map((i) => ({ itemId: i.itemId ?? null, name: i.name.trim(), qty: i.qty, unit: i.unit.trim() }));
+    const inputs = (dto.inputs ?? []).map((i) => ({ itemId: i.itemId ?? null, name: i.name.trim(), qty: i.qty, unit: i.unit.trim(), ...(i.lotNo?.trim() ? { lotNo: i.lotNo.trim() } : {}) }));
     const stockLines = inputs.filter((i) => i.itemId);
     if (stockLines.length && !dto.warehouseId) throw new BadRequestException('Nguyên liệu lấy từ kho: chọn kho xuất');
     const y = yieldBp(output, scrap);
@@ -164,6 +166,8 @@ export class ProductionService {
       if (!b) throw new NotFoundException('Không tìm thấy mẻ');
       if (b.plant !== 'WATER') throw new BadRequestException('Chỉ lô nước cần kiểm chất lượng');
       if (b.qcStatus !== QcStatus.QC_PENDING) throw new ConflictException(`Lô ${b.batchNo} đã kết luận ${b.qcStatus === QcStatus.QC_PASSED ? 'đạt' : 'không đạt'}`);
+      // Phase 158: gắn nhật ký xử lý nước (RO / UV / ozone) của ngày chạy mẻ; lô đạt phải có nhật ký đạt
+      await this.trace?.linkTreatmentTx(tx, b, passed);
       const r = await tx.productionBatch.update({
         where: { id },
         data: { qcStatus: passed ? QcStatus.QC_PASSED : QcStatus.QC_REJECTED, qcPh: new D(dto.ph), qcTdsPpm: dto.tdsPpm, qcSterilization: dto.sterilization, qcSterilizationOk: dto.sterilizationOk, qcIssues: ev.issues, qcNote: dto.note?.trim() || null, qcBy: u.username, qcAt: new Date() },
@@ -280,6 +284,7 @@ export class ProductionService {
         await tx.$executeRaw`SELECT 1 FROM production_batches WHERE id = ${dto.batchId}::uuid FOR UPDATE`;
         const b = await tx.productionBatch.findFirst({ where: { id: dto.batchId, propertyId: plantPropertyId, plant: 'WATER' } });
         if (!b) throw new BadRequestException('Không có lô nước này ở xưởng');
+        if (b.recalledAt) throw new ConflictException({ code: 'BATCH_RECALLED', message: `Lô ${b.batchNo} đang bị thu hồi, không được giao` });
         if (b.qcStatus !== QcStatus.QC_PASSED) throw new ConflictException(`Lô ${b.batchNo} ${b.qcStatus === QcStatus.QC_REJECTED ? 'không đạt kiểm tra, không được giao' : 'đang chờ kiểm tra chất lượng (pH, TDS, tiệt trùng)'}`);
         const left = Math.floor(Number(b.outputQty.toString())) - b.dispatchedQty;
         if (dto.qty > left) throw new BadRequestException(`Lô ${b.batchNo} chỉ còn ${left} đơn vị chưa giao`);

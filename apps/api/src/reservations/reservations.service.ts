@@ -28,6 +28,7 @@ import { promoNightly, resolvePromotions } from '../rates/promotions';
 import { resolveSourceFx } from './source-fx';
 import { checkRestrictions } from '../revenue/restrictions';
 import { findGuestMatchTx } from '../guests/identity';
+import { assertPromoIdentityTx, recheckPromoAtCheckInTx } from '../rates/promo-identity';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD', LE_HARMONY: 'HMN' };
 
@@ -185,6 +186,8 @@ export class ReservationsService {
           createdBy: actor,
         },
       });
+      // Phase 157: mã khuyến mãi có giới hạn: đối chiếu số giấy tờ / số điện thoại trên mọi lần ở
+      if (promos.length) await assertPromoIdentityTx(tx, { promos, reservationId: res.id, propertyId: prop.id, guest: { id: guest.id, phoneE164: guest.phoneE164, idNumberNorm: guest.idNumberNorm }, actor });
       const promoLog: { room: string; nights: number; base: string; rate: string; floorApplied: boolean }[] = [];
       for (const line of dto.rooms) {
         const room = await tx.room.findFirst({ where: { id: line.roomId, propertyId: prop.id }, include: { roomType: true } });
@@ -285,6 +288,9 @@ export class ReservationsService {
       const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CHECKED_IN } });
       await this.locks.issueTx(tx, id, actor, 'check_in');
       await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.check_in', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, ...(notReady.length ? { dirtyRooms: list, dirtyReason: opt.dirtyReason } : {}) }, sensitive: notReady.length > 0 });
+      // Phase 157: kiểm lại mã khuyến mãi có giới hạn bằng giấy tờ đã xác minh (không chặn nhận phòng, báo quản lý)
+      const promoFlags = await recheckPromoAtCheckInTx(tx, id);
+      if (promoFlags.length) await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'promo.identity_flag', entity: 'reservation', entityId: id, after: { code: res.code, flags: promoFlags }, sensitive: true });
       if (notReady.length) await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.check_in_dirty', entity: 'reservation', entityId: id, after: { rooms: list, reason: opt.dirtyReason }, sensitive: true });
       return out;
     });
