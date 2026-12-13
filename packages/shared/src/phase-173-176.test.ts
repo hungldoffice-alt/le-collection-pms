@@ -66,7 +66,7 @@ describe('Phase 175: hàng thiếu, hỏng khi dỡ', () => {
     expect(splitByQty(500n, ['1.5', '0', '0.5'])).toEqual([375n, 0n, 125n]);
   });
   it('mặc định bên chịu: thiếu là nhà cung cấp, hỏng là nhà xe', () => {
-    expect(defaultLiable('SHORT_SHIPPED')).toBe('SUPPLIER');
+    expect(defaultLiable('SHORT_SHIPPED')).toBe('CARRIER');
     expect(defaultLiable('TRANSIT_DAMAGED')).toBe('CARRIER');
   });
   it('còn phải thu = số đòi − đã tất toán', () => {

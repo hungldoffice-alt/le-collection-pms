@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react';
 import { Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PropertyStripe } from '@/components/pms/app-shell';
-import { BrandLogo, hasOwnLogo, propertyLogo } from '@/components/pms/brand';
+import { BrandLogo, hasOwnLogo, headerBg } from '@/components/pms/brand';
 import { cn } from '@/lib/utils';
 import { submitSurvey } from './actions';
 
@@ -53,7 +53,7 @@ export function SurveyForm({ token, view }: { token: string; view: SurveyView })
 
   return (
     <div lang={lang} className="mx-auto min-h-dvh max-w-md bg-background pb-[env(safe-area-inset-bottom)]">
-      <header className="px-5 pb-7 pt-[calc(1rem+env(safe-area-inset-top))] text-white" style={{ backgroundColor: propertyLogo(view.property.id).bg }}>
+      <header className="px-5 pb-7 pt-[calc(1rem+env(safe-area-inset-top))] text-white" style={{ backgroundColor: headerBg(view.property.id) }}>
         <div className="flex items-center justify-between gap-3">
           <p className="flex min-w-0 items-center gap-2 text-sm text-white/80">
             <BrandLogo propertyId={view.property.id} name={view.property.name} className="w-24 shrink-0 rounded-none" />

@@ -1,7 +1,7 @@
 'use client';
 import { useRef, useState, useTransition } from 'react';
 import {
-  ALLOCATION_LABEL, ALLOCATION_METHODS, CLAIM_SETTLE_KINDS, CLAIM_SETTLE_LABEL, FREIGHT_HUB_LABEL, FREIGHT_HUBS, FREIGHT_MODE_LABEL, FREIGHT_MODES, fmtDateTime,
+  ALLOCATION_LABEL, ALLOCATION_METHODS, CLAIM_SETTLE_KINDS, CLAIM_SETTLE_LABEL, defaultLiable, FREIGHT_HUB_LABEL, FREIGHT_HUBS, FREIGHT_MODE_LABEL, FREIGHT_MODES, fmtDateTime,
   LIABLE_LABEL, LIABLE_PARTIES, PACKAGING_KIND_LABEL, PACKAGING_KINDS, type LiableParty,
 } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
@@ -271,7 +271,7 @@ export function UnloadForm({ s, pid, today }: { s: ShipmentView; pid: string; to
   const { busy, go, node } = useRun();
   const ask = useConfirm();
   const lines = s.lines.filter((l) => l.propertyId === pid && !l.unloadedAt);
-  const [rows, setRows] = useState<Record<string, UnloadRow>>(() => Object.fromEntries(lines.map((l) => [l.id, { good: l.loadedQty, short: '0', damaged: '0', shortLiable: 'SUPPLIER', damagedLiable: 'CARRIER', note: '', photoIds: [], lotNo: '', expiryDate: '' }])));
+  const [rows, setRows] = useState<Record<string, UnloadRow>>(() => Object.fromEntries(lines.map((l) => [l.id, { good: l.loadedQty, short: '0', damaged: '0', shortLiable: defaultLiable('SHORT_SHIPPED'), damagedLiable: defaultLiable('TRANSIT_DAMAGED'), note: '', photoIds: [], lotNo: '', expiryDate: '' }])));
   const orders = [...new Map(lines.map((l) => [l.orderId, l])).values()];
   const [inv, setInv] = useState<Record<string, { serial: string; no: string; date: string; rate: string; vat: string }>>({});
   const [docDate, setDocDate] = useState(today);

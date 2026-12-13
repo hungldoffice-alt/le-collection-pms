@@ -34,8 +34,8 @@ export const VARIANCE_LABEL: Record<VarianceKind, string> = { SHORT_SHIPPED: 'Th
 export const LIABLE_PARTIES = ['CARRIER', 'SUPPLIER'] as const;
 export type LiableParty = (typeof LIABLE_PARTIES)[number];
 export const LIABLE_LABEL: Record<LiableParty, string> = { CARRIER: 'Nhà xe, hãng tàu', SUPPLIER: 'Nhà cung cấp' };
-/** Mặc định: thiếu hàng do nhà cung cấp xếp thiếu, hỏng / ướt do vận chuyển */
-export const defaultLiable = (k: VarianceKind): LiableParty => (k === 'SHORT_SHIPPED' ? 'SUPPLIER' : 'CARRIER');
+/** Mặc định nhà xe / hãng tàu chịu cả thiếu lẫn hỏng (chủ đầu tư chốt 13/12/2026); người dỡ hàng vẫn đổi được từng dòng */
+export const defaultLiable = (_k: VarianceKind): LiableParty => 'CARRIER';
 
 export const CLAIM_SETTLE_KINDS = ['OFFSET', 'CASH', 'BANK', 'WRITE_OFF'] as const;
 export type ClaimSettleKind = (typeof CLAIM_SETTLE_KINDS)[number];

@@ -158,7 +158,7 @@ describe('Gia cố đợt 45', () => {
     const st = await as('h45.st');
     const ac = await as('h45.ac');
     gPhoto = (await st.post(`/api/properties/${G}/freight/photo`).attach('file', png(40, 30), 'thung-uot.png').expect(201)).body.photoId;
-    const base = { propertyId: G, lines: [{ lineId: ids.lNuoc, goodQty: '8', shortQty: '1', damagedQty: '1', note: 'Thiếu 1 thùng, 1 thùng ướt rách' }, { lineId: ids.lGao, goodQty: '20', shortQty: '0', damagedQty: '0' }] };
+    const base = { propertyId: G, lines: [{ lineId: ids.lNuoc, goodQty: '8', shortQty: '1', damagedQty: '1', shortLiable: 'SUPPLIER', note: 'Thiếu 1 thùng, 1 thùng ướt rách' }, { lineId: ids.lGao, goodQty: '20', shortQty: '0', damagedQty: '0' }] };
     await st.post(`/api/freight/shipments/${shipmentId}/unload`).send({ ...base, lines: [{ ...base.lines[0], goodQty: '9' }, base.lines[1]] }).expect(400); // tổng không bằng số xếp
     await st.post(`/api/freight/shipments/${shipmentId}/unload`).send({ ...base, lines: [{ ...base.lines[0], note: '' }, base.lines[1]] }).expect(400); // thiếu mô tả
     await st.post(`/api/freight/shipments/${shipmentId}/unload`).send(base).expect(400); // hàng hỏng chưa có ảnh
