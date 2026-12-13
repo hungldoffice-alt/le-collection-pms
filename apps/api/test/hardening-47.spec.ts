@@ -171,7 +171,13 @@ describe('Gia cố đợt 47: chịu lỗi', () => {
     const dst = new URL(src);
     dst.pathname = `/${tmp}`;
     try {
-      execFileSync('pg_restore', ['--no-owner', '--exit-on-error', '-d', dst.toString(), file], { env });
+      // pg_restore ra SQL rồi psql dừng ở lỗi đầu tiên (tương đương --exit-on-error). Máy CI có thể cài pg_dump mới hơn
+      // máy chủ (ubuntu-26.04: bản 18, CSDL bản 16): bản 17+ ghi "SET transaction_timeout = 0;" mà Postgres 16 không biết,
+      // nên bỏ đúng dòng đó khi máy chủ < 17. Máy thật sao lưu bằng pg_dump trong container cùng bản nên không gặp.
+      const serverMajor = Math.floor(Number(execFileSync('psql', [src, '-tAc', 'SHOW server_version_num'], { env, encoding: 'utf8' }).trim()) / 10000);
+      let restoreSql = execFileSync('pg_restore', ['--no-owner', '-f', '-', file], { env, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+      if (serverMajor < 17) restoreSql = restoreSql.replace(/^SET transaction_timeout = 0;\n/gm, '');
+      execFileSync('psql', [dst.toString(), '-q', '-X', '-v', 'ON_ERROR_STOP=1', '-f', '-'], { env, input: restoreSql, stdio: ['pipe', 'ignore', 'pipe'] });
       expect(counts(dst.toString())).toBe(counts(src));
       const { PrismaClient } = await import('@lc/db');
       const restored = new PrismaClient({ datasources: { db: { url: dst.toString() } } });
