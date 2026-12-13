@@ -10,6 +10,7 @@ import { ReservationsService } from '../reservations/reservations.service';
 import { allotmentCells, protectedRooms } from './allotment';
 import { LedgerService } from '../accounting/ledger.service';
 import { AgentBookingDto, CreateAgentDto, CreateContractDto, SetAllotmentDto, SetContractSeasonsDto, UpdateAgentDto, UpdateContractDto } from './dto';
+import { econtractGuardOn, salesContractSigned } from '../common/econtract-guard';
 
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD' };
 const pct2bp = (p?: number) => Math.round((p ?? 0) * 100);
@@ -82,10 +83,14 @@ export class SalesService {
     await this.checkRates(propertyId, dto.rates);
     const code = dto.code ?? `${agent.code}-${SHORT[propertyId] ?? propertyId}-${dto.validFrom.slice(0, 4)}`;
     if (await this.prisma.salesContract.findUnique({ where: { code } })) throw new ConflictException(`Mã hợp đồng ${code} đã có`);
+    // Phase 155: bật kiểm soát hợp đồng điện tử thì hợp đồng giá mới chờ hợp đồng điện tử ký đủ mới có hiệu lực
+    const guard = econtractGuardOn();
     const id = await this.prisma.$transaction(async (tx) => {
       const c = await tx.salesContract.create({
         data: {
           code,
+          isActive: !guard,
+          econtractRequiredAt: guard ? new Date() : null,
           agentId: agent.id,
           propertyId,
           rateType: dto.rateType,
@@ -99,7 +104,7 @@ export class SalesService {
           rates: { create: dto.rates.map((r) => ({ roomTypeId: r.roomTypeId, rate: BigInt(r.rate) })) },
         },
       });
-      await this.audit.log(tx, { actor: u.username, propertyId, action: 'sales.contract.create', entity: 'sales_contract', entityId: c.id, after: { code, agent: agent.code, rateType: dto.rateType, allotmentKind: dto.allotmentKind ?? 'SOFT', commissionBp: bp, rates: dto.rates } });
+      await this.audit.log(tx, { actor: u.username, propertyId, action: 'sales.contract.create', entity: 'sales_contract', entityId: c.id, after: { code, agent: agent.code, rateType: dto.rateType, allotmentKind: dto.allotmentKind ?? 'SOFT', commissionBp: bp, rates: dto.rates, awaitingEcontract: guard } });
       return c.id;
     });
     return this.contract(id);
@@ -111,6 +116,10 @@ export class SalesService {
     if (bp && c.rateType === ContractRateType.NET) throw new BadRequestException('Hợp đồng giá net không có hoa hồng');
     if (dto.validTo && dto.validTo < fromDbDate(c.validFrom)) throw new BadRequestException('Ngày kết thúc trước ngày bắt đầu');
     if (dto.rates) await this.checkRates(c.propertyId, dto.rates);
+    // Phase 155: bật lại / kích hoạt hợp đồng giá cần hợp đồng điện tử đã ký đủ, còn hạn
+    if (dto.isActive === true && !c.isActive && econtractGuardOn() && !(await salesContractSigned(this.prisma, id))) {
+      throw new ConflictException({ statusCode: 409, code: 'ECONTRACT_NOT_SIGNED', message: `Hợp đồng giá ${c.code} chưa có hợp đồng điện tử ký đủ, còn hạn: lập hợp đồng điện tử, gửi đối tác ký số và ký số phía công ty; ký đủ thì hợp đồng giá tự có hiệu lực` });
+    }
     await this.prisma.$transaction(async (tx) => {
       await tx.salesContract.update({ where: { id }, data: { isActive: dto.isActive, validTo: dto.validTo ? toDbDate(dto.validTo) : undefined, cutoffDays: dto.cutoffDays, commissionBp: bp, note: dto.note } });
       for (const r of dto.rates ?? []) await tx.contractRate.upsert({ where: { contractId_roomTypeId: { contractId: id, roomTypeId: r.roomTypeId } }, create: { contractId: id, roomTypeId: r.roomTypeId, rate: BigInt(r.rate) }, update: { rate: BigInt(r.rate) } });

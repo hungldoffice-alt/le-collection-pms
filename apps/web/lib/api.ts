@@ -338,6 +338,8 @@ export interface SalesContract {
   validTo: string;
   cutoffDays: number;
   isActive: boolean;
+  /** Phase 155: tạo khi bật kiểm soát hợp đồng điện tử: chờ hợp đồng điện tử ký đủ */
+  econtractRequiredAt?: string | null;
   note: string | null;
   agent: { id: string; code: string; name: string; kind: string };
   rates: { roomTypeId: string; rate: string; roomType: { code: string; name: string; baseRate: string } }[];

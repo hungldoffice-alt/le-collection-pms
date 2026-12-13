@@ -15,6 +15,7 @@ import { chargeFee, quoteFee } from '../reservations/cancel-fee';
 import { postNightAuditTx } from '../accounting/accounting.service';
 import { LedgerService } from '../accounting/ledger.service';
 import { postEventChargesTx } from '../mice/posting';
+import { attritionNightTx } from '../mice/attrition';
 import { createEntitlementsTx, expireEntitlementsTx } from '../rates/package-entitlements';
 import { voucherNightTx } from '../vouchers/breakage';
 import { SELLABLE_ROOM, SOLD_NIGHT } from '../common/sellable';
@@ -252,6 +253,8 @@ export class NightAuditService {
 
     // Doanh thu tiệc, sự kiện (BEO) của các buổi hôm nay chưa ghi: vào folio tổng của sự kiện đã chốt
     const events = await postEventChargesTx(tx, this.folio, prop, actor ?? 'night-audit');
+    // Phase 153: soát hụt phòng / ăn uống của đoàn ở các mốc đến hạn, ghi phí vào folio tổng trước khi nhả khối phòng
+    const attrition = await attritionNightTx(tx, this.folio, this.audit, prop, actor ?? 'night-audit');
     // Phase 143: lượt gói liên cơ sở quá hạn chưa dùng: hết hạn, doanh thu ở lại cơ sở bán
     const entitlementsExpired = await expireEntitlementsTx(tx, propertyId, bdIso);
 
@@ -306,6 +309,7 @@ export class NightAuditService {
       roomChargesPosted,
       entitlementsCreated,
       entitlementsExpired,
+      attrition,
       eventChargesPosted: events.lines,
       eventRevenue: events.gross,
       roomsMarkedDirty: markedDirty,

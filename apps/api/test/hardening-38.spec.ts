@@ -3,6 +3,9 @@ import { AuditService } from '../src/common/audit.service';
 import { MaintenanceWindowService } from '../src/security/maintenance-window';
 import { client, login, makeApp, window } from './helpers';
 
+// Phase 155: hợp đồng giá mới chờ hợp đồng điện tử ký đủ; bộ này kiểm hạn mức tín dụng tổng nên tắt kiểm soát đó (kiểm ở hardening-40)
+process.env.ECONTRACT_GUARD = 'off';
+
 const L = 'LE_LODGE';
 const G = 'LE_GARDEN';
 const J = 'LE_JARDIN';

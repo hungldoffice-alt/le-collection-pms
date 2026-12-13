@@ -128,6 +128,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'HK.ASSIGN', module: 'HK', label: 'Phân công dọn phòng', smile: 'HKHousekeepingMessage', roles: [MG, FO] },
   { code: 'HK.OOO', module: 'HK', label: 'Khoá phòng hỏng (OOO / OOS) và trả lại', smile: 'HKOutOfOrder, HKOOS', roles: [MG, FO], sensitive: true },
   { code: 'HK.LINEN', module: 'HK', label: 'Giao nhận đồ vải với xưởng giặt (gửi, đếm nhận về), danh mục đồ vải', smile: '-', roles: [HK, MG] },
+  { code: 'HK.VALET', module: 'HK', label: 'Nhận đồ giặt của khách đang ở: kê từng món, tình trạng, ảnh món có vết / hỏng, giặt nhanh; xem hạn trả', smile: '-', roles: [FO, HK, MG] },
   { code: 'HK.CHECKOUT.INSPECT', module: 'HK', label: 'Nhận yêu cầu kiểm phòng khi khách trả phòng: báo không dùng gì, hoặc ghi minibar / bồi thường kèm ảnh vào folio', smile: '-', roles: [HK, MG] },
   { code: 'HK.SHIFTLOG', module: 'HK', label: 'Sổ giao ca: ghi việc bàn giao (khách VIP, folio dở, sự cố, kỹ thuật), đóng việc đã xử lý', smile: '-', roles: [FO, HK, MG, FNB] },
   { code: 'FA.CAPEX', module: 'BO', label: 'Dự án cải tạo: ngân sách, mốc thanh toán nhà thầu, phòng thi công / phòng sát công trình', smile: '-', roles: [MG, AC] },
@@ -201,6 +202,8 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'IV.DOC', module: 'BO', label: 'Nhập, xuất, chuyển kho, kiểm kê', smile: 'IV_Receiving, IV_StockTransaction, IV_PhisicalInventory', roles: [ST, AC, MG] },
   { code: 'IV.PRODUCTION.PEAK', module: 'BO', label: 'Cho chạy mẻ giặt / đóng chai vào giờ cao điểm giá điện (ghi lý do khẩn)', smile: '-', roles: [MG], requiresAuditLog: true },
   { code: 'IV.PRODUCTION', module: 'BO', label: 'Ghi mẻ sản xuất xưởng giặt / nước đóng chai, theo dõi hiệu suất thành phẩm', smile: '-', roles: [ST, HK, MG] },
+  { code: 'IV.LAUNDRY', module: 'BO', label: 'Xưởng giặt 3 luồng (đồ vải nội bộ, đồ khách, khách sỉ): nhận, gắn mẻ, xong, giao, ký nhận khách sỉ, danh mục khách sỉ', smile: '-', roles: [ST, HK, MG] },
+  { code: 'IV.LAUNDRY.CLAIM', module: 'BO', label: 'Quyết định, tất toán khiếu nại đồ giặt (hỏng, thiếu, giao trễ) của khách sỉ / khách lưu trú', smile: '-', roles: [MG, AC], requiresAuditLog: true },
   { code: 'IV.REORDER', module: 'BO', label: 'Đặt hệ số đệm theo mùa, ngày hàng đi đường cho điểm đặt hàng động', smile: '-', roles: [ST, MG] },
   { code: 'IV.CONTAINER', module: 'BO', label: 'Sổ vỏ bình 20L ký quỹ: giao, nhận vỏ, mất vỏ theo từng nơi nhận', smile: '-', roles: [ST, AC, MG] },
   { code: 'PC.REQUEST', module: 'BO', label: 'Lập yêu cầu mua hàng', smile: 'PC_AddManualPRItem', roles: [FNB, HK, SPA, FO, SA, ST, AC, MG] },
@@ -225,6 +228,9 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'HR.TIMESHEET.UNLOCK', module: 'HR', label: 'Mở khoá bảng công', smile: 'HR Timesheet', roles: [MG], sensitive: true },
   { code: 'HR.SOP.CERTIFY', module: 'HR', label: 'Cấp / thu hồi chứng chỉ SOP (Night Audit, thu ngân, duyệt giá dưới sàn)', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'SM.GROUP.FOC', module: 'SM', label: 'Cho phòng-đêm miễn phí (FOC) của đoàn theo hợp đồng đại lý, thu hồi khi đoàn giảm phòng', smile: '-', roles: [MG, SA], requiresAuditLog: true },
+  { code: 'SM.ATTRITION', module: 'SM', label: 'Điều khoản hụt phòng / ăn uống của đoàn, sự kiện (cam kết, % được hụt, giá phạt, mốc soát T-30 / T-14 / T-7), soát ngay', smile: '-', roles: [MG, SA], requiresAuditLog: true },
+  { code: 'SM.ECONTRACT', module: 'SM', label: 'Hợp đồng điện tử với đại lý, công ty, nhà cung cấp: lập, gửi, tải bản đối tác đã ký số', smile: '-', roles: [SA, MG], requiresAuditLog: true },
+  { code: 'SM.ECONTRACT.SIGN', module: 'SM', label: 'Tải bản hợp đồng điện tử đã ký số phía công ty (người đại diện / được uỷ quyền ký), huỷ hợp đồng điện tử', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'SM.REBATE', module: 'SM', label: 'Bậc thưởng sản lượng năm của hợp đồng đại lý, xem sản lượng phòng-đêm, trích trước thưởng (Nợ 521 / Có 3388)', smile: '-', roles: [MG, AC], requiresAuditLog: true },
   { code: 'HK.SPARES', module: 'HK', label: 'Phụ tùng thiết yếu theo thiết bị (mức tồn tối thiểu), nhà cung cấp bảo hành và thời gian phản hồi', smile: '-', roles: [HK, MG, ST] },
   { code: 'HR.LABOR.FORECAST', module: 'HR', label: 'Dự báo số người cần theo bộ phận 14 ngày tới, so với lịch phân ca', smile: '-', roles: [MG, HRr] },
@@ -278,6 +284,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'RM.SEGMENT', module: 'FO', label: 'Lợi nhuận góp theo phân khúc khách: doanh thu phòng trừ khuyến mãi, hoa hồng, chi phí biến đổi mỗi đêm phòng', smile: '-', roles: [MG, AC, SA] },
   { code: 'HK.LOSTFOUND.SAFE', module: 'HK', label: 'Đồ thất lạc giá trị cao: niêm phong cất két, mở niêm phong, trả khách / gửi chuyển phát có đối chiếu giấy tờ', smile: '-', roles: [FO, MG], sensitive: true, requiresAuditLog: true },
   { code: 'FIN.VOUCHER', module: 'BO', label: 'Phiếu quà tặng: xem nợ phiếu, phiếu hết hạn đã ghi nhận thu nhập; khôi phục phiếu hết hạn (đảo bút toán thu nhập)', smile: '-', roles: [AC, MG], sensitive: true, requiresAuditLog: true },
+  { code: 'FIN.WORKING_CAPITAL', module: 'BO', label: 'Vốn lưu động theo pháp nhân: số ngày thu tiền (DSO), tồn kho (DIO), trả tiền (DPO), chu kỳ tiền mặt (CCC), cảnh báo', smile: '-', roles: [AC, MG] },
   { code: 'HK.LOCK', module: 'HK', label: 'Khoá cửa thông minh: khai khoá theo phòng, nhập pin / tín hiệu, xử lý xong lỗi khoá để phòng được xếp lại', smile: '-', roles: [HK, MG], requiresAuditLog: true },
   { code: 'TAX.PROVISION', module: 'BO', label: 'Dự phòng thuế: GTGT phải nộp từng kỳ, TNDN tạm tính luỹ kế, khoản điều chỉnh chi phí không được trừ, giữ tiền nộp thuế trong dòng tiền 13 tuần', smile: '-', roles: [AC, MG], requiresAuditLog: true },
 ];
@@ -330,7 +337,7 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'LEGAL', name: 'Pháp chế, tuân thủ', department: 'Ban giám đốc', roles: ['VIEWER'], perms: ['SEC.LIABILITY.READ'] },
   // Kinh doanh
   { code: 'DOS', name: 'Giám đốc kinh doanh', department: 'Kinh doanh', roles: ['SALES'], perms: ['*:SM', '-SM.COMMISSION', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.RATE', 'FO.RES.CANCEL', 'FO.GUEST.EDIT', 'FO.GUEST.PREF', 'AR.ACCOUNT', 'SYS.CONFIG.SALES', 'SYS.CONFIG.MSG'] },
-  { code: 'SALES-EXEC', name: 'Nhân viên kinh doanh', department: 'Kinh doanh', roles: ['SALES'], perms: ['SM.AGENT', 'SM.CONTRACT', 'SM.EVENT', 'SM.EVENT.TASK', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.GUEST.EDIT', 'FO.GUEST.PREF'] },
+  { code: 'SALES-EXEC', name: 'Nhân viên kinh doanh', department: 'Kinh doanh', roles: ['SALES'], perms: ['SM.AGENT', 'SM.CONTRACT', 'SM.ECONTRACT', 'SM.EVENT', 'SM.EVENT.TASK', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.GUEST.EDIT', 'FO.GUEST.PREF'] },
   { code: 'SALES-ONLINE', name: 'Kinh doanh online (OTA, giá)', department: 'Kinh doanh', roles: ['SALES'], perms: ['SM.RATE', 'SM.CONTRACT', 'FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.CANCEL'] },
   { code: 'RSVN', name: 'Nhân viên đặt phòng', department: 'Kinh doanh', roles: ['SALES', 'FRONT_OFFICE'], perms: ['FO.RES.NEW', 'FO.RES.EDIT', 'FO.RES.CANCEL', 'FO.RES.REINSTATE', 'FO.GUEST.EDIT', 'FO.GUEST.PREF', 'CH.PAYMENT'] },
   // Lễ tân
@@ -338,10 +345,10 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'FO-SUP', name: 'Giám sát lễ tân', department: 'Lễ tân', roles: ['FRONT_OFFICE'], perms: ['*:FO', '-RM.OVERBOOK.LIMIT', '-FO.RES.RATE.FLOOR', '*:CH', '-FO.CHECKOUT.UNDO', '-CH.REBATE', '-CH.EINVOICE.ADJUST', 'HK.STATUS', 'HK.LOSTFOUND', 'HK.LOSTFOUND.SAFE', 'AR.TRANSFER'] },
   { code: 'GSA', name: 'Nhân viên lễ tân', department: 'Lễ tân', roles: ['FRONT_OFFICE'], perms: ['FO.RES.NEW', 'FO.RES.EDIT', 'FO.CHECKIN', 'FO.CHECKOUT', 'FO.GUEST.EDIT', 'FO.GUEST.PREF', 'FO.RESIDENCE', 'CH.POST', 'CH.PAYMENT', 'CH.CLOSE', 'CH.EINVOICE', 'HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST'] },
   { code: 'NIGHT-AUDIT', name: 'Kiểm toán đêm', department: 'Lễ tân', roles: ['FRONT_OFFICE'], perms: ['FO.NA', 'FO.CHECKIN', 'FO.CHECKOUT', 'FO.RES.EDIT', 'CH.POST', 'CH.PAYMENT', 'CH.CLOSE', 'CH.EINVOICE', 'CH.VOID'] },
-  { code: 'CONCIERGE', name: 'Hành lý, concierge', department: 'Lễ tân', roles: ['FRONT_OFFICE'], perms: ['HK.LOSTFOUND', 'FO.RES.EDIT'] },
+  { code: 'CONCIERGE', name: 'Hành lý, concierge', department: 'Lễ tân', roles: ['FRONT_OFFICE'], perms: ['HK.LOSTFOUND', 'FO.RES.EDIT', 'HK.VALET'] },
   // Buồng phòng, kỹ thuật
   { code: 'EHK', name: 'Trưởng bộ phận buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING', 'MANAGER'], perms: ['*:HK', 'FO.RES.EDIT', 'PC.REQUEST'] },
-  { code: 'HK-SUP', name: 'Giám sát buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST', 'HK.CHECKOUT.INSPECT', 'SYS.ANNOUNCE'] },
+  { code: 'HK-SUP', name: 'Giám sát buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'PC.REQUEST', 'HK.CHECKOUT.INSPECT', 'SYS.ANNOUNCE', 'HK.VALET', 'IV.LAUNDRY'] },
   { code: 'RA', name: 'Nhân viên buồng', department: 'Buồng phòng', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'HK.LOSTFOUND', 'HK.CHECKOUT.INSPECT'] },
   { code: 'ENG', name: 'Kỹ thuật', department: 'Kỹ thuật', roles: ['HOUSEKEEPING'], perms: ['HK.STATUS', 'PC.REQUEST', 'HK.INSPECT', 'HK.MAINT', 'HK.SPARES', 'HK.ENV', 'HK.LOCK'] },
   // Nhà hàng, spa
@@ -364,7 +371,7 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'FA', name: 'Kế toán tài sản, công cụ', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['FA.ASSET', 'FA.DEPRECIATION', 'FA.TRANSFER', 'GL.JV'] },
   { code: 'PAYROLL', name: 'Kế toán lương', department: 'Kế toán', roles: ['ACCOUNTANT', 'HR'], perms: ['PAY.COMPUTE', 'HR.TIMESHEET', 'HR.SC', 'HR.TIP'] },
   { code: 'PUR', name: 'Nhân viên mua hàng', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['PC.ORDER', 'PC.REQUEST', 'AP.VENDOR'] },
-  { code: 'STORE', name: 'Thủ kho', department: 'Kế toán', roles: ['STOREKEEPER'], perms: ['IV.DOC', 'PC.RECEIVE', 'PC.REQUEST', 'IV.PRODUCTION', 'IV.CONTAINER', 'IV.REORDER', 'IV.REBALANCE'] },
+  { code: 'STORE', name: 'Thủ kho', department: 'Kế toán', roles: ['STOREKEEPER'], perms: ['IV.DOC', 'PC.RECEIVE', 'PC.REQUEST', 'IV.PRODUCTION', 'IV.CONTAINER', 'IV.REORDER', 'IV.REBALANCE', 'IV.LAUNDRY'] },
   // Nhân sự
   { code: 'HRM', name: 'Trưởng bộ phận nhân sự', department: 'Nhân sự', roles: ['HR'], perms: ['*:HR', '-PAY.APPROVE', '-PAY.SETTINGS', '-HR.SC.APPROVE', '-HR.TIMESHEET.UNLOCK'] },
   { code: 'HR-OFFICER', name: 'Chuyên viên nhân sự', department: 'Nhân sự', roles: ['HR'], perms: ['HR.EMPLOYEE', 'HR.ROSTER', 'HR.ATTENDANCE'] },

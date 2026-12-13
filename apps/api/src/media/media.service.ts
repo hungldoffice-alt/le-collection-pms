@@ -8,13 +8,13 @@ import { PrismaService } from '../prisma/prisma.service';
 import type { MediaListQuery, MediaReviewDto, MediaUpdateDto, MediaUploadDto } from './dto';
 import { makeThumbnail, mediaMaxBytes, readMedia, readMediaTier, writeMedia } from './media-storage';
 
-const PRIVATE: MediaCategory[] = [MediaCategory.INSPECTION, MediaCategory.CERTIFICATE, MediaCategory.DAMAGE, MediaCategory.QA, MediaCategory.LOCAL_PURCHASE, MediaCategory.INCIDENT, MediaCategory.ENVIRONMENT, MediaCategory.LOST_FOUND];
+const PRIVATE: MediaCategory[] = [MediaCategory.INSPECTION, MediaCategory.CERTIFICATE, MediaCategory.DAMAGE, MediaCategory.QA, MediaCategory.LOCAL_PURCHASE, MediaCategory.INCIDENT, MediaCategory.ENVIRONMENT, MediaCategory.LOST_FOUND, MediaCategory.LAUNDRY, MediaCategory.CONTRACT];
 /**
  * Phase 133: tệp hồ sơ sự cố chỉ mở qua hồ sơ (kiểm quyền SEC.LIABILITY.READ, ghi nhật ký), không qua đường tệp chung.
  * Phase 137: bản scan chứng từ chất thải nguy hại chỉ mở qua chứng từ (HK.ENV, ghi nhật ký).
  * Phase 149: ảnh đồ thất lạc chỉ mở qua sổ đồ thất lạc (HK.LOSTFOUND, ghi nhật ký).
  */
-const SEALED: MediaCategory[] = [MediaCategory.INCIDENT, MediaCategory.ENVIRONMENT, MediaCategory.LOST_FOUND];
+const SEALED: MediaCategory[] = [MediaCategory.INCIDENT, MediaCategory.ENVIRONMENT, MediaCategory.LOST_FOUND, MediaCategory.LAUNDRY, MediaCategory.CONTRACT];
 const isPrivate = (c: MediaCategory) => PRIVATE.includes(c);
 
 const ERR: Record<string, string> = {

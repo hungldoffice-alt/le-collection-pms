@@ -104,7 +104,7 @@ async function Contracts({ pid, canSell, canBook }: { pid: string; canSell: bool
               </div>
               <div className="flex items-center gap-2">
                 <Link href={`/sales/contracts/${c.id}`} className="text-xs text-primary underline-offset-2 hover:underline">FOC, thưởng sản lượng</Link>
-                {canSell && <ContractToggle id={c.id} active={c.isActive} />}
+                {!c.isActive && c.econtractRequiredAt ? <Link href={`/sales/econtracts?property=${pid}`} className="rounded bg-warning/10 px-1.5 py-0.5 text-xs text-warning">Chờ hợp đồng điện tử ký đủ</Link> : canSell && <ContractToggle id={c.id} active={c.isActive} />}
               </div>
             </div>
             <div className="flex flex-wrap gap-2 text-xs">

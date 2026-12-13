@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AgentKind, ArInvoiceStatus, FolioStatus, PaymentMethod, Prisma, ReservationStatus, Role } from '@lc/db';
-import { applyFx, currencyDp, foreignOf, fromDbDate, fromScaled, isArFxCurrency, toDbDate, toScaled, unrealizedFx, vndAt, type IsoDate } from '@lc/shared';
+import { applyFx, creditLimitChangeCheck, currencyDp, foreignOf, fromDbDate, fromScaled, isArFxCurrency, toDbDate, toScaled, unrealizedFx, vndAt, type IsoDate } from '@lc/shared';
 import { AuthUser, can } from '../auth/auth.types';
 import { LedgerService } from '../accounting/ledger.service';
 import { AuditService } from '../common/audit.service';
@@ -9,6 +9,7 @@ import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { agentOutstandingTx } from './ar-invoice';
 import { decStr, fxRateOnTx, requireFxRateTx, sumForeign } from './ar-fx';
 import type { AccountUpdateDto, AllocationLine, CompanyDto, FxConvertDto, InvoiceQuery, ReceiptDto, TransferDto } from './dto';
+import { econtractGuardOn, signedCreditMax } from '../common/econtract-guard';
 
 export const AR_ROLES: Role[] = [Role.ACCOUNTANT, Role.MANAGER];
 const CASH = { CASH: '1111', BANK: '1121' } as const;
@@ -79,6 +80,16 @@ export class ArService {
   async updateAccount(agentId: string, dto: AccountUpdateDto, u: AuthUser) {
     const before = await this.prisma.salesAgent.findUnique({ where: { id: agentId } });
     if (!before) throw new NotFoundException('Không có đối tác');
+    // Phase 155: tăng hạn mức / bỏ hạn mức cần hợp đồng tín dụng điện tử đã ký đủ, còn hiệu lực
+    if (dto.creditLimit !== undefined && econtractGuardOn()) {
+      const next = dto.creditLimit === null || dto.creditLimit === '' ? null : BigInt(dto.creditLimit);
+      const signed = await signedCreditMax(this.prisma, agentId);
+      const r = creditLimitChangeCheck(before.creditLimit, next, signed);
+      const f = (n: bigint) => n.toLocaleString('vi-VN');
+      if (r === 'UNLIMITED_BLOCKED') throw new ConflictException({ statusCode: 409, code: 'ECONTRACT_UNLIMITED_CREDIT', message: 'Bỏ hạn mức là cho nợ không giới hạn: không làm được khi bật kiểm soát hợp đồng điện tử. Ghi hạn mức cụ thể theo hợp đồng tín dụng đã ký' });
+      if (r === 'NEEDS_SIGNED') throw new ConflictException({ statusCode: 409, code: 'ECONTRACT_CREDIT_UNSIGNED', message: `Tăng hạn mức của ${before.name} cần hợp đồng tín dụng điện tử đã ký đủ và đang hiệu lực. Ký đủ thì hạn mức tự áp theo hợp đồng` });
+      if (r === 'ABOVE_SIGNED') throw new ConflictException({ statusCode: 409, code: 'ECONTRACT_CREDIT_ABOVE', message: `Hạn mức mới vượt hạn mức trong hợp đồng tín dụng đã ký (${f(signed ?? 0n)} ₫): lập phụ lục / hợp đồng mới và ký số trước` });
+    }
     return this.prisma.$transaction(async (tx) => {
       const a = await tx.salesAgent.update({
         where: { id: agentId },

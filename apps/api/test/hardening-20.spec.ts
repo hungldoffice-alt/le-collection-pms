@@ -2,6 +2,9 @@ import { addDays, contractNightly, dynamicReorder } from '@lc/shared';
 import { client, login, makeApp, room, window } from './helpers';
 import { OutboundWebhookService } from '../src/integrations/outbound-webhook.service';
 
+// Phase 155: bộ này kiểm luồng hợp đồng giá / hạn mức cũ; kiểm soát hợp đồng điện tử được kiểm ở hardening-40
+process.env.ECONTRACT_GUARD = 'off';
+
 /** Gia cố đợt 20 (Phase 73–76): điểm đặt hàng động, giá hợp đồng theo mùa + nhả allotment, ESG, khoá khẩn cấp */
 describe('Gia cố đợt 20', () => {
   let ctx: Awaited<ReturnType<typeof makeApp>>;

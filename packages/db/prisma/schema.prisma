@@ -1611,6 +1611,8 @@ model SalesAgent {
   events               Event[]
   arInvoices           ArInvoice[]
   arReceipts           ArReceipt[]
+  /// Phase 155: hợp đồng điện tử ký số (giá đại lý, tín dụng)
+  eContracts           EContract[]
 
   /// Phase 141: đồng tiền lập hoá đơn công nợ (VND hoặc USD, EUR…); khác VND thì hoá đơn công nợ mới tự quy đổi theo tỷ giá ngày
   billingCurrency String @default("VND") @map("billing_currency")
@@ -1620,30 +1622,34 @@ model SalesAgent {
 
 /// Hợp đồng giá của một đối tác tại một cơ sở: giá theo hạng phòng, allotment và hạn nhả phòng (cut-off).
 model SalesContract {
-  id             String                  @id @default(uuid()) @db.Uuid
-  code           String                  @unique
-  agentId        String                  @map("agent_id") @db.Uuid
-  propertyId     String                  @map("property_id")
-  rateType       ContractRateType        @map("rate_type")
-  commissionBp   Int                     @default(0) @map("commission_bp")
-  validFrom      DateTime                @map("valid_from") @db.Date
-  validTo        DateTime                @map("valid_to") @db.Date // ngày lưu trú cuối được áp dụng (tính theo đêm)
-  allotmentKind  AllotmentKind           @default(SOFT) @map("allotment_kind")
-  cutoffDays     Int                     @default(7) @map("cutoff_days") // allotment SOFT chưa bán tự nhả khi còn ít hơn số ngày này
-  isActive       Boolean                 @default(true) @map("is_active")
-  note           String?
-  createdAt      DateTime                @default(now()) @map("created_at")
-  createdBy      String?                 @map("created_by")
+  id                  String                  @id @default(uuid()) @db.Uuid
+  code                String                  @unique
+  agentId             String                  @map("agent_id") @db.Uuid
+  propertyId          String                  @map("property_id")
+  rateType            ContractRateType        @map("rate_type")
+  commissionBp        Int                     @default(0) @map("commission_bp")
+  validFrom           DateTime                @map("valid_from") @db.Date
+  validTo             DateTime                @map("valid_to") @db.Date // ngày lưu trú cuối được áp dụng (tính theo đêm)
+  allotmentKind       AllotmentKind           @default(SOFT) @map("allotment_kind")
+  cutoffDays          Int                     @default(7) @map("cutoff_days") // allotment SOFT chưa bán tự nhả khi còn ít hơn số ngày này
+  isActive            Boolean                 @default(true) @map("is_active")
+  note                String?
+  createdAt           DateTime                @default(now()) @map("created_at")
+  createdBy           String?                 @map("created_by")
   /// Phase 106: đoàn được 1 phòng-đêm miễn phí (FOC) cho mỗi N phòng-đêm trả tiền, tối đa focMaxPerGroup mỗi đoàn
-  focPerPaid     Int?                    @map("foc_per_paid")
-  focMaxPerGroup Int?                    @map("foc_max_per_group")
-  agent          SalesAgent              @relation(fields: [agentId], references: [id])
-  rates          ContractRate[]
-  allotments     Allotment[]
-  reservations   Reservation[]
-  seasons        ContractRateSeason[]
-  rebateTiers    ContractRebateTier[]
-  rebateAccruals ContractRebateAccrual[]
+  focPerPaid          Int?                    @map("foc_per_paid")
+  focMaxPerGroup      Int?                    @map("foc_max_per_group")
+  agent               SalesAgent              @relation(fields: [agentId], references: [id])
+  rates               ContractRate[]
+  allotments          Allotment[]
+  reservations        Reservation[]
+  seasons             ContractRateSeason[]
+  rebateTiers         ContractRebateTier[]
+  rebateAccruals      ContractRebateAccrual[]
+  /// Phase 155: hợp đồng điện tử ký số làm căn cứ (hợp đồng giá mới chỉ có hiệu lực khi hợp đồng điện tử đã ký đủ)
+  eContracts          EContract[]
+  /// Phase 155: tạo khi bật kiểm soát hợp đồng điện tử: chờ hợp đồng điện tử ký đủ mới có hiệu lực
+  econtractRequiredAt DateTime?               @map("econtract_required_at")
 
   @@index([propertyId])
   @@map("sales_contracts")
@@ -1846,6 +1852,8 @@ model Supplier {
   purchaseOrders  PurchaseOrder[]
   quotes          PurchaseQuote[]
   soleSources     SoleSourceException[]
+  /// Phase 155: hợp đồng điện tử ký số với nhà cung cấp
+  eContracts      EContract[]
 
   @@map("suppliers")
 }
@@ -2033,6 +2041,8 @@ model Event {
   tasks             EventTask[]
   depositMilestones EventDepositMilestone[]
   focGrants         GroupFocGrant[]
+  attritionTerms    EventAttritionTerms?
+  attritionReviews  EventAttritionReview[]
 
   @@index([propertyId, startDate])
   @@index([status])
@@ -4613,6 +4623,9 @@ model ProductionBatch {
   peakMinutes           Int?            @map("peak_minutes")
   peakOverrideReason    String?         @map("peak_override_reason")
   peakAlertedAt         DateTime?       @map("peak_alerted_at")
+  /// Phase 154: xưởng giặt: mẻ chỉ giặt một luồng (đồ vải nội bộ / đồ khách / khách sỉ), gán khi gắn phiếu đầu tiên
+  laundryStream         String?         @map("laundry_stream")
+  laundryOrders         LaundryOrder[]
   note                  String?
   createdBy             String          @map("created_by")
   createdAt             DateTime        @default(now()) @map("created_at")
@@ -4843,6 +4856,10 @@ enum MediaCategory {
   ENVIRONMENT
   /// Phase 149: ảnh đồ thất lạc (lúc tìm thấy, niêm phong, biên bản trả / gửi), niêm phong: chỉ mở qua sổ đồ thất lạc
   LOST_FOUND
+  /// Phase 154: ảnh đồ giặt của khách trước khi giặt, chữ ký nhận hàng khách sỉ; chỉ mở qua màn hình giặt là
+  LAUNDRY
+  /// Phase 155: tệp PDF hợp đồng điện tử từng bước ký; chỉ mở qua màn hình hợp đồng
+  CONTRACT
 }
 
 enum MediaStatus {
@@ -7546,4 +7563,259 @@ model TaxFundingAlert {
 
   @@index([entityKey, createdAt])
   @@map("tax_funding_alerts")
+}
+
+// ---------------------------------------------------------------- Phase 153: điều khoản hụt phòng / ăn uống của đoàn, sự kiện
+
+/// Điều khoản hụt phòng (attrition) của một sự kiện: cam kết đêm phòng, % được hụt, doanh thu ăn uống tối thiểu, giá phạt, các mốc soát.
+/// Khoá khi đã có mốc soát (trigger event_attrition_terms_guard).
+model EventAttritionTerms {
+  id                   String   @id @default(uuid()) @db.Uuid
+  eventId              String   @unique @map("event_id") @db.Uuid
+  contractedRoomNights Int      @map("contracted_room_nights")
+  /// phần vạn: 2000 = được hụt 20% không bị phạt
+  allowableBp          Int      @map("allowable_bp")
+  minCatering          BigInt   @default(0) @map("min_catering")
+  cateringAllowableBp  Int      @default(0) @map("catering_allowable_bp")
+  /// giá phạt mỗi đêm phòng hụt (mặc định giá đoàn bình quân của khối phòng lúc lưu)
+  penaltyRate          BigInt   @map("penalty_rate")
+  /// số ngày trước ngày đến, vd [30, 14, 7]
+  milestoneDays        Int[]    @map("milestone_days")
+  contractRef          String?  @map("contract_ref")
+  note                 String?
+  createdBy            String   @map("created_by")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedBy            String?  @map("updated_by")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+  event                Event    @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  @@map("event_attrition_terms")
+}
+
+/// Kết quả soát hụt ở một mốc (chỉ thêm): số liệu lúc soát và phí phạt phần tăng thêm đã ghi vào folio tổng.
+model EventAttritionReview {
+  id                   String   @id @default(uuid()) @db.Uuid
+  eventId              String   @map("event_id") @db.Uuid
+  propertyId           String   @map("property_id")
+  /// T30, T14, T7… hoặc CUTOFF
+  milestone            String
+  reviewDate           DateTime @map("review_date") @db.Date
+  contractedRoomNights Int      @map("contracted_room_nights")
+  guaranteedRoomNights Int      @map("guaranteed_room_nights")
+  pickedRoomNights     Int      @map("picked_room_nights")
+  shortfallRoomNights  Int      @map("shortfall_room_nights")
+  penaltyRate          BigInt   @map("penalty_rate")
+  roomPenaltyTotal     BigInt   @map("room_penalty_total")
+  roomCharged          BigInt   @map("room_charged")
+  cateringGuaranteed   BigInt   @map("catering_guaranteed")
+  cateringActual       BigInt   @map("catering_actual")
+  cateringShortfall    BigInt   @map("catering_shortfall")
+  cateringCharged      BigInt   @map("catering_charged")
+  roomLineId           String?  @map("room_line_id") @db.Uuid
+  cateringLineId       String?  @map("catering_line_id") @db.Uuid
+  /// phòng trong khối chưa có khách lúc soát; mốc nhả khối phòng thì số này được trả về bán chung
+  outstandingRooms     Int      @map("outstanding_rooms")
+  releasesBlock        Boolean  @default(false) @map("releases_block")
+  /// ghi chú khi không ghi được phí (vd folio tổng đã đóng)
+  note                 String?
+  actor                String
+  createdAt            DateTime @default(now()) @map("created_at")
+  event                Event    @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  @@unique([eventId, milestone])
+  @@index([propertyId, reviewDate])
+  @@map("event_attrition_reviews")
+}
+
+// ---------------------------------------------------------------- Phase 154: xưởng giặt ba luồng, đồ khách theo món, khách sỉ ký nhận, khiếu nại
+
+/// Khách sỉ bên ngoài của xưởng giặt (nhà hàng, khách sạn khác, spa…)
+model LaundryClient {
+  id              String         @id @default(uuid()) @db.Uuid
+  plantPropertyId String         @map("plant_property_id")
+  code            String
+  name            String
+  taxCode         String?        @map("tax_code")
+  contactName     String?        @map("contact_name")
+  phone           String?
+  email           String?
+  address         String?
+  /// ngày tối đa nhận khiếu nại sau khi giao (mặc định LAUNDRY_CLAIM_DAYS)
+  claimDays       Int            @default(7) @map("claim_days")
+  isActive        Boolean        @default(true) @map("is_active")
+  createdBy       String         @map("created_by")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  orders          LaundryOrder[]
+
+  @@unique([plantPropertyId, code])
+  @@map("laundry_clients")
+}
+
+/// Phiếu nhận giặt của xưởng theo một trong ba luồng; mẻ giặt (production_batches) không trộn luồng.
+model LaundryOrder {
+  id               String             @id @default(uuid()) @db.Uuid
+  orderNo          String             @unique @map("order_no")
+  plantPropertyId  String             @map("plant_property_id")
+  /// CHAIN_INTERNAL_LINEN | GUEST_VALET_ITEMIZED | EXTERNAL_B2B_CLIENT
+  stream           String
+  /// RECEIVED | PROCESSING | READY | DELIVERED | CANCELLED
+  status           String             @default("RECEIVED")
+  receivedAt       DateTime           @default(now()) @map("received_at")
+  receivedBy       String             @map("received_by")
+  express          Boolean            @default(false)
+  dueAt            DateTime?          @map("due_at")
+  slaBreachedAt    DateTime?          @map("sla_breached_at")
+  batchId          String?            @map("batch_id") @db.Uuid
+  readyAt          DateTime?          @map("ready_at")
+  deliveredAt      DateTime?          @map("delivered_at")
+  deliveredBy      String?            @map("delivered_by")
+  cancelledAt      DateTime?          @map("cancelled_at")
+  cancelledBy      String?            @map("cancelled_by")
+  cancelReason     String?            @map("cancel_reason")
+  note             String?
+  /// đồ khách: cơ sở và đặt phòng của khách, folio ghi tiền khi giao
+  sourcePropertyId String?            @map("source_property_id")
+  reservationId    String?            @map("reservation_id") @db.Uuid
+  roomNumber       String?            @map("room_number")
+  guestName        String?            @map("guest_name")
+  /// đồ vải nội bộ: phiếu giao nhận đồ vải
+  linenManifestId  String?            @unique @map("linen_manifest_id") @db.Uuid
+  /// khách sỉ: người nhận ký trên màn hình, mã băm phiếu giao
+  clientId         String?            @map("client_id") @db.Uuid
+  signoffName      String?            @map("signoff_name")
+  signoffAt        DateTime?          @map("signoff_at")
+  signoffMediaId   String?            @map("signoff_media_id") @db.Uuid
+  signoffSha256    String?            @map("signoff_sha256")
+  manifestSha256   String?            @map("manifest_sha256")
+  client           LaundryClient?     @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  batch            ProductionBatch?   @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  items            LaundryOrderItem[]
+  claims           LaundryClaim[]
+
+  @@index([plantPropertyId, stream, status])
+  @@index([reservationId])
+  @@index([clientId])
+  @@index([batchId])
+  @@map("laundry_orders")
+}
+
+/// Một dòng của phiếu giặt: đồ khách là một món có thẻ, tình trạng trước giặt, ảnh; khách sỉ là loại hàng với số lượng.
+model LaundryOrderItem {
+  id            String         @id @default(uuid()) @db.Uuid
+  orderId       String         @map("order_id") @db.Uuid
+  seq           Int
+  tag           String         @unique
+  description   String
+  /// đồ khách: WASH | DRY_CLEAN | PRESS
+  service       String?
+  quantity      Int            @default(1)
+  unitPrice     BigInt         @default(0) @map("unit_price")
+  /// đồ khách: GOOD | STAIN | DAMAGE | FADED | MISSING_PART
+  conditionCode String?        @map("condition_code")
+  conditionNote String?        @map("condition_note")
+  photoMediaId  String?        @map("photo_media_id") @db.Uuid
+  photoSha256   String?        @map("photo_sha256")
+  deliveredQty  Int?           @map("delivered_qty")
+  damagedQty    Int?           @map("damaged_qty")
+  folioLineId   String?        @unique @map("folio_line_id") @db.Uuid
+  createdAt     DateTime       @default(now()) @map("created_at")
+  order         LaundryOrder   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  claims        LaundryClaim[]
+
+  @@unique([orderId, seq])
+  @@map("laundry_order_items")
+}
+
+/// Khiếu nại hư hỏng / thiếu đồ: mở → chấp nhận (số bồi thường) / từ chối → đã bồi thường. Không xoá, đã đóng không sửa.
+model LaundryClaim {
+  id             String            @id @default(uuid()) @db.Uuid
+  claimNo        String            @unique @map("claim_no")
+  orderId        String            @map("order_id") @db.Uuid
+  itemId         String?           @map("item_id") @db.Uuid
+  /// DAMAGE | LOSS | STAIN | OTHER
+  kind           String
+  quantity       Int               @default(1)
+  description    String
+  amountClaimed  BigInt            @default(0) @map("amount_claimed")
+  /// OPEN | ACCEPTED | REJECTED | SETTLED
+  status         String            @default("OPEN")
+  source         String            @default("MANUAL")
+  openedBy       String            @map("opened_by")
+  openedAt       DateTime          @default(now()) @map("opened_at")
+  decidedBy      String?           @map("decided_by")
+  decidedAt      DateTime?         @map("decided_at")
+  decisionNote   String?           @map("decision_note")
+  amountAccepted BigInt?           @map("amount_accepted")
+  settledBy      String?           @map("settled_by")
+  settledAt      DateTime?         @map("settled_at")
+  settlementRef  String?           @map("settlement_ref")
+  order          LaundryOrder      @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  item           LaundryOrderItem? @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([status])
+  @@map("laundry_claims")
+}
+
+/// Phase 155: hợp đồng điện tử ký số từ xa (Remote CA, NĐ 23/2025): nháp → chờ đối tác ký → chờ ký số nội bộ → đã ký đủ → hết hạn (hoặc huỷ trước khi ký đủ).
+/// Mỗi bước lưu tệp PDF niêm phong (media CONTRACT), SHA-256, số chữ ký số đọc được trong tệp, người ký và giờ ký ghi trong tệp.
+/// Hợp đồng giá B2B mới và việc tăng hạn mức công nợ chỉ có hiệu lực khi hợp đồng điện tử đã ký đủ, còn hạn (ECONTRACT_GUARD).
+model EContract {
+  id                     String         @id @default(uuid()) @db.Uuid
+  contractNo             String         @unique @map("contract_no")
+  /// AGENCY_RATE | CORPORATE_CREDIT | VENDOR
+  kind                   String
+  /// cơ sở quản lý hồ sơ (lưu tệp, phân quyền)
+  propertyId             String         @map("property_id")
+  agentId                String?        @map("agent_id") @db.Uuid
+  supplierId             String?        @map("supplier_id") @db.Uuid
+  /// hợp đồng giá trong hệ thống được kích hoạt khi ký đủ
+  salesContractId        String?        @map("sales_contract_id") @db.Uuid
+  title                  String
+  /// hạn mức công nợ theo hợp đồng tín dụng (VND)
+  creditLimit            BigInt?        @map("credit_limit")
+  paymentTermDays        Int?           @map("payment_term_days")
+  effectiveFrom          DateTime       @map("effective_from") @db.Date
+  effectiveTo            DateTime       @map("effective_to") @db.Date
+  state                  String         @default("DRAFT")
+  caProvider             String?        @map("ca_provider")
+  counterpartySignerName String?        @map("counterparty_signer_name")
+  internalSignerName     String?        @map("internal_signer_name")
+  draftMediaId           String?        @map("draft_media_id") @db.Uuid
+  draftSha256            String?        @map("draft_sha256")
+  sentAt                 DateTime?      @map("sent_at")
+  sentBy                 String?        @map("sent_by")
+  counterpartyMediaId    String?        @map("counterparty_media_id") @db.Uuid
+  counterpartySha256     String?        @map("counterparty_sha256")
+  counterpartySignatures Int?           @map("counterparty_signatures")
+  /// giờ ký đọc trong tệp (/M của chữ ký); null nếu tệp không ghi
+  counterpartySignedAt   DateTime?      @map("counterparty_signed_at")
+  counterpartyUploadedAt DateTime?      @map("counterparty_uploaded_at")
+  counterpartyUploadedBy String?        @map("counterparty_uploaded_by")
+  internalMediaId        String?        @map("internal_media_id") @db.Uuid
+  internalSha256         String?        @map("internal_sha256")
+  internalSignatures     Int?           @map("internal_signatures")
+  internalSignedAt       DateTime?      @map("internal_signed_at")
+  internalUploadedAt     DateTime?      @map("internal_uploaded_at")
+  internalUploadedBy     String?        @map("internal_uploaded_by")
+  fullySignedAt          DateTime?      @map("fully_signed_at")
+  /// hạn mức của hợp đồng tín dụng đã áp vào đối tác (khi ký đủ và tới ngày hiệu lực)
+  creditAppliedAt        DateTime?      @map("credit_applied_at")
+  expiredAt              DateTime?      @map("expired_at")
+  voidedAt               DateTime?      @map("voided_at")
+  voidedBy               String?        @map("voided_by")
+  voidReason             String?        @map("void_reason")
+  note                   String?
+  createdBy              String         @map("created_by")
+  createdAt              DateTime       @default(now()) @map("created_at")
+  updatedAt              DateTime       @updatedAt @map("updated_at")
+  agent                  SalesAgent?    @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  supplier               Supplier?      @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  salesContract          SalesContract? @relation(fields: [salesContractId], references: [id], onDelete: Restrict)
+
+  @@index([agentId, state])
+  @@index([salesContractId])
+  @@index([state, effectiveTo])
+  @@index([propertyId, state])
+  @@map("e_contracts")
 }

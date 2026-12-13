@@ -144,6 +144,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `HK.ASSIGN` | Phân công dọn phòng | ✓ | ✓ |  |  |  |  |  |  |  |
 | `HK.OOO` | Khoá phòng hỏng (OOO / OOS) và trả lại | ✓ | ✓ |  |  |  |  |  |  |  |
 | `HK.LINEN` | Giao nhận đồ vải với xưởng giặt (gửi, đếm nhận về), danh mục đồ vải | ✓ |  |  | ✓ |  |  |  |  |  |
+| `HK.VALET` | Nhận đồ giặt của khách đang ở: kê từng món, tình trạng, ảnh món có vết / hỏng, giặt nhanh; xem hạn trả | ✓ | ✓ |  | ✓ |  |  |  |  |  |
 | `HK.CHECKOUT.INSPECT` | Nhận yêu cầu kiểm phòng khi khách trả phòng: báo không dùng gì, hoặc ghi minibar / bồi thường kèm ảnh vào folio | ✓ |  |  | ✓ |  |  |  |  |  |
 | `HK.SHIFTLOG` | Sổ giao ca: ghi việc bàn giao (khách VIP, folio dở, sự cố, kỹ thuật), đóng việc đã xử lý | ✓ | ✓ |  | ✓ |  | ✓ |  |  |  |
 | `FA.CAPEX` | Dự án cải tạo: ngân sách, mốc thanh toán nhà thầu, phòng thi công / phòng sát công trình | ✓ |  | ✓ |  |  |  |  |  |  |
@@ -214,6 +215,8 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `IV.DOC` | Nhập, xuất, chuyển kho, kiểm kê | ✓ |  | ✓ |  |  |  |  | ✓ |  |
 | `IV.PRODUCTION.PEAK` | Cho chạy mẻ giặt / đóng chai vào giờ cao điểm giá điện (ghi lý do khẩn) | ✓ |  |  |  |  |  |  |  |  |
 | `IV.PRODUCTION` | Ghi mẻ sản xuất xưởng giặt / nước đóng chai, theo dõi hiệu suất thành phẩm | ✓ |  |  | ✓ |  |  |  | ✓ |  |
+| `IV.LAUNDRY` | Xưởng giặt 3 luồng (đồ vải nội bộ, đồ khách, khách sỉ): nhận, gắn mẻ, xong, giao, ký nhận khách sỉ, danh mục khách sỉ | ✓ |  |  | ✓ |  |  |  | ✓ |  |
+| `IV.LAUNDRY.CLAIM` | Quyết định, tất toán khiếu nại đồ giặt (hỏng, thiếu, giao trễ) của khách sỉ / khách lưu trú | ✓ |  | ✓ |  |  |  |  |  |  |
 | `IV.REORDER` | Đặt hệ số đệm theo mùa, ngày hàng đi đường cho điểm đặt hàng động | ✓ |  |  |  |  |  |  | ✓ |  |
 | `IV.CONTAINER` | Sổ vỏ bình 20L ký quỹ: giao, nhận vỏ, mất vỏ theo từng nơi nhận | ✓ |  | ✓ |  |  |  |  | ✓ |  |
 | `PC.REQUEST` | Lập yêu cầu mua hàng | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
@@ -237,6 +240,9 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `HR.TIMESHEET.UNLOCK` | Mở khoá bảng công | ✓ |  |  |  |  |  |  |  |  |
 | `HR.SOP.CERTIFY` | Cấp / thu hồi chứng chỉ SOP (Night Audit, thu ngân, duyệt giá dưới sàn) | ✓ |  |  |  |  |  |  |  |  |
 | `SM.GROUP.FOC` | Cho phòng-đêm miễn phí (FOC) của đoàn theo hợp đồng đại lý, thu hồi khi đoàn giảm phòng | ✓ |  |  |  |  |  | ✓ |  |  |
+| `SM.ATTRITION` | Điều khoản hụt phòng / ăn uống của đoàn, sự kiện (cam kết, % được hụt, giá phạt, mốc soát T-30 / T-14 / T-7), soát ngay | ✓ |  |  |  |  |  | ✓ |  |  |
+| `SM.ECONTRACT` | Hợp đồng điện tử với đại lý, công ty, nhà cung cấp: lập, gửi, tải bản đối tác đã ký số | ✓ |  |  |  |  |  | ✓ |  |  |
+| `SM.ECONTRACT.SIGN` | Tải bản hợp đồng điện tử đã ký số phía công ty (người đại diện / được uỷ quyền ký), huỷ hợp đồng điện tử | ✓ |  |  |  |  |  |  |  |  |
 | `SM.REBATE` | Bậc thưởng sản lượng năm của hợp đồng đại lý, xem sản lượng phòng-đêm, trích trước thưởng (Nợ 521 / Có 3388) | ✓ |  | ✓ |  |  |  |  |  |  |
 | `HK.SPARES` | Phụ tùng thiết yếu theo thiết bị (mức tồn tối thiểu), nhà cung cấp bảo hành và thời gian phản hồi | ✓ |  |  | ✓ |  |  |  | ✓ |  |
 | `HR.LABOR.FORECAST` | Dự báo số người cần theo bộ phận 14 ngày tới, so với lịch phân ca | ✓ |  |  |  |  |  |  |  | ✓ |
@@ -288,5 +294,6 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `RM.SEGMENT` | Lợi nhuận góp theo phân khúc khách: doanh thu phòng trừ khuyến mãi, hoa hồng, chi phí biến đổi mỗi đêm phòng | ✓ |  | ✓ |  |  |  | ✓ |  |  |
 | `HK.LOSTFOUND.SAFE` | Đồ thất lạc giá trị cao: niêm phong cất két, mở niêm phong, trả khách / gửi chuyển phát có đối chiếu giấy tờ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `FIN.VOUCHER` | Phiếu quà tặng: xem nợ phiếu, phiếu hết hạn đã ghi nhận thu nhập; khôi phục phiếu hết hạn (đảo bút toán thu nhập) | ✓ |  | ✓ |  |  |  |  |  |  |
+| `FIN.WORKING_CAPITAL` | Vốn lưu động theo pháp nhân: số ngày thu tiền (DSO), tồn kho (DIO), trả tiền (DPO), chu kỳ tiền mặt (CCC), cảnh báo | ✓ |  | ✓ |  |  |  |  |  |  |
 | `HK.LOCK` | Khoá cửa thông minh: khai khoá theo phòng, nhập pin / tín hiệu, xử lý xong lỗi khoá để phòng được xếp lại | ✓ |  |  | ✓ |  |  |  |  |  |
 | `TAX.PROVISION` | Dự phòng thuế: GTGT phải nộp từng kỳ, TNDN tạm tính luỹ kế, khoản điều chỉnh chi phí không được trừ, giữ tiền nộp thuế trong dòng tiền 13 tuần | ✓ |  | ✓ |  |  |  |  |  |  |
