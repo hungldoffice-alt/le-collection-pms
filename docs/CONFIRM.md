@@ -18,6 +18,8 @@ Nguồn duy nhất: `packages/shared/src/confirm.ts` (`CONFIRM_RULES`). Giao di�
 - `fo.group_checkout`: Trả phòng cả đoàn
 - `ch.close_folio`: Đóng folio
 - `ch.transfer`: Chuyển phí sang folio khác
+- `ch.route`: Đặt quy tắc định tuyến folio
+- `ch.route_end`: Kết thúc quy tắc định tuyến folio
 - `ar.transfer`: Chuyển sang công nợ
 - `pos.shift_close`: Đóng ca thu ngân
 - `pos.settle_room`: Chuyển bill vào phòng hoặc công nợ

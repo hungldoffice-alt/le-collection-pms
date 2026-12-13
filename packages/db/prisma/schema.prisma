@@ -388,6 +388,7 @@ model Reservation {
 
   guestReviews        GuestReview[]
   packageEntitlements PackageEntitlement[]
+  folioRoutingRules   FolioRoutingRule[]
 
   @@index([propertyId, checkIn])
   @@index([propertyId, status, checkIn, checkOut])
@@ -474,30 +475,56 @@ enum FolioStatus {
 }
 
 model Folio {
-  id            String        @id @default(uuid()) @db.Uuid
-  propertyId    String        @map("property_id")
-  reservationId String?       @map("reservation_id") @db.Uuid
-  label         String        @default("Khách")
-  status        FolioStatus   @default(OPEN)
-  closedAt      DateTime?     @map("closed_at") // mốc để tự xuất hoá đơn máy tính tiền
-  createdAt     DateTime      @default(now()) @map("created_at")
+  id            String             @id @default(uuid()) @db.Uuid
+  propertyId    String             @map("property_id")
+  reservationId String?            @map("reservation_id") @db.Uuid
+  label         String             @default("Khách")
+  status        FolioStatus        @default(OPEN)
+  closedAt      DateTime?          @map("closed_at") // mốc để tự xuất hoá đơn máy tính tiền
+  createdAt     DateTime           @default(now()) @map("created_at")
   /// Phase 179: trigger tăng mỗi lần ghi dòng / thanh toán vào folio (khoá dòng folio, giao dịch trả phòng SERIALIZABLE thấy xung đột)
-  postingSeq    BigInt        @default(0) @map("posting_seq")
-  property      Property      @relation(fields: [propertyId], references: [id])
-  reservation   Reservation?  @relation(fields: [reservationId], references: [id])
+  postingSeq    BigInt             @default(0) @map("posting_seq")
+  property      Property           @relation(fields: [propertyId], references: [id])
+  reservation   Reservation?       @relation(fields: [reservationId], references: [id])
   lines         FolioLine[]
   payments      Payment[]
   event         Event?
   einvoices     EInvoice[]
   sharer        StayOccupant?
   /// Phase 131: khách thành viên của bill lẻ không gắn đặt phòng (ăn uống, spa) để tích điểm
-  guestId       String?       @map("guest_id") @db.Uuid
-  guest         Guest?        @relation("FolioLoyaltyGuest", fields: [guestId], references: [id], onDelete: Restrict, map: "folios_guest_fk")
+  guestId       String?            @map("guest_id") @db.Uuid
+  guest         Guest?             @relation("FolioLoyaltyGuest", fields: [guestId], references: [id], onDelete: Restrict, map: "folios_guest_fk")
   loyaltyLot    LoyaltyLot?
+  routingRules  FolioRoutingRule[]
 
   @@index([reservationId])
   @@index([guestId])
   @@map("folios")
+}
+
+/// Quy tắc định tuyến folio của một đặt phòng (lẻ hoặc đoàn): phát sinh tự động (đêm phòng, minibar, F&B, spa,
+/// giặt là, dịch vụ) thuộc các bộ phận đã chọn ghi thẳng vào folio đích thay cho folio của khách. Không xoá:
+/// kết thúc quy tắc thì ghi người, lúc kết thúc (lịch sử còn để đối chiếu). Folio tổng của đoàn và OTA thu hộ
+/// vẫn được ưu tiên trước; quy tắc chỉ áp cho khoản đang về folio của khách.
+model FolioRoutingRule {
+  id             String      @id @default(uuid()) @db.Uuid
+  propertyId     String      @map("property_id")
+  reservationId  String      @map("reservation_id") @db.Uuid
+  targetFolioId  String      @map("target_folio_id") @db.Uuid
+  /// mã bộ phận (ROOM, MINIBAR, FB_FOOD…); allDepartments = true thì bỏ qua danh sách
+  departments    String[]
+  allDepartments Boolean     @default(false) @map("all_departments")
+  note           String?
+  createdBy      String      @map("created_by")
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  endedBy        String?     @map("ended_by")
+  endedAt        DateTime?   @map("ended_at") @db.Timestamptz(3)
+  reservation    Reservation @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  targetFolio    Folio       @relation(fields: [targetFolioId], references: [id], onDelete: Restrict)
+
+  @@index([reservationId, endedAt])
+  @@index([targetFolioId])
+  @@map("folio_routing_rules")
 }
 
 enum FolioLineType {

@@ -26,6 +26,16 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-56',
+    date: '2026-12-14',
+    title: 'Định tuyến folio cho đặt phòng lẻ',
+    prs: 'Định tuyến folio',
+    items: [
+      { kind: 'Mới', text: 'Trên trang đặt phòng có mục "Định tuyến folio": chọn loại khoản nào tự ghi vào folio nào, ví dụ công ty trả tiền phòng còn khách tự trả minibar và ăn uống. Đêm phòng ở Kiểm toán đêm, minibar, bồi thường, ăn uống ghi phòng, spa, giặt là đều tự vào đúng folio.', roles: [FO, AC, MG] },
+      { kind: 'Lưu ý', text: 'Quy tắc chỉ áp cho khoản ghi từ lúc đặt quy tắc; khoản đã ghi thì vẫn dùng "Chuyển dòng". Đoàn có folio tổng thì theo quy tắc của đoàn trước. Muốn đổi thì bấm "Kết thúc" rồi đặt quy tắc mới, lịch sử vẫn giữ.', roles: [FO, AC, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-53',
     date: '2026-12-14',
     title: 'Bản in dùng logo đứng',
