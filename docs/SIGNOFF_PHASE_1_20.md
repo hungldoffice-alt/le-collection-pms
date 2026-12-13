@@ -47,7 +47,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #121 `fix/hardening-149-152` | 149–152 | Chờ gộp |
 | #122 `fix/hardening-153-156` | 153–156 | Chờ gộp |
 | #123 `fix/hardening-157-160` | 157–160 | Đã gộp |
-| #124 `fix/hardening-161-164` | 161–164 | Chờ gộp |
+| #124 `fix/hardening-161-164` | 161–164 | Đã gộp |
 | #126 `fix/ui-audit-8-modules` | Rà giao diện 13/12 | Chờ gộp |
 | PR này `fix/hardening-165-168` | 165–168 | Chờ gộp |
 
