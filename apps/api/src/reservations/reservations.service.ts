@@ -25,7 +25,7 @@ import { hasPerm, type AuthUser } from '../auth/auth.types';
 import { assertPlan, planNightlyRates, stayNights } from '../rates/pricing';
 import { shadowObserve } from '../common/shadow-run';
 import { promoNightly, resolvePromotions } from '../rates/promotions';
-import { redeemWinbackTx, resolveWinbackTx } from '../omnichannel/winback-redeem';
+import { redeemWinbackTx, resolveWinbackTx } from '../common/winback-redeem';
 import { resolveSourceFx } from './source-fx';
 import { checkRestrictions } from '../revenue/restrictions';
 import { findGuestMatchTx } from '../guests/identity';

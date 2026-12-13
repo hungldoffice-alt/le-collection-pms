@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { channelKindOf, fmtDate, fromDbDate, isDirectKind, isWinbackCode } from '@lc/shared';
-import type { AuditService } from '../common/audit.service';
+import type { AuditService } from './audit.service';
 import type { Tx } from '../prisma/prisma.service';
 
 export interface WinbackUse {

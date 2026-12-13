@@ -9,7 +9,7 @@ import { FolioService } from '../folio/folio.service';
 import { PrismaService, Tx, isUniqueViolation } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { BankTxn } from './providers';
-import { convertSoftHoldTx } from '../omnichannel/soft-hold-convert';
+import { convertSoftHoldTx } from '../common/soft-hold-convert';
 
 export function bankConfig() {
   return {

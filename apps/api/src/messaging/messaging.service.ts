@@ -12,7 +12,7 @@ import { RedisService } from '../redis/redis.service';
 import type { CreateTemplateDto, SurveyDto, TemplateDto } from './dto';
 import { recordSurveyReviewTx } from '../reputation/hub';
 import { EmailProvider, WhatsAppProvider, ZnsProvider, type SendResult } from './providers';
-import { ensurePrearrivalTx, prearrivalUrl } from '../omnichannel/prearrival-link';
+import { ensurePrearrivalTx, prearrivalUrl } from '../common/prearrival-link';
 import { TEMPLATE_VARS, e164, isEmail, mask, render, stripDeepLinks, vnMobile, type TemplateVars } from './render';
 
 const TZ_MS = 7 * 3600_000;
