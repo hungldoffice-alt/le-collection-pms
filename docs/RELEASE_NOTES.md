@@ -7,7 +7,7 @@ nên đổi máy hay trình duyệt không hiện lại.
 ## Mỗi PR có thay đổi người dùng thấy được
 
 1. Thêm một mục ở **đầu** `RELEASE_NOTES` trong `apps/web/lib/release-notes.ts`.
-2. `id` dạng `YYYY-MM-DD-<số>`, lớn hơn mục trước (so sánh chuỗi). Không sửa `id` của mục đã phát hành.
+2. `id` dạng `YYYY-MM-DD-<số>`, lớn hơn mục trước. Máy so theo ngày rồi theo SỐ thứ tự (`compareReleaseId` trong `@lc/shared`), nên `-33` mới hơn `-7`; đừng so chuỗi. Không sửa `id` của mục đã phát hành.
 3. Viết cho nhân viên: tiếng Việt, câu ngắn, nói việc họ làm khác đi thế nào. Không tên bảng, API, mã PR trong nội dung.
 4. `kind`: `Mới` (tính năng mới), `Thay đổi` (cách làm cũ đổi), `Lưu ý` (việc phải nhớ, dễ sai).
 5. `roles`: chỉ ghi khi mục dành riêng cho một số vai trò. Quản trị, quản lý, người xem luôn thấy hết.

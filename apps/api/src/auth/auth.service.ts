@@ -2,6 +2,7 @@ import { LockdownState } from '../common/lockdown-state';
 import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger, Optional, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { hashPassword, verifyPassword } from '@lc/db';
+import { isNewerRelease } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
@@ -228,11 +229,15 @@ export class AuthService {
     return { lastSeen: u?.lastSeenRelease ?? null };
   }
 
-  /** Chỉ tiến lên: id ghi chú dạng YYYY-MM-DD-<số>, so sánh chuỗi */
+  /**
+   * Chỉ tiến lên: id ghi chú dạng YYYY-MM-DD-<số>. So theo ngày rồi SỐ thứ tự (compareReleaseId); so chuỗi thì
+   * "2026-12-12-7" > "2026-12-12-33", không ghi nhận được bản mới nhất và hộp "Có gì mới" hiện lại ở mọi trang.
+   */
   async markReleaseSeen(userId: string, id: string) {
     const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { lastSeenRelease: true } });
-    if (!u?.lastSeenRelease || u.lastSeenRelease < id) await this.prisma.user.update({ where: { id: userId }, data: { lastSeenRelease: id } });
-    return { lastSeen: !u?.lastSeenRelease || u.lastSeenRelease < id ? id : u.lastSeenRelease };
+    const forward = isNewerRelease(id, u?.lastSeenRelease);
+    if (forward) await this.prisma.user.update({ where: { id: userId }, data: { lastSeenRelease: id } });
+    return { lastSeen: forward ? id : u!.lastSeenRelease };
   }
 
   async myAccess(user: AuthUser) {
