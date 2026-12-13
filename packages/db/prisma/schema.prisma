@@ -397,7 +397,6 @@ model Reservation {
   @@index([propertyId, checkIn])
   @@index([propertyId, status, checkIn, checkOut])
   @@index([contractId])
-  @@index([status, optionUntil])
   @@index([status, holdExpiresAt])
   @@index([eventId])
   @@index([guestId]) // Phase 72: khoá ngoại có chỉ mục
