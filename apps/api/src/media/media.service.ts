@@ -6,7 +6,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { MediaListQuery, MediaReviewDto, MediaUpdateDto, MediaUploadDto } from './dto';
-import { makeThumbnail, mediaMaxBytes, readMedia, writeMedia } from './media-storage';
+import { makeThumbnail, mediaMaxBytes, readMedia, readMediaTier, writeMedia } from './media-storage';
 
 const PRIVATE: MediaCategory[] = [MediaCategory.INSPECTION, MediaCategory.CERTIFICATE, MediaCategory.DAMAGE, MediaCategory.QA, MediaCategory.LOCAL_PURCHASE, MediaCategory.INCIDENT, MediaCategory.ENVIRONMENT];
 /**
@@ -167,10 +167,11 @@ export class MediaService {
     return this.read(m, thumb);
   }
 
-  private async read(m: { storageKey: string; thumbKey: string | null; mime: string; sha256: string; ext: string; id: string }, thumb: boolean) {
+  /** Phase 144: tệp đã chuyển kho lạnh đọc từ MEDIA_COLD_DIR (ảnh thu nhỏ luôn ở kho nóng) */
+  private async read(m: { storageKey: string; thumbKey: string | null; mime: string; sha256: string; ext: string; id: string; tier?: string }, thumb: boolean) {
     const useThumb = thumb && !!m.thumbKey;
     try {
-      const data = await readMedia(useThumb ? m.thumbKey! : m.storageKey);
+      const data = useThumb ? await readMedia(m.thumbKey!) : await readMediaTier(m.storageKey, m.tier);
       return { data, mime: useThumb ? 'image/jpeg' : m.mime, etag: `"${m.sha256.slice(0, 16)}${useThumb ? '-t' : ''}"`, filename: `${m.id}.${useThumb ? 'jpg' : m.ext}` };
     } catch {
       throw new NotFoundException('Tệp không còn trên máy chủ');

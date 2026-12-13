@@ -4,12 +4,8 @@ import { DateInput } from '@/components/pms/date-input';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { addReview, approveResponse, draftResponse, markPublished, rejectResponse } from './actions';
+import { SOURCES } from './sources';
 
-export const SOURCES: Record<string, { label: string; scale: 5 | 10 }> = {
-  GOOGLE: { label: 'Google', scale: 5 }, BOOKING: { label: 'Booking.com', scale: 10 }, AGODA: { label: 'Agoda', scale: 10 },
-  EXPEDIA: { label: 'Expedia', scale: 10 }, TRIPADVISOR: { label: 'Tripadvisor', scale: 5 }, TRAVELOKA: { label: 'Traveloka', scale: 10 },
-  AIRBNB: { label: 'Airbnb', scale: 5 }, SURVEY: { label: 'Khảo sát sau lưu trú', scale: 5 }, OTHER: { label: 'Khác', scale: 5 },
-};
 
 function useRun() {
   const [err, setErr] = useState<string>();
@@ -20,7 +16,7 @@ function useRun() {
 
 /** Ghi tay một đánh giá từ kênh OTA / Google (chưa kết nối API kênh) */
 export function AddReviewForm({ pid }: { pid: string }) {
-  const init = { source: 'GOOGLE', externalId: '', rating: '', title: '', body: '', reviewerName: '', reviewedAt: '', language: 'vi' };
+  const init = { source: 'GOOGLE', externalId: '', rating: '', title: '', body: '', reviewerName: '', reviewedAt: '', language: 'vi', reservationRef: '' };
   const [v, setV] = useState(init);
   const { err, busy, go } = useRun();
   const bind = (k: keyof typeof v) => ({ value: v[k], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setV({ ...v, [k]: e.target.value }) });
@@ -34,13 +30,14 @@ export function AddReviewForm({ pid }: { pid: string }) {
         <label className="text-xs">Ngôn ngữ<select className={ui.input} {...bind('language')}>{['vi', 'en', 'ko', 'zh', 'ru', 'ja', 'fr', 'de', 'other'].map((l) => <option key={l}>{l}</option>)}</select></label>
         <label className="text-xs">Mã đánh giá trên kênh<input className={ui.input} {...bind('externalId')} /></label>
         <label className="text-xs">Tên hiển thị trên kênh<input className={ui.input} {...bind('reviewerName')} /></label>
-        <label className="text-xs sm:col-span-2">Tiêu đề<input className={ui.input} {...bind('title')} /></label>
+        <label className="text-xs">Mã đặt phòng (PMS hoặc kênh)<input className={ui.input} {...bind('reservationRef')} /></label>
+        <label className="text-xs">Tiêu đề<input className={ui.input} {...bind('title')} /></label>
       </div>
       <label className="block text-xs">Nội dung<textarea className={cn(ui.input, 'min-h-20')} {...bind('body')} /></label>
       <div className="flex items-center gap-2">
         <button className={ui.primary} disabled={busy} onClick={() => go(() => addReview(pid, {
           source: v.source, scale, rating: Number(v.rating.replace(',', '.')), reviewedAt: v.reviewedAt, language: v.language, body: v.body,
-          ...(v.title ? { title: v.title } : {}), ...(v.externalId ? { externalId: v.externalId } : {}), ...(v.reviewerName ? { reviewerName: v.reviewerName } : {}),
+          ...(v.title ? { title: v.title } : {}), ...(v.externalId ? { externalId: v.externalId } : {}), ...(v.reviewerName ? { reviewerName: v.reviewerName } : {}), ...(v.reservationRef.trim() ? { reservationRef: v.reservationRef.trim() } : {}),
         }), () => setV(init))}>Ghi đánh giá</button>
         {err && <span className="text-destructive">{err}</span>}
       </div>

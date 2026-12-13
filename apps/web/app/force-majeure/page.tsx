@@ -3,7 +3,8 @@ import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { hasPermAt } from '@/lib/perm';
-import { DeclareForm, EndButton, FM_KIND, FmActions } from './fm-client';
+import { DeclareForm, EndButton, FmActions } from './fm-client';
+import { FM_KIND } from './kinds';
 
 type Ev = { id: string; kind: string; title: string; startDate: string; endDate: string; status: 'ACTIVE' | 'ENDED'; distressRate: string | null; creditDays: number; reason: string; declaredBy: string; endedBy: string | null; totals: { action: string; label: string; count: number; amount: string }[] };
 type Act = { id: string; at: string; event: string; actionLabel: string; reservation: string; amount: string; reason: string; actor: string };

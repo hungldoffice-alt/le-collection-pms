@@ -12,7 +12,8 @@ import { dmy } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { DEPTS, DOC_VI, GROUP_VI } from './labels';
 import { CancelOrderButton, DocDialog, ItemDialog, OrderDialog, ReceiveDialog, RequestActions, RequestDialog, WarehouseDialog } from './inventory-client';
-import { BudgetForm, OverrideActions, QuotePanel, SoleSourceDecide, SoleSourceDialog, soleSourceLabel } from './procurement-client';
+import { BudgetForm, OverrideActions, QuotePanel, SoleSourceDecide, SoleSourceDialog } from './procurement-client';
+import { soleSourceLabel } from './sole-source';
 
 const TABS = [
   ['stock', 'Tồn kho'],

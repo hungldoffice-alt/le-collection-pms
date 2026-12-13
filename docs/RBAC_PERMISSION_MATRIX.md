@@ -278,3 +278,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 12/12/2026). Chức danh c
 | `HK.ENV` | Môi trường: nhật ký trạm xử lý nước thải (lưu lượng, pH, COD, TSS, hoá chất), xử lý vượt chuẩn, chứng từ chất thải nguy hại | ✓ |  |  |  |  |  |  |  |  |
 | `HR.TIP` | Ghi tip điện tử của khách (thẻ, VietQR, chuyển khoản) vào quỹ tip; huỷ dòng chưa chia | ✓ |  | ✓ |  |  |  |  |  |  |
 | `IV.REBALANCE` | Đề xuất, xác nhận điều chuyển hàng giữa các cơ sở cùng cụm trước khi mua ngoài; mua ngoài khi cụm còn hàng (ghi lý do) | ✓ |  | ✓ |  |  |  |  | ✓ |  |
+| `AR.FX` | Công nợ ngoại tệ: chuyển hoá đơn công nợ sang ngoại tệ, xem đánh giá lại tỷ giá cuối kỳ (lãi lỗ tỷ giá khi thu tự ghi) | ✓ |  | ✓ |  |  |  |  |  |  |
+| `SM.REVIEW.RECOVERY` | Khôi phục khách đánh giá thấp: nhận cảnh báo 30 phút, ghi đã liên hệ, đã xử lý | ✓ | ✓ |  |  |  |  | ✓ |  |  |
+| `POS.PACKAGE.REDEEM` | Ghi đã phục vụ quyền dùng trong gói của khách ở cơ sở anh em (spa, ăn uống, đưa đón) | ✓ | ✓ |  |  | ✓ | ✓ |  |  |  |
+| `SYS.FINOPS` | Chi phí hạ tầng: nhập hoá đơn máy chủ, lưu trữ; xem dung lượng, chi phí mỗi phòng; chạy nén ảnh, chuyển kho lạnh |  |  |  |  |  |  |  |  |  |

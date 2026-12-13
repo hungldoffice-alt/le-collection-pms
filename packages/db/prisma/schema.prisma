@@ -366,6 +366,9 @@ model Reservation {
 
   upgradeOffers UpgradeOffer[]
 
+  guestReviews        GuestReview[]
+  packageEntitlements PackageEntitlement[]
+
   @@index([propertyId, checkIn])
   @@index([propertyId, status, checkIn, checkOut])
   @@index([contractId])
@@ -514,6 +517,8 @@ model FolioLine {
   createdAt          DateTime      @default(now()) @map("created_at")
   createdBy          String?       @map("created_by")
   folio              Folio         @relation(fields: [folioId], references: [id])
+
+  packageEntitlements PackageEntitlement[]
 
   @@index([propertyId, businessDate])
   @@index([folioId])
@@ -1606,6 +1611,9 @@ model SalesAgent {
   arInvoices           ArInvoice[]
   arReceipts           ArReceipt[]
 
+  /// Phase 141: đồng tiền lập hoá đơn công nợ (VND hoặc USD, EUR…); khác VND thì hoá đơn công nợ mới tự quy đổi theo tỷ giá ngày
+  billingCurrency String @default("VND") @map("billing_currency")
+
   @@map("sales_agents")
 }
 
@@ -2503,6 +2511,10 @@ model RatePlanPackage {
   perStay     Boolean  @default(false) @map("per_stay")
   ratePlan    RatePlan @relation(fields: [ratePlanId], references: [id], onDelete: Cascade)
 
+  /// Phase 143: cơ sở anh em cung cấp thành phần này (null = chính cơ sở bán); số lượt dùng mỗi lần ghi (mỗi đêm / mỗi kỳ ở)
+  deliveryPropertyId String? @map("delivery_property_id")
+  entitlementQty     Int     @default(1) @map("entitlement_qty")
+
   @@map("rate_plan_packages")
 }
 
@@ -2935,6 +2947,13 @@ model ArInvoice {
   allocations   ArAllocation[]
   dunning       ArDunningNotice[]
 
+  /// Phase 141: công nợ ngoại tệ. amount vẫn là số VND theo sổ = foreignAmount × invoicedFxRate (tỷ giá ghi sổ đích danh)
+  currency       String   @default("VND")
+  foreignAmount  Decimal? @map("foreign_amount") @db.Decimal(19, 2)
+  /// tỷ giá lúc đặt phòng (đặt phòng có tiền tệ gốc cùng loại), chỉ để đối chiếu
+  bookedFxRate   Decimal? @map("booked_fx_rate") @db.Decimal(19, 4)
+  invoicedFxRate Decimal? @map("invoiced_fx_rate") @db.Decimal(19, 4)
+
   @@index([agentId, status])
   @@map("ar_invoices")
 }
@@ -2955,6 +2974,11 @@ model ArReceipt {
   agent       SalesAgent     @relation(fields: [agentId], references: [id])
   allocations ArAllocation[]
 
+  /// Phase 141: thu bằng ngoại tệ: amount = foreignAmount × settledFxRate (VND, Nợ 1112 / 1122)
+  currency      String   @default("VND")
+  foreignAmount Decimal? @map("foreign_amount") @db.Decimal(19, 2)
+  settledFxRate Decimal? @map("settled_fx_rate") @db.Decimal(19, 4)
+
   @@index([agentId, date])
   @@map("ar_receipts")
 }
@@ -2971,6 +2995,14 @@ model ArAllocation {
   unappliedBy String?   @map("unapplied_by")
   receipt     ArReceipt @relation(fields: [receiptId], references: [id])
   invoice     ArInvoice @relation(fields: [invoiceId], references: [id])
+
+  /// Phase 141: cấn trừ ngoại tệ. amount = số VND giảm trên hoá đơn (tỷ giá ghi sổ); receiptAmount = số VND dùng của phiếu thu
+  /// (tỷ giá lúc thu); fxDiff = receiptAmount − amount (dương lãi Có 515, âm lỗ Nợ 635)
+  foreignAmount       Decimal? @map("foreign_amount") @db.Decimal(19, 2)
+  receiptAmount       BigInt?  @map("receipt_amount")
+  fxDiff              BigInt   @default(0) @map("fx_diff")
+  fxGlEntryId         String?  @unique @map("fx_gl_entry_id") @db.Uuid
+  fxReversalGlEntryId String?  @unique @map("fx_reversal_gl_entry_id") @db.Uuid
 
   @@index([invoiceId])
   @@index([receiptId])
@@ -4031,9 +4063,30 @@ model GuestReview {
   createdAt      DateTime             @default(now()) @map("created_at")
   createdBy      String?              @map("created_by")
 
+  /// Phase 142: điểm gốc trên thang của kênh (5 hoặc 10), chủ đề vận hành, đặt phòng liên quan, việc khôi phục 30 phút
+  ratingRaw           Decimal?     @map("rating_raw") @db.Decimal(4, 1)
+  ratingScale         Int?         @map("rating_scale")
+  topics              String[]     @default([])
+  reservationId       String?      @map("reservation_id") @db.Uuid
+  surveyId            String?      @unique @map("survey_id") @db.Uuid
+  recoveryStatus      String?      @map("recovery_status") // UNANSWERED, OUTREACH_SENT, RESOLVED; null = không cần
+  recoveryDueAt       DateTime?    @map("recovery_due_at")
+  recoveryAlertedAt   DateTime?    @map("recovery_alerted_at")
+  recoveryEscalatedAt DateTime?    @map("recovery_escalated_at")
+  outreachAt          DateTime?    @map("outreach_at")
+  outreachBy          String?      @map("outreach_by")
+  outreachChannel     String?      @map("outreach_channel")
+  outreachNote        String?      @map("outreach_note")
+  resolvedAt          DateTime?    @map("resolved_at")
+  resolvedBy          String?      @map("resolved_by")
+  resolutionNote      String?      @map("resolution_note")
+  reservation         Reservation? @relation(fields: [reservationId], references: [id], onDelete: Restrict, map: "guest_reviews_reservation_fk")
+
   @@unique([source, externalId])
   @@index([propertyId, reviewedAt])
   @@index([responseStatus])
+  @@index([reservationId])
+  @@index([recoveryStatus, recoveryDueAt])
   @@map("guest_reviews")
 }
 
@@ -4743,6 +4796,13 @@ model MediaAsset {
   rejectReason String?       @map("reject_reason")
   createdAt    DateTime      @default(now()) @map("created_at")
   updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  /// Phase 144: HOT = thư mục MEDIA_DIR, COLD = kho lạnh MEDIA_COLD_DIR; ảnh vận hành đã nén giữ kích thước, mã băm gốc
+  tier              String    @default("HOT")
+  compressedAt      DateTime? @map("compressed_at")
+  originalSizeBytes Int?      @map("original_size_bytes")
+  originalSha256    String?   @map("original_sha256")
+  coldAt            DateTime? @map("cold_at")
 
   @@index([propertyId, category, status])
   @@index([roomTypeId, status])
@@ -7164,4 +7224,98 @@ model ChannelConcentrationAlert {
 
   @@index([propertyId, status])
   @@map("channel_concentration_alerts")
+}
+
+// ---------------------------------------------------------------- Phase 143: gói liên cơ sở
+
+/// Quyền dùng một thành phần gói do cơ sở anh em cung cấp. Ghi đã phục vụ thì doanh thu phần này chuyển sang cơ sở cung cấp
+/// (Nợ doanh thu cơ sở bán / Có doanh thu cơ sở cung cấp, cùng tài khoản, cùng bộ phận). Không sửa số tiền; huỷ có lý do.
+model PackageEntitlement {
+  id                 String      @id @default(uuid()) @db.Uuid
+  reservationId      String      @map("reservation_id") @db.Uuid
+  folioLineId        String      @map("folio_line_id") @db.Uuid
+  seq                Int
+  packageId          String?     @map("package_id") @db.Uuid
+  sellingPropertyId  String      @map("selling_property_id")
+  deliveryPropertyId String      @map("delivery_property_id")
+  department         String
+  usaliDept          String      @map("usali_dept")
+  revenueAccount     String      @map("revenue_account")
+  name               String
+  netAmount          BigInt      @map("net_amount")
+  validUntil         DateTime    @map("valid_until") @db.Date
+  status             String      @default("OPEN")
+  redeemedAt         DateTime?   @map("redeemed_at")
+  redeemedBy         String?     @map("redeemed_by")
+  reference          String?
+  transferEntryId    String?     @unique @map("transfer_entry_id") @db.Uuid
+  voidedAt           DateTime?   @map("voided_at")
+  voidedBy           String?     @map("voided_by")
+  voidReason         String?     @map("void_reason")
+  createdAt          DateTime    @default(now()) @map("created_at")
+  reservation        Reservation @relation(fields: [reservationId], references: [id], onDelete: Restrict, map: "package_entitlements_reservation_fk")
+  folioLine          FolioLine   @relation(fields: [folioLineId], references: [id], onDelete: Restrict, map: "package_entitlements_folio_line_fk")
+
+  @@unique([folioLineId, seq])
+  @@index([deliveryPropertyId, status])
+  @@index([sellingPropertyId, status])
+  @@index([reservationId])
+  @@map("package_entitlements")
+}
+
+// ---------------------------------------------------------------- Phase 144: chi phí hạ tầng, vòng đời lưu trữ
+
+/// Hoá đơn hạ tầng theo tháng (máy chủ, lưu trữ, sao lưu, mạng). Không sửa; huỷ có lý do.
+model FinopsCost {
+  id         String    @id @default(uuid()) @db.Uuid
+  month      String // YYYY-MM
+  category   String // STORAGE, COMPUTE, DATABASE, BACKUP, NETWORK, OTHER
+  vendor     String
+  amount     BigInt
+  note       String?
+  createdBy  String    @map("created_by")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  voidedAt   DateTime? @map("voided_at")
+  voidedBy   String?   @map("voided_by")
+  voidReason String?   @map("void_reason")
+
+  @@index([month])
+  @@map("finops_costs")
+}
+
+/// Dung lượng và chi phí hạ tầng chia cho từng cơ sở theo tháng (tính lại được cho tháng chưa qua)
+model FinopsSnapshot {
+  id          String   @id @default(uuid()) @db.Uuid
+  month       String
+  propertyId  String   @map("property_id")
+  rooms       Int
+  hotBytes    BigInt   @map("hot_bytes")
+  coldBytes   BigInt   @map("cold_bytes")
+  savedBytes  BigInt   @map("saved_bytes")
+  storageCost BigInt   @map("storage_cost")
+  otherCost   BigInt   @map("other_cost")
+  cost        BigInt
+  costPerRoom BigInt?  @map("cost_per_room")
+  computedAt  DateTime @default(now()) @map("computed_at")
+  computedBy  String?  @map("computed_by")
+
+  @@unique([month, propertyId])
+  @@map("finops_snapshots")
+}
+
+/// Mỗi lượt chạy nén ảnh / chuyển kho lạnh
+model StorageTierRun {
+  id         String    @id @default(uuid()) @db.Uuid
+  startedAt  DateTime  @default(now()) @map("started_at")
+  finishedAt DateTime? @map("finished_at")
+  actor      String
+  compressed Int       @default(0)
+  savedBytes BigInt    @default(0) @map("saved_bytes")
+  movedCold  Int       @default(0) @map("moved_cold")
+  coldBytes  BigInt    @default(0) @map("cold_bytes")
+  errors     Int       @default(0)
+  note       String?
+
+  @@index([startedAt])
+  @@map("storage_tier_runs")
 }

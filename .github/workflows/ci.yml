@@ -50,6 +50,8 @@ jobs:
 
       - name: Rò sự kiện trên web (WebSocket, listener, interval)
         run: node scripts/check-web-listeners.mjs
+      - name: Trang máy chủ không lấy hằng số / hàm từ tệp client (lỗi 500)
+        run: node scripts/check-client-imports.mjs
       - name: Ngày hiển thị dd/mm/yyyy
         run: node scripts/check-date-format.mjs
       - name: Không sót console.log / debugger (Phase 72)

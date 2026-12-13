@@ -136,8 +136,6 @@ export function QuotePanel({ r, suppliers, canQuote, today }: { r: PurchaseReque
   );
 }
 
-const SS_VI: Record<string, string> = { PENDING: 'Chờ quản trị duyệt', APPROVED: 'Đã duyệt, chưa dùng', REJECTED: 'Từ chối', USED: 'Đã dùng cho đơn' };
-export const soleSourceLabel = (s: string) => SS_VI[s] ?? s;
 
 /** Phase 115: đề nghị mua một nguồn (không đủ 3 báo giá vì chỉ một nơi bán); quản trị hệ thống duyệt */
 export function SoleSourceDialog({ props, suppliers }: { props: Property[]; suppliers: Supplier[] }) {

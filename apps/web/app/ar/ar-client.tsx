@@ -3,10 +3,11 @@ import { DateInput } from '@/components/pms/date-input';
 import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
 import { Money } from '@/components/pms/layout';
+import { AR_FX_CURRENCIES, currencyDp, vndAt } from '@lc/shared';
 import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { applyReceipt, createCompany, createReceipt, transferCityLedger, unapply, updateAccount } from './actions';
+import { applyReceipt, convertInvoice, createCompany, createReceipt, transferCityLedger, unapply, updateAccount } from './actions';
 
 function useAct() {
   const [err, setErr] = useState('');
@@ -27,6 +28,19 @@ function useAct() {
   return { act, pending, note };
 }
 const digits = (v: string) => v.replace(/\D/g, '');
+/** số ngoại tệ / tỷ giá: chữ số và một dấu chấm, tối đa dp số lẻ */
+const decimal = (v: string, dp: number) => {
+  const [i, f] = v.replace(/,/g, '.').replace(/[^\d.]/g, '').split('.');
+  return dp === 0 || f === undefined ? (i ?? '') : `${i}.${f.slice(0, dp)}`;
+};
+const CURRENCY_OPTS = ['VND', ...AR_FX_CURRENCIES];
+const safeVnd = (foreign: string, rate: string, c: string) => {
+  try {
+    return foreign && rate ? vndAt(foreign, rate, c as (typeof AR_FX_CURRENCIES)[number]).toString() : '';
+  } catch {
+    return '';
+  }
+};
 
 export function CompanyForm() {
   const empty = { code: '', name: '', taxCode: '', address: '', billingEmail: '', phone: '', contactName: '', paymentTermDays: '30', creditLimit: '' };
@@ -62,18 +76,21 @@ export function CompanyForm() {
   );
 }
 
-export function AccountEdit({ id, creditLimit, paymentTermDays }: { id: string; creditLimit: string | null; paymentTermDays: number }) {
+export function AccountEdit({ id, creditLimit, paymentTermDays, billingCurrency }: { id: string; creditLimit: string | null; paymentTermDays: number; billingCurrency: string }) {
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ creditLimit: creditLimit ?? '', paymentTermDays: String(paymentTermDays) });
+  const [f, setF] = useState({ creditLimit: creditLimit ?? '', paymentTermDays: String(paymentTermDays), billingCurrency });
   const { act, pending, note } = useAct();
   if (!open) return <button className="text-xs underline" onClick={() => setOpen(true)}>Sửa</button>;
   return (
     <div className="w-44 space-y-1.5">
       <input className={ui.input} inputMode="numeric" placeholder="Hạn mức (trống = không giới hạn)" value={f.creditLimit} onChange={(e) => setF({ ...f, creditLimit: digits(e.target.value) })} aria-label="Hạn mức" />
       <input className={ui.input} inputMode="numeric" value={f.paymentTermDays} onChange={(e) => setF({ ...f, paymentTermDays: digits(e.target.value) })} aria-label="Hạn trả (ngày)" />
+      <select className={ui.input} value={f.billingCurrency} onChange={(e) => setF({ ...f, billingCurrency: e.target.value })} aria-label="Lập hoá đơn công nợ bằng" title="Hoá đơn công nợ mới tự quy đổi theo tỷ giá kế toán nhập cho ngày chuyển công nợ">
+        {CURRENCY_OPTS.map((c) => <option key={c} value={c}>{c === 'VND' ? 'Hoá đơn bằng VND' : `Hoá đơn bằng ${c}`}</option>)}
+      </select>
       <div className="flex gap-1">
         <button className={ui.small} onClick={() => setOpen(false)}>Đóng</button>
-        <button className={cn(ui.small, 'flex-1')} disabled={pending} onClick={() => act(() => updateAccount(id, { creditLimit: f.creditLimit || null, paymentTermDays: Number(f.paymentTermDays || 0) }), 'Đã lưu', () => setOpen(false))}>Lưu</button>
+        <button className={cn(ui.small, 'flex-1')} disabled={pending} onClick={() => act(() => updateAccount(id, { creditLimit: f.creditLimit || null, paymentTermDays: Number(f.paymentTermDays || 0), billingCurrency: f.billingCurrency }), 'Đã lưu', () => setOpen(false))}>Lưu</button>
       </div>
       {note}
     </div>
@@ -81,9 +98,13 @@ export function AccountEdit({ id, creditLimit, paymentTermDays }: { id: string; 
 }
 
 export function ReceiptForm({ agents, agentId, props, today }: { agents: { id: string; name: string; outstanding: string }[]; agentId?: string; props: { id: string; name: string }[]; today: string }) {
-  const [f, setF] = useState({ agentId: agentId ?? agents[0]?.id ?? '', propertyId: '', method: 'BANK' as 'CASH' | 'BANK', amount: '', date: today, description: '', autoApply: true });
+  const [f, setF] = useState({ agentId: agentId ?? agents[0]?.id ?? '', propertyId: '', method: 'BANK' as 'CASH' | 'BANK', amount: '', currency: 'VND', foreignAmount: '', settledFxRate: '', date: today, description: '', autoApply: true });
   const { act, pending, note } = useAct();
   const owed = agents.find((a) => a.id === f.agentId)?.outstanding;
+  const fx = f.currency !== 'VND';
+  const dp = fx ? currencyDp(f.currency as (typeof AR_FX_CURRENCIES)[number]) : 0;
+  const preview = fx ? safeVnd(f.foreignAmount, f.settledFxRate, f.currency) : '';
+  const ready = fx ? !!f.foreignAmount && Number(f.foreignAmount) > 0 : !!f.amount && f.amount !== '0';
   return (
     <div className="h-fit space-y-2 rounded-xl border bg-card p-4 text-sm">
       <div className="font-medium">Lập phiếu thu công nợ</div>
@@ -97,22 +118,50 @@ export function ReceiptForm({ agents, agentId, props, today }: { agents: { id: s
         <select className={ui.input} value={f.method} onChange={(e) => setF({ ...f, method: e.target.value as 'CASH' | 'BANK' })} aria-label="Hình thức"><option value="BANK">Ngân hàng (BC)</option><option value="CASH">Tiền mặt (PT)</option></select>
         <DateInput className={ui.input} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} aria-label="Ngày" />
       </div>
-      <input className={ui.input} inputMode="numeric" placeholder="Số tiền (VND)" value={f.amount} onChange={(e) => setF({ ...f, amount: digits(e.target.value) })} aria-label="Số tiền" />
+      <select className={ui.input} value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value, foreignAmount: '', settledFxRate: '' })} aria-label="Đồng tiền thu">
+        {CURRENCY_OPTS.map((c) => <option key={c} value={c}>{c === 'VND' ? 'Thu bằng VND' : `Thu bằng ${c}`}</option>)}
+      </select>
+      {fx ? (
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            <input className={ui.input} inputMode="decimal" placeholder={`Số ${f.currency}`} value={f.foreignAmount} onChange={(e) => setF({ ...f, foreignAmount: decimal(e.target.value, dp) })} aria-label={`Số ${f.currency}`} />
+            <input className={ui.input} inputMode="decimal" placeholder="Tỷ giá ngân hàng" value={f.settledFxRate} onChange={(e) => setF({ ...f, settledFxRate: decimal(e.target.value, 4) })} aria-label="Tỷ giá lúc thu" />
+          </div>
+          <p className="text-2xs text-muted-foreground">{preview ? <>Quy đổi <Money value={preview} /></> : 'Bỏ trống tỷ giá = tỷ giá kế toán đã nhập cho ngày thu.'} Chỉ cấn trừ hoá đơn cùng đồng tiền; chênh lệch so với tỷ giá ghi sổ của hoá đơn ghi lãi 515 / lỗ 635.</p>
+        </>
+      ) : (
+        <input className={ui.input} inputMode="numeric" placeholder="Số tiền (VND)" value={f.amount} onChange={(e) => setF({ ...f, amount: digits(e.target.value) })} aria-label="Số tiền" />
+      )}
       <input className={ui.input} placeholder="Diễn giải (tuỳ chọn)" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} aria-label="Diễn giải" />
       <label className="flex items-center gap-2"><input type="checkbox" className="size-4" checked={f.autoApply} onChange={(e) => setF({ ...f, autoApply: e.target.checked })} />Tự cấn trừ hoá đơn cũ nhất trước</label>
-      <button className={cn(ui.primary, 'w-full')} disabled={pending || !f.agentId || !f.amount || f.amount === '0'} onClick={() => act(() => createReceipt({ ...f, propertyId: f.propertyId || undefined, description: f.description.trim() || undefined }), 'Đã ghi phiếu thu', () => setF({ ...f, amount: '', description: '' }))}>Ghi phiếu thu</button>
-      <p className="text-2xs text-muted-foreground">Ghi sổ Nợ 1121/1111, Có 131 chi tiết đối tác. Không cấn trừ ngay thì cấn sau ở từng phiếu.</p>
+      <button
+        className={cn(ui.primary, 'w-full')}
+        disabled={pending || !f.agentId || !ready}
+        onClick={() =>
+          act(
+            () => createReceipt({ agentId: f.agentId, propertyId: f.propertyId || undefined, method: f.method, date: f.date, autoApply: f.autoApply, description: f.description.trim() || undefined, ...(fx ? { currency: f.currency, foreignAmount: f.foreignAmount, settledFxRate: f.settledFxRate || undefined } : { amount: f.amount }) }),
+            'Đã ghi phiếu thu',
+            () => setF({ ...f, amount: '', foreignAmount: '', description: '' }),
+          )
+        }
+      >Ghi phiếu thu</button>
+      <p className="text-2xs text-muted-foreground">Ghi sổ Nợ {fx ? '1122/1112 (ngoại tệ)' : '1121/1111'}, Có 131 chi tiết đối tác. Không cấn trừ ngay thì cấn sau ở từng phiếu.</p>
       {note}
     </div>
   );
 }
 
-export function ApplyForm({ receiptId, free, invoices }: { receiptId: string; free: string; invoices: { id: string; label: string; open: string }[] }) {
+/** Cấn trừ một phiếu thu vào hoá đơn: phiếu VND theo VND; phiếu ngoại tệ theo số ngoại tệ (hoá đơn cùng đồng tiền) */
+export function ApplyForm({ receiptId, free, invoices, currency = 'VND' }: { receiptId: string; free: string; invoices: { id: string; label: string; open: string }[]; currency?: string }) {
+  const fx = currency !== 'VND';
+  const dp = fx ? currencyDp(currency as (typeof AR_FX_CURRENCIES)[number]) : 0;
   const [inv, setInv] = useState(invoices[0]?.id ?? '');
   const max = (id: string) => {
-    const o = BigInt(invoices.find((i) => i.id === id)?.open ?? '0');
+    const o = invoices.find((i) => i.id === id)?.open ?? '0';
+    if (fx) return Math.min(Number(o), Number(free)).toFixed(dp).replace(/\.?0+$/, '') || '0';
+    const ob = BigInt(o);
     const f = BigInt(free);
-    return (o < f ? o : f).toString();
+    return (ob < f ? ob : f).toString();
   };
   const [amount, setAmount] = useState(max(invoices[0]?.id ?? ''));
   const { act, pending, note } = useAct();
@@ -120,8 +169,36 @@ export function ApplyForm({ receiptId, free, invoices }: { receiptId: string; fr
     <div className="space-y-1.5 border-t pt-2">
       <div className="grid gap-2 sm:grid-cols-[1fr_9rem_auto]">
         <select className={ui.input} value={inv} onChange={(e) => { setInv(e.target.value); setAmount(max(e.target.value)); }} aria-label="Hoá đơn">{invoices.map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}</select>
-        <input className={ui.input} inputMode="numeric" value={amount} onChange={(e) => setAmount(digits(e.target.value))} aria-label="Số tiền cấn trừ" />
-        <button className={ui.primary} disabled={pending || !amount || amount === '0'} onClick={() => act(() => applyReceipt(receiptId, [{ invoiceId: inv, amount }]), 'Đã cấn trừ')}>Cấn trừ</button>
+        <input className={ui.input} inputMode={fx ? 'decimal' : 'numeric'} value={amount} onChange={(e) => setAmount(fx ? decimal(e.target.value, dp) : digits(e.target.value))} aria-label={fx ? `Số ${currency} cấn trừ` : 'Số tiền cấn trừ'} />
+        <button className={ui.primary} disabled={pending || !amount || Number(amount) <= 0} onClick={() => act(() => applyReceipt(receiptId, [fx ? { invoiceId: inv, foreignAmount: amount } : { invoiceId: inv, amount }]), 'Đã cấn trừ')}>Cấn trừ</button>
+      </div>
+      {fx && <p className="text-2xs text-muted-foreground">Số {currency}. Hoá đơn giảm theo tỷ giá ghi sổ, phiếu thu dùng theo tỷ giá lúc thu; phần chênh ghi ngay lãi 515 / lỗ 635. Lần cấn cuối khép hoá đơn về đúng 0.</p>}
+      {note}
+    </div>
+  );
+}
+
+/** Chuyển hoá đơn công nợ VND còn mở, chưa cấn trừ sang ngoại tệ */
+export function FxConvertButton({ id, invoiceNo, amount }: { id: string; invoiceNo: string; amount: string }) {
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ currency: 'USD', rate: '' });
+  const { act, pending, note } = useAct();
+  const ask = useConfirm();
+  if (!open) return <button className="text-xs underline" onClick={() => setOpen(true)}>Đổi sang ngoại tệ</button>;
+  return (
+    <div className="w-48 space-y-1.5">
+      <select className={ui.input} value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })} aria-label="Đồng tiền">{AR_FX_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+      <input className={ui.input} inputMode="decimal" placeholder="Tỷ giá ghi sổ (trống = tỷ giá ngày lập)" value={f.rate} onChange={(e) => setF({ ...f, rate: decimal(e.target.value, 4) })} aria-label="Tỷ giá ghi sổ" />
+      <div className="flex gap-1">
+        <button className={ui.small} onClick={() => setOpen(false)}>Đóng</button>
+        <button
+          className={cn(ui.small, 'flex-1')}
+          disabled={pending}
+          onClick={async () => {
+            const ok = await ask({ action: 'ar.fx_convert', subject: `Hoá đơn ${invoiceNo} · ${money(amount)}`, details: [`Lập lại bằng ${f.currency}${f.rate ? ` theo tỷ giá ${f.rate}` : ' theo tỷ giá kế toán nhập cho ngày lập hoá đơn'}. Số VND đã ghi Nợ 131 giữ nguyên; khi thu, chênh lệch tỷ giá ghi lãi 515 / lỗ 635.`] });
+            if (ok) act(() => convertInvoice(id, { currency: f.currency, invoicedFxRate: f.rate || undefined, reason: ok.reason }), 'Đã đổi đồng tiền', () => setOpen(false));
+          }}
+        >Đổi</button>
       </div>
       {note}
     </div>

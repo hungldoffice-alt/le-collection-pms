@@ -28,7 +28,7 @@ export default async function RatesPage({ searchParams }: { searchParams: { prop
       <PageHeader title="Giá và dịch vụ" meta={`${prop.name} · ngày kinh doanh ${dmy(bd)}`} description="Giá đã gồm phí phục vụ 5% và VAT. Gói kèm theo (ăn sáng…) được tách khỏi tiền phòng khi chạy Night Audit." />
       <PropertyChips items={allowed} active={prop.id} href={(id) => `/rates?property=${id}&tab=${tab}`} />
       <LinkTabs items={TABS.map(([k, label]) => ({ key: k, label, href: `/rates?property=${prop.id}&tab=${k}` }))} active={tab} />
-      {tab === 'plans' && <Plans pid={prop.id} bd={bd} canEdit={has('MANAGER', 'SALES')} />}
+      {tab === 'plans' && <Plans pid={prop.id} bd={bd} canEdit={has('MANAGER', 'SALES')} sisters={props.filter((x) => x.id !== prop.id && (x.organizationId ?? null) === (prop.organizationId ?? null)).map((x) => ({ id: x.id, name: x.name }))} />}
       {tab === 'promos' && <Promos pid={prop.id} canEdit={has('MANAGER', 'SALES')} />}
       {tab === 'services' && <Services pid={prop.id} canEdit={has('MANAGER', 'FRONT_OFFICE')} />}
       {tab === 'fx' && <Fx bd={bd} canEdit={has('ACCOUNTANT', 'MANAGER')} />}
@@ -36,7 +36,8 @@ export default async function RatesPage({ searchParams }: { searchParams: { prop
   );
 }
 
-async function Plans({ pid, bd, canEdit }: { pid: string; bd: string; canEdit: boolean }) {
+async function Plans({ pid, bd, canEdit, sisters }: { pid: string; bd: string; canEdit: boolean; sisters: { id: string; name: string }[] }) {
+  const sisterName = new Map(sisters.map((x) => [x.id, x.name]));
   const [plans, av] = await Promise.all([api<RatePlan[]>(`/properties/${pid}/rate-plans?all=1`), api<Availability>(`/properties/${pid}/availability?from=${bd}&to=${addDays(bd, 1)}`)]);
   const types = av.roomTypes.map((t) => ({ id: t.id, name: t.name, baseRate: t.baseRate }));
   const typeName = new Map(types.map((t) => [t.id, t.name]));
@@ -80,12 +81,12 @@ async function Plans({ pid, bd, canEdit }: { pid: string; bd: string; canEdit: b
             </div>
             <div className="text-sm">
               <span className="text-muted-foreground">Gói kèm theo mỗi đêm: </span>
-              {p.packages.length === 0 ? 'không có' : p.packages.map((k) => <span key={k.id} className="mr-3">{k.name} <Money value={k.adultAmount} />/người lớn{k.childAmount !== '0' && <>, <Money value={k.childAmount} />/trẻ em</>}</span>)}
+              {p.packages.length === 0 ? 'không có' : p.packages.map((k) => <span key={k.id} className="mr-3">{k.name} <Money value={k.adultAmount} />/người lớn{k.childAmount !== '0' && <>, <Money value={k.childAmount} />/trẻ em</>}{k.deliveryPropertyId && <span className="text-muted-foreground"> (do {sisterName.get(k.deliveryPropertyId) ?? k.deliveryPropertyId} phục vụ, {k.entitlementQty ?? 1} lượt)</span>}</span>)}
             </div>
             {canEdit && (
               <div className="grid gap-3 md:grid-cols-2">
                 <PriceForm planId={p.id} types={types} bd={bd} />
-                <PackagesEditor planId={p.id} initial={p.packages.map((k) => ({ department: k.department, name: k.name, adultAmount: k.adultAmount, childAmount: k.childAmount, perStay: !!k.perStay }))} />
+                <PackagesEditor planId={p.id} sisters={sisters} initial={p.packages.map((k) => ({ department: k.department, name: k.name, adultAmount: k.adultAmount, childAmount: k.childAmount, perStay: !!k.perStay, deliveryPropertyId: k.deliveryPropertyId ?? '', entitlementQty: String(k.entitlementQty ?? 1) }))} />
               </div>
             )}
           </section>

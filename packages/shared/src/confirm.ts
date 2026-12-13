@@ -109,6 +109,12 @@ export const CONFIRM_RULES = {
   'env.haz_void': { level: 2, label: 'Huỷ lô chất thải nguy hại ghi nhầm' },
   'pc.buy_despite_transfer': { level: 2, label: 'Mua ngoài dù cơ sở cùng cụm còn hàng chuyển được' },
   'gl.year_close': { level: 3, label: 'Khoá sổ năm tài chính (chốt số dư đầu năm sau; không mở lại được tháng nào của năm này)' },
+  'ar.fx_convert': { level: 2, label: 'Chuyển hoá đơn công nợ sang ngoại tệ (tỷ giá ghi sổ cố định cho đến khi thu)' },
+  'rep.recovery_resolve': { level: 1, label: 'Đóng việc khôi phục khách đánh giá thấp' },
+  'pos.package_redeem': { level: 1, label: 'Ghi đã phục vụ quyền dùng gói (chuyển doanh thu phần này sang cơ sở phục vụ)' },
+  'pos.package_void': { level: 2, label: 'Huỷ quyền dùng gói (doanh thu ở lại cơ sở bán)' },
+  'sys.storage_tier_run': { level: 2, label: 'Chạy ngay nén ảnh cũ và chuyển chứng từ sang kho lạnh' },
+  'sys.finops_cost_void': { level: 2, label: 'Huỷ dòng chi phí hạ tầng đã nhập' },
 } as const satisfies Record<string, { level: ConfirmLevel; label: string }>;
 
 export type ConfirmAction = keyof typeof CONFIRM_RULES;
@@ -117,5 +123,5 @@ export const confirmLevel = (a: ConfirmAction): ConfirmLevel => CONFIRM_RULES[a]
 export const MIN_REASON = 3;
 /** Thao tác đụng tới tiền (huỷ dòng, điều chỉnh giảm, hoàn tiền mặt, giảm giá bill): lý do tối thiểu 10 ký tự, ghi nhật ký */
 export const MONEY_REASON = 10;
-export const MONEY_REASON_ACTIONS: readonly ConfirmAction[] = ['ch.void', 'ch.rebate', 'ch.refund', 'pos.discount', 'ch.fx_adjust', 'sys.api_key_revoke', 'pc.budget_override', 'fleet.void', 'iv.local_purchase_void', 'sec.integrity_clear', 'sm.affiliate_void', 'pc.price_override', 'pc.price_reject', 'gl.year_close', 'hr.tip_void', 'pc.buy_despite_transfer', 'env.haz_void'];
+export const MONEY_REASON_ACTIONS: readonly ConfirmAction[] = ['ch.void', 'ch.rebate', 'ch.refund', 'pos.discount', 'ch.fx_adjust', 'sys.api_key_revoke', 'pc.budget_override', 'fleet.void', 'iv.local_purchase_void', 'sec.integrity_clear', 'sm.affiliate_void', 'pc.price_override', 'pc.price_reject', 'gl.year_close', 'hr.tip_void', 'pc.buy_despite_transfer', 'env.haz_void', 'pos.package_void', 'sys.finops_cost_void'];
 export const reasonMin = (a: ConfirmAction): number => (MONEY_REASON_ACTIONS.includes(a) ? MONEY_REASON : MIN_REASON);

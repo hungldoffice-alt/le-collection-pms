@@ -44,6 +44,10 @@ export class PackageLine {
   @IsOptional() @Matches(VND) childAmount?: string;
   /** Tính một lần cho cả kỳ ở (đưa đón…), ghi vào đêm đầu */
   @IsOptional() @IsBoolean() perStay?: boolean;
+  /** Phase 143: cơ sở anh em cung cấp (spa, ăn uống, đưa đón, tour); bỏ trống = chính cơ sở bán */
+  @IsOptional() @IsString() @MaxLength(40) deliveryPropertyId?: string | null;
+  /** số lượt dùng mỗi lần ghi (mỗi đêm, hoặc cả kỳ ở nếu perStay) */
+  @IsOptional() @IsInt() @Min(1) @Max(20) entitlementQty?: number;
 }
 export class PackagesDto {
   @IsArray() @ArrayMaxSize(10) @ValidateNested({ each: true }) @Type(() => PackageLine) packages!: PackageLine[];

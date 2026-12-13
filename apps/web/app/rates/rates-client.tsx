@@ -1,4 +1,5 @@
 'use client';
+import { CROSS_PROPERTY_DEPARTMENTS } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import { useState, useTransition } from 'react';
 import { ui } from '@/lib/ui';
@@ -144,12 +145,13 @@ export function PriceDelete({ id }: { id: string }) {
   return <span className="inline-flex flex-col items-end"><button className="text-xs text-destructive underline disabled:opacity-50" disabled={pending} onClick={() => act(() => deletePrice(id), '')}>Xoá</button>{note}</span>;
 }
 
-type Pkg = { department: string; name: string; adultAmount: string; childAmount: string; perStay: boolean };
-export function PackagesEditor({ planId, initial }: { planId: string; initial: Pkg[] }) {
+type Pkg = { department: string; name: string; adultAmount: string; childAmount: string; perStay: boolean; deliveryPropertyId: string; entitlementQty: string };
+export function PackagesEditor({ planId, initial, sisters = [] }: { planId: string; initial: Pkg[]; sisters?: { id: string; name: string }[] }) {
   const [rows, setRows] = useState<Pkg[]>(initial);
   const { act, pending, note } = useAct();
   const set = (i: number, p: Partial<Pkg>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...p } : x)));
-  const ok = rows.every((r) => r.name.trim().length >= 2 && /^\d+$/.test(r.adultAmount) && /^\d*$/.test(r.childAmount));
+  const cross = (d: string) => (CROSS_PROPERTY_DEPARTMENTS as readonly string[]).includes(d);
+  const ok = rows.every((r) => r.name.trim().length >= 2 && /^\d+$/.test(r.adultAmount) && /^\d*$/.test(r.childAmount) && (!r.deliveryPropertyId || (cross(r.department) && Number(r.entitlementQty) >= 1 && Number(r.entitlementQty) <= 20)));
   return (
     <div className="space-y-2 rounded-lg border p-3">
       <div className="text-sm font-medium">Gói kèm theo</div>
@@ -165,13 +167,26 @@ export function PackagesEditor({ planId, initial }: { planId: string; initial: P
             <input className={ui.input} inputMode="numeric" placeholder="Mỗi trẻ em" value={r.childAmount} onChange={(e) => set(i, { childAmount: digits(e.target.value) })} aria-label="Giá trẻ em" />
           </div>
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" className="size-4" checked={r.perStay} onChange={(e) => set(i, { perStay: e.target.checked })} />Một lần cho cả kỳ ở (đưa đón…), ghi vào đêm đầu</label>
+          {sisters.length > 0 && cross(r.department) && (
+            <div className="grid grid-cols-[1fr_6rem] gap-2">
+              <select className={ui.input} value={r.deliveryPropertyId} onChange={(e) => set(i, { deliveryPropertyId: e.target.value })} aria-label="Cơ sở phục vụ">
+                <option value="">Cơ sở này phục vụ</option>
+                {sisters.map((x) => <option key={x.id} value={x.id}>{x.name} phục vụ</option>)}
+              </select>
+              <input className={ui.input} inputMode="numeric" disabled={!r.deliveryPropertyId} value={r.entitlementQty} onChange={(e) => set(i, { entitlementQty: digits(e.target.value).slice(0, 2) })} aria-label="Số lượt dùng" title="Số lượt dùng mỗi lần ghi (mỗi đêm, hoặc cả kỳ ở)" />
+            </div>
+          )}
         </div>
       ))}
       <div className="flex gap-2">
-        <button type="button" className={ui.ghost} onClick={() => setRows([...rows, { department: 'FB_FOOD', name: 'Ăn sáng', adultAmount: '', childAmount: '', perStay: false }])}>Thêm dòng</button>
-        <button className={cn(ui.primary, 'flex-1')} disabled={pending || !ok} onClick={() => act(() => setPackages(planId, rows.map((r) => ({ ...r, name: r.name.trim(), childAmount: r.childAmount || '0' }))), 'Đã lưu gói')}>Lưu gói</button>
+        <button type="button" className={ui.ghost} onClick={() => setRows([...rows, { department: 'FB_FOOD', name: 'Ăn sáng', adultAmount: '', childAmount: '', perStay: false, deliveryPropertyId: '', entitlementQty: '1' }])}>Thêm dòng</button>
+        <button
+          className={cn(ui.primary, 'flex-1')}
+          disabled={pending || !ok}
+          onClick={() => act(() => setPackages(planId, rows.map((r) => ({ department: r.department, name: r.name.trim(), adultAmount: r.adultAmount, childAmount: r.childAmount || '0', perStay: r.perStay, deliveryPropertyId: r.deliveryPropertyId && cross(r.department) ? r.deliveryPropertyId : null, entitlementQty: r.deliveryPropertyId ? Number(r.entitlementQty || 1) : 1 }))), 'Đã lưu gói')}
+        >Lưu gói</button>
       </div>
-      <p className="text-2xs text-muted-foreground">Night Audit lấy giá đêm trừ đi tiền gói (theo số người lớn, trẻ em) và ghi phần gói vào bộ phận đã chọn, để doanh thu phòng không lẫn tiền ăn sáng.</p>
+      <p className="text-2xs text-muted-foreground">Night Audit lấy giá đêm trừ đi tiền gói (theo số người lớn, trẻ em) và ghi phần gói vào bộ phận đã chọn, để doanh thu phòng không lẫn tiền ăn sáng. Spa, ăn uống, đưa đón, tour do cơ sở anh em cùng công ty phục vụ: hoá đơn vẫn xuất ở cơ sở này, khi cơ sở kia ghi đã phục vụ thì doanh thu phần đó chuyển sang cơ sở kia trên sổ quản trị.</p>
       {note}
     </div>
   );

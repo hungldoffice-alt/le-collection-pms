@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { FolioStatus, LostItemStatus, Prisma, ReservationServiceStatus, ReservationStatus, Role } from '@lc/db';
 import { fromDbDate, toDbDate, type DepartmentCode, type IsoDate } from '@lc/shared';
+import { CROSS_PROPERTY_DEPARTMENTS } from '@lc/shared';
 import { AuthUser, can } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
@@ -181,7 +182,17 @@ export class RatesService {
     return this.prisma.$transaction(async (tx) => {
       const before = await tx.ratePlanPackage.findMany({ where: { ratePlanId: id } });
       await tx.ratePlanPackage.deleteMany({ where: { ratePlanId: id } });
-      await tx.ratePlanPackage.createMany({ data: dto.packages.map((x) => ({ ratePlanId: id, department: x.department, name: x.name, adultAmount: BigInt(x.adultAmount), childAmount: BigInt(x.childAmount ?? '0'), perStay: x.perStay ?? false })) });
+      // Phase 143: thành phần do cơ sở anh em cung cấp: cùng công ty (pháp nhân), chỉ spa / ăn uống / đưa đón / tour
+      const own = await tx.property.findUniqueOrThrow({ where: { id: p.propertyId }, select: { organizationId: true } });
+      for (const x of dto.packages) {
+        if (!x.deliveryPropertyId) continue;
+        if (x.deliveryPropertyId === p.propertyId) throw new BadRequestException('Cơ sở cung cấp trùng cơ sở bán: bỏ trống ô cơ sở cung cấp');
+        if (!(CROSS_PROPERTY_DEPARTMENTS as readonly string[]).includes(x.department)) throw new BadRequestException(`Gói liên cơ sở chỉ cho spa, ăn uống, đưa đón, tour (dòng "${x.name}")`);
+        const d = await tx.property.findUnique({ where: { id: x.deliveryPropertyId }, select: { organizationId: true, name: true } });
+        if (!d) throw new BadRequestException(`Không có cơ sở ${x.deliveryPropertyId}`);
+        if ((d.organizationId ?? null) !== (own.organizationId ?? null)) throw new BadRequestException({ code: 'PACKAGE_CROSS_ENTITY', message: `${d.name} thuộc pháp nhân khác: gói liên cơ sở chỉ trong cùng công ty (khác pháp nhân phải lập hoá đơn nội bộ)` });
+      }
+      await tx.ratePlanPackage.createMany({ data: dto.packages.map((x) => ({ ratePlanId: id, department: x.department, name: x.name, adultAmount: BigInt(x.adultAmount), childAmount: BigInt(x.childAmount ?? '0'), perStay: x.perStay ?? false, deliveryPropertyId: x.deliveryPropertyId || null, entitlementQty: x.entitlementQty ?? 1 })) });
       await this.audit.log(tx, { actor: u.username, propertyId: p.propertyId, action: 'rate_plan.packages', entity: 'rate_plan', entityId: id, before, after: dto.packages });
       return tx.ratePlanPackage.findMany({ where: { ratePlanId: id } });
     });
