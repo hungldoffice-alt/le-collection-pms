@@ -19,3 +19,5 @@ apps/api/media/
 
 # Phase 108: cấu hình rclone của máy dự phòng (có khoá đăng nhập)
 deploy/dr/rclone.conf
+# bản sao thứ ba (offsite): cấu hình rclone có khoá đăng nhập và mật khẩu mã hoá
+deploy/offsite/
