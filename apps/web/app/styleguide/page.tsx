@@ -60,11 +60,11 @@ export default function StyleGuide() {
         actions={<><Button variant="outline">Hành động phụ</Button><Button><Plus />Hành động chính</Button></>}
       />
 
-      <Section title="Logo" description="Quy chuẩn 2.0: logo công ty ba sắc (vòng Teal, cánh trái Xanh rừng, cánh phải San hô; trên nền Teal đổi sang Ngà, Vàng sáng, San hô sáng). Mỗi cơ sở có logo riêng, bản dọc cho thẻ và trang khách, bản ngang cho tiêu đề bản in; bản trong suốt cho giấy trắng. Không đổi tỉ lệ, không thêm hiệu ứng.">
+      <Section title="Logo" description="Quy chuẩn 2.0: logo công ty ba sắc (vòng Teal, cánh trái Xanh rừng, cánh phải San hô; trên nền Teal đổi sang Ngà, Vàng sáng, San hô sáng). Mỗi cơ sở có logo riêng, bản đứng cho thẻ, trang khách và tiêu đề bản in (bản trong suốt trên giấy trắng); bản ngang cho dải hẹp. Không đổi tỉ lệ, không thêm hiệu ứng.">
         <div className="flex flex-wrap items-center gap-4 rounded-xl border bg-card p-4">
           <BrandMark tone="tri" className="h-14" />
           <BrandMark className="h-14" />
-          <BrandLogo variant="lightHorizontal" className="h-14 w-auto rounded-none" />
+          <BrandLogo variant="light" className="h-20 w-auto rounded-none" />
           <BrandLogo className="h-24 w-auto" />
           <span className="text-xs text-muted-foreground">Ba sắc nền sáng {TRI_COLOR_MARK.light.loop} · {TRI_COLOR_MARK.light.left} · {TRI_COLOR_MARK.light.right}; nền tối {TRI_COLOR_MARK.dark.loop} · {TRI_COLOR_MARK.dark.left} · {TRI_COLOR_MARK.dark.right}</span>
         </div>

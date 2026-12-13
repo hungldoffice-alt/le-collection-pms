@@ -43,10 +43,18 @@ function route(req: NextRequest) {
 function withProperty(req: NextRequest) {
   const param = propertyParam(req.nextUrl.pathname);
   const saved = req.cookies.get(PROPERTY_COOKIE)?.value ?? '';
-  if (!param || req.method !== 'GET') return NextResponse.next();
+  // Xem trước bản in trong cửa sổ bật lên (components/pms/print-preview.tsx): ?embed=1 thì layout bỏ thanh trên, menu
+  const embed = req.nextUrl.searchParams.get('embed') === '1';
+  const next = () => {
+    if (!embed) return NextResponse.next();
+    const headers = new Headers(req.headers);
+    headers.set('x-lc-embed', '1');
+    return NextResponse.next({ request: { headers } });
+  };
+  if (!param || req.method !== 'GET') return next();
   const sp = req.nextUrl.searchParams;
   if (!sp.has(param)) {
-    if (!saved) return NextResponse.next();
+    if (!saved) return next();
     const url = req.nextUrl.clone();
     url.searchParams.set(param, saved);
     return NextResponse.redirect(url);
@@ -54,6 +62,7 @@ function withProperty(req: NextRequest) {
   const value = sp.get(param) ?? '';
   const headers = new Headers(req.headers);
   headers.set('x-lc-property', value);
+  if (embed) headers.set('x-lc-embed', '1');
   const res = NextResponse.next({ request: { headers } });
   if (value && value !== saved && /^[A-Z0-9_]{2,40}$/.test(value)) res.cookies.set(PROPERTY_COOKIE, value, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' });
   return res;

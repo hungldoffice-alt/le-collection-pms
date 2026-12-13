@@ -26,7 +26,7 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-12-52',
+    id: '2026-12-12-57',
     date: '2026-12-14',
     title: 'Buồng phòng bản web trên máy tính',
     prs: 'Buồng phòng bản web',
@@ -36,6 +36,26 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { kind: 'Mới', text: 'Bấm một phòng để mở ngăn bên phải: đổi trạng thái (có Hoàn tác), kiểm tra phòng bằng ảnh / video, báo lỗi phòng, ghi đồ thất lạc, xem ảnh phòng, nhận và xong yêu cầu của khách.', roles: [HK, FO, MG] },
       { kind: 'Mới', text: 'Chọn nhiều phòng (ô vuông trên từng phòng, Chọn cả tầng, hoặc phím A) rồi bấm Dọn xong, Kiểm đạt, hoặc Giao cho nhân viên. Chỉ hiện nút tài khoản có quyền; phòng nào không đổi được (ví dụ chưa chụp kiểm tra khi cơ sở bắt buộc) thì báo rõ và giữ lại trong phần chọn.', roles: [HK, MG] },
       { kind: 'Mới', text: 'Phím tắt: / tìm, V đổi Sơ đồ / Bảng, 1 đến 6 lọc theo ô thống kê, 0 bỏ lọc, A chọn hết phòng đang hiện, Esc bỏ chọn.', roles: [HK, FO, MG] },
+    ],
+  },
+  {
+    id: '2026-12-12-53',
+    date: '2026-12-14',
+    title: 'Bản in dùng logo đứng',
+    prs: 'Logo đứng trên bản in',
+    items: [
+      { kind: 'Thay đổi', text: 'Đầu mọi bản in dùng logo đứng của cơ sở (Villa Jardin có logo riêng; bản in cấp công ty dùng logo Le Collection), bản không nền cho giấy trắng. Bản in vẫn vừa một trang A4.' },
+    ],
+  },
+  {
+    id: '2026-12-12-52',
+    date: '2026-12-14',
+    title: 'In chứng từ trong cửa sổ ngay trên trang',
+    prs: 'Cửa sổ xem trước bản in',
+    items: [
+      { kind: 'Thay đổi', text: 'Bấm in chứng từ không còn mở sang tab mới: bản in hiện trong một cửa sổ lớn ngay trên trang đang làm (điện thoại: toàn màn hình). Trong cửa sổ đổi được Tiếng Việt / English / song ngữ, chọn folio, bấm In; xong bấm Đóng hoặc phím Esc là về đúng chỗ cũ. Cần thì bấm "Tab mới" để mở riêng.' },
+      { kind: 'Thay đổi', text: 'Áp dụng cho menu "In chứng từ" của đặt phòng (folio, folio tạm tính, phiếu đăng ký, phiếu ăn sáng, phiếu thu cọc), nút "In folio" trong ngăn folio, phiếu QR dịch vụ phòng, hồ sơ khiếu nại thẻ, BEO sự kiện, bảng kê spa, bảng kê mua hàng không hoá đơn, tem QR kiểm tra, báo cáo gián đoạn kinh doanh.' },
+      { kind: 'Lưu ý', text: 'Phiếu đăng ký lưu trú nay là một mục, chọn ngôn ngữ trong cửa sổ in (mặc định theo quốc tịch khách). Folio chọn từng folio hoặc tất cả trong cửa sổ in.', roles: [FO, MG, AC] },
     ],
   },
   {
