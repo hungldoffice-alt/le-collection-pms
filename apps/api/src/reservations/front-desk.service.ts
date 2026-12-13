@@ -20,7 +20,7 @@ import { goldenProfile } from '../guests/identity';
 const EDITABLE: ReservationStatus[] = [ReservationStatus.TENTATIVE, ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN];
 const LABEL: Record<ReservationStatus, string> = {
   WAITLIST: 'trong danh sách chờ',
-  TENTATIVE: 'đang giữ chỗ',
+  TENTATIVE: 'đang chờ xác nhận',
   CONFIRMED: 'đã xác nhận',
   CHECKED_IN: 'đang ở',
   CHECKED_OUT: 'đã trả phòng',
@@ -109,7 +109,7 @@ export class FrontDeskService {
         skip: page * size,
         take: size,
         select: {
-          id: true, code: true, status: true, channel: true, segment: true, checkIn: true, checkOut: true, adults: true, children: true, agentRef: true, createdAt: true, createdBy: true,
+          id: true, code: true, status: true, channel: true, segment: true, checkIn: true, checkOut: true, adults: true, children: true, agentRef: true, createdAt: true, createdBy: true, optionUntil: true, holdExpiresAt: true, tentativeReason: true,
           guest: { select: { fullName: true, nationality: true, vip: true, blacklisted: true } },
           agent: { select: { id: true, name: true } },
           rooms: { select: { ratePerNight: true, room: { select: { number: true, roomType: { select: { code: true, name: true } } } } } },
@@ -132,6 +132,7 @@ export class FrontDeskService {
           adr: r.rooms.length ? (roomTotal / BigInt(nights * r.rooms.length || 1)).toString() : '0',
           roomTotal: roomTotal.toString(), balance: balance.toString(),
           createdAt: r.createdAt.toISOString(), createdBy: r.createdBy,
+          ...(r.status === ReservationStatus.TENTATIVE ? { optionUntil: (r.optionUntil ?? r.holdExpiresAt)?.toISOString() ?? null, tentativeReason: r.tentativeReason } : {}),
         };
       }),
     };
@@ -188,6 +189,11 @@ export class FrontDeskService {
       arrival: { eta: r.eta, etd: r.etd, arrivalFlight: r.arrivalFlight, departureFlight: r.departureFlight, pickup: r.pickup, dropoff: r.dropoff, earlyCheckIn: r.earlyCheckIn },
       waitlist: r.status === ReservationStatus.WAITLIST || ob ? { roomType: wlType, rooms: r.waitlistRooms ?? 1 } : null,
       overbook: ob ? { rate: (r.overbookRate ?? 0n).toString() } : null,
+      // Chờ xác nhận do nhân viên tạo: hạn giữ chỗ, lý do; giữ phòng online / chờ cọc 15 phút: hạn giữ
+      tentative: s === ReservationStatus.TENTATIVE
+        ? { optionUntil: (r.optionUntil ?? r.holdExpiresAt)?.toISOString() ?? null, reason: r.tentativeReason ?? (r.holdExpiresAt ? 'Giữ phòng online / chờ cọc' : null), online: !!r.holdExpiresAt, expired: !!(r.optionUntil ?? r.holdExpiresAt) && (r.optionUntil ?? r.holdExpiresAt)! < new Date() }
+        : null,
+      confirmedAt: r.confirmedAt?.toISOString() ?? null, confirmedBy: r.confirmedBy,
       walk: r.walkedAt ? { at: r.walkedAt.toISOString(), to: r.walkedTo, compensation: (r.walkCompensation ?? 0n).toString() } : null,
       agentRef: r.agentRef, agent: r.agent, contract: r.contract, event: r.event,
       ratePlan: r.ratePlan, mealPlan: r.mealPlan, noPost: r.noPost, otaCollect: r.otaCollect, roomChargeLimit: r.roomChargeLimit?.toString() ?? null, houseUse: r.houseUse,
@@ -214,6 +220,8 @@ export class FrontDeskService {
       checkedOutAt: r.checkedOutAt?.toISOString() ?? null,
       actions: {
         checkIn: s === ReservationStatus.CONFIRMED && checkIn === bd && !ob,
+        confirm: s === ReservationStatus.TENTATIVE && !r.holdExpiresAt,
+        changeOption: s === ReservationStatus.TENTATIVE && !r.holdExpiresAt && !!r.optionUntil,
         checkOut: s === ReservationStatus.CHECKED_IN,
         undoCheckOut: s === ReservationStatus.CHECKED_OUT && !!r.checkedOutOn && fromDbDate(r.checkedOutOn) === bd,
         edit: EDITABLE.includes(s),

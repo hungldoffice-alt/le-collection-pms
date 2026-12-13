@@ -280,7 +280,7 @@ model Guest {
 
 enum ReservationStatus {
   WAITLIST // danh sách chờ: chưa giữ phòng, chờ có phòng trống
-  TENTATIVE
+  TENTATIVE // chờ xác nhận: giữ phòng thật (room_nights) đến hạn giữ chỗ; giữ phòng online / chờ cọc 15 phút dùng holdExpiresAt
   CONFIRMED
   CHECKED_IN
   CHECKED_OUT
@@ -355,6 +355,11 @@ model Reservation {
   walkedToPropertyId  String?                     @map("walked_to_property_id")
   /// Phase 121: khách xin nhận phòng sớm: phòng được dọn trước trong hàng đợi buồng phòng
   earlyCheckIn        Boolean                     @default(false) @map("early_check_in")
+  /// Chờ xác nhận (TENTATIVE do nhân viên tạo): hạn giữ chỗ (option date), lý do chờ; quá hạn chưa xác nhận / chưa cọc thì tự nhả
+  optionUntil         DateTime?                   @map("option_until")
+  tentativeReason     String?                     @map("tentative_reason")
+  confirmedAt         DateTime?                   @map("confirmed_at")
+  confirmedBy         String?                     @map("confirmed_by")
   reconfirmations     ReservationReconfirmation[]
   forceMajeureActions ForceMajeureActionLog[]
   createdAt           DateTime                    @default(now()) @map("created_at")

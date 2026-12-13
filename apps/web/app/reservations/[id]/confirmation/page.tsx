@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { addDays, parsePrintLang, printLabel as L, printLines, type PrintKey, type PrintLang, type PrintLangMode } from '@lc/shared';
+import { addDays, fmtDateTime, parsePrintLang, printLabel as L, printLines, type PrintKey, type PrintLang, type PrintLangMode } from '@lc/shared';
 import type { ReservationOverview } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { Alert } from '@/components/ui/alert';
@@ -98,6 +98,7 @@ export default async function ConfirmationPage({ params, searchParams }: { param
       <dl className="grid grid-cols-3 gap-x-6 gap-y-1 print:leading-tight">
         {row('confirmation', `${r.code}${r.agentRef ? ` · ${r.agentRef}` : ''}`)}
         {row('status', t(`status${r.status}` as PrintKey))}
+        {r.status === 'TENTATIVE' && r.tentative?.optionUntil && row('holdUntil', fmtDateTime(r.tentative.optionUntil))}
         {row('guest', r.guest.fullName)}
         {row('arrival', dmy(r.checkIn))}
         {row('departure', dmy(r.checkOut))}

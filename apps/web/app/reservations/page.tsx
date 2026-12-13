@@ -1,3 +1,4 @@
+import { fmtDateTime } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
@@ -28,7 +29,7 @@ const STATUS_OPTS = [
   ['CONFIRMED', 'Đã xác nhận'],
   ['CHECKED_IN', 'Đang ở'],
   ['CHECKED_OUT', 'Đã trả phòng'],
-  ['TENTATIVE', 'Giữ chỗ'],
+  ['TENTATIVE', 'Chờ xác nhận'],
   ['WAITLIST', 'Danh sách chờ'],
   ['CANCELLED', 'Đã huỷ'],
   ['NO_SHOW', 'Không đến'],
@@ -140,6 +141,7 @@ export default async function Reservations({ searchParams: sp }: { searchParams:
                 <Link href={`/reservations/${r.id}`} className="block space-y-1 p-3">
                   <div className="flex items-center justify-between gap-2"><span className="truncate font-medium">{r.guest}</span><StatusBadge status={r.status} /></div>
                   <div className="text-xs text-muted-foreground">{r.code} · {r.rooms.map((x) => x.number).join(', ')} · {dm(r.checkIn)} → {dm(r.checkOut)} ({r.nights} đêm) · {r.agent ?? r.channel}</div>
+                  {r.optionUntil && <OptionHint until={r.optionUntil} reason={r.tentativeReason} />}
                   <div className="flex justify-between text-xs"><span>Tiền phòng <Money value={r.roomTotal} /></span>{r.balance !== '0' && <span>Còn nợ <Money value={r.balance} className="font-medium" /></span>}</div>
                 </Link>
               </li>
@@ -166,7 +168,7 @@ export default async function Reservations({ searchParams: sp }: { searchParams:
                   <tr key={r.id} className="border-t hover:bg-muted/50">
                     <td className="px-3 py-2"><Link className="font-medium underline-offset-2 hover:underline" href={`/reservations/${r.id}`}>{r.code}</Link>{r.agentRef && <div className="text-2xs text-muted-foreground">{r.agentRef}</div>}</td>
                     <td className="max-w-48 truncate px-3 py-2">{r.guest}<div className="text-2xs text-muted-foreground">{r.adults} NL{r.children ? ` · ${r.children} TE` : ''}{r.nationality ? ` · ${r.nationality}` : ''}</div></td>
-                    <td className="px-3 py-2"><StatusBadge status={r.status} /></td>
+                    <td className="px-3 py-2"><StatusBadge status={r.status} />{r.optionUntil && <OptionHint until={r.optionUntil} reason={r.tentativeReason} />}</td>
                     <td className="px-3 py-2 tabular-nums">{r.rooms.map((x) => x.number).join(', ')}<div className="text-2xs text-muted-foreground">{[...new Set(r.rooms.map((x) => x.type))].join(', ')}</div></td>
                     <td className="whitespace-nowrap px-3 py-2 tabular-nums">{dm(r.checkIn)} → {dm(r.checkOut)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{r.nights}</td>
@@ -189,4 +191,10 @@ export default async function Reservations({ searchParams: sp }: { searchParams:
       )}
     </div>
   );
+}
+
+/** Chờ xác nhận: hạn giữ chỗ; quá hạn thì báo đỏ (không tự huỷ, lễ tân xác nhận hoặc huỷ) */
+function OptionHint({ until, reason }: { until: string; reason?: string | null }) {
+  const over = Date.parse(until) < Date.now();
+  return <div className={over ? 'text-2xs font-medium text-destructive' : 'text-2xs text-muted-foreground'}>{over ? 'Quá hạn giữ' : 'Giữ đến'} {fmtDateTime(until)}{reason ? ` · ${reason}` : ''}</div>;
 }

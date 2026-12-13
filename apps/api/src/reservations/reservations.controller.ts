@@ -2,7 +2,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Sensitive, Perm } from '../auth/decorators';
 import { Role } from '@lc/db';
 import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
-import { OverbookDto, OverbookLimitDto, UndoCheckOutDto, WalkDto, WalkPlanDto, AddSharerDto, CheckInDto, CancelReservationDto, ChangeDatesDto, ConfirmWaitlistDto, CopyReservationDto, ExtraBedDto, WaitlistDto, CreateReservationDto, ListReservationsQuery, MoveRoomDto, NoShowDto, FeeQuery, SetRateDto, UpdateReservationDto } from './dto';
+import { OverbookDto, OverbookLimitDto, UndoCheckOutDto, WalkDto, WalkPlanDto, AddSharerDto, CheckInDto, CancelReservationDto, ConfirmTentativeDto, TentativeOptionDto, ChangeDatesDto, ConfirmWaitlistDto, CopyReservationDto, ExtraBedDto, WaitlistDto, CreateReservationDto, ListReservationsQuery, MoveRoomDto, NoShowDto, FeeQuery, SetRateDto, UpdateReservationDto } from './dto';
 import { AddFolioDto, CheckOutDto } from '../folio/dto';
 import { FrontDeskService } from './front-desk.service';
 import { DashboardService } from './dashboard.service';
@@ -228,6 +228,22 @@ export class ReservationsController {
   @Perm('FO.RES.CANCEL')
   cancel(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelReservationDto, @CurrentUser() u?: AuthUser) {
     return this.reservations.cancel(id, dto.reason, u?.username, { feeAmount: dto.feeAmount, user: u, forceMajeureEventId: dto.forceMajeureEventId });
+  }
+
+  /** Xác nhận đặt phòng chờ xác nhận (TENTATIVE → CONFIRMED) */
+  @Allow([...R.FRONT, Role.SALES], 'reservation')
+  @Post('reservations/:id/confirm')
+  @Perm('FO.RES.EDIT')
+  confirmTentative(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ConfirmTentativeDto, @CurrentUser() u?: AuthUser) {
+    return this.reservations.confirmTentative(id, u?.username, dto?.note);
+  }
+
+  /** Đổi hạn giữ chỗ của đặt phòng chờ xác nhận */
+  @Allow([...R.FRONT, Role.SALES], 'reservation')
+  @Post('reservations/:id/option')
+  @Perm('FO.RES.EDIT')
+  setOption(@Param('id', ParseUUIDPipe) id: string, @Body() dto: TentativeOptionDto, @CurrentUser() u?: AuthUser) {
+    return this.reservations.setTentativeOption(id, dto.optionUntil, dto.reason, u?.username);
   }
 
   @Allow(R.FRONT, 'reservation')

@@ -18,7 +18,7 @@ export function RoomStatusBadge({ status, className }: { status: string; classNa
 /** Trạng thái đặt phòng, folio, chứng từ: ánh xạ về biến thể Badge có nghĩa. */
 const STATUS: Record<string, { label: string; variant: BadgeProps['variant'] }> = {
   CONFIRMED: { label: 'Đã xác nhận', variant: 'info' },
-  TENTATIVE: { label: 'Giữ chỗ', variant: 'warning' },
+  TENTATIVE: { label: 'Chờ xác nhận', variant: 'warning' },
   WAITLIST: { label: 'Danh sách chờ', variant: 'secondary' },
   HOLD: { label: 'Đang giữ', variant: 'warning' },
   CHECKED_IN: { label: 'Đang ở', variant: 'success' },
