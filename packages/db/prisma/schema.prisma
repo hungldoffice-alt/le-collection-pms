@@ -1446,6 +1446,8 @@ model Employee {
   compCredits       CompLeaveCredit[]
   trainings         TrainingRecord[]
   driverJobs        TransferJob[]
+  hseCertificates   HseCertificate[]
+  ppeIssues         PpeIssue[]
 
   @@index([propertyId, status])
   @@map("employees")
@@ -2761,6 +2763,7 @@ model StockItem {
   lots             StockLot[]
   recipeLines      MenuRecipeLine[]
   spareFor         AssetSparePart[]
+  safetySheets     ChemicalSds[]
   /// Phase 147: mã quy chuẩn thương hiệu (brand_specs.code) mặt hàng này đáp ứng; nhóm quy chuẩn (LINEN, FFE…) = mặt hàng thuộc
   /// danh mục phải theo quy chuẩn (chưa gắn mã thì là lệch quy chuẩn)
   brandSpecCode    String?          @map("brand_spec_code")
@@ -8339,4 +8342,176 @@ model WinbackOffer {
   @@index([propertyId, createdAt])
   @@index([status, validUntil])
   @@map("winback_offers")
+}
+
+// ---------------------------------------------------------------- Phase 169–172: an toàn, vệ sinh lao động
+
+/// Phase 169–170: giấy khám sức khoẻ, tập huấn ATTP, chứng chỉ PCCC / cứu hộ / sơ cứu của nhân viên. Chỉ thêm; ghi nhầm thì thu hồi có lý do.
+model HseCertificate {
+  id            String    @id @default(uuid()) @db.Uuid
+  employeeId    String    @map("employee_id") @db.Uuid
+  /// cơ sở chính của nhân viên lúc ghi (lọc theo cơ sở)
+  propertyId    String    @map("property_id")
+  kind          String // HEALTH_CHECK | FOOD_SAFETY | FIRE_WARDEN | LIFEGUARD | FIRST_AID
+  issuedOn      DateTime  @map("issued_on") @db.Date
+  expiresOn     DateTime? @map("expires_on") @db.Date
+  issuer        String?
+  certificateNo String?   @map("certificate_no")
+  /// HEALTH_CHECK: FIT | RESTRICTED | UNFIT (không ghi chẩn đoán)
+  result        String?
+  restriction   String?
+  createdBy     String    @map("created_by")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  revokedAt     DateTime? @map("revoked_at")
+  revokedBy     String?   @map("revoked_by")
+  revokeReason  String?   @map("revoke_reason")
+  alertedAt     DateTime? @map("alerted_at")
+  employee      Employee  @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@index([employeeId, kind])
+  @@index([propertyId, kind, expiresOn])
+  @@map("hse_certificates")
+}
+
+/// Phase 170: số người có chứng chỉ phải có trong mỗi ca đã xếp người, trong khung giờ (null = cả ngày)
+model SafetyCoverageRule {
+  id          String   @id @default(uuid()) @db.Uuid
+  propertyId  String   @map("property_id")
+  role        String // FIRE_WARDEN | LIFEGUARD | FIRST_AID
+  minPerShift Int      @map("min_per_shift")
+  windowStart String?  @map("window_start")
+  windowEnd   String?  @map("window_end")
+  isActive    Boolean  @default(true) @map("is_active")
+  updatedBy   String   @map("updated_by")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([propertyId, role])
+  @@map("safety_coverage_rules")
+}
+
+/// Phase 170: sổ diễn tập PCCC, cứu đuối, sơ cứu (chỉ thêm)
+model SafetyDrill {
+  id               String   @id @default(uuid()) @db.Uuid
+  propertyId       String   @map("property_id")
+  kind             String // FIRE_EVACUATION | WATER_RESCUE | FIRST_AID
+  heldOn           DateTime @map("held_on") @db.Date
+  durationMin      Int      @map("duration_min")
+  participantIds   String[] @map("participant_ids") @db.Uuid
+  scenario         String
+  findings         String?
+  authorityPresent Boolean  @default(false) @map("authority_present")
+  createdBy        String   @map("created_by")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@index([propertyId, kind, heldOn])
+  @@map("safety_drills")
+}
+
+/// Phase 171: phiếu an toàn hoá chất (SDS) của hoá chất đang dùng; property_id rỗng = dùng chung cả chuỗi
+model ChemicalSds {
+  id             String     @id @default(uuid()) @db.Uuid
+  propertyId     String?    @map("property_id")
+  stockItemId    String?    @map("stock_item_id") @db.Uuid
+  name           String
+  supplier       String?
+  casNumbers     String?    @map("cas_numbers")
+  hazards        String[]
+  areas          String[]
+  ppe            String[]
+  /// số hiệu / nơi lưu bản SDS tiếng Việt (tủ hồ sơ, đường dẫn)
+  sdsRef         String     @map("sds_ref")
+  revisionDate   DateTime   @map("revision_date") @db.Date
+  firstAid       String?    @map("first_aid")
+  storage        String?
+  createdBy      String     @map("created_by")
+  createdAt      DateTime   @default(now()) @map("created_at")
+  withdrawnAt    DateTime?  @map("withdrawn_at")
+  withdrawnBy    String?    @map("withdrawn_by")
+  withdrawReason String?    @map("withdraw_reason")
+  stockItem      StockItem? @relation(fields: [stockItemId], references: [id], onDelete: Restrict)
+
+  @@index([propertyId])
+  @@index([stockItemId])
+  @@map("chemical_sds")
+}
+
+/// Phase 171: sổ cấp phát đồ bảo hộ theo người (chỉ thêm)
+model PpeIssue {
+  id         String   @id @default(uuid()) @db.Uuid
+  propertyId String   @map("property_id")
+  employeeId String   @map("employee_id") @db.Uuid
+  ppeType    String   @map("ppe_type")
+  qty        Int
+  size       String?
+  issuedOn   DateTime @map("issued_on") @db.Date
+  /// nhân viên đã ký nhận trên sổ giấy / màn hình
+  signed     Boolean  @default(false)
+  note       String?
+  issuedBy   String   @map("issued_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@index([employeeId, ppeType, issuedOn])
+  @@index([propertyId, issuedOn])
+  @@map("ppe_issues")
+}
+
+/// Phase 172: sổ tai nạn lao động, bệnh nghề nghiệp, sự cố suýt xảy ra, điều kiện không an toàn
+model SafetyIncident {
+  id                 String                 @id @default(uuid()) @db.Uuid
+  code               String                 @unique
+  propertyId         String                 @map("property_id")
+  kind               String
+  severity           String?
+  occurredAt         DateTime               @map("occurred_at") @db.Timestamptz(6)
+  location           String
+  department         String?
+  description        String
+  immediateAction    String?                @map("immediate_action")
+  injuredEmployeeIds String[]               @map("injured_employee_ids") @db.Uuid
+  injuredCount       Int                    @default(0) @map("injured_count")
+  daysLost           Int                    @default(0) @map("days_lost")
+  anonymous          Boolean                @default(false)
+  reportedBy         String                 @map("reported_by")
+  reportedAt         DateTime               @default(now()) @map("reported_at")
+  status             String                 @default("OPEN")
+  rootCause          String?                @map("root_cause")
+  rootCauseCategory  String?                @map("root_cause_category")
+  investigatedBy     String?                @map("investigated_by")
+  investigatedAt     DateTime?              @map("investigated_at")
+  noActionReason     String?                @map("no_action_reason")
+  /// {FIRST_AID: {doneAt, by, note}, ...}
+  checklist          Json                   @default("{}")
+  closedBy           String?                @map("closed_by")
+  closedAt           DateTime?              @map("closed_at")
+  closeNote          String?                @map("close_note")
+  actions            SafetyIncidentAction[]
+
+  @@index([propertyId, status])
+  @@index([propertyId, occurredAt])
+  @@map("safety_incidents")
+}
+
+/// Phase 172: hành động khắc phục / phòng ngừa (CAPA) của sự cố; người xác nhận khác người làm
+model SafetyIncidentAction {
+  id               String         @id @default(uuid()) @db.Uuid
+  incidentId       String         @map("incident_id") @db.Uuid
+  kind             String // CORRECTIVE | PREVENTIVE
+  description      String
+  owner            String
+  dueDate          DateTime       @map("due_date") @db.Date
+  status           String         @default("OPEN")
+  doneBy           String?        @map("done_by")
+  doneAt           DateTime?      @map("done_at")
+  doneNote         String?        @map("done_note")
+  verifiedBy       String?        @map("verified_by")
+  verifiedAt       DateTime?      @map("verified_at")
+  overdueAlertedAt DateTime?      @map("overdue_alerted_at")
+  createdBy        String         @map("created_by")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  incident         SafetyIncident @relation(fields: [incidentId], references: [id], onDelete: Restrict)
+
+  @@index([incidentId])
+  @@index([status, dueDate])
+  @@map("safety_incident_actions")
 }

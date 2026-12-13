@@ -24,6 +24,20 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-40',
+    date: '2026-12-13',
+    title: 'An toàn lao động: báo sự cố, giấy khám sức khoẻ và an toàn thực phẩm, người trực PCCC / cứu hộ, phiếu hoá chất và đồ bảo hộ',
+    prs: 'Phase 169–172',
+    items: [
+      { kind: 'Mới', text: 'Trang "An toàn lao động": mọi nhân viên báo được sự cố và việc suýt xảy ra tai nạn ngay trên điện thoại (báo suýt tai nạn có thể ẩn danh, không ai bị phạt vì báo). Tai nạn nặng báo ngay cho quản lý và nhân sự.' },
+      { kind: 'Mới', text: 'Sổ sự cố: điều tra nguyên nhân gốc, giao hành động khắc phục có hạn, người khác xác nhận đã làm, đánh dấu từng việc phải làm theo quy định (sơ cứu, chi phí y tế, biên bản, khai báo, hồ sơ BHXH). Chỉ đóng sổ khi đủ. Có báo cáo tai nạn lao động 6 tháng và cả năm kèm tần suất trên 1 triệu giờ công.', roles: [MG, HR] },
+      { kind: 'Mới', text: 'Giấy khám sức khoẻ và giấy tập huấn an toàn thực phẩm theo bộ phận (nhà hàng, bếp, xưởng nước, spa), chứng chỉ PCCC, cứu hộ, sơ cứu: bảng ai thiếu, ai sắp hết hạn, cảnh báo trước 30 ngày.', roles: [MG, HR] },
+      { kind: 'Mới', text: 'Người trực an toàn: khai mỗi ca cần bao nhiêu người có chứng chỉ PCCC, cứu hộ hồ bơi, sơ cứu (có thể theo giờ mở cửa hồ bơi). Máy đối chiếu lịch xếp ca 7 ngày tới và báo ca thiếu người. Ghi biên bản diễn tập chữa cháy, cứu đuối, sơ cứu và nhắc khi đến hạn.', roles: [MG, HR] },
+      { kind: 'Mới', text: 'Phiếu an toàn hoá chất (SDS) cho hoá chất giặt là, buồng phòng, hồ bơi, xưởng nước, bếp, spa: nguy hại, đồ bảo hộ bắt buộc, sơ cứu, nơi lưu phiếu. Máy báo hoá chất đang tồn kho mà chưa có phiếu. Ghi cấp phát đồ bảo hộ theo người và nhắc hạn thay.', roles: [MG, HR, HK, ST] },
+      { kind: 'Lưu ý', text: 'Giấy, biên bản diễn tập, phiếu hoá chất, phiếu cấp đồ bảo hộ và sổ sự cố đã lưu không sửa được: ghi nhầm thì thu hồi hoặc ngừng dùng rồi ghi lại. Bộ phận Xưởng giặt (LAUNDRY) và Xưởng nước (PLANT) được thêm vào danh sách bộ phận.', roles: [MG, HR, HK, ST] },
+    ],
+  },
+  {
     id: '2026-12-12-39',
     date: '2026-12-13',
     title: 'Hộp thư khách Zalo, WhatsApp, chat web; giữ phòng 15 phút kèm cọc VietQR; khách tự khai trước khi đến; mời khách cũ quay lại',

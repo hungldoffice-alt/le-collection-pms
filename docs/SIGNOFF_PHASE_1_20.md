@@ -49,7 +49,8 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | #123 `fix/hardening-157-160` | 157–160 | Đã gộp |
 | #124 `fix/hardening-161-164` | 161–164 | Đã gộp |
 | #126 `fix/ui-audit-8-modules` | Rà giao diện 13/12 | Chờ gộp |
-| PR này `fix/hardening-165-168` | 165–168 | Chờ gộp |
+| #127 `fix/hardening-165-168` | 165–168 | Chờ gộp |
+| PR này `fix/hardening-169-172` | 169–172 | Chờ gộp |
 
 ## Ma trận kiểm soát
 
@@ -411,6 +412,10 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 | 166 | Giữ phòng 15 phút kèm VietQR cọc, tự nhả khi hết giờ | `omnichannel/soft-hold.ts`: đặt phòng TENTATIVE có đêm phòng thật (không bán trùng, kể cả kênh đọc tồn PMS), `soft_holds` + mã VietQR hết hạn cùng lúc; tiền về qua webhook ngân hàng → `convertSoftHoldTx` xác nhận trong cùng giao dịch ghi tiền; bộ quét 30 giây nhả phòng, huỷ mã cọc; khoá theo thứ tự payment_requests → soft_holds → rooms; bộ quét giữ phòng online bỏ qua lượt giữ chờ cọc; mỗi khách một lượt (`SOFTHOLD_ACTIVE_EXISTS`), mỗi nhân viên tối đa `SOFT_HOLD_MAX_PER_USER` | `hardening-43.spec.ts` (P166) |
 | 167 | Liên kết nhận phòng trước 48 giờ trước ngày đến | `omnichannel/prearrival.ts`: tin `PREARRIVAL_CHECKIN` kèm `/checkin/<mã>`; khách tự khai người ở (`stay_occupants.self_reported`, điền sẵn khai báo lưu trú, không ghi đè hồ sơ khách, không trả lại số giấy tờ), giờ đến, chuyến bay, xin xe đón (lệnh xe REQUESTED, không tạo trùng), đặt trước spa (yêu cầu khách chờ xác nhận); lễ tân đã nhập người ở thì khoá (`PREARRIVAL_LOCKED`); cần đồng ý dùng giấy tờ cho khai báo lưu trú | `hardening-43.spec.ts` (P167) |
 | 168 | Mời khách cũ quay lại 90 / 180 ngày, chỉ kênh trực tiếp | `omnichannel/winback.ts`: mỗi ngày phát mã riêng `WBxxxxxx` (UNIQUE khách + mốc + lần ở, không phát trùng) cho khách đã đồng ý nhận tin, chưa quay lại, không nhắn ngừng; tin `WINBACK_90 / WINBACK_180` qua hộp thư đi; mã đổi sang khuyến mãi của chương trình chỉ cho kênh trực tiếp (`WINBACK_DIRECT_ONLY`), đúng khách (`WINBACK_GUEST_MISMATCH`), một lần (`WINBACK_USED`, khoá FOR UPDATE); báo cáo tỉ lệ đổi mã, doanh thu, hoa hồng OTA tránh được, khách cũ đặt lại trực tiếp so với OTA | `hardening-43.spec.ts` (P168) |
+| 169 | Giấy khám sức khoẻ và tập huấn ATTP bắt buộc theo bộ phận (nhà hàng, bếp, xưởng nước: cả hai; spa: khám sức khoẻ), chứng chỉ PCCC / cứu hộ / sơ cứu | `hse/certificates.ts`: `hse_certificates` chỉ thêm (trigger chặn sửa, xoá; chỉ thu hồi có lý do ≥ 5 ký tự), ngày cấp không ở tương lai, không quá 5 năm; khám sức khoẻ bắt buộc kết luận (CHECK), PCCC / cứu hộ / sơ cứu bắt buộc hạn; bảng người × loại giấy; cảnh báo `HSE_CERT_EXPIRING` trước `HSE_CERT_ALERT_DAYS` (30) ngày, `HSE_CERT_MISSING` mỗi tháng; quyền `HSE.CERT` (ghi nhật ký) | `hardening-44.spec.ts` (P169), vitest phase-169-172 |
+| 170 | Mỗi ca đủ người có chứng chỉ trực PCCC / cứu hộ / sơ cứu còn hạn; diễn tập định kỳ | `hse/safety-coverage.ts`: `safety_coverage_rules` (UNIQUE cơ sở + vai trò, khung giờ tuỳ chọn, ca qua đêm), đối chiếu lịch xếp ca `SAFETY_COVERAGE_DAYS` (7) ngày với chứng chỉ còn hạn đúng ngày ca → `SAFETY_COVERAGE_GAP` (mức cao) + chuông khẩn; `safety_drills` chỉ thêm (≥ 2 người tham gia, trong 60 ngày, không ở tương lai), chu kỳ `SAFETY_DRILL_MONTHS` (12) → `SAFETY_DRILL_DUE`; quyền `HSE.SAFETY` | `hardening-44.spec.ts` (P170), vitest phase-169-172 |
+| 171 | Hoá chất có phiếu an toàn (SDS), đồ bảo hộ cấp theo người | `hse/chemicals.ts`: `chemical_sds` (một phiếu đang dùng mỗi mặt hàng kho `HSE_SDS_EXISTS`, ăn mòn / độc bắt buộc đồ bảo hộ, khu dùng ⊂ danh mục CHECK, không sửa, ngừng dùng có lý do); hoá chất tồn kho chưa có phiếu; đồ bảo hộ bắt buộc = phiếu của khu bộ phận; `ppe_issues` chỉ thêm (nhân viên đúng cơ sở, trong 30 ngày, không trùng loại); `SDS_REVIEW_DUE`, `PPE_DUE`; quyền `HSE.CHEM` | `hardening-44.spec.ts` (P171), vitest phase-169-172 |
+| 172 | Sổ sự cố, tai nạn lao động: điều tra nguyên nhân gốc, hành động khắc phục người khác xác nhận, danh mục việc theo quy định, báo cáo định kỳ | `hse/incidents.ts`: mọi nhân viên báo (tai nạn không ẩn danh, mã `AT-YYYY-NNNN` dưới khoá tư vấn), nặng / chết người → `SAFETY_INCIDENT_SERIOUS`; người báo chỉ thấy báo cáo của mình; xác nhận hành động khác người làm (CHECK + `HSE_SELF_VERIFY`); đóng sổ cần đủ điều kiện `closeBlockers` (`HSE_CLOSE_BLOCKED`), đã đóng khoá (`HSE_LOCKED`, trigger), không xoá; báo cáo 6 tháng / năm, LTIFR theo giờ chấm công; quyền `HSE.INCIDENT` (nhạy cảm) | `hardening-44.spec.ts` (P172), vitest phase-169-172 |
 | 72 | Thẻ thao tác nhanh | `docs/OPERATIONAL_QUICK_CARDS.md`: lễ tân, thu ngân, buồng phòng, kỹ thuật, xưởng giặt / nước, kế toán; có bảng ký của trưởng bộ phận | tài liệu |
 
 ### Đã có sẵn trước Phase 25–28 (không làm lại)
@@ -419,6 +424,12 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Sao lưu có SHA-256, `restore.sh`, `verify-restore.sh` (Phase 11).
 - Giao dịch ngân hàng không ghi trùng khi webhook gửi lại (`UNIQUE(provider, provider_txn_id)`).
 - Kho có phiếu xuất dùng theo bộ phận (`ISSUE`, `usaliDept`); P&L theo USALI từng cơ sở.
+
+### Đã có sẵn trước Phase 169–172 (không làm lại)
+- Hồ sơ nhân viên có bộ phận, trạng thái; lịch xếp ca (`roster_entries` loại SHIFT, `shifts`), giờ công chấm công (`worked_minutes`); lượt quét cảnh báo nhân sự 6 giờ một lần (`hr_alerts`, mỗi ref_key một lần) và chuông việc cần làm.
+- Sổ đào tạo (`training_records`, Phase HR): giữ nguyên cho đào tạo chung; giấy an toàn tách bảng riêng vì cần kết luận sức khoẻ, chỉ thêm và thu hồi.
+- Sự cố liên quan khách / người ngoài (`liability_incidents`, Phase 133) và sự cố lưu trú: không đổi; sổ tai nạn lao động của nhân viên là bảng mới.
+- Mặt hàng kho nhóm hoá chất tẩy rửa, spa và tồn theo kho; sổ kiểm thực 3 bước (HACCP); giấy phép PCCC trong cổng khai trương (Phase 162); chất thải nguy hại (Phase 137).
 
 ### Đã có sẵn trước Phase 165–168 (không làm lại)
 - Hộp thư đi tin khách (ZNS / WhatsApp / email, giờ gửi 8–21h, mẫu tin theo loại) và tin trước ngày đến (Phase 54); số điện thoại chuẩn E.164, không lộ đường dẫn nội bộ (Phase 42).
@@ -765,6 +776,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - 163 không có thư mục `procurement/` mới: làm trong `capex/` (capex-retention.ts) và bộ chặn trả 331 có sẵn. Tiền giữ lại không có bút toán riêng (vẫn trong 331, chỉ bị chặn khi trả); trả một lần cả dự án. Chưa hỗ trợ bảo lãnh bảo hành ngân hàng thay tiền giữ lại.
 - 164 không có thư mục `rates/` mới cho trần: kiểm trong `reservations/` (ramp-up.ts, gọi từ `InventoryService.hold`); trần theo cả cơ sở, không theo hạng phòng; không tự đóng / mở bán trên kênh OTA. Tuyển dụng trong `hr/` (preopening-hiring.ts).
 - 165–168 không rải vào `guests/`, `notifications/`, `rates/`, `events/` như spec ghi: gộp một thư mục `omnichannel/` (hộp thư, giữ phòng, nhận phòng trước, mời quay lại) vì dùng chung cuộc trò chuyện, mã cọc và hộp thư đi. Spec gọi `GoldenGuestProfile`: dùng hồ sơ khách gộp có sẵn (`goldenProfile`). Giữ phòng 15 phút không đẩy tồn lên OTA (OneCMS chỉ đọc): chỉ chặn bán trùng trong PMS. Zalo OA và WhatsApp cần anh khai webhook và khoá; chưa khai thì webhook trả 503, phần còn lại vẫn chạy.
+- 169–172 không rải vào `hr/`, `inventory/`, `compliance/`, `reports/` như spec ghi: gộp một thư mục `hse/` (dùng chung danh mục bộ phận, lượt quét cảnh báo và trang `/hse`). Spec nói báo `PROPERTY_MANAGER`: báo cho quản lý và nhân sự của cơ sở qua cảnh báo nhân sự và chuông. Không chặn xếp ca khi thiếu giấy hay thiếu người trực (quản lý tự quyết). Danh mục giấy bắt buộc, chu kỳ diễn tập, hạn thay đồ bảo hộ là mặc định nội bộ, cần đối chiếu quy định hiện hành; hệ thống không tự nộp báo cáo cho cơ quan nhà nước.
 
 ## Lệnh kiểm chứng của PR này
 - `prisma validate`, `tsc --noEmit` (api, web, mcp), `next build`, vitest `@lc/shared` và `apps/mcp`, `check-migrations.mjs`.
@@ -904,3 +916,7 @@ Trạng thái theo từng PR. Một dòng chỉ được ghi là **Đạt** khi 
 - Phase 166: thời gian giữ (mặc định 15 phút) và mức cọc (mặc định tiền đêm đầu).
 - Phase 167: nội dung mẫu tin `PREARRIVAL_CHECKIN` (Việt / Anh), điểm đón sân bay, giá xe đón.
 - Phase 168: mã khuyến mãi cho khách quay lại (vd giảm 10%), số ngày mã còn hạn, nội dung mẫu tin `WINBACK_90` / `WINBACK_180`.
+- Phase 169: danh sách bộ phận bắt buộc khám sức khoẻ / ATTP có đúng với từng cơ sở không (mặc định nhà hàng, bếp, xưởng nước: cả hai; spa: khám sức khoẻ); nhân viên giặt là, xưởng nước dùng mã bộ phận `LAUNDRY`, `PLANT` trên hồ sơ.
+- Phase 170: số người trực PCCC / cứu hộ / sơ cứu tối thiểu mỗi ca của từng cơ sở, giờ mở cửa hồ bơi; chu kỳ diễn tập theo yêu cầu Công an PCCC địa phương.
+- Phase 171: nơi lưu phiếu SDS (thư mục chung hay bản giấy), danh sách hoá chất đang dùng ở từng cơ sở để nhập phiếu ban đầu.
+- Phase 172: ai là người điều tra tai nạn ở từng cơ sở, người ký báo cáo định kỳ gửi Sở Nội vụ.

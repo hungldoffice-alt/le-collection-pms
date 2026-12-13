@@ -148,7 +148,7 @@ export function EmployeeForm({ propertyId, grades }: { propertyId: string; grade
       <input name="fullName" required minLength={2} placeholder="Họ tên" className={input} />
       <div className="grid grid-cols-2 gap-2">
         <select name="department" className={input} defaultValue="FO">
-          {[['FO', 'Lễ tân'], ['HK', 'Buồng phòng'], ['FB', 'Nhà hàng, bar'], ['KITCHEN', 'Bếp'], ['SPA', 'Spa'], ['ENG', 'Kỹ thuật'], ['SEC', 'Bảo vệ'], ['ADMIN', 'Văn phòng']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {[['FO', 'Lễ tân'], ['HK', 'Buồng phòng'], ['FB', 'Nhà hàng, bar'], ['KITCHEN', 'Bếp'], ['SPA', 'Spa'], ['ENG', 'Kỹ thuật'], ['SEC', 'Bảo vệ'], ['LAUNDRY', 'Xưởng giặt'], ['PLANT', 'Xưởng nước'], ['ADMIN', 'Văn phòng']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         <input name="position" required minLength={2} placeholder="Chức danh" className={input} />
       </div>

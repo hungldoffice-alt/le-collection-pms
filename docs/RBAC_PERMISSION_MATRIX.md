@@ -76,6 +76,7 @@ Mức xác nhận trên giao diện (hộp thoại, gõ lại mã, lý do) xem `
 
 Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 13/12/2026). Chức danh có thể thêm / bớt quyền so với mặc định của vai trò.
 `ADMIN` có mọi quyền; `VIEWER` và `EXTERNAL_AUDITOR` không có mã quyền ghi nào.
+
 | Mã quyền | Ý nghĩa | MG | FO | AC | HK | SPA | FNB | SA | ST | HR |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | `FO.RES.NEW` | Tạo đặt phòng, đặt chờ, sao chép, đặt theo hợp đồng / đoàn | ✓ | ✓ |  |  |  |  | ✓ |  |  |
@@ -312,3 +313,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 13/12/2026). Chức danh c
 | `FO.SOFTHOLD` | Giữ phòng 15 phút kèm mã VietQR đặt cọc, nhả phòng giữ sớm | ✓ | ✓ |  |  |  |  | ✓ |  |  |
 | `FO.PREARRIVAL` | Nhận phòng trước: gửi lại liên kết, xem khách tự khai giấy tờ, giờ đến, xe đón, spa | ✓ | ✓ |  |  |  |  |  |  |  |
 | `SM.WINBACK` | Mời khách cũ quay lại đặt trực tiếp: bật chương trình, chọn khuyến mãi, xem tỉ lệ đổi mã | ✓ |  |  |  |  |  | ✓ |  |  |
+| `HSE.CERT` | Giấy khám sức khoẻ, thẻ tập huấn an toàn thực phẩm, chứng chỉ PCCC / cứu hộ / sơ cứu của nhân viên; cảnh báo trước khi hết hạn | ✓ |  |  |  |  |  |  |  | ✓ |
+| `HSE.SAFETY` | Người trực an toàn theo ca (PCCC, cứu hộ, sơ cứu): số người có chứng chỉ mỗi ca, sổ diễn tập | ✓ |  |  |  |  |  |  |  | ✓ |
+| `HSE.CHEM` | Phiếu an toàn hoá chất (SDS) và cấp phát đồ bảo hộ cho nhân viên giặt là, buồng phòng, kỹ thuật, xưởng nước | ✓ |  |  | ✓ |  |  |  | ✓ |  |
+| `HSE.INCIDENT` | Sổ tai nạn lao động và sự cố suýt xảy ra: điều tra nguyên nhân gốc, hành động khắc phục, việc theo quy định, báo cáo 6 tháng / năm | ✓ |  |  |  |  |  |  |  | ✓ |
