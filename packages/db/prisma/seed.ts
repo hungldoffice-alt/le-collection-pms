@@ -5,6 +5,7 @@ import { randomBytes } from 'crypto';
 import { hashPassword } from '../src/password';
 import { CHART_TT99, parentOf } from '../../shared/src/accounts';
 import { UNIT_BRANDS } from '../../shared/src/brand';
+import { K_COFFEE_MENU } from './k-coffee';
 
 const prisma = new PrismaClient();
 const today = new Date(new Date().toLocaleString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).slice(0, 10) + 'T00:00:00Z');
@@ -191,9 +192,13 @@ async function main() {
     }
     for (const [i, [c, category, department, n, k]] of FNB_MENU.entries()) {
       if (kind === 'BAR' && department === 'FB_FOOD' && category !== 'Khai vị') continue;
-      if (kind === 'CAFE' && department !== 'FB_BEVERAGE') continue;
+      if (kind === 'CAFE') continue; // K Coffee: thực đơn thật bên dưới
       await prisma.fnbMenuItem.upsert({ where: { outletId_code: { outletId: o.id, code: c } }, update: {}, create: { outletId: o.id, code: c, name: n, category, department, price: BigInt(k) * 1000n, sort: i } });
     }
+  }
+  const kcoffee = await prisma.fnbOutlet.findUniqueOrThrow({ where: { propertyId_code: { propertyId: 'LE_HARMONY', code: 'KCOFFEE' } } });
+  for (const [i, [code, category, name, k]] of K_COFFEE_MENU.entries()) {
+    await prisma.fnbMenuItem.upsert({ where: { outletId_code: { outletId: kcoffee.id, code } }, update: {}, create: { outletId: kcoffee.id, code, name, category, department: 'FB_BEVERAGE', price: BigInt(k) * 1000n, sort: i } });
   }
   /* Bậc nhân viên và hệ số chia quỹ phí phục vụ (mẫu, chỉnh theo quy chế lương của công ty) */
   const GRADES: [string, string, number][] = [

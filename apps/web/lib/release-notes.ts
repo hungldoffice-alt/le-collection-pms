@@ -32,7 +32,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     prs: 'Điểm bán F&B tại spa',
     items: [
       { kind: 'Mới', text: 'Le Harmony có điểm bán K Coffee trong phân hệ Nhà hàng và Bar: chọn Le Harmony trên màn hình gọi món để mở order, tính tiền, ghi vào phòng khách đang ở bất kỳ cơ sở nào trong chuỗi, giống các nhà hàng khác.', roles: [FNB, SPA, MG] },
-      { kind: 'Lưu ý', text: 'Thực đơn và bàn của K Coffee do quản lý nhập. Order không cần chọn bàn vẫn mở được bằng nút khách lẻ.', roles: [FNB, MG] },
+      { kind: 'Mới', text: 'Thực đơn K Coffee có sẵn 23 món theo menu giấy: Coffee, Matcha, Cacao, Coldbrew, Nước ép, Trà, Món khác.', roles: [FNB, SPA, MG] },
+      { kind: 'Lưu ý', text: 'K Coffee là quầy tự gọi tự pha: không có sơ đồ bàn, mở order bằng nút khách lẻ, thu tiền xong là xong, không cần gửi bếp.', roles: [FNB, SPA, MG] },
     ],
   },
   {
