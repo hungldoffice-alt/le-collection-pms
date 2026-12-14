@@ -65,7 +65,7 @@ export function Prose({ text }: { text: string }) {
             </ul>
           );
         }
-        return <p key={i}>{lines.join(' ')}</p>;
+        return <p key={i}>{lines.map((l, j) => <span key={j}>{j > 0 && <br />}{l}</span>)}</p>;
       })}
     </div>
   );

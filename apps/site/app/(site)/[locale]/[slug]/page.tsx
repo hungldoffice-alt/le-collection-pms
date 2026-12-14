@@ -2,25 +2,26 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { LOCALES, isLocale } from '@/lib/locales';
 import { PROPERTIES } from '@/lib/content';
-import { getProperties, getProperty, getRoomTypes, getTreatments } from '@/lib/data';
+import { PAGES } from '@/lib/pages';
+import { getPage, getProperties, getProperty, getRoomTypes, getTreatments } from '@/lib/data';
 import { PropertyPage } from '@/components/property-page';
+import { InfoPage } from '@/components/info-page';
 
 export const revalidate = 300;
 export const dynamicParams = true;
-export const generateStaticParams = () => LOCALES.flatMap((locale) => PROPERTIES.map((p) => ({ locale, slug: p.slug })));
+export const generateStaticParams = () =>
+  LOCALES.flatMap((locale) => [...PROPERTIES.map((p) => p.slug), ...PAGES.map((p) => p.slug)].map((slug) => ({ locale, slug })));
 
 type P = { params: Promise<{ locale: string; slug: string }> };
+const alternates = (locale: string, slug: string) => ({ canonical: `/${locale}/${slug}`, languages: Object.fromEntries(LOCALES.map((l) => [l, `/${l}/${slug}`])) });
 
 export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { locale, slug } = await params;
   if (!isLocale(locale)) return {};
   const p = await getProperty(slug, locale);
-  if (!p) return {};
-  return {
-    title: p.name, description: p.description,
-    alternates: { canonical: `/${locale}/${slug}`, languages: Object.fromEntries(LOCALES.map((l) => [l, `/${l}/${slug}`])) },
-    openGraph: { images: p.imageFit === 'cover' ? [p.image] : undefined },
-  };
+  if (p) return { title: p.name, description: p.description, alternates: alternates(locale, slug), openGraph: { images: p.imageFit === 'cover' ? [p.image] : undefined } };
+  const page = await getPage(slug, locale);
+  return page ? { title: page.title, description: page.intro, alternates: alternates(locale, slug) } : {};
 }
 
 export default async function SlugPage({ params }: P) {
@@ -28,7 +29,11 @@ export default async function SlugPage({ params }: P) {
   if (!isLocale(locale)) notFound();
   const all = await getProperties(locale);
   const p = all.find((x) => x.slug === slug);
-  if (!p) notFound();
-  const [rooms, treatments] = await Promise.all([getRoomTypes(slug, locale), p.priceUnit === 'treatment' ? getTreatments(locale) : Promise.resolve([])]);
-  return <PropertyPage locale={locale} p={p} rooms={rooms} treatments={treatments} others={all.filter((x) => x.slug !== slug)} />;
+  if (p) {
+    const [rooms, treatments] = await Promise.all([getRoomTypes(slug, locale), p.priceUnit === 'treatment' ? getTreatments(locale) : Promise.resolve([])]);
+    return <PropertyPage locale={locale} p={p} rooms={rooms} treatments={treatments} others={all.filter((x) => x.slug !== slug)} />;
+  }
+  const page = await getPage(slug, locale);
+  if (!page) notFound();
+  return <InfoPage locale={locale} page={page} />;
 }

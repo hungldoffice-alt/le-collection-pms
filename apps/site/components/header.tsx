@@ -22,8 +22,8 @@ export function Header({ locale, bookHref }: { locale: Locale; bookHref: string 
     { href: `/${locale}#properties`, k: 'nav_properties' as const },
     { href: `/${locale}#direct-perks`, k: 'nav_perks' as const },
     { href: `/${locale}/le-harmony`, k: 'nav_spa' as const },
-    { href: `/${locale}#reviews`, k: 'nav_about' as const },
-    { href: `/${locale}#footer-contact`, k: 'nav_contact' as const },
+    { href: `/${locale}/ve-chung-toi`, k: 'nav_about' as const },
+    { href: `/${locale}/lien-he`, k: 'nav_contact' as const },
   ];
   const solid = scrolled || open;
   return (

@@ -3,6 +3,7 @@ import { getPayload } from 'payload';
 import config from '@payload-config';
 import { PROPERTIES, ROOM_TYPES, TREATMENTS, type PropertyContent } from './content';
 import type { Locale } from './locales';
+import { findPage } from './pages';
 
 /** Dạng dữ liệu các trang dùng, đã chọn đúng ngôn ngữ. */
 export type PropertyView = {
@@ -79,4 +80,21 @@ export async function getTreatments(locale: Locale): Promise<TreatmentView[]> {
     } catch { /* dùng mặc định */ }
   }
   return TREATMENTS.map((x) => ({ slug: x.slug, name: x.name, minutes: x.minutes, summary: x.summary[locale], price: x.price }));
+}
+
+export type PageView = { slug: string; title: string; intro: string; sections: { heading: string; body: string }[]; list?: 'offers' | 'posts' | 'jobs' };
+
+/** Trang thông tin: bản CMS đã duyệt nếu có, không thì bản mặc định trong lib/pages.ts */
+export async function getPage(slug: string, locale: Locale): Promise<PageView | null> {
+  const def = findPage(slug);
+  const p = await cms();
+  if (p) {
+    try {
+      const r = await p.find({ collection: 'pages', locale, where: { slug: { equals: slug }, status: { equals: 'approved' } }, limit: 1 });
+      const d = r.docs[0];
+      if (d) return { slug, title: d.title, intro: d.intro ?? '', sections: (d.sections ?? []).map((x: { heading: string; body: string }) => ({ heading: x.heading, body: x.body })), list: def?.list };
+    } catch { /* dùng mặc định */ }
+  }
+  if (!def) return null;
+  return { slug, title: def.title[locale], intro: def.intro[locale], sections: def.sections.map((x) => ({ heading: x.h[locale], body: x.body[locale] })), list: def.list };
 }
