@@ -26,6 +26,16 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-66',
+    date: '2026-12-14',
+    title: 'K Coffee tại Le Harmony Spa',
+    prs: 'Điểm bán F&B tại spa',
+    items: [
+      { kind: 'Mới', text: 'Le Harmony có điểm bán K Coffee trong phân hệ Nhà hàng và Bar: chọn Le Harmony trên màn hình gọi món để mở order, tính tiền, ghi vào phòng khách đang ở bất kỳ cơ sở nào trong chuỗi, giống các nhà hàng khác.', roles: [FNB, SPA, MG] },
+      { kind: 'Lưu ý', text: 'Thực đơn và bàn của K Coffee do quản lý nhập. Order không cần chọn bàn vẫn mở được bằng nút khách lẻ.', roles: [FNB, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-65',
     date: '2026-12-14',
     title: 'Ghi minibar khi khách đang ở',

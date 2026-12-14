@@ -32,7 +32,8 @@ export const BLUEPRINT_ITEM_LABEL: Record<string, string> = {
 /** Nhóm áp dụng được cho loại cơ sở */
 export function blueprintApplies(g: BlueprintGroup, kind: string): boolean {
   if (g === 'SALES') return hasRooms(kind);
-  if (g === 'FNB') return hasOutlets(kind);
+  // Spa mới không chép nhà hàng của cơ sở mẫu: quán trong spa (nếu có) thêm riêng
+  if (g === 'FNB') return kind !== 'SPA' && hasOutlets(kind);
   return true;
 }
 

@@ -176,12 +176,13 @@ async function main() {
     ['BAR04', 'Bia, rượu', 'FB_ALCOHOL', 'Mojito', 150],
     ['BAR05', 'Bia, rượu', 'FB_ALCOHOL', 'Vang đỏ (ly)', 180],
   ];
-  const OUTLETS: [string, string, string, 'RESTAURANT' | 'BAR' | 'ROOM_SERVICE', string[]][] = [
+  const OUTLETS: [string, string, string, 'RESTAURANT' | 'BAR' | 'ROOM_SERVICE' | 'CAFE', string[]][] = [
     ['LE_BOUTIQUE', 'BISTRO', 'Le Bistro', 'RESTAURANT', ['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8']],
     ['LE_GARDEN', 'GARDEN', 'Garden Restaurant', 'RESTAURANT', ['G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'G9', 'G10']],
     ['LE_GARDEN', 'POOLBAR', 'Pool Bar', 'BAR', ['P1', 'P2', 'P3', 'P4', 'P5', 'P6']],
     ['LE_LODGE', 'BBQ', 'Lodge BBQ', 'RESTAURANT', ['L1', 'L2', 'L3', 'L4', 'L5', 'L6']],
     ['LE_JARDIN', 'INVILLA', 'In-villa Dining', 'ROOM_SERVICE', []],
+    ['LE_HARMONY', 'KCOFFEE', 'K Coffee', 'CAFE', []],
   ];
   for (const [pid, code, name, kind, tables] of OUTLETS) {
     const o = await prisma.fnbOutlet.upsert({ where: { propertyId_code: { propertyId: pid, code } }, update: { name, kind }, create: { propertyId: pid, code, name, kind } });
@@ -190,6 +191,7 @@ async function main() {
     }
     for (const [i, [c, category, department, n, k]] of FNB_MENU.entries()) {
       if (kind === 'BAR' && department === 'FB_FOOD' && category !== 'Khai vị') continue;
+      if (kind === 'CAFE' && department !== 'FB_BEVERAGE') continue;
       await prisma.fnbMenuItem.upsert({ where: { outletId_code: { outletId: o.id, code: c } }, update: {}, create: { outletId: o.id, code: c, name: n, category, department, price: BigInt(k) * 1000n, sort: i } });
     }
   }

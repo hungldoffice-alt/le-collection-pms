@@ -1281,6 +1281,7 @@ enum OutletKind {
   BAR
   ROOM_SERVICE
   BEACH_CLUB
+  CAFE
 }
 
 /// Điểm bán F&B thuộc một cơ sở.
