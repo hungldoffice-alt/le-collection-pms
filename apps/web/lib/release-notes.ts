@@ -26,6 +26,17 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-78',
+    date: '2026-12-15',
+    title: 'Hội viên Le Circle và đặt phòng từ website mới',
+    prs: 'Website lecollection.vn và Le Circle',
+    items: [
+      { kind: 'Mới', text: 'Khách cũ đặt lại trên web được ghi hạng Le Circle (Silver 5%, Gold 10%, Platinum 15% tiền phòng) vào ghi chú đặt phòng. Giá web không tự trừ: khi nhận phòng, lễ tân đối chiếu giấy tờ rồi mới áp mức giảm. Không cộng dồn với ưu đãi khác, lấy mức có lợi hơn cho khách.', roles: [FO, MG] },
+      { kind: 'Mới', text: 'Hồ sơ khách xem được hạng Le Circle, số lần lưu trú, số đêm trong 24 tháng và còn thiếu bao nhiêu để lên hạng.', roles: [FO, MG, AC] },
+      { kind: 'Thay đổi', text: 'Trang đặt phòng mở từ website lecollection.vn đã chọn sẵn cơ sở (và ngày, nếu khách đã chọn).', roles: [FO, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-77',
     date: '2026-12-15',
     title: 'Bảng lương: nhập từ file Excel, chế độ theo luật tách riêng',

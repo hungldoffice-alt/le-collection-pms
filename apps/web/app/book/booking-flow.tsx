@@ -70,7 +70,7 @@ export function BookingFlow({ properties, utm, initial }: { properties: { id: st
         consent: f.get('consent') === 'on',
       });
       if (r.payment?.paymentRef) router.push(`/pay/${r.payment.paymentRef}`);
-      else setErr(`Đã xác nhận đặt phòng ${r.reservationCode}. Khách sạn sẽ liên hệ để thanh toán.`);
+      else setErr(`Đã xác nhận đặt phòng ${r.reservationCode}. Khách sạn sẽ liên hệ để thanh toán.${r.leCircle ? ` Anh chị là hội viên Le Circle, ưu đãi ${r.leCircle.discountBp / 100}% tiền phòng được áp khi nhận phòng.` : ''}`);
     } catch (e) {
       setErr((e as Error).message);
     } finally {

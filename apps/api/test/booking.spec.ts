@@ -80,6 +80,29 @@ describe('Đặt phòng online: giữ phòng 10 phút', () => {
     await hold(w, whole.id, 'LE_JARDIN').expect(409);
   });
 
+  it('Le Circle: khách cũ đặt lại qua web được ghi hạng vào đặt phòng, giá web không tự trừ', async () => {
+    const old = await ctx.prisma.guest.create({ data: { fullName: 'Lê Văn Hội Viên', phone: '0907777001' } });
+    const d = (n: number) => new Date(Date.now() - n * 86_400_000);
+    // 2 lần lưu trú đã trả phòng, tổng 11 đêm → Gold (≥ 10 đêm); 1 lần nội bộ không tính
+    for (const [i, a, b, house] of [[1, 60, 55, false], [2, 30, 24, false], [3, 20, 10, true]] as const)
+      await ctx.prisma.reservation.create({ data: { code: `LC-CIRCLE-${i}-${Date.now()}`, propertyId: P, guestId: old.id, status: 'CHECKED_OUT', checkIn: d(a), checkOut: d(b), houseUse: house } });
+    const w = window(1);
+    const h = await hold(w).expect(201);
+    const c = await ctx.anon().post(`/api/booking/holds/${h.body.holdToken}/confirm`).send({ guest: { fullName: 'Lê Văn Hội Viên', phone: '0907777001' }, consent: true, note: 'Tầng cao' }).expect(200);
+    expect(c.body.leCircle).toEqual({ tier: 'GOLD', discountBp: 1000 });
+    expect(c.body.total).toBe('1200000');
+    const r = await ctx.prisma.reservation.findFirstOrThrow({ where: { code: h.body.reservationCode } });
+    expect(r.guestId).toBe(old.id);
+    expect(r.note).toContain('Tầng cao');
+    expect(r.note).toContain('Le Circle Gold −10%');
+    const st = await ctx.http().get(`/api/guests/${old.id}/le-circle`).expect(200);
+    expect(st.body).toMatchObject({ tier: 'GOLD', stays: 2, nights: 11, next: { tier: 'PLATINUM' } });
+    // khách mới: không có hạng
+    const h2 = await hold(window(1)).expect(201);
+    const c2 = await ctx.anon().post(`/api/booking/holds/${h2.body.holdToken}/confirm`).send({ guest: { fullName: 'Khách Hoàn Toàn Mới', phone: '0907777999' }, consent: true }).expect(200);
+    expect(c2.body.leCircle).toBeNull();
+  });
+
   it('giới hạn tần suất giữ phòng theo IP', async () => {
     process.env.HOLD_RATE_LIMIT = '0';
     try {
