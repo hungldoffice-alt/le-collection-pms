@@ -89,6 +89,12 @@ describe('Phân quyền theo chức danh', () => {
     await it.c.post('/api/users').send({ username: 'pq.adm', fullName: 'Leo quyền', password: 'MatKhau@123', roles: [{ role: 'ADMIN', propertyId: null }] }).expect(403);
     const admin = (await a.get('/api/users').expect(200)).body.find((x: { username: string }) => x.username === 'admin');
     await it.c.post(`/api/users/${admin.id}/lock`).send({ reason: 'thử' }).expect(403);
+    // kiểm toán 14/12/2026: không tự cấp thêm vai trò / chức danh cho chính mình, không sửa quyền chức danh mình đang giữ
+    const self = await it.c.put(`/api/users/${it.id}/positions`).send({ positions: [{ positionId: pos.ITM, propertyId: null }, { positionId: pos.FC, propertyId: null }] }).expect(403);
+    expect(self.body.message).toContain('chính mình');
+    await it.c.patch(`/api/users/${it.id}`).send({ roles: [{ role: 'ACCOUNTANT', propertyId: null }] }).expect(403);
+    await it.c.patch(`/api/positions/${pos.ITM}`).send({ perms: ['SYS.USER', 'SYS.SESSION', 'PAY.APPROVE'] }).expect(403);
+    await it.c.patch(`/api/users/${it.id}`).send({ fullName: 'Trưởng CNTT' }).expect(200);
     await it.c.put(`/api/users/${u.id}/positions`).send({ positions: [{ positionId: pos['HK-SUP'], propertyId: P }, { positionId: pos.RA, propertyId: 'LE_BOUTIQUE' }] }).expect(200);
 
     await it.c.post(`/api/users/${u.id}/lock`).send({ reason: 'Rà soát theo yêu cầu GM' }).expect(201);
