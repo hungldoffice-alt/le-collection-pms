@@ -41,10 +41,15 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const resolver = React.useRef<((r: ConfirmResult) => void) | null>(null);
 
   const ask = React.useCallback((o: ConfirmOptions) => {
-    setReason('');
-    setTyped('');
-    setOpts(o);
-    return new Promise<ConfirmResult>((res) => { resolver.current = res; });
+    const promise = new Promise<ConfirmResult>((res) => { resolver.current = res; });
+    // Mở hộp bằng cập nhật thường, không theo transition của nơi gọi: gọi ask() bên trong startTransition
+    // (vd nút Nhận phòng ở Quầy lễ tân) thì React giữ cập nhật transition, hộp không hiện và nút treo ở trạng thái chờ.
+    queueMicrotask(() => {
+      setReason('');
+      setTyped('');
+      setOpts(o);
+    });
+    return promise;
   }, []);
   const close = (r: ConfirmResult) => {
     resolver.current?.(r);
