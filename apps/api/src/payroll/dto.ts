@@ -8,6 +8,10 @@ export class ComputePayrollDto {
 }
 export class PayrollLineDto {
   @Matches(/^\d{1,12}$/) bonus: string;
+  /** trừ tạm ứng (đ) */
+  @IsOptional() @Matches(/^\d{1,12}$/) advance?: string;
+  /** cộng bù / truy lĩnh (đ, có thể âm khi truy thu) */
+  @IsOptional() @Matches(/^-?\d{1,12}$/) adjustment?: string;
   @IsOptional() @IsString() @MaxLength(200) note?: string;
 }
 export class PayPayrollDto {
@@ -19,4 +23,11 @@ export class CancelPayrollDto {
 }
 export class PayrollSettingsDto {
   @IsObject() config: Record<string, unknown>;
+}
+export class ImportPayrollDto {
+  @Matches(MONTH) month: string;
+  /** mặc định xem trước; 'false' mới ghi */
+  @IsOptional() @IsIn(['true', 'false']) dryRun?: string;
+  /** 'true': tính BH bắt buộc cho mọi nhân viên chính thức, kể cả dòng file ghi Bảo hiểm = Không */
+  @IsOptional() @IsIn(['true', 'false']) insureAllOfficial?: string;
 }

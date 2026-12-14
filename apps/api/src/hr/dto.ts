@@ -85,6 +85,8 @@ export class AllowanceDto {
   @Matches(MONEY) amount: string;
   /** Phụ cấp chịu thuế TNCN (ăn ca trong mức, điện thoại theo quy chế… có thể không chịu thuế) */
   @IsBoolean() taxable: boolean;
+  /** 15/12: số tiền là đơn giá mỗi công (vd ăn trưa 30.000 đ/công) */
+  @IsOptional() @IsBoolean() perDay?: boolean;
 }
 
 export class ContractDto {
@@ -96,6 +98,8 @@ export class ContractDto {
   @Matches(MONEY) insuranceSalary: string;
   @IsOptional() @IsArray() @ArrayMaxSize(20) @ValidateNested({ each: true }) @Type(() => AllowanceDto) allowances?: AllowanceDto[];
   @IsOptional() @IsInt() @Min(1) @Max(31) workDaysPerMonth?: number;
+  /** 15/12: MONTHLY lương tháng; DAILY công nhật (lương HĐ = đơn giá một công) */
+  @IsOptional() @IsIn(['MONTHLY', 'DAILY']) payBasis?: 'MONTHLY' | 'DAILY';
   @IsOptional() @IsString() @MaxLength(300) note?: string;
 }
 

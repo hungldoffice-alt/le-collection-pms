@@ -7,7 +7,9 @@ import { AuditService } from '../common/audit.service';
 import { assertMakerChecker } from '../common/maker-checker';
 import { monthBounds, WorkforceService } from '../hr/workforce.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
-import { computeLine, DEFAULT_CONFIG, type LineInput, type PayrollConfig } from './calc';
+import { applyStatutory, COMPANY_KEYS, computeLine, DEFAULT_CONFIG, STATUTORY_KEYS, statutoryWarnings, type LineInput, type PayrollConfig } from './calc';
+import { norm, parsePayrollSheet, type CellValue, type ImportedRow } from './import';
+import ExcelJS from 'exceljs';
 
 /** Xem bảng lương: quản lý, kế toán, nhân sự. Lập: kế toán, nhân sự, quản lý. Duyệt, chi, huỷ: kế toán, quản lý. */
 export const PAY_VIEW: Role[] = [Role.MANAGER, Role.ACCOUNTANT, Role.HR];
@@ -29,6 +31,12 @@ export class PayrollService {
 
   // ------------------------------------------------------------ tham số
 
+  /** Tham số + nhóm (luật định / công ty) + cảnh báo lệch quy định nhà nước */
+  async settingsView() {
+    const cfg = await this.settings();
+    return { ...cfg, groups: { statutory: STATUTORY_KEYS, company: COMPANY_KEYS }, warnings: statutoryWarnings(cfg) };
+  }
+
   async settings(): Promise<PayrollConfig> {
     const s = await this.prisma.payrollSetting.findUnique({ where: { id: 'DEFAULT' } });
     return { ...DEFAULT_CONFIG, ...((s?.config ?? {}) as Partial<PayrollConfig>) };
@@ -36,7 +44,10 @@ export class PayrollService {
 
   async updateSettings(patch: Partial<PayrollConfig>, u: AuthUser) {
     const before = await this.settings();
-    const cfg = { ...before, ...patch } as PayrollConfig;
+    // chỉ nhận khoá tham số đã biết (bỏ groups, warnings… từ màn hình gửi lại)
+    const known = new Set<string>([...Object.keys(DEFAULT_CONFIG), 'nightRateBp']);
+    const clean = Object.fromEntries(Object.entries(patch).filter(([k]) => known.has(k))) as Partial<PayrollConfig>;
+    const cfg = { ...before, ...clean } as PayrollConfig;
     validateConfig(cfg);
     const accts = Object.values(cfg.expenseAccounts);
     const found = await this.prisma.ledgerAccount.findMany({ where: { code: { in: accts }, isPostable: true, isActive: true } });
@@ -76,14 +87,15 @@ export class PayrollService {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'payroll:' + propertyId + ':' + month}))`;
       const live = await tx.payrollRun.findFirst({ where: { propertyId, month, status: { not: PayrollStatus.CANCELLED } }, include: { lines: true } });
       if (live && live.status !== PayrollStatus.DRAFT) throw new ConflictException('Bảng lương tháng này đã duyệt; huỷ bảng cũ trước khi lập lại');
-      const keep = new Map((live?.lines ?? []).map((l) => [l.employeeId, { bonus: l.bonus, note: l.note }]));
+      if (live?.source === 'IMPORT') throw new ConflictException('Bảng lương tháng này nhập từ file Excel; huỷ bảng nháp đó trước khi tính theo bảng công');
+      const keep = new Map((live?.lines ?? []).map((l) => [l.employeeId, { bonus: l.bonus, note: l.note, advance: l.advance, adjustment: l.adjustment }]));
       const run = live
         ? await tx.payrollRun.update({ where: { id: live.id }, data: { config: cfg as object, computedAt: new Date(), createdBy: u.username } })
         : await tx.payrollRun.create({ data: { propertyId, month, config: cfg as object, createdBy: u.username } });
       await tx.payrollLine.deleteMany({ where: { runId: run.id } });
       for (const inp of inputs) {
         const k = keep.get(inp.employeeId);
-        await tx.payrollLine.create({ data: lineData(run.id, { ...inp, bonus: k?.bonus ?? 0n }, cfg, k?.note ?? null) });
+        await tx.payrollLine.create({ data: lineData(run.id, { ...inp, bonus: k?.bonus ?? 0n, advance: k?.advance ?? 0n, adjustment: k?.adjustment ?? 0n }, cfg, k?.note ?? null) });
       }
       const res = await this.totals(tx, run.id);
       await this.audit.log(tx, { actor: u.username, propertyId, action: live ? 'payroll.recompute' : 'payroll.create', entity: 'payroll_run', entityId: run.id, after: { month, lines: inputs.length, gross: res.gross.toString(), net: res.net.toString() } });
@@ -92,18 +104,21 @@ export class PayrollService {
   }
 
   /** Sửa thưởng / ghi chú một phiếu lương (bảng nháp), tính lại phiếu. */
-  async setLine(lineId: string, bonus: bigint, note: string | null, u: AuthUser) {
+  async setLine(lineId: string, bonus: bigint, note: string | null, u: AuthUser, extra: { advance?: bigint; adjustment?: bigint } = {}) {
     const line = await this.prisma.payrollLine.findUnique({ where: { id: lineId }, include: { run: true } });
     if (!line) throw new NotFoundException('Không có phiếu lương');
     this.guard(u, PAY_EDIT, line.run.propertyId);
     if (line.run.status !== PayrollStatus.DRAFT) throw new ConflictException('Chỉ sửa được bảng lương nháp');
+    if (line.run.source === 'IMPORT') throw new ConflictException('Bảng lương nhập từ file: sửa trong file Excel rồi nhập lại');
     const { inputs } = await this.inputs(line.run.propertyId, line.run.month, line.run.config as unknown as PayrollConfig);
     const inp = inputs.find((i) => i.employeeId === line.employeeId);
     if (!inp) throw new ConflictException('Nhân viên không còn trong bảng công tháng này; hãy tính lại bảng lương');
     return this.prisma.$transaction(async (tx) => {
-      const data = lineData(line.runId, { ...inp, bonus }, line.run.config as unknown as PayrollConfig, note);
+      const advance = extra.advance ?? line.advance;
+      const adjustment = extra.adjustment ?? line.adjustment;
+      const data = lineData(line.runId, { ...inp, bonus, advance, adjustment }, line.run.config as unknown as PayrollConfig, note);
       await tx.payrollLine.update({ where: { id: lineId }, data });
-      await this.audit.log(tx, { actor: u.username, propertyId: line.run.propertyId, action: 'payroll.line', entity: 'payroll_line', entityId: lineId, before: { bonus: line.bonus.toString(), note: line.note }, after: { bonus: bonus.toString(), note, runId: line.runId } });
+      await this.audit.log(tx, { actor: u.username, propertyId: line.run.propertyId, action: 'payroll.line', entity: 'payroll_line', entityId: lineId, before: { bonus: line.bonus.toString(), advance: line.advance.toString(), adjustment: line.adjustment.toString(), note: line.note }, after: { bonus: bonus.toString(), advance: advance.toString(), adjustment: adjustment.toString(), note, runId: line.runId } });
       return this.totals(tx, line.runId);
     });
   }
@@ -119,7 +134,7 @@ export class PayrollService {
     const editors = await this.prisma.auditLog.findMany({
       where: {
         OR: [
-          { action: { in: ['payroll.create', 'payroll.recompute'] }, entityId: run.id },
+          { action: { in: ['payroll.create', 'payroll.recompute', 'payroll.import'] }, entityId: run.id },
           { action: 'payroll.line', entityId: { in: run.lines.map((l) => l.id) } },
           { action: 'payroll.line', after: { path: ['runId'], equals: run.id } },
         ],
@@ -129,27 +144,32 @@ export class PayrollService {
     });
     const makers = [run.createdBy, ...editors.map((e) => e.actor)];
     assertMakerChecker(makers, u.username, 'PAYROLL_APPROVE', 'tài khoản này đã tính hoặc sửa bảng lương, cần một người khác có quyền duyệt thực hiện.');
-    const ts = await this.prisma.timesheetPeriod.findUnique({ where: { propertyId_month: { propertyId: run.propertyId, month: run.month } } });
-    if (!ts?.lockedAt) throw new ConflictException('Bảng công tháng này đã mở khoá; khoá lại và tính lại bảng lương');
-    if (ts.lockedAt > run.computedAt) throw new ConflictException('Bảng công đã khoá lại sau khi tính lương; hãy tính lại bảng lương trước khi duyệt');
+    // bảng nhập từ file: ngày công đã chốt trong file (kỳ công của công ty), không phụ thuộc bảng công PMS
+    if (run.source !== 'IMPORT') {
+      const ts = await this.prisma.timesheetPeriod.findUnique({ where: { propertyId_month: { propertyId: run.propertyId, month: run.month } } });
+      if (!ts?.lockedAt) throw new ConflictException('Bảng công tháng này đã mở khoá; khoá lại và tính lại bảng lương');
+      if (ts.lockedAt > run.computedAt) throw new ConflictException('Bảng công đã khoá lại sau khi tính lương; hãy tính lại bảng lương trước khi duyệt');
+    }
     const L = run.lines;
     const label = `Lương T${run.month.slice(5)}/${run.month.slice(0, 4)}`;
     const byAcct = new Map<string, { cost: bigint; er: bigint }>();
     for (const l of L) {
       const a = byAcct.get(l.expenseAccount) ?? { cost: 0n, er: 0n };
-      a.cost += l.gross - l.scAmount;
+      a.cost += l.gross - l.scAmount + l.adjustment + l.rounding;
       a.er += l.erSi + l.erHi + l.erUi + l.erUnion;
       byAcct.set(l.expenseAccount, a);
     }
-    const cost = sum(L, (l) => l.gross - l.scAmount);
+    const cost = sum(L, (l) => l.gross - l.scAmount + l.adjustment + l.rounding);
     const lines = [
-      ...[...byAcct].map(([account, a]) => ({ account, debit: a.cost, description: `${label}: lương, phụ cấp, làm thêm, thưởng` })),
+      ...[...byAcct].map(([account, a]) => ({ account, debit: a.cost, description: `${label}: lương, phụ cấp, làm thêm, thưởng${L.some((l) => l.adjustment !== 0n) ? ', cộng bù' : ''}` })),
       { account: '334', credit: cost, description: `${label}: phải trả người lao động` },
       { account: '334', debit: sum(L, (l) => l.empSi + l.empHi + l.empUi + l.pit), description: `${label}: khấu trừ BH, thuế TNCN` },
       { account: '3383', credit: sum(L, (l) => l.empSi), description: 'BHXH người lao động 8%' },
       { account: '3384', credit: sum(L, (l) => l.empHi), description: 'BHYT người lao động 1,5%' },
       { account: '3386', credit: sum(L, (l) => l.empUi), description: 'BHTN người lao động 1%' },
       { account: '3335', credit: sum(L, (l) => l.pit), description: 'Thuế TNCN khấu trừ' },
+      { account: '334', debit: sum(L, (l) => l.advance), description: `${label}: trừ tạm ứng` },
+      { account: '141', credit: sum(L, (l) => l.advance), description: 'Thu hồi tạm ứng qua lương' },
       ...[...byAcct].map(([account, a]) => ({ account, debit: a.er, description: `${label}: BH, KPCĐ doanh nghiệp đóng` })),
       { account: '3383', credit: sum(L, (l) => l.erSi), description: 'BHXH doanh nghiệp' },
       { account: '3384', credit: sum(L, (l) => l.erHi), description: 'BHYT doanh nghiệp' },
@@ -219,6 +239,103 @@ export class PayrollService {
     });
   }
 
+  /**
+   * 15/12/2026: nhập bảng lương từ file Excel của công ty, giữ nguyên số tiền trong file.
+   * Ghép nhân viên theo mã (toàn chuỗi), tách thành bảng lương nháp theo cơ sở trả lương của nhân viên.
+   * dryRun: chỉ đọc và báo trước, không ghi. Ghi thật: thay bảng nháp cùng tháng (nếu có); bảng đã duyệt thì từ chối.
+   * Người nhập là người lập (kiểm soát hai người: không tự duyệt được).
+   */
+  async importFile(month: string, fileName: string, buf: Buffer, dryRun: boolean, u: AuthUser, opts: { insureAllOfficial?: boolean } = {}) {
+    const parsed = await readPayrollWorkbook(buf);
+    const codes = parsed.rows.map((r) => r.code);
+    const emps = codes.length
+      ? await this.prisma.employee.findMany({ where: { code: { in: codes } }, select: { id: true, code: true, fullName: true, propertyId: true, department: true, bankAccount: true, dependents: true } })
+      : [];
+    const cfg = await this.settings();
+    const unmatched = parsed.rows.filter((r) => !emps.some((e) => e.code === r.code)).map((r) => ({ row: r.row, code: r.code, fullName: r.fullName, unit: r.unit }));
+    const groups = new Map<string, { emp: (typeof emps)[number]; r: ImportedRow }[]>();
+    for (const r of parsed.rows) {
+      const emp = emps.find((e) => e.code === r.code);
+      if (!emp) continue;
+      const g = groups.get(emp.propertyId) ?? [];
+      g.push({ emp, r });
+      groups.set(emp.propertyId, g);
+    }
+    // phần luật định do PMS tính (BH, KPCĐ, thuế TNCN, bù tăng ca), thực lĩnh làm tròn nghìn như file
+    const icfg: PayrollConfig = { ...cfg, roundNetTo: cfg.roundNetTo || 1000 };
+    const built = new Map<string, Prisma.PayrollLineUncheckedCreateInput & { fileNet: bigint; otTopUp: bigint }>();
+    for (const [pid, xs] of groups) {
+      const region = cfg.propertyRegion[pid] ?? cfg.propertyRegion.default ?? 'II';
+      for (const { emp, r } of xs) built.set(r.code, importedLine('', emp, r, icfg, region, !!opts.insureAllOfficial));
+    }
+    const errors = [...parsed.errors];
+    const denied = [...groups.keys()].filter((pid) => !can(u, PAY_EDIT, pid));
+    if (denied.length) errors.push(`Không có quyền lập bảng lương ở cơ sở: ${denied.join(', ')}`);
+    const live = await this.prisma.payrollRun.findMany({ where: { propertyId: { in: [...groups.keys()] }, month, status: { not: PayrollStatus.CANCELLED } }, select: { propertyId: true, status: true, source: true, _count: { select: { lines: true } } } });
+    for (const l of live) if (l.status !== PayrollStatus.DRAFT) errors.push(`Bảng lương ${month} của ${l.propertyId} đã duyệt; huỷ bảng đó trước khi nhập lại`);
+    const tot = (xs: { r: ImportedRow }[], f: (r: ImportedRow) => bigint) => xs.reduce((s, x) => s + f(x.r), 0n).toString();
+    const totB = (xs: { r: ImportedRow }[], f: (l: NonNullable<ReturnType<typeof built.get>>) => bigint) => xs.reduce((s, x) => s + f(built.get(x.r.code)!), 0n).toString();
+    const big = (v: unknown) => (v as bigint) ?? 0n;
+    const preview = {
+      month,
+      fileName,
+      title: parsed.title,
+      sheet: parsed.sheet,
+      properties: [...groups].map(([propertyId, xs]) => {
+        const l = live.find((x) => x.propertyId === propertyId);
+        return {
+          propertyId,
+          lines: xs.length,
+          fileGross: tot(xs, (r) => r.gross),
+          fileNet: tot(xs, (r) => r.net),
+          gross: totB(xs, (l) => big(l.gross)),
+          net: totB(xs, (l) => big(l.net)),
+          insurance: totB(xs, (l) => big(l.empSi) + big(l.empHi) + big(l.empUi)),
+          employerCost: totB(xs, (l) => big(l.erSi) + big(l.erHi) + big(l.erUi) + big(l.erUnion)),
+          pit: totB(xs, (l) => big(l.pit)),
+          otTopUp: totB(xs, (l) => l.otTopUp),
+          advance: tot(xs, (r) => r.advance),
+          missingBank: xs.filter((x) => !x.emp.bankAccount && x.r.net > 0n).length,
+          replaces: l ? { status: l.status, source: l.source, lines: l._count.lines } : null,
+        };
+      }),
+      lines: parsed.rows.filter((r) => built.has(r.code)).map((r) => {
+        const l = built.get(r.code)!;
+        return { code: r.code, fullName: r.fullName, kind: r.kind, insured: r.insured, insuredByPms: big(l.empSi) > 0n, fileNet: r.net.toString(), otTopUp: l.otTopUp.toString(), insurance: (big(l.empSi) + big(l.empHi) + big(l.empUi)).toString(), pit: big(l.pit).toString(), pitMethod: l.pitMethod, net: big(l.net).toString() };
+      }),
+      // nhân viên chính thức mà file ghi không đóng BH: luật bắt buộc với HĐ từ đủ 1 tháng (Luật BHXH 2024)
+      uninsuredOfficial: parsed.rows.filter((r) => built.has(r.code) && kindOf(r) === 'OFFICIAL' && big(built.get(r.code)!.empSi) === 0n).map((r) => r.code),
+      insureAllOfficial: !!opts.insureAllOfficial,
+      unmatched,
+      empty: parsed.empty,
+      errors,
+      totals: { lines: parsed.rows.length, fileGross: parsed.rows.reduce((s, r) => s + r.gross, 0n).toString(), fileNet: parsed.rows.reduce((s, r) => s + r.net, 0n).toString(), net: [...built.values()].reduce((s, l) => s + big(l.net), 0n).toString() },
+    };
+    if (dryRun) return { ...preview, imported: false };
+    if (errors.length) throw new BadRequestException(errors.slice(0, 10).join('; '));
+    if (unmatched.length) throw new BadRequestException(`Chưa có hồ sơ nhân viên mã: ${unmatched.map((x) => x.code).join(', ')}. Tạo hồ sơ ở mục Nhân sự (đúng mã) rồi nhập lại.`);
+    if (!groups.size) throw new BadRequestException('Không có dòng lương nào để nhập');
+    const runs: { propertyId: string; id: string; lines: number; net: string }[] = [];
+    await this.prisma.$transaction(async (tx) => {
+      for (const [propertyId, xs] of groups) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'payroll:' + propertyId + ':' + month}))`;
+        const cur = await tx.payrollRun.findFirst({ where: { propertyId, month, status: { not: PayrollStatus.CANCELLED } } });
+        if (cur && cur.status !== PayrollStatus.DRAFT) throw new ConflictException(`Bảng lương ${month} của ${propertyId} đã duyệt`);
+        const data = { config: icfg as object, computedAt: new Date(), createdBy: u.username, source: 'IMPORT', sourceFile: fileName.slice(0, 200) };
+        const run = cur ? await tx.payrollRun.update({ where: { id: cur.id }, data }) : await tx.payrollRun.create({ data: { propertyId, month, ...data } });
+        await tx.payrollLine.deleteMany({ where: { runId: run.id } });
+        for (const { r } of xs) {
+          const { fileNet: _f, otTopUp: _o, ...data } = built.get(r.code)!;
+          await tx.payrollLine.create({ data: { ...data, runId: run.id } });
+        }
+        const res = await this.totals(tx, run.id);
+        await this.audit.log(tx, { actor: u.username, propertyId, action: 'payroll.import', entity: 'payroll_run', entityId: run.id, after: { month, file: fileName, lines: xs.length, gross: res.gross.toString(), net: res.net.toString(), replaced: cur ? cur.source : null } });
+        runs.push({ propertyId, id: run.id, lines: xs.length, net: res.net.toString() });
+      }
+    });
+    return { ...preview, imported: true, runs };
+  }
+
   /** File chuyển khoản lương (CSV UTF-8 có BOM): STT, mã NV, họ tên, ngân hàng, số TK, số tiền, nội dung. */
   async bankFile(id: string, u: AuthUser) {
     const run = await this.get(id, u);
@@ -275,6 +392,13 @@ export class PayrollService {
       this.prisma.scPeriod.findUnique({ where: { propertyId_month: { propertyId, month } }, include: { entries: true } }),
     ]);
     const region = cfg.propertyRegion[propertyId] ?? cfg.propertyRegion.default ?? 'II';
+    // công làm ngày lễ (theo danh sách ngày lễ trong tham số): tách khỏi công thường, trả theo hệ số ngày lễ
+    const { from, to } = monthBounds(month);
+    const hol = (cfg.holidays ?? []).filter((d) => d >= from && d <= to);
+    const holAtt = hol.length
+      ? await this.prisma.attendance.findMany({ where: { propertyId, employeeId: { in: ids }, date: { in: hol.map((d) => toDbDate(d as IsoDate)) } }, select: { employeeId: true, workDays: true } })
+      : [];
+    const holDays = (id: string) => holAtt.filter((a) => a.employeeId === id).reduce((s, a) => s + Number(a.workDays), 0);
     const inputs: (LineInput & { employeeId: string; contractId: string | null; department: string; expenseAccount: string; baseSalary: bigint })[] = [];
     const skipped: { code: string; fullName: string; reason: string }[] = [];
     for (const r of ts.rows) {
@@ -284,7 +408,7 @@ export class PayrollService {
         skipped.push({ code: r.employee.code, fullName: r.employee.fullName, reason: 'Chưa có hợp đồng lao động' });
         continue;
       }
-      const allowances = ((c?.allowances ?? []) as { code: string; name: string; amount: string; taxable: boolean }[]).map((a) => ({ ...a, amount: BigInt(a.amount) }));
+      const allowances = ((c?.allowances ?? []) as { code: string; name: string; amount: string; taxable: boolean; perDay?: boolean }[]).map((a) => ({ ...a, amount: BigInt(a.amount) }));
       inputs.push({
         employeeId: r.employee.id,
         contractId: c?.id ?? null,
@@ -292,10 +416,12 @@ export class PayrollService {
         // văn phòng điều hành (HQ_*) chưa cài TK riêng thì vào chi phí quản lý như bộ phận ADMIN
         expenseAccount: cfg.expenseAccounts[r.employee.department] ?? (isHqDept(r.employee.department) ? cfg.expenseAccounts.ADMIN : undefined) ?? cfg.expenseAccounts.default,
         contractType: c?.type ?? null,
+        payBasis: c?.payBasis === 'DAILY' ? 'DAILY' : 'MONTHLY',
         baseSalary: c?.baseSalary ?? 0n,
         insuranceSalary: c?.insuranceSalary ?? 0n,
         stdDays: c?.workDaysPerMonth ?? 26,
-        workDays: r.workDays,
+        workDays: Math.max(0, r.workDays - holDays(r.employee.id)),
+        holidayDays: holDays(r.employee.id),
         paidLeave: r.paidLeave,
         otHours: r.otHours,
         nightHours: r.nightHours,
@@ -330,10 +456,122 @@ function lineData(
     paidLeave: D(i.paidLeave),
     otHours: D(i.otHours),
     nightHours: D(i.nightHours ?? 0),
+    holidayDays: D(i.holidayDays ?? 0),
     bonus: i.bonus,
     note,
     ...r,
   };
+}
+
+/** Đọc workbook: sheet có tên "Bảng lương" (không có thì sheet đầu tiên có cột "Mã nhân viên"), lấy kết quả công thức đã lưu trong file. */
+export async function readPayrollWorkbook(buf: Buffer) {
+  const wb = new ExcelJS.Workbook();
+  try {
+    await wb.xlsx.load(buf as unknown as ArrayBuffer);
+  } catch {
+    throw new BadRequestException('Không đọc được file. Hãy lưu bảng lương dạng .xlsx rồi tải lên lại.');
+  }
+  const value = (v: ExcelJS.CellValue): CellValue => {
+    if (v === null || v === undefined) return null;
+    if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' || v instanceof Date) return v;
+    if (typeof v === 'object') {
+      if ('result' in v) return value((v as { result?: ExcelJS.CellValue }).result ?? null);
+      if ('richText' in v) return (v as ExcelJS.CellRichTextValue).richText.map((t) => t.text).join('');
+      if ('text' in v) return String((v as { text: unknown }).text);
+      if ('error' in v) return null;
+    }
+    return null;
+  };
+  const grid = (ws: ExcelJS.Worksheet) => {
+    const g: CellValue[][] = [];
+    ws.eachRow({ includeEmpty: true }, (row, r) => {
+      const a: CellValue[] = [];
+      row.eachCell({ includeEmpty: true }, (c, i) => {
+        a[i - 1] = value(c.value);
+      });
+      g[r - 1] = a;
+    });
+    for (let i = 0; i < g.length; i++) g[i] ??= [];
+    return g;
+  };
+  const sheets = wb.worksheets;
+  const named = sheets.find((w) => norm(w.name).startsWith('bang luong'));
+  const order = named ? [named, ...sheets.filter((w) => w !== named)] : sheets;
+  let first: ReturnType<typeof parsePayrollSheet> | null = null;
+  for (const ws of order) {
+    const p = parsePayrollSheet(ws.name, grid(ws));
+    if (p.rows.length || (p.errors.length && !p.errors[0].startsWith('Không thấy cột'))) return p;
+    first ??= p;
+  }
+  return first ?? parsePayrollSheet('', []);
+}
+
+/** Phân loại trong file → loại tính thuế, BH */
+const kindOf = (r: ImportedRow): 'OFFICIAL' | 'PROBATION' | 'DAILY' => {
+  const k = norm(r.kind);
+  return k.includes('cong nhat') ? 'DAILY' : k.includes('thu viec') || k.includes('thoi vu') ? 'PROBATION' : 'OFFICIAL';
+};
+
+/** Phiếu lương từ một dòng file: thu nhập theo file, phần luật định PMS tự tính (applyStatutory) */
+function importedLine(runId: string, emp: { id: string; department: string; dependents: number }, r: ImportedRow, cfg: PayrollConfig, region: string, insureAllOfficial: boolean) {
+  const D = (n: number) => new Prisma.Decimal(n);
+  const allowances = [
+    { code: 'LUNCH', name: 'Phụ cấp ăn trưa', amount: r.lunch.toString(), taxable: false },
+    { code: 'OTHER', name: 'Phụ cấp, hỗ trợ', amount: r.allowance.toString(), taxable: true },
+  ].filter((a) => a.amount !== '0');
+  const kind = kindOf(r);
+  // làm ngày lễ x3: phần trên 100% lương ngày không chịu thuế TNCN
+  const holidayExempt = (r.holidayPay * 2n) / 3n;
+  const st = applyStatutory({ kind, insured: r.insured || (insureAllOfficial && kind === 'OFFICIAL'), baseSalary: r.baseSalary, stdDays: r.stdDays, otHours: r.otHours, otPay: r.otPay, gross: r.gross, exempt: r.lunch + holidayExempt, advance: r.advance, adjustment: r.adjustment, dependents: emp.dependents, region }, cfg);
+  const note = [
+    kind !== 'OFFICIAL' ? r.kind : '',
+    st.otTopUp > 0n ? `gồm bù tăng ca lên ${(cfg.otRateBp / 100).toLocaleString('vi-VN')}%: ${st.otTopUp.toLocaleString('vi-VN')} đ` : '',
+    r.note ?? '',
+  ].filter(Boolean).join('; ').slice(0, 200) || null;
+  const line: Prisma.PayrollLineUncheckedCreateInput = {
+    runId,
+    employeeId: emp.id,
+    contractId: null,
+    department: emp.department,
+    expenseAccount: cfg.expenseAccounts[emp.department] ?? (isHqDept(emp.department) ? cfg.expenseAccounts.ADMIN : undefined) ?? cfg.expenseAccounts.default,
+    baseSalary: r.baseSalary,
+    insuranceSalary: st.insuranceSalary,
+    stdDays: D(r.stdDays),
+    workDays: D(r.paidDays),
+    paidLeave: D(0),
+    salary: r.salary,
+    allowances,
+    allowanceTaxable: r.allowance,
+    allowanceExempt: r.lunch,
+    otHours: D(r.otHours),
+    otPay: st.otPay,
+    otExempt: st.otExempt,
+    nightHours: D(0),
+    nightPay: 0n,
+    holidayDays: D(r.holidayDays),
+    holidayPay: r.holidayPay,
+    bonus: r.bonus,
+    scAmount: 0n,
+    gross: st.gross,
+    empSi: st.empSi,
+    empHi: st.empHi,
+    empUi: st.empUi,
+    taxableIncome: st.taxableIncome,
+    familyDeduction: st.familyDeduction,
+    assessable: st.assessable,
+    pitMethod: st.pitMethod,
+    pit: st.pit,
+    adjustment: r.adjustment,
+    advance: r.advance,
+    rounding: st.rounding,
+    net: st.net,
+    erSi: st.erSi,
+    erHi: st.erHi,
+    erUi: st.erUi,
+    erUnion: st.erUnion,
+    note,
+  };
+  return { ...line, fileNet: r.net, otTopUp: st.otTopUp };
 }
 
 function validateConfig(c: PayrollConfig) {
@@ -353,6 +591,10 @@ function validateConfig(c: PayrollConfig) {
   for (const [k, v] of Object.entries(c.employer ?? {})) bp(v, `Tỷ lệ DN ${k}`);
   bp(c.flatRateBp, 'Thuế suất khấu trừ');
   bp(c.otRateBp, 'Hệ số làm thêm');
+  if (c.holidayRateBp !== undefined) bp(c.holidayRateBp, 'Hệ số làm ngày lễ');
+  if (c.roundNetTo !== undefined && (!Number.isInteger(c.roundNetTo) || c.roundNetTo < 0 || c.roundNetTo > 100000)) throw new BadRequestException('Làm tròn thực lĩnh không hợp lệ');
+  if (c.payBeyondStd !== undefined && typeof c.payBeyondStd !== 'boolean') throw new BadRequestException('Trả công vượt chuẩn không hợp lệ');
+  if (c.holidays !== undefined && (!Array.isArray(c.holidays) || c.holidays.length > 60 || c.holidays.some((d) => typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)))) throw new BadRequestException('Danh sách ngày lễ không hợp lệ (YYYY-MM-DD)');
   if (c.nightRateBp !== undefined) bp(c.nightRateBp, 'Phụ cấp làm đêm');
   if (!Number.isInteger(c.capMultiple) || c.capMultiple < 1 || c.capMultiple > 100) throw new BadRequestException('Bội số trần bảo hiểm không hợp lệ');
   if (!Number.isInteger(c.hoursPerDay) || c.hoursPerDay < 1 || c.hoursPerDay > 12) throw new BadRequestException('Giờ mỗi ngày không hợp lệ');

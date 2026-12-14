@@ -46,22 +46,26 @@ export function ComputeButton({ pid, month, again }: { pid: string; month: strin
 }
 
 /** Nhập thưởng, ghi chú cho một phiếu lương nháp */
-export function BonusDialog({ id, name, bonus, note: n0 }: { id: string; name: string; bonus: string; note: string | null }) {
+export function BonusDialog({ id, name, bonus, note: n0, advance = '0', adjustment = '0' }: { id: string; name: string; bonus: string; note: string | null; advance?: string; adjustment?: string }) {
   const [open, setOpen] = useState(false);
   const [b, setB] = useState(bonus === '0' ? '' : bonus);
+  const [adv, setAdv] = useState(advance === '0' ? '' : advance);
+  const [adj, setAdj] = useState(adjustment === '0' ? '' : adjustment);
   const [n, setN] = useState(n0 ?? '');
   const { go, pending, note, setErr } = useAct();
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); setErr(''); }}>
-      <DialogTrigger className={ui.small}>Thưởng</DialogTrigger>
+      <DialogTrigger className={ui.small}>Thưởng, tạm ứng</DialogTrigger>
       <DialogContent>
         <DialogHeader><DialogTitle>Thưởng: {name}</DialogTitle><DialogDescription>Thưởng chịu thuế TNCN, cộng vào phiếu lương tháng này. Tính lại bảng lương vẫn giữ số đã nhập.</DialogDescription></DialogHeader>
         <div className="grid gap-3 text-sm">
           <label className="space-y-1">Tiền thưởng (đ)<input className={ui.input} inputMode="numeric" value={b} onChange={(e) => setB(digits(e.target.value))} placeholder="0" /></label>
+          <label className="space-y-1">Trừ tạm ứng (đ)<input className={ui.input} inputMode="numeric" value={adv} onChange={(e) => setAdv(digits(e.target.value))} placeholder="0" /><span className="block text-xs text-muted-foreground">Trừ vào thực lĩnh, ghi Nợ 334 / Có 141 khi duyệt.</span></label>
+          <label className="space-y-1">Cộng bù, truy lĩnh (đ)<input className={ui.input} inputMode="numeric" value={adj} onChange={(e) => setAdj(e.target.value.replace(/[^\d-]/g, '').replace(/(?!^)-/g, ''))} placeholder="0" /><span className="block text-xs text-muted-foreground">Cộng sau thuế vào thực lĩnh; số âm là truy thu.</span></label>
           <label className="space-y-1">Ghi chú<input className={ui.input} value={n} onChange={(e) => setN(e.target.value)} maxLength={200} placeholder="Thưởng doanh số tháng" /></label>
         </div>
         {note}
-        <DialogFooter><button className={ui.primary} disabled={pending} onClick={() => go(() => setPayrollLine(id, b || '0', n), () => setOpen(false))}>Lưu</button></DialogFooter>
+        <DialogFooter><button className={ui.primary} disabled={pending} onClick={() => go(() => setPayrollLine(id, b || '0', n, adv || '0', adj && adj !== '-' ? adj : '0'), () => setOpen(false))}>Lưu</button></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -137,7 +141,12 @@ export function SettingsDialog({ cfg, props }: { cfg: PayrollConfig; props: Prop
           {props.map((p) => <label key={p.id} className="space-y-1">Vùng: {p.name}<select className={ui.input} value={f.propertyRegion[p.id] ?? ''} onChange={(e) => { const pr = { ...f.propertyRegion }; if (e.target.value) pr[p.id] = e.target.value; else delete pr[p.id]; setF({ ...f, propertyRegion: pr }); }}><option value="">Theo mặc định (vùng {f.propertyRegion.default ?? 'II'})</option>{['I', 'II', 'III', 'IV'].map((r) => <option key={r} value={r}>Vùng {r}</option>)}</select></label>)}
           {pct(f.employee.si, (v) => setF((x) => ({ ...x, employee: { ...x.employee, si: v } })), 'BHXH người lao động (%)')}
           {pct(f.employer.si, (v) => setF((x) => ({ ...x, employer: { ...x.employer, si: v } })), 'BHXH doanh nghiệp (%)')}
-          {pct(f.otRateBp, (v) => setF((x) => ({ ...x, otRateBp: v })), 'Lương làm thêm (% lương giờ)')}
+          {pct(f.otRateBp, (v) => setF((x) => ({ ...x, otRateBp: v })), 'Lương làm thêm (% lương giờ, luật: ít nhất 150)')}
+          {pct(f.holidayRateBp ?? 30000, (v) => setF((x) => ({ ...x, holidayRateBp: v })), 'Lương làm ngày lễ (% lương ngày, luật: ít nhất 300)')}
+          <label className="space-y-1 sm:col-span-2">Ngày lễ, tết trong năm (mỗi ngày dd/mm/yyyy, cách nhau dấu phẩy)<input className={ui.input} defaultValue={(f.holidays ?? []).map((d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`).join(', ')} onChange={(e) => { const days = e.target.value.split(/[,;\s]+/).map((t) => t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)).filter((m): m is RegExpMatchArray => !!m).map((m) => `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`); setF((x) => ({ ...x, holidays: days })); }} placeholder="01/01/2027, 16/02/2027" /></label>
+          <div className="text-xs font-medium text-muted-foreground sm:col-span-2">Chính sách của công ty</div>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={!!f.payBeyondStd} onChange={(e) => setF({ ...f, payBeyondStd: e.target.checked })} />Trả lương cả công làm vượt công chuẩn</label>
+          <label className="space-y-1">Làm tròn thực lĩnh<select className={ui.input} value={String(f.roundNetTo ?? 0)} onChange={(e) => setF({ ...f, roundNetTo: Number(e.target.value) })}><option value="0">Không làm tròn</option><option value="1000">Đến nghìn đồng</option><option value="10000">Đến chục nghìn đồng</option></select></label>
           <label className="flex items-center gap-2 self-end"><input type="checkbox" checked={f.includeSc} onChange={(e) => setF({ ...f, includeSc: e.target.checked })} />Đưa phí phục vụ đã chia vào phiếu lương</label>
           {[['default', 'Mặc định (bộ phận vận hành)'], ...Object.entries(DEPT_VI)].map(([k, label]) => <label key={k} className="space-y-1">TK chi phí: {label}<input className={ui.input} inputMode="numeric" value={f.expenseAccounts[k] ?? ''} placeholder={f.expenseAccounts.default} onChange={(e) => { const ea = { ...f.expenseAccounts }; const v = digits(e.target.value); if (v) ea[k] = v; else if (k !== 'default') delete ea[k]; else ea[k] = ''; setF({ ...f, expenseAccounts: ea }); }} /></label>)}
         </div>
