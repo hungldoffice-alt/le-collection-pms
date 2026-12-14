@@ -4,7 +4,7 @@
  * và chạy liên tiếp (ô ghi ngày dạng Date hoặc chỉ số ngày trong tháng) tới cột tổng "Working day".
  */
 import { addDays, parseAttendanceCell, summarizeCodes, type IsoDate } from '@lc/shared';
-import { norm, type CellValue } from '../payroll/import';
+import { norm, type CellValue } from '../common/xlsx-grid';
 
 export interface AttendanceRow {
   row: number; // số hàng trong file

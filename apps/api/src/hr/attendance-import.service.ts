@@ -4,7 +4,7 @@ import { attendanceCode, guessOrg, toDbDate, validateOrg, type IsoDate } from '@
 import { can, hasChainPerm, hasPerm, type AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { loadWorkbookGrids } from '../common/xlsx-grid';
-import { norm } from '../payroll/import';
+import { norm } from '../common/xlsx-grid';
 import { PrismaService } from '../prisma/prisma.service';
 import { pickAttendanceSheet, readStaffIndex } from './attendance-import';
 import { HR_EDIT } from './workforce.service';
