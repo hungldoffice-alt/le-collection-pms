@@ -1,0 +1,12 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html { scroll-behavior: smooth; }
+/* Chữ Hàn không ngắt giữa từ */
+html[lang='ko'] body { word-break: keep-all; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+/* Phụ đề trang chủ: một dòng từ máy tính bảng trở lên, tự thu nhỏ cho vừa */
+@media (min-width: 640px) { .hero-sub { max-width: none !important; white-space: nowrap; font-size: min(1.35rem, 2.3vw) !important; } }
+@media (prefers-reduced-motion: reduce) { .animate-ken-burns { animation: none; } }
