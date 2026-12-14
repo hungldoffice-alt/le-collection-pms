@@ -5,11 +5,11 @@ import { api, ApiError } from '@/lib/server-api';
 import { PROPERTY_COOKIE } from '@/lib/property-pages';
 import type { AiSettingsInput, AiStatus } from './types';
 
-const pidOf = (pid?: string) => pid || cookies().get(PROPERTY_COOKIE)?.value || '';
+const pidOf = async (pid?: string) => pid || (await cookies()).get(PROPERTY_COOKIE)?.value || '';
 
 /** Nút AI nào hiện được ở cơ sở (theo cài đặt cơ sở và quyền tài khoản); null = không hỏi được, coi như tắt */
 export async function aiStatus(propertyId?: string): Promise<AiStatus | null> {
-  const pid = pidOf(propertyId);
+  const pid = await pidOf(propertyId);
   if (!/^[A-Z0-9_]{2,40}$/.test(pid)) return null;
   try {
     return await api<AiStatus>(`/properties/${pid}/ai/status`);

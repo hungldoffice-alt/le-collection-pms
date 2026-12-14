@@ -13,7 +13,8 @@ const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') 
 import { dm, dmHeader } from '@/lib/format';
 
 /** Bán vượt có kiểm soát: giới hạn theo hạng × đêm, đang chờ xếp phòng, các lần chuyển khách */
-export default async function Overbook({ searchParams: sp }: { searchParams: { property?: string; from?: string } }) {
+export default async function Overbook(props: { searchParams: Promise<{ property?: string; from?: string }> }) {
+  const sp = await props.searchParams;
   const properties = (await api<Property[]>('/properties').catch(() => [] as Property[])).filter((p) => hasRooms(p.kind));
   const prop = properties.find((p) => p.id === sp.property) ?? properties[0];
   if (!prop) return <EmptyState title="Chưa có cơ sở nào bạn được giao" />;

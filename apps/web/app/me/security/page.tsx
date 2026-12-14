@@ -11,7 +11,8 @@ import { revokeMyOtherSessions, revokeMySession } from './actions';
 type Status = { enabled: boolean; enabledAt: string | null; recoveryLeft: number; required: boolean };
 
 /** Phase 64: bảo mật đăng nhập của tôi: xác thực 2 lớp bằng ứng dụng trên điện thoại */
-export default async function MySecurityPage({ searchParams }: { searchParams: { required?: string } }) {
+export default async function MySecurityPage(props: { searchParams: Promise<{ required?: string }> }) {
+  const searchParams = await props.searchParams;
   const [s, sessions, me] = await Promise.all([api<Status>('/auth/mfa'), api<SessionRow[]>('/auth/me/sessions'), api<{ username: string }>('/auth/me')]);
   return (
     <div className="mx-auto max-w-xl space-y-4">

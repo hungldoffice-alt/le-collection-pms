@@ -12,7 +12,8 @@ const WD = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 
 const WD_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** Phiếu ăn sáng song ngữ, in cắt theo ô và đưa khách khi nhận phòng */
-export default async function BreakfastVouchersPage({ params }: { params: { id: string } }) {
+export default async function BreakfastVouchersPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   let v: Vouchers;
   try {
     v = await api<Vouchers>(`/reservations/${params.id}/breakfast-vouchers`);

@@ -15,7 +15,8 @@ import { cn } from '@/lib/utils';
 const RANGES = [14, 30, 60, 90];
 
 /** Tổng quan một cơ sở: tối nay, N ngày tới theo ngày, hạng phòng, nguồn khách. Số tiền là giá gộp (đã gồm phí 5% và VAT). */
-export default async function DashboardPage({ searchParams }: { searchParams: { property?: string; days?: string } }) {
+export default async function DashboardPage(props: { searchParams: Promise<{ property?: string; days?: string }> }) {
+  const searchParams = await props.searchParams;
   const properties = (await api<Property[]>('/properties').catch(() => [] as Property[])).filter((p) => hasRooms(p.kind));
   const pid = properties.find((p) => p.id === searchParams.property)?.id ?? properties[0]?.id ?? 'LE_BOUTIQUE';
   const days = RANGES.includes(Number(searchParams.days)) ? Number(searchParams.days) : 30;

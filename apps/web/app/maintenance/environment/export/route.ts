@@ -10,7 +10,7 @@ export async function GET(req: Request) {
   const pid = u.searchParams.get('property') ?? '';
   if (!/^\d{4}-\d{2}$/.test(month) || !PID.test(pid)) return Response.json({ message: 'Thiếu tháng hoặc cơ sở' }, { status: 400 });
   const q = new URLSearchParams({ month, format: u.searchParams.get('format') === 'csv' ? 'csv' : 'xlsx' });
-  const token = cookies().get(TOKEN_COOKIE)?.value;
-  const r = await fetch(`${API_URL}/properties/${pid}/wastewater-logs/export?${q}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...fwdHeaders() }, cache: 'no-store' });
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  const r = await fetch(`${API_URL}/properties/${pid}/wastewater-logs/export?${q}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(await fwdHeaders()) }, cache: 'no-store' });
   return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('content-type') ?? 'application/octet-stream', 'Content-Disposition': r.headers.get('content-disposition') ?? 'attachment' } });
 }

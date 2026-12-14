@@ -7,7 +7,8 @@ import type { SessionRow } from '@/components/pms/session-list';
 import { UserSessions } from './sessions-client';
 
 /** Phase 70: thiết bị đang đăng nhập của một tài khoản; thu hồi máy bị mất / máy dùng chung quên đăng xuất */
-export default async function UserSessionsPage({ params }: { params: { id: string } }) {
+export default async function UserSessionsPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   let rows: SessionRow[];
   try {
     rows = await api<SessionRow[]>(`/users/${encodeURIComponent(params.id)}/sessions`);

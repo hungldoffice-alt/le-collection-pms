@@ -10,7 +10,11 @@ import type { Production } from './types';
 const mmYYYY = (m: string) => `${m.slice(5)}/${m.slice(0, 4)}`;
 
 /** Phase 106: điều khoản đoàn (FOC) và thưởng sản lượng năm của hợp đồng đại lý / hãng lữ hành */
-export default async function ContractWholesalePage({ params, searchParams }: { params: { id: string }; searchParams: { year?: string } }) {
+export default async function ContractWholesalePage(
+  props: { params: Promise<{ id: string }>; searchParams: Promise<{ year?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const year = /^\d{4}$/.test(searchParams.year ?? '') ? Number(searchParams.year) : undefined;
   const [me, p] = await Promise.all([api<Me>('/auth/me'), api<Production>(`/contracts/${params.id}/production${year ? `?year=${year}` : ''}`)]);
   const c = p.contract;

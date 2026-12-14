@@ -15,7 +15,10 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const addDays = (s: string, n: number) => new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
 /** Lịch giá và giới hạn bán (rate grid): phòng còn, giá theo mã giá, ngừng bán, CTA/CTD, số đêm tối thiểu */
-export default async function RevenuePage({ searchParams }: { searchParams: { property?: string; from?: string; days?: string; plan?: string } }) {
+export default async function RevenuePage(
+  props0: { searchParams: Promise<{ property?: string; from?: string; days?: string; plan?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const allowed = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id)));

@@ -26,7 +26,8 @@ const LEVEL_TEXT: Record<PiiView, string> = {
 };
 
 /** Chính sách che dữ liệu cá nhân: chức danh / vai trò nào thấy đầy đủ, ai thấy bị che, ở màn hình nào (đọc từ phân quyền thật) */
-export default async function PiiPolicyPage({ searchParams: sp }: { searchParams: { tab?: string } }) {
+export default async function PiiPolicyPage(props: { searchParams: Promise<{ tab?: string }> }) {
+  const sp = await props.searchParams;
   const me = await api<Me>('/auth/me');
   const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
   if (!isAdmin && !me.perms?.some((p) => p.codes.includes('SYS.USER')) && !me.roles.some((r) => r.role === 'MANAGER'))

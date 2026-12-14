@@ -32,7 +32,8 @@ function Tile({ title, value, lines, href, link, tone }: { title: string; value:
  * Số dư gộp (học từ màn Balances của ASTA): trên một trang thấy tiền cọc đang giữ, khách đang ở,
  * khách đã đi còn số dư, công nợ đối tác và cân đối sổ khách hôm nay; mỗi ô mở báo cáo chi tiết để in, xuất Excel.
  */
-export default async function BalancesPage({ searchParams }: { searchParams: { property?: string } }) {
+export default async function BalancesPage(props: { searchParams: Promise<{ property?: string }> }) {
+  const searchParams = await props.searchParams;
   const properties = (await api<Property[]>('/properties').catch(() => [] as Property[])).filter((p) => hasRooms(p.kind));
   const prop = properties.find((p) => p.id === searchParams.property) ?? properties[0];
   if (!prop) return <EmptyState title="Chưa có cơ sở nào bạn được giao" />;

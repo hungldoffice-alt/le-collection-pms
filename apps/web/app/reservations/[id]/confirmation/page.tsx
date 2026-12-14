@@ -22,7 +22,11 @@ const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{
  * hạng phòng và giá, tổng tiền phòng, đặt cọc, chính sách huỷ theo mã giá (như cách tính phí huỷ ở máy chủ), giờ nhận / trả phòng.
  * In hạng phòng, không in số phòng (số phòng có thể đổi trước ngày đến). OTA thu hộ thì không in giá.
  */
-export default async function ConfirmationPage({ params, searchParams }: { params: { id: string }; searchParams: { lang?: string } }) {
+export default async function ConfirmationPage(
+  props: { params: Promise<{ id: string }>; searchParams: Promise<{ lang?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   let r: ReservationOverview;
   try {
     r = await api<ReservationOverview>(`/reservations/${params.id}/overview`);

@@ -18,7 +18,8 @@ function Item({ k, children }: { k: string; children: React.ReactNode }) {
 }
 
 /** Hồ sơ một khách: thông tin, thống kê lưu trú, lịch sử đặt phòng, hồ sơ nghi trùng. */
-export default async function GuestPage({ params }: { params: { id: string } }) {
+export default async function GuestPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const g = await api<GuestDetail>(`/guests/${params.id}`);
   const editable = !g.anonymizedAt && !g.mergedInto;
   return (

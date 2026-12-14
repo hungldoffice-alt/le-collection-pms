@@ -17,7 +17,10 @@ const thisMonth = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(
 const monthEnd = (m: string) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10);
 
 /** Sổ kế toán pháp lý theo Thông tư 99/2025 (hình thức Nhật ký chung). */
-export default async function AccountingPage({ searchParams }: { searchParams: { tab?: string; from?: string; to?: string; account?: string; property?: string; view?: string; partnerType?: string; partnerId?: string; period?: string } }) {
+export default async function AccountingPage(
+  props0: { searchParams: Promise<{ tab?: string; from?: string; to?: string; account?: string; property?: string; view?: string; partnerType?: string; partnerId?: string; period?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const book = (r: { role: string }) => ['ADMIN', 'ACCOUNTANT', 'MANAGER'].includes(r.role);
   const chainWide = me.roles.some((r) => r.propertyId === null && book(r));

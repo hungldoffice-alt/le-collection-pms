@@ -19,7 +19,10 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const dept = (k: string) => DEPTS.find(([c]) => c === k)?.[1] ?? k;
 
 /** Phase 91: ánh xạ tài khoản (TT99/2025) và chứng từ ghi sổ xuất sang MISA / FAST */
-export default async function JournalExportPage({ searchParams: sp }: { searchParams: { from?: string; to?: string; p?: string; target?: string; group?: string } }) {
+export default async function JournalExportPage(
+  props0: { searchParams: Promise<{ from?: string; to?: string; p?: string; target?: string; group?: string }> }
+) {
+  const sp = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   if (!me.roles.some((r) => ['ACCOUNTANT', 'MANAGER', 'ADMIN', 'EXTERNAL_AUDITOR'].includes(r.role))) return <EmptyState title="Phần này dành cho kế toán" />;
   const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);

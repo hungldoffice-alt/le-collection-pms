@@ -17,7 +17,8 @@ const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') 
 const closureLabel = (c: Closure) => `${fmtDate(c.stayDate)} · ${c.channel} · ${c.action === 'CLOSE' ? 'đóng' : `từ ${c.minStay} đêm`} (công suất ${c.occupancyPct}%, hoa hồng ${pct(c.commissionBp)})`;
 
 /** Phase 117: đóng / hạn chế kênh OTA hoa hồng cao khi công suất cao, để phòng cuối bán qua kênh rẻ hơn và web trực tiếp */
-export default async function ChannelsPage({ searchParams: sp }: { searchParams: { property?: string; from?: string } }) {
+export default async function ChannelsPage(props0: { searchParams: Promise<{ property?: string; from?: string }> }) {
+  const sp = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'RM.CHANNEL', p.id) && p.kind !== 'SPA' && p.kind !== 'RESTAURANT');
   if (!mine.length) return <EmptyState title="Chỉ quản lý, kinh doanh xem đóng kênh theo công suất" />;

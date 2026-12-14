@@ -12,7 +12,8 @@ import { MinibarDesk } from './minibar-client';
  * Ghi minibar khi khách đang ở (14/12/2026). Trước đây minibar chỉ ghi được lúc kiểm phòng trả. Buồng phòng ghi khi bổ sung minibar
  * lúc dọn phòng, lễ tân ghi khi khách gọi. Khoản ghi đi qua định tuyến folio (folio tổng đoàn, quy tắc của đặt phòng) như kiểm phòng trả.
  */
-export default async function MinibarPage({ searchParams }: { searchParams: { property?: string; room?: string } }) {
+export default async function MinibarPage(props0: { searchParams: Promise<{ property?: string; room?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const global = me.roles.some((r) => r.propertyId === null);
   const mine = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id)));

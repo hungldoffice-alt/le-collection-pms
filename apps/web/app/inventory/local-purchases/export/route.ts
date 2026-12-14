@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   const org = u.searchParams.get('org') ?? 'default';
   if (!MONTH.test(month) || !ORG.test(org)) return Response.json({ message: 'Thiếu tháng hoặc pháp nhân' }, { status: 400 });
   const q = new URLSearchParams({ month, org, format: u.searchParams.get('format') === 'csv' ? 'csv' : 'xlsx' });
-  const token = cookies().get(TOKEN_COOKIE)?.value;
-  const r = await fetch(`${API_URL}/local-purchases/tndn/export?${q}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...fwdHeaders() }, cache: 'no-store' });
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  const r = await fetch(`${API_URL}/local-purchases/tndn/export?${q}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(await fwdHeaders()) }, cache: 'no-store' });
   return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('content-type') ?? 'application/octet-stream', 'Content-Disposition': r.headers.get('content-disposition') ?? 'attachment' } });
 }

@@ -18,7 +18,10 @@ const vnToday = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0
 const vnTime = (iso: string) => fmtDateTime(iso);
 
 /** Hoá đơn điện tử khởi tạo từ máy tính tiền: xuất khi khách thanh toán, tự xuất cho người tiêu dùng nếu khách không lấy. */
-export default async function InvoicesPage({ searchParams }: { searchParams: { property?: string; tab?: string; status?: string; from?: string; to?: string } }) {
+export default async function InvoicesPage(
+  props: { searchParams: Promise<{ property?: string; tab?: string; status?: string; from?: string; to?: string }> }
+) {
+  const searchParams = await props.searchParams;
   const [me, all] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const roleAt = (pid: string | null, roles: string[]) => me.roles.some((r) => r.role === 'ADMIN' || (roles.includes(r.role) && (pid === null || r.propertyId === null || r.propertyId === pid)));
   const allowed = all.filter((p) => roleAt(p.id, CASHIER));

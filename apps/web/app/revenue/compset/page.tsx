@@ -14,7 +14,8 @@ type Ari = {
 };
 
 /** Phase 102: giá đối thủ theo đêm, chỉ số ARI, công suất và RevPAR của mình */
-export default async function CompsetPage({ searchParams }: { searchParams: { p?: string } }) {
+export default async function CompsetPage(props0: { searchParams: Promise<{ p?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'RM.COMPSET', p.id));
   if (!mine.length) return <EmptyState title="Chỉ quản lý xem giá đối thủ" />;

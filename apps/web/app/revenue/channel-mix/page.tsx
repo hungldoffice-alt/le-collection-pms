@@ -25,7 +25,8 @@ const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) 
  * Phase 140: tỉ trọng doanh thu phòng theo kênh trong 30 ngày đã qua và 60 ngày tới (đã đặt). Một kênh OTA vượt ngưỡng hoặc trực tiếp
  * + doanh nghiệp dưới ngưỡng thì mở cảnh báo cho quản lý doanh thu; hết vượt tự đóng. Số liệu lấy từ đặt phòng trong PMS.
  */
-export default async function ChannelMixPage({ searchParams }: { searchParams: { property?: string } }) {
+export default async function ChannelMixPage(props0: { searchParams: Promise<{ property?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'RM.CHANNEL', p.id) && p.kind !== 'SPA' && p.kind !== 'RESTAURANT');
   if (!mine.length) return <EmptyState title="Chỉ quản lý, kinh doanh có quyền kênh (RM.CHANNEL) xem tỉ trọng kênh" />;

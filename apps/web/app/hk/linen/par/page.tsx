@@ -45,7 +45,10 @@ function ParCell({ par, alertPct }: { par: Par; alertPct: number }) {
  * Phase 130: tồn đồ vải theo 3 trạng thái (tại cơ sở, đang chuyển, ở xưởng giặt), định mức theo số phòng toàn chuỗi,
  * vòng đời (giặt lại, hỏng, mất, chi phí trên phòng có khách).
  */
-export default async function LinenParPage({ searchParams }: { searchParams: { property?: string; from?: string; to?: string } }) {
+export default async function LinenParPage(
+  props0: { searchParams: Promise<{ property?: string; from?: string; to?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const global = me.roles.some((r) => r.propertyId === null);
   const mine = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id)));

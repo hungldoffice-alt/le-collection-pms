@@ -29,7 +29,10 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
 }
 
 /** Phase 75: phát triển bền vững theo cơ sở: điện, nước mỗi đêm khách, chai nhựa tránh được, khách chọn sống xanh */
-export default async function EsgPage({ searchParams }: { searchParams: { p?: string; from?: string; to?: string } }) {
+export default async function EsgPage(
+  props0: { searchParams: Promise<{ p?: string; from?: string; to?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'SM.ESG', p.id) || hasPermAt(me, 'HK.ECO', p.id));
   if (!mine.length) return <EmptyState title="Chỉ quản lý, kinh doanh (báo cáo) và buồng phòng, lễ tân (ghi lựa chọn của khách) dùng trang này" />;

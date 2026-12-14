@@ -13,7 +13,10 @@ type Row = { id: string; businessDate: string; reservation: string | null; cardS
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Phase 58: đối soát tiền cà thẻ ngân hàng trả về, ghi phí MDR thực tế */
-export default async function CardsPage({ searchParams }: { searchParams: { property?: string; from?: string; to?: string } }) {
+export default async function CardsPage(
+  props0: { searchParams: Promise<{ property?: string; from?: string; to?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const visible = props.filter((p) => global || me.roles.some((r) => r.propertyId === p.id && ['ACCOUNTANT', 'MANAGER'].includes(r.role)));

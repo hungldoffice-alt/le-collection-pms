@@ -12,7 +12,10 @@ import { ExportButtons } from '@/components/pms/export-buttons';
 const thisMonth = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 7);
 
 /** Chia quỹ phí phục vụ 5% theo tháng và hồ sơ nhân viên của từng cơ sở. */
-export default async function ScPage({ searchParams }: { searchParams: { property?: string; period?: string; tab?: string; month?: string } }) {
+export default async function ScPage(
+  props0: { searchParams: Promise<{ property?: string; period?: string; tab?: string; month?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   // cùng nhóm vai trò máy chủ cho xem kỳ SC, hồ sơ nhân viên (quản lý, kế toán, nhân sự); trước đây mọi vai trò toàn chuỗi đều vào được rồi gặp lỗi 403
   const VIEW = ['ADMIN', 'MANAGER', 'ACCOUNTANT', 'HR'];

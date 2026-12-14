@@ -49,7 +49,8 @@ const date = (iso: string) => fmtDateTime(iso);
 const TITLE = { ORIGINAL: 'HOÁ ĐƠN GIÁ TRỊ GIA TĂNG', REPLACEMENT: 'HOÁ ĐƠN GIÁ TRỊ GIA TĂNG (THAY THẾ)', ADJUSTMENT: 'HOÁ ĐƠN GIÁ TRỊ GIA TĂNG (ĐIỀU CHỈNH)' };
 
 /** Bản thể hiện hoá đơn cho khách tra cứu qua mã QR, đường dẫn trong email. Không cần đăng nhập. */
-export default async function InvoiceView({ params }: { params: { code: string } }) {
+export default async function InvoiceView(props: { params: Promise<{ code: string }> }) {
+  const params = await props.params;
   const r = await fetch(`${API_URL}/invoice-lookup/${encodeURIComponent(params.code)}`, { cache: 'no-store' }).catch(() => null);
   if (!r?.ok) {
     return (
@@ -61,7 +62,7 @@ export default async function InvoiceView({ params }: { params: { code: string }
     );
   }
   const { seller, store, invoice: i } = (await r.json()) as View;
-  const h = headers();
+  const h = await headers();
   const url = `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('host')}/invoice/${params.code}`;
   const qr = await QRCode.toString(url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#17534F' } });
   const rates = [...new Set(i.lines.map((l) => l.vatBp))].sort((a, b) => b - a).map((bp) => ({ bp, net: i.lines.filter((l) => l.vatBp === bp).reduce((a, l) => a + Number(l.net), 0), vat: i.lines.filter((l) => l.vatBp === bp).reduce((a, l) => a + Number(l.vat), 0) }));

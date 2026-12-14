@@ -19,7 +19,8 @@ import { PrintPreviewButton } from '@/components/pms/print-preview';
 interface RoomType { id: string; code: string; name: string }
 
 /** Chi tiết sự kiện: trạng thái, các buổi với BEO, khối phòng đoàn, folio tổng, các bản BEO đã phát hành. */
-export default async function EventPage({ params }: { params: { id: string } }) {
+export default async function EventPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const [me, e] = await Promise.all([api<Me>('/auth/me'), api<EventDetail>(`/events/${params.id}`)]);
   const has = (...roles: string[]) => me.roles.some((r) => r.role === 'ADMIN' || (roles.includes(r.role) && (r.propertyId === null || r.propertyId === e.propertyId)));
   const canEdit = has('SALES', 'MANAGER') && ['INQUIRY', 'TENTATIVE', 'DEFINITE'].includes(e.status);

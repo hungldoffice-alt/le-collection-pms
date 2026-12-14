@@ -11,7 +11,8 @@ import type { AnnouncementRow, SpeakerRow, VoiceRule } from './types';
 const STATUS: Record<AnnouncementRow['status'], string> = { SCHEDULED: 'Hẹn giờ', SENT: 'Đã phát', CANCELLED: 'Đã huỷ' };
 
 /** Phát thông báo ra loa: soạn và phát (ngay, hẹn giờ, khẩn), đọc tự động việc mới, nhật ký loa đã nhận */
-export default async function AnnouncementsPage({ searchParams }: { searchParams: { property?: string; kind?: string } }) {
+export default async function AnnouncementsPage(props0: { searchParams: Promise<{ property?: string; kind?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'SYS.ANNOUNCE', p.id) || hasPermAt(me, 'SYS.SPEAKER', p.id));
   if (!mine.length) return <EmptyState title="Chưa được cấp quyền phát thông báo ra loa" description="Quản lý, lễ tân và giám sát bộ phận được cấp quyền này." />;

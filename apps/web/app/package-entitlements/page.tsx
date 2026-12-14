@@ -25,7 +25,10 @@ const ROLES = ['ADMIN', 'MANAGER', 'FRONT_OFFICE', 'SPA', 'FNB', 'ACCOUNTANT'];
  * Phase 143: gói liên cơ sở (phòng ở cơ sở này + spa / ăn uống / đưa đón ở cơ sở anh em cùng công ty). Night Audit cơ sở bán sinh
  * lượt dùng; cơ sở phục vụ ghi đã phục vụ thì doanh thu phần đó chuyển sang cơ sở phục vụ; quá hạn không dùng thì ở lại cơ sở bán.
  */
-export default async function PackageEntitlementsPage({ searchParams: sp }: { searchParams: { property?: string; side?: string; status?: string; q?: string } }) {
+export default async function PackageEntitlementsPage(
+  props0: { searchParams: Promise<{ property?: string; side?: string; status?: string; q?: string }> }
+) {
+  const sp = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const ok = (pid: string) => me.roles.some((r) => ROLES.includes(r.role) && (r.propertyId === null || r.propertyId === pid));
   const mine = props.filter((p) => ok(p.id));

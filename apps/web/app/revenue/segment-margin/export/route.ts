@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   if (!DAY.test(from) || !DAY.test(to) || (property !== 'ALL' && !PID.test(property))) return Response.json({ message: 'Thiếu kỳ báo cáo hoặc cơ sở' }, { status: 400 });
   const q = new URLSearchParams({ from, to, format: u.searchParams.get('format') === 'csv' ? 'csv' : 'xlsx' });
   const path = property === 'ALL' ? '/segment-margin/export' : `/properties/${property}/segment-margin/export`;
-  const token = cookies().get(TOKEN_COOKIE)?.value;
-  const r = await fetch(`${API_URL}${path}?${q}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...fwdHeaders() }, cache: 'no-store' });
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  const r = await fetch(`${API_URL}${path}?${q}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(await fwdHeaders()) }, cache: 'no-store' });
   return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('content-type') ?? 'application/octet-stream', 'Content-Disposition': r.headers.get('content-disposition') ?? 'attachment' } });
 }

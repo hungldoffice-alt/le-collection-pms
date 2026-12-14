@@ -13,7 +13,8 @@ const ORG = /^(default|[0-9a-f-]{36})$/i;
  * Phase 122: Bảng kê thu mua hàng hoá, dịch vụ mua vào không có hoá đơn (Mẫu 02/TNDN, Thông tư 20/2026/TT-BTC).
  * Người lập và người đại diện theo pháp luật ký; bảng kê in đủ số căn cước người bán (lần xem đã ghi nhật ký).
  */
-export default async function TndnPrint({ searchParams }: { searchParams: { month?: string; org?: string } }) {
+export default async function TndnPrint(props: { searchParams: Promise<{ month?: string; org?: string }> }) {
+  const searchParams = await props.searchParams;
   const month = searchParams.month ?? '';
   const org = searchParams.org ?? 'default';
   if (!MONTH.test(month) || !ORG.test(org)) return <Alert variant="destructive">Thiếu tháng hoặc pháp nhân.</Alert>;

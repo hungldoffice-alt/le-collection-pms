@@ -16,7 +16,11 @@ const ERR_403 = 'Bạn không có quyền xem đặt phòng này.'; // i18n-ok: 
 const ERR_LOAD = 'Không tải được đặt phòng.'; // i18n-ok
 
 /** Folio tạm tính để gửi khách / đối tác trước khi trả phòng (vi / en / song ngữ, nhãn từ từ điển in). Không phải hoá đơn. */
-export default async function ProformaPage({ params, searchParams }: { params: { id: string }; searchParams: { lang?: string } }) {
+export default async function ProformaPage(
+  props: { params: Promise<{ id: string }>; searchParams: Promise<{ lang?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   let r: ReservationOverview;
   let p: Proforma;
   try {

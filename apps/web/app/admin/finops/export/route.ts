@@ -10,7 +10,7 @@ export async function GET(req: Request) {
   const format = u.searchParams.get('format');
   if (month && /^\d{4}-\d{2}$/.test(month)) q.set('month', month);
   if (format === 'xlsx' || format === 'csv') q.set('format', format);
-  const token = cookies().get(TOKEN_COOKIE)?.value;
-  const r = await fetch(`${API_URL}/finops/export?${q}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...fwdHeaders() }, cache: 'no-store' });
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  const r = await fetch(`${API_URL}/finops/export?${q}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(await fwdHeaders()) }, cache: 'no-store' });
   return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('content-type') ?? 'application/octet-stream', 'Content-Disposition': r.headers.get('content-disposition') ?? 'attachment' } });
 }

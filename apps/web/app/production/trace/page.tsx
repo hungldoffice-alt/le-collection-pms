@@ -20,7 +20,10 @@ const QC: Record<string, string> = { QC_PENDING: 'Chờ kiểm tra', QC_PASSED: 
 const VIEW = ['STOREKEEPER', 'HOUSEKEEPING', 'MANAGER', 'ACCOUNTANT'];
 
 /** Phase 158: truy xuất hai chiều lô nước đóng chai (nhật ký xử lý nước, lô vật tư, kiểm nghiệm → nơi nhận) và thu hồi một lần bấm */
-export default async function WaterTracePage({ searchParams }: { searchParams: { property?: string; tab?: string; batch?: string; lot?: string } }) {
+export default async function WaterTracePage(
+  props0: { searchParams: Promise<{ property?: string; tab?: string; batch?: string; lot?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
   const roleAt = (roles: string[], pid: string) => isAdmin || me.roles.some((r) => roles.includes(r.role) && (r.propertyId === null || r.propertyId === pid));

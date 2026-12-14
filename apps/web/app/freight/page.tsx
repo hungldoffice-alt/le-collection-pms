@@ -30,7 +30,10 @@ const VIEW = ['STOREKEEPER', 'ACCOUNTANT', 'MANAGER'];
  * Phase 173–176: hàng từ đất liền ra đảo. Gom nhiều đơn mua thành một lô và chia cước, phí cảng vào giá nhập; từ lúc tàu chạy đến lúc dỡ hàng giá trị nằm ở TK 151
  * hàng mua đang đi đường; dỡ hàng đếm đủ / thiếu / hỏng, phần thiếu hỏng thành phiếu đòi tiền nhà xe hoặc nhà cung cấp; vỏ pallet, phuy có ký quỹ gửi trả đất liền.
  */
-export default async function FreightPage({ searchParams }: { searchParams: { property?: string; tab?: string; s?: string; view?: string } }) {
+export default async function FreightPage(
+  props0: { searchParams: Promise<{ property?: string; tab?: string; s?: string; view?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
   const at = (roles: string[], pid: string) => isAdmin || me.roles.some((r) => roles.includes(r.role) && (r.propertyId === null || r.propertyId === pid));

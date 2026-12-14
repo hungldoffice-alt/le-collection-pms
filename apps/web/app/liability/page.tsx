@@ -31,7 +31,8 @@ const yesNo = (v: boolean | null) => (v === null ? 'Chưa ghi' : v ? 'Có' : 'Kh
  * Nhân viên lập nháp ngay tại chỗ; nộp thì niêm phong (dấu SHA-256), không sửa được, chỉ bổ sung phụ lục.
  * Toàn văn chỉ quản lý cơ sở, pháp chế, quản trị hệ thống xem; mỗi lần xem, mở tệp đều ghi nhật ký.
  */
-export default async function LiabilityPage({ searchParams }: { searchParams: { property?: string; id?: string } }) {
+export default async function LiabilityPage(props0: { searchParams: Promise<{ property?: string; id?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => ROLE_AT(me, p.id, REPORT) || hasPermAt(me, 'SEC.LIABILITY.READ', p.id));
   if (!mine.length) return <EmptyState title="Cần quyền lễ tân, buồng phòng, nhà hàng, spa hoặc quản lý" />;

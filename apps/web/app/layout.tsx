@@ -35,9 +35,9 @@ export const metadata: Metadata = { title: 'Le Collection PMS', description: 'H�
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#FAF9F6' };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const user = cookies().get('lc_user')?.value;
+  const user = (await cookies()).get('lc_user')?.value;
   // Trang khách quét QR trong phòng: không có giao diện PMS
-  if (headers().get('x-lc-guest') === '1') {
+  if ((await headers()).get('x-lc-guest') === '1') {
     return (
       <html lang="vi">
         <body className="min-h-dvh">{children}</body>
@@ -45,7 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     );
   }
   // Bản in mở trong cửa sổ xem trước (iframe ?embed=1): chỉ nội dung bản in, không thanh trên, menu, "Có gì mới", khoá màn hình
-  if (user && headers().get('x-lc-embed') === '1') {
+  if (user && (await headers()).get('x-lc-embed') === '1') {
     return (
       <html lang="vi">
         <body className="lc-embed min-h-dvh bg-muted/40">
@@ -74,11 +74,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Cơ sở làm việc: tài khoản cấp chuỗi thấy mọi cơ sở và chọn được "Toàn chuỗi"; còn lại chỉ cơ sở được phân
   const chain = !!full?.roles.some((r) => r.propertyId === null);
   const mine = chain ? props : props.filter((p) => full?.roles.some((r) => r.propertyId === p.id));
-  const wanted = headers().get('x-lc-property') ?? cookies().get(PROPERTY_COOKIE)?.value ?? '';
+  const wanted = (await headers()).get('x-lc-property') ?? (await cookies()).get(PROPERTY_COOKIE)?.value ?? '';
   const current = mine.find((p) => p.id === wanted) ?? (chain ? null : mine[0] ?? null);
   // Menu, nút + Mới, Ctrl+K chỉ hiện việc tài khoản làm được tại cơ sở đang chọn
   const me = full ? { roles: full.roles, perms: full.perms, pid: current?.id ?? null } : null;
-  const collapsed = cookies().get(SIDEBAR_COOKIE)?.value === 'collapsed';
+  const collapsed = (await cookies()).get(SIDEBAR_COOKIE)?.value === 'collapsed';
   // Nhân viên: không thanh bên, thanh phân hệ ngang, thanh đáy; mở việc từ màn hình chính dạng ô lớn
   const staff = isStaffView(full);
   const nav = !!user && !staff;

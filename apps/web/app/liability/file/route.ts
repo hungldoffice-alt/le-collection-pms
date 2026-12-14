@@ -8,8 +8,8 @@ export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
   const id = q.get('id') ?? '', mid = q.get('mid') ?? '';
   if (!ID.test(id) || !ID.test(mid)) return Response.json({ message: 'Thiếu tệp' }, { status: 400 });
-  const token = cookies().get(TOKEN_COOKIE)?.value;
-  const r = await fetch(`${API_URL}/liability-incidents/${id}/files/${mid}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...fwdHeaders() }, cache: 'no-store' });
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  const r = await fetch(`${API_URL}/liability-incidents/${id}/files/${mid}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(await fwdHeaders()) }, cache: 'no-store' });
   return new Response(r.body, {
     status: r.status,
     headers: {

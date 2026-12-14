@@ -14,7 +14,10 @@ const STAFF = ['FRONT_OFFICE', 'MANAGER', 'VIEWER'];
 const STATUSES: MsgStatus[] = ['QUEUED', 'SENT', 'FAILED', 'SKIPPED'];
 
 /** Tin nhắn tự động trước khi đến, sau khi đi (kèm khảo sát) qua Zalo ZNS, WhatsApp, email. */
-export default async function MessagesPage({ searchParams }: { searchParams: { property?: string; tab?: string; status?: string } }) {
+export default async function MessagesPage(
+  props: { searchParams: Promise<{ property?: string; tab?: string; status?: string }> }
+) {
+  const searchParams = await props.searchParams;
   const [me, all] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const roleAt = (pid: string, roles: string[]) => me.roles.some((r) => r.role === 'ADMIN' || (roles.includes(r.role) && (r.propertyId === null || r.propertyId === pid)));
   const allowed = all.filter((p) => hasRooms(p.kind) && roleAt(p.id, STAFF));

@@ -10,7 +10,8 @@ type Offer = { id: string; status: 'OFFERED' | 'ACCEPTED' | 'DECLINED' | 'EXPIRE
 const STATUS: Record<Offer['status'], string> = { OFFERED: 'Đang mời', ACCEPTED: 'Đã nhận', DECLINED: 'Khách từ chối', EXPIRED: 'Hết hạn', CANCELLED: 'Đã huỷ' };
 
 /** Phase 55: lời mời nâng hạng phòng trước khi đến */
-export default async function UpsellPage({ searchParams }: { searchParams: { property?: string } }) {
+export default async function UpsellPage(props0: { searchParams: Promise<{ property?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const allowed = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id && ['MANAGER', 'FRONT_OFFICE', 'SALES'].includes(r.role))));

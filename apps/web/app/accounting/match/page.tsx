@@ -18,7 +18,8 @@ const FLAG_VI: Record<string, string> = { PRICE: 'giá', QTY: 'số lượng', N
  * Phase 49: hoá đơn nhà cung cấp so với đơn mua và phiếu nhập kho. Lệch quá ngưỡng thì không trả tiền được
  * cho đến khi quản lý (không phải người lập hoá đơn) ký duyệt chênh lệch, có lý do, ghi nhật ký.
  */
-export default async function MatchPage({ searchParams }: { searchParams: { status?: string } }) {
+export default async function MatchPage(props: { searchParams: Promise<{ status?: string }> }) {
+  const searchParams = await props.searchParams;
   const status = TABS.some((t) => t.key === searchParams.status) ? (searchParams.status as string) : 'VARIANCE';
   const [me, list] = await Promise.all([api<Me>('/auth/me'), api<MatchInvoice[]>(`/accounting/purchase-invoices/match?status=${status}`)]);
   const isManager = me.roles.some((r) => r.role === 'ADMIN' || r.role === 'MANAGER');

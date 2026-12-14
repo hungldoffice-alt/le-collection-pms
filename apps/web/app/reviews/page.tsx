@@ -21,7 +21,8 @@ const TAG: Record<string, string> = { SAFETY: 'An toàn', HYGIENE: 'Vệ sinh', 
 const SENT: Record<string, string> = { POSITIVE: 'text-success', NEUTRAL: 'text-muted-foreground', NEGATIVE: 'text-destructive' };
 
 /** Phase 43: đánh giá khách trên các kênh, phân loại tự động, phản hồi phải qua quản lý duyệt khi điểm thấp hoặc nói về an toàn, vệ sinh */
-export default async function ReviewsPage({ searchParams }: { searchParams: { property?: string; status?: string } }) {
+export default async function ReviewsPage(props0: { searchParams: Promise<{ property?: string; status?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const ok = (pid: string | null) => me.roles.some((r) => ['ADMIN', 'MANAGER', 'SALES', 'FRONT_OFFICE', 'VIEWER'].includes(r.role) && (r.propertyId === null || r.propertyId === pid));
   const mine = props.filter((p) => ok(p.id));

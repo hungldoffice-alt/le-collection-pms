@@ -6,7 +6,8 @@ import { ui } from '@/lib/ui';
 import { ScheduleForm, ScheduleList } from './schedules-client';
 
 /** Báo cáo gửi email định kỳ do mỗi người tự đặt (học từ ASTA) */
-export default async function SchedulesPage({ searchParams: sp }: { searchParams: { key?: string; propertyId?: string } }) {
+export default async function SchedulesPage(props0: { searchParams: Promise<{ key?: string; propertyId?: string }> }) {
+  const sp = await props0.searchParams;
   const [defs, props, list, mail] = await Promise.all([
     api<ReportDef[]>('/reports').catch(() => [] as ReportDef[]),
     api<Property[]>('/properties').catch(() => [] as Property[]),

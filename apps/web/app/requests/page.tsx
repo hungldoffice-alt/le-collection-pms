@@ -18,7 +18,8 @@ const STAFF = ['FRONT_OFFICE', 'MANAGER', 'HOUSEKEEPING', 'FNB', 'SPA', 'VIEWER'
 /** Yêu cầu khách gửi từ QR trong phòng, đánh giá giữa kỳ lưu trú và tờ QR in cho từng phòng. */
 type OpenIncident = StayIncident & { reservation: { code: string; status: string; checkOut: string; guest: { fullName: string } } | null };
 
-export default async function RequestsPage({ searchParams }: { searchParams: { property?: string; tab?: string } }) {
+export default async function RequestsPage(props0: { searchParams: Promise<{ property?: string; tab?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const roleAt = (pid: string, roles: string[]) => me.roles.some((r) => r.role === 'ADMIN' || (roles.includes(r.role) && (r.propertyId === null || r.propertyId === pid)));
   const allowed = props.filter((p) => roleAt(p.id, STAFF));
@@ -109,7 +110,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: { p
 
 async function QrSheet({ pid, canRotate, propertyName }: { pid: string; canRotate: boolean; propertyName: string }) {
   const rooms = await api<RoomQr[]>(`/properties/${pid}/room-qr`);
-  const origin = guestOrigin();
+  const origin = await guestOrigin();
   const cards = await Promise.all(rooms.filter((r) => r.kind !== 'WHOLE_VILLA').map(async (r) => ({ ...r, url: origin + r.path, svg: await qrSvg(origin + r.path) })));
   return (
     <div className="space-y-3">

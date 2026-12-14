@@ -15,7 +15,8 @@ type Board = {
 type Cp = { id: string; code: string; name: string; kindLabel: string; location: string | null; frequency: InspectionFrequencyCode; requiresPhoto: boolean; isActive: boolean };
 
 /** Phase 83: kiểm tra PCCC, máy phát, hồ bơi bằng QR: tình trạng kỳ này, cảnh báo, danh mục điểm */
-export default async function InspectionsPage({ searchParams }: { searchParams: { p?: string } }) {
+export default async function InspectionsPage(props0: { searchParams: Promise<{ p?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'HK.INSPECT', p.id) || hasPermAt(me, 'HK.INSPECT.CONFIG', p.id));
   if (!mine.length) return <EmptyState title="Chỉ buồng phòng, kỹ thuật, lễ tân và quản lý dùng trang kiểm tra an toàn" />;

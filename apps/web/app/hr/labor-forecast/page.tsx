@@ -16,7 +16,8 @@ const DEPT: Record<Dept['department'], string> = { FO: 'Lễ tân', HK: 'Buồng
 const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
 /** Phase 101: số người cần theo bộ phận 14 ngày tới so với lịch phân ca */
-export default async function LaborForecastPage({ searchParams }: { searchParams: { p?: string } }) {
+export default async function LaborForecastPage(props0: { searchParams: Promise<{ p?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'HR.LABOR.FORECAST', p.id));
   if (!mine.length) return <EmptyState title="Chỉ nhân sự và quản lý xem dự báo nhân sự" />;

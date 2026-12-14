@@ -6,7 +6,8 @@ import { LiveStatus } from './live-status';
 const BANKS: Record<string, string> = { '970422': 'MB Bank', '970436': 'Vietcombank', '970407': 'Techcombank', '970418': 'BIDV', '970416': 'ACB', '970432': 'VPBank' };
 
 /** Màn hình QR cho khách quét: dùng ở quầy lễ tân, gửi qua Zalo, hoặc QR Concierge trong phòng. */
-export default async function PayPage({ params }: { params: { ref: string } }) {
+export default async function PayPage(props: { params: Promise<{ ref: string }> }) {
+  const params = await props.params;
   const req = await api<PaymentRequest>(`/payment-requests/${params.ref}`).catch(() => null);
   if (!req) return <p className="text-destructive">Không tìm thấy yêu cầu thanh toán {params.ref}.</p>;
   const svg = await QRCode.toString(req.qrPayload, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1B434D' } });

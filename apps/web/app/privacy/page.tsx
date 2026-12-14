@@ -4,7 +4,8 @@ import { GuestRow, PrivacyRequests, RetentionPanel } from './privacy-client';
 import type { PrivacyRequestRow } from './types';
 
 /** Quyền của khách theo Luật Bảo vệ dữ liệu cá nhân: tra cứu, xuất dữ liệu, đồng ý, ẩn danh. Dành cho quản lý. */
-export default async function PrivacyPage({ searchParams }: { searchParams: { q?: string } }) {
+export default async function PrivacyPage(props: { searchParams: Promise<{ q?: string }> }) {
+  const searchParams = await props.searchParams;
   const me = await api<Me>('/auth/me');
   const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
   if (!isAdmin && !me.roles.some((r) => r.role === 'MANAGER')) return <p>Chỉ quản lý xử lý yêu cầu về dữ liệu cá nhân.</p>;

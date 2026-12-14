@@ -6,7 +6,8 @@ import { SurveyForm, type SurveyView } from './survey-form';
 export const metadata: Metadata = { title: 'Le Collection · Khảo sát', robots: { index: false, follow: false } };
 
 /** Khảo sát sau lưu trú: link trong tin cảm ơn (ZNS, WhatsApp, email). Không cần đăng nhập. */
-export default async function SurveyPage({ params }: { params: { token: string } }) {
+export default async function SurveyPage(props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const r = await fetch(`${API_URL}/survey/${encodeURIComponent(params.token)}`, { cache: 'no-store' }).catch(() => null);
   if (!r?.ok) {
     return (

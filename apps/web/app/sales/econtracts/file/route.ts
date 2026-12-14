@@ -4,9 +4,9 @@ import { fwdHeaders, TOKEN_COOKIE } from '@/lib/server-api';
 
 const ID = /^[0-9a-f-]{36}$/i;
 const STEPS = ['draft', 'counterparty', 'internal'];
-const auth = () => {
-  const token = cookies().get(TOKEN_COOKIE)?.value;
-  return { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...fwdHeaders() };
+const auth = async () => {
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  return { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(await fwdHeaders()) };
 };
 
 /** Phase 155: tải tệp PDF hợp đồng điện tử theo bước (tệp niêm phong, máy chủ ghi nhật ký mỗi lần tải và kiểm SHA-256) */
@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   const id = q.get('id') ?? '';
   const step = q.get('step') ?? '';
   if (!ID.test(id) || !STEPS.includes(step)) return Response.json({ message: 'Thiếu hợp đồng hoặc bước' }, { status: 400 });
-  const r = await fetch(`${API_URL}/econtracts/${id}/files/${step}`, { headers: auth(), cache: 'no-store' });
+  const r = await fetch(`${API_URL}/econtracts/${id}/files/${step}`, { headers: await auth(), cache: 'no-store' });
   return new Response(r.body, {
     status: r.status,
     headers: {
@@ -34,6 +34,6 @@ export async function POST(req: Request) {
   const step = q.get('step') ?? '';
   if (!ID.test(id) || !STEPS.includes(step)) return Response.json({ message: 'Thiếu hợp đồng hoặc bước' }, { status: 400 });
   const path = step === 'draft' ? 'draft' : step === 'counterparty' ? 'counterparty-signed' : 'internal-signed';
-  const r = await fetch(`${API_URL}/econtracts/${id}/${path}`, { method: 'POST', body: await req.formData(), headers: auth(), cache: 'no-store' });
+  const r = await fetch(`${API_URL}/econtracts/${id}/${path}`, { method: 'POST', body: await req.formData(), headers: await auth(), cache: 'no-store' });
   return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('content-type') ?? 'application/json' } });
 }

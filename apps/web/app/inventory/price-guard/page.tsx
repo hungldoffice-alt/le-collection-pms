@@ -26,7 +26,8 @@ const pct = (bp: number | null) => (bp === null ? '' : `${bp > 0 ? '+' : ''}${St
  * Phase 135: chặn giá mua bất thường. Dòng đơn mua, nhận hàng, phiếu nhập trực tiếp có giá vượt trần hợp đồng
  * hoặc cao hơn bình quân 90 ngày quá ngưỡng bị giữ; chỉ quản trị hệ thống, kế toán trưởng duyệt.
  */
-export default async function PriceGuardPage({ searchParams }: { searchParams: { property?: string; status?: string } }) {
+export default async function PriceGuardPage(props0: { searchParams: Promise<{ property?: string; status?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => ROLE_AT(me, p.id, ['ACCOUNTANT', 'MANAGER', 'STOREKEEPER']));
   if (!mine.length) return <EmptyState title="Cần quyền kho, kế toán hoặc quản lý" />;

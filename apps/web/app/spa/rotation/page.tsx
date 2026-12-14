@@ -21,7 +21,8 @@ const shift = (d: string, n: number) => {
  * Phase 125: bảng xoay tua kỹ thuật viên trong ngày. Người đứng đầu là người nhận khách kế tiếp khi đặt lịch "tự xếp":
  * ít tua nhất, bằng tua thì ít phút hơn, bằng nữa thì ai nhận tua gần nhất sớm hơn. Khách yêu cầu đích danh không tính tua.
  */
-export default async function SpaRotationPage({ searchParams }: { searchParams: { property?: string; date?: string } }) {
+export default async function SpaRotationPage(props0: { searchParams: Promise<{ property?: string; date?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const spas = props.filter((p) => p.kind === 'SPA' && (global || me.roles.some((r) => r.propertyId === p.id)));

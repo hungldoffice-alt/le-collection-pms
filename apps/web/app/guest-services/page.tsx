@@ -16,7 +16,10 @@ const LOST_TABS = ['HELD', 'SEALED_IN_SAFE', 'RETURNED', 'SHIPPED', 'DISPOSED'] 
 const time = (s: string) => fmtDateTime(s);
 
 /** Dịch vụ đặc biệt cần chuẩn bị trong ngày (hoa, bánh, trái cây…) và sổ đồ thất lạc. */
-export default async function GuestServicesPage({ searchParams }: { searchParams: { property?: string; tab?: string; status?: string; q?: string } }) {
+export default async function GuestServicesPage(
+  props0: { searchParams: Promise<{ property?: string; tab?: string; status?: string; q?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const allowed = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id && ['FRONT_OFFICE', 'HOUSEKEEPING', 'MANAGER', 'ADMIN'].includes(r.role))));

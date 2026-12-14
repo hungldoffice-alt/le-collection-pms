@@ -19,7 +19,10 @@ const STATUS: Record<Invoice['status'], string> = { DRAFT: 'Nháp', ISSUED: 'Đ�
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Phase 109: hoá đơn nội bộ giữa các cơ sở cùng pháp nhân (nước bình 20L, giặt là), loại trừ khi cộng toàn chuỗi */
-export default async function IntercompanyPage({ searchParams }: { searchParams: { from?: string; to?: string; open?: string } }) {
+export default async function IntercompanyPage(
+  props0: { searchParams: Promise<{ from?: string; to?: string; open?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
   const from = ISO.test(searchParams.from ?? '') ? searchParams.from! : `${today.slice(0, 7)}-01`;
   const to = ISO.test(searchParams.to ?? '') ? searchParams.to! : today;

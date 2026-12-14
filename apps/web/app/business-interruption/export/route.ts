@@ -18,7 +18,7 @@ export async function GET(req: Request) {
   if (DATE.test(from)) q.set('from', from);
   if (DATE.test(to)) q.set('to', to);
   q.set('format', u.searchParams.get('format') === 'csv' ? 'csv' : 'xlsx');
-  const token = cookies().get(TOKEN_COOKIE)?.value;
-  const r = await fetch(`${API_URL}/properties/${pid}/business-interruption/export?${q}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...fwdHeaders() }, cache: 'no-store' });
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  const r = await fetch(`${API_URL}/properties/${pid}/business-interruption/export?${q}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(await fwdHeaders()) }, cache: 'no-store' });
   return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('content-type') ?? 'application/octet-stream', 'Content-Disposition': r.headers.get('content-disposition') ?? 'attachment' } });
 }

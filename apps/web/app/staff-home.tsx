@@ -36,7 +36,7 @@ export async function StaffHome({ me }: { me: Me }) {
   const props = await api<Property[]>('/properties').catch(() => [] as Property[]);
   const chain = me.roles.some((r) => r.propertyId === null);
   const mine = chain ? props : props.filter((p) => me.roles.some((r) => r.propertyId === p.id));
-  const wanted = headers().get('x-lc-property') ?? cookies().get(PROPERTY_COOKIE)?.value ?? '';
+  const wanted = (await headers()).get('x-lc-property') ?? (await cookies()).get(PROPERTY_COOKIE)?.value ?? '';
   const current = mine.find((p) => p.id === wanted) ?? mine[0] ?? null;
   const access = { roles: me.roles, perms: me.perms, pid: current?.id ?? null };
   const mods = visibleModules(access);

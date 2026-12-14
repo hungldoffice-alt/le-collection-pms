@@ -15,7 +15,8 @@ const KIND: Record<string, string> = {
 };
 
 /** Phase 66: định biên theo bộ phận, cảnh báo hợp đồng sắp hết hạn / vượt định biên / chưa BHXH */
-export default async function HeadcountPage({ searchParams }: { searchParams: { p?: string; all?: string } }) {
+export default async function HeadcountPage(props0: { searchParams: Promise<{ p?: string; all?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'HR.HEADCOUNT', p.id) || hasPermAt(me, 'HR.EMPLOYEE', p.id));
   if (!mine.length) return <EmptyState title="Chỉ quản lý, nhân sự xem được định biên" />;

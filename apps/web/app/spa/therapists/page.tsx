@@ -9,7 +9,8 @@ import { ResourceRow, SkillsEditor } from './skills';
 type T = { id: string; name: string; gender: string | null; commissionBp: number; isActive: boolean };
 
 /** Phase 46: tỷ lệ hoa hồng kỹ thuật viên spa (quản lý). Phase 125: kỹ năng theo dịch vụ, phòng đôi và phòng VIP. */
-export default async function TherapistsPage({ searchParams }: { searchParams: { property?: string } }) {
+export default async function TherapistsPage(props0: { searchParams: Promise<{ property?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => me.roles.some((r) => ['ADMIN', 'MANAGER'].includes(r.role) && (r.propertyId === null || r.propertyId === p.id)));
   const withSpa = [];

@@ -13,7 +13,8 @@ import type { AutomationList } from './types';
  * Phase 124: quy tắc tự động của cơ sở. Chỉ hành động duyệt sẵn (gắn nhãn khách, báo bộ phận, yêu cầu đồ chào mừng không tính tiền,
  * đánh dấu dọn phòng trước); không có hành động nào đụng tới tiền, giá phòng, giảm giá hay ngưỡng duyệt. Có nhật ký từng lần chạy.
  */
-export default async function AutomationPage({ searchParams }: { searchParams: { property?: string } }) {
+export default async function AutomationPage(props0: { searchParams: Promise<{ property?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'SYS.AUTOMATION', p.id));
   if (!mine.length) return <EmptyState title="Chỉ quản lý dùng được trang này" />;

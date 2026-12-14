@@ -7,7 +7,8 @@ import type { ConciergeView } from './types';
 export const metadata: Metadata = { title: 'Le Collection · Concierge', robots: { index: false, follow: false } };
 
 /** Trang khách quét QR (phiếu nhận phòng theo lượt ở, hoặc QR in sẵn nếu cơ sở bật): gửi yêu cầu, xem trạng thái, đánh giá kỳ lưu trú. Không cần đăng nhập. */
-export default async function StayPage({ params }: { params: { token: string } }) {
+export default async function StayPage(props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const r = await fetch(`${API_URL}/concierge/${encodeURIComponent(params.token)}`, { cache: 'no-store' }).catch(() => null);
   if (!r?.ok) {
     // Phase 116: QR in sẵn trong phòng đã tắt; khách dùng QR trên phiếu nhận phòng (theo lượt ở)

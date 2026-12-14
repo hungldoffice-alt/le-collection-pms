@@ -10,7 +10,8 @@ const STATUS = [['', 'Đang dùng + chờ duyệt'], ['PENDING', 'Chờ duyệt'
 const CATS = (Object.keys(MEDIA_CATEGORY_LABEL) as MediaCategoryCode[]).filter((c) => !MEDIA_PRIVATE.includes(c));
 
 /** Phase 82: kho ảnh theo cơ sở, hạng phòng; ảnh chỉ ra trang đặt phòng khi đã duyệt */
-export default async function MediaPage({ searchParams }: { searchParams: { p?: string; c?: string; s?: string } }) {
+export default async function MediaPage(props0: { searchParams: Promise<{ p?: string; c?: string; s?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'SM.MEDIA', p.id));
   if (!mine.length) return <EmptyState title="Chỉ quản lý và kinh doanh dùng kho ảnh" />;

@@ -19,7 +19,10 @@ const addDays = (s: string, n: number) => new Date(Date.parse(s.slice(0, 10) + '
 const PIPELINE: EventStatus[] = ['INQUIRY', 'TENTATIVE', 'DEFINITE'];
 
 /** MICE: pipeline sự kiện, lịch không gian (function diary) và danh mục không gian của cơ sở. */
-export default async function MicePage({ searchParams }: { searchParams: { property?: string; tab?: string; from?: string } }) {
+export default async function MicePage(
+  props0: { searchParams: Promise<{ property?: string; tab?: string; from?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const allowed = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id && ['MANAGER', 'SALES', 'FRONT_OFFICE', 'ACCOUNTANT', 'FNB', 'HOUSEKEEPING'].includes(r.role))));

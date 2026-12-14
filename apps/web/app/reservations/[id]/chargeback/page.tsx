@@ -24,7 +24,8 @@ const ACTION_VI: Record<string, string> = {
 };
 
 /** Phase 58: hồ sơ chứng cứ gửi ngân hàng khi khách khiếu nại giao dịch thẻ (chargeback). Giấy tờ, email, điện thoại, số thẻ đều che. */
-export default async function ChargebackPage({ params }: { params: { id: string } }) {
+export default async function ChargebackPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   let e: Evidence;
   let pid: string;
   try {

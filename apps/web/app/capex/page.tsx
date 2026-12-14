@@ -17,7 +17,8 @@ const SNAG_STATUS = { OPEN: ['Đang mở', 'warning'], FIXED: ['Đã sửa', 'su
 const STATUS: Record<string, string> = { PLANNED: 'Lập kế hoạch', ACTIVE: 'Đang thi công', COMPLETED: 'Hoàn tất', CANCELLED: 'Đã huỷ' };
 
 /** Phase 85: dự án cải tạo / sửa chữa lớn: mốc thanh toán chỉ mở sau nghiệm thu có biên bản; vùng thi công chặn xếp phòng */
-export default async function CapexPage({ searchParams }: { searchParams: { p?: string } }) {
+export default async function CapexPage(props0: { searchParams: Promise<{ p?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'FA.CAPEX', p.id) || hasPermAt(me, 'FA.CAPEX.CERTIFY', p.id) || hasPermAt(me, 'FA.CAPEX.RETENTION', p.id));
   if (!mine.length) return <EmptyState title="Chỉ quản lý và kế toán dùng được trang dự án cải tạo" />;

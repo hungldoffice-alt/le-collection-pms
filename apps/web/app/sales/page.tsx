@@ -19,7 +19,10 @@ const TABS = [['production', 'Sản lượng'], ['board', 'Allotment'], ['contra
 const KIND: Record<string, string> = { TA: 'Đại lý (TA)', TO: 'Lữ hành (TO)', OTA: 'OTA', CORPORATE: 'Doanh nghiệp' };
 
 /** LC-SALES B2B: đối tác, hợp đồng giá, allotment, đặt phòng theo hợp đồng và hoa hồng. */
-export default async function SalesPage({ searchParams }: { searchParams: { property?: string; tab?: string; from?: string; to?: string; by?: string } }) {
+export default async function SalesPage(
+  props0: { searchParams: Promise<{ property?: string; tab?: string; from?: string; to?: string; by?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const allowed = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id && ['MANAGER', 'SALES', 'FRONT_OFFICE', 'ACCOUNTANT'].includes(r.role))));

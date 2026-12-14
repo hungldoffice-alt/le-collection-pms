@@ -17,7 +17,8 @@ const fmtVal = (m: KpiMetric) => (m.value === null ? 'Chưa có số liệu' : m
 const fmtTarget = (m: KpiMetric) => (m.unit === 'VND' ? money(m.target) : m.unit === '%' ? `${m.target}%` : `${m.target} ${m.unit}`);
 
 /** Phase 92: bảng KPI tháng theo bộ phận, tính từ số liệu thật; chốt để tính thưởng */
-export default async function KpiPage({ searchParams: sp }: { searchParams: { property?: string; month?: string } }) {
+export default async function KpiPage(props0: { searchParams: Promise<{ property?: string; month?: string }> }) {
+  const sp = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const mine = props.filter((p) => hasPermAt(me, 'HR.KPI', p.id));
   if (!mine.length) return <EmptyState title="Bảng KPI dành cho quản lý và nhân sự" />;

@@ -11,7 +11,10 @@ import { socketTicket } from '../requests/actions';
 import { NewWorkAlert } from '@/components/pms/chime';
 
 /** Màn hình bếp, bar (KDS): phiếu chưa xong theo khu chế biến, cũ nhất lên trước, tự làm mới. */
-export default async function KitchenPage({ searchParams }: { searchParams: { property?: string; station?: string; outlet?: string } }) {
+export default async function KitchenPage(
+  props0: { searchParams: Promise<{ property?: string; station?: string; outlet?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const mine = props.filter((p) => hasOutlets(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id)));

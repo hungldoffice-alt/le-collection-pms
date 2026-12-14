@@ -64,7 +64,7 @@ export default async function Home() {
     { urgent: 0, ops: 0, system: 0 },
   );
   const urgentOf = (pid: string) => (inbox.get(pid) ?? []).filter((i) => (i.category ?? (i.tone === 'warn' ? 'URGENT' : 'OPS')) === 'URGENT' && i.key !== 'integration').reduce((a, i) => a + i.count, 0);
-  const selected = cookies().get(PROPERTY_COOKIE)?.value ?? '';
+  const selected = (await cookies()).get(PROPERTY_COOKIE)?.value ?? '';
   const naItem = NAV_MODULES.flatMap((m) => m.items).find((i) => i.href === '/night-audit');
   const now = new Date();
   const all = [...dash.values()];

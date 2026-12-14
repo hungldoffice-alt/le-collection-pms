@@ -7,7 +7,8 @@ export const metadata = { title: 'Có gì mới' };
 const dmy = (s: string | null | undefined) => fmtDate(s);
 
 /** Lịch sử cập nhật hệ thống; mặc định chỉ mục liên quan đến vai trò, ?all=1 xem hết */
-export default async function WhatsNewPage({ searchParams }: { searchParams: { all?: string } }) {
+export default async function WhatsNewPage(props: { searchParams: Promise<{ all?: string }> }) {
+  const searchParams = await props.searchParams;
   const me = await api<Me>('/auth/me').catch(() => null);
   const all = searchParams.all === '1';
   const roles = all ? ['ADMIN'] : (me?.roles ?? []).map((r) => r.role);

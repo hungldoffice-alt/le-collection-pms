@@ -26,6 +26,15 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-74',
+    date: '2026-12-15',
+    title: 'Nâng cấp nền tảng web',
+    prs: 'Next.js 15.5',
+    items: [
+      { kind: 'Thay đổi', text: 'Phần mềm chạy trên nền tảng web mới hơn, được vá bảo mật đầy đủ. Màn hình và cách dùng giữ nguyên, không cần làm gì thêm.' },
+    ],
+  },
+  {
     id: '2026-12-12-73',
     date: '2026-12-14',
     title: 'Kiểm toán trước khi làm mới dữ liệu',

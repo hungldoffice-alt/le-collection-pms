@@ -28,7 +28,8 @@ const floorOf = (n: string) => {
 };
 
 /** Hotel Status: toàn cảnh phòng của ngày kinh doanh, kết hợp lễ tân (có khách, đến, đi) và buồng phòng (sạch, bẩn, hỏng). */
-export default async function HotelStatusPage({ searchParams }: { searchParams: { property?: string; f?: string } }) {
+export default async function HotelStatusPage(props0: { searchParams: Promise<{ property?: string; f?: string }> }) {
+  const searchParams = await props0.searchParams;
   const props = (await api<Property[]>('/properties').catch(() => [] as Property[])).filter((p) => hasRooms(p.kind));
   const pid = props.find((p) => p.id === searchParams.property)?.id ?? props[0]?.id ?? 'LE_BOUTIQUE';
   const f: Filter = (Object.keys(MATCH) as Filter[]).includes(searchParams.f as Filter) ? (searchParams.f as Filter) : 'all';

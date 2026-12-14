@@ -15,6 +15,6 @@ async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
   }
 }
 
-export const loadOccupants = (reservationId: string) => run(() => api<OccupantForm>(`/reservations/${reservationId}/occupants`));
-export const saveOccupants = (reservationId: string, occupants: Record<string, unknown>[]) => run(() => api(`/reservations/${reservationId}/occupants`, { method: 'PUT', body: JSON.stringify({ occupants }) }));
-export const markDeclared = (propertyId: string, occupantIds: string[]) => run(() => api<{ marked: number }>(`/properties/${propertyId}/residence/declare`, { method: 'POST', body: JSON.stringify({ occupantIds }) }));
+export const loadOccupants = async (reservationId: string) => run(() => api<OccupantForm>(`/reservations/${reservationId}/occupants`));
+export const saveOccupants = async (reservationId: string, occupants: Record<string, unknown>[]) => run(() => api(`/reservations/${reservationId}/occupants`, { method: 'PUT', body: JSON.stringify({ occupants }) }));
+export const markDeclared = async (propertyId: string, occupantIds: string[]) => run(() => api<{ marked: number }>(`/properties/${propertyId}/residence/declare`, { method: 'POST', body: JSON.stringify({ occupantIds }) }));

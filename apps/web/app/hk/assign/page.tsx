@@ -16,7 +16,8 @@ import { AssignClient } from './assign-client';
  * Phân công buồng phòng (học từ ASTA): sơ đồ phòng theo ưu tiên, lọc theo nhân viên, chọn nhiều phòng rồi giao,
  * hoặc chia đều phòng cần dọn chưa giao cho các nhân viên đang có ít việc nhất.
  */
-export default async function HkAssignPage({ searchParams }: { searchParams: { property?: string } }) {
+export default async function HkAssignPage(props0: { searchParams: Promise<{ property?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const global = me.roles.some((r) => r.propertyId === null);
   const mine = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id)));

@@ -10,7 +10,8 @@ import { WO_KIND_LABEL, WO_STATUS_LABEL, type HealthRow, type WorkOrderRow } fro
 type AssetLite = { id: string; code: string; name: string; status: string; isCritical?: boolean };
 
 /** Phase 98: điểm sức khoẻ thiết bị trọng yếu và phiếu công việc kỹ thuật */
-export default async function MaintenancePage({ searchParams }: { searchParams: { p?: string; all?: string } }) {
+export default async function MaintenancePage(props0: { searchParams: Promise<{ p?: string; all?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'HK.MAINT', p.id));
   if (!mine.length) return <EmptyState title="Chỉ kỹ thuật, buồng phòng và quản lý dùng trang bảo trì thiết bị" />;

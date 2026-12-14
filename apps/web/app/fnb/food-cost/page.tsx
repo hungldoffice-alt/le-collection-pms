@@ -19,7 +19,8 @@ const pct = (n: number | null) => (n === null ? '—' : `${n > 0 ? '+' : ''}${n.
  * Phase 126: mỗi thứ Hai máy so giá vốn thực xuất kho của nhà hàng / bar với giá vốn theo công thức món đã bán của tuần trước.
  * Lệch quá ngưỡng (cả thừa lẫn thiếu) thì gắn cờ, báo bếp trưởng và quản lý; bếp trưởng giải trình một lần.
  */
-export default async function FoodCostPage({ searchParams }: { searchParams: { property?: string; id?: string } }) {
+export default async function FoodCostPage(props0: { searchParams: Promise<{ property?: string; id?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'POS.FOODCOST', p.id));
   if (!mine.length) return <EmptyState title="Cần quyền rà giá vốn món ăn (bếp trưởng, quản lý, kế toán)" />;

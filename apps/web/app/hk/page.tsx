@@ -23,7 +23,10 @@ import { HK_VIEW_COOKIE } from './desk-prefs';
  */
 const FILTERS = ['DIRTY', 'CLEANING', 'CLEAN', 'INSPECTED', 'REQUEST'] as const;
 
-export default async function HkPage({ searchParams }: { searchParams: { property?: string; all?: string; status?: string } }) {
+export default async function HkPage(
+  props0: { searchParams: Promise<{ property?: string; all?: string; status?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const me = await api<Me>('/auth/me');
   const props = await api<Property[]>('/properties');
   const global = me.roles.some((r) => r.propertyId === null);
@@ -41,7 +44,7 @@ export default async function HkPage({ searchParams }: { searchParams: { propert
     // Danh sách nhân viên để giao phòng ngay trên bản web: chỉ tải khi có quyền phân công
     hasPermAt(me, 'HK.ASSIGN', pid) ? api<HkStaff[]>(`/properties/${pid}/housekeeping/staff`).catch(() => [] as HkStaff[]) : Promise.resolve([] as HkStaff[]),
   ]);
-  const view = cookies().get(HK_VIEW_COOKIE)?.value === 'table' ? 'table' : 'grid';
+  const view = (await cookies()).get(HK_VIEW_COOKIE)?.value === 'table' ? 'table' : 'grid';
   const filter = FILTERS.find((f) => f === searchParams.status);
   const deskFilter = searchParams.status === 'OOO' ? 'OOO' : filter ?? null;
   const q = (o: Record<string, string>) => '?' + new URLSearchParams({ property: pid, ...(onlyMine ? {} : { all: '1' }), ...(filter ? { status: filter } : {}), ...o }).toString();

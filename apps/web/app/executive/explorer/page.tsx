@@ -29,7 +29,10 @@ const SAFE = /^[A-Za-z0-9_-]{1,60}$/;
  * Phase 128: bảng điều hành nhiều chiều. Bấm từng dòng để đi xuống: toàn chuỗi → pháp nhân → cơ sở → trung tâm lợi nhuận → kênh bán.
  * Máy chủ đọc trong giao dịch chỉ đọc có giới hạn thời gian; chỉ số tổng hợp, không có dữ liệu khách.
  */
-export default async function ExplorerPage({ searchParams }: { searchParams: { level?: string; from?: string; to?: string; entityId?: string; propertyId?: string; center?: string } }) {
+export default async function ExplorerPage(
+  props0: { searchParams: Promise<{ level?: string; from?: string; to?: string; entityId?: string; propertyId?: string; center?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   if (!props.some((p) => hasPermAt(me, 'BI.EXPLORE', p.id))) return <EmptyState title="Cần quyền xem bảng điều hành nhiều chiều (quản lý, kế toán)" />;
   const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);

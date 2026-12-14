@@ -18,7 +18,8 @@ const VARIANT: Record<PrearrivalState, 'outline' | 'secondary' | 'info' | 'warni
  * Phase 167: khách đến trong 7 ngày tới và liên kết nhận phòng trước. Tin 48 giờ trước ngày đến tự kèm liên kết; khách tự khai người ở (điền sẵn
  * khai báo lưu trú), giờ đến, chuyến bay, xin xe đón, đặt trước spa. Lễ tân xem rồi đánh dấu, đối chiếu giấy tờ thật lúc nhận phòng.
  */
-export default async function PrearrivalPage({ searchParams }: { searchParams: { property?: string; days?: string } }) {
+export default async function PrearrivalPage(props0: { searchParams: Promise<{ property?: string; days?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
   const can = (pid: string) => isAdmin || (me.roles.some((r) => ['FRONT_OFFICE', 'MANAGER'].includes(r.role) && (r.propertyId === null || r.propertyId === pid)) && !!me.perms?.some((x) => (x.propertyId === null || x.propertyId === pid) && x.codes.includes('FO.PREARRIVAL')));

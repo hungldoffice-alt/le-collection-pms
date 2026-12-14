@@ -17,7 +17,10 @@ const TABS = [
 const STATUS_VARIANT: Record<string, 'outline' | 'info' | 'warning' | 'success' | 'secondary'> = { RECEIVED: 'outline', PROCESSING: 'info', READY: 'warning', DELIVERED: 'success', CANCELLED: 'secondary' };
 
 /** Phase 154: xưởng giặt 3 luồng tách riêng: đồ vải nội bộ của chuỗi, đồ giặt của khách (kê từng món, hạn trả trong ngày), khách sỉ (ký nhận, khiếu nại) */
-export default async function LaundryPage({ searchParams }: { searchParams: { property?: string; tab?: string; status?: string } }) {
+export default async function LaundryPage(
+  props0: { searchParams: Promise<{ property?: string; tab?: string; status?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
   const global = me.roles.some((r) => r.propertyId === null);

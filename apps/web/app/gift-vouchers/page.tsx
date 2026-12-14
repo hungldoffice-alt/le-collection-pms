@@ -9,7 +9,10 @@ import { LookupBox, ReinstateButton, SellForm, VoidButton } from './client';
 import { dmy, STATUS_VI } from './labels';
 
 /** Phiếu quà tặng: bán, tra cứu số dư, huỷ phiếu chưa dùng. Phiếu dùng được ở mọi cơ sở trong chuỗi khi thanh toán. */
-export default async function GiftVouchersPage({ searchParams }: { searchParams: { property?: string; status?: string; q?: string; view?: string } }) {
+export default async function GiftVouchersPage(
+  props0: { searchParams: Promise<{ property?: string; status?: string; q?: string; view?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const mine = props.filter((p) => global || me.roles.some((r) => r.propertyId === p.id));

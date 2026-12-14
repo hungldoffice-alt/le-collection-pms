@@ -10,7 +10,10 @@ import { GuestFlags, dmy } from './ui';
 const FILTERS = [['', 'Tất cả'], ['vip', 'VIP'], ['black', 'Không nhận']] as const;
 
 /** Hồ sơ khách toàn chuỗi: tìm khách, xem số lần ở, chi tiêu, hạng VIP, danh sách không nhận. */
-export default async function GuestsPage({ searchParams }: { searchParams: { q?: string; f?: string; page?: string } }) {
+export default async function GuestsPage(
+  props: { searchParams: Promise<{ q?: string; f?: string; page?: string }> }
+) {
+  const searchParams = await props.searchParams;
   const q = searchParams.q?.trim() ?? '';
   const f = searchParams.f ?? '';
   const page = Math.max(1, Number(searchParams.page) || 1);

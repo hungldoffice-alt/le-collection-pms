@@ -6,8 +6,8 @@ import { api } from '@/lib/server-api';
 
 /** Chọn cơ sở làm việc ở thanh trên; chuỗi rỗng = toàn chuỗi */
 export async function setPropertyAction(id: string) {
-  if (id && /^[A-Z0-9_]{2,40}$/.test(id)) cookies().set(PROPERTY_COOKIE, id, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' });
-  else cookies().delete(PROPERTY_COOKIE);
+  if (id && /^[A-Z0-9_]{2,40}$/.test(id)) (await cookies()).set(PROPERTY_COOKIE, id, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' });
+  else (await cookies()).delete(PROPERTY_COOKIE);
 }
 
 /** Việc cần làm của tài khoản ở các cơ sở đang xem (chỉ đếm việc thuộc vai trò của mình) */

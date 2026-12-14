@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   if (!/^[A-Za-z0-9_-]{1,40}$/.test(pid)) return new Response('Thiếu cơ sở', { status: 400 });
   const q = new URLSearchParams({ format: u.searchParams.get('format') === 'csv' ? 'csv' : 'xlsx' });
   for (const k of ['from', 'to']) if (/^\d{4}-\d{2}-\d{2}$/.test(u.searchParams.get(k) ?? '')) q.set(k, u.searchParams.get(k)!);
-  const token = cookies().get(TOKEN_COOKIE)?.value;
-  const r = await fetch(`${API_URL}/properties/${pid}/inspections/logs?${q}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...fwdHeaders() }, cache: 'no-store' });
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  const r = await fetch(`${API_URL}/properties/${pid}/inspections/logs?${q}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(await fwdHeaders()) }, cache: 'no-store' });
   return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('content-type') ?? 'text/csv', 'Content-Disposition': r.headers.get('content-disposition') ?? 'attachment' } });
 }

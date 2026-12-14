@@ -8,7 +8,10 @@ import { CheckPanel, MenuPad, TableButton, WalkInButton } from './pos-client';
 import { ShiftBar } from './shift-client';
 
 /** Màn hình gọi món cho máy tính bảng: sơ đồ bàn, thực đơn, order hiện tại, tính tiền. */
-export default async function FnbPage({ searchParams }: { searchParams: { property?: string; outlet?: string; check?: string } }) {
+export default async function FnbPage(
+  props0: { searchParams: Promise<{ property?: string; outlet?: string; check?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const mine = props.filter((p) => hasOutlets(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id)));

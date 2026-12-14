@@ -17,7 +17,8 @@ const SEV_TONE: Record<CapaSeverityCode, string> = { CRITICAL: 'text-destructive
 const zone = (z: string) => QA_ZONE_LABEL[z as QaZone] ?? z;
 
 /** Phase 119: kiểm định chất lượng thương hiệu theo khu vực và phiếu khắc phục (CAPA) */
-export default async function QaPage({ searchParams: sp }: { searchParams: { property?: string } }) {
+export default async function QaPage(props0: { searchParams: Promise<{ property?: string }> }) {
+  const sp = await props0.searchParams;
   const [me, props, ov] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[]), api<Overview>('/qa/overview').catch(() => null)]);
   const mine = props.filter((p) => hasPermAt(me, 'QA.AUDIT', p.id) || hasPermAt(me, 'QA.CAPA', p.id));
   if (!mine.length || !ov) return <EmptyState title="Chỉ quản lý và trưởng bộ phận xem kiểm định chất lượng" />;

@@ -9,7 +9,8 @@ import { BreakfastBoard } from './board';
 const addDays = (s: string, n: number) => new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
 /** Soát ăn sáng tại nhà hàng: theo phòng, đối chiếu tiêu chuẩn của mã giá, khách thêm tính vào phòng */
-export default async function BreakfastPage({ searchParams }: { searchParams: { property?: string; date?: string } }) {
+export default async function BreakfastPage(props0: { searchParams: Promise<{ property?: string; date?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const allowed = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id)));
