@@ -26,6 +26,16 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-61',
+    date: '2026-12-14',
+    title: 'Menu lễ tân gọn hơn',
+    prs: 'Menu theo vai trò',
+    items: [
+      { kind: 'Thay đổi', text: 'Lễ tân không còn thấy các mục điều hành giá và báo cáo của Kinh doanh (Đại lý, hợp đồng; Lịch giá, giới hạn bán; Giá theo công suất; ESG; Báo cáo kinh doanh). Vẫn giữ Giá, gói, dịch vụ; Bán vượt; Mời nâng hạng phòng; Gói liên cơ sở; Sự kiện MICE.', roles: [FO, MG] },
+      { kind: 'Thay đổi', text: 'Báo cáo "Điện theo khung giờ" chỉ hiện cho Kế toán và Quản lý.', roles: [AC, MG, ST, HK] },
+    ],
+  },
+  {
     id: '2026-12-12-60',
     date: '2026-12-14',
     title: 'Menu xếp lại theo 8 nhóm nghiệp vụ',
