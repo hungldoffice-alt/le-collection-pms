@@ -26,6 +26,18 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-60',
+    date: '2026-12-14',
+    title: 'Menu xếp lại theo 8 nhóm nghiệp vụ',
+    prs: 'Menu 8 nhóm',
+    items: [
+      { kind: 'Thay đổi', text: 'Menu bên trái xếp lại thành 8 nhóm theo sơ đồ chuẩn của công ty: Lễ tân, Buồng phòng, Kinh doanh, Nhà hàng và Spa, Mua hàng và kho, Kế toán và tài chính, Nhân sự, Hệ thống. Các màn hình vẫn như cũ, chỉ đổi chỗ trong menu. Đường dẫn đã lưu và phím tắt vẫn dùng được.' },
+      { kind: 'Thay đổi', text: 'Nhóm mới "Mua hàng, kho" tách khỏi Kế toán: kho, đơn mua hàng, định mức, chặn giá, đặt hàng lại, điều chuyển kho, hàng ra đảo, nước và vỏ bình, đội xe, mua lẻ tại chỗ.', roles: [ST, AC, MG] },
+      { kind: 'Thay đổi', text: 'Lễ tân có thêm Quản lý đoàn (rooming list), Sổ tiền cọc, hoàn cọc, và Đối soát phòng thực tế (Skip/Sleep, trước đây ở Hệ thống).', roles: [FO, AC, MG] },
+      { kind: 'Thay đổi', text: 'Nhóm Nhà hàng và Spa đưa các mục Spa lên đầu. Buồng phòng bỏ hai mục trùng với Lễ tân (Tình trạng phòng, Thông báo), vẫn mở được từ Lễ tân.', roles: [HK, FNB, SPA, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-59',
     date: '2026-12-14',
     title: 'Buồng phòng bản web trên máy tính',
