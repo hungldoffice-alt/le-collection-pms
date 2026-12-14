@@ -153,3 +153,10 @@ export function tracksFor(roles: string[]): Track[] {
 }
 
 export const lessonCount = (tracks: Track[]) => tracks.reduce((n, t) => n + t.lessons.length, 0);
+
+/** Bài hướng dẫn làm thử đúng màn hình đang xem (cho nút "Học bài này" trong hộp "?"); bỏ qua trang chủ vì quá nhiều bài trỏ về đó. */
+export function lessonsFor(pathname: string): Lesson[] {
+  const p = pathname.replace(/\/+$/, '') || '/';
+  if (p === '/' || p === '/start') return [];
+  return TRACKS.flatMap((t) => t.lessons).filter((l) => l.href && (l.href.split(/[?#]/)[0].replace(/\/+$/, '') || '/') === p);
+}
