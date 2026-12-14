@@ -5,11 +5,12 @@
  * Bản mô tả phải khớp với API (quy tắc thật nằm ở guard @Allow / @Perm / @Sensitive và các hàm che trong service):
  * - Hồ sơ khách GET guests/:id: vai trò Lễ tân, Quản lý, Kinh doanh; số giấy tờ luôn che, chỉ giữ 4 ký tự cuối;
  *   bấm xem đầy đủ cần FO.GUEST.PII + lý do, ghi nhật ký nhạy cảm guest.pii_access.
- * - Khai báo lưu trú (trang /residence, danh sách người ở trên đặt phòng): vai trò Lễ tân, Quản lý thấy đầy đủ để khai
- *   báo công an; xuất file cần FO.RESIDENCE, ghi nhật ký residence.export.
+ * - Khai báo lưu trú (trang /residence, danh sách người ở trên đặt phòng): vai trò Lễ tân, Quản lý mở được; chỉ ai có
+ *   FO.RESIDENCE mới thấy số đầy đủ (để khai báo công an, xuất file ghi nhật ký residence.export), người khác 4 ký tự cuối.
  * - Dữ liệu cá nhân /privacy: Quản lý, số giấy tờ che; xuất toàn bộ dữ liệu một khách cần FO.GUEST.EXPORT (privacy.export).
  * - Bằng chứng tranh chấp thẻ: Kế toán, Quản lý có CH.CHARGEBACK; số giấy tờ, điện thoại, email đều che.
- * - Hồ sơ nhân viên: danh sách không trả CCCD, ngân hàng, MST, BHXH; trang hồ sơ chi tiết (Quản lý, Kế toán, Nhân sự) thấy đầy đủ.
+ * - Hồ sơ nhân viên: danh sách không trả CCCD, ngân hàng, MST, BHXH; trang hồ sơ chi tiết (Quản lý, Kế toán, Nhân sự) chỉ
+ *   hiện đầy đủ với HR.EMPLOYEE.PII (mỗi lần mở ghi nhật ký hr.employee.pii_view), người khác 4 ký tự cuối, địa chỉ ẩn.
  * - Tài khoản Chỉ xem, Kiểm toán độc lập: route @Sensitive bị chặn, không mở được các màn hình có giấy tờ.
  * Trong cơ sở dữ liệu số giấy tờ khách luôn mã hoá AES-256-GCM (PR [57]), tìm theo chỉ mục mù.
  */
@@ -37,6 +38,8 @@ export interface PiiSurface {
   openPerm?: string;
   /** Cách hiện khi mở được */
   base: Exclude<PiiView, 'NONE' | 'REVEAL'>;
+  /** Có quyền này thì thấy đầy đủ luôn (MASKED -> FULL) */
+  fullPerm?: string;
   /** Có quyền này thì được bấm xem đầy đủ (MASKED -> REVEAL) */
   revealPerm?: string;
   /** Quyền xuất file có dữ liệu đầy đủ, và tên nhật ký ghi lại */
@@ -72,10 +75,11 @@ export const PII_SURFACES: PiiSurface[] = [
     href: '/residence',
     data: 'Họ tên, ngày sinh, số CCCD, hộ chiếu, thị thực của từng người ở',
     roles: ['FRONT_OFFICE', 'MANAGER'],
-    base: 'FULL',
+    base: 'MASKED',
+    fullPerm: 'FO.RESIDENCE',
     exportPerm: 'FO.RESIDENCE',
     audit: 'residence.export',
-    why: 'Lễ tân phải đối chiếu và khai báo đúng số giấy tờ với công an. Xuất file khai báo cần quyền riêng, mỗi lần xuất ghi nhật ký.',
+    why: 'Chỉ người được giao khai báo công an thấy số đầy đủ để đối chiếu, xuất file (mỗi lần xuất ghi nhật ký). Người khác mở được danh sách nhưng chỉ thấy 4 số cuối; lưu lại danh sách không làm mất số thật.',
   },
   {
     key: 'privacy',
@@ -104,8 +108,10 @@ export const PII_SURFACES: PiiSurface[] = [
     href: '/hr',
     data: 'CCCD, ngày cấp, địa chỉ, mã số thuế, số BHXH, tài khoản ngân hàng, người phụ thuộc',
     roles: ['MANAGER', 'ACCOUNTANT', 'HR'],
-    base: 'FULL',
-    why: 'Danh sách nhân viên không trả các trường này. Trang hồ sơ chi tiết cần đủ để làm hợp đồng, thuế, BHXH, chuyển lương; mỗi lần sửa ghi nhật ký.',
+    base: 'MASKED',
+    fullPerm: 'HR.EMPLOYEE.PII',
+    audit: 'hr.employee.pii_view',
+    why: 'Danh sách nhân viên không trả các trường này. Hồ sơ chi tiết chỉ hiện đầy đủ cho nhân sự được cấp quyền (làm hợp đồng, thuế, BHXH), mỗi lần mở ghi nhật ký; người khác thấy 4 số cuối, địa chỉ ẩn.',
   },
 ];
 
@@ -137,7 +143,7 @@ export function piiAccess(roles: readonly string[], perms: readonly string[]): P
   return PII_SURFACES.map((s) => {
     const opens = admin || (s.roles.some((r) => roles.includes(r)) && (!s.openPerm || has(s.openPerm)));
     if (!opens) return { surface: s.key, view: 'NONE', canExport: false };
-    const view: PiiView = s.base === 'MASKED' && has(s.revealPerm) ? 'REVEAL' : s.base;
+    const view: PiiView = s.base === 'MASKED' && has(s.fullPerm) ? 'FULL' : s.base === 'MASKED' && has(s.revealPerm) ? 'REVEAL' : s.base;
     return { surface: s.key, view, canExport: has(s.exportPerm) };
   });
 }
@@ -151,3 +157,8 @@ export function guestIdLevel(cells: PiiAccessCell[]): PiiView {
   for (const v of ['FULL', 'REVEAL', 'MASKED'] as const) if (ids.some((c) => c.view === v)) return v;
   return 'NONE';
 }
+
+/** Che số giấy tờ, số tài khoản: chỉ giữ 4 ký tự cuối (••••••••1234) */
+export const maskIdNumber = (v: string | null | undefined): string | null => (v ? '•'.repeat(Math.max(0, v.length - 4)) + v.slice(-4) : null);
+/** Giá trị gửi lên còn dấu che (người dùng không sửa ô đang bị che): không được ghi đè số thật bằng chuỗi này */
+export const isMaskedIdNumber = (v: string | null | undefined): v is string => !!v && v.includes('•');

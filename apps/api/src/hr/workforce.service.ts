@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AttendanceStatus, ContractStatus, EmploymentStatus, LeaveStatus, Prisma, Role, RosterKind, type Shift } from '@lc/db';
-import { addDays, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
-import { AuthUser, can } from '../auth/auth.types';
+import { addDays, fromDbDate, maskIdNumber, toDbDate, type IsoDate } from '@lc/shared';
+import { AuthUser, can, hasPerm } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { checkpointCode, clockAllowed, nightMinutesBetween, normBssid, overtimeRequested, verifyCheckpoint } from './labor';
@@ -85,10 +85,18 @@ export class WorkforceService {
 
   // ------------------------------------------------------------ hồ sơ, hợp đồng
 
-  async profile(id: string) {
+  /**
+   * Hồ sơ nhân viên. CCCD, mã số thuế, số BHXH, số tài khoản chỉ hiện đầy đủ với quyền HR.EMPLOYEE.PII (ghi nhật ký nhạy cảm
+   * mỗi lần mở); người khác thấy 4 ký tự cuối, địa chỉ ẩn.
+   */
+  async profile(id: string, u: AuthUser) {
     const e = await this.prisma.employee.findUnique({ where: { id }, include: { grade: true, contracts: { orderBy: { startDate: 'desc' } } } });
     if (!e) throw new NotFoundException('Không có nhân viên');
-    return e;
+    if (hasPerm(u, 'HR.EMPLOYEE.PII', e.propertyId)) {
+      await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: u.username, propertyId: e.propertyId, action: 'hr.employee.pii_view', entity: 'employee', entityId: id, after: { code: e.code }, sensitive: true }));
+      return { ...e, piiMasked: false };
+    }
+    return { ...e, idNumber: maskIdNumber(e.idNumber), taxCode: maskIdNumber(e.taxCode), insuranceNo: maskIdNumber(e.insuranceNo), bankAccount: maskIdNumber(e.bankAccount), address: null, piiMasked: true };
   }
 
   async updateProfile(id: string, dto: ProfileDto, u: AuthUser) {

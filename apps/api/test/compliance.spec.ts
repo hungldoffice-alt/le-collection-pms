@@ -85,6 +85,32 @@ describe('Khai báo lưu trú và bảo vệ dữ liệu khách', () => {
     expect(rep2.body.summary).toMatchObject({ declared: 1, ready: 2, incomplete: 0 });
   });
 
+  it('lễ tân không có quyền khai báo lưu trú (FO.RESIDENCE) chỉ thấy 4 số cuối; lưu lại không ghi đè số thật', async () => {
+    const a = ctx.http();
+    const pos = (await a.post('/api/positions').send({ code: 'FO-NO-RES', name: 'Lễ tân không khai báo', department: 'Thử', roles: ['FRONT_OFFICE'], perms: ['FO.RES.EDIT'] }).expect(201)).body;
+    await a.post('/api/users').send({ username: 'lt.nores', fullName: 'Lễ tân thử', password: PW, positions: [{ positionId: pos.id, propertyId: P }] }).expect(201);
+    const lt = client(ctx.app, await login(ctx.app, 'lt.nores', PW));
+    const full = (await fo.get(`/api/reservations/${resId}/occupants`).expect(200)).body.occupants;
+    const g = (await lt.get(`/api/reservations/${resId}/occupants`).expect(200)).body.occupants;
+    const withId = g.filter((o: { idNumber: string | null }) => o.idNumber);
+    expect(withId.length).toBeGreaterThan(0);
+    for (const o of withId) {
+      expect(o.idMasked).toBe(true);
+      expect(o.idNumber).toMatch(/^•+[^•]{4}$/);
+    }
+    const rep = (await lt.get(`/api/properties/${P}/residence?date=${bd}`).expect(200)).body;
+    expect(JSON.stringify(rep)).not.toContain('079085001234');
+    await lt.get(`/api/properties/${P}/residence.csv?date=${bd}&kind=VN`).expect(403);
+    // gửi lại nguyên danh sách đang che: máy chủ lấy lại đúng số thật của từng người
+    const back = g.map((o: Record<string, unknown>) => ({ roomId: o.roomId, isPrimary: o.isPrimary, fullName: o.fullName, gender: o.genderCode ?? undefined, dateOfBirth: o.dateOfBirthIso ?? undefined, nationality: o.nationality, idType: o.idType ?? undefined, idNumber: o.idNumber ?? undefined, address: o.address ?? undefined, visaType: o.visaType ?? undefined, entryDate: o.entryDateIso ?? undefined, entryPort: o.entryPort ?? undefined }));
+    await lt.put(`/api/reservations/${resId}/occupants`).send({ occupants: back }).expect(200);
+    const after = (await fo.get(`/api/reservations/${resId}/occupants`).expect(200)).body.occupants;
+    expect(after.map((o: { idNumber: string | null }) => o.idNumber)).toEqual(full.map((o: { idNumber: string | null }) => o.idNumber));
+    expect(after.map((o: { declaredAt: string | null }) => o.declaredAt)).toEqual(full.map((o: { declaredAt: string | null }) => o.declaredAt));
+    const bad = back.map((o: { idNumber?: string }, i: number) => (i === 0 ? { ...o, idNumber: '••••••••9999' } : o));
+    await lt.put(`/api/reservations/${resId}/occupants`).send({ occupants: bad }).expect(400);
+  });
+
   it('quyền của khách: tra cứu che bớt, xuất dữ liệu, chỉ ẩn danh sau khi trả phòng, chứng từ vẫn còn', async () => {
     await fo.get('/api/privacy/guests?q=0903123456').expect(403);
     const s = await mgr.get('/api/privacy/guests?q=0903123456').expect(200);

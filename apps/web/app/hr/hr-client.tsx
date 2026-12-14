@@ -235,22 +235,25 @@ export function ProfileForm({ emp, canEdit }: { emp: EmployeeProfile; canEdit: b
   const [f, setF] = useState(init);
   const { go, pending, note, setMsg } = useAct();
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  // Ô đang che (••••1234): bấm vào thì xoá trắng để nhập số mới; để trống thì giữ số cũ
+  const unmask = (k: 'idNumber' | 'taxCode' | 'insuranceNo' | 'bankAccount') => () => f[k].includes('•') && setF((cur) => ({ ...cur, [k]: '' }));
   const save = () => {
     const body: Record<string, unknown> = { dependents: Number(f.dependents || 0) };
-    for (const k of ['gender', 'birthDate', 'idNumber', 'idIssuedOn', 'address', 'email', 'taxCode', 'insuranceNo', 'bankName', 'bankAccount'] as const) if (f[k]) body[k] = f[k];
+    for (const k of ['gender', 'birthDate', 'idNumber', 'idIssuedOn', 'address', 'email', 'taxCode', 'insuranceNo', 'bankName', 'bankAccount'] as const) if (f[k] && !f[k].includes('•')) body[k] = f[k];
     go(() => updateProfile(emp.id, body), () => setMsg('Đã lưu hồ sơ'));
   };
   return (
     <fieldset disabled={!canEdit} className="grid gap-3 text-sm sm:grid-cols-3">
+      {emp.piiMasked && <p className="text-xs text-muted-foreground sm:col-span-3">CCCD, mã số thuế, số BHXH, số tài khoản chỉ hiện 4 số cuối, địa chỉ ẩn: cần quyền xem giấy tờ nhân viên (HR.EMPLOYEE.PII). Nhập số mới vào ô để thay, để nguyên thì giữ số cũ.</p>}
       <label className="space-y-1">Giới tính<select className={ui.input} value={f.gender} onChange={set('gender')}><option value="">Chưa nhập</option><option value="M">Nam</option><option value="F">Nữ</option><option value="O">Khác</option></select></label>
       <label className="space-y-1">Ngày sinh<DateInput className={ui.input} value={f.birthDate} onChange={set('birthDate')} /></label>
       <label className="space-y-1">Người phụ thuộc<input className={ui.input} inputMode="numeric" value={f.dependents} onChange={(e) => setF({ ...f, dependents: digits(e.target.value) })} /></label>
-      <label className="space-y-1">Số CCCD<input className={ui.input} inputMode="numeric" value={f.idNumber} onChange={(e) => setF({ ...f, idNumber: digits(e.target.value) })} /></label>
+      <label className="space-y-1">Số CCCD<input className={ui.input} inputMode="numeric" value={f.idNumber} onFocus={unmask('idNumber')} placeholder={emp.piiMasked ? 'Để trống: giữ số cũ' : undefined} onChange={(e) => setF({ ...f, idNumber: digits(e.target.value) })} /></label>
       <label className="space-y-1">Ngày cấp<DateInput className={ui.input} value={f.idIssuedOn} onChange={set('idIssuedOn')} /></label>
-      <label className="space-y-1">Mã số thuế cá nhân<input className={ui.input} inputMode="numeric" value={f.taxCode} onChange={(e) => setF({ ...f, taxCode: digits(e.target.value) })} /></label>
-      <label className="space-y-1">Mã số BHXH<input className={ui.input} inputMode="numeric" value={f.insuranceNo} onChange={(e) => setF({ ...f, insuranceNo: digits(e.target.value) })} /></label>
+      <label className="space-y-1">Mã số thuế cá nhân<input className={ui.input} inputMode="numeric" value={f.taxCode} onFocus={unmask('taxCode')} placeholder={emp.piiMasked ? 'Để trống: giữ số cũ' : undefined} onChange={(e) => setF({ ...f, taxCode: digits(e.target.value) })} /></label>
+      <label className="space-y-1">Mã số BHXH<input className={ui.input} inputMode="numeric" value={f.insuranceNo} onFocus={unmask('insuranceNo')} placeholder={emp.piiMasked ? 'Để trống: giữ số cũ' : undefined} onChange={(e) => setF({ ...f, insuranceNo: digits(e.target.value) })} /></label>
       <label className="space-y-1">Ngân hàng<input className={ui.input} value={f.bankName} onChange={set('bankName')} placeholder="MB Bank" /></label>
-      <label className="space-y-1">Số tài khoản<input className={ui.input} value={f.bankAccount} onChange={(e) => setF({ ...f, bankAccount: e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '') })} /></label>
+      <label className="space-y-1">Số tài khoản<input className={ui.input} value={f.bankAccount} onFocus={unmask('bankAccount')} placeholder={emp.piiMasked ? 'Để trống: giữ số cũ' : undefined} onChange={(e) => setF({ ...f, bankAccount: e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '') })} /></label>
       <label className="space-y-1 sm:col-span-2">Địa chỉ<input className={ui.input} value={f.address} onChange={set('address')} /></label>
       <label className="space-y-1">Email<input type="email" className={ui.input} value={f.email} onChange={set('email')} /></label>
       {canEdit && <div className="sm:col-span-3"><button className={ui.primary} disabled={pending} onClick={save}>Lưu hồ sơ</button></div>}

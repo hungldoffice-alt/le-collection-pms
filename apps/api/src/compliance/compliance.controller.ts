@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Res } from '@nestjs/common';
 import { Role } from '@lc/db';
 import type { Response } from 'express';
-import type { AuthUser } from '../auth/auth.types';
+import { hasPerm, type AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Sensitive, Perm } from '../auth/decorators';
 import { AnonymizeDto, ConsentDto, PrivacyRequestDto, PrivacyRequestQuery, PrivacyResolveDto, DeclareDto, GuestSearchQuery, ResidenceCsvQuery, ResidenceQuery, RetentionDto, SetOccupantsDto } from './dto';
 import { PrivacyService } from './privacy.service';
@@ -23,22 +23,25 @@ export class ComplianceController {
   @Allow(R.FRONT, 'reservation')
   @Sensitive()
   @Get('reservations/:id/occupants')
-  occupants(@Param('id', ParseUUIDPipe) id: string) {
-    return this.residence.occupants(id);
+  async occupants(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
+    const pid = await this.residence.propertyOf(id);
+    return this.residence.occupants(id, hasPerm(u, 'FO.RESIDENCE', pid));
   }
 
   @Allow(R.FRONT, 'reservation')
   @Put('reservations/:id/occupants')
   @Perm('FO.RES.EDIT')
-  setOccupants(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SetOccupantsDto, @CurrentUser() u: AuthUser) {
-    return this.residence.setOccupants(id, dto, u.username);
+  async setOccupants(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SetOccupantsDto, @CurrentUser() u: AuthUser) {
+    const pid = await this.residence.propertyOf(id);
+    return this.residence.setOccupants(id, dto, u.username, hasPerm(u, 'FO.RESIDENCE', pid));
   }
 
   @Allow(R.FRONT, 'param:propertyId')
   @Sensitive()
   @Get('properties/:propertyId/residence')
-  report(@Param('propertyId') pid: string, @Query() q: ResidenceQuery) {
-    return this.residence.report(pid, q.date);
+  report(@Param('propertyId') pid: string, @Query() q: ResidenceQuery, @CurrentUser() u: AuthUser) {
+    // Số giấy tờ đầy đủ chỉ cho người có quyền khai báo lưu trú (FO.RESIDENCE); người khác thấy 4 ký tự cuối
+    return this.residence.report(pid, q.date, hasPerm(u, 'FO.RESIDENCE', pid));
   }
 
   /** Phase 105: khách đang ở chưa khai báo trên cổng (dùng cho cảnh báo 21:30, không có số giấy tờ) */
