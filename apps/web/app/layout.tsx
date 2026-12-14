@@ -17,6 +17,7 @@ import { ConfirmProvider } from '@/components/pms/confirm';
 import { FeedbackProvider } from '@/components/pms/feedback';
 import { UnsavedGuard } from '@/components/pms/unsaved';
 import { PwaRegister } from '@/components/pms/pwa';
+import { SessionSync } from '@/components/pms/session-sync';
 import { WhatsNew } from '@/components/pms/whats-new';
 import { MaintenanceBanner } from '@/components/pms/maintenance-banner';
 import { maintenanceStatusAction } from './shell-actions';
@@ -83,6 +84,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <AccessProvider value={me}>
         <FeedbackProvider>
           <ConfirmProvider>
+          {/* Chưa đọc được tài khoản (lỗi mạng) thì không đồng bộ, tránh tải lại nhầm các tab khác */}
+          {(!user || full) && <SessionSync userId={user ? full?.id ?? null : null} />}
           {user && <IdleLock />}
           {user && <UnsavedGuard />}
           {user && fresh.length > 0 && <WhatsNew notes={fresh} latest={LATEST_RELEASE} />}

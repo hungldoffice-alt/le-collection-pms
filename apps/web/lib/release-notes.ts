@@ -26,6 +26,17 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-63',
+    date: '2026-12-14',
+    title: 'Menu chỉ hiện phân hệ của bộ phận mình',
+    prs: 'Menu theo bộ phận',
+    items: [
+      { kind: 'Thay đổi', text: 'Nhân viên chỉ thấy trên menu phân hệ của bộ phận mình: Lễ tân thấy Lễ tân, Buồng phòng thấy Buồng phòng, Nhà hàng và Spa thấy Nhà hàng và Spa, Thủ kho thấy Mua hàng và kho, Kế toán thấy Kế toán và Mua hàng, Nhân sự thấy Nhân sự. Ai kiêm nhiều chức danh thì thấy gộp. Quản lý vẫn thấy đủ.' },
+      { kind: 'Thay đổi', text: 'Vài việc chung vẫn hiện cho mọi bộ phận liên quan: Yêu cầu khách, Sổ giao ca, An toàn lao động, Của tôi. Nút + Mới vẫn có Yêu cầu mua hàng.' },
+      { kind: 'Thay đổi', text: 'Đăng nhập tài khoản khác hoặc đăng xuất ở một tab thì các tab PMS khác tự tải lại theo tài khoản mới.' },
+    ],
+  },
+  {
     id: '2026-12-12-62',
     date: '2026-12-14',
     title: 'Logo cơ sở trên file Excel và bản in báo cáo',

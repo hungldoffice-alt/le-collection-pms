@@ -307,8 +307,42 @@ export function canSee(me: MenuAccess | null, item: NavItem, pidArg?: string | n
   return false;
 }
 
+/**
+ * Phân hệ của từng bộ phận (sơ đồ 8 nhóm chuẩn hoá). Nhân viên chỉ thấy phân hệ của bộ phận mình trên menu,
+ * kiêm nhiều chức danh thì thấy gộp. Quản trị, quản lý, người xem báo cáo, kiểm toán độc lập không bị giới hạn
+ * (không có trong bảng). Mục roles 'ALL' (Của tôi) luôn hiện. Chỉ để gọn menu: máy chủ vẫn kiểm quyền từng thao tác.
+ */
+export const MODULES_BY_ROLE: Partial<Record<Role, string[]>> = {
+  FRONT_OFFICE: ['FO'],
+  HOUSEKEEPING: ['HK'],
+  SALES: ['SM'],
+  FNB: ['POS'],
+  SPA: ['POS'],
+  STOREKEEPER: ['PC'],
+  ACCOUNTANT: ['BO', 'PC'],
+  HR: ['HR'],
+};
+
+/** Việc chung của mọi bộ phận, vẫn hiện dù nằm ở phân hệ khác: yêu cầu khách (buồng phòng, nhà hàng, spa phục vụ), sổ giao ca, báo sự cố an toàn lao động */
+export const SHARED_HREFS = ['/requests', '/shift-log', '/hse'];
+
+/** Các phân hệ tài khoản được thấy tại cơ sở đang chọn; null = không giới hạn */
+export function allowedModules(me: MenuAccess | null, pidArg?: string | null): Set<string> | null {
+  if (!me) return new Set();
+  const pid = pidArg !== undefined ? pidArg : me.pid;
+  const roles = me.roles.filter((r) => !pid || r.propertyId === null || r.propertyId === pid).map((r) => r.role as Role);
+  const keys = new Set<string>();
+  for (const r of roles) {
+    const m = MODULES_BY_ROLE[r];
+    if (!m) return null;
+    m.forEach((k) => keys.add(k));
+  }
+  return keys;
+}
+
 export function visibleModules(me: MenuAccess | null, pid?: string | null): NavModule[] {
-  return NAV_MODULES.map((m) => ({ ...m, items: m.items.filter((i) => canSee(me, i, pid)) })).filter((m) => m.items.length > 0);
+  const allowed = allowedModules(me, pid);
+  return NAV_MODULES.map((m) => ({ ...m, items: m.items.filter((i) => (!allowed || allowed.has(m.key) || i.roles === 'ALL' || SHARED_HREFS.includes(i.href)) && canSee(me, i, pid)) })).filter((m) => m.items.length > 0);
 }
 
 /** Vai trò làm việc chính -> trang chủ phân hệ. Thứ tự = ưu tiên khi tài khoản kiêm nhiều việc. */
