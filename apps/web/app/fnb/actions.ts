@@ -38,6 +38,8 @@ export const addItems = (checkId: string, items: { menuItemId: string; quantity:
 export const sendKitchen = (checkId: string) => run(() => post(`/fnb-checks/${checkId}/send`), () => ({ text: 'Đã gửi order xuống bếp, bar' }));
 export const fireCourse = (checkId: string, course: number) => run(() => post(`/fnb-checks/${checkId}/fire`, { course }), () => ({ text: `Đã gọi ra món lượt ${course}` }));
 export const voidItem = (itemId: string, reason: string) => run(() => post(`/fnb-check-items/${itemId}/void`, { reason }), () => ({ text: 'Đã huỷ món' }));
+export const cancelCheck = (checkId: string) => run(() => post(`/fnb-checks/${checkId}/cancel`), () => ({ text: 'Đã huỷ order, bàn trống trở lại' }));
+export const voidCheck = (checkId: string, reason: string) => run(() => post(`/fnb-checks/${checkId}/void`, { reason }), () => ({ text: 'Đã huỷ cả order' }));
 export const setDiscount = (checkId: string, pct: number, note?: string) => run(() => post(`/fnb-checks/${checkId}/discount`, { pct, note }), () => ({ text: pct ? `Đã giảm giá ${pct}% cho bill` : 'Đã bỏ giảm giá' }));
 export const reopenCheck = (checkId: string, reason: string) => run(() => post(`/fnb-checks/${checkId}/reopen`, { reason }), () => ({ text: 'Đã mở lại bill' }));
 export const settleCheck = (checkId: string, settlement: 'ROOM' | 'DIRECT', reservationId?: string) => run(() => post<{ folioId: string }>(`/fnb-checks/${checkId}/settle`, { settlement, reservationId }), () => ({ text: settlement === 'ROOM' ? 'Đã chuyển bill vào phòng khách' : 'Đã chốt bill, chờ thanh toán' }));

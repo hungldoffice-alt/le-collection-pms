@@ -7,7 +7,7 @@ import { useState, useTransition } from 'react';
 import { vnd, type FnbCheck, type FnbMenuItem, type FnbOpenCheck, type FnbTable, type InHouseGuest } from '@/lib/api';
 import { BillActions } from './bill-client';
 import { cn } from '@/lib/utils';
-import { addItems, fireCourse, openCheck, payCashAndClose, reopenCheck, sendKitchen, setDiscount, settleCheck, vietQr, voidItem } from './actions';
+import { addItems, fireCourse, openCheck, payCashAndClose, reopenCheck, sendKitchen, setDiscount, settleCheck, vietQr, voidItem, cancelCheck, voidCheck } from './actions';
 import { ui } from '@/lib/ui';
 import { COURSE_SHORT, COURSES } from './labels';
 
@@ -144,6 +144,19 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [], c
   });
   const isOpen = check.status === 'OPEN';
   const pendingCount = check.items.filter((i) => !i.sentAt && !i.voidedAt && !i.held).length;
+  const liveItems = check.items.filter((i) => !i.voidedAt);
+  const sentLive = liveItems.filter((i) => i.sentAt).length;
+  const cancelOrder = async () => {
+    const where = check.table ? `Bàn ${check.table.name}` : check.guestName ?? 'Order không bàn';
+    if (liveItems.length === 0) {
+      if (!(await ask({ action: 'pos.check_cancel', subject: `${where} · ${check.number}`, details: ['Order chưa có món, bàn trống trở lại ngay.'], confirmLabel: 'Huỷ order', danger: true }))) return;
+      act(() => cancelCheck(check.id), () => router.push(backHref));
+      return;
+    }
+    const r = await ask({ action: 'pos.check_void', subject: `${where} · ${check.number}`, details: [`Huỷ ${liveItems.reduce((a, i) => a + i.quantity, 0)} món, tạm tính ${vnd(check.totals.subtotal)} ₫.`, ...(sentLive ? [`${sentLive} món đã báo bếp: chỉ quản lý huỷ được.`] : [])], confirmLabel: 'Huỷ order' });
+    if (!r?.reason) return;
+    act(() => voidCheck(check.id, r.reason!), () => router.push(backHref));
+  };
   const heldCourses = [...new Set(check.items.filter((i) => i.held && !i.voidedAt && !i.sentAt).map((i) => i.course))].sort();
 
   return (
@@ -222,6 +235,9 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [], c
             </div>
           </div>
           <BillActions check={check} others={others} backHref={backHref} />
+          {(liveItems.length === 0 || canVoid) && (
+            <button disabled={pending} className={cn(ghost, 'w-full border-destructive/40 text-destructive')} onClick={cancelOrder} title={liveItems.length === 0 ? 'Mở nhầm hoặc khách không gọi món' : 'Huỷ toàn bộ món, ghi lý do'}>Huỷ order</button>
+          )}
         </div>
       )}
 

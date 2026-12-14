@@ -62,6 +62,11 @@ export class VoidDto {
   @IsString() @MinLength(3) @MaxLength(200) reason: string;
 }
 
+/** Huỷ order chưa có món: lý do không bắt buộc (mặc định "Mở nhầm / khách không gọi món") */
+export class CancelCheckDto {
+  @IsOptional() @IsString() @MaxLength(200) reason?: string;
+}
+
 export class DiscountDto {
   @IsInt() @Min(0) @Max(50) pct: number;
   @ValidateIf((o) => o.pct > 0) @IsString() @MinLength(10, { message: 'Lý do giảm giá tối thiểu 10 ký tự' }) @MaxLength(120) note?: string;

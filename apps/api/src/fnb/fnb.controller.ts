@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } 
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Perm, OnPremise } from '../auth/decorators';
-import { AddItemsDto, CloseShiftDto, CreateMenuItemDto, CreateOutletDto, DiscountDto, FireDto, MergeDto, OpenCheckDto, OpenShiftDto, PayDto, RecipeDto, SettleDto, SplitDto, TicketDoneDto, TransferDto, UpdateMenuItemDto, VoidDto } from './dto';
+import { AddItemsDto, CloseShiftDto, CreateMenuItemDto, CreateOutletDto, DiscountDto, FireDto, MergeDto, OpenCheckDto, OpenShiftDto, PayDto, RecipeDto, SettleDto, SplitDto, TicketDoneDto, TransferDto, UpdateMenuItemDto, VoidDto, CancelCheckDto } from './dto';
 import { FnbService } from './fnb.service';
 import { ShiftsService } from './shifts.service';
 import { RecipeService } from './recipe.service';
@@ -212,6 +212,14 @@ export class FnbController {
   @Perm('POS.VOID')
   voidCheck(@Param('id', ParseUUIDPipe) id: string, @Body() dto: VoidDto, @CurrentUser() u: AuthUser) {
     return this.fnb.voidCheck(id, dto.reason, u);
+  }
+
+  /** Huỷ order chưa có món (mở nhầm, khách không gọi): phục vụ mở bàn được thì huỷ được */
+  @Allow(STAFF, 'fnbCheck')
+  @Post('fnb-checks/:id/cancel')
+  @Perm('POS.ORDER')
+  cancel(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelCheckDto, @CurrentUser() u: AuthUser) {
+    return this.fnb.cancelEmpty(id, dto.reason, u);
   }
 
   @Allow(STAFF, 'fnbCheck')
