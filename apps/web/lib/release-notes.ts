@@ -26,7 +26,7 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-12-64',
+    id: '2026-12-12-65',
     date: '2026-12-14',
     title: 'Ghi minibar khi khách đang ở',
     prs: 'Ghi minibar khách đang ở',
