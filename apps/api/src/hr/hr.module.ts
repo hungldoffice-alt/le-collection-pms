@@ -10,6 +10,7 @@ import { LaborForecastController, LaborForecastService } from './labor-forecast.
 import { TrainingService } from './training.service';
 import { WorkforceController } from './workforce.controller';
 import { WorkforceService } from './workforce.service';
+import { AttendanceImportService } from './attendance-import.service';
 
-@Module({ controllers: [HrController, WorkforceController, DevelopmentController, LaborForecastController, TipController, KeyRoleController, PreopeningHiringController], providers: [HrService, HrAlertService, LaborForecastService, WorkforceService, TrainingService, TipService, KeyRoleService, ActingService, PreopeningHiringService], exports: [WorkforceService, KeyRoleService] })
+@Module({ controllers: [HrController, WorkforceController, DevelopmentController, LaborForecastController, TipController, KeyRoleController, PreopeningHiringController], providers: [AttendanceImportService, HrService, HrAlertService, LaborForecastService, WorkforceService, TrainingService, TipService, KeyRoleService, ActingService, PreopeningHiringService], exports: [WorkforceService, KeyRoleService] })
 export class HrModule {}

@@ -26,6 +26,17 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-78',
+    date: '2026-12-15',
+    title: 'Nhân sự: ký hiệu chấm công của công ty, nhập bảng công từ Excel, Khối văn phòng điều hành',
+    prs: 'Ký hiệu chấm công, nhập bảng công',
+    items: [
+      { kind: 'Mới', text: 'Ký hiệu chấm công theo bảng công công ty: W, W/2, N, N/2, NO, NOP, NOPN, BT, T, OFF, PH, AL, CL, LL, SL, WL, FL, ML, PL, UP. Chấm tay chọn được ký hiệu, không cần giờ vào/ra. Danh mục ký hiệu và mã ca W, W/2, N, N/2 xem ở tab Ca làm việc.', roles: [MG, HR] },
+      { kind: 'Mới', text: 'Bảng công > "Nhập bảng công từ Excel": đọc sheet Chấm công của file bảng lương, xem trước rồi nhập từng ngày công, xếp lịch ca còn trống, cập nhật chức vụ, ngày vào làm, khối, cấp, bộ phận. Bảng công tháng có thêm lưới theo ký hiệu như file công ty.', roles: [MG, HR] },
+      { kind: 'Mới', text: 'Tab "Khối văn phòng điều hành": nhân sự văn phòng tổng công ty theo 7 phòng ban, thêm và sửa ngay tại đây (người có quyền hồ sơ nhân viên toàn chuỗi).', roles: [HR] },
+    ],
+  },
+  {
     id: '2026-12-12-77',
     date: '2026-12-15',
     title: 'Bảng lương: nhập từ file Excel, chế độ theo luật tách riêng',

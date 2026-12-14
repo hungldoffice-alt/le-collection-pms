@@ -10,7 +10,8 @@ import { dmy } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { EmployeeForm, EmployeeOrgEdit, EmployeeStatus } from '../sc/sc-client';
 import { OrgChart } from './org-chart';
-import { deptName, levelLabel } from '@lc/shared';
+import { ATTENDANCE_CODES, attendanceCode, deptName, HQ_DEPARTMENTS, levelLabel } from '@lc/shared';
+import { ImportAttendanceDialog } from './attendance-import-client';
 import { addDaysIso, ATT_VI, LEAVE_STATUS_VI, mondayOf, TRAINING_KIND_VI, TRAINING_RESULT_VI, vnToday, WEEKDAY } from './labels';
 import { AttendanceDialog, CompDialog, LeaveActions, LeaveDialog, LockButton, RosterGrid, ShiftDialog, TrainingDialog } from './hr-client';
 import { money } from '@/lib/format';
@@ -26,6 +27,7 @@ const TABS = [
   ['sop', 'Chứng chỉ SOP'],
   ['training', 'Đào tạo'],
   ['org', 'Cơ cấu tổ chức'],
+  ['hq', 'Khối văn phòng điều hành'],
   ['staff', 'Nhân viên'],
   ['shifts', 'Ca làm việc'],
 ] as const;
@@ -62,11 +64,12 @@ export default async function HrPage(props0: { searchParams: Promise<SP> }) {
       {tab === 'roster' && <RosterTab pid={pid} week={sp.week && DATE.test(sp.week) ? mondayOf(sp.week) : mondayOf(today)} href={href} canEdit={canEdit} />}
       {tab === 'attendance' && <AttendanceTab pid={pid} date={sp.date && DATE.test(sp.date) ? sp.date : today} href={href} canEdit={canEdit} />}
       {tab === 'leave' && <LeaveTab pid={pid} status={sp.status} href={href} canEdit={canEdit} me={me} />}
-      {tab === 'timesheet' && <TimesheetTab pid={pid} month={sp.month && MONTH.test(sp.month) ? sp.month : today.slice(0, 7)} href={href} canEdit={canEdit} isManager={isManager} />}
+      {tab === 'timesheet' && <TimesheetTab pid={pid} month={sp.month && MONTH.test(sp.month) ? sp.month : today.slice(0, 7)} href={href} canEdit={canEdit} isManager={isManager} props={props} />}
       {tab === 'overtime' && <OvertimeTab pid={pid} isManager={isManager} props={props} />}
       {tab === 'sop' && <SopTab pid={pid} isManager={isManager} />}
       {tab === 'training' && <TrainingTab pid={pid} year={sp.month && /^\d{4}$/.test(sp.month) ? Number(sp.month) : Number(today.slice(0, 4))} href={href} canEdit={canEdit} />}
       {tab === 'org' && <OrgTab />}
+      {tab === 'hq' && <HqTab pid={pid} props={props} canHq={canHq} />}
       {tab === 'staff' && <StaffTab pid={pid} canEdit={canEdit} canHq={canHq} />}
       {tab === 'shifts' && <ShiftsTab pid={pid} canEdit={canEdit} />}
     </div>
@@ -121,7 +124,7 @@ async function AttendanceTab({ pid, date, href, canEdit }: { pid: string; date: 
                 <TableCell className="tabular-nums">{a?.checkOut ?? (a?.checkIn ? <span className="text-destructive">chưa ra</span> : '')}</TableCell>
                 <TableCell className="text-right tabular-nums">{a && (a.lateMinutes || a.earlyMinutes) ? `${a.lateMinutes}′ / ${a.earlyMinutes}′` : ''}</TableCell>
                 <TableCell className="text-right tabular-nums">{a ? Number(a.workDays) : ''}{a?.otMinutes ? <div className="text-xs text-muted-foreground">TC {a.otMinutes}′</div> : null}</TableCell>
-                <TableCell>{r.leave ? <Badge variant="secondary">Phép {r.leave.typeCode}{r.leave.halfDay ? ' ½' : ''}</Badge> : a ? <Badge variant={a.status === 'ABSENT' ? 'destructive' : a.status === 'PRESENT' ? 'default' : 'secondary'}>{ATT_VI[a.status]}</Badge> : null}</TableCell>
+                <TableCell>{r.leave ? <Badge variant="secondary">Phép {r.leave.typeCode}{r.leave.halfDay ? ' ½' : ''}</Badge> : a ? <Badge variant={a.status === 'ABSENT' ? 'destructive' : a.status === 'PRESENT' ? 'default' : 'secondary'}>{a.code ? `${a.code} · ${attendanceCode(a.code)?.label ?? ''}` : ATT_VI[a.status]}</Badge> : null}</TableCell>
                 <TableCell className="text-right">{canEdit && <AttendanceDialog pid={pid} date={date} employee={r.employee} current={a} locked={d.locked} />}</TableCell>
               </TableRow>
             );
@@ -175,14 +178,20 @@ async function LeaveTab({ pid, status, href, canEdit, me }: { pid: string; statu
   );
 }
 
-async function TimesheetTab({ pid, month, href, canEdit, isManager }: { pid: string; month: string; href: (p: Partial<SP>) => string; canEdit: boolean; isManager: boolean }) {
+async function TimesheetTab({ pid, month, href, canEdit, isManager, props }: { pid: string; month: string; href: (p: Partial<SP>) => string; canEdit: boolean; isManager: boolean; props: Property[] }) {
   const ts = await api<TimesheetView>(`/properties/${pid}/timesheet?month=${month}`);
   const sum = (k: 'workDays' | 'otHours' | 'paidLeave' | 'unpaidLeave' | 'absentDays') => ts.rows.reduce((s, r) => s + r[k], 0);
+  const days: string[] = [];
+  for (let d = ts.from; d <= ts.to; d = addDaysIso(d, 1)) days.push(d);
+  const coded = ts.rows.filter((r) => r.codes && Object.keys(r.codes).length);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Nav prev={href({ month: shiftMonth(month, -1) })} next={href({ month: shiftMonth(month, 1) })} label={`Tháng ${month.slice(5)}/${month.slice(0, 4)}`} />
-        {canEdit && <LockButton pid={pid} month={month} locked={ts.locked} canUnlock={isManager} />}
+        <div className="flex flex-wrap items-start gap-2">
+          {canEdit && <ImportAttendanceDialog props={props} />}
+          {canEdit && <LockButton pid={pid} month={month} locked={ts.locked} canUnlock={isManager} />}
+        </div>
       </div>
       {ts.locked && <p className="text-sm text-muted-foreground">Đã khoá bởi {ts.lockedBy}. Chấm công và nghỉ phép trong tháng không sửa được nữa.</p>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -209,6 +218,72 @@ async function TimesheetTab({ pid, month, href, canEdit, isManager }: { pid: str
           ))}
         </TableBody>
       </Table>
+      {coded.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold">Bảng công theo ký hiệu</h3>
+          <div className="overflow-x-auto rounded-md border">
+            <table className="text-xs tabular-nums">
+              <thead className="bg-muted/50"><tr><th className="sticky left-0 bg-muted p-1.5 text-left">Nhân viên</th>{days.map((d) => <th key={d} className={cn('min-w-8 p-1 text-center font-normal', new Date(`${d}T00:00:00Z`).getUTCDay() === 0 && 'text-destructive')}>{Number(d.slice(8))}<div className="text-[10px] text-muted-foreground">{WEEKDAY[new Date(`${d}T00:00:00Z`).getUTCDay()]}</div></th>)}<th className="p-1.5 text-right">Công</th></tr></thead>
+              <tbody>
+                {coded.map((r) => (
+                  <tr key={r.employee.id} className="border-t">
+                    <td className="sticky left-0 whitespace-nowrap bg-background p-1.5">{r.employee.code} {r.employee.fullName}</td>
+                    {days.map((d) => {
+                      const c = r.codes?.[d];
+                      const a = attendanceCode(c?.split('+')[0]);
+                      return <td key={d} title={a?.label} className={cn('p-1 text-center', a?.group === 'OFF' && 'text-muted-foreground', a?.group === 'LEAVE' && 'bg-amber-50 dark:bg-amber-950/30', a?.holiday && 'font-semibold')}>{c ?? ''}</td>;
+                    })}
+                    <td className="p-1.5 text-right font-medium">{r.workDays.toLocaleString('vi-VN')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-muted-foreground">{ATTENDANCE_CODES.map((c) => `${c.code}: ${c.label}`).join(' · ')}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 15/12: khối văn phòng điều hành tại tổng công ty: 7 phòng ban, nhân sự mọi đơn vị trả lương. Chỉ người có quyền hồ sơ nhân viên toàn chuỗi. */
+async function HqTab({ pid, props, canHq }: { pid: string; props: Property[]; canHq: boolean }) {
+  if (!canHq) return <EmptyState title="Chỉ nhân sự toàn chuỗi xem được khối văn phòng điều hành" description="Cần quyền Hồ sơ nhân viên (HR.EMPLOYEE) ở phạm vi toàn chuỗi. Quản trị gán ở Quản trị > Chức danh." />;
+  const [emps, grades] = await Promise.all([api<Employee[]>('/hq-employees'), api<ScGrade[]>('/sc-grades')]);
+  const active = emps.filter((e) => e.status !== 'TERMINATED');
+  const unit = (id: string) => props.find((p) => p.id === id)?.shortName ?? props.find((p) => p.id === id)?.name ?? id;
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">Văn phòng điều hành tại tổng công ty gồm Ban điều hành, trưởng phòng và nhân viên của {HQ_DEPARTMENTS.length} phòng ban. Mỗi người vẫn gắn một đơn vị trả lương (cơ sở đang chọn khi thêm mới), không chia phí phục vụ, tiền tip của cơ sở.</p>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Nhân sự văn phòng" value={active.length} />
+        <Stat label="Ban điều hành" value={active.filter((e) => e.orgLevel === 'EXECUTIVE').length} />
+        <Stat label="Trưởng phòng" value={active.filter((e) => e.orgLevel === 'HEAD').length} />
+        <Stat label="Phòng ban chưa có người" value={HQ_DEPARTMENTS.filter((d) => !active.some((e) => e.department === d.code)).length} />
+      </div>
+      <Table>
+        <TableHeader><TableRow><TableHead>Phòng ban</TableHead><TableHead>Mã</TableHead><TableHead>Họ tên</TableHead><TableHead>Cấp</TableHead><TableHead>Chức danh</TableHead><TableHead>Đơn vị trả lương</TableHead><TableHead>Trạng thái</TableHead><TableHead /></TableRow></TableHeader>
+        <TableBody>
+          {HQ_DEPARTMENTS.flatMap((d) => {
+            const list = emps.filter((e) => e.department === d.code);
+            if (!list.length) return [<TableRow key={d.code}><TableCell className="font-medium">{d.name}</TableCell><TableCell colSpan={7} className="text-muted-foreground">Chưa có nhân sự</TableCell></TableRow>];
+            return list.map((e, i) => (
+              <TableRow key={e.id} className={cn(e.status === 'TERMINATED' && 'text-muted-foreground')}>
+                <TableCell className="font-medium">{i === 0 ? d.name : ''}</TableCell>
+                <TableCell>{e.code}</TableCell>
+                <TableCell><Link className="underline-offset-2 hover:underline" href={`/hr/employees/${e.id}`}>{e.fullName}</Link></TableCell>
+                <TableCell className="whitespace-nowrap">{levelLabel(e.orgUnit, e.orgLevel)}</TableCell>
+                <TableCell>{e.position}<EmployeeOrgEdit id={e.id} unit={e.orgUnit} level={e.orgLevel} department={e.department} position={e.position} canHq /></TableCell>
+                <TableCell>{unit(e.propertyId)}</TableCell>
+                <TableCell><EmployeeStatus id={e.id} status={e.status} /></TableCell>
+                <TableCell className="text-right"><Link className="text-sm underline-offset-2 hover:underline" href={`/hr/employees/${e.id}`}>Hồ sơ, hợp đồng</Link></TableCell>
+              </TableRow>
+            ));
+          })}
+        </TableBody>
+      </Table>
+      <EmployeeForm propertyId={pid} grades={grades} canHq initialUnit="HQ" />
+      <p className="text-xs text-muted-foreground">Chuyển một nhân viên đang ở cơ sở sang văn phòng điều hành: mở tab Nhân viên của cơ sở trả lương, sửa khối, cấp, phòng ban của người đó.</p>
     </div>
   );
 }
@@ -249,7 +324,7 @@ async function ShiftsTab({ pid, canEdit }: { pid: string; canEdit: boolean }) {
   const shifts = await api<WorkShift[]>(`/properties/${pid}/work-shifts`);
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between"><p className="text-sm text-muted-foreground">Ca mẫu: sáng, chiều, đêm, hành chính. Sửa giờ theo thực tế từng cơ sở.</p>{canEdit && <ShiftDialog pid={pid} />}</div>
+      <div className="flex items-center justify-between"><p className="text-sm text-muted-foreground">Ca mẫu: sáng, chiều, đêm, hành chính và mã ca theo ký hiệu công ty (W, W/2, N, N/2). Sửa giờ theo thực tế từng cơ sở.</p>{canEdit && <ShiftDialog pid={pid} />}</div>
       <Table>
         <TableHeader><TableRow><TableHead>Mã</TableHead><TableHead>Tên</TableHead><TableHead>Giờ</TableHead><TableHead className="text-right">Nghỉ giữa ca</TableHead><TableHead className="text-right">Số công</TableHead><TableHead /></TableRow></TableHeader>
         <TableBody>
@@ -265,6 +340,24 @@ async function ShiftsTab({ pid, canEdit }: { pid: string; canEdit: boolean }) {
           ))}
         </TableBody>
       </Table>
+      <div className="space-y-2">
+        <h3 className="text-sm font-semibold">Ký hiệu chấm công của công ty</h3>
+        <p className="text-sm text-muted-foreground">Dùng khi chấm tay và khi nhập bảng công từ Excel. Ký hiệu đi làm xếp vào mã ca cùng tên (W, W/2, N, N/2). Ô &quot;W+3&quot; là làm đủ ngày kèm 3 giờ tăng ca.</p>
+        <Table>
+          <TableHeader><TableRow><TableHead>Ký hiệu</TableHead><TableHead>Ý nghĩa</TableHead><TableHead className="text-right">Số công</TableHead><TableHead>Tính lương</TableHead><TableHead>Mã ca</TableHead></TableRow></TableHeader>
+          <TableBody>
+            {ATTENDANCE_CODES.map((c) => (
+              <TableRow key={c.code}>
+                <TableCell className="font-medium">{c.code}</TableCell>
+                <TableCell>{c.label}<span className="text-xs text-muted-foreground"> · {c.en}</span></TableCell>
+                <TableCell className="text-right tabular-nums">{c.workDays}</TableCell>
+                <TableCell>{c.group === 'WORK' ? (c.holiday ? 'Ngày công, làm lễ trả ít nhất 300%' : c.night ? 'Ngày công, phụ cấp làm đêm' : 'Ngày công') : c.paid ? 'Nghỉ có lương' : c.group === 'OFF' ? 'Không tính công' : 'Không lương / BHXH chi trả'}</TableCell>
+                <TableCell>{c.shift ?? (c.group === 'OFF' ? 'Nghỉ tuần' : '')}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   );
 }

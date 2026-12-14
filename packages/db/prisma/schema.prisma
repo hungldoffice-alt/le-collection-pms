@@ -3407,7 +3407,9 @@ model Attendance {
   otDecidedAt           DateTime?        @map("ot_decided_at")
   otDecidedBy           String?          @map("ot_decided_by")
   workDays              Decimal          @default(0) @map("work_days") @db.Decimal(3, 1)
-  source                String           @default("MANUAL") // CLOCK | MANUAL
+  source                String           @default("MANUAL") // CLOCK | MANUAL | IMPORT
+  /// 15/12: ký hiệu chấm công của công ty (W, W/2, N, OFF, NOP, AL…), danh mục packages/shared attendance-codes.ts
+  code                  String?
   note                  String?
   updatedBy             String?          @map("updated_by")
   updatedAt             DateTime         @updatedAt @map("updated_at")

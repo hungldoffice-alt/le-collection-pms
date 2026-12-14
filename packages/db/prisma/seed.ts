@@ -279,6 +279,11 @@ async function main() {
     ['C', 'Ca chiều', '14:00', '22:00', 30, 1],
     ['D', 'Ca đêm', '22:00', '06:00', 30, 1],
     ['HC', 'Hành chính', '08:00', '17:00', 60, 1],
+    // 15/12: mã ca theo ký hiệu chấm công của công ty
+    ['W', 'Làm việc đủ ngày (W)', '08:00', '17:00', 60, 1],
+    ['W/2', 'Làm việc nửa ngày (W/2)', '08:00', '12:00', 0, 0.5],
+    ['N', 'Ca đêm (N)', '22:00', '06:00', 30, 1],
+    ['N/2', 'Nửa ca đêm (N/2)', '22:00', '02:00', 0, 0.5],
   ];
   for (const p of PROPERTIES)
     for (const [code, name, startTime, endTime, breakMinutes, workDays] of SHIFTS)

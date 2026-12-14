@@ -2,6 +2,8 @@ import { ContractType, EmploymentStatus, OrgLevel, OrgUnit } from '@lc/db';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEmail, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
+import { ATTENDANCE_CODE_LIST } from '@lc/shared';
+
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export class CreateEmployeeDto {
@@ -108,7 +110,7 @@ export class EndContractDto {
 }
 
 export class ShiftDto {
-  @Matches(/^[A-Z0-9_-]{1,10}$/) code: string;
+  @Matches(/^[A-Z0-9_/-]{1,10}$/) code: string;
   @IsString() @MinLength(2) @MaxLength(60) name: string;
   @Matches(TIME) startTime: string;
   @Matches(TIME) endTime: string;
@@ -153,6 +155,15 @@ export class AttendanceDto {
   /** Ghi đè số công (mặc định tính theo ca) */
   @IsOptional() @IsNumber({ maxDecimalPlaces: 1 }) @Min(0) @Max(2) workDays?: number;
   @IsOptional() @IsString() @MaxLength(200) note?: string;
+  /** 15/12: ký hiệu chấm công công ty (W, W/2, N, OFF, NOP, AL…). Có ký hiệu thì trạng thái, số công theo ký hiệu; đi làm không bắt buộc giờ vào/ra. */
+  @IsOptional() @IsIn(ATTENDANCE_CODE_LIST) code?: string;
+}
+
+/** 15/12: nhập bảng chấm công từ file Excel của công ty (multipart: file, dryRun, applyProfile) */
+export class ImportAttendanceDto {
+  @IsOptional() @IsIn(['true', 'false']) dryRun?: string;
+  /** cập nhật chức vụ, ngày vào làm, số điện thoại, khối, cấp, bộ phận theo file */
+  @IsOptional() @IsIn(['true', 'false']) applyProfile?: string;
 }
 
 export class ClockDto {
