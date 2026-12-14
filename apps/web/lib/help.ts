@@ -115,6 +115,7 @@ export const PAGE_HELP: Record<string, PageHelp> = {
   '/admin': { title: 'Quản trị', intro: 'Tài khoản, chức danh và quyền, công ty và cơ sở, cấu hình phòng, nhật ký hệ thống.', tips: ['Chỉ quản trị toàn chuỗi cấp được quyền quản trị.'] },
   '/admin/users': { title: 'Tài khoản', intro: 'Tạo tài khoản, gán chức danh theo cơ sở, khoá/mở khoá.', tips: ['Khoá tài khoản phải ghi lý do; nhân viên nghỉ việc tự khoá vĩnh viễn.'] },
   '/admin/positions': { title: 'Chức danh, phân quyền', intro: 'Ma trận quyền theo chức danh; một người có nhiều chức danh thì cộng quyền.' },
+  '/admin/pii-policy': { title: 'Chính sách che dữ liệu cá nhân', intro: 'Chức danh nào thấy đầy đủ số CCCD, hộ chiếu, ai chỉ thấy 4 số cuối, ở màn hình nào.', tips: ['Bảng tính từ quyền đang cấp: muốn đổi thì sửa quyền FO.GUEST.PII, FO.RESIDENCE, FO.GUEST.EXPORT ở trang Chức danh, phân quyền.'] },
   '/admin/audit': { title: 'Nhật ký hệ thống', intro: 'Ai làm gì, lúc nào, trước và sau thay đổi.' },
   '/guest-services': { title: 'Dịch vụ khách, thất lạc', intro: 'Yêu cầu dịch vụ, đồ thất lạc và trả lại cho khách.' },
   '/residence': { title: 'Khai báo lưu trú', intro: 'Khai báo tạm trú cho khách; quét CCCD/hộ chiếu để điền nhanh.' },

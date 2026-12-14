@@ -26,6 +26,15 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-64',
+    date: '2026-12-14',
+    title: 'Trang Chính sách che dữ liệu cá nhân',
+    prs: 'Chính sách che dữ liệu cá nhân',
+    items: [
+      { kind: 'Mới', text: 'Hệ thống > Chính sách che dữ liệu cá nhân: xem chức danh nào thấy đầy đủ số CCCD, hộ chiếu của khách, chức danh nào chỉ thấy 4 số cuối, ở từng màn hình (hồ sơ khách, khai báo lưu trú, dữ liệu cá nhân, tranh chấp thẻ, hồ sơ nhân viên). Bảng tính từ quyền đang cấp, sửa quyền ở trang Chức danh, phân quyền.', roles: [MG] },
+    ],
+  },
+  {
     id: '2026-12-12-63',
     date: '2026-12-14',
     title: 'Menu chỉ hiện phân hệ của bộ phận mình',
