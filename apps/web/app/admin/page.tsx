@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { BadgePercent, BedDouble, Building2, CalendarCog, DatabaseBackup, KeyRound, Lock, Mail, ReceiptText, ScrollText, ShieldCheck, Tags, UserCog, UtensilsCrossed, Flower2, ArrowLeftRight, Megaphone, type LucideIcon } from 'lucide-react';
+import { BadgePercent, EyeOff, BedDouble, Building2, CalendarCog, DatabaseBackup, KeyRound, Lock, Mail, ReceiptText, ScrollText, ShieldCheck, Tags, UserCog, UtensilsCrossed, Flower2, ArrowLeftRight, Megaphone, type LucideIcon } from 'lucide-react';
 import type { AuditLogPage, Me, UserRow } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { hasPermAt } from '@/lib/perm';
@@ -38,6 +38,7 @@ export default async function AdminHome() {
       items: [
         { href: '/admin/users', title: 'Tài khoản', desc: 'Tạo, khoá, mở khoá, gán chức danh theo cơ sở', icon: UserCog, show: canUsers },
         { href: '/admin/positions', title: 'Chức danh, phân quyền', desc: 'Bộ Smile đầy đủ hoặc bộ gọn kiêm nhiệm, ma trận quyền', icon: KeyRound, show: canUsers },
+        { href: '/admin/pii-policy', title: 'Chính sách che dữ liệu cá nhân', desc: 'Ai thấy đầy đủ số CCCD, hộ chiếu, ai chỉ thấy 4 số cuối', icon: EyeOff, show: canUsers || role('MANAGER') },
         { title: 'Chính sách mật khẩu, phiên đăng nhập', desc: 'Độ dài mật khẩu, khoá sau nhiều lần sai, thời gian hết phiên', icon: Lock, show: canUsers, elsewhere: 'Sắp có' },
       ],
     },
