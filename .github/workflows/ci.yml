@@ -113,6 +113,11 @@ jobs:
         working-directory: apps/web
         run: npx next build
 
+      # Website lecollection.vn + app khách (CMS dùng nội dung mặc định khi không có CSDL)
+      - name: Kiểm kiểu, test, build website
+        working-directory: apps/site
+        run: npx tsc --noEmit -p . && node --test test/*.test.ts && npx next build
+
   # Phase 88: E2E 5 luồng doanh thu trên API + web bản build thật (CSDL thử seed mới; luồng cuối chạy Night Audit)
   e2e:
     runs-on: ubuntu-latest

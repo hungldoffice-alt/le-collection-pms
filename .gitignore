@@ -21,3 +21,4 @@ apps/api/media/
 deploy/dr/rclone.conf
 # bản sao thứ ba (offsite): cấu hình rclone có khoá đăng nhập và mật khẩu mã hoá
 deploy/offsite/
+deploy/site-media/
