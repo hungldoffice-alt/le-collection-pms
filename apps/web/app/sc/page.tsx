@@ -14,11 +14,14 @@ const thisMonth = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(
 /** Chia quỹ phí phục vụ 5% theo tháng và hồ sơ nhân viên của từng cơ sở. */
 export default async function ScPage({ searchParams }: { searchParams: { property?: string; period?: string; tab?: string; month?: string } }) {
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
-  const global = me.roles.some((r) => r.propertyId === null);
-  const allowed = props.filter((p) => global || me.roles.some((r) => r.propertyId === p.id && ['MANAGER', 'ACCOUNTANT'].includes(r.role)));
+  // cùng nhóm vai trò máy chủ cho xem kỳ SC, hồ sơ nhân viên (quản lý, kế toán, nhân sự); trước đây mọi vai trò toàn chuỗi đều vào được rồi gặp lỗi 403
+  const VIEW = ['ADMIN', 'MANAGER', 'ACCOUNTANT', 'HR'];
+  const allowed = props.filter((p) => me.roles.some((r) => VIEW.includes(r.role) && (r.propertyId === null || r.propertyId === p.id)));
   const pid = allowed.find((p) => p.id === searchParams.property)?.id ?? allowed[0]?.id;
-  if (!pid) return <p>Chỉ quản lý và kế toán xem được phần này.</p>;
+  if (!pid) return <p>Chỉ quản lý, kế toán và nhân sự xem được phần này.</p>;
   const canEdit = me.roles.some((r) => r.role === 'ADMIN' || (r.role === 'MANAGER' && (r.propertyId === null || r.propertyId === pid)));
+  // tab Tip gọi API cần quyền HR.TIP hoặc HR.SC: thiếu quyền thì ẩn tab, không để trang báo lỗi
+  const canTips = hasPermAt(me, 'HR.TIP', pid) || hasPermAt(me, 'HR.SC', pid);
   const tab = searchParams.tab === 'staff' ? 'staff' : searchParams.tab === 'tips' ? 'tips' : 'sc';
   const base = `/sc?property=${pid}`;
 
@@ -27,10 +30,10 @@ export default async function ScPage({ searchParams }: { searchParams: { propert
       <PropertyChips items={allowed} active={pid} href={(id) => `/sc?property=${id}${tab !== 'sc' ? `&tab=${tab}` : ''}`} />
       <div className="flex gap-2 border-b border-border">
         <Link href={base} className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium', tab === 'sc' ? 'border-brand' : 'border-transparent text-muted-foreground')}>Chia quỹ phí phục vụ</Link>
-        <Link href={`${base}&tab=tips`} className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium', tab === 'tips' ? 'border-brand' : 'border-transparent text-muted-foreground')}>Tip và trọng số bộ phận</Link>
+        {canTips && <Link href={`${base}&tab=tips`} className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium', tab === 'tips' ? 'border-brand' : 'border-transparent text-muted-foreground')}>Tip và trọng số bộ phận</Link>}
         <Link href={`${base}&tab=staff`} className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium', tab === 'staff' ? 'border-brand' : 'border-transparent text-muted-foreground')}>Nhân viên</Link>
       </div>
-      {tab === 'sc' ? <ScTab pid={pid} periodId={searchParams.period} canEdit={canEdit} /> : tab === 'tips' ? <TipsTab pid={pid} month={searchParams.month} canTip={hasPermAt(me, 'HR.TIP', pid)} canWeights={canEdit} /> : <StaffTab pid={pid} canEdit={canEdit} />}
+      {tab === 'sc' ? <ScTab pid={pid} periodId={searchParams.period} canEdit={canEdit} /> : tab === 'tips' ? (canTips ? <TipsTab pid={pid} month={searchParams.month} canTip={hasPermAt(me, 'HR.TIP', pid)} canWeights={canEdit} /> : <p className="text-sm text-muted-foreground">Bạn chưa được cấp quyền xem tip và trọng số bộ phận (quyền Ghi tip hoặc Tính quỹ phí phục vụ).</p>) : <StaffTab pid={pid} canEdit={canEdit} />}
     </div>
   );
 }
