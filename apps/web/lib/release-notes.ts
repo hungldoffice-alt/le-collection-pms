@@ -26,7 +26,7 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-12-67',
+    id: '2026-12-12-71',
     date: '2026-12-14',
     title: 'K Coffee tại Le Harmony Spa',
     prs: 'Điểm bán F&B tại spa',
@@ -34,6 +34,28 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { kind: 'Mới', text: 'Le Harmony có điểm bán K Coffee trong phân hệ Nhà hàng và Bar: chọn Le Harmony trên màn hình gọi món để mở order, tính tiền, ghi vào phòng khách đang ở bất kỳ cơ sở nào trong chuỗi, giống các nhà hàng khác.', roles: [FNB, SPA, MG] },
       { kind: 'Mới', text: 'Thực đơn K Coffee có sẵn 23 món theo menu giấy: Coffee, Matcha, Cacao, Coldbrew, Nước ép, Trà, Món khác.', roles: [FNB, SPA, MG] },
       { kind: 'Lưu ý', text: 'K Coffee là quầy tự gọi tự pha: không có sơ đồ bàn, mở order bằng nút khách lẻ, thu tiền xong là xong, không cần gửi bếp.', roles: [FNB, SPA, MG] },
+    ],
+  },
+  {
+    id: '2026-12-12-70',
+    date: '2026-12-14',
+    title: 'Siết xem số giấy tờ đầy đủ',
+    prs: 'Siết xem giấy tờ',
+    items: [
+      { kind: 'Thay đổi', text: 'Khai báo lưu trú: chỉ người có quyền khai báo lưu trú mới thấy số CCCD, hộ chiếu đầy đủ. Người khác vẫn mở được danh sách nhưng chỉ thấy 4 số cuối; bấm lưu không làm mất số thật.', roles: [FO, MG] },
+      { kind: 'Thay đổi', text: 'Hồ sơ nhân viên: CCCD, mã số thuế, số BHXH, số tài khoản chỉ hiện đầy đủ với quyền mới "Xem giấy tờ nhân viên" (sẵn cho các chức danh nhân sự), mỗi lần mở ghi nhật ký. Quản lý, Kế toán thấy 4 số cuối, địa chỉ ẩn.', roles: [MG, AC, HR] },
+      { kind: 'Lưu ý', text: 'Cần thêm người thấy đủ thì cấp quyền FO.RESIDENCE hoặc HR.EMPLOYEE.PII ở Chức danh, phân quyền. Xem tổng thể ở Hệ thống > Chính sách che dữ liệu cá nhân.', roles: [MG] },
+    ],
+  },
+  {
+    id: '2026-12-12-69',
+    date: '2026-12-14',
+    title: 'Cơ cấu tổ chức Nhân sự: văn phòng điều hành và 3 cấp tại cơ sở',
+    prs: 'Cơ cấu tổ chức Nhân sự',
+    items: [
+      { kind: 'Mới', text: 'Nhân sự > Cơ cấu tổ chức: xem sơ đồ khối văn phòng điều hành tổng công ty theo phòng ban, và từng khách sạn theo Quản lý cơ sở, Phụ trách bộ phận, Nhân viên.', roles: [MG, HR, AC] },
+      { kind: 'Thay đổi', text: 'Thêm nhân viên: chọn cấp (Quản lý cơ sở, Phụ trách bộ phận, Nhân viên) và bộ phận; bỏ trống chức danh thì phần mềm điền chức danh chuẩn. Nút Đổi vị trí ở danh sách nhân viên để sắp xếp lại hồ sơ cũ.', roles: [MG, HR] },
+      { kind: 'Lưu ý', text: 'Nhân viên văn phòng điều hành chỉ nhân sự toàn chuỗi xem, sửa được; không chia phí phục vụ, tip của khách sạn. Quyền dùng phần mềm của từng người không thay đổi.', roles: [MG, HR, AC] },
     ],
   },
   {

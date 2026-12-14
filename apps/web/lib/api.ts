@@ -257,7 +257,14 @@ export interface FnbCheck {
 }
 
 export interface ScGrade { id: string; code: string; name: string; coefBp: number }
-export interface Employee { id: string; code: string; fullName: string; department: string; position: string; status: 'ACTIVE' | 'ON_LEAVE' | 'SUSPENDED' | 'TERMINATED'; siEnrolled?: boolean; startDate: string; endDate: string | null; grade: ScGrade }
+export interface Employee { id: string; code: string; fullName: string; department: string; position: string; orgUnit: 'HQ' | 'PROPERTY'; orgLevel: 'EXECUTIVE' | 'MANAGER' | 'HEAD' | 'STAFF'; status: 'ACTIVE' | 'ON_LEAVE' | 'SUSPENDED' | 'TERMINATED'; siEnrolled?: boolean; startDate: string; endDate: string | null; grade: ScGrade }
+/** 14/12: sơ đồ tổ chức GET /org-structure */
+export interface OrgPerson { id: string; code: string; fullName: string; position: string; level: Employee['orgLevel']; status: Employee['status']; propertyId: string }
+export interface OrgDeptNode { code: string; name: string; heads: OrgPerson[]; staff: OrgPerson[]; total: number }
+export interface OrgStructure {
+  hq: { total: number; departments: OrgDeptNode[] } | null;
+  properties: { id: string; name: string; shortName: string | null; total: number; managers: OrgPerson[]; departments: OrgDeptNode[] }[];
+}
 export interface ScPeriodRow { id: string; month: string; status: 'DRAFT' | 'APPROVED'; pool: string; collected: string }
 export interface ScEntry { id: string; employeeId: string; coefBp: number; workDays: number; kpiBp: number; points: string; amount: string; note: string | null; workMinutes: number; absentDays: number; deptWeightBp: number; tipAmount: string; tipDirect: string; employee: { code: string; fullName: string; department: string; position: string; status: string; grade: { code: string; name: string } } }
 export interface ScPeriod extends ScPeriodRow { propertyId: string; basis: 'DAYS' | 'HOURS'; tipCollected: string; tipPool: string; tipDirect: string; retainBp: number; retained: string; totalPoints: string; approvedAt: string | null; approvedBy: string | null; computedAt: string | null; entries: ScEntry[] }
@@ -277,6 +284,8 @@ export interface Occupant {
   idType: 'CCCD' | 'PASSPORT' | 'OTHER' | null;
   idTypeLabel: string | null;
   idNumber: string | null;
+  /** số giấy tờ đang che 4 số cuối (thiếu quyền khai báo lưu trú FO.RESIDENCE) */
+  idMasked?: boolean;
   address: string | null;
   visaType: string | null;
   entryDate: string;
@@ -586,7 +595,7 @@ export interface JournalHistoryRow { id: string; voucherNo: string; source: 'TEM
 export interface WorkShift { id: string; code: string; propertyId: string; name: string; startTime: string; endTime: string; breakMinutes: number; workDays: string; isActive: boolean }
 export interface Allowance { code: string; name: string; amount: string; taxable: boolean }
 export interface EmploymentContract { id: string; contractNo: string; type: 'PROBATION' | 'FIXED_TERM' | 'INDEFINITE' | 'SEASONAL'; startDate: string; endDate: string | null; baseSalary: string; insuranceSalary: string; allowances: Allowance[]; workDaysPerMonth: number; status: 'ACTIVE' | 'ENDED'; note: string | null }
-export interface EmployeeProfile extends Employee { propertyId: string; phone: string | null; userId: string | null; gender: string | null; birthDate: string | null; idNumber: string | null; idIssuedOn: string | null; address: string | null; email: string | null; taxCode: string | null; insuranceNo: string | null; bankName: string | null; bankAccount: string | null; dependents: number; contracts: EmploymentContract[] }
+export interface EmployeeProfile extends Employee { propertyId: string; phone: string | null; userId: string | null; gender: string | null; birthDate: string | null; idNumber: string | null; idIssuedOn: string | null; address: string | null; email: string | null; taxCode: string | null; insuranceNo: string | null; bankName: string | null; bankAccount: string | null; dependents: number; contracts: EmploymentContract[]; /** CCCD, MST, BHXH, số tài khoản đang che (thiếu quyền HR.EMPLOYEE.PII) */ piiMasked?: boolean }
 export interface RosterView { from: string; to: string; shifts: WorkShift[]; employees: { id: string; code: string; fullName: string; department: string; position: string }[]; cells: { employeeId: string; date: string; kind: 'SHIFT' | 'OFF'; shiftId: string | null }[]; leaves: { employeeId: string; typeCode: string; fromDate: string; toDate: string; halfDay: boolean }[] }
 export interface AttendanceRow { status: 'PRESENT' | 'ABSENT' | 'LEAVE' | 'OFF'; checkIn: string | null; checkOut: string | null; workedMinutes: number; lateMinutes: number; earlyMinutes: number; otMinutes: number; workDays: string; source: string; note: string | null }
 export interface DailyAttendance { date: string; locked: boolean; rows: { employee: { id: string; code: string; fullName: string; department: string }; roster: { kind: 'SHIFT' | 'OFF'; shift: { id: string; code: string; startTime: string; endTime: string } | null } | null; leave: { typeCode: string; halfDay: boolean } | null; attendance: AttendanceRow | null }[] }

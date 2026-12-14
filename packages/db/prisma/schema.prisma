@@ -1448,13 +1448,30 @@ enum EmploymentStatus {
 }
 
 /// Hồ sơ nhân viên (tối thiểu cho chia SC; mở rộng HR sau). Dữ liệu cá nhân: chỉ quản lý, kế toán xem.
+/// Cơ cấu tổ chức nhân sự (14/12/2026)
+enum OrgUnit {
+  HQ
+  PROPERTY
+}
+
+enum OrgLevel {
+  EXECUTIVE
+  MANAGER
+  HEAD
+  STAFF
+}
+
 model Employee {
   id                String               @id @default(uuid()) @db.Uuid
   code              String               @unique
   fullName          String               @map("full_name")
   propertyId        String               @map("property_id") // cơ sở làm việc chính, quỹ SC của cơ sở này
-  department        String // FO, HK, FB, SPA, KITCHEN, ENG, ADMIN…
+  department        String // FO, HK, FB, SPA, KITCHEN, ENG, ADMIN…; văn phòng điều hành HQ_* (packages/shared org-structure.ts)
   position          String
+  /// 14/12: khối văn phòng điều hành tổng công ty (HQ) hay khách sạn, cơ sở. HQ vẫn gắn property_id = đơn vị trả lương, không chia SC.
+  orgUnit           OrgUnit              @default(PROPERTY) @map("org_unit")
+  /// 14/12: cấp vị trí. Cơ sở: MANAGER / HEAD / STAFF. Văn phòng điều hành: EXECUTIVE / HEAD / STAFF
+  orgLevel          OrgLevel             @default(STAFF) @map("org_level")
   gradeId           String               @map("grade_id") @db.Uuid
   phone             String?
   startDate         DateTime             @map("start_date") @db.Date
@@ -1492,6 +1509,7 @@ model Employee {
   ppeIssues         PpeIssue[]
 
   @@index([propertyId, status])
+  @@index([orgUnit, department])
   @@map("employees")
 }
 

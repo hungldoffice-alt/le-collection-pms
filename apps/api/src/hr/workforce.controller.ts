@@ -24,8 +24,8 @@ export class WorkforceController {
   @Get('employees/:id/profile')
   @Allow(HR_VIEW, 'employee')
   @Sensitive()
-  profile(@Param('id', ParseUUIDPipe) id: string) {
-    return this.wf.profile(id);
+  profile(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
+    return this.wf.profile(id, u);
   }
   @Patch('employees/:id/profile')
   @Allow(HR_EDIT, 'employee')

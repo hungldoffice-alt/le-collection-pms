@@ -1,7 +1,7 @@
 /**
  * Thực đơn K Coffee tại Le Harmony Spa (theo menu giấy anh HungLD gửi 14/12/2026). Giá nghìn đồng, đã gồm phí và thuế.
  * Quầy độc lập: tự gọi tự pha, không bàn, không gửi bếp khác (đồ uống vào khu BAR của chính điểm bán).
- * Seed dùng danh sách này; máy đang chạy nhận cùng dữ liệu qua migration 20270307020000_k_coffee_menu.
+ * Seed dùng danh sách này; máy đang chạy nhận cùng dữ liệu qua migration 20270310020000_k_coffee_menu.
  */
 export const K_COFFEE_MENU: [code: string, category: string, name: string, priceK: number][] = [
   ['KC01', 'Coffee', 'Americano đá (Korea style)', 25],

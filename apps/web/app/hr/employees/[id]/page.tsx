@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { deptName, levelLabel } from '@lc/shared';
 import type { EmployeeProfile, LeaveBalance, Me } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { Money, PageHeader, Stat } from '@/components/pms/layout';
@@ -17,7 +18,7 @@ export default async function EmployeePage({ params }: { params: { id: string } 
   const active = emp.contracts.find((c) => c.status === 'ACTIVE');
   return (
     <div className="space-y-6">
-      <PageHeader title={emp.fullName} description={`${emp.code} · ${emp.department} · ${emp.position} · vào làm ${dmy(emp.startDate)}`} actions={<Link className="text-sm underline-offset-2 hover:underline" href={`/hr?tab=staff&property=${emp.propertyId}`}>Danh sách nhân viên</Link>} />
+      <PageHeader title={emp.fullName} description={`${emp.code} · ${emp.orgUnit === 'HQ' ? 'Văn phòng điều hành · ' : ''}${deptName(emp.department)} · ${levelLabel(emp.orgUnit, emp.orgLevel)} · ${emp.position} · vào làm ${dmy(emp.startDate)}`} actions={<Link className="text-sm underline-offset-2 hover:underline" href={`/hr?tab=staff&property=${emp.propertyId}`}>Danh sách nhân viên</Link>} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Lương cơ bản" value={active ? <Money value={active.baseSalary} /> : 'Chưa có hợp đồng'} sub={active ? CONTRACT_VI[active.type] : undefined} />
         <Stat label="Lương đóng BHXH" value={active ? <Money value={active.insuranceSalary} /> : '–'} />

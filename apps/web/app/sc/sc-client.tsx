@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { approve, createEmployee, createPeriod, recompute, recordTip, saveEntries, saveWeights, updateEmployee, voidTip } from './actions';
 import { MoneyInput } from '@/components/ui/input';
 import { ui } from '@/lib/ui';
+import { deptsOf, LEVELS_BY_UNIT, levelLabel, standardTitle, type OrgLevel, type OrgUnit } from '@lc/shared';
 
 const input = ui.input;
 const primary = ui.primary;
@@ -130,28 +131,50 @@ export function PeriodTable({ period, canEdit }: { period: ScPeriod; canEdit: bo
   );
 }
 
-export function EmployeeForm({ propertyId, grades }: { propertyId: string; grades: ScGrade[] }) {
+/** 14/12: thêm nhân viên theo cơ cấu: khối (văn phòng điều hành / cơ sở), cấp, bộ phận; chức danh bỏ trống = chức danh chuẩn */
+export function EmployeeForm({ propertyId, grades, canHq = false }: { propertyId: string; grades: ScGrade[]; canHq?: boolean }) {
   const [err, setErr] = useState('');
   const [pending, start] = useTransition();
+  const [unit, setUnit] = useState<OrgUnit>('PROPERTY');
+  const [level, setLevel] = useState<OrgLevel>('STAFF');
+  const [dept, setDept] = useState('FO');
+  const pick = (u: OrgUnit, l: OrgLevel) => {
+    // Quản lý cơ sở luôn ở Ban quản lý; Ban điều hành luôn ở Ban Tổng giám đốc
+    const allowed = deptsOf(u).filter((d) => (u === 'PROPERTY' ? (l === 'MANAGER') === (d.code === 'MGMT') : l !== 'EXECUTIVE' || d.code === 'HQ_BOD'));
+    setUnit(u); setLevel(l);
+    if (!allowed.some((d) => d.code === dept)) setDept(allowed[0].code);
+  };
+  const depts = deptsOf(unit).filter((d) => (unit === 'PROPERTY' ? (level === 'MANAGER') === (d.code === 'MGMT') : level !== 'EXECUTIVE' || d.code === 'HQ_BOD'));
   return (
     <form
       className="space-y-2 rounded-lg border border-border p-4 text-sm"
       action={(fd) => start(async () => {
         setErr('');
-        const body = Object.fromEntries([...fd.entries()].filter(([, v]) => v !== ''));
+        const body = { ...Object.fromEntries([...fd.entries()].filter(([, v]) => v !== '')), orgUnit: unit, orgLevel: level, department: dept };
         const r = await createEmployee(propertyId, body);
         if (r.error) setErr(r.error);
       })}
     >
       <div className="font-semibold">Thêm nhân viên</div>
+      {canHq && (
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Khối">
+          {([['PROPERTY', 'Khách sạn, cơ sở'], ['HQ', 'Văn phòng điều hành']] as const).map(([u, l]) => (
+            <button key={u} type="button" role="radio" aria-checked={unit === u} onClick={() => pick(u, 'STAFF')} className={cn(ui.ghost, unit === u && 'border-primary bg-primary/10 font-medium')}>{l}</button>
+          ))}
+        </div>
+      )}
+      {unit === 'HQ' && <p className="text-xs text-muted-foreground">Nhân sự văn phòng điều hành tính lương tại cơ sở này, không chia phí phục vụ, tip. Chỉ nhân sự toàn chuỗi xem được hồ sơ.</p>}
       <input name="code" required placeholder="Mã NV (vd GD-015)" className={input} pattern="[A-Z0-9_\-]{2,20}" />
       <input name="fullName" required minLength={2} placeholder="Họ tên" className={input} />
       <div className="grid grid-cols-2 gap-2">
-        <select name="department" className={input} defaultValue="FO">
-          {[['FO', 'Lễ tân'], ['HK', 'Buồng phòng'], ['FB', 'Nhà hàng, bar'], ['KITCHEN', 'Bếp'], ['SPA', 'Spa'], ['ENG', 'Kỹ thuật'], ['SEC', 'Bảo vệ'], ['LAUNDRY', 'Xưởng giặt'], ['PLANT', 'Xưởng nước'], ['ADMIN', 'Văn phòng']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        <select aria-label="Cấp vị trí" value={level} onChange={(e) => pick(unit, e.target.value as OrgLevel)} className={input}>
+          {LEVELS_BY_UNIT[unit].map((l) => <option key={l} value={l}>{levelLabel(unit, l)}</option>)}
         </select>
-        <input name="position" required minLength={2} placeholder="Chức danh" className={input} />
+        <select aria-label={unit === 'HQ' ? 'Phòng ban' : 'Bộ phận'} value={dept} onChange={(e) => setDept(e.target.value)} className={input} disabled={depts.length === 1}>
+          {depts.map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}
+        </select>
       </div>
+      <input name="position" minLength={2} placeholder={`Chức danh (bỏ trống = ${standardTitle(unit, level, dept)})`} className={input} />
       <div className="grid grid-cols-2 gap-2">
         <select name="gradeCode" className={input} defaultValue="B2">
           {grades.map((g) => <option key={g.code} value={g.code}>{g.code} · {g.name} ({(g.coefBp / 10000).toFixed(1)})</option>)}
@@ -162,6 +185,53 @@ export function EmployeeForm({ propertyId, grades }: { propertyId: string; grade
       <button disabled={pending} className={cn(primary, 'w-full')}>Thêm</button>
       {err && <p className="text-destructive">{err}</p>}
     </form>
+  );
+}
+
+/** 14/12: đổi khối, cấp, bộ phận của nhân viên có sẵn (hồ sơ cũ nhập bộ phận / chức danh tự do) */
+export function EmployeeOrgEdit({ id, unit: u0, level: l0, department: d0, position, canHq = false }: { id: string; unit: OrgUnit; level: OrgLevel; department: string; position: string; canHq?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [unit, setUnit] = useState<OrgUnit>(u0);
+  const [level, setLevel] = useState<OrgLevel>(LEVELS_BY_UNIT[u0].includes(l0) ? l0 : 'STAFF');
+  const allowedFor = (u: OrgUnit, l: OrgLevel) => deptsOf(u).filter((d) => (u === 'PROPERTY' ? (l === 'MANAGER') === (d.code === 'MGMT') : l !== 'EXECUTIVE' || d.code === 'HQ_BOD'));
+  const [dept, setDept] = useState(allowedFor(unit, level).some((d) => d.code === d0) ? d0 : allowedFor(unit, level)[0].code);
+  const [title, setTitle] = useState(position);
+  const [err, setErr] = useState('');
+  const [pending, start] = useTransition();
+  const pick = (u: OrgUnit, l: OrgLevel) => {
+    const allowed = allowedFor(u, l);
+    setUnit(u); setLevel(l); setTitle('');
+    if (!allowed.some((d) => d.code === dept)) setDept(allowed[0].code);
+  };
+  if (!open) return <button type="button" className="text-sm underline-offset-2 hover:underline" onClick={() => setOpen(true)}>Đổi vị trí</button>;
+  const depts = allowedFor(unit, level);
+  return (
+    <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
+      {canHq && (
+        <select aria-label="Khối" value={unit} onChange={(e) => pick(e.target.value as OrgUnit, 'STAFF')} className={input}>
+          <option value="PROPERTY">Khách sạn, cơ sở</option>
+          <option value="HQ">Văn phòng điều hành</option>
+        </select>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <select aria-label="Cấp vị trí" value={level} onChange={(e) => pick(unit, e.target.value as OrgLevel)} className={input}>
+          {LEVELS_BY_UNIT[unit].map((l) => <option key={l} value={l}>{levelLabel(unit, l)}</option>)}
+        </select>
+        <select aria-label="Bộ phận" value={dept} onChange={(e) => { setDept(e.target.value); setTitle(''); }} className={input} disabled={depts.length === 1}>
+          {depts.map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}
+        </select>
+      </div>
+      <input aria-label="Chức danh" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`Bỏ trống = ${standardTitle(unit, level, dept)}`} className={input} />
+      <div className="flex gap-2">
+        <button type="button" disabled={pending} className={cn(primary, 'flex-1')} onClick={() => start(async () => {
+          setErr('');
+          const r = await updateEmployee(id, { orgUnit: unit, orgLevel: level, department: dept, ...(title.trim().length >= 2 ? { position: title.trim() } : {}) });
+          if (r.error) setErr(r.error); else setOpen(false);
+        })}>Lưu</button>
+        <button type="button" className={ghost} onClick={() => setOpen(false)}>Huỷ</button>
+      </div>
+      {err && <p className="text-destructive">{err}</p>}
+    </div>
   );
 }
 

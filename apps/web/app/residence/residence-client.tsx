@@ -161,7 +161,7 @@ export function OccupantEditor({ form, onDone }: { form: OccupantForm; onDone: (
             <label className="text-xs">Loại giấy tờ
               <select className={input} value={d.idType} onChange={(e) => set(i, 'idType', e.target.value)}><option value="">Tự nhận</option><option value="CCCD">CCCD/Định danh</option><option value="PASSPORT">Hộ chiếu</option><option value="OTHER">Khác (giấy khai sinh…)</option></select>
             </label>
-            <label className="text-xs">Số giấy tờ<input className={input} value={d.idNumber} onChange={(e) => set(i, 'idNumber', e.target.value)} /></label>
+            <label className="text-xs">Số giấy tờ{d.idNumber.includes('•') && <span className="text-muted-foreground"> (đang che, xoá và nhập lại số đủ nếu cần sửa)</span>}<input className={input} value={d.idNumber} onChange={(e) => set(i, 'idNumber', e.target.value)} /></label>
             {foreign ? (
               <>
                 <label className="text-xs">Loại thị thực<input className={input} value={d.visaType} onChange={(e) => set(i, 'visaType', e.target.value)} placeholder="Miễn thị thực, DL…" /></label>

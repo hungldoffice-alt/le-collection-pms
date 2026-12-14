@@ -1,9 +1,9 @@
 import { revokeAllSessionsTx } from '../auth/session-store';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { EmploymentStatus, Prisma, ScPeriodStatus } from '@lc/db';
-import { DEFAULT_DEPT_WEIGHT_BP, fromDbDate, scPoints, splitPool, verifiedMinutes, type ScBasis } from '@lc/shared';
-import type { AuthUser } from '../auth/auth.types';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { EmploymentStatus, OrgUnit, Prisma, Role, ScPeriodStatus } from '@lc/db';
+import { DEFAULT_DEPT_WEIGHT_BP, fromDbDate, scPoints, splitPool, HQ_DEPARTMENTS, PROPERTY_DEPARTMENTS, deptName, standardTitle, validateOrg, verifiedMinutes, type ScBasis } from '@lc/shared';
+import { can, hasChainPerm, type AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
 import { LedgerService } from '../accounting/ledger.service';
@@ -46,20 +46,64 @@ export class HrService {
     return this.prisma.scGrade.findMany({ orderBy: { coefBp: 'asc' } });
   }
 
-  employees(propertyId: string) {
-    return this.prisma.employee.findMany({ where: { propertyId }, include: { grade: true }, omit: SENSITIVE_OMIT, orderBy: [{ status: 'asc' }, { department: 'asc' }, { fullName: 'asc' }] });
+  /** Nhân sự văn phòng điều hành chỉ người có quyền hồ sơ nhân viên toàn chuỗi mới xem, sửa (quản lý cơ sở trả lương không thấy) */
+  employees(propertyId: string, u?: AuthUser) {
+    const hideHq = u ? !hasChainPerm(u, 'HR.EMPLOYEE') : false;
+    return this.prisma.employee.findMany({ where: { propertyId, ...(hideHq ? { orgUnit: OrgUnit.PROPERTY } : {}) }, include: { grade: true }, omit: SENSITIVE_OMIT, orderBy: [{ status: 'asc' }, { orgLevel: 'asc' }, { department: 'asc' }, { fullName: 'asc' }] });
+  }
+
+  /**
+   * 14/12: sơ đồ tổ chức. Văn phòng điều hành theo phòng ban (chỉ người có quyền hồ sơ toàn chuỗi thấy),
+   * mỗi cơ sở: quản lý cơ sở, rồi từng bộ phận với người phụ trách và nhân viên. Không trả dữ liệu cá nhân.
+   */
+  async orgStructure(u: AuthUser) {
+    const canHq = hasChainPerm(u, 'HR.EMPLOYEE');
+    const props = (await this.prisma.property.findMany({ where: { status: { not: 'CLOSED' } }, select: { id: true, name: true, shortName: true }, orderBy: { id: 'asc' } }))
+      .filter((p) => can(u, [Role.MANAGER, Role.ACCOUNTANT, Role.HR], p.id));
+    const emps = await this.prisma.employee.findMany({
+      where: { status: { not: EmploymentStatus.TERMINATED }, OR: [{ orgUnit: OrgUnit.PROPERTY, propertyId: { in: props.map((p) => p.id) } }, ...(canHq ? [{ orgUnit: OrgUnit.HQ }] : [])] },
+      select: { id: true, code: true, fullName: true, position: true, department: true, orgUnit: true, orgLevel: true, status: true, propertyId: true },
+      orderBy: [{ orgLevel: 'asc' }, { fullName: 'asc' }],
+    });
+    type E = (typeof emps)[number];
+    const person = (e: E) => ({ id: e.id, code: e.code, fullName: e.fullName, position: e.position, level: e.orgLevel, status: e.status, propertyId: e.propertyId });
+    const group = (list: E[], catalog: readonly { code: string; name: string }[]) => {
+      const codes = [...catalog.map((d) => d.code), ...[...new Set(list.map((e) => e.department))].filter((c) => !catalog.some((d) => d.code === c)).sort()];
+      return codes.map((code) => {
+        const m = list.filter((e) => e.department === code);
+        return { code, name: deptName(code), heads: m.filter((e) => e.orgLevel !== 'STAFF').map(person), staff: m.filter((e) => e.orgLevel === 'STAFF').map(person), total: m.length };
+      });
+    };
+    const hqList = emps.filter((e) => e.orgUnit === OrgUnit.HQ);
+    return {
+      hq: canHq ? { total: hqList.length, departments: group(hqList, HQ_DEPARTMENTS) } : null,
+      properties: props.map((p) => {
+        const list = emps.filter((e) => e.orgUnit === OrgUnit.PROPERTY && e.propertyId === p.id);
+        return {
+          id: p.id, name: p.name, shortName: p.shortName, total: list.length,
+          managers: list.filter((e) => e.orgLevel === 'MANAGER').map(person),
+          departments: group(list.filter((e) => e.orgLevel !== 'MANAGER'), PROPERTY_DEPARTMENTS.filter((d) => d.code !== 'MGMT')),
+        };
+      }),
+    };
   }
 
   async createEmployee(propertyId: string, dto: CreateEmployeeDto, u: AuthUser) {
+    const unit = dto.orgUnit ?? OrgUnit.PROPERTY;
+    const level = dto.orgLevel ?? 'STAFF';
+    const bad = validateOrg(unit, level, dto.department);
+    if (bad) throw new BadRequestException(bad);
+    if (unit === OrgUnit.HQ && !hasChainPerm(u, 'HR.EMPLOYEE')) throw new ForbiddenException('Chỉ nhân sự toàn chuỗi thêm được nhân viên văn phòng điều hành');
     const grade = await this.prisma.scGrade.findUnique({ where: { code: dto.gradeCode } });
     if (!grade) throw new BadRequestException('Không có bậc ' + dto.gradeCode);
     if (await this.prisma.employee.findUnique({ where: { code: dto.code } })) throw new ConflictException('Mã nhân viên đã có');
+    const position = dto.position?.trim() || standardTitle(unit, level, dto.department);
     return this.prisma.$transaction(async (tx) => {
       const e = await tx.employee.create({
-        data: { code: dto.code, fullName: dto.fullName, propertyId, department: dto.department, position: dto.position, gradeId: grade.id, phone: dto.phone, startDate: day(dto.startDate), userId: dto.userId },
+        data: { code: dto.code, fullName: dto.fullName, propertyId, department: dto.department, position, orgUnit: unit, orgLevel: level, gradeId: grade.id, phone: dto.phone, startDate: day(dto.startDate), userId: dto.userId },
         include: { grade: true },
       });
-      await this.audit.log(tx, { actor: u.username, propertyId, action: 'hr.employee.create', entity: 'employee', entityId: e.id, after: { code: e.code, department: e.department, position: e.position, grade: grade.code }, sensitive: true });
+      await this.audit.log(tx, { actor: u.username, propertyId, action: 'hr.employee.create', entity: 'employee', entityId: e.id, after: { code: e.code, orgUnit: e.orgUnit, orgLevel: e.orgLevel, department: e.department, position: e.position, grade: grade.code }, sensitive: true });
       return e;
     });
   }
@@ -75,9 +119,21 @@ export class HrService {
         if (!g) throw new BadRequestException('Không có bậc ' + dto.gradeCode);
         gradeId = g.id;
       }
+      if ((before.orgUnit === OrgUnit.HQ || dto.orgUnit === OrgUnit.HQ) && !hasChainPerm(u, 'HR.EMPLOYEE')) throw new ForbiddenException('Chỉ nhân sự toàn chuỗi sửa được nhân viên văn phòng điều hành');
+      // Đổi khối, cấp hoặc bộ phận thì kiểm lại tổ hợp. Chỉ sửa trạng thái / bậc thì không bắt hồ sơ cũ (bộ phận nhập tự do) phải chuẩn hoá.
+      const orgChanged = dto.orgUnit !== undefined || dto.orgLevel !== undefined || dto.department !== undefined;
+      const unit = dto.orgUnit ?? before.orgUnit;
+      const level = dto.orgLevel ?? before.orgLevel;
+      const dept = dto.department ?? before.department;
+      if (orgChanged) {
+        const bad = validateOrg(unit, level, dept);
+        if (bad) throw new BadRequestException(bad);
+      }
       const { gradeCode: _g, endDate, ...rest } = dto;
+      // đổi cấp / bộ phận mà không ghi chức danh riêng thì dùng chức danh chuẩn
+      if (orgChanged && rest.position === undefined) rest.position = standardTitle(unit, level, dept);
       const e = await tx.employee.update({ where: { id }, data: { ...rest, gradeId, endDate: endDate ? day(endDate) : undefined }, include: { grade: true } });
-      await this.audit.log(tx, { actor: u.username, propertyId: e.propertyId, action: 'hr.employee.update', entity: 'employee', entityId: id, before: { grade: before.grade.code, status: before.status, department: before.department, position: before.position }, after: { grade: e.grade.code, status: e.status, department: e.department, position: e.position, endDate }, sensitive: true });
+      await this.audit.log(tx, { actor: u.username, propertyId: e.propertyId, action: 'hr.employee.update', entity: 'employee', entityId: id, before: { grade: before.grade.code, status: before.status, orgUnit: before.orgUnit, orgLevel: before.orgLevel, department: before.department, position: before.position }, after: { grade: e.grade.code, status: e.status, orgUnit: e.orgUnit, orgLevel: e.orgLevel, department: e.department, position: e.position, endDate }, sensitive: true });
       // Quy định phân quyền: nghỉ việc thì khoá vĩnh viễn tài khoản phần mềm gắn với nhân viên.
       // Phase 66: tạm đình chỉ cũng khoá ngay (mở lại bằng "Mở khoá tài khoản" khi hết đình chỉ); mọi phiên, socket bị ngắt,
       // lịch ca từ hôm nay trở đi bị gỡ để không ai xếp ca / chấm công cho người đã nghỉ.
@@ -118,11 +174,12 @@ export class HrService {
       const id = await this.prisma.$transaction(async (tx) => {
         const p = await tx.scPeriod.create({ data: { propertyId, month: dto.month, retainBp: Math.round((dto.retainPct ?? 0) * 100), basis: dto.basis ?? 'DAYS', createdBy: u.username } });
         const staff = await tx.employee.findMany({
-          where: { propertyId, status: { not: EmploymentStatus.TERMINATED }, startDate: { lt: to }, OR: [{ endDate: null }, { endDate: { gte: from } }] },
+          // văn phòng điều hành không chia phí phục vụ của khách sạn trả lương
+          where: { propertyId, orgUnit: OrgUnit.PROPERTY, status: { not: EmploymentStatus.TERMINATED }, startDate: { lt: to }, OR: [{ endDate: null }, { endDate: { gte: from } }] },
           include: { grade: true },
         });
         // nhân viên đã nghỉ việc nhưng còn làm trong tháng vẫn được chia
-        const left = await tx.employee.findMany({ where: { propertyId, status: EmploymentStatus.TERMINATED, startDate: { lt: to }, endDate: { gte: from } }, include: { grade: true } });
+        const left = await tx.employee.findMany({ where: { propertyId, orgUnit: OrgUnit.PROPERTY, status: EmploymentStatus.TERMINATED, startDate: { lt: to }, endDate: { gte: from } }, include: { grade: true } });
         for (const e of [...staff, ...left]) {
           await tx.scEntry.create({ data: { periodId: p.id, employeeId: e.id, coefBp: e.grade.coefBp, workDays: eligibleDays(e, from, to), kpiBp: 10000 } });
         }
