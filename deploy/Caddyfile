@@ -52,3 +52,27 @@
 		Content-Security-Policy "frame-ancestors 'self'"
 	}
 }
+
+# Bản demo đào tạo (docker compose --profile demo, xem deploy/demo/README.md): tên miền phụ riêng DEMO_SITE_ADDRESS,
+# vd demo.pms.lecollection.vn. Không bật profile demo thì địa chỉ này trả 502, không ảnh hưởng bản thật.
+{$DEMO_SITE_ADDRESS:http://demo.localhost} {
+	encode zstd gzip
+	@api path /api/* /socket.io/*
+	handle @api {
+		reverse_proxy demo-api:4000
+	}
+	handle {
+		reverse_proxy demo-web:3000
+	}
+	request_body {
+		max_size 20MB
+	}
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options SAMEORIGIN
+		Content-Security-Policy "frame-ancestors 'self'"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+}

@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { BedDouble, Bell, Building2, CalendarDays, Check, ChevronDown, CornerDownLeft, History, LayoutGrid, Loader2, LogOut, Plus, Search, ShieldCheck, Sparkles, UserRound } from 'lucide-react';
+import { BedDouble, Bell, Building2, CalendarDays, Check, ChevronDown, CornerDownLeft, History, LayoutGrid, Loader2, LogOut, Plus, Search, ShieldCheck, Sparkles, UserRound, GraduationCap } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { propertyStyle } from '@/components/pms/property';
@@ -228,6 +228,12 @@ export function UserMenu({ name }: { name: string }) {
           <Link href="/me/access">
             <ShieldCheck className="text-muted-foreground" />
             Quyền của tôi
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/start">
+            <GraduationCap className="text-muted-foreground" />
+            Bắt đầu: bài hướng dẫn
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>

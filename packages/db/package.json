@@ -13,7 +13,8 @@
     "seed": "tsx prisma/seed.ts",
     "import:astacloud": "tsx prisma/import-astacloud.ts",
     "validate:cutover": "tsx prisma/validate-cutover.ts",
-    "verify:audit-chain": "tsx prisma/verify-audit-chain.ts"
+    "verify:audit-chain": "tsx prisma/verify-audit-chain.ts",
+    "demo:seed": "tsx prisma/demo-seed.ts"
   },
   "dependencies": {
     "@prisma/client": "6.19.3"

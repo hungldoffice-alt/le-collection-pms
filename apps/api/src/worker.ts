@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import './demo-boot';
 import './bigint';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';

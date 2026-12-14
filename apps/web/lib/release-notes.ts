@@ -26,6 +26,16 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-76',
+    date: '2026-12-15',
+    title: 'Bắt đầu: bài hướng dẫn theo vị trí',
+    prs: 'Bản demo đào tạo',
+    items: [
+      { kind: 'Mới', text: 'Menu tài khoản (góc phải) > "Bắt đầu: bài hướng dẫn": các bài ngắn cho đúng công việc của anh/chị, mỗi bài có các bước và nút mở đúng màn hình. Bấm vào mã bài để đánh dấu đã học.' },
+      { kind: 'Lưu ý', text: 'Có thêm bản đào tạo riêng với dữ liệu mẫu để tập (địa chỉ do quản lý gửi). Bản đào tạo có dải "MÔI TRƯỜNG ĐÀO TẠO" trên đầu trang; mọi thao tác ở đó không ảnh hưởng dữ liệu thật.' },
+    ],
+  },
+  {
     id: '2026-12-12-74',
     date: '2026-12-15',
     title: 'Nâng cấp nền tảng web',

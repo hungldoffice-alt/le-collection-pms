@@ -183,3 +183,7 @@ openclaw mcp add le-collection-pms --url http://127.0.0.1:4100/mcp --transport s
 ```
 
 Cổng 4100 chỉ mở cho chính máy này.
+
+## 8. Bản demo đào tạo (tuỳ chọn)
+
+Bản PMS thứ hai với CSDL riêng và dữ liệu mẫu để nhân viên tập, tên miền phụ riêng, tự làm mới mỗi đêm: xem [demo/README.md](demo/README.md).

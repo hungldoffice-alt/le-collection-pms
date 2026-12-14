@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import './demo-boot';
 import './bigint';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
