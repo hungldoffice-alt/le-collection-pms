@@ -1,5 +1,5 @@
 import { assertRateFloorTx } from './rate-floor';
-import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { HousekeepingStatus, Prisma, ReservationStatus, RoomKind } from '@lc/db';
 import { IsoDate, addDays, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
@@ -10,9 +10,12 @@ import { PrismaService, Tx } from '../prisma/prisma.service';
 import { resolveSourceFx } from './source-fx';
 import { ChangeDatesDto, ListReservationsQuery, MoveRoomDto, RES_STATUSES, SetRateDto, UpdateReservationDto } from './dto';
 import { InventoryService } from './inventory.service';
+
+/** Phòng giao cho khách được: Sạch hoặc Đã kiểm tra (như READY_FOR_ARRIVAL khi nhận phòng) */
+const READY_FOR_ARRIVAL: HousekeepingStatus[] = [HousekeepingStatus.CLEAN, HousekeepingStatus.INSPECTED];
 import { SmartLockService } from '../smart-lock/smart-lock.service';
 import { FolioService } from '../folio/folio.service';
-import type { AuthUser } from '../auth/auth.types';
+import { hasPerm, type AuthUser } from '../auth/auth.types';
 import { chargeFee } from './cancel-fee';
 import { guestIdsByName, likeSafe } from '../common/name-search';
 import { goldenProfile } from '../guests/identity';
@@ -299,8 +302,16 @@ export class FrontDeskService {
       const prop = await lockPropertyShared(tx, res.propertyId);
       await this.inventory.lockRooms(tx, [rr.roomId, dto.roomId]);
       this.editable(res.status);
-      const target = await tx.room.findFirst({ where: { id: dto.roomId, propertyId: res.propertyId, isActive: true }, select: { id: true, number: true, kind: true, roomTypeId: true, roomType: { select: { isSellable: true } } } });
+      const target = await tx.room.findFirst({ where: { id: dto.roomId, propertyId: res.propertyId, isActive: true }, select: { id: true, number: true, kind: true, hkStatus: true, roomTypeId: true, roomType: { select: { isSellable: true } } } });
       if (!target) throw new NotFoundException('Phòng mới không có hoặc đang ngừng bán');
+      // Khách đang ở vào phòng mới ngay: cùng quy tắc nhận phòng, chỉ giao phòng sạch (Sạch hoặc Đã kiểm tra)
+      if (res.status === ReservationStatus.CHECKED_IN && !READY_FOR_ARRIVAL.includes(target.hkStatus)) {
+        if (target.hkStatus === HousekeepingStatus.OUT_OF_ORDER || target.hkStatus === HousekeepingStatus.OUT_OF_SERVICE) throw new ConflictException(`Phòng ${target.number} đang hỏng hoặc tạm ngưng, không chuyển khách vào được`);
+        const reason = dto.dirtyReason?.trim();
+        if (!reason) throw new ConflictException({ statusCode: 409, code: 'ROOM_NOT_CLEAN', message: `Phòng ${target.number} chưa sạch. Báo buồng phòng dọn, hoặc chọn phòng sạch khác.` });
+        if (reason.length < 5) throw new BadRequestException('Ghi rõ lý do chuyển khách vào phòng chưa sạch (ít nhất 5 ký tự)');
+        if (!user || !hasPerm(user, 'FO.CHECKIN.DIRTY', res.propertyId)) throw new ForbiddenException('Chỉ quản lý ca được chuyển khách vào phòng chưa sạch');
+      }
       if (!target.roomType.isSellable && !res.houseUse) throw new BadRequestException(`Phòng ${target.number} thuộc loại Nội bộ, chỉ dành cho đặt phòng Nội bộ / Khách mời`);
       if (res.houseUse && dto.ratePerNight !== undefined && BigInt(dto.ratePerNight) !== 0n) throw new BadRequestException('Đặt phòng Nội bộ / Khách mời có giá 0');
       if (res.rooms.some((x) => x.roomId === dto.roomId)) throw new ConflictException('Đặt phòng này đã có phòng ' + target.number);
@@ -322,7 +333,7 @@ export class FrontDeskService {
         await this.locks.revokeTx(tx, id, actor, 'move_room', rr.roomId);
         await this.locks.issueTx(tx, id, actor, 'move_room');
       }
-      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.move_room', entity: 'reservation', entityId: id, before: { room: old.number, ratePerNight: rr.ratePerNight.toString() }, after: { room: target.number, from, ratePerNight: dto.ratePerNight ?? rr.ratePerNight.toString(), reason: dto.reason, movedNights: freed.count } });
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.move_room', entity: 'reservation', entityId: id, before: { room: old.number, ratePerNight: rr.ratePerNight.toString() }, after: { room: target.number, from, ratePerNight: dto.ratePerNight ?? rr.ratePerNight.toString(), reason: dto.reason, movedNights: freed.count, ...(dto.dirtyReason && !READY_FOR_ARRIVAL.includes(target.hkStatus) ? { hkStatus: target.hkStatus, dirtyReason: dto.dirtyReason.trim() } : {}) } });
       return { id, reservationRoomId: rr.id, from: old.number, to: target.number, fromDate: from };
     });
   }

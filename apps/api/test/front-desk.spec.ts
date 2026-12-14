@@ -84,6 +84,7 @@ describe('Lễ tân và Kinh doanh', () => {
     const w = (await ctx.http().post('/api/reservations').send({ propertyId: P, walkIn: true, channel: 'Walk-in', guest: { fullName: 'Khách Vãng Lai' }, checkIn: bd, checkOut: addDays(bd, 2), rooms: [{ roomId: a.id }] }).expect(201)).body;
     expect(w.status).toBe('CHECKED_IN');
 
+    await ctx.prisma.room.update({ where: { id: b.id }, data: { hkStatus: 'CLEAN' } }); // khách đang ở chỉ vào phòng sạch
     await ctx.http().post(`/api/reservations/${w.id}/move-room`).send({ reservationRoomId: w.rooms[0].id, roomId: b.id, ratePerNight: '900000' }).expect(201);
     const ov = (await ctx.http().get(`/api/reservations/${w.id}/overview`).expect(200)).body;
     expect(ov.rooms[0]).toMatchObject({ number: b.number, ratePerNight: '900000' });

@@ -17,6 +17,8 @@ export const CONFIRM_RULES = {
   'fo.res_confirm': { level: 1, label: 'Xác nhận đặt phòng chờ xác nhận' },
   'fo.checkout': { level: 1, label: 'Trả phòng' },
   'fo.move_room': { level: 1, label: 'Đổi phòng' },
+  'fo.move_room_dirty': { level: 2, label: 'Chuyển khách đang ở vào phòng chưa sạch' },
+  'fo.overbook_assign': { level: 1, label: 'Xếp phòng cho đặt phòng bán vượt' },
   'pay.pay': { level: 1, label: 'Ghi sổ chi lương' },
   'sys.property_create': { level: 1, label: 'Thêm cơ sở' },
   'sys.property_status': { level: 2, label: 'Đổi trạng thái cơ sở' },
