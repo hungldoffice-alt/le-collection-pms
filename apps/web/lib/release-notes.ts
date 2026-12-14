@@ -26,6 +26,17 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-70',
+    date: '2026-12-14',
+    title: 'Siết xem số giấy tờ đầy đủ',
+    prs: 'Siết xem giấy tờ',
+    items: [
+      { kind: 'Thay đổi', text: 'Khai báo lưu trú: chỉ người có quyền khai báo lưu trú mới thấy số CCCD, hộ chiếu đầy đủ. Người khác vẫn mở được danh sách nhưng chỉ thấy 4 số cuối; bấm lưu không làm mất số thật.', roles: [FO, MG] },
+      { kind: 'Thay đổi', text: 'Hồ sơ nhân viên: CCCD, mã số thuế, số BHXH, số tài khoản chỉ hiện đầy đủ với quyền mới "Xem giấy tờ nhân viên" (sẵn cho các chức danh nhân sự), mỗi lần mở ghi nhật ký. Quản lý, Kế toán thấy 4 số cuối, địa chỉ ẩn.', roles: [MG, AC, HR] },
+      { kind: 'Lưu ý', text: 'Cần thêm người thấy đủ thì cấp quyền FO.RESIDENCE hoặc HR.EMPLOYEE.PII ở Chức danh, phân quyền. Xem tổng thể ở Hệ thống > Chính sách che dữ liệu cá nhân.', roles: [MG] },
+    ],
+  },
+  {
     id: '2026-12-12-69',
     date: '2026-12-14',
     title: 'Cơ cấu tổ chức Nhân sự: văn phòng điều hành và 3 cấp tại cơ sở',

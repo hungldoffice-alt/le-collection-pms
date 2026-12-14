@@ -46,6 +46,14 @@ describe('Nhân sự: ca, chấm công, nghỉ phép', () => {
     const prof = (await hr.get(`/api/employees/${emp.id}/profile`).expect(200)).body;
     expect(prof).toMatchObject({ idNumber: '079095000001', dependents: 1 });
     await staff.get(`/api/employees/${emp.id}/profile`).expect(403);
+    // Kế toán (không có HR.EMPLOYEE.PII) chỉ thấy 4 số cuối, địa chỉ ẩn; nhân sự mở hồ sơ thì ghi nhật ký nhạy cảm
+    await a.post('/api/users').send({ username: 'kt.hr-pii', fullName: 'Kế toán Lodge', password: 'MatKhau@123', roles: [{ role: 'ACCOUNTANT', propertyId: P }] }).expect(201);
+    const kt = client(ctx.app, await login(ctx.app, 'kt.hr-pii', 'MatKhau@123'));
+    const masked = (await kt.get(`/api/employees/${emp.id}/profile`).expect(200)).body;
+    expect(masked).toMatchObject({ piiMasked: true, idNumber: '••••••••0001', taxCode: '••••••0000', bankAccount: '••••••6789', address: null, dependents: 1 });
+    expect(prof.piiMasked).toBe(false);
+    const logs = await ctx.prisma.auditLog.findMany({ where: { action: 'hr.employee.pii_view', entityId: emp.id } });
+    expect(logs.length).toBeGreaterThan(0);
 
     await hr.post(`/api/employees/${emp.id}/contracts`).send({ contractNo: 'T-HD-01', type: 'PROBATION', startDate: '2030-03-10', endDate: '2030-05-09', baseSalary: '6000000', insuranceSalary: '6000000' }).expect(201);
     await hr.post(`/api/employees/${emp.id}/contracts`).send({ contractNo: 'T-HD-02', type: 'FIXED_TERM', startDate: '2030-05-10', baseSalary: '7000000', insuranceSalary: '6000000' }).expect(400);

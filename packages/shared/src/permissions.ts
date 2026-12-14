@@ -227,6 +227,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'FA.TRANSFER', module: 'BO', label: 'Điều chuyển tài sản giữa các cơ sở', smile: 'FA_Transfer', roles: [AC, MG], sensitive: true },
   // Nhân sự, lương
   { code: 'HR.EMPLOYEE', module: 'HR', label: 'Hồ sơ nhân viên', smile: 'HR Employee', roles: [MG, HRr] },
+  { code: 'HR.EMPLOYEE.PII', module: 'HR', label: 'Xem đầy đủ CCCD, mã số thuế, số BHXH, số tài khoản, địa chỉ của nhân viên (người khác chỉ thấy 4 số cuối)', smile: '-', roles: [HRr], sensitive: true, requiresAuditLog: true },
   { code: 'HR.CONTRACT', module: 'HR', label: 'Hợp đồng lao động', smile: 'HR Contract', roles: [MG, HRr], sensitive: true },
   { code: 'HR.ROSTER', module: 'HR', label: 'Ca làm việc, xếp lịch', smile: 'HR Roster', roles: [MG, HRr] },
   { code: 'HR.ATTENDANCE', module: 'HR', label: 'Sửa chấm công', smile: 'HR Attendance', roles: [MG, HRr] },
@@ -406,7 +407,7 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   { code: 'STORE', name: 'Thủ kho', department: 'Kế toán', roles: ['STOREKEEPER'], perms: ['IV.DOC', 'PC.RECEIVE', 'PC.REQUEST', 'IV.PRODUCTION', 'IV.CONTAINER', 'IV.REORDER', 'IV.REBALANCE', 'IV.LAUNDRY', 'IV.WATER.TRACE', 'HSE.CHEM', 'IV.PACKAGING'] },
   // Nhân sự
   { code: 'HRM', name: 'Trưởng bộ phận nhân sự', department: 'Nhân sự', roles: ['HR'], perms: ['*:HR', '-PAY.APPROVE', '-PAY.SETTINGS', '-HR.SC.APPROVE', '-HR.TIMESHEET.UNLOCK', '-HR.ACTING'] },
-  { code: 'HR-OFFICER', name: 'Chuyên viên nhân sự', department: 'Nhân sự', roles: ['HR'], perms: ['HR.EMPLOYEE', 'HR.ROSTER', 'HR.ATTENDANCE', 'HR.KEYROLE', 'HR.PREOPENING', 'HSE.CERT', 'HSE.SAFETY', 'HSE.INCIDENT'] },
+  { code: 'HR-OFFICER', name: 'Chuyên viên nhân sự', department: 'Nhân sự', roles: ['HR'], perms: ['HR.EMPLOYEE', 'HR.EMPLOYEE.PII', 'HR.ROSTER', 'HR.ATTENDANCE', 'HR.KEYROLE', 'HR.PREOPENING', 'HSE.CERT', 'HSE.SAFETY', 'HSE.INCIDENT'] },
   // CNTT
   { code: 'ITM', name: 'Trưởng bộ phận CNTT', department: 'CNTT', roles: ['VIEWER'], perms: ['SYS.USER', 'SYS.SESSION', 'SYS.CONFIG.MSG', 'SYS.CONFIG.ROOM'] },
 ];

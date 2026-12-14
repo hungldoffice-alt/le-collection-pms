@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Gender, IdDocType, ReservationStatus, StayOccupant } from '@lc/db';
-import { RESIDENCE_STATUS_LABEL, fromDbDate, residenceStatus, toDbDate } from '@lc/shared';
+import { RESIDENCE_STATUS_LABEL, fromDbDate, isMaskedIdNumber, maskIdNumber, residenceStatus, toDbDate } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { OccupantInput, SetOccupantsDto } from './dto';
@@ -71,7 +71,14 @@ export class ResidenceService {
     private readonly audit: AuditService,
   ) {}
 
-  async occupants(reservationId: string) {
+  async propertyOf(reservationId: string): Promise<string> {
+    const r = await this.prisma.reservation.findUnique({ where: { id: reservationId }, select: { propertyId: true } });
+    if (!r) throw new NotFoundException('Không có đặt phòng');
+    return r.propertyId;
+  }
+
+  /** full = có quyền FO.RESIDENCE tại cơ sở: thấy số giấy tờ đầy đủ; không có thì chỉ 4 ký tự cuối */
+  async occupants(reservationId: string, full = true) {
     const res = await this.prisma.reservation.findUnique({
       where: { id: reservationId },
       include: { guest: true, rooms: { include: { room: { select: { id: true, number: true } } } }, occupants: { include: { room: { select: { number: true } } }, orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }] } },
@@ -81,17 +88,17 @@ export class ResidenceService {
     return {
       reservation: { id: res.id, code: res.code, propertyId: res.propertyId, status: res.status, checkIn: fromDbDate(res.checkIn), checkOut: fromDbDate(res.checkOut), adults: res.adults, children: res.children },
       rooms: res.rooms.map((r) => r.room),
-      occupants: res.occupants.map((o) => this.view(o)),
+      occupants: res.occupants.map((o) => this.view(o, full)),
       // Gợi ý điền sẵn khách chính từ hồ sơ khách khi chưa nhập ai
       suggested:
         res.occupants.length === 0 && !g.anonymizedAt
-          ? [{ isPrimary: true, roomId: res.rooms[0]?.roomId ?? null, fullName: g.fullName, gender: g.gender, dateOfBirth: g.dateOfBirth ? fromDbDate(g.dateOfBirth) : null, nationality: /^[A-Z]{2}$/.test(g.nationality ?? '') ? g.nationality : 'VN', idType: g.idType, idNumber: g.idNumber, address: g.address }]
+          ? [{ isPrimary: true, roomId: res.rooms[0]?.roomId ?? null, fullName: g.fullName, gender: g.gender, dateOfBirth: g.dateOfBirth ? fromDbDate(g.dateOfBirth) : null, nationality: /^[A-Z]{2}$/.test(g.nationality ?? '') ? g.nationality : 'VN', idType: g.idType, idNumber: full ? g.idNumber : maskIdNumber(g.idNumber), address: g.address }]
           : [],
     };
   }
 
   /** Ghi lại toàn bộ danh sách người ở. Người nào không đổi gì giữ nguyên trạng thái đã khai báo. */
-  async setOccupants(reservationId: string, dto: SetOccupantsDto, actor?: string) {
+  async setOccupants(reservationId: string, dto: SetOccupantsDto, actor?: string, full = true) {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM reservations WHERE id = ${reservationId}::uuid FOR UPDATE`;
       const res = await tx.reservation.findUnique({ where: { id: reservationId }, include: { guest: true, rooms: true, occupants: true } });
@@ -99,6 +106,15 @@ export class ResidenceService {
       if (res.guest.anonymizedAt) throw new ConflictException('Khách đã được ẩn danh theo yêu cầu, không nhập lại dữ liệu cá nhân được');
       if (res.status === ReservationStatus.CANCELLED || res.status === ReservationStatus.NO_SHOW) throw new ConflictException(`Đặt phòng đã ${res.status === ReservationStatus.CANCELLED ? 'huỷ' : 'no-show'}`);
       const roomIds = new Set(res.rooms.map((r) => r.roomId));
+      // Người không có quyền khai báo chỉ thấy số đã che: số gửi lên còn dấu che thì lấy lại số thật của đúng người đó
+      const known = [...res.occupants.map((o) => ({ fullName: o.fullName, idNumber: o.idNumber })), { fullName: res.guest.fullName, idNumber: res.guest.idNumber }];
+      for (const [i, o] of dto.occupants.entries()) {
+        if (!isMaskedIdNumber(o.idNumber)) continue;
+        const m = known.filter((k) => k.idNumber && maskIdNumber(k.idNumber) === o.idNumber);
+        const pick = m.find((k) => k.fullName === o.fullName) ?? (m.length === 1 ? m[0] : undefined);
+        if (!pick) throw new BadRequestException(`Người thứ ${i + 1}: số giấy tờ đang bị che, nhập lại số đầy đủ hoặc quét giấy tờ`);
+        o.idNumber = pick.idNumber!;
+      }
       const list = dto.occupants.map((o, i) => normalizeOccupant(o, i, roomIds, res.rooms.length === 1 ? res.rooms[0].roomId : null));
       const primaries = list.filter((o) => o.isPrimary).length;
       if (primaries > 1) throw new BadRequestException('Chỉ một người là khách chính');
@@ -132,12 +148,12 @@ export class ResidenceService {
         sensitive: true,
       });
       const out = await tx.stayOccupant.findMany({ where: { reservationId }, include: { room: { select: { number: true } } }, orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }] });
-      return out.map((o) => this.view(o));
+      return out.map((o) => this.view(o, full));
     });
   }
 
   /** Danh sách lưu trú của cơ sở trong một ngày: mọi đặt phòng đã nhận phòng có đêm đó. */
-  async report(propertyId: string, date: string) {
+  async report(propertyId: string, date: string, full = true) {
     const d = toDbDate(date);
     const rows = await this.prisma.reservation.findMany({
       where: { propertyId, status: { in: [ReservationStatus.CHECKED_IN, ReservationStatus.CHECKED_OUT] }, checkIn: { lte: d }, checkOut: { gt: d } },
@@ -145,7 +161,7 @@ export class ResidenceService {
       orderBy: [{ checkIn: 'asc' }, { code: 'asc' }],
     });
     const stays = rows.map((r) => {
-      const occ = r.occupants.map((o) => this.view(o));
+      const occ = r.occupants.map((o) => this.view(o, full));
       return {
         id: r.id,
         code: r.code,
@@ -262,7 +278,7 @@ export class ResidenceService {
     });
   }
 
-  private view(o: OccupantRow) {
+  private view(o: OccupantRow, full = true) {
     return {
       id: o.id,
       isPrimary: o.isPrimary,
@@ -277,7 +293,8 @@ export class ResidenceService {
       nationality: o.nationality,
       idType: o.idType,
       idTypeLabel: o.idType ? ID_VI[o.idType] : null,
-      idNumber: o.idNumber,
+      idNumber: full ? o.idNumber : maskIdNumber(o.idNumber),
+      idMasked: !full && !!o.idNumber,
       address: o.address,
       visaType: o.visaType,
       entryDate: dmy(o.entryDate),
