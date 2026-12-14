@@ -95,3 +95,38 @@ export function inferLevel(position: string): Exclude<OrgLevel, 'EXECUTIVE'> {
   if (/(trưởng|phó|phụ trách|giám sát|supervisor|\bhead\b|chief|leader)/.test(p)) return 'HEAD';
   return 'STAFF';
 }
+
+/**
+ * 15/12: đoán khối, cấp, bộ phận từ chức vụ và đơn vị ghi trong bảng lương / bảng công của công ty.
+ * Đơn vị "CÔNG TY" (văn phòng) → khối văn phòng điều hành. Trả null khi không đoán được bộ phận (giữ nguyên hồ sơ).
+ */
+export function guessOrg(position: string, unit: string): { unit: OrgUnit; level: OrgLevel; department: string } | null {
+  const p = position.toLowerCase().normalize('NFC').trim();
+  const u = unit.toLowerCase().normalize('NFC').trim();
+  if (!p) return null;
+  if (/^(công ty|cong ty|văn phòng|tổng công ty)/.test(u)) {
+    if (/(tổng giám đốc|giám đốc|\bceo\b|chủ tịch|ban điều hành)/.test(p) && !/(trợ lý|phó phòng)/.test(p)) return { unit: 'HQ', level: 'EXECUTIVE', department: 'HQ_BOD' };
+    const dept = /(kinh doanh|marketing|sales|bán hàng)/.test(p) ? 'HQ_SM'
+      : /(kế toán|tài chính|thủ quỹ)/.test(p) ? 'HQ_FIN'
+      : /(nhân sự|hành chính)/.test(p) ? 'HQ_HR'
+      : /(mua hàng|thu mua)/.test(p) ? 'HQ_PUR'
+      : /(công nghệ|\bit\b)/.test(p) ? 'HQ_IT'
+      : /(vận hành|chất lượng)/.test(p) ? 'HQ_OPS'
+      : null;
+    if (!dept) return null;
+    return { unit: 'HQ', level: /(trưởng phòng|giám đốc)/.test(p) ? 'HEAD' : 'STAFF', department: dept };
+  }
+  // "Quản lý Le Garden Resort", "Quản lý Le Harmony Spa": quản lý cơ sở
+  if (/^quản lý\s+le\b/.test(p)) return { unit: 'PROPERTY', level: 'MANAGER', department: 'MGMT' };
+  const dept = /(lễ tân|host|front)/.test(p) ? 'FO'
+    : /(bếp|bep|kitchen)/.test(p) ? 'KITCHEN'
+    : /(hồ bơi|cây xanh|kỹ thuật|ky thuat|bảo trì)/.test(p) ? 'ENG'
+    : /(buồng|\bhk\b|tạp vụ|quản gia|housekeep)/.test(p) ? 'HK'
+    : /(spa|massage|ktv)/.test(p) ? 'SPA'
+    : /(bảo vệ)/.test(p) ? 'SEC'
+    : /(nhà hàng|phục vụ|bar|pha chế)/.test(p) ? 'FB'
+    : /(kế toán|thu ngân|hành chính)/.test(p) ? 'ADMIN'
+    : null;
+  if (!dept) return null;
+  return { unit: 'PROPERTY', level: /^(quản lý|trưởng|phụ trách|giám sát|tổ trưởng)/.test(p) ? 'HEAD' : 'STAFF', department: dept };
+}

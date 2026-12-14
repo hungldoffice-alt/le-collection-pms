@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AttendanceStatus, ContractStatus, EmploymentStatus, LeaveStatus, Prisma, Role, RosterKind, type Shift } from '@lc/db';
-import { addDays, fromDbDate, maskIdNumber, toDbDate, type IsoDate } from '@lc/shared';
+import { addDays, attendanceCode, fromDbDate, maskIdNumber, toDbDate, type IsoDate } from '@lc/shared';
 import { AuthUser, can, hasChainPerm, hasPerm } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
@@ -287,23 +287,28 @@ export class WorkforceService {
     const date = iso(dto.date);
     await this.assertOpen(this.prisma, propertyId, date);
     const r = await this.shiftFor(this.prisma, e.id, date);
+    // 15/12: có ký hiệu chấm công thì trạng thái, số công theo ký hiệu; đi làm theo ký hiệu không bắt buộc giờ vào/ra
+    const code = attendanceCode(dto.code);
+    const status = (code?.status ?? dto.status) as AttendanceStatus;
     let checkIn: Date | null = null;
     let checkOut: Date | null = null;
-    if (dto.status === 'PRESENT') {
+    if (status === AttendanceStatus.PRESENT && (dto.checkIn || dto.checkOut || !code)) {
       if (!dto.checkIn || !dto.checkOut) throw new BadRequestException('Đi làm cần giờ vào và giờ ra');
       checkIn = at(date, dto.checkIn);
       checkOut = at(date, dto.checkOut, hm(dto.checkOut) <= hm(dto.checkIn) ? 1 : 0);
     }
     const ev = evaluate(r?.shift ?? null, date, checkIn, checkOut);
-    const data = { propertyId, status: dto.status as AttendanceStatus, checkIn, checkOut, workedMinutes: ev.workedMinutes, lateMinutes: ev.lateMinutes, earlyMinutes: ev.earlyMinutes, workDays: dto.workDays !== undefined ? new D(dto.workDays) : dto.status === 'PRESENT' ? ev.workDays : new D(0), source: 'MANUAL', note: dto.note ?? null, updatedBy: u.username, workedPropertyId: worked,
+    const workDays = dto.workDays !== undefined ? new D(dto.workDays) : code ? new D(code.workDays) : status === AttendanceStatus.PRESENT ? ev.workDays : new D(0);
+    const data = { propertyId, status, code: code?.code ?? null, checkIn, checkOut, workedMinutes: ev.workedMinutes, lateMinutes: ev.lateMinutes, earlyMinutes: ev.earlyMinutes, workDays, source: 'MANUAL', note: dto.note ?? null, updatedBy: u.username, workedPropertyId: worked,
       ...(manager
         ? { otMinutes: dto.otMinutes ?? 0, nightMinutes: dto.nightMinutes ?? 0, otRequestedMinutes: dto.otMinutes ?? 0, nightRequestedMinutes: dto.nightMinutes ?? 0, otDecidedAt: dto.otMinutes || dto.nightMinutes ? new Date() : null, otDecidedBy: dto.otMinutes || dto.nightMinutes ? u.username : null }
         : { otMinutes: 0, nightMinutes: 0, otRequestedMinutes: dto.otMinutes ?? 0, nightRequestedMinutes: dto.nightMinutes ?? 0, otDecidedAt: null, otDecidedBy: null }) };
     return this.prisma.$transaction(async (tx) => {
       const before = await tx.attendance.findUnique({ where: { employeeId_date: { employeeId: e.id, date: toDbDate(date) } } });
-      if (before?.status === AttendanceStatus.LEAVE) throw new ConflictException('Ngày này có đơn nghỉ đã duyệt: huỷ đơn trước');
+      // ngày nghỉ theo đơn đã duyệt (không có ký hiệu) phải huỷ đơn; ngày nghỉ ghi theo ký hiệu bảng công thì sửa thẳng
+      if (before?.status === AttendanceStatus.LEAVE && !before.code) throw new ConflictException('Ngày này có đơn nghỉ đã duyệt: huỷ đơn trước');
       const a = await tx.attendance.upsert({ where: { employeeId_date: { employeeId: e.id, date: toDbDate(date) } }, create: { employeeId: e.id, date: toDbDate(date), ...data }, update: data });
-      await this.audit.log(tx, { actor: u.username, propertyId, action: 'hr.attendance.set', entity: 'attendance', entityId: a.id, before: before ? { status: before.status, workDays: before.workDays, checkIn: before.checkIn, checkOut: before.checkOut } : null, after: { status: a.status, workDays: a.workDays, checkIn: dto.checkIn, checkOut: dto.checkOut, otMinutes: a.otMinutes, nightMinutes: a.nightMinutes, otRequestedMinutes: a.otRequestedMinutes, workedPropertyId: a.workedPropertyId } });
+      await this.audit.log(tx, { actor: u.username, propertyId, action: 'hr.attendance.set', entity: 'attendance', entityId: a.id, before: before ? { status: before.status, workDays: before.workDays, checkIn: before.checkIn, checkOut: before.checkOut } : null, after: { status: a.status, code: a.code, workDays: a.workDays, checkIn: dto.checkIn, checkOut: dto.checkOut, otMinutes: a.otMinutes, nightMinutes: a.nightMinutes, otRequestedMinutes: a.otRequestedMinutes, workedPropertyId: a.workedPropertyId } });
       return a;
     });
   }
@@ -561,8 +566,16 @@ export class WorkforceService {
         if (l.type.paid) paidLeave += inMonth;
         else unpaidLeave += inMonth;
       }
+      // 15/12: ngày nghỉ ghi theo ký hiệu bảng công (không có đơn): có lương / không lương theo danh mục ký hiệu
+      for (const x of a.filter((y) => y.status === AttendanceStatus.LEAVE && y.code && !leaves.some((l) => l.employeeId === e.id && y.date >= l.fromDate && y.date <= l.toDate))) {
+        if (attendanceCode(x.code)?.paid) paidLeave += 1;
+        else unpaidLeave += 1;
+      }
+      const codes: Record<string, string> = {};
+      for (const x of a) if (x.code) codes[fromDbDate(x.date)] = x.otMinutes || x.otRequestedMinutes ? `${x.code}+${Math.round((x.otMinutes || x.otRequestedMinutes) / 6) / 10}` : x.code;
       return {
         employee: e,
+        codes,
         workDays: a.reduce((s, x) => s + Number(x.workDays), 0),
         presentDays: a.filter((x) => x.status === AttendanceStatus.PRESENT).length,
         absentDays: a.filter((x) => x.status === AttendanceStatus.ABSENT).length,

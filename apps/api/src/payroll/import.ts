@@ -57,15 +57,8 @@ export interface ParsedPayroll {
 }
 
 /** bỏ dấu, chữ thường, gộp khoảng trắng: so tiêu đề cột không phụ thuộc cách gõ */
-export const norm = (s: unknown) =>
-  String(s ?? '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'd')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim();
+export { norm } from '../common/xlsx-grid';
+import { norm } from '../common/xlsx-grid';
 
 type Key = Exclude<keyof ImportedRow, 'row' | 'rounding' | 'erUnion' | 'erSi' | 'erHi' | 'erUi' | 'empSi' | 'empHi' | 'empUi'>;
 /** tiêu đề (đã norm) → trường; khớp khi tiêu đề BẮT ĐẦU bằng chuỗi này */

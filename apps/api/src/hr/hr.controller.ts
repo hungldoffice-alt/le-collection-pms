@@ -61,6 +61,14 @@ export class HrController {
     return this.hr.orgStructure(u);
   }
 
+  /** 15/12: khối văn phòng điều hành (máy chủ kiểm quyền hồ sơ toàn chuỗi) */
+  @Allow(VIEW, 'any')
+  @Sensitive()
+  @Get('hq-employees')
+  hqEmployees(@CurrentUser() u: AuthUser) {
+    return this.hr.hqEmployees(u);
+  }
+
   @Allow(VIEW, 'any')
   @Get('sc-grades')
   grades() {
