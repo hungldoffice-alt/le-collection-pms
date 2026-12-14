@@ -1,6 +1,17 @@
 import { BadRequestException } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 
+/** bỏ dấu, chữ thường, gộp khoảng trắng: so tiêu đề cột không phụ thuộc cách gõ */
+export const norm = (s: unknown) =>
+  String(s ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'd')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+
 /** Giá trị ô đã lấy kết quả công thức (file Excel của công ty lưu sẵn kết quả) */
 export type CellValue = string | number | boolean | Date | null;
 
