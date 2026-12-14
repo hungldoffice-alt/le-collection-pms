@@ -176,6 +176,7 @@ describe('Gia cố đợt 9', () => {
     expect(new Date(keys[0].validUntil).toISOString()).toBe(new Date(`${addDays(bd, 2)}T13:00:00+07:00`).toISOString()); // 12:00 + 60 phút
     // đổi phòng giữa kỳ: thẻ phòng cũ thu hồi ngay, thẻ phòng mới cấp
     const target = await freeRoom(bd, addDays(bd, 2), [r.rooms[0].roomId]);
+    await ctx.prisma.room.update({ where: { id: target.id }, data: { hkStatus: 'CLEAN' } }); // khách đang ở chỉ vào phòng sạch
     await fo.post(`/api/reservations/${r.id}/move-room`).send({ reservationRoomId: r.rooms[0].id, roomId: target.id, reason: 'Khách đổi phòng' }).expect(201);
     keys = (await fo.get(`/api/reservations/${r.id}/keys`).expect(200)).body;
     expect(keys.filter((k) => k.status === 'ACTIVE').map((k) => k.roomId)).toEqual([target.id]);

@@ -22,6 +22,7 @@ import { addFolio, addSharer, availability, cancelFee, cancelReservation, change
 
 type Kind = 'edit' | 'move' | 'dates' | 'rate' | 'cancel' | 'noShow' | 'reinstate' | 'copy' | 'extraBed' | 'share' | 'checkOut' | 'undoCheckOut' | 'folio' | 'walk' | 'option' | null;
 const METHODS = [['CASH', 'Tiền mặt'], ['BANK_TRANSFER', 'Chuyển khoản'], ['CARD', 'Thẻ'], ['VIETQR', 'VietQR'], ['EWALLET', 'Ví điện tử'], ['CITY_LEDGER', 'Công nợ đối tác']] as const;
+const HK_LABEL: Record<string, string> = { DIRTY: 'Bẩn', CLEANING: 'Đang dọn', OUT_OF_ORDER: 'Hỏng', OUT_OF_SERVICE: 'Tạm ngưng' };
 const vnd = (v: string | number) => Number(v).toLocaleString('vi-VN') + ' ₫';
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
@@ -238,8 +239,11 @@ function EditForm({ r, sources, segments, pending, onSave }: { r: ReservationOve
   );
 }
 
-function MoveForm({ r, pending, onSave }: { r: ReservationOverview; pending: boolean; onSave: (b: { reservationRoomId: string; roomId: string; ratePerNight?: string; reason?: string }) => void }) {
+function MoveForm({ r, pending, onSave }: { r: ReservationOverview; pending: boolean; onSave: (b: { reservationRoomId: string; roomId: string; ratePerNight?: string; reason?: string; dirtyReason?: string }) => void }) {
   const bd = r.property.businessDate;
+  const can = useCan();
+  const inHouse = r.status === 'CHECKED_IN';
+  const [dirtyReason, setDirtyReason] = useState('');
   const from = r.status === 'CHECKED_IN' && bd > r.checkIn ? bd : r.checkIn;
   const [rr, setRr] = useState(r.rooms[0]?.id ?? '');
   const [avail, setAvail] = useState<Availability | null>(null);
@@ -255,6 +259,8 @@ function MoveForm({ r, pending, onSave }: { r: ReservationOverview; pending: boo
       else setAvail(x.data ?? null);
     });
   useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const picked = avail?.roomTypes.flatMap((t) => t.rooms).find((x) => x.id === roomId);
+  const dirtyPick = inHouse && !!picked && picked.hkStatus !== 'CLEAN' && picked.hkStatus !== 'INSPECTED';
   return (
     <>
       <DialogHeader>
@@ -271,9 +277,16 @@ function MoveForm({ r, pending, onSave }: { r: ReservationOverview; pending: boo
               <div key={t.id}>
                 <div className="mb-1 font-medium text-foreground">{t.name}</div>
                 <div className="flex flex-wrap gap-2">
-                  {t.rooms.map((x) => (
-                    <button key={x.id} type="button" aria-pressed={roomId === x.id} onClick={() => setRoomId(x.id)} className={cn('h-11 min-w-14 rounded-lg border px-2 text-sm tabular-nums', roomId === x.id ? 'border-primary bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-muted')}>{x.number}</button>
-                  ))}
+                  {t.rooms.map((x) => {
+                    // khách đang ở vào phòng mới ngay: chỉ phòng sạch, phòng hỏng / tạm ngưng không chọn được
+                    const notReady = inHouse && x.hkStatus !== 'CLEAN' && x.hkStatus !== 'INSPECTED';
+                    const blocked = notReady && (x.hkStatus === 'OUT_OF_ORDER' || x.hkStatus === 'OUT_OF_SERVICE');
+                    return (
+                      <button key={x.id} type="button" disabled={blocked} aria-pressed={roomId === x.id} title={notReady ? HK_LABEL[x.hkStatus] ?? x.hkStatus : undefined} onClick={() => setRoomId(x.id)} className={cn('h-11 min-w-14 rounded-lg border px-2 text-sm tabular-nums disabled:opacity-40', roomId === x.id ? 'border-primary bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-muted', notReady && roomId !== x.id && 'border-dashed text-muted-foreground')}>
+                        {x.number}{notReady && <span className="block text-2xs leading-none">{HK_LABEL[x.hkStatus] ?? x.hkStatus}</span>}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ))}
@@ -282,8 +295,13 @@ function MoveForm({ r, pending, onSave }: { r: ReservationOverview; pending: boo
         )}
         <label>Giá mới mỗi đêm (bỏ trống = giữ giá cũ)<input inputMode="numeric" className={ui.input} value={rate} onChange={(e) => setRate(e.target.value.replace(/\D/g, ''))} /></label>
         <label>Lý do<input className={ui.input} placeholder="Khách đổi ý, phòng hỏng điều hoà…" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+        {dirtyPick && (can('FO.CHECKIN.DIRTY') ? (
+          <label className="text-warning">Phòng chưa sạch: lý do vẫn cho khách vào (quản lý ca)<input className={ui.input} placeholder="Khách VIP cần phòng ngay, buồng phòng đang dọn…" value={dirtyReason} onChange={(e) => setDirtyReason(e.target.value)} /></label>
+        ) : (
+          <p className="text-warning">Phòng này chưa sạch. Khách đang ở chỉ được chuyển vào phòng sạch: chọn phòng khác hoặc nhờ quản lý ca.</p>
+        ))}
       </div>
-      <DialogFooter><button className={ui.primary} disabled={pending || !roomId || !rr} onClick={() => onSave({ reservationRoomId: rr, roomId, ratePerNight: rate || undefined, reason: reason || undefined })}>Đổi phòng</button></DialogFooter>
+      <DialogFooter><button className={ui.primary} disabled={pending || !roomId || !rr || (dirtyPick && (!can('FO.CHECKIN.DIRTY') || dirtyReason.trim().length < 5))} onClick={() => onSave({ reservationRoomId: rr, roomId, ratePerNight: rate || undefined, reason: reason || undefined, dirtyReason: dirtyPick ? dirtyReason.trim() : undefined })}>Đổi phòng</button></DialogFooter>
     </>
   );
 }

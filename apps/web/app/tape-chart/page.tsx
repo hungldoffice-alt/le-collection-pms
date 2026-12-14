@@ -7,7 +7,9 @@ import { PropertyChips, propertyStyle } from '@/components/pms/property';
 import { Alert } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
 import { dmy, money } from '@/lib/format';
+import { HK_VI } from '@/lib/notice';
 import { cn } from '@/lib/utils';
+import { TapeDrag, type DragRoom } from './drag-client';
 
 /** Ô không có khách: trống hoặc các trạng thái khoá. */
 const EMPTY: Record<Exclude<NightState, 'OCCUPIED'>, { cls: string; label: string }> = {
@@ -16,6 +18,8 @@ const EMPTY: Record<Exclude<NightState, 'OCCUPIED'>, { cls: string; label: strin
   LINKED_UNAVAILABLE: { cls: 'bg-warning/15', label: 'Nguyên căn không bán được (phòng con đã có khách)' },
   OUT_OF_ORDER: { cls: 'bg-room-ooo/20', label: 'Hỏng, không bán' },
 };
+/** Phòng giao cho khách được ngay (cùng quy tắc nhận phòng) */
+const READY = ['CLEAN', 'INSPECTED'];
 const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 const RANGES = [14, 30];
 
@@ -66,6 +70,9 @@ export default async function TapeChart({ searchParams }: { searchParams: { prop
   const occ = dates.map((_, i) => sellable.filter((r) => r.nights[i].state === 'OCCUPIED').length);
   const free = (list: GridRoom[], i: number) => list.filter((r) => r.nights[i].state === 'FREE').length;
 
+  // dữ liệu gọn cho kéo thả: phòng nào trống đêm nào
+  const dragRooms: DragRoom[] = allRooms.map((r) => ({ id: r.id, number: r.number, hk: r.hkStatus, typeId: r.roomType.id, typeName: r.roomType.name, nights: r.nights.map((n) => (n.state === 'FREE' ? null : n.reservation ? `R:${n.reservation.id}` : n.state)) }));
+
   const cellW = days > 14 ? 'min-w-10' : 'min-w-14 sm:min-w-16';
 
   return (
@@ -97,7 +104,7 @@ export default async function TapeChart({ searchParams }: { searchParams: { prop
       {!grid ? (
         <Alert variant="destructive">Không tải được lịch phòng. Kiểm tra máy chủ API đang chạy rồi tải lại trang.</Alert>
       ) : (
-        <div className="scroll-table -mx-4 max-h-[75vh] overflow-auto border-y bg-card sm:mx-0 sm:rounded-xl sm:border">
+        <TapeDrag dates={dates} bd={bd} rooms={dragRooms} className="scroll-table -mx-4 max-h-[75vh] overflow-auto border-y bg-card sm:mx-0 sm:rounded-xl sm:border">
           <table className="w-full table-fixed border-separate border-spacing-0 text-xs" style={{ minWidth: 96 + dates.length * (days > 14 ? 44 : 64) }}>
             <colgroup>
               <col className="w-24 sm:w-40" />
@@ -136,7 +143,7 @@ export default async function TapeChart({ searchParams }: { searchParams: { prop
               ))}
             </tbody>
           </table>
-        </div>
+        </TapeDrag>
       )}
       <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground" aria-label="Chú thích">
         <li className="flex items-center gap-2"><span className={cn('inline-block h-3 w-6 rounded', ps.solid)} />Đang ở</li>
@@ -146,6 +153,7 @@ export default async function TapeChart({ searchParams }: { searchParams: { prop
           <li key={k} className="flex items-center gap-2"><span className={cn('inline-block h-3 w-6 rounded border', EMPTY[k].cls)} />{EMPTY[k].label}</li>
         ))}
         <li>Bấm vào thanh để mở đặt phòng; bấm ô trống để đặt phòng đó.</li>
+        <li>Đổi phòng: giữ thanh rồi kéo sang dòng phòng khác (điện thoại: giữ nửa giây rồi kéo). Kéo ô &quot;+N vượt&quot; vào phòng trống để xếp phòng.</li>
       </ul>
     </div>
   );
@@ -167,15 +175,16 @@ function Group({ pid, name, rooms, dates, bd, free, ps, ob, obList }: { pid: str
           return (
             <td key={d} className={cn('border-b border-l text-center text-2xs font-medium tabular-nums', f === 0 ? 'text-destructive' : 'text-muted-foreground', d === bd && 'bg-primary/5')}>
               {f}
-              {n > 0 && first && <Link href={`/reservations/${first.id}`} title={obList.filter((x) => x.checkIn <= d && x.checkOut > d).map((x) => `${x.code} · ${x.guest}`).join('\n')} className="block rounded bg-warning/15 px-0.5 text-warning hover:underline">+{n} vượt</Link>}
+              {n > 0 && first && <Link href={`/reservations/${first.id}`} draggable={false} {...(first.rooms === 1 && (!bd || first.checkIn >= bd) ? { 'data-drag': 'ob', 'data-res': first.id, 'data-ci': first.checkIn, 'data-co': first.checkOut, 'data-type': first.roomTypeId ?? '', 'data-label': `${first.code} · ${first.guest}` } : {})} title={obList.filter((x) => x.checkIn <= d && x.checkOut > d).map((x) => `${x.code} · ${x.guest}`).join('\n')} className="block select-none rounded bg-warning/15 px-0.5 text-warning [-webkit-touch-callout:none] hover:underline data-[dragging]:opacity-50">+{n} vượt</Link>}
             </td>
           );
         })}
       </tr>
       {rooms.map((r) => (
-        <tr key={r.id} className="group/row">
-          <th className={cn('sticky left-0 z-10 border-b border-l-4 bg-card p-2 text-left font-medium group-hover/row:bg-muted', ps.border, r.kind === 'VILLA_ROOM' && 'pl-5 font-normal')}>
+        <tr key={r.id} data-room={r.id} className="group/row data-[drop=bad]:bg-destructive/10 data-[drop=ok]:bg-success/15">
+          <th className={cn('sticky left-0 z-10 border-b border-l-4 bg-card p-2 text-left font-medium group-hover/row:bg-muted group-data-[drop=bad]/row:bg-destructive/15 group-data-[drop=ok]/row:bg-success/25', ps.border, r.kind === 'VILLA_ROOM' && 'pl-5 font-normal')}>
             <span className="tabular-nums">{r.number}</span>
+            {!READY.includes(r.hkStatus) && <span className="ml-1 text-2xs font-normal text-muted-foreground" title={`Buồng phòng: ${HK_VI[r.hkStatus] ?? r.hkStatus}`}>{HK_VI[r.hkStatus] ?? r.hkStatus}</span>}
           </th>
           {segments(r).map((s) => {
             const d = dates[s.start];
@@ -196,11 +205,13 @@ function Group({ pid, name, rooms, dates, bd, free, ps, ob, obList }: { pid: str
             const res = s.reservation;
             const cut = { left: res.checkIn < d, right: res.checkOut > addDays(dates[s.start + s.span - 1], 1) };
             const tip = [`${res.code} · ${res.guest}`, `${dmy(res.checkIn)} → ${dmy(res.checkOut)} (${nightsOf(res)} đêm) · ${res.pax} khách`, `Nguồn: ${res.source}`, `Giá/đêm: ${money(res.ratePerNight)}`].join('\n');
+            const movable = (res.status === 'CONFIRMED' || res.status === 'TENTATIVE' || res.status === 'CHECKED_IN') && !!res.reservationRoomId && (!bd || res.checkOut > bd);
+            const drag = movable ? { 'data-drag': 'res', 'data-res': res.id, 'data-rr': res.reservationRoomId, 'data-status': res.status, 'data-ci': res.checkIn, 'data-co': res.checkOut, 'data-room': r.id, 'data-rate': res.ratePerNight, 'data-label': `${res.code} · ${shortName(res.guest)}` } : {};
             const look =
               res.status === 'CHECKED_IN' ? ps.solid : res.status === 'CHECKED_OUT' ? 'bg-muted text-muted-foreground' : cn(ps.soft, ps.border, 'border-l-4 text-foreground');
             return (
               <td key={d} colSpan={s.span} className={cn('h-11 border-b border-l p-0.5 sm:h-10', today && 'bg-primary/5')}>
-                <Link href={`/reservations/${res.id}`} title={tip} aria-label={tip.replace(/\n/g, '. ')} className={cn('flex h-full min-w-0 flex-col justify-center overflow-hidden px-1.5 leading-tight hover:brightness-95', look, cut.left ? 'rounded-r-md' : 'rounded-md', cut.right && 'rounded-r-none')}>
+                <Link href={`/reservations/${res.id}`} draggable={false} {...drag} title={movable ? `${tip}\nGiữ và kéo sang phòng khác để đổi phòng` : tip} aria-label={tip.replace(/\n/g, '. ')} className={cn('flex h-full min-w-0 flex-col justify-center overflow-hidden px-1.5 leading-tight hover:brightness-95 data-[dragging]:opacity-50 data-[dragging]:ring-2 data-[dragging]:ring-primary', movable && 'cursor-grab select-none [-webkit-touch-callout:none]', look, cut.left ? 'rounded-r-md' : 'rounded-md', cut.right && 'rounded-r-none')}>
                   <span className="truncate font-medium">{cut.left && '‹ '}{shortName(res.guest)}</span>
                   {s.span > 1 && <span className="hidden truncate text-2xs opacity-80 sm:block">{shortSource(res.source)} · {res.pax} khách</span>}
                 </Link>

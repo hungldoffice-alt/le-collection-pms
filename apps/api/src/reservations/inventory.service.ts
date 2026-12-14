@@ -108,7 +108,7 @@ export class InventoryService {
     });
     const occ = await this.prisma.roomNight.findMany({
       where: { propertyId, night: { gte: toDbDate(from), lt: toDbDate(to) } },
-      select: { roomId: true, night: true, kind: true, reservationRoom: { select: { ratePerNight: true, reservation: { select: { id: true, code: true, status: true, channel: true, checkIn: true, checkOut: true, adults: true, children: true, guest: { select: { fullName: true } }, agent: { select: { name: true } } } } } } },
+      select: { roomId: true, night: true, kind: true, reservationRoom: { select: { id: true, ratePerNight: true, reservation: { select: { id: true, code: true, status: true, channel: true, checkIn: true, checkOut: true, adults: true, children: true, guest: { select: { fullName: true } }, agent: { select: { name: true } } } } } } },
     });
     const at = new Map<string, (typeof occ)[number]>();
     for (const o of occ) at.set(o.roomId + '|' + fromDbDate(o.night), o);
@@ -126,7 +126,7 @@ export class InventoryService {
             date: d,
             state: o.kind as NightState,
             reservation: res
-              ? { id: res.id, code: res.code, guest: res.guest.fullName, status: res.status, source: res.agent?.name ?? res.channel, checkIn: fromDbDate(res.checkIn), checkOut: fromDbDate(res.checkOut), pax: res.adults + res.children, ratePerNight: o.reservationRoom!.ratePerNight.toString() }
+              ? { id: res.id, code: res.code, guest: res.guest.fullName, status: res.status, source: res.agent?.name ?? res.channel, checkIn: fromDbDate(res.checkIn), checkOut: fromDbDate(res.checkOut), pax: res.adults + res.children, ratePerNight: o.reservationRoom!.ratePerNight.toString(), reservationRoomId: o.reservationRoom!.id }
               : null,
           };
         }

@@ -150,6 +150,8 @@ export class MoveRoomDto {
   /** Giá mới mỗi đêm cho các đêm còn lại; bỏ trống = giữ giá cũ */
   @IsOptional() @Matches(VND, { message: 'ratePerNight phải là số nguyên VND' }) ratePerNight?: string;
   @IsOptional() @IsString() @MaxLength(200) reason?: string;
+  /** Khách đang ở chuyển sang phòng chưa sạch: bắt buộc lý do, quyền FO.CHECKIN.DIRTY (như nhận phòng chưa sạch) */
+  @IsOptional() @IsString() @MaxLength(200) dirtyReason?: string;
 }
 
 export class ChangeDatesDto {

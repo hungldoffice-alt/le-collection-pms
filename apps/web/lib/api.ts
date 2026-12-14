@@ -25,6 +25,8 @@ export interface GridReservation {
   checkOut: string;
   pax: number;
   ratePerNight: string;
+  /** Dòng phòng của đặt phòng ở ô này (kéo thả đổi phòng trên Lịch phòng) */
+  reservationRoomId?: string;
 }
 export interface Grid {
   propertyId: string;
