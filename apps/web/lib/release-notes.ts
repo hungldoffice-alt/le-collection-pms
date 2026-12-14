@@ -26,6 +26,17 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-72',
+    date: '2026-12-14',
+    title: 'Màn hình chính mới cho nhân viên',
+    prs: 'Giao diện nhân viên',
+    items: [
+      { kind: 'Thay đổi', text: 'Trang chủ thành màn hình chính: việc cần làm hôm nay, số liệu hôm nay của bộ phận và các ô lớn mở thẳng màn hình hay dùng. Màn hình ít dùng nằm trong "Thêm màn hình".', roles: [FO, HK, FNB, SPA, SA, ST, AC, HR] },
+      { kind: 'Thay đổi', text: 'Không còn thanh menu bên trái và thanh dưới cùng. Đang ở màn hình nào, bấm nút "Màn hình chính" trên thanh đầu trang để quay về.', roles: [FO, HK, FNB, SPA, SA, ST, AC, HR] },
+      { kind: 'Lưu ý', text: 'Quyền không đổi: chỉ hiện các màn hình anh/chị được mở. Tài khoản quản lý, quản trị vẫn dùng giao diện có thanh menu như cũ.', roles: [FO, HK, FNB, SPA, SA, ST, AC, HR, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-71',
     date: '2026-12-14',
     title: 'K Coffee tại Le Harmony Spa',
