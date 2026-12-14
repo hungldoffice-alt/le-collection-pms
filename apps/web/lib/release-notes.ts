@@ -37,6 +37,15 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     ],
   },
   {
+    id: '2026-12-12-75',
+    date: '2026-12-15',
+    title: 'Sửa: chọn đối tác khi chuyển công nợ',
+    prs: 'Sửa lỗi 15/12',
+    items: [
+      { kind: 'Thay đổi', text: 'Thu tiền trên folio bằng "Công nợ đối tác" giờ có ô chọn đối tác. Trước đây không chọn được nên báo "Chuyển công nợ cần chọn đối tác" với đặt phòng không gắn đối tác. Để trống ô này thì dùng đối tác của đặt phòng.', roles: [FO, AC, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-74',
     date: '2026-12-15',
     title: 'Nâng cấp nền tảng web',

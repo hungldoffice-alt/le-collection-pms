@@ -10,6 +10,7 @@ import { Money } from '@/components/pms/layout';
 import { dm } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
+import { arAgents } from '@/app/fnb/actions';
 import { addCharge, addPayment, folioDetail, folioLoyalty, folioVietQr, fxAdjust, transferItems, voidLine, voidPayment, type FolioLoyalty } from '../actions';
 import { useDiscardGuard, useUnsavedChanges } from '@/components/pms/unsaved';
 import { PrintPreviewDialog, type PrintDoc } from '@/components/pms/print-preview';
@@ -28,8 +29,10 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
   const [err, setErr] = useState('');
   // khoá chống ghi trùng: giữ nguyên khi bấm lại (mạng chậm, bấm hai lần), đổi sau mỗi lần ghi thành công
   const [idem, setIdem] = useState(() => crypto.randomUUID());
-  const [pay, setPay] = useState({ method: 'CASH', cardScheme: '', amount: '', reference: '', isDeposit: false, currency: 'VND', foreignAmount: '', vndAmount: '', override: false, overrideReason: '' });
+  const [pay, setPay] = useState({ method: 'CASH', agentId: '', cardScheme: '', amount: '', reference: '', isDeposit: false, currency: 'VND', foreignAmount: '', vndAmount: '', override: false, overrideReason: '' });
   const [wallet, setWallet] = useState<FolioLoyalty | { error: string } | null>(null);
+  // 15/12: chuyển công nợ đối tác cần chọn đối tác (trước đây không có ô chọn nên chỉ chạy khi đặt phòng đã gắn đối tác)
+  const [agents, setAgents] = useState<{ id: string; code: string; name: string }[] | null>(null);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [to, setTo] = useState(others[0]?.id ?? '');
   const [reason, setReason] = useState('');
@@ -176,7 +179,7 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                   {canPay && <div className="space-y-2 rounded-lg border p-3">
                     <div className="text-sm font-medium">Thu tiền</div>
                     <div className="flex gap-2">
-                      <select className={ui.input} value={pay.method} onChange={(e) => { setPay({ ...pay, method: e.target.value }); if (e.target.value === 'LOYALTY' && !wallet) folioLoyalty(folioId).then((x) => setWallet(x.data ?? { error: x.error ?? 'Không tải được ví điểm' })); }} aria-label="Hình thức">{METHODS.filter(([v]) => pay.currency === 'VND' || FX_METHODS.includes(v)).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+                      <select className={ui.input} value={pay.method} onChange={(e) => { setPay({ ...pay, method: e.target.value }); if (e.target.value === 'LOYALTY' && !wallet) folioLoyalty(folioId).then((x) => setWallet(x.data ?? { error: x.error ?? 'Không tải được ví điểm' })); if (e.target.value === 'CITY_LEDGER' && agents === null) arAgents().then((x) => setAgents(x.data ?? [])); }} aria-label="Hình thức">{METHODS.filter(([v]) => pay.currency === 'VND' || FX_METHODS.includes(v)).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
                       <select className={cn(ui.input, 'w-28')} value={pay.currency} onChange={(e) => setPay({ ...pay, currency: e.target.value, method: e.target.value === 'VND' || FX_METHODS.includes(pay.method) ? pay.method : 'CASH' })} aria-label="Loại tiền">{['VND', ...FX].map((c) => <option key={c}>{c}</option>)}</select>
                     </div>
                     {pay.currency === 'VND' ? (
@@ -199,12 +202,18 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                         {pay.override && <input className={ui.input} placeholder="Lý do cho phép (tối thiểu 10 ký tự)" value={pay.overrideReason} onChange={(e) => setPay({ ...pay, overrideReason: e.target.value })} aria-label="Lý do cho dùng điểm vượt trần" />}
                       </div>
                     )}
+                    {pay.method === 'CITY_LEDGER' && (
+                      <select className={ui.input} value={pay.agentId} onChange={(e) => setPay({ ...pay, agentId: e.target.value })} aria-label="Đối tác nhận công nợ">
+                        <option value="">{agents === null ? 'Đang tải đối tác…' : agents.length ? 'Đối tác của đặt phòng (hoặc chọn đối tác khác)' : 'Chưa có đối tác công nợ: thêm ở Kinh doanh'}</option>
+                        {agents?.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
+                      </select>
+                    )}
                     {pay.method === 'CARD' && <select className={ui.input} value={pay.cardScheme} onChange={(e) => setPay({ ...pay, cardScheme: e.target.value })} aria-label="Loại thẻ"><option value="">Loại thẻ (để tính phí)</option>{['VISA', 'MASTERCARD', 'JCB', 'AMEX', 'UNIONPAY', 'NAPAS'].map((c) => <option key={c}>{c}</option>)}</select>}
                     <input className={ui.input} placeholder={pay.method === 'GIFT_VOUCHER' ? 'Mã phiếu quà tặng (GV-…)' : 'Tham chiếu (số giao dịch, số biên lai)'} value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} aria-label={pay.method === 'GIFT_VOUCHER' ? 'Mã phiếu quà tặng' : 'Tham chiếu'} />
                     {depositAllowed && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={pay.isDeposit} onChange={(e) => setPay({ ...pay, isDeposit: e.target.checked })} />Tiền đặt cọc</label>}
                     <div className="flex gap-2">
                       {String(f.totals.balance) !== '0' && !String(f.totals.balance).startsWith('-') && <button type="button" className={ui.ghost} onClick={() => setPay({ ...pay, amount: String(f.totals.balance) })}>Thu đủ</button>}
-                      <button className={cn(ui.primary, 'flex-1')} disabled={pending || (pay.currency === 'VND' ? !/^-?\d+$/.test(pay.amount) || pay.amount === '0' : !/^\d+(\.\d{1,2})?$/.test(pay.foreignAmount) || Number(pay.foreignAmount) <= 0)} onClick={async () => { const refund = pay.currency === 'VND' && pay.method === 'CASH' && pay.amount.startsWith('-'); const ok = refund ? await ask({ action: 'ch.refund', subject: `Hoàn ${vnd(pay.amount.slice(1))} tiền mặt`, details: ['Ghi nhật ký nhạy cảm, kiểm soát thu đối chiếu cuối ngày.'] }) : {}; if (!ok) return; act(() => addPayment(folioId, resId, pay.currency === 'VND' ? (pay.method === 'GIFT_VOUCHER' ? { method: pay.method, amount: pay.amount, voucherCode: pay.reference.trim() } : { method: pay.method, amount: pay.amount, reference: pay.reference || undefined, isDeposit: pay.isDeposit || undefined, reason: pay.method === 'LOYALTY' && pay.override ? pay.overrideReason.trim() : ok.reason, ...(pay.method === 'LOYALTY' && pay.override ? { loyaltyVelocityOverride: true } : {}), ...(pay.method === 'CARD' && pay.cardScheme ? { cardScheme: pay.cardScheme } : {}) }) : { method: pay.method, ...(pay.method === 'CARD' && pay.cardScheme ? { cardScheme: pay.cardScheme } : {}), currency: pay.currency, foreignAmount: pay.foreignAmount, ...(pay.vndAmount && pay.method !== 'CASH' ? { vndAmount: pay.vndAmount } : {}), reference: pay.reference || undefined, isDeposit: pay.isDeposit || undefined }, idem), () => { setIdem(crypto.randomUUID()); setPay({ ...pay, amount: '', foreignAmount: '', vndAmount: '', reference: '', isDeposit: false, override: false, overrideReason: '' }); }); }}>Ghi thanh toán</button>
+                      <button className={cn(ui.primary, 'flex-1')} disabled={pending || (pay.currency === 'VND' ? !/^-?\d+$/.test(pay.amount) || pay.amount === '0' : !/^\d+(\.\d{1,2})?$/.test(pay.foreignAmount) || Number(pay.foreignAmount) <= 0)} onClick={async () => { const refund = pay.currency === 'VND' && pay.method === 'CASH' && pay.amount.startsWith('-'); const ok = refund ? await ask({ action: 'ch.refund', subject: `Hoàn ${vnd(pay.amount.slice(1))} tiền mặt`, details: ['Ghi nhật ký nhạy cảm, kiểm soát thu đối chiếu cuối ngày.'] }) : {}; if (!ok) return; act(() => addPayment(folioId, resId, pay.currency === 'VND' ? (pay.method === 'GIFT_VOUCHER' ? { method: pay.method, amount: pay.amount, voucherCode: pay.reference.trim() } : { method: pay.method, amount: pay.amount, reference: pay.reference || undefined, ...(pay.method === 'CITY_LEDGER' && pay.agentId ? { agentId: pay.agentId } : {}), isDeposit: pay.isDeposit || undefined, reason: pay.method === 'LOYALTY' && pay.override ? pay.overrideReason.trim() : ok.reason, ...(pay.method === 'LOYALTY' && pay.override ? { loyaltyVelocityOverride: true } : {}), ...(pay.method === 'CARD' && pay.cardScheme ? { cardScheme: pay.cardScheme } : {}) }) : { method: pay.method, ...(pay.method === 'CARD' && pay.cardScheme ? { cardScheme: pay.cardScheme } : {}), currency: pay.currency, foreignAmount: pay.foreignAmount, ...(pay.vndAmount && pay.method !== 'CASH' ? { vndAmount: pay.vndAmount } : {}), reference: pay.reference || undefined, isDeposit: pay.isDeposit || undefined }, idem), () => { setIdem(crypto.randomUUID()); setPay({ ...pay, agentId: '', amount: '', foreignAmount: '', vndAmount: '', reference: '', isDeposit: false, override: false, overrideReason: '' }); }); }}>Ghi thanh toán</button>
                     </div>
                     {canFx && f.payments.some((p) => p.currency && p.currency !== 'VND') && String(f.totals.balance) !== '0' && Math.abs(Number(f.totals.balance)) <= 200000 && (
                       <button type="button" className={cn(ui.ghost, 'w-full')} disabled={pending} onClick={async () => {
