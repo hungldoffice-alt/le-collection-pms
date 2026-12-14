@@ -14,7 +14,10 @@ import { PrintPreviewButton } from '@/components/pms/print-preview';
  * Phase 125: bảng kê từng lịch của kỹ thuật viên spa trong kỳ: hoa hồng đã ghi nhận và tip khách đưa.
  * Không có tên khách. Lịch thu tại spa chưa thu đủ tiền thì chưa có hoa hồng (ghi "chờ thu").
  */
-export default async function SpaStatementPage({ searchParams }: { searchParams: { property?: string; from?: string; to?: string; therapistId?: string } }) {
+export default async function SpaStatementPage(
+  props0: { searchParams: Promise<{ property?: string; from?: string; to?: string; therapistId?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const spas = props.filter((p) => p.kind === 'SPA' && hasPermAt(me, 'SPA.COMMISSION', p.id));
   if (!spas.length) return <EmptyState title="Cần quyền xem hoa hồng spa (quản lý, kế toán)" />;

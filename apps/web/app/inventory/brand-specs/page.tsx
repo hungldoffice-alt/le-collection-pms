@@ -28,7 +28,8 @@ const STATUS_VARIANT: Record<SpecStatus, 'success' | 'warning' | 'outline'> = { 
  * Phase 147: danh mục quy chuẩn thương hiệu chung chuỗi (đồ vải, nội thất, vật liệu hoàn thiện, điều hoà, thiết bị vệ sinh, đèn, cây cảnh, đồ dùng phòng).
  * Mặt hàng kho gắn mã quy chuẩn; yêu cầu mua cho dự án cải tạo có mặt hàng lệch chuẩn phải ghi lý do và chờ người có quyền duyệt lệch.
  */
-export default async function BrandSpecsPage({ searchParams }: { searchParams: { tab?: string; category?: string } }) {
+export default async function BrandSpecsPage(props: { searchParams: Promise<{ tab?: string; category?: string }> }) {
+  const searchParams = await props.searchParams;
   const me = await api<Me>('/auth/me');
   const admin = me.roles.some((r) => r.role === 'ADMIN');
   if (!admin && !me.roles.some((r) => VIEW.includes(r.role))) return <EmptyState title="Danh mục quy chuẩn dành cho kho, kế toán, quản lý và các bộ phận dùng hàng" />;

@@ -18,7 +18,11 @@ const DEPTS = ['Banquet', 'Bếp', 'Bar, phục vụ', 'Kỹ thuật'];
  * Banquet Event Order: bản in cho các bộ phận. Mặc định có giá (để khách ký xác nhận);
  * ?prices=0 ẩn giá cho bản phát xuống bếp, bar, kỹ thuật.
  */
-export default async function BeoPage({ params, searchParams }: { params: { id: string }; searchParams: { v?: string; prices?: string } }) {
+export default async function BeoPage(
+  props: { params: Promise<{ id: string }>; searchParams: Promise<{ v?: string; prices?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const v = Number(searchParams.v) || undefined;
   const doc = await api<BeoDoc>(`/events/${params.id}/beo${v ? `/${v}` : ''}`);
   const head = await loadPrintHeader(doc.propertyId);

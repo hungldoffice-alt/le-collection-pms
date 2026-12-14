@@ -28,7 +28,10 @@ const vnToday = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0,
  * Phase 148: lợi nhuận góp theo phân khúc khách. Doanh thu phòng đã ghi (net) cộng lại phần khuyến mãi thành giá gốc, rồi trừ khuyến mãi,
  * hoa hồng kênh và chi phí biến đổi mỗi đêm phòng có khách (CPOR: vật tư phòng, giặt là nội bộ, phần điện nước của khối phòng).
  */
-export default async function SegmentMarginPage({ searchParams }: { searchParams: { property?: string; from?: string; to?: string } }) {
+export default async function SegmentMarginPage(
+  props0: { searchParams: Promise<{ property?: string; from?: string; to?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'RM.SEGMENT', p.id) && p.kind !== 'SPA' && p.kind !== 'RESTAURANT');
   if (!mine.length) return <EmptyState title="Chỉ quản lý, kế toán, kinh doanh có quyền RM.SEGMENT xem lợi nhuận theo phân khúc" />;

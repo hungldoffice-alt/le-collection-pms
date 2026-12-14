@@ -16,7 +16,11 @@ const n = (v: string | bigint) => Number(v).toLocaleString('vi-VN');
  * Phase 84: phiếu đăng ký lưu trú khách ký khi nhận phòng (vi / en / song ngữ). Số giấy tờ, ngày sinh, địa chỉ để trống cho khách tự
  * ghi: bản in không chứa số CCCD / hộ chiếu đã lưu (che dữ liệu cá nhân, Phase 62).
  */
-export default async function RegistrationCardPage({ params, searchParams }: { params: { id: string }; searchParams: { lang?: string } }) {
+export default async function RegistrationCardPage(
+  props: { params: Promise<{ id: string }>; searchParams: Promise<{ lang?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   let r: ReservationOverview;
   try {
     r = await api<ReservationOverview>(`/reservations/${params.id}/overview`);

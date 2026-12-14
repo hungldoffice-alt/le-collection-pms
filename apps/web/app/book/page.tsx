@@ -7,7 +7,8 @@ import { WebChat } from './web-chat';
 type BookProp = Pick<Property, 'id' | 'name'> & { heroImage?: { url: string; thumbUrl: string; alt: string; width: number | null; height: number | null } | null };
 type SP = { utm_source?: string; utm_medium?: string; utm_campaign?: string; ref?: string };
 
-export default async function BookPage({ searchParams }: { searchParams: SP }) {
+export default async function BookPage(props0: { searchParams: Promise<SP> }) {
+  const searchParams = await props0.searchParams;
   // Phase 71: nguồn tiếp thị từ đường dẫn quảng cáo (?utm_source=…&utm_campaign=…, ?ref=mã giới thiệu)
   const pick = (v: unknown) => (typeof v === 'string' && /^[A-Za-z0-9_. -]{2,60}$/.test(v) ? v : undefined);
   const utm = { utmSource: pick(searchParams.utm_source), utmMedium: pick(searchParams.utm_medium), utmCampaign: pick(searchParams.utm_campaign), referralCode: pick(searchParams.ref) };

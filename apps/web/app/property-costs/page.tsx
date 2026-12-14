@@ -26,7 +26,8 @@ const METER: Record<string, string> = { ELECTRIC: 'Điện', WATER: 'Nước', G
 type UtilityAlert = { id: string; meter: string; meterCode: string; periodFrom: string; periodTo: string; usage: string; roomNights: number; perUnit: string; baseline: string; increasePct: string; basis: 'ORN' | 'DAY' };
 
 /** Phase 26: thuê mặt bằng, chỉ số điện nước, phân bổ nội bộ giữa các cơ sở. Kế toán, quản lý. */
-export default async function PropertyCostsPage({ searchParams }: { searchParams: { property?: string; month?: string } }) {
+export default async function PropertyCostsPage(props0: { searchParams: Promise<{ property?: string; month?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const fin = (pid: string | null) => me.roles.some((r) => (r.role === 'ADMIN' || r.role === 'ACCOUNTANT' || r.role === 'MANAGER') && (r.propertyId === null || r.propertyId === pid));
   const mine = props.filter((p) => fin(p.id));

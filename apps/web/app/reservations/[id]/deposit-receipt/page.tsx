@@ -16,7 +16,11 @@ const n = (v: string | bigint) => Number(v).toLocaleString('vi-VN');
 type Pay = FolioDetail['payments'][number] & { createdBy?: string | null; createdAt?: string };
 
 /** Phase 84: phiếu thu tiền đặt cọc giao khách (vi / en / song ngữ). Mỗi khoản cọc một phiếu; ?payment=<id> in một khoản. */
-export default async function DepositReceiptPage({ params, searchParams }: { params: { id: string }; searchParams: { lang?: string; payment?: string } }) {
+export default async function DepositReceiptPage(
+  props: { params: Promise<{ id: string }>; searchParams: Promise<{ lang?: string; payment?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   let r: ReservationOverview;
   let folios: FolioDetail[];
   try {

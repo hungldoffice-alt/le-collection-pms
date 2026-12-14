@@ -24,7 +24,10 @@ const pct = (v: number | null) => (v === null ? '—' : `${v}%`);
  * Phase 168: mời khách cũ quay lại đặt trực tiếp. Khách trả phòng cách đây 90 / 180 ngày, đã đồng ý nhận tin, chưa quay lại, nhận mã riêng (WBxxxxxx)
  * chỉ dùng cho kênh trực tiếp; báo cáo đo tỉ lệ đổi mã và khách cũ đặt lại trực tiếp so với qua OTA (hoa hồng mất cho OTA trên khách của mình).
  */
-export default async function WinbackPage({ searchParams }: { searchParams: { property?: string; from?: string; to?: string; status?: string } }) {
+export default async function WinbackPage(
+  props0: { searchParams: Promise<{ property?: string; from?: string; to?: string; status?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
   const at = (roles: string[], pid: string) => isAdmin || me.roles.some((r) => roles.includes(r.role) && (r.propertyId === null || r.propertyId === pid));

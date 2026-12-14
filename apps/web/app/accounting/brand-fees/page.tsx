@@ -11,7 +11,8 @@ import { RuleForm, type Rule } from './rule-client';
 type Row = { propertyId: string; month: string; keys: number; roomRevenue: string; netRevenue: string; royalty: string; marketing: string; tech: string; mgmt: string; total: string };
 
 /** Phase 78: phí thương hiệu, quỹ tiếp thị chung, công nghệ, quản lý theo cơ sở; bảng kê lập khi khoá sổ tháng */
-export default async function BrandFeesPage({ searchParams }: { searchParams: { month?: string } }) {
+export default async function BrandFeesPage(props0: { searchParams: Promise<{ month?: string }> }) {
+  const searchParams = await props0.searchParams;
   const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(searchParams.month ?? '') ? searchParams.month! : today.slice(0, 7);
   let rules: Rule[];

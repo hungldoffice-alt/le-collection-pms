@@ -14,7 +14,11 @@ const ERR_NONE = 'Đặt phòng chưa có QR dịch vụ phòng còn hiệu lự
 type Pass = { id: string; room: string; token: string | null; path: string | null; revokedAt: string | null };
 
 /** Phase 116: phiếu QR dịch vụ phòng theo lượt ở, đưa khách khi nhận phòng (mặc định song ngữ). Không in tên khách. */
-export default async function StayPassPage({ params, searchParams }: { params: { id: string }; searchParams: { lang?: string } }) {
+export default async function StayPassPage(
+  props: { params: Promise<{ id: string }>; searchParams: Promise<{ lang?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   let r: ReservationOverview;
   let passes: Pass[];
   try {
@@ -25,7 +29,7 @@ export default async function StayPassPage({ params, searchParams }: { params: {
   const active = passes.filter((p) => !p.revokedAt && p.token && p.path);
   if (!active.length) return <Alert>{ERR_NONE}</Alert>;
   const lang: PrintLangMode = parsePrintLang(searchParams.lang, 'both');
-  const origin = guestOrigin();
+  const origin = await guestOrigin();
   const cards = await Promise.all(active.map(async (p) => ({ ...p, svg: await qrSvg(origin + p.path!) })));
   const title = lang === 'en' ? { title: L('en', 'stayPassTitle') } : { title: L('vi', 'stayPassTitle'), titleEn: lang === 'both' ? L('en', 'stayPassTitle') : undefined };
   return (

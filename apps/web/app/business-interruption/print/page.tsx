@@ -10,7 +10,10 @@ export const metadata: Metadata = { title: 'Báo cáo thiệt hại gián đoạ
 const PID = /^[A-Z0-9_]{2,40}$/;
 
 /** Phase 120: bản in báo cáo thiệt hại gián đoạn kinh doanh (gửi bảo hiểm / chủ đầu tư), có ô ký */
-export default async function BusinessInterruptionPrint({ searchParams }: { searchParams: { p?: string; ev?: string; from?: string; to?: string } }) {
+export default async function BusinessInterruptionPrint(
+  props: { searchParams: Promise<{ p?: string; ev?: string; from?: string; to?: string }> }
+) {
+  const searchParams = await props.searchParams;
   const pid = searchParams.p ?? '';
   if (!PID.test(pid)) return <Alert variant="destructive">Thiếu cơ sở.</Alert>;
   const q = reportQuery(searchParams, new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10));

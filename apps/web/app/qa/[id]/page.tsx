@@ -16,7 +16,8 @@ type Detail = {
 const zone = (z: string) => QA_ZONE_LABEL[z as QaZone] ?? z;
 
 /** Phase 119: một lượt kiểm định: chấm điểm (nháp) hoặc xem kết quả đã nộp */
-export default async function QaAuditPage({ params }: { params: { id: string } }) {
+export default async function QaAuditPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const [me, a] = await Promise.all([api<Me>('/auth/me'), api<Detail>(`/qa/audits/${params.id}`).catch(() => null)]);
   if (!a) return <EmptyState title="Không có lượt kiểm này" />;
   const canEdit = a.status === 'DRAFT' && hasPermAt(me, 'QA.AUDIT', a.propertyId);

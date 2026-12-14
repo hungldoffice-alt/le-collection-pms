@@ -17,7 +17,8 @@ type Report = { rows: Row[]; total: { cost: string; revenue: string; bookings: n
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Phase 110: Google Hotel Ads, Tripadvisor: đặt phòng theo UTM, chi phí bấm / hoa hồng, so với hoa hồng OTA */
-export default async function MetaSearchPage({ searchParams }: { searchParams: { from?: string; to?: string } }) {
+export default async function MetaSearchPage(props0: { searchParams: Promise<{ from?: string; to?: string }> }) {
+  const searchParams = await props0.searchParams;
   const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
   const from = ISO.test(searchParams.from ?? '') ? searchParams.from! : `${today.slice(0, 7)}-01`;
   const to = ISO.test(searchParams.to ?? '') ? searchParams.to! : today;

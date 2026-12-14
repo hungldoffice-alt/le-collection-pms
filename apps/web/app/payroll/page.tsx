@@ -28,7 +28,8 @@ const vnd = (s: string) => Number(s).toLocaleString('vi-VN');
 const add = (xs: string[]) => xs.reduce((a, x) => a + BigInt(x), 0n).toString();
 
 /** Tính lương (theo Smile HR): lập từ bảng công đã khoá, BHXH/BHYT/BHTN, thuế TNCN, duyệt ghi sổ, chi lương, file chuyển khoản */
-export default async function PayrollPage({ searchParams: sp }: { searchParams: SP }) {
+export default async function PayrollPage(props0: { searchParams: Promise<SP> }) {
+  const sp = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const roleAt = (roles: string[], pid: string) => me.roles.some((r) => r.role === 'ADMIN' || (roles.includes(r.role) && (r.propertyId === null || r.propertyId === pid)));
   const allowed = props.filter((p) => roleAt(['MANAGER', 'ACCOUNTANT', 'HR'], p.id));

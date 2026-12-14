@@ -28,13 +28,13 @@ export async function createPeriod(propertyId: string, month: string, retainPct:
   redirect(`/sc?property=${propertyId}&period=${id}`);
 }
 
-export const saveEntries = (periodId: string, entries: { employeeId: string; workDays: number; kpiPct: number; note?: string }[]) => run(() => send(`/sc-periods/${periodId}/entries`, 'PATCH', { entries }));
-export const recompute = (periodId: string) => run(() => send(`/sc-periods/${periodId}/recompute`, 'POST'));
-export const approve = (periodId: string) => run(() => send(`/sc-periods/${periodId}/approve`, 'POST'));
-export const createEmployee = (propertyId: string, body: Record<string, unknown>) => run(() => send(`/properties/${propertyId}/employees`, 'POST', body));
-export const updateEmployee = (id: string, body: Record<string, unknown>) => run(() => send(`/employees/${id}`, 'PATCH', body));
+export const saveEntries = async (periodId: string, entries: { employeeId: string; workDays: number; kpiPct: number; note?: string }[]) => run(() => send(`/sc-periods/${periodId}/entries`, 'PATCH', { entries }));
+export const recompute = async (periodId: string) => run(() => send(`/sc-periods/${periodId}/recompute`, 'POST'));
+export const approve = async (periodId: string) => run(() => send(`/sc-periods/${periodId}/approve`, 'POST'));
+export const createEmployee = async (propertyId: string, body: Record<string, unknown>) => run(() => send(`/properties/${propertyId}/employees`, 'POST', body));
+export const updateEmployee = async (id: string, body: Record<string, unknown>) => run(() => send(`/employees/${id}`, 'PATCH', body));
 
 /** Phase 138: tip điện tử của khách (thu hộ nhân viên) và trọng số bộ phận khi chia theo giờ công */
-export const recordTip = (propertyId: string, body: { source: string; method: string; amount: string; ref?: string; employeeId?: string }) => run(() => send(`/properties/${propertyId}/guest-tips`, 'POST', body));
-export const voidTip = (id: string, reason: string) => run(() => send(`/guest-tips/${id}/void`, 'POST', { reason }));
-export const saveWeights = (propertyId: string, weights: { department: string; weightBp: number }[]) => run(() => send(`/properties/${propertyId}/sc-dept-weights`, 'PUT', { weights }));
+export const recordTip = async (propertyId: string, body: { source: string; method: string; amount: string; ref?: string; employeeId?: string }) => run(() => send(`/properties/${propertyId}/guest-tips`, 'POST', body));
+export const voidTip = async (id: string, reason: string) => run(() => send(`/guest-tips/${id}/void`, 'POST', { reason }));
+export const saveWeights = async (propertyId: string, weights: { department: string; weightBp: number }[]) => run(() => send(`/properties/${propertyId}/sc-dept-weights`, 'PUT', { weights }));

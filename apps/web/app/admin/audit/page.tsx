@@ -24,7 +24,8 @@ function diff(before: unknown, after: unknown): { key: string; from: string; to:
 }
 
 /** Nhật ký hệ thống (Opera Changes Log): ai làm gì, khi nào, trên đối tượng nào; lọc theo người, cơ sở, đối tượng, ngày */
-export default async function AuditPage({ searchParams: sp }: { searchParams: SP }) {
+export default async function AuditPage(props0: { searchParams: Promise<SP> }) {
+  const sp = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const page = Math.max(1, Number(sp.page) || 1);
   const qs = (patch: Partial<SP>) => new URLSearchParams(Object.entries({ ...sp, ...patch }).filter(([, v]) => v) as [string, string][]).toString();

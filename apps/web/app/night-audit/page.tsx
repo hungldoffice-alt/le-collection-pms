@@ -7,7 +7,8 @@ import { RunAuditButton } from './run-button';
 const USALI_VI: Record<string, string> = { ROOMS: 'Phòng', FB: 'Ẩm thực', SPA: 'Spa', MINIBAR: 'Minibar', OOD: 'Dịch vụ khác', MISC: 'Thu nhập khác' };
 const vnDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
-export default async function NightAuditPage({ searchParams }: { searchParams: { property?: string } }) {
+export default async function NightAuditPage(props: { searchParams: Promise<{ property?: string }> }) {
+  const searchParams = await props.searchParams;
   const properties = await api<Property[]>('/properties').catch(() => [] as Property[]);
   const pid = properties.find((p) => p.id === searchParams.property)?.id ?? properties[0]?.id ?? 'LE_BOUTIQUE';
   const [preview, audits] = await Promise.all([

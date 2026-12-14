@@ -9,7 +9,10 @@ import { ISO, payable, type Statement } from '../types';
 export const metadata: Metadata = { title: 'Bảng kê hoa hồng và tip spa · Le Collection', robots: { index: false, follow: false } };
 
 /** Phase 125: bản in bảng kê hoa hồng và tip để kỹ thuật viên ký nhận. Không có tên khách. */
-export default async function SpaStatementPrint({ searchParams }: { searchParams: { property?: string; from?: string; to?: string; therapistId?: string } }) {
+export default async function SpaStatementPrint(
+  props: { searchParams: Promise<{ property?: string; from?: string; to?: string; therapistId?: string }> }
+) {
+  const searchParams = await props.searchParams;
   const pid = searchParams.property ?? '';
   const from = searchParams.from ?? '';
   const to = searchParams.to ?? '';

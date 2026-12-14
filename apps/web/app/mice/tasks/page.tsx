@@ -16,7 +16,10 @@ import { type EventTask, type TaskDept, TASK_DEPT_LABEL } from '../types';
 const addDays = (s: string, n: number) => new Date(Date.parse(s.slice(0, 10) + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
 /** Phase 50: bảng việc BEO theo bộ phận (bếp / F&B, kỹ thuật, dựng / dọn) của các sự kiện đang giữ chỗ hoặc đã chốt. */
-export default async function EventTasksPage({ searchParams }: { searchParams: { property?: string; dept?: string; from?: string; to?: string; status?: string } }) {
+export default async function EventTasksPage(
+  props0: { searchParams: Promise<{ property?: string; dept?: string; from?: string; to?: string; status?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const allowed = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id && ['MANAGER', 'SALES', 'FRONT_OFFICE', 'ACCOUNTANT', 'FNB', 'HOUSEKEEPING'].includes(r.role))));

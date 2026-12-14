@@ -26,7 +26,8 @@ const covers = (c: Covers) => c.adults + c.children;
  * Phase 126: dự báo số khách ăn sáng ngày mai gửi bếp lúc 18:00 (khách đang ở + khách đến chưa nhận phòng, theo mã giá có ăn sáng):
  * người lớn, trẻ em, theo gói ăn và quốc tịch để bếp chuẩn bị món. Sáng hôm sau so với số đã soát thực tế.
  */
-export default async function BreakfastForecastPage({ searchParams }: { searchParams: { property?: string; date?: string } }) {
+export default async function BreakfastForecastPage(props0: { searchParams: Promise<{ property?: string; date?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const allowed = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id)));

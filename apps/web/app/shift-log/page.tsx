@@ -10,7 +10,10 @@ type Entry = { id: string; category: string; categoryLabel: string; priority: st
 const ROLES = ['FRONT_OFFICE', 'HOUSEKEEPING', 'FNB', 'ACCOUNTANT', 'MANAGER'];
 
 /** Phase 87: sổ giao ca điện tử */
-export default async function ShiftLogPage({ searchParams }: { searchParams: { p?: string; status?: string; category?: string } }) {
+export default async function ShiftLogPage(
+  props0: { searchParams: Promise<{ p?: string; status?: string; category?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'HK.SHIFTLOG', p.id) || me.roles.some((r) => ROLES.includes(r.role) && (r.propertyId === p.id || r.propertyId === null)));
   if (!mine.length) return <EmptyState title="Chỉ lễ tân, buồng phòng, nhà hàng, kế toán, quản lý dùng sổ giao ca" />;

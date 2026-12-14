@@ -37,7 +37,10 @@ function RoiTable({ rows, first }: { rows: Row[]; first: string }) {
 }
 
 /** Phase 71: chiến dịch tiếp thị (UTM), chi phí quảng cáo, lợi nhuận ròng theo kênh / chiến dịch */
-export default async function MarketingPage({ searchParams }: { searchParams: { p?: string; from?: string; to?: string } }) {
+export default async function MarketingPage(
+  props0: { searchParams: Promise<{ p?: string; from?: string; to?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'SM.CAMPAIGN', p.id) || hasPermAt(me, 'SM.COMMISSION', p.id) || hasPermAt(me, 'GL.JV', p.id));
   if (!mine.length) return <EmptyState title="Chỉ kinh doanh, quản lý, kế toán xem được hiệu quả tiếp thị" />;

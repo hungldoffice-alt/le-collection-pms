@@ -15,7 +15,8 @@ const STATE_VARIANT: Record<EContractRow['state'], 'outline' | 'info' | 'warning
 const shortHash = (h: string | null) => (h ? `${h.slice(0, 10)}…` : '');
 
 /** Phase 155: hợp đồng điện tử ký số từ xa: nháp → đối tác ký → công ty ký số → có hiệu lực → hết hạn */
-export default async function EContractsPage({ searchParams }: { searchParams: { property?: string } }) {
+export default async function EContractsPage(props0: { searchParams: Promise<{ property?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
   const global = me.roles.some((r) => r.propertyId === null);

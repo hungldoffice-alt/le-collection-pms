@@ -27,7 +27,8 @@ const ROLE_AT = (me: Me, pid: string, roles: string[]) => me.roles.some((r) => (
  * Phase 131: điểm thưởng dùng chung cả chuỗi. Khách tích ở cơ sở này, dùng ở cơ sở khác;
  * cơ sở tích ghi nợ phải trả (3387), khi dùng ở cơ sở khác máy ghi bù trừ nội bộ (136/336 cùng pháp nhân, 1388/3388 khác pháp nhân).
  */
-export default async function LoyaltyPage({ searchParams }: { searchParams: { from?: string; to?: string } }) {
+export default async function LoyaltyPage(props0: { searchParams: Promise<{ from?: string; to?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const desk = props.filter((p) => ROLE_AT(me, p.id, ['FRONT_OFFICE', 'FNB', 'SPA', 'MANAGER', 'ACCOUNTANT']));
   if (!desk.length) return <EmptyState title="Cần quyền lễ tân, nhà hàng, spa, quản lý hoặc kế toán" />;

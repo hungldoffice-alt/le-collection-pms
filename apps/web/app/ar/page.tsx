@@ -26,7 +26,8 @@ const KIND: Record<string, string> = { TA: 'Đại lý', TO: 'Lữ hành', OTA: 
 const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 
 /** Công nợ phải thu theo hoá đơn: đối tác và hạn mức, hoá đơn, phiếu thu và cấn trừ, chuyển công nợ, sao kê. */
-export default async function ArPage({ searchParams: sp }: { searchParams: SP }) {
+export default async function ArPage(props0: { searchParams: Promise<SP> }) {
+  const sp = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const has = (...roles: string[]) => me.roles.some((r) => r.role === 'ADMIN' || roles.includes(r.role));
   const books = has('ACCOUNTANT', 'MANAGER');

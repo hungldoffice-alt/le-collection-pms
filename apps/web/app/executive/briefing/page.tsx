@@ -18,7 +18,8 @@ type Briefing = {
 };
 
 /** Phase 99: bản tin điều hành buổi sáng (cũng gửi email 07:30) */
-export default async function BriefingPage({ searchParams }: { searchParams: { date?: string } }) {
+export default async function BriefingPage(props: { searchParams: Promise<{ date?: string }> }) {
+  const searchParams = await props.searchParams;
   const me = await api<Me>('/auth/me');
   if (!hasPermAt(me, 'BI.BRIEFING')) return <EmptyState title="Chỉ quản lý và kế toán xem bản tin điều hành" />;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.date ?? '') ? searchParams.date : undefined;

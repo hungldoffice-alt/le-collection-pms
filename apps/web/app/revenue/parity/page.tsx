@@ -12,7 +12,8 @@ type Grid = { from: string; to: string; toleranceBp: number; maxAgeHours: number
 type Alert = { id: string; roomType: string; stayDate: string; channel: string; directRate: string; otaRate: string; diffBp: number; status: 'OPEN' | 'ACKED'; detectedAt: string; ackBy: string | null; ackNote: string | null };
 
 /** Phase 110: giá đặt trực tiếp trên web so với giá OTA rẻ nhất cùng đêm (giá OTA nhập tay hoặc dán CSV) */
-export default async function ParityPage({ searchParams }: { searchParams: { property?: string } }) {
+export default async function ParityPage(props0: { searchParams: Promise<{ property?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'RM.PARITY', p.id));
   if (!mine.length) return <EmptyState title="Chỉ quản lý, kinh doanh xem so giá OTA" />;

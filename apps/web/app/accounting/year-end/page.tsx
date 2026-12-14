@@ -33,7 +33,8 @@ const vnYear = () => new Date(Date.now() + 7 * 3600_000).getUTCFullYear();
  * Phase 136: khoá sổ năm tài chính. Điều kiện: đủ 12 tháng đã khoá sổ, bảng cân đối số phát sinh cân, TK 911 bằng 0, năm trước đã khoá.
  * Khi khoá: chốt số dư đầu năm sau theo tài khoản, cơ sở, đối tượng; đối chiếu năm khoản chuyển sang (phải thu, phải trả, tiền cọc, điểm thưởng, kho).
  */
-export default async function YearEndPage({ searchParams }: { searchParams: { year?: string } }) {
+export default async function YearEndPage(props0: { searchParams: Promise<{ year?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const chain = me.roles.some((r) => r.propertyId === null && ['ADMIN', 'ACCOUNTANT', 'MANAGER'].includes(r.role));
   if (!chain || !(hasPermAt(me, 'GL.YEAR.CLOSE') || hasPermAt(me, 'GL.PERIOD'))) return <EmptyState title="Khoá sổ năm là việc toàn công ty" description="Cần vai trò kế toán hoặc quản lý toàn chuỗi." />;

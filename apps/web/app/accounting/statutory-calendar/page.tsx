@@ -34,7 +34,8 @@ function DueBadge({ o }: { o: Pick<Obligation, 'status' | 'daysLeft'> }) {
  * Phase 129: lịch nghĩa vụ thuế, BHXH, báo cáo tài chính theo pháp nhân. Hạn đã dời khi rơi vào thứ Bảy, Chủ nhật, ngày lễ.
  * Kế toán đóng từng kỳ bằng số biên nhận (hoặc ghi lý do không phát sinh); giấy phép bắt buộc của cơ sở hiện chung một chỗ.
  */
-export default async function StatutoryCalendarPage({ searchParams }: { searchParams: { all?: string } }) {
+export default async function StatutoryCalendarPage(props0: { searchParams: Promise<{ all?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   if (!props.some((p) => hasPermAt(me, 'TAX.CALENDAR', p.id))) return <EmptyState title="Cần quyền lịch nghĩa vụ thuế (kế toán, quản lý)" />;
   let cal: Calendar, profiles: ProfileRow[];

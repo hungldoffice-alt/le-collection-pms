@@ -12,7 +12,8 @@ type Act = { id: string; at: string; event: string; actionLabel: string; reserva
 const vnd = (s: string) => Number(s).toLocaleString('vi-VN');
 
 /** Phase 65: sự kiện bất khả kháng (bão, huỷ chuyến bay / tàu) và thao tác miễn giảm gắn với sự kiện */
-export default async function ForceMajeurePage({ searchParams }: { searchParams: { p?: string } }) {
+export default async function ForceMajeurePage(props0: { searchParams: Promise<{ p?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'FO.FM.ACTION', p.id) || hasPermAt(me, 'FO.FM.DECLARE', p.id) || hasPermAt(me, 'GL.JV', p.id));
   if (!mine.length) return <EmptyState title="Chỉ lễ tân, quản lý, kế toán dùng được trang này" />;

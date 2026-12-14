@@ -9,7 +9,8 @@ import { AddRoom, InactiveBadge, RoomChip, RoomTypeArchive, RoomTypeDialog } fro
 import { cn } from '@/lib/utils';
 
 /** Cấu hình phòng: hạng phòng (giá công bố, sức chứa, giường phụ) và danh sách phòng. Quản lý có quyền SYS.CONFIG sửa được. */
-export default async function ConfigPage({ searchParams }: { searchParams: { property?: string } }) {
+export default async function ConfigPage(props0: { searchParams: Promise<{ property?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const chain = me.roles.some((r) => r.propertyId === null);
   const mine = props.filter((p) => hasRooms(p.kind) && (chain || me.roles.some((r) => r.propertyId === p.id && ['MANAGER', 'ADMIN'].includes(r.role))));

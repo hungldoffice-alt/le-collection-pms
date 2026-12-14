@@ -15,7 +15,8 @@ type View = {
 const RULE: Record<string, string> = { AUTO_REF: 'tự động theo tham chiếu', AUTO_AMOUNT: 'tự động theo số tiền', MANUAL: 'kế toán khớp' };
 
 /** Phase 61: đối soát sao kê ngân hàng với sổ cái tài khoản 112x */
-export default async function BankReconPage({ searchParams }: { searchParams: { account?: string; month?: string } }) {
+export default async function BankReconPage(props: { searchParams: Promise<{ account?: string; month?: string }> }) {
+  const searchParams = await props.searchParams;
   const accounts = await api<{ code: string; name: string }[]>('/bank-recon/accounts');
   if (!accounts.length) return <EmptyState title="Chưa có tài khoản tiền gửi ngân hàng (112x) hạch toán được" />;
   const acc = accounts.find((a) => a.code === searchParams.account)?.code ?? accounts[0].code;

@@ -34,28 +34,28 @@ export async function openCheck(propertyId: string, outletId: string, body: { ta
   redirect(`/fnb?property=${propertyId}&outlet=${outletId}&check=${id}`);
 }
 
-export const addItems = (checkId: string, items: { menuItemId: string; quantity: number; note?: string; course?: number; hold?: boolean }[]) => run(() => post(`/fnb-checks/${checkId}/items`, { items }), () => { const q = items.reduce((a, i) => a + i.quantity, 0); return { text: `Đã thêm ${q} món vào order` }; });
-export const sendKitchen = (checkId: string) => run(() => post(`/fnb-checks/${checkId}/send`), () => ({ text: 'Đã gửi order xuống bếp, bar' }));
-export const fireCourse = (checkId: string, course: number) => run(() => post(`/fnb-checks/${checkId}/fire`, { course }), () => ({ text: `Đã gọi ra món lượt ${course}` }));
-export const voidItem = (itemId: string, reason: string) => run(() => post(`/fnb-check-items/${itemId}/void`, { reason }), () => ({ text: 'Đã huỷ món' }));
-export const cancelCheck = (checkId: string) => run(() => post(`/fnb-checks/${checkId}/cancel`), () => ({ text: 'Đã huỷ order, bàn trống trở lại' }));
-export const voidCheck = (checkId: string, reason: string) => run(() => post(`/fnb-checks/${checkId}/void`, { reason }), () => ({ text: 'Đã huỷ cả order' }));
-export const setDiscount = (checkId: string, pct: number, note?: string) => run(() => post(`/fnb-checks/${checkId}/discount`, { pct, note }), () => ({ text: pct ? `Đã giảm giá ${pct}% cho bill` : 'Đã bỏ giảm giá' }));
-export const reopenCheck = (checkId: string, reason: string) => run(() => post(`/fnb-checks/${checkId}/reopen`, { reason }), () => ({ text: 'Đã mở lại bill' }));
-export const settleCheck = (checkId: string, settlement: 'ROOM' | 'DIRECT', reservationId?: string) => run(() => post<{ folioId: string }>(`/fnb-checks/${checkId}/settle`, { settlement, reservationId }), () => ({ text: settlement === 'ROOM' ? 'Đã chuyển bill vào phòng khách' : 'Đã chốt bill, chờ thanh toán' }));
+export const addItems = async (checkId: string, items: { menuItemId: string; quantity: number; note?: string; course?: number; hold?: boolean }[]) => run(() => post(`/fnb-checks/${checkId}/items`, { items }), () => { const q = items.reduce((a, i) => a + i.quantity, 0); return { text: `Đã thêm ${q} món vào order` }; });
+export const sendKitchen = async (checkId: string) => run(() => post(`/fnb-checks/${checkId}/send`), () => ({ text: 'Đã gửi order xuống bếp, bar' }));
+export const fireCourse = async (checkId: string, course: number) => run(() => post(`/fnb-checks/${checkId}/fire`, { course }), () => ({ text: `Đã gọi ra món lượt ${course}` }));
+export const voidItem = async (itemId: string, reason: string) => run(() => post(`/fnb-check-items/${itemId}/void`, { reason }), () => ({ text: 'Đã huỷ món' }));
+export const cancelCheck = async (checkId: string) => run(() => post(`/fnb-checks/${checkId}/cancel`), () => ({ text: 'Đã huỷ order, bàn trống trở lại' }));
+export const voidCheck = async (checkId: string, reason: string) => run(() => post(`/fnb-checks/${checkId}/void`, { reason }), () => ({ text: 'Đã huỷ cả order' }));
+export const setDiscount = async (checkId: string, pct: number, note?: string) => run(() => post(`/fnb-checks/${checkId}/discount`, { pct, note }), () => ({ text: pct ? `Đã giảm giá ${pct}% cho bill` : 'Đã bỏ giảm giá' }));
+export const reopenCheck = async (checkId: string, reason: string) => run(() => post(`/fnb-checks/${checkId}/reopen`, { reason }), () => ({ text: 'Đã mở lại bill' }));
+export const settleCheck = async (checkId: string, settlement: 'ROOM' | 'DIRECT', reservationId?: string) => run(() => post<{ folioId: string }>(`/fnb-checks/${checkId}/settle`, { settlement, reservationId }), () => ({ text: settlement === 'ROOM' ? 'Đã chuyển bill vào phòng khách' : 'Đã chốt bill, chờ thanh toán' }));
 
-export const payCashAndClose = (folioId: string) =>
+export const payCashAndClose = async (folioId: string) =>
   run(async () => {
     const f = await api<{ totals: { balance: string } }>(`/folios/${folioId}`);
     if (BigInt(f.totals.balance) > 0n) await post(`/folios/${folioId}/payments`, { method: 'CASH', amount: f.totals.balance });
     return post(`/folios/${folioId}/close`);
   }, () => ({ text: 'Đã thu tiền mặt và đóng bill' }));
 
-export const vietQr = (folioId: string) => run(() => post<PaymentRequest>(`/folios/${folioId}/payment-requests`));
+export const vietQr = async (folioId: string) => run(() => post<PaymentRequest>(`/folios/${folioId}/payment-requests`));
 
-export const splitCheck = (checkId: string, items: { itemId: string; quantity: number }[]) => run(() => post<{ id: string; number: string }>(`/fnb-checks/${checkId}/split`, { items }), (d) => ({ text: `Đã tách sang bill ${d.number}` }));
-export const mergeCheck = (checkId: string, fromCheckId: string) => run(() => post(`/fnb-checks/${checkId}/merge`, { fromCheckId }), () => ({ text: 'Đã gộp bill' }));
-export const arAgents = () => run(() => api<{ id: string; code: string; name: string }[]>('/fnb/ar-agents'));
-export const payCheck = (checkId: string, payments: { method: string; amount: string; reference?: string; agentId?: string; voucherCode?: string }[], memberPhone?: string) => run(() => post<{ folioId: string; total: string; tendered: string; change: string }>(`/fnb-checks/${checkId}/pay`, { payments, ...(memberPhone ? { memberPhone } : {}) }), (d) => ({ text: `Đã thanh toán ${vnd(d.total)}`, detail: d.change && d.change !== '0' ? `Trả lại khách ${vnd(d.change)}` : undefined }));
-export const openShift = (propertyId: string, openingFloat: string, outletId?: string, ackLogEntryIds?: string[]) => run(() => post(`/properties/${propertyId}/shifts`, { openingFloat, outletId, ackLogEntryIds }), () => ({ text: `Đã mở ca, tiền đầu ca ${vnd(openingFloat)}` }));
-export const closeShift = (id: string, countedCash: string, note?: string) => run(() => post(`/cashier-shifts/${id}/close`, { countedCash, note }), () => ({ text: 'Đã đóng ca' }));
+export const splitCheck = async (checkId: string, items: { itemId: string; quantity: number }[]) => run(() => post<{ id: string; number: string }>(`/fnb-checks/${checkId}/split`, { items }), (d) => ({ text: `Đã tách sang bill ${d.number}` }));
+export const mergeCheck = async (checkId: string, fromCheckId: string) => run(() => post(`/fnb-checks/${checkId}/merge`, { fromCheckId }), () => ({ text: 'Đã gộp bill' }));
+export const arAgents = async () => run(() => api<{ id: string; code: string; name: string }[]>('/fnb/ar-agents'));
+export const payCheck = async (checkId: string, payments: { method: string; amount: string; reference?: string; agentId?: string; voucherCode?: string }[], memberPhone?: string) => run(() => post<{ folioId: string; total: string; tendered: string; change: string }>(`/fnb-checks/${checkId}/pay`, { payments, ...(memberPhone ? { memberPhone } : {}) }), (d) => ({ text: `Đã thanh toán ${vnd(d.total)}`, detail: d.change && d.change !== '0' ? `Trả lại khách ${vnd(d.change)}` : undefined }));
+export const openShift = async (propertyId: string, openingFloat: string, outletId?: string, ackLogEntryIds?: string[]) => run(() => post(`/properties/${propertyId}/shifts`, { openingFloat, outletId, ackLogEntryIds }), () => ({ text: `Đã mở ca, tiền đầu ca ${vnd(openingFloat)}` }));
+export const closeShift = async (id: string, countedCash: string, note?: string) => run(() => post(`/cashier-shifts/${id}/close`, { countedCash, note }), () => ({ text: 'Đã đóng ca' }));

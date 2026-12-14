@@ -25,7 +25,11 @@ import { AllergyBadges, GuestFlags } from '../../guests/ui';
 import { MealPlanSelect, NoPostToggle, OtaCollectToggle, RoomChargeLimit, ServicesPanel } from './services-client';
 
 /** Chi tiết đặt phòng cho lễ tân: lưu trú, khách, phòng và giá, folio; thao tác theo trạng thái. */
-export default async function ReservationDetail({ params, searchParams }: { params: { id: string }; searchParams: { created?: string } }) {
+export default async function ReservationDetail(
+  props: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   let r: ReservationOverview;
   try {
     r = await api<ReservationOverview>(`/reservations/${params.id}/overview`);
@@ -46,7 +50,7 @@ export default async function ReservationDetail({ params, searchParams }: { para
   // Phase 118: rủi ro không đến (đặt phòng đã xác nhận, chưa nhận phòng)
   const risk = r.status === 'CONFIRMED' ? await api<{ applicable: boolean; tier?: string; tierLabel?: string; score?: number; reconfirmStatus?: string | null; factors?: { label: string; points: number }[] }>(`/reservations/${r.id}/no-show-risk`).catch(() => null) : null;
   // Phase 116: QR dịch vụ phòng của lượt ở (ảnh QR dựng ở server)
-  const origin = stayPasses?.passes.some((p) => p.token) ? guestOrigin() : '';
+  const origin = stayPasses?.passes.some((p) => p.token) ? await guestOrigin() : '';
   const passQr = Object.fromEntries(await Promise.all((stayPasses?.passes ?? []).filter((p) => p.token && p.path).map(async (p) => [p.token!, await qrSvg(origin + p.path!)] as const)));
   const roleAt = (roles: string[]) => !!me?.roles.some((x) => x.role === 'ADMIN' || (roles.includes(x.role) && (x.propertyId === null || x.propertyId === r.property.id)));
   const openIncidents = incidents?.filter((i) => i.status !== 'RESOLVED').length ?? 0;

@@ -34,7 +34,10 @@ const bpText = (bp: number) => String(bp / 100).replace('.', ',');
  * Phase 134: cộng tác viên giới thiệu khách (cá nhân, tổ chức). Đặt phòng ghi mã giới thiệu → hoa hồng chờ;
  * khách trả phòng, thu đủ → đủ điều kiện, ghi sổ; khi chi, cá nhân cư trú nhận từ ngưỡng trở lên bị khấu trừ 10% thuế TNCN.
  */
-export default async function AffiliatesPage({ searchParams }: { searchParams: { property?: string; month?: string; status?: string } }) {
+export default async function AffiliatesPage(
+  props0: { searchParams: Promise<{ property?: string; month?: string; status?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => ROLE_AT(me, p.id, ['SALES', 'MANAGER', 'ACCOUNTANT']) && (hasPermAt(me, 'SM.AFFILIATE', p.id) || hasPermAt(me, 'SM.COMMISSION', p.id)));
   if (!mine.length) return <EmptyState title="Cần quyền kinh doanh (cộng tác viên) hoặc kế toán (hoa hồng)" />;

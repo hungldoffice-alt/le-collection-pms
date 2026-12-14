@@ -14,7 +14,8 @@ const TIER_TONE: Record<string, string> = { HIGH: 'bg-destructive/10 text-destru
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
 /** Phase 118: khách sắp đến theo rủi ro không đến, việc gọi xác nhận lại, số phòng dự kiến trống do khách không đến */
-export default async function NoShowRiskPage({ searchParams: sp }: { searchParams: { property?: string; from?: string } }) {
+export default async function NoShowRiskPage(props0: { searchParams: Promise<{ property?: string; from?: string }> }) {
+  const sp = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => p.kind !== 'SPA' && p.kind !== 'RESTAURANT' && me.roles.some((r) => (r.role === 'ADMIN' || ['FRONT_OFFICE', 'MANAGER', 'SALES'].includes(r.role)) && (r.propertyId === null || r.propertyId === p.id)));
   if (!mine.length) return <EmptyState title="Chỉ lễ tân, quản lý, kinh doanh xem rủi ro không đến" />;

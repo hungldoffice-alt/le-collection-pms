@@ -39,7 +39,8 @@ const limitText = (l: Limits) =>
  * QCVN 14:2025/BTNMT hoặc giới hạn giấy phép thì mở phiếu sửa chữa và báo quản lý. Chất thải nguy hại: lưu giữ tối đa 1 năm, chứng từ
  * chuyển giao cho đơn vị có giấy phép, liên chứng từ phải về trong 6 tháng.
  */
-export default async function EnvironmentPage({ searchParams }: { searchParams: { property?: string } }) {
+export default async function EnvironmentPage(props0: { searchParams: Promise<{ property?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => p.kind !== 'SPA' && p.kind !== 'RESTAURANT' && hasPermAt(me, 'HK.ENV', p.id));
   if (!mine.length) return <EmptyState title="Cần quyền môi trường (HK.ENV): quản lý hoặc kỹ thuật được cấp" />;

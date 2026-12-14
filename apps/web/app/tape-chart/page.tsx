@@ -43,7 +43,10 @@ function segments(room: GridRoom): Segment[] {
   return out;
 }
 
-export default async function TapeChart({ searchParams }: { searchParams: { property?: string; from?: string; days?: string; type?: string } }) {
+export default async function TapeChart(
+  props: { searchParams: Promise<{ property?: string; from?: string; days?: string; type?: string }> }
+) {
+  const searchParams = await props.searchParams;
   const properties = await api<Property[]>('/properties').catch(() => [] as Property[]);
   const pid = properties.find((p) => hasRooms(p.kind) && p.id === searchParams.property)?.id ?? properties.find((p) => hasRooms(p.kind))?.id ?? 'LE_BOUTIQUE';
   const prop = properties.find((p) => p.id === pid);

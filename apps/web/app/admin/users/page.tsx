@@ -14,7 +14,8 @@ type SP = { q?: string; status?: string };
 const when = (iso: string | null) => (iso ? fmtDateTime(iso) : 'Chưa đăng nhập');
 
 /** Tài khoản người dùng (theo quy chế Smile): cấp theo chức danh, kiêm nhiệm, khoá khi nghỉ việc */
-export default async function UsersPage({ searchParams: sp }: { searchParams: SP }) {
+export default async function UsersPage(props0: { searchParams: Promise<SP> }) {
+  const sp = await props0.searchParams;
   let users: UserRow[];
   try {
     users = await api<UserRow[]>('/users');

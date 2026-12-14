@@ -20,7 +20,8 @@ type Tab = (typeof TABS)[number][0];
 type SP = { tab?: string; dept?: string; module?: string };
 
 /** Chức danh và phân quyền theo phân hệ (tham khảo ma trận phân quyền Smile FO/POS/BO, nhóm quyền Opera) */
-export default async function PositionsPage({ searchParams: sp }: { searchParams: SP }) {
+export default async function PositionsPage(props: { searchParams: Promise<SP> }) {
+  const sp = await props.searchParams;
   const [me, cat, positions] = await Promise.all([api<Me>('/auth/me'), api<PermCatalog>('/permissions'), api<PositionRow[]>('/positions')]);
   const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
   const canEdit = isAdmin || !!me.perms?.some((p) => p.codes.includes('SYS.USER'));

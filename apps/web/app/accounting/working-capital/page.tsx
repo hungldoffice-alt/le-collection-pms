@@ -53,7 +53,8 @@ function Table({ b }: { b: Block }) {
 }
 
 /** Phase 156: vốn lưu động theo pháp nhân và cả chuỗi: số ngày thu tiền, tồn kho, trả tiền và chu kỳ tiền mặt */
-export default async function WorkingCapitalPage({ searchParams }: { searchParams: { months?: string } }) {
+export default async function WorkingCapitalPage(props: { searchParams: Promise<{ months?: string }> }) {
+  const searchParams = await props.searchParams;
   const months = ['6', '12', '24'].includes(searchParams.months ?? '') ? searchParams.months : '12';
   let v: View;
   try {

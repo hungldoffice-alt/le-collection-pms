@@ -45,7 +45,8 @@ const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') 
 type SP = { property?: string; view?: string; q?: string; status?: string; dateField?: string; from?: string; to?: string; channel?: string; segment?: string; page?: string };
 
 /** Danh sách đặt phòng: chế độ xem nhanh như ASTA, tìm theo mã / mã OTA / tên khách / số phòng, lọc theo ngày, trạng thái, nguồn. */
-export default async function Reservations({ searchParams: sp }: { searchParams: SP }) {
+export default async function Reservations(props: { searchParams: Promise<SP> }) {
+  const sp = await props.searchParams;
   const properties = (await api<Property[]>('/properties').catch(() => [] as Property[])).filter((p) => hasRooms(p.kind));
   const prop = properties.find((p) => p.id === sp.property) ?? properties[0];
   if (!prop) return <EmptyState title="Chưa có cơ sở nào bạn được giao" />;

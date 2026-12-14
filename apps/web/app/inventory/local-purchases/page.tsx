@@ -17,7 +17,10 @@ import { PrintPreviewButton } from '@/components/pms/print-preview';
  * Phase 122: mua hải sản, rau quả của người sản xuất / đánh bắt không có hoá đơn. Ghi đủ người bán, chứng từ trả tiền, ảnh nhận hàng
  * thì mới nhập kho. Kế toán lập Bảng kê 02/TNDN theo tháng, theo pháp nhân (đủ số căn cước, có ghi nhật ký).
  */
-export default async function LocalPurchasesPage({ searchParams: sp }: { searchParams: { property?: string; month?: string; org?: string } }) {
+export default async function LocalPurchasesPage(
+  props0: { searchParams: Promise<{ property?: string; month?: string; org?: string }> }
+) {
+  const sp = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'IV.LOCAL_PURCHASE', p.id) || hasPermAt(me, 'TAX.LOCAL_PURCHASE', p.id));
   if (!mine.length) return <EmptyState title="Chỉ thủ kho, kế toán, quản lý dùng được trang này" />;

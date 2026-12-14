@@ -11,7 +11,8 @@ const ST: Record<string, string> = { PENDING: 'Chờ gửi / thử lại', DELIV
 const TOPICS = ['security.alert', 'compliance.expiry', 'utility.spike', 'guest.low_score', 'audit.digest', 'hr.alert'];
 
 /** Phase 68: hàng đợi webhook gửi đi và khoá API đối tác (chỉ quản trị chuỗi) */
-export default async function IntegrationsPage({ searchParams }: { searchParams: { s?: string } }) {
+export default async function IntegrationsPage(props: { searchParams: Promise<{ s?: string }> }) {
+  const searchParams = await props.searchParams;
   const me = await api<Me>('/auth/me');
   if (!me.roles.some((r) => r.role === 'ADMIN' && r.propertyId === null)) return <EmptyState title="Chỉ quản trị chuỗi quản lý tích hợp" />;
   const status = ['PENDING', 'DELIVERED', 'DEAD'].includes(searchParams.s ?? '') ? searchParams.s : 'DEAD';

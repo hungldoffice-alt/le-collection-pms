@@ -13,7 +13,8 @@ const STATE_LABEL: Record<ActingRow['state'], string> = { ACTIVE: 'Đang hiệu 
 const STATE_VARIANT = { ACTIVE: 'success', SCHEDULED: 'info', EXPIRED: 'secondary', REVOKED: 'secondary' } as const;
 
 /** Phase 159: vị trí then chốt có người phụ trách và người dự phòng được chứng nhận; quyền thay có thời hạn */
-export default async function KeyRolesPage({ searchParams }: { searchParams: { view?: string } }) {
+export default async function KeyRolesPage(props0: { searchParams: Promise<{ view?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
   const roleAt = (roles: string[], pid: string) => isAdmin || me.roles.some((r) => roles.includes(r.role) && (r.propertyId === null || r.propertyId === pid));

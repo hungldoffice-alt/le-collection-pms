@@ -9,12 +9,13 @@ import { hasPermAt } from '@/lib/perm';
 type Cp = { id: string; code: string; name: string; kindLabel: string; location: string | null; qrToken?: string; isActive: boolean };
 
 /** Phase 83: tem QR dán tại điểm kiểm tra (in khổ A4, 3 cột). Quét bằng camera điện thoại mở thẳng trang ghi kết quả. */
-export default async function InspectionLabels({ searchParams }: { searchParams: { p?: string } }) {
+export default async function InspectionLabels(props: { searchParams: Promise<{ p?: string }> }) {
+  const searchParams = await props.searchParams;
   const pid = searchParams.p ?? '';
   const me = await api<Me>('/auth/me');
   if (!pid || !hasPermAt(me, 'HK.INSPECT.CONFIG', pid)) return <EmptyState title="Chỉ quản lý in được tem QR" />;
   const rows = (await api<Cp[]>(`/properties/${pid}/inspections/checkpoints`)).filter((c) => c.isActive && c.qrToken);
-  const h = headers();
+  const h = await headers();
   const origin = `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('host')}`;
   const labels = await Promise.all(rows.map(async (c) => ({ ...c, qr: await QRCode.toDataURL(`${origin}/inspections/scan/${c.qrToken}`, { margin: 1, width: 220, errorCorrectionLevel: 'M' }) })));
   return (

@@ -5,7 +5,8 @@ import { hasPermAt } from '@/lib/perm';
 import { CheckpointDisplay } from './checkpoint-client';
 
 /** Phase 70: màn hình mã điểm chấm công (đặt tại cơ sở). Nhân viên nhập mã này khi chấm công bằng điện thoại. */
-export default async function CheckpointPage({ searchParams }: { searchParams: { pid?: string; property?: string } }) {
+export default async function CheckpointPage(props0: { searchParams: Promise<{ pid?: string; property?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'HR.ATTENDANCE', p.id));
   if (!mine.length) return <EmptyState title="Chỉ quản lý, nhân sự mở được màn hình mã chấm công" />;

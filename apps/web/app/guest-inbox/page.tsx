@@ -18,7 +18,10 @@ const FILTERS = [['OPEN', 'Chờ trả lời'], ['WAITING', 'Chờ khách'], ['C
  * Phase 165 + 166: hộp thư khách hợp nhất (Zalo OA, WhatsApp, chat trên trang đặt phòng). Mỗi khách một cuộc trò chuyện, tự gắn hồ sơ khi số điện thoại
  * khớp; trả lời ngay trong PMS, xem lịch sử ở và phòng trống, giữ phòng 15 phút kèm mã VietQR đặt cọc. Tab Giữ phòng chờ cọc theo dõi tỉ lệ chốt cọc.
  */
-export default async function GuestInboxPage({ searchParams }: { searchParams: { property?: string; tab?: string; f?: string; c?: string } }) {
+export default async function GuestInboxPage(
+  props0: { searchParams: Promise<{ property?: string; tab?: string; f?: string; c?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
   const perm = (code: string, pid: string) => isAdmin || !!me.perms?.some((x) => (x.propertyId === null || x.propertyId === pid) && x.codes.includes(code));

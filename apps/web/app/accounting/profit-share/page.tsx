@@ -16,7 +16,8 @@ const mmyyyy = (p: string) => `${p.slice(5, 7)}/${p.slice(0, 4)}`;
 const pct = (bp: number) => `${(bp / 100).toLocaleString('vi-VN')}%`;
 
 /** Phase 178: hợp đồng BCC / liên doanh / quản lý thuê, thác chia lợi nhuận hằng tháng theo sổ cái của cơ sở */
-export default async function ProfitSharePage({ searchParams }: { searchParams: { c?: string; period?: string } }) {
+export default async function ProfitSharePage(props0: { searchParams: Promise<{ c?: string; period?: string }> }) {
+  const searchParams = await props0.searchParams;
   let contracts: Contract[];
   try {
     contracts = await api<Contract[]>('/profit-share/contracts');

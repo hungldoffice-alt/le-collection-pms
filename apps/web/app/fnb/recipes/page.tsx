@@ -12,7 +12,10 @@ import { RecipeEditor } from './editor';
 type Recipe = { menuItem: { id: string; name: string; price: string }; lines: { itemId: string; qty: string }[] };
 
 /** Phase 44: định mức nguyên liệu (BOM) theo món, dùng cho báo cáo chênh lệch food cost lý thuyết và thực tế */
-export default async function RecipesPage({ searchParams }: { searchParams: { property?: string; outlet?: string; item?: string } }) {
+export default async function RecipesPage(
+  props0: { searchParams: Promise<{ property?: string; outlet?: string; item?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const ok = (pid: string) => me.roles.some((r) => ['ADMIN', 'MANAGER', 'FNB'].includes(r.role) && (r.propertyId === null || r.propertyId === pid));
   const mine = props.filter((p) => hasOutlets(p.kind) && ok(p.id));

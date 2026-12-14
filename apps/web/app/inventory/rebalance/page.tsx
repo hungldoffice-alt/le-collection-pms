@@ -27,7 +27,8 @@ const num = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 3 
  * Phase 139: trước khi mua ngoài, xem hàng dư hoặc lô sắp hết hạn ở cơ sở cùng cụm. Cơ sở thiếu đề xuất nhận, cơ sở cho xác nhận thì
  * phiếu chuyển kho lập ngay. Lập yêu cầu mua mà cụm còn hàng chuyển được thì phải ghi lý do mua ngoài.
  */
-export default async function RebalancePage({ searchParams }: { searchParams: { property?: string; status?: string } }) {
+export default async function RebalancePage(props0: { searchParams: Promise<{ property?: string; status?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'IV.REBALANCE', p.id) || hasPermAt(me, 'IV.REORDER', p.id) || hasPermAt(me, 'PC.REQUEST', p.id));
   if (!mine.length) return <EmptyState title="Chỉ kho, kế toán kho, quản lý xem được điều chuyển hàng" />;

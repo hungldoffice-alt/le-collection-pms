@@ -16,7 +16,8 @@ const SEV_LABEL: Record<string, string> = { CRITICAL: 'Nghiêm trọng', HIGH: '
  * Phase 123: đối chiếu hoạt động thực tế của phòng (mở khoá, buồng phòng, điện nước, thẻ chưa thu hồi) với trạng thái trên PMS.
  * Dấu hiệu nghiêm trọng đã báo ngay cho quản lý (cảnh báo bảo mật); ở đây xem lại và giải trình từng dấu hiệu.
  */
-export default async function IntegrityPage({ searchParams }: { searchParams: { property?: string; open?: string } }) {
+export default async function IntegrityPage(props0: { searchParams: Promise<{ property?: string; open?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'SEC.INTEGRITY', p.id));
   if (!mine.length) return <EmptyState title="Chỉ quản lý dùng được trang này" />;

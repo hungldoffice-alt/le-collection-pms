@@ -7,7 +7,7 @@ const ID = /^[0-9a-f-]{36}$/i;
 export async function POST(req: Request) {
   const id = new URL(req.url).searchParams.get('r') ?? '';
   if (!ID.test(id)) return Response.json({ message: 'Thiếu đặt phòng' }, { status: 400 });
-  const token = cookies().get(TOKEN_COOKIE)?.value;
-  const r = await fetch(`${API_URL}/reservations/${id}/departure-check/photo`, { method: 'POST', body: await req.formData(), headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...fwdHeaders() }, cache: 'no-store' });
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  const r = await fetch(`${API_URL}/reservations/${id}/departure-check/photo`, { method: 'POST', body: await req.formData(), headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(await fwdHeaders()) }, cache: 'no-store' });
   return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('content-type') ?? 'application/json' } });
 }

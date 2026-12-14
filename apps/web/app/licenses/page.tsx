@@ -16,7 +16,8 @@ type Doc = {
 const tone = (d: Doc) => (!d.isActive ? 'text-muted-foreground' : d.daysLeft <= 0 ? 'text-destructive' : d.daysLeft <= 30 ? 'text-warning' : '');
 
 /** Phase 47: giấy phép (PCCC, ANTT, ATTP, nước), bảo hiểm, hợp đồng bảo trì của từng cơ sở, cảnh báo trước 60 / 30 / 7 ngày */
-export default async function LicensesPage({ searchParams }: { searchParams: { all?: string } }) {
+export default async function LicensesPage(props0: { searchParams: Promise<{ all?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'SYS.COMPLIANCE', p.id) || me.roles.some((r) => r.role === 'ADMIN'));
   if (!mine.length) return <EmptyState title="Chỉ quản lý, kế toán xem được giấy phép, bảo hiểm" />;

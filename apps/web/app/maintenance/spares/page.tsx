@@ -12,7 +12,8 @@ type Item = { id: string; code: string; name: string; unit: string };
 type Supplier = { id: string; code: string; name: string };
 
 /** Phase 107: phụ tùng thiết yếu theo thiết bị (tồn tối thiểu) và bảo hành, thời gian hãng phản hồi */
-export default async function SparesPage({ searchParams }: { searchParams: { p?: string; a?: string } }) {
+export default async function SparesPage(props0: { searchParams: Promise<{ p?: string; a?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'HK.MAINT', p.id) || hasPermAt(me, 'HK.SPARES', p.id));
   if (!mine.length) return <EmptyState title="Chỉ kỹ thuật, thủ kho và quản lý xem phụ tùng thiết bị" />;

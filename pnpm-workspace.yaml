@@ -8,3 +8,6 @@ onlyBuiltDependencies:
   - "prisma"
   - "esbuild"
   - "@nestjs/core"
+# sharp (thư viện xử lý ảnh của Next, kéo theo libvips giấy phép LGPL) không dùng vì images.unoptimized: bỏ hẳn
+overrides:
+  sharp: "-"

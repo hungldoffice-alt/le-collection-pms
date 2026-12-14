@@ -22,7 +22,11 @@ interface Row { date: string; description: string; charge?: bigint; payment?: bi
  * ô ký khách và thu ngân. Khách đã trả phòng thì đây là bản chốt (thay cho folio tạm tính); khách đang ở thì là bảng kê
  * đến ngày kinh doanh, không cộng các đêm còn lại. Mỗi folio một trang; ?f=<folioId> in một folio. vi / en / song ngữ.
  */
-export default async function FolioPrintPage({ params, searchParams }: { params: { id: string }; searchParams: { lang?: string; f?: string } }) {
+export default async function FolioPrintPage(
+  props: { params: Promise<{ id: string }>; searchParams: Promise<{ lang?: string; f?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   let r: ReservationOverview;
   let folios: FolioDetail[];
   let prints: FolioPrints[];

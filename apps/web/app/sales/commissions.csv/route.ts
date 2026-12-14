@@ -10,7 +10,7 @@ export async function GET(req: Request) {
   const qs = new URLSearchParams();
   if (status) qs.set('status', status);
   if (u.searchParams.get('format') === 'xlsx') qs.set('format', 'xlsx');
-  const token = cookies().get(TOKEN_COOKIE)?.value;
-  const r = await fetch(`${API_URL}/properties/${encodeURIComponent(pid)}/commissions.csv${qs.size ? `?${qs}` : ''}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...fwdHeaders() }, cache: 'no-store' });
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  const r = await fetch(`${API_URL}/properties/${encodeURIComponent(pid)}/commissions.csv${qs.size ? `?${qs}` : ''}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(await fwdHeaders()) }, cache: 'no-store' });
   return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('content-type') ?? 'text/csv', 'Content-Disposition': r.headers.get('content-disposition') ?? 'attachment' } });
 }

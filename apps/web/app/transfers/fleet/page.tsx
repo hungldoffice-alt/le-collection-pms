@@ -25,7 +25,10 @@ type Fuel = { id: string; filledAt: string; odometer: number; liters: string; am
 const PURPOSE: Record<string, string> = { TRANSFER: 'Đưa đón', LOGISTICS: 'Hậu cần', OTHER: 'Việc khác' };
 
 /** Phase 114: đội xe: công tơ mét theo chuyến, km không có chuyến, chuyến vượt tuyến chuẩn, nhiên liệu đầy bình đến đầy bình */
-export default async function FleetPage({ searchParams }: { searchParams: { property?: string; from?: string; to?: string } }) {
+export default async function FleetPage(
+  props0: { searchParams: Promise<{ property?: string; from?: string; to?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const ok = (pid: string) => me.roles.some((r) => ['ADMIN', 'MANAGER', 'FRONT_OFFICE', 'ACCOUNTANT'].includes(r.role) && (r.propertyId === null || r.propertyId === pid));
   const mine = props.filter((p) => ok(p.id) && p.kind !== 'SPA' && p.kind !== 'RESTAURANT');

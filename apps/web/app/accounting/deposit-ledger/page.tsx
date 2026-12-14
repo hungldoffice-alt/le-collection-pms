@@ -20,7 +20,10 @@ const STATUS: Record<string, string> = { TENTATIVE: 'Tạm giữ', CONFIRMED: '�
 const COLS = [['opening', 'Đầu kỳ'], ['received', 'Nhận cọc'], ['refunded', 'Hoàn, huỷ'], ['forfeited', 'Phí huỷ, không đến'], ['applied', 'Cấn trừ khi nhận phòng'], ['closing', 'Cuối kỳ']] as const;
 
 /** Bản sửa 5 sau đánh giá kiến trúc: sổ tiền cọc riêng theo cơ sở, đối chiếu với TK 131 đối tượng tiền cọc */
-export default async function DepositLedgerPage({ searchParams }: { searchParams: { property?: string; from?: string; to?: string } }) {
+export default async function DepositLedgerPage(
+  props0: { searchParams: Promise<{ property?: string; from?: string; to?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const visible = props.filter((p) => global || me.roles.some((r) => r.propertyId === p.id && ['ACCOUNTANT', 'MANAGER'].includes(r.role)));

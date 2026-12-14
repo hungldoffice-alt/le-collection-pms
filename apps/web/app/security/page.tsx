@@ -16,7 +16,8 @@ const KIND: Record<string, string> = {
 const fmt = (s: string) => fmtDateTime(s);
 
 /** Phase 23: cảnh báo bất thường dựng từ nhật ký thao tác. Quản lý có quyền SYS.SECURITY xem và đánh dấu đã xử lý. */
-export default async function SecurityPage({ searchParams }: { searchParams: { all?: string } }) {
+export default async function SecurityPage(props: { searchParams: Promise<{ all?: string }> }) {
+  const searchParams = await props.searchParams;
   const all = searchParams.all === '1';
   let rows: SecurityAlert[];
   const chain = await api<AuditChain>('/security/audit-chain').catch(() => null);

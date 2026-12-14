@@ -12,7 +12,8 @@ const dt = (s: string) => fmtDateTime(s);
 const rewashOf = (m: LinenManifest) => m.lines.reduce((a, l) => a + (l.rewashQty ?? 0), 0);
 
 /** Phase 25: giao nhận đồ vải hai chiều với xưởng giặt */
-export default async function LinenPage({ searchParams }: { searchParams: { property?: string } }) {
+export default async function LinenPage(props0: { searchParams: Promise<{ property?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const global = me.roles.some((r) => r.propertyId === null);
   const mine = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id)));

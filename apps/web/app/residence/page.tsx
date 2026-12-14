@@ -7,7 +7,8 @@ import { cn } from '@/lib/utils';
 import { ResidenceBoard } from './residence-client';
 
 /** Khai báo lưu trú: danh sách người ở theo ngày, nhập giấy tờ, xuất file và đánh dấu đã khai báo với công an. */
-export default async function ResidencePage({ searchParams }: { searchParams: { property?: string; date?: string } }) {
+export default async function ResidencePage(props0: { searchParams: Promise<{ property?: string; date?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const allowed = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id && ['MANAGER', 'FRONT_OFFICE'].includes(r.role))));

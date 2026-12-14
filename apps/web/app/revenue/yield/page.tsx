@@ -12,7 +12,8 @@ type Lock = { id: string; roomType: { code: string; name: string } | null; fromD
 const pct = (bp: number) => `${bp > 0 ? '+' : ''}${String(bp / 100).replace('.', ',')}%`;
 
 /** Phase 57: giá tự điều chỉnh theo công suất, khoá giá những ngày đã hứa giá */
-export default async function YieldPage({ searchParams }: { searchParams: { property?: string } }) {
+export default async function YieldPage(props0: { searchParams: Promise<{ property?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const allowed = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id && ['MANAGER', 'SALES', 'FRONT_OFFICE'].includes(r.role))));

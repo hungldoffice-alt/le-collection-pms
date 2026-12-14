@@ -10,13 +10,14 @@ import type { SpeakerRow } from '../types';
 import { PairForm, SpeakerEditor } from './speakers-client';
 
 /** Máy loa thông báo: ghép bằng mã 6 số, đặt khu vực và bộ phận, phát thử, thu hồi */
-export default async function SpeakersPage({ searchParams }: { searchParams: { property?: string } }) {
+export default async function SpeakersPage(props0: { searchParams: Promise<{ property?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'SYS.SPEAKER', p.id) && me.roles.some((r) => (r.role === 'MANAGER' || r.role === 'ADMIN') && (r.propertyId === null || r.propertyId === p.id)));
   if (!mine.length) return <EmptyState title="Chỉ quản lý cơ sở thêm, sửa, thu hồi máy loa" />;
   const pid = mine.find((p) => p.id === searchParams.property)?.id ?? mine[0].id;
   const speakers = await api<SpeakerRow[]>(`/properties/${pid}/speakers`).catch(() => [] as SpeakerRow[]);
-  const h = headers();
+  const h = await headers();
   const origin = `${h.get('x-forwarded-proto') ?? 'https'}://${h.get('x-forwarded-host') ?? h.get('host') ?? ''}`;
 
   return (

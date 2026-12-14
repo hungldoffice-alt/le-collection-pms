@@ -40,7 +40,8 @@ const Cell = ({ v, strong }: { v: string; strong?: boolean }) => <td className={
  * Phase 152: dự phòng thuế theo pháp nhân. GTGT phải nộp từng kỳ (có chuyển số còn được khấu trừ), TNDN tạm tính luỹ kế từ đầu năm tài chính
  * cộng chi phí không được trừ; số phải nộp các kỳ chưa nộp được giữ tiền trong dự báo dòng tiền 13 tuần và nhắc trước hạn.
  */
-export default async function TaxProvisionPage({ searchParams }: { searchParams: { entity?: string; year?: string } }) {
+export default async function TaxProvisionPage(props0: { searchParams: Promise<{ entity?: string; year?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   if (!props.some((p) => hasPermAt(me, 'TAX.PROVISION', p.id))) return <EmptyState title="Cần quyền dự phòng thuế (kế toán, quản lý)" />;
   const qs = new URLSearchParams({ ...(searchParams.entity ? { entityKey: searchParams.entity } : {}), ...(searchParams.year && /^\d{4}$/.test(searchParams.year) ? { year: searchParams.year } : {}) }).toString();

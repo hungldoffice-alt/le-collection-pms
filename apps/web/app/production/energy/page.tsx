@@ -18,7 +18,10 @@ const hm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:$
 const DAY = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
 /** Phase 103: điện theo khung giá (công tơ 3 giá) và mẻ giặt / đóng chai chạy giờ cao điểm */
-export default async function EnergyPage({ searchParams }: { searchParams: { p?: string; from?: string; to?: string } }) {
+export default async function EnergyPage(
+  props0: { searchParams: Promise<{ p?: string; from?: string; to?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'IV.PRODUCTION', p.id) || me.roles.some((r) => r.role === 'ACCOUNTANT' && (r.propertyId === null || r.propertyId === p.id)));
   if (!mine.length) return <EmptyState title="Chỉ xưởng, kho, kế toán và quản lý xem điện theo khung giờ" />;

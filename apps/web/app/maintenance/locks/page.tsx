@@ -20,7 +20,8 @@ type Overview = { config: { lowBatteryPct: number; offlineMinutes: number; arriv
 const VARIANT: Record<string, 'success' | 'warning' | 'destructive' | 'secondary'> = { ONLINE: 'success', LOW_BATTERY: 'warning', OFFLINE: 'destructive', UNKNOWN: 'secondary' };
 
 /** Phase 151: pin và kết nối khoá cửa thông minh theo phòng, lỗi đang mở, phòng tạm không tự xếp cho khách */
-export default async function LocksPage({ searchParams }: { searchParams: { property?: string } }) {
+export default async function LocksPage(props0: { searchParams: Promise<{ property?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => me.roles.some((r) => (r.propertyId === null || r.propertyId === p.id) && ['ADMIN', 'MANAGER', 'HOUSEKEEPING', 'FRONT_OFFICE'].includes(r.role)));
   if (!mine.length) return <EmptyState title="Chỉ kỹ thuật, buồng phòng, lễ tân và quản lý xem khoá cửa" />;

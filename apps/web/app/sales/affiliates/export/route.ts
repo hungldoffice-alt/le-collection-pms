@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   const q = new URLSearchParams({ month, format: u.searchParams.get('format') === 'csv' ? 'csv' : 'xlsx' });
   const pid = u.searchParams.get('property') ?? '';
   if (PID.test(pid)) q.set('propertyId', pid);
-  const token = cookies().get(TOKEN_COOKIE)?.value;
-  const r = await fetch(`${API_URL}/pit-withholdings/export?${q}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...fwdHeaders() }, cache: 'no-store' });
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  const r = await fetch(`${API_URL}/pit-withholdings/export?${q}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(await fwdHeaders()) }, cache: 'no-store' });
   return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('content-type') ?? 'application/octet-stream', 'Content-Disposition': r.headers.get('content-disposition') ?? 'attachment' } });
 }

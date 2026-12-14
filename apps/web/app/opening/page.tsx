@@ -20,7 +20,8 @@ const TABS = [['readiness', 'Sẵn sàng khai trương'], ['ramp', 'Mở bán d�
 type Tab = (typeof TABS)[number][0];
 
 /** Phase 162 + 164: cổng sẵn sàng khai trương, mở bán dần theo giai đoạn, tuyển dụng theo mốc */
-export default async function OpeningPage({ searchParams }: { searchParams: { p?: string; tab?: string } }) {
+export default async function OpeningPage(props0: { searchParams: Promise<{ p?: string; tab?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
   const roleAt = (roles: string[], pid: string) => isAdmin || me.roles.some((r) => roles.includes(r.role) && (r.propertyId === null || r.propertyId === pid));

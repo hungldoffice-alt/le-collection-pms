@@ -20,7 +20,10 @@ const time = (s: string) => new Date(new Date(s).getTime() + 7 * 3600e3).toISOSt
 const dayOf = (s: string) => new Date(new Date(s).getTime() + 7 * 3600e3).toISOString().slice(0, 10);
 
 /** Phase 45: điều phối đưa đón sân bay / bến tàu */
-export default async function TransfersPage({ searchParams }: { searchParams: { property?: string; from?: string; to?: string } }) {
+export default async function TransfersPage(
+  props0: { searchParams: Promise<{ property?: string; from?: string; to?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const ok = (pid: string) => me.roles.some((r) => ['ADMIN', 'MANAGER', 'FRONT_OFFICE', 'ACCOUNTANT'].includes(r.role) && (r.propertyId === null || r.propertyId === pid));
   const mine = props.filter((p) => ok(p.id) && p.kind !== 'SPA' && p.kind !== 'RESTAURANT');

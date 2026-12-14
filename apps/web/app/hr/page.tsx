@@ -39,7 +39,8 @@ const shiftMonth = (m: string, n: number) => {
 };
 
 /** Nhân sự (theo Smile HR): xếp ca, chấm công, nghỉ phép, bảng công tháng, hồ sơ và hợp đồng */
-export default async function HrPage({ searchParams: sp }: { searchParams: SP }) {
+export default async function HrPage(props0: { searchParams: Promise<SP> }) {
+  const sp = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const roleAt = (roles: string[], pid: string) => me.roles.some((r) => r.role === 'ADMIN' || (roles.includes(r.role) && (r.propertyId === null || r.propertyId === pid)));
   const allowed = props.filter((p) => roleAt(['MANAGER', 'ACCOUNTANT', 'HR', 'VIEWER'], p.id));

@@ -8,7 +8,8 @@ import { GrantForm, RevokeButton } from './foc-client';
 import type { FocStatus } from './types';
 
 /** Phase 106: phòng-đêm miễn phí của đoàn theo hợp đồng đại lý (1 cho mỗi N phòng-đêm trả tiền, tối đa mỗi đoàn) */
-export default async function FocPage({ params }: { params: { id: string } }) {
+export default async function FocPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const [me, s] = await Promise.all([api<Me>('/auth/me'), api<FocStatus>(`/events/${params.id}/foc`)]);
   const canGrant = me.roles.some((r) => r.role === 'ADMIN' || (['SALES', 'MANAGER'].includes(r.role) && (r.propertyId === null || r.propertyId === s.event.propertyId)));
   const rule = s.contract?.focPerPaid ? `1 phòng-đêm miễn phí cho mỗi ${s.contract.focPerPaid} phòng-đêm trả tiền${s.contract.focMaxPerGroup !== null ? `, tối đa ${s.contract.focMaxPerGroup} mỗi đoàn` : ''}` : null;

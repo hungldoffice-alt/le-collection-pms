@@ -10,7 +10,8 @@ import { CONTRACT_VI, vnToday } from '../../labels';
 import { ContractDialog, EndContractButton, ProfileForm } from '../../hr-client';
 
 /** Hồ sơ nhân viên: thông tin cá nhân (nhạy cảm), hợp đồng, phép năm */
-export default async function EmployeePage({ params }: { params: { id: string } }) {
+export default async function EmployeePage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const [me, emp] = await Promise.all([api<Me>('/auth/me'), api<EmployeeProfile>(`/employees/${params.id}/profile`)]);
   const today = vnToday();
   const balance = await api<LeaveBalance>(`/employees/${params.id}/leave-balance?year=${today.slice(0, 4)}`).catch(() => null);

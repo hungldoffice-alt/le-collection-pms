@@ -23,7 +23,8 @@ type Bi = {
 const sign = (n: number) => (n > 0 ? `+${n}` : String(n));
 
 /** Phase 48: bảng điều hành toàn chuỗi cho ban giám đốc */
-export default async function ExecutivePage({ searchParams }: { searchParams: { asOf?: string } }) {
+export default async function ExecutivePage(props: { searchParams: Promise<{ asOf?: string }> }) {
+  const searchParams = await props.searchParams;
   const asOf = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.asOf ?? '') ? searchParams.asOf : undefined;
   const [bi, head] = await Promise.all([api<Bi>(`/bi/executive${asOf ? `?asOf=${asOf}` : ''}`).catch(() => null), loadPrintHeader(null)]);
   if (!bi || !bi.properties.length) return <EmptyState title="Chỉ quản lý, kế toán xem được bảng điều hành" />;

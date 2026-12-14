@@ -30,7 +30,8 @@ const qty = (s: string) => Number(s).toLocaleString('vi-VN', { maximumFractionDi
 const deptVi = (d: string | null) => DEPTS.find(([k]) => k === d)?.[1] ?? d ?? '';
 
 /** Kho và mua hàng (theo Smile BO): tồn kho theo kho, phiếu nhập/xuất/chuyển/kiểm kê, yêu cầu mua, đơn mua, danh mục */
-export default async function InventoryPage({ searchParams: sp }: { searchParams: SP }) {
+export default async function InventoryPage(props0: { searchParams: Promise<SP> }) {
+  const sp = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const has = (roles: string[], pid?: string | null) => me.roles.some((r) => r.role === 'ADMIN' || (roles.includes(r.role) && (r.propertyId === null || pid === undefined || r.propertyId === pid)));
   const canStore = has(['STOREKEEPER', 'ACCOUNTANT', 'MANAGER']);

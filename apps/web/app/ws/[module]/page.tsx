@@ -13,7 +13,11 @@ import { cn } from '@/lib/utils';
  * Trang chủ phân hệ (workspace kiểu Opera Cloud): số liệu hôm nay ở trên, việc cần làm ở giữa, lối tắt ở dưới.
  * Mỗi việc bấm vào là tới đúng màn hình xử lý của cơ sở đang chọn.
  */
-export default async function WorkspacePage({ params, searchParams }: { params: { module: string }; searchParams: { property?: string } }) {
+export default async function WorkspacePage(
+  props0: { params: Promise<{ module: string }>; searchParams: Promise<{ property?: string }> }
+) {
+  const searchParams = await props0.searchParams;
+  const params = await props0.params;
   const ws = WORKSPACES.find((w) => w.slug === params.module);
   if (!ws) notFound();
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);

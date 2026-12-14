@@ -72,7 +72,8 @@ function IndicatorTable({ items }: { items: Indicator[] }) {
 }
 
 /** Phase 160: sổ rủi ro doanh nghiệp, bản đồ nhiệt theo cơ sở, pháp nhân và toàn chuỗi */
-export default async function RiskPage({ searchParams }: { searchParams: { scope?: string } }) {
+export default async function RiskPage(props: { searchParams: Promise<{ scope?: string }> }) {
+  const searchParams = await props.searchParams;
   const me = await api<Me>('/auth/me');
   const view = await api<RiskView>('/governance/risk').catch(() => null);
   if (!view) return <EmptyState title="Chỉ quản lý và kế toán có quyền sổ rủi ro (GOV.RISK) xem được trang này" />;

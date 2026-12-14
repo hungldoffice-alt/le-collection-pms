@@ -11,7 +11,10 @@ import { DOC_VI } from '../labels';
 const qty = (s: string) => Number(s).toLocaleString('vi-VN', { maximumFractionDigits: 4 });
 
 /** Thẻ kho: tồn đầu kỳ, từng lần nhập/xuất và tồn sau mỗi lần, theo một mặt hàng tại một kho */
-export default async function StockCardPage({ searchParams: sp }: { searchParams: { warehouse?: string; item?: string; from?: string; to?: string } }) {
+export default async function StockCardPage(
+  props: { searchParams: Promise<{ warehouse?: string; item?: string; from?: string; to?: string }> }
+) {
+  const sp = await props.searchParams;
   if (!sp.warehouse || !sp.item) return <p>Chọn mặt hàng từ trang Tồn kho.</p>;
   const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
   const from = sp.from ?? `${today.slice(0, 4)}-01-01`;

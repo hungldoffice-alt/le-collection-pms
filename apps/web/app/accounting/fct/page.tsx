@@ -12,7 +12,8 @@ type Entry = { id: string; sourceRef: string; propertyId: string; postingDate: s
 type Schedule = { month: string; rows: Group[]; totals: { commission: string; cit: string; vat: string; total: string }; entries: Entry[] };
 
 /** Phase 59: thuế nhà thầu nước ngoài (VAT + TNDN) trên hoa hồng OTA không có pháp nhân tại Việt Nam */
-export default async function FctPage({ searchParams }: { searchParams: { month?: string } }) {
+export default async function FctPage(props0: { searchParams: Promise<{ month?: string }> }) {
+  const searchParams = await props0.searchParams;
   const month = searchParams.month && /^\d{4}-\d{2}$/.test(searchParams.month) ? searchParams.month : new Date().toISOString().slice(0, 7);
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);

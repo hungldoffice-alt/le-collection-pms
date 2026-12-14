@@ -7,13 +7,21 @@ import { dmy } from '@/lib/format';
 import { NewReservationForm } from './form';
 
 /** Tạo đặt phòng hoặc nhận khách vãng lai. Mở từ lịch phòng thì điền sẵn phòng và ngày. */
-export default async function NewReservation({ searchParams: sp }: { searchParams: { property?: string; room?: string; checkIn?: string; checkOut?: string; walkIn?: string } }) {
+export default async function NewReservation(
+  props: { searchParams: Promise<{ property?: string; room?: string; checkIn?: string; checkOut?: string; walkIn?: string }> }
+) {
+  const sp = await props.searchParams;
   const properties = (await api<Property[]>('/properties').catch(() => [] as Property[])).filter((p) => hasRooms(p.kind));
   const prop = properties.find((p) => p.id === sp.property) ?? properties[0];
   if (!prop) return <EmptyState title="Chưa có cơ sở nào bạn được giao" />;
   const bd = prop.businessDate.slice(0, 10);
   const walkIn = sp.walkIn === '1';
-  const cat = await api<BookingCatalog>(`/properties/${prop.id}/booking-catalog`).catch(() => ({ propertyId: prop.id, sources: [], segments: [], agents: [] }) as BookingCatalog);
+  const cat = await api<BookingCatalog>(`/properties/${prop.id}/booking-catalog`).catch(() => (({
+    propertyId: prop.id,
+    sources: [],
+    segments: [],
+    agents: []
+  }) as BookingCatalog));
   const plans = await api<RatePlan[]>(`/properties/${prop.id}/rate-plans`).catch(() => [] as RatePlan[]);
   const owners = (await api<{ id: string; ownerName: string; roomNumbers: string[]; isActive: boolean }[]>(`/properties/${prop.id}/owner-contracts`).catch(() => [])).filter((o) => o.isActive);
   const valid = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : undefined);

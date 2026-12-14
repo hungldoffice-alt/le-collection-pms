@@ -12,7 +12,8 @@ type Scan = {
 };
 
 /** Phase 83: trang mở ra khi quét tem QR tại điểm kiểm tra (điện thoại) */
-export default async function ScanPage({ params }: { params: { token: string } }) {
+export default async function ScanPage(props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   let s: Scan;
   try {
     s = await api<Scan>(`/inspections/scan/${encodeURIComponent(params.token)}`);

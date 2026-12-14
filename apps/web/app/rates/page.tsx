@@ -13,7 +13,8 @@ const TABS = [['plans', 'Mã giá'], ['promos', 'Khuyến mãi'], ['services', '
 const addDays = (s: string, n: number) => new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
 /** Mã giá (giá theo mùa, gói ăn sáng), danh mục dịch vụ đặc biệt và tỷ giá ngoại tệ. */
-export default async function RatesPage({ searchParams }: { searchParams: { property?: string; tab?: string } }) {
+export default async function RatesPage(props0: { searchParams: Promise<{ property?: string; tab?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const allowed = props.filter((p) => hasRooms(p.kind) && (global || me.roles.some((r) => r.propertyId === p.id)));

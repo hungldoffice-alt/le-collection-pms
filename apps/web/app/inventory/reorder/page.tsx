@@ -12,7 +12,8 @@ type Rep = { businessDate: string; horizon?: string; config: { transitDays: numb
 const n = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 3 });
 
 /** Phase 73: điểm đặt hàng động theo phòng đã đặt, ngày hàng đi đường ra đảo và mùa */
-export default async function ReorderPage({ searchParams }: { searchParams: { p?: string; all?: string } }) {
+export default async function ReorderPage(props0: { searchParams: Promise<{ p?: string; all?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'IV.ITEM', p.id) || hasPermAt(me, 'IV.DOC', p.id) || hasPermAt(me, 'IV.REORDER', p.id));
   if (!mine.length) return <EmptyState title="Chỉ kho, kế toán kho, quản lý xem được điểm đặt hàng" />;

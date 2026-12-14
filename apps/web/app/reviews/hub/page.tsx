@@ -31,7 +31,8 @@ const score = (v: number | null) => (v === null ? '–' : v.toLocaleString('vi-V
  * Phase 142: trung tâm danh tiếng. Đánh giá từ Google, OTA và khảo sát sau lưu trú gom theo chủ đề vận hành; điểm thấp mở việc
  * liên hệ khách trong 30 phút, gắn đặt phòng; quá hạn chưa liên hệ thì báo quản trị chuỗi.
  */
-export default async function ReputationHubPage({ searchParams }: { searchParams: { property?: string; days?: string } }) {
+export default async function ReputationHubPage(props0: { searchParams: Promise<{ property?: string; days?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const ok = (pid: string | null) => me.roles.some((r) => ['ADMIN', 'MANAGER', 'SALES', 'FRONT_OFFICE', 'VIEWER'].includes(r.role) && (r.propertyId === null || r.propertyId === pid));
   const mine = props.filter((p) => ok(p.id));

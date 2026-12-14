@@ -14,7 +14,10 @@ import { reportQuery, type Advisory, type FmEvent, type LossReport } from './typ
 import { PrintPreviewButton } from '@/components/pms/print-preview';
 
 /** Phase 120: bản tin bão / dừng tàu, bay / mất điện có nguồn chính thức, và báo cáo thiệt hại gián đoạn kinh doanh gửi bảo hiểm */
-export default async function BusinessInterruptionPage({ searchParams }: { searchParams: { property?: string; ev?: string; from?: string; to?: string } }) {
+export default async function BusinessInterruptionPage(
+  props0: { searchParams: Promise<{ property?: string; ev?: string; from?: string; to?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'BI.DISRUPTION', p.id) || hasPermAt(me, 'BI.LOSS.REPORT', p.id));
   if (!mine.length) return <EmptyState title="Chỉ lễ tân, quản lý, kế toán dùng được trang này" />;

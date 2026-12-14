@@ -21,7 +21,8 @@ const shift = (d: string, n: number) => {
 const mins = (hhmm: string) => +hhmm.slice(0, 2) * 60 + +hhmm.slice(3, 5);
 
 /** Lịch spa trong ngày: dòng thời gian theo kỹ thuật viên, đặt lịch, đón khách, hoàn tất và thu tiền. */
-export default async function SpaPage({ searchParams }: { searchParams: { property?: string; date?: string } }) {
+export default async function SpaPage(props0: { searchParams: Promise<{ property?: string; date?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const global = me.roles.some((r) => r.propertyId === null);
   const spas = props.filter((p) => p.kind === 'SPA' && (global || me.roles.some((r) => r.propertyId === p.id)));

@@ -26,7 +26,10 @@ const STAFF = ['MANAGER', 'FRONT_OFFICE', 'ACCOUNTANT', 'HOUSEKEEPING', 'SPA', '
  * Phase 169–172: an toàn, vệ sinh lao động. Giấy khám sức khoẻ và tập huấn ATTP theo bộ phận, người trực PCCC / cứu hộ / sơ cứu mỗi ca và diễn tập,
  * phiếu an toàn hoá chất (SDS) và cấp phát đồ bảo hộ, sổ sự cố / tai nạn lao động có điều tra nguyên nhân, hành động khắc phục và báo cáo định kỳ.
  */
-export default async function HsePage({ searchParams }: { searchParams: { property?: string; tab?: string; i?: string; year?: string; half?: string; all?: string; status?: string } }) {
+export default async function HsePage(
+  props0: { searchParams: Promise<{ property?: string; tab?: string; i?: string; year?: string; half?: string; all?: string; status?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
   const at = (roles: string[], pid: string) => isAdmin || me.roles.some((r) => roles.includes(r.role) && (r.propertyId === null || r.propertyId === pid));
@@ -46,7 +49,7 @@ export default async function HsePage({ searchParams }: { searchParams: { proper
   const href = (q: Record<string, string | undefined>) => `/hse?${new URLSearchParams(Object.entries({ property: pid, tab, ...q }).filter((e): e is [string, string] => !!e[1])).toString()}`;
   const manageInc = perm('HSE.INCIDENT', pid) && at(['MANAGER', 'HR'], pid);
   const needPeople = tab === 'certs' || tab === 'coverage' || (tab === 'incidents' && manageInc);
-    // kỳ báo cáo đang đến hạn: 01/01–10/01 cả năm trước, 11/01–05/7 sáu tháng đầu năm nay, sau đó cả năm nay
+  // kỳ báo cáo đang đến hạn: 01/01–10/01 cả năm trước, 11/01–05/7 sáu tháng đầu năm nay, sau đó cả năm nay
   const md = today.slice(5);
   const dueYear = md <= '01-10' ? Number(today.slice(0, 4)) - 1 : Number(today.slice(0, 4));
   const dueHalf: 'H1' | 'FY' = md <= '01-10' || md > '07-05' ? 'FY' : 'H1';

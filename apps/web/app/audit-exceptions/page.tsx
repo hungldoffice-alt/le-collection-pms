@@ -8,7 +8,8 @@ import { ClearForm } from './clear-client';
 type Ex = { id: string; businessDate: string; rule: string; ruleLabel: string; title: string; amount: string | null; status: 'OPEN' | 'CLEARED'; clearedBy: string | null; clearedAt: string | null; clearNote: string | null; createdAt: string };
 
 /** Phase 67: ngoại lệ kiểm soát nội bộ tự quét ngay sau mỗi Night Audit */
-export default async function AuditExceptionsPage({ searchParams }: { searchParams: { p?: string; all?: string } }) {
+export default async function AuditExceptionsPage(props0: { searchParams: Promise<{ p?: string; all?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const auditor = me.roles.some((r) => r.role === 'EXTERNAL_AUDITOR');
   const mine = props.filter((p) => auditor || hasPermAt(me, 'SYS.AUDIT.EXCEPTION', p.id) || me.roles.some((r) => r.role === 'ADMIN'));

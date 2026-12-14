@@ -25,7 +25,8 @@ const shiftMonth = (p: string, n: number) => {
 };
 
 /** Tài sản (theo Smile BO): TSCĐ, CCDC, chi phí trả trước; khấu hao / phân bổ tự động theo tháng; bút toán mẫu; phân bổ chi phí chung cho cơ sở */
-export default async function AssetsPage({ searchParams: sp }: { searchParams: SP }) {
+export default async function AssetsPage(props0: { searchParams: Promise<SP> }) {
+  const sp = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
   const canEdit = me.roles.some((r) => ['ADMIN', 'ACCOUNTANT', 'MANAGER'].includes(r.role));
   const chain = me.roles.some((r) => r.propertyId === null && ['ADMIN', 'ACCOUNTANT', 'MANAGER'].includes(r.role));

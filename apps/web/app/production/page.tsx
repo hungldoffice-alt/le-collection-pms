@@ -16,7 +16,8 @@ const vnd = (s: string) => Number(s).toLocaleString('vi-VN');
 const PLANT: Record<string, string> = { WATER: 'Nước đóng chai', LAUNDRY: 'Giặt là' };
 
 /** Phase 69: xưởng giặt / nước đóng chai: mẻ sản xuất, hiệu suất, sổ vỏ bình 20L ký quỹ */
-export default async function ProductionPage({ searchParams }: { searchParams: { p?: string; property?: string } }) {
+export default async function ProductionPage(props0: { searchParams: Promise<{ p?: string; property?: string }> }) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'IV.PRODUCTION', p.id) || hasPermAt(me, 'IV.CONTAINER', p.id) || hasPermAt(me, 'IV.DOC', p.id));
   if (!mine.length) return <EmptyState title="Chỉ kho, buồng phòng, quản lý, kế toán dùng được trang xưởng" />;

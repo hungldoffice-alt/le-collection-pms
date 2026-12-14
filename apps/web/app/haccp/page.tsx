@@ -18,7 +18,10 @@ type Day = {
 type Outlet = { id: string; name: string; isActive: boolean };
 
 /** Phase 86: sổ kiểm thực 3 bước và lưu mẫu thức ăn 24 giờ */
-export default async function HaccpPage({ searchParams }: { searchParams: { p?: string; date?: string; o?: string } }) {
+export default async function HaccpPage(
+  props0: { searchParams: Promise<{ p?: string; date?: string; o?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'POS.HACCP', p.id));
   if (!mine.length) return <EmptyState title="Chỉ bếp, nhà hàng và quản lý dùng sổ kiểm thực" />;

@@ -34,7 +34,8 @@ const vnMonth = (offset = 0) => {
  * Phase 144: chi phí hạ tầng mỗi phòng và vòng đời lưu trữ tệp. Ảnh vận hành cũ hơn 60 ngày tự thu nhỏ; chứng từ có giá trị
  * pháp lý, thuế cũ hơn 365 ngày chuyển sang kho lạnh nguyên vẹn (kiểm SHA-256). Chi phí tháng chia cho cơ sở theo dung lượng và số phòng.
  */
-export default async function FinopsPage({ searchParams: sp }: { searchParams: { month?: string } }) {
+export default async function FinopsPage(props0: { searchParams: Promise<{ month?: string }> }) {
+  const sp = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const allowed = hasPermAt(me, 'SYS.FINOPS') || props.some((p) => hasPermAt(me, 'SYS.FINOPS', p.id));
   if (!allowed) return <EmptyState title="Cần quyền xem chi phí hạ tầng (mặc định chỉ quản trị hệ thống)" />;

@@ -30,7 +30,8 @@ const LINES: [keyof Buckets, string, string][] = [
 ];
 
 /** Phase 96: gói đối chiếu thuế năm cho thanh tra, kiểm toán */
-export default async function TaxAuditPage({ searchParams }: { searchParams: { year?: string; property?: string } }) {
+export default async function TaxAuditPage(props0: { searchParams: Promise<{ year?: string; property?: string }> }) {
+  const searchParams = await props0.searchParams;
   const me = await api<Me>('/auth/me');
   const props = await api<Property[]>('/properties').catch(() => [] as Property[]);
   const global = me.roles.some((r) => r.propertyId === null && ['ADMIN', 'ACCOUNTANT', 'MANAGER'].includes(r.role));

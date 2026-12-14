@@ -8,7 +8,8 @@ const fmt = (s: string) => fmtDateTime(s);
 const STATUS: Record<string, string> = { PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt, chờ trợ lý gửi lại', REJECTED: 'Đã từ chối', USED: 'Đã thực hiện', EXPIRED: 'Hết hạn' };
 
 /** Phase 27: thao tác trợ lý AI xin làm, chờ nhân viên duyệt */
-export default async function AiApprovalsPage({ searchParams }: { searchParams: { all?: string } }) {
+export default async function AiApprovalsPage(props: { searchParams: Promise<{ all?: string }> }) {
+  const searchParams = await props.searchParams;
   const all = searchParams.all === '1';
   let rows: Req[];
   try {

@@ -15,11 +15,11 @@ export async function POST(req: Request) {
   const roomId = q.get('roomId') ?? '';
   const kind = q.get('kind') === 'DEFECT' ? 'DEFECT' : 'CHECK';
   if (!PROP.test(property) || !ID.test(roomId)) return Response.json({ message: 'Thiếu cơ sở hoặc phòng' }, { status: 400 });
-  const token = cookies().get(TOKEN_COOKIE)?.value;
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
   const r = await fetch(`${API_URL}/properties/${encodeURIComponent(property)}/hk/media?roomId=${roomId}&kind=${kind}`, {
     method: 'POST',
     body: await req.formData(),
-    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...fwdHeaders() },
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(await fwdHeaders()) },
     cache: 'no-store',
   });
   return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('content-type') ?? 'application/json' } });

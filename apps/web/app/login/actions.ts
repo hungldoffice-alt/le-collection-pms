@@ -9,7 +9,7 @@ export async function loginAction(_: { error?: string; mfaToken?: string } | und
   // Phase 64: bước 2 khi đã bật xác thực 2 lớp
   const r = await fetch(`${API_URL}/auth/${mfaToken ? 'login/mfa' : 'login'}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...fwdHeaders() },
+    headers: { 'Content-Type': 'application/json', ...(await fwdHeaders()) },
     body: JSON.stringify(mfaToken ? { mfaToken, code: String(form.get('code') ?? '') } : { username: String(form.get('username') ?? ''), password: String(form.get('password') ?? '') }),
     cache: 'no-store',
   }).catch(() => null);
@@ -23,8 +23,8 @@ export async function loginAction(_: { error?: string; mfaToken?: string } | und
   if ('mfaRequired' in data) return { mfaToken: data.mfaToken };
   const { accessToken, user } = data;
   const opts = { httpOnly: true, sameSite: 'lax' as const, secure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === '1' : process.env.NODE_ENV === 'production', path: '/', maxAge: 12 * 3600 };
-  cookies().set(TOKEN_COOKIE, accessToken, opts);
-  cookies().set('lc_user', user.fullName, { ...opts, httpOnly: false });
+  (await cookies()).set(TOKEN_COOKIE, accessToken, opts);
+  (await cookies()).set('lc_user', user.fullName, { ...opts, httpOnly: false });
   const next = String(form.get('next') ?? '/');
   redirect(next.startsWith('/') && !next.startsWith('//') ? next : '/');
 }
@@ -32,11 +32,11 @@ export async function loginAction(_: { error?: string; mfaToken?: string } | und
 /** Sau khi bật / tắt 2 lớp API trả token mới (các phiên cũ hết hiệu lực): thay cookie */
 export async function replaceToken(accessToken: string) {
   const opts = { httpOnly: true, sameSite: 'lax' as const, secure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === '1' : process.env.NODE_ENV === 'production', path: '/', maxAge: 12 * 3600 };
-  cookies().set(TOKEN_COOKIE, accessToken, opts);
+  (await cookies()).set(TOKEN_COOKIE, accessToken, opts);
 }
 
 export async function logoutAction() {
-  cookies().delete(TOKEN_COOKIE);
-  cookies().delete('lc_user');
+  (await cookies()).delete(TOKEN_COOKIE);
+  (await cookies()).delete('lc_user');
   redirect('/login');
 }

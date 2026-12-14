@@ -17,7 +17,10 @@ type Settlement = {
 const thisMonth = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7);
 
 /** Phase 41: hợp đồng chủ sở hữu (condotel, phòng gửi bán), hạn mức tự ở, quyết toán chia doanh thu theo tháng */
-export default async function OwnersPage({ searchParams }: { searchParams: { property?: string; contract?: string; month?: string; edit?: string } }) {
+export default async function OwnersPage(
+  props0: { searchParams: Promise<{ property?: string; contract?: string; month?: string; edit?: string }> }
+) {
+  const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const fin = (pid: string | null) => me.roles.some((r) => ['ADMIN', 'ACCOUNTANT', 'MANAGER'].includes(r.role) && (r.propertyId === null || r.propertyId === pid));
   const mine = props.filter((p) => fin(p.id));

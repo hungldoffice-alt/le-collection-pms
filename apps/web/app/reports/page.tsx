@@ -27,7 +27,8 @@ const fmt = (v: unknown, t?: string) => {
 const num = (t?: string) => t === 'money' || t === 'int' || t === 'percent';
 
 /** Thư viện báo cáo theo nhóm: chỉ hiện báo cáo được phép; xem, in (lưu PDF) và tải Excel. */
-export default async function ReportsPage({ searchParams: sp }: { searchParams: SP }) {
+export default async function ReportsPage(props0: { searchParams: Promise<SP> }) {
+  const sp = await props0.searchParams;
   const [defs, props, mail] = await Promise.all([
     api<ReportDef[]>('/reports').catch(() => [] as ReportDef[]),
     api<Property[]>('/properties').catch(() => [] as Property[]),
