@@ -63,7 +63,7 @@ export function MinibarDesk({ rooms, recent, initialRoomId, canPost, canOpenFoli
 
   return (
     <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-      <section className="space-y-2" aria-label="Phòng đang có khách">
+      <section className="min-w-0 space-y-2" aria-label="Phòng đang có khách">
         <label className="relative block">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <input className={cn(ui.input, 'pl-9')} placeholder="Số phòng hoặc tên khách" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Tìm phòng" />
@@ -81,7 +81,7 @@ export function MinibarDesk({ rooms, recent, initialRoomId, canPost, canOpenFoli
         </ul>
       </section>
 
-      <section className="space-y-3 rounded-2xl border bg-card p-4" aria-label="Món minibar">
+      <section className="min-w-0 space-y-3 rounded-2xl border bg-card p-4" aria-label="Món minibar">
         {!sel ? (
           <p className="text-sm text-muted-foreground">Chọn một phòng đang có khách để ghi minibar.</p>
         ) : (
@@ -103,9 +103,9 @@ export function MinibarDesk({ rooms, recent, initialRoomId, canPost, canOpenFoli
                 </div>
               </div>
             )}
-            <form className="grid grid-cols-[1fr_7rem_auto] gap-2" onSubmit={(e) => { e.preventDefault(); if (draftOk) { add(draft.description.trim(), String(Number(draft.unitPrice))); setDraft({ description: '', unitPrice: '' }); } }}>
-              <input className={ui.input} placeholder="Món khác: bia, nước suối…" value={draft.description} maxLength={120} onChange={(e) => setDraft({ ...draft, description: e.target.value })} aria-label="Tên món" disabled={!canPost || !sel.hasOpenFolio} />
-              <input className={cn(ui.input, 'tabular-nums')} inputMode="numeric" placeholder="Đơn giá" value={draft.unitPrice} onChange={(e) => setDraft({ ...draft, unitPrice: e.target.value.replace(/\D/g, '').slice(0, 10) })} aria-label="Đơn giá" disabled={!canPost || !sel.hasOpenFolio} />
+            <form className="grid grid-cols-[minmax(0,1fr)_6.5rem_auto] gap-2" onSubmit={(e) => { e.preventDefault(); if (draftOk) { add(draft.description.trim(), String(Number(draft.unitPrice))); setDraft({ description: '', unitPrice: '' }); } }}>
+              <input className={cn(ui.input, 'min-w-0')} placeholder="Món khác: bia, nước suối…" value={draft.description} maxLength={120} onChange={(e) => setDraft({ ...draft, description: e.target.value })} aria-label="Tên món" disabled={!canPost || !sel.hasOpenFolio} />
+              <input className={cn(ui.input, 'min-w-0 tabular-nums')} inputMode="numeric" placeholder="Đơn giá" value={draft.unitPrice} onChange={(e) => setDraft({ ...draft, unitPrice: e.target.value.replace(/\D/g, '').slice(0, 10) })} aria-label="Đơn giá" disabled={!canPost || !sel.hasOpenFolio} />
               <button type="submit" className={ui.ghost} disabled={!draftOk || !canPost || !sel.hasOpenFolio}>Thêm</button>
             </form>
             {lines.length > 0 && (
@@ -116,7 +116,7 @@ export function MinibarDesk({ rooms, recent, initialRoomId, canPost, canOpenFoli
                     <button type="button" className={cn(ui.small, 'w-11 px-0')} onClick={() => bump(i, -1)} aria-label={`Bớt ${l.description}`}>{l.quantity === 1 ? <X className="size-4" /> : <Minus className="size-4" />}</button>
                     <span className="w-6 text-center font-medium tabular-nums" aria-label="Số lượng">{l.quantity}</span>
                     <button type="button" className={cn(ui.small, 'w-11 px-0')} onClick={() => bump(i, 1)} aria-label={`Thêm ${l.description}`}><Plus className="size-4" /></button>
-                    <span className="w-24 text-right tabular-nums">{vnd(Number(l.unitPrice) * l.quantity)}</span>
+                    <span className="w-20 shrink-0 text-right tabular-nums sm:w-24">{vnd(Number(l.unitPrice) * l.quantity)}</span>
                   </li>
                 ))}
               </ul>
