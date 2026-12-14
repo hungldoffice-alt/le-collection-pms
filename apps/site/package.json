@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "payload": "payload",
     "seed": "payload run scripts/seed.ts",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.ts"
   },
   "dependencies": {
     "@payloadcms/db-postgres": "3.96.0",

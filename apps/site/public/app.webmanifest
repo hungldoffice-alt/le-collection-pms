@@ -1,0 +1,15 @@
+{
+  "name": "Le Collection",
+  "short_name": "Le Collection",
+  "description": "Khám phá, chuyến đi và đặt lại tại Le Collection Phú Quốc",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F8F7F4",
+  "theme_color": "#134E4A",
+  "lang": "vi",
+  "icons": [
+    { "src": "/brand/lc-favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/brand/lc-app-icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
