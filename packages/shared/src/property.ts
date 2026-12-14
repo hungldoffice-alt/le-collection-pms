@@ -12,8 +12,8 @@ export type PropertyKindCode = keyof typeof PROPERTY_KINDS;
 
 /** Có phòng lưu trú (đặt phòng, lễ tân, buồng phòng, Night Audit tiền phòng) */
 export const hasRooms = (kind: string) => kind !== 'SPA' && kind !== 'RESTAURANT';
-/** Có điểm bán F&B (nhà hàng, bar) */
-export const hasOutlets = (kind: string) => kind !== 'SPA';
+/** Có thể có điểm bán F&B (nhà hàng, bar, quán cà phê): mọi loại cơ sở, kể cả spa (vd K Coffee tại Le Harmony Spa) */
+export const hasOutlets = (_kind: string) => true;
 
 export const PROPERTY_STATUS = {
   SETUP: 'Đang thiết lập',
