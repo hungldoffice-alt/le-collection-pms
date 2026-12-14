@@ -224,7 +224,7 @@ export default async function EventPage({ params }: { params: { id: string } }) 
       </section>
 
       {canEdit && next.length > 0 && (
-        <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 flex gap-2 border-t bg-card/95 px-4 py-3 backdrop-blur sm:hidden">
+        <div className="fixed inset-x-0 bottom-[calc(var(--lc-bottom-nav)+env(safe-area-inset-bottom))] z-30 flex gap-2 border-t bg-card/95 px-4 py-3 backdrop-blur sm:hidden">
           <StatusActions id={e.id} next={next} mobile />
         </div>
       )}

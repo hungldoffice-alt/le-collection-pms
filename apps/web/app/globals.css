@@ -8,6 +8,8 @@
  */
 @layer base {
   :root {
+    /* Chiều cao thanh điều hướng đáy trên điện thoại; giao diện nhân viên không có thanh đáy */
+    --lc-bottom-nav: 3.75rem;
     /* Quy chuẩn thương hiệu 1.0 (12/2026): Teal #0A4C4B, Vàng #C9A24A, Ngà #F4EEDF, Mực #1E2A2A. Tỉ lệ Teal 60 · Ngà 25 · Vàng 10 · Mực 5.
        Vàng chỉ để nhấn (viền, biểu tượng), không làm nền lớn, không làm chữ nhỏ trên nền sáng. Xem docs/BRAND_GUIDELINE.md. */
     /* Phông đóng gói sẵn (@fontsource-variable, nhập ở app/layout.tsx) */
@@ -238,3 +240,5 @@ input[data-busy]::after { content: none; }
   .lc-date-btn { display: none; }
   .lc-date-input { padding-right: 0.375rem !important; padding-left: 0.375rem !important; font-size: 13px !important; }
 }
+/* Giao diện nhân viên (14/12): không có thanh đáy, thanh hành động trên điện thoại sát đáy màn hình */
+body[data-staff] { --lc-bottom-nav: 0px; }

@@ -373,6 +373,15 @@ export function homeFor(me: Pick<Me, 'roles'> | null): string | null {
   return '/me';
 }
 
+/**
+ * Giao diện nhân viên (14/12): tài khoản không phải quản trị, quản lý, người xem báo cáo, kiểm toán độc lập
+ * không có thanh bên, thanh phân hệ ngang, thanh đáy; mọi màn hình mở từ màn hình chính dạng ô lớn ("/").
+ */
+export function isStaffView(me: Pick<Me, 'roles'> | null): boolean {
+  if (!me || me.roles.length === 0) return false;
+  return !me.roles.some((r) => ['ADMIN', 'MANAGER', 'VIEWER', 'EXTERNAL_AUDITOR'].includes(r.role));
+}
+
 /** Trang đã gộp vào một mục menu (rà giao diện 13/12): đường dẫn cũ vẫn mở được, menu sáng mục gộp */
 const MERGED: Record<string, string> = { '/reviews/hub': '/reviews', '/business-interruption': '/force-majeure' };
 const merged = (path: string) => Object.entries(MERGED).find(([from]) => path === from || path.startsWith(`${from}/`))?.[1] ?? path;

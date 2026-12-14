@@ -89,7 +89,7 @@ export function MenuPad({ checkId, menu }: { checkId: string; menu: FnbMenuItem[
       </div>
       {lines.length > 0 && (
         /* Giỏ món dính đáy màn hình trên điện thoại: nút "Thêm món" luôn trong tầm ngón cái. */
-        <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-20 max-h-[55vh] space-y-2 overflow-y-auto rounded-xl border border-primary/30 bg-card p-3 shadow-float lg:static lg:max-h-none lg:shadow-none">
+        <div className="sticky bottom-[calc(var(--lc-bottom-nav)+0.5rem+env(safe-area-inset-bottom))] z-20 max-h-[55vh] space-y-2 overflow-y-auto rounded-xl border border-primary/30 bg-card p-3 shadow-float lg:static lg:max-h-none lg:shadow-none">
           {lines.map(([id, v]) => {
             const m = menu.find((x) => x.id === id)!;
             return (

@@ -10,6 +10,8 @@ import { CopilotButton } from '@/components/pms/copilot';
 import { BusinessDate, CommandPalette, InboxBell, PropertySwitcher, QuickCreate, UserMenu, type ShellProperty } from '@/components/pms/topbar';
 import type { Me } from '@/lib/api';
 import { PROPERTY_COOKIE, SIDEBAR_COOKIE } from '@/lib/property-pages';
+import { isStaffView } from '@/lib/modules';
+import { StaffHomeButton } from '@/components/pms/staff-home';
 import { api } from '@/lib/server-api';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { AccessProvider } from '@/components/pms/access';
@@ -77,9 +79,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Menu, nút + Mới, Ctrl+K chỉ hiện việc tài khoản làm được tại cơ sở đang chọn
   const me = full ? { roles: full.roles, perms: full.perms, pid: current?.id ?? null } : null;
   const collapsed = cookies().get(SIDEBAR_COOKIE)?.value === 'collapsed';
+  // Nhân viên: không thanh bên, thanh phân hệ ngang, thanh đáy; mở việc từ màn hình chính dạng ô lớn
+  const staff = isStaffView(full);
+  const nav = !!user && !staff;
   return (
     <html lang="vi">
-      <body className="min-h-dvh" data-sidebar={user ? (collapsed ? 'collapsed' : 'open') : undefined}>
+      <body className="min-h-dvh" data-sidebar={nav ? (collapsed ? 'collapsed' : 'open') : undefined} data-staff={staff ? '' : undefined}>
         <TooltipProvider>
         <AccessProvider value={me}>
         <FeedbackProvider>
@@ -104,6 +109,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   </Suspense>
                   {current && <BusinessDate date={current.businessDate} />}
                   <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+                    {staff && <StaffHomeButton />}
                     <CommandPalette me={me} propertyId={current?.id ?? null} searchIn={(current ? [current] : mine).filter((p) => !p.kind || hasRooms(p.kind)).map(({ id, name, businessDate }) => ({ id, name, businessDate }))} />
                     <CopilotButton propertyId={current?.id ?? null} />
                     <QuickCreate me={me} propertyId={current?.id ?? null} chainWide={!current && mine.length > 1} />
@@ -121,13 +127,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </div>
             ) : null}
           </header>
-          {user && <Sidebar me={me} collapsed={collapsed} />}
+          {nav && <Sidebar me={me} collapsed={collapsed} />}
           <div className={user ? 'lc-main' : undefined}>
-            {user && <ModuleBar me={me} />}
+            {nav && <ModuleBar me={me} />}
             {/* Chừa chỗ cho thanh điều hướng đáy (60px) và thanh hành động (khi có) trên điện thoại */}
-            <main className={user ? 'px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:pb-10 print:p-0' : 'px-4 py-6 sm:px-6'}>{children}</main>
+            <main className={staff ? 'mx-auto max-w-screen-2xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pb-10 sm:pt-6 print:p-0' : user ? 'px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:pb-10 print:p-0' : 'px-4 py-6 sm:px-6'}>{children}</main>
           </div>
-          {user && <div className="print:hidden"><BottomNav me={me} /></div>}
+          {nav && <div className="print:hidden"><BottomNav me={me} /></div>}
           </ConfirmProvider>
         </FeedbackProvider>
         </AccessProvider>

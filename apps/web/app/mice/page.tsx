@@ -44,7 +44,7 @@ export default async function MicePage({ searchParams }: { searchParams: { prope
       {tab === 'diary' && <DiaryView pid={prop.id} from={searchParams.from ?? bd} />}
       {tab === 'spaces' && <Spaces pid={prop.id} />}
       {canEdit && (
-        <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 border-t bg-card/95 px-4 py-3 backdrop-blur sm:hidden">
+        <div className="fixed inset-x-0 bottom-[calc(var(--lc-bottom-nav)+env(safe-area-inset-bottom))] z-30 border-t bg-card/95 px-4 py-3 backdrop-blur sm:hidden">
           <NewEventButton propertyId={prop.id} businessDate={bd} agents={agents.filter((a) => a.isActive).map((a) => ({ id: a.id, name: a.name }))} block />
         </div>
       )}
