@@ -97,4 +97,34 @@ describe('F&B: nhà hàng, bar', () => {
     const folio = await ctx.http().get(`/api/folios/${ok.folioId}`).expect(200);
     expect(folio.body.lines.filter((l: { department: string }) => l.department === 'FB_ALCOHOL')).toHaveLength(1);
   });
+  it('huỷ order: order chưa có món huỷ ngay không cần lý do (cả phục vụ chỉ có quyền gọi món); order đã có món cần lý do', async () => {
+    const waiterPos = ((await ctx.http().get('/api/positions').expect(200)).body as { id: string; code: string }[]).find((p) => p.code === 'WAITER')!.id;
+    await ctx.http().post('/api/users').send({ username: 'pv.chi.goi', fullName: 'Phục vụ', password: PW, positions: [{ positionId: waiterPos, propertyId: P }] }).expect(201);
+    const pv = client(ctx.app, await login(ctx.app, 'pv.chi.goi', PW)); // chỉ có quyền mở bàn, gọi món
+    const empty = (await pv.post(`/api/fnb-outlets/${bistro.id}/checks`).send({ tableId: table('B6'), covers: 2 }).expect(201)).body;
+    await pv.post(`/api/fnb-checks/${empty.id}/cancel`).send({}).expect(201);
+    expect((await w.get(`/api/fnb-checks/${empty.id}`).expect(200)).body.status).toBe('VOID');
+    await w.post(`/api/fnb-checks/${empty.id}/cancel`).send({}).expect(409); // đã huỷ
+    const log = await ctx.prisma.auditLog.findFirstOrThrow({ where: { action: 'fnb.check.cancel', entityId: empty.id } });
+    expect(log.after).toMatchObject({ reason: 'Mở nhầm / khách không gọi món' });
+    // bàn trống lại: mở order mới được
+    const c = (await w.post(`/api/fnb-outlets/${bistro.id}/checks`).send({ tableId: table('B6') }).expect(201)).body;
+    await w.post(`/api/fnb-checks/${c.id}/items`).send({ items: [{ menuItemId: mi('DRK02'), quantity: 2 }] }).expect(201);
+    await w.post(`/api/fnb-checks/${c.id}/cancel`).send({}).expect(409); // đã có món: phải dùng huỷ có lý do
+    await pv.post(`/api/fnb-checks/${c.id}/void`).send({ reason: 'Khách đổi ý' }).expect(403); // phục vụ không có quyền huỷ
+    await w.post(`/api/fnb-checks/${c.id}/void`).send({}).expect(400); // thiếu lý do
+    await w.post(`/api/fnb-checks/${c.id}/void`).send({ reason: 'Khách đổi ý, đi luôn' }).expect(201);
+    const v = await ctx.prisma.auditLog.findFirstOrThrow({ where: { action: 'fnb.check.void', entityId: c.id } });
+    expect(v).toMatchObject({ sensitive: false, after: { reason: 'Khách đổi ý, đi luôn' } });
+    // đã báo bếp: phục vụ không huỷ được cả order, quản lý huỷ được (nhật ký nhạy cảm)
+    const s = (await w.post(`/api/fnb-outlets/${bistro.id}/checks`).send({ tableId: table('B6') }).expect(201)).body;
+    await w.post(`/api/fnb-checks/${s.id}/items`).send({ items: [{ menuItemId: mi('MAIN01'), quantity: 1 }] }).expect(201);
+    await w.post(`/api/fnb-checks/${s.id}/send`).expect(201);
+    await w.post(`/api/fnb-checks/${s.id}/void`).send({ reason: 'Khách bỏ về' }).expect(409);
+    await ctx.http().post(`/api/fnb-checks/${s.id}/void`).send({ reason: 'Khách bỏ về' }).expect(201);
+    const g = (await w.get(`/api/fnb-checks/${s.id}`).expect(200)).body;
+    expect(g.status).toBe('VOID');
+    expect(g.items.every((i: { voidedAt: string | null }) => i.voidedAt)).toBe(true);
+    expect(await ctx.prisma.auditLog.findFirstOrThrow({ where: { action: 'fnb.check.void', entityId: s.id } })).toMatchObject({ sensitive: true });
+  });
 });

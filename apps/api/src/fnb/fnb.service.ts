@@ -267,14 +267,30 @@ export class FnbService {
     return this.get(id);
   }
 
-  /** Huỷ cả order: chỉ khi không còn món nào đã báo bếp mà chưa huỷ. */
+  /**
+   * Huỷ cả order đã có món, bắt buộc lý do. Món chưa báo bếp: người có quyền huỷ món tự huỷ.
+   * Còn món đã báo bếp: chỉ quản lý huỷ được (giống huỷ từng món), nhật ký đánh dấu nhạy cảm.
+   */
   async voidCheck(id: string, reason: string, u: AuthUser) {
     return this.prisma.$transaction(async (tx) => {
       const c = await this.lockOpen(tx, id);
-      if (await tx.fnbCheckItem.count({ where: { checkId: id, sentAt: { not: null }, voidedAt: null } })) throw new ConflictException('Order còn món đã báo bếp, cần huỷ từng món trước');
+      const live = await tx.fnbCheckItem.findMany({ where: { checkId: id, voidedAt: null } });
+      const sent = live.filter((i) => i.sentAt);
+      if (sent.length && !can(u, [Role.MANAGER], c.propertyId)) throw new ConflictException('Order còn món đã báo bếp: cần quản lý huỷ order, hoặc huỷ từng món trước');
       await tx.fnbCheckItem.updateMany({ where: { checkId: id, voidedAt: null }, data: { voidedAt: new Date(), voidedBy: u.username, voidReason: reason } });
       const v = await tx.fnbCheck.update({ where: { id }, data: { status: C.VOID, settledAt: new Date(), settledBy: u.username } });
-      await this.audit.log(tx, { actor: u.username, propertyId: c.propertyId, action: 'fnb.check.void', entity: 'fnb_check', entityId: id, after: { reason } });
+      await this.audit.log(tx, { actor: u.username, propertyId: c.propertyId, action: 'fnb.check.void', entity: 'fnb_check', entityId: id, before: { items: live.map((i) => ({ name: i.name, quantity: i.quantity, sent: !!i.sentAt })) }, after: { reason }, sensitive: sent.length > 0 });
+      return v;
+    });
+  }
+
+  /** Huỷ order chưa có món nào còn hiệu lực (mở nhầm bàn, khách ngồi rồi không gọi): không cần lý do, vẫn ghi nhật ký. */
+  async cancelEmpty(id: string, reason: string | undefined, u: AuthUser) {
+    return this.prisma.$transaction(async (tx) => {
+      const c = await this.lockOpen(tx, id);
+      if (await tx.fnbCheckItem.count({ where: { checkId: id, voidedAt: null } })) throw new ConflictException('Order đã có món: dùng "Huỷ order" và ghi lý do');
+      const v = await tx.fnbCheck.update({ where: { id }, data: { status: C.VOID, settledAt: new Date(), settledBy: u.username } });
+      await this.audit.log(tx, { actor: u.username, propertyId: c.propertyId, action: 'fnb.check.cancel', entity: 'fnb_check', entityId: id, before: { tableId: c.tableId, openedBy: c.openedBy }, after: { reason: reason?.trim() || 'Mở nhầm / khách không gọi món' } });
       return v;
     });
   }

@@ -14,6 +14,7 @@ Nguồn duy nhất: `packages/shared/src/confirm.ts` (`CONFIRM_RULES`). Giao di�
 - `fo.checkout`: Trả phòng
 - `fo.move_room`: Đổi phòng
 - `pay.pay`: Ghi sổ chi lương
+- `pos.check_cancel`: Huỷ order chưa có món (mở nhầm, khách không gọi món)
 - `fo.group_checkin`: Nhận phòng cả đoàn
 - `fo.group_checkout`: Trả phòng cả đoàn
 - `ch.close_folio`: Đóng folio
@@ -43,6 +44,7 @@ Nguồn duy nhất: `packages/shared/src/confirm.ts` (`CONFIRM_RULES`). Giao di�
 - `ch.rebate`: Điều chỉnh giảm
 - `pos.discount`: Giảm giá hoá đơn
 - `pos.void`: Huỷ món
+- `pos.check_void`: Huỷ cả order đã có món (còn món đã báo bếp thì chỉ quản lý)
 - `pos.reopen`: Mở lại hoá đơn đã thanh toán
 - `pos.voucher_void`: Huỷ phiếu quà tặng
 - `hk.ooo`: Khoá phòng hỏng
