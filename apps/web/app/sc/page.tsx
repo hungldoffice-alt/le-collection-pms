@@ -19,6 +19,8 @@ export default async function ScPage({ searchParams }: { searchParams: { propert
   const pid = allowed.find((p) => p.id === searchParams.property)?.id ?? allowed[0]?.id;
   if (!pid) return <p>Chỉ quản lý và kế toán xem được phần này.</p>;
   const canEdit = me.roles.some((r) => r.role === 'ADMIN' || (r.role === 'MANAGER' && (r.propertyId === null || r.propertyId === pid)));
+  // Tab tip gọi API đòi quyền HR.TIP hoặc HR.SC: thiếu quyền thì ẩn tab và không gọi API (trước đây API trả 403 làm cả trang báo lỗi)
+  const canSeeTips = hasPermAt(me, 'HR.TIP', pid) || hasPermAt(me, 'HR.SC', pid);
   const tab = searchParams.tab === 'staff' ? 'staff' : searchParams.tab === 'tips' ? 'tips' : 'sc';
   const base = `/sc?property=${pid}`;
 
@@ -27,10 +29,10 @@ export default async function ScPage({ searchParams }: { searchParams: { propert
       <PropertyChips items={allowed} active={pid} href={(id) => `/sc?property=${id}${tab !== 'sc' ? `&tab=${tab}` : ''}`} />
       <div className="flex gap-2 border-b border-border">
         <Link href={base} className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium', tab === 'sc' ? 'border-brand' : 'border-transparent text-muted-foreground')}>Chia quỹ phí phục vụ</Link>
-        <Link href={`${base}&tab=tips`} className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium', tab === 'tips' ? 'border-brand' : 'border-transparent text-muted-foreground')}>Tip và trọng số bộ phận</Link>
+        {canSeeTips && <Link href={`${base}&tab=tips`} className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium', tab === 'tips' ? 'border-brand' : 'border-transparent text-muted-foreground')}>Tip và trọng số bộ phận</Link>}
         <Link href={`${base}&tab=staff`} className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium', tab === 'staff' ? 'border-brand' : 'border-transparent text-muted-foreground')}>Nhân viên</Link>
       </div>
-      {tab === 'sc' ? <ScTab pid={pid} periodId={searchParams.period} canEdit={canEdit} /> : tab === 'tips' ? <TipsTab pid={pid} month={searchParams.month} canTip={hasPermAt(me, 'HR.TIP', pid)} canWeights={canEdit} /> : <StaffTab pid={pid} canEdit={canEdit} />}
+      {tab === 'sc' ? <ScTab pid={pid} periodId={searchParams.period} canEdit={canEdit} /> : tab === 'tips' ? (canSeeTips ? <TipsTab pid={pid} month={searchParams.month} canTip={hasPermAt(me, 'HR.TIP', pid)} canWeights={canEdit} /> : <p className="text-sm text-muted-foreground">Bạn chưa được cấp quyền xem tip (Tính quỹ phí phục vụ hoặc Ghi tip điện tử). Nhờ quản trị cấp ở trang Chức danh, phân quyền.</p>) :<StaffTab pid={pid} canEdit={canEdit} />}
     </div>
   );
 }
