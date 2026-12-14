@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ContractStatus, PayrollStatus, Prisma, Role, ScPeriodStatus } from '@lc/db';
-import { toDbDate, type IsoDate } from '@lc/shared';
+import { isHqDept, toDbDate, type IsoDate } from '@lc/shared';
 import { AuthUser, can } from '../auth/auth.types';
 import { LedgerService } from '../accounting/ledger.service';
 import { AuditService } from '../common/audit.service';
@@ -289,7 +289,8 @@ export class PayrollService {
         employeeId: r.employee.id,
         contractId: c?.id ?? null,
         department: r.employee.department,
-        expenseAccount: cfg.expenseAccounts[r.employee.department] ?? cfg.expenseAccounts.default,
+        // văn phòng điều hành (HQ_*) chưa cài TK riêng thì vào chi phí quản lý như bộ phận ADMIN
+        expenseAccount: cfg.expenseAccounts[r.employee.department] ?? (isHqDept(r.employee.department) ? cfg.expenseAccounts.ADMIN : undefined) ?? cfg.expenseAccounts.default,
         contractType: c?.type ?? null,
         baseSalary: c?.baseSalary ?? 0n,
         insuranceSalary: c?.insuranceSalary ?? 0n,

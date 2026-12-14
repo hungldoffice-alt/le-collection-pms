@@ -1,4 +1,4 @@
-import { ContractType, EmploymentStatus } from '@lc/db';
+import { ContractType, EmploymentStatus, OrgLevel, OrgUnit } from '@lc/db';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEmail, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
@@ -8,7 +8,12 @@ export class CreateEmployeeDto {
   @Matches(/^[A-Z0-9_-]{2,20}$/, { message: 'Mã nhân viên chỉ gồm chữ in hoa, số, - _' }) code: string;
   @IsString() @MinLength(2) @MaxLength(120) fullName: string;
   @IsString() @MinLength(2) @MaxLength(30) department: string;
-  @IsString() @MinLength(2) @MaxLength(60) position: string;
+  /** Chức danh hiển thị; bỏ trống = chức danh chuẩn theo cấp và bộ phận */
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(60) position?: string;
+  /** 14/12: khối văn phòng điều hành (HQ) hay cơ sở; mặc định cơ sở */
+  @IsOptional() @IsEnum(OrgUnit) orgUnit?: OrgUnit;
+  /** 14/12: cấp vị trí; mặc định nhân viên */
+  @IsOptional() @IsEnum(OrgLevel) orgLevel?: OrgLevel;
   @Matches(/^[A-Z0-9]{1,10}$/) gradeCode: string;
   @Matches(DATE) startDate: string;
   @IsOptional() @Matches(/^[0-9+ ]{8,15}$/, { message: 'Số điện thoại không hợp lệ' }) phone?: string;
@@ -19,6 +24,8 @@ export class UpdateEmployeeDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(120) fullName?: string;
   @IsOptional() @IsString() @MinLength(2) @MaxLength(30) department?: string;
   @IsOptional() @IsString() @MinLength(2) @MaxLength(60) position?: string;
+  @IsOptional() @IsEnum(OrgUnit) orgUnit?: OrgUnit;
+  @IsOptional() @IsEnum(OrgLevel) orgLevel?: OrgLevel;
   @IsOptional() @Matches(/^[A-Z0-9]{1,10}$/) gradeCode?: string;
   @IsOptional() @IsEnum(EmploymentStatus) status?: EmploymentStatus;
   @IsOptional() @Matches(DATE) endDate?: string;

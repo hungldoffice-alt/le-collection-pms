@@ -26,6 +26,17 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-69',
+    date: '2026-12-14',
+    title: 'Cơ cấu tổ chức Nhân sự: văn phòng điều hành và 3 cấp tại cơ sở',
+    prs: 'Cơ cấu tổ chức Nhân sự',
+    items: [
+      { kind: 'Mới', text: 'Nhân sự > Cơ cấu tổ chức: xem sơ đồ khối văn phòng điều hành tổng công ty theo phòng ban, và từng khách sạn theo Quản lý cơ sở, Phụ trách bộ phận, Nhân viên.', roles: [MG, HR, AC] },
+      { kind: 'Thay đổi', text: 'Thêm nhân viên: chọn cấp (Quản lý cơ sở, Phụ trách bộ phận, Nhân viên) và bộ phận; bỏ trống chức danh thì phần mềm điền chức danh chuẩn. Nút Đổi vị trí ở danh sách nhân viên để sắp xếp lại hồ sơ cũ.', roles: [MG, HR] },
+      { kind: 'Lưu ý', text: 'Nhân viên văn phòng điều hành chỉ nhân sự toàn chuỗi xem, sửa được; không chia phí phục vụ, tip của khách sạn. Quyền dùng phần mềm của từng người không thay đổi.', roles: [MG, HR, AC] },
+    ],
+  },
+  {
     id: '2026-12-12-66',
     date: '2026-12-14',
     title: 'Trang Chính sách che dữ liệu cá nhân',
