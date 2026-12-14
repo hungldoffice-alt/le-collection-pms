@@ -1,10 +1,12 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request } from 'express';
 import { LeaveStatus, Role } from '@lc/db';
 import type { IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Sensitive, Perm } from '../auth/decorators';
-import { AttendanceDto, ClockDto, ClockPolicyDto, DecideOtDto, ContractDto, CopyWeekDto, DecideLeaveDto, EndContractDto, LeaveRequestDto, MonthDto, MyLeaveDto, ProfileDto, RosterDto, ShiftDto, UpdateShiftDto } from './dto';
+import { AttendanceImportService, assertXlsx } from './attendance-import.service';
+import { AttendanceDto, ImportAttendanceDto, ClockDto, ClockPolicyDto, DecideOtDto, ContractDto, CopyWeekDto, DecideLeaveDto, EndContractDto, LeaveRequestDto, MonthDto, MyLeaveDto, ProfileDto, RosterDto, ShiftDto, UpdateShiftDto } from './dto';
 import { HR_EDIT, HR_VIEW, WorkforceService } from './workforce.service';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -18,7 +20,10 @@ const ANYONE = Object.values(Role);
 
 @Controller()
 export class WorkforceController {
-  constructor(private readonly wf: WorkforceService) {}
+  constructor(
+    private readonly wf: WorkforceService,
+    private readonly attImport: AttendanceImportService,
+  ) {}
 
   // hồ sơ, hợp đồng
   @Get('employees/:id/profile')
@@ -93,6 +98,16 @@ export class WorkforceController {
   @Perm('HR.ATTENDANCE')
   setAttendance(@Param('propertyId') pid: string, @Body() dto: AttendanceDto, @CurrentUser() u: AuthUser) {
     return this.wf.setAttendance(pid, dto, u);
+  }
+  /** 15/12: nhập bảng chấm công từ file Excel của công ty (multipart: file, dryRun, applyProfile). Quyền kiểm theo từng cơ sở của nhân viên trong file. */
+  @Post('attendance/import')
+  @Allow(HR_EDIT, 'any')
+  @Perm('HR.ATTENDANCE')
+  @Sensitive()
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
+  importAttendance(@UploadedFile() file: Express.Multer.File | undefined, @Body() dto: ImportAttendanceDto, @CurrentUser() u: AuthUser) {
+    assertXlsx(file);
+    return this.attImport.importFile(Buffer.from(file!.originalname, 'latin1').toString('utf8'), file!.buffer, dto.dryRun !== 'false', dto.applyProfile === 'true', u);
   }
   // Phase 29: duyệt tăng ca / làm đêm; điều kiện chấm công
   @Get('properties/:propertyId/overtime-pending')
