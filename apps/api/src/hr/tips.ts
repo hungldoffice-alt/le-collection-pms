@@ -64,7 +64,7 @@ export class TipService {
     const [rows, period, emps] = await Promise.all([
       this.prisma.guestTip.findMany({ where: { propertyId, businessDate: { gte: toDbDate(from), lt: toDbDate(to) } }, orderBy: [{ businessDate: 'desc' }, { createdAt: 'desc' }] }),
       this.prisma.scPeriod.findUnique({ where: { propertyId_month: { propertyId, month: m } }, select: { id: true, status: true, basis: true } }),
-      this.prisma.employee.findMany({ where: { propertyId }, select: { id: true, code: true, fullName: true, department: true, status: true }, orderBy: { fullName: 'asc' } }),
+      this.prisma.employee.findMany({ where: { propertyId }, select: { id: true, code: true, fullName: true, department: true, status: true, orgUnit: true }, orderBy: { fullName: 'asc' } }),
     ]);
     const name = new Map(emps.map((e) => [e.id, `${e.code} ${e.fullName}`]));
     const live = rows.filter((r) => !r.voidedAt);
@@ -75,7 +75,8 @@ export class TipService {
       total: live.reduce((a, r) => a + r.amount, 0n),
       direct: live.filter((r) => r.employeeId).reduce((a, r) => a + r.amount, 0n),
       rows: rows.map((r) => ({ id: r.id, businessDate: fromDbDate(r.businessDate), source: r.source, sourceLabel: TIP_SOURCE_LABEL[r.source as TipSource] ?? r.source, method: r.method, methodLabel: TIP_METHOD_LABEL[r.method as TipMethod] ?? r.method, amount: r.amount, ref: r.ref, employeeId: r.employeeId, employee: r.employeeId ? name.get(r.employeeId) ?? null : null, periodId: r.periodId, recordedBy: r.recordedBy, voidedAt: r.voidedAt, voidedBy: r.voidedBy, voidReason: r.voidReason })),
-      employees: emps.filter((e) => e.status !== 'TERMINATED').map((e) => ({ id: e.id, label: `${e.code} ${e.fullName}`, department: e.department })),
+      // văn phòng điều hành không nhận tip của khách sạn
+      employees: emps.filter((e) => e.status !== 'TERMINATED' && e.orgUnit !== 'HQ').map((e) => ({ id: e.id, label: `${e.code} ${e.fullName}`, department: e.department })),
     };
   }
 

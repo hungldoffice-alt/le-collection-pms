@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AttendanceStatus, ContractStatus, EmploymentStatus, LeaveStatus, Prisma, Role, RosterKind, type Shift } from '@lc/db';
 import { addDays, fromDbDate, maskIdNumber, toDbDate, type IsoDate } from '@lc/shared';
-import { AuthUser, can, hasPerm } from '../auth/auth.types';
+import { AuthUser, can, hasChainPerm, hasPerm } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { checkpointCode, clockAllowed, nightMinutesBetween, normBssid, overtimeRequested, verifyCheckpoint } from './labor';
@@ -73,6 +73,10 @@ export class WorkforceService {
   private assert(u: AuthUser, propertyId: string, roles = HR_EDIT) {
     if (!can(u, roles, propertyId)) throw new ForbiddenException(`Bạn không có quyền nhân sự tại ${propertyId}`);
   }
+  /** 14/12: hồ sơ, hợp đồng nhân sự văn phòng điều hành chỉ nhân sự toàn chuỗi xem, sửa */
+  private assertHq(u: AuthUser, e: { orgUnit: string }) {
+    if (e.orgUnit === 'HQ' && !hasChainPerm(u, 'HR.EMPLOYEE')) throw new ForbiddenException('Hồ sơ văn phòng điều hành chỉ nhân sự toàn chuỗi xem được');
+  }
   private async employee(id: string) {
     const e = await this.prisma.employee.findUnique({ where: { id } });
     if (!e) throw new NotFoundException('Không có nhân viên');
@@ -92,6 +96,7 @@ export class WorkforceService {
   async profile(id: string, u: AuthUser) {
     const e = await this.prisma.employee.findUnique({ where: { id }, include: { grade: true, contracts: { orderBy: { startDate: 'desc' } } } });
     if (!e) throw new NotFoundException('Không có nhân viên');
+    this.assertHq(u, e);
     if (hasPerm(u, 'HR.EMPLOYEE.PII', e.propertyId)) {
       await this.prisma.$transaction((tx) => this.audit.log(tx, { actor: u.username, propertyId: e.propertyId, action: 'hr.employee.pii_view', entity: 'employee', entityId: id, after: { code: e.code }, sensitive: true }));
       return { ...e, piiMasked: false };
@@ -102,6 +107,7 @@ export class WorkforceService {
   async updateProfile(id: string, dto: ProfileDto, u: AuthUser) {
     const e = await this.employee(id);
     this.assert(u, e.propertyId);
+    this.assertHq(u, e);
     return this.prisma.$transaction(async (tx) => {
       const n = await tx.employee.update({ where: { id }, data: { ...dto, birthDate: dto.birthDate ? toDbDate(iso(dto.birthDate)) : undefined, idIssuedOn: dto.idIssuedOn ? toDbDate(iso(dto.idIssuedOn)) : undefined } });
       await this.audit.log(tx, { actor: u.username, propertyId: e.propertyId, action: 'hr.employee.profile', entity: 'employee', entityId: id, after: { fields: Object.keys(dto) }, sensitive: true });
@@ -112,6 +118,7 @@ export class WorkforceService {
   async createContract(employeeId: string, dto: ContractDto, u: AuthUser) {
     const e = await this.employee(employeeId);
     this.assert(u, e.propertyId);
+    this.assertHq(u, e);
     if (dto.endDate && dto.endDate < dto.startDate) throw new BadRequestException('Ngày kết thúc trước ngày bắt đầu');
     if (dto.type !== 'INDEFINITE' && !dto.endDate) throw new BadRequestException('Hợp đồng có thời hạn cần ngày kết thúc');
     if (await this.prisma.employmentContract.findUnique({ where: { contractNo: dto.contractNo } })) throw new ConflictException(`Số hợp đồng ${dto.contractNo} đã có`);
@@ -133,6 +140,7 @@ export class WorkforceService {
     const c = await this.prisma.employmentContract.findUnique({ where: { id }, include: { employee: true } });
     if (!c) throw new NotFoundException('Không có hợp đồng');
     this.assert(u, c.employee.propertyId);
+    this.assertHq(u, c.employee);
     if (c.status !== ContractStatus.ACTIVE) throw new ConflictException('Hợp đồng đã kết thúc');
     if (endDate < fromDbDate(c.startDate)) throw new BadRequestException('Ngày kết thúc trước ngày bắt đầu');
     return this.prisma.$transaction(async (tx) => {

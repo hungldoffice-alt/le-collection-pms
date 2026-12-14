@@ -54,6 +54,13 @@ export class HrController {
     return this.hrAlerts.ack(id, u);
   }
 
+  /** 14/12: sơ đồ tổ chức (văn phòng điều hành + từng cơ sở), lọc theo cơ sở người xem có quyền */
+  @Allow(VIEW, 'any')
+  @Get('org-structure')
+  orgStructure(@CurrentUser() u: AuthUser) {
+    return this.hr.orgStructure(u);
+  }
+
   @Allow(VIEW, 'any')
   @Get('sc-grades')
   grades() {
@@ -63,8 +70,8 @@ export class HrController {
   @Allow(VIEW, 'param:propertyId')
   @Sensitive()
   @Get('properties/:propertyId/employees')
-  employees(@Param('propertyId') pid: string) {
-    return this.hr.employees(pid);
+  employees(@Param('propertyId') pid: string, @CurrentUser() u: AuthUser) {
+    return this.hr.employees(pid, u);
   }
 
   @Allow([Role.MANAGER, Role.HR], 'param:propertyId')

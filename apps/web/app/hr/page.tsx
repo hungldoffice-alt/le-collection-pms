@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { ClockPolicy, PendingOt, DailyAttendance, Employee, LeaveRequestRow, LeaveType, Me, Property, RosterView, ScGrade, TimesheetView, TrainingView, WorkShift } from '@/lib/api';
+import type { ClockPolicy, PendingOt, DailyAttendance, Employee, OrgStructure, LeaveRequestRow, LeaveType, Me, Property, RosterView, ScGrade, TimesheetView, TrainingView, WorkShift } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader, Stat } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
@@ -8,7 +8,9 @@ import { LinkTabs } from '@/components/ui/link-tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { dmy } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { EmployeeForm, EmployeeStatus } from '../sc/sc-client';
+import { EmployeeForm, EmployeeOrgEdit, EmployeeStatus } from '../sc/sc-client';
+import { OrgChart } from './org-chart';
+import { deptName, levelLabel } from '@lc/shared';
 import { addDaysIso, ATT_VI, LEAVE_STATUS_VI, mondayOf, TRAINING_KIND_VI, TRAINING_RESULT_VI, vnToday, WEEKDAY } from './labels';
 import { AttendanceDialog, CompDialog, LeaveActions, LeaveDialog, LockButton, RosterGrid, ShiftDialog, TrainingDialog } from './hr-client';
 import { money } from '@/lib/format';
@@ -23,6 +25,7 @@ const TABS = [
   ['overtime', 'Tăng ca'],
   ['sop', 'Chứng chỉ SOP'],
   ['training', 'Đào tạo'],
+  ['org', 'Cơ cấu tổ chức'],
   ['staff', 'Nhân viên'],
   ['shifts', 'Ca làm việc'],
 ] as const;
@@ -44,6 +47,8 @@ export default async function HrPage({ searchParams: sp }: { searchParams: SP })
   if (!pid) return <EmptyState title="Bạn không có quyền nhân sự" description="Xem lịch ca và xin nghỉ của bạn ở mục Của tôi." action={<Link className="underline" href="/me">Mở Của tôi</Link>} />;
   const canEdit = roleAt(['MANAGER', 'HR'], pid);
   const isManager = roleAt(['MANAGER'], pid);
+  // 14/12: nhân sự văn phòng điều hành chỉ người có quyền hồ sơ nhân viên toàn chuỗi thêm, sửa (máy chủ kiểm lại)
+  const canHq = me.roles.some((r) => r.role === 'ADMIN' && r.propertyId === null) || !!me.perms?.some((p) => p.propertyId === null && p.codes.includes('HR.EMPLOYEE'));
   const tab: Tab = (TABS.some(([k]) => k === sp.tab) ? sp.tab : 'roster') as Tab;
   const today = vnToday();
   const href = (patch: Partial<SP>) => `/hr?${new URLSearchParams(Object.entries({ tab, property: pid, ...patch }).filter(([, v]) => v) as [string, string][])}`;
@@ -60,7 +65,8 @@ export default async function HrPage({ searchParams: sp }: { searchParams: SP })
       {tab === 'overtime' && <OvertimeTab pid={pid} isManager={isManager} props={props} />}
       {tab === 'sop' && <SopTab pid={pid} isManager={isManager} />}
       {tab === 'training' && <TrainingTab pid={pid} year={sp.month && /^\d{4}$/.test(sp.month) ? Number(sp.month) : Number(today.slice(0, 4))} href={href} canEdit={canEdit} />}
-      {tab === 'staff' && <StaffTab pid={pid} canEdit={canEdit} />}
+      {tab === 'org' && <OrgTab />}
+      {tab === 'staff' && <StaffTab pid={pid} canEdit={canEdit} canHq={canHq} />}
       {tab === 'shifts' && <ShiftsTab pid={pid} canEdit={canEdit} />}
     </div>
   );
@@ -206,20 +212,27 @@ async function TimesheetTab({ pid, month, href, canEdit, isManager }: { pid: str
   );
 }
 
-async function StaffTab({ pid, canEdit }: { pid: string; canEdit: boolean }) {
+/** 14/12: sơ đồ tổ chức: văn phòng điều hành theo phòng ban, mỗi cơ sở 3 cấp */
+async function OrgTab() {
+  const org = await api<OrgStructure>('/org-structure');
+  return <OrgChart org={org} />;
+}
+
+async function StaffTab({ pid, canEdit, canHq }: { pid: string; canEdit: boolean; canHq: boolean }) {
   const [emps, grades] = await Promise.all([api<Employee[]>(`/properties/${pid}/employees`), api<ScGrade[]>('/sc-grades')]);
   return (
     <div className="space-y-4">
-      {canEdit && <EmployeeForm propertyId={pid} grades={grades} />}
+      {canEdit && <EmployeeForm propertyId={pid} grades={grades} canHq={canHq} />}
       <Table>
-        <TableHeader><TableRow><TableHead>Mã</TableHead><TableHead>Họ tên</TableHead><TableHead>Bộ phận</TableHead><TableHead>Chức danh</TableHead><TableHead>Vào làm</TableHead><TableHead>Trạng thái</TableHead><TableHead /></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead>Mã</TableHead><TableHead>Họ tên</TableHead><TableHead>Cấp</TableHead><TableHead>Bộ phận</TableHead><TableHead>Chức danh</TableHead><TableHead>Vào làm</TableHead><TableHead>Trạng thái</TableHead><TableHead /></TableRow></TableHeader>
         <TableBody>
           {emps.map((e) => (
             <TableRow key={e.id}>
               <TableCell>{e.code}</TableCell>
-              <TableCell className="font-medium"><Link className="underline-offset-2 hover:underline" href={`/hr/employees/${e.id}`}>{e.fullName}</Link></TableCell>
-              <TableCell>{e.department}</TableCell>
-              <TableCell>{e.position}</TableCell>
+              <TableCell className="font-medium"><Link className="underline-offset-2 hover:underline" href={`/hr/employees/${e.id}`}>{e.fullName}</Link>{e.orgUnit === 'HQ' && <div><Badge variant="secondary">Văn phòng điều hành</Badge></div>}</TableCell>
+              <TableCell className="whitespace-nowrap">{levelLabel(e.orgUnit, e.orgLevel)}</TableCell>
+              <TableCell>{deptName(e.department)}</TableCell>
+              <TableCell>{e.position}{canEdit && (e.orgUnit !== 'HQ' || canHq) && <EmployeeOrgEdit id={e.id} unit={e.orgUnit} level={e.orgLevel} department={e.department} position={e.position} canHq={canHq} />}</TableCell>
               <TableCell>{dmy(e.startDate)}</TableCell>
               <TableCell>{canEdit ? <EmployeeStatus id={e.id} status={e.status} /> : e.status}</TableCell>
               <TableCell className="text-right"><Link className="text-sm underline-offset-2 hover:underline" href={`/hr/employees/${e.id}`}>Hồ sơ, hợp đồng</Link></TableCell>

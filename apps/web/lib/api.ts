@@ -257,7 +257,14 @@ export interface FnbCheck {
 }
 
 export interface ScGrade { id: string; code: string; name: string; coefBp: number }
-export interface Employee { id: string; code: string; fullName: string; department: string; position: string; status: 'ACTIVE' | 'ON_LEAVE' | 'SUSPENDED' | 'TERMINATED'; siEnrolled?: boolean; startDate: string; endDate: string | null; grade: ScGrade }
+export interface Employee { id: string; code: string; fullName: string; department: string; position: string; orgUnit: 'HQ' | 'PROPERTY'; orgLevel: 'EXECUTIVE' | 'MANAGER' | 'HEAD' | 'STAFF'; status: 'ACTIVE' | 'ON_LEAVE' | 'SUSPENDED' | 'TERMINATED'; siEnrolled?: boolean; startDate: string; endDate: string | null; grade: ScGrade }
+/** 14/12: sơ đồ tổ chức GET /org-structure */
+export interface OrgPerson { id: string; code: string; fullName: string; position: string; level: Employee['orgLevel']; status: Employee['status']; propertyId: string }
+export interface OrgDeptNode { code: string; name: string; heads: OrgPerson[]; staff: OrgPerson[]; total: number }
+export interface OrgStructure {
+  hq: { total: number; departments: OrgDeptNode[] } | null;
+  properties: { id: string; name: string; shortName: string | null; total: number; managers: OrgPerson[]; departments: OrgDeptNode[] }[];
+}
 export interface ScPeriodRow { id: string; month: string; status: 'DRAFT' | 'APPROVED'; pool: string; collected: string }
 export interface ScEntry { id: string; employeeId: string; coefBp: number; workDays: number; kpiBp: number; points: string; amount: string; note: string | null; workMinutes: number; absentDays: number; deptWeightBp: number; tipAmount: string; tipDirect: string; employee: { code: string; fullName: string; department: string; position: string; status: string; grade: { code: string; name: string } } }
 export interface ScPeriod extends ScPeriodRow { propertyId: string; basis: 'DAYS' | 'HOURS'; tipCollected: string; tipPool: string; tipDirect: string; retainBp: number; retained: string; totalPoints: string; approvedAt: string | null; approvedBy: string | null; computedAt: string | null; entries: ScEntry[] }
