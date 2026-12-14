@@ -171,6 +171,8 @@ services:
       # HSTS_MAX_AGE chỉ đặt khác 0 sau khi mọi máy đã vào được bằng https
       CADDY_TLS: ${CADDY_TLS:-}
       HSTS_MAX_AGE: ${HSTS_MAX_AGE:-0}
+      # Bản demo đào tạo (profile demo): tên miền phụ riêng, vd demo.pms.lecollection.vn
+      DEMO_SITE_ADDRESS: ${DEMO_SITE_ADDRESS:-http://demo.localhost}
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"
@@ -250,8 +252,105 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
+  # ---------------------------------------------------------------- BẢN DEMO ĐÀO TẠO (15/12/2026), mặc định TẮT
+  # CSDL, Redis RIÊNG (không dùng chung gì với bản thật, không đọc deploy/.env của bản thật cho API), dữ liệu mẫu, tài khoản demo theo vị trí.
+  # Không gửi gì ra ngoài (DEMO_MODE=1). Cài và làm mới mỗi đêm: deploy/demo/README.md. Bật: docker compose --profile demo up -d
+  demo-postgres:
+    logging: *default-logging
+    profiles: [demo]
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      POSTGRES_USER: lcdemo
+      POSTGRES_PASSWORD: ${DEMO_POSTGRES_PASSWORD:-lcdemo}
+      POSTGRES_DB: lcdemo
+    volumes: [demopgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U lcdemo -d lcdemo]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  demo-redis:
+    logging: *default-logging
+    profiles: [demo]
+    image: redis:7
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # migrate + dữ liệu nền; deploy/demo/reset-demo.sh chạy thêm prisma/demo-seed.ts khi API demo đã lên
+  demo-migrate:
+    logging: *default-logging
+    profiles: [demo]
+    image: lcpms-api
+    environment: &demo-db-env
+      TZ: Asia/Ho_Chi_Minh
+      NODE_ENV: production
+      DEMO_MODE: "1"
+      DATABASE_URL: postgresql://lcdemo:${DEMO_POSTGRES_PASSWORD:-lcdemo}@demo-postgres:5432/lcdemo
+      SEED_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      DEMO_API_URL: http://demo-api:4000/api
+      DEMO_DAYS: ${DEMO_DAYS:-14}
+    working_dir: /app/packages/db
+    command: [sh, -c, "node_modules/.bin/prisma migrate deploy && node_modules/.bin/tsx prisma/seed.ts"]
+    depends_on:
+      demo-postgres: { condition: service_healthy }
+    restart: "no"
+
+  demo-api:
+    logging: *default-logging
+    profiles: [demo]
+    image: lcpms-api
+    restart: unless-stopped
+    init: true
+    # KHÔNG env_file .env: bản demo không nhận khoá, mật khẩu, tài khoản ngân hàng, email của bản thật
+    environment:
+      <<: *demo-db-env
+      REDIS_URL: redis://demo-redis:6379
+      API_PORT: "4000"
+      TRUST_PROXY: "1"
+      JWT_SECRET: ${DEMO_JWT_SECRET:-}
+      GUEST_PII_ENC_KEY: ${DEMO_PII_ENC_KEY:-}
+      PUBLIC_WEB_URL: ${DEMO_PUBLIC_URL:-http://demo.localhost}
+      WEB_ORIGIN: ${DEMO_PUBLIC_URL:-http://demo.localhost}
+      APP_VERSION: ${APP_VERSION:-}
+      CONTINGENCY_DISABLED: "1"
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
+    depends_on:
+      demo-migrate: { condition: service_completed_successfully }
+      demo-redis: { condition: service_healthy }
+
+  demo-web:
+    logging: *default-logging
+    profiles: [demo]
+    image: lcpms-web
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      NODE_ENV: production
+      INTERNAL_API_URL: http://demo-api:4000/api
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+      DEMO_MODE: "1"
+      DEMO_RESET_HOUR: ${DEMO_RESET_HOUR:-3}
+      # Để trống = trang đăng nhập không in mật khẩu chung (người hướng dẫn tự cấp)
+      DEMO_PUBLIC_PASSWORD: ${DEMO_PUBLIC_PASSWORD:-}
+    depends_on:
+      demo-api: { condition: service_healthy }
+
 volumes:
   pgdata: {}
   redisdata: {}
   caddydata: {}
   caddyconfig: {}
+  demopgdata: {}

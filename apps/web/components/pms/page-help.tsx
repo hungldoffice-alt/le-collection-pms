@@ -1,14 +1,17 @@
 'use client';
 import * as React from 'react';
 import { usePathname } from 'next/navigation';
-import { CircleHelp } from 'lucide-react';
+import Link from 'next/link';
+import { CircleHelp, GraduationCap } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { helpFor } from '@/lib/help';
+import { lessonsFor } from '@/lib/getting-started';
 
 /** Nút "?" cạnh tiêu đề trang: mở hướng dẫn ngắn của đúng màn hình đang xem (phím tắt Shift+?) */
 export function PageHelpButton() {
   const pathname = usePathname();
   const help = helpFor(pathname ?? '/');
+  const lessons = lessonsFor(pathname ?? '/');
   const [open, setOpen] = React.useState(false);
   React.useEffect(() => {
     if (!help) return;
@@ -45,6 +48,21 @@ export function PageHelpButton() {
           <section className="space-y-2">
             <h3 className="text-sm font-medium">Lưu ý</h3>
             <ul className="list-disc space-y-1.5 pl-5 text-[15px] text-muted-foreground">{help.tips.map((s) => <li key={s}>{s}</li>)}</ul>
+          </section>
+        ) : null}
+        {lessons.length ? (
+          <section className="space-y-2 border-t pt-3">
+            <h3 className="text-sm font-medium">Học bài này</h3>
+            <ul className="space-y-1">
+              {lessons.map((l) => (
+                <li key={l.code}>
+                  <Link href={`/start#${l.code}`} onClick={() => setOpen(false)} className="inline-flex min-h-11 items-center gap-2 text-[15px] font-medium text-primary underline-offset-4 hover:underline">
+                    <GraduationCap className="size-4" aria-hidden />
+                    Bài {l.code}: {l.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </section>
         ) : null}
       </DialogContent>

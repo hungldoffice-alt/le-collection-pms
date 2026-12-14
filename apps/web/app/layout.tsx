@@ -22,6 +22,7 @@ import { PwaRegister } from '@/components/pms/pwa';
 import { SessionSync } from '@/components/pms/session-sync';
 import { WhatsNew } from '@/components/pms/whats-new';
 import { MaintenanceBanner } from '@/components/pms/maintenance-banner';
+import { DemoBanner, demoMode } from '@/components/pms/demo-banner';
 import { maintenanceStatusAction } from './shell-actions';
 import { LATEST_RELEASE, unseen } from '@/lib/release-notes';
 // Quy chuẩn thương hiệu 2.0: chỉ Montserrat (SemiBold 600 tiêu đề, Medium 500 nhãn, Regular 400 nội dung, Bold 700 số điện thoại).
@@ -82,6 +83,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Nhân viên: không thanh bên, thanh phân hệ ngang, thanh đáy; mở việc từ màn hình chính dạng ô lớn
   const staff = isStaffView(full);
   const nav = !!user && !staff;
+  const demo = demoMode();
   return (
     <html lang="vi">
       <body className="min-h-dvh" data-sidebar={nav ? (collapsed ? 'collapsed' : 'open') : undefined} data-staff={staff ? '' : undefined}>
@@ -95,6 +97,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {user && <UnsavedGuard />}
           {user && fresh.length > 0 && <WhatsNew notes={fresh} latest={LATEST_RELEASE} />}
           <header className="sticky top-0 z-40 border-b border-border bg-white/80 pt-[env(safe-area-inset-top)] text-foreground backdrop-blur-md print:hidden">
+            {demo && <DemoBanner />}
             <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-2 sm:px-4">
               <Link href="/" className="mr-1 flex shrink-0 items-center gap-2 lg:w-[13.5rem]">
                 <BrandMark tone="tri" className="h-9" />
