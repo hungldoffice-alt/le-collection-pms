@@ -125,7 +125,7 @@ export function AssignClient({ propertyId, rooms, staff }: { propertyId: string;
       {shown.length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Không có phòng nào trong bộ lọc này.</p>}
 
       {allowed && sel.size > 0 && (
-        <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-40 border-t border-border bg-white/80 px-4 py-3 backdrop-blur-md lg:sticky lg:inset-x-auto lg:bottom-4 lg:rounded-xl lg:border lg:shadow-float">
+        <div className="fixed inset-x-0 bottom-[calc(var(--lc-bottom-nav)+env(safe-area-inset-bottom))] z-40 border-t border-border bg-white/80 px-4 py-3 backdrop-blur-md lg:sticky lg:inset-x-auto lg:bottom-4 lg:rounded-xl lg:border lg:shadow-float">
           <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-2">
             <span className="text-sm font-medium"><span className="tabular-nums">{sel.size}</span> phòng đã chọn</span>
             <select value={to} onChange={(e) => setTo(e.target.value)} aria-label="Giao cho" className="h-11 min-w-0 flex-1 rounded-md border border-input bg-secondary px-3 text-base lg:text-[15px]">

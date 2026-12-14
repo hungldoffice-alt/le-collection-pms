@@ -27,7 +27,7 @@ export function PageHeader({ title, description, actions, meta, className }: { t
  */
 export function ActionBar({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn('fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 flex gap-2 border-t bg-card/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80 [&>*]:flex-1', 'sm:static sm:z-auto sm:justify-end sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none sm:[&>*]:flex-none', className)}>
+    <div className={cn('fixed inset-x-0 bottom-[calc(var(--lc-bottom-nav)+env(safe-area-inset-bottom))] z-30 flex gap-2 border-t bg-card/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80 [&>*]:flex-1', 'sm:static sm:z-auto sm:justify-end sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none sm:[&>*]:flex-none', className)}>
       {children}
     </div>
   );

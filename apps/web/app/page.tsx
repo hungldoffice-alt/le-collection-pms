@@ -9,7 +9,8 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { type Dashboard, type InboxItem, type Me, type Property } from '@/lib/api';
 import { redirect } from 'next/navigation';
-import { canSee, homeFor, NAV_MODULES, visibleModules } from '@/lib/modules';
+import { canSee, homeFor, isStaffView, NAV_MODULES, visibleModules } from '@/lib/modules';
+import { StaffHome } from './staff-home';
 import { PROPERTY_COOKIE } from '@/lib/property-pages';
 import { dmy, vndShort } from '@/lib/format';
 import { api } from '@/lib/server-api';
@@ -23,7 +24,8 @@ export default async function Home() {
   let props: Property[] = [];
   let err = '';
   const me = await api<Me>('/auth/me').catch(() => null);
-  // Nhân viên tác nghiệp vào thẳng trang chủ phân hệ của mình; quản lý, quản trị ở lại trang tổng quan
+  // Nhân viên tác nghiệp: màn hình chính dạng ô lớn theo phân hệ và quyền (không thanh menu); quản lý, quản trị ở lại trang tổng quan
+  if (me && isStaffView(me)) return <StaffHome me={me} />;
   const home = homeFor(me);
   if (home) redirect(home);
   const chain = !!me?.roles.some((r) => r.propertyId === null);
