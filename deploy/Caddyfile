@@ -44,4 +44,11 @@
 		Strict-Transport-Security "max-age={$HSTS_MAX_AGE:0}"
 		-Server
 	}
+	# Kiểm toán 14/12/2026: chống nhúng trang PMS vào trang lạ (clickjacking). Xem trước bản in là iframe cùng địa chỉ nên vẫn chạy.
+	# Trang đặt phòng công khai /book để ngỏ, phòng khi website khách sạn nhúng khung đặt phòng.
+	@noframe not path /book /book/*
+	header @noframe {
+		X-Frame-Options SAMEORIGIN
+		Content-Security-Policy "frame-ancestors 'self'"
+	}
 }

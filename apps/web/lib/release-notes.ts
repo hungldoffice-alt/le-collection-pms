@@ -26,6 +26,16 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-73',
+    date: '2026-12-14',
+    title: 'Kiểm toán trước khi làm mới dữ liệu',
+    prs: 'Kiểm toán 14/12',
+    items: [
+      { kind: 'Thay đổi', text: 'Mở một màn hình mà tài khoản chưa được cấp quyền giờ hiện thông báo "Không mở được trang này" kèm nút về màn hình chính, thay cho trang trắng báo lỗi.' },
+      { kind: 'Lưu ý', text: 'Tài khoản có quyền quản lý tài khoản nhưng không phải quản trị toàn chuỗi không tự đổi vai trò, chức danh của chính mình và không sửa quyền của chức danh mình đang giữ. Cần đổi thì nhờ quản trị toàn chuỗi.', roles: [MG] },
+    ],
+  },
+  {
     id: '2026-12-12-72',
     date: '2026-12-14',
     title: 'Màn hình chính mới cho nhân viên',

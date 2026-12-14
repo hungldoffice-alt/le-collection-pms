@@ -95,6 +95,7 @@ export class AccessService implements OnModuleInit {
     if (!before) throw new NotFoundException('Không có chức danh');
     this.checkGrant(u, before.roles);
     if (d.roles) this.checkGrant(u, d.roles);
+    await this.checkNotOwnPosition(u, id);
     return this.prisma.$transaction(async (tx) => {
       const p = await tx.position.update({ where: { id }, data: { name: d.name?.trim(), department: d.department?.trim(), roles: d.roles, perms: d.perms ? this.cleanPerms(d.perms) : undefined, isActive: d.isActive, note: d.note, updatedBy: u.username } });
       const added = p.perms.filter((c) => !before.perms.includes(c));
@@ -161,6 +162,7 @@ export class AccessService implements OnModuleInit {
     if (!before) throw new NotFoundException('Không có tài khoản');
     this.checkTarget(actor, before.roles);
     if (id === actor.id && d.isActive === false) throw new BadRequestException('Không tự khoá tài khoản của mình');
+    if (d.roles) this.checkNotSelf(actor, id);
     if (d.roles) {
       await this.checkProps(d.roles.map((r) => r.propertyId ?? null));
       this.checkGrant(actor, d.roles.map((r) => r.role));
@@ -183,6 +185,7 @@ export class AccessService implements OnModuleInit {
     const before = await this.prisma.user.findUnique({ where: { id }, include: { roles: true, positions: { include: { position: true } } } });
     if (!before) throw new NotFoundException('Không có tài khoản');
     this.checkTarget(actor, before.roles);
+    this.checkNotSelf(actor, id);
     await this.checkProps(positions.map((p) => p.propertyId ?? null));
     await this.checkPositions(actor, positions.map((p) => p.positionId));
     const key = (p: { positionId: string; propertyId?: string | null }) => `${p.positionId}|${p.propertyId ?? ''}`;
@@ -254,6 +257,18 @@ export class AccessService implements OnModuleInit {
   /** ... và không được sửa tài khoản quản trị */
   private checkTarget(actor: AuthUser, targetRoles: { role: Role }[]) {
     if (targetRoles.some((r) => r.role === Role.ADMIN) && !isAdmin(actor)) throw new ForbiddenException('Chỉ quản trị toàn chuỗi được sửa tài khoản quản trị');
+  }
+  /**
+   * Kiểm toán 14/12/2026: người giữ quyền SYS.USER mà không phải quản trị toàn chuỗi (vd Trưởng CNTT) không tự đổi vai trò /
+   * chức danh của chính mình, cũng không sửa quyền của chức danh mình đang giữ: tránh tự cấp thêm quyền tài chính, lương, giấy tờ khách.
+   */
+  private checkNotSelf(actor: AuthUser, targetId: string) {
+    if (targetId === actor.id && !isAdmin(actor)) throw new ForbiddenException('Không tự đổi vai trò / chức danh của chính mình: nhờ quản trị toàn chuỗi');
+  }
+  private async checkNotOwnPosition(actor: AuthUser, positionId: string) {
+    if (isAdmin(actor)) return;
+    const own = await this.prisma.userPosition.count({ where: { userId: actor.id, positionId } });
+    if (own) throw new ForbiddenException('Không sửa chức danh mình đang giữ: nhờ quản trị toàn chuỗi');
   }
   private async checkPositions(actor: AuthUser, ids: string[]) {
     if (!ids.length) return;
