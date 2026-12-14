@@ -42,6 +42,11 @@
 - Excel chuẩn `apps/api/src/common/xlsx.ts` `tableToXlsx(table, meta)`: dòng công ty + MST, cơ sở, TÊN BÁO CÁO, mô tả kỳ,
   "Xuất lúc … · người xuất", hàng tiêu đề cột nền xanh cố định + bộ lọc, ngày là ngày thật định dạng dd/mm/yyyy, tiền #,##0,
   dòng tổng in đậm, in ngang/dọc vừa khổ A4, lặp tiêu đề cột mỗi trang, chân trang "Trang &P/&N".
+- Logo trên Excel: hàng 1 riêng (cao 44 pt) đặt logo ngang trong suốt của cơ sở `meta.propertyId` (toàn chuỗi hoặc cơ sở chưa có
+  logo → Le Collection; `propertyId: false` → không logo). Excel không nhận SVG nên logo là PNG base64 trong
+  `common/export-logos.generated.ts`, sinh từ `apps/web/public/brand/<key>-ngang-sang.svg` bằng `node scripts/gen-export-logos.mjs`
+  (cần Playwright). Đổi logo hoặc thêm cơ sở có logo riêng: chép SVG vào public/brand, thêm vào `KEYS` trong script rồi chạy lại.
+- CSV không chèn logo hay dòng tiêu đề (để MISA, HTKK, ngân hàng đọc được); tên file đã có mã cơ sở.
 - `ExportService.send(res, user, format, spec)` (`common/export.service.ts`): `format=xlsx` → Excel chuẩn, còn lại → CSV (giữ tên file cũ).
   Mọi lần tải ghi nhật ký `export.download`.
 - Tên file Excel: `MODULE_COSO_yyyymmdd.xlsx` (`exportFilename`), vd `SO_CAI_111_LE_GARDEN_20261231.xlsx`, toàn chuỗi = `TOAN_CHUOI`.
