@@ -3,7 +3,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, UploadedFile,
 import { Role } from '@lc/db';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
-import { AssignDto, DepartureCheckDto, OutOfOrderDto, SetHkStatusDto } from './dto';
+import { AssignDto, DepartureCheckDto, MinibarPostDto, OutOfOrderDto, SetHkStatusDto } from './dto';
 import { HousekeepingService } from './housekeeping.service';
 import { uploadInterceptor } from '../media/media.controller';
 
@@ -57,6 +57,21 @@ export class HousekeepingController {
   @Perm('HK.STATUS|HK.CHECKOUT.INSPECT')
   departureCheck(@Param('id', ParseUUIDPipe) id: string, @Body() dto: DepartureCheckDto, @CurrentUser() u: AuthUser) {
     return this.hk.departureCheck(id, dto, u);
+  }
+
+  /** Ghi minibar khi khách đang ở: phòng đang có khách và món hay ghi gần đây */
+  @Allow(HK, 'param:propertyId')
+  @Get('properties/:propertyId/minibar')
+  minibarRooms(@Param('propertyId') propertyId: string) {
+    return this.hk.minibarRooms(propertyId);
+  }
+
+  /** Ghi minibar vào folio khách đang ở (đi qua định tuyến folio như kiểm phòng trả) */
+  @Allow(HK, 'reservation')
+  @Post('reservations/:id/minibar')
+  @Perm('HK.MINIBAR|HK.CHECKOUT.INSPECT|CH.POST')
+  postMinibar(@Param('id', ParseUUIDPipe) id: string, @Body() dto: MinibarPostDto, @CurrentUser() u: AuthUser) {
+    return this.hk.postMinibar(id, dto, u);
   }
 
   @Allow(HK, 'room')

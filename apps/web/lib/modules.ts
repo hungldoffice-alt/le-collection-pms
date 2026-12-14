@@ -1,4 +1,4 @@
-import { EyeOff, Sparkles, Ship, HardHat, Inbox, ClipboardSignature, Repeat2, Grid3x3, FileSignature, WashingMachine, Hourglass, Droplets, Shuffle, ChartPie, FileLock2, Link2, BadgeAlert, BookLock, CalendarClock, Shirt, Award, HeartPulse, Network, ListOrdered, CookingPot, Coffee, ShoppingBasket, Fingerprint, Workflow, ClipboardCheck, PhoneCall, Shrink, Fuel, PiggyBank, ArrowLeftRight, Percent, Radar, SearchCheck, Split, Zap, BarChart3, Wrench, Sunrise, Target, AlarmClock, FileOutput, Hammer, NotebookPen, ShieldPlus, Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
+import { EyeOff, Wine, Sparkles, Ship, HardHat, Inbox, ClipboardSignature, Repeat2, Grid3x3, FileSignature, WashingMachine, Hourglass, Droplets, Shuffle, ChartPie, FileLock2, Link2, BadgeAlert, BookLock, CalendarClock, Shirt, Award, HeartPulse, Network, ListOrdered, CookingPot, Coffee, ShoppingBasket, Fingerprint, Workflow, ClipboardCheck, PhoneCall, Shrink, Fuel, PiggyBank, ArrowLeftRight, Percent, Radar, SearchCheck, Split, Zap, BarChart3, Wrench, Sunrise, Target, AlarmClock, FileOutput, Hammer, NotebookPen, ShieldPlus, Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
 import { permImplies } from './perm';
 import type { Me } from './api';
 
@@ -42,6 +42,7 @@ export const NAV_MODULES: NavModule[] = [
     items: [
       { href: '/ws/fo', label: 'Trang chủ', icon: House, roles: [FO, MG, VW] },
       { href: '/front-desk', label: 'Quầy lễ tân', icon: LampDesk, roles: [FO, MG, AC] },
+      { href: '/hk/minibar', label: 'Ghi minibar khách đang ở', icon: Wine, roles: [FO, MG] },
       { href: '/tape-chart', label: 'Lịch phòng', icon: ChartGantt, roles: [FO, MG, HK, AC, SA, VW] },
       { href: '/reservations', label: 'Đặt phòng', icon: CalendarCheck, roles: [FO, MG, SA, AC, VW] },
       { href: '/no-show-risk', label: 'Khách có thể không đến', icon: PhoneCall, roles: [FO, MG, SA], perm: 'FO.RES.RECONFIRM' },
@@ -75,6 +76,7 @@ export const NAV_MODULES: NavModule[] = [
     items: [
       { href: '/ws/hk', label: 'Trang chủ', icon: House, roles: [HK, FO, MG] },
       { href: '/hk', label: 'Buồng phòng', icon: BrushCleaning, roles: [HK, FO, MG] },
+      { href: '/hk/minibar', label: 'Ghi minibar khách đang ở', icon: Wine, roles: [HK, FO, MG] },
       { href: '/hk/linen', label: 'Giao nhận đồ vải', icon: Luggage, roles: [HK, MG] },
       { href: '/laundry', label: 'Xưởng giặt: đồ khách, khách sỉ, đồ vải nội bộ', icon: WashingMachine, roles: [HK, MG, FO, ST, AC] },
       { href: '/hk/linen/par', label: 'Tồn, định mức đồ vải', icon: Shirt, roles: [HK, MG, AC, ST] },

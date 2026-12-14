@@ -26,12 +26,23 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-12-64',
+    id: '2026-12-12-66',
     date: '2026-12-14',
     title: 'Trang Chính sách che dữ liệu cá nhân',
     prs: 'Chính sách che dữ liệu cá nhân',
     items: [
       { kind: 'Mới', text: 'Hệ thống > Chính sách che dữ liệu cá nhân: xem chức danh nào thấy đầy đủ số CCCD, hộ chiếu của khách, chức danh nào chỉ thấy 4 số cuối, ở từng màn hình (hồ sơ khách, khai báo lưu trú, dữ liệu cá nhân, tranh chấp thẻ, hồ sơ nhân viên). Bảng tính từ quyền đang cấp, sửa quyền ở trang Chức danh, phân quyền.', roles: [MG] },
+    ],
+  },
+  {
+    id: '2026-12-12-65',
+    date: '2026-12-14',
+    title: 'Ghi minibar khi khách đang ở',
+    prs: 'Ghi minibar khách đang ở',
+    items: [
+      { kind: 'Mới', text: 'Màn hình Ghi minibar (Buồng phòng, và trong menu Lễ tân): chọn phòng đang có khách, bấm món hay dùng hoặc nhập món mới với đơn giá, chỉnh số lượng, rồi ghi một lần vào folio. Trước đây minibar chỉ ghi được lúc kiểm phòng khách trả.', roles: [HK, FO, MG] },
+      { kind: 'Lưu ý', text: 'Khoản minibar đi theo định tuyến folio của đặt phòng như lúc kiểm phòng trả: khách đoàn có quy tắc chuyển mọi khoản thì vào folio tổng, đặt phòng có quy tắc chuyển minibar thì vào folio đích.', roles: [FO, MG, AC] },
+      { kind: 'Lưu ý', text: 'Bấm ghi hai lần hoặc mạng gửi lại không bị ghi trùng. Ghi nhầm thì lễ tân huỷ dòng trên folio trong ngày như các khoản khác.', roles: [HK, FO, MG] },
     ],
   },
   {

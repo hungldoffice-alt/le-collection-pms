@@ -56,6 +56,7 @@ export default async function FrontDesk({ searchParams }: { searchParams: { prop
           <>
             <Link className={buttonVariants({ variant: 'outline' })} href={`/reservations?property=${pid}`}><Search className="size-4" />Tìm đặt phòng</Link>
             <Link className={buttonVariants({ variant: 'outline' })} href={`/reservations/new?property=${pid}&walkIn=1`}>Khách vãng lai</Link>
+            <Link className={buttonVariants({ variant: 'outline' })} href={`/hk/minibar?property=${pid}`}>Ghi minibar</Link>
             <Link className={buttonVariants()} href={`/reservations/new?property=${pid}`}><Plus className="size-4" />Đặt phòng mới</Link>
           </>
         }
