@@ -9,6 +9,9 @@ import { Properties } from './collections/Properties';
 import { RoomTypes } from './collections/RoomTypes';
 import { Treatments } from './collections/Treatments';
 import { Pages } from './collections/Pages';
+import { Offers } from './collections/Offers';
+import { Posts } from './collections/Posts';
+import { Jobs } from './collections/Jobs';
 import { SiteSettings } from './globals/SiteSettings';
 import { LOCALES, DEFAULT_LOCALE } from './lib/locales';
 
@@ -22,7 +25,7 @@ export default buildConfig({
   serverURL: process.env.SITE_URL || '',
   secret: process.env.PAYLOAD_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'dev-only-payload-secret-change-me'),
   admin: { user: Users.slug, meta: { titleSuffix: ' · Le Collection CMS' }, importMap: { baseDir: dirname } },
-  collections: [Properties, RoomTypes, Treatments, Pages, Media, Users],
+  collections: [Properties, RoomTypes, Treatments, Pages, Offers, Posts, Jobs, Media, Users],
   globals: [SiteSettings],
   localization: {
     locales: LOCALES.map((code) => ({ code, label: { vi: 'Tiếng Việt', en: 'English', ko: '한국어', zh: '中文' }[code] })),

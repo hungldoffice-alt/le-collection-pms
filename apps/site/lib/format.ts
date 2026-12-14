@@ -13,3 +13,12 @@ export function bookingUrl(opts: { property?: string; locale: Locale; source?: s
   if (opts.property) q.set('property', opts.property);
   return `${base}/book?${q.toString()}`;
 }
+
+/** Ngày theo quy chuẩn: 11/12/2026 (Việt) / 11 Dec 2026 (Anh) / định dạng địa phương (Hàn, Trung). */
+export function formatDate(iso: string, locale: Locale): string {
+  const d = new Date(iso.slice(0, 10) + 'T00:00:00Z');
+  if (Number.isNaN(d.getTime())) return iso;
+  if (locale === 'vi') return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+  const tag = locale === 'en' ? 'en-GB' : locale === 'ko' ? 'ko-KR' : 'zh-CN';
+  return new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d);
+}

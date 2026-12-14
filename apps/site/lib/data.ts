@@ -98,3 +98,43 @@ export async function getPage(slug: string, locale: Locale): Promise<PageView | 
   if (!def) return null;
   return { slug, title: def.title[locale], intro: def.intro[locale], sections: def.sections.map((x) => ({ heading: x.h[locale], body: x.body[locale] })), list: def.list };
 }
+
+export type OfferView = { slug: string; title: string; summary: string; conditions: string; validUntil?: string; image?: string };
+export type PostView = { slug: string; title: string; excerpt: string; body: string; cover?: string; publishedAt: string };
+export type JobView = { id: string; title: string; summary: string; closesAt?: string; applyEmail: string; property?: string };
+
+const approved = { status: { equals: 'approved' } } as const;
+
+/** Ưu đãi đã duyệt còn hạn. Không có ưu đãi thì trả rỗng: trang chỉ nêu quyền lợi có thật, không tự bịa ưu đãi. */
+export async function getOffers(locale: Locale): Promise<OfferView[]> {
+  const p = await cms();
+  if (!p) return [];
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const r = await p.find({ collection: 'offers', locale, where: { and: [approved, { or: [{ validUntil: { exists: false } }, { validUntil: { greater_than_equal: today } }] }] }, sort: 'order', limit: 50, depth: 1 });
+    return r.docs.map((d) => ({ slug: d.slug, title: d.title, summary: d.summary, conditions: d.conditions ?? '', validUntil: d.validUntil?.slice(0, 10), image: mediaUrl(d.image as MediaDoc) }));
+  } catch { return []; }
+}
+
+export async function getPosts(locale: Locale): Promise<PostView[]> {
+  const p = await cms();
+  if (!p) return [];
+  try {
+    const r = await p.find({ collection: 'posts', locale, where: approved, sort: '-publishedAt', limit: 60, depth: 1 });
+    return r.docs.map((d) => ({ slug: d.slug, title: d.title, excerpt: d.excerpt ?? '', body: d.body, cover: mediaUrl(d.cover as MediaDoc), publishedAt: String(d.publishedAt).slice(0, 10) }));
+  } catch { return []; }
+}
+
+export async function getPost(slug: string, locale: Locale): Promise<PostView | null> {
+  return (await getPosts(locale)).find((x) => x.slug === slug) ?? null;
+}
+
+export async function getJobs(locale: Locale): Promise<JobView[]> {
+  const p = await cms();
+  if (!p) return [];
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const r = await p.find({ collection: 'jobs', locale, where: { and: [approved, { or: [{ closesAt: { exists: false } }, { closesAt: { greater_than_equal: today } }] }] }, limit: 50, depth: 1 });
+    return r.docs.map((d) => ({ id: String(d.id), title: d.title, summary: d.summary, closesAt: d.closesAt?.slice(0, 10), applyEmail: d.applyEmail ?? 'booking@lecollection.vn', property: typeof d.property === 'object' && d.property ? d.property.name : undefined }));
+  } catch { return []; }
+}

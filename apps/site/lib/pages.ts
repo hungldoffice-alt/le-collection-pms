@@ -4,6 +4,7 @@
  * Nội dung pháp lý cần bộ phận pháp chế đọc lại trước khi chạy thật.
  */
 import type { L10n } from './content';
+import { MORE_PAGES } from './pages-more';
 
 export type InfoSection = { h: L10n; body: L10n };
 export type InfoPage = {
@@ -243,4 +244,6 @@ export const PAGES: InfoPage[] = [
   },
 ];
 
-export const findPage = (slug: string) => PAGES.find((p) => p.slug === slug) ?? null;
+/** Toàn bộ trang mặc định (phần 3 + phần 4) */
+export const ALL_PAGES: InfoPage[] = [...PAGES, ...MORE_PAGES];
+export const findPage = (slug: string) => ALL_PAGES.find((p) => p.slug === slug) ?? null;

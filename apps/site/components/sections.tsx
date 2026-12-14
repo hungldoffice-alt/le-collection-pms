@@ -4,6 +4,9 @@ import type { Locale } from '@/lib/locales';
 import { t } from '@/lib/i18n';
 import { COMPANY } from '@/lib/content';
 import type { PropertyView } from '@/lib/data';
+import { findPage } from '@/lib/pages';
+
+const MORE_LINKS = ['ve-chung-toi', 'uu-dai', 'le-circle', 'phieu-qua', 'cam-nang', 'diem-den', 'su-kien', 'doi-tac', 'bao-chi', 'tuyen-dung', 'lien-he'];
 
 /** Khối "đặc quyền đặt trực tiếp": chỉ ghi quyền lợi có thật (đã kiểm 15/12/2026). */
 export function Perks({ locale }: { locale: Locale }) {
@@ -173,6 +176,9 @@ export function Footer({ locale, properties }: { locale: Locale; properties: Pro
             </div>
           </div>
         </div>
+        <nav aria-label="Le Collection" className="flex flex-wrap gap-x-5 gap-y-2 border-b border-white/15 py-5 text-xs text-creamBg/80">
+          {MORE_LINKS.map((slug) => <Link key={slug} href={`/${locale}/${slug}`} className="hover:text-bisque">{findPage(slug)!.title[locale]}</Link>)}
+        </nav>
         <div className="flex flex-col items-center justify-between gap-3 pt-6 text-[11px] text-creamBg/65 sm:flex-row">
           <p>© {new Date().getFullYear()} Le Collection (lecollection.vn). {t(locale, 'footer_rights')}</p>
           <p className="flex items-center gap-1.5">{t(locale, 'footer_support')}: <a href={`tel:${COMPANY.phoneTel}`} className="inline-flex items-center gap-1.5 hover:text-bisque"><Phone className="h-3.5 w-3.5 text-bisque" />{COMPANY.phone}</a><ZaloWhatsApp size="sm" /></p>

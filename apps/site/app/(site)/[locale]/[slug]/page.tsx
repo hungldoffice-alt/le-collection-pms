@@ -2,15 +2,16 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { LOCALES, isLocale } from '@/lib/locales';
 import { PROPERTIES } from '@/lib/content';
-import { PAGES } from '@/lib/pages';
-import { getPage, getProperties, getProperty, getRoomTypes, getTreatments } from '@/lib/data';
+import { ALL_PAGES } from '@/lib/pages';
+import { getJobs, getOffers, getPage, getPosts, getProperties, getProperty, getRoomTypes, getTreatments } from '@/lib/data';
+import { JobList, OfferList, PostList } from '@/components/listings';
 import { PropertyPage } from '@/components/property-page';
 import { InfoPage } from '@/components/info-page';
 
 export const revalidate = 300;
 export const dynamicParams = true;
 export const generateStaticParams = () =>
-  LOCALES.flatMap((locale) => [...PROPERTIES.map((p) => p.slug), ...PAGES.map((p) => p.slug)].map((slug) => ({ locale, slug })));
+  LOCALES.flatMap((locale) => [...PROPERTIES.map((p) => p.slug), ...ALL_PAGES.map((p) => p.slug)].map((slug) => ({ locale, slug })));
 
 type P = { params: Promise<{ locale: string; slug: string }> };
 const alternates = (locale: string, slug: string) => ({ canonical: `/${locale}/${slug}`, languages: Object.fromEntries(LOCALES.map((l) => [l, `/${l}/${slug}`])) });
@@ -35,5 +36,10 @@ export default async function SlugPage({ params }: P) {
   }
   const page = await getPage(slug, locale);
   if (!page) notFound();
-  return <InfoPage locale={locale} page={page} />;
+  const list =
+    page.list === 'offers' ? <OfferList locale={locale} offers={await getOffers(locale)} />
+    : page.list === 'posts' ? <PostList locale={locale} posts={await getPosts(locale)} />
+    : page.list === 'jobs' ? <JobList locale={locale} jobs={await getJobs(locale)} />
+    : null;
+  return <InfoPage locale={locale} page={page}>{list}</InfoPage>;
 }
