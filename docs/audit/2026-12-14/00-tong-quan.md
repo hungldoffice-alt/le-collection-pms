@@ -34,6 +34,7 @@ Trước khi làm mới cơ sở dữ liệu (xoá dữ liệu thử, bắt đ�
 | [03-phan-quyen.md](03-phan-quyen.md) | Phân quyền, quét route, kiểm soát hai người |
 | [04-ke-toan-nghiep-vu.md](04-ke-toan-nghiep-vu.md) | Toàn vẹn sổ sách, nghiệp vụ, dữ liệu mẫu |
 | [05-cau-hinh-may-hungld.md](05-cau-hinh-may-hungld.md) | Biến môi trường máy HUNGLD (chỉ đọc) |
+| [07-checklist-du-lieu-va-golive.md](07-checklist-du-lieu-va-golive.md) | Checklist dữ liệu cần bổ sung và công việc go-live |
 | [06-ke-hoach-lam-moi-csdl.md](06-ke-hoach-lam-moi-csdl.md) | Các bước làm mới CSDL an toàn |
 | trang-loi-thieu-quyen.png | Ảnh trang thông báo mới khi thiếu quyền |
 
