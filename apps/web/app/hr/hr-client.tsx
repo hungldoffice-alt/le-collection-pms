@@ -264,12 +264,12 @@ export function ProfileForm({ emp, canEdit }: { emp: EmployeeProfile; canEdit: b
 
 export function ContractDialog({ employeeId }: { employeeId: string }) {
   const [open, setOpen] = useState(false);
-  const blank = { contractNo: '', type: 'FIXED_TERM', startDate: '', endDate: '', baseSalary: '', insuranceSalary: '', workDaysPerMonth: '26', note: '' };
+  const blank = { contractNo: '', type: 'FIXED_TERM', startDate: '', endDate: '', baseSalary: '', insuranceSalary: '', workDaysPerMonth: '26', payBasis: 'MONTHLY', note: '' };
   const [f, setF] = useState(blank);
   const [allow, setAllow] = useState<Allowance[]>([]);
   const { go, pending, note } = useAct();
   const ok = f.contractNo && f.startDate && f.baseSalary && f.insuranceSalary && (f.type === 'INDEFINITE' || f.endDate) && allow.every((a) => a.code && a.name && a.amount);
-  const submit = () => go(() => createContract(employeeId, { contractNo: f.contractNo, type: f.type, startDate: f.startDate, ...(f.endDate && f.type !== 'INDEFINITE' ? { endDate: f.endDate } : {}), baseSalary: f.baseSalary, insuranceSalary: f.insuranceSalary, workDaysPerMonth: Number(f.workDaysPerMonth || 26), allowances: allow, ...(f.note ? { note: f.note } : {}) }), () => { setOpen(false); setF(blank); setAllow([]); });
+  const submit = () => go(() => createContract(employeeId, { contractNo: f.contractNo, type: f.type, startDate: f.startDate, ...(f.endDate && f.type !== 'INDEFINITE' ? { endDate: f.endDate } : {}), baseSalary: f.baseSalary, insuranceSalary: f.insuranceSalary, workDaysPerMonth: Number(f.workDaysPerMonth || 26), payBasis: f.payBasis, allowances: allow, ...(f.note ? { note: f.note } : {}) }), () => { setOpen(false); setF(blank); setAllow([]); });
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger className={ui.primary}>Thêm hợp đồng</DialogTrigger>
@@ -280,7 +280,8 @@ export function ContractDialog({ employeeId }: { employeeId: string }) {
           <label className="space-y-1">Loại<select className={ui.input} value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>{Object.entries(CONTRACT_VI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <label className="space-y-1">Ngày bắt đầu<DateInput className={ui.input} value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></label>
           {f.type !== 'INDEFINITE' && <label className="space-y-1">Ngày kết thúc<DateInput className={ui.input} value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></label>}
-          <label className="space-y-1">Lương cơ bản (đ/tháng)<input className={ui.input} inputMode="numeric" value={f.baseSalary} onChange={(e) => setF({ ...f, baseSalary: digits(e.target.value) })} /></label>
+          <label className="space-y-1">Cách trả lương<select className={ui.input} value={f.payBasis} onChange={(e) => setF({ ...f, payBasis: e.target.value })}><option value="MONTHLY">Lương tháng (chia công chuẩn)</option><option value="DAILY">Công nhật (đơn giá một công)</option></select></label>
+          <label className="space-y-1">{f.payBasis === 'DAILY' ? 'Đơn giá một công (đ)' : 'Lương cơ bản (đ/tháng)'}<input className={ui.input} inputMode="numeric" value={f.baseSalary} onChange={(e) => setF({ ...f, baseSalary: digits(e.target.value) })} /></label>
           <label className="space-y-1">Lương đóng BHXH (đ)<input className={ui.input} inputMode="numeric" value={f.insuranceSalary} onChange={(e) => setF({ ...f, insuranceSalary: digits(e.target.value) })} /></label>
           <label className="space-y-1">Ngày công chuẩn/tháng<input className={ui.input} inputMode="numeric" value={f.workDaysPerMonth} onChange={(e) => setF({ ...f, workDaysPerMonth: digits(e.target.value) })} /></label>
           <label className="space-y-1">Ghi chú<input className={ui.input} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
@@ -288,11 +289,12 @@ export function ContractDialog({ employeeId }: { employeeId: string }) {
         <div className="space-y-2 text-sm">
           <p className="font-medium">Phụ cấp</p>
           {allow.map((a, i) => (
-            <div key={i} className="grid grid-cols-[6rem_1fr_8rem_auto_auto] items-center gap-2">
+            <div key={i} className="grid grid-cols-[6rem_1fr_8rem_auto_auto_auto] items-center gap-2">
               <input className={ui.input} placeholder="Mã" aria-label="Mã phụ cấp" value={a.code} onChange={(e) => setAllow(allow.map((x, j) => (j === i ? { ...x, code: e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, '') } : x)))} />
               <input className={ui.input} placeholder="Tên" aria-label="Tên phụ cấp" value={a.name} onChange={(e) => setAllow(allow.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
               <input className={ui.input} placeholder="Số tiền" aria-label="Số tiền phụ cấp" inputMode="numeric" value={a.amount} onChange={(e) => setAllow(allow.map((x, j) => (j === i ? { ...x, amount: digits(e.target.value) } : x)))} />
               <label className="flex items-center gap-1 whitespace-nowrap"><input type="checkbox" checked={a.taxable} onChange={(e) => setAllow(allow.map((x, j) => (j === i ? { ...x, taxable: e.target.checked } : x)))} /> Chịu thuế</label>
+              <label className="flex items-center gap-1 whitespace-nowrap" title="Số tiền là đơn giá mỗi công, nhân số công hưởng lương (vd ăn trưa)"><input type="checkbox" checked={!!a.perDay} onChange={(e) => setAllow(allow.map((x, j) => (j === i ? { ...x, perDay: e.target.checked } : x)))} /> Theo công</label>
               <button type="button" className={ui.small} aria-label="Bỏ phụ cấp" onClick={() => setAllow(allow.filter((_, j) => j !== i))}><Trash2 className="size-4" /></button>
             </div>
           ))}

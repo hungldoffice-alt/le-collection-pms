@@ -3327,6 +3327,8 @@ model EmploymentContract {
   insuranceSalary  BigInt         @map("insurance_salary") // lương làm căn cứ đóng BHXH
   allowances       Json           @default("[]") // [{ code, name, amount, taxable }]
   workDaysPerMonth Int            @default(26) @map("work_days_per_month") // ngày công chuẩn
+  /// 15/12: MONTHLY = lương tháng chia công chuẩn; DAILY = công nhật, baseSalary là đơn giá một công
+  payBasis         String         @default("MONTHLY") @map("pay_basis")
   status           ContractStatus @default(ACTIVE)
   note             String?
   createdBy        String?        @map("created_by")
@@ -3510,6 +3512,9 @@ model PayrollRun {
   payGlEntryId String?       @map("pay_gl_entry_id") @db.Uuid
   cancelledAt  DateTime?     @map("cancelled_at")
   cancelReason String?       @map("cancel_reason")
+  /// 15/12: COMPUTED = PMS tính từ bảng công; IMPORT = nhập nguyên số liệu từ file Excel bảng lương của công ty
+  source       String        @default("COMPUTED")
+  sourceFile   String?       @map("source_file") // tên file đã nhập (IMPORT)
   lines        PayrollLine[]
 
   @@index([propertyId, month])
@@ -3540,6 +3545,11 @@ model PayrollLine {
   nightPay         BigInt     @default(0) @map("night_pay") // phụ cấp làm đêm (phần cao hơn giờ ngày): miễn thuế TNCN
   bonus            BigInt     @default(0)
   scAmount         BigInt     @default(0) @map("sc_amount") // phí phục vụ đã chia (đã ghi Có 334 ở kỳ SC)
+  holidayDays      Decimal    @default(0) @map("holiday_days") @db.Decimal(4, 1) // 15/12: công làm ngày lễ (NOP)
+  holidayPay       BigInt     @default(0) @map("holiday_pay") // lương làm ngày lễ, nằm trong gross
+  adjustment       BigInt     @default(0) // cộng bù / truy lĩnh sau thuế (cộng vào thực lĩnh, ghi chi phí)
+  advance          BigInt     @default(0) // trừ tạm ứng (Nợ 334 / Có 141)
+  rounding         BigInt     @default(0) // chênh lệch làm tròn thực lĩnh theo file (ghi chi phí)
   gross            BigInt     @default(0)
   empSi            BigInt     @default(0) @map("emp_si")
   empHi            BigInt     @default(0) @map("emp_hi")

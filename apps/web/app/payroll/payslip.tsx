@@ -24,6 +24,7 @@ export function PayslipCard({ l, month }: { l: PayslipLine; month: string }) {
         <Row label="Lương theo ngày công" value={l.salary} sub={`lương HĐ ${Number(l.baseSalary).toLocaleString('vi-VN')}`} />
         {l.allowances.filter((a) => BigInt(a.amount) > 0n).map((a) => <Row key={a.code} label={a.name} value={a.amount} sub={a.taxable ? undefined : 'không chịu thuế'} />)}
         <Row label="Làm thêm giờ" value={l.otPay} />
+        <Row label="Làm ngày lễ" value={l.holidayPay ?? '0'} sub={Number(l.holidayDays ?? 0) ? `${n(l.holidayDays!)} công` : undefined} />
         <Row label="Thưởng" value={l.bonus} />
         <Row label="Phí phục vụ (SC)" value={l.scAmount} />
         <Row label="Tổng thu nhập" value={l.gross} strong />
@@ -33,6 +34,9 @@ export function PayslipCard({ l, month }: { l: PayslipLine; month: string }) {
         <Row label="BHYT 1,5%" value={l.empHi} minus />
         <Row label="BHTN 1%" value={l.empUi} minus />
         <Row label="Thuế TNCN" value={l.pit} sub={PIT_VI[l.pitMethod]} minus />
+        <Row label="Trừ tạm ứng" value={l.advance ?? '0'} minus />
+        <Row label="Cộng bù, truy lĩnh" value={l.adjustment ?? '0'} />
+        <Row label="Làm tròn" value={l.rounding ?? '0'} />
         <Row label="Thực lĩnh" value={l.net} strong />
       </div>
       <details className="rounded-md border px-3 py-2 text-xs text-muted-foreground">

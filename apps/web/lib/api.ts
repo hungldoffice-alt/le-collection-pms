@@ -593,8 +593,8 @@ export interface AllocationRuleRow { id: string; code: string; name: string; acc
 export interface AllocationPreview { rule: string; period: string; postingDate: string; amount: string; totalWeight: string; shares: { propertyId: string; weight: string; amount: string }[] }
 export interface JournalHistoryRow { id: string; voucherNo: string; source: 'TEMPLATE' | 'ALLOC'; refId: string | null; propertyId: string | null; postingDate: string; description: string; total: string; reversedBy: string | null }
 export interface WorkShift { id: string; code: string; propertyId: string; name: string; startTime: string; endTime: string; breakMinutes: number; workDays: string; isActive: boolean }
-export interface Allowance { code: string; name: string; amount: string; taxable: boolean }
-export interface EmploymentContract { id: string; contractNo: string; type: 'PROBATION' | 'FIXED_TERM' | 'INDEFINITE' | 'SEASONAL'; startDate: string; endDate: string | null; baseSalary: string; insuranceSalary: string; allowances: Allowance[]; workDaysPerMonth: number; status: 'ACTIVE' | 'ENDED'; note: string | null }
+export interface Allowance { code: string; name: string; amount: string; taxable: boolean; perDay?: boolean }
+export interface EmploymentContract { id: string; contractNo: string; type: 'PROBATION' | 'FIXED_TERM' | 'INDEFINITE' | 'SEASONAL'; startDate: string; endDate: string | null; baseSalary: string; insuranceSalary: string; allowances: Allowance[]; workDaysPerMonth: number; payBasis?: 'MONTHLY' | 'DAILY'; status: 'ACTIVE' | 'ENDED'; note: string | null }
 export interface EmployeeProfile extends Employee { propertyId: string; phone: string | null; userId: string | null; gender: string | null; birthDate: string | null; idNumber: string | null; idIssuedOn: string | null; address: string | null; email: string | null; taxCode: string | null; insuranceNo: string | null; bankName: string | null; bankAccount: string | null; dependents: number; contracts: EmploymentContract[]; /** CCCD, MST, BHXH, số tài khoản đang che (thiếu quyền HR.EMPLOYEE.PII) */ piiMasked?: boolean }
 export interface RosterView { from: string; to: string; shifts: WorkShift[]; employees: { id: string; code: string; fullName: string; department: string; position: string }[]; cells: { employeeId: string; date: string; kind: 'SHIFT' | 'OFF'; shiftId: string | null }[]; leaves: { employeeId: string; typeCode: string; fromDate: string; toDate: string; halfDay: boolean }[] }
 export interface AttendanceRow { status: 'PRESENT' | 'ABSENT' | 'LEAVE' | 'OFF'; checkIn: string | null; checkOut: string | null; workedMinutes: number; lateMinutes: number; earlyMinutes: number; otMinutes: number; workDays: string; source: string; note: string | null }
@@ -614,15 +614,31 @@ export interface PayrollConfig {
   employee: { si: number; hi: number; ui: number }; employer: { si: number; hi: number; ui: number; union: number };
   pit: { upTo: string | null; rateBp: number }[]; flatRateBp: number; flatThreshold: string; otRateBp: number; hoursPerDay: number;
   minPaidDaysForInsurance: number; includeSc: boolean; expenseAccounts: Record<string, string>;
+  nightRateBp?: number; payBeyondStd?: boolean; holidays?: string[]; holidayRateBp?: number; roundNetTo?: number;
+  /** GET payroll-settings: nhóm tham số (luật định / công ty) và cảnh báo lệch quy định nhà nước */
+  groups?: { statutory: string[]; company: string[] }; warnings?: string[];
 }
-export interface PayrollRunRow { id: string; propertyId: string; month: string; status: PayrollStatus; gross: string; net: string; employerCost: string; computedAt: string; createdBy: string; approvedAt: string | null; approvedBy: string | null; paidAt: string | null; payMethod: string | null; cancelledAt: string | null; cancelReason: string | null }
+export interface PayrollRunRow { id: string; propertyId: string; month: string; status: PayrollStatus; gross: string; net: string; employerCost: string; computedAt: string; createdBy: string; approvedAt: string | null; approvedBy: string | null; paidAt: string | null; payMethod: string | null; cancelledAt: string | null; cancelReason: string | null; source?: 'COMPUTED' | 'IMPORT'; sourceFile?: string | null }
 export interface PayslipLine {
   id: string; employeeId: string; department: string; expenseAccount: string; baseSalary: string; insuranceSalary: string; stdDays: string; workDays: string; paidLeave: string;
   salary: string; allowances: { code: string; name: string; amount: string; taxable: boolean }[]; allowanceTaxable: string; allowanceExempt: string; otHours: string; otPay: string; otExempt: string;
+  holidayDays?: string; holidayPay?: string; advance?: string; adjustment?: string; rounding?: string;
   bonus: string; scAmount: string; gross: string; empSi: string; empHi: string; empUi: string; taxableIncome: string; familyDeduction: string; assessable: string; pitMethod: 'PROGRESSIVE' | 'FLAT10' | 'NONE'; pit: string; net: string;
   erSi: string; erHi: string; erUi: string; erUnion: string; note: string | null;
   employee?: { code: string; fullName: string; department: string; position: string; bankName: string | null; bankAccount: string | null; dependents: number };
   run?: { month: string; status: PayrollStatus; propertyId: string };
+}
+/** POST payroll/import: xem trước / kết quả nhập bảng lương từ file Excel */
+export interface PayrollImportResult {
+  month: string; fileName: string; title: string | null; sheet: string; imported: boolean;
+  properties: { propertyId: string; lines: number; fileGross: string; fileNet: string; gross: string; net: string; insurance: string; employerCost: string; pit: string; otTopUp: string; advance: string; missingBank: number; replaces: { status: string; source: string; lines: number } | null }[];
+  lines: { code: string; fullName: string; kind: string; insured: boolean; insuredByPms: boolean; fileNet: string; otTopUp: string; insurance: string; pit: string; pitMethod: string; net: string }[];
+  uninsuredOfficial: string[]; insureAllOfficial: boolean;
+  unmatched: { row: number; code: string; fullName: string; unit: string }[];
+  empty: { row: number; code: string; fullName: string }[];
+  errors: string[];
+  totals: { lines: number; fileGross: string; fileNet: string; net: string };
+  runs?: { propertyId: string; id: string; lines: number; net: string }[];
 }
 export interface PayrollRunDetail extends PayrollRunRow { config: PayrollConfig; voucherNo: string | null; payVoucherNo: string | null; lines: PayslipLine[] }
 

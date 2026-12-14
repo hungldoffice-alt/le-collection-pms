@@ -26,6 +26,17 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-77',
+    date: '2026-12-15',
+    title: 'Bảng lương: nhập từ file Excel, chế độ theo luật tách riêng',
+    prs: 'Nhập bảng lương từ Excel',
+    items: [
+      { kind: 'Mới', text: 'Bảng lương > "Nhập từ file Excel": tải file bảng lương của công ty, xem trước rồi nhập. Lương, ngày công, tăng ca, công lễ, phụ cấp, thưởng, tạm ứng lấy đúng theo file; PMS tự tính BHXH, BHYT, BHTN, KPCĐ, thuế TNCN và bù tiền tăng ca lên mức luật định. Mỗi cơ sở thành một bảng lương nháp, người khác duyệt.', roles: [AC, MG, HR] },
+      { kind: 'Mới', text: 'Tab Tham số chia hai phần: "Chế độ theo quy định nhà nước" (kèm văn bản luật) và "Chính sách của công ty", có cảnh báo khi tham số thấp hơn mức luật định. Khai báo được ngày lễ, tết, trả công vượt công chuẩn, làm tròn thực lĩnh.', roles: [AC, MG, HR] },
+      { kind: 'Mới', text: 'Phiếu lương có thêm làm ngày lễ, trừ tạm ứng, cộng bù, truy lĩnh. Hợp đồng công nhật tính lương theo đơn giá một công.', roles: [AC, MG, HR] },
+    ],
+  },
+  {
     id: '2026-12-12-76',
     date: '2026-12-15',
     title: 'Bắt đầu: bài hướng dẫn theo vị trí',

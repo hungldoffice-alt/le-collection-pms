@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Patch, Post, Put, StreamableFile } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Header, Param, ParseUUIDPipe, Patch, Post, Put, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Role } from '@lc/db';
 import type { IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Sensitive, Perm } from '../auth/decorators';
 import type { PayrollConfig } from './calc';
-import { CancelPayrollDto, ComputePayrollDto, PayPayrollDto, PayrollLineDto, PayrollSettingsDto } from './dto';
+import { CancelPayrollDto, ComputePayrollDto, ImportPayrollDto, PayPayrollDto, PayrollLineDto, PayrollSettingsDto } from './dto';
 import { PAY_APPROVE, PAY_EDIT, PAY_VIEW, PayrollService } from './payroll.service';
 
 const ANYONE = Object.values(Role);
@@ -16,7 +17,7 @@ export class PayrollController {
   @Get('payroll-settings')
   @Allow(PAY_VIEW, 'any')
   settings() {
-    return this.pay.settings();
+    return this.pay.settingsView();
   }
   @Put('payroll-settings')
   @Allow([Role.ACCOUNTANT, Role.MANAGER], 'any')
@@ -36,6 +37,17 @@ export class PayrollController {
   compute(@Param('propertyId') pid: string, @Body() dto: ComputePayrollDto, @CurrentUser() u: AuthUser) {
     return this.pay.compute(pid, dto.month, u);
   }
+  /** 15/12: nhập bảng lương từ file Excel của công ty (multipart: file, month, dryRun) */
+  @Post('payroll/import')
+  @Allow(PAY_EDIT, 'any')
+  @Perm('PAY.COMPUTE')
+  @Sensitive()
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
+  importFile(@UploadedFile() file: Express.Multer.File | undefined, @Body() dto: ImportPayrollDto, @CurrentUser() u: AuthUser) {
+    if (!file?.buffer?.length) throw new BadRequestException('Chưa chọn file bảng lương');
+    if (!/\.xlsx$/i.test(file.originalname)) throw new BadRequestException('Chỉ nhận file Excel .xlsx');
+    return this.pay.importFile(dto.month, Buffer.from(file.originalname, 'latin1').toString('utf8'), file.buffer, dto.dryRun !== 'false', u, { insureAllOfficial: dto.insureAllOfficial === 'true' });
+  }
   @Get('payroll/:id')
   @Allow(PAY_VIEW, 'any')
   @Sensitive()
@@ -46,7 +58,7 @@ export class PayrollController {
   @Allow(PAY_EDIT, 'any')
   @Perm('PAY.COMPUTE')
   setLine(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PayrollLineDto, @CurrentUser() u: AuthUser) {
-    return this.pay.setLine(id, BigInt(dto.bonus), dto.note?.trim() || null, u);
+    return this.pay.setLine(id, BigInt(dto.bonus), dto.note?.trim() || null, u, { advance: dto.advance === undefined ? undefined : BigInt(dto.advance), adjustment: dto.adjustment === undefined ? undefined : BigInt(dto.adjustment) });
   }
   @Post('payroll/:id/approve')
   @Allow(PAY_APPROVE, 'any')

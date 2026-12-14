@@ -129,7 +129,7 @@ export class WorkforceService {
         await tx.employmentContract.update({ where: { id: prev.id }, data: { status: ContractStatus.ENDED, endDate: toDbDate(addDays(iso(dto.startDate), -1)) } });
       }
       const c = await tx.employmentContract.create({
-        data: { employeeId, contractNo: dto.contractNo, type: dto.type, startDate: toDbDate(iso(dto.startDate)), endDate: dto.endDate ? toDbDate(iso(dto.endDate)) : null, baseSalary: BigInt(dto.baseSalary), insuranceSalary: BigInt(dto.insuranceSalary), allowances: (dto.allowances ?? []) as object[], workDaysPerMonth: dto.workDaysPerMonth ?? 26, note: dto.note ?? null, createdBy: u.username },
+        data: { employeeId, contractNo: dto.contractNo, type: dto.type, startDate: toDbDate(iso(dto.startDate)), endDate: dto.endDate ? toDbDate(iso(dto.endDate)) : null, baseSalary: BigInt(dto.baseSalary), insuranceSalary: BigInt(dto.insuranceSalary), allowances: (dto.allowances ?? []) as object[], workDaysPerMonth: dto.workDaysPerMonth ?? 26, payBasis: dto.payBasis ?? 'MONTHLY', note: dto.note ?? null, createdBy: u.username },
       });
       await this.audit.log(tx, { actor: u.username, propertyId: e.propertyId, action: 'hr.contract.create', entity: 'employment_contract', entityId: c.id, after: { contractNo: c.contractNo, type: c.type, replaced: prev?.contractNo ?? null }, sensitive: true });
       return c;
