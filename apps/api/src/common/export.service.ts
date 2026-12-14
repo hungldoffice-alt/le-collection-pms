@@ -32,7 +32,7 @@ export class ExportService {
       legalEntityFor(this.prisma, propertyId).catch(() => null), // Phase 56: pháp nhân của cơ sở (mặc định công ty chính)
       propertyId ? this.prisma.property.findUnique({ where: { id: propertyId }, select: { name: true } }).catch(() => null) : Promise.resolve(null),
     ]);
-    return { company: c?.name ?? 'Le Collection', taxCode: c?.taxCode || undefined, address: c?.address || undefined, property: p?.name ?? (propertyId ? propertyId : 'Toàn chuỗi'), user, at: new Date() };
+    return { company: c?.name ?? 'Le Collection', taxCode: c?.taxCode || undefined, address: c?.address || undefined, property: p?.name ?? (propertyId ? propertyId : 'Toàn chuỗi'), propertyId: propertyId ?? null, user, at: new Date() };
   }
 
   async xlsxBuffer(spec: ExportSpec, user?: string) {
