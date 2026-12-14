@@ -3,6 +3,7 @@ import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { DateInput } from '@/components/pms/date-input';
 import { PrintButton } from '@/components/pms/print-button';
+import { loadPrintHeader, PrintLetterhead } from '@/components/pms/print-document';
 import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
@@ -24,11 +25,13 @@ const sign = (n: number) => (n > 0 ? `+${n}` : String(n));
 /** Phase 48: bảng điều hành toàn chuỗi cho ban giám đốc */
 export default async function ExecutivePage({ searchParams }: { searchParams: { asOf?: string } }) {
   const asOf = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.asOf ?? '') ? searchParams.asOf : undefined;
-  const bi = await api<Bi>(`/bi/executive${asOf ? `?asOf=${asOf}` : ''}`).catch(() => null);
+  const [bi, head] = await Promise.all([api<Bi>(`/bi/executive${asOf ? `?asOf=${asOf}` : ''}`).catch(() => null), loadPrintHeader(null)]);
   if (!bi || !bi.properties.length) return <EmptyState title="Chỉ quản lý, kế toán xem được bảng điều hành" />;
   const pname = new Map(bi.properties.map((p) => [p.id, p.shortName || p.name]));
   return (
     <div className="max-w-6xl space-y-8">
+      {/* Bản in (lưu PDF): tiêu đề chuẩn có logo Le Collection vì bảng gồm mọi cơ sở */}
+      <div className="hidden print:block"><PrintLetterhead data={head} /></div>
       <PageHeader title="Bảng điều hành chuỗi" description={`Số liệu ${bi.properties.length} cơ sở, tính đến ${fmtDate(bi.asOf)}. Sổ đặt phòng các ngày tới, doanh thu trên mỗi phòng 30 ngày qua, tiền thu trong ngày.`} />
       <form action="/executive" className="flex flex-wrap items-end gap-2 print:hidden">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">Tính đến ngày<DateInput name="asOf" defaultValue={bi.asOf} className={cn(ui.input, 'w-40')} /></label>

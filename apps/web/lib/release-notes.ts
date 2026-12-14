@@ -26,6 +26,17 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-62',
+    date: '2026-12-14',
+    title: 'Logo cơ sở trên file Excel và bản in báo cáo',
+    prs: 'Logo báo cáo xuất',
+    items: [
+      { kind: 'Thay đổi', text: 'Mọi file Excel tải về (trung tâm báo cáo, sổ sách kế toán, công nợ, nhân sự, kho và các trang khác có nút "Tải Excel"), kể cả file gửi email định kỳ, có logo của cơ sở tương ứng ở đầu trang. Báo cáo toàn công ty dùng logo Le Collection.' },
+      { kind: 'Thay đổi', text: 'Bản in (lưu PDF) Bảng điều hành chuỗi có tiêu đề chuẩn với logo Le Collection như các bản in khác.', roles: [MG, AC] },
+      { kind: 'Lưu ý', text: 'File CSV dùng để nhập MISA, HTKK, ngân hàng, khai báo lưu trú giữ nguyên nội dung (không chèn logo hay dòng tiêu đề để phần mềm khác vẫn đọc được). Tên file vẫn có mã cơ sở.' },
+    ],
+  },
+  {
     id: '2026-12-12-61',
     date: '2026-12-14',
     title: 'Menu lễ tân gọn hơn',
