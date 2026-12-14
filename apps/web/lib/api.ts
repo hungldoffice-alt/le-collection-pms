@@ -257,7 +257,7 @@ export interface FnbCheck {
 }
 
 export interface ScGrade { id: string; code: string; name: string; coefBp: number }
-export interface Employee { id: string; code: string; fullName: string; department: string; position: string; orgUnit: 'HQ' | 'PROPERTY'; orgLevel: 'EXECUTIVE' | 'MANAGER' | 'HEAD' | 'STAFF'; status: 'ACTIVE' | 'ON_LEAVE' | 'SUSPENDED' | 'TERMINATED'; siEnrolled?: boolean; startDate: string; endDate: string | null; grade: ScGrade }
+export interface Employee { id: string; propertyId?: string; code: string; fullName: string; department: string; position: string; orgUnit: 'HQ' | 'PROPERTY'; orgLevel: 'EXECUTIVE' | 'MANAGER' | 'HEAD' | 'STAFF'; status: 'ACTIVE' | 'ON_LEAVE' | 'SUSPENDED' | 'TERMINATED'; siEnrolled?: boolean; startDate: string; endDate: string | null; grade: ScGrade }
 /** 14/12: sơ đồ tổ chức GET /org-structure */
 export interface OrgPerson { id: string; code: string; fullName: string; position: string; level: Employee['orgLevel']; status: Employee['status']; propertyId: string }
 export interface OrgDeptNode { code: string; name: string; heads: OrgPerson[]; staff: OrgPerson[]; total: number }
@@ -597,12 +597,12 @@ export interface Allowance { code: string; name: string; amount: string; taxable
 export interface EmploymentContract { id: string; contractNo: string; type: 'PROBATION' | 'FIXED_TERM' | 'INDEFINITE' | 'SEASONAL'; startDate: string; endDate: string | null; baseSalary: string; insuranceSalary: string; allowances: Allowance[]; workDaysPerMonth: number; payBasis?: 'MONTHLY' | 'DAILY'; status: 'ACTIVE' | 'ENDED'; note: string | null }
 export interface EmployeeProfile extends Employee { propertyId: string; phone: string | null; userId: string | null; gender: string | null; birthDate: string | null; idNumber: string | null; idIssuedOn: string | null; address: string | null; email: string | null; taxCode: string | null; insuranceNo: string | null; bankName: string | null; bankAccount: string | null; dependents: number; contracts: EmploymentContract[]; /** CCCD, MST, BHXH, số tài khoản đang che (thiếu quyền HR.EMPLOYEE.PII) */ piiMasked?: boolean }
 export interface RosterView { from: string; to: string; shifts: WorkShift[]; employees: { id: string; code: string; fullName: string; department: string; position: string }[]; cells: { employeeId: string; date: string; kind: 'SHIFT' | 'OFF'; shiftId: string | null }[]; leaves: { employeeId: string; typeCode: string; fromDate: string; toDate: string; halfDay: boolean }[] }
-export interface AttendanceRow { status: 'PRESENT' | 'ABSENT' | 'LEAVE' | 'OFF'; checkIn: string | null; checkOut: string | null; workedMinutes: number; lateMinutes: number; earlyMinutes: number; otMinutes: number; workDays: string; source: string; note: string | null }
+export interface AttendanceRow { code?: string | null; status: 'PRESENT' | 'ABSENT' | 'LEAVE' | 'OFF'; checkIn: string | null; checkOut: string | null; workedMinutes: number; lateMinutes: number; earlyMinutes: number; otMinutes: number; workDays: string; source: string; note: string | null }
 export interface DailyAttendance { date: string; locked: boolean; rows: { employee: { id: string; code: string; fullName: string; department: string }; roster: { kind: 'SHIFT' | 'OFF'; shift: { id: string; code: string; startTime: string; endTime: string } | null } | null; leave: { typeCode: string; halfDay: boolean } | null; attendance: AttendanceRow | null }[] }
 export interface LeaveType { code: string; name: string; paid: boolean; annualQuota: string | null }
 export type LeaveStatus = 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 export interface LeaveRequestRow { id: string; employeeId: string; typeCode: string; fromDate: string; toDate: string; halfDay: boolean; days: string; reason: string; status: LeaveStatus; requestedBy: string; decidedBy: string | null; decisionNote: string | null; employee: { code: string; fullName: string; department: string }; type: LeaveType }
-export interface TimesheetView { propertyId: string; month: string; from: string; to: string; locked: boolean; lockedBy: string | null; rows: { employee: { id: string; code: string; fullName: string; department: string; position: string; status: string }; workDays: number; presentDays: number; absentDays: number; lateCount: number; lateMinutes: number; otHours: number; paidLeave: number; unpaidLeave: number; missingCheckout: number }[] }
+export interface TimesheetView { propertyId: string; month: string; from: string; to: string; locked: boolean; lockedBy: string | null; rows: { employee: { id: string; code: string; fullName: string; department: string; position: string; status: string }; workDays: number; presentDays: number; absentDays: number; lateCount: number; lateMinutes: number; otHours: number; paidLeave: number; unpaidLeave: number; missingCheckout: number; symbols?: Record<string, number>; premiumDays?: number }[] }
 export interface LeaveBalance { year: number; entitled: number; used: number; pending: number; remaining: number }
 export interface MyWork { employee: { id: string; code: string; fullName: string; propertyId: string; department: string; position: string } | null; today?: string; roster?: { date: string; kind: 'SHIFT' | 'OFF'; shift: { code: string; name: string; startTime: string; endTime: string } | null }[]; attendance?: { date: string; status: string; checkIn: string | null; checkOut: string | null; lateMinutes: number; workDays: string }[]; leaves?: { id: string; typeCode: string; typeName: string; fromDate: string; toDate: string; days: string; status: LeaveStatus; reason: string }[]; balance?: LeaveBalance; comp?: CompBalance }
 
@@ -793,3 +793,18 @@ export interface HkRoomCheckSettings { propertyId: string; precleanMode: 'OFF' |
 export interface MinibarRoom { reservationId: string; code: string; roomId: string; number: string; guest: string; checkOut: string; hasOpenFolio: boolean }
 export interface MinibarBoard { propertyId: string; rooms: MinibarRoom[]; recentItems: { description: string; unitPrice: string; count: number }[] }
 export interface MinibarPostResult { duplicate: boolean; room: string; items: number; total: string; routed: number }
+
+// ---------------------------------------------------------------- 15/12/2026: ký hiệu chấm công, bảng chấm công ký hiệu, nhập từ Excel
+export type AttendanceCodeKind = 'WORK' | 'OFF' | 'HOLIDAY' | 'LEAVE';
+export interface AttendanceCode { code: string; name: string; nameEn: string | null; kind: AttendanceCodeKind; status: string; workDays: string; paid: boolean; payRatePct: number; night: boolean; leaveTypeCode: string | null; sortOrder: number; isActive: boolean }
+export interface AttendanceGrid {
+  from: string; to: string; days: string[]; codes: AttendanceCode[];
+  rows: { employee: { id: string; code: string; fullName: string; department: string; position: string; orgUnit: string; propertyId: string; status: string }; cells: Record<string, string>; counts: Record<string, number>; workDays: number }[];
+  locked: { propertyId: string; month: string }[];
+}
+export interface AttendanceImportResult {
+  sheet: string; fileName: string; from: string; to: string; imported: boolean; errors: string[]; warnings: string[];
+  rows: { row: number; employeeId: string; code: string; fullName: string; propertyId: string; orgUnit: string; days: number; workDays: number; counts: Record<string, number>; kept: number; replaced: number }[];
+  unmatched: { row: number; code: string; fullName: string; unit: string; days: number }[];
+  totals: { employees: number; cells: number; workDays: number };
+}

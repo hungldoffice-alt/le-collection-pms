@@ -74,6 +74,14 @@ export class HrController {
     return this.hr.employees(pid, u);
   }
 
+  /** 15/12/2026: nhân sự khối văn phòng điều hành (mọi cơ sở gốc), chỉ nhân sự toàn chuỗi */
+  @Allow(VIEW, 'any')
+  @Sensitive()
+  @Get('hq/employees')
+  hqEmployees(@CurrentUser() u: AuthUser) {
+    return this.hr.hqEmployees(u);
+  }
+
   @Allow([Role.MANAGER, Role.HR], 'param:propertyId')
   @Post('properties/:propertyId/employees')
   @Perm('HR.EMPLOYEE')

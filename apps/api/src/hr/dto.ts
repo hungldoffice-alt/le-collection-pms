@@ -143,6 +143,8 @@ export class AttendanceDto {
   @IsUUID() employeeId: string;
   @Matches(DATE) date: string;
   @IsIn(['PRESENT', 'ABSENT', 'OFF']) status: 'PRESENT' | 'ABSENT' | 'OFF';
+  /** 15/12/2026: ký hiệu chấm công (W, W/2, OFF, NOP…): có thì trạng thái, số công lấy theo ký hiệu, không bắt buộc giờ vào/ra */
+  @IsOptional() @Matches(/^[A-Z0-9/+]{1,8}$/) code?: string;
   @IsOptional() @Matches(TIME) checkIn?: string;
   @IsOptional() @Matches(TIME) checkOut?: string;
   @IsOptional() @IsInt() @Min(0) @Max(720) otMinutes?: number;
@@ -236,4 +238,24 @@ export class TrainingDto {
   @IsOptional() @IsString() @MaxLength(60) certificateNo?: string;
   @IsOptional() @Matches(DATE) expiresOn?: string;
   @IsOptional() @IsString() @MaxLength(300) note?: string;
+}
+
+/** 15/12/2026: ký hiệu chấm công (danh mục dùng chung cả chuỗi) */
+export class AttendanceCodeDto {
+  @IsString() @MinLength(2) @MaxLength(80) name: string;
+  @IsOptional() @IsString() @MaxLength(80) nameEn?: string;
+  @IsIn(['WORK', 'OFF', 'HOLIDAY', 'LEAVE']) kind: 'WORK' | 'OFF' | 'HOLIDAY' | 'LEAVE';
+  @IsNumber({ maxDecimalPlaces: 1 }) @Min(0) @Max(2) workDays: number;
+  @IsBoolean() paid: boolean;
+  @IsInt() @Min(0) @Max(500) payRatePct: number;
+  @IsOptional() @IsBoolean() night?: boolean;
+  @IsOptional() @IsString() @MaxLength(10) leaveTypeCode?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(9999) sortOrder?: number;
+  @IsOptional() @IsBoolean() isActive?: boolean;
+}
+
+/** 15/12/2026: nhập bảng chấm công ký hiệu từ file Excel (multipart: file, dryRun) */
+export class ImportAttendanceDto {
+  /** mặc định xem trước; 'false' mới ghi */
+  @IsOptional() @IsIn(['true', 'false']) dryRun?: string;
 }

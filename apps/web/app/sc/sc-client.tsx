@@ -132,12 +132,12 @@ export function PeriodTable({ period, canEdit }: { period: ScPeriod; canEdit: bo
 }
 
 /** 14/12: thêm nhân viên theo cơ cấu: khối (văn phòng điều hành / cơ sở), cấp, bộ phận; chức danh bỏ trống = chức danh chuẩn */
-export function EmployeeForm({ propertyId, grades, canHq = false }: { propertyId: string; grades: ScGrade[]; canHq?: boolean }) {
+export function EmployeeForm({ propertyId, grades, canHq = false, hq = false }: { propertyId: string; grades: ScGrade[]; canHq?: boolean; hq?: boolean }) {
   const [err, setErr] = useState('');
   const [pending, start] = useTransition();
-  const [unit, setUnit] = useState<OrgUnit>('PROPERTY');
+  const [unit, setUnit] = useState<OrgUnit>(hq && canHq ? 'HQ' : 'PROPERTY');
   const [level, setLevel] = useState<OrgLevel>('STAFF');
-  const [dept, setDept] = useState('FO');
+  const [dept, setDept] = useState(hq && canHq ? 'HQ_BOD' : 'FO');
   const pick = (u: OrgUnit, l: OrgLevel) => {
     // Quản lý cơ sở luôn ở Ban quản lý; Ban điều hành luôn ở Ban Tổng giám đốc
     const allowed = deptsOf(u).filter((d) => (u === 'PROPERTY' ? (l === 'MANAGER') === (d.code === 'MGMT') : l !== 'EXECUTIVE' || d.code === 'HQ_BOD'));

@@ -52,6 +52,12 @@ export class HrService {
     return this.prisma.employee.findMany({ where: { propertyId, ...(hideHq ? { orgUnit: OrgUnit.PROPERTY } : {}) }, include: { grade: true }, omit: SENSITIVE_OMIT, orderBy: [{ status: 'asc' }, { orgLevel: 'asc' }, { department: 'asc' }, { fullName: 'asc' }] });
   }
 
+  /** 15/12/2026: nhân sự khối văn phòng điều hành, gom từ mọi cơ sở gốc; chỉ người có quyền hồ sơ nhân viên toàn chuỗi */
+  hqEmployees(u: AuthUser) {
+    if (!hasChainPerm(u, 'HR.EMPLOYEE')) throw new ForbiddenException('Văn phòng điều hành chỉ nhân sự toàn chuỗi xem được');
+    return this.prisma.employee.findMany({ where: { orgUnit: OrgUnit.HQ }, include: { grade: true }, omit: SENSITIVE_OMIT, orderBy: [{ status: 'asc' }, { orgLevel: 'asc' }, { department: 'asc' }, { fullName: 'asc' }] });
+  }
+
   /**
    * 14/12: sơ đồ tổ chức. Văn phòng điều hành theo phòng ban (chỉ người có quyền hồ sơ toàn chuỗi thấy),
    * mỗi cơ sở: quản lý cơ sở, rồi từng bộ phận với người phụ trách và nhân viên. Không trả dữ liệu cá nhân.

@@ -25,6 +25,7 @@ export const updateShift = async (id: string, body: Record<string, unknown>) => 
 export const saveRoster = async (pid: string, cells: { employeeId: string; date: string; kind: 'SHIFT' | 'OFF' | null; shiftId?: string }[]) => run(() => send<{ saved: number; removed: number }>(`/properties/${pid}/roster`, 'PUT', { cells }));
 export const copyWeek = async (pid: string, fromWeekStart: string, toWeekStart: string) => run(() => send<{ saved: number }>(`/properties/${pid}/roster/copy-week`, 'POST', { fromWeekStart, toWeekStart }));
 export const setAttendance = async (pid: string, body: Record<string, unknown>) => run(() => send(`/properties/${pid}/attendance`, 'PUT', body));
+export const saveAttendanceCode = async (code: string, body: Record<string, unknown>) => run(() => send(`/attendance-codes/${encodeURIComponent(code)}`, 'PUT', body));
 export const requestLeave = async (body: Record<string, unknown>) => run(() => send('/leave-requests', 'POST', body));
 export const myLeave = async (body: Record<string, unknown>) => run(() => send('/me/leave-requests', 'POST', body));
 export const decideLeave = async (id: string, decision: 'APPROVE' | 'REJECT', note?: string) => run(() => send(`/leave-requests/${id}/decide`, 'POST', { decision, note }));

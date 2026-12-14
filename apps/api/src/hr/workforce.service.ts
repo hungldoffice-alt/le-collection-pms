@@ -1,11 +1,14 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { AttendanceStatus, ContractStatus, EmploymentStatus, LeaveStatus, Prisma, Role, RosterKind, type Shift } from '@lc/db';
+import { AttendanceStatus, ContractStatus, EmploymentStatus, LeaveStatus, OrgUnit, Prisma, Role, RosterKind, type Shift } from '@lc/db';
 import { addDays, fromDbDate, maskIdNumber, toDbDate, type IsoDate } from '@lc/shared';
 import { AuthUser, can, hasChainPerm, hasPerm } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { checkpointCode, clockAllowed, nightMinutesBetween, normBssid, overtimeRequested, verifyCheckpoint } from './labor';
-import type { AttendanceDto, ClockPolicyDto, DecideOtDto, ContractDto, CopyWeekDto, LeaveRequestDto, ProfileDto, RosterDto, ShiftDto, UpdateShiftDto } from './dto';
+import type { AttendanceCodeDto, AttendanceDto, ClockPolicyDto, DecideOtDto, ContractDto, CopyWeekDto, LeaveRequestDto, ProfileDto, RosterDto, ShiftDto, UpdateShiftDto } from './dto';
+import { readXlsxGrids } from '../common/xlsx-grid';
+import { norm } from '../payroll/import';
+import { parseAttendanceSheet, type AttendanceSheet } from './attendance-import';
 
 /** Xem nhân sự: quản lý, kế toán, nhân sự. Sửa: quản lý, nhân sự. */
 export const HR_VIEW: Role[] = [Role.MANAGER, Role.ACCOUNTANT, Role.HR];
@@ -287,23 +290,29 @@ export class WorkforceService {
     const date = iso(dto.date);
     await this.assertOpen(this.prisma, propertyId, date);
     const r = await this.shiftFor(this.prisma, e.id, date);
+    // 15/12/2026: chấm theo ký hiệu (W, W/2, OFF, NOP…): trạng thái và số công theo danh mục, giờ vào/ra không bắt buộc
+    const sym = dto.code ? await this.prisma.attendanceCode.findUnique({ where: { code: dto.code } }) : null;
+    if (dto.code && (!sym || !sym.isActive)) throw new BadRequestException(`Ký hiệu chấm công ${dto.code} không có hoặc đã ngừng dùng`);
+    const status = sym ? sym.status : (dto.status as AttendanceStatus);
     let checkIn: Date | null = null;
     let checkOut: Date | null = null;
-    if (dto.status === 'PRESENT') {
-      if (!dto.checkIn || !dto.checkOut) throw new BadRequestException('Đi làm cần giờ vào và giờ ra');
+    if (status === AttendanceStatus.PRESENT && (!sym || (dto.checkIn && dto.checkOut))) {
+      if (!dto.checkIn || !dto.checkOut) throw new BadRequestException('Đi làm cần giờ vào và giờ ra (hoặc chọn ký hiệu chấm công)');
       checkIn = at(date, dto.checkIn);
       checkOut = at(date, dto.checkOut, hm(dto.checkOut) <= hm(dto.checkIn) ? 1 : 0);
     }
     const ev = evaluate(r?.shift ?? null, date, checkIn, checkOut);
-    const data = { propertyId, status: dto.status as AttendanceStatus, checkIn, checkOut, workedMinutes: ev.workedMinutes, lateMinutes: ev.lateMinutes, earlyMinutes: ev.earlyMinutes, workDays: dto.workDays !== undefined ? new D(dto.workDays) : dto.status === 'PRESENT' ? ev.workDays : new D(0), source: 'MANUAL', note: dto.note ?? null, updatedBy: u.username, workedPropertyId: worked,
+    const workDays = dto.workDays !== undefined ? new D(dto.workDays) : sym ? new D(sym.workDays) : status === AttendanceStatus.PRESENT ? ev.workDays : new D(0);
+    const data = { propertyId, status, code: sym?.code ?? null, checkIn, checkOut, workedMinutes: ev.workedMinutes, lateMinutes: ev.lateMinutes, earlyMinutes: ev.earlyMinutes, workDays, source: 'MANUAL', note: dto.note ?? null, updatedBy: u.username, workedPropertyId: worked,
       ...(manager
         ? { otMinutes: dto.otMinutes ?? 0, nightMinutes: dto.nightMinutes ?? 0, otRequestedMinutes: dto.otMinutes ?? 0, nightRequestedMinutes: dto.nightMinutes ?? 0, otDecidedAt: dto.otMinutes || dto.nightMinutes ? new Date() : null, otDecidedBy: dto.otMinutes || dto.nightMinutes ? u.username : null }
         : { otMinutes: 0, nightMinutes: 0, otRequestedMinutes: dto.otMinutes ?? 0, nightRequestedMinutes: dto.nightMinutes ?? 0, otDecidedAt: null, otDecidedBy: null }) };
     return this.prisma.$transaction(async (tx) => {
       const before = await tx.attendance.findUnique({ where: { employeeId_date: { employeeId: e.id, date: toDbDate(date) } } });
-      if (before?.status === AttendanceStatus.LEAVE) throw new ConflictException('Ngày này có đơn nghỉ đã duyệt: huỷ đơn trước');
+      // nghỉ do đơn đã duyệt (không có ký hiệu) phải huỷ đơn; nghỉ chấm bằng ký hiệu (AL, UP… nhập từ bảng chấm công) sửa được
+      if (before?.status === AttendanceStatus.LEAVE && !before.code) throw new ConflictException('Ngày này có đơn nghỉ đã duyệt: huỷ đơn trước');
       const a = await tx.attendance.upsert({ where: { employeeId_date: { employeeId: e.id, date: toDbDate(date) } }, create: { employeeId: e.id, date: toDbDate(date), ...data }, update: data });
-      await this.audit.log(tx, { actor: u.username, propertyId, action: 'hr.attendance.set', entity: 'attendance', entityId: a.id, before: before ? { status: before.status, workDays: before.workDays, checkIn: before.checkIn, checkOut: before.checkOut } : null, after: { status: a.status, workDays: a.workDays, checkIn: dto.checkIn, checkOut: dto.checkOut, otMinutes: a.otMinutes, nightMinutes: a.nightMinutes, otRequestedMinutes: a.otRequestedMinutes, workedPropertyId: a.workedPropertyId } });
+      await this.audit.log(tx, { actor: u.username, propertyId, action: 'hr.attendance.set', entity: 'attendance', entityId: a.id, before: before ? { status: before.status, code: before.code, workDays: before.workDays, checkIn: before.checkIn, checkOut: before.checkOut } : null, after: { status: a.status, code: a.code, workDays: a.workDays, checkIn: dto.checkIn, checkOut: dto.checkOut, otMinutes: a.otMinutes, nightMinutes: a.nightMinutes, otRequestedMinutes: a.otRequestedMinutes, workedPropertyId: a.workedPropertyId } });
       return a;
     });
   }
@@ -547,21 +556,35 @@ export class WorkforceService {
     const { from, to } = monthBounds(month);
     const [emps, att, leaves, period] = await Promise.all([
       this.prisma.employee.findMany({ where: { propertyId, startDate: { lte: toDbDate(to) }, OR: [{ endDate: null }, { endDate: { gte: toDbDate(from) } }] }, select: { id: true, code: true, fullName: true, department: true, position: true, status: true }, orderBy: [{ department: 'asc' }, { fullName: 'asc' }] }),
-      this.prisma.attendance.findMany({ where: { propertyId, date: { gte: toDbDate(from), lte: toDbDate(to) } } }),
+      this.prisma.attendance.findMany({ where: { propertyId, date: { gte: toDbDate(from), lte: toDbDate(to) } }, include: { attendanceCode: true } }),
       this.prisma.leaveRequest.findMany({ where: { employee: { propertyId }, status: LeaveStatus.APPROVED, fromDate: { lte: toDbDate(to) }, toDate: { gte: toDbDate(from) } }, include: { type: true } }),
       this.prisma.timesheetPeriod.findUnique({ where: { propertyId_month: { propertyId, month } } }),
     ]);
     const rows = emps.map((e) => {
       const a = att.filter((x) => x.employeeId === e.id);
+      const mine = leaves.filter((x) => x.employeeId === e.id);
       let paidLeave = 0;
       let unpaidLeave = 0;
-      for (const l of leaves.filter((x) => x.employeeId === e.id)) {
+      for (const l of mine) {
         // phần đơn nằm trong tháng: đếm theo ngày LEAVE trên bảng công (nửa ngày tính 0,5)
         const inMonth = l.halfDay ? (fromDbDate(l.fromDate) >= from && fromDbDate(l.fromDate) <= to ? 0.5 : 0) : a.filter((x) => x.status === AttendanceStatus.LEAVE && x.date >= l.fromDate && x.date <= l.toDate).length;
         if (l.type.paid) paidLeave += inMonth;
         else unpaidLeave += inMonth;
       }
+      // 15/12/2026: ngày nghỉ chấm bằng ký hiệu (AL, PH, UP… từ bảng chấm công) không có đơn: tính theo danh mục ký hiệu
+      for (const x of a) {
+        const c = x.attendanceCode;
+        if (!c || x.status === AttendanceStatus.PRESENT || (c.kind !== 'LEAVE' && c.kind !== 'HOLIDAY')) continue;
+        if (mine.some((l) => x.date >= l.fromDate && x.date <= l.toDate)) continue;
+        if (c.paid) paidLeave += 1;
+        else unpaidLeave += 1;
+      }
+      const symbols: Record<string, number> = {};
+      for (const x of a) if (x.code) symbols[x.code] = (symbols[x.code] ?? 0) + 1;
       return {
+        symbols,
+        /** ngày đi làm hưởng hệ số trên 100% (ngày nghỉ tuần, ngày lễ, ca đêm) theo ký hiệu */
+        premiumDays: a.filter((x) => x.attendanceCode && x.attendanceCode.payRatePct > 100).reduce((s, x) => s + Number(x.workDays), 0),
         employee: e,
         workDays: a.reduce((s, x) => s + Number(x.workDays), 0),
         presentDays: a.filter((x) => x.status === AttendanceStatus.PRESENT).length,
@@ -681,5 +704,174 @@ export class WorkforceService {
     const e = await this.prisma.employee.findUnique({ where: { userId: u.id }, select: { id: true } });
     if (!e) throw new ForbiddenException('Tài khoản chưa gắn với hồ sơ nhân viên');
     return e.id;
+  }
+
+  // ------------------------------------------------------------ 15/12/2026: ký hiệu chấm công, bảng chấm công ký hiệu, nhập từ Excel
+
+  attendanceCodes(all = false) {
+    return this.prisma.attendanceCode.findMany({ where: all ? {} : { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }] });
+  }
+
+  /** Thêm / sửa ký hiệu chấm công: danh mục dùng chung cả chuỗi nên chỉ nhân sự toàn chuỗi sửa */
+  async saveAttendanceCode(code: string, dto: AttendanceCodeDto, u: AuthUser) {
+    if (!hasChainPerm(u, 'HR.EMPLOYEE')) throw new ForbiddenException('Chỉ nhân sự toàn chuỗi sửa được ký hiệu chấm công');
+    if (!/^[A-Z0-9/+]{1,8}$/.test(code)) throw new BadRequestException('Ký hiệu chỉ gồm chữ in hoa, số, / và +, tối đa 8 ký tự');
+    if (dto.kind !== 'WORK' && dto.workDays > 0) throw new BadRequestException('Chỉ ký hiệu đi làm mới có số công');
+    if (dto.kind === 'WORK' && dto.workDays <= 0) throw new BadRequestException('Ký hiệu đi làm cần số công (1 hoặc 0,5)');
+    if (dto.leaveTypeCode && !(await this.prisma.leaveType.findUnique({ where: { code: dto.leaveTypeCode } }))) throw new BadRequestException(`Không có loại nghỉ ${dto.leaveTypeCode}`);
+    const status = dto.kind === 'WORK' ? AttendanceStatus.PRESENT : dto.kind === 'LEAVE' ? AttendanceStatus.LEAVE : AttendanceStatus.OFF;
+    const data = { name: dto.name.trim(), nameEn: dto.nameEn?.trim() || null, kind: dto.kind, status, workDays: new D(dto.workDays), paid: dto.paid, payRatePct: dto.payRatePct, night: dto.night ?? false, leaveTypeCode: dto.leaveTypeCode || null, ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}), ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}) };
+    return this.prisma.$transaction(async (tx) => {
+      const before = await tx.attendanceCode.findUnique({ where: { code } });
+      const c = await tx.attendanceCode.upsert({ where: { code }, create: { code, ...data }, update: data });
+      await this.audit.log(tx, { actor: u.username, action: before ? 'hr.attendance_code.update' : 'hr.attendance_code.create', entity: 'attendance_code', entityId: code, before, after: c });
+      return c;
+    });
+  }
+
+  /**
+   * Bảng chấm công theo ký hiệu: mỗi nhân viên một dòng, mỗi ngày một ô (kỳ công của công ty 27 → 26).
+   * Ô lấy ký hiệu đã chấm; ngày chấm theo giờ vào/ra không có ký hiệu thì quy ra W / W/2, ngày có đơn nghỉ lấy ký hiệu của loại nghỉ.
+   */
+  async attendanceGrid(scope: { propertyId: string } | { hq: true }, from: IsoDate, to: IsoDate) {
+    const n = daysBetween(from, to) + 1;
+    if (n < 1 || n > 42) throw new BadRequestException('Khoảng ngày từ 1 đến 42 ngày');
+    const days = Array.from({ length: n }, (_, i) => addDays(from, i));
+    const emps = await this.prisma.employee.findMany({
+      where: { ...('hq' in scope ? { orgUnit: OrgUnit.HQ } : { propertyId: scope.propertyId }), startDate: { lte: toDbDate(to) }, OR: [{ endDate: null }, { endDate: { gte: toDbDate(from) } }] },
+      select: { id: true, code: true, fullName: true, department: true, position: true, orgUnit: true, propertyId: true, status: true },
+      orderBy: [{ orgUnit: 'asc' }, { department: 'asc' }, { code: 'asc' }],
+    });
+    const ids = emps.map((e) => e.id);
+    const [att, leaves, codes] = await Promise.all([
+      this.prisma.attendance.findMany({ where: { employeeId: { in: ids }, date: { gte: toDbDate(from), lte: toDbDate(to) } } }),
+      this.prisma.leaveRequest.findMany({ where: { employeeId: { in: ids }, status: LeaveStatus.APPROVED, fromDate: { lte: toDbDate(to) }, toDate: { gte: toDbDate(from) } } }),
+      this.attendanceCodes(true),
+    ]);
+    const byLeave = (t: string) => codes.find((c) => c.leaveTypeCode === t)?.code ?? t;
+    const rows = emps.map((e) => {
+      const cells: Record<string, string> = {};
+      const counts: Record<string, number> = {};
+      let workDays = 0;
+      for (const a of att.filter((x) => x.employeeId === e.id)) {
+        const d = fromDbDate(a.date);
+        const l = a.status === AttendanceStatus.LEAVE && !a.code ? leaves.find((x) => x.employeeId === e.id && a.date >= x.fromDate && a.date <= x.toDate) : undefined;
+        const s = a.code ?? (l ? byLeave(l.typeCode) : a.status === AttendanceStatus.PRESENT ? (Number(a.workDays) >= 1 ? 'W' : Number(a.workDays) > 0 ? 'W/2' : '?') : a.status === AttendanceStatus.OFF ? 'OFF' : a.status === AttendanceStatus.ABSENT ? 'V' : 'P');
+        cells[d] = s;
+        counts[s] = (counts[s] ?? 0) + 1;
+        workDays += Number(a.workDays);
+      }
+      return { employee: e, cells, counts, workDays };
+    });
+    const pids = 'hq' in scope ? [...new Set(emps.map((e) => e.propertyId))] : [scope.propertyId];
+    const months = [...new Set(days.map(monthOf))];
+    const periods = await this.prisma.timesheetPeriod.findMany({ where: { propertyId: { in: pids }, month: { in: months }, lockedAt: { not: null } }, select: { propertyId: true, month: true } });
+    return { from, to, days, codes, rows, locked: periods };
+  }
+
+  /**
+   * Nhập bảng chấm công ký hiệu từ file Excel của công ty (sheet "Chấm công …"). Xem trước rồi mới ghi.
+   * Nhận nhân viên theo mã (cột MSNV) hoặc họ tên khi file chưa ghi mã; chỉ nhân viên ở cơ sở người nhập có quyền nhân sự
+   * (văn phòng điều hành: nhân sự toàn chuỗi). Không ghi đè ngày đã tự chấm giờ vào/ra hoặc có đơn nghỉ đã duyệt.
+   * Tháng đã khoá bảng công thì báo lỗi, không ghi.
+   */
+  async importAttendance(fileName: string, buf: Buffer, dryRun: boolean, u: AuthUser) {
+    const sheets = await readXlsxGrids(buf, 'file chấm công');
+    const order = [...sheets.filter((s) => norm(s.name).startsWith('cham cong')), ...sheets.filter((s) => !norm(s.name).startsWith('cham cong'))];
+    let p: AttendanceSheet | null = null;
+    for (const s of order) {
+      const x = parseAttendanceSheet(s.name, s.grid);
+      if (x.rows.length) {
+        p = x;
+        break;
+      }
+      p ??= x;
+    }
+    if (!p) throw new BadRequestException('File không có sheet nào');
+    const errors = [...p.errors];
+    const warnings = [...p.warnings];
+    const codes = new Map((await this.attendanceCodes()).map((c) => [c.code, c]));
+    const props = (await this.prisma.property.findMany({ select: { id: true } })).map((x) => x.id).filter((pid) => can(u, HR_EDIT, pid) && hasPerm(u, 'HR.ATTENDANCE', pid));
+    const chain = hasChainPerm(u, 'HR.EMPLOYEE');
+    const emps = await this.prisma.employee.findMany({
+      where: { status: { not: EmploymentStatus.TERMINATED }, OR: [{ orgUnit: OrgUnit.PROPERTY, propertyId: { in: props } }, ...(chain ? [{ orgUnit: OrgUnit.HQ }] : [])] },
+      select: { id: true, code: true, fullName: true, propertyId: true, orgUnit: true },
+    });
+    const exact = (s: string) => s.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+    const matched: { r: AttendanceSheet['rows'][number]; e: (typeof emps)[number] }[] = [];
+    const unmatched: { row: number; code: string; fullName: string; unit: string; days: number }[] = [];
+    for (const r of p.rows) {
+      let hit = r.code ? emps.filter((e) => e.code === r.code) : emps.filter((e) => exact(e.fullName) === exact(r.fullName));
+      if (!r.code && !hit.length) hit = emps.filter((e) => norm(e.fullName) === norm(r.fullName));
+      if (hit.length > 1) errors.push(`Hàng ${r.row}: họ tên "${r.fullName}" trùng ${hit.length} nhân viên (${hit.map((e) => e.code).join(', ')}); ghi mã nhân viên vào cột MSNV`);
+      else if (!hit.length) unmatched.push({ row: r.row, code: r.code, fullName: r.fullName, unit: r.unit, days: Object.keys(r.days).length });
+      else if (matched.some((m) => m.e.id === hit[0].id)) errors.push(`Hàng ${r.row}: ${hit[0].code} ${hit[0].fullName} đã có ở dòng khác`);
+      else matched.push({ r, e: hit[0] });
+    }
+    const unknown = new Map<string, string[]>();
+    for (const { r } of matched) for (const [d, s] of Object.entries(r.days)) if (!codes.has(s)) unknown.set(s, [...(unknown.get(s) ?? []), `hàng ${r.row} ngày ${d}`]);
+    for (const [s, where] of unknown) errors.push(`Ký hiệu "${s}" chưa có trong danh mục (${where.length} ô: ${where.slice(0, 3).join('; ')}${where.length > 3 ? '…' : ''}). Thêm ở Nhân sự > Ca làm việc > Ký hiệu chấm công hoặc sửa file`);
+    const from = p.from!;
+    const to = p.to!;
+    const ids = matched.map((m) => m.e.id);
+    const [existing, periods] = await Promise.all([
+      ids.length ? this.prisma.attendance.findMany({ where: { employeeId: { in: ids }, date: { gte: toDbDate(from), lte: toDbDate(to) } }, select: { employeeId: true, date: true, source: true, status: true, code: true } }) : [],
+      this.prisma.timesheetPeriod.findMany({ where: { propertyId: { in: [...new Set(matched.map((m) => m.e.propertyId))] }, lockedAt: { not: null } }, select: { propertyId: true, month: true } }),
+    ]);
+    const lockedHit = new Set<string>();
+    const writes: { e: (typeof emps)[number]; date: IsoDate; code: string }[] = [];
+    const rows = matched.map(({ r, e }) => {
+      const counts: Record<string, number> = {};
+      let workDays = 0;
+      let kept = 0;
+      let replaced = 0;
+      for (const [d, s] of Object.entries(r.days) as [IsoDate, string][]) {
+        const c = codes.get(s);
+        if (!c) continue;
+        const ex = existing.find((x) => x.employeeId === e.id && fromDbDate(x.date) === d);
+        // giữ ngày nhân viên tự chấm giờ vào/ra, ngày có đơn nghỉ đã duyệt
+        if (ex && (ex.source === 'CLOCK' || (ex.status === AttendanceStatus.LEAVE && !ex.code))) {
+          kept++;
+          continue;
+        }
+        if (periods.some((x) => x.propertyId === e.propertyId && x.month === monthOf(d))) lockedHit.add(`${e.propertyId} tháng ${monthOf(d)}`);
+        if (ex) replaced++;
+        counts[s] = (counts[s] ?? 0) + 1;
+        workDays += Number(c.workDays);
+        writes.push({ e, date: d, code: s });
+      }
+      return { row: r.row, employeeId: e.id, code: e.code, fullName: e.fullName, propertyId: e.propertyId, orgUnit: e.orgUnit, days: Object.values(counts).reduce((a, b) => a + b, 0), workDays, counts, kept, replaced };
+    });
+    for (const l of lockedHit) errors.push(`Bảng công ${l} đã khoá: quản lý mở khoá ở Nhân sự > Bảng công rồi nhập lại`);
+    const result = {
+      sheet: p.sheet,
+      fileName,
+      from,
+      to,
+      rows,
+      unmatched,
+      errors,
+      warnings,
+      totals: { employees: rows.length, cells: writes.length, workDays: rows.reduce((s, r) => s + r.workDays, 0) },
+      imported: false,
+    };
+    if (dryRun) return result;
+    if (errors.length) throw new BadRequestException(errors.slice(0, 10).join('; '));
+    if (!writes.length) throw new BadRequestException('Không có ô chấm công nào để ghi');
+    await this.prisma.$transaction(
+      async (tx) => {
+        for (const w of writes) {
+          const c = codes.get(w.code)!;
+          const where = { employeeId_date: { employeeId: w.e.id, date: toDbDate(w.date) } };
+          const set = { status: c.status, workDays: new D(c.workDays), code: c.code, source: 'IMPORT', note: `Nhập từ ${fileName}`.slice(0, 200), updatedBy: u.username };
+          await tx.attendance.upsert({ where, create: { employeeId: w.e.id, date: toDbDate(w.date), propertyId: w.e.propertyId, ...set }, update: set });
+        }
+        for (const r of rows) {
+          await this.audit.log(tx, { actor: u.username, propertyId: r.propertyId, action: 'hr.attendance.import', entity: 'employee', entityId: r.employeeId, after: { file: fileName, from, to, days: r.days, workDays: r.workDays, counts: r.counts, replaced: r.replaced, kept: r.kept } });
+        }
+      },
+      { timeout: 120_000 },
+    );
+    return { ...result, imported: true };
   }
 }

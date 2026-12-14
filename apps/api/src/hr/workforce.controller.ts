@@ -1,10 +1,11 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request } from 'express';
 import { LeaveStatus, Role } from '@lc/db';
 import type { IsoDate } from '@lc/shared';
-import type { AuthUser } from '../auth/auth.types';
+import { hasChainPerm, type AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Sensitive, Perm } from '../auth/decorators';
-import { AttendanceDto, ClockDto, ClockPolicyDto, DecideOtDto, ContractDto, CopyWeekDto, DecideLeaveDto, EndContractDto, LeaveRequestDto, MonthDto, MyLeaveDto, ProfileDto, RosterDto, ShiftDto, UpdateShiftDto } from './dto';
+import { AttendanceCodeDto, AttendanceDto, ClockDto, ImportAttendanceDto, ClockPolicyDto, DecideOtDto, ContractDto, CopyWeekDto, DecideLeaveDto, EndContractDto, LeaveRequestDto, MonthDto, MyLeaveDto, ProfileDto, RosterDto, ShiftDto, UpdateShiftDto } from './dto';
 import { HR_EDIT, HR_VIEW, WorkforceService } from './workforce.service';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -140,6 +141,40 @@ export class WorkforceController {
   @Perm('HR.TIMESHEET.UNLOCK')
   unlock(@Param('propertyId') pid: string, @Body() dto: MonthDto, @CurrentUser() u: AuthUser) {
     return this.wf.lock(pid, dto.month, u, false);
+  }
+
+  // 15/12/2026: ký hiệu chấm công, bảng chấm công ký hiệu, nhập bảng chấm công từ Excel
+  @Get('attendance-codes')
+  @Allow(ANYONE, 'any')
+  attendanceCodes(@Query('all') all?: string) {
+    return this.wf.attendanceCodes(all === '1');
+  }
+  @Put('attendance-codes/:code')
+  @Allow(HR_EDIT, 'any')
+  @Perm('HR.EMPLOYEE')
+  saveAttendanceCode(@Param('code') code: string, @Body() dto: AttendanceCodeDto, @CurrentUser() u: AuthUser) {
+    return this.wf.saveAttendanceCode(decodeURIComponent(code).toUpperCase(), dto, u);
+  }
+  @Get('properties/:propertyId/attendance-grid')
+  @Allow(HR_VIEW, 'param:propertyId')
+  grid(@Param('propertyId') pid: string, @Query('from') f?: string, @Query('to') t?: string) {
+    return this.wf.attendanceGrid({ propertyId: pid }, date(f, 'from'), date(t, 'to'));
+  }
+  /** Văn phòng điều hành: bảng chấm công ký hiệu của nhân sự khối văn phòng (nhân sự toàn chuỗi) */
+  @Get('hq/attendance-grid')
+  @Allow(HR_VIEW, 'any')
+  hqGrid(@Query('from') f: string | undefined, @Query('to') t: string | undefined, @CurrentUser() u: AuthUser) {
+    if (!hasChainPerm(u, 'HR.EMPLOYEE')) throw new ForbiddenException('Văn phòng điều hành chỉ nhân sự toàn chuỗi xem được');
+    return this.wf.attendanceGrid({ hq: true }, date(f, 'from'), date(t, 'to'));
+  }
+  @Post('attendance/import')
+  @Allow(HR_EDIT, 'any')
+  @Perm('HR.ATTENDANCE')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
+  importAttendance(@UploadedFile() file: Express.Multer.File | undefined, @Body() dto: ImportAttendanceDto, @CurrentUser() u: AuthUser) {
+    if (!file?.buffer?.length) throw new BadRequestException('Chưa chọn file chấm công');
+    if (!/\.xlsx$/i.test(file.originalname)) throw new BadRequestException('Chỉ nhận file Excel .xlsx');
+    return this.wf.importAttendance(Buffer.from(file.originalname, 'latin1').toString('utf8'), file.buffer, dto.dryRun !== 'false', u);
   }
 
   // nghỉ phép

@@ -3407,16 +3407,47 @@ model Attendance {
   otDecidedAt           DateTime?        @map("ot_decided_at")
   otDecidedBy           String?          @map("ot_decided_by")
   workDays              Decimal          @default(0) @map("work_days") @db.Decimal(3, 1)
-  source                String           @default("MANUAL") // CLOCK | MANUAL
+  source                String           @default("MANUAL") // CLOCK | MANUAL | IMPORT
+  /// 15/12/2026: ký hiệu chấm công của công ty (W, W/2, OFF, NOP…, bảng attendance_codes); null = chấm theo giờ vào/ra
+  code                  String?
   note                  String?
   updatedBy             String?          @map("updated_by")
   updatedAt             DateTime         @updatedAt @map("updated_at")
   employee              Employee         @relation(fields: [employeeId], references: [id])
+  attendanceCode        AttendanceCode?  @relation(fields: [code], references: [code], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([employeeId, date])
   @@index([propertyId, date])
   @@index([workedPropertyId, date])
+  @@index([code])
   @@map("attendance")
+}
+
+/**
+ * 15/12/2026: ký hiệu chấm công dùng chung cả chuỗi, theo chú thích bảng chấm công của công ty
+ * (W làm đủ ngày, W/2 nửa ngày, N ca đêm, OFF nghỉ tuần, NOP làm ngày lễ, AL phép năm…).
+ * Mỗi ký hiệu quy ra trạng thái chấm công, số công đi làm, có hưởng lương hay không và hệ số lương ngày đó.
+ */
+model AttendanceCode {
+  code          String           @id
+  name          String
+  nameEn        String?          @map("name_en")
+  /// WORK đi làm · OFF nghỉ tuần · HOLIDAY nghỉ lễ · LEAVE nghỉ có/không lương
+  kind          String
+  status        AttendanceStatus
+  /// công đi làm thực tế (W = 1, W/2 = 0,5, nghỉ = 0)
+  workDays      Decimal          @default(0) @map("work_days") @db.Decimal(3, 1)
+  /// ngày này có hưởng lương (công ty trả) dù không đi làm: nghỉ lễ, phép năm, nghỉ bù, cưới, tang
+  paid          Boolean          @default(false)
+  /// hệ số lương ngày đó theo Bộ luật Lao động 2019 Điều 98: ngày thường 100, ngày nghỉ tuần 200, ngày lễ 300
+  payRatePct    Int              @default(100) @map("pay_rate_pct")
+  night         Boolean          @default(false)
+  leaveTypeCode String?          @map("leave_type_code")
+  sortOrder     Int              @default(0) @map("sort_order")
+  isActive      Boolean          @default(true) @map("is_active")
+  attendance    Attendance[]
+
+  @@map("attendance_codes")
 }
 
 /// Kỳ chấm công theo tháng: khoá thì không sửa chấm công / nghỉ phép trong tháng, làm căn cứ tính lương.

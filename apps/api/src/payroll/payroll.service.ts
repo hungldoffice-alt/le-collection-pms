@@ -8,8 +8,8 @@ import { assertMakerChecker } from '../common/maker-checker';
 import { monthBounds, WorkforceService } from '../hr/workforce.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { applyStatutory, COMPANY_KEYS, computeLine, DEFAULT_CONFIG, STATUTORY_KEYS, statutoryWarnings, type LineInput, type PayrollConfig } from './calc';
-import { norm, parsePayrollSheet, type CellValue, type ImportedRow } from './import';
-import ExcelJS from 'exceljs';
+import { norm, parsePayrollSheet, type ImportedRow } from './import';
+import { readXlsxGrids } from '../common/xlsx-grid';
 
 /** Xem bảng lương: quản lý, kế toán, nhân sự. Lập: kế toán, nhân sự, quản lý. Duyệt, chi, huỷ: kế toán, quản lý. */
 export const PAY_VIEW: Role[] = [Role.MANAGER, Role.ACCOUNTANT, Role.HR];
@@ -465,41 +465,12 @@ function lineData(
 
 /** Đọc workbook: sheet có tên "Bảng lương" (không có thì sheet đầu tiên có cột "Mã nhân viên"), lấy kết quả công thức đã lưu trong file. */
 export async function readPayrollWorkbook(buf: Buffer) {
-  const wb = new ExcelJS.Workbook();
-  try {
-    await wb.xlsx.load(buf as unknown as ArrayBuffer);
-  } catch {
-    throw new BadRequestException('Không đọc được file. Hãy lưu bảng lương dạng .xlsx rồi tải lên lại.');
-  }
-  const value = (v: ExcelJS.CellValue): CellValue => {
-    if (v === null || v === undefined) return null;
-    if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' || v instanceof Date) return v;
-    if (typeof v === 'object') {
-      if ('result' in v) return value((v as { result?: ExcelJS.CellValue }).result ?? null);
-      if ('richText' in v) return (v as ExcelJS.CellRichTextValue).richText.map((t) => t.text).join('');
-      if ('text' in v) return String((v as { text: unknown }).text);
-      if ('error' in v) return null;
-    }
-    return null;
-  };
-  const grid = (ws: ExcelJS.Worksheet) => {
-    const g: CellValue[][] = [];
-    ws.eachRow({ includeEmpty: true }, (row, r) => {
-      const a: CellValue[] = [];
-      row.eachCell({ includeEmpty: true }, (c, i) => {
-        a[i - 1] = value(c.value);
-      });
-      g[r - 1] = a;
-    });
-    for (let i = 0; i < g.length; i++) g[i] ??= [];
-    return g;
-  };
-  const sheets = wb.worksheets;
+  const sheets = await readXlsxGrids(buf, 'file bảng lương');
   const named = sheets.find((w) => norm(w.name).startsWith('bang luong'));
   const order = named ? [named, ...sheets.filter((w) => w !== named)] : sheets;
   let first: ReturnType<typeof parsePayrollSheet> | null = null;
   for (const ws of order) {
-    const p = parsePayrollSheet(ws.name, grid(ws));
+    const p = parsePayrollSheet(ws.name, ws.grid);
     if (p.rows.length || (p.errors.length && !p.errors[0].startsWith('Không thấy cột'))) return p;
     first ??= p;
   }

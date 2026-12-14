@@ -3,7 +3,7 @@ import { DateInput } from '@/components/pms/date-input';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import type { Allowance, AttendanceRow, EmployeeProfile, LeaveType, RosterView, TrainingRecord, WorkShift } from '@/lib/api';
+import type { Allowance, AttendanceCode, AttendanceRow, EmployeeProfile, LeaveType, RosterView, TrainingRecord, WorkShift } from '@/lib/api';
 import { Alert } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { money } from '@/lib/format';
@@ -111,32 +111,36 @@ export function RosterGrid({ pid, view, canEdit }: { pid: string; view: RosterVi
 
 // ------------------------------------------------------------ chấm công
 
-export function AttendanceDialog({ pid, date, employee, current, locked }: { pid: string; date: string; employee: { id: string; fullName: string }; current: AttendanceRow | null; locked: boolean }) {
+export function AttendanceDialog({ pid, date, employee, current, locked, codes = [] }: { pid: string; date: string; employee: { id: string; fullName: string }; current: AttendanceRow | null; locked: boolean; codes?: AttendanceCode[] }) {
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ status: current?.status === 'ABSENT' || current?.status === 'OFF' ? current.status : 'PRESENT', checkIn: current?.checkIn ?? '', checkOut: current?.checkOut ?? '', otMinutes: String(current?.otMinutes ?? ''), workDays: '', note: current?.note ?? '' });
+  const [f, setF] = useState({ code: current?.code ?? '', status: current?.status === 'ABSENT' || current?.status === 'OFF' ? current.status : 'PRESENT', checkIn: current?.checkIn ?? '', checkOut: current?.checkOut ?? '', otMinutes: String(current?.otMinutes ?? ''), workDays: '', note: current?.note ?? '' });
   const { go, pending, note } = useAct();
-  if (locked || current?.status === 'LEAVE') return null;
-  const ok = f.status !== 'PRESENT' || (f.checkIn && f.checkOut);
+  // nghỉ do đơn đã duyệt: huỷ đơn; nghỉ chấm bằng ký hiệu (AL, UP… nhập từ file) sửa được
+  if (locked || (current?.status === 'LEAVE' && !current.code)) return null;
+  const sym = codes.find((c) => c.code === f.code);
+  const ok = sym || f.status !== 'PRESENT' || (f.checkIn && f.checkOut);
+  const withTimes = sym ? sym.kind === 'WORK' && !!f.checkIn && !!f.checkOut : f.status === 'PRESENT';
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger className={ui.small}>{current ? 'Sửa' : 'Chấm tay'}</DialogTrigger>
       <DialogContent>
-        <DialogHeader><DialogTitle>Chấm công {employee.fullName}</DialogTitle><DialogDescription>Ngày {date.split('-').reverse().join('/')}. Số công tính theo ca đã xếp; nhập số công nếu cần ghi đè.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Chấm công {employee.fullName}</DialogTitle><DialogDescription>Ngày {date.split('-').reverse().join('/')}. Chọn ký hiệu chấm công (W, W/2, OFF, NOP…) hoặc nhập giờ vào/ra để tính số công theo ca đã xếp.</DialogDescription></DialogHeader>
         <div className="grid gap-3 text-sm sm:grid-cols-2">
-          <label className="space-y-1 sm:col-span-2">Trạng thái<select className={ui.input} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as typeof f.status })}><option value="PRESENT">Đi làm</option><option value="ABSENT">Vắng không phép</option><option value="OFF">Nghỉ tuần / lễ</option></select></label>
-          {f.status === 'PRESENT' && (
+          {codes.length > 0 && <label className="space-y-1 sm:col-span-2">Ký hiệu chấm công<select className={ui.input} value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })}><option value="">Không dùng ký hiệu (theo giờ vào/ra)</option>{codes.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}</select></label>}
+          {!sym && <label className="space-y-1 sm:col-span-2">Trạng thái<select className={ui.input} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as typeof f.status })}><option value="PRESENT">Đi làm</option><option value="ABSENT">Vắng không phép</option><option value="OFF">Nghỉ tuần / lễ</option></select></label>}
+          {(sym ? sym.kind === 'WORK' : f.status === 'PRESENT') && (
             <>
-              <label className="space-y-1">Giờ vào<input type="time" className={ui.input} value={f.checkIn} onChange={(e) => setF({ ...f, checkIn: e.target.value })} /></label>
-              <label className="space-y-1">Giờ ra<input type="time" className={ui.input} value={f.checkOut} onChange={(e) => setF({ ...f, checkOut: e.target.value })} /></label>
+              <label className="space-y-1">Giờ vào{sym && ' (không bắt buộc)'}<input type="time" className={ui.input} value={f.checkIn} onChange={(e) => setF({ ...f, checkIn: e.target.value })} /></label>
+              <label className="space-y-1">Giờ ra{sym && ' (không bắt buộc)'}<input type="time" className={ui.input} value={f.checkOut} onChange={(e) => setF({ ...f, checkOut: e.target.value })} /></label>
               <label className="space-y-1">Tăng ca (phút)<input className={ui.input} inputMode="numeric" value={f.otMinutes} onChange={(e) => setF({ ...f, otMinutes: digits(e.target.value) })} /></label>
-              <label className="space-y-1">Số công (ghi đè)<input className={ui.input} inputMode="decimal" placeholder="Tự tính" value={f.workDays} onChange={(e) => setF({ ...f, workDays: e.target.value.replace(/[^\d.]/g, '') })} /></label>
+              <label className="space-y-1">Số công (ghi đè)<input className={ui.input} inputMode="decimal" placeholder={sym ? String(Number(sym.workDays)) : 'Tự tính'} value={f.workDays} onChange={(e) => setF({ ...f, workDays: e.target.value.replace(/[^\d.]/g, '') })} /></label>
             </>
           )}
           <label className="space-y-1 sm:col-span-2">Ghi chú<input className={ui.input} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
         </div>
         {note}
         <DialogFooter>
-          <button className={ui.primary} disabled={pending || !ok} onClick={() => go(() => setAttendance(pid, { employeeId: employee.id, date, status: f.status, ...(f.status === 'PRESENT' ? { checkIn: f.checkIn, checkOut: f.checkOut, ...(f.otMinutes ? { otMinutes: Number(f.otMinutes) } : {}), ...(f.workDays ? { workDays: Number(f.workDays) } : {}) } : {}), ...(f.note ? { note: f.note } : {}) }), () => setOpen(false))}>Lưu chấm công</button>
+          <button className={ui.primary} disabled={pending || !ok} onClick={() => go(() => setAttendance(pid, { employeeId: employee.id, date, status: sym ? (sym.status === 'PRESENT' ? 'PRESENT' : 'OFF') : f.status, ...(sym ? { code: sym.code } : {}), ...(withTimes ? { checkIn: f.checkIn, checkOut: f.checkOut } : {}), ...((sym ? sym.kind === 'WORK' : f.status === 'PRESENT') ? { ...(f.otMinutes ? { otMinutes: Number(f.otMinutes) } : {}), ...(f.workDays ? { workDays: Number(f.workDays) } : {}) } : {}), ...(f.note ? { note: f.note } : {}) }), () => setOpen(false))}>Lưu chấm công</button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
