@@ -45,3 +45,17 @@ export class DepartureCheckDto {
   @IsOptional() @IsUUID() photoId?: string;
   @IsOptional() @IsArray() @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => MinibarItemDto) minibar?: MinibarItemDto[];
 }
+
+/** Ghi minibar khi khách đang ở: đơn giá x số lượng từng món */
+export class MinibarPostItemDto {
+  @IsString() @MinLength(2) @MaxLength(120) description: string;
+  @Matches(/^\d{1,10}$/) unitPrice: string;
+  @IsInt() @Min(1) @Max(99) quantity: number;
+}
+export class MinibarPostDto {
+  @IsUUID() roomId: string;
+  /** Mã lần gửi do máy tạo: gửi lại cùng mã thì không ghi trùng */
+  @IsUUID() requestId: string;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => MinibarPostItemDto) items: MinibarPostItemDto[];
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
+}

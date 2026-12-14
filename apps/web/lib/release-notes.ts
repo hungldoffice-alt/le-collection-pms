@@ -26,6 +26,17 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-65',
+    date: '2026-12-14',
+    title: 'Ghi minibar khi khách đang ở',
+    prs: 'Ghi minibar khách đang ở',
+    items: [
+      { kind: 'Mới', text: 'Màn hình Ghi minibar (Buồng phòng, và trong menu Lễ tân): chọn phòng đang có khách, bấm món hay dùng hoặc nhập món mới với đơn giá, chỉnh số lượng, rồi ghi một lần vào folio. Trước đây minibar chỉ ghi được lúc kiểm phòng khách trả.', roles: [HK, FO, MG] },
+      { kind: 'Lưu ý', text: 'Khoản minibar đi theo định tuyến folio của đặt phòng như lúc kiểm phòng trả: khách đoàn có quy tắc chuyển mọi khoản thì vào folio tổng, đặt phòng có quy tắc chuyển minibar thì vào folio đích.', roles: [FO, MG, AC] },
+      { kind: 'Lưu ý', text: 'Bấm ghi hai lần hoặc mạng gửi lại không bị ghi trùng. Ghi nhầm thì lễ tân huỷ dòng trên folio trong ngày như các khoản khác.', roles: [HK, FO, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-63',
     date: '2026-12-14',
     title: 'Menu chỉ hiện phân hệ của bộ phận mình',

@@ -763,3 +763,8 @@ export interface HkRoomHistory {
   defects: { id: string; checkId: string | null; category: string; severity: string; location: string | null; note: string; reportedBy: string; createdAt: string; open: boolean; workOrder: { id: string; status: string; doneAt: string | null; doneBy: string | null; resultNote: string | null } | null; media: HkMediaRef[] }[];
 }
 export interface HkRoomCheckSettings { propertyId: string; precleanMode: 'OFF' | 'OPTIONAL' | 'REQUIRED'; videoRetentionDays: number; updatedBy: string | null; updatedAt: string | null }
+
+/** Ghi minibar khi khách đang ở */
+export interface MinibarRoom { reservationId: string; code: string; roomId: string; number: string; guest: string; checkOut: string; hasOpenFolio: boolean }
+export interface MinibarBoard { propertyId: string; rooms: MinibarRoom[]; recentItems: { description: string; unitPrice: string; count: number }[] }
+export interface MinibarPostResult { duplicate: boolean; room: string; items: number; total: string; routed: number }

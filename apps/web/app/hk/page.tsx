@@ -64,6 +64,7 @@ export default async function HkPage({ searchParams }: { searchParams: { propert
         </div>
         <div className="flex flex-col items-end gap-2 lg:flex-row-reverse lg:items-center lg:gap-3">
         <AssignLink propertyId={pid} />
+        <Link href={`/hk/minibar?property=${pid}`} className="inline-flex h-11 items-center rounded-full border bg-card px-4 text-sm font-medium">Ghi minibar</Link>
         <NewWorkAlert scope="hk" ids={board.rooms.filter((r) => r.hkStatus === 'DIRTY').map((r) => r.id)} resetKey={`${pid}|${onlyMine ? 'mine' : 'all'}`} label="Có {n} phòng mới cần dọn" />
         </div>
       </div>

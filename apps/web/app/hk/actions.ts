@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { HK_VI, type Notice } from '@/lib/notice';
 import { api, ApiError } from '@/lib/server-api';
-import type { HkAutoAssignPlan, HkRoomHistory } from '@/lib/api';
+import type { HkAutoAssignPlan, HkRoomHistory, MinibarPostResult } from '@/lib/api';
 
 /** Đổi trạng thái buồng phòng. Truyền số phòng và trạng thái cũ để câu báo rõ ràng và có nút Hoàn tác. */
 export async function setHkStatus(roomId: string, status: string, room?: string, prev?: string, revert = false): Promise<{ error?: string; code?: string; notice?: Notice }> {
@@ -230,4 +230,19 @@ export async function bulkHkStatus(rooms: { id: string; number: string }[], stat
     notice: { text: `${HK_VI[status]}: phòng ${list(ok)}`, ...(failed.length ? { tone: 'warning' as const, detail: `Chưa đổi: ${failed.slice(0, 5).map((f) => `${f.number} (${f.error})`).join('; ')}${failed.length > 5 ? ` và ${failed.length - 5} phòng khác` : ''}` } : {}) },
     failed,
   };
+}
+
+/** Ghi minibar khi khách đang ở (đơn giá x số lượng từng món); requestId chống ghi trùng khi bấm hai lần */
+export async function postMinibar(reservationId: string, body: { roomId: string; requestId: string; items: { description: string; unitPrice: string; quantity: number }[]; note?: string }): Promise<{ error?: string; result?: MinibarPostResult }> {
+  let result: MinibarPostResult;
+  try {
+    result = await api<MinibarPostResult>(`/reservations/${reservationId}/minibar`, { method: 'POST', body: JSON.stringify(body) });
+  } catch (e) {
+    if (e instanceof ApiError) return { error: Array.isArray(e.message) ? e.message.join(', ') : e.message };
+    throw e;
+  }
+  revalidatePath('/hk/minibar');
+  revalidatePath(`/reservations/${reservationId}`);
+  revalidatePath('/front-desk');
+  return { result };
 }
