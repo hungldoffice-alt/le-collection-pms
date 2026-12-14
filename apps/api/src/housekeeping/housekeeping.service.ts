@@ -17,6 +17,13 @@ import { missingFields } from '../compliance/residence.service';
 import { RoomChecksService } from './room-checks';
 
 const S = HousekeepingStatus;
+
+/** Tên món từ mô tả dòng minibar ("[P.101 Khách: ]Minibar phòng 101: Bia Tiger" -> "Bia Tiger") */
+export function minibarItemName(description: string): string | null {
+  const m = /Minibar phòng [^:]+:\s*(.+)$/.exec(description);
+  const name = m?.[1]?.trim();
+  return name && name.length >= 2 && name.length <= 120 ? name : null;
+}
 /** Chuyển trạng thái hợp lệ. OUT_OF_ORDER chỉ vào/ra qua báo hỏng (khoá bán phòng theo ngày). */
 const NEXT: Record<HousekeepingStatus, HousekeepingStatus[]> = {
   DIRTY: [S.CLEANING, S.CLEAN, S.OUT_OF_SERVICE],
@@ -229,6 +236,77 @@ export class HousekeepingService {
       return { propertyId: res.propertyId, reservationId: res.id, room: rr.room.number, checkedAt: now, result, minibarTotal: posted, damageTotal };
     });
     this.rt.emit([`property:${out.propertyId}`, `folio-res:${out.reservationId}`], 'room.departure_checked', { reservationId: out.reservationId, room: out.room, result: out.result, minibarTotal: out.minibarTotal, damageTotal: out.damageTotal });
+    return out;
+  }
+
+  /**
+   * Ghi minibar khi khách đang ở (14/12/2026): buồng phòng bổ sung minibar khi dọn, hoặc lễ tân ghi khi khách gọi.
+   * Danh sách phòng đang có khách của cơ sở và các món minibar hay ghi gần đây (giá lần ghi gần nhất) để bấm chọn nhanh.
+   */
+  async minibarRooms(propertyId: string) {
+    const rows = await this.prisma.reservationRoom.findMany({
+      where: { reservation: { propertyId, status: ReservationStatus.CHECKED_IN } },
+      select: { roomId: true, room: { select: { number: true } }, reservation: { select: { id: true, code: true, checkOut: true, guest: { select: { fullName: true } }, folios: { where: { status: 'OPEN' }, select: { id: true } } } } },
+    });
+    const rooms = rows
+      .map((r) => ({ reservationId: r.reservation.id, code: r.reservation.code, roomId: r.roomId, number: r.room.number, guest: r.reservation.guest.fullName, checkOut: fromDbDate(r.reservation.checkOut), hasOpenFolio: r.reservation.folios.length > 0 }))
+      .sort((a, b) => a.number.localeCompare(b.number, 'vi', { numeric: true }));
+    const since = new Date(Date.now() - 60 * 24 * 3600_000);
+    const lines = await this.prisma.folioLine.findMany({
+      where: { propertyId, department: 'MINIBAR', type: 'CHARGE', gross: { gt: 0 }, createdAt: { gte: since } },
+      select: { description: true, gross: true, quantity: true },
+      orderBy: { createdAt: 'desc' },
+      take: 500,
+    });
+    const recent = new Map<string, { description: string; unitPrice: string; count: number }>();
+    for (const l of lines) {
+      const name = minibarItemName(l.description);
+      if (!name) continue;
+      const key = name.toLocaleLowerCase('vi');
+      const q = Math.max(1, Number(l.quantity) || 1);
+      const hit = recent.get(key);
+      if (hit) hit.count += 1;
+      else recent.set(key, { description: name, unitPrice: (BigInt(l.gross) / BigInt(q)).toString(), count: 1 });
+    }
+    return { propertyId, rooms, recentItems: [...recent.values()].sort((a, b) => b.count - a.count).slice(0, 12) };
+  }
+
+  /**
+   * Ghi minibar cho khách đang ở: từng món (đơn giá x số lượng) đi qua routeFolioTx như đường kiểm phòng trả, nên folio tổng của đoàn,
+   * quy tắc định tuyến của đặt phòng vẫn áp dụng. requestId chống ghi trùng khi bấm hai lần hoặc mạng gửi lại (sourceKey từng dòng).
+   */
+  async postMinibar(reservationId: string, dto: { roomId: string; requestId: string; items: { description: string; unitPrice: string; quantity: number }[]; note?: string }, user: AuthUser) {
+    if (!dto.items?.length) throw new BadRequestException('Chưa có món minibar nào');
+    const keyOf = (i: number) => `MINIBAR:${dto.requestId}:${i}`;
+    const out = await this.prisma.$transaction(async (tx) => {
+      const head = await tx.reservation.findUnique({ where: { id: reservationId }, select: { propertyId: true } });
+      if (!head) throw new NotFoundException('Không có đặt phòng');
+      const property = await lockPropertyShared(tx, head.propertyId);
+      const res = await tx.reservation.findUniqueOrThrow({ where: { id: reservationId }, include: { rooms: { include: { room: { select: { number: true } } } }, folios: { where: { status: 'OPEN' }, orderBy: { createdAt: 'asc' } } } });
+      if (res.status !== ReservationStatus.CHECKED_IN) throw new ConflictException('Chỉ ghi minibar khi khách đang ở');
+      const rr = res.rooms.find((x) => x.roomId === dto.roomId);
+      if (!rr) throw new BadRequestException('Phòng không thuộc đặt phòng này');
+      if (!res.folios.length) throw new ConflictException('Đặt phòng không còn folio mở để ghi minibar');
+      // Gửi lại cùng requestId: trả kết quả lần trước, không ghi thêm
+      const prior = await tx.folioLine.findMany({ where: { sourceKey: { in: dto.items.map((_, i) => keyOf(i)) } }, select: { gross: true } });
+      if (prior.length) return { duplicate: true, propertyId: res.propertyId, reservationId: res.id, room: rr.room.number, items: prior.length, total: prior.reduce((s, l) => s + BigInt(l.gross), 0n), routed: 0 };
+      let total = 0n;
+      let routed = 0;
+      for (const [i, it] of dto.items.entries()) {
+        const name = it.description.trim();
+        if (name.length < 2) throw new BadRequestException('Tên món minibar tối thiểu 2 ký tự');
+        const qty = it.quantity ?? 1;
+        const gross = BigInt(it.unitPrice) * BigInt(qty);
+        if (gross <= 0n) throw new BadRequestException('Số tiền minibar phải lớn hơn 0');
+        const to = await routeFolioTx(tx, res.id, 'MINIBAR', res.folios[0].id);
+        if (to.routed) routed += 1;
+        await this.folio.chargeTx(tx, { folioId: to.folioId, property, department: 'MINIBAR', gross, quantity: qty, description: `${to.prefix}Minibar phòng ${rr.room.number}: ${name}`, sourceKey: keyOf(i), actor: user.username });
+        total += gross;
+      }
+      await this.audit.log(tx, { actor: user.username, propertyId: res.propertyId, action: 'room.minibar_post', entity: 'reservation', entityId: res.id, after: { room: rr.room.number, items: dto.items.map((x) => ({ description: x.description.trim(), unitPrice: x.unitPrice, quantity: x.quantity ?? 1 })), total: total.toString(), routed, note: dto.note?.trim() || null, requestId: dto.requestId } });
+      return { duplicate: false, propertyId: res.propertyId, reservationId: res.id, room: rr.room.number, items: dto.items.length, total, routed };
+    });
+    if (!out.duplicate) this.rt.emit([`property:${out.propertyId}`, `folio-res:${out.reservationId}`], 'room.minibar_posted', { reservationId: out.reservationId, room: out.room, total: out.total, by: user.fullName || user.username });
     return out;
   }
 
