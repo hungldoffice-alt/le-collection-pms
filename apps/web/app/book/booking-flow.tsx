@@ -19,11 +19,11 @@ const post = async (path: string, body: unknown) => {
 const today = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 const plus = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
-export function BookingFlow({ properties, utm }: { properties: { id: string; name: string; heroImage?: Img | null }[]; utm?: { utmSource?: string; utmMedium?: string; utmCampaign?: string; referralCode?: string } }) {
+export function BookingFlow({ properties, utm, initial }: { properties: { id: string; name: string; heroImage?: Img | null }[]; utm?: { utmSource?: string; utmMedium?: string; utmCampaign?: string; referralCode?: string }; initial?: { propertyId?: string; checkIn?: string; checkOut?: string } }) {
   const router = useRouter();
-  const [propertyId, setProperty] = useState(properties[0].id);
-  const [checkIn, setIn] = useState(plus(today(), 1));
-  const [checkOut, setOut] = useState(plus(today(), 3));
+  const [propertyId, setProperty] = useState(initial?.propertyId ?? properties[0].id);
+  const [checkIn, setIn] = useState(initial?.checkIn ?? plus(today(), 1));
+  const [checkOut, setOut] = useState(initial?.checkOut ?? plus(today(), 3));
   const [list, setList] = useState<Avail[] | null>(null);
   const [hold, setHold] = useState<Hold | null>(null);
   const [left, setLeft] = useState(0);
@@ -70,7 +70,7 @@ export function BookingFlow({ properties, utm }: { properties: { id: string; nam
         consent: f.get('consent') === 'on',
       });
       if (r.payment?.paymentRef) router.push(`/pay/${r.payment.paymentRef}`);
-      else setErr(`Đã xác nhận đặt phòng ${r.reservationCode}. Khách sạn sẽ liên hệ để thanh toán.`);
+      else setErr(`Đã xác nhận đặt phòng ${r.reservationCode}. Khách sạn sẽ liên hệ để thanh toán.${r.leCircle ? ` Anh chị là hội viên Le Circle, ưu đãi ${r.leCircle.discountBp / 100}% tiền phòng được áp khi nhận phòng.` : ''}`);
     } catch (e) {
       setErr((e as Error).message);
     } finally {

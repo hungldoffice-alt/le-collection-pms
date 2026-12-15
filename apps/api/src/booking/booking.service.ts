@@ -1,6 +1,7 @@
 import { AutomationService } from '../automation/automation.service';
 import { VoiceAnnouncer } from '../announcements/voice-announcer.service';
 import { publicNightlyRate } from './public-rate';
+import { leCircleNote, leCircleStatus } from '../loyalty/le-circle';
 import { runsBackground } from '../common/runtime-role';
 import { BadRequestException, ConflictException, GoneException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { ReservationStatus } from '@lc/db';
@@ -148,6 +149,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
   async confirm(token: string, dto: { guest: { fullName: string; phone: string; email?: string; nationality?: string }; consent: boolean; note?: string }) {
     if (dto.consent !== true) throw new BadRequestException('Cần đồng ý chính sách xử lý dữ liệu cá nhân để đặt phòng');
     const held = await this.resolve(token);
+    let leCircle: { tier: string; discountBp: number } | null = null;
     const out = await this.prisma.serializable(async (tx) => {
       await this.inventory.lockRooms(tx, held.rooms.map((r) => r.roomId));
       const r = await tx.reservation.findUniqueOrThrow({ where: { id: held.id } });
@@ -164,7 +166,13 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       } else {
         await tx.guest.update({ where: { id: r.guestId }, data: { fullName: dto.guest.fullName, phone: dto.guest.phone, email: dto.guest.email, nationality: dto.guest.nationality, consentAt: new Date() } });
       }
-      const upd = await tx.reservation.update({ where: { id: r.id }, data: { guestId, status: ReservationStatus.CONFIRMED, holdExpiresAt: null, note: dto.note ?? null } });
+      // Le Circle: khách cũ (theo hồ sơ đã khớp) được ghi hạng vào đặt phòng; lễ tân áp giảm khi nhận phòng sau khi đối chiếu giấy tờ
+      const circle = m?.auto ? await leCircleStatus(tx, guestId) : null;
+      const circleNote = circle ? leCircleNote(circle) : null;
+      const note = [dto.note?.trim() || null, circleNote].filter(Boolean).join('\n') || null;
+      const upd = await tx.reservation.update({ where: { id: r.id }, data: { guestId, status: ReservationStatus.CONFIRMED, holdExpiresAt: null, note } });
+      if (circle?.tier) await this.audit.log(tx, { actor: 'booking-engine', propertyId: r.propertyId, action: 'reservation.le_circle', entity: 'reservation', entityId: r.id, after: { tier: circle.tier, discountBp: circle.discountBp, stays: circle.stays, nights: circle.nights } });
+      leCircle = circle?.tier ? { tier: circle.tier, discountBp: circle.discountBp } : null;
       await this.audit.log(tx, { actor: 'booking-engine', propertyId: r.propertyId, action: 'reservation.online_confirm', entity: 'reservation', entityId: r.id, before: { status: 'TENTATIVE' }, after: { status: 'CONFIRMED' } });
       return upd;
     });
@@ -184,7 +192,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
         await this.prisma.reservation.update({ where: { id: out.id }, data: { holdExpiresAt: payBy } });
       }
     }
-    return { reservationCode: out.code, status: out.status, total, payment, payBy };
+    return { reservationCode: out.code, status: out.status, total, payment, payBy, leCircle };
   }
 
   async release(token: string) {

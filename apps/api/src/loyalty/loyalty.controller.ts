@@ -4,6 +4,8 @@ import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm, Sensitive } from '../auth/decorators';
 import { LoyaltyRatesDto, MemberPhoneDto, VelocityDecideDto } from './dto';
 import { LoyaltyService } from './loyalty.service';
+import { leCircleStatus } from './le-circle';
+import { PrismaService } from '../prisma/prisma.service';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DESK = [Role.FRONT_OFFICE, Role.FNB, Role.SPA, Role.MANAGER, Role.ACCOUNTANT];
@@ -11,7 +13,15 @@ const DESK = [Role.FRONT_OFFICE, Role.FNB, Role.SPA, Role.MANAGER, Role.ACCOUNTA
 /** Phase 131: ví điểm thưởng toàn chuỗi */
 @Controller()
 export class LoyaltyController {
-  constructor(private readonly svc: LoyaltyService) {}
+  constructor(private readonly svc: LoyaltyService, private readonly prisma: PrismaService) {}
+
+  /** Hạng hội viên Le Circle của khách (tính từ lịch sử lưu trú đã trả phòng) */
+  @Allow([Role.MANAGER, Role.ACCOUNTANT, Role.FRONT_OFFICE], 'any')
+  @Perm('SM.LOYALTY|FIN.LOYALTY|FO.GUEST.PREF')
+  @Get('guests/:id/le-circle')
+  leCircle(@Param('id', ParseUUIDPipe) id: string) {
+    return leCircleStatus(this.prisma, id);
+  }
 
   @Allow([Role.MANAGER, Role.ACCOUNTANT], 'param:propertyId')
   @Get('properties/:propertyId/loyalty-rates')

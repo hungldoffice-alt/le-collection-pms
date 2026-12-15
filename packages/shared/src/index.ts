@@ -50,6 +50,7 @@ export * from './bi-drill';
 export * from './statutory';
 export * from './linen-par';
 export * from './loyalty';
+export * from './le-circle';
 export * from './integration-health';
 export * from './liability';
 export * from './affiliate';

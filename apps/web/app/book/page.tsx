@@ -2,10 +2,11 @@ import { BrandLogo } from '@/components/pms/brand';
 import { API_URL, type Property } from '@/lib/api';
 import { BookingFlow } from './booking-flow';
 import { WebChat } from './web-chat';
+import { validStay } from './stay-params';
 
 /** Trang đặt phòng công khai cho khách (nhúng vào website hoặc gửi link). */
 type BookProp = Pick<Property, 'id' | 'name'> & { heroImage?: { url: string; thumbUrl: string; alt: string; width: number | null; height: number | null } | null };
-type SP = { utm_source?: string; utm_medium?: string; utm_campaign?: string; ref?: string };
+type SP = { utm_source?: string; utm_medium?: string; utm_campaign?: string; ref?: string; property?: string; checkIn?: string; checkOut?: string };
 
 export default async function BookPage(props0: { searchParams: Promise<SP> }) {
   const searchParams = await props0.searchParams;
@@ -16,14 +17,20 @@ export default async function BookPage(props0: { searchParams: Promise<SP> }) {
   const props = await fetch(`${API_URL}/booking/properties`, { cache: 'no-store' })
     .then((r) => (r.ok ? (r.json() as Promise<BookProp[]>) : []))
     .catch(() => [] as BookProp[]);
+  // Website lecollection.vn mở trang này kèm cơ sở và ngày đã chọn (?property=LE_GARDEN&checkIn=2026-12-20&checkOut=2026-12-22)
+  const initial = {
+    propertyId: props.some((p) => p.id === searchParams.property) ? searchParams.property : undefined,
+    ...validStay(searchParams.checkIn, searchParams.checkOut),
+  };
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="flex items-center gap-4">
         <BrandLogo className="w-20 shrink-0" />
         <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Đặt phòng Le Collection</h1>
       </div>
-      <BookingFlow properties={props} utm={utm} />
+      <BookingFlow properties={props} utm={utm} initial={initial} />
       <WebChat properties={props.map((p) => ({ id: p.id, name: p.name }))} />
     </div>
   );
 }
+
