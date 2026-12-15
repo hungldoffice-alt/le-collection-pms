@@ -26,6 +26,16 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-81',
+    date: '2026-12-15',
+    title: 'Quản trị website ngay trong PMS',
+    prs: 'Module Website, đăng nhập chung',
+    items: [
+      { kind: 'Mới', text: 'Mục "Website (nội dung)" trong phân hệ Kinh doanh: bấm "Mở trang quản trị nội dung" là vào sửa trang, ưu đãi, tin tức, tuyển dụng của lecollection.vn bằng chính tài khoản PMS, không cần mật khẩu riêng.', roles: [MG, SA] },
+      { kind: 'Lưu ý', text: 'Nhân viên kinh doanh soạn và gửi duyệt; chỉ quản lý có quyền "Duyệt đăng website" mới chuyển nội dung sang Đã duyệt để hiện lên web, sửa thông tin cơ sở, hạng phòng, liệu trình.', roles: [MG, SA] },
+    ],
+  },
+  {
     id: '2026-12-12-80',
     date: '2026-12-15',
     title: 'Bảng lương nhập từ Excel: sửa được tạm ứng, cộng bù',

@@ -1,11 +1,12 @@
 import type { GlobalConfig } from 'payload';
+import { approverWrite } from '../collections/workflow';
 
 /** Thông tin chung: số điện thoại, email, pháp nhân. Mặc định theo quy chuẩn thương hiệu. */
 export const SiteSettings: GlobalConfig = {
   slug: 'site-settings',
   label: 'Cài đặt chung',
   admin: { group: 'Hệ thống' },
-  access: { read: () => true },
+  access: { read: () => true, update: approverWrite },
   fields: [
     { name: 'phone', label: 'Số điện thoại', type: 'text', defaultValue: '+84 792 932 666' },
     { name: 'email', label: 'Email', type: 'text', defaultValue: 'booking@lecollection.vn' },

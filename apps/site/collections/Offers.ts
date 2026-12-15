@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload';
-import { STATUS_FIELD, publicRead } from './workflow';
+import { STATUS_FIELD, publicRead, approvalGuard } from './workflow';
 
 /** Ưu đãi đặt trực tiếp. Chỉ ghi ưu đãi có thật, mã giá tương ứng phải có trong PMS; giá do PMS tính. */
 export const Offers: CollectionConfig = {
@@ -7,6 +7,7 @@ export const Offers: CollectionConfig = {
   labels: { singular: 'Ưu đãi', plural: 'Ưu đãi' },
   admin: { group: 'Nội dung', useAsTitle: 'title', defaultColumns: ['title', 'property', 'validUntil', 'status'] },
   access: { read: publicRead },
+  hooks: { beforeChange: [approvalGuard] },
   defaultSort: 'order',
   fields: [
     { name: 'slug', label: 'Đường dẫn', type: 'text', required: true, unique: true },

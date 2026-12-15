@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload';
-import { STATUS_FIELD, publicRead } from './workflow';
+import { STATUS_FIELD, publicRead, approvalGuard } from './workflow';
 
 /** Vị trí tuyển dụng. Ứng viên gửi hồ sơ qua email (không nhận CV trên web để khỏi lưu dữ liệu cá nhân ở CMS). */
 export const Jobs: CollectionConfig = {
@@ -7,6 +7,7 @@ export const Jobs: CollectionConfig = {
   labels: { singular: 'Tin tuyển dụng', plural: 'Tuyển dụng' },
   admin: { group: 'Nội dung', useAsTitle: 'title', defaultColumns: ['title', 'property', 'closesAt', 'status'] },
   access: { read: publicRead },
+  hooks: { beforeChange: [approvalGuard] },
   fields: [
     { name: 'title', label: 'Vị trí', type: 'text', required: true, localized: true },
     { name: 'property', label: 'Cơ sở', type: 'relationship', relationTo: 'properties' },

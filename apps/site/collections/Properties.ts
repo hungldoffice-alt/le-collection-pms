@@ -1,11 +1,12 @@
 import type { CollectionConfig } from 'payload';
+import { approverWrite } from './workflow';
 
 /** 5 cơ sở. `pmsCode` khớp mã cơ sở trong PMS để nối đặt phòng. */
 export const Properties: CollectionConfig = {
   slug: 'properties',
   labels: { singular: 'Cơ sở', plural: 'Cơ sở' },
   admin: { group: 'Cơ sở và dịch vụ', useAsTitle: 'name', defaultColumns: ['name', 'category', 'order'] },
-  access: { read: () => true },
+  access: { read: () => true, create: approverWrite, update: approverWrite, delete: approverWrite },
   defaultSort: 'order',
   fields: [
     { name: 'slug', label: 'Đường dẫn', type: 'text', required: true, unique: true, admin: { description: 'Đường dẫn, ví dụ le-garden' } },
