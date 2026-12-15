@@ -148,6 +148,8 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'SM.CONTRACT', module: 'SM', label: 'Hợp đồng, allotment', smile: 'AllotmentContrac', roles: [SA, MG] },
   { code: 'SM.MEDIA', module: 'SM', label: 'Kho ảnh theo cơ sở / hạng phòng (ảnh đại diện, ảnh phòng, thực đơn spa, sơ đồ, bộ nhận diện): tải lên, xem', smile: '-', roles: [MG, SA] },
   { code: 'SM.MEDIA.APPROVE', module: 'SM', label: 'Duyệt / từ chối ảnh trước khi dùng cho trang đặt phòng, báo giá', smile: '-', roles: [MG], requiresAuditLog: true },
+  { code: 'SM.WEBSITE', module: 'SM', label: 'Website lecollection.vn: mở trang quản trị nội dung bằng tài khoản PMS, soạn trang, ưu đãi, cẩm nang, tuyển dụng, ảnh (chờ duyệt)', smile: '-', roles: [MG, SA] },
+  { code: 'SM.WEBSITE.APPROVE', module: 'SM', label: 'Duyệt đăng nội dung website (chuyển sang "Đã duyệt" để khách thấy), sửa bài đã đăng, quản lý tài khoản trang quản trị', smile: '-', roles: [MG], sensitive: true, requiresAuditLog: true },
   { code: 'SM.ESG', module: 'SM', label: 'Báo cáo phát triển bền vững (ESG): nhựa tránh được, điện nước mỗi đêm khách, khách chọn sống xanh', smile: '-', roles: [MG, SA] },
   { code: 'SM.CAMPAIGN', module: 'SM', label: 'Chiến dịch tiếp thị (mã UTM), chi phí quảng cáo, báo cáo lợi nhuận theo kênh', smile: '-', roles: [MG, SA] },
   { code: 'SM.META', module: 'SM', label: 'Kênh meta-search (Google Hotel Ads, Tripadvisor): cách tính phí, nhập lượt bấm và chi phí, báo cáo tỷ lệ chi phí', smile: '-', roles: [MG, SA] },

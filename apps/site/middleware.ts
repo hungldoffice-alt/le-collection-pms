@@ -16,5 +16,5 @@ export function middleware(req: NextRequest) {
 
 export const config = {
   // Không chạm vào trang quản trị, API, tệp tĩnh
-  matcher: ['/((?!admin|api|_next|img|brand|media|favicon|manifest|sw\\.js|robots\\.txt|sitemap\\.xml|.*\\..*).*)'],
+  matcher: ['/((?!admin|api|sso|_next|img|brand|media|favicon|manifest|sw\\.js|robots\\.txt|sitemap\\.xml|.*\\..*).*)'],
 };

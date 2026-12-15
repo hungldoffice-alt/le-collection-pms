@@ -334,6 +334,15 @@ export interface Job {
 export interface User {
   id: number;
   name?: string | null;
+  /**
+   * Có giá trị khi vào từ module Website của PMS
+   */
+  pmsUserId?: string | null;
+  pmsUsername?: string | null;
+  /**
+   * Theo quyền SM.WEBSITE.APPROVE trong PMS, cập nhật mỗi lần vào
+   */
+  canApprove?: boolean | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -615,6 +624,9 @@ export interface MediaSelect<T extends boolean = true> {
  */
 export interface UsersSelect<T extends boolean = true> {
   name?: T;
+  pmsUserId?: T;
+  pmsUsername?: T;
+  canApprove?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;

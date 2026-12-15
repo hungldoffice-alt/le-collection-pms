@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload';
-import { STATUS_FIELD, publicRead } from './workflow';
+import { STATUS_FIELD, publicRead, approvalGuard } from './workflow';
 
 /** Cẩm nang Phú Quốc (bài viết). */
 export const Posts: CollectionConfig = {
@@ -7,6 +7,7 @@ export const Posts: CollectionConfig = {
   labels: { singular: 'Bài viết', plural: 'Cẩm nang' },
   admin: { group: 'Nội dung', useAsTitle: 'title', defaultColumns: ['title', 'publishedAt', 'status'] },
   access: { read: publicRead },
+  hooks: { beforeChange: [approvalGuard] },
   defaultSort: '-publishedAt',
   fields: [
     { name: 'slug', label: 'Đường dẫn', type: 'text', required: true, unique: true, index: true },

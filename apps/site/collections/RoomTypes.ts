@@ -1,11 +1,12 @@
 import type { CollectionConfig } from 'payload';
+import { approverWrite } from './workflow';
 
 /** Hạng phòng / lều / biệt thự của từng cơ sở. */
 export const RoomTypes: CollectionConfig = {
   slug: 'room-types',
   labels: { singular: 'Hạng phòng', plural: 'Hạng phòng' },
   admin: { group: 'Cơ sở và dịch vụ', useAsTitle: 'name', defaultColumns: ['name', 'property', 'order'] },
-  access: { read: () => true },
+  access: { read: () => true, create: approverWrite, update: approverWrite, delete: approverWrite },
   defaultSort: 'order',
   fields: [
     { name: 'property', label: 'Cơ sở', type: 'relationship', relationTo: 'properties', required: true },

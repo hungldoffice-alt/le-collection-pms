@@ -198,6 +198,8 @@ services:
       SITE_DATABASE_URL: postgresql://lcsite:${SITE_DB_PASSWORD:-}@postgres:5432/lcpms
       # bắt buộc ở bản chạy thật: thiếu thì CMS không khởi động
       PAYLOAD_SECRET: ${SITE_PAYLOAD_SECRET:-}
+      # đăng nhập trang quản trị bằng tài khoản PMS (module Website); phải giống hệt giá trị api đọc từ .env
+      WEBSITE_SSO_SECRET: ${WEBSITE_SSO_SECRET:-}
     command: [node_modules/.bin/payload, migrate]
     depends_on:
       site-db-init: { condition: service_completed_successfully }

@@ -48,6 +48,20 @@ Khi có tên miền: đổi `WEBSITE_ADDRESS=lecollection.vn, www.lecollection.v
    ```
    Chạy lại không ghi đè nội dung đã sửa. Không đặt hai biến email thì vào `/admin` để tạo tài khoản đầu tiên.
 
+## Quản trị từ PMS (đăng nhập chung)
+
+Nhân viên vào PMS → Kinh doanh → **Website (nội dung)** → "Mở trang quản trị nội dung": trang `/admin` mở ở thẻ mới, đã đăng nhập
+bằng tài khoản PMS, không có mật khẩu riêng. Bật bằng hai biến trong `deploy/.env`, rồi `docker compose --profile site up -d --build api web site`:
+```
+WEBSITE_SSO_SECRET=<openssl rand -hex 32>     # api và site dùng chung, ít nhất 32 ký tự
+WEBSITE_ADMIN_URL=http://<IP máy>:8081         # bỏ trống = SITE_URL
+```
+- Quyền `SM.WEBSITE` (quản lý, kinh doanh): soạn, gửi duyệt. Quyền `SM.WEBSITE.APPROVE` (quản lý): chuyển sang Đã duyệt, sửa bài đã
+  duyệt, sửa cơ sở / hạng phòng / liệu trình / cài đặt chung, quản lý tài khoản CMS. Quyền đọc lại mỗi lần mở từ PMS.
+- PMS ký mã một lần (HMAC-SHA256, hết hạn 60 giây); website kiểm mã, tạo hoặc cập nhật tài khoản CMS theo mã nhân viên PMS
+  (email nội bộ `pms-<mã>@sso.lecollection.vn`, mật khẩu ngẫu nhiên không ai biết) rồi đặt phiên đăng nhập. Mỗi lần mở ghi nhật ký `website.sso`.
+- Tài khoản CMS tạo bằng email trước đây vẫn dùng được và giữ toàn quyền (dùng khi PMS không chạy).
+
 ## Quy trình duyệt nội dung
 
 Trang thông tin, ưu đãi, bài cẩm nang, tin tuyển dụng có trạng thái **Bản nháp → Chờ duyệt → Đã duyệt**. Khách chỉ thấy bản

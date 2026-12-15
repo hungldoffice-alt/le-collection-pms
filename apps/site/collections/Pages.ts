@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload';
+import { approvalGuard } from './workflow';
 
 /**
  * Trang thông tin (quyền lợi, chính sách, hỏi đáp, bảo mật, di chuyển, giới thiệu…).
@@ -9,6 +10,7 @@ export const Pages: CollectionConfig = {
   labels: { singular: 'Trang', plural: 'Trang thông tin' },
   admin: { group: 'Nội dung', useAsTitle: 'title', defaultColumns: ['title', 'slug', 'status', 'updatedAt'] },
   access: { read: ({ req }) => (req.user ? true : { status: { equals: 'approved' } }) },
+  hooks: { beforeChange: [approvalGuard] },
   fields: [
     { name: 'slug', label: 'Đường dẫn', type: 'text', required: true, unique: true, index: true },
     { name: 'title', label: 'Tiêu đề', type: 'text', required: true, localized: true },
