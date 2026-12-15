@@ -125,7 +125,7 @@ async function RunTab({ pid, month, href, canEdit, canApprove, today, props }: {
                 <TableCell className="text-right"><Money value={add([l.empSi, l.empHi, l.empUi])} /></TableCell>
                 <TableCell className="text-right"><Money value={l.pit} /></TableCell>
                 <TableCell className="text-right font-semibold"><Money value={l.net} /></TableCell>
-                {run.status === 'DRAFT' && canEdit && <TableCell>{run.source !== 'IMPORT' && <BonusDialog id={l.id} name={l.employee!.fullName} bonus={l.bonus} note={l.note} advance={l.advance ?? '0'} adjustment={l.adjustment ?? '0'} />}</TableCell>}
+                {run.status === 'DRAFT' && canEdit && <TableCell><BonusDialog id={l.id} name={l.employee!.fullName} bonus={l.bonus} note={l.note} advance={l.advance ?? '0'} adjustment={l.adjustment ?? '0'} imported={run.source === 'IMPORT'} /></TableCell>}
               </TableRow>
             ))}
           </TableBody>
