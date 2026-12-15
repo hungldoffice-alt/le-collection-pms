@@ -19,9 +19,9 @@ export default {
         ink: '#1E293B',
       },
       fontFamily: {
-        sans: ['Montserrat', 'var(--font-cjk-sans)', 'sans-serif'],
-        serif: ['"Cormorant Garamond"', 'var(--font-cjk-serif)', 'serif'],
-        display: ['"Noto Serif Display"', '"Cormorant Garamond"', 'var(--font-cjk-serif)', 'serif'],
+        sans: ['Montserrat', 'var(--font-cjk-sans, sans-serif)', 'sans-serif'],
+        serif: ['"Cormorant Garamond"', 'var(--font-cjk-serif, serif)', 'serif'],
+        display: ['"Noto Serif Display"', '"Cormorant Garamond"', 'var(--font-cjk-serif, serif)', 'serif'],
       },
       keyframes: { kenBurns: { '0%,100%': { transform: 'scale(1)' }, '50%': { transform: 'scale(1.06)' } } },
       animation: { 'ken-burns': 'kenBurns 24s ease-in-out infinite' },

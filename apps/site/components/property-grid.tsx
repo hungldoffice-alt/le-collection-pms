@@ -11,7 +11,7 @@ import { Icon } from './icon';
 type Filter = 'all' | PropertyView['category'];
 
 /** Lưới 5 cơ sở có bộ lọc. Máy tính: 2 thẻ lớn + 3 thẻ; điện thoại: dải vuốt ngang. */
-export function PropertyGrid({ locale, properties, bookHrefs }: { locale: Locale; properties: PropertyView[]; bookHrefs: Record<string, string> }) {
+export function PropertyGrid({ locale, properties, bookHrefs, heading }: { locale: Locale; properties: PropertyView[]; bookHrefs: Record<string, string>; heading?: React.ReactNode }) {
   const [f, setF] = useState<Filter>('all');
   const list = f === 'all' ? properties : properties.filter((p) => p.category === f);
   const n = list.length;
@@ -26,7 +26,9 @@ export function PropertyGrid({ locale, properties, bookHrefs }: { locale: Locale
   ];
   return (
     <>
-      <div className="no-scrollbar -mx-4 mb-8 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+      <div className="mb-10 flex flex-col justify-between gap-6 md:flex-row md:items-end">
+      {heading}
+      <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
         {filters.map((x) => (
           <button key={x.k} type="button" onClick={() => setF(x.k)} aria-pressed={f === x.k}
             className={`shrink-0 rounded-full px-4 py-2 text-xs transition-all sm:text-sm ${f === x.k ? 'bg-tealBrand font-semibold text-creamBg' : 'border border-tealBrand/20 bg-white font-medium text-ink hover:border-tealBrand'}`}>
@@ -34,9 +36,10 @@ export function PropertyGrid({ locale, properties, bookHrefs }: { locale: Locale
           </button>
         ))}
       </div>
-      <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory items-start gap-6 overflow-x-auto px-4 pb-4 md:mx-0 md:grid md:grid-cols-2 md:items-stretch md:overflow-visible md:px-0 lg:grid-cols-6">
+      </div>
+      <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 md:scroll-px-0 items-start gap-6 overflow-x-auto px-4 pb-4 md:mx-0 md:grid md:grid-cols-2 md:items-stretch md:overflow-visible md:px-0 lg:grid-cols-6">
         {list.map((p, i) => (
-          <article key={p.slug} className={`${span(i)} group flex min-w-[84%] snap-start flex-col justify-between overflow-hidden rounded-[12px] border border-tealBrand/10 bg-white shadow-sm transition-all duration-300 hover:shadow-xl sm:min-w-[46%] md:min-w-0`}>
+          <article key={p.slug} className={`${span(i)} group flex min-w-[84%] snap-start flex-col justify-between overflow-hidden rounded-[12px] border border-tealBrand/[0.12] bg-white shadow-sm transition-all duration-300 hover:shadow-xl sm:min-w-[46%] md:min-w-0`}>
             <div>
               <div className={`relative overflow-hidden bg-creamDark ${big(i) ? 'aspect-[16/9]' : 'aspect-[4/3]'}`}>
                 <img src={p.image} alt={p.name} loading="lazy" className={`h-full w-full transition-transform duration-500 group-hover:scale-105 ${p.imageFit === 'contain' ? 'object-contain' : 'object-cover'}`} style={p.imageFit === 'contain' ? { background: p.brandColor } : undefined} />

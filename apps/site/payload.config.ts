@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { buildConfig } from 'payload';
 import { postgresAdapter } from '@payloadcms/db-postgres';
 import { lexicalEditor } from '@payloadcms/richtext-lexical';
+import { vi } from '@payloadcms/translations/languages/vi';
 import { Users } from './collections/Users';
 import { Media } from './collections/Media';
 import { Properties } from './collections/Properties';
@@ -16,15 +17,30 @@ import { SiteSettings } from './globals/SiteSettings';
 import { LOCALES, DEFAULT_LOCALE } from './lib/locales';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
+const siteURL = process.env.SITE_URL || '';
+
+/**
+ * Payload chỉ nhận cookie đăng nhập khi trình duyệt gửi Origin hoặc Sec-Fetch-Site.
+ * Trên http://<IP LAN> (không phải https, không phải localhost) trình duyệt không gửi Sec-Fetch-*,
+ * nên trang quản trị vừa đăng nhập xong lại quay về màn đăng nhập. Payload luôn thêm serverURL vào danh sách csrf,
+ * nên khi chạy http trong mạng nội bộ thì để serverURL rỗng (đường dẫn tương đối) và danh sách csrf rỗng;
+ * cookie vẫn SameSite=Lax nên trang web khác không gửi kèm được khi POST.
+ * Khi có https (tên miền thật) serverURL = SITE_URL và danh sách csrf giữ nguyên.
+ */
+const lanHttp = siteURL.startsWith('http://');
+const serverURL = lanHttp ? '' : siteURL;
 
 /**
  * CMS của website. Dữ liệu nằm trong schema "site" của PostgreSQL (tách khỏi bảng PMS).
  * Phòng trống, giá thật và đặt phòng luôn lấy từ PMS, CMS chỉ giữ nội dung giới thiệu.
  */
 export default buildConfig({
-  serverURL: process.env.SITE_URL || '',
+  serverURL,
+  csrf: [],
   secret: process.env.PAYLOAD_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'dev-only-payload-secret-change-me'),
   admin: { user: Users.slug, meta: { titleSuffix: ' · Le Collection CMS' }, importMap: { baseDir: dirname } },
+  // Giao diện trang quản trị chỉ tiếng Việt (không theo ngôn ngữ trình duyệt)
+  i18n: { supportedLanguages: { vi }, fallbackLanguage: 'vi' },
   collections: [Properties, RoomTypes, Treatments, Pages, Offers, Posts, Jobs, Media, Users],
   globals: [SiteSettings],
   localization: {

@@ -28,6 +28,7 @@ export function Header({ locale, bookHref }: { locale: Locale; bookHref: string 
   const solid = scrolled || open;
   return (
     <header
+      id="main-header"
       className={`fixed left-3 right-3 top-3 z-40 overflow-hidden rounded-2xl border backdrop-blur-md transition-all duration-300 sm:left-4 sm:right-4 sm:top-4 ${
         solid ? 'border-tealBrand/15 bg-creamBg/95 text-tealBrand shadow-sm' : 'border-white/15 bg-tealBrand/25 text-white'
       }`}
@@ -35,7 +36,7 @@ export function Header({ locale, bookHref }: { locale: Locale; bookHref: string 
       <div className="mx-auto max-w-7xl px-4 sm:px-6 xl:px-5">
         <div className="flex h-20 items-center justify-between gap-4 xl:gap-5">
           <Link href={`/${locale}`} className="flex shrink-0 items-center gap-3">
-            <img src="/brand/lc-mark.svg" alt="" className="h-10 w-auto shrink-0 sm:h-11" />
+            <img src="/brand/lc-mark.svg" alt="" className="logo-mark h-10 w-auto shrink-0 sm:h-11" />
             <span className="flex flex-col">
               <span className="font-serif text-xl font-bold uppercase leading-none tracking-widest sm:text-2xl">Le Collection</span>
               <span className="mt-1 text-[10px] uppercase tracking-[0.25em] opacity-85">Phú Quốc · Vietnam</span>

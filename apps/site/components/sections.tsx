@@ -17,8 +17,8 @@ export function Perks({ locale }: { locale: Locale }) {
     { I: KeyRound, k: 4 as const, tone: 'bisque' },
   ];
   return (
-    <section id="direct-perks" className="mx-auto max-w-7xl scroll-mt-28 px-4 py-12 sm:px-6 lg:px-8">
-      <div className="relative overflow-hidden rounded-2xl border border-bisque/40 bg-gradient-to-br from-creamDark to-creamBg p-6 sm:p-10">
+    <section id="direct-perks" className="mx-auto max-w-7xl scroll-mt-28 px-4 py-10 sm:px-6 lg:px-8">
+      <div className="relative overflow-hidden rounded-2xl border border-bisque bg-creamBg p-6 shadow-sm sm:p-10">
         <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-bisque/10" />
         <div className="relative z-10 flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
           <div className="lg:max-w-sm">
@@ -95,7 +95,11 @@ export function Reviews({ locale }: { locale: Locale }) {
                 <span className="text-sm text-ink/30">★★★★★</span>
                 <span className="rounded bg-tealBrand/10 px-2.5 py-0.5 text-[11px] font-semibold text-tealBrand">{s}</span>
               </div>
-              <p className="text-xs italic leading-relaxed text-ink/60 sm:text-sm">{t(locale, 'rev_placeholder')}</p>
+              <p className="mb-4 text-xs italic leading-relaxed text-ink/60 sm:text-sm">{t(locale, 'rev_placeholder')}</p>
+              <div className="flex items-center gap-3 border-t border-slate-100 pt-3">
+                <div className="h-9 w-9 rounded-full bg-creamDark" />
+                <div className="h-2.5 w-24 rounded bg-creamDark" />
+              </div>
             </div>
           ))}
         </div>
@@ -125,7 +129,9 @@ export function ZaloWhatsApp({ size = 'md' }: { size?: 'sm' | 'md' }) {
   return (
     <>
       <a href={COMPANY.zalo} target="_blank" rel="noopener" aria-label="Zalo" className={`${s} inline-flex items-center justify-center rounded-lg bg-blue-600 font-bold text-white transition-colors hover:bg-bisque`}>Zalo</a>
-      <a href={COMPANY.whatsapp} target="_blank" rel="noopener" aria-label="WhatsApp" className={`${s} inline-flex items-center justify-center rounded-lg bg-emerald-600 font-bold text-white transition-colors hover:bg-bisque`}>WA</a>
+      <a href={COMPANY.whatsapp} target="_blank" rel="noopener" aria-label="WhatsApp" title="WhatsApp" className={`${s} inline-flex items-center justify-center rounded-lg bg-emerald-600 font-bold text-white transition-colors hover:bg-bisque`}>
+        <svg viewBox="0 0 24 24" className={size === 'sm' ? 'h-3.5 w-3.5' : 'h-5 w-5'} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 20.5l1.3-4.2A8.6 8.6 0 1 1 8 19.3z" /><path d="M9.2 8.3c.3-.6.6-.6.9-.6h.5c.2 0 .4.1.5.4l.6 1.5c.1.2 0 .4-.1.6l-.5.6c.5 1 1.3 1.8 2.3 2.3l.6-.5c.2-.1.4-.2.6-.1l1.5.6c.3.1.4.3.4.5v.5c0 .3 0 .6-.6.9-.6.3-1.6.4-3.2-.4a8 8 0 0 1-3.4-3.4c-.8-1.6-.7-2.6-.4-3.1z" fill="currentColor" stroke="none" /></svg>
+      </a>
     </>
   );
 }
@@ -137,7 +143,7 @@ export function Footer({ locale, properties }: { locale: Locale; properties: Pro
         <div className="grid grid-cols-1 gap-10 border-b border-white/15 pb-12 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <img src="/brand/lc-mark.svg" alt="" className="h-9 w-auto" />
+              <img src="/brand/lc-mark.svg" alt="" className="logo-mark h-9 w-auto shrink-0" />
               <span className="font-serif text-xl font-bold uppercase tracking-widest">Le Collection</span>
             </div>
             <p className="text-xs leading-relaxed text-creamBg/80"><strong>{COMPANY.name}</strong> · MST {COMPANY.taxCode}<br />{COMPANY.tagline[locale]}</p>
@@ -151,7 +157,7 @@ export function Footer({ locale, properties }: { locale: Locale; properties: Pro
             <h3 className="mb-4 text-xs font-bold uppercase tracking-widest text-bisque">{t(locale, 'footer_properties')}</h3>
             <ul className="space-y-2.5 text-xs text-creamBg/85">
               {properties.map((p) => (
-                <li key={p.slug}><Link href={`/${locale}/${p.slug}`} className="transition-colors hover:text-bisque">{p.name}</Link></li>
+                <li key={p.slug}><Link href={`/${locale}/${p.slug}`} className="transition-colors hover:text-bisque">• {p.name}</Link></li>
               ))}
             </ul>
           </div>
