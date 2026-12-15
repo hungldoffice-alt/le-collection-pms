@@ -20,8 +20,8 @@ PMS vẫn chạy như cũ khi không bật profile này.
 
 ## Chạy thử trong mạng nội bộ (chưa có tên miền)
 
-Đặt trong `deploy/.env`: `WEBSITE_ADDRESS=:8080`, `SITE_URL=http://<IP máy>:8080`, `SITE_PMS_URL=<địa chỉ PMS đang dùng trong LAN>`,
-mở cổng 8080 trên tường lửa Windows. Website ở `http://<IP máy>:8080/vi`, app khách `http://<IP máy>:8080/app`
+Đặt trong `deploy/.env`: `WEBSITE_ADDRESS=:8081`, `SITE_URL=http://<IP máy>:8081`, `SITE_PMS_URL=<địa chỉ PMS đang dùng trong LAN>`,
+mở cổng 8081 trên tường lửa Windows. Website ở `http://<IP máy>:8081/vi`, app khách `http://<IP máy>:8081/app`
 (trên http, điện thoại không cài app lên màn hình chính được; cần https khi có tên miền).
 Khi có tên miền: đổi `WEBSITE_ADDRESS=lecollection.vn, www.lecollection.vn`, `SITE_URL`, `SITE_PMS_URL` rồi build lại.
 
