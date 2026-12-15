@@ -239,6 +239,8 @@ services:
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"
+      # Website trong mạng nội bộ khi chưa có tên miền: WEBSITE_ADDRESS=":8080" → http://<IP máy>:8080 (deploy/site/README.md)
+      - "${WEBSITE_LAN_PORT:-8080}:8080"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddydata:/data

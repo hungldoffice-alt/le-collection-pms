@@ -18,6 +18,13 @@ PMS vẫn chạy như cũ khi không bật profile này.
 2. **Tên miền.** Trỏ bản ghi A của `lecollection.vn` và `www.lecollection.vn` về IP máy chủ. Caddy tự lấy chứng chỉ HTTPS.
 3. **PMS phải mở được từ Internet** cho trang đặt phòng `/book` và thanh toán `/pay` (thường là `pms.lecollection.vn`).
 
+## Chạy thử trong mạng nội bộ (chưa có tên miền)
+
+Đặt trong `deploy/.env`: `WEBSITE_ADDRESS=:8080`, `SITE_URL=http://<IP máy>:8080`, `SITE_PMS_URL=<địa chỉ PMS đang dùng trong LAN>`,
+mở cổng 8080 trên tường lửa Windows. Website ở `http://<IP máy>:8080/vi`, app khách `http://<IP máy>:8080/app`
+(trên http, điện thoại không cài app lên màn hình chính được; cần https khi có tên miền).
+Khi có tên miền: đổi `WEBSITE_ADDRESS=lecollection.vn, www.lecollection.vn`, `SITE_URL`, `SITE_PMS_URL` rồi build lại.
+
 ## Cài lần đầu
 
 1. Thêm vào `deploy/.env` (xem mẫu cuối `.env.example`):
