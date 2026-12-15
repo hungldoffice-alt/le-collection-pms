@@ -23,6 +23,8 @@ PMS vẫn chạy như cũ khi không bật profile này.
 Đặt trong `deploy/.env`: `WEBSITE_ADDRESS=:8081`, `SITE_URL=http://<IP máy>:8081`, `SITE_PMS_URL=<địa chỉ PMS đang dùng trong LAN>`,
 mở cổng 8081 trên tường lửa Windows. Website ở `http://<IP máy>:8081/vi`, app khách `http://<IP máy>:8081/app`
 (trên http, điện thoại không cài app lên màn hình chính được; cần https khi có tên miền).
+Trang quản trị `http://<IP máy>:8081/admin` đăng nhập được từ mọi máy trong mạng: khi `SITE_URL` là http, CMS bỏ kiểm tra nguồn gốc
+(trình duyệt không gửi Sec-Fetch-Site trên http nên trước đây đăng nhập xong lại quay về màn đăng nhập); khi `SITE_URL` là https thì kiểm tra bật lại.
 Khi có tên miền: đổi `WEBSITE_ADDRESS=lecollection.vn, www.lecollection.vn`, `SITE_URL`, `SITE_PMS_URL` rồi build lại.
 
 ## Cài lần đầu
