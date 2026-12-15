@@ -103,7 +103,7 @@ export const PROPERTIES: PropertyContent[] = [
     highlights: [
       { icon: 'flower-2', text: same("Prélude · Andante · L'Accord") },
       { icon: 'clock', text: { vi: '60 · 75 · 90 phút', en: '60 · 75 · 90 min', ko: '60 · 75 · 90분', zh: '60 · 75 · 90 分钟' } },
-      { icon: 'key-round', text: { vi: 'Ghi vào hoá đơn phòng', en: 'Charge to your room', ko: '객실 요금에 합산', zh: '可记入房账' } },
+      { icon: 'percent', text: { vi: 'Giảm 20% cho khách lưu trú', en: '20% off for staying guests', ko: '투숙객 20% 할인', zh: '住客八折' } },
     ],
     imagePath: '/brand/le-harmony.svg', imageFit: 'contain', brandColor: '#F7EFE3', priceFrom: 650000, priceUnit: 'treatment', order: 5,
   },
