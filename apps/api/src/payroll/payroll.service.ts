@@ -109,7 +109,20 @@ export class PayrollService {
     if (!line) throw new NotFoundException('Không có phiếu lương');
     this.guard(u, PAY_EDIT, line.run.propertyId);
     if (line.run.status !== PayrollStatus.DRAFT) throw new ConflictException('Chỉ sửa được bảng lương nháp');
-    if (line.run.source === 'IMPORT') throw new ConflictException('Bảng lương nhập từ file: sửa trong file Excel rồi nhập lại');
+    // 15/12: bảng nhập từ file: thu nhập (lương, công, thưởng) theo file, chỉ sửa được tạm ứng, cộng bù / truy lĩnh và ghi chú
+    if (line.run.source === 'IMPORT') {
+      if (bonus !== line.bonus) throw new ConflictException('Bảng lương nhập từ file: thưởng theo file, sửa trong file Excel rồi nhập lại. Trên PMS chỉ sửa tạm ứng, cộng bù / truy lĩnh.');
+      const advance = extra.advance ?? line.advance;
+      const adjustment = extra.adjustment ?? line.adjustment;
+      const raw = line.gross - line.empSi - line.empHi - line.empUi - line.pit - advance + adjustment;
+      const step = BigInt((line.run.config as unknown as PayrollConfig).roundNetTo ?? 0);
+      const net = step > 0n ? ((raw + step / 2n) / step) * step : raw;
+      return this.prisma.$transaction(async (tx) => {
+        await tx.payrollLine.update({ where: { id: lineId }, data: { advance, adjustment, net, rounding: net - raw, note } });
+        await this.audit.log(tx, { actor: u.username, propertyId: line.run.propertyId, action: 'payroll.line', entity: 'payroll_line', entityId: lineId, before: { advance: line.advance.toString(), adjustment: line.adjustment.toString(), net: line.net.toString(), note: line.note }, after: { advance: advance.toString(), adjustment: adjustment.toString(), net: net.toString(), note, runId: line.runId, source: 'IMPORT' } });
+        return this.totals(tx, line.runId);
+      });
+    }
     const { inputs } = await this.inputs(line.run.propertyId, line.run.month, line.run.config as unknown as PayrollConfig);
     const inp = inputs.find((i) => i.employeeId === line.employeeId);
     if (!inp) throw new ConflictException('Nhân viên không còn trong bảng công tháng này; hãy tính lại bảng lương');

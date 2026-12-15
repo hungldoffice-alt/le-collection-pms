@@ -131,13 +131,22 @@ describe('Nhập bảng lương từ file Excel và chế độ theo luật', ()
       // bảng nhập từ file: không tính lại theo bảng công, không sửa từng phiếu
       await hr.post(`/api/properties/${P}/payroll`).send({ month: M }).expect(409);
       await hr.patch(`/api/payroll-lines/${L1.id}`).send({ bonus: '1' }).expect(409);
+      // 15/12: phiếu nhập từ file vẫn sửa được cộng bù / truy thu (sau thuế), thực lĩnh làm tròn lại
+      const raw0 = BigInt(L1.net) - BigInt(L1.rounding);
+      await hr.patch(`/api/payroll-lines/${L1.id}`).send({ bonus: L1.bonus, adjustment: '-269231', note: 'Trừ 1 công' }).expect(200);
+      const L1b = (await hr.get(`/api/payroll/${runId}`).expect(200)).body.lines.find((l: { id: string }) => l.id === L1.id);
+      const raw1 = raw0 - 269_231n;
+      expect(L1b).toMatchObject({ adjustment: '-269231', gross: L1.gross, pit: L1.pit, note: 'Trừ 1 công' });
+      expect(BigInt(L1b.net)).toBe(((raw1 + 500n) / 1000n) * 1000n);
+      expect(BigInt(L1b.net) - BigInt(L1b.rounding)).toBe(raw1);
+      const runAfter = (await hr.get(`/api/payroll/${runId}`).expect(200)).body;
 
       const ap = (await acc.post(`/api/payroll/${runId}/approve`).expect(201)).body;
       const gl = await ctx.prisma.glEntry.findUniqueOrThrow({ where: { id: ap.glEntryId }, include: { lines: true } });
       const tot = (code: string, side: 'debit' | 'credit') => gl.lines.filter((x) => x.accountCode === code).reduce((s, x) => s + x[side], 0n);
       expect(tot('141', 'credit')).toBe(1_000_000n);
       // 334 còn lại đúng bằng tổng thực lĩnh (đã gồm làm tròn)
-      expect(tot('334', 'credit') - tot('334', 'debit')).toBe(BigInt(run.net));
+      expect(tot('334', 'credit') - tot('334', 'debit')).toBe(BigInt(runAfter.net));
       await post(hr, false, ok).expect(400); // đã duyệt thì không nhập đè
     });
 

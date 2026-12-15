@@ -46,7 +46,7 @@ export function ComputeButton({ pid, month, again }: { pid: string; month: strin
 }
 
 /** Nhập thưởng, ghi chú cho một phiếu lương nháp */
-export function BonusDialog({ id, name, bonus, note: n0, advance = '0', adjustment = '0' }: { id: string; name: string; bonus: string; note: string | null; advance?: string; adjustment?: string }) {
+export function BonusDialog({ id, name, bonus, note: n0, advance = '0', adjustment = '0', imported = false }: { id: string; name: string; bonus: string; note: string | null; advance?: string; adjustment?: string; imported?: boolean }) {
   const [open, setOpen] = useState(false);
   const [b, setB] = useState(bonus === '0' ? '' : bonus);
   const [adv, setAdv] = useState(advance === '0' ? '' : advance);
@@ -55,17 +55,17 @@ export function BonusDialog({ id, name, bonus, note: n0, advance = '0', adjustme
   const { go, pending, note, setErr } = useAct();
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); setErr(''); }}>
-      <DialogTrigger className={ui.small}>Thưởng, tạm ứng</DialogTrigger>
+      <DialogTrigger className={ui.small}>{imported ? 'Tạm ứng, cộng bù' : 'Thưởng, tạm ứng'}</DialogTrigger>
       <DialogContent>
-        <DialogHeader><DialogTitle>Thưởng: {name}</DialogTitle><DialogDescription>Thưởng chịu thuế TNCN, cộng vào phiếu lương tháng này. Tính lại bảng lương vẫn giữ số đã nhập.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{imported ? 'Tạm ứng, cộng bù' : 'Thưởng'}: {name}</DialogTitle><DialogDescription>{imported ? 'Phiếu nhập từ file Excel: lương, công, thưởng theo file. Ở đây chỉ sửa tạm ứng và cộng bù / truy thu; thực lĩnh làm tròn lại.' : 'Thưởng chịu thuế TNCN, cộng vào phiếu lương tháng này. Tính lại bảng lương vẫn giữ số đã nhập.'}</DialogDescription></DialogHeader>
         <div className="grid gap-3 text-sm">
-          <label className="space-y-1">Tiền thưởng (đ)<input className={ui.input} inputMode="numeric" value={b} onChange={(e) => setB(digits(e.target.value))} placeholder="0" /></label>
+          {!imported && <label className="space-y-1">Tiền thưởng (đ)<input className={ui.input} inputMode="numeric" value={b} onChange={(e) => setB(digits(e.target.value))} placeholder="0" /></label>}
           <label className="space-y-1">Trừ tạm ứng (đ)<input className={ui.input} inputMode="numeric" value={adv} onChange={(e) => setAdv(digits(e.target.value))} placeholder="0" /><span className="block text-xs text-muted-foreground">Trừ vào thực lĩnh, ghi Nợ 334 / Có 141 khi duyệt.</span></label>
           <label className="space-y-1">Cộng bù, truy lĩnh (đ)<input className={ui.input} inputMode="numeric" value={adj} onChange={(e) => setAdj(e.target.value.replace(/[^\d-]/g, '').replace(/(?!^)-/g, ''))} placeholder="0" /><span className="block text-xs text-muted-foreground">Cộng sau thuế vào thực lĩnh; số âm là truy thu.</span></label>
           <label className="space-y-1">Ghi chú<input className={ui.input} value={n} onChange={(e) => setN(e.target.value)} maxLength={200} placeholder="Thưởng doanh số tháng" /></label>
         </div>
         {note}
-        <DialogFooter><button className={ui.primary} disabled={pending} onClick={() => go(() => setPayrollLine(id, b || '0', n, adv || '0', adj && adj !== '-' ? adj : '0'), () => setOpen(false))}>Lưu</button></DialogFooter>
+        <DialogFooter><button className={ui.primary} disabled={pending} onClick={() => go(() => setPayrollLine(id, imported ? bonus : b || '0', n, adv || '0', adj && adj !== '-' ? adj : '0'), () => setOpen(false))}>Lưu</button></DialogFooter>
       </DialogContent>
     </Dialog>
   );

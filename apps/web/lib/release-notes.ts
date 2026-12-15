@@ -26,6 +26,15 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-80',
+    date: '2026-12-15',
+    title: 'Bảng lương nhập từ Excel: sửa được tạm ứng, cộng bù',
+    prs: 'Sửa phiếu lương nhập từ file',
+    items: [
+      { kind: 'Thay đổi', text: 'Phiếu lương của bảng nhập từ file Excel có nút "Tạm ứng, cộng bù": ghi trừ tạm ứng hoặc cộng bù / truy thu (số âm) mà không phải nhập lại file. Lương, công, thưởng vẫn theo file; thực lĩnh làm tròn lại. Người sửa không tự duyệt được bảng lương.', roles: [AC, MG, HR] },
+    ],
+  },
+  {
     id: '2026-12-12-79',
     date: '2026-12-15',
     title: 'Hội viên Le Circle và đặt phòng từ website mới',
