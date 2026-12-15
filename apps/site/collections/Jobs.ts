@@ -4,14 +4,15 @@ import { STATUS_FIELD, publicRead } from './workflow';
 /** Vị trí tuyển dụng. Ứng viên gửi hồ sơ qua email (không nhận CV trên web để khỏi lưu dữ liệu cá nhân ở CMS). */
 export const Jobs: CollectionConfig = {
   slug: 'jobs',
-  admin: { useAsTitle: 'title', defaultColumns: ['title', 'property', 'closesAt', 'status'] },
+  labels: { singular: 'Tin tuyển dụng', plural: 'Tuyển dụng' },
+  admin: { group: 'Nội dung', useAsTitle: 'title', defaultColumns: ['title', 'property', 'closesAt', 'status'] },
   access: { read: publicRead },
   fields: [
-    { name: 'title', type: 'text', required: true, localized: true },
-    { name: 'property', type: 'relationship', relationTo: 'properties' },
-    { name: 'summary', type: 'textarea', required: true, localized: true },
-    { name: 'closesAt', type: 'date' },
-    { name: 'applyEmail', type: 'email', defaultValue: 'booking@lecollection.vn' },
+    { name: 'title', label: 'Vị trí', type: 'text', required: true, localized: true },
+    { name: 'property', label: 'Cơ sở', type: 'relationship', relationTo: 'properties' },
+    { name: 'summary', label: 'Mô tả công việc', type: 'textarea', required: true, localized: true },
+    { name: 'closesAt', label: 'Hạn nộp hồ sơ', type: 'date' },
+    { name: 'applyEmail', label: 'Email nhận hồ sơ', type: 'email', defaultValue: 'booking@lecollection.vn' },
     STATUS_FIELD,
   ],
 };

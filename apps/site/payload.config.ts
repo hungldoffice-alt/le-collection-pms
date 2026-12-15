@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { buildConfig } from 'payload';
 import { postgresAdapter } from '@payloadcms/db-postgres';
 import { lexicalEditor } from '@payloadcms/richtext-lexical';
+import { vi } from '@payloadcms/translations/languages/vi';
 import { Users } from './collections/Users';
 import { Media } from './collections/Media';
 import { Properties } from './collections/Properties';
@@ -38,6 +39,8 @@ export default buildConfig({
   csrf: [],
   secret: process.env.PAYLOAD_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'dev-only-payload-secret-change-me'),
   admin: { user: Users.slug, meta: { titleSuffix: ' · Le Collection CMS' }, importMap: { baseDir: dirname } },
+  // Giao diện trang quản trị chỉ tiếng Việt (không theo ngôn ngữ trình duyệt)
+  i18n: { supportedLanguages: { vi }, fallbackLanguage: 'vi' },
   collections: [Properties, RoomTypes, Treatments, Pages, Offers, Posts, Jobs, Media, Users],
   globals: [SiteSettings],
   localization: {
