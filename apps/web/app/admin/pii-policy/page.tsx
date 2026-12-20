@@ -126,7 +126,7 @@ function Cell({ view, exp }: { view: PiiView; exp?: boolean }) {
 
 function AccessTable({ first, rows }: { first: string; rows: { key: string; title: string; sub: string; cells: PiiAccessCell[] }[] }) {
   return (
-    <div className="overflow-x-auto rounded-2xl border">
+    <div tabIndex={0} role="region" aria-label="Bảng chính sách dữ liệu cá nhân" className="overflow-x-auto rounded-2xl border">
       <table className="w-full border-collapse text-sm">
         <thead className="bg-muted/60">
           <tr>

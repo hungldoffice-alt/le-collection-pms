@@ -38,8 +38,8 @@ export default async function HaccpPage(
     <div className="max-w-6xl space-y-6">
       <PageHeader title="Sổ kiểm thực 3 bước" description="Mỗi bữa ghi đủ 3 bước: kiểm tra trước chế biến (nguyên liệu), trong chế biến, trước khi ăn; và lưu mẫu từng món tối thiểu 24 giờ. Sổ đã lưu không sửa, không xoá được; ghi sai thì ghi thêm lần kiểm mới. Sau giờ kết thúc bữa, thiếu bước hoặc thiếu mẫu sẽ báo quản lý." />
       <form className="flex flex-wrap items-center gap-2 text-sm">
-        <select name="p" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-        {outlets.length > 0 && <select name="o" defaultValue={outletId ?? ''} className="rounded-md border border-border bg-background px-2 py-1"><option value="">Bếp chung</option>{outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>}
+        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        {outlets.length > 0 && <select name="o" aria-label="Bếp" defaultValue={outletId ?? ''} className="rounded-md border border-border bg-background px-2 py-1"><option value="">Bếp chung</option>{outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>}
         <DateInput name="date" defaultValue={date} className="rounded-md border border-border bg-background px-2 py-1" />
         <button className="rounded-md border border-border px-2 py-1">Xem</button>
       </form>

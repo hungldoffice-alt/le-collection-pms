@@ -40,7 +40,7 @@ export default async function CapexPage(props0: { searchParams: Promise<{ p?: st
     <div className="max-w-6xl space-y-6">
       <PageHeader title="Dự án cải tạo, trước khai trương" description="Mỗi dự án chia mốc thanh toán; hoá đơn nhà thầu gắn với mốc chỉ trả được sau khi quản lý nghiệm thu có biên bản ký hai bên (bản scan lưu kèm). Dự án trước khai trương nghiệm thu theo bốn cổng đúng thứ tự. Phần giữ lại bảo hành chỉ trả khi hết hạn bảo hành và không còn lỗi công trình. Phòng thi công bị khoá trong thời gian dự án; phòng sát công trình không xếp khách VIP hoặc khách cần yên tĩnh." />
       <form className="flex items-center gap-2 text-sm">
-        <select name="p" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <button className="rounded-md border border-border px-2 py-1">Xem</button>
       </form>
       {canEdit && <NewProject pid={pid} today={today} defaultRetentionBp={data.defaultRetentionBp ?? 500} suppliers={suppliers.filter((s) => s.isActive).map((s) => ({ id: s.id, name: s.name }))} />}

@@ -50,7 +50,7 @@ export default async function SpaPage(props0: { searchParams: Promise<{ property
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border">
+      <div tabIndex={0} role="region" aria-label="Lịch spa" className="overflow-x-auto rounded-lg border border-border">
         <div style={{ width: 128 + hours.length * HOUR_PX }}>
           <div className="flex border-b border-border bg-muted text-xs text-muted-foreground">
             <div className="w-32 shrink-0 px-3 py-2">Kỹ thuật viên</div>

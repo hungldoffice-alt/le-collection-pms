@@ -28,7 +28,7 @@ export default async function InspectionsPage(props0: { searchParams: Promise<{ 
       <PageHeader title="Kiểm tra PCCC, thiết bị" description="Quét tem QR dán tại bình chữa cháy, đầu báo khói, máy phát, hồ bơi bằng điện thoại, chụp ảnh tại chỗ và ghi số đo. Bỏ sót kỳ kiểm tra hoặc kết quả bất thường sẽ báo cho quản lý." />
       <InspectionAlertsLive pid={pid} />
       <form className="flex flex-wrap items-center gap-2 text-sm">
-        <select name="p" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <button className="rounded-md border border-border px-2 py-1">Xem</button>
         {cfg && <PrintPreviewButton doc={{ title: 'Tem QR kiểm tra', href: `/inspections/labels?p=${pid}` }} className="rounded-md border border-border px-2 py-1">In tem QR</PrintPreviewButton>}
         {cfg && <a href={`/inspections/export?p=${pid}&format=xlsx`} className="rounded-md border border-border px-2 py-1">Tải nhật ký 30 ngày (Excel)</a>}

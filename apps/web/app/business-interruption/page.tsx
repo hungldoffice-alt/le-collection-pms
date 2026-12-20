@@ -35,7 +35,7 @@ export default async function BusinessInterruptionPage(
       <PageHeader title="Gián đoạn kinh doanh" description="Ghi lại bản tin bão, dừng tàu / chuyến bay, mất điện lưới từ nguồn chính thức (cơ quan phát, số hiệu, giờ). Quản lý khác người ghi xác minh rồi gắn vào sự kiện bất khả kháng. Báo cáo thiệt hại tự gom phí được miễn, doanh thu phòng mất, giảm giá gia hạn, cọc giữ và chi phí điện / nước / dầu tăng, tách phần đã có chứng cứ để gửi bảo hiểm." />
       <MergedTabs me={me} group="disruption" active="/business-interruption" />
       <form className="flex items-center gap-2 text-sm">
-        <select name="property" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <select name="property" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <button className={ui.ghost}>Xem</button>
       </form>
 

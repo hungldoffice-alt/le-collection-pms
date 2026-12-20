@@ -59,11 +59,11 @@ export function ValetIntakeForm({ pid, guests, plants }: { pid: string; guests: 
         <tbody>
           {rows.map((r, i) => (
             <tr key={i} className="border-t border-border">
-              <td className="py-1 pr-1"><input className={ui.input} value={r.description} onChange={(e) => set(i, 'description', e.target.value)} placeholder="Áo sơ mi trắng nam" maxLength={120} /></td>
-              <td className="pr-1"><select className={cn(ui.input, 'w-32')} value={r.service} onChange={(e) => set(i, 'service', e.target.value)}>{VALET_SERVICES.map((s) => <option key={s} value={s}>{VALET_SERVICE_LABEL[s]}</option>)}</select></td>
-              <td className="w-36 pr-1"><MoneyInput value={r.unitPrice} onValueChange={(v) => set(i, 'unitPrice', v)} /></td>
-              <td className="pr-1"><select className={cn(ui.input, 'w-36')} value={r.conditionCode} onChange={(e) => set(i, 'conditionCode', e.target.value)}>{VALET_CONDITIONS.map((c) => <option key={c} value={c}>{VALET_CONDITION_LABEL[c]}</option>)}</select></td>
-              <td className="pr-1"><input className={ui.input} value={r.conditionNote} onChange={(e) => set(i, 'conditionNote', e.target.value)} placeholder={r.conditionCode === 'GOOD' ? '' : 'Vết cà phê ở cổ áo'} maxLength={300} disabled={r.conditionCode === 'GOOD'} /></td>
+              <td className="py-1 pr-1"><input aria-label={`Mô tả món đồ ${i + 1}`} className={ui.input} value={r.description} onChange={(e) => set(i, 'description', e.target.value)} placeholder="Áo sơ mi trắng nam" maxLength={120} /></td>
+              <td className="pr-1"><select aria-label="Dịch vụ giặt" className={cn(ui.input, 'w-32')} value={r.service} onChange={(e) => set(i, 'service', e.target.value)}>{VALET_SERVICES.map((s) => <option key={s} value={s}>{VALET_SERVICE_LABEL[s]}</option>)}</select></td>
+              <td className="w-36 pr-1"><MoneyInput aria-label={`Đơn giá món ${i + 1}`} value={r.unitPrice} onValueChange={(v) => set(i, 'unitPrice', v)} /></td>
+              <td className="pr-1"><select aria-label="Tình trạng đồ" className={cn(ui.input, 'w-36')} value={r.conditionCode} onChange={(e) => set(i, 'conditionCode', e.target.value)}>{VALET_CONDITIONS.map((c) => <option key={c} value={c}>{VALET_CONDITION_LABEL[c]}</option>)}</select></td>
+              <td className="pr-1"><input aria-label={`Ghi chú tình trạng món ${i + 1}`} className={ui.input} value={r.conditionNote} onChange={(e) => set(i, 'conditionNote', e.target.value)} placeholder={r.conditionCode === 'GOOD' ? '' : 'Vết cà phê ở cổ áo'} maxLength={300} disabled={r.conditionCode === 'GOOD'} /></td>
               <td>{rows.length > 1 && <button className={ui.small} onClick={() => setRows((x) => x.filter((_, j) => j !== i))}>Bỏ</button>}</td>
             </tr>
           ))}
@@ -203,8 +203,8 @@ export function B2bDeliver({ o }: { o: LaundryOrder }) {
               <tr key={it.id} className="border-t border-border">
                 <td className="py-1">{it.tag} · {it.description}</td>
                 <td className="text-right tabular-nums">{it.quantity}</td>
-                <td className="w-24 text-right"><input className={cn(ui.input, 'text-right')} inputMode="numeric" value={lines[i].deliveredQty} onChange={(e) => setLines((x) => x.map((l, j) => (j === i ? { ...l, deliveredQty: e.target.value.replace(/\D/g, '') } : l)))} /></td>
-                <td className="w-24 text-right"><input className={cn(ui.input, 'text-right')} inputMode="numeric" value={lines[i].damagedQty} onChange={(e) => setLines((x) => x.map((l, j) => (j === i ? { ...l, damagedQty: e.target.value.replace(/\D/g, '') } : l)))} /></td>
+                <td className="w-24 text-right"><input aria-label="Số lượng giao" className={cn(ui.input, 'text-right')} inputMode="numeric" value={lines[i].deliveredQty} onChange={(e) => setLines((x) => x.map((l, j) => (j === i ? { ...l, deliveredQty: e.target.value.replace(/\D/g, '') } : l)))} /></td>
+                <td className="w-24 text-right"><input aria-label="Số lượng hỏng" className={cn(ui.input, 'text-right')} inputMode="numeric" value={lines[i].damagedQty} onChange={(e) => setLines((x) => x.map((l, j) => (j === i ? { ...l, damagedQty: e.target.value.replace(/\D/g, '') } : l)))} /></td>
                 <td className={cn('text-right tabular-nums', short > 0 ? 'text-warning' : short < 0 ? 'text-destructive' : '')}>{short}</td>
               </tr>
             );
@@ -303,7 +303,7 @@ export function ClaimOpen({ o }: { o: LaundryOrder }) {
     <div className="flex w-full flex-wrap items-center gap-2 text-sm">
       <select className={cn(ui.input, 'w-48')} value={itemId} onChange={(e) => setItemId(e.target.value)}><option value="">Cả phiếu</option>{o.items.map((i) => <option key={i.id} value={i.id}>{i.tag} · {i.description}</option>)}</select>
       <select className={cn(ui.input, 'w-32')} value={kind} onChange={(e) => setKind(e.target.value)}><option value="DAMAGE">Hỏng</option><option value="LOSS">Mất / thiếu</option><option value="STAIN">Còn vết bẩn</option><option value="OTHER">Khác</option></select>
-      <input className={cn(ui.input, 'w-20 text-right')} inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ''))} />
+      <input aria-label="Số lượng" className={cn(ui.input, 'w-20 text-right')} inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ''))} />
       <input className={cn(ui.input, 'w-64')} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Mô tả khiếu nại" maxLength={500} />
       <div className="w-36"><MoneyInput value={amount} onValueChange={setAmount} placeholder="Yêu cầu bồi thường" /></div>
       <button className={ui.primary} disabled={pending || desc.trim().length < 5 || !/^[1-9]\d*$/.test(qty)} onClick={() => start(async () => {

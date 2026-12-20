@@ -17,13 +17,13 @@
     --color-brand-primary: #0A4C4B;
     --color-brand-primary-hover: #073B3A;
     --color-brand-primary-soft: #E8F1F0;
-    --color-brand-secondary: #8A6A1F;
+    --color-brand-secondary: #72561A;
     --color-brand-gold: #C9A24A;
     --color-brand-ivory: #F4EEDF;
     --color-brand-ink: #1E2A2A;
     --color-module-hotel: #0A4C4B;
-    --color-module-fnb: #C2410C;
-    --color-module-spa: #4D7C0F;
+    --color-module-fnb: #A8380A;
+    --color-module-spa: #3F660B;
     /* Nền nhẹ theo phân hệ: mục menu đang chọn, thẻ nhấn */
     --color-module-hotel-soft: #E8F1F0;
     --color-module-fnb-soft: #FFF7ED;
@@ -37,10 +37,10 @@
     --border-focus: #0A4C4B;
     --text-primary: #1E2A2A;     /* Mực */
     --text-secondary: #4A5857;
-    --text-muted: #8C9695;
-    --status-available: #15803D;
+    --text-muted: #5F6968;
+    --status-available: #11672F;
     --status-occupied: #1D4ED8;
-    --status-dirty: #B45309;
+    --status-dirty: #924207;
     --status-error: #B91C1C;
     --space-xs: 4px;
     --space-sm: 8px;
@@ -70,19 +70,19 @@
     --primary-foreground: 0 0% 100%;
     --secondary: 43 49% 92%;          /* Ngà #F4EEDF (nền nút phụ) */
     --secondary-foreground: 180 17% 14%;
-    --brand-secondary: 42 63% 33%;    /* vàng trầm #8A6A1F: chữ nhấn đủ tương phản trên nền sáng */
+    --brand-secondary: 41 63% 27%;    /* vàng trầm #72561A: đạt 4,5 : 1 cả trên nền nhạt 10% (rà UX 21/12) */
     --accent: 173 24% 93%;            /* teal nhạt #E8F1F0 */
     --accent-foreground: 179 77% 17%;
     --muted: 43 49% 92%;              /* Ngà */
     --muted-foreground: 176 9% 32%;   /* #4A5857 (7,4 : 1 trên trắng) */
-    --faint: 174 5% 57%;              /* #8C9695: chỉ cho chữ phụ cỡ lớn, biểu tượng mờ */
-    --destructive: 0 74% 42%;         /* status-error #B91C1C */
+    --faint: 174 5% 39%;              /* #5F6968: đạt 4,5 : 1 trên nền ngà (rà UX 21/12; cũ #8C9695 chỉ 3 : 1) */
+    --destructive: 0 75% 37%;         /* #A51818 */
     --destructive-foreground: 0 0% 100%;
-    --success: 142 72% 29%;           /* status-available #15803D */
+    --success: 141 72% 24%;           /* #11672F: chữ trên nền success/10 đạt 4,5 : 1 */
     --success-foreground: 0 0% 100%;
-    --warning: 26 90% 37%;            /* status-dirty #B45309 */
+    --warning: 25 91% 30%;            /* #924207: chữ trên nền warning/10 đạt 4,5 : 1 */
     --warning-foreground: 0 0% 100%;
-    --info: 224 76% 48%;              /* status-occupied #1D4ED8 */
+    --info: 225 77% 44%;              /* #1A45C4 */
     --info-foreground: 0 0% 100%;
     --border: 42 33% 84%;             /* #E4DCC9 */
     --input: 43 23% 74%;              /* #CBC2AC: viền ô nhập đậm hơn một bậc để thấy rõ trên nền ngà */

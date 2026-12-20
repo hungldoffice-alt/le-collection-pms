@@ -60,7 +60,7 @@ export default async function MarketingPage(
     <div className="max-w-6xl space-y-6">
       <PageHeader title="Hiệu quả tiếp thị" description="Mỗi chiến dịch có mã trùng utm_campaign trên đường dẫn quảng cáo (ví dụ /book?utm_source=facebook&utm_campaign=tet-2027). Đặt phòng qua đường dẫn đó được gắn nguồn. Doanh thu ròng = doanh thu phòng trừ hoa hồng đại lý / OTA đã ghi nhận và chi phí quảng cáo." />
       <form className="flex flex-wrap items-center gap-2 text-sm">
-        <select name="p" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1"><option value="">Mọi cơ sở được xem</option>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1"><option value="">Mọi cơ sở được xem</option>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <DateInput name="from" defaultValue={from} className="rounded-md border border-border bg-background px-2 py-1" aria-label="Từ ngày đến" />
         <DateInput name="to" defaultValue={to} className="rounded-md border border-border bg-background px-2 py-1" aria-label="Đến ngày đến" />
         <button className="rounded-md border border-border px-2 py-1">Xem</button>

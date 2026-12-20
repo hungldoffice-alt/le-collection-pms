@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import type { GuestDetail } from '@/lib/api';
-import { api } from '@/lib/server-api';
+import { api, apiOr404 } from '@/lib/server-api';
 import { PageHeader, Stat } from '@/components/pms/layout';
 import { PropertyTag } from '@/components/pms/property';
 import { StatusBadge } from '@/components/pms/status';
@@ -20,7 +20,7 @@ function Item({ k, children }: { k: string; children: React.ReactNode }) {
 /** Hồ sơ một khách: thông tin, thống kê lưu trú, lịch sử đặt phòng, hồ sơ nghi trùng. */
 export default async function GuestPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
-  const g = await api<GuestDetail>(`/guests/${params.id}`);
+  const g = await apiOr404<GuestDetail>(`/guests/${params.id}`);
   const editable = !g.anonymizedAt && !g.mergedInto;
   return (
     <div className="space-y-4">

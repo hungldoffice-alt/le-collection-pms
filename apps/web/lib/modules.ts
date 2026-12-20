@@ -403,3 +403,13 @@ export function activeModule(mods: NavModule[], path: string, preferred?: string
   const hits = mods.filter((m) => m.items.some((i) => isActive(path, i.href)));
   return hits.find((m) => m.key === preferred) ?? hits[0] ?? null;
 }
+
+/** Tên mục menu khớp đường dẫn dài nhất (trang chi tiết /x/[id] lấy tên mục /x): dùng làm tên tab trình duyệt khi trang chưa có H1. */
+export function pageLabel(path: string): string | null {
+  let best: NavItem | null = null;
+  for (const m of NAV_MODULES) for (const it of m.items) {
+    const href = it.href.split('?')[0];
+    if ((path === href || path.startsWith(`${href}/`)) && (!best || href.length > best.href.split('?')[0].length)) best = it;
+  }
+  return best?.label ?? null;
+}

@@ -32,7 +32,7 @@ export default {
         lagoon: { 50: '#EEF5F4', 100: '#D9EAE8', 200: '#B0D3D0', 300: '#7DB5B1', 400: '#4E9793', 500: '#2E7A77', 600: '#1A605E', 700: '#0A4C4B', 800: '#083B3A', 900: '#062B2A' },
         sand: { 50: '#FCFAF5', 100: '#F9F5EC', 200: '#F4EEDF', 300: '#E6DCC4', 400: '#CDBE9C', 500: '#A99A74' },
         // Quy chuẩn 1.0: Vàng phẳng #C9A24A (nhấn, không làm chữ nhỏ trên nền sáng), Ngà #F4EEDF, Mực #1E2A2A
-        gold: { DEFAULT: '#C9A24A', soft: '#F5ECD6', deep: '#8A6A1F' },
+        gold: { DEFAULT: '#C9A24A', soft: '#F5ECD6', deep: '#72561A' },
         ivory: '#F4EEDF',
         ink: '#1E2A2A',
         bougainvillea: { DEFAULT: '#B8336A', soft: '#F6DCE7' },
@@ -48,7 +48,7 @@ export default {
         // Bảng màu phụ quy chuẩn 2.0 (biểu đồ, ô thông tin, tối đa 20% bề mặt): Cát, Biển, Rêu, Hoàng hôn, Đá
         accent2: { sand: '#E8DCC6', sea: '#4F8F8C', moss: '#6F7F4E', sunset: '#E59A62', stone: '#8C8578' },
         // Trạng thái phòng (housekeeping, tape chart)
-        room: { clean: 'var(--status-available)', dirty: 'var(--status-dirty)', inspected: '#2E8C86', occupied: 'var(--status-occupied)', ooo: 'var(--status-error)', oos: '#78716C' },
+        room: { clean: 'var(--status-available)', dirty: 'var(--status-dirty)', inspected: '#1A615C', occupied: 'var(--status-occupied)', ooo: 'var(--status-error)', oos: '#78716C' },
       },
       fontFamily: {
         // Montserrat (chữ chính, đã chốt); chữ Hàn rơi về Noto Sans KR nếu máy có

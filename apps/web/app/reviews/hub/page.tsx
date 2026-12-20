@@ -55,7 +55,7 @@ export default async function ReputationHubPage(props0: { searchParams: Promise<
       <MergedTabs me={me} group="reputation" active="/reviews/hub" property={pid} />
       <div className="flex flex-wrap items-center gap-3">
         {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => href(id)} />}
-        <nav className="ml-auto flex gap-3 text-sm">
+        <nav aria-label="Trang liên quan" className="ml-auto flex gap-3 text-sm">
           {[30, 90, 365].map((d) => <Link key={d} href={href(pid, d)} className={d === days ? 'font-semibold text-primary' : 'text-muted-foreground hover:text-foreground'}>{d === 365 ? '12 tháng' : `${d} ngày`}</Link>)}
           <Link href={`/reviews?property=${pid}`} className="text-muted-foreground underline underline-offset-4">Phản hồi đánh giá</Link>
         </nav>

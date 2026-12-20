@@ -45,7 +45,7 @@ export default async function JournalExportPage(
       <form className="flex flex-wrap items-end gap-2 text-sm">
         <label>Từ ngày<DateInput name="from" defaultValue={from} className={cn(ui.input, 'mt-1 w-36')} /></label>
         <label>Đến ngày<DateInput name="to" defaultValue={to} className={cn(ui.input, 'mt-1 w-36')} /></label>
-        <label>Cơ sở<select name="p" defaultValue={pid} className={cn(ui.input, 'mt-1 w-48')}><option value="">Toàn chuỗi</option>{props.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <label>Cơ sở<select name="p" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'mt-1 w-48')}><option value="">Toàn chuỗi</option>{props.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
         <label>Phần mềm<select name="target" defaultValue={target} className={cn(ui.input, 'mt-1 w-32')}><option value="MISA">MISA</option><option value="FAST">FAST</option></select></label>
         <label>Gộp<select name="group" defaultValue={group} className={cn(ui.input, 'mt-1 w-48')}><option value="day">Từng chứng từ (ngày)</option><option value="month">Chứng từ ghi sổ theo tháng</option></select></label>
         <button className={ui.small}>Xem</button>
@@ -59,7 +59,7 @@ export default async function JournalExportPage(
           </div>
           {v.unmapped.length > 0 && <p className="text-xs text-muted-foreground">Giữ nguyên số tài khoản PMS (chưa ánh xạ): {v.unmapped.join(', ')}</p>}
           {v.rows.length === 0 ? <EmptyState title="Không có chứng từ trong kỳ" /> : (
-            <div className="max-h-[28rem] overflow-auto rounded-lg border">
+            <div tabIndex={0} role="region" aria-label="Bảng bút toán xuất" className="max-h-[28rem] overflow-auto rounded-lg border">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground"><tr><th className="p-2 font-normal">Ngày</th><th className="p-2 font-normal">Số CT</th><th className="p-2 font-normal">Diễn giải</th><th className="p-2 font-normal">TK Nợ</th><th className="p-2 font-normal">TK Có</th><th className="p-2 text-right font-normal">Số tiền</th><th className="p-2 font-normal">Bộ phận</th></tr></thead>
                 <tbody>

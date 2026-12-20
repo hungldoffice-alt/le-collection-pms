@@ -26,9 +26,9 @@ export default async function ShiftLogPage(
     <div className="max-w-5xl space-y-6">
       <PageHeader title="Sổ giao ca" description="Ghi việc dở cho ca sau: khách VIP sắp đến, folio chưa xử lý xong, sự cố kỹ thuật, sự cố với khách. Việc mức Cao / Khẩn phải được người nhận ca lễ tân xác nhận đã đọc khi mở ca. Không xoá việc, chỉ đóng kèm cách đã xử lý." />
       <form className="flex flex-wrap items-center gap-2 text-sm">
-        <select name="p" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-        <select name="status" defaultValue={status} className="rounded-md border border-border bg-background px-2 py-1"><option value="open">Đang mở</option><option value="resolved">Đã đóng</option><option value="all">Tất cả</option></select>
-        <select name="category" defaultValue={searchParams.category ?? ''} className="rounded-md border border-border bg-background px-2 py-1"><option value="">Mọi loại</option>{Object.entries(SHIFT_LOG_CATEGORY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <select name="status" aria-label="Trạng thái" defaultValue={status} className="rounded-md border border-border bg-background px-2 py-1"><option value="open">Đang mở</option><option value="resolved">Đã đóng</option><option value="all">Tất cả</option></select>
+        <select name="category" aria-label="Phân loại" defaultValue={searchParams.category ?? ''} className="rounded-md border border-border bg-background px-2 py-1"><option value="">Mọi loại</option>{Object.entries(SHIFT_LOG_CATEGORY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <button className="rounded-md border border-border px-2 py-1">Xem</button>
       </form>
       {canWrite && <NewEntry pid={pid} />}

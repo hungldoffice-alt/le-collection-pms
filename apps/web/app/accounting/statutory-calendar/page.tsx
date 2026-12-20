@@ -79,7 +79,7 @@ export default async function StatutoryCalendarPage(props0: { searchParams: Prom
         </Alert>
       )}
 
-      <nav className="flex gap-2 text-sm">
+      <nav aria-label="Lọc lịch" className="flex gap-2 text-sm">
         <Link className={cn('rounded-full border px-3 py-1', !showAll ? 'border-brand bg-brand text-brand-fg' : 'border-border')} href="/accounting/statutory-calendar">Kỳ đang mở</Link>
         <Link className={cn('rounded-full border px-3 py-1', showAll ? 'border-brand bg-brand text-brand-fg' : 'border-border')} href="/accounting/statutory-calendar?all=1">Cả kỳ đã đóng</Link>
       </nav>

@@ -57,7 +57,7 @@ export default async function BrandSpecsPage(props: { searchParams: Promise<{ ta
       {tab !== 'compliance' && (
         <div className={canEdit && tab === 'catalog' ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]' : ''}>
           <div className="space-y-4">
-            <nav className="flex flex-wrap gap-2 text-xs">
+            <nav aria-label="Chọn nhóm" className="flex flex-wrap gap-2 text-xs">
               <Link className={!category ? 'font-semibold underline' : 'underline-offset-2 hover:underline'} href={base(tab)}>Tất cả</Link>
               {BRAND_SPEC_CATEGORIES.map((c) => <Link key={c} className={category === c ? 'font-semibold underline' : 'underline-offset-2 hover:underline'} href={`${base(tab)}&category=${c}`}>{catLabel(c)}</Link>)}
             </nav>

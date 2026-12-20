@@ -28,7 +28,7 @@ export default async function LaborForecastPage(props0: { searchParams: Promise<
     <div className="max-w-6xl space-y-5">
       <PageHeader title="Dự báo nhân sự 14 ngày" description={`Số người cần theo khối lượng việc trên sổ đặt phòng: buồng phòng ${w.hkCheckoutMin} phút / phòng khách trả, ${w.hkStayoverMin} phút / phòng ở tiếp, ca ${w.shiftMin} phút; lễ tân ${w.foMovesPerStaff} lượt nhận + trả / người, tối thiểu ${w.foMinStaff}; spa ${w.spaTreatmentMin} phút / liệu trình; ăn uống ${w.fnbCoversPerStaff} khách / người. Lệch quá ${f.thresholdPct}% so với lịch phân ca thì báo quản lý.`} />
       <form className="flex flex-wrap items-center gap-2 text-sm">
-        <select name="p" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <button className="rounded-md border border-border px-2 py-1">Xem</button>
         <Link href="/hr/headcount" className="rounded-md border border-border px-2 py-1">Cảnh báo nhân sự</Link>
       </form>

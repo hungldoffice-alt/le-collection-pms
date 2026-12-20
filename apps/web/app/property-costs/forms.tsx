@@ -80,7 +80,7 @@ export function ReadingForm({ pid }: { pid: string }) {
   const [reset, setReset] = useState(false);
   return (
     <div className="flex flex-wrap items-end gap-2">
-      <select className={cn(ui.input, 'w-28')} {...f.bind('meter')}><option value="ELECTRIC">Điện</option><option value="WATER">Nước</option><option value="GAS">Gas</option><option value="FUEL">Dầu (máy phát, lò hơi)</option></select>
+      <select aria-label="Loại đồng hồ" className={cn(ui.input, 'w-28')} {...f.bind('meter')}><option value="ELECTRIC">Điện</option><option value="WATER">Nước</option><option value="GAS">Gas</option><option value="FUEL">Dầu (máy phát, lò hơi)</option></select>
       <input className={cn(ui.input, 'w-28')} placeholder="Mã đồng hồ" {...f.bind('meterCode')} />
       {f.v.meter === 'ELECTRIC' && <select className={cn(ui.input, 'w-40')} aria-label="Biểu giá (công tơ 3 giá)" {...f.bind('tariffWindow')}><option value="">Tổng (1 giá)</option><option value="OFF_PEAK">Thấp điểm</option><option value="STANDARD">Bình thường</option><option value="PEAK">Cao điểm</option></select>}
       <DateInput className={cn(ui.input, 'w-40')} {...f.bind('readingDate')} />

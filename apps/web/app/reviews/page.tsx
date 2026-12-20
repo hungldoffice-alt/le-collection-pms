@@ -42,7 +42,7 @@ export default async function ReviewsPage(props0: { searchParams: Promise<{ prop
         {data.bySource.map((s) => <span key={s.source} className="rounded-md border border-border px-2 py-1">{SOURCES[s.source]?.label ?? s.source}: <b>{s.avg ?? '–'}</b>/5 ({s.count})</span>)}
         {data.pending > 0 && <a href={href('PENDING_MANAGER_APPROVAL')} className="rounded-md border border-warning px-2 py-1 text-warning">{data.pending} phản hồi chờ duyệt</a>}
       </div>
-      <nav className="flex flex-wrap gap-2 text-sm">
+      <nav aria-label="Lọc đánh giá" className="flex flex-wrap gap-2 text-sm">
         {[['', 'Tất cả'], ...Object.entries(STATUS)].map(([k, l]) => <a key={k} href={href(k)} className={k === status ? 'font-semibold text-primary' : 'text-muted-foreground hover:text-foreground'}>{l}</a>)}
       </nav>
       {data.rows.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có đánh giá.</p> : (

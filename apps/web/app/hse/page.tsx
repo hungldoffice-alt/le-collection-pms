@@ -69,7 +69,7 @@ export default async function HsePage(
     <div className="max-w-6xl space-y-5">
       <PageHeader title="An toàn lao động" description="Mọi nhân viên báo được sự cố và việc suýt xảy ra tai nạn. Nhân sự, quản lý theo dõi giấy khám sức khoẻ, tập huấn an toàn thực phẩm, người trực PCCC / cứu hộ mỗi ca, phiếu an toàn hoá chất và đồ bảo hộ." />
       <PropertyChips items={mine.map((p) => ({ id: p.id, name: p.name }))} active={pid} href={(id) => `/hse?property=${id}&tab=${tab}`} />
-      <nav className="flex flex-wrap gap-1 border-b border-border text-sm">
+      <nav aria-label="Trang con" className="flex flex-wrap gap-1 border-b border-border text-sm">
         {tabs.map(([k, label]) => <Link key={k} href={`/hse?property=${pid}&tab=${k}`} className={cn('-mb-px border-b-2 px-3 py-2', k === tab ? 'border-primary font-medium' : 'border-transparent text-muted-foreground')}>{label}</Link>)}
       </nav>
 

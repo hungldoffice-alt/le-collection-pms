@@ -4,14 +4,14 @@ import { fmtDate, fmtDateTime } from '@lc/shared';
 import { Money, PageHeader, Stat } from '@/components/pms/layout';
 import { Badge } from '@/components/ui/badge';
 import type { Me } from '@/lib/api';
-import { api } from '@/lib/server-api';
+import { api, apiOr404 } from '@/lib/server-api';
 import { ReviewNowButton, TermsForm } from './client';
 import type { AttritionView } from './types';
 
 /** Phase 153: điều khoản hụt phòng / ăn uống của đoàn, mốc soát T-30 / T-14 / T-7, phí phạt ghi vào folio tổng */
 export default async function AttritionPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
-  const [me, v] = await Promise.all([api<Me>('/auth/me'), api<AttritionView>(`/events/${params.id}/attrition`)]);
+  const [me, v] = await Promise.all([api<Me>('/auth/me'), apiOr404<AttritionView>(`/events/${params.id}/attrition`)]);
   const pid = v.event.propertyId;
   const isAdmin = me.roles.some((r) => r.role === 'ADMIN');
   const has = (roles: string[], perm: string) => isAdmin || (me.roles.some((r) => roles.includes(r.role) && (r.propertyId === null || r.propertyId === pid)) && !!me.perms?.some((x) => (x.propertyId === null || x.propertyId === pid) && x.codes.includes(perm)));

@@ -57,7 +57,7 @@ export function SellForm({ propertyId, outlets }: { propertyId: string; outlets:
           <legend>Dùng được tại</legend>
           <p className="text-xs text-muted-foreground">Bỏ trống = mọi cơ sở cùng công ty. Chọn để giới hạn (luôn gồm cơ sở bán).</p>
           {others.map((o) => (
-            <label key={o.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={f.outlets.includes(o.id)} onChange={(e) => setF({ ...f, outlets: e.target.checked ? [...f.outlets, o.id] : f.outlets.filter((x) => x !== o.id) })} />{o.name}</label>
+            <label key={o.id} className="flex min-h-9 items-center gap-2 text-xs"><input type="checkbox" className="size-5" checked={f.outlets.includes(o.id)} onChange={(e) => setF({ ...f, outlets: e.target.checked ? [...f.outlets, o.id] : f.outlets.filter((x) => x !== o.id) })} />{o.name}</label>
           ))}
         </fieldset>
       )}

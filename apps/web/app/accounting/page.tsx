@@ -48,7 +48,7 @@ export default async function AccountingPage(
             <input type="hidden" name="tab" value={tab} />
             {searchParams.account && <input type="hidden" name="account" value={searchParams.account} />}
             {searchParams.view && <input type="hidden" name="view" value={searchParams.view} />}
-            <select name="property" defaultValue={pid} className="rounded-md border border-border px-2 py-1.5">
+            <select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border px-2 py-1.5">
               {chainWide && <option value="">Toàn công ty</option>}
               {scopeProps.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>

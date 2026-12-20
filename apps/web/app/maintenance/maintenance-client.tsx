@@ -18,11 +18,11 @@ export function OpenWorkOrderForm({ pid, assets }: { pid: string; assets: { id: 
   return (
     <div className="space-y-2">
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <select value={assetId} onChange={(e) => { const id = e.target.value; setAssetId(id); setCov(null); if (id) start(async () => { const r = await assetCoverage(pid, id); if (r.data) setCov(r.data); }); }} className="rounded-md border border-border bg-background px-2 py-1.5">
+      <select aria-label="Thiết bị" value={assetId} onChange={(e) => { const id = e.target.value; setAssetId(id); setCov(null); if (id) start(async () => { const r = await assetCoverage(pid, id); if (r.data) setCov(r.data); }); }} className="rounded-md border border-border bg-background px-2 py-1.5">
         <option value="">Không gắn thiết bị</option>
         {assets.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
       </select>
-      <select value={kind} onChange={(e) => setKind(e.target.value)} className="rounded-md border border-border bg-background px-2 py-1.5">
+      <select aria-label="Loại công việc" value={kind} onChange={(e) => setKind(e.target.value)} className="rounded-md border border-border bg-background px-2 py-1.5">
         <option value="CORRECTIVE">Sửa chữa (hỏng)</option>
         <option value="SCHEDULED_SERVICE">Bảo dưỡng định kỳ</option>
       </select>
@@ -98,11 +98,11 @@ export function EquipmentForm({ assets }: { assets: { id: string; code: string; 
   const [pending, start] = useTransition();
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <select value={assetId} onChange={(e) => setAssetId(e.target.value)} className="rounded-md border border-border bg-background px-2 py-1.5">
+      <select aria-label="Tài sản" value={assetId} onChange={(e) => setAssetId(e.target.value)} className="rounded-md border border-border bg-background px-2 py-1.5">
         <option value="">Chọn tài sản</option>
         {assets.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
       </select>
-      <select value={type} onChange={(e) => setType(e.target.value as EquipmentType)} className="rounded-md border border-border bg-background px-2 py-1.5">
+      <select aria-label="Loại thiết bị" value={type} onChange={(e) => setType(e.target.value as EquipmentType)} className="rounded-md border border-border bg-background px-2 py-1.5">
         {EQUIPMENT_TYPES.map((t) => <option key={t} value={t}>{EQUIPMENT_LABEL[t]}</option>)}
       </select>
       <label className="flex items-center gap-1">Bảo dưỡng mỗi <NumInput type="number" min={1} max={3650} value={intervalDays} onChange={(e) => setIntervalDays(+e.target.value || 90)} className="w-20 rounded-md border border-border px-2 py-1" /> ngày</label>

@@ -53,7 +53,7 @@ export default async function IntegrationHealthPage() {
         {!d.backup?.configured ? (
           <p className="text-sm text-muted-foreground">Máy chủ chưa gửi trạng thái sao lưu (cần bản cài mới của container backup). Xem hướng dẫn sao lưu 3-2-1.</p>
         ) : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground">
               <tr><th className="py-1">Việc</th><th className="px-3">Tình trạng</th><th className="whitespace-nowrap px-3">Lần ghi gần nhất</th><th className="px-3">Ghi chú</th></tr>
             </thead>
@@ -67,11 +67,11 @@ export default async function IntegrationHealthPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
 
-      <table className="w-full text-sm">
+      <div className="overflow-x-auto"><table className="w-full text-sm">
         <thead className="text-left text-xs text-muted-foreground">
           <tr><th className="py-1">Kết nối</th><th className="px-3">Tình trạng</th><th className="whitespace-nowrap px-3 text-right">Đang chờ</th><th className="px-3 text-right">Trễ</th><th className="whitespace-nowrap px-3 text-right">24 giờ: được / lỗi</th><th className="whitespace-nowrap px-3">Lần được gần nhất</th><th /></tr>
         </thead>
@@ -88,13 +88,13 @@ export default async function IntegrationHealthPage() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       <p className="text-xs text-muted-foreground">Ngưỡng: lỗi từ {d.limits.degradedFailPct}% là chậm, từ {d.limits.downFailPct}% hoặc trễ quá {d.limits.downLagMinutes} phút là ngừng. Hàng chết webhook gửi lại ở <Link className="underline" href="/admin/integrations">Tích hợp đối tác</Link>; hoá đơn lỗi xử lý ở <Link className="underline" href="/invoices">Hoá đơn điện tử</Link>.</p>
 
       <section className="space-y-2">
         <h2 className="font-semibold">Sự cố {open.length > 0 && <Badge variant="destructive">{open.length} đang mở</Badge>}</h2>
         {d.incidents.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có sự cố nào.</p> : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Kết nối</th><th>Nặng nhất</th><th>Bắt đầu</th><th>Thấy lần cuối</th><th>Báo quản trị</th><th>Kết thúc</th></tr></thead>
             <tbody>
               {d.incidents.map((i) => (
@@ -108,14 +108,14 @@ export default async function IntegrationHealthPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
 
       <section className="space-y-2">
         <h2 className="font-semibold">Lần chạy lại hàng đợi</h2>
         {d.runs.length === 0 ? <p className="text-sm text-muted-foreground">Chưa chạy lại lần nào.</p> : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Lúc</th><th>Kết nối</th><th>Ai chạy</th><th className="text-right">Trễ lúc chạy</th><th className="whitespace-nowrap px-3 text-right">Thử / được / lỗi</th><th className="px-3">Lỗi</th></tr></thead>
             <tbody>
               {d.runs.map((r) => (
@@ -129,7 +129,7 @@ export default async function IntegrationHealthPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
     </div>

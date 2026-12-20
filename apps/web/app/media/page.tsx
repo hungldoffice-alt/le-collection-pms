@@ -25,9 +25,9 @@ export default async function MediaPage(props0: { searchParams: Promise<{ p?: st
     <div className="max-w-6xl space-y-6">
       <PageHeader title="Kho ảnh, tài liệu thương hiệu" description="Ảnh đại diện, ảnh hạng phòng, thực đơn spa, sơ đồ mặt bằng, bộ nhận diện của từng cơ sở. Ảnh mới ở trạng thái chờ duyệt; chỉ ảnh đã duyệt mới hiện trên trang đặt phòng." />
       <form className="flex flex-wrap items-center gap-2 text-sm">
-        <select name="p" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-        <select name="c" defaultValue={cat ?? ''} className="rounded-md border border-border bg-background px-2 py-1"><option value="">Mọi loại</option>{CATS.map((c) => <option key={c} value={c}>{MEDIA_CATEGORY_LABEL[c]}</option>)}</select>
-        <select name="s" defaultValue={st ?? ''} className="rounded-md border border-border bg-background px-2 py-1">{STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <select name="c" aria-label="Danh mục" defaultValue={cat ?? ''} className="rounded-md border border-border bg-background px-2 py-1"><option value="">Mọi loại</option>{CATS.map((c) => <option key={c} value={c}>{MEDIA_CATEGORY_LABEL[c]}</option>)}</select>
+        <select name="s" aria-label="Trạng thái" defaultValue={st ?? ''} className="rounded-md border border-border bg-background px-2 py-1">{STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         <button className="rounded-md border border-border px-2 py-1">Xem</button>
         <span className="text-xs text-muted-foreground">Chờ duyệt {data.counts.PENDING ?? 0} · Đã duyệt {data.counts.APPROVED ?? 0}</span>
       </form>

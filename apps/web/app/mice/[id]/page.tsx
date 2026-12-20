@@ -9,7 +9,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { Me } from '@/lib/api';
 import { dm, dmHeader, dmy, weekday } from '@/lib/format';
-import { api } from '@/lib/server-api';
+import { api, apiOr404 } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { type EventDetail, type FunctionSpace, BILLING_LABEL, CATEGORY_LABEL, KIND_LABEL, SETUP_LABEL, STATUS_LABEL } from '../types';
 import { GroupStayActions, RoomingListDialog } from './rooming-client';
@@ -21,7 +21,7 @@ interface RoomType { id: string; code: string; name: string }
 /** Chi tiết sự kiện: trạng thái, các buổi với BEO, khối phòng đoàn, folio tổng, các bản BEO đã phát hành. */
 export default async function EventPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
-  const [me, e] = await Promise.all([api<Me>('/auth/me'), api<EventDetail>(`/events/${params.id}`)]);
+  const [me, e] = await Promise.all([api<Me>('/auth/me'), apiOr404<EventDetail>(`/events/${params.id}`)]);
   const has = (...roles: string[]) => me.roles.some((r) => r.role === 'ADMIN' || (roles.includes(r.role) && (r.propertyId === null || r.propertyId === e.propertyId)));
   const canEdit = has('SALES', 'MANAGER') && ['INQUIRY', 'TENTATIVE', 'DEFINITE'].includes(e.status);
   const canBook = has('SALES', 'MANAGER', 'FRONT_OFFICE') && ['TENTATIVE', 'DEFINITE'].includes(e.status);

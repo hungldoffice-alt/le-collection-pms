@@ -37,7 +37,7 @@ export default async function ParityPage(props0: { searchParams: Promise<{ prope
 
       <section className="space-y-2">
         <h2 className="font-medium">30 đêm tới: {grid.breaches} ô web đắt hơn OTA, {grid.noData} ô chưa có giá OTA</h2>
-        <div className="overflow-x-auto rounded-lg border border-border">
+        <div tabIndex={0} role="region" aria-label="Bảng chênh lệch giá" className="overflow-x-auto rounded-lg border border-border">
           <table className="text-xs">
             <thead className="bg-muted/50 text-muted-foreground"><tr><th className="px-2 py-1.5 text-left">Hạng</th>{grid.rows[0]?.nights.map((n) => <th key={n.night} className="px-1 py-1.5">{fmtDate(n.night).slice(0, 5)}</th>)}</tr></thead>
             <tbody>

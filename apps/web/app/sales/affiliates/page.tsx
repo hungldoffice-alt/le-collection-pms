@@ -72,7 +72,7 @@ export default async function AffiliatesPage(
       />
       {mine.length > 1 && (
         <form className="flex items-center gap-2 text-sm">
-          <select name="property" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+          <select name="property" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
           <button className={ui.ghost}>Xem</button>
         </form>
       )}

@@ -42,7 +42,7 @@ export function OtaRateEntry({ pid, channels, types, dates, initial }: { pid: st
   return (
     <div className="space-y-2">
       <label className="block text-xs">Kênh<select className={cn(ui.input, 'w-48')} value={ch} onChange={(e) => setCh(e.target.value)}>{channels.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>
-      <div className="overflow-x-auto rounded-lg border border-border">
+      <div tabIndex={0} role="region" aria-label="Bảng giá theo kênh" className="overflow-x-auto rounded-lg border border-border">
         <table className="text-sm">
           <thead className="bg-muted/50 text-xs text-muted-foreground"><tr><th className="px-2 py-1.5 text-left">Hạng</th>{dates.map((d) => <th key={d} className="px-1 py-1.5">{fmtDate(d).slice(0, 5)}</th>)}</tr></thead>
           <tbody>

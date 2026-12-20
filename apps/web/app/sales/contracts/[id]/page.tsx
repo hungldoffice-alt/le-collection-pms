@@ -3,7 +3,7 @@ import { ChevronLeft } from 'lucide-react';
 import { fmtDateTime } from '@lc/shared';
 import { Money, PageHeader } from '@/components/pms/layout';
 import type { Me } from '@/lib/api';
-import { api } from '@/lib/server-api';
+import { api, apiOr404 } from '@/lib/server-api';
 import { AccrueButton, TermsForm } from './terms-client';
 import type { Production } from './types';
 
@@ -16,7 +16,7 @@ export default async function ContractWholesalePage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   const year = /^\d{4}$/.test(searchParams.year ?? '') ? Number(searchParams.year) : undefined;
-  const [me, p] = await Promise.all([api<Me>('/auth/me'), api<Production>(`/contracts/${params.id}/production${year ? `?year=${year}` : ''}`)]);
+  const [me, p] = await Promise.all([api<Me>('/auth/me'), apiOr404<Production>(`/contracts/${params.id}/production${year ? `?year=${year}` : ''}`)]);
   const c = p.contract;
   const has = (...roles: string[]) => me.roles.some((r) => r.role === 'ADMIN' || (roles.includes(r.role) && (r.propertyId === null || r.propertyId === c.propertyId)));
   const now = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 7);

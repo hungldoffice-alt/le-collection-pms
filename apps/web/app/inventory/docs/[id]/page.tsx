@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { Me, StockDocDetail } from '@/lib/api';
-import { api } from '@/lib/server-api';
+import { api, apiOr404 } from '@/lib/server-api';
 import { Money, PageHeader } from '@/components/pms/layout';
 import { StatusBadge } from '@/components/pms/status';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -14,7 +14,7 @@ const PAY_VI: Record<string, string> = { SUPPLIER: 'Ghi công nợ nhà cung c�
 /** Chi tiết phiếu kho, kèm số chứng từ sổ cái */
 export default async function StockDocPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
-  const [d, me] = await Promise.all([api<StockDocDetail>(`/stock-docs/${params.id}`), api<Me>('/auth/me')]);
+  const [d, me] = await Promise.all([apiOr404<StockDocDetail>(`/stock-docs/${params.id}`), api<Me>('/auth/me')]);
   const canCancel = d.status === 'POSTED' && me.roles.some((r) => r.role === 'ADMIN' || (['ACCOUNTANT', 'MANAGER'].includes(r.role) && (r.propertyId === null || r.propertyId === d.propertyId)));
   const count = d.type === 'COUNT';
   return (

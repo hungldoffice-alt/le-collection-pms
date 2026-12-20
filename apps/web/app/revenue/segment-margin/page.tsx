@@ -69,7 +69,7 @@ export default async function SegmentMarginPage(
       <form method="get" className="flex flex-wrap items-end gap-2 text-sm">
         <label className="block text-xs">
           Cơ sở
-          <select name="property" defaultValue={sel} className={cn(ui.input, 'block w-56')}>
+          <select name="property" aria-label="Cơ sở" defaultValue={sel} className={cn(ui.input, 'block w-56')}>
             {chainOk && <option value="ALL">Toàn chuỗi ({mine.length} cơ sở)</option>}
             {mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>

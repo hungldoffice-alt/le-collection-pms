@@ -52,7 +52,7 @@ export default async function LocalPurchasesPage(
       <PageHeader title="Mua hàng không hoá đơn" description={`Hải sản, rau quả mua trực tiếp của người sản xuất, đánh bắt. Đủ người bán, chứng từ trả tiền và ảnh nhận hàng thì mới nhập kho. Mua của cùng người bán trong ngày từ ${vnd(list.threshold)} đ phải chuyển khoản mới được trừ khi tính thuế.`} />
       {mine.length > 1 && (
         <form className="flex items-center gap-2 text-sm">
-          <select name="property" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+          <select name="property" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
           <button className={ui.ghost}>Xem</button>
         </form>
       )}
@@ -88,7 +88,7 @@ export default async function LocalPurchasesPage(
           <p className="text-sm text-muted-foreground">Bảng kê thu mua hàng hoá, dịch vụ mua vào không có hoá đơn theo mẫu 02/TNDN (Thông tư 20/2026/TT-BTC), lập theo tháng cho từng pháp nhân. Xem bảng kê có đủ số căn cước người bán nên được ghi nhật ký.</p>
           <form className="flex flex-wrap items-center gap-2 text-sm">
             <input type="hidden" name="property" value={pid} />
-            <select name="org" defaultValue={org} className={cn(ui.input, 'w-64')}>{entities.map((e) => <option key={e.org} value={e.org}>{e.name}</option>)}</select>
+            <select name="org" aria-label="Đơn vị" defaultValue={org} className={cn(ui.input, 'w-64')}>{entities.map((e) => <option key={e.org} value={e.org}>{e.name}</option>)}</select>
             <input name="month" defaultValue={month} pattern="\d{4}-\d{2}" aria-label="Tháng (YYYY-MM)" className={cn(ui.input, 'w-28')} />
             <button className={ui.ghost}>Xem</button>
           </form>

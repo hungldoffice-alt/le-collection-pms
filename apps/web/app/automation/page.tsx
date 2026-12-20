@@ -27,7 +27,7 @@ export default async function AutomationPage(props0: { searchParams: Promise<{ p
       <PageHeader title="Quy tắc tự động" description="Khi có đặt phòng mới, khách nhận / trả phòng, buồng phòng đổi trạng thái hay thu tiền, nếu đúng điều kiện thì tự làm việc đã duyệt sẵn: gắn nhãn khách, báo bộ phận, yêu cầu đồ chào mừng, dọn phòng trước. Không có hành động về tiền hay giá." />
       {mine.length > 1 && (
         <form className="flex items-center gap-2 text-sm">
-          <select name="property" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+          <select name="property" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
           <button className={ui.ghost}>Xem</button>
         </form>
       )}

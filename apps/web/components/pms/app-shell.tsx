@@ -67,8 +67,8 @@ export function Sidebar({ me, collapsed: initial }: { me: Access; collapsed: boo
   const isOpen = (key: string) => open[key] ?? active?.key === key;
   const row = 'flex min-h-11 items-center gap-3 rounded-md px-2.5 text-sm transition-colors';
   return (
-    <aside className="lc-sidebar fixed bottom-0 left-0 top-[calc(3.5rem+3px+env(safe-area-inset-top))] z-30 hidden flex-col border-r bg-card print:hidden lg:flex" aria-label="Phân hệ">
-      <nav className="flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden p-2 [scrollbar-width:thin]">
+    <aside className="lc-sidebar fixed bottom-0 left-0 top-[var(--lc-header-h,calc(3.5rem+3px+env(safe-area-inset-top)))] z-30 hidden flex-col border-r bg-card print:hidden lg:flex" aria-label="Phân hệ">
+      <nav aria-label="Menu phân hệ" className="flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden p-2 [scrollbar-width:thin]">
         <SideLink href="/" label="Tổng quan" icon={Home} on={path === '/'} collapsed={collapsed} className={row} />
         {mods.map((m) => {
           const Icon = m.icon;
