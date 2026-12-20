@@ -26,6 +26,20 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-21-93',
+    date: '2026-12-21',
+    title: 'Dễ đọc, dễ tìm hơn',
+    prs: 'Rà soát giao diện 21/12',
+    items: [
+      { kind: 'Thay đổi', text: 'Menu bên trái chia nhóm nhỏ (vd Lễ tân: Hằng ngày, Khách và dịch vụ, Kiểm soát cuối ngày). Tên trong menu giờ trùng tên trang, ví dụ "Kiểm toán đêm" thay cho "Night Audit".' },
+      { kind: 'Thay đổi', text: 'Mỗi trang có tên riêng trên thẻ trình duyệt, mở nhiều thẻ vẫn phân biệt được.' },
+      { kind: 'Thay đổi', text: 'Ô giờ luôn hiện kiểu 24 giờ (14:30), ô ngày luôn dd/mm/yyyy, kể cả máy cài tiếng Anh. Ô số tiền hiện dấu chấm ngăn nghìn khi gõ (1.000.000).' },
+      { kind: 'Thay đổi', text: 'Nguồn đặt và phân khúc hiện tên tiếng Việt (Trực tiếp, Doanh nghiệp, Đại lý lữ hành) thay cho mã DIRECT, CORPORATE, TA.' },
+      { kind: 'Thay đổi', text: 'Chọn cơ sở ở một chỗ duy nhất: ô cơ sở trên thanh trên. Chữ màu nhạt và nhãn trạng thái đậm hơn để dễ đọc.' },
+      { kind: 'Mới', text: 'Dùng bàn phím: bấm Tab lần đầu có nút "Bỏ qua menu, tới nội dung chính". Mở đường dẫn sai hoặc bản ghi đã xoá sẽ báo "Không tìm thấy" thay cho báo lỗi quyền.' },
+    ],
+  },
+  {
     id: '2026-12-12-83',
     date: '2026-12-20',
     title: 'Giao diện mới có chuyển động',
