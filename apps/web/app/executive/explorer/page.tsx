@@ -55,7 +55,7 @@ export default async function ExplorerPage(
 
   return (
     <div className="max-w-6xl space-y-5">
-      <PageHeader title="Bảng điều hành nhiều chiều" description="Doanh thu thuần theo toàn chuỗi, pháp nhân, cơ sở, trung tâm lợi nhuận và kênh bán. Bấm một dòng để xem chi tiết bên dưới. Doanh thu nội bộ (nước, giặt cho cơ sở khác) được loại khi cộng lên pháp nhân và toàn chuỗi." />
+      <PageHeader title="Phân tích nhiều chiều" description="Doanh thu thuần theo toàn chuỗi, pháp nhân, cơ sở, trung tâm lợi nhuận và kênh bán. Bấm một dòng để xem chi tiết bên dưới. Doanh thu nội bộ (nước, giặt cho cơ sở khác) được loại khi cộng lên pháp nhân và toàn chuỗi." />
       <form method="get" className="grid gap-2 text-sm sm:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
         <input type="hidden" name="level" value={level} />
         {Object.entries(filters).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}

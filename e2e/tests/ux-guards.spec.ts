@@ -45,3 +45,25 @@ test('Màn hình bếp không lỗi hydrate (#418)', async ({ page }) => {
   await page.waitForTimeout(1500);
   expect(errors.filter((e) => /418|hydrat/i.test(e))).toEqual([]);
 });
+
+test.describe('Menu mới (21/12 đợt 3)', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  test('thanh bên: nhóm Hằng ngày / Báo cáo / Thiết lập, Công cụ mở rộng, ô tìm trang không dấu', async ({ page }) => {
+    await page.goto('/accounting');
+    const side = page.getByRole('complementary', { name: 'Phân hệ' });
+    await expect(side.getByRole('button', { name: /Hằng ngày/ })).toBeVisible();
+    await expect(side.getByRole('button', { name: /Báo cáo/ })).toBeVisible();
+    await expect(side.getByRole('button', { name: /Thiết lập/ })).toBeVisible();
+    await expect(side.getByRole('button', { name: /Công cụ mở rộng/ })).toBeVisible();
+    await side.getByRole('textbox', { name: 'Tìm trang' }).fill('doi soat ngan hang');
+    await expect(side.getByRole('list', { name: 'Kết quả tìm trang' }).getByRole('link', { name: /Đối soát ngân hàng/ })).toBeVisible();
+  });
+  test('tên cơ sở không bị cắt trên điện thoại 390px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/reservations?property=LE_JARDIN');
+    const btn = page.getByRole('button', { name: 'Chọn cơ sở làm việc' });
+    await expect(btn).toContainText('Villa Jardin');
+    const cut = await btn.locator('span').nth(1).evaluate((e) => e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight + 1);
+    expect(cut).toBe(false);
+  });
+});

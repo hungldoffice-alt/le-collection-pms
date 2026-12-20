@@ -42,7 +42,7 @@ export default async function PiiPolicyPage(props: { searchParams: Promise<{ tab
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Chính sách che dữ liệu cá nhân"
+        title="Che dữ liệu cá nhân"
         description="Ai thấy đầy đủ số CCCD, hộ chiếu, liên hệ của khách và giấy tờ của nhân viên, ai chỉ thấy 4 số cuối. Bảng này tính từ chức danh và quyền đang cấp; muốn đổi thì sửa quyền ở trang Chức danh, phân quyền."
         actions={
           <div className="flex flex-wrap gap-2">

@@ -44,7 +44,7 @@ export default async function ChannelMixPage(props0: { searchParams: Promise<{ p
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader
-        title="Tỉ trọng doanh thu theo kênh"
+        title="Doanh thu theo kênh"
         description={`Doanh thu phòng (giá đêm đã gồm phí, thuế; không tính phòng nội bộ, đặt huỷ) chia theo kênh. Cảnh báo khi một kênh OTA chiếm quá ${pct(t.otaMaxBp)} hoặc trực tiếp cộng doanh nghiệp dưới ${pct(t.directMinBp)}. Cửa sổ dưới ${t.minRoomNights} đêm phòng thì chưa xét vì số liệu quá mỏng.`}
       />
       <form className="flex flex-wrap items-center gap-2 text-sm">

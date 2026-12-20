@@ -33,7 +33,7 @@ export default async function ChannelsPage(props0: { searchParams: Promise<{ pro
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader
-        title="Đóng kênh theo công suất"
+        title="Đóng kênh tự động"
         description={`Khi công suất một đêm đạt ngưỡng, kênh OTA / đại lý hoa hồng cao bị đóng hoặc chỉ nhận từ số đêm tối thiểu, để phòng cuối bán qua kênh rẻ hơn và web trực tiếp (web, đặt trực tiếp không bao giờ bị đóng). Công suất xuống dưới ngưỡng trừ ${board.hysteresisPct} điểm thì mở lại. Hệ thống không đẩy lên kênh: người phụ trách đóng / mở trên OneCMS rồi bấm xác nhận ở đây.`}
       />
       <form className="flex flex-wrap items-center gap-2 text-sm">

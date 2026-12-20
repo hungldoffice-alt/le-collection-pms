@@ -3,9 +3,18 @@ import { permImplies } from './perm';
 import type { Me } from './api';
 
 type Role = 'ADMIN' | 'MANAGER' | 'FRONT_OFFICE' | 'ACCOUNTANT' | 'HOUSEKEEPING' | 'SPA' | 'FNB' | 'SALES' | 'STOREKEEPER' | 'HR' | 'VIEWER' | 'EXTERNAL_AUDITOR';
+/** Nhóm con trong menu (sơ đồ duyệt 21/12): Hằng ngày, Báo cáo, Thiết lập; trang ít dùng vào "Công cụ mở rộng" thu gọn */
+export type NavGroup = 'daily' | 'report' | 'setup' | 'more';
+export const NAV_GROUP_LABEL: Record<NavGroup, string> = { daily: 'Hằng ngày', report: 'Báo cáo', setup: 'Thiết lập', more: 'Công cụ mở rộng' };
+export const NAV_GROUP_ORDER: NavGroup[] = ['daily', 'report', 'setup', 'more'];
+/** Tên trong menu tối đa 24 ký tự (script CI kiểm) */
+export const NAV_LABEL_MAX = 24;
 export interface NavItem {
   href: string;
+  /** Tên duy nhất của trang: menu, tiêu đề trang (H1), tên thẻ trình duyệt cùng dùng tên này */
   label: string;
+  /** Nhóm con trong phân hệ (chỉ mục menu bên trái; nút "+ Mới" không cần) */
+  group?: NavGroup;
   icon: LucideIcon;
   /** Vai trò mở được trang (ở bất kỳ cơ sở nào); 'ALL' = mọi tài khoản. Chỉ để ẩn menu, API vẫn kiểm lại. */
   roles?: Role[] | 'ALL';
@@ -40,30 +49,27 @@ export const NAV_MODULES: NavModule[] = [
     tone: 'text-module-hotel',
     description: 'Đặt phòng, nhận trả phòng, thu ngân, khách hàng, kiểm toán đêm',
     items: [
-      { href: '/ws/fo', label: 'Trang chủ', icon: House, roles: [FO, MG, VW] },
-      { href: '/front-desk', label: 'Quầy lễ tân', icon: LampDesk, roles: [FO, MG, AC] },
-      { href: '/hk/minibar', label: 'Ghi minibar', icon: Wine, roles: [FO, MG] },
-      { href: '/tape-chart', label: 'Lịch phòng', icon: ChartGantt, roles: [FO, MG, HK, AC, SA, VW] },
-      { href: '/reservations', label: 'Đặt phòng', icon: CalendarCheck, roles: [FO, MG, SA, AC, VW] },
-      { href: '/no-show-risk', label: 'Khách có thể không đến', icon: PhoneCall, roles: [FO, MG, SA], perm: 'FO.RES.RECONFIRM' },
-      { href: '/force-majeure', label: 'Sự cố, bất khả kháng', icon: CloudLightning, roles: [FO, MG, AC] },
-      { href: '/guests', label: 'Khách hàng', icon: BookUser, roles: [FO, MG, SA] },
-      { href: '/hotel-status', label: 'Sơ đồ phòng', icon: LayoutGrid, roles: [FO, MG, HK, VW] },
-      { href: '/ws/cashier', label: 'Thu ngân', icon: Banknote, roles: [FO, MG, AC] },
-      { href: '/balances', label: 'Số dư gộp', icon: Wallet, roles: [FO, AC, MG] },
-      { href: '/mice', label: 'Sự kiện, MICE', icon: PartyPopper, roles: [FO, MG, SA] },
-      { href: '/accounting/deposit-ledger', label: 'Sổ tiền cọc, hoàn cọc', icon: PiggyBank, roles: [AC, MG] },
-      { href: '/integrity', label: 'Đối soát phòng thực tế', icon: Fingerprint, roles: [MG], perm: 'SEC.INTEGRITY' },
-      { href: '/night-audit', label: 'Kiểm toán đêm', icon: MoonStar, roles: [FO, AC, MG] },
-      { href: '/requests', label: 'Yêu cầu khách', icon: BellRing, roles: [FO, MG, HK, FNB, SPA] },
-      { href: '/announcements', label: 'Phát thông báo ra loa', icon: Megaphone, roles: [FO, MG, HK, FNB], perm: 'SYS.ANNOUNCE' },
-      { href: '/guest-inbox', label: 'Hộp thư khách', icon: Inbox, roles: [FO, MG, SA], perm: 'FO.INBOX' },
-      { href: '/messages', label: 'Tin nhắn khách', icon: MessagesSquare, roles: [FO, MG, SA] },
-      { href: '/prearrival', label: 'Nhận phòng trước', icon: ClipboardSignature, roles: [FO, MG], perm: 'FO.PREARRIVAL' },
-      { href: '/transfers', label: 'Đưa đón', icon: CarFront, roles: [FO, MG, AC] },
-      { href: '/reviews', label: 'Đánh giá khách', icon: Star, roles: [FO, MG, SA, VW] },
-      { href: '/guest-services', label: 'Dịch vụ khách', icon: Luggage, roles: [FO, MG, HK] },
-      { href: '/residence', label: 'Khai báo lưu trú', icon: IdCard, roles: [FO, MG] },
+      { href: '/ws/fo', label: 'Trang chủ', group: 'daily', icon: House, roles: [FO, MG, VW] },
+      { href: '/front-desk', label: 'Quầy lễ tân', group: 'daily', icon: LampDesk, roles: [FO, MG, AC] },
+      { href: '/tape-chart', label: 'Lịch phòng', group: 'daily', icon: ChartGantt, roles: [FO, MG, HK, AC, SA, VW] },
+      { href: '/reservations', label: 'Đặt phòng', group: 'daily', icon: CalendarCheck, roles: [FO, MG, SA, AC, VW] },
+      { href: '/hotel-status', label: 'Sơ đồ phòng', group: 'daily', icon: LayoutGrid, roles: [FO, MG, HK, VW] },
+      { href: '/guests', label: 'Khách hàng', group: 'daily', icon: BookUser, roles: [FO, MG, SA] },
+      { href: '/ws/cashier', label: 'Thu ngân', group: 'daily', icon: Banknote, roles: [FO, MG, AC] },
+      { href: '/requests', label: 'Yêu cầu khách', group: 'daily', icon: BellRing, roles: [FO, MG, HK, FNB, SPA] },
+      { href: '/guest-inbox', label: 'Hộp thư khách', group: 'daily', icon: Inbox, roles: [FO, MG, SA], perm: 'FO.INBOX' },
+      { href: '/residence', label: 'Khai báo lưu trú', group: 'daily', icon: IdCard, roles: [FO, MG] },
+      { href: '/night-audit', label: 'Kiểm toán đêm', group: 'daily', icon: MoonStar, roles: [FO, AC, MG] },
+      { href: '/balances', label: 'Số dư gộp', group: 'report', icon: Wallet, roles: [FO, AC, MG] },
+      { href: '/accounting/deposit-ledger', label: 'Sổ cọc, hoàn cọc', group: 'report', icon: PiggyBank, roles: [AC, MG] },
+      { href: '/no-show-risk', label: 'Khách có thể không đến', group: 'report', icon: PhoneCall, roles: [FO, MG, SA], perm: 'FO.RES.RECONFIRM' },
+      { href: '/integrity', label: 'Đối soát phòng thực tế', group: 'report', icon: Fingerprint, roles: [MG], perm: 'SEC.INTEGRITY' },
+      { href: '/messages', label: 'Tin nhắn khách', group: 'more', icon: MessagesSquare, roles: [FO, MG, SA] },
+      { href: '/prearrival', label: 'Nhận phòng trước', group: 'more', icon: ClipboardSignature, roles: [FO, MG], perm: 'FO.PREARRIVAL' },
+      { href: '/transfers', label: 'Đưa đón', group: 'more', icon: CarFront, roles: [FO, MG, AC] },
+      { href: '/guest-services', label: 'Dịch vụ, đồ thất lạc', group: 'more', icon: Luggage, roles: [FO, MG, HK] },
+      { href: '/announcements', label: 'Phát thông báo ra loa', group: 'more', icon: Megaphone, roles: [FO, MG, HK, FNB], perm: 'SYS.ANNOUNCE' },
+      { href: '/force-majeure', label: 'Sự cố, bất khả kháng', group: 'more', icon: CloudLightning, roles: [FO, MG, AC] },
     ],
   },
   {
@@ -74,21 +80,20 @@ export const NAV_MODULES: NavModule[] = [
     tone: 'text-module-hotel',
     description: 'Trạng thái phòng, phân công dọn, phòng hỏng, đồ thất lạc',
     items: [
-      { href: '/ws/hk', label: 'Trang chủ', icon: House, roles: [HK, FO, MG] },
-      { href: '/hk', label: 'Buồng phòng', icon: BrushCleaning, roles: [HK, FO, MG] },
-      { href: '/hk/minibar', label: 'Ghi minibar', icon: Wine, roles: [HK, FO, MG] },
-      { href: '/hk/linen', label: 'Giao nhận đồ vải', icon: Luggage, roles: [HK, MG] },
-      { href: '/laundry', label: 'Xưởng giặt', icon: WashingMachine, roles: [HK, MG, FO, ST, AC] },
-      { href: '/hk/linen/par', label: 'Tồn, định mức đồ vải', icon: Shirt, roles: [HK, MG, AC, ST] },
-      { href: '/shift-log', label: 'Sổ giao ca', icon: NotebookPen, roles: [FO, HK, MG, FNB, AC] },
-      { href: '/inspections', label: 'Kiểm tra PCCC, thiết bị', icon: FireExtinguisher, roles: [HK, FO, MG] },
-      { href: '/qa', label: 'Kiểm tra chất lượng, khắc phục', icon: ClipboardCheck, roles: [MG, FO, HK, SPA, FNB], perm: 'QA.CAPA' },
-      { href: '/maintenance', label: 'Bảo trì thiết bị', icon: Wrench, roles: [HK, MG], perm: 'HK.MAINT' },
-      { href: '/maintenance/spares', label: 'Phụ tùng thiết yếu, bảo hành', icon: Wrench, roles: [HK, MG, ST], perm: 'HK.SPARES' },
-      { href: '/maintenance/environment', label: 'Nước thải, chất thải nguy hại', icon: Droplets, roles: [HK, MG], perm: 'HK.ENV' },
-      { href: '/maintenance/locks', label: 'Khoá cửa thông minh', icon: KeyRound, roles: [HK, MG, FO] },
-      { href: '/guest-services', label: 'Dịch vụ khách', icon: Luggage, roles: [FO, MG, HK] },
-      { href: '/liability', label: 'Hồ sơ sự cố khách', icon: FileLock2, roles: [FO, HK, SPA, FNB, MG], perm: 'SEC.LIABILITY.READ' },
+      { href: '/ws/hk', label: 'Trang chủ', group: 'daily', icon: House, roles: [HK, FO, MG] },
+      { href: '/hk', label: 'Buồng phòng', group: 'daily', icon: BrushCleaning, roles: [HK, FO, MG] },
+      { href: '/hk/minibar', label: 'Ghi minibar', group: 'daily', icon: Wine, roles: [HK, FO, MG] },
+      { href: '/shift-log', label: 'Sổ giao ca', group: 'daily', icon: NotebookPen, roles: [FO, HK, MG, FNB, AC] },
+      { href: '/hk/linen', label: 'Giao nhận đồ vải', group: 'daily', icon: Luggage, roles: [HK, MG] },
+      { href: '/laundry', label: 'Phiếu giặt là', group: 'daily', icon: WashingMachine, roles: [HK, MG, FO, ST, AC] },
+      { href: '/maintenance', label: 'Bảo trì thiết bị', group: 'daily', icon: Wrench, roles: [HK, MG], perm: 'HK.MAINT' },
+      { href: '/hk/linen/par', label: 'Tồn, định mức đồ vải', group: 'report', icon: Shirt, roles: [HK, MG, AC, ST] },
+      { href: '/qa', label: 'Chất lượng, khắc phục', group: 'report', icon: ClipboardCheck, roles: [MG, FO, HK, SPA, FNB], perm: 'QA.CAPA' },
+      { href: '/liability', label: 'Hồ sơ sự cố khách', group: 'report', icon: FileLock2, roles: [FO, HK, SPA, FNB, MG], perm: 'SEC.LIABILITY.READ' },
+      { href: '/maintenance/locks', label: 'Khoá cửa thông minh', group: 'setup', icon: KeyRound, roles: [HK, MG, FO] },
+      { href: '/maintenance/spares', label: 'Phụ tùng, bảo hành', group: 'setup', icon: Wrench, roles: [HK, MG, ST], perm: 'HK.SPARES' },
+      { href: '/inspections', label: 'Kiểm tra PCCC, thiết bị', group: 'more', icon: FireExtinguisher, roles: [HK, FO, MG] },
+      { href: '/maintenance/environment', label: 'Nước thải, chất thải', group: 'more', icon: Droplets, roles: [HK, MG], perm: 'HK.ENV' },
     ],
   },
   {
@@ -96,37 +101,38 @@ export const NAV_MODULES: NavModule[] = [
     label: 'Kinh doanh',
     short: 'Kinh doanh',
     icon: BriefcaseBusiness,
-    tone: 'text-brand-secondary',
+    tone: 'text-module-hk',
     description: 'Đại lý, hợp đồng, allotment, giá và gói, sự kiện MICE, báo cáo',
     items: [
-      { href: '/ws/sm', label: 'Trang chủ', icon: House, roles: [SA, MG, VW] },
-      { href: '/sales', label: 'Đại lý, hợp đồng', icon: Handshake, roles: [SA, MG, AC] },
-      { href: '/sales/affiliates', label: 'Cộng tác viên giới thiệu', icon: Link2, roles: [SA, MG, AC] },
-      { href: '/sales/econtracts', label: 'Hợp đồng điện tử ký số', icon: FileSignature, roles: [SA, MG, AC] },
-      { href: '/rates', label: 'Giá, gói, dịch vụ', icon: Tags, roles: [SA, MG, FO, AC, HK] },
-      { href: '/overbook', label: 'Bán vượt', icon: CalendarPlus, roles: [FO, MG, SA] },
-      { href: '/upsell', label: 'Mời nâng hạng phòng', icon: ArrowBigUpDash, roles: [FO, MG, SA] },
-      { href: '/winback', label: 'Mời khách cũ quay lại', icon: Repeat2, roles: [MG, SA], perm: 'SM.WINBACK' },
-      { href: '/package-entitlements', label: 'Gói liên cơ sở', icon: PackagePlus, roles: [FO, MG, SPA, FNB, AC] },
-      { href: '/revenue', label: 'Lịch giá, giới hạn bán', icon: CalendarCog, roles: [SA, MG, AC] },
-      { href: '/revenue/yield', label: 'Giá theo công suất', icon: TrendingUp, roles: [SA, MG] },
-      { href: '/revenue/compset', label: 'Giá đối thủ (compset)', icon: BarChart3, roles: [MG], perm: 'RM.COMPSET' },
-      { href: '/revenue/parity', label: 'So giá web với OTA', icon: Radar, roles: [MG, SA], perm: 'RM.PARITY' },
-      { href: '/revenue/channels', label: 'Đóng kênh theo công suất', icon: Shrink, roles: [MG, SA], perm: 'RM.CHANNEL' },
-      { href: '/revenue/channel-mix', label: 'Tỉ trọng doanh thu theo kênh', icon: ChartPie, roles: [MG, SA], perm: 'RM.CHANNEL' },
-      { href: '/revenue/segment-margin', label: 'Lợi nhuận góp theo phân khúc', icon: BadgePercent, roles: [MG, AC, SA], perm: 'RM.SEGMENT' },
-      { href: '/marketing', label: 'Hiệu quả tiếp thị', icon: Megaphone, roles: [SA, MG, AC] },
-      { href: '/marketing/meta-search', label: 'Google Hotel Ads, Tripadvisor', icon: SearchCheck, roles: [MG, SA], perm: 'SM.META' },
-      { href: '/esg', label: 'Phát triển bền vững (ESG)', icon: Leaf, roles: [MG, SA, HK] },
-      { href: '/media', label: 'Kho ảnh, tài liệu thương hiệu', icon: Images, roles: [MG, SA] },
-      { href: '/website', label: 'Website (nội dung)', icon: Globe, roles: [MG, SA], perm: 'SM.WEBSITE' },
-      { href: '/mice', label: 'Sự kiện, MICE', icon: PartyPopper, roles: [SA, MG, FO, AC, FNB, HK] },
-      { href: '/mice/tasks', label: 'Việc sự kiện theo bộ phận', icon: ListChecks, roles: [SA, MG, FNB, HK] },
-      { href: '/dashboard', label: 'Báo cáo tổng quan', icon: ChartLine, roles: [MG, SA, AC, VW] },
-      { href: '/executive', label: 'Bảng điều hành chuỗi', icon: Gauge, roles: [MG, AC] },
-      { href: '/executive/briefing', label: 'Bản tin sáng 07:30', icon: Sunrise, roles: [MG, AC], perm: 'BI.BRIEFING' },
-      { href: '/executive/explorer', label: 'Bảng điều hành nhiều chiều', icon: Network, roles: [MG, AC], perm: 'BI.EXPLORE' },
-      { href: '/governance/risk', label: 'Sổ rủi ro', icon: Grid3x3, roles: [MG, AC], perm: 'GOV.RISK' },
+      { href: '/ws/sm', label: 'Trang chủ', group: 'daily', icon: House, roles: [SA, MG, VW] },
+      { href: '/sales', label: 'Đại lý, hợp đồng', group: 'daily', icon: Handshake, roles: [SA, MG, AC] },
+      { href: '/mice', label: 'Sự kiện, MICE', group: 'daily', icon: PartyPopper, roles: [SA, MG, FO, AC, FNB, HK] },
+      { href: '/mice/tasks', label: 'Việc sự kiện', group: 'daily', icon: ListChecks, roles: [SA, MG, FNB, HK] },
+      { href: '/rates', label: 'Giá, gói, dịch vụ', group: 'daily', icon: Tags, roles: [SA, MG, FO, AC, HK] },
+      { href: '/revenue', label: 'Lịch giá, giới hạn bán', group: 'daily', icon: CalendarCog, roles: [SA, MG, AC] },
+      { href: '/reviews', label: 'Đánh giá khách', group: 'daily', icon: Star, roles: [FO, MG, SA, VW] },
+      { href: '/dashboard', label: 'Báo cáo tổng quan', group: 'report', icon: ChartLine, roles: [MG, SA, AC, VW] },
+      { href: '/executive', label: 'Bảng điều hành chuỗi', group: 'report', icon: Gauge, roles: [MG, AC] },
+      { href: '/executive/briefing', label: 'Bản tin sáng', group: 'report', icon: Sunrise, roles: [MG, AC], perm: 'BI.BRIEFING' },
+      { href: '/executive/explorer', label: 'Phân tích nhiều chiều', group: 'report', icon: Network, roles: [MG, AC], perm: 'BI.EXPLORE' },
+      { href: '/revenue/channel-mix', label: 'Doanh thu theo kênh', group: 'report', icon: ChartPie, roles: [MG, SA], perm: 'RM.CHANNEL' },
+      { href: '/revenue/segment-margin', label: 'Lãi góp theo phân khúc', group: 'report', icon: BadgePercent, roles: [MG, AC, SA], perm: 'RM.SEGMENT' },
+      { href: '/marketing', label: 'Hiệu quả tiếp thị', group: 'report', icon: Megaphone, roles: [SA, MG, AC] },
+      { href: '/revenue/yield', label: 'Giá theo công suất', group: 'setup', icon: TrendingUp, roles: [SA, MG] },
+      { href: '/revenue/channels', label: 'Đóng kênh tự động', group: 'setup', icon: Shrink, roles: [MG, SA], perm: 'RM.CHANNEL' },
+      { href: '/overbook', label: 'Bán vượt', group: 'setup', icon: CalendarPlus, roles: [FO, MG, SA] },
+      { href: '/website', label: 'Website (nội dung)', group: 'setup', icon: Globe, roles: [MG, SA], perm: 'SM.WEBSITE' },
+      { href: '/revenue/compset', label: 'Giá đối thủ', group: 'more', icon: BarChart3, roles: [MG], perm: 'RM.COMPSET' },
+      { href: '/revenue/parity', label: 'So giá web với OTA', group: 'more', icon: Radar, roles: [MG, SA], perm: 'RM.PARITY' },
+      { href: '/upsell', label: 'Mời nâng hạng phòng', group: 'more', icon: ArrowBigUpDash, roles: [FO, MG, SA] },
+      { href: '/winback', label: 'Mời khách cũ quay lại', group: 'more', icon: Repeat2, roles: [MG, SA], perm: 'SM.WINBACK' },
+      { href: '/package-entitlements', label: 'Gói liên cơ sở', group: 'more', icon: PackagePlus, roles: [FO, MG, SPA, FNB, AC] },
+      { href: '/sales/affiliates', label: 'Cộng tác viên', group: 'more', icon: Link2, roles: [SA, MG, AC] },
+      { href: '/sales/econtracts', label: 'Hợp đồng điện tử', group: 'more', icon: FileSignature, roles: [SA, MG, AC] },
+      { href: '/marketing/meta-search', label: 'Quảng cáo meta-search', group: 'more', icon: SearchCheck, roles: [MG, SA], perm: 'SM.META' },
+      { href: '/media', label: 'Kho ảnh thương hiệu', group: 'more', icon: Images, roles: [MG, SA] },
+      { href: '/esg', label: 'Phát triển bền vững', group: 'more', icon: Leaf, roles: [MG, SA, HK] },
+      { href: '/governance/risk', label: 'Sổ rủi ro', group: 'more', icon: Grid3x3, roles: [MG, AC], perm: 'GOV.RISK' },
     ],
   },
   {
@@ -137,20 +143,20 @@ export const NAV_MODULES: NavModule[] = [
     tone: 'text-module-fnb',
     description: 'Gọi món, thanh toán, ca thu ngân, lịch spa',
     items: [
-      { href: '/ws/pos', label: 'Trang chủ', icon: House, roles: [FNB, SPA, MG] },
-      { href: '/spa', label: 'Spa', icon: Flower2, roles: [SPA, MG, FO] },
-      { href: '/spa/therapists', label: 'Kỹ thuật viên spa', icon: BadgePercent, roles: [MG] },
-      { href: '/spa/rotation', label: 'Xoay tua kỹ thuật viên', icon: ListOrdered, roles: [SPA, MG, FO] },
-      { href: '/spa/statement', label: 'Bảng kê hoa hồng, tip spa', icon: ReceiptText, roles: [MG, AC], perm: 'SPA.COMMISSION' },
-      { href: '/fnb', label: 'Nhà hàng, bar', icon: UtensilsCrossed, roles: [FNB, MG, FO, AC] },
-      { href: '/breakfast', label: 'Soát ăn sáng', icon: Croissant, roles: [FNB, FO, MG] },
-      { href: '/breakfast/forecast', label: 'Dự báo ăn sáng', icon: Coffee, roles: [FNB, FO, MG] },
-      { href: '/fnb/recipes', label: 'Định mức món', icon: ScrollText, roles: [FNB, MG] },
-      { href: '/fnb/food-cost', label: 'Giá vốn món ăn theo tuần', icon: CookingPot, roles: [MG, AC], perm: 'POS.FOODCOST' },
-      { href: '/haccp', label: 'Sổ kiểm thực 3 bước', icon: ShieldPlus, roles: [FNB, MG] },
-      { href: '/kitchen', label: 'Màn hình bếp, bar', icon: ChefHat, roles: [FNB, MG] },
-      { href: '/gift-vouchers', label: 'Phiếu quà tặng', icon: Gift, roles: [FNB, SPA, FO, MG, AC] },
-      { href: '/loyalty', label: 'Điểm thưởng cả chuỗi', icon: Award, roles: [FNB, SPA, FO, MG, AC] },
+      { href: '/ws/pos', label: 'Trang chủ', group: 'daily', icon: House, roles: [FNB, SPA, MG] },
+      { href: '/fnb', label: 'Nhà hàng, bar', group: 'daily', icon: UtensilsCrossed, roles: [FNB, MG, FO, AC] },
+      { href: '/kitchen', label: 'Màn hình bếp, bar', group: 'daily', icon: ChefHat, roles: [FNB, MG] },
+      { href: '/breakfast', label: 'Soát ăn sáng', group: 'daily', icon: Croissant, roles: [FNB, FO, MG] },
+      { href: '/spa', label: 'Lịch spa', group: 'daily', icon: Flower2, roles: [SPA, MG, FO] },
+      { href: '/spa/rotation', label: 'Xoay tua kỹ thuật viên', group: 'daily', icon: ListOrdered, roles: [SPA, MG, FO] },
+      { href: '/breakfast/forecast', label: 'Dự báo ăn sáng', group: 'report', icon: Coffee, roles: [FNB, FO, MG] },
+      { href: '/fnb/food-cost', label: 'Giá vốn món ăn', group: 'report', icon: CookingPot, roles: [MG, AC], perm: 'POS.FOODCOST' },
+      { href: '/spa/statement', label: 'Bảng kê hoa hồng spa', group: 'report', icon: ReceiptText, roles: [MG, AC], perm: 'SPA.COMMISSION' },
+      { href: '/haccp', label: 'Sổ kiểm thực 3 bước', group: 'report', icon: ShieldPlus, roles: [FNB, MG] },
+      { href: '/fnb/recipes', label: 'Định mức món', group: 'setup', icon: ScrollText, roles: [FNB, MG] },
+      { href: '/spa/therapists', label: 'Kỹ thuật viên spa', group: 'setup', icon: BadgePercent, roles: [MG] },
+      { href: '/gift-vouchers', label: 'Phiếu quà tặng', group: 'more', icon: Gift, roles: [FNB, SPA, FO, MG, AC] },
+      { href: '/loyalty', label: 'Điểm thưởng cả chuỗi', group: 'more', icon: Award, roles: [FNB, SPA, FO, MG, AC] },
     ],
   },
   {
@@ -161,17 +167,17 @@ export const NAV_MODULES: NavModule[] = [
     tone: 'text-primary',
     description: 'Mua sắm, định mức tồn kho, hậu cần vận chuyển ra đảo (tách khỏi Kế toán theo nguyên tắc bất kiêm nhiệm)',
     items: [
-      { href: '/inventory', label: 'Kho và mua hàng', icon: Warehouse, roles: [ST, AC, MG, FNB, HK, SPA, FO, SA] },
-      { href: '/inventory?tab=budget', label: 'Ngân sách mua hàng theo bộ phận', icon: PiggyBank, roles: [AC, MG] },
-      { href: '/inventory/brand-specs', label: 'Danh mục quy chuẩn thương hiệu', icon: BookOpenCheck, roles: [ST, AC, MG, HK, FNB, SPA] },
-      { href: '/inventory/price-guard', label: 'Chặn giá mua bất thường', icon: BadgeAlert, roles: [ST, AC, MG] },
-      { href: '/inventory/reorder', label: 'Điểm đặt hàng động', icon: PackageSearch, roles: [ST, AC, MG] },
-      { href: '/inventory/rebalance', label: 'Điều chuyển hàng giữa cơ sở cùng cụm', icon: Shuffle, roles: [ST, AC, MG] },
-      { href: '/freight', label: 'Hàng ra đảo', icon: Ship, roles: [ST, AC, MG] },
-      { href: '/production', label: 'Xưởng giặt, nước đóng chai', icon: Factory, roles: [ST, HK, MG, AC] },
-      { href: '/production/trace', label: 'Truy xuất, thu hồi lô nước', icon: PackageSearch, roles: [ST, HK, MG, AC] },
-      { href: '/transfers/fleet', label: 'Đội xe và nhiên liệu', icon: Fuel, roles: [FO, MG, AC] },
-      { href: '/inventory/local-purchases', label: 'Mua hàng không hoá đơn', icon: ShoppingBasket, roles: [ST, AC, MG], perm: 'IV.LOCAL_PURCHASE' },
+      { href: '/inventory', label: 'Kho và mua hàng', group: 'daily', icon: Warehouse, roles: [ST, AC, MG, FNB, HK, SPA, FO, SA] },
+      { href: '/inventory/local-purchases', label: 'Mua không hoá đơn', group: 'daily', icon: ShoppingBasket, roles: [ST, AC, MG], perm: 'IV.LOCAL_PURCHASE' },
+      { href: '/freight', label: 'Hàng ra đảo', group: 'daily', icon: Ship, roles: [ST, AC, MG] },
+      { href: '/production', label: 'Sản xuất: mẻ, vỏ bình', group: 'daily', icon: Factory, roles: [ST, HK, MG, AC] },
+      { href: '/inventory?tab=budget', label: 'Ngân sách mua hàng', group: 'report', icon: PiggyBank, roles: [AC, MG] },
+      { href: '/production/trace', label: 'Truy xuất lô nước', group: 'report', icon: PackageSearch, roles: [ST, HK, MG, AC] },
+      { href: '/inventory/brand-specs', label: 'Quy chuẩn thương hiệu', group: 'setup', icon: BookOpenCheck, roles: [ST, AC, MG, HK, FNB, SPA] },
+      { href: '/inventory/price-guard', label: 'Chặn giá mua bất thường', group: 'setup', icon: BadgeAlert, roles: [ST, AC, MG] },
+      { href: '/inventory/reorder', label: 'Điểm đặt hàng động', group: 'setup', icon: PackageSearch, roles: [ST, AC, MG] },
+      { href: '/inventory/rebalance', label: 'Điều chuyển trong cụm', group: 'more', icon: Shuffle, roles: [ST, AC, MG] },
+      { href: '/transfers/fleet', label: 'Đội xe, nhiên liệu', group: 'more', icon: Fuel, roles: [FO, MG, AC] },
     ],
   },
   {
@@ -182,34 +188,34 @@ export const NAV_MODULES: NavModule[] = [
     tone: 'text-primary',
     description: 'Sổ sách USALI, bù trừ liên cơ sở, thuế, công nợ, dòng tiền, tài sản',
     items: [
-      { href: '/ws/bo', label: 'Trang chủ', icon: House, roles: [AC, MG] },
-      { href: '/accounting', label: 'Sổ kế toán', icon: BookOpenCheck, roles: [AC, MG, VW] },
-      { href: '/accounting/match', label: 'Đối chiếu 3 chiều', icon: GitCompare, roles: [AC, MG] },
-      { href: '/accounting/cards', label: 'Đối soát cà thẻ', icon: CreditCard, roles: [AC, MG] },
-      { href: '/accounting/fct', label: 'Thuế nhà thầu nước ngoài', icon: Landmark, roles: [AC, MG] },
-      { href: '/accounting/tax-audit', label: 'Đối chiếu thuế năm', icon: Landmark, roles: [AC, MG] },
-      { href: '/accounting/statutory-calendar', label: 'Lịch nộp thuế, BHXH, báo cáo', icon: CalendarClock, roles: [AC, MG], perm: 'TAX.CALENDAR' },
-      { href: '/accounting/tax-provision', label: 'Dự phòng thuế GTGT, TNDN', icon: PiggyBank, roles: [AC, MG], perm: 'TAX.PROVISION' },
-      { href: '/accounting/working-capital', label: 'Vốn lưu động', icon: Hourglass, roles: [AC, MG], perm: 'FIN.WORKING_CAPITAL' },
-      { href: '/accounting/tax-rules', label: 'Quy tắc thuế theo bộ phận', icon: Percent, roles: [AC, MG], perm: 'TAX.RULES' },
-      { href: '/accounting/intercompany', label: 'Hoá đơn nội bộ', icon: ArrowLeftRight, roles: [AC, MG], perm: 'GL.INTERCOMPANY' },
-      { href: '/accounting/bank-recon', label: 'Đối soát ngân hàng', icon: Scale, roles: [AC, MG] },
-      { href: '/accounting/cash-forecast', label: 'Dự báo dòng tiền 13 tuần', icon: Waves, roles: [AC, MG] },
-      { href: '/accounting/brand-fees', label: 'Phí thương hiệu, quản lý', icon: Stamp, roles: [AC, MG] },
-      { href: '/accounting/profit-share', label: 'Chia lợi nhuận BCC, liên doanh', icon: Handshake, roles: [AC, MG], perm: 'FIN.PROFIT_SHARE' },
-      { href: '/strategy/feasibility', label: 'Mô phỏng mở cơ sở mới', icon: Calculator, roles: [MG, AC] },
-      { href: '/ar', label: 'Công nợ phải thu', icon: HandCoins, roles: [AC, MG, SA] },
-      { href: '/ar/dunning', label: 'Tuổi nợ, nhắc nợ', icon: AlarmClock, roles: [AC, MG, SA] },
-      { href: '/accounting/journal-export', label: 'Chứng từ ghi sổ MISA / FAST', icon: FileOutput, roles: [AC, MG] },
-      { href: '/accounting/year-end', label: 'Khoá sổ năm, số dư đầu năm', icon: BookLock, roles: [AC, MG] },
-      { href: '/invoices', label: 'Hoá đơn điện tử', icon: ReceiptText, roles: [AC, MG, FO] },
-      { href: '/production/energy', label: 'Điện theo khung giờ', icon: Zap, roles: [MG, AC] },
-      { href: '/assets', label: 'Tài sản', icon: Armchair, roles: [AC, MG] },
-      { href: '/capex', label: 'Dự án cải tạo, trước khai trương', icon: Hammer, roles: [AC, MG] },
-      { href: '/opening', label: 'Khai trương cơ sở mới', icon: Sunrise, roles: [MG, AC, HR, SA] },
-      { href: '/property-costs', label: 'Chi phí cơ sở', icon: Building2, roles: [AC, MG] },
-      { href: '/owners', label: 'Chủ sở hữu, quyết toán', icon: KeyRound, roles: [AC, MG] },
-      { href: '/reports', label: 'Trung tâm báo cáo', icon: FileChartColumn, roles: [AC, MG, VW, SA, FO] },
+      { href: '/ws/bo', label: 'Trang chủ', group: 'daily', icon: House, roles: [AC, MG] },
+      { href: '/accounting', label: 'Sổ kế toán', group: 'daily', icon: BookOpenCheck, roles: [AC, MG, VW] },
+      { href: '/invoices', label: 'Hoá đơn điện tử', group: 'daily', icon: ReceiptText, roles: [AC, MG, FO] },
+      { href: '/ar', label: 'Công nợ phải thu', group: 'daily', icon: HandCoins, roles: [AC, MG, SA] },
+      { href: '/accounting/bank-recon', label: 'Đối soát ngân hàng', group: 'daily', icon: Scale, roles: [AC, MG] },
+      { href: '/accounting/cards', label: 'Đối soát cà thẻ', group: 'daily', icon: CreditCard, roles: [AC, MG] },
+      { href: '/accounting/match', label: 'Đối chiếu 3 chiều', group: 'daily', icon: GitCompare, roles: [AC, MG] },
+      { href: '/reports', label: 'Trung tâm báo cáo', group: 'report', icon: FileChartColumn, roles: [AC, MG, VW, SA, FO] },
+      { href: '/ar/dunning', label: 'Tuổi nợ, nhắc nợ', group: 'report', icon: AlarmClock, roles: [AC, MG, SA] },
+      { href: '/accounting/cash-forecast', label: 'Dòng tiền 13 tuần', group: 'report', icon: Waves, roles: [AC, MG] },
+      { href: '/accounting/working-capital', label: 'Vốn lưu động', group: 'report', icon: Hourglass, roles: [AC, MG], perm: 'FIN.WORKING_CAPITAL' },
+      { href: '/accounting/statutory-calendar', label: 'Lịch nộp thuế, BHXH', group: 'report', icon: CalendarClock, roles: [AC, MG], perm: 'TAX.CALENDAR' },
+      { href: '/accounting/tax-audit', label: 'Đối chiếu thuế năm', group: 'report', icon: Landmark, roles: [AC, MG] },
+      { href: '/accounting/tax-rules', label: 'Quy tắc thuế bộ phận', group: 'setup', icon: Percent, roles: [AC, MG], perm: 'TAX.RULES' },
+      { href: '/accounting/year-end', label: 'Khoá sổ năm', group: 'setup', icon: BookLock, roles: [AC, MG] },
+      { href: '/accounting/journal-export', label: 'Xuất chứng từ MISA', group: 'setup', icon: FileOutput, roles: [AC, MG] },
+      { href: '/accounting/tax-provision', label: 'Dự phòng thuế', group: 'more', icon: PiggyBank, roles: [AC, MG], perm: 'TAX.PROVISION' },
+      { href: '/accounting/fct', label: 'Thuế nhà thầu', group: 'more', icon: Landmark, roles: [AC, MG] },
+      { href: '/accounting/intercompany', label: 'Hoá đơn nội bộ', group: 'more', icon: ArrowLeftRight, roles: [AC, MG], perm: 'GL.INTERCOMPANY' },
+      { href: '/assets', label: 'Tài sản', group: 'more', icon: Armchair, roles: [AC, MG] },
+      { href: '/property-costs', label: 'Chi phí cơ sở', group: 'more', icon: Building2, roles: [AC, MG] },
+      { href: '/production/energy', label: 'Điện theo khung giờ', group: 'more', icon: Zap, roles: [MG, AC] },
+      { href: '/capex', label: 'Dự án cải tạo', group: 'more', icon: Hammer, roles: [AC, MG] },
+      { href: '/opening', label: 'Khai trương cơ sở', group: 'more', icon: Sunrise, roles: [MG, AC, HR, SA] },
+      { href: '/strategy/feasibility', label: 'Mô phỏng mở cơ sở', group: 'more', icon: Calculator, roles: [MG, AC] },
+      { href: '/accounting/brand-fees', label: 'Phí thương hiệu, quản lý', group: 'more', icon: Stamp, roles: [AC, MG] },
+      { href: '/accounting/profit-share', label: 'Chia lợi nhuận BCC', group: 'more', icon: Handshake, roles: [AC, MG], perm: 'FIN.PROFIT_SHARE' },
+      { href: '/owners', label: 'Chủ sở hữu, quyết toán', group: 'more', icon: KeyRound, roles: [AC, MG] },
     ],
   },
   {
@@ -220,17 +226,17 @@ export const NAV_MODULES: NavModule[] = [
     tone: 'text-primary',
     description: 'Hồ sơ, ca, chấm công, nghỉ phép, quỹ SC, bảng lương',
     items: [
-      { href: '/ws/hr', label: 'Trang chủ', icon: House, roles: [HR, MG] },
-      { href: '/hr', label: 'Nhân sự', icon: Contact, roles: [HR, MG, AC, VW] },
-      { href: '/hr/headcount', label: 'Định biên, cảnh báo nhân sự', icon: UsersRound, roles: [HR, MG] },
-      { href: '/hr/kpi', label: 'KPI tháng theo bộ phận', icon: Target, roles: [HR, MG], perm: 'HR.KPI' },
-      { href: '/hr/labor-forecast', label: 'Dự báo nhân sự 14 ngày', icon: UsersRound, roles: [HR, MG], perm: 'HR.LABOR.FORECAST' },
-      { href: '/hr/checkpoint', label: 'Màn hình mã chấm công', icon: TimerReset, roles: [HR, MG], perm: 'HR.ATTENDANCE' },
-      { href: '/hr/key-roles', label: 'Vị trí then chốt, quyền thay', icon: UserCog, roles: [HR, MG], perm: 'HR.KEYROLE' },
-      { href: '/hse', label: 'An toàn lao động', icon: HardHat, roles: [HR, MG, FO, AC, HK, SPA, FNB, SA, ST] },
-      { href: '/payroll', label: 'Bảng lương', icon: Wallet, roles: [HR, MG, AC] },
-      { href: '/sc', label: 'Phí phục vụ và tip', icon: BadgePercent, roles: [MG, AC, HR] },
-      { href: '/me', label: 'Của tôi', icon: UserRound, roles: 'ALL' },
+      { href: '/ws/hr', label: 'Trang chủ', group: 'daily', icon: House, roles: [HR, MG] },
+      { href: '/hr', label: 'Nhân sự', group: 'daily', icon: Contact, roles: [HR, MG, AC, VW] },
+      { href: '/payroll', label: 'Bảng lương', group: 'daily', icon: Wallet, roles: [HR, MG, AC] },
+      { href: '/hr/checkpoint', label: 'Màn hình chấm công', group: 'daily', icon: TimerReset, roles: [HR, MG], perm: 'HR.ATTENDANCE' },
+      { href: '/me', label: 'Trang của tôi', group: 'daily', icon: UserRound, roles: 'ALL' },
+      { href: '/hr/headcount', label: 'Định biên nhân sự', group: 'report', icon: UsersRound, roles: [HR, MG] },
+      { href: '/hr/kpi', label: 'KPI tháng', group: 'report', icon: Target, roles: [HR, MG], perm: 'HR.KPI' },
+      { href: '/hr/labor-forecast', label: 'Dự báo nhân sự 14 ngày', group: 'report', icon: UsersRound, roles: [HR, MG], perm: 'HR.LABOR.FORECAST' },
+      { href: '/sc', label: 'Phí phục vụ và tip', group: 'report', icon: BadgePercent, roles: [MG, AC, HR] },
+      { href: '/hr/key-roles', label: 'Vị trí then chốt', group: 'setup', icon: UserCog, roles: [HR, MG], perm: 'HR.KEYROLE' },
+      { href: '/hse', label: 'An toàn lao động', group: 'more', icon: HardHat, roles: [HR, MG, FO, AC, HK, SPA, FNB, SA, ST] },
     ],
   },
   {
@@ -241,27 +247,27 @@ export const NAV_MODULES: NavModule[] = [
     tone: 'text-muted-foreground',
     description: 'Người dùng và bảo mật, doanh nghiệp, cấu hình lưu trú, giám sát và tuân thủ',
     items: [
-      { href: '/admin', label: 'Quản trị hệ thống', icon: LayoutDashboard, roles: [MG, AC], perm: 'SYS.USER' },
-      { href: '/admin/users', label: 'Tài khoản', icon: UserCog, perm: 'SYS.USER' },
-      { href: '/admin/positions', label: 'Chức danh, phân quyền', icon: KeyRound, perm: 'SYS.USER' },
-      { href: '/admin/pii-policy', label: 'Chính sách che dữ liệu cá nhân', icon: EyeOff, roles: [MG], perm: 'SYS.USER' },
-      { href: '/admin/company', label: 'Công ty, cơ sở, thuế', icon: Building2, roles: [MG, AC] },
-      { href: '/admin/config', label: 'Cấu hình phòng', icon: BedDouble, roles: [MG] },
-      { href: '/admin/audit', label: 'Nhật ký hệ thống', icon: ScrollText, roles: [MG] },
-      { href: '/privacy', label: 'Dữ liệu cá nhân của khách', icon: ShieldCheck, roles: [MG] },
-      { href: '/security', label: 'Cảnh báo bất thường', icon: ShieldAlert, roles: [MG], perm: 'SYS.SECURITY' },
-      { href: '/automation', label: 'Quy tắc tự động', icon: Workflow, roles: [MG], perm: 'SYS.AUTOMATION' },
-      { href: '/licenses', label: 'Giấy phép, bảo hiểm, tài sản số', icon: FileBadge, roles: [MG, AC], perm: 'SYS.COMPLIANCE' },
-      { href: '/audit-exceptions', label: 'Ngoại lệ kiểm soát', icon: FileWarning, roles: [MG, AC], perm: 'SYS.AUDIT.EXCEPTION' },
-      { href: '/admin/integrations', label: 'Tích hợp đối tác', icon: Webhook },
-      { href: '/admin/integrations/health', label: 'Sức khoẻ kết nối ngoài', icon: HeartPulse, roles: [MG], perm: 'SYS.INTEGRATION' },
-      { href: '/admin/finops', label: 'Chi phí hạ tầng mỗi phòng', icon: PiggyBank, perm: 'SYS.FINOPS' },
-      { href: '/admin/maintenance', label: 'Lịch bảo trì hệ thống', icon: Wrench, perm: 'SYS.MAINTENANCE' },
-      { href: '/admin/shadow-runs', label: 'Chạy song song bộ tính mới', icon: Split },
-      { href: '/admin/replication', label: 'Dự phòng khác vùng', icon: Split },
-      { href: '/announcements/speakers', label: 'Máy loa thông báo', icon: Megaphone, roles: [MG], perm: 'SYS.SPEAKER' },
-      { href: '/admin/ai', label: 'Trí tuệ nhân tạo (AI)', icon: Sparkles, roles: [MG], perm: 'AI.SETTINGS' },
-      { href: '/ai-approvals', label: 'Duyệt thao tác trợ lý AI', icon: ShieldCheck, roles: [MG], perm: 'SYS.AI.APPROVE' },
+      { href: '/admin', label: 'Quản trị hệ thống', group: 'daily', icon: LayoutDashboard, roles: [MG, AC], perm: 'SYS.USER' },
+      { href: '/security', label: 'Cảnh báo bất thường', group: 'daily', icon: ShieldAlert, roles: [MG], perm: 'SYS.SECURITY' },
+      { href: '/audit-exceptions', label: 'Ngoại lệ kiểm soát', group: 'daily', icon: FileWarning, roles: [MG, AC], perm: 'SYS.AUDIT.EXCEPTION' },
+      { href: '/ai-approvals', label: 'Duyệt thao tác AI', group: 'daily', icon: ShieldCheck, roles: [MG], perm: 'SYS.AI.APPROVE' },
+      { href: '/admin/audit', label: 'Nhật ký hệ thống', group: 'report', icon: ScrollText, roles: [MG] },
+      { href: '/admin/integrations/health', label: 'Sức khoẻ kết nối', group: 'report', icon: HeartPulse, roles: [MG], perm: 'SYS.INTEGRATION' },
+      { href: '/admin/finops', label: 'Chi phí hạ tầng', group: 'report', icon: PiggyBank, perm: 'SYS.FINOPS' },
+      { href: '/admin/users', label: 'Tài khoản', group: 'setup', icon: UserCog, perm: 'SYS.USER' },
+      { href: '/admin/positions', label: 'Chức danh, phân quyền', group: 'setup', icon: KeyRound, perm: 'SYS.USER' },
+      { href: '/admin/company', label: 'Công ty, cơ sở, thuế', group: 'setup', icon: Building2, roles: [MG, AC] },
+      { href: '/admin/config', label: 'Cấu hình phòng', group: 'setup', icon: BedDouble, roles: [MG] },
+      { href: '/admin/integrations', label: 'Tích hợp đối tác', group: 'setup', icon: Webhook },
+      { href: '/automation', label: 'Quy tắc tự động', group: 'setup', icon: Workflow, roles: [MG], perm: 'SYS.AUTOMATION' },
+      { href: '/admin/ai', label: 'Trí tuệ nhân tạo (AI)', group: 'setup', icon: Sparkles, roles: [MG], perm: 'AI.SETTINGS' },
+      { href: '/privacy', label: 'Dữ liệu cá nhân khách', group: 'more', icon: ShieldCheck, roles: [MG] },
+      { href: '/admin/pii-policy', label: 'Che dữ liệu cá nhân', group: 'more', icon: EyeOff, roles: [MG], perm: 'SYS.USER' },
+      { href: '/licenses', label: 'Giấy phép, bảo hiểm', group: 'more', icon: FileBadge, roles: [MG, AC], perm: 'SYS.COMPLIANCE' },
+      { href: '/admin/maintenance', label: 'Lịch bảo trì hệ thống', group: 'more', icon: Wrench, perm: 'SYS.MAINTENANCE' },
+      { href: '/admin/shadow-runs', label: 'Chạy song song', group: 'more', icon: Split },
+      { href: '/admin/replication', label: 'Dự phòng khác vùng', group: 'more', icon: Split },
+      { href: '/announcements/speakers', label: 'Máy loa thông báo', group: 'more', icon: Megaphone, roles: [MG], perm: 'SYS.SPEAKER' },
     ],
   },
 ];
@@ -330,6 +336,20 @@ export const MODULES_BY_ROLE: Partial<Record<Role, string[]>> = {
 /** Việc chung của mọi bộ phận, vẫn hiện dù nằm ở phân hệ khác: yêu cầu khách (buồng phòng, nhà hàng, spa phục vụ), sổ giao ca, báo sự cố an toàn lao động */
 export const SHARED_HREFS = ['/requests', '/shift-log', '/hse'];
 
+/**
+ * Sơ đồ menu 21/12 bỏ trang trùng (mỗi trang một phân hệ). Bộ phận vẫn cần trang đó thì thấy ở "Việc chung" (màn hình nhân viên)
+ * và trên trang chủ phân hệ của mình: lễ tân ghi minibar, xem sự kiện đoàn, đánh giá khách; buồng phòng ghi đồ thất lạc.
+ */
+export const CROSS_MODULE: Record<string, { roles: Role[]; ws: string }> = {
+  '/hk/minibar': { roles: ['FRONT_OFFICE'], ws: 'fo' },
+  '/mice': { roles: ['FRONT_OFFICE'], ws: 'fo' },
+  '/reviews': { roles: ['FRONT_OFFICE'], ws: 'fo' },
+  '/guest-services': { roles: ['HOUSEKEEPING'], ws: 'hk' },
+};
+/** Mục ở phân hệ khác hiện thêm trên trang chủ phân hệ slug */
+export const workspaceExtras = (slug: string): NavItem[] =>
+  Object.entries(CROSS_MODULE).filter(([, v]) => v.ws === slug).map(([href]) => NAV_MODULES.flatMap((m) => m.items).find((i) => i.href === href)).filter((i): i is NavItem => !!i);
+
 /** Các phân hệ tài khoản được thấy tại cơ sở đang chọn; null = không giới hạn */
 export function allowedModules(me: MenuAccess | null, pidArg?: string | null): Set<string> | null {
   if (!me) return new Set();
@@ -346,7 +366,10 @@ export function allowedModules(me: MenuAccess | null, pidArg?: string | null): S
 
 export function visibleModules(me: MenuAccess | null, pid?: string | null): NavModule[] {
   const allowed = allowedModules(me, pid);
-  return NAV_MODULES.map((m) => ({ ...m, items: m.items.filter((i) => (!allowed || allowed.has(m.key) || i.roles === 'ALL' || SHARED_HREFS.includes(i.href)) && canSee(me, i, pid)) })).filter((m) => m.items.length > 0);
+  const pidNow = pid !== undefined ? pid : me?.pid;
+  const myRoles = new Set((me?.roles ?? []).filter((r) => !pidNow || r.propertyId === null || r.propertyId === pidNow).map((r) => r.role));
+  const cross = (href: string) => CROSS_MODULE[href]?.roles.some((r) => myRoles.has(r)) ?? false;
+  return NAV_MODULES.map((m) => ({ ...m, items: m.items.filter((i) => (!allowed || allowed.has(m.key) || i.roles === 'ALL' || SHARED_HREFS.includes(i.href) || cross(i.href)) && canSee(me, i, pid)) })).filter((m) => m.items.length > 0);
 }
 
 /** Vai trò làm việc chính -> trang chủ phân hệ. Thứ tự = ưu tiên khi tài khoản kiêm nhiều việc. */
@@ -415,62 +438,11 @@ export function pageLabel(path: string): string | null {
 }
 
 /**
- * Rà UX 21/12: menu quản lý 160 mục, phân hệ đông nhất 28 mục liền một danh sách. Chia nhóm con có tiêu đề để dò nhanh;
- * thứ tự trong nhóm giữ như NAV_MODULES. Mục không nằm trong nhóm nào xếp cuối, nhóm "Khác".
+ * Mục của một phân hệ chia theo 4 nhóm cố định (Hằng ngày, Báo cáo, Thiết lập, Công cụ mở rộng), thứ tự trong nhóm giữ như
+ * NAV_MODULES. Nhóm rỗng sau khi lọc quyền bị bỏ; còn một nhóm duy nhất (không phải "Công cụ mở rộng") thì không cần tiêu đề.
  */
-const NAV_GROUPS: Record<string, [string, string[]][]> = {
-  FO: [
-    ['Hằng ngày', ['/ws/fo', '/front-desk', '/tape-chart', '/reservations', '/hotel-status', '/guests', '/ws/cashier', '/hk/minibar']],
-    ['Khách và dịch vụ', ['/requests', '/guest-inbox', '/messages', '/prearrival', '/transfers', '/guest-services', '/reviews', '/announcements', '/residence']],
-    ['Kiểm soát cuối ngày', ['/night-audit', '/balances', '/accounting/deposit-ledger', '/integrity', '/no-show-risk', '/force-majeure', '/mice']],
-  ],
-  HK: [
-    ['Buồng phòng', ['/ws/hk', '/hk', '/hk/minibar', '/shift-log', '/guest-services', '/liability']],
-    ['Đồ vải, giặt', ['/hk/linen', '/hk/linen/par', '/laundry']],
-    ['Kỹ thuật, chất lượng', ['/maintenance', '/maintenance/spares', '/maintenance/locks', '/maintenance/environment', '/inspections', '/qa']],
-  ],
-  SM: [
-    ['Bán hàng', ['/ws/sm', '/sales', '/sales/affiliates', '/sales/econtracts', '/mice', '/mice/tasks', '/overbook', '/upsell', '/winback', '/package-entitlements']],
-    ['Giá và kênh', ['/rates', '/revenue', '/revenue/yield', '/revenue/compset', '/revenue/parity', '/revenue/channels', '/revenue/channel-mix', '/revenue/segment-margin']],
-    ['Tiếp thị', ['/marketing', '/marketing/meta-search', '/website', '/media', '/esg']],
-    ['Điều hành', ['/dashboard', '/executive', '/executive/briefing', '/executive/explorer', '/governance/risk']],
-  ],
-  POS: [
-    ['Spa', ['/ws/pos', '/spa', '/spa/therapists', '/spa/rotation', '/spa/statement']],
-    ['Nhà hàng, bar', ['/fnb', '/kitchen', '/breakfast', '/breakfast/forecast', '/fnb/recipes', '/fnb/food-cost', '/haccp']],
-    ['Khách thân thiết', ['/gift-vouchers', '/loyalty']],
-  ],
-  PC: [
-    ['Mua hàng, kho', ['/inventory', '/inventory?tab=budget', '/inventory/brand-specs', '/inventory/price-guard', '/inventory/reorder', '/inventory/rebalance', '/inventory/local-purchases']],
-    ['Vận chuyển, sản xuất', ['/freight', '/transfers/fleet', '/production', '/production/trace']],
-  ],
-  BO: [
-    ['Sổ sách', ['/ws/bo', '/accounting', '/accounting/match', '/accounting/cards', '/accounting/bank-recon', '/accounting/journal-export', '/accounting/year-end', '/invoices', '/reports']],
-    ['Thuế', ['/accounting/statutory-calendar', '/accounting/tax-rules', '/accounting/tax-provision', '/accounting/tax-audit', '/accounting/fct']],
-    ['Công nợ, dòng tiền', ['/ar', '/ar/dunning', '/accounting/working-capital', '/accounting/cash-forecast', '/accounting/intercompany']],
-    ['Tài sản, chi phí, chủ sở hữu', ['/assets', '/capex', '/opening', '/strategy/feasibility', '/property-costs', '/production/energy', '/accounting/brand-fees', '/accounting/profit-share', '/owners']],
-  ],
-  HR: [
-    ['Nhân sự', ['/ws/hr', '/hr', '/hr/headcount', '/hr/kpi', '/hr/labor-forecast', '/hr/key-roles', '/hr/checkpoint', '/hse']],
-    ['Lương, thu nhập', ['/payroll', '/sc', '/me']],
-  ],
-  SYS: [
-    ['Tài khoản, phân quyền', ['/admin', '/admin/users', '/admin/positions', '/admin/company', '/admin/config']],
-    ['Dữ liệu, kiểm soát', ['/admin/audit', '/admin/pii-policy', '/privacy', '/security', '/audit-exceptions', '/licenses', '/automation']],
-    ['Kết nối, vận hành', ['/admin/integrations', '/admin/integrations/health', '/admin/maintenance', '/admin/shadow-runs', '/admin/replication', '/admin/finops', '/announcements/speakers']],
-    ['AI', ['/admin/ai', '/ai-approvals']],
-  ],
-};
-
-/** Mục của một phân hệ chia theo nhóm con (bỏ nhóm rỗng sau khi lọc quyền). */
-export function groupItems(m: NavModule): { label: string | null; items: NavItem[] }[] {
-  const defs = NAV_GROUPS[m.key];
-  if (!defs) return [{ label: null, items: m.items }];
-  const used = new Set<string>();
-  const out = defs.map(([label, hrefs]) => ({ label, items: hrefs.map((h) => m.items.find((i) => i.href === h)).filter((i): i is NavItem => !!i && !used.has(i.href) && (used.add(i.href), true)) }));
-  const rest = m.items.filter((i) => !used.has(i.href));
-  if (rest.length) out.push({ label: 'Khác', items: rest });
-  const groups = out.filter((g) => g.items.length > 0);
-  // Một nhóm duy nhất (tài khoản ít quyền) thì không cần tiêu đề nhóm
-  return groups.length === 1 ? [{ label: null, items: groups[0].items }] : groups;
+export function groupItems(m: NavModule): { key: NavGroup | null; label: string | null; items: NavItem[] }[] {
+  const groups = NAV_GROUP_ORDER.map((key) => ({ key, label: NAV_GROUP_LABEL[key], items: m.items.filter((i) => (i.group ?? 'daily') === key) })).filter((g) => g.items.length > 0);
+  if (groups.length === 1 && groups[0].key !== 'more') return [{ key: null, label: null, items: groups[0].items }];
+  return groups;
 }

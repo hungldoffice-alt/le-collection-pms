@@ -63,7 +63,7 @@ export default async function SegmentMarginPage(
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader
-        title="Lợi nhuận góp theo phân khúc"
+        title="Lãi góp theo phân khúc"
         description={`Mỗi phân khúc: doanh thu phòng theo giá gốc (chưa phí phục vụ, VAT), trừ khuyến mãi và đêm miễn phí, hoa hồng kênh, chi phí biến đổi mỗi đêm phòng. Lưu trú từ ${longStay} đêm tính là dài ngày; đặt phòng thuộc sự kiện hoặc phân khúc đoàn tính là MICE.`}
       />
       <form method="get" className="flex flex-wrap items-end gap-2 text-sm">

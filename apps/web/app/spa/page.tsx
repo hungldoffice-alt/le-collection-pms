@@ -39,7 +39,7 @@ export default async function SpaPage(props0: { searchParams: Promise<{ property
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Spa · {name}</h1>
+          <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Lịch spa <span className="text-base font-normal text-muted-foreground sm:text-lg">· {name}</span></h1>
           <p className="text-sm text-muted-foreground">{live.length} lịch hẹn · đã xong {day.summary.completed} · doanh thu {vnd(day.summary.revenue)} ₫</p>
         </div>
         <div className="flex items-center gap-2 text-sm">

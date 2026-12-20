@@ -20,7 +20,7 @@ export default async function AiApprovalsPage(props: { searchParams: Promise<{ a
   }
   return (
     <div className="max-w-5xl space-y-4">
-      <PageHeader title="Duyệt thao tác trợ lý AI" description="Trợ lý AI chỉ đọc được số liệu thông thường. Mọi thao tác ghi (tiền, giá, huỷ, sửa) và xuất dữ liệu hàng loạt đều dừng ở đây chờ người duyệt. Đọc kỹ đường dẫn và nội dung trước khi duyệt; mỗi lần duyệt chỉ dùng được một lần trong 24 giờ." />
+      <PageHeader title="Duyệt thao tác AI" description="Trợ lý AI chỉ đọc được số liệu thông thường. Mọi thao tác ghi (tiền, giá, huỷ, sửa) và xuất dữ liệu hàng loạt đều dừng ở đây chờ người duyệt. Đọc kỹ đường dẫn và nội dung trước khi duyệt; mỗi lần duyệt chỉ dùng được một lần trong 24 giờ." />
       <div className="flex gap-3 text-sm">
         <a href="/ai-approvals" className={all ? 'text-muted-foreground underline' : 'font-medium'}>Chờ duyệt</a>
         <a href="/ai-approvals?all=1" className={all ? 'font-medium' : 'text-muted-foreground underline'}>Tất cả</a>

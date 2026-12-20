@@ -48,7 +48,7 @@ export default async function LaundryPage(
   const plants = mine.filter((p) => p.id !== pid).map((p) => ({ id: p.id, name: p.name }));
   return (
     <div className="space-y-4">
-      <PageHeader title="Xưởng giặt" description={`Ba luồng tách riêng, không giặt chung mẻ. Đồ khách nhận trước ${list.sla.cutoff} trả trong ngày lúc ${list.sla.dueTime}, nhận sau trả ngày hôm sau; giặt nhanh trả sau ${list.sla.expressHours} giờ.`} />
+      <PageHeader title="Phiếu giặt là" description={`Ba luồng tách riêng, không giặt chung mẻ. Đồ khách nhận trước ${list.sla.cutoff} trả trong ngày lúc ${list.sla.dueTime}, nhận sau trả ngày hôm sau; giặt nhanh trả sau ${list.sla.expressHours} giờ.`} />
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/laundry?property=${id}&tab=${tab.key}`} />}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <Stat label="Phiếu đang mở" value={s.open} />

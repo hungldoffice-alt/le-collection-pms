@@ -49,7 +49,7 @@ export default async function LocalPurchasesPage(
   return (
     <div className="max-w-6xl space-y-6">
       <Link href={`/inventory?property=${pid}`} className="inline-flex h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Kho và mua hàng</Link>
-      <PageHeader title="Mua hàng không hoá đơn" description={`Hải sản, rau quả mua trực tiếp của người sản xuất, đánh bắt. Đủ người bán, chứng từ trả tiền và ảnh nhận hàng thì mới nhập kho. Mua của cùng người bán trong ngày từ ${vnd(list.threshold)} đ phải chuyển khoản mới được trừ khi tính thuế.`} />
+      <PageHeader title="Mua không hoá đơn" description={`Hải sản, rau quả mua trực tiếp của người sản xuất, đánh bắt. Đủ người bán, chứng từ trả tiền và ảnh nhận hàng thì mới nhập kho. Mua của cùng người bán trong ngày từ ${vnd(list.threshold)} đ phải chuyển khoản mới được trừ khi tính thuế.`} />
       {mine.length > 1 && (
         <form className="flex items-center gap-2 text-sm">
           <select name="property" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>

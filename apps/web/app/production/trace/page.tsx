@@ -51,7 +51,7 @@ export default async function WaterTracePage(
   const tabs = canView ? TABS : TABS.filter((t) => t.key === 'recalls');
   return (
     <div className="max-w-6xl space-y-4">
-      <PageHeader title="Truy xuất, thu hồi lô nước" description="Mỗi lô nước đóng chai truy được ngược về nhật ký xử lý nước của ngày chạy mẻ, lô vật tư đã xuất kho và kết quả kiểm nghiệm; xuôi tới từng nơi đã nhận. Khi thu hồi, số còn lại bị khoá không giao được nữa và các cơ sở đã nhận được báo ngay." actions={<Link href="/production" className="rounded-md border border-border px-3 py-1.5 text-sm">Về trang xưởng</Link>} />
+      <PageHeader title="Truy xuất lô nước" description="Mỗi lô nước đóng chai truy được ngược về nhật ký xử lý nước của ngày chạy mẻ, lô vật tư đã xuất kho và kết quả kiểm nghiệm; xuôi tới từng nơi đã nhận. Khi thu hồi, số còn lại bị khoá không giao được nữa và các cơ sở đã nhận được báo ngay." actions={<Link href="/production" className="rounded-md border border-border px-3 py-1.5 text-sm">Về trang xưởng</Link>} />
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/production/trace?property=${id}&tab=${tab.key}`} />}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Stat label="Đợt thu hồi đang mở" value={<span className={openRecalls.length ? 'text-destructive' : ''}>{openRecalls.length}</span>} />

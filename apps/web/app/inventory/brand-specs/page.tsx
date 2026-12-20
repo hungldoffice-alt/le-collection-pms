@@ -51,7 +51,7 @@ export default async function BrandSpecsPage(props: { searchParams: Promise<{ ta
 
   return (
     <div className="max-w-6xl space-y-5">
-      <PageHeader title="Danh mục quy chuẩn thương hiệu" description="Quy chuẩn chung cả chuỗi để các cơ sở mua cùng loại đồ vải, nội thất, vật liệu, thiết bị và cây cảnh, giữ đồng bộ thẩm mỹ và phụ tùng thay thế. Yêu cầu mua cho dự án cải tạo có mặt hàng lệch chuẩn phải ghi lý do và được duyệt lệch." />
+      <PageHeader title="Quy chuẩn thương hiệu" description="Quy chuẩn chung cả chuỗi để các cơ sở mua cùng loại đồ vải, nội thất, vật liệu, thiết bị và cây cảnh, giữ đồng bộ thẩm mỹ và phụ tùng thay thế. Yêu cầu mua cho dự án cải tạo có mặt hàng lệch chuẩn phải ghi lý do và được duyệt lệch." />
       <LinkTabs items={[{ key: 'catalog', label: 'Quy chuẩn đang áp dụng', href: base('catalog') }, { key: 'compliance', label: 'Mặt hàng, mua lệch chuẩn', href: base('compliance') }, { key: 'history', label: 'Lịch sử phiên bản', href: base('history') }]} active={tab} />
 
       {tab !== 'compliance' && (

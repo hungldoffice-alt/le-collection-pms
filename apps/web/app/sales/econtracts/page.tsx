@@ -39,7 +39,7 @@ export default async function EContractsPage(props0: { searchParams: Promise<{ p
     <div className="space-y-4">
       <Link href={`/sales?property=${pid}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Đại lý, hợp đồng</Link>
       <PageHeader
-        title="Hợp đồng điện tử ký số"
+        title="Hợp đồng điện tử"
         description={list.guard ? 'Đang bật kiểm soát: hợp đồng giá mới chỉ có hiệu lực, hạn mức công nợ chỉ tăng khi hợp đồng điện tử đã ký đủ và còn hạn.' : 'Kiểm soát hợp đồng điện tử đang tắt (ECONTRACT_GUARD=off): chỉ lưu và theo dõi hợp đồng.'}
         actions={canSign ? <ScanButton /> : undefined}
       />

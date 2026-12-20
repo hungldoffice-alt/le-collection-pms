@@ -18,7 +18,7 @@ export default async function FeasibilityPage() {
   }
   return (
     <div className="max-w-6xl space-y-6">
-      <PageHeader title="Mô phỏng mở cơ sở mới" description="Ước tính dòng tiền 36 tháng, công suất hoà vốn, thời gian thu hồi vốn và độ nhạy theo giá × công suất. Ô bỏ trống lấy số bình quân 12 tháng của các cơ sở đang chạy (theo số phòng). Đây là ước tính để cân nhắc, không phải số liệu kế toán." />
+      <PageHeader title="Mô phỏng mở cơ sở" description="Ước tính dòng tiền 36 tháng, công suất hoà vốn, thời gian thu hồi vốn và độ nhạy theo giá × công suất. Ô bỏ trống lấy số bình quân 12 tháng của các cơ sở đang chạy (theo số phòng). Đây là ước tính để cân nhắc, không phải số liệu kế toán." />
       <section className="space-y-1">
         <h2 className="font-medium">Số liệu chuẩn của chuỗi (12 tháng gần nhất)</h2>
         <table className="w-full text-sm">

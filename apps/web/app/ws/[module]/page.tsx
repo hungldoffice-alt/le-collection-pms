@@ -6,7 +6,7 @@ import type { Me, Property, Workspace } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { EmptyState, Money, PageHeader, Stat } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
-import { canSee, NAV_MODULES, WORKSPACE_CORE, WORKSPACES, type NavItem } from '@/lib/modules';
+import { canSee, NAV_MODULES, WORKSPACE_CORE, WORKSPACES, workspaceExtras, type NavItem } from '@/lib/modules';
 import { cn } from '@/lib/utils';
 
 /**
@@ -31,7 +31,7 @@ export default async function WorkspacePage(
   });
   const mod = NAV_MODULES.find((m) => m.key === ws.nav);
   const own = `/ws/${ws.slug}`;
-  const shortcuts = (mod?.items ?? []).filter((i) => i.href !== own && (!i.href.startsWith('/ws/') || WORKSPACE_CORE[ws.slug]?.includes(i.href)) && canSee(me, i));
+  const shortcuts = [...(mod?.items ?? []), ...workspaceExtras(ws.slug)].filter((i) => i.href !== own && (!i.href.startsWith('/ws/') || WORKSPACE_CORE[ws.slug]?.includes(i.href)) && canSee(me, i));
   // Trang chủ lễ tân: 8 việc chính trước (đúng thứ tự), phần còn lại gom vào "Công cụ mở rộng"
   const coreList = WORKSPACE_CORE[ws.slug];
   const core = coreList ? coreList.map((h) => shortcuts.find((i) => i.href === h)).filter((i): i is NavItem => !!i) : shortcuts;

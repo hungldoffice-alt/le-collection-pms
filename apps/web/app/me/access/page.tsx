@@ -51,10 +51,14 @@ export default async function MyAccessPage() {
             </dl>
             {byModule.length > 0 ? (
               <div className="space-y-3">
+                {/* Sơ đồ menu 21/12: trang dài ~11.000px; mỗi phân hệ thu gọn, bấm để xem danh sách thao tác */}
                 {byModule.map(({ m, list }) => (
-                  <div key={m.key} className="space-y-1.5 border-t pt-3">
-                    <h3 className="font-medium">{m.label} <span className="text-sm font-normal text-muted-foreground">{list.length} thao tác</span></h3>
-                    <ul className="space-y-1 text-sm">
+                  <details key={m.key} className="border-t pt-1">
+                    <summary className="flex min-h-11 cursor-pointer items-center gap-2">
+                      <h3 className="font-medium">{m.label}</h3>
+                      <span className="text-sm text-muted-foreground">{list.length} thao tác</span>
+                    </summary>
+                    <ul className="space-y-1 pb-2 text-sm">
                       {list.map((p) => (
                         <li key={p.code} className="flex flex-wrap items-baseline gap-2">
                           <span>{p.label}</span>
@@ -63,7 +67,7 @@ export default async function MyAccessPage() {
                         </li>
                       ))}
                     </ul>
-                  </div>
+                  </details>
                 ))}
               </div>
             ) : (

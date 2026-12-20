@@ -53,7 +53,7 @@ export default async function FinopsPage(props0: { searchParams: Promise<{ month
   const months = [0, -1, -2, -3, -4, -5].map((i) => vnMonth(i));
   return (
     <div className="max-w-6xl space-y-5">
-      <PageHeader title="Chi phí hạ tầng mỗi phòng" description="Chi phí máy chủ, lưu trữ, sao lưu theo tháng chia cho từng cơ sở; ảnh cũ tự nén, chứng từ cũ chuyển kho lạnh để kho tệp không phình mãi." />
+      <PageHeader title="Chi phí hạ tầng" description="Chi phí máy chủ, lưu trữ, sao lưu theo tháng chia cho từng cơ sở; ảnh cũ tự nén, chứng từ cũ chuyển kho lạnh để kho tệp không phình mãi." />
       <div className="flex flex-wrap items-center gap-3">
         <nav aria-label="Mục chi phí" className="flex flex-wrap gap-3 text-sm">
           {months.map((m) => <Link key={m} href={`/admin/finops?month=${m}`} className={m === month ? 'font-semibold text-primary' : 'text-muted-foreground hover:text-foreground'}>{fmtMonth(m)}</Link>)}

@@ -93,15 +93,16 @@ export default async function AuditPage(props0: { searchParams: Promise<SP> }) {
                           <span className="text-muted-foreground">Không có chi tiết</span>
                         ) : (
                           <ul className="space-y-0.5">
-                            {d.slice(0, 6).map((x) => (
-                              <li key={x.key} className="break-words">
-                                {x.key && <span className="text-muted-foreground">{x.key}: </span>}
-                                {x.from && <span className="line-through decoration-destructive/60">{dmyText(x.from)}</span>}
-                                {x.from && x.to && ' → '}
-                                <span>{x.to ? dmyText(x.to) : x.to}</span>
+                            {/* Sơ đồ menu 21/12: trang dài ~6.900px; hiện 3 trường, phần còn lại bấm để xem */}
+                            {d.slice(0, 3).map((x) => <DiffLine key={x.key} x={x} />)}
+                            {d.length > 3 && (
+                              <li>
+                                <details>
+                                  <summary className="cursor-pointer text-muted-foreground">và {d.length - 3} trường khác</summary>
+                                  <ul className="mt-0.5 space-y-0.5">{d.slice(3).map((x) => <DiffLine key={x.key} x={x} />)}</ul>
+                                </details>
                               </li>
-                            ))}
-                            {d.length > 6 && <li className="text-muted-foreground">và {d.length - 6} trường khác</li>}
+                            )}
                           </ul>
                         )}
                       </td>
@@ -121,5 +122,16 @@ export default async function AuditPage(props0: { searchParams: Promise<SP> }) {
         </>
       )}
     </div>
+  );
+}
+
+function DiffLine({ x }: { x: { key: string; from?: string | null; to?: string | null } }) {
+  return (
+    <li className="break-words">
+      {x.key && <span className="text-muted-foreground">{x.key}: </span>}
+      {x.from && <span className="line-through decoration-destructive/60">{dmyText(x.from)}</span>}
+      {x.from && x.to && ' → '}
+      <span>{x.to ? dmyText(x.to) : x.to}</span>
+    </li>
   );
 }

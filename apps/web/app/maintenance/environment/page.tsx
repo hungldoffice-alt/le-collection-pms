@@ -60,7 +60,7 @@ export default async function EnvironmentPage(props0: { searchParams: Promise<{ 
   return (
     <div className="max-w-6xl space-y-6">
       <Link href={`/maintenance?p=${pid}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Bảo trì thiết bị</Link>
-      <PageHeader title="Nước thải, chất thải nguy hại" description="Sổ vận hành trạm xử lý nước thải theo ngày và chứng từ chất thải nguy hại, để xuất trình khi cơ quan môi trường kiểm tra. Số đo vượt quy chuẩn tự mở phiếu sửa chữa và báo quản lý." />
+      <PageHeader title="Nước thải, chất thải" description="Sổ vận hành trạm xử lý nước thải theo ngày và chứng từ chất thải nguy hại, để xuất trình khi cơ quan môi trường kiểm tra. Số đo vượt quy chuẩn tự mở phiếu sửa chữa và báo quản lý." />
       {mine.length > 1 && (
         <form className="flex items-center gap-2 text-sm">
           <select name="property" defaultValue={pid} className={cn(ui.input, 'w-56')} aria-label="Cơ sở">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>

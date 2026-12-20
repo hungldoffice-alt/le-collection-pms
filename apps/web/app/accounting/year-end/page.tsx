@@ -56,7 +56,7 @@ export default async function YearEndPage(props0: { searchParams: Promise<{ year
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader
-        title="Khoá sổ năm, số dư đầu năm"
+        title="Khoá sổ năm"
         description={`Năm tài chính ${st.year}: ${fmtDate(st.range.from)} – ${fmtDate(st.range.to)}. Số dư đầu năm sau ghi ngày ${fmtDate(st.range.openingDate)}.`}
         meta={st.closed ? <Badge variant="success">Đã khoá năm</Badge> : <Badge variant="warning">Chưa khoá năm</Badge>}
       />

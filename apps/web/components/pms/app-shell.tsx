@@ -6,7 +6,8 @@ import { ChevronDown, Home, LayoutGrid, PanelLeftClose, PanelLeftOpen, X } from 
 import { Tooltip } from '@/components/ui/tooltip';
 import { SIDEBAR_COOKIE } from '@/lib/property-pages';
 import type { Me } from '@/lib/api';
-import { activeModule, groupItems, isActive, NAV_MODULES, visibleModules, type MenuAccess, type NavModule } from '@/lib/modules';
+import { activeModule, isActive, NAV_MODULES, visibleModules, type MenuAccess, type NavModule } from '@/lib/modules';
+import { accent, NavSearch, NavTree } from './nav-tree';
 import { cn } from '@/lib/utils';
 
 type Access = MenuAccess | null;
@@ -26,18 +27,6 @@ function useModule(mods: NavModule[]) {
     setPref(key);
   };
   return { path, active: activeModule(mods, path, pref), choose };
-}
-
-/** Dải 5 màu cơ sở dưới thanh đầu trang: chữ ký thị giác của chuỗi. */
-/**
- * Màu theo phân hệ (chuẩn Tropical Boutique Luxury): Khách sạn Teal #0A4C4B, Nhà hàng cam đất #C2410C,
- * Spa ô liu #4D7C0F, Buồng phòng terracotta #B45309. Dùng cho mục menu đang chọn và gạch chân thanh phân hệ.
- */
-function accent(mod: string, href: string) {
-  if (href.startsWith('/spa')) return { on: 'bg-module-spa-soft text-module-spa', bar: 'border-module-spa', text: 'text-module-spa' };
-  if (mod === 'POS') return { on: 'bg-module-fnb-soft text-module-fnb', bar: 'border-module-fnb', text: 'text-module-fnb' };
-  if (mod === 'HK') return { on: 'bg-module-hk-soft text-module-hk', bar: 'border-module-hk', text: 'text-module-hk' };
-  return { on: 'bg-accent text-accent-foreground', bar: 'border-primary', text: 'text-primary' };
 }
 
 export function PropertyStripe({ className }: { className?: string }) {
@@ -69,6 +58,7 @@ export function Sidebar({ me, collapsed: initial }: { me: Access; collapsed: boo
   return (
     <aside className="lc-sidebar fixed bottom-0 left-0 top-[var(--lc-header-h,calc(3.5rem+3px+env(safe-area-inset-top)))] z-30 hidden flex-col border-r bg-card print:hidden lg:flex" aria-label="Phân hệ">
       <nav aria-label="Menu phân hệ" className="flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden p-2 [scrollbar-width:thin]">
+        {!collapsed && <NavSearch mods={mods} path={path} onPick={choose} className="px-0.5 pb-1.5" />}
         <SideLink href="/" label="Tổng quan" icon={Home} on={path === '/'} collapsed={collapsed} className={row} />
         {mods.map((m) => {
           const Icon = m.icon;
@@ -90,23 +80,7 @@ export function Sidebar({ me, collapsed: initial }: { me: Access; collapsed: boo
               </button>
               {isOpen(m.key) && (
                 <div className="mb-1 ml-[1.15rem] mt-0.5 border-l pl-2">
-                  {groupItems(m).map((g) => (
-                    <div key={g.label ?? '-'} role={g.label ? 'group' : undefined} aria-label={g.label ?? undefined}>
-                      {g.label && <div className="px-2.5 pb-0.5 pt-2 text-2xs font-semibold uppercase tracking-wide text-muted-foreground" aria-hidden>{g.label}</div>}
-                      <ul className="space-y-0.5">
-                        {g.items.map((i) => {
-                          const on = isActive(path, i.href) && here;
-                          return (
-                            <li key={i.href}>
-                              <Link href={i.href} title={i.label} onClick={() => choose(m.key)} aria-current={on ? 'page' : undefined} className={cn('flex min-h-10 items-center rounded-md px-2.5 text-sm', on ? cn(accent(m.key, i.href).on, 'font-medium') : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
-                                <span className="truncate">{i.label}</span>
-                              </Link>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-                  ))}
+                  <NavTree mod={m} path={path} here={here} variant="side" onPick={() => choose(m.key)} />
                 </div>
               )}
             </div>
@@ -149,7 +123,7 @@ export function ModuleBar({ me }: { me: Access }) {
           <Icon className="size-4" />
           {active.label}
         </span>
-        {active.items.map((i) => (
+        {active.items.filter((i) => i.group !== 'more' || isActive(path, i.href)).map((i) => (
           <Link
             key={i.href}
             href={i.href}
@@ -168,9 +142,11 @@ export function ModuleBar({ me }: { me: Access }) {
 /** Thanh điều hướng đáy cho điện thoại/máy tính bảng dọc: ô chạm 56px, có vùng an toàn của iPhone. */
 export function BottomNav({ me }: { me: Access }) {
   const mods = visibleModules(me);
-  const { path, choose } = useModule(mods);
+  const { path, active, choose } = useModule(mods);
   const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [path]);
+  const [tab, setTab] = useState<string | null>(null);
+  useEffect(() => { setOpen(false); setTab(null); }, [path]);
+  const sheetMod = mods.find((m) => m.key === tab) ?? active ?? mods[0] ?? null;
   const all = mods.flatMap((m) => m.items);
   const quick = [{ href: '/', label: 'Tổng quan', icon: Home }, ...BOTTOM.map((h) => all.find((i) => i.href === h)).filter((i): i is NonNullable<typeof i> => !!i)].slice(0, 4);
   const moreActive = !quick.some((n) => isActive(path, n.href));
@@ -181,24 +157,24 @@ export function BottomNav({ me }: { me: Access }) {
           <button className="absolute inset-0 bg-white/80 backdrop-blur-md" aria-label="Đóng" onClick={() => setOpen(false)} />
           <div className="absolute inset-x-0 bottom-0 max-h-[80dvh] animate-tide-in overflow-y-auto rounded-t-sheet border-t bg-card pb-[calc(4.25rem+env(safe-area-inset-bottom))] pt-2 shadow-float">
             <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-border" />
-            {mods.map((m) => (
-              <section key={m.key} className="px-3 pb-2">
-                <h2 className="px-1 pb-1 pt-2 text-xs font-semibold text-muted-foreground">{m.label}</h2>
-                {groupItems(m).map((g) => (
-                  <div key={g.label ?? '-'}>
-                    {g.label && <h3 className="px-1 pb-1 pt-1.5 text-2xs font-medium uppercase tracking-wide text-muted-foreground">{g.label}</h3>}
-                    <div className="grid grid-cols-3 gap-1">
-                      {g.items.map((n) => (
-                        <Link key={n.href} href={n.href} onClick={() => choose(m.key)} className={cn('flex min-h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-xl px-1 text-center text-xs font-medium', isActive(path, n.href) ? 'bg-accent text-accent-foreground' : 'text-foreground active:bg-muted')}>
-                          <n.icon className="size-5" />
-                          {n.label}
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-                ))}
+            <div className="flex gap-1.5 overflow-x-auto px-3 pb-2 [scrollbar-width:none]" role="tablist" aria-label="Chọn phân hệ">
+              {mods.map((m) => (
+                <button key={m.key} type="button" role="tab" aria-selected={sheetMod?.key === m.key} onClick={() => setTab(m.key)} className={cn('min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-sm font-medium', sheetMod?.key === m.key ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground')}>
+                  {m.short}
+                </button>
+              ))}
+            </div>
+            <NavSearch mods={mods} path={path} onPick={choose} className="px-3 pb-2" />
+            {sheetMod && (
+              <section className="px-3 pb-2" aria-label={sheetMod.label} role="tabpanel">
+                <h2 className="flex items-center gap-2 px-1 pb-2 pt-1 text-base font-semibold">
+                  <sheetMod.icon className={cn('size-5', sheetMod.tone)} aria-hidden />
+                  {sheetMod.label}
+                  <span className="text-xs font-normal text-muted-foreground">{sheetMod.items.length} trang</span>
+                </h2>
+                <NavTree mod={sheetMod} path={path} here={active?.key === sheetMod.key} variant="sheet" onPick={() => choose(sheetMod.key)} />
               </section>
-            ))}
+            )}
           </div>
         </div>
       )}

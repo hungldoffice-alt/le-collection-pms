@@ -3,12 +3,14 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { propertyParam } from '@/lib/property-pages';
 
 /**
- * Rà UX 21/12: trang theo cơ sở có hai chỗ chọn cơ sở (ô "Cơ sở làm việc" trên thanh trên và hàng chip trong trang).
- * Trang mà ô thanh trên đã đổi được tham số ?property= (và URL đã có cơ sở, nên ô thanh trên hiện đúng cơ sở) thì ẩn hàng chip, chỉ còn một chỗ chọn.
+ * Sơ đồ menu 21/12: chip chọn cơ sở trong trang chỉ hiện khi ô cơ sở trên thanh trên đang là "Tất cả cơ sở".
+ * Trang mà ô thanh trên điều khiển được (propertyParam) và URL đã có cơ sở (middleware gắn cơ sở đang chọn vào URL) thì
+ * thanh trên đang hiện đúng cơ sở đó: ẩn hàng chip, chỉ còn một chỗ chọn. Trang thanh trên không điều khiển được thì giữ chip.
  */
-export function ChipsGate({ viaProperty, children }: { viaProperty: boolean; children: React.ReactNode }) {
+export function ChipsGate({ sample, children }: { sample: string; children: React.ReactNode }) {
   const path = usePathname();
   const sp = useSearchParams();
-  if (viaProperty && propertyParam(path) === 'property' && sp.get('property')) return null;
+  const param = propertyParam(path);
+  if (param && new RegExp(`[?&]${param}=`).test(sample) && sp.get(param)) return null;
   return <>{children}</>;
 }
