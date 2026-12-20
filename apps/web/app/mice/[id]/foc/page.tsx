@@ -15,7 +15,7 @@ export default async function FocPage(props: { params: Promise<{ id: string }> }
   const rule = s.contract?.focPerPaid ? `1 phòng-đêm miễn phí cho mỗi ${s.contract.focPerPaid} phòng-đêm trả tiền${s.contract.focMaxPerGroup !== null ? `, tối đa ${s.contract.focMaxPerGroup} mỗi đoàn` : ''}` : null;
   return (
     <div className="space-y-4">
-      <Link href={`/mice/${s.event.id}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />{s.event.name}</Link>
+      <Link href={`/mice/${s.event.id}`} className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />{s.event.name}</Link>
       <PageHeader title="Phòng miễn phí cho đoàn (FOC)" description={s.contract ? `Hợp đồng ${s.contract.code}: ${rule ?? 'không có điều khoản FOC'}` : 'Đặt phòng của đoàn chưa gắn hợp đồng đại lý'} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {[

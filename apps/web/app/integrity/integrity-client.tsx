@@ -30,7 +30,7 @@ export function LockImport({ pid }: { pid: string }) {
       <summary className="cursor-pointer font-medium">Nhập lượt mở khoá từ tệp</summary>
       <p className="mt-2 text-sm text-muted-foreground">Mỗi dòng: số phòng, giờ (dd/mm/yyyy hh:mm, giờ Việt Nam), loại thẻ (khách / nhân viên / tổng), mã thẻ. Thẻ khách mở phòng không có khách đang ở, hoặc thẻ nhân viên / thẻ tổng mở phòng trống ban đêm sẽ thành dấu hiệu.</p>
       <div className="mt-3 space-y-2">
-        <input type="file" accept=".csv,text/csv,text/plain" onChange={(e) => readFile(e.target.files?.[0])} className="text-sm" />
+        <input type="file" accept=".csv,text/csv,text/plain" onChange={(e) => readFile(e.target.files?.[0])} className="w-full max-w-full text-sm" />
         <textarea aria-label="Dữ liệu thẻ phòng dạng CSV" className={`${ui.input} h-32 py-2 font-mono text-xs`} value={text} onChange={(e) => setText(e.target.value)} placeholder={'phòng,giờ,loại thẻ,mã thẻ\n201,12/12/2026 23:40,khách,C-88812'} />
         {parsed.errors.length > 0 && <p className="text-sm text-destructive">{parsed.errors.slice(0, 5).join('; ')}</p>}
         <div className="flex items-center gap-3">

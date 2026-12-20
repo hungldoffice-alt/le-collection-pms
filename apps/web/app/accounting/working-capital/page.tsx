@@ -67,7 +67,7 @@ export default async function WorkingCapitalPage(props: { searchParams: Promise<
   const head = v.chain ?? v.entities[0];
   return (
     <div className="space-y-4">
-      <Link href="/accounting" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Kế toán</Link>
+      <Link href="/accounting" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Kế toán</Link>
       <PageHeader
         title="Vốn lưu động"
         description={`Tính từ sổ cái đến ${fmtDate(v.today)}: DSO = phải thu bình quân ÷ doanh thu gồm VAT, DIO = tồn kho bình quân ÷ giá trị xuất kho, DPO = phải trả bình quân ÷ giá trị mua vào, CCC = DSO + DIO − DPO (đơn vị: ngày).`}

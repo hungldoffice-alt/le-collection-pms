@@ -49,7 +49,7 @@ export default async function ProfitSharePage(props0: { searchParams: Promise<{ 
 
   return (
     <div className="max-w-6xl space-y-6">
-      <Link href="/accounting" className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ChevronLeft className="size-4" /> Kế toán</Link>
+      <Link href="/accounting" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0"><ChevronLeft className="size-4" /> Kế toán</Link>
       <PageHeader
         title="Chia lợi nhuận BCC"
         description="Thác chia hằng tháng theo sổ cái của cơ sở: doanh thu thuần (511 trừ 521), trừ chi phí hoạt động (632, 641, 642; không gồm khấu hao), ra GOP; trừ phí quản lý cơ bản, phí khuyến khích khi đạt ngưỡng, quỹ FF&E; bù lỗ các kỳ trước rồi chia theo tỉ lệ hợp đồng. Chỉ chốt được kỳ đã khoá sổ, theo thứ tự tháng. Bảng chia là chứng từ quản trị, chưa tự ghi sổ cái."

@@ -60,7 +60,7 @@ export function ImportStatement({ bankAccount }: { bankAccount: string }) {
       <summary className="cursor-pointer font-medium">Nhập sao kê tài khoản {bankAccount}</summary>
       <div className="mt-2 space-y-2">
         <p className="text-xs text-muted-foreground">Tải sao kê từ internet banking dạng CSV / Excel, chép cả bảng (kể cả dòng tiêu đề) dán vào đây, hoặc chọn file CSV. Dòng đã nhập trước đó (cùng số tham chiếu) tự bỏ qua.</p>
-        <input type="file" accept=".csv,.txt" className="text-xs" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setText(await f.text()); }} />
+        <input type="file" accept=".csv,.txt" className="w-full max-w-full text-xs" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setText(await f.text()); }} />
         <textarea className={`${ui.input} h-32 font-mono text-xs`} value={text} onChange={(e) => setText(e.target.value)} placeholder={'Ngày\tSố tham chiếu\tNội dung\tGhi nợ\tGhi có\n05/12/2026\tFT2634000123\tNGUYEN VAN A CK LC2612-0005\t\t2.500.000'} aria-label="Sao kê" />
         {parsed?.error && <p role="alert" className="text-xs text-destructive">{parsed.error}</p>}
         {parsed && !parsed.error && <p className="text-xs">{parsed.rows.length} giao dịch, tiền vào {parsed.rows.filter((r) => !r.amount.startsWith('-')).length}, tiền ra {parsed.rows.filter((r) => r.amount.startsWith('-')).length}</p>}

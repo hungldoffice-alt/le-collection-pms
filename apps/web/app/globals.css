@@ -320,3 +320,16 @@ body[data-staff] { --lc-bottom-nav: 0px; }
 @media print {
   .lc-reveal, .lc-rise { opacity: 1 !important; transform: none !important; animation: none !important; }
 }
+
+/*
+ * Điện thoại, máy tính bảng (rà giao diện điện thoại 21/12): chip lọc, nút chọn kỳ, nút ngôn ngữ bản in, phân trang… viết
+ * rời từng trang với py-0.5 / py-1 chỉ cao 22–36px. Trên màn hình cảm ứng dưới lg nâng tối thiểu 44px cho mọi nút/liên kết
+ * dạng chip trong nội dung (có bo góc), chữ căn giữa theo chiều dọc. Máy tính có chuột giữ nguyên độ gọn.
+ */
+@media (max-width: 1023px) and (pointer: coarse) {
+  main :is(a, button, summary)[class*='rounded']:is([class*='py-0'], [class*='py-1']):not(.flex):not(.grid):not(.block):not(.hidden):not(.sr-only) {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem;
+  }
+  main :is(a, button, summary)[class*='rounded']:is([class*='py-0'], [class*='py-1']):is(.flex, .block) { min-height: 2.75rem; align-items: center; }
+  main :is(a, button)[class*='rounded']:is([class*='h-7'], [class*='h-8'], [class*='h-9']):not(.hidden) { min-height: 2.75rem; }
+}

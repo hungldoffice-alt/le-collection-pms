@@ -27,7 +27,7 @@ export default async function TaxRulesPage() {
   const opts = props.map((p) => ({ id: p.id, name: p.name }));
   return (
     <div className="max-w-6xl space-y-6">
-      <Link href="/accounting" className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ChevronLeft className="size-4" /> Kế toán</Link>
+      <Link href="/accounting" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0"><ChevronLeft className="size-4" /> Kế toán</Link>
       <PageHeader
         title="Quy tắc thuế bộ phận"
         description="Bộ phận không có quy tắc thì tính như cũ: phí phục vụ theo cơ sở, VAT theo bộ phận. Thêm quy tắc khi dịch vụ chịu thuế tiêu thụ đặc biệt (mát-xa, karaoke 30%, vũ trường 40%, golf 20%), khi phí phục vụ không tính VAT, khi có phí thu hộ, hoặc khi là khoản chi hộ khách. TTĐB nằm trong giá tính VAT và trong giá chưa thuế trên hoá đơn; phí thu hộ và khoản chi hộ không lên hoá đơn GTGT. Quy tắc riêng một cơ sở được ưu tiên hơn quy tắc chung."

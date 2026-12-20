@@ -14,7 +14,7 @@ function Items({ items }: { items: ReturnType<typeof itemsFor> }) {
       {items.map((i, k) => (
         <li key={k} className="flex gap-2">
           <span className="w-14 shrink-0 text-xs font-medium text-muted-foreground">{i.kind}</span>
-          <span>{i.text}</span>
+          <span className="min-w-0 break-words">{i.text}</span>
         </li>
       ))}
     </ul>

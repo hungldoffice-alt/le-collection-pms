@@ -60,12 +60,13 @@ export default async function HkPage(
     <div className="mx-auto max-w-md space-y-4 lg:max-w-none">
       <AutoRefresh propertyId={pid} />
       <AutomationNotices propertyId={pid} departments={['HK']} ticket={socketTicket} />
-      <div className="flex items-start justify-between gap-3 lg:items-center">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="space-y-0.5">
           <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Buồng phòng</h1>
           <p className="text-sm text-muted-foreground">Ngày kinh doanh {board.businessDate.split('-').reverse().join('/')}</p>
         </div>
-        <div className="flex flex-col items-end gap-2 lg:flex-row-reverse lg:items-center lg:gap-3">
+        {/* Điện thoại: nút xếp một hàng dưới tiêu đề thay vì cột bên phải đẩy nội dung xuống */}
+        <div className="flex flex-wrap items-center gap-2 lg:flex-row-reverse lg:gap-3">
         <AssignLink propertyId={pid} />
         <Link href={`/hk/minibar?property=${pid}`} className="inline-flex h-11 items-center rounded-full border bg-card px-4 text-sm font-medium">Ghi minibar</Link>
         <NewWorkAlert scope="hk" ids={board.rooms.filter((r) => r.hkStatus === 'DIRTY').map((r) => r.id)} resetKey={`${pid}|${onlyMine ? 'mine' : 'all'}`} label="Có {n} phòng mới cần dọn" />

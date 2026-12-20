@@ -67,3 +67,19 @@ test.describe('Menu mới (21/12 đợt 3)', () => {
     expect(cut).toBe(false);
   });
 });
+
+test.describe('Điện thoại cảm ứng 390px (21/12 đợt 5)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test('chip lọc, nút quay lại cao ≥ 44px; không tràn ngang', async ({ page }) => {
+    for (const path of ['/accounting/statutory-calendar', '/revenue/yield', '/hk']) {
+      await page.goto(path);
+      const r = await page.evaluate(() => ({
+        over: document.documentElement.scrollWidth - innerWidth,
+        low: [...document.querySelectorAll<HTMLElement>('main a.rounded-full, main a.rounded-md.border, main a.text-muted-foreground.inline-flex')]
+          .map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0 && b.height < 43.5).length,
+      }));
+      expect(r.over, `${path} tràn ngang`).toBeLessThanOrEqual(0);
+      expect(r.low, `${path} còn nút thấp dưới 44px`).toBe(0);
+    }
+  });
+});

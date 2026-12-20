@@ -34,7 +34,7 @@ export default async function LocksPage(props0: { searchParams: Promise<{ proper
   const open = d.rooms.reduce((n, r) => n + r.faults.length, 0);
   return (
     <div className="max-w-6xl space-y-5">
-      <Link href={`/maintenance?p=${pid}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Bảo trì thiết bị</Link>
+      <Link href={`/maintenance?p=${pid}`} className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Bảo trì thiết bị</Link>
       <PageHeader
         title="Khoá cửa thông minh"
         description={`Pin dưới ${d.config.lowBatteryPct}% hoặc mất tín hiệu quá ${d.config.offlineMinutes} phút thì hệ thống mở phiếu kỹ thuật; ưu tiên cao khi khách đến phòng đó trong ${d.config.arrivalWindowHours} giờ (giờ nhận phòng mặc định ${d.config.checkInTime}). Phòng có khoá mất kết nối không được tự xếp cho khách (đặt online, danh sách chờ, nâng hạng, sao chép đặt phòng) cho đến khi kỹ thuật xử lý xong.`}

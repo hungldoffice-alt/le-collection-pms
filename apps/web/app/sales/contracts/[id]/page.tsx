@@ -23,7 +23,7 @@ export default async function ContractWholesalePage(
   const period = String(p.year) === now.slice(0, 4) ? now : `${p.year}-12`;
   return (
     <div className="space-y-5">
-      <Link href={`/sales?property=${c.propertyId}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Đại lý, hợp đồng</Link>
+      <Link href={`/sales?property=${c.propertyId}`} className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Đại lý, hợp đồng</Link>
       <PageHeader title={`${c.agent.name}: hợp đồng ${c.code}`} description="Phòng miễn phí cho đoàn và thưởng sản lượng năm" />
       {has('SALES', 'MANAGER') && (
         <section className="space-y-2 rounded-lg border border-border p-4">

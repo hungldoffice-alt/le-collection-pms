@@ -39,7 +39,7 @@ export default async function JournalExportPage(
   ]);
   return (
     <div className="max-w-6xl space-y-6">
-      <Link href="/accounting" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Kế toán</Link>
+      <Link href="/accounting" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Kế toán</Link>
       <PageHeader title="Xuất chứng từ MISA" description="Lấy từ sổ cái PMS (kiểm toán đêm, thu chi, công nợ, khấu hao...), tách thành cặp Nợ / Có, đổi số tài khoản theo bảng ánh xạ bên dưới rồi xuất file nhập phần mềm kế toán. Tổng Nợ phải bằng tổng Có, lệch thì không xuất. Tài khoản không có dòng ánh xạ giữ nguyên số trên PMS (theo Thông tư 99/2025/TT-BTC)." />
 
       <form className="flex flex-wrap items-end gap-2 text-sm">

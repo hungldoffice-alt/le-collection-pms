@@ -10,7 +10,7 @@ export default async function DuplicatesPage() {
   const groups = await api<DuplicateCluster[]>('/guests/duplicates').catch(() => null);
   return (
     <div className="space-y-4">
-      <Link href="/guests" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Khách hàng</Link>
+      <Link href="/guests" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Khách hàng</Link>
       <PageHeader title="Hồ sơ trùng" description="Mở hồ sơ muốn giữ lại rồi gộp các hồ sơ còn lại vào. Hồ sơ đầu mỗi nhóm có nhiều lần ở nhất." />
       {!groups ? <p className="text-destructive">Không tải được dữ liệu.</p> : groups.length === 0 ? <EmptyState title="Không có hồ sơ nghi trùng" /> : (
         <ul className="space-y-3">

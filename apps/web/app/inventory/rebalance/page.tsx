@@ -49,7 +49,7 @@ export default async function RebalancePage(props0: { searchParams: Promise<{ pr
 
   return (
     <div className="max-w-6xl space-y-6">
-      <Link href={`/inventory/reorder?p=${pid}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Điểm đặt hàng động</Link>
+      <Link href={`/inventory/reorder?p=${pid}`} className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Điểm đặt hàng động</Link>
       <PageHeader title="Điều chuyển trong cụm" description={`Mặt hàng dưới điểm đặt hàng được so với hàng dư (trên ${String(sug.config.factor).replace('.', ',')} lần điểm đặt hàng) và lô còn dưới ${sug.config.nearExpiryDays} ngày hạn dùng mà cơ sở cùng cụm không dùng kịp. Lô sắp hết hạn được ưu tiên. Cơ sở cho đồng ý thì phiếu chuyển kho lập ngay.`} />
       {mine.length > 1 && (
         <form className="flex items-center gap-2 text-sm">

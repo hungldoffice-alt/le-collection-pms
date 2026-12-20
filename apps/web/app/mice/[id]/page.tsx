@@ -43,7 +43,7 @@ export default async function EventPage(props: { params: Promise<{ id: string }>
 
   return (
     <div className="space-y-6">
-      <Link href={`/mice?property=${e.propertyId}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Sự kiện {ps.short}</Link>
+      <Link href={`/mice?property=${e.propertyId}`} className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Sự kiện {ps.short}</Link>
       <PageHeader
         meta={<span className="inline-flex items-center gap-2">{e.code} · {KIND_LABEL[e.kind] ?? e.kind}<StatusBadge status={e.status} label={STATUS_LABEL[e.status]} /></span>}
         title={e.name}

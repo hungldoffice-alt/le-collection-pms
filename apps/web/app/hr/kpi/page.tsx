@@ -35,7 +35,7 @@ export default async function KpiPage(props0: { searchParams: Promise<{ property
   const href = (o: Record<string, string>) => `/hr/kpi?${new URLSearchParams({ property: pid, month, ...o })}`;
   return (
     <div className="max-w-6xl space-y-5">
-      <Link href="/hr" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Nhân sự</Link>
+      <Link href="/hr" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Nhân sự</Link>
       <PageHeader title="KPI tháng" description="Tính từ số liệu đã ghi trong hệ thống, không chấm tay. Lễ tân: doanh thu nâng hạng do mình chào, ca thu ngân khớp tiền, điểm khách đánh giá với khách mình làm thủ tục nhận phòng. Buồng phòng: số phòng dọn xong, dọn phòng khách vừa trả trong thời gian chuẩn, tỉ lệ phòng được giám sát kiểm đạt. Xưởng / vận hành: giao nhận đồ vải và kiểm lô đúng hạn, tỉ lệ lô đạt hiệu suất và phiếu không thiếu. Chỉ tiêu không có số liệu thì không tính điểm." />
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/hr/kpi?property=${id}&month=${month}`} />}
       <div className="flex flex-wrap items-center gap-2 text-sm">

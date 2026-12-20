@@ -24,7 +24,7 @@ export default async function GuestPage(props: { params: Promise<{ id: string }>
   const editable = !g.anonymizedAt && !g.mergedInto;
   return (
     <div className="space-y-4">
-      <Link href="/guests" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Khách hàng</Link>
+      <Link href="/guests" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Khách hàng</Link>
       <PageHeader title={g.fullName} meta={<span className="inline-flex flex-wrap items-center gap-2"><GuestFlags vip={g.vip} blacklisted={g.blacklisted} />{g.tags.map((t) => <span key={t} className="rounded-full border px-2 text-xs">{t}</span>)}</span>} actions={editable ? <EditGuest g={g} /> : undefined} />
       {g.mergedInto && <Alert variant="warning">Hồ sơ này đã gộp vào <Link className="underline" href={`/guests/${g.mergedInto.id}`}>{g.mergedInto.fullName}</Link>.</Alert>}
       {g.anonymizedAt && <Alert variant="warning">Khách đã được ẩn danh theo yêu cầu bảo vệ dữ liệu cá nhân.</Alert>}

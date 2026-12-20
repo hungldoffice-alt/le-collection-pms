@@ -9,7 +9,9 @@ const resetHour = () => Number(process.env.DEMO_RESET_HOUR ?? 3);
 export function DemoBanner() {
   return (
     <div role="status" className="border-b border-warning/50 bg-warning/20 px-4 py-1 text-center text-xs font-medium print:hidden">
-      MÔI TRƯỜNG ĐÀO TẠO: dữ liệu mẫu, tự làm mới lúc {resetHour()}:00 mỗi đêm, không gửi gì ra ngoài. Cứ thao tác thoải mái, bài tập ở <a href="/start" className="underline">Bắt đầu</a>.
+      {/* Điện thoại: một dòng ngắn, không chiếm 3 dòng đầu màn hình */}
+      <span className="sm:hidden">ĐÀO TẠO · dữ liệu mẫu, làm mới {resetHour()}:00 · <a href="/start" className="underline">Bắt đầu</a></span>
+      <span className="hidden sm:inline">MÔI TRƯỜNG ĐÀO TẠO: dữ liệu mẫu, tự làm mới lúc {resetHour()}:00 mỗi đêm, không gửi gì ra ngoài. Cứ thao tác thoải mái, bài tập ở <a href="/start" className="underline">Bắt đầu</a>.</span>
     </div>
   );
 }

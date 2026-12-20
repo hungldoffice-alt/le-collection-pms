@@ -45,7 +45,7 @@ export default async function TaxAuditPage(props0: { searchParams: Promise<{ yea
   const link = (y: number, prop = pid) => `/accounting/tax-audit?year=${y}${prop ? `&property=${prop}` : ''}`;
   return (
     <div className="space-y-4">
-      <Link href="/accounting" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Kế toán</Link>
+      <Link href="/accounting" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Kế toán</Link>
       <PageHeader
         title="Đối chiếu thuế năm"
         meta={`Năm ${year}`}

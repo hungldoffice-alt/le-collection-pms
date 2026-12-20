@@ -29,7 +29,7 @@ export default async function BankReconPage(props: { searchParams: Promise<{ acc
   const href = (a: string, mo: string) => `/accounting/bank-recon?account=${a}&month=${mo}`;
   return (
     <div className="space-y-4">
-      <Link href="/accounting" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Kế toán</Link>
+      <Link href="/accounting" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Kế toán</Link>
       <PageHeader title="Đối soát ngân hàng" description="Nhập sao kê, hệ thống tự khớp với chứng từ trên tài khoản ngân hàng (khách chuyển khoản, thu công nợ, trả nhà cung cấp, phí). Dòng không khớp nằm ở mục treo; còn dòng treo trong tháng thì không khoá sổ được." />
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {accounts.map((a) => <Link key={a.code} href={href(a.code, month)} className={`rounded-md border px-3 py-1 ${a.code === acc ? 'border-primary font-medium' : 'border-border'}`}>{a.code} {a.name}</Link>)}
