@@ -12,7 +12,8 @@ import { RedisService } from '../redis/redis.service';
 
 export const COMPANY_ENTITY = 'COMPANY';
 const todayVN = (now = new Date()) => new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10) as IsoDate;
-const daysLeft = (today: IsoDate, due: IsoDate) => (due >= today ? nightsBetween(today, due).length : -nightsBetween(due, today).length);
+// Đúng ngày hạn = 0 (nightsBetween không nhận hai ngày bằng nhau: trước 21/12/2026 lệnh nhắc hạn lỗi 400 đúng vào ngày hạn)
+const daysLeft = (today: IsoDate, due: IsoDate) => (due === today ? 0 : due > today ? nightsBetween(today, due).length : -nightsBetween(due, today).length);
 const horizon = () => {
   const n = Number(process.env.STATUTORY_HORIZON_DAYS ?? 100);
   return Number.isInteger(n) && n >= 30 && n <= 400 ? n : 100;
