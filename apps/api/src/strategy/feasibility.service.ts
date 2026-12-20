@@ -61,7 +61,9 @@ export class FeasibilityService {
       const w = xs.reduce((a, x) => a + x.rooms, 0);
       return w ? Math.round((xs.reduce((a, x) => a + (x[k] as number) * x.rooms, 0) / w) * 10000) / 10000 : null;
     };
-    return { occupancy: avg('occupancy'), adr: avg('adr'), otherRevenuePct: avg('otherRevenuePct'), directCostPct: avg('directCostPct'), fixedPerRoomMonth: avg('fixedPerRoomMonth') };
+    // Tiền là số nguyên VND: trung bình có trọng số của ADR, định phí phải làm tròn (trang web định dạng bằng BigInt, số lẻ làm trang lỗi 500)
+    const vnd = (k: keyof Bench) => { const v = avg(k); return v === null ? null : Math.round(v); };
+    return { occupancy: avg('occupancy'), adr: vnd('adr'), otherRevenuePct: avg('otherRevenuePct'), directCostPct: avg('directCostPct'), fixedPerRoomMonth: vnd('fixedPerRoomMonth') };
   }
 
   async simulate(dto: FeasibilityDto, u: AuthUser) {

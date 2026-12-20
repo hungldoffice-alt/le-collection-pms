@@ -10,7 +10,7 @@ Nguyên tắc chung:
 
 ## Kỹ thuật
 
-- Next.js 14 App Router, Tailwind 3.4, shadcn/ui (Radix + `class-variance-authority`), icon `lucide-react`.
+- Next.js 15 App Router, Tailwind 3.4, shadcn/ui (Radix + `class-variance-authority`), icon `lucide-react`.
 - Token màu là biến CSS HSL trong `apps/web/app/globals.css` (sáng và tối). Tailwind đọc qua `tailwind.config.ts`.
 - Component gốc: `apps/web/components/ui/*`. Component nghiệp vụ: `apps/web/components/pms/*`.
 - Lớp dùng chung cho form cũ: `lib/ui.ts` (`ui.input`, `ui.primary`, `ui.ghost`, `ui.danger`, `ui.small`). Màn hình mới dùng component.

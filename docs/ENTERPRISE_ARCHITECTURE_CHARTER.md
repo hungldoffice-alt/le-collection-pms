@@ -5,7 +5,7 @@ Chi tiết từng kiểm soát: `docs/SIGNOFF_PHASE_1_20.md`. Thay đổi trái 
 
 ## 1. Cấu trúc
 
-- Monorepo pnpm: `apps/api` (NestJS 11, Prisma 6, PostgreSQL 16, Redis), `apps/web` (Next.js 14, server actions), `apps/mcp` (trợ lý AI, chỉ qua API), `packages/shared` (quy tắc nghiệp vụ thuần, có vitest), `packages/db` (schema, migration).
+- Monorepo pnpm: `apps/api` (NestJS 11, Prisma 6, PostgreSQL 16, Redis), `apps/web` (Next.js 15, server actions; `apps/site` Next.js 16 + Payload CMS), `apps/mcp` (trợ lý AI, chỉ qua API), `packages/shared` (quy tắc nghiệp vụ thuần, có vitest), `packages/db` (schema, migration).
 - Một pháp nhân (CÔNG TY TNHH LE COLLECTION), nhiều cơ sở; bảng `organizations` để sẵn cho pháp nhân riêng (Phase 56).
 - Quy tắc tính toán thuần (giá, khuyến mãi, phân bổ hoá đơn, hoà vốn, điểm đặt hàng…) đặt trong `packages/shared`, có test; API chỉ đọc / ghi CSDL.
 - Kiểm tra tự động (`apps/api/test/architecture.spec.ts`, chạy trong CI):
