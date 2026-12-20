@@ -10,20 +10,20 @@
      (bán nguyên căn thì khoá phòng con bằng VIRTUAL_BLOCK; phòng con có khách thì nguyên căn không bán).
    - Huỷ trên OnePMS: huỷ trên PMS và nhả đêm phòng. Đổi ngày: giữ lại đêm theo ngày mới.
    - Chỉ sửa đặt phòng do OnePMS tạo (mã OCMS-) và chưa có giao dịch folio; còn lại chỉ báo.
-   - OTA đã thu (payment_collect = ota) nên ota_collect = true. Giá / đêm = tổng / số đêm. Ăn sáng BB, mã giá BAR-BB.
+   - OTA đã thu (payment_collect = ota) nên ota_collect = true. Giá / đêm = tổng / số đêm. Ăn sáng theo meal (RO/BB, mặc định BB), mã giá BAR-<meal>. Đặt trực tiếp trên OnePMS PMS (source di) có mã DIR.
    - Không in tên / liên lạc khách. */
 import { MealPlan, Prisma, PrismaClient, ReservationStatus, RoomKind, RoomNightKind } from '@prisma/client';
 import { readFileSync } from 'fs';
 import { emailNorm, nameKey, phoneE164 } from '@lc/shared';
 
 const PROP: Record<string, string> = { J: 'LE_JARDIN', L: 'LE_LODGE' };
-const OTA: Record<string, string> = { expedia: 'EXP', agoda: 'AGO', ctrip: 'CTR', 'trip.com': 'CTR', 'booking.com': 'BKG', booking: 'BKG', airbnb: 'ABB' };
-const CHANNEL: Record<string, string> = { EXP: 'Expedia', AGO: 'Agoda', CTR: 'Trip.com', BKG: 'Booking.com', ABB: 'Airbnb' };
+const OTA: Record<string, string> = { di: 'DIR', direct: 'DIR', expedia: 'EXP', agoda: 'AGO', ctrip: 'CTR', 'trip.com': 'CTR', 'booking.com': 'BKG', booking: 'BKG', airbnb: 'ABB' };
+const CHANNEL: Record<string, string> = { DIR: 'DIRECT', EXP: 'Expedia', AGO: 'Agoda', CTR: 'Trip.com', BKG: 'Booking.com', ABB: 'Airbnb' };
 const ACTOR = 'import-onepms';
 const DAY = 86_400_000;
 
 type Room = { roomType: string; adults: number; children: number; amount: string | number };
-type Bk = { property: 'J' | 'L'; ota: string; code: string; status: string; arrival: string; departure: string; amount: string | number; guest?: string; email?: string; phone?: string; collect?: string; rooms: Room[] };
+type Bk = { property: 'J' | 'L'; ota: string; code: string; status: string; arrival: string; departure: string; amount: string | number; guest?: string; email?: string; phone?: string; collect?: string; meal?: 'RO' | 'BB'; rooms: Room[] };
 type Tx = Prisma.TransactionClient;
 
 const args = process.argv.slice(2);
@@ -81,14 +81,15 @@ async function main() {
     try {
       if (!ex) {
         if (cancelled) { st.unchanged++; continue; } // huỷ mà chưa từng có trên PMS: không cần tạo
-        const ratePlan = await prisma.ratePlan.findFirst({ where: { propertyId, code: 'BAR-BB' } });
+        const meal = b.meal === 'RO' ? MealPlan.RO : MealPlan.BB;
+        const ratePlan = await prisma.ratePlan.findFirst({ where: { propertyId, code: `BAR-${meal}` } });
         if (APPLY) {
           await prisma.$transaction(async (tx) => {
             const name = clean(b.guest) || `Khách ${channel}`;
             const guest = await tx.guest.create({ data: { fullName: name, nameKey: nameKey(name), email: clean(b.email) || null, emailNorm: emailNorm(clean(b.email)), phone: clean(b.phone) || null, phoneE164: phoneE164(clean(b.phone)) } });
             const res = await tx.reservation.create({
               data: { code, propertyId, guestId: guest.id, status, channel, checkIn, checkOut, adults, children, agentRef: `${k}-${clean(b.code)}`, createdBy: ACTOR,
-                otaCollect: b.collect === 'ota', mealPlan: MealPlan.BB, ratePlanId: ratePlan?.id ?? null,
+                otaCollect: b.collect === 'ota', mealPlan: meal, ratePlanId: ratePlan?.id ?? null,
                 note: `Nhập từ OnePMS (${channel} ${clean(b.code)}); tổng ${BigInt(Math.round(Number(b.amount))).toLocaleString('vi-VN')}đ${b.collect === 'ota' ? '; OTA thu' : ''}` },
             });
             const used = new Set<string>();
