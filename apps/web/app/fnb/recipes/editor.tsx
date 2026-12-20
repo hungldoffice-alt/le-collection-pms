@@ -26,7 +26,7 @@ export function RecipeEditor({ menuItemId, initial, items, canEdit }: { menuItem
               <option value="">Chọn nguyên liệu</option>
               {items.filter((x) => x.id === r.itemId || !used.has(x.id)).map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name} ({x.unit})</option>)}
             </select>
-            <input className={cn(ui.input, 'w-28')} disabled={!canEdit} inputMode="decimal" placeholder="Định lượng" value={r.qty} onChange={(e) => set(i, { qty: e.target.value.replace(',', '.').replace(/[^\d.]/g, '') })} />
+            <input className={cn(ui.input, 'w-28')} disabled={!canEdit} inputMode="decimal" placeholder="Định lượng" aria-label="Định lượng" value={r.qty} onChange={(e) => set(i, { qty: e.target.value.replace(',', '.').replace(/[^\d.]/g, '') })} />
             <span className="w-14 text-muted-foreground">{it?.unit ?? ''}</span>
             {canEdit && <button type="button" className={ui.small} onClick={() => setRows(rows.filter((_, j) => j !== i))}>Bỏ</button>}
           </div>

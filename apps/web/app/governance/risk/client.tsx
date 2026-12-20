@@ -54,7 +54,7 @@ export function RiskForm({ properties, chainEditable, today }: { properties: { i
         <label className="block">Người chịu trách nhiệm<input className={cn(ui.input, 'mt-1 block w-48')} value={owner} onChange={(e) => setOwner(e.target.value)} maxLength={100} /></label>
         <label className="block">Hạn rà soát<div className="w-36"><DateInput className={cn(ui.input, 'mt-1')} value={due} min={today} onChange={(e) => setDue(e.target.value)} /></div></label>
       </div>
-      <textarea className={cn(ui.input, 'h-auto min-h-16 w-full py-2')} value={mitigation} onChange={(e) => setMitigation(e.target.value)} maxLength={2000} placeholder="Biện pháp giảm thiểu (ít nhất 10 ký tự)" />
+      <textarea className={cn(ui.input, 'h-auto min-h-16 w-full py-2')} value={mitigation} onChange={(e) => setMitigation(e.target.value)} maxLength={2000} placeholder="Biện pháp giảm thiểu (ít nhất 10 ký tự)" aria-label="Biện pháp giảm thiểu (ít nhất 10 ký tự)" />
       <button className={ui.primary} disabled={busy || !ready} onClick={() => go(() => createRisk({ title: title.trim(), domain, propertyId: pid || undefined, likelihood: l, impact: i, owner: owner.trim(), mitigation: mitigation.trim(), reviewDue: due }), 'Đã ghi vào sổ rủi ro', () => { setTitle(''); setOwner(''); setMitigation(''); setDue(''); })}>Ghi rủi ro</button>
       {node}
     </div>
@@ -79,7 +79,7 @@ export function RiskReview({ e, today }: { e: RiskEntry; today: string }) {
         <label className="block">Trạng thái<select className={cn(ui.input, 'mt-1 block w-40')} value={status} onChange={(ev) => setStatus(ev.target.value as RiskEntryStatus)}>{RISK_ENTRY_STATUSES.map((s) => <option key={s} value={s}>{RISK_ENTRY_STATUS_LABEL[s]}</option>)}</select></label>
         {status !== 'CLOSED' && <label className="block">Hạn rà soát mới<div className="w-36"><DateInput className={cn(ui.input, 'mt-1')} value={due} min={today} onChange={(ev) => setDue(ev.target.value)} /></div></label>}
       </div>
-      <input className={cn(ui.input, 'w-full')} value={note} onChange={(ev) => setNote(ev.target.value)} maxLength={2000} placeholder="Nhận xét rà soát (ít nhất 5 ký tự)" />
+      <input className={cn(ui.input, 'w-full')} value={note} onChange={(ev) => setNote(ev.target.value)} maxLength={2000} placeholder="Nhận xét rà soát (ít nhất 5 ký tự)" aria-label="Nhận xét rà soát (ít nhất 5 ký tự)" />
       <div className="flex gap-2">
         <button className={ui.small} disabled={busy || note.trim().length < 5} onClick={async () => {
           if (status === 'CLOSED' && !(await ask({ action: 'gov.risk_close', subject: `${e.code} ${e.title}`, details: ['Rủi ro đã đóng không rà soát lại được, cần thì ghi rủi ro mới'] }))) return;

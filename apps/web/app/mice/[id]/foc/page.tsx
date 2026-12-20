@@ -36,7 +36,7 @@ export default async function FocPage(props: { params: Promise<{ id: string }> }
         <section className="space-y-2">
           <h2 className="font-medium">Cho thêm phòng-đêm miễn phí</h2>
           <GrantForm eventId={s.event.id} rooms={s.rooms} businessDate={s.businessDate} available={s.available} />
-          <p className="text-xs text-muted-foreground">Giá đêm được chọn về 0 (Night Audit không ghi tiền phòng), giá gốc được giữ để thu hồi. Chỉ chọn được đêm chưa qua Night Audit.</p>
+          <p className="text-xs text-muted-foreground">Giá đêm được chọn về 0 (Kiểm toán đêm không ghi tiền phòng), giá gốc được giữ để thu hồi. Chỉ chọn được đêm chưa qua kiểm toán đêm.</p>
         </section>
       )}
       <section className="space-y-2">

@@ -13,7 +13,7 @@ export function DemoAccountPicker({ accounts }: { accounts: { username: string; 
       {accounts.map((a) => (
         <button key={a.username} type="button" onClick={() => fill(a.username)} className="min-h-11 rounded-lg border px-2 py-1.5 text-left hover:bg-muted">
           <span className="block text-xs font-medium">{a.label}</span>
-          <span className="block font-mono text-[11px] text-muted-foreground">{a.username}</span>
+          <span className="block font-mono text-xs text-muted-foreground">{a.username}</span>
         </button>
       ))}
     </div>

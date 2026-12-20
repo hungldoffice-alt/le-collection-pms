@@ -61,7 +61,7 @@ export function CostEntry({ props, today }: { props: Opt[]; today: string }) {
       </div>
       <details>
         <summary className="cursor-pointer">Dán nhiều ngày (CSV)</summary>
-        <textarea value={csv} onChange={(e) => setCsv(e.target.value)} rows={4} placeholder={'01/12/2026;120;8000;450000'} className="mt-2 w-full rounded-md border border-border p-2 font-mono text-xs" />
+        <textarea aria-label="Số liệu meta-search dạng CSV" value={csv} onChange={(e) => setCsv(e.target.value)} rows={4} placeholder={'01/12/2026;120;8000;450000'} className="mt-2 w-full rounded-md border border-border p-2 font-mono text-xs" />
         <button className={ui.ghost} disabled={busy || !csv.trim()} onClick={importCsv}>Nhập CSV</button>
       </details>
       {msg && <p role="status" className="text-muted-foreground">{msg}</p>}

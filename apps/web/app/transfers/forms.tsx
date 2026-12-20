@@ -53,7 +53,7 @@ export function NewTransferForm({ pid, today, vehicles, drivers, canComp }: { pi
       {canComp && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <label className="flex items-center gap-1"><input type="checkbox" checked={comp} onChange={(e) => setComp(e.target.checked)} />Miễn phí ngoài gói</label>
-          {comp && <input className={cn(ui.input, 'w-72')} placeholder="Lý do miễn phí" {...bind('compReason')} />}
+          {comp && <input className={cn(ui.input, 'w-72')} placeholder="Lý do miễn phí" aria-label="Lý do miễn phí" {...bind('compReason')} />}
         </div>
       )}
       <p className="text-xs text-muted-foreground">Gói giá của đặt phòng có đưa đón thì hệ thống tự ghi miễn phí. Chuyến có phí được ghi vào folio khi bấm Hoàn tất.</p>
@@ -90,7 +90,7 @@ export function TransferActions({ id, status, vehicleId, driverId, vehicles, dri
         </>
       )}
       {status === 'ASSIGNED' && <button className={ui.small} disabled={busy || !odoOk} onClick={() => go(() => setTransferStatus(id, 'DONE', undefined, needOdo ? { odometerStart: Number(odo.start), odometerEnd: Number(odo.end) } : undefined))}>Hoàn tất</button>}
-      <input className={cn(ui.input, 'w-40')} placeholder="Lý do huỷ / vắng" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <input className={cn(ui.input, 'w-40')} placeholder="Lý do huỷ / vắng" aria-label="Lý do huỷ / vắng" value={reason} onChange={(e) => setReason(e.target.value)} />
       <button className={ui.small} disabled={busy || !reason.trim()} onClick={() => go(() => setTransferStatus(id, 'CANCELLED', reason))}>Huỷ</button>
       <button className={ui.small} disabled={busy || !reason.trim()} onClick={() => go(() => setTransferStatus(id, 'NO_SHOW', reason))}>Khách không đến</button>
       {err && <span className="text-destructive">{err}</span>}
@@ -106,9 +106,9 @@ export function VehicleForm({ pid }: { pid: string }) {
   const bind = (k: keyof typeof v) => ({ value: v[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value }) });
   return (
     <div className="flex flex-wrap items-end gap-2 text-sm">
-      <input className={cn(ui.input, 'w-28')} placeholder="Mã, vd XE-01" {...bind('code')} />
-      <input className={cn(ui.input, 'w-48')} placeholder="Tên xe" {...bind('name')} />
-      <input className={cn(ui.input, 'w-32')} placeholder="Biển số" {...bind('plate')} />
+      <input className={cn(ui.input, 'w-28')} placeholder="Mã, vd XE-01" aria-label="Mã xe" {...bind('code')} />
+      <input className={cn(ui.input, 'w-48')} placeholder="Tên xe" aria-label="Tên xe" {...bind('name')} />
+      <input className={cn(ui.input, 'w-32')} placeholder="Biển số" aria-label="Biển số" {...bind('plate')} />
       <label className="text-xs">Số chỗ<input className={cn(ui.input, 'w-20')} inputMode="numeric" {...bind('seats')} /></label>
       <label className="text-xs">Hành lý tối đa (0 = không giới hạn)<input className={cn(ui.input, 'w-20')} inputMode="numeric" {...bind('luggage')} /></label>
       <label className="text-xs">Định mức lít / 100 km<input className={cn(ui.input, 'w-20')} inputMode="decimal" placeholder="8.5" {...bind('baseline')} /></label>

@@ -30,7 +30,7 @@ export default async function BriefingPage(props: { searchParams: Promise<{ date
     <div className="max-w-6xl space-y-6">
       <PageHeader title={`Bản tin sáng ${fmtDate(b.date)}`} description="Doanh thu hôm qua so chỉ tiêu, tiền thu, khách đến đi hôm nay và cờ đỏ cần xử lý. Bản tin tự gửi email lúc 07:30." />
       <form className="flex flex-wrap items-center gap-2 text-sm">
-        <DateInput name="date" defaultValue={b.date} className="w-32 rounded-md border border-border px-2 py-1" />
+        <DateInput aria-label="Ngày" name="date" defaultValue={b.date} className="w-32 rounded-md border border-border px-2 py-1" />
         <button className={ui.small}>Xem</button>
       </form>
       <section className="space-y-2">

@@ -71,7 +71,7 @@ export function ValetIntakeForm({ pid, guests, plants }: { pid: string; guests: 
       </table>
       <div className="flex flex-wrap items-center gap-2">
         <button className={ui.ghost} onClick={() => setRows((r) => [...r, emptyRow()])} disabled={rows.length >= 60}>Thêm món</button>
-        <input className={cn(ui.input, 'w-72')} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú (yêu cầu của khách)" maxLength={300} />
+        <input className={cn(ui.input, 'w-72')} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú (yêu cầu của khách)" aria-label="Ghi chú (yêu cầu của khách)" maxLength={300} />
         <button className={ui.primary} disabled={pending || bad} onClick={() => start(async () => {
           const r = await createValetOrder(pid, { reservationId: resId, plantPropertyId: plant || undefined, express, note: note.trim() || undefined, items: rows.map((x) => ({ description: x.description.trim(), service: x.service, unitPrice: x.unitPrice || '0', conditionCode: x.conditionCode, conditionNote: x.conditionNote.trim() || undefined })) });
           setMsg(r.error ?? r.message ?? '');
@@ -121,7 +121,7 @@ export function OrderActions({ o, batches, canPlant, canValet, isMgr }: { o: Lau
     <div className="flex flex-wrap items-center gap-2">
       {canPlant && (o.status === 'RECEIVED' || (o.status === 'PROCESSING' && !o.batch)) && (
         <>
-          <select className={cn(ui.input, 'w-48')} value={batch} onChange={(e) => setBatch(e.target.value)}>
+          <select aria-label="Mẻ giặt" className={cn(ui.input, 'w-48')} value={batch} onChange={(e) => setBatch(e.target.value)}>
             <option value="">{o.status === 'RECEIVED' ? 'Chưa gắn mẻ' : 'Chọn mẻ giặt'}</option>
             {fit.map((b) => <option key={b.id} value={b.id}>Mẻ {b.batchNo}</option>)}
           </select>
@@ -244,14 +244,14 @@ export function B2bOrderForm({ pid, clients }: { pid: string; clients: LaundryCl
       {rows.map((r, i) => (
         <div key={i} className="flex flex-wrap items-center gap-2">
           <input className={cn(ui.input, 'w-64')} value={r.description} onChange={(e) => setRows((x) => x.map((y, j) => (j === i ? { ...y, description: e.target.value } : y)))} placeholder="Khăn tắm 70x140" maxLength={120} />
-          <input className={cn(ui.input, 'w-24 text-right')} inputMode="numeric" value={r.quantity} onChange={(e) => setRows((x) => x.map((y, j) => (j === i ? { ...y, quantity: e.target.value.replace(/\D/g, '') } : y)))} placeholder="Số lượng" />
-          <div className="w-36"><MoneyInput value={r.unitPrice} onValueChange={(v) => setRows((x) => x.map((y, j) => (j === i ? { ...y, unitPrice: v } : y)))} placeholder="Đơn giá" /></div>
+          <input className={cn(ui.input, 'w-24 text-right')} inputMode="numeric" value={r.quantity} onChange={(e) => setRows((x) => x.map((y, j) => (j === i ? { ...y, quantity: e.target.value.replace(/\D/g, '') } : y)))} placeholder="Số lượng" aria-label="Số lượng" />
+          <div className="w-36"><MoneyInput aria-label="Đơn giá" value={r.unitPrice} onValueChange={(v) => setRows((x) => x.map((y, j) => (j === i ? { ...y, unitPrice: v } : y)))} placeholder="Đơn giá" /></div>
           {rows.length > 1 && <button className={ui.small} onClick={() => setRows((x) => x.filter((_, j) => j !== i))}>Bỏ</button>}
         </div>
       ))}
       <div className="flex flex-wrap items-center gap-2">
         <button className={ui.ghost} onClick={() => setRows((x) => [...x, { description: '', quantity: '', unitPrice: '' }])} disabled={rows.length >= 60}>Thêm dòng</button>
-        <input className={cn(ui.input, 'w-64')} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú" maxLength={300} />
+        <input className={cn(ui.input, 'w-64')} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú" aria-label="Ghi chú" maxLength={300} />
         <button className={ui.primary} disabled={pending || bad} onClick={() => start(async () => {
           const r = await createB2bOrder(pid, { clientId, note: note.trim() || undefined, items: rows.map((x) => ({ description: x.description.trim(), quantity: Number(x.quantity), unitPrice: x.unitPrice || undefined })) });
           setMsg(r.error ?? r.message ?? '');
@@ -301,11 +301,11 @@ export function ClaimOpen({ o }: { o: LaundryOrder }) {
   if (!open) return <button className={ui.small} onClick={() => setOpen(true)}>Mở khiếu nại</button>;
   return (
     <div className="flex w-full flex-wrap items-center gap-2 text-sm">
-      <select className={cn(ui.input, 'w-48')} value={itemId} onChange={(e) => setItemId(e.target.value)}><option value="">Cả phiếu</option>{o.items.map((i) => <option key={i.id} value={i.id}>{i.tag} · {i.description}</option>)}</select>
-      <select className={cn(ui.input, 'w-32')} value={kind} onChange={(e) => setKind(e.target.value)}><option value="DAMAGE">Hỏng</option><option value="LOSS">Mất / thiếu</option><option value="STAIN">Còn vết bẩn</option><option value="OTHER">Khác</option></select>
+      <select aria-label="Món đồ khiếu nại" className={cn(ui.input, 'w-48')} value={itemId} onChange={(e) => setItemId(e.target.value)}><option value="">Cả phiếu</option>{o.items.map((i) => <option key={i.id} value={i.id}>{i.tag} · {i.description}</option>)}</select>
+      <select aria-label="Loại khiếu nại" className={cn(ui.input, 'w-32')} value={kind} onChange={(e) => setKind(e.target.value)}><option value="DAMAGE">Hỏng</option><option value="LOSS">Mất / thiếu</option><option value="STAIN">Còn vết bẩn</option><option value="OTHER">Khác</option></select>
       <input aria-label="Số lượng" className={cn(ui.input, 'w-20 text-right')} inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ''))} />
-      <input className={cn(ui.input, 'w-64')} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Mô tả khiếu nại" maxLength={500} />
-      <div className="w-36"><MoneyInput value={amount} onValueChange={setAmount} placeholder="Yêu cầu bồi thường" /></div>
+      <input className={cn(ui.input, 'w-64')} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Mô tả khiếu nại" aria-label="Mô tả khiếu nại" maxLength={500} />
+      <div className="w-36"><MoneyInput aria-label="Số tiền yêu cầu bồi thường" value={amount} onValueChange={setAmount} placeholder="Yêu cầu bồi thường" /></div>
       <button className={ui.primary} disabled={pending || desc.trim().length < 5 || !/^[1-9]\d*$/.test(qty)} onClick={() => start(async () => {
         const r = await openClaim(o.id, { itemId: itemId || undefined, kind, quantity: Number(qty), description: desc.trim(), amountClaimed: amount || undefined });
         setMsg(r.error ?? r.message ?? '');
@@ -333,14 +333,14 @@ export function ClaimActions({ c, canDecide, canSettle }: { c: LaundryClaim; can
     <div className="flex flex-wrap items-center gap-2">
       {c.status === 'OPEN' && canDecide && (
         <>
-          <div className="w-36"><MoneyInput value={amount} onValueChange={setAmount} placeholder="Số bồi thường" /></div>
+          <div className="w-36"><MoneyInput aria-label="Số tiền bồi thường" value={amount} onValueChange={setAmount} placeholder="Số bồi thường" /></div>
           <button className={ui.small} disabled={pending || !amount} onClick={() => void decide('ACCEPTED')}>Chấp nhận</button>
           <button className={ui.small} disabled={pending} onClick={() => void decide('REJECTED')}>Từ chối</button>
         </>
       )}
       {c.status === 'ACCEPTED' && canSettle && (
         <>
-          <input className={cn(ui.input, 'w-48')} value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Số chứng từ chi / giảm trừ" maxLength={120} />
+          <input className={cn(ui.input, 'w-48')} value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Số chứng từ chi / giảm trừ" aria-label="Số chứng từ chi / giảm trừ" maxLength={120} />
           <button className={ui.small} disabled={pending || ref.trim().length < 3} onClick={() => start(async () => { const r = await settleClaim(c.id, ref.trim()); setMsg(r.error ?? ''); })}>Đã bồi thường</button>
         </>
       )}

@@ -334,7 +334,7 @@ function RateForm({ r, pending, onSave }: { r: ReservationOverview; pending: boo
   const [rate, setRate] = useState(cur?.ratePerNight ?? '');
   return (
     <>
-      <DialogHeader><DialogTitle>Đổi giá mỗi đêm</DialogTitle><DialogDescription>Áp dụng cho các đêm Night Audit chưa ghi vào folio. Đêm đã ghi thì giảm trừ trên folio.</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>Đổi giá mỗi đêm</DialogTitle><DialogDescription>Áp dụng cho các đêm kiểm toán đêm chưa ghi vào folio. Đêm đã ghi thì giảm trừ trên folio.</DialogDescription></DialogHeader>
       <div className="space-y-3 text-xs text-muted-foreground">
         {r.rooms.length > 1 && <label>Phòng<select className={ui.input} value={rr} onChange={(e) => { setRr(e.target.value); setRate(r.rooms.find((x) => x.id === e.target.value)?.ratePerNight ?? ''); }}>{r.rooms.map((x) => <option key={x.id} value={x.id}>{x.number}</option>)}</select></label>}
         <label>Giá mỗi đêm (VND, đã gồm phí và VAT)<input inputMode="numeric" className={ui.input} value={groupDigits(rate)} onChange={(e) => setRate(e.target.value.replace(/\D/g, ''))} /></label>
@@ -494,7 +494,7 @@ function ExtraBedForm({ r, pending, onSave }: { r: ReservationOverview; pending:
   };
   return (
     <>
-      <DialogHeader><DialogTitle>Giường phụ</DialogTitle><DialogDescription>Phụ thu ghi vào folio mỗi đêm khi chạy Night Audit. Bỏ trống phụ thu = mức của hạng phòng.</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>Giường phụ</DialogTitle><DialogDescription>Phụ thu ghi vào folio mỗi đêm khi chạy kiểm toán đêm. Bỏ trống phụ thu = mức của hạng phòng.</DialogDescription></DialogHeader>
       <div className="grid grid-cols-2 gap-3 text-xs text-muted-foreground">
         {r.rooms.length > 1 && <label className="col-span-2">Phòng<select className={ui.input} value={rr} onChange={(e) => pick(e.target.value)}>{r.rooms.map((x) => <option key={x.id} value={x.id}>{x.number} · {x.type.name}</option>)}</select></label>}
         <label>Số giường phụ<NumInput type="number" min={0} max={4} className={ui.input} value={beds} onChange={(e) => setBeds(Math.min(4, Math.max(0, +e.target.value || 0)))} /></label>

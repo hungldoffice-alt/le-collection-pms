@@ -59,15 +59,15 @@ export function EntryForm({ accounts, props, chainWide, defaultProperty }: { acc
         <label>Ngày hạch toán<DateInput className={input} value={head.postingDate} onChange={(e) => setHead({ ...head, postingDate: e.target.value })} /></label>
         <label>Cơ sở<select className={input} value={head.propertyId} onChange={(e) => setHead({ ...head, propertyId: e.target.value })}>{chainWide && <option value="">Văn phòng công ty</option>}{props.map((p) => <option key={p.id} value={p.id}>{p.id}</option>)}</select></label>
       </div>
-      <input className={input} placeholder="Diễn giải" value={head.description} onChange={(e) => setHead({ ...head, description: e.target.value })} />
-      <input className={input} placeholder={type === 'PT' ? 'Người nộp tiền' : type === 'PC' ? 'Người nhận tiền' : 'Đối tác'} value={head.counterparty} onChange={(e) => setHead({ ...head, counterparty: e.target.value })} />
+      <input className={input} placeholder="Diễn giải" aria-label="Diễn giải" value={head.description} onChange={(e) => setHead({ ...head, description: e.target.value })} />
+      <input className={input} aria-label={type === 'PT' ? 'Người nộp tiền' : type === 'PC' ? 'Người nhận tiền' : 'Đối tác'} placeholder={type === 'PT' ? 'Người nộp tiền' : type === 'PC' ? 'Người nhận tiền' : 'Đối tác'} value={head.counterparty} onChange={(e) => setHead({ ...head, counterparty: e.target.value })} />
       <datalist id="acct-list">{accounts.map((a) => <option key={a.code} value={a.code}>{a.name}</option>)}</datalist>
       <table className="w-full text-xs">
         <thead className="text-muted-foreground"><tr><th className="text-left">TK</th><th className="text-right">Nợ</th><th className="text-right">Có</th><th /></tr></thead>
         <tbody>
           {lines.map((l, i) => (
             <tr key={i}>
-              <td className="w-24 pr-1"><input list="acct-list" className={input} value={l.accountCode} onChange={(e) => set(i, 'accountCode', e.target.value)} title={accounts.find((a) => a.code === l.accountCode)?.name} /></td>
+              <td className="w-24 pr-1"><input list="acct-list" aria-label={`Tài khoản dòng ${i + 1}`} className={input} value={l.accountCode} onChange={(e) => set(i, 'accountCode', e.target.value)} title={accounts.find((a) => a.code === l.accountCode)?.name} /></td>
               <td className="pr-1"><input aria-label={`Nợ dòng ${i + 1}`} inputMode="numeric" className={cn(input, 'text-right')} value={l.debit} onChange={(e) => set(i, 'debit', e.target.value)} disabled={!!l.credit} /></td>
               <td className="pr-1"><input aria-label={`Có dòng ${i + 1}`} inputMode="numeric" className={cn(input, 'text-right')} value={l.credit} onChange={(e) => set(i, 'credit', e.target.value)} disabled={!!l.debit} /></td>
               <td><button type="button" aria-label={`Xoá dòng ${i + 1}`} className="inline-flex size-9 items-center justify-center rounded-md text-lg text-destructive hover:bg-destructive/10" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>×</button></td>
@@ -90,10 +90,10 @@ export function ReverseButton({ id, date }: { id: string; date: string }) {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ postingDate: date, reason: '' });
   const { act, pending, note } = useAct();
-  if (!open) return <button className="font-sans text-[11px] underline" onClick={() => setOpen(true)}>Đảo</button>;
+  if (!open) return <button className="font-sans text-xs underline" onClick={() => setOpen(true)}>Đảo</button>;
   return (
     <div className="mt-1 space-y-1 font-sans">
-      <DateInput className={input} value={f.postingDate} onChange={(e) => setF({ ...f, postingDate: e.target.value })} />
+      <DateInput aria-label="Ngày hạch toán" className={input} value={f.postingDate} onChange={(e) => setF({ ...f, postingDate: e.target.value })} />
       <input className={input} placeholder="Lý do" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
       <button className={ghost} disabled={pending || f.reason.length < 5} onClick={() => act(() => reverseEntry(id, f.postingDate, f.reason), (d: { voucherNo: string }) => `Đã đảo bằng ${d.voucherNo}`)}>Lập chứng từ đảo</button>
       <p className="text-xs text-muted-foreground">Kiểm soát hai người: người lập chứng từ không tự đảo, cần một kế toán khác thực hiện.</p>
@@ -111,7 +111,7 @@ export function PeriodActions({ month, status, canClose, isAdmin }: { month: str
       {status === 'OPEN' && canClose && <button className={primary} disabled={pending} onClick={async () => { if (await ask({ action: 'gl.period_close', subject: `Kỳ kế toán ${month}`, typeToConfirm: month, details: ['Kết chuyển doanh thu, chi phí và khoá sổ. Sau khi khoá không ghi chứng từ vào kỳ này được, chỉ quản trị viên mở lại được.'] })) act(() => closePeriod(month), () => 'Đã kết chuyển và khoá sổ'); }}>Kết chuyển và khoá sổ</button>}
       {status === 'CLOSED' && isAdmin && (
         <>
-          <input className="rounded-md border border-border px-2 py-1 text-xs" placeholder="Lý do mở lại" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <input className="rounded-md border border-border px-2 py-1 text-xs" placeholder="Lý do mở lại" aria-label="Lý do mở lại" value={reason} onChange={(e) => setReason(e.target.value)} />
           <button className={ghost} disabled={pending || reason.length < 5} onClick={() => act(() => reopenPeriod(month, reason), () => 'Đã mở lại kỳ')}>Mở lại</button>
         </>
       )}
@@ -127,9 +127,9 @@ export function AccountForm({ accounts }: { accounts: LedgerAccountRow[] }) {
     <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
       <div className="font-medium">Mở tài khoản chi tiết</div>
       <p className="text-xs text-muted-foreground">Ví dụ mở TK ngân hàng theo từng ngân hàng dưới 1121. Tài khoản cha phải chưa có phát sinh.</p>
-      <select className={input} value={f.parentCode} onChange={(e) => setF({ ...f, parentCode: e.target.value, code: e.target.value })}>{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</select>
-      <input className={input} placeholder="Số hiệu (VD 11211)" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.replace(/\D/g, '') })} />
-      <input className={input} placeholder="Tên tài khoản" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+      <select aria-label="Tài khoản cha" className={input} value={f.parentCode} onChange={(e) => setF({ ...f, parentCode: e.target.value, code: e.target.value })}>{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</select>
+      <input className={input} placeholder="Số hiệu (VD 11211)" aria-label="Số hiệu" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.replace(/\D/g, '') })} />
+      <input className={input} placeholder="Tên tài khoản" aria-label="Tên tài khoản" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
       <button className={cn(primary, 'w-full')} disabled={pending || !f.code || f.name.length < 2} onClick={() => act(() => createAccount(f), () => 'Đã mở tài khoản')}>Mở tài khoản</button>
       {note}
     </div>

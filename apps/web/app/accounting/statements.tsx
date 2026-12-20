@@ -98,7 +98,7 @@ export async function VatReturn({ period, link, canFile, isAdmin }: { period: st
         </form>
         <div>
           <h2 className="font-semibold">Tờ khai thuế GTGT mẫu 01/GTGT · kỳ {period}</h2>
-          <p className="text-xs text-muted-foreground">Từ {dmy(p.from)} đến {dmy(p.to)} · bán ra lấy từ folio đã qua Night Audit, mua vào lấy từ hoá đơn đầu vào đã ghi sổ{p.previous ? ` · [22] lấy từ tờ khai ${p.previous.period}` : ''}{filed ? ` · đã chốt ${dmy(p.filed!.filedAt)} bởi ${p.filed!.filedBy}` : ''}</p>
+          <p className="text-xs text-muted-foreground">Từ {dmy(p.from)} đến {dmy(p.to)} · bán ra lấy từ folio đã qua kiểm toán đêm, mua vào lấy từ hoá đơn đầu vào đã ghi sổ{p.previous ? ` · [22] lấy từ tờ khai ${p.previous.period}` : ''}{filed ? ` · đã chốt ${dmy(p.filed!.filedAt)} bởi ${p.filed!.filedBy}` : ''}</p>
         </div>
         {p.blockers.map((w) => <p key={w} className="text-sm text-destructive">Chưa chốt được: {w}</p>)}
         {p.warnings.map((w) => <p key={w} className="text-sm text-warning">{w}</p>)}

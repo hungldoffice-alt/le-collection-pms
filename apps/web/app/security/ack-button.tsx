@@ -9,7 +9,7 @@ export function AckButton({ id }: { id: string }) {
   const [busy, start] = useTransition();
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <input value={note} onChange={(e) => setNote(e.target.value)} name="note" placeholder="Đã kiểm tra gì (không bắt buộc)" className="w-56 rounded-md border border-border px-2 py-1 text-xs" />
+      <input value={note} onChange={(e) => setNote(e.target.value)} name="note" placeholder="Đã kiểm tra gì (không bắt buộc)" aria-label="Đã kiểm tra gì (không bắt buộc)" className="w-56 rounded-md border border-border px-2 py-1 text-xs" />
       <button
         disabled={busy}
         onClick={() => start(async () => setErr((await ackAlert(id, note)).error))}

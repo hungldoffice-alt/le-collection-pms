@@ -11,8 +11,8 @@ export function AddCompset({ pid }: { pid: string }) {
   const [pending, start] = useTransition();
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tên khách sạn đối thủ" className="w-56 rounded-md border border-border px-2 py-1.5" />
-      <input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Ghi chú tra giá (tên trên Agoda / Booking…)" className="w-72 rounded-md border border-border px-2 py-1.5" />
+      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tên khách sạn đối thủ" aria-label="Tên khách sạn đối thủ" className="w-56 rounded-md border border-border px-2 py-1.5" />
+      <input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Ghi chú tra giá (tên trên Agoda / Booking…)" aria-label="Ghi chú tra giá (tên trên Agoda / Booking…)" className="w-72 rounded-md border border-border px-2 py-1.5" />
       <button className={ui.ghost} disabled={pending || name.trim().length < 2} onClick={() => start(async () => { const r = await addCompset(pid, name.trim(), ref.trim()); setMsg(r.error ?? 'Đã thêm'); if (!r.error) { setName(''); setRef(''); } })}>Thêm đối thủ</button>
       {msg && <span className="text-xs text-muted-foreground">{msg}</span>}
     </div>

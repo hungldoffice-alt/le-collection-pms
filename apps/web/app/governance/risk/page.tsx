@@ -90,7 +90,7 @@ export default async function RiskPage(props: { searchParams: Promise<{ scope?: 
   const overdue = view.entries.filter((e) => e.overdue).length;
   return (
     <div className="max-w-6xl space-y-5">
-      <PageHeader title="Sổ rủi ro" description="Chỉ báo sống đọc thẳng từ các sổ kiểm soát (cảnh báo an ninh, ngoại lệ sau Night Audit, công nợ quá hạn, giấy phép sắp hết hạn, nước thải vượt chuẩn, lỗi khoá cửa, thiếu người dự phòng, lô nước không đạt hoặc đang thu hồi, nghĩa vụ thuế quá hạn), cộng với rủi ro ghi tay có người chịu trách nhiệm và hạn rà soát. Điểm bằng khả năng nhân mức ảnh hưởng, thang 1 đến 5." />
+      <PageHeader title="Sổ rủi ro" description="Chỉ báo sống đọc thẳng từ các sổ kiểm soát (cảnh báo an ninh, ngoại lệ sau kiểm toán đêm, công nợ quá hạn, giấy phép sắp hết hạn, nước thải vượt chuẩn, lỗi khoá cửa, thiếu người dự phòng, lô nước không đạt hoặc đang thu hồi, nghĩa vụ thuế quá hạn), cộng với rủi ro ghi tay có người chịu trách nhiệm và hạn rà soát. Điểm bằng khả năng nhân mức ảnh hưởng, thang 1 đến 5." />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {view.properties.map((p) => (
           <Link key={p.propertyId} href={`/governance/risk?scope=p:${p.propertyId}`} className="block">

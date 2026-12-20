@@ -10,7 +10,7 @@ import { Statements, VatReturn } from './statements';
 import { ExportButtons } from '@/components/pms/export-buttons';
 
 const TABS = [['journal', 'Nhật ký chung'], ['ledger', 'Sổ cái / sổ quỹ'], ['partners', 'Công nợ'], ['purchases', 'Mua vào'], ['tb', 'Cân đối phát sinh'], ['fs', 'Báo cáo tài chính'], ['vat', 'Thuế GTGT'], ['periods', 'Khoá sổ'], ['accounts', 'Hệ thống tài khoản']] as const;
-const TYPE_VI: Record<string, string> = { PT: 'Phiếu thu', PC: 'Phiếu chi', BC: 'Báo có', BN: 'Báo nợ', NA: 'Night Audit', KC: 'Kết chuyển', TH: 'Tổng hợp' };
+const TYPE_VI: Record<string, string> = { PT: 'Phiếu thu', PC: 'Phiếu chi', BC: 'Báo có', BN: 'Báo nợ', NA: 'Kiểm toán đêm', KC: 'Kết chuyển', TH: 'Tổng hợp' };
 const dmy = (s: string | null | undefined) => fmtDate(s);
 const n = (s: string) => (s === '0' ? '' : vnd(s));
 const thisMonth = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 7);
@@ -52,8 +52,8 @@ export default async function AccountingPage(
               {chainWide && <option value="">Toàn công ty</option>}
               {scopeProps.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-            <DateInput name="from" defaultValue={from} className="h-11 rounded-md border border-border px-2" />
-            <DateInput name="to" defaultValue={to} className="h-11 rounded-md border border-border px-2" />
+            <DateInput aria-label="Từ ngày" name="from" defaultValue={from} className="h-11 rounded-md border border-border px-2" />
+            <DateInput aria-label="Đến ngày" name="to" defaultValue={to} className="h-11 rounded-md border border-border px-2" />
             <button className="h-11 rounded-md border border-border px-4">Xem</button>
           </form>
         )}
@@ -89,7 +89,7 @@ async function Journal({ qs, csv, props, chainWide, defaultProperty }: { qs: str
               {entries.map((e) => e.lines.map((l, i) => (
                 <tr key={l.id} className={cn(i === 0 && 'border-t border-border', e.reversedBy && 'text-muted-foreground line-through decoration-1')}>
                   <td className="px-3 py-1 align-top text-xs">{i === 0 && dmy(e.postingDate)}</td>
-                  <td className="align-top font-mono text-xs">{i === 0 && <><div>{e.voucherNo}</div><div className="font-sans text-[11px] text-muted-foreground no-underline">{TYPE_VI[e.voucherType]}{e.propertyId ? ` · ${e.propertyId}` : ''}</div>{!e.reversedBy && !e.reversalOfId && e.voucherType !== 'KC' && <ReverseButton id={e.id} date={e.postingDate.slice(0, 10)} />}</>}</td>
+                  <td className="align-top font-mono text-xs">{i === 0 && <><div>{e.voucherNo}</div><div className="font-sans text-xs text-muted-foreground no-underline">{TYPE_VI[e.voucherType]}{e.propertyId ? ` · ${e.propertyId}` : ''}</div>{!e.reversedBy && !e.reversalOfId && e.voucherType !== 'KC' && <ReverseButton id={e.id} date={e.postingDate.slice(0, 10)} />}</>}</td>
                   <td className="align-top text-xs">{i === 0 ? <b className="font-medium">{e.description}{e.counterparty ? ` · ${e.counterparty}` : ''}</b> : null}{l.description && l.description !== e.description && <div>{l.description}</div>}</td>
                   <td className="align-top font-mono text-xs" title={l.account.name}>{l.accountCode}</td>
                   <td className="text-right align-top tabular-nums">{n(l.debit)}</td>
@@ -113,7 +113,7 @@ async function Ledger({ qs, account, link, csv }: { qs: string; account: string;
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {quick.map((a) => <Link key={a} href={link(a)} className={cn('inline-flex min-h-11 items-center rounded-full border px-3 text-sm tabular-nums', a === account ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>{a}</Link>)}
-        <form className="flex gap-1"><select name="account" defaultValue={account} className="h-11 rounded-md border border-border px-2 text-sm">{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</select><input type="hidden" name="tab" value="ledger" /><button className="h-11 rounded-md border border-border px-4 text-sm">Xem</button></form>
+        <form className="flex gap-1"><select aria-label="Tài khoản" name="account" defaultValue={account} className="h-11 rounded-md border border-border px-2 text-sm">{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</select><input type="hidden" name="tab" value="ledger" /><button className="h-11 rounded-md border border-border px-4 text-sm">Xem</button></form>
         <ExportButtons className="ml-auto" href={csv} csv csvLabel="CSV (MISA)" />
       </div>
       <h2 className="font-medium">{account.startsWith('111') ? 'Sổ quỹ tiền mặt / ' : ''}Sổ cái TK {b.account.code} – {b.account.name}</h2>
@@ -169,7 +169,7 @@ async function Periods({ canClose, isAdmin }: { canClose: boolean; isAdmin: bool
   const periods = await api<PeriodRow[]>('/accounting/periods');
   return (
     <div className="max-w-3xl space-y-3">
-      <p className="text-sm text-muted-foreground">Khoá sổ tháng khi mọi cơ sở đã chạy Night Audit qua hết tháng và các tháng trước đã khoá. Hệ thống kết chuyển doanh thu, chi phí sang TK 911 và lãi/lỗ sang TK 4212, sau đó chặn mọi bút toán có ngày trong tháng. Chỉ quản trị viên mở lại được.</p>
+      <p className="text-sm text-muted-foreground">Khoá sổ tháng khi mọi cơ sở đã chạy kiểm toán đêm qua hết tháng và các tháng trước đã khoá. Hệ thống kết chuyển doanh thu, chi phí sang TK 911 và lãi/lỗ sang TK 4212, sau đó chặn mọi bút toán có ngày trong tháng. Chỉ quản trị viên mở lại được.</p>
       <table className="w-full text-sm">
         <thead className="text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th className="py-2">Tháng</th><th>Chứng từ</th><th>Trạng thái</th><th /></tr></thead>
         <tbody>

@@ -54,13 +54,13 @@ export function ReviewActions({ id, status, draft, canApprove, needsApproval }: 
   const canPublish = status === 'APPROVED' || (status === 'DRAFT' && !needsApproval);
   return (
     <div className="space-y-2">
-      {editable && <textarea className={cn(ui.input, 'min-h-16')} placeholder="Soạn phản hồi cho khách (tối thiểu 10 ký tự)" value={text} onChange={(e) => setText(e.target.value)} />}
+      {editable && <textarea className={cn(ui.input, 'min-h-16')} placeholder="Soạn phản hồi cho khách (tối thiểu 10 ký tự)" aria-label="Soạn phản hồi cho khách (tối thiểu 10 ký tự)" value={text} onChange={(e) => setText(e.target.value)} />}
       <div className="flex flex-wrap items-center gap-2">
         {editable && <button className={ui.small} disabled={busy} onClick={() => go(() => draftResponse(id, text))}>{needsApproval ? 'Lưu và gửi quản lý duyệt' : 'Lưu phản hồi'}</button>}
         {status === 'PENDING_MANAGER_APPROVAL' && canApprove && (
           <>
             <button className={ui.small} disabled={busy} onClick={() => go(() => approveResponse(id))}>Duyệt</button>
-            <input className={cn(ui.input, 'w-56')} placeholder="Lý do trả lại" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <input className={cn(ui.input, 'w-56')} placeholder="Lý do trả lại" aria-label="Lý do trả lại" value={reason} onChange={(e) => setReason(e.target.value)} />
             <button className={ui.small} disabled={busy} onClick={() => go(() => rejectResponse(id, reason))}>Trả lại</button>
           </>
         )}

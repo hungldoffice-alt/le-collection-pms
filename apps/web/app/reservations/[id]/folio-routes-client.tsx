@@ -19,7 +19,7 @@ const NEW = '__new__';
 
 /**
  * Định tuyến folio của đặt phòng: chọn loại khoản nào tự ghi vào folio nào (công ty trả tiền phòng, khách tự trả minibar…).
- * Áp cho khoản ghi tự động từ lúc đặt: đêm phòng ở Night Audit, minibar, bồi thường, F&B ghi phòng, spa, giặt là, dịch vụ.
+ * Áp cho khoản ghi tự động từ lúc đặt: đêm phòng ở kiểm toán đêm, minibar, bồi thường, F&B ghi phòng, spa, giặt là, dịch vụ.
  */
 export function FolioRoutesPanel({ resId, folios, editable }: { resId: string; folios: { id: string; label: string; status: string }[]; /** đặt phòng còn mở (chưa đến, đang ở) */ editable: boolean }) {
   const router = useRouter();

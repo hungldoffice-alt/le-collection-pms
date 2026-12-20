@@ -27,7 +27,7 @@ export function VatActions({ period, status, canFile, isAdmin, blocked }: { peri
       )}
       {status === 'FILED' && isAdmin && (
         <div className="flex flex-wrap gap-1">
-          <input className={ui.input} placeholder="Lý do huỷ chốt" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <input className={ui.input} placeholder="Lý do huỷ chốt" aria-label="Lý do huỷ chốt" value={reason} onChange={(e) => setReason(e.target.value)} />
           <button disabled={pending || reason.length < 5} className={ui.danger} onClick={() => go(() => revokeVat(period, reason), () => 'Đã huỷ chốt, bút toán bù trừ đã đảo')}>Huỷ chốt</button>
         </div>
       )}

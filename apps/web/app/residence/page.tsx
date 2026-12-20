@@ -29,7 +29,7 @@ export default async function ResidencePage(props0: { searchParams: Promise<{ pr
         </div>
         <form className="flex items-center gap-2 text-sm">
           <input type="hidden" name="property" value={prop.id} />
-          <DateInput name="date" defaultValue={date} className="rounded-md border border-border px-3 py-1.5" />
+          <DateInput aria-label="Ngày khai báo" name="date" defaultValue={date} className="rounded-md border border-border px-3 py-1.5" />
           <button className="rounded-md border border-border px-3 py-1.5">Xem</button>
         </form>
       </div>

@@ -89,7 +89,7 @@ export default async function FnbPage(
           ))}
           {outlet.closedChecks.length > 0 && (
             <details className="rounded-lg border border-border p-2 text-sm" open={!!check && check.status === 'SETTLED'}>
-              <summary className="cursor-pointer font-medium">Bill đã thanh toán 24 giờ qua ({outlet.closedChecks.length})</summary>
+              <summary className="cursor-pointer font-medium">Hóa đơn đã thanh toán 24 giờ qua ({outlet.closedChecks.length})</summary>
               <ul className="mt-2 space-y-1">
                 {outlet.closedChecks.map((c) => (
                   <li key={c.id}>

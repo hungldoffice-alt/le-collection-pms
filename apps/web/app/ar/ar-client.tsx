@@ -272,7 +272,7 @@ export function TransferTable({ propertyId, items, agents }: { propertyId: strin
         {!ready && picked.length > 0 && <span className="text-xs text-muted-foreground">Chọn đối tác cho mọi folio đã đánh dấu.</span>}
         {note}
       </div>
-      <p className="text-2xs text-muted-foreground">Sau khi chuyển, folio về số dư 0 để trả phòng. Night Audit ghi Nợ 131 đối tác, Có 131 khách. Huỷ chuyển: huỷ dòng thanh toán công nợ trên folio (chỉ khi hoá đơn chưa cấn trừ).</p>
+      <p className="text-2xs text-muted-foreground">Sau khi chuyển, folio về số dư 0 để trả phòng. Kiểm toán đêm ghi Nợ 131 đối tác, Có 131 khách. Huỷ chuyển: huỷ dòng thanh toán công nợ trên folio (chỉ khi hoá đơn chưa cấn trừ).</p>
     </div>
   );
 }

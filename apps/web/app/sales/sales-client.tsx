@@ -38,15 +38,15 @@ export function AgentForm() {
     <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
       <div className="font-medium">Thêm đối tác</div>
       <input className={input} placeholder="Mã (VD: VIETRAVEL)" value={f.code} onChange={(e) => set('code', e.target.value.toUpperCase())} />
-      <input className={input} placeholder="Tên đối tác" value={f.name} onChange={(e) => set('name', e.target.value)} />
-      <select className={input} value={f.kind} onChange={(e) => set('kind', e.target.value)}>
+      <input className={input} placeholder="Tên đối tác" aria-label="Tên đối tác" value={f.name} onChange={(e) => set('name', e.target.value)} />
+      <select aria-label="Loại đối tác" className={input} value={f.kind} onChange={(e) => set('kind', e.target.value)}>
         <option value="TA">Đại lý lữ hành (TA)</option><option value="TO">Công ty lữ hành, giá net (TO)</option><option value="OTA">OTA</option><option value="CORPORATE">Doanh nghiệp</option>
       </select>
-      <input className={input} placeholder="Mã số thuế" value={f.taxCode} onChange={(e) => set('taxCode', e.target.value)} />
-      <input className={input} placeholder="Người liên hệ" value={f.contactName} onChange={(e) => set('contactName', e.target.value)} />
+      <input className={input} placeholder="Mã số thuế" aria-label="Mã số thuế" value={f.taxCode} onChange={(e) => set('taxCode', e.target.value)} />
+      <input className={input} placeholder="Người liên hệ" aria-label="Người liên hệ" value={f.contactName} onChange={(e) => set('contactName', e.target.value)} />
       <div className="grid grid-cols-2 gap-2">
-        <input className={input} placeholder="Điện thoại" value={f.phone} onChange={(e) => set('phone', e.target.value)} />
-        <input className={input} placeholder="Email" value={f.email} onChange={(e) => set('email', e.target.value)} />
+        <input className={input} placeholder="Điện thoại" aria-label="Điện thoại" value={f.phone} onChange={(e) => set('phone', e.target.value)} />
+        <input className={input} placeholder="Email" aria-label="Email" value={f.email} onChange={(e) => set('email', e.target.value)} />
       </div>
       <label className="flex items-center gap-2 text-xs">Hạn thanh toán <NumInput type="number" min={0} max={365} className={cn(input, 'w-20')} value={f.paymentTermDays} onChange={(e) => set('paymentTermDays', +e.target.value || 0)} /> ngày</label>
       <button className={cn(primary, 'w-full')} disabled={pending || !f.code || !f.name} onClick={() => act(() => createAgent(Object.fromEntries(Object.entries(f).filter(([, v]) => v !== ''))), () => 'Đã thêm đối tác')}>Thêm</button>
@@ -75,16 +75,16 @@ export function ContractForm({ propertyId, agents, roomTypes }: { propertyId: st
   return (
     <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
       <div className="font-medium">Hợp đồng mới</div>
-      <select className={input} value={f.agentId} onChange={(e) => set('agentId', e.target.value)}>{agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+      <select aria-label="Đối tác" className={input} value={f.agentId} onChange={(e) => set('agentId', e.target.value)}>{agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
       <div className="grid grid-cols-2 gap-2">
-        <select className={input} value={f.rateType} onChange={(e) => set('rateType', e.target.value)}><option value="COMMISSION">Có hoa hồng</option><option value="NET">Giá net</option></select>
+        <select aria-label="Kiểu giá" className={input} value={f.rateType} onChange={(e) => set('rateType', e.target.value)}><option value="COMMISSION">Có hoa hồng</option><option value="NET">Giá net</option></select>
         {f.rateType === 'COMMISSION' && <label className="flex items-center gap-1 text-xs"><NumInput type="number" min={0} max={50} step={0.5} className={input} value={f.commissionPct} onChange={(e) => set('commissionPct', +e.target.value || 0)} />%</label>}
       </div>
       <div className="grid grid-cols-2 gap-2 text-xs">
         <label>Từ ngày<DateInput className={input} value={f.validFrom} onChange={(e) => set('validFrom', e.target.value)} /></label>
         <label>Đến ngày<DateInput className={input} value={f.validTo} onChange={(e) => set('validTo', e.target.value)} /></label>
       </div>
-      <select className={input} value={f.allotmentKind} onChange={(e) => set('allotmentKind', e.target.value)}>
+      <select aria-label="Loại phòng giữ chỗ" className={input} value={f.allotmentKind} onChange={(e) => set('allotmentKind', e.target.value)}>
         <option value="SOFT">Allotment giữ mềm (tự nhả khi qua cut-off)</option>
         <option value="HARD">Mua đứt (hard block): không nhả, tính tiền phòng không dùng</option>
       </select>
@@ -178,7 +178,7 @@ export function CommissionTable({ propertyId, rows, canPay }: { propertyId: stri
         <ExportButtons href={`/sales/commissions.csv?property=${propertyId}`} csv />
         {canPay && sel.length > 0 && (
           <>
-            <input className="rounded-md border border-border px-2 py-1.5" placeholder="Số chứng từ chi (UNC…)" value={ref} onChange={(e) => setRef(e.target.value)} />
+            <input className="rounded-md border border-border px-2 py-1.5" placeholder="Số chứng từ chi (UNC…)" aria-label="Số chứng từ chi (UNC…)" value={ref} onChange={(e) => setRef(e.target.value)} />
             <button className={primary} disabled={pending || ref.length < 3} onClick={() => act(() => payCommissions(propertyId, sel, ref), (d: { paid: number }) => { setSel([]); return `Đã chi ${d.paid} dòng`; })}>Đánh dấu đã chi ({sel.length})</button>
           </>
         )}

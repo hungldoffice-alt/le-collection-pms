@@ -23,9 +23,9 @@ export function TermsForm({ id, focPerPaid, focMaxPerGroup, tiers }: { id: strin
     <div className="space-y-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <span>1 phòng-đêm miễn phí cho mỗi</span>
-        <input className={cn(ui.input, 'w-20')} inputMode="numeric" value={per} onChange={(e) => setPer(e.target.value.replace(/\D/g, ''))} placeholder="15" />
+        <input className={cn(ui.input, 'w-20')} inputMode="numeric" value={per} onChange={(e) => setPer(e.target.value.replace(/\D/g, ''))} placeholder="15" aria-label="Số phòng-đêm trả tiền để được 1 phòng-đêm miễn phí" />
         <span>phòng-đêm trả tiền, tối đa</span>
-        <input className={cn(ui.input, 'w-20')} inputMode="numeric" value={max} onChange={(e) => setMax(e.target.value.replace(/\D/g, ''))} placeholder="không giới hạn" />
+        <input className={cn(ui.input, 'w-20')} inputMode="numeric" value={max} onChange={(e) => setMax(e.target.value.replace(/\D/g, ''))} placeholder="không giới hạn" aria-label="Số phòng-đêm miễn phí tối đa mỗi đoàn" />
         <span>mỗi đoàn (để trống = không có FOC)</span>
       </div>
       <div className="space-y-1">

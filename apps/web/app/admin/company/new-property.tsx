@@ -172,7 +172,7 @@ export function NewPropertyDialog({ templates }: { templates: PropertySettings[]
 
             <fieldset className="space-y-2">
               <legend className="mb-1 font-medium">Sao chép thiết lập từ cơ sở có sẵn</legend>
-              <select className={ui.input} value={f.copyFrom} onChange={(e) => set('copyFrom', e.target.value)}>
+              <select aria-label="Sao chép thiết lập từ cơ sở" className={ui.input} value={f.copyFrom} onChange={(e) => set('copyFrom', e.target.value)}>
                 <option value="">Không sao chép (dùng danh mục mặc định)</option>
                 {tpl.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>

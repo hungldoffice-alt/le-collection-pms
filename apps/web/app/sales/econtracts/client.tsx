@@ -100,8 +100,8 @@ export function UploadStep({ id, step, label, withSigner, withCa }: { id: string
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       <input ref={ref} type="file" accept="application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void send(f); e.target.value = ''; }} />
-      {withSigner && <input className={cn(ui.input, 'w-40')} value={signer} onChange={(e) => setSigner(e.target.value)} placeholder="Người ký" maxLength={120} />}
-      {withCa && <select className={cn(ui.input, 'w-40')} value={ca} onChange={(e) => setCa(e.target.value)}><option value="">Nhà cung cấp CA</option>{CA_PROVIDERS.map((c) => <option key={c} value={c}>{CA_PROVIDER_LABEL[c]}</option>)}</select>}
+      {withSigner && <input className={cn(ui.input, 'w-40')} value={signer} onChange={(e) => setSigner(e.target.value)} placeholder="Người ký" aria-label="Người ký" maxLength={120} />}
+      {withCa && <select aria-label="Nhà cung cấp CA" className={cn(ui.input, 'w-40')} value={ca} onChange={(e) => setCa(e.target.value)}><option value="">Nhà cung cấp CA</option>{CA_PROVIDERS.map((c) => <option key={c} value={c}>{CA_PROVIDER_LABEL[c]}</option>)}</select>}
       <button className={step === 'internal' ? ui.primary : ui.small} disabled={busy} onClick={() => ref.current?.click()}>{label}</button>
       {msg && <span className="text-xs text-muted-foreground">{msg}</span>}
     </span>

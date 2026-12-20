@@ -7,7 +7,7 @@ import { dmy } from '@/lib/format';
 import { PrintDocument } from '@/components/pms/print-document';
 import { defaultPrintLang, PrintLangSwitch } from '@/components/pms/print-lang';
 
-export const metadata: Metadata = { title: 'Booking confirmation · Le Collection', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: `${L('vi', 'confirmTitle')} / ${L('en', 'confirmTitle')} · Le Collection`, robots: { index: false, follow: false } };
 
 const ERR_403 = 'Bạn không có quyền xem đặt phòng này.'; // i18n-ok: thông báo cho nhân viên
 const ERR_LOAD = 'Không tải được đặt phòng.'; // i18n-ok
@@ -41,7 +41,8 @@ export default async function ConfirmationPage(
   /** Câu dài: song ngữ in hai dòng (dòng tiếng Anh nhạt hơn) thay vì nối "A / B" */
   const para = (k: PrintKey, vars: Record<string, string | number> = {}) =>
     printLines(lang, k).map((s, i) => <span key={i} className={i ? 'block text-muted-foreground' : 'block'}>{fill(s, vars)}</span>);
-  const title = lang === 'en' ? { title: t('confirmTitle') } : { title: L('vi', 'confirmTitle'), titleEn: lang === 'both' ? L('en', 'confirmTitle') : undefined };
+  // Tiêu đề bản in luôn song ngữ Việt / Anh (rà UX 21/12), phần thân theo ngôn ngữ đã chọn
+  const title = { title: L('vi', 'confirmTitle'), titleEn: L('en', 'confirmTitle') };
 
   const showRates = !r.otaCollect && !r.houseUse;
   // gộp theo hạng phòng + giá: khách thấy "2 phòng Deluxe × 3 đêm", không thấy số phòng

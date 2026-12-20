@@ -46,7 +46,7 @@ export default async function ParityPage(props0: { searchParams: Promise<{ prope
                   <td className="whitespace-nowrap px-2 py-1"><div className="font-medium">{r.code}</div><div className="text-muted-foreground">web {money(r.nights[0]?.direct ?? '0')}</div></td>
                   {r.nights.map((n) => (
                     <td key={n.night} title={n.ota.map((o) => `${label(o.channel)}: ${money(o.rate)}${o.stale ? ' (cũ)' : ''}`).join('\n')} className={cn('px-1 py-1 text-right tabular-nums', n.status === 'BREACH' && 'bg-destructive/10 text-destructive', n.status === 'NO_DATA' && 'text-muted-foreground')}>
-                      {n.lowest ? <><div>{money(n.lowest.rate)}</div><div className="text-[10px]">{label(n.lowest.channel)}{n.diffBp !== null && n.status === 'BREACH' ? ` · web +${n.diffBp / 100}%` : ''}</div></> : '—'}
+                      {n.lowest ? <><div>{money(n.lowest.rate)}</div><div className="text-xs">{label(n.lowest.channel)}{n.diffBp !== null && n.status === 'BREACH' ? ` · web +${n.diffBp / 100}%` : ''}</div></> : '—'}
                     </td>
                   ))}
                 </tr>

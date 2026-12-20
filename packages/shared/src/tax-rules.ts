@@ -128,12 +128,13 @@ export function splitLike(amount: Vnd, remaining: Components): Components & { gr
   return { net, serviceCharge, excise, levy, vat, gross: amount };
 }
 
-/** Mẫu quy tắc hay dùng (người dùng vẫn phải chọn bộ phận và bấm lưu; kế toán xác nhận trước khi bật) */
+/**
+ * Mẫu điền nhanh (chỉ điền ô, người dùng vẫn chọn bộ phận và bấm lưu; kế toán xác nhận trước khi bật).
+ * Rà UX 21/12: chỉ giữ mẫu sát mô hình Le Collection (spa có mát-xa, chi hộ vé/dịch vụ cho khách); bỏ vũ trường, golf.
+ */
 export const TAX_RULE_PRESETS = [
-  { key: 'MASSAGE_KARAOKE', label: 'Mát-xa, karaoke: TTĐB 30%', exciseBp: 3000 },
-  { key: 'DANCE_HALL', label: 'Vũ trường: TTĐB 40%', exciseBp: 4000 },
-  { key: 'GOLF', label: 'Golf: TTĐB 20%', exciseBp: 2000 },
-  { key: 'PASS_THROUGH', label: 'Chi hộ, thu hộ (vé, dịch vụ mua hộ khách)', passThrough: true },
+  { key: 'MASSAGE_KARAOKE', label: 'Ví dụ: mát-xa thuộc diện TTĐB 30%', exciseBp: 3000 },
+  { key: 'PASS_THROUGH', label: 'Ví dụ: chi hộ, thu hộ (vé, dịch vụ mua hộ khách)', passThrough: true },
 ] as const;
 
 /** Mô tả ngắn một quy tắc để hiện trên màn hình và nhật ký */

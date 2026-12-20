@@ -8,7 +8,7 @@ import { PrintDocument } from '@/components/pms/print-document';
 import { defaultPrintLang, PrintLangSwitch } from '@/components/pms/print-lang';
 import { vndWords } from '../../../invoice/[code]/words';
 
-export const metadata: Metadata = { title: 'Deposit receipt · Le Collection', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: `${L('vi', 'depositReceiptTitle')} / ${L('en', 'depositReceiptTitle')} · Le Collection`, robots: { index: false, follow: false } };
 const ERR_403 = 'Bạn không có quyền xem đặt phòng này.'; // i18n-ok: thông báo cho nhân viên
 const ERR_LOAD = 'Không tải được đặt phòng.'; // i18n-ok
 const n = (v: string | bigint) => Number(v).toLocaleString('vi-VN');
@@ -33,7 +33,8 @@ export default async function DepositReceiptPage(
   const t = (k: PrintKey) => L(lang, k);
   const all = folios.flatMap((f) => f.payments as Pay[]).filter((p) => p.isDeposit && !p.cancelled && !p.reversalOfId).sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''));
   const pays = searchParams.payment ? all.filter((p) => p.id === searchParams.payment) : all;
-  const title = lang === 'en' ? { title: t('depositReceiptTitle') } : { title: L('vi', 'depositReceiptTitle'), titleEn: lang === 'both' ? L('en', 'depositReceiptTitle') : undefined };
+  // Tiêu đề bản in luôn song ngữ Việt / Anh (rà UX 21/12), phần thân theo ngôn ngữ đã chọn
+  const title = { title: L('vi', 'depositReceiptTitle'), titleEn: L('en', 'depositReceiptTitle') };
   const words = (amount: string) => (lang === 'en' ? vndWordsEn(amount) : lang === 'vi' ? vndWords(amount) : `${vndWords(amount)} / ${vndWordsEn(amount)}`);
   const sw = <PrintLangSwitch base={`/reservations/${r.id}/deposit-receipt`} lang={lang} extra={searchParams.payment ? { payment: searchParams.payment } : undefined} />;
   if (!pays.length) return <PrintDocument lang={lang} propertyId={r.property.id} {...title} docNo={r.code} actions={sw}><p>{t('noDeposit')}</p></PrintDocument>;

@@ -35,7 +35,7 @@ export default async function KitchenPage(
 
   return (
     <div className="space-y-4">
-      <h1 className="sr-only">Màn hình bếp, bar</h1>
+      <h1 className="text-xl font-semibold">Màn hình bếp, bar <span className="text-base font-normal text-muted-foreground">· {total} phiếu chờ</span></h1>
       <AutoRefresh seconds={15} />
       <AutomationNotices propertyId={pid} departments={['FNB']} ticket={socketTicket} />
       <NewWorkAlert scope="kitchen" ids={board.tickets.map((t) => t.id)} resetKey={`${pid}|${station ?? ''}|${outlet ?? ''}`} label="Có {n} phiếu mới" />
@@ -55,7 +55,7 @@ export default async function KitchenPage(
       {board.tickets.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border p-10 text-center text-muted-foreground">Không còn phiếu nào chờ ra món.</div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] items-start gap-3">
           {board.tickets.map((t) => <TicketCard key={t.id} t={t} />)}
         </div>
       )}

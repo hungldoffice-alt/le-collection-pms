@@ -26,7 +26,7 @@ export function AckForm({ pid, id }: { pid: string; id: string }) {
   const [busy, start] = useTransition();
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2">
-      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Đã xử lý thế nào (kiểm bù, thay bình, gọi bảo trì…)" className={cn(ui.input, 'w-80')} />
+      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Đã xử lý thế nào (kiểm bù, thay bình, gọi bảo trì…)" aria-label="Đã xử lý thế nào (kiểm bù, thay bình, gọi bảo trì…)" className={cn(ui.input, 'w-80')} />
       <button className={ui.small} disabled={busy || note.trim().length < 5} onClick={() => start(async () => setErr((await ackAlert(pid, id, note)).error ?? ''))}>Đã xử lý</button>
       {err && <span role="alert" className="text-xs text-destructive">{err}</span>}
     </div>

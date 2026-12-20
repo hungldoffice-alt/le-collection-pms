@@ -7,7 +7,7 @@ import { dmy } from '@/lib/format';
 import { PrintDocument } from '@/components/pms/print-document';
 import { defaultPrintLang, PrintLangSwitch } from '@/components/pms/print-lang';
 
-export const metadata: Metadata = { title: 'Registration card · Le Collection', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: `${L('vi', 'regCardTitle')} / ${L('en', 'regCardTitle')} · Le Collection`, robots: { index: false, follow: false } };
 const ERR_403 = 'Bạn không có quyền xem đặt phòng này.'; // i18n-ok: thông báo cho nhân viên
 const ERR_LOAD = 'Không tải được đặt phòng.'; // i18n-ok
 const n = (v: string | bigint) => Number(v).toLocaleString('vi-VN');
@@ -29,7 +29,8 @@ export default async function RegistrationCardPage(
   }
   const lang: PrintLangMode = parsePrintLang(searchParams.lang, defaultPrintLang(r.guest.nationality));
   const t = (k: PrintKey) => L(lang, k);
-  const title = lang === 'en' ? { title: t('regCardTitle') } : { title: L('vi', 'regCardTitle'), titleEn: lang === 'both' ? L('en', 'regCardTitle') : undefined };
+  // Tiêu đề bản in luôn song ngữ Việt / Anh (rà UX 21/12), phần thân theo ngôn ngữ đã chọn
+  const title = { title: L('vi', 'regCardTitle'), titleEn: L('en', 'regCardTitle') };
   const row = (k: PrintKey, v: React.ReactNode, wide = false) => (
     <div className={wide ? 'col-span-2' : undefined}>
       <dt className="text-xs text-muted-foreground print:leading-tight">{t(k)}</dt>

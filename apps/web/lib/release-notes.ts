@@ -26,6 +26,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-21-94',
+    date: '2026-12-21',
+    title: 'Trang trống, trang khách và bản in rõ ràng hơn',
+    prs: 'Rà soát giao diện 21/12 (đợt 2)',
+    items: [
+      { kind: 'Thay đổi', text: 'Mở thẻ kho, tem QR, các bản in khi chưa chọn đủ điều kiện giờ báo rõ "chưa chọn gì" kèm đường quay lại, không còn trang trắng.' },
+      { kind: 'Thay đổi', text: 'Trang khách (QR phòng, nhận phòng trước, khảo sát, nâng hạng, thanh toán, hoá đơn) mở bằng mã sai hoặc hết hạn: có logo, lời xin lỗi song ngữ và nút gọi hotline +84 792 932 666.' },
+      { kind: 'Thay đổi', text: 'Tiêu đề bản in xác nhận đặt phòng, folio, phiếu đăng ký, phiếu thu cọc, folio tạm tính, phiếu QR luôn song ngữ Việt / Anh.' },
+      { kind: 'Thay đổi', text: 'Màn hình bếp có tiêu đề, phiếu xếp lưới đều. Ô giờ spa tách giờ và số kỹ thuật viên trống (09:00 · 3 KTV). Chữ "Night Audit" đổi thành "Kiểm toán đêm", "Order không bàn" thành "Đơn mang đi / không gắn bàn", "Bill đã thanh toán" thành "Hóa đơn đã thanh toán".' },
+      { kind: 'Lưu ý', text: 'Quy tắc thuế: nút điền nhanh chỉ còn 2 ví dụ (mát-xa TTĐB 30%, chi hộ). Bấm chỉ điền sẵn ô, không tự áp dụng; kế toán vẫn phải kiểm tra và lưu.' },
+    ],
+  },
+  {
     id: '2026-12-21-93',
     date: '2026-12-21',
     title: 'Dễ đọc, dễ tìm hơn',

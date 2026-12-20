@@ -163,7 +163,7 @@ export function UserDialog({ user, positions, props }: { user: UserRow; position
                   <li key={a.propertyId} className="px-3 py-2">
                     <div className="font-medium">{a.propertyName}</div>
                     <div className="text-xs text-muted-foreground">{a.roles.length ? a.roles.map((r) => ROLE_VI[r] ?? r).join(', ') : 'Không có quyền tại cơ sở này'}</div>
-                    {a.perms.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{a.perms.map((c) => <Badge key={c} variant="outline" className="font-mono text-[10px]">{c}</Badge>)}</div>}
+                    {a.perms.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{a.perms.map((c) => <Badge key={c} variant="outline" className="font-mono text-xs">{c}</Badge>)}</div>}
                   </li>
                 ))}
               </ul>
@@ -236,7 +236,7 @@ export function PositionDialog({ cat, position, trigger }: { cat: PermCatalog; p
                   {perms.map((p) => (
                     <label key={p.code} className="flex cursor-pointer items-start gap-2 rounded px-1 py-1 hover:bg-muted">
                       <input type="checkbox" className="mt-1" checked={f.perms.includes(p.code)} onChange={() => togglePerm(p.code)} />
-                      <span>{p.label}{p.sensitive && <Badge variant="outline" className="ml-1 text-[10px]">nhạy cảm</Badge>}<span className="block font-mono text-[10px] text-muted-foreground">{p.code} · Smile: {p.smile}</span></span>
+                      <span>{p.label}{p.sensitive && <Badge variant="outline" className="ml-1 text-xs">nhạy cảm</Badge>}<span className="block font-mono text-xs text-muted-foreground">{p.code} · Smile: {p.smile}</span></span>
                     </label>
                   ))}
                 </div>

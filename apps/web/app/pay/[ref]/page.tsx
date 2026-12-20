@@ -2,6 +2,7 @@ import QRCode from 'qrcode';
 import { type PaymentRequest } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { BrandLogo, guestTheme, guestThemeStyle } from '@/components/pms/brand';
+import { GuestNotFound } from '@/components/pms/guest-not-found';
 import { LiveStatus } from './live-status';
 
 const BANKS: Record<string, string> = { '970422': 'MB Bank', '970436': 'Vietcombank', '970407': 'Techcombank', '970418': 'BIDV', '970416': 'ACB', '970432': 'VPBank' };
@@ -10,7 +11,7 @@ const BANKS: Record<string, string> = { '970422': 'MB Bank', '970436': 'Vietcomb
 export default async function PayPage(props: { params: Promise<{ ref: string }> }) {
   const params = await props.params;
   const req = await api<PaymentRequest>(`/payment-requests/${params.ref}`).catch(() => null);
-  if (!req) return <p className="text-destructive">Không tìm thấy yêu cầu thanh toán {params.ref}.</p>;
+  if (!req) return <GuestNotFound inMain title="Không tìm thấy yêu cầu thanh toán" titleEn="Payment request not found" message="Xin lỗi quý khách, mã thanh toán đã hết hạn hoặc chưa đúng. Vui lòng không chuyển khoản theo mã cũ và gọi lễ tân để nhận mã mới." messageEn="We are sorry, this payment code has expired or is not correct. Please do not transfer using an old code; call the front desk for a new one." />;
   const th = guestTheme(req.propertyId);
   const dim = th.light ? '' : 'opacity-80';
   const svg = await QRCode.toString(req.qrPayload, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0A4C4B' } });

@@ -68,7 +68,7 @@ export function DraftForm({ d, overwriteDays }: { d: DraftView; overwriteDays: n
     return r;
   };
   const sel = (k: 'zone' | 'category' | 'severity', opts: readonly string[], labels: Record<string, string>) => (
-    <select className={ui.input} value={f[k]} onChange={(e) => set(k, e.target.value)}>{opts.map((o) => <option key={o} value={o}>{labels[o]}</option>)}</select>
+    <select className={ui.input} aria-label={({ zone: 'Khu vực', category: 'Loại sự cố', severity: 'Mức độ' } as const)[k]} value={f[k]} onChange={(e) => set(k, e.target.value)}>{opts.map((o) => <option key={o} value={o}>{labels[o]}</option>)}</select>
   );
   return (
     <div className="space-y-4 text-sm">
@@ -96,7 +96,7 @@ export function DraftForm({ d, overwriteDays }: { d: DraftView; overwriteDays: n
         <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={f.ambulance} onChange={(e) => set('ambulance', e.target.checked)} /> Đã gọi cấp cứu 115</label>
         <div className="space-y-1">
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={f.police} onChange={(e) => set('police', e.target.checked)} /> Đã báo công an</label>
-          {f.police && <input className={ui.input} value={f.policeRef} onChange={(e) => set('policeRef', e.target.value)} placeholder="Đơn vị công an / số biên bản" maxLength={200} />}
+          {f.police && <input className={ui.input} value={f.policeRef} onChange={(e) => set('policeRef', e.target.value)} placeholder="Đơn vị công an / số biên bản" aria-label="Đơn vị công an / số biên bản" maxLength={200} />}
         </div>
       </fieldset>
 

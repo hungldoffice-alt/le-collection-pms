@@ -19,7 +19,7 @@ const zone = (z: string) => QA_ZONE_LABEL[z as QaZone] ?? z;
 export default async function QaAuditPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   const [me, a] = await Promise.all([api<Me>('/auth/me'), api<Detail>(`/qa/audits/${params.id}`).catch(() => null)]);
-  if (!a) return <EmptyState title="Không có lượt kiểm này" />;
+  if (!a) return <EmptyState heading title="Không tìm thấy lượt kiểm định" description="Lượt kiểm có thể đã bị xoá, hoặc bạn chưa được giao xem lượt kiểm của cơ sở này." action={<a href="/qa" className="underline">Về danh sách kiểm định</a>} />;
   const canEdit = a.status === 'DRAFT' && hasPermAt(me, 'QA.AUDIT', a.propertyId);
   return (
     <div className="max-w-5xl space-y-4">

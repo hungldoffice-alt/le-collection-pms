@@ -175,9 +175,9 @@ function LiveCamera({ onText, setStatus, onLocalFail }: Props) {
         <video ref={video} playsInline muted className="absolute inset-0 h-full w-full object-cover" />
         <div ref={guide} className="pointer-events-none absolute left-1/2 top-1/2 w-[86%] -translate-x-1/2 -translate-y-1/2 rounded-xl border-2 border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]" style={{ aspectRatio: String(f.aspect) }} aria-hidden>
           <div className="absolute inset-x-2 bottom-1 flex items-start justify-center border-t-2 border-dashed border-white/80" style={{ height: `${f.mrzBand * 100}%` }}>
-            <span className="mt-0.5 rounded bg-black/50 px-1.5 text-[11px] text-white">{doc === 'PASSPORT' ? '2 dòng chữ <<<' : 'mặt sau: 3 dòng chữ <<<'}</span>
+            <span className="mt-0.5 rounded bg-black/50 px-1.5 text-xs text-white">{doc === 'PASSPORT' ? '2 dòng chữ <<<' : 'mặt sau: 3 dòng chữ <<<'}</span>
           </div>
-          {doc === 'CARD' && <span className="absolute right-2 top-2 rounded bg-black/50 px-1.5 text-[11px] text-white">mã QR</span>}
+          {doc === 'CARD' && <span className="absolute right-2 top-2 rounded bg-black/50 px-1.5 text-xs text-white">mã QR</span>}
         </div>
         {ready && (caps.torch || caps.zoom) && (
           <div className="absolute right-2 top-2 flex gap-1">

@@ -23,7 +23,7 @@ type Target = { typeIds: string[]; from: string; to: string; price?: string; r?:
 function Badges({ r }: { r: SellRestrictionCell | null }) {
   if (!r) return null;
   return (
-    <span className="flex flex-wrap justify-center gap-0.5 text-[10px] font-medium leading-none">
+    <span className="flex flex-wrap justify-center gap-0.5 text-2xs font-medium leading-none">
       {r.closed && <span className="rounded bg-destructive px-1 py-0.5 text-destructive-foreground">Đóng</span>}
       {r.cta && <span className="rounded bg-warning/20 px-1 py-0.5 text-foreground">CTA</span>}
       {r.ctd && <span className="rounded bg-warning/20 px-1 py-0.5 text-foreground">CTD</span>}
@@ -67,7 +67,7 @@ export function RateGrid({ cal, canEdit }: { cal: RateCalendar; canEdit: boolean
                   const body = (
                     <>
                       <span className={cn('block text-base font-semibold tabular-nums', c.available === 0 && 'text-destructive')}>{c.available}</span>
-                      <span className={cn('block text-[11px] tabular-nums', c.seasonal ? 'text-foreground' : 'text-muted-foreground')}>{short(c.price)}</span>
+                      <span className={cn('block text-2xs tabular-nums', c.seasonal ? 'text-foreground' : 'text-muted-foreground')}>{short(c.price)}</span>
                       <Badges r={c.restriction} />
                     </>
                   );

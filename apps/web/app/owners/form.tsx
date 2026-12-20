@@ -59,9 +59,9 @@ export function OwnerContractForm({ pid, c }: { pid: string; c?: OwnerContract }
         <div className="text-xs text-muted-foreground">Khoảng cấm chủ tự ở (lễ, Tết, mùa cao điểm)</div>
         {black.map((b, i) => (
           <div key={i} className="flex flex-wrap items-center gap-2">
-            <DateInput className={ui.input} value={b.from} onChange={(e) => setBlack(black.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)))} />
+            <DateInput aria-label="Ngày chặn từ" className={ui.input} value={b.from} onChange={(e) => setBlack(black.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)))} />
             <span>đến</span>
-            <DateInput className={ui.input} value={b.to} onChange={(e) => setBlack(black.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))} />
+            <DateInput aria-label="Ngày chặn đến" className={ui.input} value={b.to} onChange={(e) => setBlack(black.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))} />
             <button type="button" className={ui.small} onClick={() => setBlack(black.filter((_, j) => j !== i))}>Bỏ</button>
           </div>
         ))}

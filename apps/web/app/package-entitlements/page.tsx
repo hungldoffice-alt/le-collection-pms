@@ -22,7 +22,7 @@ const VARIANT: Record<EntitlementStatus, 'info' | 'success' | 'secondary' | 'out
 const ROLES = ['ADMIN', 'MANAGER', 'FRONT_OFFICE', 'SPA', 'FNB', 'ACCOUNTANT'];
 
 /**
- * Phase 143: gói liên cơ sở (phòng ở cơ sở này + spa / ăn uống / đưa đón ở cơ sở anh em cùng công ty). Night Audit cơ sở bán sinh
+ * Phase 143: gói liên cơ sở (phòng ở cơ sở này + spa / ăn uống / đưa đón ở cơ sở anh em cùng công ty). Kiểm toán đêm cơ sở bán sinh
  * lượt dùng; cơ sở phục vụ ghi đã phục vụ thì doanh thu phần đó chuyển sang cơ sở phục vụ; quá hạn không dùng thì ở lại cơ sở bán.
  */
 export default async function PackageEntitlementsPage(
@@ -111,7 +111,7 @@ export default async function PackageEntitlementsPage(
           </div>
         </section>
       )}
-      <p className="text-2xs text-muted-foreground">Doanh thu chuyển là phần chưa thuế, chưa phí phục vụ của từng lượt. Bút toán quản trị: Nợ doanh thu cơ sở bán, Có cùng tài khoản cơ sở phục vụ (cùng bộ phận). Lượt quá hạn được Night Audit của cơ sở bán đánh dấu hết hạn.</p>
+      <p className="text-2xs text-muted-foreground">Doanh thu chuyển là phần chưa thuế, chưa phí phục vụ của từng lượt. Bút toán quản trị: Nợ doanh thu cơ sở bán, Có cùng tài khoản cơ sở phục vụ (cùng bộ phận). Lượt quá hạn được kiểm toán đêm của cơ sở bán đánh dấu hết hạn.</p>
     </div>
   );
 }

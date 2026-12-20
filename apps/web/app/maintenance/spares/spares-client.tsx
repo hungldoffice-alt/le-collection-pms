@@ -25,12 +25,12 @@ export function SparesEditor({ pid, assetId, items, current }: { pid: string; as
           <span>tối thiểu</span>
           <input className={cn(ui.input, 'w-20')} inputMode="numeric" value={r.min} onChange={(e) => setRows((x) => x.map((y, j) => (j === i ? { ...y, min: e.target.value.replace(/\D/g, '') } : y)))} />
           <span>{name(r.itemId)?.unit}</span>
-          <input className={cn(ui.input, 'w-56')} value={r.note} placeholder="Ghi chú (vd thay mỗi 250 giờ)" onChange={(e) => setRows((x) => x.map((y, j) => (j === i ? { ...y, note: e.target.value } : y)))} />
+          <input className={cn(ui.input, 'w-56')} value={r.note} placeholder="Ghi chú (vd thay mỗi 250 giờ)" aria-label="Ghi chú" onChange={(e) => setRows((x) => x.map((y, j) => (j === i ? { ...y, note: e.target.value } : y)))} />
           <button className={ui.small} onClick={() => setRows((x) => x.filter((_, j) => j !== i))}>Bỏ</button>
         </div>
       ))}
       <div className="flex flex-wrap items-center gap-2">
-        <input className={cn(ui.input, 'w-72')} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm mã hàng trong kho để thêm" />
+        <input className={cn(ui.input, 'w-72')} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm mã hàng trong kho để thêm" aria-label="Tìm mã hàng trong kho để thêm" />
         {found.map((i) => <button key={i.id} className={ui.small} onClick={() => { setRows((x) => [...x, { itemId: i.id, min: '1', note: '' }]); setQ(''); }}>{i.code} {i.name}</button>)}
       </div>
       <div className="flex items-center gap-2">
@@ -52,15 +52,15 @@ export function WarrantyForm({ pid, assetId, suppliers, w }: { pid: string; asse
   const opts = w.supplier && !suppliers.some((s) => s.id === w.supplier!.id) ? [w.supplier, ...suppliers] : suppliers;
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <select className={cn(ui.input, 'w-auto')} value={sup} onChange={(e) => setSup(e.target.value)}>
+      <select aria-label="Nhà cung cấp" className={cn(ui.input, 'w-auto')} value={sup} onChange={(e) => setSup(e.target.value)}>
         <option value="">Chưa chọn nhà cung cấp bảo hành</option>
         {opts.map((s) => <option key={s.id} value={s.id}>{s.code} {s.name}</option>)}
       </select>
       <span>phản hồi trong</span>
       <input className={cn(ui.input, 'w-20')} inputMode="numeric" value={sla} onChange={(e) => setSla(e.target.value.replace(/\D/g, ''))} placeholder="4" />
       <span>giờ, hết hạn</span>
-      <DateInput value={exp} onChange={(e) => setExp(e.target.value)} className={cn(ui.input, 'w-auto')} />
-      <input className={cn(ui.input, 'w-64')} value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Đầu mối (tên, số điện thoại kỹ thuật hãng)" />
+      <DateInput aria-label="Ngày hết hạn" value={exp} onChange={(e) => setExp(e.target.value)} className={cn(ui.input, 'w-auto')} />
+      <input className={cn(ui.input, 'w-64')} value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Đầu mối (tên, số điện thoại kỹ thuật hãng)" aria-label="Đầu mối (tên, số điện thoại kỹ thuật hãng)" />
       <button className={ui.primary} disabled={pending} onClick={() => start(async () => { const x = await setAssetWarranty(pid, assetId, { warrantySupplierId: sup || null, warrantySlaHours: sla ? Number(sla) : null, warrantyContact: contact.trim() || null, warrantyExpiresAt: exp || null }); setMsg(x.error ?? 'Đã lưu'); })}>Lưu bảo hành</button>
       {msg && <span className="text-xs text-muted-foreground">{msg}</span>}
     </div>

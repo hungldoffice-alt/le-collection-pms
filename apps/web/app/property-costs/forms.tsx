@@ -46,18 +46,18 @@ export function LeaseForm({ pid }: { pid: string }) {
   const [steps, setSteps] = useState<Step[]>([]);
   return (
     <div className="grid gap-2 sm:grid-cols-3">
-      <input className={ui.input} placeholder="Bên cho thuê" {...f.bind('lessor')} />
-      <input className={ui.input} placeholder="Số hợp đồng" {...f.bind('contractNo')} />
-      <input className={ui.input} placeholder="Tiền thuê / tháng (VND)" inputMode="numeric" {...f.bind('monthlyRent')} />
+      <input className={ui.input} placeholder="Bên cho thuê" aria-label="Bên cho thuê" {...f.bind('lessor')} />
+      <input className={ui.input} placeholder="Số hợp đồng" aria-label="Số hợp đồng" {...f.bind('contractNo')} />
+      <input className={ui.input} placeholder="Tiền thuê / tháng (VND)" aria-label="Tiền thuê / tháng (VND)" inputMode="numeric" {...f.bind('monthlyRent')} />
       <label className="text-xs">Bắt đầu<DateInput className={ui.input} {...f.bind('startDate')} /></label>
       <label className="text-xs">Hết hạn<DateInput className={ui.input} {...f.bind('endDate')} /></label>
       <label className="text-xs">Miễn tiền thuê đến (nếu có)<DateInput className={ui.input} {...f.bind('rentFreeUntil')} /></label>
-      <input className={ui.input} placeholder="Tăng giá đều % (vd 5)" inputMode="decimal" {...f.bind('escalationPct')} disabled={steps.length > 0} title={steps.length ? 'Đã khai bậc tăng giá riêng' : undefined} />
-      <input className={ui.input} placeholder="Tăng mỗi bao nhiêu tháng" inputMode="numeric" {...f.bind('escalationEveryMonths')} disabled={steps.length > 0} />
+      <input className={ui.input} placeholder="Tăng giá đều % (vd 5)" aria-label="Tăng giá đều %" inputMode="decimal" {...f.bind('escalationPct')} disabled={steps.length > 0} title={steps.length ? 'Đã khai bậc tăng giá riêng' : undefined} />
+      <input className={ui.input} placeholder="Tăng mỗi bao nhiêu tháng" aria-label="Tăng mỗi bao nhiêu tháng" inputMode="numeric" {...f.bind('escalationEveryMonths')} disabled={steps.length > 0} />
       <div className="sm:row-span-2"><StepRows rows={steps} onChange={setSteps} /></div>
-      <input className={ui.input} placeholder="% doanh thu trả thêm (vd 2)" inputMode="decimal" {...f.bind('revenueSharePct')} />
-      <input className={ui.input} placeholder="Doanh thu tháng miễn tính % (VND)" inputMode="numeric" {...f.bind('revenueShareThreshold')} />
-      <input className={ui.input} placeholder="Tiền cọc (VND)" inputMode="numeric" {...f.bind('depositAmount')} />
+      <input className={ui.input} placeholder="% doanh thu trả thêm (vd 2)" aria-label="% doanh thu trả thêm" inputMode="decimal" {...f.bind('revenueSharePct')} />
+      <input className={ui.input} placeholder="Doanh thu tháng miễn tính % (VND)" aria-label="Doanh thu tháng miễn tính % (VND)" inputMode="numeric" {...f.bind('revenueShareThreshold')} />
+      <input className={ui.input} placeholder="Tiền cọc (VND)" aria-label="Tiền cọc (VND)" inputMode="numeric" {...f.bind('depositAmount')} />
       <label className="text-xs">Ngày đặt cọc<DateInput className={ui.input} {...f.bind('depositPaidOn')} /></label>
       <Submit label="Thêm hợp đồng thuê" onRun={async () => {
         const { escalationPct, escalationEveryMonths, revenueSharePct, ...rest } = f.v;
@@ -81,11 +81,11 @@ export function ReadingForm({ pid }: { pid: string }) {
   return (
     <div className="flex flex-wrap items-end gap-2">
       <select aria-label="Loại đồng hồ" className={cn(ui.input, 'w-28')} {...f.bind('meter')}><option value="ELECTRIC">Điện</option><option value="WATER">Nước</option><option value="GAS">Gas</option><option value="FUEL">Dầu (máy phát, lò hơi)</option></select>
-      <input className={cn(ui.input, 'w-28')} placeholder="Mã đồng hồ" {...f.bind('meterCode')} />
+      <input className={cn(ui.input, 'w-28')} placeholder="Mã đồng hồ" aria-label="Mã đồng hồ" {...f.bind('meterCode')} />
       {f.v.meter === 'ELECTRIC' && <select className={cn(ui.input, 'w-40')} aria-label="Biểu giá (công tơ 3 giá)" {...f.bind('tariffWindow')}><option value="">Tổng (1 giá)</option><option value="OFF_PEAK">Thấp điểm</option><option value="STANDARD">Bình thường</option><option value="PEAK">Cao điểm</option></select>}
-      <DateInput className={cn(ui.input, 'w-40')} {...f.bind('readingDate')} />
-      <input className={cn(ui.input, 'w-32')} placeholder="Chỉ số" inputMode="decimal" {...f.bind('reading')} />
-      <input className={cn(ui.input, 'w-32')} placeholder="Đơn giá (VND)" inputMode="numeric" {...f.bind('unitCost')} />
+      <DateInput aria-label="Ngày đọc chỉ số" className={cn(ui.input, 'w-40')} {...f.bind('readingDate')} />
+      <input className={cn(ui.input, 'w-32')} placeholder="Chỉ số" aria-label="Chỉ số" inputMode="decimal" {...f.bind('reading')} />
+      <input className={cn(ui.input, 'w-32')} placeholder="Đơn giá (VND)" aria-label="Đơn giá (VND)" inputMode="numeric" {...f.bind('unitCost')} />
       <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={reset} onChange={(e) => setReset(e.target.checked)} />Đồng hồ mới</label>
       <Submit label="Ghi chỉ số" onRun={async () => { const r = await addReading(pid, { ...clean({ ...f.v, meterCode: f.v.meterCode.toUpperCase(), tariffWindow: f.v.meter === 'ELECTRIC' ? f.v.tariffWindow : '' }), meterReset: reset || undefined }); if (!r.error) f.reset(); return r; }} />
     </div>
@@ -98,9 +98,9 @@ export function InterCompanyForm({ props }: { props: { id: string; name: string 
     <div className="flex flex-wrap items-end gap-2">
       <label className="text-xs">Cơ sở cung cấp<select className={ui.input} {...f.bind('fromPropertyId')}>{props.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       <label className="text-xs">Cơ sở nhận<select className={ui.input} {...f.bind('toPropertyId')}>{props.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-      <DateInput className={cn(ui.input, 'w-40')} {...f.bind('postingDate')} />
-      <input className={cn(ui.input, 'w-36')} placeholder="Số tiền (VND)" inputMode="numeric" {...f.bind('amount')} />
-      <input className={cn(ui.input, 'w-64')} placeholder="Nội dung, vd Giặt là tháng 12" {...f.bind('description')} />
+      <DateInput aria-label="Ngày hạch toán" className={cn(ui.input, 'w-40')} {...f.bind('postingDate')} />
+      <input className={cn(ui.input, 'w-36')} placeholder="Số tiền (VND)" aria-label="Số tiền (VND)" inputMode="numeric" {...f.bind('amount')} />
+      <input className={cn(ui.input, 'w-64')} placeholder="Nội dung, vd Giặt là tháng 12" aria-label="Nội dung" {...f.bind('description')} />
       <Submit label="Ghi phân bổ nội bộ" onRun={async () => { const r = await addInterCompany(clean(f.v)); if (!r.error) f.reset(); return r; }} />
     </div>
   );
@@ -111,7 +111,7 @@ export function AckAlert({ id }: { id: string }) {
   const [note, setNote] = useState('');
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <input className={cn(ui.input, 'w-64')} placeholder="Kết quả kiểm tra (rò rỉ, hỏng van...)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <input className={cn(ui.input, 'w-64')} placeholder="Kết quả kiểm tra (rò rỉ, hỏng van...)" aria-label="Kết quả kiểm tra (rò rỉ, hỏng van...)" value={note} onChange={(e) => setNote(e.target.value)} />
       <Submit label="Đã kiểm tra" onRun={() => (note.trim().length < 3 ? Promise.resolve({ error: 'Ghi kết quả kiểm tra (ít nhất 3 ký tự)' }) : ackUtilityAlert(id, note.trim()))} />
     </div>
   );

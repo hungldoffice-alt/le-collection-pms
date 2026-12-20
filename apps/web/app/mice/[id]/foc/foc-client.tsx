@@ -20,7 +20,7 @@ export function GrantForm({ eventId, rooms, businessDate, available }: { eventId
   return (
     <div className="space-y-2 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <select className={cn(ui.input, 'w-auto')} value={roomId} onChange={(e) => { setRoomId(e.target.value); setNights([]); }}>
+        <select aria-label="Phòng" className={cn(ui.input, 'w-auto')} value={roomId} onChange={(e) => { setRoomId(e.target.value); setNights([]); }}>
           {rooms.map((x) => <option key={x.id} value={x.id}>{x.reservation} · phòng {x.room} ({fmtDate(x.checkIn)} đến {fmtDate(x.checkOut)})</option>)}
         </select>
         {options.map((d) => (
@@ -28,7 +28,7 @@ export function GrantForm({ eventId, rooms, businessDate, available }: { eventId
             <input type="checkbox" checked={nights.includes(d)} onChange={() => toggle(d)} />đêm {fmtDate(d)}
           </label>
         ))}
-        {r && !options.length && <span className="text-muted-foreground">Phòng này không còn đêm nào chưa qua Night Audit.</span>}
+        {r && !options.length && <span className="text-muted-foreground">Phòng này không còn đêm nào chưa qua kiểm toán đêm.</span>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <input className={cn(ui.input, 'w-80')} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do (vd FOC hợp đồng 1/15 cho trưởng đoàn)" />
@@ -46,7 +46,7 @@ export function RevokeButton({ eventId, grantId }: { eventId: string; grantId: s
   const [pending, start] = useTransition();
   return (
     <span className="inline-flex items-center gap-1">
-      <input className="w-40 rounded-md border border-border px-2 py-1 text-xs" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do thu hồi" />
+      <input className="w-40 rounded-md border border-border px-2 py-1 text-xs" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do thu hồi" aria-label="Lý do thu hồi" />
       <button className={ui.small} disabled={pending || reason.trim().length < 5} onClick={() => start(async () => { const x = await revokeFoc(eventId, grantId, reason.trim()); setMsg(x.error ?? ''); })}>Thu hồi</button>
       {msg && <span className="text-xs text-destructive">{msg}</span>}
     </span>

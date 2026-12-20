@@ -7,7 +7,7 @@ import { PrintDocument } from '@/components/pms/print-document';
 import { PrintLangSwitch } from '@/components/pms/print-lang';
 import { guestOrigin, qrSvg } from '@/lib/guest-origin';
 
-export const metadata: Metadata = { title: 'In-room service QR · Le Collection', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: `${L('vi', 'stayPassTitle')} / ${L('en', 'stayPassTitle')} · Le Collection`, robots: { index: false, follow: false } };
 const ERR_403 = 'Bạn không có quyền xem QR của đặt phòng này.'; // i18n-ok: thông báo cho nhân viên
 const ERR_NONE = 'Đặt phòng chưa có QR dịch vụ phòng còn hiệu lực (cấp khi nhận phòng).'; // i18n-ok
 
@@ -31,7 +31,8 @@ export default async function StayPassPage(
   const lang: PrintLangMode = parsePrintLang(searchParams.lang, 'both');
   const origin = await guestOrigin();
   const cards = await Promise.all(active.map(async (p) => ({ ...p, svg: await qrSvg(origin + p.path!) })));
-  const title = lang === 'en' ? { title: L('en', 'stayPassTitle') } : { title: L('vi', 'stayPassTitle'), titleEn: lang === 'both' ? L('en', 'stayPassTitle') : undefined };
+  // Tiêu đề bản in luôn song ngữ Việt / Anh (rà UX 21/12), phần thân theo ngôn ngữ đã chọn
+  const title = { title: L('vi', 'stayPassTitle'), titleEn: L('en', 'stayPassTitle') };
   return (
     <PrintDocument lang={lang} propertyId={r.property.id} {...title} docNo={r.code} date={r.checkIn} actions={<PrintLangSwitch base={`/reservations/${r.id}/stay-pass`} lang={lang} />}>
       <div className="grid gap-6 sm:grid-cols-2 print:grid-cols-2">

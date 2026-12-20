@@ -169,7 +169,7 @@ export function InboxBell({ propertyIds }: { propertyIds: string[] }) {
     <DropdownMenu onOpenChange={(o) => o && load()}>
       <DropdownMenuTrigger className={cn(btn, 'relative w-9 justify-center px-0')} aria-label={total ? `Việc cần làm: ${total}` : 'Việc cần làm'}>
         <Bell className="size-[18px]" />
-        {total > 0 && <span className={cn('absolute right-0.5 top-0.5 min-w-[1.1rem] rounded-full px-1 text-center text-[0.7rem] font-semibold leading-[1.1rem] text-white tabular-nums', urgent ? 'bg-destructive' : 'bg-brand-secondary')}>{total > 99 ? '99+' : total}</span>}
+        {total > 0 && <span className={cn('absolute right-0.5 top-0.5 min-w-[1.25rem] rounded-full px-1 text-center text-2xs font-semibold leading-[1.25rem] text-white tabular-nums', urgent ? 'bg-destructive' : 'bg-brand-secondary')}>{total > 99 ? '99+' : total}</span>}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80">
         <DropdownMenuLabel>Việc cần làm</DropdownMenuLabel>
@@ -489,7 +489,7 @@ export function CommandPalette({ me, propertyId, searchIn }: { me: Access; prope
       <button type="button" onClick={() => setOpen(true)} className={cn(btn, 'w-11 justify-center px-0 lg:w-72 lg:justify-start lg:border lg:border-border lg:bg-secondary lg:px-3 lg:text-muted-foreground')} aria-label="Tìm đặt phòng, khách hoặc đi tới màn hình (Ctrl K)">
         <Search className="size-[18px] shrink-0 lg:size-4" />
         <span className="hidden flex-1 truncate whitespace-nowrap text-left lg:inline">Tìm đặt phòng, khách, đi tới…</span>
-        <kbd className="hidden rounded border border-border bg-card px-1.5 font-sans text-[0.65rem] lg:inline">Ctrl K</kbd>
+        <kbd className="hidden rounded border border-border bg-card px-1.5 font-sans text-2xs lg:inline">Ctrl K</kbd>
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
@@ -610,7 +610,7 @@ export function CommandPalette({ me, propertyId, searchIn }: { me: Access; prope
                           <>
                             <span className="flex min-w-0 items-center gap-2">
                               <span className="truncate"><Mark text={c.label} q={term} /></span>
-                              {h?.vip && <span className="shrink-0 rounded-full bg-brand-gold/25 px-1.5 text-[0.65rem] font-semibold">VIP {h.vip}</span>}
+                              {h?.vip && <span className="shrink-0 rounded-full bg-brand-gold/25 px-1.5 text-2xs font-semibold">VIP {h.vip}</span>}
                             </span>
                             {c.hint && <span className="block truncate text-xs text-muted-foreground">{c.hint}</span>}
                           </>
