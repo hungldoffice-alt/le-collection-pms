@@ -26,7 +26,7 @@ export default async function NoShowRiskPage(props0: { searchParams: Promise<{ p
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader
-        title="Rủi ro không đến"
+        title="Khách có thể không đến"
         description={`Điểm tính từ: bảo đảm thanh toán (trả trước, cọc, công nợ đại lý), kênh đặt, đặt trước bao lâu, số lần không đến trước đây, đã xác nhận lại chưa. Từ ${risk.cuts.medium} điểm là vừa, từ ${risk.cuts.high} điểm là cao. Khách rủi ro cao đến trong 2 ngày tới được đưa vào danh sách cần gọi xác nhận lại.`}
       />
       <form className="flex flex-wrap items-center gap-2 text-sm">

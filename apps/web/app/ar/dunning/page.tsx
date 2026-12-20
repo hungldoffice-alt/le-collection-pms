@@ -34,7 +34,7 @@ export default async function DunningPage() {
   return (
     <div className="max-w-6xl space-y-6">
       <Link href="/ar" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Công nợ phải thu</Link>
-      <PageHeader title="Tuổi nợ và nhắc nợ" description={`Tính đến ${fmtDate(aging.asOf)}. Hệ thống tự gửi sao kê qua email nhận sao kê của đối tác 3 ngày trước hạn, khi quá hạn 1 ngày và 15 ngày (mỗi hoá đơn mỗi mốc một lần). Đối tác còn hoá đơn quá hạn trên ${holds.holdDays} ngày bị khoá tín dụng: không chuyển thêm công nợ, không nhận đặt phòng trả sau cho đến khi thu đủ phần quá hạn, hoặc quản trị hệ thống cho vượt có thời hạn.`} />
+      <PageHeader title="Tuổi nợ, nhắc nợ" description={`Tính đến ${fmtDate(aging.asOf)}. Hệ thống tự gửi sao kê qua email nhận sao kê của đối tác 3 ngày trước hạn, khi quá hạn 1 ngày và 15 ngày (mỗi hoá đơn mỗi mốc một lần). Đối tác còn hoá đơn quá hạn trên ${holds.holdDays} ngày bị khoá tín dụng: không chuyển thêm công nợ, không nhận đặt phòng trả sau cho đến khi thu đủ phần quá hạn, hoặc quản trị hệ thống cho vượt có thời hạn.`} />
       {canRun && <RunDunning />}
 
       <section className="space-y-2">

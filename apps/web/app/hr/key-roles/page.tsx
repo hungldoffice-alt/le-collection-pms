@@ -38,7 +38,7 @@ export default async function KeyRolesPage(props0: { searchParams: Promise<{ vie
   const soon = cells.flatMap((c) => c.people).filter((x) => x.expiresSoon).length;
   return (
     <div className="max-w-6xl space-y-5">
-      <PageHeader title="Vị trí then chốt và quyền thay" description="Kế toán trưởng, kiểm toán đêm, trưởng buồng phòng, trưởng kỹ thuật và trưởng xưởng cần một người phụ trách và ít nhất một người dự phòng đã được đào tạo hoặc chứng nhận. Thiếu người dự phòng là điểm hỏng đơn lẻ, được báo hằng tháng và đưa vào sổ rủi ro. Khi ai đó vắng, giao quyền thay có thời hạn thay vì cho mượn tài khoản." actions={<Link href="/hr" className="rounded-md border border-border px-3 py-1.5 text-sm">Về nhân sự</Link>} />
+      <PageHeader title="Vị trí then chốt, quyền thay" description="Kế toán trưởng, kiểm toán đêm, trưởng buồng phòng, trưởng kỹ thuật và trưởng xưởng cần một người phụ trách và ít nhất một người dự phòng đã được đào tạo hoặc chứng nhận. Thiếu người dự phòng là điểm hỏng đơn lẻ, được báo hằng tháng và đưa vào sổ rủi ro. Khi ai đó vắng, giao quyền thay có thời hạn thay vì cho mượn tài khoản." actions={<Link href="/hr" className="rounded-md border border-border px-3 py-1.5 text-sm">Về nhân sự</Link>} />
       {matrix && (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

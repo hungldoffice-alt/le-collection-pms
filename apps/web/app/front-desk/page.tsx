@@ -53,7 +53,7 @@ export default async function FrontDesk(
   return (
     <div className="space-y-4 pb-24 sm:pb-0">
       <PageHeader
-        title="Lễ tân"
+        title="Quầy lễ tân"
         meta={<>Ngày kinh doanh {dmy(m.businessDate)}{!isToday && <> · đang xem {weekday(m.date)} {dmy(m.date)}</>}</>}
         actions={
           <>

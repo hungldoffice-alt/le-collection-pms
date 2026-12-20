@@ -31,7 +31,7 @@ export default async function GuestServicesPage(
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Dịch vụ khách" meta={`${prop.name} · ngày kinh doanh ${dmy(prop.businessDate)}`} />
+      <PageHeader title="Dịch vụ khách, đồ thất lạc" meta={`${prop.name} · ngày kinh doanh ${dmy(prop.businessDate)}`} />
       <PropertyChips items={allowed} active={prop.id} href={(id) => href(tab, id)} />
       <LinkTabs items={TABS.map(([k, label]) => ({ key: k, label, href: href(k) }))} active={tab} />
       {tab === 'tasks' ? <Tasks pid={prop.id} /> : <Lost pid={prop.id} status={searchParams.status} q={searchParams.q} isManager={isManager} canSafe={hasPermAt(me, 'HK.LOSTFOUND.SAFE', prop.id)} names={Object.fromEntries(props.map((p) => [p.id, p.name]))} />}

@@ -36,7 +36,7 @@ export default async function PositionsPage(props: { searchParams: Promise<SP> }
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Chức danh và phân quyền"
+        title="Chức danh, phân quyền"
         description="Chức danh quyết định màn hình được mở (vai trò hệ thống) và từng thao tác được làm (quyền chi tiết). Gán chức danh cho tài khoản theo từng cơ sở ở trang Tài khoản."
         actions={
           canEdit ? (

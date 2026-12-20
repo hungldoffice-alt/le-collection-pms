@@ -20,7 +20,7 @@ export default async function NightAuditPage(props: { searchParams: Promise<{ pr
   return (
     <div className="space-y-6">
       <div className="space-y-3">
-        <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Night Audit</h1>
+        <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Kiểm toán đêm</h1>
         <PropertyChips items={properties} active={pid} href={(id) => `/night-audit?property=${id}`} />
       </div>
 

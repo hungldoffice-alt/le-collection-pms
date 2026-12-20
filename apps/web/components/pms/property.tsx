@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { shortFromId, UNIT_BRANDS } from '@lc/shared';
 import { cn } from '@/lib/utils';
+import { ChipsGate } from './chips-gate';
 
 /**
  * Màu nhận diện từng cơ sở theo quy chuẩn thương hiệu 1.0: dùng nhất quán ở chip lọc, chấm màu, viền trái thẻ, cột lịch phòng.
@@ -65,7 +66,9 @@ export function PropertyTag({ id, full, className }: { id: string; full?: boolea
 
 /** Chip lọc theo cơ sở (Link): cao 44px trên cảm ứng, đang chọn = nền màu cơ sở. Cuộn ngang trên điện thoại. */
 export function PropertyChips({ items, active, href }: { items: { id: string; name: string }[]; active?: string; href: (id: string) => string }) {
+  const sample = items[0] ? href(items[0].id) : '';
   return (
+    <ChipsGate viaProperty={/[?&]property=/.test(sample)}>
     <nav aria-label="Chọn cơ sở" className="-mx-4 flex overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
       <div className="inline-flex gap-1 rounded-full bg-secondary p-1">
       {items.map((p) => {
@@ -89,5 +92,6 @@ export function PropertyChips({ items, active, href }: { items: { id: string; na
       })}
       </div>
     </nav>
+    </ChipsGate>
   );
 }

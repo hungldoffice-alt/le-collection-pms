@@ -53,7 +53,7 @@ export default async function StatutoryCalendarPage(props0: { searchParams: Prom
   return (
     <div className="max-w-6xl space-y-5">
       <PageHeader
-        title="Lịch nghĩa vụ thuế, BHXH, báo cáo"
+        title="Lịch nộp thuế, BHXH, báo cáo"
         description={`Hạn nộp tờ khai, nộp tiền, báo cáo tài chính theo từng pháp nhân, từ ${fmtDate(cal.from)} đến ${fmtDate(cal.to)}. Hạn rơi vào thứ Bảy, Chủ nhật hoặc ngày lễ đã được dời sang ngày làm việc kế tiếp. Máy nhắc trước 30, 15, 3 ngày và đúng ngày hạn.`}
         actions={<RunButton />}
       />

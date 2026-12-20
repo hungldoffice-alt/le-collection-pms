@@ -76,7 +76,7 @@ export default async function LinenParPage(
     <div className="max-w-6xl space-y-5">
       <Link href={`/hk/linen?property=${pid}`} className="inline-flex h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Giao nhận đồ vải</Link>
       <PageHeader
-        title="Tồn, định mức và vòng đời đồ vải"
+        title="Tồn, định mức đồ vải"
         description={`Đồ vải chung cho cả chuỗi. Định mức tính bằng số lượt đủ thay cho toàn bộ phòng: 3 lượt là một lượt trên giường, một lượt ở xưởng, một lượt trong kho. Dưới ${ov.alertLabel} thì máy báo mua thêm.`}
         actions={isMgr ? <ParCheckButton /> : undefined}
       />

@@ -57,7 +57,7 @@ export default async function TaxProvisionPage(props0: { searchParams: Promise<{
   return (
     <div className="max-w-6xl space-y-5">
       <PageHeader
-        title="Dự phòng thuế GTGT và TNDN"
+        title="Dự phòng thuế GTGT, TNDN"
         description={`Năm tài chính ${v.fiscalYear} (${fmtDate(v.from)} – ${fmtDate(v.to)}), số liệu đến ${fmtDate(v.asOf)} theo sổ cái. Kỳ chưa nộp được giữ tiền trong dự báo dòng tiền 13 tuần đúng hạn nộp; máy nhắc chuẩn bị tiền ${v.alertDays} ngày trước hạn.`}
         actions={isManager ? <RunFunding /> : undefined}
       />
