@@ -56,6 +56,23 @@ export const headerBg = (id?: string | null) => {
   return contrastRatio(bg, '#FFFFFF') >= 4.5 ? bg : BRAND_COLORS.teal;
 };
 
+/**
+ * Bảng màu đầu trang khách (/stay, /pay, /book) theo quy chuẩn 2.0 của từng đơn vị, kèm màu quầng sáng (cặp màu vòm cùng tông).
+ * light = nền sáng (Le Harmony: Kem, chữ San hô trầm); còn lại nền đậm chữ trắng.
+ * Dòng San hô (Le Boutique, Villa Jardin): nền San hô trầm #A8442C vì chữ trắng trên San hô #F2795B chỉ 2,7 : 1; quầng San hô #F2795B / #F48A6F.
+ */
+export interface GuestTheme { base: string; glow1: string; glow2: string; light: boolean; text: string; logo: 'onDark' | 'light' }
+export const guestTheme = (id?: string | null): GuestTheme => {
+  const u = id ? UNIT_BRANDS[id] : undefined;
+  if (u?.family === 'FOREST') return { base: u.bg, glow1: '#244C38', glow2: '#E2BE6A', light: false, text: '#FFFFFF', logo: 'onDark' };
+  if (u?.family === 'CORAL') return { base: '#A8442C', glow1: '#F2795B', glow2: '#F48A6F', light: false, text: '#FFFFFF', logo: 'onDark' };
+  if (u?.family === 'CREAM_CORAL') return { base: u.bg, glow1: '#EEDCC6', glow2: '#F2795B', light: true, text: u.text, logo: 'onDark' };
+  return { base: BRAND_COLORS.teal, glow1: '#11605E', glow2: '#D9603F', light: false, text: '#FFFFFF', logo: 'onDark' };
+};
+/** Biến CSS cho .lc-aura theo bảng màu đơn vị */
+export const guestThemeStyle = (t: GuestTheme): React.CSSProperties =>
+  ({ backgroundColor: t.base, color: t.text, '--aura-1': t.glow1, '--aura-2': t.glow2 } as React.CSSProperties);
+
 export type MarkTone = 'tri' | 'tri-on-teal' | 'gold-on-teal' | 'white-on-teal' | 'teal' | 'gold' | 'white' | 'gold-on-black';
 const TONES: Record<MarkTone, { tile: string | null; loop: string; left: string; right: string }> = {
   tri: { tile: null, ...TRI_COLOR_MARK.light },

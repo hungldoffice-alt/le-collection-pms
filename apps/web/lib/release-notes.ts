@@ -34,6 +34,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { kind: 'Thay đổi', text: 'Trang khách quét QR trong phòng làm mới: đầu trang màu teal có khung vòm, thanh "Đêm thứ mấy" của kỳ lưu trú, ô yêu cầu nhanh hiện lần lượt, trạng thái yêu cầu có chấm nhấp nháy khi đang xử lý.', roles: [FO, HK, MG] },
       { kind: 'Thay đổi', text: 'Trang đặt phòng online: ô tìm phòng nổi trên ảnh cơ sở, 3 bước đặt phòng, thẻ hạng phòng rõ hơn trên điện thoại, vòng đếm ngược thời gian giữ phòng.', roles: [FO, SA, MG] },
       { kind: 'Thay đổi', text: 'Màn hình VietQR cho khách: viền mã QR chuyển màu khi đang chờ tiền, vòng đếm ngược hạn mã, nút chép nội dung chuyển khoản, dấu tích hiện ra ngay khi ngân hàng báo đã nhận tiền.', roles: [FO, AC, MG] },
+      { kind: 'Thay đổi', text: 'Trang khách quét QR, màn hình VietQR và trang đặt phòng tô theo bảng màu chuẩn của từng cơ sở: Villa Jardin và Le Boutique San hô, Le Harmony nền Kem chữ San hô, Le Garden và Le Lodge Xanh rừng. Logo dùng bản nền trong suốt, không còn ô vuông.', roles: [FO, MG] },
       { kind: 'Thay đổi', text: 'Trang đăng nhập và trang tổng quan: bố cục mới, số liệu chạy lên khi mở trang, thẻ nhấc nhẹ khi rê chuột. Máy bật "giảm chuyển động" thì mọi hiệu ứng tự tắt.' },
     ],
   },

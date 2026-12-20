@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { BrandLogo, hasOwnLogo, headerBg } from '@/components/pms/brand';
+import { BrandLogo, guestTheme, guestThemeStyle, hasOwnLogo } from '@/components/pms/brand';
 import { cn } from '@/lib/utils';
 import { Reveal } from '@/components/pms/motion';
 import { sendFeedback, sendRequest } from './actions';
@@ -101,31 +101,34 @@ export function StayClient({ token, initial }: { token: string; initial: Concier
   }, [toast]);
 
   const presets = initial.presets;
+  // Bảng màu theo đơn vị (quy chuẩn 2.0); nền sáng (Le Harmony) giữ chữ đậm đủ tương phản, không làm mờ
+  const th = guestTheme(initial.property.id);
+  const dim = th.light ? '' : 'opacity-80';
   const label = (code: string | null) => presets.find((p) => p.code === code)?.[lang] ?? code ?? '';
 
   return (
     <div lang={lang} className="mx-auto min-h-dvh max-w-md bg-background pb-[env(safe-area-inset-bottom)]">
-      <header className="lc-aura rounded-b-[2rem] px-5 pb-8 pt-[calc(1rem+env(safe-area-inset-top))] text-white" style={{ backgroundColor: headerBg(initial.property.id) }}>
+      <header className="lc-aura rounded-b-[2rem] px-5 pb-8 pt-[calc(1rem+env(safe-area-inset-top))]" style={guestThemeStyle(th)}>
         <span className="lc-arch -right-10 top-14 h-56 w-40" aria-hidden />
         <span className="lc-arch -right-2 top-24 h-44 w-24" aria-hidden />
         <div className="flex items-center justify-between gap-3">
-          <p className="flex min-w-0 items-center gap-2 text-sm text-white/80">
+          <p className={cn('flex min-w-0 items-center gap-2 text-sm', dim)}>
             <BrandLogo variant="onDark" propertyId={initial.property.id} name={initial.property.name} className="w-24 shrink-0 rounded-none" />
             {!hasOwnLogo(initial.property.id) && <span className="truncate">{initial.property.name}</span>}
           </p>
           <div role="group" aria-label="Language" className="lc-glass flex shrink-0 rounded-full p-0.5 text-xs font-medium">
             {(['vi', 'en'] as const).map((l) => (
-              <button key={l} type="button" onClick={() => switchLang(l)} aria-pressed={lang === l} className={cn('h-11 min-w-11 rounded-full px-3 transition-colors', lang === l ? 'bg-white text-primary shadow-sm' : 'text-white/85 hover:text-white')}>
+              <button key={l} type="button" onClick={() => switchLang(l)} aria-pressed={lang === l} className={cn('h-11 min-w-11 rounded-full px-3 transition-colors', lang === l ? 'bg-white text-primary shadow-sm' : cn(dim, 'hover:opacity-100'))}>
                 {l === 'vi' ? 'Tiếng Việt' : 'English'}
               </button>
             ))}
           </div>
         </div>
-        <p className="lc-rise mt-7 text-xs font-medium uppercase tracking-[0.18em] text-white/70" style={{ '--i': 0 } as React.CSSProperties}>{t.welcome}</p>
+        <p className={cn('lc-rise mt-7 text-xs font-medium uppercase tracking-[0.18em]', dim)} style={{ '--i': 0 } as React.CSSProperties}>{t.welcome}</p>
         <h1 className="lc-rise mt-1 font-display text-4xl font-semibold leading-tight" style={{ '--i': 1 } as React.CSSProperties}>
           {t.room} {initial.room.number}
         </h1>
-        <p className="lc-rise mt-1 text-sm text-white/75" style={{ '--i': 2 } as React.CSSProperties}>{initial.room.type}</p>
+        <p className={cn('lc-rise mt-1 text-sm', dim)} style={{ '--i': 2 } as React.CSSProperties}>{initial.room.type}</p>
         {initial.stay && <StayProgress stay={initial.stay} businessDate={initial.businessDate} lang={lang} />}
       </header>
 
@@ -361,7 +364,7 @@ function StayProgress({ stay, businessDate, lang }: { stay: NonNullable<Concierg
         <span>{dmy(stay.checkIn, lang)} – {dmy(stay.checkOut, lang)}</span>
         <span className="shrink-0 font-semibold">{stay.departsToday ? t.departsToday : t.dayOf(day, stay.nights)}</span>
       </div>
-      <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/15" role="progressbar" aria-valuemin={1} aria-valuemax={stay.nights} aria-valuenow={day} aria-label={t.nights(stay.nights)}>
+      <div className="mt-2.5 h-1.5 overflow-hidden rounded-full [background-color:color-mix(in_srgb,currentColor_15%,transparent)]" role="progressbar" aria-valuemin={1} aria-valuemax={stay.nights} aria-valuenow={day} aria-label={t.nights(stay.nights)}>
         <div className="h-full rounded-full bg-gradient-to-r from-[#E2BE6A] to-[#F2795B] transition-[width] duration-1000" style={{ width: `${pct}%` }} />
       </div>
     </div>
