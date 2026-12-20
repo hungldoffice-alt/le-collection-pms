@@ -26,6 +26,15 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-84',
+    date: '2026-12-20',
+    title: 'Logo liền mạch trên nền màu',
+    prs: 'Logo nền trong suốt',
+    items: [
+      { kind: 'Thay đổi', text: 'Trang đăng nhập, màn hình VietQR, trang khách và trang khảo sát: logo hoà vào nền, không còn ô vuông mờ phía sau.' },
+    ],
+  },
+  {
     id: '2026-12-12-83',
     date: '2026-12-20',
     title: 'Giao diện mới có chuyển động',

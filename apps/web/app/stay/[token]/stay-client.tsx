@@ -110,7 +110,7 @@ export function StayClient({ token, initial }: { token: string; initial: Concier
         <span className="lc-arch -right-2 top-24 h-44 w-24" aria-hidden />
         <div className="flex items-center justify-between gap-3">
           <p className="flex min-w-0 items-center gap-2 text-sm text-white/80">
-            <BrandLogo propertyId={initial.property.id} name={initial.property.name} className="w-24 shrink-0 rounded-none" />
+            <BrandLogo variant="onDark" propertyId={initial.property.id} name={initial.property.name} className="w-24 shrink-0 rounded-none" />
             {!hasOwnLogo(initial.property.id) && <span className="truncate">{initial.property.name}</span>}
           </p>
           <div role="group" aria-label="Language" className="lc-glass flex shrink-0 rounded-full p-0.5 text-xs font-medium">

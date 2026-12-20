@@ -7,7 +7,7 @@ import { LC_MARK_BOX, LC_MARK_LOOP, LC_MARK_SPLIT, LC_MARK_VIEWBOX, LC_MARK_WING
  * (bản gốc lưu ở nhánh chuyển tệp, chép vào public/brand/, đã bỏ phần siêu dữ liệu). Mỗi cơ sở có bản dọc (dùng trên thẻ, trang khách)
  * và bản ngang; tiêu đề bản in dùng bản dọc trong suốt (giấy trắng). Mỗi bản có nền màu đơn vị và bản trong suốt cho nền sáng / giấy trắng.
  * Logo công ty là logo ba sắc (vòng Teal, cánh trái Xanh rừng, cánh phải San hô; trên nền Teal: Ngà, Vàng sáng, San hô sáng).
- * Cơ sở thêm sau chưa có logo dùng logo Le Collection. Thêm logo: chép SVG vào public/brand/<ten>-<dung|ngang>[-sang].svg và thêm một dòng vào BRAND_LOGOS.
+ * Cơ sở thêm sau chưa có logo dùng logo Le Collection. Thêm logo: chép SVG vào public/brand/<ten>-<dung|ngang>[-sang].svg và <ten>-dung-toi.svg, rồi thêm một dòng vào BRAND_LOGOS.
  */
 export const BRAND_TEAL = BRAND_COLORS.teal;
 
@@ -19,6 +19,8 @@ type LogoAsset = Art & {
   horizontal: Art;
   light: Art;
   lightHorizontal: Art;
+  /** Bản dọc trong suốt giữ màu của bản có nền: đặt trên nền tối chuyển màu (lc-aura) mà không lộ ô vuông */
+  onDark: Art;
   /** Logo dùng chung với cơ sở khác: nơi hiển thị in thêm tên cơ sở */
   shared?: boolean;
 };
@@ -30,6 +32,7 @@ const LOGO = (key: string, bg: string, dung: [number, number], ngang: [number, n
   horizontal: art(`${key}-ngang`, ...ngang),
   light: art(`${key}-dung-sang`, ...dung),
   lightHorizontal: art(`${key}-ngang-sang`, ...ngang),
+  onDark: art(`${key}-dung-toi`, ...dung),
   shared,
 });
 
@@ -119,9 +122,9 @@ export function UnitMark({ propertyId, className, title }: { propertyId?: string
 
 /**
  * Logo đầy đủ (biểu tượng + tên) của cơ sở hoặc công ty. Mặc định bản dọc có nền màu đơn vị; `variant`:
- * horizontal (ngang có nền), light / lightHorizontal (trong suốt, cho nền sáng và giấy trắng).
+ * horizontal (ngang có nền), light / lightHorizontal (trong suốt, cho nền sáng và giấy trắng), onDark (dọc trong suốt, cho nền tối chuyển màu).
  */
-export function BrandLogo({ propertyId, name, className, variant = 'solid' }: { propertyId?: string | null; name?: string; className?: string; variant?: 'solid' | 'horizontal' | 'light' | 'lightHorizontal' }) {
+export function BrandLogo({ propertyId, name, className, variant = 'solid' }: { propertyId?: string | null; name?: string; className?: string; variant?: 'solid' | 'horizontal' | 'light' | 'lightHorizontal' | 'onDark' }) {
   const l = propertyLogo(propertyId);
   const a: Art = variant === 'solid' ? l : l[variant];
   // eslint-disable-next-line @next/next/no-img-element

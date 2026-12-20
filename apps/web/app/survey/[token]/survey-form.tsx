@@ -56,7 +56,7 @@ export function SurveyForm({ token, view }: { token: string; view: SurveyView })
       <header className="px-5 pb-7 pt-[calc(1rem+env(safe-area-inset-top))] text-white" style={{ backgroundColor: headerBg(view.property.id) }}>
         <div className="flex items-center justify-between gap-3">
           <p className="flex min-w-0 items-center gap-2 text-sm text-white/80">
-            <BrandLogo propertyId={view.property.id} name={view.property.name} className="w-24 shrink-0 rounded-none" />
+            <BrandLogo variant="onDark" propertyId={view.property.id} name={view.property.name} className="w-24 shrink-0 rounded-none" />
             {!hasOwnLogo(view.property.id) && <span className="truncate">{view.property.name}</span>}
           </p>
           <div role="group" aria-label="Language" className="flex shrink-0 rounded-full bg-white/10 p-0.5 text-xs font-medium">

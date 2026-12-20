@@ -17,6 +17,6 @@ Quy chuẩn màu, chữ, tên và số điện thoại: xem `docs/BRAND_GUIDELIN
   `BrandLogo variant`: `solid` (dọc có nền, mặc định), `horizontal`, `light`, `lightHorizontal`. Bản in (`PrintLetterhead`) dùng `light` (logo đứng trong suốt, cao 18 mm khi in, bằng khối chữ bên cạnh), theo yêu cầu 14/12/2026.
   Cơ sở thêm sau chưa có logo dùng logo Le Collection (nơi hiển thị in thêm tên cơ sở).
   Dải tiêu đề chữ trắng (trang khảo sát, trang dịch vụ tại phòng) dùng `headerBg`: nền logo nếu chữ trắng đủ tương phản, không thì Teal (Kem, San hô).
-- Thêm logo cơ sở mới: chép 4 file SVG vào `public/brand/<ten>-<dung|ngang>[-sang].svg`, thêm một dòng `LOGO(...)` vào `BRAND_LOGOS`
+- Thêm logo cơ sở mới: chép 4 file SVG vào `public/brand/<ten>-<dung|ngang>[-sang].svg` và bản `<ten>-dung-toi.svg` (bản dọc bỏ ô nền, cho đầu trang nền tối chuyển màu), thêm một dòng `LOGO(...)` vào `BRAND_LOGOS`
   (màu nền, kích thước viewBox bản dọc và bản ngang).
 - `middleware.ts` cho phép tải `/brand/*` khi chưa đăng nhập (trang đăng nhập, trang khách).

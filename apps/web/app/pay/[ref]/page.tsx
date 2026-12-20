@@ -17,7 +17,7 @@ export default async function PayPage(props: { params: Promise<{ ref: string }> 
     <div className="mx-auto max-w-md overflow-hidden rounded-[1.75rem] border bg-card text-center shadow-float">
       <div className="lc-aura px-6 pb-7 pt-6 text-white">
         <span className="lc-arch -left-8 top-6 h-40 w-28" aria-hidden />
-        <BrandLogo className="lc-rise mx-auto w-28 rounded-none" name="Le Collection" />
+        <BrandLogo variant="onDark" className="lc-rise mx-auto w-28 rounded-none" name="Le Collection" />
         <h1 className="lc-rise mt-4 text-sm font-medium uppercase tracking-[0.18em] text-white/75" style={{ '--i': 1 } as React.CSSProperties}>Thanh toán chuyển khoản</h1>
         <div className="lc-rise mt-1 text-4xl font-semibold tabular-nums" style={{ '--i': 2 } as React.CSSProperties}>{Number(req.amount).toLocaleString('vi-VN')} ₫</div>
         <p className="lc-rise mt-1 text-sm text-white/75" style={{ '--i': 3 } as React.CSSProperties}>{BANKS[req.bankBin] ?? req.bankBin}</p>
