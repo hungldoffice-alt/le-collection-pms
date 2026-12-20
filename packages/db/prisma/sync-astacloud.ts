@@ -58,6 +58,9 @@ const file = args.find((a) => !a.startsWith('--'));
 const APPLY = args.includes('--apply');
 // --cap-nhat-co-folio: cả đặt phòng đã có giao dịch folio cũng theo ASTA (trạng thái, ngày, phòng); dòng tiền folio giữ nguyên (anh HungLD chọn 21/12)
 const WITH_FOLIO = args.includes('--cap-nhat-co-folio');
+// --xep-lai: nhả hết đêm phòng của đặt phòng AST-* (đi từ hôm nay trở đi) rồi xếp lại, ưu tiên đúng số phòng ASTA trước,
+// để các đặt phòng tạm xếp phòng khác không chặn nhau (anh HungLD duyệt 21/12)
+const REPACK = args.includes('--xep-lai');
 if (!file) throw new Error('Thiếu đường dẫn file: tsx prisma/sync-astacloud.ts <asta-export.json> [--apply]');
 const prisma = new PrismaClient();
 
@@ -94,17 +97,53 @@ async function pickRoom(tx: Tx, propertyId: string, w: { type: string; number: s
   // 1. phòng ASTA ghi, nếu bán được (hoặc đặt phòng nội bộ) và còn trống
   if (w.number) {
     const r = await tx.room.findUnique({ where: { propertyId_number: { propertyId, number: w.number } }, include: { roomType: true } });
-    if (r && !used.has(r.id) && (houseUse || r.roomType.isSellable) && (await freeFor(tx, r.id, ns, ownRrIds))) return { room: r, note: null as string | null };
+    if (r && !used.has(r.id) && (houseUse || (r.roomType.isSellable && r.isActive)) && (await freeFor(tx, r.id, ns, ownRrIds))) return { room: r, note: null as string | null };
   }
   // 2. phòng PMS đang xếp cho đặt phòng này
   if (keep && !used.has(keep) && (await freeFor(tx, keep, ns, ownRrIds))) {
     const r = await tx.room.findUnique({ where: { id: keep }, include: { roomType: true } });
-    if (r) return { room: r, note: w.number && w.number !== r.number ? `giữ phòng ${r.number} (ASTA ${w.number})` : null };
+    if (r && (houseUse || (r.isActive && r.roomType.isSellable))) return { room: r, note: w.number && w.number !== r.number ? `giữ phòng ${r.number} (ASTA ${w.number})` : null };
   }
   // 3. phòng trống cùng hạng
   const cands = await tx.room.findMany({ where: { propertyId, roomType: { code: w.type, ...(houseUse ? {} : { isSellable: true }) }, isActive: true }, include: { roomType: true }, orderBy: { number: 'asc' } });
   for (const c of cands) if (!used.has(c.id) && (await freeFor(tx, c.id, ns, ownRrIds))) return { room: c, note: `tạm xếp ${c.number}${w.number ? ` (ASTA ${w.number} đã có khách khác)` : ' (ASTA chưa gán phòng)'}` };
   return null;
+}
+
+/** Pha 1 của --xep-lai: nhả đêm rồi giữ đúng phòng ASTA cho mọi đặt phòng có số phòng ASTA. Phần còn lại vòng chính xử lý. */
+async function repack(data: Export) {
+  const today = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z');
+  const props = [...new Set(data.bookings.map((b) => PROP[b.property]).filter(Boolean))];
+  const rrIds = (await prisma.reservationRoom.findMany({ where: { reservation: { propertyId: { in: props }, code: { startsWith: 'AST-' }, createdBy: ACTOR, checkOut: { gt: today } } }, select: { id: true } })).map((r) => r.id);
+  const freed = await prisma.roomNight.deleteMany({ where: { reservationRoomId: { in: rrIds } } });
+  let exact = 0;
+  for (const b of data.bookings) {
+    const propertyId = PROP[b.property];
+    const status = STATUS[b.status];
+    if (!propertyId || !status || !HOLDS.has(status) || day(b.departureDate) <= today) continue;
+    const code = `AST-${b.property}-${String(b.confirmationCode).replace(/^#/, 'X')}`;
+    const ex = await prisma.reservation.findUnique({ where: { code }, include: { rooms: { include: { room: true } } } });
+    const wanted = wantedRooms(b);
+    if (!ex || ex.createdBy !== ACTOR || ex.rooms.length !== wanted.length) continue;
+    const ns = nightsOf(day(b.arrivalDate), day(b.departureDate));
+    await prisma.$transaction(async (tx) => {
+      const rest = [...ex.rooms];
+      for (const w of wanted) {
+        if (!w.number) continue;
+        const r = await tx.room.findUnique({ where: { propertyId_number: { propertyId, number: w.number } }, include: { roomType: true } });
+        if (!r || !(ex.houseUse || (r.isActive && r.roomType.isSellable))) continue;
+        if (await tx.roomNight.findFirst({ where: { roomId: r.id, night: { in: ns } } })) continue;
+        let i = rest.findIndex((x) => x.room.number === w.number);
+        if (i < 0) i = rest.findIndex((x) => !wanted.some((y) => y.number === x.room.number));
+        if (i < 0) continue;
+        const rr = rest.splice(i, 1)[0];
+        if (rr.roomId !== r.id) await tx.reservationRoom.update({ where: { id: rr.id }, data: { roomId: r.id } });
+        await tx.roomNight.createMany({ data: ns.map((night) => ({ propertyId, roomId: r.id, night, kind: RoomNightKind.OCCUPIED, reservationRoomId: rr.id })) });
+        exact++;
+      }
+    });
+  }
+  console.log(`Xếp lại: nhả ${freed.count} đêm, giữ lại đúng phòng ASTA cho ${exact} phòng; phần còn lại xếp ở bước sau`);
 }
 
 async function main() {
@@ -118,6 +157,11 @@ async function main() {
   for (const pid of Object.values(PROP)) {
     ratePlanBB[pid] = (await prisma.ratePlan.findFirst({ where: { propertyId: pid, isActive: true, mealPlan: 'BB' }, orderBy: { sort: 'asc' } }))?.id ?? null;
     sourceSeg[pid] = new Map((await prisma.bookingSource.findMany({ where: { propertyId: pid } })).map((s) => [s.name, s.defaultSegment]));
+  }
+
+  if (REPACK) {
+    if (!APPLY) console.log('  (--xep-lai chỉ có tác dụng khi --apply)');
+    else await repack(data);
   }
 
   const seen = new Set<string>();
