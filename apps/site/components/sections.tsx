@@ -136,7 +136,7 @@ export function ZaloWhatsApp({ size = 'md' }: { size?: 'sm' | 'md' }) {
   );
 }
 
-export function Footer({ locale, properties }: { locale: Locale; properties: PropertyView[] }) {
+export function Footer({ locale, properties, hide = [] }: { locale: Locale; properties: PropertyView[]; hide?: string[] }) {
   return (
     <footer id="footer-contact" className="border-t border-white/10 bg-tealBrand pb-24 pt-16 text-creamBg md:pb-12">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -155,39 +155,39 @@ export function Footer({ locale, properties }: { locale: Locale; properties: Pro
           </div>
           <div>
             <h3 className="mb-4 text-xs font-bold uppercase tracking-widest text-bisqueLight">{t(locale, 'footer_properties')}</h3>
-            <ul className="space-y-2.5 text-xs text-creamBg/85">
+            <ul className="space-y-1 text-sm text-creamBg/85">
               {properties.map((p) => (
-                <li key={p.slug}><Link href={`/${locale}/${p.slug}`} className="inline-block py-1.5 transition-colors hover:text-bisqueLight">• {p.name}</Link></li>
+                <li key={p.slug}><Link href={`/${locale}/${p.slug}`} className="inline-flex min-h-10 items-center transition-colors hover:text-bisqueLight">• {p.name}</Link></li>
               ))}
             </ul>
           </div>
           <div>
             <h3 className="mb-4 text-xs font-bold uppercase tracking-widest text-bisqueLight">{t(locale, 'footer_policy')}</h3>
-            <ul className="mb-5 space-y-2.5 text-xs text-creamBg/85">
-              <li><Link href={`/${locale}/quyen-loi-dat-truc-tiep`} className="inline-block py-1.5 hover:text-bisqueLight">{t(locale, 'policy_price')}</Link></li>
-              <li><Link href={`/${locale}/chinh-sach-dat-phong`} className="inline-block py-1.5 hover:text-bisqueLight">{t(locale, 'policy_cancel')}</Link></li>
-              <li><Link href={`/${locale}/hoi-dap`} className="inline-block py-1.5 hover:text-bisqueLight">{t(locale, 'policy_checkin')}</Link></li>
-              <li><Link href={`/${locale}/bao-mat-du-lieu`} className="inline-block py-1.5 hover:text-bisqueLight">{t(locale, 'policy_privacy')}</Link></li>
+            <ul className="mb-5 space-y-1 text-sm text-creamBg/85">
+              <li><Link href={`/${locale}/quyen-loi-dat-truc-tiep`} className="inline-flex min-h-10 items-center hover:text-bisqueLight">{t(locale, 'policy_price')}</Link></li>
+              <li><Link href={`/${locale}/chinh-sach-dat-phong`} className="inline-flex min-h-10 items-center hover:text-bisqueLight">{t(locale, 'policy_cancel')}</Link></li>
+              <li><Link href={`/${locale}/hoi-dap`} className="inline-flex min-h-10 items-center hover:text-bisqueLight">{t(locale, 'policy_checkin')}</Link></li>
+              <li><Link href={`/${locale}/bao-mat-du-lieu`} className="inline-flex min-h-10 items-center hover:text-bisqueLight">{t(locale, 'policy_privacy')}</Link></li>
             </ul>
             <p className="mb-2 text-xs uppercase tracking-wider text-creamBg/80">{t(locale, 'footer_pay')}</p>
             <PayBadges />
           </div>
           <div>
             <h3 className="mb-4 text-xs font-bold uppercase tracking-widest text-bisqueLight">{t(locale, 'footer_contact')}</h3>
-            <div className="space-y-3 text-xs">
-              <a href={`tel:${COMPANY.phoneTel}`} className="flex items-center gap-2.5 py-1.5 hover:text-bisqueLight"><Phone className="h-4 w-4 text-bisqueLight" /><span className="text-sm font-bold">{COMPANY.phone}</span></a>
-              <a href={`mailto:${COMPANY.email}`} className="flex items-center gap-2.5 py-1.5 text-creamBg/85 hover:text-bisqueLight"><Mail className="h-4 w-4 text-bisqueLight" />{COMPANY.email}</a>
-              <Link href={`/${locale}/di-chuyen`} className="flex items-center gap-2.5 py-1.5 text-creamBg/85 hover:text-bisqueLight"><MapPin className="h-4 w-4 text-bisqueLight" />{t(locale, 'nav_destinations')}</Link>
-              <div className="flex items-center gap-2.5 py-1.5 pt-3"><ZaloWhatsApp /></div>
+            <div className="space-y-1 text-sm">
+              <a href={`tel:${COMPANY.phoneTel}`} className="flex min-h-10 items-center gap-2.5 hover:text-bisqueLight"><Phone className="h-4 w-4 text-bisqueLight" /><span className="text-sm font-bold">{COMPANY.phone}</span></a>
+              <a href={`mailto:${COMPANY.email}`} className="flex min-h-10 items-center gap-2.5 text-creamBg/85 hover:text-bisqueLight"><Mail className="h-4 w-4 text-bisqueLight" />{COMPANY.email}</a>
+              <Link href={`/${locale}/di-chuyen`} className="flex min-h-10 items-center gap-2.5 text-creamBg/85 hover:text-bisqueLight"><MapPin className="h-4 w-4 text-bisqueLight" />{t(locale, 'nav_destinations')}</Link>
+              <div className="flex min-h-10 items-center gap-2.5 pt-3"><ZaloWhatsApp /></div>
             </div>
           </div>
         </div>
-        <nav aria-label="Le Collection" className="flex flex-wrap gap-x-5 gap-y-2 border-b border-white/15 py-5 text-xs text-creamBg/80">
-          {MORE_LINKS.map((slug) => <Link key={slug} href={`/${locale}/${slug}`} className="inline-block py-1.5 hover:text-bisqueLight">{findPage(slug)!.title[locale]}</Link>)}
+        <nav aria-label="Le Collection" className="flex flex-wrap gap-x-5 gap-y-1 border-b border-white/15 py-5 text-sm text-creamBg/80">
+          {MORE_LINKS.filter((slug) => !hide.includes(slug)).map((slug) => <Link key={slug} href={`/${locale}/${slug}`} className="inline-flex min-h-10 items-center hover:text-bisqueLight">{findPage(slug)!.title[locale]}</Link>)}
         </nav>
         <div className="flex flex-col items-center justify-between gap-3 pt-6 text-xs text-creamBg/65 sm:flex-row">
           <p>© {new Date().getFullYear()} Le Collection (lecollection.vn). {t(locale, 'footer_rights')}</p>
-          <p className="flex items-center gap-1.5">{t(locale, 'footer_support')}: <a href={`tel:${COMPANY.phoneTel}`} className="inline-flex items-center gap-1.5 hover:text-bisqueLight"><Phone className="h-3.5 w-3.5 text-bisqueLight" />{COMPANY.phone}</a><ZaloWhatsApp size="sm" /></p>
+          <p className="flex items-center gap-1.5">{t(locale, 'footer_support')}: <a href={`tel:${COMPANY.phoneTel}`} className="inline-flex min-h-10 items-center gap-1.5 hover:text-bisqueLight"><Phone className="h-3.5 w-3.5 text-bisqueLight" />{COMPANY.phone}</a><ZaloWhatsApp size="sm" /></p>
         </div>
       </div>
     </footer>
@@ -203,7 +203,7 @@ export function MobileBar({ locale, bookHref, priceText }: { locale: Locale; boo
         <span className="text-sm font-bold text-tealBrand">{t(locale, 'bar_from')} {priceText}</span>
         <span className="text-xs text-ink/70">{t(locale, 'unit_night')}</span>
       </div>
-      <a href={bookHref} className="rounded-[8px] bg-tealBrand px-6 py-2.5 text-sm font-semibold text-creamBg shadow-md active:bg-bisque">{t(locale, 'bar_book')}</a>
+      <a href={bookHref} className="inline-flex min-h-11 items-center rounded-[8px] bg-tealBrand px-6 text-sm font-semibold text-creamBg shadow-md active:bg-bisque">{t(locale, 'bar_book')}</a>
     </div>
   );
 }

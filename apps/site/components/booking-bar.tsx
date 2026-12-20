@@ -39,7 +39,7 @@ export function BookingBar({ locale, options, bookBase }: { locale: Locale; opti
     window.location.href = u.toString();
   };
 
-  const label = 'mb-1 block text-xs font-semibold uppercase tracking-wider text-tealBrand';
+  const label = 'mb-1 block text-[13px] font-semibold uppercase tracking-wider text-tealBrand';
   const date = 'flex min-h-11 w-full items-center justify-between gap-1 rounded border border-slate-200 bg-creamBg/70 px-2 py-1.5 text-sm font-medium text-ink focus-visible:border-tealBrand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tealBrand/40 disabled:opacity-50';
   return (
     <section id="booking-bar-section" className="relative z-30 mx-auto -mt-12 hidden max-w-6xl px-4 sm:px-6 md:block">
@@ -56,7 +56,7 @@ export function BookingBar({ locale, options, bookBase }: { locale: Locale; opti
           </div>
           <div className="col-span-4 border-r border-slate-200 pr-3">
             <div className="mb-1 flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-tealBrand">{t(locale, 'book_label_dates')}</span>
+              <span className="text-[13px] font-semibold uppercase tracking-wider text-tealBrand">{t(locale, 'book_label_dates')}</span>
               {!sel?.spa && <span className="rounded bg-bisque/10 px-2 py-0.5 text-xs font-semibold text-bisque">{nights} {t(locale, 'nights')}</span>}
             </div>
             <div className="grid grid-cols-2 items-center gap-2">

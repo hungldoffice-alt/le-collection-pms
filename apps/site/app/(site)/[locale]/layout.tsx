@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { notFound } from 'next/navigation';
 import { HTML_LANG, LOCALES, isLocale, type Locale } from '@/lib/locales';
 import { t } from '@/lib/i18n';
-import { getProperties } from '@/lib/data';
+import { emptyListSlugs, getProperties } from '@/lib/data';
 import { bookingUrl, formatVnd } from '@/lib/format';
 import { Header } from '@/components/header';
 import { Footer, MobileBar } from '@/components/sections';
@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default async function SiteLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const properties = await getProperties(locale);
+  const [properties, hide] = await Promise.all([getProperties(locale), emptyListSlugs(locale)]);
   const minNight = Math.min(...properties.filter((p) => p.priceUnit === 'night' && p.priceFrom > 0).map((p) => p.priceFrom));
   const book = bookingUrl({ locale, source: 'header' });
   return (
@@ -42,7 +42,7 @@ export default async function SiteLayout({ children, params }: { children: React
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">{t(locale, 'skip')}</a>
         <Header locale={locale} bookHref={book} />
         <main id="main">{children}</main>
-        <Footer locale={locale} properties={properties} />
+        <Footer locale={locale} properties={properties} hide={hide} />
         <MobileBar locale={locale} bookHref={bookingUrl({ locale, source: 'mobile-bar' })} priceText={formatVnd(Number.isFinite(minNight) ? minNight : 0, locale)} />
         <Support locale={locale} />
       </body>

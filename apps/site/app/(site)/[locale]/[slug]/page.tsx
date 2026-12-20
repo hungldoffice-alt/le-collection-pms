@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { LOCALES, isLocale } from '@/lib/locales';
 import { PROPERTIES } from '@/lib/content';
 import { ALL_PAGES } from '@/lib/pages';
-import { getJobs, getOffers, getPage, getPosts, getProperties, getProperty, getRoomTypes, getTreatments } from '@/lib/data';
+import { emptyListSlugs, getJobs, getOffers, getPage, getPosts, getProperties, getProperty, getRoomTypes, getTreatments } from '@/lib/data';
 import { JobList, OfferList, PostList } from '@/components/listings';
 import { PropertyPage } from '@/components/property-page';
 import { InfoPage } from '@/components/info-page';
@@ -22,7 +22,10 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const p = await getProperty(slug, locale);
   if (p) return { title: p.name, description: p.description, alternates: alternates(locale, slug), openGraph: { images: p.imageFit === 'cover' ? [p.image] : undefined } };
   const page = await getPage(slug, locale);
-  return page ? { title: page.title, description: page.intro, alternates: alternates(locale, slug) } : {};
+  if (!page) return {};
+  // Danh sách CMS chưa có bài nào được duyệt: giữ đường dẫn nhưng không cho máy tìm kiếm lập chỉ mục
+  const empty = page.list ? (await emptyListSlugs(locale)).includes(slug) : false;
+  return { title: page.title, description: page.intro, alternates: alternates(locale, slug), ...(empty ? { robots: { index: false, follow: true } } : {}) };
 }
 
 export default async function SlugPage({ params }: P) {

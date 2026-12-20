@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
-import { LOCALES, LOCALE_LABEL, type Locale } from '@/lib/locales';
+import { LOCALES, LOCALE_LABEL, LOCALE_NAME, type Locale } from '@/lib/locales';
 import { t } from '@/lib/i18n';
 
 /** Đầu trang nổi: trong suốt trên ảnh, chuyển nền kem khi cuộn. Điện thoại: chọn ngôn ngữ nằm trong menu. */
@@ -48,14 +48,14 @@ export function Header({ locale, bookHref }: { locale: Locale; bookHref: string 
             ))}
           </nav>
           <div className="flex shrink-0 items-center gap-3 sm:gap-4">
-            <div className="hidden items-center rounded-md border border-current/30 p-0.5 text-xs font-semibold sm:flex" role="group" aria-label="Language / Ngôn ngữ">
+            <div className="hidden flex-nowrap items-center whitespace-nowrap rounded-md border border-current/30 p-0.5 text-xs font-semibold sm:flex" role="group" aria-label="Language / Ngôn ngữ">
               {LOCALES.map((l) => (
-                <Link key={l} href={swap(l)} hrefLang={l} className={`rounded px-2 py-1 transition-all ${l === locale ? (solid ? 'bg-tealBrand text-creamBg' : 'bg-white text-tealBrand') : 'hover:underline'}`}>
+                <Link key={l} href={swap(l)} hrefLang={l} lang={l} aria-label={`${LOCALE_LABEL[l]} – ${LOCALE_NAME[l]}`} aria-current={l === locale ? 'true' : undefined} className={`inline-flex min-h-9 min-w-9 items-center justify-center rounded px-2 transition-all ${l === locale ? (solid ? 'bg-tealBrand text-creamBg' : 'bg-white text-tealBrand') : 'hover:underline'}`}>
                   {LOCALE_LABEL[l]}
                 </Link>
               ))}
             </div>
-            <a href={bookHref} className="hidden items-center gap-2 rounded-[6px] border border-white/15 bg-tealBrand px-5 py-2.5 text-sm font-semibold text-creamBg shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-bisque hover:shadow-lg sm:inline-flex">
+            <a href={bookHref} className="hidden min-h-11 items-center gap-2 rounded-[6px] border border-white/15 bg-tealBrand px-5 py-2.5 text-sm font-semibold text-creamBg shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-bisque hover:shadow-lg sm:inline-flex">
               {t(locale, 'btn_book_now')}
             </a>
             <button type="button" onClick={() => setOpen((o) => !o)} className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-current/25 xl:hidden" aria-label={t(locale, 'menu')} aria-expanded={open}>
@@ -68,7 +68,7 @@ export function Header({ locale, bookHref }: { locale: Locale; bookHref: string 
         <div className="space-y-4 border-b border-tealBrand/15 bg-creamBg px-6 py-5 text-ink shadow-xl xl:hidden">
           <div className="grid grid-cols-4 gap-2 border-b border-ink/10 pb-3 text-sm font-semibold sm:hidden">
             {LOCALES.map((l) => (
-              <Link key={l} href={swap(l)} hrefLang={l} className={`flex h-11 items-center justify-center rounded-lg border ${l === locale ? 'border-tealBrand bg-tealBrand text-creamBg' : 'border-tealBrand/20 text-ink'}`}>
+              <Link key={l} href={swap(l)} hrefLang={l} lang={l} aria-label={`${LOCALE_LABEL[l]} – ${LOCALE_NAME[l]}`} aria-current={l === locale ? 'true' : undefined} className={`flex h-11 items-center justify-center rounded-lg border ${l === locale ? 'border-tealBrand bg-tealBrand text-creamBg' : 'border-tealBrand/20 text-ink'}`}>
                 {LOCALE_LABEL[l]}
               </Link>
             ))}

@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CalendarCheck, Compass, CreditCard, Gift, Home, KeyRound, MessageSquareHeart, Phone, RotateCcw, Trash2, WifiOff } from 'lucide-react';
-import { LOCALES, LOCALE_LABEL, type Locale } from '@/lib/locales';
+import { LOCALES, LOCALE_LABEL, LOCALE_NAME, type Locale } from '@/lib/locales';
 import type { PostView, PropertyView } from '@/lib/data';
 import { formatVnd } from '@/lib/format';
 import { COMPANY } from '@/lib/content';
@@ -21,8 +21,8 @@ const KIND: Record<TripLink['kind'], { key: UiKey; Icon: typeof KeyRound }> = {
 };
 
 /** App khách 3 thẻ: Khám phá, Chuyến đi, Trở về. Dữ liệu chuyến đi chỉ nằm trong máy khách (localStorage). */
-export function GuestApp({ locale, properties, posts, bookHref, pmsOrigin }: {
-  locale: Locale; properties: PropertyView[]; posts: PostView[]; bookHref: string; pmsOrigin: string;
+export function GuestApp({ locale, properties, posts, bookHref, pmsOrigin, hide = [] }: {
+  locale: Locale; properties: PropertyView[]; posts: PostView[]; bookHref: string; pmsOrigin: string; hide?: string[];
 }) {
   const [tab, setTab] = useState<Tab>('explore');
   const [links, setLinks] = useState<TripLink[]>([]);
@@ -64,7 +64,7 @@ export function GuestApp({ locale, properties, posts, bookHref, pmsOrigin }: {
         </Link>
         <div className="flex rounded-md border border-white/25 p-0.5 text-xs font-semibold" aria-label="Language">
           {LOCALES.map((l) => (
-            <Link key={l} href={`/app/${l}#${tab}`} hrefLang={l} className={`inline-flex min-h-9 items-center rounded px-2 py-1 ${l === locale ? 'bg-white text-tealBrand' : ''}`}>{LOCALE_LABEL[l]}</Link>
+            <Link key={l} href={`/app/${l}#${tab}`} hrefLang={l} lang={l} aria-label={`${LOCALE_LABEL[l]} – ${LOCALE_NAME[l]}`} className={`inline-flex min-h-9 items-center rounded px-2 py-1 ${l === locale ? 'bg-white text-tealBrand' : ''}`}>{LOCALE_LABEL[l]}</Link>
           ))}
         </div>
       </header>
@@ -106,7 +106,7 @@ export function GuestApp({ locale, properties, posts, bookHref, pmsOrigin }: {
               </section>
             )}
             <div className="grid grid-cols-2 gap-3 text-sm font-semibold">
-              {['di-chuyen', 'diem-den', 'hoi-dap', 'uu-dai'].map((slug) => (
+              {['di-chuyen', 'diem-den', 'hoi-dap', 'uu-dai'].filter((slug) => !hide.includes(slug)).map((slug) => (
                 <Link key={slug} href={`/${locale}/${slug}`} className="rounded-xl border border-tealBrand/15 bg-white p-4 text-tealBrand">{findPage(slug)!.title[locale]}</Link>
               ))}
             </div>
