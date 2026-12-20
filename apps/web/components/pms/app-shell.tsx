@@ -98,7 +98,7 @@ export function Sidebar({ me, collapsed: initial }: { me: Access; collapsed: boo
                           const on = isActive(path, i.href) && here;
                           return (
                             <li key={i.href}>
-                              <Link href={i.href} onClick={() => choose(m.key)} aria-current={on ? 'page' : undefined} className={cn('flex min-h-10 items-center rounded-md px-2.5 text-sm', on ? cn(accent(m.key, i.href).on, 'font-medium') : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+                              <Link href={i.href} title={i.label} onClick={() => choose(m.key)} aria-current={on ? 'page' : undefined} className={cn('flex min-h-10 items-center rounded-md px-2.5 text-sm', on ? cn(accent(m.key, i.href).on, 'font-medium') : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
                                 <span className="truncate">{i.label}</span>
                               </Link>
                             </li>

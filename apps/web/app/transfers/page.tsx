@@ -48,7 +48,7 @@ export default async function TransfersPage(
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader
-        title="Đưa đón sân bay, bến tàu"
+        title="Đưa đón"
         description="Lịch đón, tiễn sân bay / bến tàu theo đặt phòng. Hệ thống chặn xếp một xe hoặc một tài xế cho hai chuyến trùng giờ và xếp quá số chỗ, số hành lý của xe. Hoàn tất chuyến thì nhập công tơ mét đầu và cuối."
         actions={<a className={ui.small} href={`/transfers/fleet?property=${pid}`}>Đội xe, nhiên liệu</a>}
       />

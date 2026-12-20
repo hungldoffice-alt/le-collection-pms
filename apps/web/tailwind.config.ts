@@ -48,7 +48,7 @@ export default {
         // Bảng màu phụ quy chuẩn 2.0 (biểu đồ, ô thông tin, tối đa 20% bề mặt): Cát, Biển, Rêu, Hoàng hôn, Đá
         accent2: { sand: '#E8DCC6', sea: '#4F8F8C', moss: '#6F7F4E', sunset: '#E59A62', stone: '#8C8578' },
         // Trạng thái phòng (housekeeping, tape chart)
-        room: { clean: 'var(--status-available)', dirty: 'var(--status-dirty)', inspected: '#1A615C', occupied: 'var(--status-occupied)', ooo: 'var(--status-error)', oos: '#78716C' },
+        room: { clean: 'var(--status-available)', dirty: 'var(--status-dirty)', inspected: '#1A615C', occupied: 'var(--status-occupied)', ooo: 'var(--status-error)', oos: '#57534E' },
       },
       fontFamily: {
         // Montserrat (chữ chính, đã chốt); chữ Hàn rơi về Noto Sans KR nếu máy có

@@ -423,7 +423,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
 
       <aside className="h-fit space-y-3 rounded-xl border bg-card p-4 lg:sticky lg:top-4">
         <h2 className="font-medium">Tóm tắt</h2>
-        <p className="text-sm text-muted-foreground">{stay.checkIn.split('-').reverse().join('/')} → {stay.checkOut.split('-').reverse().join('/')} · {nights} đêm · {channel}</p>
+        <p className="text-sm text-muted-foreground">{stay.checkIn.split('-').reverse().join('/')} → {stay.checkOut.split('-').reverse().join('/')} · {nights} đêm · {codeLabel(channel)}</p>
         {picked.length === 0 ? (
           <p className="text-sm text-muted-foreground">Chưa chọn phòng. Bấm “Tìm phòng trống” rồi chọn số phòng.</p>
         ) : (
