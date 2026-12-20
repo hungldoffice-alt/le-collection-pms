@@ -1,4 +1,5 @@
 'use client';
+import { newId } from '@/lib/uuid';
 import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { Minus, Plus, Search, X } from 'lucide-react';
@@ -17,7 +18,7 @@ export function MinibarDesk({ rooms, recent, initialRoomId, canPost, canOpenFoli
   const [sel, setSel] = useState<MinibarRoom | null>(() => rooms.find((r) => r.roomId === initialRoomId) ?? null);
   const [lines, setLines] = useState<Line[]>([]);
   const [draft, setDraft] = useState({ description: '', unitPrice: '' });
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const [requestId, setRequestId] = useState(() => newId());
   const [busy, start] = useTransition();
   const [err, setErr] = useState('');
   const [done, setDone] = useState<{ text: string; reservationId: string } | null>(null);
@@ -40,7 +41,7 @@ export function MinibarDesk({ rooms, recent, initialRoomId, canPost, canOpenFoli
   const pick = (r: MinibarRoom) => {
     if (sel?.roomId !== r.roomId) {
       setLines([]);
-      setRequestId(crypto.randomUUID());
+      setRequestId(newId());
     }
     setSel(r);
     setErr('');
@@ -57,7 +58,7 @@ export function MinibarDesk({ rooms, recent, initialRoomId, canPost, canOpenFoli
       const x = r.result;
       setDone({ text: x.duplicate ? `Phòng ${x.room}: lần ghi này đã có trên folio, không ghi thêm` : `Đã ghi ${x.items} món, ${vnd(x.total)} vào folio phòng ${x.room}${x.routed ? ' (theo định tuyến folio của đặt phòng)' : ''}`, reservationId: sel.reservationId });
       setLines([]);
-      setRequestId(crypto.randomUUID());
+      setRequestId(newId());
     });
   };
 
