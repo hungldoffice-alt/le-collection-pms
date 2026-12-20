@@ -24,11 +24,11 @@ export function Hero({ locale, images }: { locale: Locale; images: string[] }) {
           <span className="h-1.5 w-1.5 rounded-full bg-bisque" />
           <span>{t(locale, 'hero_badge')}</span>
         </div>
-        <h1 className="mx-auto mb-6 max-w-3xl font-display text-[2.1rem] font-normal italic leading-[1.22] tracking-[-0.01em] drop-shadow-sm [text-wrap:balance] sm:text-[3rem] lg:max-w-[52rem] lg:text-[3.5rem]">
+        <h1 className="mx-auto mb-6 max-w-3xl font-display text-[2rem] font-semibold leading-[1.18] tracking-[-0.01em] drop-shadow-sm [text-wrap:balance] sm:text-[2.6rem] lg:max-w-[64rem] lg:text-[3rem]">
           {line1}
           {line2 && (<><br className="hidden sm:inline" />{line2}</>)}
         </h1>
-        <p className="hero-sub mx-auto mb-9 max-w-xl font-serif text-lg font-medium italic leading-relaxed tracking-wide text-creamBg/90 [text-wrap:balance] sm:max-w-2xl sm:text-xl lg:text-[1.35rem]">
+        <p className="hero-sub mx-auto mb-9 max-w-xl font-serif text-lg font-medium leading-relaxed text-creamBg/90 [text-wrap:balance] sm:max-w-2xl sm:text-xl lg:text-[1.35rem]">
           {t(locale, 'hero_subtitle')}
         </p>
         <div className="flex flex-wrap items-center justify-center gap-4">

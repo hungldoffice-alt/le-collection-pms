@@ -2,7 +2,8 @@ import type { Config } from 'tailwindcss';
 
 /**
  * Giao diện website theo bản mẫu đã duyệt (15/12/2026): teal sâu, nền kem, điểm nhấn cam đất,
- * chữ Noto Serif Display / Cormorant cho tiêu đề, Montserrat cho nội dung.
+ * chữ Montserrat cho cả tiêu đề và nội dung (quy chuẩn thương hiệu 2.0, chốt 21/12/2026: bỏ Cormorant Garamond).
+ * Lớp font-serif / font-display giữ tên cũ để không phải sửa từng khối, nay đều là Montserrat.
  * Đổi màu thương hiệu ở đây là đủ: mọi khối dùng các tên màu này.
  */
 export default {
@@ -20,8 +21,8 @@ export default {
       },
       fontFamily: {
         sans: ['Montserrat', 'var(--font-cjk-sans, sans-serif)', 'sans-serif'],
-        serif: ['"Cormorant Garamond"', 'var(--font-cjk-serif, serif)', 'serif'],
-        display: ['"Noto Serif Display"', '"Cormorant Garamond"', 'var(--font-cjk-serif, serif)', 'serif'],
+        serif: ['Montserrat', 'var(--font-cjk-sans, sans-serif)', 'sans-serif'],
+        display: ['Montserrat', 'var(--font-cjk-sans, sans-serif)', 'sans-serif'],
       },
       keyframes: { kenBurns: { '0%,100%': { transform: 'scale(1)' }, '50%': { transform: 'scale(1.06)' } } },
       animation: { 'ken-burns': 'kenBurns 24s ease-in-out infinite' },
