@@ -7,6 +7,13 @@ import type { Locale } from './locales';
 type L = Record<Locale, string>;
 
 const UI = {
+  soon_title: { vi: 'Sắp ra mắt – Nhận tư vấn & ưu đãi đặt sớm', en: 'Coming soon – Get advice & early-booking offers', ko: '오픈 예정 – 상담 및 얼리버드 혜택 받기', zh: '即将开业 – 获取咨询与早订优惠' },
+  soon_text: {
+    vi: 'Gọi hotline hoặc nhắn Zalo để được tư vấn hạng phòng, ngày mở đón khách và ưu đãi cho khách đặt sớm.',
+    en: 'Call our hotline or message us on Zalo for room advice, opening dates and early-booking offers.',
+    ko: '핫라인 또는 Zalo로 문의하시면 객실 상담, 오픈 일정, 얼리버드 혜택을 안내해 드립니다.',
+    zh: '致电热线或通过 Zalo 留言，了解房型、开业日期及早订优惠。',
+  },
   rooms_title: { vi: 'Hạng phòng', en: 'Rooms', ko: '객실', zh: '房型' },
   rooms_note: {
     vi: 'Giá tham khảo cho một đêm, đã gồm phí phục vụ và VAT. Giá chính xác hiển thị khi anh chị chọn ngày.',

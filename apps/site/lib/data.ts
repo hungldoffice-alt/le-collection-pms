@@ -138,3 +138,10 @@ export async function getJobs(locale: Locale): Promise<JobView[]> {
     return r.docs.map((d) => ({ id: String(d.id), title: d.title, summary: d.summary, closesAt: d.closesAt?.slice(0, 10), applyEmail: d.applyEmail ?? 'booking@lecollection.vn', property: typeof d.property === 'object' && d.property ? d.property.name : undefined }));
   } catch { return []; }
 }
+
+/** Trang danh sách CMS (ưu đãi, cẩm nang, tuyển dụng) đang rỗng: ẩn khỏi menu, chân trang; trang vẫn mở được nhưng noindex. */
+export const LIST_SLUGS = { 'uu-dai': 'offers', 'cam-nang': 'posts', 'tuyen-dung': 'jobs' } as const;
+export async function emptyListSlugs(locale: Locale): Promise<string[]> {
+  const [o, p, j] = await Promise.all([getOffers(locale), getPosts(locale), getJobs(locale)]);
+  return (['uu-dai', 'cam-nang', 'tuyen-dung'] as const).filter((_, i) => [o, p, j][i].length === 0);
+}

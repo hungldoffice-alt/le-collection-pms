@@ -3,7 +3,7 @@ import { ArrowRight, Clock, MapPin, Users } from 'lucide-react';
 import type { Locale } from '@/lib/locales';
 import type { PropertyView, RoomTypeView, TreatmentView } from '@/lib/data';
 import { bookingUrl, formatVnd } from '@/lib/format';
-import { COMPANY } from '@/lib/content';
+import { COMING_SOON, COMPANY } from '@/lib/content';
 import { u } from '@/lib/ui-text';
 import { Icon } from './icon';
 import { ContactCta, PageHero } from './page-shell';
@@ -14,11 +14,27 @@ export function PropertyPage({ locale, p, rooms, treatments, others }: {
   locale: Locale; p: PropertyView; rooms: RoomTypeView[]; treatments: TreatmentView[]; others: PropertyView[];
 }) {
   const isSpa = p.priceUnit === 'treatment';
+  const soon = COMING_SOON.includes(p.pmsCode);
   const book = bookingUrl({ locale, property: p.pmsCode, source: 'property-page' });
   const map = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name}, ${p.address}`)}`;
   return (
     <>
       <PageHero locale={locale} title={p.name} intro={p.description} eyebrow={p.tag} image={p.image} imageFit={p.imageFit} imageBg={p.brandColor} />
+
+      {soon && (
+        <section aria-labelledby="soon-title" className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-5 rounded-2xl border border-bisque bg-white p-6 shadow-sm sm:p-8 lg:flex-row lg:items-center lg:justify-between">
+            <div className="max-w-2xl">
+              <h2 id="soon-title" className="font-serif text-2xl font-semibold text-tealBrand sm:text-3xl">{u(locale, 'soon_title')}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-ink/80">{u(locale, 'soon_text')}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <a href={`tel:${COMPANY.phoneTel}`} className="inline-flex min-h-11 items-center rounded-lg bg-tealBrand px-5 text-sm font-bold text-creamBg hover:bg-bisque">{COMPANY.phone}</a>
+              <a href={COMPANY.zalo} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center rounded-lg border border-tealBrand/25 px-5 text-sm font-bold text-tealBrand hover:border-bisque hover:text-bisque">Zalo</a>
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-3 lg:px-8">
         <div className="lg:col-span-2">
@@ -35,8 +51,8 @@ export function PropertyPage({ locale, p, rooms, treatments, others }: {
         <aside className="rounded-xl border border-tealBrand/10 bg-white p-5">
           <h2 className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-bisque">{u(locale, 'address')}</h2>
           <p className="flex items-start gap-2 text-sm text-ink/85"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-bisque" aria-hidden="true" />{p.address}</p>
-          <a href={map} target="_blank" rel="noopener" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-tealBrand hover:text-bisque">{u(locale, 'open_map')} <ArrowRight className="h-3.5 w-3.5" /></a>
-          {!isSpa && (
+          <a href={map} target="_blank" rel="noopener" className="mt-2 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-tealBrand hover:text-bisque">{u(locale, 'open_map')} <ArrowRight className="h-3.5 w-3.5" /></a>
+          {!isSpa && !soon && (
             <a href={book} className="mt-5 block rounded-lg bg-tealBrand px-4 py-3 text-center text-sm font-semibold text-creamBg hover:bg-bisque">{u(locale, 'book_room')}</a>
           )}
         </aside>
@@ -58,7 +74,7 @@ export function PropertyPage({ locale, p, rooms, treatments, others }: {
                     {r.priceFrom > 0 ? (
                       <p className="text-sm"><span className="text-xs text-ink/70">{u(locale, 'from')} </span><strong className="text-tealBrand">{formatVnd(r.priceFrom, locale)}</strong><span className="text-xs text-ink/70"> {u(locale, 'per_night')}</span></p>
                     ) : <span />}
-                    <a href={book} className="shrink-0 inline-flex min-h-11 items-center rounded-md bg-tealBrand px-3.5 py-2 text-xs font-semibold text-creamBg hover:bg-bisque">{u(locale, 'book_room')}</a>
+                    {!soon && <a href={book} className="shrink-0 inline-flex min-h-11 items-center rounded-md bg-tealBrand px-3.5 py-2 text-xs font-semibold text-creamBg hover:bg-bisque">{u(locale, 'book_room')}</a>}
                   </div>
                 </div>
               </article>

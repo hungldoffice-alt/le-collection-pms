@@ -18,7 +18,7 @@ export function Hero({ locale, images }: { locale: Locale; images: string[] }) {
       {images.map((src, k) => (
         <img key={src} src={src} alt="" aria-hidden={k !== 0} className={`absolute inset-0 h-full w-full animate-ken-burns object-cover transition-opacity duration-[1800ms] ${k === i ? 'opacity-100' : 'opacity-0'}`} />
       ))}
-      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(13,56,53,.35) 0%, rgba(13,56,53,.45) 55%, rgba(19,78,74,.85) 100%)' }} />
+      <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 55% at 50% 52%, rgba(8,40,38,.38) 0%, rgba(8,40,38,0) 100%), linear-gradient(180deg, rgba(8,40,38,.55) 0%, rgba(8,40,38,.38) 30%, rgba(13,56,53,.48) 65%, rgba(19,78,74,.88) 100%)' }} />
       <div className="relative z-10 mx-auto mt-8 max-w-4xl px-4 text-center text-creamBg sm:px-6">
         <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3.5 py-1.5 text-xs font-medium uppercase tracking-widest backdrop-blur-sm">
           <span className="h-1.5 w-1.5 rounded-full bg-bisque" />
@@ -32,8 +32,8 @@ export function Hero({ locale, images }: { locale: Locale; images: string[] }) {
           {t(locale, 'hero_subtitle')}
         </p>
         <div className="flex flex-wrap items-center justify-center gap-4">
-          <Link href={`/${locale}#properties`} className="rounded-[6px] bg-bisque px-7 py-3.5 text-sm font-semibold text-white shadow-lg transition-all duration-300 hover:bg-bisqueHover">{t(locale, 'hero_cta_explore')}</Link>
-          <Link href={`/${locale}#direct-perks`} className="rounded-[6px] border border-white/30 bg-white/15 px-7 py-3.5 text-sm font-medium text-creamBg backdrop-blur-sm transition-all duration-300 hover:bg-white/25">{t(locale, 'hero_cta_perks')}</Link>
+          <Link href={`/${locale}#properties`} className="inline-flex min-h-11 items-center rounded-[6px] bg-bisque px-7 py-3.5 text-sm font-semibold text-white shadow-lg transition-all duration-300 hover:bg-bisqueHover">{t(locale, 'hero_cta_explore')}</Link>
+          <Link href={`/${locale}#direct-perks`} className="inline-flex min-h-11 items-center rounded-[6px] border border-white/30 bg-white/15 px-7 py-3.5 text-sm font-medium text-creamBg backdrop-blur-sm transition-all duration-300 hover:bg-white/25">{t(locale, 'hero_cta_perks')}</Link>
         </div>
       </div>
     </section>

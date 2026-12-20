@@ -18,10 +18,10 @@ export function PageHero({ locale, title, intro, eyebrow, image, imageFit = 'cov
         </div>
       )}
       <div className="relative mx-auto max-w-7xl px-4 pb-14 pt-36 sm:px-6 sm:pb-20 sm:pt-44 lg:px-8">
-        <nav aria-label="breadcrumb" className="mb-5 flex items-center gap-1.5 text-xs text-creamBg/75">
-          <Link href={`/${locale}`} className="hover:text-bisque">{u(locale, 'home')}</Link>
+        <nav aria-label="breadcrumb" className="mb-5 flex items-center gap-1.5 text-sm text-creamBg/80">
+          <Link href={`/${locale}`} className="inline-flex min-h-10 min-w-10 items-center hover:text-bisqueLight">{u(locale, 'home')}</Link>
           <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="truncate text-creamBg">{title}</span>
+          <span aria-current="page" className="truncate text-creamBg">{title}</span>
         </nav>
         {eyebrow && <span className="mb-3 inline-block rounded-md bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-creamBg/90">{eyebrow}</span>}
         <h1 className="max-w-3xl font-serif text-4xl font-semibold leading-tight sm:text-5xl">{title}</h1>

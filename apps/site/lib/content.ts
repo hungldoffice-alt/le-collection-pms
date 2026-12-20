@@ -21,6 +21,9 @@ const same = (s: string): L10n => ({ vi: s, en: s, ko: s, zh: s });
 const PQ: L10n = { vi: 'Đặc khu Phú Quốc, Tỉnh An Giang', en: 'Phu Quoc Special Zone, An Giang', ko: '안장성 푸꾸옥 특구', zh: '安江省富国特区' };
 const addr = (line: L10n): L10n => ({ vi: `${line.vi}, ${PQ.vi}`, en: `${line.en}, ${PQ.en}`, ko: `${line.ko}, ${PQ.ko}`, zh: `${line.zh}，${PQ.zh}` });
 
+/** Cơ sở chưa nhận khách: trang hiện khối "Sắp ra mắt" (tư vấn + ưu đãi đặt sớm) thay cho nút đặt phòng. */
+export const COMING_SOON = ['LE_LODGE'];
+
 export const PROPERTIES: PropertyContent[] = [
   {
     slug: 'le-boutique', pmsCode: 'LE_BOUTIQUE', name: 'Le Boutique Hotel Phú Quốc', shortName: 'Le Boutique', category: 'boutique',
@@ -109,8 +112,8 @@ export const PROPERTIES: PropertyContent[] = [
   },
 ];
 
-const room = (property: string, slug: string, name: string, priceFrom: number, order: number, summary?: L10n): RoomTypeContent =>
-  ({ property, slug, name: same(name), summary: summary ?? same(''), priceFrom, order });
+const room = (property: string, slug: string, name: string | L10n, priceFrom: number, order: number, summary?: L10n): RoomTypeContent =>
+  ({ property, slug, name: typeof name === 'string' ? same(name) : name, summary: summary ?? same(''), priceFrom, order });
 
 export const ROOM_TYPES: RoomTypeContent[] = [
   room('le-boutique', 'superior', 'Superior', 1450000, 1),
@@ -121,8 +124,8 @@ export const ROOM_TYPES: RoomTypeContent[] = [
   room('le-garden', 'family-2br', 'Family 2 Bedroom', 3290000, 3),
   room('le-garden', 'family-3br', 'Family 3 Bedroom', 4190000, 4),
   room('le-garden', 'apartment-1br', 'Apartment 1 Bedroom', 2690000, 5),
-  room('villa-jardin', 'by-room', 'Villa Jardin · Room', 2650000, 1),
-  room('villa-jardin', 'whole-villa', 'Villa Jardin · Whole villa', 9800000, 2),
+  room('villa-jardin', 'by-room', { vi: 'Villa Jardin – Phòng lẻ', en: 'Villa Jardin – Single room', ko: 'Villa Jardin – 객실 단위', zh: 'Villa Jardin – 单间' }, 2650000, 1),
+  room('villa-jardin', 'whole-villa', { vi: 'Villa Jardin – Nguyên căn', en: 'Villa Jardin – Whole villa', ko: 'Villa Jardin – 빌라 전체', zh: 'Villa Jardin – 整栋' }, 9800000, 2),
 ];
 
 export const TREATMENTS: TreatmentContent[] = [
