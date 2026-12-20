@@ -4,7 +4,7 @@ Phong cách: **Tropical Boutique Hospitality meets Modern SaaS**, theo quy chu�
 
 Nguyên tắc chung:
 
-1. **Dữ liệu trước, trang trí sau.** Màu chỉ dùng để mang thông tin (cơ sở, trạng thái). Không dùng gradient hay hoạ tiết để trang trí.
+1. **Dữ liệu trước, trang trí sau.** Màu chỉ dùng để mang thông tin (cơ sở, trạng thái). Không dùng gradient hay hoạ tiết để trang trí trên màn hình làm việc. Ngoại lệ (12/2026): trang khách (/stay, /book, /pay) và trang đăng nhập được dùng nền teal có quầng sáng, khung vòm, kính mờ (xem mục Chuyển động).
 2. **Một điểm nhấn.** Dải Teal + Vàng dưới thanh đầu trang là chữ ký của chuỗi. Vàng chỉ xuất hiện tối đa một chỗ trên mỗi màn hình, không làm nền lớn.
 3. **Một tay trên điện thoại.** Đọc ở nửa trên, thao tác ở nửa dưới (vùng ngón cái).
 
@@ -156,3 +156,22 @@ Nguồn chuẩn là khối `:root` trong `apps/web/app/globals.css`. Giá trị 
 - **Điện thoại**: thanh tab dưới cùng 4 mục theo vai trò + Phân hệ, chừa vùng tai thỏ, thanh vuốt; form và tìm kiếm mở toàn màn hình.
 - **Máy tính bảng ngang**: nhà hàng 2 cột (bàn | món), hoá đơn xuống dưới; 3 cột từ màn 1536px.
 - **Cài như ứng dụng (PWA)**: `app/manifest.ts`, biểu tượng ở `public/icons`, `public/sw.js` không lưu đệm dữ liệu, chỉ hiện `offline.html` khi mất mạng (cần HTTPS).
+
+
+## Chuyển động (12/2026)
+
+Lớp CSS trong `app/globals.css`, component trong `components/pms/motion.tsx`. Máy bật "giảm chuyển động" thì tất cả tắt, nội dung hiện ngay.
+
+| Lớp / component | Dùng cho |
+|---|---|
+| `lc-rise` + `--i` | Phần tử hiện lần lượt khi mở trang (mỗi bậc 70 ms) |
+| `<Reveal>` | Khối hiện dần khi cuộn tới |
+| `lc-lift` | Thẻ bấm được: nhấc nhẹ khi rê chuột, lún nhẹ khi chạm |
+| `<CountUp>` | Số liệu tổng quan chạy lên |
+| `<CountdownRing>`, `useCountdown` | Giữ phòng, hạn mã VietQR |
+| `<DoneCheck>` | Đã nhận tiền, đã đặt xong |
+| `lc-dot is-live` | Trạng thái đang chờ, đang xử lý |
+| `lc-aura`, `lc-arch`, `lc-glass`, `lc-glass-light`, `lc-kenburns`, `lc-sheen` | Chỉ trang khách và đăng nhập |
+| `lc-qr-frame is-waiting`, `lc-qr-scan` | Thẻ VietQR đang chờ tiền |
+
+Màn hình làm việc của nhân viên chỉ dùng `lc-rise`, `lc-lift`, `CountUp`: không nền hoạ tiết, không hiệu ứng lặp vô hạn.

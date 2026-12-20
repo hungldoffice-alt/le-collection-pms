@@ -26,6 +26,18 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-83',
+    date: '2026-12-20',
+    title: 'Giao diện mới có chuyển động',
+    prs: 'Giao diện mới',
+    items: [
+      { kind: 'Thay đổi', text: 'Trang khách quét QR trong phòng làm mới: đầu trang màu teal có khung vòm, thanh "Đêm thứ mấy" của kỳ lưu trú, ô yêu cầu nhanh hiện lần lượt, trạng thái yêu cầu có chấm nhấp nháy khi đang xử lý.', roles: [FO, HK, MG] },
+      { kind: 'Thay đổi', text: 'Trang đặt phòng online: ô tìm phòng nổi trên ảnh cơ sở, 3 bước đặt phòng, thẻ hạng phòng rõ hơn trên điện thoại, vòng đếm ngược thời gian giữ phòng.', roles: [FO, SA, MG] },
+      { kind: 'Thay đổi', text: 'Màn hình VietQR cho khách: viền mã QR chuyển màu khi đang chờ tiền, vòng đếm ngược hạn mã, nút chép nội dung chuyển khoản, dấu tích hiện ra ngay khi ngân hàng báo đã nhận tiền.', roles: [FO, AC, MG] },
+      { kind: 'Thay đổi', text: 'Trang đăng nhập và trang tổng quan: bố cục mới, số liệu chạy lên khi mở trang, thẻ nhấc nhẹ khi rê chuột. Máy bật "giảm chuyển động" thì mọi hiệu ứng tự tắt.' },
+    ],
+  },
+  {
     id: '2026-12-12-82',
     date: '2026-12-20',
     title: 'VietQR Vietcombank, BIDV và khuyến mãi nhiều cơ sở',

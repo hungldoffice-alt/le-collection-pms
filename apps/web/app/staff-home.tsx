@@ -132,7 +132,7 @@ function ModuleSection({ mod, stats, withProp }: { mod: NavModule; stats?: Works
   const more = ordered.slice(BIG);
   const value = (s: Workspace['stats'][number]) => (s.kind === 'money' ? <Money value={s.value} /> : s.kind === 'percent' ? `${s.value}%` : s.value);
   return (
-    <section aria-labelledby={`mod-${mod.key}`} className="space-y-3 rounded-2xl border bg-card/60 p-4 sm:p-5">
+    <section aria-labelledby={`mod-${mod.key}`} className="lc-rise space-y-3 rounded-2xl border bg-card/60 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id={`mod-${mod.key}`} className="flex items-center gap-2.5 text-lg font-semibold">
           <span className={cn('flex size-9 items-center justify-center rounded-xl', t.icon)}><Icon className="size-5" /></span>
@@ -180,8 +180,8 @@ function ModuleSection({ mod, stats, withProp }: { mod: NavModule; stats?: Works
 function Tile({ item, mod, href }: { item: NavItem; mod: string; href: string }) {
   const t = tone(mod, item.href);
   return (
-    <li>
-      <Link href={href} className={cn('flex h-full min-h-[6.25rem] flex-col justify-between gap-2.5 rounded-2xl border bg-card p-3.5 shadow-sm transition-colors sm:min-h-[7rem] sm:p-4', t.ring)}>
+    <li className="lc-rise">
+      <Link href={href} className={cn('lc-lift flex h-full min-h-[6.25rem] flex-col justify-between gap-2.5 rounded-2xl border bg-card p-3.5 shadow-sm sm:min-h-[7rem] sm:p-4', t.ring)}>
         <span className={cn('flex size-10 items-center justify-center rounded-xl sm:size-11', t.icon)}><item.icon className="size-[22px] sm:size-6" /></span>
         <span className="text-sm font-semibold leading-snug">{item.label}</span>
       </Link>
