@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { API_URL, vnd } from '@/lib/api';
 import { CountdownRing, DoneCheck } from '@/components/pms/motion';
+import { guestTheme, guestThemeStyle } from '@/components/pms/brand';
 import { cn } from '@/lib/utils';
 import { BedDouble, CalendarDays, Search, Users } from 'lucide-react';
 
@@ -97,15 +98,15 @@ export function BookingFlow({ properties, utm, initial }: { properties: { id: st
   return (
     <div className="space-y-6">
       {/* Phase 82: ảnh đã duyệt trong kho ảnh của cơ sở. Giao diện mới: ảnh phóng chậm, ô tìm phòng kính mờ nổi trên ảnh */}
-      <div className="lc-aura relative overflow-hidden rounded-[1.75rem] shadow-float">
+      <div className="lc-aura relative overflow-hidden rounded-[1.75rem] shadow-float transition-colors duration-500" style={hero ? { color: '#FFFFFF' } : guestThemeStyle(guestTheme(propertyId))}>
         {hero && (
           // eslint-disable-next-line @next/next/no-img-element
           <img key={hero.url} src={API_URL + hero.url} alt={hero.alt} className="lc-kenburns absolute inset-0 -z-10 size-full object-cover" />
         )}
         {hero && <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink/80 via-ink/30 to-transparent" aria-hidden />}
         {!hero && <span className="lc-arch -right-6 top-6 h-48 w-36" aria-hidden />}
-        <div className={cn('px-5 pb-5 text-white', hero ? 'pt-40 sm:pt-48' : 'pt-10')}>
-          <p className="lc-rise text-xs font-medium uppercase tracking-[0.18em] text-white/80">Đến đảo, như về nhà</p>
+        <div className={cn('px-5 pb-5', hero ? 'pt-40 sm:pt-48' : 'pt-10')}>
+          <p className={cn('lc-rise text-xs font-medium uppercase tracking-[0.18em]', !hero && guestTheme(propertyId).light ? '' : 'opacity-80')}>Đến đảo, như về nhà</p>
           <p className="lc-rise mt-1 text-2xl font-semibold leading-tight [text-shadow:0_1px_12px_rgb(0_0_0/0.35)]" style={{ '--i': 1 } as React.CSSProperties}>{prop?.name}</p>
           <div className="lc-rise lc-glass-light mt-4 grid gap-2.5 rounded-2xl p-3 text-foreground sm:grid-cols-[2fr_1fr_1fr_auto]" style={{ '--i': 2 } as React.CSSProperties}>
             <label className="relative block">

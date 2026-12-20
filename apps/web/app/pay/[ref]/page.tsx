@@ -1,7 +1,7 @@
 import QRCode from 'qrcode';
 import { type PaymentRequest } from '@/lib/api';
 import { api } from '@/lib/server-api';
-import { BrandLogo } from '@/components/pms/brand';
+import { BrandLogo, guestTheme, guestThemeStyle } from '@/components/pms/brand';
 import { LiveStatus } from './live-status';
 
 const BANKS: Record<string, string> = { '970422': 'MB Bank', '970436': 'Vietcombank', '970407': 'Techcombank', '970418': 'BIDV', '970416': 'ACB', '970432': 'VPBank' };
@@ -11,16 +11,18 @@ export default async function PayPage(props: { params: Promise<{ ref: string }> 
   const params = await props.params;
   const req = await api<PaymentRequest>(`/payment-requests/${params.ref}`).catch(() => null);
   if (!req) return <p className="text-destructive">Không tìm thấy yêu cầu thanh toán {params.ref}.</p>;
+  const th = guestTheme(req.propertyId);
+  const dim = th.light ? '' : 'opacity-80';
   const svg = await QRCode.toString(req.qrPayload, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0A4C4B' } });
 
   return (
     <div className="mx-auto max-w-md overflow-hidden rounded-[1.75rem] border bg-card text-center shadow-float">
-      <div className="lc-aura px-6 pb-7 pt-6 text-white">
+      <div className="lc-aura px-6 pb-7 pt-6" style={guestThemeStyle(th)}>
         <span className="lc-arch -left-8 top-6 h-40 w-28" aria-hidden />
-        <BrandLogo className="lc-rise mx-auto w-28 rounded-none" name="Le Collection" />
-        <h1 className="lc-rise mt-4 text-sm font-medium uppercase tracking-[0.18em] text-white/75" style={{ '--i': 1 } as React.CSSProperties}>Thanh toán chuyển khoản</h1>
+        <BrandLogo variant="onDark" propertyId={req.propertyId} className="lc-rise mx-auto w-28 rounded-none" name="Le Collection" />
+        <h1 className={`lc-rise mt-4 text-sm font-medium uppercase tracking-[0.18em] ${dim}`} style={{ '--i': 1 } as React.CSSProperties}>Thanh toán chuyển khoản</h1>
         <div className="lc-rise mt-1 text-4xl font-semibold tabular-nums" style={{ '--i': 2 } as React.CSSProperties}>{Number(req.amount).toLocaleString('vi-VN')} ₫</div>
-        <p className="lc-rise mt-1 text-sm text-white/75" style={{ '--i': 3 } as React.CSSProperties}>{BANKS[req.bankBin] ?? req.bankBin}</p>
+        <p className={`lc-rise mt-1 text-sm ${dim}`} style={{ '--i': 3 } as React.CSSProperties}>{BANKS[req.bankBin] ?? req.bankBin}</p>
       </div>
       <div className="-mt-4 space-y-5 rounded-t-[1.75rem] bg-card px-5 pb-6 pt-6">
         <LiveStatus paymentRef={req.paymentRef} svg={svg} expiresAt={req.expiresAt} initial={{ status: req.status, received: req.received, amount: req.amount, expired: req.expired }} />
