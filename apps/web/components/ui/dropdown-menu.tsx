@@ -9,7 +9,7 @@ export const DropdownMenuGroup = Menu.Group;
 
 export const DropdownMenuContent = React.forwardRef<React.ElementRef<typeof Menu.Content>, React.ComponentPropsWithoutRef<typeof Menu.Content>>(({ className, sideOffset = 6, ...props }, ref) => (
   <Menu.Portal>
-    <Menu.Content ref={ref} sideOffset={sideOffset} className={cn('z-50 min-w-44 overflow-hidden rounded-lg border bg-popover p-1 text-popover-foreground shadow-float data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0', className)} {...props} />
+    <Menu.Content ref={ref} sideOffset={sideOffset} className={cn('z-50 min-w-44 overflow-hidden rounded-lg border bg-popover p-1 text-popover-foreground shadow-float data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] data-[state=open]:duration-overlay data-[state=open]:ease-brand data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-exit data-[state=closed]:ease-exit', className)} {...props} />
   </Menu.Portal>
 ));
 DropdownMenuContent.displayName = 'DropdownMenuContent';

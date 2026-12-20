@@ -18,13 +18,13 @@ export const SheetContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { wide?: boolean }
 >(({ className, children, wide, ...props }, ref) => (
   <DialogPrimitive.Portal>
-    <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-foreground/20 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-150 data-[state=open]:duration-200" />
+    <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-foreground/20 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-exit data-[state=closed]:ease-exit data-[state=open]:duration-200" />
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
         'fixed inset-y-0 right-0 z-50 flex w-[min(100%-1.5rem,28rem)] flex-col gap-4 overflow-y-auto border-l bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-sheet',
-        'data-[state=open]:animate-in data-[state=open]:slide-in-from-right data-[state=open]:duration-220 data-[state=open]:ease-brand',
-        'data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=closed]:duration-150',
+        'data-[state=open]:animate-in data-[state=open]:slide-in-from-right data-[state=open]:duration-overlay data-[state=open]:ease-brand',
+        'data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=closed]:duration-exit data-[state=closed]:ease-exit',
         wide && 'w-[min(100%-1.5rem,44rem)]',
         className,
       )}

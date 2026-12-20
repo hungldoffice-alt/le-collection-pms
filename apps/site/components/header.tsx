@@ -30,7 +30,10 @@ export function Header({ locale, bookHref }: { locale: Locale; bookHref: string 
     <header
       id="main-header"
       className={`fixed left-3 right-3 top-3 z-40 overflow-hidden rounded-2xl border backdrop-blur-md transition-all duration-300 sm:left-4 sm:right-4 sm:top-4 ${
-        solid ? 'border-tealBrand/15 bg-creamBg/95 text-tealBrand shadow-sm' : 'border-white/15 bg-tealBrand/85 text-white'
+        open ? 'border-tealBrand/15 bg-creamBg/95 text-tealBrand shadow-sm'
+        // Cuộn xuống: lớp kính mờ (Liquid Glass) — nền kem 80% + nhoè + tăng bão hoà, chữ teal vẫn đạt AA
+        : scrolled ? 'border-white/60 bg-creamBg/80 text-tealBrand shadow-sm backdrop-blur-xl backdrop-saturate-150'
+        : 'border-white/15 bg-tealBrand/85 text-white'
       }`}
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 xl:px-5">

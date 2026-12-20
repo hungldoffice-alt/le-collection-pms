@@ -80,10 +80,11 @@ export default {
         sticky: 'var(--shadow-sticky)',
         sheet: 'var(--shadow-sheet)',
       },
-      // Rà giao diện 13/12: chuẩn chuyển động chung. Mọi transition-* mặc định 200 ms theo đường cong "brand" (ra nhanh, dừng êm);
-      // tailwindcss-animate lấy cùng giá trị cho animate-in/out. Máy bật giảm chuyển động: globals.css tắt hết.
-      transitionTimingFunction: { DEFAULT: 'cubic-bezier(0.22, 1, 0.36, 1)', brand: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-      transitionDuration: { DEFAULT: '200ms', 220: '220ms' },
+      // Chuẩn chuyển động (21/12, xem /styleguide mục Chuyển động): hover, bấm, đổi tab 120–160 ms (DEFAULT = fast = 140 ms);
+      // hộp thoại, sheet, menu thả 180–240 ms (overlay = 220 ms vào, exit = 160 ms ra). Đường cong "brand" ra nhanh, dừng êm.
+      // tailwindcss-animate lấy cùng giá trị cho animate-in/out. Máy bật giảm chuyển động hoặc khi in: globals.css tắt hết.
+      transitionTimingFunction: { DEFAULT: 'cubic-bezier(0.22, 1, 0.36, 1)', brand: 'cubic-bezier(0.22, 1, 0.36, 1)', exit: 'cubic-bezier(0.4, 0, 1, 1)' },
+      transitionDuration: { DEFAULT: '140ms', fast: '140ms', overlay: '220ms', exit: '160ms', 220: '220ms' },
       keyframes: {
         'tide-in': { from: { opacity: '0', transform: 'translateY(4px)' }, to: { opacity: '1', transform: 'translateY(0)' } },
         shimmer: { '0%': { backgroundPosition: '-200% 0' }, '100%': { backgroundPosition: '200% 0' } },

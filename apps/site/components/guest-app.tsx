@@ -1,7 +1,8 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CalendarCheck, Compass, CreditCard, Gift, Home, KeyRound, MessageSquareHeart, Phone, RotateCcw, Trash2, WifiOff } from 'lucide-react';
+import { useReveal } from './reveal';
 import { LOCALES, LOCALE_LABEL, LOCALE_NAME, type Locale } from '@/lib/locales';
 import type { PostView, PropertyView } from '@/lib/data';
 import { formatVnd } from '@/lib/format';
@@ -25,6 +26,13 @@ export function GuestApp({ locale, properties, posts, bookHref, pmsOrigin, hide 
   locale: Locale; properties: PropertyView[]; posts: PostView[]; bookHref: string; pmsOrigin: string; hide?: string[];
 }) {
   const [tab, setTab] = useState<Tab>('explore');
+  // Chuyển tab trên điện thoại: khung mới trượt ngang theo hướng tab (sang phải thì vào từ phải)
+  const prev = useRef<Tab>('explore');
+  const order: Tab[] = ['explore', 'trip', 'return'];
+  const dx = order.indexOf(tab) >= order.indexOf(prev.current) ? 16 : -16;
+  useEffect(() => { prev.current = tab; }, [tab]);
+  const panel = useRef<HTMLElement>(null);
+  useReveal(panel, [tab]);
   const [links, setLinks] = useState<TripLink[]>([]);
   const [input, setInput] = useState('');
   const [err, setErr] = useState(false);
@@ -73,12 +81,12 @@ export function GuestApp({ locale, properties, posts, bookHref, pmsOrigin, hide 
         <p className="flex items-center gap-2 bg-bisque/15 px-4 py-2 text-xs text-ink"><WifiOff className="h-4 w-4 shrink-0 text-bisque" />{u(locale, 'offline')}</p>
       )}
 
-      <main className="px-4 pt-5">
+      <main ref={panel} key={tab} className="lc-panel-in px-4 pt-5" style={{ '--dx': `${dx}px` } as React.CSSProperties}>
         {tab === 'explore' && (
           <div className="space-y-6">
             <div className="space-y-4">
               {properties.map((p) => (
-                <Link key={p.slug} href={`/${locale}/${p.slug}`} className="block overflow-hidden rounded-2xl bg-white shadow-sm active:scale-[0.99]">
+                <Link key={p.slug} data-reveal href={`/${locale}/${p.slug}`} className="block overflow-hidden rounded-2xl bg-white shadow-sm transition-transform active:scale-[0.99]">
                   <div className="aspect-[16/9]" style={p.imageFit === 'contain' ? { background: p.brandColor } : undefined}>
                     <img src={p.image} alt="" loading="lazy" className={`h-full w-full ${p.imageFit === 'contain' ? 'object-contain p-8' : 'object-cover'}`} />
                   </div>

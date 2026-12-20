@@ -186,6 +186,8 @@ body.lc-embed [data-print="hide"] { display: none !important; }
   html { font-size: 14px; }
   body, .min-h-dvh, .min-h-screen { min-height: 0 !important; }
   .animate-tide-in { animation: none !important; opacity: 1 !important; transform: none !important; }
+  /* Chuyển động 21/12: khi in không chạy hiệu ứng nào, không in lúc phần tử đang mờ hay đang trượt */
+  *, *::before, *::after { animation: none !important; transition: none !important; }
   .lc-print-doc img { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   /* Hộp "Có gì mới" không lẫn vào bản in */
   div:has(+ .lc-whats-new), .lc-whats-new { display: none !important; }
