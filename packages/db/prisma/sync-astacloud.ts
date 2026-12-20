@@ -100,7 +100,8 @@ function slotsOf(b: AstaBooking): Slot[] {
   const slots: (Slot & { end: string })[] = [];
   for (const x of live) {
     const seg = { type: x.type, number: x.number, nights: nightsOf(day(x.arrival), day(x.departure)) };
-    const prev = slots.find((sl) => sl.end === x.arrival.slice(0, 10));
+    const a = x.arrival.slice(0, 10);
+    const prev = slots.find((sl) => sl.end === a) ?? slots.find((sl) => sl.end < a); // nối tiếp, hoặc sau một quãng trống
     if (prev) { prev.segs.push(seg); prev.end = x.departure.slice(0, 10); prev.type = x.type; prev.number = x.number; }
     else slots.push({ type: x.type, number: x.number, segs: [seg], end: x.departure.slice(0, 10) });
   }
