@@ -147,7 +147,7 @@ export function SurveyForm({ token, view }: { token: string; view: SurveyView })
       )}
 
       <footer className="px-5 pb-8 pt-2 text-center">
-        <BrandLogo className="mx-auto w-20" />
+        <BrandLogo variant="light" className="mx-auto w-20" />
       </footer>
     </div>
   );

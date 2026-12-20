@@ -14,7 +14,7 @@ export default async function CheckinPage(props: { params: Promise<{ token: stri
   if (!r?.ok) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-6 text-center">
-        <BrandLogo className="mx-auto w-40" />
+        <BrandLogo variant="light" className="mx-auto w-40" />
         <p className="text-muted-foreground">Liên kết nhận phòng trước không hợp lệ.</p>
         <p className="text-sm text-muted-foreground">This pre-check-in link is not valid.</p>
       </main>

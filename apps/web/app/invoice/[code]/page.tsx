@@ -55,7 +55,7 @@ export default async function InvoiceView(props: { params: Promise<{ code: strin
   if (!r?.ok) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-6 text-center">
-        <BrandLogo className="mx-auto w-40" />
+        <BrandLogo variant="light" className="mx-auto w-40" />
         <p className="text-muted-foreground">Không tìm thấy hoá đơn. Quý khách kiểm tra lại đường dẫn hoặc liên hệ lễ tân.</p>
         <p className="text-sm text-muted-foreground">Invoice not found.</p>
       </main>
@@ -87,7 +87,7 @@ export default async function InvoiceView(props: { params: Promise<{ code: strin
         )}
 
         <header className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:justify-between">
-          <BrandLogo propertyId={store?.id} name={store?.name ?? seller?.name} className="w-20 shrink-0 self-start print:[print-color-adjust:exact]" />
+          <BrandLogo variant="light" propertyId={store?.id} name={store?.name ?? seller?.name} className="w-20 shrink-0 self-start print:[print-color-adjust:exact]" />
           <div className="min-w-0 flex-1 space-y-0.5 text-sm">
             <p className="font-display text-lg font-semibold leading-tight">{seller?.name}</p>
             <p>Mã số thuế: <span className="font-medium tabular-nums">{seller?.taxCode}</span></p>

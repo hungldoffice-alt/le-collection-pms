@@ -202,7 +202,7 @@ export function StayClient({ token, initial }: { token: string; initial: Concier
       )}
 
       <footer className="px-5 pb-8 pt-2 text-center text-xs text-muted-foreground">
-        <BrandLogo className="mx-auto mb-2 w-20" />
+        <BrandLogo variant="light" className="mx-auto mb-2 w-20" />
         <p>{t.footer}</p>
       </footer>
 

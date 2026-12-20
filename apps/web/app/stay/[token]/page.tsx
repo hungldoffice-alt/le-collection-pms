@@ -16,7 +16,7 @@ export default async function StayPage(props: { params: Promise<{ token: string 
     const legacy = code === 'ROOM_QR_DISABLED';
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-6 text-center">
-        <BrandLogo className="mx-auto w-40" />
+        <BrandLogo variant="light" className="mx-auto w-40" />
         <p className="text-muted-foreground">{legacy ? 'Mã QR dán trong phòng không còn dùng. Quý khách vui lòng quét mã QR trên phiếu nhận phòng, hoặc liên hệ lễ tân.' : 'Mã QR này không còn hiệu lực. Quý khách vui lòng liên hệ lễ tân.'}</p>
         <p className="text-sm text-muted-foreground">{legacy ? 'The in-room QR code is no longer in use. Please scan the QR code on your check-in card, or contact the front desk.' : 'This QR code is no longer valid. Please contact the front desk.'}</p>
       </main>
