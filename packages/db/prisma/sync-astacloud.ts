@@ -1,0 +1,305 @@
+/* Đồng bộ đặt phòng + khách của Le Boutique, Le Garden từ ASTA Cloud sang PMS (một chiều ASTA -> PMS, ASTA chỉ đọc).
+   File xuất có thông tin khách nên KHÔNG để trong git / project files: chỉ để trên máy chủ, truyền đường dẫn khi chạy.
+     tsx prisma/sync-astacloud.ts /import/asta-export.json            # chạy thử: chỉ in sẽ đổi gì, không ghi
+     tsx prisma/sync-astacloud.ts /import/asta-export.json --apply    # ghi vào CSDL (sao lưu trước)
+   File xuất (JSON): { exportedAt, bookings: [ { property: 'B' | 'G', ...bản ghi reservations/bookings của ASTA } ],
+                       guests: { <guestProfileId>: { email, phone, idType, idNumber, dateOfBirth, gender } } }
+   Quy tắc:
+   - Mã đặt phòng PMS = AST-<B|G>-<mã xác nhận ASTA>, giống import-astacloud-bookings.ts, nên đặt phòng đã nạp được cập nhật, không sinh trùng.
+   - Chỉ sửa đặt phòng do script nhập tạo (createdBy import-astacloud). Đặt phòng đã có giao dịch folio / thanh toán trên PMS thì
+     không đụng tới, chỉ báo (lễ tân PMS đã làm việc trên đó).
+   - Khách: chỉ điền ô còn trống, không ghi đè dữ liệu lễ tân đã sửa.
+   - Phòng: theo số phòng ASTA. Phòng ASTA là phòng nội bộ (không bán) mà đặt phòng không phải nội bộ thì giữ phòng PMS đang xếp.
+     Phòng đã bị đặt phòng khác chiếm thì chọn phòng trống cùng hạng; hết phòng thì báo và giữ nguyên phòng cũ.
+   - Huỷ / không đến: nhả đêm phòng. Đặt lại từ huỷ: giữ lại đêm phòng.
+   - Không nạp tiền phòng, thanh toán vào folio (ghi trong ghi chú). Giá mỗi đêm = tổng ASTA / (số đêm x số phòng), đã gồm SC + VAT.
+   - Ăn sáng: giá ASTA gồm ăn sáng (anh HungLD xác nhận 12/12) nên đặt phòng mới là BB, gắn mã giá BB của cơ sở nếu có.
+   - Không in tên / liên lạc của khách: chỉ in mã đặt phòng. */
+import { MealPlan, Prisma, PrismaClient, ReservationStatus, RoomNightKind } from '@prisma/client';
+import { readFileSync } from 'fs';
+import { encryptPii, idBlindIndex } from '../src/pii';
+import { emailNorm, nameKey, phoneE164 } from '@lc/shared';
+
+const PROP: Record<string, string> = { B: 'LE_BOUTIQUE', G: 'LE_GARDEN' };
+const STATUS: Record<string, ReservationStatus> = {
+  PENDING: 'CONFIRMED',
+  CONFIRMED: 'CONFIRMED',
+  IN_HOUSE: 'CHECKED_IN',
+  CHECKED_OUT: 'CHECKED_OUT',
+  CANCELLED: 'CANCELLED',
+  NO_SHOW: 'NO_SHOW',
+};
+const HOLDS = new Set<ReservationStatus>(['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'TENTATIVE']);
+const ACTOR = 'import-astacloud';
+const DAY = 86_400_000;
+
+type AstaBooking = {
+  property: 'B' | 'G';
+  confirmationCode: string;
+  otaCode: string | null;
+  status: string;
+  arrivalDate: string;
+  departureDate: string;
+  guestProfileId: string | null;
+  guestName: string | null;
+  source: { name: string } | null;
+  roomTypes: { code: string; roomCount: number; roomNumbers: string[] }[];
+  occupancy: { adults: number; children: number; infants: number } | null;
+  commercial: { grandTotalAmount: number } | null;
+  settlement: { amountPaid: number; balanceDueAmount: number } | null;
+  updatedAt: string;
+};
+type AstaGuest = { email?: string | null; phone?: string | null; idType?: string | null; idNumber?: string | null; dateOfBirth?: string | null; gender?: string | null };
+type Export = { exportedAt: string; bookings: AstaBooking[]; guests: Record<string, AstaGuest> };
+
+const args = process.argv.slice(2);
+const file = args.find((a) => !a.startsWith('--'));
+const APPLY = args.includes('--apply');
+if (!file) throw new Error('Thiếu đường dẫn file: tsx prisma/sync-astacloud.ts <asta-export.json> [--apply]');
+const prisma = new PrismaClient();
+
+const day = (s: string) => new Date(`${s.slice(0, 10)}T00:00:00Z`);
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+function nightsOf(from: Date, to: Date) {
+  const out: Date[] = [];
+  for (let d = new Date(from); d < to; d = new Date(d.getTime() + DAY)) out.push(d);
+  return out;
+}
+const vndText = (n: bigint) => `${n.toLocaleString('vi-VN')}đ`;
+const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+const GENDER: Record<string, 'MALE' | 'FEMALE' | 'OTHER'> = { MALE: 'MALE', FEMALE: 'FEMALE', M: 'MALE', F: 'FEMALE', OTHER: 'OTHER' };
+
+/** Phòng mong muốn theo ASTA: mỗi phần tử là một phòng (số phòng hoặc rỗng nếu ASTA chưa gán). */
+function wantedRooms(b: AstaBooking) {
+  const out: { type: string; number: string | null }[] = [];
+  for (const t of b.roomTypes ?? []) {
+    const nums = t.roomNumbers ?? [];
+    for (const n of nums) out.push({ type: t.code, number: n });
+    for (let i = nums.length; i < (t.roomCount ?? nums.length); i++) out.push({ type: t.code, number: null });
+  }
+  return out;
+}
+
+type Tx = Prisma.TransactionClient;
+
+async function freeFor(tx: Tx | PrismaClient, roomId: string, ns: Date[], ownRrIds: string[]) {
+  const taken = await tx.roomNight.findFirst({ where: { roomId, night: { in: ns }, NOT: { reservationRoomId: { in: ownRrIds } } } });
+  return !taken;
+}
+
+async function pickRoom(tx: Tx, propertyId: string, w: { type: string; number: string | null }, ns: Date[], ownRrIds: string[], used: Set<string>, houseUse: boolean, keep?: string) {
+  // 1. phòng ASTA ghi, nếu bán được (hoặc đặt phòng nội bộ) và còn trống
+  if (w.number) {
+    const r = await tx.room.findUnique({ where: { propertyId_number: { propertyId, number: w.number } }, include: { roomType: true } });
+    if (r && !used.has(r.id) && (houseUse || r.roomType.isSellable) && (await freeFor(tx, r.id, ns, ownRrIds))) return { room: r, note: null as string | null };
+  }
+  // 2. phòng PMS đang xếp cho đặt phòng này
+  if (keep && !used.has(keep) && (await freeFor(tx, keep, ns, ownRrIds))) {
+    const r = await tx.room.findUnique({ where: { id: keep }, include: { roomType: true } });
+    if (r) return { room: r, note: w.number && w.number !== r.number ? `giữ phòng ${r.number} (ASTA ${w.number})` : null };
+  }
+  // 3. phòng trống cùng hạng
+  const cands = await tx.room.findMany({ where: { propertyId, roomType: { code: w.type, ...(houseUse ? {} : { isSellable: true }) }, isActive: true }, include: { roomType: true }, orderBy: { number: 'asc' } });
+  for (const c of cands) if (!used.has(c.id) && (await freeFor(tx, c.id, ns, ownRrIds))) return { room: c, note: `tạm xếp ${c.number}${w.number ? ` (ASTA ${w.number} đã có khách khác)` : ' (ASTA chưa gán phòng)'}` };
+  return null;
+}
+
+async function main() {
+  const data = JSON.parse(readFileSync(file!, 'utf8')) as Export;
+  const stats = { created: 0, updated: 0, unchanged: 0, skippedPms: 0, errors: 0 };
+  const warnings: string[] = [];
+  const changes: string[] = [];
+
+  const ratePlanBB: Record<string, string | null> = {};
+  const sourceSeg: Record<string, Map<string, string | null>> = {};
+  for (const pid of Object.values(PROP)) {
+    ratePlanBB[pid] = (await prisma.ratePlan.findFirst({ where: { propertyId: pid, isActive: true, mealPlan: 'BB' }, orderBy: { sort: 'asc' } }))?.id ?? null;
+    sourceSeg[pid] = new Map((await prisma.bookingSource.findMany({ where: { propertyId: pid } })).map((s) => [s.name, s.defaultSegment]));
+  }
+
+  const seen = new Set<string>();
+  for (const b of data.bookings) {
+    const propertyId = PROP[b.property];
+    const status = STATUS[b.status];
+    const code = `AST-${b.property}-${String(b.confirmationCode).replace(/^#/, 'X')}`;
+    if (!propertyId || !status) { warnings.push(`${code}: trạng thái ASTA lạ "${b.status}", bỏ qua`); stats.errors++; continue; }
+    seen.add(code);
+
+    const checkIn = day(b.arrivalDate), checkOut = day(b.departureDate);
+    const ns = nightsOf(checkIn, checkOut);
+    const wanted = wantedRooms(b);
+    const total = BigInt(Math.round(b.commercial?.grandTotalAmount ?? 0));
+    const paid = BigInt(Math.round(b.settlement?.amountPaid ?? 0));
+    const perNight = ns.length && wanted.length ? total / BigInt(ns.length * wanted.length) : 0n;
+    const holds = HOLDS.has(status);
+    const houseUse = total === 0n; // ASTA giá 0: phòng nội bộ / khách mời
+    const channel = clean(b.source?.name) || 'DIRECT';
+    const note = [`Nhập từ ASTA Cloud, mã ${b.confirmationCode}${b.otaCode ? `, OTA ${b.otaCode}` : ''}`, `tổng ${vndText(total)}`, paid ? `đã thu ${vndText(paid)}` : '', `cập nhật ASTA ${b.updatedAt?.slice(0, 16).replace('T', ' ')}`].filter(Boolean).join('; ');
+    const g = (b.guestProfileId && data.guests?.[b.guestProfileId]) || {};
+    const guestData = {
+      email: clean(g.email) || null,
+      phone: clean(g.phone) || null,
+      idType: clean(g.idType) || null,
+      idNumber: clean(g.idNumber) || null,
+      dateOfBirth: g.dateOfBirth ? day(g.dateOfBirth) : null,
+      gender: g.gender ? GENDER[g.gender.toUpperCase()] ?? null : null,
+    };
+
+    const existing = await prisma.reservation.findUnique({
+      where: { code },
+      include: { guest: true, rooms: { include: { room: true, nights: { select: { id: true } } } }, folios: { include: { _count: { select: { lines: true, payments: true } } } } },
+    });
+
+    try {
+      if (!existing) {
+        if (APPLY) {
+          await prisma.$transaction(async (tx) => {
+            const guest = await tx.guest.create({
+              data: {
+                fullName: clean(b.guestName) || 'Khách ASTA',
+                nameKey: nameKey(clean(b.guestName)),
+                email: guestData.email, emailNorm: emailNorm(guestData.email),
+                phone: guestData.phone, phoneE164: phoneE164(guestData.phone),
+                idType: guestData.idType, idNumber: guestData.idNumber ? encryptPii(guestData.idNumber) : null, idNumberNorm: idBlindIndex(guestData.idNumber),
+                dateOfBirth: guestData.dateOfBirth, gender: guestData.gender,
+              },
+            });
+            const res = await tx.reservation.create({
+              data: {
+                code, propertyId, guestId: guest.id, status, channel, segment: sourceSeg[propertyId].get(channel) ?? null,
+                checkIn, checkOut, adults: b.occupancy?.adults || 1, children: (b.occupancy?.children ?? 0) + (b.occupancy?.infants ?? 0),
+                agentRef: b.otaCode || String(b.confirmationCode), note, createdBy: ACTOR,
+                mealPlan: MealPlan.BB, ratePlanId: ratePlanBB[propertyId], houseUse,
+                ...(status === 'CANCELLED' ? { cancelledAt: new Date(), cancelledBy: ACTOR, cancelReason: 'Huỷ trên ASTA' } : {}),
+                ...(status === 'CHECKED_OUT' ? { checkedOutAt: checkOut, checkedOutOn: checkOut } : {}),
+              },
+            });
+            const used = new Set<string>();
+            for (const w of wanted) {
+              const pick = holds ? await pickRoom(tx, propertyId, w, ns, [], used, houseUse) : null;
+              const room = pick?.room ?? (await tx.room.findFirst({ where: { propertyId, roomType: { code: w.type } }, orderBy: { number: 'asc' } }));
+              if (!room) { warnings.push(`${code}: không có phòng hạng ${w.type} trên PMS`); continue; }
+              if (holds && !pick) warnings.push(`${code}: hết phòng trống hạng ${w.type} cho ${iso(checkIn)}..${iso(checkOut)}, xếp ${room.number} nhưng KHÔNG giữ đêm`);
+              if (pick?.note) warnings.push(`${code}: ${pick.note}`);
+              used.add(room.id);
+              const rr = await tx.reservationRoom.create({ data: { reservationId: res.id, roomId: room.id, ratePerNight: perNight } });
+              if (pick) await tx.roomNight.createMany({ data: ns.map((night) => ({ propertyId, roomId: room.id, night, kind: RoomNightKind.OCCUPIED, reservationRoomId: rr.id })) });
+            }
+            await tx.folio.create({ data: { propertyId, reservationId: res.id, label: 'Khách' } });
+          }, { timeout: 30_000 });
+        }
+        changes.push(`+ ${code} ${b.status} ${b.arrivalDate}..${b.departureDate} ${wanted.map((w) => w.number ?? w.type).join(',')}`);
+        stats.created++;
+        continue;
+      }
+
+      // ---- đã có trên PMS
+      if (existing.createdBy !== ACTOR) { warnings.push(`${code}: đặt phòng tạo trên PMS, không sửa`); stats.skippedPms++; continue; }
+      const activity = existing.folios.some((f) => f._count.lines > 0 || f._count.payments > 0);
+      if (activity) { warnings.push(`${code}: đã có giao dịch folio trên PMS, không sửa (ASTA: ${b.status} ${b.arrivalDate}..${b.departureDate})`); stats.skippedPms++; continue; }
+
+      const diff: string[] = [];
+      if (existing.status !== status) diff.push(`trạng thái ${existing.status}->${status}`);
+      if (iso(existing.checkIn) !== iso(checkIn) || iso(existing.checkOut) !== iso(checkOut)) diff.push(`ngày ${iso(existing.checkIn)}..${iso(existing.checkOut)}->${b.arrivalDate}..${b.departureDate}`);
+      if (existing.channel !== channel) diff.push(`nguồn ${existing.channel}->${channel}`);
+      const adults = b.occupancy?.adults || 1, children = (b.occupancy?.children ?? 0) + (b.occupancy?.infants ?? 0);
+      if (existing.adults !== adults || existing.children !== children) diff.push(`số khách`);
+      const curNums = existing.rooms.map((r) => r.room.number);
+      // phòng ASTA ghi mà PMS chưa xếp: chỉ tính là khác khi chuyển được (phòng có, bán được, còn trống); không thì giữ phòng PMS đang xếp
+      let roomsDiffer = existing.rooms.length !== wanted.length;
+      if (!roomsDiffer && holds) {
+        const ownRr = existing.rooms.map((r) => r.id);
+        for (const w of wanted) {
+          if (!w.number || curNums.includes(w.number)) continue;
+          const r = await prisma.room.findUnique({ where: { propertyId_number: { propertyId, number: w.number } }, include: { roomType: true } });
+          if (r && (existing.houseUse || r.roomType.isSellable) && (await freeFor(prisma, r.id, ns, ownRr))) { roomsDiffer = true; break; }
+        }
+      }
+      if (roomsDiffer) diff.push(`phòng ${curNums.join(',')}->${wanted.map((w) => w.number ?? w.type).join(',')}`);
+      const nightsExpected = holds ? ns.length * existing.rooms.length : 0;
+      const nightsNow = existing.rooms.reduce((s, r) => s + r.nights.length, 0);
+      const nightsWrong = nightsNow !== nightsExpected;
+      if (nightsWrong && !diff.length) diff.push(`đêm phòng ${nightsNow}->${nightsExpected}`);
+      const rateChanged = existing.rooms.some((r) => r.ratePerNight !== perNight);
+      if (rateChanged) diff.push('giá');
+      const guestFill: Record<string, unknown> = {};
+      if (!existing.guest.email && guestData.email) Object.assign(guestFill, { email: guestData.email, emailNorm: emailNorm(guestData.email) });
+      if (!existing.guest.phone && guestData.phone) Object.assign(guestFill, { phone: guestData.phone, phoneE164: phoneE164(guestData.phone) });
+      if (!existing.guest.idNumber && guestData.idNumber) Object.assign(guestFill, { idType: existing.guest.idType ?? guestData.idType, idNumber: encryptPii(guestData.idNumber), idNumberNorm: idBlindIndex(guestData.idNumber) });
+      if (!existing.guest.dateOfBirth && guestData.dateOfBirth) guestFill.dateOfBirth = guestData.dateOfBirth;
+      if (!existing.guest.gender && guestData.gender) guestFill.gender = guestData.gender;
+      if (!existing.guest.nameKey) guestFill.nameKey = nameKey(existing.guest.fullName);
+      if (Object.keys(guestFill).some((k) => k !== 'nameKey')) diff.push('bổ sung thông tin khách');
+
+      if (!diff.length) { stats.unchanged++; continue; }
+      changes.push(`~ ${code}: ${diff.join('; ')}`);
+      stats.updated++;
+      if (!APPLY) continue;
+
+      await prisma.$transaction(async (tx) => {
+        if (Object.keys(guestFill).length) await tx.guest.update({ where: { id: existing.guestId }, data: guestFill });
+        await tx.reservation.update({
+          where: { id: existing.id },
+          data: {
+            status, checkIn, checkOut, channel, adults, children, note,
+            ...(existing.channel !== channel ? { segment: sourceSeg[propertyId].get(channel) ?? existing.segment } : {}),
+            ...(status === 'CANCELLED' && existing.status !== 'CANCELLED' ? { cancelledAt: new Date(), cancelledBy: ACTOR, cancelReason: 'Huỷ trên ASTA' } : {}),
+            ...(status !== 'CANCELLED' && existing.status === 'CANCELLED' ? { cancelledAt: null, cancelledBy: null, cancelReason: null } : {}),
+            ...(status === 'CHECKED_OUT' && !existing.checkedOutAt ? { checkedOutAt: checkOut, checkedOutOn: checkOut } : {}),
+          },
+        });
+        const ownRr = existing.rooms.map((r) => r.id);
+        // nhả hết đêm cũ rồi giữ lại theo ASTA (trong cùng giao dịch: lỗi thì không đổi gì)
+        await tx.roomNight.deleteMany({ where: { reservationRoomId: { in: ownRr } } });
+        if (!holds) { if (rateChanged) await tx.reservationRoom.updateMany({ where: { id: { in: ownRr } }, data: { ratePerNight: perNight } }); return; }
+
+        const used = new Set<string>();
+        const rrs = [...existing.rooms];
+        for (let i = 0; i < wanted.length; i++) {
+          const w = wanted[i];
+          // ghép phòng ASTA với dòng phòng PMS: cùng số phòng trước, rồi dòng còn lại
+          let idx = rrs.findIndex((r) => r.room.number === w.number);
+          if (idx < 0) idx = rrs.findIndex((r) => !wanted.some((x) => x.number === r.room.number));
+          const rr = idx >= 0 ? rrs.splice(idx, 1)[0] : null;
+          const pick = await pickRoom(tx, propertyId, w, ns, ownRr, used, existing.houseUse, rr?.roomId);
+          if (!pick) {
+            warnings.push(`${code}: hết phòng trống hạng ${w.type} cho ${b.arrivalDate}..${b.departureDate}, KHÔNG giữ đêm cho phòng này`);
+            if (rr) await tx.reservationRoom.update({ where: { id: rr.id }, data: { ratePerNight: perNight } });
+            continue;
+          }
+          if (pick.note) warnings.push(`${code}: ${pick.note}`);
+          used.add(pick.room.id);
+          const rrId = rr
+            ? (await tx.reservationRoom.update({ where: { id: rr.id }, data: { roomId: pick.room.id, ratePerNight: perNight } })).id
+            : (await tx.reservationRoom.create({ data: { reservationId: existing.id, roomId: pick.room.id, ratePerNight: perNight } })).id;
+          await tx.roomNight.createMany({ data: ns.map((night) => ({ propertyId, roomId: pick.room.id, night, kind: RoomNightKind.OCCUPIED, reservationRoomId: rrId })) });
+        }
+        // ASTA bớt phòng: xoá dòng phòng thừa (chưa có giao dịch nên không mất gì)
+        if (rrs.length) await tx.reservationRoom.deleteMany({ where: { id: { in: rrs.map((r) => r.id) } } });
+      }, { timeout: 30_000 });
+    } catch (e) {
+      stats.errors++;
+      warnings.push(`${code}: LỖI ${(e as Error).message.split('\n').slice(-1)[0]}`);
+    }
+  }
+
+  // đặt phòng AST-* trên PMS không còn trong file xuất (chỉ báo, không xoá)
+  const props = new Set(data.bookings.map((b) => b.property));
+  for (const p of props) {
+    const gone = await prisma.reservation.findMany({ where: { code: { startsWith: `AST-${p}-` }, status: { notIn: ['CANCELLED', 'CHECKED_OUT'] } }, select: { code: true } });
+    for (const r of gone) if (!seen.has(r.code)) warnings.push(`${r.code}: có trên PMS nhưng không thấy trong ASTA, giữ nguyên`);
+  }
+
+  console.log(`${APPLY ? 'ĐÃ GHI' : 'CHẠY THỬ (chưa ghi, thêm --apply để ghi)'} — file xuất ASTA lúc ${data.exportedAt}, ${data.bookings.length} đặt phòng`);
+  console.log(`Mới ${stats.created} · cập nhật ${stats.updated} · không đổi ${stats.unchanged} · bỏ qua (PMS đã làm việc) ${stats.skippedPms} · lỗi ${stats.errors}`);
+  for (const c of changes) console.log('  ' + c);
+  for (const w of warnings) console.log('  ! ' + w);
+  if (stats.errors) process.exitCode = 1;
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());
