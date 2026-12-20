@@ -6,8 +6,9 @@ process.env.SEPAY_WEBHOOK_API_KEY = 'sepay-sync-key';
 process.env.CASSO_WEBHOOK_SECRET = 'casso-sync-secret';
 delete process.env.VIETQR_ACCOUNT_NO; // chỉ dùng tài khoản khai báo trong payment_accounts
 
-const VCB_ACC = '1023456789';
-const BIDV_ACC = '31410001234567';
+// tài khoản thật do migration 20270314010000 thêm sẵn (đang tắt); bộ test bật lên rồi tắt lại
+const VCB_ACC = '3213038999';
+const BIDV_ACC = '8605308999';
 
 /**
  * 20/12/2026: đồng bộ kiến trúc theo yêu cầu của anh HungLD:
@@ -19,12 +20,13 @@ describe('Đồng bộ kiến trúc (20/12/2026)', () => {
   let seq = 770000;
   beforeAll(async () => {
     ctx = await makeApp();
-    await ctx.http().post('/api/payment-accounts').send({ bankCode: 'VCB', accountNo: VCB_ACC, accountName: 'Cong ty TNHH Le Collection', isDefault: true }).expect(201);
-    await ctx.http().post('/api/payment-accounts').send({ bankCode: 'BIDV', accountNo: BIDV_ACC, accountName: 'Cong ty TNHH Le Collection' }).expect(201);
+    const seeded = await ctx.prisma.paymentAccount.findMany({ where: { accountNo: { in: [VCB_ACC, BIDV_ACC] } } });
+    expect(seeded.map((a) => `${a.bankCode}:${a.accountNo}:${a.memoPrefix}:${a.isActive}`).sort()).toEqual([`BIDV:${BIDV_ACC}:LCBIDV:false`, `VCB:${VCB_ACC}:LCVCB:false`]);
+    for (const a of seeded) await ctx.http().patch(`/api/payment-accounts/${a.id}`).send({ isActive: true, isDefault: a.bankCode === 'VCB' }).expect(200);
   });
   afterAll(async () => {
     // CSDL kiểm thử dùng chung giữa các bộ test: tắt tài khoản và mã khuyến mãi đã tạo để bộ khác giữ cấu hình cũ
-    for (const a of await ctx.prisma.paymentAccount.findMany()) await ctx.http().patch(`/api/payment-accounts/${a.id}`).send({ isActive: false, isDefault: false }).expect(200);
+    for (const a of await ctx.prisma.paymentAccount.findMany()) await ctx.http().patch(`/api/payment-accounts/${a.id}`).send({ isActive: false }).expect(200);
     for (const p of await ctx.prisma.ratePromotion.findMany({ where: { code: { in: ['CHAIN5', 'SOON'] } } })) await ctx.http().patch(`/api/promotions/${p.id}`).send({ isActive: false }).expect(200);
     await ctx.app.close();
   });
@@ -233,5 +235,21 @@ describe('Đồng bộ kiến trúc (20/12/2026)', () => {
       const nights = await ctx.prisma.roomNight.findMany({ where: { roomId: { in: [villa.id, ...kids.map((k) => k.id)] }, night: { gte: new Date(w.checkIn + 'T00:00:00Z'), lt: new Date(w.checkOut + 'T00:00:00Z') } } });
       expect(new Set(nights.map((n) => `${n.roomId}:${n.night.toISOString()}`)).size).toBe(nights.length);
     }
+  });
+  // ------------------------------------------------------------------ VAT 8% hết hạn (NQ 204/2025/QH15)
+  it('VAT: 8% đến hết 31/12/2026, từ 01/01/2027 về 10%; rượu vẫn 10%, bồi thường 0%', async () => {
+    const p = await ctx.prisma.property.findUniqueOrThrow({ where: { id: 'LE_GARDEN' } });
+    expect(p.defaultVatBp).toBe(800);
+    const pv = async (department: string, on: string) =>
+      (await ctx.http().get(`/api/accounting/tax-rules/preview?propertyId=LE_GARDEN&department=${department}&gross=1134000&on=${on}`).expect(200)).body.split;
+    const before = await pv('ROOM', '2026-12-31');
+    const after = await pv('ROOM', '2027-01-01');
+    expect(before.vatBp).toBe(800);
+    expect(after.vatBp).toBe(1000);
+    // giá đã gồm phí phục vụ 5% và VAT: cùng giá bán, phần tiền phòng giảm khi VAT tăng
+    expect(BigInt(after.net)).toBeLessThan(BigInt(before.net));
+    expect(BigInt(after.net) + BigInt(after.serviceCharge) + BigInt(after.vat)).toBe(1134000n);
+    expect((await pv('FB_ALCOHOL', '2026-12-31')).vatBp).toBe(1000);
+    expect((await pv('DAMAGE', '2027-01-01')).vatBp).toBe(0);
   });
 });

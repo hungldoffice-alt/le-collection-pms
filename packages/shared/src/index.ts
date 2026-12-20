@@ -93,3 +93,4 @@ export * from './pii-policy';
 export * from './demo-mode';
 export * from './org-structure';
 export * from './attendance-codes';
+export * from './vat-reduction';

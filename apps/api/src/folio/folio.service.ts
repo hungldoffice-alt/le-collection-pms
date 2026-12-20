@@ -1,3 +1,4 @@
+import { defaultVatBpOn } from '../common/vat-default';
 import { confirmTentativeOnPaymentTx } from '../common/tentative';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { applyVoucherTx, checkVoucherTx } from '../vouchers/redeem';
@@ -73,7 +74,8 @@ export class FolioService {
     const dep: DepartmentDef = DEPARTMENTS[a.department];
     // Phase 111: quy tắc thuế của bộ phận (cơ sở trước, rồi mặc định chuỗi) theo ngày kinh doanh; không có thì cách tính cũ
     const rule = await resolveTaxRuleTx(tx, a.property.id, a.department, a.property.businessDate);
-    const s = splitByRule(a.gross, a.quantity ?? 1, rule, { propertyScBp: a.property.serviceChargeBp, defaultVatBp: a.property.defaultVatBp, department: dep });
+    // 8% chỉ đến hết 31/12/2026 (NQ 204/2025): sau đó mức mặc định 8% của cơ sở tự về 10%
+    const s = splitByRule(a.gross, a.quantity ?? 1, rule, { propertyScBp: a.property.serviceChargeBp, defaultVatBp: defaultVatBpOn(a.property.defaultVatBp, a.property.businessDate), department: dep });
     return tx.folioLine.create({
       data: {
         folioId: a.folioId,
