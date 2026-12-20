@@ -19,6 +19,8 @@ type LogoAsset = Art & {
   horizontal: Art;
   light: Art;
   lightHorizontal: Art;
+  /** Bản dọc nền trong suốt, chữ sáng: đặt trên nền tối có hoạ tiết (đầu trang khách, đăng nhập) mà không lộ ô vuông nền */
+  onDark: Art;
   /** Logo dùng chung với cơ sở khác: nơi hiển thị in thêm tên cơ sở */
   shared?: boolean;
 };
@@ -30,6 +32,7 @@ const LOGO = (key: string, bg: string, dung: [number, number], ngang: [number, n
   horizontal: art(`${key}-ngang`, ...ngang),
   light: art(`${key}-dung-sang`, ...dung),
   lightHorizontal: art(`${key}-ngang-sang`, ...ngang),
+  onDark: art(`${key}-dung-trong`, ...dung),
   shared,
 });
 
@@ -119,9 +122,9 @@ export function UnitMark({ propertyId, className, title }: { propertyId?: string
 
 /**
  * Logo đầy đủ (biểu tượng + tên) của cơ sở hoặc công ty. Mặc định bản dọc có nền màu đơn vị; `variant`:
- * horizontal (ngang có nền), light / lightHorizontal (trong suốt, cho nền sáng và giấy trắng).
+ * horizontal (ngang có nền), light / lightHorizontal (trong suốt, cho nền sáng và giấy trắng), onDark (trong suốt, chữ sáng, cho nền tối).
  */
-export function BrandLogo({ propertyId, name, className, variant = 'solid' }: { propertyId?: string | null; name?: string; className?: string; variant?: 'solid' | 'horizontal' | 'light' | 'lightHorizontal' }) {
+export function BrandLogo({ propertyId, name, className, variant = 'solid' }: { propertyId?: string | null; name?: string; className?: string; variant?: 'solid' | 'horizontal' | 'light' | 'lightHorizontal' | 'onDark' }) {
   const l = propertyLogo(propertyId);
   const a: Art = variant === 'solid' ? l : l[variant];
   // eslint-disable-next-line @next/next/no-img-element

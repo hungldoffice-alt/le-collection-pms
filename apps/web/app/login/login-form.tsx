@@ -24,7 +24,7 @@ export function LoginForm() {
         <span className="lc-arch -right-6 top-10 hidden h-56 w-36 lg:block" aria-hidden />
         {/* Khung vòm cùng tông (Quy chuẩn 2.0: Teal #0A4C4B / #11605E) quanh logo */}
         <div className="lc-rise mx-auto w-fit rounded-t-full border-2 border-b-0 border-[#11605E] px-8 pt-12 lg:px-10 lg:pt-16">
-          <BrandLogo className="w-44 rounded-none lg:w-52" name="Le Collection" />
+          <BrandLogo variant="onDark" className="w-44 rounded-none lg:w-52" name="Le Collection" />
         </div>
         <p className="lc-rise mt-2 text-sm text-white/80" style={{ '--i': 1 } as React.CSSProperties}>Quản lý khách sạn và spa tại Phú Quốc</p>
         <p className="lc-rise mt-6 hidden text-xs font-medium uppercase tracking-[0.2em] text-[#E2BE6A] lg:block" style={{ '--i': 2 } as React.CSSProperties}>Đến đảo, như về nhà</p>
