@@ -3,8 +3,7 @@ import { fmtDate } from '@lc/shared';
 import { useState, useTransition } from 'react';
 import { Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { PropertyStripe } from '@/components/pms/app-shell';
-import { BrandLogo, hasOwnLogo, headerBg } from '@/components/pms/brand';
+import { BrandLogo, guestTheme, guestThemeStyle, hasOwnLogo } from '@/components/pms/brand';
 import { cn } from '@/lib/utils';
 import { submitSurvey } from './actions';
 
@@ -51,26 +50,29 @@ export function SurveyForm({ token, view }: { token: string; view: SurveyView })
   const [pending, start] = useTransition();
   const closed = view.submitted ? t.done : view.expired ? t.expired : result === 'thanks' ? t.thanks : result === 'sorry' ? t.sorry : null;
 
+  // Bảng màu theo đơn vị (quy chuẩn 2.0), như trang khách /stay
+  const th = guestTheme(view.property.id);
+  const dim = th.light ? '' : 'opacity-80';
   return (
     <div lang={lang} className="mx-auto min-h-dvh max-w-md bg-background pb-[env(safe-area-inset-bottom)]">
-      <header className="px-5 pb-7 pt-[calc(1rem+env(safe-area-inset-top))] text-white" style={{ backgroundColor: headerBg(view.property.id) }}>
+      <header className="lc-aura rounded-b-[2rem] px-5 pb-7 pt-[calc(1rem+env(safe-area-inset-top))]" style={guestThemeStyle(th)}>
+        <span className="lc-arch -right-10 top-12 h-52 w-36" aria-hidden />
         <div className="flex items-center justify-between gap-3">
-          <p className="flex min-w-0 items-center gap-2 text-sm text-white/80">
-            <BrandLogo propertyId={view.property.id} name={view.property.name} className="w-24 shrink-0 rounded-none" />
+          <p className={cn('flex min-w-0 items-center gap-2 text-sm', dim)}>
+            <BrandLogo variant="onDark" propertyId={view.property.id} name={view.property.name} className="w-24 shrink-0 rounded-none" />
             {!hasOwnLogo(view.property.id) && <span className="truncate">{view.property.name}</span>}
           </p>
-          <div role="group" aria-label="Language" className="flex shrink-0 rounded-full bg-white/10 p-0.5 text-xs font-medium">
+          <div role="group" aria-label="Language" className="lc-glass flex shrink-0 rounded-full p-0.5 text-xs font-medium">
             {(['vi', 'en'] as const).map((l) => (
-              <button key={l} type="button" onClick={() => setLang(l)} aria-pressed={lang === l} className={cn('h-11 min-w-11 rounded-full px-3', lang === l ? 'bg-white text-primary' : 'text-white/80')}>
+              <button key={l} type="button" onClick={() => setLang(l)} aria-pressed={lang === l} className={cn('h-11 min-w-11 rounded-full px-3', lang === l ? 'bg-white text-primary shadow-sm' : dim)}>
                 {l === 'vi' ? 'Tiếng Việt' : 'English'}
               </button>
             ))}
           </div>
         </div>
         <h1 className="mt-6 font-display text-3xl font-semibold leading-tight">{t.title}</h1>
-        <p className="mt-2 text-sm text-white/75">{dmy(view.stay.checkIn, lang)} – {dmy(view.stay.checkOut, lang)}</p>
+        <p className={cn('mt-2 text-sm', dim)}>{dmy(view.stay.checkIn, lang)} – {dmy(view.stay.checkOut, lang)}</p>
       </header>
-      <PropertyStripe />
 
       {closed ? (
         <div className="space-y-5 px-5 py-12 text-center">
