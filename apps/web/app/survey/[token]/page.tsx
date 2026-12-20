@@ -12,7 +12,7 @@ export default async function SurveyPage(props: { params: Promise<{ token: strin
   if (!r?.ok) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-6 text-center">
-        <BrandLogo className="mx-auto w-40" />
+        <BrandLogo variant="light" className="mx-auto w-40" />
         <p className="text-muted-foreground">Liên kết khảo sát không hợp lệ.</p>
         <p className="text-sm text-muted-foreground">This survey link is not valid.</p>
       </main>

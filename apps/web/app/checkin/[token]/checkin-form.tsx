@@ -173,7 +173,7 @@ export function CheckinForm({ token, view }: { token: string; view: PrearrivalVi
 function Shell({ property, children }: { property: { id: string; name: string }; children: React.ReactNode }) {
   return (
     <main className="mx-auto max-w-lg space-y-4 px-4 py-6">
-      <BrandLogo propertyId={property.id} name={property.name} className="mx-auto w-36" />
+      <BrandLogo variant="light" propertyId={property.id} name={property.name} className="mx-auto w-36" />
       {!hasOwnLogo(property.id) && <p className="text-center text-sm font-semibold text-primary">{property.name}</p>}
       {children}
     </main>
