@@ -1,4 +1,4 @@
-import { fmtDate } from '@lc/shared';
+import { fmtDate, codeLabel } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { DateInput } from '@/components/pms/date-input';
@@ -78,7 +78,7 @@ export default async function MarketingPage(
               {campaigns.map((c) => (
                 <tr key={c.id} className={cn('border-t border-border align-top', !c.isActive && 'text-muted-foreground')}>
                   <td className="py-1 font-mono text-xs">{c.code}</td><td>{c.name}</td>
-                  <td>{c.propertyId ? pname.get(c.propertyId) ?? c.propertyId : 'Cả chuỗi'}</td><td>{c.channel ?? ''}</td>
+                  <td>{c.propertyId ? pname.get(c.propertyId) ?? c.propertyId : 'Cả chuỗi'}</td><td>{codeLabel(c.channel)}</td>
                   <td className="text-xs">{c.startDate ? fmtDate(c.startDate) : ''}{c.endDate ? `–${fmtDate(c.endDate)}` : ''}</td>
                   <td className="text-right tabular-nums">{vnd(c.totalSpend)}</td>
                   <td>{(c.propertyId ? hasPermAt(me, 'SM.CAMPAIGN', c.propertyId) : chain) && <SpendForm id={c.id} today={today} active={c.isActive} />}</td>

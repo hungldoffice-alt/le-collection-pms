@@ -14,6 +14,7 @@ import {
   verifyIncidentAction, withdrawSds,
 } from './actions';
 import type { CoverageRule, IncidentView, Person, PpeRow } from './types';
+import { TimeInput } from '@/components/pms/time-input';
 
 type Res = { error?: string; data?: unknown };
 function useRun() {
@@ -178,8 +179,8 @@ export function RuleForm({ pid, rules }: { pid: string; rules: CoverageRule[] })
       <div className="flex flex-wrap items-end gap-2">
         <label className="block">Vai trò<select className={cn(ui.input, 'mt-1 block w-56')} value={role} onChange={(e) => pick(e.target.value as typeof role)}>{SAFETY_ROLES.map((r) => <option key={r} value={r}>{SAFETY_ROLE_LABEL[r]}</option>)}</select></label>
         <label className="block">Tối thiểu mỗi ca<input className={cn(ui.input, 'mt-1 block w-24 text-right')} inputMode="numeric" value={min} onChange={(e) => setMin(e.target.value.replace(/\D/g, '').slice(0, 2))} /></label>
-        <label className="block">Chỉ trong khung giờ từ<input type="time" className={cn(ui.input, 'mt-1 block w-32')} value={start} onChange={(e) => setStart(e.target.value)} /></label>
-        <label className="block">đến<input type="time" className={cn(ui.input, 'mt-1 block w-32')} value={end} onChange={(e) => setEnd(e.target.value)} /></label>
+        <label className="block">Chỉ trong khung giờ từ<TimeInput className={cn(ui.input, 'mt-1 block w-32')} value={start} onChange={(e) => setStart(e.target.value)} /></label>
+        <label className="block">đến<TimeInput className={cn(ui.input, 'mt-1 block w-32')} value={end} onChange={(e) => setEnd(e.target.value)} /></label>
         <label className="flex items-center gap-1.5 pb-2"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />Đang áp dụng</label>
         <button className={ui.primary} disabled={busy || !Number(min) || !okWin} onClick={async () => {
           const win = start && end ? `trong khung ${start}–${end}` : 'cả ca';
@@ -365,7 +366,7 @@ export function ReportIncident({ pid, today, canManage, people }: { pid: string;
         <label className="block">Loại<select className={cn(ui.input, 'mt-1 block w-56')} value={kind} onChange={(e) => { setKind(e.target.value as typeof kind); if (isHarm(e.target.value)) setAnon(false); }}>{INCIDENT_KINDS.map((k) => <option key={k} value={k}>{INCIDENT_KIND_LABEL[k]}</option>)}</select></label>
         {harm && <label className="block">Mức độ<select className={cn(ui.input, 'mt-1 block w-36')} value={severity} onChange={(e) => setSeverity(e.target.value)}><option value="">Chọn</option>{INJURY_SEVERITIES.map((s) => <option key={s} value={s}>{INJURY_SEVERITY_LABEL[s]}</option>)}</select></label>}
         <label className="block">Ngày xảy ra<div className="mt-1 w-36"><DateInput className={ui.input} value={date} max={today} onChange={(e) => setDate(e.target.value)} /></div></label>
-        <label className="block">Giờ<input type="time" className={cn(ui.input, 'mt-1 block w-28')} value={time} onChange={(e) => setTime(e.target.value)} /></label>
+        <label className="block">Giờ<TimeInput className={cn(ui.input, 'mt-1 block w-28')} value={time} onChange={(e) => setTime(e.target.value)} /></label>
         <label className="block">Nơi xảy ra<input className={cn(ui.input, 'mt-1 block w-56')} value={location} maxLength={160} onChange={(e) => setLocation(e.target.value)} placeholder="Vd: kho hoá chất tầng hầm" /></label>
         <label className="block">Bộ phận<select className={cn(ui.input, 'mt-1 block w-44')} value={dept} onChange={(e) => setDept(e.target.value)}><option value="">Không rõ</option>{DEPT_OPTS.map((d) => <option key={d} value={d}>{deptName(d)}</option>)}</select></label>
       </div>

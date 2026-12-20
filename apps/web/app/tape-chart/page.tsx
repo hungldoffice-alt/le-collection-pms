@@ -1,4 +1,4 @@
-import { hasRooms } from '@lc/shared';
+import { hasRooms, codeLabel } from '@lc/shared';
 import Link from 'next/link';
 import { BarChart3, ChevronLeft, ChevronRight } from 'lucide-react';
 import { type Grid, type GridReservation, type GridRoom, type NightState, type Property } from '@/lib/api';
@@ -207,7 +207,7 @@ function Group({ pid, name, rooms, dates, bd, free, ps, ob, obList }: { pid: str
             }
             const res = s.reservation;
             const cut = { left: res.checkIn < d, right: res.checkOut > addDays(dates[s.start + s.span - 1], 1) };
-            const tip = [`${res.code} · ${res.guest}`, `${dmy(res.checkIn)} → ${dmy(res.checkOut)} (${nightsOf(res)} đêm) · ${res.pax} khách`, `Nguồn: ${res.source}`, `Giá/đêm: ${money(res.ratePerNight)}`].join('\n');
+            const tip = [`${res.code} · ${res.guest}`, `${dmy(res.checkIn)} → ${dmy(res.checkOut)} (${nightsOf(res)} đêm) · ${res.pax} khách`, `Nguồn: ${codeLabel(res.source)}`, `Giá/đêm: ${money(res.ratePerNight)}`].join('\n');
             const movable = (res.status === 'CONFIRMED' || res.status === 'TENTATIVE' || res.status === 'CHECKED_IN') && !!res.reservationRoomId && (!bd || res.checkOut > bd);
             const drag = movable ? { 'data-drag': 'res', 'data-res': res.id, 'data-rr': res.reservationRoomId, 'data-status': res.status, 'data-ci': res.checkIn, 'data-co': res.checkOut, 'data-room': r.id, 'data-rate': res.ratePerNight, 'data-label': `${res.code} · ${shortName(res.guest)}` } : {};
             const look =

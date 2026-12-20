@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { LOST_ALWAYS_HIGH_VALUE, LOST_CATEGORIES, LOST_CATEGORY_LABEL, LOST_DISPOSAL_LABEL, LOST_DISPOSAL_METHODS, LOST_ID_TYPE_LABEL, LOST_ID_TYPES, LOST_PHOTO_STAGE_LABEL, LOST_PHOTO_STAGES, type LostCategoryCode } from '@lc/shared';
 import { useConfirm } from '@/components/pms/confirm';
 import { ui } from '@/lib/ui';
-import { cn } from '@/lib/utils';
+import { cn, groupDigits } from '@/lib/utils';
 import { cancelService, completeService, createLost, disposeLost, moveLost, noteLost, refreshLost, releaseLost, sealLost, unsealLost } from './actions';
 
 function useAct() {
@@ -65,7 +65,7 @@ export function LostForm({ propertyId }: { propertyId: string }) {
         <select className={ui.input} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value as LostCategoryCode })} aria-label="Nhóm đồ">
           {LOST_CATEGORIES.map((c) => <option key={c} value={c}>{LOST_CATEGORY_LABEL[c]}</option>)}
         </select>
-        <input className={ui.input} inputMode="numeric" placeholder="Ước giá (đồng)" value={f.estimatedValue} onChange={(e) => setF({ ...f, estimatedValue: e.target.value.replace(/\D/g, '') })} aria-label="Ước giá" />
+        <input className={ui.input} inputMode="numeric" placeholder="Ước giá (đồng)" value={groupDigits(f.estimatedValue)} onChange={(e) => setF({ ...f, estimatedValue: e.target.value.replace(/\D/g, '') })} aria-label="Ước giá" />
       </div>
       {alwaysHigh && <p className="text-2xs text-muted-foreground">Nhóm này luôn tính là đồ giá trị cao: chụp ảnh ngay và niêm phong cất két.</p>}
       <div className="grid grid-cols-2 gap-2">

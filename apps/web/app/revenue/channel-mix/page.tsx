@@ -1,4 +1,4 @@
-import { fmtDate, fmtDateTime } from '@lc/shared';
+import { fmtDate, fmtDateTime, codeLabel } from '@lc/shared';
 import { vnd, type Me, type Property } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { hasPermAt } from '@/lib/perm';
@@ -93,7 +93,7 @@ export default async function ChannelMixPage(props0: { searchParams: Promise<{ p
                     const over = r.group === 'OTA' && r.bp > t.otaMaxBp;
                     return (
                       <tr key={`${r.group}-${r.channel}`} className="border-t border-border">
-                        <td className="py-1.5">{r.channel}</td>
+                        <td className="py-1.5">{codeLabel(r.channel)}</td>
                         <td className="text-xs text-muted-foreground">{r.groupLabel}</td>
                         <td className="text-right tabular-nums">{r.roomNights}</td>
                         <td className="text-right tabular-nums">{vnd(r.revenue)}</td>

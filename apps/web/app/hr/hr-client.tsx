@@ -9,9 +9,10 @@ import { Alert } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
-import { cn } from '@/lib/utils';
+import { cn, groupDigits } from '@/lib/utils';
 import { addDaysIso, CONTRACT_VI, TRAINING_KIND_VI, TRAINING_RESULT_VI, WEEKDAY } from './labels';
 import { cancelLeave, clock, deleteTraining, grantComp, saveTraining, copyWeek, createContract, createShift, decideLeave, endContract, lockTimesheet, myLeave, requestLeave, saveRoster, setAttendance, updateProfile, updateShift } from './actions';
+import { TimeInput } from '@/components/pms/time-input';
 
 const digits = (v: string) => v.replace(/\D/g, '');
 
@@ -135,8 +136,8 @@ export function AttendanceDialog({ pid, date, employee, current, locked }: { pid
           {sym && <p className="text-xs text-muted-foreground sm:col-span-2">{sym.workDays ? `${sym.workDays} công` : 'Không tính công'}{sym.status === 'LEAVE' ? (sym.paid ? ', nghỉ có lương' : ', nghỉ không lương hoặc BHXH chi trả') : ''}{sym.night ? ', ca đêm' : ''}{sym.holiday ? ', làm ngày lễ' : ''}.</p>}
           {present && (
             <>
-              <label className="space-y-1">Giờ vào<input type="time" className={ui.input} value={f.checkIn} onChange={(e) => setF({ ...f, checkIn: e.target.value })} /></label>
-              <label className="space-y-1">Giờ ra<input type="time" className={ui.input} value={f.checkOut} onChange={(e) => setF({ ...f, checkOut: e.target.value })} /></label>
+              <label className="space-y-1">Giờ vào<TimeInput className={ui.input} value={f.checkIn} onChange={(e) => setF({ ...f, checkIn: e.target.value })} /></label>
+              <label className="space-y-1">Giờ ra<TimeInput className={ui.input} value={f.checkOut} onChange={(e) => setF({ ...f, checkOut: e.target.value })} /></label>
               <label className="space-y-1">Tăng ca (phút)<input className={ui.input} inputMode="numeric" value={f.otMinutes} onChange={(e) => setF({ ...f, otMinutes: digits(e.target.value) })} /></label>
               <label className="space-y-1">Số công (ghi đè)<input className={ui.input} inputMode="decimal" placeholder="Tự tính" value={f.workDays} onChange={(e) => setF({ ...f, workDays: e.target.value.replace(/[^\d.]/g, '') })} /></label>
             </>
@@ -224,8 +225,8 @@ export function ShiftDialog({ pid, shift }: { pid: string; shift?: WorkShift }) 
         <div className="grid gap-3 text-sm sm:grid-cols-2">
           <label className="space-y-1">Mã ca<input className={ui.input} disabled={!!shift} value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase().replace(/[^A-Z0-9_/-]/g, '') })} placeholder="S" /></label>
           <label className="space-y-1">Tên ca<input className={ui.input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Ca sáng" /></label>
-          <label className="space-y-1">Giờ vào<input type="time" className={ui.input} value={f.startTime} onChange={(e) => setF({ ...f, startTime: e.target.value })} /></label>
-          <label className="space-y-1">Giờ ra<input type="time" className={ui.input} value={f.endTime} onChange={(e) => setF({ ...f, endTime: e.target.value })} /></label>
+          <label className="space-y-1">Giờ vào<TimeInput className={ui.input} value={f.startTime} onChange={(e) => setF({ ...f, startTime: e.target.value })} /></label>
+          <label className="space-y-1">Giờ ra<TimeInput className={ui.input} value={f.endTime} onChange={(e) => setF({ ...f, endTime: e.target.value })} /></label>
           <label className="space-y-1">Nghỉ giữa ca (phút)<input className={ui.input} inputMode="numeric" value={f.breakMinutes} onChange={(e) => setF({ ...f, breakMinutes: digits(e.target.value) })} /></label>
           <label className="space-y-1">Số công của ca<input className={ui.input} inputMode="decimal" value={f.workDays} onChange={(e) => setF({ ...f, workDays: e.target.value.replace(/[^\d.]/g, '') })} /></label>
           {shift && <label className="flex items-center gap-2"><input type="checkbox" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Đang dùng</label>}
@@ -415,7 +416,7 @@ export function TrainingDialog({ employees, record }: { employees: { id: string;
           <label className="space-y-1">Từ ngày<DateInput className={ui.input} value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></label>
           <label className="space-y-1">Đến ngày<DateInput className={ui.input} value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></label>
           <label className="space-y-1">Số giờ<input inputMode="decimal" className={ui.input} value={f.hours} onChange={(e) => setF({ ...f, hours: e.target.value.replace(/[^\d.]/g, '') })} /></label>
-          <label className="space-y-1">Chi phí (VND)<input inputMode="numeric" className={ui.input} value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value.replace(/\D/g, '') })} /></label>
+          <label className="space-y-1">Chi phí (VND)<input inputMode="numeric" className={ui.input} value={groupDigits(f.cost)} onChange={(e) => setF({ ...f, cost: e.target.value.replace(/\D/g, '') })} /></label>
           <label className="space-y-1">Kết quả<select className={ui.input} value={f.result} onChange={(e) => setF({ ...f, result: e.target.value })}><option value="">Chưa có</option>{Object.entries(TRAINING_RESULT_VI).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           <label className="space-y-1">Số chứng chỉ<input className={ui.input} value={f.certificateNo} onChange={(e) => setF({ ...f, certificateNo: e.target.value })} /></label>
           <label className="space-y-1">Hạn chứng chỉ<DateInput className={ui.input} value={f.expiresOn} onChange={(e) => setF({ ...f, expiresOn: e.target.value })} /></label>

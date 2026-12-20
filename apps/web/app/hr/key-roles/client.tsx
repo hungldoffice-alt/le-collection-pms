@@ -7,6 +7,7 @@ import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { assignKeyRole, grantActing, revokeActing, revokeKeyRole } from './actions';
 import type { ActingOptions, Candidate } from './types';
+import { TimeInput } from '@/components/pms/time-input';
 
 type Res = { error?: string };
 function useRun() {
@@ -104,9 +105,9 @@ export function ActingForm({ properties, isAdmin, options, today }: { properties
       </div>
       <div className="flex flex-wrap items-end gap-2">
         <label className="block">Từ ngày<div className="w-36"><DateInput className={cn(ui.input, 'mt-1')} value={d1} min={today} onChange={(e) => setD1(e.target.value)} /></div></label>
-        <label className="block">Giờ<input type="time" className={cn(ui.input, 'mt-1 block w-28')} value={t1} onChange={(e) => setT1(e.target.value)} /></label>
+        <label className="block">Giờ<TimeInput className={cn(ui.input, 'mt-1 block w-28')} value={t1} onChange={(e) => setT1(e.target.value)} /></label>
         <label className="block">Đến ngày<div className="w-36"><DateInput className={cn(ui.input, 'mt-1')} value={d2} min={d1 || today} onChange={(e) => setD2(e.target.value)} /></div></label>
-        <label className="block">Giờ<input type="time" className={cn(ui.input, 'mt-1 block w-28')} value={t2} onChange={(e) => setT2(e.target.value)} /></label>
+        <label className="block">Giờ<TimeInput className={cn(ui.input, 'mt-1 block w-28')} value={t2} onChange={(e) => setT2(e.target.value)} /></label>
         <label className="block flex-1">Lý do (ít nhất 10 ký tự)<input className={cn(ui.input, 'mt-1 block w-full')} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="Kế toán trưởng nghỉ phép, kiểm toán đêm ốm…" /></label>
       </div>
       <p className="text-xs text-muted-foreground">Tối đa {options.maxDays} ngày. Chức danh có vai trò quản lý hoặc quyền giao quyền thay chỉ quản trị hệ thống giao. Người nhận dùng được quyền ngay khi tới giờ bắt đầu và mất quyền khi hết hạn.</p>

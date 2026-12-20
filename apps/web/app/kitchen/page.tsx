@@ -35,6 +35,7 @@ export default async function KitchenPage(
 
   return (
     <div className="space-y-4">
+      <h1 className="sr-only">Màn hình bếp, bar</h1>
       <AutoRefresh seconds={15} />
       <AutomationNotices propertyId={pid} departments={['FNB']} ticket={socketTicket} />
       <NewWorkAlert scope="kitchen" ids={board.tickets.map((t) => t.id)} resetKey={`${pid}|${station ?? ''}|${outlet ?? ''}`} label="Có {n} phiếu mới" />

@@ -12,7 +12,7 @@ import { PayslipCard } from '../payroll/payslip';
 /** Của tôi: tự chấm công vào/ra, lịch ca 2 tuần tới, phép năm, đơn nghỉ, phiếu lương. Thiết kế cho điện thoại. */
 export default async function MePage() {
   const [w, types, slips] = await Promise.all([api<MyWork>('/me/work'), api<LeaveType[]>('/leave-types'), api<PayslipLine[]>('/me/payslips').catch(() => [] as PayslipLine[])]);
-  if (!w.employee) return <EmptyState title="Tài khoản chưa gắn với hồ sơ nhân viên" description="Nhờ nhân sự hoặc quản lý gắn tài khoản của bạn vào hồ sơ để tự chấm công và xin nghỉ." action={<span className="flex gap-2"><Link href="/me/access" className={ui.ghost}>Xem quyền của tôi</Link><Link href="/me/security" className={ui.ghost}>Bảo mật đăng nhập</Link></span>} />;
+  if (!w.employee) return <><h1 className="sr-only">Trang của tôi</h1><EmptyState title="Tài khoản chưa gắn với hồ sơ nhân viên" description="Nhờ nhân sự hoặc quản lý gắn tài khoản của bạn vào hồ sơ để tự chấm công và xin nghỉ." action={<span className="flex gap-2"><Link href="/me/access" className={ui.ghost}>Xem quyền của tôi</Link><Link href="/me/security" className={ui.ghost}>Bảo mật đăng nhập</Link></span>} /></>;
   const todayAtt = w.attendance?.find((a) => a.checkIn && !a.checkOut) ?? w.attendance?.find((a) => a.date === w.today);
   const open = !!(todayAtt?.checkIn && !todayAtt.checkOut);
   const todayShift = w.roster?.find((r) => r.date === w.today);

@@ -7,7 +7,7 @@ import type { StockItem, Warehouse } from '@/lib/api';
 import { useConfirm } from '@/components/pms/confirm';
 import { DateInput } from '@/components/pms/date-input';
 import { ui } from '@/lib/ui';
-import { cn } from '@/lib/utils';
+import { cn, groupDigits } from '@/lib/utils';
 import { createLocalPurchase, voidLocalPurchase, type LocalPurchaseInput } from './actions';
 import { vnd } from './types';
 
@@ -124,7 +124,7 @@ export function LocalPurchaseForm({ pid, warehouses, items, businessDate, thresh
               </select>
             </label>
             <label className="block space-y-1">Số lượng<input className={ui.input} inputMode="decimal" value={l.qty} onChange={(e) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, qty: e.target.value.replace(',', '.') } : x)))} /></label>
-            <label className="block space-y-1">Đơn giá (đ)<input className={ui.input} inputMode="numeric" value={l.unitPrice} onChange={(e) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, unitPrice: e.target.value.replace(/\D/g, '') } : x)))} /></label>
+            <label className="block space-y-1">Đơn giá (đ)<input className={ui.input} inputMode="numeric" value={groupDigits(l.unitPrice)} onChange={(e) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, unitPrice: e.target.value.replace(/\D/g, '') } : x)))} /></label>
             {perishable(l.itemId) ? (
               <label className="block space-y-1">Hạn dùng<DateInput className={ui.input} value={l.expiryDate} min={f.purchaseDate} onChange={(e) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, expiryDate: e.target.value } : x)))} /></label>
             ) : <span className="pb-3 text-right tabular-nums text-muted-foreground">{vnd(amount(l))} đ</span>}

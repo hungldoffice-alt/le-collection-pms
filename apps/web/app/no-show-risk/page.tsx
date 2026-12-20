@@ -1,4 +1,4 @@
-import { fmtDate, GUARANTEE_LABEL, type GuaranteeKind } from '@lc/shared';
+import { fmtDate, GUARANTEE_LABEL, type GuaranteeKind, codeLabel } from '@lc/shared';
 import Link from 'next/link';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -55,7 +55,7 @@ export default async function NoShowRiskPage(props0: { searchParams: Promise<{ p
                   <tr key={r.id} className="border-t border-border align-top">
                     <td className="px-2 py-1.5"><Link className="underline" href={`/reservations/${r.id}`}>{r.code}</Link><div className="text-xs text-muted-foreground">{r.guestName} · {r.rooms.map((x) => `${x.count} ${x.roomType}`).join(', ')}{r.overbooked ? ' · bán vượt' : ''}</div></td>
                     <td className="whitespace-nowrap px-2 py-1.5">{fmtDate(r.checkIn)}</td>
-                    <td className="px-2 py-1.5">{r.channel}</td>
+                    <td className="px-2 py-1.5">{codeLabel(r.channel)}</td>
                     <td className="whitespace-nowrap px-2 py-1.5 text-right"><Money value={r.paid} /> / <Money value={r.roomTotal} /><div className="text-xs text-muted-foreground">{GUARANTEE_LABEL[r.guarantee]}</div></td>
                     <td className="px-2 py-1.5"><span className={cn('rounded px-1.5 py-0.5 text-xs font-medium', TIER_TONE[r.tier])}>{r.tierLabel} · {r.score}</span></td>
                     <td className="px-2 py-1.5 text-xs text-muted-foreground">{r.factors.filter((f) => f.points !== 0).map((f) => `${f.label} (${f.points > 0 ? '+' : ''}${f.points})`).join('; ')}</td>

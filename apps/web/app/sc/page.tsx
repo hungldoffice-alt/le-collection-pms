@@ -30,6 +30,7 @@ export default async function ScPage(
 
   return (
     <div className="space-y-4">
+      <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Phí phục vụ và tip</h1>
       <PropertyChips items={allowed} active={pid} href={(id) => `/sc?property=${id}${tab !== 'sc' ? `&tab=${tab}` : ''}`} />
       <div className="flex gap-2 border-b border-border">
         <Link href={base} className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium', tab === 'sc' ? 'border-brand' : 'border-transparent text-muted-foreground')}>Chia quỹ phí phục vụ</Link>
@@ -64,7 +65,7 @@ async function ScTab({ pid, periodId, canEdit }: { pid: string; periodId?: strin
       {period ? (
         <section className="space-y-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Quỹ phí phục vụ tháng {period.month.split('-').reverse().join('/')}</h1>
+            <h2 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Quỹ phí phục vụ tháng {period.month.split('-').reverse().join('/')}</h2>
             <ExportButtons href={`/sc/${period.id}/export.csv`} csv csvLabel="CSV cho kế toán lương" />
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -138,7 +139,7 @@ async function TipsTab({ pid, month, canTip, canWeights }: { pid: string; month?
     <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
       <section className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h1 className="font-display text-2xl font-semibold">Tip điện tử tháng {list.month.split('-').reverse().join('/')}</h1>
+          <h2 className="font-display text-2xl font-semibold">Tip điện tử tháng {list.month.split('-').reverse().join('/')}</h2>
           <form className="flex items-center gap-2 text-sm">
             <input type="hidden" name="property" value={pid} />
             <input type="hidden" name="tab" value="tips" />

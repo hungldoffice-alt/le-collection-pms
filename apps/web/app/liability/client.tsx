@@ -7,6 +7,7 @@ import { DateInput } from '@/components/pms/date-input';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { addAddendum, createIncident, detachFile, saveIncident, submitIncident, verifyIncident, type VerifyResult } from './actions';
+import { TimeInput } from '@/components/pms/time-input';
 
 /** Giờ Việt Nam ↔ ISO */
 const vnParts = (iso?: string | null) => {
@@ -73,7 +74,7 @@ export function DraftForm({ d, overwriteDays }: { d: DraftView; overwriteDays: n
     <div className="space-y-4 text-sm">
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="block text-xs">Ngày xảy ra<DateInput value={f.date} onChange={(e) => set('date', e.target.value)} className={ui.input} /></label>
-        <label className="block text-xs">Giờ<input type="time" className={ui.input} value={f.time} onChange={(e) => set('time', e.target.value)} /></label>
+        <label className="block text-xs">Giờ<TimeInput className={ui.input} value={f.time} onChange={(e) => set('time', e.target.value)} /></label>
         <label className="block text-xs">Mức độ{sel('severity', LIABILITY_SEVERITIES, LIABILITY_SEVERITY_LABEL)}</label>
         <label className="block text-xs">Khu vực{sel('zone', LIABILITY_ZONES, LIABILITY_ZONE_LABEL)}</label>
         <label className="block text-xs sm:col-span-2">Vị trí cụ thể<input className={ui.input} value={f.zoneDetail} onChange={(e) => set('zoneDetail', e.target.value)} maxLength={200} placeholder="VD: bậc thang lên hồ bơi phía đông" /></label>
@@ -122,9 +123,9 @@ export function DraftForm({ d, overwriteDays }: { d: DraftView; overwriteDays: n
             <div key={i} className="flex flex-wrap items-end gap-2">
               <label className="block text-xs">Camera<input className={cn(ui.input, 'block w-36')} value={c.camera} onChange={(e) => upd('camera', e.target.value)} maxLength={80} /></label>
               <label className="block text-xs">Từ<div className="w-36"><DateInput value={c.fromDate} onChange={(e) => upd('fromDate', e.target.value)} className={ui.input} /></div></label>
-              <input type="time" className={cn(ui.input, 'w-28')} aria-label="Giờ bắt đầu" value={c.fromTime} onChange={(e) => upd('fromTime', e.target.value)} />
+              <TimeInput className={cn(ui.input, 'w-28')} aria-label="Giờ bắt đầu" value={c.fromTime} onChange={(e) => upd('fromTime', e.target.value)} />
               <label className="block text-xs">Đến<div className="w-36"><DateInput value={c.toDate} onChange={(e) => upd('toDate', e.target.value)} className={ui.input} /></div></label>
-              <input type="time" className={cn(ui.input, 'w-28')} aria-label="Giờ kết thúc" value={c.toTime} onChange={(e) => upd('toTime', e.target.value)} />
+              <TimeInput className={cn(ui.input, 'w-28')} aria-label="Giờ kết thúc" value={c.toTime} onChange={(e) => upd('toTime', e.target.value)} />
               <input className={cn(ui.input, 'w-48')} placeholder="Ghi chú góc quay" aria-label="Ghi chú" value={c.note} onChange={(e) => upd('note', e.target.value)} maxLength={300} />
               <button type="button" className={ui.ghost} onClick={() => setCams(cams.filter((_, j) => j !== i))}>Bỏ</button>
             </div>

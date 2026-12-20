@@ -4,7 +4,7 @@ import { PrintPreviewButton } from '@/components/pms/print-preview';
 import { useState, useTransition } from 'react';
 import { INCIDENT_CATEGORY_VI, INCIDENT_STATUS_VI, type KeyCredential, type StayIncident } from '@/lib/api';
 import { ui } from '@/lib/ui';
-import { cn } from '@/lib/utils';
+import { cn, groupDigits } from '@/lib/utils';
 import { useConfirm } from '@/components/pms/confirm';
 import { addIncident, reissueKeys, reissueStayPasses, updateIncident } from '../actions';
 
@@ -69,7 +69,7 @@ function IncidentRow({ resId, i, canResolve }: { resId: string; i: StayIncident;
       ) : canResolve ? (
         <div className="grid gap-2 sm:grid-cols-[1fr_10rem_auto_auto]">
           <input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Đã làm gì cho khách (bắt buộc khi đóng)" aria-label="Cách xử lý" />
-          <input className={ui.input} inputMode="numeric" value={comp} onChange={(e) => setComp(e.target.value.replace(/\D/g, ''))} placeholder="Bù đắp (₫)" aria-label="Giá trị bù đắp" />
+          <input className={ui.input} inputMode="numeric" value={groupDigits(comp)} onChange={(e) => setComp(e.target.value.replace(/\D/g, ''))} placeholder="Bù đắp (₫)" aria-label="Giá trị bù đắp" />
           {i.status === 'OPEN' && <button className={ui.small} disabled={busy} onClick={() => save('IN_PROGRESS')}>Đang xử lý</button>}
           <button className={ui.small} disabled={busy || note.trim().length < 10} onClick={() => save('RESOLVED')}>Đóng sự cố</button>
         </div>

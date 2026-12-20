@@ -6,7 +6,7 @@ import { useConfirm } from '@/components/pms/confirm';
 import { playChime } from '@/components/pms/chime';
 import { useRealtime } from '@/lib/realtime';
 import { ui } from '@/lib/ui';
-import { cn } from '@/lib/utils';
+import { cn, groupDigits } from '@/lib/utils';
 import { departureCheck, hkSocketTicket } from './actions';
 
 export type PendingInspection = { reservationId: string; code: string; roomId: string; number: string; requestedAt: string; requestedBy: string | null };
@@ -86,7 +86,7 @@ function InspectionCard({ it, canCharge }: { it: PendingInspection; canCharge: b
                 <option value="DAMAGE">Hư hỏng</option>
               </select>
               <input className={ui.input} placeholder={l.kind === 'MINIBAR' ? 'Bia, nước suối…' : 'Vỡ cốc, cháy khăn…'} value={l.description} onChange={(e) => setLines((xs) => xs.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} aria-label="Món" />
-              <input className={ui.input} inputMode="numeric" placeholder="Số tiền" value={l.gross} onChange={(e) => setLines((xs) => xs.map((x, j) => (j === i ? { ...x, gross: e.target.value.replace(/\D/g, '') } : x)))} aria-label="Số tiền" />
+              <input className={ui.input} inputMode="numeric" placeholder="Số tiền" value={groupDigits(l.gross)} onChange={(e) => setLines((xs) => xs.map((x, j) => (j === i ? { ...x, gross: e.target.value.replace(/\D/g, '') } : x)))} aria-label="Số tiền" />
             </div>
           ))}
           <div className="flex flex-wrap items-center gap-2">

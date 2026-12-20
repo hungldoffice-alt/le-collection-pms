@@ -14,6 +14,7 @@ import {
   settlePackagingReturn, togglePackagingType, unloadShipment, updateLine, updateShipment,
 } from './actions';
 import type { ClaimRow, PackagingBoard, ShipmentLine, ShipmentView, SupplierLite } from './types';
+import { TimeInput } from '@/components/pms/time-input';
 
 type Res = { error?: string; data?: unknown };
 function useRun() {
@@ -108,7 +109,7 @@ export function ShipmentEditor({ s, carriers }: { s: ShipmentView; carriers: Sup
         <label className="block">Ngày dự kiến tàu chạy<div className="mt-1 w-36"><DateInput className={ui.input} value={f.plannedDeparture} onChange={(e) => set('plannedDeparture', e.target.value)} /></div></label>
         <div className="block">
           <span className="block">Giờ đến dự kiến (để trống: tính theo số ngày đi đường)</span>
-          <div className="mt-1 flex gap-2"><div className="w-36"><DateInput className={ui.input} value={f.etaDate} onChange={(e) => set('etaDate', e.target.value)} /></div><input type="time" aria-label="Giờ đến" className={cn(ui.input, 'w-32')} value={f.etaTime} onChange={(e) => set('etaTime', e.target.value)} /></div>
+          <div className="mt-1 flex gap-2"><div className="w-36"><DateInput className={ui.input} value={f.etaDate} onChange={(e) => set('etaDate', e.target.value)} /></div><TimeInput aria-label="Giờ đến" className={cn(ui.input, 'w-32')} value={f.etaTime} onChange={(e) => set('etaTime', e.target.value)} /></div>
         </div>
       </div>
       <div className="grid gap-2 sm:grid-cols-4">
@@ -215,7 +216,7 @@ export function EtaForm({ s }: { s: ShipmentView }) {
   const [t, setT] = useState(cur.t || '14:00');
   return (
     <div className="flex flex-wrap items-end gap-2 text-sm">
-      <div className="block"><span className="block">Giờ đến mới</span><div className="mt-1 flex gap-2"><div className="w-36"><DateInput className={ui.input} value={d} onChange={(e) => setD(e.target.value)} /></div><input type="time" aria-label="Giờ đến mới" className={cn(ui.input, 'w-32')} value={t} onChange={(e) => setT(e.target.value)} /></div></div>
+      <div className="block"><span className="block">Giờ đến mới</span><div className="mt-1 flex gap-2"><div className="w-36"><DateInput className={ui.input} value={d} onChange={(e) => setD(e.target.value)} /></div><TimeInput aria-label="Giờ đến mới" className={cn(ui.input, 'w-32')} value={t} onChange={(e) => setT(e.target.value)} /></div></div>
       <button className={ui.ghost} disabled={busy || !d} onClick={async () => {
         const r = await ask({ action: 'pc.freight_eta', subject: `Lô ${s.code}: giờ đến ${d ? fmtDateTime(at(d, t)!) : ''}`, details: ['Ghi lý do (biển động, tàu nghỉ, chờ cảng). Báo trễ tính lại từ giờ mới.'] });
         if (!r?.reason) return;

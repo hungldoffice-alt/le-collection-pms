@@ -3,7 +3,7 @@ import { useState, useTransition } from 'react';
 import { useConfirm } from '@/components/pms/confirm';
 import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
-import { cn } from '@/lib/utils';
+import { cn, groupDigits } from '@/lib/utils';
 import { ackTaxFunding, addTaxAdjustment, runTaxFunding, voidTaxAdjustment } from './actions';
 
 function useRun() {
@@ -34,7 +34,7 @@ export function AdjustmentForm({ entityKey, fiscalYear }: { entityKey: string; f
           <option value="ADD_BACK">Cộng vào thu nhập</option>
           <option value="DEDUCT">Trừ khỏi thu nhập</option>
         </select>
-        <input className={cn(ui.input, 'w-40')} inputMode="numeric" placeholder="Số tiền (đồng)" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value.replace(/\D/g, '') })} aria-label="Số tiền" />
+        <input className={cn(ui.input, 'w-40')} inputMode="numeric" placeholder="Số tiền (đồng)" value={groupDigits(f.amount)} onChange={(e) => setF({ ...f, amount: e.target.value.replace(/\D/g, '') })} aria-label="Số tiền" />
         <input className={cn(ui.input, 'w-40')} placeholder="Số chứng từ (tuỳ chọn)" value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} aria-label="Số chứng từ" />
       </div>
       {f.amount && <p className="text-xs text-muted-foreground">{money(f.amount)} ₫</p>}

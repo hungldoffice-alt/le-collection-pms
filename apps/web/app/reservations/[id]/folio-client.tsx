@@ -9,7 +9,7 @@ import { vnd, type FolioDetail } from '@/lib/api';
 import { Money } from '@/components/pms/layout';
 import { dm } from '@/lib/format';
 import { ui } from '@/lib/ui';
-import { cn } from '@/lib/utils';
+import { cn, groupDigits } from '@/lib/utils';
 import { arAgents } from '@/app/fnb/actions';
 import { addCharge, addPayment, folioDetail, folioLoyalty, folioVietQr, fxAdjust, transferItems, voidLine, voidPayment, type FolioLoyalty } from '../actions';
 import { useDiscardGuard, useUnsavedChanges } from '@/components/pms/unsaved';
@@ -183,11 +183,11 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                       <select className={cn(ui.input, 'w-28')} value={pay.currency} onChange={(e) => setPay({ ...pay, currency: e.target.value, method: e.target.value === 'VND' || FX_METHODS.includes(pay.method) ? pay.method : 'CASH' })} aria-label="Loại tiền">{['VND', ...FX].map((c) => <option key={c}>{c}</option>)}</select>
                     </div>
                     {pay.currency === 'VND' ? (
-                      <input className={ui.input} inputMode="numeric" placeholder="Số tiền (VND)" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value.replace(/[^\d-]/g, '') })} aria-label="Số tiền" />
+                      <input className={ui.input} inputMode="numeric" placeholder="Số tiền (VND)" value={groupDigits(pay.amount)} onChange={(e) => setPay({ ...pay, amount: e.target.value.replace(/[^\d-]/g, '') })} aria-label="Số tiền" />
                     ) : (
                       <>
                         <input className={ui.input} inputMode="decimal" placeholder={`Số tiền (${pay.currency})`} value={pay.foreignAmount} onChange={(e) => setPay({ ...pay, foreignAmount: e.target.value.replace(/[^\d.]/g, '') })} aria-label="Số tiền ngoại tệ" />
-                        {pay.method !== 'CASH' && <input className={ui.input} inputMode="numeric" placeholder="Số VND ngân hàng ghi có (tuỳ chọn)" value={pay.vndAmount} onChange={(e) => setPay({ ...pay, vndAmount: e.target.value.replace(/\D/g, '') })} aria-label="Số VND ngân hàng ghi có" />}
+                        {pay.method !== 'CASH' && <input className={ui.input} inputMode="numeric" placeholder="Số VND ngân hàng ghi có (tuỳ chọn)" value={groupDigits(pay.vndAmount)} onChange={(e) => setPay({ ...pay, vndAmount: e.target.value.replace(/\D/g, '') })} aria-label="Số VND ngân hàng ghi có" />}
                         <p className="text-2xs text-muted-foreground">Quy đổi theo tỷ giá kế toán nhập gần nhất (trong 7 ngày). Thẻ, chuyển khoản: nhập số VND ngân hàng thực ghi có để folio khớp sao kê. Chưa có tỷ giá thì hệ thống báo lỗi.</p>
                       </>
                     )}
@@ -227,7 +227,7 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                     <div className="text-sm font-medium">Ghi dịch vụ</div>
                     <select className={ui.input} value={chg.department} onChange={(e) => setChg({ ...chg, department: e.target.value })} aria-label="Loại dịch vụ">{DEPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
                     <input className={ui.input} placeholder="Mô tả" value={chg.description} onChange={(e) => setChg({ ...chg, description: e.target.value })} aria-label="Mô tả" />
-                    <input className={ui.input} inputMode="numeric" placeholder="Số tiền đã gồm phí và VAT" value={chg.gross} onChange={(e) => setChg({ ...chg, gross: e.target.value.replace(/\D/g, '') })} aria-label="Số tiền" />
+                    <input className={ui.input} inputMode="numeric" placeholder="Số tiền đã gồm phí và VAT" value={groupDigits(chg.gross)} onChange={(e) => setChg({ ...chg, gross: e.target.value.replace(/\D/g, '') })} aria-label="Số tiền" />
                     <button className={cn(ui.primary, 'w-full')} disabled={pending || !chg.gross || !chg.description.trim()} onClick={() => act(() => addCharge(folioId, resId, { department: chg.department, gross: chg.gross, description: chg.description.trim() }, idem), () => { setIdem(crypto.randomUUID()); setChg({ ...chg, gross: '', description: '' }); })}>Ghi vào folio</button>
                   </div>}
                 </div>

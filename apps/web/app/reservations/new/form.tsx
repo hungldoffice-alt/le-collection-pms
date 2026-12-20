@@ -1,5 +1,5 @@
 'use client';
-import { fmtDate } from '@lc/shared';
+import { fmtDate, codeLabel } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import { NumInput } from '@/components/ui/num-input';
 import { useEffect, useMemo, useState, useTransition } from 'react';
@@ -11,7 +11,7 @@ import { RoomStatusBadge } from '@/components/pms/status';
 import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { TENTATIVE_REASONS, defaultOption, fromVnInput, latestOption, toVnInput } from '@/lib/tentative';
-import { cn } from '@/lib/utils';
+import { cn, groupDigits } from '@/lib/utils';
 import { addWaitlist, availability, createOverbook, createReservation, sisterAvailability, type SisterAvailability } from '../actions';
 import { lookupGuests } from '../../guests/actions';
 import { GuestFlags } from '../../guests/ui';
@@ -21,6 +21,7 @@ import { quote, restrictionCheck, type RestrictionWarning } from '../../rates/ac
 import { useCan } from '@/components/pms/access';
 import { useConfirm } from '@/components/pms/confirm';
 import { useUnsavedChanges } from '@/components/pms/unsaved';
+import { TimeInput, DateTimeInput } from '@/components/pms/time-input';
 
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const nightsOf = (a: string, b: string) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 864e5));
@@ -243,14 +244,14 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
             </label>
             <label className="text-xs text-muted-foreground">Nguồn đặt
               <select className={ui.input} value={channel} onChange={(e) => setChannel(e.target.value)}>
-                {sources.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
-                {!sources.some((s) => s.name === channel) && <option value={channel}>{channel}</option>}
+                {sources.map((s) => <option key={s.id} value={s.name}>{codeLabel(s.name)}</option>)}
+                {!sources.some((s) => s.name === channel) && <option value={channel}>{codeLabel(channel)}</option>}
               </select>
             </label>
             <label className="text-xs text-muted-foreground">Phân khúc
               <select className={ui.input} value={segment} onChange={(e) => setSegment(e.target.value)}>
-                <option value="">{defaultSegment ? `Theo nguồn (${defaultSegment})` : 'Chưa chọn'}</option>
-                {catalog.segments.filter((s) => s.isActive).map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
+                <option value="">{defaultSegment ? `Theo nguồn (${codeLabel(defaultSegment)})` : 'Chưa chọn'}</option>
+                {catalog.segments.filter((s) => s.isActive).map((s) => <option key={s.id} value={s.name}>{codeLabel(s.name)}</option>)}
               </select>
             </label>
           </div>
@@ -408,9 +409,9 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
               <label className="text-xs text-muted-foreground">Người lớn<NumInput name="adults" className={ui.input} type="number" min={1} max={20} value={pax.adults} onChange={(e) => setPax((p) => ({ ...p, adults: Math.max(1, +e.target.value || 1) }))} /></label>
               <label className="text-xs text-muted-foreground">Trẻ em<NumInput name="children" className={ui.input} type="number" min={0} max={20} value={pax.children} onChange={(e) => setPax((p) => ({ ...p, children: Math.max(0, +e.target.value || 0) }))} /></label>
             </div>
-            <label className="text-xs text-muted-foreground">Giờ đến dự kiến<input name="eta" type="time" className={ui.input} value={trip.eta} onChange={(e) => setTrip((t) => ({ ...t, eta: e.target.value }))} /></label>
+            <label className="text-xs text-muted-foreground">Giờ đến dự kiến<TimeInput name="eta" className={ui.input} value={trip.eta} onChange={(e) => setTrip((t) => ({ ...t, eta: e.target.value }))} /></label>
             <label className="text-xs text-muted-foreground">Chuyến bay đến<input name="arrivalFlight" className={ui.input} placeholder="VN1233" value={trip.arrivalFlight} onChange={(e) => setTrip((t) => ({ ...t, arrivalFlight: e.target.value.toUpperCase() }))} /></label>
-            <label className="text-xs text-muted-foreground">Giờ đi dự kiến<input name="etd" type="time" className={ui.input} value={trip.etd} onChange={(e) => setTrip((t) => ({ ...t, etd: e.target.value }))} /></label>
+            <label className="text-xs text-muted-foreground">Giờ đi dự kiến<TimeInput name="etd" className={ui.input} value={trip.etd} onChange={(e) => setTrip((t) => ({ ...t, etd: e.target.value }))} /></label>
             <label className="text-xs text-muted-foreground">Chuyến bay đi<input name="departureFlight" className={ui.input} value={trip.departureFlight} onChange={(e) => setTrip((t) => ({ ...t, departureFlight: e.target.value.toUpperCase() }))} /></label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={trip.pickup} onChange={(e) => setTrip((t) => ({ ...t, pickup: e.target.checked }))} />Đón sân bay</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={trip.dropoff} onChange={(e) => setTrip((t) => ({ ...t, dropoff: e.target.checked }))} />Tiễn sân bay</label>
@@ -437,7 +438,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
                 ) : planId ? (
                   <span className="w-28 text-right text-xs tabular-nums">{planQuote(x.typeId) ? <>TB {money(BigInt(planQuote(x.typeId)!.average))}/đêm</> : '…'}</span>
                 ) : (
-                  <input name="ratePerNight" id={`rate-${x.roomId}`} inputMode="numeric" className={cn(ui.input, 'w-28 text-right')} value={x.rate} onChange={(e) => setPicked((p) => p.map((y) => (y.roomId === x.roomId ? { ...y, rate: e.target.value.replace(/\D/g, '') } : y)))} />
+                  <input name="ratePerNight" id={`rate-${x.roomId}`} inputMode="numeric" className={cn(ui.input, 'w-28 text-right')} value={groupDigits(x.rate)} onChange={(e) => setPicked((p) => p.map((y) => (y.roomId === x.roomId ? { ...y, rate: e.target.value.replace(/\D/g, '') } : y)))} />
                 )}
                 <button type="button" aria-label={`Bỏ phòng ${x.number}`} className="rounded p-1 hover:bg-muted" onClick={() => setPicked((p) => p.filter((y) => y.roomId !== x.roomId))}><X className="size-4" /></button>
               </li>
@@ -489,7 +490,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
             {tentative ? (
               <>
                 <label className="block text-xs text-muted-foreground">Giữ chỗ đến (giờ Việt Nam)
-                  <input type="datetime-local" className={ui.input} value={optionValue} max={optionMax} onChange={(e) => setOptionAt(e.target.value)} />
+                  <DateTimeInput aria-label="Giữ chỗ đến" className={ui.input} value={optionValue} max={optionMax} onChange={setOptionAt} />
                 </label>
                 <label className="block text-xs text-muted-foreground">Lý do chờ
                   <input className={ui.input} list="tentative-reasons-new" value={tentReason} maxLength={200} onChange={(e) => setTentReason(e.target.value)} />

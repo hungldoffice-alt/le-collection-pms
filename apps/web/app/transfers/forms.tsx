@@ -4,6 +4,7 @@ import { DateInput } from '@/components/pms/date-input';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { addVehicle, assignTransfer, createTransfer, setTransferStatus } from './actions';
+import { TimeInput } from '@/components/pms/time-input';
 
 export type Vehicle = { id: string; code: string; name: string; plate: string | null; seats: number; luggage: number; isActive: boolean; trackOdometer?: boolean; fuelBaselineL100?: string | null };
 export type Driver = { id: string; code: string; fullName: string; department: string };
@@ -40,7 +41,7 @@ export function NewTransferForm({ pid, today, vehicles, drivers, canComp }: { pi
         <label className="text-xs">Tên sân bay / bến<input className={ui.input} placeholder="Sân bay Phú Quốc" {...bind('place')} /></label>
         <label className="text-xs">Chuyến bay / tàu<input className={ui.input} placeholder="VN1825" {...bind('flightNumber')} /></label>
         <label className="text-xs">Ngày<DateInput className={ui.input} {...bind('date')} /></label>
-        <label className="text-xs">Giờ xe chạy<input type="time" className={ui.input} {...bind('time')} /></label>
+        <label className="text-xs">Giờ xe chạy<TimeInput className={ui.input} {...bind('time')} /></label>
         <label className="text-xs">Xe bận (phút, cả đi lẫn về)<input className={ui.input} inputMode="numeric" {...bind('durationMin')} /></label>
         <label className="text-xs">Số khách<input className={ui.input} inputMode="numeric" {...bind('passengerCount')} /></label>
         <label className="text-xs">Số kiện hành lý<input className={ui.input} inputMode="numeric" {...bind('luggageCount')} /></label>

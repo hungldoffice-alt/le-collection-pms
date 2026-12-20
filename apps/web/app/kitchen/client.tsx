@@ -17,13 +17,15 @@ export function AutoRefresh({ seconds }: { seconds: number }) {
   return null;
 }
 
+// Giờ máy chủ và máy bếp lệch nhau qua mốc phút làm React báo lỗi #418 (lệch nội dung khi hydrate): chỉ tính phút sau khi trang chạy trên máy
 function useMinutes(since: string) {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
+    setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
   }, []);
-  return Math.max(0, Math.floor((now - new Date(since).getTime()) / 60_000));
+  return now === null ? 0 : Math.max(0, Math.floor((now - new Date(since).getTime()) / 60_000));
 }
 
 export function TicketCard({ t }: { t: KitchenTicket }) {

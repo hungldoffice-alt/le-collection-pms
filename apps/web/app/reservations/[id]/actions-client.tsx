@@ -1,4 +1,5 @@
 'use client';
+import { codeLabel } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import { useCheckIn } from '@/components/pms/check-in';
 import { NumInput } from '@/components/ui/num-input';
@@ -17,8 +18,9 @@ import { defaultPrintLang } from '@/components/pms/print-lang';
 import { FolioRoutesPanel } from './folio-routes-client';
 import { ui } from '@/lib/ui';
 import { TENTATIVE_REASONS, fromVnInput, latestOption, toVnInput } from '@/lib/tentative';
-import { cn } from '@/lib/utils';
+import { cn, groupDigits } from '@/lib/utils';
 import { addFolio, addSharer, availability, cancelFee, cancelReservation, changeDates, walkReservation, walkOptions, type WalkOptions, checkOut, confirmTentative, setTentativeOption, confirmWaitlist, copyReservation, moveRoom, noShow, reinstate, setExtraBed, setRate, undoCheckOut, updateReservation, type FeeQuote } from '../actions';
+import { TimeInput, DateTimeInput } from '@/components/pms/time-input';
 
 type Kind = 'edit' | 'move' | 'dates' | 'rate' | 'cancel' | 'noShow' | 'reinstate' | 'copy' | 'extraBed' | 'share' | 'checkOut' | 'undoCheckOut' | 'folio' | 'walk' | 'option' | null;
 const METHODS = [['CASH', 'Tiền mặt'], ['BANK_TRANSFER', 'Chuyển khoản'], ['CARD', 'Thẻ'], ['VIETQR', 'VietQR'], ['EWALLET', 'Ví điện tử'], ['CITY_LEDGER', 'Công nợ đối tác']] as const;
@@ -221,12 +223,12 @@ function EditForm({ r, sources, segments, pending, onSave }: { r: ReservationOve
           <label>Người lớn<NumInput className={ui.input} type="number" min={1} max={20} value={f.adults} onChange={(e) => setF({ ...f, adults: Math.max(1, +e.target.value || 1) })} /></label>
           <label>Trẻ em<NumInput className={ui.input} type="number" min={0} max={20} value={f.children} onChange={(e) => setF({ ...f, children: Math.max(0, +e.target.value || 0) })} /></label>
         </div>
-        <label>Nguồn<select className={ui.input} value={f.channel} onChange={(e) => setF({ ...f, channel: e.target.value })}>{[...new Set([f.channel, ...sources])].map((s) => <option key={s}>{s}</option>)}</select></label>
-        <label>Phân khúc<select className={ui.input} value={f.segment} onChange={(e) => setF({ ...f, segment: e.target.value })}><option value="">Chưa chọn</option>{[...new Set([...(f.segment ? [f.segment] : []), ...segments])].map((s) => <option key={s}>{s}</option>)}</select></label>
+        <label>Nguồn<select className={ui.input} value={f.channel} onChange={(e) => setF({ ...f, channel: e.target.value })}>{[...new Set([f.channel, ...sources])].map((s) => <option key={s} value={s}>{codeLabel(s)}</option>)}</select></label>
+        <label>Phân khúc<select className={ui.input} value={f.segment} onChange={(e) => setF({ ...f, segment: e.target.value })}><option value="">Chưa chọn</option>{[...new Set([...(f.segment ? [f.segment] : []), ...segments])].map((s) => <option key={s} value={s}>{codeLabel(s)}</option>)}</select></label>
         <label className="sm:col-span-2">Mã đặt của đối tác / OTA<input className={ui.input} value={f.agentRef} onChange={(e) => setF({ ...f, agentRef: e.target.value })} /></label>
-        <label>Giờ đến<input type="time" className={ui.input} value={t.eta} onChange={(e) => setT({ ...t, eta: e.target.value })} /></label>
+        <label>Giờ đến<TimeInput className={ui.input} value={t.eta} onChange={(e) => setT({ ...t, eta: e.target.value })} /></label>
         <label>Chuyến bay đến<input className={ui.input} placeholder="VN1233" value={t.arrivalFlight} onChange={(e) => setT({ ...t, arrivalFlight: e.target.value.toUpperCase() })} /></label>
-        <label>Giờ đi<input type="time" className={ui.input} value={t.etd} onChange={(e) => setT({ ...t, etd: e.target.value })} /></label>
+        <label>Giờ đi<TimeInput className={ui.input} value={t.etd} onChange={(e) => setT({ ...t, etd: e.target.value })} /></label>
         <label>Chuyến bay đi<input className={ui.input} value={t.departureFlight} onChange={(e) => setT({ ...t, departureFlight: e.target.value.toUpperCase() })} /></label>
         <label className="flex items-center gap-2 text-sm text-foreground"><input type="checkbox" className="size-5" checked={t.pickup} onChange={(e) => setT({ ...t, pickup: e.target.checked })} />Đón sân bay</label>
         <label className="flex items-center gap-2 text-sm text-foreground"><input type="checkbox" className="size-5" checked={t.dropoff} onChange={(e) => setT({ ...t, dropoff: e.target.checked })} />Tiễn sân bay</label>
@@ -293,7 +295,7 @@ function MoveForm({ r, pending, onSave }: { r: ReservationOverview; pending: boo
             {avail.roomTypes.every((t) => !t.rooms.length) && <p>Không còn phòng trống suốt các đêm này.</p>}
           </div>
         )}
-        <label>Giá mới mỗi đêm (bỏ trống = giữ giá cũ)<input inputMode="numeric" className={ui.input} value={rate} onChange={(e) => setRate(e.target.value.replace(/\D/g, ''))} /></label>
+        <label>Giá mới mỗi đêm (bỏ trống = giữ giá cũ)<input inputMode="numeric" className={ui.input} value={groupDigits(rate)} onChange={(e) => setRate(e.target.value.replace(/\D/g, ''))} /></label>
         <label>Lý do<input className={ui.input} placeholder="Khách đổi ý, phòng hỏng điều hoà…" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
         {dirtyPick && (can('FO.CHECKIN.DIRTY') ? (
           <label className="text-warning">Phòng chưa sạch: lý do vẫn cho khách vào (quản lý ca)<input className={ui.input} placeholder="Khách VIP cần phòng ngay, buồng phòng đang dọn…" value={dirtyReason} onChange={(e) => setDirtyReason(e.target.value)} /></label>
@@ -335,7 +337,7 @@ function RateForm({ r, pending, onSave }: { r: ReservationOverview; pending: boo
       <DialogHeader><DialogTitle>Đổi giá mỗi đêm</DialogTitle><DialogDescription>Áp dụng cho các đêm Night Audit chưa ghi vào folio. Đêm đã ghi thì giảm trừ trên folio.</DialogDescription></DialogHeader>
       <div className="space-y-3 text-xs text-muted-foreground">
         {r.rooms.length > 1 && <label>Phòng<select className={ui.input} value={rr} onChange={(e) => { setRr(e.target.value); setRate(r.rooms.find((x) => x.id === e.target.value)?.ratePerNight ?? ''); }}>{r.rooms.map((x) => <option key={x.id} value={x.id}>{x.number}</option>)}</select></label>}
-        <label>Giá mỗi đêm (VND, đã gồm phí và VAT)<input inputMode="numeric" className={ui.input} value={rate} onChange={(e) => setRate(e.target.value.replace(/\D/g, ''))} /></label>
+        <label>Giá mỗi đêm (VND, đã gồm phí và VAT)<input inputMode="numeric" className={ui.input} value={groupDigits(rate)} onChange={(e) => setRate(e.target.value.replace(/\D/g, ''))} /></label>
       </div>
       <DialogFooter><button className={ui.primary} disabled={pending || !rate || rate === cur?.ratePerNight} onClick={() => onSave(rr, rate)}>Lưu giá</button></DialogFooter>
     </>
@@ -368,7 +370,7 @@ function FeeForm({ id, kind, title, description, label, min, cta, pending, onSav
             </>
           ) : <p className="text-muted-foreground">{err || 'Đang tính phí…'}</p>}
         </div>
-        <label className="block text-xs text-muted-foreground">Phí thu (VND, không chịu VAT)<input inputMode="numeric" className={ui.input} value={fee} onChange={(e) => setFee(e.target.value.replace(/\D/g, ''))} /></label>
+        <label className="block text-xs text-muted-foreground">Phí thu (VND, không chịu VAT)<input inputMode="numeric" className={ui.input} value={groupDigits(fee)} onChange={(e) => setFee(e.target.value.replace(/\D/g, ''))} /></label>
         {lower && <p className="text-xs text-warning">Thu thấp hơn chính sách cần quyền quản lý (miễn hoặc giảm phí).</p>}
         <label className="block text-xs text-muted-foreground">{label}<input className={ui.input} value={v} onChange={(e) => setV(e.target.value)} /></label>
       </div>
@@ -386,7 +388,7 @@ function OptionForm({ r, pending, onSave }: { r: ReservationOverview; pending: b
   return (
     <>
       <DialogHeader><DialogTitle>Đổi hạn giữ chỗ</DialogTitle><DialogDescription>Phòng vẫn được giữ. Quá hạn mà chưa xác nhận hoặc chưa nhận cọc thì đặt phòng báo đỏ để lễ tân xử lý (không tự huỷ).</DialogDescription></DialogHeader>
-      <label className="text-xs text-muted-foreground">Giữ đến (giờ Việt Nam)<input type="datetime-local" className={ui.input} value={v} max={max} onChange={(e) => setV(e.target.value)} /></label>
+      <label className="text-xs text-muted-foreground">Giữ đến (giờ Việt Nam)<DateTimeInput aria-label="Giữ chỗ đến" className={ui.input} value={v} max={max} onChange={setV} /></label>
       <label className="text-xs text-muted-foreground">Lý do chờ<input className={ui.input} list="tentative-reasons" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} /></label>
       <datalist id="tentative-reasons">{TENTATIVE_REASONS.map((x) => <option key={x} value={x} />)}</datalist>
       {!ok && <p className="text-xs text-destructive">Hạn giữ phải sau bây giờ và không muộn hơn 23:59 ngày đến.</p>}
@@ -434,7 +436,7 @@ function CheckOutForm({ r, pending, onSave, openIncidents = 0 }: { r: Reservatio
             {rows.map((x, i) => x.folioId === f.id && (
               <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-2">
                 <select aria-label="Hình thức" className={ui.input} value={x.method} onChange={(e) => set(i, 'method', e.target.value)}>{METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-                <input aria-label="Số tiền" className={ui.input} inputMode="numeric" value={x.amount} onChange={(e) => set(i, 'amount', e.target.value.replace(/\D/g, ''))} />
+                <input aria-label="Số tiền" className={ui.input} inputMode="numeric" value={groupDigits(x.amount)} onChange={(e) => set(i, 'amount', e.target.value.replace(/\D/g, ''))} />
                 <button className={ui.small} onClick={() => setRows(rows.filter((_, j) => j !== i))}>Bỏ</button>
               </div>
             ))}
@@ -496,7 +498,7 @@ function ExtraBedForm({ r, pending, onSave }: { r: ReservationOverview; pending:
       <div className="grid grid-cols-2 gap-3 text-xs text-muted-foreground">
         {r.rooms.length > 1 && <label className="col-span-2">Phòng<select className={ui.input} value={rr} onChange={(e) => pick(e.target.value)}>{r.rooms.map((x) => <option key={x.id} value={x.id}>{x.number} · {x.type.name}</option>)}</select></label>}
         <label>Số giường phụ<NumInput type="number" min={0} max={4} className={ui.input} value={beds} onChange={(e) => setBeds(Math.min(4, Math.max(0, +e.target.value || 0)))} /></label>
-        <label>Phụ thu mỗi giường/đêm (VND)<input inputMode="numeric" className={ui.input} value={rate} disabled={!beds} onChange={(e) => setRate(e.target.value.replace(/\D/g, ''))} /></label>
+        <label>Phụ thu mỗi giường/đêm (VND)<input inputMode="numeric" className={ui.input} value={groupDigits(rate)} disabled={!beds} onChange={(e) => setRate(e.target.value.replace(/\D/g, ''))} /></label>
       </div>
       <DialogFooter><button className={ui.primary} disabled={pending || !rr} onClick={() => onSave({ reservationRoomId: rr, extraBeds: beds, extraBedRate: beds && rate ? rate : undefined })}>Lưu</button></DialogFooter>
     </>

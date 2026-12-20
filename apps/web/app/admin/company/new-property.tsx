@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { useConfirm } from '@/components/pms/confirm';
 import { ResultTable, useLongTask } from '@/components/pms/long-task';
 import { ui } from '@/lib/ui';
-import { cn } from '@/lib/utils';
+import { cn, groupDigits } from '@/lib/utils';
 import { applyBlueprint, createProperty, propertyBlueprint, setPropertyStatus, type BlueprintPreview } from '../actions';
 import { useAct } from '../admin-client';
 
@@ -188,7 +188,7 @@ export function NewPropertyDialog({ templates }: { templates: PropertySettings[]
                     <label className="space-y-1 text-xs">Mã<input className={cn(ui.input, 'font-mono')} value={t.code} onChange={(e) => setRts((r) => r.map((x, j) => (j === i ? { ...x, code: e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, '') } : x)))} placeholder="DLX" /></label>
                     <label className="space-y-1 text-xs">Tên hạng<input className={ui.input} value={t.name} onChange={(e) => setRts((r) => r.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder="Deluxe" /></label>
                     <label className="space-y-1 text-xs">Người<input type="number" min={1} max={20} className={ui.input} value={t.maxAdults} onChange={(e) => setRts((r) => r.map((x, j) => (j === i ? { ...x, maxAdults: e.target.value } : x)))} /></label>
-                    <label className="space-y-1 text-xs">Giá/đêm<input inputMode="numeric" className={ui.input} value={t.baseRate} onChange={(e) => setRts((r) => r.map((x, j) => (j === i ? { ...x, baseRate: e.target.value.replace(/\D/g, '') } : x)))} placeholder="1500000" /></label>
+                    <label className="space-y-1 text-xs">Giá/đêm<input inputMode="numeric" className={ui.input} value={groupDigits(t.baseRate)} onChange={(e) => setRts((r) => r.map((x, j) => (j === i ? { ...x, baseRate: e.target.value.replace(/\D/g, '') } : x)))} placeholder="1500000" /></label>
                     <label className="col-span-4 space-y-1 text-xs sm:col-span-1">Số phòng ({countRooms(t.rooms)})<input className={ui.input} value={t.rooms} onChange={(e) => setRts((r) => r.map((x, j) => (j === i ? { ...x, rooms: e.target.value } : x)))} placeholder="101-110, 201-205" /></label>
                     <button type="button" aria-label="Bỏ hạng phòng" className={cn(ui.small, 'h-input')} onClick={() => setRts((r) => r.filter((_, j) => j !== i))}><Trash2 className="size-4" /></button>
                   </div>
