@@ -7,7 +7,7 @@
    Quy tắc:
    - Mã đặt phòng PMS = AST-<B|G>-<mã xác nhận ASTA>, giống import-astacloud-bookings.ts, nên đặt phòng đã nạp được cập nhật, không sinh trùng.
    - Chỉ sửa đặt phòng do script nhập tạo (createdBy import-astacloud). Đặt phòng đã có giao dịch folio / thanh toán trên PMS thì
-     không đụng tới, chỉ báo (lễ tân PMS đã làm việc trên đó).
+     không đụng tới, chỉ báo (lễ tân PMS đã làm việc trên đó). Thêm --cap-nhat-co-folio thì vẫn cập nhật theo ASTA, không sửa folio.
    - Khách: chỉ điền ô còn trống, không ghi đè dữ liệu lễ tân đã sửa.
    - Phòng: theo số phòng ASTA. Phòng ASTA là phòng nội bộ (không bán) mà đặt phòng không phải nội bộ thì giữ phòng PMS đang xếp.
      Phòng đã bị đặt phòng khác chiếm thì chọn phòng trống cùng hạng; hết phòng thì báo và giữ nguyên phòng cũ.
@@ -56,6 +56,8 @@ type Export = { exportedAt: string; bookings: AstaBooking[]; guests: Record<stri
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith('--'));
 const APPLY = args.includes('--apply');
+// --cap-nhat-co-folio: cả đặt phòng đã có giao dịch folio cũng theo ASTA (trạng thái, ngày, phòng); dòng tiền folio giữ nguyên (anh HungLD chọn 21/12)
+const WITH_FOLIO = args.includes('--cap-nhat-co-folio');
 if (!file) throw new Error('Thiếu đường dẫn file: tsx prisma/sync-astacloud.ts <asta-export.json> [--apply]');
 const prisma = new PrismaClient();
 
@@ -197,7 +199,7 @@ async function main() {
       // ---- đã có trên PMS
       if (existing.createdBy !== ACTOR) { warnings.push(`${code}: đặt phòng tạo trên PMS, không sửa`); stats.skippedPms++; continue; }
       const activity = existing.folios.some((f) => f._count.lines > 0 || f._count.payments > 0);
-      if (activity) { warnings.push(`${code}: đã có giao dịch folio trên PMS, không sửa (ASTA: ${b.status} ${b.arrivalDate}..${b.departureDate})`); stats.skippedPms++; continue; }
+      if (activity && !WITH_FOLIO) { warnings.push(`${code}: đã có giao dịch folio trên PMS, không sửa (ASTA: ${b.status} ${b.arrivalDate}..${b.departureDate})`); stats.skippedPms++; continue; }
 
       const diff: string[] = [];
       if (existing.status !== status) diff.push(`trạng thái ${existing.status}->${status}`);
@@ -233,7 +235,7 @@ async function main() {
       if (Object.keys(guestFill).some((k) => k !== 'nameKey')) diff.push('bổ sung thông tin khách');
 
       if (!diff.length) { stats.unchanged++; continue; }
-      changes.push(`~ ${code}: ${diff.join('; ')}`);
+      changes.push(`~ ${code}: ${diff.join('; ')}${activity ? ' (có folio, giữ nguyên dòng tiền)' : ''}`);
       stats.updated++;
       if (!APPLY) continue;
 
@@ -275,8 +277,8 @@ async function main() {
             : (await tx.reservationRoom.create({ data: { reservationId: existing.id, roomId: pick.room.id, ratePerNight: perNight } })).id;
           await tx.roomNight.createMany({ data: ns.map((night) => ({ propertyId, roomId: pick.room.id, night, kind: RoomNightKind.OCCUPIED, reservationRoomId: rrId })) });
         }
-        // ASTA bớt phòng: xoá dòng phòng thừa (chưa có giao dịch nên không mất gì)
-        if (rrs.length) await tx.reservationRoom.deleteMany({ where: { id: { in: rrs.map((r) => r.id) } } });
+        // ASTA bớt phòng: xoá dòng phòng thừa (chưa có giao dịch nên không mất gì); có folio thì giữ dòng, chỉ nhả đêm
+        if (rrs.length && !activity) await tx.reservationRoom.deleteMany({ where: { id: { in: rrs.map((r) => r.id) } } });
       }, { timeout: 30_000 });
     } catch (e) {
       stats.errors++;
