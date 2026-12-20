@@ -64,7 +64,9 @@ async function main() {
   const st = { created: 0, updated: 0, unchanged: 0, skipped: 0, errors: 0 };
   const out: string[] = [], warn: string[] = [];
 
-  for (const b of data.bookings) {
+  // huỷ trước để nhả phòng cho đặt phòng mới cùng ngày
+  const ordered = [...data.bookings].sort((a, b) => Number(b.status === 'cancelled') - Number(a.status === 'cancelled'));
+  for (const b of ordered) {
     const propertyId = PROP[b.property];
     const k = otaKey(b.ota);
     const code = `OCMS-${k}-${clean(b.code)}`;
@@ -114,6 +116,8 @@ async function main() {
       const diff: string[] = [];
       if (ex.status !== status && !(ex.status === 'CHECKED_IN' || ex.status === 'CHECKED_OUT')) diff.push(`trạng thái ${ex.status}->${status}`);
       if (iso(ex.checkIn) !== b.arrival || iso(ex.checkOut) !== b.departure) diff.push(`ngày ${iso(ex.checkIn)}..${iso(ex.checkOut)}->${b.arrival}..${b.departure}`);
+      const held = ex.rooms.reduce((n, r) => n + r.nights.length, 0);
+      if (!cancelled && ex.status !== 'CANCELLED' && held === 0 && ex.rooms.length) diff.push('chưa giữ đêm phòng');
       if (!diff.length) { st.unchanged++; continue; }
       out.push(`~ ${code}: ${diff.join('; ')}`);
       st.updated++;
