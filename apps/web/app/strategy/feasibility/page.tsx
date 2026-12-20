@@ -5,7 +5,7 @@ import { FeasibilityForm } from './feasibility-client';
 
 type Bench = { propertyId: string; name: string; rooms: number; occupancy: number | null; adr: number | null; otherRevenuePct: number | null; directCostPct: number | null; fixedPerRoomMonth: number | null; utilityPerOccRoom: number | null };
 const pct = (v: number | null) => (v === null ? '–' : `${(v * 100).toFixed(1).replace('.', ',')}%`);
-const m = (v: number | null) => (v === null ? '–' : money(v));
+const m = (v: number | null) => (v === null ? '–' : money(Math.round(v)));
 
 /** Phase 77: mô phỏng khả thi mở cơ sở mới từ số liệu thật của chuỗi (chỉ tính, không lưu) */
 export default async function FeasibilityPage() {

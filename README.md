@@ -16,7 +16,7 @@ Hệ thống quản lý khách sạn (PMS) cho chuỗi Le Collection tại Phú 
 apps/
   api/   NestJS + TypeScript + Prisma: REST, WebSocket
   mcp/   MCP server chỉ đọc cho OpenClaw và trợ lý AI (xem apps/mcp/README.md)
-  web/   Next.js 14 App Router + Tailwind + shadcn/ui: lễ tân, sơ đồ phòng (tape chart)
+  web/   Next.js 15 App Router + Tailwind + shadcn/ui: lễ tân, sơ đồ phòng (tape chart)
 packages/
   db/      Prisma schema, migration, seed 5 cơ sở
   shared/  Tiền tệ (bigint), ngày kinh doanh, mã bộ phận USALI, tài khoản TT99
