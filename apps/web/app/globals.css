@@ -242,3 +242,73 @@ input[data-busy]::after { content: none; }
 }
 /* Giao diện nhân viên (14/12): không có thanh đáy, thanh hành động trên điện thoại sát đáy màn hình */
 body[data-staff] { --lc-bottom-nav: 0px; }
+
+/*
+ * Giao diện mới 12/2026: chuyển động + bề mặt cho trang khách (/stay, /book, /pay) và trang đăng nhập.
+ * Màn hình làm việc của nhân viên chỉ dùng chuyển động nhẹ (lc-reveal, lc-rise, lc-lift, CountUp), không nền hoạ tiết.
+ * Máy bật "giảm chuyển động": tắt hết, nội dung hiện ngay (khối cuối file).
+ */
+.lc-reveal { opacity: 0; transform: translateY(14px); transition: opacity 600ms cubic-bezier(0.22, 1, 0.36, 1), transform 600ms cubic-bezier(0.22, 1, 0.36, 1); }
+.lc-reveal.is-in { opacity: 1; transform: none; }
+/* Xuất hiện lần lượt khi trang mở: đặt --i (0, 1, 2…) trên từng phần tử */
+.lc-rise { animation: lc-rise 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes lc-rise { from { opacity: 0; transform: translateY(16px) scale(0.985); } to { opacity: 1; transform: none; } }
+/* Thẻ nhấc nhẹ khi rê chuột, lún nhẹ khi chạm */
+.lc-lift { transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms; }
+@media (hover: hover) { .lc-lift:hover { transform: translateY(-3px); box-shadow: 0 1px 2px hsl(176 40% 12% / 0.06), 0 12px 28px -8px hsl(176 40% 12% / 0.22); } }
+.lc-lift:active { transform: scale(0.975); }
+/* Chấm trạng thái "đang chờ / đang xử lý" toả nhịp */
+.lc-dot { position: relative; display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 9999px; background: currentColor; }
+.lc-dot.is-live::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: currentColor; animation: lc-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite; }
+@keyframes lc-ping { 75%, 100% { transform: scale(2.6); opacity: 0; } }
+/* Nút chính có vệt sáng lướt qua khi rê chuột */
+.lc-sheen { position: relative; overflow: hidden; isolation: isolate; }
+.lc-sheen::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.28) 50%, transparent 70%); transform: translateX(-120%); transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1); }
+@media (hover: hover) { .lc-sheen:hover::after { transform: translateX(120%); } }
+
+/* Nền teal có quầng sáng trôi chậm (đầu trang khách, đăng nhập). Màu theo quy chuẩn 2.0: Teal, Hoàng hôn, Vàng sáng */
+.lc-aura { position: relative; isolation: isolate; overflow: hidden; background-color: #0A4C4B; }
+.lc-aura::before, .lc-aura::after { content: ''; position: absolute; z-index: -1; border-radius: 9999px; filter: blur(48px); opacity: 0.55; pointer-events: none; }
+.lc-aura::before { width: 22rem; height: 22rem; top: -9rem; right: -7rem; background: #11605E; animation: lc-drift 16s ease-in-out infinite alternate; }
+.lc-aura::after { width: 16rem; height: 16rem; bottom: -8rem; left: -5rem; background: #D9603F; opacity: 0.35; animation: lc-drift 20s ease-in-out infinite alternate-reverse; }
+@keyframes lc-drift { from { transform: translate(0, 0) scale(1); } to { transform: translate(-2.5rem, 1.5rem) scale(1.12); } }
+/* Vòm (khung vòm thương hiệu) mờ làm nền trang trí trong .lc-aura */
+.lc-arch { position: absolute; z-index: -1; pointer-events: none; border: 1.5px solid rgb(244 238 223 / 0.14); border-bottom: 0; border-radius: 9999px 9999px 0 0; }
+/* Kính mờ trên nền tối */
+.lc-glass { background: rgb(255 255 255 / 0.1); border: 1px solid rgb(255 255 255 / 0.18); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); }
+.lc-glass-light { background: rgb(255 255 255 / 0.82); border: 1px solid rgb(255 255 255 / 0.6); backdrop-filter: blur(16px) saturate(150%); -webkit-backdrop-filter: blur(16px) saturate(150%); }
+/* Ảnh lớn phóng chậm (Ken Burns 6%) */
+.lc-kenburns { animation: lc-kenburns 14s ease-out both; transform-origin: 60% 40%; }
+@keyframes lc-kenburns { from { transform: scale(1.06); } to { transform: scale(1); } }
+/* Thanh trượt dưới tab đang chọn */
+.lc-ink { transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), width 320ms cubic-bezier(0.22, 1, 0.36, 1); }
+/* Thông báo nổi trượt lên từ đáy */
+.lc-toast-up { animation: lc-toast-up 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes lc-toast-up { from { opacity: 0; transform: translateY(16px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+/* Thẻ VietQR: viền xoay màu thương hiệu khi đang chờ tiền, vạch quét chạy dọc mã */
+@property --lc-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.lc-qr-frame { position: relative; border-radius: 1.25rem; padding: 3px; background: hsl(var(--border)); }
+.lc-qr-frame.is-waiting { background: conic-gradient(from var(--lc-a), #0A4C4B, #E2BE6A, #F2795B, #4F8F8C, #0A4C4B); animation: lc-spin-angle 4s linear infinite; }
+@keyframes lc-spin-angle { to { --lc-a: 360deg; } }
+.lc-qr-inner { position: relative; overflow: hidden; border-radius: calc(1.25rem - 3px); background: #fff; }
+.lc-qr-scan { position: absolute; inset-inline: 8%; height: 2px; top: 8%; border-radius: 2px; background: linear-gradient(90deg, transparent, #F2795B, transparent); box-shadow: 0 0 12px 2px rgb(242 121 91 / 0.45); animation: lc-scan 2.6s ease-in-out infinite alternate; }
+@keyframes lc-scan { to { top: 92%; } }
+/* Dấu tích vẽ dần */
+.lc-check-circle { stroke-dasharray: 152; stroke-dashoffset: 152; animation: lc-draw 600ms cubic-bezier(0.65, 0, 0.45, 1) forwards; }
+.lc-check-tick { stroke-dasharray: 40; stroke-dashoffset: 40; animation: lc-draw 360ms cubic-bezier(0.65, 0, 0.45, 1) 520ms forwards; }
+@keyframes lc-draw { to { stroke-dashoffset: 0; } }
+/* Khung xương khi đang tải */
+.lc-skeleton { background: linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--card)) 50%, hsl(var(--muted)) 75%); background-size: 200% 100%; animation: shimmer 1.6s ease-in-out infinite; }
+@keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .lc-reveal { opacity: 1; transform: none; transition: none; }
+  .lc-rise, .lc-kenburns, .lc-toast-up, .lc-qr-frame.is-waiting, .lc-qr-scan, .lc-aura::before, .lc-aura::after, .lc-dot.is-live::after, .lc-skeleton { animation: none !important; }
+  .lc-qr-scan { display: none; }
+  .lc-check-circle, .lc-check-tick { animation: none; stroke-dashoffset: 0; }
+  .lc-lift:hover, .lc-lift:active { transform: none; }
+}
+@media print {
+  .lc-reveal, .lc-rise { opacity: 1 !important; transform: none !important; animation: none !important; }
+}

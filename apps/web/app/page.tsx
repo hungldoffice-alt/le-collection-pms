@@ -15,6 +15,7 @@ import { PROPERTY_COOKIE } from '@/lib/property-pages';
 import { dmy, vndShort } from '@/lib/format';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
+import { CountUp } from '@/components/pms/motion';
 
 /** Spa hôm nay (GET properties/:id/spa/today) */
 interface SpaToday { appointments: number; inProgress: number; rooms: number; utilizationPct: number; therapistsOnDuty: number; therapists: number }
@@ -78,12 +79,13 @@ export default async function Home() {
       {err && <Alert variant="destructive" title="Không kết nối được máy chủ API">{err}</Alert>}
       {(all.length > 0 || spaToday.size > 0 || inbox.size > 0) && (
         <section aria-label="Toàn chuỗi hôm nay" className="grid grid-cols-2 gap-3 pt-1 lg:grid-cols-4">
-          <Stat label={chain ? 'Công suất tối nay (toàn chuỗi)' : 'Công suất tối nay'} value={`${total.avail ? Math.round((total.occ / total.avail) * 100) : 0}%`} sub={`${total.occ}/${total.avail} phòng, ${total.guests} khách. Doanh thu phòng 14 ngày tới ${vndShort(total.rev14)}`} />
-          <Stat label="Khách đến, khách đi hôm nay" value={`${total.arr} đến, ${total.dep} đi`} sub="Các cơ sở lưu trú" />
-          <Stat label="Lịch spa hôm nay" value={spaAll.appts} sub={spaToday.size ? `${spaAll.live} khách đang làm dịch vụ` : 'Không có cơ sở spa được giao'} />
+          <Stat label={chain ? 'Công suất tối nay (toàn chuỗi)' : 'Công suất tối nay'} className="lc-rise lc-lift" value={<><CountUp value={total.avail ? Math.round((total.occ / total.avail) * 100) : 0} />%</>} sub={`${total.occ}/${total.avail} phòng, ${total.guests} khách. Doanh thu phòng 14 ngày tới ${vndShort(total.rev14)}`} />
+          <Stat className="lc-rise lc-lift [--i:1]" label="Khách đến, khách đi hôm nay" value={`${total.arr} đến, ${total.dep} đi`} sub="Các cơ sở lưu trú" />
+          <Stat className="lc-rise lc-lift [--i:2]" label="Lịch spa hôm nay" value={<CountUp value={spaAll.appts} />} sub={spaToday.size ? `${spaAll.live} khách đang làm dịch vụ` : 'Không có cơ sở spa được giao'} />
           <Stat
+            className="lc-rise lc-lift [--i:3]"
             label="Cảnh báo chưa xử lý"
-            value={<span className={cn(alerts.urgent > 0 && 'text-destructive')}>{alerts.urgent}</span>}
+            value={<span className={cn(alerts.urgent > 0 && 'text-destructive')}><CountUp value={alerts.urgent} /></span>}
             sub={`Khẩn cấp. Thêm ${alerts.ops} việc vận hành, ${alerts.system} việc hệ thống ở chuông thông báo`}
           />
         </section>
@@ -91,10 +93,10 @@ export default async function Home() {
       <section aria-labelledby="modules" className="space-y-2">
         <h2 id="modules" className="text-sm font-semibold text-muted-foreground">Phân hệ</h2>
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
-          {mods.map((m) => (
-            <li key={m.key} className="rounded-xl border bg-card p-3">
+          {mods.map((m, i) => (
+            <li key={m.key} style={{ '--i': i } as React.CSSProperties} className="lc-rise lc-lift group rounded-xl border bg-card p-3">
               <Link href={m.items[0].href} className="flex items-center gap-2 font-medium hover:text-primary">
-                <m.icon className="size-5 text-primary" />
+                <span className="grid size-8 place-items-center rounded-lg bg-accent text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground"><m.icon className="size-4" /></span>
                 {m.label}
               </Link>
               <ul className="mt-2 space-y-0.5 text-sm">
@@ -107,7 +109,7 @@ export default async function Home() {
         </ul>
       </section>
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {props.map((p) => {
+        {props.map((p, idx) => {
           const s = propertyStyle(p.id);
           const spa = p.kind === 'SPA';
           const fnbOnly = p.kind === 'RESTAURANT';
@@ -130,7 +132,7 @@ export default async function Home() {
           const flat = !!d && d.forecast.length > 0 && d.forecast.every((f) => f.occupancy === 0);
           const on = p.id === selected;
           return (
-            <li key={p.id} aria-current={on ? 'true' : undefined} className={cn('overflow-hidden rounded-xl border bg-card shadow-sm', on && cn('ring-2 ring-offset-2 ring-offset-background', s.ring))}>
+            <li key={p.id} aria-current={on ? 'true' : undefined} style={{ '--i': idx } as React.CSSProperties} className={cn('lc-rise lc-lift overflow-hidden rounded-xl border bg-card shadow-sm', on && cn('ring-2 ring-offset-2 ring-offset-background', s.ring))}>
               <div className={cn('h-1.5', s.dot)} aria-hidden />
               <div className="flex items-start justify-between gap-3 p-4">
                 <div className="min-w-0">
@@ -147,17 +149,17 @@ export default async function Home() {
                   )}
                   {d && (
                     <div className="mt-2 text-sm">
-                      <span className="text-2xl font-semibold tabular-nums">{Math.round(d.today.occupancy)}%</span>{' '}
+                      <span className="text-2xl font-semibold tabular-nums"><CountUp value={Math.round(d.today.occupancy)} />%</span>{' '}
                       <span className="text-muted-foreground">tối nay · {d.today.occupied}/{d.today.available} phòng</span>
                       <div className="text-xs text-muted-foreground">Đến {d.today.arrivals} · Đi {d.today.departures} · 14 ngày tới {d.period.occupancy}%</div>
                     </div>
                   )}
                   {sp && (
                     <div className="mt-2 text-sm">
-                      <span className="text-2xl font-semibold tabular-nums">{sp.appointments}</span> <span className="text-muted-foreground">lịch hẹn hôm nay, {sp.inProgress} đang làm</span>
+                      <span className="text-2xl font-semibold tabular-nums"><CountUp value={sp.appointments} /></span> <span className="text-muted-foreground">lịch hẹn hôm nay, {sp.inProgress} đang làm</span>
                       <div className="text-xs text-muted-foreground">Phòng trị liệu dùng {sp.utilizationPct}% ({sp.rooms} phòng). Kỹ thuật viên trong ca {sp.therapistsOnDuty}/{sp.therapists}</div>
                       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={sp.utilizationPct} aria-label="Phòng trị liệu đã dùng">
-                        <div className={cn('h-full rounded-full', s.dot)} style={{ width: `${Math.min(100, sp.utilizationPct)}%` }} />
+                        <div className={cn('h-full rounded-full transition-[width] duration-1000', s.dot)} style={{ width: `${Math.min(100, sp.utilizationPct)}%` }} />
                       </div>
                     </div>
                   )}

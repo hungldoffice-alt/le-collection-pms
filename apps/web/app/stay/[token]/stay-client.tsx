@@ -10,9 +10,9 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { PropertyStripe } from '@/components/pms/app-shell';
 import { BrandLogo, hasOwnLogo, headerBg } from '@/components/pms/brand';
 import { cn } from '@/lib/utils';
+import { Reveal } from '@/components/pms/motion';
 import { sendFeedback, sendRequest } from './actions';
 import type { ConciergePreset, ConciergeView, GuestRequestView } from './types';
 
@@ -45,6 +45,7 @@ const T = {
     pulse: 'Kỳ nghỉ hôm nay của quý khách thế nào?', pulseComment: 'Điều gì chúng tôi có thể làm tốt hơn?', pulseSend: 'Gửi đánh giá',
     thanks: 'Cảm ơn quý khách đã chia sẻ.', sorry: 'Chúng tôi rất tiếc. Quản lý sẽ liên hệ quý khách ngay.', change: 'Sửa đánh giá',
     stars: (n: number) => `${n} sao`, footer: 'Cần gấp? Vui lòng gọi lễ tân.',
+    dayOf: (d: number, n: number) => `Đêm ${d}/${n}`, welcome: 'Chào mừng quý khách', quick: 'Yêu cầu nhanh',
   },
   en: {
     room: 'Room', nights: (n: number) => `${n} night${n > 1 ? 's' : ''}`, departsToday: 'Today is your check-out day',
@@ -57,6 +58,7 @@ const T = {
     pulse: 'How is your stay today?', pulseComment: 'What could we do better?', pulseSend: 'Send feedback',
     thanks: 'Thank you for sharing.', sorry: 'We are sorry. A manager will contact you shortly.', change: 'Change rating',
     stars: (n: number) => `${n} star${n > 1 ? 's' : ''}`, footer: 'Urgent? Please call the front desk.',
+    dayOf: (d: number, n: number) => `Night ${d} of ${n}`, welcome: 'Welcome', quick: 'Quick requests',
   },
 };
 
@@ -103,32 +105,29 @@ export function StayClient({ token, initial }: { token: string; initial: Concier
 
   return (
     <div lang={lang} className="mx-auto min-h-dvh max-w-md bg-background pb-[env(safe-area-inset-bottom)]">
-      <header className="px-5 pb-7 pt-[calc(1rem+env(safe-area-inset-top))] text-white" style={{ backgroundColor: headerBg(initial.property.id) }}>
+      <header className="lc-aura rounded-b-[2rem] px-5 pb-8 pt-[calc(1rem+env(safe-area-inset-top))] text-white" style={{ backgroundColor: headerBg(initial.property.id) }}>
+        <span className="lc-arch -right-10 top-14 h-56 w-40" aria-hidden />
+        <span className="lc-arch -right-2 top-24 h-44 w-24" aria-hidden />
         <div className="flex items-center justify-between gap-3">
           <p className="flex min-w-0 items-center gap-2 text-sm text-white/80">
             <BrandLogo propertyId={initial.property.id} name={initial.property.name} className="w-24 shrink-0 rounded-none" />
             {!hasOwnLogo(initial.property.id) && <span className="truncate">{initial.property.name}</span>}
           </p>
-          <div role="group" aria-label="Language" className="flex shrink-0 rounded-full bg-white/10 p-0.5 text-xs font-medium">
+          <div role="group" aria-label="Language" className="lc-glass flex shrink-0 rounded-full p-0.5 text-xs font-medium">
             {(['vi', 'en'] as const).map((l) => (
-              <button key={l} type="button" onClick={() => switchLang(l)} aria-pressed={lang === l} className={cn('h-11 min-w-11 rounded-full px-3', lang === l ? 'bg-white text-primary' : 'text-white/80')}>
+              <button key={l} type="button" onClick={() => switchLang(l)} aria-pressed={lang === l} className={cn('h-11 min-w-11 rounded-full px-3 transition-colors', lang === l ? 'bg-white text-primary shadow-sm' : 'text-white/85 hover:text-white')}>
                 {l === 'vi' ? 'Tiếng Việt' : 'English'}
               </button>
             ))}
           </div>
         </div>
-        <h1 className="mt-6 font-display text-4xl font-semibold leading-tight">
+        <p className="lc-rise mt-7 text-xs font-medium uppercase tracking-[0.18em] text-white/70" style={{ '--i': 0 } as React.CSSProperties}>{t.welcome}</p>
+        <h1 className="lc-rise mt-1 font-display text-4xl font-semibold leading-tight" style={{ '--i': 1 } as React.CSSProperties}>
           {t.room} {initial.room.number}
         </h1>
-        <p className="mt-2 text-sm text-white/75">{initial.room.type}</p>
-        {initial.stay && (
-          <p className="mt-4 text-sm">
-            {dmy(initial.stay.checkIn, lang)} – {dmy(initial.stay.checkOut, lang)} · {t.nights(initial.stay.nights)}
-            {initial.stay.departsToday && <span className="mt-1 block text-gold">{t.departsToday}</span>}
-          </p>
-        )}
+        <p className="lc-rise mt-1 text-sm text-white/75" style={{ '--i': 2 } as React.CSSProperties}>{initial.room.type}</p>
+        {initial.stay && <StayProgress stay={initial.stay} businessDate={initial.businessDate} lang={lang} />}
       </header>
-      <PropertyStripe />
 
       {!initial.active ? (
         <p className="px-5 py-10 text-center text-muted-foreground">{t.inactive}</p>
@@ -138,36 +137,39 @@ export function StayClient({ token, initial }: { token: string; initial: Concier
             const items = presets.filter((p) => g.kinds.includes(p.kind));
             if (!items.length) return null;
             return (
-              <section key={g.vi} aria-labelledby={`g-${g.kinds[0]}`} className="space-y-3">
-                <h2 id={`g-${g.kinds[0]}`} className="font-display text-lg font-semibold">{g[lang]}</h2>
+              <Reveal as="section" key={g.vi} className="space-y-3">
+                <h2 className="font-display text-lg font-semibold">{g[lang]}</h2>
                 <div className="grid grid-cols-2 gap-2.5">
-                  {items.map((p) => {
+                  {items.map((p, i) => {
                     const Icon = ICON[p.code] ?? MessageCircle;
                     return (
                       <button
                         key={p.code}
                         type="button"
                         onClick={() => setOpen(p)}
-                        className="flex min-h-[5.5rem] flex-col items-start justify-between gap-2 rounded-xl border bg-card p-3.5 text-left text-sm font-medium shadow-sm transition-colors hover:bg-accent active:bg-accent"
+                        style={{ '--i': i } as React.CSSProperties}
+                        className="lc-rise lc-lift group flex min-h-[6rem] flex-col items-start justify-between gap-3 rounded-2xl border bg-card p-3.5 text-left text-sm font-medium shadow-card hover:bg-accent/60"
                       >
-                        <Icon className="size-5 text-primary" aria-hidden />
+                        <span className="grid size-10 place-items-center rounded-xl bg-accent text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                          <Icon className="size-5" aria-hidden />
+                        </span>
                         {p[lang]}
                       </button>
                     );
                   })}
                 </div>
-              </section>
+              </Reveal>
             );
           })}
 
-          <section aria-labelledby="mine" className="space-y-3">
-            <h2 id="mine" className="font-display text-lg font-semibold">{t.yourRequests}</h2>
+          <Reveal as="section" className="space-y-3">
+            <h2 className="font-display text-lg font-semibold">{t.yourRequests}</h2>
             {requests.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t.none}</p>
             ) : (
-              <ul className="divide-y rounded-xl border bg-card">
+              <ul className="divide-y overflow-hidden rounded-2xl border bg-card shadow-card">
                 {requests.map((r) => (
-                  <li key={r.id} className="flex items-start justify-between gap-3 p-3.5 text-sm">
+                  <li key={r.id} className="lc-rise flex items-start justify-between gap-3 p-3.5 text-sm">
                     <div className="min-w-0">
                       <p className="font-medium">{label(r.preset)}</p>
                       <p className="text-xs text-muted-foreground">
@@ -179,18 +181,18 @@ export function StayClient({ token, initial }: { token: string; initial: Concier
                     </div>
                     <span
                       className={cn(
-                        'shrink-0 rounded-full px-2.5 py-1 text-xs font-medium',
+                        'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium',
                         r.status === 'DONE' ? 'bg-success/10 text-success' : r.status === 'ACKNOWLEDGED' ? 'bg-info/10 text-info' : r.status === 'CANCELLED' ? 'bg-muted text-muted-foreground' : 'bg-warning/10 text-warning',
                       )}
                     >
-                      {r.status === 'DONE' && <Check className="mr-1 inline size-3" aria-hidden />}
+                      {r.status === 'DONE' ? <Check className="size-3" aria-hidden /> : r.status !== 'CANCELLED' && <span className="lc-dot is-live" aria-hidden />}
                       {t.status[r.status]}
                     </span>
                   </li>
                 ))}
               </ul>
             )}
-          </section>
+          </Reveal>
 
           <Pulse token={token} lang={lang} initial={initial.feedbackToday} />
         </div>
@@ -214,7 +216,7 @@ export function StayClient({ token, initial }: { token: string; initial: Concier
       />
 
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-5">
-        {toast && <p className="pointer-events-auto max-w-md rounded-xl bg-foreground px-4 py-3 text-sm text-background shadow-lg">{toast}</p>}
+        {toast && <p key={toast} className="lc-toast-up pointer-events-auto flex max-w-md items-center gap-2 rounded-2xl bg-foreground px-4 py-3 text-sm text-background shadow-float"><Check className="size-4 shrink-0 text-gold" aria-hidden />{toast}</p>}
       </div>
     </div>
   );
@@ -304,8 +306,8 @@ function Pulse({ token, lang, initial }: { token: string; lang: Lang; initial: C
     });
 
   return (
-    <section aria-labelledby="pulse" className="space-y-3 rounded-xl bg-secondary/60 p-4">
-      <h2 id="pulse" className="font-display text-lg font-semibold">{t.pulse}</h2>
+    <Reveal as="section" className="space-y-3 rounded-2xl border border-gold/30 bg-gold-soft/50 p-4">
+      <h2 className="font-display text-lg font-semibold">{t.pulse}</h2>
       <div role="radiogroup" aria-label={t.pulse} className="flex gap-1">
         {stars.map((n) => (
           <button
@@ -316,9 +318,9 @@ function Pulse({ token, lang, initial }: { token: string; lang: Lang; initial: C
             aria-label={t.stars(n)}
             disabled={!editing}
             onClick={() => setRating(n)}
-            className="flex size-11 items-center justify-center rounded-md disabled:cursor-default"
+            className="flex size-11 items-center justify-center rounded-md transition-transform active:scale-90 disabled:cursor-default"
           >
-            <Star className={cn('size-7', n <= rating ? 'fill-gold text-gold' : 'text-muted-foreground/50')} aria-hidden />
+            <Star className={cn('size-7 transition-all duration-300', n <= rating ? 'scale-110 fill-gold text-gold' : 'text-muted-foreground/50')} style={{ transitionDelay: `${(n - 1) * 40}ms` }} aria-hidden />
           </button>
         ))}
       </div>
@@ -344,6 +346,24 @@ function Pulse({ token, lang, initial }: { token: string; lang: Lang; initial: C
           <Button type="button" variant="link" onClick={() => setSaved(null)}>{t.change}</Button>
         </div>
       )}
-    </section>
+    </Reveal>
+  );
+}
+
+/** Đêm thứ mấy trên tổng số đêm, thanh tiến trình trên đầu trang (theo ngày kinh doanh). */
+function StayProgress({ stay, businessDate, lang }: { stay: NonNullable<ConciergeView['stay']>; businessDate: string; lang: Lang }) {
+  const t = T[lang];
+  const day = Math.min(stay.nights, Math.max(1, Math.round((Date.parse(businessDate.slice(0, 10)) - Date.parse(stay.checkIn.slice(0, 10))) / 864e5) + 1));
+  const pct = stay.nights > 0 ? (day / stay.nights) * 100 : 0;
+  return (
+    <div className="lc-rise lc-glass mt-5 rounded-2xl p-3.5" style={{ '--i': 3 } as React.CSSProperties}>
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <span>{dmy(stay.checkIn, lang)} – {dmy(stay.checkOut, lang)}</span>
+        <span className="shrink-0 font-semibold">{stay.departsToday ? t.departsToday : t.dayOf(day, stay.nights)}</span>
+      </div>
+      <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/15" role="progressbar" aria-valuemin={1} aria-valuemax={stay.nights} aria-valuenow={day} aria-label={t.nights(stay.nights)}>
+        <div className="h-full rounded-full bg-gradient-to-r from-[#E2BE6A] to-[#F2795B] transition-[width] duration-1000" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
   );
 }
