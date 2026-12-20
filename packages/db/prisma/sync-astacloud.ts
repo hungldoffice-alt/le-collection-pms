@@ -13,6 +13,7 @@
      Phòng đã bị đặt phòng khác chiếm thì chọn phòng trống cùng hạng; hết phòng thì báo và giữ nguyên phòng cũ.
    - Huỷ / không đến: nhả đêm phòng. Đặt lại từ huỷ: giữ lại đêm phòng.
    - Không nạp tiền phòng, thanh toán vào folio (ghi trong ghi chú). Giá mỗi đêm = tổng ASTA / (số đêm x số phòng), đã gồm SC + VAT.
+   - Nội bộ: chỉ đặt phòng giá 0 trên hạng HU của ASTA. Đặt phòng giá 0 khác vẫn là phòng bán.
    - Ăn sáng: giá ASTA gồm ăn sáng (anh HungLD xác nhận 12/12) nên đặt phòng mới là BB, gắn mã giá BB của cơ sở nếu có.
    - Không in tên / liên lạc của khách: chỉ in mã đặt phòng. */
 import { MealPlan, Prisma, PrismaClient, ReservationStatus, RoomNightKind } from '@prisma/client';
@@ -132,7 +133,7 @@ async function main() {
     const paid = BigInt(Math.round(b.settlement?.amountPaid ?? 0));
     const perNight = ns.length && wanted.length ? total / BigInt(ns.length * wanted.length) : 0n;
     const holds = HOLDS.has(status);
-    const houseUse = total === 0n; // ASTA giá 0: phòng nội bộ / khách mời
+    const houseUse = total === 0n && wanted.length > 0 && wanted.every((w) => w.type === 'HU'); // giá 0 trên hạng Nội bộ (HU) của ASTA
     const channel = clean(b.source?.name) || 'DIRECT';
     const note = [`Nhập từ ASTA Cloud, mã ${b.confirmationCode}${b.otaCode ? `, OTA ${b.otaCode}` : ''}`, `tổng ${vndText(total)}`, paid ? `đã thu ${vndText(paid)}` : '', `cập nhật ASTA ${b.updatedAt?.slice(0, 16).replace('T', ' ')}`].filter(Boolean).join('; ');
     const g = (b.guestProfileId && data.guests?.[b.guestProfileId]) || {};
