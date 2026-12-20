@@ -19,7 +19,7 @@ export function OfferList({ locale, offers }: { locale: Locale; offers: OfferVie
           <Empty locale={locale} />
           <p className="text-center text-sm">
             <Link href={`/${locale}/le-circle`} className="font-semibold text-tealBrand hover:text-bisque">Le Circle</Link>
-            <span className="text-ink/50"> · </span>
+            <span className="text-ink/70"> · </span>
             <Link href={`/${locale}/phieu-qua`} className="font-semibold text-tealBrand hover:text-bisque">{findPage('phieu-qua')!.title[locale]}</Link>
           </p>
         </div>
@@ -32,7 +32,7 @@ export function OfferList({ locale, offers }: { locale: Locale; offers: OfferVie
                 <h2 className="font-serif text-2xl font-semibold text-tealBrand">{o.title}</h2>
                 <p className="mt-2 text-sm text-ink/80">{o.summary}</p>
                 {o.conditions && <div className="mt-3 rounded-lg bg-creamBg p-3 text-xs"><Prose text={o.conditions} /></div>}
-                {o.validUntil && <p className="mt-3 flex items-center gap-1.5 text-xs text-ink/60"><CalendarDays className="h-3.5 w-3.5 text-bisque" />{u(locale, 'valid_until')} {formatDate(o.validUntil, locale)}</p>}
+                {o.validUntil && <p className="mt-3 flex items-center gap-1.5 text-xs text-ink/70"><CalendarDays className="h-3.5 w-3.5 text-bisque" />{u(locale, 'valid_until')} {formatDate(o.validUntil, locale)}</p>}
               </div>
             </article>
           ))}
@@ -51,7 +51,7 @@ export function PostList({ locale, posts }: { locale: Locale; posts: PostView[] 
             <Link key={p.slug} href={`/${locale}/cam-nang/${p.slug}`} className="group overflow-hidden rounded-xl border border-tealBrand/10 bg-white shadow-sm hover:shadow-lg">
               {p.cover && <img src={p.cover} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-105" />}
               <div className="p-5">
-                <p className="text-[11px] text-ink/55">{formatDate(p.publishedAt, locale)}</p>
+                <p className="text-xs text-ink/55">{formatDate(p.publishedAt, locale)}</p>
                 <h2 className="mt-1 font-serif text-xl font-semibold text-tealBrand group-hover:text-bisque">{p.title}</h2>
                 {p.excerpt && <p className="mt-2 line-clamp-3 text-xs text-ink/75">{p.excerpt}</p>}
                 <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-tealBrand">{u(locale, 'read_more')} <ArrowRight className="h-3.5 w-3.5" /></span>
@@ -74,7 +74,7 @@ export function JobList({ locale, jobs }: { locale: Locale; jobs: JobView[] }) {
               <h2 className="font-serif text-xl font-semibold text-tealBrand">{j.title}</h2>
               {j.property && <p className="text-xs font-semibold uppercase tracking-wider text-bisque">{j.property}</p>}
               <div className="mt-2"><Prose text={j.summary} /></div>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-ink/60">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-ink/70">
                 {j.closesAt ? <span>{u(locale, 'valid_until')} {formatDate(j.closesAt, locale)}</span> : <span />}
                 <a href={`mailto:${j.applyEmail}?subject=${encodeURIComponent(j.title)}`} className="inline-flex items-center gap-1.5 rounded-md bg-tealBrand px-3.5 py-2 font-semibold text-creamBg hover:bg-bisque"><Mail className="h-3.5 w-3.5" />{u(locale, 'apply')}</a>
               </div>

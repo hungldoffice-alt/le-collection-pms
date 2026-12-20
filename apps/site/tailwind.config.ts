@@ -15,8 +15,9 @@ export default {
         tealDark: '#0D3835',
         creamBg: '#F8F7F4',
         creamDark: '#EFECE6',
-        bisque: '#C27849',
-        bisqueHover: '#A86237',
+        bisque: '#9C5229', // rà UX 21/12: #C27849 chỉ 3,45 : 1 với chữ trắng; #9C5229 đạt 5,7 : 1
+        bisqueLight: '#E8B08A', // chữ cam đất trên nền teal (5 : 1)
+        bisqueHover: '#823F1C',
         ink: '#1E293B',
       },
       fontFamily: {

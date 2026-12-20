@@ -31,7 +31,7 @@ export function PropertyGrid({ locale, properties, bookHrefs, heading }: { local
       <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
         {filters.map((x) => (
           <button key={x.k} type="button" onClick={() => setF(x.k)} aria-pressed={f === x.k}
-            className={`shrink-0 rounded-full px-4 py-2 text-xs transition-all sm:text-sm ${f === x.k ? 'bg-tealBrand font-semibold text-creamBg' : 'border border-tealBrand/20 bg-white font-medium text-ink hover:border-tealBrand'}`}>
+            className={`shrink-0 inline-flex min-h-11 items-center rounded-full px-4 py-2 text-xs transition-all sm:text-sm ${f === x.k ? 'bg-tealBrand font-semibold text-creamBg' : 'border border-tealBrand/20 bg-white font-medium text-ink hover:border-tealBrand'}`}>
             {x.label}
           </button>
         ))}
@@ -43,7 +43,7 @@ export function PropertyGrid({ locale, properties, bookHrefs, heading }: { local
             <div>
               <div className={`relative overflow-hidden bg-creamDark ${big(i) ? 'aspect-[16/9]' : 'aspect-[4/3]'}`}>
                 <img src={p.image} alt={p.name} loading="lazy" className={`h-full w-full transition-transform duration-500 group-hover:scale-105 ${p.imageFit === 'contain' ? 'object-contain' : 'object-cover'}`} style={p.imageFit === 'contain' ? { background: p.brandColor } : undefined} />
-                <span className="absolute left-3.5 top-3.5 rounded-md bg-tealBrand/90 px-3 py-1 text-[11px] font-semibold tracking-wide text-creamBg">{p.tag}</span>
+                <span className="absolute left-3.5 top-3.5 rounded-md bg-tealBrand/90 px-3 py-1 text-xs font-semibold tracking-wide text-creamBg">{p.tag}</span>
                 {p.priceFrom > 0 && (
                   <div className="absolute bottom-3 right-3 rounded-md bg-white/95 px-3 py-1 text-xs font-bold text-tealBrand" title={t(locale, 'price_sample')}>
                     {t(locale, 'price_from')} {formatVnd(p.priceFrom, locale)}<span className="font-normal text-ink/70">{t(locale, p.priceUnit === 'night' ? 'unit_night' : 'unit_treatment')}</span>
@@ -59,17 +59,17 @@ export function PropertyGrid({ locale, properties, bookHrefs, heading }: { local
                   {p.highlights.map((h) => (
                     <div key={h.text} className="flex flex-col items-center rounded-lg bg-creamBg/70 p-1.5 text-center">
                       <Icon name={h.icon} className="mb-1 h-4 w-4 text-tealBrand" />
-                      <span className="text-[10px] font-medium leading-tight text-ink/85">{h.text}</span>
+                      <span className="text-xs font-medium leading-tight text-ink/85">{h.text}</span>
                     </div>
                   ))}
                 </div>
               </div>
             </div>
             <div className="flex items-center justify-between gap-3 px-5 pb-5 pt-2">
-              <Link href={`/${locale}/${p.slug}`} className="inline-flex items-center gap-1 py-2 text-xs font-semibold text-tealBrand transition-colors hover:text-bisque">
+              <Link href={`/${locale}/${p.slug}`} className="inline-flex min-h-11 items-center gap-1 py-2 text-xs font-semibold text-tealBrand transition-colors hover:text-bisque">
                 {t(locale, 'card_details')} <ArrowRight className="h-3.5 w-3.5" />
               </Link>
-              <a href={bookHrefs[p.pmsCode]} className="rounded-[6px] bg-tealBrand px-4 py-2 text-xs font-semibold text-creamBg transition-colors hover:bg-bisque">{t(locale, 'card_book')}</a>
+              <a href={bookHrefs[p.pmsCode]} className="inline-flex min-h-11 items-center rounded-[6px] bg-tealBrand px-4 py-2 text-xs font-semibold text-creamBg transition-colors hover:bg-bisque">{t(locale, 'card_book')}</a>
             </div>
           </article>
         ))}
