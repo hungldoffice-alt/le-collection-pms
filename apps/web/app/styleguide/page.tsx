@@ -186,8 +186,8 @@ export default function StyleGuide() {
         <div className="grid gap-2 sm:grid-cols-2">
           <Alert variant="info" title="Đang chờ chuyển khoản">Mã VietQR hết hạn sau 10 phút.</Alert>
           <Alert variant="success" title="Đã thu 2.450.000 VND">Folio phòng 204 đã cân.</Alert>
-          <Alert variant="warning" title="Còn 2 khách chưa nhận phòng">Xử lý trước khi chạy Night Audit.</Alert>
-          <Alert variant="destructive" title="Không chốt được tờ khai">Le Lodge chưa chạy Night Audit đến 30/11.</Alert>
+          <Alert variant="warning" title="Còn 2 khách chưa nhận phòng">Xử lý trước khi chạy kiểm toán đêm.</Alert>
+          <Alert variant="destructive" title="Không chốt được tờ khai">Le Lodge chưa chạy kiểm toán đêm đến 30/11.</Alert>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <EmptyState title="Chưa có lịch hẹn spa hôm nay" description="Đặt lịch mới hoặc chọn ngày khác." action={<Button size="sm"><Plus />Đặt lịch</Button>} />

@@ -49,10 +49,10 @@ export default async function ContractWholesalePage(
           <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Tháng</th><th className="text-right">Phòng-đêm</th><th className="text-right">Doanh thu phòng thuần</th></tr></thead>
           <tbody>
             {p.months.map((m) => <tr key={m.month} className="border-t border-border"><td className="py-1.5">{mmYYYY(m.month)}</td><td className="text-right tabular-nums">{m.roomNights}</td><td className="text-right"><Money value={m.net} /></td></tr>)}
-            {p.months.length === 0 && <tr><td colSpan={3} className="py-2 text-muted-foreground">Chưa có đêm nào qua Night Audit.</td></tr>}
+            {p.months.length === 0 && <tr><td colSpan={3} className="py-2 text-muted-foreground">Chưa có đêm nào qua kiểm toán đêm.</td></tr>}
           </tbody>
         </table>
-        <p className="text-xs text-muted-foreground">Chỉ tính đêm đã ghi tiền phòng qua Night Audit của đặt phòng theo hợp đồng này; đêm miễn phí (FOC) và phần gói ăn sáng không tính.</p>
+        <p className="text-xs text-muted-foreground">Chỉ tính đêm đã ghi tiền phòng qua kiểm toán đêm của đặt phòng theo hợp đồng này; đêm miễn phí (FOC) và phần gói ăn sáng không tính.</p>
       </section>
       <section className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">

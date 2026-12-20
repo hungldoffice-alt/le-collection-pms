@@ -26,7 +26,7 @@ export default async function RatesPage(props0: { searchParams: Promise<{ proper
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Giá, gói, dịch vụ" meta={`${prop.name} · ngày kinh doanh ${dmy(bd)}`} description="Giá đã gồm phí phục vụ 5% và VAT. Gói kèm theo (ăn sáng…) được tách khỏi tiền phòng khi chạy Night Audit." />
+      <PageHeader title="Giá, gói, dịch vụ" meta={`${prop.name} · ngày kinh doanh ${dmy(bd)}`} description="Giá đã gồm phí phục vụ 5% và VAT. Gói kèm theo (ăn sáng…) được tách khỏi tiền phòng khi chạy kiểm toán đêm." />
       <PropertyChips items={allowed} active={prop.id} href={(id) => `/rates?property=${id}&tab=${tab}`} />
       <LinkTabs items={TABS.map(([k, label]) => ({ key: k, label, href: `/rates?property=${prop.id}&tab=${k}` }))} active={tab} />
       {tab === 'plans' && <Plans pid={prop.id} bd={bd} canEdit={has('MANAGER', 'SALES')} sisters={props.filter((x) => x.id !== prop.id && (x.organizationId ?? null) === (prop.organizationId ?? null)).map((x) => ({ id: x.id, name: x.name }))} />}

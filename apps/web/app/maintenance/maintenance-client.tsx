@@ -26,8 +26,8 @@ export function OpenWorkOrderForm({ pid, assets }: { pid: string; assets: { id: 
         <option value="CORRECTIVE">Sửa chữa (hỏng)</option>
         <option value="SCHEDULED_SERVICE">Bảo dưỡng định kỳ</option>
       </select>
-      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Việc cần làm, vd: chiller kêu to, không mát" className="min-w-64 flex-1 rounded-md border border-border px-2 py-1.5" />
-      <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Mô tả thêm" className="min-w-48 flex-1 rounded-md border border-border px-2 py-1.5" />
+      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Việc cần làm, vd: chiller kêu to, không mát" aria-label="Việc cần làm" className="min-w-64 flex-1 rounded-md border border-border px-2 py-1.5" />
+      <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Mô tả thêm" aria-label="Mô tả thêm" className="min-w-48 flex-1 rounded-md border border-border px-2 py-1.5" />
       <button className={ui.primary} disabled={pending || title.trim().length < 3} onClick={() => start(async () => {
         const r = await openWorkOrder(pid, { assetId: assetId || undefined, kind, title: title.trim(), description: description.trim() || undefined });
         setMsg(r.error ?? 'Đã mở phiếu');
@@ -69,7 +69,7 @@ export function WorkOrderActions({ pid, w }: { pid: string; w: WorkOrderRow }) {
   return (
     <div className="flex flex-wrap items-center gap-1">
       {w.status === 'OPEN' && <button className={ui.small} disabled={pending} onClick={() => run(() => startWorkOrder(pid, w.id), 'Đã nhận việc')}>Nhận việc</button>}
-      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Kết quả / lý do huỷ" className="w-44 rounded-md border border-border px-2 py-1 text-xs" />
+      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Kết quả / lý do huỷ" aria-label="Kết quả / lý do huỷ" className="w-44 rounded-md border border-border px-2 py-1 text-xs" />
       <button className={ui.small} disabled={pending || note.trim().length < 5} onClick={() => run(() => completeWorkOrder(pid, w.id, note.trim()), 'Đã hoàn tất')}>Hoàn tất</button>
       <button className={ui.small} disabled={pending || note.trim().length < 5} onClick={() => run(() => cancelWorkOrder(pid, w.id, note.trim()), 'Đã huỷ')}>Huỷ</button>
       {msg && <span className="text-xs text-muted-foreground">{msg}</span>}

@@ -45,7 +45,7 @@ export function LeaseActions({ l, canEdit }: { l: Terms; canEdit: boolean }) {
           <label className="text-xs">Doanh thu tháng miễn tính %<MoneyInput value={threshold} onValueChange={setThreshold} /></label>
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />Hợp đồng còn hiệu lực</label>
           <div className="sm:col-span-2"><StepRows rows={steps} onChange={setSteps} /></div>
-          <input className={cn(ui.input, 'sm:col-span-2')} placeholder="Lý do (số phụ lục, ngày ký...)" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <input className={cn(ui.input, 'sm:col-span-2')} placeholder="Lý do (số phụ lục, ngày ký...)" aria-label="Lý do (số phụ lục, ngày ký...)" value={reason} onChange={(e) => setReason(e.target.value)} />
           <button className={ui.primary} disabled={x.busy || reason.trim().length < 5} onClick={() => x.run(() => updateLeaseTerms(l.id, {
             rentFreeUntil: rentFree || null,
             stepSchedule: stepsBody(steps),

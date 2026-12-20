@@ -60,7 +60,7 @@ export function RenewForm({ id }: { id: string }) {
   if (!open) return <button className={ui.small} onClick={() => setOpen(true)}>Gia hạn</button>;
   return (
     <div className="flex flex-wrap items-end gap-2 text-xs">
-      <input className={cn(ui.input, 'w-32')} placeholder="Số mới" value={v.docNumber} onChange={(e) => setV({ ...v, docNumber: e.target.value })} />
+      <input className={cn(ui.input, 'w-32')} placeholder="Số mới" aria-label="Số mới" value={v.docNumber} onChange={(e) => setV({ ...v, docNumber: e.target.value })} />
       <label>Ngày cấp<DateInput className={ui.input} value={v.issueDate} onChange={(e) => setV({ ...v, issueDate: e.target.value })} /></label>
       <label>Hạn mới<DateInput className={ui.input} value={v.expiryDate} onChange={(e) => setV({ ...v, expiryDate: e.target.value })} /></label>
       <button className={ui.small} disabled={busy || !v.expiryDate} onClick={() => go(() => renewDoc(id, { expiryDate: v.expiryDate, ...(v.docNumber ? { docNumber: v.docNumber } : {}), ...(v.issueDate ? { issueDate: v.issueDate } : {}) }), () => setOpen(false))}>Lưu gia hạn</button>

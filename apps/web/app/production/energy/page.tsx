@@ -33,8 +33,8 @@ export default async function EnergyPage(
       <PageHeader title="Điện theo khung giờ" description={`Cao điểm ${t.config.peak.map(([a, b]) => `${hm(a)}-${hm(b)}`).join(', ')} (${t.config.peakDays.map((d) => DAY[d]).join(', ')}), thấp điểm ${t.config.offPeak.map(([a, b]) => `${hm(a)}-${hm(b)}`).join(', ')}, còn lại bình thường. Mẻ giặt, đóng chai chạy giờ cao điểm mà không có lý do khẩn sẽ báo trưởng xưởng.`} />
       <form className="flex flex-wrap items-center gap-2 text-sm">
         <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-        <DateInput name="from" defaultValue={t.from} className="w-32 rounded-md border border-border px-2 py-1" />
-        <DateInput name="to" defaultValue={t.to} className="w-32 rounded-md border border-border px-2 py-1" />
+        <DateInput aria-label="Từ ngày" name="from" defaultValue={t.from} className="w-32 rounded-md border border-border px-2 py-1" />
+        <DateInput aria-label="Đến ngày" name="to" defaultValue={t.to} className="w-32 rounded-md border border-border px-2 py-1" />
         <button className={ui.small}>Xem</button>
       </form>
       <section className="space-y-2">

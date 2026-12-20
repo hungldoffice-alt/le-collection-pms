@@ -5,6 +5,7 @@ import { PrintDocument } from '@/components/pms/print-document';
 import { fmtDate } from '@lc/shared';
 import { LossDetail, LossTotals } from '../report-view';
 import { reportQuery, type LossReport } from '../types';
+import { EmptyState } from '@/components/pms/layout';
 
 export const metadata: Metadata = { title: 'Báo cáo thiệt hại gián đoạn · Le Collection', robots: { index: false, follow: false } };
 const PID = /^[A-Z0-9_]{2,40}$/;
@@ -15,7 +16,7 @@ export default async function BusinessInterruptionPrint(
 ) {
   const searchParams = await props.searchParams;
   const pid = searchParams.p ?? '';
-  if (!PID.test(pid)) return <Alert variant="destructive">Thiếu cơ sở.</Alert>;
+  if (!PID.test(pid)) return <EmptyState heading title="Chưa chọn cơ sở để in" description="Mở bản in từ trang Gián đoạn kinh doanh, sau khi chọn cơ sở." action={<a href="/business-interruption" className="underline">Về trang Gián đoạn kinh doanh</a>} />;
   const q = reportQuery(searchParams, new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10));
   let r: LossReport;
   try {

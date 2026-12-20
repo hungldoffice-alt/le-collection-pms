@@ -95,7 +95,7 @@ async function Breakage({ pid }: { pid: string }) {
     <div className="grid gap-4 lg:grid-cols-2">
       <section className="space-y-2">
         <h2 className="font-semibold">Đã hết hạn, ghi nhận thu nhập (TK {r.account})</h2>
-        <p className="text-sm text-muted-foreground">Từ {dmy(r.from)} đến {dmy(r.to)}: {r.expired.length} phiếu, {money(r.totalBreakage)} ₫. Night Audit ghi tự động sau ngày hết hạn.</p>
+        <p className="text-sm text-muted-foreground">Từ {dmy(r.from)} đến {dmy(r.to)}: {r.expired.length} phiếu, {money(r.totalBreakage)} ₫. Kiểm toán đêm ghi tự động sau ngày hết hạn.</p>
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Mã phiếu</th><th className="px-3 py-2">Hết hạn</th><th className="px-3 py-2 text-right">Ghi thu nhập</th><th className="px-3 py-2">Chứng từ</th><th className="px-3 py-2" /></tr></thead>

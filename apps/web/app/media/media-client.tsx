@@ -86,7 +86,7 @@ function Card({ pid, m, roomTypes, canApprove }: { pid: string; m: MediaRow; roo
           {canApprove && m.status !== 'APPROVED' && <button className={ui.small} disabled={busy} onClick={() => run(() => reviewMedia(pid, m.id, 'APPROVE'))}>Duyệt</button>}
           {canApprove && m.status !== 'REJECTED' && (
             <>
-              <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do từ chối" className={cn(ui.input, 'h-touch w-32 text-xs')} />
+              <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do từ chối" aria-label="Lý do từ chối" className={cn(ui.input, 'h-touch w-32 text-xs')} />
               <button className={ui.small} disabled={busy || reason.trim().length < 5} onClick={() => run(() => reviewMedia(pid, m.id, 'REJECT', reason))}>Từ chối</button>
             </>
           )}

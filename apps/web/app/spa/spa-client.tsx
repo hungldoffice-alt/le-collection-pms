@@ -110,8 +110,9 @@ export function BookingForm({ propertyId, date, services, therapists, inHouse }:
         {slots === null ? <p className="text-muted-foreground">Đang tải…</p> : slots.length === 0 ? <p className="text-muted-foreground">Hết giờ trống trong ngày</p> : (
           <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
             {slots.map((s) => (
-              <button type="button" key={s.time} onClick={() => { setTime(s.time); setTherapistId(''); setTherapistId2(''); setRequested(false); setRequested2(false); }} className={cn('rounded border px-2 py-1 text-xs tabular-nums', s.time === time ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>
-                {s.time}<span className="ml-1 opacity-60">{s.therapistIds.length}</span>
+              <button type="button" key={s.time} onClick={() => { setTime(s.time); setTherapistId(''); setTherapistId2(''); setRequested(false); setRequested2(false); }} aria-pressed={s.time === time} aria-label={`${s.time}, còn ${s.therapistIds.length} kỹ thuật viên trống`} title={`Còn ${s.therapistIds.length} kỹ thuật viên trống`} className={cn('inline-flex min-h-9 items-center gap-1.5 rounded border px-2.5 py-1 text-sm tabular-nums', s.time === time ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>
+                <span className="font-medium">{s.time}</span>
+                <span aria-hidden className={cn('rounded-full px-1.5 text-xs', s.time === time ? 'bg-white/20' : 'bg-muted text-muted-foreground')}>{s.therapistIds.length} KTV</span>
               </button>
             ))}
           </div>
@@ -156,12 +157,12 @@ export function BookingForm({ propertyId, date, services, therapists, inHouse }:
         </select>
       ) : (
         <div className="grid grid-cols-2 gap-2">
-          <input name="guestName" required minLength={2} placeholder="Tên khách" className={input} />
-          <input name="guestPhone" placeholder="Điện thoại" className={input} />
+          <input name="guestName" required minLength={2} placeholder="Tên khách" aria-label="Tên khách" className={input} />
+          <input name="guestPhone" placeholder="Điện thoại" aria-label="Điện thoại" className={input} />
         </div>
       )}
-      {pax > 1 && <input value={guestName2} onChange={(e) => setGuestName2(e.target.value)} placeholder="Tên khách thứ hai (không bắt buộc)" className={input} />}
-      <input name="note" placeholder="Ghi chú (dị ứng, lực massage…)" className={input} />
+      {pax > 1 && <input value={guestName2} onChange={(e) => setGuestName2(e.target.value)} placeholder="Tên khách thứ hai (không bắt buộc)" aria-label="Tên khách thứ hai (không bắt buộc)" className={input} />}
+      <input name="note" placeholder="Ghi chú (dị ứng, lực massage…)" aria-label="Ghi chú (dị ứng, lực massage…)" className={input} />
       <div className="space-y-2 rounded-md bg-muted p-3 text-sm">
         <div className="flex items-center justify-between gap-2">
           <span>Khuyến mãi</span>
@@ -169,7 +170,7 @@ export function BookingForm({ propertyId, date, services, therapists, inHouse }:
         </div>
         <div className="grid grid-cols-[80px_1fr] gap-2">
           <NumInput type="number" min={0} max={50} value={discountPct} onChange={(e) => setDiscountPct(Math.max(0, Math.min(50, +e.target.value || 0)))} className={input} aria-label="Phần trăm giảm" />
-          <input value={discountNote} onChange={(e) => setDiscountNote(e.target.value)} placeholder="Tên chương trình" className={input} disabled={!discountPct} />
+          <input value={discountNote} onChange={(e) => setDiscountNote(e.target.value)} placeholder="Tên chương trình" aria-label="Tên chương trình" className={input} disabled={!discountPct} />
         </div>
         {service && <div className="text-right">{pax > 1 ? 'Mỗi khách trả' : 'Khách trả'} <b>{vnd(String((BigInt(service.price) * BigInt(100 - discountPct)) / 100n))} ₫</b>{discountPct > 0 && <span className="ml-1 text-muted-foreground line-through">{vnd(service.price)}</span>}</div>}
       </div>
@@ -264,7 +265,7 @@ function AppointmentRow({ a }: { a: SpaAppointment }) {
         {(a.status === 'BOOKED' || a.status === 'CHECKED_IN') && !cancelling && <button disabled={pending} className={ghost} onClick={() => setCancelling(true)}>Huỷ</button>}
         {cancelling && (
           <span className="flex flex-1 gap-2">
-            <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do huỷ" className={cn(input, 'py-1.5')} />
+            <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do huỷ" aria-label="Lý do huỷ" className={cn(input, 'py-1.5')} />
             <button disabled={pending || !reason.trim()} className={primary} onClick={() => act(async () => { const r = await setSpaStatus(a.id, 'CANCELLED', reason); if (!r.error) setCancelling(false); return r; })}>Huỷ lịch</button>
             <button className={ghost} onClick={() => setCancelling(false)}>Thôi</button>
           </span>

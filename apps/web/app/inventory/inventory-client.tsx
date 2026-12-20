@@ -171,7 +171,7 @@ export function CancelDocButton({ id, docNo }: { id: string; docNo: string }) {
       <DialogTrigger className={ui.ghost}>Huỷ phiếu</DialogTrigger>
       <DialogContent>
         <DialogHeader><DialogTitle>Huỷ phiếu {docNo}?</DialogTitle><DialogDescription>Tồn kho được trả lại như trước khi ghi phiếu và sổ cái có chứng từ đảo ở ngày kinh doanh hiện tại. Không thể hoàn tác.</DialogDescription></DialogHeader>
-        <input className={ui.input} placeholder="Lý do (ít nhất 5 ký tự)" value={reason} onChange={(e) => setReason(e.target.value)} />
+        <input className={ui.input} placeholder="Lý do (ít nhất 5 ký tự)" aria-label="Lý do (ít nhất 5 ký tự)" value={reason} onChange={(e) => setReason(e.target.value)} />
         {note}
         <DialogFooter><button className={ui.danger} disabled={pending || reason.trim().length < 5} onClick={() => go(() => cancelDoc(id, reason.trim()), () => setOpen(false))}>Huỷ phiếu</button></DialogFooter>
       </DialogContent>
@@ -268,7 +268,7 @@ export function RequestDialog({ props, items, lowItems, capex = [] }: { props: P
         {note}
         {offSpecBlocked && (
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <input className={cn(ui.input, 'h-11 min-w-64 flex-1')} placeholder="Lý do mua lệch quy chuẩn (hết mẫu, thay thế tạm…)" value={offReason} onChange={(e) => setOffReason(e.target.value)} />
+            <input className={cn(ui.input, 'h-11 min-w-64 flex-1')} placeholder="Lý do mua lệch quy chuẩn (hết mẫu, thay thế tạm…)" aria-label="Lý do mua lệch quy chuẩn (hết mẫu, thay thế tạm…)" value={offReason} onChange={(e) => setOffReason(e.target.value)} />
             <button className={ui.ghost} disabled={pending || offReason.trim().length < 10} onClick={() => go(() => createRequest(body({ offSpecReason: offReason.trim() })), () => { setOpen(false); setOffReason(''); })}>Gửi kèm lý do</button>
             <a className="text-xs underline" href="/inventory/brand-specs">Xem danh mục quy chuẩn</a>
           </div>
@@ -310,7 +310,7 @@ export function RequestActions({ r, canDecide, canCancel, canWaive = false }: { 
       )}
       {rejecting && (
         <>
-          <input className={cn(ui.input, 'h-11 w-48')} placeholder="Lý do từ chối" value={why} onChange={(e) => setWhy(e.target.value)} />
+          <input className={cn(ui.input, 'h-11 w-48')} placeholder="Lý do từ chối" aria-label="Lý do từ chối" value={why} onChange={(e) => setWhy(e.target.value)} />
           <button className={ui.small} disabled={pending || !why.trim()} onClick={() => go(() => decideRequest(r.id, 'REJECT', why.trim()), () => setRejecting(false))}>Từ chối</button>
         </>
       )}

@@ -25,7 +25,7 @@ export default async function PrivacyPage(props: { searchParams: Promise<{ q?: s
         </section>
       )}
       <form className="flex gap-2">
-        <input name="q" defaultValue={q} placeholder="Tên, số điện thoại, email, số giấy tờ hoặc mã đặt phòng" className="w-full max-w-md rounded-md border border-border px-3 py-2 text-sm" />
+        <input name="q" defaultValue={q} placeholder="Tên, số điện thoại, email, số giấy tờ hoặc mã đặt phòng" aria-label="Tên, số điện thoại, email, số giấy tờ hoặc mã đặt phòng" className="w-full max-w-md rounded-md border border-border px-3 py-2 text-sm" />
         <button className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-fg">Tìm</button>
       </form>
       {guests && (

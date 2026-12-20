@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { BrandLogo } from '@/components/pms/brand';
+import { GuestNotFound } from '@/components/pms/guest-not-found';
 import { API_URL } from '@/lib/api';
 import { StayClient } from './stay-client';
 import type { ConciergeView } from './types';
@@ -14,12 +14,10 @@ export default async function StayPage(props: { params: Promise<{ token: string 
     // Phase 116: QR in sẵn trong phòng đã tắt; khách dùng QR trên phiếu nhận phòng (theo lượt ở)
     const code = r ? ((await r.json().catch(() => ({}))) as { code?: string }).code : undefined;
     const legacy = code === 'ROOM_QR_DISABLED';
-    return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-6 text-center">
-        <BrandLogo variant="light" className="mx-auto w-40" />
-        <p className="text-muted-foreground">{legacy ? 'Mã QR dán trong phòng không còn dùng. Quý khách vui lòng quét mã QR trên phiếu nhận phòng, hoặc liên hệ lễ tân.' : 'Mã QR này không còn hiệu lực. Quý khách vui lòng liên hệ lễ tân.'}</p>
-        <p className="text-sm text-muted-foreground">{legacy ? 'The in-room QR code is no longer in use. Please scan the QR code on your check-in card, or contact the front desk.' : 'This QR code is no longer valid. Please contact the front desk.'}</p>
-      </main>
+    return legacy ? (
+      <GuestNotFound title="Mã QR trong phòng không còn dùng" titleEn="This in-room QR code is no longer in use" message="Xin lỗi quý khách. Vui lòng quét mã QR trên phiếu nhận phòng, hoặc gọi lễ tân để được hỗ trợ." messageEn="We are sorry. Please scan the QR code on your check-in card, or call the front desk." />
+    ) : (
+      <GuestNotFound title="Mã QR không còn hiệu lực" titleEn="This QR code is not valid" message="Xin lỗi quý khách, mã này đã hết hạn hoặc không đúng. Vui lòng gọi lễ tân để được hỗ trợ." messageEn="We are sorry, this code has expired or is not correct. Please call the front desk." />
     );
   }
   const view = (await r.json()) as ConciergeView;

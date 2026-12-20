@@ -60,7 +60,7 @@ export function OtaRateEntry({ pid, channels, types, dates, initial }: { pid: st
       <button className={ui.primary} disabled={pending || !changed.length} onClick={save}>Lưu {changed.length || ''} giá</button>
       <details className="text-sm">
         <summary className="cursor-pointer">Dán giá từ bảng tính (CSV)</summary>
-        <textarea value={csv} onChange={(e) => setCsv(e.target.value)} rows={5} placeholder={'DLX;AGODA;20/12/2026;1500000'} className="mt-2 w-full rounded-md border border-border p-2 font-mono text-xs" />
+        <textarea aria-label="Giá kênh dạng CSV (loại phòng;kênh;ngày;giá)" value={csv} onChange={(e) => setCsv(e.target.value)} rows={5} placeholder={'DLX;AGODA;20/12/2026;1500000'} className="mt-2 w-full rounded-md border border-border p-2 font-mono text-xs" />
         <button className={ui.ghost} disabled={pending || !csv.trim()} onClick={importCsv}>Nhập CSV</button>
       </details>
       {msg && <p role="status" className="text-xs text-muted-foreground">{msg}</p>}

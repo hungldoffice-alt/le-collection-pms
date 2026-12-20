@@ -13,7 +13,7 @@ export default async function InspectionLabels(props: { searchParams: Promise<{ 
   const searchParams = await props.searchParams;
   const pid = searchParams.p ?? '';
   const me = await api<Me>('/auth/me');
-  if (!pid || !hasPermAt(me, 'HK.INSPECT.CONFIG', pid)) return <EmptyState title="Chỉ quản lý in được tem QR" />;
+  if (!pid || !hasPermAt(me, 'HK.INSPECT.CONFIG', pid)) return <EmptyState heading title="Chỉ quản lý in được tem QR" description="Tài khoản cần quyền cấu hình điểm kiểm tra tại cơ sở đang chọn." />;
   const rows = (await api<Cp[]>(`/properties/${pid}/inspections/checkpoints`)).filter((c) => c.isActive && c.qrToken);
   const h = await headers();
   const origin = `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('host')}`;

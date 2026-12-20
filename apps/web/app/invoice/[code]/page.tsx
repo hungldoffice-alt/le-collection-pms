@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import QRCode from 'qrcode';
 import { BrandLogo } from '@/components/pms/brand';
+import { GuestNotFound } from '@/components/pms/guest-not-found';
 import { API_URL, vnd } from '@/lib/api';
 import { PrintButton } from '@/components/pms/print-button';
 import { vndWords } from './words';
@@ -53,13 +54,7 @@ export default async function InvoiceView(props: { params: Promise<{ code: strin
   const params = await props.params;
   const r = await fetch(`${API_URL}/invoice-lookup/${encodeURIComponent(params.code)}`, { cache: 'no-store' }).catch(() => null);
   if (!r?.ok) {
-    return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-6 text-center">
-        <BrandLogo variant="light" className="mx-auto w-40" />
-        <p className="text-muted-foreground">Không tìm thấy hoá đơn. Quý khách kiểm tra lại đường dẫn hoặc liên hệ lễ tân.</p>
-        <p className="text-sm text-muted-foreground">Invoice not found.</p>
-      </main>
-    );
+    return <GuestNotFound title="Không tìm thấy hoá đơn" titleEn="Invoice not found" message="Xin lỗi quý khách, mã tra cứu chưa đúng hoặc hoá đơn chưa phát hành. Vui lòng kiểm tra lại đường dẫn hoặc gọi lễ tân." messageEn="We are sorry, the lookup code is not correct or the invoice has not been issued yet. Please check the link or call the front desk." />;
   }
   const { seller, store, invoice: i } = (await r.json()) as View;
   const h = await headers();

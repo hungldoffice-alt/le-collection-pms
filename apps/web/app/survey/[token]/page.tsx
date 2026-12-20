@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { BrandLogo } from '@/components/pms/brand';
+import { GuestNotFound } from '@/components/pms/guest-not-found';
 import { API_URL } from '@/lib/api';
 import { SurveyForm, type SurveyView } from './survey-form';
 
@@ -10,13 +10,7 @@ export default async function SurveyPage(props: { params: Promise<{ token: strin
   const params = await props.params;
   const r = await fetch(`${API_URL}/survey/${encodeURIComponent(params.token)}`, { cache: 'no-store' }).catch(() => null);
   if (!r?.ok) {
-    return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-6 text-center">
-        <BrandLogo variant="light" className="mx-auto w-40" />
-        <p className="text-muted-foreground">Liên kết khảo sát không hợp lệ.</p>
-        <p className="text-sm text-muted-foreground">This survey link is not valid.</p>
-      </main>
-    );
+    return <GuestNotFound title="Liên kết khảo sát không hợp lệ" titleEn="This survey link is not valid" message="Xin lỗi quý khách, liên kết đã hết hạn hoặc đã được dùng. Mọi góp ý xin gọi trực tiếp cho chúng tôi." messageEn="We are sorry, the link has expired or was already used. We would love to hear from you by phone." />;
   }
   return <SurveyForm token={params.token} view={(await r.json()) as SurveyView} />;
 }

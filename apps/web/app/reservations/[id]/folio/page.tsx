@@ -9,7 +9,7 @@ import { defaultPrintLang, PrintLangSwitch } from '@/components/pms/print-lang';
 import { printableRows } from '@/lib/folio-print';
 import { FolioPrintMark } from './print-mark';
 
-export const metadata: Metadata = { title: 'Folio · Le Collection', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: `${L('vi', 'folioTitle')} / ${L('en', 'folioTitle')} · Le Collection`, robots: { index: false, follow: false } };
 const ERR_403 = 'Bạn không có quyền xem đặt phòng này.'; // i18n-ok: thông báo cho nhân viên
 const ERR_LOAD = 'Không tải được đặt phòng.'; // i18n-ok
 const ERR_FOLIO = 'Không có folio này trong đặt phòng.'; // i18n-ok
@@ -43,7 +43,8 @@ export default async function FolioPrintPage(
   const lang: PrintLangMode = parsePrintLang(searchParams.lang, defaultPrintLang(r.guest.nationality));
   const t = (k: PrintKey) => L(lang, k);
   const both = (k: PrintKey) => (lang === 'both' ? (['vi', 'en'] as PrintLang[]) : [lang]).map((lg, i) => <span key={lg}>{i > 0 && <br />}{L(lg, k)}</span>);
-  const title = lang === 'en' ? { title: t('folioTitle') } : { title: L('vi', 'folioTitle'), titleEn: lang === 'both' ? L('en', 'folioTitle') : undefined };
+  // Tiêu đề bản in luôn song ngữ Việt / Anh (rà UX 21/12), phần thân theo ngôn ngữ đã chọn
+  const title = { title: L('vi', 'folioTitle'), titleEn: L('en', 'folioTitle') };
   const sw = <PrintLangSwitch base={`/reservations/${r.id}/folio`} lang={lang} extra={searchParams.f ? { f: searchParams.f } : undefined} />;
   const cell = 'border-b border-border px-2 py-1.5 print:py-[3px]';
   const money = `${cell} w-32 text-right tabular-nums`;

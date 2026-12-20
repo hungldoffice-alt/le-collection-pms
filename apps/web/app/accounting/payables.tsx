@@ -99,7 +99,7 @@ export async function Partners(p: { from: string; to: string; pid: string; accou
             </tbody>
           </table>
         </div>
-        {p.account === '131' && <p className="text-xs text-muted-foreground">Dòng “Khách lẻ” là công nợ của khách đang ở và folio chưa thu đủ; chi tiết theo từng folio xem ở màn hình lễ tân. Chuyển công nợ (city ledger) trên folio sẽ chuyển sang đúng đối tác sau Night Audit.</p>}
+        {p.account === '131' && <p className="text-xs text-muted-foreground">Dòng “Khách lẻ” là công nợ của khách đang ở và folio chưa thu đủ; chi tiết theo từng folio xem ở màn hình lễ tân. Chuyển công nợ (city ledger) trên folio sẽ chuyển sang đúng đối tác sau kiểm toán đêm.</p>}
       </div>
     );
   }

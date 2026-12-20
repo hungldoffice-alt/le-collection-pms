@@ -8,7 +8,7 @@ import { PrintDocument } from '@/components/pms/print-document';
 import { defaultPrintLang, PrintLangSwitch } from '@/components/pms/print-lang';
 import { printableRows } from '@/lib/folio-print';
 
-export const metadata: Metadata = { title: 'Pro-forma · Le Collection', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: `${L('vi', 'proformaTitle')} / ${L('en', 'proformaTitle')} · Le Collection`, robots: { index: false, follow: false } };
 
 interface Proforma { businessDate: string; projected: { date: string; description: string; amount: string }[]; projectedTotal: string }
 const n = (v: string | bigint) => Number(v).toLocaleString('vi-VN');
@@ -39,7 +39,8 @@ export default async function ProformaPage(
   const projected = BigInt(p.projectedTotal);
   const total = posted + projected;
   const cell = 'border-b border-border px-2 py-1.5 print:py-[3px]';
-  const title = lang === 'en' ? { title: t('proformaTitle') } : { title: L('vi', 'proformaTitle'), titleEn: lang === 'both' ? L('en', 'proformaTitle') : undefined };
+  // Tiêu đề bản in luôn song ngữ Việt / Anh (rà UX 21/12), phần thân theo ngôn ngữ đã chọn
+  const title = { title: L('vi', 'proformaTitle'), titleEn: L('en', 'proformaTitle') };
 
   return (
     <PrintDocument

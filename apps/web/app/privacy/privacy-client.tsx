@@ -46,13 +46,13 @@ export function GuestRow({ g }: { g: PrivacyGuest }) {
       </div>
       {reqOpen && (
         <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-muted/50 p-2">
-          <select value={kind} onChange={(e) => setKind(e.target.value as PrivacyRequestKind)} className="rounded-md border border-border px-2 py-1 text-sm">
+          <select aria-label="Loại yêu cầu" value={kind} onChange={(e) => setKind(e.target.value as PrivacyRequestKind)} className="rounded-md border border-border px-2 py-1 text-sm">
             {(Object.keys(PRIVACY_REQUEST_LABEL) as PrivacyRequestKind[]).map((k) => <option key={k} value={k}>{PRIVACY_REQUEST_LABEL[k]}</option>)}
           </select>
-          <select value={channel} onChange={(e) => setChannel(e.target.value)} className="rounded-md border border-border px-2 py-1 text-sm">
+          <select aria-label="Kênh tiếp nhận" value={channel} onChange={(e) => setChannel(e.target.value)} className="rounded-md border border-border px-2 py-1 text-sm">
             {Object.entries(CHANNEL_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
-          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú (không ghi số giấy tờ)" className="min-w-48 flex-1 rounded-md border border-border px-2 py-1 text-sm" />
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú (không ghi số giấy tờ)" aria-label="Ghi chú (không ghi số giấy tờ)" className="min-w-48 flex-1 rounded-md border border-border px-2 py-1 text-sm" />
           <button className={ghost} disabled={pending} onClick={() => act(async () => { const r = await createPrivacyRequest(g.id, kind, channel, note.trim()); if (!r.error) setReqOpen(false); return r; }, 'Đã ghi nhận yêu cầu, hạn xử lý 72 giờ')}>Lưu yêu cầu</button>
         </div>
       )}
@@ -133,7 +133,7 @@ export function PrivacyRequests({ rows }: { rows: PrivacyRequestRow[] }) {
                 <td className="px-2 py-1.5">
                   {r.status === 'OPEN' && (
                     <div className="flex flex-wrap gap-1">
-                      <input value={notes[r.id] ?? ''} onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))} placeholder="Kết quả / lý do" className="w-40 rounded-md border border-border px-2 py-1 text-xs" />
+                      <input value={notes[r.id] ?? ''} onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))} placeholder="Kết quả / lý do" aria-label="Kết quả / lý do" className="w-40 rounded-md border border-border px-2 py-1 text-xs" />
                       <button className={ghost} disabled={pending || (notes[r.id] ?? '').trim().length < 5} onClick={() => resolve(r, true)}>Hoàn tất</button>
                       <button className={ghost} disabled={pending || (notes[r.id] ?? '').trim().length < 5} onClick={() => resolve(r, false)}>Từ chối</button>
                     </div>

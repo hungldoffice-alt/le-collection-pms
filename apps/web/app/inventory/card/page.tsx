@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { dmy } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { DOC_VI } from '../labels';
+import { EmptyState } from '@/components/pms/layout';
 
 const qty = (s: string) => Number(s).toLocaleString('vi-VN', { maximumFractionDigits: 4 });
 
@@ -15,7 +16,7 @@ export default async function StockCardPage(
   props: { searchParams: Promise<{ warehouse?: string; item?: string; from?: string; to?: string }> }
 ) {
   const sp = await props.searchParams;
-  if (!sp.warehouse || !sp.item) return <><h1 className="font-display text-2xl font-semibold">Thẻ kho</h1><p>Chọn mặt hàng từ trang Tồn kho.</p></>;
+  if (!sp.warehouse || !sp.item) return <EmptyState heading title="Thẻ kho: chưa chọn mặt hàng" description="Mở thẻ kho bằng cách bấm vào một mặt hàng ở trang Kho và mua hàng." action={<a href="/inventory" className="underline">Về Kho và mua hàng</a>} />;
   const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
   const from = sp.from ?? `${today.slice(0, 4)}-01-01`;
   const to = sp.to ?? today;

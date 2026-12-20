@@ -142,11 +142,11 @@ export function CheckinForm({ token, view }: { token: string; view: PrearrivalVi
           <p className="text-xs text-muted-foreground">{t.spaHint}</p>
           {spa.map((s, i) => (
             <div key={i} className="grid grid-cols-[1fr_auto] gap-2 rounded-lg border border-border p-2 sm:grid-cols-[1fr_8rem_6rem_auto]">
-              <select className={cn(ui.input, 'col-span-2 sm:col-span-1')} value={s.serviceId} onChange={(e) => setSpa((x) => x.map((y, j) => (j === i ? { ...y, serviceId: e.target.value } : y)))}>
+              <select aria-label="Dịch vụ spa / Spa service" className={cn(ui.input, 'col-span-2 sm:col-span-1')} value={s.serviceId} onChange={(e) => setSpa((x) => x.map((y, j) => (j === i ? { ...y, serviceId: e.target.value } : y)))}>
                 {view.spa.map((v) => <option key={v.id} value={v.id}>{v.name} · {v.durationMin} {t.min} · {formatVnd(BigInt(v.price))} · {v.place}</option>)}
               </select>
-              <DateInput className={ui.input} value={s.date} min={r.checkIn} max={lastNight} onChange={(e) => setSpa((x) => x.map((y, j) => (j === i ? { ...y, date: e.target.value } : y)))} />
-              <TimeInput className={ui.input} value={s.time} onChange={(e) => setSpa((x) => x.map((y, j) => (j === i ? { ...y, time: e.target.value } : y)))} />
+              <DateInput aria-label="Ngày / Date" className={ui.input} value={s.date} min={r.checkIn} max={lastNight} onChange={(e) => setSpa((x) => x.map((y, j) => (j === i ? { ...y, date: e.target.value } : y)))} />
+              <TimeInput aria-label="Giờ / Time" className={ui.input} value={s.time} onChange={(e) => setSpa((x) => x.map((y, j) => (j === i ? { ...y, time: e.target.value } : y)))} />
               <button className={ui.small} onClick={() => setSpa((x) => x.filter((_, j) => j !== i))}>{t.remove}</button>
             </div>
           ))}

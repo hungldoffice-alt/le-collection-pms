@@ -88,7 +88,7 @@ export default async function WaterTracePage(
         <section className="space-y-4">
           <form className="flex flex-wrap items-center gap-2 text-sm" action="/production/trace">
             <input type="hidden" name="property" value={pid} /><input type="hidden" name="tab" value="trace" />
-            <input name="lot" defaultValue={lot} placeholder="Số lô vật tư (phôi, nắp, nhãn)" className="w-64 rounded-md border border-border bg-background px-2 py-1" />
+            <input name="lot" defaultValue={lot} placeholder="Số lô vật tư (phôi, nắp, nhãn)" aria-label="Số lô vật tư (phôi, nắp, nhãn)" className="w-64 rounded-md border border-border bg-background px-2 py-1" />
             <button className="rounded-md border border-border px-2 py-1">Tra ngược lô vật tư</button>
           </form>
           {lotHit && (

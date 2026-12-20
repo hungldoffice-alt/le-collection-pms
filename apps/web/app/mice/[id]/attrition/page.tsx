@@ -61,7 +61,7 @@ export default async function AttritionPage(props: { params: Promise<{ id: strin
             </tbody>
           </table>
         </div>
-        <p className="text-xs text-muted-foreground">Night Audit tự soát khi tới mốc: tính hụt theo phòng-đêm đã đặt (không tính đặt phòng huỷ / không đến), ghi phần phạt còn thiếu vào folio tổng của đoàn (không VAT, không phí phục vụ); mốc trùng hạn nhả khối phòng thì nhả phần chưa đặt sau khi soát. Phí đã ghi không tự hoàn khi đoàn đặt thêm: điều chỉnh trên folio nếu thoả thuận.</p>
+        <p className="text-xs text-muted-foreground">Kiểm toán đêm tự soát khi tới mốc: tính hụt theo phòng-đêm đã đặt (không tính đặt phòng huỷ / không đến), ghi phần phạt còn thiếu vào folio tổng của đoàn (không VAT, không phí phục vụ); mốc trùng hạn nhả khối phòng thì nhả phần chưa đặt sau khi soát. Phí đã ghi không tự hoàn khi đoàn đặt thêm: điều chỉnh trên folio nếu thoả thuận.</p>
       </section>
       <section className="space-y-2">
         <h2 className="font-medium">Điều khoản</h2>

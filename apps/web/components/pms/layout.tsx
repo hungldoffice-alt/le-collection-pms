@@ -45,10 +45,12 @@ export function Stat({ label, value, sub, tone, className }: { label: string; va
 }
 
 /** Màn hình trống: nói điều gì đang trống và việc nên làm tiếp. */
-export function EmptyState({ title, description, action, className }: { title: string; description?: string; action?: React.ReactNode; className?: string }) {
+/** `heading`: trang chỉ có trạng thái này (thiếu tham số, không có quyền, không có dữ liệu) thì tiêu đề là H1 của trang. */
+export function EmptyState({ title, description, action, className, heading }: { title: string; description?: string; action?: React.ReactNode; className?: string; heading?: boolean }) {
+  const T = heading ? 'h1' : 'p';
   return (
     <div className={cn('flex flex-col items-center gap-2 rounded-xl border border-dashed px-6 py-10 text-center', className)}>
-      <p className="font-medium">{title}</p>
+      <T className={heading ? 'text-lg font-semibold' : 'font-medium'}>{title}</T>
       {description && <p className="max-w-sm text-sm text-muted-foreground">{description}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>

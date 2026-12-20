@@ -1,6 +1,6 @@
 /**
  * Rà UX 21/12: nguồn đặt phòng, phân khúc lưu trong danh mục bằng mã tiếng Anh (DIRECT, CORPORATE, TA...) hiện thẳng ra màn hình.
- * Hiện tên tiếng Việt cho các mã chuẩn; tên do cơ sở tự đặt (Booking.com, Website, Walk-in...) giữ nguyên.
+ * Hiện tên tiếng Việt cho các mã chuẩn; tên do cơ sở tự đặt (Booking.com, Agoda...); Walk-in cũng hiện "Khách vãng lai" giữ nguyên.
  */
 const CODE_LABEL: Record<string, string> = {
   DIRECT: 'Trực tiếp',

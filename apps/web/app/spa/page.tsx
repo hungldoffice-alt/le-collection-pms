@@ -66,7 +66,7 @@ export default async function SpaPage(props0: { searchParams: Promise<{ property
                   <div
                     key={a.id}
                     title={`${a.start}–${a.end} ${a.guestName} · ${a.service.name} · ${a.resource.name}`}
-                    className={cn('absolute top-1.5 bottom-1.5 overflow-hidden rounded-md border px-2 py-0.5 text-[11px] leading-tight', STATUS_CLS[a.status])}
+                    className={cn('absolute top-1.5 bottom-1.5 overflow-hidden rounded-md border px-2 py-0.5 text-2xs leading-tight', STATUS_CLS[a.status])}
                     style={{ left: ((mins(a.start) - open) / 60) * HOUR_PX + 1, width: ((mins(a.end) - mins(a.start)) / 60) * HOUR_PX - 2 }}
                   >
                     <div className="truncate font-medium">{a.start} {a.guestName}</div>

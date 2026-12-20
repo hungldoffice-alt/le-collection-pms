@@ -223,7 +223,7 @@ async function TimesheetTab({ pid, month, href, canEdit, isManager, props }: { p
           <h3 className="text-sm font-semibold">Bảng công theo ký hiệu</h3>
           <div className="overflow-x-auto rounded-md border">
             <table className="text-xs tabular-nums">
-              <thead className="bg-muted/50"><tr><th className="sticky left-0 bg-muted p-1.5 text-left">Nhân viên</th>{days.map((d) => <th key={d} className={cn('min-w-8 p-1 text-center font-normal', new Date(`${d}T00:00:00Z`).getUTCDay() === 0 && 'text-destructive')}>{Number(d.slice(8))}<div className="text-[10px] text-muted-foreground">{WEEKDAY[new Date(`${d}T00:00:00Z`).getUTCDay()]}</div></th>)}<th className="p-1.5 text-right">Công</th></tr></thead>
+              <thead className="bg-muted/50"><tr><th className="sticky left-0 bg-muted p-1.5 text-left">Nhân viên</th>{days.map((d) => <th key={d} className={cn('min-w-8 p-1 text-center font-normal', new Date(`${d}T00:00:00Z`).getUTCDay() === 0 && 'text-destructive')}>{Number(d.slice(8))}<div className="text-xs text-muted-foreground">{WEEKDAY[new Date(`${d}T00:00:00Z`).getUTCDay()]}</div></th>)}<th className="p-1.5 text-right">Công</th></tr></thead>
               <tbody>
                 {coded.map((r) => (
                   <tr key={r.employee.id} className="border-t">

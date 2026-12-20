@@ -78,16 +78,16 @@ function Tile({ r, onOpen }: { r: HotelStatusRoom; onOpen: () => void }) {
     >
       <span className="flex w-full items-start justify-between gap-1">
         <span className="font-display text-xl font-semibold leading-none tabular-nums">{r.number}</span>
-        <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+        <span className="flex items-center gap-1 text-2xs text-muted-foreground">
           <span className={cn('size-2.5 rounded-full', HK_DOT[r.hkStatus])} aria-hidden />
           {HK_VI[r.hkStatus]}
         </span>
       </span>
-      <span className="truncate text-[11px] text-muted-foreground">{r.roomType}</span>
+      <span className="truncate text-2xs text-muted-foreground">{r.roomType}</span>
       {r.flags && r.flags.length > 0 && (
         <span className="mt-1 flex flex-wrap gap-1">
           {r.flags.map((f) => (
-            <span key={f} className={cn('rounded px-1 text-[10px] font-semibold leading-4', FLAG_TONE[f])}>{ROOM_FLAG_LABEL[f]}</span>
+            <span key={f} className={cn('rounded px-1 text-2xs font-semibold leading-4', FLAG_TONE[f])}>{ROOM_FLAG_LABEL[f]}</span>
           ))}
         </span>
       )}

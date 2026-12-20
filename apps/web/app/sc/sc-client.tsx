@@ -165,7 +165,7 @@ export function EmployeeForm({ propertyId, grades, canHq = false, initialUnit = 
       )}
       {unit === 'HQ' && <p className="text-xs text-muted-foreground">Nhân sự văn phòng điều hành tính lương tại cơ sở này, không chia phí phục vụ, tip. Chỉ nhân sự toàn chuỗi xem được hồ sơ.</p>}
       <input name="code" required placeholder="Mã NV (vd GD-015)" className={input} pattern="[A-Z0-9_\-]{2,20}" />
-      <input name="fullName" required minLength={2} placeholder="Họ tên" className={input} />
+      <input name="fullName" required minLength={2} placeholder="Họ tên" aria-label="Họ tên" className={input} />
       <div className="grid grid-cols-2 gap-2">
         <select aria-label="Cấp vị trí" value={level} onChange={(e) => pick(unit, e.target.value as OrgLevel)} className={input}>
           {LEVELS_BY_UNIT[unit].map((l) => <option key={l} value={l}>{levelLabel(unit, l)}</option>)}
@@ -176,12 +176,12 @@ export function EmployeeForm({ propertyId, grades, canHq = false, initialUnit = 
       </div>
       <input name="position" minLength={2} placeholder={`Chức danh (bỏ trống = ${standardTitle(unit, level, dept)})`} className={input} />
       <div className="grid grid-cols-2 gap-2">
-        <select name="gradeCode" className={input} defaultValue="B2">
+        <select aria-label="Bậc phân phối" name="gradeCode" className={input} defaultValue="B2">
           {grades.map((g) => <option key={g.code} value={g.code}>{g.code} · {g.name} ({(g.coefBp / 10000).toFixed(1)})</option>)}
         </select>
-        <DateInput name="startDate" required className={input} />
+        <DateInput aria-label="Ngày bắt đầu" name="startDate" required className={input} />
       </div>
-      <input name="phone" placeholder="Điện thoại (không bắt buộc)" className={input} />
+      <input name="phone" placeholder="Điện thoại (không bắt buộc)" aria-label="Điện thoại (không bắt buộc)" className={input} />
       <button disabled={pending} className={cn(primary, 'w-full')}>Thêm</button>
       {err && <p className="text-destructive">{err}</p>}
     </form>
@@ -241,7 +241,7 @@ export function EmployeeStatus({ id, status }: { id: string; status: string }) {
   const ask = useConfirm();
   return (
     <span className="flex items-center gap-1">
-      <select disabled={pending} defaultValue={status} className="rounded border border-border px-1 py-0.5 text-xs" onChange={(e) => {
+      <select aria-label="Trạng thái" disabled={pending} defaultValue={status} className="rounded border border-border px-1 py-0.5 text-xs" onChange={(e) => {
         const v = e.target.value;
         const sel = e.target;
         start(async () => {

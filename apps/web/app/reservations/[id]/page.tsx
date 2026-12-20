@@ -175,7 +175,7 @@ export default async function ReservationDetail(
                 <div className="py-2">
                   <div className="flex justify-between gap-3 text-sm"><dt className="font-medium">Folio công ty / đại lý{r.agent ? `: ${r.agent.name}` : ''}</dt><dd><Money value={companyFolio?.balance ?? '0'} /></dd></div>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    Tiền phòng dự kiến <Money value={r.roomTotal} />, vào folio này mỗi đêm khi chạy Night Audit.{' '}
+                    Tiền phòng dự kiến <Money value={r.roomTotal} />, vào folio này mỗi đêm khi chạy kiểm toán đêm.{' '}
                     {companyFolio?.status === 'CLOSED' ? <span className="font-medium text-success">Đã chuyển công nợ đối tác.</span> : 'Khi trả phòng thu bằng Công nợ đối tác để chuyển sang phải thu.'}
                   </p>
                 </div>
@@ -193,7 +193,7 @@ export default async function ReservationDetail(
               <Item k="Còn nợ"><Money value={r.balance} className="text-base font-semibold" /></Item>
             )}
           </dl>
-          <p className="mt-2 text-2xs text-muted-foreground">Tiền phòng vào folio mỗi đêm khi chạy Night Audit. Giá đã gồm phí phục vụ và VAT. In folio tạm tính, phiếu đăng ký lưu trú, phiếu ăn sáng ở nút In chứng từ đầu trang.</p>
+          <p className="mt-2 text-2xs text-muted-foreground">Tiền phòng vào folio mỗi đêm khi chạy kiểm toán đêm. Giá đã gồm phí phục vụ và VAT. In folio tạm tính, phiếu đăng ký lưu trú, phiếu ăn sáng ở nút In chứng từ đầu trang.</p>
         </section>
       </div>
 

@@ -73,7 +73,7 @@ export function ReviewNowButton({ v }: { v: AttritionView }) {
           start(async () => { const r = await reviewAttritionNow(v.event.id); setMsg(r.error ?? r.message ?? ''); });
         }}
       >Soát ngay</button>
-      {!due.length && <span className="text-xs text-muted-foreground">Chưa có mốc đến hạn (Night Audit tự soát khi tới mốc)</span>}
+      {!due.length && <span className="text-xs text-muted-foreground">Chưa có mốc đến hạn (Kiểm toán đêm tự soát khi tới mốc)</span>}
       {msg && <span className="text-xs text-muted-foreground">{msg}</span>}
     </span>
   );

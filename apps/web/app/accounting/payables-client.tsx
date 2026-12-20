@@ -45,7 +45,7 @@ export function SettlementForm({ agents, suppliers, props, chainWide, defaultPro
       <div className="flex gap-1">
         {(['AGENT', 'SUPPLIER'] as const).map((t) => <button key={t} className={cn('min-h-11 rounded-full border px-3 text-sm', f.partnerType === t ? 'border-brand bg-brand text-brand-fg' : 'border-border')} onClick={() => setF({ ...f, partnerType: t, partnerId: '' })}>{t === 'AGENT' ? 'Thu tiền đối tác' : 'Trả nhà cung cấp'}</button>)}
       </div>
-      <select className={input} value={f.partnerId} onChange={(e) => setF({ ...f, partnerId: e.target.value })}>
+      <select aria-label="Đối tác" className={input} value={f.partnerId} onChange={(e) => setF({ ...f, partnerId: e.target.value })}>
         <option value="">Chọn {f.partnerType === 'AGENT' ? 'đối tác' : 'nhà cung cấp'}</option>
         {list.filter((x) => ('isActive' in x ? x.isActive : true)).map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}
       </select>
@@ -55,9 +55,9 @@ export function SettlementForm({ agents, suppliers, props, chainWide, defaultPro
         <label>Ngày hạch toán<DateInput className={input} value={f.postingDate} onChange={(e) => setF({ ...f, postingDate: e.target.value })} /></label>
         <label>Cơ sở<select className={input} value={f.propertyId} onChange={(e) => setF({ ...f, propertyId: e.target.value })}>{chainWide && <option value="">Văn phòng công ty</option>}{props.map((p) => <option key={p.id} value={p.id}>{p.id}</option>)}</select></label>
       </div>
-      {f.partnerType === 'SUPPLIER' && f.method === 'BANK' && <input className={input} placeholder="Số chứng từ chuyển khoản (bắt buộc với hoá đơn từ 5 triệu)" value={f.nonCashPaymentRef} onChange={(e) => setF({ ...f, nonCashPaymentRef: e.target.value })} />}
+      {f.partnerType === 'SUPPLIER' && f.method === 'BANK' && <input className={input} placeholder="Số chứng từ chuyển khoản (bắt buộc với hoá đơn từ 5 triệu)" aria-label="Số chứng từ chuyển khoản (bắt buộc với hoá đơn từ 5 triệu)" value={f.nonCashPaymentRef} onChange={(e) => setF({ ...f, nonCashPaymentRef: e.target.value })} />}
       {f.partnerType === 'SUPPLIER' && f.method === 'CASH' && Number(f.amount) >= 5_000_000 && <p className="text-xs text-warning">Hoá đơn từ 5 triệu trả tiền mặt không được khấu trừ thuế GTGT đầu vào và không tính chi phí được trừ.</p>}
-      <input className={input} placeholder="Diễn giải (tuỳ chọn)" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
+      <input className={input} placeholder="Diễn giải (tuỳ chọn)" aria-label="Diễn giải (tuỳ chọn)" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
       {f.amount && <p className="text-xs text-muted-foreground">{f.partnerType === 'AGENT' ? `Nợ ${f.method === 'CASH' ? '1111' : '1121'} / Có 131` : `Nợ 331 / Có ${f.method === 'CASH' ? '1111' : '1121'}`}: {vnd(f.amount)} đ</p>}
       <button disabled={pending || !f.partnerId || !f.amount} className={primary} onClick={() => act(() => settle({ ...f, propertyId: f.propertyId || undefined, description: f.description || undefined, nonCashPaymentRef: f.partnerType === 'SUPPLIER' && f.method === 'BANK' && f.nonCashPaymentRef.trim() ? f.nonCashPaymentRef.trim() : undefined }), (d) => `Đã lập ${d.voucherNo}`, () => setF({ ...f, amount: '', description: '', nonCashPaymentRef: '' }))}>Ghi sổ</button>
       {note}
@@ -76,13 +76,13 @@ export function PurchaseInvoiceForm({ suppliers, accounts, props, defaultPropert
   return (
     <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
       <div className="font-medium">Nhập hoá đơn mua vào</div>
-      <select className={input} value={f.supplierId} onChange={set('supplierId')}><option value="">Chọn nhà cung cấp</option>{suppliers.filter((s) => s.isActive).map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}</select>
+      <select aria-label="Nhà cung cấp" className={input} value={f.supplierId} onChange={set('supplierId')}><option value="">Chọn nhà cung cấp</option>{suppliers.filter((s) => s.isActive).map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}</select>
       <div className="grid grid-cols-3 gap-2 text-xs">
         <label>Ký hiệu<input className={input} placeholder="1C25TAA" value={f.serial} onChange={set('serial')} /></label>
         <label>Số HĐ<input className={input} inputMode="numeric" value={f.invoiceNo} onChange={set('invoiceNo')} /></label>
         <label>Ngày HĐ<DateInput className={input} value={f.invoiceDate} onChange={set('invoiceDate')} /></label>
       </div>
-      <input className={input} placeholder="Nội dung mua hàng" value={f.description} onChange={set('description')} />
+      <input className={input} placeholder="Nội dung mua hàng" aria-label="Nội dung mua hàng" value={f.description} onChange={set('description')} />
       <div className="grid grid-cols-2 gap-2 text-xs">
         <label>Ghi Nợ TK<select className={input} value={f.expenseAccount} onChange={set('expenseAccount')}>{expense.map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</select></label>
         <label>Bộ phận (USALI)<select className={input} value={f.usaliDept} onChange={set('usaliDept')}>{DEPTS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
@@ -112,8 +112,8 @@ export function NonCashRefButton({ id }: { id: string }) {
   if (!open) return <button className="text-xs text-primary hover:underline" onClick={() => setOpen(true)}>Ghi chứng từ CK</button>;
   return (
     <div className="flex flex-wrap items-center gap-1">
-      <DateInput className="rounded border border-border px-1 py-0.5 text-xs" value={f.paidAt} onChange={(e) => setF({ ...f, paidAt: e.target.value })} />
-      <input className="rounded border border-border px-1 py-0.5 text-xs" placeholder="Số chứng từ ngân hàng" value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} />
+      <DateInput aria-label="Ngày thanh toán" className="rounded border border-border px-1 py-0.5 text-xs" value={f.paidAt} onChange={(e) => setF({ ...f, paidAt: e.target.value })} />
+      <input className="rounded border border-border px-1 py-0.5 text-xs" placeholder="Số chứng từ ngân hàng" aria-label="Số chứng từ ngân hàng" value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} />
       <button disabled={pending || f.ref.trim().length < 4} className={ghost} onClick={() => act(() => attachNonCashRef(id, f.ref.trim(), f.paidAt), () => 'Đã ghi chứng từ')}>Lưu</button>
       {note}
     </div>
@@ -127,8 +127,8 @@ export function CancelInvoiceButton({ id }: { id: string }) {
   if (!open) return <button className="text-xs text-destructive hover:underline" onClick={() => setOpen(true)}>Huỷ</button>;
   return (
     <div className="flex flex-wrap items-center gap-1">
-      <DateInput className="rounded border border-border px-1 py-0.5 text-xs" value={f.postingDate} onChange={(e) => setF({ ...f, postingDate: e.target.value })} />
-      <input className="rounded border border-border px-1 py-0.5 text-xs" placeholder="Lý do huỷ" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
+      <DateInput aria-label="Ngày hạch toán" className="rounded border border-border px-1 py-0.5 text-xs" value={f.postingDate} onChange={(e) => setF({ ...f, postingDate: e.target.value })} />
+      <input className="rounded border border-border px-1 py-0.5 text-xs" placeholder="Lý do huỷ" aria-label="Lý do huỷ" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
       <button disabled={pending || f.reason.length < 5} className={ghost} onClick={() => act(() => cancelPurchaseInvoice(id, f.postingDate, f.reason), () => 'Đã huỷ')}>Xác nhận</button>
       {note}
     </div>

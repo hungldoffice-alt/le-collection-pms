@@ -78,7 +78,7 @@ async function Board({ pid, from }: { pid: string; from: string }) {
                 {t.nights.map((n) => (
                   <td key={n.night} className={cn('px-1 py-2 text-center tabular-nums', n.publicSellable === 0 && 'bg-destructive/5')}>
                     <div className="font-semibold">{n.publicSellable}</div>
-                    {n.allotted > 0 && <div className="text-[11px] text-warning">{n.held} giữ ({n.picked}/{n.allotted})</div>}
+                    {n.allotted > 0 && <div className="text-xs text-warning">{n.held} giữ ({n.picked}/{n.allotted})</div>}
                   </td>
                 ))}
               </tr>

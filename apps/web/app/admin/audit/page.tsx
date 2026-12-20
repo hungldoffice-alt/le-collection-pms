@@ -62,8 +62,8 @@ export default async function AuditPage(props0: { searchParams: Promise<SP> }) {
       ) : (
         <>
           <p className="text-sm text-muted-foreground">{data.total.toLocaleString('vi-VN')} thao tác{KEYS.some((k) => sp[k]) && <>. <Link className="underline" href="/admin/audit">Bỏ lọc</Link></>}</p>
-          <div className="scroll-table rounded-xl border bg-card">
-            <table className="w-full text-sm">
+          <div className="scroll-table rounded-xl border bg-card" tabIndex={0} role="region" aria-label="Bảng nhật ký thao tác">
+            <table className="w-full min-w-[48rem] text-sm">
               <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2 font-medium">Thời gian</th>

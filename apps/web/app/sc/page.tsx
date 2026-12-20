@@ -83,7 +83,7 @@ async function ScTab({ pid, periodId, canEdit }: { pid: string; periodId?: strin
             ))}
           </div>
           <p className="text-xs text-muted-foreground">
-            Quỹ chỉ tính các ngày đã chạy Night Audit.{' '}
+            Quỹ chỉ tính các ngày đã chạy kiểm toán đêm.{' '}
             {period.basis === 'HOURS'
               ? 'Chia theo giờ công đã chấm (ngày có mặt trên bảng công; ngày chấm tay không có giờ thì tính 8 giờ mỗi công): điểm = hệ số bậc × trọng số bộ phận × giờ công × KPI. Duyệt cần bảng công tháng đã khoá.'
               : 'Điểm = hệ số bậc × ngày công × KPI.'}{' '}

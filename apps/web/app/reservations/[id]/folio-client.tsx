@@ -117,7 +117,7 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                       </tr>
                     );
                   })}
-                  {f.lines.length + f.payments.length === 0 && <tr><td colSpan={4} className="py-2 text-sm text-muted-foreground">Chưa có phát sinh. Tiền phòng ghi mỗi đêm khi chạy Night Audit.</td></tr>}
+                  {f.lines.length + f.payments.length === 0 && <tr><td colSpan={4} className="py-2 text-sm text-muted-foreground">Chưa có phát sinh. Tiền phòng ghi mỗi đêm khi chạy kiểm toán đêm.</td></tr>}
                 </tbody>
               </table>
               {sel.size > 0 && (
@@ -144,7 +144,7 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                       }, () => setReason(''))
                     }
                   >Huỷ trong ngày</button>}
-                  <p className="w-full">Huỷ chỉ áp dụng cho dòng chưa chốt Night Audit; dòng đã chốt nhờ kế toán giảm trừ. Dòng đã chốt khi chuyển sẽ ghi một dòng âm và một dòng dương ở ngày hôm nay.</p>
+                  <p className="w-full">Huỷ chỉ áp dụng cho dòng chưa chốt kiểm toán đêm; dòng đã chốt nhờ kế toán giảm trừ. Dòng đã chốt khi chuyển sẽ ghi một dòng âm và một dòng dương ở ngày hôm nay.</p>
                 </div>
               )}
               <div className="flex items-center justify-between gap-2 border-t pt-2 text-sm font-medium">

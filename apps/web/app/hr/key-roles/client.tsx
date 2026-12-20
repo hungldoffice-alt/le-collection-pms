@@ -49,7 +49,7 @@ export function AssignForm({ properties, chainEditable, candidates, today }: { p
         <label className="block">Hiệu lực đến<div className="w-36"><DateInput className={cn(ui.input, 'mt-1')} value={until} min={today} onChange={(e) => setUntil(e.target.value)} /></div></label>
         <label className="block flex-1">Ghi chú<input className={cn(ui.input, 'mt-1 block w-full')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></label>
       </div>
-      {effRole === 'NIGHT_AUDITOR' && <p className="text-xs text-muted-foreground">Kiểm toán đêm chỉ chọn được người đang có chứng chỉ Night Audit còn hiệu lực.</p>}
+      {effRole === 'NIGHT_AUDITOR' && <p className="text-xs text-muted-foreground">Kiểm toán đêm chỉ chọn được người đang có chứng chỉ kiểm toán đêm còn hiệu lực.</p>}
       {kind === 'BACKUP' && <p className="text-xs text-muted-foreground">Người dự phòng phải có số chứng nhận hoặc biên bản đào tạo và ngày cấp.</p>}
       <button className={ui.primary} disabled={busy || !ready} onClick={() => go(() => assignKeyRole({ propertyId: pid === '*' ? null : pid, roleCode: effRole, employeeId: emp, kind, certificationRef: cert.trim() || undefined, certifiedOn: certOn || undefined, validUntil: until || undefined, note: note.trim() || undefined }), 'Đã phân công', () => { setEmp(''); setCert(''); setCertOn(''); setUntil(''); setNote(''); })}>Phân công</button>
       {node}
@@ -65,7 +65,7 @@ export function RevokeKeyRole({ id, who }: { id: string; who: string }) {
   if (!open) return <button className={cn(ui.small, 'h-7 text-xs')} onClick={() => setOpen(true)}>Thu hồi</button>;
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
-      <input className={cn(ui.input, 'h-7 w-48 text-xs')} placeholder="Lý do (ít nhất 5 ký tự)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autoFocus />
+      <input className={cn(ui.input, 'h-7 w-48 text-xs')} placeholder="Lý do (ít nhất 5 ký tự)" aria-label="Lý do (ít nhất 5 ký tự)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autoFocus />
       <button className={cn(ui.small, 'h-7 text-xs')} disabled={busy || reason.trim().length < 5} onClick={async () => {
         if (!(await ask({ action: 'hr.keyrole_revoke', subject: who }))) return;
         go(() => revokeKeyRole(id, reason.trim()), 'Đã thu hồi');
@@ -128,7 +128,7 @@ export function RevokeActing({ id, who }: { id: string; who: string }) {
   if (!open) return <button className={cn(ui.small, 'h-7 text-xs')} onClick={() => setOpen(true)}>Thu hồi</button>;
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
-      <input className={cn(ui.input, 'h-7 w-48 text-xs')} placeholder="Lý do (ít nhất 5 ký tự)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autoFocus />
+      <input className={cn(ui.input, 'h-7 w-48 text-xs')} placeholder="Lý do (ít nhất 5 ký tự)" aria-label="Lý do (ít nhất 5 ký tự)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autoFocus />
       <button className={cn(ui.small, 'h-7 text-xs')} disabled={busy || reason.trim().length < 5} onClick={async () => {
         if (!(await ask({ action: 'hr.acting_revoke', subject: who }))) return;
         go(() => revokeActing(id, reason.trim()), 'Đã thu hồi');

@@ -86,7 +86,7 @@ export function RosterGrid({ pid, view, canEdit }: { pid: string; view: RosterVi
                           <option value="OFF">Nghỉ</option>
                         </select>
                       ) : <span>{val(grid.get(k)) === 'OFF' ? 'Nghỉ' : (shifts.find((s) => s.id === val(grid.get(k)))?.code ?? '–')}</span>}
-                      {lv && <div className="text-[11px] text-muted-foreground">Phép {lv.typeCode}</div>}
+                      {lv && <div className="text-xs text-muted-foreground">Phép {lv.typeCode}</div>}
                     </td>
                   );
                 })}
@@ -327,7 +327,7 @@ export function EndContractButton({ id, today }: { id: string; today: string }) 
       <DialogTrigger className={ui.small}>Kết thúc</DialogTrigger>
       <DialogContent>
         <DialogHeader><DialogTitle>Kết thúc hợp đồng?</DialogTitle><DialogDescription>Hợp đồng chuyển sang đã kết thúc từ ngày chọn.</DialogDescription></DialogHeader>
-        <DateInput className={ui.input} value={d} onChange={(e) => setD(e.target.value)} />
+        <DateInput aria-label="Ngày kết thúc hợp đồng" className={ui.input} value={d} onChange={(e) => setD(e.target.value)} />
         {note}
         <DialogFooter><button className={ui.danger} disabled={pending || !d} onClick={() => go(() => endContract(id, d), () => setOpen(false))}>Kết thúc hợp đồng</button></DialogFooter>
       </DialogContent>

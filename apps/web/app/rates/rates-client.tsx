@@ -205,7 +205,7 @@ export function PackagesEditor({ planId, initial, sisters = [] }: { planId: stri
           onClick={() => act(() => setPackages(planId, rows.map((r) => ({ department: r.department, name: r.name.trim(), adultAmount: r.adultAmount, childAmount: r.childAmount || '0', perStay: r.perStay, deliveryPropertyId: r.deliveryPropertyId && cross(r.department) ? r.deliveryPropertyId : null, entitlementQty: r.deliveryPropertyId ? Number(r.entitlementQty || 1) : 1 }))), 'Đã lưu gói')}
         >Lưu gói</button>
       </div>
-      <p className="text-2xs text-muted-foreground">Night Audit lấy giá đêm trừ đi tiền gói (theo số người lớn, trẻ em) và ghi phần gói vào bộ phận đã chọn, để doanh thu phòng không lẫn tiền ăn sáng. Spa, ăn uống, đưa đón, tour do cơ sở anh em cùng công ty phục vụ: hoá đơn vẫn xuất ở cơ sở này, khi cơ sở kia ghi đã phục vụ thì doanh thu phần đó chuyển sang cơ sở kia trên sổ quản trị.</p>
+      <p className="text-2xs text-muted-foreground">Kiểm toán đêm lấy giá đêm trừ đi tiền gói (theo số người lớn, trẻ em) và ghi phần gói vào bộ phận đã chọn, để doanh thu phòng không lẫn tiền ăn sáng. Spa, ăn uống, đưa đón, tour do cơ sở anh em cùng công ty phục vụ: hoá đơn vẫn xuất ở cơ sở này, khi cơ sở kia ghi đã phục vụ thì doanh thu phần đó chuyển sang cơ sở kia trên sổ quản trị.</p>
       {note}
     </div>
   );

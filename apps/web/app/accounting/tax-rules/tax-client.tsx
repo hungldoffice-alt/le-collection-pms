@@ -47,9 +47,10 @@ export function RuleForm({ props, depts, today }: { props: Opt[]; depts: { code:
   return (
     <div className="space-y-2 rounded-md bg-muted p-3 text-xs">
       <div className="flex flex-wrap items-center gap-2">
-        <span>Mẫu:</span>
+        <span>Điền nhanh theo ví dụ:</span>
         {TAX_RULE_PRESETS.map((p) => <button key={p.key} type="button" className={ui.small} onClick={() => preset(p.key)}>{p.label}</button>)}
       </div>
+      <p className="text-muted-foreground">Ví dụ chỉ điền sẵn các ô, không tự bật. Kế toán xác nhận dịch vụ có thuộc diện thuế tiêu thụ đặc biệt hay không trước khi lưu.</p>
       <div className="flex flex-wrap items-end gap-2">
         <label className="block">Áp cho<select className={cn(ui.input, 'w-48')} value={f.propertyId} onChange={(e) => setF({ ...f, propertyId: e.target.value })}><option value="">Cả chuỗi (mặc định)</option>{props.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
         <label className="block">Bộ phận<select className={cn(ui.input, 'w-48')} value={f.department} onChange={(e) => setF({ ...f, department: e.target.value })}>{depts.map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</select></label>

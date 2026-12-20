@@ -38,16 +38,16 @@ export function TableButton({ propertyId, outletId, table }: { propertyId: strin
   );
 }
 
-/** Order không bàn: room service, mang đi, hoặc khách lưu trú gọi tại quầy */
+/** Đơn mang đi / không gắn bàn: room service, mang đi, hoặc khách lưu trú gọi tại quầy */
 export function WalkInButton({ propertyId, outletId, inHouse, roomService }: { propertyId: string; outletId: string; inHouse: InHouseGuest[]; roomService: boolean }) {
   const [open, setOpen] = useState(roomService);
   const [reservationId, setReservationId] = useState('');
   const [pending, start] = useTransition();
   const [err, setErr] = useState('');
-  if (!open) return <button className={cn(ghost, 'w-full')} onClick={() => setOpen(true)}>+ Order không bàn</button>;
+  if (!open) return <button className={cn(ghost, 'w-full')} onClick={() => setOpen(true)}>+ Đơn mang đi / không gắn bàn</button>;
   return (
     <div className="space-y-2 rounded-lg border border-border p-2">
-      <select className={input} value={reservationId} onChange={(e) => setReservationId(e.target.value)}>
+      <select aria-label="Phòng khách đang ở" className={input} value={reservationId} onChange={(e) => setReservationId(e.target.value)}>
         <option value="">Khách vãng lai</option>
         {inHouse.map((g) => <option key={g.reservationId} value={g.reservationId}>{g.propertyId} · {g.rooms.join(', ')} · {g.guestName}{g.noPost ? ' · thu ngay (No-Post)' : ''}</option>)}
       </select>
@@ -98,7 +98,7 @@ export function MenuPad({ checkId, menu }: { checkId: string; menu: FnbMenuItem[
                 <span className="w-5 text-center tabular-nums">{v.qty}</span>
                 <button aria-label="Thêm một" className={cn(ghost, 'min-w-11 px-2 py-0.5 sm:min-w-8')} onClick={() => bump(id, 1)}>+</button>
                 <span className="flex-1 truncate">{m.name}</span>
-                <input value={v.note} onChange={(e) => setCart((c) => ({ ...c, [id]: { ...c[id], note: e.target.value } }))} placeholder="Ghi chú" className={cn(input, 'w-24 sm:w-32 sm:text-xs')} />
+                <input value={v.note} onChange={(e) => setCart((c) => ({ ...c, [id]: { ...c[id], note: e.target.value } }))} placeholder="Ghi chú" aria-label="Ghi chú" className={cn(input, 'w-24 sm:w-32 sm:text-xs')} />
               </div>
             );
           })}
@@ -147,7 +147,7 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [], c
   const liveItems = check.items.filter((i) => !i.voidedAt);
   const sentLive = liveItems.filter((i) => i.sentAt).length;
   const cancelOrder = async () => {
-    const where = check.table ? `Bàn ${check.table.name}` : check.guestName ?? 'Order không bàn';
+    const where = check.table ? `Bàn ${check.table.name}` : check.guestName ?? 'Đơn mang đi / không gắn bàn';
     if (liveItems.length === 0) {
       if (!(await ask({ action: 'pos.check_cancel', subject: `${where} · ${check.number}`, details: ['Order chưa có món, bàn trống trở lại ngay.'], confirmLabel: 'Huỷ order', danger: true }))) return;
       act(() => cancelCheck(check.id), () => router.push(backHref));
@@ -216,7 +216,7 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [], c
           {disc.open ? (
             <div className="grid grid-cols-[70px_1fr_auto] gap-2">
               <NumInput type="number" min={0} max={50} value={disc.pct} onChange={(e) => setDisc({ ...disc, pct: Math.max(0, Math.min(50, +e.target.value || 0)) })} className={input} aria-label="Phần trăm giảm" />
-              <input value={disc.note} onChange={(e) => setDisc({ ...disc, note: e.target.value })} placeholder="Tên chương trình" className={input} />
+              <input value={disc.note} onChange={(e) => setDisc({ ...disc, note: e.target.value })} placeholder="Tên chương trình" aria-label="Tên chương trình" className={input} />
               <button disabled={pending || (disc.pct > 0 && disc.note.trim().length < 10)} title="Ghi rõ chương trình / lý do giảm giá, tối thiểu 10 ký tự" className={primary} onClick={() => act(() => setDiscount(check.id, disc.pct, disc.note), () => setDisc({ ...disc, open: false }))}>OK</button>
             </div>
           ) : canDiscount ? (
@@ -225,7 +225,7 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [], c
             <NeedApproval>Huỷ món, giảm giá: nhờ quản lý ca thực hiện</NeedApproval>
           )}
           <div className="space-y-2 rounded-md bg-muted p-2">
-            <select className={input} value={roomRes} onChange={(e) => setRoomRes(e.target.value)}>
+            <select aria-label="Ghi vào phòng" className={input} value={roomRes} onChange={(e) => setRoomRes(e.target.value)}>
               <option value="">Chọn khách để ghi vào phòng</option>
               {inHouse.map((g) => <option key={g.reservationId} value={g.reservationId}>{g.propertyId} · {g.rooms.join(', ')} · {g.guestName}{g.noPost ? ' · thu ngay (No-Post)' : ''}</option>)}
             </select>
@@ -256,7 +256,7 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [], c
       ) : (
         <div className="space-y-2 rounded-md border border-warning/40 bg-warning/5 p-2 text-sm">
           <p className="text-xs text-muted-foreground">Doanh thu đã ghi sẽ được giảm trừ{check.settlement === 'DIRECT' ? ', các khoản đã thu được ghi huỷ (trả lại khách hoặc thu lại khi tính tiền lần sau)' : ' trên folio của khách'}. Bill về trạng thái đang phục vụ để sửa món và tính tiền lại.</p>
-          <input autoFocus value={reopen} onChange={(e) => setReopen(e.target.value)} placeholder="Lý do mở lại" className={input} />
+          <input autoFocus value={reopen} onChange={(e) => setReopen(e.target.value)} placeholder="Lý do mở lại" aria-label="Lý do mở lại" className={input} />
           <div className="flex gap-2">
             <button disabled={pending || reopen.trim().length < 3} className={primary} onClick={() => act(() => reopenCheck(check.id, reopen.trim()), () => { setReopen(null); router.refresh(); })}>Mở lại bill</button>
             <button className={ghost} onClick={() => setReopen(null)}>Thôi</button>

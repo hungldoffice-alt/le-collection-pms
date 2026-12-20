@@ -34,7 +34,7 @@ export function DispatchForm({ propertyId, items, sisters = [] }: { propertyId: 
           <label key={i.id} className="text-sm">{i.name}<input inputMode="numeric" className={cn(ui.input, 'mt-1')} value={qty[i.id] ?? ''} onChange={(e) => setQty({ ...qty, [i.id]: e.target.value.replace(/\D/g, '') })} placeholder="0" /></label>
         ))}
       </div>
-      <input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú (không bắt buộc)" />
+      <input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú (không bắt buộc)" aria-label="Ghi chú (không bắt buộc)" />
       {err && <p className="text-sm text-destructive">{err}</p>}
       <button className={ui.primary} disabled={busy || !lines.length || counterpart.trim().length < 2} onClick={() => start(async () => { const r = await dispatchLinen(propertyId, counterpart, lines, note, sister); setErr(r.error); if (!r.error) { setQty({}); setNote(''); } })}>
         Ghi phiếu gửi ({lines.reduce((a, l) => a + l.sentQty, 0)} món)
@@ -92,8 +92,8 @@ export function LinenItemForm() {
   const [busy, start] = useTransition();
   return (
     <div className="flex flex-wrap items-end gap-2">
-      <input className={cn(ui.input, 'w-32')} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Mã, vd KHAN-TAM" />
-      <input className={cn(ui.input, 'w-56')} value={name} onChange={(e) => setName(e.target.value)} placeholder="Tên, vd Khăn tắm" />
+      <input className={cn(ui.input, 'w-32')} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Mã, vd KHAN-TAM" aria-label="Mã đồ vải" />
+      <input className={cn(ui.input, 'w-56')} value={name} onChange={(e) => setName(e.target.value)} placeholder="Tên, vd Khăn tắm" aria-label="Tên đồ vải" />
       <button className={ui.small} disabled={busy} onClick={() => start(async () => { const r = await saveLinenItem(code, name); setErr(r.error); if (!r.error) { setCode(''); setName(''); } })}>Thêm loại đồ vải</button>
       {err && <span className="text-sm text-destructive">{err}</span>}
     </div>

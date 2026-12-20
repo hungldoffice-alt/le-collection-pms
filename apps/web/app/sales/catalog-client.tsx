@@ -30,7 +30,7 @@ export function SourceForm({ propertyId, segments }: { propertyId: string; segme
   return (
     <div className="space-y-2 rounded-lg border p-3 text-sm">
       <div className="font-medium">Thêm hoặc sửa nguồn đặt</div>
-      <input className={ui.input} placeholder="Tên nguồn (VD: Booking.com, Vietravel)" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+      <input className={ui.input} placeholder="Tên nguồn (VD: Booking.com, Vietravel)" aria-label="Tên nguồn" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
       <select className={ui.input} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} aria-label="Loại nguồn">
         <option value="DIRECT">Trực tiếp</option><option value="WALK_IN">Vãng lai</option><option value="OTA">OTA</option><option value="AGENT">Đại lý, lữ hành</option><option value="OTHER">Khác</option>
       </select>

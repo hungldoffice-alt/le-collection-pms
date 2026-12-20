@@ -8,7 +8,7 @@ import { CertifyForm, RevokeButton } from './sop-client';
 type SopCode = { code: string; label: string; enforced: boolean };
 type Cert = { id: string; sopCode: string; certifiedAt: string; expiresAt: string | null; certifiedBy: string; revokedAt: string | null; revokedBy: string | null; revokeReason: string | null; note: string | null; valid: boolean; employee: { id: string; code: string; fullName: string; status: string } };
 
-/** Phase 51: chứng chỉ SOP: ai được chạy Night Audit, hoàn tiền mặt, duyệt giá dưới sàn khi hệ thống bật kiểm tra. */
+/** Phase 51: chứng chỉ SOP: ai được chạy kiểm toán đêm, hoàn tiền mặt, duyệt giá dưới sàn khi hệ thống bật kiểm tra. */
 export async function SopTab({ pid, isManager }: { pid: string; isManager: boolean }) {
   const [codes, certs, emps] = await Promise.all([
     api<SopCode[]>('/sop-codes'),

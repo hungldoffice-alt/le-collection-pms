@@ -19,7 +19,7 @@ export default async function IntegrationsPage(props: { searchParams: Promise<{ 
   const [hooks, keys] = await Promise.all([api<{ rows: Hook[]; total: number; counts: Record<string, number> }>(`/integrations/webhooks?status=${status}`), api<Key[]>('/integrations/api-keys')]);
   return (
     <div className="max-w-6xl space-y-6">
-      <PageHeader title="Tích hợp đối tác" description="Cảnh báo gửi ra ngoài (bảo mật, giấy phép, điện nước, khách chấm thấp, ngoại lệ Night Audit, nhân sự) đi qua hàng đợi: lỗi thì tự thử lại, giãn dần; quá số lần thì vào hàng chết để gửi lại tay. Khoá API cho phần mềm đối tác xoay được không gián đoạn: khoá cũ còn dùng trong thời gian ân hạn." />
+      <PageHeader title="Tích hợp đối tác" description="Cảnh báo gửi ra ngoài (bảo mật, giấy phép, điện nước, khách chấm thấp, ngoại lệ kiểm toán đêm, nhân sự) đi qua hàng đợi: lỗi thì tự thử lại, giãn dần; quá số lần thì vào hàng chết để gửi lại tay. Khoá API cho phần mềm đối tác xoay được không gián đoạn: khoá cũ còn dùng trong thời gian ân hạn." />
       <section className="space-y-2">
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <h2 className="font-medium">Webhook gửi đi</h2>

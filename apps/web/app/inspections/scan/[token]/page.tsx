@@ -2,6 +2,7 @@ import { fmtDateTime, type InspectionKindCode, type InspectionLimits } from '@lc
 import { api, ApiError } from '@/lib/server-api';
 import { Alert } from '@/components/ui/alert';
 import { ScanForm } from './scan-client';
+import { EmptyState } from '@/components/pms/layout';
 
 type Scan = {
   checkpoint: { code: string; name: string; kind: InspectionKindCode; kindLabel: string; location: string | null; requiresPhoto: boolean; lastCheckedAt: string | null; lastResult: string | null };
@@ -18,7 +19,7 @@ export default async function ScanPage(props: { params: Promise<{ token: string 
   try {
     s = await api<Scan>(`/inspections/scan/${encodeURIComponent(params.token)}`);
   } catch (e) {
-    return <Alert variant="destructive">{e instanceof ApiError ? (Array.isArray(e.message) ? e.message.join(', ') : e.message) : 'Không mở được điểm kiểm tra'}</Alert>;
+    return <EmptyState heading title="Không mở được điểm kiểm tra" description={e instanceof ApiError ? (Array.isArray(e.message) ? e.message.join(', ') : e.message) : 'Tem QR có thể đã được đổi. Quét lại tem đang dán tại điểm kiểm tra, hoặc báo quản lý in tem mới.'} />;
   }
   const c = s.checkpoint;
   return (

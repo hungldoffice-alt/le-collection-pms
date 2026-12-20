@@ -23,7 +23,7 @@ const short = (v: string) => { const n = Number(v) / 1e6; return `${n.toFixed(Ma
 function WeeksTable({ rows, reserve }: { rows: Row[]; reserve: string | null }) {
   const r = reserve === null ? null : BigInt(reserve);
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Dòng tiền dự kiến theo tuần">
       <table className="w-full text-xs tabular-nums">
         <thead className="text-muted-foreground"><tr><th className="py-1 text-left">Tuần</th>{rows.map((w) => <th key={w.week} className="px-1 text-right font-normal">{fmtDate(w.from).slice(0, 5)}</th>)}</tr></thead>
         <tbody>
@@ -81,9 +81,11 @@ export default async function CashForecastPage() {
       </section>
       <details className="text-sm">
         <summary className="cursor-pointer text-muted-foreground">Chi tiết {f.items.length} khoản dự kiến</summary>
-        <table className="mt-2 w-full text-xs">
+        <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label="Chi tiết khoản dự kiến">
+        <table className="w-full min-w-[32rem] text-xs">
           <tbody>{f.items.map((i, n) => <tr key={n} className="border-t border-border"><td className="py-1 tabular-nums">{fmtDate(i.date)}{i.overdue && <span className="text-destructive"> quá hạn</span>}</td><td>{i.propertyId}</td><td>{KIND[i.kind] ?? i.kind}</td><td>{i.label}</td><td className={`text-right tabular-nums ${i.amount.startsWith('-') ? 'text-destructive' : ''}`}>{money(i.amount)}</td></tr>)}</tbody>
         </table>
+        </div>
       </details>
     </div>
   );

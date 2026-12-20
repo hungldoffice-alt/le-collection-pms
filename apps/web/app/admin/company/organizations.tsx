@@ -54,12 +54,12 @@ export function AssignOrganization({ propertyId, current, orgs }: { propertyId: 
   const { go, pending, note } = useAct();
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <select className={ui.input + ' w-56'} value={to} onChange={(e) => setTo(e.target.value)}>
+      <select aria-label="Chuyển sang pháp nhân" className={ui.input + ' w-56'} value={to} onChange={(e) => setTo(e.target.value)}>
         <option value="">Công ty chính</option>
         {orgs.filter((o) => o.isActive).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
       </select>
       {to !== (current ?? '') && <>
-        <input className={ui.input + ' w-56'} placeholder="Lý do (hợp đồng, quyết định)" value={reason} onChange={(e) => setReason(e.target.value)} />
+        <input className={ui.input + ' w-56'} placeholder="Lý do (hợp đồng, quyết định)" aria-label="Lý do (hợp đồng, quyết định)" value={reason} onChange={(e) => setReason(e.target.value)} />
         <button className={ui.small} disabled={pending || reason.trim().length < 5} onClick={() => go(() => assignOrganization(propertyId, to || null, reason.trim()), () => setReason(''))}>Đổi pháp nhân</button>
       </>}
       {note}
