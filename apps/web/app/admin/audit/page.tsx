@@ -50,8 +50,8 @@ export default async function AuditPage(props0: { searchParams: Promise<SP> }) {
           {typeof data !== 'string' && data.entities.map((e) => <option key={e} value={e}>{e}</option>)}
         </select>
         <input name="action" aria-label="Thao tác" defaultValue={sp.action} placeholder="Thao tác, vd checkin" className={ui.input} />
-        <DateInput name="from" aria-label="Từ ngày" defaultValue={sp.from} className={ui.input} />
-        <DateInput name="to" aria-label="Đến ngày" defaultValue={sp.to} className={ui.input} />
+        <DateInput name="from" aria-label="Từ ngày" defaultValue={sp.from} className={cn(ui.input, 'w-44')} />
+        <DateInput name="to" aria-label="Đến ngày" defaultValue={sp.to} className={cn(ui.input, 'w-44')} />
         <button className={ui.primary}>Lọc</button>
       </form>
 

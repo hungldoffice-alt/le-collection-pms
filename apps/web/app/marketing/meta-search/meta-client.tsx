@@ -3,7 +3,7 @@ import { useState, useTransition } from 'react';
 import { META_CHANNEL_LABEL, META_CHANNELS, META_COST_MODEL_LABEL, META_COST_MODELS, parseDmy, type MetaChannel } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import { ui } from '@/lib/ui';
-import { cn } from '@/lib/utils';
+import { cn, groupDigits } from '@/lib/utils';
 import { saveMetaCosts, saveMetaSetting } from './actions';
 
 type Opt = { id: string; name: string };
@@ -52,7 +52,7 @@ export function CostEntry({ props, today }: { props: Opt[]; today: string }) {
         <label className="block">Ngày<DateInput className={cn(ui.input, 'w-32')} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
         <label className="block">Lượt bấm<input inputMode="numeric" className={cn(ui.input, 'w-20')} value={f.clicks} onChange={(e) => setF({ ...f, clicks: e.target.value.replace(/\D/g, '') })} /></label>
         <label className="block">Lượt hiển thị<input inputMode="numeric" className={cn(ui.input, 'w-24')} value={f.impressions} onChange={(e) => setF({ ...f, impressions: e.target.value.replace(/\D/g, '') })} /></label>
-        <label className="block">Chi phí (đồng)<input inputMode="numeric" className={cn(ui.input, 'w-28')} value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value.replace(/\D/g, '') })} /></label>
+        <label className="block">Chi phí (đồng)<input inputMode="numeric" className={cn(ui.input, 'w-28')} value={groupDigits(f.cost)} onChange={(e) => setF({ ...f, cost: e.target.value.replace(/\D/g, '') })} /></label>
         <button className={ui.primary} disabled={busy || !f.clicks || !f.cost} onClick={() => start(async () => {
           const r = await saveMetaCosts({ propertyId: f.propertyId, channel: f.channel, rows: [{ date: f.date, clicks: Number(f.clicks), impressions: f.impressions ? Number(f.impressions) : undefined, cost: f.cost }], source: 'MANUAL' });
           setMsg(r.error ?? 'Đã lưu');

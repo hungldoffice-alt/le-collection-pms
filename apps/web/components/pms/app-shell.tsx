@@ -6,7 +6,7 @@ import { ChevronDown, Home, LayoutGrid, PanelLeftClose, PanelLeftOpen, X } from 
 import { Tooltip } from '@/components/ui/tooltip';
 import { SIDEBAR_COOKIE } from '@/lib/property-pages';
 import type { Me } from '@/lib/api';
-import { activeModule, isActive, NAV_MODULES, visibleModules, type MenuAccess, type NavModule } from '@/lib/modules';
+import { activeModule, groupItems, isActive, NAV_MODULES, visibleModules, type MenuAccess, type NavModule } from '@/lib/modules';
 import { cn } from '@/lib/utils';
 
 type Access = MenuAccess | null;
@@ -67,8 +67,8 @@ export function Sidebar({ me, collapsed: initial }: { me: Access; collapsed: boo
   const isOpen = (key: string) => open[key] ?? active?.key === key;
   const row = 'flex min-h-11 items-center gap-3 rounded-md px-2.5 text-sm transition-colors';
   return (
-    <aside className="lc-sidebar fixed bottom-0 left-0 top-[calc(3.5rem+3px+env(safe-area-inset-top))] z-30 hidden flex-col border-r bg-card print:hidden lg:flex" aria-label="Phân hệ">
-      <nav className="flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden p-2 [scrollbar-width:thin]">
+    <aside className="lc-sidebar fixed bottom-0 left-0 top-[var(--lc-header-h,calc(3.5rem+3px+env(safe-area-inset-top)))] z-30 hidden flex-col border-r bg-card print:hidden lg:flex" aria-label="Phân hệ">
+      <nav aria-label="Menu phân hệ" className="flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden p-2 [scrollbar-width:thin]">
         <SideLink href="/" label="Tổng quan" icon={Home} on={path === '/'} collapsed={collapsed} className={row} />
         {mods.map((m) => {
           const Icon = m.icon;
@@ -89,18 +89,25 @@ export function Sidebar({ me, collapsed: initial }: { me: Access; collapsed: boo
                 <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', !isOpen(m.key) && '-rotate-90')} />
               </button>
               {isOpen(m.key) && (
-                <ul className="mb-1 ml-[1.15rem] mt-0.5 space-y-0.5 border-l pl-2">
-                  {m.items.map((i) => {
-                    const on = isActive(path, i.href) && here;
-                    return (
-                      <li key={i.href}>
-                        <Link href={i.href} onClick={() => choose(m.key)} aria-current={on ? 'page' : undefined} className={cn('flex min-h-10 items-center rounded-md px-2.5 text-sm', on ? cn(accent(m.key, i.href).on, 'font-medium') : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
-                          <span className="truncate">{i.label}</span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <div className="mb-1 ml-[1.15rem] mt-0.5 border-l pl-2">
+                  {groupItems(m).map((g) => (
+                    <div key={g.label ?? '-'} role={g.label ? 'group' : undefined} aria-label={g.label ?? undefined}>
+                      {g.label && <div className="px-2.5 pb-0.5 pt-2 text-2xs font-semibold uppercase tracking-wide text-muted-foreground" aria-hidden>{g.label}</div>}
+                      <ul className="space-y-0.5">
+                        {g.items.map((i) => {
+                          const on = isActive(path, i.href) && here;
+                          return (
+                            <li key={i.href}>
+                              <Link href={i.href} title={i.label} onClick={() => choose(m.key)} aria-current={on ? 'page' : undefined} className={cn('flex min-h-10 items-center rounded-md px-2.5 text-sm', on ? cn(accent(m.key, i.href).on, 'font-medium') : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+                                <span className="truncate">{i.label}</span>
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           );
@@ -177,14 +184,19 @@ export function BottomNav({ me }: { me: Access }) {
             {mods.map((m) => (
               <section key={m.key} className="px-3 pb-2">
                 <h2 className="px-1 pb-1 pt-2 text-xs font-semibold text-muted-foreground">{m.label}</h2>
-                <div className="grid grid-cols-3 gap-1">
-                  {m.items.map((n) => (
-                    <Link key={n.href} href={n.href} onClick={() => choose(m.key)} className={cn('flex min-h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-xl px-1 text-center text-xs font-medium', isActive(path, n.href) ? 'bg-accent text-accent-foreground' : 'text-foreground active:bg-muted')}>
-                      <n.icon className="size-5" />
-                      {n.label}
-                    </Link>
-                  ))}
-                </div>
+                {groupItems(m).map((g) => (
+                  <div key={g.label ?? '-'}>
+                    {g.label && <h3 className="px-1 pb-1 pt-1.5 text-2xs font-medium uppercase tracking-wide text-muted-foreground">{g.label}</h3>}
+                    <div className="grid grid-cols-3 gap-1">
+                      {g.items.map((n) => (
+                        <Link key={n.href} href={n.href} onClick={() => choose(m.key)} className={cn('flex min-h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-xl px-1 text-center text-xs font-medium', isActive(path, n.href) ? 'bg-accent text-accent-foreground' : 'text-foreground active:bg-muted')}>
+                          <n.icon className="size-5" />
+                          {n.label}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </section>
             ))}
           </div>

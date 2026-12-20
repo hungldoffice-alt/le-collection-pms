@@ -22,7 +22,7 @@ export function OccupancyBars({ data, fill, today, height = 160, bare, className
         ))}
         <div className={cn('absolute inset-0 flex items-end gap-[2px] border-b border-border', !bare && 'right-9')}>
           {data.map((d) => (
-            <div key={d.date} className="group relative flex h-full flex-1 items-end" tabIndex={0} aria-label={`${dm(d.date)}: ${d.label}`}>
+            <div key={d.date} className="group relative flex h-full flex-1 items-end" tabIndex={0} role="img" aria-label={`${dm(d.date)}: ${d.label}`}>
               <div className={cn('w-full rounded-t-[4px] transition-opacity group-hover:opacity-80', fill, d.date === today ? 'opacity-100' : 'opacity-85')} style={{ height: `${Math.max(d.value, d.value > 0 ? 1.5 : 0)}%` }} />
               <div className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 hidden w-max -translate-x-1/2 rounded-md border bg-popover px-2 py-1 text-xs shadow-float group-hover:block group-focus:block">
                 <div className="font-medium">{weekday(d.date)} {dm(d.date)}</div>

@@ -37,6 +37,7 @@ export default async function SalesPage(
 
   return (
     <div className="space-y-4">
+      <h1 className="sr-only">Đại lý, hợp đồng</h1>
       <PropertyChips items={allowed} active={prop.id} href={(id) => href(tab as string, id)} />
       <div className="flex gap-2 border-b border-border">
         {TABS.map(([k, label]) => (

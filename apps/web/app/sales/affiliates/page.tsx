@@ -66,13 +66,13 @@ export default async function AffiliatesPage(
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader
-        title="Cộng tác viên giới thiệu khách"
+        title="Cộng tác viên giới thiệu"
         description="Ghi mã giới thiệu trên đặt phòng (đặt trực tiếp, không qua đại lý). Hoa hồng tính trên tiền phòng net khi khách đã trả phòng và thanh toán đủ; đặt phòng huỷ hoặc không đến thì huỷ hoa hồng."
         actions={canPay ? <EvaluateButton propertyId={pid} /> : undefined}
       />
       {mine.length > 1 && (
         <form className="flex items-center gap-2 text-sm">
-          <select name="property" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+          <select name="property" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
           <button className={ui.ghost}>Xem</button>
         </form>
       )}

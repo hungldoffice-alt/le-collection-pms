@@ -8,7 +8,7 @@ import {
 } from '@lc/shared';
 import { useConfirm } from '@/components/pms/confirm';
 import { ui } from '@/lib/ui';
-import { cn } from '@/lib/utils';
+import { cn, groupDigits } from '@/lib/utils';
 import { deactivateRule, previewRule, saveRule } from './actions';
 import type { AutomationRuleRow, RuleAct, RuleCond, RuleDraft } from './types';
 
@@ -67,7 +67,7 @@ export function RuleBuilder({ pid, edit, onDone }: { pid: string; edit?: Automat
     const f = fields.find((x) => x.key === c.field);
     if (!f || c.op === 'empty' || c.op === 'notEmpty') return null;
     if (f.type === 'boolean') return <select aria-label="Giá trị" className={cn(ui.input, 'w-28')} value={String(c.value)} onChange={(e) => setCond(i, { value: e.target.value === 'true' })}><option value="true">có</option><option value="false">không</option></select>;
-    if (f.type === 'number') return <input aria-label="Giá trị" inputMode="numeric" className={cn(ui.input, 'w-36')} value={String(c.value ?? '')} onChange={(e) => setCond(i, { value: Number(e.target.value.replace(/[^\d-]/g, '')) || 0 })} />;
+    if (f.type === 'number') return <input aria-label="Giá trị" inputMode="numeric" className={cn(ui.input, 'w-36')} value={groupDigits(String(c.value ?? ''))} onChange={(e) => setCond(i, { value: Number(e.target.value.replace(/[^\d-]/g, '')) || 0 })} />;
     if (f.type === 'enum' && c.op !== 'in') return <select aria-label="Giá trị" className={cn(ui.input, 'w-40')} value={String(c.value ?? '')} onChange={(e) => setCond(i, { value: e.target.value })}>{f.values!.map((v) => <option key={v} value={v}>{v || '(không)'}</option>)}</select>;
     if (f.type === 'enum') return <span className="flex flex-wrap gap-2">{f.values!.filter(Boolean).map((v) => { const arr = (c.value as string[]) ?? []; return <label key={v} className="flex items-center gap-1 text-sm"><input type="checkbox" checked={arr.includes(v)} onChange={(e) => setCond(i, { value: e.target.checked ? [...arr, v] : arr.filter((x) => x !== v) })} />{v}</label>; })}</span>;
     if (c.op === 'in') return <input aria-label="Các giá trị, cách nhau dấu phẩy" className={cn(ui.input, 'w-56')} value={((c.value as string[]) ?? []).join(', ')} onChange={(e) => setCond(i, { value: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} placeholder="giá trị 1, giá trị 2" />;

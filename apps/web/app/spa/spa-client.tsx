@@ -150,7 +150,7 @@ export function BookingForm({ propertyId, date, services, therapists, inHouse }:
         <button type="button" onClick={() => setGuestKind('walkin')} className={cn('flex-1 rounded-md border px-2 py-1.5', guestKind === 'walkin' ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>Khách vãng lai</button>
       </div>
       {guestKind === 'inhouse' ? (
-        <select className={input} value={reservationId} onChange={(e) => setReservationId(e.target.value)} required>
+        <select aria-label="Đặt phòng của khách" className={input} value={reservationId} onChange={(e) => setReservationId(e.target.value)} required>
           <option value="">Chọn khách đang ở</option>
           {inHouse.map((g) => <option key={g.reservationId} value={g.reservationId}>{g.propertyId} · {g.rooms.join(', ')} · {g.guestName}</option>)}
         </select>

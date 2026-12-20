@@ -34,7 +34,7 @@ export default async function RecipesPage(
       <PageHeader title="Định mức món" description="Lượng nguyên liệu kho cho mỗi phần. Báo cáo Chênh lệch food cost so sánh lượng lẽ ra phải dùng (món đã bán × định mức) với lượng đã xuất kho cho bếp, bar." />
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/fnb/recipes?property=${id}`} />}
       {outlets.length > 1 && (
-        <nav className="flex flex-wrap gap-2 text-sm">{outlets.map((o) => <Link key={o.id} href={`/fnb/recipes?property=${pid}&outlet=${o.id}`} className={o.id === outlet.id ? 'font-semibold text-primary' : 'text-muted-foreground'}>{o.name}</Link>)}</nav>
+        <nav aria-label="Chọn điểm bán" className="flex flex-wrap gap-2 text-sm">{outlets.map((o) => <Link key={o.id} href={`/fnb/recipes?property=${pid}&outlet=${o.id}`} className={o.id === outlet.id ? 'font-semibold text-primary' : 'text-muted-foreground'}>{o.name}</Link>)}</nav>
       )}
       <div className="grid gap-4 md:grid-cols-[18rem_1fr]">
         <ul className="max-h-[70vh] overflow-y-auto rounded-lg border border-border text-sm">

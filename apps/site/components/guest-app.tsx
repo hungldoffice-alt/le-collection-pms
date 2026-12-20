@@ -62,9 +62,9 @@ export function GuestApp({ locale, properties, posts, bookHref, pmsOrigin }: {
           <img src="/brand/lc-mark.svg" alt="" className="h-8 w-auto" />
           <span className="font-serif text-lg font-bold uppercase tracking-widest">Le Collection</span>
         </Link>
-        <div className="flex rounded-md border border-white/25 p-0.5 text-[11px] font-semibold" aria-label="Language">
+        <div className="flex rounded-md border border-white/25 p-0.5 text-xs font-semibold" aria-label="Language">
           {LOCALES.map((l) => (
-            <Link key={l} href={`/app/${l}#${tab}`} hrefLang={l} className={`rounded px-1.5 py-1 ${l === locale ? 'bg-white text-tealBrand' : 'opacity-80'}`}>{LOCALE_LABEL[l]}</Link>
+            <Link key={l} href={`/app/${l}#${tab}`} hrefLang={l} className={`inline-flex min-h-9 items-center rounded px-2 py-1 ${l === locale ? 'bg-white text-tealBrand' : ''}`}>{LOCALE_LABEL[l]}</Link>
           ))}
         </div>
       </header>
@@ -84,10 +84,10 @@ export function GuestApp({ locale, properties, posts, bookHref, pmsOrigin }: {
                   </div>
                   <div className="flex items-end justify-between gap-3 p-4">
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-bisque">{p.tag}</p>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-bisque">{p.tag}</p>
                       <h2 className="font-serif text-xl font-semibold text-tealBrand">{p.shortName}</h2>
                     </div>
-                    {p.priceFrom > 0 && <p className="shrink-0 text-right text-xs text-ink/60">{u(locale, 'from')}<br /><strong className="text-sm text-tealBrand">{formatVnd(p.priceFrom, locale)}</strong></p>}
+                    {p.priceFrom > 0 && <p className="shrink-0 text-right text-xs text-ink/70">{u(locale, 'from')}<br /><strong className="text-sm text-tealBrand">{formatVnd(p.priceFrom, locale)}</strong></p>}
                   </div>
                 </Link>
               ))}
@@ -126,7 +126,7 @@ export function GuestApp({ locale, properties, posts, bookHref, pmsOrigin }: {
             </section>
             <section>
               <h2 className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-bisque">{u(locale, 'trip_saved')}</h2>
-              {links.length === 0 ? <p className="rounded-xl border border-dashed border-tealBrand/25 p-4 text-center text-xs text-ink/60">{u(locale, 'trip_empty')}</p> : (
+              {links.length === 0 ? <p className="rounded-xl border border-dashed border-tealBrand/25 p-4 text-center text-xs text-ink/70">{u(locale, 'trip_empty')}</p> : (
                 <ul className="space-y-2">
                   {links.map((l) => {
                     const { key, Icon } = KIND[l.kind];
@@ -135,7 +135,7 @@ export function GuestApp({ locale, properties, posts, bookHref, pmsOrigin }: {
                         <a href={l.url} className="flex min-h-11 flex-1 items-center gap-3 px-2 text-sm font-semibold text-tealBrand">
                           <Icon className="h-5 w-5 text-bisque" aria-hidden="true" />{u(locale, key)}
                         </a>
-                        <button type="button" onClick={() => save(links.filter((x) => x.url !== l.url))} className="flex h-11 w-11 items-center justify-center rounded-lg text-ink/50" aria-label={u(locale, 'trip_forget')}>
+                        <button type="button" onClick={() => save(links.filter((x) => x.url !== l.url))} className="flex h-11 w-11 items-center justify-center rounded-lg text-ink/70" aria-label={u(locale, 'trip_forget')}>
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </li>
@@ -174,7 +174,7 @@ export function GuestApp({ locale, properties, posts, bookHref, pmsOrigin }: {
         <div className="mx-auto grid max-w-md grid-cols-3">
           {tabs.map(({ k, key, Icon }) => (
             <button key={k} type="button" onClick={() => go(k)} aria-current={tab === k ? 'page' : undefined}
-              className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${tab === k ? 'text-tealBrand' : 'text-ink/50'}`}>
+              className={`flex h-16 flex-col items-center justify-center gap-1 text-xs font-semibold ${tab === k ? 'text-tealBrand' : 'text-ink/70'}`}>
               <Icon className="h-5 w-5" aria-hidden="true" />{u(locale, key)}
             </button>
           ))}

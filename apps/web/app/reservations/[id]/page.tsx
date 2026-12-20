@@ -1,4 +1,4 @@
-import { PREF_LABEL, fmtDateTime, type PrefCategory } from '@lc/shared';
+import { PREF_LABEL, fmtDateTime, type PrefCategory, codeLabel } from '@lc/shared';
 
 /** Nhãn folio tiền phòng công ty / đại lý trả (máy chủ: folio/routing.ts OTA_COLLECT_LABEL) */
 const OTA_COLLECT_LABEL = 'OTA thu hộ';
@@ -123,14 +123,14 @@ export default async function ReservationDetail(
             {(r.arrival.eta || r.arrival.arrivalFlight || r.arrival.pickup || r.arrival.earlyCheckIn) && <Item k="Đến">{[r.arrival.eta, r.arrival.arrivalFlight, r.arrival.pickup && 'cần đón', r.arrival.earlyCheckIn && 'xin nhận sớm'].filter(Boolean).join(' · ')}</Item>}
             {(r.arrival.etd || r.arrival.departureFlight || r.arrival.dropoff) && <Item k="Đi">{[r.arrival.etd, r.arrival.departureFlight, r.arrival.dropoff && 'cần tiễn'].filter(Boolean).join(' · ')}</Item>}
             {r.houseUse && <Item k="Loại đặt phòng">Nội bộ / Khách mời (giá 0, không tính phòng bán)</Item>}
-            <Item k="Nguồn">{r.channel}</Item>
+            <Item k="Nguồn">{codeLabel(r.channel)}</Item>
             {risk?.applicable && (
               <Item k="Rủi ro không đến">
                 <Link className={risk.tier === 'HIGH' ? 'text-destructive underline' : risk.tier === 'MEDIUM' ? 'text-warning underline' : 'underline'} href={`/no-show-risk?property=${r.property.id}`} title={risk.factors?.map((f) => `${f.label} (${f.points})`).join('\n')}>{risk.tierLabel} · {risk.score} điểm</Link>
                 {me && hasPermAt(me, 'FO.RES.RECONFIRM', r.property.id) && <div className="mt-1"><ReconfirmButtons id={r.id} status={risk.reconfirmStatus ?? null} /></div>}
               </Item>
             )}
-            <Item k="Phân khúc">{r.segment ?? '–'}</Item>
+            <Item k="Phân khúc">{r.segment ? codeLabel(r.segment) : '–'}</Item>
             <Item k="Mã giá">{r.ratePlan ? `${r.ratePlan.code} · ${r.ratePlan.name}` : 'Giá công bố'}</Item>
             <Item k="Ăn sáng"><MealPlanSelect resId={r.id} value={r.mealPlan} planMeal={r.ratePlan?.mealPlan ?? null} editable={r.actions.edit} /></Item>
             <Item k="Ghi nợ vào phòng"><NoPostToggle resId={r.id} value={r.noPost} editable={r.actions.edit} /></Item>

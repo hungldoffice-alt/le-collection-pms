@@ -36,7 +36,7 @@ export default async function RevenuePage(
   const parity = await api<{ id: string; diffBp: number; status: string }[]>(`/properties/${prop.id}/parity/alerts`).then((x) => x.filter((a) => a.status === 'OPEN' && a.diffBp > 0), () => [] as { id: string; diffBp: number }[]);
   return (
     <div className="space-y-4">
-      <PageHeader title="Lịch giá và giới hạn bán" meta={`${prop.name} · ngày kinh doanh ${dmy(bd)}`} description="Số phòng còn bán, giá mỗi đêm (đã gồm phí phục vụ và VAT) và giới hạn bán theo ngày. Đặt phòng online bị chặn khi vi phạm giới hạn; lễ tân vẫn tạo được nhưng thấy cảnh báo." />
+      <PageHeader title="Lịch giá, giới hạn bán" meta={`${prop.name} · ngày kinh doanh ${dmy(bd)}`} description="Số phòng còn bán, giá mỗi đêm (đã gồm phí phục vụ và VAT) và giới hạn bán theo ngày. Đặt phòng online bị chặn khi vi phạm giới hạn; lễ tân vẫn tạo được nhưng thấy cảnh báo." />
       <PropertyChips items={allowed} active={prop.id} href={(id) => `/revenue?property=${id}`} />
       {parity.length > 0 && (
         <Alert variant="warning" title={`${parity.length} cảnh báo: OTA đang rẻ hơn giá đặt trực tiếp`}>

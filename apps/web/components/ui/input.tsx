@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 import { DateInput } from '@/components/pms/date-input';
+import { TimeInput } from '@/components/pms/time-input';
 
 const field = 'flex h-input lg:h-11 w-full rounded-md border border-input bg-secondary px-3 py-1 text-base lg:text-[15px] focus-visible:bg-card transition-[color,background-color,border-color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive';
 
@@ -8,6 +9,9 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
   // Ô ngày luôn dd/mm/yyyy, không theo ngôn ngữ trình duyệt
   type === 'date' ? (
     <DateInput ref={ref} className={cn(field, className)} {...(props as React.ComponentProps<typeof DateInput>)} />
+  ) : type === 'time' ? (
+    // Ô giờ luôn 24 giờ HH:mm (rà UX 21/12)
+    <TimeInput ref={ref} className={cn(field, className)} {...(props as React.ComponentProps<typeof TimeInput>)} />
   ) : (
     <input type={type} ref={ref} className={cn(field, type === 'number' && 'text-right tabular-nums', className)} {...props} />
   ),

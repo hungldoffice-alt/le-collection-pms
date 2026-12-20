@@ -40,7 +40,7 @@ export default async function SpaStatementPage(
 
   return (
     <div className="max-w-6xl space-y-5">
-      <PageHeader title="Bảng kê hoa hồng và tip spa" description="Từng lịch đã hoàn tất của mỗi kỹ thuật viên: giá khách trả, hoa hồng đã ghi nhận và tip khách đưa. Tip là tiền của kỹ thuật viên, không phải doanh thu spa và không vào folio." />
+      <PageHeader title="Bảng kê hoa hồng, tip spa" description="Từng lịch đã hoàn tất của mỗi kỹ thuật viên: giá khách trả, hoa hồng đã ghi nhận và tip khách đưa. Tip là tiền của kỹ thuật viên, không phải doanh thu spa và không vào folio." />
       <form method="get" className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
         <select name="property" aria-label="Cơ sở" defaultValue={pid} className={ui.input}>
           {spas.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}

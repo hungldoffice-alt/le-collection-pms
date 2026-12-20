@@ -62,7 +62,7 @@ export default async function PriceGuardPage(props0: { searchParams: Promise<{ p
       <div className="flex flex-wrap items-center gap-3 text-sm">
         {mine.length > 1 && (
           <form className="flex items-center gap-2">
-            <select name="property" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+            <select name="property" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
             <input type="hidden" name="status" value={status || 'all'} />
             <button className={ui.ghost}>Xem</button>
           </form>

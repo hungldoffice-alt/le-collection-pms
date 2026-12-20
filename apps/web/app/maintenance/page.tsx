@@ -29,7 +29,7 @@ export default async function MaintenancePage(props0: { searchParams: Promise<{ 
     <div className="max-w-6xl space-y-6">
       <PageHeader title="Bảo trì thiết bị" description="Điểm sức khoẻ 0-100 của chiller, máy phát, máy giặt công nghiệp, lọc RO… tính từ tuổi thiết bị, hạn bảo dưỡng và số lần hỏng 90 ngày. Dưới 60 điểm hệ thống tự mở phiếu kiểm tra phòng ngừa." />
       <form className="flex flex-wrap items-center gap-2 text-sm">
-        <select name="p" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <label className="flex items-center gap-1"><input type="checkbox" name="all" value="1" defaultChecked={!!searchParams.all} /> Cả phiếu đã đóng</label>
         <button className="rounded-md border border-border px-2 py-1">Xem</button>
         {isManager && <ScanButton pid={pid} />}

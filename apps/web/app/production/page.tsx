@@ -43,7 +43,7 @@ export default async function ProductionPage(props0: { searchParams: Promise<{ p
     <div className="max-w-6xl space-y-6">
       <PageHeader title="Xưởng giặt, nước đóng chai" description="Ghi từng mẻ: thành phẩm và phế phẩm để theo dõi hiệu suất so với mục tiêu (mẻ dưới mục tiêu được đánh dấu và báo về kênh cảnh báo). Nguyên liệu lấy từ kho được xuất kho cùng lúc. Lô nước phải đạt kiểm tra pH, TDS và tiệt trùng mới được giao. Sổ vỏ bình 20L theo dõi số vỏ đang nằm ở từng nơi nhận và tiền ký quỹ phải hoàn." actions={<div className="flex gap-2"><Link href={`/production/trace?property=${pid}`} className="rounded-md border border-border px-3 py-1.5 text-sm">Truy xuất, thu hồi lô nước</Link><Link href="/production/energy" className="rounded-md border border-border px-3 py-1.5 text-sm">Điện theo khung giờ</Link></div>} />
       <form className="flex items-center gap-2 text-sm">
-        <select name="p" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <button className="rounded-md border border-border px-2 py-1">Xem</button>
       </form>
       {canProd && (

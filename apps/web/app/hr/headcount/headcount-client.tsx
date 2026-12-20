@@ -17,7 +17,7 @@ export function BudgetCell({ pid, department, approved }: { pid: string; departm
   const { msg, busy, go } = useRun();
   return (
     <span className="inline-flex items-center gap-1">
-      <input className={cn(ui.input, 'w-20')} inputMode="numeric" value={v} onChange={(e) => setV(e.target.value.replace(/\D/g, ''))} />
+      <input aria-label={`Định biên duyệt ${department}`} className={cn(ui.input, 'w-20')} inputMode="numeric" value={v} onChange={(e) => setV(e.target.value.replace(/\D/g, ''))} />
       <button className={ui.small} disabled={busy || v === '' || Number(v) === approved} onClick={() => go(() => setHeadcount(pid, department, Number(v)), () => 'Đã lưu')}>Lưu</button>
       <Msg m={msg} />
     </span>

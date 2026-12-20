@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { BreakfastList } from '@/lib/api';
 import { ui } from '@/lib/ui';
-import { cn } from '@/lib/utils';
+import { cn, groupDigits } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { useConfirm } from '@/components/pms/confirm';
 import { breakfastCheck, breakfastUncheck } from './actions';
@@ -99,7 +99,7 @@ function RoomCard({ r, propertyId, date }: { r: Row; propertyId: string; date: s
       <div className="flex flex-wrap items-end gap-2">
         <label className="w-20 text-xs text-muted-foreground">Người lớn<input inputMode="numeric" className={ui.input} value={f.adults} onChange={(e) => setF({ ...f, adults: e.target.value.replace(/\D/g, '') })} /></label>
         <label className="w-20 text-xs text-muted-foreground">Trẻ em<input inputMode="numeric" className={ui.input} value={f.children} onChange={(e) => setF({ ...f, children: e.target.value.replace(/\D/g, '') })} /></label>
-        {over && <label className="w-28 text-xs text-muted-foreground">Giá/suất thêm<input inputMode="numeric" className={ui.input} placeholder={r.included ? "Theo gói" : "VND"} value={f.price} onChange={(e) => setF({ ...f, price: e.target.value.replace(/\D/g, '') })} /></label>}
+        {over && <label className="w-28 text-xs text-muted-foreground">Giá/suất thêm<input inputMode="numeric" className={ui.input} placeholder={r.included ? "Theo gói" : "VND"} value={groupDigits(f.price)} onChange={(e) => setF({ ...f, price: e.target.value.replace(/\D/g, '') })} /></label>}
         <button
           className={cn(ui.primary, 'flex-1')}
           disabled={pending || want.adults + want.children === 0}

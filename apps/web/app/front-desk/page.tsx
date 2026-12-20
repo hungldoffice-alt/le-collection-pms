@@ -1,5 +1,5 @@
 import { DateInput } from '@/components/pms/date-input';
-import { hasRooms } from '@lc/shared';
+import { hasRooms, codeLabel } from '@lc/shared';
 import Link from 'next/link';
 import { Plus, Search } from 'lucide-react';
 import type { CashierShift, MovementRow, Movements, Property } from '@/lib/api';
@@ -53,7 +53,7 @@ export default async function FrontDesk(
   return (
     <div className="space-y-4 pb-24 sm:pb-0">
       <PageHeader
-        title="Lễ tân"
+        title="Quầy lễ tân"
         meta={<>Ngày kinh doanh {dmy(m.businessDate)}{!isToday && <> · đang xem {weekday(m.date)} {dmy(m.date)}</>}</>}
         actions={
           <>
@@ -116,7 +116,7 @@ function Row({ r, tab, canAct }: { r: MovementRow; tab: Tab; canAct: boolean }) 
           <StatusBadge status={r.status} />
         </div>
         <div className="truncate text-xs text-muted-foreground">
-          {r.code} · {dm(r.checkIn)} → {dm(r.checkOut)} ({r.nights} đêm) · {pax} · {r.agent ?? r.channel}
+          {r.code} · {dm(r.checkIn)} → {dm(r.checkOut)} ({r.nights} đêm) · {pax} · {r.agent ?? codeLabel(r.channel)}
           {r.event && ` · ${r.event}`}
         </div>
         {r.note && <div className="truncate text-xs text-muted-foreground">Ghi chú: {r.note}</div>}

@@ -57,7 +57,7 @@ export default async function OpeningPage(props0: { searchParams: Promise<{ p?: 
           </Link>
         ))}
       </div>
-      <nav className="flex gap-1 border-b border-border text-sm">
+      <nav aria-label="Trang con" className="flex gap-1 border-b border-border text-sm">
         {tabs.map(([k, label]) => <Link key={k} href={href(k)} className={cn('-mb-px border-b-2 px-3 py-2', k === tab ? 'border-primary font-medium' : 'border-transparent text-muted-foreground')}>{label}</Link>)}
       </nav>
 

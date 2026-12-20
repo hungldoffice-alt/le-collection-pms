@@ -6,6 +6,7 @@ import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { evaluateWaterQc, STERILIZATION_METHODS } from '@lc/shared';
 import { addContainerMove, createBatch, createContainerAccount, patchContainerAccount, waterQc } from './actions';
+import { TimeInput } from '@/components/pms/time-input';
 
 type Res = { error?: string };
 function useRun() {
@@ -54,8 +55,8 @@ export function BatchForm({ pid, today, warehouses, items }: { pid: string; toda
         <label>Thành phẩm<input className={cn(ui.input, 'mt-1')} inputMode="decimal" value={output} onChange={(e) => setOutput(e.target.value.replace(/[^\d.]/g, ''))} /></label>
         <label>Phế phẩm (hỏng, giặt lại)<input className={cn(ui.input, 'mt-1')} inputMode="decimal" value={scrap} onChange={(e) => setScrap(e.target.value.replace(/[^\d.]/g, ''))} /></label>
         <label>Đơn vị<input className={cn(ui.input, 'mt-1')} value={unit} onChange={(e) => setUnit(e.target.value)} /></label>
-        <label>Máy chạy từ (giờ)<input className={cn(ui.input, 'mt-1')} type="time" value={startHm} onChange={(e) => setStartHm(e.target.value)} /></label>
-        <label>đến (giờ)<input className={cn(ui.input, 'mt-1')} type="time" value={endHm} onChange={(e) => setEndHm(e.target.value)} /></label>
+        <label>Máy chạy từ (giờ)<TimeInput className={cn(ui.input, 'mt-1')} value={startHm} onChange={(e) => setStartHm(e.target.value)} /></label>
+        <label>đến (giờ)<TimeInput className={cn(ui.input, 'mt-1')} value={endHm} onChange={(e) => setEndHm(e.target.value)} /></label>
         <label>Lý do chạy giờ cao điểm (nếu khẩn)<input className={cn(ui.input, 'mt-1')} value={peakReason} onChange={(e) => setPeakReason(e.target.value)} placeholder="Giờ cao điểm 17:30-22:30, thứ Hai đến thứ Bảy" /></label>
         {plant === 'WATER' && <label>Chai nhựa tránh được / đơn vị (ESG)<input className={cn(ui.input, 'mt-1')} inputMode="numeric" value={plastic} onChange={(e) => setPlastic(e.target.value.replace(/\D/g, ''))} placeholder="vd 1 bình thuỷ tinh = 1 chai" /></label>}
       </div>

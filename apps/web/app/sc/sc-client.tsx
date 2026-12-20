@@ -22,7 +22,7 @@ export function NewPeriod({ propertyId, defaultMonth }: { propertyId: string; de
   return (
     <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
       <div className="font-medium">Tạo kỳ chia</div>
-      <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={input} />
+      <input type="month" aria-label="Tháng" value={month} onChange={(e) => setMonth(e.target.value)} className={input} />
       <label className="flex items-center gap-2">Giữ lại <input type="text" inputMode="decimal" value={retain} onChange={(e) => setRetain(e.target.value.replace(',', '.').replace(/[^\d.]/g, ''))} className={cn(input, 'w-20 text-right')} />%</label>
       <label className="block text-xs">Cách chia
         <select value={basis} onChange={(e) => setBasis(e.target.value as 'DAYS' | 'HOURS')} className={cn(input, 'block')}>

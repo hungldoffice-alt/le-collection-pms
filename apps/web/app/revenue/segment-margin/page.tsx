@@ -63,13 +63,13 @@ export default async function SegmentMarginPage(
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader
-        title="Lợi nhuận góp theo phân khúc khách"
+        title="Lợi nhuận góp theo phân khúc"
         description={`Mỗi phân khúc: doanh thu phòng theo giá gốc (chưa phí phục vụ, VAT), trừ khuyến mãi và đêm miễn phí, hoa hồng kênh, chi phí biến đổi mỗi đêm phòng. Lưu trú từ ${longStay} đêm tính là dài ngày; đặt phòng thuộc sự kiện hoặc phân khúc đoàn tính là MICE.`}
       />
       <form method="get" className="flex flex-wrap items-end gap-2 text-sm">
         <label className="block text-xs">
           Cơ sở
-          <select name="property" defaultValue={sel} className={cn(ui.input, 'block w-56')}>
+          <select name="property" aria-label="Cơ sở" defaultValue={sel} className={cn(ui.input, 'block w-56')}>
             {chainOk && <option value="ALL">Toàn chuỗi ({mine.length} cơ sở)</option>}
             {mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>

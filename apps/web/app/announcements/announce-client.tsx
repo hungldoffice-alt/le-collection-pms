@@ -8,6 +8,7 @@ import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { cancelAnnouncement, sendAnnouncement, setVoiceRule } from './actions';
 import type { SpeakerRow } from './types';
+import { TimeInput } from '@/components/pms/time-input';
 
 type Res = { error?: string };
 function useRun() {
@@ -83,7 +84,7 @@ export function ComposeForm({ pid, speakers, today }: { pid: string; speakers: S
       {later && (
         <div className="flex flex-wrap items-end gap-3">
           <label className="block">Ngày<DateInput className={cn(ui.input, 'mt-1 block w-40')} value={date} onChange={(e) => setDate(e.target.value)} /></label>
-          <label className="block">Giờ<input type="time" className={cn(ui.input, 'mt-1 block w-32')} value={time} onChange={(e) => setTime(e.target.value)} /></label>
+          <label className="block">Giờ<TimeInput className={cn(ui.input, 'mt-1 block w-32')} value={time} onChange={(e) => setTime(e.target.value)} /></label>
           <span className="pb-3 text-xs text-muted-foreground">Giờ Việt Nam, trong 7 ngày tới</span>
         </div>
       )}

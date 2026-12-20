@@ -8,6 +8,7 @@ import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { submitPrearrival } from './actions';
 import type { PrearrivalView } from './types';
+import { TimeInput } from '@/components/pms/time-input';
 
 type Person = { fullName: string; nationality: string; idType: 'CCCD' | 'PASSPORT' | 'OTHER'; idNumber: string; dateOfBirth: string; gender: '' | 'MALE' | 'FEMALE' | 'OTHER' };
 type SpaPick = { serviceId: string; date: string; time: string };
@@ -129,7 +130,7 @@ export function CheckinForm({ token, view }: { token: string; view: PrearrivalVi
       <section className="space-y-2">
         <h2 className="font-medium">{t.arrival}</h2>
         <div className="grid grid-cols-2 gap-2">
-          <label className="block space-y-1 text-sm"><span className="text-xs text-muted-foreground">{t.eta}</span><input className={cn(ui.input, 'block w-full')} type="time" value={eta} onChange={(e) => setEta(e.target.value)} /></label>
+          <label className="block space-y-1 text-sm"><span className="text-xs text-muted-foreground">{t.eta}</span><TimeInput className={cn(ui.input, 'block w-full')} value={eta} onChange={(e) => setEta(e.target.value)} /></label>
           <label className="block space-y-1 text-sm"><span className="text-xs text-muted-foreground">{t.flight}</span><input className={cn(ui.input, 'block w-full uppercase')} value={flight} onChange={(e) => setFlight(e.target.value.toUpperCase())} maxLength={10} placeholder="VN1823" /></label>
         </div>
         {view.pickupOffered && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={pickup} onChange={(e) => setPickup(e.target.checked)} />{t.pickup}</label>}
@@ -145,7 +146,7 @@ export function CheckinForm({ token, view }: { token: string; view: PrearrivalVi
                 {view.spa.map((v) => <option key={v.id} value={v.id}>{v.name} · {v.durationMin} {t.min} · {formatVnd(BigInt(v.price))} · {v.place}</option>)}
               </select>
               <DateInput className={ui.input} value={s.date} min={r.checkIn} max={lastNight} onChange={(e) => setSpa((x) => x.map((y, j) => (j === i ? { ...y, date: e.target.value } : y)))} />
-              <input className={ui.input} type="time" value={s.time} onChange={(e) => setSpa((x) => x.map((y, j) => (j === i ? { ...y, time: e.target.value } : y)))} />
+              <TimeInput className={ui.input} value={s.time} onChange={(e) => setSpa((x) => x.map((y, j) => (j === i ? { ...y, time: e.target.value } : y)))} />
               <button className={ui.small} onClick={() => setSpa((x) => x.filter((_, j) => j !== i))}>{t.remove}</button>
             </div>
           ))}

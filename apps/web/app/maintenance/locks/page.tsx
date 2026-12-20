@@ -40,7 +40,7 @@ export default async function LocksPage(props0: { searchParams: Promise<{ proper
         description={`Pin dưới ${d.config.lowBatteryPct}% hoặc mất tín hiệu quá ${d.config.offlineMinutes} phút thì hệ thống mở phiếu kỹ thuật; ưu tiên cao khi khách đến phòng đó trong ${d.config.arrivalWindowHours} giờ (giờ nhận phòng mặc định ${d.config.checkInTime}). Phòng có khoá mất kết nối không được tự xếp cho khách (đặt online, danh sách chờ, nâng hạng, sao chép đặt phòng) cho đến khi kỹ thuật xử lý xong.`}
       />
       <form className="flex flex-wrap items-center gap-2 text-sm">
-        <select name="property" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <button className="rounded-md border border-border px-2 py-1">Xem</button>
         {isManager && canEdit && <ScanNow pid={pid} />}
       </form>

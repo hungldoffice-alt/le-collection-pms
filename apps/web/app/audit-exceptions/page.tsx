@@ -21,7 +21,7 @@ export default async function AuditExceptionsPage(props0: { searchParams: Promis
     <div className="max-w-6xl space-y-6">
       <PageHeader title="Ngoại lệ kiểm soát" description="Ngay sau mỗi Night Audit, hệ thống tự tìm: phòng có khách giá 0 không gắn Nội bộ / chủ ở / bất khả kháng; khách trả phòng quá 24 giờ còn số dư folio; cùng một người giảm trừ, hoàn tiền nhiều lần dưới ngưỡng duyệt hoặc giảm giá bill sát mức tối đa. Người bị nêu tên không tự giải trình được." />
       <form className="flex items-center gap-2 text-sm">
-        <select name="p" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <button className="rounded-md border border-border px-2 py-1">Xem</button>
         <a className="text-primary underline-offset-2 hover:underline" href={`/audit-exceptions?p=${pid}${searchParams.all ? '' : '&all=1'}`}>{searchParams.all ? 'Chỉ đang mở' : 'Xem cả đã giải trình'}</a>
       </form>

@@ -56,7 +56,7 @@ export default async function LoyaltyPage(props0: { searchParams: Promise<{ from
   return (
     <div className="max-w-6xl space-y-5">
       <PageHeader
-        title="Điểm thưởng dùng chung cả chuỗi"
+        title="Điểm thưởng cả chuỗi"
         description="Khách thành viên tích điểm khi đóng folio (tiền phòng, ăn uống, spa đã thanh toán, trừ phần trả bằng công nợ, phiếu quà tặng, điểm). Dùng điểm như một hình thức thanh toán ở bất kỳ cơ sở nào."
         actions={finance ? <ScanButton /> : undefined}
       />

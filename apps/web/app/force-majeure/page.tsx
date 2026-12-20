@@ -27,10 +27,10 @@ export default async function ForceMajeurePage(props0: { searchParams: Promise<{
   const declarer = mine.filter((p) => hasPermAt(me, 'FO.FM.DECLARE', p.id));
   return (
     <div className="max-w-6xl space-y-6">
-      <PageHeader title="Bất khả kháng" description="Khi có bão, chuyến bay hoặc tàu bị huỷ, quản lý khai báo sự kiện theo ngày. Trong thời gian đó lễ tân được miễn phí huỷ / không đến, giữ cọc làm tín dụng cho lần đặt sau và gia hạn cho khách kẹt lại với giá hỗ trợ. Mọi thao tác ghi riêng để báo cáo không lẫn với giảm giá thường." />
+      <PageHeader title="Sự cố, bất khả kháng" description="Khi có bão, chuyến bay hoặc tàu bị huỷ, quản lý khai báo sự kiện theo ngày. Trong thời gian đó lễ tân được miễn phí huỷ / không đến, giữ cọc làm tín dụng cho lần đặt sau và gia hạn cho khách kẹt lại với giá hỗ trợ. Mọi thao tác ghi riêng để báo cáo không lẫn với giảm giá thường." />
       <MergedTabs me={me} group="disruption" active="/force-majeure" />
       <form className="flex items-center gap-2 text-sm">
-        <select name="p" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <button className="rounded-md border border-border px-2 py-1">Xem</button>
       </form>
       {active.length > 0 && hasPermAt(me, 'FO.FM.ACTION', pid) ? (

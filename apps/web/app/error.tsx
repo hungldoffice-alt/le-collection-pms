@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 export default function PageError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center">
-      <p className="font-medium">Không mở được trang này</p>
+      <h1 className="text-lg font-semibold">Không mở được trang này</h1>
       <p className="text-sm text-muted-foreground">
         Có thể tài khoản của bạn chưa được cấp quyền xem trang này tại cơ sở đang chọn, hoặc máy chủ đang bận. Thử lại sau ít phút; nếu vẫn lỗi, báo quản lý hoặc bộ phận CNTT.
       </p>

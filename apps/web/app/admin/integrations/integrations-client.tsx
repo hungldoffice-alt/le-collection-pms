@@ -35,7 +35,7 @@ export function ReplayAll({ topics }: { topics: string[] }) {
   const { msg, busy, go } = useRun();
   return (
     <span className="inline-flex flex-wrap items-center gap-2 text-sm">
-      <select className={cn(ui.input, 'w-48')} value={t} onChange={(e) => setT(e.target.value)}><option value="">Mọi loại</option>{topics.map((x) => <option key={x} value={x}>{x}</option>)}</select>
+      <select aria-label="Loại sự kiện" className={cn(ui.input, 'w-48')} value={t} onChange={(e) => setT(e.target.value)}><option value="">Mọi loại</option>{topics.map((x) => <option key={x} value={x}>{x}</option>)}</select>
       <button className={ui.small} disabled={busy} onClick={() => go(() => replayDead(t || undefined), (d) => `Đã đưa ${(d as { replayed: number }).replayed} bản tin vào hàng gửi`)}>Gửi lại hàng chết</button>
       <Msg m={msg} />
     </span>

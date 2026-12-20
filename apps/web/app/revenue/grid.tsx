@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { RateCalendar, SellRestrictionCell } from '@/lib/api';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ui } from '@/lib/ui';
-import { cn } from '@/lib/utils';
+import { cn, groupDigits } from '@/lib/utils';
 import { useAct } from '../admin/admin-client';
 import { setDailyPrice, setRestrictions } from '../rates/actions';
 
@@ -150,7 +150,7 @@ function EditDialog({ cal, target, onClose }: { cal: RateCalendar; target: Targe
             <h3 className="text-sm font-medium">Giá mỗi đêm {plan ? `· ${plan.code}` : ''}</h3>
             {plan ? (
               <div className="flex items-end gap-2">
-                <label className="flex-1 text-xs text-muted-foreground">VND, đã gồm phí và VAT<input inputMode="numeric" className={ui.input} value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} /></label>
+                <label className="flex-1 text-xs text-muted-foreground">VND, đã gồm phí và VAT<input inputMode="numeric" className={ui.input} value={groupDigits(price)} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} /></label>
                 <button
                   className={ui.primary}
                   disabled={pending || !price || types.length === 0 || wds.length > 0}

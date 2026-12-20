@@ -5,6 +5,7 @@ import { DateInput } from '@/components/pms/date-input';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { cancelMaintenance, endMaintenance, extendMaintenance, scheduleMaintenance } from './actions';
+import { TimeInput } from '@/components/pms/time-input';
 
 function useRun() {
   const [err, setErr] = useState('');
@@ -52,7 +53,7 @@ export function ScheduleForm({ today, defaultTime, noticeMinutes }: { today: str
       {!f.urgent && (
         <div className="flex flex-wrap gap-2">
           <label className="block text-xs">Ngày<div className="w-36"><DateInput aria-label="Ngày bảo trì" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={ui.input} /></div></label>
-          <label className="block text-xs">Giờ bắt đầu<input type="time" aria-label="Giờ bắt đầu" className={cn(ui.input, 'block w-32')} value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} /></label>
+          <label className="block text-xs">Giờ bắt đầu<TimeInput aria-label="Giờ bắt đầu" className={cn(ui.input, 'block w-32')} value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} /></label>
         </div>
       )}
       <label className="block text-xs">Thời lượng

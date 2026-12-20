@@ -36,7 +36,7 @@ export default async function AnnouncementsPage(props0: { searchParams: Promise<
       />
       {mine.length > 1 && (
         <form className="flex flex-wrap items-center gap-2 text-sm">
-          <select name="property" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+          <select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
           <button className="rounded-md border border-border px-2 py-1">Xem</button>
         </form>
       )}

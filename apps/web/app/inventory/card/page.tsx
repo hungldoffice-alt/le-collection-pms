@@ -15,7 +15,7 @@ export default async function StockCardPage(
   props: { searchParams: Promise<{ warehouse?: string; item?: string; from?: string; to?: string }> }
 ) {
   const sp = await props.searchParams;
-  if (!sp.warehouse || !sp.item) return <p>Chọn mặt hàng từ trang Tồn kho.</p>;
+  if (!sp.warehouse || !sp.item) return <><h1 className="font-display text-2xl font-semibold">Thẻ kho</h1><p>Chọn mặt hàng từ trang Tồn kho.</p></>;
   const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
   const from = sp.from ?? `${today.slice(0, 4)}-01-01`;
   const to = sp.to ?? today;

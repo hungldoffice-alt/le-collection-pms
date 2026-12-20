@@ -5,7 +5,7 @@ import { DateInput } from '@/components/pms/date-input';
 import { useConfirm } from '@/components/pms/confirm';
 import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
-import { cn } from '@/lib/utils';
+import { cn, groupDigits } from '@/lib/utils';
 import { addIcRate, generateIc, issueIc, voidIc } from './actions';
 
 type Opt = { id: string; name: string };
@@ -23,7 +23,7 @@ export function RateForm({ props, linen, today }: { props: Opt[]; linen: { code:
       {f.service === 'LAUNDRY_PIECE' && (
         <label className="block">Loại đồ vải<select className={cn(ui.input, 'w-44')} value={f.itemKey} onChange={(e) => setF({ ...f, itemKey: e.target.value })}><option value="*">Mọi loại (giá chung)</option>{linen.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select></label>
       )}
-      <label className="block">Đơn giá (đồng)<input inputMode="numeric" className={cn(ui.input, 'w-28')} value={f.unitPrice} onChange={(e) => setF({ ...f, unitPrice: e.target.value.replace(/\D/g, '') })} /></label>
+      <label className="block">Đơn giá (đồng)<input inputMode="numeric" className={cn(ui.input, 'w-28')} value={groupDigits(f.unitPrice)} onChange={(e) => setF({ ...f, unitPrice: e.target.value.replace(/\D/g, '') })} /></label>
       <label className="block">Bộ phận bên nhận<select className={cn(ui.input, 'w-32')} value={f.receiverDept} onChange={(e) => setF({ ...f, receiverDept: e.target.value })}><option value="">Mặc định</option>{IC_RECEIVER_DEPTS.map((d) => <option key={d} value={d}>{DEPT_LABEL[d] ?? d}</option>)}</select></label>
       <label className="block">Hiệu lực từ<DateInput className={cn(ui.input, 'w-32')} value={f.effectiveFrom} onChange={(e) => setF({ ...f, effectiveFrom: e.target.value })} /></label>
       <button className={ui.primary} disabled={busy || !f.unitPrice || !f.providerPropertyId} onClick={() => start(async () => {

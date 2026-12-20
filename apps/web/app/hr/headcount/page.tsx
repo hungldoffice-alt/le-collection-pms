@@ -27,7 +27,7 @@ export default async function HeadcountPage(props0: { searchParams: Promise<{ p?
     <div className="max-w-5xl space-y-6">
       <PageHeader title="Định biên, cảnh báo nhân sự" description="Số người được duyệt cho từng bộ phận so với số đang trong biên chế (gồm nghỉ phép, tạm đình chỉ). Hệ thống báo trước 30 ngày khi hợp đồng sắp hết hạn, khi bộ phận vượt định biên và khi nhân viên đi làm quá 30 ngày chưa đăng ký BHXH." />
       <form className="flex items-center gap-2 text-sm">
-        <select name="p" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <button className="rounded-md border border-border px-2 py-1">Xem</button>
       </form>
       <section className="space-y-2">

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Minus, Plus, Search, X } from 'lucide-react';
 import type { MinibarRoom } from '@/lib/api';
 import { ui } from '@/lib/ui';
-import { cn } from '@/lib/utils';
+import { cn, groupDigits } from '@/lib/utils';
 import { postMinibar } from '../actions';
 
 type Line = { description: string; unitPrice: string; quantity: number };
@@ -105,7 +105,7 @@ export function MinibarDesk({ rooms, recent, initialRoomId, canPost, canOpenFoli
             )}
             <form className="grid grid-cols-[minmax(0,1fr)_6.5rem_auto] gap-2" onSubmit={(e) => { e.preventDefault(); if (draftOk) { add(draft.description.trim(), String(Number(draft.unitPrice))); setDraft({ description: '', unitPrice: '' }); } }}>
               <input className={cn(ui.input, 'min-w-0')} placeholder="Món khác: bia, nước suối…" value={draft.description} maxLength={120} onChange={(e) => setDraft({ ...draft, description: e.target.value })} aria-label="Tên món" disabled={!canPost || !sel.hasOpenFolio} />
-              <input className={cn(ui.input, 'min-w-0 tabular-nums')} inputMode="numeric" placeholder="Đơn giá" value={draft.unitPrice} onChange={(e) => setDraft({ ...draft, unitPrice: e.target.value.replace(/\D/g, '').slice(0, 10) })} aria-label="Đơn giá" disabled={!canPost || !sel.hasOpenFolio} />
+              <input className={cn(ui.input, 'min-w-0 tabular-nums')} inputMode="numeric" placeholder="Đơn giá" value={groupDigits(draft.unitPrice)} onChange={(e) => setDraft({ ...draft, unitPrice: e.target.value.replace(/\D/g, '').slice(0, 10) })} aria-label="Đơn giá" disabled={!canPost || !sel.hasOpenFolio} />
               <button type="submit" className={ui.ghost} disabled={!draftOk || !canPost || !sel.hasOpenFolio}>Thêm</button>
             </form>
             {lines.length > 0 && (

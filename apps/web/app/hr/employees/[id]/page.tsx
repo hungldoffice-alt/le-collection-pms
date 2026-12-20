@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { deptName, levelLabel } from '@lc/shared';
 import type { EmployeeProfile, LeaveBalance, Me } from '@/lib/api';
-import { api } from '@/lib/server-api';
+import { api, apiOr404 } from '@/lib/server-api';
 import { Money, PageHeader, Stat } from '@/components/pms/layout';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -12,7 +12,7 @@ import { ContractDialog, EndContractButton, ProfileForm } from '../../hr-client'
 /** Hồ sơ nhân viên: thông tin cá nhân (nhạy cảm), hợp đồng, phép năm */
 export default async function EmployeePage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
-  const [me, emp] = await Promise.all([api<Me>('/auth/me'), api<EmployeeProfile>(`/employees/${params.id}/profile`)]);
+  const [me, emp] = await Promise.all([api<Me>('/auth/me'), apiOr404<EmployeeProfile>(`/employees/${params.id}/profile`)]);
   const today = vnToday();
   const balance = await api<LeaveBalance>(`/employees/${params.id}/leave-balance?year=${today.slice(0, 4)}`).catch(() => null);
   const canEdit = me.roles.some((r) => r.role === 'ADMIN' || (['MANAGER', 'HR'].includes(r.role) && (r.propertyId === null || r.propertyId === emp.propertyId)));

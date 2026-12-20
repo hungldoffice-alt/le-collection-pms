@@ -1,4 +1,4 @@
-import { fmtDateTime } from '@lc/shared';
+import { fmtDateTime, codeLabel } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
@@ -106,7 +106,7 @@ export default async function Reservations(props: { searchParams: Promise<SP> })
         <DateInput name="to" defaultValue={f.to} className={ui.input} aria-label="Đến ngày" />
         <select name="channel" defaultValue={f.channel ?? ''} className={ui.input} aria-label="Nguồn">
           <option value="">Mọi nguồn</option>
-          {cat?.sources.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
+          {cat?.sources.map((s) => <option key={s.id} value={s.name}>{codeLabel(s.name)}</option>)}
         </select>
         <div className="flex gap-2">
           <button className={cn(ui.primary, 'flex-1')}>Lọc</button>
@@ -141,7 +141,7 @@ export default async function Reservations(props: { searchParams: Promise<SP> })
               <li key={r.id}>
                 <Link href={`/reservations/${r.id}`} className="block space-y-1 p-3">
                   <div className="flex items-center justify-between gap-2"><span className="truncate font-medium">{r.guest}</span><StatusBadge status={r.status} /></div>
-                  <div className="text-xs text-muted-foreground">{r.code} · {r.rooms.map((x) => x.number).join(', ')} · {dm(r.checkIn)} → {dm(r.checkOut)} ({r.nights} đêm) · {r.agent ?? r.channel}</div>
+                  <div className="text-xs text-muted-foreground">{r.code} · {r.rooms.map((x) => x.number).join(', ')} · {dm(r.checkIn)} → {dm(r.checkOut)} ({r.nights} đêm) · {r.agent ?? codeLabel(r.channel)}</div>
                   {r.optionUntil && <OptionHint until={r.optionUntil} reason={r.tentativeReason} />}
                   <div className="flex justify-between text-xs"><span>Tiền phòng <Money value={r.roomTotal} /></span>{r.balance !== '0' && <span>Còn nợ <Money value={r.balance} className="font-medium" /></span>}</div>
                 </Link>
@@ -173,7 +173,7 @@ export default async function Reservations(props: { searchParams: Promise<SP> })
                     <td className="px-3 py-2 tabular-nums">{r.rooms.map((x) => x.number).join(', ')}<div className="text-2xs text-muted-foreground">{[...new Set(r.rooms.map((x) => x.type))].join(', ')}</div></td>
                     <td className="whitespace-nowrap px-3 py-2 tabular-nums">{dm(r.checkIn)} → {dm(r.checkOut)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{r.nights}</td>
-                    <td className="max-w-40 truncate px-3 py-2">{r.agent ?? r.channel}{r.segment && <div className="text-2xs text-muted-foreground">{r.segment}</div>}</td>
+                    <td className="max-w-40 truncate px-3 py-2">{r.agent ?? codeLabel(r.channel)}{r.segment && <div className="text-2xs text-muted-foreground">{codeLabel(r.segment)}</div>}</td>
                     <td className="px-3 py-2 text-right"><Money value={r.adr} /></td>
                     <td className="px-3 py-2 text-right"><Money value={r.roomTotal} /></td>
                     <td className="px-3 py-2 text-right">{r.balance === '0' ? <span className="text-muted-foreground">0</span> : <Money value={r.balance} className="font-medium" />}</td>

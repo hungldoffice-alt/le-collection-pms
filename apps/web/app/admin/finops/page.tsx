@@ -55,7 +55,7 @@ export default async function FinopsPage(props0: { searchParams: Promise<{ month
     <div className="max-w-6xl space-y-5">
       <PageHeader title="Chi phí hạ tầng mỗi phòng" description="Chi phí máy chủ, lưu trữ, sao lưu theo tháng chia cho từng cơ sở; ảnh cũ tự nén, chứng từ cũ chuyển kho lạnh để kho tệp không phình mãi." />
       <div className="flex flex-wrap items-center gap-3">
-        <nav className="flex flex-wrap gap-3 text-sm">
+        <nav aria-label="Mục chi phí" className="flex flex-wrap gap-3 text-sm">
           {months.map((m) => <Link key={m} href={`/admin/finops?month=${m}`} className={m === month ? 'font-semibold text-primary' : 'text-muted-foreground hover:text-foreground'}>{fmtMonth(m)}</Link>)}
         </nav>
         <ExportButtons className="ml-auto" csv href={`/admin/finops/export?month=${month}`} />
@@ -67,7 +67,7 @@ export default async function FinopsPage(props0: { searchParams: Promise<{ month
         <Stat label="Đã bớt nhờ nén ảnh" value={gb(saved)} sub={`cơ sở dữ liệu ${gb(o.databaseBytes)}`} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-4">
           <section className="overflow-x-auto rounded-xl border bg-card">
             <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-3">

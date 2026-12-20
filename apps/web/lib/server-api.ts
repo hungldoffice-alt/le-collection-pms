@@ -1,6 +1,6 @@
 import 'server-only';
 import { cookies, headers } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { API_URL } from './api';
 
 export const TOKEN_COOKIE = 'lc_token';
@@ -53,5 +53,18 @@ export async function fwdHeaders(): Promise<Record<string, string>> {
     return { ...(ip ? { 'X-Forwarded-For': ip } : {}), ...(/^[A-Za-z0-9_-]{8,64}$/.test(did) ? { 'X-Device-Id': did } : {}) };
   } catch {
     return {};
+  }
+}
+
+/**
+ * Rà UX 21/12: trang chi tiết mở bằng mã không tồn tại (link cũ, gõ tay) trước đây hiện trang lỗi chung "chưa được cấp quyền".
+ * Dùng cho bản ghi chính của trang chi tiết: API trả 404 thì hiện trang "Không tìm thấy" (app/not-found.tsx).
+ */
+export async function apiOr404<T>(path: string, init?: RequestInit): Promise<T> {
+  try {
+    return await api<T>(path, init);
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || e.status === 400)) notFound();
+    throw e;
   }
 }

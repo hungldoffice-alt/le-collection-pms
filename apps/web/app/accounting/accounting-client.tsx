@@ -68,9 +68,9 @@ export function EntryForm({ accounts, props, chainWide, defaultProperty }: { acc
           {lines.map((l, i) => (
             <tr key={i}>
               <td className="w-24 pr-1"><input list="acct-list" className={input} value={l.accountCode} onChange={(e) => set(i, 'accountCode', e.target.value)} title={accounts.find((a) => a.code === l.accountCode)?.name} /></td>
-              <td className="pr-1"><input inputMode="numeric" className={cn(input, 'text-right')} value={l.debit} onChange={(e) => set(i, 'debit', e.target.value)} disabled={!!l.credit} /></td>
-              <td className="pr-1"><input inputMode="numeric" className={cn(input, 'text-right')} value={l.credit} onChange={(e) => set(i, 'credit', e.target.value)} disabled={!!l.debit} /></td>
-              <td><button className="text-destructive" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>×</button></td>
+              <td className="pr-1"><input aria-label={`Nợ dòng ${i + 1}`} inputMode="numeric" className={cn(input, 'text-right')} value={l.debit} onChange={(e) => set(i, 'debit', e.target.value)} disabled={!!l.credit} /></td>
+              <td className="pr-1"><input aria-label={`Có dòng ${i + 1}`} inputMode="numeric" className={cn(input, 'text-right')} value={l.credit} onChange={(e) => set(i, 'credit', e.target.value)} disabled={!!l.debit} /></td>
+              <td><button type="button" aria-label={`Xoá dòng ${i + 1}`} className="inline-flex size-9 items-center justify-center rounded-md text-lg text-destructive hover:bg-destructive/10" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>×</button></td>
             </tr>
           ))}
           <tr className="font-medium"><td>Cộng</td><td className="text-right">{vnd(dr.toString())}</td><td className="text-right">{vnd(cr.toString())}</td><td /></tr>

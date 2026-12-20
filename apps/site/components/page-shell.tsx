@@ -23,7 +23,7 @@ export function PageHero({ locale, title, intro, eyebrow, image, imageFit = 'cov
           <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="truncate text-creamBg">{title}</span>
         </nav>
-        {eyebrow && <span className="mb-3 inline-block rounded-md bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-creamBg/90">{eyebrow}</span>}
+        {eyebrow && <span className="mb-3 inline-block rounded-md bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-creamBg/90">{eyebrow}</span>}
         <h1 className="max-w-3xl font-serif text-4xl font-semibold leading-tight sm:text-5xl">{title}</h1>
         {intro && <p className="mt-4 max-w-2xl text-sm leading-relaxed text-creamBg/85 sm:text-base">{intro}</p>}
       </div>

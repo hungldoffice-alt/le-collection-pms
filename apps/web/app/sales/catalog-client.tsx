@@ -1,4 +1,5 @@
 'use client';
+import { codeLabel } from '@lc/shared';
 import { useState, useTransition } from 'react';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
@@ -35,7 +36,7 @@ export function SourceForm({ propertyId, segments }: { propertyId: string; segme
       </select>
       <select className={ui.input} value={f.defaultSegment} onChange={(e) => setF({ ...f, defaultSegment: e.target.value })} aria-label="Phân khúc mặc định">
         <option value="">Không có phân khúc mặc định</option>
-        {segments.map((s) => <option key={s}>{s}</option>)}
+        {segments.map((s) => <option key={s} value={s}>{codeLabel(s)}</option>)}
       </select>
       <button className={cn(ui.primary, 'w-full')} disabled={pending || f.name.trim().length < 2} onClick={() => act(() => upsertSource(propertyId, { name: f.name.trim(), kind: f.kind, defaultSegment: f.defaultSegment || undefined }), 'Đã lưu nguồn', () => setF({ ...f, name: '' }))}>Lưu nguồn</button>
       <p className="text-2xs text-muted-foreground">Trùng tên thì cập nhật loại và phân khúc của nguồn đó.</p>

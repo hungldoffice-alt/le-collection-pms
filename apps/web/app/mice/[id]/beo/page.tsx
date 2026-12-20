@@ -5,7 +5,7 @@ import { propertyStyle } from '@/components/pms/property';
 import { Alert } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
 import { dmy, weekday } from '@/lib/format';
-import { api } from '@/lib/server-api';
+import { api, apiOr404 } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { type BeoCategory, type BeoDoc, CATEGORY_DEPT, CATEGORY_LABEL, KIND_LABEL, SETUP_LABEL, STATUS_LABEL } from '../../types';
 import { PrintButton } from '@/components/pms/print-button';
@@ -24,7 +24,7 @@ export default async function BeoPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   const v = Number(searchParams.v) || undefined;
-  const doc = await api<BeoDoc>(`/events/${params.id}/beo${v ? `/${v}` : ''}`);
+  const doc = await apiOr404<BeoDoc>(`/events/${params.id}/beo${v ? `/${v}` : ''}`);
   const head = await loadPrintHeader(doc.propertyId);
   const d = doc.data;
   const prices = searchParams.prices !== '0';
