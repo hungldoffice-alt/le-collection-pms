@@ -68,7 +68,7 @@ export function PropertyTag({ id, full, className }: { id: string; full?: boolea
 export function PropertyChips({ items, active, href }: { items: { id: string; name: string }[]; active?: string; href: (id: string) => string }) {
   const sample = items[0] ? href(items[0].id) : '';
   return (
-    <ChipsGate viaProperty={/[?&]property=/.test(sample)}>
+    <ChipsGate sample={sample}>
     <nav aria-label="Chọn cơ sở" className="-mx-4 flex overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
       <div className="inline-flex gap-1 rounded-full bg-secondary p-1">
       {items.map((p) => {

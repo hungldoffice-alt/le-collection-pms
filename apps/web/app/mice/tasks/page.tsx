@@ -37,7 +37,7 @@ export default async function EventTasksPage(
   return (
     <div className="space-y-4">
       <Link href={`/mice?property=${prop.id}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Sự kiện</Link>
-      <PageHeader title="Việc sự kiện theo bộ phận" description="Sinh từ BEO đã phát hành: dựng trước giờ bắt đầu, phần việc của bếp và kỹ thuật, dọn sau giờ kết thúc. Phát hành BEO mới thì việc chưa xong được thay." />
+      <PageHeader title="Việc sự kiện" description="Sinh từ BEO đã phát hành: dựng trước giờ bắt đầu, phần việc của bếp và kỹ thuật, dọn sau giờ kết thúc. Phát hành BEO mới thì việc chưa xong được thay." />
       <PropertyChips items={allowed} active={prop.id} href={(id) => `/mice/tasks?property=${id}`} />
       <LinkTabs active={dept ?? 'ALL'} items={[{ key: 'ALL', label: 'Tất cả', href: href({ dept: undefined }) }, ...(Object.keys(TASK_DEPT_LABEL) as TaskDept[]).map((d) => ({ key: d, label: TASK_DEPT_LABEL[d], href: href({ dept: d }) }))]} />
       <form className="flex flex-wrap items-end gap-3" action="/mice/tasks">

@@ -38,7 +38,7 @@ export default async function FoodCostPage(props0: { searchParams: Promise<{ pro
 
   return (
     <div className="max-w-6xl space-y-5">
-      <PageHeader title="Giá vốn món ăn theo tuần" description={`So giá vốn thực xuất kho cho nhà hàng, bar với giá vốn theo công thức của món đã bán. Lệch quá ${list.threshold.toLocaleString('vi-VN')}% (thừa hoặc thiếu) thì gắn cờ và cần bếp trưởng giải trình. Máy tự rà tuần trước vào sáng thứ Hai.`} />
+      <PageHeader title="Giá vốn món ăn" description={`So giá vốn thực xuất kho cho nhà hàng, bar với giá vốn theo công thức của món đã bán. Lệch quá ${list.threshold.toLocaleString('vi-VN')}% (thừa hoặc thiếu) thì gắn cờ và cần bếp trưởng giải trình. Máy tự rà tuần trước vào sáng thứ Hai.`} />
       {mine.length > 1 && (
         <nav aria-label="Chọn điểm bán" className="flex flex-wrap gap-2 text-sm">
           <Link className={cn('rounded-full border px-3 py-1', !pid ? 'border-brand bg-brand text-brand-fg' : 'border-border')} href="/fnb/food-cost">Mọi cơ sở</Link>

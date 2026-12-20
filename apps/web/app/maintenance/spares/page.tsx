@@ -30,7 +30,7 @@ export default async function SparesPage(props0: { searchParams: Promise<{ p?: s
   return (
     <div className="max-w-6xl space-y-5">
       <Link href={`/maintenance?p=${pid}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Bảo trì thiết bị</Link>
-      <PageHeader title="Phụ tùng thiết yếu, bảo hành" description="Mỗi thiết bị trọng yếu khai báo phụ tùng phải luôn có trong kho của cơ sở (tối thiểu 1). Thiếu thì hệ thống báo kỹ thuật và thủ kho mỗi ngày. Báo hỏng thiết bị còn bảo hành thì phiếu ghi hạn hãng phải phản hồi." />
+      <PageHeader title="Phụ tùng, bảo hành" description="Mỗi thiết bị trọng yếu khai báo phụ tùng phải luôn có trong kho của cơ sở (tối thiểu 1). Thiếu thì hệ thống báo kỹ thuật và thủ kho mỗi ngày. Báo hỏng thiết bị còn bảo hành thì phiếu ghi hạn hãng phải phản hồi." />
       <form className="flex flex-wrap items-center gap-2 text-sm">
         <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         {canEdit && (

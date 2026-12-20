@@ -49,7 +49,7 @@ export default async function OpeningPage(props0: { searchParams: Promise<{ p?: 
   const href = (t: string, p = pid) => `/opening?p=${p}&tab=${t}`;
   return (
     <div className="max-w-6xl space-y-5">
-      <PageHeader title="Khai trương cơ sở mới" description="Cơ sở mới chỉ chuyển sang hoạt động khi mọi hạng mục bắt buộc (giấy phép kinh doanh, PCCC, ANTT, VSATTP, chạy thử PMS, OTA và VietQR) có bằng chứng và được quản trị toàn chuỗi ký. Sau khai trương, mở bán dần theo giai đoạn để đội ngũ mới kịp quen việc." actions={isAdmin ? <Link href="/admin/company" className="rounded-md border border-border px-3 py-1.5 text-sm">Trạng thái cơ sở</Link> : undefined} />
+      <PageHeader title="Khai trương cơ sở" description="Cơ sở mới chỉ chuyển sang hoạt động khi mọi hạng mục bắt buộc (giấy phép kinh doanh, PCCC, ANTT, VSATTP, chạy thử PMS, OTA và VietQR) có bằng chứng và được quản trị toàn chuỗi ký. Sau khai trương, mở bán dần theo giai đoạn để đội ngũ mới kịp quen việc." actions={isAdmin ? <Link href="/admin/company" className="rounded-md border border-border px-3 py-1.5 text-sm">Trạng thái cơ sở</Link> : undefined} />
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {mine.map((p) => (
           <Link key={p.id} href={href(tab, p.id)} className={cn('rounded-full border px-3 py-1', p.id === pid ? 'border-primary bg-primary/10' : 'border-border')}>

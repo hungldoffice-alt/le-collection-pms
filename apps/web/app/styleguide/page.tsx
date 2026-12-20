@@ -108,6 +108,33 @@ export default function StyleGuide() {
         </div>
       </Section>
 
+      <Section title="Màu phân hệ" description="Sơ đồ menu 21/12: nhà hàng, spa, buồng phòng lấy từ bảng màu phụ 2.0 (Hoàng hôn, Rêu, Biển). Bản gốc chỉ cho mảng màu và vạch; chữ, biểu tượng dùng bản đậm đạt 4,5 : 1 trên trắng và trên nền nhẹ.">
+        <ul className="grid gap-2 sm:grid-cols-4">
+          {[
+            ['Lễ tân, kinh doanh', 'module-hotel', 'bg-module-hotel', 'bg-module-hotel-soft text-module-hotel', '#0A4C4B'],
+            ['Nhà hàng (Hoàng hôn)', 'module-fnb', 'bg-module-fnb-base', 'bg-module-fnb-soft text-module-fnb', '#E59A62 · chữ #9A4E1A'],
+            ['Spa (Rêu)', 'module-spa', 'bg-module-spa-base', 'bg-module-spa-soft text-module-spa', '#6F7F4E · chữ #56633A'],
+            ['Buồng phòng (Biển)', 'module-hk', 'bg-module-hk-base', 'bg-module-hk-soft text-module-hk', '#4F8F8C · chữ #2F6B68'],
+          ].map(([name, token, base, soft, hex]) => (
+            <li key={token} className="overflow-hidden rounded-xl border bg-card">
+              <span className={cn('block h-2', base)} aria-hidden />
+              <div className="space-y-1.5 p-3">
+                <p className="text-sm font-medium">{name}</p>
+                <p className={cn('rounded-md px-2 py-1 text-sm font-semibold', soft)}>Mục đang chọn</p>
+                <code className="block text-xs text-muted-foreground">{token} · {hex}</code>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="flex items-center gap-3 rounded-xl border bg-card p-3">
+          <span className="size-8 shrink-0 rounded-lg bg-property-jardin" aria-hidden />
+          <div className="text-sm">
+            <p className="font-medium">Villa Jardin: nền #F2795B, chữ nhỏ <span className="text-property-jardin-text">#A8442C</span>, nền nhẹ <span className="rounded bg-property-jardin-soft px-1">#FDE6DE</span></p>
+            <code className="text-xs text-muted-foreground">property-jardin · property-jardin-text · property-jardin-soft</code>
+          </div>
+        </div>
+      </Section>
+
       <Section title="Màu cơ sở" description="Theo quy chuẩn thương hiệu (giữ nguyên ở 2.0): Le Garden và Le Lodge chung xanh rừng #163626, Le Boutique và Villa Jardin chung san hô #F2795B (chữ nhỏ dùng #A8442C), Le Harmony san hô đậm #D9603F. Hai cơ sở cùng màu phân biệt bằng tên. Dải teal + vàng dưới thanh đầu trang là chữ ký của chuỗi.">
         <ul className="grid gap-2 sm:grid-cols-5">
           {Object.entries(PROPERTIES).map(([id, p]) => (

@@ -26,6 +26,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-21-95',
+    date: '2026-12-21',
+    title: 'Menu gọn theo 3 nhóm, tên trùng tên trang',
+    prs: 'Rà soát giao diện 21/12 (đợt 3)',
+    items: [
+      { kind: 'Thay đổi', text: 'Menu bên trái mỗi phân hệ chia 3 nhóm: Hằng ngày, Báo cáo, Thiết lập. Các trang ít dùng gom vào "Công cụ mở rộng", bấm để mở. Nhóm nào đang đóng hay mở được nhớ cho lần sau.' },
+      { kind: 'Mới', text: 'Ô "Tìm trong menu" ở đầu menu (cả trên điện thoại): gõ vài chữ, không cần dấu, ra ngay trang cần mở.' },
+      { kind: 'Thay đổi', text: 'Một số trang đổi tên cho ngắn và rõ (vd "Phiếu giặt là", "Sản xuất: mẻ, vỏ bình", "Đối chiếu thuế năm"); tên trong menu luôn trùng tên trang. Mỗi trang chỉ còn ở một phân hệ (Ghi minibar ở Buồng phòng, Sự kiện MICE và Đánh giá khách ở Kinh doanh); lễ tân vẫn mở được từ ô lối tắt của mình.' },
+      { kind: 'Thay đổi', text: 'Hàng chọn cơ sở trong trang chỉ hiện khi thanh trên chọn "Tất cả cơ sở". Màu phân hệ Nhà hàng, Spa, Buồng phòng theo bảng màu thương hiệu 2.0, chữ đậm hơn dễ đọc.' },
+      { kind: 'Thay đổi', text: 'Trang dài gọn lại: sổ nhật ký kế toán chia trang 50 dòng, "Có gì mới" chỉ mở 5 lần gần nhất, ma trận phân quyền mở từng phân hệ, nhật ký thao tác thu gọn phần thay đổi dài.' },
+    ],
+  },
+  {
     id: '2026-12-21-94',
     date: '2026-12-21',
     title: 'Trang trống, trang khách và bản in rõ ràng hơn',

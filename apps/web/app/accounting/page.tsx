@@ -1,3 +1,4 @@
+import { PageNav, pageOf } from '@/components/pms/page-nav';
 import { fmtDate } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import Link from 'next/link';
@@ -10,6 +11,7 @@ import { Statements, VatReturn } from './statements';
 import { ExportButtons } from '@/components/pms/export-buttons';
 
 const TABS = [['journal', 'Nhật ký chung'], ['ledger', 'Sổ cái / sổ quỹ'], ['partners', 'Công nợ'], ['purchases', 'Mua vào'], ['tb', 'Cân đối phát sinh'], ['fs', 'Báo cáo tài chính'], ['vat', 'Thuế GTGT'], ['periods', 'Khoá sổ'], ['accounts', 'Hệ thống tài khoản']] as const;
+const JOURNAL_PAGE = 50;
 const TYPE_VI: Record<string, string> = { PT: 'Phiếu thu', PC: 'Phiếu chi', BC: 'Báo có', BN: 'Báo nợ', NA: 'Kiểm toán đêm', KC: 'Kết chuyển', TH: 'Tổng hợp' };
 const dmy = (s: string | null | undefined) => fmtDate(s);
 const n = (s: string) => (s === '0' ? '' : vnd(s));
@@ -18,7 +20,7 @@ const monthEnd = (m: string) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7)
 
 /** Sổ kế toán pháp lý theo Thông tư 99/2025 (hình thức Nhật ký chung). */
 export default async function AccountingPage(
-  props0: { searchParams: Promise<{ tab?: string; from?: string; to?: string; account?: string; property?: string; view?: string; partnerType?: string; partnerId?: string; period?: string }> }
+  props0: { searchParams: Promise<{ tab?: string; from?: string; to?: string; account?: string; property?: string; view?: string; partnerType?: string; partnerId?: string; period?: string; page?: string }> }
 ) {
   const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
@@ -63,7 +65,7 @@ export default async function AccountingPage(
           <Link key={k} href={`/accounting?${new URLSearchParams({ tab: k, from, to, ...(pid ? { property: pid } : {}) })}`} className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium', tab === k ? 'border-brand' : 'border-transparent text-muted-foreground')}>{label}</Link>
         ))}
       </div>
-      {tab === 'journal' && <Journal qs={apiQs()} csv={`/accounting/export/journal?${apiQs()}`} props={scopeProps} chainWide={chainWide} defaultProperty={pid} />}
+      {tab === 'journal' && <Journal qs={apiQs()} csv={`/accounting/export/journal?${apiQs()}`} props={scopeProps} chainWide={chainWide} defaultProperty={pid} page={searchParams.page} pageHref={(n) => `/accounting?${q({ page: String(n) })}`} />}
       {tab === 'ledger' && <Ledger qs={apiQs({ account: searchParams.account ?? '111' })} account={searchParams.account ?? '111'} link={(a) => `/accounting?${q({ account: a })}`} csv={`/accounting/export/ledger?${apiQs({ account: searchParams.account ?? '111' })}`} />}
       {tab === 'partners' && <Partners from={from} to={to} pid={pid} account={['131', '331', '334', '3388', '1388', '141'].includes(searchParams.account ?? '') ? (searchParams.account as string) : '131'} view={searchParams.view ?? 'summary'} partnerType={searchParams.partnerType} partnerId={searchParams.partnerId} link={(x) => `/accounting?${new URLSearchParams({ tab: 'partners', from, to, ...(pid ? { property: pid } : {}), ...x })}`} props={scopeProps} chainWide={chainWide} />}
       {tab === 'purchases' && <Purchases from={from} to={to} pid={pid} props={scopeProps} chainWide={chainWide} />}
@@ -76,12 +78,15 @@ export default async function AccountingPage(
   );
 }
 
-async function Journal({ qs, csv, props, chainWide, defaultProperty }: { qs: string; csv: string; props: Property[]; chainWide: boolean; defaultProperty: string }) {
-  const [entries, accounts] = await Promise.all([api<GlEntryRow[]>(`/accounting/journal?${qs}`), api<LedgerAccountRow[]>('/accounting/accounts')]);
+async function Journal({ qs, csv, props, chainWide, defaultProperty, page: rawPage, pageHref }: { qs: string; csv: string; props: Property[]; chainWide: boolean; defaultProperty: string; page?: string; pageHref: (n: number) => string }) {
+  const [all, accounts] = await Promise.all([api<GlEntryRow[]>(`/accounting/journal?${qs}`), api<LedgerAccountRow[]>('/accounting/accounts')]);
+  // Sơ đồ menu 21/12: trang sổ dài ~35.000px; mỗi trang 50 chứng từ, tải CSV vẫn đủ cả khoảng ngày
+  const page = pageOf(rawPage, all.length, JOURNAL_PAGE);
+  const entries = all.slice((page - 1) * JOURNAL_PAGE, page * JOURNAL_PAGE);
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
       <div className="space-y-2">
-        <div className="flex justify-between text-sm"><span className="text-muted-foreground">{entries.length} chứng từ</span><ExportButtons href={csv} csv csvLabel="CSV (MISA)" /></div>
+        <div className="flex justify-between text-sm"><span className="text-muted-foreground">{all.length} chứng từ</span><ExportButtons href={csv} csv csvLabel="CSV (MISA)" /></div>
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Ngày</th><th>Số CT</th><th>Diễn giải</th><th>TK</th><th className="text-right">Nợ</th><th className="px-3 text-right">Có</th></tr></thead>
@@ -100,6 +105,7 @@ async function Journal({ qs, csv, props, chainWide, defaultProperty }: { qs: str
             </tbody>
           </table>
         </div>
+        <PageNav total={all.length} page={page} size={JOURNAL_PAGE} href={pageHref} unit="chứng từ" />
       </div>
       <EntryForm accounts={accounts.filter((a) => a.isPostable && a.isActive)} props={props} chainWide={chainWide} defaultProperty={defaultProperty} />
     </div>

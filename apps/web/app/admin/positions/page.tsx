@@ -30,7 +30,8 @@ export default async function PositionsPage(props: { searchParams: Promise<SP> }
   const tab: Tab = (TABS.some(([k]) => k === sp.tab) ? sp.tab : 'matrix') as Tab;
   const depts = [...new Set(positions.map((p) => p.department))];
   const dept = depts.includes(sp.dept ?? '') ? sp.dept! : depts[0] ?? '';
-  const mod = cat.modules.some((m) => m.key === sp.module) ? sp.module! : 'ALL';
+  // Mặc định chỉ mở một phân hệ: cả ma trận dài ~20.000px; "Mọi phân hệ" vẫn chọn được
+  const mod = sp.module === 'ALL' || cat.modules.some((m) => m.key === sp.module) ? sp.module! : cat.modules[0]?.key ?? 'ALL';
   const href = (patch: Partial<SP>) => `/admin/positions?${new URLSearchParams(Object.entries({ tab, dept, module: mod, ...patch }).filter(([, v]) => v) as [string, string][])}`;
 
   return (

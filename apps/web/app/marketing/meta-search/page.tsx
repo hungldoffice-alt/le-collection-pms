@@ -31,7 +31,7 @@ export default async function MetaSearchPage(props0: { searchParams: Promise<{ f
     <div className="max-w-6xl space-y-6">
       <Link href="/marketing" className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ChevronLeft className="size-4" /> Tiếp thị</Link>
       <PageHeader
-        title="Google Hotel Ads, Tripadvisor"
+        title="Quảng cáo meta-search"
         description="Đặt phòng được tính cho meta-search khi đường dẫn vào trang đặt phòng mang thẻ UTM của kênh (utm_source=google, utm_medium=cpc, chiến dịch có chữ hotel; hoặc utm_source=tripadvisor). Chi phí: tiền bấm nhập từ báo cáo của kênh (CPC), hoặc hoa hồng tính trên doanh thu phòng khi khách ở. Cột cuối so với hoa hồng OTA cùng kỳ."
       />
       <form className="flex flex-wrap items-end gap-2 text-sm">

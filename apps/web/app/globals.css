@@ -22,13 +22,19 @@
     --color-brand-ivory: #F4EEDF;
     --color-brand-ink: #1E2A2A;
     --color-module-hotel: #0A4C4B;
-    --color-module-fnb: #A8380A;
-    --color-module-spa: #3F660B;
+    /* Màu phân hệ theo bảng màu phụ thương hiệu 2.0 (sơ đồ menu 21/12): Hoàng hôn #E59A62 (nhà hàng), Rêu #6F7F4E (spa),
+       Biển #4F8F8C (buồng phòng). Bản gốc chỉ dùng cho mảng màu, vạch; chữ dùng bản đậm đạt 4,5 : 1 trên trắng và nền nhẹ. */
+    --color-module-fnb: #9A4E1A;
+    --color-module-spa: #56633A;
+    --color-module-hk: #2F6B68;
+    --color-module-fnb-base: #E59A62;
+    --color-module-spa-base: #6F7F4E;
+    --color-module-hk-base: #4F8F8C;
     /* Nền nhẹ theo phân hệ: mục menu đang chọn, thẻ nhấn */
     --color-module-hotel-soft: #E8F1F0;
-    --color-module-fnb-soft: #FFF7ED;
-    --color-module-spa-soft: #F7FEE7;
-    --color-module-hk-soft: #F5ECD6;
+    --color-module-fnb-soft: #FBEBDD;
+    --color-module-spa-soft: #EEF1E6;
+    --color-module-hk-soft: #E3F0EF;
     --surface-canvas: #FAF7EF;   /* Ngà pha trắng: nền làm việc cả ngày không chói */
     --surface-card: #FFFFFF;
     --surface-subtle: #F4EEDF;   /* Ngà */

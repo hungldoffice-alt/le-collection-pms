@@ -61,7 +61,7 @@ export default async function FleetPage(
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader
-        title="Đội xe và nhiên liệu"
+        title="Đội xe, nhiên liệu"
         description="Mỗi chuyến ghi công tơ mét đầu và cuối. Công tơ đầu cao hơn chuyến trước là km chạy không có chuyến; chuyến dài hơn tuyến chuẩn và tiêu hao vượt định mức được đánh dấu để kiểm tra."
         actions={<a className={ui.small} href={`/transfers?property=${pid}`}>Lịch đưa đón</a>}
       />

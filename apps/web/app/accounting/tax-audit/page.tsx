@@ -47,7 +47,8 @@ export default async function TaxAuditPage(props0: { searchParams: Promise<{ yea
     <div className="space-y-4">
       <Link href="/accounting" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Kế toán</Link>
       <PageHeader
-        title={`Đối chiếu thuế năm ${year}`}
+        title="Đối chiếu thuế năm"
+        meta={`Năm ${year}`}
         description="Doanh thu PMS đã qua kiểm toán đêm so với hoá đơn điện tử có mã trong năm, giải thích từng khoản chênh lệch thời điểm; tiền khách trả trước chưa phát sinh doanh thu tại 31/12; hoá đơn mua vào từ 5 triệu và các hoá đơn trả tiền mặt bị loại khỏi khấu trừ."
         actions={<ExportButtons href={`/accounting/export/tax-audit?${qs}`} csv />}
       />

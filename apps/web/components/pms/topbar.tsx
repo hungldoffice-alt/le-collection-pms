@@ -65,14 +65,14 @@ export function PropertySwitcher({ properties, current, chain, wanted = '' }: { 
     return (
       <span className={cn(btn, 'pointer-events-none min-w-0 max-w-[11rem] sm:max-w-[16rem]')} aria-label="Cơ sở làm việc">
         <span className={cn('size-2.5 shrink-0 rounded-full ring-2 ring-white', st.dot)} aria-hidden />
-        <span className="truncate">{st.short || cur.name}</span>
+        <span className="line-clamp-2 text-left text-xs leading-tight sm:line-clamp-1 sm:text-sm">{st.short || cur.name}</span>
       </span>
     );
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className={cn(btn, 'min-w-0 max-w-[11rem] border border-border bg-card sm:max-w-[16rem]', pending && 'opacity-60')} aria-label="Chọn cơ sở làm việc">
         {st ? <span className={cn('size-2.5 shrink-0 rounded-full ring-2 ring-white', st.dot)} aria-hidden /> : <Building2 className="size-4 shrink-0" />}
-        <span className="truncate">{cur ? propertyStyle(cur.id).short || cur.name : 'Tất cả cơ sở'}</span>
+        <span className="line-clamp-2 text-left text-xs leading-tight sm:line-clamp-1 sm:text-sm">{cur ? propertyStyle(cur.id).short || cur.name : 'Tất cả cơ sở'}</span>
         <ChevronDown className="size-3.5 shrink-0 opacity-70" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-64">

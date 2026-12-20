@@ -42,7 +42,7 @@ export default async function FnbPage(
 
   return (
     <div className="space-y-4">
-      <h1 className="sr-only">Nhà hàng, bar: mở bàn, gọi món</h1>
+      <h1 className="sr-only">Nhà hàng, bar</h1>
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/fnb?property=${id}`} />}
       <div className="flex flex-wrap items-center gap-2">
         {outlets.map((o) => (

@@ -34,7 +34,7 @@ export default async function QaPage(props0: { searchParams: Promise<{ property?
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader
-        title="Kiểm tra chất lượng, khắc phục"
+        title="Chất lượng, khắc phục"
         description={`Chấm theo bộ tiêu chuẩn thương hiệu chung cho mọi cơ sở (sảnh, phòng khách, cảnh quan, spa, nhà hàng, xưởng giặt), mỗi tiêu chí 0–100 điểm có trọng số và ảnh. Tiêu chí dưới ${ov.threshold} điểm tự thành phiếu khắc phục có hạn (nghiêm trọng 2 ngày, lớn 7 ngày, nhỏ 14 ngày); người khác người khắc phục kiểm lại mới đóng. Điểm kiểm và tỉ lệ khắc phục đúng hạn vào KPI quản lý cơ sở.`}
       />
       <section className="space-y-2">

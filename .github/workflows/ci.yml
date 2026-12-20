@@ -58,6 +58,8 @@ jobs:
         run: node scripts/check-console.mjs
       - name: Bản in cho khách lấy nhãn từ từ điển vi / en (Phase 84)
         run: node scripts/check-print-i18n.mjs
+      - name: Tên menu = tiêu đề trang, tối đa 24 ký tự, không trùng (sơ đồ menu 21/12)
+        run: node scripts/check-nav-titles.mjs
       - name: Phụ thuộc khai báo nhưng không dùng (Phase 72)
         run: node scripts/check-unused-deps.mjs
       - name: Biến môi trường mã nguồn đọc đều có trong deploy/.env.example (Phase 100)

@@ -39,12 +39,12 @@ export default {
         // Giữ tương thích các màn hình cũ: bg-brand, text-brand-fg, text-brand-gold
         brand: { DEFAULT: 'hsl(var(--primary))', fg: 'hsl(var(--primary-foreground))', gold: '#C9A24A', hover: 'var(--color-brand-primary-hover)', soft: 'var(--color-brand-primary-soft)', secondary: 'hsl(var(--brand-secondary))' },
         // Màu phân hệ: lưu trú, nhà hàng, spa (chấm màu, viền trái, biểu tượng menu)
-        module: { hotel: 'var(--color-module-hotel)', fnb: 'var(--color-module-fnb)', spa: 'var(--color-module-spa)', hk: 'var(--color-brand-secondary)', 'hotel-soft': 'var(--color-module-hotel-soft)', 'fnb-soft': 'var(--color-module-fnb-soft)', 'spa-soft': 'var(--color-module-spa-soft)', 'hk-soft': 'var(--color-module-hk-soft)' },
+        module: { hotel: 'var(--color-module-hotel)', fnb: 'var(--color-module-fnb)', spa: 'var(--color-module-spa)', hk: 'var(--color-module-hk)', 'fnb-base': 'var(--color-module-fnb-base)', 'spa-base': 'var(--color-module-spa-base)', 'hk-base': 'var(--color-module-hk-base)', 'hotel-soft': 'var(--color-module-hotel-soft)', 'fnb-soft': 'var(--color-module-fnb-soft)', 'spa-soft': 'var(--color-module-spa-soft)', 'hk-soft': 'var(--color-module-hk-soft)' },
         surface: { canvas: 'var(--surface-canvas)', card: 'var(--surface-card)', subtle: 'var(--surface-subtle)', glass: 'var(--surface-glass)' },
         status: { available: 'var(--status-available)', occupied: 'var(--status-occupied)', dirty: 'var(--status-dirty)', error: 'var(--status-error)' },
         // Nhận diện cơ sở theo quy chuẩn 1.0 (giữ nguyên ở 2.0): Garden + Lodge Xanh rừng #163626 (phân biệt bằng tên), Boutique + Villa Jardin San hô #F2795B,
         // Harmony San hô nhấn #D9603F. Chữ nhỏ màu san hô dùng San hô trầm #A8442C (coral-deep). Dùng cho chấm màu, viền trái thẻ, chip lọc
-        property: { boutique: '#F2795B', garden: '#163626', lodge: '#163626', jardin: '#F2795B', harmony: '#D9603F', 'coral-deep': '#A8442C', p6: '#1D5FA8', p7: '#B0640C', p8: '#0F7A86', p9: '#8E2F52', p10: '#56751A', p11: '#7A3E2C' },
+        property: { boutique: '#F2795B', garden: '#163626', lodge: '#163626', jardin: '#F2795B', 'jardin-text': '#A8442C', 'jardin-soft': '#FDE6DE', harmony: '#D9603F', 'coral-deep': '#A8442C', p6: '#1D5FA8', p7: '#B0640C', p8: '#0F7A86', p9: '#8E2F52', p10: '#56751A', p11: '#7A3E2C' },
         // Bảng màu phụ quy chuẩn 2.0 (biểu đồ, ô thông tin, tối đa 20% bề mặt): Cát, Biển, Rêu, Hoàng hôn, Đá
         accent2: { sand: '#E8DCC6', sea: '#4F8F8C', moss: '#6F7F4E', sunset: '#E59A62', stone: '#8C8578' },
         // Trạng thái phòng (housekeeping, tape chart)

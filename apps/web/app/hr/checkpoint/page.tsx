@@ -13,7 +13,7 @@ export default async function CheckpointPage(props0: { searchParams: Promise<{ p
   const pid = mine.find((p) => p.id === (searchParams.pid ?? searchParams.property))?.id ?? mine[0].id;
   return (
     <div className="mx-auto max-w-xl space-y-4">
-      <PageHeader title={`Mã chấm công · ${mine.find((p) => p.id === pid)?.name ?? pid}`} description="Để màn hình này mở tại quầy hoặc phòng nhân viên. Mã đổi mỗi phút và chỉ dùng được ở cơ sở này; chụp gửi người ở nhà thì sau hai phút mã đã hết hạn." />
+      <PageHeader title="Màn hình chấm công" meta={mine.find((p) => p.id === pid)?.name ?? pid} description="Để màn hình này mở tại quầy hoặc phòng nhân viên. Mã đổi mỗi phút và chỉ dùng được ở cơ sở này; chụp gửi người ở nhà thì sau hai phút mã đã hết hạn." />
       <form className="flex items-center gap-2 text-sm">
         <select name="pid" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <button className="rounded-md border border-border px-2 py-1">Đổi cơ sở</button>

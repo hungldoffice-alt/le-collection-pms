@@ -30,7 +30,7 @@ export default async function LicensesPage(props0: { searchParams: Promise<{ all
   const open = docs.flatMap((d) => d.alerts.filter((a) => !a.ackAt && d.isActive).map((a) => ({ a, d })));
   return (
     <div className="max-w-6xl space-y-6">
-      <PageHeader title="Giấy phép, bảo hiểm, tài sản số" description="Giấy phép PCCC, an ninh trật tự, an toàn thực phẩm, xét nghiệm nước, bảo hiểm, hợp đồng bảo trì của từng cơ sở và tài sản số của công ty (tên miền, chữ ký số, SSL, thuê bao OTA, email). Giấy phép báo trước 60, 30, 7 ngày; tài sản số báo trước 45 và 15 ngày; báo cả khi đã hết hạn." />
+      <PageHeader title="Giấy phép, bảo hiểm" description="Giấy phép PCCC, an ninh trật tự, an toàn thực phẩm, xét nghiệm nước, bảo hiểm, hợp đồng bảo trì của từng cơ sở và tài sản số của công ty (tên miền, chữ ký số, SSL, thuê bao OTA, email). Giấy phép báo trước 60, 30, 7 ngày; tài sản số báo trước 45 và 15 ngày; báo cả khi đã hết hạn." />
       {open.length > 0 && (
         <section className="space-y-2 rounded-lg border border-warning p-3 text-sm">
           <h2 className="font-medium">Cần xử lý ({open.length})</h2>

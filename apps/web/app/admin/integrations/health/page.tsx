@@ -41,7 +41,7 @@ export default async function IntegrationHealthPage() {
   return (
     <div className="max-w-6xl space-y-5">
       <PageHeader
-        title="Sức khoẻ kết nối ngoài"
+        title="Sức khoẻ kết nối"
         description={`Hoá đơn điện tử, webhook gửi đi, cổng báo có VietQR, khoá thông minh, khai báo lưu trú, kênh OTA. Trễ quá ${d.limits.lagMinutes} phút thì máy tự chạy lại hàng đợi (tối đa ${d.limits.resyncMax} việc mỗi lần); ngừng quá ${d.limits.escalateMinutes} phút thì báo quản trị chuỗi.`}
         meta={`Cập nhật ${fmtDateTime(d.at)}`}
         actions={<CheckButton />}

@@ -28,7 +28,7 @@ export default async function FctPage(props0: { searchParams: Promise<{ month?: 
   return (
     <div className="space-y-4">
       <Link href="/accounting" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Kế toán</Link>
-      <PageHeader title="Thuế nhà thầu nước ngoài" description="Hoa hồng trả cho OTA nước ngoài (không có pháp nhân tại Việt Nam) chịu thuế nhà thầu: VAT 5% (Nợ 1331 / Có 33311) và TNDN 5% (Nợ 6417 / Có 3338). Khi gộp thuế, cơ sở tính = hoa hồng ÷ (1 − tỷ lệ). Hệ thống ghi tự động khi trích hoa hồng hoặc ghi hoá đơn; bảng dưới dùng để lập tờ khai 01/NTNN." />
+      <PageHeader title="Thuế nhà thầu" description="Hoa hồng trả cho OTA nước ngoài (không có pháp nhân tại Việt Nam) chịu thuế nhà thầu: VAT 5% (Nợ 1331 / Có 33311) và TNDN 5% (Nợ 6417 / Có 3338). Khi gộp thuế, cơ sở tính = hoa hồng ÷ (1 − tỷ lệ). Hệ thống ghi tự động khi trích hoa hồng hoặc ghi hoá đơn; bảng dưới dùng để lập tờ khai 01/NTNN." />
       <div className="flex items-center gap-2 text-sm">
         <Link className="rounded-md border border-border px-3 py-1" href={`/accounting/fct?month=${prev}`}>Tháng {label(prev)}</Link>
         <span className="font-medium">Tháng {label(month)}</span>
