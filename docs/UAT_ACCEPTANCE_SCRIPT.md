@@ -19,7 +19,7 @@ Ký hiệu cột "Kỳ vọng" là điều phải thấy; nếu hệ thống cho
 | A7 | Ghi sự cố trong kỳ ở (hỏng đồ) rồi trả phòng | Trả phòng bị chặn tới khi xử lý / xác nhận sự cố | |
 | A8 | Trả phòng, thanh toán đủ, xuất hoá đơn | Folio về 0, đóng; hoá đơn điện tử đúng tiền, đúng thuế suất | |
 | A9 | Huỷ một khoản thu đã ghi | Bắt nhập lý do ≥ 10 ký tự; dòng đảo âm; nhật ký có người, giờ, lý do | |
-| A10 | Đặt phòng online trên /book, không chuyển khoản trong 20 phút | Đặt phòng tự huỷ, phòng trả lại để bán | |
+| A10 | Đặt phòng online trên /book, không chuyển khoản trong 15 phút | Đặt phòng tự huỷ, phòng trả lại để bán | |
 | A11 | Khách trả ngoại tệ bằng thẻ | Nhập số VND thực nhận; chênh lệch nhỏ khép bằng "Khép chênh lệch tỷ giá" | |
 
 ## B. Buồng phòng

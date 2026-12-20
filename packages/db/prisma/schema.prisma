@@ -81,13 +81,14 @@ model Property {
 
   assets Asset[]
 
-  readinessItems PropertyReadinessItem[]
-  rampStages     PropertyRampStage[]
-  hiringPlans    PreopeningHiringPlan[]
-  winbackSetting WinbackSetting?
-  aiSetting      AiSetting?
-  hkSetting      HousekeepingSetting?
-  aiUsageLogs    AiUsageLog[]
+  readinessItems  PropertyReadinessItem[]
+  rampStages      PropertyRampStage[]
+  hiringPlans     PreopeningHiringPlan[]
+  winbackSetting  WinbackSetting?
+  aiSetting       AiSetting?
+  hkSetting       HousekeepingSetting?
+  aiUsageLogs     AiUsageLog[]
+  paymentAccounts PaymentAccount[]
 
   @@map("properties")
 }
@@ -394,6 +395,7 @@ model Reservation {
   guestReviews        GuestReview[]
   packageEntitlements PackageEntitlement[]
   folioRoutingRules   FolioRoutingRule[]
+  amounts             ReservationAmount?
 
   @@index([propertyId, checkIn])
   @@index([propertyId, status, checkIn, checkOut])
@@ -977,24 +979,29 @@ enum PaymentRequestStatus {
 
 /// Yêu cầu thanh toán VietQR động: mỗi lần tạo mã QR có một payment_ref in vào nội dung chuyển khoản.
 model PaymentRequest {
-  id           String               @id @default(uuid()) @db.Uuid
-  paymentRef   String               @unique @map("payment_ref")
-  folioId      String               @map("folio_id") @db.Uuid
-  propertyId   String               @map("property_id")
-  amount       BigInt
-  received     BigInt               @default(0)
-  status       PaymentRequestStatus @default(PENDING)
-  bankBin      String               @map("bank_bin")
-  accountNo    String               @map("account_no")
-  accountName  String               @map("account_name")
-  qrPayload    String               @map("qr_payload")
-  expiresAt    DateTime             @map("expires_at")
-  paidAt       DateTime?            @map("paid_at")
-  createdAt    DateTime             @default(now()) @map("created_at")
-  createdBy    String?              @map("created_by")
-  transactions BankTransaction[]
+  id               String               @id @default(uuid()) @db.Uuid
+  paymentRef       String               @unique @map("payment_ref")
+  folioId          String               @map("folio_id") @db.Uuid
+  propertyId       String               @map("property_id")
+  amount           BigInt
+  received         BigInt               @default(0)
+  status           PaymentRequestStatus @default(PENDING)
+  bankBin          String               @map("bank_bin")
+  accountNo        String               @map("account_no")
+  accountName      String               @map("account_name")
+  qrPayload        String               @map("qr_payload")
+  expiresAt        DateTime             @map("expires_at")
+  paidAt           DateTime?            @map("paid_at")
+  createdAt        DateTime             @default(now()) @map("created_at")
+  createdBy        String?              @map("created_by")
+  /// 20/12/2026: tài khoản nhận tiền đã dùng (VCB, BIDV…); trống = cấu hình cũ VIETQR_* / pháp nhân
+  paymentAccountId String?              @map("payment_account_id") @db.Uuid
+  bankCode         String?              @map("bank_code")
+  paymentAccount   PaymentAccount?      @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
+  transactions     BankTransaction[]
 
   @@index([folioId])
+  @@index([paymentAccountId])
   @@map("payment_requests")
 }
 
@@ -1022,9 +1029,75 @@ model BankTransaction {
   receivedAt       DateTime              @default(now()) @map("received_at")
   paymentRequest   PaymentRequest?       @relation(fields: [paymentRequestId], references: [id])
 
+  webhookLogs PaymentWebhookLog[]
+
   @@unique([provider, providerTxnId])
   @@index([status])
   @@map("bank_transactions")
+}
+
+/// 20/12/2026: tài khoản nhận VietQR theo ngân hàng. memo_prefix in đầu nội dung chuyển khoản (LCVCB…, LCBIDV…)
+/// để biết tiền vào tài khoản nào và tách mã thanh toán → folio → đặt phòng. property_id trống = dùng cho cả chuỗi.
+model PaymentAccount {
+  id              String           @id @default(uuid()) @db.Uuid
+  bankCode        String           @map("bank_code") // VCB, BIDV, MB…
+  bankBin         String           @map("bank_bin") // VCB 970436, BIDV 970418
+  accountNo       String           @map("account_no")
+  accountName     String           @map("account_name")
+  memoPrefix      String           @unique @map("memo_prefix")
+  propertyId      String?          @map("property_id")
+  isDefault       Boolean          @default(false) @map("is_default")
+  isActive        Boolean          @default(true) @map("is_active")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  createdBy       String?          @map("created_by")
+  property        Property?        @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  paymentRequests PaymentRequest[]
+
+  @@unique([bankCode, accountNo])
+  @@index([propertyId])
+  @@map("payment_accounts")
+}
+
+/// 20/12/2026: nhật ký webhook ngân hàng, mỗi giao dịch ngân hàng một dòng. UNIQUE(bank_code, bank_transaction_id)
+/// chặn gạch nợ hai lần, kể cả khi hai nhà cung cấp (SePay, Casso) cùng báo một giao dịch. Payload gốc không sửa, không xoá.
+model PaymentWebhookLog {
+  id                String           @id @default(uuid()) @db.Uuid
+  provider          String
+  bankCode          String           @map("bank_code")
+  bankTransactionId String           @map("bank_transaction_id")
+  amount            BigInt
+  paymentRef        String?          @map("payment_ref")
+  bookingCode       String?          @map("booking_code")
+  /// PROCESSING | MATCHED | MATCHED_PARTIAL | MATCHED_OVERPAID | LATE_AFTER_HOLD | UNMATCHED | IGNORED
+  outcome           String           @default("PROCESSING")
+  bankTxId          String?          @map("bank_tx_id") @db.Uuid
+  payload           Json
+  attempts          Int              @default(1)
+  firstReceivedAt   DateTime         @default(now()) @map("first_received_at")
+  lastReceivedAt    DateTime         @default(now()) @map("last_received_at")
+  bankTx            BankTransaction? @relation(fields: [bankTxId], references: [id], onDelete: Restrict)
+
+  @@unique([bankCode, bankTransactionId])
+  @@index([bookingCode])
+  @@index([bankTxId])
+  @@map("payment_webhook_logs")
+}
+
+/// 20/12/2026: tổng tiền đặt phòng tách tiền thuần / phí phục vụ / VAT / thuế khác, do trigger cộng từ mọi dòng folio
+/// của đặt phòng (chỉ đọc từ ứng dụng). vat8/vat10 = doanh thu chịu thuế (thuần + phí phục vụ) theo từng thuế suất.
+model ReservationAmount {
+  reservationId    String      @id @map("reservation_id") @db.Uuid
+  subtotalVnd      BigInt      @default(0) @map("subtotal_vnd")
+  serviceChargeVnd BigInt      @default(0) @map("service_charge_vnd")
+  vatVnd           BigInt      @default(0) @map("vat_vnd")
+  otherTaxVnd      BigInt      @default(0) @map("other_tax_vnd")
+  totalVnd         BigInt      @default(0) @map("total_vnd")
+  vat8NetVnd       BigInt      @default(0) @map("vat_8_net_vnd")
+  vat10NetVnd      BigInt      @default(0) @map("vat_10_net_vnd")
+  updatedAt        DateTime    @default(now()) @map("updated_at")
+  reservation      Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+
+  @@map("reservation_amounts")
 }
 
 // ---------------------------------------------------------------- Người dùng, phân quyền
@@ -2627,28 +2700,33 @@ enum PromotionKind {
 /// Mã khuyến mãi áp vào giá phòng từng đêm (Phase 33). Không cộng dồn (stackable = false) thì không dùng chung với mã khác;
 /// thứ tự áp theo priority nhỏ trước. Giá sau khuyến mãi không bao giờ thấp hơn giá sàn của hạng phòng.
 model RatePromotion {
-  id              String            @id @default(uuid()) @db.Uuid
-  propertyId      String            @map("property_id")
-  code            String
-  name            String
-  kind            PromotionKind
-  valueBp         Int               @default(0) @map("value_bp") // PERCENT: 1000 = 10%
-  amount          BigInt            @default(0) // AMOUNT: VND mỗi đêm
-  stackable       Boolean           @default(false)
-  priority        Int               @default(100)
-  stayFrom        DateTime?         @map("stay_from") @db.Date
-  stayTo          DateTime?         @map("stay_to") @db.Date
-  minNights       Int               @default(1) @map("min_nights")
+  id                    String            @id @default(uuid()) @db.Uuid
+  propertyId            String            @map("property_id")
+  code                  String
+  name                  String
+  kind                  PromotionKind
+  valueBp               Int               @default(0) @map("value_bp") // PERCENT: 1000 = 10%
+  amount                BigInt            @default(0) // AMOUNT: VND mỗi đêm
+  stackable             Boolean           @default(false)
+  priority              Int               @default(100)
+  stayFrom              DateTime?         @map("stay_from") @db.Date
+  stayTo                DateTime?         @map("stay_to") @db.Date
+  minNights             Int               @default(1) @map("min_nights")
   /// Phase 157: UNLIMITED | ONCE_PER_GUEST | FIRST_STAY (đối chiếu số giấy tờ / số điện thoại trên mọi lần ở)
-  redemptionRule  String            @default("UNLIMITED") @map("redemption_rule")
-  isActive        Boolean           @default(true) @map("is_active")
-  archivedAt      DateTime?         @map("archived_at")
-  createdAt       DateTime          @default(now()) @map("created_at")
-  createdBy       String?           @map("created_by")
-  property        Property          @relation(fields: [propertyId], references: [id])
-  redemptions     PromoRedemption[]
-  winbackSettings WinbackSetting[]
-  winbackOffers   WinbackOffer[]
+  redemptionRule        String            @default("UNLIMITED") @map("redemption_rule")
+  /// 20/12/2026: khoảng thời gian được nhập mã (khác stayFrom/stayTo là ngày ở); trống = không giới hạn
+  validFrom             DateTime?         @map("valid_from")
+  validTo               DateTime?         @map("valid_to")
+  /// 20/12/2026: các cơ sở khác cũng dùng được mã (cơ sở tạo mã luôn dùng được)
+  applicablePropertyIds String[]          @default([]) @map("applicable_property_ids")
+  isActive              Boolean           @default(true) @map("is_active")
+  archivedAt            DateTime?         @map("archived_at")
+  createdAt             DateTime          @default(now()) @map("created_at")
+  createdBy             String?           @map("created_by")
+  property              Property          @relation(fields: [propertyId], references: [id])
+  redemptions           PromoRedemption[]
+  winbackSettings       WinbackSetting[]
+  winbackOffers         WinbackOffer[]
 
   @@unique([propertyId, code])
   @@map("rate_promotions")

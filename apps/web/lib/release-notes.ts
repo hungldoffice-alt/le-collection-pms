@@ -26,6 +26,18 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12-82',
+    date: '2026-12-20',
+    title: 'VietQR Vietcombank, BIDV và khuyến mãi nhiều cơ sở',
+    prs: 'Đồng bộ kiến trúc',
+    items: [
+      { kind: 'Mới', text: 'Nhận chuyển khoản VietQR vào tài khoản Vietcombank hoặc BIDV. Nội dung chuyển khoản bắt đầu bằng LCVCB hoặc LCBIDV để hệ thống biết tiền vào tài khoản nào và tự gạch nợ đúng đặt phòng.', roles: [FO, AC, MG] },
+      { kind: 'Mới', text: 'Mỗi giao dịch ngân hàng chỉ được gạch nợ một lần, kể cả khi ngân hàng gửi báo có nhiều lần. Kế toán xem nhật ký báo có theo mã đặt phòng.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Mã khuyến mãi có hạn nhập mã (từ ngày, đến hết ngày) và áp được cho nhiều cơ sở cùng lúc.', roles: [MG, SA, FO] },
+      { kind: 'Thay đổi', text: 'Đặt phòng online chờ chuyển khoản giữ phòng 15 phút (trước đây 20 phút). Tiền về sau khi đã tự huỷ vẫn ghi vào folio và báo lễ tân để khôi phục hoặc hoàn tiền.', roles: [FO, MG] },
+    ],
+  },
+  {
     id: '2026-12-12-81',
     date: '2026-12-15',
     title: 'Quản trị website ngay trong PMS',

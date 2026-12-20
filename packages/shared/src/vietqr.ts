@@ -53,19 +53,47 @@ export function buildVietQr(a: { bankBin: string; accountNo: string; amount?: bi
 
 /** Mã thanh toán in vào nội dung chuyển khoản: "LC" + 8 ký tự, không có chữ dễ nhầm (0/O, 1/I). */
 export const PAYMENT_REF_RE = /LC[2-9A-HJ-NP-Z]{8}/;
-export function newPaymentRef(rand: (n: number) => number = (n) => Math.floor(Math.random() * n)): string {
-  const A = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-  let s = 'LC';
-  for (let i = 0; i < 8; i++) s += A[rand(A.length)];
+const REF_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const REF_BODY = '[2-9A-HJ-NP-Z]{8}';
+
+/** Tiền tố nội dung chuyển khoản theo tài khoản nhận (20/12/2026): LC + 2-6 chữ, ví dụ LCVCB, LCBIDV. */
+export const MEMO_PREFIX_RE = /^LC[A-Z]{2,6}$/;
+/** Ngân hàng nhận VietQR đã cấu hình sẵn tiền tố mặc định */
+export const BANK_MEMO_PREFIX = { VCB: 'LCVCB', BIDV: 'LCBIDV' } as const;
+
+/**
+ * Sinh mã thanh toán. Không truyền tiền tố: "LC" + 8 ký tự (cách cũ, tài khoản trong VIETQR_*).
+ * Có tiền tố của tài khoản nhận: "LCVCB" + 8 ký tự, "LCBIDV" + 8 ký tự.
+ */
+export function newPaymentRef(rand: (n: number) => number = (n) => Math.floor(Math.random() * n), prefix = 'LC'): string {
+  if (prefix !== 'LC' && !MEMO_PREFIX_RE.test(prefix)) throw new RangeError(`Tiền tố ${prefix} không hợp lệ`);
+  let s = prefix;
+  for (let i = 0; i < 8; i++) s += REF_ALPHABET[rand(REF_ALPHABET.length)];
   return s;
 }
 
-/** Tìm mã thanh toán trong nội dung chuyển khoản (ngân hàng có thể chèn tiền tố, đổi hoa thường, thêm dấu cách). */
-export function findPaymentRef(content: string): string | null {
-  const m = content.toUpperCase().replace(/[^A-Z0-9]/g, ' ').match(new RegExp(PAYMENT_REF_RE.source));
-  if (m) return m[0];
-  const compact = content.toUpperCase().replace(/[^A-Z0-9]/g, '').match(new RegExp(PAYMENT_REF_RE.source));
-  return compact ? compact[0] : null;
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Tìm mã thanh toán trong nội dung chuyển khoản (ngân hàng có thể chèn tiền tố, đổi hoa thường, thêm dấu cách).
+ * prefixes: tiền tố của các tài khoản nhận đang dùng (LCVCB, LCBIDV…): thử tiền tố dài trước, cuối cùng mới đến "LC" cũ.
+ */
+export function findPaymentRef(content: string, prefixes: readonly string[] = []): string | null {
+  const known = [...new Set(prefixes.map((p) => p.toUpperCase()).filter((p) => MEMO_PREFIX_RE.test(p)))].sort((a, b) => b.length - a.length);
+  const res = [...known.map((p) => new RegExp(`${escapeRe(p)}${REF_BODY}`)), new RegExp(PAYMENT_REF_RE.source)];
+  const spaced = content.toUpperCase().replace(/[^A-Z0-9]/g, ' ');
+  const compact = content.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  for (const re of res) {
+    const m = spaced.match(re) ?? compact.match(re);
+    if (m) return m[0];
+  }
+  return null;
+}
+
+/** Tiền tố (trong danh sách) mà mã thanh toán bắt đầu bằng; null = mã kiểu cũ "LC" + 8 ký tự */
+export function paymentRefPrefix(ref: string, prefixes: readonly string[]): string | null {
+  const hit = [...prefixes].sort((a, b) => b.length - a.length).find((p) => ref.startsWith(p) && ref.length === p.length + 8);
+  return hit ?? null;
 }
 
 export type VietQrMatch = 'MATCHED_FULL' | 'MATCHED_OVERPAID' | 'MATCHED_PARTIAL';

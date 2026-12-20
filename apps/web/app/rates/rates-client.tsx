@@ -79,8 +79,8 @@ export function PlanToggle({ id, active, others = [] }: { id: string; active: bo
   );
 }
 
-export function PromotionForm({ propertyId }: { propertyId: string }) {
-  const empty = { code: '', name: '', kind: 'PERCENT', pct: '', amount: '', stackable: false, priority: '100', stayFrom: '', stayTo: '', minNights: '1', redemptionRule: 'UNLIMITED' };
+export function PromotionForm({ propertyId, others = [] }: { propertyId: string; others?: { id: string; name: string }[] }) {
+  const empty = { code: '', name: '', kind: 'PERCENT', pct: '', amount: '', stackable: false, priority: '100', stayFrom: '', stayTo: '', minNights: '1', redemptionRule: 'UNLIMITED', validFrom: '', validTo: '', also: [] as string[] };
   const [f, setF] = useState(empty);
   const { act, pending, note } = useAct();
   const ok = /^[A-Z0-9_-]{2,20}$/.test(f.code) && f.name.trim().length >= 2 && (f.kind === 'PERCENT' ? Number(f.pct) > 0 && Number(f.pct) <= 100 : /^\d+$/.test(f.amount) && f.amount !== '0');
@@ -107,10 +107,24 @@ export function PromotionForm({ propertyId }: { propertyId: string }) {
         <label className="text-xs text-muted-foreground">Đến<DateInput className={ui.input} min={f.stayFrom || undefined} value={f.stayTo} onChange={(e) => setF({ ...f, stayTo: e.target.value })} /></label>
       </div>
       <label className="block text-xs text-muted-foreground">Số đêm tối thiểu<input className={ui.input} inputMode="numeric" value={f.minNights} onChange={(e) => setF({ ...f, minNights: digits(e.target.value) })} /></label>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-xs text-muted-foreground">Được nhập mã từ<DateInput className={ui.input} value={f.validFrom} onChange={(e) => setF({ ...f, validFrom: e.target.value })} /></label>
+        <label className="text-xs text-muted-foreground">Đến hết ngày<DateInput className={ui.input} min={f.validFrom || undefined} value={f.validTo} onChange={(e) => setF({ ...f, validTo: e.target.value })} /></label>
+      </div>
+      {others.length > 0 && (
+        <fieldset className="space-y-1 text-xs text-muted-foreground">
+          <legend>Áp thêm cho cơ sở khác</legend>
+          {others.map((o) => (
+            <label key={o.id} className="flex items-center gap-2"><input type="checkbox" className="size-4" checked={f.also.includes(o.id)} onChange={(e) => setF({ ...f, also: e.target.checked ? [...f.also, o.id] : f.also.filter((x) => x !== o.id) })} />{o.name}</label>
+          ))}
+        </fieldset>
+      )}
       <button className={cn(ui.primary, 'w-full')} disabled={pending || !ok} onClick={() => act(() => createPromotion(propertyId, {
         code: f.code, name: f.name.trim(), kind: f.kind, stackable: f.stackable, priority: Number(f.priority || 100), minNights: Number(f.minNights || 1), redemptionRule: f.redemptionRule,
         ...(f.kind === 'PERCENT' ? { valueBp: Math.round(Number(f.pct) * 100) } : { amount: f.amount }),
         ...(f.stayFrom ? { stayFrom: f.stayFrom } : {}), ...(f.stayTo ? { stayTo: f.stayTo } : {}),
+        ...(f.validFrom ? { validFrom: `${f.validFrom}T00:00:00+07:00` } : {}), ...(f.validTo ? { validTo: `${f.validTo}T23:59:59+07:00` } : {}),
+        ...(f.also.length ? { applicablePropertyIds: f.also } : {}),
       }), 'Đã thêm mã khuyến mãi', () => setF(empty))}>Thêm mã</button>
       <p className="text-2xs text-muted-foreground">Giá sau khuyến mãi không thấp hơn giá sàn của hạng phòng. Bán dưới sàn phải nhập giá tay và quản lý duyệt.</p>
       {note}

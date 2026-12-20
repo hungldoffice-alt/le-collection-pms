@@ -7,17 +7,22 @@ export type ResolvedPromo = PromoRule & { id: string; name: string; redemptionRu
 /**
  * Tìm và kiểm tra mã khuyến mãi cho một kỳ ở (Phase 33): mã phải đang dùng, đúng cơ sở, mọi đêm nằm trong khoảng áp dụng,
  * đủ số đêm tối thiểu, và bộ mã dùng chung được (mã không cộng dồn chỉ dùng một mình).
+ * 20/12/2026: mã còn trong hạn dùng (valid_from..valid_to) và áp được ở cơ sở khác nếu có trong applicable_property_ids.
  */
-export async function resolvePromotions(tx: Tx, propertyId: string, codes: string[] | undefined, nights: IsoDate[]): Promise<ResolvedPromo[]> {
+export async function resolvePromotions(tx: Tx, propertyId: string, codes: string[] | undefined, nights: IsoDate[], at?: Date): Promise<ResolvedPromo[]> {
   const want = (codes ?? []).map((c) => c.trim().toUpperCase()).filter(Boolean);
   if (!want.length) return [];
   const dupe = promoStackingError(want.map((code) => ({ code, stackable: true })));
   if (dupe) throw new BadRequestException(dupe);
-  const rows = await tx.ratePromotion.findMany({ where: { propertyId, code: { in: want } } });
+  // 20/12/2026: mã của chính cơ sở trước, rồi mã cơ sở khác cho phép áp ở đây (applicable_property_ids)
+  const rows = await tx.ratePromotion.findMany({ where: { code: { in: want }, OR: [{ propertyId }, { applicablePropertyIds: { has: propertyId } }] } });
+  const now = at ?? new Date();
   const out: ResolvedPromo[] = [];
   for (const code of want) {
-    const p = rows.find((r) => r.code === code);
+    const same = rows.filter((r) => r.code === code);
+    const p = same.find((r) => r.propertyId === propertyId) ?? same.find((r) => r.isActive) ?? same[0];
     if (!p || !p.isActive) throw new BadRequestException(`Mã khuyến mãi ${code} không có hoặc đã ngừng`);
+    if ((p.validFrom && now < p.validFrom) || (p.validTo && now > p.validTo)) throw new BadRequestException(`Mã ${code} chưa đến hạn hoặc đã hết hạn dùng`);
     const from = p.stayFrom ? fromDbDate(p.stayFrom) : null;
     const to = p.stayTo ? fromDbDate(p.stayTo) : null;
     if (nights.some((n) => (from && n < from) || (to && n > to))) throw new BadRequestException(`Mã ${code} chỉ áp cho đêm ở ${from ?? '…'} đến ${to ?? '…'}`);
