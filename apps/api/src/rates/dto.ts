@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { MealPlan } from '@lc/db';
 import { POSTABLE_DEPARTMENTS, PROMO_REDEMPTION_RULES, type PromoRedemptionRule } from '@lc/shared';
 
@@ -76,6 +76,11 @@ export class PromotionDto {
   @IsOptional() @IsInt() @Min(1) @Max(60) minNights?: number;
   /** Phase 157: UNLIMITED | ONCE_PER_GUEST | FIRST_STAY */
   @IsOptional() @IsIn(PROMO_REDEMPTION_RULES) redemptionRule?: PromoRedemptionRule;
+  /** 20/12/2026: khoảng thời gian được nhập mã (ISO, vd 2027-01-01T00:00:00+07:00); khác stayFrom/stayTo là ngày ở */
+  @IsOptional() @IsISO8601() validFrom?: string;
+  @IsOptional() @IsISO8601() validTo?: string;
+  /** 20/12/2026: các cơ sở khác cũng dùng được mã (vd LE_GARDEN, LE_JARDIN) */
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @Matches(/^[A-Z][A-Z0-9_]{2,29}$/, { each: true }) applicablePropertyIds?: string[];
 }
 export class UpdatePromotionDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(100) name?: string;
@@ -88,6 +93,10 @@ export class UpdatePromotionDto {
   @IsOptional() @IsInt() @Min(1) @Max(60) minNights?: number;
   @IsOptional() @IsBoolean() isActive?: boolean;
   @IsOptional() @IsIn(PROMO_REDEMPTION_RULES) redemptionRule?: PromoRedemptionRule;
+  /** chuỗi rỗng = bỏ giới hạn */
+  @IsOptional() @Matches(/^(\d{4}-\d{2}-\d{2}T[0-9:.]+(Z|[+-]\d{2}:\d{2}))?$/) validFrom?: string;
+  @IsOptional() @Matches(/^(\d{4}-\d{2}-\d{2}T[0-9:.]+(Z|[+-]\d{2}:\d{2}))?$/) validTo?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @Matches(/^[A-Z][A-Z0-9_]{2,29}$/, { each: true }) applicablePropertyIds?: string[];
 }
 export class ExchangeRateDto {
   @IsIn(FX_CURRENCIES) currency!: string;

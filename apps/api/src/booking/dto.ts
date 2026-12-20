@@ -1,16 +1,20 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
+import { normalizePropertyCode } from '@lc/shared';
 import { IsBoolean, IsEmail, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Mã cơ sở từ website: chấp nhận mã cũ (GARDEN, HOTEL…) và đổi sang LE_* */
+const PropertyCodeIn = () => Transform(({ value }) => (typeof value === 'string' ? normalizePropertyCode(value) : value));
+
 export class AvailabilityQuery {
-  @IsString() propertyId: string;
+  @PropertyCodeIn() @IsString() propertyId: string;
   @Matches(DATE) checkIn: string;
   @Matches(DATE) checkOut: string;
 }
 
 export class CreateHoldDto {
-  @IsString() propertyId: string;
+  @PropertyCodeIn() @IsString() propertyId: string;
   @IsUUID() roomTypeId: string;
   @Matches(DATE) checkIn: string;
   @Matches(DATE) checkOut: string;

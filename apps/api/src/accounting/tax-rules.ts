@@ -1,3 +1,4 @@
+import { defaultVatBpOn } from '../common/vat-default';
 import { BadRequestException, Body, ConflictException, Controller, Get, Injectable, NotFoundException, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 import { Prisma, type ChargeTaxRule } from '@lc/db';
@@ -145,7 +146,7 @@ export class TaxRulesService {
     if (!p) throw new NotFoundException('Không có cơ sở');
     const on = q.on ?? fromDbDate(p.businessDate);
     const rule = await resolveTaxRuleTx(this.prisma, p.id, q.department, on);
-    const s = splitByRule(BigInt(q.gross), Number(q.quantity ?? 1), rule, { propertyScBp: p.serviceChargeBp, defaultVatBp: p.defaultVatBp, department: DEPARTMENTS[q.department] });
+    const s = splitByRule(BigInt(q.gross), Number(q.quantity ?? 1), rule, { propertyScBp: p.serviceChargeBp, defaultVatBp: defaultVatBpOn(p.defaultVatBp, on), department: DEPARTMENTS[q.department] });
     return { on, rule: rule ? view(rule) : null, split: s };
   }
 }

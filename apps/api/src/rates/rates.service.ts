@@ -93,7 +93,8 @@ export class RatesService {
   // ------------------------------------------------------------ khuyến mãi (Phase 33)
 
   promotions(propertyId: string, all = false) {
-    return this.prisma.ratePromotion.findMany({ where: { propertyId, ...(all ? {} : { isActive: true }) }, orderBy: [{ isActive: 'desc' }, { priority: 'asc' }, { code: 'asc' }] });
+    // 20/12/2026: kèm mã của cơ sở khác được áp cho cơ sở này
+    return this.prisma.ratePromotion.findMany({ where: { OR: [{ propertyId }, { applicablePropertyIds: { has: propertyId } }], ...(all ? {} : { isActive: true }) }, orderBy: [{ isActive: 'desc' }, { priority: 'asc' }, { code: 'asc' }] });
   }
 
   private promoValue(kind: 'PERCENT' | 'AMOUNT', valueBp?: number, amount?: string) {
@@ -105,14 +106,31 @@ export class RatesService {
     return { valueBp: 0, amount: BigInt(amount) };
   }
 
+  /** 20/12/2026: mã dùng ở nhiều cơ sở: người tạo / sửa phải có quyền giá ở mọi cơ sở được áp; cơ sở phải có thật */
+  private async promoScope(u: AuthUser, ownerId: string, ids: string[] | undefined) {
+    const list = [...new Set((ids ?? []).filter((x) => x !== ownerId))];
+    for (const id of list) this.assert(u, id, RATE_ROLES, 'áp khuyến mãi');
+    if (list.length && (await this.prisma.property.count({ where: { id: { in: list } } })) !== list.length) throw new BadRequestException('Có cơ sở áp dụng không tồn tại');
+    return list;
+  }
+
+  private promoWindow(from?: string | null, to?: string | null) {
+    const f = from ? new Date(from) : null;
+    const t = to ? new Date(to) : null;
+    if (f && t && t <= f) throw new BadRequestException('Hạn dùng mã: thời điểm kết thúc phải sau thời điểm bắt đầu');
+    return { validFrom: f, validTo: t };
+  }
+
   async createPromotion(propertyId: string, dto: PromotionDto, u: AuthUser) {
     this.assert(u, propertyId, RATE_ROLES, 'tạo khuyến mãi');
     if (dto.stayFrom && dto.stayTo && dto.stayTo < dto.stayFrom) throw new BadRequestException('Đến ngày phải sau từ ngày');
+    const applicablePropertyIds = await this.promoScope(u, propertyId, dto.applicablePropertyIds);
+    const window = this.promoWindow(dto.validFrom, dto.validTo);
     const code = dto.code.toUpperCase();
     if (await this.prisma.ratePromotion.findUnique({ where: { propertyId_code: { propertyId, code } } })) throw new ConflictException(`Mã khuyến mãi ${code} đã có (kể cả mã đã lưu trữ): dùng mã khác hoặc mở lại mã cũ`);
     return this.prisma.$transaction(async (tx) => {
       const p = await tx.ratePromotion.create({
-        data: { propertyId, code, name: dto.name.trim(), kind: dto.kind, ...this.promoValue(dto.kind, dto.valueBp, dto.amount), stackable: dto.stackable ?? false, priority: dto.priority ?? 100, stayFrom: dto.stayFrom ? toDbDate(dto.stayFrom) : null, stayTo: dto.stayTo ? toDbDate(dto.stayTo) : null, minNights: dto.minNights ?? 1, redemptionRule: dto.redemptionRule ?? 'UNLIMITED', createdBy: u.username },
+        data: { propertyId, code, name: dto.name.trim(), kind: dto.kind, ...this.promoValue(dto.kind, dto.valueBp, dto.amount), stackable: dto.stackable ?? false, priority: dto.priority ?? 100, stayFrom: dto.stayFrom ? toDbDate(dto.stayFrom) : null, stayTo: dto.stayTo ? toDbDate(dto.stayTo) : null, minNights: dto.minNights ?? 1, redemptionRule: dto.redemptionRule ?? 'UNLIMITED', ...window, applicablePropertyIds, createdBy: u.username },
       });
       await this.audit.log(tx, { actor: u.username, propertyId, action: 'promotion.create', entity: 'rate_promotion', entityId: p.id, after: p });
       return p;
@@ -132,6 +150,10 @@ export class RatesService {
     if (dto.valueBp !== undefined || dto.amount !== undefined) Object.assign(data, this.promoValue(before.kind, dto.valueBp ?? before.valueBp, dto.amount ?? before.amount.toString()));
     if (dto.stayFrom !== undefined) data.stayFrom = dto.stayFrom ? toDbDate(dto.stayFrom) : null;
     if (dto.stayTo !== undefined) data.stayTo = dto.stayTo ? toDbDate(dto.stayTo) : null;
+    if (dto.validFrom !== undefined || dto.validTo !== undefined) {
+      Object.assign(data, this.promoWindow(dto.validFrom !== undefined ? dto.validFrom : before.validFrom?.toISOString(), dto.validTo !== undefined ? dto.validTo : before.validTo?.toISOString()));
+    }
+    if (dto.applicablePropertyIds !== undefined) data.applicablePropertyIds = await this.promoScope(u, before.propertyId, dto.applicablePropertyIds);
     if (dto.isActive !== undefined && dto.isActive !== before.isActive) {
       data.isActive = dto.isActive;
       data.archivedAt = dto.isActive ? null : new Date();

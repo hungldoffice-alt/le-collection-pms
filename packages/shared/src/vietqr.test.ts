@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildVietQr, crc16, findPaymentRef, newPaymentRef, sanitizeMemo, BANK_BINS } from './vietqr';
+import { buildVietQr, crc16, findPaymentRef, newPaymentRef, paymentRefPrefix, sanitizeMemo, BANK_BINS } from './vietqr';
 
 describe('VietQR', () => {
   it('CRC-16/CCITT-FALSE đúng giá trị chuẩn', () => {
@@ -30,5 +30,28 @@ describe('VietQR', () => {
     expect(findPaymentRef(`MBVCB.123456.${ref.toLowerCase()}.CT tu 0123 NGUYEN VAN A`)).toBe(ref);
     expect(findPaymentRef(`IBFT ${ref.slice(0, 5)} ${ref.slice(5)} chuyen tien`)).toBe(ref);
     expect(findPaymentRef('chuyen tien an trua')).toBeNull();
+  });
+});
+
+describe('Tiền tố nội dung chuyển khoản theo ngân hàng (20/12/2026)', () => {
+  const P = ['LCVCB', 'LCBIDV'];
+  it('sinh mã có tiền tố, tách đúng mã trong nội dung ngân hàng gửi về', () => {
+    const v = newPaymentRef(undefined, 'LCVCB');
+    const b = newPaymentRef(undefined, 'LCBIDV');
+    expect(v).toMatch(/^LCVCB[2-9A-HJ-NP-Z]{8}$/);
+    expect(b).toMatch(/^LCBIDV[2-9A-HJ-NP-Z]{8}$/);
+    expect(findPaymentRef(`IBFT ${v.toLowerCase()} thanh toan phong`, P)).toBe(v);
+    expect(findPaymentRef(`BIDV;${b.slice(0, 6)} ${b.slice(6)};CT`, P)).toBe(b); // ngân hàng chèn dấu cách
+    expect(paymentRefPrefix(v, P)).toBe('LCVCB');
+    expect(paymentRefPrefix(b, P)).toBe('LCBIDV');
+  });
+  it('mã kiểu cũ vẫn tìm được; mã cũ trông giống tiền tố không bị cắt sai', () => {
+    expect(findPaymentRef('MBVCB.1 LCAB23CDEF', P)).toBe('LCAB23CDEF');
+    expect(findPaymentRef('chuyen LCVCB23456 x', P)).toBe('LCVCB23456'); // chỉ 5 ký tự sau LCVCB: là mã cũ
+    expect(paymentRefPrefix('LCVCB23456', P)).toBeNull();
+  });
+  it('tiền tố sai dạng bị từ chối', () => {
+    expect(() => newPaymentRef(undefined, 'VCB')).toThrow();
+    expect(() => newPaymentRef(undefined, 'LC1')).toThrow();
   });
 });

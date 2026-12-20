@@ -37,7 +37,7 @@ describe('Gia cố đợt 11', () => {
     const book = async (w: { checkIn: string; checkOut: string }) => {
       const h = (await ctx.anon().post('/api/booking/holds').send({ propertyId: L, roomTypeId: tnt, ...w }).expect(201)).body;
       const c = (await ctx.anon().post(`/api/booking/holds/${h.holdToken}/confirm`).send({ guest: { fullName: 'Khách Online', phone: '0901111222' }, consent: true }).expect(200)).body;
-      expect(new Date(c.payBy).getTime() - Date.now()).toBeGreaterThan(19 * 60_000);
+      expect(new Date(c.payBy).getTime() - Date.now()).toBeGreaterThan(14 * 60_000); // mặc định 15 phút (20/12/2026)
       return ctx.prisma.reservation.findFirstOrThrow({ where: { code: h.reservationCode }, include: { folios: true } });
     };
     const w = window(1);
@@ -45,7 +45,8 @@ describe('Gia cố đợt 11', () => {
     const paid = await book(w);
     await ctx.http().post(`/api/folios/${paid.folios[0].id}/payments`).send({ method: 'CASH', amount: '100000' }).expect(201);
     const sweeper = ctx.app.get(BookingService);
-    expect(await sweeper.releaseExpiredBookingHolds(new Date(Date.now() + 10 * 60_000))).toBe(0); // chưa tới hạn
+    await sweeper.releaseExpiredBookingHolds(new Date(Date.now() + 10 * 60_000)); // chưa tới hạn (bộ dọn chạy cho mọi cơ sở: chỉ xét đặt phòng của test này)
+    expect((await ctx.prisma.reservation.findUniqueOrThrow({ where: { id: unpaid.id } })).status).toBe('CONFIRMED');
     await sweeper.releaseExpiredBookingHolds(new Date(Date.now() + 21 * 60_000));
     const u = await ctx.prisma.reservation.findUniqueOrThrow({ where: { id: unpaid.id }, include: { rooms: { include: { nights: true } } } });
     expect(u).toMatchObject({ status: 'CANCELLED', cancelledBy: 'booking-engine', holdExpiresAt: null });

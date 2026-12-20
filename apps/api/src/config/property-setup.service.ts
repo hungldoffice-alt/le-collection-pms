@@ -3,6 +3,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { OpeningReadinessService } from './opening-readiness';
 import { Prisma, PropertyKind, PropertyStatus, Role } from '@lc/db';
 import {
+  LEGACY_PROPERTY_CODES,
   BLUEPRINT_GROUP_INFO, BLUEPRINT_GROUPS, BLUEPRINT_ISOLATED, blueprintApplies, blueprintGroupsFor, cloneClockPolicy, fromDbDate, hasRooms, propertyShort,
   PROPERTY_TRANSITIONS, remapCode, remapTemplateLines, taxRulesToClone, type BlueprintGroup, type IsoDate, type PropertyStatusCode,
 } from '@lc/shared';
@@ -64,6 +65,8 @@ export class PropertySetupService {
 
   async create(d: CreatePropertyDto, u: AuthUser) {
     this.chainAdmin(u);
+    // 20/12/2026: mã cũ (GARDEN, HOTEL, VILLA, CAYSAO, SPA…) đã quy về LE_*: không cho dùng lại làm mã cơ sở mới
+    if (LEGACY_PROPERTY_CODES[d.id]) throw new BadRequestException(`${d.id} là mã cũ của ${LEGACY_PROPERTY_CODES[d.id]}, hãy dùng mã dạng LE_<TÊN>`);
     if (await this.prisma.property.findUnique({ where: { id: d.id }, select: { id: true } })) throw new ConflictException(`Mã cơ sở ${d.id} đã có`);
     const kind = d.kind as PropertyKind;
     if (d.roomTypes?.length && !hasRooms(kind)) throw new BadRequestException('Nhà hàng, spa không có phòng lưu trú');

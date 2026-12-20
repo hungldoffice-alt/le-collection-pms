@@ -30,7 +30,7 @@ export default async function RatesPage(props0: { searchParams: Promise<{ proper
       <PropertyChips items={allowed} active={prop.id} href={(id) => `/rates?property=${id}&tab=${tab}`} />
       <LinkTabs items={TABS.map(([k, label]) => ({ key: k, label, href: `/rates?property=${prop.id}&tab=${k}` }))} active={tab} />
       {tab === 'plans' && <Plans pid={prop.id} bd={bd} canEdit={has('MANAGER', 'SALES')} sisters={props.filter((x) => x.id !== prop.id && (x.organizationId ?? null) === (prop.organizationId ?? null)).map((x) => ({ id: x.id, name: x.name }))} />}
-      {tab === 'promos' && <Promos pid={prop.id} canEdit={has('MANAGER', 'SALES')} />}
+      {tab === 'promos' && <Promos pid={prop.id} canEdit={has('MANAGER', 'SALES')} others={allowed.filter((x) => x.id !== prop.id).map((x) => ({ id: x.id, name: x.name }))} />}
       {tab === 'services' && <Services pid={prop.id} canEdit={has('MANAGER', 'FRONT_OFFICE')} />}
       {tab === 'fx' && <Fx bd={bd} canEdit={has('ACCOUNTANT', 'MANAGER')} />}
     </div>
@@ -99,7 +99,10 @@ async function Plans({ pid, bd, canEdit, sisters }: { pid: string; bd: string; c
 }
 
 /** Phase 33: mã khuyến mãi áp vào giá theo mã giá khi đặt phòng; mã không cộng dồn chỉ dùng một mình, không phá giá sàn */
-async function Promos({ pid, canEdit }: { pid: string; canEdit: boolean }) {
+/** Ngày theo giờ Việt Nam của một mốc thời gian ISO */
+const vnDay = (iso: string) => new Date(new Date(iso).getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
+
+async function Promos({ pid, canEdit, others }: { pid: string; canEdit: boolean; others: { id: string; name: string }[] }) {
   const list = await api<RatePromotion[]>(`/properties/${pid}/promotions?all=1`);
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
@@ -114,15 +117,18 @@ async function Promos({ pid, canEdit }: { pid: string; canEdit: boolean }) {
                   <td className="tabular-nums">{x.kind === 'PERCENT' ? `${x.valueBp / 100}%` : <Money value={x.amount} />}</td>
                   <td>{x.stackable ? 'Được' : 'Dùng một mình'}{x.redemptionRule && x.redemptionRule !== 'UNLIMITED' && <div className="text-xs text-muted-foreground">{PROMO_REDEMPTION_RULE_LABEL[x.redemptionRule as PromoRedemptionRule] ?? x.redemptionRule}</div>}</td>
                   <td className="tabular-nums">{x.priority}</td>
-                  <td className="text-xs">{x.stayFrom || x.stayTo ? `${x.stayFrom ? dmy(x.stayFrom.slice(0, 10)) : '…'} – ${x.stayTo ? dmy(x.stayTo.slice(0, 10)) : '…'}` : 'Mọi ngày'}{x.minNights > 1 ? ` · từ ${x.minNights} đêm` : ''}</td>
-                  <td className="p-3 text-right">{canEdit ? <PromotionToggle id={x.id} active={x.isActive} /> : !x.isActive && <span className="text-xs">Đã lưu trữ</span>}</td>
+                  <td className="text-xs">{x.stayFrom || x.stayTo ? `${x.stayFrom ? dmy(x.stayFrom.slice(0, 10)) : '…'} – ${x.stayTo ? dmy(x.stayTo.slice(0, 10)) : '…'}` : 'Mọi ngày'}{x.minNights > 1 ? ` · từ ${x.minNights} đêm` : ''}
+                    {(x.validFrom || x.validTo) && <div className="text-muted-foreground">Nhập mã: {x.validFrom ? dmy(vnDay(x.validFrom)) : '…'} – {x.validTo ? dmy(vnDay(x.validTo)) : '…'}</div>}
+                    {x.propertyId !== pid && <div className="text-muted-foreground">Mã của {x.propertyId}</div>}
+                    {(x.applicablePropertyIds ?? []).length > 0 && <div className="text-muted-foreground">Áp thêm: {x.applicablePropertyIds!.join(', ')}</div>}</td>
+                  <td className="p-3 text-right">{canEdit && x.propertyId === pid ? <PromotionToggle id={x.id} active={x.isActive} /> : !x.isActive && <span className="text-xs">Đã lưu trữ</span>}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </section>
-      {canEdit ? <PromotionForm propertyId={pid} /> : <p className="text-sm text-muted-foreground">Chỉ quản lý và kinh doanh được tạo khuyến mãi.</p>}
+      {canEdit ? <PromotionForm propertyId={pid} others={others} /> : <p className="text-sm text-muted-foreground">Chỉ quản lý và kinh doanh được tạo khuyến mãi.</p>}
     </div>
   );
 }

@@ -470,8 +470,13 @@ export class ReservationsService {
     });
   }
 
-  get(id: string) {
-    return this.prisma.reservation.findUnique({ where: { id }, include: { guest: true, rooms: { include: { room: { select: { number: true, kind: true } } } }, folios: true } });
+  /** amounts: tổng các dòng folio đã ghi của đặt phòng, tách tiền thuần / phí phục vụ / VAT / thuế khác (trigger CSDL giữ đúng) */
+  async get(id: string) {
+    const r = await this.prisma.reservation.findUnique({ where: { id }, include: { guest: true, rooms: { include: { room: { select: { number: true, kind: true } } } }, folios: true, amounts: true } });
+    if (!r) return r;
+    const { amounts, ...rest } = r;
+    const z = 0n;
+    return { ...rest, amounts: amounts ?? { reservationId: r.id, subtotalVnd: z, serviceChargeVnd: z, vatVnd: z, otherTaxVnd: z, totalVnd: z, vat8NetVnd: z, vat10NetVnd: z, updatedAt: null } };
   }
 
   /**

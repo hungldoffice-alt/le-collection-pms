@@ -1,10 +1,11 @@
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Public, R, Perm } from '../auth/decorators';
-import { Body, Controller, Get, Headers, HttpCode, HttpException, HttpStatus, Ip, Param, ParseUUIDPipe, Post, Query, Req, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Patch, HttpCode, HttpException, HttpStatus, Ip, Param, ParseUUIDPipe, Post, Query, Req, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
 import { BankTransactionStatus } from '@lc/db';
 import type { Request } from 'express';
-import { CreatePaymentRequestDto, ManualMatchDto } from './dto';
+import { CreatePaymentAccountDto, CreatePaymentRequestDto, ManualMatchDto, UpdatePaymentAccountDto } from './dto';
+import { PaymentAccountsService } from './payment-accounts';
 import { PaymentsService } from './payments.service';
 import { RedisService } from '../redis/redis.service';
 import { parseCasso, parseSepay, verifyCasso, verifySepay } from './providers';
@@ -13,6 +14,7 @@ import { parseCasso, parseSepay, verifyCasso, verifySepay } from './providers';
 export class PaymentsController {
   constructor(
     private readonly payments: PaymentsService,
+    private readonly accounts: PaymentAccountsService,
     private readonly redis: RedisService,
   ) {}
 
@@ -27,7 +29,7 @@ export class PaymentsController {
   @Post('folios/:id/payment-requests')
   @Perm('CH.PAYMENT')
   create(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreatePaymentRequestDto, @CurrentUser() u?: AuthUser) {
-    return this.payments.createRequest(id, dto.amount, u?.username);
+    return this.payments.createRequest(id, dto.amount, u?.username, dto.bankCode);
   }
 
   /** Công khai: trang QR của khách đọc trạng thái theo mã */
@@ -52,6 +54,32 @@ export class PaymentsController {
     return this.payments.listTransactions(status && status in BankTransactionStatus ? status : undefined);
   }
 
+  /** Nhật ký webhook ngân hàng: mỗi giao dịch một dòng, số lần ngân hàng gọi lại, kết quả gạch nợ */
+  @Allow(R.FINANCE, 'any')
+  @Get('payment-webhook-logs')
+  webhookLogs(@Query('bookingCode') bookingCode?: string, @Query('outcome') outcome?: string) {
+    return this.payments.webhookLogs({ bookingCode, outcome });
+  }
+
+  /** Tài khoản nhận VietQR theo ngân hàng (VCB, BIDV…) */
+  @Allow(R.FINANCE, 'any')
+  @Get('payment-accounts')
+  listAccounts() {
+    return this.accounts.list();
+  }
+
+  @Allow(R.ADMIN, 'any')
+  @Post('payment-accounts')
+  createAccount(@Body() dto: CreatePaymentAccountDto, @CurrentUser() u: AuthUser) {
+    return this.accounts.create(dto, u);
+  }
+
+  @Allow(R.ADMIN, 'any')
+  @Patch('payment-accounts/:id')
+  updateAccount(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdatePaymentAccountDto, @CurrentUser() u: AuthUser) {
+    return this.accounts.update(id, dto, u);
+  }
+
   @Allow(R.FINANCE, 'body:folioId')
   @Post('bank-transactions/:id/match')
   @Perm('CH.PAYMENT')
@@ -69,7 +97,7 @@ export class PaymentsController {
     if (!cfg.apiKey && !cfg.secret) throw new ServiceUnavailableException('Chưa cấu hình webhook SePay');
     if (!verifySepay({ authorization, signature, timestamp }, req.rawBody ?? Buffer.from(JSON.stringify(body)), cfg)) throw new UnauthorizedException('Sai xác thực webhook');
     const r = await this.payments.ingest(parseSepay(body));
-    return { success: true, status: r.transaction.status, duplicate: r.duplicate };
+    return { success: true, status: r.status, duplicate: r.duplicate };
   }
 
   /** Webhook Casso v2: URL https://<api>/api/webhooks/casso, khoá bảo mật đặt ở CASSO_WEBHOOK_SECRET. */
@@ -82,6 +110,6 @@ export class PaymentsController {
     if (!secret) throw new ServiceUnavailableException('Chưa cấu hình webhook Casso');
     if (!verifyCasso(signature, body, secret)) throw new UnauthorizedException('Sai chữ ký webhook');
     const r = await this.payments.ingest(parseCasso(body));
-    return { error: 0, status: r.transaction.status, duplicate: r.duplicate };
+    return { error: 0, status: r.status, duplicate: r.duplicate };
   }
 }

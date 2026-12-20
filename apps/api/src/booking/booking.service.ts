@@ -20,10 +20,10 @@ import { fillEmptyGuest, findGuestMatchTx } from '../guests/identity';
 import { lockBlockedRoomIds } from '../smart-lock/lock-health';
 
 const HOLD_SECONDS = () => +(process.env.ONLINE_HOLD_SECONDS ?? 600);
-/** Phase 37: đặt online đã xác nhận nhưng chờ chuyển khoản VietQR chỉ giữ phòng trong N phút (mặc định 20) */
+/** Phase 37: đặt online đã xác nhận nhưng chờ chuyển khoản VietQR chỉ giữ phòng trong N phút (mặc định 15, từ 20/12/2026) */
 const PAYMENT_HOLD_MINUTES = () => {
-  const v = Number(process.env.BOOKING_PAYMENT_TTL_MINUTES ?? 20);
-  return Number.isFinite(v) && v >= 0 ? v : 20;
+  const v = Number(process.env.BOOKING_PAYMENT_TTL_MINUTES ?? 15);
+  return Number.isFinite(v) && v >= 0 ? v : 15;
 };
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
@@ -183,7 +183,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     const total = held.rooms.reduce((a, rr) => a + rr.ratePerNight * BigInt(nightsBetween(fromDbDate(held.checkIn), fromDbDate(held.checkOut)).length), 0n);
     let payment: { paymentRef: string; amount: bigint; qrPayload: string } | null = null;
     let payBy: Date | null = null;
-    if (process.env.VIETQR_ACCOUNT_NO && held.folios[0] && total > 0n) {
+    if (held.folios[0] && total > 0n && (await this.payments.hasAccount(held.propertyId))) {
       const pr = await this.payments.createRequest(held.folios[0].id, total.toString(), 'booking-engine');
       payment = { paymentRef: pr.paymentRef, amount: pr.amount, qrPayload: pr.qrPayload };
       // Chờ thanh toán: giữ phòng có hạn; quá hạn chưa nhận đồng nào thì tự huỷ, trả phòng cho người khác đặt
