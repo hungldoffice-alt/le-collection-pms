@@ -25,7 +25,7 @@ export default async function BookPage(props0: { searchParams: Promise<SP> }) {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="flex items-center gap-4">
-        <BrandLogo className="w-20 shrink-0" />
+        <BrandLogo variant="light" className="w-20 shrink-0" />
         <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Đặt phòng Le Collection</h1>
       </div>
       <BookingFlow properties={props} utm={utm} initial={initial} />
