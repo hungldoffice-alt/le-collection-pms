@@ -49,6 +49,8 @@ type AstaBooking = {
   commercial: { grandTotalAmount: number } | null;
   settlement: { amountPaid: number; balanceDueAmount: number } | null;
   updatedAt: string;
+  /** dòng phòng chi tiết của ASTA (bookings/{id}.rooms): đổi phòng giữa kỳ ở là nhiều dòng nối tiếp; dòng huỷ bị bỏ */
+  segments?: { type: string; number: string | null; status: string; arrival: string; departure: string }[];
 };
 type AstaGuest = { email?: string | null; phone?: string | null; idType?: string | null; idNumber?: string | null; dateOfBirth?: string | null; gender?: string | null };
 type Export = { exportedAt: string; bookings: AstaBooking[]; guests: Record<string, AstaGuest> };
@@ -86,6 +88,25 @@ function wantedRooms(b: AstaBooking) {
   return out;
 }
 
+type Seg = { type: string; number: string | null; nights: Date[] };
+type Slot = { type: string; number: string | null; segs: Seg[] };
+/** Mỗi slot là một phòng của đặt phòng suốt kỳ ở; đổi phòng giữa kỳ = nhiều đoạn nối tiếp (đi đoạn trước = đến đoạn sau). */
+function slotsOf(b: AstaBooking): Slot[] {
+  const live = (b.segments ?? []).filter((x) => !['CANCELLED', 'NO_SHOW'].includes(x.status)).sort((x, y) => x.arrival.localeCompare(y.arrival));
+  if (!live.length) {
+    const ns = nightsOf(day(b.arrivalDate), day(b.departureDate));
+    return wantedRooms(b).map((w) => ({ ...w, segs: [{ ...w, nights: ns }] }));
+  }
+  const slots: (Slot & { end: string })[] = [];
+  for (const x of live) {
+    const seg = { type: x.type, number: x.number, nights: nightsOf(day(x.arrival), day(x.departure)) };
+    const prev = slots.find((sl) => sl.end === x.arrival.slice(0, 10));
+    if (prev) { prev.segs.push(seg); prev.end = x.departure.slice(0, 10); prev.type = x.type; prev.number = x.number; }
+    else slots.push({ type: x.type, number: x.number, segs: [seg], end: x.departure.slice(0, 10) });
+  }
+  return slots.map(({ end: _e, ...sl }) => sl);
+}
+
 type Tx = Prisma.TransactionClient;
 
 async function freeFor(tx: Tx | PrismaClient, roomId: string, ns: Date[], ownRrIds: string[]) {
@@ -110,6 +131,25 @@ async function pickRoom(tx: Tx, propertyId: string, w: { type: string; number: s
   return null;
 }
 
+/** Giữ đêm cho một slot theo từng đoạn. exactOnly: chỉ nhận đúng phòng ASTA (pha 1 của --xep-lai). Trả phòng của đoạn cuối. */
+async function holdSlot(tx: Tx, propertyId: string, slot: Slot, rrId: string, houseUse: boolean, keep: string | undefined, exactOnly = false) {
+  let last: { id: string; number: string } | null = null;
+  const notes: string[] = [];
+  for (const seg of slot.segs) {
+    if (!seg.nights.length) continue;
+    let pick: { room: { id: string; number: string }; note: string | null } | null;
+    if (exactOnly) {
+      const r = seg.number ? await tx.room.findUnique({ where: { propertyId_number: { propertyId, number: seg.number } }, include: { roomType: true } }) : null;
+      pick = r && (houseUse || (r.isActive && r.roomType.isSellable)) && (await freeFor(tx, r.id, seg.nights, [])) ? { room: r, note: null } : null;
+    } else pick = await pickRoom(tx, propertyId, seg, seg.nights, [], new Set(), houseUse, last?.id ?? keep);
+    if (!pick) return { room: last, ok: false, notes };
+    await tx.roomNight.createMany({ data: seg.nights.map((night) => ({ propertyId, roomId: pick!.room.id, night, kind: RoomNightKind.OCCUPIED, reservationRoomId: rrId })) });
+    if (pick.note) notes.push(pick.note);
+    last = pick.room;
+  }
+  return { room: last, ok: true, notes };
+}
+
 /** Pha 1 của --xep-lai: nhả đêm rồi giữ đúng phòng ASTA cho mọi đặt phòng có số phòng ASTA. Phần còn lại vòng chính xử lý. */
 async function repack(data: Export) {
   const today = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z');
@@ -123,22 +163,20 @@ async function repack(data: Export) {
     if (!propertyId || !status || !HOLDS.has(status) || day(b.departureDate) <= today) continue;
     const code = `AST-${b.property}-${String(b.confirmationCode).replace(/^#/, 'X')}`;
     const ex = await prisma.reservation.findUnique({ where: { code }, include: { rooms: { include: { room: true } } } });
-    const wanted = wantedRooms(b);
-    if (!ex || ex.createdBy !== ACTOR || ex.rooms.length !== wanted.length) continue;
-    const ns = nightsOf(day(b.arrivalDate), day(b.departureDate));
+    const slots = slotsOf(b);
+    if (!ex || ex.createdBy !== ACTOR || ex.rooms.length !== slots.length) continue;
     await prisma.$transaction(async (tx) => {
       const rest = [...ex.rooms];
-      for (const w of wanted) {
-        if (!w.number) continue;
-        const r = await tx.room.findUnique({ where: { propertyId_number: { propertyId, number: w.number } }, include: { roomType: true } });
-        if (!r || !(ex.houseUse || (r.isActive && r.roomType.isSellable))) continue;
-        if (await tx.roomNight.findFirst({ where: { roomId: r.id, night: { in: ns } } })) continue;
-        let i = rest.findIndex((x) => x.room.number === w.number);
-        if (i < 0) i = rest.findIndex((x) => !wanted.some((y) => y.number === x.room.number));
+      for (const sl of slots) {
+        if (!sl.segs.every((g) => g.number)) continue;
+        let i = rest.findIndex((x) => x.room.number === sl.number);
+        if (i < 0) i = rest.findIndex((x) => !slots.some((y) => y.number === x.room.number));
         if (i < 0) continue;
-        const rr = rest.splice(i, 1)[0];
-        if (rr.roomId !== r.id) await tx.reservationRoom.update({ where: { id: rr.id }, data: { roomId: r.id } });
-        await tx.roomNight.createMany({ data: ns.map((night) => ({ propertyId, roomId: r.id, night, kind: RoomNightKind.OCCUPIED, reservationRoomId: rr.id })) });
+        const rr = rest[i];
+        const h = await holdSlot(tx, propertyId, sl, rr.id, ex.houseUse, undefined, true);
+        if (!h.ok || !h.room) { await tx.roomNight.deleteMany({ where: { reservationRoomId: rr.id } }); continue; }
+        rest.splice(i, 1);
+        if (rr.roomId !== h.room.id) await tx.reservationRoom.update({ where: { id: rr.id }, data: { roomId: h.room.id } });
         exact++;
       }
     });
@@ -174,7 +212,8 @@ async function main() {
 
     const checkIn = day(b.arrivalDate), checkOut = day(b.departureDate);
     const ns = nightsOf(checkIn, checkOut);
-    const wanted = wantedRooms(b);
+    const slots = slotsOf(b);
+    const wanted = slots.map((sl) => ({ type: sl.type, number: sl.number }));
     const total = BigInt(Math.round(b.commercial?.grandTotalAmount ?? 0));
     const paid = BigInt(Math.round(b.settlement?.amountPaid ?? 0));
     const perNight = ns.length && wanted.length ? total / BigInt(ns.length * wanted.length) : 0n;
@@ -221,16 +260,15 @@ async function main() {
                 ...(status === 'CHECKED_OUT' ? { checkedOutAt: checkOut, checkedOutOn: checkOut } : {}),
               },
             });
-            const used = new Set<string>();
-            for (const w of wanted) {
-              const pick = holds ? await pickRoom(tx, propertyId, w, ns, [], used, houseUse) : null;
-              const room = pick?.room ?? (await tx.room.findFirst({ where: { propertyId, roomType: { code: w.type } }, orderBy: { number: 'asc' } }));
-              if (!room) { warnings.push(`${code}: không có phòng hạng ${w.type} trên PMS`); continue; }
-              if (holds && !pick) warnings.push(`${code}: hết phòng trống hạng ${w.type} cho ${iso(checkIn)}..${iso(checkOut)}, xếp ${room.number} nhưng KHÔNG giữ đêm`);
-              if (pick?.note) warnings.push(`${code}: ${pick.note}`);
-              used.add(room.id);
-              const rr = await tx.reservationRoom.create({ data: { reservationId: res.id, roomId: room.id, ratePerNight: perNight } });
-              if (pick) await tx.roomNight.createMany({ data: ns.map((night) => ({ propertyId, roomId: room.id, night, kind: RoomNightKind.OCCUPIED, reservationRoomId: rr.id })) });
+            for (const sl of slots) {
+              const any = await tx.room.findFirst({ where: { propertyId, roomType: { code: sl.type } }, orderBy: { number: 'asc' } });
+              if (!any) { warnings.push(`${code}: không có phòng hạng ${sl.type} trên PMS`); continue; }
+              const rr = await tx.reservationRoom.create({ data: { reservationId: res.id, roomId: any.id, ratePerNight: perNight } });
+              if (!holds) continue;
+              const h = await holdSlot(tx, propertyId, sl, rr.id, houseUse, undefined);
+              if (h.room) await tx.reservationRoom.update({ where: { id: rr.id }, data: { roomId: h.room.id } });
+              for (const n of h.notes) warnings.push(`${code}: ${n}`);
+              if (!h.ok) warnings.push(`${code}: hết phòng trống hạng ${sl.type} cho ${iso(checkIn)}..${iso(checkOut)}, KHÔNG giữ đủ đêm`);
             }
             await tx.folio.create({ data: { propertyId, reservationId: res.id, label: 'Khách' } });
           }, { timeout: 30_000 });
@@ -263,7 +301,7 @@ async function main() {
         }
       }
       if (roomsDiffer) diff.push(`phòng ${curNums.join(',')}->${wanted.map((w) => w.number ?? w.type).join(',')}`);
-      const nightsExpected = holds ? ns.length * existing.rooms.length : 0;
+      const nightsExpected = holds ? slots.reduce((n, sl) => n + sl.segs.reduce((m, g) => m + g.nights.length, 0), 0) : 0;
       const nightsNow = existing.rooms.reduce((s, r) => s + r.nights.length, 0);
       const nightsWrong = nightsNow !== nightsExpected;
       if (nightsWrong && !diff.length) diff.push(`đêm phòng ${nightsNow}->${nightsExpected}`);
@@ -300,26 +338,17 @@ async function main() {
         await tx.roomNight.deleteMany({ where: { reservationRoomId: { in: ownRr } } });
         if (!holds) { if (rateChanged) await tx.reservationRoom.updateMany({ where: { id: { in: ownRr } }, data: { ratePerNight: perNight } }); return; }
 
-        const used = new Set<string>();
         const rrs = [...existing.rooms];
-        for (let i = 0; i < wanted.length; i++) {
-          const w = wanted[i];
-          // ghép phòng ASTA với dòng phòng PMS: cùng số phòng trước, rồi dòng còn lại
-          let idx = rrs.findIndex((r) => r.room.number === w.number);
-          if (idx < 0) idx = rrs.findIndex((r) => !wanted.some((x) => x.number === r.room.number));
+        for (const sl of slots) {
+          // ghép slot ASTA với dòng phòng PMS: cùng số phòng trước, rồi dòng còn lại
+          let idx = rrs.findIndex((r) => r.room.number === sl.number);
+          if (idx < 0) idx = rrs.findIndex((r) => !slots.some((x) => x.number === r.room.number));
           const rr = idx >= 0 ? rrs.splice(idx, 1)[0] : null;
-          const pick = await pickRoom(tx, propertyId, w, ns, ownRr, used, existing.houseUse, rr?.roomId);
-          if (!pick) {
-            warnings.push(`${code}: hết phòng trống hạng ${w.type} cho ${b.arrivalDate}..${b.departureDate}, KHÔNG giữ đêm cho phòng này`);
-            if (rr) await tx.reservationRoom.update({ where: { id: rr.id }, data: { ratePerNight: perNight } });
-            continue;
-          }
-          if (pick.note) warnings.push(`${code}: ${pick.note}`);
-          used.add(pick.room.id);
-          const rrId = rr
-            ? (await tx.reservationRoom.update({ where: { id: rr.id }, data: { roomId: pick.room.id, ratePerNight: perNight } })).id
-            : (await tx.reservationRoom.create({ data: { reservationId: existing.id, roomId: pick.room.id, ratePerNight: perNight } })).id;
-          await tx.roomNight.createMany({ data: ns.map((night) => ({ propertyId, roomId: pick.room.id, night, kind: RoomNightKind.OCCUPIED, reservationRoomId: rrId })) });
+          const rrId = rr ? rr.id : (await tx.reservationRoom.create({ data: { reservationId: existing.id, roomId: (await tx.room.findFirstOrThrow({ where: { propertyId, roomType: { code: sl.type } } })).id, ratePerNight: perNight } })).id;
+          const h = await holdSlot(tx, propertyId, sl, rrId, existing.houseUse, rr?.roomId);
+          for (const n of h.notes) warnings.push(`${code}: ${n}`);
+          if (!h.ok) warnings.push(`${code}: hết phòng trống hạng ${sl.type} cho ${b.arrivalDate}..${b.departureDate}, KHÔNG giữ đủ đêm`);
+          await tx.reservationRoom.update({ where: { id: rrId }, data: { ratePerNight: perNight, ...(h.room ? { roomId: h.room.id } : {}) } });
         }
         // ASTA bớt phòng: xoá dòng phòng thừa (chưa có giao dịch nên không mất gì); có folio thì giữ dòng, chỉ nhả đêm
         if (rrs.length && !activity) await tx.reservationRoom.deleteMany({ where: { id: { in: rrs.map((r) => r.id) } } });
