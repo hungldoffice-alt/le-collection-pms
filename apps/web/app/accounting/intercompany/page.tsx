@@ -44,7 +44,7 @@ export default async function IntercompanyPage(
   const opts = props.map((p) => ({ id: p.id, name: p.name }));
   return (
     <div className="max-w-6xl space-y-6">
-      <Link href="/accounting" className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ChevronLeft className="size-4" /> Kế toán</Link>
+      <Link href="/accounting" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0"><ChevronLeft className="size-4" /> Kế toán</Link>
       <PageHeader
         title="Hoá đơn nội bộ"
         description="Nước bình 20L giao cho cơ sở chị em (sổ vỏ bình) và đồ vải giặt ở xưởng của cơ sở chị em (phiếu giặt đã nhận về) được lập hoá đơn nội bộ theo kỳ, nhân giá nội bộ hiệu lực cuối kỳ. Phát hành ghi Nợ 632 bên nhận, Có 5113 bên cung cấp; báo cáo lãi lỗ toàn chuỗi loại trừ hai khoản này. Cơ sở khác pháp nhân không dùng hoá đơn nội bộ mà phải xuất hoá đơn GTGT thật."

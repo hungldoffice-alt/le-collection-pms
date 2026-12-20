@@ -35,7 +35,7 @@ export default async function BeoPage(
   return (
     <div className="mx-auto max-w-4xl space-y-5 print:max-w-none print:space-y-3 print:text-[11px]">
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <Link href={`/mice/${params.id}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Về sự kiện</Link>
+        <Link href={`/mice/${params.id}`} className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Về sự kiện</Link>
         <div className="flex gap-2">
           <Link className={buttonVariants({ variant: 'outline', size: 'sm' })} href={q({ prices: prices ? '0' : '1' })}>{prices ? 'Ẩn giá (bản cho bộ phận)' : 'Hiện giá (bản cho khách)'}</Link>
           <PrintButton />

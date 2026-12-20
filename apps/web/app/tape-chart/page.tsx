@@ -85,7 +85,7 @@ export default async function TapeChart(
           <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Lịch phòng</h1>
           <p className="text-sm text-muted-foreground">{dmy(from)} đến {dmy(addDays(to, -1))} · {sellable.length} phòng</p>
         </div>
-        <div className="flex flex-wrap gap-1">
+        <div className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&>*]:shrink-0">
           <Link aria-label="Lùi 7 ngày" className={buttonVariants({ variant: 'outline', size: 'icon' })} href={q({ from: addDays(from, -7) })}><ChevronLeft className="size-4" /></Link>
           <Link className={buttonVariants({ variant: 'outline' })} href={q({ from: bd ? addDays(bd, -1) : undefined })}>Hôm nay</Link>
           <Link aria-label="Tới 7 ngày" className={buttonVariants({ variant: 'outline', size: 'icon' })} href={q({ from: addDays(from, 7) })}><ChevronRight className="size-4" /></Link>

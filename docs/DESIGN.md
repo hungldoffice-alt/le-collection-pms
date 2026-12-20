@@ -101,17 +101,20 @@ Chuyển động chỉ để trả lời thao tác hoặc cho biết trang đang
 
 | Token | Giá trị | Dùng ở |
 |---|---|---|
-| `transition` mặc định | 200 ms, `cubic-bezier(0.22, 1, 0.36, 1)` (`ease-brand`) | nút, ô nhập, thẻ, nhãn, mục menu bên (Tailwind `transitionDuration.DEFAULT`, `transitionTimingFunction.DEFAULT`) |
+| `transition` mặc định = `duration-fast` | 140 ms (21/12, trước là 200 ms), `cubic-bezier(0.22, 1, 0.36, 1)` (`ease-brand`) | rê chuột, bấm, đổi tab, mở nhóm menu (khoảng chuẩn 120–160 ms) |
+| `duration-overlay` / `duration-exit` | 220 ms vào (`ease-brand`) / 160 ms ra (`ease-exit`) | hộp thoại, sheet đáy, ngăn kéo, menu thả (khoảng chuẩn 180–240 ms); bảng thử ở /styleguide mục Chuyển động |
 | Nút bấm | `active:scale-[0.985]` | `buttonVariants`, `ui.primary/ghost/danger/small` |
 | Chuyển trang | `animate-tide-in`: mờ → rõ, trượt lên 4px, 180 ms | `app/template.tsx` bọc nội dung trang |
 | Thanh tiến trình | `.lc-progress` 3px trên cùng | chuyển trang bằng liên kết, mọi server action (đổi cơ sở) |
-| Ngăn trượt | `Sheet` trượt từ phải 220 ms (`duration-220 ease-brand`) | xem nhanh folio, bổ sung giấy tờ khách |
+| Ngăn trượt | `Sheet` trượt từ phải 220 ms (`duration-overlay ease-brand`) | xem nhanh folio, bổ sung giấy tờ khách |
 | Hộp thoại | 220 ms; máy tính giữ dịch -50% để hộp không trôi ngang | `Dialog`, Ctrl+K |
 | Khung chờ | `Skeleton`: dải sáng màu kem `animate-shimmer` | folio đang tải, ngăn bổ sung giấy tờ |
 
 - `prefers-reduced-motion: reduce`: `globals.css` rút mọi animation, transition về 0,01 ms; `Skeleton` và `template` thêm `motion-reduce:animate-none`.
 - Không đặt `will-change: transform` lên khung bao trang: transform giữ lâu làm phần tử `position: fixed` bên trong (thanh thao tác đáy điện thoại) bám theo khung.
 - Không dùng thư viện chuyển động riêng; Tailwind + `tailwindcss-animate` là đủ.
+- Chỉ chuyển động `transform` và `opacity` (không đổi width/height/top/left). Khi in (`@media print`) mọi animation, transition tắt. Lịch phòng kéo thả giữ cách riêng, không áp token.
+- Đo thực tế trên HUNGLD (LCP/INP/CLS qua 4G) và kịch bản thử 10 thao tác: `docs/FIELD_TEST_MOTION_PERF.md`.
 - Không đặt `loading.tsx` ở gốc `app/`: Next 14 hiện khung chờ cả khi server action làm mới trang (`revalidatePath`), làm thành phần client trên trang mất trạng thái (folio đang mở bị đóng lại sau khi ghi dịch vụ). Khung chờ đặt trong thành phần client tải dữ liệu.
 
 ## Viết chữ trên giao diện

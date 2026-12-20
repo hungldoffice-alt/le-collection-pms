@@ -26,6 +26,26 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-21-98',
+    date: '2026-12-21',
+    title: 'Dùng trên điện thoại dễ hơn',
+    prs: 'Rà soát giao diện 21/12 (đợt 5)',
+    items: [
+      { kind: 'Thay đổi', text: 'Trên điện thoại, máy tính bảng: nút lọc, chọn kỳ, chọn ngôn ngữ bản in, nút "quay lại" cao tối thiểu 44px, bấm bằng ngón cái không trượt.' },
+      { kind: 'Thay đổi', text: 'Tên cơ sở trên thanh đầu trang điện thoại không còn bị cắt. Nút trợ lý AI chỉ hiện trên máy tính, máy tính bảng. Lịch phòng: hàng nút chọn ngày vuốt ngang được. Buồng phòng: nút Phân công, Ghi minibar xếp một hàng dưới tiêu đề.' },
+    ],
+  },
+  {
+    id: '2026-12-21-97',
+    date: '2026-12-21',
+    title: 'Phản hồi nhanh, mượt hơn',
+    prs: 'Rà soát giao diện 21/12 (đợt 4)',
+    items: [
+      { kind: 'Thay đổi', text: 'Nút, tab, mục menu phản hồi nhanh hơn khi rê chuột và bấm. Hộp thoại, ngăn trượt, menu thả mở ra êm và đóng lại nhanh. Nhóm menu mở ra có hiệu ứng trượt nhẹ.' },
+      { kind: 'Lưu ý', text: 'Ai thấy hiệu ứng gây khó chịu: bật "Giảm chuyển động" trong cài đặt máy (Windows: Trợ năng, Hiệu ứng hình ảnh), PMS sẽ tắt hết. Bản in không bao giờ có hiệu ứng.' },
+    ],
+  },
+  {
     id: '2026-12-21-95',
     date: '2026-12-21',
     title: 'Menu gọn theo 3 nhóm, tên trùng tên trang',

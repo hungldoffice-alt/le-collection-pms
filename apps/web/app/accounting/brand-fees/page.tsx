@@ -29,7 +29,7 @@ export default async function BrandFeesPage(props0: { searchParams: Promise<{ mo
   const sum = (k: keyof Row) => rows.reduce((a, r) => a + BigInt(r[k] as string), 0n).toString();
   return (
     <div className="max-w-6xl space-y-6">
-      <Link href="/accounting" className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ChevronLeft className="size-4" /> Kế toán</Link>
+      <Link href="/accounting" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0"><ChevronLeft className="size-4" /> Kế toán</Link>
       <PageHeader title="Phí thương hiệu, quản lý" description="Phí thương hiệu và quỹ tiếp thị tính trên doanh thu phòng thuần (TK 511 bộ phận phòng trừ giảm trừ 521), cộng phần thu theo số phòng; phí quản lý tính trên tổng doanh thu thuần. Bảng kê tháng lập tự động khi khoá sổ tháng và không sửa được. Đây là bảng kê quản trị, không tự ghi sổ cái: cơ sở thuộc pháp nhân khác thì kế toán lập hoá đơn theo bảng kê." />
       <section className="space-y-2">
         <h2 className="font-medium">Quy tắc theo cơ sở</h2>

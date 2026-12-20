@@ -22,7 +22,7 @@ export default async function AttritionPage(props: { params: Promise<{ id: strin
   const started = v.event.startDate <= v.businessDate;
   return (
     <div className="space-y-4">
-      <Link href={`/mice/${v.event.id}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />{v.event.name}</Link>
+      <Link href={`/mice/${v.event.id}`} className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />{v.event.name}</Link>
       <PageHeader
         title="Hụt phòng / ăn uống của đoàn"
         description={`${v.event.code} · đến ${fmtDate(v.event.startDate)}${v.event.blockCutoff ? ` · hạn nhả khối phòng ${fmtDate(v.event.blockCutoff)}` : ''} · ngày kinh doanh ${fmtDate(v.businessDate)}`}

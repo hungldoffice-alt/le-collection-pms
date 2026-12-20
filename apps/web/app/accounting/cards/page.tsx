@@ -31,7 +31,7 @@ export default async function CardsPage(
   const settled = rows.filter((r) => r.settlement);
   return (
     <div className="space-y-4">
-      <Link href="/accounting" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Kế toán</Link>
+      <Link href="/accounting" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Kế toán</Link>
       <PageHeader title="Đối soát cà thẻ" description="Mỗi khoản khách cà thẻ được so với số ngân hàng thực báo có. Chênh lệch là phí MDR: ghi Nợ 6427 / Có 1121 vào ngày báo có. Phí ước tính lúc thu lấy theo tỷ lệ cài đặt cho từng loại thẻ." />
       <PropertyChips items={visible} active={prop.id} href={(id) => `/accounting/cards?property=${id}&from=${from}&to=${to}`} />
       <form className="flex flex-wrap items-end gap-2 text-xs" action="/accounting/cards">

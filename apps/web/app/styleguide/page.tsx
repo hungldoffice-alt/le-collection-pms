@@ -38,6 +38,13 @@ const TYPE = [
   ['text-2xl font-semibold tabular-nums', 'Số liệu · chữ số đều', '12.450.000'],
 ] as const;
 
+/** Chuẩn chuyển động 21/12 (tailwind.config.ts transitionDuration). */
+const MOTION = [
+  { cls: 'duration-fast', ms: '140 ms', use: 'Rê chuột, bấm nút, đổi tab, mở nhóm menu (mặc định của transition-*)', demo: 'Nút' },
+  { cls: 'duration-overlay', ms: '220 ms', use: 'Hộp thoại, sheet đáy, ngăn kéo, menu thả: lúc hiện ra', demo: 'Lớp nổi vào' },
+  { cls: 'duration-exit', ms: '160 ms', use: 'Lớp nổi đóng lại (đường cong ease-exit, nhanh hơn lúc vào)', demo: 'Lớp nổi ra' },
+] as const;
+
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
     <section className="space-y-3">
@@ -224,6 +231,31 @@ export default function StyleGuide() {
 
       <Section title="Lớp nổi" description="Hộp thoại trên điện thoại trượt lên từ đáy (bottom sheet), trên máy tính nằm giữa màn hình.">
         <DemoInteractive />
+      </Section>
+
+      <Section title="Chuyển động" description="Chỉ đổi transform và opacity (không đổi kích thước, vị trí bố cục). Máy bật giảm chuyển động thì tắt hết; khi in không chạy hiệu ứng. Lịch phòng kéo thả giữ cách riêng.">
+        <div className="overflow-x-auto rounded-lg border" role="region" aria-label="Bảng chuẩn chuyển động" tabIndex={0}>
+          <table className="w-full min-w-[40rem] text-sm">
+            <thead className="bg-muted/60 text-left">
+              <tr><th className="px-3 py-2 font-medium">Lớp Tailwind</th><th className="px-3 py-2 font-medium">Thời gian</th><th className="px-3 py-2 font-medium">Dùng cho</th><th className="px-3 py-2 font-medium">Thử (rê chuột hoặc Tab)</th></tr>
+            </thead>
+            <tbody>
+              {MOTION.map((m) => (
+                <tr key={m.cls} className="border-t">
+                  <td className="px-3 py-2 font-mono text-xs">{m.cls}</td>
+                  <td className="px-3 py-2 tabular-nums">{m.ms}</td>
+                  <td className="px-3 py-2">{m.use}</td>
+                  <td className="px-3 py-2">
+                    <button type="button" className={`group inline-flex h-11 items-center gap-2 rounded-md border bg-card px-3 text-sm ${m.cls} ease-brand`}>
+                      <span className={`inline-block size-3 rounded-full bg-primary transition-transform ${m.cls} ease-brand group-hover:translate-x-3 group-focus-visible:translate-x-3`} aria-hidden />
+                      <span className={`transition-opacity ${m.cls} ease-brand group-hover:opacity-60 group-focus-visible:opacity-60`}>{m.demo}</span>
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Section>
 
       <Section title="Vùng ngón cái (điện thoại)" description="Điều hướng chính ở thanh đáy. Nút chính của màn hình nằm trong thanh hành động ngay trên thanh đáy. Thông tin đọc ở trên, thao tác ở dưới.">

@@ -69,7 +69,7 @@ export default async function ReservationDetail(
 
   return (
     <div className="space-y-4 pb-28 sm:pb-0">
-      <Link href={`/reservations?property=${r.property.id}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Đặt phòng</Link>
+      <Link href={`/reservations?property=${r.property.id}`} className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Đặt phòng</Link>
       <PageHeader
         title={r.guest.fullName}
         meta={<span className="inline-flex flex-wrap items-center gap-2"><PropertyTag id={r.property.id} /> {r.code}{r.agentRef && ` · ${r.agentRef}`} <StatusBadge status={r.status} /><GuestFlags vip={r.guest.vip} blacklisted={r.guest.blacklisted} /></span>}

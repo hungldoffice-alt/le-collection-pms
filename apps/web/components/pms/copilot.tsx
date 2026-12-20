@@ -173,7 +173,8 @@ export function CopilotButton({ propertyId }: { propertyId: string | null }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex h-11 w-9 items-center justify-center rounded-md text-foreground/80 transition-colors hover:bg-muted hover:text-foreground"
+        // Điện thoại 390px: thanh đầu trang chật, ẩn nút này để tên cơ sở không bị cắt (trợ lý vẫn mở từ máy tính, máy tính bảng)
+        className="hidden h-11 w-9 items-center justify-center rounded-md text-foreground/80 transition-colors hover:bg-muted hover:text-foreground sm:inline-flex"
         aria-label="Trợ lý AI điều hành (Ctrl+J)"
         title="Trợ lý AI điều hành (Ctrl+J)"
       >

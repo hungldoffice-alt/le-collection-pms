@@ -16,7 +16,7 @@ export default async function MySecurityPage(props: { searchParams: Promise<{ re
   const [s, sessions, me] = await Promise.all([api<Status>('/auth/mfa'), api<SessionRow[]>('/auth/me/sessions'), api<{ username: string }>('/auth/me')]);
   return (
     <div className="mx-auto max-w-xl space-y-4">
-      <Link href="/me" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Của tôi</Link>
+      <Link href="/me" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Của tôi</Link>
       <PageHeader title="Bảo mật đăng nhập" description="Xác thực 2 lớp: ngoài mật khẩu, mỗi lần đăng nhập nhập thêm mã 6 số đổi mỗi 30 giây trên điện thoại của bạn. Lộ mật khẩu người khác vẫn không vào được." />
       {searchParams.required && !s.enabled && <Alert variant="warning">Tài khoản quản lý / kế toán phải bật xác thực 2 lớp trước khi làm việc tiếp.</Alert>}
       {s.enabled ? (

@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { BarChart3, ChevronDown, ChevronRight, Package, Search, Settings2, Sun, X } from 'lucide-react';
+import { BarChart3, ChevronRight, Package, Search, Settings2, Sun, X } from 'lucide-react';
 import { groupItems, isActive, type NavGroup, type NavItem, type NavModule } from '@/lib/modules';
 import { cn } from '@/lib/utils';
 
@@ -61,7 +61,7 @@ export function NavTree({ mod, path, here = true, variant, onPick }: { mod: NavM
         const Icon = g.key ? GROUP_ICON[g.key] : null;
         const id = `nav-${variant}-${mod.key}-${g.key ?? 'all'}`;
         const items = (
-          <ul id={id} className={cn('space-y-0.5', g.key === 'more' && 'pb-1')}>
+          <ul id={id} className={cn('animate-tide-in space-y-0.5 motion-reduce:animate-none', g.key === 'more' && 'pb-1')}>
             {g.items.map((i) => <NavRow key={i.href} item={i} mod={mod.key} on={here && isActive(path, i.href)} cls={row} onPick={onPick} />)}
           </ul>
         );
@@ -71,7 +71,7 @@ export function NavTree({ mod, path, here = true, variant, onPick }: { mod: NavM
               <button type="button" onClick={() => set(`${mod.key}:more`, !closed)} aria-expanded={!closed} aria-controls={id} className="flex min-h-10 w-full items-center gap-2 px-2.5 text-sm font-medium text-muted-foreground hover:text-foreground">
                 <Package className="size-4 shrink-0" aria-hidden />
                 <span className="flex-1 text-left">{g.label} ({g.items.length})</span>
-                {closed ? <ChevronRight className="size-4" aria-hidden /> : <ChevronDown className="size-4" aria-hidden />}
+                <ChevronRight className={cn('size-4 transition-transform duration-fast', !closed && 'rotate-90')} aria-hidden />
               </button>
               {!closed && <div className="px-1">{items}</div>}
             </div>
@@ -83,7 +83,7 @@ export function NavTree({ mod, path, here = true, variant, onPick }: { mod: NavM
                 <Icon className="size-4 shrink-0" aria-hidden />
                 <span className="flex-1 text-left">{g.label}</span>
                 <span className="rounded-full bg-muted px-2 text-xs font-medium normal-case tracking-normal text-muted-foreground">{g.items.length}</span>
-                {closed ? <ChevronRight className="size-4 text-muted-foreground" aria-hidden /> : <ChevronDown className="size-4 text-muted-foreground" aria-hidden />}
+                <ChevronRight className={cn('size-4 text-muted-foreground transition-transform duration-fast', !closed && 'rotate-90')} aria-hidden />
               </button>
             )}
             {!closed && items}

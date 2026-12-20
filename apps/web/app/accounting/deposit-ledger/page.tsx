@@ -35,7 +35,7 @@ export default async function DepositLedgerPage(
   const v = await api<Ledger>(`/properties/${prop.id}/deposit-ledger?from=${from}&to=${to}`);
   return (
     <div className="space-y-4">
-      <Link href="/accounting" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Kế toán</Link>
+      <Link href="/accounting" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Kế toán</Link>
       <PageHeader title="Sổ cọc, hoàn cọc" description="Cọc khách trả trước của từng đặt phòng chưa nhận phòng, hoặc đã huỷ, không đến mà chưa hoàn. Mỗi lần Kiểm toán đêm, PMS chụp sổ và kết chuyển chênh lệch trong TK 131 sang đối tượng tiền cọc, nên bảng cân đối trình bày cọc ở chỉ tiêu 312 (người mua trả tiền trước)." />
       <PropertyChips items={visible} active={prop.id} href={(id) => `/accounting/deposit-ledger?property=${id}&from=${from}&to=${to}`} />
       <form className="flex flex-wrap items-end gap-2 text-xs" action="/accounting/deposit-ledger">

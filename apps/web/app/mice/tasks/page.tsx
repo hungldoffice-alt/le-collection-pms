@@ -36,7 +36,7 @@ export default async function EventTasksPage(
   const href = (o: Record<string, string | undefined>) => `/mice/tasks?${new URLSearchParams(Object.entries({ property: prop.id, from, to, status, dept, ...o }).filter(([, v]) => v) as [string, string][])}`;
   return (
     <div className="space-y-4">
-      <Link href={`/mice?property=${prop.id}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Sự kiện</Link>
+      <Link href={`/mice?property=${prop.id}`} className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Sự kiện</Link>
       <PageHeader title="Việc sự kiện" description="Sinh từ BEO đã phát hành: dựng trước giờ bắt đầu, phần việc của bếp và kỹ thuật, dọn sau giờ kết thúc. Phát hành BEO mới thì việc chưa xong được thay." />
       <PropertyChips items={allowed} active={prop.id} href={(id) => `/mice/tasks?property=${id}`} />
       <LinkTabs active={dept ?? 'ALL'} items={[{ key: 'ALL', label: 'Tất cả', href: href({ dept: undefined }) }, ...(Object.keys(TASK_DEPT_LABEL) as TaskDept[]).map((d) => ({ key: d, label: TASK_DEPT_LABEL[d], href: href({ dept: d }) }))]} />

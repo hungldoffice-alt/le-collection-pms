@@ -25,7 +25,7 @@ export default async function MatchPage(props: { searchParams: Promise<{ status?
   const isManager = me.roles.some((r) => r.role === 'ADMIN' || r.role === 'MANAGER');
   return (
     <div className="space-y-4">
-      <Link href="/accounting?tab=purchases" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Hoá đơn đầu vào</Link>
+      <Link href="/accounting?tab=purchases" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Hoá đơn đầu vào</Link>
       <PageHeader title="Đối chiếu 3 chiều" description="So đơn giá và số lượng trên hoá đơn với đơn mua (PO) và phiếu nhập kho. Hoá đơn lệch quá ngưỡng bị chặn thanh toán đến khi quản lý duyệt chênh lệch." />
       <LinkTabs active={status} items={TABS.map((t) => ({ key: t.key, label: t.label, href: `/accounting/match?status=${t.key}` }))} />
       {list.length === 0 ? (

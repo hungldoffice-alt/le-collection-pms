@@ -197,7 +197,7 @@ export function Footer({ locale, properties, hide = [] }: { locale: Locale; prop
 /** Thanh dính đáy trên điện thoại: giá "từ" + nút đặt phòng. */
 export function MobileBar({ locale, bookHref, priceText }: { locale: Locale; bookHref: string; priceText: string }) {
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-40 flex h-16 items-center justify-between border-t border-tealBrand/15 bg-white/95 px-4 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] backdrop-blur-md md:hidden">
+    <div className="fixed bottom-0 left-0 right-0 z-40 flex h-16 items-center justify-between border-t border-white/70 bg-white/85 px-4 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] backdrop-blur-xl backdrop-saturate-150 md:hidden">
       <div>
         <span className="block text-xs font-semibold uppercase tracking-wider text-ink/70">{t(locale, 'bar_label')}</span>
         <span className="text-sm font-bold text-tealBrand">{t(locale, 'bar_from')} {priceText}</span>

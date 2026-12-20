@@ -26,7 +26,7 @@ export default async function YieldPage(props0: { searchParams: Promise<{ proper
   const isManager = global || me.roles.some((r) => r.propertyId === prop.id && r.role === 'MANAGER');
   return (
     <div className="space-y-4">
-      <Link href={`/revenue?property=${prop.id}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Doanh thu, giá</Link>
+      <Link href={`/revenue?property=${prop.id}`} className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Doanh thu, giá</Link>
       <PageHeader title="Giá theo công suất" description="Khi công suất của cơ sở (hoặc của hạng phòng) trong một đêm vào khoảng đã đặt, giá đêm đó tự cộng hoặc trừ theo phần trăm, làm tròn nghìn đồng. Áp cho giá theo mã giá: báo giá, đặt phòng mới, trang đặt phòng trực tuyến và gợi ý giá. Đặt phòng đã có không đổi giá. Lễ tân, kinh doanh được khoá giá; chỉ quản lý gỡ khoá." />
       <PropertyChips items={allowed} active={prop.id} href={(id) => `/revenue/yield?property=${id}`} />
       <section className="space-y-2">

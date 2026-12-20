@@ -1,12 +1,13 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowRight, MapPin } from 'lucide-react';
 import type { PropertyView } from '@/lib/data';
 import type { Locale } from '@/lib/locales';
 import { t } from '@/lib/i18n';
 import { formatVnd } from '@/lib/format';
 import { Icon } from './icon';
+import { useReveal } from './reveal';
 
 type Filter = 'all' | PropertyView['category'];
 
@@ -15,6 +16,8 @@ export function PropertyGrid({ locale, properties, bookHrefs, heading }: { local
   const [f, setF] = useState<Filter>('all');
   const list = f === 'all' ? properties : properties.filter((p) => p.category === f);
   const n = list.length;
+  const grid = useRef<HTMLDivElement>(null);
+  useReveal(grid, [f]);
   const big = (i: number) => (n === 5 && i < 2) || n === 4 || n === 2 || n === 1;
   const span = (i: number) =>
     (n === 1 ? 'md:col-span-2 lg:col-span-6' : big(i) ? 'lg:col-span-3' : 'lg:col-span-2') + (n % 2 === 1 && i === n - 1 && n > 1 ? ' md:col-span-2' : '');
@@ -37,12 +40,12 @@ export function PropertyGrid({ locale, properties, bookHrefs, heading }: { local
         ))}
       </div>
       </div>
-      <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 md:scroll-px-0 items-start gap-6 overflow-x-auto px-4 pb-4 md:mx-0 md:grid md:grid-cols-2 md:items-stretch md:overflow-visible md:px-0 lg:grid-cols-6">
+      <div ref={grid} className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 md:scroll-px-0 items-start gap-6 overflow-x-auto px-4 pb-4 md:mx-0 md:grid md:grid-cols-2 md:items-stretch md:overflow-visible md:px-0 lg:grid-cols-6">
         {list.map((p, i) => (
-          <article key={p.slug} className={`${span(i)} group flex min-w-[84%] snap-start flex-col justify-between overflow-hidden rounded-[12px] border border-tealBrand/[0.12] bg-white shadow-sm transition-all duration-300 hover:shadow-xl sm:min-w-[46%] md:min-w-0`}>
+          <article key={p.slug} data-reveal className={`${span(i)} group flex min-w-[84%] snap-start flex-col justify-between overflow-hidden rounded-[12px] border border-tealBrand/[0.12] bg-white shadow-sm transition-all duration-300 hover:shadow-xl sm:min-w-[46%] md:min-w-0`}>
             <div>
               <div className={`relative overflow-hidden bg-creamDark ${big(i) ? 'aspect-[16/9]' : 'aspect-[4/3]'}`}>
-                <img src={p.image} alt={p.name} loading="lazy" className={`h-full w-full transition-transform duration-500 group-hover:scale-105 ${p.imageFit === 'contain' ? 'object-contain' : 'object-cover'}`} style={p.imageFit === 'contain' ? { background: p.brandColor } : undefined} />
+                <img src={p.image} alt={p.name} loading="lazy" className={`lc-zoom-img h-full w-full ${p.imageFit === 'contain' ? 'object-contain' : 'object-cover'}`} style={p.imageFit === 'contain' ? { background: p.brandColor } : undefined} />
                 <span className="absolute left-3.5 top-3.5 rounded-md bg-tealBrand/90 px-3 py-1 text-xs font-semibold tracking-wide text-creamBg">{p.tag}</span>
                 {p.priceFrom > 0 && (
                   <div className="absolute bottom-3 right-3 rounded-md bg-white/95 px-3 py-1 text-xs font-bold text-tealBrand" title={t(locale, 'price_sample')}>

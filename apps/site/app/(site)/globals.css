@@ -20,3 +20,29 @@ html[lang='ko'] body { word-break: keep-all; }
 #main-header nav a:hover::after { transform: scaleX(1); }
 @media (prefers-reduced-motion: reduce) { #main-header nav a::after { transition: none; } }
 input[type='date']::-webkit-calendar-picker-indicator { cursor: pointer; opacity: 0.7; }
+
+/*
+ * Chuyển động 21/12: chỉ transform + opacity, không đổi bố cục (CLS 0). Ảnh hero vào 1.04 → 1 trong 900 ms; tiêu đề, nút
+ * trượt lên lần lượt 80 ms nhưng không ẩn (giữ LCP). Thẻ hiện dần khi cuộn tới một lần (components/reveal.tsx). Phóng ảnh
+ * 1.03 khi rê chuột chỉ trên máy có chuột. Máy bật giảm chuyển động và khi in: tắt hết.
+ */
+.lc-hero-bg { animation: lcHeroIn 900ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes lcHeroIn { from { transform: scale(1.04); } to { transform: scale(1); } }
+.lc-stagger > * { animation: lcRise 560ms cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 80ms); }
+@keyframes lcRise { from { transform: translateY(12px); } to { transform: none; } }
+.lc-reveal { opacity: 0; transform: translateY(18px); transition: opacity 600ms cubic-bezier(0.22, 1, 0.36, 1), transform 600ms cubic-bezier(0.22, 1, 0.36, 1); transition-delay: var(--d, 0ms); }
+.lc-reveal.is-in { opacity: 1; transform: none; }
+.lc-panel-in { animation: lcPanel 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes lcPanel { from { opacity: 0; transform: translateX(var(--dx, 16px)); } to { opacity: 1; transform: none; } }
+.lc-zoom-img { transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1); }
+@media (hover: hover) and (pointer: fine) { .group:hover .lc-zoom-img { transform: scale(1.03); } }
+@media (prefers-reduced-motion: reduce) {
+  .lc-hero-bg, .lc-stagger > *, .lc-panel-in { animation: none; }
+  .lc-reveal { opacity: 1; transform: none; transition: none; }
+  .lc-zoom-img { transition: none; }
+  .group:hover .lc-zoom-img { transform: none; }
+}
+@media print {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .lc-reveal { opacity: 1 !important; transform: none !important; }
+}
