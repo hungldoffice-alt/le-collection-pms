@@ -171,9 +171,8 @@ Khi cần, có hai cách, không phải cài lại:
 1. **Cloudflare Tunnel** (miễn phí, cần một tên miền)
    - Cài `cloudflared` trên máy này và trỏ `pms.<tên miền>` về `http://localhost:80`.
    - Trong `.env`, đặt `PUBLIC_WEB_URL=https://pms.<tên miền>` và `COOKIE_SECURE=1`.
-2. **Chuyển lên VPS**
-   - Dùng đúng bộ cài này. Đặt `SITE_ADDRESS=pms.<tên miền>`, Caddy tự lấy chứng chỉ HTTPS.
-   - Chuyển dữ liệu bằng cách sao lưu ở máy này và khôi phục trên VPS.
+2. **Chuyển lên VPS** (go-live): làm theo [server/README.md](server/README.md). CSDL go-live sạch dựng từ máy này
+   theo [golive/README.md](golive/README.md).
 
 ## 7. OpenClaw (tuỳ chọn)
 
