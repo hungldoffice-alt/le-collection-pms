@@ -28,6 +28,8 @@ tr -d '\r' < "$base" > "$tmp"   # tệp từ Windows có \r cuối dòng
 get() { grep -E "^$1=" "$tmp" | tail -n1 | cut -d= -f2- || true; }
 set_kv() {
   local k="$1" v="$2"
+  # Giá trị có dấu cách (vd WEBSITE_ADDRESS "a, b") phải bọc ngoặc kép, kẻo `. .env` chạy phần sau như lệnh
+  case "$v" in *[[:space:]]*) [[ "$v" == \"*\" ]] || v="\"$v\"";; esac
   if grep -qE "^$k=" "$tmp"; then
     awk -v k="$k" -v v="$v" 'BEGIN{FS=OFS="="} $1==k {print k"="v; next} {print}' "$tmp" > "$tmp.n" && mv "$tmp.n" "$tmp"
   else
