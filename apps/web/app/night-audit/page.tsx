@@ -15,7 +15,8 @@ export default async function NightAuditPage(props: { searchParams: Promise<{ pr
     api<AuditPreview>(`/properties/${pid}/night-audit/preview`).catch(() => null),
     api<NightAuditRow[]>(`/properties/${pid}/night-audits`).catch(() => [] as NightAuditRow[]),
   ]);
-  const last = audits.find((a) => a.summary);
+  // Bản ghi mở sổ go-live (summary.kind = GO_LIVE_OPENING) không có số liệu ngày: bỏ qua, lấy kỳ chốt ngày thật gần nhất
+  const last = audits.find((a) => a.summary?.businessDate && a.summary.totals);
 
   return (
     <div className="space-y-6">
