@@ -38,19 +38,26 @@ run() {
   media
 }
 
-# Phase 82: kho ảnh nằm ngoài CSDL: nén kèm bản sao lưu (bỏ tệp tạm .tmp); lỗi kho ảnh không làm hỏng bản CSDL
+# Phase 82: kho ảnh nằm ngoài CSDL: nén kèm bản sao lưu (bỏ tệp tạm .tmp); lỗi kho ảnh không làm hỏng bản CSDL.
+# 21/12/2026: thêm ảnh tải lên trong CMS website (/site-media), trước đây không được sao lưu.
 media() {
-  [ -d /media ] || return 0
-  [ -n "$(find /media -mindepth 1 -maxdepth 1 ! -name .tmp 2>/dev/null | head -n1)" ] || return 0
-  m="/backups/lcpms-media-$(date +%Y%m%d-%H%M).tar.gz"
-  if tar -czf "$m.part" -C /media --exclude=./.tmp . 2>/dev/null; then
+  archive /media lcpms-media "kho ảnh"
+  archive /site-media lcpms-site-media "ảnh website"
+}
+
+# archive <thư mục> <tiền tố tệp> <tên hiển thị>
+archive() {
+  [ -d "$1" ] || return 0
+  [ -n "$(find "$1" -mindepth 1 -maxdepth 1 ! -name .tmp 2>/dev/null | head -n1)" ] || return 0
+  m="/backups/$2-$(date +%Y%m%d-%H%M).tar.gz"
+  if tar -czf "$m.part" -C "$1" --exclude=./.tmp . 2>/dev/null; then
     mv "$m.part" "$m"
     (cd /backups && sha256sum "$(basename "$m")" > "$(basename "$m").sha256")
-    find /backups -maxdepth 1 -name 'lcpms-media-*.tar.gz*' -mtime +"$KEEP" -delete
-    echo "$(date '+%F %T') đã sao lưu kho ảnh $m ($(du -h "$m" | cut -f1))"
+    find /backups -maxdepth 1 -name "$2-*.tar.gz*" -mtime +"$KEEP" -delete
+    echo "$(date '+%F %T') đã sao lưu $3 $m ($(du -h "$m" | cut -f1))"
   else
     rm -f "$m.part"
-    echo "$(date '+%F %T') LỖI: không nén được kho ảnh" >&2
+    echo "$(date '+%F %T') LỖI: không nén được $3" >&2
   fi
 }
 

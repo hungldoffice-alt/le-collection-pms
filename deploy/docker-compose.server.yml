@@ -1,0 +1,17 @@
+# Lớp phủ cho MÁY CHỦ INTERNET (VPS Linux, docs: deploy/server/README.md). Bật bằng COMPOSE_FILE trong deploy/.env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.server.yml
+# rồi dùng docker compose như thường. Khác bản LAN:
+# - Caddy chỉ mở 80, 443 (443/udp cho HTTP/3); bỏ cổng 8081 của website LAN (website đi qua tên miền).
+# - Cookie đăng nhập bắt buộc Secure (https).
+services:
+  caddy:
+    ports: !override
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+  web:
+    environment:
+      COOKIE_SECURE: "1"
+  demo-web:
+    environment:
+      COOKIE_SECURE: "1"

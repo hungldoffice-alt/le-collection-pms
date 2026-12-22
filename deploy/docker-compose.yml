@@ -267,6 +267,8 @@ services:
       - ${BACKUP_DIR:-./backups}:/backups
       - ${WAL_ARCHIVE_DIR:-./wal-archive}:/wal-archive:ro
       - ${MEDIA_DIR:-./media}:/media:ro
+      # ảnh tải lên trong CMS website (profile site); thư mục chưa có thì Docker tạo rỗng, không ảnh hưởng
+      - ${SITE_MEDIA_DIR:-./site-media}:/site-media:ro
       - ./backup:/scripts:ro
     entrypoint: [sh, /scripts/backup.sh]
     depends_on:

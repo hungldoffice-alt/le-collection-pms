@@ -1,0 +1,98 @@
+# Bảng CẤU HÌNH chép từ CSDL đang chạy sang CSDL go-live (chỉ dữ liệu, không giao dịch).
+# Mỗi dòng một bảng. Dòng bắt đầu bằng # là ghi chú. Thứ tự không quan trọng (nạp với --disable-triggers, kiểm tra khoá ngoại sau).
+# Không có ở đây = không chép: đặt phòng, folio, thanh toán, sổ cái, kiểm toán đêm, nhật ký, kho phát sinh... bắt đầu lại từ ngày go-live.
+
+# --- công ty, cơ sở, phòng
+organizations
+company_profile
+properties
+room_types
+rooms
+room_relationships
+room_locks
+housekeeping_settings
+hk_credit_weights
+# --- kênh, giá
+booking_sources
+market_segments
+rate_plans
+rate_plan_prices
+rate_plan_packages
+rate_promotions
+yield_rules
+sell_restrictions
+overbook_limits
+special_services
+charge_tax_rules
+channel_throttle_rules
+meta_search_settings
+compset_properties
+loyalty_earn_rates
+winback_settings
+# --- bán hàng B2B
+sales_agents
+sales_contracts
+contract_rates
+contract_rate_seasons
+contract_rebate_tiers
+allotments
+function_spaces
+# --- người dùng, phân quyền
+users
+user_roles
+positions
+user_positions
+key_role_assignments
+api_keys
+sop_certifications
+# --- kế toán (danh mục, không số dư)
+ledger_accounts
+coa_mappings
+journal_templates
+allocation_rules
+payment_accounts
+exchange_rates
+einvoice_series
+statutory_profiles
+suppliers
+supplier_price_ceilings
+# --- nhân sự
+employees
+employment_contracts
+sc_grades
+sc_dept_weights
+shifts
+leave_types
+payroll_settings
+clock_policies
+# --- spa, F&B, kho (danh mục)
+spa_services
+spa_therapists
+spa_therapist_skills
+spa_resources
+fnb_outlets
+fnb_tables
+fnb_menu_items
+menu_recipe_lines
+warehouses
+stock_items
+packaging_types
+linen_items
+laundry_clients
+# --- vận hành
+message_templates
+report_schedules
+automation_rules
+voice_auto_rules
+announcement_speakers
+qa_templates
+qa_template_items
+inspection_checkpoints
+safety_coverage_rules
+ai_settings
+brand_specs
+brand_fee_rules
+media_assets
+vehicles
+fleet_routes
+ic_service_rates
