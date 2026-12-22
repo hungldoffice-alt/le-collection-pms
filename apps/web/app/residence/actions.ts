@@ -2,6 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import type { OccupantForm } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
+import { withNotice } from '@/lib/notice';
 
 type Result<T = unknown> = { error?: string; data?: T };
 async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
@@ -16,5 +17,5 @@ async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
 }
 
 export const loadOccupants = async (reservationId: string) => run(() => api<OccupantForm>(`/reservations/${reservationId}/occupants`));
-export const saveOccupants = async (reservationId: string, occupants: Record<string, unknown>[]) => run(() => api(`/reservations/${reservationId}/occupants`, { method: 'PUT', body: JSON.stringify({ occupants }) }));
-export const markDeclared = async (propertyId: string, occupantIds: string[]) => run(() => api<{ marked: number }>(`/properties/${propertyId}/residence/declare`, { method: 'POST', body: JSON.stringify({ occupantIds }) }));
+export const saveOccupants = async (reservationId: string, occupants: Record<string, unknown>[]) => withNotice(run(() => api(`/reservations/${reservationId}/occupants`, { method: 'PUT', body: JSON.stringify({ occupants }) })), () => `Đã lưu thông tin khai báo của ${occupants.length} khách`);
+export const markDeclared = async (propertyId: string, occupantIds: string[]) => withNotice(run(() => api<{ marked: number }>(`/properties/${propertyId}/residence/declare`, { method: 'POST', body: JSON.stringify({ occupantIds }) })), (d) => `Đã đánh dấu ${d?.marked ?? occupantIds.length} khách đã khai báo lưu trú`);

@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { api, ApiError } from '@/lib/server-api';
+import { withNotice } from '@/lib/notice';
 
 type R = { error?: string };
 async function run(fn: () => Promise<unknown>): Promise<R> {
@@ -13,5 +14,5 @@ async function run(fn: () => Promise<unknown>): Promise<R> {
     throw e;
   }
 }
-export const saveMapping = async (body: { target: string; accountCode: string; usaliDept: string; exportCode: string; note?: string }) => run(() => api('/accounting/coa-mappings', { method: 'PUT', body: JSON.stringify(body) }));
-export const deleteMapping = async (id: string) => run(() => api(`/accounting/coa-mappings/${id}`, { method: 'DELETE' }));
+export const saveMapping = async (body: { target: string; accountCode: string; usaliDept: string; exportCode: string; note?: string }) => withNotice(run(() => api('/accounting/coa-mappings', { method: 'PUT', body: JSON.stringify(body) })), () => `Đã lưu mã xuất tài khoản ${body.accountCode} sang ${body.exportCode}`);
+export const deleteMapping = async (id: string) => withNotice(run(() => api(`/accounting/coa-mappings/${id}`, { method: 'DELETE' })), () => 'Đã xoá một dòng đổi mã tài khoản');

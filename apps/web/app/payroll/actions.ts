@@ -2,6 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import type { PayrollConfig } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
+import { dayOf, monthOf, tag, vnd, withNotice } from '@/lib/notice';
 
 type Result<T = unknown> = { error?: string; data?: T };
 async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
@@ -16,9 +17,9 @@ async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
 }
 const send = <T>(path: string, method: string, body?: unknown) => api<T>(path, { method, body: JSON.stringify(body ?? {}) });
 
-export const computePayroll = async (pid: string, month: string) => run(() => send<{ lineCount: number; skipped: { code: string; fullName: string; reason: string }[] }>(`/properties/${pid}/payroll`, 'POST', { month }));
-export const setPayrollLine = async (id: string, bonus: string, note: string, advance?: string, adjustment?: string) => run(() => send(`/payroll-lines/${id}`, 'PATCH', { bonus, note, ...(advance !== undefined ? { advance } : {}), ...(adjustment !== undefined ? { adjustment } : {}) }));
-export const approvePayroll = async (id: string) => run(() => send<{ voucherNo: string | null }>(`/payroll/${id}/approve`, 'POST'));
-export const payPayroll = async (id: string, method: 'BANK' | 'CASH', date: string) => run(() => send<{ payVoucherNo: string | null }>(`/payroll/${id}/pay`, 'POST', { method, date }));
-export const cancelPayroll = async (id: string, reason: string) => run(() => send<{ reversalVoucherNo: string | null }>(`/payroll/${id}/cancel`, 'POST', { reason }));
-export const saveSettings = async (config: Partial<PayrollConfig>) => run(() => send('/payroll-settings', 'PUT', { config }));
+export const computePayroll = async (pid: string, month: string) => withNotice(run(() => send<{ lineCount: number; skipped: { code: string; fullName: string; reason: string }[] }>(`/properties/${pid}/payroll`, 'POST', { month })), (d) => `Đã tính lương tháng ${monthOf(month)}: ${d?.lineCount ?? 0} phiếu${d?.skipped?.length ? `, bỏ qua ${d.skipped.length} người` : ''}`);
+export const setPayrollLine = async (id: string, bonus: string, note: string, advance?: string, adjustment?: string) => withNotice(run(() => send(`/payroll-lines/${id}`, 'PATCH', { bonus, note, ...(advance !== undefined ? { advance } : {}), ...(adjustment !== undefined ? { adjustment } : {}) })), (d) => `Đã lưu phiếu lương${tag(d)}: thưởng ${vnd(bonus || '0')}${advance ? `, tạm ứng ${vnd(advance)}` : ''}${adjustment ? `, điều chỉnh ${vnd(adjustment)}` : ''}`);
+export const approvePayroll = async (id: string) => withNotice(run(() => send<{ voucherNo: string | null }>(`/payroll/${id}/approve`, 'POST')), (d) => `Đã duyệt bảng lương${d?.voucherNo ? `, chứng từ ${d.voucherNo}` : ''}`);
+export const payPayroll = async (id: string, method: 'BANK' | 'CASH', date: string) => withNotice(run(() => send<{ payVoucherNo: string | null }>(`/payroll/${id}/pay`, 'POST', { method, date })), (d) => `Đã chi lương ${method === 'BANK' ? 'qua ngân hàng' : 'bằng tiền mặt'} ngày ${dayOf(date)}${d?.payVoucherNo ? `, chứng từ ${d.payVoucherNo}` : ''}`);
+export const cancelPayroll = async (id: string, reason: string) => withNotice(run(() => send<{ reversalVoucherNo: string | null }>(`/payroll/${id}/cancel`, 'POST', { reason })), (d) => [`Đã huỷ bảng lương${d?.reversalVoucherNo ? `, bút toán đảo ${d.reversalVoucherNo}` : ''}`, `Lý do: ${reason}`]);
+export const saveSettings = async (config: Partial<PayrollConfig>) => withNotice(run(() => send('/payroll-settings', 'PUT', { config })), () => 'Đã lưu tham số tính lương');

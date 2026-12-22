@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { api, ApiError } from '@/lib/server-api';
+import { monthOf, withNotice } from '@/lib/notice';
 
 type R = { error?: string; data?: unknown };
 async function run(fn: () => Promise<unknown>): Promise<R> {
@@ -13,5 +14,5 @@ async function run(fn: () => Promise<unknown>): Promise<R> {
     throw e;
   }
 }
-export const freezeKpi = async (pid: string, month: string) => run(() => api(`/properties/${pid}/kpi/freeze`, { method: 'POST', body: JSON.stringify({ month }) }));
-export const voidKpi = async (id: string, reason: string) => run(() => api(`/kpi-scorecards/${id}/void`, { method: 'POST', body: JSON.stringify({ reason }) }));
+export const freezeKpi = async (pid: string, month: string) => withNotice(run(() => api(`/properties/${pid}/kpi/freeze`, { method: 'POST', body: JSON.stringify({ month }) })), () => `Đã chốt bảng điểm KPI tháng ${monthOf(month)}`);
+export const voidKpi = async (id: string, reason: string) => withNotice(run(() => api(`/kpi-scorecards/${id}/void`, { method: 'POST', body: JSON.stringify({ reason }) })), () => ['Đã huỷ bảng điểm KPI', `Lý do: ${reason}`]);

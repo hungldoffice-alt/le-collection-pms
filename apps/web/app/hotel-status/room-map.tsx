@@ -181,7 +181,7 @@ function RoomPanel({ r, propertyId, businessDate, access, onDone }: { r: HotelSt
       {access.front && (
         <div className="grid gap-2">
           {dueOut && (
-            <Button variant="default" className={big} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.checkout', subject: `Phòng ${r.number} · ${dueOut.code}` })) run(() => roomCheckOut(dueOut.id)); }}>
+            <Button variant="default" className={big} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.checkout', subject: `Phòng ${r.number} · ${dueOut.code}` })) run(() => roomCheckOut(dueOut.id, r.number)); }}>
               <LogOut />
               Trả phòng {dueOut.code}
             </Button>
@@ -219,7 +219,7 @@ function RoomPanel({ r, propertyId, businessDate, access, onDone }: { r: HotelSt
           <div className="text-xs font-medium text-muted-foreground">Trạng thái buồng</div>
           <div className="flex flex-wrap gap-2">
             {HK_NEXT[r.hkStatus].filter((to) => access.inspect || to !== 'INSPECTED').map((to) => (
-              <Button key={to} variant="outline" size="sm" className="h-10 sm:h-8" disabled={pending} onClick={() => (to === 'OUT_OF_SERVICE' ? setOos(true) : run(() => roomHkStatus(r.id, to), false))}>
+              <Button key={to} variant="outline" size="sm" className="h-10 sm:h-8" disabled={pending} onClick={() => (to === 'OUT_OF_SERVICE' ? setOos(true) : run(() => roomHkStatus(r.id, to, undefined, r.number), false))}>
                 <span className={cn('size-2 rounded-full', HK_DOT[to])} aria-hidden />
                 {HK_VI[to]}
               </Button>
@@ -229,7 +229,7 @@ function RoomPanel({ r, propertyId, businessDate, access, onDone }: { r: HotelSt
       )}
 
       {access.ooo && isOoo && r.outOfOrderId && (
-        <Button variant="outline" className={big} disabled={pending} onClick={() => run(() => roomReturnToService(r.outOfOrderId!))}>
+        <Button variant="outline" className={big} disabled={pending} onClick={() => run(() => roomReturnToService(r.outOfOrderId!, r.number))}>
           <DoorOpen />
           Sửa xong, đưa phòng vào phục vụ
         </Button>
@@ -242,11 +242,11 @@ function RoomPanel({ r, propertyId, businessDate, access, onDone }: { r: HotelSt
       )}
       {ooo && <OooForm roomId={r.id} from={businessDate} pending={pending} onSubmit={async (to, ticket) => {
         const ok = await ask({ action: 'hk.ooo', subject: `Phòng ${r.number}`, details: [`Khoá bán từ đêm ${fmtDate(businessDate)} đến ngày ${fmtDate(to)}`, 'Phòng không bán được và không nhận khách trong thời gian này.', ...(ticket ? [`Phiếu sửa chữa: ${ticket}`] : [])], confirmLabel: 'Báo hỏng phòng' });
-        if (ok) run(() => roomOutOfOrder(r.id, businessDate, to, ok.reason ?? '', ticket));
+        if (ok) run(() => roomOutOfOrder(r.id, businessDate, to, ok.reason ?? '', ticket, r.number));
       }} />}
       {oos && <OooForm roomId={r.id} from={businessDate} pending={pending} mode="oos" onSubmit={async (until) => {
         const ok = await ask({ action: 'hk.oos', subject: `Phòng ${r.number}`, details: [`Tạm ngừng, dự kiến xong ngày ${until}`, 'Phòng vẫn tính là phòng bán được nhưng không giao cho khách.'], confirmLabel: 'Tạm ngừng phòng' });
-        if (ok) run(() => roomHkStatus(r.id, 'OUT_OF_SERVICE', { note: ok.reason, until }), false);
+        if (ok) run(() => roomHkStatus(r.id, 'OUT_OF_SERVICE', { note: ok.reason, until }, r.number), false);
       }} />}
 
       {err && (

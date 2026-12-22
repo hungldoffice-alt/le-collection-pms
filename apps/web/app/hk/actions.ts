@@ -1,8 +1,9 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { HK_VI, type Notice } from '@/lib/notice';
 import { api, ApiError } from '@/lib/server-api';
 import type { HkAutoAssignPlan, HkRoomHistory, MinibarPostResult } from '@/lib/api';
+import { HK_VI, type Notice, vnd } from '@/lib/notice';
+import { noticeDetail } from '@lc/shared';
 
 /** Đổi trạng thái buồng phòng. Truyền số phòng và trạng thái cũ để câu báo rõ ràng và có nút Hoàn tác. */
 export async function setHkStatus(roomId: string, status: string, room?: string, prev?: string, revert = false): Promise<{ error?: string; code?: string; notice?: Notice }> {
@@ -64,7 +65,7 @@ export async function assignRooms(propertyId: string, roomIds: string[], userId:
 }
 
 /** Phase 90: kết quả kiểm phòng khi khách trả phòng (không dùng gì, hoặc minibar / bồi thường ghi folio) */
-export async function departureCheck(reservationId: string, body: { roomId: string; noConsumption?: boolean; minibar?: { description: string; gross: string }[]; damages?: { description: string; gross: string }[]; photoId?: string; note?: string }): Promise<{ error?: string }> {
+export async function departureCheck(reservationId: string, body: { roomId: string; noConsumption?: boolean; minibar?: { description: string; gross: string }[]; damages?: { description: string; gross: string }[]; photoId?: string; note?: string }): Promise<{ error?: string; notice?: Notice }> {
   try {
     await api(`/reservations/${reservationId}/departure-check`, { method: 'POST', body: JSON.stringify(body) });
   } catch (e) {
@@ -73,7 +74,7 @@ export async function departureCheck(reservationId: string, body: { roomId: stri
   }
   revalidatePath('/hk');
   revalidatePath('/front-desk');
-  return {};
+  return { notice: { text: `Đã kiểm phòng khách trả: ${(body.minibar?.length ?? 0) + (body.damages?.length ?? 0) ? `${body.minibar?.length ?? 0} món minibar, ${body.damages?.length ?? 0} khoản bồi thường ghi vào folio` : 'không phát sinh'}` } };
 }
 
 export async function hkSocketTicket(): Promise<string | null> {
@@ -96,14 +97,14 @@ export async function socketTicket(): Promise<string | null> {
 const msg = (e: unknown) => (e instanceof ApiError ? (Array.isArray(e.message) ? e.message.join(', ') : e.message) : null);
 
 /** Phase 121: xem trước (apply=false) hoặc áp dụng chia phòng cân bằng theo điểm công */
-export async function autoAssignHk(propertyId: string, apply: boolean): Promise<{ error?: string; plan?: HkAutoAssignPlan }> {
+export async function autoAssignHk(propertyId: string, apply: boolean): Promise<{ error?: string; notice?: Notice; plan?: HkAutoAssignPlan }> {
   try {
     const plan = await api<HkAutoAssignPlan>(`/properties/${propertyId}/housekeeping/auto-assign`, { method: 'POST', body: JSON.stringify({ apply }) });
     if (apply) {
       revalidatePath('/hk');
       revalidatePath('/hk/assign');
     }
-    return { plan };
+    return { plan, notice: { text: apply ? 'Đã chia phòng cho buồng phòng theo điểm công' : 'Đã tính thử chia phòng, chưa áp dụng' } };
   } catch (e) {
     const m = msg(e);
     if (m) return { error: m };
@@ -112,7 +113,7 @@ export async function autoAssignHk(propertyId: string, apply: boolean): Promise<
 }
 
 /** Phase 121: điểm công từng loại việc của cơ sở */
-export async function saveHkCredits(propertyId: string, items: { taskType: string; credits: number }[]): Promise<{ error?: string }> {
+export async function saveHkCredits(propertyId: string, items: { taskType: string; credits: number }[]): Promise<{ error?: string; notice?: Notice }> {
   try {
     await api(`/properties/${propertyId}/housekeeping/credits`, { method: 'PUT', body: JSON.stringify({ items }) });
   } catch (e) {
@@ -121,11 +122,11 @@ export async function saveHkCredits(propertyId: string, items: { taskType: strin
     throw e;
   }
   revalidatePath('/hk/assign');
-  return {};
+  return { notice: { text: `Đã lưu điểm công của ${items.length} loại việc` } };
 }
 
 /** Phase 121: đánh dấu / bỏ đánh dấu cần tổng vệ sinh cho các phòng đã chọn */
-export async function setDeepClean(roomIds: string[], due: boolean): Promise<{ error?: string }> {
+export async function setDeepClean(roomIds: string[], due: boolean): Promise<{ error?: string; notice?: Notice }> {
   try {
     for (const id of roomIds) await api(`/rooms/${id}/deep-clean`, { method: 'POST', body: JSON.stringify({ due }) });
   } catch (e) {
@@ -135,11 +136,11 @@ export async function setDeepClean(roomIds: string[], due: boolean): Promise<{ e
   }
   revalidatePath('/hk');
   revalidatePath('/hk/assign');
-  return {};
+  return { notice: { text: `Đã ${due ? 'đánh dấu' : 'bỏ đánh dấu'} tổng vệ sinh cho ${roomIds.length} phòng` } };
 }
 
 /** Phase 123: phòng trống trên PMS mà buồng phòng thấy đã có người ở (giường nằm, khăn dùng, rác): báo ngay cho quản lý */
-export async function reportFoundUsed(roomId: string, note: string): Promise<{ error?: string }> {
+export async function reportFoundUsed(roomId: string, note: string): Promise<{ error?: string; notice?: Notice }> {
   try {
     await api(`/rooms/${roomId}/found-used`, { method: 'POST', body: JSON.stringify({ note }) });
   } catch (e) {
@@ -147,7 +148,7 @@ export async function reportFoundUsed(roomId: string, note: string): Promise<{ e
     if (m) return { error: m };
     throw e;
   }
-  return {};
+  return { notice: { text: 'Đã báo quản lý: phòng trống có dấu hiệu đã sử dụng', detail: noticeDetail(`Ghi chú: ${note}`) } };
 }
 
 // ---------------------------------------------------------------- 13/12/2026: ảnh, video kiểm tra phòng, báo lỗi phòng
@@ -192,7 +193,7 @@ export async function loadRoomHistory(propertyId: string, roomId: string): Promi
 }
 
 /** Cài đặt kiểm tra trước khi dọn và số ngày giữ video (quyền HK.ROOMCHECK.CONFIG) */
-export async function saveRoomCheckSettings(propertyId: string, precleanMode: string, videoRetentionDays: number): Promise<{ error?: string }> {
+export async function saveRoomCheckSettings(propertyId: string, precleanMode: string, videoRetentionDays: number): Promise<{ error?: string; notice?: Notice }> {
   try {
     await api(`/properties/${propertyId}/hk/settings`, { method: 'PUT', body: JSON.stringify({ precleanMode, videoRetentionDays }) });
   } catch (e) {
@@ -201,7 +202,7 @@ export async function saveRoomCheckSettings(propertyId: string, precleanMode: st
   }
   revalidatePath('/hk');
   revalidatePath('/hk/assign');
-  return {};
+  return { notice: { text: `Đã lưu cài đặt kiểm tra phòng, giữ video ${videoRetentionDays} ngày` } };
 }
 
 /**
@@ -233,7 +234,7 @@ export async function bulkHkStatus(rooms: { id: string; number: string }[], stat
 }
 
 /** Ghi minibar khi khách đang ở (đơn giá x số lượng từng món); requestId chống ghi trùng khi bấm hai lần */
-export async function postMinibar(reservationId: string, body: { roomId: string; requestId: string; items: { description: string; unitPrice: string; quantity: number }[]; note?: string }): Promise<{ error?: string; result?: MinibarPostResult }> {
+export async function postMinibar(reservationId: string, body: { roomId: string; requestId: string; items: { description: string; unitPrice: string; quantity: number }[]; note?: string }): Promise<{ error?: string; notice?: Notice; result?: MinibarPostResult }> {
   let result: MinibarPostResult;
   try {
     result = await api<MinibarPostResult>(`/reservations/${reservationId}/minibar`, { method: 'POST', body: JSON.stringify(body) });
@@ -244,5 +245,5 @@ export async function postMinibar(reservationId: string, body: { roomId: string;
   revalidatePath('/hk/minibar');
   revalidatePath(`/reservations/${reservationId}`);
   revalidatePath('/front-desk');
-  return { result };
+  return { result, notice: { text: `${result.duplicate ? `Phòng ${result.room}: lần ghi này đã có trên folio, không ghi thêm` : `Đã ghi ${result.items} món minibar, ${vnd(result.total)} vào folio phòng ${result.room}`}` } };
 }

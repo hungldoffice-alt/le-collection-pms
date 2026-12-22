@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { api, ApiError } from '@/lib/server-api';
+import { deptVi, withNotice } from '@/lib/notice';
 
 async function run(fn: () => Promise<unknown>): Promise<{ error?: string; data?: unknown }> {
   try {
@@ -12,6 +13,6 @@ async function run(fn: () => Promise<unknown>): Promise<{ error?: string; data?:
     throw e;
   }
 }
-export const setHeadcount = async (pid: string, department: string, approved: number) => run(() => api(`/properties/${pid}/headcount`, { method: 'PUT', body: JSON.stringify({ department, approved }) }));
-export const scanHr = async (pid: string) => run(() => api(`/properties/${pid}/hr-alerts/scan`, { method: 'POST', body: '{}' }));
-export const ackHr = async (pid: string, id: string) => run(() => api(`/properties/${pid}/hr-alerts/${id}/ack`, { method: 'POST', body: '{}' }));
+export const setHeadcount = async (pid: string, department: string, approved: number) => withNotice(run(() => api(`/properties/${pid}/headcount`, { method: 'PUT', body: JSON.stringify({ department, approved }) })), () => `Đã đặt định biên bộ phận ${deptVi(department)}: ${approved} người`);
+export const scanHr = async (pid: string) => withNotice(run(() => api(`/properties/${pid}/hr-alerts/scan`, { method: 'POST', body: '{}' })), () => 'Đã quét lại cảnh báo nhân sự');
+export const ackHr = async (pid: string, id: string) => withNotice(run(() => api(`/properties/${pid}/hr-alerts/${id}/ack`, { method: 'POST', body: '{}' })), () => 'Đã ghi nhận cảnh báo nhân sự');
