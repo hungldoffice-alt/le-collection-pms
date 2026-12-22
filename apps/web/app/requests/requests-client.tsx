@@ -81,7 +81,7 @@ export function RequestCard({ r, showProperty }: { r: StaffRequest; showProperty
   const late = r.sla ? r.sla === 'OVERDUE' : r.status === 'NEW' && (r.minutesOpen ?? 0) >= 15;
   const act = (s: 'ACKNOWLEDGED' | 'DONE' | 'CANCELLED') =>
     start(async () => {
-      const res = await setRequestStatus(r.id, s, note);
+      const res = await setRequestStatus(r.id, s, note, `Phòng ${r.room}, yêu cầu "${r.label ?? r.message ?? KIND_LABEL[r.kind] ?? r.kind}"`);
       setError(res.error ?? null);
       if (!res.error) setNote('');
     });
@@ -186,7 +186,7 @@ export function RotateButton({ roomId, number }: { roomId: string; number: strin
   if (!ask) return <Button size="sm" variant="ghost" className="print:hidden" onClick={() => setAsk(true)}><RefreshCw /> Đổi mã</Button>;
   return (
     <span className="flex items-center gap-1 print:hidden">
-      <Button size="sm" variant="destructive" disabled={pending} onClick={() => start(async () => { await rotateQr(roomId); setAsk(false); })}>QR cũ phòng {number} sẽ hết hiệu lực</Button>
+      <Button size="sm" variant="destructive" disabled={pending} onClick={() => start(async () => { await rotateQr(roomId, number); setAsk(false); })}>QR cũ phòng {number} sẽ hết hiệu lực</Button>
       <Button size="sm" variant="ghost" onClick={() => setAsk(false)}>Thôi</Button>
     </span>
   );

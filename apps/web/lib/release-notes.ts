@@ -26,6 +26,16 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-23-104',
+    date: '2026-12-23',
+    title: 'Thông báo nói rõ việc vừa làm',
+    prs: 'Làm rõ thông báo thao tác 23/12',
+    items: [
+      { kind: 'Thay đổi', text: 'Thu tiền xong, thông báo ghi rõ số tiền, tiền mặt hay chuyển khoản, vào folio nào, phòng nào, khách nào và folio còn phải thu bao nhiêu.' },
+      { kind: 'Thay đổi', text: 'Mọi thao tác khác (đặt phòng, spa, nhà hàng, kho, kế toán, nhân sự, cài đặt) cũng báo rõ đã làm gì, với phiếu hay hồ sơ nào, thay cho câu "Đã lưu" chung chung.' },
+    ],
+  },
+  {
     id: '2026-12-21-98',
     date: '2026-12-21',
     title: 'Dùng trên điện thoại dễ hơn',

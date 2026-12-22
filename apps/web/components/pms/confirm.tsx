@@ -25,6 +25,14 @@ export interface ConfirmOptions {
 /** null = người dùng bỏ qua; reason có giá trị ở mức 2, 3 */
 export type ConfirmResult = { reason?: string } | null;
 
+/** Đối tượng vừa xác nhận ("Phiếu GV-0012"): thông báo sau thao tác nhắc lại để biết đã làm với cái gì */
+let confirmed: { subject: string; at: number } | null = null;
+export function takeConfirmedSubject(withinMs = 2000): string | undefined {
+  const c = confirmed;
+  confirmed = null;
+  return c && Date.now() - c.at < withinMs ? c.subject : undefined;
+}
+
 const Ctx = React.createContext<((o: ConfirmOptions) => Promise<ConfirmResult>) | null>(null);
 
 /** Hỏi lại trước thao tác quan trọng: const ask = useConfirm(); const ok = await ask({ action: 'fo.checkout', subject }); if (!ok) return; */
@@ -52,6 +60,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     return promise;
   }, []);
   const close = (r: ConfirmResult) => {
+    confirmed = r && opts?.subject ? { subject: opts.subject, at: Date.now() } : null;
     resolver.current?.(r);
     resolver.current = null;
     setOpts(null);

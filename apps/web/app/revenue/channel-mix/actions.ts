@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { api, ApiError } from '@/lib/server-api';
+import { withNotice } from '@/lib/notice';
 
 async function run<T>(fn: () => Promise<T>): Promise<{ error?: string; data?: T }> {
   try {
@@ -15,8 +16,8 @@ async function run<T>(fn: () => Promise<T>): Promise<{ error?: string; data?: T 
 
 /** Phase 140: tính lại tỉ trọng kênh ngay (thường chạy nền mỗi 6 giờ) và ghi nhận cảnh báo kèm kế hoạch xử lý */
 export async function runMix(propertyId: string) {
-  return run(() => api<{ opened: number; resolved: number }>(`/properties/${propertyId}/channel-mix/run`, { method: 'POST', body: '{}' }));
+  return withNotice(run(() => api<{ opened: number; resolved: number }>(`/properties/${propertyId}/channel-mix/run`, { method: 'POST', body: '{}' })), (d) => `Đã tính lại tỉ trọng kênh: mở ${d?.opened ?? 0} cảnh báo, tự đóng ${d?.resolved ?? 0}`);
 }
 export async function ackAlert(id: string, note: string) {
-  return run(() => api(`/channel-concentration-alerts/${id}/ack`, { method: 'POST', body: JSON.stringify({ note }) }));
+  return withNotice(run(() => api(`/channel-concentration-alerts/${id}/ack`, { method: 'POST', body: JSON.stringify({ note }) })), () => ['Đã ghi nhận cảnh báo tỉ trọng kênh', `Kế hoạch: ${note}`]);
 }

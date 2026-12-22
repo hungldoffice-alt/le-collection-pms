@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { api, ApiError } from '@/lib/server-api';
+import { dayOf, withNotice } from '@/lib/notice';
 
 async function run(fn: () => Promise<unknown>): Promise<{ error?: string }> {
   try {
@@ -17,20 +18,20 @@ const post = (path: string, body?: unknown) => api(path, { method: 'POST', body:
 
 /** Phase 129: hồ sơ kê khai của pháp nhân (kỳ khai GTGT, TNCN, nhà thầu, BHXH, năm tài chính) */
 export async function saveStatutoryProfile(entityKey: string, body: { vatPeriod: string; pitPeriod: string; fctEnabled: boolean; siEnabled: boolean; fiscalYearEndMonth: number; citRateBp?: number | null }) {
-  return run(() => api(`/statutory/profiles/${encodeURIComponent(entityKey)}`, { method: 'PUT', body: JSON.stringify(body) }));
+  return withNotice(run(() => api(`/statutory/profiles/${encodeURIComponent(entityKey)}`, { method: 'PUT', body: JSON.stringify(body) })), () => 'Đã lưu hồ sơ kê khai thuế của pháp nhân');
 }
 export async function runStatutory() {
-  return run(() => post('/statutory/run'));
+  return withNotice(run(() => post('/statutory/run')), () => 'Đã cập nhật lịch thuế, bảo hiểm');
 }
 export async function completeObligation(id: string, receiptRef: string, note: string) {
-  return run(() => post(`/statutory-obligations/${id}/complete`, { receiptRef, ...(note.trim() ? { note: note.trim() } : {}) }));
+  return withNotice(run(() => post(`/statutory-obligations/${id}/complete`, { receiptRef, ...(note.trim() ? { note: note.trim() } : {}) })), () => `Đã nộp xong nghĩa vụ, biên nhận ${receiptRef}`);
 }
 export async function obligationNotApplicable(id: string, reason: string) {
-  return run(() => post(`/statutory-obligations/${id}/not-applicable`, { reason }));
+  return withNotice(run(() => post(`/statutory-obligations/${id}/not-applicable`, { reason })), () => ['Đã đánh dấu nghĩa vụ không áp dụng', `Lý do: ${reason}`]);
 }
 export async function changeObligationDue(id: string, dueDate: string, reason: string) {
-  return run(() => post(`/statutory-obligations/${id}/due-date`, { dueDate, reason }));
+  return withNotice(run(() => post(`/statutory-obligations/${id}/due-date`, { dueDate, reason })), () => [`Đã đổi hạn nộp sang ${dayOf(dueDate)}`, `Lý do: ${reason}`]);
 }
 export async function ackStatutoryAlert(id: string) {
-  return run(() => post(`/statutory-alerts/${id}/ack`));
+  return withNotice(run(() => post(`/statutory-alerts/${id}/ack`)), () => 'Đã ghi nhận nhắc hạn nộp');
 }

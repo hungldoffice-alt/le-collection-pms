@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { api, ApiError } from '@/lib/server-api';
+import { span, withNotice } from '@/lib/notice';
 
 type R = { error?: string };
 async function run(fn: () => Promise<unknown>): Promise<R> {
@@ -13,5 +14,5 @@ async function run(fn: () => Promise<unknown>): Promise<R> {
     throw e;
   }
 }
-export const addBuffer = async (pid: string, body: Record<string, unknown>) => run(() => api(`/properties/${pid}/stock/season-buffers`, { method: 'POST', body: JSON.stringify(body) }));
-export const removeBuffer = async (pid: string, id: string) => run(() => api(`/properties/${pid}/stock/season-buffers/${id}`, { method: 'DELETE' }));
+export const addBuffer = async (pid: string, body: Record<string, unknown>) => withNotice(run(() => api(`/properties/${pid}/stock/season-buffers`, { method: 'POST', body: JSON.stringify(body) })), () => `Đã thêm mức tồn dự phòng theo mùa${span(body)}`);
+export const removeBuffer = async (pid: string, id: string) => withNotice(run(() => api(`/properties/${pid}/stock/season-buffers/${id}`, { method: 'DELETE' })), () => 'Đã xoá mức tồn dự phòng theo mùa');

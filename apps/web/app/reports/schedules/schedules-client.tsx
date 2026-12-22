@@ -55,11 +55,11 @@ export function ScheduleList({ items, names }: { items: ReportSchedule[]; names:
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={ui.small} disabled={busy === s.id} onClick={() => run(s.id, () => sendSchedule(s.id), 'Đã gửi thử')}><Send className="size-4" aria-hidden />Gửi thử ngay</button>
-            <button type="button" className={ui.small} disabled={busy === s.id} onClick={() => run(s.id, () => updateSchedule(s.id, { isActive: !s.isActive }), s.isActive ? 'Đã tạm dừng' : 'Đã bật lại')}>
+            <button type="button" className={ui.small} disabled={busy === s.id} onClick={() => run(s.id, () => sendSchedule(s.id), `Đã gửi thử báo cáo "${s.title}" qua email`)}><Send className="size-4" aria-hidden />Gửi thử ngay</button>
+            <button type="button" className={ui.small} disabled={busy === s.id} onClick={() => run(s.id, () => updateSchedule(s.id, { isActive: !s.isActive }), `Đã ${s.isActive ? 'tạm dừng' : 'bật lại'} lịch gửi báo cáo "${s.title}"`)}>
               {s.isActive ? <><Pause className="size-4" aria-hidden />Tạm dừng</> : <><Play className="size-4" aria-hidden />Bật lại</>}
             </button>
-            <button type="button" className={cn(ui.small, 'text-destructive')} disabled={busy === s.id} onClick={() => run(s.id, () => deleteSchedule(s.id), 'Đã xoá lịch gửi')}><Trash2 className="size-4" aria-hidden />Xoá</button>
+            <button type="button" className={cn(ui.small, 'text-destructive')} disabled={busy === s.id} onClick={() => run(s.id, () => deleteSchedule(s.id), `Đã xoá lịch gửi báo cáo "${s.title}"`)}><Trash2 className="size-4" aria-hidden />Xoá</button>
           </div>
         </li>
       ))}
@@ -90,7 +90,7 @@ export function ScheduleForm({ defs, props, initialKey, initialProperty }: { def
     const r = await createSchedule({ reportKey: key, propertyId: pid || null, frequency, weekday: frequency === 'WEEKLY' ? weekday : null, monthDay: frequency === 'MONTHLY' ? monthDay : null, hour, period, email });
     setBusy(false);
     if (r.error) { setError(r.error); return; }
-    toast.success('Đã đặt lịch gửi');
+    toast.success(`Đã đặt lịch gửi báo cáo "${def?.title ?? key}"`);
     setEmail('');
     router.refresh();
   };
