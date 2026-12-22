@@ -3,7 +3,7 @@
 #   bash deploy/server/kiem-tra.sh
 set -u
 cd "$(dirname "$0")/.." || exit 1
-set -a; . ./.env; set +a
+. ./server/doc-env.sh .env
 ok=0; bad=0
 pass() { echo "  ĐẠT  $1"; ok=$((ok+1)); }
 fail() { echo "  LỖI  $1"; bad=$((bad+1)); }
