@@ -317,7 +317,7 @@ export class AiConciergeService implements OnModuleInit {
           checkIn: d.checkIn,
           checkOut: d.checkOut,
           nights: nightsBetween(d.checkIn, d.checkOut).length,
-          roomTypes: types.map((t) => ({ roomTypeId: t.roomTypeId, name: t.name, maxAdults: t.maxAdults, ratePerNightVnd: vnd(t.ratePerNight), totalVnd: vnd(t.total), roomsLeft: t.available >= 5 ? '5+' : String(t.available) })),
+          roomTypes: types.map((t) => ({ roomTypeId: t.roomTypeId, name: t.name, maxAdults: t.maxAdults, maxChildren: t.maxChildren ?? undefined, ratePerNightVnd: vnd(t.ratePerNight), totalVnd: vnd(t.total), roomsLeft: t.available >= 5 ? '5+' : String(t.available) })),
           note: types.length ? undefined : 'Không còn hạng phòng phù hợp cho ngày này',
         });
       }

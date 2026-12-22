@@ -19,13 +19,14 @@ export function RoomTypeDialog({ propertyId, type }: { propertyId: string; type?
   const [code, setCode] = useState(type?.code ?? '');
   const [name, setName] = useState(type?.name ?? '');
   const [maxAdults, setMaxAdults] = useState(String(type?.maxAdults ?? 2));
+  const [maxChildren, setMaxChildren] = useState(type?.maxChildren == null ? '' : String(type.maxChildren));
   const [baseRate, setBaseRate] = useState(type?.baseRate ?? '');
   const [extraBed, setExtraBed] = useState(type?.extraBedRate ?? '0');
   const [minRate, setMinRate] = useState(type?.minRate ?? '');
   const [internal, setInternal] = useState(type ? !type.isSellable : false);
   const confirm = useConfirm();
   const { go, pending, note, setErr } = useAct();
-  const valid = (type || /^[A-Z0-9_]{2,12}$/.test(code)) && name.trim().length >= 2 && Number(maxAdults) >= 1 && /^\d+$/.test(baseRate);
+  const valid = (type || /^[A-Z0-9_]{2,12}$/.test(code)) && name.trim().length >= 2 && Number(maxAdults) >= 1 && /^(\d|1\d|20)?$/.test(maxChildren) && /^\d+$/.test(baseRate);
   const save = () => {
     const body = { name: name.trim(), maxAdults: Number(maxAdults), baseRate, extraBedRate: extraBed || '0', isSellable: !internal };
     if (type && type.isSellable !== !internal) {
@@ -36,10 +37,10 @@ export function RoomTypeDialog({ propertyId, type }: { propertyId: string; type?
           ? 'Phòng loại này không còn hiện ở tìm phòng trống, đặt trực tuyến, OTA, lưới giá, và không tính vào công suất, ADR, RevPAR. Chỉ đặt được dạng Nội bộ / Khách mời.'
           : 'Phòng loại này được bán lại trên mọi kênh và tính vào công suất.'],
         confirmLabel: internal ? 'Chuyển sang Nội bộ' : 'Mở bán lại',
-      }).then((ok) => ok && go(() => updateRoomType(type.id, body), () => setOpen(false)));
+      }).then((ok) => ok && go(() => updateRoomType(type.id, { ...body, maxChildren: maxChildren === '' ? null : Number(maxChildren) }), () => setOpen(false)));
       return;
     }
-    go(() => (type ? updateRoomType(type.id, { ...body, minRate: minRate || '' }) : createRoomType(propertyId, { code, ...body })), () => setOpen(false));
+    go(() => (type ? updateRoomType(type.id, { ...body, maxChildren: maxChildren === '' ? null : Number(maxChildren), minRate: minRate || '' }) : createRoomType(propertyId, { code, ...body, ...(maxChildren === '' ? {} : { maxChildren: Number(maxChildren) }) })), () => setOpen(false));
   };
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); setErr(''); }}>
@@ -53,6 +54,7 @@ export function RoomTypeDialog({ propertyId, type }: { propertyId: string; type?
           <label className="space-y-1">Mã<input className={ui.input} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} disabled={!!type} placeholder="DLX" maxLength={12} /></label>
           <label className="space-y-1">Tên<input className={ui.input} value={name} onChange={(e) => setName(e.target.value)} placeholder="Deluxe hướng vườn" /></label>
           <label className="space-y-1">Người lớn tối đa<input type="number" min={1} max={20} className={ui.input} value={maxAdults} onChange={(e) => setMaxAdults(e.target.value)} /></label>
+          <label className="space-y-1">Trẻ em tối đa<input type="number" placeholder="Chưa khai báo" min={0} max={20} className={ui.input} value={maxChildren} onChange={(e) => setMaxChildren(e.target.value)} /></label>
           <label className="space-y-1">Giá công bố mỗi đêm<MoneyInput value={baseRate} onValueChange={setBaseRate} /></label>
           <label className="space-y-1">Phụ thu giường phụ mỗi đêm<MoneyInput value={extraBed} onValueChange={setExtraBed} /></label>
           {type && <label className="space-y-1">Giá sàn mỗi đêm (để trống = không đặt)<MoneyInput value={minRate} onValueChange={setMinRate} /><span className="block text-xs text-muted-foreground">Nhập giá tay thấp hơn mức này cần quản lý duyệt và ghi lý do.</span></label>}

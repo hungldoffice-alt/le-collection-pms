@@ -48,7 +48,7 @@ export default async function ConfigPage(props0: { searchParams: Promise<{ prope
                       <InactiveBadge n={inactive} />
                     </div>
                     <p className="text-sm text-muted-foreground">
-                      <Money value={t.baseRate} /> ₫ mỗi đêm, tối đa {t.maxAdults} người lớn{t.extraBedRate !== '0' ? <>, giường phụ <Money value={t.extraBedRate} /> ₫</> : ''}. {t.rooms.length - inactive} phòng đang dùng.
+                      <Money value={t.baseRate} /> ₫ mỗi đêm, tối đa {t.maxAdults} người lớn{t.maxChildren != null && `, ${t.maxChildren} trẻ em`}{t.extraBedRate !== '0' ? <>, giường phụ <Money value={t.extraBedRate} /> ₫</> : ''}. {t.rooms.length - inactive} phòng đang dùng.
                     </p>
                   </div>
                   {canEdit && <span className="flex items-start gap-2"><RoomTypeArchive id={t.id} active={t.isActive !== false} code={t.code} /><RoomTypeDialog propertyId={pid!} type={t} /></span>}

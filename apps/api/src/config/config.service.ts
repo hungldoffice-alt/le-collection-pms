@@ -29,7 +29,7 @@ export class ConfigService {
     });
     return {
       property: { id: prop.id, name: prop.name },
-      roomTypes: types.map((t) => ({ id: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, isSellable: t.isSellable, isActive: t.isActive, archivedAt: t.archivedAt, baseRate: String(t.baseRate), extraBedRate: String(t.extraBedRate), minRate: t.minRate?.toString() ?? null, rooms: t.rooms })),
+      roomTypes: types.map((t) => ({ id: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, maxChildren: t.maxChildren, isSellable: t.isSellable, isActive: t.isActive, archivedAt: t.archivedAt, baseRate: String(t.baseRate), extraBedRate: String(t.extraBedRate), minRate: t.minRate?.toString() ?? null, rooms: t.rooms })),
     };
   }
 
@@ -37,8 +37,8 @@ export class ConfigService {
     if (!(await this.prisma.property.findUnique({ where: { id: propertyId }, select: { id: true } }))) throw new NotFoundException('Không có cơ sở');
     try {
       return await this.prisma.$transaction(async (tx) => {
-        const t = await tx.roomType.create({ data: { propertyId, code: d.code, name: d.name.trim(), maxAdults: d.maxAdults, baseRate: BigInt(d.baseRate), extraBedRate: BigInt(d.extraBedRate ?? '0'), isSellable: d.isSellable ?? true } });
-        await this.audit.log(tx, { actor: u.username, propertyId, action: 'config.room_type.create', entity: 'room_type', entityId: t.id, after: { code: t.code, name: t.name, maxAdults: t.maxAdults, baseRate: d.baseRate, extraBedRate: d.extraBedRate ?? '0', isSellable: t.isSellable } });
+        const t = await tx.roomType.create({ data: { propertyId, code: d.code, name: d.name.trim(), maxAdults: d.maxAdults, maxChildren: d.maxChildren ?? null, baseRate: BigInt(d.baseRate), extraBedRate: BigInt(d.extraBedRate ?? '0'), isSellable: d.isSellable ?? true } });
+        await this.audit.log(tx, { actor: u.username, propertyId, action: 'config.room_type.create', entity: 'room_type', entityId: t.id, after: { code: t.code, name: t.name, maxAdults: t.maxAdults, maxChildren: t.maxChildren, baseRate: d.baseRate, extraBedRate: d.extraBedRate ?? '0', isSellable: t.isSellable } });
         return { id: t.id, code: t.code };
       });
     } catch (e) {
@@ -82,6 +82,7 @@ export class ConfigService {
     const data: Prisma.RoomTypeUpdateInput = {};
     if (d.name !== undefined) data.name = d.name.trim();
     if (d.maxAdults !== undefined) data.maxAdults = d.maxAdults;
+    if (d.maxChildren !== undefined) data.maxChildren = d.maxChildren;
     if (d.baseRate !== undefined) data.baseRate = BigInt(d.baseRate);
     if (d.extraBedRate !== undefined) data.extraBedRate = BigInt(d.extraBedRate);
     if (d.minRate !== undefined) data.minRate = d.minRate === '' ? null : BigInt(d.minRate);
@@ -121,8 +122,8 @@ export class ConfigService {
         action: 'config.room_type.update',
         entity: 'room_type',
         entityId: id,
-        before: { name: t.name, maxAdults: t.maxAdults, baseRate: String(t.baseRate), extraBedRate: String(t.extraBedRate), minRate: t.minRate?.toString() ?? null, isSellable: t.isSellable, isActive: t.isActive },
-        after: { name: n.name, maxAdults: n.maxAdults, baseRate: String(n.baseRate), extraBedRate: String(n.extraBedRate), minRate: n.minRate?.toString() ?? null, isSellable: n.isSellable, isActive: n.isActive },
+        before: { name: t.name, maxAdults: t.maxAdults, maxChildren: t.maxChildren, baseRate: String(t.baseRate), extraBedRate: String(t.extraBedRate), minRate: t.minRate?.toString() ?? null, isSellable: t.isSellable, isActive: t.isActive },
+        after: { name: n.name, maxAdults: n.maxAdults, maxChildren: n.maxChildren, baseRate: String(n.baseRate), extraBedRate: String(n.extraBedRate), minRate: n.minRate?.toString() ?? null, isSellable: n.isSellable, isActive: n.isActive },
       });
       return { id, code: n.code };
     });

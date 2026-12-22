@@ -327,7 +327,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
             {avail.roomTypes.filter((t) => !t.houseUse || canHouseUse).map((t) => (
               <div key={t.id} className="space-y-2 border-t pt-3 first:border-0 first:pt-0">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                  <span className="font-medium">{t.name} {t.houseUse && <span className="rounded-full border px-2 py-0.5 text-xs font-normal">Nội bộ, không bán</span>} <span className="text-xs font-normal text-muted-foreground">tối đa {t.maxAdults} NL</span></span>
+                  <span className="font-medium">{t.name} {t.houseUse && <span className="rounded-full border px-2 py-0.5 text-xs font-normal">Nội bộ, không bán</span>} <span className="text-xs font-normal text-muted-foreground">tối đa {t.maxAdults} NL{t.maxChildren != null && `, ${t.maxChildren} TE`}</span></span>
                   <span className="text-xs text-muted-foreground">còn {t.available}/{t.totalRooms} · từ <Money value={t.baseRate} />/đêm</span>
                 </div>
                 {t.rooms.length === 0 ? (

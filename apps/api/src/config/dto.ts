@@ -8,6 +8,8 @@ export class CreateRoomTypeDto {
   @Matches(/^[A-Z0-9_]{2,12}$/, { message: 'Mã hạng phòng: 2-12 chữ in hoa, số hoặc _' }) code: string;
   @IsString() @MinLength(2) @MaxLength(80) name: string;
   @Type(() => Number) @IsInt() @Min(1) @Max(20) maxAdults: number;
+  /** Trẻ em tối đa; bỏ trống = chưa khai báo */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(20) maxChildren?: number;
   @Matches(MONEY, { message: 'Giá phải là số nguyên VND' }) baseRate: string;
   @IsOptional() @Matches(MONEY) extraBedRate?: string;
   /** false = loại phòng Nội bộ: không mở bán, không tính công suất */
@@ -16,6 +18,8 @@ export class CreateRoomTypeDto {
 export class UpdateRoomTypeDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(80) name?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(20) maxAdults?: number;
+  /** Trẻ em tối đa; null = bỏ khai báo */
+  @IsOptional() @IsInt() @Min(0) @Max(20) maxChildren?: number | null;
   @IsOptional() @Matches(MONEY, { message: 'Giá phải là số nguyên VND' }) baseRate?: string;
   @IsOptional() @Matches(MONEY) extraBedRate?: string;
   @IsOptional() @IsBoolean() isSellable?: boolean;

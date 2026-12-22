@@ -26,6 +26,16 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-23-106',
+    date: '2026-12-23',
+    title: 'Số trẻ em tối đa của hạng phòng',
+    prs: 'Số trẻ em tối đa 23/12',
+    items: [
+      { kind: 'Mới', text: 'Hạng phòng có thêm ô Trẻ em tối đa. Khai báo rồi thì trang đặt phòng của khách và màn Đặt phòng hiện cả số trẻ em. Family Room của Le Boutique đã ghi 2 người lớn, 2 trẻ em.', roles: [MG, FO, SA] },
+      { kind: 'Lưu ý', text: 'Hạng phòng để trống ô này thì vẫn chỉ hiện số người lớn như trước. Số này để tham khảo, hệ thống không chặn khi đặt nhiều trẻ em hơn.', roles: [MG, FO, SA] },
+    ],
+  },
+  {
     id: '2026-12-23-105',
     date: '2026-12-23',
     title: 'Sửa trang đặt phòng, mã VietQR và số công suất',
