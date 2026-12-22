@@ -238,6 +238,8 @@ services:
       DEMO_SITE_ADDRESS: ${DEMO_SITE_ADDRESS:-http://demo.localhost}
       # Website công khai, vd "lecollection.vn, www.lecollection.vn" (xem deploy/site/README.md)
       WEBSITE_ADDRESS: ${WEBSITE_ADDRESS:-http://site.localhost}
+      # Địa chỉ PMS được nhúng trang quản trị website (/admin) trong khung ở module Website
+      SITE_PMS_URL: ${SITE_PMS_URL:-https://pms.lecollection.vn}
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"

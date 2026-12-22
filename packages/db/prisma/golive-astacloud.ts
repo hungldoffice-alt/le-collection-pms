@@ -55,7 +55,7 @@ async function main() {
     }
 
     for (const b of exp.bookings) {
-      const code = `AST-${b.property}-${b.confirmationCode}`;
+      const code = `AST-${b.property}-${String(b.confirmationCode).replace(/^#/, 'X')}`; // giống sync-astacloud.ts
       const r = await tx.reservation.findUnique({ where: { code }, include: { rooms: true, folios: { orderBy: { createdAt: 'asc' } } } });
       if (!r) { if (['CONFIRMED', 'IN_HOUSE', 'PENDING'].includes(b.status)) stats.missing++; continue; }
       const arrival = new Date(`${b.arrivalDate.slice(0, 10)}T00:00:00Z`);
