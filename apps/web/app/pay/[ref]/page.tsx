@@ -3,7 +3,7 @@ import { type PaymentRequest } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { BrandLogo, guestTheme, guestThemeStyle } from '@/components/pms/brand';
 import { GuestNotFound } from '@/components/pms/guest-not-found';
-import { LiveStatus } from './live-status';
+import { CopyValue, LiveStatus } from './live-status';
 
 const BANKS: Record<string, string> = { '970422': 'MB Bank', '970436': 'Vietcombank', '970407': 'Techcombank', '970418': 'BIDV', '970416': 'ACB', '970432': 'VPBank' };
 
@@ -26,12 +26,14 @@ export default async function PayPage(props: { params: Promise<{ ref: string }> 
         <p className={`lc-rise mt-1 text-sm ${dim}`} style={{ '--i': 3 } as React.CSSProperties}>{BANKS[req.bankBin] ?? req.bankBin}</p>
       </div>
       <div className="-mt-4 space-y-5 rounded-t-[1.75rem] bg-card px-5 pb-6 pt-6">
-        <LiveStatus paymentRef={req.paymentRef} svg={svg} expiresAt={req.expiresAt} initial={{ status: req.status, received: req.received, amount: req.amount, expired: req.expired }} />
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-2xl bg-secondary/60 p-4 text-left text-sm">
-          <dt className="text-muted-foreground">Ngân hàng</dt><dd className="text-right font-medium">{BANKS[req.bankBin] ?? req.bankBin}</dd>
-          <dt className="text-muted-foreground">Số tài khoản</dt><dd className="text-right font-semibold tabular-nums">{req.accountNo}</dd>
-          {req.accountName && (<><dt className="text-muted-foreground">Chủ tài khoản</dt><dd className="text-right">{req.accountName}</dd></>)}
-          <dt className="text-muted-foreground">Nội dung</dt><dd className="text-right font-mono font-semibold">{req.paymentRef}</dd>
+        <LiveStatus paymentRef={req.paymentRef} svg={svg} expiresAt={req.expiresAt} holdsRoom={req.holdsRoom} transfer={{ bank: BANKS[req.bankBin] ?? req.bankBin, accountNo: req.accountNo, accountName: req.accountName }} initial={{ status: req.status, received: req.received, amount: req.amount, expired: req.expired }} />
+        <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1 rounded-2xl bg-secondary/60 p-4 text-left text-sm">
+          {req.reservationCode && (<><dt className="text-muted-foreground">Mã đặt phòng</dt><dd className="py-1 text-right font-medium">{req.reservationCode}</dd></>)}
+          <dt className="text-muted-foreground">Ngân hàng</dt><dd className="py-1 text-right font-medium">{BANKS[req.bankBin] ?? req.bankBin}</dd>
+          <dt className="text-muted-foreground">Số tài khoản</dt><dd><CopyValue label="số tài khoản" value={req.accountNo} /></dd>
+          {req.accountName && (<><dt className="text-muted-foreground">Chủ tài khoản</dt><dd className="py-1 text-right">{req.accountName}</dd></>)}
+          <dt className="text-muted-foreground">Số tiền</dt><dd><CopyValue label="số tiền" value={req.amount} text={`${Number(req.amount).toLocaleString('vi-VN')} ₫`} /></dd>
+          <dt className="text-muted-foreground">Nội dung</dt><dd><CopyValue label="nội dung chuyển khoản" value={req.paymentRef} mono /></dd>
         </dl>
         <p className="text-xs text-muted-foreground">Quét bằng app ngân hàng bất kỳ. Giữ nguyên nội dung chuyển khoản để hệ thống tự ghi nhận.</p>
       </div>

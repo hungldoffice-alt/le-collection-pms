@@ -115,7 +115,7 @@ function Row({ r, tab, canAct }: { r: MovementRow; tab: Tab; canAct: boolean }) 
           <span className="truncate font-medium">{r.guest}</span>
           <StatusBadge status={r.status} />
         </div>
-        <div className="truncate text-xs text-muted-foreground">
+        <div className="text-xs text-muted-foreground sm:truncate">
           {r.code} · {dm(r.checkIn)} → {dm(r.checkOut)} ({r.nights} đêm) · {pax} · {r.agent ?? codeLabel(r.channel)}
           {r.event && ` · ${r.event}`}
         </div>
