@@ -17,7 +17,7 @@ import { readFileSync } from 'fs';
 import { emailNorm, nameKey, phoneE164 } from '@lc/shared';
 
 const PROP: Record<string, string> = { J: 'LE_JARDIN', L: 'LE_LODGE' };
-const OTA: Record<string, string> = { di: 'DIR', direct: 'DIR', expedia: 'EXP', agoda: 'AGO', ctrip: 'CTR', 'trip.com': 'CTR', 'booking.com': 'BKG', booking: 'BKG', airbnb: 'ABB' };
+const OTA: Record<string, string> = { di: 'DIR', direct: 'DIR', expedia: 'EXP', agoda: 'AGO', ctrip: 'CTR', 'trip.com': 'CTR', 'booking.com': 'BKG', bookingcom: 'BKG', booking: 'BKG', airbnb: 'ABB' };
 const CHANNEL: Record<string, string> = { DIR: 'DIRECT', EXP: 'Expedia', AGO: 'Agoda', CTR: 'Trip.com', BKG: 'Booking.com', ABB: 'Airbnb' };
 const ACTOR = 'import-onepms';
 const DAY = 86_400_000;
