@@ -160,6 +160,11 @@ describe('Gia cố đợt 29', () => {
     const rbl = await ctx.prisma.folioLine.findUniqueOrThrow({ where: { id: rb.id } });
     expect(rbl.net + rbl.serviceCharge + rbl.excise + rbl.levy + rbl.vat).toBe(-474_200n);
     expect(rbl.excise).toBeLessThan(0n);
+    // tổng folio trả đủ các phần: có TTĐB thì cộng lại vẫn đúng gross
+    const { totals: tt } = (await ctx.http().get(`/api/folios/${f.id}`).expect(200)).body;
+    expect(tt.excise).toBe(String(lines[0].excise + rbl.excise));
+    expect(tt.levy).toBe('0');
+    expect(BigInt(tt.net) + BigInt(tt.serviceCharge) + BigInt(tt.excise) + BigInt(tt.levy) + BigInt(tt.vat)).toBe(BigInt(tt.gross));
     await ctx.http().post(`/api/folios/${f.id}/payments`).send({ method: 'CASH', amount: String(1_474_200 - 474_200 + 1_134_000) }).expect(201);
     await ctx.http().post(`/api/folios/${f.id}/close`).expect(201);
     // hoá đơn: TTĐB nằm trong giá chưa thuế của dòng spa, VAT 8% trên giá đó
