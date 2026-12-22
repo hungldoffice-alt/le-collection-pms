@@ -47,6 +47,8 @@ echo "== Tường lửa: chỉ SSH, 80, 443"
 ufw default deny incoming >/dev/null
 ufw default allow outgoing >/dev/null
 ufw allow OpenSSH >/dev/null
+# Nhà cung cấp có thể đổi cổng SSH (vd iNET): mở đúng cổng sshd đang nghe, tránh tự khoá mình ngoài
+for p in $(sshd -T 2>/dev/null | awk '$1=="port"{print $2}'); do ufw allow "$p/tcp" >/dev/null; done
 ufw allow 80/tcp >/dev/null
 ufw allow 443/tcp >/dev/null
 ufw allow 443/udp >/dev/null

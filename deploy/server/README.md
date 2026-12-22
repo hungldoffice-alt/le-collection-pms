@@ -27,6 +27,7 @@ Trên máy Windows quản trị (PowerShell), tạo khoá một lần rồi đư
 
 ```powershell
 if (!(Test-Path ~/.ssh/id_ed25519)) { ssh-keygen -t ed25519 -N '""' -f "$HOME/.ssh/id_ed25519" }
+# Nếu nhà cung cấp đổi cổng SSH (iNET có thể không dùng 22), thêm `-p <cổng>` cho ssh và `-P <cổng>` cho scp ở mọi lệnh dưới đây.
 type $HOME\.ssh\id_ed25519.pub | ssh root@<IP> "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
 ssh root@<IP> "echo đã vào bằng khoá"
 ```

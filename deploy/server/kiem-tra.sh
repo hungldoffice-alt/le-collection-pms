@@ -30,8 +30,9 @@ code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://$PMS/")"
 code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -X POST "https://$PMS/api/webhooks/sepay")"
 case "$code" in 401|503) pass "webhook SePay mở từ Internet ($code = chưa có khoá hoặc chưa cấu hình, đúng)" ;; *) warn "webhook SePay trả $code" ;; esac
 
-echo "== Cổng mở ra ngoài (chỉ 22, 80, 443)"
-extra="$(ss -tlnH | awk '{print $4}' | grep -vE '(127\.0\.0\.1|\[::1\]|127\.0\.0\.53|%lo):' | grep -oE '[0-9]+$' | sort -u | grep -vxE '22|80|443' | paste -sd' ')"
+echo "== Cổng mở ra ngoài (chỉ SSH, 80, 443)"
+ssh_ports="$(sshd -T 2>/dev/null | awk '$1=="port"{print $2}' | paste -sd'|')"
+extra="$(ss -tlnH | awk '{print $4}' | grep -vE '(127\.0\.0\.1|\[::1\]|127\.0\.0\.53|%lo):' | grep -oE '[0-9]+$' | sort -u | grep -vxE "22|80|443${ssh_ports:+|$ssh_ports}" | paste -sd' ')"
 [ -z "$extra" ] && pass "không mở cổng khác" || fail "cổng lạ đang mở: $extra"
 ufw status 2>/dev/null | grep -q "Status: active" && pass "tường lửa ufw bật" || fail "ufw chưa bật"
 
