@@ -17,7 +17,11 @@ for f in "$dump" $media $sitemedia; do
   if [ -f "$f.sha256" ]; then (cd "$(dirname "$f")" && sha256sum -c "$(basename "$f").sha256"); else echo "CẢNH BÁO: không có $f.sha256, bỏ qua kiểm tra mã"; fi
 done
 
-echo "== Dựng ứng dụng (lần đầu 10-20 phút)"
+echo "== Dựng ứng dụng (lần đầu 10-40 phút)"
+# Phiên bản hiện trên PMS = commit đang chạy (không giữ giá trị cũ từ .env máy trước)
+ver="$(git -C .. rev-parse --short HEAD 2>/dev/null || true)"
+if [ -n "$ver" ]; then if grep -q "^APP_VERSION=" .env; then sed -i "s/^APP_VERSION=.*/APP_VERSION=$ver/" .env; else echo "APP_VERSION=$ver" >> .env; fi; export APP_VERSION="$ver"; fi
+mkdir -p "${CONTINGENCY_DIR:-./contingency}" && chown 1000:1000 "${CONTINGENCY_DIR:-./contingency}" 2>/dev/null || true
 docker compose build
 
 echo "== Khởi động CSDL"
@@ -34,7 +38,7 @@ docker compose run --rm --no-deps --entrypoint sh backup /scripts/restore.sh "/b
 for pair in "$media:${MEDIA_DIR:-./media}" "$sitemedia:${SITE_MEDIA_DIR:-./site-media}"; do
   src="${pair%%:*}"; dst="${pair#*:}"
   [ -n "$src" ] || continue
-  mkdir -p "$dst" && tar -xzf "$src" -C "$dst" && echo "Đã giải nén $(basename "$src") vào $dst"
+  mkdir -p "$dst" && tar -xzf "$src" -C "$dst" --no-same-owner && chown -R 1000:1000 "$dst" && echo "Đã giải nén $(basename "$src") vào $dst"
 done
 
 echo "== Migration còn thiếu + bật toàn bộ (PMS, website, sao lưu)"

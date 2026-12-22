@@ -136,8 +136,19 @@ Mở thử một đặt phòng, folio, quét CCCD bằng camera (cần https), `
 cd /srv/lcpms/deploy
 docker compose exec backup sh /scripts/backup.sh now
 git -C .. pull --ff-only
+sed -i "s/^APP_VERSION=.*/APP_VERSION=$(git -C .. rev-parse --short HEAD)/" .env
 docker compose up -d --build        # migration tự chạy trước API
 bash server/kiem-tra.sh
 ```
 
 Gián đoạn khoảng 20–60 giây khi API khởi động lại. Không dùng `docker compose down -v` (xoá dữ liệu).
+
+## Chạy chung với một Caddy khác trên cùng VPS
+
+Khi cổng 80/443 đã do Caddy hệ thống của dịch vụ khác giữ (vd VPS iNET đang chạy Homia):
+
+1. `deploy/docker-compose.local.yml` (không đưa vào git) đổi cổng caddy của PMS: `ports: !override ["127.0.0.1:8088:80"]`, rồi thêm tệp vào `COMPOSE_FILE` trong `.env`.
+2. `.env`: `SITE_ADDRESS="http://pms.lecollection.vn"`, `WEBSITE_ADDRESS="http://lecollection.vn, http://www.lecollection.vn"`, `CADDY_TRUSTED_PROXIES=private_ranges`. Giữ `PUBLIC_WEB_URL`, `SITE_URL` là https, `COOKIE_SECURE=1`.
+3. Caddy hệ thống thêm khối `pms.lecollection.vn, lecollection.vn, www.lecollection.vn { reverse_proxy 127.0.0.1:8088 }`, rồi `caddy validate` và `systemctl reload caddy`.
+
+Caddy hệ thống lo https. Caddy của PMS tin IP khách do Caddy hệ thống gửi, và chuyển đúng một IP thật cho API.

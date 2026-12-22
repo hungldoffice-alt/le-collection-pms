@@ -10,6 +10,15 @@
 #   192.168.1.10, http://192.168.1.10   https và http song song (lúc đang cài chứng chỉ cho các máy); bỏ http:// khi xong
 #                               thì http tự chuyển sang https
 # HSTS_MAX_AGE       0 (mặc định) = không bật HSTS. Chỉ đặt 31536000 SAU KHI đã vào được bằng https trên mọi máy
+# Khi có một proxy khác đứng trước (vd Caddy hệ thống trên VPS dùng chung, xem deploy/server/README.md "Chạy chung"),
+# tin X-Forwarded-For/Proto từ proxy đó; mỗi reverse_proxy gửi đúng MỘT IP khách thật ({client_ip}) nên API giữ TRUST_PROXY=1.
+# Mặc định chỉ tin 127.0.0.1 (không ảnh hưởng). VPS dùng chung: CADDY_TRUSTED_PROXIES=private_ranges
+{
+	servers {
+		trusted_proxies static {$CADDY_TRUSTED_PROXIES:127.0.0.1/32}
+	}
+}
+
 {$SITE_ADDRESS} {
 	{$CADDY_TLS:}
 	encode zstd gzip
@@ -23,10 +32,14 @@
 	}
 	@api path /api/* /socket.io/*
 	handle @api {
-		reverse_proxy api:4000
+		reverse_proxy api:4000 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 	handle {
-		reverse_proxy web:3000
+		reverse_proxy web:3000 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 	# 13/12/2026: video kiểm tra phòng / báo lỗi phòng tải lên tới 64 MB, các đường khác giữ 20 MB
 	@hkupload path /hk/upload /api/properties/*/hk/media
@@ -59,10 +72,14 @@
 	encode zstd gzip
 	@api path /api/* /socket.io/*
 	handle @api {
-		reverse_proxy demo-api:4000
+		reverse_proxy demo-api:4000 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 	handle {
-		reverse_proxy demo-web:3000
+		reverse_proxy demo-web:3000 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 	request_body {
 		max_size 20MB
@@ -83,7 +100,9 @@
 	encode zstd gzip
 	@www host www.lecollection.vn
 	redir @www https://lecollection.vn{uri} permanent
-	reverse_proxy site:3100
+	reverse_proxy site:3100 {
+		header_up X-Forwarded-For {client_ip}
+	}
 	request_body {
 		max_size 20MB
 	}
