@@ -94,6 +94,7 @@ export class PaymentsController {
   @HttpCode(200)
   async sepay(@Ip() ip: string, @Req() req: RawBodyRequest<Request>, @Body() body: Record<string, unknown>, @Headers('authorization') authorization?: string, @Headers('x-sepay-signature') signature?: string, @Headers('x-sepay-timestamp') timestamp?: string) {
     await this.webhookLimit(ip);
+    body ??= {}; // gọi không có thân: không để rơi vào lỗi 500
     const cfg = { apiKey: process.env.SEPAY_WEBHOOK_API_KEY, secret: process.env.SEPAY_WEBHOOK_SECRET };
     if (!cfg.apiKey && !cfg.secret) throw new ServiceUnavailableException('Chưa cấu hình webhook SePay');
     if (!verifySepay({ authorization, signature, timestamp }, req.rawBody ?? Buffer.from(JSON.stringify(body)), cfg)) throw new UnauthorizedException('Sai xác thực webhook');
@@ -107,6 +108,7 @@ export class PaymentsController {
   @HttpCode(200)
   async casso(@Ip() ip: string, @Body() body: Record<string, unknown>, @Headers('x-casso-signature') signature?: string) {
     await this.webhookLimit(ip);
+    body ??= {};
     const secret = process.env.CASSO_WEBHOOK_SECRET;
     if (!secret) throw new ServiceUnavailableException('Chưa cấu hình webhook Casso');
     if (!verifyCasso(signature, body, secret)) throw new UnauthorizedException('Sai chữ ký webhook');
