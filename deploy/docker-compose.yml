@@ -238,6 +238,8 @@ services:
       DEMO_SITE_ADDRESS: ${DEMO_SITE_ADDRESS:-http://demo.localhost}
       # Website công khai, vd "lecollection.vn, www.lecollection.vn" (xem deploy/site/README.md)
       WEBSITE_ADDRESS: ${WEBSITE_ADDRESS:-http://site.localhost}
+      # Proxy đứng trước được tin (dải IP hoặc private_ranges), mặc định 127.0.0.1/32
+      CADDY_TRUSTED_PROXIES: ${CADDY_TRUSTED_PROXIES:-127.0.0.1/32}
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"
