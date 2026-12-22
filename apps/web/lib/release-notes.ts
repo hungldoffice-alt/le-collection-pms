@@ -26,6 +26,16 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-23-108',
+    date: '2026-12-23',
+    title: 'Gắn tài khoản với hồ sơ nhân viên',
+    prs: '[108]',
+    items: [
+      { kind: 'Mới', text: 'Hệ thống → Tài khoản → Sửa: mục "Hồ sơ nhân viên" để gắn tài khoản đăng nhập với đúng người trong Nhân sự, đổi hoặc bỏ gắn bất cứ lúc nào. Mỗi lần gắn đều ghi nhật ký.', roles: [MG] },
+      { kind: 'Lưu ý', text: 'Tài khoản đã gắn sẽ tự khoá khi nhân viên nghỉ việc hoặc bị tạm đình chỉ.', roles: [MG, HR] },
+    ],
+  },
+  {
     id: '2026-12-23-106',
     date: '2026-12-23',
     title: 'Số trẻ em tối đa của hạng phòng',
