@@ -1,3 +1,4 @@
+import { unstable_rethrow } from 'next/navigation';
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { CalendarRange } from 'lucide-react';
@@ -26,6 +27,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ pro
   try {
     d = await api<Dashboard>(`/properties/${pid}/dashboard?days=${days}`);
   } catch (e) {
+    unstable_rethrow(e);
     err = (e as Error).message;
   }
   const href = (q: { property?: string; days?: number }) => `/dashboard?property=${q.property ?? pid}&days=${q.days ?? days}`;

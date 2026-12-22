@@ -8,7 +8,7 @@ import { propertyStyle } from '@/components/pms/property';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { type Dashboard, type InboxItem, type Me, type Property } from '@/lib/api';
-import { redirect } from 'next/navigation';
+import { redirect, unstable_rethrow } from 'next/navigation';
 import { canSee, homeFor, isStaffView, NAV_MODULES, visibleModules } from '@/lib/modules';
 import { StaffHome } from './staff-home';
 import { PROPERTY_COOKIE } from '@/lib/property-pages';
@@ -34,6 +34,8 @@ export default async function Home() {
   try {
     props = await api<Property[]>('/properties');
   } catch (e) {
+    // Chuyển trang (hết phiên → đăng nhập, chưa bật 2 lớp → bật 2 lớp) không phải lỗi kết nối: để Next chuyển tiếp
+    unstable_rethrow(e);
     err = (e as Error).message;
   }
   // Số liệu 14 ngày của từng cơ sở lưu trú; vai trò không xem được doanh thu (buồng phòng) thì chỉ hiện lối tắt
