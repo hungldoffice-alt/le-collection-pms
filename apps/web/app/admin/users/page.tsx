@@ -1,6 +1,6 @@
 import { fmtDateTime } from '@lc/shared';
 import Link from 'next/link';
-import type { PositionRow, Property, UserRow } from '@/lib/api';
+import type { LinkableEmployee, PositionRow, Property, UserRow } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { EmptyState, PageHeader, Stat } from '@/components/pms/layout';
 import { Badge } from '@/components/ui/badge';
@@ -23,7 +23,7 @@ export default async function UsersPage(props0: { searchParams: Promise<SP> }) {
     if (e instanceof ApiError && e.status === 403) return <EmptyState title="Bạn chưa được cấp quyền quản lý tài khoản" description="Liên hệ bộ phận CNTT hoặc quản trị hệ thống." action={<Link className="underline" href="/">Về trang chủ</Link>} />;
     throw e;
   }
-  const [positions, props] = await Promise.all([api<PositionRow[]>('/positions'), api<Property[]>('/properties')]);
+  const [positions, props, employees] = await Promise.all([api<PositionRow[]>('/positions'), api<Property[]>('/properties'), api<LinkableEmployee[]>('/users/linkable-employees').catch(() => [] as LinkableEmployee[])]);
   const pname = new Map(props.map((p) => [p.id, p.name]));
   const status = sp.status === 'locked' || sp.status === 'active' ? sp.status : 'all';
   const q = (sp.q ?? '').trim().toLowerCase();
@@ -97,7 +97,7 @@ export default async function UsersPage(props0: { searchParams: Promise<SP> }) {
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-right">
                   <Link href={`/admin/users/${u.id}/sessions`} className={`${ui.small} mr-1`}>Thiết bị</Link>
-                  <UserDialog user={u} positions={positions} props={props} />
+                  <UserDialog user={u} positions={positions} props={props} employees={employees} />
                 </TableCell>
               </TableRow>
             ))}

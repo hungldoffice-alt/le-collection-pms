@@ -110,7 +110,7 @@ export class AccessService implements OnModuleInit {
   async users() {
     const [users, emps] = await Promise.all([
       this.prisma.user.findMany({ orderBy: { username: 'asc' }, select: USER_SELECT }),
-      this.prisma.employee.findMany({ where: { userId: { not: null } }, select: { userId: true, code: true, fullName: true, propertyId: true, status: true } }),
+      this.prisma.employee.findMany({ where: { userId: { not: null } }, select: { id: true, userId: true, code: true, fullName: true, propertyId: true, status: true } }),
     ]);
     return users.map((x) => ({ ...x, employee: emps.find((e) => e.userId === x.id) ?? null }));
   }
@@ -221,6 +221,41 @@ export class AccessService implements OnModuleInit {
     });
     this.realtime.disconnectUser(id);
     return r;
+  }
+
+  /** Nhân viên để gắn với tài khoản (ô chọn trong hộp sửa tài khoản): còn làm việc hoặc đã gắn sẵn */
+  linkableEmployees() {
+    return this.prisma.employee.findMany({
+      where: { status: { not: 'TERMINATED' } },
+      orderBy: [{ propertyId: 'asc' }, { code: 'asc' }],
+      select: { id: true, code: true, fullName: true, propertyId: true, position: true, status: true, userId: true },
+    });
+  }
+
+  /**
+   * Gắn (hoặc bỏ gắn, employeeId = null) tài khoản đăng nhập với hồ sơ nhân viên. Một tài khoản một nhân viên.
+   * Khi đã gắn, nhân viên nghỉ việc / tạm đình chỉ thì tài khoản tự khoá; chấm công, ca, nhật ký thao tác khớp đúng người.
+   */
+  async linkEmployee(actor: AuthUser, id: string, employeeId: string | null) {
+    const u = await this.prisma.user.findUnique({ where: { id }, include: { roles: true } });
+    if (!u) throw new NotFoundException('Không có tài khoản');
+    this.checkTarget(actor, u.roles);
+    return this.prisma.$transaction(async (tx) => {
+      const before = await tx.employee.findFirst({ where: { userId: id }, select: { id: true, code: true } });
+      let after: { id: string; code: string; fullName: string } | null = null;
+      if (employeeId) {
+        const e = await tx.employee.findUnique({ where: { id: employeeId }, select: { id: true, code: true, fullName: true, status: true, userId: true } });
+        if (!e) throw new NotFoundException('Không có nhân viên');
+        if (e.status === 'TERMINATED') throw new ConflictException(`Nhân viên ${e.code} đã nghỉ việc, không gắn tài khoản được`);
+        if (e.userId && e.userId !== id) throw new ConflictException(`Nhân viên ${e.code} đã gắn với tài khoản khác. Bỏ gắn ở tài khoản đó trước`);
+        after = e;
+      }
+      if (before?.id === after?.id) return { employee: after ? { id: after.id, code: after.code, fullName: after.fullName } : null, changed: false };
+      if (before) await tx.employee.update({ where: { id: before.id }, data: { userId: null } });
+      if (after) await tx.employee.update({ where: { id: after.id }, data: { userId: id } });
+      await this.audit.log(tx, { actor: actor.username, action: 'user.employee_link', entity: 'user', entityId: id, before: { employee: before?.code ?? null }, after: { employee: after?.code ?? null }, sensitive: true });
+      return { employee: after ? { id: after.id, code: after.code, fullName: after.fullName } : null, changed: true };
+    });
   }
 
   async unlock(actor: AuthUser, id: string) {

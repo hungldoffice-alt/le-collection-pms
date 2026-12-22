@@ -58,6 +58,11 @@ export class UpdatePositionDto {
   @IsOptional() @IsString() @MaxLength(300) note?: string;
 }
 
+export class LinkEmployeeDto {
+  /** null = bỏ gắn */
+  @IsOptional() @IsUUID() employeeId?: string | null;
+}
+
 export class UpdateUserDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(100) fullName?: string;
   @IsOptional() @IsBoolean() isActive?: boolean;

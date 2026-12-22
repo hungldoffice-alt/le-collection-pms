@@ -120,4 +120,32 @@ describe('Phân quyền theo chức danh', () => {
     await acc.c.get('/api/auth/me').expect(401);
     await a.post(`/api/users/${acc.id}/unlock`).expect(409);
   });
+  it('gắn tài khoản với hồ sơ nhân viên: một tài khoản một người, đổi / bỏ gắn có nhật ký, nghỉ việc thì khoá', async () => {
+    const acc = await mkUser('pq.gan', [{ code: 'RA' }]);
+    const other = await mkUser('pq.gan2', [{ code: 'RA' }]);
+    const e1 = (await a.post(`/api/properties/${P}/employees`).send({ code: 'T-PQ-11', fullName: 'Nhân viên gắn 1', department: 'HK', gradeCode: 'B1', startDate: '2025-01-01' }).expect(201)).body;
+    const e2 = (await a.post(`/api/properties/${P}/employees`).send({ code: 'T-PQ-12', fullName: 'Nhân viên gắn 2', department: 'HK', gradeCode: 'B1', startDate: '2025-01-01' }).expect(201)).body;
+    const cand = (await a.get('/api/users/linkable-employees').expect(200)).body as { id: string; userId: string | null }[];
+    expect(cand.find((x) => x.id === e1.id)).toMatchObject({ userId: null });
+    // người không có quyền quản lý tài khoản không gắn được
+    await acc.c.put(`/api/users/${acc.id}/employee`).send({ employeeId: e1.id }).expect(403);
+    expect((await a.put(`/api/users/${acc.id}/employee`).send({ employeeId: e1.id }).expect(200)).body).toMatchObject({ changed: true, employee: { code: 'T-PQ-11' } });
+    expect((await a.put(`/api/users/${acc.id}/employee`).send({ employeeId: e1.id }).expect(200)).body).toMatchObject({ changed: false });
+    // nhân viên đã gắn tài khoản khác thì không gắn chồng
+    await a.put(`/api/users/${other.id}/employee`).send({ employeeId: e1.id }).expect(409);
+    // đổi sang nhân viên khác: hồ sơ cũ được nhả ra
+    await a.put(`/api/users/${acc.id}/employee`).send({ employeeId: e2.id }).expect(200);
+    expect((await ctx.prisma.employee.findUniqueOrThrow({ where: { id: e1.id } })).userId).toBeNull();
+    const list = (await a.get('/api/users').expect(200)).body as { id: string; employee: { code: string } | null }[];
+    expect(list.find((x) => x.id === acc.id)?.employee?.code).toBe('T-PQ-12');
+    const logs = await ctx.prisma.auditLog.findMany({ where: { action: 'user.employee_link', entityId: acc.id } });
+    expect(logs).toHaveLength(2);
+    // gắn qua màn hình rồi nghỉ việc vẫn khoá tài khoản như gắn lúc tạo
+    await a.patch(`/api/employees/${e2.id}`).send({ status: 'TERMINATED', endDate: '2026-12-01' }).expect(200);
+    expect(await ctx.prisma.user.findUniqueOrThrow({ where: { id: acc.id } })).toMatchObject({ isActive: false });
+    // nhân viên đã nghỉ không gắn được, bỏ gắn thì được
+    await a.put(`/api/users/${other.id}/employee`).send({ employeeId: e2.id }).expect(409);
+    await a.put(`/api/users/${acc.id}/employee`).send({ employeeId: null }).expect(200);
+    expect((await ctx.prisma.employee.findUniqueOrThrow({ where: { id: e2.id } })).userId).toBeNull();
+  });
 });

@@ -4,7 +4,7 @@ import { AccessService } from './access.service';
 import { SessionService } from './session.service';
 import type { AuthUser } from './auth.types';
 import { Allow, CurrentUser, Perm, Sensitive } from './decorators';
-import { CreateUserDto, LockUserDto, PositionDto, SetPositionsDto, UpdatePositionDto, UpdateUserDto } from './dto';
+import { CreateUserDto, LinkEmployeeDto, LockUserDto, PositionDto, SetPositionsDto, UpdatePositionDto, UpdateUserDto } from './dto';
 
 /** Quản lý tài khoản, chức danh: quản trị hoặc chức danh có quyền SYS.USER (vd trưởng bộ phận CNTT) */
 const ANYONE = Object.values(Role);
@@ -95,6 +95,21 @@ export class AccessController {
   async revokeUserSession(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('sid', ParseUUIDPipe) sid: string, @Body() dto: LockUserDto) {
     await this.sessions.assertTarget(u, id);
     return this.sessions.revoke(u, id, sid, dto.reason);
+  }
+  /** Nhân viên còn làm việc, để gắn với tài khoản đăng nhập */
+  @Get('users/linkable-employees')
+  @Allow(ANYONE, 'any')
+  @Perm('SYS.USER')
+  @Sensitive()
+  linkableEmployees() {
+    return this.access.linkableEmployees();
+  }
+  /** Gắn / bỏ gắn hồ sơ nhân viên với tài khoản (employeeId null = bỏ gắn) */
+  @Put('users/:id/employee')
+  @Allow(ANYONE, 'any')
+  @Perm('SYS.USER')
+  linkEmployee(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: LinkEmployeeDto) {
+    return this.access.linkEmployee(u, id, dto.employeeId ?? null);
   }
   @Post('users/:id/lock')
   @Allow(ANYONE, 'any')
