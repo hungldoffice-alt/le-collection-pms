@@ -42,6 +42,14 @@ describe('buildJournal', () => {
   });
 });
 
+describe('buildJournal: thẻ và ví điện tử treo ở 1388', () => {
+  it('thẻ ghi 13881, ví ghi 13882, chuyển khoản và VietQR vẫn ghi 1121; hoàn tiền thẻ đảo chiều', () => {
+    const j = buildJournal([], [{ method: 'CARD', amount: 500_000n }, { method: 'EWALLET', amount: 200_000n }, { method: 'BANK_TRANSFER', amount: 300_000n }, { method: 'VIETQR', amount: 100_000n }]);
+    expect(j.map((p) => [p.debitAccount, p.creditAccount, p.amount])).toEqual([['1121', '131', 300_000n], ['13881', '131', 500_000n], ['13882', '131', 200_000n], ['1121', '131', 100_000n]]);
+    expect(buildJournal([], [{ method: 'CARD', amount: -70_000n }])[0]).toMatchObject({ debitAccount: '131', creditAccount: '13881', amount: 70_000n });
+  });
+});
+
 describe('buildJournal: phiếu quà tặng', () => {
   it('bán phiếu ghi Có 3387, dùng phiếu ghi Nợ 3387', () => {
     const j = buildJournal([{ usaliDept: 'NONOP', revenueAccount: '3387', net: 500_000n, serviceCharge: 0n, vat: 0n }], [{ method: 'CARD', amount: 500_000n }, { method: 'GIFT_VOUCHER', amount: 200_000n }]);

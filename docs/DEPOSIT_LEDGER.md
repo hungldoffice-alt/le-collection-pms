@@ -5,7 +5,7 @@ bảng cân đối bù trừ hai khoản và không có sổ nào cho biết c�
 
 ## Cách ghi sổ
 
-- Lễ tân thu cọc như cũ (khoản thu có "Tiền cọc"): Kiểm toán đêm ghi Nợ 1111/1121 / Có 131.
+- Lễ tân thu cọc như cũ (khoản thu có "Tiền cọc"): Kiểm toán đêm ghi Nợ 1111/1121/13881/13882 / Có 131.
 - Cuối mỗi Kiểm toán đêm (sau bút toán doanh thu, phiếu quà tặng), PMS:
   1. tính cọc còn giữ của từng đặt phòng chưa nhận phòng, hoặc đã huỷ, không đến mà chưa hoàn hết
      (số dư Có của các folio, chỉ đặt phòng có khoản cọc);

@@ -422,7 +422,7 @@ export class FolioService {
         await tx.folioLine.create({ data: { ...base, folioId: dst.id, type: FolioLineType.CHARGE, description: note(`Chuyển từ folio ${src.label}: ${l.description}`), net: pos.net, serviceCharge: pos.serviceCharge, vat: pos.vat, excise: pos.excise, levy: pos.levy, gross: pos.gross } });
         reposted++;
       }
-      const pays = await tx.payment.findMany({ where: { id: { in: paymentIds } } });
+      const pays = await tx.payment.findMany({ where: { id: { in: paymentIds } }, include: { cardSettlement: true } });
       if (pays.length !== paymentIds.length || pays.some((p) => p.folioId !== folioId)) throw new BadRequestException('Có khoản thu không thuộc folio nguồn');
       for (const p of pays) {
         if (p.reversalOfId) throw new BadRequestException('Không chuyển dòng huỷ / chuyển');
@@ -436,8 +436,13 @@ export class FolioService {
           continue;
         }
         const base = { propertyId: p.propertyId, businessDate: property.businessDate, method: p.method, agentId: p.agentId, createdBy: actor };
-        await tx.payment.create({ data: { ...base, folioId, amount: -remain, reversalOfId: p.id, reference: note(`Chuyển sang folio ${dst.label}`) } });
-        await tx.payment.create({ data: { ...base, folioId: dst.id, amount: remain, reference: note(`Chuyển từ folio ${src.label}${p.reference ? `: ${p.reference}` : ''}`) } });
+        const out = await tx.payment.create({ data: { ...base, folioId, amount: -remain, reversalOfId: p.id, reference: note(`Chuyển sang folio ${dst.label}`) } });
+        const into = await tx.payment.create({ data: { ...base, folioId: dst.id, amount: remain, reference: note(`Chuyển từ folio ${src.label}${p.reference ? `: ${p.reference}` : ''}`) } });
+        // tiền thẻ, ví đã về ngân hàng: cặp dòng chuyển folio không phải tiền mới, đánh dấu đã đối soát để kế toán không ghi lần hai
+        if (p.cardSettlement) {
+          const done = { propertyId: p.propertyId, mdrFee: 0n, settledOn: property.businessDate, bankRef: p.cardSettlement.bankRef, createdBy: actor ?? 'system' };
+          await tx.cardSettlement.createMany({ data: [{ ...done, paymentId: out.id, gross: -remain, netSettled: -remain }, { ...done, paymentId: into.id, gross: remain, netSettled: remain }] });
+        }
         reposted++;
       }
       await this.audit.log(tx, { actor, propertyId: src.propertyId, action: 'folio.transfer', entity: 'folio', entityId: folioId, after: { toFolioId: dst.id, lineIds, paymentIds, moved, reposted, reason: input.reason } });

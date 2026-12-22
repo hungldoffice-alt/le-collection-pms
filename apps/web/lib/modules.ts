@@ -193,7 +193,7 @@ export const NAV_MODULES: NavModule[] = [
       { href: '/invoices', label: 'Hoá đơn điện tử', group: 'daily', icon: ReceiptText, roles: [AC, MG, FO] },
       { href: '/ar', label: 'Công nợ phải thu', group: 'daily', icon: HandCoins, roles: [AC, MG, SA] },
       { href: '/accounting/bank-recon', label: 'Đối soát ngân hàng', group: 'daily', icon: Scale, roles: [AC, MG] },
-      { href: '/accounting/cards', label: 'Đối soát cà thẻ', group: 'daily', icon: CreditCard, roles: [AC, MG] },
+      { href: '/accounting/cards', label: 'Đối soát thẻ, ví điện tử', group: 'daily', icon: CreditCard, roles: [AC, MG] },
       { href: '/accounting/match', label: 'Đối chiếu 3 chiều', group: 'daily', icon: GitCompare, roles: [AC, MG] },
       { href: '/reports', label: 'Trung tâm báo cáo', group: 'report', icon: FileChartColumn, roles: [AC, MG, VW, SA, FO] },
       { href: '/ar/dunning', label: 'Tuổi nợ, nhắc nợ', group: 'report', icon: AlarmClock, roles: [AC, MG, SA] },

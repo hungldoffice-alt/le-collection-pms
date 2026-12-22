@@ -65,7 +65,7 @@ describe('Gia cố đợt 16', () => {
     expect(await ctx.prisma.auditLog.count({ where: { entityId: r.id, action: { startsWith: 'rates.yield_rule' } } })).toBe(2);
   });
 
-  it('P58: thu thẻ có phí ước tính; đối soát ghi phí thực Nợ 6427 / Có 1121, một lần; hồ sơ khiếu nại che thông tin', async () => {
+  it('P58: thu thẻ có phí ước tính; đối soát ghi Nợ 1121 + Nợ 6427 / Có 13881, một lần; hồ sơ khiếu nại che thông tin', async () => {
     expect(mdrEstimate(1_000_000n, 'VISA', { CARD_MDR_BP_VISA: '220' })).toBe(22_000n);
     expect(mdrEstimate(1_000_000n, 'JCB', { CARD_MDR_BP: '300' })).toBe(30_000n);
     expect(mdrEstimate(1_000_000n, null, {})).toBeNull();
@@ -96,7 +96,8 @@ describe('Gia cố đợt 16', () => {
     expect(s).toMatchObject({ mdrFee: '22000', netSettled: '978000' });
     const lines = await ctx.prisma.glLine.findMany({ where: { entry: { sourceRef: `MDR:${pay.id}` } } });
     expect(lines.find((l) => l.accountCode === '6427')?.debit).toBe(22_000n);
-    expect(lines.find((l) => l.accountCode === '1121')?.credit).toBe(22_000n);
+    expect(lines.find((l) => l.accountCode === '1121')?.debit).toBe(978_000n);
+    expect(lines.find((l) => l.accountCode === '13881')?.credit).toBe(1_000_000n);
     await a.post(`/api/payments/${pay.id}/card-settlement`).send({ netSettled: '978000', settledOn: bd }).expect(409);
 
     await fo.get(`/api/reservations/${res.id}/chargeback-evidence`).expect(403);

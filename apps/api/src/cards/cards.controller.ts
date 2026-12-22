@@ -17,7 +17,7 @@ export class CardListQuery {
   @Matches(DATE) to!: string;
 }
 
-/** Phase 58: đối soát phí cà thẻ, hồ sơ chứng cứ khiếu nại thẻ */
+/** Phase 58: đối soát tiền thẻ, ví điện tử, hồ sơ chứng cứ khiếu nại thẻ */
 @Controller()
 export class CardsController {
   constructor(private readonly cards: CardsService) {}

@@ -227,7 +227,7 @@ async function main() {
       create: { propertyId, code, name, areaM2, capacity, halfDayRate: BigInt(half), fullDayRate: BigInt(full), outdoor },
     });
   }
-  /* Hệ thống tài khoản TT99: tài khoản có tài khoản con thì không hạch toán trực tiếp. Không ghi đè tài khoản kế toán đã sửa tên. */
+  /* Hệ thống tài khoản TT99: tài khoản có tài khoản con thì không hạch toán trực tiếp (trừ 1388). Không ghi đè tài khoản kế toán đã sửa tên. */
   const codes = new Set(CHART_TT99.map((a) => a.code));
   const KIND = { A: 'ASSET', L: 'LIABILITY', E: 'EQUITY', R: 'REVENUE', X: 'EXPENSE', Z: 'RESULT' } as const;
   for (const a of [...CHART_TT99].sort((x, y) => x.code.length - y.code.length)) {
@@ -235,7 +235,7 @@ async function main() {
     await prisma.ledgerAccount.upsert({
       where: { code: a.code },
       update: {},
-      create: { code: a.code, name: a.name, parentCode: parentOf(a.code, codes), kind: KIND[a.kind], normalSide: a.side === 'D' ? 'DEBIT' : 'CREDIT', isPostable: !hasChild, isCustom: !!a.custom },
+      create: { code: a.code, name: a.name, parentCode: parentOf(a.code, codes), kind: KIND[a.kind], normalSide: a.side === 'D' ? 'DEBIT' : 'CREDIT', isPostable: !hasChild || !!a.postable, isCustom: !!a.custom },
     });
   }
   /* Mã giá mẫu (sửa sau): BAR chỉ phòng, BB kèm ăn sáng (tách 150.000/người lớn khi Night Audit), NRF không hoàn huỷ giảm 10%. Dịch vụ đặc biệt mẫu. */
