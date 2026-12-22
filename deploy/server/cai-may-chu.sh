@@ -79,6 +79,7 @@ fi
 echo "== Thư mục dữ liệu ($DATA) và mã nguồn ($APP)"
 mkdir -p "$DATA"/{backups,wal-archive,media,site-media,contingency,import}
 chown 999:999 "$DATA/wal-archive"   # postgres trong container ghi WAL
+chown 1000:1000 "$DATA"/{media,site-media,contingency}   # api, web, site chạy bằng user node (uid 1000)
 chmod 700 "$DATA" "$DATA/import"
 if [ ! -d "$APP/.git" ]; then
   echo "Chưa có mã nguồn ở $APP. Kho GitHub là riêng tư: xem README bước 3 (khoá triển khai chỉ đọc), rồi:"

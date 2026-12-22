@@ -8,7 +8,8 @@ ok=0; bad=0
 pass() { echo "  ĐẠT  $1"; ok=$((ok+1)); }
 fail() { echo "  LỖI  $1"; bad=$((bad+1)); }
 warn() { echo "  NHẮC $1"; }
-PMS="${SITE_ADDRESS%%,*}"; SITE="${SITE_URL#https://}"
+# Lấy tên miền từ PUBLIC_WEB_URL/SITE_URL (SITE_ADDRESS có thể là "http://..." khi chạy chung sau Caddy khác)
+PMS="${PUBLIC_WEB_URL#https://}"; PMS="${PMS%%/*}"; SITE="${SITE_URL#https://}"; SITE="${SITE%%/*}"
 
 echo "== Dịch vụ"
 for s in postgres redis api web caddy backup site; do
@@ -32,7 +33,7 @@ case "$code" in 401|503) pass "webhook SePay mở từ Internet ($code = chưa c
 
 echo "== Cổng mở ra ngoài (chỉ SSH, 80, 443)"
 ssh_ports="$(sshd -T 2>/dev/null | awk '$1=="port"{print $2}' | paste -sd'|')"
-extra="$(ss -tlnH | awk '{print $4}' | grep -vE '(127\.0\.0\.1|\[::1\]|127\.0\.0\.53|%lo):' | grep -oE '[0-9]+$' | sort -u | grep -vxE "22|80|443${ssh_ports:+|$ssh_ports}" | paste -sd' ')"
+extra="$(ss -tlnH | awk '{print $4}' | grep -vE '(127\.[0-9.]+|\[::1\]|%lo):' | grep -oE '[0-9]+$' | sort -u | grep -vxE "22|80|443${ssh_ports:+|$ssh_ports}" | paste -sd' ')"
 [ -z "$extra" ] && pass "không mở cổng khác" || fail "cổng lạ đang mở: $extra"
 ufw status 2>/dev/null | grep -q "Status: active" && pass "tường lửa ufw bật" || fail "ufw chưa bật"
 

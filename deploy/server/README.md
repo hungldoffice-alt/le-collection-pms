@@ -136,6 +136,7 @@ Mở thử một đặt phòng, folio, quét CCCD bằng camera (cần https), `
 cd /srv/lcpms/deploy
 docker compose exec backup sh /scripts/backup.sh now
 git -C .. pull --ff-only
+sed -i "s/^APP_VERSION=.*/APP_VERSION=$(git -C .. rev-parse --short HEAD)/" .env
 docker compose up -d --build        # migration tự chạy trước API
 bash server/kiem-tra.sh
 ```
