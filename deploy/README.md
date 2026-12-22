@@ -66,6 +66,13 @@ docker compose run --rm -v ${PWD}/import:/import migrate node_modules/.bin/tsx p
 docker compose ps                                                      # các dịch vụ đều "Up"
 ```
 
+Đồng bộ lại đặt phòng từ ASTA (một chiều ASTA -> PMS, ASTA chỉ đọc; chạy lại bao nhiêu lần cũng được). File xuất `asta-export.json` lấy từ trình duyệt đang đăng nhập ASTA, để trong `deploy\import` (không đưa vào git):
+
+```powershell
+docker compose run --rm -v ${PWD}/import:/import migrate node_modules/.bin/tsx prisma/sync-astacloud.ts /import/asta-export.json           # chạy thử: chỉ in sẽ đổi gì
+docker compose run --rm -v ${PWD}/import:/import migrate node_modules/.bin/tsx prisma/sync-astacloud.ts /import/asta-export.json --apply   # ghi (sao lưu trước)
+```
+
 Mở tường lửa cho máy khác trong mạng vào được. Chạy PowerShell **Run as administrator**:
 
 ```powershell
