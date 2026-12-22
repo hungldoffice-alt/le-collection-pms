@@ -23,7 +23,8 @@ export function IdleLock() {
       last.current = Date.now();
       setLeft(null);
     };
-    const evs = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
+    // lc:activity: đang thao tác trong khung quản trị website (iframe khác địa chỉ, trang này không thấy phím, chuột)
+    const evs = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'lc:activity'] as const;
     evs.forEach((e) => window.addEventListener(e, bump, { passive: true }));
     const t = setInterval(() => {
       const idle = (Date.now() - last.current) / 1000;

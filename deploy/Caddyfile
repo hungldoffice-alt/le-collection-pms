@@ -90,11 +90,18 @@
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
-		X-Frame-Options SAMEORIGIN
-		Content-Security-Policy "frame-ancestors 'self'"
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		Strict-Transport-Security "max-age={$HSTS_MAX_AGE:0}"
 		-Server
+	}
+	# Trang quản trị (/admin, vé đăng nhập /sso) hiện trong khung ở module Website của PMS: chỉ địa chỉ PMS (SITE_PMS_URL) được nhúng,
+	# và cùng máy cổng mặc định ({scheme}://{host}, bản mạng nội bộ PMS cổng 80, website cổng 8081, IP máy đổi vẫn chạy). Trang lạ vẫn bị chặn.
+	@cms path /admin /admin/* /sso
+	header @cms Content-Security-Policy "frame-ancestors 'self' {scheme}://{host} {$SITE_PMS_URL:https://pms.lecollection.vn}"
+	@public not path /admin /admin/* /sso
+	header @public {
+		X-Frame-Options SAMEORIGIN
+		Content-Security-Policy "frame-ancestors 'self'"
 	}
 	# Trang quản trị CMS: không cho máy tìm kiếm lập chỉ mục
 	@admin path /admin /admin/*

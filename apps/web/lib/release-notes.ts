@@ -26,6 +26,16 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-23-103',
+    date: '2026-12-23',
+    title: 'Quản trị website ngay trong PMS',
+    prs: 'Nhúng quản trị website',
+    items: [
+      { kind: 'Thay đổi', text: 'Kinh doanh > Website (nội dung): trang quản trị hiện ngay trong màn hình, không phải mở thẻ mới. Vẫn có nút Mở trong thẻ mới khi cần màn hình rộng.', roles: [MG, SA] },
+      { kind: 'Lưu ý', text: 'Bấm Lưu trong khung trước khi sang mục khác. PMS hỏi lại nếu bài đang sửa chưa lưu.', roles: [MG, SA] },
+    ],
+  },
+  {
     id: '2026-12-21-98',
     date: '2026-12-21',
     title: 'Dùng trên điện thoại dễ hơn',

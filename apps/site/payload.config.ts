@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildConfig } from 'payload';
+import { buildConfig, type CollectionConfig, type GlobalConfig } from 'payload';
 import { postgresAdapter } from '@payloadcms/db-postgres';
 import { lexicalEditor } from '@payloadcms/richtext-lexical';
 import { vi } from '@payloadcms/translations/languages/vi';
@@ -30,6 +30,11 @@ const siteURL = process.env.SITE_URL || '';
 const lanHttp = siteURL.startsWith('http://');
 const serverURL = lanHttp ? '' : siteURL;
 
+/** Gắn tín hiệu "chưa lưu" cho khung quản trị trong PMS vào màn hình sửa của mọi loại nội dung */
+const DIRTY = '/components/admin/pms-bridge#PmsDirty';
+const inPms = (c: CollectionConfig): CollectionConfig => ({ ...c, admin: { ...c.admin, components: { ...c.admin?.components, edit: { ...c.admin?.components?.edit, beforeDocumentControls: [DIRTY] } } } });
+const globalInPms = (g: GlobalConfig): GlobalConfig => ({ ...g, admin: { ...g.admin, components: { ...g.admin?.components, elements: { ...g.admin?.components?.elements, beforeDocumentControls: [DIRTY] } } } });
+
 /**
  * CMS của website. Dữ liệu nằm trong schema "site" của PostgreSQL (tách khỏi bảng PMS).
  * Phòng trống, giá thật và đặt phòng luôn lấy từ PMS, CMS chỉ giữ nội dung giới thiệu.
@@ -38,11 +43,11 @@ export default buildConfig({
   serverURL,
   csrf: [],
   secret: process.env.PAYLOAD_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'dev-only-payload-secret-change-me'),
-  admin: { user: Users.slug, meta: { titleSuffix: ' · Le Collection CMS' }, importMap: { baseDir: dirname } },
+  admin: { user: Users.slug, meta: { titleSuffix: ' · Le Collection CMS' }, importMap: { baseDir: dirname }, components: { providers: ['/components/admin/pms-bridge#PmsActivity'] } },
   // Giao diện trang quản trị chỉ tiếng Việt (không theo ngôn ngữ trình duyệt)
   i18n: { supportedLanguages: { vi }, fallbackLanguage: 'vi' },
-  collections: [Properties, RoomTypes, Treatments, Pages, Offers, Posts, Jobs, Media, Users],
-  globals: [SiteSettings],
+  collections: [Properties, RoomTypes, Treatments, Pages, Offers, Posts, Jobs, Media, Users].map(inPms),
+  globals: [SiteSettings].map(globalInPms),
   localization: {
     locales: LOCALES.map((code) => ({ code, label: { vi: 'Tiếng Việt', en: 'English', ko: '한국어', zh: '中文' }[code] })),
     defaultLocale: DEFAULT_LOCALE,
