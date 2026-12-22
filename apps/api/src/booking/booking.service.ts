@@ -184,11 +184,13 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     let payment: { paymentRef: string; amount: bigint; qrPayload: string } | null = null;
     let payBy: Date | null = null;
     if (held.folios[0] && total > 0n && (await this.payments.hasAccount(held.propertyId))) {
-      const pr = await this.payments.createRequest(held.folios[0].id, total.toString(), 'booking-engine');
+      // Mã VietQR hết hạn cùng lúc với giữ phòng: khách không chuyển tiền cho phòng đã nhả
+      const until = PAYMENT_HOLD_MINUTES() > 0 ? new Date(Date.now() + PAYMENT_HOLD_MINUTES() * 60_000) : undefined;
+      const pr = await this.payments.createRequest(held.folios[0].id, total.toString(), 'booking-engine', undefined, until);
       payment = { paymentRef: pr.paymentRef, amount: pr.amount, qrPayload: pr.qrPayload };
       // Chờ thanh toán: giữ phòng có hạn; quá hạn chưa nhận đồng nào thì tự huỷ, trả phòng cho người khác đặt
-      if (PAYMENT_HOLD_MINUTES() > 0) {
-        payBy = new Date(Date.now() + PAYMENT_HOLD_MINUTES() * 60_000);
+      if (until) {
+        payBy = until;
         await this.prisma.reservation.update({ where: { id: out.id }, data: { holdExpiresAt: payBy } });
       }
     }

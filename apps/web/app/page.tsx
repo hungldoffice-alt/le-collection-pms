@@ -92,7 +92,7 @@ export default async function Home() {
       )}
       <section aria-labelledby="modules" className="space-y-2">
         <h2 id="modules" className="text-sm font-semibold text-muted-foreground">Phân hệ</h2>
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
           {mods.map((m, i) => (
             <li key={m.key} style={{ '--i': i } as React.CSSProperties} className="lc-rise lc-lift group rounded-xl border bg-card p-3">
               <Link href={m.items[0].href} className="flex items-center gap-2 font-medium hover:text-primary">

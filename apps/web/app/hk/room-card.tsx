@@ -68,11 +68,11 @@ export function RoomCard({ r, canInspect, propertyId, canLost, canCheck = false,
   return (
     <li className={cn('rounded-xl border border-l-4 bg-card p-4 shadow-sm', HK[r.hkStatus].edge, r.priority === 1 && 'ring-1 ring-gold/50')}>
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-display text-3xl font-semibold tabular-nums leading-none">{r.number}</span>
             {r.priority === 1 && <span className="whitespace-nowrap rounded-full bg-gold/15 px-2 py-0.5 text-2xs font-semibold text-gold">Ưu tiên</span>}
-            {r.turnover && <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-2xs font-semibold text-destructive">Vừa trả phòng, dọn gấp</span>}
+            {r.turnover && <span className="whitespace-nowrap rounded-full bg-destructive/10 px-2 py-0.5 text-2xs font-semibold text-destructive">Vừa trả phòng, dọn gấp</span>}
             {r.houseUse && <span className="rounded-full border px-2 py-0.5 text-2xs">Nội bộ</span>}
             {r.lockFault && (
               <span className="whitespace-nowrap rounded-full bg-destructive/10 px-2 py-0.5 text-2xs font-semibold text-destructive">
@@ -86,8 +86,8 @@ export function RoomCard({ r, canInspect, propertyId, canLost, canCheck = false,
           <div className="text-xs text-muted-foreground">{r.roomType}</div>
           <div className="mt-1"><QueueBadges r={r} /></div>
         </div>
-        <div className="text-right">
-          <span className={cn('rounded-full px-3 py-1 text-sm font-medium ring-1 ring-inset', HK[r.hkStatus].cls)}>{HK[r.hkStatus].label}</span>
+        <div className="max-w-[45%] shrink-0 text-right">
+          <span className={cn('inline-block whitespace-nowrap rounded-full px-3 py-1 text-sm font-medium ring-1 ring-inset', HK[r.hkStatus].cls)}>{HK[r.hkStatus].label}</span>
           <div className="mt-1 text-xs text-muted-foreground">{FRONT[r.frontStatus]}{r.guest ? ` · ${r.guest}` : ''}</div>
         </div>
       </div>

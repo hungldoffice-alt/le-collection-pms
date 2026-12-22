@@ -44,6 +44,12 @@ describe('Đặt phòng online: giữ phòng 10 phút', () => {
     // Phase 37: chờ thanh toán VietQR có hạn (BOOKING_PAYMENT_TTL_MINUTES, mặc định 20 phút)
     expect(r.holdExpiresAt).not.toBeNull();
     expect(c.body.payBy).toBeDefined();
+    // mã VietQR hết hạn cùng lúc với giữ phòng, không dùng hạn 30 phút của mã thu tại quầy
+    const pub = (await ctx.anon().get(`/api/payment-requests/${c.body.payment.paymentRef}`).expect(200)).body;
+    expect(pub.expiresAt).toBe(c.body.payBy);
+    expect(pub.expiresAt).toBe(r.holdExpiresAt!.toISOString());
+    expect(pub).toMatchObject({ reservationCode: h.body.reservationCode, holdsRoom: true });
+    expect(pub.folioId).toBeUndefined();
     expect(r.guest).toMatchObject({ fullName: guest.fullName, phone: guest.phone });
     expect(r.guest.consentAt).not.toBeNull();
     // mã giữ chỗ dùng một lần

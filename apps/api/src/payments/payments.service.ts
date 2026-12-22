@@ -49,7 +49,8 @@ export class PaymentsService {
     @Optional() private readonly automation?: AutomationService,
   ) {}
 
-  async createRequest(folioId: string, amount?: string, actor?: string, bankCode?: string) {
+  /** expiresAt: mã gắn với một lần giữ phòng thì hết hạn cùng lúc giữ phòng; bỏ trống = PAYMENT_QR_TTL_MINUTES */
+  async createRequest(folioId: string, amount?: string, actor?: string, bankCode?: string, expiresAt?: Date) {
     const base = bankConfig();
     return this.prisma.$transaction(async (tx) => {
       const folio = await tx.folio.findUnique({ where: { id: folioId } });
@@ -68,7 +69,7 @@ export class PaymentsService {
         if (await tx.paymentRequest.findUnique({ where: { paymentRef } })) continue;
         const qrPayload = buildVietQr({ bankBin: cfg.bankBin, accountNo: cfg.accountNo, amount: want, memo: paymentRef });
         const req = await tx.paymentRequest.create({
-          data: { paymentRef, folioId, propertyId: folio.propertyId, amount: want, bankBin: cfg.bankBin, accountNo: cfg.accountNo, accountName: cfg.accountName, qrPayload, expiresAt: new Date(Date.now() + cfg.ttlMinutes * 60_000), createdBy: actor, paymentAccountId: account?.id ?? null, bankCode: account?.bankCode ?? null },
+          data: { paymentRef, folioId, propertyId: folio.propertyId, amount: want, bankBin: cfg.bankBin, accountNo: cfg.accountNo, accountName: cfg.accountName, qrPayload, expiresAt: expiresAt ?? new Date(Date.now() + cfg.ttlMinutes * 60_000), createdBy: actor, paymentAccountId: account?.id ?? null, bankCode: account?.bankCode ?? null },
         });
         await this.audit.log(tx, { actor, propertyId: folio.propertyId, action: 'payment_request.create', entity: 'payment_request', entityId: req.id, after: { paymentRef, amount: want, bankCode: account?.bankCode ?? null } });
         return req;
@@ -80,7 +81,9 @@ export class PaymentsService {
   async getByRef(ref: string) {
     const r = await this.prisma.paymentRequest.findUnique({ where: { paymentRef: ref } });
     if (!r) throw new NotFoundException('Không có yêu cầu thanh toán');
-    return { ...r, expired: r.status === PaymentRequestStatus.PENDING && r.expiresAt < new Date() };
+    const folio = await this.prisma.folio.findUnique({ where: { id: r.folioId }, select: { reservation: { select: { code: true, holdExpiresAt: true } } } });
+    // holdsRoom: phòng chỉ được giữ chờ khoản này, quá hạn là nhả phòng, trang QR không mời khách chuyển nữa
+    return { ...r, reservationCode: folio?.reservation?.code ?? null, holdsRoom: !!folio?.reservation?.holdExpiresAt, expired: r.status === PaymentRequestStatus.PENDING && r.expiresAt < new Date() };
   }
 
   async cancelRequest(ref: string, actor?: string) {

@@ -65,7 +65,7 @@ export class ReportsService {
       { key: 'departed-open', group: 'Số dư', title: 'Khách đã đi còn số dư', description: 'Đặt phòng đã trả phòng nhưng folio chưa về 0 (còn nợ hoặc còn thừa tiền phải hoàn).', roles: FRONT, params: ['property'], needsProperty: true, run: (c) => this.departedOpen(c) },
       { key: 'guest-ledger', group: 'Số dư', title: 'Cân đối sổ khách theo ngày', description: 'Mỗi ngày kinh doanh: số dư đầu, phát sinh, đã thu, số dư cuối của toàn bộ folio tại cơ sở. Số dư cuối âm là tiền khách trả trước.', roles: FIN, params: ['property', 'range'], needsProperty: true, run: (c) => this.guestLedger(c) },
       { key: 'no-show-cancel', group: 'Lễ tân', title: 'Không đến và huỷ', description: 'Đặt phòng huỷ hoặc không đến có ngày đến trong kỳ, kèm lý do.', roles: [...FRONT, Role.SALES], params: ['property', 'range'], needsProperty: true, run: (c) => this.noShowCancel(c) },
-      { key: 'daily-revenue', group: 'Doanh thu', title: 'Doanh thu theo ngày và bộ phận', description: 'Phát sinh trên folio theo ngày kinh doanh: doanh thu thuần, phí phục vụ, VAT.', roles: FIN, params: ['property', 'range'], needsProperty: true, run: (c) => this.revenue(c) },
+      { key: 'daily-revenue', group: 'Doanh thu', title: 'Doanh thu theo ngày và bộ phận', description: 'Phát sinh trên folio theo ngày kinh doanh: doanh thu thuần, phí phục vụ, thuế TTĐB, phí thu hộ, VAT.', roles: FIN, params: ['property', 'range'], needsProperty: true, run: (c) => this.revenue(c) },
       { key: 'payments', group: 'Thu ngân', title: 'Thu tiền theo hình thức và người thu', description: 'Tổng thu (và hoàn) theo ngày, hình thức thanh toán, người thu.', roles: CASH, params: ['property', 'range'], needsProperty: true, run: (c) => this.payments(c) },
       { key: 'ar-aging', group: 'Công nợ', title: 'Tuổi nợ phải thu theo đối tác', description: 'Hoá đơn công nợ còn mở theo số ngày quá hạn.', roles: FIN, params: ['property', 'asOf'], needsProperty: false, run: (c) => this.aging(c) },
       { key: 'ar-invoices', group: 'Công nợ', title: 'Hoá đơn công nợ trong kỳ', description: 'Các lần chuyển công nợ sang đối tác, đã thu, còn lại.', roles: [...FIN, Role.SALES], params: ['property', 'range'], needsProperty: false, run: (c) => this.arInvoices(c) },
@@ -75,7 +75,7 @@ export class ReportsService {
       { key: 'control-voids', group: 'Kiểm soát', title: 'Sửa, huỷ và hoàn tiền', description: 'Huỷ đặt phòng, mở lại trả phòng, giảm trừ và điều chỉnh folio, huỷ phiếu thu, hoàn tiền, chuyển folio, huỷ món, huỷ hoặc mở lại bill; kèm người làm và lý do. Mặc định là ngày kinh doanh hiện tại.', roles: FIN, params: ['property', 'range'], needsProperty: true, today: true, run: (c) => controlVoids(this.prisma, c.pid!, c.from, c.to) },
       { key: 'rate-exceptions', group: 'Kiểm soát', title: 'Ngoại lệ giá và số khách', description: 'Giá phòng dưới giá sàn hoặc dưới giá công bố (giá nhập tay), khách đang ở vượt số người tối đa mà chưa phụ thu, đặt phòng Nội bộ / Khách mời kèm người duyệt và lý do. Mặc định là ngày kinh doanh hiện tại.', roles: [...FIN, Role.SALES], params: ['property', 'range'], needsProperty: true, today: true, run: (c) => rateExceptions(this.prisma, c.pid!, c.from, c.to) },
       { key: 'voucher-liability', group: 'Số dư', title: 'Nợ phiếu quà tặng chưa dùng', description: 'Phiếu quà tặng còn số dư tại ngày chọn (doanh thu chưa thực hiện, TK 3387), phiếu hết hạn còn dư tách riêng, đối chiếu số dư TK 3387 trên sổ cái. Phiếu dùng được ở mọi cơ sở nên mặc định xem toàn công ty.', roles: FIN, params: ['property', 'asOf'], needsProperty: false, run: (c) => voucherLiability(this.prisma, c.pid, c.date) },
-      { key: 'tax-summary', group: 'Doanh thu', title: 'Tổng hợp doanh thu theo thuế suất', description: 'Mỗi ngày: doanh thu thuần, phí phục vụ, VAT theo từng thuế suất (0%, 8%, 10%), tiền cọc nhận trong ngày tách riêng. Dùng đối chiếu với phần mềm kế toán.', roles: FIN, params: ['property', 'range'], needsProperty: true, run: (c) => taxSummary(this.prisma, c.pid!, c.from, c.to) },
+      { key: 'tax-summary', group: 'Doanh thu', title: 'Tổng hợp doanh thu theo thuế suất', description: 'Mỗi ngày: doanh thu thuần, phí phục vụ, thuế TTĐB, phí thu hộ, VAT theo từng thuế suất (0%, 8%, 10%), tiền cọc nhận trong ngày tách riêng. Dùng đối chiếu với phần mềm kế toán.', roles: FIN, params: ['property', 'range'], needsProperty: true, run: (c) => taxSummary(this.prisma, c.pid!, c.from, c.to) },
       { key: 'cpor', group: 'Kho', title: 'Chi phí vật tư mỗi phòng có khách (CPOR)', description: 'Vật tư xuất dùng (nước uống, đồ dùng phòng, hoá chất) chia cho số đêm phòng có khách, so với định mức từng mặt hàng; mặt hàng vượt định mức xếp lên đầu.', roles: [...FIN, Role.STOREKEEPER, Role.HOUSEKEEPING], params: ['property', 'range'], needsProperty: true, run: (c) => cpor(this.prisma, c.pid!, c.from, c.to) },
       { key: 'linen-variance', group: 'Kho', title: 'Giao nhận đồ vải với xưởng giặt', description: 'Từng phiếu gửi giặt: số gửi, nhận sạch, hỏng, thiếu và ghi chú khi nhận; phiếu còn chờ nhận về.', roles: [...FIN, Role.HOUSEKEEPING], params: ['property', 'range'], needsProperty: true, run: (c) => linenVariance(this.prisma, c.pid!, c.from, c.to) },
       { key: 'spa-commission', group: 'Spa', title: 'Hoa hồng kỹ thuật viên spa', description: 'Hoa hồng theo tỷ lệ của từng kỹ thuật viên, chỉ tính khi lịch đã hoàn tất và đã thu đủ tiền (thu tại spa) hoặc đã ghi vào phòng khách đang ở. Lịch chưa thu đủ hiện ở cột Chờ thu.', roles: FIN, params: ['property', 'range'], needsProperty: true, run: (c) => spaCommission(this.prisma, c.pid!, c.from, c.to) },
@@ -328,18 +328,18 @@ export class ReportsService {
       by: ['businessDate', 'department'],
       // tiền bán phiếu quà tặng chưa phải doanh thu
       where: { propertyId: c.pid!, businessDate: { gte: toDbDate(c.from), lte: toDbDate(c.to) }, department: { notIn: [...NON_REVENUE_DEPARTMENTS] } },
-      _sum: { net: true, serviceCharge: true, vat: true, gross: true },
+      _sum: { net: true, serviceCharge: true, excise: true, levy: true, vat: true, gross: true },
       _count: { _all: true },
       orderBy: [{ businessDate: 'asc' }, { department: 'asc' }],
     });
-    const rows = g.map((x) => ({ date: fromDbDate(x.businessDate), department: x.department, lines: x._count._all, net: x._sum.net ?? 0n, sc: x._sum.serviceCharge ?? 0n, vat: x._sum.vat ?? 0n, gross: x._sum.gross ?? 0n }));
+    const rows = g.map((x) => ({ date: fromDbDate(x.businessDate), department: x.department, lines: x._count._all, net: x._sum.net ?? 0n, sc: x._sum.serviceCharge ?? 0n, excise: x._sum.excise ?? 0n, levy: x._sum.levy ?? 0n, vat: x._sum.vat ?? 0n, gross: x._sum.gross ?? 0n }));
     return {
       columns: [
         { key: 'date', label: 'Ngày', type: 'date' as const }, { key: 'department', label: 'Bộ phận' }, { key: 'lines', label: 'Số dòng', type: 'int' as const },
-        { key: 'net', label: 'Doanh thu thuần', type: 'money' as const }, { key: 'sc', label: 'Phí phục vụ', type: 'money' as const }, { key: 'vat', label: 'VAT', type: 'money' as const }, { key: 'gross', label: 'Tổng', type: 'money' as const },
+        { key: 'net', label: 'Doanh thu thuần', type: 'money' as const }, { key: 'sc', label: 'Phí phục vụ', type: 'money' as const }, { key: 'excise', label: 'Thuế TTĐB', type: 'money' as const }, { key: 'levy', label: 'Phí thu hộ', type: 'money' as const }, { key: 'vat', label: 'VAT', type: 'money' as const }, { key: 'gross', label: 'Tổng', type: 'money' as const },
       ],
       rows,
-      totals: { lines: rows.reduce((a, r) => a + r.lines, 0), net: sum(rows, (r) => r.net), sc: sum(rows, (r) => r.sc), vat: sum(rows, (r) => r.vat), gross: sum(rows, (r) => r.gross) },
+      totals: { lines: rows.reduce((a, r) => a + r.lines, 0), net: sum(rows, (r) => r.net), sc: sum(rows, (r) => r.sc), excise: sum(rows, (r) => r.excise), levy: sum(rows, (r) => r.levy), vat: sum(rows, (r) => r.vat), gross: sum(rows, (r) => r.gross) },
     };
   }
 

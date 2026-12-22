@@ -165,6 +165,16 @@ describe('Gia cố đợt 29', () => {
     expect(tt.excise).toBe(String(lines[0].excise + rbl.excise));
     expect(tt.levy).toBe('0');
     expect(BigInt(tt.net) + BigInt(tt.serviceCharge) + BigInt(tt.excise) + BigInt(tt.levy) + BigInt(tt.vat)).toBe(BigInt(tt.gross));
+    // hai báo cáo doanh thu có cột TTĐB: cộng các cột vẫn đúng Tổng
+    const rd = fromDbDate(lines[0].businessDate);
+    for (const k of ['daily-revenue', 'tax-summary']) {
+      const rep = (await ac.get(`/api/reports/${k}?propertyId=${B}&from=${rd}&to=${rd}`).expect(200)).body;
+      expect(rep.columns.map((c: { key: string }) => c.key)).toEqual(expect.arrayContaining(['excise', 'levy']));
+      expect(BigInt(rep.totals.excise)).toBe(lines[0].excise + rbl.excise);
+      const sumOf = (r: Record<string, string>) => ['net', 'sc', 'excise', 'levy', 'vat'].reduce((a, x) => a + BigInt(r[x]), 0n);
+      expect(sumOf(rep.totals)).toBe(BigInt(rep.totals.gross));
+      for (const r of rep.rows.filter((x: { net: string | null }) => x.net !== null)) expect(sumOf(r)).toBe(BigInt(r.gross));
+    }
     await ctx.http().post(`/api/folios/${f.id}/payments`).send({ method: 'CASH', amount: String(1_474_200 - 474_200 + 1_134_000) }).expect(201);
     await ctx.http().post(`/api/folios/${f.id}/close`).expect(201);
     // hoá đơn: TTĐB nằm trong giá chưa thuế của dòng spa, VAT 8% trên giá đó

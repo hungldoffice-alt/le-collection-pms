@@ -68,7 +68,7 @@ export function playUrgent(vol = 0.8) {
 }
 
 /** resetKey: bộ lọc đang xem (cơ sở, quầy…); đổi bộ lọc thì không coi là việc mới */
-export function NewWorkAlert({ ids, scope, label, resetKey = '', className }: { ids: string[]; scope: 'kitchen' | 'hk'; /** Câu thông báo, {n} là số việc mới */ label: string; resetKey?: string; className?: string }) {
+export function NewWorkAlert({ ids, scope, label, resetKey = '', className, compact }: { /** Điện thoại chỉ hiện biểu tượng để vừa một hàng nút */ compact?: boolean; ids: string[]; scope: 'kitchen' | 'hk'; /** Câu thông báo, {n} là số việc mới */ label: string; resetKey?: string; className?: string }) {
   const toast = useToast();
   const [pref, setPref] = React.useState<Pref>({ on: false, vol: 0.6 });
   const prev = React.useRef<Set<string> | null>(null);
@@ -113,7 +113,7 @@ export function NewWorkAlert({ ids, scope, label, resetKey = '', className }: { 
         className={cn('inline-flex h-11 items-center gap-1.5 rounded-md border px-3 font-medium lg:h-9', pref.on ? 'border-primary/40 bg-primary/10 text-primary' : 'text-muted-foreground')}
       >
         {pref.on ? <Bell className="size-4" aria-hidden /> : <BellOff className="size-4" aria-hidden />}
-        {pref.on ? 'Âm báo: bật' : 'Âm báo: tắt'}
+        <span className={cn(compact && 'max-sm:sr-only')}>{pref.on ? 'Âm báo: bật' : 'Âm báo: tắt'}</span>
       </button>
       {pref.on && (
         <label className="flex items-center gap-1.5 text-xs text-muted-foreground">

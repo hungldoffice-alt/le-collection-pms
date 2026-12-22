@@ -26,6 +26,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-23-105',
+    date: '2026-12-23',
+    title: 'Sửa trang đặt phòng, mã VietQR và số công suất',
+    prs: 'Sửa sau bản đánh giá 23/12',
+    items: [
+      { kind: 'Thay đổi', text: 'Khách đặt phòng online: mã VietQR hết hạn cùng lúc với giờ giữ phòng. Hết giờ, trang báo khách không chuyển tiền theo mã cũ nữa.', roles: [MG, FO, AC, SA] },
+      { kind: 'Mới', text: 'Trang VietQR có nút chép số tài khoản, số tiền, nội dung, nút tải ảnh QR và hiện mã đặt phòng.', roles: [MG, FO, AC, SA, SPA, FNB] },
+      { kind: 'Thay đổi', text: 'Sơ đồ phòng và Lịch phòng tính công suất trên cùng một số phòng: không gồm phòng nội bộ và phòng đang hỏng.', roles: [MG, FO, SA, HK] },
+      { kind: 'Thay đổi', text: 'Báo cáo Doanh thu theo ngày và Tổng hợp thuế có thêm cột Thuế TTĐB và Phí thu hộ, cộng các cột bằng đúng cột Tổng.', roles: [MG, AC, AUD] },
+      { kind: 'Thay đổi', text: 'Trên điện thoại: nhãn dọn gấp gọn lại, ngày trả phòng ở Quầy lễ tân hiện đủ, các nút Buồng phòng nằm một hàng.', roles: [MG, FO, HK] },
+    ],
+  },
+  {
     id: '2026-12-23-104',
     date: '2026-12-23',
     title: 'Thông báo nói rõ việc vừa làm',

@@ -69,7 +69,9 @@ export default async function TapeChart(
   const rooms = searchParams.type ? allRooms.filter((r) => r.roomType.code === searchParams.type) : allRooms;
   const groups = typeList.filter((t) => rooms.some((r) => r.roomType.code === t.code)).map((t) => ({ type: t, rooms: rooms.filter((r) => r.roomType.code === t.code) }));
   const dates = allRooms[0]?.nights.map((n) => n.date) ?? [];
-  const sellable = allRooms.filter((r) => r.kind !== 'WHOLE_VILLA');
+  // Công suất tính như Sơ đồ phòng: bỏ phòng nội bộ, và đêm nào hỏng phòng thì bỏ phòng đó khỏi mẫu số
+  const sellable = allRooms.filter((r) => r.kind !== 'WHOLE_VILLA' && r.roomType.isSellable !== false);
+  const forSale = dates.map((_, i) => sellable.filter((r) => r.nights[i].state !== 'OUT_OF_ORDER').length);
   const occ = dates.map((_, i) => sellable.filter((r) => r.nights[i].state === 'OCCUPIED').length);
   const free = (list: GridRoom[], i: number) => list.filter((r) => r.nights[i].state === 'FREE').length;
 
@@ -83,7 +85,7 @@ export default async function TapeChart(
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Lịch phòng</h1>
-          <p className="text-sm text-muted-foreground">{dmy(from)} đến {dmy(addDays(to, -1))} · {sellable.length} phòng</p>
+          <p className="text-sm text-muted-foreground">{dmy(from)} đến {dmy(addDays(to, -1))} · {sellable.length} phòng bán được</p>
         </div>
         <div className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&>*]:shrink-0">
           <Link aria-label="Lùi 7 ngày" className={buttonVariants({ variant: 'outline', size: 'icon' })} href={q({ from: addDays(from, -7) })}><ChevronLeft className="size-4" /></Link>
@@ -130,9 +132,9 @@ export default async function TapeChart(
               <tr className="bg-card">
                 <th className="sticky left-0 z-30 border-b bg-card p-2 text-left text-2xs font-medium text-muted-foreground">Công suất</th>
                 {dates.map((d, i) => {
-                  const pct = sellable.length ? Math.round((occ[i] / sellable.length) * 100) : 0;
+                  const pct = forSale[i] ? Math.round((occ[i] / forSale[i]) * 100) : 0;
                   return (
-                    <th key={d} title={`${occ[i]}/${sellable.length} phòng có khách`} className={cn('border-b border-l px-1 py-1 text-2xs font-medium tabular-nums', d === bd && 'bg-primary/5')}>
+                    <th key={d} title={`${occ[i]}/${forSale[i]} phòng có khách`} className={cn('border-b border-l px-1 py-1 text-2xs font-medium tabular-nums', d === bd && 'bg-primary/5')}>
                       <div className="mx-auto mb-0.5 h-1 w-full rounded-full bg-muted"><div className={cn('h-1 rounded-full', ps.dot)} style={{ width: `${pct}%` }} /></div>
                       {pct}%
                     </th>
@@ -167,7 +169,7 @@ function Group({ pid, name, rooms, dates, bd, free, ps, ob, obList }: { pid: str
     <>
       <tr className="bg-muted/50">
         <th className="sticky left-0 z-10 border-b bg-muted p-2 text-left text-xs font-semibold">
-          <span className="block truncate">{name}</span>
+          <span className="line-clamp-3 sm:line-clamp-2" title={name}>{name}</span>
           <span className="block text-2xs font-normal text-muted-foreground">{rooms.length} phòng · số còn trống</span>
         </th>
         {dates.map((d, i) => {
