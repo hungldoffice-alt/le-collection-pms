@@ -258,7 +258,8 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
         const res = await orig(input, init);
         void (async () => {
           try {
-            if (!res.ok) {
+            // Next 15: hành động gọi redirect() trả 303 kèm x-action-redirect, đó là thành công chứ không phải lỗi
+            if (!res.ok && !res.headers.get('x-action-redirect')) {
               auto('error', 'Thao tác không thành công', res.status >= 500 ? 'Máy chủ gặp lỗi. Thử lại sau ít phút, nếu vẫn lỗi hãy báo quản trị.' : res.status === 403 ? friendlyError('Forbidden') : `Máy chủ từ chối (mã ${res.status}). Tải lại trang rồi thử lại.`);
               return;
             }
