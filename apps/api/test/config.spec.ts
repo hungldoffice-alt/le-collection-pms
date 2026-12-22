@@ -42,6 +42,14 @@ describe('Cấu hình phòng và nhật ký hệ thống', () => {
     const upd = logs.rows.find((l: { action: string; entityId: string }) => l.action === 'config.room_type.update' && l.entityId === t.id);
     expect(upd.before.baseRate).toBe('1500000');
     expect(upd.after.baseRate).toBe('1800000');
+    // trẻ em tối đa: chưa khai báo = null; ghi, bỏ khai báo, chặn số sai
+    const kids = async () => (await ctx.prisma.roomType.findUniqueOrThrow({ where: { id: t.id } })).maxChildren;
+    expect(await kids()).toBeNull();
+    await a.patch(`/api/room-types/${t.id}`).send({ maxChildren: 21 }).expect(400);
+    await a.patch(`/api/room-types/${t.id}`).send({ maxChildren: null }).expect(200);
+    expect(await kids()).toBeNull();
+    await a.patch(`/api/room-types/${t.id}`).send({ maxChildren: 2 }).expect(200);
+    expect(await kids()).toBe(2);
   });
 
   it('quản lý một cơ sở chỉ xem nhật ký cơ sở mình; lễ tân không sửa cấu hình', async () => {

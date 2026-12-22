@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { BedDouble, CalendarDays, Search, Users } from 'lucide-react';
 
 type Img = { url: string; thumbUrl: string; alt: string; width: number | null; height: number | null };
-type Avail = { roomTypeId: string; name: string; maxAdults: number; ratePerNight: string; nights: number; total: string; available: number; images?: Img[] };
+type Avail = { roomTypeId: string; name: string; maxAdults: number; maxChildren?: number | null; ratePerNight: string; nights: number; total: string; available: number; images?: Img[] };
 type Hold = { holdToken: string; expiresAt: string; reservationCode: string; roomType: string; nights: number; total: string };
 
 const post = async (path: string, body: unknown) => {
@@ -166,7 +166,7 @@ export function BookingFlow({ properties, utm, initial }: { properties: { id: st
               <div className="min-w-0 flex-1">
                 <div className="font-semibold">{t.name}</div>
                 <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1"><Users className="size-3.5" aria-hidden />{t.maxAdults} người lớn</span>
+                  <span className="inline-flex items-center gap-1"><Users className="size-3.5" aria-hidden />{t.maxAdults} người lớn{!!t.maxChildren && `, ${t.maxChildren} trẻ em`}</span>
                   <span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" aria-hidden />{t.nights} đêm</span>
                   <span className={cn(t.available <= 2 && 'font-medium text-warning')}>còn {t.available} phòng</span>
                 </div>

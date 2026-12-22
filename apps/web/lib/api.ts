@@ -465,7 +465,7 @@ export interface OverbookReport { pending: { id: string; code: string; checkIn: 
 export interface ArrivalInfo { eta: string | null; etd: string | null; arrivalFlight: string | null; departureFlight: string | null; pickup: boolean; dropoff: boolean; earlyCheckIn?: boolean }
 export interface WaitlistRow { id: string; code: string; guest: string; checkIn: string; checkOut: string; adults: number; children: number; channel: string; note: string | null; roomType: { id: string; code: string; name: string } | null; rooms: number; available: number; canConfirm: boolean; createdAt: string }
 export interface AvailabilityRoom { id: string; number: string; kind: string; hkStatus: string }
-export interface Availability { propertyId: string; from: string; to: string; nights: number; roomTypes: { id: string; code: string; name: string; maxAdults: number; houseUse?: boolean; baseRate: string; totalRooms: number; available: number; rooms: AvailabilityRoom[] }[] }
+export interface Availability { propertyId: string; from: string; to: string; nights: number; roomTypes: { id: string; code: string; name: string; maxAdults: number; maxChildren?: number | null; houseUse?: boolean; baseRate: string; totalRooms: number; available: number; rooms: AvailabilityRoom[] }[] }
 export interface BookingSourceRow { id: string; name: string; kind: 'DIRECT' | 'WALK_IN' | 'OTA' | 'AGENT' | 'OTHER'; defaultSegment: string | null; isActive: boolean; sortOrder: number }
 export interface BookingCatalog { propertyId: string; sources: BookingSourceRow[]; segments: { id: string; name: string; isActive: boolean; sortOrder: number }[]; agents: { id: string; code: string; name: string; kind: string }[] }
 export interface Production {
@@ -678,7 +678,7 @@ export interface InboxItem {
 /** Cấu hình phòng (GET properties/:id/config/rooms) */
 export interface RoomConfig {
   property: { id: string; name: string };
-  roomTypes: { id: string; code: string; name: string; maxAdults: number; isSellable: boolean; isActive?: boolean; archivedAt?: string | null; baseRate: string; extraBedRate: string; minRate?: string | null; rooms: { id: string; number: string; kind: string; isActive: boolean; hkStatus: string }[] }[];
+  roomTypes: { id: string; code: string; name: string; maxAdults: number; maxChildren?: number | null; isSellable: boolean; isActive?: boolean; archivedAt?: string | null; baseRate: string; extraBedRate: string; minRate?: string | null; rooms: { id: string; number: string; kind: string; isActive: boolean; hkStatus: string }[] }[];
 }
 /** Nhật ký hệ thống (GET audit-logs) */
 export interface AuditLogPage {

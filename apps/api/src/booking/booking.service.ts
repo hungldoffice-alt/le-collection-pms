@@ -76,7 +76,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     const nights = nightsBetween(checkIn, checkOut);
     const inv = await this.inventory.inventory(propertyId, checkIn, checkOut);
     const held = await protectedRooms(this.prisma, propertyId, checkIn, checkOut); // allotment giữ cho đại lý
-    const types = await this.prisma.roomType.findMany({ where: { propertyId, isSellable: true, isActive: true }, select: { id: true, code: true, name: true, baseRate: true, maxAdults: true } });
+    const types = await this.prisma.roomType.findMany({ where: { propertyId, isSellable: true, isActive: true }, select: { id: true, code: true, name: true, baseRate: true, maxAdults: true, maxChildren: true } });
     // Giới hạn bán (ngừng bán, CTA/CTD, số đêm tối thiểu/tối đa) chặn hẳn trên kênh online
     const blocked = new Set<string>();
     for (const t of types) if ((await checkRestrictions(this.prisma, t.id, checkIn, checkOut)).length) blocked.add(t.id);
@@ -86,7 +86,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       .map((t) => {
         const row = inv.find((i) => i.roomTypeId === t.id);
         const available = row ? Math.max(0, Math.min(...nights.map((n) => (row.available[n] ?? 0) - (held.get(`${t.id}|${n}`) ?? 0)))) : 0;
-        return { roomTypeId: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, ratePerNight: publicNightlyRate(t), nights: nights.length, total: publicNightlyRate(t) * BigInt(nights.length), available, images: imgs.filter((m) => m.roomTypeId === t.id).slice(0, 8).map(mediaImage) };
+        return { roomTypeId: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, maxChildren: t.maxChildren, ratePerNight: publicNightlyRate(t), nights: nights.length, total: publicNightlyRate(t) * BigInt(nights.length), available, images: imgs.filter((m) => m.roomTypeId === t.id).slice(0, 8).map(mediaImage) };
       })
       .filter((t) => t.available > 0);
   }

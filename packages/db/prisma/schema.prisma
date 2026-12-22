@@ -99,6 +99,8 @@ model RoomType {
   code            String
   name            String
   maxAdults       Int                  @default(2) @map("max_adults")
+  /// Trẻ em tối đa ở cùng người lớn; null = chưa khai báo
+  maxChildren     Int?                 @map("max_children")
   baseRate        BigInt               @map("base_rate") // giá đã gồm phí phục vụ và VAT, VND
   extraBedRate    BigInt               @default(0) @map("extra_bed_rate") // phụ thu giường phụ mỗi đêm, đã gồm phí và VAT
   minRate         BigInt?              @map("min_rate") // giá sàn: đổi giá tay thấp hơn cần quản lý duyệt, ghi lý do

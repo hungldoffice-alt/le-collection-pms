@@ -437,7 +437,7 @@ export class FrontDeskService {
     const n = nightsBetween(from, to);
     if (n.length > 60) throw new BadRequestException('Tối đa 60 đêm');
     const grid = await this.inventory.grid(propertyId, from, to);
-    const types = await this.prisma.roomType.findMany({ where: { propertyId, isActive: true }, select: { id: true, code: true, name: true, baseRate: true, maxAdults: true, isSellable: true }, orderBy: { baseRate: 'asc' } });
+    const types = await this.prisma.roomType.findMany({ where: { propertyId, isActive: true }, select: { id: true, code: true, name: true, baseRate: true, maxAdults: true, maxChildren: true, isSellable: true }, orderBy: { baseRate: 'asc' } });
     const free = new Map<string, { id: string; number: string; kind: RoomKind; hkStatus: HousekeepingStatus }[]>();
     for (const r of grid.rooms) {
       if (!r.nights.every((x) => x.state === 'FREE')) continue;
@@ -451,7 +451,7 @@ export class FrontDeskService {
       propertyId, from, to, nights: n.length,
       roomTypes: types
         .filter((t) => total.has(t.id))
-        .map((t) => ({ id: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, houseUse: !t.isSellable, baseRate: t.baseRate.toString(), totalRooms: total.get(t.id) ?? 0, available: free.get(t.id)?.length ?? 0, rooms: free.get(t.id) ?? [] })),
+        .map((t) => ({ id: t.id, code: t.code, name: t.name, maxAdults: t.maxAdults, maxChildren: t.maxChildren, houseUse: !t.isSellable, baseRate: t.baseRate.toString(), totalRooms: total.get(t.id) ?? 0, available: free.get(t.id)?.length ?? 0, rooms: free.get(t.id) ?? [] })),
     };
   }
 

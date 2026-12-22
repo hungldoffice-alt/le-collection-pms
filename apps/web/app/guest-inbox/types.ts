@@ -31,7 +31,7 @@ export type ConvoView = {
   candidates: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; vip: string | null; reservations: number }[];
   holds: { id: string; status: string; deposit: string; total: string; expiresAt: string; paymentRef: string | null; reservation: { code: string; status: string; checkIn: string; checkOut: string; propertyId: string } }[];
 };
-export type Avail = { roomTypeId: string; code: string; name: string; maxAdults: number; ratePerNight: string; nights: number; total: string; available: number };
+export type Avail = { roomTypeId: string; code: string; name: string; maxAdults: number; maxChildren?: number | null; ratePerNight: string; nights: number; total: string; available: number };
 export type HoldRow = {
   id: string; status: 'ACTIVE' | 'CONVERTED' | 'EXPIRED' | 'RELEASED'; deposit: string; total: string; expiresAt: string; paymentRef: string | null; createdBy: string; createdAt: string; closedAt: string | null; closeReason: string | null; conversationId: string | null;
   reservation: { id: string; code: string; status: string; checkIn: string; checkOut: string; guest: string; room: string | null; roomType: string | null };
