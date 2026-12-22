@@ -50,12 +50,15 @@ Khi có tên miền: đổi `WEBSITE_ADDRESS=lecollection.vn, www.lecollection.v
 
 ## Quản trị từ PMS (đăng nhập chung)
 
-Nhân viên vào PMS → Kinh doanh → **Website (nội dung)** → "Mở trang quản trị nội dung": trang `/admin` mở ở thẻ mới, đã đăng nhập
-bằng tài khoản PMS, không có mật khẩu riêng. Bật bằng hai biến trong `deploy/.env`, rồi `docker compose --profile site up -d --build api web site`:
+Nhân viên vào PMS → Kinh doanh → **Website (nội dung)**: trang `/admin` hiện trong khung ngay trên trang, đã đăng nhập
+bằng tài khoản PMS, không có mật khẩu riêng (có nút Mở trong thẻ mới). Bật bằng hai biến trong `deploy/.env`, rồi `docker compose --profile site up -d --build api web site`:
 ```
 WEBSITE_SSO_SECRET=<openssl rand -hex 32>     # api và site dùng chung, ít nhất 32 ký tự
 WEBSITE_ADMIN_URL=http://<IP máy>:8081         # bỏ trống = SITE_URL
 ```
+- Khung chỉ chạy khi PMS và website cùng site: `pms.lecollection.vn` + `lecollection.vn` (https), hoặc cùng máy trong mạng nội bộ (http, khác cổng;
+  PMS tự đổi IP trong đường dẫn theo địa chỉ đang mở). Khác site thì trang chỉ còn nút mở thẻ mới. Caddy chỉ cho `SITE_PMS_URL` và cùng máy cổng mặc định
+  nhúng `/admin`, `/sso`; đổi `SITE_PMS_URL` hoặc `Caddyfile` thì chạy lại `docker compose --profile site up -d --force-recreate caddy`.
 - Quyền `SM.WEBSITE` (quản lý, kinh doanh): soạn, gửi duyệt. Quyền `SM.WEBSITE.APPROVE` (quản lý): chuyển sang Đã duyệt, sửa bài đã
   duyệt, sửa cơ sở / hạng phòng / liệu trình / cài đặt chung, quản lý tài khoản CMS. Quyền đọc lại mỗi lần mở từ PMS.
 - PMS ký mã một lần (HMAC-SHA256, hết hạn 60 giây); website kiểm mã, tạo hoặc cập nhật tài khoản CMS theo mã nhân viên PMS

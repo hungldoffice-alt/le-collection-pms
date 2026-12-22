@@ -101,6 +101,10 @@ test.describe.serial('Luồng doanh thu chính', () => {
 
     await page.getByPlaceholder('Số tiền (VND)').fill('250000');
     await page.getByRole('button', { name: 'Ghi thanh toán' }).click();
+    // câu báo nói rõ: số tiền, phương thức, folio, phòng, khách, còn nợ hay hết
+    await expect(page.getByText(`Đã thu 250.000 đ tiền mặt vào folio Khách, phòng ${roomNo}`)).toBeVisible();
+    await expect(page.getByText(/^Khách Khách E2E Doanh Thu, đặt phòng \S+\. Đã thu đủ, folio hết nợ\.$/)).toBeVisible();
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/thu-tien.png` });
     await expect.poll(async () => (await json(await api.get(`folios/${folioId}`), 200)).totals.balance).toBe('0');
     f = await json(await api.get(`folios/${folioId}`), 200);
     expect(BigInt(f.totals.charges ?? f.totals.gross ?? '250000')).toBeGreaterThanOrEqual(250000n);

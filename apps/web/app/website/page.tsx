@@ -1,6 +1,6 @@
 import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { api, ApiError } from '@/lib/server-api';
-import { OpenWebsiteAdmin } from './client';
+import { WebsiteAdmin } from './client';
 
 type Status = { configured: boolean; siteUrl: string | null; canApprove: boolean };
 
@@ -17,27 +17,16 @@ export default async function WebsitePage() {
     throw e;
   }
   return (
-    <div className="space-y-6">
-      <PageHeader title="Website (nội dung)" description="Sửa nội dung lecollection.vn bằng tài khoản PMS, không cần mật khẩu riêng." />
-      <div className="max-w-2xl space-y-4 rounded-xl border p-5 text-sm">
-        {st.configured ? (
-          <>
-            <p>Trang quản trị mở trong thẻ mới, đã đăng nhập sẵn bằng tài khoản của bạn.</p>
-            <OpenWebsiteAdmin />
-            {st.siteUrl && <p className="text-muted-foreground">Website: <a className="underline" href={st.siteUrl} target="_blank" rel="noreferrer">{st.siteUrl}</a></p>}
-          </>
-        ) : (
-          <p>Chưa kết nối website. Quản trị hệ thống đặt WEBSITE_SSO_SECRET (giống nhau cho api và site) và WEBSITE_ADMIN_URL trong deploy/.env rồi khởi động lại.</p>
-        )}
-        <div className="space-y-1 border-t pt-4">
-          <p className="font-medium">Quyền của bạn</p>
-          <p className="text-muted-foreground">
-            {st.canApprove
-              ? 'Được duyệt đăng: chuyển nội dung sang "Đã duyệt" để hiện trên website, sửa cơ sở, hạng phòng, liệu trình và cài đặt chung.'
-              : 'Soạn và gửi duyệt: nội dung chỉ hiện trên website khi quản lý có quyền duyệt chuyển sang "Đã duyệt".'}
-          </p>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title="Website (nội dung)"
+        description={st.canApprove
+          ? 'Sửa nội dung lecollection.vn ngay tại đây. Bạn được duyệt đăng: chuyển bài sang "Đã duyệt" để hiện trên website.'
+          : 'Sửa nội dung lecollection.vn ngay tại đây. Bài bạn soạn hiện trên website sau khi quản lý chuyển sang "Đã duyệt".'}
+      />
+      {st.configured && st.siteUrl
+        ? <WebsiteAdmin siteUrl={st.siteUrl} />
+        : <p className="max-w-2xl rounded-xl border p-5 text-sm">Chưa kết nối website. Quản trị hệ thống đặt WEBSITE_SSO_SECRET (giống nhau cho api và site) và WEBSITE_ADMIN_URL trong deploy/.env rồi khởi động lại.</p>}
     </div>
   );
 }

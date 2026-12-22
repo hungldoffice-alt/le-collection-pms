@@ -69,13 +69,13 @@ export async function taxSummary(db: PrismaService, pid: string, from: IsoDate, 
     db.folioLine.groupBy({
       by: ['businessDate', 'vatBp'],
       where: { propertyId: pid, businessDate: { gte: toDbDate(from), lte: toDbDate(to) }, department: { notIn: [...NON_REVENUE_DEPARTMENTS] } },
-      _sum: { net: true, serviceCharge: true, vat: true, gross: true },
+      _sum: { net: true, serviceCharge: true, excise: true, levy: true, vat: true, gross: true },
       orderBy: [{ businessDate: 'asc' }, { vatBp: 'asc' }],
     }),
     db.payment.groupBy({ by: ['businessDate'], where: { propertyId: pid, isDeposit: true, businessDate: { gte: toDbDate(from), lte: toDbDate(to) } }, _sum: { amount: true }, orderBy: { businessDate: 'asc' } }),
   ]);
-  const rows: Record<string, unknown>[] = g.map((x) => ({ date: fromDbDate(x.businessDate), group: VAT_LABEL(x.vatBp), net: x._sum.net ?? 0n, sc: x._sum.serviceCharge ?? 0n, vat: x._sum.vat ?? 0n, gross: x._sum.gross ?? 0n }));
-  for (const d of dep) if (d._sum.amount) rows.push({ date: fromDbDate(d.businessDate), group: 'Tiền cọc nhận (chưa là doanh thu)', net: null, sc: null, vat: null, gross: d._sum.amount });
+  const rows: Record<string, unknown>[] = g.map((x) => ({ date: fromDbDate(x.businessDate), group: VAT_LABEL(x.vatBp), net: x._sum.net ?? 0n, sc: x._sum.serviceCharge ?? 0n, excise: x._sum.excise ?? 0n, levy: x._sum.levy ?? 0n, vat: x._sum.vat ?? 0n, gross: x._sum.gross ?? 0n }));
+  for (const d of dep) if (d._sum.amount) rows.push({ date: fromDbDate(d.businessDate), group: 'Tiền cọc nhận (chưa là doanh thu)', net: null, sc: null, excise: null, levy: null, vat: null, gross: d._sum.amount });
   rows.sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.group).localeCompare(String(b.group)));
   const rev = rows.filter((r) => r.net !== null);
   const total = (k: string) => rev.reduce((a, r) => a + (r[k] as bigint), 0n);
@@ -85,9 +85,9 @@ export async function taxSummary(db: PrismaService, pid: string, from: IsoDate, 
     subtitle: [...byRate].map(([k, v]) => `${k}: thuế ${vnd(v)}`).join(' · '),
     columns: [
       { key: 'date', label: 'Ngày', type: 'date' }, { key: 'group', label: 'Thuế suất / loại' }, { key: 'net', label: 'Doanh thu thuần', type: 'money' },
-      { key: 'sc', label: 'Phí phục vụ', type: 'money' }, { key: 'vat', label: 'VAT', type: 'money' }, { key: 'gross', label: 'Tổng', type: 'money' },
+      { key: 'sc', label: 'Phí phục vụ', type: 'money' }, { key: 'excise', label: 'Thuế TTĐB', type: 'money' }, { key: 'levy', label: 'Phí thu hộ', type: 'money' }, { key: 'vat', label: 'VAT', type: 'money' }, { key: 'gross', label: 'Tổng', type: 'money' },
     ],
     rows,
-    totals: { net: total('net'), sc: total('sc'), vat: total('vat'), gross: total('gross') },
+    totals: { net: total('net'), sc: total('sc'), excise: total('excise'), levy: total('levy'), vat: total('vat'), gross: total('gross') },
   };
 }

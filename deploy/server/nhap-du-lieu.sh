@@ -9,7 +9,7 @@ dump="${1:?Cần đường dẫn tệp .dump}"
 media="${2:-}"; sitemedia="${3:-}"
 [ -f .env ] || { echo "Chưa có deploy/.env: chạy chuan-bi-env.sh trước"; exit 1; }
 [ -f "$dump" ] || { echo "Không thấy $dump"; exit 1; }
-set -a; . ./.env; set +a
+. ./server/doc-env.sh .env
 BACKUP_DIR="${BACKUP_DIR:-./backups}"
 
 echo "== Kiểm tra tệp"

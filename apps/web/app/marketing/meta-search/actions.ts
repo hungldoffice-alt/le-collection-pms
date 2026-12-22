@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { api, ApiError } from '@/lib/server-api';
+import { withNotice } from '@/lib/notice';
 
 type R = { error?: string };
 const put = async (path: string, body: unknown): Promise<R> => {
@@ -13,5 +14,5 @@ const put = async (path: string, body: unknown): Promise<R> => {
     throw e;
   }
 };
-export const saveMetaSetting = async (body: { propertyId: string; channel: string; costModel: string; commissionBp?: number; isActive?: boolean }) => put('/marketing/meta-search/settings', body);
-export const saveMetaCosts = async (body: { propertyId: string; channel: string; rows: { date: string; clicks: number; impressions?: number; cost: string }[]; source: 'MANUAL' | 'CSV' }) => put('/marketing/meta-search/costs', body);
+export const saveMetaSetting = async (body: { propertyId: string; channel: string; costModel: string; commissionBp?: number; isActive?: boolean }) => withNotice(put('/marketing/meta-search/settings', body), () => `Đã lưu cài đặt kênh so giá ${body.channel}`);
+export const saveMetaCosts = async (body: { propertyId: string; channel: string; rows: { date: string; clicks: number; impressions?: number; cost: string }[]; source: 'MANUAL' | 'CSV' }) => withNotice(put('/marketing/meta-search/costs', body), () => `Đã lưu chi phí kênh so giá ${body.channel}: ${body.rows.length} ngày`);

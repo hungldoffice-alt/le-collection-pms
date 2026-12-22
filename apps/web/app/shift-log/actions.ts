@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { api, ApiError } from '@/lib/server-api';
+import { withNotice } from '@/lib/notice';
 
 type R = { error?: string; data?: unknown };
 async function run(fn: () => Promise<unknown>): Promise<R> {
@@ -15,5 +16,5 @@ async function run(fn: () => Promise<unknown>): Promise<R> {
   }
 }
 const send = (path: string, body: unknown) => api(path, { method: 'POST', body: JSON.stringify(body) });
-export const addEntry = async (pid: string, body: Record<string, unknown>) => run(() => send(`/properties/${pid}/shift-log`, body));
-export const resolveEntry = async (pid: string, id: string, resolution: string) => run(() => send(`/properties/${pid}/shift-log/${id}/resolve`, { resolution }));
+export const addEntry = async (pid: string, body: Record<string, unknown>) => withNotice(run(() => send(`/properties/${pid}/shift-log`, body)), () => 'Đã ghi vào sổ bàn giao ca');
+export const resolveEntry = async (pid: string, id: string, resolution: string) => withNotice(run(() => send(`/properties/${pid}/shift-log/${id}/resolve`, { resolution })), () => ['Đã xử lý xong việc trong sổ bàn giao', `Kết quả: ${resolution}`]);

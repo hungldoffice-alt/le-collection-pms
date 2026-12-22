@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { api, ApiError } from '@/lib/server-api';
+import { tag, withNotice } from '@/lib/notice';
 
 type R<T = unknown> = { error?: string; data?: T };
 async function run<T>(fn: () => Promise<T>): Promise<R<T>> {
@@ -14,6 +15,6 @@ async function run<T>(fn: () => Promise<T>): Promise<R<T>> {
   }
 }
 const p = (pid: string) => `/properties/${pid}`;
-export const saveWinback = async (pid: string, body: { enabled: boolean; promotionId: string | null; validDays: number }) => run(() => api(`${p(pid)}/winback-settings`, { method: 'PUT', body: JSON.stringify(body) }));
-export const runWinback = async (pid: string) => run(() => api<{ issued: number; queued: number; skipped: number }>(`${p(pid)}/winback/run`, { method: 'POST', body: '{}' }));
-export const reopenWinback = async (id: string) => run(() => api(`/winback-offers/${id}/reopen`, { method: 'POST', body: '{}' }));
+export const saveWinback = async (pid: string, body: { enabled: boolean; promotionId: string | null; validDays: number }) => withNotice(run(() => api(`${p(pid)}/winback-settings`, { method: 'PUT', body: JSON.stringify(body) })), () => `Đã ${body.enabled ? `bật mời khách quay lại, mã có hạn ${body.validDays} ngày` : 'tắt mời khách quay lại'}`);
+export const runWinback = async (pid: string) => withNotice(run(() => api<{ issued: number; queued: number; skipped: number }>(`${p(pid)}/winback/run`, { method: 'POST', body: '{}' })), (d) => [`Đã phát ${d?.issued ?? 0} mã mời quay lại, xếp gửi ${d?.queued ?? 0} tin`, `Bỏ qua ${d?.skipped ?? 0} tin do thiếu mẫu tin hoặc liên hệ.`]);
+export const reopenWinback = async (id: string) => withNotice(run(() => api(`/winback-offers/${id}/reopen`, { method: 'POST', body: '{}' })), (d) => `Đã mở lại lời mời quay lại${tag(d)}`);

@@ -1,12 +1,14 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { api, ApiError } from '@/lib/server-api';
+import { type Notice } from '@/lib/notice';
+import { noticeDetail } from '@lc/shared';
 
-export async function ackAlert(id: string, note: string): Promise<{ error?: string }> {
+export async function ackAlert(id: string, note: string): Promise<{ error?: string; notice?: Notice }> {
   try {
     await api(`/security/alerts/${id}/ack`, { method: 'POST', body: JSON.stringify({ note: note.trim() || undefined }) });
     revalidatePath('/security');
-    return {};
+    return { notice: { text: 'Đã ghi nhận cảnh báo bảo mật' } };
   } catch (e) {
     if (e instanceof ApiError) return { error: Array.isArray(e.message) ? e.message.join(', ') : e.message };
     throw e;
@@ -23,11 +25,11 @@ export async function runPanScan(): Promise<{ error?: string; data?: PanScan }> 
   }
 }
 
-export async function setNetwork(propertyId: string, cidrs: string[], reason: string): Promise<{ error?: string }> {
+export async function setNetwork(propertyId: string, cidrs: string[], reason: string): Promise<{ error?: string; notice?: Notice }> {
   try {
     await api(`/config/properties/${propertyId}/network`, { method: 'PUT', body: JSON.stringify({ allowedIpCidrs: cidrs, reason }) });
     revalidatePath('/security');
-    return {};
+    return { notice: { text: `Đã lưu ${cidrs.length} dải mạng được phép thu chi`, detail: noticeDetail(`Lý do: ${reason}`) } };
   } catch (e) {
     if (e instanceof ApiError) return { error: Array.isArray(e.message) ? e.message.join(', ') : e.message };
     throw e;
@@ -36,21 +38,21 @@ export async function setNetwork(propertyId: string, cidrs: string[], reason: st
 
 /** Phase 76: khoá khẩn cấp (chỉ ADMIN) */
 export type Lockdown = { id: string; reason: string; startedBy: string; startedAt: string; endedAt: string | null; endedBy: string | null; endNote: string | null };
-export async function startLockdown(reason: string): Promise<{ error?: string; data?: { usersLoggedOut: number; sessionsRevoked: number } }> {
+export async function startLockdown(reason: string): Promise<{ error?: string; notice?: Notice; data?: { usersLoggedOut: number; sessionsRevoked: number } }> {
   try {
     const data = await api<{ usersLoggedOut: number; sessionsRevoked: number }>('/security/lockdown', { method: 'POST', body: JSON.stringify({ reason }) });
     revalidatePath('/security');
-    return { data };
+    return { data, notice: { text: `Đã khoá khẩn cấp hệ thống, đăng xuất ${data.usersLoggedOut} tài khoản`, detail: noticeDetail(`Lý do: ${reason}`) } };
   } catch (e) {
     if (e instanceof ApiError) return { error: Array.isArray(e.message) ? e.message.join(', ') : e.message };
     throw e;
   }
 }
-export async function endLockdown(note: string): Promise<{ error?: string }> {
+export async function endLockdown(note: string): Promise<{ error?: string; notice?: Notice }> {
   try {
     await api('/security/lockdown/end', { method: 'POST', body: JSON.stringify({ note }) });
     revalidatePath('/security');
-    return {};
+    return { notice: { text: 'Đã mở khoá hệ thống, mọi người đăng nhập lại được' } };
   } catch (e) {
     if (e instanceof ApiError) return { error: Array.isArray(e.message) ? e.message.join(', ') : e.message };
     throw e;

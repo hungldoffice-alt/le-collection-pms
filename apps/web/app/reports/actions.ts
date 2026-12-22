@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { api, ApiError } from '@/lib/server-api';
+import { withNotice } from '@/lib/notice';
 
 export async function emailFlash(date?: string) {
   try {
@@ -24,14 +25,14 @@ async function call<T>(path: string, method: string, body?: unknown): Promise<R<
 }
 
 export async function createSchedule(d: Record<string, unknown>) {
-  return call<{ id: string }>('/me/report-schedules', 'POST', d);
+  return withNotice(call<{ id: string }>('/me/report-schedules', 'POST', d), () => 'Đã đặt lịch gửi báo cáo');
 }
 export async function updateSchedule(id: string, d: Record<string, unknown>) {
-  return call<{ id: string }>(`/me/report-schedules/${id}`, 'PATCH', d);
+  return withNotice(call<{ id: string }>(`/me/report-schedules/${id}`, 'PATCH', d), () => 'Đã cập nhật lịch gửi báo cáo');
 }
 export async function deleteSchedule(id: string) {
-  return call<{ ok: boolean }>(`/me/report-schedules/${id}`, 'DELETE');
+  return withNotice(call<{ ok: boolean }>(`/me/report-schedules/${id}`, 'DELETE'), () => 'Đã xoá lịch gửi báo cáo');
 }
 export async function sendSchedule(id: string) {
-  return call<{ ok: boolean; error?: string; rows?: number }>(`/me/report-schedules/${id}/send`, 'POST');
+  return withNotice(call<{ ok: boolean; error?: string; rows?: number }>(`/me/report-schedules/${id}/send`, 'POST'), (d) => d?.ok === false ? `Chưa gửi được báo cáo: ${d.error ?? ''}` : 'Đã gửi báo cáo qua email');
 }

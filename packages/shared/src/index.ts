@@ -2,6 +2,7 @@ export * from './money';
 export * from './business-date';
 export * from './date-format';
 export * from './code-labels';
+export * from './notice-text';
 export * from './release-id';
 export * from './constants';
 export * from './departments';

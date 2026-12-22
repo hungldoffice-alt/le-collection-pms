@@ -3,6 +3,7 @@ import * as React from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Info, Loader2, Undo2, X, XCircle } from 'lucide-react';
 import { useCan } from '@/components/pms/access';
+import { takeConfirmedSubject } from '@/components/pms/confirm';
 import { UNDO } from '@/components/pms/undo-registry';
 import type { Notice } from '@/lib/notice';
 import { cn } from '@/lib/utils';
@@ -12,7 +13,7 @@ import { cn } from '@/lib/utils';
  * - Mọi server action đều tự có phản hồi, màn hình không cần viết thêm:
  *   đang chạy: thanh tiến trình trên cùng, nút vừa bấm khoá + vòng quay, sau 0,4 giây hiện "Đang xử lý…";
  *   thành công: câu riêng nếu action trả notice ("Đã nhận phòng 101 cho khách…", có nút Hoàn tác khi đảo được),
- *   không thì "Đã lưu" (chỉ với action có ghi dữ liệu, tức gọi revalidatePath);
+ *   không thì nêu tên nút vừa bấm, dòng dữ liệu và tên trang (chỉ với action có ghi dữ liệu, tức gọi revalidatePath);
  *   lỗi: thông báo đỏ tiếng Việt, lỗi theo ô nhập thì hiện ngay dưới ô và đưa con trỏ tới ô đầu tiên.
  * - Chuyển trang: thanh tiến trình trên cùng tới khi trang mới hiện.
  * - Câu riêng phía màn hình: const toast = useToast(); toast.success('…'). Gọi ngay sau action thì câu tự động bị bỏ.
@@ -37,8 +38,21 @@ const LIFE_MS = 3000;
 const MAX = 4;
 /** Đường dẫn không hiện thông báo tự động (đăng nhập tự chuyển trang) */
 const QUIET_PATHS = ['/login'];
+/** Action chuyển trang thì không trả được notice: suy câu báo từ trang đích. Về trang đăng nhập / bật 2 lớp là hết phiên, không phải thành công. */
+const REDIRECT_NOTICE: [RegExp, string | null][] = [
+  [/^\/(login|me\/security)/, null],
+  [/^\/fnb\?.*check=/, 'Đã mở bill mới'],
+  [/^\/sc\?.*period=/, 'Đã tạo kỳ chia phí phục vụ'],
+];
 
-/** Đọc kết quả action từ phản hồi RSC: dòng "0:" là [kết quả, cây trang] hoặc trỏ tới dòng "$@n" */
+/** Chuỗi trong RSC: "$undefined" là không có giá trị, "$$…" là chữ bắt đầu bằng $ */
+const reviveRsc = (_: string, v: unknown) => (v === '$undefined' ? undefined : typeof v === 'string' && v.startsWith('$$') ? v.slice(1) : v);
+
+/**
+ * Đọc kết quả action từ phản hồi RSC. Dòng "0:" của Next 15 là { a: "$@n" (kết quả), f: cây trang, b: mã bản dựng };
+ * Next 14 là [kết quả, cây trang]. "$@n" trỏ tới dòng n.
+ * Nâng Next mà đổi dạng này thì mọi câu báo riêng và thông báo lỗi mất theo: e2e/tests/revenue-journeys.spec.ts bước 3 canh việc đó.
+ */
 export function actionResultFrom(text: string): unknown {
   const rows = new Map<string, string>();
   for (const line of text.split('\n')) {
@@ -49,15 +63,15 @@ export function actionResultFrom(text: string): unknown {
     if (typeof v === 'string' && /^\$@[0-9a-f]+$/.test(v)) {
       const raw = rows.get(v.slice(2));
       if (raw == null) return undefined;
-      try { return JSON.parse(raw); } catch { return undefined; }
+      try { return JSON.parse(raw, reviveRsc); } catch { return undefined; }
     }
     return v;
   };
   const head = rows.get('0');
   if (head == null) return undefined;
   try {
-    const parsed = JSON.parse(head);
-    return deref(Array.isArray(parsed) ? parsed[0] : parsed);
+    const parsed = JSON.parse(head, reviveRsc);
+    return deref(Array.isArray(parsed) ? parsed[0] : parsed && typeof parsed === 'object' && 'a' in parsed ? parsed.a : parsed);
   } catch {
     return undefined;
   }
@@ -126,6 +140,30 @@ function noticeOf(result: unknown): Notice | null {
     if (n && typeof n.text === 'string') return n;
   }
   return null;
+}
+
+const clean = (s: string | null | undefined, max: number) => {
+  const t = (s ?? '').replace(/\s+/g, ' ').trim();
+  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+};
+/** Tên nút lúc bấm (đang chạy thì nhiều nút đổi chữ thành "Đang lưu…") */
+const labelOf = (el: HTMLElement) => el.getAttribute('aria-label') || el.textContent || (el as HTMLInputElement).value || '';
+/** Nút nằm trong một dòng của bảng: hai ô chữ đầu của dòng cho biết đang làm với cái gì ("PR-0012 · Khăn tắm") */
+function rowSubject(btn: HTMLElement | null): string | undefined {
+  const tr = btn?.closest('tbody tr');
+  if (!tr) return undefined;
+  const cells = [...tr.children].filter((c) => !c.contains(btn) && !c.querySelector('input, select, textarea')).map((c) => clean(c.textContent, 50)).filter(Boolean);
+  return cells.slice(0, 2).join(' · ') || undefined;
+}
+/** Câu báo chưa nhắc tới đối tượng (action chỉ biết mã nội bộ) thì thêm vào câu phụ */
+export function withSubject(n: Notice, subject?: string): string | undefined {
+  if (!subject || `${n.text} ${n.detail ?? ''}`.toLowerCase().includes(subject.split(' · ')[0]!.toLowerCase())) return n.detail;
+  return [subject, n.detail].filter(Boolean).join('. ');
+}
+/** Câu dự phòng khi action không trả notice: nêu nút vừa bấm và trang đang mở thay cho "Đã lưu" chung chung */
+export function fallbackNotice(button: string, page: string, subject?: string): { title: string; detail?: string } {
+  const b = clean(button, 60);
+  return { title: b ? `Đã thực hiện: ${b}` : 'Đã lưu thay đổi', detail: [subject, page && `Trang ${page}`].filter(Boolean).join('. ') || undefined };
 }
 
 /** Đánh dấu ô lỗi trong form / hộp thoại chứa nút vừa bấm; trả các ô tìm thấy và nhãn của chúng */
@@ -220,14 +258,14 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     const orig = window.fetch;
     // Nút vừa bấm: khoá và hiện vòng quay trong lúc action chạy, chống bấm 2 lần tạo trùng
-    let lastBtn: { el: HTMLElement; at: number } | null = null;
+    let lastBtn: { el: HTMLElement; label: string; at: number } | null = null;
     const onPress = (e: Event) => {
       const el = (e.target as HTMLElement | null)?.closest?.('button, [role="button"], input[type="submit"]') as HTMLElement | null;
-      if (el) lastBtn = { el, at: Date.now() };
+      if (el) lastBtn = { el, label: labelOf(el), at: Date.now() };
     };
     const onSubmit = (e: Event) => {
       const btn = (e as SubmitEvent).submitter as HTMLElement | null;
-      if (btn) lastBtn = { el: btn, at: Date.now() };
+      if (btn) lastBtn = { el: btn, label: labelOf(btn), at: Date.now() };
     };
     document.addEventListener('click', onPress, true);
     document.addEventListener('submit', onSubmit, true);
@@ -251,7 +289,12 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
       if (!isAction(init)) return orig(input, init);
       setPending((n) => n + 1);
       const btn = lastBtn && Date.now() - lastBtn.at < 1500 ? lastBtn.el : null;
+      const label = btn && lastBtn ? lastBtn.label : '';
+      const hush = quiet();
       lastBtn = null;
+      // Ghi lại trước khi chạy: xong thao tác thì dòng, nút có thể đã mất khỏi trang
+      const subject = takeConfirmedSubject() ?? rowSubject(btn);
+      const page = clean(document.querySelector('h1')?.textContent, 60);
       const scope: ParentNode = (btn?.closest('form, [role="dialog"], [data-form]') as ParentNode | null) ?? document;
       if (btn) { btn.setAttribute('data-busy', ''); btn.setAttribute('aria-busy', 'true'); }
       try {
@@ -263,7 +306,10 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
               auto('error', 'Thao tác không thành công', res.status >= 500 ? 'Máy chủ gặp lỗi. Thử lại sau ít phút, nếu vẫn lỗi hãy báo quản trị.' : res.status === 403 ? friendlyError('Forbidden') : `Máy chủ từ chối (mã ${res.status}). Tải lại trang rồi thử lại.`);
               return;
             }
-            const redirected = !!res.headers.get('x-action-redirect');
+            // Header dạng "/fnb?check=…;push" (Next 15 gắn kiểu chuyển trang ở cuối)
+            const redirectTo = (res.headers.get('x-action-redirect') ?? '').replace(/;(push|replace)$/, '');
+            const redirected = !!redirectTo;
+            if (redirected && hush) return;
             let wrote = false;
             try { wrote = !!JSON.parse(res.headers.get('x-action-revalidated') || '[[],0,0]')[1]; } catch { /* bỏ qua */ }
             const result = redirected ? undefined : actionResultFrom(await res.clone().text());
@@ -280,8 +326,13 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
             if (n) {
               const u = n.undo && UNDO[n.undo.key] && (!n.undo.perm || canRef.current(n.undo.perm)) ? n.undo : undefined;
               const action = u ? { label: u.label ?? 'Hoàn tác', run: () => { void UNDO[u.key](...u.args); } } : undefined;
-              auto(n.tone === 'warning' ? 'warning' : 'success', n.text, n.detail, action);
-            } else if (wrote || redirected) auto('success', 'Đã lưu', 'Thao tác đã được thực hiện.');
+              auto(n.tone === 'warning' ? 'warning' : 'success', n.text, withSubject(n, subject), action);
+            } else if (wrote || redirected) {
+              const known = redirected ? REDIRECT_NOTICE.find(([re]) => re.test(redirectTo)) : undefined;
+              if (known) { if (known[1]) auto('success', known[1]); return; }
+              const f = fallbackNotice(label, page, subject);
+              auto('success', f.title, f.detail);
+            }
           } catch { /* không chặn luồng chính */ }
         })();
         return res;

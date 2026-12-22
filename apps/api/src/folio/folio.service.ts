@@ -306,7 +306,7 @@ export class FolioService {
   async get(folioId: string) {
     const f = await this.prisma.folio.findUnique({ where: { id: folioId }, include: { lines: { orderBy: { createdAt: 'asc' } }, payments: { orderBy: { createdAt: 'asc' } } } });
     if (!f) throw new NotFoundException('Không có folio');
-    const sum = (k: 'net' | 'serviceCharge' | 'vat' | 'gross') => f.lines.reduce((a, l) => a + l[k], 0n);
+    const sum = (k: 'net' | 'serviceCharge' | 'excise' | 'levy' | 'vat' | 'gross') => f.lines.reduce((a, l) => a + l[k], 0n);
     const paid = f.payments.reduce((a, p) => a + p.amount, 0n);
     // dòng bị huỷ / chuyển hết: tổng các dòng âm trỏ về nó bằng đúng số gốc
     const rev = new Map<string, bigint>();
@@ -324,7 +324,8 @@ export class FolioService {
       ...f, lines, payments,
       einvoice: { ...einvoiceState(inv), einvoiceLookupCode: lastIssued?.lookupCode ?? null, einvoiceLookupUrl: lastIssued?.lookupUrl ?? null },
       billTo,
-      totals: { net: sum('net'), serviceCharge: sum('serviceCharge'), vat: sum('vat'), gross: sum('gross'), paid, balance: sum('gross') - paid },
+      // net + serviceCharge + excise (TTĐB) + levy (phí thu hộ) + vat = gross
+      totals: { net: sum('net'), serviceCharge: sum('serviceCharge'), excise: sum('excise'), levy: sum('levy'), vat: sum('vat'), gross: sum('gross'), paid, balance: sum('gross') - paid },
     };
   }
 

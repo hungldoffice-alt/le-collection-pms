@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { api, ApiError } from '@/lib/server-api';
 import { PROPERTY_COOKIE } from '@/lib/property-pages';
 import type { AiSettingsInput, AiStatus } from './types';
+import { withNotice } from '@/lib/notice';
 
 const pidOf = async (pid?: string) => pid || (await cookies()).get(PROPERTY_COOKIE)?.value || '';
 
@@ -31,5 +32,5 @@ async function run(fn: () => Promise<unknown>): Promise<R> {
   }
 }
 
-export const saveAiSettings = async (pid: string, body: AiSettingsInput) => run(() => api(`/properties/${pid}/ai/settings`, { method: 'PUT', body: JSON.stringify(body) }));
-export const pauseAllAi = async () => run(() => api('/ai/settings/pause-all', { method: 'POST' }));
+export const saveAiSettings = async (pid: string, body: AiSettingsInput) => withNotice(run(() => api(`/properties/${pid}/ai/settings`, { method: 'PUT', body: JSON.stringify(body) })), () => 'Đã lưu cài đặt AI của cơ sở');
+export const pauseAllAi = async () => withNotice(run(() => api('/ai/settings/pause-all', { method: 'POST' })), () => 'Đã tạm dừng AI ở mọi cơ sở');

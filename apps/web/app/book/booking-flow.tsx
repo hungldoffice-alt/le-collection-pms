@@ -108,11 +108,11 @@ export function BookingFlow({ properties, utm, initial }: { properties: { id: st
         <div className={cn('px-5 pb-5', hero ? 'pt-40 sm:pt-48' : 'pt-10')}>
           <p className={cn('lc-rise text-xs font-medium uppercase tracking-[0.18em]', !hero && guestTheme(propertyId).light ? '' : 'opacity-80')}>Đến đảo, như về nhà</p>
           <p className="lc-rise mt-1 text-2xl font-semibold leading-tight [text-shadow:0_1px_12px_rgb(0_0_0/0.35)]" style={{ '--i': 1 } as React.CSSProperties}>{prop?.name}</p>
-          <div className="lc-rise lc-glass-light mt-4 grid gap-2.5 rounded-2xl p-3 text-foreground sm:grid-cols-[2fr_1fr_1fr_auto]" style={{ '--i': 2 } as React.CSSProperties}>
-            <label className="relative block">
+          <div className="lc-rise lc-glass-light mt-4 grid gap-2.5 rounded-2xl p-3 text-foreground sm:grid-cols-[1fr_1fr_auto]" style={{ '--i': 2 } as React.CSSProperties}>
+            <label className="relative block sm:col-span-3">
               <span className="sr-only">Cơ sở</span>
               <BedDouble className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-              <select className={input + ' pl-9'} value={propertyId} onChange={(e) => { setProperty(e.target.value); setList(null); setHold(null); }}>
+              <select className={input + ' pl-9 pr-1'} value={propertyId} onChange={(e) => { setProperty(e.target.value); setList(null); setHold(null); }}>
                 {properties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </label>
@@ -152,6 +152,8 @@ export function BookingFlow({ properties, utm, initial }: { properties: { id: st
       )}
 
       {!hold && list && (list.length === 0 ? <p className="rounded-2xl border border-dashed p-6 text-center text-sm">Hết phòng cho ngày đã chọn.</p> : (
+        <>
+        <p className="text-sm text-muted-foreground">Giá đã gồm phí phục vụ và thuế VAT.</p>
         <ul className="space-y-3">
           {list.map((t, i) => (
             <li key={t.roomTypeId} style={{ '--i': i } as React.CSSProperties} className="lc-rise lc-lift flex flex-col gap-3 overflow-hidden rounded-2xl border bg-card p-3 shadow-card sm:flex-row sm:items-center sm:gap-4">
@@ -177,6 +179,7 @@ export function BookingFlow({ properties, utm, initial }: { properties: { id: st
             </li>
           ))}
         </ul>
+        </>
       ))}
 
       {hold && (
@@ -185,6 +188,7 @@ export function BookingFlow({ properties, utm, initial }: { properties: { id: st
             <div>
               <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Đang giữ phòng cho quý khách</div>
               <div className="mt-0.5 font-semibold">{hold.roomType} · {hold.nights} đêm · {vnd(hold.total)} ₫</div>
+              <div className="text-xs text-muted-foreground">Đã gồm phí phục vụ và thuế VAT</div>
               <div className={cn('text-sm', left < 60 ? 'text-destructive' : 'text-muted-foreground')}>Giữ phòng còn {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</div>
             </div>
             <CountdownRing left={left} total={holdTotal || left} label="Giữ phòng còn" className="shrink-0" />

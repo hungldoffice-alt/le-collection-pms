@@ -12,7 +12,7 @@ export interface GridRoom {
   number: string;
   kind: 'STANDARD' | 'WHOLE_VILLA' | 'VILLA_ROOM';
   hkStatus: string;
-  roomType: { id: string; code: string; name: string };
+  roomType: { id: string; code: string; name: string; isSellable?: boolean };
   nights: { date: string; state: NightState; reservation: GridReservation | null }[];
 }
 export interface GridReservation {
@@ -94,6 +94,9 @@ export interface PaymentRequest {
   qrPayload: string;
   expiresAt: string;
   expired: boolean;
+  reservationCode?: string | null;
+  /** Phòng chỉ được giữ chờ khoản này: quá hạn là nhả phòng */
+  holdsRoom?: boolean;
 }
 /** Gốc của API (bỏ /api) cho socket.io */
 export const API_ORIGIN = API_URL.replace(/\/api\/?$/, '');
@@ -168,7 +171,7 @@ export interface HotelStatus {
   propertyId: string;
   businessDate: string;
   summary: {
-    total: number; occupied: number; occupancyPct: number; vacantClean: number; vacantDirty: number; occupiedClean: number; occupiedDirty: number;
+    total: number; occupied: number; /** Phòng mở bán có khách / phòng mở bán không hỏng: hai số của occupancyPct */ sold: number; sellable: number; occupancyPct: number; vacantClean: number; vacantDirty: number; occupiedClean: number; occupiedDirty: number;
     outOfOrder: number; outOfService: number; arrivals: { done: number; due: number }; departures: { done: number; due: number };
     guests: { adults: number; children: number }; arrivalNotReady: number;
   };

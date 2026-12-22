@@ -336,6 +336,9 @@ export class HousekeepingService {
     const summary = {
       total: rooms.length,
       occupied: inHouse.length,
+      // tử số và mẫu số của công suất: chỉ phòng mở bán
+      sold: soldIn,
+      sellable,
       occupancyPct: sellable ? Math.round((soldIn * 1000) / sellable) / 10 : 0,
       vacantClean: rooms.filter((r) => !occ(r) && !ooo(r) && !oos(r) && clean(r)).length,
       vacantDirty: rooms.filter((r) => !occ(r) && !ooo(r) && !oos(r) && !clean(r)).length,

@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { api, ApiError } from '@/lib/server-api';
+import { tag, withNotice } from '@/lib/notice';
 
 type R = { error?: string; data?: unknown };
 async function run(fn: () => Promise<unknown>): Promise<R> {
@@ -15,5 +16,5 @@ async function run(fn: () => Promise<unknown>): Promise<R> {
 }
 const post = (path: string, body: unknown) => api(path, { method: 'POST', body: JSON.stringify(body) });
 
-export const createRisk = async (body: Record<string, unknown>) => run(() => post('/governance/risk-entries', body));
-export const reviewRisk = async (id: string, body: Record<string, unknown>) => run(() => post(`/governance/risk-entries/${id}/review`, body));
+export const createRisk = async (body: Record<string, unknown>) => withNotice(run(() => post('/governance/risk-entries', body)), (d) => `Đã thêm rủi ro${tag(d, body)}`);
+export const reviewRisk = async (id: string, body: Record<string, unknown>) => withNotice(run(() => post(`/governance/risk-entries/${id}/review`, body)), (d) => `Đã ghi lần rà soát rủi ro${tag(d)}`);
