@@ -15,6 +15,7 @@ import { type EventDetail, type FunctionSpace, BILLING_LABEL, CATEGORY_LABEL, KI
 import { GroupStayActions, RoomingListDialog } from './rooming-client';
 import { MilestonesCard, TaskList, BillingForm, BlockForm, BookFromBlock, CancelSessionButton, ReservationBillingSelect, DeleteItemButton, IssueBeoButton, ItemForm, PostChargesButton, SessionForm, StatusActions } from './event-client';
 import { PrintPreviewButton } from '@/components/pms/print-preview';
+import { groupCardHref } from '@/lib/group-card';
 
 interface RoomType { id: string; code: string; name: string }
 
@@ -26,6 +27,7 @@ export default async function EventPage(props: { params: Promise<{ id: string }>
   const canEdit = has('SALES', 'MANAGER') && ['INQUIRY', 'TENTATIVE', 'DEFINITE'].includes(e.status);
   const canBook = has('SALES', 'MANAGER', 'FRONT_OFFICE') && ['TENTATIVE', 'DEFINITE'].includes(e.status);
   const canStay = has('MANAGER', 'FRONT_OFFICE');
+  const canPrintCards = has('SALES', 'MANAGER', 'FRONT_OFFICE', 'ACCOUNTANT');
   const canPost = has('SALES', 'MANAGER', 'FRONT_OFFICE', 'ACCOUNTANT', 'FNB') && e.status === 'DEFINITE';
   const [spaces, types] = canEdit
     ? await Promise.all([api<FunctionSpace[]>(`/properties/${e.propertyId}/function-spaces`), api<{ roomTypes: RoomType[] }>(`/properties/${e.propertyId}`).then((p) => p.roomTypes).catch(() => [] as RoomType[])])
@@ -187,7 +189,12 @@ export default async function EventPage(props: { params: Promise<{ id: string }>
         {canBook && e.blocks.length > 0 && <RoomingListDialog eventId={e.id} types={blockTypes.map(([, rt]) => rt?.code ?? '').filter(Boolean)} />}
         {e.reservations.length > 0 && (
           <Card>
-            <CardHeader><CardTitle>Đặt phòng của đoàn ({e.reservations.length})</CardTitle></CardHeader>
+            <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+              <CardTitle>Đặt phòng của đoàn ({e.reservations.length})</CardTitle>
+              {canPrintCards && e.reservations.some((r) => ['TENTATIVE', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT'].includes(r.status)) && (
+                <PrintPreviewButton className={buttonVariants({ variant: 'outline' })} doc={{ title: 'Phiếu đăng ký theo đoàn', href: groupCardHref(e.propertyId, { event: e.id }), langs: true, lang: 'both', price: false }}><Printer />Phiếu đăng ký theo đoàn</PrintPreviewButton>
+              )}
+            </CardHeader>
             <CardContent className="space-y-3">
               {canStay && (
                 <GroupStayActions

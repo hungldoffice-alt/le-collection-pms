@@ -15,6 +15,8 @@ export interface PrintDoc {
   langs?: boolean;
   /** Ngôn ngữ đang chọn khi mở (mặc định theo quốc tịch khách) */
   lang?: PrintLangMode;
+  /** Bản in có giá, ẩn được (?price=0|1): hiện nút Hiện giá / Ẩn giá. Giá trị là lựa chọn lúc mở. */
+  price?: boolean;
   /** Chọn folio (?f=): '' = tất cả folio, mỗi folio một trang */
   folios?: { id: string; label: string }[];
   folioId?: string;
@@ -22,10 +24,11 @@ export interface PrintDoc {
 
 const LANGS: [PrintLangMode, string][] = [['vi', 'Tiếng Việt'], ['en', 'English'], ['both', 'Song ngữ']];
 
-function docUrl(doc: PrintDoc, lang: PrintLangMode | undefined, folio: string, embed: boolean) {
+function docUrl(doc: PrintDoc, lang: PrintLangMode | undefined, folio: string, price: boolean, embed: boolean) {
   const u = new URL(doc.href, 'http://pms.local');
   if (embed) u.searchParams.set('embed', '1');
   if (doc.langs && lang) u.searchParams.set('lang', lang);
+  if (doc.price !== undefined) u.searchParams.set('price', price ? '1' : '0');
   if (doc.folios) {
     if (folio) u.searchParams.set('f', folio);
     else u.searchParams.delete('f');
@@ -41,14 +44,16 @@ function docUrl(doc: PrintDoc, lang: PrintLangMode | undefined, folio: string, e
 export function PrintPreviewDialog({ doc, onClose }: { doc: PrintDoc | null; onClose: () => void }) {
   const [lang, setLang] = useState<PrintLangMode | undefined>(doc?.lang);
   const [folio, setFolio] = useState(doc?.folioId ?? '');
+  const [price, setPrice] = useState(doc?.price ?? true);
   const [loading, setLoading] = useState(true);
   const frame = useRef<HTMLIFrameElement>(null);
   const printBtn = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     setLang(doc?.lang);
     setFolio(doc?.folioId ?? '');
+    setPrice(doc?.price ?? true);
   }, [doc]);
-  const src = doc ? docUrl(doc, lang, folio, true) : '';
+  const src = doc ? docUrl(doc, lang, folio, price, true) : '';
   useEffect(() => setLoading(true), [src]);
   const print = () => {
     const w = frame.current?.contentWindow;
@@ -84,7 +89,16 @@ export function PrintPreviewDialog({ doc, onClose }: { doc: PrintDoc | null; onC
                   ))}
                 </span>
               )}
-              <a href={docUrl(doc, lang, folio, false)} target="_blank" rel="noopener" className={cn(ui.ghost, 'gap-1 text-xs')} title="Mở bản in trong tab mới">
+              {doc.price !== undefined && (
+                <span className="flex gap-1 text-xs" role="group" aria-label="Giá trên bản in">
+                  {([[true, 'Hiện giá'], [false, 'Ẩn giá']] as const).map(([k, l]) => (
+                    <button key={l} type="button" aria-pressed={k === price} onClick={() => setPrice(k)} className={cn('rounded-md border px-2 py-1.5', k === price ? 'border-primary bg-primary/10 font-medium' : 'border-border hover:bg-accent')}>
+                      {l}
+                    </button>
+                  ))}
+                </span>
+              )}
+              <a href={docUrl(doc, lang, folio, price, false)} target="_blank" rel="noopener" className={cn(ui.ghost, 'gap-1 text-xs')} title="Mở bản in trong tab mới">
                 <ExternalLink className="size-3.5" />Tab mới
               </a>
               <button ref={printBtn} type="button" className={cn(ui.primary, 'gap-2')} onClick={print} aria-disabled={loading}>

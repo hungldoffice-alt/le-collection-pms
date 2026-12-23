@@ -2,7 +2,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, R, Sensitive, Perm } from '../auth/decorators';
 import { Role } from '@lc/db';
 import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
-import { OverbookDto, OverbookLimitDto, UndoCheckOutDto, WalkDto, WalkPlanDto, AddSharerDto, CheckInDto, CancelReservationDto, ConfirmTentativeDto, TentativeOptionDto, ChangeDatesDto, ConfirmWaitlistDto, CopyReservationDto, ExtraBedDto, WaitlistDto, CreateReservationDto, ListReservationsQuery, MoveRoomDto, NoShowDto, FeeQuery, SetRateDto, UpdateReservationDto } from './dto';
+import { OverbookDto, OverbookLimitDto, UndoCheckOutDto, WalkDto, WalkPlanDto, AddSharerDto, CheckInDto, CancelReservationDto, ConfirmTentativeDto, TentativeOptionDto, ChangeDatesDto, ConfirmWaitlistDto, CopyReservationDto, ExtraBedDto, WaitlistDto, CreateReservationDto, GroupRegistrationQuery, ListReservationsQuery, MoveRoomDto, NoShowDto, FeeQuery, SetRateDto, UpdateReservationDto } from './dto';
 import { AddFolioDto, CheckOutDto } from '../folio/dto';
 import { FrontDeskService } from './front-desk.service';
 import { DashboardService } from './dashboard.service';
@@ -81,6 +81,13 @@ export class ReservationsController {
   @Get('properties/:propertyId/reservations')
   list(@Param('propertyId') propertyId: string, @Query() q: ListReservationsQuery) {
     return this.desk.list(propertyId, q);
+  }
+
+  /** Phiếu đăng ký lưu trú theo đoàn: khách theo từng phòng của một sự kiện hoặc các đặt phòng được chọn (không giấy tờ) */
+  @Allow([Role.FRONT_OFFICE, Role.MANAGER, Role.SALES, Role.ACCOUNTANT], 'param:propertyId')
+  @Get('properties/:propertyId/group-registration')
+  groupRegistration(@Param('propertyId') propertyId: string, @Query() q: GroupRegistrationQuery) {
+    return this.desk.groupRegistration(propertyId, q);
   }
 
   /** Phòng trống ở các cơ sở chị em (chỉ số đếm theo hạng, không lộ khách / folio cơ sở khác) */

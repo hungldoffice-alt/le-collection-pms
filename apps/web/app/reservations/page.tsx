@@ -4,6 +4,7 @@ import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { ReservationSearch } from './search-box';
+import { GroupCardPicker } from './group-card-client';
 import { Plus } from 'lucide-react';
 import type { BookingCatalog, Property, ReservationList, WaitlistRow } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -134,7 +135,10 @@ export default async function Reservations(props: { searchParams: Promise<SP> })
         <EmptyState title={f.q ? `Không có đặt phòng khớp “${f.q}”` : 'Không có đặt phòng khớp bộ lọc'} description={f.q ? 'Thử mã OTA, số phòng hoặc một phần tên khách. Đặt phòng ở cơ sở khác: đổi cơ sở ở trên hoặc dùng Ctrl K để tìm cả chuỗi.' : 'Đổi khoảng ngày hoặc xoá bộ lọc để xem tất cả.'} />
       ) : (
         <>
-          <p className="text-xs text-muted-foreground">{list.total} đặt phòng{list.total > list.size && `, trang ${page + 1}/${Math.ceil(list.total / list.size)}`}. Tiền là giá gộp (đã gồm phí phục vụ 5% và VAT).</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">{list.total} đặt phòng{list.total > list.size && `, trang ${page + 1}/${Math.ceil(list.total / list.size)}`}. Tiền là giá gộp (đã gồm phí phục vụ 5% và VAT).</p>
+            <GroupCardPicker propertyId={pid} rows={list.rows.filter((r) => ['TENTATIVE', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT'].includes(r.status)).map((r) => ({ id: r.id, code: r.code, guest: r.guest, agent: r.agent, rooms: r.rooms.map((x) => x.number).join(', '), checkIn: r.checkIn, checkOut: r.checkOut }))} />
+          </div>
           {/* Điện thoại: thẻ; máy tính: bảng nhiều cột */}
           <ul className="divide-y rounded-xl border bg-card md:hidden">
             {list.rows.map((r) => (
