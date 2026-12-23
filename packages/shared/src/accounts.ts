@@ -1,6 +1,6 @@
 /**
  * Hệ thống tài khoản theo Thông tư 99/2025/TT-BTC (áp dụng từ 01/01/2026), các tài khoản một khách sạn thường dùng.
- * TT99 cho phép doanh nghiệp tự mở tài khoản chi tiết: 1111, 1121, 5111, 5113 là tài khoản chi tiết của công ty (custom).
+ * TT99 cho phép doanh nghiệp tự mở tài khoản chi tiết: 1111, 1121, 13881, 13882, 5111, 5113 là tài khoản chi tiết của công ty (custom).
  * kind: A tài sản, L nợ phải trả, E vốn chủ sở hữu, R doanh thu/thu nhập, X chi phí, Z xác định kết quả.
  */
 export type AccountKind = 'A' | 'L' | 'E' | 'R' | 'X' | 'Z';
@@ -11,6 +11,8 @@ export interface AccountDef {
   /** số dư bên Nợ (D) hay Có (C) */
   side: 'D' | 'C';
   custom?: boolean;
+  /** vẫn hạch toán trực tiếp dù có tài khoản chi tiết */
+  postable?: boolean;
 }
 
 const A = (code: string, name: string, side: 'D' | 'C' = 'D'): AccountDef => ({ code, name, kind: 'A', side });
@@ -36,7 +38,9 @@ export const CHART_TT99: AccountDef[] = [
   A('136', 'Phải thu nội bộ'),
   A('138', 'Phải thu khác'),
   A('1381', 'Tài sản thiếu chờ xử lý'),
-  A('1388', 'Phải thu khác'),
+  { ...A('1388', 'Phải thu khác'), postable: true }, // đòi bồi thường, chi hộ, bù trừ khác pháp nhân ghi thẳng 1388
+  { ...A('13881', 'Phải thu tiền thẻ POS'), custom: true },
+  { ...A('13882', 'Phải thu ví điện tử'), custom: true },
   A('141', 'Tạm ứng'),
   A('151', 'Hàng mua đang đi đường'),
   A('152', 'Nguyên liệu, vật liệu'),

@@ -730,7 +730,7 @@ model CardSettlement {
   id         String   @id @default(uuid()) @db.Uuid
   paymentId  String   @unique @map("payment_id") @db.Uuid
   propertyId String   @map("property_id")
-  gross      BigInt // = payments.amount
+  gross      BigInt // = payments.amount (âm: khoản hoàn, ngân hàng trừ lại)
   mdrFee     BigInt   @map("mdr_fee")
   netSettled BigInt   @map("net_settled")
   settledOn  DateTime @map("settled_on") @db.Date

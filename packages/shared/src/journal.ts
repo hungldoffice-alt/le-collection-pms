@@ -7,7 +7,7 @@
  * - Phí phục vụ 5%:  Nợ 131 / Có 3388 (quỹ phí phục vụ, chia cho nhân viên)
  * - VAT đầu ra:      Nợ 131 / Có 33311
  * - Phase 111: TTĐB  Nợ 131 / Có 3332; phí, lệ phí thu hộ Nợ 131 / Có 3339; chi hộ Nợ 131 / Có 1388 (theo quy tắc thuế của dòng)
- * - Thu tiền:        Nợ 1111 / 1121 / Có 131
+ * - Thu tiền:        Nợ 1111 (tiền mặt) / 1121 (chuyển khoản, VietQR) / 13881 (thẻ) / 13882 (ví điện tử) / Có 131
  * Số âm (giảm trừ, hoàn tiền) được đảo chiều Nợ/Có để mọi dòng xuất ra đều dương.
  */
 export const LEDGER_ACCOUNTS = {
@@ -17,8 +17,8 @@ export const LEDGER_ACCOUNTS = {
   PAYMENT: {
     CASH: '1111',
     BANK_TRANSFER: '1121',
-    CARD: '1121',
-    EWALLET: '1121',
+    CARD: '13881', // tiền quẹt thẻ chờ ngân hàng thanh toán, về tài khoản thì đối soát sang 1121
+    EWALLET: '13882', // tiền ví điện tử chờ đơn vị ví thanh toán
     VIETQR: '1121',
     GIFT_VOUCHER: '3387', // khách dùng phiếu quà tặng: giảm doanh thu chưa thực hiện
     LOYALTY: '3387', // Phase 131: khách dùng điểm thưởng: giảm doanh thu chưa thực hiện (nợ phải trả điểm)
@@ -27,6 +27,9 @@ export const LEDGER_ACCOUNTS = {
 
 /** Chuyển công nợ sang City Ledger chỉ đổi đối tượng công nợ trong cùng TK 131, không sinh bút toán. */
 export const NON_POSTING_METHODS = new Set(['CITY_LEDGER']);
+
+/** Phương thức có tiền về sau: treo ở 13881 / 13882 đến khi đối soát với ngân hàng, đơn vị ví */
+export const CLEARING_ACCOUNTS: Record<string, string> = { CARD: LEDGER_ACCOUNTS.PAYMENT.CARD, EWALLET: LEDGER_ACCOUNTS.PAYMENT.EWALLET };
 
 export interface JournalChargeInput {
   usaliDept: string;

@@ -115,7 +115,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'CH.POST', module: 'CH', label: 'Ghi phí vào folio, mở folio mới', smile: 'CHPostTransaction, CHFastPosting', roles: CASHIER },
   { code: 'CH.PAYMENT', module: 'CH', label: 'Thu tiền, đặt cọc, VietQR, khớp giao dịch ngân hàng', smile: 'CHPayment, CHAdvRmChg', roles: CASHIER },
   { code: 'CH.VOID', module: 'CH', label: 'Huỷ dòng phí / dòng thanh toán trong ngày', smile: 'CHEditTransactions, CHCancelBill', roles: [FO, AC, MG], sensitive: true },
-  { code: 'CH.CARD.SETTLE', module: 'CH', label: 'Đối soát tiền thẻ theo sao kê, ghi phí cà thẻ (MDR)', smile: '-', roles: [AC, MG] },
+  { code: 'CH.CARD.SETTLE', module: 'CH', label: 'Đối soát tiền thẻ, ví theo sao kê, ghi phí (MDR)', smile: '-', roles: [AC, MG] },
   { code: 'CH.CHARGEBACK', module: 'CH', label: 'Lập hồ sơ chứng cứ khi khách khiếu nại giao dịch thẻ (chargeback)', smile: '-', roles: [AC, MG], sensitive: true, requiresAuditLog: true },
   { code: 'CH.REBATE', module: 'CH', label: 'Điều chỉnh giảm (rebate) sau kiểm toán đêm', smile: 'CHEditBill', roles: [AC, MG], sensitive: true },
   { code: 'CH.FX.ADJUST', module: 'CH', label: 'Khép chênh lệch tỷ giá nhỏ trên folio ngoại tệ (lãi 515 / lỗ 635)', smile: '-', roles: [FO, AC, MG], sensitive: true },

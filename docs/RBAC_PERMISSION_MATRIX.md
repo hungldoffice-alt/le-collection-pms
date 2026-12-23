@@ -133,7 +133,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 13/12/2026). Chức danh c
 | `CH.POST` | Ghi phí vào folio, mở folio mới | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |
 | `CH.PAYMENT` | Thu tiền, đặt cọc, VietQR, khớp giao dịch ngân hàng | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |
 | `CH.VOID` | Huỷ dòng phí / dòng thanh toán trong ngày | ✓ | ✓ | ✓ |  |  |  |  |  |  |
-| `CH.CARD.SETTLE` | Đối soát tiền thẻ theo sao kê, ghi phí cà thẻ (MDR) | ✓ |  | ✓ |  |  |  |  |  |  |
+| `CH.CARD.SETTLE` | Đối soát tiền thẻ, ví theo sao kê, ghi phí (MDR) | ✓ |  | ✓ |  |  |  |  |  |  |
 | `CH.CHARGEBACK` | Lập hồ sơ chứng cứ khi khách khiếu nại giao dịch thẻ (chargeback) | ✓ |  | ✓ |  |  |  |  |  |  |
 | `CH.REBATE` | Điều chỉnh giảm (rebate) sau kiểm toán đêm | ✓ |  | ✓ |  |  |  |  |  |  |
 | `CH.FX.ADJUST` | Khép chênh lệch tỷ giá nhỏ trên folio ngoại tệ (lãi 515 / lỗ 635) | ✓ | ✓ | ✓ |  |  |  |  |  |  |

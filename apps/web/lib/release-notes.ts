@@ -26,6 +26,18 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-23-110',
+    date: '2026-12-23',
+    title: 'Tách riêng tiền thẻ và tiền ví điện tử',
+    prs: 'Tiền thẻ, ví điện tử 23/12',
+    items: [
+      { kind: 'Thay đổi', text: 'Kiểm toán đêm ghi tiền thẻ vào TK 13881 và tiền ví điện tử vào TK 13882, không gộp vào 1121 nữa. Chuyển khoản và VietQR vẫn ghi 1121.', roles: [AC, MG, AUD] },
+      { kind: 'Thay đổi', text: 'Trang Đối soát cà thẻ đổi tên thành Đối soát thẻ, ví điện tử. Khi tiền về ngân hàng, nhập số thực nhận: máy chuyển tiền sang 1121 và ghi phí vào 6427.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Khoản hoàn tiền qua thẻ, ví cũng hiện ở trang đối soát. Ngân hàng trừ lại tiền thì bấm Đã trừ.', roles: [AC, MG] },
+      { kind: 'Lưu ý', text: 'Khoản đã chốt sổ trước ngày cập nhật vẫn nằm ở 1121. Đối soát khoản cũ thì máy chỉ ghi phần phí. Tip khách trả bằng thẻ vẫn ghi 1121 như trước.', roles: [AC, MG] },
+    ],
+  },
+  {
     id: '2026-12-23-109',
     date: '2026-12-23',
     title: 'Phiếu đăng ký theo đoàn, phiếu không in giá',

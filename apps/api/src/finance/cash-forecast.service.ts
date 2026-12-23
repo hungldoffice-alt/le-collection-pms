@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ArInvoiceStatus, PayrollStatus, PropertyStatus, ReservationStatus, Role } from '@lc/db';
-import { addDays, fmtDate, fromDbDate, periodLabel, STATUTORY_LABEL, toDbDate, type IsoDate } from '@lc/shared';
+import { addDays, CLEARING_ACCOUNTS, fmtDate, fromDbDate, periodLabel, STATUTORY_LABEL, toDbDate, type IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { can } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
@@ -31,6 +31,12 @@ export class CashForecastService {
     for (const i of ar) {
       const left = i.amount - i.allocations.reduce((a, x) => a + x.amount, 0n);
       if (left > 0n) items.push({ propertyId: i.propertyId, date: D(i.dueDate), amount: left, kind: 'AR', label: `${i.invoiceNo} ${i.agent.name}`, overdue: D(i.dueDate) < today });
+    }
+    // 1b. Tiền thẻ, ví điện tử khách đã trả còn chờ về ngân hàng (số dư 13881, 13882): thường về trong vài ngày
+    const clearing = await this.prisma.glLine.groupBy({ by: ['propertyId', 'accountCode'], where: { propertyId: { in: pids }, accountCode: { in: Object.values(CLEARING_ACCOUNTS) }, postingDate: { lte: toDbDate(today) } }, _sum: { debit: true, credit: true } });
+    for (const c of clearing) {
+      const left = (c._sum.debit ?? 0n) - (c._sum.credit ?? 0n);
+      if (left !== 0n && c.propertyId) items.push({ propertyId: c.propertyId, date: today, amount: left, kind: 'CLEARING', label: c.accountCode === CLEARING_ACCOUNTS.CARD ? 'Tiền thẻ chờ về (13881)' : 'Tiền ví điện tử chờ về (13882)' });
     }
     // 2. Khách đang ở / sắp ở trả khi trả phòng (trừ OTA thu hộ, Nội bộ): tiền phòng còn lại trừ số đã thu
     const stays = await this.prisma.reservation.findMany({

@@ -4,7 +4,7 @@ import { addDays, type IsoDate } from '@lc/shared';
  * Phase 63: dự báo dòng tiền 13 tuần. Mỗi khoản dự kiến có ngày và cơ sở; khoản quá hạn dồn vào tuần đầu.
  * Tiền đầu kỳ = số dư 111x + 112x trên sổ cái. Tuần nào số cuối tuần dưới mức tối thiểu thì cảnh báo.
  */
-export type FlowKind = 'AR' | 'STAY' | 'EVENT_DEPOSIT' | 'AP' | 'LEASE' | 'PAYROLL' | 'TAX';
+export type FlowKind = 'AR' | 'CLEARING' | 'STAY' | 'EVENT_DEPOSIT' | 'AP' | 'LEASE' | 'PAYROLL' | 'TAX';
 export interface FlowItem { propertyId: string; date: IsoDate; amount: bigint; kind: FlowKind; label: string; overdue?: boolean }
 export interface WeekRow { week: number; from: IsoDate; to: IsoDate; opening: bigint; inflow: bigint; outflow: bigint; closing: bigint; byKind: Partial<Record<FlowKind, bigint>> }
 

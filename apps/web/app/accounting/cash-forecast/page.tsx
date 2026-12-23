@@ -17,7 +17,7 @@ type Forecast = {
   warnings: ({ level: 'PROPERTY' | 'ENTITY'; id: string; name: string } & Breach)[];
   items: { propertyId: string; date: string; amount: string; kind: string; label: string; overdue?: boolean }[];
 };
-const KIND: Record<string, string> = { AR: 'Công nợ phải thu', STAY: 'Khách trả khi trả phòng', EVENT_DEPOSIT: 'Cọc sự kiện', AP: 'Trả nhà cung cấp', LEASE: 'Tiền thuê mặt bằng', PAYROLL: 'Lương', TAX: 'Thuế' };
+const KIND: Record<string, string> = { AR: 'Công nợ phải thu', CLEARING: 'Thẻ, ví chờ về', STAY: 'Khách trả khi trả phòng', EVENT_DEPOSIT: 'Cọc sự kiện', AP: 'Trả nhà cung cấp', LEASE: 'Tiền thuê mặt bằng', PAYROLL: 'Lương', TAX: 'Thuế' };
 const short = (v: string) => { const n = Number(v) / 1e6; return `${n.toFixed(Math.abs(n) < 10 ? 1 : 0).replace('.', ',')}tr`; };
 
 function WeeksTable({ rows, reserve }: { rows: Row[]; reserve: string | null }) {
