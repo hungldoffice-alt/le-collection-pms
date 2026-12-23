@@ -1,4 +1,4 @@
-import { hasRooms, codeLabel } from '@lc/shared';
+import { hasRooms, codeLabel, plainText } from '@lc/shared';
 import Link from 'next/link';
 import { BarChart3, ChevronLeft, ChevronRight } from 'lucide-react';
 import { type Grid, type GridReservation, type GridRoom, type NightState, type Property } from '@/lib/api';
@@ -10,6 +10,7 @@ import { dmy, money } from '@/lib/format';
 import { HK_VI } from '@/lib/notice';
 import { cn } from '@/lib/utils';
 import { TapeDrag, type DragRoom } from './drag-client';
+import { TapeFind } from './find-client';
 
 /** Ô không có khách: trống hoặc các trạng thái khoá. */
 const EMPTY: Record<Exclude<NightState, 'OCCUPIED'>, { cls: string; label: string }> = {
@@ -110,14 +111,14 @@ export default async function TapeChart(
         <Alert variant="destructive">Không tải được lịch phòng. Kiểm tra máy chủ API đang chạy rồi tải lại trang.</Alert>
       ) : (
         <TapeDrag dates={dates} bd={bd} rooms={dragRooms} className="scroll-table -mx-4 max-h-[75vh] overflow-auto border-y bg-card sm:mx-0 sm:rounded-xl sm:border">
-          <table className="w-full table-fixed border-separate border-spacing-0 text-xs" style={{ minWidth: 96 + dates.length * (days > 14 ? 44 : 64) }}>
+          <table className="group/tape w-full table-fixed border-separate border-spacing-0 text-xs" style={{ minWidth: 96 + dates.length * (days > 14 ? 44 : 64) }}>
             <colgroup>
               <col className="w-24 sm:w-40" />
               {dates.map((d) => <col key={d} />)}
             </colgroup>
             <thead className="sticky top-0 z-20">
               <tr className="bg-muted">
-                <th className="sticky left-0 z-30 border-b bg-muted p-2 text-left font-medium">Phòng</th>
+                <th className="sticky left-0 !z-40 border-b bg-muted py-1 pl-2 pr-1 text-left font-medium"><span className="flex items-center justify-between gap-1">Phòng<TapeFind propertyId={pid} view={`${pid}|${from}|${days}|${searchParams.type ?? ''}`} /></span></th>
                 {dates.map((d) => {
                   const wd = new Date(d + 'T00:00:00Z').getUTCDay();
                   const isToday = d === bd;
@@ -187,7 +188,7 @@ function Group({ pid, name, rooms, dates, bd, free, ps, ob, obList }: { pid: str
       </tr>
       {rooms.map((r) => (
         <tr key={r.id} data-room={r.id} className="group/row data-[drop=bad]:bg-destructive/10 data-[drop=ok]:bg-success/15">
-          <th className={cn('sticky left-0 z-10 border-b border-l-4 bg-card p-2 text-left font-medium group-hover/row:bg-muted group-data-[drop=bad]/row:bg-destructive/15 group-data-[drop=ok]/row:bg-success/25', ps.border, r.kind === 'VILLA_ROOM' && 'pl-5 font-normal')}>
+          <th data-find={plainText(r.number)} className={cn('sticky left-0 z-10 border-b border-l-4 bg-card p-2 text-left font-medium data-[found]:!bg-gold-soft group-hover/row:bg-muted group-data-[drop=bad]/row:bg-destructive/15 group-data-[drop=ok]/row:bg-success/25', ps.border, r.kind === 'VILLA_ROOM' && 'pl-5 font-normal')}>
             <span className="tabular-nums">{r.number}</span>
             {!READY.includes(r.hkStatus) && <span className="ml-1 text-2xs font-normal text-muted-foreground" title={`Buồng phòng: ${HK_VI[r.hkStatus] ?? r.hkStatus}`}>{HK_VI[r.hkStatus] ?? r.hkStatus}</span>}
           </th>
@@ -216,7 +217,7 @@ function Group({ pid, name, rooms, dates, bd, free, ps, ob, obList }: { pid: str
               res.status === 'CHECKED_IN' ? ps.solid : res.status === 'CHECKED_OUT' ? 'bg-muted text-muted-foreground' : cn(ps.soft, ps.border, 'border-l-4 text-foreground');
             return (
               <td key={d} colSpan={s.span} className={cn('h-11 border-b border-l p-0.5 sm:h-10', today && 'bg-primary/5')}>
-                <Link href={`/reservations/${res.id}`} draggable={false} {...drag} title={movable ? `${tip}\nGiữ và kéo sang phòng khác để đổi phòng` : tip} aria-label={tip.replace(/\n/g, '. ')} className={cn('flex h-full min-w-0 flex-col justify-center overflow-hidden px-1.5 leading-tight hover:brightness-95 data-[dragging]:opacity-50 data-[dragging]:ring-2 data-[dragging]:ring-primary', movable && 'cursor-grab select-none [-webkit-touch-callout:none]', look, cut.left ? 'rounded-r-md' : 'rounded-md', cut.right && 'rounded-r-none')}>
+                <Link href={`/reservations/${res.id}`} draggable={false} data-find={plainText(`${res.guest} ${res.code} ${res.source}`)} {...drag} title={movable ? `${tip}\nGiữ và kéo sang phòng khác để đổi phòng` : tip} aria-label={tip.replace(/\n/g, '. ')} className={cn('flex h-full min-w-0 flex-col justify-center overflow-hidden px-1.5 leading-tight transition-opacity hover:brightness-95 group-data-[finding]/tape:opacity-30 data-[found]:!opacity-100 data-[found=current]:ring-[3px] data-[found=current]:ring-gold group-has-[th[data-found]]/row:!opacity-100 data-[dragging]:opacity-50 data-[dragging]:ring-2 data-[dragging]:ring-primary', movable && 'cursor-grab select-none [-webkit-touch-callout:none]', look, cut.left ? 'rounded-r-md' : 'rounded-md', cut.right && 'rounded-r-none')}>
                   <span className="truncate font-medium">{cut.left && '‹ '}{shortName(res.guest)}</span>
                   {s.span > 1 && <span className="hidden truncate text-2xs opacity-80 sm:block">{shortSource(res.source)} · {res.pax} khách</span>}
                 </Link>

@@ -26,6 +26,16 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-23-111',
+    date: '2026-12-23',
+    title: 'Tìm khách ngay trên Lịch phòng',
+    prs: '[111]',
+    items: [
+      { kind: 'Mới', text: 'Lịch phòng có kính lúp cạnh chữ "Phòng" ở góc bảng. Gõ tên khách (có dấu hay không dấu), mã đặt phòng hoặc số phòng: lịch cuộn tới đúng chỗ và tô nổi, các thanh khác mờ đi.', roles: [MG, FO, SA] },
+      { kind: 'Lưu ý', text: 'Kính lúp này chỉ tìm trong những ngày và hạng phòng đang hiện. Không thấy thì bấm "Tìm mọi đặt phòng" ngay bên dưới.', roles: [MG, FO, SA] },
+    ],
+  },
+  {
     id: '2026-12-23-110',
     date: '2026-12-23',
     title: 'Tách riêng tiền thẻ và tiền ví điện tử',
