@@ -14,6 +14,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { ChevronDown, Copy, Ellipsis, FileWarning, Printer, ReceiptText, Undo2 } from 'lucide-react';
 import { FolioPanel } from './folio-client';
 import { PrintPreviewDialog, type PrintDoc } from '@/components/pms/print-preview';
+import { groupCardHref } from '@/lib/group-card';
 import { defaultPrintLang } from '@/components/pms/print-lang';
 import { FolioRoutesPanel } from './folio-routes-client';
 import { ui } from '@/lib/ui';
@@ -88,7 +89,9 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0, ca
     ...(confirmable ? [{ title: 'Xác nhận đặt phòng', href: `/reservations/${r.id}/confirmation`, langs: true, lang }] : []),
     ...(stayed && folios.length ? [{ title: r.status === 'CHECKED_OUT' ? 'Folio (bản chốt)' : 'Folio (đến hôm nay)', href: `/reservations/${r.id}/folio`, langs: true, lang, folios, folioId: folios[0].id }] : []),
     ...(r.status !== 'CHECKED_OUT' ? [{ title: 'Folio tạm tính (pro-forma)', href: `/reservations/${r.id}/proforma`, langs: true, lang }] : []),
-    { title: 'Phiếu đăng ký lưu trú', href: `/reservations/${r.id}/registration-card`, langs: true, lang },
+    { title: 'Phiếu đăng ký lưu trú', href: `/reservations/${r.id}/registration-card`, langs: true, lang, price: true },
+    // Đoàn: đặt phòng thuộc sự kiện thì in cả đoàn, đặt một lần nhiều phòng thì in các phòng của đặt phòng này
+    ...(confirmable && (r.event || r.rooms.length > 1) ? [{ title: 'Phiếu đăng ký theo đoàn', href: groupCardHref(r.property.id, r.event ? { event: r.event.id } : { ids: [r.id] }), langs: true, lang: 'both' as const, price: false }] : []),
     { title: 'Phiếu ăn sáng', href: `/reservations/${r.id}/breakfast` },
     ...(BigInt(r.deposit || '0') > 0n ? [{ title: 'Phiếu thu cọc', href: `/reservations/${r.id}/deposit-receipt`, langs: true, lang }] : []),
   ];

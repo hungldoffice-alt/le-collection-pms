@@ -26,6 +26,7 @@
   (dùng được trong trang máy chủ). Không mở tab mới: trang in nạp trong khung cùng nguồn `?embed=1`; middleware gắn `x-lc-embed`, layout bỏ
   thanh trên, menu, "Có gì mới", khoá màn hình; `body.lc-embed [data-print="hide"]` ẩn hàng nút của chính bản in (nút In, ngôn ngữ ở đầu cửa sổ).
 - `PrintDoc`: `title`, `href` (trang in sẵn có, vẫn mở riêng được), `langs` (nút vi / en / song ngữ đổi `?lang`), `folios` + `folioId` (chọn `?f`).
+- `price` (có mặt là hiện nút Hiện giá / Ẩn giá, đổi `?price=1|0`): phiếu đăng ký lưu trú mặc định hiện giá, phiếu đăng ký theo đoàn mặc định ẩn.
 - Nút In gọi `print()` của khung, nên `beforeprint` của trang in (nhật ký in folio, dấu "Bản in lại") chạy như in ở trang riêng.
 - Bản in mới: thêm trang in như cũ, nơi gọi dùng `PrintPreviewButton`, không dùng `<a target="_blank">` hay `<Link>` sang trang in.
 
@@ -60,3 +61,9 @@
 - Chính sách huỷ theo mã giá, cùng quy tắc `quoteFee` (`apps/api/src/reservations/cancel-fee.ts`): không hoàn huỷ thu cả kỳ; còn lại huỷ miễn phí đến hết ngày (ngày đến − `cancelFreeDays`), muộn hơn thu `cancelFeeNights` đêm đầu, không đến thu `noShowFeeNights` đêm đầu; không có mã giá dùng 1 / 1 / 1; theo hợp đồng thì ghi điều kiện theo hợp đồng. Overview đặt phòng trả thêm các trường này trong `ratePlan`.
 - Chính sách huỷ, giờ nhận / trả phòng (14:00 / 12:00 như phiếu đăng ký), lưu ý xuất trình giấy tờ nằm trong khối cuối cùng ô ký (vừa 1 trang, kể cả song ngữ).
 
+## Phiếu đăng ký lưu trú theo đoàn (23/12/2026)
+- Trang in `/reservations/group-registration?property=&event=` (cả sự kiện) hoặc `&ids=a,b,c` (tối đa 100 đặt phòng cùng cơ sở); địa chỉ tạo bằng `groupCardHref`.
+- Dữ liệu: `GET /api/properties/:propertyId/group-registration?eventId=|ids=`; bỏ đặt phòng huỷ, không đến, danh sách chờ. Không trả số giấy tờ, ngày sinh.
+- Mỗi khách một dòng, chia theo phòng bằng `groupRegistrationLines` (`@lc/shared`); chỗ chưa có tên để trống. Đoàn dài sang trang: đầu bảng lặp lại, khách
+  cùng phòng không bị tách trang, điều khoản đi cùng ô ký.
+- Nơi mở: danh sách Đặt phòng, thẻ "Đặt phòng của đoàn" ở trang sự kiện, In chứng từ của đặt phòng nhiều phòng hoặc thuộc sự kiện.

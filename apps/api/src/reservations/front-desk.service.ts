@@ -2,13 +2,13 @@ import { assertRateFloorTx } from './rate-floor';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { HousekeepingStatus, Prisma, ReservationStatus, RoomKind } from '@lc/db';
-import { IsoDate, addDays, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
+import { IsoDate, addDays, fromDbDate, groupRegistrationLines, nightsBetween, toDbDate } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
 import { OwnersService } from '../owners/owners.service';
 import { lockPropertyShared } from '../common/property-lock';
 import { PrismaService, Tx } from '../prisma/prisma.service';
 import { resolveSourceFx } from './source-fx';
-import { ChangeDatesDto, ListReservationsQuery, MoveRoomDto, RES_STATUSES, SetRateDto, UpdateReservationDto } from './dto';
+import { ChangeDatesDto, GroupRegistrationQuery, ListReservationsQuery, MoveRoomDto, RES_STATUSES, SetRateDto, UpdateReservationDto } from './dto';
 import { InventoryService } from './inventory.service';
 
 /** Phòng giao cho khách được: Sạch hoặc Đã kiểm tra (như READY_FOR_ARRIVAL khi nhận phòng) */
@@ -21,6 +21,9 @@ import { guestIdsByName, likeSafe } from '../common/name-search';
 import { goldenProfile } from '../guests/identity';
 
 const EDITABLE: ReservationStatus[] = [ReservationStatus.TENTATIVE, ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN];
+/** Đặt phòng vào được phiếu đăng ký theo đoàn (bỏ huỷ, không đến, danh sách chờ) */
+const GROUP_CARD: ReservationStatus[] = [ReservationStatus.TENTATIVE, ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN, ReservationStatus.CHECKED_OUT];
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const LABEL: Record<ReservationStatus, string> = {
   WAITLIST: 'trong danh sách chờ',
   TENTATIVE: 'đang chờ xác nhận',
@@ -151,6 +154,65 @@ export class FrontDeskService {
     for (const l of lines) m.set(l.folioId, (m.get(l.folioId) ?? 0n) + (l._sum.gross ?? 0n));
     for (const p of pays) m.set(p.folioId, (m.get(p.folioId) ?? 0n) - (p._sum.amount ?? 0n));
     return m;
+  }
+
+  /**
+   * Phiếu đăng ký lưu trú theo đoàn: mỗi phòng một dòng dữ liệu kèm danh sách khách (chỗ trống = null cho khách tự ghi).
+   * Như phiếu từng khách: không trả số giấy tờ, ngày sinh, địa chỉ.
+   */
+  async groupRegistration(propertyId: string, q: GroupRegistrationQuery) {
+    const ids = [...new Set((q.ids ?? '').split(',').map((s) => s.trim()).filter(Boolean))];
+    if (ids.some((x) => !UUID.test(x))) throw new BadRequestException('Mã đặt phòng không hợp lệ');
+    const event = q.eventId
+      ? await this.prisma.event.findFirst({ where: { id: q.eventId, propertyId }, select: { id: true, code: true, name: true, contactName: true, contactPhone: true, agent: { select: { name: true } } } })
+      : null;
+    if (q.eventId && !event) throw new NotFoundException('Không có đoàn / sự kiện');
+    const rows = await this.prisma.reservation.findMany({
+      where: { propertyId, status: { in: GROUP_CARD }, ...(event ? { eventId: event.id } : { id: { in: ids } }) },
+      select: {
+        id: true, code: true, agentRef: true, checkIn: true, checkOut: true, adults: true, children: true, mealPlan: true, houseUse: true,
+        overbooked: true, overbookRate: true, waitlistRooms: true, waitlistRoomTypeId: true,
+        guest: { select: { fullName: true, nationality: true } },
+        agent: { select: { name: true } },
+        rooms: { select: { ratePerNight: true, room: { select: { id: true, number: true, roomType: { select: { name: true } } } } }, orderBy: { room: { number: 'asc' } } },
+        occupants: { where: { isPrimary: false, anonymizedAt: null, leftAt: null }, select: { fullName: true, nationality: true, roomId: true }, orderBy: { createdAt: 'asc' } },
+      },
+    });
+    if (!rows.length) throw new NotFoundException('Đoàn chưa có đặt phòng nào để in phiếu đăng ký');
+    const typeIds = [...new Set(rows.filter((r) => !r.rooms.length && r.waitlistRoomTypeId).map((r) => r.waitlistRoomTypeId!))];
+    const types = new Map((typeIds.length ? await this.prisma.roomType.findMany({ where: { id: { in: typeIds } }, select: { id: true, name: true } }) : []).map((t) => [t.id, t.name]));
+    const stays = rows.flatMap((r) => {
+      // Bán vượt chưa xếp phòng: vẫn in đủ số phòng, ô số phòng để trống
+      const rooms: { key: string; number: string | null; type: string; rate: bigint }[] = r.rooms.length
+        ? r.rooms.map((x) => ({ key: x.room.id, number: x.room.number, type: x.room.roomType.name, rate: x.ratePerNight }))
+        : Array.from({ length: r.waitlistRooms ?? 1 }, (_, i) => ({ key: String(i), number: null, type: types.get(r.waitlistRoomTypeId ?? '') ?? '', rate: r.overbookRate ?? 0n }));
+      const lines = groupRegistrationLines({
+        guest: r.guest, pax: r.adults + r.children, rooms: rooms.map((x) => x.key),
+        sharers: r.occupants.map((o) => ({ fullName: o.fullName, nationality: o.nationality, room: o.roomId })),
+      });
+      return rooms.map((x, i) => ({
+        reservationId: r.id, code: r.code, room: x.number, roomType: x.type,
+        checkIn: fromDbDate(r.checkIn), checkOut: fromDbDate(r.checkOut),
+        ratePerNight: r.houseUse ? '0' : x.rate.toString(), guests: lines[i],
+      }));
+    });
+    stays.sort((a, b) => (a.room ?? '\uffff').localeCompare(b.room ?? '\uffff', 'vi', { numeric: true }) || a.checkIn.localeCompare(b.checkIn));
+    const one = <T>(xs: T[]) => (new Set(xs).size === 1 ? xs[0] : null);
+    return {
+      propertyId,
+      event: event ? { id: event.id, code: event.code, name: event.name, contactName: event.contactName, contactPhone: event.contactPhone } : null,
+      agent: event?.agent?.name ?? one(rows.map((r) => r.agent?.name ?? null)),
+      codes: rows.map((r) => r.code).sort(),
+      agentRefs: [...new Set(rows.flatMap((r) => (r.agentRef ? [r.agentRef] : [])))].sort(),
+      checkIn: rows.map((r) => fromDbDate(r.checkIn)).sort()[0],
+      checkOut: rows.map((r) => fromDbDate(r.checkOut)).sort().at(-1)!,
+      /** Có phòng đến / đi khác ngày chung của đoàn: bản in ghi ngày riêng ở từng phòng */
+      mixedDates: new Set(rows.map((r) => `${fromDbDate(r.checkIn)}|${fromDbDate(r.checkOut)}`)).size > 1,
+      adults: rows.reduce((a, r) => a + r.adults, 0),
+      children: rows.reduce((a, r) => a + r.children, 0),
+      mealPlan: one(rows.map((r) => r.mealPlan)),
+      rooms: stays,
+    };
   }
 
   /** Chi tiết cho màn hình lễ tân: khách (liên hệ, không giấy tờ), phòng, đêm, folio và số dư, các thao tác được phép. */

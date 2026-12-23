@@ -53,6 +53,21 @@ describe('Đoàn và rooming list', () => {
     expect(list.find((r) => r.guest.fullName === 'Lê Văn Cường')?.guest.nationality).toBe('VN');
     const blocks = (await ctx.http().get(`/api/events/${ev}/blocks`).expect(200)).body;
     expect(blocks[0]).toMatchObject({ picked: 3, outstanding: 0 });
+
+    // phiếu đăng ký theo đoàn: mỗi phòng một mục, số dòng = số khách, chỗ chưa có tên là null, không lộ giấy tờ
+    const card = (await ctx.http().get(`/api/properties/${P}/group-registration?eventId=${ev}`).expect(200)).body;
+    expect(card).toMatchObject({ event: { name: 'Đoàn công ty XYZ', contactName: 'Chị Hoa' }, checkIn: w.checkIn, checkOut: w.checkOut, mixedDates: false });
+    expect(card.rooms).toHaveLength(3);
+    const an = card.rooms.find((x: { guests: ({ fullName: string } | null)[] }) => x.guests[0]?.fullName === 'Nguyễn Văn An');
+    expect(an).toMatchObject({ ratePerNight: '900000', guests: [{ fullName: 'Nguyễn Văn An' }, null] });
+    expect(JSON.stringify(card)).not.toMatch(/idNumber|dateOfBirth/);
+    // chọn tay hai đặt phòng; đặt phòng của cơ sở khác không lọt vào, thiếu lựa chọn hoặc mã sai thì báo lỗi
+    const two = list.slice(0, 2).map((r) => r.id).join(',');
+    expect((await ctx.http().get(`/api/properties/${P}/group-registration?ids=${two}`).expect(200)).body).toMatchObject({ event: null, codes: list.slice(0, 2).map((r) => r.code).sort() });
+    await ctx.http().get(`/api/properties/LE_GARDEN/group-registration?ids=${two}`).expect(404);
+    await ctx.http().get(`/api/properties/LE_GARDEN/group-registration?eventId=${ev}`).expect(404);
+    await ctx.http().get(`/api/properties/${P}/group-registration`).expect(400);
+    await ctx.http().get(`/api/properties/${P}/group-registration?ids=abc`).expect(400);
     for (const r of list) await ctx.http().post(`/api/reservations/${r.id}/cancel`).send({ reason: 'dọn dữ liệu thử' }).expect(201);
   });
 
