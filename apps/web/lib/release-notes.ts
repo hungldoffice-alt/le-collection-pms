@@ -26,7 +26,7 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-23-107',
+    id: '2026-12-23-109',
     date: '2026-12-23',
     title: 'Tách riêng tiền thẻ và tiền ví điện tử',
     prs: 'Tiền thẻ, ví điện tử 23/12',
@@ -35,6 +35,16 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { kind: 'Thay đổi', text: 'Trang Đối soát cà thẻ đổi tên thành Đối soát thẻ, ví điện tử. Khi tiền về ngân hàng, nhập số thực nhận: máy chuyển tiền sang 1121 và ghi phí vào 6427.', roles: [AC, MG] },
       { kind: 'Mới', text: 'Khoản hoàn tiền qua thẻ, ví cũng hiện ở trang đối soát. Ngân hàng trừ lại tiền thì bấm Đã trừ.', roles: [AC, MG] },
       { kind: 'Lưu ý', text: 'Khoản đã chốt sổ trước ngày cập nhật vẫn nằm ở 1121. Đối soát khoản cũ thì máy chỉ ghi phần phí. Tip khách trả bằng thẻ vẫn ghi 1121 như trước.', roles: [AC, MG] },
+    ],
+  },
+  {
+    id: '2026-12-23-108',
+    date: '2026-12-23',
+    title: 'Gắn tài khoản với hồ sơ nhân viên',
+    prs: '[108]',
+    items: [
+      { kind: 'Mới', text: 'Hệ thống → Tài khoản → Sửa: mục "Hồ sơ nhân viên" để gắn tài khoản đăng nhập với đúng người trong Nhân sự, đổi hoặc bỏ gắn bất cứ lúc nào. Mỗi lần gắn đều ghi nhật ký.', roles: [MG] },
+      { kind: 'Lưu ý', text: 'Tài khoản đã gắn sẽ tự khoá khi nhân viên nghỉ việc hoặc bị tạm đình chỉ.', roles: [MG, HR] },
     ],
   },
   {

@@ -2,14 +2,14 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import type { PermCatalog, PositionRow, Property, UserAccess, UserRow } from '@/lib/api';
+import type { LinkableEmployee, PermCatalog, PositionRow, Property, UserAccess, UserRow } from '@/lib/api';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { useConfirm } from '@/components/pms/confirm';
-import { createPosition, createUser, loadTemplates, lockUser, setPositions, unlockUser, updatePosition, updateUser, userAccess } from './actions';
+import { createPosition, createUser, linkEmployee, loadTemplates, lockUser, setPositions, unlockUser, updatePosition, updateUser, userAccess } from './actions';
 import { ROLE_ORDER, ROLE_VI } from './labels';
 
 export function useAct() {
@@ -94,12 +94,13 @@ export function NewUserDialog({ positions, props }: { positions: PositionRow[]; 
 }
 
 /** Sửa chức danh, họ tên, đặt lại mật khẩu, khoá / mở khoá */
-export function UserDialog({ user, positions, props }: { user: UserRow; positions: PositionRow[]; props: Property[] }) {
+export function UserDialog({ user, positions, props, employees = [] }: { user: UserRow; positions: PositionRow[]; props: Property[]; employees?: LinkableEmployee[] }) {
   const [open, setOpen] = useState(false);
   const init = () => user.positions.map((p) => ({ positionId: p.position.id, propertyId: p.propertyId }));
   const [rows, setRows] = useState<PosInput[]>(init);
   const [fullName, setFullName] = useState(user.fullName);
   const [password, setPassword] = useState('');
+  const [empId, setEmpId] = useState(user.employee?.id ?? '');
   const [access, setAccess] = useState<UserAccess[] | null>(null);
   const { go, pending, note, setErr, setMsg } = useAct();
   const ask = useConfirm();
@@ -113,11 +114,11 @@ export function UserDialog({ user, positions, props }: { user: UserRow; position
     if (await ask({ action: 'sys.user_unlock', subject, details: [`Đang khoá: ${user.lockReason ?? ''}`], confirmLabel: 'Mở khoá' })) go(() => unlockUser(user.id), () => setMsg('Đã mở khoá.'));
   };
   /** Chức danh hoặc họ tên đã sửa mà chưa lưu: hỏi trước khi đóng (chuyển sang người khác) */
-  const dirty = JSON.stringify(rows) !== JSON.stringify(init()) || fullName !== user.fullName || password !== '';
+  const dirty = JSON.stringify(rows) !== JSON.stringify(init()) || fullName !== user.fullName || password !== '' || empId !== (user.employee?.id ?? '');
   const onOpenChange = async (o: boolean) => {
-    if (!o && dirty && !pending && !(await ask({ action: 'sys.discard_changes', subject, details: ['Chức danh, cơ sở, họ tên hoặc mật khẩu vừa nhập chưa được lưu sẽ mất.'], confirmLabel: 'Bỏ thay đổi', danger: true }))) return;
+    if (!o && dirty && !pending && !(await ask({ action: 'sys.discard_changes', subject, details: ['Chức danh, cơ sở, họ tên, mật khẩu hoặc nhân viên vừa chọn chưa được lưu sẽ mất.'], confirmLabel: 'Bỏ thay đổi', danger: true }))) return;
     setOpen(o); setErr('');
-    if (o) { setRows(init()); setFullName(user.fullName); setPassword(''); setAccess(null); }
+    if (o) { setRows(init()); setFullName(user.fullName); setPassword(''); setEmpId(user.employee?.id ?? ''); setAccess(null); }
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -134,6 +135,7 @@ export function UserDialog({ user, positions, props }: { user: UserRow; position
             {user.roles.length > 0 && <p className="text-xs text-muted-foreground">Vai trò gán trực tiếp (cách cũ): {user.roles.map((r) => `${ROLE_VI[r.role] ?? r.role}${r.propertyId ? ` @${r.propertyId}` : ''}`).join(', ')}</p>}
             <button className={ui.primary} disabled={pending} onClick={() => go(() => setPositions(user.id, valid), () => setMsg('Đã lưu chức danh.'))}>Lưu chức danh</button>
           </section>
+          <EmployeeLink user={user} employees={employees} props={props} empId={empId} setEmpId={setEmpId} pending={pending} save={(id, label) => go(() => linkEmployee(user.id, id, label), () => setMsg(id ? `Đã gắn với nhân viên ${label}.` : 'Đã bỏ gắn nhân viên.'))} />
           <section className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
             <label className="space-y-1">Họ tên<input className={ui.input} value={fullName} onChange={(e) => setFullName(e.target.value)} /></label>
             <button className={ui.ghost} disabled={pending || fullName.trim().length < 2} onClick={() => go(() => updateUser(user.id, { fullName: fullName.trim() }), () => setMsg('Đã đổi họ tên.'))}>Lưu họ tên</button>
@@ -173,6 +175,37 @@ export function UserDialog({ user, positions, props }: { user: UserRow; position
         {note}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Gắn tài khoản với hồ sơ nhân viên: ô chọn chỉ có nhân viên còn làm việc chưa gắn ai (và nhân viên đang gắn).
+ * Gắn xong thì nghỉ việc / đình chỉ tự khoá tài khoản; chấm công, ca, nhật ký khớp đúng người.
+ */
+function EmployeeLink({ user, employees, props, empId, setEmpId, pending, save }: { user: UserRow; employees: LinkableEmployee[]; props: Property[]; empId: string; setEmpId: (v: string) => void; pending: boolean; save: (employeeId: string | null, label: string) => void }) {
+  const pname = new Map(props.map((p) => [p.id, p.name]));
+  const free = employees.filter((e) => !e.userId || e.userId === user.id);
+  const byProp = [...new Set(free.map((e) => e.propertyId))];
+  const picked = free.find((e) => e.id === empId);
+  const label = picked ? `${picked.code} ${picked.fullName}` : '';
+  const current = user.employee?.id ?? '';
+  return (
+    <section className="space-y-1">
+      <label htmlFor={`emp-${user.id}`} className="font-medium">Hồ sơ nhân viên</label>
+      <p className="text-xs text-muted-foreground">Gắn tài khoản với đúng người trong Nhân sự. Nhân viên nghỉ việc hoặc bị đình chỉ thì tài khoản tự khoá.</p>
+      <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+        <select id={`emp-${user.id}`} className={ui.input} value={empId} onChange={(e) => setEmpId(e.target.value)}>
+          <option value="">Chưa gắn nhân viên</option>
+          {byProp.map((pid) => (
+            <optgroup key={pid} label={pname.get(pid) ?? 'Cơ sở khác'}>
+              {free.filter((e) => e.propertyId === pid).map((e) => <option key={e.id} value={e.id}>{e.code} · {e.fullName} · {e.position}{e.status === 'SUSPENDED' ? ' (đình chỉ)' : ''}</option>)}
+            </optgroup>
+          ))}
+        </select>
+        <button className={ui.ghost} disabled={pending || empId === current} onClick={() => save(empId || null, label)}>{empId ? 'Lưu gắn nhân viên' : 'Bỏ gắn'}</button>
+      </div>
+      {free.length === 0 && <p className="text-xs text-muted-foreground">Không còn nhân viên nào chưa gắn tài khoản. Thêm nhân viên ở mục Nhân sự trước.</p>}
+    </section>
   );
 }
 

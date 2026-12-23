@@ -387,6 +387,7 @@ export class GuestInboxController {
   @HttpCode(200)
   async zalo(@Ip() ip: string, @Req() req: RawBodyRequest<Request>, @Body() body: Record<string, unknown>, @Headers('x-zevent-signature') sig?: string) {
     await this.limit(ip);
+    body ??= {}; // gọi không có thân: không để rơi vào lỗi 500
     const cfg = { appId: process.env.ZALO_APP_ID, secret: process.env.ZALO_OA_SECRET_KEY };
     if (!cfg.secret || !cfg.appId) throw new ServiceUnavailableException('Chưa cấu hình webhook Zalo OA (ZALO_APP_ID, ZALO_OA_SECRET_KEY)');
     if (!verifyZalo(sig, req.rawBody ?? Buffer.from(JSON.stringify(body)), body as { app_id?: string; timestamp?: string }, cfg)) throw new UnauthorizedException('Sai chữ ký webhook');
@@ -411,6 +412,7 @@ export class GuestInboxController {
   @HttpCode(200)
   async whatsapp(@Ip() ip: string, @Req() req: RawBodyRequest<Request>, @Body() body: Record<string, unknown>, @Headers('x-hub-signature-256') sig?: string) {
     await this.limit(ip);
+    body ??= {};
     const secret = process.env.WHATSAPP_APP_SECRET;
     if (!secret) throw new ServiceUnavailableException('Chưa cấu hình webhook WhatsApp (WHATSAPP_APP_SECRET)');
     if (!verifyWhatsApp(sig, req.rawBody ?? Buffer.from(JSON.stringify(body)), secret)) throw new UnauthorizedException('Sai chữ ký webhook');

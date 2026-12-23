@@ -660,8 +660,10 @@ export interface UserRow {
   id: string; username: string; fullName: string; isActive: boolean; lockReason: string | null; lockedAt: string | null; lockedBy: string | null; lastLoginAt: string | null; createdAt: string;
   roles: { role: string; propertyId: string | null }[];
   positions: { id: string; propertyId: string | null; position: { id: string; code: string; name: string; department: string } }[];
-  employee: { code: string; fullName: string; propertyId: string; status: string } | null;
+  employee: { id: string; code: string; fullName: string; propertyId: string; status: string } | null;
 }
+/** Nhân viên để gắn với tài khoản (GET users/linkable-employees) */
+export interface LinkableEmployee { id: string; code: string; fullName: string; propertyId: string; position: string; status: string; userId: string | null }
 export interface UserAccess { propertyId: string; propertyName: string; roles: string[]; perms: string[] }
 
 /** Một nhóm việc cần làm trên chuông thông báo (GET properties/:id/inbox) */

@@ -59,6 +59,13 @@ describe('VietQR động và webhook ngân hàng tự gạch nợ', () => {
     expect((await ctx.http().get(`/api/payment-requests/${req.paymentRef}`)).body).toMatchObject({ status: 'PAID', received: '2268000' });
   });
 
+  it('gọi webhook không có thân thì bị từ chối 401, không lỗi 500', async () => {
+    await ctx.http().post('/api/webhooks/sepay').expect(401);
+    await ctx.http().post('/api/webhooks/sepay').set('Authorization', 'Apikey wrong').expect(401);
+    await ctx.http().post('/api/webhooks/casso').expect(401);
+    await ctx.http().post('/api/webhooks/casso').set('X-Casso-Signature', `t=1,v1=${'0'.repeat(128)}`).expect(401);
+  });
+
   it('5 lần gửi đồng thời cùng một giao dịch chỉ ghi một khoản', async () => {
     const folioId = await newFolio('T03');
     const { body: req } = await ctx.http().post(`/api/folios/${folioId}/payment-requests`).send({}).expect(201);
