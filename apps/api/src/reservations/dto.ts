@@ -182,6 +182,13 @@ export class ListReservationsQuery {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200) size?: number;
 }
 
+/** Phiếu đăng ký theo đoàn: cả sự kiện / đoàn, hoặc các đặt phòng được chọn */
+export class GroupRegistrationQuery {
+  @ValidateIf((o: GroupRegistrationQuery) => !o.ids || o.eventId !== undefined) @IsUUID() eventId?: string;
+  /** Các mã đặt phòng (uuid) ngăn bởi dấu phẩy, tối đa 100 */
+  @IsOptional() @IsString() @MaxLength(3700) ids?: string;
+}
+
 export class NoShowDto {
   @IsOptional() @IsString() @MaxLength(200) reason?: string;
   @IsOptional() @Matches(/^\d{1,12}$/, { message: 'Phí phải là số nguyên VND' }) feeAmount?: string;

@@ -8,6 +8,7 @@ const FILES = [
   'apps/web/app/reservations/[id]/proforma/page.tsx',
   'apps/web/app/reservations/[id]/folio/page.tsx',
   'apps/web/app/reservations/[id]/registration-card/page.tsx',
+  'apps/web/app/reservations/group-registration/page.tsx',
   'apps/web/app/reservations/[id]/deposit-receipt/page.tsx',
   'apps/web/app/reservations/[id]/stay-pass/page.tsx',
   'apps/web/app/reservations/[id]/confirmation/page.tsx',

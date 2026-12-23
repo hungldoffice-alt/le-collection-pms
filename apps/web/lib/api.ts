@@ -434,6 +434,12 @@ export interface ReservationRow {
   optionUntil?: string | null; tentativeReason?: string | null;
 }
 export interface ReservationList { total: number; page: number; size: number; rows: ReservationRow[] }
+/** Phiếu đăng ký lưu trú theo đoàn; guests: null = dòng trống cho khách tự ghi */
+export interface GroupRegistration {
+  propertyId: string; event: { id: string; code: string; name: string; contactName: string; contactPhone: string | null } | null; agent: string | null;
+  codes: string[]; agentRefs: string[]; checkIn: string; checkOut: string; mixedDates: boolean; adults: number; children: number; mealPlan: MealPlan | null;
+  rooms: { reservationId: string; code: string; room: string | null; roomType: string; checkIn: string; checkOut: string; ratePerNight: string; guests: ({ fullName: string; nationality: string | null } | null)[] }[];
+}
 export interface ReservationOverview {
   id: string; code: string; status: ReservationStatus; channel: string; segment: string | null; note: string | null; specialRequest: string | null; cancelReason: string | null;
   cancelNo: string | null; cancelledAt: string | null; cancelledBy: string | null; copiedFromId: string | null;

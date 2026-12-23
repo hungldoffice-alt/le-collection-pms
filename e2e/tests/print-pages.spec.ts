@@ -67,6 +67,20 @@ test.describe.serial('Bản in giao khách vừa một trang A4', () => {
       await check(`/reservations/${r.id}/stay-pass`);
     }
 
+    // Ẩn giá trên phiếu đăng ký; phiếu theo đoàn (chọn hai đặt phòng) vừa 1 trang, mặc định không có giá
+    await page.goto(`/reservations/${vn.id}/registration-card?lang=vi`, { waitUntil: 'networkidle' });
+    await expect(page.getByText('2.850.000')).toBeVisible();
+    await page.goto(`/reservations/${vn.id}/registration-card?lang=vi&price=0`, { waitUntil: 'networkidle' });
+    await expect(page.getByText('Mã đặt phòng')).toBeVisible();
+    await expect(page.getByText('2.850.000')).toHaveCount(0);
+    await expect(page.getByText('Giá mỗi đêm')).toHaveCount(0);
+    const group = `/reservations/group-registration?property=${G}&ids=${vn.id},${us.id}`;
+    for (const lang of ['vi', 'en', 'both']) await check(`${group}&lang=${lang}`);
+    await expect(page.getByText('Jonathan Alexander Montgomery-Whitfield')).toBeVisible();
+    await expect(page.getByText('2.850.000')).toHaveCount(0);
+    await check(`${group}&lang=both&price=1`);
+    await expect(page.getByText('2.850.000')).toHaveCount(2);
+
     // Xác nhận đặt phòng: hạng phòng, tổng tiền phòng, cọc, chính sách huỷ theo mã giá (không mã giá: 1 ngày / 1 đêm / 1 đêm)
     await page.goto(`/reservations/${us.id}/confirmation?lang=en`, { waitUntil: 'networkidle' });
     await expect(page.getByText('BOOKING CONFIRMATION', { exact: false }).first()).toBeVisible();
@@ -91,6 +105,11 @@ test.describe.serial('Bản in giao khách vừa một trang A4', () => {
     await expect(page.frameLocator('[role=dialog] iframe').locator('.lc-print-doc').first()).toBeVisible();
     await dlg.getByRole('button', { name: 'English' }).click();
     await expect(page.frameLocator('[role=dialog] iframe').getByText('REGISTRATION CARD', { exact: false }).first()).toBeVisible();
+    const card = page.frameLocator('[role=dialog] iframe');
+    await expect(card.getByText('2.850.000')).toBeVisible();
+    await dlg.getByRole('button', { name: 'Ẩn giá' }).click();
+    await expect(card.getByText('REGISTRATION CARD', { exact: false }).first()).toBeVisible();
+    await expect(card.getByText('2.850.000')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(dlg).toHaveCount(0);
     expect(tabs, 'không mở tab mới').toBe(0);
