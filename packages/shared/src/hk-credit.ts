@@ -99,13 +99,14 @@ export function balanceAssign(rooms: BalanceRoom[], attendants: BalanceAttendant
   return { assignments, loads, mean: Math.round(mean * 10) / 10, spreadPct, withinCorridor: spreadPct <= corridorPct };
 }
 
-export interface QueueKey { priority: number; vip: boolean; earlyCheckIn: boolean; eta: string | null; number: string }
+export interface QueueKey { priority: number; /** lễ tân báo dọn gấp */ rush?: boolean; vip: boolean; earlyCheckIn: boolean; eta: string | null; number: string }
 /**
- * Thứ tự dọn: nhóm ưu tiên (khách đến hôm nay chưa sạch trước) rồi khách VIP / xin nhận sớm, rồi giờ đến dự kiến sớm hơn,
+ * Thứ tự dọn: nhóm ưu tiên (khách đến hôm nay chưa sạch trước) rồi phòng lễ tân báo dọn gấp, khách VIP / xin nhận sớm, rồi giờ đến dự kiến sớm hơn,
  * cuối cùng số phòng. Phòng không có giờ đến xếp sau phòng có giờ đến trong cùng nhóm.
  */
 export function hkQueueCompare(a: QueueKey, b: QueueKey): number {
   if (a.priority !== b.priority) return a.priority - b.priority;
+  if (!!a.rush !== !!b.rush) return a.rush ? -1 : 1;
   const fa = a.vip || a.earlyCheckIn ? 0 : 1;
   const fb = b.vip || b.earlyCheckIn ? 0 : 1;
   if (fa !== fb) return fa - fb;

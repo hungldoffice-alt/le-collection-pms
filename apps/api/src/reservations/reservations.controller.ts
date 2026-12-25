@@ -307,8 +307,8 @@ export class ReservationsController {
   /** Khách đến, khách đi và khách đang ở của một ngày (mặc định ngày kinh doanh). Không trả giấy tờ tuỳ thân. */
   @Allow(R.VIEW_ROOMS, 'param:propertyId')
   @Get('properties/:propertyId/movements')
-  movements(@Param('propertyId') propertyId: string, @Query('date') date?: string) {
-    return this.reservations.movements(propertyId, date);
+  movements(@Param('propertyId') propertyId: string, @CurrentUser() u: AuthUser, @Query('date') date?: string) {
+    return this.reservations.movements(propertyId, date, u);
   }
 
   /** Tồn phòng theo hạng để đẩy lên OTA */

@@ -4,7 +4,7 @@ import { assertAgentCreditTx } from '../ar/ar-invoice';
 import { assertCreditExposureTx } from '../ar/credit-exposure';
 import { assertRateFloorTx } from './rate-floor';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
-import { FolioStatus, HousekeepingStatus, PaymentMethod, ReservationStatus, BillingRoute, Gender, IdDocType } from '@lc/db';
+import { FolioStatus, HousekeepingStatus, PaymentMethod, ReservationStatus, BillingRoute, Gender, IdDocType, Role } from '@lc/db';
 import { nightsBetween, toDbDate, fromDbDate, hasRooms, type IsoDate, pickAttribution, checkinIdGuard, missingIdNames } from '@lc/shared';
 import { randomBytes } from 'crypto';
 import { IncidentsService } from '../incidents/incidents.service';
@@ -21,7 +21,7 @@ import { PrismaService, Tx } from '../prisma/prisma.service';
 import { CreateReservationDto } from './dto';
 import { InventoryService } from './inventory.service';
 import { chargeFee, quoteFee, type FeeKind } from './cancel-fee';
-import { hasPerm, type AuthUser } from '../auth/auth.types';
+import { can, hasPerm, type AuthUser } from '../auth/auth.types';
 import { assertPlan, planNightlyRates, stayNights } from '../rates/pricing';
 import { shadowObserve } from '../common/shadow-run';
 import { promoNightly, resolvePromotions } from '../rates/promotions';
@@ -483,7 +483,7 @@ export class ReservationsService {
    * Bảng đến/đi của một ngày: đến = check-in đúng ngày, đi = check-out đúng ngày, đang ở = qua đêm ngày đó.
    * Không có đặt giữ chỗ online (TENTATIVE) và đặt đã huỷ. Chỉ trả họ tên khách, không trả liên hệ hay giấy tờ.
    */
-  async movements(propertyId: string, date?: string) {
+  async movements(propertyId: string, date?: string, user?: AuthUser) {
     const prop = await this.prisma.property.findUnique({ where: { id: propertyId }, select: { businessDate: true } });
     if (!prop) throw new NotFoundException('Không có cơ sở');
     const d = date ?? fromDbDate(prop.businessDate);
@@ -498,10 +498,15 @@ export class ReservationsService {
         guest: { select: { fullName: true, nationality: true } },
         agent: { select: { code: true, name: true } },
         event: { select: { code: true, name: true } },
-        rooms: { select: { departureCheckedAt: true, departureCheckedBy: true, departureNote: true, departureResult: true, departurePhotoId: true, inspectionRequestedAt: true, room: { select: { number: true, hkStatus: true } } } },
+        rooms: { select: { departureCheckedAt: true, departureCheckedBy: true, departureNote: true, departureResult: true, departurePhotoId: true, inspectionRequestedAt: true, rushRequestedAt: true, room: { select: { number: true, hkStatus: true } } } },
+        folios: { select: { id: true } },
       },
       orderBy: { code: 'asc' },
     });
+    // Số dư folio của khách đi đang ở: lễ tân thấy còn nợ trước khi bấm Trả phòng. Chỉ vai trò có việc thu tiền (buồng phòng, tài khoản chỉ xem không thấy).
+    const due = user && can(user, [Role.FRONT_OFFICE, Role.MANAGER, Role.ACCOUNTANT], propertyId) ? rows.filter((r) => fromDbDate(r.checkOut) === d && r.status === ReservationStatus.CHECKED_IN) : [];
+    const balances = await this.folioBalances(due.flatMap((r) => r.folios.map((f) => f.id)));
+    const balanceOf = new Map(due.map((r) => [r.id, r.folios.reduce((a, f) => a + (balances.get(f.id) ?? 0n), 0n).toString()]));
     const view = (r: (typeof rows)[number]) => ({
       id: r.id, code: r.code, status: r.status, channel: r.channel, guest: r.guest.fullName, nationality: r.guest.nationality,
       checkIn: fromDbDate(r.checkIn), checkOut: fromDbDate(r.checkOut), nights: nightsBetween(fromDbDate(r.checkIn), fromDbDate(r.checkOut)).length,
@@ -511,14 +516,21 @@ export class ReservationsService {
       // bán vượt chưa xếp phòng: lễ tân phải xếp phòng hoặc chuyển khách
       overbooked: r.overbooked && r.status === ReservationStatus.CONFIRMED,
       // phòng nào chưa sẵn sàng đón khách (chưa sạch / hỏng): lễ tân thấy trước khi bấm nhận phòng
-      roomStatus: r.rooms.map((x) => ({ number: x.room.number, hkStatus: x.room.hkStatus, ready: READY_FOR_ARRIVAL.includes(x.room.hkStatus) })),
+      roomStatus: r.rooms.map((x) => ({ number: x.room.number, hkStatus: x.room.hkStatus, ready: READY_FOR_ARRIVAL.includes(x.room.hkStatus), rushRequestedAt: x.rushRequestedAt })),
+      ...(balanceOf.has(r.id) ? { balance: balanceOf.get(r.id) } : {}),
       // buồng phòng đã kiểm phòng / minibar chưa: lễ tân xem trước khi trả phòng, hoàn cọc
       departureCheck: r.rooms.map((x) => ({ number: x.room.number, checkedAt: x.departureCheckedAt, by: x.departureCheckedBy, note: x.departureNote, result: x.departureResult, photoId: x.departurePhotoId, requestedAt: x.inspectionRequestedAt })),
     });
     const isDay = (x: Date) => fromDbDate(x) === d;
-    const arrivals = rows.filter((r) => isDay(r.checkIn)).map(view);
-    const departures = rows.filter((r) => isDay(r.checkOut) && r.status !== ReservationStatus.NO_SHOW).map(view);
-    const stayover = rows.filter((r) => !isDay(r.checkIn) && !isDay(r.checkOut) && r.status !== ReservationStatus.NO_SHOW).map(view);
+    // Việc còn phải làm lên trước, theo giờ khách báo (chưa báo giờ xếp sau), rồi số phòng
+    type V = ReturnType<typeof view>;
+    const byTime = (todo: ReservationStatus, time: (x: V) => string | null) => (a: V, b: V) =>
+      Number(a.status !== todo) - Number(b.status !== todo)
+      || (time(a) ?? '99').localeCompare(time(b) ?? '99')
+      || (a.rooms[0] ?? '').localeCompare(b.rooms[0] ?? '', 'vi', { numeric: true });
+    const arrivals = rows.filter((r) => isDay(r.checkIn)).map(view).sort(byTime(ReservationStatus.CONFIRMED, (x) => x.eta));
+    const departures = rows.filter((r) => isDay(r.checkOut) && r.status !== ReservationStatus.NO_SHOW).map(view).sort(byTime(ReservationStatus.CHECKED_IN, (x) => x.etd));
+    const stayover = rows.filter((r) => !isDay(r.checkIn) && !isDay(r.checkOut) && r.status !== ReservationStatus.NO_SHOW).map(view).sort(byTime(ReservationStatus.CHECKED_IN, () => null));
     const count = (xs: ReturnType<typeof view>[], st?: string) => (st ? xs.filter((x) => x.status === st).length : xs.length);
     return {
       propertyId, date: d, businessDate: fromDbDate(prop.businessDate),
@@ -529,6 +541,19 @@ export class ReservationsService {
       },
       arrivals, departures, stayovers: stayover,
     };
+  }
+
+  /** Số dư từng folio (dương = khách còn nợ, âm = khách dư) */
+  private async folioBalances(folioIds: string[]) {
+    const m = new Map<string, bigint>();
+    if (!folioIds.length) return m;
+    const [lines, pays] = await Promise.all([
+      this.prisma.folioLine.groupBy({ by: ['folioId'], where: { folioId: { in: folioIds } }, _sum: { gross: true } }),
+      this.prisma.payment.groupBy({ by: ['folioId'], where: { folioId: { in: folioIds } }, _sum: { amount: true } }),
+    ]);
+    for (const l of lines) m.set(l.folioId, (m.get(l.folioId) ?? 0n) + (l._sum.gross ?? 0n));
+    for (const p of pays) m.set(p.folioId, (m.get(p.folioId) ?? 0n) - (p._sum.amount ?? 0n));
+    return m;
   }
 }
 

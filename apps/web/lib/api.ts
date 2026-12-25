@@ -129,6 +129,8 @@ export interface HkRoom {
   assignedTo: { id: string; name: string } | null;
   /** khách vừa trả phòng: dọn gấp */
   turnover?: boolean;
+  /** lễ tân báo dọn gấp cho khách sắp nhận */
+  rush?: boolean;
   /** Phòng loại Nội bộ (không mở bán): vẫn dọn bình thường */
   houseUse?: boolean;
   /** Yêu cầu của khách đang mở (buồng phòng, kỹ thuật) */
@@ -484,7 +486,7 @@ export interface Movements {
   summary: { arrivals: number; arrivalsCheckedIn: number; noShows: number; departures: number; departuresCheckedOut: number; stayovers: number; guestsTonight: number };
   arrivals: MovementRow[]; departures: MovementRow[]; stayovers: MovementRow[];
 }
-export interface MovementRow { id: string; code: string; status: ReservationStatus; channel: string; guest: string; nationality: string | null; checkIn: string; checkOut: string; nights: number; adults: number; children: number; rooms: string[]; agent: string | null; agentRef: string | null; event: string | null; note: string | null; eta: string | null; etd: string | null; arrivalFlight: string | null; departureFlight: string | null; pickup: boolean; dropoff: boolean; mealPlan: MealPlan; overbooked?: boolean; roomStatus: { number: string; hkStatus: HkStatus; ready: boolean }[]; departureCheck?: { number: string; checkedAt: string | null; by: string | null; note: string | null; result?: 'NO_CONSUMPTION' | 'CHARGED' | null; photoId?: string | null; requestedAt?: string | null }[] }
+export interface MovementRow { id: string; code: string; status: ReservationStatus; channel: string; guest: string; nationality: string | null; checkIn: string; checkOut: string; nights: number; adults: number; children: number; rooms: string[]; agent: string | null; agentRef: string | null; event: string | null; note: string | null; eta: string | null; etd: string | null; arrivalFlight: string | null; departureFlight: string | null; pickup: boolean; dropoff: boolean; mealPlan: MealPlan; overbooked?: boolean; roomStatus: { number: string; hkStatus: HkStatus; ready: boolean; rushRequestedAt?: string | null }[]; /** khách đi đang ở: số dư folio (dương = còn nợ); chỉ có khi vai trò được xem tiền */ balance?: string; departureCheck?: { number: string; checkedAt: string | null; by: string | null; note: string | null; result?: 'NO_CONSUMPTION' | 'CHARGED' | null; photoId?: string | null; requestedAt?: string | null }[] }
 export interface FolioDetail {
   id: string; label: string; status: 'OPEN' | 'CLOSED';
   lines: { id: string; businessDate: string; type: string; department: string; description: string; quantity: number; gross: string; nightAuditId: string | null; reversalOfId: string | null; cancelled: boolean; net?: string; serviceCharge?: string; vat?: string; vatBp?: number; excise?: string; levy?: string }[];

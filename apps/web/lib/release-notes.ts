@@ -26,6 +26,21 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-25-113',
+    date: '2026-12-25',
+    title: 'Quầy lễ tân gọn hơn, báo dọn gấp',
+    prs: '[113]',
+    items: [
+      { kind: 'Thay đổi', text: 'Quầy lễ tân: mở trang là thấy ngay danh sách khách, kể cả trên điện thoại. Số đã nhận / tổng nằm ngay trên tab, ví dụ Khách đến 1/6.', roles: [MG, FO, AC] },
+      { kind: 'Mới', text: 'Khách đến hiện giờ đến, chuyến bay, đón sân bay và xếp theo giờ khách báo. Khách đã nhận phòng nằm cuối danh sách.', roles: [MG, FO, AC] },
+      { kind: 'Mới', text: 'Phòng chưa sạch có nút Báo dọn gấp: buồng phòng nhận chuông ngay, phòng lên đầu danh sách dọn với nhãn "Lễ tân báo gấp".', roles: [MG, FO, HK] },
+      { kind: 'Mới', text: 'Tab Khách đi hiện số tiền khách còn nợ, không phải bấm Trả phòng mới biết.', roles: [MG, FO, AC] },
+      { kind: 'Lưu ý', text: 'Bỏ nút Chi tiết: bấm vào dòng khách để mở đặt phòng. Đổi ngày bằng mũi tên hoặc ô ngày, không cần bấm Xem.', roles: [MG, FO, AC] },
+      { kind: 'Thay đổi', text: 'Danh sách dài có ô lọc nhanh theo tên khách (không cần dấu), số phòng, mã đặt phòng.', roles: [MG, FO, AC] },
+      { kind: 'Thay đổi', text: 'Nhãn trạng thái phòng hiện đúng màu và chữ tiếng Việt trên Buồng phòng, Sơ đồ phòng, Lịch phòng.', roles: [MG, FO, HK] },
+    ],
+  },
+  {
     id: '2026-12-25-112',
     date: '2026-12-25',
     title: 'Folio điều chỉnh sau trả phòng',

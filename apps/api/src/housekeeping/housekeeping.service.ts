@@ -66,7 +66,7 @@ export class HousekeepingService {
     const ids = rooms.flatMap((r) => [r.id, ...r.parents.map((p) => p.parentRoomId)]);
     const nights = await this.prisma.roomNight.findMany({
       where: { roomId: { in: ids }, night: { in: [prev, bd] } },
-      select: { roomId: true, night: true, kind: true, outOfOrderId: true, reservationRoom: { select: { reservation: { select: { id: true, code: true, status: true, adults: true, children: true, checkIn: true, checkOut: true, eta: true, earlyCheckIn: true, guest: { select: { fullName: true, vip: true } } } } } } },
+      select: { roomId: true, night: true, kind: true, outOfOrderId: true, reservationRoom: { select: { rushRequestedAt: true, reservation: { select: { id: true, code: true, status: true, adults: true, children: true, checkIn: true, checkOut: true, eta: true, earlyCheckIn: true, guest: { select: { fullName: true, vip: true } } } } } } },
     });
     const assigns = await this.prisma.hkAssignment.findMany({ where: { propertyId, businessDate: bd }, select: { roomId: true, userId: true } });
     // Yêu cầu của khách cần buồng phòng / kỹ thuật xử lý (khăn, dọn phòng, điều hoà…), hiện ngay trên thẻ phòng
@@ -106,6 +106,7 @@ export class HousekeepingService {
       // Phase 121: loại việc và điểm công; khách đến hôm nay là VIP / xin nhận sớm / giờ đến sớm thì dọn trước
       const taskType: HkTaskTypeCode | null = front === 'OUT_OF_ORDER' || r.hkStatus === S.OUT_OF_SERVICE ? null : hkTaskType({ dirty, departure: !!departing || turnover, occupied: front === 'OCCUPIED', villa: r.kind === RoomKind.VILLA_ROOM, deepCleanDue: !!r.deepCleanDueAt });
       const arrival = arriving ? tRes : null;
+      const rush = !!arriving && dirty && !!tonight?.reservationRoom?.rushRequestedAt; // lễ tân báo dọn gấp cho khách sắp nhận
       return {
         id: r.id,
         number: r.number,
@@ -122,6 +123,7 @@ export class HousekeepingService {
         // Phòng vừa trả vừa đến: khách đang trả phòng để lễ tân thao tác ngay trên sơ đồ phòng
         departing: departing && arriving && lRes ? { id: lRes.id, code: lRes.code, guest: lRes.guest.fullName } : null,
         turnover,
+        rush,
         outOfOrderId: tonight?.kind === RoomNightKind.OUT_OF_ORDER ? (tonight.outOfOrderId ?? null) : null,
         priority,
         roomTypeCode: r.roomType.code,
@@ -135,8 +137,9 @@ export class HousekeepingService {
         openDefects: rc?.defects.get(r.id) ?? 0,
       };
     });
-    const list = onlyMine ? out.filter((r) => r.assignedTo?.id === user.id) : out;
-    list.sort((a, b) => hkQueueCompare({ priority: a.priority, vip: !!a.arrival?.vip, earlyCheckIn: !!a.arrival?.earlyCheckIn, eta: a.arrival?.eta ?? null, number: a.number }, { priority: b.priority, vip: !!b.arrival?.vip, earlyCheckIn: !!b.arrival?.earlyCheckIn, eta: b.arrival?.eta ?? null, number: b.number }));
+    // Phòng lễ tân báo gấp mà chưa giao cho ai: hiện ở danh sách của mọi người, để ai nghe chuông cũng thấy phòng cần dọn
+    const list = onlyMine ? out.filter((r) => r.assignedTo?.id === user.id || (r.rush && !r.assignedTo)) : out;
+    list.sort((a, b) => hkQueueCompare({ priority: a.priority, rush: a.rush, vip: !!a.arrival?.vip, earlyCheckIn: !!a.arrival?.earlyCheckIn, eta: a.arrival?.eta ?? null, number: a.number }, { priority: b.priority, rush: b.rush, vip: !!b.arrival?.vip, earlyCheckIn: !!b.arrival?.earlyCheckIn, eta: b.arrival?.eta ?? null, number: b.number }));
     const count = (s: HousekeepingStatus) => out.filter((r) => r.hkStatus === s).length;
     return { propertyId, businessDate: fromDbDate(bd), precleanMode: rc?.mode ?? 'OFF', summary: { dirty: count(S.DIRTY), cleaning: count(S.CLEANING), clean: count(S.CLEAN), inspected: count(S.INSPECTED), outOfOrder: out.filter((r) => r.frontStatus === 'OUT_OF_ORDER').length }, rooms: list };
   }
@@ -170,6 +173,32 @@ export class HousekeepingService {
     const payload = { reservationId: res.id, code: res.code, rooms: pending.map((r) => ({ roomId: r.roomId, number: r.room.number })), requestedBy: by, requestedAt: now };
     this.rt.emit([`property:${res.propertyId}`, ...new Set(assigned.map((a) => `user:${a.userId}`))], 'CHECKOUT_INSPECTION_REQUEST', payload);
     return { requested: pending.length, rooms: pending.map((r) => r.room.number), alreadyChecked: false };
+  }
+
+  /**
+   * Lễ tân báo buồng phòng dọn gấp phòng của khách đến hôm nay (nút "Báo dọn gấp" ở Quầy lễ tân). Phòng lên đầu hàng đợi dọn,
+   * màn hình buồng phòng và người được phân công nhận sự kiện RUSH_CLEAN_REQUEST. Đã báo rồi thì không báo lại.
+   */
+  async requestRushClean(reservationId: string, user: AuthUser) {
+    const res = await this.prisma.reservation.findUnique({ where: { id: reservationId }, include: { property: { select: { businessDate: true } }, rooms: { include: { room: { select: { number: true, hkStatus: true } } } } } });
+    if (!res) throw new NotFoundException('Không có đặt phòng');
+    const bd = res.property.businessDate;
+    if (res.status !== ReservationStatus.CONFIRMED || res.checkIn.getTime() !== bd.getTime()) throw new ConflictException('Chỉ báo dọn gấp cho khách đến hôm nay chưa nhận phòng');
+    const dirty = res.rooms.filter((r) => r.room.hkStatus === S.DIRTY || r.room.hkStatus === S.CLEANING);
+    if (!dirty.length) throw new ConflictException('Phòng không còn chờ dọn, tải lại trang để xem trạng thái mới');
+    const by = user.fullName || user.username;
+    const now = new Date();
+    // Chỉ dòng chưa báo mới được ghi: hai người bấm cùng lúc thì một người báo, buồng phòng không nhận chuông hai lần
+    const sent = await this.prisma.$transaction(async (tx) => {
+      const out: typeof dirty = [];
+      for (const r of dirty) if ((await tx.reservationRoom.updateMany({ where: { id: r.id, rushRequestedAt: null }, data: { rushRequestedAt: now, rushRequestedBy: by } })).count) out.push(r);
+      if (out.length) await this.audit.log(tx, { actor: user.username, propertyId: res.propertyId, action: 'room.rush_clean_request', entity: 'reservation', entityId: res.id, after: { rooms: out.map((r) => r.room.number) } });
+      return out;
+    });
+    if (!sent.length) return { requested: 0, rooms: dirty.map((r) => r.room.number), alreadyRequested: true };
+    const assigned = await this.prisma.hkAssignment.findMany({ where: { propertyId: res.propertyId, businessDate: bd, roomId: { in: sent.map((r) => r.roomId) } }, select: { userId: true } });
+    this.rt.emit([`property:${res.propertyId}`, ...new Set(assigned.map((a) => `user:${a.userId}`))], 'RUSH_CLEAN_REQUEST', { reservationId: res.id, code: res.code, eta: res.eta, rooms: sent.map((r) => ({ roomId: r.roomId, number: r.room.number })), requestedBy: by, requestedAt: now });
+    return { requested: sent.length, rooms: sent.map((r) => r.room.number), alreadyRequested: false };
   }
 
   /** Yêu cầu kiểm phòng trả đang chờ của cơ sở (buồng phòng mở màn hình là thấy, không cần chờ sự kiện) */
@@ -416,6 +445,8 @@ export class HousekeepingService {
       // phòng đã sạch / đã kiểm: hết cờ dọn gấp sau trả phòng
       const upd = await tx.room.update({ where: { id: roomId }, data: { hkStatus: to, ...oos, ...(to === S.CLEAN || to === S.INSPECTED ? { turnoverAt: null, ...(cur.deepCleanDueAt && !undo ? { deepCleanDueAt: null, lastDeepCleanAt: new Date() } : {}) } : {}) } });
       await this.audit.log(tx, { actor: user.username, propertyId: cur.propertyId, action: 'room.hk_status', entity: 'room', entityId: roomId, before: { hkStatus: cur.hkStatus }, after: { hkStatus: to, note, ...(undo ? { revert: true } : {}), ...(to === S.CLEAN && cur.turnoverAt && !undo ? { turnoverMin: Math.round((Date.now() - cur.turnoverAt.getTime()) / 60_000) } : {}) } });
+      // hết chờ dọn: bỏ dấu "lễ tân báo dọn gấp", lần sau phòng bẩn lại thì phải báo mới
+      if (to === S.CLEAN || to === S.INSPECTED) await tx.reservationRoom.updateMany({ where: { roomId, rushRequestedAt: { not: null }, reservation: { status: ReservationStatus.CONFIRMED } }, data: { rushRequestedAt: null, rushRequestedBy: null } });
       return upd;
     });
     this.rt.emit([`property:${room.propertyId}`], 'room.status', { roomId, number: room.number, hkStatus: out.hkStatus, by: user.fullName });

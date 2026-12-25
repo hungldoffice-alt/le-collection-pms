@@ -410,9 +410,10 @@ function Kbd({ children }: { children: React.ReactNode }) {
 
 /** Dấu hiệu cần chú ý của phòng, gọn cho ô sơ đồ và cột Ghi chú */
 function Flags({ r }: { r: HkRoom }) {
-  if (!r.turnover && !r.precleanRequired && !r.requests?.length && !r.openDefects && !r.lockFault && !r.houseUse) return null;
+  if (!r.rush && !r.turnover && !r.precleanRequired && !r.requests?.length && !r.openDefects && !r.lockFault && !r.houseUse) return null;
   return (
     <span className="flex flex-wrap items-center gap-1">
+      {r.rush && <span className="whitespace-nowrap rounded-full bg-destructive/10 px-2 py-0.5 text-2xs font-semibold text-destructive">Lễ tân báo gấp</span>}
       {r.turnover && <span className="whitespace-nowrap rounded-full bg-destructive/10 px-2 py-0.5 text-2xs font-semibold text-destructive">Dọn gấp</span>}
       {r.precleanRequired && <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-destructive/10 px-2 py-0.5 text-2xs font-semibold text-destructive"><Camera className="size-3" aria-hidden />Chụp trước khi dọn</span>}
       {!!r.requests?.length && <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-brand-secondary/10 px-2 py-0.5 text-2xs font-semibold text-brand-secondary"><MessageSquare className="size-3" aria-hidden />{r.requests.length} yêu cầu</span>}

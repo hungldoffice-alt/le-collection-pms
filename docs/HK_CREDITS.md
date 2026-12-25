@@ -24,7 +24,7 @@ Quản lý đổi điểm ở **Buồng phòng → Phân công → Điểm công
 ## Thứ tự dọn
 
 1. Nhóm ưu tiên: phòng khách đến hôm nay chưa sạch → phòng khách trả → phòng khách ở tiếp bẩn → phòng trống bẩn.
-2. Trong nhóm: khách **VIP** hoặc **xin nhận phòng sớm** lên trước.
+2. Trong nhóm: phòng **lễ tân báo dọn gấp** (nút ở Quầy lễ tân, `POST reservations/:id/rush-clean`, chỉ khách đến hôm nay chưa nhận phòng) lên đầu, rồi khách **VIP** hoặc **xin nhận phòng sớm** lên trước.
 3. Rồi giờ đến dự kiến (ETA) sớm hơn; phòng không có giờ đến xếp sau.
 
 Lễ tân bật "Khách xin nhận phòng sớm" hoặc sửa giờ đến trên trang đặt phòng: màn Buồng phòng của mọi máy tự xếp lại (realtime `hk.queue`, kèm làm mới 20 giây/lần).

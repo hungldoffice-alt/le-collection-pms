@@ -6,9 +6,12 @@ export const ROOM_STATUS: Record<string, { label: string; className: string }> =
   CLEAN: { label: 'Sạch', className: 'bg-room-clean/10 text-room-clean ring-room-clean/30' },
   INSPECTED: { label: 'Đã kiểm', className: 'bg-room-inspected/10 text-room-inspected ring-room-inspected/30' },
   DIRTY: { label: 'Bẩn', className: 'bg-room-dirty/10 text-room-dirty ring-room-dirty/30' },
+  CLEANING: { label: 'Đang dọn', className: 'bg-warning/10 text-warning ring-warning/30' },
   OCCUPIED: { label: 'Có khách', className: 'bg-room-occupied/10 text-room-occupied ring-room-occupied/30' },
   OOO: { label: 'Hỏng (OOO)', className: 'bg-room-ooo/10 text-room-ooo ring-room-ooo/30' },
   OOS: { label: 'Tạm ngưng (OOS)', className: 'bg-room-oos/10 text-room-oos ring-room-oos/30' },
+  OUT_OF_ORDER: { label: 'Hỏng', className: 'bg-room-ooo/10 text-room-ooo ring-room-ooo/30' },
+  OUT_OF_SERVICE: { label: 'Tạm ngưng', className: 'bg-room-oos/10 text-room-oos ring-room-oos/30' },
 };
 export function RoomStatusBadge({ status, className }: { status: string; className?: string }) {
   const s = ROOM_STATUS[status] ?? { label: status, className: 'bg-muted text-muted-foreground ring-border' };

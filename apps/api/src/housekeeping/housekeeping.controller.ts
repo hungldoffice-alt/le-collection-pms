@@ -35,6 +35,14 @@ export class HousekeepingController {
     return this.hk.requestCheckoutInspection(id, u);
   }
 
+  /** Lễ tân báo buồng phòng dọn gấp phòng của khách đến hôm nay (RUSH_CLEAN_REQUEST) */
+  @Allow([Role.FRONT_OFFICE, Role.MANAGER], 'reservation')
+  @Post('reservations/:id/rush-clean')
+  @Perm('FO.CHECKIN')
+  rushClean(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
+    return this.hk.requestRushClean(id, u);
+  }
+
   /** Yêu cầu kiểm phòng trả đang chờ */
   @Allow(HK, 'param:propertyId')
   @Get('properties/:propertyId/checkout-inspections')

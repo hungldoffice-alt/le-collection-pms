@@ -231,7 +231,7 @@ async function TimesheetTab({ pid, month, href, canEdit, isManager, props }: { p
                     {days.map((d) => {
                       const c = r.codes?.[d];
                       const a = attendanceCode(c?.split('+')[0]);
-                      return <td key={d} title={a?.label} className={cn('p-1 text-center', a?.group === 'OFF' && 'text-muted-foreground', a?.group === 'LEAVE' && 'bg-amber-50 dark:bg-amber-950/30', a?.holiday && 'font-semibold')}>{c ?? ''}</td>;
+                      return <td key={d} title={a?.label} className={cn('p-1 text-center', a?.group === 'OFF' && 'text-muted-foreground', a?.group === 'LEAVE' && 'bg-warning/10', a?.holiday && 'font-semibold')}>{c ?? ''}</td>;
                     })}
                     <td className="p-1.5 text-right font-medium">{r.workDays.toLocaleString('vi-VN')}</td>
                   </tr>
