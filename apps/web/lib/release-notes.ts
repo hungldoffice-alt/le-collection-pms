@@ -26,6 +26,20 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-116',
+    date: '2026-12-26',
+    title: 'Sửa các chỗ dễ sai tiền, đổi ngày và đổi bàn không còn kẹt',
+    prs: '[116]',
+    items: [
+      { kind: 'Thay đổi', text: 'Bấm sang ngày khác, đổi bàn, đổi bộ lọc trên cùng một màn hình không còn bị đứng, phải bấm lại.' },
+      { kind: 'Thay đổi', text: 'Trang khách trả tiền bằng QR báo đúng số còn thiếu khi khách chuyển chưa đủ. Mã đã huỷ hoặc phòng đã nhả thì không hiện QR nữa.', roles: [FO, MG, AC, SA] },
+      { kind: 'Thay đổi', text: 'Trả phòng khi khách trả dư: màn hình ghi rõ số phải hoàn và có nút mở folio để hoàn tiền.', roles: [FO, MG, AC] },
+      { kind: 'Thay đổi', text: 'Lịch giá, cập nhật nhiều ngày: Ngừng bán, CTA, CTD có ba lựa chọn Giữ nguyên, Bật, Tắt. Đặt số đêm tối thiểu không còn mở bán lại đêm đang đóng.', roles: [MG, SA, FO] },
+      { kind: 'Thay đổi', text: 'Bán hàng nhà hàng: món đã chọn nhưng chưa thêm vào bill được giữ riêng cho từng bàn, đổi bàn không lẫn món.', roles: [FNB, MG] },
+      { kind: 'Thay đổi', text: 'Nhập sao kê ngân hàng: đọc đúng số có phần thập phân như 2,500,000.00 và cho xem tổng tiền vào, tiền ra trước khi nhập.', roles: [AC, MG] },
+    ],
+  },
+  {
     id: '2026-12-26-115',
     date: '2026-12-26',
     title: 'Số liệu và cơ sở hiển thị rõ hơn',

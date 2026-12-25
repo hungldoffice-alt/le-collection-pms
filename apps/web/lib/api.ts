@@ -97,6 +97,8 @@ export interface PaymentRequest {
   reservationCode?: string | null;
   /** Phòng chỉ được giữ chờ khoản này: quá hạn là nhả phòng */
   holdsRoom?: boolean;
+  /** Đặt phòng của mã này đã huỷ hoặc đã nhả phòng */
+  roomReleased?: boolean;
 }
 /** Gốc của API (bỏ /api) cho socket.io */
 export const API_ORIGIN = API_URL.replace(/\/api\/?$/, '');

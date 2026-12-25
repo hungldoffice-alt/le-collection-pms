@@ -64,6 +64,15 @@ describe('Quản lý doanh thu: lịch giá, giới hạn bán', () => {
     await a.put(`/api/properties/${P}/restrictions`).send({ roomTypeIds: [typeId], from: d, to: addDays(d, -1), closed: true }).expect(400);
     await a.put(`/api/properties/${P}/restrictions`).send({ roomTypeIds: [typeId], from: d, to: d }).expect(400);
     await a.put(`/api/properties/${P}/restrictions`).send({ roomTypeIds: [typeId], from: d, to: d, minStay: 3, maxStay: 2 }).expect(400);
+    // chỉ gửi tối đa: không được nhỏ hơn tối thiểu đang có, và không ghi gì khi bị chặn
+    await a.put(`/api/properties/${P}/restrictions`).send({ roomTypeIds: [typeId], from: d, to: d, minStay: 3, closed: true }).expect(200);
+    const bad = await a.put(`/api/properties/${P}/restrictions`).send({ roomTypeIds: [typeId], from: d, to: addDays(d, 1), maxStay: 2 }).expect(400);
+    expect(bad.body.message).toContain('tối đa 2 nhỏ hơn tối thiểu 3');
+    // đặt tối thiểu 2 đêm cho cả khoảng: đêm đang đóng vẫn đóng
+    await a.put(`/api/properties/${P}/restrictions`).send({ roomTypeIds: [typeId], from: d, to: addDays(d, 1), minStay: 2 }).expect(200);
+    const rows = await ctx.prisma.sellRestriction.findMany({ where: { roomTypeId: typeId, date: { gte: new Date(d + 'T00:00:00Z'), lte: new Date(addDays(d, 1) + 'T00:00:00Z') } }, orderBy: { date: 'asc' } });
+    expect(rows.map((x) => [x.closed, x.minStay, x.maxStay])).toEqual([[true, 2, null], [false, 2, null]]);
+    await a.put(`/api/properties/${P}/restrictions`).send({ roomTypeIds: [typeId], from: d, to: addDays(d, 1), clear: true }).expect(200);
   });
 
   it('giá theo ngày cắt khoảng giá theo mùa đang có, lịch hiện đúng giá', async () => {

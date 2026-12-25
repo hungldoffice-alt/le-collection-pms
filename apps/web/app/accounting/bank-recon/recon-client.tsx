@@ -1,5 +1,5 @@
 'use client';
-import { parseDmy } from '@lc/shared';
+import { parseDmy, parseStatementMoney } from '@lc/shared';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { ui } from '@/lib/ui';
@@ -19,7 +19,6 @@ function splitRow(line: string, sep: string) {
   out.push(cur);
   return out.map((x) => x.trim());
 }
-const toInt = (v: string) => { const t = v.trim(); if (!t) return 0n; const neg = /^\(.*\)$/.test(t) || t.startsWith('-'); const d = t.replace(/[^\d]/g, ''); return d ? (neg ? -BigInt(d) : BigInt(d)) : 0n; };
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
 
 /** Đọc sao kê CSV / dán từ Excel: nhận cột ngày, số tham chiếu, nội dung, và (ghi có + ghi nợ) hoặc (số tiền) */
@@ -42,11 +41,36 @@ export function parseStatement(text: string): { rows: Parsed[]; error?: string }
     const rawDate = c[iDate] ?? '';
     const date = /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : parseDmy(rawDate.split(' ')[0]);
     if (!date) return { rows: [], error: `Dòng ${n + 2}: ngày "${rawDate}" không đọc được (dd/mm/yyyy)` };
-    const amt = iCr >= 0 ? toInt(c[iCr] ?? '') - (iDr >= 0 ? toInt(c[iDr] ?? '') : 0n) : toInt(c[iAmt] ?? '');
+    const cell = (i: number) => (i >= 0 ? c[i] ?? '' : '');
+    const [cr, dr] = iCr >= 0 ? [parseStatementMoney(cell(iCr)), parseStatementMoney(cell(iDr))] : [parseStatementMoney(cell(iAmt)), 0n];
+    if (cr === null || dr === null) return { rows: [], error: `Dòng ${n + 2}: số tiền "${cr === null ? cell(iCr >= 0 ? iCr : iAmt) : cell(iDr)}" không đọc được` };
+    const amt = cr - (dr < 0n ? -dr : dr);
     if (amt === 0n) continue;
     rows.push({ transactionRef: (c[iRef] ?? '').trim() || `${date}-${n + 1}`, valueDate: date, amount: amt.toString(), description: (iDesc >= 0 ? c[iDesc] : '') ?? '' });
   }
   return { rows };
+}
+
+/** Xem trước tổng tiền và vài dòng đầu, để thấy ngay nếu số tiền bị đọc sai */
+function Preview({ rows }: { rows: Parsed[] }) {
+  const sum = (out: boolean) => rows.filter((r) => r.amount.startsWith('-') === out).reduce((a, r) => a + BigInt(r.amount), 0n);
+  const vnd = (v: bigint | string) => `${BigInt(v).toLocaleString('vi-VN')} ₫`;
+  return (
+    <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3 text-sm" role="status">
+      <p>
+        {rows.length} giao dịch. Tiền vào <b className="tabular-nums">{vnd(sum(false))}</b>, tiền ra <b className="tabular-nums">{vnd(-sum(true))}</b>. Đối chiếu với sao kê trước khi nhập.
+      </p>
+      <ul className="space-y-1 text-xs">
+        {rows.slice(0, 5).map((r, i) => (
+          <li key={i} className="flex justify-between gap-3">
+            <span className="min-w-0 truncate">{r.valueDate.split('-').reverse().join('/')} · {r.description || r.transactionRef}</span>
+            <span className="shrink-0 tabular-nums">{vnd(r.amount)}</span>
+          </li>
+        ))}
+        {rows.length > 5 && <li className="text-muted-foreground">và {rows.length - 5} giao dịch nữa</li>}
+      </ul>
+    </div>
+  );
 }
 
 export function ImportStatement({ bankAccount }: { bankAccount: string }) {
@@ -63,7 +87,7 @@ export function ImportStatement({ bankAccount }: { bankAccount: string }) {
         <input type="file" accept=".csv,.txt" className="w-full max-w-full text-xs" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setText(await f.text()); }} />
         <textarea className={`${ui.input} h-32 font-mono text-xs`} value={text} onChange={(e) => setText(e.target.value)} placeholder={'Ngày\tSố tham chiếu\tNội dung\tGhi nợ\tGhi có\n05/12/2026\tFT2634000123\tNGUYEN VAN A CK LC2612-0005\t\t2.500.000'} aria-label="Sao kê" />
         {parsed?.error && <p role="alert" className="text-xs text-destructive">{parsed.error}</p>}
-        {parsed && !parsed.error && <p className="text-xs">{parsed.rows.length} giao dịch, tiền vào {parsed.rows.filter((r) => !r.amount.startsWith('-')).length}, tiền ra {parsed.rows.filter((r) => r.amount.startsWith('-')).length}</p>}
+        {parsed && !parsed.error && parsed.rows.length > 0 && <Preview rows={parsed.rows} />}
         <div className="flex items-center gap-2">
           <button className={ui.primary} disabled={busy || !parsed || !!parsed.error || !parsed.rows.length} onClick={() => start(async () => {
             const r = await importStatement({ bankAccount, lines: parsed!.rows });

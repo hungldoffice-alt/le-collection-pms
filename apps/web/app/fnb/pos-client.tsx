@@ -3,7 +3,7 @@ import { NumInput } from '@/components/ui/num-input';
 import { NeedApproval, useCan } from '@/components/pms/access';
 import { useConfirm } from '@/components/pms/confirm';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { vnd, type FnbCheck, type FnbMenuItem, type FnbOpenCheck, type FnbTable, type InHouseGuest } from '@/lib/api';
 import { BillActions } from './bill-client';
 import { cn } from '@/lib/utils';
@@ -60,16 +60,27 @@ export function WalkInButton({ propertyId, outletId, inHouse, roomService }: { p
   );
 }
 
+type Cart = Record<string, { qty: number; note: string }>;
+/** Món đã chọn nhưng chưa thêm vào bill, giữ riêng theo từng bill: đổi bàn không lẫn món, quay lại vẫn còn */
+const drafts = new Map<string, Cart>();
+
 /** Thực đơn dạng nút bấm: chạm để thêm vào giỏ, gửi một lần */
 export function MenuPad({ checkId, menu }: { checkId: string; menu: FnbMenuItem[] }) {
   const cats = [...new Set(menu.map((m) => m.category))];
   const [cat, setCat] = useState(cats[0] ?? '');
-  const [cart, setCart] = useState<Record<string, { qty: number; note: string }>>({});
+  const [cart, setCartState] = useState<Cart>({});
+  useEffect(() => setCartState(drafts.get(checkId) ?? {}), [checkId]);
+  const setCart = (next: Cart | ((c: Cart) => Cart)) => setCartState((c) => {
+    const v = typeof next === 'function' ? next(c) : next;
+    if (Object.values(v).some((x) => x.qty > 0)) drafts.set(checkId, v);
+    else drafts.delete(checkId);
+    return v;
+  });
   const [course, setCourse] = useState(0);
   const [hold, setHold] = useState(false);
   const [pending, start] = useTransition();
   const [err, setErr] = useState('');
-  const lines = Object.entries(cart).filter(([, v]) => v.qty > 0);
+  const lines = Object.entries(cart).filter(([id, v]) => v.qty > 0 && menu.some((m) => m.id === id));
   const total = lines.reduce((a, [id, v]) => a + Number(menu.find((m) => m.id === id)!.price) * v.qty, 0);
   const bump = (id: string, d: number) => setCart((c) => ({ ...c, [id]: { qty: Math.max(0, (c[id]?.qty ?? 0) + d), note: c[id]?.note ?? '' } }));
 
