@@ -70,6 +70,7 @@ export default function StyleGuide() {
       <Section title="Logo" description="Quy chuẩn 2.0: logo công ty ba sắc (vòng Teal, cánh trái Xanh rừng, cánh phải San hô; trên nền Teal đổi sang Ngà, Vàng sáng, San hô sáng). Mỗi cơ sở có logo riêng, bản đứng cho thẻ, trang khách và tiêu đề bản in (bản trong suốt trên giấy trắng); bản ngang cho dải hẹp. Không đổi tỉ lệ, không thêm hiệu ứng.">
         <div className="flex flex-wrap items-center gap-4 rounded-xl border bg-card p-4">
           <BrandMark tone="tri" className="h-14" />
+          <BrandMark tone="tri" depth className="h-14" title="Le Collection, bản nổi khối cho thanh trên của PMS" />
           <BrandMark className="h-14" />
           <BrandLogo variant="light" className="h-20 w-auto rounded-none" />
           <BrandLogo className="h-24 w-auto" />

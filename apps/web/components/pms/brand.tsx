@@ -85,17 +85,46 @@ const TONES: Record<MarkTone, { tile: string | null; loop: string; left: string;
   'gold-on-black': { tile: '#111111', loop: BRAND_COLORS.gold, left: BRAND_COLORS.gold, right: BRAND_COLORS.gold },
 };
 
-/** Ba phần của biểu tượng (vòng, cánh trái, cánh phải) theo màu đã chọn; `id` để clipPath không trùng giữa các biểu tượng trên trang */
-function MarkParts({ id, loop, left, right }: { id: string; loop: string; left: string; right: string }) {
+/** Trộn màu hex với trắng (sáng hơn) hoặc đen (tối hơn), t từ 0 đến 1: dùng cho bản nổi khối */
+const blend = (hex: string, to: 0 | 255, t: number) =>
+  `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - t) + to * t).toString(16).padStart(2, '0')).join('')}`;
+const lighter = (hex: string, t: number) => blend(hex, 255, t);
+const darker = (hex: string, t: number) => blend(hex, 0, t);
+
+/**
+ * Ba phần của biểu tượng (vòng, cánh trái, cánh phải) theo màu đã chọn; `id` để clipPath không trùng giữa các biểu tượng trên trang.
+ * `depth`: bản nổi khối (anh HungLD yêu cầu 26/12 cho logo thanh trên): vẫn ba màu thương hiệu, mỗi phần chuyển sắc từ sáng (trên trái)
+ * sang tối (dưới phải), hai cánh tối dần về nếp gấp giữa như hai mặt của một khối, có bóng đổ bên dưới. Mức "nổi khối rõ" anh chọn 26/12.
+ */
+function MarkParts({ id, loop, left, right, depth }: { id: string; loop: string; left: string; right: string; depth?: boolean }) {
+  const { w, h } = LC_MARK_BOX;
   return (
     <>
       <defs>
-        <clipPath id={`${id}-l`}><rect x="-10" y="-10" width={LC_MARK_SPLIT + 10} height={LC_MARK_BOX.h + 20} /></clipPath>
-        <clipPath id={`${id}-r`}><rect x={LC_MARK_SPLIT} y="-10" width={LC_MARK_BOX.w - LC_MARK_SPLIT + 10} height={LC_MARK_BOX.h + 20} /></clipPath>
+        <clipPath id={`${id}-l`}><rect x="-10" y="-10" width={LC_MARK_SPLIT + 10} height={h + 20} /></clipPath>
+        <clipPath id={`${id}-r`}><rect x={LC_MARK_SPLIT} y="-10" width={w - LC_MARK_SPLIT + 10} height={h + 20} /></clipPath>
+        {depth && (
+          <>
+            <linearGradient id={`${id}-g1`} gradientUnits="userSpaceOnUse" x1={w * 0.14} y1={h * 0.04} x2={w * 0.84} y2={h * 0.67}>
+              <stop offset="0" stopColor={lighter(loop, 0.3)} /><stop offset="0.5" stopColor={loop} /><stop offset="1" stopColor={darker(loop, 0.38)} />
+            </linearGradient>
+            <linearGradient id={`${id}-g2`} gradientUnits="userSpaceOnUse" x1="0" y1={h * 0.6} x2={LC_MARK_SPLIT} y2={h * 0.84}>
+              <stop offset="0" stopColor={lighter(left, 0.27)} /><stop offset="0.55" stopColor={left} /><stop offset="1" stopColor={darker(left, 0.74)} />
+            </linearGradient>
+            <linearGradient id={`${id}-g3`} gradientUnits="userSpaceOnUse" x1={LC_MARK_SPLIT} y1={h * 0.84} x2={w} y2={h * 0.6}>
+              <stop offset="0" stopColor={darker(right, 0.27)} /><stop offset="0.45" stopColor={right} /><stop offset="1" stopColor={lighter(right, 0.33)} />
+            </linearGradient>
+            <filter id={`${id}-sh`} x="-30%" y="-20%" width="160%" height="150%">
+              <feDropShadow dx="0" dy={h * 0.048} stdDeviation={h * 0.035} floodColor="#062B2A" floodOpacity="0.34" />
+            </filter>
+          </>
+        )}
       </defs>
-      <path d={LC_MARK_LOOP} fill={loop} fillRule="evenodd" />
-      <path d={LC_MARK_WINGS} fill={left} clipPath={`url(#${id}-l)`} />
-      <path d={LC_MARK_WINGS} fill={right} clipPath={`url(#${id}-r)`} />
+      <g filter={depth ? `url(#${id}-sh)` : undefined}>
+        <path d={LC_MARK_LOOP} fill={depth ? `url(#${id}-g1)` : loop} fillRule="evenodd" />
+        <path d={LC_MARK_WINGS} fill={depth ? `url(#${id}-g2)` : left} clipPath={`url(#${id}-l)`} />
+        <path d={LC_MARK_WINGS} fill={depth ? `url(#${id}-g3)` : right} clipPath={`url(#${id}-r)`} />
+      </g>
     </>
   );
 }
@@ -103,17 +132,18 @@ function MarkParts({ id, loop, left, right }: { id: string; loop: string; left: 
 /**
  * Biểu tượng Le Collection vector (giọt nước / chiếc lá). Mặc định bản ba sắc trên ô Teal (biểu tượng công ty theo quy chuẩn 2.0);
  * `tone` đổi bản màu: ba sắc trên nền sáng, vàng / trắng trên teal, teal, vàng, trắng, vàng trên đen. `colors` tô theo màu đơn vị.
- * Không đổi tỉ lệ, không thêm hiệu ứng.
+ * Không đổi tỉ lệ. Mặc định phẳng, không hiệu ứng (bản in, trang khách, ô chọn cơ sở); `depth` là bản nổi khối không nền, chỉ dùng cho
+ * logo thanh trên của PMS (anh HungLD yêu cầu 26/12), chỉ áp cho bản không có ô nền.
  */
-export function BrandMark({ className, title = 'Le Collection', tone = 'tri-on-teal', colors }: { className?: string; title?: string; tone?: MarkTone; colors?: { tile: string | null; fill: string } }) {
+export function BrandMark({ className, title = 'Le Collection', tone = 'tri-on-teal', colors, depth }: { className?: string; title?: string; tone?: MarkTone; colors?: { tile: string | null; fill: string }; depth?: boolean }) {
   const t = colors ? { tile: colors.tile, loop: colors.fill, left: colors.fill, right: colors.fill } : TONES[tone];
-  const id = `lcm-${tone}-${(colors?.tile ?? '').replace('#', '')}${(colors?.fill ?? '').replace('#', '')}`;
+  const id = `lcm-${tone}-${(colors?.tile ?? '').replace('#', '')}${(colors?.fill ?? '').replace('#', '')}${depth ? '-d' : ''}`;
   // title rỗng: biểu tượng trang trí (tên đã có chữ bên cạnh), trình đọc màn hình bỏ qua
   const a11y = title ? { role: 'img', 'aria-label': title } : { 'aria-hidden': true };
   if (!t.tile) {
     return (
-      <svg viewBox={LC_MARK_VIEWBOX} {...a11y} className={cn('h-8 w-auto', className)}>
-        <MarkParts id={id} loop={t.loop} left={t.left} right={t.right} />
+      <svg viewBox={LC_MARK_VIEWBOX} {...a11y} className={cn('h-8 w-auto', depth && 'overflow-visible', className)}>
+        <MarkParts id={id} loop={t.loop} left={t.left} right={t.right} depth={depth} />
       </svg>
     );
   }

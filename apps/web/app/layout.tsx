@@ -35,7 +35,7 @@ import '@fontsource-variable/montserrat/wght.css';
 import './globals.css';
 
 
-export const metadata: Metadata = { title: 'Le Collection PMS', description: 'Hệ thống quản lý chuỗi Le Collection', appleWebApp: { capable: true, title: 'Le Collection', statusBarStyle: 'default' }, icons: { icon: [{ url: '/icons/icon-192.png', type: 'image/png', sizes: '192x192' }], apple: '/icons/apple-touch-icon.png' } };
+export const metadata: Metadata = { title: 'Le Collection PMS', description: 'Hệ thống quản lý chuỗi Le Collection', appleWebApp: { capable: true, title: 'Le Collection', statusBarStyle: 'default' }, icons: { icon: [{ url: '/icons/icon.svg', type: 'image/svg+xml' }], apple: '/icons/apple-touch-icon.png' } };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#FAF9F6' };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -106,7 +106,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             {demo && <DemoBanner />}
             <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-2 sm:px-4">
               <Link href="/" className="mr-1 flex shrink-0 items-center gap-2 lg:w-[13.5rem]">
-                <BrandMark tone="tri" className="h-9" />
+                <BrandMark tone="tri" depth className="h-9" />
                 {/* Biểu tượng + tên: chữ tên không đứng một mình; tên in hoa Montserrat SemiBold như logo */}
                 <span className="hidden whitespace-nowrap text-[13px] font-semibold uppercase tracking-[0.06em] text-primary sm:inline">Le Collection</span>
                 <span className="hidden text-xs text-muted-foreground sm:inline">PMS</span>
