@@ -47,7 +47,7 @@ export default async function UsersPage(props0: { searchParams: Promise<SP> }) {
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <LinkTabs active={status} items={[{ key: 'all', label: 'Tất cả', href: href('all') }, { key: 'active', label: 'Hoạt động', href: href('active') }, { key: 'locked', label: 'Đang khoá', href: href('locked') }]} />
-        <form className="flex gap-2" action="/admin/users">
+        <form className="flex gap-2">
           <input type="hidden" name="status" value={status} />
           <input name="q" defaultValue={sp.q ?? ''} placeholder="Tìm tên, tài khoản, chức danh" aria-label="Tìm tài khoản" className={ui.input} />
           <button className={ui.ghost}>Tìm</button>
@@ -64,7 +64,7 @@ export default async function UsersPage(props0: { searchParams: Promise<SP> }) {
               <TableHead className="hidden lg:table-cell">Nhân viên</TableHead>
               <TableHead className="hidden md:table-cell">Đăng nhập gần nhất</TableHead>
               <TableHead className="hidden md:table-cell">Trạng thái</TableHead>
-              <TableHead />
+              <TableHead><span className="sr-only">Thao tác</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

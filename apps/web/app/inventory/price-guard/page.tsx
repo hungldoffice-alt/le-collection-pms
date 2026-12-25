@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { fmtDate, fmtDateTime } from '@lc/shared';
 import { vnd, type Me, type Property, type StockItem, type Supplier } from '@/lib/api';
@@ -61,11 +62,10 @@ export default async function PriceGuardPage(props0: { searchParams: Promise<{ p
       <PageHeader title="Chặn giá mua bất thường" description="Đơn mua, nhận hàng và phiếu nhập trực tiếp từ nhà cung cấp được so với giá trần theo hợp đồng và giá bình quân các lần nhập 90 ngày. Vượt trần hoặc tăng quá ngưỡng thì giữ lại; quản trị hệ thống hoặc kế toán trưởng duyệt mới nhận hàng được." />
       <div className="flex flex-wrap items-center gap-3 text-sm">
         {mine.length > 1 && (
-          <form className="flex items-center gap-2">
-            <select name="property" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+          <FilterForm className="flex items-center gap-2">
+            <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
             <input type="hidden" name="status" value={status || 'all'} />
-            <button className={ui.ghost}>Xem</button>
-          </form>
+          </FilterForm>
         )}
         <nav className="flex gap-1" aria-label="Lọc trạng thái">{[tab('PENDING', 'Chờ duyệt'), tab('APPROVED', 'Đã duyệt'), tab('REJECTED', 'Đã từ chối'), tab('', 'Tất cả')]}</nav>
       </div>
@@ -74,7 +74,7 @@ export default async function PriceGuardPage(props0: { searchParams: Promise<{ p
         {holds.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Không có dòng giữ giá nào{status === 'PENDING' ? ' đang chờ duyệt' : ''}.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mặt hàng, nhà cung cấp</th><th>Bước</th><th className="text-right">Giá</th><th className="text-right">Trần</th><th className="text-right">Bình quân</th><th>Lý do giữ</th><th>Trạng thái</th><th /></tr></thead>
+              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mặt hàng, nhà cung cấp</th><th>Bước</th><th className="text-right">Giá</th><th className="text-right">Trần</th><th className="text-right">Bình quân</th><th>Lý do giữ</th><th>Trạng thái</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>
                 {holds.map((h) => (
                   <tr key={h.id} className="border-t border-border align-top">
@@ -109,7 +109,7 @@ export default async function PriceGuardPage(props0: { searchParams: Promise<{ p
           {canCeiling && <CeilingForm suppliers={sOpts} items={iOpts} today={vnToday()} />}
           {ceilings.length === 0 ? <p className="text-sm text-muted-foreground">Chưa khai giá trần nào.</p> : (
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mặt hàng</th><th>Nhà cung cấp</th><th className="text-right">Giá trần</th><th>Hiệu lực</th><th>Hợp đồng</th><th /></tr></thead>
+              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mặt hàng</th><th>Nhà cung cấp</th><th className="text-right">Giá trần</th><th>Hiệu lực</th><th>Hợp đồng</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>
                 {ceilings.map((c) => (
                   <tr key={c.id} className={cn('border-t border-border', c.voidedAt && 'text-muted-foreground line-through')}>

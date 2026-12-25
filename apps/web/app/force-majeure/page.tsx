@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { fmtDate, fmtDateTime } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -12,12 +13,12 @@ type Act = { id: string; at: string; event: string; actionLabel: string; reserva
 const vnd = (s: string) => Number(s).toLocaleString('vi-VN');
 
 /** Phase 65: sự kiện bất khả kháng (bão, huỷ chuyến bay / tàu) và thao tác miễn giảm gắn với sự kiện */
-export default async function ForceMajeurePage(props0: { searchParams: Promise<{ p?: string }> }) {
+export default async function ForceMajeurePage(props0: { searchParams: Promise<{ p?: string; property?: string }> }) {
   const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'FO.FM.ACTION', p.id) || hasPermAt(me, 'FO.FM.DECLARE', p.id) || hasPermAt(me, 'GL.JV', p.id));
   if (!mine.length) return <EmptyState title="Chỉ lễ tân, quản lý, kế toán dùng được trang này" />;
-  const pid = mine.find((p) => p.id === searchParams.p)?.id ?? mine[0].id;
+  const pid = mine.find((p) => p.id === (searchParams.property ?? searchParams.p))?.id ?? mine[0].id;
   const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
   const [events, active, acts] = await Promise.all([
     api<Ev[]>(`/properties/${pid}/force-majeure`),
@@ -29,10 +30,9 @@ export default async function ForceMajeurePage(props0: { searchParams: Promise<{
     <div className="max-w-6xl space-y-6">
       <PageHeader title="Sự cố, bất khả kháng" description="Khi có bão, chuyến bay hoặc tàu bị huỷ, quản lý khai báo sự kiện theo ngày. Trong thời gian đó lễ tân được miễn phí huỷ / không đến, giữ cọc làm tín dụng cho lần đặt sau và gia hạn cho khách kẹt lại với giá hỗ trợ. Mọi thao tác ghi riêng để báo cáo không lẫn với giảm giá thường." />
       <MergedTabs me={me} group="disruption" active="/force-majeure" />
-      <form className="flex items-center gap-2 text-sm">
-        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-        <button className="rounded-md border border-border px-2 py-1">Xem</button>
-      </form>
+      <FilterForm className="flex items-center gap-2 text-sm">
+        <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
+      </FilterForm>
       {active.length > 0 && hasPermAt(me, 'FO.FM.ACTION', pid) ? (
         <section className="space-y-2">
           <h2 className="font-medium">Thao tác theo sự kiện đang hiệu lực</h2>
@@ -44,7 +44,7 @@ export default async function ForceMajeurePage(props0: { searchParams: Promise<{
         {events.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có sự kiện nào.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-muted-foreground"><tr><th className="py-1">Sự kiện</th><th>Loại</th><th>Thời gian</th><th>Giá hỗ trợ</th><th>Đã miễn / giữ / hỗ trợ</th><th>Khai báo</th><th /></tr></thead>
+              <thead className="text-left text-muted-foreground"><tr><th className="py-1">Sự kiện</th><th>Loại</th><th>Thời gian</th><th>Giá hỗ trợ</th><th>Đã miễn / giữ / hỗ trợ</th><th>Khai báo</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>
                 {events.map((e) => (
                   <tr key={e.id} className="border-t border-border align-top">

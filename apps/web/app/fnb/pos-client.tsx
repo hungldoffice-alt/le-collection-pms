@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { NumInput } from '@/components/ui/num-input';
 import { NeedApproval, useCan } from '@/components/pms/access';
 import { useConfirm } from '@/components/pms/confirm';
@@ -260,7 +261,7 @@ export function CheckPanel({ check, inHouse, folioOpen, backHref, others = [], t
             {voiding === i.id && (
               <div className="mt-1 flex gap-2 pl-8">
                 <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder={i.sentAt ? 'Lý do (cần quản lý)' : 'Lý do'} className="flex-1 rounded border border-border px-2 py-1 text-xs" />
-                <button disabled={pending || reason.trim().length < 3} className="rounded bg-destructive px-2 text-xs text-white disabled:opacity-50" onClick={() => act(() => voidItem(i.id, reason), () => setVoiding(null))}>Huỷ món</button>
+                <GuardButton disabled={pending} missing={[reason.trim().length < 3 && 'lý do (ít nhất 3 ký tự)']} className="rounded bg-destructive px-2 text-xs text-white disabled:opacity-50" onClick={() => act(() => voidItem(i.id, reason), () => setVoiding(null))}>Huỷ món</GuardButton>
                 <button className="text-xs" onClick={() => setVoiding(null)}>Thôi</button>
               </div>
             )}

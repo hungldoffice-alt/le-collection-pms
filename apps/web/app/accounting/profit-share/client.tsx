@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Trash2 } from 'lucide-react';
@@ -119,7 +120,7 @@ export function NewContract({ properties, orgs }: { properties: { id: string; na
           </fieldset>
           <label className="block space-y-1"><span className="block">Ghi chú</span><input className={ui.input} value={f.note} maxLength={1000} onChange={(e) => set('note', e.target.value)} /></label>
           {node}
-          <button className={ui.primary} disabled={busy || !valid} onClick={save}>Lập hợp đồng</button>
+          <GuardButton className={ui.primary} disabled={busy} missing={[!valid]} onClick={save}>Lập hợp đồng</GuardButton>
         </div>
       </DialogContent>
     </Dialog>

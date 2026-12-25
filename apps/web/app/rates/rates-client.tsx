@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { CROSS_PROPERTY_DEPARTMENTS, PROMO_REDEMPTION_RULE_LABEL, PROMO_REDEMPTION_RULES } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import { useState, useTransition } from 'react';
@@ -41,7 +42,7 @@ export function PlanForm({ propertyId }: { propertyId: string }) {
       </select>
       <label className="flex items-center gap-2"><input type="checkbox" className="size-4" checked={!f.refundable} onChange={(e) => setF({ ...f, refundable: !e.target.checked })} />Không hoàn huỷ</label>
       <input className={ui.input} placeholder="Ghi chú điều kiện (tuỳ chọn)" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} aria-label="Điều kiện" />
-      <button className={cn(ui.primary, 'w-full')} disabled={pending || !ok} onClick={() => act(() => createPlan(propertyId, { ...f, name: f.name.trim(), description: f.description.trim() || undefined }), 'Đã thêm mã giá', () => setF({ code: '', name: '', mealPlan: 'RO', refundable: true, description: '' }))}>Thêm mã giá</button>
+      <GuardButton className={cn(ui.primary, 'w-full')} disabled={pending} missing={[!ok]} onClick={() => act(() => createPlan(propertyId, { ...f, name: f.name.trim(), description: f.description.trim() || undefined }), 'Đã thêm mã giá', () => setF({ code: '', name: '', mealPlan: 'RO', refundable: true, description: '' }))}>Thêm mã giá</GuardButton>
       <p className="text-2xs text-muted-foreground">Sau khi thêm, nhập giá theo hạng phòng và khoảng ngày. Gói ăn sáng nhập ở phần Gói kèm theo.</p>
       {note}
     </div>
@@ -119,13 +120,13 @@ export function PromotionForm({ propertyId, others = [] }: { propertyId: string;
           ))}
         </fieldset>
       )}
-      <button className={cn(ui.primary, 'w-full')} disabled={pending || !ok} onClick={() => act(() => createPromotion(propertyId, {
+      <GuardButton className={cn(ui.primary, 'w-full')} disabled={pending} missing={[!ok]} onClick={() => act(() => createPromotion(propertyId, {
         code: f.code, name: f.name.trim(), kind: f.kind, stackable: f.stackable, priority: Number(f.priority || 100), minNights: Number(f.minNights || 1), redemptionRule: f.redemptionRule,
         ...(f.kind === 'PERCENT' ? { valueBp: Math.round(Number(f.pct) * 100) } : { amount: f.amount }),
         ...(f.stayFrom ? { stayFrom: f.stayFrom } : {}), ...(f.stayTo ? { stayTo: f.stayTo } : {}),
         ...(f.validFrom ? { validFrom: `${f.validFrom}T00:00:00+07:00` } : {}), ...(f.validTo ? { validTo: `${f.validTo}T23:59:59+07:00` } : {}),
         ...(f.also.length ? { applicablePropertyIds: f.also } : {}),
-      }), 'Đã thêm mã khuyến mãi', () => setF(empty))}>Thêm mã</button>
+      }), 'Đã thêm mã khuyến mãi', () => setF(empty))}>Thêm mã</GuardButton>
       <p className="text-2xs text-muted-foreground">Giá sau khuyến mãi không thấp hơn giá sàn của hạng phòng. Bán dưới sàn phải nhập giá tay và quản lý duyệt.</p>
       {note}
     </div>
@@ -152,7 +153,7 @@ export function PriceForm({ planId, types, bd }: { planId: string; types: { id: 
         <label className="text-xs text-muted-foreground">Đến ngày<DateInput className={ui.input} min={f.fromDate} value={f.toDate} onChange={(e) => setF({ ...f, toDate: e.target.value })} /></label>
       </div>
       <input className={ui.input} inputMode="numeric" placeholder={base ? `Giá/đêm (giá công bố ${Number(base).toLocaleString('vi-VN')})` : 'Giá/đêm'} value={f.price} onChange={(e) => setF({ ...f, price: digits(e.target.value) })} aria-label="Giá mỗi đêm" />
-      <button className={cn(ui.primary, 'w-full')} disabled={pending || !f.price || !f.roomTypeId} onClick={() => act(() => addPrice(planId, f), 'Đã thêm giá', () => setF({ ...f, price: '' }))}>Thêm giá</button>
+      <GuardButton className={cn(ui.primary, 'w-full')} disabled={pending} missing={[!f.price && 'giá', !f.roomTypeId && 'hạng phòng']} onClick={() => act(() => addPrice(planId, f), 'Đã thêm giá', () => setF({ ...f, price: '' }))}>Thêm giá</GuardButton>
       <p className="text-2xs text-muted-foreground">Khoảng ngày không được chồng lên khoảng đã có của cùng hạng phòng: xoá khoảng cũ trước nếu muốn đổi.</p>
       {note}
     </div>
@@ -199,11 +200,11 @@ export function PackagesEditor({ planId, initial, sisters = [] }: { planId: stri
       ))}
       <div className="flex gap-2">
         <button type="button" className={ui.ghost} onClick={() => setRows([...rows, { department: 'FB_FOOD', name: 'Ăn sáng', adultAmount: '', childAmount: '', perStay: false, deliveryPropertyId: '', entitlementQty: '1' }])}>Thêm dòng</button>
-        <button
+        <GuardButton
           className={cn(ui.primary, 'flex-1')}
-          disabled={pending || !ok}
+          disabled={pending} missing={[!ok]}
           onClick={() => act(() => setPackages(planId, rows.map((r) => ({ department: r.department, name: r.name.trim(), adultAmount: r.adultAmount, childAmount: r.childAmount || '0', perStay: r.perStay, deliveryPropertyId: r.deliveryPropertyId && cross(r.department) ? r.deliveryPropertyId : null, entitlementQty: r.deliveryPropertyId ? Number(r.entitlementQty || 1) : 1 }))), 'Đã lưu gói')}
-        >Lưu gói</button>
+        >Lưu gói</GuardButton>
       </div>
       <p className="text-2xs text-muted-foreground">Kiểm toán đêm lấy giá đêm trừ đi tiền gói (theo số người lớn, trẻ em) và ghi phần gói vào bộ phận đã chọn, để doanh thu phòng không lẫn tiền ăn sáng. Spa, ăn uống, đưa đón, tour do cơ sở anh em cùng công ty phục vụ: hoá đơn vẫn xuất ở cơ sở này, khi cơ sở kia ghi đã phục vụ thì doanh thu phần đó chuyển sang cơ sở kia trên sổ quản trị.</p>
       {note}
@@ -223,7 +224,7 @@ export function ServiceForm({ propertyId }: { propertyId: string }) {
       <input className={ui.input} inputMode="numeric" placeholder="Giá (để trống = tặng)" value={f.price} onChange={(e) => setF({ ...f, price: digits(e.target.value) })} aria-label="Giá" />
       <select className={ui.input} value={f.department} onChange={(e) => setF({ ...f, department: e.target.value })} aria-label="Bộ phận doanh thu">{SERVICE_DEPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
       <label className="flex items-center gap-2"><input type="checkbox" className="size-4" checked={f.forHousekeeping} onChange={(e) => setF({ ...f, forHousekeeping: e.target.checked })} />Buồng phòng chuẩn bị trong phòng</label>
-      <button className={cn(ui.primary, 'w-full')} disabled={pending || !ok} onClick={() => act(() => createService(propertyId, { ...f, name: f.name.trim(), price: f.price || '0' }), 'Đã thêm dịch vụ', () => setF({ code: '', name: '', price: '', department: 'MISC', forHousekeeping: true }))}>Thêm dịch vụ</button>
+      <GuardButton className={cn(ui.primary, 'w-full')} disabled={pending} missing={[!ok]} onClick={() => act(() => createService(propertyId, { ...f, name: f.name.trim(), price: f.price || '0' }), 'Đã thêm dịch vụ', () => setF({ code: '', name: '', price: '', department: 'MISC', forHousekeeping: true }))}>Thêm dịch vụ</GuardButton>
       {note}
     </div>
   );
@@ -245,7 +246,7 @@ export function FxForm({ bd, currencies }: { bd: string; currencies: string[] })
         <DateInput className={ui.input} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} aria-label="Ngày áp dụng" />
       </div>
       <input className={ui.input} inputMode="decimal" placeholder="1 đơn vị = ? VND (VD: 25350)" value={f.rate} onChange={(e) => setF({ ...f, rate: e.target.value.replace(/[^\d.]/g, '') })} aria-label="Tỷ giá" />
-      <button className={cn(ui.primary, 'w-full')} disabled={pending || !/^\d+(\.\d{1,4})?$/.test(f.rate) || Number(f.rate) <= 0} onClick={() => act(() => setExchangeRate(f), `Đã lưu tỷ giá ${f.currency}`, () => setF({ ...f, rate: '' }))}>Lưu tỷ giá</button>
+      <GuardButton className={cn(ui.primary, 'w-full')} disabled={pending || !/^\d+(\.\d{1,4})?$/.test(f.rate)} missing={[Number(f.rate) <= 0 && 'giá']} onClick={() => act(() => setExchangeRate(f), `Đã lưu tỷ giá ${f.currency}`, () => setF({ ...f, rate: '' }))}>Lưu tỷ giá</GuardButton>
       <p className="text-2xs text-muted-foreground">Nhập lại cùng ngày thì ghi đè. Lễ tân quy đổi theo tỷ giá gần nhất trong 7 ngày trước ngày kinh doanh.</p>
       {note}
     </div>
@@ -267,7 +268,7 @@ export function PolicyEditor({ id, refundable, value }: { id: string; refundable
         <label className="text-xs text-muted-foreground">Huỷ muộn thu (đêm)<input inputMode="numeric" className={ui.input} value={f.cancelFeeNights} onChange={(e) => setF({ ...f, cancelFeeNights: digits(e.target.value) })} /></label>
         <label className="text-xs text-muted-foreground">Không đến thu (đêm)<input inputMode="numeric" className={ui.input} value={f.noShowFeeNights} onChange={(e) => setF({ ...f, noShowFeeNights: digits(e.target.value) })} /></label>
       </div>
-      <button className={ui.small} disabled={pending || !changed} onClick={() => act(() => updatePlan(id, { cancelFreeDays: n(f.cancelFreeDays), cancelFeeNights: n(f.cancelFeeNights), noShowFeeNights: n(f.noShowFeeNights) }), 'Đã lưu chính sách')}>Lưu chính sách</button>
+      <GuardButton className={ui.small} disabled={pending} blocked={(!changed && 'Chưa có thay đổi nào để lưu.')} onClick={() => act(() => updatePlan(id, { cancelFreeDays: n(f.cancelFreeDays), cancelFeeNights: n(f.cancelFeeNights), noShowFeeNights: n(f.noShowFeeNights) }), 'Đã lưu chính sách')}>Lưu chính sách</GuardButton>
       {note}
     </div>
   );

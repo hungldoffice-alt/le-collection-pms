@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { DateInput } from '@/components/pms/date-input';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -76,7 +77,7 @@ export function EditGuest({ g }: { g: GuestDetail }) {
             {f.blacklisted && <label className={cn(L, 'sm:col-span-2')}>Lý do<input className={ui.input} value={f.blacklistReason} onChange={set('blacklistReason')} /></label>}
           </div>
           {err && <Alert variant="destructive">{err}</Alert>}
-          <DialogFooter><button className={ui.primary} disabled={pending || f.fullName.trim().length < 2 || (f.blacklisted && f.blacklistReason.trim().length < 3)} onClick={save}>Lưu hồ sơ</button></DialogFooter>
+          <DialogFooter><GuardButton className={ui.primary} disabled={pending || (f.blacklisted && f.blacklistReason.trim().length < 3)} missing={[f.fullName.trim().length < 2 && 'họ tên (ít nhất 2 ký tự)']} onClick={save}>Lưu hồ sơ</GuardButton></DialogFooter>
         </DialogContent>
       </Dialog>
     </>
@@ -144,7 +145,7 @@ function RevealPii({ id }: { id: string }) {
   return (
     <div className="col-span-2 flex flex-wrap items-center gap-2">
       <input className={cn(ui.input, 'min-w-48 flex-1')} placeholder="Lý do (ví dụ: đối chiếu khai báo lưu trú)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Lý do xem giấy tờ" />
-      <button type="button" className={ui.small} disabled={pending || reason.trim().length < 5} onClick={() => start(async () => { const r = await revealGuestPii(id, reason.trim()); if (r.error) return setErr(r.error); setShown(r.data?.idNumber ?? ''); })}>Xem</button>
+      <GuardButton type="button" className={ui.small} disabled={pending} missing={[reason.trim().length < 5 && 'lý do (ít nhất 5 ký tự)']} onClick={() => start(async () => { const r = await revealGuestPii(id, reason.trim()); if (r.error) return setErr(r.error); setShown(r.data?.idNumber ?? ''); })}>Xem</GuardButton>
       {err && <span role="alert" className="text-xs text-destructive">{err}</span>}
     </div>
   );

@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CLAIM_STATUS_LABEL, VALET_CONDITION_LABEL, VALET_CONDITIONS, VALET_SERVICE_LABEL, VALET_SERVICES, valetNeedsPhoto } from '@lc/shared';
@@ -55,7 +56,7 @@ export function ValetIntakeForm({ pid, guests, plants }: { pid: string; guests: 
         <label className="inline-flex h-9 items-center gap-1.5"><input type="checkbox" checked={express} onChange={(e) => setExpress(e.target.checked)} />Giặt nhanh (có phụ thu)</label>
       </div>
       <table className="w-full text-sm [&_td]:px-1.5 [&_th]:px-1.5">
-        <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Món</th><th>Dịch vụ</th><th className="text-right">Đơn giá</th><th>Tình trạng trước giặt</th><th>Ghi rõ vết / hỏng</th><th></th></tr></thead>
+        <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Món</th><th>Dịch vụ</th><th className="text-right">Đơn giá</th><th>Tình trạng trước giặt</th><th>Ghi rõ vết / hỏng</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={i} className="border-t border-border">
@@ -72,11 +73,11 @@ export function ValetIntakeForm({ pid, guests, plants }: { pid: string; guests: 
       <div className="flex flex-wrap items-center gap-2">
         <button className={ui.ghost} onClick={() => setRows((r) => [...r, emptyRow()])} disabled={rows.length >= 60}>Thêm món</button>
         <input className={cn(ui.input, 'w-72')} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú (yêu cầu của khách)" aria-label="Ghi chú (yêu cầu của khách)" maxLength={300} />
-        <button className={ui.primary} disabled={pending || bad} onClick={() => start(async () => {
+        <GuardButton className={ui.primary} disabled={pending} missing={[!!bad]} onClick={() => start(async () => {
           const r = await createValetOrder(pid, { reservationId: resId, plantPropertyId: plant || undefined, express, note: note.trim() || undefined, items: rows.map((x) => ({ description: x.description.trim(), service: x.service, unitPrice: x.unitPrice || '0', conditionCode: x.conditionCode, conditionNote: x.conditionNote.trim() || undefined })) });
           setMsg(r.error ?? r.message ?? '');
           if (!r.error) { setRows([emptyRow()]); setNote(''); setExpress(false); }
-        })}>Lập phiếu giặt</button>
+        })}>Lập phiếu giặt</GuardButton>
         {rows.some((r) => valetNeedsPhoto(r.conditionCode)) && <span className="text-xs text-warning">Món có vết / hỏng: chụp ảnh trên phiếu trước khi đưa vào giặt</span>}
         {msg && <span className="text-xs text-muted-foreground">{msg}</span>}
       </div>
@@ -214,11 +215,11 @@ export function B2bDeliver({ o }: { o: LaundryOrder }) {
       <label className="block space-y-1"><span className="text-xs text-muted-foreground">Người nhận hàng</span><input className={cn(ui.input, 'w-72')} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} /></label>
       <SignaturePad onChange={setSig} />
       <div className="flex flex-wrap items-center gap-2">
-        <button className={ui.primary} disabled={pending || bad} onClick={() => start(async () => {
+        <GuardButton className={ui.primary} disabled={pending} missing={[!!bad]} onClick={() => start(async () => {
           const r = await deliverOrder(o.id, { signoffName: name.trim(), signaturePng: sig, lines: lines.map((l) => ({ itemId: l.itemId, deliveredQty: n(l.deliveredQty), damagedQty: n(l.damagedQty) })) });
           setMsg(r.error ?? r.message ?? '');
           if (!r.error) setOpen(false);
-        })}>Chốt giao hàng</button>
+        })}>Chốt giao hàng</GuardButton>
         <button className={ui.ghost} onClick={() => setOpen(false)}>Đóng</button>
         <span className="text-xs text-muted-foreground">Dòng có hỏng / thiếu tự mở khiếu nại để quản lý xem xét.</span>
         {msg && <span className="text-xs text-destructive">{msg}</span>}
@@ -252,11 +253,11 @@ export function B2bOrderForm({ pid, clients }: { pid: string; clients: LaundryCl
       <div className="flex flex-wrap items-center gap-2">
         <button className={ui.ghost} onClick={() => setRows((x) => [...x, { description: '', quantity: '', unitPrice: '' }])} disabled={rows.length >= 60}>Thêm dòng</button>
         <input className={cn(ui.input, 'w-64')} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú" aria-label="Ghi chú" maxLength={300} />
-        <button className={ui.primary} disabled={pending || bad} onClick={() => start(async () => {
+        <GuardButton className={ui.primary} disabled={pending} missing={[!!bad]} onClick={() => start(async () => {
           const r = await createB2bOrder(pid, { clientId, note: note.trim() || undefined, items: rows.map((x) => ({ description: x.description.trim(), quantity: Number(x.quantity), unitPrice: x.unitPrice || undefined })) });
           setMsg(r.error ?? r.message ?? '');
           if (!r.error) { setRows([{ description: '', quantity: '', unitPrice: '' }]); setNote(''); }
-        })}>Nhận hàng khách sỉ</button>
+        })}>Nhận hàng khách sỉ</GuardButton>
         {msg && <span className="text-xs text-muted-foreground">{msg}</span>}
       </div>
     </div>
@@ -273,11 +274,11 @@ export function ClientForm({ pid }: { pid: string }) {
     <div className="flex flex-wrap items-center gap-2 text-sm">
       {inp('code', 'Mã (vd KS_ABC)', 'w-36')}{inp('name', 'Tên khách sỉ', 'w-60')}{inp('taxCode', 'Mã số thuế')}{inp('contactName', 'Người liên hệ')}{inp('phone', 'Điện thoại', 'w-32')}
       <label className="inline-flex items-center gap-1 text-xs text-muted-foreground">Khiếu nại trong<input className={cn(ui.input, 'w-16 text-right')} inputMode="numeric" value={f.claimDays} onChange={(e) => setF({ ...f, claimDays: e.target.value.replace(/\D/g, '') })} />ngày</label>
-      <button className={ui.primary} disabled={pending || bad} onClick={() => start(async () => {
+      <GuardButton className={ui.primary} disabled={pending} missing={[!!bad]} onClick={() => start(async () => {
         const r = await createLaundryClient(pid, { code: f.code, name: f.name.trim(), taxCode: f.taxCode.trim() || undefined, contactName: f.contactName.trim() || undefined, phone: f.phone.trim() || undefined, claimDays: Number(f.claimDays) });
         setMsg(r.error ?? r.message ?? '');
         if (!r.error) setF({ code: '', name: '', taxCode: '', contactName: '', phone: '', claimDays: '7' });
-      })}>Thêm khách sỉ</button>
+      })}>Thêm khách sỉ</GuardButton>
       {msg && <span className="text-xs text-muted-foreground">{msg}</span>}
     </div>
   );
@@ -306,11 +307,11 @@ export function ClaimOpen({ o }: { o: LaundryOrder }) {
       <input aria-label="Số lượng" className={cn(ui.input, 'w-20 text-right')} inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ''))} />
       <input className={cn(ui.input, 'w-64')} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Mô tả khiếu nại" aria-label="Mô tả khiếu nại" maxLength={500} />
       <div className="w-36"><MoneyInput aria-label="Số tiền yêu cầu bồi thường" value={amount} onValueChange={setAmount} placeholder="Yêu cầu bồi thường" /></div>
-      <button className={ui.primary} disabled={pending || desc.trim().length < 5 || !/^[1-9]\d*$/.test(qty)} onClick={() => start(async () => {
+      <GuardButton className={ui.primary} disabled={pending || !/^[1-9]\d*$/.test(qty)} missing={[desc.trim().length < 5 && 'mô tả (ít nhất 5 ký tự)']} onClick={() => start(async () => {
         const r = await openClaim(o.id, { itemId: itemId || undefined, kind, quantity: Number(qty), description: desc.trim(), amountClaimed: amount || undefined });
         setMsg(r.error ?? r.message ?? '');
         if (!r.error) setOpen(false);
-      })}>Mở</button>
+      })}>Mở</GuardButton>
       <button className={ui.ghost} onClick={() => setOpen(false)}>Đóng</button>
       {msg && <span className="text-xs text-destructive">{msg}</span>}
     </div>
@@ -334,14 +335,14 @@ export function ClaimActions({ c, canDecide, canSettle }: { c: LaundryClaim; can
       {c.status === 'OPEN' && canDecide && (
         <>
           <div className="w-36"><MoneyInput aria-label="Số tiền bồi thường" value={amount} onValueChange={setAmount} placeholder="Số bồi thường" /></div>
-          <button className={ui.small} disabled={pending || !amount} onClick={() => void decide('ACCEPTED')}>Chấp nhận</button>
+          <GuardButton className={ui.small} disabled={pending} missing={[!amount && 'số tiền']} onClick={() => void decide('ACCEPTED')}>Chấp nhận</GuardButton>
           <button className={ui.small} disabled={pending} onClick={() => void decide('REJECTED')}>Từ chối</button>
         </>
       )}
       {c.status === 'ACCEPTED' && canSettle && (
         <>
           <input className={cn(ui.input, 'w-48')} value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Số chứng từ chi / giảm trừ" aria-label="Số chứng từ chi / giảm trừ" maxLength={120} />
-          <button className={ui.small} disabled={pending || ref.trim().length < 3} onClick={() => start(async () => { const r = await settleClaim(c.id, ref.trim()); setMsg(r.error ?? ''); })}>Đã bồi thường</button>
+          <GuardButton className={ui.small} disabled={pending} missing={[ref.trim().length < 3 && 'số tham chiếu (ít nhất 3 ký tự)']} onClick={() => start(async () => { const r = await settleClaim(c.id, ref.trim()); setMsg(r.error ?? ''); })}>Đã bồi thường</GuardButton>
         </>
       )}
       {msg && <span className="text-xs text-destructive">{msg}</span>}

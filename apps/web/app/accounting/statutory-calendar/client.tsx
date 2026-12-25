@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { DateInput } from '@/components/pms/date-input';
 import { cn } from '@/lib/utils';
@@ -79,20 +80,20 @@ export function ObligationActions({ id, dueDate }: { id: string; dueDate: string
         <>
           <input className={cn(ui.input, 'w-56')} placeholder="Số biên nhận, mã giao dịch nộp" aria-label="Số biên nhận" value={ref} onChange={(e) => setRef(e.target.value)} maxLength={120} />
           <input className={cn(ui.input, 'w-56')} placeholder="Ghi chú (tuỳ chọn)" aria-label="Ghi chú" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
-          <button className={ui.small} disabled={busy || ref.trim().length < 4} onClick={() => go(() => completeObligation(id, ref.trim(), note), close)}>Lưu hoàn tất</button>
+          <GuardButton className={ui.small} disabled={busy} missing={[ref.trim().length < 4 && 'số tham chiếu (ít nhất 4 ký tự)']} onClick={() => go(() => completeObligation(id, ref.trim(), note), close)}>Lưu hoàn tất</GuardButton>
         </>
       )}
       {mode === 'na' && (
         <>
           <input className={cn(ui.input, 'w-56')} placeholder="Lý do không phát sinh" aria-label="Lý do" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
-          <button className={ui.small} disabled={busy || note.trim().length < 10} onClick={() => go(() => obligationNotApplicable(id, note.trim()), close)}>Lưu</button>
+          <GuardButton className={ui.small} disabled={busy} missing={[note.trim().length < 10 && 'ghi chú (ít nhất 10 ký tự)']} onClick={() => go(() => obligationNotApplicable(id, note.trim()), close)}>Lưu</GuardButton>
         </>
       )}
       {mode === 'due' && (
         <>
           <DateInput className={cn(ui.input, 'w-36')} value={due} onChange={(e) => setDue(e.target.value)} aria-label="Hạn mới" />
           <input className={cn(ui.input, 'w-56')} placeholder="Lý do (văn bản gia hạn, nghỉ bù)" aria-label="Lý do đổi hạn" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
-          <button className={ui.small} disabled={busy || !due} onClick={() => go(() => changeObligationDue(id, due, note.trim()), close)}>Lưu hạn mới</button>
+          <GuardButton className={ui.small} disabled={busy} missing={[!due && 'hạn']} onClick={() => go(() => changeObligationDue(id, due, note.trim()), close)}>Lưu hạn mới</GuardButton>
         </>
       )}
       <button className={ui.small} onClick={close}>Bỏ</button>

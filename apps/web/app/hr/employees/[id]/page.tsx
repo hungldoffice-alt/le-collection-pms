@@ -34,7 +34,7 @@ export default async function EmployeePage(props: { params: Promise<{ id: string
       <section className="space-y-3">
         <div className="flex items-center justify-between"><h2 className="font-semibold">Hợp đồng lao động</h2>{canEdit && <ContractDialog employeeId={emp.id} />}</div>
         <Table>
-          <TableHeader><TableRow><TableHead>Số</TableHead><TableHead>Loại</TableHead><TableHead>Thời hạn</TableHead><TableHead className="text-right">Lương cơ bản</TableHead><TableHead className="text-right">Lương BHXH</TableHead><TableHead>Phụ cấp</TableHead><TableHead>Trạng thái</TableHead><TableHead /></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>Số</TableHead><TableHead>Loại</TableHead><TableHead>Thời hạn</TableHead><TableHead className="text-right">Lương cơ bản</TableHead><TableHead className="text-right">Lương BHXH</TableHead><TableHead>Phụ cấp</TableHead><TableHead>Trạng thái</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
           <TableBody>
             {emp.contracts.map((c) => (
               <TableRow key={c.id}>

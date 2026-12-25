@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { vnd } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -28,7 +29,7 @@ export function VatActions({ period, status, canFile, isAdmin, blocked }: { peri
       {status === 'FILED' && isAdmin && (
         <div className="flex flex-wrap gap-1">
           <input className={ui.input} placeholder="Lý do huỷ chốt" aria-label="Lý do huỷ chốt" value={reason} onChange={(e) => setReason(e.target.value)} />
-          <button disabled={pending || reason.length < 5} className={ui.danger} onClick={() => go(() => revokeVat(period, reason), () => 'Đã huỷ chốt, bút toán bù trừ đã đảo')}>Huỷ chốt</button>
+          <GuardButton disabled={pending} missing={[reason.length < 5 && 'lý do (ít nhất 5 ký tự)']} className={ui.danger} onClick={() => go(() => revokeVat(period, reason), () => 'Đã huỷ chốt, bút toán bù trừ đã đảo')}>Huỷ chốt</GuardButton>
         </div>
       )}
       {(msg || err) && <p className={cn('text-xs', err ? 'text-destructive' : 'text-success')}>{err || msg}</p>}

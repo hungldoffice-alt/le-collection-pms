@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { fmtDate } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -12,24 +13,23 @@ type Rep = { businessDate: string; horizon?: string; config: { transitDays: numb
 const n = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 3 });
 
 /** Phase 73: điểm đặt hàng động theo phòng đã đặt, ngày hàng đi đường ra đảo và mùa */
-export default async function ReorderPage(props0: { searchParams: Promise<{ p?: string; all?: string }> }) {
+export default async function ReorderPage(props0: { searchParams: Promise<{ p?: string; property?: string; all?: string }> }) {
   const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'IV.ITEM', p.id) || hasPermAt(me, 'IV.DOC', p.id) || hasPermAt(me, 'IV.REORDER', p.id));
   if (!mine.length) return <EmptyState title="Chỉ kho, kế toán kho, quản lý xem được điểm đặt hàng" />;
-  const pid = mine.find((p) => p.id === searchParams.p)?.id ?? mine[0].id;
+  const pid = mine.find((p) => p.id === (searchParams.property ?? searchParams.p))?.id ?? mine[0].id;
   const all = searchParams.all === '1';
   const rep = await api<Rep>(`/properties/${pid}/stock/dynamic-reorder${all ? '' : '?onlyBelow=1'}`);
   const canBuf = hasPermAt(me, 'IV.REORDER', pid);
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader title="Điểm đặt hàng động" description={`Nhu cầu trong ${rep.config.transitDays} ngày hàng đi đường (hoặc số ngày khai riêng cho mặt hàng) cộng ${rep.config.safetyDays} ngày an toàn, tính từ ngày kinh doanh ${fmtDate(rep.businessDate)}: mặt hàng có định mức thì lấy định mức × phòng có khách đã đặt, chưa có định mức thì lấy bình quân xuất 30 ngày; nhân hệ số mùa. Đề xuất đủ dùng thêm ${rep.config.cycleDays} ngày, đã trừ tồn và hàng đang về. Chỉ là đề xuất, không tự lập đơn mua.`} />
-      <form className="flex flex-wrap items-center gap-2 text-sm">
-        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
+        <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
         <label className="flex items-center gap-1"><input type="checkbox" name="all" value="1" defaultChecked={all} /> Hiện cả hàng còn đủ</label>
-        <button className="rounded-md border border-border px-2 py-1">Xem</button>
         <a href={`/inventory/rebalance?property=${pid}`} className="text-primary underline-offset-2 hover:underline">Hàng cơ sở cùng cụm chuyển được</a>
-      </form>
+      </FilterForm>
       {rep.items.length === 0 ? <p className="text-sm text-muted-foreground">Không có mặt hàng nào dưới điểm đặt hàng.</p> : (
         <table className="w-full text-sm">
           <thead className="text-left text-muted-foreground"><tr><th className="py-1">Mặt hàng</th><th className="text-right">Ngày đi đường</th><th>Cách tính</th><th className="text-right">Tồn</th><th className="text-right">Đang về</th><th className="text-right">Điểm đặt</th><th className="text-right">Đề xuất đặt</th></tr></thead>

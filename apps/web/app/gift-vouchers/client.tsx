@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { DateInput } from '@/components/pms/date-input';
 import { useState, useTransition } from 'react';
 import { VOUCHER_KIND_LABEL, VOUCHER_KINDS } from '@lc/shared';
@@ -62,7 +63,7 @@ export function SellForm({ propertyId, outlets }: { propertyId: string; outlets:
         </fieldset>
       )}
       <label className="flex flex-col gap-1 text-sm">Ghi chú<input className={ui.input} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
-      <button className={cn(ui.primary, 'w-full')} disabled={pending || !ok} onClick={submit}>Thu {ok ? `${money(f.faceValue)} ₫` : 'tiền'} và phát hành phiếu</button>
+      <GuardButton className={cn(ui.primary, 'w-full')} disabled={pending} missing={[!ok]} onClick={submit}>Thu {ok ? `${money(f.faceValue)} ₫` : 'tiền'} và phát hành phiếu</GuardButton>
       <Err msg={err} />
       {sold && (
         <div className="rounded-md bg-success/10 p-3 text-sm">
@@ -83,7 +84,7 @@ export function LookupBox({ propertyId }: { propertyId: string }) {
       <h2 className="font-semibold">Tra cứu phiếu</h2>
       <div className="flex gap-2">
         <input className={cn(ui.input, 'font-mono uppercase')} value={code} onChange={(e) => setCode(e.target.value)} placeholder="GV-…" aria-label="Mã phiếu" />
-        <button className={ui.ghost} disabled={pending || code.trim().length < 4} onClick={() => start(async () => { setErr(''); setV(null); const r = await lookupVoucher(propertyId, code); if (r.error) setErr(r.error); else setV(r.data!); })}>Tra</button>
+        <GuardButton className={ui.ghost} disabled={pending} missing={[code.trim().length < 4 && 'mã (ít nhất 4 ký tự)']} onClick={() => start(async () => { setErr(''); setV(null); const r = await lookupVoucher(propertyId, code); if (r.error) setErr(r.error); else setV(r.data!); })}>Tra</GuardButton>
       </div>
       <Err msg={err} />
       {v && (
@@ -113,7 +114,7 @@ export function VoidButton({ propertyId, id, code }: { propertyId: string; id: s
     <div className="flex min-w-64 flex-col items-end gap-1">
       <input autoFocus className="w-full rounded border border-border px-2 py-1 text-xs" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={`Lý do huỷ ${code} (hoàn tiền cho khách)`} />
       <div className="flex gap-2">
-        <button className="rounded bg-destructive px-2 py-0.5 text-xs text-white disabled:opacity-50" disabled={pending || reason.trim().length < 3} onClick={() => start(async () => { const r = await voidVoucher(propertyId, id, reason.trim()); if (r.error) setErr(r.error); else setOpen(false); })}>Huỷ và hoàn tiền</button>
+        <GuardButton className="rounded bg-destructive px-2 py-0.5 text-xs text-white disabled:opacity-50" disabled={pending} missing={[reason.trim().length < 3 && 'lý do (ít nhất 3 ký tự)']} onClick={() => start(async () => { const r = await voidVoucher(propertyId, id, reason.trim()); if (r.error) setErr(r.error); else setOpen(false); })}>Huỷ và hoàn tiền</GuardButton>
         <button className="text-xs" onClick={() => setOpen(false)}>Thôi</button>
       </div>
       {err && <p className="text-xs text-destructive">{err}</p>}

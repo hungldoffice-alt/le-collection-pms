@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { fmtDate, fmtDateTime } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
@@ -30,10 +31,9 @@ export default async function IntegrityPage(props0: { searchParams: Promise<{ pr
       <PageHeader title="Đối soát phòng thực tế" description="Phòng trống, đặt phòng đã huỷ, không đến hoặc đã trả mà vẫn có người mở cửa, buồng phòng thấy đã có người ở, điện nước của phòng tăng hay thẻ phòng chưa thu hồi. Dấu hiệu nghiêm trọng báo ngay cho quản lý; mỗi dấu hiệu cần giải trình." />
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {mine.length > 1 && (
-          <form className="flex items-center gap-2">
-            <select name="property" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-            <button className={ui.ghost}>Xem</button>
-          </form>
+          <FilterForm className="flex items-center gap-2">
+            <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
+          </FilterForm>
         )}
         <Link className={ui.ghost} href={`/integrity?property=${pid}&open=${onlyOpen ? '0' : '1'}`}>{onlyOpen ? 'Xem cả dấu hiệu đã giải trình' : 'Chỉ dấu hiệu chưa giải trình'}</Link>
         <ScanNow pid={pid} />
@@ -42,7 +42,7 @@ export default async function IntegrityPage(props0: { searchParams: Promise<{ pr
       {data.rows.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Không có dấu hiệu nào{onlyOpen ? ' chưa giải trình' : ''}.</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-left text-muted-foreground"><tr><th className="py-1">Phòng</th><th>Dấu hiệu</th><th>Trên PMS</th><th>Lúc</th><th>Mức</th><th /></tr></thead>
+            <thead className="text-left text-muted-foreground"><tr><th className="py-1">Phòng</th><th>Dấu hiệu</th><th>Trên PMS</th><th>Lúc</th><th>Mức</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {data.rows.map((r) => (
                 <tr key={r.id} className="border-t border-border align-top">

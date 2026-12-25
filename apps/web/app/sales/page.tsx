@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import { fmtDate } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import { hasRooms } from '@lc/shared';
@@ -37,7 +38,7 @@ export default async function SalesPage(
 
   return (
     <div className="space-y-4">
-      <h1 className="sr-only">Đại lý, hợp đồng</h1>
+      <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Đại lý, hợp đồng</h1>
       <PropertyChips items={allowed} active={prop.id} href={(id) => href(tab as string, id)} />
       <div className="flex gap-2 border-b border-border">
         {TABS.map(([k, label]) => (
@@ -142,7 +143,7 @@ async function Agents({ canSell }: { canSell: boolean }) {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
       <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
-        <thead className="text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th className="py-2">Mã</th><th>Tên</th><th>Loại</th><th>MST</th><th>Liên hệ</th><th>Hạn thanh toán</th>{exposure && <th className="min-w-36">Dư nợ / hạn mức</th>}<th>HĐ / đặt phòng</th><th /></tr></thead>
+        <thead className="text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th className="py-2">Mã</th><th>Tên</th><th>Loại</th><th>MST</th><th>Liên hệ</th><th>Hạn thanh toán</th>{exposure && <th className="min-w-36">Dư nợ / hạn mức</th>}<th>HĐ / đặt phòng</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
         <tbody>
           {agents.map((a) => (
             <tr key={a.id} className={cn('border-b border-border', !a.isActive && 'opacity-50')}>
@@ -206,7 +207,7 @@ async function ProductionTab({ pid, bd, sp }: { pid: string; bd: string; sp: { f
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <form action="/sales" className="flex flex-wrap items-center gap-2 text-sm">
+        <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
           <input type="hidden" name="property" value={pid} />
           <input type="hidden" name="tab" value="production" />
           <input type="hidden" name="by" value={by} />
@@ -215,8 +216,7 @@ async function ProductionTab({ pid, bd, sp }: { pid: string; bd: string; sp: { f
           <span className="text-muted-foreground">đến trước</span>
           <label className="sr-only" htmlFor="pr-to">Đến ngày</label>
           <DateInput id="pr-to" name="to" defaultValue={to} className="h-11 rounded-md border border-input bg-card px-2" />
-          <button className="h-11 rounded-md border px-3">Xem</button>
-        </form>
+        </FilterForm>
         <div className="flex gap-2 text-sm">
           <Link className="rounded-md border px-3 py-1.5" href={link({ from: prevFrom, to: monthEnd(prevFrom) })}>← Tháng trước</Link>
           <Link className="rounded-md border px-3 py-1.5" href={link({ from: nextFrom, to: monthEnd(nextFrom) })}>Tháng sau →</Link>
@@ -273,7 +273,7 @@ async function Sources({ pid, canSell }: { pid: string; canSell: boolean }) {
       <div className="space-y-4">
         <div className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full text-sm">
-            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Nguồn đặt</th><th className="px-3 py-2 font-medium">Loại</th><th className="px-3 py-2 font-medium">Phân khúc mặc định</th><th className="px-3 py-2" /></tr></thead>
+            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Nguồn đặt</th><th className="px-3 py-2 font-medium">Loại</th><th className="px-3 py-2 font-medium">Phân khúc mặc định</th><th className="px-3 py-2"><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {cat.sources.map((s) => (
                 <tr key={s.id} className={cn('border-t', !s.isActive && 'opacity-50')}>

@@ -40,7 +40,7 @@ export default async function CompanyPage() {
         <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
           <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
-              <tr><th className="px-3 py-2">Logo</th><th className="px-3 py-2">Mã</th><th className="px-3 py-2">Tên, địa chỉ</th><th className="px-3 py-2">Loại, trạng thái</th><th className="px-3 py-2 text-right">Phí phục vụ</th><th className="px-3 py-2 text-right">VAT mặc định</th><th className="px-3 py-2">Ngày kinh doanh</th><th className="px-3 py-2" /></tr>
+              <tr><th className="px-3 py-2">Logo</th><th className="px-3 py-2">Mã</th><th className="px-3 py-2">Tên, địa chỉ</th><th className="px-3 py-2">Loại, trạng thái</th><th className="px-3 py-2 text-right">Phí phục vụ</th><th className="px-3 py-2 text-right">VAT mặc định</th><th className="px-3 py-2">Ngày kinh doanh</th><th className="px-3 py-2"><span className="sr-only">Thao tác</span></th></tr>
             </thead>
             <tbody className="divide-y">
               {props.map((p) => (

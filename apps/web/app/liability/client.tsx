@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { LIABILITY_ADDENDUM_KINDS, LIABILITY_ADDENDUM_LABEL, LIABILITY_CATEGORIES, LIABILITY_CATEGORY_LABEL, LIABILITY_SEVERITIES, LIABILITY_SEVERITY_LABEL, LIABILITY_ZONES, LIABILITY_ZONE_LABEL, WITNESS_ROLES, WITNESS_ROLE_LABEL, fmtDateTime } from '@lc/shared';
@@ -224,7 +225,7 @@ export function AddendumForm({ id }: { id: string }) {
       </div>
       <textarea className={cn(ui.input, 'h-20')} value={body} onChange={(e) => setBody(e.target.value)} maxLength={8000} aria-label="Nội dung phụ lục" placeholder="Nội dung bổ sung (ghi ngày giờ, người liên quan)" />
       <div className="flex items-center gap-2">
-        <button className={ui.small} disabled={busy || body.trim().length < 5} onClick={() => start(async () => { const r = await addAddendum(id, kind, body.trim()); setErr(r.error); if (!r.error) setBody(''); })}>Thêm phụ lục</button>
+        <GuardButton className={ui.small} disabled={busy} missing={[body.trim().length < 5 && 'nội dung (ít nhất 5 ký tự)']} onClick={() => start(async () => { const r = await addAddendum(id, kind, body.trim()); setErr(r.error); if (!r.error) setBody(''); })}>Thêm phụ lục</GuardButton>
         {err && <span className="text-xs text-destructive">{err}</span>}
       </div>
     </div>

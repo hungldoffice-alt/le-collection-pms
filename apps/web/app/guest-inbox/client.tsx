@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { addDays, formatVnd } from '@lc/shared';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
@@ -83,7 +84,7 @@ export function Composer({ id, windowOpen, channel, aiActive = false }: { id: st
         placeholder={mode === 'reply' ? 'Nhập tin trả lời (Ctrl + Enter để gửi)' : 'Ghi chú chỉ nhân viên thấy'}
       />
       <div className="flex flex-wrap items-center gap-2">
-        <button className={mode === 'reply' ? ui.primary : ui.ghost} disabled={pending || !text.trim() || closed} onClick={submit}>{mode === 'reply' ? 'Gửi' : 'Lưu ghi chú'}</button>
+        <GuardButton className={mode === 'reply' ? ui.primary : ui.ghost} disabled={pending || closed} missing={[!text.trim() && 'nội dung']} onClick={submit}>{mode === 'reply' ? 'Gửi' : 'Lưu ghi chú'}</GuardButton>
         {aiActive && mode === 'reply' && <span className="text-xs text-muted-foreground">Bạn gửi tin thì lễ tân AI dừng, cuộc trò chuyện chuyển sang nhân viên.</span>}
         {closed && <span className="text-xs text-warning">Đã quá {channel === 'ZALO' ? '48' : '24'} giờ từ tin cuối của khách: kênh không cho nhắn tự do. Gọi điện hoặc chờ khách nhắn lại.</span>}
         {msg && <span className="text-xs text-destructive">{msg}</span>}
@@ -174,7 +175,7 @@ export function HoldPanel({ id, propertyId, today, guestName, canHold, minutes }
       </div>
       {rows && (rows.length ? (
         <table className="w-full text-xs [&_td]:px-1.5 [&_th]:px-1.5">
-          <thead className="text-left text-muted-foreground"><tr><th className="w-6 py-1" /><th>Hạng phòng</th><th className="text-right">Còn</th><th className="whitespace-nowrap text-right">{rows[0]?.nights} đêm</th></tr></thead>
+          <thead className="text-left text-muted-foreground"><tr><th className="w-6 py-1"><span className="sr-only">Chọn</span></th><th>Hạng phòng</th><th className="text-right">Còn</th><th className="whitespace-nowrap text-right">{rows[0]?.nights} đêm</th></tr></thead>
           <tbody>
             {rows.map((t) => (
               <tr key={t.roomTypeId} className={cn('border-t border-border align-top', t.available <= 0 && 'opacity-50')}>
@@ -195,14 +196,14 @@ export function HoldPanel({ id, propertyId, today, guestName, canHold, minutes }
         <div className="grid gap-2 rounded-md bg-secondary/50 p-2">
           <label className="block space-y-1"><span className="block text-xs text-muted-foreground">Tên khách</span><input className={cn(ui.input, 'block w-full')} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} /></label>
           <label className="block space-y-1"><span className="block text-xs text-muted-foreground">Tiền cọc (trống = đêm đầu)</span><MoneyInput className="block w-full" value={deposit} onValueChange={setDeposit} /></label>
-          <button className={ui.primary} disabled={pending || name.trim().length < 2} onClick={async () => {
+          <GuardButton className={ui.primary} disabled={pending} missing={[name.trim().length < 2 && 'tên (ít nhất 2 ký tự)']} onClick={async () => {
             if (!(await ask({ action: 'fo.softhold_create', subject: `${chosen.name}, giữ ${minutes} phút, gửi mã cọc VietQR vào cuộc trò chuyện` }))) return;
             start(async () => {
               const r = await createHold({ propertyId, roomTypeId: chosen.roomTypeId, checkIn, checkOut, adults, conversationId: id, guestName: name.trim(), deposit: deposit || undefined });
               setMsg(r.error ?? '');
               if (r.data) { setDone({ code: r.data.reservationCode, payUrl: r.data.payUrl, sent: r.data.sent, sendError: r.data.sendError }); setRows(null); }
             });
-          }}>Giữ {minutes} phút và gửi mã cọc</button>
+          }}>Giữ {minutes} phút và gửi mã cọc</GuardButton>
         </div>
       )}
       {done && (

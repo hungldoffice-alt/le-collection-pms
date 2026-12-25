@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { DateInput } from '@/components/pms/date-input';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -81,7 +82,7 @@ export function AssetDialog({ props, suppliers, defaultProperty }: { props: Prop
         </div>
         {monthly > 0n && <p className="text-sm">Mỗi tháng <b className="tabular-nums">{money(monthly)}</b> đ, tháng cuối nhận phần lẻ.</p>}
         {note}
-        <DialogFooter><button className={ui.primary} disabled={!ok || pending} onClick={submit}>Ghi tăng tài sản</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.primary} disabled={pending} missing={[!ok]} onClick={submit}>Ghi tăng tài sản</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -109,7 +110,7 @@ export function EditAssetDialog({ asset }: { asset: AssetRow }) {
           <label className="space-y-1">Hết bảo hành<DateInput className={ui.input} value={f.warrantyExpiresAt} onChange={(e) => setF({ ...f, warrantyExpiresAt: e.target.value })} /></label>
         </div>
         {note}
-        <DialogFooter><button className={ui.primary} disabled={pending || f.name.trim().length < 2} onClick={() => go(() => updateAsset(asset.id, { ...f, name: f.name.trim(), ...(f.usaliDept ? {} : { usaliDept: undefined }), category: f.category || undefined, serialNo: f.serialNo.trim() || undefined, warrantyExpiresAt: f.warrantyExpiresAt || null }), () => setOpen(false))}>Lưu</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.primary} disabled={pending} missing={[f.name.trim().length < 2 && 'tên (ít nhất 2 ký tự)']} onClick={() => go(() => updateAsset(asset.id, { ...f, name: f.name.trim(), ...(f.usaliDept ? {} : { usaliDept: undefined }), category: f.category || undefined, serialNo: f.serialNo.trim() || undefined, warrantyExpiresAt: f.warrantyExpiresAt || null }), () => setOpen(false))}>Lưu</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -138,7 +139,7 @@ export function DisposeDialog({ asset, today }: { asset: AssetRow; today: string
           <label className="space-y-1 sm:col-span-2">Lý do<input className={ui.input} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="Hỏng không sửa được" /></label>
         </div>
         {note}
-        <DialogFooter><button className={ui.danger} disabled={pending || !f.date || f.reason.trim().length < 3} onClick={() => go(() => disposeAsset(asset.id, { date: f.date, reason: f.reason.trim(), ...(f.proceeds ? { proceeds: f.proceeds, proceedsMethod: f.proceedsMethod } : {}) }), () => setOpen(false))}>Thanh lý tài sản</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.danger} disabled={pending} missing={[!f.date && 'ngày', f.reason.trim().length < 3 && 'lý do (ít nhất 3 ký tự)']} onClick={() => go(() => disposeAsset(asset.id, { date: f.date, reason: f.reason.trim(), ...(f.proceeds ? { proceeds: f.proceeds, proceedsMethod: f.proceedsMethod } : {}) }), () => setOpen(false))}>Thanh lý tài sản</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -167,7 +168,7 @@ export function TransferDialog({ asset, props, today }: { asset: AssetRow; props
           <label className="space-y-1 sm:col-span-2">Lý do<input className={ui.input} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="Chuyển máy giặt sang Le Garden" /></label>
         </div>
         {note}
-        <DialogFooter><button className={ui.primary} disabled={pending || !f.toPropertyId || !f.date || f.reason.trim().length < 5} onClick={() => go(() => transferAsset(asset.id, { ...f, reason: f.reason.trim() }), () => setOpen(false))}>Điều chuyển</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.primary} disabled={pending || !f.toPropertyId} missing={[!f.date && 'ngày', f.reason.trim().length < 5 && 'lý do (ít nhất 5 ký tự)']} onClick={() => go(() => transferAsset(asset.id, { ...f, reason: f.reason.trim() }), () => setOpen(false))}>Điều chuyển</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -178,9 +179,9 @@ export function RunDepreciationButton({ period, propertyId, total }: { period: s
   const { go, pending, note, setMsg } = useAct();
   return (
     <div className="space-y-2">
-      <button className={ui.primary} disabled={pending || total === '0'} onClick={() => go(() => runDepreciation(period, propertyId), (d) => setMsg(d.runs.filter((r) => r.voucherNo).map((r) => `${r.propertyId}: ${r.voucherNo} (${r.assets} tài sản, ${money(r.total)} đ)`).join('; ') || 'Không có gì để ghi'))}>
+      <GuardButton className={ui.primary} disabled={pending} missing={[total === '0' && 'tổng tiền hợp lệ']} onClick={() => go(() => runDepreciation(period, propertyId), (d) => setMsg(d.runs.filter((r) => r.voucherNo).map((r) => `${r.propertyId}: ${r.voucherNo} (${r.assets} tài sản, ${money(r.total)} đ)`).join('; ') || 'Không có gì để ghi'))}>
         Ghi khấu hao tháng {period.slice(5)}/{period.slice(0, 4)}
-      </button>
+      </GuardButton>
       {note}
     </div>
   );
@@ -200,7 +201,7 @@ export function ReverseRunButton({ id, voucherNo, today }: { id: string; voucher
           <label className="space-y-1">Lý do<input className={ui.input} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></label>
         </div>
         {note}
-        <DialogFooter><button className={ui.danger} disabled={pending || f.reason.trim().length < 3} onClick={() => go(() => reverseRun(id, f.date, f.reason.trim()), () => setOpen(false))}>Huỷ lần ghi</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.danger} disabled={pending} missing={[f.reason.trim().length < 3 && 'lý do (ít nhất 3 ký tự)']} onClick={() => go(() => reverseRun(id, f.date, f.reason.trim()), () => setOpen(false))}>Huỷ lần ghi</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -250,7 +251,7 @@ export function TemplateDialog({ props, tpl }: { props: Property[]; tpl?: Journa
           <p className={cn('tabular-nums', dr !== cr && dr > 0n && cr > 0n && 'text-destructive')}>Nợ {money(dr)} · Có {money(cr)}</p>
         </div>
         {note}
-        <DialogFooter><button className={ui.primary} disabled={!ok || pending} onClick={save}>{tpl ? 'Lưu mẫu' : 'Thêm mẫu'}</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.primary} disabled={pending} missing={[!ok]} onClick={save}>{tpl ? 'Lưu mẫu' : 'Thêm mẫu'}</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -280,7 +281,7 @@ export function PostTemplateDialog({ tpl, today }: { tpl: JournalTemplateRow; to
           <p className={cn('tabular-nums', dr !== cr && 'text-destructive')}>Nợ {money(dr)} · Có {money(cr)}</p>
         </div>
         {note}
-        <DialogFooter><button className={ui.primary} disabled={pending || dr === 0n || dr !== cr} onClick={() => go(() => postTemplate(tpl.id, { date, amounts: amounts.map((a) => a || '0') }), () => setOpen(false))}>Ghi sổ</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.primary} disabled={pending} blocked={(dr === 0n && 'Chưa nhập số tiền.') || (dr !== cr && 'Tổng Nợ và tổng Có chưa bằng nhau.')} onClick={() => go(() => postTemplate(tpl.id, { date, amounts: amounts.map((a) => a || '0') }), () => setOpen(false))}>Ghi sổ</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -324,7 +325,7 @@ export function RuleDialog({ props, rule }: { props: Property[]; rule?: Allocati
           {rule && <label className="flex items-center gap-2"><input type="checkbox" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Đang dùng</label>}
         </fieldset>
         {note}
-        <DialogFooter><button className={ui.primary} disabled={!ok || pending} onClick={save}>{rule ? 'Lưu quy tắc' : 'Thêm quy tắc'}</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.primary} disabled={pending} missing={[!ok]} onClick={save}>{rule ? 'Lưu quy tắc' : 'Thêm quy tắc'}</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );

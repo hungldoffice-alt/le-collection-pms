@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import { fmtDate } from '@lc/shared';
@@ -51,10 +52,9 @@ export default async function LocalPurchasesPage(
       <Link href={`/inventory?property=${pid}`} className="inline-flex h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Kho và mua hàng</Link>
       <PageHeader title="Mua không hoá đơn" description={`Hải sản, rau quả mua trực tiếp của người sản xuất, đánh bắt. Đủ người bán, chứng từ trả tiền và ảnh nhận hàng thì mới nhập kho. Mua của cùng người bán trong ngày từ ${vnd(list.threshold)} đ phải chuyển khoản mới được trừ khi tính thuế.`} />
       {mine.length > 1 && (
-        <form className="flex items-center gap-2 text-sm">
-          <select name="property" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-          <button className={ui.ghost}>Xem</button>
-        </form>
+        <FilterForm className="flex items-center gap-2 text-sm">
+          <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
+        </FilterForm>
       )}
       {canRecord && <LocalPurchaseForm key={pid} pid={pid} warehouses={warehouses.filter((w) => w.isActive)} items={items.filter((i) => i.isActive)} businessDate={bd} threshold={list.threshold} />}
 
@@ -63,7 +63,7 @@ export default async function LocalPurchasesPage(
         {list.rows.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có lần mua nào.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-muted-foreground"><tr><th className="py-1 pr-3">Số phiếu</th><th className="pr-3">Người bán</th><th className="pr-3">Hàng</th><th className="pr-3 text-right">Tiền (đ)</th><th className="pr-3">Chứng từ trả tiền</th><th className="pr-3">Ảnh</th><th /></tr></thead>
+              <thead className="text-left text-muted-foreground"><tr><th className="py-1 pr-3">Số phiếu</th><th className="pr-3">Người bán</th><th className="pr-3">Hàng</th><th className="pr-3 text-right">Tiền (đ)</th><th className="pr-3">Chứng từ trả tiền</th><th className="pr-3">Ảnh</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>
                 {list.rows.map((r) => (
                   <tr key={r.id} className={cn('border-t border-border align-top', r.status === 'VOIDED' && 'text-muted-foreground line-through')}>
@@ -86,12 +86,11 @@ export default async function LocalPurchasesPage(
         <section className="space-y-3">
           <h2 className="font-medium">Bảng kê 02/TNDN</h2>
           <p className="text-sm text-muted-foreground">Bảng kê thu mua hàng hoá, dịch vụ mua vào không có hoá đơn theo mẫu 02/TNDN (Thông tư 20/2026/TT-BTC), lập theo tháng cho từng pháp nhân. Xem bảng kê có đủ số căn cước người bán nên được ghi nhật ký.</p>
-          <form className="flex flex-wrap items-center gap-2 text-sm">
+          <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
             <input type="hidden" name="property" value={pid} />
             <select name="org" aria-label="Đơn vị" defaultValue={org} className={cn(ui.input, 'w-64')}>{entities.map((e) => <option key={e.org} value={e.org}>{e.name}</option>)}</select>
             <input name="month" defaultValue={month} pattern="\d{4}-\d{2}" aria-label="Tháng (YYYY-MM)" className={cn(ui.input, 'w-28')} />
-            <button className={ui.ghost}>Xem</button>
-          </form>
+          </FilterForm>
           {tndnErr && <Alert variant="destructive" title="Không tải được">{tndnErr}</Alert>}
           {tndn && (
             <>

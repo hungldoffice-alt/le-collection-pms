@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import { fmtDateTime } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import Link from 'next/link';
@@ -112,16 +113,15 @@ export default async function InvoicesPage(
 
       {tab === 'issued' && (
         <>
-          <form className="flex flex-wrap items-end gap-2" action="/invoices">
+          <FilterForm className="flex flex-wrap items-end gap-2">
             <input type="hidden" name="property" value={pid} />
             <input type="hidden" name="tab" value="issued" />
             <label className="grid gap-1 text-sm">Từ ngày<DateInput name="from" defaultValue={from} className="h-11 rounded-md border border-input bg-card px-2" /></label>
             <label className="grid gap-1 text-sm">Đến ngày<DateInput name="to" defaultValue={to} className="h-11 rounded-md border border-input bg-card px-2" /></label>
-            <Button variant="outline" className="h-10">Xem</Button>
             {isFinance && (
               <ExportButtons href={`/invoices/export.csv?property=${pid}&from=${from}&to=${to}`} csv />
             )}
-          </form>
+          </FilterForm>
           <div className="flex flex-wrap gap-2">
             {[undefined, ...STATUSES].map((st) => (
               <Link

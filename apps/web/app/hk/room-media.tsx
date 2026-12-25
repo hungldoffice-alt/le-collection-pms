@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useEffect, useState, useTransition } from 'react';
 import { Play, Plus, Trash2 } from 'lucide-react';
 import { fmtDateTime, ROOM_DEFECT_CATEGORIES, ROOM_DEFECT_CATEGORY_LABEL, ROOM_DEFECT_SEVERITIES, ROOM_DEFECT_SEVERITY_LABEL, ROOM_LOCATIONS, type RoomDefectCategory, type RoomDefectSeverity } from '@lc/shared';
@@ -126,9 +127,9 @@ export function RoomCheckSheet({ room, propertyId, onClose, onSaved, thenLabel }
         {err && <p className="text-sm text-destructive">{err}</p>}
         <DialogFooter>
           <button type="button" className={ui.ghost} disabled={pending} onClick={onClose}>Bỏ</button>
-          <button type="button" className={ui.primary} disabled={pending || busy || !ids.length || !issuesOk} onClick={save}>
+          <GuardButton type="button" className={ui.primary} disabled={pending || busy || !issuesOk} blocked={(!ids.length && 'Chưa chọn mục nào.')} onClick={save}>
             {busy ? 'Đang gửi ảnh…' : thenLabel ? `Lưu và ${thenLabel.toLowerCase()}` : 'Lưu kiểm tra'}
-          </button>
+          </GuardButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -163,7 +164,7 @@ export function DefectSheet({ room, propertyId, onClose, onSaved }: { room: Room
         {err && <p className="text-sm text-destructive">{err}</p>}
         <DialogFooter>
           <button type="button" className={ui.ghost} disabled={pending} onClick={onClose}>Bỏ</button>
-          <button type="button" className={ui.primary} disabled={pending || busy || !ok} onClick={save}>{busy ? 'Đang gửi ảnh…' : 'Báo lỗi'}</button>
+          <GuardButton type="button" className={ui.primary} disabled={pending || busy} missing={[!ok]} onClick={save}>{busy ? 'Đang gửi ảnh…' : 'Báo lỗi'}</GuardButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { DISRUPTION_KIND_LABEL, DISRUPTION_KINDS, type DisruptionKindCode } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
@@ -40,7 +41,7 @@ export function AdvisoryForm({ pid, events, today }: { pid: string; events: Ev[]
         {f.kind === 'GRID_OUTAGE' && <label className="block text-xs text-muted-foreground">Số giờ mất điện<input className={ui.input} inputMode="decimal" value={f.outageHours} onChange={(e) => setF({ ...f, outageHours: e.target.value.replace(',', '.') })} /></label>}
         {events.length > 0 && <label className="block text-xs text-muted-foreground">Sự kiện bất khả kháng<select className={ui.input} value={f.ev} onChange={(e) => setF({ ...f, ev: e.target.value })}><option value="">(chưa gắn)</option>{events.map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}</select></label>}
       </div>
-      <button className={ui.primary} disabled={pending || !ok} onClick={save}>Ghi bản tin</button>
+      <GuardButton className={ui.primary} disabled={pending} missing={[!ok]} onClick={save}>Ghi bản tin</GuardButton>
       {msg && <p role="status" className="text-sm text-muted-foreground">{msg}</p>}
     </div>
   );

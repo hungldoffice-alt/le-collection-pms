@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { RISK_DOMAIN_LABEL, RISK_DOMAINS, RISK_ENTRY_STATUS_LABEL, RISK_ENTRY_STATUSES, riskLevel, riskScore, RISK_LEVEL_LABEL, type RiskDomain, type RiskEntryStatus } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
@@ -55,7 +56,7 @@ export function RiskForm({ properties, chainEditable, today }: { properties: { i
         <label className="block">Hạn rà soát<div className="w-36"><DateInput className={cn(ui.input, 'mt-1')} value={due} min={today} onChange={(e) => setDue(e.target.value)} /></div></label>
       </div>
       <textarea className={cn(ui.input, 'h-auto min-h-16 w-full py-2')} value={mitigation} onChange={(e) => setMitigation(e.target.value)} maxLength={2000} placeholder="Biện pháp giảm thiểu (ít nhất 10 ký tự)" aria-label="Biện pháp giảm thiểu (ít nhất 10 ký tự)" />
-      <button className={ui.primary} disabled={busy || !ready} onClick={() => go(() => createRisk({ title: title.trim(), domain, propertyId: pid || undefined, likelihood: l, impact: i, owner: owner.trim(), mitigation: mitigation.trim(), reviewDue: due }), 'Đã ghi vào sổ rủi ro', () => { setTitle(''); setOwner(''); setMitigation(''); setDue(''); })}>Ghi rủi ro</button>
+      <GuardButton className={ui.primary} disabled={busy} missing={[!ready]} onClick={() => go(() => createRisk({ title: title.trim(), domain, propertyId: pid || undefined, likelihood: l, impact: i, owner: owner.trim(), mitigation: mitigation.trim(), reviewDue: due }), 'Đã ghi vào sổ rủi ro', () => { setTitle(''); setOwner(''); setMitigation(''); setDue(''); })}>Ghi rủi ro</GuardButton>
       {node}
     </div>
   );
@@ -81,10 +82,10 @@ export function RiskReview({ e, today }: { e: RiskEntry; today: string }) {
       </div>
       <input className={cn(ui.input, 'w-full')} value={note} onChange={(ev) => setNote(ev.target.value)} maxLength={2000} placeholder="Nhận xét rà soát (ít nhất 5 ký tự)" aria-label="Nhận xét rà soát (ít nhất 5 ký tự)" />
       <div className="flex gap-2">
-        <button className={ui.small} disabled={busy || note.trim().length < 5} onClick={async () => {
+        <GuardButton className={ui.small} disabled={busy} missing={[note.trim().length < 5 && 'ghi chú (ít nhất 5 ký tự)']} onClick={async () => {
           if (status === 'CLOSED' && !(await ask({ action: 'gov.risk_close', subject: `${e.code} ${e.title}`, details: ['Rủi ro đã đóng không rà soát lại được, cần thì ghi rủi ro mới'] }))) return;
           go(() => reviewRisk(e.id, { likelihood: l, impact: i, status, note: note.trim(), reviewDue: status !== 'CLOSED' && due ? due : undefined }), status === 'CLOSED' ? 'Đã đóng rủi ro' : 'Đã ghi rà soát', () => setOpen(false));
-        }}>Ghi rà soát</button>
+        }}>Ghi rà soát</GuardButton>
         <button className={ui.ghost} onClick={() => setOpen(false)}>Bỏ</button>
       </div>
       {node}

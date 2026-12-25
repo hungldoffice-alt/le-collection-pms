@@ -12,6 +12,9 @@ const PAGES = [
   '/kitchen',
   '/messages', '/mice', '/mice/tasks', '/night-audit', '/overbook', '/upsell', '/payroll', '/rates', '/reports', '/requests', '/reservations', '/reservations/new', '/residence', '/revenue', '/revenue/yield', '/revenue/parity', '/revenue/channels', '/revenue/channel-mix', '/revenue/segment-margin', '/sales', '/sc', '/spa',
   '/tape-chart', '/guest-inbox', '/prearrival', '/winback', '/hse', '/freight',
+  '/accounting/deposit-ledger', '/admin/config', '/transfers/fleet',
+  // Trước đây các trang này tự chọn cơ sở bằng ?p=; nay cùng tham số property và theo thanh trên (rà giao diện 26/12, C1)
+  '/accounting/journal-export', '/hr/labor-forecast', '/maintenance', '/maintenance/spares', '/marketing', '/production/energy', '/revenue/compset',
 ];
 const SET = new Set(PAGES);
 

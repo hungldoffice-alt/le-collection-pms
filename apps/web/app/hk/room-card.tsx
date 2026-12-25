@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useRouter } from 'next/navigation';
 import { LOCK_FAULT_LABEL, type LockFaultKind } from '@lc/shared';
 import { useEffect, useState, useTransition } from 'react';
@@ -154,7 +155,7 @@ export function RoomCard({ r, canInspect, propertyId, canLost, canCheck = false,
             <label className="block space-y-1 text-sm">Cất ở đâu<input className={ui.input} value={lost.at} onChange={(e) => setLost((l) => ({ ...l, at: e.target.value }))} placeholder="Tủ đồ thất lạc buồng phòng" maxLength={100} /></label>
             <div className="flex gap-2">
               <button className={cn(buttonVariants({ variant: 'outline', size: 'touch' }), 'flex-1')} onClick={() => setLost({ open: false, desc: '', at: '' })}>Bỏ</button>
-              <button className={cn(buttonVariants({ size: 'touch' }), 'flex-1')} disabled={pending || lost.desc.trim().length < 3} onClick={() => act(() => reportLost(propertyId, r.number, lost.desc.trim(), lost.at.trim() || undefined), () => setLost({ open: false, desc: '', at: '' }))}>Ghi sổ</button>
+              <GuardButton className={cn(buttonVariants({ size: 'touch' }), 'flex-1')} disabled={pending} missing={[lost.desc.trim().length < 3 && 'mô tả (ít nhất 3 ký tự)']} onClick={() => act(() => reportLost(propertyId, r.number, lost.desc.trim(), lost.at.trim() || undefined), () => setLost({ open: false, desc: '', at: '' }))}>Ghi sổ</GuardButton>
             </div>
           </div>
         ) : (
@@ -168,7 +169,7 @@ export function RoomCard({ r, canInspect, propertyId, canLost, canCheck = false,
             <label className="block space-y-1 text-sm">Dấu hiệu thấy trong phòng<input className={ui.input} value={used.note} onChange={(e) => setUsed((u) => ({ ...u, note: e.target.value }))} placeholder="Ví dụ: giường đã nằm, 2 khăn tắm ướt, có rác" maxLength={500} /></label>
             <div className="flex gap-2">
               <button className={cn(buttonVariants({ variant: 'outline', size: 'touch' }), 'flex-1')} onClick={() => setUsed({ open: false, note: '', sent: false })}>Bỏ</button>
-              <button className={cn(buttonVariants({ size: 'touch' }), 'flex-1')} disabled={pending || used.note.trim().length < 10} onClick={() => act(() => reportFoundUsed(r.id, used.note.trim()), () => setUsed({ open: false, note: '', sent: true }))}>Báo quản lý</button>
+              <GuardButton className={cn(buttonVariants({ size: 'touch' }), 'flex-1')} disabled={pending} missing={[used.note.trim().length < 10 && 'ghi chú (ít nhất 10 ký tự)']} onClick={() => act(() => reportFoundUsed(r.id, used.note.trim()), () => setUsed({ open: false, note: '', sent: true }))}>Báo quản lý</GuardButton>
             </div>
           </div>
         ) : (

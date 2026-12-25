@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
@@ -87,7 +88,7 @@ export function NewUserDialog({ positions, props }: { positions: PositionRow[]; 
           <PositionRows rows={rows} setRows={setRows} positions={positions} props={props} />
         </div>
         {note}
-        <DialogFooter><button className={ui.primary} disabled={pending || !ok} onClick={() => go(() => createUser({ ...f, fullName: f.fullName.trim(), positions: valid }), () => { setOpen(false); setF(blank); })}>Tạo tài khoản</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.primary} disabled={pending} missing={[!ok]} onClick={() => go(() => createUser({ ...f, fullName: f.fullName.trim(), positions: valid }), () => { setOpen(false); setF(blank); })}>Tạo tài khoản</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -138,9 +139,9 @@ export function UserDialog({ user, positions, props, employees = [] }: { user: U
           <EmployeeLink user={user} employees={employees} props={props} empId={empId} setEmpId={setEmpId} pending={pending} save={(id, label) => go(() => linkEmployee(user.id, id, label), () => setMsg(id ? `Đã gắn với nhân viên ${label}.` : 'Đã bỏ gắn nhân viên.'))} />
           <section className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
             <label className="space-y-1">Họ tên<input className={ui.input} value={fullName} onChange={(e) => setFullName(e.target.value)} /></label>
-            <button className={ui.ghost} disabled={pending || fullName.trim().length < 2} onClick={() => go(() => updateUser(user.id, { fullName: fullName.trim() }), () => setMsg('Đã đổi họ tên.'))}>Lưu họ tên</button>
+            <GuardButton className={ui.ghost} disabled={pending} missing={[fullName.trim().length < 2 && 'họ tên (ít nhất 2 ký tự)']} onClick={() => go(() => updateUser(user.id, { fullName: fullName.trim() }), () => setMsg('Đã đổi họ tên.'))}>Lưu họ tên</GuardButton>
             <label className="space-y-1">Đặt lại mật khẩu<input type="password" className={ui.input} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" placeholder="Từ 8 ký tự" /></label>
-            <button className={ui.ghost} disabled={pending || password.length < 8} onClick={() => go(() => updateUser(user.id, { password }), () => { setPassword(''); setMsg('Đã đặt lại mật khẩu. Bàn giao trực tiếp cho người dùng.'); })}>Đặt lại</button>
+            <GuardButton className={ui.ghost} disabled={pending} missing={[password.length < 8 && 'mật khẩu (ít nhất 8 ký tự)']} onClick={() => go(() => updateUser(user.id, { password }), () => { setPassword(''); setMsg('Đã đặt lại mật khẩu. Bàn giao trực tiếp cho người dùng.'); })}>Đặt lại</GuardButton>
           </section>
           <section className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
             {user.isActive ? (
@@ -254,7 +255,7 @@ export function PositionDialog({ cat, position, trigger }: { cat: PermCatalog; p
                 </label>
               ))}
             </div>
-            <button type="button" className={ui.small} onClick={fromRoles} disabled={!f.roles.length}>Lấy quyền mặc định của các vai trò đã chọn</button>
+            <GuardButton type="button" className={ui.small} onClick={fromRoles} blocked={(!f.roles.length && 'Chưa chọn mục nào.')}>Lấy quyền mặc định của các vai trò đã chọn</GuardButton>
           </fieldset>
           {cat.modules.map((m) => {
             const perms = cat.permissions.filter((p) => p.module === m.key);
@@ -279,7 +280,7 @@ export function PositionDialog({ cat, position, trigger }: { cat: PermCatalog; p
           <label className="flex items-center gap-2"><input type="checkbox" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} />Đang dùng (bỏ chọn: tài khoản giữ chức danh này mất quyền của nó)</label>
         </div>
         {note}
-        <DialogFooter><button className={ui.primary} disabled={pending || !ok} onClick={submit}>{position ? 'Lưu chức danh' : 'Thêm chức danh'}</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.primary} disabled={pending} missing={[!ok]} onClick={submit}>{position ? 'Lưu chức danh' : 'Thêm chức danh'}</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );

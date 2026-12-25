@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { fmtDate, SPA_TIP_METHOD_LABEL, type SpaTipMethod } from '@lc/shared';
 import { vnd, type Me, type Property } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
@@ -41,18 +42,17 @@ export default async function SpaStatementPage(
   return (
     <div className="max-w-6xl space-y-5">
       <PageHeader title="Bảng kê hoa hồng spa" description="Từng lịch đã hoàn tất của mỗi kỹ thuật viên: giá khách trả, hoa hồng đã ghi nhận và tip khách đưa. Tip là tiền của kỹ thuật viên, không phải doanh thu spa và không vào folio." />
-      <form method="get" className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
-        <select name="property" aria-label="Cơ sở" defaultValue={pid} className={ui.input}>
+      <FilterForm className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
+        <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className={ui.input}>
           {spas.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
+        </select></PropertyGate>
         <DateInput name="from" aria-label="Từ ngày" defaultValue={from} className={ui.input} />
         <DateInput name="to" aria-label="Đến ngày" defaultValue={to} className={ui.input} />
         <select name="therapistId" aria-label="Kỹ thuật viên" defaultValue={tid} className={ui.input}>
           <option value="">Mọi kỹ thuật viên</option>
           {therapists.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
-        <button className={ui.primary}>Xem</button>
-      </form>
+      </FilterForm>
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4 text-sm">
         <span>{fmtDate(from)} – {fmtDate(to)} · {st.totals.count} lịch · hoa hồng <b>{vnd(st.totals.commission)} ₫</b> · tip <b>{vnd(st.totals.tips)} ₫</b> · phải trả <b>{vnd(st.totals.payable)} ₫</b></span>

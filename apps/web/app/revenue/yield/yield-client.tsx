@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { DateInput } from '@/components/pms/date-input';
 import { ui } from '@/lib/ui';
@@ -39,7 +40,7 @@ export function YieldRuleForm({ pid, types }: { pid: string; types: RT[] }) {
       </div>
       <p className="text-xs text-muted-foreground">Số âm là giảm giá: chỉ được đặt cho một hạng phòng đã có giá sàn, giá sau giảm không thấp hơn giá sàn. Đến dưới 101% nghĩa là tới khi kín phòng.</p>
       <div className="flex items-center gap-2">
-        <button className={ui.primary} disabled={busy || f.name.trim().length < 2} onClick={submit}>Thêm quy tắc</button>
+        <GuardButton className={ui.primary} disabled={busy} missing={[f.name.trim().length < 2 && 'tên (ít nhất 2 ký tự)']} onClick={submit}>Thêm quy tắc</GuardButton>
         {msg && <span className="text-sm text-muted-foreground">{msg}</span>}
       </div>
     </div>
@@ -70,7 +71,7 @@ export function RateLockForm({ pid, types }: { pid: string; types: RT[] }) {
         <label className="text-xs">Lý do<input className={ui.input} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="Giá hợp đồng đoàn, sự kiện" /></label>
       </div>
       <div className="flex items-center gap-2">
-        <button className={ui.primary} disabled={busy || !f.fromDate || !f.toDate || f.reason.trim().length < 5} onClick={() => go(() => createRateLock(pid, { ...f, roomTypeId: f.roomTypeId || null }), 'Đã khoá giá', () => setF({ ...f, reason: '' }))}>Khoá giá</button>
+        <GuardButton className={ui.primary} disabled={busy || !f.fromDate || !f.toDate} missing={[f.reason.trim().length < 5 && 'lý do (ít nhất 5 ký tự)']} onClick={() => go(() => createRateLock(pid, { ...f, roomTypeId: f.roomTypeId || null }), 'Đã khoá giá', () => setF({ ...f, reason: '' }))}>Khoá giá</GuardButton>
         {msg && <span className="text-sm text-muted-foreground">{msg}</span>}
       </div>
     </div>

@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useConfirm } from '@/components/pms/confirm';
@@ -66,10 +67,10 @@ export function PauseAllButton({ count }: { count: number }) {
   return (
     <span className="flex items-center gap-2">
       {err && <span role="alert" className="text-sm text-destructive">{err}</span>}
-      <button
+      <GuardButton
         type="button"
         className={ui.danger}
-        disabled={pending || count === 0}
+        disabled={pending} blocked={(count === 0 && 'Chưa chọn mục nào.')}
         onClick={async () => {
           if (!(await ask({ action: 'ai.pause_all', subject: `${count} cơ sở đang bật AI`, details: ['Tắt ngay mọi tính năng AI ở các cơ sở anh chị quản lý. Bật lại từng cơ sở sau khi kiểm tra.'] }))) return;
           start(async () => {
@@ -80,7 +81,7 @@ export function PauseAllButton({ count }: { count: number }) {
         }}
       >
         Tắt AI mọi cơ sở
-      </button>
+      </GuardButton>
     </span>
   );
 }

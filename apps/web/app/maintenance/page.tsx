@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { fmtDate, fmtDateTime } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -10,12 +11,12 @@ import { WO_KIND_LABEL, WO_STATUS_LABEL, type HealthRow, type WorkOrderRow } fro
 type AssetLite = { id: string; code: string; name: string; status: string; isCritical?: boolean };
 
 /** Phase 98: điểm sức khoẻ thiết bị trọng yếu và phiếu công việc kỹ thuật */
-export default async function MaintenancePage(props0: { searchParams: Promise<{ p?: string; all?: string }> }) {
+export default async function MaintenancePage(props0: { searchParams: Promise<{ p?: string; property?: string; all?: string }> }) {
   const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'HK.MAINT', p.id));
   if (!mine.length) return <EmptyState title="Chỉ kỹ thuật, buồng phòng và quản lý dùng trang bảo trì thiết bị" />;
-  const pid = mine.find((p) => p.id === searchParams.p)?.id ?? mine[0].id;
+  const pid = mine.find((p) => p.id === (searchParams.property ?? searchParams.p))?.id ?? mine[0].id;
   const canAsset = hasPermAt(me, 'FA.ASSET', pid);
   const isManager = me.roles.some((r) => r.role === 'ADMIN' || (r.role === 'MANAGER' && (r.propertyId === null || r.propertyId === pid)));
   const [health, orders, assets] = await Promise.all([
@@ -28,15 +29,14 @@ export default async function MaintenancePage(props0: { searchParams: Promise<{ 
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader title="Bảo trì thiết bị" description="Điểm sức khoẻ 0-100 của chiller, máy phát, máy giặt công nghiệp, lọc RO… tính từ tuổi thiết bị, hạn bảo dưỡng và số lần hỏng 90 ngày. Dưới 60 điểm hệ thống tự mở phiếu kiểm tra phòng ngừa." />
-      <form className="flex flex-wrap items-center gap-2 text-sm">
-        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
+        <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
         <label className="flex items-center gap-1"><input type="checkbox" name="all" value="1" defaultChecked={!!searchParams.all} /> Cả phiếu đã đóng</label>
-        <button className="rounded-md border border-border px-2 py-1">Xem</button>
         {isManager && <ScanButton pid={pid} />}
-        <a href={`/maintenance/spares?p=${pid}`} className="text-primary underline-offset-2 hover:underline">Phụ tùng thiết yếu, bảo hành</a>
+        <a href={`/maintenance/spares?property=${pid}`} className="text-primary underline-offset-2 hover:underline">Phụ tùng thiết yếu, bảo hành</a>
         <a href={`/maintenance/environment?property=${pid}`} className="text-primary underline-offset-2 hover:underline">Nước thải, chất thải nguy hại</a>
         <a href={`/maintenance/locks?property=${pid}`} className="text-primary underline-offset-2 hover:underline">Khoá cửa thông minh</a>
-      </form>
+      </FilterForm>
       <section className="space-y-2">
         <h2 className="font-medium">Sức khoẻ thiết bị trọng yếu</h2>
         {health.length ? (

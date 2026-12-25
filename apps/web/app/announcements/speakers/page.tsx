@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { headers } from 'next/headers';
 import { fmtDateTime } from '@lc/shared';
@@ -28,10 +29,9 @@ export default async function SpeakersPage(props0: { searchParams: Promise<{ pro
         actions={<Link href={`/announcements?property=${pid}`} className="text-sm font-medium text-primary underline-offset-2 hover:underline">Phát thông báo</Link>}
       />
       {mine.length > 1 && (
-        <form className="flex flex-wrap items-center gap-2 text-sm">
-          <select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-          <button className="rounded-md border border-border px-2 py-1">Xem</button>
-        </form>
+        <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
+          <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
+        </FilterForm>
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">

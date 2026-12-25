@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { RECALL_CLASS_LABEL, RECALL_CLASSES, RECALL_LINE_STATUS_LABEL, RECALL_LINE_STATUSES, TREATMENT_SHIFT_LABEL, TREATMENT_SHIFTS, treatmentIssues, type RecallClass, type RecallLineStatus, type TreatmentShift } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
@@ -50,7 +51,7 @@ export function TreatmentLogForm({ pid, today, limits, operator }: { pid: string
       <input className={cn(ui.input, 'w-full')} placeholder="Ghi chú (thay lõi lọc, xả rửa màng…)" aria-label="Ghi chú (thay lõi lọc, xả rửa màng…)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
       {issues.length > 0 && <p className="text-xs text-destructive">Chưa đạt: {issues.join('; ')}. Ca này vẫn được ghi nhưng không dùng để kết luận lô đạt.</p>}
       <div className="flex items-center gap-3">
-        <button className={ui.primary} disabled={busy || !filled} onClick={() => go(() => addTreatmentLog(pid, { logDate, shift, operator: op.trim(), roFeedTds: Number(feed), roPermeateTds: Number(perm), roPressureBar: pressure || undefined, uvOk, uvLampHours: lamp === '' ? undefined : Number(lamp), ozonePpm: ozone, note: note.trim() || undefined }), 'Đã ghi nhật ký ca', () => { setFeed(''); setPerm(''); setPressure(''); setOzone(''); setNote(''); })}>Ghi nhật ký</button>
+        <GuardButton className={ui.primary} disabled={busy} missing={[!filled]} onClick={() => go(() => addTreatmentLog(pid, { logDate, shift, operator: op.trim(), roFeedTds: Number(feed), roPermeateTds: Number(perm), roPressureBar: pressure || undefined, uvOk, uvLampHours: lamp === '' ? undefined : Number(lamp), ozonePpm: ozone, note: note.trim() || undefined }), 'Đã ghi nhật ký ca', () => { setFeed(''); setPerm(''); setPressure(''); setOzone(''); setNote(''); })}>Ghi nhật ký</GuardButton>
         <span className="text-xs text-muted-foreground">Ngưỡng: TDS sau RO ≤ {limits.roPermeateTdsMax} ppm, khử ≥ {limits.roRejectionMinPct}%, ozone {limits.ozoneMin}–{limits.ozoneMax} mg/L, đèn UV ≤ {limits.uvLampHoursMax.toLocaleString('vi-VN')} giờ</span>
       </div>
       {node}
@@ -106,10 +107,10 @@ export function CloseRecall({ pid, id, recallNo }: { pid: string; id: string; re
     <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-2">
         <input className={cn(ui.input, 'w-72')} placeholder="Kết luận đợt thu hồi (nguyên nhân, xử lý)" aria-label="Kết luận đợt thu hồi (nguyên nhân, xử lý)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
-        <button className={ui.small} disabled={busy || note.trim().length < 5} onClick={async () => {
+        <GuardButton className={ui.small} disabled={busy} missing={[note.trim().length < 5 && 'ghi chú (ít nhất 5 ký tự)']} onClick={async () => {
           if (!(await ask({ action: 'iv.recall_close', subject: recallNo, details: ['Sau khi đóng không sửa được kết quả từng nơi nhận'] }))) return;
           go(() => closeRecall(pid, id, note.trim()), 'Đã đóng đợt thu hồi');
-        }}>Đóng đợt thu hồi</button>
+        }}>Đóng đợt thu hồi</GuardButton>
       </div>
       {node}
     </div>

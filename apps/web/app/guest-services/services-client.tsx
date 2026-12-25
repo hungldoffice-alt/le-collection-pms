@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { LOST_ALWAYS_HIGH_VALUE, LOST_CATEGORIES, LOST_CATEGORY_LABEL, LOST_DISPOSAL_LABEL, LOST_DISPOSAL_METHODS, LOST_ID_TYPE_LABEL, LOST_ID_TYPES, LOST_PHOTO_STAGE_LABEL, LOST_PHOTO_STAGES, type LostCategoryCode } from '@lc/shared';
@@ -75,7 +76,7 @@ export function LostForm({ propertyId }: { propertyId: string }) {
       <input className={ui.input} placeholder="Cất ở đâu (VD: Tủ lễ tân ngăn 2)" value={f.storedAt} onChange={(e) => setF({ ...f, storedAt: e.target.value })} aria-label="Nơi cất" />
       <input className={ui.input} placeholder="Khách có thể là chủ (nếu biết)" value={f.guestName} onChange={(e) => setF({ ...f, guestName: e.target.value })} aria-label="Khách có thể là chủ" />
       <p className="text-2xs text-muted-foreground">Có số phòng thì hệ thống tự tra khách đang ở hoặc khách trả phòng gần nhất.</p>
-      <button className={cn(ui.primary, 'w-full')} disabled={pending || f.description.trim().length < 3 || f.location.trim().length < 2} onClick={() => act(() => createLost({ propertyId, location: f.location.trim(), description: f.description.trim(), roomNumber: t(f.roomNumber), storedAt: t(f.storedAt), guestName: t(f.guestName), category: f.category, estimatedValue: t(f.estimatedValue) }), 'Đã ghi sổ', () => setF(empty))}>Ghi sổ</button>
+      <GuardButton className={cn(ui.primary, 'w-full')} disabled={pending} missing={[f.description.trim().length < 3 && 'mô tả (ít nhất 3 ký tự)', f.location.trim().length < 2 && 'vị trí (ít nhất 2 ký tự)']} onClick={() => act(() => createLost({ propertyId, location: f.location.trim(), description: f.description.trim(), roomNumber: t(f.roomNumber), storedAt: t(f.storedAt), guestName: t(f.guestName), category: f.category, estimatedValue: t(f.estimatedValue) }), 'Đã ghi sổ', () => setF(empty))}>Ghi sổ</GuardButton>
       {note}
     </div>
   );
@@ -161,7 +162,7 @@ function MoveForm({ item, act, pending }: { item: LostLite; act: Act; pending: b
     <div className="space-y-2">
       <input className={ui.input} placeholder="Nơi cất mới" value={f.storedAt} onChange={(e) => setF({ ...f, storedAt: e.target.value })} aria-label="Nơi cất mới" />
       <input className={ui.input} placeholder="Ghi chú (người nhận giữ, lý do chuyển)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} aria-label="Ghi chú chuyển chỗ" />
-      <button className={ui.primary} disabled={pending || f.storedAt.trim().length < 2} onClick={() => act(() => moveLost(item.id, { storedAt: f.storedAt.trim(), note: f.note.trim() || undefined }), 'Đã ghi chuyển chỗ')}>Lưu</button>
+      <GuardButton className={ui.primary} disabled={pending} missing={[f.storedAt.trim().length < 2 && 'nơi cất giữ (ít nhất 2 ký tự)']} onClick={() => act(() => moveLost(item.id, { storedAt: f.storedAt.trim(), note: f.note.trim() || undefined }), 'Đã ghi chuyển chỗ')}>Lưu</GuardButton>
     </div>
   );
 }
@@ -175,7 +176,7 @@ function SealForm({ item, act, pending }: { item: LostLite; act: Act; pending: b
         <input className={ui.input} placeholder="Két" value={f.storedAt} onChange={(e) => setF({ ...f, storedAt: e.target.value })} aria-label="Két" />
       </div>
       {item.highValue && <p className="text-2xs text-muted-foreground">Cần có ảnh lúc tìm thấy trước khi niêm phong.</p>}
-      <button className={ui.primary} disabled={pending || !/^[A-Za-z0-9-]{3,30}$/.test(f.sealNo) || f.storedAt.trim().length < 2} onClick={() => act(() => sealLost(item.id, { sealNo: f.sealNo, storedAt: f.storedAt.trim() }), 'Đã niêm phong')}>Niêm phong</button>
+      <GuardButton className={ui.primary} disabled={pending || !/^[A-Za-z0-9-]{3,30}$/.test(f.sealNo)} missing={[f.storedAt.trim().length < 2 && 'nơi cất giữ (ít nhất 2 ký tự)']} onClick={() => act(() => sealLost(item.id, { sealNo: f.sealNo, storedAt: f.storedAt.trim() }), 'Đã niêm phong')}>Niêm phong</GuardButton>
     </div>
   );
 }
@@ -189,7 +190,7 @@ function NoteForm({ item, act, pending }: { item: LostLite; act: Act; pending: b
         <option value="note">Ghi chú khác</option>
       </select>
       <input className={ui.input} placeholder="Nội dung (người hỏi, kênh liên hệ, hẹn nhận…)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} aria-label="Nội dung" />
-      <button className={ui.primary} disabled={pending || f.note.trim().length < 5} onClick={() => act(() => noteLost(item.id, f.kind, f.note.trim()), 'Đã ghi')}>Ghi</button>
+      <GuardButton className={ui.primary} disabled={pending} missing={[f.note.trim().length < 5 && 'ghi chú (ít nhất 5 ký tự)']} onClick={() => act(() => noteLost(item.id, f.kind, f.note.trim()), 'Đã ghi')}>Ghi</GuardButton>
     </div>
   );
 }
@@ -220,7 +221,7 @@ function ReleaseForm({ item, act, pending }: { item: LostLite; act: Act; pending
       )}
       <input className={ui.input} placeholder="Ghi chú (đối chiếu mô tả, người giao)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} aria-label="Ghi chú trả đồ" />
       {item.highValue && <p className="text-2xs text-muted-foreground">Đồ giá trị cao: chụp ảnh {ship ? 'biên nhận chuyển phát' : 'biên bản trả có chữ ký người nhận'} trước khi lưu. Chỉ ghi 4 ký tự cuối số giấy tờ, không ghi cả số.</p>}
-      <button className={ui.primary} disabled={pending || f.recipientName.trim().length < 2 || f.note.trim().length < 3} onClick={() => act(() => releaseLost(item.id, { outcome: f.outcome, recipientName: f.recipientName.trim(), note: f.note.trim(), ...(ship ? { carrier: f.carrier.trim(), trackingNo: f.trackingNo } : item.highValue ? { idType: f.idType, idLast4: f.idLast4 } : {}) }), ship ? 'Đã ghi gửi chuyển phát' : 'Đã trả khách')}>Lưu</button>
+      <GuardButton className={ui.primary} disabled={pending || f.recipientName.trim().length < 2} missing={[f.note.trim().length < 3 && 'ghi chú (ít nhất 3 ký tự)']} onClick={() => act(() => releaseLost(item.id, { outcome: f.outcome, recipientName: f.recipientName.trim(), note: f.note.trim(), ...(ship ? { carrier: f.carrier.trim(), trackingNo: f.trackingNo } : item.highValue ? { idType: f.idType, idLast4: f.idLast4 } : {}) }), ship ? 'Đã ghi gửi chuyển phát' : 'Đã trả khách')}>Lưu</GuardButton>
     </div>
   );
 }

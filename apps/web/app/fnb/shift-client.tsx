@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { fmtDate } from '@lc/shared';
 import { useConfirm } from '@/components/pms/confirm';
 import { useRouter } from 'next/navigation';
@@ -98,7 +99,7 @@ export function ShiftBar({ propertyId, outletId, shift, handover = [] }: { prope
               )}
               <label className="text-xs text-muted-foreground">Tiền đầu ca<input className={ui.input} inputMode="numeric" value={amount} onChange={(e) => setAmount(digits(e.target.value))} /></label>
               {err && <Alert variant="destructive">{err}</Alert>}
-              <DialogFooter><button className={ui.primary} disabled={pending || amount === '' || !allAcked} onClick={() => go(() => openShift(propertyId, amount, outletId, handover.length ? [...acked] : undefined), () => setOpen(null))}>{allAcked ? 'Mở ca' : 'Xác nhận đủ việc bàn giao để mở ca'}</button></DialogFooter>
+              <DialogFooter><GuardButton className={ui.primary} disabled={pending || !allAcked} missing={[amount === '' && 'số tiền']} onClick={() => go(() => openShift(propertyId, amount, outletId, handover.length ? [...acked] : undefined), () => setOpen(null))}>{allAcked ? 'Mở ca' : 'Xác nhận đủ việc bàn giao để mở ca'}</GuardButton></DialogFooter>
             </>
           ) : shift ? (
             <>
@@ -115,7 +116,7 @@ export function ShiftBar({ propertyId, outletId, shift, handover = [] }: { prope
               ))}
               <label className="text-xs text-muted-foreground">Ghi chú{amount !== '' && BigInt(amount) !== BigInt(shift.expectedCash) && ' (bắt buộc khi có chênh lệch)'}<input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} /></label>
               {err && <Alert variant="destructive">{err}</Alert>}
-              <DialogFooter><button className={ui.primary} disabled={pending || amount === '' || (BigInt(amount) !== BigInt(shift.expectedCash) && note.trim().length < 10)} onClick={async () => { if (!(await ask({ action: 'pos.shift_close', subject: `Ca thu ngân, tiền mặt đếm được ${money(amount)}`, details: ['Sau khi đóng ca không ghi thêm thanh toán vào ca này được.'] }))) return; go(() => closeShift(shift.id, amount, note.trim() || undefined), (d) => { setOpen(null); setClosed(d as CashierShift); }); }}>Đóng ca</button></DialogFooter>
+              <DialogFooter><GuardButton className={ui.primary} disabled={pending || (BigInt(amount) !== BigInt(shift.expectedCash) && note.trim().length < 10)} missing={[amount === '' && 'số tiền']} onClick={async () => { if (!(await ask({ action: 'pos.shift_close', subject: `Ca thu ngân, tiền mặt đếm được ${money(amount)}`, details: ['Sau khi đóng ca không ghi thêm thanh toán vào ca này được.'] }))) return; go(() => closeShift(shift.id, amount, note.trim() || undefined), (d) => { setOpen(null); setClosed(d as CashierShift); }); }}>Đóng ca</GuardButton></DialogFooter>
             </>
           ) : null}
         </DialogContent>

@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { useConfirm } from '@/components/pms/confirm';
 import { money } from '@/lib/format';
@@ -40,7 +41,7 @@ export function AdjustmentForm({ entityKey, fiscalYear }: { entityKey: string; f
       {f.amount && <p className="text-xs text-muted-foreground">{money(f.amount)} ₫</p>}
       <input className={ui.input} placeholder="Lý do, căn cứ (tối thiểu 10 ký tự)" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} aria-label="Lý do" />
       <div className="flex items-center gap-2">
-        <button className={ui.primary} disabled={busy || !/^[1-9]\d*$/.test(f.amount) || f.reason.trim().length < 10} onClick={() => go(() => addTaxAdjustment({ entityKey, fiscalYear, kind: f.kind, amount: f.amount, reason: f.reason.trim(), ref: f.ref.trim() || undefined }), () => { setF(blank); return 'Đã ghi'; })}>Ghi khoản điều chỉnh</button>
+        <GuardButton className={ui.primary} disabled={busy || !/^[1-9]\d*$/.test(f.amount)} missing={[f.reason.trim().length < 10 && 'lý do (ít nhất 10 ký tự)']} onClick={() => go(() => addTaxAdjustment({ entityKey, fiscalYear, kind: f.kind, amount: f.amount, reason: f.reason.trim(), ref: f.ref.trim() || undefined }), () => { setF(blank); return 'Đã ghi'; })}>Ghi khoản điều chỉnh</GuardButton>
         {note}
       </div>
     </div>

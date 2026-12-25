@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { fmtDate } from '@lc/shared';
 import { vnd, type Me, type Property } from '@/lib/api';
@@ -71,10 +72,9 @@ export default async function AffiliatesPage(
         actions={canPay ? <EvaluateButton propertyId={pid} /> : undefined}
       />
       {mine.length > 1 && (
-        <form className="flex items-center gap-2 text-sm">
-          <select name="property" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-          <button className={ui.ghost}>Xem</button>
-        </form>
+        <FilterForm className="flex items-center gap-2 text-sm">
+          <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
+        </FilterForm>
       )}
 
       <section className="space-y-3">
@@ -85,7 +85,7 @@ export default async function AffiliatesPage(
         {affs.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có cộng tác viên nào dùng được ở cơ sở này.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mã, tên</th><th>Dùng ở</th><th className="text-right">Hoa hồng</th><th className="pl-4">Thuế</th><th className="text-right">Đang chờ</th><th className="text-right">Đủ điều kiện</th><th className="text-right">Đã chi</th><th /></tr></thead>
+              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mã, tên</th><th>Dùng ở</th><th className="text-right">Hoa hồng</th><th className="pl-4">Thuế</th><th className="text-right">Đang chờ</th><th className="text-right">Đủ điều kiện</th><th className="text-right">Đã chi</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>
                 {affs.map((a) => (
                   <tr key={a.id} className={cn('border-t border-border align-top', !a.isActive && 'text-muted-foreground')}>
@@ -120,7 +120,7 @@ export default async function AffiliatesPage(
         {comms.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có hoa hồng nào.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Đặt phòng</th><th>Cộng tác viên</th><th className="text-right">Ước tính</th><th className="text-right">Tiền phòng net</th><th className="text-right">Hoa hồng</th><th>Trạng thái</th><th /></tr></thead>
+              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Đặt phòng</th><th>Cộng tác viên</th><th className="text-right">Ước tính</th><th className="text-right">Tiền phòng net</th><th className="text-right">Hoa hồng</th><th>Trạng thái</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>
                 {comms.map((c) => (
                   <tr key={c.id} className="border-t border-border align-top">
@@ -159,11 +159,10 @@ export default async function AffiliatesPage(
           <div className="flex flex-wrap items-end justify-between gap-3">
             <h2 className="font-semibold">Sổ khấu trừ thuế TNCN tháng {month.slice(5)}/{month.slice(0, 4)}</h2>
             <div className="flex flex-wrap items-center gap-2">
-              <form className="flex items-center gap-2 text-sm" action="/sales/affiliates">
+              <FilterForm className="flex items-center gap-2 text-sm">
                 <input type="hidden" name="property" value={pid} />
                 <input type="month" name="month" defaultValue={month} className={cn(ui.input, 'w-40')} aria-label="Tháng" />
-                <button className={ui.small}>Xem</button>
-              </form>
+              </FilterForm>
               <ExportButtons href={`/sales/affiliates/export?month=${month}&property=${pid}`} csv csvLabel="CSV lập tờ khai 05/KK-TNCN" />
             </div>
           </div>

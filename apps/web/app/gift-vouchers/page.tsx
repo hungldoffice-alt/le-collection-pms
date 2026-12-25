@@ -32,7 +32,7 @@ export default async function GiftVouchersPage(
     <div className="space-y-4">
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/gift-vouchers?property=${id}`} />}
       <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-        <h1 className="text-xl font-semibold">Phiếu quà tặng</h1>
+        <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Phiếu quà tặng</h1>
         <span className="text-sm text-muted-foreground">{data.summary.activeCount} phiếu còn giá trị, tổng số dư {money(data.summary.outstanding)} ₫ (doanh thu chưa thực hiện, TK 3387){!!data.summary.expiredCount && `; ${data.summary.expiredCount} phiếu hết hạn đã ghi thu nhập ${money(data.summary.breakage ?? '0')} ₫`}</span>
       </div>
       {canFin && (
@@ -45,7 +45,7 @@ export default async function GiftVouchersPage(
 
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <section className="min-w-0 space-y-3">
-          <form className="flex flex-wrap gap-2" action="/gift-vouchers">
+          <form className="flex flex-wrap gap-2">
             <input type="hidden" name="property" value={pid} />
             <input name="q" defaultValue={searchParams.q ?? ''} placeholder="Mã phiếu, người mua, người nhận" className="h-11 min-w-0 flex-1 rounded-md border border-input bg-card px-3 text-sm" aria-label="Tìm phiếu" />
             {status && <input type="hidden" name="status" value={status} />}
@@ -59,7 +59,7 @@ export default async function GiftVouchersPage(
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-sm">
               <thead className="bg-muted text-left text-xs text-muted-foreground">
-                <tr><th className="px-3 py-2">Mã phiếu</th><th className="px-3 py-2">Người mua / nhận</th><th className="px-3 py-2 text-right">Mệnh giá</th><th className="px-3 py-2 text-right">Còn lại</th><th className="px-3 py-2">Hạn dùng</th><th className="px-3 py-2">Trạng thái</th><th className="px-3 py-2" /></tr>
+                <tr><th className="px-3 py-2">Mã phiếu</th><th className="px-3 py-2">Người mua / nhận</th><th className="px-3 py-2 text-right">Mệnh giá</th><th className="px-3 py-2 text-right">Còn lại</th><th className="px-3 py-2">Hạn dùng</th><th className="px-3 py-2">Trạng thái</th><th className="px-3 py-2"><span className="sr-only">Thao tác</span></th></tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {data.vouchers.length === 0 && <tr><td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">Chưa có phiếu nào. Bán phiếu ở khung bên phải.</td></tr>}
@@ -98,7 +98,7 @@ async function Breakage({ pid }: { pid: string }) {
         <p className="text-sm text-muted-foreground">Từ {dmy(r.from)} đến {dmy(r.to)}: {r.expired.length} phiếu, {money(r.totalBreakage)} ₫. Kiểm toán đêm ghi tự động sau ngày hết hạn.</p>
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
-            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Mã phiếu</th><th className="px-3 py-2">Hết hạn</th><th className="px-3 py-2 text-right">Ghi thu nhập</th><th className="px-3 py-2">Chứng từ</th><th className="px-3 py-2" /></tr></thead>
+            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Mã phiếu</th><th className="px-3 py-2">Hết hạn</th><th className="px-3 py-2 text-right">Ghi thu nhập</th><th className="px-3 py-2">Chứng từ</th><th className="px-3 py-2"><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody className="divide-y divide-border">
               {r.expired.length === 0 && <tr><td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">Chưa có phiếu nào hết hạn trong kỳ.</td></tr>}
               {r.expired.map((v) => (

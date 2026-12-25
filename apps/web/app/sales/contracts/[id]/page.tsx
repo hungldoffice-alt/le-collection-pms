@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import { fmtDateTime } from '@lc/shared';
@@ -34,10 +35,9 @@ export default async function ContractWholesalePage(
       <section className="space-y-2">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <h2 className="font-medium">Sản lượng năm {p.year}</h2>
-          <form className="flex items-center gap-2 text-sm">
+          <FilterForm className="flex items-center gap-2 text-sm">
             <input name="year" defaultValue={p.year} className="w-24 rounded-md border border-border px-2 py-1.5" inputMode="numeric" />
-            <button className="rounded-md border border-border px-3 py-1.5">Xem</button>
-          </form>
+          </FilterForm>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-lg bg-muted p-3"><div className="text-xs text-muted-foreground">Phòng-đêm đã ở</div><div className="text-2xl font-semibold tabular-nums">{p.roomNights}</div></div>

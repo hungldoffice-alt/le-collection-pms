@@ -68,7 +68,7 @@ export default async function TaxAuditPage(props0: { searchParams: Promise<{ yea
       </p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="text-left text-muted-foreground"><tr><th className="py-1">Khoản mục</th><th className="w-8" /><th className="text-right">Chưa thuế</th><th className="text-right">Thuế GTGT</th></tr></thead>
+          <thead className="text-left text-muted-foreground"><tr><th className="py-1">Khoản mục</th><th className="w-8"><span className="sr-only">Thao tác</span></th><th className="text-right">Chưa thuế</th><th className="text-right">Thuế GTGT</th></tr></thead>
           <tbody className="tabular-nums">
             {LINES.map(([k, label, sign]) => (
               <tr key={k} className="border-t border-border"><td className="py-1.5">{label}</td><td className="text-center">{sign}</td><td className="text-right">{money(p.value.buckets[k])}</td><td className="text-right">{money(p.vat.buckets[k])}</td></tr>

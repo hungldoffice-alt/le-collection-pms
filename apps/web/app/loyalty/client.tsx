@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { fmtDate } from '@lc/shared';
 import { vnd } from '@/lib/api';
@@ -25,7 +26,7 @@ export function RatesForm({ propertyId, rates, canEdit }: { propertyId: string; 
           <input inputMode="decimal" className={cn(ui.input, 'w-20')} disabled={!canEdit} value={v[k]} onChange={(e) => { setOk(false); setV({ ...v, [k]: e.target.value.replace(/[^\d,.]/g, '') }); }} />
         </label>
       ))}
-      {canEdit && <button className={ui.small} disabled={busy || !valid} onClick={() => start(async () => { const r = await saveLoyaltyRates(propertyId, parsed); setErr(r.error); setOk(!r.error); })}>Lưu tỉ lệ</button>}
+      {canEdit && <GuardButton className={ui.small} disabled={busy} missing={[!valid]} onClick={() => start(async () => { const r = await saveLoyaltyRates(propertyId, parsed); setErr(r.error); setOk(!r.error); })}>Lưu tỉ lệ</GuardButton>}
       {!valid && <span className="text-xs text-destructive">Từ 0 đến 20%</span>}
       {ok && <span className="text-xs text-success">Đã lưu</span>}
       {err && <span className="text-xs text-destructive">{err}</span>}
@@ -43,7 +44,7 @@ export function MemberLookup() {
     <div className="space-y-2">
       <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await lookupMember(phone.trim()); setErr(r.error); setRows(r.rows); }); }}>
         <input className={cn(ui.input, 'w-48')} inputMode="tel" placeholder="Số điện thoại khách" aria-label="Số điện thoại khách" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={20} />
-        <button className={ui.small} disabled={busy || phone.trim().length < 8}>Tra ví</button>
+        <GuardButton className={ui.small} disabled={busy} missing={[phone.trim().length < 8 && 'số điện thoại (ít nhất 8 ký tự)']}>Tra ví</GuardButton>
       </form>
       {err && <p className="text-sm text-destructive">{err}</p>}
       {rows && rows.length === 0 && <p className="text-sm text-muted-foreground">Không có khách nào với số này.</p>}
@@ -81,10 +82,10 @@ export function VelocityHoldActions({ id, subject, points }: { id: string; subje
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
       <input className={cn(ui.input, 'w-56')} placeholder="Ghi chú duyệt (đã kiểm gì)" value={note} onChange={(e) => setNote(e.target.value)} aria-label="Ghi chú duyệt" />
-      <button className={ui.small} disabled={busy || note.trim().length < 5} onClick={async () => {
+      <GuardButton className={ui.small} disabled={busy} missing={[note.trim().length < 5 && 'ghi chú (ít nhất 5 ký tự)']} onClick={async () => {
         const ok = await ask({ action: 'loy.velocity_release', subject, details: [`Cộng ${Number(points).toLocaleString('vi-VN')} điểm vào ví khách và ghi sổ nợ phải trả điểm`] });
         if (ok) start(async () => { const r = await releaseVelocityHold(id, note.trim()); setErr(r.error); });
-      }}>Duyệt cộng điểm</button>
+      }}>Duyệt cộng điểm</GuardButton>
       <button className={ui.danger} disabled={busy} onClick={async () => {
         const ok = await ask({ action: 'loy.velocity_reject', subject, details: ['Khách không được cộng điểm của folio này'] });
         if (ok?.reason) start(async () => { const r = await rejectVelocityHold(id, ok.reason!); setErr(r.error); });

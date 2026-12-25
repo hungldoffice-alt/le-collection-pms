@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { ui } from '@/lib/ui';
 import { runPanScan, setNetwork, type PanScan } from './actions';
@@ -39,7 +40,7 @@ export function NetworkRow({ p, admin }: { p: { id: string; name: string; allowe
         <div className="flex flex-wrap items-center gap-2">
           <input className={`${ui.input} min-w-56 flex-1`} placeholder="Ví dụ 192.168.10.0/24, 113.161.5.20/32" value={v} onChange={(e) => setV(e.target.value)} aria-label={`Dải mạng ${p.name}`} />
           {dirty && <input className={`${ui.input} min-w-48`} placeholder="Lý do (ít nhất 10 ký tự)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Lý do" />}
-          <button className={ui.small} disabled={busy || !dirty || reason.trim().length < 10} onClick={() => start(async () => { const r = await setNetwork(p.id, list, reason.trim()); setMsg(r.error ?? 'Đã lưu'); })}>Lưu</button>
+          <GuardButton className={ui.small} disabled={busy} missing={[reason.trim().length < 10 && 'lý do (ít nhất 10 ký tự)']} blocked={(!dirty && 'Chưa có thay đổi nào để lưu.')} onClick={() => start(async () => { const r = await setNetwork(p.id, list, reason.trim()); setMsg(r.error ?? 'Đã lưu'); })}>Lưu</GuardButton>
           {msg && <span className="text-xs text-muted-foreground">{msg}</span>}
         </div>
       )}

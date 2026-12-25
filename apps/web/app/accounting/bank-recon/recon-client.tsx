@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { parseDmy, parseStatementMoney } from '@lc/shared';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -132,7 +133,7 @@ export function ResolveLine({ id, amount, book, status }: { id: string; amount: 
     return (
       <div className="flex flex-wrap items-center justify-end gap-1">
         <input className={`${ui.input} min-w-48`} placeholder="Lý do bỏ khớp" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Lý do bỏ khớp" />
-        <button className={ui.small} disabled={busy || reason.trim().length < 10} onClick={() => go(() => unmatchStatementLine(id, reason.trim()))}>Bỏ khớp</button>
+        <GuardButton className={ui.small} disabled={busy} missing={[reason.trim().length < 10 && 'lý do (ít nhất 10 ký tự)']} onClick={() => go(() => unmatchStatementLine(id, reason.trim()))}>Bỏ khớp</GuardButton>
         {err && <span role="alert" className="w-full text-right text-xs text-destructive">{err}</span>}
       </div>
     );
@@ -152,7 +153,7 @@ export function ResolveLine({ id, amount, book, status }: { id: string; amount: 
         </> : <span className="text-xs text-muted-foreground">Không có chứng từ cùng số tiền trong tháng: ghi bút toán (phí, lãi, khoản chưa ghi) rồi khớp.</span>
       ) : <>
         <input className={`${ui.input} min-w-48`} placeholder="Lý do (ít nhất 10 ký tự)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Lý do" />
-        <button className={ui.small} disabled={busy || reason.trim().length < 10} onClick={() => go(() => ignoreStatementLine(id, reason.trim()))}>Lưu giải trình</button>
+        <GuardButton className={ui.small} disabled={busy} missing={[reason.trim().length < 10 && 'lý do (ít nhất 10 ký tự)']} onClick={() => go(() => ignoreStatementLine(id, reason.trim()))}>Lưu giải trình</GuardButton>
       </>}
       <button className={ui.small} onClick={() => setMode('')}>Thôi</button>
       {err && <span role="alert" className="w-full text-right text-xs text-destructive">{err}</span>}

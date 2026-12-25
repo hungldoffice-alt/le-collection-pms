@@ -43,7 +43,7 @@ export default async function FocPage(props: { params: Promise<{ id: string }> }
         <h2 className="font-medium">Đã cho miễn phí</h2>
         {s.grants.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có.</p> : (
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Đêm</th><th>Phòng</th><th>Đặt phòng</th><th className="text-right">Giá gốc</th><th>Lý do</th><th>Người cho</th><th></th></tr></thead>
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Đêm</th><th>Phòng</th><th>Đặt phòng</th><th className="text-right">Giá gốc</th><th>Lý do</th><th>Người cho</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {s.grants.map((g) => (
                 <tr key={g.id} className="border-t border-border">

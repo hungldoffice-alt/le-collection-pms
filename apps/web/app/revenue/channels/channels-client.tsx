@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { useConfirm } from '@/components/pms/confirm';
 import { ui } from '@/lib/ui';
@@ -92,9 +93,9 @@ export function ApplyList({ pid, kind, rows }: { pid: string; kind: 'CLOSE' | 'L
           <li key={r.id}><label className="flex items-center gap-2"><input type="checkbox" checked={sel.includes(r.id)} onChange={(e) => setSel(e.target.checked ? [...sel, r.id] : sel.filter((x) => x !== r.id))} />{r.label}</label></li>
         ))}
       </ul>
-      <button className={ui.primary} disabled={pending || !sel.length} onClick={() => start(async () => setMsg((await markApplied(pid, sel, kind)).error ?? 'Đã ghi'))}>
+      <GuardButton className={ui.primary} disabled={pending} blocked={(!sel.length && 'Chưa chọn mục nào.')} onClick={() => start(async () => setMsg((await markApplied(pid, sel, kind)).error ?? 'Đã ghi'))}>
         {kind === 'CLOSE' ? `Đã đóng trên kênh (${sel.length})` : `Đã mở lại trên kênh (${sel.length})`}
-      </button>
+      </GuardButton>
       {msg && <p className="text-xs text-muted-foreground" role="status">{msg}</p>}
     </div>
   );

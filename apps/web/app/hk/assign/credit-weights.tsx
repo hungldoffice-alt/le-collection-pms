@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import type { HkCreditWeight } from '@/lib/api';
 import { ui } from '@/lib/ui';
@@ -31,7 +32,7 @@ export function CreditWeights({ propertyId, items, canEdit }: { propertyId: stri
       </div>
       {canEdit && (
         <div className="mt-3 flex items-center gap-3">
-          <button type="button" disabled={pending || bad} onClick={save} className={ui.primary}>Lưu điểm công</button>
+          <GuardButton type="button" disabled={pending} missing={[!!bad]} onClick={save} className={ui.primary}>Lưu điểm công</GuardButton>
           {bad && <span className="text-sm text-destructive">Điểm từ 10 đến 1000</span>}
           {msg && <span role="status" className="text-sm text-muted-foreground">{msg}</span>}
         </div>

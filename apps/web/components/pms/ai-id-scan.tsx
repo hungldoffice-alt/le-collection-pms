@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, ImageUp, Loader2, Sparkles, X } from 'lucide-react';
 import { ID_DOC_KIND_LABEL, OCR_MAX_IMAGES, type ScannedId } from '@lc/shared';
@@ -175,10 +176,10 @@ export function AiIdScan({ propertyId, provider, initial, localTried = false, mu
         <span>Khách đồng ý gửi ảnh giấy tờ cho {provider || 'nhà cung cấp AI'} đọc. Ảnh chỉ dùng cho lần đọc này, không được lưu.</span>
       </label>
       {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
-      <button type="button" className={cn(ui.primary, 'gap-1.5')} disabled={busy || !pics.length || !consent || !tried} onClick={read}>
+      <GuardButton type="button" className={cn(ui.primary, 'gap-1.5')} disabled={busy || !pics.length || !tried} blocked={(!consent && 'Tích ô xác nhận trước khi bấm.')} onClick={read}>
         {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}
         {busy ? 'AI đang đọc…' : pics.length ? `Đọc ${pics.length} ảnh bằng AI` : 'Đọc bằng AI'}
-      </button>
+      </GuardButton>
     </div>
   );
 }
@@ -283,7 +284,7 @@ function WebcamShot({ onShot, onClose }: { onShot: (b: Blob) => void; onClose: (
       <div className="overflow-hidden rounded-lg bg-black"><video ref={video} playsInline muted className="aspect-video w-full object-cover" /></div>
       {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
       <div className="flex justify-center gap-2">
-        <button type="button" className={ui.primary} disabled={!ready} onClick={shot}><Camera className="mr-1.5 size-4" aria-hidden />Chụp</button>
+        <GuardButton type="button" className={ui.primary} missing={[!ready]} onClick={shot}><Camera className="mr-1.5 size-4" aria-hidden />Chụp</GuardButton>
         <button type="button" className={ui.ghost} onClick={onClose}>Xong</button>
       </div>
     </div>

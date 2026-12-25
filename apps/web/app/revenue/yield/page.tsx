@@ -34,7 +34,7 @@ export default async function YieldPage(props0: { searchParams: Promise<{ proper
         {data.rules.length === 0 ? <EmptyState title="Chưa có quy tắc" description="Chưa có quy tắc thì giá giữ nguyên như bảng giá." /> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-muted-foreground"><tr><th className="py-1">Tên</th><th>Hạng phòng</th><th>Công suất</th><th className="text-right">Điều chỉnh</th><th>Áp dụng</th><th>Trạng thái</th><th /></tr></thead>
+              <thead className="text-left text-muted-foreground"><tr><th className="py-1">Tên</th><th>Hạng phòng</th><th>Công suất</th><th className="text-right">Điều chỉnh</th><th>Áp dụng</th><th>Trạng thái</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>
                 {data.rules.map((r) => (
                   <tr key={r.id} className="border-t border-border">

@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { SHIFT_LOG_CATEGORY_LABEL, SHIFT_LOG_PRIORITY_LABEL } from '@lc/shared';
 import { ui } from '@/lib/ui';
@@ -31,7 +32,7 @@ export function NewEntry({ pid }: { pid: string }) {
       <label className="block">Việc cần bàn giao<input className={cn(ui.input, 'mt-1')} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Đoàn VIP đến 23:30, chuẩn bị hoa quả phòng 301" /></label>
       <label className="block">Chi tiết<textarea className={cn(ui.input, 'mt-1 min-h-16')} value={body} onChange={(e) => setBody(e.target.value)} /></label>
       {(priority === 'HIGH' || priority === 'URGENT') && <p className="text-xs text-warning">Mức {SHIFT_LOG_PRIORITY_LABEL[priority]}: người nhận ca lễ tân phải xác nhận đã đọc mới mở ca được.</p>}
-      <button className={ui.primary} disabled={busy || title.trim().length < 3} onClick={() => go(() => addEntry(pid, { category, priority, title, body: body || undefined, roomNumber: room || undefined }), 'Đã ghi vào sổ giao ca', () => { setTitle(''); setBody(''); setRoom(''); })}>Ghi sổ</button>
+      <GuardButton className={ui.primary} disabled={busy} missing={[title.trim().length < 3 && 'tiêu đề (ít nhất 3 ký tự)']} onClick={() => go(() => addEntry(pid, { category, priority, title, body: body || undefined, roomNumber: room || undefined }), 'Đã ghi vào sổ giao ca', () => { setTitle(''); setBody(''); setRoom(''); })}>Ghi sổ</GuardButton>
       {node}
     </div>
   );
@@ -44,7 +45,7 @@ export function ResolveForm({ pid, id }: { pid: string; id: string }) {
     <div className="space-y-1">
       <div className="flex gap-2">
         <input className={cn(ui.input, 'w-56')} placeholder="Đã xử lý thế nào" value={text} onChange={(e) => setText(e.target.value)} aria-label="Cách xử lý" />
-        <button className={ui.small} disabled={busy || text.trim().length < 3} onClick={() => go(() => resolveEntry(pid, id, text), 'Đã đóng việc')}>Đóng việc</button>
+        <GuardButton className={ui.small} disabled={busy} missing={[text.trim().length < 3 && 'nội dung (ít nhất 3 ký tự)']} onClick={() => go(() => resolveEntry(pid, id, text), 'Đã đóng việc')}>Đóng việc</GuardButton>
       </div>
       {node}
     </div>

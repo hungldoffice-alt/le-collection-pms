@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { vnd } from '@/lib/api';
 import { useConfirm } from '@/components/pms/confirm';
@@ -70,7 +71,7 @@ export function CeilingForm({ suppliers, items, today }: { suppliers: Opt[]; ite
       <label className="block text-xs">Từ ngày<div className="w-36"><DateInput value={from} onChange={(e) => setFrom(e.target.value)} className={ui.input} /></div></label>
       <label className="block text-xs">Đến ngày (bỏ trống = không hạn)<div className="w-36"><DateInput value={to} onChange={(e) => setTo(e.target.value)} className={ui.input} /></div></label>
       <label className="block text-xs">Số hợp đồng / bảng giá<input className={cn(ui.input, 'block w-44')} value={ref} onChange={(e) => setRef(e.target.value)} maxLength={120} /></label>
-      <button className={ui.primary} disabled={busy || !valid}>Thêm giá trần</button>
+      <GuardButton className={ui.primary} disabled={busy} missing={[!valid]}>Thêm giá trần</GuardButton>
       {ok && <span className="text-xs text-success">Đã thêm</span>}
       {err && <span className="w-full text-xs text-destructive">{err}</span>}
     </form>
@@ -108,7 +109,7 @@ export function PriceTry({ propertyId, suppliers, items }: { propertyId: string;
           {items.map((i) => <option key={i.id} value={i.id}>{i.code} {i.name}</option>)}
         </select>
         <div className="w-36"><MoneyInput value={price} onValueChange={setPrice} aria-label="Đơn giá" placeholder="Đơn giá" /></div>
-        <button className={ui.small} disabled={busy || !supplierId || !itemId || !/^\d+$/.test(price)}>Thử giá</button>
+        <GuardButton className={ui.small} disabled={busy || !/^\d+$/.test(price)} missing={[!supplierId && 'nhà cung cấp', !itemId && 'mặt hàng']}>Thử giá</GuardButton>
       </form>
       {err && <p className="text-sm text-destructive">{err}</p>}
       {res && (

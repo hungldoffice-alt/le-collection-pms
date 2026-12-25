@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { fmtDate } from '@lc/shared';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -56,7 +57,7 @@ export function BudgetForm({ propertyId, on }: { propertyId: string; on: string 
       </div>
       {f.amount && <p className="text-xs text-muted-foreground">{money(f.amount)} đ cho {DEPTS.find(([d]) => d === f.department)?.[1]}, {f.periodKind === 'MONTH' ? `tháng ${f.month}/${f.year}` : `quý ${f.quarter}/${f.year}`}. Đặt lại cùng kỳ là sửa số cũ (có ghi nhật ký).</p>}
       {note}
-      <button className={ui.primary} disabled={pending || !f.amount} onClick={() => go(() => setBudget({ propertyId, department: f.department, periodKind: f.periodKind, periodStart: start, amount: f.amount, ...(f.note.trim() ? { note: f.note.trim() } : {}) }), () => setF({ ...f, amount: '', note: '' }))}>Lưu ngân sách</button>
+      <GuardButton className={ui.primary} disabled={pending} missing={[!f.amount && 'số tiền']} onClick={() => go(() => setBudget({ propertyId, department: f.department, periodKind: f.periodKind, periodStart: start, amount: f.amount, ...(f.note.trim() ? { note: f.note.trim() } : {}) }), () => setF({ ...f, amount: '', note: '' }))}>Lưu ngân sách</GuardButton>
     </div>
   );
 }
@@ -128,7 +129,7 @@ export function QuotePanel({ r, suppliers, canQuote, today }: { r: PurchaseReque
           <label className="space-y-1"><span className="block text-xs text-muted-foreground">Tổng giá (chưa VAT)</span><input className={ui.input} inputMode="numeric" value={f.total} onChange={(e) => setF({ ...f, total: digits(e.target.value) })} /></label>
           <label className="space-y-1"><span className="block text-xs text-muted-foreground">Hiệu lực đến</span><DateInput className={ui.input} value={f.validUntil} onChange={(e) => setF({ ...f, validUntil: e.target.value })} /></label>
           <label className="space-y-1"><span className="block text-xs text-muted-foreground">Số báo giá</span><input className={ui.input} value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} /></label>
-          <button className={ui.small} disabled={pending || !f.supplierId || !f.total} onClick={() => go(() => addQuote(r.id, { supplierId: f.supplierId, total: f.total, ...(f.validUntil ? { validUntil: f.validUntil } : {}), ...(f.reference.trim() ? { reference: f.reference.trim() } : {}) }), () => setF({ supplierId: '', total: '', validUntil: '', reference: '' }))}>Ghi báo giá</button>
+          <GuardButton className={ui.small} disabled={pending} missing={[!f.supplierId && 'nhà cung cấp', !f.total && 'tổng tiền']} onClick={() => go(() => addQuote(r.id, { supplierId: f.supplierId, total: f.total, ...(f.validUntil ? { validUntil: f.validUntil } : {}), ...(f.reference.trim() ? { reference: f.reference.trim() } : {}) }), () => setF({ supplierId: '', total: '', validUntil: '', reference: '' }))}>Ghi báo giá</GuardButton>
         </div>
       )}
       {note}
@@ -154,7 +155,7 @@ export function SoleSourceDialog({ props, suppliers }: { props: Property[]; supp
           <label className="space-y-1"><span className="block text-xs text-muted-foreground">Lý do (ít nhất 20 ký tự)</span><textarea className={cn(ui.input, 'h-24 py-2')} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></label>
         </div>
         {note}
-        <DialogFooter><button className={ui.primary} disabled={pending || !f.supplierId || !f.maxAmount || f.reason.trim().length < 20} onClick={() => go(() => requestSoleSource({ ...f, reason: f.reason.trim() }), () => { setOpen(false); setF({ ...f, supplierId: '', maxAmount: '', reason: '' }); })}>Gửi đề nghị</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.primary} disabled={pending || !f.maxAmount} missing={[!f.supplierId && 'nhà cung cấp', f.reason.trim().length < 20 && 'lý do (ít nhất 20 ký tự)']} onClick={() => go(() => requestSoleSource({ ...f, reason: f.reason.trim() }), () => { setOpen(false); setF({ ...f, supplierId: '', maxAmount: '', reason: '' }); })}>Gửi đề nghị</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );

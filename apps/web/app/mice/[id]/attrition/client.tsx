@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { useConfirm } from '@/components/pms/confirm';
 import { MoneyInput } from '@/components/ui/input';
@@ -49,7 +50,7 @@ export function TermsForm({ v }: { v: AttritionView }) {
       <label className="space-y-1"><span className="text-xs text-muted-foreground">Ghi chú</span>
         <input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></label>
       <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-4">
-        <button className={ui.primary} disabled={pending || bad} onClick={save}>{t ? 'Lưu thay đổi' : 'Lưu điều khoản'}</button>
+        <GuardButton className={ui.primary} disabled={pending} missing={[!!bad]} onClick={save}>{t ? 'Lưu thay đổi' : 'Lưu điều khoản'}</GuardButton>
         {bad && <span className="text-xs text-destructive">Phần trăm từ 0 đến 50, mốc soát từ 1 đến 365 ngày</span>}
         {msg && <span className="text-xs text-muted-foreground">{msg}</span>}
       </div>

@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { addDays, fmtDate } from '@lc/shared';
 import type { Me, Property, StockItem, Warehouse } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -21,7 +22,7 @@ export default async function ProductionPage(props0: { searchParams: Promise<{ p
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'IV.PRODUCTION', p.id) || hasPermAt(me, 'IV.CONTAINER', p.id) || hasPermAt(me, 'IV.DOC', p.id));
   if (!mine.length) return <EmptyState title="Chỉ kho, buồng phòng, quản lý, kế toán dùng được trang xưởng" />;
-  const pid = mine.find((p) => p.id === (searchParams.p ?? searchParams.property))?.id ?? mine[0].id;
+  const pid = mine.find((p) => p.id === (searchParams.property ?? searchParams.p))?.id ?? mine[0].id;
   const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
   const from = `${today.slice(0, 7)}-01`;
   const canProd = hasPermAt(me, 'IV.PRODUCTION', pid);
@@ -42,10 +43,9 @@ export default async function ProductionPage(props0: { searchParams: Promise<{ p
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader title="Sản xuất: mẻ, vỏ bình" description="Ghi từng mẻ: thành phẩm và phế phẩm để theo dõi hiệu suất so với mục tiêu (mẻ dưới mục tiêu được đánh dấu và báo về kênh cảnh báo). Nguyên liệu lấy từ kho được xuất kho cùng lúc. Lô nước phải đạt kiểm tra pH, TDS và tiệt trùng mới được giao. Sổ vỏ bình 20L theo dõi số vỏ đang nằm ở từng nơi nhận và tiền ký quỹ phải hoàn." actions={<div className="flex gap-2"><Link href={`/production/trace?property=${pid}`} className="rounded-md border border-border px-3 py-1.5 text-sm">Truy xuất, thu hồi lô nước</Link><Link href="/production/energy" className="rounded-md border border-border px-3 py-1.5 text-sm">Điện theo khung giờ</Link></div>} />
-      <form className="flex items-center gap-2 text-sm">
-        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-        <button className="rounded-md border border-border px-2 py-1">Xem</button>
-      </form>
+      <FilterForm className="flex items-center gap-2 text-sm">
+        <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
+      </FilterForm>
       {canProd && (
         <section className="space-y-2">
           <h2 className="font-medium">Ghi mẻ sản xuất</h2>
@@ -102,7 +102,7 @@ export default async function ProductionPage(props0: { searchParams: Promise<{ p
         {canCont && <NewContainerAccount pid={pid} props={props.map((p) => ({ id: p.id, name: p.name }))} />}
         {accounts.length === 0 ? <p className="text-sm text-muted-foreground">Chưa mở sổ vỏ bình nào.</p> : (
           <table className="w-full text-sm">
-            <thead className="text-left text-muted-foreground"><tr><th className="py-1">Nơi nhận</th><th>Loại</th><th className="text-right">Đã giao</th><th className="text-right">Đã nhận</th><th className="text-right">Mất</th><th className="text-right">Đang giữ</th><th className="text-right">Ký quỹ phải hoàn</th><th className="text-right">Ký quỹ giữ lại</th><th /></tr></thead>
+            <thead className="text-left text-muted-foreground"><tr><th className="py-1">Nơi nhận</th><th>Loại</th><th className="text-right">Đã giao</th><th className="text-right">Đã nhận</th><th className="text-right">Mất</th><th className="text-right">Đang giữ</th><th className="text-right">Ký quỹ phải hoàn</th><th className="text-right">Ký quỹ giữ lại</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {accounts.map((a) => (
                 <tr key={a.id} className={cn('border-t border-border align-top', !a.isActive && 'text-muted-foreground')}>

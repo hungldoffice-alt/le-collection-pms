@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { fmtDate, fmtDateTime, codeLabel } from '@lc/shared';
 import { vnd, type Me, type Property } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
@@ -47,12 +48,11 @@ export default async function ChannelMixPage(props0: { searchParams: Promise<{ p
         title="Doanh thu theo kênh"
         description={`Doanh thu phòng (giá đêm đã gồm phí, thuế; không tính phòng nội bộ, đặt huỷ) chia theo kênh. Cảnh báo khi một kênh OTA chiếm quá ${pct(t.otaMaxBp)} hoặc trực tiếp cộng doanh nghiệp dưới ${pct(t.directMinBp)}. Cửa sổ dưới ${t.minRoomNights} đêm phòng thì chưa xét vì số liệu quá mỏng.`}
       />
-      <form className="flex flex-wrap items-center gap-2 text-sm">
-        {mine.length > 1 && <select name="property" defaultValue={pid} aria-label="Cơ sở" className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
-        {mine.length > 1 && <button className={ui.ghost}>Xem</button>}
+      <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
+        {mine.length > 1 && <PropertyGate name="property"><select name="property" defaultValue={pid} aria-label="Cơ sở" className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>}
         <RunButton pid={pid} />
         <span className="text-xs text-muted-foreground">Ngày kinh doanh {fmtDate(b.businessDate)}</span>
-      </form>
+      </FilterForm>
 
       {open.length > 0 && (
         <section className="space-y-2 rounded-xl border border-destructive/40 p-4">

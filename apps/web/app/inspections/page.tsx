@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { fmtDateTime, INSPECTION_FREQ_LABEL, type InspectionFrequencyCode } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -15,24 +16,23 @@ type Board = {
 type Cp = { id: string; code: string; name: string; kindLabel: string; location: string | null; frequency: InspectionFrequencyCode; requiresPhoto: boolean; isActive: boolean };
 
 /** Phase 83: kiểm tra PCCC, máy phát, hồ bơi bằng QR: tình trạng kỳ này, cảnh báo, danh mục điểm */
-export default async function InspectionsPage(props0: { searchParams: Promise<{ p?: string }> }) {
+export default async function InspectionsPage(props0: { searchParams: Promise<{ p?: string; property?: string }> }) {
   const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'HK.INSPECT', p.id) || hasPermAt(me, 'HK.INSPECT.CONFIG', p.id));
   if (!mine.length) return <EmptyState title="Chỉ buồng phòng, kỹ thuật, lễ tân và quản lý dùng trang kiểm tra an toàn" />;
-  const pid = mine.find((p) => p.id === searchParams.p)?.id ?? mine[0].id;
+  const pid = mine.find((p) => p.id === (searchParams.property ?? searchParams.p))?.id ?? mine[0].id;
   const cfg = hasPermAt(me, 'HK.INSPECT.CONFIG', pid);
   const [board, cps] = await Promise.all([api<Board>(`/properties/${pid}/inspections/board`), cfg ? api<Cp[]>(`/properties/${pid}/inspections/checkpoints`) : Promise.resolve([] as Cp[])]);
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader title="Kiểm tra PCCC, thiết bị" description="Quét tem QR dán tại bình chữa cháy, đầu báo khói, máy phát, hồ bơi bằng điện thoại, chụp ảnh tại chỗ và ghi số đo. Bỏ sót kỳ kiểm tra hoặc kết quả bất thường sẽ báo cho quản lý." />
       <InspectionAlertsLive pid={pid} />
-      <form className="flex flex-wrap items-center gap-2 text-sm">
-        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-        <button className="rounded-md border border-border px-2 py-1">Xem</button>
+      <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
+        <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
         {cfg && <PrintPreviewButton doc={{ title: 'Tem QR kiểm tra', href: `/inspections/labels?p=${pid}` }} className="rounded-md border border-border px-2 py-1">In tem QR</PrintPreviewButton>}
         {cfg && <a href={`/inspections/export?p=${pid}&format=xlsx`} className="rounded-md border border-border px-2 py-1">Tải nhật ký 30 ngày (Excel)</a>}
-      </form>
+      </FilterForm>
       <div className="grid gap-3 sm:grid-cols-4">
         {[['Điểm theo dõi', board.summary.total], ['Đã kiểm kỳ này', board.summary.done], ['Bất thường kỳ này', board.summary.abnormal], ['Cảnh báo chưa xử lý', board.summary.openAlerts]].map(([l, v]) => (
           <div key={l} className="rounded-lg border border-border p-3"><div className="text-xs text-muted-foreground">{l}</div><div className="text-xl font-semibold tabular-nums">{v}</div></div>

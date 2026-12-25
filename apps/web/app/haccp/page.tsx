@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { addDays, fmtDate, fmtDateTime } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -19,13 +20,13 @@ type Outlet = { id: string; name: string; isActive: boolean };
 
 /** Phase 86: sổ kiểm thực 3 bước và lưu mẫu thức ăn 24 giờ */
 export default async function HaccpPage(
-  props0: { searchParams: Promise<{ p?: string; date?: string; o?: string }> }
+  props0: { searchParams: Promise<{ p?: string; property?: string; date?: string; o?: string }> }
 ) {
   const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'POS.HACCP', p.id));
   if (!mine.length) return <EmptyState title="Chỉ bếp, nhà hàng và quản lý dùng sổ kiểm thực" />;
-  const pid = mine.find((p) => p.id === searchParams.p)?.id ?? mine[0].id;
+  const pid = mine.find((p) => p.id === (searchParams.property ?? searchParams.p))?.id ?? mine[0].id;
   const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
   const date = searchParams.date && /^\d{4}-\d{2}-\d{2}$/.test(searchParams.date) ? searchParams.date : today;
   const outlets = (await api<Outlet[]>(`/properties/${pid}/fnb/outlets`).catch(() => [] as Outlet[])).filter((o) => o.isActive);
@@ -37,12 +38,11 @@ export default async function HaccpPage(
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader title="Sổ kiểm thực 3 bước" description="Mỗi bữa ghi đủ 3 bước: kiểm tra trước chế biến (nguyên liệu), trong chế biến, trước khi ăn; và lưu mẫu từng món tối thiểu 24 giờ. Sổ đã lưu không sửa, không xoá được; ghi sai thì ghi thêm lần kiểm mới. Sau giờ kết thúc bữa, thiếu bước hoặc thiếu mẫu sẽ báo quản lý." />
-      <form className="flex flex-wrap items-center gap-2 text-sm">
-        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
+        <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
         {outlets.length > 0 && <select name="o" aria-label="Bếp" defaultValue={outletId ?? ''} className="rounded-md border border-border bg-background px-2 py-1"><option value="">Bếp chung</option>{outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>}
         <DateInput aria-label="Ngày" name="date" defaultValue={date} className="rounded-md border border-border bg-background px-2 py-1" />
-        <button className="rounded-md border border-border px-2 py-1">Xem</button>
-      </form>
+      </FilterForm>
       {day.alerts.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-medium">Cảnh báo</h2>

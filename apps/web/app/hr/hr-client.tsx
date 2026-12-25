@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { DateInput } from '@/components/pms/date-input';
 import { ATTENDANCE_CODES, attendanceCode, deptName, fmtDate } from '@lc/shared';
 import Link from 'next/link';
@@ -134,7 +135,7 @@ export function RosterGrid({ pid, view, canEdit, prev, next }: { pid: string; vi
         {canEdit && view.employees.length > 0 && (
           <div className="hidden gap-2 sm:flex">
             <button className={ui.ghost} disabled={pending} onClick={copy}><Copy className="size-4" aria-hidden />Chép lịch tuần trước</button>
-            <button className={ui.primary} disabled={pending || dirty.size === 0} onClick={save}>Lưu lịch ca{dirty.size ? ` (${dirty.size} ô)` : ''}</button>
+            <GuardButton className={ui.primary} disabled={pending} blocked={(dirty.size === 0 && 'Chưa có thay đổi nào để lưu.')} onClick={save}>Lưu lịch ca{dirty.size ? ` (${dirty.size} ô)` : ''}</GuardButton>
           </div>
         )}
       </div>
@@ -246,7 +247,7 @@ export function RosterGrid({ pid, view, canEdit, prev, next }: { pid: string; vi
           {canEdit && (
             <ActionBar className="sm:hidden">
               <button className={ui.ghost} disabled={pending} onClick={copy}><Copy className="size-4" aria-hidden />Chép tuần trước</button>
-              <button className={ui.primary} disabled={pending || dirty.size === 0} onClick={save}>Lưu{dirty.size ? ` (${dirty.size} ô)` : ''}</button>
+              <GuardButton className={ui.primary} disabled={pending} blocked={(dirty.size === 0 && 'Chưa có thay đổi nào để lưu.')} onClick={save}>Lưu{dirty.size ? ` (${dirty.size} ô)` : ''}</GuardButton>
             </ActionBar>
           )}
         </>
@@ -290,7 +291,7 @@ export function AttendanceDialog({ pid, date, employee, current, locked }: { pid
         </div>
         {note}
         <DialogFooter>
-          <button className={ui.primary} disabled={pending || !ok} onClick={() => go(() => setAttendance(pid, { employeeId: employee.id, date, status, ...(sym ? { code: sym.code } : {}), ...(present ? { ...times, ...(f.otMinutes ? { otMinutes: Number(f.otMinutes) } : {}), ...(f.workDays ? { workDays: Number(f.workDays) } : {}) } : {}), ...(f.note ? { note: f.note } : {}) }), () => setOpen(false))}>Lưu chấm công</button>
+          <GuardButton className={ui.primary} disabled={pending} missing={[!ok]} onClick={() => go(() => setAttendance(pid, { employeeId: employee.id, date, status, ...(sym ? { code: sym.code } : {}), ...(present ? { ...times, ...(f.otMinutes ? { otMinutes: Number(f.otMinutes) } : {}), ...(f.workDays ? { workDays: Number(f.workDays) } : {}) } : {}), ...(f.note ? { note: f.note } : {}) }), () => setOpen(false))}>Lưu chấm công</GuardButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -331,7 +332,7 @@ export function LeaveDialog({ employees, types, self }: { employees?: { id: stri
           <label className="space-y-1 sm:col-span-2">Lý do<input className={ui.input} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></label>
         </div>
         {note}
-        <DialogFooter><button className={ui.primary} disabled={!ok || pending} onClick={() => go(() => (self ? myLeave(body) : requestLeave({ ...body, employeeId: f.employeeId })), () => { setOpen(false); setF(blank); })}>Gửi đơn</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.primary} disabled={pending} missing={[!ok]} onClick={() => go(() => (self ? myLeave(body) : requestLeave({ ...body, employeeId: f.employeeId })), () => { setOpen(false); setF(blank); })}>Gửi đơn</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -376,7 +377,7 @@ export function ShiftDialog({ pid, shift }: { pid: string; shift?: WorkShift }) 
           {shift && <label className="flex items-center gap-2"><input type="checkbox" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Đang dùng</label>}
         </div>
         {note}
-        <DialogFooter><button className={ui.primary} disabled={pending || !f.code || f.name.length < 2} onClick={() => go(() => (shift ? updateShift(shift.id, { ...body, isActive: f.isActive }) : createShift(pid, { ...body, code: f.code })), () => setOpen(false))}>Lưu ca</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.primary} disabled={pending} missing={[!f.code && 'mã', f.name.length < 2 && 'tên (ít nhất 2 ký tự)']} onClick={() => go(() => (shift ? updateShift(shift.id, { ...body, isActive: f.isActive }) : createShift(pid, { ...body, code: f.code })), () => setOpen(false))}>Lưu ca</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -456,7 +457,7 @@ export function ContractDialog({ employeeId }: { employeeId: string }) {
           {f.baseSalary && <p className="text-muted-foreground">Tổng thu nhập theo hợp đồng {money(BigInt(f.baseSalary) + allow.reduce((s, a) => s + BigInt(a.amount || '0'), 0n))} đ/tháng</p>}
         </div>
         {note}
-        <DialogFooter><button className={ui.primary} disabled={!ok || pending} onClick={submit}>Lưu hợp đồng</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.primary} disabled={pending} missing={[!ok]} onClick={submit}>Lưu hợp đồng</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -529,7 +530,7 @@ export function CompDialog({ employees }: { employees: { id: string; code: strin
           <label className="space-y-1">Hạn dùng (tuỳ chọn)<DateInput className={ui.input} value={f.expiresOn} onChange={(e) => setF({ ...f, expiresOn: e.target.value })} /></label>
         </div>
         {note}
-        <DialogFooter><button className={ui.primary} disabled={!ok || pending} onClick={() => go(() => grantComp({ employeeId: f.employeeId, workDate: f.workDate, days: f.days, reason: f.reason.trim(), ...(f.expiresOn ? { expiresOn: f.expiresOn } : {}) }), () => { setOpen(false); setF(blank); })}>Cộng ngày bù</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.primary} disabled={pending} missing={[!ok]} onClick={() => go(() => grantComp({ employeeId: f.employeeId, workDate: f.workDate, days: f.days, reason: f.reason.trim(), ...(f.expiresOn ? { expiresOn: f.expiresOn } : {}) }), () => { setOpen(false); setF(blank); })}>Cộng ngày bù</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -569,7 +570,7 @@ export function TrainingDialog({ employees, record }: { employees: { id: string;
         {note}
         <DialogFooter>
           {record && <button className={ui.danger} disabled={pending} onClick={() => go(() => deleteTraining(record.id), () => setOpen(false))}>Xoá</button>}
-          <button className={ui.primary} disabled={!ok || pending} onClick={() => go(() => saveTraining(record?.id ?? null, body), () => setOpen(false))}>Lưu</button>
+          <GuardButton className={ui.primary} disabled={pending} missing={[!ok]} onClick={() => go(() => saveTraining(record?.id ?? null, body), () => setOpen(false))}>Lưu</GuardButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

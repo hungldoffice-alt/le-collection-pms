@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { fmtDate } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
@@ -16,22 +17,21 @@ const DEPT: Record<Dept['department'], string> = { FO: 'Lễ tân', HK: 'Buồng
 const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
 /** Phase 101: số người cần theo bộ phận 14 ngày tới so với lịch phân ca */
-export default async function LaborForecastPage(props0: { searchParams: Promise<{ p?: string }> }) {
+export default async function LaborForecastPage(props0: { searchParams: Promise<{ p?: string; property?: string }> }) {
   const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'HR.LABOR.FORECAST', p.id));
   if (!mine.length) return <EmptyState title="Chỉ nhân sự và quản lý xem dự báo nhân sự" />;
-  const pid = mine.find((p) => p.id === searchParams.p)?.id ?? mine[0].id;
+  const pid = mine.find((p) => p.id === (searchParams.property ?? searchParams.p))?.id ?? mine[0].id;
   const f = await api<Forecast>(`/properties/${pid}/labor-forecast`);
   const w = f.weights;
   return (
     <div className="max-w-6xl space-y-5">
       <PageHeader title="Dự báo nhân sự 14 ngày" description={`Số người cần theo khối lượng việc trên sổ đặt phòng: buồng phòng ${w.hkCheckoutMin} phút / phòng khách trả, ${w.hkStayoverMin} phút / phòng ở tiếp, ca ${w.shiftMin} phút; lễ tân ${w.foMovesPerStaff} lượt nhận + trả / người, tối thiểu ${w.foMinStaff}; spa ${w.spaTreatmentMin} phút / liệu trình; ăn uống ${w.fnbCoversPerStaff} khách / người. Lệch quá ${f.thresholdPct}% so với lịch phân ca thì báo quản lý.`} />
-      <form className="flex flex-wrap items-center gap-2 text-sm">
-        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-        <button className="rounded-md border border-border px-2 py-1">Xem</button>
+      <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
+        <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
         <Link href="/hr/headcount" className="rounded-md border border-border px-2 py-1">Cảnh báo nhân sự</Link>
-      </form>
+      </FilterForm>
       <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-left text-xs text-muted-foreground">

@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { CAPEX_BUDGET_TYPE_LABEL, CAPEX_BUDGET_TYPES, CAPEX_GATE_LABEL, CAPEX_GATES, type CapexBudgetType, type CapexGate } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
@@ -35,7 +36,7 @@ export function NewProject({ pid, today, suppliers, defaultRetentionBp }: { pid:
         <label>Thời hạn bảo hành (tháng)<input className={cn(ui.input, 'mt-1')} inputMode="numeric" value={f.defectLiabilityMonths} onChange={(e) => set('defectLiabilityMonths', digits(e.target.value).slice(0, 2))} /></label>
       </div>
       {f.budgetType === 'PRE_OPENING' && <p className="text-xs text-muted-foreground">Dự án trước khai trương: mỗi mốc gắn một cổng nghiệm thu (bàn giao mặt bằng, hoàn thiện 50%, chạy thử cơ điện, nghiệm thu hoàn thành), nghiệm thu theo thứ tự. Hoá đơn nhà thầu phải ghi vào 241 / 242 / 211 / 213, không vào chi phí vận hành.</p>}
-      <button className={ui.primary} disabled={busy || !f.code || !f.name || !f.budget} onClick={() => go(() => createProject(pid, { ...f, retentionBp: Number(f.retentionBp), defectLiabilityMonths: Number(f.defectLiabilityMonths || 0), supplierId: f.supplierId || undefined, note: f.note || undefined }), 'Đã lập dự án', () => setF({ ...f, code: '', name: '', budget: '' }))}>Lập dự án</button>
+      <GuardButton className={ui.primary} disabled={busy || !f.budget} missing={[!f.code && 'mã', !f.name && 'tên']} onClick={() => go(() => createProject(pid, { ...f, retentionBp: Number(f.retentionBp), defectLiabilityMonths: Number(f.defectLiabilityMonths || 0), supplierId: f.supplierId || undefined, note: f.note || undefined }), 'Đã lập dự án', () => setF({ ...f, code: '', name: '', budget: '' }))}>Lập dự án</GuardButton>
       {node}
     </div>
   );
@@ -55,7 +56,7 @@ export function MilestoneForm({ pid, id, gated, usedGates }: { pid: string; id: 
       </select>
       <input className={cn(ui.input, 'w-56')} placeholder="Tên mốc (vd Phá dỡ, đi điện nước)" value={name} onChange={(e) => setName(e.target.value)} aria-label="Tên mốc" />
       <input className={cn(ui.input, 'w-36')} inputMode="numeric" placeholder="Giá trị (₫)" value={amount} onChange={(e) => setAmount(digits(e.target.value))} aria-label="Giá trị mốc" />
-      <button className={ui.small} disabled={busy || !name || !amount || (gated && !gate)} onClick={() => go(() => addMilestone(pid, id, { name, amount, gate: gate || undefined }), 'Đã thêm mốc', () => { setName(''); setAmount(''); setGate(''); })}>Thêm mốc</button>
+      <GuardButton className={ui.small} disabled={busy || (gated && !gate)} missing={[!name && 'tên', !amount && 'số tiền']} onClick={() => go(() => addMilestone(pid, id, { name, amount, gate: gate || undefined }), 'Đã thêm mốc', () => { setName(''); setAmount(''); setGate(''); })}>Thêm mốc</GuardButton>
       {node}
     </div>
   );
@@ -102,11 +103,11 @@ export function CertifyForm({ pid, id, mid, label }: { pid: string; id: string; 
         <label className={cn(ui.small, 'cursor-pointer')}>{asset ? 'Đổi bản scan' : uploading ? 'Đang tải…' : 'Tải biên bản (PDF / ảnh)'}<input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => void upload(e.target.files?.[0])} /></label>
         <input className={cn(ui.input, 'w-36')} placeholder="Số biên bản" value={no} onChange={(e) => setNo(e.target.value)} aria-label="Số biên bản" />
         <input className={cn(ui.input, 'w-44')} placeholder="Người ký bên nhà thầu" value={signer} onChange={(e) => setSigner(e.target.value)} aria-label="Người ký bên nhà thầu" />
-        <button className={ui.small} disabled={busy || !asset || !no || !signer} onClick={async () => {
+        <GuardButton className={ui.small} disabled={busy || !asset || !no} missing={[!signer && 'người ký']} onClick={async () => {
           const ok = await ask({ action: 'fa.capex_certify', subject: label, details: [`Biên bản ${no}, nhà thầu ký: ${signer}`, 'Sau nghiệm thu, hoá đơn của mốc được phép thanh toán. Không đảo ngược được.'] });
           if (!ok) return;
           go(() => certify(pid, id, mid, { certificateNo: no, contractorSignedBy: signer, certificateAssetId: asset }), 'Đã nghiệm thu');
-        }}>Nghiệm thu</button>
+        }}>Nghiệm thu</GuardButton>
       </div>
       {node}
     </div>
@@ -166,7 +167,7 @@ export function SnagForm({ pid, id, rooms }: { pid: string; id: string; rooms: {
         <select className={cn(ui.input, 'w-32')} value={room} onChange={(e) => setRoom(e.target.value)} aria-label="Phòng"><option value="">Không phải phòng</option>{rooms.map((r) => <option key={r.id} value={r.id}>Phòng {r.number}</option>)}</select>
         <input className={cn(ui.input, 'w-40')} placeholder="Vị trí khác" value={loc} maxLength={120} onChange={(e) => setLoc(e.target.value)} aria-label="Vị trí" />
         <select className={cn(ui.input, 'w-28')} value={sev} onChange={(e) => setSev(e.target.value as 'LOW' | 'MEDIUM' | 'HIGH')} aria-label="Mức độ"><option value="LOW">Nhẹ</option><option value="MEDIUM">Vừa</option><option value="HIGH">Nặng</option></select>
-        <button className={ui.small} disabled={busy || title.trim().length < 3} onClick={() => go(() => addSnag(pid, id, { title: title.trim(), roomId: room || undefined, location: loc.trim() || undefined, severity: sev }), 'Đã ghi lỗi', () => { setTitle(''); setRoom(''); setLoc(''); })}>Ghi lỗi</button>
+        <GuardButton className={ui.small} disabled={busy} missing={[title.trim().length < 3 && 'tiêu đề (ít nhất 3 ký tự)']} onClick={() => go(() => addSnag(pid, id, { title: title.trim(), roomId: room || undefined, location: loc.trim() || undefined, severity: sev }), 'Đã ghi lỗi', () => { setTitle(''); setRoom(''); setLoc(''); })}>Ghi lỗi</GuardButton>
       </div>
       {node}
     </div>
@@ -183,11 +184,11 @@ export function SnagClose({ pid, id, sid, title }: { pid: string; id: string; si
     <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-2">
         <input className={cn(ui.input, 'w-56')} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú: ngày sửa, người kiểm tra" aria-label={`Ghi chú đóng lỗi ${title}`} />
-        <button className={ui.small} disabled={busy || note.trim().length < 5} onClick={() => go(() => closeSnag(pid, id, sid, 'FIXED', note.trim()), 'Đã ghi nhận nhà thầu sửa xong')}>Đã sửa</button>
-        <button className={ui.ghost} disabled={busy || note.trim().length < 5} onClick={async () => {
+        <GuardButton className={ui.small} disabled={busy} missing={[note.trim().length < 5 && 'ghi chú (ít nhất 5 ký tự)']} onClick={() => go(() => closeSnag(pid, id, sid, 'FIXED', note.trim()), 'Đã ghi nhận nhà thầu sửa xong')}>Đã sửa</GuardButton>
+        <GuardButton className={ui.ghost} disabled={busy} missing={[note.trim().length < 5 && 'ghi chú (ít nhất 5 ký tự)']} onClick={async () => {
           if (!(await ask({ action: 'fa.capex_snag_waive', subject: title, details: ['Miễn lỗi: không yêu cầu nhà thầu sửa nữa. Ghi nhật ký nhạy cảm.', `Lý do: ${note.trim()}`] }))) return;
           go(() => closeSnag(pid, id, sid, 'WAIVED', note.trim()), 'Đã miễn lỗi');
-        }}>Miễn</button>
+        }}>Miễn</GuardButton>
         <button className={ui.ghost} onClick={() => setOpen(false)}>Thôi</button>
       </div>
       {node}

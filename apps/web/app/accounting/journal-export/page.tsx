@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import { fmtDate, type CoaMapRow } from '@lc/shared';
@@ -20,7 +21,7 @@ const dept = (k: string) => DEPTS.find(([c]) => c === k)?.[1] ?? k;
 
 /** Phase 91: ánh xạ tài khoản (TT99/2025) và chứng từ ghi sổ xuất sang MISA / FAST */
 export default async function JournalExportPage(
-  props0: { searchParams: Promise<{ from?: string; to?: string; p?: string; target?: string; group?: string }> }
+  props0: { searchParams: Promise<{ from?: string; to?: string; p?: string; property?: string; target?: string; group?: string }> }
 ) {
   const sp = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
@@ -30,7 +31,7 @@ export default async function JournalExportPage(
   const to = sp.to && DATE.test(sp.to) ? sp.to : today;
   const target = sp.target === 'FAST' ? 'FAST' : 'MISA';
   const group = sp.group === 'month' ? 'month' : 'day';
-  const pid = props.find((p) => p.id === sp.p)?.id ?? '';
+  const pid = props.find((p) => p.id === (sp.property ?? sp.p))?.id ?? '';
   const qs = new URLSearchParams({ from, to, target, group, ...(pid ? { propertyId: pid } : {}) }).toString();
   const canEdit = hasPermAt(me, 'GL.EXPORT', null);
   const [maps, v] = await Promise.all([
@@ -42,14 +43,13 @@ export default async function JournalExportPage(
       <Link href="/accounting" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Kế toán</Link>
       <PageHeader title="Xuất chứng từ MISA" description="Lấy từ sổ cái PMS (kiểm toán đêm, thu chi, công nợ, khấu hao...), tách thành cặp Nợ / Có, đổi số tài khoản theo bảng ánh xạ bên dưới rồi xuất file nhập phần mềm kế toán. Tổng Nợ phải bằng tổng Có, lệch thì không xuất. Tài khoản không có dòng ánh xạ giữ nguyên số trên PMS (theo Thông tư 99/2025/TT-BTC)." />
 
-      <form className="flex flex-wrap items-end gap-2 text-sm">
+      <FilterForm className="flex flex-wrap items-end gap-2 text-sm">
         <label>Từ ngày<DateInput name="from" defaultValue={from} className={cn(ui.input, 'mt-1 w-36')} /></label>
         <label>Đến ngày<DateInput name="to" defaultValue={to} className={cn(ui.input, 'mt-1 w-36')} /></label>
-        <label>Cơ sở<select name="p" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'mt-1 w-48')}><option value="">Toàn chuỗi</option>{props.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <PropertyGate name="property"><label>Cơ sở<select name="property" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'mt-1 w-48')}><option value="">Toàn chuỗi</option>{props.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label></PropertyGate>
         <label>Phần mềm<select name="target" defaultValue={target} className={cn(ui.input, 'mt-1 w-32')}><option value="MISA">MISA</option><option value="FAST">FAST</option></select></label>
         <label>Gộp<select name="group" defaultValue={group} className={cn(ui.input, 'mt-1 w-48')}><option value="day">Từng chứng từ (ngày)</option><option value="month">Chứng từ ghi sổ theo tháng</option></select></label>
-        <button className={ui.small}>Xem</button>
-      </form>
+      </FilterForm>
 
       {typeof v === 'string' ? <p role="alert" className="text-sm text-destructive">{v}</p> : (
         <section className="space-y-2">
@@ -87,7 +87,7 @@ export default async function JournalExportPage(
         <p className="text-sm text-muted-foreground">Ưu tiên: đúng phần mềm và bộ phận, rồi đúng phần mềm, rồi dòng chung theo bộ phận, rồi dòng chung. Ví dụ doanh thu phòng 5113 bộ phận Phòng → 51131, doanh thu spa 5113 bộ phận Spa → 51132.</p>
         {maps.rows.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có dòng ánh xạ: mọi tài khoản xuất đúng số trên PMS.</p> : (
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 font-normal">Phần mềm</th><th className="py-1 font-normal">TK PMS</th><th className="py-1 font-normal">Bộ phận</th><th className="py-1 font-normal">TK xuất</th><th className="py-1 font-normal">Ghi chú</th><th /></tr></thead>
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 font-normal">Phần mềm</th><th className="py-1 font-normal">TK PMS</th><th className="py-1 font-normal">Bộ phận</th><th className="py-1 font-normal">TK xuất</th><th className="py-1 font-normal">Ghi chú</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>{maps.rows.map((m) => <tr key={m.id} className="border-t"><td className="py-1.5">{m.target === 'ALL' ? 'Cả hai' : m.target}</td><td className="py-1.5 tabular-nums">{m.accountCode}</td><td className="py-1.5">{dept(m.usaliDept)}</td><td className="py-1.5 font-medium tabular-nums">{m.exportCode}</td><td className="py-1.5 text-xs text-muted-foreground">{m.note}</td><td className="py-1.5 text-right">{canEdit && <DeleteMapping id={m.id} />}</td></tr>)}</tbody>
           </table>
         )}

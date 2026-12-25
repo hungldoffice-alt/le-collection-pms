@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { fmtDate } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -30,13 +31,13 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
 
 /** Phase 75: phát triển bền vững theo cơ sở: điện, nước mỗi đêm khách, chai nhựa tránh được, khách chọn sống xanh */
 export default async function EsgPage(
-  props0: { searchParams: Promise<{ p?: string; from?: string; to?: string }> }
+  props0: { searchParams: Promise<{ p?: string; property?: string; from?: string; to?: string }> }
 ) {
   const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'SM.ESG', p.id) || hasPermAt(me, 'HK.ECO', p.id));
   if (!mine.length) return <EmptyState title="Chỉ quản lý, kinh doanh (báo cáo) và buồng phòng, lễ tân (ghi lựa chọn của khách) dùng trang này" />;
-  const pid = mine.find((p) => p.id === searchParams.p)?.id ?? mine[0].id;
+  const pid = mine.find((p) => p.id === (searchParams.property ?? searchParams.p))?.id ?? mine[0].id;
   const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
   const from = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.from ?? '') ? searchParams.from! : `${today.slice(0, 7)}-01`;
   const to = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.to ?? '') ? searchParams.to! : today;
@@ -50,11 +51,10 @@ export default async function EsgPage(
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader title="Phát triển bền vững" description="Số liệu lấy từ chỉ số đồng hồ điện nước, mẻ nước đóng chai của xưởng và đêm khách thực tế. Phần tiết kiệm nhờ khách chọn sống xanh chỉ ước tính khi đã đặt hệ số quy đổi (ESG_* trong cấu hình máy chủ)." />
-      <form className="flex flex-wrap items-center gap-2 text-sm">
-        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
+        <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
         {canRep && <><DateInput aria-label="Từ ngày" name="from" defaultValue={from} className="rounded-md border border-border bg-background px-2 py-1" /><DateInput aria-label="Đến ngày" name="to" defaultValue={to} className="rounded-md border border-border bg-background px-2 py-1" /></>}
-        <button className="rounded-md border border-border px-2 py-1">Xem</button>
-      </form>
+      </FilterForm>
       {rep && (
         <section className="space-y-3">
           <h2 className="font-medium">Kỳ {fmtDate(rep.period.from)} – {fmtDate(rep.period.to)}</h2>

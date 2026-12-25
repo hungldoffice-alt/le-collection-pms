@@ -59,7 +59,7 @@ export default async function LicensesPage(props0: { searchParams: Promise<{ all
       {shown.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có giấy tờ nào.</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-left text-muted-foreground"><tr><th className="py-1">Cơ sở</th><th>Loại</th><th>Tên, số</th><th>Nơi cấp</th><th>Ngày cấp</th><th>Hết hạn</th><th className="text-right">Còn</th><th /></tr></thead>
+            <thead className="text-left text-muted-foreground"><tr><th className="py-1">Cơ sở</th><th>Loại</th><th>Tên, số</th><th>Nơi cấp</th><th>Ngày cấp</th><th>Hết hạn</th><th className="text-right">Còn</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {shown.map((d) => (
                 <tr key={d.id} className={cn('border-t border-border align-top', tone(d))}>

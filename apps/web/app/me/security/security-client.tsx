@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { ui } from '@/lib/ui';
@@ -34,7 +35,7 @@ export function EnableMfa() {
       <p className="text-sm">2. Nhập mã 6 số đang hiện trong ứng dụng:</p>
       <div className="flex flex-wrap items-center gap-2">
         <input className={`${ui.input} w-36`} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} aria-label="Mã 6 số" />
-        <button className={ui.primary} disabled={busy || code.length !== 6} onClick={() => start(async () => { const r = await mfaEnable(code); if (r.error) return setErr(r.error); setCodes(r.data!.recoveryCodes); })}>Xác nhận và bật</button>
+        <GuardButton className={ui.primary} disabled={busy} blocked={(code.length !== 6 && 'Nhập đủ mã 6 số.')} onClick={() => start(async () => { const r = await mfaEnable(code); if (r.error) return setErr(r.error); setCodes(r.data!.recoveryCodes); })}>Xác nhận và bật</GuardButton>
       </div>
       {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
     </div>
@@ -55,7 +56,7 @@ export function DisableMfa({ required }: { required: boolean }) {
       <div className="flex flex-wrap items-center gap-2">
         <input className={ui.input} type="password" autoComplete="current-password" placeholder="Mật khẩu" value={pw} onChange={(e) => setPw(e.target.value)} aria-label="Mật khẩu" />
         <input className={`${ui.input} w-36`} inputMode="numeric" maxLength={6} placeholder="Mã 6 số" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} aria-label="Mã 6 số" />
-        <button className={ui.danger} disabled={busy || !pw || code.length !== 6} onClick={() => start(async () => { const r = await mfaDisable(pw, code); if (r.error) return setErr(r.error); setOpen(false); router.refresh(); })}>Tắt</button>
+        <GuardButton className={ui.danger} disabled={busy || !pw} blocked={(code.length !== 6 && 'Nhập đủ mã 6 số.')} onClick={() => start(async () => { const r = await mfaDisable(pw, code); if (r.error) return setErr(r.error); setOpen(false); router.refresh(); })}>Tắt</GuardButton>
         <button className={ui.ghost} onClick={() => setOpen(false)}>Thôi</button>
       </div>
       {err && <p role="alert" className="text-sm text-destructive">{err}</p>}

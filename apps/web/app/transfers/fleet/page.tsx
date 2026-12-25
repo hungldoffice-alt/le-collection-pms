@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import { fmtDateTime } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -66,12 +67,11 @@ export default async function FleetPage(
         actions={<a className={ui.small} href={`/transfers?property=${pid}`}>Lịch đưa đón</a>}
       />
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/transfers/fleet?property=${id}`} />}
-      <form action="/transfers/fleet" className="flex flex-wrap items-end gap-2">
+      <FilterForm className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="property" value={pid} />
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">Từ ngày<DateInput name="from" defaultValue={from} className={cn(ui.input, 'w-40')} /></label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">Đến ngày<DateInput name="to" defaultValue={to} className={cn(ui.input, 'w-40')} /></label>
-        <button className={ui.small}>Xem</button>
-      </form>
+      </FilterForm>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Km theo chuyến" value={totalKm.toLocaleString('vi-VN')} />

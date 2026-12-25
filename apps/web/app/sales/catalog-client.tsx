@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { codeLabel } from '@lc/shared';
 import { useState, useTransition } from 'react';
 import { ui } from '@/lib/ui';
@@ -38,7 +39,7 @@ export function SourceForm({ propertyId, segments }: { propertyId: string; segme
         <option value="">Không có phân khúc mặc định</option>
         {segments.map((s) => <option key={s} value={s}>{codeLabel(s)}</option>)}
       </select>
-      <button className={cn(ui.primary, 'w-full')} disabled={pending || f.name.trim().length < 2} onClick={() => act(() => upsertSource(propertyId, { name: f.name.trim(), kind: f.kind, defaultSegment: f.defaultSegment || undefined }), 'Đã lưu nguồn', () => setF({ ...f, name: '' }))}>Lưu nguồn</button>
+      <GuardButton className={cn(ui.primary, 'w-full')} disabled={pending} missing={[f.name.trim().length < 2 && 'tên (ít nhất 2 ký tự)']} onClick={() => act(() => upsertSource(propertyId, { name: f.name.trim(), kind: f.kind, defaultSegment: f.defaultSegment || undefined }), 'Đã lưu nguồn', () => setF({ ...f, name: '' }))}>Lưu nguồn</GuardButton>
       <p className="text-2xs text-muted-foreground">Trùng tên thì cập nhật loại và phân khúc của nguồn đó.</p>
       {note}
     </div>
@@ -52,7 +53,7 @@ export function SegmentForm({ propertyId }: { propertyId: string }) {
     <div className="space-y-2 rounded-lg border p-3 text-sm">
       <div className="font-medium">Thêm phân khúc</div>
       <input className={ui.input} placeholder="VD: Wedding, Long stay" value={name} onChange={(e) => setName(e.target.value)} />
-      <button className={cn(ui.primary, 'w-full')} disabled={pending || name.trim().length < 2} onClick={() => act(() => upsertSegment(propertyId, { name: name.trim() }), 'Đã thêm phân khúc', () => setName(''))}>Thêm</button>
+      <GuardButton className={cn(ui.primary, 'w-full')} disabled={pending} missing={[name.trim().length < 2 && 'tên (ít nhất 2 ký tự)']} onClick={() => act(() => upsertSegment(propertyId, { name: name.trim() }), 'Đã thêm phân khúc', () => setName(''))}>Thêm</GuardButton>
       {note}
     </div>
   );

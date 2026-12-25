@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { DateInput } from '@/components/pms/date-input';
 import { useConfirm } from '@/components/pms/confirm';
@@ -35,7 +36,7 @@ export function OverrideForm({ agentId, agent, active }: { agentId: string; agen
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-xs">Cho vượt đến<DateInput name="until" value={until} onChange={(e) => setUntil(e.target.value)} className={cn(ui.input, 'mt-1 w-36')} /></label>
         <input className={cn(ui.input, 'w-64')} placeholder="Lý do (ít nhất 10 ký tự)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Lý do cho vượt" />
-        <button className={ui.small} disabled={busy || !until || reason.trim().length < 10} onClick={async () => { if (await ask({ action: 'ar.credit_override', subject: agent, details: ['Được chuyển thêm công nợ và nhận đặt phòng trả sau đến hết ngày đã chọn', `Lý do: ${reason}`] })) go(() => overrideHold(agentId, until, reason), () => 'Đã cho vượt khoá tín dụng'); }}>Cho vượt</button>
+        <GuardButton className={ui.small} disabled={busy || !until} missing={[reason.trim().length < 10 && 'lý do (ít nhất 10 ký tự)']} onClick={async () => { if (await ask({ action: 'ar.credit_override', subject: agent, details: ['Được chuyển thêm công nợ và nhận đặt phòng trả sau đến hết ngày đã chọn', `Lý do: ${reason}`] })) go(() => overrideHold(agentId, until, reason), () => 'Đã cho vượt khoá tín dụng'); }}>Cho vượt</GuardButton>
       </div>
       {node}
     </div>

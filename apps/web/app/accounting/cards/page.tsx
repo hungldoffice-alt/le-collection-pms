@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import { fmtDate } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import Link from 'next/link';
@@ -35,12 +36,11 @@ export default async function CardsPage(
       <Link href="/accounting" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Kế toán</Link>
       <PageHeader title="Đối soát thẻ, ví điện tử" description="Tiền thẻ chờ về nằm ở TK 13881, tiền ví điện tử ở TK 13882. Khi ngân hàng báo có, nhập số thực nhận: hệ thống ghi Nợ 1121 số thực nhận, Nợ 6427 phí, Có 13881 hoặc 13882 số khách trả. Khoản thu cũ đã ghi thẳng vào 1121 thì chỉ ghi thêm phần phí." />
       <PropertyChips items={visible} active={prop.id} href={(id) => `/accounting/cards?property=${id}&from=${from}&to=${to}`} />
-      <form className="flex flex-wrap items-end gap-2 text-xs" action="/accounting/cards">
+      <FilterForm className="flex flex-wrap items-end gap-2 text-xs">
         <input type="hidden" name="property" value={prop.id} />
         <label>Từ ngày<DateInput name="from" defaultValue={from} /></label>
         <label>Đến ngày<DateInput name="to" defaultValue={to} /></label>
-        <button className="h-9 rounded-md border border-border px-3">Xem</button>
-      </form>
+      </FilterForm>
       <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-lg border border-border p-3"><dt className="text-muted-foreground">Tiền thẻ chờ về (13881)</dt><dd className="text-lg font-semibold tabular-nums">{waiting('13881')}</dd></div>
         <div className="rounded-lg border border-border p-3"><dt className="text-muted-foreground">Tiền ví chờ về (13882)</dt><dd className="text-lg font-semibold tabular-nums">{waiting('13882')}</dd></div>

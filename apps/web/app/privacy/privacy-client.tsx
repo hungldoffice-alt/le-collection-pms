@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { PRIVACY_REQUEST_LABEL, fmtDate, fmtDateTime } from '@lc/shared';
 import { NumInput } from '@/components/ui/num-input';
 import { useConfirm } from '@/components/pms/confirm';
@@ -60,7 +61,7 @@ export function GuestRow({ g }: { g: PrivacyGuest }) {
         <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-destructive/5 p-2">
           <span className="text-xs text-destructive">Không hoàn tác được. Tên, điện thoại, email, giấy tờ của khách và người đi cùng sẽ bị gỡ.</span>
           <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do, vd: khách gửi email yêu cầu xoá ngày …" className="min-w-64 flex-1 rounded-md border border-border px-2 py-1 text-sm" />
-          <button className={danger} disabled={pending || reason.trim().length < 5} onClick={() => act(() => anonymize(g.id, reason.trim()), 'Đã ẩn danh')}>Xác nhận ẩn danh</button>
+          <GuardButton className={danger} disabled={pending} missing={[reason.trim().length < 5 && 'lý do (ít nhất 5 ký tự)']} onClick={() => act(() => anonymize(g.id, reason.trim()), 'Đã ẩn danh')}>Xác nhận ẩn danh</GuardButton>
         </div>
       )}
       {msg && <p className="mt-1 text-xs text-muted-foreground">{msg}</p>}
@@ -87,11 +88,11 @@ export function RetentionPanel() {
           setCount(r.data?.candidates ?? 0);
           setReady(!r.error && (r.data?.candidates ?? 0) > 0);
         })}>Chạy thử</button>
-        <button className={danger} disabled={pending || !ready} onClick={async () => { if (!(await ask({ action: 'privacy.anonymize', subject: `${count} hồ sơ khách`, typeToConfirm: String(count), details: ['Xoá vĩnh viễn tên, liên hệ, giấy tờ của các khách này. Không khôi phục được.'] }))) return; start(async () => {
+        <GuardButton className={danger} disabled={pending} blocked={!ready && 'Bấm Chạy thử trước để biết bao nhiêu hồ sơ sẽ bị ẩn danh.'} onClick={async () => { if (!(await ask({ action: 'privacy.anonymize', subject: `${count} hồ sơ khách`, typeToConfirm: String(count), details: ['Xoá vĩnh viễn tên, liên hệ, giấy tờ của các khách này. Không khôi phục được.'] }))) return; start(async () => {
           const r = await retention(months, false);
           setMsg(r.error ?? `Đã ẩn danh ${r.data!.anonymized} khách.`);
           setReady(false);
-        }); }}>Ẩn danh</button>
+        }); }}>Ẩn danh</GuardButton>
       </div>
       {msg && <p className="text-xs">{msg}</p>}
     </div>

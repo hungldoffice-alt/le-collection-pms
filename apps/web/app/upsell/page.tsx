@@ -26,7 +26,7 @@ export default async function UpsellPage(props0: { searchParams: Promise<{ prope
       {offers.length === 0 ? <EmptyState title="Chưa có lời mời" description="Bấm Tạo lời mời: chỉ đặt phòng đã xác nhận, chưa đến, không phải Nội bộ, đoàn sự kiện hay bán vượt." /> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-left text-muted-foreground"><tr><th>Đặt phòng</th><th>Kỳ ở</th><th>Từ → lên</th><th className="text-right">Phụ thu / đêm</th><th className="text-right">Tổng</th><th>Trạng thái</th><th /></tr></thead>
+            <thead className="text-left text-muted-foreground"><tr><th>Đặt phòng</th><th>Kỳ ở</th><th>Từ → lên</th><th className="text-right">Phụ thu / đêm</th><th className="text-right">Tổng</th><th>Trạng thái</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {offers.map((o) => (
                 <tr key={o.id} className="border-t border-border align-top">

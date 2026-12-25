@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { Alert } from '@/components/ui/alert';
@@ -78,7 +79,7 @@ export function RoomingListDialog({ eventId, types }: { eventId: string; types: 
         {plan?.created && <Alert variant="success">Đã tạo {plan.rows.length} đặt phòng cho đoàn.</Alert>}
         {plan && !plan.created && plan.errors > 0 && <Alert variant="destructive">{plan.errors} dòng lỗi. Sửa danh sách rồi kiểm tra lại; chưa tạo đặt phòng nào.</Alert>}
         <DialogFooter>
-          {!plan?.created && <Button variant="outline" disabled={pending || rows.length === 0} onClick={() => send(true)}>Kiểm tra {rows.length ? `${rows.length} dòng` : ''}</Button>}
+          {!plan?.created && <GuardButton as={Button} variant="outline" disabled={pending} blocked={(rows.length === 0 && 'Chưa có dòng nào để gửi.')} onClick={() => send(true)}>Kiểm tra {rows.length ? `${rows.length} dòng` : ''}</GuardButton>}
           {plan && !plan.created && plan.errors === 0 && <Button disabled={pending} onClick={() => send(false)}>Tạo {plan.rows.length} đặt phòng</Button>}
         </DialogFooter>
       </DialogContent>

@@ -65,7 +65,7 @@ async function Plans({ pid, bd, canEdit, sisters }: { pid: string; bd: string; c
             )}
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 font-medium">Hạng phòng</th><th className="py-1 font-medium">Từ ngày</th><th className="py-1 font-medium">Đến ngày</th><th className="py-1 text-right font-medium">Giá/đêm</th>{canEdit && <th />}</tr></thead>
+                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 font-medium">Hạng phòng</th><th className="py-1 font-medium">Từ ngày</th><th className="py-1 font-medium">Đến ngày</th><th className="py-1 text-right font-medium">Giá/đêm</th>{canEdit && <th><span className="sr-only">Thao tác</span></th>}</tr></thead>
                 <tbody>
                   {p.prices.length === 0 && <tr><td colSpan={5} className="py-2 text-muted-foreground">Chưa có giá: các đêm không có giá sẽ dùng giá công bố của hạng phòng.</td></tr>}
                   {p.prices.map((x) => (
@@ -109,7 +109,7 @@ async function Promos({ pid, canEdit, others }: { pid: string; canEdit: boolean;
       <section className="overflow-x-auto rounded-xl border bg-card">
         {list.length === 0 ? <EmptyState title="Chưa có mã khuyến mãi" description="Tạo mã ở bên phải. Lễ tân nhập mã khi đặt phòng có chọn mã giá." /> : (
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="p-3">Mã</th><th>Giảm</th><th>Cộng dồn</th><th>Thứ tự</th><th>Đêm ở</th><th className="p-3" /></tr></thead>
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="p-3">Mã</th><th>Giảm</th><th>Cộng dồn</th><th>Thứ tự</th><th>Đêm ở</th><th className="p-3"><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {list.map((x) => (
                 <tr key={x.id} className={cn('border-t', !x.isActive && 'opacity-60')}>
@@ -139,7 +139,7 @@ async function Services({ pid, canEdit }: { pid: string; canEdit: boolean }) {
     <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
       <section className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full text-sm">
-          <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-4 py-2 font-medium">Mã</th><th className="px-4 py-2 font-medium">Tên</th><th className="px-4 py-2 text-right font-medium">Giá</th><th className="px-4 py-2 font-medium">Buồng phòng chuẩn bị</th>{canEdit && <th />}</tr></thead>
+          <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-4 py-2 font-medium">Mã</th><th className="px-4 py-2 font-medium">Tên</th><th className="px-4 py-2 text-right font-medium">Giá</th><th className="px-4 py-2 font-medium">Buồng phòng chuẩn bị</th>{canEdit && <th><span className="sr-only">Thao tác</span></th>}</tr></thead>
           <tbody>
             {list.map((s) => (
               <tr key={s.id} className={cn('border-t', !s.isActive && 'text-muted-foreground')}>

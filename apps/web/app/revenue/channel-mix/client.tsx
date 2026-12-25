@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { useConfirm } from '@/components/pms/confirm';
 import { ui } from '@/lib/ui';
@@ -27,10 +28,10 @@ export function AckAlert({ id, subject }: { id: string; subject: string }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       <input className={cn(ui.input, 'w-72')} aria-label="Kế hoạch xử lý" placeholder="Kế hoạch xử lý (ưu đãi web, chào giá doanh nghiệp…)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
-      <button className={ui.small} disabled={busy || note.trim().length < 10} onClick={async () => {
+      <GuardButton className={ui.small} disabled={busy} missing={[note.trim().length < 10 && 'ghi chú (ít nhất 10 ký tự)']} onClick={async () => {
         if (!(await ask({ action: 'rm.mix_ack', subject, details: [note.trim()] }))) return;
         start(async () => setErr((await ackAlert(id, note.trim())).error ?? ''));
-      }}>Ghi nhận</button>
+      }}>Ghi nhận</GuardButton>
       {err && <span className="block w-full text-xs text-destructive">{err}</span>}
     </span>
   );

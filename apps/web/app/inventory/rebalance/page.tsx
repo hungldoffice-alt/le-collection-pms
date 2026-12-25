@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import { fmtDate, fmtDateTime } from '@lc/shared';
@@ -49,13 +50,12 @@ export default async function RebalancePage(props0: { searchParams: Promise<{ pr
 
   return (
     <div className="max-w-6xl space-y-6">
-      <Link href={`/inventory/reorder?p=${pid}`} className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Điểm đặt hàng động</Link>
+      <Link href={`/inventory/reorder?property=${pid}`} className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Điểm đặt hàng động</Link>
       <PageHeader title="Điều chuyển trong cụm" description={`Mặt hàng dưới điểm đặt hàng được so với hàng dư (trên ${String(sug.config.factor).replace('.', ',')} lần điểm đặt hàng) và lô còn dưới ${sug.config.nearExpiryDays} ngày hạn dùng mà cơ sở cùng cụm không dùng kịp. Lô sắp hết hạn được ưu tiên. Cơ sở cho đồng ý thì phiếu chuyển kho lập ngay.`} />
       {mine.length > 1 && (
-        <form className="flex items-center gap-2 text-sm">
-          <select name="property" defaultValue={pid} className={cn(ui.input, 'w-56')} aria-label="Cơ sở">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-          <button className={ui.ghost}>Xem</button>
-        </form>
+        <FilterForm className="flex items-center gap-2 text-sm">
+          <PropertyGate name="property"><select name="property" defaultValue={pid} className={cn(ui.input, 'w-56')} aria-label="Cơ sở">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
+        </FilterForm>
       )}
 
       {!sug.cluster ? (
@@ -69,7 +69,7 @@ export default async function RebalancePage(props0: { searchParams: Promise<{ pr
         {withOffer.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Không có mặt hàng thiếu nào mà cơ sở cùng cụm cho được.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mặt hàng</th><th className="text-right">Tồn</th><th className="text-right">Điểm đặt</th><th className="text-right">Cần</th><th className="pl-4">Lấy từ</th><th>Lý do</th><th /></tr></thead>
+              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mặt hàng</th><th className="text-right">Tồn</th><th className="text-right">Điểm đặt</th><th className="text-right">Cần</th><th className="pl-4">Lấy từ</th><th>Lý do</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>
                 {withOffer.flatMap((i) =>
                   i.proposals.map((p, k) => (
@@ -98,7 +98,7 @@ export default async function RebalancePage(props0: { searchParams: Promise<{ pr
         {list.length === 0 ? <p className="text-sm text-muted-foreground">Không có đề xuất nào.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mã</th><th>Mặt hàng</th><th className="text-right">Số lượng</th><th className="pl-4">Chiều</th><th>Trạng thái</th><th /></tr></thead>
+              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mã</th><th>Mặt hàng</th><th className="text-right">Số lượng</th><th className="pl-4">Chiều</th><th>Trạng thái</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>
                 {list.map((r) => (
                   <tr key={r.id} className="border-t border-border align-top">

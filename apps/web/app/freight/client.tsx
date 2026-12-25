@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useRef, useState, useTransition } from 'react';
 import {
   ALLOCATION_LABEL, ALLOCATION_METHODS, CLAIM_SETTLE_KINDS, CLAIM_SETTLE_LABEL, defaultLiable, FREIGHT_HUB_LABEL, FREIGHT_HUBS, FREIGHT_MODE_LABEL, FREIGHT_MODES, fmtDateTime,
@@ -145,7 +146,7 @@ export function LineEditor({ line, method }: { line: ShipmentLine; method: strin
       <input aria-label={`Số xếp ${line.itemCode}`} inputMode="decimal" className={cn(ui.input, 'w-20 text-right')} value={qty} onChange={(e) => setQty(e.target.value.replace(/[^\d.]/g, ''))} />
       <input aria-label={`Khối lượng ${line.itemCode}`} inputMode="decimal" placeholder="kg" className={cn(ui.input, 'w-20 text-right', method === 'WEIGHT' && !kg && 'border-warning')} value={kg} onChange={(e) => setKg(e.target.value.replace(/[^\d.]/g, ''))} />
       <input aria-label={`Số kiện ${line.itemCode}`} inputMode="numeric" placeholder="kiện" className={cn(ui.input, 'w-16 text-right')} value={pk} onChange={(e) => setPk(digits(e.target.value))} />
-      <button type="button" className={ui.small} disabled={busy || !dirty} onClick={() => go(() => updateLine(line.id, { loadedQty: qty, weightKg: kg || null, packages: pk === '' ? null : Number(pk) }), 'Đã lưu')}>Lưu</button>
+      <GuardButton type="button" className={ui.small} disabled={busy} blocked={(!dirty && 'Chưa có thay đổi nào để lưu.')} onClick={() => go(() => updateLine(line.id, { loadedQty: qty, weightKg: kg || null, packages: pk === '' ? null : Number(pk) }), 'Đã lưu')}>Lưu</GuardButton>
       <button type="button" className={ui.ghost} disabled={busy} onClick={async () => {
         if (!(await ask({ action: 'pc.freight_line_remove', subject: `${line.itemCode} ${line.itemName} (đơn ${line.orderNo})`, details: ['Dòng đơn mua trở lại chờ gom lô khác.'] }))) return;
         go(() => removeLine(line.id), 'Đã bỏ dòng');
@@ -381,12 +382,12 @@ export function SettleClaimForm({ c }: { c: ClaimRow }) {
         <select className={cn(ui.input, 'mt-1 block')} value={kind} onChange={(e) => setKind(e.target.value)}>{CLAIM_SETTLE_KINDS.map((k) => <option key={k} value={k}>{CLAIM_SETTLE_LABEL[k]}</option>)}</select>
       </label>
       <label className="block text-xs">Số tiền<input inputMode="numeric" className={cn(ui.input, 'mt-1 block w-32 text-right')} value={amount} onChange={(e) => setAmount(digits(e.target.value))} /></label>
-      <button className={kind === 'WRITE_OFF' ? ui.danger : ui.small} disabled={busy || !amount || Number(amount) <= 0} onClick={async () => {
+      <GuardButton className={kind === 'WRITE_OFF' ? ui.danger : ui.small} disabled={busy} missing={[!amount && 'số tiền', Number(amount) <= 0 && 'số tiền']} onClick={async () => {
         const action = kind === 'WRITE_OFF' ? 'pc.freight_claim_writeoff' : 'pc.freight_claim_settle';
         const r = await ask({ action, subject: `${c.claimNo} – ${c.supplier}: ${CLAIM_SETTLE_LABEL[kind as keyof typeof CLAIM_SETTLE_LABEL]} ${money(amount)} ₫`, details: kind === 'OFFSET' ? ['Ghi Nợ TK 331, Có TK 1388: trừ vào số còn phải trả bên này.'] : kind === 'WRITE_OFF' ? ['Ghi Nợ TK 811 chi phí khác, Có TK 1388. Cần lý do ít nhất 10 ký tự.'] : ['Ghi Nợ TK 111 / 112, Có TK 1388.'], reversible: false });
         if (!r) return;
         go(() => settleClaim(c.id, { kind, amount, ...(r.reason ? { reason: r.reason } : {}) }), 'Đã ghi tất toán');
-      }}>Ghi</button>
+      }}>Ghi</GuardButton>
       {node}
     </div>
   );
@@ -412,7 +413,7 @@ export function PackagingTypeForm({ suppliers }: { suppliers: SupplierLite[] }) 
         <select className={cn(ui.input, 'mt-1 block w-full')} value={f.supplierId} onChange={(e) => set('supplierId', e.target.value)}><option value="">Chọn</option>{suppliers.filter((x) => x.isActive).map((x) => <option key={x.id} value={x.id}>{x.code}: {x.name}</option>)}</select>
       </label>
       <label className="block">Ký quỹ mỗi vỏ<input inputMode="numeric" className={cn(ui.input, 'mt-1 block w-full text-right')} value={f.depositPerUnit} onChange={(e) => set('depositPerUnit', digits(e.target.value))} /></label>
-      <div className="sm:col-span-6"><button className={ui.primary} disabled={busy || !f.code || !f.name || !f.supplierId}>Thêm loại vỏ</button>{node}</div>
+      <div className="sm:col-span-6"><GuardButton className={ui.primary} disabled={busy} missing={[!f.code && 'mã', !f.name && 'tên', !f.supplierId && 'nhà cung cấp']}>Thêm loại vỏ</GuardButton>{node}</div>
     </form>
   );
 }

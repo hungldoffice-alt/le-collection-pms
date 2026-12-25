@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { addDays, fmtDate } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -14,12 +15,12 @@ type Ari = {
 };
 
 /** Phase 102: giá đối thủ theo đêm, chỉ số ARI, công suất và RevPAR của mình */
-export default async function CompsetPage(props0: { searchParams: Promise<{ p?: string }> }) {
+export default async function CompsetPage(props0: { searchParams: Promise<{ p?: string; property?: string }> }) {
   const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'RM.COMPSET', p.id));
   if (!mine.length) return <EmptyState title="Chỉ quản lý xem giá đối thủ" />;
-  const pid = mine.find((p) => p.id === searchParams.p)?.id ?? mine[0].id;
+  const pid = mine.find((p) => p.id === (searchParams.property ?? searchParams.p))?.id ?? mine[0].id;
   const [list, ari] = await Promise.all([api<Compset[]>(`/properties/${pid}/compset`), api<Ari>(`/properties/${pid}/compset/ari`)]);
   const dates = Array.from({ length: 14 }, (_, i) => addDays(ari.from, i));
   const initial: Record<string, string> = {};
@@ -27,10 +28,9 @@ export default async function CompsetPage(props0: { searchParams: Promise<{ p?: 
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader title="Giá đối thủ" description={`ARI = giá bình quân phòng đã bán của mình / giá trung bình đối thủ × 100. Ngoài khoảng ${ari.corridor.min}–${ari.corridor.max} được đánh dấu để xem lại giá. Giá đối thủ nhập tay hoặc dán từ bảng tính; hệ thống không tự lấy giá trên OTA.`} />
-      <form className="flex flex-wrap items-center gap-2 text-sm">
-        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-        <button className="rounded-md border border-border px-2 py-1">Xem</button>
-      </form>
+      <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
+        <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
+      </FilterForm>
       <section className="space-y-2">
         <h2 className="font-medium">Đối thủ đang theo dõi</h2>
         <ul className="space-y-1 text-sm">

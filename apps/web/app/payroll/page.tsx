@@ -107,7 +107,7 @@ async function RunTab({ pid, month, href, canEdit, canApprove, today, props }: {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Nhân viên</TableHead><TableHead>Bộ phận</TableHead><TableHead className="text-right">Công</TableHead><TableHead className="text-right">Lương</TableHead><TableHead className="text-right">Phụ cấp</TableHead><TableHead className="text-right">Làm thêm, lễ</TableHead><TableHead className="text-right">Thưởng</TableHead><TableHead className="text-right">SC</TableHead><TableHead className="text-right">Tổng TN</TableHead><TableHead className="text-right">BH</TableHead><TableHead className="text-right">Thuế</TableHead><TableHead className="text-right">Thực lĩnh</TableHead>{run.status === 'DRAFT' && canEdit && <TableHead />}
+              <TableHead>Nhân viên</TableHead><TableHead>Bộ phận</TableHead><TableHead className="text-right">Công</TableHead><TableHead className="text-right">Lương</TableHead><TableHead className="text-right">Phụ cấp</TableHead><TableHead className="text-right">Làm thêm, lễ</TableHead><TableHead className="text-right">Thưởng</TableHead><TableHead className="text-right">SC</TableHead><TableHead className="text-right">Tổng TN</TableHead><TableHead className="text-right">BH</TableHead><TableHead className="text-right">Thuế</TableHead><TableHead className="text-right">Thực lĩnh</TableHead>{run.status === 'DRAFT' && canEdit && <TableHead><span className="sr-only">Thao tác</span></TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>

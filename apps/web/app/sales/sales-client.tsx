@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { DateInput } from '@/components/pms/date-input';
 import { NumInput } from '@/components/ui/num-input';
 import { useState, useTransition } from 'react';
@@ -49,7 +50,7 @@ export function AgentForm() {
         <input className={input} placeholder="Email" aria-label="Email" value={f.email} onChange={(e) => set('email', e.target.value)} />
       </div>
       <label className="flex items-center gap-2 text-xs">Hạn thanh toán <NumInput type="number" min={0} max={365} className={cn(input, 'w-20')} value={f.paymentTermDays} onChange={(e) => set('paymentTermDays', +e.target.value || 0)} /> ngày</label>
-      <button className={cn(primary, 'w-full')} disabled={pending || !f.code || !f.name} onClick={() => act(() => createAgent(Object.fromEntries(Object.entries(f).filter(([, v]) => v !== ''))), () => 'Đã thêm đối tác')}>Thêm</button>
+      <GuardButton className={cn(primary, 'w-full')} disabled={pending} missing={[!f.code && 'mã', !f.name && 'tên']} onClick={() => act(() => createAgent(Object.fromEntries(Object.entries(f).filter(([, v]) => v !== ''))), () => 'Đã thêm đối tác')}>Thêm</GuardButton>
       {note}
     </div>
   );
@@ -97,7 +98,7 @@ export function ContractForm({ propertyId, agents, roomTypes }: { propertyId: st
           </label>
         ))}
       </div>
-      <button className={cn(primary, 'w-full')} disabled={pending || !f.agentId || list.length === 0} onClick={() => act(() => createContract(propertyId, { ...f, commissionPct: f.rateType === 'NET' ? 0 : f.commissionPct, rates: list }), () => 'Đã tạo hợp đồng')}>Tạo hợp đồng</button>
+      <GuardButton className={cn(primary, 'w-full')} disabled={pending || list.length === 0} missing={[!f.agentId && 'đối tác']} onClick={() => act(() => createContract(propertyId, { ...f, commissionPct: f.rateType === 'NET' ? 0 : f.commissionPct, rates: list }), () => 'Đã tạo hợp đồng')}>Tạo hợp đồng</GuardButton>
       {note}
     </div>
   );
@@ -155,7 +156,7 @@ export function BookingForm({ contract, defaultFrom }: { contract: SalesContract
         <label>Điện thoại<input className={input} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
         <label>Mã voucher đối tác<input className={input} value={f.agentRef} onChange={(e) => setF({ ...f, agentRef: e.target.value })} /></label>
         <label>Người lớn<NumInput type="number" min={1} className={cn(input, 'w-16')} value={f.adults} onChange={(e) => setF({ ...f, adults: +e.target.value || 1 })} /></label>
-        <button className={primary} disabled={pending || !sel.length || f.fullName.length < 2} onClick={() => act(() => bookForContract(contract.id, { guest: { fullName: f.fullName, phone: f.phone || undefined }, checkIn: f.checkIn, checkOut: f.checkOut, roomIds: sel, adults: f.adults, agentRef: f.agentRef || undefined }), (d: { code: string; allotment: { covered: boolean } }) => `Đã đặt ${d.code}${d.allotment.covered ? ' (trong allotment)' : ' (ngoài allotment)'}`)}>Đặt phòng</button>
+        <GuardButton className={primary} disabled={pending} missing={[f.fullName.length < 2 && 'họ tên (ít nhất 2 ký tự)']} blocked={(!sel.length && 'Chưa chọn mục nào.')} onClick={() => act(() => bookForContract(contract.id, { guest: { fullName: f.fullName, phone: f.phone || undefined }, checkIn: f.checkIn, checkOut: f.checkOut, roomIds: sel, adults: f.adults, agentRef: f.agentRef || undefined }), (d: { code: string; allotment: { covered: boolean } }) => `Đã đặt ${d.code}${d.allotment.covered ? ' (trong allotment)' : ' (ngoài allotment)'}`)}>Đặt phòng</GuardButton>
         <button className={ghost} onClick={() => setOpen(false)}>Đóng</button>
       </div>
       {note}
@@ -179,14 +180,14 @@ export function CommissionTable({ propertyId, rows, canPay }: { propertyId: stri
         {canPay && sel.length > 0 && (
           <>
             <input className="rounded-md border border-border px-2 py-1.5" placeholder="Số chứng từ chi (UNC…)" aria-label="Số chứng từ chi (UNC…)" value={ref} onChange={(e) => setRef(e.target.value)} />
-            <button className={primary} disabled={pending || ref.length < 3} onClick={() => act(() => payCommissions(propertyId, sel, ref), (d: { paid: number }) => { setSel([]); return `Đã chi ${d.paid} dòng`; })}>Đánh dấu đã chi ({sel.length})</button>
+            <GuardButton className={primary} disabled={pending} missing={[ref.length < 3 && 'số tham chiếu (ít nhất 3 ký tự)']} onClick={() => act(() => payCommissions(propertyId, sel, ref), (d: { paid: number }) => { setSel([]); return `Đã chi ${d.paid} dòng`; })}>Đánh dấu đã chi ({sel.length})</GuardButton>
           </>
         )}
       </div>
       {note}
       <p className="text-xs text-muted-foreground">Hoa hồng chỉ ghi nhận khi khách đã trả phòng và mọi folio đã đóng, tính trên doanh thu phòng trước phí phục vụ và VAT. Hợp đồng giá net không có hoa hồng.</p>
       <table className="w-full text-sm">
-        <thead className="text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th className="w-6" /><th className="py-2">Đối tác</th><th>Đặt phòng</th><th>Khách</th><th>Lưu trú</th><th className="text-right">Doanh thu phòng</th><th className="text-right">%</th><th className="text-right">Hoa hồng</th><th className="px-2">Trạng thái</th></tr></thead>
+        <thead className="text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th className="w-6"><span className="sr-only">Chọn</span></th><th className="py-2">Đối tác</th><th>Đặt phòng</th><th>Khách</th><th>Lưu trú</th><th className="text-right">Doanh thu phòng</th><th className="text-right">%</th><th className="text-right">Hoa hồng</th><th className="px-2">Trạng thái</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.id} className="border-b border-border">

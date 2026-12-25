@@ -124,7 +124,7 @@ export async function Purchases(p: { from: string; to: string; pid: string; prop
         <div className="flex justify-between text-sm"><span className="text-muted-foreground">{live.length} hoá đơn · tiền hàng {vnd(sum((i) => i.net))} · thuế {vnd(sum((i) => i.vat))}</span><ExportButtons href={`/accounting/export/purchase-invoices?${qs}`} csv csvLabel="CSV (MISA)" /></div>
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
-            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Ngày HĐ</th><th>Ký hiệu / số</th><th>Nhà cung cấp</th><th>Nội dung</th><th>TK</th><th className="text-right">Tiền hàng</th><th className="text-right">Thuế</th><th className="text-right">Tổng</th><th className="px-3">Hạn trả</th><th /></tr></thead>
+            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Ngày HĐ</th><th>Ký hiệu / số</th><th>Nhà cung cấp</th><th>Nội dung</th><th>TK</th><th className="text-right">Tiền hàng</th><th className="text-right">Thuế</th><th className="text-right">Tổng</th><th className="px-3">Hạn trả</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {list.length === 0 && <tr><td colSpan={10} className="px-3 py-4 text-center text-muted-foreground">Chưa có hoá đơn trong kỳ</td></tr>}
               {list.map((i) => (
@@ -147,7 +147,7 @@ export async function Purchases(p: { from: string; to: string; pid: string; prop
         <h2 className="font-medium">Nhà cung cấp</h2>
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
-            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Mã</th><th>Tên</th><th>MST</th><th>Hạn</th><th>Liên hệ</th><th className="px-3" /></tr></thead>
+            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Mã</th><th>Tên</th><th>MST</th><th>Hạn</th><th>Liên hệ</th><th className="px-3"><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {suppliers.map((s) => (
                 <tr key={s.id} className={cn('border-t border-border align-top', !s.isActive && 'text-muted-foreground')}>

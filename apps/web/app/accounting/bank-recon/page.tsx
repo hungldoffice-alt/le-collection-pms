@@ -49,7 +49,7 @@ export default async function BankReconPage(props: { searchParams: Promise<{ acc
       {v.lines.length === 0 ? <EmptyState title="Chưa có sao kê tháng này" description="Nhập sao kê ở trên." /> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-left text-muted-foreground"><tr><th className="py-1">Ngày</th><th>Tham chiếu</th><th>Nội dung</th><th className="text-right">Số tiền</th><th>Trạng thái</th><th /></tr></thead>
+            <thead className="text-left text-muted-foreground"><tr><th className="py-1">Ngày</th><th>Tham chiếu</th><th>Nội dung</th><th className="text-right">Số tiền</th><th>Trạng thái</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {v.lines.map((l) => (
                 <tr key={l.id} className={`border-t border-border align-top ${l.status === 'UNMATCHED' ? 'bg-destructive/5' : ''}`}>

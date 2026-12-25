@@ -107,7 +107,7 @@ async function AttendanceTab({ pid, date, href, canEdit }: { pid: string; date: 
         <Stat label="Chưa chấm" value={missing.length} sub="có ca, chưa có giờ vào" />
       </div>
       <Table>
-        <TableHeader><TableRow><TableHead>Nhân viên</TableHead><TableHead>Ca</TableHead><TableHead>Vào</TableHead><TableHead>Ra</TableHead><TableHead className="text-right">Muộn / sớm</TableHead><TableHead className="text-right">Công</TableHead><TableHead>Trạng thái</TableHead><TableHead /></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead>Nhân viên</TableHead><TableHead>Ca</TableHead><TableHead>Vào</TableHead><TableHead>Ra</TableHead><TableHead className="text-right">Muộn / sớm</TableHead><TableHead className="text-right">Công</TableHead><TableHead>Trạng thái</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
         <TableBody>
           {d.rows.map((r) => {
             const a = r.attendance;
@@ -153,7 +153,7 @@ async function LeaveTab({ pid, status, href, canEdit, me }: { pid: string; statu
       </div>
       {rows.length === 0 ? <EmptyState title={st === 'SUBMITTED' ? 'Không có đơn chờ duyệt' : 'Chưa có đơn nghỉ'} /> : (
         <Table>
-          <TableHeader><TableRow><TableHead>Nhân viên</TableHead><TableHead>Loại</TableHead><TableHead>Thời gian</TableHead><TableHead className="text-right">Ngày</TableHead><TableHead>Lý do</TableHead><TableHead>Trạng thái</TableHead><TableHead /></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>Nhân viên</TableHead><TableHead>Loại</TableHead><TableHead>Thời gian</TableHead><TableHead className="text-right">Ngày</TableHead><TableHead>Lý do</TableHead><TableHead>Trạng thái</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
           <TableBody>
             {rows.map((r) => (
               <TableRow key={r.id}>
@@ -257,7 +257,7 @@ async function HqTab({ pid, props, canHq }: { pid: string; props: Property[]; ca
         <Stat label="Phòng ban chưa có người" value={HQ_DEPARTMENTS.filter((d) => !active.some((e) => e.department === d.code)).length} />
       </div>
       <Table>
-        <TableHeader><TableRow><TableHead>Phòng ban</TableHead><TableHead>Mã</TableHead><TableHead>Họ tên</TableHead><TableHead>Cấp</TableHead><TableHead>Chức danh</TableHead><TableHead>Đơn vị trả lương</TableHead><TableHead>Trạng thái</TableHead><TableHead /></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead>Phòng ban</TableHead><TableHead>Mã</TableHead><TableHead>Họ tên</TableHead><TableHead>Cấp</TableHead><TableHead>Chức danh</TableHead><TableHead>Đơn vị trả lương</TableHead><TableHead>Trạng thái</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
         <TableBody>
           {HQ_DEPARTMENTS.flatMap((d) => {
             const list = emps.filter((e) => e.department === d.code);
@@ -295,7 +295,7 @@ async function StaffTab({ pid, canEdit, canHq }: { pid: string; canEdit: boolean
     <div className="space-y-4">
       {canEdit && <EmployeeForm propertyId={pid} grades={grades} canHq={canHq} />}
       <Table>
-        <TableHeader><TableRow><TableHead>Mã</TableHead><TableHead>Họ tên</TableHead><TableHead>Cấp</TableHead><TableHead>Bộ phận</TableHead><TableHead>Chức danh</TableHead><TableHead>Vào làm</TableHead><TableHead>Trạng thái</TableHead><TableHead /></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead>Mã</TableHead><TableHead>Họ tên</TableHead><TableHead>Cấp</TableHead><TableHead>Bộ phận</TableHead><TableHead>Chức danh</TableHead><TableHead>Vào làm</TableHead><TableHead>Trạng thái</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
         <TableBody>
           {emps.map((e) => (
             <TableRow key={e.id}>
@@ -321,7 +321,7 @@ async function ShiftsTab({ pid, canEdit }: { pid: string; canEdit: boolean }) {
     <div className="space-y-3">
       <div className="flex items-center justify-between"><p className="text-sm text-muted-foreground">Ca mẫu: sáng, chiều, đêm, hành chính và mã ca theo ký hiệu công ty (W, W/2, N, N/2). Sửa giờ theo thực tế từng cơ sở.</p>{canEdit && <ShiftDialog pid={pid} />}</div>
       <Table>
-        <TableHeader><TableRow><TableHead>Mã</TableHead><TableHead>Tên</TableHead><TableHead>Giờ</TableHead><TableHead className="text-right">Nghỉ giữa ca</TableHead><TableHead className="text-right">Số công</TableHead><TableHead /></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead>Mã</TableHead><TableHead>Tên</TableHead><TableHead>Giờ</TableHead><TableHead className="text-right">Nghỉ giữa ca</TableHead><TableHead className="text-right">Số công</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
         <TableBody>
           {shifts.map((s) => (
             <TableRow key={s.id} className={cn(!s.isActive && 'text-muted-foreground')}>
@@ -382,7 +382,7 @@ async function TrainingTab({ pid, year, href, canEdit }: { pid: string; year: nu
       </div>
       {v.records.length === 0 ? <EmptyState title={`Chưa có hồ sơ đào tạo năm ${year}`} description="Thêm khoá đào tạo nội bộ, khoá bên ngoài hoặc chứng chỉ bắt buộc của nhân viên." /> : (
         <Table>
-          <TableHeader><TableRow><TableHead>Nhân viên</TableHead><TableHead>Khoá / chứng chỉ</TableHead><TableHead>Thời gian</TableHead><TableHead className="text-right">Giờ</TableHead><TableHead className="text-right">Chi phí</TableHead><TableHead>Kết quả</TableHead><TableHead>Hạn</TableHead><TableHead /></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>Nhân viên</TableHead><TableHead>Khoá / chứng chỉ</TableHead><TableHead>Thời gian</TableHead><TableHead className="text-right">Giờ</TableHead><TableHead className="text-right">Chi phí</TableHead><TableHead>Kết quả</TableHead><TableHead>Hạn</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
           <TableBody>
             {v.records.map((r) => (
               <TableRow key={r.id}>

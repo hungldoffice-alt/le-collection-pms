@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
@@ -21,7 +22,7 @@ export function MappingForm() {
         <label>TK bên phần mềm<input className={cn(ui.input, 'mt-1')} value={f.exportCode} onChange={(e) => set('exportCode', e.target.value.trim())} placeholder="51131" /></label>
         <label>Ghi chú<input className={cn(ui.input, 'mt-1')} value={f.note} onChange={(e) => set('note', e.target.value)} /></label>
       </div>
-      <button className={ui.primary} disabled={busy || f.accountCode.length < 3 || f.exportCode.length < 2} onClick={() => start(async () => { setErr(''); setOk(''); const r = await saveMapping(f); if (r.error) setErr(r.error); else { setOk(`Đã lưu: ${f.accountCode}${f.usaliDept ? ` (${f.usaliDept})` : ''} → ${f.exportCode}`); set('exportCode', ''); } })}>Lưu ánh xạ</button>
+      <GuardButton className={ui.primary} disabled={busy} missing={[f.accountCode.length < 3 && 'mã tài khoản (ít nhất 3 ký tự)', f.exportCode.length < 2 && 'mã xuất (ít nhất 2 ký tự)']} onClick={() => start(async () => { setErr(''); setOk(''); const r = await saveMapping(f); if (r.error) setErr(r.error); else { setOk(`Đã lưu: ${f.accountCode}${f.usaliDept ? ` (${f.usaliDept})` : ''} → ${f.exportCode}`); set('exportCode', ''); } })}>Lưu ánh xạ</GuardButton>
       {err && <p role="alert" className="text-destructive">{err}</p>}
       {ok && <p className="text-success">{ok}</p>}
     </div>

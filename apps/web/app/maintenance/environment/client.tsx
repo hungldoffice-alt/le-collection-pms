@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useConfirm } from '@/components/pms/confirm';
@@ -84,7 +85,7 @@ export function PlantForm({ propertyId, plant }: { propertyId: string; plant?: P
         </div>
       </details>
       <div className="flex gap-2">
-        <button className={ui.primary} disabled={busy || !valid}>{plant ? 'Lưu trạm' : 'Thêm trạm'}</button>
+        <GuardButton className={ui.primary} disabled={busy} missing={[!valid]}>{plant ? 'Lưu trạm' : 'Thêm trạm'}</GuardButton>
         <button type="button" className={ui.ghost} onClick={() => setOpen(false)}>Đóng</button>
       </div>
       {standard === 'CUSTOM' && !permit.trim() && <p className="text-xs text-muted-foreground">Giới hạn tự khai cần số giấy phép môi trường.</p>}
@@ -152,7 +153,7 @@ export function LogForm({ plants, today, correct }: { plants: Plant[]; today: st
       <div className="flex flex-wrap items-end gap-2">
         <label className="block text-xs">Ghi chú<input className={cn(ui.input, 'block w-80')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} /></label>
         {correct && <label className="block text-xs">Lý do sửa (từ 10 ký tự)<input className={cn(ui.input, 'block w-80')} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} /></label>}
-        <button className={ui.primary} disabled={busy || !valid}>{correct ? 'Ghi bản sửa' : 'Ghi nhật ký'}</button>
+        <GuardButton className={ui.primary} disabled={busy} missing={[!valid]}>{correct ? 'Ghi bản sửa' : 'Ghi nhật ký'}</GuardButton>
       </div>
       {hasLab && !labRef.trim() && <p className="text-xs text-muted-foreground">Có số đo phòng thí nghiệm thì ghi số phiếu kết quả.</p>}
       {msg.ok && <p className="text-xs text-success">{msg.ok}</p>}
@@ -180,10 +181,10 @@ export function ResolveExceedance({ id, subject }: { id: string; subject: string
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       <input className={cn(ui.input, 'w-72')} placeholder="Biện pháp khắc phục đã làm" aria-label="Biện pháp khắc phục" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} />
-      <button className={ui.small} disabled={busy || text.trim().length < 10} onClick={async () => {
+      <GuardButton className={ui.small} disabled={busy} missing={[text.trim().length < 10 && 'nội dung (ít nhất 10 ký tự)']} onClick={async () => {
         if (!(await ask({ action: 'env.exceedance_resolve', subject, details: [text.trim()] }))) return;
         start(async () => setErr((await resolveExceedance(id, text.trim())).error ?? ''));
-      }}>Đóng sự cố</button>
+      }}>Đóng sự cố</GuardButton>
       {err && <span className="block text-xs text-destructive">{err}</span>}
     </span>
   );
@@ -231,7 +232,7 @@ export function HazForm({ propertyId, today }: { propertyId: string; today: stri
       <label className="block text-xs">Số cái<input inputMode="numeric" className={cn(ui.input, 'block w-20 text-right')} value={units} onChange={(e) => setUnits(e.target.value.replace(/\D/g, ''))} /></label>
       <label className="block text-xs">Bắt đầu lưu giữ<div className="w-36"><DateInput value={from} onChange={(e) => setFrom(e.target.value)} className={ui.input} /></div></label>
       <label className="block text-xs">Nơi lưu giữ<input className={cn(ui.input, 'block w-44')} value={loc} onChange={(e) => setLoc(e.target.value)} maxLength={200} /></label>
-      <button className={ui.primary} disabled={busy || !valid}>Ghi lô</button>
+      <GuardButton className={ui.primary} disabled={busy} missing={[!valid]}>Ghi lô</GuardButton>
       <button type="button" className={ui.ghost} onClick={() => setOpen(false)}>Đóng</button>
       <p className="w-full text-xs text-muted-foreground">Mã CTNH theo danh mục chất thải (Thông tư 02/2022/TT-BTNMT); mã gợi ý theo loại, kiểm lại trước khi ghi.</p>
       {err && <p className="w-full text-xs text-destructive">{err}</p>}
@@ -256,10 +257,10 @@ export function HazTransfer({ id, code, today }: { id: string; code: string; tod
       <label className="block text-xs">Đơn vị thu gom<input className={cn(ui.input, 'block w-56')} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} /></label>
       <label className="block text-xs">Số giấy phép xử lý CTNH<input className={cn(ui.input, 'block w-40')} value={lic} onChange={(e) => setLic(e.target.value)} maxLength={80} /></label>
       <label className="block text-xs">Số chứng từ chuyển giao<input className={cn(ui.input, 'block w-36')} value={no} onChange={(e) => setNo(e.target.value)} maxLength={80} /></label>
-      <button className={ui.small} disabled={busy || !valid} onClick={async () => {
+      <GuardButton className={ui.small} disabled={busy} missing={[!valid]} onClick={async () => {
         if (!(await ask({ action: 'env.haz_transfer', subject: code, details: [`${name.trim()}, giấy phép ${lic.trim()}`, `Chứng từ ${no.trim()}`, 'Ghi rồi không sửa được; chỉ ghi thêm ngày nhận lại liên chứng từ và bản scan'] }))) return;
         start(async () => { const r = await transferManifest(id, { transferDate: date, collectorName: name.trim(), collectorLicenseNo: lic.trim(), manifestNo: no.trim() }); setErr(r.error ?? ''); if (!r.error) setOpen(false); });
-      }}>Ghi chuyển giao</button>
+      }}>Ghi chuyển giao</GuardButton>
       <button className={ui.ghost} onClick={() => setOpen(false)}>Đóng</button>
       {err && <span className="w-full text-xs text-destructive">{err}</span>}
     </div>
@@ -273,7 +274,7 @@ export function HazReturned({ id, today }: { id: string; today: string }) {
   return (
     <span className="mt-1 inline-flex flex-wrap items-end gap-1">
       <div className="w-36"><DateInput value={date} onChange={(e) => setDate(e.target.value)} className={ui.input} aria-label="Ngày nhận lại liên chứng từ" /></div>
-      <button className={ui.small} disabled={busy || !date} onClick={() => start(async () => setErr((await returnedManifest(id, date)).error ?? ''))}>Đã nhận lại liên chứng từ</button>
+      <GuardButton className={ui.small} disabled={busy} missing={[!date && 'ngày']} onClick={() => start(async () => setErr((await returnedManifest(id, date)).error ?? ''))}>Đã nhận lại liên chứng từ</GuardButton>
       {err && <span className="block text-xs text-destructive">{err}</span>}
     </span>
   );

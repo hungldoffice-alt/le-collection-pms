@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState } from 'react';
 import type { PropertySettings } from '@/lib/api';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -38,7 +39,7 @@ export function PropertyDialog({ p }: { p: PropertySettings }) {
           </label>
         </div>
         {note}
-        <button className={ui.primary} disabled={pending || !valid} onClick={save}>Lưu cơ sở</button>
+        <GuardButton className={ui.primary} disabled={pending} missing={[!valid]} onClick={save}>Lưu cơ sở</GuardButton>
       </DialogContent>
     </Dialog>
   );

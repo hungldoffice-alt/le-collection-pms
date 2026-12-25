@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { fmtDate, GUARANTEE_LABEL, type GuaranteeKind, codeLabel } from '@lc/shared';
 import Link from 'next/link';
 import type { Me, Property } from '@/lib/api';
@@ -29,12 +30,11 @@ export default async function NoShowRiskPage(props0: { searchParams: Promise<{ p
         title="Khách có thể không đến"
         description={`Điểm tính từ: bảo đảm thanh toán (trả trước, cọc, công nợ đại lý), kênh đặt, đặt trước bao lâu, số lần không đến trước đây, đã xác nhận lại chưa. Từ ${risk.cuts.medium} điểm là vừa, từ ${risk.cuts.high} điểm là cao. Khách rủi ro cao đến trong 2 ngày tới được đưa vào danh sách cần gọi xác nhận lại.`}
       />
-      <form className="flex flex-wrap items-center gap-2 text-sm">
-        <select name="property" defaultValue={pid} aria-label="Cơ sở" className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-        <button className="rounded-md border border-border px-2 py-1">Xem</button>
+      <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
+        <PropertyGate name="property"><select name="property" defaultValue={pid} aria-label="Cơ sở" className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
         {canCall && <RiskScanButton pid={pid} />}
         <Link className="underline" href={`/no-show-risk?property=${pid}&from=${addDays(risk.from, 8)}`}>8 ngày sau ›</Link>
-      </form>
+      </FilterForm>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           ['Khách đến', risk.summary.total, ''],

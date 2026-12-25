@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { useConfirm } from '@/components/pms/confirm';
 import { DateInput } from '@/components/pms/date-input';
@@ -67,7 +68,7 @@ export function ScheduleForm({ today, defaultTime, noticeMinutes }: { today: str
           <input className={cn(ui.input, 'block')} maxLength={300} placeholder="VD: khôi phục dữ liệu sau sự cố ổ đĩa" value={f.urgentReason} onChange={(e) => setF({ ...f, urgentReason: e.target.value })} />
         </label>
       )}
-      <button className={cn(f.urgent ? ui.danger : ui.primary, 'w-full')} disabled={busy || !valid} onClick={submit}>{f.urgent ? 'Bắt đầu bảo trì ngay' : 'Lên lịch'}</button>
+      <GuardButton className={cn(f.urgent ? ui.danger : ui.primary, 'w-full')} disabled={busy} missing={[!valid]} onClick={submit}>{f.urgent ? 'Bắt đầu bảo trì ngay' : 'Lên lịch'}</GuardButton>
       <p className="text-2xs text-muted-foreground">Phải báo trước ít nhất {noticeMinutes} phút, tối đa 12 giờ một lần. Đăng nhập, xem sơ đồ phòng, danh sách khách đang ở vẫn dùng được.</p>
       {note}
     </div>

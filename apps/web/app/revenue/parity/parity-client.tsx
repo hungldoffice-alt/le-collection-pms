@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { fmtDate, parseDmy } from '@lc/shared';
 import { ui } from '@/lib/ui';
@@ -57,11 +58,11 @@ export function OtaRateEntry({ pid, channels, types, dates, initial }: { pid: st
           </tbody>
         </table>
       </div>
-      <button className={ui.primary} disabled={pending || !changed.length} onClick={save}>Lưu {changed.length || ''} giá</button>
+      <GuardButton className={ui.primary} disabled={pending} blocked={(!changed.length && 'Chưa có thay đổi nào để lưu.')} onClick={save}>Lưu {changed.length || ''} giá</GuardButton>
       <details className="text-sm">
         <summary className="cursor-pointer">Dán giá từ bảng tính (CSV)</summary>
         <textarea aria-label="Giá kênh dạng CSV (loại phòng;kênh;ngày;giá)" value={csv} onChange={(e) => setCsv(e.target.value)} rows={5} placeholder={'DLX;AGODA;20/12/2026;1500000'} className="mt-2 w-full rounded-md border border-border p-2 font-mono text-xs" />
-        <button className={ui.ghost} disabled={pending || !csv.trim()} onClick={importCsv}>Nhập CSV</button>
+        <GuardButton className={ui.ghost} disabled={pending} missing={[!csv.trim() && 'nội dung dán']} onClick={importCsv}>Nhập CSV</GuardButton>
       </details>
       {msg && <p role="status" className="text-xs text-muted-foreground">{msg}</p>}
     </div>
@@ -77,7 +78,7 @@ export function AckAlert({ pid, id }: { pid: string; id: string }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       <input aria-label="Đã xử lý thế nào" className={cn(ui.input, 'w-56')} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Đã báo kênh sửa giá / đổi giá web…" />
-      <button className={ui.small} disabled={pending || note.trim().length < 5} onClick={() => start(async () => { const r = await ackParity(pid, id, note.trim()); setMsg(r.error ?? ''); if (!r.error) setOpen(false); })}>Lưu</button>
+      <GuardButton className={ui.small} disabled={pending} missing={[note.trim().length < 5 && 'ghi chú (ít nhất 5 ký tự)']} onClick={() => start(async () => { const r = await ackParity(pid, id, note.trim()); setMsg(r.error ?? ''); if (!r.error) setOpen(false); })}>Lưu</GuardButton>
       {msg && <span role="alert" className="text-xs text-destructive">{msg}</span>}
     </span>
   );

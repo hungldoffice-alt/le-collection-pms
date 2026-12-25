@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { attendanceCode, deptName, levelLabel, type OrgLevel, type OrgUnit } from '@lc/shared';
@@ -96,7 +97,7 @@ export function ImportAttendanceDialog({ props }: { props: Property[] }) {
         )}
         {!res?.committed && (
           <DialogFooter className="gap-2">
-            <button className={ui.ghost} disabled={pending || !file} onClick={() => send(true)}>{pending && !res ? 'Đang đọc…' : 'Xem trước'}</button>
+            <GuardButton className={ui.ghost} disabled={pending} missing={[!file && 'tệp']} onClick={() => send(true)}>{pending && !res ? 'Đang đọc…' : 'Xem trước'}</GuardButton>
             <button className={ui.primary} disabled={pending || blocked} onClick={() => send(false)}>{pending && res ? 'Đang nhập…' : 'Nhập vào PMS'}</button>
           </DialogFooter>
         )}

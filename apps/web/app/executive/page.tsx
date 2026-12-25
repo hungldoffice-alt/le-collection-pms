@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import { fmtDate } from '@lc/shared';
 import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
@@ -34,11 +35,10 @@ export default async function ExecutivePage(props: { searchParams: Promise<{ asO
       {/* Bản in (lưu PDF): tiêu đề chuẩn có logo Le Collection vì bảng gồm mọi cơ sở */}
       <div className="hidden print:block"><PrintLetterhead data={head} /></div>
       <PageHeader title="Bảng điều hành chuỗi" description={`Số liệu ${bi.properties.length} cơ sở, tính đến ${fmtDate(bi.asOf)}. Sổ đặt phòng các ngày tới, doanh thu trên mỗi phòng 30 ngày qua, tiền thu trong ngày.`} />
-      <form action="/executive" className="flex flex-wrap items-end gap-2 print:hidden">
+      <FilterForm className="flex flex-wrap items-end gap-2 print:hidden">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">Tính đến ngày<DateInput name="asOf" defaultValue={bi.asOf} className={cn(ui.input, 'w-40')} /></label>
-        <button className={ui.small}>Xem</button>
         <PrintButton />
-      </form>
+      </FilterForm>
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Sổ đặt phòng các ngày tới</h2>

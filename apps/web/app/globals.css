@@ -162,6 +162,31 @@
 }
 
 /*
+ * Rà giao diện 26/12 (C4, dữ liệu lên trước): trên điện thoại, hàng chỉ gồm các ô số (Stat) thành một dải cuộn ngang thấp,
+ * và ẩn hẳn khi mọi ô đều bằng 0. Hàng có lẫn thứ khác thì giữ nguyên.
+ */
+@media (max-width: 639px) {
+  :where(div, section, ul):has(> .lc-stat):not(:has(> :not(.lc-stat))) {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+  }
+  :where(div, section, ul):has(> .lc-stat):not(:has(> :not(.lc-stat))):not(:has(> .lc-stat:not([data-zero]))) { display: none; }
+  :where(div, section, ul):has(> .lc-stat):not(:has(> :not(.lc-stat))) > .lc-stat {
+    flex: 0 0 auto;
+    min-width: 8.5rem;
+    max-width: 14rem;
+    padding: 0.625rem 0.75rem;
+    scroll-snap-align: start;
+  }
+}
+
+
+/*
  * Khung ứng dụng: thanh bên trái cố định trên máy tính (lg trở lên), mở rộng 240px hoặc thu gọn 64px (cookie lc_sidebar).
  * Nội dung chừa lề trái tương ứng; dưới lg dùng thanh phân hệ và thanh đáy.
  */

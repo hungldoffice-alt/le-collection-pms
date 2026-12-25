@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { fmtDate, SEGMENT_LABEL, type Segment } from '@lc/shared';
 import { vnd, type Me, type Property } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
@@ -66,14 +67,14 @@ export default async function SegmentMarginPage(
         title="Lãi góp theo phân khúc"
         description={`Mỗi phân khúc: doanh thu phòng theo giá gốc (chưa phí phục vụ, VAT), trừ khuyến mãi và đêm miễn phí, hoa hồng kênh, chi phí biến đổi mỗi đêm phòng. Lưu trú từ ${longStay} đêm tính là dài ngày; đặt phòng thuộc sự kiện hoặc phân khúc đoàn tính là MICE.`}
       />
-      <form method="get" className="flex flex-wrap items-end gap-2 text-sm">
-        <label className="block text-xs">
+      <FilterForm className="flex flex-wrap items-end gap-2 text-sm">
+        <PropertyGate name="property"><label className="block text-xs">
           Cơ sở
           <select name="property" aria-label="Cơ sở" defaultValue={sel} className={cn(ui.input, 'block w-56')}>
             {chainOk && <option value="ALL">Toàn chuỗi ({mine.length} cơ sở)</option>}
             {mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
-        </label>
+        </label></PropertyGate>
         <label className="block text-xs">
           Từ ngày
           <div className="w-36"><DateInput name="from" aria-label="Từ ngày" defaultValue={from} className={ui.input} /></div>
@@ -82,9 +83,8 @@ export default async function SegmentMarginPage(
           Đến ngày
           <div className="w-36"><DateInput name="to" aria-label="Đến ngày" defaultValue={to} className={ui.input} /></div>
         </label>
-        <button className={ui.primary}>Xem</button>
         <ExportButtons href={`/revenue/segment-margin/export?${new URLSearchParams({ from, to, property: sel })}`} className="ml-auto" />
-      </form>
+      </FilterForm>
 
       <div className="grid gap-3 sm:grid-cols-4">
         <Stat label="Doanh thu theo giá gốc" value={`${vnd(totals.gross)} ₫`} />

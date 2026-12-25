@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import type { FnbCheck, FnbOpenCheck, FnbTable } from '@/lib/api';
@@ -51,12 +52,12 @@ export function BillActions({ check, others, backHref, primary, onRoom, roomOpen
   return (
     <>
       <div className="grid grid-cols-2 gap-2">
-        <button className={ui.ghost} disabled={live.length === 0} aria-expanded={roomOpen} onClick={onRoom}>Ghi vào phòng</button>
-        <button className={primary ? ui.primary : ui.ghost} disabled={live.length === 0} onClick={() => { setRows([{ method: 'CASH', amount: check.totals.total, reference: '' }]); setDone(null); setMode('pay'); }}>Thu tiền</button>
+        <GuardButton className={ui.ghost} blocked={(live.length === 0 && 'Chưa có dòng nào để gửi.')} aria-expanded={roomOpen} onClick={onRoom}>Ghi vào phòng</GuardButton>
+        <GuardButton className={primary ? ui.primary : ui.ghost} blocked={(live.length === 0 && 'Chưa có dòng nào để gửi.')} onClick={() => { setRows([{ method: 'CASH', amount: check.totals.total, reference: '' }]); setDone(null); setMode('pay'); }}>Thu tiền</GuardButton>
       </div>
       {children}
       <div className="flex flex-wrap items-center justify-between">
-        <button type="button" className={ui.link} disabled={live.length === 0} onClick={() => { setQty({}); setMode('split'); }}>Tách bill</button>
+        <GuardButton type="button" className={ui.link} blocked={(live.length === 0 && 'Chưa có dòng nào để gửi.')} onClick={() => { setQty({}); setMode('split'); }}>Tách bill</GuardButton>
         <button type="button" className={ui.link} disabled={others.length === 0 && tables.length === 0} onClick={() => { setFrom(others[0]?.id ?? ''); setTo(tables[0]?.id ?? ''); setMode('move'); }}>Chuyển, gộp bàn</button>
         {extra}
       </div>

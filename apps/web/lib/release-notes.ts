@@ -26,6 +26,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-118',
+    date: '2026-12-26',
+    title: 'Bộ lọc ra kết quả ngay, nút gửi luôn bấm được',
+    prs: '[118]',
+    items: [
+      { kind: 'Thay đổi', text: 'Bộ lọc ở các trang báo cáo, danh sách: đổi ngày, tháng, ô chọn là số liệu đổi ngay, không còn nút Xem. Muốn về mặc định thì bấm Xoá lọc.' },
+      { kind: 'Thay đổi', text: 'Nút Lưu, Ghi, Thêm không còn bị mờ khi chưa điền đủ. Bấm vào thì màn hình ghi rõ còn thiếu gì và đưa con trỏ tới ô đó.' },
+      { kind: 'Thay đổi', text: 'Chọn cơ sở ở một chỗ duy nhất là thanh trên cùng. Hàng nút và ô chọn cơ sở trong từng trang chỉ hiện khi thanh trên đang là Tất cả cơ sở.' },
+      { kind: 'Thay đổi', text: 'Điện thoại: mô tả dưới tiêu đề chỉ còn một dòng (chạm để đọc hết), các ô số gom thành một dải vuốt ngang và ẩn khi tất cả bằng 0, để bảng và danh sách hiện ngay.' },
+      { kind: 'Thay đổi', text: 'Menu bên trái: tên dài xuống dòng thay vì bị cắt, mỗi lúc chỉ một mục sáng.' },
+    ],
+  },
+  {
     id: '2026-12-26-117',
     date: '2026-12-26',
     title: 'Bảy màn hình dùng hằng ngày gọn hơn, ít bước hơn',

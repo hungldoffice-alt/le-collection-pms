@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCan } from '@/components/pms/access';
@@ -54,7 +55,7 @@ export function WalkPlanForm({ propertyId, plan }: { propertyId: string; plan: W
               {left.map((c) => <option key={c.propertyId} value={c.propertyId}>{c.name}{c.cluster ? '' : ' (chưa thuộc cụm)'}</option>)}
             </select>
           )}
-          <button className={ui.primary} disabled={pending || !/^[A-Z0-9_]{2,30}$/.test(cluster)} onClick={save}>Lưu kế hoạch</button>
+          <GuardButton className={ui.primary} disabled={pending} missing={[!/^[A-Z0-9_]{2,30}$/.test(cluster) && 'mã cụm hợp lệ']} onClick={save}>Lưu kế hoạch</GuardButton>
           {msg && <span className="text-xs text-muted-foreground" role="status">{msg}</span>}
         </div>
       )}

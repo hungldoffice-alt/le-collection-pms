@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { DateInput } from '@/components/pms/date-input';
 import { useState, useTransition } from 'react';
 import { vnd, type LedgerAccountRow, type Property, type SalesAgent, type Supplier } from '@/lib/api';
@@ -59,7 +60,7 @@ export function SettlementForm({ agents, suppliers, props, chainWide, defaultPro
       {f.partnerType === 'SUPPLIER' && f.method === 'CASH' && Number(f.amount) >= 5_000_000 && <p className="text-xs text-warning">Hoá đơn từ 5 triệu trả tiền mặt không được khấu trừ thuế GTGT đầu vào và không tính chi phí được trừ.</p>}
       <input className={input} placeholder="Diễn giải (tuỳ chọn)" aria-label="Diễn giải (tuỳ chọn)" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
       {f.amount && <p className="text-xs text-muted-foreground">{f.partnerType === 'AGENT' ? `Nợ ${f.method === 'CASH' ? '1111' : '1121'} / Có 131` : `Nợ 331 / Có ${f.method === 'CASH' ? '1111' : '1121'}`}: {vnd(f.amount)} đ</p>}
-      <button disabled={pending || !f.partnerId || !f.amount} className={primary} onClick={() => act(() => settle({ ...f, propertyId: f.propertyId || undefined, description: f.description || undefined, nonCashPaymentRef: f.partnerType === 'SUPPLIER' && f.method === 'BANK' && f.nonCashPaymentRef.trim() ? f.nonCashPaymentRef.trim() : undefined }), (d) => `Đã lập ${d.voucherNo}`, () => setF({ ...f, amount: '', description: '', nonCashPaymentRef: '' }))}>Ghi sổ</button>
+      <GuardButton disabled={pending} missing={[!f.partnerId && 'đối tác', !f.amount && 'số tiền']} className={primary} onClick={() => act(() => settle({ ...f, propertyId: f.propertyId || undefined, description: f.description || undefined, nonCashPaymentRef: f.partnerType === 'SUPPLIER' && f.method === 'BANK' && f.nonCashPaymentRef.trim() ? f.nonCashPaymentRef.trim() : undefined }), (d) => `Đã lập ${d.voucherNo}`, () => setF({ ...f, amount: '', description: '', nonCashPaymentRef: '' }))}>Ghi sổ</GuardButton>
       {note}
     </div>
   );
@@ -92,13 +93,13 @@ export function PurchaseInvoiceForm({ suppliers, accounts, props, defaultPropert
         <label>Tiền thuế trên HĐ<input className={input} inputMode="numeric" placeholder={calc ? String(calc) : ''} value={f.vat} onChange={set('vat')} disabled={f.vatRateBp === ''} /></label>
       </div>
       {f.net && <p className="text-xs text-muted-foreground">Nợ {f.expenseAccount} {vnd(f.net)} + Nợ 1331 {vnd(String(vat))} / Có 331: <b>{vnd(String(BigInt(f.net) + vat))} đ</b></p>}
-      <button
-        disabled={pending || !f.supplierId || !f.serial || !f.invoiceNo || !f.net || f.description.length < 3}
+      <GuardButton
+        disabled={pending} missing={[!f.supplierId && 'nhà cung cấp', !f.serial && 'số sê-ri', !f.invoiceNo && 'số hoá đơn', !f.net && 'số tiền', f.description.length < 3 && 'mô tả (ít nhất 3 ký tự)']}
         className={primary}
         onClick={() => act(() => createPurchaseInvoice({ ...f, vatRateBp: f.vatRateBp === '' ? undefined : Number(f.vatRateBp), vat: f.vat || undefined, usaliDept: f.usaliDept || undefined }), (d) => `Đã ghi hoá đơn, tổng ${vnd(d.total)} đ`, () => setF({ ...blank, supplierId: f.supplierId, propertyId: f.propertyId, serial: f.serial }))}
       >
         Ghi sổ hoá đơn
-      </button>
+      </GuardButton>
       {note}
     </div>
   );
@@ -114,7 +115,7 @@ export function NonCashRefButton({ id }: { id: string }) {
     <div className="flex flex-wrap items-center gap-1">
       <DateInput aria-label="Ngày thanh toán" className="rounded border border-border px-1 py-0.5 text-xs" value={f.paidAt} onChange={(e) => setF({ ...f, paidAt: e.target.value })} />
       <input className="rounded border border-border px-1 py-0.5 text-xs" placeholder="Số chứng từ ngân hàng" aria-label="Số chứng từ ngân hàng" value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} />
-      <button disabled={pending || f.ref.trim().length < 4} className={ghost} onClick={() => act(() => attachNonCashRef(id, f.ref.trim(), f.paidAt), () => 'Đã ghi chứng từ')}>Lưu</button>
+      <GuardButton disabled={pending} missing={[f.ref.trim().length < 4 && 'số tham chiếu (ít nhất 4 ký tự)']} className={ghost} onClick={() => act(() => attachNonCashRef(id, f.ref.trim(), f.paidAt), () => 'Đã ghi chứng từ')}>Lưu</GuardButton>
       {note}
     </div>
   );
@@ -129,7 +130,7 @@ export function CancelInvoiceButton({ id }: { id: string }) {
     <div className="flex flex-wrap items-center gap-1">
       <DateInput aria-label="Ngày hạch toán" className="rounded border border-border px-1 py-0.5 text-xs" value={f.postingDate} onChange={(e) => setF({ ...f, postingDate: e.target.value })} />
       <input className="rounded border border-border px-1 py-0.5 text-xs" placeholder="Lý do huỷ" aria-label="Lý do huỷ" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
-      <button disabled={pending || f.reason.length < 5} className={ghost} onClick={() => act(() => cancelPurchaseInvoice(id, f.postingDate, f.reason), () => 'Đã huỷ')}>Xác nhận</button>
+      <GuardButton disabled={pending} missing={[f.reason.length < 5 && 'lý do (ít nhất 5 ký tự)']} className={ghost} onClick={() => act(() => cancelPurchaseInvoice(id, f.postingDate, f.reason), () => 'Đã huỷ')}>Xác nhận</GuardButton>
       {note}
     </div>
   );
@@ -162,13 +163,13 @@ export function SupplierForm({ supplier }: { supplier?: Supplier }) {
         <label className="col-span-2">Địa chỉ<input className={input} value={f.address} onChange={set('address')} /></label>
       </div>
       <div className="flex gap-2">
-        <button
-          disabled={pending || f.name.length < 2 || (!supplier && f.code.length < 2)}
+        <GuardButton
+          disabled={pending || (!supplier && f.code.length < 2)} missing={[f.name.length < 2 && 'tên (ít nhất 2 ký tự)']}
           className={primary}
           onClick={() => (supplier ? act(() => updateSupplier(supplier.id, body()), () => 'Đã lưu', () => setOpen(false)) : act(() => createSupplier({ code: f.code, ...body() }), (d) => `Đã thêm ${d.code}`, () => setF(blank)))}
         >
           Lưu
-        </button>
+        </GuardButton>
         {supplier && <button className={ghost} onClick={() => setOpen(false)}>Đóng</button>}
         {supplier && <button disabled={pending} className={ghost} onClick={async () => { if (await ask({ action: 'ap.supplier_toggle', subject: `${supplier.code}: ${supplier.name}`, details: [supplier.isActive ? 'Không chọn được nhà cung cấp này khi nhập hoá đơn mua, trả tiền. Công nợ cũ giữ nguyên.' : 'Nhà cung cấp dùng lại được cho hoá đơn mua mới.'], confirmLabel: supplier.isActive ? 'Ngừng dùng' : 'Dùng lại', danger: supplier.isActive })) act(() => updateSupplier(supplier.id, { isActive: !supplier.isActive }), () => 'Đã lưu'); }}>{supplier.isActive ? 'Ngừng dùng' : 'Dùng lại'}</button>}
       </div>

@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { DateInput } from '@/components/pms/date-input';
@@ -23,11 +24,11 @@ export function CertifyForm({ codes, employees }: { codes: { code: string; label
         <Field label="Ghi chú" htmlFor="sop-note"><Input id="sop-note" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Kèm buổi kèm cặp, bài kiểm tra" /></Field>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Button disabled={pending || !f.employeeId || !f.sopCode} onClick={() => start(async () => {
+        <GuardButton as={Button} disabled={pending || !f.sopCode} missing={[!f.employeeId && 'nhân viên']} onClick={() => start(async () => {
           const r = await certifySop(f.employeeId, { sopCode: f.sopCode, certifiedAt: f.certifiedAt || undefined, expiresAt: f.expiresAt || undefined, note: f.note || undefined });
           setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: 'Đã cấp chứng chỉ' });
           if (!r.error) router.refresh();
-        })}>Cấp chứng chỉ</Button>
+        })}>Cấp chứng chỉ</GuardButton>
         {msg && <span role="status" className={msg.ok ? 'text-sm text-success' : 'text-sm text-destructive'}>{msg.text}</span>}
       </div>
     </div>
@@ -44,7 +45,7 @@ export function RevokeButton({ id }: { id: string }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       <Input className="h-8 w-48 text-xs" aria-label="Lý do thu hồi" placeholder="Lý do thu hồi" value={reason} onChange={(e) => setReason(e.target.value)} />
-      <Button size="sm" variant="destructive" disabled={pending || reason.trim().length < 5} onClick={() => start(async () => { const r = await revokeSop(id, reason.trim()); if (r.error) return setErr(r.error); router.refresh(); })}>Thu hồi</Button>
+      <GuardButton as={Button} size="sm" variant="destructive" disabled={pending} missing={[reason.trim().length < 5 && 'lý do (ít nhất 5 ký tự)']} onClick={() => start(async () => { const r = await revokeSop(id, reason.trim()); if (r.error) return setErr(r.error); router.refresh(); })}>Thu hồi</GuardButton>
       {err && <span className="text-xs text-destructive">{err}</span>}
     </span>
   );

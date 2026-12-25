@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { fmtDateTime } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import { useEffect, useState, useTransition } from 'react';
@@ -34,11 +35,11 @@ export function ResidenceBoard({ report }: { report: ResidenceReport }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <button className={ghost} disabled={!ready.length} onClick={() => setSel(new Set(ready.map((o) => o.id)))}>Chọn {ready.length} người sẵn sàng</button>
-        <button className={primary} disabled={pending || sel.size === 0} onClick={() => start(async () => {
+        <GuardButton className={primary} disabled={pending} blocked={(sel.size === 0 && 'Chưa chọn mục nào.')} onClick={() => start(async () => {
           const r = await markDeclared(report.propertyId, [...sel]);
           setMsg(r.error ?? `Đã đánh dấu ${r.data?.marked} người đã khai báo`);
           if (!r.error) setSel(new Set());
-        })}>Đánh dấu đã khai báo ({sel.size})</button>
+        })}>Đánh dấu đã khai báo ({sel.size})</GuardButton>
         {msg && <span className="text-muted-foreground">{msg}</span>}
       </div>
       {report.stays.map((s) => <StayCard key={s.id} stay={s} sel={sel} toggle={toggle} />)}

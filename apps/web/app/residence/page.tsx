@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import { DateInput } from '@/components/pms/date-input';
 import { hasRooms } from '@lc/shared';
 import type { Me, Property, ResidenceReport } from '@/lib/api';
@@ -27,11 +28,10 @@ export default async function ResidencePage(props0: { searchParams: Promise<{ pr
           <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Khai báo lưu trú</h1>
           <p className="text-sm text-muted-foreground">Khách đang ở đêm {date.split('-').reverse().join('/')} · ngày kinh doanh {prop.businessDate.slice(0, 10).split('-').reverse().join('/')}</p>
         </div>
-        <form className="flex items-center gap-2 text-sm">
+        <FilterForm className="flex items-center gap-2 text-sm">
           <input type="hidden" name="property" value={prop.id} />
           <DateInput aria-label="Ngày khai báo" name="date" defaultValue={date} className="rounded-md border border-border px-3 py-1.5" />
-          <button className="rounded-md border border-border px-3 py-1.5">Xem</button>
-        </form>
+        </FilterForm>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
         {[

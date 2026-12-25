@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { addDays, fmtDate, formatVnd, type ScannedId } from '@lc/shared';
 import { useState, useTransition } from 'react';
 import { BrandLogo, hasOwnLogo } from '@/components/pms/brand';
@@ -156,7 +157,7 @@ export function CheckinForm({ token, view }: { token: string; view: PrearrivalVi
 
       <label className="block space-y-1 text-sm"><span className="font-medium">{t.note}</span><textarea className={cn(ui.input, 'block min-h-[64px] w-full')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></label>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />{t.consent}</label>
-      <button className={cn(ui.primary, 'w-full')} disabled={pending || !consent} onClick={() => start(async () => {
+      <GuardButton className={cn(ui.primary, 'w-full')} disabled={pending} blocked={(!consent && 'Tích ô xác nhận trước khi bấm.')} onClick={() => start(async () => {
         const res = await submitPrearrival(token, {
           occupants: view.occupantsLocked || !filled.length ? undefined : filled.map((p) => ({ fullName: p.fullName.trim(), nationality: p.nationality, idType: p.idType, idNumber: p.idNumber || undefined, dateOfBirth: p.dateOfBirth || undefined, gender: p.gender || undefined })),
           eta: eta || undefined, arrivalFlight: flight.trim() || undefined, pickup: view.pickupOffered ? pickup : undefined,
@@ -164,7 +165,7 @@ export function CheckinForm({ token, view }: { token: string; view: PrearrivalVi
         });
         setMsg(res.error ?? '');
         if (res.ok) setDone(true);
-      })}>{t.send}</button>
+      })}>{t.send}</GuardButton>
       {msg && <p className="text-sm text-destructive">{msg}</p>}
     </Shell>
   );

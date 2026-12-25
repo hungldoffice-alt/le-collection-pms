@@ -79,7 +79,7 @@ export default async function FctPage(props0: { searchParams: Promise<{ month?: 
         <p className="text-xs text-muted-foreground">Chỉ đối tác được đánh dấu nước ngoài mới tính thuế nhà thầu. Tỷ lệ mặc định VAT 5%, TNDN 5% cho dịch vụ; kế toán kiểm lại theo hợp đồng.</p>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-left text-muted-foreground"><tr><th className="py-1">Đối tác</th><th /><th>VAT %</th><th>TNDN %</th><th /><th /></tr></thead>
+            <thead className="text-left text-muted-foreground"><tr><th className="py-1">Đối tác</th><th><span className="sr-only">Thao tác</span></th><th>VAT %</th><th>TNDN %</th><th><span className="sr-only">Thao tác</span></th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>{agents.map((a) => <AgentFctRow key={a.id} a={a} />)}</tbody>
           </table>
         </div>

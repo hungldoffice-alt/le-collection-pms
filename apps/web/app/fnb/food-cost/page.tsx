@@ -1,3 +1,4 @@
+import { ChipsGate } from '@/components/pms/chips-gate';
 import Link from 'next/link';
 import { fmtDate, fmtDateTime } from '@lc/shared';
 import { vnd, type Me, type Property } from '@/lib/api';
@@ -40,10 +41,10 @@ export default async function FoodCostPage(props0: { searchParams: Promise<{ pro
     <div className="max-w-6xl space-y-5">
       <PageHeader title="Giá vốn món ăn" description={`So giá vốn thực xuất kho cho nhà hàng, bar với giá vốn theo công thức của món đã bán. Lệch quá ${list.threshold.toLocaleString('vi-VN')}% (thừa hoặc thiếu) thì gắn cờ và cần bếp trưởng giải trình. Máy tự rà tuần trước vào sáng thứ Hai.`} />
       {mine.length > 1 && (
-        <nav aria-label="Chọn điểm bán" className="flex flex-wrap gap-2 text-sm">
+        <ChipsGate sample="?property=x"><nav aria-label="Chọn cơ sở" className="flex flex-wrap gap-2 text-sm">
           <Link className={cn('rounded-full border px-3 py-1', !pid ? 'border-brand bg-brand text-brand-fg' : 'border-border')} href="/fnb/food-cost">Mọi cơ sở</Link>
           {mine.map((p) => <Link key={p.id} className={cn('rounded-full border px-3 py-1', pid === p.id ? 'border-brand bg-brand text-brand-fg' : 'border-border')} href={`/fnb/food-cost?property=${p.id}`}>{p.name}</Link>)}
-        </nav>
+        </nav></ChipsGate>
       )}
       {lw && missing.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3 text-sm">
@@ -55,7 +56,7 @@ export default async function FoodCostPage(props0: { searchParams: Promise<{ pro
       {list.reviews.length === 0 ? <EmptyState title="Chưa có tuần nào được rà" /> : (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <table className="w-full self-start text-sm">
-            <thead className="text-left text-muted-foreground"><tr><th className="py-1">Tuần</th><th>Cơ sở</th><th className="text-right">Lệch</th><th /></tr></thead>
+            <thead className="text-left text-muted-foreground"><tr><th className="py-1">Tuần</th><th>Cơ sở</th><th className="text-right">Lệch</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {list.reviews.map((r) => (
                 <tr key={r.id} className={cn('border-t border-border', open?.id === r.id && 'bg-muted')}>

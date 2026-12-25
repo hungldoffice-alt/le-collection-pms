@@ -115,7 +115,7 @@ export default async function WinbackPage(
         </div>
         {offers.length === 0 ? <EmptyState title="Chưa có mã nào" description="Bật chương trình và chọn mã khuyến mãi; mã phát tự động mỗi ngày." /> : (
           <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mã</th><th>Khách</th><th>Mốc</th><th>Khuyến mãi</th><th>Dùng đến</th><th>Trạng thái</th><th>Đặt phòng</th><th /></tr></thead>
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mã</th><th>Khách</th><th>Mốc</th><th>Khuyến mãi</th><th>Dùng đến</th><th>Trạng thái</th><th>Đặt phòng</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {offers.map((o) => (
                 <tr key={o.id} className="border-t border-border align-top">

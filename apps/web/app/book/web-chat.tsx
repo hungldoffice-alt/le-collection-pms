@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { fmtDateTime } from '@lc/shared';
 import { MessageCircle, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -122,7 +123,7 @@ export function WebChat({ properties }: { properties: { id: string; name: string
             )}
             <textarea className={cn(ui.input, 'min-h-[56px] w-full')} value={text} onChange={(e) => setText(e.target.value)} placeholder="Nhập tin nhắn" aria-label="Nhập tin nhắn" maxLength={2000} />
             {!token && <label className="flex items-start gap-2 text-xs"><input type="checkbox" className="mt-0.5" checked={consent} onChange={(e) => setConsent(e.target.checked)} />Tôi đồng ý để Le Collection dùng tên, số điện thoại và nội dung tin nhắn để tư vấn, đặt phòng. Tin nhắn có thể do trợ lý ảo (AI) trả lời trước; nội dung tin (đã che số điện thoại, email) được gửi cho nhà cung cấp AI.</label>}
-            <button className={cn(ui.primary, 'w-full')} disabled={busy || !text.trim() || (!token && (name.trim().length < 2 || !consent))} onClick={send}>Gửi</button>
+            <GuardButton className={cn(ui.primary, 'w-full')} disabled={busy || (!token && (name.trim().length < 2 || !consent))} missing={[!text.trim() && 'nội dung']} onClick={send}>Gửi</GuardButton>
             {err && <p className="text-xs text-destructive">{err}</p>}
           </div>
         </div>

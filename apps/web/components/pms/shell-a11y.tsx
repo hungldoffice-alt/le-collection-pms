@@ -43,5 +43,38 @@ export function ShellA11y() {
     return () => { clearTimeout(stop); mo.disconnect(); };
   }, [path]);
 
+  // Bảng rộng hơn khung (cuộn ngang): cho bàn phím vào được vùng cuộn và đặt tên vùng (WCAG 2.1.1, axe scrollable-region-focusable)
+  useEffect(() => {
+    const main = document.getElementById('noi-dung');
+    if (!main) return;
+    const apply = () => {
+      const strips = new Set<HTMLElement>();
+      for (const st of Array.from(main.querySelectorAll<HTMLElement>('.lc-stat'))) if (st.parentElement) strips.add(st.parentElement);
+      for (const box of [...Array.from(main.querySelectorAll<HTMLElement>('.scroll-table, .overflow-x-auto, .overflow-auto')), ...strips]) {
+        const strip = strips.has(box);
+        if (!strip && !box.querySelector('table')) continue;
+        const wide = box.scrollWidth > box.clientWidth + 1;
+        if (wide && !box.hasAttribute('tabindex')) {
+          box.tabIndex = 0;
+          box.dataset.lcScroll = '1';
+          // role="group": có tên để trình đọc màn hình đọc, không thêm mốc điều hướng trùng tên trên cùng trang
+          if (!box.hasAttribute('role')) box.setAttribute('role', 'group');
+          if (!box.hasAttribute('aria-label') && !box.hasAttribute('aria-labelledby')) {
+            const cap = box.querySelector('caption')?.textContent?.trim();
+            box.setAttribute('aria-label', strip ? 'Các chỉ số, cuộn ngang được' : cap ? `Bảng ${cap}, cuộn ngang được` : 'Bảng cuộn ngang được');
+          }
+        } else if (!wide && box.dataset.lcScroll) {
+          box.removeAttribute('tabindex');
+          delete box.dataset.lcScroll;
+        }
+      }
+    };
+    apply();
+    const t1 = setTimeout(apply, 600);
+    const t2 = setTimeout(apply, 2500);
+    window.addEventListener('resize', apply);
+    return () => { clearTimeout(t1); clearTimeout(t2); window.removeEventListener('resize', apply); };
+  }, [path]);
+
   return null;
 }

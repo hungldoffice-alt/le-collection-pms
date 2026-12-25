@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { fmtDateTime, MEDIA_CATEGORY_LABEL, MEDIA_PRIVATE, type MediaCategoryCode } from '@lc/shared';
@@ -87,7 +88,7 @@ function Card({ pid, m, roomTypes, canApprove }: { pid: string; m: MediaRow; roo
           {canApprove && m.status !== 'REJECTED' && (
             <>
               <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do từ chối" aria-label="Lý do từ chối" className={cn(ui.input, 'h-touch w-32 text-xs')} />
-              <button className={ui.small} disabled={busy || reason.trim().length < 5} onClick={() => run(() => reviewMedia(pid, m.id, 'REJECT', reason))}>Từ chối</button>
+              <GuardButton className={ui.small} disabled={busy} missing={[reason.trim().length < 5 && 'lý do (ít nhất 5 ký tự)']} onClick={() => run(() => reviewMedia(pid, m.id, 'REJECT', reason))}>Từ chối</GuardButton>
             </>
           )}
           <button className={ui.small} disabled={busy} onClick={() => run(() => updateMedia(pid, m.id, { sortOrder: Math.max(0, m.sortOrder - 1) }))} title="Đưa lên trước">↑</button>

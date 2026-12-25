@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { fmtDate } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import { useState, useTransition } from 'react';
@@ -43,7 +44,7 @@ export function LimitForm({ propertyId, from, roomTypes }: { propertyId: string;
         <label className="text-xs text-muted-foreground">Số phòng mỗi đêm (tối đa {cap})
           <select className={ui.input} value={f.limit} onChange={(e) => setF({ ...f, limit: +e.target.value })}>{Array.from({ length: cap + 1 }, (_, i) => <option key={i} value={i}>{i === 0 ? '0 (tắt)' : i}</option>)}</select>
         </label>
-        <div className="flex items-end"><button className={ui.primary} disabled={pending || f.to <= f.from} onClick={save}>Lưu giới hạn</button></div>
+        <div className="flex items-end"><GuardButton className={ui.primary} disabled={pending} blocked={(f.to <= f.from && 'Ngày kết thúc phải sau ngày bắt đầu.')} onClick={save}>Lưu giới hạn</GuardButton></div>
       </div>
       {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
     </div>

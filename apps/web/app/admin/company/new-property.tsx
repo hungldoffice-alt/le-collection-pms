@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { DateInput } from '@/components/pms/date-input';
 import { useEffect, useState } from 'react';
 import { Copy, Plus, Trash2 } from 'lucide-react';
@@ -198,7 +199,7 @@ export function NewPropertyDialog({ templates }: { templates: PropertySettings[]
               </fieldset>
             )}
             {note}
-            <button className={ui.primary} disabled={pending || !valid} onClick={save}>Thêm cơ sở</button>
+            <GuardButton className={ui.primary} disabled={pending} missing={[!valid]} onClick={save}>Thêm cơ sở</GuardButton>
           </div>
         )}
       </DialogContent>
@@ -264,7 +265,7 @@ export function ApplyBlueprintDialog({ p, templates }: { p: PropertySettings; te
             </label>
             {from && <GroupPicker kind={p.kind} copy={copy} setCopy={setCopy} bp={bp} />}
             {note}
-            <button className={ui.primary} disabled={pending || !from || !groups.length} onClick={save}>Áp mẫu</button>
+            <GuardButton className={ui.primary} disabled={pending || !from} blocked={(!groups.length && 'Chưa chọn mục nào.')} onClick={save}>Áp mẫu</GuardButton>
           </div>
         )}
       </DialogContent>

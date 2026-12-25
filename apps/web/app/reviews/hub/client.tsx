@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { REPUTATION_TOPIC_LABEL, REPUTATION_TOPICS } from '@lc/shared';
 import { useConfirm } from '@/components/pms/confirm';
@@ -40,7 +41,7 @@ export function RecoveryActions({ id, status, subject }: { id: string; status: s
         <div className="grid gap-2 sm:grid-cols-[10rem_1fr_auto]">
           <select className={ui.input} value={channel} onChange={(e) => setChannel(e.target.value)} aria-label="Cách liên hệ">{CHANNELS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
           <input className={ui.input} placeholder="Đã nói gì với khách (tối thiểu 5 ký tự)" value={note} onChange={(e) => setNote(e.target.value)} aria-label="Nội dung liên hệ" />
-          <button className={ui.primary} disabled={busy || note.trim().length < 5} onClick={() => go(() => recoveryOutreach(id, channel, note.trim()), 'Đã ghi liên hệ khách', () => setNote(''))}>Đã liên hệ</button>
+          <GuardButton className={ui.primary} disabled={busy} missing={[note.trim().length < 5 && 'ghi chú (ít nhất 5 ký tự)']} onClick={() => go(() => recoveryOutreach(id, channel, note.trim()), 'Đã ghi liên hệ khách', () => setNote(''))}>Đã liên hệ</GuardButton>
         </div>
       )}
       <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
@@ -140,7 +141,7 @@ export function ImportReviews({ pid }: { pid: string }) {
       <textarea className={cn(ui.input, 'min-h-28 font-mono text-xs')} value={text} onChange={(e) => { setText(e.target.value); setResult(null); }} aria-label="Nội dung CSV" />
       <div className="flex flex-wrap items-center gap-3">
         <input type="file" accept=".csv,text/csv" className="text-xs" aria-label="Chọn tệp CSV" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setText(await f.text()); }} />
-        <button className={ui.primary} disabled={busy || rows.length === 0 || rows.length > 500} onClick={() => go(async () => { const r = await importReviews(pid, rows); if (r.data) setResult(r.data); return r; }, `Đã tải ${rows.length} dòng`, () => setText(''))}>Tải {rows.length > 0 ? `${rows.length} đánh giá` : 'lên'}</button>
+        <GuardButton className={ui.primary} disabled={busy || rows.length > 500} blocked={(rows.length === 0 && 'Chưa có dòng nào để gửi.')} onClick={() => go(async () => { const r = await importReviews(pid, rows); if (r.data) setResult(r.data); return r; }, `Đã tải ${rows.length} dòng`, () => setText(''))}>Tải {rows.length > 0 ? `${rows.length} đánh giá` : 'lên'}</GuardButton>
         {text.trim() && rows.length === 0 && <span className="text-xs text-destructive">Thiếu cột source, rating hoặc body</span>}
       </div>
       {result && <p className="text-xs">Thêm {result.created}, trùng bỏ qua {result.duplicates}, điểm thấp cần liên hệ {result.recovery}{result.errors.length > 0 && <span className="text-destructive">; lỗi: {result.errors.map((e) => `dòng ${e.row} ${e.message}`).join('; ')}</span>}</p>}

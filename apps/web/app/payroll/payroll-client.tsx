@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { fmtDate } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import { useConfirm } from '@/components/pms/confirm';
@@ -95,7 +96,7 @@ export function RunActions({ id, status, canApprove, canEdit, today, net }: { id
                 <label className="space-y-1">Ngày chi<DateInput className={ui.input} value={date} onChange={(e) => setDate(e.target.value)} /></label>
               </div>
               {note}
-              <DialogFooter><button className={ui.primary} disabled={pending || !date} onClick={async () => { if (await ask({ action: 'pay.pay', subject: `Chi lương ${money(net)} bằng ${method === 'BANK' ? 'chuyển khoản' : 'tiền mặt'} ngày ${fmtDate(date)}` })) go(() => payPayroll(id, method, date), () => setPayOpen(false)); }}>Ghi sổ chi lương</button></DialogFooter>
+              <DialogFooter><GuardButton className={ui.primary} disabled={pending} missing={[!date && 'ngày']} onClick={async () => { if (await ask({ action: 'pay.pay', subject: `Chi lương ${money(net)} bằng ${method === 'BANK' ? 'chuyển khoản' : 'tiền mặt'} ngày ${fmtDate(date)}` })) go(() => payPayroll(id, method, date), () => setPayOpen(false)); }}>Ghi sổ chi lương</GuardButton></DialogFooter>
             </DialogContent>
           </Dialog>
         )}
@@ -106,7 +107,7 @@ export function RunActions({ id, status, canApprove, canEdit, today, net }: { id
               <DialogHeader><DialogTitle>Huỷ bảng lương</DialogTitle><DialogDescription>{status === 'APPROVED' ? 'Bảng đã ghi sổ: hệ thống lập chứng từ đảo. ' : ''}Sau khi huỷ có thể mở khoá bảng công, sửa rồi lập lại.</DialogDescription></DialogHeader>
               <label className="space-y-1 text-sm">Lý do<input className={ui.input} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Sai ngày công bộ phận buồng" /></label>
               {note}
-              <DialogFooter><button className={ui.danger} disabled={pending || reason.trim().length < 3} onClick={() => go(() => cancelPayroll(id, reason.trim()), () => setCancelOpen(false))}>Huỷ bảng lương</button></DialogFooter>
+              <DialogFooter><GuardButton className={ui.danger} disabled={pending} missing={[reason.trim().length < 3 && 'lý do (ít nhất 3 ký tự)']} onClick={() => go(() => cancelPayroll(id, reason.trim()), () => setCancelOpen(false))}>Huỷ bảng lương</GuardButton></DialogFooter>
             </DialogContent>
           </Dialog>
         )}

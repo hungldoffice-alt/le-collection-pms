@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { DateInput } from '@/components/pms/date-input';
 import { useConfirm } from '@/components/pms/confirm';
@@ -77,13 +78,13 @@ export function BatchForm({ pid, today, warehouses, items }: { pid: string; toda
         )}
       </fieldset>
       <label className="block">Ghi chú<input className={cn(ui.input, 'mt-1')} value={note} onChange={(e) => setNote(e.target.value)} /></label>
-      <button className={ui.primary} disabled={busy || !output || !product.trim()} onClick={() => go(() => createBatch(pid, {
+      <GuardButton className={ui.primary} disabled={busy} missing={[!output && 'sản lượng', !product.trim() && 'sản phẩm']} onClick={() => go(() => createBatch(pid, {
         plant, product, unit, runDate, outputQty: output, scrapQty: scrap || '0', note: note || undefined,
         inputs: lines.filter((l) => l.name.trim() && l.qty).map((l) => ({ ...(l.itemId ? { itemId: l.itemId } : {}), name: l.name, qty: l.qty, unit: l.unit || unit })),
         ...(wh ? { warehouseId: wh } : {}),
         ...(plant === 'WATER' && plastic ? { plasticAvoidedPerUnit: Number(plastic) } : {}),
         ...runTimes(),
-      }), 'Đã ghi mẻ', () => { setOutput(''); setScrap('0'); setLines([]); setNote(''); setPeakReason(''); })}>Ghi mẻ sản xuất</button>
+      }), 'Đã ghi mẻ', () => { setOutput(''); setScrap('0'); setLines([]); setNote(''); setPeakReason(''); })}>Ghi mẻ sản xuất</GuardButton>
       {node}
     </div>
   );
@@ -102,7 +103,7 @@ export function NewContainerAccount({ pid, props }: { pid: string; props: Prop[]
         ? <label>Cơ sở<select className={cn(ui.input, 'mt-1')} value={target} onChange={(e) => setTarget(e.target.value)}><option value="">Chọn</option>{props.filter((p) => p.id !== pid).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
         : <label>Tên khách<input className={cn(ui.input, 'mt-1')} value={target} onChange={(e) => setTarget(e.target.value)} /></label>}
       <label>Ký quỹ mỗi vỏ (₫)<input className={cn(ui.input, 'mt-1 w-32')} inputMode="numeric" value={deposit} onChange={(e) => setDeposit(e.target.value.replace(/\D/g, ''))} /></label>
-      <button className={ui.primary} disabled={busy || !target || deposit === ''} onClick={() => go(() => createContainerAccount(pid, { depositPerUnit: deposit, ...(kind === 'property' ? { counterpartyPropertyId: target } : { customerName: target }) }), 'Đã mở sổ vỏ bình', () => { setTarget(''); setDeposit(''); })}>Mở sổ vỏ bình</button>
+      <GuardButton className={ui.primary} disabled={busy || !target} missing={[deposit === '' && 'tiền cọc']} onClick={() => go(() => createContainerAccount(pid, { depositPerUnit: deposit, ...(kind === 'property' ? { counterpartyPropertyId: target } : { customerName: target }) }), 'Đã mở sổ vỏ bình', () => { setTarget(''); setDeposit(''); })}>Mở sổ vỏ bình</GuardButton>
       {node}
     </div>
   );
@@ -123,7 +124,7 @@ export function ContainerMoveForm({ pid, id, outstanding, active, lots }: { pid:
         <input className={cn(ui.input, 'w-20')} inputMode="numeric" placeholder="SL" value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ''))} aria-label="Số vỏ" />
         {kind === 'DELIVER' && <select className={cn(ui.input, 'w-44')} value={lot} onChange={(e) => setLot(e.target.value)} aria-label="Lô nước đã đạt kiểm tra"><option value="">{lots.length ? 'Chọn lô đã đạt' : 'Chưa có lô đạt kiểm tra'}</option>{lots.map((l) => <option key={l.id} value={l.id}>{l.batchNo} (còn {l.left})</option>)}</select>}
         <input className={cn(ui.input, 'w-32')} placeholder="Số phiếu" value={ref} onChange={(e) => setRef(e.target.value)} aria-label="Số phiếu" />
-        <button className={ui.small} disabled={busy || !qty || (kind === 'DELIVER' && !lot)} onClick={async () => {
+        <GuardButton className={ui.small} disabled={busy || (kind === 'DELIVER' && !lot)} missing={[!qty && 'số lượng']} onClick={async () => {
           let note: string | undefined;
           if (kind === 'LOSS') {
             const ok = await ask({ action: 'iv.container_loss', subject: `${qty} vỏ`, details: [`Nơi nhận đang giữ ${outstanding} vỏ`, 'Ký quỹ của số vỏ này giữ lại, không hoàn'] });
@@ -131,7 +132,7 @@ export function ContainerMoveForm({ pid, id, outstanding, active, lots }: { pid:
             note = ok.reason;
           }
           go(() => addContainerMove(pid, id, { kind, qty: Number(qty), ref: ref || undefined, note, ...(kind === 'DELIVER' ? { batchId: lot } : {}) }), 'Đã ghi', () => { setQty(''); setRef(''); });
-        }}>Ghi</button>
+        }}>Ghi</GuardButton>
         <button className={cn(ui.small, 'text-muted-foreground')} disabled={busy} onClick={() => go(() => patchContainerAccount(pid, id, { isActive: !active }), active ? 'Đã ngừng giao' : 'Đã mở lại')}>{active ? 'Ngừng giao' : 'Mở lại'}</button>
       </div>
       {node}
@@ -165,8 +166,8 @@ export function WaterQcForm({ pid, id, batchNo, limits }: { pid: string; id: str
         <input className={cn(ui.input, 'w-20')} inputMode="numeric" placeholder="TDS ppm" value={tds} onChange={(e) => setTds(e.target.value.replace(/\D/g, ''))} aria-label="TDS (ppm)" />
         <select className={cn(ui.input, 'w-28')} value={method} onChange={(e) => setMethod(e.target.value as (typeof STERILIZATION_METHODS)[number])} aria-label="Tiệt trùng"><option value="UV">UV</option><option value="OZONE">Ozone</option><option value="UV_OZONE">UV + ozone</option></select>
         <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />Tiệt trùng đạt</label>
-        <button className={ui.small} disabled={busy || !filled} onClick={() => void submit(false)}>{ev && !ev.passed ? 'Ghi không đạt' : 'Ghi đạt'}</button>
-        <button className={cn(ui.small, 'text-destructive')} disabled={busy || !filled} onClick={() => void submit(true)}>Loại lô</button>
+        <GuardButton className={ui.small} disabled={busy} missing={[!filled]} onClick={() => void submit(false)}>{ev && !ev.passed ? 'Ghi không đạt' : 'Ghi đạt'}</GuardButton>
+        <GuardButton className={cn(ui.small, 'text-destructive')} disabled={busy} missing={[!filled]} onClick={() => void submit(true)}>Loại lô</GuardButton>
       </div>
       {ev && !ev.passed && <p className="text-xs text-destructive">{ev.issues.join('; ')}</p>}
       <p className="text-xs text-muted-foreground">Ngưỡng: pH {limits.phMin}–{limits.phMax}, TDS ≤ {limits.tdsMaxPpm} ppm</p>

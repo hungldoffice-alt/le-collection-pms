@@ -36,7 +36,7 @@ export default async function TaxRulesPage() {
         <h2 className="font-medium">Quy tắc đang có</h2>
         {rules.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có quy tắc nào: mọi bộ phận tính như mặc định.</p> : (
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Bộ phận</th><th>Áp cho</th><th>Hiệu lực từ</th><th>Cách tính</th><th className="text-right">Dòng đã dùng</th><th /></tr></thead>
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Bộ phận</th><th>Áp cho</th><th>Hiệu lực từ</th><th>Cách tính</th><th className="text-right">Dòng đã dùng</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {rules.map((r) => (
                 <tr key={r.id} className={cn('border-t border-border align-top', r.retiredAt && 'text-muted-foreground')}>
