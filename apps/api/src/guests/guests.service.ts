@@ -62,6 +62,21 @@ export class GuestsService {
     return new Map(rows.map((r) => [r.guest_id, { stays: r.stays, nights: r.nights, revenue: r.revenue ?? 0n, lastStay: r.last_stay ? fromDbDate(r.last_stay) : null, next: r.next_stay ? fromDbDate(r.next_stay) : null }]));
   }
 
+  /** Khách có lần nhận phòng gần đây nhất lên đầu; khách chưa ở lần nào xếp sau, hồ sơ mới tạo trước. */
+  private async recentFirst(where: Prisma.GuestWhereInput, page: number, size: number) {
+    const all = (await this.prisma.guest.findMany({ where, select: { id: true }, orderBy: { createdAt: 'desc' } })).map((g) => g.id);
+    if (!all.length) return [0, []] as const;
+    const stayed = (await this.prisma.$queryRaw<{ guest_id: string }[]>`
+      SELECT r.guest_id FROM reservations r
+       WHERE r.guest_id = ANY(${all}::uuid[]) AND r.status IN ('CHECKED_IN', 'CHECKED_OUT')
+       GROUP BY r.guest_id ORDER BY max(r.check_in) DESC, r.guest_id`).map((r) => r.guest_id);
+    const seen = new Set(stayed);
+    const ids = [...stayed, ...all.filter((id) => !seen.has(id))].slice((page - 1) * size, page * size);
+    const rows = await this.prisma.guest.findMany({ where: { id: { in: ids } } });
+    const at = new Map(ids.map((id, i) => [id, i]));
+    return [all.length, rows.sort((a, b) => at.get(a.id)! - at.get(b.id)!)] as const;
+  }
+
   async list(q: GuestListQuery, u: AuthUser) {
     const props = this.scope(u);
     const term = q.q?.trim() ?? '';
@@ -88,9 +103,10 @@ export class GuestsService {
         : {}),
     };
     const page = q.page ?? 1;
-    const [total, guests] = await Promise.all([
+    const size = q.size ?? 50;
+    const [total, guests] = q.sort === 'recent' ? await this.recentFirst(where, page, size) : await Promise.all([
       this.prisma.guest.count({ where }),
-      this.prisma.guest.findMany({ where, orderBy: { createdAt: 'desc' }, take: 50, skip: (page - 1) * 50 }),
+      this.prisma.guest.findMany({ where, orderBy: { createdAt: 'desc' }, take: size, skip: (page - 1) * size }),
     ]);
     const st = await this.stats(guests.map((g) => g.id));
     return {

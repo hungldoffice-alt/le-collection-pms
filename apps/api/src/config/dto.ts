@@ -45,6 +45,8 @@ export class AuditQuery {
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) from?: string;
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) to?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
+  /** Số dòng mỗi trang, mặc định 50 (rà giao diện 26/12: màn hình xem 25 dòng một trang). */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(10) @Max(100) size?: number;
   @IsOptional() @IsIn(['1']) sensitiveOnly?: string;
 }
 

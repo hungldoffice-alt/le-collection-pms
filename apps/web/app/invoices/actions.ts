@@ -26,6 +26,24 @@ export async function previewFolio(folioId: string): Promise<{ error?: string; d
   }
 }
 export const issueInvoice = async (folioId: string, buyer: Buyer) => withNotice(run(() => post(`/folios/${folioId}/einvoice`, buyer)), (d) => `Đã lập hoá đơn điện tử${tag(d)} cho ${buyer.buyerCompany || buyer.buyerName || 'khách lẻ'}`);
+/**
+ * Xuất nhiều folio một lượt cho người tiêu dùng (rà giao diện 26/12): cùng kết quả với việc chờ hệ thống tự xuất sau 30 phút.
+ * Chạy lần lượt để số hoá đơn liền nhau; folio lỗi không chặn các folio sau. Mỗi lượt tối đa 20 folio (BULK_MAX ở màn hình).
+ */
+export const issueMany = async (folioIds: string[]) =>
+  withNotice(
+    (async (): Promise<{ error?: string; data?: { ok: number; failed: { folioId: string; error: string }[] } }> => {
+      const failed: { folioId: string; error: string }[] = [];
+      let ok = 0;
+      for (const id of folioIds.slice(0, 20)) {
+        const r = await run(() => post(`/folios/${id}/einvoice`, { buyerType: 'CONSUMER' }));
+        if (r.error) failed.push({ folioId: id, error: r.error });
+        else ok += 1;
+      }
+      return { data: { ok, failed } };
+    })(),
+    (d) => (d && d.ok > 0 ? { text: `Đã lập ${d.ok} hoá đơn điện tử cho người tiêu dùng`, detail: d.failed.length ? `${d.failed.length} folio chưa xuất được, xem lý do ngay trên danh sách` : undefined, tone: d.failed.length ? 'warning' : 'success' } : undefined),
+  );
 export const replaceInvoice = async (id: string, buyer: Buyer & { reason: string }) => withNotice(run(() => post(`/einvoices/${id}/replace`, buyer)), (d) => [`Đã lập hoá đơn thay thế${tag(d)} cho ${buyer.buyerCompany || buyer.buyerName || 'khách lẻ'}`, `Lý do: ${buyer.reason}`]);
 export const adjustInvoice = async (id: string, body: { reason: string; lines: { name: string; quantity: number; unitPrice: string; vatBp: number }[] }) => withNotice(run(() => post(`/einvoices/${id}/adjust`, body)), (d) => [`Đã lập hoá đơn điều chỉnh${tag(d)}, ${body.lines.length} dòng`, `Lý do: ${body.reason}`]);
 export const retryInvoice = async (id: string) => withNotice(run(() => post(`/einvoices/${id}/retry`)), (d) => `Đã gửi lại hoá đơn${tag(d)} sang nhà cung cấp hoá đơn điện tử`);

@@ -205,15 +205,16 @@ export class ConfigService {
         : {}),
     };
     const page = q.page ?? 1;
+    const size = q.size ?? PAGE;
     const [total, rows, entities] = await Promise.all([
       this.prisma.auditLog.count({ where }),
-      this.prisma.auditLog.findMany({ where, orderBy: { at: 'desc' }, take: PAGE, skip: (page - 1) * PAGE }),
+      this.prisma.auditLog.findMany({ where, orderBy: { at: 'desc' }, take: size, skip: (page - 1) * size }),
       this.prisma.auditLog.groupBy({ by: ['entity'], where: auditorOnly ? { entity: { in: AUDITOR_LOG_ENTITIES } } : chain ? {} : { propertyId: { in: own } }, orderBy: { entity: 'asc' } }),
     ]);
     return {
       total,
       page,
-      size: PAGE,
+      size,
       entities: entities.map((e) => e.entity),
       rows: rows.map((r) => ({
         id: String(r.id),

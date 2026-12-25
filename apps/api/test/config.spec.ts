@@ -57,6 +57,11 @@ describe('Cấu hình phòng và nhật ký hệ thống', () => {
     const r = (await gm.get('/api/audit-logs').expect(200)).body;
     expect(r.rows.every((l: { propertyId: string | null }) => l.propertyId === P)).toBe(true);
     await gm.get('/api/audit-logs?propertyId=LE_BOUTIQUE').expect(403);
+    const small = (await gm.get('/api/audit-logs?size=10').expect(200)).body;
+    expect(small.size).toBe(10);
+    expect(small.rows.length).toBeLessThanOrEqual(10);
+    expect(r.size).toBe(50);
+    await gm.get('/api/audit-logs?size=5').expect(400);
     const fo = client(ctx.app, await login(ctx.app, 'cfg.fo', PW));
     await fo.get('/api/audit-logs').expect(403);
     await fo.post(`/api/properties/${P}/room-types`).send({ code: 'NOPE', name: 'Không', maxAdults: 2, baseRate: '1' }).expect(403);
