@@ -101,10 +101,10 @@ describe('Night Audit 5 bước và bút toán MISA', () => {
 
   it('trả phòng: chặn khi còn số dư, thu đủ thì đóng folio và phòng chuyển DIRTY', async () => {
     const f = (await ctx.http().get(`/api/folios/${stay.folioId}`).expect(200)).body;
-    const out = await ctx.http().post(`/api/reservations/${stay.id}/check-out`).expect(409);
+    const out = await ctx.http().post(`/api/reservations/${stay.id}/check-out`).send({ waiveRoomNightReason: 'Kiểm thử, khách đi sớm' }).expect(409);
     expect(out.body.message).toContain(f.totals.balance);
     await ctx.http().post(`/api/folios/${stay.folioId}/payments`).send({ method: 'VIETQR', amount: f.totals.balance, reference: 'LC123' }).expect(201);
-    await ctx.http().post(`/api/reservations/${stay.id}/check-out`).expect(201);
+    await ctx.http().post(`/api/reservations/${stay.id}/check-out`).send({ waiveRoomNightReason: 'Kiểm thử, khách đi sớm' }).expect(201);
     expect((await ctx.prisma.room.findUniqueOrThrow({ where: { id: stay.roomId } })).hkStatus).toBe('DIRTY');
     expect((await ctx.prisma.folio.findUniqueOrThrow({ where: { id: stay.folioId } })).status).toBe('CLOSED');
     await ctx.http().post(`/api/folios/${stay.folioId}/charges`).send({ department: 'MISC', gross: '1000', description: 'x' }).expect(409);
@@ -127,7 +127,7 @@ describe('Night Audit 5 bước và bút toán MISA', () => {
     const g3 = await ctx.prisma.reservation.findFirstOrThrow({ where: { propertyId: P, status: 'CHECKED_IN', rooms: { some: { room: { number: 'G03' } } } }, include: { folios: true } });
     const bal = (await ctx.http().get(`/api/folios/${g3.folios[0].id}`)).body.totals.balance;
     await ctx.http().post(`/api/folios/${g3.folios[0].id}/payments`).send({ method: 'CARD', amount: bal }).expect(201);
-    await ctx.http().post(`/api/reservations/${g3.id}/check-out`).expect(201);
+    await ctx.http().post(`/api/reservations/${g3.id}/check-out`).send({ waiveRoomNightReason: 'Kiểm thử, khách đi sớm' }).expect(201);
 
     const charges = Array.from({ length: 8 }, (_, i) => ctx.http().post(`/api/folios/${g.folioId}/charges`).send({ department: 'MINIBAR', gross: '56700', description: 'Minibar ' + i }));
     const [na] = await Promise.all([ctx.http().post(`/api/properties/${P}/night-audit`).send({ markNoShows: true }), ...charges]);
@@ -187,7 +187,7 @@ describe('Night Audit 5 bước và bút toán MISA', () => {
         const bal = BigInt((await ctx.http().get(`/api/folios/${f.id}`).expect(200)).body.totals.balance);
         if (bal > 0n) await ctx.http().post(`/api/folios/${f.id}/payments`).send({ method: 'CASH', amount: bal.toString() }).expect(201);
       }
-      await ctx.http().post(`/api/reservations/${dep.id}/check-out`).send({}).expect(201);
+      await ctx.http().post(`/api/reservations/${dep.id}/check-out`).send({ waiveRoomNightReason: 'Kiểm thử, khách đi sớm' }).expect(201);
     }
     await ctx.http().post(`/api/properties/${P}/night-audit`).send({ markNoShows: true }).expect(201);
     const lines = await ctx.prisma.folioLine.findMany({ where: { folioId: res.folios[0].id }, orderBy: { createdAt: 'asc' } });

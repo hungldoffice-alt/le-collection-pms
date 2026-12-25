@@ -170,7 +170,7 @@ describe('Phát thông báo ra loa', () => {
     const req = await until(() => ctx.prisma.announcement.findFirst({ where: { kind: 'AUTO', autoType: 'GUEST_REQUEST' } }));
     expect(req).toMatchObject({ department: 'HOUSEKEEPING', text: `Phòng ${room.number} yêu cầu: Thêm khăn tắm.`, publicText: null, createdBy: null });
 
-    await ctx.http().post(`/api/reservations/${r.id}/check-out`).send({}).expect(201);
+    await ctx.http().post(`/api/reservations/${r.id}/check-out`).send({ waiveRoomNightReason: 'Kiểm thử, khách đi sớm' }).expect(201);
     // thông báo được ghi trước, dòng gửi tới loa ghi ngay sau: chờ có dòng gửi rồi mới kiểm
     const co = await until(async () => {
       const x = await ctx.prisma.announcement.findFirst({ where: { kind: 'AUTO', autoType: 'HK_CHECKOUT_CLEAN' }, include: { deliveries: true } });

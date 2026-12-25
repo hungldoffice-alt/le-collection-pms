@@ -17,6 +17,8 @@ import { attachAffiliateTx } from '../common/affiliate-attach';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
 import { FolioService, lockFoliosTx } from '../folio/folio.service';
+import { routeFolioTx } from '../folio/routing';
+import { dayUseKey, pendingStayNights, postStayNightTx, stayNightInclude, sumPending } from './stay-night';
 import { PrismaService, Tx } from '../prisma/prisma.service';
 import { CreateReservationDto } from './dto';
 import { InventoryService } from './inventory.service';
@@ -32,6 +34,8 @@ import { findGuestMatchTx } from '../guests/identity';
 import { assertPromoIdentityTx, recheckPromoAtCheckInTx } from '../rates/promo-identity';
 import { DEFAULT_TENTATIVE_REASON, defaultOptionUntil, isStaffTentative, latestOption, tentativeAutoRelease } from '../common/tentative';
 
+/** "24/12, 25/12" cho câu báo */
+const nightList = (nights: { date: string }[]) => nights.map((n) => `${n.date.slice(8, 10)}/${n.date.slice(5, 7)}`).join(', ');
 const SHORT: Record<string, string> = { LE_BOUTIQUE: 'BTQ', LE_GARDEN: 'GDN', LE_LODGE: 'LDG', LE_JARDIN: 'JRD', LE_HARMONY: 'HMN' };
 
 /** Trạng thái buồng được phép giao cho khách khi nhận phòng */
@@ -395,8 +399,8 @@ export class ReservationsService {
    * Trả phòng: folio phải hết số dư. Trả sớm thì nhả các đêm từ ngày kinh doanh hiện tại trở đi.
    * Phòng chuyển sang DIRTY để buồng phòng dọn.
    */
-  async checkOut(id: string, actor?: string, payments: { folioId: string; method: PaymentMethod; amount: string; reference?: string; agentId?: string; voucherCode?: string }[] = [], ackOpenIncidents = false) {
-    const out = await this.checkOutTx(id, actor, payments, ackOpenIncidents);
+  async checkOut(id: string, actor?: string, payments: { folioId: string; method: PaymentMethod; amount: string; reference?: string; agentId?: string; voucherCode?: string }[] = [], ackOpenIncidents = false, waiveRoomNightReason?: string) {
+    const out = await this.checkOutTx(id, actor, payments, ackOpenIncidents, waiveRoomNightReason);
     this.automation?.fire('RESERVATION_CHECKED_OUT', out.reservation.propertyId, id);
     // Báo ngay buồng phòng: phòng vừa trả cần dọn gấp (ưu tiên trên bảng phòng tới khi sạch)
     this.rt.emit([`property:${out.reservation.propertyId}`], 'hk.turnover', { reservationId: id, code: out.reservation.code, rooms: out.rooms });
@@ -405,7 +409,7 @@ export class ReservationsService {
     return out.reservation;
   }
 
-  private async checkOutTx(id: string, actor: string | undefined, payments: { folioId: string; method: PaymentMethod; amount: string; reference?: string; agentId?: string; voucherCode?: string }[], ackOpenIncidents = false) {
+  private async checkOutTx(id: string, actor: string | undefined, payments: { folioId: string; method: PaymentMethod; amount: string; reference?: string; agentId?: string; voucherCode?: string }[], ackOpenIncidents = false, waiveRoomNightReason?: string) {
     return this.prisma.serializable(async (tx) => {
       const res = await tx.reservation.findUnique({ where: { id }, include: { rooms: true, folios: true } });
       if (!res) throw new NotFoundException('Không có đặt phòng');
@@ -418,6 +422,12 @@ export class ReservationsService {
         throw new ConflictException({ statusCode: 409, code: 'OPEN_INCIDENTS', message: `Khách còn ${openIncidents.length} sự cố chưa xử lý: ${openIncidents.map((i) => i.description).slice(0, 3).join('; ')}. Xử lý hoặc xác nhận trên trang đặt phòng trước khi trả phòng.`, incidents: openIncidents });
       // Phase 106: đoàn đã giảm phòng mà số đêm miễn phí (FOC) vượt điều kiện hợp đồng thì chặn quyết toán
       await assertGroupFocTx(tx, res.eventId);
+      // Tiền phòng chỉ vào folio khi chạy kiểm toán đêm: khách đi trước lúc đó thì folio có thể về 0 mà chưa có tiền phòng.
+      // Bắt chọn: ghi đủ / một phần (chargeRoomNights) hoặc miễn kèm lý do.
+      const unposted = await pendingStayNights(tx, id, fromDbDate(prop.businessDate));
+      if (unposted.length && !waiveRoomNightReason)
+        throw new ConflictException({ statusCode: 409, code: 'ROOM_NIGHT_PENDING', message: `Tiền phòng đêm ${nightList(unposted)} chưa ghi (${sumPending(unposted).toLocaleString('vi-VN')} ₫). Mở đặt phòng, bấm Trả phòng để chọn thu đủ, thu một phần hoặc miễn`, nights: unposted.map((n) => ({ date: n.date, amount: n.amount.toString() })) });
+      const waived = unposted.length ? { roomNightsWaived: unposted.map((n) => n.date).join(', '), waivedAmount: sumPending(unposted).toString(), waiveReason: waiveRoomNightReason } : null;
       // Phase 179: khoá folio trước khi thu và kiểm số dư: lượt thu tiền / ghi phát sinh chạy cùng lúc xong trước, hoặc bị từ chối sau khi đóng
       const locked = await lockFoliosTx(tx, res.folios.map((f) => f.id));
       // Trả phòng một bước: ghi các khoản thanh toán trước rồi mới kiểm số dư (lỗi thì huỷ toàn bộ)
@@ -439,9 +449,43 @@ export class ReservationsService {
       const out = await tx.reservation.update({ where: { id }, data: { status: ReservationStatus.CHECKED_OUT, checkedOutAt: now, checkedOutOn: prop.businessDate } });
       await this.locks.revokeTx(tx, id, actor, 'check_out');
       const unchecked = res.rooms.filter((r) => !r.departureCheckedAt).length;
-      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.check_out', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, freedNights: freed.count, payments: payments.length, ...(unchecked ? { roomsNotInspected: unchecked } : {}), ...(openIncidents.length ? { openIncidentsAcknowledged: openIncidents.length } : {}) } });
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.check_out', entity: 'reservation', entityId: id, before: { status: res.status }, after: { status: out.status, freedNights: freed.count, payments: payments.length, ...(unchecked ? { roomsNotInspected: unchecked } : {}), ...(openIncidents.length ? { openIncidentsAcknowledged: openIncidents.length } : {}), ...(waived ?? {}) }, sensitive: !!waived });
       const numbers = (await tx.room.findMany({ where: { id: { in: res.rooms.map((r) => r.roomId) } }, select: { number: true } })).map((r) => r.number);
       return { reservation: out, rooms: numbers };
+    });
+  }
+
+  /**
+   * Khách trả phòng trước kiểm toán đêm: ghi tiền phòng các đêm chưa ghi vào folio để thu trong bước trả phòng.
+   * FULL ghi y như kiểm toán đêm (cùng source_key nên không ghi trùng); PARTIAL ghi một khoản nhỏ hơn, bắt buộc lý do.
+   */
+  async chargeRoomNights(id: string, dto: { mode: 'FULL' | 'PARTIAL'; amount?: string; reason?: string }, actor?: string) {
+    return this.prisma.serializable(async (tx) => {
+      const res = await tx.reservation.findUnique({ where: { id }, include: { rooms: { include: { room: { select: { number: true } } } }, folios: { orderBy: { createdAt: 'asc' } } } });
+      if (!res) throw new NotFoundException('Không có đặt phòng');
+      const prop = await lockPropertyShared(tx, res.propertyId);
+      if (res.status !== ReservationStatus.CHECKED_IN) throw new ConflictException('Chỉ ghi tiền phòng khi khách đang ở');
+      const locked = await lockFoliosTx(tx, res.folios.map((f) => f.id));
+      const nights = await pendingStayNights(tx, id, fromDbDate(prop.businessDate));
+      if (!nights.length) throw new ConflictException('Không còn đêm nào chưa ghi tiền phòng');
+      const total = sumPending(nights);
+      const by = actor ?? 'check-out';
+      // Folio đầu tiên có thể đã đóng: ghi vào folio còn mở để khoản này không lọt khỏi bước kiểm số dư
+      const guestFolio = res.folios.find((f) => (locked.get(f.id) ?? f.status) === FolioStatus.OPEN) ?? (await tx.folio.create({ data: { propertyId: res.propertyId, reservationId: id, label: 'Khách' } }));
+      let charged = total;
+      if (dto.mode === 'FULL') {
+        for (const n of nights) {
+          const r = await tx.reservation.findUniqueOrThrow({ where: { id }, include: stayNightInclude(toDbDate(n.date)) });
+          await postStayNightTx(tx, this.folio, prop, r, n.date, by, guestFolio.id);
+        }
+      } else {
+        charged = BigInt(dto.amount ?? '0');
+        if (charged <= 0n || charged >= total) throw new BadRequestException(`Số tiền thu một phần phải lớn hơn 0 và nhỏ hơn ${total.toLocaleString('vi-VN')} ₫`);
+        const to = await routeFolioTx(tx, id, 'ROOM', guestFolio.id);
+        await this.folio.chargeTx(tx, { folioId: to.folioId, property: prop, department: 'ROOM', gross: charged, description: `${to.prefix}Phí dùng phòng ${res.rooms.map((x) => x.room.number).join(', ')} đêm ${nightList(nights)}`, sourceKey: dayUseKey(id, nights[0].date), actor: by });
+      }
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'reservation.room_night_charge', entity: 'reservation', entityId: id, after: { mode: dto.mode, nights: nights.map((n) => n.date).join(', '), due: total.toString(), charged: charged.toString(), ...(dto.mode === 'PARTIAL' ? { reason: dto.reason } : {}) }, sensitive: dto.mode === 'PARTIAL' });
+      return { nights: nights.map((n) => n.date), charged: charged.toString() };
     });
   }
 

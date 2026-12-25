@@ -1,3 +1,4 @@
+import { pendingStayNights } from './stay-night';
 import { assertRateFloorTx } from './rate-floor';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
@@ -281,6 +282,8 @@ export class FrontDeskService {
       // Rà giao diện 13/12: đã xuất hoá đơn điện tử cho lượt ở (màn hình khoá Huỷ trả phòng, máy chủ vẫn chặn)
       einvoiced: r.folios.some((f) => f._count.einvoices > 0),
       balance: folioTotal.toString(),
+      // Đêm chưa ghi tiền phòng nếu trả phòng lúc này (khách đi trước kiểm toán đêm): màn hình bắt chọn cách thu
+      pendingNights: s === ReservationStatus.CHECKED_IN ? (await pendingStayNights(this.prisma, r.id, bd)).map((n) => ({ date: n.date, amount: n.amount.toString() })) : [],
       deposit: (dep._sum.amount ?? 0n).toString(),
       checkedOutAt: r.checkedOutAt?.toISOString() ?? null,
       actions: {

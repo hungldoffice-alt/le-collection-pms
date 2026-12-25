@@ -62,7 +62,7 @@ describe('Gia cố đợt 3', () => {
     const dep = day.departures?.find((d: { id: string }) => d.id === res.id);
     expect(dep.departureCheck[0]).toMatchObject({ number: 'T02', note: 'Phòng ổn' });
     await a.post(`/api/folios/${res.folios[0].id}/payments`).send({ method: 'CASH', amount: '30000' }).expect(201);
-    await a.post(`/api/reservations/${res.id}/check-out`).expect(201);
+    await a.post(`/api/reservations/${res.id}/check-out`).send({ waiveRoomNightReason: 'Kiểm thử, khách đi sớm' }).expect(201);
     const board = (await a.get(`/api/properties/${L}/housekeeping`).expect(200)).body;
     const t2 = board.rooms.find((x: { number: string }) => x.number === 'T02');
     expect(t2).toMatchObject({ hkStatus: 'DIRTY', turnover: true });
