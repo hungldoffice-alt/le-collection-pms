@@ -56,8 +56,9 @@ export default async function AuditPage(props0: { searchParams: Promise<SP> }) {
           {typeof data !== 'string' && data.entities.map((e) => [entityLabel(e), e] as const).sort((a, b) => a[0].localeCompare(b[0], 'vi')).map(([label, e]) => <option key={e} value={e}>{label}</option>)}
         </select>
         <input name="action" aria-label="Mã thao tác" defaultValue={sp.action} placeholder="Mã thao tác, vd check_in" className={ui.input} />
-        <DateInput name="from" aria-label="Từ ngày" defaultValue={sp.from} className={cn(ui.input, 'w-full xl:w-44')} />
-        <DateInput name="to" aria-label="Đến ngày" defaultValue={sp.to} className={cn(ui.input, 'w-full xl:w-44')} />
+        {/* ô ngày giãn theo cột trên điện thoại; từ xl bọc cố định 11rem để cột auto của lưới không co về 0 */}
+        <span className="xl:w-44"><DateInput name="from" aria-label="Từ ngày" defaultValue={sp.from} className={cn(ui.input, 'w-full')} /></span>
+        <span className="xl:w-44"><DateInput name="to" aria-label="Đến ngày" defaultValue={sp.to} className={cn(ui.input, 'w-full')} /></span>
       </FilterForm>
 
       {typeof data === 'string' ? (
