@@ -1,7 +1,7 @@
 import { DateInput } from '@/components/pms/date-input';
 import { hasRooms, codeLabel } from '@lc/shared';
 import Link from 'next/link';
-import { Plus, Search } from 'lucide-react';
+import { Car, Clock, Plane, Plus, Search } from 'lucide-react';
 import type { CashierShift, MovementRow, Movements, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { PropertyChips } from '@/components/pms/property';
@@ -10,11 +10,14 @@ import { StatusBadge } from '@/components/pms/status';
 import { LinkTabs } from '@/components/ui/link-tabs';
 import { buttonVariants } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { ui } from '@/lib/ui';
 import { dm, dmy, weekday } from '@/lib/format';
+import { movementSearchText, sortMovements } from '@/lib/front-desk';
 import { cn } from '@/lib/utils';
 import { MealBadge } from '../reservations/[id]/services-client';
 import { RoomReadiness } from '@/components/pms/check-in';
+import { QuickFilterList } from './quick-filter';
 import { RowActions } from './row-actions';
 import { ShiftBar, type HandoverItem } from '../fnb/shift-client';
 
@@ -47,7 +50,7 @@ export default async function FrontDesk(
     if (d) p.set('date', d);
     return `/front-desk?${p}`;
   };
-  const rows = m[tab];
+  const rows = sortMovements(m[tab], tab);
   const s = m.summary;
 
   return (
@@ -74,7 +77,7 @@ export default async function FrontDesk(
         <Stat label="Khách qua đêm" value={s.guestsTonight} sub="người lớn và trẻ em" />
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <LinkTabs className="sm:flex-1" active={tab} items={TABS.map(([k, label]) => ({ key: k, label, href: href({ tab: k }), count: m[k].length }))} />
+        <LinkTabs label="Danh sách khách" className="sm:flex-1" active={tab} items={TABS.map(([k, label]) => ({ key: k, label, href: href({ tab: k }), count: m[k].length }))} />
         <form className="flex items-center gap-2 text-sm" action="/front-desk">
           <input type="hidden" name="property" value={pid} />
           <input type="hidden" name="tab" value={tab} />
@@ -85,13 +88,13 @@ export default async function FrontDesk(
         </form>
       </div>
       {rows.length === 0 ? (
-        <EmptyState title={tab === 'arrivals' ? 'Không có khách đến ngày này' : tab === 'departures' ? 'Không có khách đi ngày này' : 'Không có khách ở tiếp'} description="Đặt phòng mới hoặc nhận khách vãng lai bằng các nút phía trên." />
+        <EmptyState title={tab === 'arrivals' ? 'Không có khách đến ngày này' : tab === 'departures' ? 'Không có khách đi ngày này' : 'Không có khách ở tiếp'} description={tab === 'arrivals' ? 'Tạo đặt phòng mới hoặc nhận khách vãng lai.' : 'Chọn ngày khác hoặc xem tab khác.'} />
       ) : (
-        <ul className="divide-y rounded-xl border bg-card">
-          {rows.map((r) => (
-            <Row key={r.id} r={r} tab={tab} canAct={isToday} />
-          ))}
-        </ul>
+        <QuickFilterList
+          key={`${pid}-${tab}-${m.date}`}
+          searchHref={`/reservations?property=${pid}`}
+          items={rows.map((r) => ({ id: r.id, text: movementSearchText(r), node: <Row r={r} tab={tab} canAct={isToday} /> }))}
+        />
       )}
       {/* Thanh thao tác chính trên điện thoại; máy tính đã có nút ở đầu trang */}
       <ActionBar className="sm:hidden">
@@ -105,14 +108,14 @@ export default async function FrontDesk(
 function Row({ r, tab, canAct }: { r: MovementRow; tab: Tab; canAct: boolean }) {
   const pax = `${r.adults} NL${r.children ? ` · ${r.children} TE` : ''}`;
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 sm:flex-nowrap">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 sm:flex-nowrap">
       <div className="w-16 shrink-0 text-center">
         <div className="text-lg font-semibold tabular-nums">{r.rooms.join(', ') || '–'}</div>
         <div className="text-2xs text-muted-foreground">phòng</div>
       </div>
-      <Link href={`/reservations/${r.id}`} className="min-w-0 flex-1 hover:underline">
+      <Link href={`/reservations/${r.id}`} className="group min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="truncate font-medium">{r.guest}</span>
+          <span className="min-w-0 truncate font-medium group-hover:underline">{r.guest}</span>
           <StatusBadge status={r.status} />
         </div>
         <div className="text-xs text-muted-foreground sm:truncate">
@@ -121,18 +124,47 @@ function Row({ r, tab, canAct }: { r: MovementRow; tab: Tab; canAct: boolean }) 
         </div>
         {r.note && <div className="truncate text-xs text-muted-foreground">Ghi chú: {r.note}</div>}
         <div className="mt-1 flex flex-wrap items-center gap-2">
+          <Trip r={r} tab={tab} />
           <MealBadge plan={r.mealPlan} />
-          {r.overbooked ? <span className="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning">Bán vượt, chưa xếp phòng</span> : tab === 'arrivals' && r.status === 'CONFIRMED' && <RoomReadiness rooms={r.roomStatus} />}
-          {tab === 'departures' && r.status === 'CHECKED_IN' && r.departureCheck && (
-            r.departureCheck.every((d) => d.checkedAt)
-              ? <span className={cn('rounded-full px-2 py-0.5 text-xs', r.departureCheck.some((d) => d.result === 'CHARGED') ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-800')} title={r.departureCheck.map((d) => `${d.number}: ${d.by ?? ''}${d.note ? ` · ${d.note}` : ''}`).join('\n')}>{r.departureCheck.some((d) => d.result === 'CHARGED') ? 'Buồng phòng đã kiểm: có minibar / bồi thường trên folio' : 'Buồng phòng đã kiểm: không dùng gì'}</span>
-              : r.departureCheck.some((d) => !d.checkedAt && d.requestedAt)
-                ? <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-900">Đang chờ buồng phòng kiểm: {r.departureCheck.filter((d) => !d.checkedAt).map((d) => d.number).join(', ')}</span>
-                : <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-900">Chưa kiểm phòng: {r.departureCheck.filter((d) => !d.checkedAt).map((d) => d.number).join(', ')}</span>
-          )}
+          {r.overbooked ? <Badge variant="warning">Bán vượt, chưa xếp phòng</Badge> : tab === 'arrivals' && r.status === 'CONFIRMED' && <RoomReadiness rooms={r.roomStatus} />}
+          {tab === 'departures' && r.status === 'CHECKED_IN' && r.departureCheck && <DepartureCheck rooms={r.departureCheck} />}
         </div>
       </Link>
-      {canAct && (r.overbooked ? <Link href={`/reservations/${r.id}`} className={ui.small}>Xếp phòng</Link> : <RowActions id={r.id} code={r.code} status={r.status} tab={tab} rooms={r.roomStatus} inspect={r.departureCheck ? { unchecked: r.departureCheck.filter((d) => !d.checkedAt).map((d) => d.number), requested: r.departureCheck.some((d) => !d.checkedAt && !!d.requestedAt) } : undefined} />)}
-    </li>
+      {canAct && (r.overbooked ? <div className="flex w-full justify-end sm:w-auto"><Link href={`/reservations/${r.id}`} className={ui.small}>Xếp phòng</Link></div> : <RowActions id={r.id} code={r.code} status={r.status} tab={tab} rooms={r.roomStatus} inspect={r.departureCheck ? { unchecked: r.departureCheck.filter((d) => !d.checkedAt).map((d) => d.number), requested: r.departureCheck.some((d) => !d.checkedAt && !!d.requestedAt) } : undefined} />)}
+    </div>
+  );
+}
+
+/** Giờ đến / giờ đi, chuyến bay, xe đưa đón: để lễ tân chuẩn bị trước mà không phải mở từng đặt phòng. */
+function Trip({ r, tab }: { r: MovementRow; tab: Tab }) {
+  if (tab === 'stayovers') return null;
+  const arriving = tab === 'arrivals';
+  const time = arriving ? r.eta : r.etd;
+  const flight = arriving ? r.arrivalFlight : r.departureFlight;
+  const car = arriving ? r.pickup : r.dropoff;
+  return (
+    <>
+      {time && <Badge variant="outline" className="tabular-nums"><Clock className="size-3.5" aria-hidden />{arriving ? 'Đến' : 'Đi'} {time}</Badge>}
+      {flight && <Badge variant="outline"><Plane className="size-3.5" aria-hidden />Chuyến bay {flight}</Badge>}
+      {car && <Badge variant="info"><Car className="size-3.5" aria-hidden />{arriving ? 'Cần xe đón' : 'Cần xe tiễn'}</Badge>}
+    </>
+  );
+}
+
+/** Kết quả buồng phòng kiểm phòng trước khi trả */
+function DepartureCheck({ rooms }: { rooms: NonNullable<MovementRow['departureCheck']> }) {
+  const wrap = 'whitespace-normal text-left';
+  const left = rooms.filter((d) => !d.checkedAt);
+  const numbers = left.map((d) => d.number).join(', ');
+  if (left.length) {
+    return left.some((d) => d.requestedAt)
+      ? <Badge variant="info" className={wrap}>Đang chờ buồng phòng kiểm: {numbers}</Badge>
+      : <Badge variant="warning" className={wrap}>Chưa kiểm phòng: {numbers}</Badge>;
+  }
+  const charged = rooms.some((d) => d.result === 'CHARGED');
+  return (
+    <Badge variant={charged ? 'warning' : 'success'} className={wrap} title={rooms.map((d) => `${d.number}: ${d.by ?? ''}${d.note ? ` · ${d.note}` : ''}`).join('\n')}>
+      {charged ? 'Buồng phòng đã kiểm: có minibar / bồi thường trên folio' : 'Buồng phòng đã kiểm: không dùng gì'}
+    </Badge>
   );
 }

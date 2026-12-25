@@ -3,6 +3,7 @@ import { useCan } from '@/components/pms/access';
 import { useConfirm } from '@/components/pms/confirm';
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
+import { Loader2 } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { checkOut } from '../reservations/actions';
@@ -25,17 +26,18 @@ export function RowActions({ id, code, status, tab, rooms = [], inspect }: { id:
       if (r.error) setErr(r.error);
     });
   const btn = cn(buttonVariants({ size: 'sm' }), 'h-11');
+  const spin = pending && <Loader2 className="size-4 animate-spin" aria-hidden />;
   return (
-    <div className="flex w-full flex-col items-end gap-1 sm:w-auto">
+    <div className="flex w-full flex-col items-end gap-1 sm:w-auto" aria-busy={pending}>
       <div className="flex gap-2">
         {tab === 'arrivals' && status === 'CONFIRMED' && can('FO.CHECKIN') && (
           st.ready || st.override ? (
             <button className={cn(btn, !st.ready && 'bg-brand-secondary hover:bg-brand-secondary/90')} disabled={pending} onClick={() => go(async () => (await ci.run(id, `Đặt phòng ${code}`, rooms)) ?? {})} aria-label={`Nhận phòng ${code}`}>
-              {st.ready ? 'Nhận phòng' : 'Nhận phòng chưa sạch'}
+              {spin}{st.ready ? 'Nhận phòng' : 'Nhận phòng chưa sạch'}
             </button>
           ) : (
-            <button className={btn} disabled title={st.blocked ? 'Phòng hỏng hoặc tạm ngưng: đổi phòng khác' : 'Phòng chưa sạch: đợi buồng phòng báo sạch hoặc đổi phòng'} aria-label={`Nhận phòng ${code}: phòng chưa sạch`}>
-              Chờ phòng sạch
+            <button className={btn} disabled aria-label={`Nhận phòng ${code}: ${st.blocked ? 'phòng hỏng hoặc tạm ngưng' : 'phòng chưa sạch'}`}>
+              {st.blocked ? 'Cần đổi phòng' : 'Chờ phòng sạch'}
             </button>
           )
         )}
@@ -43,11 +45,12 @@ export function RowActions({ id, code, status, tab, rooms = [], inspect }: { id:
           <button className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-11')} disabled={pending} onClick={() => start(async () => { setErr(''); const r = await requestInspection(id); if (r.error) setErr(r.error); else setInfo(`Đã gọi buồng phòng kiểm phòng ${inspect.unchecked.join(', ')}`); })} aria-label={`Gọi buồng phòng kiểm phòng ${code}`}>Gọi kiểm phòng</button>
         )}
         {tab === 'departures' && status === 'CHECKED_IN' && can('FO.CHECKOUT') && (
-          <button className={btn} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.checkout', subject: `Đặt phòng ${code}`, details: ['Folio phải đã thanh toán đủ, nếu còn nợ hệ thống sẽ báo số dư.'] })) go(() => checkOut(id)); }} aria-label={`Trả phòng ${code}`}>Trả phòng</button>
+          <button className={btn} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.checkout', subject: `Đặt phòng ${code}`, details: ['Folio phải đã thanh toán đủ, nếu còn nợ hệ thống sẽ báo số dư.'] })) go(() => checkOut(id)); }} aria-label={`Trả phòng ${code}`}>{spin}Trả phòng</button>
         )}
         <Link className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-11')} href={`/reservations/${id}`}>Chi tiết</Link>
       </div>
-      {info && !err && <p className="max-w-xs text-right text-xs text-success">{info}</p>}
+      {tab === 'arrivals' && status === 'CONFIRMED' && can('FO.CHECKIN') && st.blocked && <p className="max-w-xs text-right text-xs text-muted-foreground">Phòng hỏng hoặc tạm ngưng: mở Chi tiết để đổi phòng.</p>}
+      {info && !err && <p role="status" className="max-w-xs text-right text-xs text-success">{info}</p>}
       {err && (
         <p role="alert" className="max-w-xs text-right text-xs text-destructive">
           {err}. <Link className="underline" href={`/reservations/${id}`}>Mở chi tiết</Link>

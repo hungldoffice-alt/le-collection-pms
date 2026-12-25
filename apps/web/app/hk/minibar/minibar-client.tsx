@@ -133,7 +133,7 @@ export function MinibarDesk({ rooms, recent, initialRoomId, canPost, canOpenFoli
         )}
         {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
         {done && (
-          <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+          <p role="status" className="rounded-lg bg-success/10 px-3 py-2 text-sm text-success">
             {done.text}
             {canOpenFolio && <> · <Link className="underline underline-offset-4" href={`/reservations/${done.reservationId}`}>Xem folio</Link></>}
           </p>

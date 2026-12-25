@@ -47,8 +47,8 @@ export default {
         property: { boutique: '#F2795B', garden: '#163626', lodge: '#163626', jardin: '#F2795B', 'jardin-text': '#A8442C', 'jardin-soft': '#FDE6DE', harmony: '#D9603F', 'coral-deep': '#A8442C', p6: '#1D5FA8', p7: '#B0640C', p8: '#0F7A86', p9: '#8E2F52', p10: '#56751A', p11: '#7A3E2C' },
         // Bảng màu phụ quy chuẩn 2.0 (biểu đồ, ô thông tin, tối đa 20% bề mặt): Cát, Biển, Rêu, Hoàng hôn, Đá
         accent2: { sand: '#E8DCC6', sea: '#4F8F8C', moss: '#6F7F4E', sunset: '#E59A62', stone: '#8C8578' },
-        // Trạng thái phòng (housekeeping, tape chart)
-        room: { clean: 'var(--status-available)', dirty: 'var(--status-dirty)', inspected: '#1A615C', occupied: 'var(--status-occupied)', ooo: 'var(--status-error)', oos: '#57534E' },
+        // Trạng thái phòng (housekeeping, tape chart). Ghi mã hex, trùng --status-* trong globals.css: Tailwind 3 bỏ qua độ mờ (bg-room-ooo/20) khi màu là var(...)
+        room: { clean: '#11672F', dirty: '#924207', inspected: '#1A615C', occupied: '#1D4ED8', ooo: '#B91C1C', oos: '#57534E' },
       },
       fontFamily: {
         // Montserrat (chữ chính, đã chốt); chữ Hàn rơi về Noto Sans KR nếu máy có

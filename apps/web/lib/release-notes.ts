@@ -26,6 +26,18 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-25-112',
+    date: '2026-12-25',
+    title: 'Quầy lễ tân: thấy giờ đến, chuyến bay, xe đón',
+    prs: 'Quầy lễ tân 25/12',
+    items: [
+      { kind: 'Mới', text: 'Danh sách Khách đến và Khách đi hiện sẵn giờ đến / giờ đi, chuyến bay và "Cần xe đón", "Cần xe tiễn" nếu đặt phòng đã ghi.', roles: [MG, FO] },
+      { kind: 'Mới', text: 'Danh sách từ 6 dòng trở lên có ô lọc nhanh: gõ tên khách (có dấu hay không dấu), số phòng hoặc mã đặt phòng.', roles: [MG, FO] },
+      { kind: 'Thay đổi', text: 'Khách chưa nhận / chưa trả phòng xếp lên trước, theo giờ đến / giờ đi. Khách đã xong xuống cuối danh sách.', roles: [MG, FO] },
+      { kind: 'Thay đổi', text: 'Màu nền trạng thái phòng (sạch, bẩn, hỏng) hiện rõ hơn ở Quầy lễ tân, Buồng phòng, Sơ đồ phòng; đêm phòng hỏng trên Lịch phòng có nền đỏ nhạt.', roles: [MG, FO, HK] },
+    ],
+  },
+  {
     id: '2026-12-23-111',
     date: '2026-12-23',
     title: 'Tìm khách ngay trên Lịch phòng',
