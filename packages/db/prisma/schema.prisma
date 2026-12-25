@@ -465,6 +465,9 @@ model ReservationRoom {
   departureResult       String?                @map("departure_result")
   /// ảnh chứng minh hư hỏng (media_assets, nhóm DAMAGE, riêng tư)
   departurePhotoId      String?                @map("departure_photo_id") @db.Uuid
+  /// Lễ tân báo buồng phòng dọn gấp phòng của khách sắp nhận (RUSH_CLEAN_REQUEST); chỉ có hiệu lực khi phòng còn chưa sạch
+  rushRequestedAt       DateTime?              @map("rush_requested_at")
+  rushRequestedBy       String?                @map("rush_requested_by")
   reservation           Reservation            @relation(fields: [reservationId], references: [id], onDelete: Cascade)
   room                  Room                   @relation(fields: [roomId], references: [id])
   nights                RoomNight[]

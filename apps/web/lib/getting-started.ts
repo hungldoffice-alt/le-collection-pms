@@ -43,10 +43,10 @@ export const TRACKS: Track[] = [
     roles: ['FRONT_OFFICE', 'MANAGER'],
     demo: 'demo.letan',
     lessons: [
-      { code: 'L1', title: 'Đọc màn hình lễ tân', goal: 'Biết hôm nay ai đến, ai đi, ai đang ở.', steps: ['Mở Lễ tân: các cột Khách đến, Khách đi, Đang ở.', 'Số trên từng ô là việc còn phải làm.'], href: '/front-desk' },
+      { code: 'L1', title: 'Đọc màn hình lễ tân', goal: 'Biết hôm nay ai đến, ai đi, ai đang ở.', steps: ['Mở Lễ tân: các tab Khách đến, Khách đi, Đang ở.', 'Số trên tab là đã xong trên tổng số, ví dụ Khách đến 1/6 là đã nhận 1 trong 6.'], href: '/front-desk' },
       { code: 'L2', title: 'Sơ đồ phòng', goal: 'Nhìn công suất và phòng trống theo ngày.', steps: ['Mở Sơ đồ phòng, kéo sang các ngày tới.', 'Ô màu là đặt phòng; bấm vào ô để xem chi tiết.'], href: '/tape-chart' },
       { code: 'L3', title: 'Tạo đặt phòng', goal: 'Nhận một đặt phòng qua điện thoại.', steps: ['Đặt phòng > Mới: chọn ngày đến, ngày đi, hạng phòng.', 'Nhập tên khách, số điện thoại, nguồn đặt, ghi chú ăn sáng.', 'Lưu và gửi xác nhận cho khách.'], href: '/reservations/new' },
-      { code: 'L4', title: 'Nhận phòng', goal: 'Làm thủ tục cho khách đến hôm nay.', steps: ['Mở khách đến trong cột Khách đến.', 'Quét CCCD/hộ chiếu, kiểm tra thông tin.', 'Chỉ nhận vào phòng đã sạch; thu cọc nếu cần; bấm Nhận phòng.'], href: '/front-desk' },
+      { code: 'L4', title: 'Nhận phòng', goal: 'Làm thủ tục cho khách đến hôm nay.', steps: ['Mở khách trong tab Khách đến.', 'Quét CCCD/hộ chiếu, kiểm tra thông tin.', 'Chỉ nhận vào phòng đã sạch; thu cọc nếu cần; bấm Nhận phòng.'], href: '/front-desk' },
       { code: 'L5', title: 'Ghi phí và thu tiền trên folio', goal: 'Ghi minibar, giặt ủi, thu tiền đúng hình thức.', steps: ['Mở đặt phòng > Folio.', 'Ghi phí: chọn bộ phận, số tiền, nội dung.', 'Thu tiền: tiền mặt, thẻ, chuyển khoản hoặc VietQR.'], href: '/reservations' },
       { code: 'L6', title: 'Đổi phòng, gia hạn, khách vãng lai', goal: 'Xử lý thay đổi trong lúc khách ở.', steps: ['Đổi phòng hoặc đổi ngày đi trên đặt phòng.', 'Khách vãng lai: + Mới > Khách vãng lai, nhận phòng ngay.'], href: '/front-desk' },
       { code: 'L7', title: 'Trả phòng', goal: 'Thu đủ, in folio, trả phòng.', steps: ['Mở khách trong cột Khách đi.', 'Thu số dư còn lại (thu thừa thì hoàn).', 'In folio, bấm Trả phòng: phòng chuyển sang bẩn cho buồng phòng.'], href: '/front-desk' },

@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation';
 import { LOCK_FAULT_LABEL, type LockFaultKind } from '@lc/shared';
 import { useEffect, useState, useTransition } from 'react';
 import type { HkRoom, HkTaskType } from '@/lib/api';
+import { playChime } from '@/components/pms/chime';
 import { useRealtime } from '@/lib/realtime';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -72,6 +73,7 @@ export function RoomCard({ r, canInspect, propertyId, canLost, canCheck = false,
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-display text-3xl font-semibold tabular-nums leading-none">{r.number}</span>
             {r.priority === 1 && <span className="whitespace-nowrap rounded-full bg-gold/15 px-2 py-0.5 text-2xs font-semibold text-gold">Ưu tiên</span>}
+            {r.rush && <span className="whitespace-nowrap rounded-full bg-destructive/10 px-2 py-0.5 text-2xs font-semibold text-destructive">Lễ tân báo gấp</span>}
             {r.turnover && <span className="whitespace-nowrap rounded-full bg-destructive/10 px-2 py-0.5 text-2xs font-semibold text-destructive">Vừa trả phòng, dọn gấp</span>}
             {r.houseUse && <span className="rounded-full border px-2 py-0.5 text-2xs">Nội bộ</span>}
             {r.lockFault && (
@@ -179,7 +181,7 @@ export function RoomCard({ r, canInspect, propertyId, canLost, canCheck = false,
 }
 
 /**
- * Tự làm mới mỗi 20 giây để thấy phân công và trạng thái mới. Phase 121: thêm WebSocket, lễ tân đổi giờ đến / nhận sớm
+ * Tự làm mới mỗi 20 giây để thấy phân công và trạng thái mới. Phase 121: thêm WebSocket (lễ tân báo dọn gấp thì có chuông), lễ tân đổi giờ đến / nhận sớm
  * hoặc trưởng bộ phận chia lại phòng thì hàng đợi xếp lại ngay, không chờ 20 giây.
  */
 export function AutoRefresh({ propertyId }: { propertyId?: string }) {
@@ -189,7 +191,7 @@ export function AutoRefresh({ propertyId }: { propertyId?: string }) {
     enabled: !!propertyId,
     ticket: socketTicket,
     onReconnect: () => router.refresh(),
-    handlers: { 'hk.queue': () => router.refresh(), 'hk.assigned': () => router.refresh() },
+    handlers: { 'hk.queue': () => router.refresh(), RUSH_CLEAN_REQUEST: () => { playChime(); router.refresh(); }, 'hk.assigned': () => router.refresh() },
   });
   useEffect(() => {
     const t = setInterval(() => router.refresh(), 20_000);

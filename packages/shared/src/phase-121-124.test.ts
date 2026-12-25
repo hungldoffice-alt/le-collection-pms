@@ -37,7 +37,7 @@ describe('Phase 121: điểm công và chia việc', () => {
     const r = balanceAssign([{ id: 'x', credits: 200, priority: 2 }], [{ id: 'a' }, { id: 'b' }]);
     expect(r.withinCorridor).toBe(false);
   });
-  it('thứ tự dọn: VIP / nhận sớm, rồi giờ đến', () => {
+  it('thứ tự dọn: lễ tân báo gấp, VIP / nhận sớm, rồi giờ đến', () => {
     const base = { priority: 1, vip: false, earlyCheckIn: false, eta: null as string | null, number: '101' };
     const list = [
       { ...base, number: '101', eta: '18:00' },
@@ -45,9 +45,10 @@ describe('Phase 121: điểm công và chia việc', () => {
       { ...base, number: '103', vip: true, eta: '20:00' },
       { ...base, number: '104' },
       { ...base, number: '105', earlyCheckIn: true },
+      { ...base, number: '106', rush: true, eta: '22:00' },
       { ...base, number: '201', priority: 3, vip: true },
     ].sort(hkQueueCompare);
-    expect(list.map((x) => x.number)).toEqual(['103', '105', '102', '101', '104', '201']);
+    expect(list.map((x) => x.number)).toEqual(['106', '103', '105', '102', '101', '104', '201']);
   });
 });
 

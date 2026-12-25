@@ -54,7 +54,7 @@ export function ShiftBar({ propertyId, outletId, shift, handover = [] }: { prope
       router.refresh();
     });
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
+    <div className={cn('flex items-center gap-2 rounded-lg border px-3 text-sm', shift ? 'flex-wrap bg-card py-2' : 'border-warning/40 bg-warning/5 py-1.5')}>
       {shift ? (
         <>
           <span>Ca thu ngân mở lúc {hhmm(shift.openedAt)}</span>
@@ -63,9 +63,9 @@ export function ShiftBar({ propertyId, outletId, shift, handover = [] }: { prope
         </>
       ) : (
         <>
-          <span className="text-warning">Chưa mở ca thu ngân</span>
-          <span className="text-muted-foreground">Mở ca để tiền thu được cộng vào báo cáo ca của bạn.</span>
-          <button className={cn(ui.small, 'ml-auto')} onClick={() => { setAmount(''); setOpen('open'); }}>Mở ca</button>
+          <span className="font-semibold text-warning">Chưa mở ca thu ngân</span>
+          <span className="hidden text-muted-foreground sm:inline">Mở ca để tiền thu được cộng vào báo cáo ca của bạn.</span>
+          <button className={cn(ui.small, 'ml-auto shrink-0')} onClick={() => { setAmount(''); setOpen('open'); }}>Mở ca</button>
         </>
       )}
       <Dialog open={open !== null || closed !== null} onOpenChange={(o) => { if (!o) { setOpen(null); setClosed(null); setErr(''); } }}>

@@ -6,13 +6,18 @@ import { useState, useTransition } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { checkOut } from '../reservations/actions';
-import { requestInspection } from './actions';
+import { requestInspection, requestRushClean } from './actions';
 import { useCheckIn, type ArrivalRoom } from '@/components/pms/check-in';
 
-/** Nút nhận/trả phòng trên từng dòng. Trả phòng còn nợ thì API báo số dư: mở chi tiết để thu tiền. */
-export function RowActions({ id, code, status, tab, rooms = [], inspect }: { id: string; code: string; status: string; tab: string; rooms?: ArrivalRoom[]; inspect?: { unchecked: string[]; requested: boolean } }) {
+const WAITING = ['DIRTY', 'CLEANING'];
+
+/**
+ * Nút thao tác trên từng dòng (ô thứ ba của lưới dòng khách). Điện thoại: một nút nằm cạnh tên khách, từ hai nút thì xuống hàng riêng.
+ * Phòng chưa sạch thì có việc để làm (báo dọn gấp, đổi phòng) thay cho nút bị khoá.
+ * Trả phòng còn nợ thì API báo số dư: mở chi tiết để thu tiền.
+ */
+export function RowActions({ id, code, status, tab, rooms = [], inspect }: { id: string; code: string; status: string; tab: string; rooms?: (ArrivalRoom & { rushRequestedAt?: string | null })[]; inspect?: { unchecked: string[]; requested: boolean } }) {
   const [err, setErr] = useState('');
-  const [info, setInfo] = useState('');
   const [pending, start] = useTransition();
   const ask = useConfirm();
   const can = useCan();
@@ -24,35 +29,36 @@ export function RowActions({ id, code, status, tab, rooms = [], inspect }: { id:
       const r = await fn();
       if (r.error) setErr(r.error);
     });
-  const btn = cn(buttonVariants({ size: 'sm' }), 'h-11');
+  const main = cn(buttonVariants({ size: 'sm' }), 'flex-1 sm:flex-none');
+  const side = cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'flex-1 sm:flex-none');
+  const buttons: React.ReactNode[] = [];
+
+  if (tab === 'arrivals' && status === 'CONFIRMED' && can('FO.CHECKIN')) {
+    if (st.blocked) buttons.push(<Link key="move" className={side} href={`/reservations/${id}`} aria-label={`Đổi phòng ${code}: phòng hỏng hoặc tạm ngưng`}>Đổi phòng</Link>);
+    else if (rooms.some((r) => WAITING.includes(r.hkStatus) && !r.rushRequestedAt)) buttons.push(<button key="rush" className={side} disabled={pending} onClick={() => go(() => requestRushClean(id))} aria-label={`Báo dọn gấp ${code}`}>Báo dọn gấp</button>);
+    if (st.ready || st.override) {
+      buttons.push(
+        <button key="in" className={cn(main, !st.ready && 'bg-brand-secondary hover:bg-brand-secondary/90')} disabled={pending} onClick={() => go(async () => (await ci.run(id, `Đặt phòng ${code}`, rooms)) ?? {})} aria-label={`Nhận phòng ${code}`}>
+          {st.ready ? 'Nhận phòng' : 'Nhận phòng chưa sạch'}
+        </button>,
+      );
+    }
+  }
+  if (tab === 'departures' && status === 'CHECKED_IN' && can('FO.CHECKOUT')) {
+    if (inspect && inspect.unchecked.length > 0 && !inspect.requested) buttons.push(<button key="inspect" className={side} disabled={pending} onClick={() => go(() => requestInspection(id))} aria-label={`Gọi buồng phòng kiểm phòng ${code}`}>Gọi kiểm phòng</button>);
+    buttons.push(<button key="out" className={main} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.checkout', subject: `Đặt phòng ${code}`, details: ['Folio phải đã thanh toán đủ, nếu còn nợ hệ thống sẽ báo số dư.'] })) go(() => checkOut(id)); }} aria-label={`Trả phòng ${code}`}>Trả phòng</button>);
+  }
+
   return (
-    <div className="flex w-full flex-col items-end gap-1 sm:w-auto">
-      <div className="flex gap-2">
-        {tab === 'arrivals' && status === 'CONFIRMED' && can('FO.CHECKIN') && (
-          st.ready || st.override ? (
-            <button className={cn(btn, !st.ready && 'bg-brand-secondary hover:bg-brand-secondary/90')} disabled={pending} onClick={() => go(async () => (await ci.run(id, `Đặt phòng ${code}`, rooms)) ?? {})} aria-label={`Nhận phòng ${code}`}>
-              {st.ready ? 'Nhận phòng' : 'Nhận phòng chưa sạch'}
-            </button>
-          ) : (
-            <button className={btn} disabled title={st.blocked ? 'Phòng hỏng hoặc tạm ngưng: đổi phòng khác' : 'Phòng chưa sạch: đợi buồng phòng báo sạch hoặc đổi phòng'} aria-label={`Nhận phòng ${code}: phòng chưa sạch`}>
-              Chờ phòng sạch
-            </button>
-          )
-        )}
-        {tab === 'departures' && status === 'CHECKED_IN' && can('FO.CHECKOUT') && inspect && inspect.unchecked.length > 0 && !inspect.requested && (
-          <button className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-11')} disabled={pending} onClick={() => start(async () => { setErr(''); const r = await requestInspection(id); if (r.error) setErr(r.error); else setInfo(`Đã gọi buồng phòng kiểm phòng ${inspect.unchecked.join(', ')}`); })} aria-label={`Gọi buồng phòng kiểm phòng ${code}`}>Gọi kiểm phòng</button>
-        )}
-        {tab === 'departures' && status === 'CHECKED_IN' && can('FO.CHECKOUT') && (
-          <button className={btn} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.checkout', subject: `Đặt phòng ${code}`, details: ['Folio phải đã thanh toán đủ, nếu còn nợ hệ thống sẽ báo số dư.'] })) go(() => checkOut(id)); }} aria-label={`Trả phòng ${code}`}>Trả phòng</button>
-        )}
-        <Link className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-11')} href={`/reservations/${id}`}>Chi tiết</Link>
-      </div>
-      {info && !err && <p className="max-w-xs text-right text-xs text-success">{info}</p>}
+    <>
+      {buttons.length > 0 && (
+        <div className={cn('relative z-10 flex gap-2 sm:col-span-1 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:self-center', buttons.length === 1 ? 'col-start-3 row-start-1 self-start' : 'col-span-full')}>{buttons}</div>
+      )}
       {err && (
-        <p role="alert" className="max-w-xs text-right text-xs text-destructive">
+        <p role="alert" className="relative z-10 col-span-full text-right text-xs text-destructive">
           {err}. <Link className="underline" href={`/reservations/${id}`}>Mở chi tiết</Link>
         </p>
       )}
-    </div>
+    </>
   );
 }

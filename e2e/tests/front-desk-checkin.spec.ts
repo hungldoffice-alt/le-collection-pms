@@ -18,6 +18,9 @@ test('Quầy lễ tân: Nhận phòng hiện hộp xác nhận và nhận phòng
   await expect(dialog).toContainText(r.code);
   await dialog.getByRole('button', { name: 'Nhận phòng' }).click();
   await expect(page.getByRole('button', { name: `Nhận phòng ${r.code}` })).toHaveCount(0);
+  // Cả dòng bấm được để mở đặt phòng (không còn nút Chi tiết)
+  await page.getByRole('listitem').filter({ hasText: r.code }).click();
+  await expect(page).toHaveURL(new RegExp(`/reservations/${r.id}`));
   const ov = await json<{ status: string }>(await api.get(`reservations/${r.id}/overview`), 200);
   expect(ov.status).toBe('CHECKED_IN');
 });
