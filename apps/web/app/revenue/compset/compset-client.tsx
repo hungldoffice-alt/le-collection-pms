@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { fmtDate, parseDmy } from '@lc/shared';
 import { ui } from '@/lib/ui';
@@ -13,7 +14,7 @@ export function AddCompset({ pid }: { pid: string }) {
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tên khách sạn đối thủ" aria-label="Tên khách sạn đối thủ" className="w-56 rounded-md border border-border px-2 py-1.5" />
       <input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Ghi chú tra giá (tên trên Agoda / Booking…)" aria-label="Ghi chú tra giá (tên trên Agoda / Booking…)" className="w-72 rounded-md border border-border px-2 py-1.5" />
-      <button className={ui.ghost} disabled={pending || name.trim().length < 2} onClick={() => start(async () => { const r = await addCompset(pid, name.trim(), ref.trim()); setMsg(r.error ?? 'Đã thêm'); if (!r.error) { setName(''); setRef(''); } })}>Thêm đối thủ</button>
+      <GuardButton className={ui.ghost} disabled={pending} missing={[name.trim().length < 2 && 'tên (ít nhất 2 ký tự)']} onClick={() => start(async () => { const r = await addCompset(pid, name.trim(), ref.trim()); setMsg(r.error ?? 'Đã thêm'); if (!r.error) { setName(''); setRef(''); } })}>Thêm đối thủ</GuardButton>
       {msg && <span className="text-xs text-muted-foreground">{msg}</span>}
     </div>
   );
@@ -69,11 +70,11 @@ export function RateGrid({ pid, dates, compsets, initial }: { pid: string; dates
           </tbody>
         </table>
       </div>
-      <button className={ui.primary} disabled={pending || !changed.length} onClick={save}>Lưu {changed.length || ''} giá</button>
+      <GuardButton className={ui.primary} disabled={pending} blocked={(!changed.length && 'Chưa có thay đổi nào để lưu.')} onClick={save}>Lưu {changed.length || ''} giá</GuardButton>
       <details className="text-sm">
         <summary className="cursor-pointer">Dán giá từ bảng tính (CSV)</summary>
         <textarea value={csv} onChange={(e) => setCsv(e.target.value)} rows={5} placeholder={'Đối thủ A;20/12/2026;1500000'} className="mt-2 w-full rounded-md border border-border p-2 font-mono text-xs" />
-        <button className={ui.ghost} disabled={pending || !csv.trim()} onClick={importCsv}>Nhập CSV</button>
+        <GuardButton className={ui.ghost} disabled={pending} missing={[!csv.trim() && 'nội dung dán']} onClick={importCsv}>Nhập CSV</GuardButton>
       </details>
       {msg && <p className="text-xs text-muted-foreground">{msg}</p>}
     </div>

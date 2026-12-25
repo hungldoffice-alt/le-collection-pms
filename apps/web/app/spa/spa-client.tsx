@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { NumInput } from '@/components/ui/num-input';
 import { MoneyInput } from '@/components/ui/input';
 import { SPA_TIP_METHODS, SPA_TIP_METHOD_LABEL, addDays, fmtDate, type SpaTipMethod } from '@lc/shared';
@@ -415,7 +416,7 @@ function AppointmentRow({ a, next }: { a: SpaAppointment; next: boolean }) {
       {cancelling && (
         <div className="mt-3 flex flex-wrap gap-2 rounded-lg bg-muted p-3">
           <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do huỷ" aria-label="Lý do huỷ" className={cn(input, 'min-w-40 flex-1')} />
-          <button disabled={pending || !reason.trim()} className={ui.danger} onClick={() => act(async () => { const r = await setSpaStatus(a.id, 'CANCELLED', reason); if (!r.error) setCancelling(false); return r; })}>Huỷ lịch</button>
+          <GuardButton disabled={pending} missing={[!reason.trim() && 'lý do']} className={ui.danger} onClick={() => act(async () => { const r = await setSpaStatus(a.id, 'CANCELLED', reason); if (!r.error) setCancelling(false); return r; })}>Huỷ lịch</GuardButton>
           <button className={ghost} onClick={() => setCancelling(false)}>Thôi</button>
         </div>
       )}

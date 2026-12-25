@@ -73,7 +73,7 @@ export default async function IntegrationHealthPage() {
 
       <div className="overflow-x-auto"><table className="w-full text-sm">
         <thead className="text-left text-xs text-muted-foreground">
-          <tr><th className="py-1">Kết nối</th><th className="px-3">Tình trạng</th><th className="whitespace-nowrap px-3 text-right">Đang chờ</th><th className="px-3 text-right">Trễ</th><th className="whitespace-nowrap px-3 text-right">24 giờ: được / lỗi</th><th className="whitespace-nowrap px-3">Lần được gần nhất</th><th /></tr>
+          <tr><th className="py-1">Kết nối</th><th className="px-3">Tình trạng</th><th className="whitespace-nowrap px-3 text-right">Đang chờ</th><th className="px-3 text-right">Trễ</th><th className="whitespace-nowrap px-3 text-right">24 giờ: được / lỗi</th><th className="whitespace-nowrap px-3">Lần được gần nhất</th><th><span className="sr-only">Thao tác</span></th></tr>
         </thead>
         <tbody>
           {d.connectors.map((c) => (

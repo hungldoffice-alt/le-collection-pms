@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { fmtDate, codeLabel } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -38,7 +39,7 @@ function RoiTable({ rows, first }: { rows: Row[]; first: string }) {
 
 /** Phase 71: chiến dịch tiếp thị (UTM), chi phí quảng cáo, lợi nhuận ròng theo kênh / chiến dịch */
 export default async function MarketingPage(
-  props0: { searchParams: Promise<{ p?: string; from?: string; to?: string }> }
+  props0: { searchParams: Promise<{ p?: string; property?: string; from?: string; to?: string }> }
 ) {
   const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
@@ -48,7 +49,7 @@ export default async function MarketingPage(
   const iso = (v: string | undefined, d: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : d);
   const from = iso(searchParams.from, `${today.slice(0, 7)}-01`);
   const to = iso(searchParams.to, today);
-  const pid = mine.find((p) => p.id === searchParams.p)?.id ?? '';
+  const pid = mine.find((p) => p.id === (searchParams.property ?? searchParams.p))?.id ?? '';
   const chain = me.roles.some((r) => r.propertyId === null && ['ADMIN', 'MANAGER', 'SALES'].includes(r.role));
   const [campaigns, roi] = await Promise.all([
     api<Campaign[]>('/marketing/campaigns'),
@@ -59,12 +60,11 @@ export default async function MarketingPage(
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader title="Hiệu quả tiếp thị" description="Mỗi chiến dịch có mã trùng utm_campaign trên đường dẫn quảng cáo (ví dụ /book?utm_source=facebook&utm_campaign=tet-2027). Đặt phòng qua đường dẫn đó được gắn nguồn. Doanh thu ròng = doanh thu phòng trừ hoa hồng đại lý / OTA đã ghi nhận và chi phí quảng cáo." />
-      <form className="flex flex-wrap items-center gap-2 text-sm">
-        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1"><option value="">Mọi cơ sở được xem</option>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
+        <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1"><option value="">Mọi cơ sở được xem</option>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
         <DateInput name="from" defaultValue={from} className="rounded-md border border-border bg-background px-2 py-1" aria-label="Từ ngày đến" />
         <DateInput name="to" defaultValue={to} className="rounded-md border border-border bg-background px-2 py-1" aria-label="Đến ngày đến" />
-        <button className="rounded-md border border-border px-2 py-1">Xem</button>
-      </form>
+      </FilterForm>
       <p className="text-sm">Kỳ {fmtDate(from)}–{fmtDate(to)} (theo ngày đến): doanh thu phòng {vnd(roi.total.gross)} ₫, ròng {vnd(roi.total.net)} ₫{roi.total.roiBp !== null ? `, hiệu quả ${ratio(roi.total.roiBp)}` : ''}.{!roi.chainSpendIncluded && ' Chi phí chiến dịch chung cả chuỗi chỉ tính khi xem mọi cơ sở bằng tài khoản toàn chuỗi.'}</p>
       <section className="space-y-2"><h2 className="font-medium">Theo kênh</h2><RoiTable rows={roi.channels} first="Kênh" /></section>
       <section className="space-y-2"><h2 className="font-medium">Theo chiến dịch</h2><RoiTable rows={roi.campaigns} first="Chiến dịch" /></section>
@@ -73,7 +73,7 @@ export default async function MarketingPage(
         {editable.length > 0 && <NewCampaign props={editable.map((p) => ({ id: p.id, name: p.name }))} chain={chain} />}
         {campaigns.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có chiến dịch.</p> : (
           <table className="w-full text-sm">
-            <thead className="text-left text-muted-foreground"><tr><th className="py-1">Mã</th><th>Tên</th><th>Phạm vi</th><th>Kênh</th><th>Thời gian</th><th className="text-right">Tổng chi</th><th /></tr></thead>
+            <thead className="text-left text-muted-foreground"><tr><th className="py-1">Mã</th><th>Tên</th><th>Phạm vi</th><th>Kênh</th><th>Thời gian</th><th className="text-right">Tổng chi</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {campaigns.map((c) => (
                 <tr key={c.id} className={cn('border-t border-border align-top', !c.isActive && 'text-muted-foreground')}>

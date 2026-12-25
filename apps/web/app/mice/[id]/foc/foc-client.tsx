@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { addDays, fmtDate } from '@lc/shared';
 import { ui } from '@/lib/ui';
@@ -32,7 +33,7 @@ export function GrantForm({ eventId, rooms, businessDate, available }: { eventId
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <input className={cn(ui.input, 'w-80')} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do (vd FOC hợp đồng 1/15 cho trưởng đoàn)" />
-        <button className={ui.primary} disabled={pending || !nights.length || reason.trim().length < 5 || nights.length > available} onClick={() => start(async () => { const x = await grantFoc(eventId, roomId, nights, reason.trim()); setMsg(x.error ?? `Đã miễn phí ${nights.length} phòng-đêm`); if (!x.error) { setNights([]); setReason(''); } })}>Cho miễn phí</button>
+        <GuardButton className={ui.primary} disabled={pending || !nights.length || nights.length > available} missing={[reason.trim().length < 5 && 'lý do (ít nhất 5 ký tự)']} onClick={() => start(async () => { const x = await grantFoc(eventId, roomId, nights, reason.trim()); setMsg(x.error ?? `Đã miễn phí ${nights.length} phòng-đêm`); if (!x.error) { setNights([]); setReason(''); } })}>Cho miễn phí</GuardButton>
         {nights.length > available && <span className="text-xs text-destructive">Chỉ còn {available} phòng-đêm được miễn phí</span>}
         {msg && <span className="text-xs text-muted-foreground">{msg}</span>}
       </div>
@@ -47,7 +48,7 @@ export function RevokeButton({ eventId, grantId }: { eventId: string; grantId: s
   return (
     <span className="inline-flex items-center gap-1">
       <input className="w-40 rounded-md border border-border px-2 py-1 text-xs" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do thu hồi" aria-label="Lý do thu hồi" />
-      <button className={ui.small} disabled={pending || reason.trim().length < 5} onClick={() => start(async () => { const x = await revokeFoc(eventId, grantId, reason.trim()); setMsg(x.error ?? ''); })}>Thu hồi</button>
+      <GuardButton className={ui.small} disabled={pending} missing={[reason.trim().length < 5 && 'lý do (ít nhất 5 ký tự)']} onClick={() => start(async () => { const x = await revokeFoc(eventId, grantId, reason.trim()); setMsg(x.error ?? ''); })}>Thu hồi</GuardButton>
       {msg && <span className="text-xs text-destructive">{msg}</span>}
     </span>
   );

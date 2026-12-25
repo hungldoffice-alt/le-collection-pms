@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { DateInput } from '@/components/pms/date-input';
 import { useConfirm } from '@/components/pms/confirm';
 import { useEffect, useState, useTransition } from 'react';
@@ -30,10 +31,10 @@ export function NewPeriod({ propertyId, defaultMonth }: { propertyId: string; de
           <option value="HOURS">Theo giờ công đã chấm × trọng số bộ phận</option>
         </select>
       </label>
-      <button disabled={pending || !month || !(Number(retain) >= 0 && Number(retain) <= 100)} className={cn(primary, 'w-full')} onClick={() => start(async () => {
+      <GuardButton disabled={pending || !(Number(retain) >= 0 && Number(retain) <= 100)} missing={[!month && 'tháng']} className={cn(primary, 'w-full')} onClick={() => start(async () => {
         const r = await createPeriod(propertyId, month, Number(retain) || 0, basis);
         if (r?.error) setErr(r.error);
-      })}>Tạo và tính quỹ</button>
+      })}>Tạo và tính quỹ</GuardButton>
       {err && <p className="text-destructive">{err}</p>}
     </div>
   );
@@ -118,7 +119,7 @@ export function PeriodTable({ period, canEdit }: { period: ScPeriod; canEdit: bo
       </div>
       {canEdit && (
         <div className="flex flex-wrap gap-2">
-          <button disabled={pending || !dirty || invalid} className={primary} onClick={() => act(() => saveEntries(period.id, period.entries.map((e) => { const r = row(e.employeeId); return { employeeId: e.employeeId, workDays: Number(r.workDays), kpiPct: Number(r.kpiPct), note: r.note.trim() || undefined }; })), 'Đã lưu và chia lại')}>Lưu và chia lại</button>
+          <GuardButton disabled={pending} missing={[!!invalid]} blocked={(!dirty && 'Chưa có thay đổi nào để lưu.')} className={primary} onClick={() => act(() => saveEntries(period.id, period.entries.map((e) => { const r = row(e.employeeId); return { employeeId: e.employeeId, workDays: Number(r.workDays), kpiPct: Number(r.kpiPct), note: r.note.trim() || undefined }; })), 'Đã lưu và chia lại')}>Lưu và chia lại</GuardButton>
           <button disabled={pending} className={ghost} onClick={() => act(() => recompute(period.id), 'Đã cập nhật quỹ theo số liệu chốt sổ mới nhất')}>Cập nhật quỹ</button>
           <button disabled={pending || dirty} className={cn(ghost, 'ml-auto border-brand text-brand')} onClick={async () => { if (await ask({ action: 'hr.sc_post', subject: `Kỳ chia phí phục vụ ${period.month}`, typeToConfirm: period.month, details: ['Duyệt, ghi sổ và khoá kỳ chia. Sau khi khoá không sửa ngày công, KPI được.'] })) act(() => approve(period.id), 'Đã duyệt và khoá kỳ chia'); }}>Duyệt và khoá</button>
         </div>
@@ -307,7 +308,7 @@ export function TipForm({ propertyId, employees }: { propertyId: string; employe
           {employees.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
         </select>
       </label>
-      <button className={primary} disabled={pending || !valid}>Ghi tip</button>
+      <GuardButton className={primary} disabled={pending} missing={[!valid]}>Ghi tip</GuardButton>
       {ok && <span className="text-xs text-success">Đã ghi: Nợ 1121 / Có 3388</span>}
       {err && <span className="w-full text-xs text-destructive">{err}</span>}
     </form>
@@ -354,11 +355,11 @@ export function WeightsForm({ propertyId, rows }: { propertyId: string; rows: { 
           ))}
         </tbody>
       </table>
-      <button className={primary} disabled={pending || invalid} onClick={() => start(async () => {
+      <GuardButton className={primary} disabled={pending} missing={[!!invalid]} onClick={() => start(async () => {
         const r = await saveWeights(propertyId, rows.map((x) => ({ department: x.department, weightBp: bp(vals[x.department]) })));
         setErr(r.error ?? '');
         setOk(!r.error);
-      })}>Lưu trọng số</button>
+      })}>Lưu trọng số</GuardButton>
       {invalid && <p className="text-xs text-destructive">Trọng số từ 0,1 đến 3.</p>}
       {ok && <span className="ml-2 text-xs text-success">Đã lưu. Kỳ chia nháp theo giờ công tính lại khi bấm Cập nhật quỹ.</span>}
       {err && <p className="text-xs text-destructive">{err}</p>}

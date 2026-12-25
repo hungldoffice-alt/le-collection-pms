@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Camera, Plus, Trash2 } from 'lucide-react';
@@ -136,7 +137,7 @@ export function LocalPurchaseForm({ pid, warehouses, items, businessDate, thresh
       <label className="block space-y-1 text-sm">Ghi chú<input className={ui.input} value={f.note} onChange={set('note')} maxLength={500} /></label>
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-sm">Tổng cộng <span className="font-semibold tabular-nums">{vnd(total)} đ</span></span>
-        <button type="button" className={ui.primary} disabled={pending || uploading || problems.length > 0} onClick={() => submit()}>Ghi và nhập kho</button>
+        <GuardButton type="button" className={ui.primary} disabled={pending || uploading} blocked={(problems.length > 0 && 'Còn lỗi ở các dòng phía trên, sửa xong rồi bấm lại.')} onClick={() => submit()}>Ghi và nhập kho</GuardButton>
         {problems.length > 0 && <span className="text-sm text-muted-foreground">Còn thiếu: {problems.join(', ')}</span>}
       </div>
       {err && <p role="alert" className="text-sm text-destructive">{err}</p>}

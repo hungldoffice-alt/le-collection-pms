@@ -67,7 +67,7 @@ export default async function LaundryPage(
             <div className="mt-2 space-y-2">
               {canPlant && <ClientForm pid={pid} />}
               <table className="w-full text-sm">
-                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mã</th><th>Tên</th><th>Mã số thuế</th><th>Liên hệ</th><th className="text-right">Hạn khiếu nại</th><th></th></tr></thead>
+                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mã</th><th>Tên</th><th>Mã số thuế</th><th>Liên hệ</th><th className="text-right">Hạn khiếu nại</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
                 <tbody>
                   {clients.map((c) => (
                     <tr key={c.id} className="border-t border-border">
@@ -154,7 +154,7 @@ function ClaimsTable({ claims, canDecide, canSettle }: { claims: LaundryClaim[];
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
-        <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Số</th><th>Phiếu</th><th>Nội dung</th><th className="text-right">Yêu cầu</th><th>Trạng thái</th><th className="text-right">Bồi thường</th><th></th></tr></thead>
+        <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Số</th><th>Phiếu</th><th>Nội dung</th><th className="text-right">Yêu cầu</th><th>Trạng thái</th><th className="text-right">Bồi thường</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
         <tbody>
           {claims.map((c) => (
             <tr key={c.id} className="border-t border-border align-top">

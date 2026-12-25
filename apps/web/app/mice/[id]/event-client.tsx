@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { BedDouble, CalendarPlus, Plus, Receipt, Send, Trash2, X } from 'lucide-react';
@@ -66,7 +67,7 @@ export function StatusActions({ id, next, mobile }: { id: string; next: EventSta
             </div>
             <DialogFooter>
               <DialogClose asChild><Button variant="outline">Giữ nguyên</Button></DialogClose>
-              <Button variant="destructive" disabled={pending || !neg || reason.trim().length < 5} onClick={() => act(() => setEventStatus(id, neg, reason.trim()))}>Xác nhận</Button>
+              <GuardButton as={Button} variant="destructive" disabled={pending || !neg} missing={[reason.trim().length < 5 && 'lý do (ít nhất 5 ký tự)']} onClick={() => act(() => setEventStatus(id, neg, reason.trim()))}>Xác nhận</GuardButton>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -96,9 +97,9 @@ export function PostChargesButton({ id, pending: count }: { id: string; pending:
   const { pending, err, msg, act } = useAct();
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      <Button variant="outline" disabled={pending || count === 0} onClick={() => act(() => postCharges(id), (d) => { const r = d as { lines: number; gross: string }; return r.lines ? `Đã ghi ${r.lines} dòng, ${money(r.gross)} ₫ vào folio tổng` : 'Chưa có buổi nào đến ngày để ghi'; })}>
+      <GuardButton as={Button} variant="outline" disabled={pending} blocked={(count === 0 && 'Chưa chọn mục nào.')} onClick={() => act(() => postCharges(id), (d) => { const r = d as { lines: number; gross: string }; return r.lines ? `Đã ghi ${r.lines} dòng, ${money(r.gross)} ₫ vào folio tổng` : 'Chưa có buổi nào đến ngày để ghi'; })}>
         <Receipt />Ghi doanh thu vào folio{count ? ` (${count})` : ''}
-      </Button>
+      </GuardButton>
       {(err || msg) && <span className={cn('text-sm', err ? 'text-destructive' : 'text-success')}>{err || msg}</span>}
     </span>
   );
@@ -135,7 +136,7 @@ export function SessionForm({ eventId, spaces, defaults }: { eventId: string; sp
         </div>
         {err && <Alert variant="destructive">{err}</Alert>}
         <DialogFooter>
-          <Button size="touch" className="w-full sm:h-9 sm:w-auto" disabled={pending || f.title.length < 2 || !cap} onClick={() => act(() => addSession(eventId, { ...f, pax: Number(f.pax), note: f.note || undefined, setupMinutes: f.setupMinutes === '' ? undefined : Number(f.setupMinutes), teardownMinutes: f.teardownMinutes === '' ? undefined : Number(f.teardownMinutes) }), undefined, () => setOpen(false))}>Thêm buổi</Button>
+          <GuardButton as={Button} size="touch" className="w-full sm:h-9 sm:w-auto" disabled={pending || !cap} missing={[f.title.length < 2 && 'tiêu đề (ít nhất 2 ký tự)']} onClick={() => act(() => addSession(eventId, { ...f, pax: Number(f.pax), note: f.note || undefined, setupMinutes: f.setupMinutes === '' ? undefined : Number(f.setupMinutes), teardownMinutes: f.teardownMinutes === '' ? undefined : Number(f.teardownMinutes) }), undefined, () => setOpen(false))}>Thêm buổi</GuardButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -181,9 +182,9 @@ export function ItemForm({ sessionId, pax }: { sessionId: string; pax: number })
       </div>
       <div className="flex flex-col gap-2 sm:flex-row">
         <Input aria-label="Ghi chú cho bộ phận" placeholder="Ghi chú cho bếp, bar, kỹ thuật (không bắt buộc)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
-        <Button className="shrink-0" disabled={pending || f.description.length < 2 || !Number(f.quantity) || f.unitPrice === ''} onClick={() => act(() => addItem(sessionId, { ...f, quantity: Number(f.quantity), note: f.note || undefined }), undefined, () => setF(empty))}>
+        <GuardButton as={Button} className="shrink-0" disabled={pending} missing={[f.description.length < 2 && 'mô tả (ít nhất 2 ký tự)', !Number(f.quantity) && 'số lượng', f.unitPrice === '' && 'đơn giá']} onClick={() => act(() => addItem(sessionId, { ...f, quantity: Number(f.quantity), note: f.note || undefined }), undefined, () => setF(empty))}>
           <Plus />Thêm{total > 0n ? ` ${money(String(total))} ₫` : ''}
-        </Button>
+        </GuardButton>
       </div>
       {err && <p className="text-sm text-destructive">{err}</p>}
     </div>
@@ -206,7 +207,7 @@ export function BlockForm({ eventId, types, defaults }: { eventId: string; types
           <Field label="Giá đoàn mỗi đêm" htmlFor="bl-rate"><MoneyInput id="bl-rate" value={f.rate} onValueChange={(v) => setF({ ...f, rate: v })} /></Field>
         </div>
         {(err || msg) && <Alert variant={err ? 'destructive' : 'success'}>{err || msg}</Alert>}
-        <Button className="w-full sm:w-auto" disabled={pending || !f.roomTypeId || f.rate === ''} onClick={() => act(() => setBlock(eventId, { ...f, rooms: Number(f.rooms) }), () => 'Đã cập nhật khối phòng')}>Lưu khối phòng</Button>
+        <GuardButton as={Button} className="w-full sm:w-auto" disabled={pending} missing={[!f.roomTypeId && 'hạng phòng', f.rate === '' && 'giá']} onClick={() => act(() => setBlock(eventId, { ...f, rooms: Number(f.rooms) }), () => 'Đã cập nhật khối phòng')}>Lưu khối phòng</GuardButton>
       </CardContent>
     </Card>
   );
@@ -244,9 +245,9 @@ export function BookFromBlock({ eventId, propertyId, checkIn, types }: { eventId
           </Field>
         </div>
         {(err || msg || loadErr) && <Alert variant={err || loadErr ? 'destructive' : 'success'}>{err || loadErr || msg}</Alert>}
-        <Button
+        <GuardButton as={Button}
           className="w-full sm:w-auto"
-          disabled={pending || f.fullName.length < 2 || !f.roomId}
+          disabled={pending} missing={[f.fullName.length < 2 && 'họ tên (ít nhất 2 ký tự)', !f.roomId && 'phòng']}
           onClick={() =>
             act(
               () => bookFromBlock(eventId, { guest: { fullName: f.fullName }, checkIn: f.checkIn, checkOut: f.checkOut, roomIds: [f.roomId] }),
@@ -256,7 +257,7 @@ export function BookFromBlock({ eventId, propertyId, checkIn, types }: { eventId
           }
         >
           Đặt phòng theo giá đoàn
-        </Button>
+        </GuardButton>
       </CardContent>
     </Card>
   );

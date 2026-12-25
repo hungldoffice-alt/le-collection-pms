@@ -1,3 +1,4 @@
+import { ChipsGate } from '@/components/pms/chips-gate';
 import Link from 'next/link';
 import type { AllocationPreview, AllocationRuleRow, AssetRow, DepreciationPreview, DepreciationRun, JournalHistoryRow, JournalTemplateRow, Me, Property, Supplier } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -38,10 +39,10 @@ export default async function AssetsPage(props0: { searchParams: Promise<SP> }) 
   const pname = (id: string | null) => (id ? (props.find((p) => p.id === id)?.name ?? id) : 'Cấp công ty');
 
   const PropertyChips = (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
+    <ChipsGate sample="?property=x"><div className="flex flex-wrap items-center gap-2 text-sm">
       <Link href={href({ property: '' })} className={cn('rounded-full border px-3 py-1', !pid && 'border-primary bg-primary text-primary-foreground')}>Tất cả cơ sở</Link>
       {props.map((p) => <Link key={p.id} href={href({ property: p.id })} className={cn('rounded-full border px-3 py-1', pid === p.id && 'border-primary bg-primary text-primary-foreground')}>{p.name}</Link>)}
-    </div>
+    </div></ChipsGate>
   );
   const PeriodNav = (
     <div className="flex items-center gap-2 text-sm">
@@ -91,7 +92,7 @@ async function ListTab({ pid, status, chips, href, pname, canEdit, today, props 
       ) : (
         <Table>
           <TableHeader>
-            <TableRow><TableHead>Mã</TableHead><TableHead>Tên</TableHead><TableHead>Loại</TableHead><TableHead>Cơ sở</TableHead><TableHead className="text-right">Nguyên giá</TableHead><TableHead className="text-right">Đã KH/PB</TableHead><TableHead className="text-right">Còn lại</TableHead><TableHead>Tiến độ</TableHead><TableHead>Trạng thái</TableHead><TableHead /></TableRow>
+            <TableRow><TableHead>Mã</TableHead><TableHead>Tên</TableHead><TableHead>Loại</TableHead><TableHead>Cơ sở</TableHead><TableHead className="text-right">Nguyên giá</TableHead><TableHead className="text-right">Đã KH/PB</TableHead><TableHead className="text-right">Còn lại</TableHead><TableHead>Tiến độ</TableHead><TableHead>Trạng thái</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow>
           </TableHeader>
           <TableBody>
             {rows.map((r) => (
@@ -148,7 +149,7 @@ async function DepTab({ pid, period, chips, nav, pname, canEdit, today }: { pid:
         <h2 className="font-semibold">Các lần đã ghi</h2>
         {runs.length === 0 ? <p className="text-sm text-muted-foreground">Chưa chạy khấu hao lần nào.</p> : (
           <Table>
-            <TableHeader><TableRow><TableHead>Chứng từ</TableHead><TableHead>Kỳ</TableHead><TableHead>Ngày</TableHead><TableHead>Cơ sở</TableHead><TableHead className="text-right">Tổng</TableHead><TableHead>Người ghi</TableHead><TableHead /></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Chứng từ</TableHead><TableHead>Kỳ</TableHead><TableHead>Ngày</TableHead><TableHead>Cơ sở</TableHead><TableHead className="text-right">Tổng</TableHead><TableHead>Người ghi</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
             <TableBody>
               {runs.map((r) => (
                 <TableRow key={r.id} className={cn(r.reversedBy && 'text-muted-foreground line-through')}>
@@ -177,7 +178,7 @@ async function TemplatesTab({ props, pname, canEdit, chain, today }: { props: Pr
       <div className="flex items-center justify-between"><p className="text-sm text-muted-foreground">Các bút toán lặp lại hằng tháng: thuê nhà, lãi vay, phí quản lý… Mỗi mẫu ghi một lần mỗi tháng.</p>{canEdit && <TemplateDialog props={props} />}</div>
       {tpls.length === 0 ? <EmptyState title="Chưa có bút toán mẫu" description="Tạo mẫu một lần, mỗi tháng bấm Ghi sổ là xong." /> : (
         <Table>
-          <TableHeader><TableRow><TableHead>Mã</TableHead><TableHead>Tên</TableHead><TableHead>Cơ sở</TableHead><TableHead>Định khoản</TableHead><TableHead>Tháng {today.slice(5, 7)}</TableHead><TableHead /></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>Mã</TableHead><TableHead>Tên</TableHead><TableHead>Cơ sở</TableHead><TableHead>Định khoản</TableHead><TableHead>Tháng {today.slice(5, 7)}</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
           <TableBody>
             {tpls.map((t) => (
               <TableRow key={t.id} className={cn(!t.isActive && 'text-muted-foreground')}>

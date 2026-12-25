@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import * as React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { CONFIRM_RULES, reasonMin, type ConfirmAction } from '@lc/shared';
@@ -73,7 +74,6 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const danger = opts?.danger ?? level >= 2;
   const typeOk = level < 3 || !opts?.typeToConfirm || typed.trim() === opts.typeToConfirm.trim();
   const minReason = opts ? reasonMin(opts.action) : 3;
-  const ok = (!needReason || reason.trim().length >= minReason) && typeOk;
 
   return (
     <Ctx.Provider value={ask}>
@@ -108,15 +108,15 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
             )}
             <DialogFooter>
               <button type="button" className={ui.ghost} onClick={() => close(null)} autoFocus={level === 1}>Quay lại</button>
-              <button
+              <GuardButton
                 type="button"
                 className={danger ? ui.danger : ui.primary}
-                disabled={!ok}
+                missing={[needReason && reason.trim().length < minReason && `lý do (ít nhất ${minReason} ký tự)`, !typeOk && 'gõ đúng chữ xác nhận']}
                 onKeyDown={(e) => { if (e.key === 'Enter' && level >= 2) e.preventDefault(); }}
                 onClick={() => close(needReason ? { reason: reason.trim() } : {})}
               >
                 {opts.confirmLabel ?? rule.label}
-              </button>
+              </GuardButton>
             </DialogFooter>
           </DialogContent>
         )}

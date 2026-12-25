@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { PREF_CATEGORIES, PREF_LABEL, PREF_SUGGESTIONS, type PrefCategory } from '@lc/shared';
 import type { GuestPref } from '@/lib/api';
@@ -49,7 +50,7 @@ export function PrefsPanel({ guestId, items, canEdit }: { guestId: string; items
             <label className="block"><span className="mb-1 block text-muted-foreground">Nội dung</span><input className={ui.input} value={value} maxLength={120} onChange={(e) => setValue(e.target.value)} /></label>
             <label className="block sm:col-span-2"><span className="mb-1 block text-muted-foreground">Ghi chú thêm</span><input className={ui.input} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder={cat === 'ALLERGY' ? 'Mức độ, thuốc mang theo…' : ''} /></label>
           </div>
-          <button className={ui.primary} disabled={pending || !value.trim()} onClick={() => add()}>Ghi</button>
+          <GuardButton className={ui.primary} disabled={pending} missing={[!value.trim() && 'giá trị']} onClick={() => add()}>Ghi</GuardButton>
           {PREF_SUGGESTIONS[cat].length > 0 && (
             <div className="flex flex-wrap gap-1">{PREF_SUGGESTIONS[cat].map((s) => <button key={s} type="button" className={ui.small} disabled={pending} onClick={() => add(s)}>+ {s}</button>)}</div>
           )}

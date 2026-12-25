@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import { fmtDate } from '@lc/shared';
 import Link from 'next/link';
 import { vnd, type B01Report, type B02Report, type VatPreview, type VatReturnRow } from '@/lib/api';
@@ -88,14 +89,13 @@ export async function VatReturn({ period, link, canFile, isAdmin }: { period: st
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
       <div className="space-y-3">
-        <form className="flex items-center gap-2 text-sm">
+        <FilterForm className="flex items-center gap-2 text-sm">
           <input type="hidden" name="tab" value="vat" />
           <label className="text-muted-foreground">Kỳ khai</label>
           <input name="period" defaultValue={period} className={cn(ui.input, "w-32 font-mono")} placeholder="2026-12" />
-          <button className={ui.ghost}>Xem</button>
           <span className="text-xs text-muted-foreground">tháng YYYY-MM hoặc quý YYYY-Q1…Q4</span>
           <ExportButtons className="ml-auto" href={`/accounting/export/vat?period=${period}`} csv csvLabel="CSV nhập HTKK" />
-        </form>
+        </FilterForm>
         <div>
           <h2 className="font-semibold">Tờ khai thuế GTGT mẫu 01/GTGT · kỳ {period}</h2>
           <p className="text-xs text-muted-foreground">Từ {dmy(p.from)} đến {dmy(p.to)} · bán ra lấy từ folio đã qua kiểm toán đêm, mua vào lấy từ hoá đơn đầu vào đã ghi sổ{p.previous ? ` · [22] lấy từ tờ khai ${p.previous.period}` : ''}{filed ? ` · đã chốt ${dmy(p.filed!.filedAt)} bởi ${p.filed!.filedBy}` : ''}</p>

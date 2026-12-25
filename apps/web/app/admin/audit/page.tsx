@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { dmyText } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import Link from 'next/link';
@@ -39,11 +40,11 @@ export default async function AuditPage(props0: { searchParams: Promise<SP> }) {
   return (
     <div className="space-y-5">
       <PageHeader title="Nhật ký hệ thống" description="Mọi thao tác ghi sổ, sửa cấu hình, phân quyền, nhận trả phòng đều được ghi lại, không sửa và không xoá được." />
-      <form className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-[repeat(4,minmax(0,1fr))_auto_auto_auto]" method="get">
-        <select name="propertyId" aria-label="Cơ sở" defaultValue={sp.propertyId ?? ''} className={ui.input}>
+      <FilterForm className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-[repeat(4,minmax(0,1fr))_auto_auto_auto]">
+        <PropertyGate name="propertyId"><select name="propertyId" aria-label="Cơ sở" defaultValue={sp.propertyId ?? ''} className={ui.input}>
           {chain && <option value="">Mọi cơ sở</option>}
           {mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
+        </select></PropertyGate>
         <input name="actor" aria-label="Người thao tác" defaultValue={sp.actor} placeholder="Người thao tác" className={ui.input} />
         <select name="entity" aria-label="Đối tượng" defaultValue={sp.entity ?? ''} className={ui.input}>
           <option value="">Mọi đối tượng</option>
@@ -52,8 +53,7 @@ export default async function AuditPage(props0: { searchParams: Promise<SP> }) {
         <input name="action" aria-label="Thao tác" defaultValue={sp.action} placeholder="Thao tác, vd checkin" className={ui.input} />
         <DateInput name="from" aria-label="Từ ngày" defaultValue={sp.from} className={cn(ui.input, 'w-44')} />
         <DateInput name="to" aria-label="Đến ngày" defaultValue={sp.to} className={cn(ui.input, 'w-44')} />
-        <button className={ui.primary}>Lọc</button>
-      </form>
+      </FilterForm>
 
       {typeof data === 'string' ? (
         <EmptyState title="Không xem được nhật ký" description={data} />

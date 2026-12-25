@@ -166,7 +166,7 @@ export default async function ProfitSharePage(props0: { searchParams: Promise<{ 
           {statements.length === 0 ? <p className="text-sm text-muted-foreground">Chưa chốt kỳ nào.</p> : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[860px] text-sm [&_td]:px-2 [&_th]:px-2">
-                <thead className="text-left text-muted-foreground"><tr><th className="py-1">Số</th><th>Kỳ</th><th className="text-right">Doanh thu</th><th className="text-right">GOP</th><th className="text-right">Phí quản lý</th><th className="text-right">FF&E</th><th className="text-right">Được chia</th><th>Các bên</th><th /></tr></thead>
+                <thead className="text-left text-muted-foreground"><tr><th className="py-1">Số</th><th>Kỳ</th><th className="text-right">Doanh thu</th><th className="text-right">GOP</th><th className="text-right">Phí quản lý</th><th className="text-right">FF&E</th><th className="text-right">Được chia</th><th>Các bên</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
                 <tbody>
                   {statements.map((s) => (
                     <tr key={s.id} className={s.status === 'VOID' ? 'border-t border-border text-muted-foreground line-through decoration-muted-foreground/50' : 'border-t border-border'}>

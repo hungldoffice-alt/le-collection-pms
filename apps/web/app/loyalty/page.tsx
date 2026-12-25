@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import { fmtDate, fmtDateTime } from '@lc/shared';
 import { vnd, type Me, type Property } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
@@ -70,7 +71,7 @@ export default async function LoyaltyPage(props0: { searchParams: Promise<{ from
           {holds.length === 0 ? <p className="text-sm text-muted-foreground">Không có điểm nào đang bị giữ.</p> : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
-                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Khách</th><th>Folio</th><th className="text-right">Điểm</th><th>Lý do giữ</th><th>Lúc</th><th /></tr></thead>
+                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Khách</th><th>Folio</th><th className="text-right">Điểm</th><th>Lý do giữ</th><th>Lúc</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
                 <tbody>
                   {holds.map((h) => (
                     <tr key={h.id} className="border-t border-border align-top">
@@ -111,11 +112,10 @@ export default async function LoyaltyPage(props0: { searchParams: Promise<{ from
         <section className="space-y-3">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <h2 className="font-semibold">Nợ phải trả điểm thưởng, {fmtDate(liab.from)} – {fmtDate(liab.to)}</h2>
-            <form className="flex flex-wrap items-center gap-2 text-sm" action="/loyalty">
+            <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
               <DateInput name="from" defaultValue={from} className={cn(ui.input, 'w-36')} aria-label="Từ ngày" />
               <DateInput name="to" defaultValue={to} className={cn(ui.input, 'w-36')} aria-label="Đến ngày" />
-              <button className={ui.small}>Xem</button>
-            </form>
+            </FilterForm>
           </div>
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground">

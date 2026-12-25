@@ -101,7 +101,7 @@ export default async function KeyRolesPage(props0: { searchParams: Promise<{ vie
           {options && <ActingForm properties={actProps.map((p) => ({ id: p.id, name: p.name }))} isAdmin={isAdmin} options={options} today={today} />}
           {acting.rows.length === 0 ? <p className="text-sm text-muted-foreground">Không có quyền thay nào.</p> : (
             <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
-              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Người nhận</th><th>Chức danh</th><th>Cơ sở</th><th>Thời hạn</th><th>Lý do</th><th>Trạng thái</th><th></th></tr></thead>
+              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Người nhận</th><th>Chức danh</th><th>Cơ sở</th><th>Thời hạn</th><th>Lý do</th><th>Trạng thái</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>
                 {acting.rows.map((r) => (
                   <tr key={r.id} className="border-t border-border align-top">

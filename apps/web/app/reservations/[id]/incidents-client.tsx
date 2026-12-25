@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { fmtDateTime } from '@lc/shared';
 import { PrintPreviewButton } from '@/components/pms/print-preview';
 import { useState, useTransition } from 'react';
@@ -34,7 +35,7 @@ export function IncidentsPanel({ resId, list, rooms, canEdit, canResolve }: { re
           {rooms.length > 1 && <label className="text-sm">Phòng<select className={cn(ui.input, 'mt-1')} value={room} onChange={(e) => setRoom(e.target.value)}><option value="">Cả đặt phòng</option>{rooms.map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
           <label className="text-sm sm:col-span-3">Mô tả<textarea className={cn(ui.input, 'mt-1 min-h-16')} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Ví dụ: điều hoà phòng 203 không mát, khách phàn nàn lúc 22:00" /></label>
           <div className="flex gap-2 sm:col-span-3">
-            <button className={ui.primary} disabled={busy || desc.trim().length < 5} onClick={() => start(async () => { const r = await addIncident(resId, { category: cat, severity: sev, description: desc.trim(), roomNumber: room || undefined }); setErr(r.error); if (!r.error) { setAdding(false); setDesc(''); } })}>Lưu sự cố</button>
+            <GuardButton className={ui.primary} disabled={busy} missing={[desc.trim().length < 5 && 'mô tả (ít nhất 5 ký tự)']} onClick={() => start(async () => { const r = await addIncident(resId, { category: cat, severity: sev, description: desc.trim(), roomNumber: room || undefined }); setErr(r.error); if (!r.error) { setAdding(false); setDesc(''); } })}>Lưu sự cố</GuardButton>
             <button className={ui.small} onClick={() => setAdding(false)}>Huỷ</button>
           </div>
         </div>
@@ -71,7 +72,7 @@ function IncidentRow({ resId, i, canResolve }: { resId: string; i: StayIncident;
           <input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Đã làm gì cho khách (bắt buộc khi đóng)" aria-label="Cách xử lý" />
           <input className={ui.input} inputMode="numeric" value={groupDigits(comp)} onChange={(e) => setComp(e.target.value.replace(/\D/g, ''))} placeholder="Bù đắp (₫)" aria-label="Giá trị bù đắp" />
           {i.status === 'OPEN' && <button className={ui.small} disabled={busy} onClick={() => save('IN_PROGRESS')}>Đang xử lý</button>}
-          <button className={ui.small} disabled={busy || note.trim().length < 10} onClick={() => save('RESOLVED')}>Đóng sự cố</button>
+          <GuardButton className={ui.small} disabled={busy} missing={[note.trim().length < 10 && 'ghi chú (ít nhất 10 ký tự)']} onClick={() => save('RESOLVED')}>Đóng sự cố</GuardButton>
         </div>
       ) : null}
       {err && <p className="text-destructive">{err}</p>}
@@ -101,7 +102,7 @@ export function KeysPanel({ resId, keys, canReissue }: { resId: string; keys: Ke
       {canReissue && active.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           <input className={cn(ui.input, 'max-w-xs')} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do cấp lại (mất thẻ...)" aria-label="Lý do cấp lại" />
-          <button className={ui.small} disabled={busy || reason.trim().length < 5} onClick={() => start(async () => { const r = await reissueKeys(resId, reason.trim()); setErr(r.error); if (!r.error) setReason(''); })}>Thu hồi và cấp lại</button>
+          <GuardButton className={ui.small} disabled={busy} missing={[reason.trim().length < 5 && 'lý do (ít nhất 5 ký tự)']} onClick={() => start(async () => { const r = await reissueKeys(resId, reason.trim()); setErr(r.error); if (!r.error) setReason(''); })}>Thu hồi và cấp lại</GuardButton>
         </div>
       )}
       {err && <p className="mt-2 text-sm text-destructive">{err}</p>}

@@ -1,3 +1,4 @@
+import { PropertyGate } from '@/components/pms/filter-form';
 import { fmtDateTime } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import { hasRooms } from '@lc/shared';
@@ -102,14 +103,14 @@ export default async function ReportsPage(props0: { searchParams: Promise<SP> })
             </div>
           ) : (
             <>
-              <form className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4 print:hidden" action="/reports">
+              <form className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4 print:hidden">
                 <input type="hidden" name="key" value={def.key} />
-                <label className="text-xs text-muted-foreground">Cơ sở
+                <PropertyGate name="propertyId"><label className="text-xs text-muted-foreground">Cơ sở
                   <select name="propertyId" defaultValue={pid ?? ''} className={cn(ui.input, 'w-56')}>
                     {!def.needsProperty && <option value="">Toàn công ty</option>}
                     {hotels.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
-                </label>
+                </label></PropertyGate>
                 {def.params.includes('date') && <label className="text-xs text-muted-foreground">Ngày<DateInput name="date" defaultValue={result?.params.date ?? sp.date} className={ui.input} /></label>}
                 {def.params.includes('asOf') && <label className="text-xs text-muted-foreground">Tính đến ngày<DateInput name="asOf" defaultValue={result?.params.date ?? sp.asOf} className={ui.input} /></label>}
                 {def.params.includes('range') && (

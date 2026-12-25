@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { vnd } from '@/lib/api';
 import { useConfirm } from '@/components/pms/confirm';
@@ -14,7 +15,6 @@ export function CloseYear({ year, variances, blocked }: { year: number; variance
   const [err, setErr] = useState<string>();
   const [busy, start] = useTransition();
   const needNote = variances > 0;
-  const ready = !blocked && (!needNote || (ack && note.trim().length >= 10));
   return (
     <div className="space-y-2 rounded-lg border border-border p-3">
       {needNote && (
@@ -25,9 +25,11 @@ export function CloseYear({ year, variances, blocked }: { year: number; variance
           </label>
         </div>
       )}
-      <button
+      <GuardButton
         className={ui.danger}
-        disabled={busy || !ready}
+        disabled={busy}
+        blocked={blocked ? 'Xử lý hết các điểm chặn ở trên trước khi khoá sổ năm.' : needNote && !ack ? 'Tích ô đã xem chênh lệch trước khi khoá sổ.' : null}
+        missing={[needNote && note.trim().length < 10 && 'giải trình (ít nhất 10 ký tự)']}
         onClick={async () => {
           const ok = await ask({ action: 'gl.year_close', subject: `Năm tài chính ${year}`, typeToConfirm: String(year), details: ['Chốt số dư đầu năm sau theo từng tài khoản, cơ sở, đối tượng', 'Ghi bút toán chuyển 4212 sang 4211 ngày đầu năm sau (nếu tháng đó còn mở)', 'Sau khi khoá không mở lại được tháng nào của năm này; sai sót điều chỉnh vào năm sau'] });
           if (!ok) return;
@@ -35,7 +37,7 @@ export function CloseYear({ year, variances, blocked }: { year: number; variance
         }}
       >
         {busy ? 'Đang khoá sổ năm…' : `Khoá sổ năm ${year}`}
-      </button>
+      </GuardButton>
       {blocked && <p className="text-xs text-muted-foreground">Xử lý hết các điểm chặn ở trên trước khi khoá sổ năm.</p>}
       {err && <p className="text-sm text-destructive">{err}</p>}
     </div>

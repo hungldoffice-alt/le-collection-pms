@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import { DateInput } from '@/components/pms/date-input';
 import { hasRooms } from '@lc/shared';
 import type { Me, Property, RateCalendar } from '@/lib/api';
@@ -43,7 +44,7 @@ export default async function RevenuePage(
           Chênh nhiều nhất {Math.max(...parity.map((a) => a.diffBp)) / 100}%. <Link className="font-medium underline underline-offset-2" href={`/revenue/parity?property=${prop.id}`}>Xem bảng so giá</Link> để chỉnh giá web hoặc báo đối tác.
         </Alert>
       )}
-      <form className="flex flex-wrap items-end gap-2" action="/revenue">
+      <FilterForm className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="property" value={prop.id} />
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">Từ ngày<DateInput name="from" defaultValue={from} className={cn(ui.input, "w-40")} /></label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">Số ngày
@@ -55,7 +56,6 @@ export default async function RevenuePage(
             {cal.ratePlans.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
           </select>
         </label>
-        <button className={ui.ghost}>Xem</button>
         <div className="ml-auto flex flex-wrap gap-2">
           <a className={ui.small} href={link({ from: addDays(from, -days) })}>← Trước</a>
           <a className={ui.small} href={link({ from: bd })}>Hôm nay</a>
@@ -63,7 +63,7 @@ export default async function RevenuePage(
           <a className={ui.small} href={`/reports?key=rate-suggestions&propertyId=${prop.id}&from=${from}&to=${addDays(from, days - 1)}`}>Gợi ý giá</a>
           <a className={ui.small} href={`/reports?key=rate-history&propertyId=${prop.id}`}>Lịch sử đổi giá</a>
         </div>
-      </form>
+      </FilterForm>
       {cal.roomTypes.length === 0 ? (
         <EmptyState title="Cơ sở chưa có hạng phòng đang bán" description="Thêm hạng phòng và phòng ở Cấu hình phòng." />
       ) : (

@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { fmtDate, fmtDateTime } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -29,11 +30,10 @@ export default async function ParityPage(props0: { searchParams: Promise<{ prope
         title="So giá web với OTA"
         description={`Giá web là giá khách thấy trên trang đặt phòng trực tiếp. Đêm nào giá web đắt hơn giá OTA rẻ nhất${grid.toleranceBp ? ` quá ${grid.toleranceBp / 100}%` : ''} thì báo đỏ và mở cảnh báo. Giá OTA nhập tay hoặc dán từ bảng tính; giá cũ hơn ${grid.maxAgeHours} giờ không tính. Hệ thống không tự lấy giá trên OTA và không đẩy giá lên kênh.`}
       />
-      <form className="flex flex-wrap items-center gap-2 text-sm">
-        <select name="property" defaultValue={pid} aria-label="Cơ sở" className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-        <button className="rounded-md border border-border px-2 py-1">Xem</button>
+      <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
+        <PropertyGate name="property"><select name="property" defaultValue={pid} aria-label="Cơ sở" className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
         <ScanButton pid={pid} />
-      </form>
+      </FilterForm>
 
       <section className="space-y-2">
         <h2 className="font-medium">30 đêm tới: {grid.breaches} ô web đắt hơn OTA, {grid.noData} ô chưa có giá OTA</h2>

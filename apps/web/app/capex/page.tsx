@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { CAPEX_BUDGET_TYPE_LABEL, CAPEX_GATE_LABEL, fmtDate, fmtDateTime, type CapexGate } from '@lc/shared';
 import type { Me, Property, PurchaseInvoiceRow, Supplier } from '@/lib/api';
 import { vnd } from '@/lib/api';
@@ -17,12 +18,12 @@ const SNAG_STATUS = { OPEN: ['Đang mở', 'warning'], FIXED: ['Đã sửa', 'su
 const STATUS: Record<string, string> = { PLANNED: 'Lập kế hoạch', ACTIVE: 'Đang thi công', COMPLETED: 'Hoàn tất', CANCELLED: 'Đã huỷ' };
 
 /** Phase 85: dự án cải tạo / sửa chữa lớn: mốc thanh toán chỉ mở sau nghiệm thu có biên bản; vùng thi công chặn xếp phòng */
-export default async function CapexPage(props0: { searchParams: Promise<{ p?: string }> }) {
+export default async function CapexPage(props0: { searchParams: Promise<{ p?: string; property?: string }> }) {
   const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'FA.CAPEX', p.id) || hasPermAt(me, 'FA.CAPEX.CERTIFY', p.id) || hasPermAt(me, 'FA.CAPEX.RETENTION', p.id));
   if (!mine.length) return <EmptyState title="Chỉ quản lý và kế toán dùng được trang dự án cải tạo" />;
-  const pid = mine.find((p) => p.id === searchParams.p)?.id ?? mine[0].id;
+  const pid = mine.find((p) => p.id === (searchParams.property ?? searchParams.p))?.id ?? mine[0].id;
   const canEdit = hasPermAt(me, 'FA.CAPEX', pid);
   const canCert = hasPermAt(me, 'FA.CAPEX.CERTIFY', pid);
   const canRelease = hasPermAt(me, 'FA.CAPEX.RETENTION', pid);
@@ -39,10 +40,9 @@ export default async function CapexPage(props0: { searchParams: Promise<{ p?: st
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader title="Dự án cải tạo" description="Mỗi dự án chia mốc thanh toán; hoá đơn nhà thầu gắn với mốc chỉ trả được sau khi quản lý nghiệm thu có biên bản ký hai bên (bản scan lưu kèm). Dự án trước khai trương nghiệm thu theo bốn cổng đúng thứ tự. Phần giữ lại bảo hành chỉ trả khi hết hạn bảo hành và không còn lỗi công trình. Phòng thi công bị khoá trong thời gian dự án; phòng sát công trình không xếp khách VIP hoặc khách cần yên tĩnh." />
-      <form className="flex items-center gap-2 text-sm">
-        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-        <button className="rounded-md border border-border px-2 py-1">Xem</button>
-      </form>
+      <FilterForm className="flex items-center gap-2 text-sm">
+        <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
+      </FilterForm>
       {canEdit && <NewProject pid={pid} today={today} defaultRetentionBp={data.defaultRetentionBp ?? 500} suppliers={suppliers.filter((s) => s.isActive).map((s) => ({ id: s.id, name: s.name }))} />}
       {data.projects.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có dự án nào.</p> : data.projects.map((p) => {
         const open = p.status === 'PLANNED' || p.status === 'ACTIVE';

@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
@@ -18,7 +19,7 @@ export function ApproveVarianceButton({ id, self }: { id: string; self: boolean 
     <div className="space-y-2">
       <Textarea aria-label="Lý do duyệt" placeholder="Ví dụ: NCC tăng giá theo thông báo ngày 01/12, đã đối chiếu báo giá" value={reason} onChange={(e) => setReason(e.target.value)} />
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" disabled={pending || reason.trim().length < 10} onClick={() => start(async () => { const r = await approveVariance(id, reason.trim()); if (r.error) return setErr(r.error); setOpen(false); router.refresh(); })}>Duyệt, cho phép thanh toán</Button>
+        <GuardButton as={Button} size="sm" disabled={pending} missing={[reason.trim().length < 10 && 'lý do (ít nhất 10 ký tự)']} onClick={() => start(async () => { const r = await approveVariance(id, reason.trim()); if (r.error) return setErr(r.error); setOpen(false); router.refresh(); })}>Duyệt, cho phép thanh toán</GuardButton>
         <Button size="sm" variant="outline" onClick={() => setOpen(false)}>Thôi</Button>
         {err && <span role="alert" className="text-xs text-destructive">{err}</span>}
       </div>

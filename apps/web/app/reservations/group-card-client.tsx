@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState } from 'react';
 import { UsersRound } from 'lucide-react';
 import { PrintPreviewDialog, type PrintDoc } from '@/components/pms/print-preview';
@@ -50,7 +51,7 @@ export function GroupCardPicker({ propertyId, rows }: { propertyId: string; rows
             ))}
           </ul>
           <DialogFooter>
-            <Button disabled={!ids.length} onClick={show}>Xem phiếu{ids.length ? ` (${ids.length} đặt phòng)` : ''}</Button>
+            <GuardButton as={Button} blocked={(!ids.length && 'Chưa chọn mục nào.')} onClick={show}>Xem phiếu{ids.length ? ` (${ids.length} đặt phòng)` : ''}</GuardButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

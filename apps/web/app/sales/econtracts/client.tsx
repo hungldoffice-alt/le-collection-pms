@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CA_PROVIDER_LABEL, CA_PROVIDERS, ECONTRACT_KIND_LABEL, ECONTRACT_KINDS } from '@lc/shared';
@@ -57,7 +58,7 @@ export function CreateForm({ pid, agents, suppliers, contracts, preset }: { pid:
       <label className="block space-y-1"><span className="text-xs text-muted-foreground">Người ký phía đối tác</span><input className={ui.input} value={cpSigner} onChange={(e) => setCpSigner(e.target.value)} maxLength={120} /></label>
       <label className="block space-y-1"><span className="text-xs text-muted-foreground">Người ký phía công ty</span><input className={ui.input} value={inSigner} onChange={(e) => setInSigner(e.target.value)} maxLength={120} /></label>
       <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-4">
-        <button className={ui.primary} disabled={pending || bad} onClick={() => start(async () => {
+        <GuardButton className={ui.primary} disabled={pending} missing={[!!bad]} onClick={() => start(async () => {
           const r = await createEContract(pid, {
             kind, agentId: kind === 'VENDOR' ? undefined : agentId, supplierId: kind === 'VENDOR' ? supplierId : undefined, salesContractId: kind === 'AGENCY_RATE' && salesContractId ? salesContractId : undefined,
             title: title.trim(), creditLimit: kind === 'CORPORATE_CREDIT' ? credit : undefined, paymentTermDays: kind === 'CORPORATE_CREDIT' && term ? Number(term) : undefined,
@@ -65,7 +66,7 @@ export function CreateForm({ pid, agents, suppliers, contracts, preset }: { pid:
           });
           setMsg(r.error ?? r.message ?? '');
           if (!r.error) { setTitle(''); setCredit(''); setTerm(''); }
-        })}>Lập hợp đồng điện tử</button>
+        })}>Lập hợp đồng điện tử</GuardButton>
         {msg && <span className="text-xs text-muted-foreground">{msg}</span>}
       </div>
     </div>

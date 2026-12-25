@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import { fmtDate } from '@lc/shared';
 import type { Me } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -29,10 +30,9 @@ export default async function BriefingPage(props: { searchParams: Promise<{ date
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader title="Bản tin sáng" meta={`Ngày ${fmtDate(b.date)}, gửi lúc 07:30`} description="Doanh thu hôm qua so chỉ tiêu, tiền thu, khách đến đi hôm nay và cờ đỏ cần xử lý. Bản tin tự gửi email lúc 07:30." />
-      <form className="flex flex-wrap items-center gap-2 text-sm">
+      <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
         <DateInput aria-label="Ngày" name="date" defaultValue={b.date} className="w-32 rounded-md border border-border px-2 py-1" />
-        <button className={ui.small}>Xem</button>
-      </form>
+      </FilterForm>
       <section className="space-y-2">
         <h2 className="font-medium">Cờ đỏ ({b.flags.length})</h2>
         {b.flags.length ? (

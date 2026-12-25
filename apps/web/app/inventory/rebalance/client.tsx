@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { useConfirm } from '@/components/pms/confirm';
 import { ui } from '@/lib/ui';
@@ -24,11 +25,11 @@ export function ProposeButton({ toPropertyId, warehouses, fromWarehouseId, fromN
       <input inputMode="decimal" aria-label="Số lượng đề xuất" className={cn(ui.input, 'w-20 text-right', !valid && 'border-destructive')} value={q} onChange={(e) => setQ(e.target.value.replace(/[^\d,.]/g, ''))} />
       <span className="text-xs text-muted-foreground">{unit}</span>
       {warehouses.length > 1 && <select aria-label="Kho nhận" className={cn(ui.input, 'w-40')} value={wh} onChange={(e) => setWh(e.target.value)}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>}
-      <button className={ui.small} disabled={busy || !valid} onClick={() => start(async () => {
+      <GuardButton className={ui.small} disabled={busy} missing={[!valid]} onClick={() => start(async () => {
         const r = await propose({ toPropertyId, toWarehouseId: wh, fromWarehouseId, itemId, qty: String(n), reason });
         setErr(r.error ?? '');
         setDone(!r.error);
-      })}>Đề xuất nhận</button>
+      })}>Đề xuất nhận</GuardButton>
       {!valid && <span className="text-xs text-destructive">Tối đa {num(max)}</span>}
       {err && <span className="block w-full text-xs text-destructive">{err}</span>}
     </span>
@@ -58,7 +59,7 @@ export function DecideProposal({ id, subject, side }: { id: string; subject: str
       {declining ? (
         <>
           <input className={cn(ui.input, 'w-56')} aria-label="Lý do từ chối" placeholder="Lý do từ chối" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
-          <button className={ui.ghost} disabled={busy || reason.trim().length < 5} onClick={() => start(async () => setErr((await decline(id, reason.trim())).error ?? ''))}>Gửi từ chối</button>
+          <GuardButton className={ui.ghost} disabled={busy} missing={[reason.trim().length < 5 && 'lý do (ít nhất 5 ký tự)']} onClick={() => start(async () => setErr((await decline(id, reason.trim())).error ?? ''))}>Gửi từ chối</GuardButton>
         </>
       ) : <button className={ui.ghost} onClick={() => setDeclining(true)}>Từ chối</button>}
       {err && <span className="block w-full text-xs text-destructive">{err}</span>}

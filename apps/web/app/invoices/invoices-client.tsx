@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { fmtDateTime, TAX_CATEGORY_LABEL, vatByRate, type EInvoiceTaxCategory } from '@lc/shared';
 import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
@@ -182,9 +183,9 @@ function ReplaceDialog({ r }: { r: InvoiceRow }) {
         <Field label="Lý do thay thế" htmlFor="rp-reason"><Textarea id="rp-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Khách cần hoá đơn công ty" /></Field>
         {err && <Alert variant="destructive">{err}</Alert>}
         <DialogFooter>
-          <Button size="touch" className="w-full sm:h-9 sm:w-auto" disabled={pending || reason.trim().length < 5} onClick={() => start(async () => { const x = await replaceInvoice(r.id, { ...clean(b), reason }); if (x.error) return setErr(x.error); setOpen(false); })}>
+          <GuardButton as={Button} size="touch" className="w-full sm:h-9 sm:w-auto" disabled={pending} missing={[reason.trim().length < 5 && 'lý do (ít nhất 5 ký tự)']} onClick={() => start(async () => { const x = await replaceInvoice(r.id, { ...clean(b), reason }); if (x.error) return setErr(x.error); setOpen(false); })}>
             Lập hoá đơn thay thế
-          </Button>
+          </GuardButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -229,10 +230,10 @@ function AdjustDialog({ r }: { r: InvoiceRow }) {
         <Field label="Lý do điều chỉnh" htmlFor="adj-reason"><Textarea id="adj-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
         {err && <Alert variant="destructive">{err}</Alert>}
         <DialogFooter>
-          <Button
+          <GuardButton as={Button}
             size="touch"
             className="w-full sm:h-9 sm:w-auto"
-            disabled={pending || reason.trim().length < 5 || lines.some((l) => l.name.trim().length < 2 || !Number(l.unitPrice) || !Number(l.quantity))}
+            disabled={pending || lines.some((l) => l.name.trim().length < 2 || !Number(l.unitPrice) || !Number(l.quantity))} missing={[reason.trim().length < 5 && 'lý do (ít nhất 5 ký tự)']}
             onClick={() =>
               start(async () => {
                 const x = await adjustInvoice(r.id, { reason, lines: lines.map((l) => ({ name: l.name, quantity: Number(l.quantity), unitPrice: `${l.sign === '-' ? '-' : ''}${l.unitPrice}`, vatBp: Number(l.vatBp) })) });
@@ -242,7 +243,7 @@ function AdjustDialog({ r }: { r: InvoiceRow }) {
             }
           >
             Lập hoá đơn điều chỉnh
-          </Button>
+          </GuardButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

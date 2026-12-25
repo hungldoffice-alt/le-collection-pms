@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { vnd, type Employee, type Me, type Property, type ScGrade, type ScPeriod, type ScPeriodRow } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -140,12 +141,11 @@ async function TipsTab({ pid, month, canTip, canWeights }: { pid: string; month?
       <section className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-display text-2xl font-semibold">Tip điện tử tháng {list.month.split('-').reverse().join('/')}</h2>
-          <form className="flex items-center gap-2 text-sm">
+          <FilterForm className="flex items-center gap-2 text-sm">
             <input type="hidden" name="property" value={pid} />
             <input type="hidden" name="tab" value="tips" />
             <input type="month" name="month" defaultValue={list.month} className={cn(ui.input, 'w-40')} aria-label="Tháng" />
-            <button className={ui.ghost}>Xem</button>
-          </form>
+          </FilterForm>
         </div>
         <p className="text-sm text-muted-foreground">Tip khách trả qua thẻ, VietQR, chuyển khoản vào tài khoản công ty là tiền thu hộ nhân viên: ghi Nợ 1121 / Có 3388 ngày kinh doanh, không vào doanh thu, không xuất hoá đơn. Cuối tháng chia cùng kỳ phí phục vụ (Nợ 3388 / Có 334), cộng vào thu nhập chịu thuế TNCN trên bảng lương. Tip đã ghi trên lịch hẹn spa là tip riêng của kỹ thuật viên (bảng kê spa), không ghi lại ở đây để khỏi trùng.</p>
         {canTip && !locked && list.month === list.businessDate.slice(0, 7) && <TipForm propertyId={pid} employees={list.employees} />}
@@ -154,7 +154,7 @@ async function TipsTab({ pid, month, canTip, canWeights }: { pid: string; month?
         {list.rows.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Chưa có tip điện tử nào trong tháng.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Ngày</th><th>Bộ phận, hình thức</th><th className="text-right">Số tiền</th><th className="pl-4">Người được tip</th><th>Người ghi</th><th /></tr></thead>
+              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Ngày</th><th>Bộ phận, hình thức</th><th className="text-right">Số tiền</th><th className="pl-4">Người được tip</th><th>Người ghi</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>
                 {list.rows.map((r) => (
                   <tr key={r.id} className={cn('border-t border-border align-top', r.voidedAt && 'text-muted-foreground line-through')}>

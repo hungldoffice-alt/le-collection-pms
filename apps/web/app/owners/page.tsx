@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import { fmtDate } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -61,13 +62,12 @@ export default async function OwnersPage(
         <section className="space-y-2">
           <div className="flex flex-wrap items-end gap-2 print:hidden">
             <h2 className="font-medium">Quyết toán {sel.ownerName}</h2>
-            <form className="ml-auto flex items-end gap-2" action="/owners">
+            <FilterForm className="ml-auto flex items-end gap-2">
               <input type="hidden" name="property" value={pid} />
               <input type="hidden" name="contract" value={sel.id} />
               <label className="text-xs">Tháng (yyyy-mm)<input className="h-9 rounded-md border border-input bg-background px-2 text-sm" name="month" defaultValue={month} pattern="\d{4}-\d{2}" /></label>
-              <button className="h-9 rounded-md border border-input px-3 text-sm">Xem</button>
               <PrintButton />
-            </form>
+            </FilterForm>
           </div>
           {!st ? <p className="text-sm text-destructive">Không tính được quyết toán tháng này.</p> : (
             <div className="rounded-lg border border-border p-3 text-sm print:border-0">

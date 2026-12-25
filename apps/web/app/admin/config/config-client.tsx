@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState } from 'react';
 import type { RoomConfig } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
@@ -67,7 +68,7 @@ export function RoomTypeDialog({ propertyId, type }: { propertyId: string; type?
           </label>
         </div>
         {note}
-        <button className={ui.primary} disabled={pending || !valid} onClick={save}>{type ? 'Lưu hạng phòng' : 'Tạo hạng phòng'}</button>
+        <GuardButton className={ui.primary} disabled={pending} missing={[!valid]} onClick={save}>{type ? 'Lưu hạng phòng' : 'Tạo hạng phòng'}</GuardButton>
       </DialogContent>
     </Dialog>
   );

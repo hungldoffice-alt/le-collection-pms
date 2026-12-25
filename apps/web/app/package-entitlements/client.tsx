@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { useConfirm } from '@/components/pms/confirm';
 import { money } from '@/lib/format';
@@ -26,14 +27,14 @@ export function EntitlementActions({ id, subject, amount, canRedeem, canVoid }: 
       {canRedeem && (
         <div className="flex gap-1">
           <input className={cn(ui.input, 'w-36')} placeholder="Số phiếu, bill" value={ref} onChange={(e) => setRef(e.target.value)} aria-label="Số phiếu đã phục vụ" />
-          <button
+          <GuardButton
             className={ui.small}
-            disabled={busy || ref.trim().length < 2}
+            disabled={busy} missing={[ref.trim().length < 2 && 'số tham chiếu (ít nhất 2 ký tự)']}
             onClick={async () => {
               if (await ask({ action: 'pos.package_redeem', subject, details: [`Phiếu ${ref.trim()}`, `Doanh thu ${money(amount)} (chưa thuế, phí phục vụ) chuyển sang cơ sở này trên sổ quản trị.`] }))
                 go(() => redeemEntitlement(id, ref.trim()), (d) => `Đã ghi, chứng từ ${(d as { voucherNo?: string })?.voucherNo ?? ''}`);
             }}
-          >Đã phục vụ</button>
+          >Đã phục vụ</GuardButton>
         </div>
       )}
       {canVoid && (

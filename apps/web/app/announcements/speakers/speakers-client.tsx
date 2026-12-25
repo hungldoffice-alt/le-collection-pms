@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { ANNOUNCE_DEPARTMENTS, ANNOUNCE_DEPT_LABEL, SPEAKER_AREA_LABEL, type AnnounceDepartment, type SpeakerArea } from '@lc/shared';
 import { useConfirm } from '@/components/pms/confirm';
@@ -74,13 +75,13 @@ export function PairForm({ pid }: { pid: string }) {
       <AreaPicker value={area} onChange={setArea} name="new-area" />
       {area === 'GUEST' && <p className="text-xs text-muted-foreground">Loa khu khách chỉ đọc thông báo người gửi chọn “Phát cả loa khu khách”; không đọc việc tự động, tên khách hay số tiền.</p>}
       <DeptPicker value={depts} onChange={setDepts} />
-      <button
+      <GuardButton
         className={ui.primary}
-        disabled={busy || digits.length !== 6 || !name.trim() || !depts.length}
+        disabled={busy} missing={[!name.trim() && 'tên']} blocked={(digits.length !== 6 && 'Nhập đủ mã 6 số.') || (!depts.length && 'Chưa chọn mục nào.')}
         onClick={() => go(() => pairSpeaker(pid, { code: digits, name, area, departments: depts }), (r: { data?: { name: string } }) => `Đã ghép ${r.data?.name ?? 'loa'}. Trên máy loa bấm “Bắt đầu phát” một lần.`, () => { setCode(''); setName(''); setDepts([]); })}
       >
         Thêm loa
-      </button>
+      </GuardButton>
       {node}
     </div>
   );
@@ -101,7 +102,7 @@ export function SpeakerEditor({ pid, s }: { pid: string; s: SpeakerRow }) {
         <AreaPicker value={area} onChange={setArea} name={`area-${s.id}`} />
         <DeptPicker value={depts} onChange={setDepts} />
         <div className="flex flex-wrap gap-2">
-          <button className={ui.primary} disabled={busy || !dirty || !name.trim() || !depts.length} onClick={() => go(() => updateSpeaker(pid, s.id, { name, area, departments: depts }), 'Đã lưu; máy loa nhận cấu hình mới ngay')}>Lưu</button>
+          <GuardButton className={ui.primary} disabled={busy} missing={[!name.trim() && 'tên']} blocked={(!dirty && 'Chưa có thay đổi nào để lưu.') || (!depts.length && 'Chưa chọn mục nào.')} onClick={() => go(() => updateSpeaker(pid, s.id, { name, area, departments: depts }), 'Đã lưu; máy loa nhận cấu hình mới ngay')}>Lưu</GuardButton>
           <button className={ui.ghost} disabled={busy} onClick={() => go(() => testSpeaker(pid, s.id), (r: { data?: { online: boolean } }) => (r.data?.online ? 'Đã gửi câu thử tới loa' : 'Đã gửi, nhưng loa đang mất kết nối: kiểm tra máy loa'))}>Phát thử</button>
           <button
             className={ui.danger}

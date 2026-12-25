@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
@@ -77,15 +78,14 @@ export default async function PropertyCostsPage(props0: { searchParams: Promise<
       <section className="space-y-2">
         <h2 className="font-medium">Trích trước tiền thuê theo tháng</h2>
         <p className="text-sm text-muted-foreground">Sau khi tháng kết thúc, ghi chi phí thuê của tháng (Nợ 6427 / Có 335) theo số ngày thuê thực tế, bỏ ngày miễn tiền thuê, cộng phần % doanh thu. Khi nhận hoá đơn bên cho thuê, kế toán hạch toán Nợ 335 / Có 331 để không ghi chi phí hai lần.</p>
-        <form method="get" className="flex flex-wrap items-center gap-2 text-sm">
+        <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
           <input type="hidden" name="property" value={pid} />
           <select name="month" defaultValue={month} className={cn(ui.input, 'w-40')} aria-label="Tháng">
             {months.map((m) => <option key={m} value={m}>Tháng {fmtMonth(m)}</option>)}
           </select>
-          <button className={ui.ghost}>Xem</button>
           {canLease && preview && <AccrueButton pid={pid} month={month} disabled={!preview.monthEnded || pending === 0} />}
           {preview && !preview.monthEnded && <span className="text-xs text-muted-foreground">Tháng chưa kết thúc, chỉ xem trước.</span>}
-        </form>
+        </FilterForm>
         {preview && (preview.leases.length === 0 ? <p className="text-sm text-muted-foreground">Không có hợp đồng nào tính tiền trong tháng này.</p> : (
           <table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Hợp đồng</th><th className="text-right">Ngày thuê</th><th className="text-right">Ngày miễn</th><th className="text-right">Tiền cố định</th><th className="text-right">% doanh thu</th><th className="text-right">Cộng</th><th>Trạng thái</th></tr></thead>

@@ -416,6 +416,13 @@ export const isActive = (path: string, href: string) => {
   return p === href || p.startsWith(`${href}/`) || path === href || path.startsWith(`${href}/`);
 };
 
+/** Trong một danh sách mục menu chỉ một mục sáng: mục khớp đường dẫn dài nhất (đang ở /hr/kpi thì sáng "KPI", không sáng cả "Nhân sự"). */
+export function activeHref(path: string, items: { href: string }[]): string | null {
+  let best: string | null = null;
+  for (const i of items) if (isActive(path, i.href) && (!best || i.href.length > best.length)) best = i.href;
+  return best;
+}
+
 /** Trang chủ lễ tân: 8 việc chính hằng ngày; các màn hình khác gom vào "Công cụ mở rộng" */
 export const WORKSPACE_CORE: Record<string, string[]> = {
   fo: ['/front-desk', '/tape-chart', '/hotel-status', '/reservations', '/ws/cashier', '/residence', '/requests', '/night-audit'],

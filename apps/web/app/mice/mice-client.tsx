@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { Plus } from 'lucide-react';
@@ -68,7 +69,7 @@ export function NewEventButton({ propertyId, businessDate, agents, block }: { pr
         </div>
         {err && <Alert variant="destructive">{err}</Alert>}
         <DialogFooter>
-          <Button size="touch" className="w-full sm:h-9 sm:w-auto" disabled={pending || f.name.length < 2 || f.contactName.length < 2 || !Number(f.pax)} onClick={submit}>Tạo sự kiện</Button>
+          <GuardButton as={Button} size="touch" className="w-full sm:h-9 sm:w-auto" disabled={pending || f.contactName.length < 2 || !Number(f.pax)} missing={[f.name.length < 2 && 'tên (ít nhất 2 ký tự)']} onClick={submit}>Tạo sự kiện</GuardButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

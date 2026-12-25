@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
@@ -139,10 +140,10 @@ function RoomCard({ r, kind, propertyId, date, lastPrice, onPrice }: { r: Row; k
                   <input inputMode="numeric" className={ui.input} placeholder={r.extraPrice ? groupDigits(r.extraPrice.adult) : 'VND'} value={groupDigits(typed)} onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 9); setF({ ...f, price: v }); if (!v) onPrice(''); }} autoFocus={kind !== 'todo' && !typed && !r.extraPrice} />
                 </label>
               )}
-              {!over && <button className={cn(ui.primary, 'min-w-0 flex-1')} disabled={pending || count === 0}>{cta}</button>}
+              {!over && <GuardButton className={cn(ui.primary, 'min-w-0 flex-1')} disabled={pending} blocked={(count === 0 && 'Chưa chọn mục nào.')}>{cta}</GuardButton>}
             </div>
             {over && extra.children > 0 && typed && <p className="text-xs text-muted-foreground">Trẻ em tính nửa giá.</p>}
-            {over && <button className={cn(ui.ghost, 'w-full')} disabled={pending || count === 0 || amount === null}>{cta}</button>}
+            {over && <GuardButton className={cn(ui.ghost, 'w-full')} disabled={pending || amount === null} blocked={(count === 0 && 'Chưa chọn mục nào.')}>{cta}</GuardButton>}
           </form>
         ) : kind === 'todo' ? (
           <div className="flex items-center gap-2">

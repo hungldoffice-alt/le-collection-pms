@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { HK_PRECLEAN_MODE_LABEL, HK_PRECLEAN_MODES, HK_VIDEO_RETENTION_MAX_DAYS, HK_VIDEO_RETENTION_MIN_DAYS, type HkPrecleanMode } from '@lc/shared';
 import type { HkRoomCheckSettings } from '@/lib/api';
@@ -49,7 +50,7 @@ export function RoomCheckSettings({ s, canEdit }: { s: HkRoomCheckSettings; canE
         </label>
         {canEdit && (
           <div className="flex items-center gap-3">
-            <button type="button" disabled={pending || bad} onClick={save} className={ui.primary}>Lưu cài đặt</button>
+            <GuardButton type="button" disabled={pending} missing={[!!bad]} onClick={save} className={ui.primary}>Lưu cài đặt</GuardButton>
             {bad && <span className="text-destructive">Từ {HK_VIDEO_RETENTION_MIN_DAYS} đến {HK_VIDEO_RETENTION_MAX_DAYS} ngày</span>}
             {msg && <span role="status" className="text-muted-foreground">{msg}</span>}
           </div>

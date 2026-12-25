@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { fmtDate } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import { useState } from 'react';
@@ -163,9 +164,9 @@ function EditDialog({ cal, target, onClose }: { cal: RateCalendar; target: Targe
             {plan ? (
               <div className="flex items-end gap-2">
                 <label className="flex-1 text-xs text-muted-foreground">VND, đã gồm phí và VAT<input inputMode="numeric" className={ui.input} value={groupDigits(price)} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} /></label>
-                <button
+                <GuardButton
                   className={ui.primary}
-                  disabled={pending || !price || types.length === 0 || wds.length > 0}
+                  disabled={pending || wds.length > 0} missing={[!price && 'giá']} blocked={(types.length === 0 && 'Chưa chọn mục nào.')}
                   onClick={() => go(async () => {
                     for (const id of types) {
                       const r = await setDailyPrice(plan.id, { roomTypeId: id, from, to, price });
@@ -173,7 +174,7 @@ function EditDialog({ cal, target, onClose }: { cal: RateCalendar; target: Targe
                     }
                     return { data: true };
                   }, () => setMsg('Đã lưu giá'))}
-                >Lưu giá</button>
+                >Lưu giá</GuardButton>
               </div>
             ) : (
               <p className="text-xs text-muted-foreground">Chọn một mã giá ở bộ lọc phía trên để sửa giá theo ngày. Giá công bố sửa ở Cấu hình phòng.</p>
@@ -201,12 +202,12 @@ function EditDialog({ cal, target, onClose }: { cal: RateCalendar; target: Targe
               ))}
             </div>
             <div className="flex flex-wrap gap-2">
-              <button
+              <GuardButton
                 className={ui.primary}
-                disabled={pending || types.length === 0 || nothing}
+                disabled={pending || nothing} blocked={(types.length === 0 && 'Chưa chọn mục nào.')}
                 onClick={() => go(() => setRestrictions(cal.propertyId, { ...body, ...limits }), (d) => setMsg(`Đã lưu giới hạn cho ${d.days} ngày`))}
-              >Lưu giới hạn</button>
-              <button className={ui.ghost} disabled={pending || types.length === 0} onClick={() => go(() => setRestrictions(cal.propertyId, { ...body, clear: true }), () => setMsg('Đã bỏ mọi giới hạn trong khoảng'))}>Bỏ giới hạn</button>
+              >Lưu giới hạn</GuardButton>
+              <GuardButton className={ui.ghost} disabled={pending} blocked={(types.length === 0 && 'Chưa chọn mục nào.')} onClick={() => go(() => setRestrictions(cal.propertyId, { ...body, clear: true }), () => setMsg('Đã bỏ mọi giới hạn trong khoảng'))}>Bỏ giới hạn</GuardButton>
             </div>
           </section>
           {note}

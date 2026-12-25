@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import { fmtDate } from '@lc/shared';
@@ -38,12 +39,11 @@ export default async function DepositLedgerPage(
       <Link href="/accounting" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Kế toán</Link>
       <PageHeader title="Sổ cọc, hoàn cọc" description="Cọc khách trả trước của từng đặt phòng chưa nhận phòng, hoặc đã huỷ, không đến mà chưa hoàn. Mỗi lần Kiểm toán đêm, PMS chụp sổ và kết chuyển chênh lệch trong TK 131 sang đối tượng tiền cọc, nên bảng cân đối trình bày cọc ở chỉ tiêu 312 (người mua trả tiền trước)." />
       <PropertyChips items={visible} active={prop.id} href={(id) => `/accounting/deposit-ledger?property=${id}&from=${from}&to=${to}`} />
-      <form className="flex flex-wrap items-end gap-2 text-xs" action="/accounting/deposit-ledger">
+      <FilterForm className="flex flex-wrap items-end gap-2 text-xs">
         <input type="hidden" name="property" value={prop.id} />
         <label>Từ ngày<DateInput name="from" defaultValue={from} /></label>
         <label>Đến ngày<DateInput name="to" defaultValue={to} /></label>
-        <button className="h-9 rounded-md border border-border px-3">Xem</button>
-      </form>
+      </FilterForm>
       <dl className="grid gap-2 text-sm sm:grid-cols-3">
         <div className="rounded-lg border border-border p-3">
           <dt className="text-muted-foreground">Sổ cọc cuối kỳ{v.closingDate ? ` (Kiểm toán đêm ${fmtDate(v.closingDate)})` : ''}</dt>

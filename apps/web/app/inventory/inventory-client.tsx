@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { DateInput } from '@/components/pms/date-input';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -155,7 +156,7 @@ export function DocDialog({ type, warehouses, items, suppliers, balances, defaul
           <p className="text-sm">Tiền hàng <b className="tabular-nums">{money(net)}</b> đ{f.vatRateBp ? <> · thuế <span className="tabular-nums">{money(f.vat || vatCalc)}</span> đ · tổng <b className="tabular-nums">{money(net + (f.vat ? BigInt(f.vat) : vatCalc))}</b> đ</> : null}</p>
         )}
         {note}
-        <DialogFooter><button className={ui.primary} disabled={!ok || pending} onClick={submit}>Ghi phiếu {DOC_VI[type].toLowerCase()}</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.primary} disabled={pending} missing={[!ok]} onClick={submit}>Ghi phiếu {DOC_VI[type].toLowerCase()}</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -173,7 +174,7 @@ export function CancelDocButton({ id, docNo }: { id: string; docNo: string }) {
         <DialogHeader><DialogTitle>Huỷ phiếu {docNo}?</DialogTitle><DialogDescription>Tồn kho được trả lại như trước khi ghi phiếu và sổ cái có chứng từ đảo ở ngày kinh doanh hiện tại. Không thể hoàn tác.</DialogDescription></DialogHeader>
         <input className={ui.input} placeholder="Lý do (ít nhất 5 ký tự)" aria-label="Lý do (ít nhất 5 ký tự)" value={reason} onChange={(e) => setReason(e.target.value)} />
         {note}
-        <DialogFooter><button className={ui.danger} disabled={pending || reason.trim().length < 5} onClick={() => go(() => cancelDoc(id, reason.trim()), () => setOpen(false))}>Huỷ phiếu</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.danger} disabled={pending} missing={[reason.trim().length < 5 && 'lý do (ít nhất 5 ký tự)']} onClick={() => go(() => cancelDoc(id, reason.trim()), () => setOpen(false))}>Huỷ phiếu</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -207,7 +208,7 @@ export function ItemDialog({ item }: { item?: StockItem }) {
           {item && <label className="flex items-center gap-2"><input type="checkbox" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Đang dùng</label>}
         </div>
         {note}
-        <DialogFooter><button className={ui.primary} disabled={pending || !f.code || !f.name || !f.unit} onClick={save}>{item ? 'Lưu mặt hàng' : 'Thêm mặt hàng'}</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.primary} disabled={pending} missing={[!f.code && 'mã', !f.name && 'tên', !f.unit && 'đơn vị tính']} onClick={save}>{item ? 'Lưu mặt hàng' : 'Thêm mặt hàng'}</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -230,7 +231,7 @@ export function WarehouseDialog({ props }: { props: Property[] }) {
           <label className="space-y-1">Bộ phận<select className={ui.input} value={f.usaliDept} onChange={(e) => setF({ ...f, usaliDept: e.target.value })}>{DEPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
         </div>
         {note}
-        <DialogFooter><button className={ui.primary} disabled={pending || !f.code || !f.name} onClick={() => go(() => createWarehouse(f), () => { setOpen(false); setF(init); })}>Thêm kho</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.primary} disabled={pending} missing={[!f.code && 'mã', !f.name && 'tên']} onClick={() => go(() => createWarehouse(f), () => { setOpen(false); setF(init); })}>Thêm kho</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -282,7 +283,7 @@ export function RequestDialog({ props, items, lowItems, capex = [] }: { props: P
             }}>Vẫn mua ngoài (ghi lý do)</button>
           </div>
         )}
-        <DialogFooter><button className={ui.primary} disabled={!ok || pending} onClick={() => go(() => createRequest(body()), () => setOpen(false))}>Gửi yêu cầu</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.primary} disabled={pending} missing={[!ok]} onClick={() => go(() => createRequest(body()), () => setOpen(false))}>Gửi yêu cầu</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -368,9 +369,9 @@ export function OrderDialog({ warehouses, suppliers, items, request, label = 'L�
         </div>
         {note}
         <DialogFooter>
-          <button
+          <GuardButton
             className={ui.primary}
-            disabled={!ok || pending}
+            disabled={pending} missing={[!ok]}
             onClick={() =>
               go(
                 () =>
@@ -384,7 +385,7 @@ export function OrderDialog({ warehouses, suppliers, items, request, label = 'L�
             }
           >
             Lập đơn mua
-          </button>
+          </GuardButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

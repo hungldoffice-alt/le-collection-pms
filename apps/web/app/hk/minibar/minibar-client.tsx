@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { newId } from '@/lib/uuid';
 import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
@@ -123,9 +124,9 @@ export function MinibarDesk({ rooms, recent, initialRoomId, canPost, canOpenFoli
               </ul>
             )}
             {canPost ? (
-              <button type="button" className={cn(ui.primary, 'h-12 w-full')} disabled={busy || !lines.length || !sel.hasOpenFolio} onClick={submit}>
+              <GuardButton type="button" className={cn(ui.primary, 'h-12 w-full')} disabled={busy || !sel.hasOpenFolio} blocked={(!lines.length && 'Chưa có dòng nào để gửi.')} onClick={submit}>
                 {busy ? 'Đang ghi…' : lines.length ? `Ghi ${vnd(total)} vào folio phòng ${sel.number}` : 'Chọn món để ghi'}
-              </button>
+              </GuardButton>
             ) : (
               <p className="text-sm text-muted-foreground">Tài khoản chưa có quyền ghi minibar. Nhờ quản lý cấp quyền "Ghi minibar khi khách đang ở".</p>
             )}

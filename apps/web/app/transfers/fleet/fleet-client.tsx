@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { useConfirm } from '@/components/pms/confirm';
 import { ui } from '@/lib/ui';
@@ -27,7 +28,7 @@ export function RouteForm({ pid }: { pid: string }) {
       <label className="text-xs">Mã tuyến<input className={cn(ui.input, 'w-32')} placeholder="AIRPORT" value={v.code} onChange={(e) => setV({ ...v, code: e.target.value.toUpperCase() })} /></label>
       <label className="text-xs">Tên<input className={cn(ui.input, 'w-56')} placeholder="Khách sạn – sân bay – khách sạn" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></label>
       <label className="text-xs">Km cả đi lẫn về<input className={cn(ui.input, 'w-24')} inputMode="decimal" value={v.expectedKm} onChange={(e) => setV({ ...v, expectedKm: dec(e.target.value).replace(/(\.\d).*$/, '$1') })} /></label>
-      <button className={ui.small} disabled={busy || !v.code || !v.name || !v.expectedKm} onClick={() => go(() => saveRoute(pid, v), () => setV(init))}>Lưu tuyến</button>
+      <GuardButton className={ui.small} disabled={busy || !v.expectedKm} missing={[!v.code && 'mã', !v.name && 'tên']} onClick={() => go(() => saveRoute(pid, v), () => setV(init))}>Lưu tuyến</GuardButton>
       {err && <span className="text-destructive">{err}</span>}
     </div>
   );
@@ -68,7 +69,7 @@ export function TripForm({ pid, vehicles, routes, lastOdometer }: { pid: string;
         <label className="text-xs">Công tơ cuối{km !== null ? ` (${km} km)` : ''}<input className={ui.input} inputMode="numeric" value={v.odometerEnd} onChange={(e) => setV({ ...v, odometerEnd: int(e.target.value) })} /></label>
       </div>
       <div className="flex items-center gap-2">
-        <button className={ui.primary} disabled={busy || !v.vehicleId || km === null} onClick={() => go(() => addTrip(pid, { vehicleId: v.vehicleId, purpose: v.purpose, ...(v.routeId ? { routeId: v.routeId } : {}), ...(v.stops.trim() ? { stops: v.stops.trim() } : {}), ...(v.driverName.trim() ? { driverName: v.driverName.trim() } : {}), odometerStart: Number(v.odometerStart), odometerEnd: Number(v.odometerEnd) }), () => setV({ ...init, vehicleId: v.vehicleId, odometerStart: v.odometerEnd }))}>Ghi chuyến</button>
+        <GuardButton className={ui.primary} disabled={busy || km === null} missing={[!v.vehicleId && 'xe']} onClick={() => go(() => addTrip(pid, { vehicleId: v.vehicleId, purpose: v.purpose, ...(v.routeId ? { routeId: v.routeId } : {}), ...(v.stops.trim() ? { stops: v.stops.trim() } : {}), ...(v.driverName.trim() ? { driverName: v.driverName.trim() } : {}), odometerStart: Number(v.odometerStart), odometerEnd: Number(v.odometerEnd) }), () => setV({ ...init, vehicleId: v.vehicleId, odometerStart: v.odometerEnd }))}>Ghi chuyến</GuardButton>
         {err && <span className="text-destructive">{err}</span>}
       </div>
     </div>
@@ -94,16 +95,16 @@ export function FuelForm({ pid, vehicles }: { pid: string; vehicles: FleetVehicl
         <label className="flex items-center gap-1 text-xs sm:col-span-3"><input type="checkbox" checked={full} onChange={(e) => setFull(e.target.checked)} />Đổ đầy bình (để tính tiêu hao)</label>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button
+        <GuardButton
           className={ui.primary}
-          disabled={busy || !v.vehicleId || !v.odometer || !v.liters || !v.amount}
+          disabled={busy || !v.odometer || !v.liters} missing={[!v.vehicleId && 'xe', !v.amount && 'số tiền']}
           onClick={() => {
             setMsg(undefined);
             go(() => addFuel(pid, { vehicleId: v.vehicleId, odometer: Number(v.odometer), liters: v.liters, amount: v.amount, fullTank: full, ...(v.station.trim() ? { station: v.station.trim() } : {}), ...(v.receiptNo.trim() ? { receiptNo: v.receiptNo.trim() } : {}) }), () => { setV({ ...init, vehicleId: v.vehicleId }); setMsg('Đã ghi. Xem tiêu hao ở bảng trên.'); });
           }}
         >
           Ghi đổ nhiên liệu
-        </button>
+        </GuardButton>
         {msg && <span className="text-muted-foreground">{msg}</span>}
         {err && <span className="text-destructive">{err}</span>}
       </div>

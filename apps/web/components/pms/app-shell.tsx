@@ -6,7 +6,7 @@ import { ChevronDown, Home, LayoutGrid, PanelLeftClose, PanelLeftOpen, X } from 
 import { Tooltip } from '@/components/ui/tooltip';
 import { SIDEBAR_COOKIE } from '@/lib/property-pages';
 import type { Me } from '@/lib/api';
-import { activeModule, isActive, NAV_MODULES, visibleModules, type MenuAccess, type NavModule } from '@/lib/modules';
+import { activeHref, activeModule, isActive, NAV_MODULES, visibleModules, type MenuAccess, type NavModule } from '@/lib/modules';
 import { accent, NavSearch, NavTree } from './nav-tree';
 import { cn } from '@/lib/utils';
 
@@ -116,8 +116,9 @@ export function ModuleBar({ me }: { me: Access }) {
   const { path, active, choose } = useModule(mods);
   if (!active) return null;
   const Icon = active.icon;
+  const current = activeHref(path, active.items);
   return (
-    <div className="border-b border-border bg-white/80 backdrop-blur-md print:hidden lg:hidden">
+    <nav aria-label={`Màn hình của phân hệ ${active.label}`} className="border-b border-border bg-white/80 backdrop-blur-md print:hidden lg:hidden">
       <div className="flex items-center gap-1 overflow-x-auto px-4 sm:px-6 [scrollbar-width:none]">
         <span className={cn('mr-2 inline-flex shrink-0 items-center gap-1.5 py-2 text-xs font-semibold', accent(active.key, path).text)}>
           <Icon className="size-4" />
@@ -128,14 +129,14 @@ export function ModuleBar({ me }: { me: Access }) {
             key={i.href}
             href={i.href}
             onClick={() => choose(active.key)}
-            aria-current={isActive(path, i.href) ? 'page' : undefined}
-            className={cn('flex min-h-11 shrink-0 items-center border-b-2 px-2.5 text-sm transition-colors', isActive(path, i.href) ? cn(accent(active.key, i.href).bar, 'font-medium text-foreground') : 'border-transparent text-muted-foreground hover:text-foreground')}
+            aria-current={i.href === current ? 'page' : undefined}
+            className={cn('flex min-h-11 shrink-0 items-center border-b-2 px-2.5 text-sm transition-colors', i.href === current ? cn(accent(active.key, i.href).bar, 'font-medium text-foreground') : 'border-transparent text-muted-foreground hover:text-foreground')}
           >
             {i.label}
           </Link>
         ))}
       </div>
-    </div>
+    </nav>
   );
 }
 

@@ -29,7 +29,7 @@ export default async function IntegrationsPage(props: { searchParams: Promise<{ 
         {hooks.rows.length === 0 ? <p className="text-sm text-muted-foreground">Không có bản tin.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-muted-foreground"><tr><th className="py-1">Lúc tạo</th><th>Loại</th><th>Địa chỉ</th><th className="text-right">Lần thử</th><th>Lỗi gần nhất</th><th>{status === 'DELIVERED' ? 'Giao lúc' : 'Thử lại lúc'}</th><th /></tr></thead>
+              <thead className="text-left text-muted-foreground"><tr><th className="py-1">Lúc tạo</th><th>Loại</th><th>Địa chỉ</th><th className="text-right">Lần thử</th><th>Lỗi gần nhất</th><th>{status === 'DELIVERED' ? 'Giao lúc' : 'Thử lại lúc'}</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>
                 {hooks.rows.map((h) => (
                   <tr key={h.id} className="border-t border-border align-top">
@@ -49,7 +49,7 @@ export default async function IntegrationsPage(props: { searchParams: Promise<{ 
         <h2 className="font-medium">Khoá API đối tác</h2>
         {keys.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có khoá nào.</p> : (
           <table className="w-full text-sm">
-            <thead className="text-left text-muted-foreground"><tr><th className="py-1">Tên</th><th>Mã đầu</th><th>Tài khoản</th><th>Tạo / xoay</th><th>Dùng gần nhất</th><th /></tr></thead>
+            <thead className="text-left text-muted-foreground"><tr><th className="py-1">Tên</th><th>Mã đầu</th><th>Tài khoản</th><th>Tạo / xoay</th><th>Dùng gần nhất</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {keys.map((k) => (
                 <tr key={k.id} className="border-t border-border align-top">

@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { DateInput } from '@/components/pms/date-input';
 import { ui } from '@/lib/ui';
@@ -58,7 +59,7 @@ export function NewTransferForm({ pid, today, vehicles, drivers, canComp }: { pi
       )}
       <p className="text-xs text-muted-foreground">Gói giá của đặt phòng có đưa đón thì hệ thống tự ghi miễn phí. Chuyến có phí được ghi vào folio khi bấm Hoàn tất.</p>
       <div className="flex items-center gap-2">
-        <button className={ui.primary} disabled={busy || !v.date || !v.time} onClick={submit}>Lập chuyến</button>
+        <GuardButton className={ui.primary} disabled={busy || !v.time} missing={[!v.date && 'ngày']} onClick={submit}>Lập chuyến</GuardButton>
         {err && <span className="text-destructive">{err}</span>}
       </div>
     </div>
@@ -81,7 +82,7 @@ export function TransferActions({ id, status, vehicleId, driverId, vehicles, dri
     <div className="flex flex-wrap items-center gap-2 text-xs">
       <select className={cn(ui.input, 'w-44')} value={veh} onChange={(e) => setVeh(e.target.value)} aria-label="Xe"><option value="">Chọn xe</option>{vehicles.filter((x) => x.isActive).map((x) => <option key={x.id} value={x.id}>{x.code} ({x.seats} chỗ)</option>)}</select>
       <select className={cn(ui.input, 'w-44')} value={drv} onChange={(e) => setDrv(e.target.value)} aria-label="Tài xế"><option value="">Tài xế</option>{drivers.map((d) => <option key={d.id} value={d.id}>{d.fullName}</option>)}</select>
-      <button className={ui.small} disabled={busy || !veh} onClick={() => go(() => assignTransfer(id, { vehicleId: veh, ...(drv ? { driverId: drv } : {}) }))}>Xếp xe</button>
+      <GuardButton className={ui.small} disabled={busy} missing={[!veh && 'xe']} onClick={() => go(() => assignTransfer(id, { vehicleId: veh, ...(drv ? { driverId: drv } : {}) }))}>Xếp xe</GuardButton>
       {needOdo && (
         <>
           <label className="flex items-center gap-1">Công tơ đầu<input className={cn(ui.input, 'w-24')} inputMode="numeric" value={odo.start} onChange={(e) => setOdo({ ...odo, start: e.target.value.replace(/\D/g, '') })} /></label>
@@ -91,8 +92,8 @@ export function TransferActions({ id, status, vehicleId, driverId, vehicles, dri
       )}
       {status === 'ASSIGNED' && <button className={ui.small} disabled={busy || !odoOk} onClick={() => go(() => setTransferStatus(id, 'DONE', undefined, needOdo ? { odometerStart: Number(odo.start), odometerEnd: Number(odo.end) } : undefined))}>Hoàn tất</button>}
       <input className={cn(ui.input, 'w-40')} placeholder="Lý do huỷ / vắng" aria-label="Lý do huỷ / vắng" value={reason} onChange={(e) => setReason(e.target.value)} />
-      <button className={ui.small} disabled={busy || !reason.trim()} onClick={() => go(() => setTransferStatus(id, 'CANCELLED', reason))}>Huỷ</button>
-      <button className={ui.small} disabled={busy || !reason.trim()} onClick={() => go(() => setTransferStatus(id, 'NO_SHOW', reason))}>Khách không đến</button>
+      <GuardButton className={ui.small} disabled={busy} missing={[!reason.trim() && 'lý do']} onClick={() => go(() => setTransferStatus(id, 'CANCELLED', reason))}>Huỷ</GuardButton>
+      <GuardButton className={ui.small} disabled={busy} missing={[!reason.trim() && 'lý do']} onClick={() => go(() => setTransferStatus(id, 'NO_SHOW', reason))}>Khách không đến</GuardButton>
       {err && <span className="text-destructive">{err}</span>}
     </div>
   );

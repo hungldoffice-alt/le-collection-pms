@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { DateInput } from '@/components/pms/date-input';
 import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
@@ -63,7 +64,7 @@ export function EntryForm({ accounts, props, chainWide, defaultProperty }: { acc
       <input className={input} aria-label={type === 'PT' ? 'Người nộp tiền' : type === 'PC' ? 'Người nhận tiền' : 'Đối tác'} placeholder={type === 'PT' ? 'Người nộp tiền' : type === 'PC' ? 'Người nhận tiền' : 'Đối tác'} value={head.counterparty} onChange={(e) => setHead({ ...head, counterparty: e.target.value })} />
       <datalist id="acct-list">{accounts.map((a) => <option key={a.code} value={a.code}>{a.name}</option>)}</datalist>
       <table className="w-full text-xs">
-        <thead className="text-muted-foreground"><tr><th className="text-left">TK</th><th className="text-right">Nợ</th><th className="text-right">Có</th><th /></tr></thead>
+        <thead className="text-muted-foreground"><tr><th className="text-left">TK</th><th className="text-right">Nợ</th><th className="text-right">Có</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
         <tbody>
           {lines.map((l, i) => (
             <tr key={i}>
@@ -79,7 +80,7 @@ export function EntryForm({ accounts, props, chainWide, defaultProperty }: { acc
       <div className="flex items-center gap-2">
         <button className={ghost} onClick={() => setLines((ls) => [...ls, { accountCode: '', debit: '', credit: '', description: '' }])}>+ Dòng</button>
         <span className={cn('text-xs', dr === cr && dr > 0n ? 'text-success' : 'text-destructive')}>{dr === cr && dr > 0n ? 'Cân' : `Lệch ${vnd((dr - cr).toString())}`}</span>
-        <button className={cn(primary, 'ml-auto')} disabled={pending || dr !== cr || dr === 0n || head.description.length < 3} onClick={() => act(() => createEntry({ voucherType: type, postingDate: head.postingDate, description: head.description, counterparty: head.counterparty || undefined, propertyId: head.propertyId || undefined, lines: lines.filter((l) => l.debit || l.credit).map((l) => ({ accountCode: l.accountCode, debit: l.debit || undefined, credit: l.credit || undefined })) }), (d: { voucherNo: string }) => `Đã ghi sổ ${d.voucherNo}`, () => setLines(TEMPLATES[type].lines))}>Ghi sổ</button>
+        <GuardButton className={cn(primary, 'ml-auto')} disabled={pending} missing={[head.description.length < 3 && 'mô tả (ít nhất 3 ký tự)']} blocked={(dr !== cr && 'Tổng Nợ và tổng Có chưa bằng nhau.') || (dr === 0n && 'Chưa nhập số tiền.')} onClick={() => act(() => createEntry({ voucherType: type, postingDate: head.postingDate, description: head.description, counterparty: head.counterparty || undefined, propertyId: head.propertyId || undefined, lines: lines.filter((l) => l.debit || l.credit).map((l) => ({ accountCode: l.accountCode, debit: l.debit || undefined, credit: l.credit || undefined })) }), (d: { voucherNo: string }) => `Đã ghi sổ ${d.voucherNo}`, () => setLines(TEMPLATES[type].lines))}>Ghi sổ</GuardButton>
       </div>
       {note}
     </div>
@@ -95,7 +96,7 @@ export function ReverseButton({ id, date }: { id: string; date: string }) {
     <div className="mt-1 space-y-1 font-sans">
       <DateInput aria-label="Ngày hạch toán" className={input} value={f.postingDate} onChange={(e) => setF({ ...f, postingDate: e.target.value })} />
       <input className={input} placeholder="Lý do" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
-      <button className={ghost} disabled={pending || f.reason.length < 5} onClick={() => act(() => reverseEntry(id, f.postingDate, f.reason), (d: { voucherNo: string }) => `Đã đảo bằng ${d.voucherNo}`)}>Lập chứng từ đảo</button>
+      <GuardButton className={ghost} disabled={pending} missing={[f.reason.length < 5 && 'lý do (ít nhất 5 ký tự)']} onClick={() => act(() => reverseEntry(id, f.postingDate, f.reason), (d: { voucherNo: string }) => `Đã đảo bằng ${d.voucherNo}`)}>Lập chứng từ đảo</GuardButton>
       <p className="text-xs text-muted-foreground">Kiểm soát hai người: người lập chứng từ không tự đảo, cần một kế toán khác thực hiện.</p>
       {note}
     </div>
@@ -112,7 +113,7 @@ export function PeriodActions({ month, status, canClose, isAdmin }: { month: str
       {status === 'CLOSED' && isAdmin && (
         <>
           <input className="rounded-md border border-border px-2 py-1 text-xs" placeholder="Lý do mở lại" aria-label="Lý do mở lại" value={reason} onChange={(e) => setReason(e.target.value)} />
-          <button className={ghost} disabled={pending || reason.length < 5} onClick={() => act(() => reopenPeriod(month, reason), () => 'Đã mở lại kỳ')}>Mở lại</button>
+          <GuardButton className={ghost} disabled={pending} missing={[reason.length < 5 && 'lý do (ít nhất 5 ký tự)']} onClick={() => act(() => reopenPeriod(month, reason), () => 'Đã mở lại kỳ')}>Mở lại</GuardButton>
         </>
       )}
       {note}
@@ -130,7 +131,7 @@ export function AccountForm({ accounts }: { accounts: LedgerAccountRow[] }) {
       <select aria-label="Tài khoản cha" className={input} value={f.parentCode} onChange={(e) => setF({ ...f, parentCode: e.target.value, code: e.target.value })}>{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</select>
       <input className={input} placeholder="Số hiệu (VD 11211)" aria-label="Số hiệu" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.replace(/\D/g, '') })} />
       <input className={input} placeholder="Tên tài khoản" aria-label="Tên tài khoản" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-      <button className={cn(primary, 'w-full')} disabled={pending || !f.code || f.name.length < 2} onClick={() => act(() => createAccount(f), () => 'Đã mở tài khoản')}>Mở tài khoản</button>
+      <GuardButton className={cn(primary, 'w-full')} disabled={pending} missing={[!f.code && 'mã', f.name.length < 2 && 'tên (ít nhất 2 ký tự)']} onClick={() => act(() => createAccount(f), () => 'Đã mở tài khoản')}>Mở tài khoản</GuardButton>
       {note}
     </div>
   );

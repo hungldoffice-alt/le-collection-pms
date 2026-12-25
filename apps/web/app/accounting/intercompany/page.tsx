@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import { IC_SERVICE_LABEL, IC_SERVICE_UNIT, fmtDate, type IcService } from '@lc/shared';
@@ -81,7 +82,7 @@ export default async function IntercompanyPage(
         <h2 className="font-medium">Hoá đơn nội bộ</h2>
         {invoices.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có hoá đơn nội bộ.</p> : (
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Số</th><th>Cung cấp → Nhận</th><th>Kỳ</th><th className="text-right">Tổng</th><th>Trạng thái</th><th /></tr></thead>
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Số</th><th>Cung cấp → Nhận</th><th>Kỳ</th><th className="text-right">Tổng</th><th>Trạng thái</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {invoices.map((i) => (
                 <tr key={i.id} className={cn('border-t border-border', i.status === 'VOID' && 'text-muted-foreground')}>
@@ -113,11 +114,10 @@ export default async function IntercompanyPage(
 
       <section className="space-y-2">
         <h2 className="font-medium">Đối chiếu nội bộ theo sổ cái</h2>
-        <form className="flex flex-wrap items-end gap-2 text-sm">
+        <FilterForm className="flex flex-wrap items-end gap-2 text-sm">
           <label className="block text-xs">Từ ngày<DateInput name="from" defaultValue={from} className={cn(ui.input, 'w-32')} /></label>
           <label className="block text-xs">Đến ngày<DateInput name="to" defaultValue={to} className={cn(ui.input, 'w-32')} /></label>
-          <button className={ui.ghost}>Xem</button>
-        </form>
+        </FilterForm>
         <p className={cn('text-sm', matrix.imbalance !== '0' && 'font-medium text-destructive')}>
           Doanh thu nội bộ {money(matrix.icRevenue)}, chi phí nội bộ {money(matrix.icCost)}{matrix.imbalance !== '0' ? `: lệch ${money(matrix.imbalance)}, kiểm tra chứng từ nội bộ ghi một bên` : ': khớp hai bên'}.
         </p>

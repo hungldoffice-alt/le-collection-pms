@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { DateInput } from '@/components/pms/date-input';
 import { ui } from '@/lib/ui';
@@ -41,9 +42,9 @@ export function DeclareForm({ props }: { props: { id: string; name: string }[] }
         <label className="text-xs sm:col-span-2">Căn cứ (công văn, thông báo của hãng, ít nhất 10 ký tự)<input className={ui.input} {...bind('reason')} /></label>
       </div>
       <div className="flex items-center gap-2">
-        <button className={ui.primary} disabled={busy || !v.title || !v.startDate || !v.endDate || v.reason.trim().length < 10} onClick={() => go(() => declareEvent(v.propertyId, {
+        <GuardButton className={ui.primary} disabled={busy || !v.startDate || !v.endDate} missing={[!v.title && 'tiêu đề', v.reason.trim().length < 10 && 'lý do (ít nhất 10 ký tự)']} onClick={() => go(() => declareEvent(v.propertyId, {
           kind: v.kind, title: v.title, startDate: v.startDate, endDate: v.endDate, reason: v.reason, creditDays: Number(v.creditDays || 365), ...(v.distressRate ? { distressRate: v.distressRate.replace(/\D/g, '') } : {}),
-        }), 'Đã khai báo sự kiện', () => setV(init))}>Khai báo</button>
+        }), 'Đã khai báo sự kiện', () => setV(init))}>Khai báo</GuardButton>
         <Msg m={msg} />
       </div>
     </div>
@@ -90,9 +91,9 @@ export function FmActions({ pid, events }: { pid: string; events: { id: string; 
         <label className="text-xs sm:col-span-3">Lý do (số chuyến bay / tàu bị huỷ, ít nhất 10 ký tự)<input className={ui.input} {...bind('reason')} /></label>
       </div>
       <div className="flex items-center gap-2">
-        {tab === 'cancel' && <button className={ui.primary} disabled={busy || !ready} onClick={() => go(() => fmCancel(pid, ev, v.code, v.kind as 'CANCEL' | 'NO_SHOW', v.fee.replace(/\D/g, ''), v.reason), 'Đã ghi, phần phí miễn được gắn với sự kiện')}>Xác nhận</button>}
-        {tab === 'defer' && <button className={ui.primary} disabled={busy || !ready} onClick={() => go(() => fmDefer(pid, ev, v.code, v.reason), (d) => { const x = d as { held: string; creditUntil: string }; return `Giữ ${Number(x.held).toLocaleString('vi-VN')} ₫ làm tín dụng đến ${x.creditUntil.split('-').reverse().join('/')}`; })}>Giữ cọc</button>}
-        {tab === 'extend' && <button className={ui.primary} disabled={busy || !ready || !v.checkOut || !v.rate} onClick={() => go(() => fmExtend(pid, ev, v.code, v.checkOut, v.rate.replace(/\D/g, ''), v.reason), (d) => `Đã gia hạn ${(d as { nights: number }).nights} đêm với giá hỗ trợ`)}>Gia hạn</button>}
+        {tab === 'cancel' && <GuardButton className={ui.primary} disabled={busy} missing={[!ready]} onClick={() => go(() => fmCancel(pid, ev, v.code, v.kind as 'CANCEL' | 'NO_SHOW', v.fee.replace(/\D/g, ''), v.reason), 'Đã ghi, phần phí miễn được gắn với sự kiện')}>Xác nhận</GuardButton>}
+        {tab === 'defer' && <GuardButton className={ui.primary} disabled={busy} missing={[!ready]} onClick={() => go(() => fmDefer(pid, ev, v.code, v.reason), (d) => { const x = d as { held: string; creditUntil: string }; return `Giữ ${Number(x.held).toLocaleString('vi-VN')} ₫ làm tín dụng đến ${x.creditUntil.split('-').reverse().join('/')}`; })}>Giữ cọc</GuardButton>}
+        {tab === 'extend' && <GuardButton className={ui.primary} disabled={busy || !v.checkOut} missing={[!ready, !v.rate && 'giá']} onClick={() => go(() => fmExtend(pid, ev, v.code, v.checkOut, v.rate.replace(/\D/g, ''), v.reason), (d) => `Đã gia hạn ${(d as { nights: number }).nights} đêm với giá hỗ trợ`)}>Gia hạn</GuardButton>}
         <Msg m={msg} />
       </div>
     </div>

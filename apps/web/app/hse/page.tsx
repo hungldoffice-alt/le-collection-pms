@@ -246,7 +246,7 @@ export default async function HsePage(
             </div>
             {chem.sheets.length ? (
               <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
-                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Hoá chất</th><th>Nguy hại</th><th>Khu dùng</th><th>Đồ bảo hộ</th><th>Soát xét</th><th /></tr></thead>
+                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Hoá chất</th><th>Nguy hại</th><th>Khu dùng</th><th>Đồ bảo hộ</th><th>Soát xét</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
                 <tbody>{chem.sheets.map((s) => (
                   <tr key={s.id} className={cn('border-t border-border align-top', s.withdrawnAt && 'opacity-60')}>
                     <td className="py-1.5">
@@ -320,7 +320,7 @@ function IncidentDetail({ inc, today, people, manage, back }: { inc: IncidentVie
             <h3 className="text-sm font-semibold">Hành động khắc phục, phòng ngừa</h3>
             {(inc.actions ?? []).length ? (
               <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
-                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Việc</th><th>Người làm</th><th>Hạn</th><th>Trạng thái</th><th /></tr></thead>
+                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Việc</th><th>Người làm</th><th>Hạn</th><th>Trạng thái</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
                 <tbody>{(inc.actions ?? []).map((a) => (
                   <tr key={a.id} className="border-t border-border align-top">
                     <td className="py-1.5 max-w-[22rem] whitespace-normal"><Badge variant="outline" className="mr-1">{a.kind === 'PREVENTIVE' ? 'Phòng ngừa' : 'Khắc phục'}</Badge>{a.description}{a.doneNote && <div className="text-xs text-muted-foreground">Đã làm: {a.doneNote} ({a.doneBy})</div>}{a.verifiedBy && <div className="text-xs text-muted-foreground">Xác nhận: {a.verifiedBy}{a.verifiedAt && `, ${fmtDateTime(a.verifiedAt)}`}</div>}</td>

@@ -55,7 +55,7 @@ export default async function GuestInboxPage(
             </div>
             {holds.holds.length === 0 ? <EmptyState title="Chưa có lượt giữ phòng nào trong 30 ngày" description="Giữ phòng từ một cuộc trò chuyện ở tab Hộp thư." /> : (
               <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
-                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Đặt phòng</th><th>Khách</th><th>Phòng</th><th>Ngày ở</th><th className="text-right">Cọc</th><th>Trạng thái</th><th>Người giữ</th><th /></tr></thead>
+                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Đặt phòng</th><th>Khách</th><th>Phòng</th><th>Ngày ở</th><th className="text-right">Cọc</th><th>Trạng thái</th><th>Người giữ</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
                 <tbody>
                   {holds.holds.map((h) => (
                     <tr key={h.id} className="border-t border-border align-top">

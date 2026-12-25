@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { COMMISSION_TIER_LABEL, fmtDate, fmtDateTime, type CommissionTier } from '@lc/shared';
 import Link from 'next/link';
 import type { Me, Property } from '@/lib/api';
@@ -36,12 +37,11 @@ export default async function ChannelsPage(props0: { searchParams: Promise<{ pro
         title="Đóng kênh tự động"
         description={`Khi công suất một đêm đạt ngưỡng, kênh OTA / đại lý hoa hồng cao bị đóng hoặc chỉ nhận từ số đêm tối thiểu, để phòng cuối bán qua kênh rẻ hơn và web trực tiếp (web, đặt trực tiếp không bao giờ bị đóng). Công suất xuống dưới ngưỡng trừ ${board.hysteresisPct} điểm thì mở lại. Hệ thống không đẩy lên kênh: người phụ trách đóng / mở trên OneCMS rồi bấm xác nhận ở đây.`}
       />
-      <form className="flex flex-wrap items-center gap-2 text-sm">
-        <select name="property" defaultValue={pid} aria-label="Cơ sở" className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-        <button className="rounded-md border border-border px-2 py-1">Xem</button>
+      <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
+        <PropertyGate name="property"><select name="property" defaultValue={pid} aria-label="Cơ sở" className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
         <ScanButton pid={pid} />
         <a href={`/revenue/channel-mix?property=${pid}`} className="text-primary underline-offset-2 hover:underline">Tỉ trọng doanh thu theo kênh</a>
-      </form>
+      </FilterForm>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="space-y-2 rounded-xl border bg-card p-4">

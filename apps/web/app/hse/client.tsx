@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useMemo, useState, useTransition } from 'react';
 import {
   CHEM_AREA_LABEL, CHEM_AREAS, defaultExpiry, DRILL_KINDS, DRILL_LABEL, fmtDate, GHS_HAZARDS, GHS_LABEL, HEALTH_RESULT_LABEL, HEALTH_RESULTS, HSE_CERT_KINDS, HSE_CERT_LABEL,
@@ -131,11 +132,11 @@ export function CertForm({ people, today, preset }: { people: Person[]; today: s
       </div>
       {suggest && !touchedExpiry && <p className="text-xs text-muted-foreground">Hạn gợi ý theo chu kỳ thường dùng: {fmtDate(suggest)}. Ghi đúng hạn trên giấy nếu khác.</p>}
       <div className="flex items-center gap-2">
-        <button className={ui.primary} disabled={busy || !ok} onClick={() => go(
+        <GuardButton className={ui.primary} disabled={busy} missing={[!ok]} onClick={() => go(
           () => createCert({ employeeId, kind, issuedOn, expiresOn: expiry || undefined, issuer: issuer.trim() || undefined, certificateNo: no.trim() || undefined, result: kind === 'HEALTH_CHECK' ? result : undefined, restriction: restriction.trim() || undefined }),
           (d) => (d as { warning?: string } | undefined)?.warning ?? 'Đã ghi giấy tờ',
           reset,
-        )}>Ghi giấy</button>
+        )}>Ghi giấy</GuardButton>
       </div>
       {node}
     </div>
@@ -216,10 +217,10 @@ export function DrillForm({ pid, today, people }: { pid: string; today: string; 
       <label className="block">Tình huống giả định<textarea className={cn(ui.input, 'mt-1 block h-auto min-h-16 w-full py-2')} value={scenario} maxLength={1000} onChange={(e) => setScenario(e.target.value)} placeholder="Vd: cháy kho đồ vải tầng 1 lúc 14:00, sơ tán khách tầng 1–3 ra điểm tập trung sân trước" /></label>
       <PeoplePicker people={people} value={ids} onChange={setIds} label="Người tham gia" />
       <label className="block">Nhận xét, việc cần khắc phục<textarea className={cn(ui.input, 'mt-1 block h-auto min-h-16 w-full py-2')} value={findings} maxLength={2000} onChange={(e) => setFindings(e.target.value)} /></label>
-      <button className={ui.primary} disabled={busy || !ok} onClick={async () => {
+      <GuardButton className={ui.primary} disabled={busy} missing={[!ok]} onClick={async () => {
         if (!(await ask({ action: 'hse.drill_record', subject: DRILL_LABEL[kind], details: [`Ngày ${fmtDate(heldOn)}, ${Number(dur)} phút, ${ids.length} người tham gia.`, 'Biên bản diễn tập không sửa được sau khi lưu.'] }))) return;
         go(() => recordDrill(pid, { kind, heldOn, durationMin: Number(dur), participantIds: ids, scenario: scenario.trim(), findings: findings.trim() || undefined, authorityPresent: authority }), 'Đã ghi lần diễn tập', () => { setIds([]); setScenario(''); setFindings(''); setAuthority(false); });
-      }}>Ghi diễn tập</button>
+      }}>Ghi diễn tập</GuardButton>
       {node}
     </div>
   );
@@ -264,11 +265,11 @@ export function SdsForm({ pid, today, unlisted }: { pid: string; today: string; 
         <label className="block">Sơ cứu<textarea className={cn(ui.input, 'mt-1 block h-auto min-h-16 w-full py-2')} value={firstAid} maxLength={1000} onChange={(e) => setFirstAid(e.target.value)} placeholder="Vd: dính mắt rửa nước sạch 15 phút, đưa đi khám" /></label>
         <label className="block">Bảo quản<textarea className={cn(ui.input, 'mt-1 block h-auto min-h-16 w-full py-2')} value={storage} maxLength={500} onChange={(e) => setStorage(e.target.value)} placeholder="Vd: để xa axit, nơi thoáng, dưới 30 °C" /></label>
       </div>
-      <button className={ui.primary} disabled={busy || !ok} onClick={() => go(
+      <GuardButton className={ui.primary} disabled={busy} missing={[!ok]} onClick={() => go(
         () => createSds(pid, { stockItemId: stockItemId || undefined, name: name.trim(), supplier: supplier.trim() || undefined, casNumbers: cas.trim() || undefined, hazards, areas, ppe, sdsRef: ref.trim(), revisionDate: rev, firstAid: firstAid.trim() || undefined, storage: storage.trim() || undefined }),
         'Đã lưu phiếu an toàn hoá chất',
         () => { setStockItemId(''); setName(''); setSupplier(''); setCas(''); setHazards([]); setAreas([]); setPpe([]); setRef(''); setRev(''); setFirstAid(''); setStorage(''); },
-      )}>Lưu phiếu</button>
+      )}>Lưu phiếu</GuardButton>
       {node}
     </div>
   );
@@ -330,10 +331,10 @@ export function PpeIssueForm({ pid, today, rows }: { pid: string; today: string;
         </div>
       )}
       <label className="block">Ghi chú<input className={cn(ui.input, 'mt-1 block w-full max-w-xl')} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} /></label>
-      <button className={ui.primary} disabled={busy || !ok} onClick={async () => {
+      <GuardButton className={ui.primary} disabled={busy} missing={[!ok]} onClick={async () => {
         if (!(await ask({ action: 'hse.ppe_issue', subject: row ? `${row.code}: ${row.fullName}` : 'Cấp đồ bảo hộ', details: items.map((i) => `${PPE_LABEL[i.ppeType]} × ${i.qty}${i.size ? `, cỡ ${i.size}` : ''}`) }))) return;
         go(() => issuePpe(pid, { employeeId, issuedOn, items, signed, note: note.trim() || undefined }), 'Đã ghi cấp phát', () => { setEmployeeId(''); setLines({}); setNote(''); });
-      }}>Ghi cấp phát</button>
+      }}>Ghi cấp phát</GuardButton>
       {node}
     </div>
   );
@@ -383,14 +384,14 @@ export function ReportIncident({ pid, today, canManage, people }: { pid: string;
       )}
       {!harm && <label className="flex items-center gap-1.5"><input type="checkbox" checked={anon} onChange={(e) => setAnon(e.target.checked)} />Báo cáo ẩn danh (không hiện tên người báo)</label>}
       {!canManage && harm && <p className="text-xs text-muted-foreground">Nhân sự, quản lý sẽ bổ sung người bị nạn và số ngày nghỉ khi điều tra.</p>}
-      <button className={ui.primary} disabled={busy || !ok} onClick={async () => {
+      <GuardButton className={ui.primary} disabled={busy} missing={[!ok]} onClick={async () => {
         if (!(await ask({ action: 'hse.incident_report', subject: INCIDENT_KIND_LABEL[kind], details: [`${fmtDate(date)} lúc ${time}, ${location.trim()}`, harm ? 'Quản lý và nhân sự được báo ngay; tai nạn nặng có cảnh báo khai báo cơ quan chức năng.' : 'Báo cáo suýt xảy ra tai nạn giúp phòng tai nạn thật. Không ai bị phạt vì báo cáo.'] }))) return;
         const at = `${date}T${time}:00+07:00`;
         go(() => reportIncident({
           propertyId: pid, kind, severity: harm && severity ? severity : undefined, occurredAt: at, location: location.trim(), department: dept || undefined, description: desc.trim(), immediateAction: immediate.trim() || undefined,
           ...(canManage && harm ? { injuredEmployeeIds: injured, injuredCount: count ? Number(count) : Math.max(1, injured.length), daysLost: daysLost ? Number(daysLost) : 0 } : {}), anonymous: !harm && anon,
         }), (d) => `Đã gửi báo cáo ${(d as { code?: string } | undefined)?.code ?? ''}`.trim(), () => { setTime(''); setLocation(''); setDesc(''); setImmediate(''); setInjured([]); setCount(''); setDaysLost(''); setSeverity(''); setAnon(false); });
-      }}>Gửi báo cáo</button>
+      }}>Gửi báo cáo</GuardButton>
       {node}
     </div>
   );
@@ -416,9 +417,9 @@ export function InvestigateForm({ inc, people }: { inc: IncidentView; people: Pe
         {harm && <label className="block">Số ngày nghỉ việc<input className={cn(ui.input, 'mt-1 block w-24 text-right')} inputMode="numeric" value={daysLost} onChange={(e) => setDaysLost(e.target.value.replace(/\D/g, '').slice(0, 4))} /></label>}
       </div>
       {harm && <PeoplePicker people={people} value={injured} onChange={setInjured} label="Người bị nạn (nhân viên)" />}
-      <button className={ui.primary} disabled={busy || !ok} onClick={() => go(() => investigateIncident(inc.id, {
+      <GuardButton className={ui.primary} disabled={busy} missing={[!ok]} onClick={() => go(() => investigateIncident(inc.id, {
         rootCause: rootCause.trim(), rootCauseCategory: cat, ...(harm ? { severity: severity || undefined, injuredEmployeeIds: injured, injuredCount: Number(count) || 0, daysLost: Number(daysLost) || 0 } : {}),
-      }), 'Đã lưu kết quả điều tra')}>Lưu điều tra</button>
+      }), 'Đã lưu kết quả điều tra')}>Lưu điều tra</GuardButton>
       {node}
     </div>
   );
@@ -437,7 +438,7 @@ export function ActionForm({ id, today }: { id: string; today: string }) {
         <label className="block flex-1">Việc cần làm<input className={cn(ui.input, 'mt-1 block w-full min-w-64')} value={desc} maxLength={1000} onChange={(e) => setDesc(e.target.value)} placeholder="Vd: dán băng chống trơn bậc thang kho, huấn luyện lại pha hoá chất" /></label>
         <label className="block">Người làm<input className={cn(ui.input, 'mt-1 block w-40')} value={owner} maxLength={80} onChange={(e) => setOwner(e.target.value)} /></label>
         <label className="block">Hạn<div className="mt-1 w-36"><DateInput className={ui.input} value={due} min={today} onChange={(e) => setDue(e.target.value)} /></div></label>
-        <button className={ui.small} disabled={busy || desc.trim().length < 10 || owner.trim().length < 2 || !due} onClick={() => go(() => addIncidentAction(id, { kind, description: desc.trim(), owner: owner.trim(), dueDate: due }), 'Đã thêm hành động', () => { setDesc(''); setOwner(''); setDue(''); })}>Thêm</button>
+        <GuardButton className={ui.small} disabled={busy} missing={[desc.trim().length < 10 && 'mô tả (ít nhất 10 ký tự)', owner.trim().length < 2 && 'người phụ trách (ít nhất 2 ký tự)', !due && 'hạn']} onClick={() => go(() => addIncidentAction(id, { kind, description: desc.trim(), owner: owner.trim(), dueDate: due }), 'Đã thêm hành động', () => { setDesc(''); setOwner(''); setDue(''); })}>Thêm</GuardButton>
       </div>
       {node}
     </div>
@@ -453,7 +454,7 @@ export function ActionDone({ id }: { id: string }) {
     <div className="space-y-1">
       <div className="flex flex-wrap items-center justify-end gap-2">
         <input className={cn(ui.input, 'w-64')} value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} placeholder="Đã làm gì, bằng chứng (ảnh, biên bản)" aria-label="Ghi chú hoàn thành" />
-        <button className={ui.small} disabled={busy || note.trim().length < 5} onClick={() => go(() => doneIncidentAction(id, note.trim()), 'Đã ghi xong: chờ người khác xác nhận', () => setOpen(false))}>Lưu</button>
+        <GuardButton className={ui.small} disabled={busy} missing={[note.trim().length < 5 && 'ghi chú (ít nhất 5 ký tự)']} onClick={() => go(() => doneIncidentAction(id, note.trim()), 'Đã ghi xong: chờ người khác xác nhận', () => setOpen(false))}>Lưu</GuardButton>
         <button className={ui.ghost} onClick={() => setOpen(false)}>Thôi</button>
       </div>
       {node}

@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Trash2 } from 'lucide-react';
@@ -148,12 +149,12 @@ export function RuleBuilder({ pid, edit, onDone }: { pid: string; edit?: Automat
       {['RESERVATION_CREATED', 'RESERVATION_CHECKED_IN', 'RESERVATION_CHECKED_OUT'].includes(d.trigger) && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <input aria-label="Mã đặt phòng để thử" className={cn(ui.input, 'w-44')} value={code} onChange={(e) => setCode(e.target.value)} placeholder="Mã đặt phòng để thử" />
-          <button type="button" className={ui.ghost} disabled={pending || code.trim().length < 3} onClick={preview}>Thử (không chạy hành động)</button>
+          <GuardButton type="button" className={ui.ghost} disabled={pending} missing={[code.trim().length < 3 && 'mã (ít nhất 3 ký tự)']} onClick={preview}>Thử (không chạy hành động)</GuardButton>
           {pv && <span role="status" className="w-full text-xs text-muted-foreground">{pv}</span>}
         </div>
       )}
       <div className="flex items-center gap-2">
-        <button type="button" className={ui.primary} disabled={pending || problems.length > 0} onClick={save}>{edit ? 'Lưu phiên bản mới' : 'Lưu và bật quy tắc'}</button>
+        <GuardButton type="button" className={ui.primary} disabled={pending} blocked={(problems.length > 0 && 'Còn lỗi ở các dòng phía trên, sửa xong rồi bấm lại.')} onClick={save}>{edit ? 'Lưu phiên bản mới' : 'Lưu và bật quy tắc'}</GuardButton>
         {edit && <button type="button" className={ui.ghost} onClick={onDone}>Bỏ</button>}
       </div>
       {err && <p role="alert" className="text-sm text-destructive">{err}</p>}

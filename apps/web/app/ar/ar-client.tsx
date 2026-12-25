@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { DateInput } from '@/components/pms/date-input';
 import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
@@ -66,11 +67,11 @@ export function CompanyForm() {
         <label className="text-xs text-muted-foreground">Hạn trả (ngày)<input className={ui.input} inputMode="numeric" value={f.paymentTermDays} onChange={(e) => setF({ ...f, paymentTermDays: digits(e.target.value) })} /></label>
         <label className="text-xs text-muted-foreground">Hạn mức (VND)<input className={ui.input} inputMode="numeric" placeholder="Không giới hạn" value={f.creditLimit} onChange={(e) => setF({ ...f, creditLimit: digits(e.target.value) })} /></label>
       </div>
-      <button
+      <GuardButton
         className={cn(ui.primary, 'w-full')}
-        disabled={pending || !ok}
+        disabled={pending} missing={[!ok]}
         onClick={() => act(() => createCompany({ code: f.code, name: f.name.trim(), taxCode: t(f.taxCode), address: t(f.address), billingEmail: t(f.billingEmail), phone: t(f.phone), contactName: t(f.contactName), paymentTermDays: Number(f.paymentTermDays || 0), creditLimit: f.creditLimit && f.creditLimit !== '0' ? f.creditLimit : undefined }), 'Đã thêm công ty', () => setF(empty))}
-      >Thêm công ty</button>
+      >Thêm công ty</GuardButton>
       {note}
     </div>
   );
@@ -134,9 +135,9 @@ export function ReceiptForm({ agents, agentId, props, today }: { agents: { id: s
       )}
       <input className={ui.input} placeholder="Diễn giải (tuỳ chọn)" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} aria-label="Diễn giải" />
       <label className="flex items-center gap-2"><input type="checkbox" className="size-4" checked={f.autoApply} onChange={(e) => setF({ ...f, autoApply: e.target.checked })} />Tự cấn trừ hoá đơn cũ nhất trước</label>
-      <button
+      <GuardButton
         className={cn(ui.primary, 'w-full')}
-        disabled={pending || !f.agentId || !ready}
+        disabled={pending} missing={[!f.agentId && 'đối tác', !ready]}
         onClick={() =>
           act(
             () => createReceipt({ agentId: f.agentId, propertyId: f.propertyId || undefined, method: f.method, date: f.date, autoApply: f.autoApply, description: f.description.trim() || undefined, ...(fx ? { currency: f.currency, foreignAmount: f.foreignAmount, settledFxRate: f.settledFxRate || undefined } : { amount: f.amount }) }),
@@ -144,7 +145,7 @@ export function ReceiptForm({ agents, agentId, props, today }: { agents: { id: s
             () => setF({ ...f, amount: '', foreignAmount: '', description: '' }),
           )
         }
-      >Ghi phiếu thu</button>
+      >Ghi phiếu thu</GuardButton>
       <p className="text-2xs text-muted-foreground">Ghi sổ Nợ {fx ? '1122/1112 (ngoại tệ)' : '1121/1111'}, Có 131 chi tiết đối tác. Không cấn trừ ngay thì cấn sau ở từng phiếu.</p>
       {note}
     </div>
@@ -170,7 +171,7 @@ export function ApplyForm({ receiptId, free, invoices, currency = 'VND' }: { rec
       <div className="grid gap-2 sm:grid-cols-[1fr_9rem_auto]">
         <select className={ui.input} value={inv} onChange={(e) => { setInv(e.target.value); setAmount(max(e.target.value)); }} aria-label="Hoá đơn">{invoices.map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}</select>
         <input className={ui.input} inputMode={fx ? 'decimal' : 'numeric'} value={amount} onChange={(e) => setAmount(fx ? decimal(e.target.value, dp) : digits(e.target.value))} aria-label={fx ? `Số ${currency} cấn trừ` : 'Số tiền cấn trừ'} />
-        <button className={ui.primary} disabled={pending || !amount || Number(amount) <= 0} onClick={() => act(() => applyReceipt(receiptId, [fx ? { invoiceId: inv, foreignAmount: amount } : { invoiceId: inv, amount }]), 'Đã cấn trừ')}>Cấn trừ</button>
+        <GuardButton className={ui.primary} disabled={pending} missing={[!amount && 'số tiền', Number(amount) <= 0 && 'số tiền']} onClick={() => act(() => applyReceipt(receiptId, [fx ? { invoiceId: inv, foreignAmount: amount } : { invoiceId: inv, amount }]), 'Đã cấn trừ')}>Cấn trừ</GuardButton>
       </div>
       {fx && <p className="text-2xs text-muted-foreground">Số {currency}. Hoá đơn giảm theo tỷ giá ghi sổ, phiếu thu dùng theo tỷ giá lúc thu; phần chênh ghi ngay lãi 515 / lỗ 635. Lần cấn cuối khép hoá đơn về đúng 0.</p>}
       {note}
@@ -251,9 +252,9 @@ export function TransferTable({ propertyId, items, agents }: { propertyId: strin
         </table>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button
+        <GuardButton
           className={ui.primary}
-          disabled={pending || !ready}
+          disabled={pending} missing={[!ready]}
           onClick={async () => {
             if (!(await ask({ action: 'ar.transfer', subject: `${picked.length} folio, tổng ${money(total.toString())}`, details: ['Số dư folio chuyển sang công nợ đối tác và tạo hoá đơn công nợ.'] }))) return;
             act(async () => {
@@ -267,7 +268,7 @@ export function TransferTable({ propertyId, items, agents }: { propertyId: strin
               return r;
             }, 'Đã chuyển công nợ, hoá đơn công nợ đã tạo ở tab Hoá đơn');
           }}
-        >Chuyển công nợ {picked.length > 0 && `${picked.length} folio`}</button>
+        >Chuyển công nợ {picked.length > 0 && `${picked.length} folio`}</GuardButton>
         {picked.length > 0 && <span className="text-sm">Tổng <Money value={total.toString()} /></span>}
         {!ready && picked.length > 0 && <span className="text-xs text-muted-foreground">Chọn đối tác cho mọi folio đã đánh dấu.</span>}
         {note}

@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { DateInput } from '@/components/pms/date-input';
 import { MoneyInput } from '@/components/ui/input';
@@ -46,21 +47,21 @@ export function LeaseActions({ l, canEdit }: { l: Terms; canEdit: boolean }) {
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />Hợp đồng còn hiệu lực</label>
           <div className="sm:col-span-2"><StepRows rows={steps} onChange={setSteps} /></div>
           <input className={cn(ui.input, 'sm:col-span-2')} placeholder="Lý do (số phụ lục, ngày ký...)" aria-label="Lý do (số phụ lục, ngày ký...)" value={reason} onChange={(e) => setReason(e.target.value)} />
-          <button className={ui.primary} disabled={x.busy || reason.trim().length < 5} onClick={() => x.run(() => updateLeaseTerms(l.id, {
+          <GuardButton className={ui.primary} disabled={x.busy} missing={[reason.trim().length < 5 && 'lý do (ít nhất 5 ký tự)']} onClick={() => x.run(() => updateLeaseTerms(l.id, {
             rentFreeUntil: rentFree || null,
             stepSchedule: stepsBody(steps),
             revenueShareBp: share ? Math.round(Number(share.replace(',', '.')) * 100) : 0,
             revenueShareThreshold: threshold || '0',
             isActive: active,
             reason: reason.trim(),
-          }), () => setMode(''))}>Lưu điều khoản</button>
+          }), () => setMode(''))}>Lưu điều khoản</GuardButton>
         </div>
       )}
       {mode === 'refund' && (
         <div className="flex flex-wrap items-end gap-2 rounded-md bg-muted p-3">
           <label className="text-xs">Ngày hoàn<DateInput className={ui.input} value={refundOn} onChange={(e) => setRefundOn(e.target.value)} /></label>
           <label className="text-xs">Số tiền hoàn<MoneyInput value={refundAmt} onValueChange={setRefundAmt} className="w-40" /></label>
-          <button className={ui.primary} disabled={x.busy || !refundOn || !refundAmt} onClick={() => x.run(() => refundLeaseDeposit(l.id, { refundedOn: refundOn, amount: refundAmt }), () => setMode(''))}>Ghi hoàn cọc</button>
+          <GuardButton className={ui.primary} disabled={x.busy} missing={[!refundOn && 'ngày hoàn', !refundAmt && 'số tiền hoàn']} onClick={() => x.run(() => refundLeaseDeposit(l.id, { refundedOn: refundOn, amount: refundAmt }), () => setMode(''))}>Ghi hoàn cọc</GuardButton>
         </div>
       )}
     </div>

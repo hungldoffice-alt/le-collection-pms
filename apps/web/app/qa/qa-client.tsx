@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useConfirm } from '@/components/pms/confirm';
@@ -148,7 +149,7 @@ export function CapaActions({ pid, capa, canResolve, canVerify, me }: { pid: str
         <input aria-label="Cách phòng ngừa" className={ui.input} value={f.preventiveAction} onChange={(e) => setF({ ...f, preventiveAction: e.target.value })} placeholder="Làm gì để không lặp lại" />
         <div className="flex flex-wrap items-center gap-2">
           <PhotoPick pid={pid} value={f.evidencePhotoId || null} onChange={(id) => setF({ ...f, evidencePhotoId: id })} label="Ảnh sau khi sửa" />
-          <button className={ui.primary} disabled={pending || !ok} onClick={() => done(resolveCapa(capa.id, f))}>Lưu khắc phục</button>
+          <GuardButton className={ui.primary} disabled={pending} missing={[!ok]} onClick={() => done(resolveCapa(capa.id, f))}>Lưu khắc phục</GuardButton>
         </div>
         {err && <p role="alert" className="text-xs text-destructive">{err}</p>}
       </div>

@@ -24,7 +24,7 @@ export default async function GuestsPage(
   return (
     <div className="space-y-4">
       <PageHeader title="Khách hàng" description="Hồ sơ khách toàn chuỗi: lịch sử lưu trú, chi tiêu, VIP, sở thích." actions={<Link href="/guests/duplicates" className={ui.small}>Hồ sơ trùng</Link>} />
-      <form className="flex gap-2" action="/guests">
+      <form className="flex gap-2">
         {f && <input type="hidden" name="f" value={f} />}
         <input name="q" defaultValue={q} className={cn(ui.input, 'mt-0 flex-1')} placeholder="Tên, điện thoại, email, số giấy tờ, mã đặt phòng, nhãn" aria-label="Tìm khách" />
         <button className={cn(ui.primary, 'shrink-0')}>Tìm</button>

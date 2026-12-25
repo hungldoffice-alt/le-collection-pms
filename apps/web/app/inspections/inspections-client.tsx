@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { INSPECTION_FREQ_LABEL, INSPECTION_KIND_LABEL, type InspectionFrequencyCode, type InspectionKindCode } from '@lc/shared';
@@ -27,7 +28,7 @@ export function AckForm({ pid, id }: { pid: string; id: string }) {
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2">
       <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Đã xử lý thế nào (kiểm bù, thay bình, gọi bảo trì…)" aria-label="Đã xử lý thế nào (kiểm bù, thay bình, gọi bảo trì…)" className={cn(ui.input, 'w-80')} />
-      <button className={ui.small} disabled={busy || note.trim().length < 5} onClick={() => start(async () => setErr((await ackAlert(pid, id, note)).error ?? ''))}>Đã xử lý</button>
+      <GuardButton className={ui.small} disabled={busy} missing={[note.trim().length < 5 && 'ghi chú (ít nhất 5 ký tự)']} onClick={() => start(async () => setErr((await ackAlert(pid, id, note)).error ?? ''))}>Đã xử lý</GuardButton>
       {err && <span role="alert" className="text-xs text-destructive">{err}</span>}
     </div>
   );
@@ -46,7 +47,7 @@ export function CheckpointForm({ pid }: { pid: string }) {
       <label>Vị trí<input value={f.location} onChange={(e) => set('location', e.target.value)} className={cn(ui.input, 'mt-1 w-40')} /></label>
       <label>Tần suất<select value={f.frequency} onChange={(e) => set('frequency', e.target.value)} className={cn(ui.input, 'mt-1')}>{FREQS.map((k) => <option key={k} value={k}>{INSPECTION_FREQ_LABEL[k]}</option>)}</select></label>
       <label className="flex items-center gap-1"><input type="checkbox" checked={f.requiresPhoto} onChange={(e) => set('requiresPhoto', e.target.checked)} />Bắt buộc ảnh</label>
-      <button className={ui.primary} disabled={busy || !f.code || f.name.length < 2} onClick={() => start(async () => { const r = await createCheckpoint(pid, { ...f, location: f.location || undefined }); setMsg(r.error ? { err: r.error } : { ok: 'Đã thêm, nhớ in tem QR' }); if (!r.error) setF((x) => ({ ...x, code: '', name: '', location: '' })); })}>Thêm điểm</button>
+      <GuardButton className={ui.primary} disabled={busy} missing={[!f.code && 'mã', f.name.length < 2 && 'tên (ít nhất 2 ký tự)']} onClick={() => start(async () => { const r = await createCheckpoint(pid, { ...f, location: f.location || undefined }); setMsg(r.error ? { err: r.error } : { ok: 'Đã thêm, nhớ in tem QR' }); if (!r.error) setF((x) => ({ ...x, code: '', name: '', location: '' })); })}>Thêm điểm</GuardButton>
       {msg.err && <p role="alert" className="w-full text-destructive">{msg.err}</p>}
       {msg.ok && <p className="w-full text-success">{msg.ok}</p>}
     </div>

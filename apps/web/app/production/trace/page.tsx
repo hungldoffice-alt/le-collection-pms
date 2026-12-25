@@ -86,7 +86,7 @@ export default async function WaterTracePage(
 
       {tab.key === 'trace' && (
         <section className="space-y-4">
-          <form className="flex flex-wrap items-center gap-2 text-sm" action="/production/trace">
+          <form className="flex flex-wrap items-center gap-2 text-sm">
             <input type="hidden" name="property" value={pid} /><input type="hidden" name="tab" value="trace" />
             <input name="lot" defaultValue={lot} placeholder="Số lô vật tư (phôi, nắp, nhãn)" aria-label="Số lô vật tư (phôi, nắp, nhãn)" className="w-64 rounded-md border border-border bg-background px-2 py-1" />
             <button className="rounded-md border border-border px-2 py-1">Tra ngược lô vật tư</button>
@@ -151,7 +151,7 @@ export default async function WaterTracePage(
             <h2 className="mb-1 font-medium">Lô nước 90 ngày gần đây</h2>
             {water.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có lô nước nào.</p> : (
               <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
-                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Số lô</th><th>Ngày chạy</th><th>Sản phẩm</th><th className="text-right">Thành phẩm</th><th className="text-right">Đã giao</th><th>Kiểm nghiệm</th><th></th></tr></thead>
+                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Số lô</th><th>Ngày chạy</th><th>Sản phẩm</th><th className="text-right">Thành phẩm</th><th className="text-right">Đã giao</th><th>Kiểm nghiệm</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
                 <tbody>
                   {water.map((b) => (
                     <tr key={b.id} className={cn('border-t border-border', b.id === searchParams.batch && 'bg-muted/50')}>
@@ -183,7 +183,7 @@ export default async function WaterTracePage(
                 </div>
                 <div className="text-xs text-muted-foreground">{r.reason} · {r.initiatedBy} lúc {fmtDateTime(r.initiatedAt)} · khoá {r.quarantinedQty.toLocaleString('vi-VN')} ở xưởng · đã giao {r.dispatchedQty.toLocaleString('vi-VN')} · mã băm danh sách {r.manifestSha256.slice(0, 12)}</div>
                 <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
-                  <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Nơi nhận</th><th className="text-right">Đã nhận</th><th className="text-right">Thu về</th><th>Kết quả</th><th></th></tr></thead>
+                  <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Nơi nhận</th><th className="text-right">Đã nhận</th><th className="text-right">Thu về</th><th>Kết quả</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
                   <tbody>
                     {r.lines.map((l) => {
                       const mayEdit = r.status === 'OPEN' && (plantEdit || (isMgr && l.counterpartyPropertyId === pid));

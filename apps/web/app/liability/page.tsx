@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { fmtDate, fmtDateTime } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
@@ -65,10 +66,9 @@ export default async function LiabilityPage(props0: { searchParams: Promise<{ pr
         actions={canReport ? <NewIncident propertyId={pid} /> : undefined}
       />
       {mine.length > 1 && (
-        <form className="flex items-center gap-2 text-sm">
-          <select name="property" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-          <button className={ui.ghost}>Xem</button>
-        </form>
+        <FilterForm className="flex items-center gap-2 text-sm">
+          <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
+        </FilterForm>
       )}
 
       {id && detailErr && (

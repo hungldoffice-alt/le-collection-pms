@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { BRAND_SPEC_CATEGORY_LABEL } from '@lc/shared';
 import { useConfirm } from '@/components/pms/confirm';
@@ -54,7 +55,7 @@ export function CreateSpecForm() {
     <div className="space-y-2 rounded-xl border bg-card p-4 text-sm">
       <div className="font-medium">Thêm quy chuẩn</div>
       <SpecFields f={f} setF={setF} withCode />
-      <button className={cn(ui.primary, 'w-full')} disabled={busy || f.code.length < 3 || f.name.trim().length < 3 || f.specText.trim().length < 10} onClick={() => go(() => createSpec({ code: f.code, category: f.category, name: f.name.trim(), specText: f.specText.trim(), attributes: parseAttrs(f.attrs), approvedSuppliers: f.suppliers.trim() || undefined }), () => `Đã thêm ${f.code}`, () => setF(empty))}>Thêm quy chuẩn</button>
+      <GuardButton className={cn(ui.primary, 'w-full')} disabled={busy} missing={[f.code.length < 3 && 'mã (ít nhất 3 ký tự)', f.name.trim().length < 3 && 'tên (ít nhất 3 ký tự)', f.specText.trim().length < 10 && 'nội dung quy chuẩn (ít nhất 10 ký tự)']} onClick={() => go(() => createSpec({ code: f.code, category: f.category, name: f.name.trim(), specText: f.specText.trim(), attributes: parseAttrs(f.attrs), approvedSuppliers: f.suppliers.trim() || undefined }), () => `Đã thêm ${f.code}`, () => setF(empty))}>Thêm quy chuẩn</GuardButton>
       <p className="text-2xs text-muted-foreground">Bản đã lưu không sửa được. Đổi nội dung thì tạo phiên bản mới, bản cũ tự ngừng và vẫn giữ để đối chiếu.</p>
       {note}
     </div>
@@ -80,7 +81,7 @@ export function SpecActions({ spec }: { spec: { id: string; code: string; versio
         <div className="space-y-2 rounded-lg border p-3 text-sm">
           <SpecFields f={f} setF={setF} withCode={false} />
           <label className="block text-xs">Lý do đổi<input className={cn(ui.input, 'block')} placeholder="VD: nệm mới dày hơn, cần bo chun 40cm" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-          <button className={ui.primary} disabled={busy || reason.trim().length < 10 || f.specText.trim().length < 10} onClick={() => go(() => reviseSpec(spec.id, { name: f.name.trim(), specText: f.specText.trim(), attributes: parseAttrs(f.attrs), approvedSuppliers: f.suppliers.trim() || undefined, reason: reason.trim() }), () => `Đã lưu phiên bản ${spec.version + 1}`, () => setOpen(false))}>Lưu phiên bản {spec.version + 1}</button>
+          <GuardButton className={ui.primary} disabled={busy} missing={[reason.trim().length < 10 && 'lý do (ít nhất 10 ký tự)', f.specText.trim().length < 10 && 'nội dung quy chuẩn (ít nhất 10 ký tự)']} onClick={() => go(() => reviseSpec(spec.id, { name: f.name.trim(), specText: f.specText.trim(), attributes: parseAttrs(f.attrs), approvedSuppliers: f.suppliers.trim() || undefined, reason: reason.trim() }), () => `Đã lưu phiên bản ${spec.version + 1}`, () => setOpen(false))}>Lưu phiên bản {spec.version + 1}</GuardButton>
         </div>
       )}
       {note}
@@ -108,7 +109,7 @@ export function MapItemForm({ items, specs }: { items: { id: string; code: strin
         <optgroup label="Đúng quy chuẩn">{specs.map((s) => <option key={s.code} value={s.code}>{s.code} {s.name}</option>)}</optgroup>
         <optgroup label="Thuộc nhóm nhưng không đạt chuẩn">{Object.entries(BRAND_SPEC_CATEGORY_LABEL).map(([k, l]) => <option key={k} value={`cat:${k}`}>{l}</option>)}</optgroup>
       </select>
-      <button className={cn(ui.primary, 'w-full')} disabled={busy || !itemId} onClick={() => go(() => mapItemSpec(itemId, body()), () => 'Đã gắn')}>Lưu</button>
+      <GuardButton className={cn(ui.primary, 'w-full')} disabled={busy} missing={[!itemId && 'mặt hàng']} onClick={() => go(() => mapItemSpec(itemId, body()), () => 'Đã gắn')}>Lưu</GuardButton>
       {note}
     </div>
   );

@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { cn } from '@/lib/utils';
 import { ui } from '@/lib/ui';
@@ -27,7 +28,7 @@ export function ReconfirmButtons({ id, status }: { id: string; status: string | 
           <input aria-label="Ghi chú cuộc gọi" className={cn(ui.input, 'min-w-56')} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Gọi lúc nào, qua kênh nào…" />
           <div className="flex flex-wrap gap-1">
             <button className={ui.small} disabled={pending} onClick={() => go('CONFIRMED')}>Khách xác nhận đến</button>
-            <button className={ui.small} disabled={pending || note.trim().length < 5} onClick={() => go('NO_RESPONSE')}>Không liên lạc được</button>
+            <GuardButton className={ui.small} disabled={pending} missing={[note.trim().length < 5 && 'ghi chú (ít nhất 5 ký tự)']} onClick={() => go('NO_RESPONSE')}>Không liên lạc được</GuardButton>
           </div>
         </div>
       )}

@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { META_CHANNEL_LABEL, META_CHANNELS, META_COST_MODEL_LABEL, META_COST_MODELS, parseDmy, type MetaChannel } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
@@ -53,16 +54,16 @@ export function CostEntry({ props, today }: { props: Opt[]; today: string }) {
         <label className="block">Lượt bấm<input inputMode="numeric" className={cn(ui.input, 'w-20')} value={f.clicks} onChange={(e) => setF({ ...f, clicks: e.target.value.replace(/\D/g, '') })} /></label>
         <label className="block">Lượt hiển thị<input inputMode="numeric" className={cn(ui.input, 'w-24')} value={f.impressions} onChange={(e) => setF({ ...f, impressions: e.target.value.replace(/\D/g, '') })} /></label>
         <label className="block">Chi phí (đồng)<input inputMode="numeric" className={cn(ui.input, 'w-28')} value={groupDigits(f.cost)} onChange={(e) => setF({ ...f, cost: e.target.value.replace(/\D/g, '') })} /></label>
-        <button className={ui.primary} disabled={busy || !f.clicks || !f.cost} onClick={() => start(async () => {
+        <GuardButton className={ui.primary} disabled={busy} missing={[!f.clicks && 'số lượt bấm', !f.cost && 'chi phí']} onClick={() => start(async () => {
           const r = await saveMetaCosts({ propertyId: f.propertyId, channel: f.channel, rows: [{ date: f.date, clicks: Number(f.clicks), impressions: f.impressions ? Number(f.impressions) : undefined, cost: f.cost }], source: 'MANUAL' });
           setMsg(r.error ?? 'Đã lưu');
           if (!r.error) setF({ ...f, clicks: '', impressions: '', cost: '' });
-        })}>Lưu ngày</button>
+        })}>Lưu ngày</GuardButton>
       </div>
       <details>
         <summary className="cursor-pointer">Dán nhiều ngày (CSV)</summary>
         <textarea aria-label="Số liệu meta-search dạng CSV" value={csv} onChange={(e) => setCsv(e.target.value)} rows={4} placeholder={'01/12/2026;120;8000;450000'} className="mt-2 w-full rounded-md border border-border p-2 font-mono text-xs" />
-        <button className={ui.ghost} disabled={busy || !csv.trim()} onClick={importCsv}>Nhập CSV</button>
+        <GuardButton className={ui.ghost} disabled={busy} missing={[!csv.trim() && 'nội dung dán']} onClick={importCsv}>Nhập CSV</GuardButton>
       </details>
       {msg && <p role="status" className="text-muted-foreground">{msg}</p>}
     </div>

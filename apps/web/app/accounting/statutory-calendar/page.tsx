@@ -89,7 +89,7 @@ export default async function StatutoryCalendarPage(props0: { searchParams: Prom
           <h2 className="text-sm font-semibold text-muted-foreground">Hạn trong tháng {fmtMonth(m)}</h2>
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground">
-              <tr><th className="w-28 py-1">Hạn</th><th>Nghĩa vụ</th>{multi && <th>Pháp nhân</th>}<th>Tình trạng</th><th className="w-[22rem]" /></tr>
+              <tr><th className="w-28 py-1">Hạn</th><th>Nghĩa vụ</th>{multi && <th>Pháp nhân</th>}<th>Tình trạng</th><th className="w-[22rem]"><span className="sr-only">Thao tác</span></th></tr>
             </thead>
             <tbody>
               {rows.filter((o) => o.dueDate.startsWith(m)).map((o) => (
@@ -124,7 +124,7 @@ export default async function StatutoryCalendarPage(props0: { searchParams: Prom
         <p className="text-sm text-muted-foreground">An ninh trật tự, PCCC, an toàn thực phẩm, công bố hợp quy nước đóng chai. Nhắc trước 60, 30, 15, 7, 3 ngày; gia hạn ở trang Giấy phép (cần số văn bản mới).</p>
         {cal.permits.length === 0 ? <p className="text-sm text-muted-foreground">Không có giấy phép nào hết hạn trong khoảng này.</p> : (
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Cơ sở</th><th>Loại</th><th>Giấy phép</th><th>Hết hạn</th><th /></tr></thead>
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Cơ sở</th><th>Loại</th><th>Giấy phép</th><th>Hết hạn</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {cal.permits.map((d) => (
                 <tr key={d.id} className="border-t border-border">

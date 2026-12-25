@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { IC_RECEIVER_DEPTS, IC_SERVICE_LABEL, IC_SERVICES } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
@@ -26,11 +27,11 @@ export function RateForm({ props, linen, today }: { props: Opt[]; linen: { code:
       <label className="block">Đơn giá (đồng)<input inputMode="numeric" className={cn(ui.input, 'w-28')} value={groupDigits(f.unitPrice)} onChange={(e) => setF({ ...f, unitPrice: e.target.value.replace(/\D/g, '') })} /></label>
       <label className="block">Bộ phận bên nhận<select className={cn(ui.input, 'w-32')} value={f.receiverDept} onChange={(e) => setF({ ...f, receiverDept: e.target.value })}><option value="">Mặc định</option>{IC_RECEIVER_DEPTS.map((d) => <option key={d} value={d}>{DEPT_LABEL[d] ?? d}</option>)}</select></label>
       <label className="block">Hiệu lực từ<DateInput className={cn(ui.input, 'w-32')} value={f.effectiveFrom} onChange={(e) => setF({ ...f, effectiveFrom: e.target.value })} /></label>
-      <button className={ui.primary} disabled={busy || !f.unitPrice || !f.providerPropertyId} onClick={() => start(async () => {
+      <GuardButton className={ui.primary} disabled={busy} missing={[!f.unitPrice && 'đơn giá', !f.providerPropertyId && 'cơ sở']} onClick={() => start(async () => {
         const r = await addIcRate({ ...f, itemKey: f.itemKey === '*' ? undefined : f.itemKey, receiverDept: f.receiverDept || undefined });
         setMsg(r.error ?? 'Đã thêm giá');
         if (!r.error) setF({ ...f, unitPrice: '' });
-      })}>Thêm giá</button>
+      })}>Thêm giá</GuardButton>
       {msg && <span role="status" className="w-full text-muted-foreground">{msg}</span>}
     </div>
   );
@@ -47,13 +48,13 @@ export function GenerateForm({ props, from, to }: { props: Opt[]; from: string; 
       <label className="block text-xs">Cơ sở cung cấp<select className={cn(ui.input, 'w-48')} value={f.fromPropertyId} onChange={(e) => setF({ ...f, fromPropertyId: e.target.value })}>{props.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       <label className="block text-xs">Từ ngày<DateInput className={cn(ui.input, 'w-32')} value={f.periodFrom} onChange={(e) => setF({ ...f, periodFrom: e.target.value })} /></label>
       <label className="block text-xs">Đến ngày<DateInput className={cn(ui.input, 'w-32')} value={f.periodTo} onChange={(e) => setF({ ...f, periodTo: e.target.value })} /></label>
-      <button className={ui.primary} disabled={busy || !f.fromPropertyId} onClick={() => start(async () => {
+      <GuardButton className={ui.primary} disabled={busy} missing={[!f.fromPropertyId && 'cơ sở']} onClick={() => start(async () => {
         const r = await generateIc(f);
         if (r.error) return setMsg(r.error);
         const c = r.data?.created ?? [];
         const s = r.data?.skipped ?? [];
         setMsg([c.length ? `Đã lập ${c.length} hoá đơn nháp: ${c.map((x) => `${x.invoiceNo} (${money(x.total)})`).join(', ')}` : 'Không có chứng từ mới chưa lập hoá đơn trong kỳ', ...s.map((x) => `${name(x.toPropertyId)}: ${x.reason}`)].join('. '));
-      })}>Lập hoá đơn nháp</button>
+      })}>Lập hoá đơn nháp</GuardButton>
       {msg && <p role="status" className="w-full text-xs text-muted-foreground">{msg}</p>}
     </div>
   );

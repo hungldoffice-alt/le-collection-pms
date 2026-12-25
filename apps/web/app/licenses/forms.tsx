@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { DateInput } from '@/components/pms/date-input';
 import { ui } from '@/lib/ui';
@@ -42,11 +43,11 @@ export function AddDocForm({ props }: { props: { id: string; name: string }[] })
         )}
       </div>
       <div className="flex items-center gap-2">
-        <button className={ui.primary} disabled={busy || !v.name || !v.expiryDate} onClick={() => go(() => addDoc(v.propertyId, {
+        <GuardButton className={ui.primary} disabled={busy} missing={[!v.name && 'tên', !v.expiryDate && 'ngày hết hạn']} onClick={() => go(() => addDoc(v.propertyId, {
           kind: v.kind, name: v.name, expiryDate: v.expiryDate, renewalLeadDays: Number(v.renewalLeadDays || 60),
           ...(v.docNumber ? { docNumber: v.docNumber } : {}), ...(v.issuer ? { issuer: v.issuer } : {}), ...(v.issueDate ? { issueDate: v.issueDate } : {}), ...(v.note ? { note: v.note } : {}),
           ...(digital ? { autoRenew: v.autoRenew, ...(v.renewalCost ? { renewalCost: v.renewalCost.replace(/\D/g, '') } : {}), ...(v.ownerRole ? { ownerRole: v.ownerRole } : {}) } : {}),
-        }), () => setV(init))}>Thêm</button>
+        }), () => setV(init))}>Thêm</GuardButton>
         {err && <span className="text-destructive">{err}</span>}
       </div>
     </div>
@@ -63,7 +64,7 @@ export function RenewForm({ id }: { id: string }) {
       <input className={cn(ui.input, 'w-32')} placeholder="Số mới" aria-label="Số mới" value={v.docNumber} onChange={(e) => setV({ ...v, docNumber: e.target.value })} />
       <label>Ngày cấp<DateInput className={ui.input} value={v.issueDate} onChange={(e) => setV({ ...v, issueDate: e.target.value })} /></label>
       <label>Hạn mới<DateInput className={ui.input} value={v.expiryDate} onChange={(e) => setV({ ...v, expiryDate: e.target.value })} /></label>
-      <button className={ui.small} disabled={busy || !v.expiryDate} onClick={() => go(() => renewDoc(id, { expiryDate: v.expiryDate, ...(v.docNumber ? { docNumber: v.docNumber } : {}), ...(v.issueDate ? { issueDate: v.issueDate } : {}) }), () => setOpen(false))}>Lưu gia hạn</button>
+      <GuardButton className={ui.small} disabled={busy} missing={[!v.expiryDate && 'ngày hết hạn']} onClick={() => go(() => renewDoc(id, { expiryDate: v.expiryDate, ...(v.docNumber ? { docNumber: v.docNumber } : {}), ...(v.issueDate ? { issueDate: v.issueDate } : {}) }), () => setOpen(false))}>Lưu gia hạn</GuardButton>
       {err && <span className="text-destructive">{err}</span>}
     </div>
   );

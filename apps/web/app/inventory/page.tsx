@@ -1,3 +1,5 @@
+import { ChipsGate } from '@/components/pms/chips-gate';
+import { FilterForm } from '@/components/pms/filter-form';
 import { DateInput } from '@/components/pms/date-input';
 import Link from 'next/link';
 import type { BudgetBoard, BudgetView, Me, Property, PurchaseOrderRow, PurchaseRequestRow, SoleSourceRow, StockBalanceRow, StockDocRow, StockItem, Supplier, VendorScorecard, Warehouse } from '@/lib/api';
@@ -68,10 +70,10 @@ export default async function InventoryPage(props0: { searchParams: Promise<SP> 
           ) : undefined
         }
       />
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+      <ChipsGate sample="?property=x"><div className="flex flex-wrap items-center gap-2 text-sm">
         <Link href={href({ property: '', warehouse: '' })} className={cn('rounded-full border px-3 py-1', !pid && 'border-primary bg-primary text-primary-foreground')}>Tất cả cơ sở</Link>
         {props.map((p) => <Link key={p.id} href={href({ property: p.id, warehouse: '' })} className={cn('rounded-full border px-3 py-1', pid === p.id && 'border-primary bg-primary text-primary-foreground')}>{p.name}</Link>)}
-      </div>
+      </div></ChipsGate>
       <LinkTabs active={tab} items={TABS.map(([k, label]) => ({ key: k, label, href: `/inventory?${new URLSearchParams({ tab: k, ...(pid ? { property: pid } : {}) })}` }))} />
 
       {tab === 'stock' && <StockTab balances={balances.filter((b) => !sp.warehouse || b.warehouseId === sp.warehouse)} warehouses={warehouses} active={sp.warehouse} href={href} />}
@@ -94,7 +96,7 @@ export default async function InventoryPage(props0: { searchParams: Promise<SP> 
           <section className="space-y-2">
             <div className="flex items-center justify-between"><h2 className="font-semibold">Mặt hàng</h2>{canStore && <ItemDialog />}</div>
             <Table>
-              <TableHeader><TableRow><TableHead>Mã</TableHead><TableHead>Tên</TableHead><TableHead>Nhóm</TableHead><TableHead>ĐVT</TableHead><TableHead>TK kho</TableHead><TableHead>TK chi phí</TableHead><TableHead className="text-right">Tồn tối thiểu</TableHead><TableHead /></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Mã</TableHead><TableHead>Tên</TableHead><TableHead>Nhóm</TableHead><TableHead>ĐVT</TableHead><TableHead>TK kho</TableHead><TableHead>TK chi phí</TableHead><TableHead className="text-right">Tồn tối thiểu</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
               <TableBody>
                 {items.map((i) => (
                   <TableRow key={i.id} className={cn(!i.isActive && 'text-muted-foreground')}>
@@ -142,7 +144,7 @@ function StockTab({ balances, warehouses, active, href }: { balances: StockBalan
         <EmptyState title="Chưa có hàng trong kho" description="Lập phiếu nhập kho hoặc nhận hàng theo đơn mua để bắt đầu." />
       ) : (
         <Table>
-          <TableHeader><TableRow><TableHead>Kho</TableHead><TableHead>Mặt hàng</TableHead><TableHead className="text-right">Tồn</TableHead><TableHead className="text-right">Giá bình quân</TableHead><TableHead className="text-right">Giá trị</TableHead><TableHead /></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>Kho</TableHead><TableHead>Mặt hàng</TableHead><TableHead className="text-right">Tồn</TableHead><TableHead className="text-right">Giá bình quân</TableHead><TableHead className="text-right">Giá trị</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
           <TableBody>
             {balances.map((b) => (
               <TableRow key={`${b.warehouseId}:${b.item.id}`}>
@@ -168,14 +170,13 @@ async function DocsTab({ q, from, to, type, pid, whName }: { q: string; from: st
   const docs = await api<StockDocRow[]>(`/stock-docs?${q}`).catch(() => [] as StockDocRow[]);
   return (
     <div className="space-y-3">
-      <form className="flex flex-wrap items-end gap-2 text-sm">
+      <FilterForm className="flex flex-wrap items-end gap-2 text-sm">
         <input type="hidden" name="tab" value="docs" />
         {pid && <input type="hidden" name="property" value={pid} />}
         <label className="space-y-1">Loại<select name="type" defaultValue={type ?? ''} className="block h-11 rounded-md border px-2"><option value="">Mọi loại</option>{Object.entries(DOC_VI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="space-y-1">Từ ngày<DateInput name="from" defaultValue={from} className="block h-11 rounded-md border px-2" /></label>
         <label className="space-y-1">Đến ngày<DateInput name="to" defaultValue={to} className="block h-11 rounded-md border px-2" /></label>
-        <button className="h-11 rounded-md border px-3">Xem</button>
-      </form>
+      </FilterForm>
       {docs.length === 0 ? (
         <EmptyState title="Không có phiếu kho trong khoảng ngày này" />
       ) : (

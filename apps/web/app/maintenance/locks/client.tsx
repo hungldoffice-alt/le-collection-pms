@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { useConfirm } from '@/components/pms/confirm';
 import { ui } from '@/lib/ui';
@@ -47,7 +48,7 @@ export function LockDevice({ pid, roomId, current }: { pid: string; roomId: stri
       </div>
       <label className="flex items-center gap-1"><input type="checkbox" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} />Theo dõi khoá này</label>
       <div className="flex gap-1">
-        <button className={ui.small} disabled={pending || !/^[A-Za-z0-9:_-]{3,60}$/.test(f.deviceId)} onClick={() => act(() => saveLock(pid, roomId, { deviceId: f.deviceId, vendor: f.vendor.trim() || undefined, isActive: f.isActive }), () => 'Đã lưu', () => setOpen(false))}>Lưu</button>
+        <GuardButton className={ui.small} disabled={pending} missing={[!/^[A-Za-z0-9:_-]{3,60}$/.test(f.deviceId) && 'mã thiết bị hợp lệ']} onClick={() => act(() => saveLock(pid, roomId, { deviceId: f.deviceId, vendor: f.vendor.trim() || undefined, isActive: f.isActive }), () => 'Đã lưu', () => setOpen(false))}>Lưu</GuardButton>
         <button className="text-xs" onClick={() => setOpen(false)}>Thôi</button>
       </div>
       {note}
@@ -69,7 +70,7 @@ export function ClearFault({ id, label }: { id: string; label: string }) {
     <div className="space-y-1">
       <input className={ui.input} placeholder="Đã làm gì (thay pin, cắm lại gateway…)" value={text} onChange={(e) => setText(e.target.value)} aria-label="Ghi chú xử lý" />
       <div className="flex gap-1">
-        <button className={ui.small} disabled={pending || text.trim().length < 5} onClick={go}>Xác nhận</button>
+        <GuardButton className={ui.small} disabled={pending} missing={[text.trim().length < 5 && 'nội dung (ít nhất 5 ký tự)']} onClick={go}>Xác nhận</GuardButton>
         <button className="text-xs" onClick={() => setOpen(false)}>Thôi</button>
       </div>
       {note}
@@ -91,7 +92,7 @@ export function ReadingForm({ pid, rooms }: { pid: string; rooms: string[] }) {
         <label className="block text-xs">% pin
           <input className={cn(ui.input, 'block w-24')} inputMode="numeric" value={f.batteryPct} onChange={(e) => setF({ ...f, batteryPct: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
         </label>
-        <button className={ui.primary} disabled={pending || !f.roomNumber || (f.batteryPct !== '' && Number(f.batteryPct) > 100)} onClick={() => act(() => addReading(pid, { roomNumber: f.roomNumber, ...(f.batteryPct !== '' ? { batteryPct: Number(f.batteryPct) } : {}) }), () => 'Đã ghi tín hiệu')}>Ghi</button>
+        <GuardButton className={ui.primary} disabled={pending || (f.batteryPct !== '' && Number(f.batteryPct) > 100)} missing={[!f.roomNumber && 'số phòng']} onClick={() => act(() => addReading(pid, { roomNumber: f.roomNumber, ...(f.batteryPct !== '' ? { batteryPct: Number(f.batteryPct) } : {}) }), () => 'Đã ghi tín hiệu')}>Ghi</GuardButton>
       </div>
       {!rooms.length && <p className="text-xs text-muted-foreground">Chưa phòng nào khai khoá.</p>}
       {note}
@@ -107,7 +108,7 @@ export function ImportReadings({ pid }: { pid: string }) {
       <div className="font-medium">Dán tín hiệu xuất từ phần mềm khoá</div>
       <p className="text-xs text-muted-foreground">Mỗi dòng: mã khoá hoặc số phòng, % pin, giờ tín hiệu (tuỳ chọn, dạng 2026-12-13T10:30:00+07:00). Phân cách bằng dấu phẩy.</p>
       <textarea className={cn(ui.input, 'h-28 font-mono text-xs')} value={csv} onChange={(e) => setCsv(e.target.value)} aria-label="Dữ liệu tín hiệu" placeholder={'101,85\n102,15,2026-12-13T09:00:00+07:00'} />
-      <button className={ui.primary} disabled={pending || csv.trim().length < 3} onClick={() => act(() => importReadings(pid, csv), (d) => { const x = d as { saved: number; errors: { row: number; message: string }[]; opened: number }; return `Đã nhận ${x.saved} dòng${x.errors.length ? `, bỏ ${x.errors.length} dòng (${x.errors.slice(0, 3).map((e) => `dòng ${e.row}: ${e.message}`).join('; ')})` : ''}${x.opened ? `, mở ${x.opened} lỗi mới` : ''}`; }, () => setCsv(''))}>Nhập</button>
+      <GuardButton className={ui.primary} disabled={pending} missing={[csv.trim().length < 3 && 'nội dung dán (ít nhất 3 ký tự)']} onClick={() => act(() => importReadings(pid, csv), (d) => { const x = d as { saved: number; errors: { row: number; message: string }[]; opened: number }; return `Đã nhận ${x.saved} dòng${x.errors.length ? `, bỏ ${x.errors.length} dòng (${x.errors.slice(0, 3).map((e) => `dòng ${e.row}: ${e.message}`).join('; ')})` : ''}${x.opened ? `, mở ${x.opened} lỗi mới` : ''}`; }, () => setCsv(''))}>Nhập</GuardButton>
       {note}
     </div>
   );

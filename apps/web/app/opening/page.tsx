@@ -74,7 +74,7 @@ export default async function OpeningPage(props0: { searchParams: Promise<{ p?: 
             : <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">Chưa chuyển sang hoạt động được: còn {ready.items.filter((i) => i.blocking).length} hạng mục bắt buộc chưa ký hoặc bằng chứng không còn đạt.</p>)}
           {ready.property.status !== 'SETUP' && <p className="text-sm text-muted-foreground">Cơ sở đã khai trương: danh mục chỉ để xem lại, không sửa được.</p>}
           <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Hạng mục</th><th>Tự kiểm</th><th>Trạng thái</th><th>Ghi chú, người làm</th><th /></tr></thead>
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Hạng mục</th><th>Tự kiểm</th><th>Trạng thái</th><th>Ghi chú, người làm</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {[...ready.items].sort((a, b) => order(a.code) - order(b.code)).map((i) => (
                 <tr key={i.id} className={cn('border-t border-border align-top', !i.applicable && 'opacity-60')}>
@@ -122,7 +122,7 @@ export default async function OpeningPage(props0: { searchParams: Promise<{ p?: 
           {permAt('HR.PREOPENING', pid) && <HiringForm pid={pid} today={today} departments={hiring.rows.map((r) => r.department)} />}
           {hiring.rows.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có kế hoạch tuyển dụng.</p> : (
             <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
-              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Bộ phận</th><th>Cần trước</th><th className="text-right">Cần</th><th className="text-right">Đã nhận việc</th><th className="text-right">Còn thiếu</th><th>Tình trạng</th><th /></tr></thead>
+              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Bộ phận</th><th>Cần trước</th><th className="text-right">Cần</th><th className="text-right">Đã nhận việc</th><th className="text-right">Còn thiếu</th><th>Tình trạng</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>
                 {hiring.rows.map((r) => (
                   <tr key={r.id} className="border-t border-border align-top">

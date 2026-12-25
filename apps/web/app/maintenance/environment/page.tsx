@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import { fmtDate, fmtDateTime } from '@lc/shared';
@@ -59,13 +60,12 @@ export default async function EnvironmentPage(props0: { searchParams: Promise<{ 
 
   return (
     <div className="max-w-6xl space-y-6">
-      <Link href={`/maintenance?p=${pid}`} className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Bảo trì thiết bị</Link>
+      <Link href={`/maintenance?property=${pid}`} className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Bảo trì thiết bị</Link>
       <PageHeader title="Nước thải, chất thải" description="Sổ vận hành trạm xử lý nước thải theo ngày và chứng từ chất thải nguy hại, để xuất trình khi cơ quan môi trường kiểm tra. Số đo vượt quy chuẩn tự mở phiếu sửa chữa và báo quản lý." />
       {mine.length > 1 && (
-        <form className="flex items-center gap-2 text-sm">
-          <select name="property" defaultValue={pid} className={cn(ui.input, 'w-56')} aria-label="Cơ sở">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-          <button className={ui.ghost}>Xem</button>
-        </form>
+        <FilterForm className="flex items-center gap-2 text-sm">
+          <PropertyGate name="property"><select name="property" defaultValue={pid} className={cn(ui.input, 'w-56')} aria-label="Cơ sở">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
+        </FilterForm>
       )}
 
       {ov.exceedances.length > 0 && (
@@ -76,7 +76,7 @@ export default async function EnvironmentPage(props0: { searchParams: Promise<{ 
               <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
                 <span>
                   <b>{e.plant.code}</b> ngày {fmtDate(e.logDate)}: {e.label} {n(e.value)}{e.unit ? ` ${e.unit}` : ''} (giới hạn {e.limit})
-                  {e.workOrderId && <Link href={`/maintenance?p=${pid}`} className="ml-2 text-xs underline underline-offset-4">Phiếu sửa chữa</Link>}
+                  {e.workOrderId && <Link href={`/maintenance?property=${pid}`} className="ml-2 text-xs underline underline-offset-4">Phiếu sửa chữa</Link>}
                 </span>
                 <ResolveExceedance id={e.id} subject={`${e.plant.code} ${e.label} ngày ${fmtDate(e.logDate)}`} />
               </li>
@@ -92,7 +92,7 @@ export default async function EnvironmentPage(props0: { searchParams: Promise<{ 
         </div>
         {ov.plants.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Chưa khai báo trạm xử lý nào.{manager ? '' : ' Quản lý cơ sở khai báo trạm và giới hạn xả thải theo giấy phép.'}</p> : (
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Trạm</th><th>Quy chuẩn, giới hạn</th><th className="whitespace-nowrap pl-3 text-right">Công suất</th><th className="whitespace-nowrap pl-3">Hôm qua</th><th className="whitespace-nowrap pl-3">Hôm nay</th><th /></tr></thead>
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Trạm</th><th>Quy chuẩn, giới hạn</th><th className="whitespace-nowrap pl-3 text-right">Công suất</th><th className="whitespace-nowrap pl-3">Hôm qua</th><th className="whitespace-nowrap pl-3">Hôm nay</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {ov.plants.map((p) => (
                 <tr key={p.id} className={cn('border-t border-border align-top', !p.isActive && 'text-muted-foreground')}>
@@ -123,7 +123,7 @@ export default async function EnvironmentPage(props0: { searchParams: Promise<{ 
         {ov.logs.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có nhật ký.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Ngày</th><th>Trạm</th><th className="text-right">m³</th><th className="text-right">pH ra</th><th className="pl-4">Phòng thí nghiệm</th><th>Hoá chất</th><th>Vượt chuẩn</th><th>Người ghi</th><th /></tr></thead>
+              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Ngày</th><th>Trạm</th><th className="text-right">m³</th><th className="text-right">pH ra</th><th className="pl-4">Phòng thí nghiệm</th><th>Hoá chất</th><th>Vượt chuẩn</th><th>Người ghi</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>
                 {ov.logs.map((l) => (
                   <tr key={l.id} className={cn('border-t border-border align-top', l.superseded && 'text-muted-foreground line-through')}>

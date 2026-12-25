@@ -158,7 +158,7 @@ function PositionList({ cat, positions, depts, canEdit }: { cat: PermCatalog; po
                 <TableHead className="hidden md:table-cell">Vai trò hệ thống</TableHead>
                 <TableHead className="text-right">Quyền</TableHead>
                 <TableHead className="text-right">Người giữ</TableHead>
-                <TableHead />
+                <TableHead><span className="sr-only">Thao tác</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

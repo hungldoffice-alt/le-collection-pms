@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ChevronLeft, FileText, Printer } from 'lucide-react';
+import { ChevronLeft, FileText, MoreHorizontal, Printer } from 'lucide-react';
 import { EmptyState, Money, PageHeader, Stat } from '@/components/pms/layout';
 import { propertyStyle } from '@/components/pms/property';
 import { StatusBadge } from '@/components/pms/status';
@@ -7,6 +7,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import type { Me } from '@/lib/api';
 import { dm, dmHeader, dmy, weekday } from '@/lib/format';
 import { api, apiOr404 } from '@/lib/server-api';
@@ -53,9 +54,16 @@ export default async function EventPage(props: { params: Promise<{ id: string }>
         actions={
           <>
             <PrintPreviewButton className={buttonVariants({ variant: 'outline' })} doc={{ title: `BEO ${e.code}`, href: `/mice/${e.id}/beo` }}><Printer />Xem BEO</PrintPreviewButton>
-            <Link className={buttonVariants({ variant: 'outline' })} href={`/mice/${e.id}/foc`}>Phòng miễn phí (FOC)</Link>
-            <Link className={buttonVariants({ variant: 'outline' })} href={`/mice/${e.id}/attrition`}>Hụt phòng / ăn uống</Link>
             {canEdit && <StatusActions id={e.id} next={next} />}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" aria-label="Việc khác của sự kiện" className={cn(buttonVariants({ variant: 'outline' }), 'px-3')}><MoreHorizontal /></button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild><Link href={`/mice/${e.id}/foc`}>Phòng miễn phí (FOC)</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link href={`/mice/${e.id}/attrition`}>Hụt phòng, hụt ăn uống</Link></DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </>
         }
       />

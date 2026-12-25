@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { AFFILIATE_KIND_LABEL, AFFILIATE_KINDS, fmtDate } from '@lc/shared';
 import { vnd } from '@/lib/api';
@@ -51,7 +52,7 @@ export function NewAffiliate({ properties, defaultProperty }: { properties: { id
         <label className="flex items-center gap-2"><input type="checkbox" checked={f.isEmployee} onChange={(e) => setF({ ...f, isEmployee: e.target.checked })} /> Là nhân viên có hợp đồng lao động</label>
       </div>
       <div className="flex items-center gap-2 sm:col-span-3">
-        <button className={ui.primary} disabled={busy || !valid}>Lưu</button>
+        <GuardButton className={ui.primary} disabled={busy} missing={[!valid]}>Lưu</GuardButton>
         <button type="button" className={ui.ghost} onClick={() => setOpen(false)}>Huỷ</button>
         {err && <span className="text-xs text-destructive">{err}</span>}
       </div>
@@ -81,7 +82,7 @@ export function EditAffiliate({ a }: { a: { id: string; commissionBp: number; ha
       <label className="flex items-center gap-2"><input type="checkbox" checked={employee} onChange={(e) => setEmployee(e.target.checked)} /> Nhân viên có hợp đồng</label>
       <label className="flex items-center gap-2"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Đang hợp tác</label>
       <div className="flex items-center gap-2">
-        <button className={ui.small} disabled={busy || !valid} onClick={() => start(async () => { const r = await updateAffiliate(a.id, { commissionBp: bp, ...(tax ? { taxCode: tax } : {}), isResident: resident, isEmployee: employee, isActive: active }); setErr(r.error); if (!r.error) setOpen(false); })}>Lưu</button>
+        <GuardButton className={ui.small} disabled={busy} missing={[!valid]} onClick={() => start(async () => { const r = await updateAffiliate(a.id, { commissionBp: bp, ...(tax ? { taxCode: tax } : {}), isResident: resident, isEmployee: employee, isActive: active }); setErr(r.error); if (!r.error) setOpen(false); })}>Lưu</GuardButton>
         <button className={ui.ghost} onClick={() => setOpen(false)}>Đóng</button>
       </div>
       {err && <p className="text-destructive">{err}</p>}
@@ -131,13 +132,13 @@ export function PayoutPanel({ propertyId, affiliate, rows }: { propertyId: strin
         ))}
       </ul>
       <div className="flex flex-wrap items-center gap-2">
-        <button className={ui.ghost} disabled={busy || !sel.length} onClick={() => start(async () => { const r = await previewPayout(propertyId, affiliate.id, sel); setErr(r.error); setPv(r.data); })}>Xem trước thuế khấu trừ</button>
+        <GuardButton className={ui.ghost} disabled={busy} blocked={(!sel.length && 'Chưa chọn mục nào.')} onClick={() => start(async () => { const r = await previewPayout(propertyId, affiliate.id, sel); setErr(r.error); setPv(r.data); })}>Xem trước thuế khấu trừ</GuardButton>
         {pv && (
           <>
             <input className={cn(ui.input, 'w-44')} placeholder="Số chứng từ chi (UNC)" aria-label="Số chứng từ chi" value={ref} onChange={(e) => setRef(e.target.value)} maxLength={60} />
-            <button
+            <GuardButton
               className={ui.primary}
-              disabled={busy || ref.trim().length < 2}
+              disabled={busy} missing={[ref.trim().length < 2 && 'số tham chiếu (ít nhất 2 ký tự)']}
               onClick={async () => {
                 const ok = await ask({ action: 'sm.affiliate_payout', subject: `${affiliate.code} ${affiliate.name}`, details: [`Hoa hồng ${vnd(pv.gross)} ₫, khấu trừ TNCN ${vnd(pv.withheld)} ₫, thực chi ${vnd(pv.net)} ₫`, `Ghi sổ ngày ${fmtDate(pv.paidOn)}: Nợ 331 / Có 3335 / Có 1121`] });
                 if (!ok) return;
@@ -145,7 +146,7 @@ export function PayoutPanel({ propertyId, affiliate, rows }: { propertyId: strin
               }}
             >
               Chi {vnd(pv.net)} ₫
-            </button>
+            </GuardButton>
           </>
         )}
       </div>

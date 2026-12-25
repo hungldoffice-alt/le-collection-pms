@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { PageNav, pageOf } from '@/components/pms/page-nav';
 import { fmtDate } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
@@ -46,18 +47,17 @@ export default async function AccountingPage(
           <p className="text-sm text-muted-foreground">Chế độ kế toán doanh nghiệp theo Thông tư 99/2025/TT-BTC, hình thức Nhật ký chung. Chứng từ đã ghi không sửa, không xoá: sai thì lập chứng từ đảo.</p>
         </div>
         {tab !== 'periods' && tab !== 'accounts' && tab !== 'vat' && (
-          <form className="flex flex-wrap items-center gap-2 text-sm">
+          <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
             <input type="hidden" name="tab" value={tab} />
             {searchParams.account && <input type="hidden" name="account" value={searchParams.account} />}
             {searchParams.view && <input type="hidden" name="view" value={searchParams.view} />}
-            <select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border px-2 py-1.5">
+            <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border px-2 py-1.5">
               {chainWide && <option value="">Toàn công ty</option>}
               {scopeProps.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            </select></PropertyGate>
             <DateInput aria-label="Từ ngày" name="from" defaultValue={from} className="h-11 rounded-md border border-border px-2" />
             <DateInput aria-label="Đến ngày" name="to" defaultValue={to} className="h-11 rounded-md border border-border px-2" />
-            <button className="h-11 rounded-md border border-border px-4">Xem</button>
-          </form>
+          </FilterForm>
         )}
       </div>
       <div className="flex flex-wrap gap-2 border-b border-border">
@@ -119,7 +119,7 @@ async function Ledger({ qs, account, link, csv }: { qs: string; account: string;
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {quick.map((a) => <Link key={a} href={link(a)} className={cn('inline-flex min-h-11 items-center rounded-full border px-3 text-sm tabular-nums', a === account ? 'border-brand bg-brand text-brand-fg' : 'border-border')}>{a}</Link>)}
-        <form className="flex gap-1"><select aria-label="Tài khoản" name="account" defaultValue={account} className="h-11 rounded-md border border-border px-2 text-sm">{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</select><input type="hidden" name="tab" value="ledger" /><button className="h-11 rounded-md border border-border px-4 text-sm">Xem</button></form>
+        <FilterForm className="flex gap-1"><select aria-label="Tài khoản" name="account" defaultValue={account} className="h-11 rounded-md border border-border px-2 text-sm">{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</select><input type="hidden" name="tab" value="ledger" /></FilterForm>
         <ExportButtons className="ml-auto" href={csv} csv csvLabel="CSV (MISA)" />
       </div>
       <h2 className="font-medium">{account.startsWith('111') ? 'Sổ quỹ tiền mặt / ' : ''}Sổ cái TK {b.account.code} – {b.account.name}</h2>
@@ -177,7 +177,7 @@ async function Periods({ canClose, isAdmin }: { canClose: boolean; isAdmin: bool
     <div className="max-w-3xl space-y-3">
       <p className="text-sm text-muted-foreground">Khoá sổ tháng khi mọi cơ sở đã chạy kiểm toán đêm qua hết tháng và các tháng trước đã khoá. Hệ thống kết chuyển doanh thu, chi phí sang TK 911 và lãi/lỗ sang TK 4212, sau đó chặn mọi bút toán có ngày trong tháng. Chỉ quản trị viên mở lại được.</p>
       <table className="w-full text-sm">
-        <thead className="text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th className="py-2">Tháng</th><th>Chứng từ</th><th>Trạng thái</th><th /></tr></thead>
+        <thead className="text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th className="py-2">Tháng</th><th>Chứng từ</th><th>Trạng thái</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
         <tbody>
           {periods.map((p) => (
             <tr key={p.month} className="border-b border-border">

@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { PayrollImportResult, Property } from '@/lib/api';
@@ -98,7 +99,7 @@ export function ImportPayrollDialog({ month, props }: { month: string; props: Pr
         )}
         {!res?.imported && (
           <DialogFooter className="gap-2">
-            <button className={ui.ghost} disabled={pending || !file} onClick={() => send(true)}>{pending && !res ? 'Đang đọc…' : 'Xem trước'}</button>
+            <GuardButton className={ui.ghost} disabled={pending} missing={[!file && 'tệp']} onClick={() => send(true)}>{pending && !res ? 'Đang đọc…' : 'Xem trước'}</GuardButton>
             <button className={ui.primary} disabled={pending || blocked} onClick={() => send(false)}>{pending && res ? 'Đang nhập…' : 'Nhập vào PMS'}</button>
           </DialogFooter>
         )}

@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { fmtDate } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
@@ -27,7 +28,7 @@ export function ReadinessDone({ pid, id, label }: { pid: string; id: string; lab
     <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-2">
         <input className={cn(ui.input, 'w-72')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder="Bằng chứng: số giấy, ngày kiểm tra, người kiểm tra" aria-label={`Bằng chứng ${label}`} />
-        <button className={ui.small} disabled={busy || note.trim().length < 5} onClick={() => go(() => markReadinessDone(pid, id, note.trim()), 'Đã đánh dấu xong: chờ quản trị ký', () => setOpen(false))}>Lưu</button>
+        <GuardButton className={ui.small} disabled={busy} missing={[note.trim().length < 5 && 'ghi chú (ít nhất 5 ký tự)']} onClick={() => go(() => markReadinessDone(pid, id, note.trim()), 'Đã đánh dấu xong: chờ quản trị ký', () => setOpen(false))}>Lưu</GuardButton>
         <button className={ui.ghost} onClick={() => setOpen(false)}>Thôi</button>
       </div>
       {node}
@@ -77,7 +78,7 @@ export function ReadinessAdd({ pid, today }: { pid: string; today: string }) {
         <label className="block flex-1">Hạng mục thêm<input className={cn(ui.input, 'mt-1 block w-full')} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="Vd: Đào tạo lễ tân quy trình nhận phòng" /></label>
         <label className="block">Hạn<div className="w-36"><DateInput className={cn(ui.input, 'mt-1')} value={due} min={today} onChange={(e) => setDue(e.target.value)} /></div></label>
         <label className="block">Người phụ trách<input className={cn(ui.input, 'mt-1 block w-44')} value={owner} onChange={(e) => setOwner(e.target.value)} maxLength={100} /></label>
-        <button className={ui.small} disabled={busy || title.trim().length < 3} onClick={() => go(() => addReadinessItem(pid, { title: title.trim(), dueDate: due || undefined, owner: owner.trim() || undefined }), 'Đã thêm hạng mục', () => { setTitle(''); setDue(''); setOwner(''); })}>Thêm</button>
+        <GuardButton className={ui.small} disabled={busy} missing={[title.trim().length < 3 && 'tiêu đề (ít nhất 3 ký tự)']} onClick={() => go(() => addReadinessItem(pid, { title: title.trim(), dueDate: due || undefined, owner: owner.trim() || undefined }), 'Đã thêm hạng mục', () => { setTitle(''); setDue(''); setOwner(''); })}>Thêm</GuardButton>
       </div>
       {node}
     </div>
@@ -99,7 +100,7 @@ export function RampEditor({ pid, stages, businessDate }: { pid: string; stages:
   return (
     <div className="space-y-2 text-sm">
       <table className="w-full max-w-2xl [&_td]:px-2 [&_th]:px-2">
-        <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Từ đêm</th><th className="text-right">% phòng mở bán</th><th>Ghi chú</th><th /></tr></thead>
+        <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Từ đêm</th><th className="text-right">% phòng mở bán</th><th>Ghi chú</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={i} className="border-t border-border">
@@ -114,11 +115,11 @@ export function RampEditor({ pid, stages, businessDate }: { pid: string; stages:
       <div className="flex flex-wrap gap-2">
         <button className={ui.small} onClick={() => setRows((x) => [...x, { fromDate: businessDate, capPct: '100', note: '', locked: false }])}>Thêm giai đoạn</button>
         {!stages.length && <button className={ui.small} onClick={preset}>Gợi ý 30% → 60% → 100%</button>}
-        <button className={ui.primary} disabled={busy || !valid} onClick={async () => {
+        <GuardButton className={ui.primary} disabled={busy} missing={[!valid]} onClick={async () => {
           const list = rows.map((r) => ({ fromDate: r.fromDate, capPct: Number(r.capPct), note: r.note.trim() || undefined }));
           if (!(await ask({ action: 'rm.ramp_save', subject: 'Giai đoạn mở bán dần', details: list.length ? list.map((s) => `Từ ${fmtDate(s.fromDate)}: ${s.capPct}% số phòng`) : ['Xoá mọi giai đoạn chưa bắt đầu: bán không giới hạn theo giai đoạn'] }))) return;
           go(() => saveRampStages(pid, list), 'Đã lưu giai đoạn mở bán');
-        }}>Lưu</button>
+        }}>Lưu</GuardButton>
       </div>
       {node}
     </div>

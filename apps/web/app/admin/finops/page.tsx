@@ -97,7 +97,7 @@ export default async function FinopsPage(props0: { searchParams: Promise<{ month
             <h2 className="px-3 pt-3 text-sm font-medium">Hoá đơn hạ tầng tháng {fmtMonth(month)}</h2>
             {o.costs.length === 0 ? <p className="p-3 text-sm text-muted-foreground">Chưa nhập chi phí nào cho tháng này.</p> : (
               <table className="mt-2 w-full text-sm">
-                <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Loại</th><th className="px-3 py-2 font-medium">Nhà cung cấp</th><th className="px-3 py-2 text-right font-medium">Số tiền</th><th className="px-3 py-2 font-medium">Người nhập</th><th className="px-3 py-2" /></tr></thead>
+                <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Loại</th><th className="px-3 py-2 font-medium">Nhà cung cấp</th><th className="px-3 py-2 text-right font-medium">Số tiền</th><th className="px-3 py-2 font-medium">Người nhập</th><th className="px-3 py-2"><span className="sr-only">Thao tác</span></th></tr></thead>
                 <tbody>
                   {o.costs.map((c) => (
                     <tr key={c.id} className={cn('border-t', c.voidedAt && 'text-muted-foreground line-through')}>

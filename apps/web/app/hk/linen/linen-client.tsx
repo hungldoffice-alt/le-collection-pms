@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import type { LinenItem, LinenManifest } from '@/lib/api';
 import { ui } from '@/lib/ui';
@@ -36,9 +37,9 @@ export function DispatchForm({ propertyId, items, sisters = [] }: { propertyId: 
       </div>
       <input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú (không bắt buộc)" aria-label="Ghi chú (không bắt buộc)" />
       {err && <p className="text-sm text-destructive">{err}</p>}
-      <button className={ui.primary} disabled={busy || !lines.length || counterpart.trim().length < 2} onClick={() => start(async () => { const r = await dispatchLinen(propertyId, counterpart, lines, note, sister); setErr(r.error); if (!r.error) { setQty({}); setNote(''); } })}>
+      <GuardButton className={ui.primary} disabled={busy || counterpart.trim().length < 2} blocked={(!lines.length && 'Chưa có dòng nào để gửi.')} onClick={() => start(async () => { const r = await dispatchLinen(propertyId, counterpart, lines, note, sister); setErr(r.error); if (!r.error) { setQty({}); setNote(''); } })}>
         Ghi phiếu gửi ({lines.reduce((a, l) => a + l.sentQty, 0)} món)
-      </button>
+      </GuardButton>
     </div>
   );
 }

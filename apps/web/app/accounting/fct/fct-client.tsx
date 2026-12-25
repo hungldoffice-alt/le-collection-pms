@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { DateInput } from '@/components/pms/date-input';
@@ -32,7 +33,7 @@ export function AgentFctRow({ a }: { a: FctAgent }) {
       <td><input aria-label="TNDN %" className={`${ui.input} w-20`} inputMode="decimal" value={f.cit} disabled={!f.isForeign} onChange={(e) => setF({ ...f, cit: e.target.value })} /></td>
       <td><label className="inline-flex items-center gap-1"><input type="checkbox" checked={f.grossUp} disabled={!f.isForeign} onChange={(e) => setF({ ...f, grossUp: e.target.checked })} />Gộp thuế (gross-up)</label></td>
       <td className="text-right">
-        <button className={ui.small} disabled={busy || !dirty} onClick={() => go(() => setAgentFct(a.id, { isForeign: f.isForeign, fctVatBp: Math.round(Number(f.vat) * 100), fctCitBp: Math.round(Number(f.cit) * 100), fctGrossUp: f.grossUp }), 'Đã lưu')}>Lưu</button>
+        <GuardButton className={ui.small} disabled={busy} blocked={(!dirty && 'Chưa có thay đổi nào để lưu.')} onClick={() => go(() => setAgentFct(a.id, { isForeign: f.isForeign, fctVatBp: Math.round(Number(f.vat) * 100), fctCitBp: Math.round(Number(f.cit) * 100), fctGrossUp: f.grossUp }), 'Đã lưu')}>Lưu</GuardButton>
         {msg && <div className="text-xs text-muted-foreground">{msg}</div>}
       </td>
     </tr>
@@ -55,7 +56,7 @@ export function FctInvoiceForm({ agents, properties }: { agents: FctAgent[]; pro
         <label className="text-xs">Hoa hồng (VND)<input className={ui.input} inputMode="numeric" value={f.commission} onChange={(e) => setF({ ...f, commission: e.target.value.replace(/\D/g, '') })} /></label>
       </div>
       <div className="flex items-center gap-2">
-        <button className={ui.primary} disabled={busy || !f.invoiceNo.trim() || !f.invoiceDate || !f.commission} onClick={() => go(() => createFctInvoice({ ...f, invoiceNo: f.invoiceNo.trim() }), 'Đã ghi sổ hoá đơn và thuế nhà thầu', () => setF({ ...f, invoiceNo: '', commission: '' }))}>Ghi sổ</button>
+        <GuardButton className={ui.primary} disabled={busy} missing={[!f.invoiceNo.trim() && 'số hoá đơn', !f.invoiceDate && 'ngày hoá đơn', !f.commission && 'hoa hồng']} onClick={() => go(() => createFctInvoice({ ...f, invoiceNo: f.invoiceNo.trim() }), 'Đã ghi sổ hoá đơn và thuế nhà thầu', () => setF({ ...f, invoiceNo: '', commission: '' }))}>Ghi sổ</GuardButton>
         {msg && <span className="text-sm text-muted-foreground">{msg}</span>}
       </div>
     </div>

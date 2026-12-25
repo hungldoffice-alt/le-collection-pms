@@ -183,7 +183,7 @@ export default async function FreightPage(
           {pack.types.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
-                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Loại vỏ</th><th>Nhà cung cấp</th><th className="text-right">Ký quỹ / vỏ</th><th className="text-right">Đang giữ</th><th className="text-right">Đang trả</th><th className="text-right">Đã hoàn</th><th className="text-right">Bị từ chối</th><th className="text-right">Mất</th><th className="text-right">Ký quỹ còn</th><th>Giữ lâu nhất</th><th /></tr></thead>
+                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Loại vỏ</th><th>Nhà cung cấp</th><th className="text-right">Ký quỹ / vỏ</th><th className="text-right">Đang giữ</th><th className="text-right">Đang trả</th><th className="text-right">Đã hoàn</th><th className="text-right">Bị từ chối</th><th className="text-right">Mất</th><th className="text-right">Ký quỹ còn</th><th>Giữ lâu nhất</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
                 <tbody>{pack.types.map((t) => (
                   <tr key={t.typeId} className={cn('border-t border-border', t.overdue && 'bg-warning/5', !t.isActive && 'opacity-60')}>
                     <td className="py-1.5">{t.code}: {t.name} <span className="text-xs text-muted-foreground">({L(PACKAGING_KIND_LABEL, t.kind)})</span></td>

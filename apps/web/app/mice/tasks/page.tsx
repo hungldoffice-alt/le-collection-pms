@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
@@ -40,14 +41,13 @@ export default async function EventTasksPage(
       <PageHeader title="Việc sự kiện" description="Sinh từ BEO đã phát hành: dựng trước giờ bắt đầu, phần việc của bếp và kỹ thuật, dọn sau giờ kết thúc. Phát hành BEO mới thì việc chưa xong được thay." />
       <PropertyChips items={allowed} active={prop.id} href={(id) => `/mice/tasks?property=${id}`} />
       <LinkTabs active={dept ?? 'ALL'} items={[{ key: 'ALL', label: 'Tất cả', href: href({ dept: undefined }) }, ...(Object.keys(TASK_DEPT_LABEL) as TaskDept[]).map((d) => ({ key: d, label: TASK_DEPT_LABEL[d], href: href({ dept: d }) }))]} />
-      <form className="flex flex-wrap items-end gap-3" action="/mice/tasks">
+      <FilterForm className="flex flex-wrap items-end gap-3">
         <input type="hidden" name="property" value={prop.id} />
         {dept && <input type="hidden" name="dept" value={dept} />}
         <Field label="Từ ngày" htmlFor="tk-from"><DateInput id="tk-from" name="from" defaultValue={from} /></Field>
         <Field label="Đến ngày" htmlFor="tk-to"><DateInput id="tk-to" name="to" defaultValue={to} /></Field>
         <Field label="Trạng thái" htmlFor="tk-status"><NativeSelect id="tk-status" name="status" defaultValue={status}><option value="OPEN">Chưa xong</option><option value="ALL">Tất cả</option></NativeSelect></Field>
-        <Button type="submit" variant="outline">Xem</Button>
-      </form>
+      </FilterForm>
       {tasks.length ? <TaskList tasks={tasks} canDo={canDo} /> : <EmptyState title="Không có việc trong khoảng ngày này" description="Việc xuất hiện sau khi kinh doanh phát hành BEO cho sự kiện giữ chỗ hoặc đã chốt." />}
     </div>
   );

@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import { addDays, fmtDate } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -53,12 +54,11 @@ export default async function TransfersPage(
         actions={<a className={ui.small} href={`/transfers/fleet?property=${pid}`}>Đội xe, nhiên liệu</a>}
       />
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/transfers?property=${id}`} />}
-      <form action="/transfers" className="flex flex-wrap items-end gap-2">
+      <FilterForm className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="property" value={pid} />
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">Từ ngày<DateInput name="from" defaultValue={from} className={cn(ui.input, 'w-40')} /></label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">Đến ngày<DateInput name="to" defaultValue={to} className={cn(ui.input, 'w-40')} /></label>
-        <button className={ui.small}>Xem</button>
-      </form>
+      </FilterForm>
       {jobs.length === 0 ? <p className="text-sm text-muted-foreground">Không có chuyến trong khoảng ngày này.</p> : days.map((d) => (
         <section key={d} className="space-y-2">
           <h2 className="font-medium">{fmtDate(d)}</h2>

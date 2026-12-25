@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import { META_CHANNEL_LABEL, META_CHANNELS, META_COST_MODEL_LABEL, type MetaChannel, type MetaCostModel } from '@lc/shared';
@@ -34,11 +35,10 @@ export default async function MetaSearchPage(props0: { searchParams: Promise<{ f
         title="Quảng cáo meta-search"
         description="Đặt phòng được tính cho meta-search khi đường dẫn vào trang đặt phòng mang thẻ UTM của kênh (utm_source=google, utm_medium=cpc, chiến dịch có chữ hotel; hoặc utm_source=tripadvisor). Chi phí: tiền bấm nhập từ báo cáo của kênh (CPC), hoặc hoa hồng tính trên doanh thu phòng khi khách ở. Cột cuối so với hoa hồng OTA cùng kỳ."
       />
-      <form className="flex flex-wrap items-end gap-2 text-sm">
+      <FilterForm className="flex flex-wrap items-end gap-2 text-sm">
         <label className="block text-xs">Khách đến từ<DateInput name="from" defaultValue={from} className={cn(ui.input, 'w-32')} /></label>
         <label className="block text-xs">đến<DateInput name="to" defaultValue={to} className={cn(ui.input, 'w-32')} /></label>
-        <button className={ui.ghost}>Xem</button>
-      </form>
+      </FilterForm>
       <section className="space-y-2">
         <h2 className="font-medium">Hiệu quả theo kênh</h2>
         {rep.rows.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có đặt phòng, chi phí hay cài đặt meta-search trong kỳ.</p> : (

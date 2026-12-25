@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
@@ -59,7 +60,7 @@ export function SampleForm({ pid, date, meal, outletId }: { pid: string; date: s
       <div className="flex flex-wrap gap-2">
         <input className={cn(ui.input, 'w-44')} placeholder="Món lưu mẫu" value={dish} onChange={(e) => setDish(e.target.value)} aria-label="Món lưu mẫu" />
         <input className={cn(ui.input, 'w-24')} inputMode="decimal" placeholder="Tủ °C" value={temp} onChange={(e) => setTemp(e.target.value.replace(/[^\d.-]/g, ''))} aria-label="Nhiệt độ tủ lưu mẫu" />
-        <button className={ui.small} disabled={busy || dish.trim().length < 2} onClick={() => go(() => addSample(pid, { logDate: date, meal, outletId, dishName: dish, storageTempC: temp === '' ? undefined : Number(temp) }), 'Đã ghi mẫu (lưu tối thiểu 24 giờ)', () => setDish(''))}>Lưu mẫu</button>
+        <GuardButton className={ui.small} disabled={busy} missing={[dish.trim().length < 2 && 'tên món (ít nhất 2 ký tự)']} onClick={() => go(() => addSample(pid, { logDate: date, meal, outletId, dishName: dish, storageTempC: temp === '' ? undefined : Number(temp) }), 'Đã ghi mẫu (lưu tối thiểu 24 giờ)', () => setDish(''))}>Lưu mẫu</GuardButton>
       </div>
       {node}
     </div>
@@ -78,7 +79,7 @@ export function AckForm({ pid, id }: { pid: string; id: string }) {
     <div className="space-y-1">
       <div className="flex gap-2">
         <input className={cn(ui.input, 'w-56')} placeholder="Đã xử lý thế nào" value={note} onChange={(e) => setNote(e.target.value)} aria-label="Cách xử lý" />
-        <button className={ui.small} disabled={busy || note.trim().length < 5} onClick={() => go(() => ackAlert(pid, id, note), 'Đã xử lý cảnh báo')}>Xử lý</button>
+        <GuardButton className={ui.small} disabled={busy} missing={[note.trim().length < 5 && 'ghi chú (ít nhất 5 ký tự)']} onClick={() => go(() => ackAlert(pid, id, note), 'Đã xử lý cảnh báo')}>Xử lý</GuardButton>
       </div>
       {node}
     </div>

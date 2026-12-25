@@ -1,3 +1,4 @@
+import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { fmtDateTime, type TariffWindow } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -19,24 +20,23 @@ const DAY = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
 /** Phase 103: điện theo khung giá (công tơ 3 giá) và mẻ giặt / đóng chai chạy giờ cao điểm */
 export default async function EnergyPage(
-  props0: { searchParams: Promise<{ p?: string; from?: string; to?: string }> }
+  props0: { searchParams: Promise<{ p?: string; property?: string; from?: string; to?: string }> }
 ) {
   const searchParams = await props0.searchParams;
   const [me, props] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties').catch(() => [] as Property[])]);
   const mine = props.filter((p) => hasPermAt(me, 'IV.PRODUCTION', p.id) || me.roles.some((r) => r.role === 'ACCOUNTANT' && (r.propertyId === null || r.propertyId === p.id)));
   if (!mine.length) return <EmptyState title="Chỉ xưởng, kho, kế toán và quản lý xem điện theo khung giờ" />;
-  const pid = mine.find((p) => p.id === searchParams.p)?.id ?? mine[0].id;
+  const pid = mine.find((p) => p.id === (searchParams.property ?? searchParams.p))?.id ?? mine[0].id;
   const qs = new URLSearchParams({ ...(searchParams.from ? { from: searchParams.from } : {}), ...(searchParams.to ? { to: searchParams.to } : {}) });
   const t = await api<Tou>(`/properties/${pid}/energy-tou?${qs}`);
   return (
     <div className="max-w-5xl space-y-6">
       <PageHeader title="Điện theo khung giờ" description={`Cao điểm ${t.config.peak.map(([a, b]) => `${hm(a)}-${hm(b)}`).join(', ')} (${t.config.peakDays.map((d) => DAY[d]).join(', ')}), thấp điểm ${t.config.offPeak.map(([a, b]) => `${hm(a)}-${hm(b)}`).join(', ')}, còn lại bình thường. Mẻ giặt, đóng chai chạy giờ cao điểm mà không có lý do khẩn sẽ báo trưởng xưởng.`} />
-      <form className="flex flex-wrap items-center gap-2 text-sm">
-        <select name="p" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
+        <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
         <DateInput aria-label="Từ ngày" name="from" defaultValue={t.from} className="w-32 rounded-md border border-border px-2 py-1" />
         <DateInput aria-label="Đến ngày" name="to" defaultValue={t.to} className="w-32 rounded-md border border-border px-2 py-1" />
-        <button className={ui.small}>Xem</button>
-      </form>
+      </FilterForm>
       <section className="space-y-2">
         <h2 className="font-medium">Điện tiêu thụ theo biểu giá (công tơ 3 giá)</h2>
         <div className="grid gap-3 sm:grid-cols-3">

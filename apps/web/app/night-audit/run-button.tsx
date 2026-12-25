@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useConfirm } from '@/components/pms/confirm';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -66,9 +67,9 @@ export function RunAuditButton({ propertyId, businessDate, ready, pendingArrival
         </label>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <Button disabled={busy || !ready || !ack} onClick={() => run(false)}>Chốt ngày</Button>
+        <GuardButton as={Button} disabled={busy} blocked={!ready ? 'Còn khách đến chưa nhận hoặc khách đi chưa trả. Xử lý hết danh sách tồn ở trên rồi mới chốt ngày.' : !ack && 'Tích ô đã xem cảnh báo trước khi chốt ngày.'} onClick={() => run(false)}>Chốt ngày</GuardButton>
         {pendingArrivals > 0 && (
-          <Button variant="outline" disabled={busy || !ack} onClick={() => run(true)}>Chốt ngày, đánh {pendingArrivals} khách không đến là no-show</Button>
+          <GuardButton as={Button} variant="outline" disabled={busy} blocked={!ack && 'Tích ô đã xem cảnh báo trước khi chốt ngày.'} onClick={() => run(true)}>Chốt ngày, đánh {pendingArrivals} khách không đến là no-show</GuardButton>
         )}
         {err && <span className="text-sm text-destructive">{err}</span>}
       </div>

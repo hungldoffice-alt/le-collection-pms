@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { useConfirm } from '@/components/pms/confirm';
 import { MoneyInput } from '@/components/ui/input';
@@ -39,7 +40,7 @@ export function CostForm({ month }: { month: string }) {
       <input className={ui.input} placeholder="Nhà cung cấp (VD: Bizfly Cloud)" value={f.vendor} onChange={(e) => setF({ ...f, vendor: e.target.value })} aria-label="Nhà cung cấp" />
       <div className="w-full"><MoneyInput className={ui.input} placeholder="Số tiền" value={f.amount} onValueChange={(v) => setF({ ...f, amount: v })} aria-label="Số tiền" /></div>
       <input className={ui.input} placeholder="Ghi chú, số hoá đơn (tuỳ chọn)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} aria-label="Ghi chú" />
-      <button className={cn(ui.primary, 'w-full')} disabled={busy || f.vendor.trim().length < 2 || !f.amount || f.amount === '0'} onClick={() => go(() => addCost({ month, category: f.category, vendor: f.vendor.trim(), amount: f.amount, note: f.note.trim() || undefined }), () => 'Đã ghi chi phí', () => setF(empty))}>Ghi chi phí</button>
+      <GuardButton className={cn(ui.primary, 'w-full')} disabled={busy || f.amount === '0'} missing={[f.vendor.trim().length < 2 && 'nhà cung cấp (ít nhất 2 ký tự)', !f.amount && 'số tiền']} onClick={() => go(() => addCost({ month, category: f.category, vendor: f.vendor.trim(), amount: f.amount, note: f.note.trim() || undefined }), () => 'Đã ghi chi phí', () => setF(empty))}>Ghi chi phí</GuardButton>
       <p className="text-2xs text-muted-foreground">Lưu trữ và sao lưu chia cho cơ sở theo dung lượng tệp; máy chủ, cơ sở dữ liệu, mạng chia theo số phòng. Không sửa được; nhập nhầm thì huỷ có lý do.</p>
       {note}
     </div>
@@ -61,7 +62,7 @@ export function SnapshotButton({ month, total }: { month: string; total: string 
   const { busy, go, note } = useRun();
   return (
     <span className="inline-flex flex-col items-start gap-1">
-      <button className={ui.ghost} disabled={busy || total === '0'} onClick={() => go(() => snapshotMonth(month), () => `Đã chốt số tháng ${month.slice(5)}/${month.slice(0, 4)}`)}>Chốt số tháng này</button>
+      <GuardButton className={ui.ghost} disabled={busy} missing={[total === '0' && 'tổng tiền hợp lệ']} onClick={() => go(() => snapshotMonth(month), () => `Đã chốt số tháng ${month.slice(5)}/${month.slice(0, 4)}`)}>Chốt số tháng này</GuardButton>
       {note}
     </span>
   );

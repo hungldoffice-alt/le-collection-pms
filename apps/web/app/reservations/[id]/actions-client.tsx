@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { codeLabel } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import { useCheckIn } from '@/components/pms/check-in';
@@ -251,7 +252,7 @@ function EditForm({ r, sources, segments, pending, onSave }: { r: ReservationOve
         <label className="sm:col-span-2">Yêu cầu đặc biệt<input className={ui.input} value={f.specialRequest} onChange={(e) => setF({ ...f, specialRequest: e.target.value })} /></label>
         <label className="sm:col-span-2">Ghi chú nội bộ<textarea className={cn(ui.input, 'h-20 py-2')} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
       </div>
-      <DialogFooter><button className={ui.primary} disabled={pending || g.fullName.trim().length < 2} onClick={save}>Lưu</button></DialogFooter>
+      <DialogFooter><GuardButton className={ui.primary} disabled={pending} missing={[g.fullName.trim().length < 2 && 'họ tên (ít nhất 2 ký tự)']} onClick={save}>Lưu</GuardButton></DialogFooter>
     </>
   );
 }
@@ -318,7 +319,7 @@ function MoveForm({ r, pending, onSave }: { r: ReservationOverview; pending: boo
           <p className="text-warning">Phòng này chưa sạch. Khách đang ở chỉ được chuyển vào phòng sạch: chọn phòng khác hoặc nhờ quản lý ca.</p>
         ))}
       </div>
-      <DialogFooter><button className={ui.primary} disabled={pending || !roomId || !rr || (dirtyPick && (!can('FO.CHECKIN.DIRTY') || dirtyReason.trim().length < 5))} onClick={() => onSave({ reservationRoomId: rr, roomId, ratePerNight: rate || undefined, reason: reason || undefined, dirtyReason: dirtyPick ? dirtyReason.trim() : undefined })}>Đổi phòng</button></DialogFooter>
+      <DialogFooter><GuardButton className={ui.primary} disabled={pending || !rr || (dirtyPick && (!can('FO.CHECKIN.DIRTY') || dirtyReason.trim().length < 5))} missing={[!roomId && 'phòng']} onClick={() => onSave({ reservationRoomId: rr, roomId, ratePerNight: rate || undefined, reason: reason || undefined, dirtyReason: dirtyPick ? dirtyReason.trim() : undefined })}>Đổi phòng</GuardButton></DialogFooter>
     </>
   );
 }
@@ -338,7 +339,7 @@ function DatesForm({ r, pending, onSave }: { r: ReservationOverview; pending: bo
         <label>Ngày đến<DateInput className={ui.input} value={ci} min={bd} disabled={inHouse} onChange={(e) => { setCi(e.target.value); if (co <= e.target.value) setCo(addDays(e.target.value, 1)); }} /></label>
         <label>Ngày đi<DateInput className={ui.input} value={co} min={inHouse ? (bd > ci ? bd : addDays(ci, 1)) : addDays(ci, 1)} onChange={(e) => setCo(e.target.value)} /></label>
       </div>
-      <DialogFooter><button className={ui.primary} disabled={pending || co <= ci || (ci === r.checkIn && co === r.checkOut)} onClick={() => onSave(ci, co)}>Lưu ngày mới</button></DialogFooter>
+      <DialogFooter><GuardButton className={ui.primary} disabled={pending || (ci === r.checkIn && co === r.checkOut)} blocked={(co <= ci && 'Ngày đi phải sau ngày đến.')} onClick={() => onSave(ci, co)}>Lưu ngày mới</GuardButton></DialogFooter>
     </>
   );
 }
@@ -354,7 +355,7 @@ function RateForm({ r, pending, onSave }: { r: ReservationOverview; pending: boo
         {r.rooms.length > 1 && <label>Phòng<select className={ui.input} value={rr} onChange={(e) => { setRr(e.target.value); setRate(r.rooms.find((x) => x.id === e.target.value)?.ratePerNight ?? ''); }}>{r.rooms.map((x) => <option key={x.id} value={x.id}>{x.number}</option>)}</select></label>}
         <label>Giá mỗi đêm (VND, đã gồm phí và VAT)<input inputMode="numeric" className={ui.input} value={groupDigits(rate)} onChange={(e) => setRate(e.target.value.replace(/\D/g, ''))} /></label>
       </div>
-      <DialogFooter><button className={ui.primary} disabled={pending || !rate || rate === cur?.ratePerNight} onClick={() => onSave(rr, rate)}>Lưu giá</button></DialogFooter>
+      <DialogFooter><GuardButton className={ui.primary} disabled={pending || rate === cur?.ratePerNight} missing={[!rate && 'giá']} onClick={() => onSave(rr, rate)}>Lưu giá</GuardButton></DialogFooter>
     </>
   );
 }
@@ -407,7 +408,7 @@ function OptionForm({ r, pending, onSave }: { r: ReservationOverview; pending: b
       <label className="text-xs text-muted-foreground">Lý do chờ<input className={ui.input} list="tentative-reasons" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} /></label>
       <datalist id="tentative-reasons">{TENTATIVE_REASONS.map((x) => <option key={x} value={x} />)}</datalist>
       {!ok && <p className="text-xs text-destructive">Hạn giữ phải sau bây giờ và không muộn hơn 23:59 ngày đến.</p>}
-      <DialogFooter><button className={ui.primary} disabled={pending || !ok} onClick={() => onSave(fromVnInput(v), reason.trim() || undefined)}>Lưu hạn giữ chỗ</button></DialogFooter>
+      <DialogFooter><GuardButton className={ui.primary} disabled={pending} missing={[!ok]} onClick={() => onSave(fromVnInput(v), reason.trim() || undefined)}>Lưu hạn giữ chỗ</GuardButton></DialogFooter>
     </>
   );
 }
@@ -530,7 +531,7 @@ function CheckOutForm({ r, pending, onSave, onCharge, onOpenFolio, openIncidents
           </div>
         ))}
       </div>
-      <DialogFooter><button className={ui.primary} disabled={pending || !ok || !nightsOk || (openIncidents > 0 && !ack)} onClick={() => onSave(rows.map(({ reference, ...x }) => (reference ? { ...x, reference } : x)), openIncidents > 0 && ack, nights.length > 0 ? reason.trim() : undefined)}>{rows.length ? 'Thu tiền và trả phòng' : 'Trả phòng'}</button></DialogFooter>
+      <DialogFooter><GuardButton className={ui.primary} disabled={pending || !nightsOk || (openIncidents > 0 && !ack)} missing={[!ok]} onClick={() => onSave(rows.map(({ reference, ...x }) => (reference ? { ...x, reference } : x)), openIncidents > 0 && ack, nights.length > 0 ? reason.trim() : undefined)}>{rows.length ? 'Thu tiền và trả phòng' : 'Trả phòng'}</GuardButton></DialogFooter>
     </>
   );
 }
@@ -559,7 +560,7 @@ function CopyForm({ r, pending, onSave }: { r: ReservationOverview; pending: boo
         <label>Ngày đến<DateInput className={ui.input} value={ci} min={bd} onChange={(e) => { setCi(e.target.value); if (co <= e.target.value) setCo(addDays(e.target.value, 1)); }} /></label>
         <label>Ngày đi<DateInput className={ui.input} value={co} min={addDays(ci, 1)} onChange={(e) => setCo(e.target.value)} /></label>
       </div>
-      <DialogFooter><button className={ui.primary} disabled={pending || co <= ci || ci < bd} onClick={() => onSave(ci, co)}>Tạo bản sao</button></DialogFooter>
+      <DialogFooter><GuardButton className={ui.primary} disabled={pending || ci < bd} blocked={(co <= ci && 'Ngày đi phải sau ngày đến.')} onClick={() => onSave(ci, co)}>Tạo bản sao</GuardButton></DialogFooter>
     </>
   );
 }
@@ -602,7 +603,7 @@ function ShareForm({ r, pending, onSave }: { r: ReservationOverview; pending: bo
         {r.rooms.length > 1 && <label>Phòng<select className={ui.input} value={roomId} onChange={(e) => setRoomId(e.target.value)}>{r.rooms.map((x) => <option key={x.id} value={x.roomId}>{x.number}</option>)}</select></label>}
         <label className="flex items-center gap-2 text-sm text-foreground sm:col-span-2"><input type="checkbox" className="size-5" checked={own} onChange={(e) => setOwn(e.target.checked)} />Mở folio riêng cho khách này</label>
       </div>
-      <DialogFooter><button className={ui.primary} disabled={pending || name.trim().length < 2} onClick={() => onSave({ fullName: name.trim(), nationality: nat || undefined, roomId: roomId || undefined, ownFolio: own })}>Thêm khách</button></DialogFooter>
+      <DialogFooter><GuardButton className={ui.primary} disabled={pending} missing={[name.trim().length < 2 && 'tên (ít nhất 2 ký tự)']} onClick={() => onSave({ fullName: name.trim(), nationality: nat || undefined, roomId: roomId || undefined, ownFolio: own })}>Thêm khách</GuardButton></DialogFooter>
     </>
   );
 }
@@ -649,7 +650,7 @@ function WalkForm({ id, pending, onSave }: { id: string; pending: boolean; onSav
         <label className="text-xs text-muted-foreground">Lý do bỏ qua {skipped.map((o) => o.name).join(', ')} (còn phòng, xếp trước)<input className={ui.input} value={f.skipReason} onChange={(e) => setF({ ...f, skipReason: e.target.value })} placeholder="Ít nhất 10 ký tự, vd khách muốn gần bến tàu" /></label>
       )}
       <label className="text-xs text-muted-foreground">Chi phí đền bù (VND, nếu có)<input className={ui.input} inputMode="numeric" value={f.compensation} onChange={(e) => setF({ ...f, compensation: e.target.value.replace(/\D/g, '') })} /></label>
-      <DialogFooter><button className={ui.danger} disabled={pending || !ok} onClick={() => onSave({ ...(f.dest ? { destinationPropertyId: f.dest } : {}), destination: f.destination.trim(), reason: f.reason.trim(), compensation: f.compensation || undefined, ...(skipped.length ? { skipReason: f.skipReason.trim() } : {}) })}>Chuyển khách</button></DialogFooter>
+      <DialogFooter><GuardButton className={ui.danger} disabled={pending} missing={[!ok]} onClick={() => onSave({ ...(f.dest ? { destinationPropertyId: f.dest } : {}), destination: f.destination.trim(), reason: f.reason.trim(), compensation: f.compensation || undefined, ...(skipped.length ? { skipReason: f.skipReason.trim() } : {}) })}>Chuyển khách</GuardButton></DialogFooter>
     </>
   );
 }

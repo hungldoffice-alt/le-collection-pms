@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { ui } from '@/lib/ui';
@@ -41,7 +42,7 @@ export function OrganizationDialog({ org }: { org?: Organization }) {
           {org && <label className="flex items-center gap-2"><input type="checkbox" checked={f.isActive} onChange={set('isActive')} />Đang dùng</label>}
         </div>
         {note}
-        <DialogFooter><button className={ui.primary} disabled={pending || f.code.length < 2 || f.name.trim().length < 3 || !/^\d{10}(-\d{3})?$/.test(f.taxCode) || f.address.trim().length < 5} onClick={save}>Lưu</button></DialogFooter>
+        <DialogFooter><GuardButton className={ui.primary} disabled={pending || !/^\d{10}(-\d{3})?$/.test(f.taxCode)} missing={[f.code.length < 2 && 'mã (ít nhất 2 ký tự)', f.name.trim().length < 3 && 'tên (ít nhất 3 ký tự)', f.address.trim().length < 5 && 'địa chỉ (ít nhất 5 ký tự)']} onClick={save}>Lưu</GuardButton></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -60,7 +61,7 @@ export function AssignOrganization({ propertyId, current, orgs }: { propertyId: 
       </select>
       {to !== (current ?? '') && <>
         <input className={ui.input + ' w-56'} placeholder="Lý do (hợp đồng, quyết định)" aria-label="Lý do (hợp đồng, quyết định)" value={reason} onChange={(e) => setReason(e.target.value)} />
-        <button className={ui.small} disabled={pending || reason.trim().length < 5} onClick={() => go(() => assignOrganization(propertyId, to || null, reason.trim()), () => setReason(''))}>Đổi pháp nhân</button>
+        <GuardButton className={ui.small} disabled={pending} missing={[reason.trim().length < 5 && 'lý do (ít nhất 5 ký tự)']} onClick={() => go(() => assignOrganization(propertyId, to || null, reason.trim()), () => setReason(''))}>Đổi pháp nhân</GuardButton>
       </>}
       {note}
     </div>

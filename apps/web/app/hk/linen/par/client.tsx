@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { MoneyInput } from '@/components/ui/input';
 import { ui } from '@/lib/ui';
@@ -29,7 +30,7 @@ export function ParItemRow({ item }: { item: Item }) {
       <td><div className="w-32"><MoneyInput aria-label="Đơn giá" value={v.unitCost} onValueChange={(x) => setV({ ...v, unitCost: x })} /></div></td>
       <td><input aria-label="Số lần giặt dự kiến" inputMode="numeric" className={cn(ui.input, 'w-20')} value={v.life} onChange={(e) => setV({ ...v, life: digits(e.target.value) })} /></td>
       <td>
-        <button className={ui.small} disabled={busy || !valid} onClick={() => go(() => saveLinenPar({ code: item.code, name: item.name, perRoomQty: Number(v.perRoomQty), parPct: Math.round(turns * 100), unitCost: v.unitCost || null, expectedLifeCycles: v.life ? Number(v.life) : null }))}>Lưu</button>
+        <GuardButton className={ui.small} disabled={busy} missing={[!valid]} onClick={() => go(() => saveLinenPar({ code: item.code, name: item.name, perRoomQty: Number(v.perRoomQty), parPct: Math.round(turns * 100), unitCost: v.unitCost || null, expectedLifeCycles: v.life ? Number(v.life) : null }))}>Lưu</GuardButton>
         {err && <div className="text-xs text-destructive">{err}</div>}
       </td>
     </tr>
@@ -106,7 +107,7 @@ export function StockForm({ propertyId, items, canWriteOff }: { propertyId: stri
         <label className="block min-w-64 flex-1 text-xs">{needReason ? 'Lý do (ít nhất 10 ký tự)' : 'Ghi chú (không bắt buộc)'}
           <input className={ui.input} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
         </label>
-        <button className={ui.primary} disabled={busy || !ok} onClick={submit}>{mode === 'in' ? 'Ghi nhập' : mode === 'count' ? 'Ghi kết quả đếm' : 'Ghi hỏng, mất'}</button>
+        <GuardButton className={ui.primary} disabled={busy} missing={[!ok]} onClick={submit}>{mode === 'in' ? 'Ghi nhập' : mode === 'count' ? 'Ghi kết quả đếm' : 'Ghi hỏng, mất'}</GuardButton>
       </div>
       {mode === 'count' && <p className="text-xs text-muted-foreground">Đếm cả đồ trên giường, trong tủ tầng và kho. Chênh lệch so với sổ được ghi thành một dòng điều chỉnh có lý do.</p>}
       {mode === 'off' && <p className="text-xs text-muted-foreground">Giá trị hao hụt tính theo đơn giá hiện tại và cộng vào chi phí đồ vải trên phòng có khách của cơ sở này.</p>}

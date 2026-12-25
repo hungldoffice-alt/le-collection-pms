@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { useConfirm } from '@/components/pms/confirm';
 import { ui } from '@/lib/ui';
@@ -51,7 +52,7 @@ export function NewKey() {
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-xs">Tên đối tác / mục đích<input className={cn(ui.input, 'w-56')} value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></label>
         <label className="text-xs">Tài khoản dịch vụ (không dùng tài khoản quản trị)<input className={cn(ui.input, 'w-48')} value={v.username} onChange={(e) => setV({ ...v, username: e.target.value.trim() })} /></label>
-        <button className={ui.primary} disabled={busy || v.name.length < 3 || v.username.length < 3} onClick={() => go(async () => { const r = await createKey(v.name, v.username); if (r.data) setKey(r.data.key); return r; }, () => 'Đã tạo khoá')}>Tạo khoá</button>
+        <GuardButton className={ui.primary} disabled={busy} missing={[v.name.length < 3 && 'tên (ít nhất 3 ký tự)', v.username.length < 3 && 'tên đăng nhập (ít nhất 3 ký tự)']} onClick={() => go(async () => { const r = await createKey(v.name, v.username); if (r.data) setKey(r.data.key); return r; }, () => 'Đã tạo khoá')}>Tạo khoá</GuardButton>
         <Msg m={msg} />
       </div>
       {key && <ShowKey k={key} />}

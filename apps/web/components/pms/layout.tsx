@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { PageDescription } from './page-description';
 import { PageHelpButton } from './page-help';
 
 /**
@@ -14,7 +15,7 @@ export function PageHeader({ title, description, actions, meta, className, mobil
           <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">{title}</h1>
           <PageHelpButton />
         </div>
-        {description && <p className="max-w-prose text-sm text-muted-foreground">{description}</p>}
+        {description && <PageDescription>{description}</PageDescription>}
       </div>
       {actions && <div className="hidden flex-wrap items-center gap-2 sm:flex">{actions}</div>}
       {mobileAction && <div className="shrink-0 self-start sm:hidden">{mobileAction}</div>}
@@ -34,10 +35,14 @@ export function ActionBar({ children, className }: { children: React.ReactNode; 
   );
 }
 
+/** Ô số bằng 0 ("0", "0 ₫", "0%", "–"): cả dải ô đều bằng 0 thì ẩn trên điện thoại để dữ liệu lên trước (globals.css .lc-stat). */
+const isZero = (v: React.ReactNode) => (typeof v === 'string' || typeof v === 'number') && /^[\s0.,₫đ%–-]*$/.test(String(v));
+
 /** Chỉ số tổng quan: số lớn, nhãn nhỏ, chênh lệch so với kỳ trước (nếu có). */
+/** Trên điện thoại, hàng chỉ gồm các ô số tự thành một dải cuộn ngang (globals.css .lc-stat). */
 export function Stat({ label, value, sub, tone, className }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: 'up' | 'down'; className?: string }) {
   return (
-    <div className={cn('rounded-xl border bg-card p-4', className)}>
+    <div className={cn('lc-stat rounded-xl border bg-card p-4', className)} data-zero={isZero(value) || undefined}>
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className="mt-1 break-words text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">{value}</div>
       {sub && <div className={cn('mt-0.5 text-xs', tone === 'up' ? 'text-success' : tone === 'down' ? 'text-destructive' : 'text-muted-foreground')}>{sub}</div>}

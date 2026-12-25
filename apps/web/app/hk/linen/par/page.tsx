@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import { fmtDate, fmtDateTime, hasRooms, parLabel, LINEN_MOVE_LABEL, LINEN_STATE_LABEL } from '@lc/shared';
@@ -150,12 +151,11 @@ export default async function LinenParPage(
       <section className="space-y-2">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="font-semibold">Vòng đời đồ vải gửi giặt, {fmtDate(life.from)} – {fmtDate(life.to)}</h2>
-          <form className="flex flex-wrap items-center gap-2 text-sm" action="/hk/linen/par">
+          <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
             <input type="hidden" name="property" value={pid} />
             <DateInput name="from" defaultValue={from} className={cn(ui.input, 'w-36')} aria-label="Từ ngày" />
             <DateInput name="to" defaultValue={to} className={cn(ui.input, 'w-36')} aria-label="Đến ngày" />
-            <button className={ui.small}>Xem</button>
-          </form>
+          </FilterForm>
         </div>
         <p className="text-sm text-muted-foreground">
           {life.occupiedRooms} đêm phòng có khách · hao hụt {vnd(life.totalWriteOff)} ₫{life.costPerOccupiedRoom !== null && <> · <b>{vnd(life.costPerOccupiedRoom)} ₫ mỗi phòng có khách</b></>}
@@ -189,7 +189,7 @@ export default async function LinenParPage(
           <h2 className="font-semibold">Định mức từng loại</h2>
           <p className="text-sm text-muted-foreground">Số cái mỗi phòng cho một lượt thay (0 là không theo dõi), định mức theo lượt (mặc định 3), đơn giá để tính hao hụt, số lần giặt dự kiến để báo sắp hết tuổi thọ.</p>
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Loại</th><th>Cái/phòng</th><th>Lượt</th><th>Đơn giá</th><th>Lần giặt</th><th /></tr></thead>
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Loại</th><th>Cái/phòng</th><th>Lượt</th><th>Đơn giá</th><th>Lần giặt</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>{ov.items.map((x) => <ParItemRow key={x.item.id} item={x.item} />)}</tbody>
           </table>
         </section>

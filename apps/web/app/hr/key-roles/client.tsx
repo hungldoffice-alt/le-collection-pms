@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { fmtDate, KEY_ROLE_CHAIN_OK, KEY_ROLE_LABEL, KEY_ROLES, type KeyRole } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
@@ -51,7 +52,7 @@ export function AssignForm({ properties, chainEditable, candidates, today }: { p
       </div>
       {effRole === 'NIGHT_AUDITOR' && <p className="text-xs text-muted-foreground">Kiểm toán đêm chỉ chọn được người đang có chứng chỉ kiểm toán đêm còn hiệu lực.</p>}
       {kind === 'BACKUP' && <p className="text-xs text-muted-foreground">Người dự phòng phải có số chứng nhận hoặc biên bản đào tạo và ngày cấp.</p>}
-      <button className={ui.primary} disabled={busy || !ready} onClick={() => go(() => assignKeyRole({ propertyId: pid === '*' ? null : pid, roleCode: effRole, employeeId: emp, kind, certificationRef: cert.trim() || undefined, certifiedOn: certOn || undefined, validUntil: until || undefined, note: note.trim() || undefined }), 'Đã phân công', () => { setEmp(''); setCert(''); setCertOn(''); setUntil(''); setNote(''); })}>Phân công</button>
+      <GuardButton className={ui.primary} disabled={busy} missing={[!ready]} onClick={() => go(() => assignKeyRole({ propertyId: pid === '*' ? null : pid, roleCode: effRole, employeeId: emp, kind, certificationRef: cert.trim() || undefined, certifiedOn: certOn || undefined, validUntil: until || undefined, note: note.trim() || undefined }), 'Đã phân công', () => { setEmp(''); setCert(''); setCertOn(''); setUntil(''); setNote(''); })}>Phân công</GuardButton>
       {node}
     </div>
   );
@@ -66,10 +67,10 @@ export function RevokeKeyRole({ id, who }: { id: string; who: string }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       <input className={cn(ui.input, 'h-7 w-48 text-xs')} placeholder="Lý do (ít nhất 5 ký tự)" aria-label="Lý do (ít nhất 5 ký tự)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autoFocus />
-      <button className={cn(ui.small, 'h-7 text-xs')} disabled={busy || reason.trim().length < 5} onClick={async () => {
+      <GuardButton className={cn(ui.small, 'h-7 text-xs')} disabled={busy} missing={[reason.trim().length < 5 && 'lý do (ít nhất 5 ký tự)']} onClick={async () => {
         if (!(await ask({ action: 'hr.keyrole_revoke', subject: who }))) return;
         go(() => revokeKeyRole(id, reason.trim()), 'Đã thu hồi');
-      }}>Xác nhận</button>
+      }}>Xác nhận</GuardButton>
       <button className={cn(ui.ghost, 'h-7 text-xs')} onClick={() => setOpen(false)}>Bỏ</button>
       {node}
     </span>
@@ -111,10 +112,10 @@ export function ActingForm({ properties, isAdmin, options, today }: { properties
         <label className="block flex-1">Lý do (ít nhất 10 ký tự)<input className={cn(ui.input, 'mt-1 block w-full')} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="Kế toán trưởng nghỉ phép, kiểm toán đêm ốm…" /></label>
       </div>
       <p className="text-xs text-muted-foreground">Tối đa {options.maxDays} ngày. Chức danh có vai trò quản lý hoặc quyền giao quyền thay chỉ quản trị hệ thống giao. Người nhận dùng được quyền ngay khi tới giờ bắt đầu và mất quyền khi hết hạn.</p>
-      <button className={ui.primary} disabled={busy || !ready} onClick={async () => {
+      <GuardButton className={ui.primary} disabled={busy} missing={[!ready]} onClick={async () => {
         if (!(await ask({ action: 'hr.acting_grant', subject: `${userName} thay ${posName}`, details: [`Từ ${t1} ${fmtDate(d1)} đến ${t2} ${fmtDate(d2)}`] }))) return;
         go(() => grantActing({ propertyId: pid === '*' ? null : pid, positionId: pos, delegateUserId: user, startsAt: vnIso(d1, t1), endsAt: vnIso(d2, t2), reason: reason.trim(), keyRole: keyRole || undefined, forUsername: forUser || undefined }), 'Đã giao quyền thay', () => { setPos(''); setUser(''); setForUser(''); setKeyRole(''); setD2(''); setReason(''); });
-      }}>Giao quyền thay</button>
+      }}>Giao quyền thay</GuardButton>
       {node}
     </div>
   );
@@ -129,10 +130,10 @@ export function RevokeActing({ id, who }: { id: string; who: string }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       <input className={cn(ui.input, 'h-7 w-48 text-xs')} placeholder="Lý do (ít nhất 5 ký tự)" aria-label="Lý do (ít nhất 5 ký tự)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autoFocus />
-      <button className={cn(ui.small, 'h-7 text-xs')} disabled={busy || reason.trim().length < 5} onClick={async () => {
+      <GuardButton className={cn(ui.small, 'h-7 text-xs')} disabled={busy} missing={[reason.trim().length < 5 && 'lý do (ít nhất 5 ký tự)']} onClick={async () => {
         if (!(await ask({ action: 'hr.acting_revoke', subject: who }))) return;
         go(() => revokeActing(id, reason.trim()), 'Đã thu hồi');
-      }}>Xác nhận</button>
+      }}>Xác nhận</GuardButton>
       <button className={cn(ui.ghost, 'h-7 text-xs')} onClick={() => setOpen(false)}>Bỏ</button>
       {node}
     </span>

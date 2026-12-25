@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import { DateInput } from '@/components/pms/date-input';
 import Link from 'next/link';
 import type { StockCard } from '@/lib/api';
@@ -25,13 +26,12 @@ export default async function StockCardPage(
     <div className="space-y-4">
       <Link href={`/inventory?warehouse=${sp.warehouse}`} className="text-sm text-muted-foreground hover:text-foreground">← Tồn kho</Link>
       <PageHeader title={`Thẻ kho: ${c.item.name}`} description={`${c.item.code} · ${c.warehouse.name} (${c.warehouse.code}) · đơn vị ${c.item.unit}`} />
-      <form className="flex flex-wrap items-end gap-2 text-sm">
+      <FilterForm className="flex flex-wrap items-end gap-2 text-sm">
         <input type="hidden" name="warehouse" value={sp.warehouse} />
         <input type="hidden" name="item" value={sp.item} />
         <label className="space-y-1">Từ ngày<DateInput name="from" defaultValue={from} className="block h-11 rounded-md border px-2" /></label>
         <label className="space-y-1">Đến ngày<DateInput name="to" defaultValue={to} className="block h-11 rounded-md border px-2" /></label>
-        <button className="h-11 rounded-md border px-3">Xem</button>
-      </form>
+      </FilterForm>
       <Table>
         <TableHeader><TableRow><TableHead>Ngày</TableHead><TableHead>Phiếu</TableHead><TableHead>Diễn giải</TableHead><TableHead className="text-right">Nhập</TableHead><TableHead className="text-right">Xuất</TableHead><TableHead className="text-right">Tồn</TableHead><TableHead className="text-right">Giá trị tồn</TableHead></TableRow></TableHeader>
         <TableBody>

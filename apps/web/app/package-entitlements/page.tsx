@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { DEPARTMENTS, ENTITLEMENT_STATUS_LABEL, fmtDate, fmtDateTime, type EntitlementStatus } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
@@ -53,7 +54,7 @@ export default async function PackageEntitlementsPage(
         <Stat label="Hết hạn (ở lại cơ sở bán)" value={<Money value={list.totals.expired} />} />
         <Stat label="Ngày kinh doanh" value={fmtDate(list.businessDate)} />
       </div>
-      <form className="flex flex-wrap items-end gap-3" action="/package-entitlements">
+      <FilterForm className="flex flex-wrap items-end gap-3">
         <input type="hidden" name="property" value={pid} />
         <input type="hidden" name="side" value={side} />
         <label className="block text-xs text-muted-foreground">Trạng thái
@@ -63,14 +64,13 @@ export default async function PackageEntitlementsPage(
           </select>
         </label>
         <label className="block text-xs text-muted-foreground">Mã đặt phòng hoặc tên khách<input name="q" defaultValue={sp.q ?? ''} className={cn(ui.input, 'block w-56')} /></label>
-        <button className={ui.ghost}>Lọc</button>
         {status && <Link className="text-sm underline" href={`/package-entitlements?property=${pid}&side=${side}`}>Bỏ lọc</Link>}
-      </form>
+      </FilterForm>
       {list.items.length === 0 ? <EmptyState title={side === 'DELIVERY' ? 'Không có lượt gói nào cơ sở này cần phục vụ' : 'Cơ sở này chưa bán gói nào do cơ sở khác phục vụ'} /> : (
         <div className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full text-sm">
             <thead className="bg-muted text-left text-xs text-muted-foreground">
-              <tr><th className="px-3 py-2 font-medium">Khách</th><th className="px-3 py-2 font-medium">Dịch vụ</th><th className="px-3 py-2 font-medium">{side === 'DELIVERY' ? 'Cơ sở bán' : 'Cơ sở phục vụ'}</th><th className="px-3 py-2 font-medium">Hạn dùng</th><th className="px-3 py-2 text-right font-medium">Doanh thu</th><th className="px-3 py-2 font-medium">Trạng thái</th><th className="px-3 py-2" /></tr>
+              <tr><th className="px-3 py-2 font-medium">Khách</th><th className="px-3 py-2 font-medium">Dịch vụ</th><th className="px-3 py-2 font-medium">{side === 'DELIVERY' ? 'Cơ sở bán' : 'Cơ sở phục vụ'}</th><th className="px-3 py-2 font-medium">Hạn dùng</th><th className="px-3 py-2 text-right font-medium">Doanh thu</th><th className="px-3 py-2 font-medium">Trạng thái</th><th className="px-3 py-2"><span className="sr-only">Thao tác</span></th></tr>
             </thead>
             <tbody>
               {list.items.map((e) => (

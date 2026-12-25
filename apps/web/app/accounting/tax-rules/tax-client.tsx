@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { SC_MODE_LABEL, TAX_BASE_LABEL, TAX_BASES, TAX_RULE_PRESETS, type ScMode, type TaxBase } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
@@ -70,7 +71,7 @@ export function RuleForm({ props, depts, today }: { props: Opt[]; depts: { code:
         </div>
       )}
       <label className="block">Căn cứ (văn bản, ghi chú)<input className={ui.input} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="VD: Luật Thuế TTĐB 66/2025/QH15, dịch vụ mát-xa" /></label>
-      <button className={ui.primary} disabled={busy || f.note.trim().length < 3} onClick={submit}>Thêm quy tắc</button>
+      <GuardButton className={ui.primary} disabled={busy} missing={[f.note.trim().length < 3 && 'ghi chú (ít nhất 3 ký tự)']} onClick={submit}>Thêm quy tắc</GuardButton>
       {msg && <p role="status" className="text-muted-foreground">{msg}</p>}
     </div>
   );
@@ -106,7 +107,7 @@ export function Preview({ props, depts }: { props: Opt[]; depts: { code: string;
         <label className="block">Cơ sở<select className={cn(ui.input, 'w-48')} value={f.propertyId} onChange={(e) => setF({ ...f, propertyId: e.target.value })}>{props.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
         <label className="block">Bộ phận<select className={cn(ui.input, 'w-48')} value={f.department} onChange={(e) => setF({ ...f, department: e.target.value })}>{depts.map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</select></label>
         <label className="block">Khách trả (đồng)<input inputMode="numeric" className={cn(ui.input, 'w-32')} value={f.gross} onChange={(e) => setF({ ...f, gross: e.target.value.replace(/\D/g, '') })} /></label>
-        <button className={ui.ghost} disabled={busy || !f.gross} onClick={() => start(async () => { const r = await previewTax(f.propertyId, f.department, f.gross); setErr(r.error ?? ''); setOut(r.data ?? null); })}>Tính thử</button>
+        <GuardButton className={ui.ghost} disabled={busy} missing={[!f.gross && 'số tiền']} onClick={() => start(async () => { const r = await previewTax(f.propertyId, f.department, f.gross); setErr(r.error ?? ''); setOut(r.data ?? null); })}>Tính thử</GuardButton>
       </div>
       {err && <p role="alert" className="text-destructive">{err}</p>}
       {out && (

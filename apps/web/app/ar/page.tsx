@@ -1,3 +1,4 @@
+import { FilterForm } from '@/components/pms/filter-form';
 import { DateInput } from '@/components/pms/date-input';
 import { EXPOSURE_STATUS_LABEL, fmtDateTime, hasRooms, type ExposureStatus } from '@lc/shared';
 import Link from 'next/link';
@@ -79,7 +80,7 @@ function Accounts({ accounts, canEdit, canCreate }: { accounts: ArAccount[]; can
         <section className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full text-sm">
             <thead className="bg-muted text-left text-xs text-muted-foreground">
-              <tr><th className="px-3 py-2 font-medium">Đối tác</th><th className="px-3 py-2 font-medium">Loại</th><th className="px-3 py-2 text-right font-medium">Còn nợ</th><th className="px-3 py-2 text-right font-medium">Quá hạn</th><th className="px-3 py-2 text-right font-medium">Hạn mức</th><th className="px-3 py-2 font-medium">Hạn trả</th><th className="px-3 py-2 font-medium">Tiền tệ</th>{canEdit && <th />}</tr>
+              <tr><th className="px-3 py-2 font-medium">Đối tác</th><th className="px-3 py-2 font-medium">Loại</th><th className="px-3 py-2 text-right font-medium">Còn nợ</th><th className="px-3 py-2 text-right font-medium">Quá hạn</th><th className="px-3 py-2 text-right font-medium">Hạn mức</th><th className="px-3 py-2 font-medium">Hạn trả</th><th className="px-3 py-2 font-medium">Tiền tệ</th>{canEdit && <th><span className="sr-only">Thao tác</span></th>}</tr>
             </thead>
             <tbody>
               {rows.map((a) => (
@@ -110,7 +111,7 @@ async function Invoices({ accounts, sp, canConvert }: { accounts: ArAccount[]; s
   const today_ = today();
   return (
     <div className="space-y-3">
-      <form className="flex flex-wrap items-end gap-3" action="/ar">
+      <FilterForm className="flex flex-wrap items-end gap-3">
         <input type="hidden" name="tab" value="invoices" />
         <label className="text-xs text-muted-foreground">Đối tác
           <select name="agentId" defaultValue={sp.agentId ?? ''} className={cn(ui.input, 'w-64')}>
@@ -121,8 +122,7 @@ async function Invoices({ accounts, sp, canConvert }: { accounts: ArAccount[]; s
         <label className="text-xs text-muted-foreground">Trạng thái
           <select name="status" defaultValue={st} className={cn(ui.input, 'w-40')}><option value="OPEN">Còn nợ</option><option value="PAID">Đã thu đủ</option><option value="VOID">Đã huỷ</option></select>
         </label>
-        <button className={ui.ghost}>Lọc</button>
-      </form>
+      </FilterForm>
       {rows.length === 0 ? <EmptyState title="Không có hoá đơn công nợ nào" /> : (
         <div className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full text-sm">
@@ -157,7 +157,7 @@ async function Receipts({ accounts, sp, props }: { accounts: ArAccount[]; sp: SP
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
       <div className="space-y-3">
-        <form className="flex flex-wrap items-end gap-3" action="/ar">
+        <FilterForm className="flex flex-wrap items-end gap-3">
           <input type="hidden" name="tab" value="receipts" />
           <label className="text-xs text-muted-foreground">Đối tác
             <select name="agentId" defaultValue={agentId ?? ''} className={cn(ui.input, 'w-64')}>
@@ -165,8 +165,7 @@ async function Receipts({ accounts, sp, props }: { accounts: ArAccount[]; sp: SP
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}{a.outstanding !== '0' ? ` · nợ ${Number(a.outstanding).toLocaleString('vi-VN')}` : ''}</option>)}
             </select>
           </label>
-          <button className={ui.ghost}>Xem</button>
-        </form>
+        </FilterForm>
         {!agentId && <p className="text-sm text-muted-foreground">Chọn một đối tác để cấn trừ phiếu thu vào hoá đơn còn nợ.</p>}
         {receipts.length === 0 ? <EmptyState title="Chưa có phiếu thu công nợ" /> : (
           <ul className="space-y-3">
@@ -247,7 +246,7 @@ async function Statement({ accounts, sp }: { accounts: ArAccount[]; sp: SP }) {
   }
   return (
     <div className="space-y-3">
-      <form className="flex flex-wrap items-end gap-3 print:hidden" action="/ar">
+      <form className="flex flex-wrap items-end gap-3 print:hidden">
         <input type="hidden" name="tab" value="statement" />
         <label className="text-xs text-muted-foreground">Đối tác
           <select name="agentId" defaultValue={agentId ?? ''} className={cn(ui.input, 'w-64')}>
@@ -304,12 +303,11 @@ async function FxRevaluation({ sp }: { sp: SP }) {
   const sum = (k: 'gain' | 'loss') => r.totals.reduce((a, t) => a + BigInt(t[k]), 0n).toString();
   return (
     <div className="space-y-3">
-      <form className="flex flex-wrap items-end gap-3" action="/ar">
+      <FilterForm className="flex flex-wrap items-end gap-3">
         <input type="hidden" name="tab" value="fx" />
         <label className="text-xs text-muted-foreground">Ngày đánh giá<div className="w-36"><DateInput name="asOf" defaultValue={asOf} className={ui.input} /></div></label>
-        <button className={ui.ghost}>Xem</button>
         <ExportButtons className="ml-auto" href={`/ar/fx-revaluation.xlsx?asOf=${asOf}`} />
-      </form>
+      </FilterForm>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Lãi tỷ giá đã thực hiện từ đầu năm" value={<Money value={r.realizedYtd} />} />
         <Stat label="Lãi chưa thực hiện" value={<Money value={sum('gain')} />} />

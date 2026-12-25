@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { fmtDateTime } from '@lc/shared';
 import { useConfirm } from '@/components/pms/confirm';
@@ -20,7 +21,7 @@ export function LockdownCard({ active, history }: { active: Lockdown | null; his
           <p className="text-destructive">Đang khoá từ {fmtDateTime(active.startedAt)} (người bật: {active.startedBy}). Lý do: {active.reason}</p>
           <p className="text-xs text-muted-foreground">Chỉ quản trị hệ thống đăng nhập được. Khoá API đối tác, webhook thanh toán, đặt phòng trực tuyến đang trả lỗi 503 để bên gửi thử lại sau; tin cảnh báo gửi ra ngoài đang chờ trong hàng đợi.</p>
           <label className="block">Ghi chú mở khoá (đã xử lý gì)<input className={cn(ui.input, 'mt-1')} value={note} onChange={(e) => setNote(e.target.value)} /></label>
-          <button className={ui.primary} disabled={busy || note.trim().length < 10} onClick={() => start(async () => { const r = await endLockdown(note.trim()); setMsg(r.error ? { err: r.error } : { ok: 'Đã mở khoá. Mọi người đăng nhập lại.' }); })}>Mở khoá</button>
+          <GuardButton className={ui.primary} disabled={busy} missing={[note.trim().length < 10 && 'ghi chú (ít nhất 10 ký tự)']} onClick={() => start(async () => { const r = await endLockdown(note.trim()); setMsg(r.error ? { err: r.error } : { ok: 'Đã mở khoá. Mọi người đăng nhập lại.' }); })}>Mở khoá</GuardButton>
         </>
       ) : (
         <>

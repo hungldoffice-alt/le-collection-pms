@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { DateInput } from '@/components/pms/date-input';
 import { ui } from '@/lib/ui';
@@ -30,7 +31,7 @@ export function NewCampaign({ props, chain }: { props: { id: string; name: strin
       <label>Kênh quảng cáo<input className={cn(ui.input, 'mt-1 w-32')} value={channel} onChange={(e) => setChannel(e.target.value)} placeholder="facebook" /></label>
       <label>Từ ngày<DateInput className={cn(ui.input, 'mt-1')} value={start} onChange={(e) => setStart(e.target.value)} /></label>
       <label>Đến ngày<DateInput className={cn(ui.input, 'mt-1')} value={end} onChange={(e) => setEnd(e.target.value)} /></label>
-      <button className={ui.primary} disabled={busy || code.length < 2 || name.trim().length < 2} onClick={() => go(() => createCampaign({ code, name, ...(pid ? { propertyId: pid } : {}), channel: channel || undefined, startDate: start || undefined, endDate: end || undefined }), 'Đã tạo', () => { setCode(''); setName(''); })}>Tạo chiến dịch</button>
+      <GuardButton className={ui.primary} disabled={busy} missing={[code.length < 2 && 'mã (ít nhất 2 ký tự)', name.trim().length < 2 && 'tên (ít nhất 2 ký tự)']} onClick={() => go(() => createCampaign({ code, name, ...(pid ? { propertyId: pid } : {}), channel: channel || undefined, startDate: start || undefined, endDate: end || undefined }), 'Đã tạo', () => { setCode(''); setName(''); })}>Tạo chiến dịch</GuardButton>
       {node}
     </div>
   );
@@ -44,7 +45,7 @@ export function SpendForm({ id, today, active }: { id: string; today: string; ac
     <span className="inline-flex flex-wrap items-center gap-2">
       <DateInput className={cn(ui.input, 'w-36')} value={d} onChange={(e) => setD(e.target.value)} aria-label="Ngày chi" />
       <input className={cn(ui.input, 'w-32')} inputMode="numeric" placeholder="Chi phí ₫" value={amt} onChange={(e) => setAmt(e.target.value.replace(/\D/g, ''))} aria-label="Chi phí quảng cáo" />
-      <button className={ui.small} disabled={busy || !amt || !d} onClick={() => go(() => addSpend(id, { spendDate: d, amount: amt }), 'Đã ghi', () => setAmt(''))}>Ghi chi phí</button>
+      <GuardButton className={ui.small} disabled={busy || !d} missing={[!amt && 'số tiền']} onClick={() => go(() => addSpend(id, { spendDate: d, amount: amt }), 'Đã ghi', () => setAmt(''))}>Ghi chi phí</GuardButton>
       <button className={cn(ui.small, 'text-muted-foreground')} disabled={busy} onClick={() => go(() => patchCampaign(id, { isActive: !active }), active ? 'Đã tạm dừng' : 'Đã bật lại')}>{active ? 'Tạm dừng' : 'Bật lại'}</button>
       {node}
     </span>

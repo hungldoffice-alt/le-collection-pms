@@ -27,7 +27,7 @@ export async function SopTab({ pid, isManager }: { pid: string; isManager: boole
       {isManager && <CertifyForm codes={codes} employees={emps.filter((e) => e.status === 'ACTIVE').map((e) => ({ id: e.id, label: `${e.code} ${e.fullName}` }))} />}
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-sm">
-          <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Nhân viên</th><th>Quy trình</th><th>Ngày cấp</th><th>Hết hạn</th><th>Người cấp</th><th>Trạng thái</th><th /></tr></thead>
+          <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Nhân viên</th><th>Quy trình</th><th>Ngày cấp</th><th>Hết hạn</th><th>Người cấp</th><th>Trạng thái</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
           <tbody>
             {certs.length === 0 && <tr><td colSpan={7} className="px-3 py-4 text-center text-muted-foreground">Chưa cấp chứng chỉ nào</td></tr>}
             {certs.map((c) => (

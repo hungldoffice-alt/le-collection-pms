@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import { OPEN_FOLIO } from './open-folio';
 import { newId } from '@/lib/uuid';
 import { useCan } from '@/components/pms/access';
@@ -146,9 +147,9 @@ export function FolioPanel({ folioId, resId, label, adjustment = null, open: isO
                       <button className={ui.small} disabled={pending || !to} onClick={async () => { if (!(await ask({ action: 'ch.transfer', subject: `${sel.size} dòng sang folio ${others.find((o) => o.id === to)?.label ?? ''}` }))) return; act(() => transferItems(folioId, resId, { toFolioId: to, lineIds: [...sel].filter((x) => x[0] === 'L').map((x) => x.slice(1)), paymentIds: [...sel].filter((x) => x[0] === 'P').map((x) => x.slice(1)), reason: reason.trim() || undefined }), () => setReason('')); }}>Chuyển</button>
                     </>
                   )}
-                  {canVoid && <button
+                  {canVoid && <GuardButton
                     className={cn(ui.small, 'text-destructive')}
-                    disabled={pending || reason.trim().length < 10}
+                    disabled={pending} missing={[reason.trim().length < 10 && 'lý do (ít nhất 10 ký tự)']}
                     title={reason.trim().length < 10 ? 'Ghi lý do tối thiểu 10 ký tự' : undefined}
                     onClick={() =>
                       act(async () => {
@@ -159,7 +160,7 @@ export function FolioPanel({ folioId, resId, label, adjustment = null, open: isO
                         return {};
                       }, () => setReason(''))
                     }
-                  >Huỷ trong ngày</button>}
+                  >Huỷ trong ngày</GuardButton>}
                   <p className="w-full">Huỷ chỉ áp dụng cho dòng chưa chốt kiểm toán đêm; dòng đã chốt nhờ kế toán giảm trừ. Dòng đã chốt khi chuyển sẽ ghi một dòng âm và một dòng dương ở ngày hôm nay.</p>
                 </div>
               )}
@@ -182,7 +183,7 @@ export function FolioPanel({ folioId, resId, label, adjustment = null, open: isO
                     <input className={ui.input} inputMode="numeric" placeholder="Số tiền đã gồm phí và VAT" value={groupDigits(adj.gross)} onChange={(e) => setAdj({ ...adj, gross: e.target.value.replace(/\D/g, '') })} aria-label="Số tiền điều chỉnh" />
                   </div>
                   <input className={ui.input} placeholder="Mô tả (ví dụ: ăn uống bỏ sót 24/12)" value={adj.description} onChange={(e) => setAdj({ ...adj, description: e.target.value })} aria-label="Mô tả điều chỉnh" />
-                  <button className={cn(ui.primary, 'w-full')} disabled={pending || !adj.gross || adj.gross === '0' || adj.description.trim().length < 3} onClick={() => act(() => addAdjustment(folioId, resId, { department: adj.department, gross: `${adj.sign === '-' ? '-' : ''}${adj.gross}`, description: adj.description.trim() }, idem), () => { setIdem(newId()); setAdj({ ...adj, gross: '', description: '' }); })}>Ghi điều chỉnh</button>
+                  <GuardButton className={cn(ui.primary, 'w-full')} disabled={pending || adj.gross === '0'} missing={[!adj.gross && 'số tiền', adj.description.trim().length < 3 && 'mô tả (ít nhất 3 ký tự)']} onClick={() => act(() => addAdjustment(folioId, resId, { department: adj.department, gross: `${adj.sign === '-' ? '-' : ''}${adj.gross}`, description: adj.description.trim() }, idem), () => { setIdem(newId()); setAdj({ ...adj, gross: '', description: '' }); })}>Ghi điều chỉnh</GuardButton>
                   {String(f.totals.balance) === '0' && <button type="button" className={cn(ui.ghost, 'w-full')} disabled={pending} onClick={() => act(() => closeAdjustment(folioId, resId))}>Đóng folio điều chỉnh (không xuất hoá đơn mới)</button>}
                 </div>
               )}
@@ -264,7 +265,7 @@ export function FolioPanel({ folioId, resId, label, adjustment = null, open: isO
                     <select className={ui.input} value={chg.department} onChange={(e) => setChg({ ...chg, department: e.target.value })} aria-label="Loại dịch vụ">{DEPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
                     <input className={ui.input} placeholder="Mô tả" value={chg.description} onChange={(e) => setChg({ ...chg, description: e.target.value })} aria-label="Mô tả" />
                     <input className={ui.input} inputMode="numeric" placeholder="Số tiền đã gồm phí và VAT" value={groupDigits(chg.gross)} onChange={(e) => setChg({ ...chg, gross: e.target.value.replace(/\D/g, '') })} aria-label="Số tiền" />
-                    <button className={cn(ui.primary, 'w-full')} disabled={pending || !chg.gross || !chg.description.trim()} onClick={() => act(() => addCharge(folioId, resId, { department: chg.department, gross: chg.gross, description: chg.description.trim() }, idem), () => { setIdem(newId()); setChg({ ...chg, gross: '', description: '' }); })}>Ghi vào folio</button>
+                    <GuardButton className={cn(ui.primary, 'w-full')} disabled={pending} missing={[!chg.gross && 'số tiền', !chg.description.trim() && 'mô tả']} onClick={() => act(() => addCharge(folioId, resId, { department: chg.department, gross: chg.gross, description: chg.description.trim() }, idem), () => { setIdem(newId()); setChg({ ...chg, gross: '', description: '' }); })}>Ghi vào folio</GuardButton>
                   </div>}
                 </div>
               )}

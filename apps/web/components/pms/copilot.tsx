@@ -1,4 +1,5 @@
 'use client';
+import { GuardButton } from '@/components/pms/guard-button';
 import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowUp, Check, Loader2, Sparkles, TriangleAlert } from 'lucide-react';
@@ -268,9 +269,9 @@ export function CopilotButton({ propertyId }: { propertyId: string | null }) {
                 placeholder={ready ? 'Hỏi về công suất, doanh thu, buồng phòng, công nợ…' : 'Trợ lý chưa dùng được'}
                 className={cn(ui.input, 'min-h-[3.25rem] flex-1 resize-none py-2')}
               />
-              <button type="submit" disabled={!ready || busy || !draft.trim()} className={cn(ui.primary, 'w-11 shrink-0 px-0')} aria-label="Gửi câu hỏi">
+              <GuardButton type="submit" disabled={busy || !draft.trim()} missing={[!ready]} className={cn(ui.primary, 'w-11 shrink-0 px-0')} aria-label="Gửi câu hỏi">
                 {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ArrowUp className="size-4" aria-hidden />}
-              </button>
+              </GuardButton>
             </div>
             <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
               <span className="hidden sm:inline">Enter để gửi, Shift+Enter xuống dòng, Ctrl+J mở hoặc đóng</span>

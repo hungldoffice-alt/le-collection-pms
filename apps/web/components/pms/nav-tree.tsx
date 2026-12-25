@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { BarChart3, ChevronRight, Package, Search, Settings2, Sun, X } from 'lucide-react';
-import { groupItems, isActive, type NavGroup, type NavItem, type NavModule } from '@/lib/modules';
+import { activeHref, groupItems, isActive, type NavGroup, type NavItem, type NavModule } from '@/lib/modules';
 import { cn } from '@/lib/utils';
 
 /**
@@ -44,6 +44,7 @@ function useClosed(variant: 'side' | 'sheet') {
 export function NavTree({ mod, path, here = true, variant, onPick }: { mod: NavModule; path: string; here?: boolean; variant: 'side' | 'sheet'; onPick?: () => void }) {
   const groups = groupItems(mod);
   const { saved, set } = useClosed(variant);
+  const current = here ? activeHref(path, mod.items) : null;
   const isClosed = (g: NavGroup | null) => {
     if (!g) return false;
     const has = groups.find((x) => x.key === g)?.items.some((i) => isActive(path, i.href));
@@ -62,7 +63,7 @@ export function NavTree({ mod, path, here = true, variant, onPick }: { mod: NavM
         const id = `nav-${variant}-${mod.key}-${g.key ?? 'all'}`;
         const items = (
           <ul id={id} className={cn('animate-tide-in space-y-0.5 motion-reduce:animate-none', g.key === 'more' && 'pb-1')}>
-            {g.items.map((i) => <NavRow key={i.href} item={i} mod={mod.key} on={here && isActive(path, i.href)} cls={row} onPick={onPick} />)}
+            {g.items.map((i) => <NavRow key={i.href} item={i} mod={mod.key} on={i.href === current} cls={row} onPick={onPick} />)}
           </ul>
         );
         if (g.key === 'more')
@@ -79,9 +80,9 @@ export function NavTree({ mod, path, here = true, variant, onPick }: { mod: NavM
         return (
           <div key={g.key ?? 'all'} role={g.label ? 'group' : undefined} aria-label={g.label ?? undefined} className={cn(g.label && 'border-t border-border/70 pt-1 first:border-t-0 first:pt-0')}>
             {g.label && Icon && (
-              <button type="button" onClick={() => set(`${mod.key}:${g.key}`, !closed)} aria-expanded={!closed} aria-controls={id} className="flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 text-xs font-semibold uppercase tracking-wide text-primary hover:bg-muted">
+              <button type="button" onClick={() => set(`${mod.key}:${g.key}`, !closed)} aria-expanded={!closed} aria-controls={id} className="flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 text-xs font-semibold uppercase text-primary hover:bg-muted">
                 <Icon className="size-4 shrink-0" aria-hidden />
-                <span className="flex-1 text-left">{g.label}</span>
+                <span className="flex-1 whitespace-nowrap text-left">{g.label}</span>
                 <span className="rounded-full bg-muted px-2 text-xs font-medium normal-case tracking-normal text-muted-foreground">{g.items.length}</span>
                 <ChevronRight className={cn('size-4 text-muted-foreground transition-transform duration-fast', !closed && 'rotate-90')} aria-hidden />
               </button>
@@ -98,10 +99,10 @@ function NavRow({ item: i, mod, on, cls, onPick }: { item: NavItem; mod: string;
   const a = accent(mod, i.href);
   return (
     <li>
-      <Link href={i.href} title={i.label} onClick={onPick} aria-current={on ? 'page' : undefined} className={cn('relative flex items-center gap-2.5 rounded-md px-2.5', cls, on ? cn(a.on, 'font-semibold') : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+      <Link href={i.href} title={i.label} onClick={onPick} aria-current={on ? 'page' : undefined} className={cn('relative flex items-center gap-2.5 rounded-md px-2.5 py-1.5', cls, on ? cn(a.on, 'font-semibold') : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
         {on && <span className={cn('absolute inset-y-2 left-0 w-1 rounded-full', a.fill)} aria-hidden />}
         <i.icon className="size-4 shrink-0" aria-hidden />
-        <span className="truncate">{i.label}</span>
+        <span className="line-clamp-2 min-w-0 leading-tight [overflow-wrap:anywhere]">{i.label}</span>
       </Link>
     </li>
   );
