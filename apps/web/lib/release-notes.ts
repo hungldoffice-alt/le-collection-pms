@@ -26,16 +26,28 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-25-112',
+    id: '2026-12-25-113',
     date: '2026-12-25',
     title: 'Quầy lễ tân gọn hơn, báo dọn gấp',
-    prs: '[112]',
+    prs: '[113]',
     items: [
       { kind: 'Thay đổi', text: 'Quầy lễ tân: mở trang là thấy ngay danh sách khách, kể cả trên điện thoại. Số đã nhận / tổng nằm ngay trên tab, ví dụ Khách đến 1/6.', roles: [MG, FO, AC] },
       { kind: 'Mới', text: 'Khách đến hiện giờ đến, chuyến bay, đón sân bay và xếp theo giờ khách báo. Khách đã nhận phòng nằm cuối danh sách.', roles: [MG, FO, AC] },
       { kind: 'Mới', text: 'Phòng chưa sạch có nút Báo dọn gấp: buồng phòng nhận chuông ngay, phòng lên đầu danh sách dọn với nhãn "Lễ tân báo gấp".', roles: [MG, FO, HK] },
       { kind: 'Mới', text: 'Tab Khách đi hiện số tiền khách còn nợ, không phải bấm Trả phòng mới biết.', roles: [MG, FO, AC] },
       { kind: 'Lưu ý', text: 'Bỏ nút Chi tiết: bấm vào dòng khách để mở đặt phòng. Đổi ngày bằng mũi tên hoặc ô ngày, không cần bấm Xem.', roles: [MG, FO, AC] },
+      { kind: 'Thay đổi', text: 'Danh sách dài có ô lọc nhanh theo tên khách (không cần dấu), số phòng, mã đặt phòng.', roles: [MG, FO, AC] },
+      { kind: 'Sửa lỗi', text: 'Nhãn trạng thái phòng hiện đúng màu và chữ tiếng Việt trên Buồng phòng, Sơ đồ phòng, Lịch phòng.', roles: [MG, FO, HK] },
+    ],
+  },
+  {
+    id: '2026-12-25-112',
+    date: '2026-12-25',
+    title: 'Folio điều chỉnh sau trả phòng',
+    prs: '[112]',
+    items: [
+      { kind: 'Mới', text: 'Khách đã trả phòng mà còn chênh (thu thiếu, thu thừa, dịch vụ bỏ sót): mở "Folio điều chỉnh" ở trang đặt phòng, ghi lý do, ghi dòng thu thêm hoặc giảm và khoản thu, hoàn tiền. Folio cũ giữ nguyên, hoá đơn điện tử đã xuất không đổi.', roles: [AC, MG] },
+      { kind: 'Lưu ý', text: 'Các dòng điều chỉnh vào sổ ở kiểm toán đêm của ngày ghi. Đóng folio điều chỉnh khi số dư bằng 0; việc đóng không tự xuất hoá đơn mới.', roles: [AC, MG] },
     ],
   },
   {
