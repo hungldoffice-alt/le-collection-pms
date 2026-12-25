@@ -11,8 +11,8 @@ Quy chuẩn màu, chữ, tên và số điện thoại: xem `docs/BRAND_GUIDELIN
 - Biểu tượng LC vector (không vẽ lại, lấy từ file SVG quy chuẩn 2.0): `components/pms/brand-mark-path.ts` (vòng và đôi cánh, chia
   cánh trái / phải ở x = 417,5). Component `<BrandMark tone>`: `tri` (ba sắc trên nền sáng), `tri-on-teal` (mặc định), `gold-on-teal`,
   `white-on-teal`, `teal`, `gold`, `white`, `gold-on-black`. `<UnitMark propertyId>`: biểu tượng màu đơn vị (bộ chọn cơ sở trên thanh trên).
-- Biểu tượng ứng dụng là biểu tượng ba sắc trên nền Teal #0A4C4B: `app/favicon.ico` (16/32/48), `public/icons/icon-192.png`,
-  `icon-512.png`, `maskable-512.png` (biểu tượng cao 50%, trong vùng an toàn), `apple-touch-icon.png` (180). `manifest.ts` theme_color #0A4C4B.
+- Biểu tượng khối, nền trong suốt (26/12/2026, cùng hình với `<BrandMark3D>` trên thanh trên): `app/favicon.ico` (16/32/48), `public/icons/icon-192.png`, `icon-512.png`.
+- Biểu tượng màn hình chính điện thoại là bản ba sắc trên nền Teal #0A4C4B: `maskable-512.png` (biểu tượng cao 50%, trong vùng an toàn), `apple-touch-icon.png` (180). `manifest.ts` theme_color #0A4C4B.
 - Bản đồ logo theo mã cơ sở: `apps/web/components/pms/brand.tsx` (`BRAND_LOGOS`, `propertyLogo`, `BrandLogo variant`, `BrandMark`, `UnitMark`).
   `BrandLogo variant`: `solid` (dọc có nền, mặc định), `horizontal`, `light`, `lightHorizontal`. Bản in (`PrintLetterhead`) dùng `light` (logo đứng trong suốt, cao 18 mm khi in, bằng khối chữ bên cạnh), theo yêu cầu 14/12/2026.
   Cơ sở thêm sau chưa có logo dùng logo Le Collection (nơi hiển thị in thêm tên cơ sở).

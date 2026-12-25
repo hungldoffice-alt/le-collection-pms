@@ -26,6 +26,15 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-120',
+    date: '2026-12-26',
+    title: 'Logo dạng khối, không còn ô nền',
+    prs: '[120]',
+    items: [
+      { kind: 'Thay đổi', text: 'Logo trên thanh đầu trang và trên thẻ trình duyệt là biểu tượng Le Collection dạng khối, không còn ô nền xanh. Thẻ trình duyệt có thể còn hiện logo cũ một thời gian, tải lại trang là đổi.' },
+    ],
+  },
+  {
     id: '2026-12-26-119',
     date: '2026-12-26',
     title: 'Sổ kế toán, hoá đơn, khách hàng, nhật ký: gọn hơn, tìm được',

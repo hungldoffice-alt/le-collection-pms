@@ -69,10 +69,10 @@ PMS dùng khung vòm Teal / #11605E quanh logo ở trang đăng nhập. Quy chu�
 
 ## Logo
 
-- Logo công ty là logo ba sắc. Thanh trên của ứng dụng dùng biểu tượng ba sắc trên nền sáng (`<BrandMark tone="tri">`).
+- Logo công ty là logo ba sắc. Thanh trên của ứng dụng dùng biểu tượng ba sắc dạng khối, không ô nền (`<BrandMark3D>`, chủ đầu tư yêu cầu 26/12/2026); bản in và trang khách giữ logo phẳng.
 - Sáu đơn vị có logo SVG chính thức (bản dọc, bản ngang; có nền màu đơn vị và trong suốt), xem `docs/BRANDING.md`. Villa Jardin đã có logo riêng.
 - Biểu tượng LC (giọt nước / chiếc lá) là đường vector lấy trực tiếp từ file SVG của quy chuẩn, không vẽ lại: `apps/web/components/pms/brand-mark-path.ts`.
-- Icon ứng dụng (favicon, PWA, apple-touch) là biểu tượng ba sắc trên nền Teal #0A4C4B.
+- Icon thẻ trình duyệt và ứng dụng cài trên máy tính (`favicon.ico`, `icon-192`, `icon-512`) là biểu tượng khối, nền trong suốt. Icon màn hình chính điện thoại (`apple-touch-icon`, `maskable-512`) giữ nền Teal #0A4C4B vì iOS và Android bắt buộc có nền.
 - Ấn phẩm khách lưu trú dùng logo đơn vị (trang khai nhận phòng trước, trang dịch vụ tại phòng, khảo sát). Bản in dùng logo đứng trong suốt (đổi từ logo ngang ngày 14/12/2026).
 
 ## Còn mở

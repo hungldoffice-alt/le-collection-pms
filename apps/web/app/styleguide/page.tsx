@@ -1,6 +1,7 @@
 import { BRAND_SECONDARY, TRI_COLOR_MARK, UNIT_BRANDS } from '@lc/shared';
 import { Plus, Save } from 'lucide-react';
 import { BrandLogo, BrandMark, UnitMark } from '@/components/pms/brand';
+import { BrandMark3D } from '@/components/pms/brand-mark-3d';
 import { ActionBar, EmptyState, Money, PageHeader, Stat } from '@/components/pms/layout';
 import { PROPERTIES, PropertyTag } from '@/components/pms/property';
 import { ROOM_STATUS, RoomStatusBadge, StatusBadge } from '@/components/pms/status';
@@ -67,8 +68,9 @@ export default function StyleGuide() {
         actions={<><Button variant="outline">Hành động phụ</Button><Button><Plus />Hành động chính</Button></>}
       />
 
-      <Section title="Logo" description="Quy chuẩn 2.0: logo công ty ba sắc (vòng Teal, cánh trái Xanh rừng, cánh phải San hô; trên nền Teal đổi sang Ngà, Vàng sáng, San hô sáng). Mỗi cơ sở có logo riêng, bản đứng cho thẻ, trang khách và tiêu đề bản in (bản trong suốt trên giấy trắng); bản ngang cho dải hẹp. Không đổi tỉ lệ, không thêm hiệu ứng.">
+      <Section title="Logo" description="Quy chuẩn 2.0: logo công ty ba sắc (vòng Teal, cánh trái Xanh rừng, cánh phải San hô; trên nền Teal đổi sang Ngà, Vàng sáng, San hô sáng). Mỗi cơ sở có logo riêng, bản đứng cho thẻ, trang khách và tiêu đề bản in (bản trong suốt trên giấy trắng); bản ngang cho dải hẹp. Bản khối không nền chỉ dùng cho thanh trên và thẻ trình duyệt; nơi khác không đổi tỉ lệ, không thêm hiệu ứng.">
         <div className="flex flex-wrap items-center gap-4 rounded-xl border bg-card p-4">
+          <BrandMark3D className="h-14" />
           <BrandMark tone="tri" className="h-14" />
           <BrandMark className="h-14" />
           <BrandLogo variant="light" className="h-20 w-auto rounded-none" />
