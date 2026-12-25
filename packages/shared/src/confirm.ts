@@ -70,6 +70,7 @@ export const CONFIRM_RULES = {
   'sys.speaker_revoke': { level: 1, label: 'Thu hồi máy loa thông báo' },
   'ch.fx_adjust': { level: 2, label: 'Khép chênh lệch tỷ giá' },
   'fo.guest_merge': { level: 2, label: 'Gộp hồ sơ khách' },
+  'fnb.kitchen_clear': { level: 1, label: 'Dọn phiếu bếp cũ của hoá đơn đã thanh toán' },
   'fnb.breakfast_uncheck': { level: 1, label: 'Bỏ lượt ăn sáng đã soát' },
   'ch.void': { level: 2, label: 'Huỷ dòng phí, dòng thanh toán' },
   'ch.rebate': { level: 2, label: 'Điều chỉnh giảm' },

@@ -20,6 +20,7 @@ import { ConfirmProvider } from '@/components/pms/confirm';
 import { FeedbackProvider } from '@/components/pms/feedback';
 import { UnsavedGuard } from '@/components/pms/unsaved';
 import { PwaRegister } from '@/components/pms/pwa';
+import { PropertyGate } from '@/components/pms/property-gate';
 import { SessionSync } from '@/components/pms/session-sync';
 import { WhatsNew } from '@/components/pms/whats-new';
 import { MaintenanceBanner } from '@/components/pms/maintenance-banner';
@@ -115,7 +116,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <Suspense>
                     <PropertySwitcher properties={mine} current={current?.id ?? ''} chain={chain} wanted={wanted} />
                   </Suspense>
-                  {current && <BusinessDate date={current.businessDate} />}
+                  {current && <BusinessDate properties={mine} current={current} />}
                   <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
                     {staff && <StaffHomeButton />}
                     <CommandPalette me={me} propertyId={current?.id ?? null} searchIn={(current ? [current] : mine).filter((p) => !p.kind || hasRooms(p.kind)).map(({ id, name, businessDate }) => ({ id, name, businessDate }))} />
@@ -139,7 +140,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className={user ? 'lc-main' : undefined}>
             {nav && <ModuleBar me={me} />}
             {/* Chừa chỗ cho thanh điều hướng đáy (60px) và thanh hành động (khi có) trên điện thoại */}
-            <main id="noi-dung" tabIndex={-1} className={cn('outline-none', staff ? 'mx-auto max-w-screen-2xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pb-10 sm:pt-6 print:p-0' : user ? 'px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:pb-10 print:p-0' : 'px-4 py-6 sm:px-6')}>{children}</main>
+            <main id="noi-dung" tabIndex={-1} className={cn('outline-none', staff ? 'mx-auto max-w-screen-2xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pb-10 sm:pt-6 print:p-0' : user ? 'px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:pb-10 print:p-0' : 'px-4 py-6 sm:px-6')}>{user ? <PropertyGate properties={mine} current={current?.id ?? ''}>{children}</PropertyGate> : children}</main>
           </div>
           {nav && <div className="print:hidden"><BottomNav me={me} /></div>}
           </ConfirmProvider>

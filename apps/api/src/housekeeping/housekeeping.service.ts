@@ -9,6 +9,7 @@ import { toAuthUser } from '../auth/auth.guard';
 import { FolioService } from '../folio/folio.service';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
+import { SOLD_NIGHT } from '../common/sellable';
 import { isUniqueViolation, PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { InventoryService } from '../reservations/inventory.service';
@@ -351,24 +352,24 @@ export class HousekeepingService {
     const clean = (r: (typeof rooms)[number]) => r.hkStatus === S.CLEAN || r.hkStatus === S.INSPECTED;
     const ooo = (r: (typeof rooms)[number]) => r.frontStatus === 'OUT_OF_ORDER';
     const oos = (r: (typeof rooms)[number]) => r.hkStatus === S.OUT_OF_SERVICE;
-    const [arrDone, arrDue, depDone, depDue] = await Promise.all([
+    const [arrDone, arrDue, depDone, depDue, sold] = await Promise.all([
       this.prisma.reservation.count({ where: { propertyId, checkIn: bd, status: ReservationStatus.CHECKED_IN } }),
       this.prisma.reservation.count({ where: { propertyId, checkIn: bd, status: { in: [ReservationStatus.CONFIRMED, ReservationStatus.TENTATIVE] } } }),
       this.prisma.reservation.count({ where: { propertyId, checkOut: bd, status: ReservationStatus.CHECKED_OUT } }),
       this.prisma.reservation.count({ where: { propertyId, checkOut: bd, status: ReservationStatus.CHECKED_IN } }),
+      this.prisma.roomNight.count({ where: { propertyId, night: bd, kind: RoomNightKind.OCCUPIED, AND: [SOLD_NIGHT] } }),
     ]);
     const inHouse = rooms.filter(occ);
-    // Công suất chỉ tính phòng mở bán (không gồm loại Nội bộ)
+    // Công suất đêm nay: đêm phòng đã bán, gồm khách sắp đến, cùng cách tính với Trang chủ lễ tân và Báo cáo tổng quan (không gồm loại Nội bộ)
     const forSale = rooms.filter((r) => !r.houseUse);
     const sellable = forSale.length - forSale.filter(ooo).length;
-    const soldIn = forSale.filter(occ).length;
     const summary = {
       total: rooms.length,
       occupied: inHouse.length,
       // tử số và mẫu số của công suất: chỉ phòng mở bán
-      sold: soldIn,
+      sold,
       sellable,
-      occupancyPct: sellable ? Math.round((soldIn * 1000) / sellable) / 10 : 0,
+      occupancyPct: sellable ? Math.round((sold * 100) / sellable) : 0,
       vacantClean: rooms.filter((r) => !occ(r) && !ooo(r) && !oos(r) && clean(r)).length,
       vacantDirty: rooms.filter((r) => !occ(r) && !ooo(r) && !oos(r) && !clean(r)).length,
       occupiedClean: inHouse.filter(clean).length,

@@ -29,6 +29,11 @@ describe('Hotel Status và kiểm tra trước Night Audit', () => {
     expect(s.total).toBe(hs.rooms.length);
     expect(s.vacantClean + s.vacantDirty + s.occupied + s.outOfOrder + s.outOfService).toBeGreaterThanOrEqual(s.total - s.outOfService);
     expect(s.occupiedClean + s.occupiedDirty).toBe(s.occupied);
+    // công suất đêm nay cùng số với Trang chủ lễ tân (gồm khách sắp đến)
+    const ws = (await ctx.http().get(`/api/properties/${P}/workspace/FO`).expect(200)).body;
+    const occ = ws.stats.find((x: { key: string }) => x.key === 'occ');
+    expect(occ).toMatchObject({ value: String(s.occupancyPct) });
+    expect(occ.sub).toContain(`${s.sold}/${s.sellable} `);
     const mine = hs.rooms.find((r: { id: string }) => r.id === room.id);
     expect(mine).toMatchObject({ reservationId: res.id, inHouse: { adults: 3, children: 1, checkOut: addDays(bd, 1) } });
     expect(s.guests.adults).toBeGreaterThanOrEqual(3);

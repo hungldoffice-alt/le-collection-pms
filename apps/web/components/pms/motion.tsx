@@ -35,28 +35,6 @@ export function Reveal({ children, className, delay = 0, as: Tag = 'div' }: { ch
   );
 }
 
-/** Số chạy từ 0 tới giá trị (ease-out), dùng cho chỉ số tổng quan. format: cách hiện số. */
-export function CountUp({ value, duration = 900, format = (n: number) => Math.round(n).toLocaleString('vi-VN'), className }: { value: number; duration?: number; format?: (n: number) => string; className?: string }) {
-  const [n, setN] = useState(value);
-  const from = useRef(0);
-  useEffect(() => {
-    if (reduced()) return setN(value);
-    const start = performance.now();
-    const a = from.current;
-    let raf = 0;
-    const step = (t: number) => {
-      const p = Math.min(1, (t - start) / duration);
-      const e = 1 - Math.pow(1 - p, 3);
-      setN(a + (value - a) * e);
-      if (p < 1) raf = requestAnimationFrame(step);
-      else from.current = value;
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [value, duration]);
-  return <span className={cn('tabular-nums', className)}>{format(n)}</span>;
-}
-
 /** Số giây còn lại tới một mốc thời gian (ISO), cập nhật mỗi giây. */
 export function useCountdown(until: string | null | undefined) {
   const calc = () => (until ? Math.max(0, Math.floor((Date.parse(until) - Date.now()) / 1000)) : 0);

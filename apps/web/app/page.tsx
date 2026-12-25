@@ -15,7 +15,6 @@ import { PROPERTY_COOKIE } from '@/lib/property-pages';
 import { dmy, vndShort } from '@/lib/format';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
-import { CountUp } from '@/components/pms/motion';
 
 /** Spa hôm nay (GET properties/:id/spa/today) */
 interface SpaToday { appointments: number; inProgress: number; rooms: number; utilizationPct: number; therapistsOnDuty: number; therapists: number }
@@ -81,13 +80,13 @@ export default async function Home() {
       {err && <Alert variant="destructive" title="Không kết nối được máy chủ API">{err}</Alert>}
       {(all.length > 0 || spaToday.size > 0 || inbox.size > 0) && (
         <section aria-label="Toàn chuỗi hôm nay" className="grid grid-cols-2 gap-3 pt-1 lg:grid-cols-4">
-          <Stat label={chain ? 'Công suất tối nay (toàn chuỗi)' : 'Công suất tối nay'} className="lc-rise lc-lift" value={<><CountUp value={total.avail ? Math.round((total.occ / total.avail) * 100) : 0} />%</>} sub={`${total.occ}/${total.avail} phòng, ${total.guests} khách. Doanh thu phòng 14 ngày tới ${vndShort(total.rev14)}`} />
+          <Stat label={chain ? 'Công suất tối nay (toàn chuỗi)' : 'Công suất tối nay'} className="lc-rise lc-lift" value={<>{total.avail ? Math.round((total.occ / total.avail) * 100) : 0}%</>} sub={`${total.occ}/${total.avail} phòng, ${total.guests} khách. Doanh thu phòng 14 ngày tới ${vndShort(total.rev14)}`} />
           <Stat className="lc-rise lc-lift [--i:1]" label="Khách đến, khách đi hôm nay" value={`${total.arr} đến, ${total.dep} đi`} sub="Các cơ sở lưu trú" />
-          <Stat className="lc-rise lc-lift [--i:2]" label="Lịch spa hôm nay" value={<CountUp value={spaAll.appts} />} sub={spaToday.size ? `${spaAll.live} khách đang làm dịch vụ` : 'Không có cơ sở spa được giao'} />
+          <Stat className="lc-rise lc-lift [--i:2]" label="Lịch spa hôm nay" value={spaAll.appts} sub={spaToday.size ? `${spaAll.live} khách đang làm dịch vụ` : 'Không có cơ sở spa được giao'} />
           <Stat
             className="lc-rise lc-lift [--i:3]"
             label="Cảnh báo chưa xử lý"
-            value={<span className={cn(alerts.urgent > 0 && 'text-destructive')}><CountUp value={alerts.urgent} /></span>}
+            value={<span className={cn(alerts.urgent > 0 && 'text-destructive')}>{alerts.urgent}</span>}
             sub={`Khẩn cấp. Thêm ${alerts.ops} việc vận hành, ${alerts.system} việc hệ thống ở chuông thông báo`}
           />
         </section>
@@ -151,14 +150,14 @@ export default async function Home() {
                   )}
                   {d && (
                     <div className="mt-2 text-sm">
-                      <span className="text-2xl font-semibold tabular-nums"><CountUp value={Math.round(d.today.occupancy)} />%</span>{' '}
+                      <span className="text-2xl font-semibold tabular-nums">{Math.round(d.today.occupancy)}%</span>{' '}
                       <span className="text-muted-foreground">tối nay · {d.today.occupied}/{d.today.available} phòng</span>
                       <div className="text-xs text-muted-foreground">Đến {d.today.arrivals} · Đi {d.today.departures} · 14 ngày tới {d.period.occupancy}%</div>
                     </div>
                   )}
                   {sp && (
                     <div className="mt-2 text-sm">
-                      <span className="text-2xl font-semibold tabular-nums"><CountUp value={sp.appointments} /></span> <span className="text-muted-foreground">lịch hẹn hôm nay, {sp.inProgress} đang làm</span>
+                      <span className="text-2xl font-semibold tabular-nums">{sp.appointments}</span> <span className="text-muted-foreground">lịch hẹn hôm nay, {sp.inProgress} đang làm</span>
                       <div className="text-xs text-muted-foreground">Phòng trị liệu dùng {sp.utilizationPct}% ({sp.rooms} phòng). Kỹ thuật viên trong ca {sp.therapistsOnDuty}/{sp.therapists}</div>
                       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={sp.utilizationPct} aria-label="Phòng trị liệu đã dùng">
                         <div className={cn('h-full rounded-full transition-[width] duration-1000', s.dot)} style={{ width: `${Math.min(100, sp.utilizationPct)}%` }} />

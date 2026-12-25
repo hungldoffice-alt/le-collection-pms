@@ -5,7 +5,8 @@ import type { KitchenTicket } from '@/lib/api';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { COURSE_SHORT, STATION_VI } from '../fnb/labels';
-import { ticketDone } from './actions';
+import { useConfirm } from '@/components/pms/confirm';
+import { clearLeftover, ticketDone } from './actions';
 
 /** Làm mới màn hình bếp định kỳ (không cần bấm) */
 export function AutoRefresh({ seconds }: { seconds: number }) {
@@ -49,8 +50,38 @@ export function TicketCard({ t }: { t: KitchenTicket }) {
           </li>
         ))}
       </ul>
-      <button disabled={pending} className={cn(ui.primary, 'w-full')} onClick={() => start(async () => { const r = await ticketDone(t.id); if (r.error) setErr(r.error); })}>Xong</button>
+      <button disabled={pending} className={cn(ui.primary, 'w-full')} onClick={() => start(async () => { const r = await ticketDone(t.id, true, `phiếu ${t.table ? `bàn ${t.table}` : t.number}`); if (r.error) setErr(r.error); })}>Xong</button>
       {err && <p className="mt-1 text-xs text-destructive">{err}</p>}
     </div>
+  );
+}
+
+/** Phiếu sót (bill đã thanh toán quá một giờ): tách khỏi việc đang làm, dọn một lần cho cả cơ sở. */
+export function Leftover({ propertyId, tickets }: { propertyId: string; tickets: KitchenTicket[] }) {
+  const ask = useConfirm();
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState('');
+  return (
+    <details className="rounded-lg border border-border bg-card p-3">
+      <summary className="flex min-h-11 cursor-pointer items-center text-sm">
+        <span><b className="font-semibold">{tickets.length} phiếu cũ</b> của hoá đơn đã thanh toán, chưa bấm Xong</span>
+      </summary>
+      <div className="mt-3 space-y-3">
+        <button
+          disabled={pending}
+          className={ui.ghost}
+          onClick={async () => {
+            if (!(await ask({ action: 'fnb.kitchen_clear', details: ['Dọn mọi phiếu cũ của cơ sở này, ở tất cả khu bếp và điểm bán.', 'Không đổi hoá đơn hay tồn kho.'], confirmLabel: 'Dọn phiếu cũ' }))) return;
+            start(async () => { const r = await clearLeftover(propertyId); setErr(r.error ?? ''); });
+          }}
+        >
+          Dọn phiếu cũ
+        </button>
+        {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] items-start gap-3">
+          {tickets.map((t) => <TicketCard key={t.id} t={t} />)}
+        </div>
+      </div>
+    </details>
   );
 }

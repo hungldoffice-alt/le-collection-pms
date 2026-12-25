@@ -13,7 +13,7 @@ import { useConfirm } from '@/components/pms/confirm';
 import { checkIn, checkOut } from '@/app/reservations/actions';
 import type { InboxItem, Me } from '@/lib/api';
 import { canSee, QUICK_CREATE, visibleModules, type MenuAccess } from '@/lib/modules';
-import { propertyParam } from '@/lib/property-pages';
+import { propertyParam, shownProperty } from '@/lib/property-pages';
 import { cn } from '@/lib/utils';
 import { ALERT_CATEGORIES, ALERT_CATEGORY_LABEL, nightAuditLagDays, PROPERTY_SEARCH_TAG } from '@lc/shared';
 import { logoutAction } from '@/app/login/actions';
@@ -43,7 +43,7 @@ export function PropertySwitcher({ properties, current, chain, wanted = '' }: { 
   const path = usePathname();
   const sp = useSearchParams();
   const [pending, start] = useTransition();
-  const cur = properties.find((p) => p.id === current) ?? null;
+  const cur = shownProperty(path, properties, properties.find((p) => p.id === current) ?? null);
   const pick = (id: string) =>
     start(async () => {
       await setPropertyAction(id);
@@ -97,8 +97,8 @@ export function PropertySwitcher({ properties, current, chain, wanted = '' }: { 
 }
 
 /** Ngày kinh doanh của cơ sở đang chọn (chỉ đổi sau Kiểm toán đêm), khác ngày lịch thì đổi màu nhắc. */
-export function BusinessDate({ date: raw }: { date: string }) {
-  const date = raw.slice(0, 10);
+export function BusinessDate({ properties, current }: { properties: ShellProperty[]; current: ShellProperty }) {
+  const date = (shownProperty(usePathname(), properties, current) ?? current).businessDate.slice(0, 10);
   // Tính sau khi trang đã hiện (không dùng giờ lúc dựng trang trên máy chủ, tránh lệch giao diện)
   const [lag, setLag] = useState(0);
   useEffect(() => setLag(nightAuditLagDays(date)), [date]);

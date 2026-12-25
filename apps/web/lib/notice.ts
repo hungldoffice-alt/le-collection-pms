@@ -8,7 +8,7 @@ export { noticeDay as dayOf, noticeDept as deptVi, noticeFor as forWho, noticeMe
  * undo: thao tác đảo được thì toast có nút Hoàn tác (key tra trong components/pms/undo-registry.ts).
  * Không import gì từ server để dùng được ở cả hai phía.
  */
-export type UndoKey = 'undoCheckOut' | 'reinstate' | 'hkStatus';
+export type UndoKey = 'undoCheckOut' | 'reinstate' | 'hkStatus' | 'ticketReopen';
 export type Notice = {
   text: string;
   detail?: string;
