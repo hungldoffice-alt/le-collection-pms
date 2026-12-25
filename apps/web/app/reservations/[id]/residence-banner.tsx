@@ -1,9 +1,8 @@
 'use client';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { IdCard } from 'lucide-react';
+import { IdCard, ScanLine, TriangleAlert } from 'lucide-react';
 import type { OccupantForm } from '@/lib/api';
-import { Alert } from '@/components/ui/alert';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCan } from '@/components/pms/access';
@@ -66,12 +65,13 @@ export function ResidenceBanner({ resId, late, missing }: { resId: string; late:
   const { show, sheet } = useOccupantSheet(resId);
   return (
     <>
-      <Alert variant={late ? 'destructive' : 'warning'} title={late ? 'Chưa khai báo lưu trú (đã trả phòng)' : 'Chưa khai báo lưu trú'}>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span>Còn thiếu {missing.join(', ')} của khách chính. {late ? 'Bổ sung ngay rồi khai báo trễ ở màn hình Khai báo lưu trú.' : 'Bổ sung để khai báo lưu trú đúng hạn.'}</span>
-          <button type="button" className={cn(ui.small, 'gap-2')} onClick={show}><IdCard className="size-4" />Bổ sung giấy tờ</button>
+      <div role="alert" className={cn('flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2 text-sm', late ? 'border-destructive/40 bg-destructive/10' : 'border-warning/40 bg-warning/10')}>
+        <span className="flex min-w-0 items-center gap-2.5">
+          <TriangleAlert className={cn('size-5 shrink-0', late ? 'text-destructive' : 'text-warning')} aria-hidden />
+          <span><b>{late ? 'Chưa khai báo lưu trú, khách đã trả phòng.' : 'Chưa khai báo lưu trú.'}</b> Còn thiếu {missing.join(', ')} của khách chính.{late && ' Bổ sung rồi khai báo trễ ở màn hình Khai báo lưu trú.'}</span>
         </span>
-      </Alert>
+        <button type="button" className={cn(ui.ghost, 'shrink-0 gap-2')} onClick={show}><ScanLine className="hidden size-4 sm:block" aria-hidden /><span className="sm:hidden">Bổ sung</span><span className="hidden sm:inline">Bổ sung giấy tờ</span></button>
+      </div>
       {sheet}
     </>
   );

@@ -52,6 +52,7 @@ export class BreakfastService {
     const rows = rs.map((r) => {
       const included = WITH_BREAKFAST.includes(r.mealPlan);
       const served = r.breakfastChecks.reduce((a, c) => ({ adults: a.adults + c.adults, children: a.children + c.children }), { adults: 0, children: 0 });
+      const pkg = r.ratePlan?.packages.find((p) => p.department === 'FB_FOOD' && p.adultAmount > 0n);
       return {
         reservationId: r.id,
         code: r.code,
@@ -61,6 +62,9 @@ export class BreakfastService {
         departing: fromDbDate(r.checkOut) === date,
         ratePlan: r.ratePlan?.code ?? null,
         included,
+        pax: { adults: r.adults, children: r.children },
+        // giá suất thêm theo gói của mã giá (không có gói thì nhà hàng nhập giá)
+        extraPrice: pkg ? { adult: pkg.adultAmount, child: pkg.childAmount ?? pkg.adultAmount / 2n } : null,
         entitled: included ? { adults: r.adults, children: r.children } : { adults: 0, children: 0 },
         served,
         checks: r.breakfastChecks.map((c) => ({ id: c.id, adults: c.adults, children: c.children, extraAdults: c.extraAdults, extraChildren: c.extraChildren, extraAmount: c.extraAmount, by: c.createdBy, at: c.createdAt, note: c.note })),

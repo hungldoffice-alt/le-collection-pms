@@ -2,6 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { api, ApiError } from '@/lib/server-api';
+import type { RosterView } from '@/lib/api';
 import { dayOf, monthOf, span, tag, withNotice } from '@/lib/notice';
 
 type Result<T = unknown> = { error?: string; data?: T };
@@ -24,7 +25,16 @@ export const endContract = async (id: string, endDate: string) => withNotice(run
 export const createShift = async (pid: string, body: Record<string, unknown>) => withNotice(run(() => send(`/properties/${pid}/work-shifts`, 'POST', body)), (d) => `Đã thêm ca làm việc${tag(d, body)}`);
 export const updateShift = async (id: string, body: Record<string, unknown>) => withNotice(run(() => send(`/work-shifts/${id}`, 'PATCH', body)), (d) => `Đã cập nhật ca làm việc${tag(d, body)}`);
 export const saveRoster = async (pid: string, cells: { employeeId: string; date: string; kind: 'SHIFT' | 'OFF' | null; shiftId?: string }[]) => withNotice(run(() => send<{ saved: number; removed: number }>(`/properties/${pid}/roster`, 'PUT', { cells })), (d) => `Đã lưu lịch phân ca: ghi ${d?.saved ?? 0} ô, xoá ${d?.removed ?? 0} ô`);
-export const copyWeek = async (pid: string, fromWeekStart: string, toWeekStart: string) => withNotice(run(() => send<{ saved: number }>(`/properties/${pid}/roster/copy-week`, 'POST', { fromWeekStart, toWeekStart })), (d) => `Đã chép ${d?.saved ?? 0} ô lịch ca sang tuần từ ${dayOf(toWeekStart)}`);
+/** Lịch ca của một tuần (chỉ đọc): dùng để chép lịch tuần trước vào các ô còn trống trước khi lưu */
+export const weekRoster = async (pid: string, weekStart: string): Promise<Result<RosterView>> => {
+  try {
+    const to = new Date(Date.parse(`${weekStart}T00:00:00Z`) + 6 * 86400_000).toISOString().slice(0, 10);
+    return { data: await api<RosterView>(`/properties/${pid}/roster?from=${weekStart}&to=${to}`) };
+  } catch (e) {
+    if (e instanceof ApiError) return { error: Array.isArray(e.message) ? e.message.join(', ') : e.message };
+    throw e;
+  }
+};
 export const setAttendance = async (pid: string, body: Record<string, unknown>) => withNotice(run(() => send(`/properties/${pid}/attendance`, 'PUT', body)), () => `Đã sửa chấm công ngày ${dayOf(body.date)}`);
 export const requestLeave = async (body: Record<string, unknown>) => withNotice(run(() => send('/leave-requests', 'POST', body)), () => `Đã gửi đơn nghỉ phép${span(body)}`);
 export const myLeave = async (body: Record<string, unknown>) => withNotice(run(() => send('/me/leave-requests', 'POST', body)), () => `Đã gửi đơn nghỉ phép của bạn${span(body)}, chờ duyệt`);

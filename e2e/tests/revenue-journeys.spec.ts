@@ -29,13 +29,12 @@ test.describe.serial('Luồng doanh thu chính', () => {
     await page.getByLabel('Ngày đi').fill(dmy(addDays(bd, 1)));
     await page.getByLabel('Ngày đi').blur();
     await page.getByRole('radio', { name: 'Không ăn sáng' }).click();
-    await page.getByRole('button', { name: 'Tìm phòng trống' }).click();
     await page.getByRole('button', { name: roomNo, exact: true }).click();
     await expect(page.getByRole('button', { name: roomNo, exact: true })).toHaveAttribute('aria-pressed', 'true');
     await page.getByLabel('Họ tên khách đặt').fill('Khách E2E Doanh Thu');
-    // nguồn trực tiếp mặc định Chờ xác nhận: tạo, rồi xác nhận trên trang đặt phòng
+    // đổi ngày là phòng trống tự hiện, không còn nút tìm; nguồn trực tiếp mặc định Chờ xác nhận: giữ phòng, rồi xác nhận trên trang đặt phòng
     await expect(page.getByRole('radio', { name: 'Chờ xác nhận' })).toBeChecked();
-    await page.getByRole('button', { name: 'Tạo đặt phòng chờ xác nhận' }).click();
+    await page.getByRole('button', { name: 'Giữ phòng' }).click();
     await page.waitForURL(/\/reservations\/[0-9a-f-]{36}(\?|$)/);
     resId = new URL(page.url()).pathname.split('/').pop()!;
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Khách E2E Doanh Thu');

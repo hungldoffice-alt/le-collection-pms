@@ -26,6 +26,21 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-117',
+    date: '2026-12-26',
+    title: 'Bảy màn hình dùng hằng ngày gọn hơn, ít bước hơn',
+    prs: '[117]',
+    items: [
+      { kind: 'Thay đổi', text: 'Đặt phòng mới: đổi ngày là phòng trống tự hiện, bấm thẳng số phòng. Còn thiếu gì thì màn hình chỉ đúng ô đó. Trên điện thoại chia ba bước Ngày và phòng, Khách, Xác nhận.', roles: [FO, MG, SA] },
+      { kind: 'Thay đổi', text: 'Chi tiết đặt phòng: một nút chính theo trạng thái (Xác nhận, Nhận phòng, Trả phòng), số còn nợ ngay cạnh tên khách, các việc còn lại gom trong nút ba chấm.', roles: [FO, MG, SA] },
+      { kind: 'Thay đổi', text: 'Danh sách đặt phòng: bộ lọc áp dụng ngay khi chọn, khách còn nợ hiện chữ đỏ dưới tiền phòng, điện thoại xem dạng thẻ.', roles: [FO, MG, SA, AC] },
+      { kind: 'Thay đổi', text: 'Nhà hàng, bar: sơ đồ bàn chiếm cả màn hình, bàn đang phục vụ hiện thời gian ngồi và tiền tạm tính. Thêm nút Chuyển, gộp bàn để chuyển bill sang bàn trống.', roles: [FNB, MG] },
+      { kind: 'Thay đổi', text: 'Soát ăn sáng: tìm theo số phòng hoặc tên, lọc Chưa ăn, Chỉ phòng, Đã ăn đủ. Phòng không kèm ăn sáng ghi rõ số tiền sẽ ghi vào phòng trước khi bấm.', roles: [FNB, FO, MG] },
+      { kind: 'Thay đổi', text: 'Lịch spa: bấm vào ô giờ trống của kỹ thuật viên để đặt lịch, phiếu đặt mở bên phải. Mỗi lịch hẹn chỉ còn một nút chính, huỷ và khách không đến nằm trong nút ba chấm.', roles: [SPA, MG] },
+      { kind: 'Thay đổi', text: 'Lịch ca: chọn ca rồi chạm hoặc kéo qua các ô để xếp, ô có màu và tên ca. Chép lịch tuần trước chỉ điền ô trống và hỏi trước khi ghi đè. Điện thoại xếp theo từng ngày.', roles: [HR, MG] },
+    ],
+  },
+  {
     id: '2026-12-26-116',
     date: '2026-12-26',
     title: 'Sửa các chỗ dễ sai tiền, đổi ngày và đổi bàn không còn kẹt',

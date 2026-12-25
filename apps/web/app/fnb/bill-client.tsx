@@ -1,27 +1,28 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
-import type { FnbCheck, FnbOpenCheck } from '@/lib/api';
+import type { FnbCheck, FnbOpenCheck, FnbTable } from '@/lib/api';
 import { Alert } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { arAgents, mergeCheck, payCheck, splitCheck } from './actions';
+import { arAgents, mergeCheck, moveTable, payCheck, splitCheck } from './actions';
 import { METHOD_VI } from './shift-client';
 
 const METHODS = ['CASH', 'CARD', 'BANK_TRANSFER', 'EWALLET', 'CITY_LEDGER', 'GIFT_VOUCHER', 'LOYALTY'] as const;
 const digits = (v: string) => v.replace(/\D/g, '');
 
 /** Tách bill, gộp bill, thanh toán nhiều hình thức cho một order đang mở */
-export function BillActions({ check, others, backHref }: { check: FnbCheck; others: FnbOpenCheck[]; backHref: string }) {
+export function BillActions({ check, others, backHref, primary, onRoom, roomOpen, onVietQr, tables, extra, children }: { check: FnbCheck; others: (FnbOpenCheck & { label?: string })[]; backHref: string; primary: boolean; onRoom: () => void; roomOpen: boolean; onVietQr: () => void; tables: FnbTable[]; extra?: React.ReactNode; children?: React.ReactNode }) {
   const router = useRouter();
-  const [mode, setMode] = useState<'split' | 'merge' | 'pay' | null>(null);
+  const [mode, setMode] = useState<'split' | 'move' | 'pay' | null>(null);
   const [err, setErr] = useState('');
   const [pending, start] = useTransition();
   const live = check.items.filter((i) => !i.voidedAt);
   const [qty, setQty] = useState<Record<string, number>>({});
   const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const total = BigInt(check.totals.total);
   const [rows, setRows] = useState<{ method: string; amount: string; reference: string; agentId?: string }[]>([]);
   const [agents, setAgents] = useState<{ id: string; code: string; name: string }[] | null>(null);
@@ -50,9 +51,14 @@ export function BillActions({ check, others, backHref }: { check: FnbCheck; othe
   return (
     <>
       <div className="grid grid-cols-2 gap-2">
-        <button className={ui.ghost} disabled={live.length === 0} onClick={() => { setQty({}); setMode('split'); }}>Tách bill</button>
-        <button className={ui.ghost} disabled={others.length === 0} onClick={() => { setFrom(others[0]?.id ?? ''); setMode('merge'); }}>Gộp bill</button>
-        <button className={cn(ui.primary, 'col-span-2')} disabled={live.length === 0} onClick={() => { setRows([{ method: 'CASH', amount: check.totals.total, reference: '' }]); setDone(null); setMode('pay'); }}>Thanh toán {money(check.totals.total)}</button>
+        <button className={ui.ghost} disabled={live.length === 0} aria-expanded={roomOpen} onClick={onRoom}>Ghi vào phòng</button>
+        <button className={primary ? ui.primary : ui.ghost} disabled={live.length === 0} onClick={() => { setRows([{ method: 'CASH', amount: check.totals.total, reference: '' }]); setDone(null); setMode('pay'); }}>Thu tiền</button>
+      </div>
+      {children}
+      <div className="flex flex-wrap items-center justify-between">
+        <button type="button" className={ui.link} disabled={live.length === 0} onClick={() => { setQty({}); setMode('split'); }}>Tách bill</button>
+        <button type="button" className={ui.link} disabled={others.length === 0 && tables.length === 0} onClick={() => { setFrom(others[0]?.id ?? ''); setTo(tables[0]?.id ?? ''); setMode('move'); }}>Chuyển, gộp bàn</button>
+        {extra}
       </div>
       <Dialog open={mode !== null} onOpenChange={(o) => { if (!o) { if (done) router.push(backHref); close(); } }}>
         <DialogContent>
@@ -73,14 +79,26 @@ export function BillActions({ check, others, backHref }: { check: FnbCheck; othe
               <DialogFooter><button className={ui.primary} disabled={pending || picked.length === 0} onClick={() => go(() => splitCheck(check.id, picked.map(([itemId, quantity]) => ({ itemId, quantity }))), (d) => { close(); router.push(`${backHref}&check=${(d as { id: string }).id}`); })}>Tách {picked.reduce((a, [, q]) => a + q, 0)} món sang bill mới</button></DialogFooter>
             </>
           )}
-          {mode === 'merge' && (
+          {mode === 'move' && (
             <>
-              <DialogHeader><DialogTitle>Gộp bill</DialogTitle><DialogDescription>Mọi món của bill được chọn chuyển vào bill này. Giảm giá tính theo bill này.</DialogDescription></DialogHeader>
-              <select className={ui.input} value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Bill gộp vào">
-                {others.map((o) => <option key={o.id} value={o.id}>{o.number}, {o.guestName ?? 'bàn'}, {money(o.total)}</option>)}
-              </select>
+              <DialogHeader><DialogTitle>Chuyển, gộp bàn</DialogTitle><DialogDescription>Chuyển bill này sang bàn trống, hoặc gộp bill của bàn khác vào bill này.</DialogDescription></DialogHeader>
               {err && <Alert variant="destructive">{err}</Alert>}
-              <DialogFooter><button className={ui.primary} disabled={pending || !from} onClick={() => go(() => mergeCheck(check.id, from), () => { close(); router.refresh(); })}>Gộp vào bill này</button></DialogFooter>
+              {tables.length > 0 && (
+                <div className="space-y-2">
+                  <label className="block text-xs text-muted-foreground">Chuyển sang bàn trống
+                    <select className={ui.input} value={to} onChange={(e) => setTo(e.target.value)}>{tables.map((t) => <option key={t.id} value={t.id}>{t.name}, {t.seats} chỗ</option>)}</select>
+                  </label>
+                  <button className={cn(ui.primary, 'w-full')} disabled={pending || !to} onClick={() => go(() => moveTable(check.id, to), () => { close(); router.refresh(); })}>Chuyển sang {tables.find((t) => t.id === to)?.name}</button>
+                </div>
+              )}
+              {others.length > 0 && (
+                <div className={cn('space-y-2', tables.length > 0 && 'border-t pt-4')}>
+                  <label className="block text-xs text-muted-foreground">Gộp bill khác vào bill này (giảm giá tính theo bill này)
+                    <select className={ui.input} value={from} onChange={(e) => setFrom(e.target.value)}>{others.map((o) => <option key={o.id} value={o.id}>{o.label ?? o.guestName ?? 'Không bàn'}, {o.number}, {money(o.total)}</option>)}</select>
+                  </label>
+                  <button className={cn(ui.ghost, 'w-full')} disabled={pending || !from} onClick={() => go(() => mergeCheck(check.id, from), () => { close(); router.refresh(); })}>Gộp vào bill này</button>
+                </div>
+              )}
             </>
           )}
           {mode === 'pay' && (
@@ -117,6 +135,7 @@ export function BillActions({ check, others, backHref }: { check: FnbCheck; othe
               )}
               {err && <Alert variant="destructive">{err}</Alert>}
               <DialogFooter>
+                {!done && <button className={ui.ghost} disabled={pending} title="Đóng bill rồi hiện mã VietQR cho khách quét" onClick={() => { close(); onVietQr(); }}>Thu bằng VietQR</button>}
                 {done ? <button className={ui.primary} onClick={() => router.push(backHref)}>Về sơ đồ bàn</button> : (
                   <button className={ui.primary} disabled={pending || !payOk} onClick={() => go(() => payCheck(check.id, rows.map(({ reference, agentId, ...x }) => (x.method === 'GIFT_VOUCHER' ? { ...x, voucherCode: reference.trim() } : { ...x, ...(x.method === 'CITY_LEDGER' && agentId ? { agentId } : {}), ...(reference.trim() && x.method !== 'LOYALTY' ? { reference: reference.trim() } : {}) })), memberPhone.trim() || undefined), (d) => setDone({ change: (d as { change: string }).change }))}>Thu tiền và đóng bill</button>
                 )}
