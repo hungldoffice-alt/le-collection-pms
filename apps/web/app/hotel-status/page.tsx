@@ -53,7 +53,7 @@ export default async function HotelStatusPage(props0: { searchParams: Promise<{ 
       <PropertyChips items={props} active={pid} href={(id) => href({ property: id })} />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Công suất đêm nay" value={`${s.occupancyPct}%`} sub={`${s.sold}/${s.sellable} phòng bán được`} />
+        <Stat label="Công suất đêm nay" value={`${s.occupancyPct}%`} sub={`${s.sold}/${s.sellable} phòng, gồm khách sắp đến. Đang ở ${s.occupied} phòng`} />
         <Stat label="Khách đang ở" value={s.guests.adults + s.guests.children} sub={`${s.guests.adults} người lớn, ${s.guests.children} trẻ em`} />
         <Stat label="Khách đến" value={`${s.arrivals.done}/${s.arrivals.done + s.arrivals.due}`} sub={s.arrivalNotReady ? `${s.arrivalNotReady} phòng chưa sạch` : 'đã nhận / tổng'} tone={s.arrivalNotReady ? 'down' : undefined} />
         <Stat label="Khách đi" value={`${s.departures.done}/${s.departures.done + s.departures.due}`} sub="đã trả / tổng" />

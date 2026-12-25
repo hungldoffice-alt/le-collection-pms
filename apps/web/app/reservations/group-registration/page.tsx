@@ -1,8 +1,11 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { parsePrintLang, printLabel as L, printLines, type PrintKey } from '@lc/shared';
 import type { GroupRegistration } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { Alert } from '@/components/ui/alert';
+import { buttonVariants } from '@/components/ui/button';
+import { EmptyState } from '@/components/pms/layout';
 import { dmHeader, dmy } from '@/lib/format';
 import { PrintDocument } from '@/components/pms/print-document';
 import { PrintLangSwitch, PrintPriceSwitch } from '@/components/pms/print-lang';
@@ -19,6 +22,16 @@ type SP = { property?: string; event?: string; ids?: string; lang?: string; pric
  */
 export default async function GroupRegistrationPage(props: { searchParams: Promise<SP> }) {
   const sp = await props.searchParams;
+  if (!sp.property || (!sp.event && !sp.ids)) {
+    return (
+      <EmptyState
+        heading
+        title="Chưa chọn đặt phòng của đoàn" // i18n-ok: màn hình cho nhân viên
+        description="Mở danh sách Đặt phòng, bấm Phiếu đăng ký theo đoàn rồi chọn các đặt phòng cần in." // i18n-ok
+        action={<Link href="/reservations" className={buttonVariants({ variant: 'outline' })}>Về danh sách đặt phòng</Link>} // i18n-ok
+      />
+    );
+  }
   const source: Record<string, string> = { property: sp.property ?? '', ...(sp.event ? { event: sp.event } : { ids: sp.ids ?? '' }) };
   let g: GroupRegistration;
   try {

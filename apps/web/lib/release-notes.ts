@@ -26,6 +26,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-114',
+    date: '2026-12-26',
+    title: 'Số liệu và cơ sở hiển thị rõ hơn',
+    prs: '[114]',
+    items: [
+      { kind: 'Thay đổi', text: 'Công suất đêm nay trên Sơ đồ phòng tính cả khách sắp đến, khớp với Trang chủ lễ tân và Báo cáo tổng quan.', roles: [MG, FO, HK] },
+      { kind: 'Thay đổi', text: 'Đang chọn Le Harmony mà mở màn hình phòng (Lịch phòng, Đặt phòng...) thì phần mềm báo cơ sở không có phòng và cho chọn cơ sở khác. Lịch spa luôn ghi Le Harmony trên thanh trên.' },
+      { kind: 'Thay đổi', text: 'Khai báo lưu trú: ô đầu tiên là tổng số khách ở đêm đó, kể cả khách chưa nhập giấy tờ.', roles: [MG, FO] },
+      { kind: 'Mới', text: 'Màn hình bếp, bar: bấm nhầm Xong thì bấm Hoàn tác trên thông báo để lấy lại phiếu.', roles: [MG, FNB] },
+      { kind: 'Mới', text: 'Màn hình bếp, bar: phiếu quá một giờ của hoá đơn đã thanh toán nằm riêng cuối trang, dọn một lần bằng nút Dọn phiếu cũ.', roles: [MG, FNB] },
+    ],
+  },
+  {
     id: '2026-12-25-113',
     date: '2026-12-25',
     title: 'Quầy lễ tân gọn hơn, báo dọn gấp',

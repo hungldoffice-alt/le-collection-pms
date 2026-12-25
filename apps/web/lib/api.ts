@@ -173,7 +173,7 @@ export interface HotelStatus {
   propertyId: string;
   businessDate: string;
   summary: {
-    total: number; occupied: number; /** Phòng mở bán có khách / phòng mở bán không hỏng: hai số của occupancyPct */ sold: number; sellable: number; occupancyPct: number; vacantClean: number; vacantDirty: number; occupiedClean: number; occupiedDirty: number;
+    total: number; occupied: number; /** Đêm phòng đã bán đêm nay (gồm khách sắp đến) / phòng mở bán không hỏng: hai số của occupancyPct */ sold: number; sellable: number; occupancyPct: number; vacantClean: number; vacantDirty: number; occupiedClean: number; occupiedDirty: number;
     outOfOrder: number; outOfService: number; arrivals: { done: number; due: number }; departures: { done: number; due: number };
     guests: { adults: number; children: number }; arrivalNotReady: number;
   };
@@ -746,7 +746,8 @@ export interface RateCalendar {
   roomTypes: { id: string; code: string; name: string; rooms: number; baseRate: string; days: { date: string; available: number; price: string; seasonal: boolean; restriction: SellRestrictionCell | null }[] }[];
 }
 export interface KitchenTicket { id: string; station: string; course: number; createdAt: string; createdBy: string | null; number: string; outlet: string; table: string | null; guestName: string | null; covers: number; items: { id: string; name: string; quantity: number; note: string | null; voided: boolean }[] }
-export interface KitchenBoard { stations: Record<string, number>; tickets: KitchenTicket[] }
+/** left: phiếu sót (bill đã tính tiền quá một giờ mà bếp chưa bấm Xong), không tính vào stations */
+export interface KitchenBoard { stations: Record<string, number>; tickets: KitchenTicket[]; left: KitchenTicket[] }
 
 /** Danh mục cơ sở kèm phí phục vụ, thuế mặc định (GET config/properties) */
 export interface PropertySettings { id: string; name: string; shortName?: string | null; kind: string; status: 'SETUP' | 'ACTIVE' | 'SUSPENDED' | 'CLOSED'; openedOn?: string | null; closedOn?: string | null; address: string | null; timezone: string; businessDate: string; serviceChargeBp: number; defaultVatBp: number }

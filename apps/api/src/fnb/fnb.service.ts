@@ -16,6 +16,8 @@ import { AddItemsDto, CreateMenuItemDto, CreateOutletDto, DiscountDto, OpenCheck
 
 /** Phục vụ, thu ngân được giảm tối đa 20%; cao hơn (tới 50%) cần quản lý */
 export const FNB_STAFF_MAX_DISCOUNT_PCT = 20;
+/** Bill đã tính tiền mà phiếu bếp quá ngần này phút chưa bấm Xong thì coi là phiếu sót */
+const LEFTOVER_MINUTES = 60;
 const DEPT_LABEL: Record<string, string> = { FB_FOOD: 'Đồ ăn', FB_BEVERAGE: 'Đồ uống', FB_ALCOHOL: 'Bia, rượu' };
 
 type ItemLike = Pick<FnbCheckItem, 'department' | 'unitPrice' | 'quantity' | 'voidedAt'>;
@@ -200,22 +202,46 @@ export class FnbService {
 
   /** Màn hình bếp: phiếu chưa xong của cơ sở (lọc khu chế biến, điểm bán), cũ nhất lên trước. */
   async kitchen(propertyId: string, station?: string, outletId?: string) {
-    const ts = await this.prisma.fnbTicket.findMany({
-      where: { propertyId, doneAt: null, ...(station ? { station } : {}), ...(outletId ? { outletId } : {}) },
+    const where = { propertyId, doneAt: null, ...(station ? { station } : {}), ...(outletId ? { outletId } : {}) };
+    const { active, left } = await this.leftoverSplit(propertyId);
+    const find = (split: Prisma.FnbTicketWhereInput) => this.prisma.fnbTicket.findMany({
+      where: { ...where, ...split },
       include: { items: { orderBy: { createdAt: 'asc' } } },
       orderBy: { createdAt: 'asc' },
       take: 200,
     });
+    const [now, old] = await Promise.all([find(active), find(left)]);
+    const ts = [...now, ...old];
     const checks = await this.prisma.fnbCheck.findMany({ where: { id: { in: [...new Set(ts.map((t) => t.checkId))] } }, include: { table: { select: { name: true } }, outlet: { select: { name: true } } } });
     const byId = new Map(checks.map((c) => [c.id, c]));
-    const counts = await this.prisma.fnbTicket.groupBy({ by: ['station'], where: { propertyId, doneAt: null, ...(outletId ? { outletId } : {}) }, _count: { _all: true } });
-    return {
-      stations: Object.fromEntries(counts.map((c) => [c.station, c._count._all])),
-      tickets: ts.map((t) => {
-        const c = byId.get(t.checkId);
-        return { id: t.id, station: t.station, course: t.course, createdAt: t.createdAt, createdBy: t.createdBy, number: c?.number, outlet: c?.outlet.name, table: c?.table?.name ?? null, guestName: c?.guestName ?? null, covers: c?.covers, items: t.items.map((i) => ({ id: i.id, name: i.name, quantity: i.quantity, note: i.note, voided: !!i.voidedAt })) };
-      }),
+    const counts = await this.prisma.fnbTicket.groupBy({ by: ['station'], where: { propertyId, doneAt: null, ...active, ...(outletId ? { outletId } : {}) }, _count: { _all: true } });
+    const view = (t: (typeof ts)[number]) => {
+      const c = byId.get(t.checkId);
+      return { id: t.id, station: t.station, course: t.course, createdAt: t.createdAt, createdBy: t.createdBy, number: c?.number, outlet: c?.outlet.name, table: c?.table?.name ?? null, guestName: c?.guestName ?? null, covers: c?.covers, items: t.items.map((i) => ({ id: i.id, name: i.name, quantity: i.quantity, note: i.note, voided: !!i.voidedAt })) };
     };
+    return { stations: Object.fromEntries(counts.map((c) => [c.station, c._count._all])), tickets: now.map(view), left: old.map(view) };
+  }
+
+  /**
+   * Phiếu sót: bill đã tính tiền quá LEFTOVER_MINUTES phút mà bếp quên bấm Xong. Quán thu tiền trước thì phiếu vừa thu tiền
+   * vẫn là phiếu đang làm, nên chỉ tính khi đã quá giờ kể từ lúc gửi bếp.
+   */
+  private async leftoverSplit(propertyId: string): Promise<{ active: Prisma.FnbTicketWhereInput; left: Prisma.FnbTicketWhereInput }> {
+    const cutoff = new Date(Date.now() - LEFTOVER_MINUTES * 60_000);
+    const open = (await this.prisma.fnbCheck.findMany({ where: { outlet: { propertyId }, status: C.OPEN }, select: { id: true } })).map((c) => c.id);
+    return { active: { OR: [{ createdAt: { gte: cutoff } }, { checkId: { in: open } }] }, left: { createdAt: { lt: cutoff }, checkId: { notIn: open } } };
+  }
+
+  /** Dọn phiếu sót của cơ sở: đánh dấu đã xong một lần, không đụng tới bill hay kho. */
+  async clearLeftover(propertyId: string, u: AuthUser) {
+    const { left } = await this.leftoverSplit(propertyId);
+    const cleared = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.fnbTicket.updateMany({ where: { propertyId, doneAt: null, ...left }, data: { doneAt: new Date(), doneBy: u.username } });
+      if (count) await this.audit.log(tx, { actor: u.username, propertyId, action: 'fnb.ticket.clear_leftover', entity: 'property', entityId: propertyId, after: { count } });
+      return count;
+    });
+    this.rt.emit([`property:${propertyId}`], 'fnb.ticket.done', { cleared });
+    return { cleared };
   }
 
   /** Bếp bấm "Xong" khi ra đủ món của phiếu; bấm lại để mở lại phiếu (nhầm). */

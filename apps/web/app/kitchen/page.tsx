@@ -5,7 +5,7 @@ import { api } from '@/lib/server-api';
 import { PropertyChips } from '@/components/pms/property';
 import { cn } from '@/lib/utils';
 import { STATION_VI } from '../fnb/labels';
-import { AutoRefresh, TicketCard } from './client';
+import { AutoRefresh, Leftover, TicketCard } from './client';
 import { AutomationNotices } from '@/components/pms/automation-notices';
 import { socketTicket } from '../requests/actions';
 import { NewWorkAlert } from '@/components/pms/chime';
@@ -59,6 +59,7 @@ export default async function KitchenPage(
           {board.tickets.map((t) => <TicketCard key={t.id} t={t} />)}
         </div>
       )}
+      {board.left.length > 0 && <Leftover propertyId={pid} tickets={board.left} />}
     </div>
   );
 }

@@ -24,6 +24,7 @@ Nguồn duy nhất: `packages/shared/src/confirm.ts` (`CONFIRM_RULES`). Giao di�
 - `ar.transfer`: Chuyển sang công nợ
 - `pos.shift_close`: Đóng ca thu ngân
 - `pos.settle_room`: Chuyển bill vào phòng hoặc công nợ
+- `fnb.kitchen_clear`: Dọn phiếu bếp cũ của hoá đơn đã thanh toán
 - `fnb.breakfast_uncheck`: Bỏ lượt ăn sáng đã soát
 - `ap.supplier_toggle`: Ngừng dùng, dùng lại nhà cung cấp
 - `sys.room_toggle`: Ngừng dùng, dùng lại phòng

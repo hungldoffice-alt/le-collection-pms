@@ -35,11 +35,11 @@ export default async function ResidencePage(props0: { searchParams: Promise<{ pr
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
         {[
-          ['Người lưu trú', s.people, ''],
+          ['Khách ở đêm này', s.people + rep.stays.reduce((n, x) => n + x.short, 0), ''],
           ['Đã khai báo', s.declared, 'text-success'],
           ['Đã xuất file, chưa khai', s.exported ?? 0, s.exported ? 'text-warning' : ''],
           ['Sẵn sàng khai', s.ready, 'text-info'],
-          ['Thiếu thông tin', s.incomplete, s.incomplete ? 'text-destructive' : ''],
+          ['Thiếu giấy tờ', s.incomplete, s.incomplete ? 'text-destructive' : ''],
           ['Khách nước ngoài', s.foreign, ''],
         ].map(([k, v, c]) => (
           <div key={k as string} className="rounded-lg bg-muted p-3">

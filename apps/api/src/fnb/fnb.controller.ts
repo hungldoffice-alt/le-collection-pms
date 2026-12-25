@@ -178,6 +178,12 @@ export class FnbController {
     return this.fnb.kitchen(pid, station || undefined, outletId && /^[0-9a-f-]{36}$/i.test(outletId) ? outletId : undefined);
   }
 
+  @Allow(STAFF, 'param:propertyId')
+  @Post('properties/:propertyId/kitchen/clear-leftover')
+  clearLeftover(@Param('propertyId') pid: string, @CurrentUser() u: AuthUser) {
+    return this.fnb.clearLeftover(pid, u);
+  }
+
   @Allow(STAFF, 'any')
   @Post('fnb-tickets/:id/done')
   bump(@Param('id', ParseUUIDPipe) id: string, @Body() dto: TicketDoneDto, @CurrentUser() u: AuthUser) {

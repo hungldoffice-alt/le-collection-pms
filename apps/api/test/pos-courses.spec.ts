@@ -60,5 +60,25 @@ describe('POS: gọi món theo lượt, phiếu bếp theo khu chế biến', ()
     await w.post(`/api/fnb-checks/${c.id}/pay`).send({ payments: [{ method: 'CASH', amount: r.totals.total }] }).expect(201);
     const after = (await w.get(`/api/fnb-checks/${c.id}`).expect(200)).body;
     expect(after.items.every((i: { held: boolean; sentAt: string | null }) => !i.held && i.sentAt)).toBe(true);
+
+    // bill đã tính tiền: phiếu vừa gửi vẫn là việc đang làm (quán thu tiền trước), quá một giờ mới thành phiếu sót
+    const has = (xs: Ticket[]) => xs.some((t) => t.id === mine[0].id);
+    k = (await w.get(`/api/properties/${P}/kitchen`).expect(200)).body;
+    expect([has(k.tickets), has(k.left)]).toEqual([true, false]);
+    await ctx.prisma.fnbTicket.update({ where: { id: mine[0].id }, data: { createdAt: new Date(Date.now() - 61 * 60_000) } });
+    k = (await w.get(`/api/properties/${P}/kitchen`).expect(200)).body;
+    expect([has(k.tickets), has(k.left)]).toEqual([false, true]);
+
+    // phiếu quá một giờ của bill còn mở thì không bị dọn
+    const o = (await w.post(`/api/fnb-outlets/${bistro.id}/checks`).send({ tableId: bistro.tables.find((t) => t.name === 'B2')!.id, covers: 1 }).expect(201)).body;
+    await w.post(`/api/fnb-checks/${o.id}/items`).send({ items: [{ menuItemId: mi('DRK02'), quantity: 1 }] }).expect(201);
+    const live = (await w.post(`/api/fnb-checks/${o.id}/send`).expect(201)).body.tickets[0].id;
+    await ctx.prisma.fnbTicket.update({ where: { id: live }, data: { createdAt: new Date(Date.now() - 90 * 60_000) } });
+    await w.post('/api/properties/LE_GARDEN/kitchen/clear-leftover').expect(403);
+    expect((await w.post(`/api/properties/${P}/kitchen/clear-leftover`).expect(201)).body.cleared).toBeGreaterThanOrEqual(1);
+    k = (await w.get(`/api/properties/${P}/kitchen`).expect(200)).body;
+    expect(k.left).toEqual([]);
+    expect(has(k.tickets)).toBe(false);
+    expect((k.tickets as Ticket[]).some((t) => t.id === live)).toBe(true);
   });
 });
