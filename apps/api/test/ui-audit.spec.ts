@@ -112,7 +112,7 @@ describe('Rà giao diện 13/12', () => {
     const a = ctx.http();
     const r = await book({ fullName: 'Khách huỷ trả phòng', nationality: 'VN', idType: 'CCCD', idNumber: '079912345679' });
     await a.post(`/api/reservations/${r.id}/check-in`).expect(201);
-    await a.post(`/api/reservations/${r.id}/check-out`).send({ payments: [] }).expect(201);
+    await a.post(`/api/reservations/${r.id}/check-out`).send({ payments: [], waiveRoomNightReason: 'Kiểm thử, khách đi sớm' }).expect(201);
     const ov = (await a.get(`/api/reservations/${r.id}/overview`).expect(200)).body;
     expect(ov).toMatchObject({ status: 'CHECKED_OUT', einvoiced: false });
     expect(ov.actions.edit).toBe(false);

@@ -92,10 +92,16 @@ describe('Đoàn và rooming list', () => {
     const ids = ok.rows.map((r: Row) => r.reservation!.id);
     const folio = await ctx.prisma.folio.findFirstOrThrow({ where: { reservationId: ids[0] } });
     await ctx.http().post(`/api/folios/${folio.id}/charges`).send({ department: 'FB_FOOD', gross: '100000', description: 'Ăn sáng' }).expect(201);
+    // kiểm toán đêm chưa chạy: cả đoàn bị chặn tới khi ghi và thu tiền phòng
+    const early = (await ctx.http().post(`/api/events/${ev}/check-out`).send({ reservationIds: ids }).expect(201)).body;
+    expect(early.done).toEqual([]);
+    expect(early.failed[0].error).toContain('chưa ghi');
+    for (const id of ids) await ctx.http().post(`/api/reservations/${id}/room-night-charge`).send({ mode: 'FULL' }).expect(201);
+    for (const f of await ctx.prisma.folio.findMany({ where: { reservationId: { in: ids } } })) await ctx.http().post(`/api/folios/${f.id}/payments`).send({ method: 'CASH', amount: '900000' }).expect(201);
     const co = (await ctx.http().post(`/api/events/${ev}/check-out`).send({ reservationIds: ids }).expect(201)).body;
     expect(co.failed.map((f: { code: string }) => f.code)).toEqual([ok.rows[0].reservation.code]);
     expect(co.done).toHaveLength(n - 1);
-    const line = await ctx.prisma.folioLine.findFirstOrThrow({ where: { folioId: folio.id } });
+    const line = await ctx.prisma.folioLine.findFirstOrThrow({ where: { folioId: folio.id, department: 'FB_FOOD' } });
     await ctx.http().post(`/api/folio-lines/${line.id}/rebate`).send({ reason: 'dọn dữ liệu thử' }).expect(201);
     expect((await ctx.http().post(`/api/events/${ev}/check-out`).send({ reservationIds: ids }).expect(201)).body.done).toHaveLength(1);
   });

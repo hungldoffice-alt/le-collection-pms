@@ -25,7 +25,7 @@ describe('Folio điều chỉnh sau trả phòng', () => {
 
     // còn ở thì không mở folio điều chỉnh
     await ctx.http().post(`/api/reservations/${res.id}/adjustment-folios`).send({ reason: 'thử khi khách còn ở' }).expect(409);
-    await ctx.http().post(`/api/reservations/${res.id}/check-out`).send({ payments: [{ folioId: main, method: 'CASH', amount: '100000' }] }).expect(201);
+    await ctx.http().post(`/api/reservations/${res.id}/check-out`).send({ payments: [{ folioId: main, method: 'CASH', amount: '100000' }], waiveRoomNightReason: 'Kiểm thử, khách đi sớm' }).expect(201);
 
     // lý do quá ngắn bị từ chối
     await ctx.http().post(`/api/reservations/${res.id}/adjustment-folios`).send({ reason: 'ngắn' }).expect(400);

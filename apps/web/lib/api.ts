@@ -461,6 +461,8 @@ export interface ReservationOverview {
   guest: { id: string; fullName: string; phone: string | null; email: string | null; nationality: string | null; hasIdDocument: boolean; vip: string | null; tags: string[]; preferences: string | null; blacklisted: boolean; blacklistReason: string | null; history?: { stays: number; nights: number; properties: number; lastStay: { checkOut: string; property: string } | null; lifetimeSpend: string; ltvNet?: string; suggestedTier?: string | null; tierReason?: string | null; allergies?: GuestPref[]; preferences?: GuestPref[] } };
   rooms: { id: string; roomId: string; number: string; hkStatus: string; type: { code: string; name: string }; ratePerNight: string; extraBeds: number; extraBedRate: string; nights: { date: string; room: string }[]; segments?: { room: string; from: string; to: string }[] }[];
   roomTotal: string; balance: string; deposit: string; checkedOutAt: string | null;
+  /** Đêm chưa ghi tiền phòng nếu trả phòng lúc này (khách đi trước kiểm toán đêm) */
+  pendingNights?: { date: string; amount: string }[];
   folios: { id: string; label: string; status: 'OPEN' | 'CLOSED'; /** lý do folio điều chỉnh sau trả phòng */ adjustment?: string | null; balance: string }[];
   /** Rà giao diện 13/12: đã xuất hoá đơn điện tử cho lượt ở */
   einvoiced?: boolean;

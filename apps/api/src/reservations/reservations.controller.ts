@@ -3,7 +3,7 @@ import { Allow, CurrentUser, R, Sensitive, Perm } from '../auth/decorators';
 import { Role } from '@lc/db';
 import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { OverbookDto, OverbookLimitDto, UndoCheckOutDto, WalkDto, WalkPlanDto, AddSharerDto, CheckInDto, CancelReservationDto, ConfirmTentativeDto, TentativeOptionDto, ChangeDatesDto, ConfirmWaitlistDto, CopyReservationDto, ExtraBedDto, WaitlistDto, CreateReservationDto, GroupRegistrationQuery, ListReservationsQuery, MoveRoomDto, NoShowDto, FeeQuery, SetRateDto, UpdateReservationDto } from './dto';
-import { AddFolioDto, CheckOutDto } from '../folio/dto';
+import { AddFolioDto, CheckOutDto, RoomNightChargeDto } from '../folio/dto';
 import { FrontDeskService } from './front-desk.service';
 import { DashboardService } from './dashboard.service';
 import { InventoryService } from './inventory.service';
@@ -264,7 +264,15 @@ export class ReservationsController {
   @Post('reservations/:id/check-out')
   @Perm('FO.CHECKOUT')
   checkOut(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CheckOutDto, @CurrentUser() u?: AuthUser) {
-    return this.reservations.checkOut(id, u?.username, dto?.payments ?? [], dto?.ackOpenIncidents === true);
+    return this.reservations.checkOut(id, u?.username, dto?.payments ?? [], dto?.ackOpenIncidents === true, dto?.waiveRoomNightReason?.trim() || undefined);
+  }
+
+  /** Ghi tiền phòng các đêm chưa ghi vào folio (khách đi trước kiểm toán đêm), rồi mới thu tiền và trả phòng */
+  @Allow(R.FRONT, 'reservation')
+  @Post('reservations/:id/room-night-charge')
+  @Perm('FO.CHECKOUT')
+  roomNightCharge(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RoomNightChargeDto, @CurrentUser() u?: AuthUser) {
+    return this.reservations.chargeRoomNights(id, dto, u?.username);
   }
 
   /** Tiền cọc đang giữ của các đặt phòng chưa đến, đã huỷ hoặc không đến (nhắc hoàn cọc). */

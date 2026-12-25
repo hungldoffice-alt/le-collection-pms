@@ -118,7 +118,7 @@ test.describe.serial('Bản in giao khách vừa một trang A4', () => {
     // Trả phòng: folio đóng là bản chốt; lần in đầu không có dấu, lần sau có "Bản in lại"
     const f = await json<{ totals: { balance: string } }>(await api.get(`folios/${vn.folioId}`), 200);
     await ok(await api.post(`folios/${vn.folioId}/payments`, { data: { method: 'CARD', amount: f.totals.balance, cardScheme: 'VISA', reference: 'POS 004512' } }));
-    await ok(await api.post(`reservations/${vn.id}/check-out`, { data: { payments: [] } }));
+    await ok(await api.post(`reservations/${vn.id}/check-out`, { data: { payments: [], waiveRoomNightReason: 'Kiểm thử bản in, khách đi sớm' } }));
     await check(`/reservations/${vn.id}/folio?f=${vn.folioId}&lang=vi`);
     // nhật ký in ghi khi trình duyệt bắt đầu in (beforeprint), chờ ghi xong rồi mới mở lại
     const prints = async () => (await json<{ final: boolean; finalPrints: number }>(await api.get(`folios/${vn.folioId}/prints`), 200));

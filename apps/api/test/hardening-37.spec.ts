@@ -259,7 +259,7 @@ describe('Gia cố đợt 37', () => {
         const b = BigInt((await a.get(`/api/folios/${f.id}`).expect(200)).body.totals.balance);
         if (b > 0n) await a.post(`/api/folios/${f.id}/payments`).send({ method: 'CASH', amount: b.toString() }).expect(201);
       }
-      await a.post(`/api/reservations/${dep.id}/check-out`).send({}).expect(201);
+      await a.post(`/api/reservations/${dep.id}/check-out`).send({ waiveRoomNightReason: 'Kiểm thử, khách đi sớm' }).expect(201);
     }
     const na = (await a.post(`/api/properties/${L}/night-audit`).send({ markNoShows: true }).expect(201)).body;
     expect(na.summary).toMatchObject({ entitlementsCreated: 3, entitlementsExpired: 0 });

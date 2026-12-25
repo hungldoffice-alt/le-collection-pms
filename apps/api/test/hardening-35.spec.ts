@@ -197,7 +197,7 @@ describe('Gia cố đợt 35', () => {
     await ctx.http().post(`/api/folios/${res1.folios[0].id}/charges`).send({ department: 'ROOM', gross: '50000000', description: 'Tiền phòng trọn gói' }).expect(201);
     const bal = BigInt((await ctx.http().get(`/api/folios/${res1.folios[0].id}`).expect(200)).body.totals.balance);
     if (bal > 0n) await ctx.http().post(`/api/folios/${res1.folios[0].id}/payments`).send({ method: 'CASH', amount: bal.toString() }).expect(201);
-    await ctx.http().post(`/api/reservations/${res1.id}/check-out`).send({}).expect(201);
+    await ctx.http().post(`/api/reservations/${res1.id}/check-out`).send({ waiveRoomNightReason: 'Kiểm thử, khách đi sớm' }).expect(201);
     ev = (await ac.post(`/api/properties/${L}/affiliate-commissions/evaluate`).expect(200)).body;
     expect(ev.eligible).toBe(1);
     const room = await ctx.prisma.folioLine.aggregate({ where: { folioId: res1.folios[0].id, department: 'ROOM' }, _sum: { net: true } });

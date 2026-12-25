@@ -48,7 +48,7 @@ describe('Hotel Status và kiểm tra trước Night Audit', () => {
     // dọn: huỷ trong ngày dòng phí rồi trả phòng
     const line = await ctx.prisma.folioLine.findFirstOrThrow({ where: { folioId: folio.id } });
     await ctx.http().post(`/api/folio-lines/${line.id}/rebate`).send({ reason: 'dọn dữ liệu thử' }).expect(201);
-    await ctx.http().post(`/api/reservations/${res.id}/check-out`).send({}).expect(201);
+    await ctx.http().post(`/api/reservations/${res.id}/check-out`).send({ waiveRoomNightReason: 'Kiểm thử, khách đi sớm' }).expect(201);
     pv = (await ctx.http().get(`/api/properties/${P}/night-audit/preview`).expect(200)).body;
     expect(((pv.warnings as Warning[]).find((w) => w.kind === 'ZERO_RATE')?.items ?? []).map((x) => x.ref)).not.toContain(res.code);
   });

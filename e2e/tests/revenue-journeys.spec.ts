@@ -115,6 +115,10 @@ test.describe.serial('Luồng doanh thu chính', () => {
     await page.getByRole('button', { name: 'Trả phòng' }).click();
     const d = page.getByRole('dialog', { name: 'Trả phòng' });
     await expect(d.getByText('Đã đủ')).toBeVisible();
+    // kiểm toán đêm chưa chạy: chưa chọn cách thu tiền phòng thì không trả phòng được
+    await expect(d.getByRole('button', { name: 'Thu tiền và trả phòng' })).toBeDisabled();
+    await d.getByRole('radio', { name: /^Miễn/ }).check();
+    await d.getByLabel(/^Lý do/).fill('Kiểm thử đầu cuối, khách đi sớm');
     await d.getByRole('button', { name: 'Thu tiền và trả phòng' }).click();
     // trả sớm hơn ngày đi: có thể hỏi xác nhận thêm
     const extra = page.getByRole('dialog').filter({ hasNotText: 'Thu đủ số còn nợ' });
