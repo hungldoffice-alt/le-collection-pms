@@ -26,6 +26,16 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-122',
+    date: '2026-12-26',
+    title: 'Sửa lỗi hiếm: vài bản ghi bị từ chối vì mã nội bộ bị nhận nhầm là số thẻ',
+    prs: '[122]',
+    items: [
+      { kind: 'Thay đổi', text: 'Trước đây, rất hiếm khi (khoảng 1 trên 4.750 bản ghi) một phòng, khách, phiếu hay tiêu chí có mã nội bộ chứa dãy số giống số thẻ ngân hàng thì mọi thao tác chọn bản ghi đó bị từ chối với câu báo khó hiểu "must be a UUID". Nay các bản ghi này dùng được bình thường.' },
+      { kind: 'Lưu ý', text: 'Số thẻ thật gõ vào ghi chú hay ô tham chiếu vẫn được tự che còn 4 số cuối như trước.' },
+    ],
+  },
+  {
     id: '2026-12-26-121',
     date: '2026-12-26',
     title: 'Màn hình quản lý: form thêm mới trong ngăn bên, không còn nút mờ, dễ dùng trên điện thoại',

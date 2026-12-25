@@ -26,13 +26,42 @@ export function isPan(digits: string): boolean {
 
 const CANDIDATE = /(?<![\d])\d(?:[ -]?\d){12,18}(?![\d])/g;
 
-/** Thay mọi số thẻ trong chuỗi bằng dạng che, giữ 4 số cuối */
-export function redactPan(text: string): string {
-  if (!text || !/\d{4}/.test(text.replace(/[ -]/g, ''))) return text;
-  return text.replace(CANDIDATE, (m) => {
+/**
+ * Mã bản ghi (UUID phiên bản 1–8, đúng dạng mà API nhận ở `@IsUUID()`), đứng riêng, không dính liền chữ hay số khác.
+ * Dãy số vắt qua các dấu gạch của một mã ngẫu nhiên có thể trùng đầu số thẻ và đúng Luhn (khoảng 1 trên 4.750 mã):
+ * nếu che thì mã hỏng, yêu cầu bị từ chối "must be a UUID" và bản ghi đó không dùng được nữa. Mã bản ghi không bao giờ là số thẻ.
+ */
+const UUID = /(?<![0-9A-Za-z])[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![0-9A-Za-z])/gi;
+
+/**
+ * Tách chuỗi quanh các mã bản ghi: trả về [văn bản, mã, văn bản, mã, …, văn bản] (vị trí chẵn là văn bản, vị trí lẻ là mã).
+ * Chỉ phần văn bản mới cần dò số thẻ. Bộ lọc che số thẻ và việc quét CSDL dùng chung hàm này để hai nơi hiểu giống nhau.
+ */
+export function splitRecordIds(text: string): string[] {
+  if (text.length < 36 || !text.includes('-')) return [text];
+  const parts: string[] = [];
+  let last = 0;
+  for (const m of text.matchAll(UUID)) {
+    const at = m.index ?? 0;
+    parts.push(text.slice(last, at), m[0]);
+    last = at + m[0].length;
+  }
+  parts.push(text.slice(last));
+  return parts;
+}
+
+const redactRun = (text: string): string =>
+  text.replace(CANDIDATE, (m) => {
     const d = m.replace(/[ -]/g, '');
     return isPan(d) ? `•••• ${d.slice(-4)}` : m;
   });
+
+/** Thay mọi số thẻ trong chuỗi bằng dạng che, giữ 4 số cuối; mã bản ghi (UUID) giữ nguyên, chỉ dò phần văn bản còn lại */
+export function redactPan(text: string): string {
+  if (!text || !/\d{4}/.test(text.replace(/[ -]/g, ''))) return text;
+  return splitRecordIds(text)
+    .map((part, i) => (i % 2 ? part : redactRun(part)))
+    .join('');
 }
 
 export function containsPan(text: string): boolean {
