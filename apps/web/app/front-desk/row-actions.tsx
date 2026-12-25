@@ -54,7 +54,7 @@ export function RowActions({ id, code, status, tab, rooms = [], inspect }: { id:
   return (
     <>
       {buttons.length > 0 && (
-        <div className={cn('relative z-10 flex gap-2 sm:col-span-1 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:self-center', buttons.length === 1 ? 'col-start-3 row-start-1 self-start' : 'col-span-full')}>{buttons}</div>
+        <div className={cn('relative z-10 flex gap-2 sm:col-span-1 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:self-center', buttons.length === 1 ? 'col-start-3 row-start-1 self-start' : 'col-span-full max-sm:mt-1.5')}>{buttons}</div>
       )}
       {err && (
         <p role="alert" className="relative z-10 col-span-full text-right text-xs text-destructive">
