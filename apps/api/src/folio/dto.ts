@@ -86,6 +86,15 @@ export class CheckOutDto {
   @IsOptional() @IsArray() @ArrayMaxSize(20) @ValidateNested({ each: true }) @Type(() => SettlePayment) payments?: SettlePayment[];
   /** Phase 30: đã xem các sự cố chưa xử lý của khách và vẫn cho trả phòng */
   @IsOptional() @IsBoolean() ackOpenIncidents?: boolean;
+  /** Miễn tiền phòng của các đêm chưa ghi (khách đi trước kiểm toán đêm): bắt buộc lý do, ghi nhật ký nhạy cảm */
+  @IsOptional() @IsString() @MinLength(10, MONEY_REASON_MSG) @MaxLength(300) waiveRoomNightReason?: string;
+}
+
+/** Ghi tiền phòng của các đêm chưa ghi trước khi trả phòng: đủ, hoặc một phần kèm lý do */
+export class RoomNightChargeDto {
+  @IsIn(['FULL', 'PARTIAL'], { message: 'Chọn thu đủ hoặc thu một phần' }) mode: 'FULL' | 'PARTIAL';
+  @ValidateIf((o: RoomNightChargeDto) => o.mode === 'PARTIAL') @Matches(/^\d{1,15}$/, { message: 'Số tiền là số nguyên VND' }) amount?: string;
+  @ValidateIf((o: RoomNightChargeDto) => o.mode === 'PARTIAL') @IsString() @MinLength(10, MONEY_REASON_MSG) @MaxLength(300) reason?: string;
 }
 
 /** Folio điều chỉnh sau trả phòng: chỉ quản lý, kế toán; lý do bắt buộc */

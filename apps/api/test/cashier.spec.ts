@@ -59,9 +59,9 @@ describe('Thu ngân', () => {
     await ctx.http().post(`/api/folios/${main}/transfer`).send({ toFolioId: company, lineIds: [l2.id] }).expect(409); // đã chuyển hết
 
     // còn nợ thì trả phòng báo lỗi và không ghi khoản thu nào
-    await ctx.http().post(`/api/reservations/${res.id}/check-out`).send({ payments: [{ folioId: company, method: 'CASH', amount: '100000' }] }).expect(409);
+    await ctx.http().post(`/api/reservations/${res.id}/check-out`).send({ payments: [{ folioId: company, method: 'CASH', amount: '100000' }], waiveRoomNightReason: 'Kiểm thử, khách đi sớm' }).expect(409);
     expect(await ctx.prisma.payment.count({ where: { folioId: company } })).toBe(0);
-    await ctx.http().post(`/api/reservations/${res.id}/check-out`).send({ payments: [{ folioId: company, method: 'CASH', amount: '100000' }, { folioId: company, method: 'BANK_TRANSFER', amount: '200000', reference: 'CK123' }] }).expect(201);
+    await ctx.http().post(`/api/reservations/${res.id}/check-out`).send({ payments: [{ folioId: company, method: 'CASH', amount: '100000' }, { folioId: company, method: 'BANK_TRANSFER', amount: '200000', reference: 'CK123' }], waiveRoomNightReason: 'Kiểm thử, khách đi sớm' }).expect(201);
     let ov = (await ctx.http().get(`/api/reservations/${res.id}/overview`).expect(200)).body;
     expect(ov.status).toBe('CHECKED_OUT');
     expect(ov.actions.undoCheckOut).toBe(true);
@@ -74,7 +74,7 @@ describe('Thu ngân', () => {
     expect(ov.folios.every((x: { status: string }) => x.status === 'OPEN')).toBe(true);
     expect(await ctx.prisma.roomNight.count({ where: { reservationRoom: { reservationId: res.id } } })).toBe(3);
     await ctx.http().post(`/api/reservations/${res.id}/undo-check-out`).expect(409);
-    await ctx.http().post(`/api/reservations/${res.id}/check-out`).send({}).expect(201);
+    await ctx.http().post(`/api/reservations/${res.id}/check-out`).send({ waiveRoomNightReason: 'Kiểm thử, khách đi sớm' }).expect(201);
   });
 
   it('đặt cọc trước ngày đến; huỷ đặt phòng thì danh sách cọc nhắc hoàn', async () => {

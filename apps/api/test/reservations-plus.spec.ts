@@ -113,6 +113,6 @@ describe('Đặt phòng mở rộng', () => {
     expect(ov.adults).toBe(1);
     expect(ov.folios.find((f: { id: string }) => f.id === sh.folioId).status).toBe('CLOSED');
     expect(ov.sharers[0].leftAt).toBeTruthy();
-    await ctx.http().post(`/api/reservations/${res.id}/check-out`).expect(201);
+    await ctx.http().post(`/api/reservations/${res.id}/check-out`).send({ waiveRoomNightReason: 'Kiểm thử, khách đi sớm' }).expect(201);
   });
 });

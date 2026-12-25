@@ -126,7 +126,7 @@ describe('Khai báo lưu trú và bảo vệ dữ liệu khách', () => {
     await otherMgr.post(`/api/privacy/guests/${guestId}/anonymize`).send({ reason: 'Khách gửi email yêu cầu xoá' }).expect(403);
     await mgr.post(`/api/privacy/guests/${guestId}/anonymize`).send({ reason: 'Khách gửi email yêu cầu xoá' }).expect(409); // đang ở
 
-    await fo.post(`/api/reservations/${resId}/check-out`).expect(201);
+    await fo.post(`/api/reservations/${resId}/check-out`).send({ waiveRoomNightReason: 'Kiểm thử, khách đi sớm' }).expect(201);
     const a = await mgr.post(`/api/privacy/guests/${guestId}/anonymize`).send({ reason: 'Khách gửi email yêu cầu xoá' }).expect(200);
     expect(a.body).toMatchObject({ reservations: 1, occupants: 3 });
     await mgr.post(`/api/privacy/guests/${guestId}/anonymize`).send({ reason: 'Lần hai' }).expect(409);

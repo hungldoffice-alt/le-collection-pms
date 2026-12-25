@@ -20,7 +20,7 @@ import { FolioRoutesPanel } from './folio-routes-client';
 import { ui } from '@/lib/ui';
 import { TENTATIVE_REASONS, fromVnInput, latestOption, toVnInput } from '@/lib/tentative';
 import { cn, groupDigits } from '@/lib/utils';
-import { addFolio, openAdjustmentFolio, addSharer, availability, cancelFee, cancelReservation, changeDates, walkReservation, walkOptions, type WalkOptions, checkOut, confirmTentative, setTentativeOption, confirmWaitlist, copyReservation, moveRoom, noShow, reinstate, setExtraBed, setRate, undoCheckOut, updateReservation, type FeeQuote } from '../actions';
+import { addFolio, openAdjustmentFolio, addSharer, availability, cancelFee, cancelReservation, changeDates, walkReservation, walkOptions, type WalkOptions, chargeRoomNights, checkOut, confirmTentative, setTentativeOption, confirmWaitlist, copyReservation, moveRoom, noShow, reinstate, setExtraBed, setRate, undoCheckOut, updateReservation, type FeeQuote } from '../actions';
 import { TimeInput, DateTimeInput } from '@/components/pms/time-input';
 
 type Kind = 'edit' | 'move' | 'dates' | 'rate' | 'cancel' | 'noShow' | 'reinstate' | 'copy' | 'extraBed' | 'share' | 'checkOut' | 'undoCheckOut' | 'folio' | 'adjust' | 'walk' | 'option' | null;
@@ -185,7 +185,7 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0, ca
           {open === 'extraBed' && <ExtraBedForm r={r} pending={pending} onSave={(body) => run(() => setExtraBed(r.id, body), 'Đã lưu giường phụ')} />}
           {open === 'share' && <ShareForm r={r} pending={pending} onSave={(body) => run(() => addSharer(r.id, body), 'Đã thêm khách ở chung')} />}
           {open === 'noShow' && <FeeForm id={r.id} kind="NO_SHOW" title="Khách không đến" description="Đánh dấu không đến và nhả toàn bộ đêm phòng. Phí không đến ghi vào folio của đặt phòng." label="Ghi chú" min={0} cta="Xác nhận không đến" pending={pending} onSave={(reason, fee) => run(() => noShow(r.id, reason || undefined, fee), 'Đã đánh dấu không đến')} />}
-          {open === 'checkOut' && <CheckOutForm r={r} pending={pending} openIncidents={openIncidents} onSave={async (payments, ack) => { if (await ask({ action: 'fo.checkout', subject: `${r.code} · ${r.guest.fullName}` })) run(() => checkOut(r.id, payments, ack), 'Đã trả phòng'); }} />}
+          {open === 'checkOut' && <CheckOutForm r={r} pending={pending} openIncidents={openIncidents} onCharge={(body) => start(async () => { setErr(''); const x = await chargeRoomNights(r.id, body); if (x.error) return setErr(x.error); router.refresh(); })} onSave={async (payments, ack, waive) => { if (await ask({ action: 'fo.checkout', subject: `${r.code} · ${r.guest.fullName}`, ...(waive ? { details: [`Miễn tiền phòng: ${waive}`] } : {}) })) run(() => checkOut(r.id, payments, ack, waive), 'Đã trả phòng'); }} />}
           {open === 'undoCheckOut' && <ReasonForm title="Huỷ trả phòng" description="Chỉ quản lý, trong cùng ngày kinh doanh và khi chưa xuất hoá đơn điện tử. Khách trở lại trạng thái đang ở, folio mở lại, giữ lại các đêm còn lại. Lý do ghi vào nhật ký kiểm soát." label="Lý do (bắt buộc, ít nhất 5 ký tự)" min={5} cta="Huỷ trả phòng" pending={pending} onSave={(reason) => run(() => undoCheckOut(r.id, reason), 'Đã huỷ trả phòng')} />}
           {open === 'adjust' && <ReasonForm title="Mở folio điều chỉnh sau trả phòng" description="Ghi phần chênh (thu thiếu, thu thừa, dịch vụ bỏ sót) mà không mở lại folio đã chốt. Ghi vào sổ ở kiểm toán đêm hôm nay, không xuất hoá đơn điện tử mới." label="Lý do điều chỉnh" min={10} cta="Mở folio điều chỉnh" pending={pending} onSave={(reason) => run(() => openAdjustmentFolio(r.id, reason), 'Đã mở folio điều chỉnh')} />}
           {open === 'folio' && <ReasonForm title="Mở thêm folio" description="Dùng để tách chi phí, ví dụ folio công ty và folio cá nhân." label="Tên folio" min={2} cta="Mở folio" safe pending={pending} onSave={(label) => run(() => addFolio(r.id, label), 'Đã mở folio mới')} />}
@@ -414,12 +414,71 @@ function ReasonForm({ title, description, label, min, cta, pending, onSave, safe
   );
 }
 
+type NightMode = 'FULL' | 'PARTIAL' | 'WAIVE';
+const NIGHT_MODES: [NightMode, string, string][] = [
+  ['FULL', 'Thu đủ', 'Khách đã ngủ lại, hoặc phải trả trọn đêm.'],
+  ['PARTIAL', 'Thu một phần', 'Khách chỉ dùng phòng trong ngày.'],
+  ['WAIVE', 'Miễn', 'Khách đi sớm, không ngủ đêm này.'],
+];
+/**
+ * Tiền phòng chỉ vào folio khi chạy kiểm toán đêm. Khách đi trước lúc đó thì bắt chọn cách thu, nếu không khoản này mất.
+ * Thu đủ / một phần: ghi vào folio trước, rồi khung bên dưới hiện số phải thu mới. Miễn: gửi lý do cùng lúc trả phòng.
+ */
+function PendingNights({ nights, pending, mode, setMode, reason, setReason, onCharge }: { nights: { date: string; amount: string }[]; pending: boolean; mode: NightMode | null; setMode: (m: NightMode) => void; reason: string; setReason: (v: string) => void; onCharge: (b: { mode: 'FULL' | 'PARTIAL'; amount?: string; reason?: string }) => void }) {
+  const [amount, setAmount] = useState('');
+  const total = nights.reduce((s, n) => s + BigInt(n.amount), 0n);
+  const reasonOk = reason.trim().length >= 10;
+  const amountOk = /^\d+$/.test(amount) && BigInt(amount) > 0n && BigInt(amount) < total;
+  return (
+    <fieldset className="space-y-3 rounded-md border border-warning/50 bg-warning/10 p-3">
+      <legend className="sr-only">Tiền phòng chưa ghi</legend>
+      <div className="space-y-1" role="status">
+        <p className="font-medium">Tiền phòng đêm {nights.map((n) => `${n.date.slice(8, 10)}/${n.date.slice(5, 7)}`).join(', ')} chưa vào folio: <span className="tabular-nums">{vnd(total.toString())}</span></p>
+        <p className="text-xs text-muted-foreground">Kiểm toán đêm chưa chạy cho đêm này. Chọn cách thu trước khi trả phòng.</p>
+      </div>
+      <div className="grid gap-1">
+        {NIGHT_MODES.map(([v, label, hint]) => (
+          <label key={v} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border bg-card px-3 py-2 has-[:checked]:border-primary">
+            <input type="radio" name="night-mode" className="size-4 shrink-0" checked={mode === v} onChange={() => setMode(v)} />
+            <span><span className="block font-medium">{label}</span><span className="block text-xs text-muted-foreground">{hint}</span></span>
+          </label>
+        ))}
+      </div>
+      {mode === 'PARTIAL' && (
+        <label className="block text-xs text-muted-foreground">Số tiền thu (nhỏ hơn {vnd(total.toString())})
+          <input className={ui.input} inputMode="numeric" value={groupDigits(amount)} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} />
+        </label>
+      )}
+      {(mode === 'PARTIAL' || mode === 'WAIVE') && (
+        <label className="block text-xs text-muted-foreground">Lý do (tối thiểu 10 ký tự, ghi vào nhật ký kiểm soát)
+          <input className={ui.input} value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />
+        </label>
+      )}
+      {(mode === 'FULL' || mode === 'PARTIAL') && (
+        <button type="button" className={ui.primary} disabled={pending || (mode === 'PARTIAL' && !(amountOk && reasonOk))} onClick={() => onCharge(mode === 'FULL' ? { mode } : { mode, amount, reason: reason.trim() })}>Ghi tiền phòng vào folio</button>
+      )}
+    </fieldset>
+  );
+}
+
 type Pay = { folioId: string; method: string; amount: string; reference: string };
 /** Trả phòng một bước: thu tiền còn nợ trên từng folio rồi đóng folio và nhả phòng trong cùng một giao dịch. */
-function CheckOutForm({ r, pending, onSave, openIncidents = 0 }: { r: ReservationOverview; pending: boolean; openIncidents?: number; onSave: (p: { folioId: string; method: string; amount: string; reference?: string }[], ackOpenIncidents: boolean) => void }) {
+function CheckOutForm({ r, pending, onSave, onCharge, openIncidents = 0 }: { r: ReservationOverview; pending: boolean; openIncidents?: number; onCharge: (b: { mode: 'FULL' | 'PARTIAL'; amount?: string; reason?: string }) => void; onSave: (p: { folioId: string; method: string; amount: string; reference?: string }[], ackOpenIncidents: boolean, waiveReason?: string) => void }) {
   const [ack, setAck] = useState(false);
+  const nights = r.pendingNights ?? [];
+  const [mode, setMode] = useState<NightMode | null>(null);
+  const [reason, setReason] = useState('');
+  const nightsOk = nights.length === 0 || (mode === 'WAIVE' && reason.trim().length >= 10);
   const open = r.folios.filter((f) => f.status === 'OPEN');
-  const [rows, setRows] = useState<Pay[]>(() => open.filter((f) => BigInt(f.balance) > 0n).map((f) => ({ folioId: f.id, method: 'CASH', amount: f.balance, reference: '' })));
+  const owed = (): Pay[] => open.filter((f) => BigInt(f.balance) > 0n).map((f) => ({ folioId: f.id, method: 'CASH', amount: f.balance, reference: '' }));
+  const [rows, setRows] = useState<Pay[]>(owed);
+  // Vừa ghi tiền phòng vào folio: số dư đổi trong lúc hộp đang mở, tính lại các dòng phải thu
+  const balances = open.map((f) => `${f.id}:${f.balance}`).join('|');
+  const [seen, setSeen] = useState(balances);
+  if (seen !== balances) {
+    setSeen(balances);
+    setRows(owed());
+  }
   const paidFor = (id: string) => rows.filter((x) => x.folioId === id).reduce((s, x) => s + (BigInt(x.amount || '0') || 0n), 0n);
   const remaining = open.map((f) => ({ f, left: BigInt(f.balance) - paidFor(f.id) }));
   const ok = remaining.every((x) => x.left === 0n) && rows.every((x) => /^\d+$/.test(x.amount) && BigInt(x.amount) > 0n);
@@ -435,6 +494,7 @@ function CheckOutForm({ r, pending, onSave, openIncidents = 0 }: { r: Reservatio
             <label className="flex items-center gap-2"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />Đã trao đổi với khách, vẫn cho trả phòng</label>
           </div>
         )}
+        {nights.length > 0 && <PendingNights nights={nights} pending={pending} mode={mode} setMode={setMode} reason={reason} setReason={setReason} onCharge={onCharge} />}
         {open.length === 0 && <p className="text-muted-foreground">Không còn folio mở.</p>}
         {remaining.map(({ f, left }) => (
           <div key={f.id} className="space-y-2 rounded-md border p-3">
@@ -453,7 +513,7 @@ function CheckOutForm({ r, pending, onSave, openIncidents = 0 }: { r: Reservatio
           </div>
         ))}
       </div>
-      <DialogFooter><button className={ui.primary} disabled={pending || !ok || (openIncidents > 0 && !ack)} onClick={() => onSave(rows.map(({ reference, ...x }) => (reference ? { ...x, reference } : x)), openIncidents > 0 && ack)}>Thu tiền và trả phòng</button></DialogFooter>
+      <DialogFooter><button className={ui.primary} disabled={pending || !ok || !nightsOk || (openIncidents > 0 && !ack)} onClick={() => onSave(rows.map(({ reference, ...x }) => (reference ? { ...x, reference } : x)), openIncidents > 0 && ack, nights.length > 0 ? reason.trim() : undefined)}>Thu tiền và trả phòng</button></DialogFooter>
     </>
   );
 }

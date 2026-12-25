@@ -26,6 +26,16 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-114',
+    date: '2026-12-26',
+    title: 'Trả phòng không còn sót tiền phòng',
+    prs: '[114]',
+    items: [
+      { kind: 'Thay đổi', text: 'Khách trả phòng khi kiểm toán đêm chưa chạy: hộp Trả phòng báo số tiền phòng chưa vào folio và bắt chọn Thu đủ, Thu một phần hoặc Miễn. Thu một phần và Miễn phải ghi lý do.', roles: [FO, MG, AC] },
+      { kind: 'Lưu ý', text: 'Nút trả phòng nhanh ở Quầy lễ tân, sơ đồ phòng và trả phòng cả đoàn sẽ báo lỗi nếu còn tiền phòng chưa ghi: mở đặt phòng để chọn cách thu. Khách đi sớm, không ngủ đêm đó thì chọn Miễn.', roles: [FO, MG] },
+    ],
+  },
+  {
     id: '2026-12-25-113',
     date: '2026-12-25',
     title: 'Quầy lễ tân gọn hơn, báo dọn gấp',

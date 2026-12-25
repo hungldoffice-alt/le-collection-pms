@@ -132,12 +132,12 @@ describe('Gia cố đợt 9', () => {
     // tất toán folio rồi thử trả phòng
     const bal = BigInt((await fo.get(`/api/folios/${r.folios[0].id}`).expect(200)).body.totals.balance);
     if (bal > 0n) await ctx.http().post(`/api/folios/${r.folios[0].id}/payments`).send({ method: 'CASH', amount: bal.toString() }).expect(201);
-    const blocked = await fo.post(`/api/reservations/${r.id}/check-out`).send({}).expect(409);
+    const blocked = await fo.post(`/api/reservations/${r.id}/check-out`).send({ waiveRoomNightReason: 'Kiểm thử, khách đi sớm' }).expect(409);
     expect(blocked.body.message).toContain('sự cố chưa xử lý');
     await fo.patch(`/api/incidents/${i.id}`).send({ status: 'RESOLVED', recoveryNote: 'ok' }).expect(400);
     await fo.patch(`/api/incidents/${i.id}`).send({ status: 'IN_PROGRESS' }).expect(200);
     // lễ tân xác nhận đã trao đổi với khách: cho trả phòng, nhật ký ghi lại
-    await fo.post(`/api/reservations/${r.id}/check-out`).send({ ackOpenIncidents: true }).expect(201);
+    await fo.post(`/api/reservations/${r.id}/check-out`).send({ ackOpenIncidents: true, waiveRoomNightReason: 'Kiểm thử, khách đi sớm' }).expect(201);
     const log = await ctx.prisma.auditLog.findFirstOrThrow({ where: { action: 'reservation.check_out', entityId: r.id } });
     expect(log.after).toMatchObject({ openIncidentsAcknowledged: 1 });
     await mg.patch(`/api/incidents/${i.id}`).send({ status: 'RESOLVED', recoveryNote: 'Đổi phòng, tặng bữa tối, xin lỗi khách', compensation: '500000' }).expect(200);
@@ -190,7 +190,7 @@ describe('Gia cố đợt 9', () => {
     // trả phòng: thu hồi hết
     const bal = BigInt((await fo.get(`/api/folios/${r.folios[0].id}`).expect(200)).body.totals.balance);
     if (bal > 0n) await ctx.http().post(`/api/folios/${r.folios[0].id}/payments`).send({ method: 'CASH', amount: bal.toString() }).expect(201);
-    await fo.post(`/api/reservations/${r.id}/check-out`).send({}).expect(201);
+    await fo.post(`/api/reservations/${r.id}/check-out`).send({ waiveRoomNightReason: 'Kiểm thử, khách đi sớm' }).expect(201);
     expect(await ctx.prisma.keyCredential.count({ where: { reservationId: r.id, status: 'ACTIVE' } })).toBe(0);
     const actions = (await ctx.prisma.auditLog.findMany({ where: { action: { in: ['key.issue', 'key.revoke'] }, propertyId: P }, orderBy: { id: 'asc' } })).map((x) => x.action);
     expect(actions.filter((x) => x === 'key.issue').length).toBeGreaterThanOrEqual(3);

@@ -373,7 +373,7 @@ describe('Gia cố đợt 30', () => {
     // trả phòng: thu hồi hết
     const bal = BigInt((await fo.get(`/api/folios/${res.folios[0].id}`).expect(200)).body.totals.balance);
     if (bal > 0n) await ctx.http().post(`/api/folios/${res.folios[0].id}/payments`).send({ method: 'CASH', amount: bal.toString() }).expect(201);
-    await fo.post(`/api/reservations/${res.id}/check-out`).send({}).expect(201);
+    await fo.post(`/api/reservations/${res.id}/check-out`).send({ waiveRoomNightReason: 'Kiểm thử, khách đi sớm' }).expect(201);
     expect(await ctx.prisma.stayPass.count({ where: { reservationId: res.id, revokedAt: null } })).toBe(0);
     await ctx.anon().get(`/api/concierge/${p3.token}`).expect(404);
     await ctx.anon().post(`/api/concierge/${p3.token}/requests`).send({ preset: 'TOWELS' }).expect(404);
