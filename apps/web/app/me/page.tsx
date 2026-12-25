@@ -35,7 +35,7 @@ export default async function MePage() {
           <ul className="divide-y rounded-lg border text-sm">
             {w.roster.map((r) => <li key={r.date} className="flex justify-between px-3 py-2"><span>{WEEKDAY[new Date(`${r.date}T00:00:00Z`).getUTCDay()]} {dmy(r.date)}</span><span className="tabular-nums">{r.kind === 'OFF' ? 'Nghỉ' : r.shift ? `${r.shift.code} ${r.shift.startTime}–${r.shift.endTime}` : ''}</span></li>)}
           </ul>
-        ) : <p className="text-sm text-muted-foreground">Chưa có lịch.</p>}
+        ) : <p className={ui.empty}>Chưa có lịch.</p>}
       </section>
       <section className="space-y-2">
         <div className="flex items-center justify-between"><h2 className="font-semibold">Đơn nghỉ của tôi</h2><LeaveDialog types={types} self /></div>
@@ -56,7 +56,7 @@ export default async function MePage() {
             <summary className="flex cursor-pointer justify-between text-sm"><span>Tháng {l.run!.month.slice(5)}/{l.run!.month.slice(0, 4)}</span><span className="font-semibold tabular-nums">{Number(l.net).toLocaleString('vi-VN')} đ</span></summary>
             <div className="mt-3"><PayslipCard l={l} month={l.run!.month} /></div>
           </details>
-        )) : <p className="text-sm text-muted-foreground">Chưa có phiếu lương đã duyệt.</p>}
+        )) : <p className={ui.empty}>Chưa có phiếu lương đã duyệt.</p>}
       </section>
     </div>
   );

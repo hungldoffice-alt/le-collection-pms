@@ -8,6 +8,7 @@ import { money } from '@/lib/format';
 import { hasPermAt } from '@/lib/perm';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
+import { ui } from '@/lib/ui';
 
 type Buckets = Record<'earned' | 'invoiced' | 'notYetInvoiced' | 'priorYearRevenueInvoiced' | 'nextYearRevenueInvoiced' | 'earnedOnPriorInvoices' | 'invoiceFolioDifference' | 'unlinkedInvoices', string>;
 type Pack = {
@@ -87,7 +88,7 @@ export default async function TaxAuditPage(props0: { searchParams: Promise<{ yea
       </section>
       <section className="space-y-1 text-sm">
         <h2 className="font-medium">Hoá đơn mua vào từ {money(p.threshold)} (gồm thuế)</h2>
-        {p.purchases.length === 0 ? <p className="text-xs text-muted-foreground">Không có hoá đơn từ ngưỡng trong năm.</p> : (
+        {p.purchases.length === 0 ? <p className={ui.empty}>Không có hoá đơn từ ngưỡng trong năm.</p> : (
           <ul className="text-xs">{p.purchases.map((x) => <li key={x.state}>{x.label}: {x.count} hoá đơn, tiền hàng {money(x.net)}, thuế {money(x.vat)}</li>)}</ul>
         )}
         {p.cashPaid.length > 0 && (

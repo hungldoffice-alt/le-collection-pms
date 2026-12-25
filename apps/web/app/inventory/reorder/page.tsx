@@ -6,6 +6,7 @@ import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { hasPermAt } from '@/lib/perm';
 import { cn } from '@/lib/utils';
 import { BufferForm, RemoveBuffer } from './reorder-client';
+import { ui } from '@/lib/ui';
 
 type Row = { item: { id: string; code: string; name: string; unit: string }; leadDays: number; onHand: number; onOrder: number; avgDailyIssue: number; occRoomsInWindow: number; basis: 'PAR_OTB' | 'HISTORY'; reorderPoint: number; suggestedQty: number; belowPoint: boolean; peakBufferBp: number };
 type Buffer = { id: string; name: string; startDate: string; endDate: string; multiplierBp: number; reason: string | null };
@@ -30,7 +31,7 @@ export default async function ReorderPage(props0: { searchParams: Promise<{ p?: 
         <label className="flex items-center gap-1"><input type="checkbox" name="all" value="1" defaultChecked={all} /> Hiện cả hàng còn đủ</label>
         <a href={`/inventory/rebalance?property=${pid}`} className="text-primary underline-offset-2 hover:underline">Hàng cơ sở cùng cụm chuyển được</a>
       </FilterForm>
-      {rep.items.length === 0 ? <p className="text-sm text-muted-foreground">Không có mặt hàng nào dưới điểm đặt hàng.</p> : (
+      {rep.items.length === 0 ? <p className={ui.empty}>Không có mặt hàng nào dưới điểm đặt hàng.</p> : (
         <table className="w-full text-sm">
           <thead className="text-left text-muted-foreground"><tr><th className="py-1">Mặt hàng</th><th className="text-right">Ngày đi đường</th><th>Cách tính</th><th className="text-right">Tồn</th><th className="text-right">Đang về</th><th className="text-right">Điểm đặt</th><th className="text-right">Đề xuất đặt</th></tr></thead>
           <tbody>
@@ -51,7 +52,7 @@ export default async function ReorderPage(props0: { searchParams: Promise<{ p?: 
       <section className="space-y-2">
         <h2 className="font-medium">Mùa đệm tồn kho</h2>
         <p className="text-sm text-muted-foreground">Mùa mưa, biển động tàu dễ hoãn chuyến: cộng thêm phần trăm nhu cầu trong các ngày thuộc mùa. Mùa chồng nhau thì lấy mức cao nhất.</p>
-        {(rep.seasons ?? []).length === 0 ? <p className="text-sm text-muted-foreground">Chưa khai mùa nào.</p> : (
+        {(rep.seasons ?? []).length === 0 ? <p className={ui.empty}>Chưa khai mùa nào.</p> : (
           <ul className="divide-y divide-border text-sm">
             {(rep.seasons ?? []).map((b) => <li key={b.id} className="flex items-center justify-between py-1"><span>{b.name}: {fmtDate(b.startDate)} – {fmtDate(b.endDate)}, +{(b.multiplierBp - 10000) / 100}%{b.reason ? ` (${b.reason})` : ''}</span>{canBuf && <RemoveBuffer pid={pid} id={b.id} />}</li>)}
           </ul>

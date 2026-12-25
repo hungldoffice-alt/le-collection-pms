@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { fmtDate, fmtDateTime } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
@@ -7,6 +8,7 @@ import { MergedTabs } from '@/components/pms/merged-tabs';
 import { hasPermAt } from '@/lib/perm';
 import { DeclareForm, EndButton, FmActions } from './fm-client';
 import { FM_KIND } from './kinds';
+import { ui } from '@/lib/ui';
 
 type Ev = { id: string; kind: string; title: string; startDate: string; endDate: string; status: 'ACTIVE' | 'ENDED'; distressRate: string | null; creditDays: number; reason: string; declaredBy: string; endedBy: string | null; totals: { action: string; label: string; count: number; amount: string }[] };
 type Act = { id: string; at: string; event: string; actionLabel: string; reservation: string; amount: string; reason: string; actor: string };
@@ -28,7 +30,7 @@ export default async function ForceMajeurePage(props0: { searchParams: Promise<{
   const declarer = mine.filter((p) => hasPermAt(me, 'FO.FM.DECLARE', p.id));
   return (
     <div className="max-w-6xl space-y-6">
-      <PageHeader title="Sự cố, bất khả kháng" description="Khi có bão, chuyến bay hoặc tàu bị huỷ, quản lý khai báo sự kiện theo ngày. Trong thời gian đó lễ tân được miễn phí huỷ / không đến, giữ cọc làm tín dụng cho lần đặt sau và gia hạn cho khách kẹt lại với giá hỗ trợ. Mọi thao tác ghi riêng để báo cáo không lẫn với giảm giá thường." />
+      <PageHeader title="Sự cố, bất khả kháng" description="Khi có bão, chuyến bay hoặc tàu bị huỷ, quản lý khai báo sự kiện theo ngày. Trong thời gian đó lễ tân được miễn phí huỷ / không đến, giữ cọc làm tín dụng cho lần đặt sau và gia hạn cho khách kẹt lại với giá hỗ trợ. Mọi thao tác ghi riêng để báo cáo không lẫn với giảm giá thường." add={declarer.length > 0 ? <AddSheet variant="primary" label="Khai báo sự kiện"><DeclareForm props={declarer.map((p) => ({ id: p.id, name: p.name }))} /></AddSheet> : undefined} />
       <MergedTabs me={me} group="disruption" active="/force-majeure" />
       <FilterForm className="flex items-center gap-2 text-sm">
         <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
@@ -38,10 +40,10 @@ export default async function ForceMajeurePage(props0: { searchParams: Promise<{
           <h2 className="font-medium">Thao tác theo sự kiện đang hiệu lực</h2>
           <FmActions pid={pid} events={active.map((e) => ({ id: e.id, title: `${e.title} (${fmtDate(e.startDate)}–${fmtDate(e.endDate)})`, distressRate: e.distressRate }))} />
         </section>
-      ) : <p className="text-sm text-muted-foreground">Không có sự kiện bất khả kháng đang hiệu lực ở cơ sở này.</p>}
+      ) : <p className={ui.empty}>Không có sự kiện bất khả kháng đang hiệu lực ở cơ sở này.</p>}
       <section className="space-y-2">
         <h2 className="font-medium">Sự kiện</h2>
-        {events.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có sự kiện nào.</p> : (
+        {events.length === 0 ? <p className={ui.empty}>Chưa có sự kiện nào.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-muted-foreground"><tr><th className="py-1">Sự kiện</th><th>Loại</th><th>Thời gian</th><th>Giá hỗ trợ</th><th>Đã miễn / giữ / hỗ trợ</th><th>Khai báo</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
@@ -64,7 +66,7 @@ export default async function ForceMajeurePage(props0: { searchParams: Promise<{
       </section>
       <section className="space-y-2">
         <h2 className="font-medium">Thao tác trong năm</h2>
-        {acts.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có thao tác nào.</p> : (
+        {acts.length === 0 ? <p className={ui.empty}>Chưa có thao tác nào.</p> : (
           <table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Lúc</th><th>Sự kiện</th><th>Thao tác</th><th>Đặt phòng</th><th className="text-right">Số tiền</th><th>Lý do</th><th>Người làm</th></tr></thead>
             <tbody>
@@ -77,12 +79,6 @@ export default async function ForceMajeurePage(props0: { searchParams: Promise<{
           </table>
         )}
       </section>
-      {declarer.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="font-medium">Khai báo sự kiện mới</h2>
-          <DeclareForm props={declarer.map((p) => ({ id: p.id, name: p.name }))} />
-        </section>
-      )}
     </div>
   );
 }

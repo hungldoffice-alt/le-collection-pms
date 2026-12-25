@@ -86,7 +86,7 @@ export default async function ExplorerPage(
       </div>
 
       {d.rows.length === 0 ? <EmptyState title="Không có doanh thu trong khoảng này" /> : (
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead className="text-left text-muted-foreground">
             <tr><th className="py-1">{d.levelLabel}</th><th className="text-right">Doanh thu thuần</th><th className="text-right">Nội bộ</th><th className="text-right">Cộng</th><th className="w-40">Tỷ trọng</th><th className="text-right">Đêm phòng</th><th className="text-right">Giá phòng TB</th></tr>
           </thead>
@@ -108,7 +108,7 @@ export default async function ExplorerPage(
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
       <p className="text-xs text-muted-foreground">{d.note} Đọc trong giao dịch chỉ đọc, tối đa {(d.statementTimeoutMs / 1000).toLocaleString('vi-VN')} giây mỗi lần ({d.elapsedMs.toLocaleString('vi-VN')} ms lần này).</p>
     </div>

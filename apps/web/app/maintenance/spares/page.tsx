@@ -8,6 +8,7 @@ import { hasPermAt } from '@/lib/perm';
 import { cn } from '@/lib/utils';
 import type { Coverage, HealthRow, SpareRow } from '../types';
 import { SparesEditor, WarrantyForm } from './spares-client';
+import { ui } from '@/lib/ui';
 
 type Item = { id: string; code: string; name: string; unit: string };
 type Supplier = { id: string; code: string; name: string };
@@ -68,7 +69,7 @@ export default async function SparesPage(props0: { searchParams: Promise<{ p?: s
               </tbody>
             </table>
           </div>
-        ) : <p className="text-sm text-muted-foreground">Chưa khai báo phụ tùng cho thiết bị nào.</p>}
+        ) : <p className={ui.empty}>Chưa khai báo phụ tùng cho thiết bị nào.</p>}
       </section>
     </div>
   );

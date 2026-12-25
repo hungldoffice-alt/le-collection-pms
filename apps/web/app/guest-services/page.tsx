@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { fmtDate, fmtDateTime, hasRooms, LOST_CATEGORY_LABEL, LOST_DISPOSAL_LABEL, LOST_EVENT_LABEL, LOST_ID_TYPE_LABEL, LOST_PHOTO_STAGE_LABEL, LOST_STATUS_LABEL, type LostCategoryCode, type LostDisposalMethod, type LostPhotoStage } from '@lc/shared';
 import Link from 'next/link';
 import type { LostItem, Me, Property, ServiceTasks } from '@/lib/api';
@@ -132,7 +133,7 @@ async function Lost({ pid, status, q, isManager, canSafe, names }: { pid: string
           </ul>
         )}
       </div>
-      <LostForm propertyId={pid} />
+      <AddSheet label="Ghi đồ thất lạc"><LostForm propertyId={pid} /></AddSheet>
     </div>
   );
 }

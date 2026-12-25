@@ -205,7 +205,7 @@ function EmployeeLink({ user, employees, props, empId, setEmpId, pending, save }
         </select>
         <button className={ui.ghost} disabled={pending || empId === current} onClick={() => save(empId || null, label)}>{empId ? 'Lưu gắn nhân viên' : 'Bỏ gắn'}</button>
       </div>
-      {free.length === 0 && <p className="text-xs text-muted-foreground">Không còn nhân viên nào chưa gắn tài khoản. Thêm nhân viên ở mục Nhân sự trước.</p>}
+      {free.length === 0 && <p className={ui.empty}>Không còn nhân viên nào chưa gắn tài khoản. Thêm nhân viên ở mục Nhân sự trước.</p>}
     </section>
   );
 }

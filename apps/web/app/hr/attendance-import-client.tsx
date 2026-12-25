@@ -1,4 +1,5 @@
 'use client';
+import { FileInput } from '@/components/pms/file-input';
 import { GuardButton } from '@/components/pms/guard-button';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -58,7 +59,7 @@ export function ImportAttendanceDialog({ props }: { props: Property[] }) {
         </DialogHeader>
         {!res?.committed && (
           <div className="grid gap-3 text-sm">
-            <label className="space-y-1">File bảng công (.xlsx, có sheet &quot;Chấm công&quot;; nếu cùng file có sheet &quot;Bảng lương&quot; thì nhận mã nhân viên theo họ tên)<input className={ui.input} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setRes(null); }} /></label>
+            <div className="space-y-1"><span className="block">File bảng công (.xlsx, có sheet &quot;Chấm công&quot;; nếu cùng file có sheet &quot;Bảng lương&quot; thì nhận mã nhân viên theo họ tên)</span><FileInput aria-label="File bảng công" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setRes(null); }} /></div>
             <label className="flex items-center gap-2"><input type="checkbox" checked={profile} onChange={(e) => { setProfile(e.target.checked); if (res) void send(true, e.target.checked); }} />Cập nhật hồ sơ theo file: chức vụ, ngày nhận việc, số điện thoại, khối (văn phòng điều hành / cơ sở), cấp và bộ phận</label>
           </div>
         )}

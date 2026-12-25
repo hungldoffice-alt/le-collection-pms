@@ -58,20 +58,20 @@ export function FeasibilityForm() {
           <p className="text-xs text-muted-foreground">Thông số dùng: giá {money(res.input.adr)} ({SRC[res.sources.adr]}), công suất {pct(res.input.occupancy)} ({SRC[res.sources.occupancy]}), doanh thu khác {pct(res.input.otherRevenuePct)} ({SRC[res.sources.otherRevenuePct]}), chi phí trực tiếp {pct(res.input.directCostPct)} ({SRC[res.sources.directCostPct]}), hoa hồng {pct(res.input.commissionPct)} ({SRC[res.sources.commissionPct]}), cố định {money(res.input.fixedMonthly)}/tháng ({SRC[res.sources.fixedMonthly]}).</p>
           <section>
             <h3 className="mb-1 font-medium">Độ nhạy: GOP tháng ổn định theo giá × công suất</h3>
-            <table className="text-sm">
+            <div className="overflow-x-auto"><table className="text-sm">
               <thead><tr><th className="px-2 text-left text-muted-foreground">Giá \ công suất</th>{res.sensitivity[0].cells.map((c) => <th key={c.occupancy} className="px-2 text-right text-muted-foreground">{pct(c.occupancy)}</th>)}</tr></thead>
               <tbody>{res.sensitivity.map((r) => (
                 <tr key={r.adrFactor} className="border-t border-border"><td className="px-2 py-1">{money(r.adr)} ({Math.round((r.adrFactor - 1) * 100) >= 0 ? '+' : ''}{Math.round((r.adrFactor - 1) * 100)}%)</td>
                   {r.cells.map((c) => <td key={c.occupancy} className={cn('px-2 text-right tabular-nums', c.monthlyGop < 0 && 'text-destructive')} title={c.paybackMonth ? `Thu hồi vốn tháng ${c.paybackMonth}` : 'Chưa thu hồi trong kỳ'}>{tr(c.monthlyGop)}</td>)}</tr>
               ))}</tbody>
-            </table>
+            </table></div>
           </section>
           <details>
             <summary className="cursor-pointer text-sm font-medium">Dòng tiền từng tháng</summary>
-            <table className="mt-2 w-full text-sm">
+            <div className="overflow-x-auto"><table className="mt-2 w-full text-sm">
               <thead className="text-left text-muted-foreground"><tr><th>Tháng</th><th className="text-right">Công suất</th><th className="text-right">Doanh thu</th><th className="text-right">GOP</th><th className="text-right">Luỹ kế</th></tr></thead>
               <tbody>{res.months.map((m) => <tr key={m.month} className="border-t border-border"><td>{m.month}</td><td className="text-right tabular-nums">{pct(m.occupancy)}</td><td className="text-right tabular-nums">{money(m.revenue)}</td><td className={cn('text-right tabular-nums', m.gop < 0 && 'text-destructive')}>{money(m.gop)}</td><td className={cn('text-right tabular-nums', m.cumulative < 0 && 'text-destructive')}>{money(m.cumulative)}</td></tr>)}</tbody>
-            </table>
+            </table></div>
           </details>
         </div>
       )}

@@ -6,6 +6,7 @@ import type { Me } from '@/lib/api';
 import { api, apiOr404 } from '@/lib/server-api';
 import { GrantForm, RevokeButton } from './foc-client';
 import type { FocStatus } from './types';
+import { ui } from '@/lib/ui';
 
 /** Phase 106: phòng-đêm miễn phí của đoàn theo hợp đồng đại lý (1 cho mỗi N phòng-đêm trả tiền, tối đa mỗi đoàn) */
 export default async function FocPage(props: { params: Promise<{ id: string }> }) {
@@ -41,7 +42,7 @@ export default async function FocPage(props: { params: Promise<{ id: string }> }
       )}
       <section className="space-y-2">
         <h2 className="font-medium">Đã cho miễn phí</h2>
-        {s.grants.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có.</p> : (
+        {s.grants.length === 0 ? <p className={ui.empty}>Chưa có.</p> : (
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Đêm</th><th>Phòng</th><th>Đặt phòng</th><th className="text-right">Giá gốc</th><th>Lý do</th><th>Người cho</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>

@@ -357,4 +357,8 @@ body[data-staff] { --lc-bottom-nav: 0px; }
   }
   main :is(a, button, summary)[class*='rounded']:is([class*='py-0'], [class*='py-1']):is(.flex, .block) { min-height: 2.75rem; align-items: center; }
   main :is(a, button)[class*='rounded']:is([class*='h-7'], [class*='h-8'], [class*='h-9']):not(.hidden) { min-height: 2.75rem; }
+  /* Rà giao diện 26/12 (C11): dòng danh sách bấm được (li chỉ gồm một liên kết hoặc nút dạng khối) cao đủ 44px */
+  main li > :is(a, button):only-child:is(.flex, .block):not(.hidden) { min-height: 2.75rem; }
+  main li > :is(a, button).flex:only-child:not(.flex-col) { align-items: center; }
+  main li > a.block:only-child { display: flex; flex-direction: column; justify-content: center; }
 }

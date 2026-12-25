@@ -10,6 +10,7 @@ import { dmy } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { BASIS_VI, KIND_VI, STATUS_VI } from './labels';
 import { AssetDialog, DisposeDialog, EditAssetDialog, PostTemplateDialog, ReverseRunButton, RuleDialog, RunDepreciationButton, RunRuleButton, TemplateDialog, TransferDialog } from './assets-client';
+import { ui } from '@/lib/ui';
 
 const TABS = [
   ['list', 'Tài sản'],
@@ -147,7 +148,7 @@ async function DepTab({ pid, period, chips, nav, pname, canEdit, today }: { pid:
       )}
       <section className="space-y-2">
         <h2 className="font-semibold">Các lần đã ghi</h2>
-        {runs.length === 0 ? <p className="text-sm text-muted-foreground">Chưa chạy khấu hao lần nào.</p> : (
+        {runs.length === 0 ? <p className={ui.empty}>Chưa chạy khấu hao lần nào.</p> : (
           <Table>
             <TableHeader><TableRow><TableHead>Chứng từ</TableHead><TableHead>Kỳ</TableHead><TableHead>Ngày</TableHead><TableHead>Cơ sở</TableHead><TableHead className="text-right">Tổng</TableHead><TableHead>Người ghi</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
             <TableBody>

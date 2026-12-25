@@ -94,7 +94,7 @@ export function ReadingForm({ pid, rooms }: { pid: string; rooms: string[] }) {
         </label>
         <GuardButton className={ui.primary} disabled={pending || (f.batteryPct !== '' && Number(f.batteryPct) > 100)} missing={[!f.roomNumber && 'số phòng']} onClick={() => act(() => addReading(pid, { roomNumber: f.roomNumber, ...(f.batteryPct !== '' ? { batteryPct: Number(f.batteryPct) } : {}) }), () => 'Đã ghi tín hiệu')}>Ghi</GuardButton>
       </div>
-      {!rooms.length && <p className="text-xs text-muted-foreground">Chưa phòng nào khai khoá.</p>}
+      {!rooms.length && <p className={ui.empty}>Chưa phòng nào khai khoá.</p>}
       {note}
     </div>
   );

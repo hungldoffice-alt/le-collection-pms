@@ -4,6 +4,7 @@ import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { cn } from '@/lib/utils';
 import { KeyActions, NewKey, ReplayAll, ReplayOne } from './integrations-client';
+import { ui } from '@/lib/ui';
 
 type Hook = { id: string; topic: string; url: string; status: 'PENDING' | 'DELIVERED' | 'DEAD'; attempts: number; nextAttemptAt: string; lastError: string | null; lastHttpStatus: number | null; createdAt: string; deliveredAt: string | null; replayCount: number };
 type Key = { id: string; name: string; prefix: string; username: string; createdBy: string; createdAt: string; rotatedAt: string | null; lastUsedAt: string | null; revokedAt: string | null; secondaryActive: boolean; secondaryExpiresAt: string | null };
@@ -26,7 +27,7 @@ export default async function IntegrationsPage(props: { searchParams: Promise<{ 
           {(['DEAD', 'PENDING', 'DELIVERED'] as const).map((s) => <a key={s} href={`/admin/integrations?s=${s}`} className={cn('rounded-md border border-border px-2 py-0.5', s === status && 'border-primary text-primary')}>{ST[s]} ({hooks.counts[s] ?? 0})</a>)}
           {status === 'DEAD' && <ReplayAll topics={TOPICS} />}
         </div>
-        {hooks.rows.length === 0 ? <p className="text-sm text-muted-foreground">Không có bản tin.</p> : (
+        {hooks.rows.length === 0 ? <p className={ui.empty}>Không có bản tin.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-muted-foreground"><tr><th className="py-1">Lúc tạo</th><th>Loại</th><th>Địa chỉ</th><th className="text-right">Lần thử</th><th>Lỗi gần nhất</th><th>{status === 'DELIVERED' ? 'Giao lúc' : 'Thử lại lúc'}</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
@@ -47,7 +48,7 @@ export default async function IntegrationsPage(props: { searchParams: Promise<{ 
       </section>
       <section className="space-y-2">
         <h2 className="font-medium">Khoá API đối tác</h2>
-        {keys.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có khoá nào.</p> : (
+        {keys.length === 0 ? <p className={ui.empty}>Chưa có khoá nào.</p> : (
           <table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Tên</th><th>Mã đầu</th><th>Tài khoản</th><th>Tạo / xoay</th><th>Dùng gần nhất</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>

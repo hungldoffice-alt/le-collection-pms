@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import {
   CERT_STATUS_LABEL, CHEM_AREA_LABEL, DRILL_LABEL, DRILL_STATE_LABEL, fmtDate, fmtDateTime, GHS_LABEL, HEALTH_RESULT_LABEL, HSE_CERT_KINDS, HSE_CERT_LABEL, HSE_DEPARTMENT_LABEL,
   INCIDENT_KIND_LABEL, INCIDENT_STATUS_LABEL, INJURY_SEVERITY_LABEL, PPE_LABEL, PPE_STATE_LABEL, ROOT_CAUSE_LABEL, SAFETY_ROLE_LABEL, statutoryPeriod,
@@ -11,6 +12,7 @@ import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { ActionDone, ActionForm, ActionVerify, CertForm, CloseIncident, DrillForm, DutyTick, InvestigateForm, PpeIssueForm, ReportIncident, RevokeCert, RuleForm, SdsForm, WithdrawSds } from './client';
 import type { CertMatrix, ChemBoard, CoverageBoard, IncidentList, IncidentReport, IncidentView, Person } from './types';
+import { ui } from '@/lib/ui';
 
 const L = <T extends string>(m: Record<T, string>, k: string | null | undefined) => (k ? m[k as T] ?? k : '—');
 const CERT_VARIANT = { VALID: 'success', EXPIRING: 'warning', EXPIRED: 'destructive', MISSING: 'outline', UNFIT: 'destructive' } as const;
@@ -86,7 +88,7 @@ export default async function HsePage(
                 <h2 className="text-base font-semibold">{incidents.canManage ? 'Sổ sự cố của cơ sở' : 'Báo cáo của tôi'}</h2>
                 <Link className="text-sm underline" href={href({ status: searchParams.status === 'all' ? undefined : 'all' })}>{searchParams.status === 'all' ? 'Chỉ xem sự cố chưa đóng' : 'Xem cả sự cố đã đóng'}</Link>
               </div>
-              {!incidents.rows.length ? <p className="text-sm text-muted-foreground">Chưa có sự cố nào.</p> : (
+              {!incidents.rows.length ? <p className={ui.empty}>Chưa có sự cố nào.</p> : (
                 <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                   <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mã</th><th>Lúc</th><th>Loại</th><th>Nơi xảy ra</th>{incidents.canManage && <th className="text-right">Người bị nạn</th>}{incidents.canManage && <th className="text-right">Ngày nghỉ</th>}<th className="text-right">Hành động</th><th>Trạng thái</th></tr></thead>
                   <tbody>
@@ -148,7 +150,7 @@ export default async function HsePage(
           {perm('HSE.CERT', pid) && (
             <section className="space-y-2 rounded-md border border-border p-3">
               <h2 className="text-base font-semibold">Ghi giấy mới</h2>
-              <CertForm people={people} today={today} />
+              <AddSheet label="Ghi giấy mới"><CertForm people={people} today={today} /></AddSheet>
               <p className="text-xs text-muted-foreground">Giấy đã ghi không sửa được; ghi nhầm thì thu hồi rồi ghi lại. Khám lại hoặc tập huấn lại thì ghi giấy mới, giấy cũ vẫn giữ trong lịch sử.</p>
             </section>
           )}
@@ -165,7 +167,7 @@ export default async function HsePage(
             <h2 className="text-base font-semibold">Quy định người trực mỗi ca</h2>
             {coverage.rules.length ? (
               <ul className="text-sm">{coverage.rules.map((r) => <li key={r.id} className={cn(!r.isActive && 'text-muted-foreground line-through')}>{L(SAFETY_ROLE_LABEL, r.role)}: ít nhất {r.minPerShift} người mỗi ca{r.windowStart && r.windowEnd ? `, trong khung ${r.windowStart}–${r.windowEnd}` : ''}<span className="ml-2 text-xs text-muted-foreground">({r.updatedBy}, {fmtDateTime(r.updatedAt)})</span></li>)}</ul>
-            ) : <p className="text-sm text-muted-foreground">Chưa có quy định: chưa kiểm số người trực.</p>}
+            ) : <p className={ui.empty}>Chưa có quy định: chưa kiểm số người trực.</p>}
             {perm('HSE.SAFETY', pid) && <RuleForm pid={pid} rules={coverage.rules} />}
           </div>
           <div className="space-y-2">
@@ -204,7 +206,7 @@ export default async function HsePage(
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Vai trò</th><th>Nhân viên</th><th>Bộ phận</th><th>Số chứng chỉ</th><th>Hết hạn</th></tr></thead>
                 <tbody>{coverage.people.map((p) => <tr key={p.id} className="border-t border-border"><td className="py-1">{L(SAFETY_ROLE_LABEL, p.role)}</td><td>{p.code}: {p.fullName}</td><td>{dept(p.department)}</td><td>{p.certificateNo ?? '—'}</td><td>{p.expiresOn ? fmtDate(p.expiresOn) : '—'}</td></tr>)}</tbody>
               </table>
-            ) : <p className="text-sm text-muted-foreground">Chưa ghi chứng chỉ PCCC, cứu hộ hay sơ cứu nào. Ghi ở thẻ Giấy sức khoẻ, chứng chỉ.</p>}
+            ) : <p className={ui.empty}>Chưa ghi chứng chỉ PCCC, cứu hộ hay sơ cứu nào. Ghi ở thẻ Giấy sức khoẻ, chứng chỉ.</p>}
           </div>
           <div className="space-y-2">
             <h2 className="text-base font-semibold">Diễn tập</h2>
@@ -220,7 +222,7 @@ export default async function HsePage(
                 ))}</tbody>
               </table>
             )}
-            {perm('HSE.SAFETY', pid) && <div className="rounded-md border border-border p-3"><DrillForm pid={pid} today={today} people={people} /></div>}
+            {perm('HSE.SAFETY', pid) && <div className="rounded-md border border-border p-3"><AddSheet label="Ghi buổi diễn tập"><DrillForm pid={pid} today={today} people={people} /></AddSheet></div>}
           </div>
         </section>
       ))}
@@ -264,7 +266,7 @@ export default async function HsePage(
                   </tr>
                 ))}</tbody>
               </table>
-            ) : <p className="text-sm text-muted-foreground">Chưa có phiếu an toàn hoá chất nào.</p>}
+            ) : <p className={ui.empty}>Chưa có phiếu an toàn hoá chất nào.</p>}
             {perm('HSE.CHEM', pid) && <div className="rounded-md border border-border p-3"><h3 className="mb-2 text-sm font-semibold">Thêm phiếu</h3><SdsForm pid={pid} today={today} unlisted={chem.unlisted} /></div>}
           </div>
           <div className="space-y-2">
@@ -280,7 +282,7 @@ export default async function HsePage(
                   </tr>
                 ))}</tbody>
               </table>
-            ) : <p className="text-sm text-muted-foreground">Chưa có nhân viên nào cần đồ bảo hộ theo phiếu an toàn đang dùng.</p>}
+            ) : <p className={ui.empty}>Chưa có nhân viên nào cần đồ bảo hộ theo phiếu an toàn đang dùng.</p>}
             {perm('HSE.CHEM', pid) && chem.ppe.length > 0 && <div className="rounded-md border border-border p-3"><h3 className="mb-2 text-sm font-semibold">Ghi cấp phát</h3><PpeIssueForm pid={pid} today={today} rows={chem.ppe} /></div>}
           </div>
         </section>
@@ -331,7 +333,7 @@ function IncidentDetail({ inc, today, people, manage, back }: { inc: IncidentVie
                   </tr>
                 ))}</tbody>
               </table>
-            ) : <p className="text-sm text-muted-foreground">Chưa có hành động.</p>}
+            ) : <p className={ui.empty}>Chưa có hành động.</p>}
             {manage && !closed && <ActionForm id={inc.id} today={today} />}
           </div>
           {inc.duties.length > 0 && (

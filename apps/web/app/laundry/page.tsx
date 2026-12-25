@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { addDays, CLAIM_STATUS_LABEL, fmtDate, fmtDateTime, LAUNDRY_ORDER_STATUS_LABEL, VALET_CONDITION_LABEL, VALET_SERVICE_LABEL } from '@lc/shared';
 import { EmptyState, Money, PageHeader, Stat } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
@@ -7,6 +8,7 @@ import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { B2bDeliver, B2bOrderForm, ClaimActions, ClaimOpen, ClientForm, ClientToggle, ItemPhoto, OrderActions, SlaTimer, ValetIntakeForm } from './client';
 import type { Batch, InHouse, LaundryClaim, LaundryClient, LaundryList, LaundryOrder } from './types';
+import { ui } from '@/lib/ui';
 
 const TABS = [
   { key: 'valet', label: 'Đồ giặt của khách', stream: 'GUEST_VALET_ITEMIZED' },
@@ -58,14 +60,14 @@ export default async function LaundryPage(
         <Stat label="Khiếu nại chưa đóng" value={s.openClaims} />
       </div>
       <LinkTabs items={TABS.map((t) => ({ key: t.key, label: t.label, href: href(t.key) }))} active={tab.key} />
-      {tab.key === 'valet' && canValet && <ValetIntakeForm pid={pid} guests={guests} plants={plants} />}
+      {tab.key === 'valet' && canValet && <AddSheet variant="primary" label="Nhận đồ giặt của khách"><ValetIntakeForm pid={pid} guests={guests} plants={plants} /></AddSheet>}
       {tab.key === 'b2b' && (
         <section className="space-y-2">
           {canPlant && <B2bOrderForm pid={pid} clients={clients} />}
           <details className="rounded-lg border border-border p-3 text-sm">
             <summary className="cursor-pointer font-medium">Khách sỉ ({clients.length})</summary>
             <div className="mt-2 space-y-2">
-              {canPlant && <ClientForm pid={pid} />}
+              {canPlant && <AddSheet label="Thêm khách sỉ"><ClientForm pid={pid} /></AddSheet>}
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mã</th><th>Tên</th><th>Mã số thuế</th><th>Liên hệ</th><th className="text-right">Hạn khiếu nại</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
                 <tbody>
@@ -84,11 +86,11 @@ export default async function LaundryPage(
       {tab.key === 'chain' && <p className="text-sm text-muted-foreground">Phiếu đồ vải nội bộ tự tạo khi xưởng xác nhận nhận chuyến trên trang Giao nhận đồ vải, và tự giao xong khi cơ sở gửi đếm nhận về. Ở đây xưởng gắn mẻ giặt để không trộn với đồ khách, khách sỉ.</p>}
       {tab.key !== 'claims' ? (
         <section className="space-y-2">
-          <div className="flex items-center gap-3 text-sm">
-            <a className={status ? 'font-medium' : 'text-muted-foreground underline'} href={href(tab.key)}>Đang mở</a>
-            <a className={!status ? 'font-medium' : 'text-muted-foreground underline'} href={href(tab.key, '&status=all')}>Tất cả</a>
-          </div>
-          {list.orders.length === 0 ? <p className="text-sm text-muted-foreground">Không có phiếu.</p> : (
+          <nav aria-label="Lọc phiếu" className="flex flex-wrap items-center gap-2 text-sm">
+            <a aria-current={status ? undefined : 'page'} className={ui.chip} href={href(tab.key)}>Đang mở</a>
+            <a aria-current={status ? 'page' : undefined} className={ui.chip} href={href(tab.key, '&status=all')}>Tất cả</a>
+          </nav>
+          {list.orders.length === 0 ? <p className={ui.empty}>Không có phiếu.</p> : (
             <ul className="divide-y divide-border rounded-lg border border-border">
               {list.orders.map((o) => <OrderRow key={o.id} o={o} batches={batches} canPlant={canPlant && o.plantPropertyId === pid} canValet={canValet} isMgr={isMgr} />)}
             </ul>
@@ -150,7 +152,7 @@ function OrderRow({ o, batches, canPlant, canValet, isMgr }: { o: LaundryOrder; 
 }
 
 function ClaimsTable({ claims, canDecide, canSettle }: { claims: LaundryClaim[]; canDecide: boolean; canSettle: boolean }) {
-  if (!claims.length) return <p className="text-sm text-muted-foreground">Chưa có khiếu nại.</p>;
+  if (!claims.length) return <p className={ui.empty}>Chưa có khiếu nại.</p>;
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">

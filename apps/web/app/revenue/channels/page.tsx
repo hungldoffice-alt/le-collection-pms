@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { COMMISSION_TIER_LABEL, fmtDate, fmtDateTime, type CommissionTier } from '@lc/shared';
 import Link from 'next/link';
@@ -7,6 +8,7 @@ import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { hasPermAt } from '@/lib/perm';
 import { cn } from '@/lib/utils';
 import { ApplyList, CommissionInput, RuleForm, RuleOff, ScanButton } from './channels-client';
+import { ui } from '@/lib/ui';
 
 type Channel = { id: string; name: string; kind: string; isActive: boolean; commissionBp: number | null; tier: CommissionTier };
 type Rule = { id: string; occupancyPct: number; minCommissionBp: number; action: 'CLOSE' | 'MIN_STAY'; actionLabel: string; minStay: number | null; horizonDays: number; isActive: boolean; note: string | null; createdBy: string; openClosures: number };
@@ -58,8 +60,8 @@ export default async function ChannelsPage(props0: { searchParams: Promise<{ pro
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-medium">Công suất và kênh đang đóng, {fmtDate(board.from)} → {fmtDate(addDays(board.to, -1))} ({board.rooms} phòng bán)</h2>
           <div className="flex gap-3 text-sm">
-            <Link className="underline" href={`/revenue/channels?property=${pid}&from=${addDays(board.from, -30)}`}>‹ 30 ngày trước</Link>
-            <Link className="underline" href={`/revenue/channels?property=${pid}&from=${addDays(board.from, 30)}`}>30 ngày sau ›</Link>
+            <Link className={ui.link} href={`/revenue/channels?property=${pid}&from=${addDays(board.from, -30)}`}>‹ 30 ngày trước</Link>
+            <Link className={ui.link} href={`/revenue/channels?property=${pid}&from=${addDays(board.from, 30)}`}>30 ngày sau ›</Link>
           </div>
         </div>
         <div className="overflow-x-auto rounded-lg border border-border">
@@ -82,7 +84,7 @@ export default async function ChannelsPage(props0: { searchParams: Promise<{ pro
 
       <section className="space-y-2 rounded-xl border bg-card p-4">
         <h2 className="font-medium">Quy tắc</h2>
-        {rules.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có quy tắc: chưa kênh nào bị đóng tự động.</p> : (
+        {rules.length === 0 ? <p className={ui.empty}>Chưa có quy tắc: chưa kênh nào bị đóng tự động.</p> : (
           <ul className="divide-y text-sm">
             {rules.map((r) => {
               const summary = `Từ ${r.occupancyPct}% công suất: ${r.action === 'CLOSE' ? 'đóng' : `chỉ nhận từ ${r.minStay} đêm`} kênh hoa hồng từ ${pct(r.minCommissionBp)}, xét ${r.horizonDays} ngày tới`;
@@ -95,7 +97,7 @@ export default async function ChannelsPage(props0: { searchParams: Promise<{ pro
             })}
           </ul>
         )}
-        <RuleForm pid={pid} />
+        <AddSheet label="Thêm quy tắc đóng kênh"><RuleForm pid={pid} /></AddSheet>
       </section>
 
       <section className="space-y-2 rounded-xl border bg-card p-4">
@@ -113,7 +115,7 @@ export default async function ChannelsPage(props0: { searchParams: Promise<{ pro
 
       <section className="space-y-2">
         <h2 className="font-medium">Đặt phòng nhận từ kênh đang đóng (30 ngày qua trở đi)</h2>
-        {board.leaks.length === 0 ? <p className="text-sm text-muted-foreground">Không có.</p> : (
+        {board.leaks.length === 0 ? <p className={ui.empty}>Không có.</p> : (
           <ul className="divide-y text-sm">
             {board.leaks.map((r) => <li key={r.id} className="flex flex-wrap justify-between gap-2 py-1.5"><Link className="underline" href={`/reservations/${r.id}`}>{r.code}</Link><span className="text-muted-foreground">{r.channel} · {fmtDate(r.checkIn)} → {fmtDate(r.checkOut)} · nhập {fmtDateTime(r.createdAt)} bởi {r.createdBy ?? '—'}</span></li>)}
           </ul>

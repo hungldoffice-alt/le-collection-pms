@@ -1,4 +1,5 @@
 'use client';
+import { FileInput } from '@/components/pms/file-input';
 import { GuardButton } from '@/components/pms/guard-button';
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -191,7 +192,7 @@ export function UploadFile({ id, sealed }: { id: string; sealed: boolean }) {
   };
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" aria-label="Chọn tệp" className="text-xs" />
+      <FileInput ref={ref} accept="image/jpeg,image/png,image/webp,application/pdf" />
       <input className={cn(ui.input, 'w-48')} placeholder="Tên tệp (VD: ảnh hiện trường)" aria-label="Tên tệp" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={120} />
       <button className={ui.small} disabled={busy} onClick={send}>{busy ? 'Đang tải…' : sealed ? 'Thêm tệp bổ sung' : 'Đính kèm'}</button>
       {msg.ok && <span className="text-xs text-success">{msg.ok}</span>}

@@ -8,6 +8,7 @@ import { hasPermAt } from '@/lib/perm';
 import { cn } from '@/lib/utils';
 import { CancelButton, ComposeForm, RuleToggle } from './announce-client';
 import type { AnnouncementRow, SpeakerRow, VoiceRule } from './types';
+import { ui } from '@/lib/ui';
 
 const STATUS: Record<AnnouncementRow['status'], string> = { SCHEDULED: 'Hẹn giờ', SENT: 'Đã phát', CANCELLED: 'Đã huỷ' };
 
@@ -85,13 +86,13 @@ export default async function AnnouncementsPage(props0: { searchParams: Promise<
       <section aria-labelledby="log-h" className="space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="log-h" className="text-base font-semibold">Nhật ký thông báo</h2>
-          <nav className="flex gap-3 text-sm" aria-label="Lọc nhật ký">
+          <nav className="flex flex-wrap gap-2 text-sm" aria-label="Lọc nhật ký">
             {[['', 'Tất cả'], ['MANUAL', 'Gõ tay'], ['AUTO', 'Tự động']].map(([k, l]) => (
-              <Link key={k} href={q(k)} aria-current={kind === k ? 'page' : undefined} className={cn('underline-offset-2 hover:underline', kind === k ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{l}</Link>
+              <Link key={k} href={q(k)} aria-current={kind === k ? 'page' : undefined} className={ui.chip}>{l}</Link>
             ))}
           </nav>
         </div>
-        {log.items.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có thông báo nào.</p> : (
+        {log.items.length === 0 ? <p className={ui.empty}>Chưa có thông báo nào.</p> : (
           <ul className="space-y-2">
             {log.items.map((a) => (
               <li key={a.id} className={cn('rounded-lg border bg-card p-3 text-sm', a.urgent && a.status !== 'CANCELLED' && 'border-destructive/50')}>

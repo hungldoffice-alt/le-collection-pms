@@ -4,6 +4,7 @@ import { useConfirm } from '@/components/pms/confirm';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { reopenWinback, runWinback, saveWinback } from './actions';
+import { GuardButton } from '@/components/pms/guard-button';
 
 type Promo = { id: string; code: string; name: string };
 
@@ -24,10 +25,10 @@ export function WinbackSettings({ pid, enabled, promotionId, validDays, promotio
           {promotions.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}
         </select></label>
       <label className="block space-y-1"><span className="text-xs text-muted-foreground">Mã dùng được (ngày)</span><input className={cn(ui.input, 'block w-24')} type="number" min={30} max={365} value={days} onChange={(e) => setDays(Number(e.target.value) || 60)} /></label>
-      <button className={ui.primary} disabled={pending || (on && !promo) || days < 30 || days > 365} onClick={async () => {
+      <GuardButton className={ui.primary} disabled={pending} missing={[on && !promo && 'mã khuyến mãi']} blocked={(days < 30 || days > 365) && 'Số ngày mã dùng được phải từ 30 đến 365.'} onClick={async () => {
         if (!(await ask({ action: 'sm.winback_save', subject: on ? `Mỗi ngày phát mã cho khách trả phòng cách đây 90 / 180 ngày, mã dùng trong ${days} ngày` : 'Tắt chương trình: không phát mã mới' }))) return;
         start(async () => setMsg((await saveWinback(pid, { enabled: on, promotionId: promo || null, validDays: days })).error ?? 'Đã lưu'));
-      }}>Lưu</button>
+      }}>Lưu</GuardButton>
       {msg && <span className="text-xs text-muted-foreground">{msg}</span>}
       {!promotions.length && <span className="text-xs text-warning">Chưa có mã khuyến mãi đang dùng: tạo ở trang Giá phòng, khuyến mãi trước.</span>}
     </div>
@@ -40,13 +41,13 @@ export function RunNow({ pid, disabled }: { pid: string; disabled: boolean }) {
   const [pending, start] = useTransition();
   return (
     <span className="inline-flex items-center gap-2">
-      <button className={ui.ghost} disabled={pending || disabled} onClick={async () => {
+      <GuardButton className={ui.ghost} disabled={pending} blocked={disabled && 'Chương trình mời khách cũ đang tắt. Bật và lưu ở khung bên trên rồi mới phát mã được.'} onClick={async () => {
         if (!(await ask({ action: 'sm.winback_run' }))) return;
         start(async () => {
           const r = await runWinback(pid);
           setMsg(r.error ?? `Đã phát ${r.data?.issued ?? 0} mã, xếp ${r.data?.queued ?? 0} tin (bỏ qua ${r.data?.skipped ?? 0} tin do thiếu mẫu tin hoặc liên hệ)`);
         });
-      }}>Phát mã ngay</button>
+      }}>Phát mã ngay</GuardButton>
       {msg && <span className="text-xs text-muted-foreground">{msg}</span>}
     </span>
   );

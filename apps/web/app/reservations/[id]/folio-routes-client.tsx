@@ -82,7 +82,7 @@ export function FolioRoutesPanel({ resId, folios, editable }: { resId: string; f
       </div>
       <p className="mt-1 text-xs text-muted-foreground">Khoản ghi tự động (đêm phòng, minibar, ăn uống ghi phòng, spa, giặt là, dịch vụ) tự vào folio đã chọn. Đoàn có folio tổng thì theo quy tắc của đoàn trước. Khoản đã ghi thì dùng &quot;Chuyển dòng&quot;.</p>
       {rules === null && !err && <p className="mt-2 text-sm text-muted-foreground">Đang tải…</p>}
-      {rules !== null && active.length === 0 && !adding && <p className="mt-2 text-sm text-muted-foreground">Chưa có quy tắc: mọi khoản về folio chính của khách.</p>}
+      {rules !== null && active.length === 0 && !adding && <p className={ui.empty}>Chưa có quy tắc: mọi khoản về folio chính của khách.</p>}
       {active.length > 0 && (
         <ul className="mt-2 space-y-2 text-sm">
           {active.map((r) => (

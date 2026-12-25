@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { FilterForm } from '@/components/pms/filter-form';
 import { DateInput } from '@/components/pms/date-input';
 import { EXPOSURE_STATUS_LABEL, fmtDateTime, hasRooms, type ExposureStatus } from '@lc/shared';
@@ -98,7 +99,7 @@ function Accounts({ accounts, canEdit, canCreate }: { accounts: ArAccount[]; can
             </tbody>
           </table>
         </section>
-        {canCreate && <CompanyForm />}
+        {canCreate && <AddSheet label="Thêm hồ sơ công ty"><CompanyForm /></AddSheet>}
       </div>
     </div>
   );
@@ -189,7 +190,7 @@ async function Receipts({ accounts, sp, props }: { accounts: ArAccount[]; sp: SP
                 <div className="flex justify-between text-xs text-muted-foreground"><span>Đã cấn trừ <Money value={r.applied} /></span><span>Chưa cấn trừ <Money value={r.unapplied} />{r.currency !== 'VND' && <> ({fx(r.foreignUnapplied, r.currency)})</>}</span></div>
                 {agentId && r.unapplied !== '0' && (() => {
                   const same = open.filter((i) => i.currency === r.currency);
-                  if (!same.length) return r.currency !== 'VND' && open.length > 0 ? <p className="text-xs text-muted-foreground">Không có hoá đơn {r.currency} nào còn nợ để cấn trừ phiếu này.</p> : null;
+                  if (!same.length) return r.currency !== 'VND' && open.length > 0 ? <p className={ui.empty}>Không có hoá đơn {r.currency} nào còn nợ để cấn trừ phiếu này.</p> : null;
                   return r.currency === 'VND'
                     ? <ApplyForm receiptId={r.id} free={r.unapplied} invoices={same.map((i) => ({ id: i.id, label: `${i.invoiceNo} · ${i.guestName ?? ''} · còn ${Number(i.open).toLocaleString('vi-VN')}`, open: i.open }))} />
                     : <ApplyForm receiptId={r.id} currency={r.currency} free={r.foreignUnapplied ?? '0'} invoices={same.map((i) => ({ id: i.id, label: `${i.invoiceNo} · ${i.guestName ?? ''} · còn ${fx(i.foreignOpen, i.currency)}`, open: i.foreignOpen ?? '0' }))} />;
@@ -407,7 +408,7 @@ async function Exposure({ sp }: { sp: SP }) {
         <section className="space-y-2 rounded-xl border bg-card p-4">
           <h2 className="font-semibold">{d.agent.name}: đặt phòng đang tính vào dư nợ</h2>
           <p className="text-xs text-muted-foreground">Hoá đơn công nợ chưa thu {vndShort(d.outstanding)}, tiền đối tác nộp chưa cấn trừ {vndShort(d.unapplied)}. Đặt phòng sắp tới tính tiền phòng các đêm chưa ghi (từ ngày kinh doanh), trừ tiền cọc đã thu trên folio.</p>
-          {d.reservations.length === 0 ? <p className="text-sm text-muted-foreground">Không có đặt phòng đã xác nhận hoặc đang ở.</p> : (
+          {d.reservations.length === 0 ? <p className={ui.empty}>Không có đặt phòng đã xác nhận hoặc đang ở.</p> : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 pr-3">Đặt phòng</th><th className="py-1 pr-3">Cơ sở</th><th className="py-1 pr-3">Ngày ở</th><th className="py-1 pr-3 text-right">Đêm chưa ghi</th><th className="py-1 pr-3 text-right">Số dư folio</th><th className="py-1 pr-3 text-right">Đang ở</th><th className="py-1 text-right">Sắp tới</th></tr></thead>

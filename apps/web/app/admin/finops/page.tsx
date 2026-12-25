@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { CostForm, RunTierButton, SnapshotButton, VoidCost } from './client';
 import { CATEGORY_LABEL } from './labels';
+import { ui } from '@/lib/ui';
 
 type Cost = { id: string; month: string; category: string; vendor: string; amount: string; note: string | null; createdBy: string; createdAt: string; voidedAt: string | null; voidedBy: string | null; voidReason: string | null };
 type Alloc = { propertyId: string; name: string; rooms: number; hotBytes: string; coldBytes: string; files: number; savedBytes: string; storageCost: string; otherCost: string; cost: string; costPerRoom: string | null };
@@ -55,8 +56,8 @@ export default async function FinopsPage(props0: { searchParams: Promise<{ month
     <div className="max-w-6xl space-y-5">
       <PageHeader title="Chi phí hạ tầng" description="Chi phí máy chủ, lưu trữ, sao lưu theo tháng chia cho từng cơ sở; ảnh cũ tự nén, chứng từ cũ chuyển kho lạnh để kho tệp không phình mãi." />
       <div className="flex flex-wrap items-center gap-3">
-        <nav aria-label="Mục chi phí" className="flex flex-wrap gap-3 text-sm">
-          {months.map((m) => <Link key={m} href={`/admin/finops?month=${m}`} className={m === month ? 'font-semibold text-primary' : 'text-muted-foreground hover:text-foreground'}>{fmtMonth(m)}</Link>)}
+        <nav aria-label="Chọn tháng" className="flex flex-wrap gap-2 text-sm">
+          {months.map((m) => <Link key={m} href={`/admin/finops?month=${m}`} aria-current={m === month ? 'page' : undefined} className={ui.chip}>{fmtMonth(m)}</Link>)}
         </nav>
         <ExportButtons className="ml-auto" csv href={`/admin/finops/export?month=${month}`} />
       </div>
@@ -68,7 +69,7 @@ export default async function FinopsPage(props0: { searchParams: Promise<{ month
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <section className="overflow-x-auto rounded-xl border bg-card">
             <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-3">
               <h2 className="text-sm font-medium">Chia cho từng cơ sở</h2>
@@ -134,7 +135,7 @@ export default async function FinopsPage(props0: { searchParams: Promise<{ month
           )}
         </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <CostForm month={month} />
           <section className="space-y-2 rounded-xl border bg-card p-4 text-sm">
             <div className="font-medium">Vòng đời lưu trữ tệp</div>

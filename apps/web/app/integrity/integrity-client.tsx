@@ -1,4 +1,5 @@
 'use client';
+import { FileInput } from '@/components/pms/file-input';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { fmtDate } from '@lc/shared';
@@ -6,6 +7,7 @@ import { useConfirm } from '@/components/pms/confirm';
 import { ui } from '@/lib/ui';
 import { clearSignal, importLockEvents, scanIntegrity } from './actions';
 import { parseLockCsv } from './types';
+import { GuardButton } from '@/components/pms/guard-button';
 
 /** Nhập lượt mở khoá từ tệp CSV xuất ra từ phần mềm khoá (phòng, giờ, loại thẻ, mã thẻ) */
 export function LockImport({ pid }: { pid: string }) {
@@ -30,11 +32,11 @@ export function LockImport({ pid }: { pid: string }) {
       <summary className="cursor-pointer font-medium">Nhập lượt mở khoá từ tệp</summary>
       <p className="mt-2 text-sm text-muted-foreground">Mỗi dòng: số phòng, giờ (dd/mm/yyyy hh:mm, giờ Việt Nam), loại thẻ (khách / nhân viên / tổng), mã thẻ. Thẻ khách mở phòng không có khách đang ở, hoặc thẻ nhân viên / thẻ tổng mở phòng trống ban đêm sẽ thành dấu hiệu.</p>
       <div className="mt-3 space-y-2">
-        <input type="file" accept=".csv,text/csv,text/plain" onChange={(e) => readFile(e.target.files?.[0])} className="w-full max-w-full text-sm" />
+        <FileInput label="Chọn tệp CSV" accept=".csv,text/csv,text/plain" onChange={(e) => readFile(e.target.files?.[0])} />
         <textarea aria-label="Dữ liệu thẻ phòng dạng CSV" className={`${ui.input} h-32 py-2 font-mono text-xs`} value={text} onChange={(e) => setText(e.target.value)} placeholder={'phòng,giờ,loại thẻ,mã thẻ\n201,12/12/2026 23:40,khách,C-88812'} />
         {parsed.errors.length > 0 && <p className="text-sm text-destructive">{parsed.errors.slice(0, 5).join('; ')}</p>}
         <div className="flex items-center gap-3">
-          <button type="button" className={ui.primary} disabled={pending || !parsed.events.length || parsed.errors.length > 0} onClick={submit}>Nhập {parsed.events.length || ''} lượt</button>
+          <GuardButton type="button" className={ui.primary} disabled={pending} blocked={parsed.errors.length > 0 ? 'Dữ liệu còn dòng lỗi (xem dòng báo đỏ phía trên). Sửa xong rồi nhập.' : !parsed.events.length ? 'Chưa có dòng nào để nhập. Chọn tệp CSV hoặc dán dữ liệu vào ô trên.' : false} onClick={submit}>Nhập {parsed.events.length || ''} lượt</GuardButton>
           {out && <span role="status" className="text-sm text-muted-foreground">{out}</span>}
         </div>
       </div>

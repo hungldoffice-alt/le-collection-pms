@@ -89,7 +89,7 @@ export function ContractForm({ propertyId, agents, roomTypes }: { propertyId: st
         <option value="SOFT">Allotment giữ mềm (tự nhả khi qua cut-off)</option>
         <option value="HARD">Mua đứt (hard block): không nhả, tính tiền phòng không dùng</option>
       </select>
-      <label className="flex items-center gap-2 text-xs">Nhả allotment trước <NumInput type="number" min={0} max={90} className={cn(input, 'w-16')} value={f.cutoffDays} onChange={(e) => set('cutoffDays', +e.target.value || 0)} /> ngày</label>
+      <label className="flex items-center gap-2 text-xs">Nhả phòng giữ trước <NumInput type="number" min={0} max={90} className={cn(input, 'w-16')} value={f.cutoffDays} onChange={(e) => set('cutoffDays', +e.target.value || 0)} /> ngày</label>
       <div className="space-y-1 text-xs">
         <div className="text-muted-foreground">Giá mỗi đêm (đã gồm phí, VAT); để trống = không bán hạng này</div>
         {roomTypes.map((t) => (
@@ -108,7 +108,7 @@ export function AllotmentForm({ contract, defaultFrom }: { contract: SalesContra
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ roomTypeId: contract.rates[0]?.roomTypeId ?? '', from: defaultFrom, to: addDays(defaultFrom, 29), rooms: 2, reason: '' });
   const { act, pending, note } = useAct();
-  if (!open) return <button className={ghost} onClick={() => setOpen(true)}>Đặt allotment</button>;
+  if (!open) return <button className={ghost} onClick={() => setOpen(true)}>Giữ phòng cho đối tác</button>;
   return (
     <div className="flex w-full flex-wrap items-end gap-2 rounded-md bg-muted p-2 text-xs">
       <label>Hạng<select className={input} value={f.roomTypeId} onChange={(e) => setF({ ...f, roomTypeId: e.target.value })}>{contract.rates.map((r) => <option key={r.roomTypeId} value={r.roomTypeId}>{r.roomType.name}</option>)}</select></label>

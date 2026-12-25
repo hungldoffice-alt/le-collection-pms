@@ -109,7 +109,7 @@ export function PriceTry({ propertyId, suppliers, items }: { propertyId: string;
           {items.map((i) => <option key={i.id} value={i.id}>{i.code} {i.name}</option>)}
         </select>
         <div className="w-36"><MoneyInput value={price} onValueChange={setPrice} aria-label="Đơn giá" placeholder="Đơn giá" /></div>
-        <GuardButton className={ui.small} disabled={busy || !/^\d+$/.test(price)} missing={[!supplierId && 'nhà cung cấp', !itemId && 'mặt hàng']}>Thử giá</GuardButton>
+        <GuardButton className={ui.small} disabled={busy} missing={[!supplierId && 'nhà cung cấp', !itemId && 'mặt hàng', !/^\d+$/.test(price) && 'đơn giá']}>Thử giá</GuardButton>
       </form>
       {err && <p className="text-sm text-destructive">{err}</p>}
       {res && (

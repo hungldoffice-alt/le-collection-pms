@@ -6,6 +6,7 @@ import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { hasPermAt } from '@/lib/perm';
 import { cn } from '@/lib/utils';
 import { CapaActions, StartAudit } from './qa-client';
+import { ui } from '@/lib/ui';
 
 type Overview = { threshold: number; properties: { propertyId: string; name: string; lastAudit: { date: string; score: number | null } | null; avg90: number | null; audits90: number; openCapas: number; overdueCapas: number }[] };
 type Tpl = { id: string; code: string; name: string; version: number; isActive: boolean; items: unknown[] };
@@ -52,7 +53,7 @@ export default async function QaPage(props0: { searchParams: Promise<{ property?
 
       <section className="space-y-2 rounded-xl border bg-card p-4">
         <h2 className="font-medium">Phiếu khắc phục · {capas.summary.open} đang mở, {capas.summary.overdue} quá hạn, {capas.summary.awaitingVerify} chờ kiểm lại</h2>
-        {capas.rows.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có phiếu nào.</p> : (
+        {capas.rows.length === 0 ? <p className={ui.empty}>Chưa có phiếu nào.</p> : (
           <ul className="divide-y text-sm">
             {capas.rows.map((c) => (
               <li key={c.id} className="space-y-1 py-2">
@@ -73,7 +74,7 @@ export default async function QaPage(props0: { searchParams: Promise<{ property?
       <section className="space-y-2 rounded-xl border bg-card p-4">
         <h2 className="font-medium">Lượt kiểm</h2>
         {canAudit && <StartAudit pid={pid} templates={tpls.filter((t) => t.isActive).map((t) => ({ id: t.id, label: `${t.name} (${t.code} v${t.version}, ${t.items.length} tiêu chí)` }))} />}
-        {audits.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có lượt kiểm nào.</p> : (
+        {audits.length === 0 ? <p className={ui.empty}>Chưa có lượt kiểm nào.</p> : (
           <ul className="divide-y text-sm">
             {audits.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">

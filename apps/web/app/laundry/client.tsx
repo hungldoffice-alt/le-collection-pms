@@ -38,7 +38,7 @@ export function ValetIntakeForm({ pid, guests, plants }: { pid: string; guests: 
   const [pending, start] = useTransition();
   const set = (i: number, k: keyof ValetRow, v: string) => setRows((r) => r.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const bad = !resId || rows.some((r) => r.description.trim().length < 2 || (r.conditionCode !== 'GOOD' && r.conditionNote.trim().length < 3));
-  if (!guests.length) return <p className="text-sm text-muted-foreground">Không có khách đang ở.</p>;
+  if (!guests.length) return <p className={ui.empty}>Không có khách đang ở.</p>;
   return (
     <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
       <div className="flex flex-wrap items-end gap-2">

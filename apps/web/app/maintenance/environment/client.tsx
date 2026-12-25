@@ -1,4 +1,5 @@
 'use client';
+import { FileInput } from '@/components/pms/file-input';
 import { GuardButton } from '@/components/pms/guard-button';
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -302,7 +303,7 @@ export function HazScan({ id }: { id: string }) {
   };
   return (
     <span className="mt-1 inline-flex flex-wrap items-center gap-1">
-      <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" aria-label="Bản scan chứng từ" className="text-xs" />
+      <FileInput ref={ref} label="Chọn bản scan chứng từ" accept="image/jpeg,image/png,image/webp,application/pdf" />
       <button className={ui.small} disabled={busy} onClick={send}>{busy ? 'Đang tải…' : 'Lưu bản scan'}</button>
       {msg.ok && <span className="text-xs text-success">{msg.ok}</span>}
       {msg.err && <span className="text-xs text-destructive">{msg.err}</span>}

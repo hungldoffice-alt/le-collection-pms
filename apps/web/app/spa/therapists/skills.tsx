@@ -64,8 +64,8 @@ export function ResourceRow({ r }: { r: SpaResource }) {
           {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </td>
-      <td><input type="checkbox" checked={vip} onChange={(e) => setVip(e.target.checked)} aria-label="Phòng VIP" /></td>
-      <td><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} aria-label="Đang dùng" /></td>
+      <td><label className="inline-flex size-11 cursor-pointer items-center"><input type="checkbox" checked={vip} onChange={(e) => setVip(e.target.checked)} aria-label="Phòng VIP" /></label></td>
+      <td><label className="inline-flex size-11 cursor-pointer items-center"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} aria-label="Đang dùng" /></label></td>
       <td className="space-x-2">
         <button className={ui.small} disabled={busy} onClick={() => start(async () => { setOk(false); const x = await updateSpaResource(r.id, { capacity: cap, isVip: vip, isActive: active }); setErr(x.error); setOk(!x.error); })}>Lưu</button>
         {ok && <span className="text-xs text-success">Đã lưu</span>}

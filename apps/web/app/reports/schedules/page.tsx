@@ -1,3 +1,4 @@
+import { AdminCode } from '@/components/pms/access';
 import Link from 'next/link';
 import type { Property, ReportDef, ReportSchedule } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -23,7 +24,7 @@ export default async function SchedulesPage(props0: { searchParams: Promise<{ ke
         actions={<Link href="/reports" className={ui.ghost}>Về trung tâm báo cáo</Link>}
       />
       {mail && !mail.configured && (
-        <p className="rounded-xl border border-brand-secondary/40 bg-brand-secondary/10 p-3 text-sm">Máy chủ chưa cấu hình gửi email (SMTP_URL). Lịch vẫn lưu được và sẽ gửi khi quản trị bật email.</p>
+        <p className="rounded-xl border border-brand-secondary/40 bg-brand-secondary/10 p-3 text-sm">Máy chủ chưa bật gửi email. Lịch vẫn lưu được và sẽ gửi khi quản trị hệ thống bật email.<AdminCode>SMTP_URL</AdminCode></p>
       )}
       <ScheduleList items={list} names={names} />
       <ScheduleForm defs={defs} props={props.map((p) => ({ id: p.id, name: p.name }))} initialKey={sp.key} initialProperty={sp.propertyId} />

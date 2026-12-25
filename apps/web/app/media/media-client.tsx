@@ -1,4 +1,5 @@
 'use client';
+import { FileInput } from '@/components/pms/file-input';
 import { GuardButton } from '@/components/pms/guard-button';
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -50,7 +51,7 @@ export function UploadForm({ pid, roomTypes }: { pid: string; roomTypes: RT[] })
       {cat === 'ROOM_GALLERY' && <label>Hạng phòng<select name="roomTypeId" className={cn(ui.input, 'mt-1')}><option value="">Chung cho cơ sở</option>{roomTypes.map((t) => <option key={t.id} value={t.id}>{t.code} · {t.name}</option>)}</select></label>}
       <label>Tên ảnh<input name="title" maxLength={200} className={cn(ui.input, 'mt-1 w-48')} /></label>
       <label>Mô tả cho khách (alt)<input name="altText" maxLength={300} className={cn(ui.input, 'mt-1 w-64')} placeholder="Phòng Deluxe hướng biển" /></label>
-      <label>Tệp<input name="file" type="file" accept={cat === 'ROOM_GALLERY' || cat === 'HERO' ? 'image/jpeg,image/png,image/webp' : 'image/jpeg,image/png,image/webp,application/pdf'} className="mt-1 block text-xs" /></label>
+      <div><span className="mb-1 block">Tệp</span><FileInput name="file" accept={cat === 'ROOM_GALLERY' || cat === 'HERO' ? 'image/jpeg,image/png,image/webp' : 'image/jpeg,image/png,image/webp,application/pdf'} /></div>
       <button className={ui.primary} disabled={busy}>{busy ? 'Đang tải…' : 'Tải lên'}</button>
       {msg.err && <p role="alert" className="w-full text-destructive">{msg.err}</p>}
       {msg.ok && <p className="w-full text-success">{msg.ok}</p>}

@@ -30,11 +30,11 @@ export function ResidenceBoard({ report }: { report: ResidenceReport }) {
     else n.add(id);
     return n;
   });
-  if (report.stays.length === 0) return <p className="text-sm text-muted-foreground">Không có khách lưu trú đêm này.</p>;
+  if (report.stays.length === 0) return <p className={ui.empty}>Không có khách lưu trú đêm này.</p>;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <button className={ghost} disabled={!ready.length} onClick={() => setSel(new Set(ready.map((o) => o.id)))}>Chọn {ready.length} người sẵn sàng</button>
+        <GuardButton className={ghost} blocked={!ready.length && 'Chưa có người nào đủ giấy tờ để khai báo. Bổ sung giấy tờ ở các dòng báo thiếu bên dưới.'} onClick={() => setSel(new Set(ready.map((o) => o.id)))}>{ready.length ? `Chọn ${ready.length} người sẵn sàng` : 'Chọn người sẵn sàng'}</GuardButton>
         <GuardButton className={primary} disabled={pending} blocked={(sel.size === 0 && 'Chưa chọn mục nào.')} onClick={() => start(async () => {
           const r = await markDeclared(report.propertyId, [...sel]);
           setMsg(r.error ?? `Đã đánh dấu ${r.data?.marked} người đã khai báo`);

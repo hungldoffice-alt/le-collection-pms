@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { fmtDate, RISK_DOMAIN_LABEL, RISK_LEVEL_LABEL, riskLevel, type RiskDomain, type RiskLevel } from '@lc/shared';
 import Link from 'next/link';
 import { EmptyState, PageHeader, Stat } from '@/components/pms/layout';
@@ -7,6 +8,7 @@ import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { RiskForm, RiskReview } from './client';
 import type { Indicator, RiskView, Summary } from './types';
+import { ui } from '@/lib/ui';
 
 const LEVEL_BG: Record<RiskLevel, string> = { LOW: 'bg-success/15', MEDIUM: 'bg-warning/20', HIGH: 'bg-warning/45', CRITICAL: 'bg-destructive/30' };
 const LEVEL_BADGE = { LOW: 'success', MEDIUM: 'secondary', HIGH: 'warning', CRITICAL: 'destructive' } as const;
@@ -20,7 +22,7 @@ function HeatMap({ s }: { s: Summary }) {
     <figure className="space-y-2">
       <div className="flex items-stretch gap-2">
         <div className="flex w-5 items-center justify-center"><span className="-rotate-90 whitespace-nowrap text-xs text-muted-foreground">Mức ảnh hưởng</span></div>
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <div className="grid grid-cols-[1.5rem_repeat(5,minmax(0,1fr))] gap-0.5">
             {[...SCALE].reverse().map((imp) => (
               <div key={imp} className="contents">
@@ -51,9 +53,9 @@ function HeatMap({ s }: { s: Summary }) {
 }
 
 function IndicatorTable({ items }: { items: Indicator[] }) {
-  if (!items.length) return <p className="text-sm text-muted-foreground">Không có rủi ro nào đang mở trong phạm vi này.</p>;
+  if (!items.length) return <p className={ui.empty}>Không có rủi ro nào đang mở trong phạm vi này.</p>;
   return (
-    <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+    <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
       <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Rủi ro</th><th>Nhóm</th><th className="text-right">Khả năng</th><th className="text-right">Ảnh hưởng</th><th className="text-right">Điểm</th><th>Mức</th></tr></thead>
       <tbody>
         {items.map((x, k) => (
@@ -67,7 +69,7 @@ function IndicatorTable({ items }: { items: Indicator[] }) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </table></div>
   );
 }
 
@@ -102,15 +104,15 @@ export default async function RiskPage(props: { searchParams: Promise<{ scope?: 
         {scopes.map((x) => <Link key={x.key} href={`/governance/risk?scope=${x.key}`} aria-current={x.key === cur.key ? 'page' : undefined} className={cn('rounded-full border border-border px-3 py-1', x.key === cur.key ? 'bg-secondary font-medium' : 'text-muted-foreground')}>{x.label}</Link>)}
       </nav>
       <section className="grid gap-5 lg:grid-cols-[minmax(0,22rem)_1fr]">
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
           <h2 className="font-medium">Bản đồ nhiệt: {cur.label}</h2>
           <HeatMap s={cur.s} />
-          <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+          <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Nhóm</th><th className="text-right">Số rủi ro</th><th className="text-right">Cao nhất</th></tr></thead>
             <tbody>{cur.s.byDomain.map((d) => <tr key={d.domain} className="border-t border-border"><td className="py-1">{d.label}</td><td className="text-right tabular-nums">{d.count}</td><td className="text-right">{d.level ? <Badge variant={LEVEL_BADGE[d.level]}>{d.maxScore}</Badge> : ''}</td></tr>)}</tbody>
-          </table>
+          </table></div>
         </div>
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <h2 className="font-medium">Rủi ro xếp theo điểm</h2>
           <IndicatorTable items={cur.s.indicators} />
         </div>
@@ -120,9 +122,9 @@ export default async function RiskPage(props: { searchParams: Promise<{ scope?: 
           <h2 className="font-medium">Rủi ro ghi tay</h2>
           {overdue > 0 && <span className="text-sm text-destructive">{overdue} rủi ro quá hạn rà soát</span>}
         </div>
-        {(editProps.length > 0 || view.chainEditable) && <RiskForm properties={editProps} chainEditable={view.chainEditable} today={view.today} />}
-        {view.entries.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có rủi ro ghi tay nào.</p> : (
-          <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+        {(editProps.length > 0 || view.chainEditable) && <AddSheet label="Thêm rủi ro"><RiskForm properties={editProps} chainEditable={view.chainEditable} today={view.today} /></AddSheet>}
+        {view.entries.length === 0 ? <p className={ui.empty}>Chưa có rủi ro ghi tay nào.</p> : (
+          <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mã</th><th>Rủi ro</th><th>Phạm vi</th><th className="text-right">Điểm</th><th>Người chịu trách nhiệm</th><th>Hạn rà soát</th><th>Trạng thái</th></tr></thead>
             <tbody>
               {view.entries.map((e) => (
@@ -137,7 +139,7 @@ export default async function RiskPage(props: { searchParams: Promise<{ scope?: 
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
     </div>

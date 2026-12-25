@@ -123,7 +123,7 @@ export async function VatReturn({ period, link, canFile, isAdmin }: { period: st
         </div>
         <div className="rounded-lg border border-border p-3 text-sm">
           <div className="mb-2 font-medium">Các kỳ đã chốt</div>
-          {list.length === 0 && <p className="text-xs text-muted-foreground">Chưa có</p>}
+          {list.length === 0 && <p className={ui.empty}>Chưa có</p>}
           {list.map((r) => <Link key={r.period} href={link({ period: r.period })} className="flex justify-between border-t border-border py-1 text-xs first:border-0"><span className="font-mono">{r.period}</span><span>{r.status === 'FILED' ? (r.payable !== '0' ? `nộp ${vnd(r.payable)}` : `chuyển ${vnd(r.carryForward)}`) : 'đã huỷ chốt'}</span></Link>)}
         </div>
       </div>

@@ -12,6 +12,7 @@ import { type Dashboard, type Property } from '@/lib/api';
 import { dmy, money, vndShort } from '@/lib/format';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
+import { ui } from '@/lib/ui';
 
 const RANGES = [14, 30, 60, 90];
 
@@ -108,7 +109,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ pro
                 {d.sources.length ? (
                   <RankBars fill={s.dot} rows={d.sources.slice(0, 8).map((x) => ({ key: x.source, label: x.source.replace(/^(CÔNG TY|CTY)\s+(TNHH|CỔ PHẦN|CP)(\s+MTV)?\s+/i, ''), value: x.roomNights, display: `${x.roomNights} đêm · ${x.share}%`, sub: vndShort(x.revenue) }))} />
                 ) : (
-                  <p className="text-sm text-muted-foreground">Chưa có đặt phòng trong khoảng này.</p>
+                  <p className={ui.empty}>Chưa có đặt phòng trong khoảng này.</p>
                 )}
               </CardContent>
             </Card>

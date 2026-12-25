@@ -28,7 +28,7 @@ export function PrefsPanel({ guestId, items, canEdit }: { guestId: string; items
   });
   return (
     <div className="space-y-3">
-      {sorted.length === 0 ? <p className="text-sm text-muted-foreground">Chưa ghi sở thích, dị ứng.</p> : (
+      {sorted.length === 0 ? <p className={ui.empty}>Chưa ghi sở thích, dị ứng.</p> : (
         <ul className="flex flex-wrap gap-1.5">
           {sorted.map((p) => (
             <li key={p.id} className={cn('inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs', p.category === 'ALLERGY' ? 'border-destructive/40 bg-destructive/10 text-destructive' : 'border-border')} title={p.note ?? undefined}>

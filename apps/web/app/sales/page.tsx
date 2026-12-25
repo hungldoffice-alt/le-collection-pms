@@ -13,10 +13,11 @@ import { PropertyChips } from '@/components/pms/property';
 import { cn } from '@/lib/utils';
 import { SourceForm, SourceToggle, SegmentForm } from './catalog-client';
 import { AgentForm, AgentToggle, AllotmentForm, BookingForm, CommissionTable, ContractForm, ContractToggle, HardBlockStatement, ReleaseButton, SeasonsForm } from './sales-client';
+import { ui } from '@/lib/ui';
 
 const dmy = (s: string | null | undefined) => fmtDate(s);
 const addDays = (s: string, n: number) => new Date(new Date(s.slice(0, 10) + 'T00:00:00Z').getTime() + n * 86400_000).toISOString().slice(0, 10);
-const TABS = [['production', 'Sản lượng'], ['board', 'Allotment'], ['contracts', 'Hợp đồng'], ['agents', 'Đối tác'], ['commissions', 'Hoa hồng'], ['sources', 'Nguồn, phân khúc']] as const;
+const TABS = [['production', 'Sản lượng'], ['board', 'Phòng giữ cho đối tác'], ['contracts', 'Hợp đồng'], ['agents', 'Đối tác'], ['commissions', 'Hoa hồng'], ['sources', 'Nguồn, phân khúc']] as const;
 const KIND: Record<string, string> = { TA: 'Đại lý (TA)', TO: 'Lữ hành (TO)', OTA: 'OTA', CORPORATE: 'Doanh nghiệp' };
 
 /** LC-SALES B2B: đối tác, hợp đồng giá, allotment, đặt phòng theo hợp đồng và hoa hồng. */
@@ -40,9 +41,9 @@ export default async function SalesPage(
     <div className="space-y-4">
       <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Đại lý, hợp đồng</h1>
       <PropertyChips items={allowed} active={prop.id} href={(id) => href(tab as string, id)} />
-      <div className="flex gap-2 border-b border-border">
+      <div className="flex gap-2 overflow-x-auto overflow-y-hidden border-b border-border">
         {TABS.map(([k, label]) => (
-          <Link key={k} href={href(k)} className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium', tab === k ? 'border-brand' : 'border-transparent text-muted-foreground')}>{label}</Link>
+          <Link key={k} href={href(k)} aria-current={tab === k ? 'page' : undefined} className={cn('-mb-px inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium', tab === k ? 'border-brand' : 'border-transparent text-muted-foreground')}>{label}</Link>
         ))}
       </div>
       {tab === 'production' && <ProductionTab pid={prop.id} bd={prop.businessDate.slice(0, 10)} sp={searchParams} />}
@@ -61,7 +62,7 @@ async function Board({ pid, from }: { pid: string; from: string }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">Mỗi ô: phòng còn bán công khai / phòng đang giữ cho đối tác (đã bán trong allotment). Phần giữ chưa bán tự nhả khi qua hạn cut-off của hợp đồng.</p>
+        <p className="text-sm text-muted-foreground">Mỗi ô: phòng còn bán công khai / phòng đang giữ cho đối tác (đã bán trong phần giữ). Phần giữ chưa bán tự nhả khi qua hạn nhả phòng của hợp đồng.</p>
         <div className="flex gap-2 text-sm">
           <Link className="rounded-md border border-border px-3 py-1.5" href={`/sales?property=${pid}&tab=board&from=${addDays(from, -14)}`}>← 14 ngày</Link>
           <Link className="rounded-md border border-border px-3 py-1.5" href={`/sales?property=${pid}&tab=board&from=${to}`}>14 ngày →</Link>
@@ -125,7 +126,7 @@ async function Contracts({ pid, canSell, canBook }: { pid: string; canSell: bool
             )}
           </div>
         ))}
-        {contracts.length === 0 && <p className="text-sm text-muted-foreground">Chưa có hợp đồng nào tại cơ sở này.</p>}
+        {contracts.length === 0 && <p className={ui.empty}>Chưa có hợp đồng nào tại cơ sở này.</p>}
       </div>
       {canSell && <ContractForm propertyId={pid} agents={agents.filter((a) => a.isActive)} roomTypes={prop.roomTypes} />}
       {canSell && <ReleaseButton propertyId={pid} />}
@@ -226,7 +227,7 @@ async function ProductionTab({ pid, bd, sp }: { pid: string; bd: string; sp: { f
         <Stat label="Đêm phòng" value={p.total.roomNights.toLocaleString('vi-VN')} sub={`${p.days} ngày`} />
         <Stat label="Doanh thu phòng" value={vndShort(p.total.revenue)} sub="giá gộp" />
         <Stat label="ADR" value={vndShort(p.total.adr)} sub="giá trung bình mỗi đêm" />
-        <Stat label="Đặt phòng" value={p.total.bookings} sub={`pick-up từ ${dmy(p.pickupSince)}`} />
+        <Stat label="Đặt phòng" value={p.total.bookings} sub={`đặt mới từ ${dmy(p.pickupSince)}`} />
       </div>
       <nav aria-label="Nhóm theo" className="flex flex-wrap gap-2 text-sm">
         {BY.map(([k, l]) => <Link key={k} href={link({ by: k })} aria-current={by === k ? 'page' : undefined} className={cn('inline-flex h-11 items-center rounded-full border px-3', by === k ? 'border-foreground font-medium' : 'bg-card hover:bg-muted')}>{l}</Link>)}

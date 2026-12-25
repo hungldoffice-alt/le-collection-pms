@@ -69,11 +69,11 @@ export function LeaseActions({ l, canEdit }: { l: Terms; canEdit: boolean }) {
 }
 
 /** Phase 127: trích trước tiền thuê tháng đã kết thúc cho mọi hợp đồng của cơ sở */
-export function AccrueButton({ pid, month, disabled }: { pid: string; month: string; disabled?: boolean }) {
+export function AccrueButton({ pid, month, blocked }: { pid: string; month: string; /** Câu nói rõ vì sao chưa trích trước được */ blocked?: string | false }) {
   const x = useRun();
   return (
     <span className="inline-flex items-center gap-2">
-      <button className={ui.primary} disabled={disabled || x.busy} onClick={() => x.run(() => accrueLeases(pid, month))}>{x.busy ? 'Đang ghi…' : 'Trích trước tháng này'}</button>
+      <GuardButton className={ui.primary} disabled={x.busy} blocked={blocked} onClick={() => x.run(() => accrueLeases(pid, month))}>{x.busy ? 'Đang ghi…' : 'Trích trước tháng này'}</GuardButton>
       {x.ok && <span className="text-xs text-success">Đã ghi sổ</span>}
       {x.err && <span className="text-xs text-destructive">{x.err}</span>}
     </span>

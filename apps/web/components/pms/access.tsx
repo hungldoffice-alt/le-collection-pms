@@ -23,3 +23,13 @@ export function useCan() {
 export function NeedApproval({ children = 'Cần quản lý thực hiện' }: { children?: React.ReactNode }) {
   return <p className="text-xs text-muted-foreground">{children}</p>;
 }
+
+/**
+ * Mã kỹ thuật (tên biến cấu hình máy chủ như SMTP_URL) chỉ hiện cho quản trị hệ thống (rà giao diện 26/12, C9):
+ * người khác chỉ đọc việc cần làm, không cần biết tên biến. Chưa có thông tin quyền thì ẩn.
+ */
+export function AdminCode({ children }: { children: React.ReactNode }) {
+  const me = useContext(AccessCtx);
+  if (!me?.roles.some((r) => r.role === 'ADMIN')) return null;
+  return <span className="text-muted-foreground"> (mã cấu hình: <span className="font-mono text-xs">{children}</span>)</span>;
+}

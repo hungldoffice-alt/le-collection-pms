@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { fmtDate, isDigitalAsset } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -6,6 +7,7 @@ import { hasPermAt } from '@/lib/perm';
 import { cn } from '@/lib/utils';
 import { AckButton, AddDocForm, RenewForm } from './forms';
 import { KIND, OWNER_ROLE } from './kinds';
+import { ui } from '@/lib/ui';
 
 type Doc = {
   id: string; propertyId: string; kind: string; name: string; docNumber: string | null; issuer: string | null; issueDate: string | null; expiryDate: string;
@@ -30,7 +32,7 @@ export default async function LicensesPage(props0: { searchParams: Promise<{ all
   const open = docs.flatMap((d) => d.alerts.filter((a) => !a.ackAt && d.isActive).map((a) => ({ a, d })));
   return (
     <div className="max-w-6xl space-y-6">
-      <PageHeader title="Giấy phép, bảo hiểm" description="Giấy phép PCCC, an ninh trật tự, an toàn thực phẩm, xét nghiệm nước, bảo hiểm, hợp đồng bảo trì của từng cơ sở và tài sản số của công ty (tên miền, chữ ký số, SSL, thuê bao OTA, email). Giấy phép báo trước 60, 30, 7 ngày; tài sản số báo trước 45 và 15 ngày; báo cả khi đã hết hạn." />
+      <PageHeader title="Giấy phép, bảo hiểm" description="Giấy phép PCCC, an ninh trật tự, an toàn thực phẩm, xét nghiệm nước, bảo hiểm, hợp đồng bảo trì của từng cơ sở và tài sản số của công ty (tên miền, chữ ký số, SSL, thuê bao OTA, email). Giấy phép báo trước 60, 30, 7 ngày; tài sản số báo trước 45 và 15 ngày; báo cả khi đã hết hạn." add={<AddSheet variant="primary" label="Thêm giấy tờ"><AddDocForm props={mine.map((p) => ({ id: p.id, name: p.name }))} /></AddSheet>} />
       {open.length > 0 && (
         <section className="space-y-2 rounded-lg border border-warning p-3 text-sm">
           <h2 className="font-medium">Cần xử lý ({open.length})</h2>
@@ -56,7 +58,7 @@ export default async function LicensesPage(props0: { searchParams: Promise<{ all
         </section>
       )}
       <div className="text-sm"><a className="text-primary underline-offset-2 hover:underline" href={searchParams.all ? '/licenses' : '/licenses?all=1'}>{searchParams.all ? 'Chỉ xem giấy đang theo dõi' : 'Xem cả giấy đã gia hạn / ngừng'}</a></div>
-      {shown.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có giấy tờ nào.</p> : (
+      {shown.length === 0 ? <p className={ui.empty}>Chưa có giấy tờ nào.</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Cơ sở</th><th>Loại</th><th>Tên, số</th><th>Nơi cấp</th><th>Ngày cấp</th><th>Hết hạn</th><th className="text-right">Còn</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
@@ -77,10 +79,6 @@ export default async function LicensesPage(props0: { searchParams: Promise<{ all
           </table>
         </div>
       )}
-      <section className="space-y-2">
-        <h2 className="font-medium">Thêm giấy tờ</h2>
-        <AddDocForm props={mine.map((p) => ({ id: p.id, name: p.name }))} />
-      </section>
     </div>
   );
 }

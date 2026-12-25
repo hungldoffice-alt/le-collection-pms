@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { fmtDate } from '@lc/shared';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
@@ -72,7 +73,7 @@ export default async function FctPage(props0: { searchParams: Promise<{ month?: 
       <section className="space-y-2">
         <h2 className="font-medium">Ghi hoá đơn hoa hồng</h2>
         <p className="text-xs text-muted-foreground">Dùng khi OTA gửi hoá đơn hoa hồng tháng (không trích theo từng đặt phòng). Mỗi số hoá đơn chỉ ghi một lần.</p>
-        <FctInvoiceForm agents={agents.filter((a) => a.isForeign)} properties={fin.map((p) => ({ id: p.id, name: p.name }))} />
+        <AddSheet label="Ghi hoá đơn hoa hồng"><FctInvoiceForm agents={agents.filter((a) => a.isForeign)} properties={fin.map((p) => ({ id: p.id, name: p.name }))} /></AddSheet>
       </section>
       <section className="space-y-2">
         <h2 className="font-medium">Đối tác nước ngoài</h2>

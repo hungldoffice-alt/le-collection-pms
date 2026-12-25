@@ -7,6 +7,7 @@ import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { hasPermAt } from '@/lib/perm';
 import { cn } from '@/lib/utils';
 import { NewCampaign, SpendForm } from './marketing-client';
+import { ui } from '@/lib/ui';
 
 type Campaign = { id: string; code: string; name: string; propertyId: string | null; channel: string | null; startDate: string | null; endDate: string | null; isActive: boolean; totalSpend: string };
 type Row = { key: string; label: string; bookings: number; roomNights: number; gross: string; commission: string; promoDiscount: string; adSpend: string; net: string; acquisitionCost: string; roiBp: number | null };
@@ -15,7 +16,7 @@ const vnd = (s: string) => Number(s).toLocaleString('vi-VN');
 const ratio = (bp: number | null) => (bp === null ? '' : `${(bp / 10000).toFixed(2)}×`);
 
 function RoiTable({ rows, first }: { rows: Row[]; first: string }) {
-  if (!rows.length) return <p className="text-sm text-muted-foreground">Không có đặt phòng trong kỳ.</p>;
+  if (!rows.length) return <p className={ui.empty}>Không có đặt phòng trong kỳ.</p>;
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
@@ -71,7 +72,7 @@ export default async function MarketingPage(
       <section className="space-y-2">
         <h2 className="font-medium">Chiến dịch</h2>
         {editable.length > 0 && <NewCampaign props={editable.map((p) => ({ id: p.id, name: p.name }))} chain={chain} />}
-        {campaigns.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có chiến dịch.</p> : (
+        {campaigns.length === 0 ? <p className={ui.empty}>Chưa có chiến dịch.</p> : (
           <table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Mã</th><th>Tên</th><th>Phạm vi</th><th>Kênh</th><th>Thời gian</th><th className="text-right">Tổng chi</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>

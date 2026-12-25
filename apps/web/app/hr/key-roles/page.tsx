@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { COVERAGE_FLAG_LABEL, fmtDate, fmtDateTime, KEY_ROLE_LABEL, type KeyRole } from '@lc/shared';
 import Link from 'next/link';
 import { EmptyState, PageHeader, Stat } from '@/components/pms/layout';
@@ -7,6 +8,7 @@ import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { ActingForm, AssignForm, RevokeActing, RevokeKeyRole } from './client';
 import type { ActingOptions, ActingRow, Candidate, KeyMatrix } from './types';
+import { ui } from '@/lib/ui';
 
 const FLAG_VARIANT = { OK: 'success', ZERO_BACKUP_COVERAGE: 'warning', NO_PRIMARY: 'destructive' } as const;
 const STATE_LABEL: Record<ActingRow['state'], string> = { ACTIVE: 'Đang hiệu lực', SCHEDULED: 'Chưa tới giờ', EXPIRED: 'Đã hết hạn', REVOKED: 'Đã thu hồi' };
@@ -38,7 +40,7 @@ export default async function KeyRolesPage(props0: { searchParams: Promise<{ vie
   const soon = cells.flatMap((c) => c.people).filter((x) => x.expiresSoon).length;
   return (
     <div className="max-w-6xl space-y-5">
-      <PageHeader title="Vị trí then chốt" description="Kế toán trưởng, kiểm toán đêm, trưởng buồng phòng, trưởng kỹ thuật và trưởng xưởng cần một người phụ trách và ít nhất một người dự phòng đã được đào tạo hoặc chứng nhận. Thiếu người dự phòng là điểm hỏng đơn lẻ, được báo hằng tháng và đưa vào sổ rủi ro. Khi ai đó vắng, giao quyền thay có thời hạn thay vì cho mượn tài khoản." actions={<Link href="/hr" className="rounded-md border border-border px-3 py-1.5 text-sm">Về nhân sự</Link>} />
+      <PageHeader title="Vị trí then chốt" description="Kế toán trưởng, kiểm toán đêm, trưởng buồng phòng, trưởng kỹ thuật và trưởng xưởng cần một người phụ trách và ít nhất một người dự phòng đã được đào tạo hoặc chứng nhận. Thiếu người dự phòng là điểm hỏng đơn lẻ, được báo hằng tháng và đưa vào sổ rủi ro. Khi ai đó vắng, giao quyền thay có thời hạn thay vì cho mượn tài khoản." actions={<Link href="/hr" className="rounded-md border border-border px-3 py-1.5 text-sm">Về nhân sự</Link>} add={matrix && <AddSheet variant="primary" label="Phân công vị trí"><AssignForm properties={matrix.properties.map((p) => ({ id: p.propertyId, name: p.name, roles: p.roles.map((r) => r.roleCode) }))} chainEditable={matrix.chainEditable} candidates={candidates} today={today} /></AddSheet>} />
       {matrix && (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -47,16 +49,12 @@ export default async function KeyRolesPage(props0: { searchParams: Promise<{ vie
             <Stat label="Không có người dự phòng" value={<span className={zeroBackup ? 'text-warning' : ''}>{zeroBackup}</span>} />
             <Stat label="Chứng nhận hết hạn trong 30 ngày" value={soon} />
           </div>
-          <section className="space-y-2">
-            <h2 className="font-medium">Phân công</h2>
-            <AssignForm properties={matrix.properties.map((p) => ({ id: p.propertyId, name: p.name, roles: p.roles.map((r) => r.roleCode) }))} chainEditable={matrix.chainEditable} candidates={candidates} today={today} />
-          </section>
           <section className="space-y-3">
             <h2 className="font-medium">Độ phủ theo cơ sở</h2>
             {matrix.properties.map((p) => (
               <div key={p.propertyId} className="rounded-lg border border-border p-3">
                 <div className="mb-1 font-medium">{p.name}</div>
-                <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+                <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                   <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Vị trí</th><th>Độ phủ</th><th>Người phụ trách</th><th>Người dự phòng</th></tr></thead>
                   <tbody>
                     {p.roles.map((c) => (
@@ -83,7 +81,7 @@ export default async function KeyRolesPage(props0: { searchParams: Promise<{ vie
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></div>
               </div>
             ))}
           </section>
@@ -99,8 +97,8 @@ export default async function KeyRolesPage(props0: { searchParams: Promise<{ vie
             </div>
           </div>
           {options && <ActingForm properties={actProps.map((p) => ({ id: p.id, name: p.name }))} isAdmin={isAdmin} options={options} today={today} />}
-          {acting.rows.length === 0 ? <p className="text-sm text-muted-foreground">Không có quyền thay nào.</p> : (
-            <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
+          {acting.rows.length === 0 ? <p className={ui.empty}>Không có quyền thay nào.</p> : (
+            <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
               <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Người nhận</th><th>Chức danh</th><th>Cơ sở</th><th>Thời hạn</th><th>Lý do</th><th>Trạng thái</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>
                 {acting.rows.map((r) => (
@@ -115,7 +113,7 @@ export default async function KeyRolesPage(props0: { searchParams: Promise<{ vie
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </section>
       )}

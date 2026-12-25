@@ -1,4 +1,5 @@
 'use client';
+import { MonthInput } from '@/components/pms/month-input';
 import { GuardButton } from '@/components/pms/guard-button';
 import { DateInput } from '@/components/pms/date-input';
 import { useConfirm } from '@/components/pms/confirm';
@@ -23,7 +24,7 @@ export function NewPeriod({ propertyId, defaultMonth }: { propertyId: string; de
   return (
     <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
       <div className="font-medium">Tạo kỳ chia</div>
-      <input type="month" aria-label="Tháng" value={month} onChange={(e) => setMonth(e.target.value)} className={input} />
+      <MonthInput aria-label="Tháng" required value={month} onChange={(e) => setMonth(e.target.value)} />
       <label className="flex items-center gap-2">Giữ lại <input type="text" inputMode="decimal" value={retain} onChange={(e) => setRetain(e.target.value.replace(',', '.').replace(/[^\d.]/g, ''))} className={cn(input, 'w-20 text-right')} />%</label>
       <label className="block text-xs">Cách chia
         <select value={basis} onChange={(e) => setBasis(e.target.value as 'DAYS' | 'HOURS')} className={cn(input, 'block')}>
@@ -341,7 +342,7 @@ export function WeightsForm({ propertyId, rows }: { propertyId: string; rows: { 
   const bp = (v: string) => Math.round(Number(v.replace(',', '.')) * 10000);
   const bad = (v: string) => !(bp(v) >= 1000 && bp(v) <= 30000);
   const invalid = rows.some((r) => bad(vals[r.department] ?? ''));
-  if (!rows.length) return <p className="text-sm text-muted-foreground">Chưa có nhân viên nào nên chưa có bộ phận.</p>;
+  if (!rows.length) return <p className={ui.empty}>Chưa có nhân viên nào nên chưa có bộ phận.</p>;
   return (
     <div className="space-y-2 text-sm">
       <table className="text-sm">

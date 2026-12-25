@@ -29,7 +29,7 @@ export function WalkPlanForm({ propertyId, plan }: { propertyId: string; plan: W
       <label className="block text-xs text-muted-foreground">Cụm (cơ sở cùng khu vực, chuyển khách được cho nhau)
         <input className={cn(ui.input, 'w-48')} value={cluster} disabled={!editable} onChange={(e) => setCluster(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ''))} placeholder="PHU_QUOC" />
       </label>
-      {list.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có cơ sở nhận khách: chưa mở bán vượt được.</p> : (
+      {list.length === 0 ? <p className={ui.empty}>Chưa có cơ sở nhận khách: chưa mở bán vượt được.</p> : (
         <ol className="space-y-1 text-sm">
           {list.map((x, i) => (
             <li key={x.propertyId} className="flex flex-wrap items-center gap-2">

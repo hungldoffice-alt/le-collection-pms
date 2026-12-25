@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { money } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { AckFunding, AdjustmentForm, RunFunding, VoidAdjustment } from './client';
+import { ui } from '@/lib/ui';
 
 type Obl = { id: string; status: 'OPEN' | 'COMPLETED' | 'NOT_APPLICABLE' } | null;
 type VatRow = { period: string; label: string; from: string; to: string; dueDate: string; output: string; input: string; net: string; creditBroughtForward: string; payable: string; creditCarriedForward: string; paid: string; outstanding: string; closed: boolean; started: boolean; obligation: Obl };
@@ -155,7 +156,7 @@ export default async function TaxProvisionPage(props0: { searchParams: Promise<{
       <section className="grid gap-4 lg:grid-cols-[1fr_24rem]">
         <div className="space-y-2">
           <h2 className="font-semibold">Khoản điều chỉnh năm {v.fiscalYear}</h2>
-          {v.adjustments.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có khoản điều chỉnh nào.</p> : (
+          {v.adjustments.length === 0 ? <p className={ui.empty}>Chưa có khoản điều chỉnh nào.</p> : (
             <ul className="divide-y rounded-lg border text-sm">
               {v.adjustments.map((a) => (
                 <li key={a.id} className={cn('flex flex-wrap items-baseline justify-between gap-2 px-3 py-2', a.voidedAt && 'text-muted-foreground line-through')}>

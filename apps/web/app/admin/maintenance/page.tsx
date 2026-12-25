@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { fmtDateTime, MAINTENANCE_PHASE_LABEL, type MaintenancePhase } from '@lc/shared';
 import type { Me } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
@@ -67,7 +68,7 @@ export default async function MaintenancePage() {
             </>
           )}
         </section>
-        <ScheduleForm today={today} defaultTime={time} noticeMinutes={st.noticeMinutes} />
+        <AddSheet label="Đặt lịch bảo trì"><ScheduleForm today={today} defaultTime={time} noticeMinutes={st.noticeMinutes} /></AddSheet>
       </div>
     </div>
   );

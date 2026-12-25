@@ -45,7 +45,7 @@ export function StartAudit({ pid, templates }: { pid: string; templates: { id: s
   const [t, setT] = useState(templates[0]?.id ?? '');
   const [err, setErr] = useState('');
   const [pending, start] = useTransition();
-  if (!templates.length) return <p className="text-sm text-muted-foreground">Chưa có bộ tiêu chuẩn đang dùng.</p>;
+  if (!templates.length) return <p className={ui.empty}>Chưa có bộ tiêu chuẩn đang dùng.</p>;
   return (
     <div className="flex flex-wrap items-end gap-2">
       <label className="block text-xs text-muted-foreground">Bộ tiêu chuẩn<select className={cn(ui.input, 'w-72')} value={t} onChange={(e) => setT(e.target.value)}>{templates.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>

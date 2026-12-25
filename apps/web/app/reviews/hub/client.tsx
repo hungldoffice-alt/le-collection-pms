@@ -1,4 +1,5 @@
 'use client';
+import { FileInput } from '@/components/pms/file-input';
 import { GuardButton } from '@/components/pms/guard-button';
 import { useState, useTransition } from 'react';
 import { REPUTATION_TOPIC_LABEL, REPUTATION_TOPICS } from '@lc/shared';
@@ -140,7 +141,7 @@ export function ImportReviews({ pid }: { pid: string }) {
       <p className="text-xs text-muted-foreground">Dán CSV có dòng tiêu đề: {HEAD.join(', ')}. Kênh: GOOGLE, BOOKING, AGODA, EXPEDIA, TRIPADVISOR, TRAVELOKA, AIRBNB, OTHER (thang điểm theo kênh). Ngày dạng dd/mm/yyyy. Tối đa 500 dòng mỗi lần.</p>
       <textarea className={cn(ui.input, 'min-h-28 font-mono text-xs')} value={text} onChange={(e) => { setText(e.target.value); setResult(null); }} aria-label="Nội dung CSV" />
       <div className="flex flex-wrap items-center gap-3">
-        <input type="file" accept=".csv,text/csv" className="text-xs" aria-label="Chọn tệp CSV" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setText(await f.text()); }} />
+        <FileInput label="Chọn tệp CSV" accept=".csv,text/csv" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setText(await f.text()); }} />
         <GuardButton className={ui.primary} disabled={busy || rows.length > 500} blocked={(rows.length === 0 && 'Chưa có dòng nào để gửi.')} onClick={() => go(async () => { const r = await importReviews(pid, rows); if (r.data) setResult(r.data); return r; }, `Đã tải ${rows.length} dòng`, () => setText(''))}>Tải {rows.length > 0 ? `${rows.length} đánh giá` : 'lên'}</GuardButton>
         {text.trim() && rows.length === 0 && <span className="text-xs text-destructive">Thiếu cột source, rating hoặc body</span>}
       </div>

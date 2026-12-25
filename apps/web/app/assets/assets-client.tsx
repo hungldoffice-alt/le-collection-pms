@@ -1,4 +1,5 @@
 'use client';
+import { MonthInput } from '@/components/pms/month-input';
 import { GuardButton } from '@/components/pms/guard-button';
 import { DateInput } from '@/components/pms/date-input';
 import { useRouter } from 'next/navigation';
@@ -70,7 +71,7 @@ export function AssetDialog({ props, suppliers, defaultProperty }: { props: Prop
             <label className="space-y-1">Nhà cung cấp<select className={ui.input} value={f.supplierId} onChange={set('supplierId')}><option value="">Chọn nhà cung cấp</option>{suppliers.filter((s) => s.isActive).map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}</select></label>
           ) : <label className="space-y-1">Vị trí<input className={ui.input} value={f.location} onChange={set('location')} placeholder="Phòng giặt" /></label>}
           <label className="space-y-1">Ngày mua / ghi tăng<DateInput className={ui.input} value={f.acquiredOn} onChange={set('acquiredOn')} /></label>
-          <label className="space-y-1">Tháng bắt đầu khấu hao<input type="month" className={ui.input} value={f.startMonth} onChange={set('startMonth')} /><span className="text-xs text-muted-foreground">Để trống = tháng ghi tăng</span></label>
+          <div className="space-y-1"><span className="block">Tháng bắt đầu khấu hao</span><MonthInput aria-label="Tháng bắt đầu khấu hao" value={f.startMonth} onChange={set('startMonth')} /><span className="block text-xs text-muted-foreground">Để trống = tháng ghi tăng</span></div>
           <label className="space-y-1">Nguyên giá (đ)<input className={ui.input} inputMode="numeric" value={f.cost} onChange={set('cost')} /></label>
           {f.source === 'OPENING' ? (
             <label className="space-y-1">Hao mòn luỹ kế đã có (đ)<input className={ui.input} inputMode="numeric" value={f.openingAccum} onChange={set('openingAccum')} /></label>

@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import type { OverbookBoard, OverbookReport, Property, WalkPlan } from '@/lib/api';
@@ -11,6 +12,7 @@ import { WalkPlanForm } from './walk-plan';
 
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 import { dm, dmHeader } from '@/lib/format';
+import { ui } from '@/lib/ui';
 
 /** Bán vượt có kiểm soát: giới hạn theo hạng × đêm, đang chờ xếp phòng, các lần chuyển khách */
 export default async function Overbook(props: { searchParams: Promise<{ property?: string; from?: string }> }) {
@@ -39,8 +41,8 @@ export default async function Overbook(props: { searchParams: Promise<{ property
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-medium">Giới hạn và đã dùng, {dm(from)} → {dm(addDays(to, -1))}</h2>
             <div className="flex gap-2 text-sm">
-              <Link className="underline" href={`/overbook?property=${pid}&from=${addDays(from, -14)}`}>‹ 14 ngày trước</Link>
-              <Link className="underline" href={`/overbook?property=${pid}&from=${addDays(from, 14)}`}>14 ngày sau ›</Link>
+              <Link className={ui.link} href={`/overbook?property=${pid}&from=${addDays(from, -14)}`}>‹ 14 ngày trước</Link>
+              <Link className={ui.link} href={`/overbook?property=${pid}&from=${addDays(from, 14)}`}>14 ngày sau ›</Link>
             </div>
           </div>
           <div className="scroll-table overflow-x-auto">
@@ -67,7 +69,7 @@ export default async function Overbook(props: { searchParams: Promise<{ property
             </table>
           </div>
           <p className="text-xs text-muted-foreground">Ô ghi đã bán vượt / giới hạn đang áp. Dấu chấm: chưa mở bán vượt (giới hạn 0). Trần mỗi hạng là 10% số phòng, tối thiểu 1.{board.noShowCap ? <> Giới hạn không vượt số phòng dự kiến khách không đến (dòng ≤ dưới ô, xem <Link className="underline" href={`/no-show-risk?property=${pid}`}>rủi ro không đến</Link>); phải có kế hoạch chuyển khách mới mở bán vượt.</> : null}</p>
-          <LimitForm propertyId={pid} from={from} roomTypes={board.roomTypes.map((t) => ({ id: t.id, name: t.name, cap: t.cap }))} />
+          <AddSheet label="Đặt giới hạn bán vượt"><LimitForm propertyId={pid} from={from} roomTypes={board.roomTypes.map((t) => ({ id: t.id, name: t.name, cap: t.cap }))} /></AddSheet>
         </section>
       )}
       {plan && (
@@ -81,7 +83,7 @@ export default async function Overbook(props: { searchParams: Promise<{ property
         <div className="grid gap-4 lg:grid-cols-2">
           <section className="space-y-2 rounded-xl border bg-card p-4">
             <h2 className="font-medium">Chờ xếp phòng ({rep.pending.length})</h2>
-            {rep.pending.length === 0 ? <p className="text-sm text-muted-foreground">Không có đặt phòng bán vượt nào đang chờ.</p> : (
+            {rep.pending.length === 0 ? <p className={ui.empty}>Không có đặt phòng bán vượt nào đang chờ.</p> : (
               <ul className="divide-y text-sm">
                 {rep.pending.map((r) => <li key={r.id} className="flex justify-between gap-2 py-1.5"><Link className="underline" href={`/reservations/${r.id}`}>{r.code}</Link><span className="text-muted-foreground">{r.roomType} · {r.rooms} phòng · {dm(r.checkIn)} → {dm(r.checkOut)}</span></li>)}
               </ul>
@@ -89,7 +91,7 @@ export default async function Overbook(props: { searchParams: Promise<{ property
           </section>
           <section className="space-y-2 rounded-xl border bg-card p-4">
             <h2 className="font-medium">Đã chuyển khách · đền bù <Money value={rep.totalCompensation} /></h2>
-            {rep.walks.length === 0 ? <p className="text-sm text-muted-foreground">Chưa phải chuyển khách nào trong 30 ngày qua và 90 ngày tới.</p> : (
+            {rep.walks.length === 0 ? <p className={ui.empty}>Chưa phải chuyển khách nào trong 30 ngày qua và 90 ngày tới.</p> : (
               <ul className="divide-y text-sm">
                 {rep.walks.map((r) => <li key={r.id} className="space-y-0.5 py-1.5"><div className="flex justify-between gap-2"><Link className="underline" href={`/reservations/${r.id}`}>{r.code}</Link><Money value={r.compensation} /></div><div className="text-xs text-muted-foreground">{dm(r.checkIn)} · sang {r.walkedTo} · {r.by}</div></li>)}
               </ul>

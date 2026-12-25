@@ -2,6 +2,7 @@ import { fmtDateTime } from '@lc/shared';
 import { api, ApiError } from '@/lib/server-api';
 import { PageHeader } from '@/components/pms/layout';
 import { Decide } from './decide';
+import { ui } from '@/lib/ui';
 
 type Req = { id: string; createdAt: string; actor: string; propertyId: string | null; method: string; path: string; body: unknown; kind: string; status: string; decidedBy: string | null; decisionNote: string | null };
 const fmt = (s: string) => fmtDateTime(s);
@@ -21,11 +22,11 @@ export default async function AiApprovalsPage(props: { searchParams: Promise<{ a
   return (
     <div className="max-w-5xl space-y-4">
       <PageHeader title="Duyệt thao tác AI" description="Trợ lý AI chỉ đọc được số liệu thông thường. Mọi thao tác ghi (tiền, giá, huỷ, sửa) và xuất dữ liệu hàng loạt đều dừng ở đây chờ người duyệt. Đọc kỹ đường dẫn và nội dung trước khi duyệt; mỗi lần duyệt chỉ dùng được một lần trong 24 giờ." />
-      <div className="flex gap-3 text-sm">
-        <a href="/ai-approvals" className={all ? 'text-muted-foreground underline' : 'font-medium'}>Chờ duyệt</a>
-        <a href="/ai-approvals?all=1" className={all ? 'font-medium' : 'text-muted-foreground underline'}>Tất cả</a>
-      </div>
-      {rows.length === 0 ? <p className="text-sm text-muted-foreground">Không có thao tác nào {all ? '' : 'đang chờ duyệt'}.</p> : (
+      <nav aria-label="Lọc danh sách" className="flex flex-wrap gap-2 text-sm">
+        <a href="/ai-approvals" aria-current={all ? undefined : 'page'} className={ui.chip}>Chờ duyệt</a>
+        <a href="/ai-approvals?all=1" aria-current={all ? 'page' : undefined} className={ui.chip}>Tất cả</a>
+      </nav>
+      {rows.length === 0 ? <p className={ui.empty}>Không có thao tác nào {all ? '' : 'đang chờ duyệt'}.</p> : (
         <ul className="divide-y divide-border rounded-lg border border-border">
           {rows.map((r) => (
             <li key={r.id} className="space-y-2 p-3">

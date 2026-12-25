@@ -85,7 +85,7 @@ export default async function ChannelMixPage(props0: { searchParams: Promise<{ p
               <div className="rounded-lg bg-muted p-2"><div className="text-xs text-muted-foreground">OTA lớn nhất</div><div className={cn('font-semibold tabular-nums', w.evaluated && (w.topOta?.bp ?? 0) > t.otaMaxBp && 'text-destructive')}>{w.topOta ? pct(w.topOta.bp) : 'không có'}</div><div className="text-xs text-muted-foreground">{w.topOta?.channel ?? ''}{w.topOta ? `, tối đa ${pct(t.otaMaxBp)}` : ''}</div></div>
             </div>
             {!w.evaluated && <p className="text-xs text-muted-foreground">Dưới {t.minRoomNights} đêm phòng: chưa xét cảnh báo cho cửa sổ này.</p>}
-            {w.rows.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có đêm phòng nào.</p> : (
+            {w.rows.length === 0 ? <p className={ui.empty}>Chưa có đêm phòng nào.</p> : (
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Kênh</th><th>Nhóm</th><th className="text-right">Đêm</th><th className="text-right">Doanh thu</th><th className="w-36 pl-3">Tỉ trọng</th></tr></thead>
                 <tbody>
@@ -118,7 +118,7 @@ export default async function ChannelMixPage(props0: { searchParams: Promise<{ p
 
       <section className="space-y-2">
         <h2 className="font-semibold">Ảnh chụp mỗi ngày</h2>
-        {b.history.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có ảnh chụp nào. Hệ thống tự tính mỗi 6 giờ, hoặc bấm Tính lại ngay.</p> : (
+        {b.history.length === 0 ? <p className={ui.empty}>Chưa có ảnh chụp nào. Hệ thống tự tính mỗi 6 giờ, hoặc bấm Tính lại ngay.</p> : (
           <table className="w-full max-w-3xl text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Ngày</th><th>Cửa sổ</th><th className="text-right">Đêm phòng</th><th className="text-right">Trực tiếp + DN</th><th className="pl-4">OTA lớn nhất</th></tr></thead>
             <tbody>

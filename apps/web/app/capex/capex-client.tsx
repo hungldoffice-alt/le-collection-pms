@@ -36,7 +36,7 @@ export function NewProject({ pid, today, suppliers, defaultRetentionBp }: { pid:
         <label>Thời hạn bảo hành (tháng)<input className={cn(ui.input, 'mt-1')} inputMode="numeric" value={f.defectLiabilityMonths} onChange={(e) => set('defectLiabilityMonths', digits(e.target.value).slice(0, 2))} /></label>
       </div>
       {f.budgetType === 'PRE_OPENING' && <p className="text-xs text-muted-foreground">Dự án trước khai trương: mỗi mốc gắn một cổng nghiệm thu (bàn giao mặt bằng, hoàn thiện 50%, chạy thử cơ điện, nghiệm thu hoàn thành), nghiệm thu theo thứ tự. Hoá đơn nhà thầu phải ghi vào 241 / 242 / 211 / 213, không vào chi phí vận hành.</p>}
-      <GuardButton className={ui.primary} disabled={busy || !f.budget} missing={[!f.code && 'mã', !f.name && 'tên']} onClick={() => go(() => createProject(pid, { ...f, retentionBp: Number(f.retentionBp), defectLiabilityMonths: Number(f.defectLiabilityMonths || 0), supplierId: f.supplierId || undefined, note: f.note || undefined }), 'Đã lập dự án', () => setF({ ...f, code: '', name: '', budget: '' }))}>Lập dự án</GuardButton>
+      <GuardButton className={ui.primary} disabled={busy} missing={[!f.code && 'mã', !f.name && 'tên', !f.budget && 'ngân sách']} onClick={() => go(() => createProject(pid, { ...f, retentionBp: Number(f.retentionBp), defectLiabilityMonths: Number(f.defectLiabilityMonths || 0), supplierId: f.supplierId || undefined, note: f.note || undefined }), 'Đã lập dự án', () => setF({ ...f, code: '', name: '', budget: '' }))}>Lập dự án</GuardButton>
       {node}
     </div>
   );

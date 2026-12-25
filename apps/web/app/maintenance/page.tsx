@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { fmtDate, fmtDateTime } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
@@ -7,6 +8,7 @@ import { hasPermAt } from '@/lib/perm';
 import { cn } from '@/lib/utils';
 import { EquipmentForm, OpenWorkOrderForm, ScanButton, WorkOrderActions } from './maintenance-client';
 import { WO_KIND_LABEL, WO_STATUS_LABEL, type HealthRow, type WorkOrderRow } from './types';
+import { ui } from '@/lib/ui';
 
 type AssetLite = { id: string; code: string; name: string; status: string; isCritical?: boolean };
 
@@ -33,9 +35,9 @@ export default async function MaintenancePage(props0: { searchParams: Promise<{ 
         <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
         <label className="flex items-center gap-1"><input type="checkbox" name="all" value="1" defaultChecked={!!searchParams.all} /> Cả phiếu đã đóng</label>
         {isManager && <ScanButton pid={pid} />}
-        <a href={`/maintenance/spares?property=${pid}`} className="text-primary underline-offset-2 hover:underline">Phụ tùng thiết yếu, bảo hành</a>
-        <a href={`/maintenance/environment?property=${pid}`} className="text-primary underline-offset-2 hover:underline">Nước thải, chất thải nguy hại</a>
-        <a href={`/maintenance/locks?property=${pid}`} className="text-primary underline-offset-2 hover:underline">Khoá cửa thông minh</a>
+        <a href={`/maintenance/spares?property=${pid}`} className={ui.link}>Phụ tùng thiết yếu, bảo hành</a>
+        <a href={`/maintenance/environment?property=${pid}`} className={ui.link}>Nước thải, chất thải nguy hại</a>
+        <a href={`/maintenance/locks?property=${pid}`} className={ui.link}>Khoá cửa thông minh</a>
       </FilterForm>
       <section className="space-y-2">
         <h2 className="font-medium">Sức khoẻ thiết bị trọng yếu</h2>
@@ -57,13 +59,13 @@ export default async function MaintenancePage(props0: { searchParams: Promise<{ 
             </table>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">Chưa có thiết bị nào được theo dõi. {canAsset ? 'Chọn tài sản bên dưới để thêm.' : 'Nhờ kế toán tài sản đánh dấu thiết bị trọng yếu.'}</p>
+          <p className={ui.empty}>Chưa có thiết bị nào được theo dõi. {canAsset ? 'Bấm Thêm thiết bị theo dõi để chọn tài sản.' : 'Nhờ kế toán tài sản đánh dấu thiết bị trọng yếu.'}</p>
         )}
-        {canAsset && liveAssets.length > 0 && <EquipmentForm assets={liveAssets.filter((a) => !a.isCritical)} />}
+        {canAsset && liveAssets.length > 0 && <AddSheet label="Thêm thiết bị theo dõi"><EquipmentForm assets={liveAssets.filter((a) => !a.isCritical)} /></AddSheet>}
       </section>
       <section className="space-y-2">
         <h2 className="font-medium">Phiếu công việc</h2>
-        <OpenWorkOrderForm pid={pid} assets={pickAssets} />
+        <AddSheet label="Mở phiếu công việc"><OpenWorkOrderForm pid={pid} assets={pickAssets} /></AddSheet>
         {orders.length ? (
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-sm">
@@ -82,7 +84,7 @@ export default async function MaintenancePage(props0: { searchParams: Promise<{ 
             </table>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">Không có phiếu đang mở.</p>
+          <p className={ui.empty}>Không có phiếu đang mở.</p>
         )}
       </section>
     </div>

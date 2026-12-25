@@ -35,7 +35,7 @@ export function RunAuditButton({ propertyId, businessDate, ready, pendingArrival
     const r = await task.run({
       steps: [
         { label: 'Kiểm tra khách đến, khách đi', ms: 800 },
-        ...(markNoShows ? [{ label: `Đánh ${pendingArrivals} khách không đến là no-show`, ms: 800 }] : []),
+        ...(markNoShows ? [{ label: `Đánh ${pendingArrivals} khách chưa đến là không đến`, ms: 800 }] : []),
         { label: 'Ghi tiền phòng đêm nay vào folio', ms: 2000 },
         { label: 'Khoá các khoản trong ngày, chuyển phòng sang Bẩn', ms: 1200 },
         { label: 'Ghi sổ kế toán (bút toán kiểm toán đêm)', ms: 1500 },
@@ -50,7 +50,7 @@ export function RunAuditButton({ propertyId, businessDate, ready, pendingArrival
             ...(d.summary?.roomsOccupied != null ? [['Phòng có khách', `${d.summary.roomsOccupied}${d.summary.roomsAvailable ? ` / ${d.summary.roomsAvailable}` : ''}`] as [string, string]] : []),
             ...(d.summary?.roomChargesPosted != null ? [['Đêm phòng đã ghi', String(d.summary.roomChargesPosted)] as [string, string]] : []),
             ...(d.summary?.roomRevenueTonight ? [['Doanh thu phòng', vnd(d.summary.roomRevenueTonight)] as [string, string]] : []),
-            ...(noShowCount(d.summary?.noShows) ? [['Khách không đến (no-show)', String(noShowCount(d.summary?.noShows))] as [string, string]] : []),
+            ...(noShowCount(d.summary?.noShows) ? [['Khách không đến', String(noShowCount(d.summary?.noShows))] as [string, string]] : []),
           ]}
         />
       ),
@@ -69,7 +69,7 @@ export function RunAuditButton({ propertyId, businessDate, ready, pendingArrival
       <div className="flex flex-wrap items-center gap-3">
         <GuardButton as={Button} disabled={busy} blocked={!ready ? 'Còn khách đến chưa nhận hoặc khách đi chưa trả. Xử lý hết danh sách tồn ở trên rồi mới chốt ngày.' : !ack && 'Tích ô đã xem cảnh báo trước khi chốt ngày.'} onClick={() => run(false)}>Chốt ngày</GuardButton>
         {pendingArrivals > 0 && (
-          <GuardButton as={Button} variant="outline" disabled={busy} blocked={!ack && 'Tích ô đã xem cảnh báo trước khi chốt ngày.'} onClick={() => run(true)}>Chốt ngày, đánh {pendingArrivals} khách không đến là no-show</GuardButton>
+          <GuardButton as={Button} variant="outline" className="h-auto min-h-11 max-w-full shrink whitespace-normal py-2 text-left" disabled={busy} blocked={!ack && 'Tích ô đã xem cảnh báo trước khi chốt ngày.'} onClick={() => run(true)}>Chốt ngày, đánh {pendingArrivals} khách không đến là no-show</GuardButton>
         )}
         {err && <span className="text-sm text-destructive">{err}</span>}
       </div>

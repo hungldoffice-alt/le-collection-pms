@@ -71,7 +71,7 @@ export default async function MyAccessPage() {
                 ))}
               </div>
             ) : (
-              !admin.length && <p className="text-sm text-muted-foreground">Không có thao tác riêng ở phạm vi này.</p>
+              !admin.length && <p className={ui.empty}>Không có thao tác riêng ở phạm vi này.</p>
             )}
             {unknown.length > 0 && <p className="text-xs text-muted-foreground">Mã quyền khác: {unknown.join(', ')}</p>}
           </section>

@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import Link from 'next/link';
 import { fmtDate, RECOVERY_STATUS_LABEL, REPUTATION_TOPIC_LABEL, type RecoveryStatus, type ReputationTopic } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
@@ -8,6 +9,7 @@ import { PropertyChips } from '@/components/pms/property';
 import { hasPermAt } from '@/lib/perm';
 import { AddReviewForm, ReviewActions } from './forms';
 import { SOURCES } from './sources';
+import { ui } from '@/lib/ui';
 
 type Review = {
   id: string; source: string; rating: number; language: string; title: string | null; body: string; reviewerName: string | null; reviewedAt: string;
@@ -34,7 +36,7 @@ export default async function ReviewsPage(props0: { searchParams: Promise<{ prop
   const href = (s: string) => `/reviews?${new URLSearchParams({ property: pid, ...(s ? { status: s } : {}) })}`;
   return (
     <div className="max-w-5xl space-y-6">
-      <PageHeader title="Đánh giá khách" description="Ghi nhận đánh giá từ Google, OTA, khảo sát. Điểm dưới 4/5 hoặc nhắc tới an toàn, vệ sinh thì phản hồi phải được quản lý duyệt. Hệ thống không tự đăng lên kênh." />
+      <PageHeader title="Đánh giá khách" description="Ghi nhận đánh giá từ Google, OTA, khảo sát. Điểm dưới 4/5 hoặc nhắc tới an toàn, vệ sinh thì phản hồi phải được quản lý duyệt. Hệ thống không tự đăng lên kênh." add={<AddSheet variant="primary" label="Ghi đánh giá"><AddReviewForm pid={pid} /></AddSheet>} />
       <MergedTabs me={me} group="reputation" active="/reviews" property={pid} />
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/reviews?property=${id}`} />}
       <Link href={`/reviews/hub?property=${pid}`} className="text-sm text-primary underline underline-offset-4">Trung tâm danh tiếng: chủ đề, khách đánh giá thấp cần liên hệ</Link>
@@ -42,10 +44,10 @@ export default async function ReviewsPage(props0: { searchParams: Promise<{ prop
         {data.bySource.map((s) => <span key={s.source} className="rounded-md border border-border px-2 py-1">{SOURCES[s.source]?.label ?? s.source}: <b>{s.avg ?? '–'}</b>/5 ({s.count})</span>)}
         {data.pending > 0 && <a href={href('PENDING_MANAGER_APPROVAL')} className="rounded-md border border-warning px-2 py-1 text-warning">{data.pending} phản hồi chờ duyệt</a>}
       </div>
-      <nav aria-label="Lọc đánh giá" className="flex flex-wrap gap-2 text-sm">
-        {[['', 'Tất cả'], ...Object.entries(STATUS)].map(([k, l]) => <a key={k} href={href(k)} className={k === status ? 'font-semibold text-primary' : 'text-muted-foreground hover:text-foreground'}>{l}</a>)}
+      <nav aria-label="Lọc đánh giá" className={ui.chipRow}>
+        {[['', 'Tất cả'], ...Object.entries(STATUS)].map(([k, l]) => <a key={k} href={href(k)} aria-current={k === status ? 'page' : undefined} className={ui.chip}>{l}</a>)}
       </nav>
-      {data.rows.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có đánh giá.</p> : (
+      {data.rows.length === 0 ? <p className={ui.empty}>Chưa có đánh giá.</p> : (
         <ul className="divide-y divide-border rounded-lg border border-border text-sm">
           {data.rows.map((r) => (
             <li key={r.id} className="space-y-2 p-3">
@@ -71,10 +73,6 @@ export default async function ReviewsPage(props0: { searchParams: Promise<{ prop
           ))}
         </ul>
       )}
-      <section className="space-y-2">
-        <h2 className="font-medium">Ghi đánh giá mới</h2>
-        <AddReviewForm pid={pid} />
-      </section>
     </div>
   );
 }

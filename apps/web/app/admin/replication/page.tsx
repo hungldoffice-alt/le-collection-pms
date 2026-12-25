@@ -2,6 +2,7 @@ import { fmtDateTime } from '@lc/shared';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
+import { ui } from '@/lib/ui';
 
 type Rep = {
   role: 'primary' | 'standby';
@@ -29,7 +30,7 @@ export default async function ReplicationPage() {
         <div className="rounded-lg bg-muted p-3"><div className="text-xs text-muted-foreground">Tình trạng</div><div className={cn('text-xl font-semibold', color)}>{label}</div></div>
         {r.role === 'standby' && <div className="rounded-lg bg-muted p-3"><div className="text-xs text-muted-foreground">Giao dịch cuối đã nhận</div><div className="text-sm font-semibold">{r.lastReplayAt ? fmtDateTime(r.lastReplayAt) : '—'} ({r.lagSeconds ?? '—'} giây)</div></div>}
       </div>
-      {r.role === 'primary' && !r.configured && <p className="text-sm text-muted-foreground">Chưa dựng vùng dự phòng: khi máy chủ hỏng phải cài lại từ bản sao lưu (sổ tay sự cố mục 2.4), mất nhiều giờ.</p>}
+      {r.role === 'primary' && !r.configured && <p className={ui.empty}>Chưa dựng vùng dự phòng: khi máy chủ hỏng phải cài lại từ bản sao lưu (sổ tay sự cố mục 2.4), mất nhiều giờ.</p>}
       {!!r.replicas?.length && (
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Bản sao</th><th>Địa chỉ</th><th>Trạng thái</th><th className="text-right">Trễ (giây)</th></tr></thead>

@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { fmtDate, fmtDateTime } from '@lc/shared';
@@ -106,8 +107,8 @@ export default async function PriceGuardPage(props0: { searchParams: Promise<{ p
         <section className="space-y-3">
           <h2 className="font-semibold">Giá trần theo hợp đồng, bảng giá</h2>
           <p className="text-sm text-muted-foreground">Giá trần áp cho mọi cơ sở. Có nhiều dòng còn hiệu lực thì lấy giá thấp nhất. Không sửa giá trần: ngừng dòng cũ rồi thêm dòng mới để giữ lịch sử.</p>
-          {canCeiling && <CeilingForm suppliers={sOpts} items={iOpts} today={vnToday()} />}
-          {ceilings.length === 0 ? <p className="text-sm text-muted-foreground">Chưa khai giá trần nào.</p> : (
+          {canCeiling && <AddSheet label="Thêm giá trần"><CeilingForm suppliers={sOpts} items={iOpts} today={vnToday()} /></AddSheet>}
+          {ceilings.length === 0 ? <p className={ui.empty}>Chưa khai giá trần nào.</p> : (
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mặt hàng</th><th>Nhà cung cấp</th><th className="text-right">Giá trần</th><th>Hiệu lực</th><th>Hợp đồng</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>

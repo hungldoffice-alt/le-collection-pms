@@ -1,3 +1,4 @@
+import { AdminCode } from '@/components/pms/access';
 import { PropertyGate } from '@/components/pms/filter-form';
 import { fmtDateTime } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
@@ -57,7 +58,7 @@ export default async function ReportsPage(props0: { searchParams: Promise<SP> })
     <div className="space-y-4">
       <div className="print:hidden">
         <PageHeader title="Trung tâm báo cáo" description="Chọn báo cáo, đặt cơ sở và ngày, rồi in (lưu PDF) hoặc tải Excel. Mỗi người chỉ thấy báo cáo theo quyền của mình." actions={<Link href={`/reports/schedules${def ? `?${qs({ key: def.key, propertyId: pid })}` : ''}`} className={buttonVariants({ variant: 'outline', className: 'h-11' })}>Gửi định kỳ qua email</Link>} />
-        <Link href={`/reports/schedules${def ? `?${qs({ key: def.key, propertyId: pid })}` : ''}`} className="mt-2 inline-block text-sm text-primary underline sm:hidden">Gửi định kỳ qua email</Link>
+        <Link href={`/reports/schedules${def ? `?${qs({ key: def.key, propertyId: pid })}` : ''}`} className={cn(ui.link, '-ml-2 sm:hidden')}>Gửi định kỳ qua email</Link>
       </div>
       <div className="grid gap-4 lg:grid-cols-[16rem_1fr] print:block">
         <nav className="space-y-4 print:hidden" aria-label="Danh mục báo cáo">
@@ -85,7 +86,7 @@ export default async function ReportsPage(props0: { searchParams: Promise<SP> })
                     <p className="text-sm text-muted-foreground">
                       {mail.configured && mail.recipients
                         ? `Tự gửi lúc ${mail.hour} giờ cho ${mail.recipients} người nhận: số liệu ngày hôm trước của mọi cơ sở, kèm file Excel.`
-                        : 'Chưa bật. Quản trị đặt SMTP_URL và REPORT_EMAIL_TO (danh sách email, cách nhau dấu phẩy) trong file cấu hình máy chủ.'}
+                        : <>Chưa bật. Nhờ quản trị hệ thống bật gửi email và khai danh sách người nhận trong cấu hình máy chủ.<AdminCode>SMTP_URL, REPORT_EMAIL_TO (các email cách nhau dấu phẩy)</AdminCode></>}
                     </p>
                   </div>
                   {mail.configured && mail.recipients > 0 && <EmailFlashButton />}

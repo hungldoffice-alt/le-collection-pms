@@ -7,6 +7,7 @@ import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
 import { DispatchForm, LinenItemForm, PlantIntakeButton, ReceiveForm } from './linen-client';
+import { ui } from '@/lib/ui';
 
 const dt = (s: string) => fmtDateTime(s);
 const rewashOf = (m: LinenManifest) => m.lines.reduce((a, l) => a + (l.rewashQty ?? 0), 0);
@@ -27,7 +28,7 @@ export default async function LinenPage(props0: { searchParams: Promise<{ proper
       <Link href={`/hk?property=${pid}`} className="inline-flex h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" />Buồng phòng</Link>
       <PageHeader title="Giao nhận đồ vải" description="Ghi số đồ gửi đi giặt; khi nhận về đếm đồ sạch, đồ hỏng và đồ xưởng giữ lại giặt lại. Lệch số phải ghi lý do và được báo quản lý." actions={<Link className="text-sm underline" href={`/hk/linen/par?property=${pid}`}>Tồn, định mức, vòng đời</Link>} />
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/hk/linen?property=${id}`} />}
-      {active.length ? <DispatchForm propertyId={pid} items={active} sisters={props.filter((p) => p.id !== pid).map((p) => ({ id: p.id, name: p.name }))} /> : <p className="text-sm text-muted-foreground">Chưa có danh mục đồ vải. Quản lý thêm loại đồ vải bên dưới.</p>}
+      {active.length ? <DispatchForm propertyId={pid} items={active} sisters={props.filter((p) => p.id !== pid).map((p) => ({ id: p.id, name: p.name }))} /> : <p className={ui.empty}>Chưa có danh mục đồ vải. Quản lý thêm loại đồ vải bên dưới.</p>}
       <ul className="divide-y divide-border rounded-lg border border-border">
         {rows.length === 0 && <li className="p-3 text-sm text-muted-foreground">Chưa có phiếu giao nhận nào.</li>}
         {rows.map((m) => (

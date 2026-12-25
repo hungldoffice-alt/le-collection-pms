@@ -14,6 +14,7 @@ import {
   TogglePackagingType, UnloadForm,
 } from './client';
 import type { Candidate, ClaimRow, PackagingBoard, ShipmentRow, ShipmentView, SupplierLite, TransitLedger } from './types';
+import { ui } from '@/lib/ui';
 
 const L = <T extends string>(m: Record<T, string>, k: string | null | undefined) => (k ? m[k as T] ?? k : '—');
 const STATUS_VARIANT: Record<string, 'info' | 'warning' | 'secondary' | 'success' | 'outline'> = { DRAFT: 'outline', DEPARTED: 'info', ARRIVED: 'warning', CLOSED: 'success', CANCELLED: 'secondary' };
@@ -74,7 +75,7 @@ export default async function FreightPage(
               <h2 className="text-base font-semibold">Lô hàng có hàng của {name(pid)}</h2>
               <Link className="text-sm underline" href={href({ view: all ? undefined : 'all', s: sel ?? undefined })}>{all ? 'Chỉ xem lô đang mở' : 'Xem cả lô đã dỡ xong, đã huỷ'}</Link>
             </div>
-            {!rows.length ? <p className="text-sm text-muted-foreground">Chưa có lô hàng nào.</p> : (
+            {!rows.length ? <p className={ui.empty}>Chưa có lô hàng nào.</p> : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                   <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Lô</th><th>Trạng thái</th><th>Tuyến</th><th>Nhà xe</th><th className="text-right">Đơn</th><th>Cơ sở</th><th className="text-right">Tiền hàng</th><th className="text-right">Cước, phí</th><th>Giờ đến</th><th className="text-right">Đã dỡ</th></tr></thead>
@@ -122,7 +123,7 @@ export default async function FreightPage(
                   <Stat label="Lô trễ giờ đến" value={<span className={ships.some((s) => s.delayed) ? 'text-destructive' : undefined}>{ships.filter((s) => s.delayed).length}</span>} />
                 </div>
                 <p className="text-xs text-muted-foreground">Giờ đến dự kiến: giờ đã khai trên lô, không khai thì ngày tàu chạy cộng {ledger.leadDays} ngày. Báo trễ khi quá giờ đến {ledger.graceHours} giờ mà chưa cập cảng. Chênh lệch khác 0 khi có bút toán tay vào TK 151: kế toán kiểm lại.</p>
-                {!ships.length ? <p className="text-sm text-muted-foreground">Không có hàng đang đi đường.</p> : ships.map((s) => (
+                {!ships.length ? <p className={ui.empty}>Không có hàng đang đi đường.</p> : ships.map((s) => (
                   <div key={s.id} className={cn('space-y-1 rounded-md border border-border p-3', s.delayed && 'border-destructive/40')}>
                     <div className="flex flex-wrap items-center gap-2 text-sm">
                       <Link className="font-medium underline" href={`/freight?property=${pid}&tab=shipments&s=${s.id}`}>{s.code}</Link>
@@ -152,7 +153,7 @@ export default async function FreightPage(
             <Stat label="Còn phải đòi" value={<Money value={String(claims.reduce((a, c) => a + BigInt(c.outstanding), 0n))} />} />
           </div>
           <Link className="text-sm underline" href={href({ view: all ? undefined : 'all' })}>{all ? 'Chỉ xem phiếu chưa tất toán' : 'Xem cả phiếu đã tất toán'}</Link>
-          {!claims.length ? <p className="text-sm text-muted-foreground">Không có phiếu đòi tiền.</p> : claims.map((c) => (
+          {!claims.length ? <p className={ui.empty}>Không có phiếu đòi tiền.</p> : claims.map((c) => (
             <div key={c.id} className="space-y-2 rounded-md border border-border p-3 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{c.claimNo}</span>
@@ -201,7 +202,7 @@ export default async function FreightPage(
           {perm('IV.PACKAGING', pid) && <div className="rounded-md border border-border p-3"><PackagingMoveForm pid={pid} types={pack.types} today={today} canLoss={perm('IV.PACKAGING.SETTLE', pid)} /></div>}
           <div className="space-y-2">
             <h2 className="text-base font-semibold">Chuyến gửi trả</h2>
-            {!pack.returns.length ? <p className="text-sm text-muted-foreground">Chưa gửi trả vỏ nào.</p> : (
+            {!pack.returns.length ? <p className={ui.empty}>Chưa gửi trả vỏ nào.</p> : (
               <div className="overflow-x-auto">
               <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Số</th><th>Ngày gửi</th><th>Loại vỏ</th><th className="text-right">Số vỏ</th><th className="text-right">Ký quỹ</th><th>Vận chuyển</th><th>Kết quả</th></tr></thead>
@@ -269,7 +270,7 @@ function ShipmentDetail({ s, pid, today, name, carriers, candidates, canFreight,
 
       <div className="space-y-1">
         <h3 className="text-sm font-semibold">Hàng trên lô {draft && <span className="font-normal text-muted-foreground">(giá trị, cước xem trước theo cách chia đang chọn)</span>}</h3>
-        {!s.lines.length ? <p className="text-sm text-muted-foreground">Chưa xếp đơn nào.</p> : (
+        {!s.lines.length ? <p className={ui.empty}>Chưa xếp đơn nào.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
               <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Đơn</th><th>Cơ sở</th><th>Hàng</th><th className="text-right">{draft ? 'Xếp, kg, kiện' : 'Số xếp'}</th><th className="text-right">Đơn giá</th><th className="text-right">Tiền hàng</th><th className="text-right">Cước phân bổ</th><th>Dỡ hàng</th></tr></thead>
@@ -296,7 +297,7 @@ function ShipmentDetail({ s, pid, today, name, carriers, candidates, canFreight,
       {draft && canFreight && (
         <div className="space-y-2">
           <h3 className="text-sm font-semibold">Đơn mua còn hàng chưa xếp</h3>
-          {!candidates.length ? <p className="text-sm text-muted-foreground">Không còn đơn mua mở có hàng chưa xếp lên lô nào.</p> : (
+          {!candidates.length ? <p className={ui.empty}>Không còn đơn mua mở có hàng chưa xếp lên lô nào.</p> : (
             <ul className="space-y-1 text-sm">
               {candidates.map((o) => (
                 <li key={o.orderId} className="flex flex-wrap items-start gap-2 border-t border-border py-1.5">

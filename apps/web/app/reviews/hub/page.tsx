@@ -9,6 +9,7 @@ import { PropertyChips } from '@/components/pms/property';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { ImportReviews, RecoveryActions, TagEditor } from './client';
+import { ui } from '@/lib/ui';
 
 type Hub = {
   days: number; total: number; avg: number | null; low: number;
@@ -55,9 +56,9 @@ export default async function ReputationHubPage(props0: { searchParams: Promise<
       <MergedTabs me={me} group="reputation" active="/reviews/hub" property={pid} />
       <div className="flex flex-wrap items-center gap-3">
         {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => href(id)} />}
-        <nav aria-label="Trang liên quan" className="ml-auto flex gap-3 text-sm">
-          {[30, 90, 365].map((d) => <Link key={d} href={href(pid, d)} className={d === days ? 'font-semibold text-primary' : 'text-muted-foreground hover:text-foreground'}>{d === 365 ? '12 tháng' : `${d} ngày`}</Link>)}
-          <Link href={`/reviews?property=${pid}`} className="text-muted-foreground underline underline-offset-4">Phản hồi đánh giá</Link>
+        <nav aria-label="Khoảng thời gian" className="flex flex-wrap items-center gap-2 text-sm sm:ml-auto">
+          {[30, 90, 365].map((d) => <Link key={d} href={href(pid, d)} aria-current={d === days ? 'page' : undefined} className={ui.chip}>{d === 365 ? '12 tháng' : `${d} ngày`}</Link>)}
+          <Link href={`/reviews?property=${pid}`} className={ui.link}>Phản hồi đánh giá</Link>
         </nav>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

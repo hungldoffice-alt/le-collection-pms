@@ -434,7 +434,7 @@ export function PackagingMoveForm({ pid, types, today, canLoss }: { pid: string;
   const [ref, setRef] = useState('');
   const [carrier, setCarrier] = useState('');
   const t = types.find((x) => x.typeId === typeId);
-  if (!active.length) return <p className="text-sm text-muted-foreground">Chưa có loại vỏ nào. Thêm loại vỏ ở dưới.</p>;
+  if (!active.length) return <p className={ui.empty}>Chưa có loại vỏ nào. Thêm loại vỏ ở dưới.</p>;
   const n = Number(qty || 0);
   return (
     <div className="space-y-2 text-sm">

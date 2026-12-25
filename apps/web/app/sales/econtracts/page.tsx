@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import { fmtDate, fmtDateTime } from '@lc/shared';
@@ -8,6 +9,7 @@ import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { CreateForm, RowActions, ScanButton } from './client';
 import type { Agent, ContractLite, EContractList, EContractRow, Supplier } from './types';
+import { ui } from '@/lib/ui';
 
 const STATE_VARIANT: Record<EContractRow['state'], 'outline' | 'info' | 'warning' | 'success' | 'secondary' | 'destructive'> = {
   DRAFT: 'outline', PENDING_COUNTERPARTY_SIGN: 'info', PENDING_INTERNAL_CA_SIGN: 'warning', FULLY_SIGNED: 'success', EXPIRED: 'secondary', VOID: 'secondary',
@@ -61,12 +63,9 @@ export default async function EContractsPage(props0: { searchParams: Promise<{ p
         </section>
       )}
       {canEdit && (
-        <details className="rounded-lg border border-border p-3" open={list.rows.length === 0}>
-          <summary className="cursor-pointer text-sm font-medium">Lập hợp đồng điện tử</summary>
-          <div className="mt-2"><CreateForm pid={pid} agents={agents} suppliers={suppliers} contracts={contracts} /></div>
-        </details>
+        <AddSheet variant="primary" label="Lập hợp đồng điện tử"><CreateForm pid={pid} agents={agents} suppliers={suppliers} contracts={contracts} /></AddSheet>
       )}
-      {list.rows.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có hợp đồng điện tử ở cơ sở này.</p> : (
+      {list.rows.length === 0 ? <p className={ui.empty}>Chưa có hợp đồng điện tử ở cơ sở này.</p> : (
         <ul className="divide-y divide-border rounded-lg border border-border">
           {list.rows.map((c) => (
             <li key={c.id} className="space-y-1.5 p-3 text-sm">

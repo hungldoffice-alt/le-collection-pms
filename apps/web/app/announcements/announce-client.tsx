@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { cancelAnnouncement, sendAnnouncement, setVoiceRule } from './actions';
 import type { SpeakerRow } from './types';
 import { TimeInput } from '@/components/pms/time-input';
+import { GuardButton } from '@/components/pms/guard-button';
 
 type Res = { error?: string };
 function useRun() {
@@ -93,9 +94,11 @@ export function ComposeForm({ pid, speakers, today }: { pid: string; speakers: S
           ? `Sẽ phát ở ${targets.length} loa (${online.length} đang nối): ${targets.map((s) => s.name).join(', ')}.`
           : 'Chưa có loa nào nhận thông báo của bộ phận này. Thêm loa ở mục Máy loa.'}
       </p>
-      <button
+      <GuardButton
         className={urgent ? ui.danger : ui.primary}
-        disabled={busy || !canSend}
+        disabled={busy}
+        missing={[!text.trim() && 'nội dung thông báo', later && !(date && /^\d{2}:\d{2}$/.test(time)) && 'ngày và giờ phát']}
+        blocked={money ? 'Nội dung có số tiền: không phát số tiền ra loa. Sửa lại nội dung rồi phát.' : false}
         onClick={() =>
           go(
             () => sendAnnouncement(pid, { department, text, urgent, toGuestArea: guest, repeatCount: repeat, ...(later ? { scheduledAt: vnIso(date, time) } : {}) }),
@@ -105,7 +108,7 @@ export function ComposeForm({ pid, speakers, today }: { pid: string; speakers: S
         }
       >
         {later ? 'Hẹn giờ phát' : urgent ? 'Phát khẩn ngay' : 'Phát ngay'}
-      </button>
+      </GuardButton>
       {node}
     </div>
   );

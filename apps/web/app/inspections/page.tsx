@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { fmtDateTime, INSPECTION_FREQ_LABEL, type InspectionFrequencyCode } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
@@ -78,7 +79,7 @@ export default async function InspectionsPage(props0: { searchParams: Promise<{ 
       {cfg && (
         <section className="space-y-3 rounded-lg border border-border p-4">
           <h2 className="font-medium">Danh mục điểm kiểm tra</h2>
-          <CheckpointForm pid={pid} />
+          <AddSheet label="Thêm điểm kiểm tra"><CheckpointForm pid={pid} /></AddSheet>
           <CheckpointAdmin pid={pid} rows={cps} />
         </section>
       )}

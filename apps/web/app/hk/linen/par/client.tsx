@@ -64,7 +64,7 @@ export function StockForm({ propertyId, items, canWriteOff }: { propertyId: stri
   const tab = (m: typeof mode, label: string) => (
     <button className={cn('rounded-full border px-3 py-1 text-sm', mode === m ? 'border-brand bg-brand text-brand-fg' : 'border-border')} onClick={() => { setMode(m); setKind(m === 'off' ? 'DISCARD' : 'PURCHASE'); }}>{label}</button>
   );
-  if (!items.length) return <p className="text-sm text-muted-foreground">Chưa có loại đồ vải nào đang dùng.</p>;
+  if (!items.length) return <p className={ui.empty}>Chưa có loại đồ vải nào đang dùng.</p>;
   return (
     <div className="space-y-3 rounded-lg border border-border p-3">
       <div className="flex flex-wrap gap-2">

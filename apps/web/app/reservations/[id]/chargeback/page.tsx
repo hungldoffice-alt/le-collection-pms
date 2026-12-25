@@ -24,6 +24,9 @@ const ACTION_VI: Record<string, string> = {
 };
 
 /** Phase 58: hồ sơ chứng cứ gửi ngân hàng khi khách khiếu nại giao dịch thẻ (chargeback). Giấy tờ, email, điện thoại, số thẻ đều che. */
+/** Trạng thái đặt phòng trên hồ sơ gửi ngân hàng: tiếng Việt kèm tiếng Anh, không để mã CHECKED_IN (rà giao diện 26/12, C9) */
+const RES_STATUS: Record<string, string> = { TENTATIVE: 'Tạm giữ / Tentative', CONFIRMED: 'Đã xác nhận / Confirmed', WAITLIST: 'Chờ phòng / Waitlisted', CHECKED_IN: 'Đã nhận phòng / Checked in', CHECKED_OUT: 'Đã trả phòng / Checked out', CANCELLED: 'Đã huỷ / Cancelled', NO_SHOW: 'Không đến / No-show' };
+
 export default async function ChargebackPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   let e: Evidence;
@@ -49,7 +52,7 @@ export default async function ChargebackPage(props: { params: Promise<{ id: stri
           <div><dt className="text-xs text-muted-foreground">Phòng / Rooms</dt><dd>{r.rooms.map((x) => `${x.room} ${x.type} (${n(x.ratePerNight)})`).join(', ')}</dd></div>
           <div><dt className="text-xs text-muted-foreground">Nhận phòng thực tế / Actual check-in</dt><dd className="tabular-nums">{r.actualCheckIn ?? 'không ghi nhận / not recorded'}</dd></div>
           <div><dt className="text-xs text-muted-foreground">Trả phòng thực tế / Actual check-out</dt><dd className="tabular-nums">{r.actualCheckOut ?? 'không ghi nhận / not recorded'}</dd></div>
-          <div><dt className="text-xs text-muted-foreground">Trạng thái / Status</dt><dd>{r.status}</dd></div>
+          <div><dt className="text-xs text-muted-foreground">Trạng thái / Status</dt><dd>{RES_STATUS[r.status] ?? r.status}</dd></div>
         </dl>
       </section>
 
@@ -61,10 +64,10 @@ export default async function ChargebackPage(props: { params: Promise<{ id: stri
       <section className="space-y-1">
         <h2 className="font-semibold">3. Thẻ phòng / Room keys</h2>
         {e.keys.length === 0 ? <p>Không có bản ghi / None recorded.</p> : (
-          <table className="w-full text-xs">
+          <div className="overflow-x-auto"><table className="w-full text-xs">
             <thead className="text-left text-muted-foreground"><tr><th className={cell}>Phòng</th><th className={cell}>Cấp lúc / Issued</th><th className={cell}>Hiệu lực / Valid</th><th className={cell}>Thu hồi / Revoked</th></tr></thead>
             <tbody>{e.keys.map((k, i) => <tr key={i}><td className={cell}>{k.roomNumber} ({k.kind})</td><td className={cell}>{k.issuedAt} · {k.issuedBy}</td><td className={cell}>{k.validFrom} – {k.validUntil}</td><td className={cell}>{k.revokedAt ? `${k.revokedAt}${k.revokeReason ? ` · ${k.revokeReason}` : ''}` : '—'}</td></tr>)}</tbody>
-          </table>
+          </table></div>
         )}
       </section>
 
@@ -73,22 +76,22 @@ export default async function ChargebackPage(props: { params: Promise<{ id: stri
         {e.folios.map((f, i) => (
           <div key={i} className="space-y-1">
             <h3 className="text-sm font-medium">{f.label}</h3>
-            <table className="w-full text-xs">
+            <div className="overflow-x-auto"><table className="w-full text-xs">
               <thead className="text-left text-muted-foreground"><tr><th className={cell}>Ngày / Date</th><th className={cell}>Nội dung / Description</th><th className={`${cell} text-right`}>VND</th></tr></thead>
               <tbody>
                 {f.lines.map((l, j) => <tr key={j}><td className={`${cell} tabular-nums`}>{l.date}</td><td className={cell}>{l.description}</td><td className={`${cell} text-right tabular-nums`}>{n(l.gross)}</td></tr>)}
                 {f.payments.map((p, j) => <tr key={'p' + j} className="text-muted-foreground"><td className={`${cell} tabular-nums`}>{p.at}</td><td className={cell}>Thanh toán / Payment {p.method}{p.cardScheme && ` ${p.cardScheme}`}{p.reference && ` · ${p.reference}`} · {p.by}</td><td className={`${cell} text-right tabular-nums`}>−{n(p.amount)}</td></tr>)}
               </tbody>
-            </table>
+            </table></div>
           </div>
         ))}
       </section>
 
       <section className="space-y-1">
         <h2 className="font-semibold">5. Nhật ký hệ thống / System audit trail</h2>
-        <table className="w-full text-xs">
+        <div className="overflow-x-auto"><table className="w-full text-xs">
           <tbody>{e.timeline.map((t, i) => <tr key={i}><td className={`${cell} tabular-nums`}>{t.at}</td><td className={cell}>{ACTION_VI[t.action] ?? t.action}</td><td className={cell}>{t.actorType === 'GUEST' ? 'khách / guest' : t.actor}</td></tr>)}</tbody>
-        </table>
+        </table></div>
       </section>
 
       <section className="space-y-1 text-xs text-muted-foreground">

@@ -8,6 +8,7 @@ import { hasPermAt } from '@/lib/perm';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { CertifyForm, LinkInvoice, MilestoneForm, NewProject, RetentionRelease, RoomsForm, SnagClose, SnagForm, StatusButtons } from './capex-client';
+import { ui } from '@/lib/ui';
 
 type Milestone = { id: string; seq: number; name: string; gate: CapexGate | null; retentionAmount: string; retentionReleasedAt: string | null; amount: string; dueDate: string | null; status: 'PENDING' | 'CERTIFIED'; purchaseInvoiceId: string | null; certificateNo: string | null; contractorSignedBy: string | null; certificateAssetId: string | null; certifiedBy: string | null; certifiedAt: string | null };
 type Project = { id: string; code: string; name: string; status: string; budget: string; budgetType: 'RENOVATION' | 'PRE_OPENING'; retentionBp: number; defectLiabilityMonths: number; finalAcceptedOn: string | null; dlpEndsOn: string | null; retentionReleasedAt: string | null; startDate: string; endDate: string; supplierId: string | null; supplier: { id: string; name: string } | null; milestones: Milestone[]; rooms: { roomId: string; impact: 'WORK_ZONE' | 'NOISE_BUFFER'; number: string }[]; totals: { budget: string; planned: string; certified: string; unplanned: string } };
@@ -44,7 +45,7 @@ export default async function CapexPage(props0: { searchParams: Promise<{ p?: st
         <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
       </FilterForm>
       {canEdit && <NewProject pid={pid} today={today} defaultRetentionBp={data.defaultRetentionBp ?? 500} suppliers={suppliers.filter((s) => s.isActive).map((s) => ({ id: s.id, name: s.name }))} />}
-      {data.projects.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có dự án nào.</p> : data.projects.map((p) => {
+      {data.projects.length === 0 ? <p className={ui.empty}>Chưa có dự án nào.</p> : data.projects.map((p) => {
         const open = p.status === 'PLANNED' || p.status === 'ACTIVE';
         const d = draws.get(p.id) ?? null;
         const supInv = invoices.filter((i) => i.status === 'POSTED' && (!p.supplierId || i.supplierId === p.supplierId) && !linked.has(i.id)).map((i) => ({ id: i.id, label: invLabel.get(i.id)! }));

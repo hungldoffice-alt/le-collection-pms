@@ -42,7 +42,7 @@ export function IncidentsPanel({ resId, list, rooms, canEdit, canResolve }: { re
       )}
       {err && <p className="mt-2 text-sm text-destructive">{err}</p>}
       {list.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">Chưa có sự cố nào.</p>
+        <p className={ui.empty}>Chưa có sự cố nào.</p>
       ) : (
         <ul className="mt-3 divide-y text-sm">
           {list.map((i) => <IncidentRow key={i.id} resId={resId} i={i} canResolve={canResolve} />)}
@@ -90,7 +90,7 @@ export function KeysPanel({ resId, keys, canReissue }: { resId: string; keys: Ke
     <section className="rounded-xl border bg-card p-4" aria-labelledby="keys-h">
       <h2 id="keys-h" className="font-medium">Thẻ phòng</h2>
       <p className="mt-1 text-xs text-muted-foreground">Cấp khi nhận phòng, hết hạn sau giờ trả phòng; thu hồi ngay khi đổi phòng, trả phòng. Chưa nối khoá cửa: PMS chỉ ghi nhận.</p>
-      {keys.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Chưa cấp thẻ.</p> : (
+      {keys.length === 0 ? <p className={ui.empty}>Chưa cấp thẻ.</p> : (
         <ul className="mt-2 space-y-1 text-sm">
           {keys.map((k) => (
             <li key={k.id} className={cn(k.status === 'REVOKED' && 'text-muted-foreground line-through')}>
