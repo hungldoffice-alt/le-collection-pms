@@ -9,9 +9,13 @@ import { PropertyChips } from '@/components/pms/property';
 import { Button } from '@/components/ui/button';
 import { LinkTabs } from '@/components/ui/link-tabs';
 import { cn } from '@/lib/utils';
-import { CompanyForm, InvoiceRowView, IssueButton, RunNowButton, SeriesForm } from './invoices-client';
+import { CompanyForm, InvoiceRowView, PendingList, RunNowButton, SeriesForm } from './invoices-client';
 import { STATUS_LABEL, type Company, type InvStatus, type InvoiceList, type LateInvoice, type PendingFolio, type Series } from './types';
 import { ExportButtons } from '@/components/pms/export-buttons';
+import { PageNav, pageOf } from '@/components/pms/page-nav';
+import { foldText } from '@/lib/front-desk';
+
+const PAGE = 25;
 
 const CASHIER = ['FRONT_OFFICE', 'ACCOUNTANT', 'MANAGER', 'SPA', 'FNB', 'VIEWER'];
 const STATUSES: InvStatus[] = ['ISSUED', 'PENDING', 'FAILED', 'REPLACED'];
@@ -20,7 +24,7 @@ const vnTime = (iso: string) => fmtDateTime(iso);
 
 /** Hoá đơn điện tử khởi tạo từ máy tính tiền: xuất khi khách thanh toán, tự xuất cho người tiêu dùng nếu khách không lấy. */
 export default async function InvoicesPage(
-  props: { searchParams: Promise<{ property?: string; tab?: string; status?: string; from?: string; to?: string }> }
+  props: { searchParams: Promise<{ property?: string; tab?: string; status?: string; from?: string; to?: string; q?: string; page?: string }> }
 ) {
   const searchParams = await props.searchParams;
   const [me, all] = await Promise.all([api<Me>('/auth/me'), api<Property[]>('/properties')]);
@@ -46,6 +50,12 @@ export default async function InvoicesPage(
     api<LateInvoice[]>(`/properties/${pid}/einvoices/late`).catch(() => [] as LateInvoice[]),
   ]);
   const s = list.summary;
+  // Rà giao diện 26/12: tìm theo người mua, mã số thuế, số hoặc ký hiệu hoá đơn; mỗi trang 25 hoá đơn.
+  const find = (searchParams.q ?? '').trim();
+  const key = foldText(find);
+  const found = key ? list.items.filter((r) => foldText(`${r.buyer} ${r.buyerTaxCode ?? ''} ${r.number ?? ''} ${r.template}${r.symbol} ${r.taxAuthorityCode ?? ''}`).includes(key)) : list.items;
+  const page = pageOf(searchParams.page, found.length, PAGE);
+  const rows = found.slice((page - 1) * PAGE, page * PAGE);
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
@@ -91,24 +101,7 @@ export default async function InvoicesPage(
         (pending.length === 0 ? (
           <EmptyState title="Không còn folio chờ xuất hoá đơn" description="Khi trả phòng hoặc thanh toán spa, nhà hàng, folio hiện ở đây để nhập thông tin công ty nếu khách cần." />
         ) : (
-          <ul className="divide-y rounded-xl border bg-card">
-            {pending.map((p) => (
-              <li key={p.folioId} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-4">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">
-                    {p.guest ?? p.label} {p.reservationCode && <span className="font-normal text-muted-foreground">· {p.reservationCode}</span>}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Thanh toán {vnTime(p.closedAt)} · {p.problem ? <span className="text-destructive">{p.problem}</span> : `tự xuất cho người tiêu dùng lúc ${vnTime(p.autoAt)}`}
-                  </p>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  {Number(p.total) > 0 && <Money value={p.total} className="font-medium" />}
-                  {canAct && !p.problem && company && <IssueButton folioId={p.folioId} title={p.guest ?? p.label} />}
-                </div>
-              </li>
-            ))}
-          </ul>
+          <PendingList items={pending} canIssue={canAct && !!company} now={Date.now()} />
         ))}
 
       {tab === 'issued' && (
@@ -118,6 +111,8 @@ export default async function InvoicesPage(
             <input type="hidden" name="tab" value="issued" />
             <label className="grid gap-1 text-sm">Từ ngày<DateInput name="from" defaultValue={from} className="h-11 rounded-md border border-input bg-card px-2" /></label>
             <label className="grid gap-1 text-sm">Đến ngày<DateInput name="to" defaultValue={to} className="h-11 rounded-md border border-input bg-card px-2" /></label>
+            <label className="grid gap-1 text-sm">Tìm hoá đơn<input type="search" name="q" defaultValue={find} placeholder="Người mua, mã số thuế, số hoá đơn" className="h-11 w-64 rounded-md border border-input bg-card px-3" /></label>
+            {status && <input type="hidden" name="status" value={status} />}
             {isFinance && (
               <ExportButtons href={`/invoices/export.csv?property=${pid}&from=${from}&to=${to}`} csv />
             )}
@@ -126,7 +121,7 @@ export default async function InvoicesPage(
             {[undefined, ...STATUSES].map((st) => (
               <Link
                 key={st ?? 'all'}
-                href={href({ tab: 'issued', from, to, ...(st ? { status: st } : {}) })}
+                href={href({ tab: 'issued', from, to, ...(find ? { q: find } : {}), ...(st ? { status: st } : {}) })}
                 aria-current={status === st ? 'true' : undefined}
                 className={cn('inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm', status === st ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:bg-muted')}
               >
@@ -136,10 +131,16 @@ export default async function InvoicesPage(
           </div>
           {list.items.length === 0 ? (
             <EmptyState title="Chưa có hoá đơn trong khoảng ngày này" />
+          ) : found.length === 0 ? (
+            <EmptyState title={`Không có hoá đơn nào khớp "${find}"`} description="Thử tên người mua, mã số thuế hoặc số hoá đơn khác, hoặc nới khoảng ngày." />
           ) : (
-            <ul className="divide-y rounded-xl border bg-card">
-              {list.items.map((r) => <InvoiceRowView key={r.id} r={r} canAct={canAct} isFinance={isFinance} />)}
-            </ul>
+            <>
+              {key && <p className="text-sm text-muted-foreground">{found.length} trên {list.items.length} hoá đơn khớp "{find}"</p>}
+              <ul className="divide-y rounded-xl border bg-card">
+                {rows.map((r) => <InvoiceRowView key={r.id} r={r} canAct={canAct} isFinance={isFinance} />)}
+              </ul>
+              <PageNav total={found.length} page={page} size={PAGE} href={(n) => href({ tab: 'issued', from, to, ...(find ? { q: find } : {}), ...(status ? { status } : {}), page: String(n) })} unit="hoá đơn" />
+            </>
           )}
         </>
       )}

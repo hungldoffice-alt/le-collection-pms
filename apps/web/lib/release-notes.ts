@@ -26,6 +26,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-119',
+    date: '2026-12-26',
+    title: 'Sổ kế toán, hoá đơn, khách hàng, nhật ký: gọn hơn, tìm được',
+    prs: '[119]',
+    items: [
+      { kind: 'Thay đổi', text: 'Sổ kế toán, Nhật ký chung: mỗi chứng từ một dòng có tổng tiền, bấm vào dòng mới hiện định khoản Nợ, Có và nút đảo sổ. Có ô tìm theo số chứng từ hoặc diễn giải, mỗi trang 25 chứng từ. Lập chứng từ mở ở ngăn bên phải.' },
+      { kind: 'Mới', text: 'Hoá đơn điện tử, tab Chờ xuất: folio sắp đến giờ tự xuất đứng đầu và ghi còn mấy phút. Tích nhiều folio để xuất một lượt cho người tiêu dùng. Tab Đã xuất có ô tìm theo người mua, mã số thuế, số hoá đơn.' },
+      { kind: 'Mới', text: 'Khách hàng: thêm cách xếp Ở gần đây nhất, mỗi trang 25 hồ sơ.' },
+      { kind: 'Thay đổi', text: 'Hồ sơ trùng: mỗi nhóm trùng thu về một dòng có tên khách, số hồ sơ và lý do; bấm vào mới mở danh sách. Có ô tìm theo tên, điện thoại, email.' },
+      { kind: 'Thay đổi', text: 'Nhật ký hệ thống: mỗi dòng là một câu dễ đọc, ví dụ "admin nhận phòng, Le Boutique", thay cho mã thao tác. Mã và mọi trường thay đổi nằm trong Chi tiết kỹ thuật.' },
+    ],
+  },
+  {
     id: '2026-12-26-118',
     date: '2026-12-26',
     title: 'Bộ lọc ra kết quả ngay, nút gửi luôn bấm được',

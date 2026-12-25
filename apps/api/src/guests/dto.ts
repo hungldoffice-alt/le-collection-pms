@@ -9,6 +9,10 @@ export class GuestListQuery {
   @IsOptional() @IsIn(['VIP', ...VIP_LEVELS]) vip?: string;
   @IsOptional() @Transform(({ value }) => value === 'true' || value === '1' || value === true) @IsBoolean() blacklisted?: boolean;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(500) page?: number;
+  /** Rà giao diện 26/12: recent = khách ở gần đây nhất lên đầu (mặc định: hồ sơ mới tạo lên đầu). */
+  @IsOptional() @IsIn(['recent']) sort?: 'recent';
+  /** Số hồ sơ mỗi trang, mặc định 50. */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(10) @Max(100) size?: number;
 }
 
 export class UpdateGuestDto {

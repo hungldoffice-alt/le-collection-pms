@@ -3,7 +3,10 @@ import { GuardButton } from '@/components/pms/guard-button';
 import { DateInput } from '@/components/pms/date-input';
 import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
-import { vnd, type LedgerAccountRow, type Property } from '@/lib/api';
+import { ChevronRight, Plus } from 'lucide-react';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { dmy as fmtDate } from '@/lib/format';
+import { vnd, type GlEntryRow, type LedgerAccountRow, type Property } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { closePeriod, createAccount, createEntry, reopenPeriod, reverseEntry } from './actions';
 import { ui } from '@/lib/ui';
@@ -58,7 +61,7 @@ export function EntryForm({ accounts, props, chainWide, defaultProperty }: { acc
       </div>
       <div className="grid grid-cols-2 gap-2 text-xs">
         <label>Ngày hạch toán<DateInput className={input} value={head.postingDate} onChange={(e) => setHead({ ...head, postingDate: e.target.value })} /></label>
-        <label>Cơ sở<select className={input} value={head.propertyId} onChange={(e) => setHead({ ...head, propertyId: e.target.value })}>{chainWide && <option value="">Văn phòng công ty</option>}{props.map((p) => <option key={p.id} value={p.id}>{p.id}</option>)}</select></label>
+        <label>Cơ sở<select className={input} value={head.propertyId} onChange={(e) => setHead({ ...head, propertyId: e.target.value })}>{chainWide && <option value="">Văn phòng công ty</option>}{props.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       </div>
       <input className={input} placeholder="Diễn giải" aria-label="Diễn giải" value={head.description} onChange={(e) => setHead({ ...head, description: e.target.value })} />
       <input className={input} aria-label={type === 'PT' ? 'Người nộp tiền' : type === 'PC' ? 'Người nhận tiền' : 'Đối tác'} placeholder={type === 'PT' ? 'Người nộp tiền' : type === 'PC' ? 'Người nhận tiền' : 'Đối tác'} value={head.counterparty} onChange={(e) => setHead({ ...head, counterparty: e.target.value })} />
@@ -91,7 +94,7 @@ export function ReverseButton({ id, date }: { id: string; date: string }) {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ postingDate: date, reason: '' });
   const { act, pending, note } = useAct();
-  if (!open) return <button className="font-sans text-xs underline" onClick={() => setOpen(true)}>Đảo</button>;
+  if (!open) return <button type="button" className={ui.link} onClick={() => setOpen(true)}>Đảo sổ chứng từ này</button>;
   return (
     <div className="mt-1 space-y-1 font-sans">
       <DateInput aria-label="Ngày hạch toán" className={input} value={f.postingDate} onChange={(e) => setF({ ...f, postingDate: e.target.value })} />
@@ -133,6 +136,91 @@ export function AccountForm({ accounts }: { accounts: LedgerAccountRow[] }) {
       <input className={input} placeholder="Tên tài khoản" aria-label="Tên tài khoản" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
       <GuardButton className={cn(primary, 'w-full')} disabled={pending} missing={[!f.code && 'mã', f.name.length < 2 && 'tên (ít nhất 2 ký tự)']} onClick={() => act(() => createAccount(f), () => 'Đã mở tài khoản')}>Mở tài khoản</GuardButton>
       {note}
+    </div>
+  );
+}
+
+/** Lập chứng từ trong ngăn bên phải (rà giao diện 26/12, C3): sổ chiếm cả chiều ngang, form chỉ mở khi cần. */
+export function EntrySheet(props: { accounts: LedgerAccountRow[]; props: Property[]; chainWide: boolean; defaultProperty: string }) {
+  return (
+    <Sheet>
+      <SheetTrigger asChild><button type="button" className={cn(ui.primary, 'gap-1.5')}><Plus className="size-4" aria-hidden />Lập chứng từ</button></SheetTrigger>
+      <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetHeader><SheetTitle>Lập chứng từ</SheetTitle><SheetDescription>Chứng từ đã ghi không sửa, không xoá. Sai thì đảo sổ rồi lập lại.</SheetDescription></SheetHeader>
+        <div className="mt-4"><EntryForm {...props} /></div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+const TYPE_VI: Record<string, string> = { PT: 'Phiếu thu', PC: 'Phiếu chi', BC: 'Báo có', BN: 'Báo nợ', NA: 'Kiểm toán đêm', KC: 'Kết chuyển', TH: 'Tổng hợp' };
+const sum = (e: GlEntryRow) => e.lines.reduce((a, l) => a + BigInt(l.debit), 0n).toString();
+
+/**
+ * Nhật ký chung, mỗi chứng từ một dòng có tổng tiền (rà giao diện 26/12): bấm vào dòng mới hiện định khoản Nợ, Có và nút đảo sổ.
+ * Chứng từ đã bị đảo có gạch ngang. `names`: mã cơ sở → tên cơ sở; `showProp`: đang xem nhiều cơ sở thì ghi tên cơ sở dưới số chứng từ.
+ */
+export function JournalList({ entries, names, showProp }: { entries: GlEntryRow[]; names: Record<string, string>; showProp: boolean }) {
+  const where = (e: GlEntryRow) => (showProp && e.propertyId ? `, ${names[e.propertyId] ?? e.propertyId}` : '');
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const all = entries.length > 0 && entries.every((e) => open.has(e.id));
+  return (
+    <div className="rounded-lg border border-border bg-card">
+      <div className="sticky top-[var(--lc-header-h,3.5rem)] z-10 hidden grid-cols-[1.5rem_6rem_11rem_minmax(0,1fr)_9rem] items-center gap-3 rounded-t-lg border-b border-border bg-muted px-3 py-2 text-xs font-medium text-muted-foreground md:grid">
+        <span />
+        <span>Ngày</span>
+        <span>Số chứng từ</span>
+        <span>Diễn giải</span>
+        <span className="text-right">Số tiền</span>
+      </div>
+      {entries.length > 1 && (
+        <div className="flex justify-end border-b border-border px-3">
+          <button type="button" className={ui.link} onClick={() => setOpen(all ? new Set() : new Set(entries.map((e) => e.id)))}>{all ? 'Thu gọn tất cả' : 'Mở định khoản tất cả'}</button>
+        </div>
+      )}
+      <ul className="divide-y divide-border">
+        {entries.map((e) => {
+          const on = open.has(e.id);
+          const dead = !!e.reversedBy;
+          return (
+            <li key={e.id}>
+              <button type="button" aria-expanded={on} aria-controls={`ct-${e.id}`} onClick={() => toggle(e.id)} className={cn('grid w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-0.5 px-3 py-2.5 text-left text-sm hover:bg-muted/60 md:grid-cols-[1.5rem_6rem_11rem_minmax(0,1fr)_9rem] md:items-center', dead && 'text-muted-foreground')}>
+                <ChevronRight className={cn('mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform duration-fast md:mt-0', on && 'rotate-90')} aria-hidden />
+                <span className="hidden tabular-nums md:block">{fmtDate(e.postingDate)}</span>
+                <span className="hidden min-w-0 md:block">
+                  <span className={cn('block font-medium tabular-nums', dead && 'line-through decoration-1')}>{e.voucherNo}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{TYPE_VI[e.voucherType] ?? e.voucherType}{where(e)}</span>
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-xs text-muted-foreground md:hidden"><span className="tabular-nums">{fmtDate(e.postingDate)}</span>, <span className={cn('font-medium text-foreground tabular-nums', dead && 'line-through decoration-1')}>{e.voucherNo}</span>, {TYPE_VI[e.voucherType] ?? e.voucherType}{where(e)}</span>
+                  <span className={cn('block', dead && 'line-through decoration-1')}>{e.description}{e.counterparty ? `, ${e.counterparty}` : ''}</span>
+                  {dead && <span className="block text-xs">Đã đảo bằng {e.reversedBy?.voucherNo}</span>}
+                </span>
+                <span className={cn('text-right font-semibold tabular-nums', dead && 'line-through decoration-1')}>{vnd(sum(e))}</span>
+              </button>
+              {on && (
+                <div id={`ct-${e.id}`} className="space-y-2 border-t border-dashed border-border bg-muted/40 px-3 py-3 md:pl-[3.25rem]">
+                  <table className="w-full text-sm">
+                    <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 font-medium">Tài khoản</th><th className="py-1 text-right font-medium">Nợ</th><th className="py-1 text-right font-medium">Có</th></tr></thead>
+                    <tbody>
+                      {e.lines.map((l) => (
+                        <tr key={l.id} className="border-t border-border/60 align-top">
+                          <td className="py-1.5 pr-2"><span className="font-medium tabular-nums">{l.accountCode}</span> {l.account.name}{l.description && l.description !== e.description && <span className="block text-xs text-muted-foreground">{l.description}</span>}</td>
+                          <td className="py-1.5 text-right tabular-nums">{l.debit === '0' ? '' : vnd(l.debit)}</td>
+                          <td className="py-1.5 text-right tabular-nums">{l.credit === '0' ? '' : vnd(l.credit)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {!e.reversedBy && !e.reversalOfId && e.voucherType !== 'KC' && <ReverseButton id={e.id} date={e.postingDate.slice(0, 10)} />}
+                </div>
+              )}
+            </li>
+          );
+        })}
+        {entries.length === 0 && <li className="px-3 py-6 text-sm text-muted-foreground">Không có chứng từ nào khớp. Đổi khoảng ngày hoặc xoá ô tìm.</li>}
+      </ul>
     </div>
   );
 }

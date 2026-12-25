@@ -30,6 +30,24 @@ describe('Hồ sơ khách và gộp trùng', () => {
     expect(none.rows.length).toBe(0);
   });
 
+  it('sort=recent: khách nhận phòng gần đây nhất đứng đầu, khách chưa ở xếp sau; size chia trang', async () => {
+    const tag = `Gần${Date.now().toString().slice(-6)}`;
+    const a = await book({ fullName: `${tag} Chưa Ở` });
+    const b = await book({ fullName: `${tag} Đã Ở` });
+    const c = await book({ fullName: `${tag} Mới Tạo` });
+    await ctx.prisma.reservation.update({ where: { id: b.id }, data: { status: 'CHECKED_OUT' } });
+    const q = encodeURIComponent(tag);
+    const byNew = (await ctx.http().get(`/api/guests?q=${q}`).expect(200)).body;
+    expect(byNew.rows.map((x: { id: string }) => x.id)).toEqual([c.guestId, b.guestId, a.guestId]);
+    const recent = (await ctx.http().get(`/api/guests?q=${q}&sort=recent`).expect(200)).body;
+    expect(recent.total).toBe(3);
+    expect(recent.rows.map((x: { id: string }) => x.id)).toEqual([b.guestId, c.guestId, a.guestId]);
+    await ctx.http().get(`/api/guests?q=${q}&sort=name`).expect(400);
+    await ctx.http().get(`/api/guests?q=${q}&size=5`).expect(400);
+    const p2 = (await ctx.http().get(`/api/guests?sort=recent&size=10&page=2`).expect(200)).body;
+    expect(p2.rows.length).toBeLessThanOrEqual(10);
+  });
+
   it('phát hiện trùng theo số điện thoại, gộp chuyển đặt phòng và giữ thông tin', async () => {
     const phone = `09${Date.now().toString().slice(-8)}`;
     const a = await book({ fullName: 'Phạm Minh Châu', phone, email: `chau${phone}@example.com` });

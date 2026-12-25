@@ -2,7 +2,7 @@
 import { GuardButton } from '@/components/pms/guard-button';
 import { fmtDateTime, TAX_CATEGORY_LABEL, vatByRate, type EInvoiceTaxCategory } from '@lc/shared';
 import { useConfirm } from '@/components/pms/confirm';
-import { useState, useTransition } from 'react';
+import { useMemo, useState, useTransition } from 'react';
 import { ExternalLink, FilePlus2, Mail, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -11,9 +11,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input, MoneyInput, NativeSelect, Textarea } from '@/components/ui/input';
 import { Field } from '@/components/ui/label';
 import { vnd } from '@/lib/api';
+import { foldText } from '@/lib/front-desk';
 import { cn } from '@/lib/utils';
-import { adjustInvoice, emailInvoice, issueInvoice, previewFolio, replaceInvoice, retryInvoice, runNow, saveCompany, saveSeries } from './actions';
-import { BUYER_LABEL, KIND_LABEL, STATUS_LABEL, type Buyer, type BuyerType, type Company, type InvoiceRow, type Preview, type Series } from './types';
+import { adjustInvoice, emailInvoice, issueInvoice, issueMany, previewFolio, replaceInvoice, retryInvoice, runNow, saveCompany, saveSeries } from './actions';
+import { BUYER_LABEL, KIND_LABEL, STATUS_LABEL, type Buyer, type BuyerType, type Company, type InvoiceRow, type PendingFolio, type Preview, type Series } from './types';
 
 const vnTime = (iso: string) => fmtDateTime(iso);
 const STATUS_TONE = { ISSUED: 'success', PENDING: 'warning', FAILED: 'destructive', REPLACED: 'secondary' } as const;
@@ -247,6 +248,96 @@ function AdjustDialog({ r }: { r: InvoiceRow }) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Folio chờ xuất hoá đơn (rà giao diện 26/12): folio sắp đến giờ tự xuất đứng đầu, có ô tìm khi danh sách dài,
+ * tích nhiều folio để xuất một lượt cho người tiêu dùng. Khách cần hoá đơn công ty thì vẫn bấm Xuất hoá đơn ở từng dòng.
+ * `now`: giờ máy chủ lúc tải trang, để hai phía tính số phút còn lại giống nhau.
+ */
+/** Mỗi lượt xuất nhiều nhất bấy nhiêu hoá đơn, để một lượt không chạy quá lâu khi cổng hoá đơn chậm. */
+const BULK_MAX = 20;
+
+export function PendingList({ items, canIssue, now }: { items: PendingFolio[]; canIssue: boolean; now: number }) {
+  const ask = useConfirm();
+  const [q, setQ] = useState('');
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [fails, setFails] = useState<Record<string, string>>({});
+  const [pending, start] = useTransition();
+  const sorted = useMemo(() => [...items].sort((a, b) => a.autoAt.localeCompare(b.autoAt)), [items]);
+  const key = foldText(q.trim());
+  const shown = key ? sorted.filter((p) => foldText(`${p.guest ?? ''} ${p.label} ${p.reservationCode ?? ''}`).includes(key)) : sorted;
+  const can = (p: PendingFolio) => canIssue && !p.problem;
+  const pickable = shown.filter(can);
+  const chosen = sorted.filter((p) => picked.has(p.folioId) && can(p));
+  const batch = pickable.slice(0, BULK_MAX);
+  const allOn = batch.length > 0 && batch.every((p) => picked.has(p.folioId));
+  const full = chosen.length >= BULK_MAX;
+  const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else if (n.size < BULK_MAX) n.add(id); return n; });
+  const total = chosen.reduce((a, p) => a + BigInt(p.total.split('.')[0] || '0'), 0n);
+  const left = (p: PendingFolio) => Math.round((Date.parse(p.autoAt) - now) / 60_000);
+  const issue = async () => {
+    if (!(await ask({ action: 'einv.issue', subject: `${chosen.length} folio đã chọn, tổng ${vnd(total.toString())} ₫`, typeToConfirm: 'PHAT HANH', details: ['Xuất cho người tiêu dùng, không ghi tên công ty hay mã số thuế.', 'Hoá đơn gửi lên cơ quan thuế, không xoá được. Sai sót chỉ xử lý bằng hoá đơn điều chỉnh hoặc thay thế.'] }))) return;
+    start(async () => {
+      const r = await issueMany(chosen.map((p) => p.folioId));
+      setFails(Object.fromEntries((r.data?.failed ?? []).map((f) => [f.folioId, f.error])));
+      setPicked(new Set((r.data?.failed ?? []).map((f) => f.folioId)));
+    });
+  };
+  return (
+    <div className="space-y-2">
+      {(items.length > 6 || pickable.length > 1) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {items.length > 6 && <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Tìm folio chờ xuất" placeholder="Tìm tên khách, mã đặt phòng" className="h-11 w-full bg-card sm:w-72" />}
+          {pickable.length > 1 && (
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+              <input type="checkbox" className="size-5 accent-primary" checked={allOn} onChange={() => setPicked(allOn ? new Set() : new Set(batch.map((p) => p.folioId)))} />
+              {pickable.length > BULK_MAX ? `Chọn ${BULK_MAX} folio đầu` : `Chọn cả ${pickable.length} folio${key ? ' đang hiện' : ''}`}
+            </label>
+          )}
+        </div>
+      )}
+      <ul className="divide-y rounded-xl border bg-card">
+        {shown.map((p) => {
+          const m = left(p);
+          return (
+            <li key={p.folioId} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-4">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                {canIssue && pickable.length > 1 && (
+                  <label className="-m-2 flex shrink-0 cursor-pointer p-2">
+                    <input type="checkbox" className="size-5 accent-primary disabled:opacity-40" disabled={!can(p) || (full && !picked.has(p.folioId))} checked={picked.has(p.folioId)} onChange={() => toggle(p.folioId)} aria-label={`Chọn ${p.guest ?? p.label}`} />
+                  </label>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">
+                    {p.guest ?? p.label}{p.reservationCode && <span className="font-normal text-muted-foreground">, {p.reservationCode}</span>}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Thanh toán {vnTime(p.closedAt)}, {p.problem ? <span className="text-destructive">{p.problem}</span> : m <= 0 ? 'đến giờ tự xuất cho người tiêu dùng' : m <= 10 ? <span className="font-medium text-warning-foreground">còn {m} phút nữa tự xuất cho người tiêu dùng</span> : `tự xuất cho người tiêu dùng lúc ${vnTime(p.autoAt)}`}
+                  </p>
+                  {fails[p.folioId] && <p role="alert" className="text-xs text-destructive">Chưa xuất được: {fails[p.folioId]}</p>}
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                {Number(p.total) > 0 && <span className="font-medium tabular-nums">{vnd(p.total)} ₫</span>}
+                {can(p) && <IssueButton folioId={p.folioId} title={p.guest ?? p.label} />}
+              </div>
+            </li>
+          );
+        })}
+        {shown.length === 0 && <li className="p-4 text-sm text-muted-foreground">Không có folio nào khớp "{q.trim()}".</li>}
+      </ul>
+      {chosen.length > 0 && (
+        <div className="sticky bottom-2 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/40 bg-card p-3 shadow-lg">
+          <p className="text-sm">Đã chọn <b>{chosen.length}</b> folio, tổng <b className="tabular-nums">{vnd(total.toString())} ₫</b>{full && <span className="text-muted-foreground">. Mỗi lượt tối đa {BULK_MAX} hoá đơn, xuất xong rồi chọn tiếp.</span>}</p>
+          <div className="flex gap-2">
+            <Button variant="ghost" onClick={() => setPicked(new Set())} disabled={pending}>Bỏ chọn</Button>
+            <Button onClick={issue} disabled={pending}><FilePlus2 /> {pending ? 'Đang xuất' : `Xuất ${chosen.length} hoá đơn cho người tiêu dùng`}</Button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
