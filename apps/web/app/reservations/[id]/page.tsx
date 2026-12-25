@@ -8,7 +8,8 @@ import { hasPermAt } from '@/lib/perm';
 import { ChevronLeft } from 'lucide-react';
 import type { BookingCatalog, KeyCredential, Me, ReservationOverview, ReservationServiceRow, SpecialService, StayIncident } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
-import { Money, PageHeader } from '@/components/pms/layout';
+import { Money } from '@/components/pms/layout';
+import { PageHelpButton } from '@/components/pms/page-help';
 import { PropertyTag } from '@/components/pms/property';
 import { RoomStatusBadge, StatusBadge } from '@/components/pms/status';
 import { Alert } from '@/components/ui/alert';
@@ -66,14 +67,26 @@ export default async function ReservationDetail(
   // Khai báo lưu trú: khách chính đang ở hoặc đã trả phòng mà thiếu quốc tịch / giấy tờ
   const missingId = [!r.guest.nationality && 'quốc tịch', !r.guest.hasIdDocument && 'số giấy tờ (CCCD / hộ chiếu)'].filter((x): x is string => !!x);
   const checkedOut = r.status === 'CHECKED_OUT';
+  const rooms = r.rooms.map((x) => x.number);
 
   return (
     <div className="space-y-4 pb-28 sm:pb-0">
-      <Link href={`/reservations?property=${r.property.id}`} className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0 hover:text-foreground"><ChevronLeft className="size-4" />Đặt phòng</Link>
-      <PageHeader
-        title={r.guest.fullName}
-        meta={<span className="inline-flex flex-wrap items-center gap-2"><PropertyTag id={r.property.id} /> {r.code}{r.agentRef && ` · ${r.agentRef}`} <StatusBadge status={r.status} /><GuestFlags vip={r.guest.vip} blacklisted={r.guest.blacklisted} /></span>}
-        description={`${weekday(r.checkIn)} ${dmy(r.checkIn)} → ${weekday(r.checkOut)} ${dmy(r.checkOut)} · ${r.nights} đêm · ${r.rooms.map((x) => x.number).join(', ')}`}
+      <Link href={`/reservations?property=${r.property.id}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary lg:min-h-0"><ChevronLeft className="size-4" />Đặt phòng</Link>
+      <ReservationActions
+        canChargeback={roleAt(['ACCOUNTANT', 'MANAGER'])}
+        openIncidents={r.status === 'CHECKED_IN' ? openIncidents : 0}
+        r={r}
+        segments={cat?.segments.filter((s) => s.isActive).map((s) => s.name) ?? []}
+        sources={cat?.sources.filter((s) => s.isActive).map((s) => s.name) ?? []}
+        header={
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">{r.guest.fullName}</h1>
+              <span className="flex items-center gap-2"><StatusBadge status={r.status} /><GuestFlags vip={r.guest.vip} blacklisted={r.guest.blacklisted} /><span className="hidden sm:block"><PageHelpButton /></span></span>
+            </div>
+            <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground"><PropertyTag id={r.property.id} />{[`${r.code}${r.agentRef ? ` (${r.agentRef})` : ''}`, rooms.length ? `phòng ${rooms.join(', ')}` : 'chưa xếp phòng', `từ ${weekday(r.checkIn)} ${dmy(r.checkIn)} đến ${weekday(r.checkOut)} ${dmy(r.checkOut)}`, `${r.nights} đêm`].join(', ')}</p>
+          </div>
+        }
       />
       {r.guest.blacklisted && <Alert variant="destructive">Khách trong danh sách không nhận{r.guest.blacklistReason ? `: ${r.guest.blacklistReason}` : ''}. Báo quản lý trước khi nhận phòng.</Alert>}
       {searchParams.created && <Alert>Đã tạo đặt phòng {r.code}{r.status === 'CHECKED_IN' ? ' và nhận phòng' : ''}.</Alert>}
@@ -111,12 +124,12 @@ export default async function ReservationDetail(
         <Alert variant="destructive">Khách còn {openIncidents} sự cố chưa xử lý. Gặp khách để bù đắp trước khi trả phòng (mục Sự cố trong kỳ ở bên dưới).</Alert>
       )}
       {(r.status === 'CHECKED_IN' || checkedOut) && missingId.length > 0 && <ResidenceBanner resId={r.id} late={checkedOut} missing={missingId} />}
-      <ReservationActions canChargeback={roleAt(['ACCOUNTANT', 'MANAGER'])} openIncidents={r.status === 'CHECKED_IN' ? openIncidents : 0} r={r} segments={cat?.segments.filter((s) => s.isActive).map((s) => s.name) ?? []} sources={cat?.sources.filter((s) => s.isActive).map((s) => s.name) ?? []} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="rounded-xl border bg-card p-4">
           <h2 className="mb-2 flex items-center justify-between gap-2 font-medium">Lưu trú{checkedOut && <Badge variant="secondary">Đã trả phòng, chỉ xem</Badge>}</h2>
           <dl className="divide-y">
+            <Item k="Phòng">{r.rooms.length ? r.rooms.map((x) => `${x.number}, ${x.type.name}`).join('; ') : 'Chưa xếp phòng'}</Item>
             <Item k="Ngày đến">{dmy(r.checkIn)}</Item>
             <Item k="Ngày đi">{dmy(r.checkOut)}</Item>
             <Item k="Số khách">{r.adults} người lớn{r.children ? `, ${r.children} trẻ em` : ''}</Item>
@@ -168,7 +181,7 @@ export default async function ReservationDetail(
         <section className="rounded-xl border bg-card p-4">
           <h2 className="mb-2 font-medium">Tiền</h2>
           <dl className="divide-y">
-            <Item k="Tiền phòng dự kiến"><Money value={r.roomTotal} /></Item>
+            <Item k={`Tiền phòng ${r.nights} đêm`}><Money value={r.roomTotal} /></Item>
             {r.deposit !== '0' && <Item k="Đã đặt cọc"><Money value={r.deposit} /></Item>}
             {r.otaCollect ? (
               <>
@@ -193,7 +206,7 @@ export default async function ReservationDetail(
               <Item k="Còn nợ"><Money value={r.balance} className="text-base font-semibold" /></Item>
             )}
           </dl>
-          <p className="mt-2 text-2xs text-muted-foreground">Tiền phòng vào folio mỗi đêm khi chạy kiểm toán đêm. Giá đã gồm phí phục vụ và VAT. In folio tạm tính, phiếu đăng ký lưu trú, phiếu ăn sáng ở nút In chứng từ đầu trang.</p>
+          <p className="mt-2 text-2xs text-muted-foreground">Tiền phòng vào folio mỗi đêm khi chạy kiểm toán đêm. Giá đã gồm phí phục vụ và VAT. In folio tạm tính, phiếu đăng ký lưu trú, phiếu ăn sáng ở nút In đầu trang.</p>
         </section>
       </div>
 

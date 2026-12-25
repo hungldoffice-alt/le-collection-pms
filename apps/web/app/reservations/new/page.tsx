@@ -27,8 +27,8 @@ export default async function NewReservation(
   const valid = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : undefined);
   const checkIn = walkIn ? bd : valid(sp.checkIn) && sp.checkIn! >= bd ? sp.checkIn! : bd;
   return (
-    <div className="space-y-4 pb-24 sm:pb-0">
-      <PageHeader title={walkIn ? 'Khách vãng lai' : 'Đặt phòng mới'} meta={`${prop.name} · ngày kinh doanh ${dmy(bd)}`} description={walkIn ? 'Tạo đặt phòng và nhận phòng ngay hôm nay.' : 'Chọn ngày, tìm phòng trống, chọn phòng và nhập thông tin khách.'} />
+    <div className="space-y-4 pb-28 sm:pb-0">
+      <PageHeader title={walkIn ? 'Khách vãng lai' : 'Đặt phòng mới'} description={walkIn ? `Tạo đặt phòng và nhận phòng ngay hôm nay, ${dmy(bd)}. Chỉ giao phòng sạch.` : 'Đổi ngày là phòng trống tự hiện lại, không cần bấm tìm'} />
       <PropertyChips items={properties} active={prop.id} href={(id) => `/reservations/new?property=${id}${walkIn ? '&walkIn=1' : ''}`} />
       <NewReservationForm
         key={prop.id + (sp.room ?? '') + checkIn}

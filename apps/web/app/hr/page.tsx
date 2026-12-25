@@ -88,12 +88,7 @@ function Nav({ prev, next, label }: { prev: string; next: string; label: string 
 
 async function RosterTab({ pid, week, href, canEdit }: { pid: string; week: string; href: (p: Partial<SP>) => string; canEdit: boolean }) {
   const view = await api<RosterView>(`/properties/${pid}/roster?from=${week}&to=${addDaysIso(week, 6)}`);
-  return (
-    <div className="space-y-3">
-      <Nav prev={href({ week: addDaysIso(week, -7) })} next={href({ week: addDaysIso(week, 7) })} label={`Tuần ${dmy(week)} – ${dmy(addDaysIso(week, 6))}`} />
-      {view.employees.length === 0 ? <EmptyState title="Chưa có nhân viên" description="Thêm nhân viên ở tab Nhân viên trước khi xếp ca." /> : <RosterGrid key={week} pid={pid} view={view} canEdit={canEdit} />}
-    </div>
-  );
+  return <RosterGrid key={week} pid={pid} view={view} canEdit={canEdit} prev={href({ week: addDaysIso(week, -7) })} next={href({ week: addDaysIso(week, 7) })} />;
 }
 
 async function AttendanceTab({ pid, date, href, canEdit }: { pid: string; date: string; href: (p: Partial<SP>) => string; canEdit: boolean }) {

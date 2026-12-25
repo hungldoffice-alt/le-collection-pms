@@ -11,7 +11,7 @@ import type { Availability, ReservationOverview } from '@/lib/api';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { ChevronDown, Copy, Ellipsis, FileWarning, Printer, ReceiptText, Undo2 } from 'lucide-react';
+import { Ellipsis, LogIn, LogOut, Printer, ReceiptText, Undo2 } from 'lucide-react';
 import { OPEN_FOLIO } from './open-folio';
 import { FolioPanel } from './folio-client';
 import { PrintPreviewDialog, type PrintDoc } from '@/components/pms/print-preview';
@@ -31,7 +31,7 @@ const vnd = (v: string | number) => Number(v).toLocaleString('vi-VN') + ' ₫';
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
 /** Thanh thao tác theo trạng thái; mỗi thao tác sửa đổi mở một hộp thoại (trên điện thoại là bảng trượt từ đáy). */
-export function ReservationActions({ r, sources, segments, openIncidents = 0, canChargeback = false }: { r: ReservationOverview; sources: string[]; segments: string[]; openIncidents?: number; /** Kế toán, quản lý: hồ sơ khiếu nại thẻ */ canChargeback?: boolean }) {
+export function ReservationActions({ header, r, sources, segments, openIncidents = 0, canChargeback = false }: { /** Tên khách, trạng thái, dòng tóm tắt: nằm cùng hàng với số còn nợ và các nút */ header: React.ReactNode; r: ReservationOverview; sources: string[]; segments: string[]; openIncidents?: number; /** Kế toán, quản lý: hồ sơ khiếu nại thẻ */ canChargeback?: boolean }) {
   const ask = useConfirm();
   const router = useRouter();
   const [open, setOpen] = useState<Kind>(null);
@@ -76,8 +76,6 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0, ca
   const rate = r.actions.edit && can('FO.RES.RATE');
   const canAddFolio = can('CH.POST');
   const canAdjust = can('CH.REBATE') && r.status === 'CHECKED_OUT';
-  const btn = cn(ui.small, 'whitespace-nowrap');
-  const stateActions = a.confirm || a.changeOption || a.checkIn || a.checkOut || a.edit || a.moveRoom || a.changeDates || a.confirmWaitlist || a.walk || a.reinstate || a.extraBed || a.share || a.noShow || a.cancel || rate || canAddFolio || canAdjust;
   const [folioOpen, setFolioOpen] = useState(false);
   // Folio tạm tính chỉ trước khi trả phòng; đang ở / đã trả phòng thì in folio (đã trả phòng: bản chốt), chọn folio trong cửa sổ in
   const stayed = r.status === 'CHECKED_IN' || r.status === 'CHECKED_OUT';
@@ -97,28 +95,62 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0, ca
     { title: 'Phiếu ăn sáng', href: `/reservations/${r.id}/breakfast` },
     ...(BigInt(r.deposit || '0') > 0n ? [{ title: 'Phiếu thu cọc', href: `/reservations/${r.id}/deposit-receipt`, langs: true, lang }] : []),
   ];
-  const more = a.copy || canChargeback || r.status === 'CHECKED_OUT';
+  const openFolioAllowed = canAddFolio && (r.status === 'CHECKED_IN' || r.status === 'CONFIRMED' || r.status === 'TENTATIVE');
+  // Nhóm thao tác ít dùng trong nút "…": Phòng, Khách, Tiền, Khác. Mỗi dòng chỉ hiện khi trạng thái và quyền cho phép.
+  type Item = { label: string; kind?: Kind; run?: () => void; destructive?: boolean };
+  const groups = ([
+    { title: 'Phòng', items: [a.moveRoom && { label: 'Đổi phòng', kind: 'move' }, a.changeDates && { label: r.status === 'CHECKED_IN' ? 'Gia hạn hoặc trả sớm' : 'Đổi ngày', kind: 'dates' }, a.extraBed && { label: 'Giường phụ', kind: 'extraBed' }, a.walk && { label: 'Chuyển khách sang nơi khác', kind: 'walk', destructive: true }] },
+    { title: 'Khách', items: [a.edit && { label: 'Sửa thông tin', kind: 'edit' }, a.share && { label: 'Thêm khách ở chung', kind: 'share' }] },
+    { title: 'Tiền', items: [rate && { label: 'Đổi giá', kind: 'rate' }, openFolioAllowed && { label: 'Mở thêm folio', kind: 'folio' }, canAdjust && { label: 'Mở folio điều chỉnh', kind: 'adjust' }] },
+    { title: 'Khác', items: [a.changeOption && { label: 'Đổi hạn giữ chỗ', kind: 'option' }, a.copy && { label: 'Nhân bản đặt phòng', kind: 'copy' }, canChargeback && { label: 'Hồ sơ khiếu nại thẻ', run: () => setPreview({ title: 'Hồ sơ khiếu nại thẻ', href: `/reservations/${r.id}/chargeback` }) }, a.noShow && { label: 'Khách không đến', kind: 'noShow' }, a.cancel && { label: 'Huỷ đặt phòng', kind: 'cancel', destructive: true }] },
+  ] as { title: string; items: (Item | false | undefined)[] }[]).map((g) => ({ title: g.title, items: g.items.filter((x): x is Item => !!x) })).filter((g) => g.items.length > 0);
+  const debt = !r.balance.startsWith('-');
+  const subject = `${r.code} · ${r.guest.fullName}`;
+  const primaryCls = cn(ui.primary, 'min-w-0 flex-1 gap-2 sm:flex-none');
 
   return (
     <div className="space-y-2">
-      {/* Rà giao diện 13/12: thanh thao tác chứng từ ở đầu trang thay cho các liên kết gạch chân cuối thẻ Tiền */}
-      <div className="flex flex-wrap items-center gap-2">
-        {r.folios.length > 0 && <button type="button" className={cn(ui.primary, 'shrink-0 gap-2')} onClick={() => setFolioOpen(true)}><ReceiptText className="size-4" />Mở folio</button>}
-        <DropdownMenu>
-          <DropdownMenuTrigger className={cn(btn, 'gap-2')}><Printer className="size-4" />In chứng từ<ChevronDown className="size-4 text-muted-foreground" /></DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-72">
-            {docs.map((d) => (
-              <DropdownMenuItem key={d.href} onSelect={() => setPreview(d)}>{d.title}</DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <PrintPreviewDialog doc={preview} onClose={() => setPreview(null)} />
-        {more && (
+      <div className="flex items-start justify-between gap-x-4 gap-y-3 sm:flex-wrap sm:items-center">
+        <div className="min-w-0 flex-1">{header}</div>
+        <div className="shrink-0 text-right sm:border-r sm:pr-4">
+          <div className="text-xs text-muted-foreground">{debt ? 'Còn nợ' : 'Khách trả trước'}</div>
+          <div className={cn('text-xl font-bold tabular-nums', !debt && 'text-success')}>{vnd(debt ? r.balance : r.balance.slice(1))}</div>
+        </div>
+        {/* Điện thoại: thanh nút dính đáy, trong tầm ngón cái; máy tính: cùng hàng với tên khách */}
+        <div className="fixed inset-x-0 bottom-[calc(var(--lc-bottom-nav)+env(safe-area-inset-bottom))] z-30 flex items-center gap-2 border-t bg-card/95 px-4 py-3 backdrop-blur sm:static sm:z-auto sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+          {a.confirm && <button className={primaryCls} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.res_confirm', subject, details: ['Đặt phòng chuyển sang Đã xác nhận, nhận phòng được vào ngày đến.'], confirmLabel: 'Xác nhận đặt phòng', danger: false })) run(() => confirmTentative(r.id), 'Đã xác nhận đặt phòng'); }}>Xác nhận đặt phòng</button>}
+          {a.checkIn && (ciState.ready || ciState.override ? (
+            <button className={cn(primaryCls, !ciState.ready && 'bg-brand-secondary hover:bg-brand-secondary/90')} disabled={pending} onClick={async () => { const x = await ci.run(r.id, subject, arrivalRooms); if (x) run(async () => x, 'Đã nhận phòng'); }}>
+              <LogIn className="size-4" aria-hidden />{ciState.ready ? 'Nhận phòng' : 'Nhận phòng chưa sạch'}
+            </button>
+          ) : (
+            <button className={primaryCls} disabled title="Phòng chưa sạch: đợi buồng phòng báo sạch hoặc đổi phòng">Chờ phòng sạch</button>
+          ))}
+          {a.checkOut && <button className={primaryCls} disabled={pending} onClick={() => setOpen('checkOut')}><LogOut className="size-4" aria-hidden />Trả phòng</button>}
+          {a.confirmWaitlist && <button className={primaryCls} disabled={pending} onClick={() => run(() => confirmWaitlist(r.id), r.overbook ? 'Đã xếp phòng trống cùng hạng' : 'Đã xác nhận, phòng đã được giữ')}>{r.overbook ? 'Xếp phòng' : 'Xác nhận đặt phòng'}</button>}
+          {a.reinstate && <button className={primaryCls} onClick={() => setOpen('reinstate')}>Khôi phục</button>}
+          {r.folios.length > 0 && <button type="button" className={cn(ui.ghost, 'shrink-0 gap-2')} onClick={() => setFolioOpen(true)}><ReceiptText className="size-4" aria-hidden /><span className="sm:hidden">Folio</span><span className="hidden sm:inline">Mở folio</span></button>}
           <DropdownMenu>
-            <DropdownMenuTrigger className={cn(btn, 'w-11 justify-center px-0')} aria-label="Thao tác khác"><Ellipsis className="size-4" /></DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-72">
-              {a.copy && <DropdownMenuItem onSelect={() => setOpen('copy')}><Copy />Nhân bản</DropdownMenuItem>}
-              {canChargeback && <DropdownMenuItem onSelect={() => setPreview({ title: 'Hồ sơ khiếu nại thẻ', href: `/reservations/${r.id}/chargeback` })}><FileWarning />Hồ sơ khiếu nại thẻ</DropdownMenuItem>}
+            <DropdownMenuTrigger className={cn(ui.ghost, 'hidden shrink-0 gap-2 sm:inline-flex')} aria-label="In chứng từ"><Printer className="size-4" aria-hidden />In</DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-72">
+              {docs.map((d) => <DropdownMenuItem key={d.href} className="min-h-11" onSelect={() => setPreview(d)}>{d.title}</DropdownMenuItem>)}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger className={cn(ui.ghost, 'w-11 shrink-0 justify-center px-0')} aria-label="Thao tác khác"><Ellipsis className="size-4" /></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-h-[70dvh] w-72 overflow-y-auto">
+              {groups.map((g, i) => (
+                <div key={g.title}>
+                  {i > 0 && <DropdownMenuSeparator />}
+                  <DropdownMenuLabel>{g.title}</DropdownMenuLabel>
+                  {g.items.map((it) => <DropdownMenuItem key={it.label} className="min-h-11" destructive={it.destructive} onSelect={() => (it.run ? it.run() : setOpen(it.kind!))}>{it.label}</DropdownMenuItem>)}
+                </div>
+              ))}
+              <div className="sm:hidden">
+                {groups.length > 0 && <DropdownMenuSeparator />}
+                <DropdownMenuLabel>In chứng từ</DropdownMenuLabel>
+                {docs.map((d) => <DropdownMenuItem key={d.href} className="min-h-11" onSelect={() => setPreview(d)}>{d.title}</DropdownMenuItem>)}
+              </div>
               {r.status === 'CHECKED_OUT' && (
                 <>
                   <DropdownMenuSeparator />
@@ -134,8 +166,9 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0, ca
               )}
             </DropdownMenuContent>
           </DropdownMenu>
-        )}
+        </div>
       </div>
+      <PrintPreviewDialog doc={preview} onClose={() => setPreview(null)} />
       <Sheet open={folioOpen} onOpenChange={(o) => { setFolioOpen(o); if (!o) router.refresh(); }}>
         <SheetContent wide>
           <SheetHeader>
@@ -146,31 +179,6 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0, ca
           <FolioRoutesPanel resId={r.id} folios={r.folios.map((f) => ({ id: f.id, label: f.label, status: f.status }))} editable={r.status === 'CHECKED_IN' || r.status === 'CONFIRMED' || r.status === 'TENTATIVE'} />
         </SheetContent>
       </Sheet>
-      {stateActions && <div className="fixed inset-x-0 bottom-[calc(var(--lc-bottom-nav)+env(safe-area-inset-bottom))] z-30 flex gap-2 overflow-x-auto border-t bg-card/95 px-4 py-3 backdrop-blur sm:static sm:z-auto sm:flex-wrap sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
-        {a.confirm && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.res_confirm', subject: `${r.code} · ${r.guest.fullName}`, details: ['Đặt phòng chuyển sang Đã xác nhận, nhận phòng được vào ngày đến.'], confirmLabel: 'Xác nhận đặt phòng', danger: false })) run(() => confirmTentative(r.id), 'Đã xác nhận đặt phòng'); }}>Xác nhận đặt phòng</button>}
-        {a.changeOption && <button className={btn} onClick={() => setOpen('option')}>Đổi hạn giữ chỗ</button>}
-        {a.checkIn && (ciState.ready || ciState.override ? (
-          <button className={cn(ui.primary, 'shrink-0', !ciState.ready && 'bg-brand-secondary hover:bg-brand-secondary/90')} disabled={pending} onClick={async () => { const x = await ci.run(r.id, `${r.code} · ${r.guest.fullName}`, arrivalRooms); if (x) run(async () => x, 'Đã nhận phòng'); }}>
-            {ciState.ready ? 'Nhận phòng' : 'Nhận phòng chưa sạch'}
-          </button>
-        ) : (
-          <button className={cn(ui.primary, 'shrink-0')} disabled title="Phòng chưa sạch: đợi buồng phòng báo sạch hoặc đổi phòng">Chờ phòng sạch</button>
-        ))}
-        {a.checkOut && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={() => setOpen('checkOut')}>Trả phòng</button>}
-        {canAddFolio && (r.status === 'CHECKED_IN' || r.status === 'CONFIRMED' || r.status === 'TENTATIVE') && <button className={btn} onClick={() => setOpen('folio')}>Mở thêm folio</button>}
-        {canAdjust && <button className={btn} onClick={() => setOpen('adjust')}>Mở folio điều chỉnh</button>}
-        {a.edit && <button className={btn} onClick={() => setOpen('edit')}>Sửa thông tin</button>}
-        {a.moveRoom && <button className={btn} onClick={() => setOpen('move')}>Đổi phòng</button>}
-        {a.changeDates && <button className={btn} onClick={() => setOpen('dates')}>{r.status === 'CHECKED_IN' ? 'Gia hạn / trả sớm' : 'Đổi ngày'}</button>}
-        {rate && <button className={btn} onClick={() => setOpen('rate')}>Đổi giá</button>}
-        {a.confirmWaitlist && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={() => run(() => confirmWaitlist(r.id), r.overbook ? 'Đã xếp phòng trống cùng hạng' : 'Đã xác nhận, phòng đã được giữ')}>{r.overbook ? 'Xếp phòng' : 'Xác nhận đặt phòng'}</button>}
-        {a.walk && <button className={cn(btn, 'text-destructive')} onClick={() => setOpen('walk')}>Chuyển khách</button>}
-        {a.reinstate && <button className={cn(ui.primary, 'shrink-0')} onClick={() => setOpen('reinstate')}>Khôi phục</button>}
-        {a.extraBed && <button className={btn} onClick={() => setOpen('extraBed')}>Giường phụ</button>}
-        {a.share && <button className={btn} onClick={() => setOpen('share')}>Thêm khách ở chung</button>}
-        {a.noShow && <button className={btn} onClick={() => setOpen('noShow')}>Không đến</button>}
-        {a.cancel && <button className={cn(btn, 'text-destructive')} onClick={() => setOpen('cancel')}>Huỷ đặt phòng</button>}
-      </div>}
       {!open && err && <p role="alert" className="text-sm text-destructive">{err}</p>}
       {msg && <p className="text-sm text-success">{msg}</p>}
 

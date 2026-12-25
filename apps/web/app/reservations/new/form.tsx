@@ -2,12 +2,12 @@
 import { fmtDate, codeLabel } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import { NumInput } from '@/components/ui/num-input';
-import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, X } from 'lucide-react';
+import { Check, UserRound, X } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { MEAL_PLAN_VI, type Availability, type BookingCatalog, type GuestRow, type MealPlan, type RatePlan, type RateQuote } from '@/lib/api';
 import { Money } from '@/components/pms/layout';
-import { RoomStatusBadge } from '@/components/pms/status';
 import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { TENTATIVE_REASONS, defaultOption, fromVnInput, latestOption, toVnInput } from '@/lib/tentative';
@@ -96,11 +96,17 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
   const optionMax = toVnInput(latestOption(stay.checkIn));
   const optionBad = tentative && (optionValue > optionMax || Date.parse(fromVnInput(optionValue)) <= Date.now() + 60_000);
 
+  // Phòng trống tự tải lại khi đổi ngày (không cần bấm tìm); lượt tải cũ về muộn thì bỏ
+  const [loadingRooms, startRooms] = useTransition();
+  const searchSeq = useRef(0);
+  const preselect = useRef(initial.roomId);
   const search = (preselect?: string) =>
-    start(async () => {
-      setErr('');
+    startRooms(async () => {
+      const seq = ++searchSeq.current;
       const r = await availability(propertyId, stay.checkIn, stay.checkOut);
+      if (seq !== searchSeq.current) return;
       if (r.error || !r.data) return setErr(r.error ?? 'Không tải được phòng trống');
+      setErr('');
       setAvail(r.data);
       setSister(null);
       // giữ các phòng đã chọn nếu vẫn còn trống
@@ -115,9 +121,19 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
       });
     });
   useEffect(() => {
-    if (initial.roomId || walkIn) search(initial.roomId);
+    if (nightsOf(stay.checkIn, stay.checkOut) < 1) return;
+    const t = window.setTimeout(() => search(preselect.current), 200);
+    return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [stay.checkIn, stay.checkOut]);
+  // Khách cũ trùng số điện thoại: tự tìm khi gõ đủ số, gợi ý dùng lại hồ sơ
+  useEffect(() => {
+    const phone = guest.phone.replace(/\D/g, '');
+    if (known || phone.length < 9) return;
+    const t = window.setTimeout(() => startSearch(async () => setMatches(await lookupGuests(guest.phone.trim()))), 500);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guest.phone, known]);
 
   const toggle = (t: Availability['roomTypes'][number], room: { id: string; number: string }) =>
     setPicked((p) => {
@@ -159,13 +175,42 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [picked, nights, planId, quotes, houseUse],
   );
-  const stale = avail && (avail.from !== stay.checkIn || avail.to !== stay.checkOut);
-  const ready = !!meal && guest.fullName.trim().length >= 2 && picked.length > 0 && nights > 0 && !stale && (!internalPicked || houseUse) && (houseUse || (planId ? picked.every((x) => planQuote(x.typeId)) : picked.every((x) => /^\d+$/.test(x.rate))));
+  const stale = !!avail && (avail.from !== stay.checkIn || avail.to !== stay.checkOut);
+  // Điện thoại đi từng bước (1 ngày và phòng, 2 khách, 3 xác nhận); máy tính hiện cả ba thẻ
+  const [step, setStep] = useState(1);
+  const [hint, setHint] = useState('');
+  /** Ô còn thiếu đầu tiên: nút tạo luôn bấm được, bấm thì cuộn tới ô này và nói rõ cần điền gì */
+  const missing = (upTo = 3): { step: number; id: string; text: string } | null => {
+    if (nights < 1) return { step: 1, id: 'f-checkout', text: 'Ngày đi phải sau ngày đến.' };
+    if (!meal) return { step: 1, id: 'f-meal', text: 'Chọn có ăn sáng hay không.' };
+    if (!avail || stale || loadingRooms) return { step: 1, id: 'f-rooms', text: 'Đang tải phòng trống, đợi giây lát rồi bấm lại.' };
+    if (picked.length === 0) return { step: 1, id: 'f-rooms', text: 'Chọn ít nhất một phòng.' };
+    if (!houseUse && internalPicked) return { step: 3, id: 'f-house', text: 'Phòng loại Nội bộ chỉ đặt được dạng Nội bộ, Khách mời.' };
+    if (!houseUse && !planId) { const bad = picked.find((x) => !/^\d+$/.test(x.rate)); if (bad) return { step: 1, id: `rate-${bad.roomId}`, text: `Nhập giá mỗi đêm cho phòng ${bad.number}.` }; }
+    if (!houseUse && planId && !picked.every((x) => planQuote(x.typeId))) return { step: 1, id: 'f-plan', text: quoteErr ?? 'Đang tính giá theo mã giá, đợi giây lát rồi bấm lại.' };
+    if (upTo < 2) return null;
+    if (guest.fullName.trim().length < 2) return { step: 2, id: 'f-name', text: 'Nhập họ tên khách đặt.' };
+    if (upTo < 3) return null;
+    if (optionBad) return { step: 3, id: 'f-option', text: 'Hạn giữ phải sau bây giờ và không muộn hơn 23:59 ngày đến.' };
+    return null;
+  };
+  const point = (m: { step: number; id: string; text: string }) => {
+    setHint(m.text);
+    setStep(m.step);
+    window.setTimeout(() => {
+      const el = document.getElementById(m.id);
+      el?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      (el?.matches('input,select,textarea,button') ? el : el?.querySelector<HTMLElement>('input,select,button'))?.focus({ preventScroll: true });
+    }, 50);
+  };
 
   // Phase 36: có thông tin đã nhập mà chưa tạo đặt phòng thì hỏi lại trước khi rời màn hình / đóng tab
   useUnsavedChanges(guest.fullName.trim().length > 0 || guest.phone.trim().length > 0 || picked.length > 0 || note.trim().length > 0 || special.trim().length > 0, walkIn ? 'Khách vãng lai' : 'Đặt phòng mới');
 
   const submit = async () => {
+    const m = missing();
+    if (m) return point(m);
+    setHint('');
     let houseUseReason: string | undefined;
     if (houseUse) {
       const ok = await ask({ action: 'fo.house_use', subject: `${picked.map((x) => x.number).join(', ')} · ${guest.fullName.trim()}`, details: ['Giá 0, không tính vào phòng bán, công suất, ADR. Ghi rõ ai ở và vì sao.'], confirmLabel: 'Tạo đặt phòng Nội bộ', danger: false });
@@ -230,226 +275,287 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
       router.push(`/reservations/${r.data.id}?created=1`);
     });
 
+  const cta = walkIn ? 'Tạo và nhận phòng' : tentative ? 'Giữ phòng' : 'Tạo đặt phòng';
+  const label = 'block text-xs text-muted-foreground';
+  const card = (n: number) => cn('space-y-4 rounded-xl border bg-card p-4 sm:block', step !== n && 'hidden');
+  const Num = ({ n }: { n: number }) => <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{n}</span>;
+  const STEPS = ['Ngày, phòng', 'Khách', 'Xác nhận'];
+  const next = () => {
+    const m = missing(step);
+    if (m) return point(m);
+    setHint('');
+    setStep(step + 1);
+    window.scrollTo({ top: 0 });
+  };
+  const pickGuest = (m: GuestRow) => { setKnown(m); setGuest((g) => ({ ...g, fullName: m.fullName, nationality: g.nationality || (m.nationality ?? '') })); setMatches(null); };
+
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="space-y-4">
-        <section className="space-y-3 rounded-xl border bg-card p-4">
-          <h2 className="font-medium">Ngày ở và nguồn</h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <label className="text-xs text-muted-foreground">Ngày đến
-              <DateInput className={ui.input} min={businessDate} value={stay.checkIn} disabled={walkIn} onChange={(e) => setStay((s) => ({ checkIn: e.target.value, checkOut: s.checkOut > e.target.value ? s.checkOut : addDays(e.target.value, 1) }))} />
+        {/* Điện thoại: ba bước, bấm số để quay lại bước trước */}
+        <ol className="flex items-center gap-2 text-sm sm:hidden">
+          {STEPS.map((t, i) => (
+            <li key={t} className={cn('flex items-center gap-2', i > 0 && 'min-w-0 flex-1 before:h-px before:flex-1 before:bg-border')}>
+              <button type="button" aria-current={step === i + 1 ? 'step' : undefined} onClick={() => { if (i + 1 < step) setStep(i + 1); else if (i + 1 > step) next(); }} className="group flex min-h-11 items-center gap-1.5">
+                <span className={cn('grid size-7 shrink-0 place-items-center rounded-full border text-sm font-bold', step === i + 1 ? 'border-primary bg-primary text-primary-foreground' : 'border-primary text-primary')}>{i + 1}</span>
+                <span className={cn('whitespace-nowrap', step === i + 1 ? 'font-semibold text-primary' : 'text-muted-foreground')}>{t}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+
+        <section className={card(1)} aria-labelledby="s1">
+          <div className="flex items-center gap-3">
+            <Num n={1} /><h2 id="s1" className="flex-1 text-base font-semibold">Ngày và phòng</h2>
+            {picked.length > 0 && <Badge variant="success">Đã chọn {picked.map((x) => x.number).join(', ')}</Badge>}
+          </div>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <label className={label}>Ngày đến
+              <DateInput className={ui.input} min={businessDate} value={stay.checkIn} disabled={walkIn} onChange={(e) => { preselect.current = undefined; setStay((s) => ({ checkIn: e.target.value, checkOut: s.checkOut > e.target.value ? s.checkOut : addDays(e.target.value, 1) })); }} />
             </label>
-            <label className="text-xs text-muted-foreground">Ngày đi
-              <DateInput className={ui.input} min={addDays(stay.checkIn, 1)} value={stay.checkOut} onChange={(e) => setStay((s) => ({ ...s, checkOut: e.target.value }))} />
+            <label className={label}>Ngày đi
+              <DateInput id="f-checkout" className={ui.input} min={addDays(stay.checkIn, 1)} value={stay.checkOut} onChange={(e) => { preselect.current = undefined; setStay((s) => ({ ...s, checkOut: e.target.value })); }} />
             </label>
-            <label className="text-xs text-muted-foreground">Nguồn đặt
+            <div className="grid grid-cols-2 gap-2">
+              <label className={label}>Người lớn<NumInput name="adults" className={ui.input} type="number" min={1} max={20} value={pax.adults} onChange={(e) => setPax((p) => ({ ...p, adults: Math.max(1, +e.target.value || 1) }))} /></label>
+              <label className={label}>Trẻ em<NumInput name="children" className={ui.input} type="number" min={0} max={20} value={pax.children} onChange={(e) => setPax((p) => ({ ...p, children: Math.max(0, +e.target.value || 0) }))} /></label>
+            </div>
+            <label className={label}>Nguồn đặt
               <select className={ui.input} value={channel} onChange={(e) => setChannel(e.target.value)}>
                 {sources.map((s) => <option key={s.id} value={s.name}>{codeLabel(s.name)}</option>)}
                 {!sources.some((s) => s.name === channel) && <option value={channel}>{codeLabel(channel)}</option>}
               </select>
             </label>
-            <label className="text-xs text-muted-foreground">Phân khúc
+            {plans.length > 0 && (
+              <label className={cn(label, 'col-span-2')}>Mã giá
+                <select id="f-plan" className={ui.input} value={planId} disabled={houseUse} onChange={(e) => { setPlanId(e.target.value); const p = plans.find((x) => x.id === e.target.value); if (p) setMeal(p.mealPlan); }}>
+                  <option value="">Giá công bố (tự nhập giá từng phòng)</option>
+                  {plans.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name} · {MEAL_PLAN_VI[p.mealPlan]}{!p.refundable ? ' · không hoàn huỷ' : ''}</option>)}
+                </select>
+              </label>
+            )}
+            <label className={cn(label, 'col-span-2')}>Phân khúc
               <select className={ui.input} value={segment} onChange={(e) => setSegment(e.target.value)}>
                 <option value="">{defaultSegment ? `Theo nguồn (${codeLabel(defaultSegment)})` : 'Chưa chọn'}</option>
                 {catalog.segments.filter((s) => s.isActive).map((s) => <option key={s.id} value={s.name}>{codeLabel(s.name)}</option>)}
               </select>
             </label>
           </div>
-          {plans.length > 0 && (
-            <label className="block text-xs text-muted-foreground">Mã giá
-              <select className={ui.input} value={planId} disabled={houseUse} onChange={(e) => { setPlanId(e.target.value); const p = plans.find((x) => x.id === e.target.value); if (p) setMeal(p.mealPlan); }}>
-                <option value="">Giá công bố (tự nhập giá từng phòng)</option>
-                {plans.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name} · {MEAL_PLAN_VI[p.mealPlan]}{!p.refundable ? ' · không hoàn huỷ' : ''}</option>)}
-              </select>
-            </label>
-          )}
           {planId && !houseUse && (
-            <label className="block text-xs text-muted-foreground">Mã khuyến mãi
+            <label className={label}>Mã khuyến mãi
               <input className={ui.input} value={promo} onChange={(e) => setPromo(e.target.value.toUpperCase())} placeholder="VD: EARLY20 hoặc MEM10, LOYAL" aria-describedby="promo-help" />
               <span id="promo-help" className="mt-1 block">Mã không cộng dồn chỉ dùng một mình. Giá sau khuyến mãi không thấp hơn giá sàn của hạng phòng.</span>
             </label>
           )}
-          <details className="rounded-lg border border-border p-2 text-sm" open={!!fx.currency}>
-            <summary className="cursor-pointer text-xs text-muted-foreground">Đặt phòng bằng ngoại tệ (OTA báo giá USD…)</summary>
-            <div className="mt-2 grid gap-2 sm:grid-cols-3">
-              <label className="block text-xs text-muted-foreground">Tiền tệ gốc
-                <select className={ui.input} value={fx.currency} onChange={(e) => setFx({ ...fx, currency: e.target.value })}>
-                  <option value="">VND (không khai)</option>
-                  {['USD', 'EUR', 'KRW', 'CNY', 'JPY', 'AUD'].map((c) => <option key={c}>{c}</option>)}
-                </select>
-              </label>
-              <label className="block text-xs text-muted-foreground">Số tiền gốc
-                <input className={ui.input} inputMode="decimal" disabled={!fx.currency} value={fx.amount} onChange={(e) => setFx({ ...fx, amount: e.target.value.replace(/[^\d.]/g, '') })} placeholder="VD: 250.00" />
-              </label>
-              <label className="block text-xs text-muted-foreground">Tỷ giá OTA
-                <input className={ui.input} inputMode="decimal" disabled={!fx.currency} value={fx.rate} onChange={(e) => setFx({ ...fx, rate: e.target.value.replace(/[^\d.]/g, '') })} placeholder="Bỏ trống = tỷ giá ngày" />
-              </label>
+          <fieldset id="f-meal" className="scroll-mt-24 space-y-1">
+            <legend className="text-xs text-muted-foreground">Ăn sáng (bắt buộc chọn)</legend>
+            <div role="radiogroup" aria-label="Ăn sáng" className={cn(ui.seg, 'grid grid-cols-2 md:grid-cols-4', hint && !meal && 'ring-2 ring-destructive')}>
+              {(Object.keys(MEAL_PLAN_VI) as MealPlan[]).map((m) => <button key={m} type="button" role="radio" aria-checked={meal === m} onClick={() => { setMeal(m); setHint(''); }} className={ui.segItem}>{MEAL_PLAN_VI[m]}</button>)}
             </div>
-          </details>
-          <fieldset className="space-y-1">
-            <legend className="text-xs text-muted-foreground">Ăn sáng <span className="text-destructive">*</span></legend>
-            <div role="radiogroup" aria-label="Ăn sáng" className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1 sm:grid-cols-4">
-              {(Object.keys(MEAL_PLAN_VI) as MealPlan[]).map((m) => (
-                <button key={m} type="button" role="radio" aria-checked={meal === m} onClick={() => setMeal(m)}
-                  className={cn('min-h-11 rounded-lg px-2 text-sm', meal === m ? 'bg-card font-medium text-foreground shadow-sm ring-1 ring-border' : 'text-muted-foreground hover:text-foreground')}>
-                  {MEAL_PLAN_VI[m]}
-                </button>
-              ))}
-            </div>
-            {!meal && <p className="text-xs text-warning">Chọn có ăn sáng hay không để nhà hàng có danh sách đúng.</p>}
+            {!meal && <p className="text-xs text-muted-foreground">Chọn có ăn sáng hay không để nhà hàng có danh sách đúng.</p>}
             {meal && planId && plans.find((p) => p.id === planId)?.mealPlan !== meal && <p className="text-xs text-muted-foreground">Khác mã giá đã chọn: giá phòng không đổi, chỉ đổi danh sách ăn sáng.</p>}
           </fieldset>
-          <div className="flex flex-wrap items-center gap-3">
-            <button className={ui.primary} disabled={pending || nights < 1} onClick={() => search()}>Tìm phòng trống</button>
-            <span className="text-sm text-muted-foreground">{nights} đêm</span>
-            {stale && <span className="text-xs text-warning">Ngày đã đổi: bấm tìm lại để cập nhật phòng trống.</span>}
-          </div>
-        </section>
 
-        {avail && (
-          <section className="space-y-3 rounded-xl border bg-card p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-medium">Chọn phòng</h2>
-              <button type="button" className={ui.small} disabled={pending || !!stale} onClick={() => start(async () => { const r = await sisterAvailability(propertyId, stay.checkIn, stay.checkOut); if (r.error || !r.data) setErr(r.error ?? ''); else setSister(r.data); })}>Phòng trống cơ sở chị em</button>
+          <div id="f-rooms" className={cn('scroll-mt-24', (loadingRooms || stale) && 'opacity-60')} aria-busy={loadingRooms || stale}>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+              <h3 className="text-sm font-semibold">{nights < 1 ? 'Chọn ngày đi sau ngày đến để xem phòng trống' : `Phòng trống từ ${fmtDate(stay.checkIn)} đến ${fmtDate(stay.checkOut)}, ${nights} đêm`}</h3>
+              {avail && !walkIn && <button type="button" className={ui.link} disabled={pending || stale} onClick={() => start(async () => { const r = await sisterAvailability(propertyId, stay.checkIn, stay.checkOut); if (r.error || !r.data) setErr(r.error ?? ''); else setSister(r.data); })}>Phòng trống cơ sở khác</button>}
             </div>
             {sister && (
-              <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+              <div className="mt-2 rounded-lg bg-muted p-3 text-sm">
                 <p className="mb-1 text-xs text-muted-foreground">Chỉ để tham khảo khi cơ sở mình hết phòng. Đặt phòng ở cơ sở khác cần người có quyền tại cơ sở đó.</p>
-                {sister.properties.length === 0 ? <p>Không có cơ sở chị em đang hoạt động.</p> : (
-                  <ul className="space-y-1">
-                    {sister.properties.map((p) => (
-                      <li key={p.propertyId}><span className="font-medium">{p.name}</span>: {p.available === 0 ? 'hết phòng' : p.roomTypes.filter((t) => t.available > 0).map((t) => `${t.name} còn ${t.available}`).join(', ')}</li>
-                    ))}
-                  </ul>
+                {sister.properties.length === 0 ? <p>Không có cơ sở khác đang hoạt động.</p> : (
+                  <ul className="space-y-1">{sister.properties.map((p) => <li key={p.propertyId}><span className="font-medium">{p.name}</span>: {p.available === 0 ? 'hết phòng' : p.roomTypes.filter((t) => t.available > 0).map((t) => `${t.name} còn ${t.available}`).join(', ')}</li>)}</ul>
                 )}
               </div>
             )}
-            {avail.roomTypes.filter((t) => !t.houseUse || canHouseUse).map((t) => (
-              <div key={t.id} className="space-y-2 border-t pt-3 first:border-0 first:pt-0">
-                <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                  <span className="font-medium">{t.name} {t.houseUse && <span className="rounded-full border px-2 py-0.5 text-xs font-normal">Nội bộ, không bán</span>} <span className="text-xs font-normal text-muted-foreground">tối đa {t.maxAdults} NL{t.maxChildren != null && `, ${t.maxChildren} TE`}</span></span>
-                  <span className="text-xs text-muted-foreground">còn {t.available}/{t.totalRooms} · từ <Money value={t.baseRate} />/đêm</span>
+            {!avail && nights > 0 && <p className="py-4 text-sm text-muted-foreground" role="status">Đang tải phòng trống…</p>}
+            {avail?.roomTypes.filter((t) => !t.houseUse || canHouseUse).map((t) => (
+              <div key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b py-3 last:border-b-0">
+                <div className="min-w-0 flex-1 basis-40">
+                  <div className="font-semibold">{t.name} {t.houseUse && <span className="ml-1 rounded-full border px-2 py-0.5 text-xs font-normal">Nội bộ, không bán</span>}</div>
+                  <div className="text-xs text-muted-foreground">{t.available > 0 ? `Còn ${t.available} trên ${t.totalRooms} phòng` : 'Hết phòng'}, tối đa {t.maxAdults} người lớn{t.maxChildren != null && `, ${t.maxChildren} trẻ em`}</div>
                 </div>
+                <div className="text-sm"><b className="tabular-nums">{money(t.baseRate)} ₫</b> <span className="text-xs text-muted-foreground">mỗi đêm</span></div>
                 {t.rooms.length === 0 ? (
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <span>Hết phòng trong các ngày này.</span>
-                    {!walkIn && <button type="button" className={ui.small} disabled={pending || !!stale} onClick={() => waitlist(t.id)}>Đưa vào danh sách chờ</button>}
-                    {!walkIn && !t.houseUse && canOverbook && <button type="button" className={ui.small} disabled={pending || !!stale} onClick={() => overbook(t.id, t.baseRate)}>Bán vượt</button>}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!walkIn && <button type="button" className={ui.small} disabled={pending || stale} onClick={() => waitlist(t.id)}>Đưa vào danh sách chờ</button>}
+                    {!walkIn && !t.houseUse && canOverbook && <button type="button" className={ui.small} disabled={pending || stale} onClick={() => overbook(t.id, t.baseRate)}>Bán vượt</button>}
                   </div>
                 ) : (
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex basis-full flex-wrap gap-2 md:basis-auto md:justify-end">
                     {t.rooms.map((r) => {
                       const on = picked.some((x) => x.roomId === r.id);
                       const notClean = walkIn && r.hkStatus !== 'CLEAN' && r.hkStatus !== 'INSPECTED';
                       return (
-                        <button key={r.id} type="button" aria-pressed={on} disabled={notClean && !on} title={notClean ? 'Phòng chưa sạch: không giao cho khách vãng lai' : undefined} onClick={() => toggle(t, r)} className={cn('inline-flex h-11 min-w-16 items-center justify-center gap-1 rounded-lg border px-3 text-sm tabular-nums', on ? 'border-primary bg-primary text-primary-foreground' : notClean ? 'cursor-not-allowed border-dashed bg-muted text-muted-foreground line-through' : 'bg-card hover:bg-muted')}>
-                          {on && <Check className="size-3.5" />}{r.number}
-                          {walkIn && r.hkStatus !== 'CLEAN' && r.hkStatus !== 'INSPECTED' && <span className="sr-only">(chưa sạch)</span>}
+                        <button key={r.id} type="button" aria-pressed={on} disabled={(notClean && !on) || stale} title={notClean ? 'Phòng chưa sạch: không giao cho khách vãng lai' : undefined} onClick={() => { toggle(t, r); setHint(''); }} className={cn('inline-flex h-11 min-w-14 items-center justify-center gap-1 rounded-lg border px-3 text-sm font-semibold tabular-nums transition-colors', on ? 'border-primary bg-primary text-primary-foreground' : notClean ? 'cursor-not-allowed border-dashed bg-muted font-normal text-muted-foreground line-through' : 'border-input bg-card hover:border-primary')}>
+                          {on && <Check className="size-3.5" aria-hidden />}{r.number}
+                          {notClean && <span className="sr-only">(chưa sạch)</span>}
                         </button>
                       );
                     })}
                   </div>
                 )}
-                {walkIn && t.rooms.some((r) => r.hkStatus === 'DIRTY') && <p className="text-xs text-muted-foreground">Phòng chưa sạch (gạch ngang): {t.rooms.filter((r) => r.hkStatus === 'DIRTY').map((r) => r.number).join(', ')}. Chỉ giao phòng sạch cho khách vãng lai.</p>}
+                {walkIn && t.rooms.some((r) => r.hkStatus !== 'CLEAN' && r.hkStatus !== 'INSPECTED') && <p className="basis-full text-xs text-muted-foreground">Phòng gạch ngang chưa sạch: chỉ giao phòng sạch cho khách vãng lai.</p>}
               </div>
             ))}
-          </section>
-        )}
+            {avail && avail.roomTypes.length === 0 && <p className="py-4 text-sm text-muted-foreground">Cơ sở chưa có hạng phòng nào.</p>}
+          </div>
+          <details className="rounded-lg border p-2 text-sm" open={!!fx.currency}>
+            <summary className="flex min-h-9 cursor-pointer items-center text-xs text-muted-foreground">Đặt phòng bằng ngoại tệ (OTA báo giá USD…)</summary>
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              <label className={label}>Tiền tệ gốc
+                <select className={ui.input} value={fx.currency} onChange={(e) => setFx({ ...fx, currency: e.target.value })}>
+                  <option value="">VND (không khai)</option>
+                  {['USD', 'EUR', 'KRW', 'CNY', 'JPY', 'AUD'].map((c) => <option key={c}>{c}</option>)}
+                </select>
+              </label>
+              <label className={label}>Số tiền gốc
+                <input className={ui.input} inputMode="decimal" disabled={!fx.currency} value={fx.amount} onChange={(e) => setFx({ ...fx, amount: e.target.value.replace(/[^\d.]/g, '') })} placeholder="VD: 250.00" />
+              </label>
+              <label className={label}>Tỷ giá OTA
+                <input className={ui.input} inputMode="decimal" disabled={!fx.currency} value={fx.rate} onChange={(e) => setFx({ ...fx, rate: e.target.value.replace(/[^\d.]/g, '') })} placeholder="Bỏ trống = tỷ giá ngày" />
+              </label>
+            </div>
+          </details>
+        </section>
 
-        <section className="space-y-3 rounded-xl border bg-card p-4">
-          <h2 className="font-medium">Khách</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+        <section className={card(2)} aria-labelledby="s2">
+          <div className="flex items-center gap-3"><Num n={2} /><h2 id="s2" className="text-base font-semibold">Khách</h2></div>
+          <div className="grid gap-3 sm:grid-cols-6">
             {known ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-accent/30 p-3 text-sm sm:col-span-2">
-                <span className="flex flex-wrap items-center gap-2">Khách cũ: <span className="font-medium">{known.fullName}</span><GuestFlags vip={known.vip} blacklisted={known.blacklisted} /><span className="text-xs text-muted-foreground">{known.stays} lần ở</span></span>
-                <button type="button" className={ui.small} onClick={() => { setKnown(null); setDoc(null); }}>Bỏ chọn</button>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-primary/10 p-3 text-sm sm:col-span-6">
+                <span className="flex flex-wrap items-center gap-2"><UserRound className="size-4 text-primary" aria-hidden />Dùng hồ sơ khách cũ: <span className="font-semibold">{known.fullName}</span><GuestFlags vip={known.vip} blacklisted={known.blacklisted} /><span className="text-xs text-muted-foreground">đã ở {known.stays} lần</span></span>
+                <button type="button" className={ui.link} onClick={() => { setKnown(null); setDoc(null); }}>Bỏ chọn</button>
               </div>
             ) : (
-              <label className="text-xs text-muted-foreground sm:col-span-2">Họ tên khách đặt
-                <span className="flex gap-2">
-                  <input name="fullName" className={cn(ui.input, 'flex-1')} value={guest.fullName} onChange={(e) => { setGuest((g) => ({ ...g, fullName: e.target.value })); setMatches(null); }} autoComplete="off" />
-                  <button type="button" className={cn(ui.small, 'mt-1 h-11 shrink-0')} disabled={searching || (guest.fullName.trim().length < 2 && guest.phone.trim().length < 4)} onClick={findGuest}>Tìm khách cũ</button>
-                </span>
+              <label className={cn(label, 'sm:col-span-4')}>Họ tên khách đặt
+                <input id="f-name" name="fullName" className={cn(ui.input, hint && guest.fullName.trim().length < 2 && step === 2 && 'border-destructive')} value={guest.fullName} onChange={(e) => { setGuest((g) => ({ ...g, fullName: e.target.value })); setHint(''); }} autoComplete="off" />
               </label>
             )}
-            <div className="flex flex-wrap items-center gap-2 text-sm sm:col-span-2">
-              <IdScanButton label={doc ? 'Quét lại giấy tờ' : 'Quét CCCD, hộ chiếu'} onResult={onScan} />
-              {doc ? (
-                <span className="flex flex-wrap items-center gap-2 text-muted-foreground">
-                  <span className="tabular-nums">{doc.idType === 'CCCD' ? 'CCCD' : doc.idType === 'PASSPORT' ? 'Hộ chiếu' : 'Giấy tờ'} {'•'.repeat(Math.max(0, doc.idNumber.length - 4)) + doc.idNumber.slice(-4)}</span>
-                  {doc.dateOfBirth && <span className="tabular-nums">sinh {doc.dateOfBirth.split('-').reverse().join('/')}</span>}
-                  {known ? <span className="text-success">đã khớp hồ sơ khách cũ</span> : searching ? <span>đang tìm khách cũ…</span> : <span>lưu vào hồ sơ khách mới</span>}
-                  {doc.warnings.length > 0 && <span className="text-warning">{doc.warnings.join('. ')}</span>}
-                  <button type="button" className="min-h-11 rounded-md px-2 underline hover:bg-muted" onClick={() => setDoc(null)}>Bỏ số giấy tờ</button>
-                </span>
-              ) : (
-                <span className="text-xs text-muted-foreground">Quét giấy tờ để điền tên, quốc tịch và tìm khách cũ theo số giấy tờ. Ảnh không gửi đi đâu.</span>
-              )}
-            </div>
-            {!known && matches && (
-              <div className="sm:col-span-2">
-                {matches.length === 0 ? <p className="text-xs text-muted-foreground">Không thấy hồ sơ cũ, hệ thống sẽ tạo hồ sơ mới.</p> : (
-                  <ul className="divide-y rounded-lg border text-sm">
-                    {matches.map((m) => (
-                      <li key={m.id}>
-                        <button type="button" className="flex min-h-11 w-full flex-wrap items-center justify-between gap-2 px-3 py-2 text-left hover:bg-accent/40" onClick={() => { setKnown(m); setGuest((g) => ({ ...g, fullName: m.fullName, nationality: g.nationality || (m.nationality ?? '') })); setMatches(null); }}>
-                          <span className="flex flex-wrap items-center gap-2"><span className="font-medium">{m.fullName}</span><GuestFlags vip={m.vip} blacklisted={m.blacklisted} /></span>
-                          <span className="text-xs text-muted-foreground">{[m.phone, m.email, `${m.stays} lần ở`].filter(Boolean).join(', ')}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+            <div className={cn('flex items-end', known ? 'sm:col-span-6' : 'sm:col-span-2')}><IdScanButton label={doc ? 'Quét lại giấy tờ' : 'Quét CCCD, hộ chiếu'} onResult={onScan} /></div>
+            {doc && (
+              <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground sm:col-span-6">
+                <span className="tabular-nums">{doc.idType === 'CCCD' ? 'CCCD' : doc.idType === 'PASSPORT' ? 'Hộ chiếu' : 'Giấy tờ'} {'•'.repeat(Math.max(0, doc.idNumber.length - 4)) + doc.idNumber.slice(-4)}</span>
+                {doc.dateOfBirth && <span className="tabular-nums">sinh {doc.dateOfBirth.split('-').reverse().join('/')}</span>}
+                {known ? <span className="text-success">đã khớp hồ sơ khách cũ</span> : searching ? <span>đang tìm khách cũ…</span> : <span>lưu vào hồ sơ khách mới</span>}
+                {doc.warnings.length > 0 && <span className="text-warning">{doc.warnings.join('. ')}</span>}
+                <button type="button" className={ui.link} onClick={() => setDoc(null)}>Bỏ số giấy tờ</button>
+              </p>
+            )}
+            <label className={cn(label, 'sm:col-span-2')}>Điện thoại<input name="phone" className={ui.input} inputMode="tel" value={guest.phone} onChange={(e) => { setGuest((g) => ({ ...g, phone: e.target.value })); setMatches(null); }} /></label>
+            <label className={cn(label, 'sm:col-span-2')}>Email<input name="email" className={ui.input} type="email" placeholder="Không bắt buộc" value={guest.email} onChange={(e) => setGuest((g) => ({ ...g, email: e.target.value }))} /></label>
+            <label className={cn(label, 'sm:col-span-2')}>Quốc tịch<input name="nationality" className={ui.input} placeholder="VN, KR, RU…" value={guest.nationality} onChange={(e) => setGuest((g) => ({ ...g, nationality: e.target.value.toUpperCase() }))} /></label>
+            {!known && (
+              <div className="space-y-2 sm:col-span-6" aria-live="polite">
+                {matches?.map((m) => (
+                  <div key={m.id} className="flex flex-wrap items-center justify-between gap-x-3 rounded-lg bg-primary/10 px-3 py-1 text-sm">
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-2"><UserRound className="size-4 shrink-0 text-primary" aria-hidden />Có khách cũ: <b>{m.fullName}</b><GuestFlags vip={m.vip} blacklisted={m.blacklisted} /><span className="text-muted-foreground">{[m.phone, `đã ở ${m.stays} lần`].filter(Boolean).join(', ')}</span></span>
+                    <button type="button" className={ui.link} onClick={() => pickGuest(m)}>Dùng hồ sơ này</button>
+                  </div>
+                ))}
+                {matches?.length === 0 && <p className="text-xs text-muted-foreground">Không thấy hồ sơ cũ, hệ thống sẽ tạo hồ sơ mới.</p>}
+                {!matches && <button type="button" className={cn(ui.link, '-ml-2')} disabled={searching || (guest.fullName.trim().length < 2 && guest.phone.trim().length < 4)} onClick={findGuest}>{searching ? 'Đang tìm khách cũ…' : 'Tìm khách cũ theo tên hoặc số điện thoại'}</button>}
               </div>
             )}
-            <label className="text-xs text-muted-foreground">Điện thoại<input name="phone" className={ui.input} inputMode="tel" value={guest.phone} onChange={(e) => setGuest((g) => ({ ...g, phone: e.target.value }))} /></label>
-            <label className="text-xs text-muted-foreground">Email<input name="email" className={ui.input} type="email" value={guest.email} onChange={(e) => setGuest((g) => ({ ...g, email: e.target.value }))} /></label>
-            <label className="text-xs text-muted-foreground">Quốc tịch<input name="nationality" className={ui.input} placeholder="VN, KR, RU…" value={guest.nationality} onChange={(e) => setGuest((g) => ({ ...g, nationality: e.target.value.toUpperCase() }))} /></label>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="text-xs text-muted-foreground">Người lớn<NumInput name="adults" className={ui.input} type="number" min={1} max={20} value={pax.adults} onChange={(e) => setPax((p) => ({ ...p, adults: Math.max(1, +e.target.value || 1) }))} /></label>
-              <label className="text-xs text-muted-foreground">Trẻ em<NumInput name="children" className={ui.input} type="number" min={0} max={20} value={pax.children} onChange={(e) => setPax((p) => ({ ...p, children: Math.max(0, +e.target.value || 0) }))} /></label>
+            <label className={cn(label, 'sm:col-span-6')}>Yêu cầu đặc biệt<input name="specialRequest" className={ui.input} placeholder="Tầng cao, giường phụ, đón sân bay…" value={special} onChange={(e) => setSpecial(e.target.value)} /></label>
+          </div>
+          <details className="rounded-lg border p-2 text-sm" open={!!(trip.eta || trip.etd || trip.arrivalFlight || trip.departureFlight || trip.pickup || trip.dropoff || note)}>
+            <summary className="flex min-h-9 cursor-pointer items-center text-xs text-muted-foreground">Giờ đến, chuyến bay, đón tiễn sân bay, ghi chú nội bộ</summary>
+            <div className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-4">
+              <label className={label}>Giờ đến dự kiến<TimeInput name="eta" className={ui.input} value={trip.eta} onChange={(e) => setTrip((t) => ({ ...t, eta: e.target.value }))} /></label>
+              <label className={label}>Chuyến bay đến<input name="arrivalFlight" className={ui.input} placeholder="VN1233" value={trip.arrivalFlight} onChange={(e) => setTrip((t) => ({ ...t, arrivalFlight: e.target.value.toUpperCase() }))} /></label>
+              <label className={label}>Giờ đi dự kiến<TimeInput name="etd" className={ui.input} value={trip.etd} onChange={(e) => setTrip((t) => ({ ...t, etd: e.target.value }))} /></label>
+              <label className={label}>Chuyến bay đi<input name="departureFlight" className={ui.input} value={trip.departureFlight} onChange={(e) => setTrip((t) => ({ ...t, departureFlight: e.target.value.toUpperCase() }))} /></label>
+              <label className="col-span-2 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={trip.pickup} onChange={(e) => setTrip((t) => ({ ...t, pickup: e.target.checked }))} />Đón sân bay</label>
+              <label className="col-span-2 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={trip.dropoff} onChange={(e) => setTrip((t) => ({ ...t, dropoff: e.target.checked }))} />Tiễn sân bay</label>
+              <label className={cn(label, 'col-span-2 md:col-span-4')}>Ghi chú nội bộ<textarea name="note" className={cn(ui.input, 'h-20 py-2 lg:h-20')} value={note} onChange={(e) => setNote(e.target.value)} /></label>
             </div>
-            <label className="text-xs text-muted-foreground">Giờ đến dự kiến<TimeInput name="eta" className={ui.input} value={trip.eta} onChange={(e) => setTrip((t) => ({ ...t, eta: e.target.value }))} /></label>
-            <label className="text-xs text-muted-foreground">Chuyến bay đến<input name="arrivalFlight" className={ui.input} placeholder="VN1233" value={trip.arrivalFlight} onChange={(e) => setTrip((t) => ({ ...t, arrivalFlight: e.target.value.toUpperCase() }))} /></label>
-            <label className="text-xs text-muted-foreground">Giờ đi dự kiến<TimeInput name="etd" className={ui.input} value={trip.etd} onChange={(e) => setTrip((t) => ({ ...t, etd: e.target.value }))} /></label>
-            <label className="text-xs text-muted-foreground">Chuyến bay đi<input name="departureFlight" className={ui.input} value={trip.departureFlight} onChange={(e) => setTrip((t) => ({ ...t, departureFlight: e.target.value.toUpperCase() }))} /></label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={trip.pickup} onChange={(e) => setTrip((t) => ({ ...t, pickup: e.target.checked }))} />Đón sân bay</label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={trip.dropoff} onChange={(e) => setTrip((t) => ({ ...t, dropoff: e.target.checked }))} />Tiễn sân bay</label>
-            <label className="text-xs text-muted-foreground sm:col-span-2">Yêu cầu đặc biệt<input name="specialRequest" className={ui.input} placeholder="Tầng cao, giường phụ, đón sân bay…" value={special} onChange={(e) => setSpecial(e.target.value)} /></label>
-            <label className="text-xs text-muted-foreground sm:col-span-2">Ghi chú nội bộ<textarea name="note" className={cn(ui.input, 'h-20 py-2')} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+          </details>
+        </section>
+
+        <section className={card(3)} aria-labelledby="s3">
+          <div className="flex items-center gap-3"><Num n={3} /><h2 id="s3" className="text-base font-semibold">Xác nhận</h2></div>
+          {walkIn ? <p className="text-sm text-muted-foreground">Khách vãng lai: tạo xong là nhận phòng ngay, không qua bước chờ xác nhận.</p> : houseUse ? <p className="text-sm text-muted-foreground">Đặt phòng Nội bộ, Khách mời được xác nhận ngay.</p> : (
+            <div className="grid gap-3 md:grid-cols-2">
+              <div className="space-y-1">
+                <span className="text-xs text-muted-foreground">Trạng thái</span>
+                <div role="radiogroup" aria-label="Trạng thái đặt phòng" className={ui.seg}>
+                  {(['TENTATIVE', 'CONFIRMED'] as const).map((k) => <button key={k} type="button" role="radio" aria-checked={(tentative ? 'TENTATIVE' : 'CONFIRMED') === k} onClick={() => setStatusPick(k)} className={ui.segItem}>{k === 'TENTATIVE' ? 'Chờ xác nhận' : 'Đã xác nhận'}</button>)}
+                </div>
+              </div>
+              {tentative ? (
+                <>
+                  <label className={label}>Giữ chỗ đến (giờ Việt Nam)
+                    <span id="f-option" className="block scroll-mt-24"><DateTimeInput aria-label="Giữ chỗ đến" className={ui.input} value={optionValue} max={optionMax} onChange={setOptionAt} /></span>
+                  </label>
+                  <label className={cn(label, 'md:col-span-2')}>Lý do chờ
+                    <input className={ui.input} list="tentative-reasons-new" value={tentReason} maxLength={200} onChange={(e) => setTentReason(e.target.value)} />
+                  </label>
+                  <datalist id="tentative-reasons-new">{TENTATIVE_REASONS.map((x) => <option key={x} value={x} />)}</datalist>
+                  {optionBad && <p className="text-xs text-destructive md:col-span-2">Hạn giữ phải sau bây giờ và không muộn hơn 23:59 ngày đến.</p>}
+                  <p className="text-xs text-muted-foreground md:col-span-2">Phòng được giữ như đặt thật. Nhận cọc thì tự xác nhận; quá hạn chưa xác nhận thì báo đỏ để lễ tân xác nhận hoặc huỷ. Chưa nhận phòng được khi chưa xác nhận.</p>
+                </>
+              ) : (
+                <p className="self-end text-xs text-muted-foreground">{sourceKind === 'OTA' || sourceKind === 'AGENT' ? 'Đặt qua OTA, đại lý đã được bảo đảm nên mặc định Đã xác nhận.' : 'Đặt phòng được xác nhận ngay.'}</p>
+              )}
+            </div>
+          )}
+          <div className="space-y-1 border-t pt-3">
+            <label className="flex min-h-11 items-center gap-2.5 text-sm"><input type="checkbox" className="size-5 shrink-0" checked={noPost} onChange={(e) => setNoPost(e.target.checked)} />Không cho ghi nợ nhà hàng, spa vào phòng</label>
+            {canHouseUse && (
+              <label id="f-house" className="flex min-h-11 scroll-mt-24 items-center gap-2.5 text-sm">
+                <input type="checkbox" className="size-5 shrink-0" checked={houseUse} disabled={internalPicked && houseUse} onChange={(e) => { setHouseUse(e.target.checked); if (e.target.checked) setPlanId(''); setHint(''); }} />
+                <span>Nội bộ, Khách mời: giá 0, không tính phòng bán{internalPicked && <span className="block text-xs text-muted-foreground">Bắt buộc vì đã chọn phòng loại Nội bộ.</span>}</span>
+              </label>
+            )}
+            {houseUse && owners.length > 0 && (
+              <label className={label}>Chủ sở hữu tự ở (nếu có)
+                <select className={ui.input} value={ownerContractId} onChange={(e) => setOwnerContractId(e.target.value)}>
+                  <option value="">Không phải chủ sở hữu</option>
+                  {owners.map((o) => <option key={o.id} value={o.id}>{o.ownerName}{o.roomNumbers.length ? ` (${o.roomNumbers.join(', ')})` : ''}</option>)}
+                </select>
+              </label>
+            )}
           </div>
         </section>
       </div>
 
-      <aside className="h-fit space-y-3 rounded-xl border bg-card p-4 lg:sticky lg:top-4">
-        <h2 className="font-medium">Tóm tắt</h2>
-        <p className="text-sm text-muted-foreground">{stay.checkIn.split('-').reverse().join('/')} → {stay.checkOut.split('-').reverse().join('/')} · {nights} đêm · {codeLabel(channel)}</p>
+      <aside className={cn('h-fit space-y-3 rounded-xl border bg-card p-4 sm:block lg:sticky lg:top-20', step !== 3 && 'hidden')}>
+        <h2 className="text-base font-semibold">Tóm tắt</h2>
+        <dl className="divide-y text-sm">
+          <div className="flex justify-between gap-3 py-2"><dt className="text-muted-foreground">Ngày đến</dt><dd className="tabular-nums">{WD[new Date(`${stay.checkIn}T00:00:00Z`).getUTCDay()]} {fmtDate(stay.checkIn)}</dd></div>
+          <div className="flex justify-between gap-3 py-2"><dt className="text-muted-foreground">Ngày đi</dt><dd className="tabular-nums">{nights > 0 ? `${WD[new Date(`${stay.checkOut}T00:00:00Z`).getUTCDay()]} ${fmtDate(stay.checkOut)}` : 'Chưa chọn'}</dd></div>
+          <div className="flex justify-between gap-3 py-2"><dt className="text-muted-foreground">Khách</dt><dd className="min-w-0 text-right">{guest.fullName.trim() && <span className="block truncate">{guest.fullName.trim()}</span>}{pax.adults} người lớn{pax.children ? `, ${pax.children} trẻ em` : ''}</dd></div>
+          <div className="flex justify-between gap-3 py-2"><dt className="text-muted-foreground">Ăn sáng</dt><dd className={meal ? '' : 'text-warning'}>{meal ? MEAL_PLAN_VI[meal] : 'Chưa chọn'}</dd></div>
+          <div className="flex justify-between gap-3 py-2"><dt className="text-muted-foreground">Nguồn</dt><dd>{codeLabel(channel)}</dd></div>
+        </dl>
         {picked.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Chưa chọn phòng. Bấm “Tìm phòng trống” rồi chọn số phòng.</p>
+          <p className="text-sm text-warning">Chưa chọn phòng.</p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="space-y-2 border-t pt-3">
             {picked.map((x) => (
               <li key={x.roomId} className="flex items-center gap-2 text-sm">
-                <span className="w-12 font-semibold tabular-nums">{x.number}</span>
-                <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{x.typeName}</span>
-                <label className="sr-only" htmlFor={`rate-${x.roomId}`}>Giá mỗi đêm phòng {x.number}</label>
+                <span className="min-w-0 flex-1"><span className="font-semibold tabular-nums">{x.number}</span> <span className="text-xs text-muted-foreground">{x.typeName}</span></span>
                 {houseUse ? (
-                  <span className="w-28 text-right text-xs tabular-nums">0 ₫ · Nội bộ</span>
+                  <span className="text-right text-xs tabular-nums">0 ₫, Nội bộ</span>
                 ) : planId ? (
-                  <span className="w-28 text-right text-xs tabular-nums">{planQuote(x.typeId) ? <>TB {money(BigInt(planQuote(x.typeId)!.average))}/đêm</> : '…'}</span>
+                  <span className="text-right text-xs tabular-nums">{planQuote(x.typeId) ? <>trung bình {money(BigInt(planQuote(x.typeId)!.average))} ₫ mỗi đêm</> : '…'}</span>
                 ) : (
-                  <input name="ratePerNight" id={`rate-${x.roomId}`} inputMode="numeric" className={cn(ui.input, 'w-28 text-right')} value={groupDigits(x.rate)} onChange={(e) => setPicked((p) => p.map((y) => (y.roomId === x.roomId ? { ...y, rate: e.target.value.replace(/\D/g, '') } : y)))} />
+                  <>
+                    <label className="sr-only" htmlFor={`rate-${x.roomId}`}>Giá mỗi đêm phòng {x.number}</label>
+                    <input name="ratePerNight" id={`rate-${x.roomId}`} inputMode="numeric" className={cn(ui.input, 'w-28 text-right')} value={groupDigits(x.rate)} onChange={(e) => setPicked((p) => p.map((y) => (y.roomId === x.roomId ? { ...y, rate: e.target.value.replace(/\D/g, '') } : y)))} />
+                  </>
                 )}
-                <button type="button" aria-label={`Bỏ phòng ${x.number}`} className="rounded p-1 hover:bg-muted" onClick={() => setPicked((p) => p.filter((y) => y.roomId !== x.roomId))}><X className="size-4" /></button>
+                <button type="button" aria-label={`Bỏ phòng ${x.number}`} className="grid size-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted lg:size-9" onClick={() => setPicked((p) => p.filter((y) => y.roomId !== x.roomId))}><X className="size-4" /></button>
               </li>
             ))}
           </ul>
         )}
-        <div className="flex items-baseline justify-between border-t pt-3">
-          <span className="text-sm">Tiền phòng</span>
-          <span className="text-lg font-semibold">{money(total)} ₫</span>
+        <div className="border-t pt-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2"><span className="text-sm font-semibold">Tổng tiền phòng</span><span className="whitespace-nowrap text-2xl font-bold tabular-nums">{money(total)} ₫</span></div>
+          <p className="mt-1 text-xs text-muted-foreground">{houseUse ? 'Đặt nội bộ, không tính tiền phòng.' : planId ? 'Giá từng đêm theo mã giá, đã gồm phí phục vụ 5% và VAT.' : `${nights} đêm, đã gồm phí phục vụ 5% và VAT. Sửa giá mỗi đêm ở từng phòng.`}</p>
         </div>
-        <p className="text-2xs text-muted-foreground">{planId ? 'Giá từng đêm theo mã giá (theo mùa), đã gồm phí phục vụ 5% và VAT. Gói kèm theo được tách khi kiểm toán đêm.' : 'Giá mỗi đêm đã gồm phí phục vụ 5% và VAT. Sửa giá trực tiếp ở từng phòng.'}</p>
         {quoteErr && <p role="alert" className="text-xs text-destructive">{quoteErr}</p>}
         {limits.length > 0 && (
           <div role="status" className="space-y-1 rounded-lg border border-warning/40 bg-warning/10 p-2 text-xs text-foreground">
@@ -462,63 +568,34 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
             ) : <p>Hệ thống sẽ chặn đặt phòng này. Chọn ngày hoặc hạng phòng khác, hoặc nhờ quản lý tạo.</p>}
           </div>
         )}
-        {canHouseUse && (
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-0.5 size-4" checked={houseUse} disabled={internalPicked} onChange={(e) => { setHouseUse(e.target.checked); if (e.target.checked) setPlanId(''); }} />
-            <span>Nội bộ / Khách mời: giá 0, không tính phòng bán{internalPicked && <span className="block text-xs text-muted-foreground">Bắt buộc vì đã chọn phòng loại Nội bộ.</span>}</span>
-          </label>
-        )}
-        {houseUse && owners.length > 0 && (
-          <label className="block text-xs text-muted-foreground">Chủ sở hữu tự ở (nếu có)
-            <select className={ui.input} value={ownerContractId} onChange={(e) => setOwnerContractId(e.target.value)}>
-              <option value="">Không phải chủ sở hữu</option>
-              {owners.map((o) => <option key={o.id} value={o.id}>{o.ownerName}{o.roomNumbers.length ? ` (${o.roomNumbers.join(', ')})` : ''}</option>)}
-            </select>
-          </label>
-        )}
-        {!walkIn && !houseUse && (
-          <fieldset className="space-y-2 rounded-lg border p-2">
-            <legend className="px-1 text-xs text-muted-foreground">Trạng thái đặt phòng</legend>
-            <div className="grid grid-cols-2 gap-2" role="radiogroup">
-              {(['TENTATIVE', 'CONFIRMED'] as const).map((k) => (
-                <label key={k} className={cn('flex min-h-11 cursor-pointer items-center justify-center rounded-md border px-2 text-sm', (tentative ? 'TENTATIVE' : 'CONFIRMED') === k ? 'border-primary bg-primary/10 font-medium' : 'text-muted-foreground')}>
-                  <input type="radio" name="resStatus" className="sr-only" checked={(tentative ? 'TENTATIVE' : 'CONFIRMED') === k} onChange={() => setStatusPick(k)} />
-                  {k === 'TENTATIVE' ? 'Chờ xác nhận' : 'Đã xác nhận'}
-                </label>
-              ))}
-            </div>
-            {tentative ? (
-              <>
-                <label className="block text-xs text-muted-foreground">Giữ chỗ đến (giờ Việt Nam)
-                  <DateTimeInput aria-label="Giữ chỗ đến" className={ui.input} value={optionValue} max={optionMax} onChange={setOptionAt} />
-                </label>
-                <label className="block text-xs text-muted-foreground">Lý do chờ
-                  <input className={ui.input} list="tentative-reasons-new" value={tentReason} maxLength={200} onChange={(e) => setTentReason(e.target.value)} />
-                </label>
-                <datalist id="tentative-reasons-new">{TENTATIVE_REASONS.map((x) => <option key={x} value={x} />)}</datalist>
-                <p className="text-2xs text-muted-foreground">Phòng được giữ như đặt thật. Nhận cọc thì tự xác nhận; quá hạn chưa xác nhận thì báo đỏ để lễ tân xác nhận hoặc huỷ. Chưa nhận phòng được khi chưa xác nhận.</p>
-                {optionBad && <p className="text-2xs text-destructive">Hạn giữ phải sau bây giờ và không muộn hơn 23:59 ngày đến.</p>}
-              </>
-            ) : (
-              <p className="text-2xs text-muted-foreground">{sourceKind === 'OTA' || sourceKind === 'AGENT' ? 'Đặt qua OTA / đại lý đã được bảo đảm nên mặc định Đã xác nhận.' : 'Đặt phòng được xác nhận ngay.'}</p>
-            )}
-          </fieldset>
-        )}
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={noPost} onChange={(e) => setNoPost(e.target.checked)} />Không cho ghi nợ nhà hàng, spa vào phòng</label>
         {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
         {channelClosed && (
-          <label className="block text-xs text-muted-foreground">Lý do nhận từ kênh đang đóng (vd OTA đã bán trước khi đóng trên kênh)
+          <label className={label}>Lý do nhận từ kênh đang đóng (vd OTA đã bán trước khi đóng trên kênh)
             <input className={ui.input} value={closureReason} maxLength={300} onChange={(e) => setClosureReason(e.target.value)} placeholder="Ít nhất 5 ký tự, rồi bấm tạo lại" />
           </label>
         )}
         {(/giá sàn/.test(err) || floorReason) && can('FO.RES.RATE.FLOOR', propertyId) && (
-          <label className="block text-xs text-muted-foreground">Lý do duyệt giá dưới sàn (ít nhất 10 ký tự)
+          <label className={label}>Lý do duyệt giá dưới sàn (ít nhất 10 ký tự)
             <input className={ui.input} value={floorReason} onChange={(e) => setFloorReason(e.target.value)} placeholder="Ví dụ: khách quen, GM đồng ý" />
           </label>
         )}
-        <button className={cn(ui.primary, 'w-full')} disabled={!ready || pending || optionBad} onClick={submit}>{walkIn ? 'Tạo và nhận phòng' : tentative ? 'Tạo đặt phòng chờ xác nhận' : 'Tạo đặt phòng'}</button>
-        {!ready && <p className="text-2xs text-muted-foreground">Cần chọn ăn sáng, họ tên khách và ít nhất một phòng.</p>}
+        <button className={cn(ui.primary, 'hidden w-full sm:inline-flex')} disabled={pending} onClick={submit}>{pending ? 'Đang tạo…' : cta}</button>
+        {hint && <p role="alert" className="hidden text-sm font-medium text-destructive sm:block">Còn thiếu: {hint}</p>}
       </aside>
+
+      {/* Điện thoại: thanh dính đáy có tổng tiền và nút sang bước kế, bước cuối là nút tạo */}
+      <div className="fixed inset-x-0 bottom-[calc(var(--lc-bottom-nav)+env(safe-area-inset-bottom))] z-30 space-y-1 border-t bg-card/95 px-4 py-2.5 backdrop-blur sm:hidden">
+        {(hint || (err && step !== 3)) && <p role="alert" className="text-xs font-medium text-destructive">{hint ? `Còn thiếu: ${hint}` : err}</p>}
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="truncate text-xs text-muted-foreground">{picked.length ? `Phòng ${picked.map((x) => x.number).join(', ')}, ${nights} đêm` : 'Chưa chọn phòng'}</div>
+            <div className="text-lg font-bold tabular-nums">{money(total)} ₫</div>
+          </div>
+          {step < 3 ? <button className={cn(ui.primary, 'shrink-0')} onClick={next}>Tiếp: {STEPS[step]}</button> : <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={submit}>{pending ? 'Đang tạo…' : cta}</button>}
+        </div>
+      </div>
     </div>
   );
 }
+
+const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];

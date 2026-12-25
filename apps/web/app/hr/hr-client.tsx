@@ -1,9 +1,12 @@
 'use client';
 import { DateInput } from '@/components/pms/date-input';
-import { ATTENDANCE_CODES, attendanceCode } from '@lc/shared';
+import { ATTENDANCE_CODES, attendanceCode, deptName, fmtDate } from '@lc/shared';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, useTransition } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
+import { ChevronLeft, ChevronRight, Copy, Plus, Trash2, X } from 'lucide-react';
+import { ActionBar, EmptyState } from '@/components/pms/layout';
+import { useUnsavedChanges } from '@/components/pms/unsaved';
 import type { Allowance, AttendanceRow, EmployeeProfile, LeaveType, RosterView, TrainingRecord, WorkShift } from '@/lib/api';
 import { Alert } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -11,7 +14,7 @@ import { money } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn, groupDigits } from '@/lib/utils';
 import { addDaysIso, CONTRACT_VI, TRAINING_KIND_VI, TRAINING_RESULT_VI, WEEKDAY } from './labels';
-import { cancelLeave, clock, deleteTraining, grantComp, saveTraining, copyWeek, createContract, createShift, decideLeave, endContract, lockTimesheet, myLeave, requestLeave, saveRoster, setAttendance, updateProfile, updateShift } from './actions';
+import { cancelLeave, clock, deleteTraining, grantComp, saveTraining, weekRoster, createContract, createShift, decideLeave, endContract, lockTimesheet, myLeave, requestLeave, saveRoster, setAttendance, updateProfile, updateShift } from './actions';
 import { TimeInput } from '@/components/pms/time-input';
 
 const digits = (v: string) => v.replace(/\D/g, '');
@@ -37,76 +40,217 @@ function useAct() {
 // ------------------------------------------------------------ lịch phân ca
 
 type Cell = { kind: 'SHIFT' | 'OFF'; shiftId: string | null } | null;
-/** Lưới xếp ca một tuần: mỗi ô chọn ca hoặc nghỉ tuần; lưu một lần cho cả lưới */
-export function RosterGrid({ pid, view, canEdit }: { pid: string; view: RosterView; canEdit: boolean }) {
+/** Màu ô ca theo thứ tự ca của cơ sở (bảng màu 2.0, không dùng màu ngoài token) */
+const SHIFT_CLS = ['bg-primary/15 text-primary', 'bg-warning/15 text-warning', 'bg-foreground/80 text-background', 'bg-info/15 text-info', 'bg-success/15 text-success', 'bg-gold-soft text-gold-deep'];
+const OFF_CLS = 'bg-secondary text-muted-foreground';
+const WEEKDAY_FULL = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
+const dayNo = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
+/**
+ * Lưới xếp ca một tuần. Máy tính: chọn ca trên bảng màu rồi chạm hoặc kéo qua các ô. Điện thoại: chọn ngày, chạm ô của từng người.
+ * Lưu một lần cho cả lưới; chép lịch tuần trước chỉ điền ô còn trống, ghi đè thì hỏi lại kèm số ô.
+ */
+export function RosterGrid({ pid, view, canEdit, prev, next }: { pid: string; view: RosterView; canEdit: boolean; prev: string; next: string }) {
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDaysIso(view.from, i)), [view.from]);
   const key = (e: string, d: string) => `${e}|${d}`;
   const init = useMemo(() => new Map(view.cells.map((c) => [key(c.employeeId, c.date), { kind: c.kind, shiftId: c.shiftId } as Cell])), [view.cells]);
   const [grid, setGrid] = useState(init);
   const [dirty, setDirty] = useState(new Set<string>());
-  const { go, pending, note, setMsg } = useAct();
+  const { go, pending, note, setErr, setMsg } = useAct();
   const shifts = view.shifts.filter((s) => s.isActive);
+  const cls = (sid: string) => SHIFT_CLS[Math.max(0, view.shifts.findIndex((s) => s.id === sid)) % SHIFT_CLS.length];
   const val = (c: Cell | undefined) => (!c ? '' : c.kind === 'OFF' ? 'OFF' : (c.shiftId ?? ''));
-  const set = (e: string, d: string, v: string) => {
+  const cell = (v: string): Cell => (v === '' ? null : v === 'OFF' ? { kind: 'OFF', shiftId: null } : { kind: 'SHIFT', shiftId: v });
+  const name = (v: string) => (v === 'OFF' ? 'Nghỉ' : view.shifts.find((s) => s.id === v)?.name ?? '');
+  // công cụ đang chọn trên bảng màu: mã ca, 'OFF' (nghỉ) hoặc '' (xoá ô)
+  const [tool, setTool] = useState(shifts[0]?.id ?? 'OFF');
+  const [painting, setPainting] = useState(false);
+  const [today, setToday] = useState(days[0]);
+  const [conflicts, setConflicts] = useState<{ k: string; v: string }[]>([]);
+  useEffect(() => {
+    const t = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+    if (days.includes(t)) setToday(t);
+    const up = () => setPainting(false);
+    window.addEventListener('pointerup', up);
+    return () => window.removeEventListener('pointerup', up);
+  }, [days]);
+  useUnsavedChanges(dirty.size > 0, 'Lịch ca');
+  const apply = (changes: { k: string; v: string }[]) => {
     const g = new Map(grid);
-    g.set(key(e, d), v === '' ? null : v === 'OFF' ? { kind: 'OFF', shiftId: null } : { kind: 'SHIFT', shiftId: v });
+    const dt = new Set(dirty);
+    for (const { k, v } of changes) {
+      if (val(g.get(k)) === v) continue;
+      g.set(k, cell(v));
+      if (val(init.get(k)) === v) dt.delete(k); else dt.add(k);
+    }
     setGrid(g);
-    setDirty(new Set(dirty).add(key(e, d)));
+    setDirty(dt);
   };
+  const set = (e: string, d: string, v: string) => apply([{ k: key(e, d), v }]);
   const onLeave = (e: string, d: string) => view.leaves.find((l) => l.employeeId === e && l.fromDate <= d && l.toDate >= d);
   const count = (d: string, sid: string) => view.employees.filter((e) => val(grid.get(key(e.id, d))) === sid).length;
   const save = () =>
     go(
       () => saveRoster(pid, [...dirty].map((k) => { const [employeeId, date] = k.split('|'); const c = grid.get(k); return { employeeId, date, kind: c?.kind ?? null, ...(c?.shiftId ? { shiftId: c.shiftId } : {}) }; })),
-      (d) => { setDirty(new Set()); setMsg(`Đã lưu ${d.saved} ô, xoá ${d.removed} ô`); },
+      () => { setDirty(new Set()); setConflicts([]); },
     );
+  /** Chép tuần trước: điền ô còn trống ngay; ô đang có ca khác thì hỏi lại kèm số ô. Chưa ghi gì cho tới khi bấm Lưu. */
+  const copy = () =>
+    go(() => weekRoster(pid, addDaysIso(view.from, -7)), (src) => {
+      const mine = new Set(view.employees.map((e) => e.id));
+      const active = new Set(shifts.map((s) => s.id));
+      const fill: { k: string; v: string }[] = [];
+      const clash: { k: string; v: string }[] = [];
+      for (const c of src.cells) {
+        if (!mine.has(c.employeeId) || (c.kind === 'SHIFT' && !active.has(c.shiftId ?? ''))) continue;
+        const k = key(c.employeeId, addDaysIso(c.date, 7));
+        const v = c.kind === 'OFF' ? 'OFF' : c.shiftId ?? '';
+        const cur = val(grid.get(k));
+        if (cur === '') fill.push({ k, v });
+        else if (cur !== v) clash.push({ k, v });
+      }
+      apply(fill);
+      setConflicts(clash);
+      if (!src.cells.length) setErr('Tuần trước chưa có lịch ca để chép.');
+      else setMsg(fill.length ? `Đã điền ${fill.length} ô trống theo tuần trước. Bấm Lưu lịch ca để ghi.` : clash.length ? 'Tuần này không còn ô trống để điền.' : 'Tuần này đã giống tuần trước, không có gì để chép.');
+    });
+  const pill = 'flex h-11 w-full items-center justify-center rounded-lg text-sm font-semibold';
+  const empty = 'border border-dashed border-input text-muted-foreground';
+  const Pill = ({ v }: { v: string }) => <span className={cn(pill, v === '' ? empty : v === 'OFF' ? OFF_CLS : cls(v))}>{v === '' ? <Plus className="size-4" aria-hidden /> : name(v)}</span>;
+  const depts = [...new Set(view.employees.map((e) => e.department))];
+  const dayLabel = (d: string) => `${WEEKDAY[dayNo(d)]} ${d.slice(8)}/${d.slice(5, 7)}`;
+  const week = `${fmtDate(view.from)} đến ${fmtDate(days[6])}`;
+  const step = cn(ui.ghost, 'w-11 shrink-0 px-0');
+
   return (
-    <div className="space-y-3">
-      <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full min-w-[760px] text-sm">
-          <thead className="bg-muted/50">
-            <tr>
-              <th className="sticky left-0 bg-muted/50 px-3 py-2 text-left font-medium">Nhân viên</th>
-              {days.map((d) => <th key={d} className="px-1 py-2 text-center font-medium">{WEEKDAY[new Date(`${d}T00:00:00Z`).getUTCDay()]}<div className="text-xs font-normal text-muted-foreground">{d.slice(8)}/{d.slice(5, 7)}</div></th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {view.employees.map((e) => (
-              <tr key={e.id} className="border-t">
-                <td className="sticky left-0 bg-card px-3 py-1.5"><div className="font-medium">{e.fullName}</div><div className="text-xs text-muted-foreground">{e.department} · {e.position}</div></td>
-                {days.map((d) => {
-                  const lv = onLeave(e.id, d);
-                  const k = key(e.id, d);
+    <div className={cn('space-y-4', canEdit && 'pb-24 sm:pb-0')}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
+          <Link className={step} href={prev} aria-label="Tuần trước"><ChevronLeft /></Link>
+          <span className="min-w-0 flex-1 text-center text-sm font-semibold tabular-nums sm:px-2 sm:text-base">{week}</span>
+          <Link className={step} href={next} aria-label="Tuần sau"><ChevronRight /></Link>
+        </div>
+        {canEdit && view.employees.length > 0 && (
+          <div className="hidden gap-2 sm:flex">
+            <button className={ui.ghost} disabled={pending} onClick={copy}><Copy className="size-4" aria-hidden />Chép lịch tuần trước</button>
+            <button className={ui.primary} disabled={pending || dirty.size === 0} onClick={save}>Lưu lịch ca{dirty.size ? ` (${dirty.size} ô)` : ''}</button>
+          </div>
+        )}
+      </div>
+      {note}
+      {conflicts.length > 0 && (
+        <Alert variant="warning" className="text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>Còn {conflicts.length} ô tuần này đang xếp khác tuần trước. Ghi đè sẽ đổi {conflicts.length} ô đó theo tuần trước.</span>
+            <span className="flex gap-2">
+              <button className={ui.small} onClick={() => { apply(conflicts); setMsg(`Đã đổi ${conflicts.length} ô theo tuần trước. Bấm Lưu lịch ca để ghi.`); setConflicts([]); }}>Ghi đè {conflicts.length} ô</button>
+              <button className={ui.small} onClick={() => setConflicts([])}>Giữ nguyên</button>
+            </span>
+          </div>
+        </Alert>
+      )}
+      {view.employees.length === 0 ? <EmptyState title="Chưa có nhân viên" description="Thêm nhân viên ở tab Nhân viên trước khi xếp ca." /> : (
+        <>
+          {/* Máy tính: bảng màu ca + lưới cả tuần */}
+          <div className="hidden space-y-4 md:block">
+            {canEdit && (
+              <div role="radiogroup" aria-label="Ca đang chọn để xếp" className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2.5">
+                <span className="px-2 text-sm font-semibold">Chọn ca, rồi chạm hoặc kéo qua các ô</span>
+                {shifts.map((s) => <button key={s.id} type="button" role="radio" aria-checked={tool === s.id} onClick={() => setTool(s.id)} className={cn('h-11 rounded-lg px-4 text-sm ring-offset-2 ring-offset-card aria-checked:ring-2 aria-checked:ring-primary', cls(s.id))}><b>{s.name}</b> {s.startTime} đến {s.endTime}</button>)}
+                <button type="button" role="radio" aria-checked={tool === 'OFF'} onClick={() => setTool('OFF')} className={cn('h-11 rounded-lg px-4 text-sm font-semibold ring-offset-2 ring-offset-card aria-checked:ring-2 aria-checked:ring-primary', OFF_CLS)}>Nghỉ</button>
+                <button type="button" role="radio" aria-checked={tool === ''} onClick={() => setTool('')} className={cn(ui.ghost, 'ring-offset-2 ring-offset-card aria-checked:ring-2 aria-checked:ring-primary')}><X className="size-4" aria-hidden />Xoá ô</button>
+              </div>
+            )}
+            <div className="overflow-x-auto rounded-xl border bg-card">
+              <table className={cn('w-full min-w-[820px] table-fixed text-sm', painting && 'select-none')}>
+                <thead className="bg-secondary text-xs">
+                  <tr>
+                    <th className="sticky left-0 z-10 w-52 bg-secondary px-3 py-3 text-left font-semibold">Nhân viên</th>
+                    {days.map((d) => <th key={d} className="px-1 py-3 text-center font-semibold tabular-nums">{dayLabel(d)}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {view.employees.map((e) => (
+                    <tr key={e.id} className="border-t">
+                      <td className="sticky left-0 z-10 bg-card px-3 py-2"><div className="truncate font-semibold">{e.fullName}</div><div className="truncate text-xs text-muted-foreground">{deptName(e.department)}{e.position ? `, ${lower(e.position)}` : ''}</div></td>
+                      {days.map((d) => {
+                        const lv = onLeave(e.id, d);
+                        const k = key(e.id, d);
+                        const v = val(grid.get(k));
+                        return (
+                          <td key={d} className="px-1.5 py-2 text-center">
+                            {canEdit ? (
+                              <button type="button" aria-label={`${e.fullName}, ${dayLabel(d)}: ${v ? name(v) : 'chưa xếp'}`}
+                                className={cn(pill, 'transition-shadow hover:ring-2 hover:ring-primary/40', v === '' ? empty : v === 'OFF' ? OFF_CLS : cls(v), dirty.has(k) && 'ring-2 ring-primary')}
+                                onPointerDown={(ev) => { if (ev.pointerType === 'mouse') { ev.preventDefault(); setPainting(true); set(e.id, d, tool); } }}
+                                onPointerEnter={() => { if (painting) set(e.id, d, tool); }}
+                                onClick={(ev) => { if (ev.detail === 0 || !painting) set(e.id, d, tool); }}
+                              >{v === '' ? <Plus className="size-4" aria-hidden /> : name(v)}</button>
+                            ) : v ? <Pill v={v} /> : <span className="text-muted-foreground">–</span>}
+                            {lv && <div className="mt-0.5 text-xs text-muted-foreground">Phép {lv.typeCode}{lv.halfDay ? ', nửa ngày' : ''}</div>}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                  <tr className="border-t text-xs">
+                    <td className="sticky left-0 z-10 bg-card px-3 py-3 font-semibold">Số người mỗi ca</td>
+                    {days.map((d) => <td key={d} className="px-1 py-3 text-center leading-5">{shifts.some((s) => count(d, s.id) > 0) ? shifts.filter((s) => count(d, s.id) > 0).map((s) => <div key={s.id}>{s.name} {count(d, s.id)}</div>) : <span className="text-muted-foreground">Chưa xếp</span>}</td>)}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            {canEdit && <p className="text-xs text-muted-foreground">Chép lịch tuần trước chỉ điền ô còn trống. Muốn ghi đè, màn hình hỏi lại và ghi rõ số ô sẽ đổi. Ô viền đậm là ô đã đổi, chưa lưu.</p>}
+          </div>
+
+          {/* Điện thoại, máy tính bảng dọc: chọn ngày, danh sách theo bộ phận */}
+          <div className="space-y-3 md:hidden">
+            <div role="radiogroup" aria-label="Ngày" className="grid grid-cols-7 gap-1.5">
+              {days.map((d) => (
+                <button key={d} type="button" role="radio" aria-checked={today === d} aria-label={`${WEEKDAY_FULL[dayNo(d)]} ${fmtDate(d)}`} onClick={() => setToday(d)} className="flex h-14 flex-col items-center justify-center rounded-lg border bg-card text-sm font-semibold aria-checked:border-primary aria-checked:bg-primary aria-checked:text-primary-foreground">
+                  {WEEKDAY[dayNo(d)]}<span className="text-xs font-normal tabular-nums">{d.slice(8)}</span>
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <h2 className="font-semibold">{WEEKDAY_FULL[dayNo(today)]} {fmtDate(today)}</h2>
+              <p className="text-xs text-muted-foreground">{shifts.filter((s) => count(today, s.id) > 0).map((s, i) => `${i ? lower(s.name) : s.name} ${count(today, s.id)}`).join(', ') || 'Chưa xếp ai'}</p>
+            </div>
+            {depts.map((dep) => (
+              <section key={dep} className="space-y-2">
+                <h3 className="text-xs font-semibold text-muted-foreground">{deptName(dep)}</h3>
+                {view.employees.filter((e) => e.department === dep).map((e) => {
+                  const k = key(e.id, today);
+                  const v = val(grid.get(k));
+                  const lv = onLeave(e.id, today);
                   return (
-                    <td key={d} className="px-1 py-1.5 text-center">
-                      {canEdit ? (
-                        <select aria-label={`${e.fullName} ${d}`} className={cn('h-11 w-full rounded-md border bg-card px-1 text-sm', dirty.has(k) && 'border-primary', val(grid.get(k)) === 'OFF' && 'text-muted-foreground')} value={val(grid.get(k))} onChange={(ev) => set(e.id, d, ev.target.value)}>
-                          <option value="">–</option>
-                          {shifts.map((s) => <option key={s.id} value={s.id}>{s.code}</option>)}
-                          <option value="OFF">Nghỉ</option>
-                        </select>
-                      ) : <span>{val(grid.get(k)) === 'OFF' ? 'Nghỉ' : (shifts.find((s) => s.id === val(grid.get(k)))?.code ?? '–')}</span>}
-                      {lv && <div className="text-xs text-muted-foreground">Phép {lv.typeCode}</div>}
-                    </td>
+                    <div key={e.id} className={cn('flex items-center justify-between gap-3 rounded-xl border bg-card p-3', dirty.has(k) && 'border-primary')}>
+                      <div className="min-w-0"><div className="truncate font-semibold">{e.fullName}</div><div className="truncate text-xs text-muted-foreground">{e.position || deptName(dep)}{lv ? `, phép ${lv.typeCode}` : ''}</div></div>
+                      <div className="relative w-28 shrink-0">
+                        {v || canEdit ? <Pill v={v} /> : <span className="block text-center text-muted-foreground">–</span>}
+                        {canEdit && (
+                          <select aria-label={`Ca của ${e.fullName}, ${WEEKDAY_FULL[dayNo(today)]}`} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" value={v} onChange={(ev) => set(e.id, today, ev.target.value)}>
+                            <option value="">Chưa xếp</option>
+                            {shifts.map((s) => <option key={s.id} value={s.id}>{s.name}, {s.startTime} đến {s.endTime}</option>)}
+                            <option value="OFF">Nghỉ</option>
+                          </select>
+                        )}
+                      </div>
+                    </div>
                   );
                 })}
-              </tr>
+              </section>
             ))}
-            <tr className="border-t bg-muted/30 text-xs text-muted-foreground">
-              <td className="sticky left-0 bg-muted/30 px-3 py-1.5">Số người mỗi ca</td>
-              {days.map((d) => <td key={d} className="px-1 py-1.5 text-center">{shifts.map((s) => `${s.code} ${count(d, s.id)}`).join(' · ')}</td>)}
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p className="text-xs text-muted-foreground">{shifts.map((s) => `${s.code}: ${s.name} ${s.startTime}–${s.endTime}`).join(' · ')}</p>
-      {canEdit && (
-        <div className="flex flex-wrap items-center gap-2">
-          <button className={ui.primary} disabled={pending || dirty.size === 0} onClick={save}>Lưu lịch ca{dirty.size ? ` (${dirty.size} ô)` : ''}</button>
-          <button className={ui.ghost} disabled={pending} onClick={() => go(() => copyWeek(pid, addDaysIso(view.from, -7), view.from), (d) => setMsg(`Đã chép ${d.saved} ô từ tuần trước`))}>Chép lịch tuần trước sang tuần này</button>
-        </div>
+          </div>
+          {canEdit && (
+            <ActionBar className="sm:hidden">
+              <button className={ui.ghost} disabled={pending} onClick={copy}><Copy className="size-4" aria-hidden />Chép tuần trước</button>
+              <button className={ui.primary} disabled={pending || dirty.size === 0} onClick={save}>Lưu{dirty.size ? ` (${dirty.size} ô)` : ''}</button>
+            </ActionBar>
+          )}
+        </>
       )}
-      {note}
     </div>
   );
 }

@@ -1,19 +1,18 @@
 import { fmtDateTime, codeLabel } from '@lc/shared';
-import { DateInput } from '@/components/pms/date-input';
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { ReservationSearch } from './search-box';
+import { ReservationFilters } from './filters-client';
 import { GroupCardPicker } from './group-card-client';
 import { Plus } from 'lucide-react';
 import type { BookingCatalog, Property, ReservationList, WaitlistRow } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { PropertyChips } from '@/components/pms/property';
-import { EmptyState, Money, PageHeader } from '@/components/pms/layout';
+import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { StatusBadge } from '@/components/pms/status';
 import { buttonVariants } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
-import { dm } from '@/lib/format';
+import { dm, dmy, money } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 
@@ -82,38 +81,30 @@ export default async function Reservations(props: { searchParams: Promise<SP> })
     return `/reservations?${p}`;
   };
 
+  const rows = list instanceof Error ? [] : list.rows;
+  const total = list instanceof Error ? 0 : list.total;
+  const summary = list instanceof Error ? undefined : `${total} ${view === 'arriving' ? 'đặt phòng đến trong 7 ngày tới' : view === 'inhouse' ? 'đặt phòng đang ở' : view === 'pending' ? 'đặt phòng chờ xác nhận' : view === 'waitlist' ? 'đặt phòng trong danh sách chờ' : view === 'cancelled' ? 'đặt phòng huỷ hoặc không đến trong 30 ngày qua' : view === 'custom' ? 'đặt phòng khớp bộ lọc' : 'đặt phòng'}${total > (list as ReservationList).size ? `, trang ${page + 1} trên ${Math.ceil(total / (list as ReservationList).size)}` : ''}`;
+  const groupCard = <GroupCardPicker propertyId={pid} rows={rows.filter((r) => ['TENTATIVE', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT'].includes(r.status)).map((r) => ({ id: r.id, code: r.code, guest: r.guest, agent: r.agent, rooms: r.rooms.map((x) => x.number).join(', '), checkIn: r.checkIn, checkOut: r.checkOut }))} />;
+  // số ô lọc người dùng tự đặt (không tính bộ lọc sẵn của chế độ xem nhanh)
+  const active = (['status', 'from', 'to', 'channel', 'segment'] as const).filter((k) => sp[k]).length;
+
   return (
     <div className="space-y-4">
-      <PageHeader title="Đặt phòng" meta={`${prop.name} · ngày kinh doanh ${dm(bd)}`} actions={<Link className={buttonVariants()} href={`/reservations/new?property=${pid}`}><Plus className="size-4" />Đặt phòng mới</Link>} />
+      <PageHeader
+        title="Đặt phòng"
+        description={summary}
+        actions={<>{groupCard}<Link className={buttonVariants()} href={`/reservations/new?property=${pid}`}><Plus className="size-4" />Đặt phòng mới</Link></>}
+        mobileAction={<Link className={buttonVariants()} href={`/reservations/new?property=${pid}`}><Plus className="size-4" />Đặt mới</Link>}
+      />
       <PropertyChips items={properties} active={pid} href={(id) => `/reservations?property=${id}&view=${view === 'custom' ? 'all' : view}`} />
-      <nav aria-label="Chế độ xem" className="-mx-4 flex gap-2 overflow-x-auto px-4 text-sm [scrollbar-width:none] sm:mx-0 sm:px-0">
-        {VIEWS.map((v) => (
-          <Link key={v.key} href={link({ view: v.key })} aria-current={view === v.key ? 'page' : undefined} className={cn('inline-flex h-11 shrink-0 items-center rounded-full border px-3', view === v.key ? 'border-foreground font-medium' : 'bg-card hover:bg-muted')}>{v.label}</Link>
-        ))}
-      </nav>
-      <Suspense>
-        <ReservationSearch initial={sp.q ?? ''} />
-      </Suspense>
-      <form action="/reservations" className="grid grid-cols-2 gap-2 rounded-xl border bg-card p-3 text-sm sm:grid-cols-3 lg:grid-cols-7">
-        <input type="hidden" name="property" value={pid} />
-        {sp.q && <input type="hidden" name="q" value={sp.q} />}
-        <select name="status" defaultValue={f.status?.includes(',') ? '' : f.status ?? ''} className={ui.input} aria-label="Trạng thái">
-          {STATUS_OPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-        <select name="dateField" defaultValue={f.dateField ?? 'stay'} className={ui.input} aria-label="Lọc theo ngày">
-          {DATE_FIELDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-        <DateInput name="from" defaultValue={f.from} className={ui.input} aria-label="Từ ngày" />
-        <DateInput name="to" defaultValue={f.to} className={ui.input} aria-label="Đến ngày" />
-        <select name="channel" defaultValue={f.channel ?? ''} className={ui.input} aria-label="Nguồn">
-          <option value="">Mọi nguồn</option>
-          {cat?.sources.map((s) => <option key={s.id} value={s.name}>{codeLabel(s.name)}</option>)}
-        </select>
-        <div className="flex gap-2">
-          <button className={cn(ui.primary, 'flex-1')}>Lọc</button>
-          <Link className={ui.ghost} href={link({ view: 'all' })}>Xoá</Link>
-        </div>
-      </form>
+      <div className="flex flex-col gap-3 md:flex-col-reverse">
+        <Suspense>
+          <ReservationFilters q={sp.q ?? ''} active={active} values={{ status: f.status ?? '', dateField: f.dateField ?? '', from: f.from ?? '', to: f.to ?? '', channel: f.channel ?? '' }} statuses={STATUS_OPTS} dateFields={DATE_FIELDS} sources={cat?.sources.map((s) => [s.name, codeLabel(s.name)] as const) ?? []} />
+        </Suspense>
+        <nav aria-label="Chế độ xem" className={ui.chipRow}>
+          {VIEWS.map((v) => <Link key={v.key} href={link({ view: v.key })} aria-current={view === v.key ? 'page' : undefined} className={ui.chip}>{v.label}</Link>)}
+        </nav>
+      </div>
       {wl && wl.length > 0 && (
         <section className="rounded-xl border bg-card">
           <h2 className="p-3 pb-1 text-sm font-medium">Danh sách chờ và phòng trống hiện có</h2>
@@ -135,57 +126,54 @@ export default async function Reservations(props: { searchParams: Promise<SP> })
         <EmptyState title={f.q ? `Không có đặt phòng khớp “${f.q}”` : 'Không có đặt phòng khớp bộ lọc'} description={f.q ? 'Thử mã OTA, số phòng hoặc một phần tên khách. Đặt phòng ở cơ sở khác: đổi cơ sở ở trên hoặc dùng Ctrl K để tìm cả chuỗi.' : 'Đổi khoảng ngày hoặc xoá bộ lọc để xem tất cả.'} />
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-muted-foreground">{list.total} đặt phòng{list.total > list.size && `, trang ${page + 1}/${Math.ceil(list.total / list.size)}`}. Tiền là giá gộp (đã gồm phí phục vụ 5% và VAT).</p>
-            <GroupCardPicker propertyId={pid} rows={list.rows.filter((r) => ['TENTATIVE', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT'].includes(r.status)).map((r) => ({ id: r.id, code: r.code, guest: r.guest, agent: r.agent, rooms: r.rooms.map((x) => x.number).join(', '), checkIn: r.checkIn, checkOut: r.checkOut }))} />
-          </div>
-          {/* Điện thoại: thẻ; máy tính: bảng nhiều cột */}
-          <ul className="divide-y rounded-xl border bg-card md:hidden">
+          {/* Điện thoại: thẻ; máy tính: bảng */}
+          <ul className="space-y-3 md:hidden">
             {list.rows.map((r) => (
               <li key={r.id}>
-                <Link href={`/reservations/${r.id}`} className="block space-y-1 p-3">
-                  <div className="flex items-center justify-between gap-2"><span className="truncate font-medium">{r.guest}</span><StatusBadge status={r.status} /></div>
-                  <div className="text-xs text-muted-foreground">{r.code} · {r.rooms.map((x) => x.number).join(', ')} · {dm(r.checkIn)} → {dm(r.checkOut)} ({r.nights} đêm) · {r.agent ?? codeLabel(r.channel)}</div>
+                <Link href={`/reservations/${r.id}`} className="block space-y-1 rounded-xl border bg-card p-3.5">
+                  <div className="flex items-start justify-between gap-2"><span className="min-w-0 font-semibold">{r.guest}</span><StatusBadge status={r.status} className="shrink-0" /></div>
+                  <div className="text-sm text-muted-foreground">{r.rooms.length ? `Phòng ${r.rooms.map((x) => x.number).join(', ')}` : 'Chưa xếp phòng'}, {r.nights} đêm, {r.agent ?? codeLabel(r.channel)}</div>
+                  <div className="text-sm tabular-nums text-muted-foreground">{dmy(r.checkIn)} đến {dmy(r.checkOut)}</div>
                   {r.optionUntil && <OptionHint until={r.optionUntil} reason={r.tentativeReason} />}
-                  <div className="flex justify-between text-xs"><span>Tiền phòng <Money value={r.roomTotal} /></span>{r.balance !== '0' && <span>Còn nợ <Money value={r.balance} className="font-medium" /></span>}</div>
+                  <div className="flex items-end justify-between gap-2 pt-1">
+                    <span className="text-xs text-muted-foreground">{r.code}</span>
+                    <span className="text-right"><span className="block font-semibold tabular-nums">{money(r.roomTotal)} ₫</span><Debt balance={r.balance} /></span>
+                  </div>
                 </Link>
               </li>
             ))}
           </ul>
           <div className="scroll-table hidden overflow-x-auto rounded-xl border bg-card md:block">
             <table className="w-full text-sm">
-              <thead className="bg-muted text-left text-xs text-muted-foreground">
+              <thead className="bg-secondary text-left text-xs">
                 <tr>
-                  <th className="px-3 py-2 font-medium">Mã</th>
-                  <th className="px-3 py-2 font-medium">Khách</th>
-                  <th className="px-3 py-2 font-medium">Trạng thái</th>
-                  <th className="px-3 py-2 font-medium">Phòng</th>
-                  <th className="px-3 py-2 font-medium">Nhận → Trả</th>
-                  <th className="px-3 py-2 text-right font-medium">Đêm</th>
-                  <th className="px-3 py-2 font-medium">Nguồn</th>
-                  <th className="px-3 py-2 text-right font-medium">ADR</th>
-                  <th className="px-3 py-2 text-right font-medium">Tiền phòng</th>
-                  <th className="px-3 py-2 text-right font-medium">Còn nợ</th>
+                  <th className="!bg-secondary px-3 py-3 font-semibold">Khách</th>
+                  <th className="px-3 py-3 font-semibold">Trạng thái</th>
+                  <th className="px-3 py-3 font-semibold">Phòng</th>
+                  <th className="px-3 py-3 font-semibold">Ngày đến</th>
+                  <th className="px-3 py-3 font-semibold">Ngày đi</th>
+                  <th className="px-3 py-3 text-right font-semibold">Đêm</th>
+                  <th className="px-3 py-3 font-semibold">Nguồn</th>
+                  <th className="px-3 py-3 text-right font-semibold">Tiền phòng</th>
                 </tr>
               </thead>
               <tbody>
                 {list.rows.map((r) => (
                   <tr key={r.id} className="border-t hover:bg-muted/50">
-                    <td className="px-3 py-2"><Link className="font-medium underline-offset-2 hover:underline" href={`/reservations/${r.id}`}>{r.code}</Link>{r.agentRef && <div className="text-2xs text-muted-foreground">{r.agentRef}</div>}</td>
-                    <td className="max-w-48 truncate px-3 py-2">{r.guest}<div className="text-2xs text-muted-foreground">{r.adults} NL{r.children ? ` · ${r.children} TE` : ''}{r.nationality ? ` · ${r.nationality}` : ''}</div></td>
-                    <td className="px-3 py-2"><StatusBadge status={r.status} />{r.optionUntil && <OptionHint until={r.optionUntil} reason={r.tentativeReason} />}</td>
-                    <td className="px-3 py-2 tabular-nums">{r.rooms.map((x) => x.number).join(', ')}<div className="text-2xs text-muted-foreground">{[...new Set(r.rooms.map((x) => x.type))].join(', ')}</div></td>
-                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">{dm(r.checkIn)} → {dm(r.checkOut)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{r.nights}</td>
-                    <td className="max-w-40 truncate px-3 py-2">{r.agent ?? codeLabel(r.channel)}{r.segment && <div className="text-2xs text-muted-foreground">{codeLabel(r.segment)}</div>}</td>
-                    <td className="px-3 py-2 text-right"><Money value={r.adr} /></td>
-                    <td className="px-3 py-2 text-right"><Money value={r.roomTotal} /></td>
-                    <td className="px-3 py-2 text-right">{r.balance === '0' ? <span className="text-muted-foreground">0</span> : <Money value={r.balance} className="font-medium" />}</td>
+                    <td className="max-w-64 px-3 py-2.5"><Link className="block truncate font-semibold underline-offset-2 hover:underline" href={`/reservations/${r.id}`}>{r.guest}</Link><div className="truncate text-xs text-muted-foreground">{r.code}{r.agentRef && `, ${r.agentRef}`}</div></td>
+                    <td className="px-3 py-2.5"><StatusBadge status={r.status} />{r.optionUntil && <OptionHint until={r.optionUntil} reason={r.tentativeReason} />}</td>
+                    <td className="px-3 py-2.5"><span className="font-semibold tabular-nums">{r.rooms.map((x) => x.number).join(', ') || '–'}</span><div className="text-xs text-muted-foreground">{[...new Set(r.rooms.map((x) => x.type))].join(', ')}</div></td>
+                    <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{dmy(r.checkIn)}</td>
+                    <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{dmy(r.checkOut)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{r.nights}</td>
+                    <td className="max-w-40 px-3 py-2.5"><div className="truncate">{r.agent ?? codeLabel(r.channel)}</div>{r.segment && <div className="truncate text-xs text-muted-foreground">{codeLabel(r.segment)}</div>}</td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right"><span className="font-semibold tabular-nums">{money(r.roomTotal)} ₫</span><Debt balance={r.balance} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          <p className="text-xs text-muted-foreground">Tiền là giá gộp, đã gồm phí phục vụ 5% và VAT. Khách còn nợ thì số nợ hiện đỏ dưới tiền phòng.</p>
           {list.total > list.size && (
             <div className="flex justify-between text-sm">
               {page > 0 ? <Link className={ui.ghost} href={pageLink(page - 1)}>Trang trước</Link> : <span />}
@@ -194,12 +182,19 @@ export default async function Reservations(props: { searchParams: Promise<SP> })
           )}
         </>
       )}
+      <div className="sm:hidden [&>button]:w-full">{groupCard}</div>
     </div>
   );
+}
+
+/** Số còn nợ dưới tiền phòng: chỉ hiện khi khách còn nợ; khách trả dư thì ghi rõ */
+function Debt({ balance }: { balance: string }) {
+  if (balance === '0') return null;
+  return balance.startsWith('-') ? <span className="block text-xs text-success">Trả trước {money(balance.slice(1))} ₫</span> : <span className="block text-xs font-medium text-destructive">Còn nợ {money(balance)} ₫</span>;
 }
 
 /** Chờ xác nhận: hạn giữ chỗ; quá hạn thì báo đỏ (không tự huỷ, lễ tân xác nhận hoặc huỷ) */
 function OptionHint({ until, reason }: { until: string; reason?: string | null }) {
   const over = Date.parse(until) < Date.now();
-  return <div className={over ? 'text-2xs font-medium text-destructive' : 'text-2xs text-muted-foreground'}>{over ? 'Quá hạn giữ' : 'Giữ đến'} {fmtDateTime(until)}{reason ? ` · ${reason}` : ''}</div>;
+  return <div className={over ? 'mt-0.5 text-xs font-medium text-destructive' : 'mt-0.5 text-xs text-muted-foreground'}>{over ? 'Quá hạn giữ' : 'Giữ đến'} {fmtDateTime(until)}{reason ? ` · ${reason}` : ''}</div>;
 }

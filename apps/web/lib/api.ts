@@ -735,7 +735,7 @@ export interface BreakfastList {
   date: string;
   businessDate: string;
   totals: { rooms: number; entitled: number; served: number; extra: number };
-  rows: { reservationId: string; code: string; guest: string; rooms: string[]; status: string; departing: boolean; ratePlan: string | null; included: boolean; entitled: { adults: number; children: number }; served: { adults: number; children: number }; checks: BreakfastCheckRow[] }[];
+  rows: { reservationId: string; code: string; guest: string; rooms: string[]; status: string; departing: boolean; ratePlan: string | null; included: boolean; pax: { adults: number; children: number }; extraPrice: { adult: string; child: string } | null; entitled: { adults: number; children: number }; served: { adults: number; children: number }; checks: BreakfastCheckRow[] }[];
 }
 
 export interface SellRestrictionCell { minStay: number | null; maxStay: number | null; cta: boolean; ctd: boolean; closed: boolean }
