@@ -490,6 +490,8 @@ model Folio {
   label         String             @default("Khách")
   status        FolioStatus        @default(OPEN)
   closedAt      DateTime?          @map("closed_at") // mốc để tự xuất hoá đơn máy tính tiền
+  /// 25/12/2026: folio điều chỉnh mở sau khi khách đã trả phòng (lý do bắt buộc). Cho ghi dòng âm; đóng không xuất hoá đơn mới
+  adjustmentReason String?         @map("adjustment_reason")
   createdAt     DateTime           @default(now()) @map("created_at")
   /// Phase 179: trigger tăng mỗi lần ghi dòng / thanh toán vào folio (khoá dòng folio, giao dịch trả phòng SERIALIZABLE thấy xung đột)
   postingSeq    BigInt             @default(0) @map("posting_seq")

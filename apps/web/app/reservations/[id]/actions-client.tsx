@@ -20,10 +20,10 @@ import { FolioRoutesPanel } from './folio-routes-client';
 import { ui } from '@/lib/ui';
 import { TENTATIVE_REASONS, fromVnInput, latestOption, toVnInput } from '@/lib/tentative';
 import { cn, groupDigits } from '@/lib/utils';
-import { addFolio, addSharer, availability, cancelFee, cancelReservation, changeDates, walkReservation, walkOptions, type WalkOptions, checkOut, confirmTentative, setTentativeOption, confirmWaitlist, copyReservation, moveRoom, noShow, reinstate, setExtraBed, setRate, undoCheckOut, updateReservation, type FeeQuote } from '../actions';
+import { addFolio, openAdjustmentFolio, addSharer, availability, cancelFee, cancelReservation, changeDates, walkReservation, walkOptions, type WalkOptions, checkOut, confirmTentative, setTentativeOption, confirmWaitlist, copyReservation, moveRoom, noShow, reinstate, setExtraBed, setRate, undoCheckOut, updateReservation, type FeeQuote } from '../actions';
 import { TimeInput, DateTimeInput } from '@/components/pms/time-input';
 
-type Kind = 'edit' | 'move' | 'dates' | 'rate' | 'cancel' | 'noShow' | 'reinstate' | 'copy' | 'extraBed' | 'share' | 'checkOut' | 'undoCheckOut' | 'folio' | 'walk' | 'option' | null;
+type Kind = 'edit' | 'move' | 'dates' | 'rate' | 'cancel' | 'noShow' | 'reinstate' | 'copy' | 'extraBed' | 'share' | 'checkOut' | 'undoCheckOut' | 'folio' | 'adjust' | 'walk' | 'option' | null;
 const METHODS = [['CASH', 'Tiền mặt'], ['BANK_TRANSFER', 'Chuyển khoản'], ['CARD', 'Thẻ'], ['VIETQR', 'VietQR'], ['EWALLET', 'Ví điện tử'], ['CITY_LEDGER', 'Công nợ đối tác']] as const;
 const HK_LABEL: Record<string, string> = { DIRTY: 'Bẩn', CLEANING: 'Đang dọn', OUT_OF_ORDER: 'Hỏng', OUT_OF_SERVICE: 'Tạm ngưng' };
 const vnd = (v: string | number) => Number(v).toLocaleString('vi-VN') + ' ₫';
@@ -74,8 +74,9 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0, ca
   };
   const rate = r.actions.edit && can('FO.RES.RATE');
   const canAddFolio = can('CH.POST');
+  const canAdjust = can('CH.REBATE') && r.status === 'CHECKED_OUT';
   const btn = cn(ui.small, 'whitespace-nowrap');
-  const stateActions = a.confirm || a.changeOption || a.checkIn || a.checkOut || a.edit || a.moveRoom || a.changeDates || a.confirmWaitlist || a.walk || a.reinstate || a.extraBed || a.share || a.noShow || a.cancel || rate || canAddFolio;
+  const stateActions = a.confirm || a.changeOption || a.checkIn || a.checkOut || a.edit || a.moveRoom || a.changeDates || a.confirmWaitlist || a.walk || a.reinstate || a.extraBed || a.share || a.noShow || a.cancel || rate || canAddFolio || canAdjust;
   const [folioOpen, setFolioOpen] = useState(false);
   // Folio tạm tính chỉ trước khi trả phòng; đang ở / đã trả phòng thì in folio (đã trả phòng: bản chốt), chọn folio trong cửa sổ in
   const stayed = r.status === 'CHECKED_IN' || r.status === 'CHECKED_OUT';
@@ -156,6 +157,7 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0, ca
         ))}
         {a.checkOut && <button className={cn(ui.primary, 'shrink-0')} disabled={pending} onClick={() => setOpen('checkOut')}>Trả phòng</button>}
         {canAddFolio && (r.status === 'CHECKED_IN' || r.status === 'CONFIRMED' || r.status === 'TENTATIVE') && <button className={btn} onClick={() => setOpen('folio')}>Mở thêm folio</button>}
+        {canAdjust && <button className={btn} onClick={() => setOpen('adjust')}>Mở folio điều chỉnh</button>}
         {a.edit && <button className={btn} onClick={() => setOpen('edit')}>Sửa thông tin</button>}
         {a.moveRoom && <button className={btn} onClick={() => setOpen('move')}>Đổi phòng</button>}
         {a.changeDates && <button className={btn} onClick={() => setOpen('dates')}>{r.status === 'CHECKED_IN' ? 'Gia hạn / trả sớm' : 'Đổi ngày'}</button>}
@@ -185,6 +187,7 @@ export function ReservationActions({ r, sources, segments, openIncidents = 0, ca
           {open === 'noShow' && <FeeForm id={r.id} kind="NO_SHOW" title="Khách không đến" description="Đánh dấu không đến và nhả toàn bộ đêm phòng. Phí không đến ghi vào folio của đặt phòng." label="Ghi chú" min={0} cta="Xác nhận không đến" pending={pending} onSave={(reason, fee) => run(() => noShow(r.id, reason || undefined, fee), 'Đã đánh dấu không đến')} />}
           {open === 'checkOut' && <CheckOutForm r={r} pending={pending} openIncidents={openIncidents} onSave={async (payments, ack) => { if (await ask({ action: 'fo.checkout', subject: `${r.code} · ${r.guest.fullName}` })) run(() => checkOut(r.id, payments, ack), 'Đã trả phòng'); }} />}
           {open === 'undoCheckOut' && <ReasonForm title="Huỷ trả phòng" description="Chỉ quản lý, trong cùng ngày kinh doanh và khi chưa xuất hoá đơn điện tử. Khách trở lại trạng thái đang ở, folio mở lại, giữ lại các đêm còn lại. Lý do ghi vào nhật ký kiểm soát." label="Lý do (bắt buộc, ít nhất 5 ký tự)" min={5} cta="Huỷ trả phòng" pending={pending} onSave={(reason) => run(() => undoCheckOut(r.id, reason), 'Đã huỷ trả phòng')} />}
+          {open === 'adjust' && <ReasonForm title="Mở folio điều chỉnh sau trả phòng" description="Ghi phần chênh (thu thiếu, thu thừa, dịch vụ bỏ sót) mà không mở lại folio đã chốt. Ghi vào sổ ở kiểm toán đêm hôm nay, không xuất hoá đơn điện tử mới." label="Lý do điều chỉnh" min={10} cta="Mở folio điều chỉnh" pending={pending} onSave={(reason) => run(() => openAdjustmentFolio(r.id, reason), 'Đã mở folio điều chỉnh')} />}
           {open === 'folio' && <ReasonForm title="Mở thêm folio" description="Dùng để tách chi phí, ví dụ folio công ty và folio cá nhân." label="Tên folio" min={2} cta="Mở folio" safe pending={pending} onSave={(label) => run(() => addFolio(r.id, label), 'Đã mở folio mới')} />}
           {open === 'option' && <OptionForm r={r} pending={pending} onSave={(until, reason) => run(() => setTentativeOption(r.id, until, reason), 'Đã đổi hạn giữ chỗ')} />}
           {open === 'walk' && <WalkForm id={r.id} pending={pending} onSave={async (body) => { const ok = await ask({ action: 'fo.walk', subject: `${r.code} · ${r.guest.fullName}`, details: [`Nơi nhận: ${body.destination}`, `Đền bù: ${vnd(body.compensation || '0')} (khách sạn chịu)`] }); if (ok) run(() => walkReservation(r.id, { ...body, reason: ok.reason || body.reason }), 'Đã chuyển khách'); }} />}

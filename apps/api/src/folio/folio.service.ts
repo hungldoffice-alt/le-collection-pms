@@ -287,6 +287,74 @@ export class FolioService {
     }
   }
 
+  /**
+   * Folio điều chỉnh sau trả phòng (25/12/2026): ghi phần chênh cho đặt phòng đã trả phòng mà không mở lại folio cũ.
+   * Chỉ đặt phòng CHECKED_OUT, lý do bắt buộc, nhật ký nhạy cảm. Dòng và khoản thu ghi theo ngày kinh doanh hiện tại,
+   * vào sổ ở kiểm toán đêm như mọi dòng khác. Đóng folio này không xuất hoá đơn điện tử mới.
+   */
+  async openAdjustmentFolio(reservationId: string, reason: string, actor?: string) {
+    const why = reason.trim();
+    if (why.length < 10) throw new BadRequestException('Lý do tối thiểu 10 ký tự');
+    return this.prisma.$transaction(async (tx) => {
+      const res = await tx.reservation.findUnique({ where: { id: reservationId }, select: { id: true, code: true, propertyId: true, status: true } });
+      if (!res) throw new NotFoundException('Không có đặt phòng');
+      await lockPropertyShared(tx, res.propertyId);
+      if (res.status !== 'CHECKED_OUT') throw new ConflictException('Folio điều chỉnh chỉ mở cho đặt phòng đã trả phòng; đặt phòng còn mở thì ghi thẳng vào folio của khách');
+      const f = await tx.folio.create({ data: { propertyId: res.propertyId, reservationId: res.id, label: 'Điều chỉnh sau trả phòng', adjustmentReason: why } });
+      await this.audit.log(tx, { actor, propertyId: res.propertyId, action: 'folio.adjustment_open', entity: 'folio', entityId: f.id, after: { reservationId: res.id, code: res.code, reason: why }, sensitive: true });
+      return f;
+    });
+  }
+
+  /** Dòng trên folio điều chỉnh: dương = thu thêm, âm = giảm (loại ADJUSTMENT). Chia phí, thuế theo quy tắc của bộ phận. */
+  async adjustmentCharge(folioId: string, input: { department: string; gross: string; description: string }, actor?: string) {
+    if (!isDepartment(input.department) || SYSTEM_DEPARTMENTS.includes(input.department)) throw new BadRequestException('Bộ phận không hợp lệ');
+    const gross = BigInt(input.gross);
+    if (gross === 0n) throw new BadRequestException('Số tiền phải khác 0');
+    return this.prisma.$transaction(async (tx) => {
+      const folio = await tx.folio.findUnique({ where: { id: folioId } });
+      if (!folio) throw new NotFoundException('Không có folio');
+      const property = await lockPropertyShared(tx, folio.propertyId);
+      if (!folio.adjustmentReason) throw new ConflictException('Chỉ ghi dòng điều chỉnh vào folio điều chỉnh sau trả phòng');
+      if ((await lockFoliosTx(tx, [folioId])).get(folioId) === FolioStatus.CLOSED) throw new ConflictException('Folio đã đóng');
+      const department = input.department as DepartmentCode;
+      const dep: DepartmentDef = DEPARTMENTS[department];
+      const rule = await resolveTaxRuleTx(tx, property.id, department, property.businessDate);
+      const abs = gross < 0n ? -gross : gross;
+      const s = splitByRule(abs, 1, rule, { propertyScBp: property.serviceChargeBp, defaultVatBp: defaultVatBpOn(property.defaultVatBp, property.businessDate), department: dep });
+      const sign = gross < 0n ? -1n : 1n;
+      const line = await tx.folioLine.create({
+        data: {
+          folioId, propertyId: property.id, businessDate: property.businessDate,
+          type: gross < 0n ? FolioLineType.ADJUSTMENT : FolioLineType.CHARGE,
+          department, usaliDept: dep.usali, revenueAccount: s.revenueAccount,
+          description: `Điều chỉnh sau trả phòng: ${input.description.trim()}`, quantity: 1,
+          net: s.net * sign, serviceCharge: s.serviceCharge * sign, vat: s.vat * sign, gross: s.gross * sign,
+          serviceChargeBp: s.serviceChargeBp, vatBp: s.vatBp, excise: s.excise * sign, exciseBp: s.exciseBp, levy: s.levy * sign,
+          vatOnServiceCharge: s.vatOnServiceCharge, taxRuleId: rule?.id ?? null, createdBy: actor,
+        },
+      });
+      await this.audit.log(tx, { actor, propertyId: property.id, action: 'folio.adjustment_line', entity: 'folio_line', entityId: line.id, after: { folioId, gross: line.gross, description: line.description, reason: folio.adjustmentReason }, sensitive: true });
+      return line;
+    });
+  }
+
+  /** Đóng folio điều chỉnh khi số dư bằng 0. Không đặt closedAt nên không tự xuất hoá đơn điện tử. */
+  async closeAdjustmentFolio(folioId: string, actor?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const f = await tx.folio.findUnique({ where: { id: folioId } });
+      if (!f) throw new NotFoundException('Không có folio');
+      await lockPropertyShared(tx, f.propertyId);
+      if (!f.adjustmentReason) throw new ConflictException('Không phải folio điều chỉnh');
+      if ((await lockFoliosTx(tx, [folioId])).get(folioId) === FolioStatus.CLOSED) throw new ConflictException('Folio đã đóng');
+      const bal = await this.balanceTx(tx, folioId);
+      if (bal !== 0n) throw new ConflictException(`Folio còn số dư ${bal} VND`);
+      const c = await tx.folio.update({ where: { id: folioId }, data: { status: FolioStatus.CLOSED } });
+      await this.audit.log(tx, { actor, propertyId: f.propertyId, action: 'folio.adjustment_close', entity: 'folio', entityId: folioId, sensitive: true });
+      return c;
+    });
+  }
+
   /** Đóng folio vãng lai (spa, nhà hàng) khi đã thu đủ. Folio của đặt phòng đóng lúc trả phòng. */
   async close(folioId: string, actor?: string) {
     return this.prisma.$transaction(async (tx) => {

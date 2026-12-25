@@ -26,6 +26,16 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-25-112',
+    date: '2026-12-25',
+    title: 'Folio điều chỉnh sau trả phòng',
+    prs: '[112]',
+    items: [
+      { kind: 'Mới', text: 'Khách đã trả phòng mà còn chênh (thu thiếu, thu thừa, dịch vụ bỏ sót): mở "Folio điều chỉnh" ở trang đặt phòng, ghi lý do, ghi dòng thu thêm hoặc giảm và khoản thu, hoàn tiền. Folio cũ giữ nguyên, hoá đơn điện tử đã xuất không đổi.', roles: [AC, MG] },
+      { kind: 'Lưu ý', text: 'Các dòng điều chỉnh vào sổ ở kiểm toán đêm của ngày ghi. Đóng folio điều chỉnh khi số dư bằng 0; việc đóng không tự xuất hoá đơn mới.', roles: [AC, MG] },
+    ],
+  },
+  {
     id: '2026-12-23-111',
     date: '2026-12-23',
     title: 'Tìm khách ngay trên Lịch phòng',
