@@ -14,7 +14,9 @@ import { dmy, money, weekday } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { MealBadge } from '../reservations/[id]/services-client';
 import { RoomReadiness } from '@/components/pms/check-in';
+import { movementSearchText } from '@/lib/front-desk';
 import { DayNav } from './day-nav';
+import { QuickFilterList } from './quick-filter';
 import { RowActions } from './row-actions';
 import { ShiftBar, type HandoverItem } from '../fnb/shift-client';
 
@@ -74,17 +76,17 @@ export default async function FrontDesk(
       {/* Ca thu ngân quầy lễ tân: tiền đầu ca, thu theo hình thức, đếm tiền và chênh lệch khi giao ca */}
       <ShiftBar propertyId={pid} shift={shift} handover={handover} />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <LinkTabs className="max-sm:gap-0 max-sm:[&>a]:px-1.5 sm:flex-1" active={tab} items={TABS.map(([k, label]) => ({ key: k, label, href: href({ tab: k }), ...counts[k] }))} />
+        <LinkTabs label="Danh sách khách" className="max-sm:gap-0 max-sm:[&>a]:px-1.5 sm:flex-1" active={tab} items={TABS.map(([k, label]) => ({ key: k, label, href: href({ tab: k }), ...counts[k] }))} />
         <DayNav property={pid} tab={tab} date={m.date} today={m.businessDate} />
       </div>
       {rows.length === 0 ? (
         <EmptyState title={tab === 'arrivals' ? 'Không có khách đến ngày này' : tab === 'departures' ? 'Không có khách đi ngày này' : 'Không có khách ở tiếp'} description="Bấm Đặt phòng để thêm khách, hoặc Vãng lai khi khách nhận phòng ngay." />
       ) : (
-        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
-          {rows.map((r) => (
-            <Row key={r.id} r={r} tab={tab} canAct={isToday} />
-          ))}
-        </ul>
+        <QuickFilterList
+          key={`${pid}-${tab}-${m.date}`}
+          searchHref={`/reservations?property=${pid}`}
+          items={rows.map((r) => ({ id: r.id, text: movementSearchText(r), node: <Row r={r} tab={tab} canAct={isToday} /> }))}
+        />
       )}
       {/* Thanh thao tác chính trên điện thoại; máy tính đã có nút ở đầu trang */}
       <ActionBar className="py-2 sm:hidden">

@@ -195,7 +195,7 @@ async function SettingsTab({ props, canEdit }: { props: Property[]; canEdit: boo
         {canEdit && <SettingsDialog cfg={c} props={props} />}
       </div>
       {(c.warnings ?? []).length > 0 && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:bg-amber-950/30">
+        <div className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">
           <div className="font-medium">Điểm khác quy định nhà nước</div>
           <ul className="mt-1 list-disc pl-5">{(c.warnings ?? []).map((w) => <li key={w}>{w}</li>)}</ul>
         </div>

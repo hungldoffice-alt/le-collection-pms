@@ -1,6 +1,7 @@
 'use client';
 import { useCan } from '@/components/pms/access';
 import { useConfirm } from '@/components/pms/confirm';
+import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { buttonVariants } from '@/components/ui/button';
@@ -31,22 +32,23 @@ export function RowActions({ id, code, status, tab, rooms = [], inspect }: { id:
     });
   const main = cn(buttonVariants({ size: 'sm' }), 'flex-1 sm:flex-none');
   const side = cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'flex-1 sm:flex-none');
+  const spin = pending && <Loader2 className="size-4 animate-spin" aria-hidden />;
   const buttons: React.ReactNode[] = [];
 
   if (tab === 'arrivals' && status === 'CONFIRMED' && can('FO.CHECKIN')) {
     if (st.blocked) buttons.push(<Link key="move" className={side} href={`/reservations/${id}`} aria-label={`Đổi phòng ${code}: phòng hỏng hoặc tạm ngưng`}>Đổi phòng</Link>);
-    else if (rooms.some((r) => WAITING.includes(r.hkStatus) && !r.rushRequestedAt)) buttons.push(<button key="rush" className={side} disabled={pending} onClick={() => go(() => requestRushClean(id))} aria-label={`Báo dọn gấp ${code}`}>Báo dọn gấp</button>);
+    else if (rooms.some((r) => WAITING.includes(r.hkStatus) && !r.rushRequestedAt)) buttons.push(<button key="rush" className={side} disabled={pending} onClick={() => go(() => requestRushClean(id))} aria-label={`Báo dọn gấp ${code}`}>{spin}Báo dọn gấp</button>);
     if (st.ready || st.override) {
       buttons.push(
         <button key="in" className={cn(main, !st.ready && 'bg-brand-secondary hover:bg-brand-secondary/90')} disabled={pending} onClick={() => go(async () => (await ci.run(id, `Đặt phòng ${code}`, rooms)) ?? {})} aria-label={`Nhận phòng ${code}`}>
-          {st.ready ? 'Nhận phòng' : 'Nhận phòng chưa sạch'}
+          {spin}{st.ready ? 'Nhận phòng' : 'Nhận phòng chưa sạch'}
         </button>,
       );
     }
   }
   if (tab === 'departures' && status === 'CHECKED_IN' && can('FO.CHECKOUT')) {
     if (inspect && inspect.unchecked.length > 0 && !inspect.requested) buttons.push(<button key="inspect" className={side} disabled={pending} onClick={() => go(() => requestInspection(id))} aria-label={`Gọi buồng phòng kiểm phòng ${code}`}>Gọi kiểm phòng</button>);
-    buttons.push(<button key="out" className={main} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.checkout', subject: `Đặt phòng ${code}`, details: ['Folio phải đã thanh toán đủ, nếu còn nợ hệ thống sẽ báo số dư.'] })) go(() => checkOut(id)); }} aria-label={`Trả phòng ${code}`}>Trả phòng</button>);
+    buttons.push(<button key="out" className={main} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.checkout', subject: `Đặt phòng ${code}`, details: ['Folio phải đã thanh toán đủ, nếu còn nợ hệ thống sẽ báo số dư.'] })) go(() => checkOut(id)); }} aria-label={`Trả phòng ${code}`}>{spin}Trả phòng</button>);
   }
 
   return (

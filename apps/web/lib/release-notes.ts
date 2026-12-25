@@ -37,7 +37,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { kind: 'Mới', text: 'Tab Khách đi hiện số tiền khách còn nợ, không phải bấm Trả phòng mới biết.', roles: [MG, FO, AC] },
       { kind: 'Lưu ý', text: 'Bỏ nút Chi tiết: bấm vào dòng khách để mở đặt phòng. Đổi ngày bằng mũi tên hoặc ô ngày, không cần bấm Xem.', roles: [MG, FO, AC] },
       { kind: 'Thay đổi', text: 'Danh sách dài có ô lọc nhanh theo tên khách (không cần dấu), số phòng, mã đặt phòng.', roles: [MG, FO, AC] },
-      { kind: 'Sửa lỗi', text: 'Nhãn trạng thái phòng hiện đúng màu và chữ tiếng Việt trên Buồng phòng, Sơ đồ phòng, Lịch phòng.', roles: [MG, FO, HK] },
+      { kind: 'Thay đổi', text: 'Nhãn trạng thái phòng hiện đúng màu và chữ tiếng Việt trên Buồng phòng, Sơ đồ phòng, Lịch phòng.', roles: [MG, FO, HK] },
     ],
   },
   {
