@@ -1,4 +1,5 @@
 'use client';
+import { FileInput } from '@/components/pms/file-input';
 import { GuardButton } from '@/components/pms/guard-button';
 import { parseDmy, parseStatementMoney } from '@lc/shared';
 import { useRouter } from 'next/navigation';
@@ -85,18 +86,18 @@ export function ImportStatement({ bankAccount }: { bankAccount: string }) {
       <summary className="cursor-pointer font-medium">Nhập sao kê tài khoản {bankAccount}</summary>
       <div className="mt-2 space-y-2">
         <p className="text-xs text-muted-foreground">Tải sao kê từ internet banking dạng CSV / Excel, chép cả bảng (kể cả dòng tiêu đề) dán vào đây, hoặc chọn file CSV. Dòng đã nhập trước đó (cùng số tham chiếu) tự bỏ qua.</p>
-        <input type="file" accept=".csv,.txt" className="w-full max-w-full text-xs" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setText(await f.text()); }} />
+        <FileInput label="Chọn tệp sao kê" accept=".csv,.txt" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setText(await f.text()); }} />
         <textarea className={`${ui.input} h-32 font-mono text-xs`} value={text} onChange={(e) => setText(e.target.value)} placeholder={'Ngày\tSố tham chiếu\tNội dung\tGhi nợ\tGhi có\n05/12/2026\tFT2634000123\tNGUYEN VAN A CK LC2612-0005\t\t2.500.000'} aria-label="Sao kê" />
         {parsed?.error && <p role="alert" className="text-xs text-destructive">{parsed.error}</p>}
         {parsed && !parsed.error && parsed.rows.length > 0 && <Preview rows={parsed.rows} />}
         <div className="flex items-center gap-2">
-          <button className={ui.primary} disabled={busy || !parsed || !!parsed.error || !parsed.rows.length} onClick={() => start(async () => {
+          <GuardButton className={ui.primary} disabled={busy} blocked={parsed?.error ? 'Sao kê chưa đọc được (xem dòng báo đỏ phía trên). Sửa xong rồi nhập.' : !parsed || !parsed.rows.length ? 'Chưa có dòng sao kê nào. Chọn tệp hoặc dán bảng sao kê vào ô trên.' : false} onClick={() => start(async () => {
             const r = await importStatement({ bankAccount, lines: parsed!.rows });
             if (r.error) return setMsg(r.error);
             setMsg(`Đã nhập ${r.data!.imported} dòng (trùng ${r.data!.duplicates}), khớp tự động ${r.data!.matched}, còn treo ${r.data!.unmatched}`);
             setText('');
             router.refresh();
-          })}>Nhập và khớp tự động</button>
+          })}>Nhập và khớp tự động</GuardButton>
           {msg && <span className="text-xs text-muted-foreground">{msg}</span>}
         </div>
       </div>

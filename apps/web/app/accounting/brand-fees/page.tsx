@@ -1,3 +1,4 @@
+import { MonthInput } from '@/components/pms/month-input';
 import { FilterForm } from '@/components/pms/filter-form';
 import { fmtDate } from '@lc/shared';
 import Link from 'next/link';
@@ -8,6 +9,7 @@ import type { Property } from '@/lib/api';
 import { money } from '@/lib/format';
 import { api, ApiError } from '@/lib/server-api';
 import { RuleForm, type Rule } from './rule-client';
+import { ui } from '@/lib/ui';
 
 type Row = { propertyId: string; month: string; keys: number; roomRevenue: string; netRevenue: string; royalty: string; marketing: string; tech: string; mgmt: string; total: string };
 
@@ -52,10 +54,10 @@ export default async function BrandFeesPage(props0: { searchParams: Promise<{ mo
       <section className="space-y-2">
         <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
           <h2 className="font-medium">Bảng kê tháng</h2>
-          <input type="month" name="month" defaultValue={month} className="rounded-md border border-border bg-background px-2 py-1" aria-label="Tháng" />
+          <MonthInput name="month" required defaultValue={month} aria-label="Tháng" />
           {closed ? <ExportButtons href={`/accounting/brand-fees/export?month=${month}`} csv /> : <span className="text-xs text-muted-foreground">Tháng chưa khoá sổ: số tạm tính tới hôm nay</span>}
         </FilterForm>
-        {rows.length === 0 ? <p className="text-sm text-muted-foreground">Không có cơ sở nào có quy tắc phí trong tháng này.</p> : (
+        {rows.length === 0 ? <p className={ui.empty}>Không có cơ sở nào có quy tắc phí trong tháng này.</p> : (
           <table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Cơ sở</th><th className="text-right">Phòng</th><th className="text-right">DT phòng thuần</th><th className="text-right">Thương hiệu</th><th className="text-right">Tiếp thị</th><th className="text-right">Công nghệ</th><th className="text-right">Quản lý</th><th className="text-right">Cộng</th></tr></thead>
             <tbody>

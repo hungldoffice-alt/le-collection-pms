@@ -1,3 +1,4 @@
+import { AdminCode } from '@/components/pms/access';
 import { FilterForm } from '@/components/pms/filter-form';
 import { fmtDate, fmtDateTime } from '@lc/shared';
 import { vnd, type Me, type Property } from '@/lib/api';
@@ -61,14 +62,14 @@ export default async function LoyaltyPage(props0: { searchParams: Promise<{ from
         description="Khách thành viên tích điểm khi đóng folio (tiền phòng, ăn uống, spa đã thanh toán, trừ phần trả bằng công nợ, phiếu quà tặng, điểm). Dùng điểm như một hình thức thanh toán ở bất kỳ cơ sở nào."
         actions={finance ? <ScanButton /> : undefined}
       />
-      {cfg && !cfg.enabled && <Alert variant="warning">Điểm thưởng đang tắt (LOYALTY_ENABLED). Máy chưa tích điểm cho folio nào; bật trong cấu hình máy chủ khi đã chốt tỉ lệ và giá trị điểm.</Alert>}
+      {cfg && !cfg.enabled && <Alert variant="warning">Điểm thưởng đang tắt, máy chưa tích điểm cho folio nào. Khi đã chốt tỉ lệ và giá trị điểm, nhờ quản trị hệ thống bật trong cấu hình máy chủ.<AdminCode>LOYALTY_ENABLED</AdminCode></Alert>}
       {cfg && <p className="text-sm text-muted-foreground">1 điểm = {vnd(cfg.pointValue)} ₫ · tỉ lệ mặc định {String(cfg.defaultRateBp / 100).replace('.', ',')}% · điểm hết hạn sau {cfg.expiryMonths} tháng (cuối tháng).</p>}
 
       {velocity && (
         <section className="space-y-2">
           <h2 className="font-semibold">Điểm bị giữ vì vượt trần trong ngày</h2>
           <p className="text-sm text-muted-foreground">Một ví tích quá nhiều điểm hoặc quá nhiều folio trong một ngày thì điểm của folio vượt trần được giữ lại để quản lý kiểm (tách bill, dùng chung số điện thoại). Dùng điểm quá trần ngày bị chặn ở quầy, quản lý có thể cho phép kèm lý do.</p>
-          {holds.length === 0 ? <p className="text-sm text-muted-foreground">Không có điểm nào đang bị giữ.</p> : (
+          {holds.length === 0 ? <p className={ui.empty}>Không có điểm nào đang bị giữ.</p> : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Khách</th><th>Folio</th><th className="text-right">Điểm</th><th>Lý do giữ</th><th>Lúc</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
@@ -137,7 +138,7 @@ export default async function LoyaltyPage(props0: { searchParams: Promise<{ from
           <p className="text-xs text-muted-foreground">Điểm hết hạn chưa dùng chỉ báo cáo; kế toán quyết định ghi vào thu nhập khác hay giữ lại, máy không tự ghi sổ.</p>
 
           <h3 className="text-sm font-semibold">Bù trừ giữa các cơ sở trong kỳ</h3>
-          {liab.clearings.length === 0 ? <p className="text-sm text-muted-foreground">Không có lượt dùng điểm ở cơ sở khác trong kỳ.</p> : (
+          {liab.clearings.length === 0 ? <p className={ui.empty}>Không có lượt dùng điểm ở cơ sở khác trong kỳ.</p> : (
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Cơ sở tích → cơ sở dùng</th><th>Tài khoản</th><th className="text-right">Lượt</th><th className="text-right">Số tiền</th><th>Ghi sổ</th></tr></thead>
               <tbody>

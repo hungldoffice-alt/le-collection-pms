@@ -1,4 +1,6 @@
 'use client';
+import { MonthInput } from '@/components/pms/month-input';
+import { FileInput } from '@/components/pms/file-input';
 import { GuardButton } from '@/components/pms/guard-button';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -59,8 +61,8 @@ export function ImportPayrollDialog({ month, props }: { month: string; props: Pr
         </DialogHeader>
         {!res?.imported && (
           <div className="grid gap-3 text-sm sm:grid-cols-[1fr_10rem]">
-            <label className="space-y-1">File bảng lương (.xlsx, sheet "Bảng lương")<input className={ui.input} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setRes(null); }} /></label>
-            <label className="space-y-1">Tháng lương<input className={ui.input} type="month" value={m} onChange={(e) => { setM(e.target.value); setRes(null); }} /></label>
+            <div className="space-y-1"><span className="block">File bảng lương (.xlsx, sheet "Bảng lương")</span><FileInput aria-label="File bảng lương" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setRes(null); }} /></div>
+            <div className="space-y-1"><span className="block">Tháng lương</span><MonthInput aria-label="Tháng lương" required value={m} onChange={(e) => { setM(e.target.value); setRes(null); }} /></div>
             <label className="flex items-center gap-2 sm:col-span-2"><input type="checkbox" checked={insureAll} onChange={(e) => { setInsureAll(e.target.checked); if (res) void send(true, e.target.checked); }} />Tính BH bắt buộc cho mọi nhân viên chính thức (kể cả dòng file ghi Bảo hiểm = Không)</label>
           </div>
         )}

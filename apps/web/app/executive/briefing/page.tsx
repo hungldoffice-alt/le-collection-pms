@@ -37,7 +37,7 @@ export default async function BriefingPage(props: { searchParams: Promise<{ date
         <h2 className="font-medium">Cờ đỏ ({b.flags.length})</h2>
         {b.flags.length ? (
           <ul className="space-y-1 text-sm">{b.flags.map((f, i) => <li key={i} className={cn('rounded-md border p-2', f.severity === 'HIGH' ? 'border-destructive/40 bg-destructive/5' : 'border-warning/40 bg-warning/5')}>{f.text}</li>)}</ul>
-        ) : <p className="text-sm text-muted-foreground">Không có cờ đỏ.</p>}
+        ) : <p className={ui.empty}>Không có cờ đỏ.</p>}
       </section>
       <section className="space-y-2">
         <h2 className="font-medium">Doanh thu thuần ngày {fmtDate(b.yesterday)}</h2>

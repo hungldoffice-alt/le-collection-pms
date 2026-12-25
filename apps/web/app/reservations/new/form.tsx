@@ -22,6 +22,7 @@ import { useCan } from '@/components/pms/access';
 import { useConfirm } from '@/components/pms/confirm';
 import { useUnsavedChanges } from '@/components/pms/unsaved';
 import { TimeInput, DateTimeInput } from '@/components/pms/time-input';
+import { GuardButton } from '@/components/pms/guard-button';
 
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const nightsOf = (a: string, b: string) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 864e5));
@@ -455,7 +456,7 @@ export function NewReservationForm({ propertyId, businessDate, walkIn, catalog, 
                   </div>
                 ))}
                 {matches?.length === 0 && <p className="text-xs text-muted-foreground">Không thấy hồ sơ cũ, hệ thống sẽ tạo hồ sơ mới.</p>}
-                {!matches && <button type="button" className={cn(ui.link, '-ml-2')} disabled={searching || (guest.fullName.trim().length < 2 && guest.phone.trim().length < 4)} onClick={findGuest}>{searching ? 'Đang tìm khách cũ…' : 'Tìm khách cũ theo tên hoặc số điện thoại'}</button>}
+                {!matches && <GuardButton type="button" className={cn(ui.link, '-ml-2')} disabled={searching} blocked={guest.fullName.trim().length < 2 && guest.phone.trim().length < 4 && 'Nhập họ tên (từ 2 ký tự) hoặc số điện thoại (từ 4 số) rồi bấm tìm.'} onClick={findGuest}>{searching ? 'Đang tìm khách cũ…' : 'Tìm khách cũ theo tên hoặc số điện thoại'}</GuardButton>}
               </div>
             )}
             <label className={cn(label, 'sm:col-span-6')}>Yêu cầu đặc biệt<input name="specialRequest" className={ui.input} placeholder="Tầng cao, giường phụ, đón sân bay…" value={special} onChange={(e) => setSpecial(e.target.value)} /></label>

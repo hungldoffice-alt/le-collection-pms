@@ -1,5 +1,6 @@
 import { fmtDate, fmtDateTime } from '@lc/shared';
 import { vnd, type LossReport } from './types';
+import { ui } from '@/lib/ui';
 
 const cell = 'border-b border-border px-2 py-1 align-top';
 
@@ -32,7 +33,7 @@ export function LossDetail({ r }: { r: LossReport }) {
     <div className="space-y-4">
       <section className="space-y-1">
         <h3 className="font-medium">Bản tin trong kỳ</h3>
-        {r.advisories.length === 0 ? <p className="text-sm text-muted-foreground">Không có bản tin nào.</p> : (
+        {r.advisories.length === 0 ? <p className={ui.empty}>Không có bản tin nào.</p> : (
           <table className="w-full text-xs">
             <thead className="text-left text-muted-foreground"><tr><th className={cell}>Loại</th><th className={cell}>Nội dung</th><th className={cell}>Nguồn, số hiệu</th><th className={cell}>Thời gian</th><th className={cell}>Xác minh</th></tr></thead>
             <tbody>{r.advisories.map((a) => (
@@ -43,13 +44,13 @@ export function LossDetail({ r }: { r: LossReport }) {
       </section>
       <section className="space-y-1">
         <h3 className="font-medium">Sự kiện bất khả kháng</h3>
-        {r.events.length === 0 ? <p className="text-sm text-muted-foreground">Không có sự kiện nào trong kỳ.</p> : (
+        {r.events.length === 0 ? <p className={ui.empty}>Không có sự kiện nào trong kỳ.</p> : (
           <ul className="text-sm">{r.events.map((e) => <li key={e.id}>{e.title} ({fmtDate(e.startDate)}–{fmtDate(e.endDate)}) · {e.verified ? 'có bản tin đã xác minh' : 'chưa có bản tin xác minh'}</li>)}</ul>
         )}
       </section>
       <section className="space-y-1">
         <h3 className="font-medium">Thao tác miễn giảm theo sự kiện</h3>
-        {r.lines.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có thao tác nào.</p> : (
+        {r.lines.length === 0 ? <p className={ui.empty}>Chưa có thao tác nào.</p> : (
           <table className="w-full text-xs">
             <thead className="text-left text-muted-foreground"><tr><th className={cell}>Lúc</th><th className={cell}>Đặt phòng</th><th className={cell}>Thao tác</th><th className={`${cell} text-right`}>Số tiền</th><th className={`${cell} text-right`}>Doanh thu phòng mất</th><th className={cell}>Lý do</th><th className={cell}>Người làm</th></tr></thead>
             <tbody>{r.lines.map((l, i) => (
@@ -60,7 +61,7 @@ export function LossDetail({ r }: { r: LossReport }) {
       </section>
       <section className="space-y-1">
         <h3 className="font-medium">Điện / nước / dầu máy phát</h3>
-        {r.utilities.length === 0 ? <p className="text-sm text-muted-foreground">Chưa nhập chỉ số trong kỳ.</p> : (
+        {r.utilities.length === 0 ? <p className={ui.empty}>Chưa nhập chỉ số trong kỳ.</p> : (
           <table className="w-full text-xs">
             <thead className="text-left text-muted-foreground"><tr><th className={cell}>Loại</th><th className={cell}>Công tơ</th><th className={`${cell} text-right`}>Thực tế</th><th className={`${cell} text-right`}>Mức bình thường</th><th className={`${cell} text-right`}>Phần tăng</th></tr></thead>
             <tbody>{r.utilities.map((u) => (

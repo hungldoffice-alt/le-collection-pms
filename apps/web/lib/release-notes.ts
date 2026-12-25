@@ -26,6 +26,20 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-121',
+    date: '2026-12-26',
+    title: 'Màn hình quản lý: form thêm mới trong ngăn bên, không còn nút mờ, dễ dùng trên điện thoại',
+    prs: '[121]',
+    items: [
+      { kind: 'Thay đổi', text: 'Khoảng 40 form thêm mới (đưa đón, đội xe, giặt là, bảo trì, phiếu quà tặng, giá và kênh bán, kho, chi phí cơ sở, an toàn lao động, sổ rủi ro, giấy phép…) không còn nằm sẵn trên trang. Trang mở ra là thấy danh sách; bấm nút "Thêm…" thì form mở trong ngăn bên phải, lưu xong ngăn tự đóng.' },
+      { kind: 'Thay đổi', text: 'Không còn nút bị mờ khi mở trang. Bấm khi còn thiếu thì nút ghi rõ còn thiếu gì hoặc vì sao chưa làm được, và đưa con trỏ tới ô còn trống.' },
+      { kind: 'Thay đổi', text: 'Ô chọn tháng gồm hai ô Tháng và Năm. Ô chọn tệp có nút "Chọn tệp" và hiện tên tệp đã chọn.' },
+      { kind: 'Thay đổi', text: 'Điện thoại: cỡ chữ nhỏ nhất là 13px; hàng lọc dạng chữ thành chip dễ chạm; bảng rộng vuốt ngang được thay vì bị cắt mất; nút thêm mới hiện ngay dưới tiêu đề trang.' },
+      { kind: 'Thay đổi', text: 'Dòng báo "Chưa có…", "Không có…" trong các khối về chung một kiểu khung nét đứt. Vài chữ tiếng Anh đổi sang tiếng Việt, ví dụ Allotment thành Phòng giữ cho đối tác.' },
+      { kind: 'Lưu ý', text: 'Tên biến cấu hình hệ thống trong các câu hướng dẫn nay chỉ tài khoản quản trị thấy; người khác thấy câu nhờ báo quản trị.', roles: [MG] },
+    ],
+  },
+  {
     id: '2026-12-26-120',
     date: '2026-12-26',
     title: 'Logo nổi khối, không còn ô nền',

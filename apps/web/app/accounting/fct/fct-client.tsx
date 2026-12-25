@@ -44,7 +44,7 @@ export function AgentFctRow({ a }: { a: FctAgent }) {
 export function FctInvoiceForm({ agents, properties }: { agents: FctAgent[]; properties: { id: string; name: string }[] }) {
   const { msg, busy, go } = useRun();
   const [f, setF] = useState({ propertyId: properties[0]?.id ?? '', agentId: agents[0]?.id ?? '', invoiceNo: '', invoiceDate: '', commission: '' });
-  if (agents.length === 0) return <p className="text-sm text-muted-foreground">Chưa có đối tác nào đánh dấu nước ngoài.</p>;
+  if (agents.length === 0) return <p className={ui.empty}>Chưa có đối tác nào đánh dấu nước ngoài.</p>;
   return (
     <div className="space-y-2 rounded-lg border border-border p-3">
       <h3 className="text-sm font-medium">Ghi hoá đơn hoa hồng OTA</h3>

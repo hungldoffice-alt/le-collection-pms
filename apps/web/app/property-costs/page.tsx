@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { FilterForm } from '@/components/pms/filter-form';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -51,7 +52,7 @@ export default async function PropertyCostsPage(props0: { searchParams: Promise<
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/property-costs?property=${id}`} />}
       <section className="space-y-2">
         <h2 className="font-medium">Hợp đồng thuê</h2>
-        {leases.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có hợp đồng thuê (cơ sở sở hữu thì bỏ qua).</p> : (
+        {leases.length === 0 ? <p className={ui.empty}>Chưa có hợp đồng thuê (cơ sở sở hữu thì bỏ qua).</p> : (
           <ul className="divide-y divide-border rounded-lg border border-border text-sm">
             {leases.map((l) => (
               <li key={l.id} className="p-3">
@@ -73,7 +74,7 @@ export default async function PropertyCostsPage(props0: { searchParams: Promise<
             ))}
           </ul>
         )}
-        {canLease && <LeaseForm pid={pid} />}
+        {canLease && <AddSheet label="Thêm hợp đồng thuê"><LeaseForm pid={pid} /></AddSheet>}
       </section>
       <section className="space-y-2">
         <h2 className="font-medium">Trích trước tiền thuê theo tháng</h2>
@@ -83,10 +84,10 @@ export default async function PropertyCostsPage(props0: { searchParams: Promise<
           <select name="month" defaultValue={month} className={cn(ui.input, 'w-40')} aria-label="Tháng">
             {months.map((m) => <option key={m} value={m}>Tháng {fmtMonth(m)}</option>)}
           </select>
-          {canLease && preview && <AccrueButton pid={pid} month={month} disabled={!preview.monthEnded || pending === 0} />}
+          {canLease && preview && <AccrueButton pid={pid} month={month} blocked={!preview.monthEnded ? 'Tháng này chưa kết thúc nên chưa trích trước được, hiện chỉ xem trước.' : pending === 0 ? 'Tháng này không còn khoản tiền thuê nào cần trích trước.' : false} />}
           {preview && !preview.monthEnded && <span className="text-xs text-muted-foreground">Tháng chưa kết thúc, chỉ xem trước.</span>}
         </FilterForm>
-        {preview && (preview.leases.length === 0 ? <p className="text-sm text-muted-foreground">Không có hợp đồng nào tính tiền trong tháng này.</p> : (
+        {preview && (preview.leases.length === 0 ? <p className={ui.empty}>Không có hợp đồng nào tính tiền trong tháng này.</p> : (
           <table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Hợp đồng</th><th className="text-right">Ngày thuê</th><th className="text-right">Ngày miễn</th><th className="text-right">Tiền cố định</th><th className="text-right">% doanh thu</th><th className="text-right">Cộng</th><th>Trạng thái</th></tr></thead>
             <tbody>
@@ -130,7 +131,7 @@ export default async function PropertyCostsPage(props0: { searchParams: Promise<
             </ul>
           </div>
         )}
-        <ReadingForm pid={pid} />
+        <AddSheet label="Ghi chỉ số điện, nước"><ReadingForm pid={pid} /></AddSheet>
         {readings.length > 0 && (
           <table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th>Loại</th><th>Đồng hồ</th><th>Ngày</th><th className="text-right">Chỉ số</th><th className="text-right">Tiêu thụ</th><th className="text-right">Thành tiền</th></tr></thead>
@@ -141,7 +142,7 @@ export default async function PropertyCostsPage(props0: { searchParams: Promise<
       <section className="space-y-2">
         <h2 className="font-medium">Phân bổ chi phí nội bộ</h2>
         <p className="text-sm text-muted-foreground">Cơ sở này làm dịch vụ cho cơ sở chị em (giặt là, nước...): ghi chi phí cho cơ sở nhận, doanh thu cho cơ sở cung cấp. Báo cáo lãi lỗ toàn chuỗi tự loại trừ để không cộng hai lần.</p>
-        <InterCompanyForm props={mine.map((p) => ({ id: p.id, name: p.name }))} />
+        <AddSheet label="Ghi phân bổ nội bộ"><InterCompanyForm props={mine.map((p) => ({ id: p.id, name: p.name }))} /></AddSheet>
       </section>
     </div>
   );

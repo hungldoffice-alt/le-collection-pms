@@ -8,6 +8,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { LinkTabs } from '@/components/ui/link-tabs';
 import { CreateSpecForm, MapItemForm, SpecActions } from './client';
+import { ui } from '@/lib/ui';
 
 type Spec = {
   id: string; code: string; version: number; category: string; name: string; specText: string; attributes: { key: string; value: string }[]; approvedSuppliers: string | null;
@@ -57,9 +58,9 @@ export default async function BrandSpecsPage(props: { searchParams: Promise<{ ta
       {tab !== 'compliance' && (
         <div className={canEdit && tab === 'catalog' ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]' : ''}>
           <div className="space-y-4">
-            <nav aria-label="Chọn nhóm" className="flex flex-wrap gap-2 text-xs">
-              <Link className={!category ? 'font-semibold underline' : 'underline-offset-2 hover:underline'} href={base(tab)}>Tất cả</Link>
-              {BRAND_SPEC_CATEGORIES.map((c) => <Link key={c} className={category === c ? 'font-semibold underline' : 'underline-offset-2 hover:underline'} href={`${base(tab)}&category=${c}`}>{catLabel(c)}</Link>)}
+            <nav aria-label="Chọn nhóm" className="flex flex-wrap gap-2">
+              <Link aria-current={!category ? 'page' : undefined} className={ui.chip} href={base(tab)}>Tất cả</Link>
+              {BRAND_SPEC_CATEGORIES.map((c) => <Link key={c} aria-current={category === c ? 'page' : undefined} className={ui.chip} href={`${base(tab)}&category=${c}`}>{catLabel(c)}</Link>)}
             </nav>
             {byCat.length === 0 && <EmptyState title="Chưa có quy chuẩn nào" description={canEdit ? 'Thêm quy chuẩn ở khung bên phải.' : 'Quản trị hoặc tài khoản cấp chuỗi có quyền PC.SPEC thêm quy chuẩn.'} />}
             {byCat.map(([c, list]) => (
@@ -101,7 +102,7 @@ export default async function BrandSpecsPage(props: { searchParams: Promise<{ ta
         <div className="space-y-5">
           <section className="space-y-2">
             <h2 className="font-semibold">Mặt hàng kho thuộc danh mục</h2>
-            {comp.items.length === 0 ? <p className="text-sm text-muted-foreground">Chưa gắn mặt hàng nào với quy chuẩn hoặc nhóm quy chuẩn.</p> : (
+            {comp.items.length === 0 ? <p className={ui.empty}>Chưa gắn mặt hàng nào với quy chuẩn hoặc nhóm quy chuẩn.</p> : (
               <div className="overflow-x-auto rounded-xl border bg-card">
                 <table className="w-full text-sm">
                   <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Mặt hàng</th><th className="px-3 py-2">Nhóm</th><th className="px-3 py-2">Mã quy chuẩn</th><th className="px-3 py-2">Trạng thái</th></tr></thead>
@@ -121,7 +122,7 @@ export default async function BrandSpecsPage(props: { searchParams: Promise<{ ta
           </section>
           <section className="space-y-2">
             <h2 className="font-semibold">Yêu cầu mua lệch quy chuẩn 90 ngày gần nhất</h2>
-            {comp.offSpecLines.length === 0 ? <p className="text-sm text-muted-foreground">Không có dòng nào lệch quy chuẩn.</p> : (
+            {comp.offSpecLines.length === 0 ? <p className={ui.empty}>Không có dòng nào lệch quy chuẩn.</p> : (
               <div className="overflow-x-auto rounded-xl border bg-card">
                 <table className="w-full text-sm">
                   <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Yêu cầu</th><th className="px-3 py-2">Mặt hàng</th><th className="px-3 py-2 text-right">Số lượng</th><th className="px-3 py-2">Dự án</th><th className="px-3 py-2">Lý do, duyệt lệch</th></tr></thead>

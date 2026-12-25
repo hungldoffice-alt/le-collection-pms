@@ -1,3 +1,4 @@
+import { AdminCode } from '@/components/pms/access';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { api, ApiError } from '@/lib/server-api';
 import { WebsiteAdmin } from './client';
@@ -26,7 +27,7 @@ export default async function WebsitePage() {
       />
       {st.configured && st.siteUrl
         ? <WebsiteAdmin siteUrl={st.siteUrl} />
-        : <p className="max-w-2xl rounded-xl border p-5 text-sm">Chưa kết nối website. Quản trị hệ thống đặt WEBSITE_SSO_SECRET (giống nhau cho api và site) và WEBSITE_ADMIN_URL trong deploy/.env rồi khởi động lại.</p>}
+        : <p className="max-w-2xl rounded-xl border p-5 text-sm">Chưa kết nối website. Nhờ quản trị hệ thống khai địa chỉ trang quản trị website và khoá đăng nhập chung trong cấu hình máy chủ rồi khởi động lại.<AdminCode>WEBSITE_SSO_SECRET (giống nhau cho api và site), WEBSITE_ADMIN_URL trong deploy/.env</AdminCode></p>}
     </div>
   );
 }

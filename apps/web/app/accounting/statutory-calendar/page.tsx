@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { KIND } from '@/app/licenses/kinds';
 import { AckAlert, ObligationActions, ProfileForm, RunButton } from './client';
+import { ui } from '@/lib/ui';
 
 type StAlert = { id: string; stage: number; daysLeft: number; createdAt: string; ackAt: string | null; ackBy: string | null };
 type Obligation = {
@@ -122,7 +123,7 @@ export default async function StatutoryCalendarPage(props0: { searchParams: Prom
       <section className="space-y-2">
         <h2 className="font-semibold">Giấy phép bắt buộc sắp hết hạn</h2>
         <p className="text-sm text-muted-foreground">An ninh trật tự, PCCC, an toàn thực phẩm, công bố hợp quy nước đóng chai. Nhắc trước 60, 30, 15, 7, 3 ngày; gia hạn ở trang Giấy phép (cần số văn bản mới).</p>
-        {cal.permits.length === 0 ? <p className="text-sm text-muted-foreground">Không có giấy phép nào hết hạn trong khoảng này.</p> : (
+        {cal.permits.length === 0 ? <p className={ui.empty}>Không có giấy phép nào hết hạn trong khoảng này.</p> : (
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Cơ sở</th><th>Loại</th><th>Giấy phép</th><th>Hết hạn</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>

@@ -323,6 +323,8 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
               return;
             }
             const n = noticeOf(result);
+            // Ngăn thêm mới (AddSheet) nghe sự kiện này để tự đóng sau khi lưu xong
+            if ((n || wrote) && scope instanceof Element) scope.dispatchEvent(new CustomEvent('lc:action-ok', { bubbles: true }));
             if (n) {
               const u = n.undo && UNDO[n.undo.key] && (!n.undo.perm || canRef.current(n.undo.perm)) ? n.undo : undefined;
               const action = u ? { label: u.label ?? 'Hoàn tác', run: () => { void UNDO[u.key](...u.args); } } : undefined;

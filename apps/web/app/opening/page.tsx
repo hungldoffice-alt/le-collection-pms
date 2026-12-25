@@ -7,6 +7,7 @@ import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { HiringForm, HiringRemove, RampEditor, ReadinessAdd, ReadinessDone, ReadinessNa, ReadinessSign } from './client';
 import type { HiringView, RampView, ReadinessRow, ReadinessView } from './types';
+import { ui } from '@/lib/ui';
 
 const STATUS_LABEL: Record<ReadinessRow['status'], string> = { OPEN: 'Chưa xong', DONE: 'Chờ quản trị ký', SIGNED_OFF: 'Đã ký', NOT_APPLICABLE: 'Không áp dụng' };
 const STATUS_VARIANT = { OPEN: 'outline', DONE: 'warning', SIGNED_OFF: 'success', NOT_APPLICABLE: 'secondary' } as const;
@@ -120,7 +121,7 @@ export default async function OpeningPage(props0: { searchParams: Promise<{ p?: 
       {tab === 'hiring' && (!hiring ? <EmptyState title="Không đọc được kế hoạch tuyển dụng" /> : (
         <section className="space-y-3">
           {permAt('HR.PREOPENING', pid) && <HiringForm pid={pid} today={today} departments={hiring.rows.map((r) => r.department)} />}
-          {hiring.rows.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có kế hoạch tuyển dụng.</p> : (
+          {hiring.rows.length === 0 ? <p className={ui.empty}>Chưa có kế hoạch tuyển dụng.</p> : (
             <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
               <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Bộ phận</th><th>Cần trước</th><th className="text-right">Cần</th><th className="text-right">Đã nhận việc</th><th className="text-right">Còn thiếu</th><th>Tình trạng</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>

@@ -105,7 +105,7 @@ export function PrivacyRequests({ rows }: { rows: PrivacyRequestRow[] }) {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState('');
   const [pending, start] = useTransition();
-  if (!rows.length) return <p className="text-sm text-muted-foreground">Chưa có yêu cầu nào. Khi khách gửi yêu cầu xoá, xem dữ liệu hoặc rút đồng ý, tìm khách bên dưới và bấm "Ghi nhận yêu cầu".</p>;
+  if (!rows.length) return <p className={ui.empty}>Chưa có yêu cầu nào. Khi khách gửi yêu cầu xoá, xem dữ liệu hoặc rút đồng ý, tìm khách bên dưới và bấm "Ghi nhận yêu cầu".</p>;
   const resolve = (r: PrivacyRequestRow, done: boolean) => {
     const note = (notes[r.id] ?? '').trim();
     void (async () => {

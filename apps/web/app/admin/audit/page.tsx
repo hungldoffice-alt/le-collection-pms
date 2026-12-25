@@ -88,7 +88,7 @@ export default async function AuditPage(props0: { searchParams: Promise<SP> }) {
                     <time dateTime={r.at} className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">{fmt.format(new Date(r.at))}</time>
                   </div>
                   <details className="text-xs">
-                    <summary className="inline-flex min-h-8 cursor-pointer items-center text-muted-foreground hover:text-foreground">Chi tiết kỹ thuật{hidden ? ', nội dung chỉ quản trị xem được' : d.length > 0 ? `, ${d.length} trường thay đổi` : ''}</summary>
+                    <summary className="flex min-h-11 w-fit cursor-pointer items-center text-muted-foreground hover:text-foreground lg:min-h-8">Chi tiết kỹ thuật{hidden ? ', nội dung chỉ quản trị xem được' : d.length > 0 ? `, ${d.length} trường thay đổi` : ''}</summary>
                     <div className="mt-1 space-y-1 rounded-md bg-muted/50 p-2">
                       <p>Mã thao tác: <span className="font-mono">{r.action}</span></p>
                       <p>Đối tượng: <Link className="underline-offset-2 hover:underline" href={`/admin/audit?${qs({ entity: r.entity, entityId: r.entityId ?? '', page: '' })}`}>{entityLabel(r.entity)}{r.entityId ? <span className="font-mono"> {r.entityId}</span> : ''}</Link>{r.entityId && <span className="text-muted-foreground"> (bấm để xem mọi thao tác trên đối tượng này)</span>}</p>

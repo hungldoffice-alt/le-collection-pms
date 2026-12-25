@@ -118,6 +118,7 @@ export default async function ConfirmationPage(
         {plan && row('ratePlan', `${plan.code} · ${plan.name}`)}
       </dl>
 
+      <div className="overflow-x-auto print:overflow-visible">
       <table className="w-full print:leading-tight">
         <thead className="text-left text-xs text-muted-foreground">
           <tr>
@@ -143,6 +144,7 @@ export default async function ConfirmationPage(
           ))}
         </tbody>
       </table>
+      </div>
 
       {showRates ? (
         <div className="lc-print-keep ml-auto w-full max-w-sm space-y-1">

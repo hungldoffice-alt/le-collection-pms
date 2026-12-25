@@ -34,7 +34,7 @@ export default async function AutomationPage(props0: { searchParams: Promise<{ p
       {!data.enabled && <Alert variant="destructive" title="Đang tắt toàn hệ thống">Máy chủ đặt AUTOMATION_ENABLED=off: quy tắc không chạy cho tới khi bật lại.</Alert>}
       <section className="space-y-2">
         <h2 className="font-medium">Đang dùng ({active.length})</h2>
-        {active.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có quy tắc nào. Dựng quy tắc đầu tiên ở dưới.</p> : (
+        {active.length === 0 ? <p className={ui.empty}>Chưa có quy tắc nào. Dựng quy tắc đầu tiên ở dưới.</p> : (
           <ul className="space-y-2">
             {active.map((r) => (
               <li key={r.id} className="space-y-1 rounded-xl border bg-card p-3">
@@ -52,7 +52,7 @@ export default async function AutomationPage(props0: { searchParams: Promise<{ p
       <RuleBuilder key={pid} pid={pid} />
       <section className="space-y-2">
         <h2 className="font-medium">Lần chạy gần đây</h2>
-        {data.runs.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có lần chạy nào.</p> : (
+        {data.runs.length === 0 ? <p className={ui.empty}>Chưa có lần chạy nào.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-muted-foreground"><tr><th className="py-1">Lúc</th><th>Quy tắc</th><th>Kết quả</th></tr></thead>

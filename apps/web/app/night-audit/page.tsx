@@ -3,6 +3,7 @@ import { vnd, type AuditPreview, type NightAuditRow, type Property } from '@/lib
 import { api } from '@/lib/server-api';
 import { PropertyChips } from '@/components/pms/property';
 import { RunAuditButton } from './run-button';
+import { ui } from '@/lib/ui';
 
 const USALI_VI: Record<string, string> = { ROOMS: 'Phòng', FB: 'Ẩm thực', SPA: 'Spa', MINIBAR: 'Minibar', OOD: 'Dịch vụ khác', MISC: 'Thu nhập khác' };
 const vnDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -92,7 +93,7 @@ export default async function NightAuditPage(props: { searchParams: Promise<{ pr
               </div>
             ))}
           </div>
-          <table className="w-full max-w-3xl border-collapse text-sm">
+          <div className="overflow-x-auto"><table className="w-full max-w-3xl border-collapse text-sm">
             <thead>
               <tr className="bg-muted text-left">
                 <th className="p-2">Bộ phận (USALI)</th><th className="p-2 text-right">Doanh thu net</th><th className="p-2 text-right">Phí phục vụ</th><th className="p-2 text-right">VAT</th><th className="p-2 text-right">Tổng</th>
@@ -105,14 +106,14 @@ export default async function NightAuditPage(props: { searchParams: Promise<{ pr
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </section>
       )}
 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Lịch sử chốt ngày</h2>
-        {audits.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có.</p> : (
-          <table className="w-full max-w-3xl border-collapse text-sm">
+        {audits.length === 0 ? <p className={ui.empty}>Chưa có.</p> : (
+          <div className="overflow-x-auto"><table className="w-full max-w-3xl border-collapse text-sm">
             <thead><tr className="bg-muted text-left"><th className="p-2">Ngày</th><th className="p-2">Trạng thái</th><th className="p-2 text-right">Tổng phát sinh</th><th className="p-2">File MISA</th></tr></thead>
             <tbody>
               {audits.map((a) => (
@@ -124,7 +125,7 @@ export default async function NightAuditPage(props: { searchParams: Promise<{ pr
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
     </div>

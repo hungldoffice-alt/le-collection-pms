@@ -197,7 +197,7 @@ export default async function LinenParPage(
 
       <section className="space-y-2">
         <h2 className="font-semibold">Sổ luân chuyển gần đây</h2>
-        {moves.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có dòng luân chuyển nào.</p> : (
+        {moves.length === 0 ? <p className={ui.empty}>Chưa có dòng luân chuyển nào.</p> : (
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Lúc</th><th>Loại</th><th>Việc</th><th>Từ → đến</th><th className="text-right">Số</th><th className="pl-4">Ghi chú</th></tr></thead>
             <tbody>

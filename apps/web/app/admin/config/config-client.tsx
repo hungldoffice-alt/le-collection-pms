@@ -81,7 +81,7 @@ export function AddRoom({ propertyId, roomTypeId }: { propertyId: string; roomTy
   return (
     <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); go(() => createRoom(propertyId, { number: num.trim(), roomTypeId }), () => setNum('')); }}>
       <input aria-label="Số phòng mới" className={cn(ui.input, 'w-28')} value={num} onChange={(e) => setNum(e.target.value)} placeholder="Số phòng" maxLength={12} />
-      <button className={ui.small} disabled={pending || !/^[A-Za-z0-9-]{1,12}$/.test(num.trim())}>Thêm phòng</button>
+      <GuardButton className={ui.small} disabled={pending} missing={[!num.trim() && 'số phòng']} blocked={num.trim() && !/^[A-Za-z0-9-]{1,12}$/.test(num.trim()) && 'Số phòng chỉ gồm chữ, số, gạch nối, tối đa 12 ký tự.'}>Thêm phòng</GuardButton>
       {note}
     </form>
   );

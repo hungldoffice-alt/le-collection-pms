@@ -15,6 +15,7 @@ import { PROPERTY_COOKIE } from '@/lib/property-pages';
 import { dmy, vndShort } from '@/lib/format';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
+import { ui } from '@/lib/ui';
 
 /** Spa hôm nay (GET properties/:id/spa/today) */
 interface SpaToday { appointments: number; inProgress: number; rooms: number; utilizationPct: number; therapistsOnDuty: number; therapists: number }
@@ -174,7 +175,7 @@ export default async function Home() {
                   <div className="flex h-12 items-end">
                     <div className="h-px w-full bg-border" aria-hidden />
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">Chưa có dữ liệu 14 ngày tới</p>
+                  <p className={ui.empty}>Chưa có dữ liệu 14 ngày tới</p>
                 </Link>
               )}
               {d && !flat && (

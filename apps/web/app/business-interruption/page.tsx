@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
@@ -33,7 +34,7 @@ export default async function BusinessInterruptionPage(
   const evOpts = list.events.map((e) => ({ id: e.id, title: `${e.title} (${fmtDate(e.startDate)}–${fmtDate(e.endDate)})` }));
   return (
     <div className="max-w-6xl space-y-6">
-      <PageHeader title="Gián đoạn kinh doanh" description="Ghi lại bản tin bão, dừng tàu / chuyến bay, mất điện lưới từ nguồn chính thức (cơ quan phát, số hiệu, giờ). Quản lý khác người ghi xác minh rồi gắn vào sự kiện bất khả kháng. Báo cáo thiệt hại tự gom phí được miễn, doanh thu phòng mất, giảm giá gia hạn, cọc giữ và chi phí điện / nước / dầu tăng, tách phần đã có chứng cứ để gửi bảo hiểm." />
+      <PageHeader title="Gián đoạn kinh doanh" description="Ghi lại bản tin bão, dừng tàu / chuyến bay, mất điện lưới từ nguồn chính thức (cơ quan phát, số hiệu, giờ). Quản lý khác người ghi xác minh rồi gắn vào sự kiện bất khả kháng. Báo cáo thiệt hại tự gom phí được miễn, doanh thu phòng mất, giảm giá gia hạn, cọc giữ và chi phí điện / nước / dầu tăng, tách phần đã có chứng cứ để gửi bảo hiểm." add={canRecord ? <AddSheet variant="primary" label="Ghi bản tin"><AdvisoryForm pid={pid} events={evOpts} today={today} /></AddSheet> : undefined} />
       <MergedTabs me={me} group="disruption" active="/business-interruption" />
       <FilterForm className="flex items-center gap-2 text-sm">
         <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
@@ -41,7 +42,7 @@ export default async function BusinessInterruptionPage(
 
       <section className="space-y-2">
         <h2 className="font-medium">Bản tin</h2>
-        {list.advisories.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có bản tin nào ở cơ sở này.</p> : (
+        {list.advisories.length === 0 ? <p className={ui.empty}>Chưa có bản tin nào ở cơ sở này.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-muted-foreground"><tr><th className="py-1">Bản tin</th><th>Nguồn</th><th>Thời gian</th><th>Sự kiện</th><th>Ghi / xác minh</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
@@ -62,12 +63,6 @@ export default async function BusinessInterruptionPage(
         )}
       </section>
 
-      {canRecord && (
-        <section className="space-y-2">
-          <h2 className="font-medium">Ghi bản tin mới</h2>
-          <AdvisoryForm pid={pid} events={evOpts} today={today} />
-        </section>
-      )}
 
       {canReport && (
         <section className="space-y-3">

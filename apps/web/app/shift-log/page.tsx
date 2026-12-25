@@ -6,6 +6,7 @@ import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { hasPermAt } from '@/lib/perm';
 import { cn } from '@/lib/utils';
 import { NewEntry, ResolveForm } from './shift-log-client';
+import { ui } from '@/lib/ui';
 
 type Entry = { id: string; category: string; categoryLabel: string; priority: string; priorityLabel: string; needsAck: boolean; title: string; body: string | null; roomNumber: string | null; createdBy: string; createdAt: string; resolvedBy: string | null; resolvedAt: string | null; resolution: string | null; acks: { shiftId: string; username: string; ackedAt: string }[] };
 const ROLES = ['FRONT_OFFICE', 'HOUSEKEEPING', 'FNB', 'ACCOUNTANT', 'MANAGER'];
@@ -32,7 +33,7 @@ export default async function ShiftLogPage(
         <select name="category" aria-label="Phân loại" defaultValue={searchParams.category ?? ''} className="rounded-md border border-border bg-background px-2 py-1"><option value="">Mọi loại</option>{Object.entries(SHIFT_LOG_CATEGORY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
       </FilterForm>
       {canWrite && <NewEntry pid={pid} />}
-      {rows.length === 0 ? <p className="text-sm text-muted-foreground">Không có việc nào.</p> : (
+      {rows.length === 0 ? <p className={ui.empty}>Không có việc nào.</p> : (
         <ul className="space-y-2">
           {rows.map((e) => (
             <li key={e.id} className={cn('rounded-lg border bg-card p-3 text-sm', e.priority === 'URGENT' && !e.resolvedAt && 'border-destructive/60', e.priority === 'HIGH' && !e.resolvedAt && 'border-warning/60')}>

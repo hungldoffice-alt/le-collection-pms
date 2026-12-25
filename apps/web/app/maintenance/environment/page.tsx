@@ -120,7 +120,7 @@ export default async function EnvironmentPage(props0: { searchParams: Promise<{ 
           <h2 className="font-semibold">Nhật ký 31 ngày gần nhất</h2>
           <ExportButtons href={`/maintenance/environment/export?property=${pid}&month=${month}`} csv />
         </div>
-        {ov.logs.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có nhật ký.</p> : (
+        {ov.logs.length === 0 ? <p className={ui.empty}>Chưa có nhật ký.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Ngày</th><th>Trạm</th><th className="text-right">m³</th><th className="text-right">pH ra</th><th className="pl-4">Phòng thí nghiệm</th><th>Hoá chất</th><th>Vượt chuẩn</th><th>Người ghi</th><th><span className="sr-only">Thao tác</span></th></tr></thead>

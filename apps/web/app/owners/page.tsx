@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { FilterForm } from '@/components/pms/filter-form';
 import { fmtDate } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
@@ -35,7 +36,7 @@ export default async function OwnersPage(
   const href = (q: Record<string, string>) => `/owners?${new URLSearchParams({ property: pid, ...q })}`;
   return (
     <div className="max-w-5xl space-y-6">
-      <PageHeader title="Chủ sở hữu, quyết toán" description="Hợp đồng với chủ căn hộ / phòng gửi khai thác: phí quản lý, quỹ FF&E, đêm tự ở miễn phí, ngày cấm tự ở. Quyết toán tháng chỉ có số tổng hợp, không có thông tin khách." />
+      <PageHeader title="Chủ sở hữu, quyết toán" description="Hợp đồng với chủ căn hộ / phòng gửi khai thác: phí quản lý, quỹ FF&E, đêm tự ở miễn phí, ngày cấm tự ở. Quyết toán tháng chỉ có số tổng hợp, không có thông tin khách." add={<AddSheet variant="primary" label="Thêm hợp đồng"><OwnerContractForm pid={pid} /></AddSheet>} />
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/owners?property=${id}`} />}
       {contracts.length === 0 ? <p className="text-sm text-muted-foreground">Cơ sở này chưa có hợp đồng chủ sở hữu.</p> : (
         <ul className="divide-y divide-border rounded-lg border border-border text-sm">
@@ -88,10 +89,6 @@ export default async function OwnersPage(
           )}
         </section>
       )}
-      <section className="space-y-2 print:hidden">
-        <h2 className="font-medium">Thêm hợp đồng</h2>
-        <OwnerContractForm pid={pid} />
-      </section>
     </div>
   );
 }

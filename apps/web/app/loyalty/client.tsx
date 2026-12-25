@@ -47,7 +47,7 @@ export function MemberLookup() {
         <GuardButton className={ui.small} disabled={busy} missing={[phone.trim().length < 8 && 'số điện thoại (ít nhất 8 ký tự)']}>Tra ví</GuardButton>
       </form>
       {err && <p className="text-sm text-destructive">{err}</p>}
-      {rows && rows.length === 0 && <p className="text-sm text-muted-foreground">Không có khách nào với số này.</p>}
+      {rows && rows.length === 0 && <p className={ui.empty}>Không có khách nào với số này.</p>}
       {rows && rows.length > 0 && (
         <ul className="space-y-1 text-sm">
           {rows.map((r) => (

@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { FilterForm } from '@/components/pms/filter-form';
 import { fmtDateTime } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
@@ -82,7 +83,7 @@ export default async function FleetPage(
 
       <section className="space-y-2">
         <h2 className="font-medium">Theo xe</h2>
-        {rows.length === 0 ? <p className="text-sm text-muted-foreground">Chưa khai báo xe. Thêm xe ở trang Đưa đón.</p> : (
+        {rows.length === 0 ? <p className={ui.empty}>Chưa khai báo xe. Thêm xe ở trang Đưa đón.</p> : (
           <Table>
             <TableHeader><TableRow><TableHead>Xe</TableHead><TableHead className="text-right">Chuyến</TableHead><TableHead className="text-right">Km</TableHead><TableHead className="text-right">Km không có chuyến</TableHead><TableHead className="text-right">Lít / tiền</TableHead><TableHead className="text-right">L/100 km</TableHead><TableHead className="text-right">Công tơ cuối</TableHead>{canConfig && <TableHead>Định mức</TableHead>}</TableRow></TableHeader>
             <TableBody>
@@ -111,8 +112,8 @@ export default async function FleetPage(
 
       <section className="space-y-2">
         <h2 className="font-medium">Chuyến xe</h2>
-        {canTrip && vehicles.some((v) => v.isActive) && <TripForm pid={pid} vehicles={vehicles} routes={routes} lastOdometer={lastOdometer} />}
-        {trips.length === 0 ? <p className="text-sm text-muted-foreground">Không có chuyến trong khoảng ngày này.</p> : (
+        {canTrip && vehicles.some((v) => v.isActive) && <AddSheet label="Ghi chuyến xe"><TripForm pid={pid} vehicles={vehicles} routes={routes} lastOdometer={lastOdometer} /></AddSheet>}
+        {trips.length === 0 ? <p className={ui.empty}>Không có chuyến trong khoảng ngày này.</p> : (
           <ul className="divide-y divide-border rounded-lg border border-border text-sm">
             {trips.map((t) => (
               <li key={t.id} className={cn('flex flex-wrap items-center gap-2 p-3', t.voidedAt && 'text-muted-foreground line-through')}>
@@ -134,8 +135,8 @@ export default async function FleetPage(
 
       <section className="space-y-2">
         <h2 className="font-medium">Đổ nhiên liệu</h2>
-        {canFuel && vehicles.some((v) => v.isActive) && <FuelForm pid={pid} vehicles={vehicles} />}
-        {fuel.length === 0 ? <p className="text-sm text-muted-foreground">Không có lần đổ nhiên liệu trong khoảng ngày này.</p> : (
+        {canFuel && vehicles.some((v) => v.isActive) && <AddSheet label="Ghi lần đổ nhiên liệu"><FuelForm pid={pid} vehicles={vehicles} /></AddSheet>}
+        {fuel.length === 0 ? <p className={ui.empty}>Không có lần đổ nhiên liệu trong khoảng ngày này.</p> : (
           <ul className="divide-y divide-border rounded-lg border border-border text-sm">
             {fuel.map((f) => (
               <li key={f.id} className={cn('flex flex-wrap items-center gap-2 p-3', f.voidedAt && 'text-muted-foreground line-through')}>
@@ -155,10 +156,10 @@ export default async function FleetPage(
 
       <section className="space-y-2">
         <h2 className="font-medium">Tuyến chuẩn</h2>
-        {routes.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có tuyến. Đặt mã AIRPORT hoặc PIER để chuyến đưa đón tự đối chiếu theo nơi đón.</p> : (
+        {routes.length === 0 ? <p className={ui.empty}>Chưa có tuyến. Đặt mã AIRPORT hoặc PIER để chuyến đưa đón tự đối chiếu theo nơi đón.</p> : (
           <ul className="flex flex-wrap gap-2 text-sm">{routes.map((r) => <li key={r.id} className={cn('rounded-md border border-border px-2 py-1', !r.isActive && 'text-muted-foreground')}>{r.code} · {r.name} · {Number(r.expectedKm)} km{!r.isActive && ' (ngừng)'}</li>)}</ul>
         )}
-        {canConfig && <RouteForm pid={pid} />}
+        {canConfig && <AddSheet label="Thêm tuyến"><RouteForm pid={pid} /></AddSheet>}
         <p className="text-xs text-muted-foreground">Khoảng ngày tính theo giờ Việt Nam. Một chuyến dài quá {cfg?.maxTripKm ?? 400} km bị chặn để tránh gõ nhầm công tơ.</p>
       </section>
     </div>

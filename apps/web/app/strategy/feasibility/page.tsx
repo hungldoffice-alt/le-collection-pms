@@ -21,7 +21,7 @@ export default async function FeasibilityPage() {
       <PageHeader title="Mô phỏng mở cơ sở" description="Ước tính dòng tiền 36 tháng, công suất hoà vốn, thời gian thu hồi vốn và độ nhạy theo giá × công suất. Ô bỏ trống lấy số bình quân 12 tháng của các cơ sở đang chạy (theo số phòng). Đây là ước tính để cân nhắc, không phải số liệu kế toán." />
       <section className="space-y-1">
         <h2 className="font-medium">Số liệu chuẩn của chuỗi (12 tháng gần nhất)</h2>
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead className="text-left text-muted-foreground"><tr><th className="py-1">Cơ sở</th><th className="text-right">Phòng</th><th className="text-right">Công suất</th><th className="text-right">Giá bình quân</th><th className="text-right">DT khác / DT phòng</th><th className="text-right">Chi phí trực tiếp</th><th className="text-right">Cố định / phòng / tháng</th><th className="text-right">Điện nước / phòng-đêm</th></tr></thead>
           <tbody>
             {b.properties.map((p) => (
@@ -29,7 +29,7 @@ export default async function FeasibilityPage() {
             ))}
             <tr className="border-t border-border font-medium"><td className="py-1">Bình quân chuỗi</td><td /><td className="text-right tabular-nums">{pct(b.chain.occupancy)}</td><td className="text-right tabular-nums">{m(b.chain.adr)}</td><td className="text-right tabular-nums">{pct(b.chain.otherRevenuePct)}</td><td className="text-right tabular-nums">{pct(b.chain.directCostPct)}</td><td className="text-right tabular-nums">{m(b.chain.fixedPerRoomMonth)}</td><td /></tr>
           </tbody>
-        </table>
+        </table></div>
       </section>
       <FeasibilityForm />
     </div>

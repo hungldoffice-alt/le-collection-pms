@@ -3,6 +3,7 @@ import type { OrgDeptNode, OrgPerson, OrgStructure } from '@/lib/api';
 import { EmptyState } from '@/components/pms/layout';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { ui } from '@/lib/ui';
 
 /**
  * 14/12: sơ đồ tổ chức nhân sự. Khối văn phòng điều hành (tổng công ty) theo phòng ban;
@@ -40,7 +41,7 @@ export function OrgChart({ org }: { org: OrgStructure }) {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {p.departments.filter((d) => d.total > 0).map((d) => <DeptCard key={d.code} d={d} headLabel="Phụ trách bộ phận" />)}
           </div>
-          {p.departments.every((d) => d.total === 0) && <p className="text-sm text-muted-foreground">Chưa có nhân viên theo bộ phận.</p>}
+          {p.departments.every((d) => d.total === 0) && <p className={ui.empty}>Chưa có nhân viên theo bộ phận.</p>}
         </section>
       ))}
     </div>
@@ -56,7 +57,7 @@ function DeptCard({ d, headLabel }: { d: OrgDeptNode; headLabel: string }) {
       </div>
       <div>
         <div className="text-xs text-muted-foreground">{headLabel}</div>
-        {d.heads.length ? <People list={d.heads} strong /> : <p className="text-sm text-muted-foreground">Chưa có</p>}
+        {d.heads.length ? <People list={d.heads} strong /> : <p className={ui.empty}>Chưa có</p>}
       </div>
       {d.staff.length > 0 && (
         <div>

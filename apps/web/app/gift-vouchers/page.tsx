@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import Link from 'next/link';
 import { VOUCHER_KIND_LABEL } from '@lc/shared';
 import type { GiftVoucherList, Me, Property, VoucherBreakageReport } from '@/lib/api';
@@ -79,7 +80,7 @@ export default async function GiftVouchersPage(
           </div>
         </section>
         <aside className="space-y-4">
-          {has('POS.VOUCHER') && <SellForm propertyId={pid} outlets={outlets} />}
+          {has('POS.VOUCHER') && <AddSheet variant="primary" label="Bán phiếu quà tặng"><SellForm propertyId={pid} outlets={outlets} /></AddSheet>}
           <LookupBox propertyId={pid} />
         </aside>
       </div>

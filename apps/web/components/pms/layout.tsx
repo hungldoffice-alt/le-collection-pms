@@ -6,7 +6,7 @@ import { PageHelpButton } from './page-help';
  * Đầu trang: tiêu đề chữ có chân (font-display), mô tả ngắn, hành động phụ bên phải trên desktop.
  * Trên điện thoại hành động chính không đặt ở đây mà đặt trong <ActionBar> ở đáy màn hình (tầm ngón cái).
  */
-export function PageHeader({ title, description, actions, meta, className, mobileAction }: { title: string; description?: React.ReactNode; actions?: React.ReactNode; meta?: React.ReactNode; className?: string; /** Một nút gọn cạnh tiêu đề, chỉ hiện trên điện thoại */ mobileAction?: React.ReactNode }) {
+export function PageHeader({ title, description, actions, meta, className, mobileAction, add }: { title: string; description?: React.ReactNode; actions?: React.ReactNode; meta?: React.ReactNode; className?: string; /** Một nút gọn cạnh tiêu đề, chỉ hiện trên điện thoại */ mobileAction?: React.ReactNode; /** Nút thêm mới của trang (thường là <AddSheet>): hiện ở mọi cỡ màn hình, khác `actions` vốn ẩn trên điện thoại */ add?: React.ReactNode }) {
   return (
     <div className={cn('flex flex-wrap items-end justify-between gap-3', className)}>
       <div className={cn('min-w-0 space-y-1', mobileAction && 'flex-1 sm:flex-none')}>
@@ -17,7 +17,12 @@ export function PageHeader({ title, description, actions, meta, className, mobil
         </div>
         {description && <PageDescription>{description}</PageDescription>}
       </div>
-      {actions && <div className="hidden flex-wrap items-center gap-2 sm:flex">{actions}</div>}
+      {(actions || add) && (
+        <div className={cn('flex-wrap items-center gap-2', add ? 'flex' : 'hidden sm:flex')}>
+          {actions && <div className="hidden flex-wrap items-center gap-2 sm:flex">{actions}</div>}
+          {add}
+        </div>
+      )}
       {mobileAction && <div className="shrink-0 self-start sm:hidden">{mobileAction}</div>}
     </div>
   );

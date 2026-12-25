@@ -33,7 +33,7 @@ export function ServicesPanel({ resId, list, catalog, from, to, canBook, checked
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
       <h2 className="font-medium">Dịch vụ đặc biệt</h2>
-      {list.length === 0 ? <p className="text-sm text-muted-foreground">Chưa đặt dịch vụ nào.</p> : (
+      {list.length === 0 ? <p className={ui.empty}>Chưa đặt dịch vụ nào.</p> : (
         <ul className="divide-y text-sm">
           {list.map((x) => (
             <li key={x.id} className={cn('flex flex-wrap items-center justify-between gap-2 py-2', x.status === 'CANCELLED' && 'text-muted-foreground line-through')}>

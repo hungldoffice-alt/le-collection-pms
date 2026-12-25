@@ -9,6 +9,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { CloseYear, RetainedButton, VerifyYear } from './client';
+import { ui } from '@/lib/ui';
 
 type Carry = { propertyId: string | null; category: string; label: string; glAmount: string | null; subAmount: string | null };
 type Status = {
@@ -90,7 +91,7 @@ export default async function YearEndPage(props0: { searchParams: Promise<{ year
       <section className="space-y-2">
         <h2 className="font-semibold">Khoản chuyển sang năm sau</h2>
         <p className="text-sm text-muted-foreground">Số sổ cái tại ngày cuối năm đặt cạnh sổ chi tiết. Phải thu, phải trả lấy theo từng đối tượng; tiền cọc và điểm thưởng là sổ chi tiết để đối chiếu với các tài khoản nhận trước (3387, 3388); kho so với thẻ kho.</p>
-        {st.carryForward.length === 0 ? <p className="text-sm text-muted-foreground">Không có số dư nào chuyển sang.</p> : (
+        {st.carryForward.length === 0 ? <p className={ui.empty}>Không có số dư nào chuyển sang.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Cơ sở</th><th>Khoản</th><th className="text-right">Sổ cái</th><th className="text-right">Sổ chi tiết</th><th className="text-right">Chênh lệch</th></tr></thead>

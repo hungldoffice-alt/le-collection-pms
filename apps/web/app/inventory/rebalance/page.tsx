@@ -95,7 +95,7 @@ export default async function RebalancePage(props0: { searchParams: Promise<{ pr
           <h2 className="font-semibold">Đề xuất chuyển hàng</h2>
           <nav className="flex gap-1 text-sm" aria-label="Lọc trạng thái">{[tab('PROPOSED', 'Chờ xác nhận'), tab('ACCEPTED', 'Đã chuyển'), tab('DECLINED', 'Bị từ chối'), tab('CANCELLED', 'Đã huỷ'), tab('ALL', 'Tất cả')]}</nav>
         </div>
-        {list.length === 0 ? <p className="text-sm text-muted-foreground">Không có đề xuất nào.</p> : (
+        {list.length === 0 ? <p className={ui.empty}>Không có đề xuất nào.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mã</th><th>Mặt hàng</th><th className="text-right">Số lượng</th><th className="pl-4">Chiều</th><th>Trạng thái</th><th><span className="sr-only">Thao tác</span></th></tr></thead>

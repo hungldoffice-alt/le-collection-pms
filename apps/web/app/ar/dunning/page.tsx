@@ -7,6 +7,7 @@ import { money } from '@/lib/format';
 import { hasPermAt } from '@/lib/perm';
 import { api } from '@/lib/server-api';
 import { OverrideForm, RunDunning } from './dunning-client';
+import { ui } from '@/lib/ui';
 
 type Bk = Record<AgingBucket | 'total', string>;
 type Aging = { asOf: string; buckets: AgingBucket[]; rows: ({ entity: string; propertyId: string; property: string; agentCode: string; agent: string } & Bk)[]; byEntity: ({ entity: string; taxCode: string } & Bk)[]; byProperty: ({ propertyId: string; property: string; entity: string } & Bk)[]; total: Bk };
@@ -58,7 +59,7 @@ export default async function DunningPage() {
 
       <section className="space-y-2">
         <h2 className="font-medium">Khoá tín dụng và lịch sử nhắc nợ</h2>
-        {holds.agents.length === 0 ? <p className="text-sm text-muted-foreground">Không có đối tác còn nợ.</p> : (
+        {holds.agents.length === 0 ? <p className={ui.empty}>Không có đối tác còn nợ.</p> : (
           <ul className="space-y-2">
             {holds.agents.map((a) => (
               <li key={a.id} className={`rounded-lg border bg-card p-3 text-sm ${a.onHold && !a.override ? 'border-destructive/60' : ''}`}>

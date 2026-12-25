@@ -14,7 +14,7 @@ export function TherapistRow({ t }: { t: { id: string; name: string; gender: str
     <tr className="border-t border-border">
       <td className="py-1">{t.name}{t.gender ? ` (${t.gender === 'F' ? 'nữ' : 'nam'})` : ''}</td>
       <td><input className={cn(ui.input, 'w-24')} inputMode="decimal" value={pctV} onChange={(e) => setPct(e.target.value)} aria-label="Hoa hồng %" /></td>
-      <td><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} aria-label="Đang làm" /></td>
+      <td><label className="inline-flex size-11 cursor-pointer items-center"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} aria-label="Đang làm" /></label></td>
       <td className="space-x-2">
         <button className={ui.small} disabled={busy} onClick={() => start(async () => { setOk(false); const r = await updateTherapist(t.id, { commissionBp: Math.round(Number(pctV.replace(',', '.') || 0) * 100), isActive: active }); setErr(r.error); setOk(!r.error); })}>Lưu</button>
         {ok && <span className="text-xs text-success">Đã lưu</span>}

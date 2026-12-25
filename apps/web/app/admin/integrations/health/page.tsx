@@ -7,6 +7,7 @@ import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { CheckButton, ResyncButton } from './client';
+import { ui } from '@/lib/ui';
 
 type Status = 'OK' | 'DEGRADED' | 'DOWN' | 'NOT_CONFIGURED';
 type Connector = { connector: string; label: string; status: Status; statusLabel: string; configured: boolean; lastSuccessAt: string | null; lagMinutes: number | null; pending: number; ok24h: number; failed24h: number; failureRatePct: number | null; note: string | null; resyncable: boolean };
@@ -93,7 +94,7 @@ export default async function IntegrationHealthPage() {
 
       <section className="space-y-2">
         <h2 className="font-semibold">Sự cố {open.length > 0 && <Badge variant="destructive">{open.length} đang mở</Badge>}</h2>
-        {d.incidents.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có sự cố nào.</p> : (
+        {d.incidents.length === 0 ? <p className={ui.empty}>Chưa có sự cố nào.</p> : (
           <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Kết nối</th><th>Nặng nhất</th><th>Bắt đầu</th><th>Thấy lần cuối</th><th>Báo quản trị</th><th>Kết thúc</th></tr></thead>
             <tbody>
@@ -114,7 +115,7 @@ export default async function IntegrationHealthPage() {
 
       <section className="space-y-2">
         <h2 className="font-semibold">Lần chạy lại hàng đợi</h2>
-        {d.runs.length === 0 ? <p className="text-sm text-muted-foreground">Chưa chạy lại lần nào.</p> : (
+        {d.runs.length === 0 ? <p className={ui.empty}>Chưa chạy lại lần nào.</p> : (
           <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Lúc</th><th>Kết nối</th><th>Ai chạy</th><th className="text-right">Trễ lúc chạy</th><th className="whitespace-nowrap px-3 text-right">Thử / được / lỗi</th><th className="px-3">Lỗi</th></tr></thead>
             <tbody>

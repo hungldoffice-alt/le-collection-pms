@@ -2,6 +2,7 @@ import { fmtDateTime } from '@lc/shared';
 import type { Me } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
+import { ui } from '@/lib/ui';
 
 type Summary = {
   engines: { engine: string; registered: boolean; enabled: boolean; sinceStart: { matched: number; mismatched: number; errors: number; skipped: number } | null; storedDiffs: number; lastDiffAt: string | null }[];
@@ -33,7 +34,7 @@ export default async function ShadowRunsPage() {
             ))}
           </tbody>
         </table>
-      ) : <p className="text-sm text-muted-foreground">Chưa có bộ tính mới nào được đăng ký chạy song song.</p>}
+      ) : <p className={ui.empty}>Chưa có bộ tính mới nào được đăng ký chạy song song.</p>}
       {s.recent.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-medium">Chênh lệch gần đây</h2>

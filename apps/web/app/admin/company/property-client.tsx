@@ -25,7 +25,7 @@ export function PropertyDialog({ p }: { p: PropertySettings }) {
       <DialogTrigger className={ui.small}>Sửa</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{p.id}</DialogTitle>
+          <DialogTitle>{p.name}</DialogTitle>
           <DialogDescription>Phí phục vụ và thuế mặc định chỉ áp dụng cho các khoản ghi từ bây giờ, không đổi các khoản đã ghi.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 text-sm sm:grid-cols-2">

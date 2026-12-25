@@ -69,7 +69,7 @@ export default async function EnergyPage(
               </tbody>
             </table>
           </div>
-        ) : <p className="text-sm text-muted-foreground">Không có mẻ nào chạy giờ cao điểm trong khoảng này.</p>}
+        ) : <p className={ui.empty}>Không có mẻ nào chạy giờ cao điểm trong khoảng này.</p>}
       </section>
       <p className="text-xs text-muted-foreground">Theo dõi để dời mẻ giặt, đóng chai sang giờ thấp điểm. Giá từng biểu theo hoá đơn điện lực; hệ thống không tự tính tiền điện từ khung giờ.</p>
     </div>

@@ -41,7 +41,7 @@ export default async function MetaSearchPage(props0: { searchParams: Promise<{ f
       </FilterForm>
       <section className="space-y-2">
         <h2 className="font-medium">Hiệu quả theo kênh</h2>
-        {rep.rows.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có đặt phòng, chi phí hay cài đặt meta-search trong kỳ.</p> : (
+        {rep.rows.length === 0 ? <p className={ui.empty}>Chưa có đặt phòng, chi phí hay cài đặt meta-search trong kỳ.</p> : (
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Cơ sở</th><th>Kênh</th><th className="text-right">Lượt bấm</th><th className="text-right">Đặt phòng</th><th className="text-right">Đêm phòng</th><th className="text-right">Doanh thu phòng</th><th className="text-right">Chi phí</th><th className="text-right">Chi phí / doanh thu</th><th className="text-right">Chi phí / đặt phòng</th><th className="text-right">Tỷ lệ đặt</th></tr></thead>
             <tbody>

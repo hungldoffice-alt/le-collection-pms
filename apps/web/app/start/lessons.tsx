@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { Track } from '@/lib/getting-started';
 import { cn } from '@/lib/utils';
+import { ui } from '@/lib/ui';
 
 /** Danh sách bài theo nhóm; "đã học" lưu trên trình duyệt (localStorage) theo từng tài khoản. */
 export function StartLessons({ userKey, tracks, demo }: { userKey: string; tracks: Track[]; demo: boolean }) {
@@ -51,7 +52,7 @@ export function StartLessons({ userKey, tracks, demo }: { userKey: string; track
                         <ol className="list-decimal space-y-0.5 pl-5 text-sm">
                           {l.steps.map((s, i) => <li key={i}>{s}</li>)}
                         </ol>
-                        {l.href && <Link href={l.href} className="inline-block pt-1 text-sm font-medium text-primary underline-offset-4 hover:underline">Mở màn hình để làm thử</Link>}
+                        {l.href && <Link href={l.href} className={cn(ui.link, '-ml-2')}>Mở màn hình để làm thử</Link>}
                       </div>
                     </li>
                   );

@@ -6,6 +6,7 @@ import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
 import { cn } from '@/lib/utils';
 import { ForecastLive } from './live';
+import { ui } from '@/lib/ui';
 
 type Covers = { rooms: number; adults: number; children: number };
 type Breakdown = Covers & { inHouse: Covers; arrivals: Covers; byMealPlan: Record<string, Covers>; byNationality: (Covers & { code: string | null; label: string })[] };
@@ -102,7 +103,7 @@ export default async function BreakfastForecastPage(props0: { searchParams: Prom
 
       <section className="space-y-2">
         <h2 className="font-semibold">Dự báo so với thực tế</h2>
-        {history.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có dự báo nào đã gửi.</p> : (
+        {history.length === 0 ? <p className={ui.empty}>Chưa có dự báo nào đã gửi.</p> : (
           <table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Sáng</th><th className="text-right">Dự báo</th><th className="text-right">Đã soát</th><th className="text-right">Suất thêm</th><th className="text-right">Tỷ lệ</th><th>Gửi lần</th></tr></thead>
             <tbody>

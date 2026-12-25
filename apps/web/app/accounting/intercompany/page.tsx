@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { FilterForm } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
@@ -53,7 +54,7 @@ export default async function IntercompanyPage(
 
       <section className="space-y-2">
         <h2 className="font-medium">Giá nội bộ</h2>
-        {rates.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có giá nội bộ. Thêm giá trước khi lập hoá đơn.</p> : (
+        {rates.length === 0 ? <p className={ui.empty}>Chưa có giá nội bộ. Thêm giá trước khi lập hoá đơn.</p> : (
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Cơ sở cung cấp</th><th>Dịch vụ</th><th className="text-right">Đơn giá</th><th>Bộ phận bên nhận</th><th>Hiệu lực từ</th><th>Người nhập</th></tr></thead>
             <tbody>
@@ -70,7 +71,7 @@ export default async function IntercompanyPage(
             </tbody>
           </table>
         )}
-        <RateForm props={opts} linen={linen.filter((l) => l.isActive)} today={today} />
+        <AddSheet label="Thêm đơn giá nội bộ"><RateForm props={opts} linen={linen.filter((l) => l.isActive)} today={today} /></AddSheet>
       </section>
 
       <section className="space-y-2">
@@ -80,7 +81,7 @@ export default async function IntercompanyPage(
 
       <section className="space-y-2">
         <h2 className="font-medium">Hoá đơn nội bộ</h2>
-        {invoices.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có hoá đơn nội bộ.</p> : (
+        {invoices.length === 0 ? <p className={ui.empty}>Chưa có hoá đơn nội bộ.</p> : (
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Số</th><th>Cung cấp → Nhận</th><th>Kỳ</th><th className="text-right">Tổng</th><th>Trạng thái</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>

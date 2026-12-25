@@ -6,6 +6,7 @@ import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { hasPermAt } from '@/lib/perm';
 import { cn } from '@/lib/utils';
 import { AckHr, BudgetCell, NewBudget, ScanButton } from './headcount-client';
+import { ui } from '@/lib/ui';
 
 type Row = { department: string; approved: number | null; active: number; over: number; updatedBy: string | null };
 type Alert = { id: string; kind: string; title: string; department: string | null; createdAt: string; ackAt: string | null; ackBy: string | null };
@@ -53,7 +54,7 @@ export default async function HeadcountPage(props0: { searchParams: Promise<{ p?
           {edit && <ScanButton pid={pid} />}
           <a className="text-sm text-primary underline-offset-2 hover:underline" href={`/hr/headcount?property=${pid}${searchParams.all ? '' : '&all=1'}`}>{searchParams.all ? 'Chỉ chưa xử lý' : 'Xem tất cả'}</a>
         </div>
-        {alerts.length === 0 ? <p className="text-sm text-muted-foreground">Không có cảnh báo.</p> : (
+        {alerts.length === 0 ? <p className={ui.empty}>Không có cảnh báo.</p> : (
           <ul className="space-y-1 text-sm">
             {alerts.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center gap-2 border-t border-border py-1">

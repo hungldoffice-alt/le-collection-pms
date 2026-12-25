@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { freeRooms } from '../../sales/actions';
 import { addItem, addSession, bookFromBlock, cancelSession, completeTask, deleteItem, issueBeo, setMilestones, postCharges, setBlock, setEventBilling, setEventStatus, setReservationBilling } from '../actions';
 import { type DepositMilestone, type EventTask, MILESTONE_LABEL, type BeoCategory, type BillingRoute, type EventStatus, type FunctionSpace, type Setup, BILLING_HINT, BILLING_LABEL, CATEGORY_LABEL, SETUP_LABEL, STATUS_ACTION } from '../types';
+import { ui } from '@/lib/ui';
 
 type R = { error?: string };
 /** Chạy một thao tác máy chủ, hiện lỗi tại chỗ, làm mới trang khi xong */
@@ -240,7 +241,7 @@ export function BookFromBlock({ eventId, propertyId, checkIn, types }: { eventId
             ) : rooms.length ? (
               <NativeSelect id="bk-room" value={f.roomId} onChange={(e) => setF({ ...f, roomId: e.target.value })}>{rooms.map((r) => <option key={r.id} value={r.id}>{r.number} ({r.type})</option>)}</NativeSelect>
             ) : (
-              <p className="text-sm text-muted-foreground">Không còn phòng trống thuộc các hạng trong khối.</p>
+              <p className={ui.empty}>Không còn phòng trống thuộc các hạng trong khối.</p>
             )}
           </Field>
         </div>
@@ -336,7 +337,7 @@ export function MilestonesCard({ eventId, items, canEdit, endDate }: { eventId: 
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">Chưa có mốc cọc. Thêm các mốc (ký hợp đồng, 30 ngày trước sự kiện…) để theo dõi tiền thu trên folio tổng.</p>
+            <p className={ui.empty}>Chưa có mốc cọc. Thêm các mốc (ký hợp đồng, 30 ngày trước sự kiện…) để theo dõi tiền thu trên folio tổng.</p>
           )
         ) : (
           <div className="space-y-2">

@@ -1,9 +1,11 @@
+import { AdminCode } from '@/components/pms/access';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import { fmtDate } from '@lc/shared';
 import { EmptyState, Money, PageHeader, Stat } from '@/components/pms/layout';
 import { Badge } from '@/components/ui/badge';
 import { api, ApiError } from '@/lib/server-api';
+import { ui } from '@/lib/ui';
 
 interface Flag { metric: 'DSO' | 'DIO' | 'DPO' | 'CCC'; level: 'WARN' | 'HIGH'; message: string }
 interface Month { month: string; dso: number | null; dio: number | null; dpo: number | null; ccc: number | null; arAvg: string; invAvg: string; apAvg: string; revenue: string; cogs: string; purchases: string; arClose: string; invClose: string; apClose: string; partial: boolean; flags: Flag[] }
@@ -83,7 +85,7 @@ export default async function WorkingCapitalPage(props: { searchParams: Promise<
       )}
       <section className="space-y-2">
         <h2 className="font-medium">Điểm nghẽn tháng gần nhất</h2>
-        {v.bottlenecks.length === 0 ? <p className="text-sm text-muted-foreground">Không có chỉ số nào vượt ngưỡng hoặc tăng đột biến.</p> : (
+        {v.bottlenecks.length === 0 ? <p className={ui.empty}>Không có chỉ số nào vượt ngưỡng hoặc tăng đột biến.</p> : (
           <ul className="space-y-1 text-sm">
             {v.bottlenecks.map((b, i) => <li key={i} className="flex flex-wrap items-center gap-2"><Badge variant={b.level === 'HIGH' ? 'destructive' : 'warning'}>{b.metric}</Badge><span>{b.entity}, {mm(b.month)}: {b.message}</span></li>)}
           </ul>
@@ -101,7 +103,7 @@ export default async function WorkingCapitalPage(props: { searchParams: Promise<
           <Table b={e} />
         </section>
       ))}
-      <p className="text-xs text-muted-foreground">Cảnh báo cao khi vượt ngưỡng; cảnh báo khi tăng hơn {t.jumpPct}% (và ít nhất 3 ngày) so với bình quân 3 tháng trước; DPO thấp nghĩa là đang trả nhà cung cấp sớm hơn hạn. Ngưỡng đặt trong cấu hình máy chủ (WC_DSO_MAX_DAYS, WC_DIO_MAX_DAYS, WC_DPO_MIN_DAYS, WC_CCC_MAX_DAYS, WC_JUMP_PCT). Cả chuỗi là cộng các pháp nhân, chưa loại trừ công nợ nội bộ giữa các pháp nhân.</p>
+      <p className="text-xs text-muted-foreground">Cảnh báo cao khi vượt ngưỡng; cảnh báo khi tăng hơn {t.jumpPct}% (và ít nhất 3 ngày) so với bình quân 3 tháng trước; DPO thấp nghĩa là đang trả nhà cung cấp sớm hơn hạn. Ngưỡng do quản trị hệ thống đặt trong cấu hình máy chủ.<AdminCode>WC_DSO_MAX_DAYS, WC_DIO_MAX_DAYS, WC_DPO_MIN_DAYS, WC_CCC_MAX_DAYS, WC_JUMP_PCT</AdminCode> Cả chuỗi là cộng các pháp nhân, chưa loại trừ công nợ nội bộ giữa các pháp nhân.</p>
     </div>
   );
 }

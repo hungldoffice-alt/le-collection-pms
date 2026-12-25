@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { addDays, fmtDate, fmtDateTime } from '@lc/shared';
 import Link from 'next/link';
 import { EmptyState, PageHeader, Stat } from '@/components/pms/layout';
@@ -9,6 +10,7 @@ import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { CloseRecall, RecallButton, RecallLineForm, TreatmentLogForm } from './client';
 import type { LotHit, Recall, TreatmentLimits, TreatmentLog, Trace } from './types';
+import { ui } from '@/lib/ui';
 
 type Batch = { id: string; batchNo: string; plant: string; product: string; runDate: string; unit: string; outputQty: string; dispatchedQty: number; qcStatus: string | null };
 const TABS = [
@@ -62,8 +64,8 @@ export default async function WaterTracePage(
 
       {tab.key === 'logs' && logs && (
         <section className="space-y-3">
-          {canLog && <TreatmentLogForm pid={pid} today={today} limits={logs.limits} operator={me.fullName || me.username} />}
-          {logs.rows.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có nhật ký trong 30 ngày qua. Lô chạy vào ngày không có nhật ký đạt sẽ không kết luận đạt được.</p> : (
+          {canLog && <AddSheet label="Ghi nhật ký xử lý nước"><TreatmentLogForm pid={pid} today={today} limits={logs.limits} operator={me.fullName || me.username} /></AddSheet>}
+          {logs.rows.length === 0 ? <p className={ui.empty}>Chưa có nhật ký trong 30 ngày qua. Lô chạy vào ngày không có nhật ký đạt sẽ không kết luận đạt được.</p> : (
             <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
               <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Ngày</th><th>Ca</th><th>Người vận hành</th><th className="text-right">TDS cấp</th><th className="text-right">TDS sau RO</th><th className="text-right">Áp RO</th><th>UV</th><th className="text-right">Ozone</th><th>Kết quả</th></tr></thead>
               <tbody>
@@ -149,7 +151,7 @@ export default async function WaterTracePage(
           )}
           <div>
             <h2 className="mb-1 font-medium">Lô nước 90 ngày gần đây</h2>
-            {water.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có lô nước nào.</p> : (
+            {water.length === 0 ? <p className={ui.empty}>Chưa có lô nước nào.</p> : (
               <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Số lô</th><th>Ngày chạy</th><th>Sản phẩm</th><th className="text-right">Thành phẩm</th><th className="text-right">Đã giao</th><th>Kiểm nghiệm</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
                 <tbody>
@@ -171,7 +173,7 @@ export default async function WaterTracePage(
 
       {tab.key === 'recalls' && (
         <section className="space-y-3">
-          {recalls.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có đợt thu hồi nào liên quan cơ sở này.</p> : recalls.map((r) => {
+          {recalls.length === 0 ? <p className={ui.empty}>Chưa có đợt thu hồi nào liên quan cơ sở này.</p> : recalls.map((r) => {
             const plantEdit = r.isPlant && canRecall;
             return (
               <div key={r.id} className="space-y-2 rounded-lg border border-border p-3 text-sm">

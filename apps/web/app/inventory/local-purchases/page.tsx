@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
@@ -56,11 +57,11 @@ export default async function LocalPurchasesPage(
           <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className={cn(ui.input, 'w-56')}>{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
         </FilterForm>
       )}
-      {canRecord && <LocalPurchaseForm key={pid} pid={pid} warehouses={warehouses.filter((w) => w.isActive)} items={items.filter((i) => i.isActive)} businessDate={bd} threshold={list.threshold} />}
+      {canRecord && <AddSheet variant="primary" label="Ghi lần mua mới"><LocalPurchaseForm key={pid} pid={pid} warehouses={warehouses.filter((w) => w.isActive)} items={items.filter((i) => i.isActive)} businessDate={bd} threshold={list.threshold} /></AddSheet>}
 
       <section className="space-y-2">
         <h2 className="font-medium">Các lần mua {fmtDate(list.from)} – {fmtDate(list.to)}</h2>
-        {list.rows.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có lần mua nào.</p> : (
+        {list.rows.length === 0 ? <p className={ui.empty}>Chưa có lần mua nào.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-muted-foreground"><tr><th className="py-1 pr-3">Số phiếu</th><th className="pr-3">Người bán</th><th className="pr-3">Hàng</th><th className="pr-3 text-right">Tiền (đ)</th><th className="pr-3">Chứng từ trả tiền</th><th className="pr-3">Ảnh</th><th><span className="sr-only">Thao tác</span></th></tr></thead>

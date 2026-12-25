@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { FilterForm } from '@/components/pms/filter-form';
 import { addDays, fmtDate } from '@lc/shared';
 import type { Me, Property } from '@/lib/api';
@@ -51,7 +52,7 @@ export default async function TransfersPage(
       <PageHeader
         title="Đưa đón"
         description="Lịch đón, tiễn sân bay / bến tàu theo đặt phòng. Hệ thống chặn xếp một xe hoặc một tài xế cho hai chuyến trùng giờ và xếp quá số chỗ, số hành lý của xe. Hoàn tất chuyến thì nhập công tơ mét đầu và cuối."
-        actions={<a className={ui.small} href={`/transfers/fleet?property=${pid}`}>Đội xe, nhiên liệu</a>}
+        actions={<a className={ui.small} href={`/transfers/fleet?property=${pid}`}>Đội xe, nhiên liệu</a>} add={canEdit && <AddSheet variant="primary" label="Lập chuyến"><NewTransferForm pid={pid} today={today} vehicles={vehicles} drivers={drivers} canComp={canComp} /></AddSheet>}
       />
       {mine.length > 1 && <PropertyChips items={mine} active={pid} href={(id) => `/transfers?property=${id}`} />}
       <FilterForm className="flex flex-wrap items-end gap-2">
@@ -59,7 +60,7 @@ export default async function TransfersPage(
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">Từ ngày<DateInput name="from" defaultValue={from} className={cn(ui.input, 'w-40')} /></label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">Đến ngày<DateInput name="to" defaultValue={to} className={cn(ui.input, 'w-40')} /></label>
       </FilterForm>
-      {jobs.length === 0 ? <p className="text-sm text-muted-foreground">Không có chuyến trong khoảng ngày này.</p> : days.map((d) => (
+      {jobs.length === 0 ? <p className={ui.empty}>Không có chuyến trong khoảng ngày này.</p> : days.map((d) => (
         <section key={d} className="space-y-2">
           <h2 className="font-medium">{fmtDate(d)}</h2>
           <ul className="divide-y divide-border rounded-lg border border-border text-sm">
@@ -84,18 +85,12 @@ export default async function TransfersPage(
           </ul>
         </section>
       ))}
-      {canEdit && (
-        <section className="space-y-2">
-          <h2 className="font-medium">Lập chuyến mới</h2>
-          <NewTransferForm pid={pid} today={today} vehicles={vehicles} drivers={drivers} canComp={canComp} />
-        </section>
-      )}
       <section className="space-y-2">
         <h2 className="font-medium">Xe</h2>
-        {vehicles.length === 0 ? <p className="text-sm text-muted-foreground">Chưa khai báo xe.</p> : (
+        {vehicles.length === 0 ? <p className={ui.empty}>Chưa khai báo xe.</p> : (
           <ul className="flex flex-wrap gap-2 text-sm">{vehicles.map((x) => <li key={x.id} className="rounded-md border border-border px-2 py-1">{x.code} · {x.name}{x.plate ? ` · ${x.plate}` : ''} · {x.seats} chỗ{x.luggage ? `, ${x.luggage} kiện` : ''}{x.fuelBaselineL100 ? ` · ${x.fuelBaselineL100} L/100 km` : ''}{x.trackOdometer === false ? ' · không ghi công tơ' : ''}{!x.isActive && ' (ngừng)'}</li>)}</ul>
         )}
-        {canConfig && <VehicleForm pid={pid} />}
+        {canConfig && <AddSheet label="Thêm xe"><VehicleForm pid={pid} /></AddSheet>}
       </section>
     </div>
   );

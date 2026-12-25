@@ -1,3 +1,4 @@
+import { MonthInput } from '@/components/pms/month-input';
 import { FilterForm } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { vnd, type Employee, type Me, type Property, type ScGrade, type ScPeriod, type ScPeriodRow } from '@/lib/api';
@@ -144,7 +145,7 @@ async function TipsTab({ pid, month, canTip, canWeights }: { pid: string; month?
           <FilterForm className="flex items-center gap-2 text-sm">
             <input type="hidden" name="property" value={pid} />
             <input type="hidden" name="tab" value="tips" />
-            <input type="month" name="month" defaultValue={list.month} className={cn(ui.input, 'w-40')} aria-label="Tháng" />
+            <MonthInput name="month" required defaultValue={list.month} aria-label="Tháng" />
           </FilterForm>
         </div>
         <p className="text-sm text-muted-foreground">Tip khách trả qua thẻ, VietQR, chuyển khoản vào tài khoản công ty là tiền thu hộ nhân viên: ghi Nợ 1121 / Có 3388 ngày kinh doanh, không vào doanh thu, không xuất hoá đơn. Cuối tháng chia cùng kỳ phí phục vụ (Nợ 3388 / Có 334), cộng vào thu nhập chịu thuế TNCN trên bảng lương. Tip đã ghi trên lịch hẹn spa là tip riêng của kỹ thuật viên (bảng kê spa), không ghi lại ở đây để khỏi trùng.</p>

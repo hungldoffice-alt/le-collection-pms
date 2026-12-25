@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import { DEPARTMENTS, fmtDate, fmtDateTime } from '@lc/shared';
@@ -6,6 +7,7 @@ import type { Property } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { Preview, RetireButton, RuleForm } from './tax-client';
+import { ui } from '@/lib/ui';
 
 type Rule = { id: string; propertyId: string | null; department: string; effectiveFrom: string; describe: string; note: string; createdBy: string; retiredAt: string | null; retiredBy: string | null; lines: number };
 const NO_RULE = ['FX_GAIN_LOSS', 'GIFT_VOUCHER'];
@@ -30,11 +32,10 @@ export default async function TaxRulesPage() {
       <Link href="/accounting" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground lg:min-h-0"><ChevronLeft className="size-4" /> Kế toán</Link>
       <PageHeader
         title="Quy tắc thuế bộ phận"
-        description="Bộ phận không có quy tắc thì tính như cũ: phí phục vụ theo cơ sở, VAT theo bộ phận. Thêm quy tắc khi dịch vụ chịu thuế tiêu thụ đặc biệt (mát-xa, karaoke 30%, vũ trường 40%, golf 20%), khi phí phục vụ không tính VAT, khi có phí thu hộ, hoặc khi là khoản chi hộ khách. TTĐB nằm trong giá tính VAT và trong giá chưa thuế trên hoá đơn; phí thu hộ và khoản chi hộ không lên hoá đơn GTGT. Quy tắc riêng một cơ sở được ưu tiên hơn quy tắc chung."
-      />
+        description="Bộ phận không có quy tắc thì tính như cũ: phí phục vụ theo cơ sở, VAT theo bộ phận. Thêm quy tắc khi dịch vụ chịu thuế tiêu thụ đặc biệt (mát-xa, karaoke 30%, vũ trường 40%, golf 20%), khi phí phục vụ không tính VAT, khi có phí thu hộ, hoặc khi là khoản chi hộ khách. TTĐB nằm trong giá tính VAT và trong giá chưa thuế trên hoá đơn; phí thu hộ và khoản chi hộ không lên hoá đơn GTGT. Quy tắc riêng một cơ sở được ưu tiên hơn quy tắc chung." add={<AddSheet variant="primary" label="Thêm quy tắc thuế"><RuleForm props={opts} depts={depts} today={today} /></AddSheet>} />
       <section className="space-y-2">
         <h2 className="font-medium">Quy tắc đang có</h2>
-        {rules.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có quy tắc nào: mọi bộ phận tính như mặc định.</p> : (
+        {rules.length === 0 ? <p className={ui.empty}>Chưa có quy tắc nào: mọi bộ phận tính như mặc định.</p> : (
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Bộ phận</th><th>Áp cho</th><th>Hiệu lực từ</th><th>Cách tính</th><th className="text-right">Dòng đã dùng</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
@@ -51,10 +52,6 @@ export default async function TaxRulesPage() {
             </tbody>
           </table>
         )}
-      </section>
-      <section className="space-y-2">
-        <h2 className="font-medium">Thêm quy tắc</h2>
-        <RuleForm props={opts} depts={depts} today={today} />
       </section>
       <section className="space-y-2">
         <h2 className="font-medium">Tính thử</h2>

@@ -57,7 +57,7 @@ export default {
       },
       fontSize: {
         // Thang chữ 1.2 (minor third) cho giao diện vận hành, dày thông tin
-        '2xs': ['0.75rem', { lineHeight: '1rem' }],
+        '2xs': ['0.8125rem', { lineHeight: '1.125rem' }], // 13px: cỡ chữ nhỏ nhất (rà giao diện 26/12, C11; trước là 12px)
         // Chuẩn Tropical Boutique Luxury: chữ nhỏ nhất dễ đọc khoảng 13px
         xs: ['0.8125rem', { lineHeight: '1.2rem' }],
         sm: ['0.875rem', { lineHeight: '1.35rem' }],

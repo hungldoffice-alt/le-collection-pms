@@ -1,4 +1,5 @@
 'use client';
+import { FileInput } from '@/components/pms/file-input';
 import { GuardButton } from '@/components/pms/guard-button';
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -149,7 +150,7 @@ function PhotoForm({ id, onDone }: { id: string; onDone: () => void }) {
           {LOST_PHOTO_STAGES.map((s) => <option key={s} value={s}>{LOST_PHOTO_STAGE_LABEL[s]}</option>)}
         </select>
       </label>
-      <input ref={file} type="file" accept="image/*" capture="environment" className="block text-xs" aria-label="Ảnh" />
+      <FileInput ref={file} label="Chụp hoặc chọn ảnh" accept="image/*" capture="environment" />
       <button className={ui.primary} disabled={busy} onClick={upload}>{busy ? 'Đang tải…' : 'Tải ảnh lên'}</button>
       {err && <p role="alert" className="text-xs text-destructive">{err}</p>}
     </div>

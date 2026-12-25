@@ -1,3 +1,4 @@
+import { MonthInput } from '@/components/pms/month-input';
 import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import Link from 'next/link';
 import { fmtDate } from '@lc/shared';
@@ -82,7 +83,7 @@ export default async function AffiliatesPage(
           <h2 className="font-semibold">Cộng tác viên</h2>
           {canManage && <NewAffiliate properties={mine.map((p) => ({ id: p.id, name: p.name }))} defaultProperty={pid} />}
         </div>
-        {affs.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có cộng tác viên nào dùng được ở cơ sở này.</p> : (
+        {affs.length === 0 ? <p className={ui.empty}>Chưa có cộng tác viên nào dùng được ở cơ sở này.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mã, tên</th><th>Dùng ở</th><th className="text-right">Hoa hồng</th><th className="pl-4">Thuế</th><th className="text-right">Đang chờ</th><th className="text-right">Đủ điều kiện</th><th className="text-right">Đã chi</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
@@ -117,7 +118,7 @@ export default async function AffiliatesPage(
             ))}
           </nav>
         </div>
-        {comms.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có hoa hồng nào.</p> : (
+        {comms.length === 0 ? <p className={ui.empty}>Chưa có hoa hồng nào.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Đặt phòng</th><th>Cộng tác viên</th><th className="text-right">Ước tính</th><th className="text-right">Tiền phòng net</th><th className="text-right">Hoa hồng</th><th>Trạng thái</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
@@ -161,7 +162,7 @@ export default async function AffiliatesPage(
             <div className="flex flex-wrap items-center gap-2">
               <FilterForm className="flex items-center gap-2 text-sm">
                 <input type="hidden" name="property" value={pid} />
-                <input type="month" name="month" defaultValue={month} className={cn(ui.input, 'w-40')} aria-label="Tháng" />
+                <MonthInput name="month" required defaultValue={month} aria-label="Tháng" />
               </FilterForm>
               <ExportButtons href={`/sales/affiliates/export?month=${month}&property=${pid}`} csv csvLabel="CSV lập tờ khai 05/KK-TNCN" />
             </div>

@@ -239,7 +239,7 @@ export function RoomHistorySheet({ room, propertyId, onClose }: { room: Room; pr
             )}
             <section className="space-y-2">
               <h3 className="text-sm font-semibold">Kiểm tra trước khi dọn</h3>
-              {data.checks.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có lần kiểm tra nào trong 30 ngày.</p> : (
+              {data.checks.length === 0 ? <p className={ui.empty}>Chưa có lần kiểm tra nào trong 30 ngày.</p> : (
                 <ul className="space-y-3">
                   {data.checks.map((c) => (
                     <li key={c.id} className="space-y-1.5 rounded-lg border p-3 text-sm">

@@ -7,6 +7,7 @@ import { EmptyState, Money, PageHeader } from '@/components/pms/layout';
 import { hasPermAt } from '@/lib/perm';
 import { cn } from '@/lib/utils';
 import { ReconfirmButtons, RiskScanButton } from './reconfirm';
+import { ui } from '@/lib/ui';
 
 type Row = { id: string; code: string; guestName: string; channel: string; checkIn: string; checkOut: string; overbooked: boolean; rooms: { roomType: string; count: number }[]; roomTotal: string; paid: string; guarantee: GuaranteeKind; leadDays: number; priorNoShows: number; reconfirmStatus: string | null; score: number; tier: 'LOW' | 'MEDIUM' | 'HIGH'; tierLabel: string; factors: { key: string; label: string; points: number }[] };
 type Risk = { from: string; to: string; businessDate: string; cuts: { medium: number; high: number }; prob: { LOW: number; MEDIUM: number; HIGH: number }; summary: { total: number; high: number; medium: number; low: number; pendingReconfirm: number }; forecast: { date: string; roomType: string; expected: number; cushion: number }[]; rows: Row[] };
@@ -33,7 +34,7 @@ export default async function NoShowRiskPage(props0: { searchParams: Promise<{ p
       <FilterForm className="flex flex-wrap items-center gap-2 text-sm">
         <PropertyGate name="property"><select name="property" defaultValue={pid} aria-label="Cơ sở" className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
         {canCall && <RiskScanButton pid={pid} />}
-        <Link className="underline" href={`/no-show-risk?property=${pid}&from=${addDays(risk.from, 8)}`}>8 ngày sau ›</Link>
+        <Link className={ui.link} href={`/no-show-risk?property=${pid}&from=${addDays(risk.from, 8)}`}>8 ngày sau ›</Link>
       </FilterForm>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
@@ -46,7 +47,7 @@ export default async function NoShowRiskPage(props0: { searchParams: Promise<{ p
 
       <section className="space-y-2">
         <h2 className="font-medium">Khách đến {fmtDate(risk.from)} → {fmtDate(risk.to)}, rủi ro cao trước</h2>
-        {risk.rows.length === 0 ? <p className="text-sm text-muted-foreground">Không có khách đến đã xác nhận trong khoảng này.</p> : (
+        {risk.rows.length === 0 ? <p className={ui.empty}>Không có khách đến đã xác nhận trong khoảng này.</p> : (
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-xs text-muted-foreground"><tr><th className="px-2 py-1.5 text-left">Đặt phòng</th><th className="px-2 py-1.5 text-left">Đến</th><th className="px-2 py-1.5 text-left">Kênh</th><th className="px-2 py-1.5 text-right">Đã trả / tiền phòng</th><th className="px-2 py-1.5 text-left">Rủi ro</th><th className="px-2 py-1.5 text-left">Lý do</th><th className="px-2 py-1.5 text-left">Xác nhận lại</th></tr></thead>
@@ -71,7 +72,7 @@ export default async function NoShowRiskPage(props0: { searchParams: Promise<{ p
       <section className="space-y-2">
         <h2 className="font-medium">Số phòng dự kiến trống do khách không đến</h2>
         <p className="text-xs text-muted-foreground">Mỗi phòng góp xác suất theo bậc: thấp {risk.prob.LOW}%, vừa {risk.prob.MEDIUM}%, cao {risk.prob.HIGH}%. Giới hạn bán vượt mỗi đêm không được vượt số làm tròn xuống. <Link className="underline" href={`/overbook?property=${pid}`}>Bán vượt</Link></p>
-        {risk.forecast.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có.</p> : (
+        {risk.forecast.length === 0 ? <p className={ui.empty}>Chưa có.</p> : (
           <ul className="grid gap-1 text-sm sm:grid-cols-3">
             {risk.forecast.map((f) => <li key={`${f.date}|${f.roomType}`} className="flex justify-between gap-2 rounded border px-2 py-1"><span>{fmtDate(f.date)} · {f.roomType}</span><span className="tabular-nums">{f.expected.toString().replace('.', ',')} → {f.cushion} phòng</span></li>)}
           </ul>

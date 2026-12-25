@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { fmtDate, hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
@@ -6,6 +7,7 @@ import { PropertyChips } from '@/components/pms/property';
 import type { Me, Property } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { RateLockForm, ToggleRule, UnlockButton, YieldRuleForm } from './yield-client';
+import { ui } from '@/lib/ui';
 
 type Rule = { id: string; name: string; roomType: { code: string; name: string } | null; minOccPct: number; maxOccPct: number; adjustBp: number; withinDays: number | null; isActive: boolean; createdBy: string };
 type Lock = { id: string; roomType: { code: string; name: string } | null; fromDate: string; toDate: string; reason: string; createdBy: string };
@@ -51,11 +53,11 @@ export default async function YieldPage(props0: { searchParams: Promise<{ proper
             </table>
           </div>
         )}
-        {isManager ? <YieldRuleForm pid={prop.id} types={detail.roomTypes} /> : <p className="text-xs text-muted-foreground">Chỉ quản lý (quyền RM.YIELD) thêm, bật, tắt quy tắc.</p>}
+        {isManager ? <AddSheet label="Thêm quy tắc giá"><YieldRuleForm pid={prop.id} types={detail.roomTypes} /></AddSheet> : <p className="text-xs text-muted-foreground">Chỉ quản lý (quyền RM.YIELD) thêm, bật, tắt quy tắc.</p>}
       </section>
       <section className="space-y-2">
         <h2 className="font-medium">Ngày khoá giá</h2>
-        {data.locks.length === 0 ? <p className="text-sm text-muted-foreground">Không có ngày nào đang khoá.</p> : (
+        {data.locks.length === 0 ? <p className={ui.empty}>Không có ngày nào đang khoá.</p> : (
           <ul className="space-y-1 text-sm">
             {data.locks.map((l) => (
               <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border px-3 py-2">
@@ -67,7 +69,7 @@ export default async function YieldPage(props0: { searchParams: Promise<{ proper
             ))}
           </ul>
         )}
-        <RateLockForm pid={prop.id} types={detail.roomTypes} />
+        <AddSheet label="Khoá giá theo ngày"><RateLockForm pid={prop.id} types={detail.roomTypes} /></AddSheet>
       </section>
     </div>
   );

@@ -103,7 +103,7 @@ export function NewContainerAccount({ pid, props }: { pid: string; props: Prop[]
         ? <label>Cơ sở<select className={cn(ui.input, 'mt-1')} value={target} onChange={(e) => setTarget(e.target.value)}><option value="">Chọn</option>{props.filter((p) => p.id !== pid).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
         : <label>Tên khách<input className={cn(ui.input, 'mt-1')} value={target} onChange={(e) => setTarget(e.target.value)} /></label>}
       <label>Ký quỹ mỗi vỏ (₫)<input className={cn(ui.input, 'mt-1 w-32')} inputMode="numeric" value={deposit} onChange={(e) => setDeposit(e.target.value.replace(/\D/g, ''))} /></label>
-      <GuardButton className={ui.primary} disabled={busy || !target} missing={[deposit === '' && 'tiền cọc']} onClick={() => go(() => createContainerAccount(pid, { depositPerUnit: deposit, ...(kind === 'property' ? { counterpartyPropertyId: target } : { customerName: target }) }), 'Đã mở sổ vỏ bình', () => { setTarget(''); setDeposit(''); })}>Mở sổ vỏ bình</GuardButton>
+      <GuardButton className={ui.primary} disabled={busy} missing={[!target && (kind === 'property' ? 'cơ sở' : 'tên khách'), deposit === '' && 'ký quỹ mỗi vỏ']} onClick={() => go(() => createContainerAccount(pid, { depositPerUnit: deposit, ...(kind === 'property' ? { counterpartyPropertyId: target } : { customerName: target }) }), 'Đã mở sổ vỏ bình', () => { setTarget(''); setDeposit(''); })}>Mở sổ vỏ bình</GuardButton>
       {node}
     </div>
   );

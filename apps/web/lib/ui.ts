@@ -19,6 +19,8 @@ export const ui = {
   /** Hàng chip: điện thoại vuốt ngang, sát mép màn hình */
   chipRow: '-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0',
   link: 'inline-flex min-h-11 items-center rounded-md px-2 text-sm font-medium text-primary underline underline-offset-4 hover:bg-muted disabled:opacity-50',
+  /** Dòng báo đang trống trong một khối (rà giao diện 26/12, C7): cùng nét đứt với <EmptyState>, gọn hơn; trang trống hẳn thì dùng <EmptyState> */
+  empty: 'rounded-lg border border-dashed border-border px-4 py-3 text-sm text-muted-foreground',
   primary: buttonVariants({ variant: 'default', className: touch }),
   ghost: buttonVariants({ variant: 'outline', className: touch }),
   danger: buttonVariants({ variant: 'destructive', className: touch }),

@@ -3,6 +3,7 @@ import { useState, useTransition } from 'react';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { ackHr, scanHr, setHeadcount } from './actions';
+import { GuardButton } from '@/components/pms/guard-button';
 
 function useRun() {
   const [msg, setMsg] = useState<{ ok?: string; err?: string }>({});
@@ -18,7 +19,7 @@ export function BudgetCell({ pid, department, approved }: { pid: string; departm
   return (
     <span className="inline-flex items-center gap-1">
       <input aria-label={`Định biên duyệt ${department}`} className={cn(ui.input, 'w-20')} inputMode="numeric" value={v} onChange={(e) => setV(e.target.value.replace(/\D/g, ''))} />
-      <button className={ui.small} disabled={busy || v === '' || Number(v) === approved} onClick={() => go(() => setHeadcount(pid, department, Number(v)), () => 'Đã lưu')}>Lưu</button>
+      <GuardButton className={ui.small} disabled={busy} missing={[v === '' && 'định biên']} blocked={v !== '' && Number(v) === approved && 'Chưa có thay đổi để lưu.'} onClick={() => go(() => setHeadcount(pid, department, Number(v)), () => 'Đã lưu')}>Lưu</GuardButton>
       <Msg m={msg} />
     </span>
   );
@@ -32,7 +33,7 @@ export function NewBudget({ pid }: { pid: string }) {
     <div className="flex flex-wrap items-end gap-2 text-sm">
       <label className="text-xs">Bộ phận (FO, HK, FB…)<input className={cn(ui.input, 'w-32')} value={d} onChange={(e) => setD(e.target.value.toUpperCase())} /></label>
       <label className="text-xs">Định biên<input className={cn(ui.input, 'w-24')} inputMode="numeric" value={n} onChange={(e) => setN(e.target.value.replace(/\D/g, ''))} /></label>
-      <button className={ui.primary} disabled={busy || d.length < 2 || n === ''} onClick={() => go(() => setHeadcount(pid, d, Number(n)), () => 'Đã lưu')}>Thêm</button>
+      <GuardButton className={ui.primary} disabled={busy} missing={[d.length < 2 && 'tên bộ phận', n === '' && 'định biên']} onClick={() => go(() => setHeadcount(pid, d, Number(n)), () => 'Đã lưu')}>Thêm</GuardButton>
       <Msg m={msg} />
     </div>
   );

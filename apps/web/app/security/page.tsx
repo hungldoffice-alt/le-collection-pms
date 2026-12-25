@@ -6,6 +6,7 @@ import { NetworkRow, PanScanCard } from './pci-client';
 import { LockdownCard } from './lockdown-client';
 import type { Lockdown } from './actions';
 import type { Me } from '@/lib/api';
+import { ui } from '@/lib/ui';
 
 const KIND: Record<string, string> = {
   LOGIN_FAILED_REPEAT: 'Sai mật khẩu liên tiếp',
@@ -48,10 +49,10 @@ export default async function SecurityPage(props: { searchParams: Promise<{ all?
           Máy chủ đọc nhật ký mỗi 30 giây và báo khi: nhập sai mật khẩu nhiều lần, quản lý đăng nhập từ máy lạ, một người huỷ / hoàn / giảm giá nhiều lần trong ca, xuất dữ liệu khách hoặc cho ở nội bộ ngoài giờ (22h đến 6h).
         </p>
       </div>
-      <div className="flex gap-3 text-sm">
-        <a href="/security" className={all ? 'text-muted-foreground underline' : 'font-medium'}>Chưa xử lý</a>
-        <a href="/security?all=1" className={all ? 'font-medium' : 'text-muted-foreground underline'}>Tất cả</a>
-      </div>
+      <nav aria-label="Lọc danh sách" className="flex flex-wrap gap-2 text-sm">
+        <a href="/security" aria-current={all ? undefined : 'page'} className={ui.chip}>Chưa xử lý</a>
+        <a href="/security?all=1" aria-current={all ? 'page' : undefined} className={ui.chip}>Tất cả</a>
+      </nav>
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{all ? 'Chưa có cảnh báo nào.' : 'Không còn cảnh báo nào chờ xử lý.'}</p>
       ) : (

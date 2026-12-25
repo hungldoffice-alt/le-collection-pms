@@ -1,3 +1,4 @@
+import { AddSheet } from '@/components/pms/add-sheet';
 import { FilterForm, PropertyGate } from '@/components/pms/filter-form';
 import { addDays, fmtDate } from '@lc/shared';
 import type { Me, Property, StockItem, Warehouse } from '@/lib/api';
@@ -8,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { DEFAULT_WATER_QC, TARIFF_LABEL } from '@lc/shared';
 import Link from 'next/link';
 import { BatchForm, ContainerMoveForm, NewContainerAccount, WaterQcForm } from './production-client';
+import { ui } from '@/lib/ui';
 
 type Batch = { id: string; batchNo: string; plant: 'LAUNDRY' | 'WATER'; product: string; runDate: string; unit: string; outputQty: string; scrapQty: string; yieldBp: number; targetYieldBp: number; belowTarget: boolean; stockDocId: string | null; createdBy: string; qcStatus: 'QC_PENDING' | 'QC_PASSED' | 'QC_REJECTED' | null; qcPh: number | null; qcTdsPpm: number | null; qcIssues: string[]; qcBy: string | null; dispatchedQty: number; tariffWindow: 'OFF_PEAK' | 'STANDARD' | 'PEAK' | null; peakMinutes: number | null; peakOverrideReason: string | null };
 type YieldRow = { plant: string; product: string; unit: string; batches: number; output: string; scrap: string; below: number; yieldBp: number; targetYieldBp: number };
@@ -42,19 +44,13 @@ export default async function ProductionPage(props0: { searchParams: Promise<{ p
   const QC: Record<string, string> = { QC_PENDING: 'Chờ kiểm tra', QC_PASSED: 'Đạt', QC_REJECTED: 'Không đạt' };
   return (
     <div className="max-w-6xl space-y-6">
-      <PageHeader title="Sản xuất: mẻ, vỏ bình" description="Ghi từng mẻ: thành phẩm và phế phẩm để theo dõi hiệu suất so với mục tiêu (mẻ dưới mục tiêu được đánh dấu và báo về kênh cảnh báo). Nguyên liệu lấy từ kho được xuất kho cùng lúc. Lô nước phải đạt kiểm tra pH, TDS và tiệt trùng mới được giao. Sổ vỏ bình 20L theo dõi số vỏ đang nằm ở từng nơi nhận và tiền ký quỹ phải hoàn." actions={<div className="flex gap-2"><Link href={`/production/trace?property=${pid}`} className="rounded-md border border-border px-3 py-1.5 text-sm">Truy xuất, thu hồi lô nước</Link><Link href="/production/energy" className="rounded-md border border-border px-3 py-1.5 text-sm">Điện theo khung giờ</Link></div>} />
+      <PageHeader title="Sản xuất: mẻ, vỏ bình" description="Ghi từng mẻ: thành phẩm và phế phẩm để theo dõi hiệu suất so với mục tiêu (mẻ dưới mục tiêu được đánh dấu và báo về kênh cảnh báo). Nguyên liệu lấy từ kho được xuất kho cùng lúc. Lô nước phải đạt kiểm tra pH, TDS và tiệt trùng mới được giao. Sổ vỏ bình 20L theo dõi số vỏ đang nằm ở từng nơi nhận và tiền ký quỹ phải hoàn." actions={<div className="flex gap-2"><Link href={`/production/trace?property=${pid}`} className="rounded-md border border-border px-3 py-1.5 text-sm">Truy xuất, thu hồi lô nước</Link><Link href="/production/energy" className="rounded-md border border-border px-3 py-1.5 text-sm">Điện theo khung giờ</Link></div>} add={canProd && <AddSheet variant="primary" label="Ghi mẻ sản xuất"><BatchForm pid={pid} today={today} warehouses={warehouses.filter((w) => w.isActive).map((w) => ({ id: w.id, name: w.name }))} items={items.filter((i) => i.isActive).map((i) => ({ id: i.id, code: i.code, name: i.name, unit: i.unit }))} /></AddSheet>} />
       <FilterForm className="flex items-center gap-2 text-sm">
         <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
       </FilterForm>
-      {canProd && (
-        <section className="space-y-2">
-          <h2 className="font-medium">Ghi mẻ sản xuất</h2>
-          <BatchForm pid={pid} today={today} warehouses={warehouses.filter((w) => w.isActive).map((w) => ({ id: w.id, name: w.name }))} items={items.filter((i) => i.isActive).map((i) => ({ id: i.id, code: i.code, name: i.name, unit: i.unit }))} />
-        </section>
-      )}
       <section className="space-y-2">
         <h2 className="font-medium">Hiệu suất tháng này</h2>
-        {yieldRep.rows.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có mẻ nào trong tháng.</p> : (
+        {yieldRep.rows.length === 0 ? <p className={ui.empty}>Chưa có mẻ nào trong tháng.</p> : (
           <table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Xưởng</th><th>Sản phẩm</th><th className="text-right">Số mẻ</th><th className="text-right">Thành phẩm</th><th className="text-right">Phế phẩm</th><th className="text-right">Hiệu suất</th><th className="text-right">Mục tiêu</th><th className="text-right">Mẻ dưới mục tiêu</th></tr></thead>
             <tbody>
@@ -75,7 +71,7 @@ export default async function ProductionPage(props0: { searchParams: Promise<{ p
       </section>
       <section className="space-y-2">
         <h2 className="font-medium">Mẻ gần đây</h2>
-        {batches.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có mẻ nào.</p> : (
+        {batches.length === 0 ? <p className={ui.empty}>Chưa có mẻ nào.</p> : (
           <table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Số mẻ</th><th>Ngày</th><th>Sản phẩm</th><th className="text-right">Thành phẩm</th><th className="text-right">Phế phẩm</th><th className="text-right">Hiệu suất</th><th>Phiếu xuất kho</th><th>Người ghi</th><th>Kiểm tra nước</th></tr></thead>
             <tbody>
@@ -100,7 +96,7 @@ export default async function ProductionPage(props0: { searchParams: Promise<{ p
       <section className="space-y-2">
         <h2 className="font-medium">Sổ vỏ bình ký quỹ</h2>
         {canCont && <NewContainerAccount pid={pid} props={props.map((p) => ({ id: p.id, name: p.name }))} />}
-        {accounts.length === 0 ? <p className="text-sm text-muted-foreground">Chưa mở sổ vỏ bình nào.</p> : (
+        {accounts.length === 0 ? <p className={ui.empty}>Chưa mở sổ vỏ bình nào.</p> : (
           <table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Nơi nhận</th><th>Loại</th><th className="text-right">Đã giao</th><th className="text-right">Đã nhận</th><th className="text-right">Mất</th><th className="text-right">Đang giữ</th><th className="text-right">Ký quỹ phải hoàn</th><th className="text-right">Ký quỹ giữ lại</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>

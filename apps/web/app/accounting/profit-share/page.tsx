@@ -9,6 +9,7 @@ import { hasPermAt } from '@/lib/perm';
 import { api, ApiError } from '@/lib/server-api';
 import { EndContract, IssueButton, NewContract, PeriodPicker, VoidButton } from './client';
 import type { Contract, Org, Preview, Statement } from './types';
+import { ui } from '@/lib/ui';
 
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/;
 /** 2031-03 -> 03/2031 */
@@ -57,7 +58,7 @@ export default async function ProfitSharePage(props0: { searchParams: Promise<{ 
       />
 
       {contracts.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Chưa có hợp đồng nào. {editable.length > 0 ? 'Bấm “Lập hợp đồng” để nhập điều khoản và tỉ lệ các bên.' : 'Kế toán có quyền lập hợp đồng sẽ nhập điều khoản.'}</p>
+        <p className={ui.empty}>Chưa có hợp đồng nào. {editable.length > 0 ? 'Bấm “Lập hợp đồng” để nhập điều khoản và tỉ lệ các bên.' : 'Kế toán có quyền lập hợp đồng sẽ nhập điều khoản.'}</p>
       ) : (
         <section className="space-y-2">
           <h2 className="font-medium">Hợp đồng</h2>
@@ -163,7 +164,7 @@ export default async function ProfitSharePage(props0: { searchParams: Promise<{ 
       {sel && (
         <section className="space-y-2">
           <h2 className="font-medium">Bảng chia đã chốt</h2>
-          {statements.length === 0 ? <p className="text-sm text-muted-foreground">Chưa chốt kỳ nào.</p> : (
+          {statements.length === 0 ? <p className={ui.empty}>Chưa chốt kỳ nào.</p> : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[860px] text-sm [&_td]:px-2 [&_th]:px-2">
                 <thead className="text-left text-muted-foreground"><tr><th className="py-1">Số</th><th>Kỳ</th><th className="text-right">Doanh thu</th><th className="text-right">GOP</th><th className="text-right">Phí quản lý</th><th className="text-right">FF&E</th><th className="text-right">Được chia</th><th>Các bên</th><th><span className="sr-only">Thao tác</span></th></tr></thead>

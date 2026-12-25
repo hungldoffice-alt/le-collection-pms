@@ -129,7 +129,7 @@ export function GuestLink({ id, guestId, candidates, optOut }: { id: string; gue
       </div>
     );
   }
-  if (!candidates.length) return <p className="text-xs text-muted-foreground">Chưa khớp hồ sơ nào theo số điện thoại, email hay tên. Khi khách đặt phòng, hồ sơ mới sẽ được tạo.</p>;
+  if (!candidates.length) return <p className={ui.empty}>Chưa khớp hồ sơ nào theo số điện thoại, email hay tên. Khi khách đặt phòng, hồ sơ mới sẽ được tạo.</p>;
   return (
     <div className="space-y-1">
       <p className="text-xs text-muted-foreground">Hồ sơ có thể là khách này:</p>
@@ -191,7 +191,7 @@ export function HoldPanel({ id, propertyId, today, guestName, canHold, minutes }
             ))}
           </tbody>
         </table>
-      ) : <p className="text-xs text-muted-foreground">Không có hạng phòng mở bán cho ngày này.</p>)}
+      ) : <p className={ui.empty}>Không có hạng phòng mở bán cho ngày này.</p>)}
       {rows && canHold && chosen && (
         <div className="grid gap-2 rounded-md bg-secondary/50 p-2">
           <label className="block space-y-1"><span className="block text-xs text-muted-foreground">Tên khách</span><input className={cn(ui.input, 'block w-full')} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} /></label>

@@ -85,7 +85,7 @@ export default async function JournalExportPage(
       <section className="space-y-2">
         <h2 className="font-medium">Bảng ánh xạ tài khoản</h2>
         <p className="text-sm text-muted-foreground">Ưu tiên: đúng phần mềm và bộ phận, rồi đúng phần mềm, rồi dòng chung theo bộ phận, rồi dòng chung. Ví dụ doanh thu phòng 5113 bộ phận Phòng → 51131, doanh thu spa 5113 bộ phận Spa → 51132.</p>
-        {maps.rows.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có dòng ánh xạ: mọi tài khoản xuất đúng số trên PMS.</p> : (
+        {maps.rows.length === 0 ? <p className={ui.empty}>Chưa có dòng ánh xạ: mọi tài khoản xuất đúng số trên PMS.</p> : (
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 font-normal">Phần mềm</th><th className="py-1 font-normal">TK PMS</th><th className="py-1 font-normal">Bộ phận</th><th className="py-1 font-normal">TK xuất</th><th className="py-1 font-normal">Ghi chú</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>{maps.rows.map((m) => <tr key={m.id} className="border-t"><td className="py-1.5">{m.target === 'ALL' ? 'Cả hai' : m.target}</td><td className="py-1.5 tabular-nums">{m.accountCode}</td><td className="py-1.5">{dept(m.usaliDept)}</td><td className="py-1.5 font-medium tabular-nums">{m.exportCode}</td><td className="py-1.5 text-xs text-muted-foreground">{m.note}</td><td className="py-1.5 text-right">{canEdit && <DeleteMapping id={m.id} />}</td></tr>)}</tbody>

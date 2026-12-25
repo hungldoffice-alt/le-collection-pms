@@ -9,6 +9,7 @@ import { hasPermAt } from '@/lib/perm';
 import { cn } from '@/lib/utils';
 import type { SpeakerRow } from '../types';
 import { PairForm, SpeakerEditor } from './speakers-client';
+import { ui } from '@/lib/ui';
 
 /** Máy loa thông báo: ghép bằng mã 6 số, đặt khu vực và bộ phận, phát thử, thu hồi */
 export default async function SpeakersPage(props0: { searchParams: Promise<{ property?: string }> }) {
@@ -55,7 +56,7 @@ export default async function SpeakersPage(props0: { searchParams: Promise<{ pro
 
       <section aria-labelledby="list-h" className="space-y-2">
         <h2 id="list-h" className="text-base font-semibold">Loa đã ghép ({speakers.length})</h2>
-        {speakers.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có loa nào.</p> : (
+        {speakers.length === 0 ? <p className={ui.empty}>Chưa có loa nào.</p> : (
           <ul className="space-y-2">
             {speakers.map((s) => (
               <li key={s.id} className="rounded-xl border bg-card p-3 text-sm">

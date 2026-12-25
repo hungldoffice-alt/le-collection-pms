@@ -161,6 +161,8 @@ const sum = (e: GlEntryRow) => e.lines.reduce((a, l) => a + BigInt(l.debit), 0n)
  * Chứng từ đã bị đảo có gạch ngang. `names`: mã cơ sở → tên cơ sở; `showProp`: đang xem nhiều cơ sở thì ghi tên cơ sở dưới số chứng từ.
  */
 export function JournalList({ entries, names, showProp }: { entries: GlEntryRow[]; names: Record<string, string>; showProp: boolean }) {
+  // Diễn giải do máy ghi có kèm mã cơ sở (LE_BOUTIQUE): hiện tên cơ sở, đang xem một cơ sở thì bỏ hẳn phần trong ngoặc
+  const tidy = (t: string) => t.replace(/\s*\(([A-Z][A-Z0-9_]+)\)/g, (m, id: string) => (names[id] ? (showProp ? ` (${names[id]})` : '') : m)).replace(/\b[A-Z][A-Z0-9_]+\b/g, (id) => names[id] ?? id);
   const where = (e: GlEntryRow) => (showProp && e.propertyId ? `, ${names[e.propertyId] ?? e.propertyId}` : '');
   const [open, setOpen] = useState<Set<string>>(new Set());
   const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -194,7 +196,7 @@ export function JournalList({ entries, names, showProp }: { entries: GlEntryRow[
                 </span>
                 <span className="min-w-0">
                   <span className="block text-xs text-muted-foreground md:hidden"><span className="tabular-nums">{fmtDate(e.postingDate)}</span>, <span className={cn('font-medium text-foreground tabular-nums', dead && 'line-through decoration-1')}>{e.voucherNo}</span>, {TYPE_VI[e.voucherType] ?? e.voucherType}{where(e)}</span>
-                  <span className={cn('block', dead && 'line-through decoration-1')}>{e.description}{e.counterparty ? `, ${e.counterparty}` : ''}</span>
+                  <span className={cn('block', dead && 'line-through decoration-1')}>{tidy(e.description)}{e.counterparty ? `, ${e.counterparty}` : ''}</span>
                   {dead && <span className="block text-xs">Đã đảo bằng {e.reversedBy?.voucherNo}</span>}
                 </span>
                 <span className={cn('text-right font-semibold tabular-nums', dead && 'line-through decoration-1')}>{vnd(sum(e))}</span>
@@ -206,7 +208,7 @@ export function JournalList({ entries, names, showProp }: { entries: GlEntryRow[
                     <tbody>
                       {e.lines.map((l) => (
                         <tr key={l.id} className="border-t border-border/60 align-top">
-                          <td className="py-1.5 pr-2"><span className="font-medium tabular-nums">{l.accountCode}</span> {l.account.name}{l.description && l.description !== e.description && <span className="block text-xs text-muted-foreground">{l.description}</span>}</td>
+                          <td className="py-1.5 pr-2"><span className="font-medium tabular-nums">{l.accountCode}</span> {l.account.name}{l.description && l.description !== e.description && <span className="block text-xs text-muted-foreground">{tidy(l.description)}</span>}</td>
                           <td className="py-1.5 text-right tabular-nums">{l.debit === '0' ? '' : vnd(l.debit)}</td>
                           <td className="py-1.5 text-right tabular-nums">{l.credit === '0' ? '' : vnd(l.credit)}</td>
                         </tr>

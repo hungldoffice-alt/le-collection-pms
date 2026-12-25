@@ -5,6 +5,7 @@ import { api } from '@/lib/server-api';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { hasPermAt } from '@/lib/perm';
 import { ClearForm } from './clear-client';
+import { ui } from '@/lib/ui';
 
 type Ex = { id: string; businessDate: string; rule: string; ruleLabel: string; title: string; amount: string | null; status: 'OPEN' | 'CLEARED'; clearedBy: string | null; clearedAt: string | null; clearNote: string | null; createdAt: string };
 
@@ -25,7 +26,7 @@ export default async function AuditExceptionsPage(props0: { searchParams: Promis
         <PropertyGate name="property"><select name="property" aria-label="Cơ sở" defaultValue={pid} className="rounded-md border border-border bg-background px-2 py-1">{mine.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></PropertyGate>
         <a className="text-primary underline-offset-2 hover:underline" href={`/audit-exceptions?property=${pid}${searchParams.all ? '' : '&all=1'}`}>{searchParams.all ? 'Chỉ đang mở' : 'Xem cả đã giải trình'}</a>
       </FilterForm>
-      {rows.length === 0 ? <p className="text-sm text-muted-foreground">Không có ngoại lệ {searchParams.all ? '' : 'đang mở'}.</p> : (
+      {rows.length === 0 ? <p className={ui.empty}>Không có ngoại lệ {searchParams.all ? '' : 'đang mở'}.</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-left text-muted-foreground"><tr><th className="py-1">Ngày KD</th><th>Luật</th><th>Nội dung</th><th className="text-right">Số tiền</th><th>Giải trình</th></tr></thead>
