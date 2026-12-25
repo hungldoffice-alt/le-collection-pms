@@ -88,6 +88,18 @@ export class CheckOutDto {
   @IsOptional() @IsBoolean() ackOpenIncidents?: boolean;
 }
 
+/** Folio điều chỉnh sau trả phòng: chỉ quản lý, kế toán; lý do bắt buộc */
+export class AdjustmentFolioDto {
+  @IsString() @MinLength(10, { message: 'Lý do tối thiểu 10 ký tự' }) @MaxLength(300) reason: string;
+}
+
+/** Dòng điều chỉnh trên folio điều chỉnh: số dương (thu thêm) hoặc âm (giảm), VND đã gồm phí và thuế */
+export class AdjustmentChargeDto {
+  @IsIn(POSTABLE_DEPARTMENTS) department: string;
+  @Matches(/^-?\d{1,15}$/, { message: 'Số tiền là số nguyên VND, âm để giảm' }) gross: string;
+  @IsString() @MinLength(3) @MaxLength(200) description: string;
+}
+
 export class AddFolioDto {
   @IsString() @MinLength(2) label: string;
 }

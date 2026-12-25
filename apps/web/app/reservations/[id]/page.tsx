@@ -234,7 +234,7 @@ export default async function ReservationDetail(
 
       <div id="folio" className="scroll-mt-20" />
       <FolioRoutesPanel resId={r.id} folios={r.folios.map((f) => ({ id: f.id, label: f.label, status: f.status }))} editable={r.status === 'CHECKED_IN' || r.status === 'CONFIRMED' || r.status === 'TENTATIVE'} />
-      {r.folios.map((f) => <FolioPanel key={f.id} folioId={f.id} resId={r.id} label={f.label} open={f.status === 'OPEN'} others={r.folios.filter((o) => o.id !== f.id && o.status === 'OPEN').map((o) => ({ id: o.id, label: o.label }))} depositAllowed={r.status === 'CONFIRMED' || r.status === 'TENTATIVE'} locked={r.status === 'CHECKED_OUT'} />)}
+      {r.folios.map((f) => <FolioPanel key={f.id} folioId={f.id} resId={r.id} label={f.label} adjustment={f.adjustment ?? null} open={f.status === 'OPEN'} others={r.folios.filter((o) => o.id !== f.id && o.status === 'OPEN').map((o) => ({ id: o.id, label: o.label }))} depositAllowed={r.status === 'CONFIRMED' || r.status === 'TENTATIVE'} locked={r.status === 'CHECKED_OUT'} />)}
     </div>
   );
 }

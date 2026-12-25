@@ -5,7 +5,7 @@ import { Allow, CurrentUser, R, Perm, OnPremise } from '../auth/decorators';
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Optional, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { AutomationService } from '../automation/automation.service';
 import { PaymentMethod, Role } from '@lc/db';
-import { FxAdjustDto, PaymentDto, PostChargeDto, PrintLogDto, RebateDto, TransferDto, VoidDto } from './dto';
+import { AdjustmentChargeDto, AdjustmentFolioDto, FxAdjustDto, PaymentDto, PostChargeDto, PrintLogDto, RebateDto, TransferDto, VoidDto } from './dto';
 import { FolioService } from './folio.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -77,6 +77,31 @@ export class FolioController {
   @Perm('CH.FX.ADJUST')
   fxAdjust(@Param('id', ParseUUIDPipe) id: string, @Body() dto: FxAdjustDto, @CurrentUser() u?: AuthUser) {
     return this.folio.fxAdjust(id, dto.reason, u?.username);
+  }
+
+  /** Folio điều chỉnh sau trả phòng: chỉ kế toán và quản lý, lý do bắt buộc */
+  @Allow(R.FINANCE, 'reservation')
+  @Post('reservations/:id/adjustment-folios')
+  @OnPremise()
+  @Perm('CH.REBATE')
+  openAdjustment(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AdjustmentFolioDto, @CurrentUser() u?: AuthUser) {
+    return this.folio.openAdjustmentFolio(id, dto.reason, u?.username);
+  }
+
+  @Allow(R.FINANCE, 'folio')
+  @Post('folios/:id/adjustments')
+  @OnPremise()
+  @Perm('CH.REBATE')
+  adjustmentCharge(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AdjustmentChargeDto, @CurrentUser() u?: AuthUser) {
+    return this.folio.adjustmentCharge(id, dto, u?.username);
+  }
+
+  @Allow(R.FINANCE, 'folio')
+  @Post('folios/:id/close-adjustment')
+  @OnPremise()
+  @Perm('CH.REBATE')
+  closeAdjustment(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u?: AuthUser) {
+    return this.folio.closeAdjustmentFolio(id, u?.username);
   }
 
   /** Giảm trừ, điều chỉnh: chỉ kế toán và quản lý */
