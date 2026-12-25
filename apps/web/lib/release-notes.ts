@@ -26,7 +26,7 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-25-112',
+    id: '2026-12-25-113',
     date: '2026-12-25',
     title: 'Quầy lễ tân: thấy giờ đến, chuyến bay, xe đón',
     prs: 'Quầy lễ tân 25/12',
@@ -35,6 +35,16 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { kind: 'Mới', text: 'Danh sách từ 6 dòng trở lên có ô lọc nhanh: gõ tên khách (có dấu hay không dấu), số phòng hoặc mã đặt phòng.', roles: [MG, FO] },
       { kind: 'Thay đổi', text: 'Khách chưa nhận / chưa trả phòng xếp lên trước, theo giờ đến / giờ đi. Khách đã xong xuống cuối danh sách.', roles: [MG, FO] },
       { kind: 'Thay đổi', text: 'Màu nền trạng thái phòng (sạch, bẩn, hỏng) hiện rõ hơn ở Quầy lễ tân, Buồng phòng, Sơ đồ phòng; đêm phòng hỏng trên Lịch phòng có nền đỏ nhạt.', roles: [MG, FO, HK] },
+    ],
+  },
+  {
+    id: '2026-12-25-112',
+    date: '2026-12-25',
+    title: 'Folio điều chỉnh sau trả phòng',
+    prs: '[112]',
+    items: [
+      { kind: 'Mới', text: 'Khách đã trả phòng mà còn chênh (thu thiếu, thu thừa, dịch vụ bỏ sót): mở "Folio điều chỉnh" ở trang đặt phòng, ghi lý do, ghi dòng thu thêm hoặc giảm và khoản thu, hoàn tiền. Folio cũ giữ nguyên, hoá đơn điện tử đã xuất không đổi.', roles: [AC, MG] },
+      { kind: 'Lưu ý', text: 'Các dòng điều chỉnh vào sổ ở kiểm toán đêm của ngày ghi. Đóng folio điều chỉnh khi số dư bằng 0; việc đóng không tự xuất hoá đơn mới.', roles: [AC, MG] },
     ],
   },
   {

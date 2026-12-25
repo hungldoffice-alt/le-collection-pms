@@ -12,7 +12,7 @@ import { dm } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn, groupDigits } from '@/lib/utils';
 import { arAgents } from '@/app/fnb/actions';
-import { addCharge, addPayment, folioDetail, folioLoyalty, folioVietQr, fxAdjust, transferItems, voidLine, voidPayment, type FolioLoyalty } from '../actions';
+import { addAdjustment, addCharge, addPayment, closeAdjustment, folioDetail, folioLoyalty, folioVietQr, fxAdjust, transferItems, voidLine, voidPayment, type FolioLoyalty } from '../actions';
 import { useDiscardGuard, useUnsavedChanges } from '@/components/pms/unsaved';
 import { PrintPreviewDialog, type PrintDoc } from '@/components/pms/print-preview';
 const FX = ['USD', 'EUR', 'AUD', 'KRW', 'JPY', 'CNY'];
@@ -23,7 +23,7 @@ const DEPTS = [['MINIBAR', 'Minibar'], ['LAUNDRY', 'Giặt là'], ['TRANSFER', '
 const METHOD_LABEL = Object.fromEntries(METHODS) as Record<string, string>;
 
 /** Folio của đặt phòng: xem phát sinh, thanh toán; ghi thêm dịch vụ và thu tiền. */
-export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], depositAllowed = false, locked = false, defaultOpen = false }: { folioId: string; resId: string; label: string; open: boolean; others?: { id: string; label: string }[]; depositAllowed?: boolean; /** Đặt phòng đã trả phòng: khoá huỷ, chuyển dòng (rà giao diện 13/12) */ locked?: boolean; /** Mở sẵn (ngăn xem nhanh folio) */ defaultOpen?: boolean }) {
+export function FolioPanel({ folioId, resId, label, adjustment = null, open: isOpen, others = [], depositAllowed = false, locked = false, defaultOpen = false }: { folioId: string; resId: string; label: string; /** Folio điều chỉnh sau trả phòng: lý do */ adjustment?: string | null; open: boolean; others?: { id: string; label: string }[]; depositAllowed?: boolean; /** Đặt phòng đã trả phòng: khoá huỷ, chuyển dòng (rà giao diện 13/12) */ locked?: boolean; /** Mở sẵn (ngăn xem nhanh folio) */ defaultOpen?: boolean }) {
   const router = useRouter();
   const [show, setShow] = useState(defaultOpen);
   const [f, setF] = useState<FolioDetail | null>(null);
@@ -39,11 +39,12 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
   const [reason, setReason] = useState('');
   const pick = (id: string) => setSel((x) => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [chg, setChg] = useState({ department: 'MINIBAR', gross: '', description: '' });
+  const [adj, setAdj] = useState({ department: 'ROOM', sign: '+', gross: '', description: '' });
   const [pending, start] = useTransition();
   const [printDoc, setPrintDoc] = useState<PrintDoc | null>(null);
   const ask = useConfirm();
   const allow = useCan();
-  const canVoid = allow('CH.VOID'), canMove = allow('CH.TRANSFER') && others.length > 0, canPay = allow('CH.PAYMENT'), canPost = allow('CH.POST'), canFx = allow('CH.FX.ADJUST'), canLoyOverride = allow('LOY.VELOCITY');
+  const canVoid = allow('CH.VOID'), canMove = allow('CH.TRANSFER') && others.length > 0, canPay = allow('CH.PAYMENT'), canPost = allow('CH.POST'), canFx = allow('CH.FX.ADJUST'), canLoyOverride = allow('LOY.VELOCITY'), canAdjust = allow('CH.REBATE');
   // Phase 36: số tiền, dịch vụ đang nhập dở thì hỏi lại trước khi rời màn hình
   useUnsavedChanges(!!(pay.amount || pay.foreignAmount || pay.reference || chg.gross || chg.description), `Thu tiền / ghi dịch vụ folio ${label}`);
   const discard = useDiscardGuard();
@@ -157,7 +158,21 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                   <Money value={String(f.totals.balance)} />
                 </span>
               </div>
-              {locked && isOpen && <p className="text-xs text-muted-foreground">Khách đã trả phòng: không huỷ, chuyển dòng ở đây. Cần điều chỉnh thì nhờ kế toán giảm trừ.</p>}
+              {adjustment && <p className="text-xs text-muted-foreground">Folio điều chỉnh sau trả phòng · {adjustment}</p>}
+              {adjustment && isOpen && canAdjust && (
+                <div className="space-y-2 rounded-lg border p-3">
+                  <div className="text-sm font-medium">Ghi điều chỉnh</div>
+                  <select className={ui.input} value={adj.department} onChange={(e) => setAdj({ ...adj, department: e.target.value })} aria-label="Bộ phận">{[['ROOM', 'Tiền phòng'], ['FB_FOOD', 'Đồ ăn'], ['FB_BEVERAGE', 'Đồ uống'], ...DEPTS].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+                  <div className="flex gap-2">
+                    <select className={cn(ui.input, 'w-36')} value={adj.sign} onChange={(e) => setAdj({ ...adj, sign: e.target.value })} aria-label="Tăng hay giảm"><option value="+">Thu thêm</option><option value="-">Giảm</option></select>
+                    <input className={ui.input} inputMode="numeric" placeholder="Số tiền đã gồm phí và VAT" value={groupDigits(adj.gross)} onChange={(e) => setAdj({ ...adj, gross: e.target.value.replace(/\D/g, '') })} aria-label="Số tiền điều chỉnh" />
+                  </div>
+                  <input className={ui.input} placeholder="Mô tả (ví dụ: ăn uống bỏ sót 24/12)" value={adj.description} onChange={(e) => setAdj({ ...adj, description: e.target.value })} aria-label="Mô tả điều chỉnh" />
+                  <button className={cn(ui.primary, 'w-full')} disabled={pending || !adj.gross || adj.gross === '0' || adj.description.trim().length < 3} onClick={() => act(() => addAdjustment(folioId, resId, { department: adj.department, gross: `${adj.sign === '-' ? '-' : ''}${adj.gross}`, description: adj.description.trim() }, idem), () => { setIdem(newId()); setAdj({ ...adj, gross: '', description: '' }); })}>Ghi điều chỉnh</button>
+                  {String(f.totals.balance) === '0' && <button type="button" className={cn(ui.ghost, 'w-full')} disabled={pending} onClick={() => act(() => closeAdjustment(folioId, resId))}>Đóng folio điều chỉnh (không xuất hoá đơn mới)</button>}
+                </div>
+              )}
+              {locked && isOpen && !adjustment && <p className="text-xs text-muted-foreground">Khách đã trả phòng: không huỷ, chuyển dòng ở đây. Cần điều chỉnh thì nhờ kế toán giảm trừ.</p>}
               {isOpen && canPay && due > 0n && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
                   <span>Còn phải thu <span className="font-semibold tabular-nums">{vnd(String(due))} ₫</span></span>
@@ -224,7 +239,7 @@ export function FolioPanel({ folioId, resId, label, open: isOpen, others = [], d
                       }}>Khép chênh lệch tỷ giá ({vnd(String(Math.abs(Number(f.totals.balance))))})</button>
                     )}
                   </div>}
-                  {canPost && <div className="space-y-2 rounded-lg border p-3">
+                  {canPost && !adjustment && <div className="space-y-2 rounded-lg border p-3">
                     <div className="text-sm font-medium">Ghi dịch vụ</div>
                     <select className={ui.input} value={chg.department} onChange={(e) => setChg({ ...chg, department: e.target.value })} aria-label="Loại dịch vụ">{DEPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
                     <input className={ui.input} placeholder="Mô tả" value={chg.description} onChange={(e) => setChg({ ...chg, description: e.target.value })} aria-label="Mô tả" />
