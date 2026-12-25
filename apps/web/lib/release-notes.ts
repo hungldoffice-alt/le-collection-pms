@@ -28,10 +28,10 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     id: '2026-12-26-120',
     date: '2026-12-26',
-    title: 'Logo trên thanh trên cùng nổi khối',
+    title: 'Logo nổi khối, không còn ô nền',
     prs: '[120]',
     items: [
-      { kind: 'Thay đổi', text: 'Logo Le Collection ở góc trái thanh trên cùng không có ô nền và được tạo khối: vẫn ba màu thương hiệu, có chuyển sắc sáng tối và bóng đổ nhẹ. Bản in, trang khách và ô chọn cơ sở giữ logo phẳng theo quy chuẩn.' },
+      { kind: 'Thay đổi', text: 'Logo Le Collection ở góc trái thanh trên cùng không có ô nền và được tạo khối: vẫn ba màu thương hiệu, có chuyển sắc sáng tối và bóng đổ. Biểu tượng trên thẻ trình duyệt cũng bỏ ô nền xanh (thẻ đang mở có thể còn hiện biểu tượng cũ một lúc, tải lại trang là đổi). Bản in, trang khách, ô chọn cơ sở và biểu tượng của ứng dụng đã cài trên máy tính, điện thoại giữ như cũ.' },
     ],
   },
   {

@@ -94,7 +94,7 @@ const darker = (hex: string, t: number) => blend(hex, 0, t);
 /**
  * Ba phần của biểu tượng (vòng, cánh trái, cánh phải) theo màu đã chọn; `id` để clipPath không trùng giữa các biểu tượng trên trang.
  * `depth`: bản nổi khối (anh HungLD yêu cầu 26/12 cho logo thanh trên): vẫn ba màu thương hiệu, mỗi phần chuyển sắc từ sáng (trên trái)
- * sang tối (dưới phải), hai cánh tối dần về nếp gấp giữa như hai mặt của một khối, có bóng đổ nhẹ bên dưới.
+ * sang tối (dưới phải), hai cánh tối dần về nếp gấp giữa như hai mặt của một khối, có bóng đổ bên dưới. Mức "nổi khối rõ" anh chọn 26/12.
  */
 function MarkParts({ id, loop, left, right, depth }: { id: string; loop: string; left: string; right: string; depth?: boolean }) {
   const { w, h } = LC_MARK_BOX;
@@ -106,16 +106,16 @@ function MarkParts({ id, loop, left, right, depth }: { id: string; loop: string;
         {depth && (
           <>
             <linearGradient id={`${id}-g1`} gradientUnits="userSpaceOnUse" x1={w * 0.14} y1={h * 0.04} x2={w * 0.84} y2={h * 0.67}>
-              <stop offset="0" stopColor={lighter(loop, 0.16)} /><stop offset="0.5" stopColor={loop} /><stop offset="1" stopColor={darker(loop, 0.22)} />
+              <stop offset="0" stopColor={lighter(loop, 0.3)} /><stop offset="0.5" stopColor={loop} /><stop offset="1" stopColor={darker(loop, 0.38)} />
             </linearGradient>
             <linearGradient id={`${id}-g2`} gradientUnits="userSpaceOnUse" x1="0" y1={h * 0.6} x2={LC_MARK_SPLIT} y2={h * 0.84}>
-              <stop offset="0" stopColor={lighter(left, 0.14)} /><stop offset="0.55" stopColor={left} /><stop offset="1" stopColor={darker(left, 0.42)} />
+              <stop offset="0" stopColor={lighter(left, 0.27)} /><stop offset="0.55" stopColor={left} /><stop offset="1" stopColor={darker(left, 0.74)} />
             </linearGradient>
             <linearGradient id={`${id}-g3`} gradientUnits="userSpaceOnUse" x1={LC_MARK_SPLIT} y1={h * 0.84} x2={w} y2={h * 0.6}>
-              <stop offset="0" stopColor={darker(right, 0.16)} /><stop offset="0.45" stopColor={right} /><stop offset="1" stopColor={lighter(right, 0.18)} />
+              <stop offset="0" stopColor={darker(right, 0.27)} /><stop offset="0.45" stopColor={right} /><stop offset="1" stopColor={lighter(right, 0.33)} />
             </linearGradient>
             <filter id={`${id}-sh`} x="-30%" y="-20%" width="160%" height="150%">
-              <feDropShadow dx="0" dy={h * 0.027} stdDeviation={h * 0.024} floodColor="#062B2A" floodOpacity="0.22" />
+              <feDropShadow dx="0" dy={h * 0.048} stdDeviation={h * 0.035} floodColor="#062B2A" floodOpacity="0.34" />
             </filter>
           </>
         )}
