@@ -97,6 +97,9 @@ export function RateGrid({ cal, canEdit }: { cal: RateCalendar; canEdit: boolean
   );
 }
 
+type Flag = 'keep' | 'on' | 'off';
+const FLAGS: ['closed' | 'cta' | 'ctd', string][] = [['closed', 'Ngừng bán'], ['cta', 'Không nhận khách đến (CTA)'], ['ctd', 'Không trả phòng (CTD)']];
+
 function EditDialog({ cal, target, onClose }: { cal: RateCalendar; target: Target; onClose: () => void }) {
   const { go, pending, note, setMsg } = useAct();
   const [types, setTypes] = useState<string[]>(target.typeIds);
@@ -106,7 +109,16 @@ function EditDialog({ cal, target, onClose }: { cal: RateCalendar; target: Targe
   const [price, setPrice] = useState(target.price ?? '');
   const [minStay, setMinStay] = useState(target.r?.minStay ? String(target.r.minStay) : '');
   const [maxStay, setMaxStay] = useState(target.r?.maxStay ? String(target.r.maxStay) : '');
-  const [flags, setFlags] = useState({ cta: !!target.r?.cta, ctd: !!target.r?.ctd, closed: !!target.r?.closed });
+  // Chỉ gửi mục người dùng đặt: cập nhật nhiều đêm không được âm thầm mở bán lại đêm đang đóng
+  const keepOr = (on?: boolean): Flag => (on ? 'on' : 'keep');
+  const [flags, setFlags] = useState<Record<'closed' | 'cta' | 'ctd', Flag>>({ closed: keepOr(target.r?.closed), cta: keepOr(target.r?.cta), ctd: keepOr(target.r?.ctd) });
+  const nights = (v: string, had?: number | null) => (v === '' ? (had ? null : undefined) : Number(v) || null);
+  const limits = {
+    minStay: nights(minStay, target.r?.minStay),
+    maxStay: nights(maxStay, target.r?.maxStay),
+    ...Object.fromEntries(Object.entries(flags).filter(([, v]) => v !== 'keep').map(([k, v]) => [k, v === 'on'])),
+  };
+  const nothing = Object.values(limits).every((v) => v === undefined);
   const plan = cal.ratePlans.find((p) => p.id === cal.ratePlanId);
   const single = target.typeIds.length === 1 && target.from === target.to;
   const one = cal.roomTypes.find((t) => t.id === target.typeIds[0]);
@@ -172,19 +184,27 @@ function EditDialog({ cal, target, onClose }: { cal: RateCalendar; target: Targe
           <section className="space-y-2 rounded-lg border p-3">
             <h3 className="text-sm font-medium">Giới hạn bán</h3>
             <div className="grid grid-cols-2 gap-2">
-              <label className="text-xs text-muted-foreground">Tối thiểu (đêm)<input inputMode="numeric" className={ui.input} placeholder="Không" value={minStay} onChange={(e) => setMinStay(e.target.value.replace(/\D/g, ''))} /></label>
-              <label className="text-xs text-muted-foreground">Tối đa (đêm)<input inputMode="numeric" className={ui.input} placeholder="Không" value={maxStay} onChange={(e) => setMaxStay(e.target.value.replace(/\D/g, ''))} /></label>
+              <label className="text-xs text-muted-foreground">Tối thiểu (đêm)<input inputMode="numeric" className={ui.input} placeholder="Giữ nguyên" value={minStay} onChange={(e) => setMinStay(e.target.value.replace(/\D/g, ''))} /></label>
+              <label className="text-xs text-muted-foreground">Tối đa (đêm)<input inputMode="numeric" className={ui.input} placeholder="Giữ nguyên" value={maxStay} onChange={(e) => setMaxStay(e.target.value.replace(/\D/g, ''))} /></label>
             </div>
-            <div className="flex flex-wrap gap-3 text-sm">
-              <label className="flex items-center gap-2"><input type="checkbox" className="size-4" checked={flags.closed} onChange={(e) => setFlags((f) => ({ ...f, closed: e.target.checked }))} />Ngừng bán</label>
-              <label className="flex items-center gap-2"><input type="checkbox" className="size-4" checked={flags.cta} onChange={(e) => setFlags((f) => ({ ...f, cta: e.target.checked }))} />Không nhận khách đến (CTA)</label>
-              <label className="flex items-center gap-2"><input type="checkbox" className="size-4" checked={flags.ctd} onChange={(e) => setFlags((f) => ({ ...f, ctd: e.target.checked }))} />Không trả phòng (CTD)</label>
+            <p className="text-xs text-muted-foreground">Mục Giữ nguyên không đổi giới hạn đang có. Nhập 0 để bỏ số đêm tối thiểu hoặc tối đa.</p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {FLAGS.map(([k, label]) => (
+                <label key={k} className="flex flex-col justify-between gap-1 text-xs text-muted-foreground">
+                  {label}
+                  <select className={ui.input} value={flags[k]} onChange={(e) => setFlags((f) => ({ ...f, [k]: e.target.value as Flag }))}>
+                    <option value="keep">Giữ nguyên</option>
+                    <option value="on">Bật</option>
+                    <option value="off">Tắt</option>
+                  </select>
+                </label>
+              ))}
             </div>
             <div className="flex flex-wrap gap-2">
               <button
                 className={ui.primary}
-                disabled={pending || types.length === 0}
-                onClick={() => go(() => setRestrictions(cal.propertyId, { ...body, minStay: minStay ? Number(minStay) : null, maxStay: maxStay ? Number(maxStay) : null, ...flags }), (d) => setMsg(`Đã lưu giới hạn cho ${d.days} ngày`))}
+                disabled={pending || types.length === 0 || nothing}
+                onClick={() => go(() => setRestrictions(cal.propertyId, { ...body, ...limits }), (d) => setMsg(`Đã lưu giới hạn cho ${d.days} ngày`))}
               >Lưu giới hạn</button>
               <button className={ui.ghost} disabled={pending || types.length === 0} onClick={() => go(() => setRestrictions(cal.propertyId, { ...body, clear: true }), () => setMsg('Đã bỏ mọi giới hạn trong khoảng'))}>Bỏ giới hạn</button>
             </div>

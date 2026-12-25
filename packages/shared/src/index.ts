@@ -97,3 +97,4 @@ export * from './org-structure';
 export * from './attendance-codes';
 export * from './vat-reduction';
 export * from './group-registration';
+export * from './statement-money';

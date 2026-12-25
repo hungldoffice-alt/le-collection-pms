@@ -86,6 +86,17 @@ describe('VietQR động và webhook ngân hàng tự gạch nợ', () => {
     expect(await balance(folioId)).toBe('0');
   });
 
+  it('phòng đã nhả: mã cũ báo roomReleased, mã tạo sau khi huỷ (thu phí huỷ) vẫn trả được', async () => {
+    const folioId = await newFolio();
+    const { body: old } = await ctx.http().post(`/api/folios/${folioId}/payment-requests`).send({}).expect(201);
+    expect((await ctx.anon().get(`/api/payment-requests/${old.paymentRef}`)).body).toMatchObject({ roomReleased: false });
+    const f = await ctx.prisma.folio.findUniqueOrThrow({ where: { id: folioId } });
+    await ctx.prisma.reservation.update({ where: { id: f.reservationId! }, data: { status: 'CANCELLED', cancelledAt: new Date() } });
+    expect((await ctx.anon().get(`/api/payment-requests/${old.paymentRef}`)).body).toMatchObject({ roomReleased: true });
+    const { body: fee } = await ctx.http().post(`/api/folios/${folioId}/payment-requests`).send({ amount: '500000' }).expect(201);
+    expect((await ctx.anon().get(`/api/payment-requests/${fee.paymentRef}`)).body).toMatchObject({ roomReleased: false });
+  });
+
   it('không có mã thì UNMATCHED, kế toán gán tay vào folio; tiền ra thì bỏ qua', async () => {
     const folioId = await newFolio();
     const r = await sepay(sepayBody('', 500000, { content: 'NGUYEN VAN A chuyen khoan tien phong' })).expect(200);

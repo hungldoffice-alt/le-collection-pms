@@ -46,6 +46,17 @@ test('Màn hình bếp không lỗi hydrate (#418)', async ({ page }) => {
   expect(errors.filter((e) => /418|hydrat/i.test(e))).toEqual([]);
 });
 
+test('Đổi ngày liên tiếp trên cùng màn hình: lần nào cũng chuyển (26/12)', async ({ page }) => {
+  // app/loading.tsx từng làm chuyển trang cùng đường dẫn bị treo dù máy chủ đã trả dữ liệu: đừng thêm lại nếu test này đỏ
+  await page.goto('/tape-chart?property=LE_BOUTIQUE');
+  for (let i = 0; i < 6; i++) {
+    const link = page.locator('main a[href*="days="]').nth(i % 2);
+    const before = page.url();
+    await link.click();
+    await expect.poll(() => page.url(), { timeout: 5_000 }).not.toBe(before);
+  }
+});
+
 test.describe('Menu mới (21/12 đợt 3)', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
   test('thanh bên: nhóm Hằng ngày / Báo cáo / Thiết lập, Công cụ mở rộng, ô tìm trang không dấu', async ({ page }) => {

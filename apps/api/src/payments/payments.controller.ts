@@ -38,8 +38,8 @@ export class PaymentsController {
   async get(@Param('ref') ref: string) {
     const r = await this.payments.getByRef(ref.toUpperCase());
     // propertyId (mã cơ sở, không nhạy cảm): trang QR tô theo bảng màu của cơ sở
-    const { paymentRef, propertyId, amount, received, status, bankBin, accountNo, accountName, qrPayload, expiresAt, expired, reservationCode, holdsRoom } = r;
-    return { paymentRef, propertyId, amount, received, status, bankBin, accountNo, accountName, qrPayload, expiresAt, expired, reservationCode, holdsRoom };
+    const { paymentRef, propertyId, amount, received, status, bankBin, accountNo, accountName, qrPayload, expiresAt, expired, reservationCode, holdsRoom, roomReleased } = r;
+    return { paymentRef, propertyId, amount, received, status, bankBin, accountNo, accountName, qrPayload, expiresAt, expired, reservationCode, holdsRoom, roomReleased };
   }
 
   @Allow(R.CASHIER, 'paymentRequest')

@@ -81,9 +81,11 @@ export class PaymentsService {
   async getByRef(ref: string) {
     const r = await this.prisma.paymentRequest.findUnique({ where: { paymentRef: ref } });
     if (!r) throw new NotFoundException('Không có yêu cầu thanh toán');
-    const folio = await this.prisma.folio.findUnique({ where: { id: r.folioId }, select: { reservation: { select: { code: true, holdExpiresAt: true } } } });
+    const folio = await this.prisma.folio.findUnique({ where: { id: r.folioId }, select: { reservation: { select: { code: true, holdExpiresAt: true, status: true, cancelledAt: true } } } });
+    // roomReleased: đặt phòng đã huỷ sau khi tạo mã này thì trang QR không mời chuyển nữa. Mã tạo sau khi huỷ (thu phí huỷ) vẫn trả được
+    const res = folio?.reservation;
     // holdsRoom: phòng chỉ được giữ chờ khoản này, quá hạn là nhả phòng, trang QR không mời khách chuyển nữa
-    return { ...r, reservationCode: folio?.reservation?.code ?? null, holdsRoom: !!folio?.reservation?.holdExpiresAt, expired: r.status === PaymentRequestStatus.PENDING && r.expiresAt < new Date() };
+    return { ...r, reservationCode: folio?.reservation?.code ?? null, holdsRoom: !!folio?.reservation?.holdExpiresAt, roomReleased: res?.status === 'CANCELLED' && !!res.cancelledAt && r.createdAt < res.cancelledAt, expired: r.status === PaymentRequestStatus.PENDING && r.expiresAt < new Date() };
   }
 
   async cancelRequest(ref: string, actor?: string) {

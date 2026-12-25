@@ -105,14 +105,14 @@ export default async function FnbPage(
         </section>
 
         <section>
-          {check?.status === 'OPEN' ? <MenuPad checkId={check.id} menu={menu.filter((m) => m.isActive)} /> : (
+          {check?.status === 'OPEN' ? <MenuPad key={check.id} checkId={check.id} menu={menu.filter((m) => m.isActive)} /> : (
             <div className="flex h-full min-h-64 items-center justify-center rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
               Chọn bàn trống để mở order, hoặc chọn bàn đang phục vụ để gọi thêm món, báo bếp, tính tiền.
             </div>
           )}
         </section>
 
-        <section className="md:col-span-2 2xl:col-span-1">{check && <CheckPanel check={check} inHouse={inHouse} folioOpen={folioOpen} backHref={base} canReopen={canReopen} others={outlet.openChecks.filter((c) => c.id !== check.id)} />}</section>
+        <section className="md:col-span-2 2xl:col-span-1">{check && <CheckPanel key={check.id} check={check} inHouse={inHouse} folioOpen={folioOpen} backHref={base} canReopen={canReopen} others={outlet.openChecks.filter((c) => c.id !== check.id)} />}</section>
       </div>
     </div>
   );

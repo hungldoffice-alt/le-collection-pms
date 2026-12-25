@@ -1,4 +1,5 @@
 import QRCode from 'qrcode';
+import { buildVietQr } from '@lc/shared';
 import { type PaymentRequest } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { BrandLogo, guestTheme, guestThemeStyle } from '@/components/pms/brand';
@@ -14,7 +15,10 @@ export default async function PayPage(props: { params: Promise<{ ref: string }> 
   if (!req) return <GuestNotFound inMain title="Không tìm thấy yêu cầu thanh toán" titleEn="Payment request not found" message="Xin lỗi quý khách, mã thanh toán đã hết hạn hoặc chưa đúng. Vui lòng không chuyển khoản theo mã cũ và gọi lễ tân để nhận mã mới." messageEn="We are sorry, this payment code has expired or is not correct. Please do not transfer using an old code; call the front desk for a new one." />;
   const th = guestTheme(req.propertyId);
   const dim = th.light ? '' : 'opacity-80';
-  const svg = await QRCode.toString(req.qrPayload, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0A4C4B' } });
+  // Đã nhận một phần: mã QR và số tiền chép được là số còn thiếu, không phải tổng ban đầu
+  const due = req.status === 'PARTIAL' ? String(BigInt(req.amount) - BigInt(req.received)) : req.amount;
+  const payload = req.status === 'PARTIAL' ? buildVietQr({ bankBin: req.bankBin, accountNo: req.accountNo, amount: BigInt(due), memo: req.paymentRef }) : req.qrPayload;
+  const svg = await QRCode.toString(payload, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0A4C4B' } });
 
   return (
     <div className="mx-auto max-w-md overflow-hidden rounded-[1.75rem] border bg-card text-center shadow-float">
@@ -26,16 +30,19 @@ export default async function PayPage(props: { params: Promise<{ ref: string }> 
         <p className={`lc-rise mt-1 text-sm ${dim}`} style={{ '--i': 3 } as React.CSSProperties}>{BANKS[req.bankBin] ?? req.bankBin}</p>
       </div>
       <div className="-mt-4 space-y-5 rounded-t-[1.75rem] bg-card px-5 pb-6 pt-6">
-        <LiveStatus paymentRef={req.paymentRef} svg={svg} expiresAt={req.expiresAt} holdsRoom={req.holdsRoom} transfer={{ bank: BANKS[req.bankBin] ?? req.bankBin, accountNo: req.accountNo, accountName: req.accountName }} initial={{ status: req.status, received: req.received, amount: req.amount, expired: req.expired }} />
+        <LiveStatus paymentRef={req.paymentRef} svg={svg} expiresAt={req.expiresAt} holdsRoom={req.holdsRoom} transfer={{ bank: BANKS[req.bankBin] ?? req.bankBin, accountNo: req.accountNo, accountName: req.accountName }} initial={{ status: req.status, received: req.received, amount: req.amount, expired: req.expired, roomReleased: req.roomReleased }}>
+          <div className="space-y-5">
         <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1 rounded-2xl bg-secondary/60 p-4 text-left text-sm">
           {req.reservationCode && (<><dt className="text-muted-foreground">Mã đặt phòng</dt><dd className="py-1 text-right font-medium">{req.reservationCode}</dd></>)}
           <dt className="text-muted-foreground">Ngân hàng</dt><dd className="py-1 text-right font-medium">{BANKS[req.bankBin] ?? req.bankBin}</dd>
           <dt className="text-muted-foreground">Số tài khoản</dt><dd><CopyValue label="số tài khoản" value={req.accountNo} /></dd>
           {req.accountName && (<><dt className="text-muted-foreground">Chủ tài khoản</dt><dd className="py-1 text-right">{req.accountName}</dd></>)}
-          <dt className="text-muted-foreground">Số tiền</dt><dd><CopyValue label="số tiền" value={req.amount} text={`${Number(req.amount).toLocaleString('vi-VN')} ₫`} /></dd>
+          <dt className="text-muted-foreground">{req.status === 'PARTIAL' ? 'Còn phải chuyển' : 'Số tiền'}</dt><dd><CopyValue label="số tiền" value={due} text={`${Number(due).toLocaleString('vi-VN')} ₫`} /></dd>
           <dt className="text-muted-foreground">Nội dung</dt><dd><CopyValue label="nội dung chuyển khoản" value={req.paymentRef} mono /></dd>
         </dl>
         <p className="text-xs text-muted-foreground">Quét bằng app ngân hàng bất kỳ. Giữ nguyên nội dung chuyển khoản để hệ thống tự ghi nhận.</p>
+          </div>
+        </LiveStatus>
       </div>
     </div>
   );

@@ -106,6 +106,9 @@ export class RevenueService {
             });
             changed++;
           }
+        // Chỉ gửi một trong hai mục thì mục kia giữ giá trị cũ: không để tối đa nhỏ hơn tối thiểu (đêm đó không ai đặt được)
+        const bad = await tx.sellRestriction.findFirst({ where: { ...where, maxStay: { lt: tx.sellRestriction.fields.minStay } }, orderBy: { date: 'asc' } });
+        if (bad) throw new BadRequestException(`Đêm ${fromDbDate(bad.date).split('-').reverse().join('/')} sẽ có số đêm tối đa ${bad.maxStay} nhỏ hơn tối thiểu ${bad.minStay}. Đặt lại cả hai mục.`);
         // dòng không còn giới hạn nào thì xoá cho gọn
         await tx.sellRestriction.deleteMany({ where: { ...where, minStay: null, maxStay: null, cta: false, ctd: false, closed: false } });
       }

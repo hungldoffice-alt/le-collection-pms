@@ -41,13 +41,3 @@ export function matchStatement(stmts: StmtLite[], book: BookLite[], windowDays: 
   }
   return out;
 }
-
-/** Đọc số tiền trên sao kê: "1.234.567", "1,234,567", "-500000", "(500.000)" */
-export function parseVnd(v: string): bigint | null {
-  const t = v.trim();
-  if (!t) return null;
-  const neg = /^\(.*\)$/.test(t) || t.startsWith('-');
-  const d = t.replace(/[^\d]/g, '');
-  if (!d || d.length > 15) return null;
-  return neg ? -BigInt(d) : BigInt(d);
-}
