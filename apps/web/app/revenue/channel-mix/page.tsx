@@ -87,7 +87,7 @@ export default async function ChannelMixPage(props0: { searchParams: Promise<{ p
             {!w.evaluated && <p className="text-xs text-muted-foreground">Dưới {t.minRoomNights} đêm phòng: chưa xét cảnh báo cho cửa sổ này.</p>}
             {w.rows.length === 0 ? <p className={ui.empty}>Chưa có đêm phòng nào.</p> : (
               <div className="overflow-x-auto"><table className="w-full text-sm">
-                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Kênh</th><th>Nhóm</th><th className="text-right">Đêm</th><th className="text-right">Doanh thu</th><th className="w-36 pl-3">Tỉ trọng</th></tr></thead>
+                <thead className="text-left text-xs text-muted-foreground"><tr><th className="max-lg:min-w-[11rem] py-1">Kênh</th><th className="max-lg:min-w-[7rem]">Nhóm</th><th className="text-right">Đêm</th><th className="text-right">Doanh thu</th><th className="w-36 pl-3">Tỉ trọng</th></tr></thead>
                 <tbody>
                   {w.rows.map((r) => {
                     const over = r.group === 'OTA' && r.bp > t.otaMaxBp;

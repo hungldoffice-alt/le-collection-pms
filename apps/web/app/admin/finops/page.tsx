@@ -76,7 +76,7 @@ export default async function FinopsPage(props0: { searchParams: Promise<{ month
               {canSnapshot && <SnapshotButton month={month} total={o.totals.total} />}
             </div>
             <table className="mt-2 w-full text-sm">
-              <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Cơ sở</th><th className="px-3 py-2 text-right font-medium">Phòng</th><th className="px-3 py-2 text-right font-medium">Tệp (nóng / lạnh)</th><th className="px-3 py-2 text-right font-medium">Lưu trữ</th><th className="px-3 py-2 text-right font-medium">Máy chủ, khác</th><th className="px-3 py-2 text-right font-medium">Tổng</th><th className="px-3 py-2 text-right font-medium">Mỗi phòng</th></tr></thead>
+              <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-medium max-lg:min-w-[10rem]">Cơ sở</th><th className="px-3 py-2 text-right font-medium">Phòng</th><th className="px-3 py-2 text-right font-medium">Tệp (nóng / lạnh)</th><th className="px-3 py-2 text-right font-medium">Lưu trữ</th><th className="px-3 py-2 text-right font-medium">Máy chủ, khác</th><th className="px-3 py-2 text-right font-medium">Tổng</th><th className="px-3 py-2 text-right font-medium">Mỗi phòng</th></tr></thead>
               <tbody>
                 {o.allocation.map((r) => (
                   <tr key={r.propertyId} className="border-t">

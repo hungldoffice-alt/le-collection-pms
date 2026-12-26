@@ -29,7 +29,8 @@ export default async function AttritionPage(props: { params: Promise<{ id: strin
         actions={t && canReview && v.event.status === 'DEFINITE' ? <ReviewNowButton v={v} /> : undefined}
       />
       {!v.event.hasFolio && <p className="rounded-md border border-border bg-muted/40 p-3 text-sm">Sự kiện chưa có folio tổng (chưa chốt): phí phạt chỉ ghi được sau khi chốt sự kiện.</p>}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      {/* 6 ô một hàng chỉ đủ chỗ từ 1536px: hẹp hơn thì số tiền 7 chữ số bị ngắt giữa số (đo ở 1280px: "7.310.0 / 00") */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6">
         <Stat label="Khối phòng (phòng-đêm)" value={v.current.blockNights} />
         <Stat label="Cam kết" value={t ? t.contractedRoomNights : '-'} sub={t ? `được hụt ${t.allowableBp / 100}%` : 'chưa có điều khoản'} />
         <Stat label="Bảo đảm tối thiểu" value={p ? p.guaranteedRoomNights : '-'} />
@@ -43,13 +44,13 @@ export default async function AttritionPage(props: { params: Promise<{ id: strin
       <section className="space-y-2">
         <h2 className="font-medium">Mốc soát</h2>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Mốc</th><th>Ngày</th><th>Kết quả</th><th className="text-right">Hụt</th><th className="text-right">Ghi phạt phòng</th><th className="text-right">Ghi bù ăn uống</th><th>Người soát</th></tr></thead>
+          <table className="w-full text-sm [&_td]:px-2 [&_td]:py-1.5 [&_th]:px-2 [&_th]:py-1">
+            <thead className="text-left text-xs text-muted-foreground"><tr><th>Mốc</th><th>Kết quả</th><th className="text-right">Hụt</th><th className="text-right">Ghi phạt phòng</th><th className="text-right">Ghi bù ăn uống</th><th>Người soát</th></tr></thead>
             <tbody>
               {v.schedule.map((m) => (
                 <tr key={m.code} className="border-t border-border align-top">
-                  <td className="py-1.5 whitespace-nowrap">{m.label}</td>
-                  <td className="whitespace-nowrap">{fmtDate(m.date)}</td>
+                  {/* Tên mốc đã kèm ngày: "T-30 (06/12/2026)" */}
+                  <td className="whitespace-nowrap">{m.label}</td>
                   <td>{m.review ? <Badge variant={Number(m.review.roomCharged) + Number(m.review.cateringCharged) > 0 ? 'warning' : 'success'}>{m.review.releasesBlock ? 'Đã soát, nhả khối phòng' : 'Đã soát'}</Badge> : m.due ? <Badge variant="destructive">Đến hạn, chưa soát</Badge> : <Badge variant="outline">Chưa đến</Badge>}
                     {m.review?.note && <div className="mt-1 max-w-[18rem] whitespace-normal text-xs text-muted-foreground">{m.review.note}</div>}</td>
                   <td className="text-right tabular-nums">{m.review ? `${m.review.shortfallRoomNights} / ${m.review.guaranteedRoomNights}` : ''}</td>

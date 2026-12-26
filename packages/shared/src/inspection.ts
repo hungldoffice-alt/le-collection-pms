@@ -56,6 +56,24 @@ export function inspectionPeriodKey(freq: InspectionFrequencyCode, at: Date): st
   return `${vn.getUTCFullYear()}-${pad(vn.getUTCMonth() + 1)}`;
 }
 
+const SHIFT_HOURS: Record<string, string> = { S1: '06:00–14:00', S2: '14:00–22:00', S3: '22:00–06:00' };
+/**
+ * Khoá kỳ viết cho người đọc (trang quét tem, thông báo): "ca 14:00–22:00 ngày 12/12/2026", "ngày 12/12/2026",
+ * "tuần 50 năm 2026", "tháng 12/2026". Khoá lạ thì trả nguyên văn.
+ */
+export function inspectionPeriodLabel(key: string): string {
+  const day = /^(\d{4})-(\d{2})-(\d{2})(?:#(S[123]))?$/.exec(key);
+  if (day) return `${day[4] ? `ca ${SHIFT_HOURS[day[4]]} ` : ''}ngày ${day[3]}/${day[2]}/${day[1]}`;
+  const week = /^(\d{4})-W(\d{2})$/.exec(key);
+  if (week) return `tuần ${Number(week[2])} năm ${week[1]}`;
+  const month = /^(\d{4})-(\d{2})$/.exec(key);
+  if (month) return `tháng ${month[2]}/${month[1]}`;
+  return key;
+}
+
+/** Mục "kim áp suất" trong danh sách tick của bình chữa cháy: cũng là số đo `pressureOk` gửi về máy chủ */
+export const INSPECTION_GAUGE_ITEM = 'Kim áp suất ở vùng xanh';
+
 /** Khoảng thời gian (UTC) của kỳ chứa `at` */
 export function inspectionPeriodRange(freq: InspectionFrequencyCode, at: Date): { start: Date; end: Date } {
   const vn = new Date(at.getTime() + VN_OFFSET_MS);

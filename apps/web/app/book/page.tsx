@@ -1,7 +1,6 @@
 import { BrandLogo } from '@/components/pms/brand';
 import { API_URL, type Property } from '@/lib/api';
 import { BookingFlow } from './booking-flow';
-import { WebChat } from './web-chat';
 import { validStay } from './stay-params';
 
 /** Trang đặt phòng công khai cho khách (nhúng vào website hoặc gửi link). */
@@ -23,13 +22,13 @@ export default async function BookPage(props0: { searchParams: Promise<SP> }) {
     ...validStay(searchParams.checkIn, searchParams.checkOut),
   };
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    // pb-20: chừa chỗ cho nút nổi "Nhắn tin cho khách sạn" ở góc dưới phải, để hạng phòng cuối danh sách cuộn lên khỏi nút đó
+    <div className="mx-auto max-w-2xl space-y-6 pb-20">
       <div className="flex items-center gap-4">
         <BrandLogo variant="light" className="w-20 shrink-0" />
         <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl">Đặt phòng Le Collection</h1>
       </div>
       <BookingFlow properties={props} utm={utm} initial={initial} />
-      <WebChat properties={props.map((p) => ({ id: p.id, name: p.name }))} />
     </div>
   );
 }

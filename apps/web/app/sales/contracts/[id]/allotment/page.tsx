@@ -86,6 +86,16 @@ export default async function ContractAllotmentPage(props: { params: Promise<{ i
           {c.allotmentKind !== 'HARD' && <span>Chữ mờ: phần chưa bán đã nhả</span>}
         </div>
         {canEdit && <AllotmentForm contract={c} defaultFrom={first} />}
+        {/* Hợp đồng đang tắt thì không có form đặt quỹ: nói rõ vì sao, không để trang trống phần nhập */}
+        {!c.isActive && (
+          <p className="rounded-md border border-border bg-muted/40 p-3 text-sm">
+            {c.awaitingEcontract
+              ? <>Hợp đồng chưa hiệu lực vì hợp đồng điện tử chưa ký đủ, nên chưa đặt được quỹ phòng. <Link href={`/sales/econtracts?property=${c.propertyId}`} className={ui.rowLink}>Xem hợp đồng điện tử</Link></>
+              : c.endedOn ? `Hợp đồng đã ngừng từ ${fmtDate(c.endedOn)} nên không đặt thêm quỹ phòng.`
+              : c.validTo < v.businessDate ? `Hợp đồng đã hết hạn ngày ${fmtDate(c.validTo)} nên không đặt thêm quỹ phòng.`
+              : 'Hợp đồng đã ngừng nên không đặt thêm quỹ phòng.'}
+          </p>
+        )}
       </section>
 
       {c.allotmentKind !== 'SOFT' && (

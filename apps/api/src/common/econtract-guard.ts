@@ -21,3 +21,12 @@ export async function signedCreditMax(tx: Tx | PrismaService, agentId: string, t
 export async function salesContractSigned(tx: Tx | PrismaService, salesContractId: string, today = vnToday()) {
   return !!(await tx.eContract.findFirst({ where: { salesContractId, state: 'FULLY_SIGNED', effectiveTo: { gte: toDbDate(today) } }, select: { id: true } }));
 }
+
+/**
+ * Hợp đồng giá tạo khi bật kiểm soát mà chưa từng có hiệu lực vì hợp đồng điện tử chưa ký đủ. Không tính hợp đồng đã ngừng (có ngày ngừng),
+ * đã hết hạn (job nhả quỹ phòng tự tắt, không ghi ngày ngừng) hay đã ký đủ mà đang tắt: các trường hợp đó không phải "chờ ký".
+ */
+export async function salesContractAwaitingEcontract(tx: Tx | PrismaService, c: { id: string; isActive: boolean; econtractRequiredAt: Date | null; endedOn: Date | null; validTo: Date }, today = vnToday()) {
+  if (!econtractGuardOn() || c.isActive || !c.econtractRequiredAt || c.endedOn || c.validTo < toDbDate(today)) return false;
+  return !(await salesContractSigned(tx, c.id, today));
+}

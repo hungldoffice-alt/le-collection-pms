@@ -138,7 +138,7 @@ export function LiveStatus({ paymentRef, initial, svg, expiresAt, holdsRoom, tra
   return (
     <div className="space-y-4">
       {svg && (payable || (paid && !s.roomReleased)) && (
-        <div className={cn('lc-qr-frame mx-auto w-72', waiting && 'is-waiting')}>
+        <div className={cn('lc-qr-frame mx-auto w-72 max-w-full', waiting && 'is-waiting')}>
           <div className="lc-qr-inner p-4">
             <div className={cn('transition-all duration-500', paid && 'scale-95 opacity-15 blur-[1px]')} dangerouslySetInnerHTML={{ __html: svg }} />
             {waiting && <span className="lc-qr-scan" aria-hidden />}

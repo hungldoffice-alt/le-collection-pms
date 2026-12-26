@@ -64,7 +64,8 @@ function EventCard({ e }: { e: EventRow }) {
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="text-xs text-muted-foreground">{e.code} · {KIND_LABEL[e.kind] ?? e.kind}</div>
-          <div className="truncate font-medium">{e.name}</div>
+          {/* Tên sự kiện là thứ nhân viên tìm: cho hai dòng, dài hơn mới cắt (có title để xem đủ) */}
+          <div className="line-clamp-2 font-medium" title={e.name}>{e.name}</div>
         </div>
         <StatusBadge status={e.status} label={STATUS_LABEL[e.status]} />
       </div>

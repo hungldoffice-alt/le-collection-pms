@@ -84,11 +84,11 @@ export function StatusActions({ id, next, mobile }: { id: string; next: EventSta
   );
 }
 
-export function IssueBeoButton({ id, disabled }: { id: string; disabled?: boolean }) {
+export function IssueBeoButton({ id, blocked }: { id: string; blocked?: string | false }) {
   const { pending, err, msg, act } = useAct();
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      <Button variant="outline" disabled={pending || disabled} onClick={() => act(() => issueBeo(id), (d) => `Đã phát hành BEO bản ${(d as { version: number }).version}`)}><Send />Phát hành BEO</Button>
+      <GuardButton as={Button} variant="outline" disabled={pending} blocked={blocked} onClick={() => act(() => issueBeo(id), (d) => `Đã phát hành BEO bản ${(d as { version: number }).version}`)}><Send />Phát hành BEO</GuardButton>
       {(err || msg) && <span className={cn('text-sm', err ? 'text-destructive' : 'text-success')}>{err || msg}</span>}
     </span>
   );
@@ -291,8 +291,8 @@ export function BillingForm({ eventId, current, reservations, hasFolio }: { even
           </label>
         )}
         {!hasFolio && route !== 'GUEST' && <p className="text-xs text-muted-foreground">Folio tổng mở khi chốt sự kiện; trước đó khoản phát sinh vẫn ghi vào folio của khách.</p>}
-        <div className="flex items-center gap-3">
-          <Button disabled={pending || (route === current && !apply)} onClick={() => start(async () => { const r = await setEventBilling(eventId, route, apply); setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: `Đã lưu${r.data?.reservationsChanged ? `, đổi ${r.data.reservationsChanged} phòng` : ''}` }); })}>Lưu quy tắc</Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <GuardButton as={Button} disabled={pending} blocked={route === current && !apply && 'Chưa đổi gì: quy tắc đang chọn là quy tắc đang lưu.'} onClick={() => start(async () => { const r = await setEventBilling(eventId, route, apply); setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: `Đã lưu${r.data?.reservationsChanged ? `, đổi ${r.data.reservationsChanged} phòng` : ''}` }); })}>Lưu quy tắc</GuardButton>
           {msg && <span role="status" className={cn('text-sm', msg.ok ? 'text-success' : 'text-destructive')}>{msg.text}</span>}
         </div>
       </CardContent>
@@ -328,8 +328,9 @@ export function MilestonesCard({ eventId, items, canEdit, endDate }: { eventId: 
           items.length ? (
             <ul className="divide-y rounded-lg border text-sm">
               {items.map((m) => (
-                <li key={m.seq} className="flex flex-wrap items-center gap-3 px-3 py-2">
-                  <span className="min-w-0 flex-1 font-medium">{m.label}</span>
+                <li key={m.seq} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+                  {/* Tên mốc cần ít nhất 12rem: thẻ hẹp (điện thoại) thì hạn, số tiền, trạng thái tự xuống dòng dưới, không bóp tên còn mỗi dòng một chữ */}
+                  <span className="min-w-[12rem] flex-1 font-medium">{m.label}</span>
                   <span className="text-xs text-muted-foreground">Hạn {fmtDate(m.dueDate)}</span>
                   <span className="tabular-nums">{money(m.covered)} / {money(m.amount)} ₫</span>
                   <span className={cn('rounded px-1.5 py-0.5 text-xs', m.status === 'PAID' ? 'bg-success/10 text-success' : m.status === 'OVERDUE' ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground')}>{MILESTONE_LABEL[m.status]}</span>
@@ -353,8 +354,8 @@ export function MilestonesCard({ eventId, items, canEdit, endDate }: { eventId: 
               <Button variant="outline" size="sm" disabled={rows.length >= 12} onClick={() => setRows([...rows, { label: '', dueDate: '', amount: '' }])}><Plus />Thêm mốc</Button>
               <span className="text-sm text-muted-foreground">Tổng {money(String(total))} ₫ (thành tiền cọc yêu cầu)</span>
             </div>
-            <div className="flex gap-2">
-              <Button disabled={pending || rows.some((r) => r.label.trim().length < 2 || !r.dueDate || !r.amount)} onClick={() => act(() => setMilestones(eventId, rows), () => 'Đã lưu mốc cọc', () => setEditing(false))}>Lưu mốc</Button>
+            <div className="flex flex-wrap gap-2">
+              <GuardButton as={Button} disabled={pending} missing={[rows.some((r) => r.label.trim().length < 2) && 'tên mốc (ít nhất 2 ký tự)', rows.some((r) => !r.dueDate) && 'hạn', rows.some((r) => !r.amount) && 'số tiền']} onClick={() => act(() => setMilestones(eventId, rows), () => 'Đã lưu mốc cọc', () => setEditing(false))}>Lưu mốc</GuardButton>
               <Button variant="outline" onClick={() => setEditing(false)}>Thôi</Button>
             </div>
           </div>
@@ -376,17 +377,21 @@ export function TaskDoneButton({ id }: { id: string }) {
   );
 }
 
+/** Việc sinh từ BEO phát hành trước bản [143] lưu ngày của buổi dạng 2027-01-05 trong phần mô tả: khi hiện thì đổi sang dd/mm/yyyy */
+const dmyInText = (s: string) => s.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3/$2/$1');
+
 export function TaskList({ tasks, canDo }: { tasks: EventTask[]; canDo: boolean }) {
   if (!tasks.length) return <p className="text-sm text-muted-foreground">Phát hành BEO để tạo việc cho bếp, kỹ thuật và đội dựng / dọn.</p>;
   return (
     <ul className="divide-y rounded-lg border text-sm">
       {tasks.map((t) => (
         <li key={t.id} className={cn('flex flex-wrap items-start gap-3 px-3 py-2', t.status === 'DONE' && 'opacity-60')}>
-          <div className="w-28 shrink-0 text-xs tabular-nums text-muted-foreground">{fmtDateTime(t.dueAt)}</div>
+          {/* Điện thoại: giờ làm đứng riêng một dòng, nhường bề ngang cho tên việc; từ 640px mới thành cột bên trái */}
+          <div className="basis-full text-xs tabular-nums text-muted-foreground sm:w-28 sm:shrink-0 sm:basis-auto">{fmtDateTime(t.dueAt)}</div>
           <div className="min-w-0 flex-1">
             <div className="font-medium">{t.title}</div>
             <div className="text-xs text-muted-foreground">{t.departmentLabel}{t.event ? ` · ${t.event.code} ${t.event.name}` : ''}</div>
-            {t.detail && <div className="mt-1 whitespace-pre-line text-xs">{t.detail}</div>}
+            {t.detail && <div className="mt-1 whitespace-pre-line text-xs">{dmyInText(t.detail)}</div>}
           </div>
           {t.status === 'DONE' ? <span className="text-xs text-success">Xong · {t.doneBy}</span> : canDo && <TaskDoneButton id={t.id} />}
         </li>

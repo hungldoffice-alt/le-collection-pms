@@ -40,7 +40,7 @@ export default async function FctPage(props0: { searchParams: Promise<{ month?: 
         {sch.rows.length === 0 ? <EmptyState title="Không có khoản thuế nhà thầu trong tháng" /> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-muted-foreground"><tr><th className="py-1">Đối tác</th><th>Cơ sở</th><th className="text-right">Số bút toán</th><th className="text-right">Hoa hồng</th><th className="text-right">Cơ sở TNDN</th><th className="text-right">TNDN</th><th className="text-right">Cơ sở VAT</th><th className="text-right">VAT</th><th className="text-right">Phải nộp</th></tr></thead>
+              <thead className="text-left text-muted-foreground"><tr><th className="py-1 max-lg:min-w-[9rem]">Đối tác</th><th>Cơ sở</th><th className="text-right">Số bút toán</th><th className="text-right">Hoa hồng</th><th className="text-right">Cơ sở TNDN</th><th className="text-right">TNDN</th><th className="text-right">Cơ sở VAT</th><th className="text-right">VAT</th><th className="text-right">Phải nộp</th></tr></thead>
               <tbody>
                 {sch.rows.map((g) => (
                   <tr key={g.agentCode + g.propertyId} className="border-t border-border tabular-nums">

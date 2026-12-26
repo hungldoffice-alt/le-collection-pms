@@ -52,7 +52,7 @@ export default async function KpiPage(props0: { searchParams: Promise<{ property
             <h2 className="font-medium">{KPI_DEPT_LABEL[d]}</h2>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 pr-3 font-normal">Nhân viên</th>{k.rows.find((r) => r.department === d)!.metrics.map((m) => <th key={m.key} className="py-1 pr-3 font-normal">{m.label.replace(/\s*\(.*\)$/, '')}<span className="block">Mục tiêu {fmtTarget(m)}, trọng số {m.weight}</span></th>)}<th className="py-1 pr-3 text-right font-normal">Điểm</th><th className="py-1 font-normal">Chốt</th></tr></thead>
+                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 pr-3 font-normal">Nhân viên</th>{k.rows.find((r) => r.department === d)!.metrics.map((m) => <th key={m.key} className="max-lg:min-w-[9rem] py-1 pr-3 font-normal">{m.label.replace(/\s*\(.*\)$/, '')}<span className="block">Mục tiêu {fmtTarget(m)}, trọng số {m.weight}</span></th>)}<th className="py-1 pr-3 text-right font-normal">Điểm</th><th className="py-1 font-normal">Chốt</th></tr></thead>
                 <tbody>
                   {k.rows.filter((r) => r.department === d).map((r) => (
                     <tr key={r.username} className="border-t align-top">

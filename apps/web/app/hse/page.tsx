@@ -124,7 +124,7 @@ export default async function HsePage(
           <p className="text-xs text-muted-foreground">Bắt buộc: nhà hàng, bếp, xưởng nước cần khám sức khoẻ hằng năm và giấy tập huấn kiến thức an toàn thực phẩm; spa cần khám sức khoẻ. Người chưa đủ sức khoẻ hoặc thiếu giấy được báo trong cảnh báo nhân sự; xếp ca vẫn cho phép, quản lý tự quyết định.</p>
           <div className="overflow-x-auto">
             <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
-              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Nhân viên</th><th>Bộ phận</th>{HSE_CERT_KINDS.map((k) => <th key={k}>{HSE_CERT_LABEL[k]}</th>)}</tr></thead>
+              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Nhân viên</th><th>Bộ phận</th>{HSE_CERT_KINDS.map((k) => <th key={k} className="max-lg:min-w-[6.5rem]">{HSE_CERT_LABEL[k]}</th>)}</tr></thead>
               <tbody>
                 {matrix.rows.map((r) => (
                   <tr key={r.id} className={cn('border-t border-border align-top', r.problems.length > 0 && 'bg-destructive/5')}>

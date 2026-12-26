@@ -1,3 +1,4 @@
+import { Children, isValidElement } from 'react';
 import { cn } from '@/lib/utils';
 import { PageDescription } from './page-description';
 import { PageHelpButton } from './page-help';
@@ -49,10 +50,13 @@ const isZero = (v: React.ReactNode) => (typeof v === 'string' || typeof v === 'n
 /** Chỉ số tổng quan: số lớn, nhãn nhỏ, chênh lệch so với kỳ trước (nếu có). */
 /** Trên điện thoại, hàng chỉ gồm các ô số tự thành một dải cuộn ngang (globals.css .lc-stat). */
 export function Stat({ label, value, sub, tone, className }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: 'up' | 'down'; className?: string }) {
+  // Cụm dài nhất không có khoảng trắng (số tiền, ngày, mã) không tự xuống dòng được: ô hẹp hơn cụm đó thì globals.css thu cỡ chữ cho vừa,
+  // thay vì ngắt giữa số ("40.832.08" / "9"). Chữ thường có khoảng trắng thì vẫn xuống dòng ở khoảng trắng như trước.
+  const len = Math.max(0, ...statText(value).split(/\s+/).map((w) => w.length));
   return (
     <div className={cn('lc-stat rounded-xl border bg-card p-4', className)} data-zero={isZero(value) || undefined}>
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1 break-words text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">{value}</div>
+      <div className="lc-stat-value mt-1 break-words text-xl font-semibold tabular-nums tracking-tight sm:text-2xl" style={len > 5 ? ({ '--lc-stat-len': len } as React.CSSProperties) : undefined}>{value}</div>
       {sub && <div className={cn('mt-0.5 text-xs', tone === 'up' ? 'text-success' : tone === 'down' ? 'text-destructive' : 'text-muted-foreground')}>{sub}</div>}
     </div>
   );
@@ -73,8 +77,22 @@ export function EmptyState({ title, description, action, className, heading }: {
 
 /** Số tiền VND: căn phải, chữ số đều; âm hiển thị trong ngoặc theo thông lệ kế toán khi `accounting`. */
 export function Money({ value, accounting, className }: { value: string | bigint | number; accounting?: boolean; className?: string }) {
+  return <span className={cn('tabular-nums', String(value).startsWith('-') && 'text-destructive', className)}>{moneyText(value, accounting)}</span>;
+}
+
+function moneyText(value: string | bigint | number, accounting?: boolean) {
   const s = String(value);
   const neg = s.startsWith('-');
   const n = (neg ? s.slice(1) : s).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return <span className={cn('tabular-nums', neg && 'text-destructive', className)}>{neg ? (accounting ? `(${n})` : `-${n}`) : n}</span>;
+  return neg ? (accounting ? `(${n})` : `-${n}`) : n;
+}
+
+/** Chữ sẽ hiện ra của một giá trị ô thống kê: chuỗi, số, <Money>, và các thẻ bọc quanh chúng. Component khác thì bỏ qua (không đoán). */
+function statText(v: React.ReactNode): string {
+  if (typeof v === 'string' || typeof v === 'number' || typeof v === 'bigint') return String(v);
+  if (Array.isArray(v)) return v.map(statText).join('');
+  if (!isValidElement(v)) return '';
+  if (v.type === Money) { const p = v.props as { value: string | bigint | number; accounting?: boolean }; return moneyText(p.value, p.accounting); }
+  const kids = (v.props as { children?: React.ReactNode }).children;
+  return typeof v.type === 'function' ? '' : Children.toArray(kids).map(statText).join('');
 }

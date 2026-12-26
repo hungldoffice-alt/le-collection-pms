@@ -382,3 +382,79 @@ test.describe('Nút đầu trang trên điện thoại, thẻ Kế toán, thẻ 
     });
   });
 });
+
+test.describe('Màn hình rà nốt khi đã có dữ liệu mẫu (26/12)', () => {
+  test.describe('điện thoại cảm ứng 390px', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+    test('Sự kiện: tên dài xuống dòng thứ hai, trang không tràn ngang', async ({ page, api }) => {
+      const bd = await businessDate(api);
+      const name = `Hội nghị khách hàng thường niên Công ty Cổ phần Dược phẩm Thử Nghiệm ${Date.now().toString(36).toUpperCase()}`;
+      const ev = await json<{ id: string }>(await api.post(`properties/${P}/events`, { data: { name, kind: 'CONFERENCE', contactName: 'Nguyễn Thị Hồng Nhung', pax: 120, startDate: addDays(bd, 20), endDate: addDays(bd, 21) } }), 201);
+      try {
+        await page.goto(`/mice?property=${P}`);
+        const title = page.locator('main').getByText(name, { exact: true });
+        await expect(title).toBeVisible();
+        // Lưới không khai số cột từng nở theo tên sự kiện viết một dòng: trang rộng 796px trên màn hình 390px
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), 'trang Sự kiện tràn ngang').toBeLessThanOrEqual(390);
+        expect((await title.boundingBox())!.height, 'tên sự kiện vẫn bị cắt ở một dòng').toBeGreaterThan(30);
+      } finally {
+        // sự kiện mới hỏi (INQUIRY) không huỷ được, chỉ ghi "mất": ra khỏi các cột đang theo
+        await api.post(`events/${ev.id}/status`, { data: { status: 'LOST', reason: 'Dọn dữ liệu thử e2e' } });
+      }
+    });
+  });
+
+  test.describe('máy tính bảng 768px', () => {
+    test.use({ viewport: { width: 768, height: 1024 } });
+    test('Ô số ở đầu trang: ngày và số tiền dài nằm trọn một dòng, không ngắt giữa chừng', async ({ page }) => {
+      // Bốn ô một hàng ở 768px, mỗi ô rộng 137px: "26/12/2026" cỡ 27,6px không vừa, từng bị ngắt thành hai dòng ("26/12/20" rồi "26")
+      await page.goto(`/package-entitlements?property=${P}`);
+      const value = page.locator('main .lc-stat', { hasText: 'Ngày kinh doanh' }).locator('.lc-stat-value');
+      await expect(value).toHaveText(/^\d{2}\/\d{2}\/\d{4}$/);
+      const m = await value.evaluate((e) => ({ h: e.getBoundingClientRect().height, line: parseFloat(getComputedStyle(e).lineHeight), font: parseFloat(getComputedStyle(e).fontSize), fits: e.scrollWidth <= e.clientWidth }));
+      expect(m.h, 'ngày kinh doanh bị ngắt thành nhiều dòng').toBeLessThanOrEqual(m.line + 1);
+      expect(m.fits, 'ngày kinh doanh rộng hơn ô').toBe(true);
+      expect(m.font, 'cỡ chữ thu quá nhỏ').toBeGreaterThanOrEqual(16);
+    });
+  });
+
+  test('Quét tem bình chữa cháy: kỳ kiểm ghi ngày dd/mm/yyyy, kim áp suất hỏi một lần, thiếu ảnh thì nút nói rõ', async ({ page, api }) => {
+    const stamp = Date.now().toString(36).toUpperCase().slice(-6);
+    type Cp = { id: string; qrToken: string };
+    const make = async (code: string, requiresPhoto: boolean) =>
+      json<Cp>(await api.post(`properties/${P}/inspections/checkpoints`, { data: { code, name: 'Bình chữa cháy thử e2e', kind: 'FIRE_EXTINGUISHER', frequency: 'DAILY', requiresPhoto } }), 201);
+    const photo = await make(`E2E-A${stamp}`, true);
+    const free = await make(`E2E-B${stamp}`, false);
+    const gauge = page.getByRole('checkbox', { name: 'Kim áp suất ở vùng xanh' });
+    try {
+      // Điểm bắt buộc ảnh: nút vẫn bấm được, bấm thì nói rõ còn thiếu gì và chưa ghi gì
+      await page.goto(`/inspections/scan/${photo.qrToken}`);
+      await expect(page.getByText(/Kỳ kiểm: ngày \d{2}\/\d{2}\/\d{4}/)).toBeVisible();
+      await expect(gauge).toHaveCount(1);
+      await page.getByRole('button', { name: 'Ghi kết quả' }).click();
+      await expect(page.getByRole('alert').filter({ hasText: 'Điểm này bắt buộc có ảnh' })).toBeVisible();
+      expect((await json<{ doneThisPeriod: unknown }>(await api.get(`inspections/scan/${photo.qrToken}`), 200)).doneThisPeriod).toBeNull();
+
+      // Bỏ tick kim áp suất: ghi bất thường, lý do nêu đúng một lần (trước đây vừa "Áp suất bình không đạt" vừa "Không đạt: Kim áp suất…")
+      await page.goto(`/inspections/scan/${free.qrToken}`, { waitUntil: 'networkidle' });
+      await expect(gauge).toHaveCount(1);
+      await expect(async () => {
+        await gauge.uncheck();
+        await expect(page.getByRole('button', { name: 'Ghi BẤT THƯỜNG' })).toBeVisible({ timeout: 2_000 });
+      }).toPass();
+      await page.getByRole('button', { name: 'Ghi BẤT THƯỜNG' }).click();
+      await expect(page.getByText('Đã ghi: BẤT THƯỜNG, đã báo quản lý')).toBeVisible();
+      const logs = await json<{ result: string; readings: unknown; issues: string[] }[]>(await api.get(`properties/${P}/inspections/logs?checkpointId=${free.id}`), 200);
+      expect(logs).toHaveLength(1);
+      expect(logs[0].result).toBe('ABNORMAL');
+      expect(logs[0].readings).toEqual({ pressureOk: false });
+      expect(logs[0].issues).toHaveLength(1);
+    } finally {
+      // dọn: xác nhận cảnh báo vừa sinh, ngừng theo dõi hai điểm thử
+      const board = await json<{ alerts: { id: string; checkpointId: string }[] }>(await api.get(`properties/${P}/inspections/board`), 200);
+      for (const a of board.alerts) if (a.checkpointId === free.id) await api.post(`properties/${P}/inspections/alerts/${a.id}/ack`, { data: { note: 'Dọn dữ liệu thử e2e' } });
+      for (const c of [photo, free]) await api.patch(`properties/${P}/inspections/checkpoints/${c.id}`, { data: { isActive: false } });
+    }
+  });
+});

@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { BeoCategory, BeoTaskDept, BeoTaskStatus, EventStatus, FolioStatus, FunctionSetup, Prisma, ReservationStatus } from '@lc/db';
-import { addDays, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
+import { addDays, fmtDate, fromDbDate, nightsBetween, toDbDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { lockPropertyShared } from '../common/property-lock';
@@ -605,7 +605,7 @@ export class MiceService {
     await tx.eventTask.deleteMany({ where: { eventId, status: BeoTaskStatus.OPEN } });
     const rows: Prisma.EventTaskCreateManyInput[] = [];
     for (const s of sessions) {
-      const when = `${fromDbDate(s.date)} ${localTime(s.startsAt)}–${localTime(s.endsAt)}`;
+      const when = `${fmtDate(fromDbDate(s.date))} ${localTime(s.startsAt)}–${localTime(s.endsAt)}`; // người đọc là bếp, kỹ thuật: ngày viết dd/mm/yyyy
       const setupAt = new Date(s.startsAt.getTime() - s.setupMinutes * 60_000);
       rows.push({ eventId, sessionId: s.id, department: BeoTaskDept.SETUP, title: `Dựng ${SETUP_LABEL[s.setup]} ${s.pax} khách – ${s.space.name}`, detail: `${s.title}, ${when}${s.setupMinutes ? `; bắt đầu dựng trước ${s.setupMinutes} phút` : ''}`, dueAt: setupAt, beoVersion: version });
       const byDept = new Map<BeoTaskDept, string[]>();

@@ -195,6 +195,15 @@ describe('Gia cố đợt 40', () => {
     expect(sc.isActive).toBe(false);
     expect(sc.econtractRequiredAt).toBeTruthy();
     expect((await sa.patch(`/api/contracts/${sc.id}`).send({ isActive: true }).expect(409)).body.code).toBe('ECONTRACT_NOT_SIGNED');
+    // quỹ phòng của hợp đồng chờ ký: lời từ chối nói đúng lý do (không gọi là "đã ngừng"), trang quỹ phòng biết đang chờ hợp đồng điện tử
+    const allot = () => sa.put(`/api/contracts/${sc.id}/allotments`).send({ roomTypeId: gdn, from: today, to: today, rooms: 1 });
+    const waiting = async () => (await sa.get(`/api/contracts/${sc.id}/allotment-settlements`).expect(200)).body.contract.awaitingEcontract;
+    expect((await allot().expect(409)).body.message).toBe('Hợp đồng chưa hiệu lực: chờ hợp đồng điện tử ký đủ');
+    expect(await waiting()).toBe(true);
+    // chưa ký mà đã quá hạn hợp đồng: không còn là "chờ ký"
+    await raw(`UPDATE sales_contracts SET valid_from = '${addDays(today, -30)}', valid_to = '${addDays(today, -1)}' WHERE id = '${sc.id}'`);
+    expect(await waiting()).toBe(false);
+    await raw(`UPDATE sales_contracts SET valid_from = '${today}', valid_to = '${addDays(today, 200)}' WHERE id = '${sc.id}'`);
 
     const body = { kind: 'AGENCY_RATE', agentId: agent.id, salesContractId: sc.id, title: 'Hợp đồng giá đại lý H40 2027', effectiveFrom: today, effectiveTo: addDays(today, 365), caProvider: 'VNPT_CA' };
     await sa.post(`/api/properties/${G}/econtracts`).send({ ...body, agentId: other.id }).expect(400);
@@ -224,6 +233,12 @@ describe('Gia cố đợt 40', () => {
     expect(fs1).toMatchObject({ state: 'FULLY_SIGNED', internalSignatures: 2, caProvider: 'VIETTEL_CA', inForce: true });
     expect(fs1.effects.join(' ')).toMatch(/có hiệu lực/);
     expect((await ctx.prisma.salesContract.findUniqueOrThrow({ where: { id: sc.id } })).isActive).toBe(true);
+    expect(await waiting()).toBe(false);
+    // đã ký đủ mà đang tắt, không có ngày ngừng (job nhả quỹ tự tắt hợp đồng hết hạn để lại trạng thái này): cũng không phải "chờ ký"
+    await raw(`UPDATE sales_contracts SET is_active = false WHERE id = '${sc.id}'`);
+    expect(await waiting()).toBe(false);
+    expect((await allot().expect(409)).body.message).toBe('Hợp đồng đã ngừng');
+    await raw(`UPDATE sales_contracts SET is_active = true WHERE id = '${sc.id}'`);
     // tải tệp đã ký: đúng byte, có ghi nhật ký
     const f = await ac.get(`/api/econtracts/${ec.id}/files/internal`).buffer(true).parse((res, cb) => { const ch: Buffer[] = []; res.on('data', (c: Buffer) => ch.push(c)); res.on('end', () => cb(null, Buffer.concat(ch))); }).expect(200);
     expect(Buffer.compare(f.body as Buffer, full)).toBe(0);
@@ -265,6 +280,9 @@ describe('Gia cố đợt 40', () => {
     expect(scan.expired).toBe(2);
     expect((await ctx.prisma.eContract.findUniqueOrThrow({ where: { id: ec.id } })).state).toBe('EXPIRED');
     expect((await ctx.prisma.salesContract.findUniqueOrThrow({ where: { id: sc.id } })).isActive).toBe(false);
+    // từng có hiệu lực rồi ngừng theo hợp đồng điện tử hết hạn (có ngày ngừng): là "đã ngừng"
+    expect(await waiting()).toBe(false);
+    expect((await allot().expect(409)).body.message).toBe('Hợp đồng đã ngừng');
     expect((await ctx.prisma.salesAgent.findUniqueOrThrow({ where: { id: co.id } })).creditLimit).toBe(0n);
     await expect(ctx.prisma.eContract.update({ where: { id: ec.id }, data: { state: 'FULLY_SIGNED' } })).rejects.toThrow(/ECONTRACT_LOCKED/);
     const list = (await ac.get(`/api/econtracts?propertyId=${G}`).expect(200)).body;

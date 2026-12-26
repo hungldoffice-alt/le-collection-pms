@@ -39,12 +39,12 @@ export default async function EmployeePage(props: { params: Promise<{ id: string
           <TableBody>
             {emp.contracts.map((c) => (
               <TableRow key={c.id}>
-                <TableCell className="font-medium">{c.contractNo}</TableCell>
-                <TableCell>{CONTRACT_VI[c.type]}</TableCell>
+                <TableCell className="font-medium max-lg:whitespace-nowrap">{c.contractNo}</TableCell>
+                <TableCell className="max-lg:whitespace-nowrap">{CONTRACT_VI[c.type]}</TableCell>
                 <TableCell className="whitespace-nowrap">{dmy(c.startDate)} – {c.endDate ? dmy(c.endDate) : 'không thời hạn'}</TableCell>
                 <TableCell className="text-right"><Money value={c.baseSalary} /></TableCell>
                 <TableCell className="text-right"><Money value={c.insuranceSalary} /></TableCell>
-                <TableCell className="text-sm">{c.allowances.map((a) => <div key={a.code}>{a.name} <Money value={a.amount} />{a.taxable ? '' : ' (không chịu thuế)'}</div>)}</TableCell>
+                <TableCell className="max-lg:min-w-[13rem] text-sm">{c.allowances.map((a) => <div key={a.code}>{a.name} <Money value={a.amount} />{a.taxable ? '' : ' (không chịu thuế)'}</div>)}</TableCell>
                 <TableCell><Badge variant={c.status === 'ACTIVE' ? 'default' : 'outline'}>{c.status === 'ACTIVE' ? 'Hiệu lực' : 'Đã kết thúc'}</Badge></TableCell>
                 <TableCell className="text-right">{canEdit && c.status === 'ACTIVE' && <EndContractButton id={c.id} today={today} />}</TableCell>
               </TableRow>

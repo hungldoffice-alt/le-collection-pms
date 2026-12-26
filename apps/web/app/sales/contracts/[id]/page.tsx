@@ -5,6 +5,8 @@ import { fmtDateTime } from '@lc/shared';
 import { Money, PageHeader } from '@/components/pms/layout';
 import type { Me } from '@/lib/api';
 import { api, apiOr404 } from '@/lib/server-api';
+import { ui } from '@/lib/ui';
+import { cn } from '@/lib/utils';
 import { AccrueButton, TermsForm } from './terms-client';
 import type { Production } from './types';
 
@@ -36,7 +38,8 @@ export default async function ContractWholesalePage(
         <div className="flex flex-wrap items-end justify-between gap-2">
           <h2 className="font-medium">Sản lượng năm {p.year}</h2>
           <FilterForm className="flex items-center gap-2 text-sm">
-            <input name="year" defaultValue={p.year} className="w-24 rounded-md border border-border px-2 py-1.5" inputMode="numeric" />
+            <label htmlFor="ct-year" className="text-muted-foreground">Năm</label>
+            <input id="ct-year" name="year" defaultValue={p.year} className={cn(ui.input, 'w-24')} inputMode="numeric" />
           </FilterForm>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -45,7 +48,7 @@ export default async function ContractWholesalePage(
           <div className="rounded-lg bg-muted p-3"><div className="text-xs text-muted-foreground">Bậc đạt</div><div className="text-2xl font-semibold">{p.tier ? `${p.tier.rebateBp / 100}%` : 'Chưa đạt'}</div>{p.next && <div className="text-xs text-muted-foreground">còn {p.toNext} phòng-đêm tới bậc {p.next.rebateBp / 100}%</div>}</div>
           <div className="rounded-lg bg-muted p-3"><div className="text-xs text-muted-foreground">Thưởng phải trả / đã trích</div><div className="text-lg font-semibold"><Money value={p.rebate} /> / <Money value={p.accrued} /></div></div>
         </div>
-        <div className="overflow-x-auto"><table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
           <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Tháng</th><th className="text-right">Phòng-đêm</th><th className="text-right">Doanh thu phòng thuần</th></tr></thead>
           <tbody>
             {p.months.map((m) => <tr key={m.month} className="border-t border-border"><td className="py-1.5">{mmYYYY(m.month)}</td><td className="text-right tabular-nums">{m.roomNights}</td><td className="text-right"><Money value={m.net} /></td></tr>)}
@@ -59,7 +62,8 @@ export default async function ContractWholesalePage(
           <h2 className="font-medium">Trích trước thưởng (Nợ 521 / Có 3388)</h2>
           {has('ACCOUNTANT', 'MANAGER') && c.tiers.length > 0 && <AccrueButton id={c.id} period={period} label={`Trích đến hết ${mmYYYY(period)}`} />}
         </div>
-        <div className="overflow-x-auto"><table className="w-full text-sm">
+        {/* Ô có đệm ngang: trước đây cột "Ghi kỳ này" (căn phải) dính liền cột "Người trích" (căn trái) */}
+        <div className="overflow-x-auto"><table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
           <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Kỳ</th><th className="text-right">Phòng-đêm luỹ kế</th><th className="text-right">Tỷ lệ</th><th className="text-right">Thưởng luỹ kế</th><th className="text-right">Ghi kỳ này</th><th>Người trích</th></tr></thead>
           <tbody>
             {p.accruals.map((a) => (

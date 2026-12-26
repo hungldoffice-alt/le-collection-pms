@@ -132,6 +132,8 @@ describe('Gia cố đợt 14', () => {
     expect(mine.map((t) => t.department).sort()).toEqual(['AV_ENGINEERING', 'FNB', 'SETUP', 'SETUP']);
     const fnbTask = mine.find((t) => t.department === 'FNB')!;
     expect(fnbTask.detail).toMatch(/50 × Set menu cưới \(3 khách ăn chay\)/);
+    // [143] bếp, kỹ thuật đọc phần mô tả: ngày của buổi viết dd/mm/yyyy, không phải 2027-01-05
+    expect(fnbTask.detail.startsWith(`${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)} `)).toBe(true);
     expect(new Date(mine.find((t) => t.title.startsWith('Dựng'))!.dueAt).toISOString()).toBe(new Date(`${day}T16:00:00+07:00`).toISOString());
     await fo.post(`/api/event-tasks/${fnbTask.id}/done`).expect(403);
     await fnb.post(`/api/event-tasks/${fnbTask.id}/done`).expect(200);

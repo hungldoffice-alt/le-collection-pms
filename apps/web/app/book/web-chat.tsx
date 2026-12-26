@@ -14,11 +14,16 @@ const KEY = 'lc-webchat';
  * Phase 165: khung chat trên trang đặt phòng. Tin khách gửi về Hộp thư khách trong PMS; lễ tân trả lời, khách thấy ngay ở đây.
  * Phiên chat giữ bằng mã ngẫu nhiên trong trình duyệt của khách (localStorage), gọi thẳng API công khai (giới hạn theo IP của khách).
  */
-export function WebChat({ properties }: { properties: { id: string; name: string }[] }) {
+export function WebChat({ properties, current }: { properties: { id: string; name: string }[]; current?: string }) {
   const [open, setOpen] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
-  const [propertyId, setPropertyId] = useState(properties[0]?.id ?? '');
+  const [propertyId, setPropertyId] = useState(current ?? properties[0]?.id ?? '');
+  // Cơ sở trong khung nhắn tin đi theo cơ sở khách đang xem ở ô tìm phòng, cho tới khi khách tự chọn cơ sở khác ngay trong khung
+  const picked = useRef(false);
+  useEffect(() => {
+    if (current && !picked.current) setPropertyId(current);
+  }, [current]);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [text, setText] = useState('');
@@ -91,9 +96,9 @@ export function WebChat({ properties }: { properties: { id: string; name: string
         </button>
       ) : (
         <div className="flex w-[min(92vw,360px)] flex-col rounded-xl border border-border bg-card shadow-xl">
-          <div className="flex items-center justify-between border-b border-border px-3 py-2">
+          <div className="flex items-center justify-between border-b border-border py-1 pl-3 pr-1">
             <span className="text-sm font-medium">Le Collection</span>
-            <button className="rounded p-1 hover:bg-secondary" onClick={() => setOpen(false)} aria-label="Đóng"><X className="size-4" /></button>
+            <button className="grid size-11 place-items-center rounded-md hover:bg-secondary" onClick={() => setOpen(false)} aria-label="Đóng"><X className="size-4" aria-hidden /></button>
           </div>
           <div className="max-h-[50vh] min-h-[160px] space-y-2 overflow-y-auto p-3 text-sm">
             {!token && <p className="text-muted-foreground">Quý khách hỏi phòng, giá hay dịch vụ, lễ tân trả lời ngay tại đây (7:00–22:00).</p>}
@@ -111,7 +116,7 @@ export function WebChat({ properties }: { properties: { id: string; name: string
             {!token && (
               <>
                 {properties.length > 1 && (
-                  <select className={cn(ui.input, 'w-full')} value={propertyId} onChange={(e) => setPropertyId(e.target.value)} aria-label="Cơ sở">
+                  <select className={cn(ui.input, 'w-full')} value={propertyId} onChange={(e) => { picked.current = true; setPropertyId(e.target.value); }} aria-label="Cơ sở">
                     {properties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
                 )}
@@ -122,8 +127,19 @@ export function WebChat({ properties }: { properties: { id: string; name: string
               </>
             )}
             <textarea className={cn(ui.input, 'min-h-[56px] w-full')} value={text} onChange={(e) => setText(e.target.value)} placeholder="Nhập tin nhắn" aria-label="Nhập tin nhắn" maxLength={2000} />
-            {!token && <label className="flex items-start gap-2 text-xs"><input type="checkbox" className="mt-0.5" checked={consent} onChange={(e) => setConsent(e.target.checked)} />Tôi đồng ý để Le Collection dùng tên, số điện thoại và nội dung tin nhắn để tư vấn, đặt phòng. Tin nhắn có thể do trợ lý ảo (AI) trả lời trước; nội dung tin (đã che số điện thoại, email) được gửi cho nhà cung cấp AI.</label>}
-            <GuardButton className={cn(ui.primary, 'w-full')} disabled={busy || (!token && (name.trim().length < 2 || !consent))} missing={[!text.trim() && 'nội dung']} onClick={send}>Gửi</GuardButton>
+            {!token && <label className="flex items-start gap-3 text-xs"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={consent} onChange={(e) => setConsent(e.target.checked)} />Tôi đồng ý để Le Collection dùng tên, số điện thoại và nội dung tin nhắn để tư vấn, đặt phòng. Tin nhắn có thể do trợ lý ảo (AI) trả lời trước; nội dung tin (đã che số điện thoại, email) được gửi cho nhà cung cấp AI.</label>}
+            {/* Nút Gửi luôn bấm được: còn thiếu tên, tin nhắn hay chưa tích đồng ý thì nói rõ ngay dưới nút, không để nút mờ */}
+            <div className="flex flex-col gap-1">
+              <GuardButton
+                className={cn(ui.primary, 'w-full')}
+                disabled={busy}
+                missing={[!token && name.trim().length < 2 && 'tên quý khách', !text.trim() && 'tin nhắn']}
+                blocked={!token && name.trim().length >= 2 && !!text.trim() && !consent && 'Tích ô đồng ý ở trên trước khi gửi.'}
+                onClick={send}
+              >
+                Gửi
+              </GuardButton>
+            </div>
             {err && <p className="text-xs text-destructive">{err}</p>}
           </div>
         </div>

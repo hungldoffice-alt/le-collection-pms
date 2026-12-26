@@ -258,7 +258,7 @@ async function HqTab({ pid, props, canHq }: { pid: string; props: Property[]; ca
         <Stat label="Phòng ban chưa có người" value={HQ_DEPARTMENTS.filter((d) => !active.some((e) => e.department === d.code)).length} />
       </div>
       <Table>
-        <TableHeader><TableRow><TableHead>Phòng ban</TableHead><TableHead>Mã</TableHead><TableHead>Họ tên</TableHead><TableHead>Cấp</TableHead><TableHead>Chức danh</TableHead><TableHead>Đơn vị trả lương</TableHead><TableHead>Trạng thái</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead className="max-lg:min-w-[12rem]">Phòng ban</TableHead><TableHead>Mã</TableHead><TableHead>Họ tên</TableHead><TableHead>Cấp</TableHead><TableHead>Chức danh</TableHead><TableHead>Đơn vị trả lương</TableHead><TableHead>Trạng thái</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
         <TableBody>
           {HQ_DEPARTMENTS.flatMap((d) => {
             const list = emps.filter((e) => e.department === d.code);
@@ -296,7 +296,7 @@ async function StaffTab({ pid, canEdit, canHq }: { pid: string; canEdit: boolean
     <div className="space-y-4">
       {canEdit && <EmployeeForm propertyId={pid} grades={grades} canHq={canHq} />}
       <Table>
-        <TableHeader><TableRow><TableHead>Mã</TableHead><TableHead>Họ tên</TableHead><TableHead>Cấp</TableHead><TableHead>Bộ phận</TableHead><TableHead>Chức danh</TableHead><TableHead>Vào làm</TableHead><TableHead>Trạng thái</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead>Mã</TableHead><TableHead className="max-lg:min-w-[11rem]">Họ tên</TableHead><TableHead>Cấp</TableHead><TableHead className="max-lg:min-w-[7rem]">Bộ phận</TableHead><TableHead className="max-lg:min-w-[9rem]">Chức danh</TableHead><TableHead>Vào làm</TableHead><TableHead>Trạng thái</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
         <TableBody>
           {emps.map((e) => (
             <TableRow key={e.id}>
@@ -322,7 +322,7 @@ async function ShiftsTab({ pid, canEdit }: { pid: string; canEdit: boolean }) {
     <div className="space-y-3">
       <div className="flex items-center justify-between"><p className="text-sm text-muted-foreground">Ca mẫu: sáng, chiều, đêm, hành chính và mã ca theo ký hiệu công ty (W, W/2, N, N/2). Sửa giờ theo thực tế từng cơ sở.</p>{canEdit && <ShiftDialog pid={pid} />}</div>
       <Table>
-        <TableHeader><TableRow><TableHead>Mã</TableHead><TableHead>Tên</TableHead><TableHead>Giờ</TableHead><TableHead className="text-right">Nghỉ giữa ca</TableHead><TableHead className="text-right">Số công</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead>Mã</TableHead><TableHead className="max-lg:min-w-[10rem]">Tên</TableHead><TableHead className="max-lg:min-w-[7rem]">Giờ</TableHead><TableHead className="text-right">Nghỉ giữa ca</TableHead><TableHead className="text-right">Số công</TableHead><TableHead><span className="sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
         <TableBody>
           {shifts.map((s) => (
             <TableRow key={s.id} className={cn(!s.isActive && 'text-muted-foreground')}>

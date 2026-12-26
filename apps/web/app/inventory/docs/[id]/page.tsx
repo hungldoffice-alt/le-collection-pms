@@ -36,7 +36,8 @@ export default async function StockDocPage(props: { params: Promise<{ id: string
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>#</TableHead><TableHead>Mặt hàng</TableHead>
+            {/* Dưới 1024px cột tên giữ ít nhất 11rem: bảng cuộn ngang, không bóp tên hàng còn mỗi dòng một chữ */}
+            <TableHead>#</TableHead><TableHead className="max-lg:min-w-[11rem]">Mặt hàng</TableHead>
             {count && <><TableHead className="text-right">Sổ sách</TableHead><TableHead className="text-right">Thực tế</TableHead></>}
             <TableHead className="text-right">{count ? 'Chênh lệch' : 'Số lượng'}</TableHead><TableHead className="text-right">Đơn giá</TableHead><TableHead className="text-right">Thành tiền</TableHead>
           </TableRow>
@@ -45,9 +46,9 @@ export default async function StockDocPage(props: { params: Promise<{ id: string
           {d.lines.map((l) => (
             <TableRow key={l.id}>
               <TableCell>{l.lineNo}</TableCell>
-              <TableCell>{l.item.name} <span className="text-xs text-muted-foreground">{l.item.code}</span></TableCell>
+              <TableCell>{l.item.name} <span className="whitespace-nowrap text-xs text-muted-foreground">{l.item.code}</span></TableCell>
               {count && <><TableCell className="text-right tabular-nums">{qty(l.systemQty)}</TableCell><TableCell className="text-right tabular-nums">{qty(l.countedQty)}</TableCell></>}
-              <TableCell className="text-right tabular-nums">{qty(l.qty)} {l.item.unit}</TableCell>
+              <TableCell className="whitespace-nowrap text-right tabular-nums">{qty(l.qty)} {l.item.unit}</TableCell>
               <TableCell className="text-right"><Money value={l.unitCost} /></TableCell>
               <TableCell className="text-right"><Money value={l.amount} accounting /></TableCell>
             </TableRow>

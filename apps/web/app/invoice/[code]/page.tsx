@@ -126,7 +126,25 @@ export default async function InvoiceView(props: { params: Promise<{ code: strin
           <p>Đơn vị tiền tệ: VND</p>
         </section>
 
-        <div className="-mx-5 overflow-x-auto sm:mx-0">
+        {/* Điện thoại: mỗi dòng hàng một khối, thành tiền luôn nằm trong màn hình (bảng 7 cột rộng 576px đẩy cột thuế suất và thành tiền ra ngoài mép). Máy tính và bản in dùng bảng đủ cột bên dưới. */}
+        <div className="sm:hidden print:hidden" data-invoice-lines>
+          <p className="flex justify-between gap-3 border-b pb-2 text-xs font-medium text-muted-foreground">
+            <span>Tên hàng hoá, dịch vụ</span>
+            <span className="shrink-0">Thành tiền chưa thuế</span>
+          </p>
+          <ul className="divide-y text-sm">
+            {i.lines.map((l) => (
+              <li key={l.lineNo} className="flex items-start justify-between gap-3 py-2">
+                <div className="min-w-0">
+                  <p>{l.lineNo}. {l.name}</p>
+                  <p className="text-xs tabular-nums text-muted-foreground">{l.quantity} {l.unit} × {vnd(l.unitPrice)} · thuế suất {l.vatBp / 100}%</p>
+                </div>
+                <p className="shrink-0 tabular-nums">{vnd(l.net)}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="hidden overflow-x-auto sm:block print:block">
           <table className="w-full min-w-[36rem] text-sm">
             <thead>
               <tr className="border-b text-left text-xs text-muted-foreground">
@@ -159,18 +177,18 @@ export default async function InvoiceView(props: { params: Promise<{ code: strin
           {rates.map((x) => (
             <p key={x.bp} className="flex justify-between gap-4 text-muted-foreground">
               <span>Thuế suất {x.bp / 100}%: tiền chưa thuế {vnd(x.net)}</span>
-              <span className="tabular-nums">thuế {vnd(x.vat)}</span>
+              <span className="shrink-0 tabular-nums">thuế {vnd(x.vat)}</span>
             </p>
           ))}
           <p className="flex justify-between gap-4"><span>Cộng tiền chưa thuế</span><span className="tabular-nums">{vnd(i.net)}</span></p>
           <p className="flex justify-between gap-4"><span>Tiền thuế GTGT</span><span className="tabular-nums">{vnd(i.vat)}</span></p>
-          <p className="flex justify-between gap-4 pt-1 text-base font-semibold"><span>Tổng tiền thanh toán</span><span className="tabular-nums">{vnd(i.total)} ₫</span></p>
+          <p className="flex justify-between gap-4 pt-1 text-base font-semibold"><span>Tổng tiền thanh toán</span><span className="shrink-0 whitespace-nowrap tabular-nums">{vnd(i.total)} ₫</span></p>
           <p className="italic">Số tiền viết bằng chữ: {vndWords(i.total)}.</p>
           {i.note && <p className="text-xs text-muted-foreground">{i.note}</p>}
         </section>
 
         <footer className="mt-6 border-t pt-3 text-center text-xs text-muted-foreground">
-          Tra cứu hoá đơn tại {url.replace(/^https?:\/\//, '')}
+          Tra cứu hoá đơn tại <span className="break-all">{url.replace(/^https?:\/\//, '')}</span>
         </footer>
       </article>
     </main>

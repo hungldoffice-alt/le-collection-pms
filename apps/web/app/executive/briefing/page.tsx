@@ -43,7 +43,7 @@ export default async function BriefingPage(props: { searchParams: Promise<{ date
         <h2 className="font-medium">Doanh thu thuần ngày {fmtDate(b.yesterday)}</h2>
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Cơ sở</th><th className="px-3 py-2 text-right">Doanh thu</th><th className="px-3 py-2 text-right">Chỉ tiêu ngày</th><th className="px-3 py-2 text-right">Đạt</th><th className="px-3 py-2">Theo dòng</th><th className="px-3 py-2 text-right">Tiền thu</th></tr></thead>
+            <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 max-lg:min-w-[10rem]">Cơ sở</th><th className="px-3 py-2 text-right">Doanh thu</th><th className="px-3 py-2 text-right">Chỉ tiêu ngày</th><th className="px-3 py-2 text-right">Đạt</th><th className="px-3 py-2">Theo dòng</th><th className="px-3 py-2 text-right">Tiền thu</th></tr></thead>
             <tbody>
               {b.revenue.map((r) => {
                 const c = b.collections.find((x) => x.propertyId === r.propertyId);

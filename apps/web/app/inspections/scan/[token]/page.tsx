@@ -1,4 +1,4 @@
-import { fmtDateTime, type InspectionKindCode, type InspectionLimits } from '@lc/shared';
+import { fmtDateTime, inspectionPeriodLabel, type InspectionKindCode, type InspectionLimits } from '@lc/shared';
 import { api, ApiError } from '@/lib/server-api';
 import { Alert } from '@/components/ui/alert';
 import { ScanForm } from './scan-client';
@@ -27,7 +27,7 @@ export default async function ScanPage(props: { params: Promise<{ token: string 
       <div>
         <p className="text-xs text-muted-foreground">{c.kindLabel}{c.location && ` · ${c.location}`}</p>
         <h1 className="text-xl font-semibold">{c.code} · {c.name}</h1>
-        <p className="text-xs text-muted-foreground">Kỳ {s.periodKey}{c.lastCheckedAt && ` · lần trước ${fmtDateTime(c.lastCheckedAt)} (${c.lastResult === 'OK' ? 'đạt' : 'bất thường'})`}</p>
+        <p className="text-xs text-muted-foreground">Kỳ kiểm: {inspectionPeriodLabel(s.periodKey)}{c.lastCheckedAt && ` · lần trước ${fmtDateTime(c.lastCheckedAt)} (${c.lastResult === 'OK' ? 'đạt' : 'bất thường'})`}</p>
       </div>
       {s.doneThisPeriod && <Alert>Kỳ này đã kiểm lúc {fmtDateTime(s.doneThisPeriod.checkedAt)} bởi {s.doneThisPeriod.checkedBy}. Vẫn có thể ghi thêm lần kiểm.</Alert>}
       <ScanForm token={params.token} kind={c.kind} checklist={s.checklist} limits={s.limits} requiresPhoto={c.requiresPhoto} />

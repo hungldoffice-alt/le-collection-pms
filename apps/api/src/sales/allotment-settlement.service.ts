@@ -3,6 +3,7 @@ import { AllotmentKind, FolioStatus, PaymentMethod, Prisma } from '@lc/db';
 import { addDays, commitCalc, commitPeriods, contractNightly, fmtDate, fromDbDate, nightsBetween, toDbDate, type CommitCell, type CommitPeriod, type IsoDate } from '@lc/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
+import { salesContractAwaitingEcontract } from '../common/econtract-guard';
 import { lockPropertyShared } from '../common/property-lock';
 import { FolioService } from '../folio/folio.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
@@ -97,6 +98,7 @@ export class AllotmentSettlementService {
     const folioIds = settlements.flatMap((s) => (s.folioId && !s.voidedAt ? [s.folioId] : []));
     const invoices = folioIds.length ? await this.prisma.eInvoice.findMany({ where: { folioId: { in: folioIds }, kind: { not: 'ADJUSTMENT' }, status: { not: 'REPLACED' } }, orderBy: { createdAt: 'desc' }, select: { folioId: true, status: true, symbol: true, number: true } }) : [];
     const terms = { kind: c.allotmentKind, commitBp: c.commitBp, penaltyBp: c.penaltyBp };
+    const awaitingEcontract = await salesContractAwaitingEcontract(this.prisma, c);
     const rows = list.map((p) => {
       const { lines, ...r } = commitCalc(terms, cells.filter((x) => x.night >= p.from && x.night <= p.to));
       const settled = settlements.find((s) => s.period === p.period && !s.voidedAt) ?? null;
@@ -107,6 +109,7 @@ export class AllotmentSettlementService {
       contract: {
         id: c.id, code: c.code, propertyId: c.propertyId, agent: c.agent, isActive: c.isActive, allotmentKind: c.allotmentKind, rateType: c.rateType, cutoffDays: c.cutoffDays, commitBp: c.commitBp, commitBasis: c.commitBasis, penaltyBp: c.penaltyBp,
         validFrom: fromDbDate(c.validFrom), validTo: fromDbDate(c.validTo), endedOn: c.endedOn ? fromDbDate(c.endedOn) : null, rates: c.rates,
+        awaitingEcontract,
       },
       businessDate: bd,
       periods: rows.filter((r) => r.state !== 'EMPTY'),
