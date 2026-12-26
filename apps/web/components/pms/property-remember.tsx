@@ -29,6 +29,7 @@ export function PropertyRemember({ properties }: { properties: { id: string; nam
   const allowed = properties.some((p) => p.id === here);
   const first = useRef(true);
   const [other, setOther] = useState('');
+  const [dismissed, setDismissed] = useState('');
   const name = (id: string) => properties.find((p) => p.id === id)?.name ?? id;
 
   useEffect(() => {
@@ -59,6 +60,15 @@ export function PropertyRemember({ properties }: { properties: { id: string; nam
     };
   }, [here, allowed]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Liên kết dẫn đến cơ sở tài khoản không được phân công: trang đã tự mở cơ sở được phép, ở đây nói rõ để người dùng không tưởng nhầm số liệu
+  if (here && param && !allowed && properties.length > 0 && dismissed !== here) {
+    return (
+      <div role="status" data-testid="property-denied" className="fixed inset-x-2 top-16 z-40 mx-auto flex w-fit max-w-[calc(100vw-1rem)] flex-wrap items-center gap-2 rounded-md border border-warning/40 bg-card px-3 py-2 text-sm shadow-md print:hidden">
+        <span>Liên kết này dẫn đến một cơ sở mà tài khoản của bạn không được phân công. Trang đang hiện cơ sở bạn được làm việc.</span>
+        <button type="button" className={ui.small} onClick={() => setDismissed(here)}>Đã hiểu</button>
+      </div>
+    );
+  }
   if (!other || !here || !param) return null;
   const go = () => {
     const q = new URLSearchParams(sp.toString());

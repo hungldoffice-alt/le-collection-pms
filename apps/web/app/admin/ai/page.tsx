@@ -4,6 +4,7 @@ import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { Alert } from '@/components/ui/alert';
 import type { AiSettingsList } from '@/app/ai/types';
 import { AiPropertyForm, PauseAllButton } from './client';
+import { NoAccess } from '@/components/pms/no-access';
 
 const n = (v: number) => v.toLocaleString('vi-VN');
 
@@ -16,7 +17,7 @@ export default async function AiSettingsPage() {
   try {
     d = await api<AiSettingsList>('/ai/settings');
   } catch (e) {
-    if (e instanceof ApiError && e.status === 403) return <EmptyState title="Cần quyền AI.SETTINGS (quản lý cơ sở) để cài đặt AI" />;
+    if (e instanceof ApiError && e.status === 403) return <NoAccess what="cài đặt AI" who="quản lý cơ sở" code="AI.SETTINGS" />;
     return <Alert variant="destructive">{e instanceof ApiError ? e.message : 'Không tải được cài đặt AI.'}</Alert>;
   }
   return (

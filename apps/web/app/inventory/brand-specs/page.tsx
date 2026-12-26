@@ -62,7 +62,7 @@ export default async function BrandSpecsPage(props: { searchParams: Promise<{ ta
               <Link aria-current={!category ? 'page' : undefined} className={ui.chip} href={base(tab)}>Tất cả</Link>
               {BRAND_SPEC_CATEGORIES.map((c) => <Link key={c} aria-current={category === c ? 'page' : undefined} className={ui.chip} href={`${base(tab)}&category=${c}`}>{catLabel(c)}</Link>)}
             </nav>
-            {byCat.length === 0 && <EmptyState title="Chưa có quy chuẩn nào" description={canEdit ? 'Thêm quy chuẩn ở khung bên phải.' : 'Quản trị hoặc tài khoản cấp chuỗi có quyền PC.SPEC thêm quy chuẩn.'} />}
+            {byCat.length === 0 && <EmptyState title="Chưa có quy chuẩn nào" description={canEdit ? 'Thêm quy chuẩn ở khung bên phải.' : 'Quản trị hoặc tài khoản cấp chuỗi được giao việc quy chuẩn thêm quy chuẩn.'} />}
             {byCat.map(([c, list]) => (
               <section key={c} className="space-y-2">
                 <h2 className="font-semibold">{catLabel(c)}</h2>

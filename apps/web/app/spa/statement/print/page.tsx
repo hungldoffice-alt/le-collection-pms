@@ -23,7 +23,7 @@ export default async function SpaStatementPrint(
   try {
     st = await api<Statement>(`/properties/${pid}/spa/therapist-statement?from=${from}&to=${to}${tid ? `&therapistId=${tid}` : ''}`);
   } catch (e) {
-    return <Alert variant="destructive">{e instanceof ApiError && e.status === 403 ? 'Cần quyền SPA.COMMISSION (quản lý, kế toán) để in bảng kê này.' : e instanceof ApiError ? e.message : 'Không tải được bảng kê.'}</Alert>;
+    return <Alert variant="destructive">{e instanceof ApiError && e.status === 403 ? 'Tài khoản của bạn chưa được cấp quyền in bảng kê này. Việc này dành cho quản lý và kế toán.' : e instanceof ApiError ? e.message : 'Không tải được bảng kê.'}</Alert>;
   }
   return (
     <PrintDocument

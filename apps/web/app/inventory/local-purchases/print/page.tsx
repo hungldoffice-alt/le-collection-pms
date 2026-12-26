@@ -23,7 +23,7 @@ export default async function TndnPrint(props: { searchParams: Promise<{ month?:
   try {
     r = await api<TndnReport>(`/local-purchases/tndn?month=${month}&org=${org}`);
   } catch (err) {
-    return <Alert variant="destructive">{err instanceof ApiError && err.status === 403 ? 'Cần quyền TAX.LOCAL_PURCHASE (kế toán, quản lý) để in bảng kê này.' : err instanceof ApiError ? err.message : 'Không tải được bảng kê.'}</Alert>;
+    return <Alert variant="destructive">{err instanceof ApiError && err.status === 403 ? 'Tài khoản của bạn chưa được cấp quyền in bảng kê này. Việc này dành cho kế toán và quản lý.' : err instanceof ApiError ? err.message : 'Không tải được bảng kê.'}</Alert>;
   }
   const [y, m] = month.split('-');
   return (

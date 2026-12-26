@@ -26,6 +26,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-132',
+    date: '2026-12-26',
+    title: 'Menu chỉ còn những trang bạn mở được',
+    prs: '[132]',
+    items: [
+      { kind: 'Thay đổi', text: 'Menu, ô tìm nhanh và màn hình chính nay chỉ hiện những trang tài khoản của bạn thật sự mở được. Trước đây nhiều mục bấm vào chỉ thấy câu "không có quyền"; các mục đó nay được ẩn đi. Không ai bị bớt quyền và không ai được thêm quyền: trang nào trước đây bạn dùng được thì vẫn nằm nguyên chỗ cũ.' },
+      { kind: 'Thay đổi', text: 'Người chỉ làm việc ở spa không còn thấy các trang của khối phòng (lịch phòng, quầy lễ tân, buồng phòng, đưa đón), và người không làm ở spa không còn thấy lịch spa.' },
+      { kind: 'Thay đổi', text: 'Khi mở thẳng một trang mình chưa được dùng (ví dụ từ liên kết người khác gửi), bạn thấy câu báo tiếng Việt nói rõ việc đó dành cho ai và nhờ ai cấp quyền, thay cho mã quyền kỹ thuật hoặc trang lỗi. Riêng quản trị hệ thống vẫn thấy mã quyền để cấp cho đúng.' },
+      { kind: 'Lưu ý', text: 'Mở liên kết dẫn đến một cơ sở bạn không được phân công, trang sẽ báo rõ và hiện cơ sở bạn được làm việc, không còn lặng lẽ đổi sang cơ sở khác.' },
+      { kind: 'Lưu ý', text: 'Nếu thấy thiếu một mục menu mà công việc của bạn cần, báo quản lý hoặc bộ phận CNTT để được cấp quyền trên màn hình Chức danh.', roles: ['MANAGER'] },
+    ],
+  },
+  {
     id: '2026-12-26-131',
     date: '2026-12-26',
     title: 'Trả phòng ở Quầy lễ tân: thấy số nợ trước, thu và trả trong một bước',

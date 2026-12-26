@@ -72,7 +72,7 @@ export default async function AttritionPage(props: { params: Promise<{ id: strin
         ) : canEdit ? (
           <TermsForm v={v} />
         ) : (
-          <p className="text-sm text-muted-foreground">{t ? `Phạt ${Number(t.penaltyRate).toLocaleString('vi-VN')} ₫ mỗi phòng-đêm hụt; mốc ${t.milestoneDays.map((d) => `T-${d}`).join(', ')}` : 'Chưa có điều khoản. Cần quyền SM.ATTRITION để đặt.'}</p>
+          <p className="text-sm text-muted-foreground">{t ? `Phạt ${Number(t.penaltyRate).toLocaleString('vi-VN')} ₫ mỗi phòng-đêm hụt; mốc ${t.milestoneDays.map((d) => `T-${d}`).join(', ')}` : 'Chưa có điều khoản. Người được cấp quyền đặt điều khoản hụt phòng mới đặt được.'}</p>
         )}
       </section>
     </div>

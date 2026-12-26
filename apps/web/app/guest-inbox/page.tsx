@@ -9,6 +9,7 @@ import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
 import { AiModeToggle, AutoRefresh, Composer, ConvoActions, Countdown, GuestLink, HoldPanel, ReleaseHold } from './client';
 import type { AiModeState, ConvoList, ConvoView, HoldList } from './types';
+import { NoAccess } from '@/components/pms/no-access';
 
 const CH_TONE = { ZALO: 'info', WHATSAPP: 'success', WEBCHAT: 'secondary' } as const;
 const HOLD_VARIANT: Record<SoftHoldStatus, 'warning' | 'success' | 'secondary' | 'outline'> = { ACTIVE: 'warning', CONVERTED: 'success', EXPIRED: 'secondary', RELEASED: 'outline' };
@@ -27,7 +28,7 @@ export default async function GuestInboxPage(
   const perm = (code: string, pid: string) => isAdmin || !!me.perms?.some((x) => (x.propertyId === null || x.propertyId === pid) && x.codes.includes(code));
   const mine = props.filter((p) => p.status !== 'CLOSED' && hasRooms(p.kind) && perm('FO.INBOX', p.id));
   const pid = mine.find((p) => p.id === searchParams.property)?.id ?? mine[0]?.id;
-  if (!pid) return <EmptyState title="Chỉ lễ tân, kinh doanh và quản lý được cấp quyền hộp thư khách (FO.INBOX) mới xem được trang này" />;
+  if (!pid) return <NoAccess what="dùng hộp thư khách" who="lễ tân, kinh doanh và quản lý" code="FO.INBOX" />;
   const prop = mine.find((p) => p.id === pid)!;
   const today = prop.businessDate.slice(0, 10);
   const tab = searchParams.tab === 'holds' ? 'holds' : 'inbox';

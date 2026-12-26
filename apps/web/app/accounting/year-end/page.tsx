@@ -116,7 +116,7 @@ export default async function YearEndPage(props0: { searchParams: Promise<{ year
       </section>
 
       {!st.closed && canClose && <CloseYear year={st.year} variances={st.variances.length} blocked={st.blockers.length > 0} />}
-      {!st.closed && !canClose && <p className="text-sm text-muted-foreground">Khoá sổ năm cần quyền GL.YEAR.CLOSE (quản trị hệ thống, kế toán trưởng).</p>}
+      {!st.closed && !canClose && <p className="text-sm text-muted-foreground">Khoá sổ năm do quản trị hệ thống hoặc kế toán trưởng thực hiện.</p>}
 
       {st.closed && ob && (
         <section className="space-y-3">

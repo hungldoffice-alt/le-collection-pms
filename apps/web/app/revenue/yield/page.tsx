@@ -53,7 +53,7 @@ export default async function YieldPage(props0: { searchParams: Promise<{ proper
             </table>
           </div>
         )}
-        {isManager ? <AddSheet label="Thêm quy tắc giá"><YieldRuleForm pid={prop.id} types={detail.roomTypes} /></AddSheet> : <p className="text-xs text-muted-foreground">Chỉ quản lý (quyền RM.YIELD) thêm, bật, tắt quy tắc.</p>}
+        {isManager ? <AddSheet label="Thêm quy tắc giá"><YieldRuleForm pid={prop.id} types={detail.roomTypes} /></AddSheet> : <p className="text-xs text-muted-foreground">Chỉ quản lý được giao việc giá thêm, bật, tắt quy tắc.</p>}
       </section>
       <section className="space-y-2">
         <h2 className="font-medium">Ngày khoá giá</h2>

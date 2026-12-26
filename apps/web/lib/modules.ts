@@ -1,5 +1,6 @@
 import { Globe, EyeOff, Wine, Sparkles, Ship, HardHat, Inbox, ClipboardSignature, Repeat2, Grid3x3, FileSignature, WashingMachine, Hourglass, Droplets, Shuffle, ChartPie, FileLock2, Link2, BadgeAlert, BookLock, CalendarClock, Shirt, Award, HeartPulse, Network, ListOrdered, CookingPot, Coffee, ShoppingBasket, Fingerprint, Workflow, ClipboardCheck, PhoneCall, Shrink, Fuel, PiggyBank, ArrowLeftRight, Percent, Radar, SearchCheck, Split, Zap, BarChart3, Wrench, Sunrise, Target, AlarmClock, FileOutput, Hammer, NotebookPen, ShieldPlus, Factory, Images, FireExtinguisher, Leaf, PackageSearch, Stamp, Megaphone, TimerReset, CloudLightning, UsersRound, FileWarning, Webhook, ArrowBigUpDash, Scale, Waves, CreditCard, Landmark, TrendingUp, GitCompare, ListChecks, Armchair, BadgePercent, Banknote, BedDouble, BellRing, BookOpenCheck, BookUser, BriefcaseBusiness, BrushCleaning, Building2, Calculator, CalendarCheck, CarFront, FileBadge, Gauge, CalendarCog, CalendarHeart, CalendarPlus, ChartGantt, ChartLine, ChefHat, ClipboardPlus, ConciergeBell, Contact, Croissant, FileChartColumn, FilePlus2, Flower2, Footprints, Gift, HandCoins, HandPlatter, Handshake, House, IdCard, KeyRound, LampDesk, LayoutDashboard, LayoutGrid, Luggage, MessagesSquare, MoonStar, PackagePlus, PartyPopper, ReceiptText, ScrollText, Settings, ShieldAlert, ShieldCheck, Star, Tags, UserCog, UserRound, Users, UtensilsCrossed, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
 import { permImplies } from './perm';
+import { propertyFits } from './property-pages';
 import type { Me } from './api';
 
 type Role = 'ADMIN' | 'MANAGER' | 'FRONT_OFFICE' | 'ACCOUNTANT' | 'HOUSEKEEPING' | 'SPA' | 'FNB' | 'SALES' | 'STOREKEEPER' | 'HR' | 'VIEWER' | 'EXTERNAL_AUDITOR';
@@ -299,7 +300,10 @@ export const QUICK_CREATE: NavItem[] = [
  * Tài khoản xem được mục menu không (chỉ để gọn menu; máy chủ vẫn kiểm quyền).
  * pid = cơ sở đang chọn: chỉ tính vai trò, quyền có hiệu lực tại cơ sở đó (cộng phần toàn chuỗi). Bỏ trống = ở bất kỳ cơ sở nào.
  */
-export type MenuAccess = Pick<Me, 'roles' | 'perms'> & { pid?: string | null };
+/** Trang đưa đón chỉ làm việc ở cơ sở lưu trú (trang tự loại spa, nhà hàng) */
+const LODGING_MENU = new Set(['/transfers', '/transfers/fleet']);
+/** sites = các cơ sở tài khoản làm việc (kèm loại cơ sở). Có thì menu ẩn trang chỉ dành cho loại cơ sở mà tài khoản không làm ở đó (trang phòng với người chỉ làm ở spa, bảng kê spa với người không làm ở spa). */
+export type MenuAccess = Pick<Me, 'roles' | 'perms'> & { pid?: string | null; sites?: { id: string; kind?: string }[] };
 /** Trang tài khoản kiểm toán độc lập (EXTERNAL_AUDITOR) thấy trên menu */
 const AUDITOR_PAGES = ['/accounting', '/accounting/journal-export', '/ar', '/ar/dunning', '/invoices', '/reports', '/night-audit', '/admin/audit', '/security', '/audit-exceptions'];
 
@@ -311,10 +315,111 @@ export function canSee(me: MenuAccess | null, item: NavItem, pidArg?: string | n
   if (roles.some((r) => r.role === 'ADMIN')) return true;
   // Kiểm toán độc lập: chỉ các trang sổ sách (API vẫn tự chặn mọi thao tác ghi)
   if (roles.some((r) => r.role === 'EXTERNAL_AUDITOR') && AUDITOR_PAGES.includes(item.href)) return true;
+  // Trang tự chặn khi thiếu quyền chi tiết thì menu cũng không mời vào (chính sách menu duyệt 26/12/2026)
+  if (!pageOpens(me, item.href)) return false;
+  if (me.sites?.length && !me.sites.some((p) => propertyFits(item.href, p))) return false;
+  if (me.sites?.length && LODGING_MENU.has(item.href) && !me.sites.some((p) => p.kind !== 'SPA' && p.kind !== 'RESTAURANT')) return false;
   if (item.roles === 'ALL') return true;
   if (item.roles?.some((role) => roles.some((r) => r.role === role))) return true;
   if (item.perm && me.perms?.some((p) => at(p.propertyId) && p.codes.some((c) => permImplies(c, item.perm!)))) return true;
   return false;
+}
+
+/**
+ * Quyền chi tiết mà TRANG tự đòi trước khi hiện nội dung: có ít nhất một mã trong danh sách, ở bất kỳ cơ sở nào.
+ * Kiểm toán UX 26/12/2026: menu hiện theo vai trò HOẶC quyền, còn trang và máy chủ đòi thêm quyền chi tiết, nên 44 trên 52
+ * chức danh mẫu bấm vào mục menu rồi gặp câu "chỉ ... dùng được trang này" (709 mục). Bảng này chép đúng điều kiện đang có
+ * trong từng trang (hoặc mã quyền máy chủ trả 403), để menu ẩn những mục chắc chắn không mở được.
+ * Nguyên tắc: chỉ ẩn, không cấp thêm quyền, không đổi máy chủ; trang nào web cho vào mà không cần quyền thì KHÔNG đưa vào đây.
+ * Khi sửa điều kiện vào trang, sửa dòng tương ứng ở đây (e2e/tests/menu-opens.spec.ts mở từng mục menu của các chức danh mẫu).
+ */
+/** Mảng = cần một trong các quyền. Dạng đầy đủ: mở được khi có một trong các quyền, HOẶC giữ một vai trò trong anyRole ở bất kỳ cơ sở nào, HOẶC giữ vai trò trong chainRole ở cấp toàn chuỗi. */
+export type PageNeed = string[] | { perms?: string[]; anyRole?: Role[]; chainRole?: Role[] };
+export const PAGE_NEEDS: Record<string, PageNeed> = {
+  // Kế toán, tài chính
+  '/accounting/cash-forecast': ['FIN.CASHFLOW'],
+  '/accounting/working-capital': ['FIN.WORKING_CAPITAL'],
+  '/accounting/statutory-calendar': ['TAX.CALENDAR'],
+  '/accounting/tax-rules': ['TAX.RULES'],
+  '/accounting/tax-provision': ['TAX.PROVISION'],
+  '/accounting/intercompany': ['GL.INTERCOMPANY'],
+  '/accounting/profit-share': ['FIN.PROFIT_SHARE'],
+  '/accounting/brand-fees': ['GL.BRANDFEE'],
+  '/accounting/year-end': ['GL.YEAR.CLOSE', 'GL.PERIOD'],
+  // Trang tự chặn theo vai trò hẹp hơn menu: người chỉ xem không có sổ, không có báo cáo nào; đối chiếu chỉ dành cho cấp chuỗi
+  '/accounting': { anyRole: [AC, MG] },
+  '/reports': { anyRole: [AC, MG, SA, FO] },
+  '/accounting/match': { chainRole: [AC, MG] },
+  '/accounting/tax-audit': ['TAX.AUDIT'],
+  // Trang khai trương: tab sẵn sàng cần quyền riêng, hai tab còn lại theo vai trò
+  '/opening': { anyRole: [MG, SA, FO, HR], perms: ['PROP.READINESS'] },
+  '/production/energy': { perms: ['IV.PRODUCTION'], anyRole: [AC] },
+  '/spa/therapists': { anyRole: [MG] },
+  '/transfers': { anyRole: [FO, MG, AC] },
+  '/transfers/fleet': { anyRole: [FO, MG, AC] },
+  '/capex': ['FA.CAPEX', 'FA.CAPEX.CERTIFY', 'FA.CAPEX.RETENTION'],
+  '/strategy/feasibility': ['FIN.FEASIBILITY'],
+  '/executive/briefing': ['BI.BRIEFING'],
+  '/executive/explorer': ['BI.EXPLORE'],
+  '/governance/risk': ['GOV.RISK'],
+  // Kho, xưởng, mua hàng
+  '/inventory/local-purchases': ['IV.LOCAL_PURCHASE', 'TAX.LOCAL_PURCHASE'],
+  '/inventory/reorder': ['IV.ITEM', 'IV.DOC', 'IV.REORDER'],
+  '/inventory/rebalance': ['IV.REBALANCE', 'IV.REORDER', 'PC.REQUEST'],
+  '/production': ['IV.PRODUCTION', 'IV.CONTAINER', 'IV.DOC'],
+  // Kinh doanh, doanh thu
+  '/website': ['SM.WEBSITE'],
+  '/media': ['SM.MEDIA'],
+  '/marketing': ['SM.CAMPAIGN', 'SM.COMMISSION', 'GL.JV'],
+  '/marketing/meta-search': ['SM.META'],
+  '/sales/affiliates': ['SM.AFFILIATE', 'SM.COMMISSION'],
+  '/winback': ['SM.WINBACK'],
+  '/esg': ['SM.ESG', 'HK.ECO'],
+  '/revenue/channel-mix': ['RM.CHANNEL'],
+  '/revenue/channels': ['RM.CHANNEL'],
+  '/revenue/parity': ['RM.PARITY'],
+  '/revenue/compset': ['RM.COMPSET'],
+  '/revenue/segment-margin': ['RM.SEGMENT'],
+  // Lễ tân
+  '/prearrival': ['FO.PREARRIVAL'],
+  '/guest-inbox': ['FO.INBOX'],
+  '/force-majeure': ['FO.FM.ACTION', 'FO.FM.DECLARE', 'GL.JV'],
+  // Buồng phòng, kỹ thuật, F&B, spa
+  '/inspections': ['HK.INSPECT', 'HK.INSPECT.CONFIG'],
+  '/maintenance': ['HK.MAINT'],
+  '/maintenance/spares': ['HK.MAINT', 'HK.SPARES'],
+  '/maintenance/environment': ['HK.ENV'],
+  '/haccp': ['POS.HACCP'],
+  '/fnb/food-cost': ['POS.FOODCOST'],
+  '/spa/statement': ['SPA.COMMISSION'],
+  '/qa': ['QA.AUDIT', 'QA.CAPA'],
+  // Nhân sự
+  '/hr/headcount': ['HR.HEADCOUNT', 'HR.EMPLOYEE'],
+  '/hr/kpi': ['HR.KPI'],
+  '/hr/labor-forecast': ['HR.LABOR.FORECAST'],
+  '/hr/checkpoint': ['HR.ATTENDANCE'],
+  '/hr/key-roles': ['HR.KEYROLE', 'HR.ACTING'],
+  // Hệ thống
+  '/announcements': ['SYS.ANNOUNCE', 'SYS.SPEAKER'],
+  '/announcements/speakers': ['SYS.SPEAKER'],
+  '/automation': ['SYS.AUTOMATION'],
+  '/integrity': ['SEC.INTEGRITY'],
+  '/licenses': ['SYS.COMPLIANCE'],
+  '/audit-exceptions': ['SYS.AUDIT.EXCEPTION'],
+  '/ai-approvals': ['SYS.AI.APPROVE'],
+  '/admin/ai': ['AI.SETTINGS'],
+  '/admin/integrations/health': ['SYS.INTEGRATION'],
+};
+
+/** Trang có mở được với vai trò và quyền chi tiết đang giữ không. Trang không có trong PAGE_NEEDS thì luôn "có" (để trang tự quyết). */
+export function pageOpens(me: Pick<Me, 'roles' | 'perms'>, href: string): boolean {
+  const need = PAGE_NEEDS[href];
+  if (!need) return true;
+  if (me.roles.some((r) => r.role === 'ADMIN')) return true;
+  const n = Array.isArray(need) ? { perms: need } : need;
+  if (n.anyRole && me.roles.some((r) => n.anyRole!.includes(r.role as Role))) return true;
+  if (n.chainRole && me.roles.some((r) => r.propertyId === null && n.chainRole!.includes(r.role as Role))) return true;
+  return !!n.perms && !!me.perms?.some((p) => p.codes.some((c) => n.perms!.some((x) => permImplies(c, x))));
 }
 
 /**

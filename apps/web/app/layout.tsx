@@ -82,7 +82,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const wanted = (await headers()).get('x-lc-property') ?? (await cookies()).get(PROPERTY_COOKIE)?.value ?? '';
   const current = mine.find((p) => p.id === wanted) ?? (chain ? null : mine[0] ?? null);
   // Menu, nút + Mới, Ctrl+K chỉ hiện việc tài khoản làm được tại cơ sở đang chọn
-  const me = full ? { roles: full.roles, perms: full.perms, pid: current?.id ?? null } : null;
+  const me = full ? { roles: full.roles, perms: full.perms, pid: current?.id ?? null, sites: mine.map((p) => ({ id: p.id, kind: p.kind })) } : null;
   const collapsed = (await cookies()).get(SIDEBAR_COOKIE)?.value === 'collapsed';
   // Nhân viên: không thanh bên, thanh phân hệ ngang, thanh đáy; mở việc từ màn hình chính dạng ô lớn
   const staff = isStaffView(full);

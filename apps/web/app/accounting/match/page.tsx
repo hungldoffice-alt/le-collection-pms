@@ -4,8 +4,9 @@ import { ChevronLeft } from 'lucide-react';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { LinkTabs } from '@/components/ui/link-tabs';
 import { vnd, type Me, type MatchInvoice } from '@/lib/api';
-import { api } from '@/lib/server-api';
+import { api, ApiError } from '@/lib/server-api';
 import { ApproveVarianceButton } from './match-client';
+import { NoAccess } from '@/components/pms/no-access';
 
 const TABS = [
   { key: 'VARIANCE', label: 'Lệch, chờ duyệt' },
@@ -21,7 +22,9 @@ const FLAG_VI: Record<string, string> = { PRICE: 'giá', QTY: 'số lượng', N
 export default async function MatchPage(props: { searchParams: Promise<{ status?: string }> }) {
   const searchParams = await props.searchParams;
   const status = TABS.some((t) => t.key === searchParams.status) ? (searchParams.status as string) : 'VARIANCE';
-  const [me, list] = await Promise.all([api<Me>('/auth/me'), api<MatchInvoice[]>(`/accounting/purchase-invoices/match?status=${status}`)]);
+  const [me, list] = await Promise.all([api<Me>('/auth/me'), api<MatchInvoice[]>(`/accounting/purchase-invoices/match?status=${status}`).catch((e) => { if (e instanceof ApiError && e.status === 403) return null; throw e; })]);
+  // Đối chiếu gom hoá đơn mọi cơ sở nên máy chủ chỉ cho kế toán, quản lý cấp chuỗi
+  if (!list) return <NoAccess what="đối chiếu hoá đơn đầu vào với đơn mua và phiếu nhập" who="kế toán và quản lý cấp toàn chuỗi" />;
   const isManager = me.roles.some((r) => r.role === 'ADMIN' || r.role === 'MANAGER');
   return (
     <div className="space-y-4">

@@ -7,6 +7,7 @@ import type { Me } from '@/lib/api';
 import { money } from '@/lib/format';
 import { api, ApiError } from '@/lib/server-api';
 import { ReserveInput } from './reserve-client';
+import { NoAccess } from '@/components/pms/no-access';
 
 type Row = { week: number; from: string; to: string; opening: string; inflow: string; outflow: string; closing: string; byKind: Record<string, string> };
 type Breach = { week: number; from: string; closing: string; reserve: string; shortfall: string };
@@ -42,7 +43,7 @@ export default async function CashForecastPage() {
   try {
     f = await api<Forecast>('/finance/cash-forecast');
   } catch (e) {
-    if (e instanceof ApiError && e.status === 403) return <Alert variant="destructive">Cần quyền FIN.CASHFLOW (kế toán, quản lý).</Alert>;
+    if (e instanceof ApiError && e.status === 403) return <NoAccess what="xem dự báo dòng tiền" who="kế toán và quản lý" code="FIN.CASHFLOW" />;
     throw e;
   }
   const me = await api<Me>('/auth/me');

@@ -38,7 +38,7 @@ export async function StaffHome({ me }: { me: Me }) {
   const mine = chain ? props : props.filter((p) => me.roles.some((r) => r.propertyId === p.id));
   const wanted = (await headers()).get('x-lc-property') ?? (await cookies()).get(PROPERTY_COOKIE)?.value ?? '';
   const current = mine.find((p) => p.id === wanted) ?? mine[0] ?? null;
-  const access = { roles: me.roles, perms: me.perms, pid: current?.id ?? null };
+  const access = { roles: me.roles, perms: me.perms, pid: current?.id ?? null, sites: mine.map((p) => ({ id: p.id, kind: p.kind })) };
   const mods = visibleModules(access);
   const allowed = allowedModules(access);
   // Phân hệ của bộ phận mình thành nhóm riêng; mục dùng chung nằm ở phân hệ khác (yêu cầu khách, sổ giao ca, an toàn lao động, Của tôi) gom vào "Việc chung"
