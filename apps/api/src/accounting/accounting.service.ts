@@ -97,10 +97,16 @@ export class AccountingService {
     if (o.source === 'PAYROLL' || o.source === 'PAYROLL_PAY') throw new ConflictException('Chứng từ lương: huỷ tại màn hình Bảng lương');
     // Phase 150: thu nhập phiếu hết hạn và chuyển 3387 giữa cơ sở gắn với trạng thái phiếu: khôi phục tại màn hình Phiếu quà tặng
     if (o.source === 'VOUCHER_BREAKAGE' || o.source === 'VOUCHER_XFER') throw new ConflictException('Chứng từ phiếu quà tặng: khôi phục phiếu tại màn hình Phiếu quà tặng');
+    // Phiếu thu công nợ (kể cả khoản thu cũ đã nhận thành phiếu thu) gắn với cấn trừ hoá đơn: đảo ở đây thì hoá đơn vẫn ghi đã thu.
+    // Chênh lệch tỷ giá của một dòng cấn trừ cũng vậy: gỡ dòng cấn trừ thì phần mềm tự ghi bút toán ngược.
+    if (o.source === 'AR_RECEIPT' || (await this.prisma.arReceipt.findUnique({ where: { glEntryId: id }, select: { id: true } }))) throw new ConflictException('Chứng từ phiếu thu công nợ: bấm Huỷ phiếu thu ở màn hình Công nợ phải thu, thẻ Thu tiền, cấn trừ, để hoá đơn đã cấn được mở lại');
+    if (o.source === 'AR_FX') throw new ConflictException('Chứng từ chênh lệch tỷ giá khi cấn trừ công nợ: bấm Huỷ cấn trừ ở màn hình Công nợ phải thu, phần mềm tự ghi bút toán ngược');
     // Kiểm soát hai người: người lập chứng từ không tự đảo chứng từ của mình
     assertMakerChecker([o.createdBy], u.username, 'GL_ENTRY_REVERSE', `chứng từ ${o.voucherNo} do tài khoản này lập, cần một người khác có quyền đảo thực hiện.`);
     const rid = await this.prisma.$transaction(async (tx) => {
       const r = await this.ledger.reverseTx(tx, id, postingDate, reason, u.username);
+      // kiểm lại sau khi đã ghi dòng đảo (dòng này giữ khoá trên chứng từ gốc): chứng từ vừa được nhận thành phiếu thu công nợ thì thôi đảo
+      if (await tx.arReceipt.findUnique({ where: { glEntryId: id }, select: { id: true } })) throw new ConflictException('Chứng từ vừa được nhận thành phiếu thu công nợ: bấm Huỷ phiếu thu ở màn hình Công nợ phải thu');
       await this.audit.log(tx, { actor: u.username, propertyId: o.propertyId ?? undefined, action: 'gl.entry.reverse', entity: 'gl_entry', entityId: id, after: { reversal: r.voucherNo, reason, maker: o.createdBy, checker: u.username } });
       return r.id;
     });

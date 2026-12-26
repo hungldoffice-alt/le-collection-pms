@@ -60,6 +60,16 @@ export class ReceiptDto {
 export class ApplyDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => AllocationLine) allocations!: AllocationLine[];
 }
+/** Huỷ phiếu thu: ngày ghi bút toán đảo và lý do (lưu nhật ký) */
+export class CancelReceiptDto {
+  @Matches(DATE) postingDate!: string;
+  @IsString() @MinLength(5) @MaxLength(300) reason!: string;
+}
+/** Nhận một khoản thu đối tác đã ghi ở màn Kế toán (chưa có phiếu thu công nợ) thành phiếu thu gắn với đúng chứng từ đó */
+export class AdoptReceiptDto {
+  @IsUUID() glEntryId!: string;
+  @IsOptional() @IsBoolean() autoApply?: boolean;
+}
 export class TransferItem {
   @IsUUID() folioId!: string;
   @IsOptional() @IsUUID() agentId?: string;

@@ -5,10 +5,10 @@ import { useConfirm } from '@/components/pms/confirm';
 import { useState, useTransition } from 'react';
 import { Money } from '@/components/pms/layout';
 import { AR_FX_CURRENCIES, currencyDp, vndAt } from '@lc/shared';
-import { money } from '@/lib/format';
+import { dmy, money } from '@/lib/format';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
-import { applyReceipt, convertInvoice, createCompany, createReceipt, transferCityLedger, unapply, updateAccount } from './actions';
+import { adoptReceipt, applyReceipt, cancelReceipt, convertInvoice, createCompany, createReceipt, transferCityLedger, unapply, updateAccount } from './actions';
 
 function useAct() {
   const [err, setErr] = useState('');
@@ -209,6 +209,78 @@ export function FxConvertButton({ id, invoiceNo, amount }: { id: string; invoice
 export function UnapplyButton({ id }: { id: string }) {
   const { act, pending, note } = useAct();
   return <span className="inline-flex flex-col items-end"><button className="text-xs text-destructive underline disabled:opacity-50" disabled={pending} onClick={() => act(() => unapply(id), '')}>Huỷ cấn trừ</button>{note}</span>;
+}
+
+/**
+ * Huỷ phiếu thu: gỡ các dòng cấn trừ (hoá đơn mở lại) rồi lập chứng từ đảo trên sổ cái.
+ * finishOnly: chứng từ của phiếu đã bị đảo ở màn Kế toán từ trước, chỉ còn gỡ cấn trừ để hoá đơn mở lại (không đảo lần hai).
+ */
+export function CancelReceiptButton({ id, receiptNo, receiptDate, today, allocations, finishOnly = false }: { id: string; receiptNo: string; receiptDate: string; today: string; allocations: number; finishOnly?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ postingDate: today < receiptDate ? receiptDate : today, reason: finishOnly ? 'Chứng từ đã đảo ở Kế toán, gỡ cấn trừ để mở lại hoá đơn' : '' });
+  const { act, pending, note } = useAct();
+  if (!open) return <span className="inline-flex flex-col items-start"><button type="button" className={cn(ui.link, '-ml-2 text-destructive')} onClick={() => setOpen(true)}>{finishOnly ? 'Gỡ cấn trừ, mở lại hoá đơn' : 'Huỷ phiếu thu'}</button>{note}</span>;
+  return (
+    <div className="space-y-2 rounded-lg border border-destructive/40 p-3">
+      <p className="font-medium">{finishOnly ? `Hoàn tất huỷ phiếu thu ${receiptNo}` : `Huỷ phiếu thu ${receiptNo}`}</p>
+      <p className="text-xs text-muted-foreground">
+        {finishOnly
+          ? `Gỡ ${allocations} dòng cấn trừ để hoá đơn mở lại. Chứng từ đã đảo rồi nên không ghi thêm bút toán đảo.`
+          : `${allocations > 0 ? `Gỡ ${allocations} dòng cấn trừ để hoá đơn mở lại, rồi lập` : 'Lập'} chứng từ đảo trên sổ cái. Hạn mức và nhắc nợ của đối tác tính lại theo hoá đơn còn nợ.`}
+      </p>
+      {!finishOnly && <label className="block text-xs text-muted-foreground">Ngày hạch toán chứng từ đảo<DateInput className={ui.input} value={f.postingDate} min={receiptDate} onChange={(e) => setF({ ...f, postingDate: e.target.value })} /></label>}
+      <label className="block text-xs text-muted-foreground">Lý do<input className={ui.input} value={f.reason} maxLength={300} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="Ví dụ: ghi nhầm đối tác, ngân hàng trả lại lệnh chuyển" /></label>
+      <div className="flex flex-wrap gap-2">
+        <GuardButton
+          className={ui.danger}
+          disabled={pending} missing={[f.reason.trim().length < 5 && 'lý do (ít nhất 5 ký tự)', !finishOnly && !f.postingDate && 'ngày hạch toán']}
+          onClick={() => act(() => cancelReceipt(id, { postingDate: f.postingDate, reason: f.reason.trim() }, { receiptNo, finishOnly }), '', () => setOpen(false))}
+        >{finishOnly ? 'Gỡ cấn trừ' : 'Huỷ phiếu thu'}</GuardButton>
+        <button type="button" className={ui.ghost} disabled={pending} onClick={() => setOpen(false)}>Quay lại</button>
+      </div>
+      {!finishOnly && <p className="text-xs text-muted-foreground">Cần thêm quyền Đảo chứng từ và kiểm soát hai người: người lập phiếu không tự huỷ, cần một kế toán khác thực hiện.</p>}
+      {note}
+    </div>
+  );
+}
+
+type Unlinked = { glEntryId: string; voucherNo: string; date: string; propertyId: string | null; method: 'CASH' | 'BANK'; amount: string; description: string; createdBy: string | null; agent: string };
+/** Khoản thu đối tác ghi ở màn Kế toán theo cách cũ (chỉ có chứng từ sổ cái): kế toán nhận từng khoản thành phiếu thu công nợ */
+export function AdoptReceiptList({ rows }: { rows: Unlinked[] }) {
+  const [auto, setAuto] = useState(true);
+  const { act, pending, note } = useAct();
+  const ask = useConfirm();
+  const adopt = async (x: Unlinked) => {
+    const ok = await ask({
+      action: 'ar.receipt_adopt',
+      subject: `${x.voucherNo} · ${x.agent} · ${money(x.amount)}\u00a0đ`,
+      details: [
+        `Tạo phiếu thu công nợ gắn với đúng chứng từ này (ngày ${dmy(x.date)}, ${x.method === 'CASH' ? 'tiền mặt' : 'ngân hàng'}). Không ghi thêm bút toán: sổ cái giữ nguyên.`,
+        auto ? 'Tiền được cấn vào hoá đơn còn nợ cũ nhất trước. Phần chưa cấn hết nằm ở Chưa cấn trừ của phiếu.' : 'Chưa cấn hoá đơn nào: cấn tay ở phiếu thu sau khi nhận.',
+        'Nhận xong thì chứng từ này chỉ huỷ được bằng Huỷ phiếu thu.',
+      ],
+      confirmLabel: 'Nhận thành phiếu thu',
+      reversible: false,
+    });
+    if (ok) act(() => adoptReceipt({ glEntryId: x.glEntryId, autoApply: auto }, x.voucherNo), '');
+  };
+  return (
+    <div className="space-y-2">
+      <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={auto} onChange={(e) => setAuto(e.target.checked)} />Khi nhận, tự cấn trừ hoá đơn cũ nhất trước</label>
+      <ul className="divide-y rounded-lg border bg-card">
+        {rows.map((x) => (
+          <li key={x.glEntryId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2 text-sm">
+            <span className="min-w-0">
+              <span className="font-medium"><span className="tabular-nums">{x.voucherNo}</span> · {x.agent}</span>
+              <span className="block text-xs text-muted-foreground">{dmy(x.date)} · {x.method === 'CASH' ? 'Tiền mặt' : 'Ngân hàng'}{x.propertyId ? ` · ${x.propertyId}` : ''}{x.createdBy ? ` · ${x.createdBy} ghi` : ''}{x.description ? ` · ${x.description}` : ''}</span>
+            </span>
+            <span className="ml-auto flex items-center gap-3"><Money value={x.amount} /><button type="button" className={ui.small} disabled={pending} onClick={() => adopt(x)}>Nhận thành phiếu thu</button></span>
+          </li>
+        ))}
+      </ul>
+      {note}
+    </div>
+  );
 }
 
 type Item = { folioId: string; label: string; balance: string; reservation: { id: string; code: string; checkOut: string; guest: string; rooms: string[] }; agent: { id: string; name: string } | null };

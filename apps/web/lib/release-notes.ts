@@ -26,6 +26,20 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-138',
+    date: '2026-12-26',
+    title: 'Thu tiền đối tác chỉ lập ở Công nợ phải thu, có nút huỷ phiếu thu',
+    prs: '[138]',
+    items: [
+      { kind: 'Thay đổi', text: 'Thu tiền đối tác chỉ còn lập bằng phiếu thu ở Công nợ phải thu, thẻ Thu tiền, cấn trừ. Khung ở Kế toán, thẻ Công nợ nay chỉ còn Trả nhà cung cấp và có đường dẫn sang chỗ lập phiếu thu. Trước đây thu ở khung Kế toán chỉ ghi sổ cái, hoá đơn công nợ vẫn tính là còn nợ nên hạn mức, nhắc nợ và sao kê của đối tác bị sai.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Huỷ phiếu thu ngay trên phiếu ở Công nợ phải thu: phần mềm gỡ các dòng cấn trừ để hoá đơn mở lại, rồi lập chứng từ đảo. Phiếu đã huỷ hiện nhãn Đã huỷ kèm số chứng từ đảo. Người huỷ phải khác người lập phiếu và có quyền Đảo chứng từ, như khi đảo chứng từ ở Kế toán.', roles: [AC, MG] },
+      { kind: 'Thay đổi', text: 'Chứng từ của phiếu thu công nợ không đảo ở Kế toán được nữa. Phần mềm chỉ sang nút Huỷ phiếu thu, để hoá đơn đã cấn được mở lại cùng lúc với sổ cái.', roles: [AC, MG] },
+      { kind: 'Mới', text: 'Các khoản thu đối tác đã ghi ở Kế toán theo cách cũ hiện thành một danh sách ở Công nợ phải thu, thẻ Thu tiền, cấn trừ. Kế toán bấm Nhận thành phiếu thu ở từng khoản để cấn vào hoá đơn. Sổ cái giữ nguyên, phần mềm không tự nhận khoản nào.', roles: [AC, MG] },
+      { kind: 'Lưu ý', text: 'Thu tiền đối tác nay cần quyền Thu công nợ. Chức danh Kế toán công nợ phải trả không có quyền này nên không ghi thu đối tác được nữa. Kế toán tổng hợp, Kế toán công nợ phải thu và Thủ quỹ làm như cũ. Huỷ phiếu thu cần thêm quyền Đảo chứng từ, trong các chức danh kế toán mặc định chỉ Kế toán tổng hợp có. Cần cấp thêm thì quản trị chỉnh ở Chức danh, phân quyền.', roles: [AC, MG] },
+      { kind: 'Lưu ý', text: 'Công nợ đầu kỳ nhập bằng chứng từ tay không có hoá đơn công nợ để cấn. Tiền thu cho phần nợ này nằm ở Chưa cấn trừ của phiếu thu.', roles: [AC, MG] },
+    ],
+  },
+  {
     id: '2026-12-26-136',
     date: '2026-12-26',
     title: 'Cảnh báo hoàn tiền theo số tiền (đang tắt, quản trị đặt mức)',

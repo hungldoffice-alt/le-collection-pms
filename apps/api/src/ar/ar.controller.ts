@@ -10,7 +10,7 @@ import { AuditService } from '../common/audit.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { AR_ROLES, ArService } from './ar.service';
 import { CreditExposureService } from './credit-exposure';
-import { AccountUpdateDto, ApplyDto, CompanyDto, FxConvertDto, FxRevaluationQuery, InvoiceQuery, ReceiptDto, TransferDto } from './dto';
+import { AccountUpdateDto, AdoptReceiptDto, ApplyDto, CancelReceiptDto, CompanyDto, FxConvertDto, FxRevaluationQuery, InvoiceQuery, ReceiptDto, TransferDto } from './dto';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const VIEW: Role[] = [...AR_ROLES, Role.SALES];
@@ -81,6 +81,25 @@ export class ArController {
   @Perm('AR.PAYMENT')
   unapply(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
     return this.ar.unapply(id, u);
+  }
+  /** Huỷ phiếu thu: gỡ cấn trừ, đảo chứng từ sổ cái của phiếu. Người lập phiếu không tự huỷ (kiểm soát hai người). */
+  @Post('ar/receipts/:id/cancel')
+  @Allow(AR_ROLES, 'any')
+  @Perm('AR.PAYMENT')
+  cancelReceipt(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelReceiptDto, @CurrentUser() u: AuthUser) {
+    return this.ar.cancelReceipt(id, dto, u);
+  }
+  /** Khoản thu đối tác ghi ở màn Kế toán theo cách cũ, chưa có phiếu thu công nợ */
+  @Get('ar/unlinked-receipts')
+  @Allow(AR_ROLES, 'any')
+  unlinkedReceipts() {
+    return this.ar.unlinkedReceipts();
+  }
+  @Post('ar/unlinked-receipts/adopt')
+  @Allow(AR_ROLES, 'any')
+  @Perm('AR.PAYMENT')
+  adoptReceipt(@Body() dto: AdoptReceiptDto, @CurrentUser() u: AuthUser) {
+    return this.ar.adoptReceipt(dto, u);
   }
 
   // Phase 141: hoá đơn ngoại tệ, đánh giá lại tỷ giá

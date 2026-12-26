@@ -26,6 +26,7 @@ Trang **Công nợ phải thu** (`/ar`): cột Tiền tệ ở tab Đối tác, 
   - lần cấn cuối khép hoá đơn: lấy đúng số VND còn lại, hoá đơn về **0** cả ngoại tệ lẫn VND.
 - Ngày ghi là ngày thu; kỳ đó đã khoá sổ thì ghi ngày hôm nay.
 - Huỷ cấn trừ dòng có chênh lệch: ghi bút toán đảo (`FXRV:`), hoá đơn mở lại đúng số ngoại tệ đã cấn.
+- Huỷ phiếu thu ngoại tệ (xem `AR_RECEIPTS.md`): từng dòng cấn trừ được gỡ như trên (bút toán `FXRV:` ghi cùng ngày hạch toán với chứng từ đảo) rồi mới lập chứng từ đảo của phiếu. Chứng từ `AR_FX` và chứng từ phiếu thu không đảo tay ở màn Kế toán.
 - Sao kê công nợ đối tác có thêm dòng chênh lệch tỷ giá trên 131 để số dư khớp sổ cái.
 
 ## Đánh giá lại cuối kỳ
