@@ -177,7 +177,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'SPA.COMMISSION', module: 'POS', label: 'Xem hoa hồng kỹ thuật viên spa', smile: '-', roles: [MG, AC] },
   // Kế toán, kho
   { code: 'GL.JV', module: 'BO', label: 'Lập chứng từ tay, bút toán mẫu', smile: 'GL_JVEdit, GL_JVPosting', roles: [AC, MG] },
-  { code: 'GL.REVERSE', module: 'BO', label: 'Đảo chứng từ', smile: 'GL_JVEdit', roles: [AC, MG], sensitive: true },
+  { code: 'GL.REVERSE', module: 'BO', label: 'Đảo chứng từ, huỷ phiếu thu công nợ (kèm quyền Thu công nợ)', smile: 'GL_JVEdit', roles: [AC, MG], sensitive: true },
   { code: 'GL.OWNER', module: 'BO', label: 'Hợp đồng chủ sở hữu, hạn mức tự ở, quyết toán chia doanh thu', smile: '-', roles: [AC, MG] },
   { code: 'GL.BANK.RECON', module: 'BO', label: 'Đối soát sao kê ngân hàng: nhập sao kê, khớp với sổ, giải trình khoản treo', smile: '-', roles: [AC, MG], requiresAuditLog: true },
   { code: 'FIN.FEASIBILITY', module: 'BO', label: 'Mô phỏng khả thi mở cơ sở mới (hoà vốn, thu hồi vốn) từ số liệu chuẩn của chuỗi', smile: '-', roles: [MG, AC] },
@@ -189,7 +189,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'GL.PERIOD', module: 'BO', label: 'Khoá sổ kỳ kế toán', smile: 'Period', roles: [AC, MG] },
   { code: 'GL.PERIOD.REOPEN', module: 'BO', label: 'Mở lại kỳ đã khoá', smile: 'GL_PeriodBack', roles: [], sensitive: true },
   { code: 'AR.ACCOUNT', module: 'BO', label: 'Tài khoản công nợ phải thu', smile: 'AR_NewAccount, AR_ChangeAccount', roles: [AC, MG, SA] },
-  { code: 'AR.PAYMENT', module: 'BO', label: 'Thu công nợ, đối trừ, bỏ đối trừ', smile: 'AR_PostPayment, ARBatchPaymentApply', roles: [AC, MG] },
+  { code: 'AR.PAYMENT', module: 'BO', label: 'Thu công nợ, đối trừ, bỏ đối trừ, nhận khoản thu ghi ở Kế toán', smile: 'AR_PostPayment, ARBatchPaymentApply', roles: [AC, MG] },
   { code: 'AR.DUNNING', module: 'BO', label: 'Nhắc nợ đối tác theo mốc (sao kê T-3, T+1, T+15), xem khoá tín dụng', smile: '-', roles: [AC, MG] },
   { code: 'SYS.SHADOW', module: 'SYS', label: 'Xem kết quả chạy song song bộ tính giá / thuế mới với bộ đang dùng (chỉ quản trị hệ thống)', smile: '-', roles: [] },
   { code: 'AR.ALLOTMENT', module: 'BO', label: 'Chốt phòng mua đứt không dùng / thiếu cam kết của đại lý theo kỳ, chuyển công nợ đối tác; huỷ biên bản chốt', smile: '-', roles: [AC, MG], sensitive: true, requiresAuditLog: true },

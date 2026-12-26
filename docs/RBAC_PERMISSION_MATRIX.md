@@ -187,7 +187,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 13/12/2026). Chức danh c
 | `SPA.CONFIG` | Dịch vụ, kỹ thuật viên, phòng trị liệu spa | ✓ |  |  |  |  |  |  |  |  |
 | `SPA.COMMISSION` | Xem hoa hồng kỹ thuật viên spa | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.JV` | Lập chứng từ tay, bút toán mẫu | ✓ |  | ✓ |  |  |  |  |  |  |
-| `GL.REVERSE` | Đảo chứng từ | ✓ |  | ✓ |  |  |  |  |  |  |
+| `GL.REVERSE` | Đảo chứng từ, huỷ phiếu thu công nợ (kèm quyền Thu công nợ) | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.OWNER` | Hợp đồng chủ sở hữu, hạn mức tự ở, quyết toán chia doanh thu | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.BANK.RECON` | Đối soát sao kê ngân hàng: nhập sao kê, khớp với sổ, giải trình khoản treo | ✓ |  | ✓ |  |  |  |  |  |  |
 | `FIN.FEASIBILITY` | Mô phỏng khả thi mở cơ sở mới (hoà vốn, thu hồi vốn) từ số liệu chuẩn của chuỗi | ✓ |  | ✓ |  |  |  |  |  |  |
@@ -199,7 +199,7 @@ Sinh bằng `node scripts/gen-rbac-matrix.mjs` (ngày 13/12/2026). Chức danh c
 | `GL.PERIOD` | Khoá sổ kỳ kế toán | ✓ |  | ✓ |  |  |  |  |  |  |
 | `GL.PERIOD.REOPEN` | Mở lại kỳ đã khoá |  |  |  |  |  |  |  |  |  |
 | `AR.ACCOUNT` | Tài khoản công nợ phải thu | ✓ |  | ✓ |  |  |  | ✓ |  |  |
-| `AR.PAYMENT` | Thu công nợ, đối trừ, bỏ đối trừ | ✓ |  | ✓ |  |  |  |  |  |  |
+| `AR.PAYMENT` | Thu công nợ, đối trừ, bỏ đối trừ, nhận khoản thu ghi ở Kế toán | ✓ |  | ✓ |  |  |  |  |  |  |
 | `AR.DUNNING` | Nhắc nợ đối tác theo mốc (sao kê T-3, T+1, T+15), xem khoá tín dụng | ✓ |  | ✓ |  |  |  |  |  |  |
 | `SYS.SHADOW` | Xem kết quả chạy song song bộ tính giá / thuế mới với bộ đang dùng (chỉ quản trị hệ thống) |  |  |  |  |  |  |  |  |  |
 | `AR.ALLOTMENT` | Chốt phòng mua đứt không dùng / thiếu cam kết của đại lý theo kỳ, chuyển công nợ đối tác; huỷ biên bản chốt | ✓ |  | ✓ |  |  |  |  |  |  |

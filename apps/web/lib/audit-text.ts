@@ -133,6 +133,8 @@ const EXACT: Record<string, string> = {
   'ar.receipt': 'thu tiền công nợ',
   'ar.apply': 'cấn trừ công nợ',
   'ar.unapply': 'bỏ cấn trừ công nợ',
+  'ar.receipt_cancel': 'huỷ phiếu thu công nợ',
+  'ar.receipt_adopt': 'nhận khoản thu ghi ở Kế toán thành phiếu thu công nợ',
   'ar.credit_hold': 'ngừng bán nợ cho đối tác',
   'ar.credit_release': 'cho bán nợ lại',
   'bank.statement_import': 'nhập sao kê ngân hàng',

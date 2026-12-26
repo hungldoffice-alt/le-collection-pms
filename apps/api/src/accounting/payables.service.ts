@@ -220,32 +220,32 @@ export class PayablesService {
 
   // ------------------------------------------------------------ thu / trả công nợ
 
-  /** Thu tiền đối tác: Nợ 111/112, Có 131 (đối tác). Trả nhà cung cấp: Nợ 331 (NCC), Có 111/112. */
+  /**
+   * Trả nhà cung cấp: Nợ 331 (NCC), Có 111/112.
+   * Thu tiền đối tác không ghi ở đây nữa: lập phiếu thu ở Công nợ phải thu (ArService.createReceipt) để hoá đơn công nợ được
+   * cấn trừ. Ghi thẳng Có 131 ở đây thì sổ cái về 0 nhưng hoá đơn vẫn mở: hạn mức, nhắc nợ, khoá tín dụng, sao kê đều tính sai.
+   */
   async settle(dto: SettlementDto, u: AuthUser) {
+    if (dto.partnerType === 'AGENT') throw new ConflictException({ code: 'AR_RECEIPT_ONLY', message: 'Thu tiền đối tác lập bằng phiếu thu ở màn hình Công nợ phải thu, thẻ Thu tiền, cấn trừ, để hoá đơn công nợ được cấn. Khung này chỉ còn dùng để trả nhà cung cấp.' });
     this.acc.assertScope(u, dto.propertyId);
     const amount = BigInt(dto.amount);
-    const p = dto.partnerType === 'AGENT' ? await this.prisma.salesAgent.findUnique({ where: { id: dto.partnerId } }) : await this.prisma.supplier.findUnique({ where: { id: dto.partnerId } });
-    const name = p?.name;
-    if (!name) throw new BadRequestException('Không có đối tượng công nợ');
+    const name = (await this.prisma.supplier.findUnique({ where: { id: dto.partnerId } }))?.name;
+    if (!name) throw new BadRequestException('Không có nhà cung cấp');
     const cash = CASH[dto.method];
-    const receive = dto.partnerType === 'AGENT';
-    const voucherType = receive ? (dto.method === 'CASH' ? 'PT' : 'BC') : dto.method === 'CASH' ? 'PC' : 'BN';
-    const description = dto.description?.trim() || (receive ? `Thu tiền công nợ ${name}` : `Trả tiền ${name}`);
+    const description = dto.description?.trim() || `Trả tiền ${name}`;
     const partner = { partnerType: dto.partnerType, partnerId: dto.partnerId };
     const id = await this.prisma.$transaction(async (tx) => {
-      if (!receive) await this.assertPayable(tx, dto.partnerId, amount, dto.purchaseInvoiceIds);
-      const paid = receive ? [] : await this.checkNonCash(tx, dto);
+      await this.assertPayable(tx, dto.partnerId, amount, dto.purchaseInvoiceIds);
+      const paid = await this.checkNonCash(tx, dto);
       const e = await this.ledger.postTx(tx, {
-        voucherType,
+        voucherType: dto.method === 'CASH' ? 'PC' : 'BN',
         postingDate: dto.postingDate as IsoDate,
         propertyId: dto.propertyId ?? null,
         description,
         counterparty: name,
         source: 'SETTLEMENT',
         actor: u.username,
-        lines: receive
-          ? [{ account: cash, debit: amount, description }, { account: '131', credit: amount, description, ...partner }]
-          : [{ account: '331', debit: amount, description, ...partner }, { account: cash, credit: amount, description }],
+        lines: [{ account: '331', debit: amount, description, ...partner }, { account: cash, credit: amount, description }],
       });
       await this.audit.log(tx, { actor: u.username, propertyId: dto.propertyId, action: 'gl.settlement', entity: 'gl_entry', entityId: e.id, after: { voucherNo: e.voucherNo, partner: name, amount, invoices: dto.purchaseInvoiceIds, nonCashPaymentRef: dto.nonCashPaymentRef ?? null } });
       for (const p of paid) await this.markPaidTx(tx, p, dto.method, dto.nonCashPaymentRef ?? null, dto.postingDate as IsoDate, e.id, u);

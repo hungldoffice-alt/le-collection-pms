@@ -272,7 +272,7 @@ Tab **Công nợ** và **Mua vào** trong `/accounting`.
 - **Chuyển công nợ (city ledger)**: thu folio bằng `CITY_LEDGER` phải có đối tác (mặc định đối tác của đặt phòng, hoặc `agentId`). Night Audit ghi Nợ 131 chi tiết theo đối tác / Có 131 khách lẻ.
 - **Nhà cung cấp**: `GET/POST /accounting/suppliers`, `PATCH /accounting/suppliers/:id` (mã số thuế, hạn thanh toán, tài khoản ngân hàng).
 - **Hoá đơn đầu vào**: `POST /accounting/purchase-invoices` ghi Nợ TK chi phí/vật tư (152, 153, 156, 242, 627, 632, 641, 642…) + Nợ 1331, Có 331 theo nhà cung cấp. Thuế tự tính theo thuế suất 0/5/8/10% hoặc không chịu thuế; được nhập tiền thuế in trên hoá đơn nếu lệch làm tròn tối đa 1.000 đ. Một hoá đơn (NCC, ký hiệu, số) chỉ nhập một lần. Huỷ = bút toán đảo. Bảng kê `purchase-invoices.csv`.
-- **Thu/trả công nợ**: `POST /accounting/settlements` lập phiếu thu/báo có (Nợ 111/112, Có 131 đối tác) hoặc phiếu chi/báo nợ (Nợ 331 NCC, Có 111/112).
+- **Trả nhà cung cấp**: `POST /accounting/settlements` lập phiếu chi/báo nợ (Nợ 331 NCC, Có 111/112). Thu tiền đối tác không ghi ở đây (`partnerType: AGENT` trả `409 AR_RECEIPT_ONLY`): lập phiếu thu ở Công nợ phải thu (`POST /ar/receipts`) để hoá đơn công nợ được cấn trừ; huỷ phiếu thu bằng `POST /ar/receipts/:id/cancel`. Xem `docs/AR_RECEIPTS.md`.
 - **Báo cáo**: tổng hợp công nợ theo đối tượng `GET /accounting/partners?account=131|331|334|3388|1388|141`, sổ chi tiết công nợ `GET /accounting/partner-ledger`, tuổi nợ `GET /accounting/aging?account=131|331&asOf=` (khoản thu/trả trừ vào khoản nợ cũ nhất trước, quá hạn tính từ ngày chứng từ + hạn thanh toán). Có bản CSV.
 
 ### Báo cáo tài chính và tờ khai thuế GTGT

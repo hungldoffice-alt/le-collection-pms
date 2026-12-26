@@ -76,9 +76,16 @@ describe('Công nợ phải thu, phải trả', () => {
     expect(csv.text).toContain('1C25TYY,123');
   });
 
-  it('thu tiền đối tác, trả nhà cung cấp; sổ chi tiết công nợ và tuổi nợ', async () => {
-    const rc = await chief.post('/api/accounting/settlements').send({ partnerType: 'AGENT', partnerId: agentId, method: 'BANK', amount: '3000000', postingDate: d(20), propertyId: 'LE_LODGE' }).expect(201);
-    expect(rc.body.voucherNo).toMatch(/^BC2511-/);
+  it('thu tiền đối tác bằng phiếu thu công nợ, trả nhà cung cấp; sổ chi tiết công nợ và tuổi nợ', async () => {
+    // Thu tiền đối tác không còn ghi qua khung Kế toán (trước đây chỉ ghi sổ cái, hoá đơn công nợ vẫn mở):
+    // máy chủ từ chối và chỉ sang phiếu thu ở Công nợ phải thu, phiếu thu ghi cùng bút toán Nợ 112, Có 131 và cấn hoá đơn
+    const old = await chief.post('/api/accounting/settlements').send({ partnerType: 'AGENT', partnerId: agentId, method: 'BANK', amount: '3000000', postingDate: d(20), propertyId: 'LE_LODGE' }).expect(409);
+    expect(old.body.code).toBe('AR_RECEIPT_ONLY');
+    const rc = await chief.post('/api/ar/receipts').send({ agentId, propertyId: 'LE_LODGE', method: 'BANK', amount: '3000000', date: d(20), autoApply: true }).expect(201);
+    expect(rc.body.receiptNo).toMatch(/^BC2511-/);
+    // số còn nợ theo hoá đơn công nợ bằng đúng số dư 131 của đối tác trên sổ cái (2 triệu, xem tuổi nợ bên dưới)
+    const open = (await chief.get(`/api/ar/invoices?agentId=${agentId}`).expect(200)).body as { status: string; open: string }[];
+    expect(open.map((i) => [i.status, i.open])).toEqual([['OPEN', '2000000']]);
     const pc = await acc.post('/api/accounting/settlements').send({ partnerType: 'SUPPLIER', partnerId: supplierId, method: 'CASH', amount: '4000000', postingDate: d(21), propertyId: 'LE_LODGE' }).expect(201);
     expect(pc.body.voucherNo).toMatch(/^PC2511-/);
     await acc.post('/api/accounting/settlements').send({ partnerType: 'SUPPLIER', partnerId: randomUUID(), method: 'CASH', amount: '1', postingDate: d(21), propertyId: 'LE_LODGE' }).expect(400);

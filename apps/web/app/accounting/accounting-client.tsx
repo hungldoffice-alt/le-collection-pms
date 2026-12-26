@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { GuardButton } from '@/components/pms/guard-button';
 import { DateInput } from '@/components/pms/date-input';
 import { useConfirm } from '@/components/pms/confirm';
@@ -215,7 +216,13 @@ export function JournalList({ entries, names, showProp }: { entries: GlEntryRow[
                       ))}
                     </tbody>
                   </table></div>
-                  {!e.reversedBy && !e.reversalOfId && e.voucherType !== 'KC' && <ReverseButton id={e.id} date={e.postingDate.slice(0, 10)} />}
+                  {/* Chứng từ phiếu thu công nợ và chênh lệch tỷ giá khi cấn trừ gắn với hoá đơn đã cấn: máy chủ từ chối đảo ở đây, nên chỉ đường sang đúng nút */}
+                  {!e.reversedBy && !e.reversalOfId && e.voucherType !== 'KC' && (e.source === 'AR_RECEIPT' || e.source === 'AR_FX' ? (
+                    <div className="font-sans text-sm text-muted-foreground">
+                      {e.source === 'AR_RECEIPT' ? 'Chứng từ của phiếu thu công nợ: huỷ bằng nút Huỷ phiếu thu để hoá đơn đã cấn được mở lại cùng lúc.' : 'Chênh lệch tỷ giá khi cấn trừ công nợ: bấm Huỷ cấn trừ ở phiếu thu, phần mềm tự ghi bút toán ngược.'}
+                      <div><Link href="/ar?tab=receipts" className={cn(ui.link, '-ml-2')}>Mở Công nợ phải thu, thẻ Thu tiền, cấn trừ</Link></div>
+                    </div>
+                  ) : <ReverseButton id={e.id} date={e.postingDate.slice(0, 10)} />)}
                 </div>
               )}
             </li>

@@ -116,7 +116,7 @@ export class InvoiceQuery {
   @IsOptional() @IsUUID() supplierId?: string;
 }
 
-/** Thu tiền đối tác (giảm 131) hoặc trả tiền nhà cung cấp (giảm 331) */
+/** Trả tiền nhà cung cấp (giảm 331). AGENT vẫn qua được bước kiểm tra dữ liệu để máy chủ trả lời rõ: thu tiền đối tác lập phiếu thu ở Công nợ phải thu */
 export class SettlementDto {
   @IsIn(['AGENT', 'SUPPLIER']) partnerType: 'AGENT' | 'SUPPLIER';
   @IsUUID() partnerId: string;

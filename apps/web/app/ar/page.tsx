@@ -4,7 +4,7 @@ import { DateInput } from '@/components/pms/date-input';
 import { EXPOSURE_STATUS_LABEL, fmtDateTime, hasRooms, type ExposureStatus } from '@lc/shared';
 import Link from 'next/link';
 import { FileSpreadsheet } from 'lucide-react';
-import type { ArAccount, ArFxRevaluation, ArInvoiceRow, ArReceiptRow, ArStatement, CityLedgerQueue, Me, Property } from '@/lib/api';
+import type { ArAccount, ArFxRevaluation, ArInvoiceRow, ArReceiptRow, ArStatement, ArUnlinkedReceipt, CityLedgerQueue, Me, Property } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { EmptyState, Money, PageHeader, Stat } from '@/components/pms/layout';
 import { PropertyChips } from '@/components/pms/property';
@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils';
 import { PrintButton } from '@/components/pms/print-button';
 import { loadPrintHeader, PrintLetterhead, SignatureBlock } from '@/components/pms/print-document';
 import { ExportButtons } from '@/components/pms/export-buttons';
-import { AccountEdit, ApplyForm, CompanyForm, FxConvertButton, ReceiptForm, TransferTable, UnapplyButton } from './ar-client';
+import { AccountEdit, AdoptReceiptList, ApplyForm, CancelReceiptButton, CompanyForm, FxConvertButton, ReceiptForm, TransferTable, UnapplyButton } from './ar-client';
 
 type SP = { tab?: string; agentId?: string; status?: string; property?: string; from?: string; to?: string; all?: string; asOf?: string };
 /** số ngoại tệ kèm mã tiền: 1.234,5 USD */
@@ -151,10 +151,12 @@ async function Invoices({ accounts, sp, canConvert }: { accounts: ArAccount[]; s
 
 async function Receipts({ accounts, sp, props }: { accounts: ArAccount[]; sp: SP; props: Property[] }) {
   const agentId = sp.agentId && accounts.some((a) => a.id === sp.agentId) ? sp.agentId : undefined;
-  const [receipts, open] = await Promise.all([
+  const [receipts, open, unlinked] = await Promise.all([
     api<ArReceiptRow[]>(`/ar/receipts${agentId ? `?agentId=${agentId}` : ''}`),
     agentId ? api<ArInvoiceRow[]>(`/ar/invoices?agentId=${agentId}&status=OPEN`) : Promise.resolve([] as ArInvoiceRow[]),
+    api<ArUnlinkedReceipt[]>('/ar/unlinked-receipts'),
   ]);
+  const day = today();
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
       <div className="space-y-3">
@@ -168,26 +170,40 @@ async function Receipts({ accounts, sp, props }: { accounts: ArAccount[]; sp: SP
           </label>
         </FilterForm>
         {!agentId && <p className="text-sm text-muted-foreground">Chọn một đối tác để cấn trừ phiếu thu vào hoá đơn còn nợ.</p>}
+        {unlinked.length > 0 && (
+          <section className="space-y-2 rounded-xl border border-warning/40 bg-warning/5 p-4" aria-label="Khoản thu ghi ở Kế toán chưa gắn phiếu thu">
+            <h2 className="text-sm font-semibold">Khoản thu ghi ở Kế toán chưa gắn phiếu thu: {unlinked.length} khoản, <Money value={unlinked.reduce((a, x) => a + BigInt(x.amount), 0n).toString()} /></h2>
+            <p className="text-sm text-muted-foreground">Các khoản này đã ghi giảm phải thu (Có 131) trên sổ cái nhưng chưa cấn hoá đơn công nợ nào, nên hoá đơn vẫn tính là còn nợ ở hạn mức, nhắc nợ và sao kê. Bấm Nhận thành phiếu thu ở từng khoản để cấn hoá đơn. Phần mềm không tự nhận khoản nào.</p>
+            <AdoptReceiptList rows={unlinked.map((x) => ({ glEntryId: x.glEntryId, voucherNo: x.voucherNo, date: x.date, propertyId: x.propertyId, method: x.method, amount: x.amount, description: x.description, createdBy: x.createdBy, agent: x.agent.name }))} />
+          </section>
+        )}
         {receipts.length === 0 ? <EmptyState title="Chưa có phiếu thu công nợ" /> : (
           <ul className="space-y-3">
             {receipts.map((r) => (
               <li key={r.id} className="space-y-2 rounded-xl border bg-card p-4 text-sm">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="font-medium"><span className="tabular-nums">{r.receiptNo}</span> · {r.agent.name}</span>
+                  <span className="font-medium"><span className="tabular-nums">{r.receiptNo}</span> · {r.agent.name}{r.cancelled && <Badge variant="destructive" className="ml-2 align-middle">Đã huỷ</Badge>}</span>
                   <span className="tabular-nums">{dmy(r.date)} · {r.method === 'CASH' ? 'Tiền mặt' : 'Ngân hàng'} · <Money value={r.amount} />{r.currency !== 'VND' && <> ({fx(r.foreignAmount, r.currency)} × {Number(r.settledFxRate).toLocaleString('vi-VN')})</>}</span>
                 </div>
                 {r.description && <p className="text-muted-foreground">{r.description}</p>}
+                {r.cancelled && <p className="text-xs text-muted-foreground">Chứng từ đảo <span className="tabular-nums">{r.cancelled.voucherNo}</span> ngày {dmy(r.cancelled.date)}{r.cancelled.by ? `, ${r.cancelled.by} lập` : ''}. Tiền của phiếu không còn tính vào công nợ của đối tác.</p>}
+                {r.needsUnapply && (
+                  <Alert variant="warning" title="Chứng từ của phiếu này đã bị đảo ở Kế toán nhưng hoá đơn vẫn ghi đã thu">
+                    Sổ cái đã ghi nợ lại cho đối tác, còn hoá đơn bên dưới vẫn tính là đã thu. Gỡ cấn trừ để hoá đơn mở lại, hạn mức và nhắc nợ tính đúng.
+                    <div className="mt-1"><CancelReceiptButton id={r.id} receiptNo={r.receiptNo} receiptDate={r.date.slice(0, 10)} today={day} allocations={r.allocations.filter((a) => !a.unappliedAt).length} finishOnly /></div>
+                  </Alert>
+                )}
                 {r.allocations.length > 0 && (
                   <ul className="divide-y rounded-md border">
                     {r.allocations.map((a) => (
                       <li key={a.id} className={cn('flex items-center justify-between gap-2 px-3 py-1.5', a.unappliedAt && 'text-muted-foreground line-through')}>
                         <span>Cấn trừ {a.invoice.invoiceNo}{a.foreignAmount && <span className="text-muted-foreground"> · {fx(a.foreignAmount, r.currency)}</span>}{a.fxDiff !== '0' && <span className={cn('ml-1 text-xs', a.fxDiff.startsWith('-') ? 'text-destructive' : 'text-success')}>{a.fxDiff.startsWith('-') ? 'lỗ' : 'lãi'} tỷ giá <Money value={a.fxDiff.replace('-', '')} /></span>}</span>
-                        <span className="flex items-center gap-3"><Money value={a.receiptAmount ?? a.amount} />{!a.unappliedAt && <UnapplyButton id={a.id} />}</span>
+                        <span className="flex items-center gap-3"><Money value={a.receiptAmount ?? a.amount} />{!a.unappliedAt && !r.cancelled && <UnapplyButton id={a.id} />}</span>
                       </li>
                     ))}
                   </ul>
                 )}
-                <div className="flex justify-between text-xs text-muted-foreground"><span>Đã cấn trừ <Money value={r.applied} /></span><span>Chưa cấn trừ <Money value={r.unapplied} />{r.currency !== 'VND' && <> ({fx(r.foreignUnapplied, r.currency)})</>}</span></div>
+                {!r.cancelled && <div className="flex justify-between text-xs text-muted-foreground"><span>Đã cấn trừ <Money value={r.applied} /></span><span>Chưa cấn trừ <Money value={r.unapplied} />{r.currency !== 'VND' && <> ({fx(r.foreignUnapplied, r.currency)})</>}</span></div>}
                 {agentId && r.unapplied !== '0' && (() => {
                   const same = open.filter((i) => i.currency === r.currency);
                   if (!same.length) return r.currency !== 'VND' && open.length > 0 ? <p className={ui.empty}>Không có hoá đơn {r.currency} nào còn nợ để cấn trừ phiếu này.</p> : null;
@@ -195,6 +211,7 @@ async function Receipts({ accounts, sp, props }: { accounts: ArAccount[]; sp: SP
                     ? <ApplyForm receiptId={r.id} free={r.unapplied} invoices={same.map((i) => ({ id: i.id, label: `${i.invoiceNo} · ${i.guestName ?? ''} · còn ${Number(i.open).toLocaleString('vi-VN')}`, open: i.open }))} />
                     : <ApplyForm receiptId={r.id} currency={r.currency} free={r.foreignUnapplied ?? '0'} invoices={same.map((i) => ({ id: i.id, label: `${i.invoiceNo} · ${i.guestName ?? ''} · còn ${fx(i.foreignOpen, i.currency)}`, open: i.foreignOpen ?? '0' }))} />;
                 })()}
+                {!r.cancelled && <CancelReceiptButton id={r.id} receiptNo={r.receiptNo} receiptDate={r.date.slice(0, 10)} today={day} allocations={r.allocations.filter((a) => !a.unappliedAt).length} />}
               </li>
             ))}
           </ul>

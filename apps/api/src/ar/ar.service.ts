@@ -1,14 +1,16 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AgentKind, ArInvoiceStatus, FolioStatus, PaymentMethod, Prisma, ReservationStatus, Role } from '@lc/db';
 import { applyFx, creditLimitChangeCheck, currencyDp, foreignOf, fromDbDate, fromScaled, isArFxCurrency, toDbDate, toScaled, unrealizedFx, vndAt, type IsoDate } from '@lc/shared';
-import { AuthUser, can } from '../auth/auth.types';
+import { AuthUser, can, hasPerm } from '../auth/auth.types';
 import { LedgerService } from '../accounting/ledger.service';
 import { AuditService } from '../common/audit.service';
+import { assertMakerChecker } from '../common/maker-checker';
 import { FolioService } from '../folio/folio.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { agentOutstandingTx } from './ar-invoice';
 import { decStr, fxRateOnTx, requireFxRateTx, sumForeign } from './ar-fx';
-import type { AccountUpdateDto, AllocationLine, CompanyDto, FxConvertDto, InvoiceQuery, ReceiptDto, TransferDto } from './dto';
+import { cancelledReceiptsTx, unlinkedReceiptsTx } from './ar-receipt';
+import type { AccountUpdateDto, AdoptReceiptDto, AllocationLine, CancelReceiptDto, CompanyDto, FxConvertDto, InvoiceQuery, ReceiptDto, TransferDto } from './dto';
 import { econtractGuardOn, signedCreditMax } from '../common/econtract-guard';
 
 export const AR_ROLES: Role[] = [Role.ACCOUNTANT, Role.MANAGER];
@@ -46,7 +48,9 @@ export class ArService {
     const today = (asOf ?? new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)) as IsoDate;
     const agents = await this.prisma.salesAgent.findMany({ orderBy: { name: 'asc' } });
     const inv = await this.prisma.arInvoice.findMany({ where: { status: { not: ArInvoiceStatus.VOID } }, include: { allocations: { where: { unappliedAt: null }, select: { amount: true } } } });
-    const rec = await this.prisma.arReceipt.findMany({ include: { allocations: { where: { unappliedAt: null }, select: { amount: true, receiptAmount: true } } } });
+    // phiếu thu đã huỷ (chứng từ đã đảo) không còn là tiền thu chưa cấn trừ
+    const dead = await cancelledReceiptsTx(this.prisma as unknown as Tx);
+    const rec = (await this.prisma.arReceipt.findMany({ include: { allocations: { where: { unappliedAt: null }, select: { amount: true, receiptAmount: true } } } })).filter((r) => !dead.has(r.id));
     const sum = (xs: { amount: bigint }[]) => xs.reduce((a, x) => a + x.amount, 0n);
     return agents.map((a) => {
       const mine = inv.filter((i) => i.agentId === a.id).map((i) => ({ ...i, open: i.amount - sum(i.allocations) }));
@@ -123,18 +127,26 @@ export class ArService {
     });
   }
 
+  /**
+   * Phiếu thu kèm các dòng cấn trừ. `cancelled`: phiếu đã huỷ (chứng từ sổ cái đã đảo), không còn tiền để cấn.
+   * `needsUnapply`: chứng từ đã bị đảo ở màn Kế toán từ trước nhưng phiếu vẫn còn cấn hoá đơn, kế toán cần bấm hoàn tất huỷ.
+   */
   async receipts(agentId?: string) {
-    const rows = await this.prisma.arReceipt.findMany({
-      where: { agentId },
-      include: { agent: { select: { code: true, name: true } }, allocations: { include: { invoice: { select: { invoiceNo: true } } }, orderBy: { createdAt: 'asc' } } },
-      orderBy: [{ date: 'desc' }, { receiptNo: 'desc' }],
-      take: 1000,
-    });
+    const [rows, dead] = await Promise.all([
+      this.prisma.arReceipt.findMany({
+        where: { agentId },
+        include: { agent: { select: { code: true, name: true } }, allocations: { include: { invoice: { select: { invoiceNo: true } } }, orderBy: { createdAt: 'asc' } } },
+        orderBy: [{ date: 'desc' }, { receiptNo: 'desc' }],
+        take: 1000,
+      }),
+      cancelledReceiptsTx(this.prisma as unknown as Tx, { agentId }),
+    ]);
     return rows.map((r) => {
       const live = r.allocations.filter((a) => !a.unappliedAt);
       const applied = live.reduce((s, a) => s + usedVnd(a), 0n);
-      const foreignUnapplied = r.currency === 'VND' || r.foreignAmount === null ? null : decStr(new Prisma.Decimal(r.foreignAmount).minus(sumForeign(live)), currencyDp(r.currency));
-      return { ...r, applied, unapplied: r.amount - applied, foreignUnapplied };
+      const c = dead.get(r.id);
+      const foreignUnapplied = r.currency === 'VND' || r.foreignAmount === null ? null : c ? '0' : decStr(new Prisma.Decimal(r.foreignAmount).minus(sumForeign(live)), currencyDp(r.currency));
+      return { ...r, applied, unapplied: c ? 0n : r.amount - applied, foreignUnapplied, cancelled: c ? { voucherNo: c.voucherNo, date: c.date, by: c.by } : null, needsUnapply: !!c && live.length > 0 };
     });
   }
 
@@ -240,6 +252,9 @@ export class ArService {
     await tx.$queryRaw`SELECT id FROM ar_receipts WHERE id = ${receiptId}::uuid FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM ar_invoices WHERE id IN (${Prisma.join(ids.map((i) => Prisma.sql`${i}::uuid`))}) ORDER BY id FOR UPDATE`;
     const r = await tx.arReceipt.findUniqueOrThrow({ where: { id: receiptId }, include: { allocations: { where: { unappliedAt: null } }, agent: { select: { name: true } } } });
+    // đọc sau khi đã khoá phiếu: huỷ phiếu cũng khoá dòng này nên hai việc không chen nhau
+    const dead = await tx.glEntry.findUnique({ where: { reversalOfId: r.glEntryId }, select: { voucherNo: true } });
+    if (dead) throw new ConflictException(`Phiếu thu ${r.receiptNo} đã huỷ (chứng từ đảo ${dead.voucherNo}): không cấn trừ được`);
     const rFx = r.currency !== 'VND';
     const dp = currencyDp(r.currency);
     let free = r.amount - r.allocations.reduce((a, x) => a + usedVnd(x), 0n);
@@ -313,22 +328,109 @@ export class ArService {
 
   /** Huỷ cấn trừ: giữ dòng cũ (đánh dấu), hoá đơn mở lại; dòng ngoại tệ có chênh lệch tỷ giá thì ghi bút toán ngược. */
   async unapply(allocationId: string, u: AuthUser) {
-    const a = await this.prisma.arAllocation.findUnique({ where: { id: allocationId }, include: { receipt: { include: { agent: { select: { name: true } } } }, invoice: true } });
+    const a = await this.prisma.arAllocation.findUnique({ where: { id: allocationId }, select: { unappliedAt: true, receipt: { select: { propertyId: true } } } });
     if (!a) throw new NotFoundException('Không có dòng cấn trừ');
     this.assertBooks(u, a.receipt.propertyId);
     if (a.unappliedAt) throw new ConflictException('Dòng cấn trừ đã huỷ');
-    await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM ar_invoices WHERE id = ${a.invoiceId}::uuid FOR UPDATE`;
-      const n = await tx.arAllocation.updateMany({ where: { id: allocationId, unappliedAt: null }, data: { unappliedAt: new Date(), unappliedBy: u.username } });
-      if (!n.count) throw new ConflictException('Dòng cấn trừ đã huỷ');
-      if (a.fxDiff !== 0n) {
-        const e = await this.postFxTx(tx, { id: a.id, diff: a.fxDiff, receiptDate: vnToday(), propertyId: a.invoice.propertyId, agentId: a.receipt.agentId, agentName: a.receipt.agent.name, what: `${a.foreignAmount ? decStr(a.foreignAmount, 2) : ''} ${a.invoice.currency} hoá đơn ${a.invoice.invoiceNo}`, actor: u.username, reverse: true });
-        await tx.arAllocation.update({ where: { id: a.id }, data: { fxReversalGlEntryId: e.id } });
-      }
-      if (a.invoice.status === ArInvoiceStatus.PAID) await tx.arInvoice.update({ where: { id: a.invoiceId }, data: { status: ArInvoiceStatus.OPEN } });
-      await this.audit.log(tx, { actor: u.username, propertyId: a.receipt.propertyId ?? undefined, action: 'ar.unapply', entity: 'ar_allocation', entityId: allocationId, before: { invoice: a.invoice.invoiceNo, receipt: a.receipt.receiptNo, amount: a.amount, foreignAmount: a.foreignAmount, fxDiff: a.fxDiff } });
-    });
+    await this.prisma.$transaction((tx) => this.unapplyTx(tx, allocationId, u));
     return { ok: true };
+  }
+
+  /**
+   * Gỡ một dòng cấn trừ trong giao dịch của nơi gọi (huỷ cấn trừ, huỷ phiếu thu). Khoá hoá đơn trước khi đọc trạng thái.
+   * `fxDate`: ngày ghi bút toán ngược chênh lệch tỷ giá; huỷ phiếu thu truyền ngày hạch toán chứng từ đảo để hai bút toán cùng ngày.
+   */
+  private async unapplyTx(tx: Tx, allocationId: string, u: AuthUser, fxDate?: IsoDate) {
+    const head = await tx.arAllocation.findUniqueOrThrow({ where: { id: allocationId }, select: { invoiceId: true } });
+    await tx.$queryRaw`SELECT id FROM ar_invoices WHERE id = ${head.invoiceId}::uuid FOR UPDATE`;
+    const n = await tx.arAllocation.updateMany({ where: { id: allocationId, unappliedAt: null }, data: { unappliedAt: new Date(), unappliedBy: u.username } });
+    if (!n.count) throw new ConflictException('Dòng cấn trừ đã huỷ');
+    const a = await tx.arAllocation.findUniqueOrThrow({ where: { id: allocationId }, include: { receipt: { include: { agent: { select: { name: true } } } }, invoice: true } });
+    if (a.fxDiff !== 0n) {
+      const e = await this.postFxTx(tx, { id: a.id, diff: a.fxDiff, receiptDate: fxDate ?? vnToday(), propertyId: a.invoice.propertyId, agentId: a.receipt.agentId, agentName: a.receipt.agent.name, what: `${a.foreignAmount ? decStr(a.foreignAmount, 2) : ''} ${a.invoice.currency} hoá đơn ${a.invoice.invoiceNo}`, actor: u.username, reverse: true });
+      await tx.arAllocation.update({ where: { id: a.id }, data: { fxReversalGlEntryId: e.id } });
+    }
+    if (a.invoice.status === ArInvoiceStatus.PAID) await tx.arInvoice.update({ where: { id: a.invoiceId }, data: { status: ArInvoiceStatus.OPEN } });
+    await this.audit.log(tx, { actor: u.username, propertyId: a.receipt.propertyId ?? undefined, action: 'ar.unapply', entity: 'ar_allocation', entityId: allocationId, before: { invoice: a.invoice.invoiceNo, receipt: a.receipt.receiptNo, amount: a.amount, foreignAmount: a.foreignAmount, fxDiff: a.fxDiff } });
+  }
+
+  // ------------------------------------------------------------ huỷ phiếu thu, khoản thu ghi ở Kế toán theo cách cũ
+
+  /**
+   * Huỷ phiếu thu: gỡ mọi dòng cấn trừ còn hiệu lực (hoá đơn mở lại, nhắc nợ và hạn mức tính lại), rồi lập bút toán đảo
+   * chứng từ của phiếu. Đây là đường duy nhất để đảo chứng từ phiếu thu (màn Kế toán từ chối), nên giữ nguyên hai chốt
+   * của việc đảo chứng từ sổ cái: cần quyền Đảo chứng từ (GL.REVERSE) ngoài quyền Thu công nợ, và người lập phiếu không tự huỷ.
+   * Chứng từ đã bị đảo ở màn Kế toán từ trước (dữ liệu cũ) thì chỉ gỡ cấn trừ, không đảo lần hai: quyền Thu công nợ là đủ.
+   */
+  async cancelReceipt(receiptId: string, dto: CancelReceiptDto, u: AuthUser) {
+    const r = await this.prisma.arReceipt.findUnique({ where: { id: receiptId } });
+    if (!r) throw new NotFoundException('Không có phiếu thu');
+    this.assertBooks(u, r.propertyId);
+    const entry = await this.prisma.glEntry.findUnique({ where: { id: r.glEntryId }, select: { createdBy: true, reversedBy: { select: { id: true } } } });
+    if (!entry) throw new ConflictException(`Phiếu thu ${r.receiptNo} không còn chứng từ sổ cái: báo quản trị hệ thống`);
+    const reason = dto.reason.trim();
+    if (reason.length < 5) throw new BadRequestException('Lý do huỷ phiếu thu cần ít nhất 5 ký tự');
+    if (!entry.reversedBy) {
+      // Huỷ phiếu thu ghi bút toán đảo trên sổ cái: giữ đúng hai chốt của việc đảo chứng từ ở màn Kế toán
+      // (quyền Đảo chứng từ, và người lập không tự đảo), để không ai có thêm quyền đảo sổ so với trước.
+      if (!hasPerm(u, 'GL.REVERSE', r.propertyId)) throw new ForbiddenException(`Huỷ phiếu thu ${r.receiptNo} sẽ ghi bút toán đảo trên sổ cái nên cần thêm quyền Đảo chứng từ: nhờ kế toán tổng hợp hoặc kế toán trưởng huỷ.`);
+      if (dto.postingDate < fromDbDate(r.date)) throw new BadRequestException('Ngày huỷ không trước ngày thu của phiếu');
+      assertMakerChecker([entry.createdBy], u.username, 'GL_ENTRY_REVERSE', `phiếu thu ${r.receiptNo} do tài khoản này lập, cần một người khác có quyền Thu công nợ và Đảo chứng từ huỷ.`);
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM ar_receipts WHERE id = ${receiptId}::uuid FOR UPDATE`;
+      const live = await tx.arAllocation.findMany({ where: { receiptId, unappliedAt: null }, select: { id: true, amount: true, invoice: { select: { invoiceNo: true } } }, orderBy: { invoiceId: 'asc' } });
+      const done = await tx.glEntry.findUnique({ where: { reversalOfId: r.glEntryId }, select: { voucherNo: true } });
+      if (done && !live.length) throw new ConflictException(`Phiếu thu ${r.receiptNo} đã huỷ (chứng từ đảo ${done.voucherNo})`);
+      for (const a of live) await this.unapplyTx(tx, a.id, u, done ? undefined : (dto.postingDate as IsoDate));
+      const rev = done ?? (await this.ledger.reverseTx(tx, r.glEntryId, dto.postingDate as IsoDate, `huỷ phiếu thu ${r.receiptNo}: ${reason}`, u.username));
+      await this.audit.log(tx, {
+        actor: u.username, propertyId: r.propertyId ?? undefined, action: 'ar.receipt_cancel', entity: 'ar_receipt', entityId: r.id, sensitive: true,
+        before: { receiptNo: r.receiptNo, amount: r.amount, allocations: live.map((a) => ({ invoice: a.invoice.invoiceNo, amount: a.amount })) },
+        after: { reversal: rev.voucherNo, reason, postingDate: done ? null : dto.postingDate, alreadyReversedInLedger: !!done, maker: entry.createdBy, checker: u.username },
+      });
+    });
+    return (await this.receipts(r.agentId)).find((x) => x.id === receiptId)!;
+  }
+
+  /** Khoản thu đối tác ghi ở màn Kế toán theo cách cũ, chưa có phiếu thu công nợ (xem unlinkedReceiptsTx). */
+  async unlinkedReceipts() {
+    const rows = await unlinkedReceiptsTx(this.prisma as unknown as Tx);
+    if (!rows.length) return [];
+    const agents = await this.prisma.salesAgent.findMany({ where: { id: { in: [...new Set(rows.map((x) => x.agentId))] } }, select: { id: true, code: true, name: true } });
+    const by = new Map(agents.map((a) => [a.id, a]));
+    return rows.filter((x) => by.has(x.agentId)).map((x) => ({ ...x, agent: by.get(x.agentId)! }));
+  }
+
+  /**
+   * Nhận một khoản thu cũ thành phiếu thu công nợ: tạo phiếu thu gắn với đúng chứng từ đã ghi (cùng số, ngày, số tiền),
+   * không ghi thêm bút toán nào nên sổ cái giữ nguyên. Kế toán bấm từng khoản; phần mềm không tự nhận.
+   */
+  async adoptReceipt(dto: AdoptReceiptDto, u: AuthUser) {
+    const [row] = await unlinkedReceiptsTx(this.prisma as unknown as Tx, dto.glEntryId);
+    if (!row) throw new ConflictException('Chứng từ này không phải khoản thu đối tác chưa gắn phiếu thu: đã nhận, đã đảo, hoặc không phải khoản thu công nợ ghi ở màn Kế toán');
+    this.assertBooks(u, row.propertyId);
+    const agent = await this.prisma.salesAgent.findUnique({ where: { id: row.agentId }, select: { name: true } });
+    if (!agent) throw new BadRequestException('Không có đối tác của chứng từ này');
+    const id = await this.prisma
+      .$transaction(async (tx) => {
+        // khoá chứng từ gốc rồi kiểm lại: việc đảo chứng từ này ở màn Kế toán (thêm dòng trỏ về nó) phải chờ, không chen vào giữa
+        await tx.$queryRaw`SELECT id FROM gl_entries WHERE id = ${row.glEntryId}::uuid FOR UPDATE`;
+        if (!(await unlinkedReceiptsTx(tx, row.glEntryId)).length) throw new ConflictException(`Chứng từ ${row.voucherNo} vừa được nhận thành phiếu thu hoặc vừa bị đảo`);
+        const r = await tx.arReceipt.create({
+          data: { receiptNo: row.voucherNo, agentId: row.agentId, propertyId: row.propertyId, date: toDbDate(row.date), method: row.method, amount: row.amount, glEntryId: row.glEntryId, description: row.description, createdBy: row.createdBy, currency: 'VND' },
+        });
+        await this.audit.log(tx, { actor: u.username, propertyId: row.propertyId ?? undefined, action: 'ar.receipt_adopt', entity: 'ar_receipt', entityId: r.id, sensitive: true, after: { receiptNo: r.receiptNo, agent: agent.name, amount: row.amount, glEntryId: row.glEntryId, recordedBy: row.createdBy, autoApply: !!dto.autoApply } });
+        const lines = dto.autoApply ? await this.oldestFirst(tx, row.agentId, row.amount, null) : [];
+        if (lines.length) await this.applyTx(tx, r.id, lines, u);
+        return r.id;
+      })
+      .catch((e: unknown) => {
+        // glEntryId, receiptNo là khoá duy nhất: hai người cùng bấm nhận thì người sau bị từ chối
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new ConflictException(`Chứng từ ${row.voucherNo} vừa được nhận thành phiếu thu`);
+        throw e;
+      });
+    return (await this.receipts(row.agentId)).find((x) => x.id === id)!;
   }
 
   // ------------------------------------------------------------ Phase 141: hoá đơn ngoại tệ, đánh giá lại
@@ -368,7 +470,10 @@ export class ArService {
       this.prisma.arInvoice.findMany({ where: { currency: { not: 'VND' }, status: ArInvoiceStatus.OPEN, issueDate: { lte: toDbDate(date) } }, include: { agent: { select: { code: true, name: true } }, allocations: { where: { unappliedAt: null } } }, orderBy: [{ currency: 'asc' }, { issueDate: 'asc' }] }),
       this.prisma.arReceipt.findMany({ where: { currency: { not: 'VND' }, date: { lte: toDbDate(date) } }, include: { agent: { select: { code: true, name: true } }, allocations: { where: { unappliedAt: null } } }, orderBy: [{ currency: 'asc' }, { date: 'asc' }] }),
     ]);
-    const currencies = [...new Set([...inv.map((i) => i.currency), ...rec.map((r) => r.currency)])].sort();
+    // phiếu thu đã huỷ tính đến ngày đánh giá (bút toán đảo ghi từ ngày đó trở về trước) không còn số dư trên 131
+    const dead = rec.length ? await cancelledReceiptsTx(this.prisma as unknown as Tx) : new Map<string, { date: IsoDate }>();
+    const liveRec = rec.filter((r) => !(dead.has(r.id) && dead.get(r.id)!.date <= date));
+    const currencies = [...new Set([...inv.map((i) => i.currency), ...liveRec.map((r) => r.currency)])].sort();
     const rates: Record<string, { rate: string; date: IsoDate } | null> = {};
     await this.prisma.$transaction(async (tx) => {
       for (const c of currencies) rates[c] = await fxRateOnTx(tx, c, date);
@@ -383,7 +488,7 @@ export class ArService {
       const diff = cr ? unrealizedFx(openForeign, openVnd, cr, i.currency) : null;
       rows.push({ kind: 'INVOICE', id: i.id, no: i.invoiceNo, agent: i.agent.name, propertyId: i.propertyId, date: fromDbDate(i.issueDate), currency: i.currency, bookRate: decStr(i.invoicedFxRate!, 4), openForeign, openVnd, closingRate: cr, revaluedVnd: diff === null ? null : openVnd + diff, diff });
     }
-    for (const r of rec) {
+    for (const r of liveRec) {
       const dp = currencyDp(r.currency);
       const openForeign = decStr(new Prisma.Decimal(r.foreignAmount!).minus(sumForeign(r.allocations)), dp);
       const openVnd = r.amount - r.allocations.reduce((a, x) => a + usedVnd(x), 0n);
@@ -420,12 +525,20 @@ export class ArService {
       this.prisma.glLine.aggregate({ where: { ...fxWhere, postingDate: { lt: toDbDate(from) } }, _sum: { debit: true, credit: true } }),
       this.prisma.glLine.findMany({ where: { ...fxWhere, postingDate: { gte: toDbDate(from), lte: toDbDate(to) } }, include: { entry: { select: { voucherNo: true } } }, orderBy: { postingDate: 'asc' } }),
     ]);
-    const opening = (invBefore._sum.amount ?? 0n) - (recBefore._sum.amount ?? 0n) + (fxBefore._sum.debit ?? 0n) - (fxBefore._sum.credit ?? 0n);
+    // Phiếu thu đã huỷ vẫn nằm trong sao kê ở ngày thu, kèm một dòng "Huỷ phiếu thu" ở ngày ghi bút toán đảo: số dư từng ngày
+    // khớp sổ cái 131 của đối tác (chứng từ thu và chứng từ đảo đều còn trên sổ).
+    const cancels = [...(await cancelledReceiptsTx(this.prisma as unknown as Tx, { agentId })).values()];
+    const cancelledBefore = cancels.filter((c) => c.date < from).reduce((a, c) => a + c.amount, 0n);
+    const opening = (invBefore._sum.amount ?? 0n) - (recBefore._sum.amount ?? 0n) + cancelledBefore + (fxBefore._sum.debit ?? 0n) - (fxBefore._sum.credit ?? 0n);
     const rows = [
-      ...inv.map((i) => ({ date: fromDbDate(i.issueDate), no: i.invoiceNo, description: `${i.guestName ?? ''} (${i.propertyId})${i.currency !== 'VND' && i.foreignAmount ? ` ${decStr(i.foreignAmount, currencyDp(i.currency))} ${i.currency} × ${decStr(i.invoicedFxRate!, 4)}` : ''}`.trim(), dueDate: fromDbDate(i.dueDate), debit: i.amount, credit: 0n })),
-      ...rec.map((r) => ({ date: fromDbDate(r.date), no: r.receiptNo, description: r.description ?? 'Thu tiền', dueDate: null as string | null, debit: 0n, credit: r.amount })),
-      ...fx.map((l) => ({ date: fromDbDate(l.postingDate), no: l.entry.voucherNo, description: l.description ?? 'Chênh lệch tỷ giá', dueDate: null as string | null, debit: l.debit, credit: l.credit })),
-    ].sort((a, b) => a.date.localeCompare(b.date) || (a.debit > 0n ? -1 : 1));
+      ...inv.map((i) => ({ ord: 0, date: fromDbDate(i.issueDate), no: i.invoiceNo, description: `${i.guestName ?? ''} (${i.propertyId})${i.currency !== 'VND' && i.foreignAmount ? ` ${decStr(i.foreignAmount, currencyDp(i.currency))} ${i.currency} × ${decStr(i.invoicedFxRate!, 4)}` : ''}`.trim(), dueDate: fromDbDate(i.dueDate) as string | null, debit: i.amount, credit: 0n })),
+      ...rec.map((r) => ({ ord: 0, date: fromDbDate(r.date), no: r.receiptNo, description: r.description ?? 'Thu tiền', dueDate: null as string | null, debit: 0n, credit: r.amount })),
+      ...fx.map((l) => ({ ord: 0, date: fromDbDate(l.postingDate), no: l.entry.voucherNo, description: l.description ?? 'Chênh lệch tỷ giá', dueDate: null as string | null, debit: l.debit, credit: l.credit })),
+      ...cancels.filter((c) => c.date >= from && c.date <= to).map((c) => ({ ord: 1, date: c.date as string, no: c.voucherNo, description: `Huỷ phiếu thu ${c.receiptNo}`, dueDate: null as string | null, debit: c.amount, credit: 0n })),
+    ]
+      // dòng huỷ đứng sau các dòng khác cùng ngày (sau chính phiếu thu nó huỷ)
+      .sort((a, b) => a.date.localeCompare(b.date) || a.ord - b.ord || (a.debit > 0n ? -1 : 1))
+      .map(({ ord: _ord, ...r }) => r);
     let bal = opening;
     const lines = rows.map((r) => ({ ...r, balance: (bal += r.debit - r.credit) }));
     return {
