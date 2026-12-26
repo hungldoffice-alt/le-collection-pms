@@ -56,7 +56,10 @@ export async function quoteFee(tx: Tx, reservationId: string, kind: FeeKind, bus
 
 /**
  * Ghi phí huỷ / không đến vào folio đầu của đặt phòng. Thu thấp hơn chính sách (kể cả miễn) cần quyền FO.FEE.WAIVE.
- * feeAmount undefined = không thu (giữ cách làm cũ cho API cũ).
+ * Chính sách chủ dự án duyệt 26/12/2026 (QĐ-04): thiếu feeAmount KHÔNG còn nghĩa là miễn phí. Chính sách có phí mà yêu cầu
+ * không gửi số phí thì từ chối, kèm số phí theo chính sách; chỉ khi chính sách không phát sinh phí (huỷ trong hạn miễn phí)
+ * thì thiếu feeAmount mới đi qua và không ghi gì. Trước đó, bỏ trống trường này là cách huỷ muộn không mất phí mà không cần quyền.
+ * Kiểm toán đêm đánh "không đến" hàng loạt tự quyết có gọi hàm này hay không, quy tắc của nó không đổi.
  */
 export async function chargeFee(
   tx: Tx,
@@ -64,9 +67,12 @@ export async function chargeFee(
   a: { reservationId: string; code: string; property: Property; kind: FeeKind; feeAmount?: string; user?: AuthUser; actor?: string; forceMajeureEventId?: string; reason?: string },
 ) {
   if (a.feeAmount === undefined && a.forceMajeureEventId) throw new BadRequestException('Miễn phí theo bất khả kháng: nhập số phí thu (0 = miễn toàn bộ)');
-  if (a.feeAmount === undefined) return null;
   const bd = fromDbDate(a.property.businessDate);
   const q = await quoteFee(tx, a.reservationId, a.kind, bd);
+  if (a.feeAmount === undefined) {
+    if (q.amount === 0n) return null;
+    throw new BadRequestException(missingFeeMessage(q));
+  }
   const fee = BigInt(a.feeAmount);
   // Phase 65: trong sự kiện bất khả kháng đang hiệu lực (theo ngày kinh doanh hoặc ngày đến), lễ tân có FO.FM.ACTION được
   // miễn / giảm phí mà không cần FO.FEE.WAIVE; phần miễn ghi force_majeure_actions để báo cáo tách khỏi giảm giá thường.
@@ -92,4 +98,10 @@ export async function chargeFee(
     actor: a.actor,
   });
   return { ...q, charged: fee };
+}
+
+/** Câu báo khi yêu cầu huỷ / không đến thiếu số phí mà chính sách có phí: nêu số phí, lý do và việc cần làm. */
+export function missingFeeMessage(q: FeeQuote) {
+  const what = q.kind === 'CANCEL' ? 'Chưa huỷ được' : 'Chưa đánh dấu không đến được';
+  return `${what}: chính sách thu ${q.amount.toLocaleString('vi-VN')} ₫ (${q.policy}) nhưng yêu cầu chưa ghi số phí thu. Nhập số phí thu rồi làm lại; thu thấp hơn chính sách cần người có quyền miễn giảm.`;
 }

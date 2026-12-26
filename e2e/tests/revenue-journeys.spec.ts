@@ -57,7 +57,7 @@ test.describe.serial('Luồng doanh thu chính', () => {
     expect([a.status(), b.status()].sort()).toEqual([201, 409]);
     // dọn: huỷ đặt phòng thử để không vướng khi chốt ngày
     const won = await json(a.status() === 201 ? a : b);
-    await json(await api.post(`reservations/${won.id}/cancel`, { data: { reason: 'Đặt phòng thử của kiểm thử đầu cuối' } }), 201);
+    await json(await api.post(`reservations/${won.id}/cancel`, { data: { reason: 'Đặt phòng thử của kiểm thử đầu cuối', feeAmount: '0' } }), 201);
   });
 
   test('2. Ghi giấy tờ khách rồi nhận phòng: phòng chuyển từ trống sạch sang có khách', async ({ page, api }) => {
