@@ -1,11 +1,10 @@
 'use client';
 import { GuardButton } from '@/components/pms/guard-button';
 import { DateInput } from '@/components/pms/date-input';
-import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { vnd, type LedgerAccountRow, type Property, type Supplier } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { attachNonCashRef, cancelPurchaseInvoice, createPurchaseInvoice, createSupplier, settle, updateSupplier } from './actions';
+import { attachNonCashRef, cancelPurchaseInvoice, createPurchaseInvoice, createSupplier, updateSupplier } from './actions';
 import { ui } from '@/lib/ui';
 import { useConfirm } from '@/components/pms/confirm';
 
@@ -34,43 +33,6 @@ function useAct() {
     });
   const note = (msg || err) && <p className={cn('text-xs', err ? 'text-destructive' : 'text-success')}>{err || msg}</p>;
   return { act, pending, note };
-}
-
-/**
- * Trả tiền nhà cung cấp (giảm phải trả 331).
- * Thu tiền đối tác không ghi ở đây nữa: lập phiếu thu ở Công nợ phải thu để hoá đơn công nợ được cấn trừ (máy chủ cũng từ chối).
- */
-export function SettlementForm({ suppliers, props, chainWide, defaultProperty }: { suppliers: Supplier[]; props: Property[]; chainWide: boolean; defaultProperty: string }) {
-  const [f, setF] = useState({ partnerId: '', method: 'BANK', amount: '', postingDate: today(), propertyId: defaultProperty, description: '', nonCashPaymentRef: '' });
-  const { act, pending, note } = useAct();
-  return (
-    <div className="space-y-3">
-      <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
-        <div className="font-medium">Trả nhà cung cấp</div>
-        <select aria-label="Nhà cung cấp" className={input} value={f.partnerId} onChange={(e) => setF({ ...f, partnerId: e.target.value })}>
-          <option value="">Chọn nhà cung cấp</option>
-          {suppliers.filter((x) => x.isActive).map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}
-        </select>
-        <div className="grid grid-cols-2 gap-2 text-xs">
-          <label>Hình thức<select className={input} value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })}><option value="BANK">Chuyển khoản (112)</option><option value="CASH">Tiền mặt (111)</option></select></label>
-          <label>Số tiền<input className={input} inputMode="numeric" value={f.amount} onChange={(e) => setF({ ...f, amount: digits(e.target.value) })} /></label>
-          <label>Ngày hạch toán<DateInput className={input} value={f.postingDate} onChange={(e) => setF({ ...f, postingDate: e.target.value })} /></label>
-          <label>Cơ sở<select className={input} value={f.propertyId} onChange={(e) => setF({ ...f, propertyId: e.target.value })}>{chainWide && <option value="">Văn phòng công ty</option>}{props.map((p) => <option key={p.id} value={p.id}>{p.id}</option>)}</select></label>
-        </div>
-        {f.method === 'BANK' && <input className={input} placeholder="Số chứng từ chuyển khoản (bắt buộc với hoá đơn từ 5 triệu)" aria-label="Số chứng từ chuyển khoản (bắt buộc với hoá đơn từ 5 triệu)" value={f.nonCashPaymentRef} onChange={(e) => setF({ ...f, nonCashPaymentRef: e.target.value })} />}
-        {f.method === 'CASH' && Number(f.amount) >= 5_000_000 && <p className="text-xs text-warning">Hoá đơn từ 5 triệu trả tiền mặt không được khấu trừ thuế GTGT đầu vào và không tính chi phí được trừ.</p>}
-        <input className={input} placeholder="Diễn giải (tuỳ chọn)" aria-label="Diễn giải (tuỳ chọn)" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
-        {f.amount && <p className="text-xs text-muted-foreground">Nợ 331 / Có {f.method === 'CASH' ? '1111' : '1121'}: {vnd(f.amount)} đ</p>}
-        <GuardButton disabled={pending} missing={[!f.partnerId && 'nhà cung cấp', !f.amount && 'số tiền']} className={primary} onClick={() => act(() => settle({ ...f, partnerType: 'SUPPLIER', propertyId: f.propertyId || undefined, description: f.description || undefined, nonCashPaymentRef: f.method === 'BANK' && f.nonCashPaymentRef.trim() ? f.nonCashPaymentRef.trim() : undefined }), (d) => `Đã lập ${d.voucherNo}`, () => setF({ ...f, amount: '', description: '', nonCashPaymentRef: '' }))}>Ghi sổ</GuardButton>
-        {note}
-      </div>
-      <div className="rounded-lg border border-border p-3 text-sm">
-        <div className="font-medium">Thu tiền đối tác</div>
-        <p className="mt-1 text-xs text-muted-foreground">Không ghi ở khung này nữa. Lập phiếu thu ở Công nợ phải thu để tiền được cấn vào hoá đơn công nợ: hạn mức, nhắc nợ và sao kê của đối tác mới tính đúng.</p>
-        <Link href="/ar?tab=receipts" className={cn(ui.link, '-ml-2')}>Lập phiếu thu ở Công nợ phải thu</Link>
-      </div>
-    </div>
-  );
 }
 
 export function PurchaseInvoiceForm({ suppliers, accounts, props, defaultProperty }: { suppliers: Supplier[]; accounts: LedgerAccountRow[]; props: Property[]; defaultProperty: string }) {

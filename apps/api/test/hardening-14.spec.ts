@@ -76,7 +76,7 @@ describe('Gia cố đợt 14', () => {
     // công nợ 138.000 + 80.000; hoá đơn lệch 138.000 bị giữ: chỉ trả được 80.000
     expect((await pay('100000').expect(409)).body.message).toMatch(/lệch đối chiếu chưa được duyệt.*: chỉ trả được tối đa 80000/);
     expect((await pay('50000', [inv.id]).expect(409)).body.message).toMatch(/chờ quản lý duyệt chênh lệch/);
-    await pay('80000').expect(201);
+    const part = (await pay('80000').expect(201)).body as { id: string };
 
     const q = (await a.get(`/api/accounting/purchase-invoices/match?propertyId=${L}`).expect(200)).body;
     expect(q.map((i: { id: string }) => i.id)).toEqual([inv.id]);
@@ -86,6 +86,10 @@ describe('Gia cố đợt 14', () => {
     expect(ok).toMatchObject({ matchStatus: 'VARIANCE_APPROVED', varianceApprovedBy: 'h14.mg', readyForPayment: true });
     expect((await ctx.prisma.auditLog.findFirstOrThrow({ where: { action: 'purchase_invoice.variance_approve', entityId: inv.id } })).sensitive).toBe(true);
     await mg.post(`/api/accounting/purchase-invoices/${inv.id}/approve-variance`).send({ reason: 'Duyệt lần hai cho chắc' }).expect(409);
+    // 80.000 ở trên trả không chọn hoá đơn: sổ cái cho thấy có tiền đã trả chưa gắn hoá đơn nên trả theo hoá đơn bị hỏi lại (dấu hiệu
+    // trả trùng). Ghi nhận hoá đơn 1402 đã trả bằng khoản đó, rồi trả hoá đơn vừa được duyệt chênh lệch.
+    expect((await pay('138000', [inv.id]).expect(409)).body).toMatchObject({ code: 'SUPPLIER_HAS_UNLINKED_PAYMENT', unlinked: '80000' });
+    await a.post(`/api/accounting/settlements/${part.id}/attach-invoices`).send({ purchaseInvoiceIds: [inv2.id] }).expect(201);
     await pay('138000', [inv.id]).expect(201);
     // CSDL: duyệt chênh lệch phải có người duyệt và lý do
     await expect(ctx.prisma.purchaseInvoice.update({ where: { id: inv2.id }, data: { matchStatus: 'VARIANCE_APPROVED' } })).rejects.toThrow(/purchase_invoices_variance_approval_chk|23514|check constraint/);

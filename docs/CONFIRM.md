@@ -28,6 +28,9 @@ Nguồn duy nhất: `packages/shared/src/confirm.ts` (`CONFIRM_RULES`). Giao di�
 - `fnb.kitchen_clear`: Dọn phiếu bếp cũ của hoá đơn đã thanh toán
 - `fnb.breakfast_uncheck`: Bỏ lượt ăn sáng đã soát
 - `ap.supplier_toggle`: Ngừng dùng, dùng lại nhà cung cấp
+- `ap.settle`: Trả nhà cung cấp theo hoá đơn đã chọn
+- `ap.settle_unlinked`: Trả nhà cung cấp, không gắn hoá đơn
+- `ap.settle_attach`: Ghi nhận hoá đơn đã trả bằng khoản chi đã ghi từ trước
 - `sys.room_toggle`: Ngừng dùng, dùng lại phòng
 - `sys.room_type_house_use`: Chuyển loại phòng sang Nội bộ hoặc mở bán lại
 - `sys.user_unlock`: Mở khoá tài khoản

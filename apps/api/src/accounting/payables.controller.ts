@@ -6,7 +6,7 @@ import { ExportService } from '../common/export.service';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
 import { AccountingService, BOOK_ROLES } from './accounting.service';
-import { AgingQuery, ApproveVarianceDto, CancelInvoiceDto, MatchQuery, InvoiceQuery, PartnerLedgerQuery, PartnerQuery, PurchaseInvoiceDto, NonCashRefDto, SettlementDto, SupplierDto, UpdateSupplierDto } from './dto';
+import { AgingQuery, ApproveVarianceDto, AttachInvoicesDto, CancelInvoiceDto, MatchQuery, InvoiceQuery, PartnerLedgerQuery, PartnerQuery, PurchaseInvoiceDto, NonCashRefDto, SettlementDto, SupplierDto, SupplierPayablesQuery, UpdateSupplierDto } from './dto';
 import { PayablesService } from './payables.service';
 
 
@@ -37,6 +37,13 @@ export class PayablesController {
   @Perm('AP.VENDOR')
   updateSupplier(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateSupplierDto, @CurrentUser() u: AuthUser) {
     return this.pay.updateSupplier(id, dto, u);
+  }
+
+  /** Khung Trả nhà cung cấp: số dư sổ cái, hoá đơn chưa trả để tích, chứng từ chi còn tiền chưa gắn hoá đơn */
+  @Allow(BOOK_ROLES, 'any')
+  @Get('suppliers/:id/payables')
+  supplierPayables(@Param('id', ParseUUIDPipe) id: string, @Query() q: SupplierPayablesQuery, @CurrentUser() u: AuthUser) {
+    return this.pay.supplierPayables(id, q.propertyId || undefined, u);
   }
 
   @Allow(BOOK_ROLES, 'any')
@@ -99,6 +106,14 @@ export class PayablesController {
   @Perm('AP.PAYMENT')
   settle(@Body() dto: SettlementDto, @CurrentUser() u: AuthUser) {
     return this.pay.settle(dto, u);
+  }
+
+  /** Gắn hoá đơn vào một chứng từ chi đã ghi từ trước của nhà cung cấp (trả trước, hoặc trả theo cách cũ không chỉ rõ hoá đơn) */
+  @Allow(BOOK_ROLES, 'any')
+  @Post('settlements/:entryId/attach-invoices')
+  @Perm('AP.PAYMENT')
+  attachInvoices(@Param('entryId', ParseUUIDPipe) entryId: string, @Body() dto: AttachInvoicesDto, @CurrentUser() u: AuthUser) {
+    return this.pay.attachInvoices(entryId, dto, u);
   }
 
   @Allow(BOOK_ROLES, 'any')

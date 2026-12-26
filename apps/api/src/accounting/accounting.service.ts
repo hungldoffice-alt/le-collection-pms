@@ -9,6 +9,7 @@ import { assertMakerChecker } from '../common/maker-checker';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAccountDto, ManualEntryDto } from './dto';
 import { LedgerService, type PostLine } from './ledger.service';
+import { lockPaymentTx, SRC_NONCASH_VAT, SRC_PURCHASE, unmarkPaidByEntryTx } from './purchase-payment';
 import { assertMonthNotInClosedYear } from './year-end';
 
 export const BOOK_ROLES = [Role.ACCOUNTANT, Role.MANAGER];
@@ -101,16 +102,28 @@ export class AccountingService {
     // Chênh lệch tỷ giá của một dòng cấn trừ cũng vậy: gỡ dòng cấn trừ thì phần mềm tự ghi bút toán ngược.
     if (o.source === 'AR_RECEIPT' || (await this.prisma.arReceipt.findUnique({ where: { glEntryId: id }, select: { id: true } }))) throw new ConflictException('Chứng từ phiếu thu công nợ: bấm Huỷ phiếu thu ở màn hình Công nợ phải thu, thẻ Thu tiền, cấn trừ, để hoá đơn đã cấn được mở lại');
     if (o.source === 'AR_FX') throw new ConflictException('Chứng từ chênh lệch tỷ giá khi cấn trừ công nợ: bấm Huỷ cấn trừ ở màn hình Công nợ phải thu, phần mềm tự ghi bút toán ngược');
+    // Chứng từ ghi sổ của một hoá đơn đầu vào còn hiệu lực: đảo ở đây thì hoá đơn vẫn còn hiệu lực (vẫn kê khai thuế, vẫn nằm trong
+    // danh sách chưa trả) và không huỷ được nữa, vì huỷ hoá đơn cũng đảo đúng chứng từ này. Chỉ đường sang nút huỷ ở phân hệ nguồn.
+    // Chứng từ tàu chạy của lô hàng ghép (kèm hoá đơn cước) chưa có đường huỷ riêng nên không chặn ở đây.
+    const pi = await this.prisma.purchaseInvoice.findFirst({ where: { glEntryId: id, status: 'POSTED' }, select: { serial: true, invoiceNo: true, stockDocId: true } });
+    if (pi?.stockDocId) throw new ConflictException(`Chứng từ của hoá đơn đầu vào ${pi.serial}/${pi.invoiceNo} ghi từ phiếu nhập kho: huỷ phiếu nhập ở phân hệ Kho để trả hàng và đảo bút toán`);
+    if (pi && o.source === SRC_PURCHASE) throw new ConflictException(`Chứng từ của hoá đơn đầu vào ${pi.serial}/${pi.invoiceNo}: bấm Huỷ ở dòng hoá đơn, màn hình Kế toán, thẻ Mua vào, hoá đơn được huỷ và bút toán được đảo theo`);
+    // Bút toán loại thuế khỏi khấu trừ đi theo việc trả tiền mặt một hoá đơn: đảo phiếu chi hoặc huỷ hoá đơn thì bút toán này được đảo theo
+    if (o.source === SRC_NONCASH_VAT) throw new ConflictException('Bút toán loại thuế GTGT khỏi khấu trừ của hoá đơn trả tiền mặt: đảo phiếu chi đã trả hoá đơn đó hoặc huỷ hoá đơn, bút toán này được đảo theo');
     // Kiểm soát hai người: người lập chứng từ không tự đảo chứng từ của mình
     assertMakerChecker([o.createdBy], u.username, 'GL_ENTRY_REVERSE', `chứng từ ${o.voucherNo} do tài khoản này lập, cần một người khác có quyền đảo thực hiện.`);
-    const rid = await this.prisma.$transaction(async (tx) => {
+    const res = await this.prisma.$transaction(async (tx) => {
+      // khoá chứng từ và các hoá đơn đang ghi trả bằng nó trước khi lấy số chứng từ đảo: cùng thứ tự khoá với đường trả, ghi nhận, huỷ hoá đơn
+      await lockPaymentTx(tx, id);
       const r = await this.ledger.reverseTx(tx, id, postingDate, reason, u.username);
       // kiểm lại sau khi đã ghi dòng đảo (dòng này giữ khoá trên chứng từ gốc): chứng từ vừa được nhận thành phiếu thu công nợ thì thôi đảo
       if (await tx.arReceipt.findUnique({ where: { glEntryId: id }, select: { id: true } })) throw new ConflictException('Chứng từ vừa được nhận thành phiếu thu công nợ: bấm Huỷ phiếu thu ở màn hình Công nợ phải thu');
-      await this.audit.log(tx, { actor: u.username, propertyId: o.propertyId ?? undefined, action: 'gl.entry.reverse', entity: 'gl_entry', entityId: id, after: { reversal: r.voucherNo, reason, maker: o.createdBy, checker: u.username } });
-      return r.id;
+      // phiếu chi đã ghi trả hoá đơn mua vào: các hoá đơn đó trở lại chưa trả, bút toán loại thuế (nếu có) được đảo theo
+      const reopened = await unmarkPaidByEntryTx(tx, this.ledger, this.audit, { id, voucherNo: o.voucherNo }, postingDate, u.username);
+      await this.audit.log(tx, { actor: u.username, propertyId: o.propertyId ?? undefined, action: 'gl.entry.reverse', entity: 'gl_entry', entityId: id, after: { reversal: r.voucherNo, reason, maker: o.createdBy, checker: u.username, reopenedInvoices: reopened.length ? reopened : undefined } });
+      return { id: r.id, reopened };
     });
-    return this.entry(rid);
+    return { ...(await this.entry(res.id)), reopenedInvoices: res.reopened };
   }
 
   async entry(id: string) {

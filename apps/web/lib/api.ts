@@ -412,7 +412,26 @@ export interface PeriodRow { month: string; status: 'OPEN' | 'CLOSED'; closedAt:
 // ---------------------------------------------------------------- công nợ, hoá đơn đầu vào
 type DrCr = { debit: string; credit: string };
 export interface Supplier { id: string; code: string; name: string; taxCode: string | null; address: string | null; phone: string | null; email: string | null; bankAccount: string | null; paymentTermDays: number; isActive: boolean }
-export interface PurchaseInvoiceRow { id: string; supplierId: string; propertyId: string; serial: string; invoiceNo: string; invoiceDate: string; postingDate: string; dueDate: string; description: string; expenseAccount: string; usaliDept: string | null; net: string; vatRateBp: number | null; vat: string; total: string; status: 'POSTED' | 'CANCELLED'; cancelReason: string | null; supplier: { code: string; name: string; taxCode: string | null }; matchStatus?: PurchaseMatchStatus; taxDeductibility?: 'NOT_REQUIRED' | 'PENDING_PAYMENT' | 'DEDUCTIBLE' | 'NON_DEDUCTIBLE_TAX_ADJUSTMENT'; nonCashPaymentRef?: string | null; paidMethod?: string | null }
+export interface PurchaseInvoiceRow { id: string; supplierId: string; propertyId: string; serial: string; invoiceNo: string; invoiceDate: string; postingDate: string; dueDate: string; description: string; expenseAccount: string; usaliDept: string | null; net: string; vatRateBp: number | null; vat: string; total: string; status: 'POSTED' | 'CANCELLED'; cancelReason: string | null; supplier: { code: string; name: string; taxCode: string | null }; matchStatus?: PurchaseMatchStatus; taxDeductibility?: 'NOT_REQUIRED' | 'PENDING_PAYMENT' | 'DEDUCTIBLE' | 'NON_DEDUCTIBLE_TAX_ADJUSTMENT'; nonCashPaymentRef?: string | null; paidMethod?: string | null; paidAt?: string | null; paidVoucherNo?: string | null; paidVoucherPropertyId?: string | null }
+/**
+ * Khung Trả nhà cung cấp: vị thế công nợ so với sổ cái, hoá đơn chưa trả để tích, chứng từ chi có thể đứng tên khi ghi nhận hoá đơn đã trả.
+ * unlinked = tổng hoá đơn chưa trả + tiền giữ lại của hoá đơn đã trả − số còn phải trả trên sổ cái: dương là có tiền đã trả chưa gắn hoá đơn.
+ */
+export interface SupplierPayables {
+  supplier: { id: string; code: string; name: string; bankAccount: string | null; paymentTermDays: number };
+  /** Số dư sổ cái, tổng hoá đơn chưa trả, công nợ không có hoá đơn: tính toàn công ty; null khi người xem chỉ có quyền ở một cơ sở */
+  ledgerBalance: string | null;
+  unpaidTotal: string | null;
+  retentionOnPaid: string | null;
+  unbilled: string | null;
+  /** Tiền đã trả (hoặc đã giảm nợ) chưa gắn hoá đơn nào, toàn công ty; không âm */
+  unlinked: string;
+  threshold: string;
+  /** Tổng số hoá đơn chưa trả theo cơ sở đang lọc; lớn hơn invoices.length là danh sách đã bị cắt */
+  invoiceCount: number;
+  invoices: { id: string; serial: string; invoiceNo: string; invoiceDate: string; dueDate: string; propertyId: string; description: string; total: string; vat: string; retention: string; payable: string; needsNonCash: boolean; blocked: string | null }[];
+  payments: { entryId: string; voucherNo: string; date: string; propertyId: string | null; method: 'CASH' | 'BANK'; description: string; amount: string; remainder: string }[];
+}
 /** Phase 49: đối chiếu 3 chiều đơn mua / phiếu nhập / hoá đơn */
 export type PurchaseMatchStatus = 'NOT_APPLICABLE' | 'MATCHED' | 'VARIANCE' | 'VARIANCE_APPROVED';
 export interface MatchInvoice extends PurchaseInvoiceRow { purchaseOrder: { orderNo: string } | null; readyForPayment: boolean; varianceApprovedBy: string | null; varianceApprovedAt: string | null; varianceReason: string | null; createdBy: string | null; matchDetail: { reasons: string[]; expectedNet: string; invoiceNet: string; amountVar: string; lines: { item: string; poQty: string; grnQty: string; invQty: string; poPrice: string; invPrice: string; priceVarBp: number; flags: string[] }[]; tolerance: { priceBp: number; qtyBp: number; amountVnd: string } } | null }

@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { vnd, type Aging, type LedgerAccountRow, type PartnerBalances, type PartnerLedger, type Property, type PurchaseInvoiceRow, type Supplier } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
-import { CancelInvoiceButton, NonCashRefButton, PurchaseInvoiceForm, SettlementForm, SupplierForm } from './payables-client';
+import { CancelInvoiceButton, NonCashRefButton, PurchaseInvoiceForm, SupplierForm } from './payables-client';
+import { SettlementForm } from './supplier-payment';
 import { ExportButtons } from '@/components/pms/export-buttons';
 import { ui } from '@/lib/ui';
 
@@ -120,14 +121,17 @@ export async function Purchases(p: { from: string; to: string; pid: string; prop
   const [list, suppliers, accounts] = await Promise.all([api<PurchaseInvoiceRow[]>(`/accounting/purchase-invoices?${qs}`), api<Supplier[]>('/accounting/suppliers'), api<LedgerAccountRow[]>('/accounting/accounts')]);
   const live = list.filter((i) => i.status === 'POSTED');
   const sum = (f: (i: PurchaseInvoiceRow) => string) => live.reduce((a, i) => a + BigInt(f(i)), 0n).toString();
+  const unpaid = live.filter((i) => !i.paidAt);
+  const todayVn = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
   return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
-      <div className="space-y-4">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
+      {/* min-w-0: bảng hoá đơn rộng cuộn trong khung của nó, không kéo cả trang tràn ngang */}
+      <div className="min-w-0 space-y-4">
         <div className="text-sm"><Link href="/accounting/match" className={`${ui.link} -ml-2`}>Đối chiếu 3 chiều đơn mua / nhập kho / hoá đơn</Link></div>
-        <div className="flex justify-between text-sm"><span className="text-muted-foreground">{live.length} hoá đơn · tiền hàng {vnd(sum((i) => i.net))} · thuế {vnd(sum((i) => i.vat))}</span><ExportButtons href={`/accounting/export/purchase-invoices?${qs}`} csv csvLabel="CSV (MISA)" /></div>
+        <div className="flex justify-between text-sm"><span className="text-muted-foreground">{live.length} hoá đơn · tiền hàng {vnd(sum((i) => i.net))} · thuế {vnd(sum((i) => i.vat))}{live.length > 0 && <> · chưa trả {unpaid.length} hoá đơn{unpaid.length > 0 && `, tổng ${vnd(unpaid.reduce((a, i) => a + BigInt(i.total), 0n).toString())}`}</>}</span><ExportButtons href={`/accounting/export/purchase-invoices?${qs}`} csv csvLabel="CSV (MISA)" /></div>
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
-            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Ngày HĐ</th><th>Ký hiệu / số</th><th>Nhà cung cấp</th><th>Nội dung</th><th>TK</th><th className="text-right">Tiền hàng</th><th className="text-right">Thuế</th><th className="text-right">Tổng</th><th className="px-3">Hạn trả</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
+            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">Ngày HĐ</th><th>Ký hiệu / số</th><th>Nhà cung cấp</th><th>Nội dung</th><th>TK</th><th className="text-right">Tiền hàng</th><th className="text-right">Thuế</th><th className="text-right">Tổng</th><th className="px-3">Hạn trả, thanh toán</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {list.length === 0 && <tr><td colSpan={10} className="px-3 py-4 text-center text-muted-foreground">Chưa có hoá đơn trong kỳ</td></tr>}
               {list.map((i) => (
@@ -140,7 +144,20 @@ export async function Purchases(p: { from: string; to: string; pid: string; prop
                   <td className="text-right tabular-nums">{vnd(i.net)}</td>
                   <td className="text-right tabular-nums">{i.vatRateBp === null ? 'KCT' : n(i.vat)}</td>
                   <td className="text-right tabular-nums">{vnd(i.total)}</td>
-                  <td className="px-3 text-xs">{dmy(i.dueDate)}{i.taxDeductibility && i.taxDeductibility !== 'NOT_REQUIRED' && <div className={cn(i.taxDeductibility === 'NON_DEDUCTIBLE_TAX_ADJUSTMENT' ? 'text-destructive' : i.taxDeductibility === 'PENDING_PAYMENT' ? 'text-warning' : 'text-muted-foreground')}>{DEDUCTIBILITY_LABEL[i.taxDeductibility]}{i.nonCashPaymentRef ? ` (${i.nonCashPaymentRef})` : ''}</div>}{i.status === 'POSTED' && i.taxDeductibility === 'PENDING_PAYMENT' && <NonCashRefButton id={i.id} />}</td>
+                  <td className="px-3 text-xs">
+                    {i.paidAt ? (
+                      <>
+                        {/* hoá đơn đã huỷ sau khi trả vẫn hiện ngày trả và chứng từ chi: tiền đó nay là tiền đã trả chưa gắn hoá đơn */}
+                        <span className={cn('font-medium', i.status === 'POSTED' && 'text-success')}>Đã trả {dmy(i.paidAt)}</span>
+                        {/* số chứng từ chi mở thẳng chứng từ đó ở Sổ nhật ký: trả nhầm thì đảo ở đó, hoá đơn trở lại chưa trả */}
+                        {i.paidVoucherNo && <div><Link href={`/accounting?${new URLSearchParams({ tab: 'journal', from: i.paidAt.slice(0, 10), to: i.paidAt.slice(0, 10), q: i.paidVoucherNo, ...(i.paidVoucherPropertyId ? { property: i.paidVoucherPropertyId } : {}) })}`} className={cn(ui.rowLink, 'tabular-nums')} title="Mở chứng từ chi này ở Sổ nhật ký">{i.paidVoucherNo}</Link></div>}
+                      </>
+                    ) : (
+                      <>{dmy(i.dueDate)}{i.status === 'POSTED' && <div className={cn(i.dueDate.slice(0, 10) < todayVn ? 'font-medium text-destructive' : 'text-muted-foreground')}>{i.dueDate.slice(0, 10) < todayVn ? 'Chưa trả, quá hạn' : 'Chưa trả'}</div>}</>
+                    )}
+                    {/* hoá đơn đã huỷ không còn chờ thanh toán: không hiện "Chờ thanh toán" cạnh "Đã huỷ" */}
+                    {i.taxDeductibility && i.taxDeductibility !== 'NOT_REQUIRED' && !(i.status === 'CANCELLED' && i.taxDeductibility === 'PENDING_PAYMENT') && <div className={cn(i.taxDeductibility === 'NON_DEDUCTIBLE_TAX_ADJUSTMENT' ? 'text-destructive' : i.taxDeductibility === 'PENDING_PAYMENT' ? 'text-warning' : 'text-muted-foreground')}>{DEDUCTIBILITY_LABEL[i.taxDeductibility]}{i.nonCashPaymentRef ? ` (${i.nonCashPaymentRef})` : ''}</div>}{i.status === 'POSTED' && i.taxDeductibility === 'PENDING_PAYMENT' && <NonCashRefButton id={i.id} />}
+                  </td>
                   <td className="pr-3 text-right">{i.status === 'POSTED' ? <CancelInvoiceButton id={i.id} /> : <span className="text-xs no-underline">Đã huỷ</span>}</td>
                 </tr>
               ))}

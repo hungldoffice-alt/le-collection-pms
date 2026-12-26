@@ -3,6 +3,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Prisma, PurchaseInvoiceStatus, Role, StockDocStatus, StockDocType, VoucherType } from '@lc/db';
 import { addDays, deductibilityOnCreate, fmtDate, fromDbDate, toDbDate, type IsoDate } from '@lc/shared';
 import { noncashThreshold } from '../accounting/payables.service';
+import { reverseNonCashVatTx } from '../accounting/purchase-payment';
 import { AuthUser, can } from '../auth/auth.types';
 import { LedgerService, type PostLine } from '../accounting/ledger.service';
 import { AuditService } from '../common/audit.service';
@@ -424,7 +425,7 @@ export class InventoryService {
     if (await this.prisma.freightShipmentLine.findFirst({ where: { stockDocId: id }, select: { id: true } })) {
       throw new ConflictException({ statusCode: 409, code: 'FREIGHT_RECEIPT_LOCKED', message: 'Phiếu nhận từ lô hàng ghép ra đảo không huỷ được: hàng sai thì ghi phiếu xuất điều chỉnh hoặc phiếu đòi tiền' });
     }
-    await this.prisma.$transaction(async (tx) => {
+    const out = await this.prisma.$transaction(async (tx) => {
       const n = await tx.stockDoc.updateMany({ where: { id, status: StockDocStatus.POSTED }, data: { status: StockDocStatus.CANCELLED, cancelReason: dto.reason } });
       if (n.count !== 1) throw new ConflictException('Phiếu đã huỷ');
       const p = await tx.property.findUniqueOrThrow({ where: { id: d.propertyId }, select: { businessDate: true } });
@@ -436,19 +437,37 @@ export class InventoryService {
         const l = await tx.stockLot.findUnique({ where: { id: lotId }, select: { itemId: true } });
         return items.get(l?.itemId ?? '') ?? 'Mặt hàng';
       });
+      const vatReversals: string[] = [];
+      let paidVouchers: string[] = [];
       if (d.glEntryId) {
+        // khoá hoá đơn của phiếu trước khi lấy số chứng từ đảo: cùng thứ tự khoá với đường trả nhà cung cấp, và đọc trạng thái thuế sau
+        // khi một lần trả đang ghi dở đã xong
+        const invoices = await tx.$queryRaw<{ id: string; serial: string; invoice_no: string; total: bigint; tax: string; paid_entry_id: string | null }[]>`
+          SELECT id, serial, invoice_no, total, tax_deductibility::text AS tax, paid_entry_id FROM purchase_invoices WHERE stock_doc_id = ${id}::uuid AND status = 'POSTED' ORDER BY id FOR UPDATE`;
         const r = await this.ledger.reverseTx(tx, d.glEntryId, date, `huỷ phiếu kho ${d.docNo}: ${dto.reason}`, u.username);
         await tx.stockDoc.update({ where: { id }, data: { cancelEntryId: r.id } });
         await tx.purchaseInvoice.updateMany({ where: { stockDocId: id, status: PurchaseInvoiceStatus.POSTED }, data: { status: PurchaseInvoiceStatus.CANCELLED, cancelEntryId: r.id, cancelReason: `Huỷ phiếu nhập ${d.docNo}: ${dto.reason}` } });
+        // Hoá đơn từ ngưỡng đã trả tiền mặt có bút toán loại thuế khỏi khấu trừ: đảo theo, như khi huỷ hoá đơn nhập tay ở Kế toán.
+        // Dấu đã trả giữ nguyên; tiền đã trả thành tiền chưa gắn hoá đơn của nhà cung cấp.
+        for (const i of invoices.filter((x) => x.tax === 'NON_DEDUCTIBLE_TAX_ADJUSTMENT')) {
+          const v = await reverseNonCashVatTx(tx, this.ledger, i.id, date, `huỷ phiếu nhập ${d.docNo}, hoá đơn ${i.serial}/${i.invoice_no}`, u.username);
+          if (v) vatReversals.push(v);
+          await tx.purchaseInvoice.update({ where: { id: i.id }, data: { taxDeductibility: deductibilityOnCreate(i.total, noncashThreshold()) } });
+        }
+        const paidIds = invoices.flatMap((i) => (i.paid_entry_id ? [i.paid_entry_id] : []));
+        if (paidIds.length) paidVouchers = (await tx.glEntry.findMany({ where: { id: { in: paidIds }, reversedBy: { is: null } }, select: { voucherNo: true } })).map((e) => e.voucherNo);
       }
       // Nhận hàng theo PO: trả lại số lượng chưa nhận
       if (d.purchaseOrderId) {
         for (const l of d.lines) if (l.poLineId) await tx.purchaseOrderLine.update({ where: { id: l.poLineId }, data: { receivedQty: { decrement: l.qty } } });
         await this.refreshOrderStatus(tx, d.purchaseOrderId);
       }
-      await this.audit.log(tx, { actor: u.username, propertyId: d.propertyId, action: 'stock_doc.cancel', entity: 'stock_doc', entityId: id, after: { docNo: d.docNo, reason: dto.reason }, sensitive: true });
+      await this.audit.log(tx, { actor: u.username, propertyId: d.propertyId, action: 'stock_doc.cancel', entity: 'stock_doc', entityId: id, after: { docNo: d.docNo, reason: dto.reason, vatAdjustmentReversals: vatReversals.length ? vatReversals : undefined }, sensitive: true });
+      return { vatReversals, paidVouchers };
     });
-    return this.doc(u, id);
+    // vatAdjustmentReversals: chứng từ đảo bút toán loại thuế của hoá đơn đã trả tiền mặt. paidVoucherNos: chứng từ chi đã trả hoá đơn của
+    // phiếu, còn hiệu lực: tiền đó nay là tiền đã trả chưa gắn hoá đơn. Màn hình dùng hai giá trị này để nói rõ việc vừa làm.
+    return { ...(await this.doc(u, id)), vatAdjustmentReversals: out.vatReversals, paidVoucherNos: out.paidVouchers };
   }
 
   async refreshOrderStatus(tx: Tx, orderId: string) {
