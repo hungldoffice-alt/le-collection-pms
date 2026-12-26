@@ -315,7 +315,7 @@ export class EContractsService implements OnModuleInit, OnModuleDestroy {
     const to = fromDbDate(c.effectiveTo);
     if (today > to) return effects;
     if (c.salesContract && !c.salesContract.isActive && fromDbDate(c.salesContract.validTo) >= today) {
-      await tx.salesContract.update({ where: { id: c.salesContract.id }, data: { isActive: true } });
+      await tx.salesContract.update({ where: { id: c.salesContract.id }, data: { isActive: true, endedOn: null } });
       await this.audit.log(tx, { actor, propertyId: c.salesContract.propertyId, action: 'sales.contract.activate_econtract', entity: 'sales_contract', entityId: c.salesContract.id, after: { econtract: c.contractNo } });
       effects.push(`Hợp đồng giá ${c.salesContract.code} đã có hiệu lực`);
     }
@@ -367,7 +367,7 @@ export class EContractsService implements OnModuleInit, OnModuleDestroy {
           await tx.eContract.update({ where: { id: c.id }, data: { state: 'EXPIRED', expiredAt: new Date() } });
           await this.audit.log(tx, { actor, propertyId: c.propertyId, action: 'econtract.expire', entity: 'e_contract', entityId: c.id, before: { state: c.state }, after: { state: 'EXPIRED', effectiveTo: fromDbDate(c.effectiveTo) } });
           if (c.salesContract?.isActive && !(await salesContractSigned(tx, c.salesContract.id, today))) {
-            await tx.salesContract.update({ where: { id: c.salesContract.id }, data: { isActive: false } });
+            await tx.salesContract.update({ where: { id: c.salesContract.id }, data: { isActive: false, endedOn: (await tx.property.findUniqueOrThrow({ where: { id: c.salesContract.propertyId }, select: { businessDate: true } })).businessDate } });
             await this.audit.log(tx, { actor, propertyId: c.salesContract.propertyId, action: 'sales.contract.deactivate_econtract', entity: 'sales_contract', entityId: c.salesContract.id, after: { econtract: c.contractNo, reason: 'Hợp đồng điện tử hết hạn' } });
           }
           if (c.kind === 'CORPORATE_CREDIT' && c.agent && c.creditAppliedAt) {

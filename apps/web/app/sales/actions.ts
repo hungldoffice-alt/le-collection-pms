@@ -21,7 +21,7 @@ export const createAgent = async (body: Record<string, unknown>) => withNotice(r
 export const updateAgent = async (id: string, body: Record<string, unknown>) => withNotice(run(() => send(`/sales/agents/${id}`, 'PATCH', body)), (d) => `Đã cập nhật đối tác${tag(d, body)}`);
 export const createContract = async (propertyId: string, body: Record<string, unknown>) => withNotice(run(() => send(`/properties/${propertyId}/contracts`, 'POST', body)), (d) => `Đã tạo hợp đồng${tag(d, body)}`);
 export const updateContract = async (id: string, body: Record<string, unknown>) => withNotice(run(() => send(`/contracts/${id}`, 'PATCH', body)), (d) => `Đã cập nhật hợp đồng${tag(d, body)}`);
-export const setAllotment = async (id: string, body: Record<string, unknown>) => withNotice(run(() => send<{ nights: number }>(`/contracts/${id}/allotments`, 'PUT', body)), (d) => `Đã đặt quỹ phòng cho ${d?.nights ?? 0} đêm${span(body)}`);
+export const setAllotment = async (id: string, body: Record<string, unknown>) => withNotice(run(() => send<{ nights: number; pastCutoff: number }>(`/contracts/${id}/allotments`, 'PUT', body)), (d) => ({ text: `Đã đặt quỹ phòng cho ${d?.nights ?? 0} đêm${span(body)}`, ...(d?.pastCutoff ? { tone: 'warning' as const, detail: `${d.pastCutoff} đêm đã qua hạn nhả của hợp đồng nên không giữ cho đối tác` } : {}) }));
 export const bookForContract = async (id: string, body: Record<string, unknown>) => withNotice(run(() => send<{ code: string; allotment: { covered: boolean } }>(`/contracts/${id}/reservations`, 'POST', body)), (d) => `Đã tạo đặt phòng ${d?.code ?? ''} theo hợp đồng${d && !d.allotment?.covered ? ' (ngoài quỹ phòng)' : ''}`);
 export const accrue = async (propertyId: string) => withNotice(run(() => send<{ accrued: number }>(`/properties/${propertyId}/commissions/accrue`, 'POST')), (d) => `Đã trích hoa hồng cho ${d?.accrued ?? 0} đặt phòng`);
 export const payCommissions = async (propertyId: string, ids: string[], paidRef: string) => withNotice(run(() => send<{ paid: number; total: string }>(`/properties/${propertyId}/commissions/pay`, 'POST', { ids, paidRef })), (d) => [`Đã trả ${d?.paid ?? ids.length} khoản hoa hồng, tổng ${vnd(d?.total)}`, `Chứng từ ${paidRef}`]);
@@ -33,8 +33,6 @@ export async function freeRooms(propertyId: string, checkIn: string, checkOut: s
     return g.rooms.filter((r) => roomTypeIds.includes(r.roomType.id) && r.nights.every((n) => n.state === 'FREE')).map((r) => ({ id: r.id, number: r.number, type: r.roomType.code, roomTypeId: r.roomType.id }));
   });
 }
-export const hardBlockStatement = async (id: string, from: string, to: string) =>
-  run(() => api<{ lines: { night: string; roomType: string; rooms: number; used: number; unused: number; rate: string; amount: string }[]; unusedNights: number; total: string }>(`/contracts/${id}/hard-block-statement?from=${from}&to=${to}`));
 export const upsertSource = async (propertyId: string, body: Record<string, unknown>) => withNotice(run(() => send(`/properties/${propertyId}/booking-sources`, 'POST', body)), (d) => `Đã lưu nguồn đặt phòng${tag(d, body)}`);
 export const upsertSegment = async (propertyId: string, body: Record<string, unknown>) => withNotice(run(() => send(`/properties/${propertyId}/market-segments`, 'POST', body)), (d) => `Đã lưu phân khúc khách${tag(d, body)}`);
 

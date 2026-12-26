@@ -7,7 +7,7 @@ import { BadRequestException, ConflictException, GoneException, Injectable, Logg
 import { ReservationStatus } from '@lc/db';
 import { fromDbDate, nightsBetween, toDbDate, hasRooms } from '@lc/shared';
 import { createHash, randomBytes } from 'crypto';
-import { protectedRooms } from '../sales/allotment';
+import { protectedRooms } from '../room-holds/allotment';
 import { checkRestrictions } from '../revenue/restrictions';
 import { AuditService } from '../common/audit.service';
 import { PaymentsService } from '../payments/payments.service';

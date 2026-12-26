@@ -487,29 +487,29 @@ enum FolioStatus {
 }
 
 model Folio {
-  id            String             @id @default(uuid()) @db.Uuid
-  propertyId    String             @map("property_id")
-  reservationId String?            @map("reservation_id") @db.Uuid
-  label         String             @default("Khách")
-  status        FolioStatus        @default(OPEN)
-  closedAt      DateTime?          @map("closed_at") // mốc để tự xuất hoá đơn máy tính tiền
+  id               String             @id @default(uuid()) @db.Uuid
+  propertyId       String             @map("property_id")
+  reservationId    String?            @map("reservation_id") @db.Uuid
+  label            String             @default("Khách")
+  status           FolioStatus        @default(OPEN)
+  closedAt         DateTime?          @map("closed_at") // mốc để tự xuất hoá đơn máy tính tiền
   /// 25/12/2026: folio điều chỉnh mở sau khi khách đã trả phòng (lý do bắt buộc). Cho ghi dòng âm; đóng không xuất hoá đơn mới
-  adjustmentReason String?         @map("adjustment_reason")
-  createdAt     DateTime           @default(now()) @map("created_at")
+  adjustmentReason String?            @map("adjustment_reason")
+  createdAt        DateTime           @default(now()) @map("created_at")
   /// Phase 179: trigger tăng mỗi lần ghi dòng / thanh toán vào folio (khoá dòng folio, giao dịch trả phòng SERIALIZABLE thấy xung đột)
-  postingSeq    BigInt             @default(0) @map("posting_seq")
-  property      Property           @relation(fields: [propertyId], references: [id])
-  reservation   Reservation?       @relation(fields: [reservationId], references: [id])
-  lines         FolioLine[]
-  payments      Payment[]
-  event         Event?
-  einvoices     EInvoice[]
-  sharer        StayOccupant?
+  postingSeq       BigInt             @default(0) @map("posting_seq")
+  property         Property           @relation(fields: [propertyId], references: [id])
+  reservation      Reservation?       @relation(fields: [reservationId], references: [id])
+  lines            FolioLine[]
+  payments         Payment[]
+  event            Event?
+  einvoices        EInvoice[]
+  sharer           StayOccupant?
   /// Phase 131: khách thành viên của bill lẻ không gắn đặt phòng (ăn uống, spa) để tích điểm
-  guestId       String?            @map("guest_id") @db.Uuid
-  guest         Guest?             @relation("FolioLoyaltyGuest", fields: [guestId], references: [id], onDelete: Restrict, map: "folios_guest_fk")
-  loyaltyLot    LoyaltyLot?
-  routingRules  FolioRoutingRule[]
+  guestId          String?            @map("guest_id") @db.Uuid
+  guest            Guest?             @relation("FolioLoyaltyGuest", fields: [guestId], references: [id], onDelete: Restrict, map: "folios_guest_fk")
+  loyaltyLot       LoyaltyLot?
+  routingRules     FolioRoutingRule[]
 
   @@index([reservationId])
   @@index([guestId])
@@ -1727,6 +1727,7 @@ enum ContractRateType {
 enum AllotmentKind {
   SOFT // giữ mềm: phần chưa bán tự nhả khi qua cut-off, đối tác không trả tiền
   HARD // mua đứt (hard block): không tự nhả, đối tác trả tiền cả phòng không dùng
+  COMMIT // cam kết sản lượng: nhả theo cut-off như SOFT, nhưng đối tác bảo đảm dùng tối thiểu một tỷ lệ quỹ phòng, thiếu thì trả tiền
 }
 
 enum CommissionStatus {
@@ -1812,6 +1813,15 @@ model SalesContract {
   eContracts          EContract[]
   /// Phase 155: tạo khi bật kiểm soát hợp đồng điện tử: chờ hợp đồng điện tử ký đủ mới có hiệu lực
   econtractRequiredAt DateTime?               @map("econtract_required_at")
+  /// Cam kết sản lượng (COMMIT): đối tác bảo đảm dùng tối thiểu commitBp/10000 quỹ phòng của kỳ (8000 = 80%)
+  commitBp            Int?                    @map("commit_bp")
+  /// Kỳ tính cam kết: MONTH (từng tháng) hoặc CONTRACT (cả thời hạn hợp đồng)
+  commitBasis         String                  @default("MONTH") @map("commit_basis")
+  /// Tỷ lệ giá hợp đồng đối tác trả cho phòng-đêm thiếu / không dùng (10000 = 100%), áp cho HARD và COMMIT
+  penaltyBp           Int                     @default(10000) @map("penalty_bp")
+  /// Ngày kinh doanh lúc ngừng hợp đồng: từ đêm này quỹ phòng trả về bán chung, không tính tiền phòng không dùng
+  endedOn             DateTime?               @map("ended_on") @db.Date
+  settlements         AllotmentSettlement[]
 
   @@index([propertyId])
   @@map("sales_contracts")
@@ -1864,6 +1874,39 @@ model Allotment {
   @@unique([contractId, roomTypeId, night])
   @@index([roomTypeId, night])
   @@map("allotments")
+}
+
+/// Biên bản chốt phòng không dùng của một kỳ (mua đứt / cam kết): số liệu lúc chốt, phí ghi folio riêng rồi chuyển công nợ đối tác.
+/// Chỉ thêm; huỷ thì đánh dấu huỷ (kèm lý do) và chốt lại được.
+model AllotmentSettlement {
+  id               String        @id @default(uuid()) @db.Uuid
+  contractId       String        @map("contract_id") @db.Uuid
+  propertyId       String        @map("property_id")
+  /// YYYY-MM hoặc CONTRACT
+  period           String
+  periodFrom       DateTime      @map("period_from") @db.Date
+  periodTo         DateTime      @map("period_to") @db.Date
+  kind             AllotmentKind
+  contractedNights Int           @map("contracted_nights")
+  guaranteedNights Int           @map("guaranteed_nights")
+  pickedNights     Int           @map("picked_nights")
+  shortfallNights  Int           @map("shortfall_nights")
+  penaltyBp        Int           @map("penalty_bp")
+  amount           BigInt
+  lines            Json
+  folioId          String?       @map("folio_id") @db.Uuid
+  arInvoiceNo      String?       @map("ar_invoice_no")
+  note             String?
+  createdBy        String        @map("created_by")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  voidedAt         DateTime?     @map("voided_at")
+  voidedBy         String?       @map("voided_by")
+  voidReason       String?       @map("void_reason")
+  contract         SalesContract @relation(fields: [contractId], references: [id], onDelete: Restrict)
+
+  @@index([contractId, period])
+  @@index([propertyId, periodTo])
+  @@map("allotment_settlements")
 }
 
 /// Hoa hồng đại lý: ghi nhận khi khách đã trả phòng và folio đã quyết toán; một đặt phòng một dòng.

@@ -26,6 +26,19 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-124',
+    date: '2026-12-26',
+    title: 'Quỹ phòng cho đại lý: thêm cam kết sản lượng, chốt phòng không dùng sang công nợ',
+    prs: '[124]',
+    items: [
+      { kind: 'Mới', text: 'Hợp đồng đại lý có loại thứ ba là Cam kết: đối tác bảo đảm dùng tối thiểu một tỷ lệ quỹ phòng mỗi tháng hoặc cả hợp đồng, thiếu thì trả tiền. Hai loại cũ Giữ mềm và Mua đứt vẫn như trước.', roles: [SA, MG, AC] },
+      { kind: 'Mới', text: 'Mỗi hợp đồng có trang Quỹ phòng (Đại lý, hợp đồng, bấm "Quỹ phòng"): lịch 28 đêm đã dùng bao nhiêu, còn giữ bao nhiêu, và từng kỳ phải trả bao nhiêu. Đặt quỹ phòng được theo thứ trong tuần.', roles: [SA, MG, AC] },
+      { kind: 'Mới', text: 'Hết kỳ, kế toán bấm "Chốt kỳ" thì tiền phòng mua đứt không dùng hoặc thiếu cam kết chuyển sang công nợ đối tác. Chốt nhầm thì "Huỷ chốt" kèm lý do.', roles: [AC, MG] },
+      { kind: 'Thay đổi', text: 'Đặt phòng thẳng (khách lẻ, vãng lai) mà lấn vào phòng đang giữ cho đại lý hoặc đoàn thì bị chặn. Quản lý duyệt được khi ghi lý do.', roles: [FO, SA, MG] },
+      { kind: 'Thay đổi', text: 'Không đặt quỹ phòng cho đêm đã qua, hoặc nhiều hơn số phòng còn trống. Bớt phòng, ngừng hoặc rút ngắn hợp đồng cam kết, mua đứt chỉ quản lý làm được và phải ghi lý do.', roles: [SA, MG] },
+    ],
+  },
+  {
     id: '2026-12-26-123',
     date: '2026-12-26',
     title: 'Hoàn tiền: không vượt số đã thu, luôn ghi lý do',

@@ -6,8 +6,8 @@ import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { InventoryService } from '../reservations/inventory.service';
 import { ReservationsService } from '../reservations/reservations.service';
-import { protectedRooms } from '../sales/allotment';
-import { blockCells } from './blocks';
+import { protectedRooms } from '../room-holds/allotment';
+import { blockCells } from '../room-holds/blocks';
 import type { GroupActionDto, RoomingListDto } from './dto';
 
 const HOLDING: EventStatus[] = [EventStatus.TENTATIVE, EventStatus.DEFINITE];

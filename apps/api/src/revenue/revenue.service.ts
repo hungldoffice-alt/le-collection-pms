@@ -8,6 +8,7 @@ import { planNightlyRates, stayNights } from '../rates/pricing';
 import { InventoryService } from '../reservations/inventory.service';
 import type { CalendarQuery, DailyPriceDto, RestrictionDto } from './dto';
 import { checkRestrictions } from './restrictions';
+import { heldRoomWarnings } from '../room-holds/allotment';
 
 /** Quản lý giá và giới hạn bán: quản lý, kinh doanh */
 export const REVENUE_ROLES: Role[] = [Role.MANAGER, Role.SALES];
@@ -157,10 +158,11 @@ export class RevenueService {
     });
   }
 
-  async check(propertyId: string, roomTypeId: string, checkIn: string, checkOut: string) {
+  async check(propertyId: string, roomTypeId: string, checkIn: string, checkOut: string, rooms = 1) {
     const rt = await this.prisma.roomType.findUnique({ where: { id: roomTypeId } });
     if (!rt || rt.propertyId !== propertyId) throw new BadRequestException('Hạng phòng không thuộc cơ sở này');
     if (checkOut <= checkIn) throw new BadRequestException('Ngày đi phải sau ngày đến');
-    return { warnings: await checkRestrictions(this.prisma, roomTypeId, checkIn, checkOut) };
+    const [limits, held] = await Promise.all([checkRestrictions(this.prisma, roomTypeId, checkIn, checkOut), heldRoomWarnings(this.prisma, propertyId, new Map([[roomTypeId, rooms]]), checkIn, checkOut)]);
+    return { warnings: [...limits, ...held.map(({ roomTypeId: _t, ...w }) => w)] };
   }
 }

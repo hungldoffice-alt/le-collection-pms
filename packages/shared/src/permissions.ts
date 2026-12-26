@@ -190,6 +190,7 @@ export const PERMISSIONS: PermDef[] = [
   { code: 'AR.PAYMENT', module: 'BO', label: 'Thu công nợ, đối trừ, bỏ đối trừ', smile: 'AR_PostPayment, ARBatchPaymentApply', roles: [AC, MG] },
   { code: 'AR.DUNNING', module: 'BO', label: 'Nhắc nợ đối tác theo mốc (sao kê T-3, T+1, T+15), xem khoá tín dụng', smile: '-', roles: [AC, MG] },
   { code: 'SYS.SHADOW', module: 'SYS', label: 'Xem kết quả chạy song song bộ tính giá / thuế mới với bộ đang dùng (chỉ quản trị hệ thống)', smile: '-', roles: [] },
+  { code: 'AR.ALLOTMENT', module: 'BO', label: 'Chốt phòng mua đứt không dùng / thiếu cam kết của đại lý theo kỳ, chuyển công nợ đối tác; huỷ biên bản chốt', smile: '-', roles: [AC, MG], sensitive: true, requiresAuditLog: true },
   { code: 'AR.CREDIT.OVERRIDE', module: 'SYS', label: 'Cho phép tạm vượt khoá tín dụng của đối tác quá hạn (chỉ quản trị hệ thống)', smile: '-', roles: [], sensitive: true, requiresAuditLog: true },
   { code: 'GL.EXPORT', module: 'BO', label: 'Ánh xạ tài khoản và xuất chứng từ ghi sổ sang MISA / FAST', smile: '-', roles: [AC, MG], requiresAuditLog: true },
   { code: 'AR.TRANSFER', module: 'BO', label: 'Chuyển folio sang công nợ (city ledger)', smile: 'ARCityLedgerTransfer', roles: [FO, MG, AC] },
@@ -398,7 +399,7 @@ export const POSITION_TEMPLATES: PositionTemplate[] = [
   // Kế toán
   { code: 'FC', name: 'Kế toán trưởng', department: 'Kế toán', roles: ['ACCOUNTANT', 'MANAGER'], perms: ['*:BO', '*:CH', 'FO.NA', 'SM.COMMISSION', 'PAY.APPROVE', 'PAY.SETTINGS', 'PAY.COMPUTE', 'HR.SC', 'HR.SC.APPROVE', 'SYS.CONFIG.COMPANY', 'SYS.CONFIG.FX'] },
   { code: 'GA', name: 'Kế toán tổng hợp', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['GL.JV', 'GL.REVERSE', 'GL.COA', 'GL.PERIOD', 'TAX.VAT', 'AP.INVOICE', 'AP.PAYMENT', 'AR.PAYMENT', 'FA.DEPRECIATION'] },
-  { code: 'AR', name: 'Kế toán công nợ phải thu', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['AR.ACCOUNT', 'AR.PAYMENT', 'AR.TRANSFER', 'AR.DUNNING', 'AR.FX', 'CH.PAYMENT', 'CH.EINVOICE', 'SM.COMMISSION'] },
+  { code: 'AR', name: 'Kế toán công nợ phải thu', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['AR.ACCOUNT', 'AR.PAYMENT', 'AR.TRANSFER', 'AR.DUNNING', 'AR.FX', 'AR.ALLOTMENT', 'CH.PAYMENT', 'CH.EINVOICE', 'SM.COMMISSION'] },
   { code: 'AP', name: 'Kế toán công nợ phải trả', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['AP.VENDOR', 'AP.INVOICE', 'AP.PAYMENT'] },
   { code: 'IA', name: 'Kế toán doanh thu (kiểm soát thu)', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['FO.NA', 'CH.VOID', 'CH.REBATE', 'CH.TRANSFER', 'CH.EINVOICE', 'CH.EINVOICE.ADJUST'] },
   { code: 'GC', name: 'Thủ quỹ', department: 'Kế toán', roles: ['ACCOUNTANT'], perms: ['CH.PAYMENT', 'POS.SHIFT', 'AR.PAYMENT', 'AP.PAYMENT'] },

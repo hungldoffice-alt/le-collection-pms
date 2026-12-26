@@ -43,7 +43,7 @@ export class AllotmentReleaseService implements OnModuleInit, OnModuleDestroy {
             FROM allotments a
             JOIN sales_contracts c ON c.id = a.contract_id
             JOIN properties p ON p.id = c.property_id
-           WHERE c.allotment_kind = 'SOFT' AND a.released_at IS NULL
+           WHERE c.allotment_kind <> 'HARD' AND c.is_active AND a.released_at IS NULL
              AND p.business_date + c.cutoff_days > a.night AND a.night >= p.business_date
              ${propertyId ? Prisma.sql`AND c.property_id = ${propertyId}` : Prisma.empty}
            FOR UPDATE OF a)

@@ -3,7 +3,7 @@ import { fmtDate } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
-import { vnd, type AllotmentBoard, type BookingCatalog, type CommissionRow, type Me, type Production, type Property, type SalesAgent, type SalesContract } from '@/lib/api';
+import { vnd, type AllotmentBoard, type AllotmentPerformance, type BookingCatalog, type CommissionRow, type Me, type Production, type Property, type SalesAgent, type SalesContract } from '@/lib/api';
 import { RankBars } from '@/components/pms/charts';
 import { Money, Stat } from '@/components/pms/layout';
 import { propertyStyle } from '@/components/pms/property';
@@ -12,8 +12,10 @@ import { api } from '@/lib/server-api';
 import { PropertyChips } from '@/components/pms/property';
 import { cn } from '@/lib/utils';
 import { SourceForm, SourceToggle, SegmentForm } from './catalog-client';
-import { AgentForm, AgentToggle, AllotmentForm, BookingForm, CommissionTable, ContractForm, ContractToggle, HardBlockStatement, ReleaseButton, SeasonsForm } from './sales-client';
+import { AgentForm, AgentToggle, AllotmentForm, BookingForm, CommissionTable, ContractForm, ContractToggle, ReleaseButton, SeasonsForm } from './sales-client';
 import { ui } from '@/lib/ui';
+import { ALLOTMENT_KIND, kindTerms, periodText } from './allotment-labels';
+import { Badge } from '@/components/ui/badge';
 
 const dmy = (s: string | null | undefined) => fmtDate(s);
 const addDays = (s: string, n: number) => new Date(new Date(s.slice(0, 10) + 'T00:00:00Z').getTime() + n * 86400_000).toISOString().slice(0, 10);
@@ -58,9 +60,11 @@ export default async function SalesPage(
 
 async function Board({ pid, from }: { pid: string; from: string }) {
   const to = addDays(from, 14);
-  const b = await api<AllotmentBoard>(`/properties/${pid}/allotment-board?from=${from}&to=${to}`);
+  const [b, perf] = await Promise.all([api<AllotmentBoard>(`/properties/${pid}/allotment-board?from=${from}&to=${to}`), api<AllotmentPerformance>(`/properties/${pid}/allotment-performance?from=${from}&to=${addDays(from, 30)}`)]);
   return (
     <div className="space-y-3">
+      <PerformanceBlock perf={perf} />
+      <h2 className="pt-2 font-medium">Lịch phòng còn bán và phòng đang giữ</h2>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">Mỗi ô: phòng còn bán công khai / phòng đang giữ cho đối tác (đã bán trong phần giữ). Phần giữ chưa bán tự nhả khi qua hạn nhả phòng của hợp đồng.</p>
         <div className="flex gap-2 text-sm">
@@ -92,6 +96,50 @@ async function Board({ pid, from }: { pid: string; from: string }) {
   );
 }
 
+/** Tình hình quỹ phòng 30 đêm tới theo hợp đồng và các kỳ mua đứt / cam kết đã hết mà chưa chốt */
+function PerformanceBlock({ perf }: { perf: AllotmentPerformance }) {
+  return (
+    <>
+      {perf.due.length > 0 && (
+        <div role="status" className="space-y-1 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+          <p className="font-medium">Có {perf.due.length} kỳ quỹ phòng đã hết, chờ kế toán chốt</p>
+          <ul className="space-y-1">
+            {perf.due.map((d) => (
+              <li key={d.contractId + d.period}><Link href={`/sales/contracts/${d.contractId}/allotment`} className="text-primary underline underline-offset-4">{d.agent}, {d.code}, {periodText(d.period)}</Link>: {d.shortfall} phòng-đêm phải trả, <b><Money value={d.amount} /> ₫</b></li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <h2 className="font-medium">Quỹ phòng 30 đêm tới theo hợp đồng</h2>
+      {perf.rows.length === 0 ? (
+        <p className={ui.empty}>Chưa giữ phòng cho đối tác nào trong 30 đêm này. Đặt quỹ phòng ở tab Hợp đồng.</p>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className="w-full text-sm [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2">
+            <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th>Đối tác</th><th>Loại</th><th className="min-w-40">Đã dùng / quỹ (phòng-đêm)</th><th className="text-right">Còn giữ</th><th>Sắp nhả trong 7 ngày</th><th className="text-right">Phải trả dự kiến</th></tr></thead>
+            <tbody>
+              {perf.rows.map((r) => (
+                <tr key={r.contractId} className="border-t border-border">
+                  <td><Link href={`/sales/contracts/${r.contractId}/allotment`} className="font-medium text-primary underline-offset-4 hover:underline">{r.agent}</Link><div className="font-mono text-xs text-muted-foreground">{r.code}{!r.isActive && ' (đã ngừng)'}</div></td>
+                  <td className="whitespace-nowrap">{ALLOTMENT_KIND[r.kind]}{r.kind === 'COMMIT' && <div className="text-xs text-muted-foreground">bảo đảm {(r.commitBp ?? 0) / 100}%</div>}</td>
+                  <td>
+                    <span className="tabular-nums">{r.picked} / {r.contracted} ({Math.round(r.usedBp / 100)}%)</span>
+                    <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden><span className={cn('block h-full rounded-full', r.shortfall > 0 ? 'bg-warning' : 'bg-success')} style={{ width: `${Math.min(100, r.usedBp / 100)}%` }} /></span>
+                  </td>
+                  <td className="text-right tabular-nums">{r.outstanding}</td>
+                  <td>{r.releasing > 0 ? `${r.releasing} phòng-đêm, từ ${dmy(r.nextRelease)}` : '–'}</td>
+                  <td className="text-right">{r.kind === 'SOFT' ? '–' : <><Money value={r.amount} /> ₫<div className="text-xs text-muted-foreground">{r.shortfall} phòng-đêm</div></>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">Phải trả dự kiến: số đối tác trả nếu từ giờ không bán thêm phòng nào trong 30 đêm này (mua đứt: mọi phòng không dùng; cam kết: phần dưới mức bảo đảm).</p>
+    </>
+  );
+}
+
 async function Contracts({ pid, canSell, canBook }: { pid: string; canSell: boolean; canBook: boolean }) {
   const [contracts, agents, prop] = await Promise.all([api<SalesContract[]>(`/properties/${pid}/contracts`), api<SalesAgent[]>('/sales/agents'), api<{ businessDate: string; roomTypes: { id: string; code: string; name: string; baseRate: string }[] }>(`/properties/${pid}`)]);
   return (
@@ -103,14 +151,15 @@ async function Contracts({ pid, canSell, canBook }: { pid: string; canSell: bool
               <div>
                 <span className="font-medium">{c.agent.name}</span>
                 <span className="ml-2 font-mono text-xs text-muted-foreground">{c.code}</span>
-                {c.allotmentKind === 'HARD' && <span className="ml-2 rounded bg-warning/10 px-1.5 py-0.5 text-xs text-warning">Mua đứt</span>}
+                {c.allotmentKind !== 'SOFT' && <Badge variant="warning" className="ml-2">{ALLOTMENT_KIND[c.allotmentKind]}</Badge>}
                 <div className="text-xs text-muted-foreground">
-                  {c.rateType === 'NET' ? 'Giá net' : `Hoa hồng ${c.commissionBp / 100}%`} · hiệu lực {dmy(c.validFrom)} → {dmy(c.validTo)} · {c.allotmentKind === 'HARD' ? 'không tự nhả, tính tiền phòng không dùng' : `nhả allotment trước ${c.cutoffDays} ngày`} · {c._count.reservations} đặt phòng
+                  {c.rateType === 'NET' ? 'Giá net' : `Hoa hồng ${c.commissionBp / 100}%`} · hiệu lực {dmy(c.validFrom)} → {dmy(c.validTo)} · {kindTerms(c)} · {c._count.reservations} đặt phòng
                 </div>
               </div>
               <div className="flex items-center gap-2">
+                <Link href={`/sales/contracts/${c.id}/allotment`} className="text-xs text-primary underline-offset-2 hover:underline">Quỹ phòng</Link>
                 <Link href={`/sales/contracts/${c.id}`} className="text-xs text-primary underline-offset-2 hover:underline">FOC, thưởng sản lượng</Link>
-                {!c.isActive && c.econtractRequiredAt ? <Link href={`/sales/econtracts?property=${pid}`} className="rounded bg-warning/10 px-1.5 py-0.5 text-xs text-warning">Chờ hợp đồng điện tử ký đủ</Link> : canSell && <ContractToggle id={c.id} active={c.isActive} />}
+                {!c.isActive && c.econtractRequiredAt ? <Link href={`/sales/econtracts?property=${pid}`} className="rounded bg-warning/10 px-1.5 py-0.5 text-xs text-warning">Chờ hợp đồng điện tử ký đủ</Link> : canSell && <ContractToggle id={c.id} code={c.code} agent={c.agent.name} kind={c.allotmentKind} active={c.isActive} />}
               </div>
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
@@ -121,7 +170,6 @@ async function Contracts({ pid, canSell, canBook }: { pid: string; canSell: bool
                 {canSell && <AllotmentForm contract={c} defaultFrom={prop.businessDate.slice(0, 10)} />}
                 {canSell && <SeasonsForm contract={c} />}
                 {canBook && <BookingForm contract={c} defaultFrom={prop.businessDate.slice(0, 10)} />}
-                {c.allotmentKind === 'HARD' && <HardBlockStatement contract={c} businessDate={prop.businessDate.slice(0, 10)} />}
               </div>
             )}
           </div>

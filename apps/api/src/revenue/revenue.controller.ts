@@ -34,6 +34,6 @@ export class RevenueController {
   @Get('properties/:propertyId/restriction-check')
   @Allow(VIEW, 'param:propertyId')
   check(@Param('propertyId') pid: string, @Query() q: CheckQuery) {
-    return this.revenue.check(pid, q.roomTypeId, q.checkIn, q.checkOut);
+    return this.revenue.check(pid, q.roomTypeId, q.checkIn, q.checkOut, q.rooms);
   }
 }
