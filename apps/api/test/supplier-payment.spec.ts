@@ -285,6 +285,23 @@ describe('Trả nhà cung cấp theo hoá đơn: số tiền bằng tổng hoá 
     expect((await row(inv.id)).paidEntryId).toBe(old.id);
   });
 
+  it('đường cũ "Ghi chứng từ CK" đã bỏ: không ghi hoá đơn đã trả khi chưa có khoản chi; chuyển khoản ghi từ trước thì ghi nhận theo chính chứng từ đó', async () => {
+    // Tái hiện 26/12/2026 trước khi bỏ: POST purchase-invoices/:id/non-cash-ref với nhà cung cấp chưa có khoản chi nào vẫn ghi hoá đơn
+    // 6,6 triệu là đã trả qua ngân hàng, không gắn chứng từ chi; sổ cái TK 331 còn nợ nguyên và hoá đơn rời danh sách chưa trả.
+    const s = await supplier('NCC-TRA11', 'Nhà cung cấp thử đường cũ');
+    const inv = await mk(s, '6000000');
+    await maker.post(`/api/accounting/purchase-invoices/${inv.id}/non-cash-ref`).send({ ref: 'UNC-2612-99', paidAt: bd }).expect(404);
+    expect(await row(inv.id)).toMatchObject({ paidAt: null, paidMethod: null, paidEntryId: null, nonCashPaymentRef: null, taxDeductibility: 'PENDING_PAYMENT' });
+    expect(await payables(s)).toMatchObject({ ledgerBalance: '6600000', unpaidTotal: '6600000', unbilled: '0', unlinked: '0', invoiceCount: 1 });
+    // Việc đường cũ dùng để làm (hoá đơn đã chuyển khoản bằng một khoản chi không chọn hoá đơn) nay đi qua Ghi nhận đã trả:
+    // phải có khoản chi thật trên sổ cái, hoá đơn gắn với chứng từ đó và vẫn cần số chứng từ chuyển khoản
+    const old = (await pay(maker, s, 'BANK', '6600000').expect(201)).body as { id: string };
+    expect((await attach(maker, old.id, [inv.id]).expect(400)).body.code).toBe('NON_CASH_REF_REQUIRED');
+    await attach(maker, old.id, [inv.id], { nonCashPaymentRef: 'UNC-2612-99' }).expect(201);
+    expect(await row(inv.id)).toMatchObject({ paidEntryId: old.id, paidMethod: 'BANK', nonCashPaymentRef: 'UNC-2612-99', taxDeductibility: 'DEDUCTIBLE' });
+    expect(await payables(s)).toMatchObject({ ledgerBalance: '0', unpaidTotal: '0', unbilled: '0', unlinked: '0', invoices: [] });
+  });
+
   it('khoản chi lập tay ở Sổ nhật ký (báo nợ, Nợ 331 đúng nhà cung cấp) cũng đứng tên được; đảo thì hoá đơn mở lại', async () => {
     const s = await supplier('NCC-TRA8', 'Nhà cung cấp trả bằng chứng từ tay');
     const inv = await mk(s, '700000');

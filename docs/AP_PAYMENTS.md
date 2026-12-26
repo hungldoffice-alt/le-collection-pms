@@ -52,6 +52,12 @@ Hai phần bù trừ nhau trong một con số, xem mục Giới hạn.
   hạn theo số tiền của riêng chứng từ đứng tên, để hoá đơn trả làm nhiều lần hoặc trả sau khi cấn trừ bồi thường vẫn ghi nhận
   được (ghi theo chứng từ cuối). Hoá đơn từ ngưỡng theo hình thức của chứng từ đứng tên: báo nợ cần số
   chứng từ, phiếu chi tiền mặt phải xác nhận và phần mềm ghi bút toán loại thuế theo ngày chứng từ (kỳ đó đã khoá thì từ chối).
+- **Đường cũ "Ghi chứng từ CK" đã bỏ** ([141]). `POST accounting/purchase-invoices/:id/non-cash-ref` (nút Ghi chứng từ CK ở thẻ
+  Mua vào) ghi hoá đơn từ ngưỡng là đã trả qua ngân hàng mà không gắn chứng từ chi và không so với sổ cái. Thử ngày 26/12/2026
+  với nhà cung cấp chưa có khoản chi nào: hoá đơn 6,6 triệu thành "Đã trả", TK 331 vẫn nợ nguyên, hoá đơn rời danh sách chưa
+  trả nên không tích trả được nữa. Việc đường cũ dùng để làm nay đi qua hai đường ở trên: hoá đơn chưa trả thì trả theo hoá đơn
+  bằng chuyển khoản; hoá đơn đã chuyển khoản bằng một khoản chi ghi từ trước thì Ghi nhận đã trả theo báo nợ đó. Cả hai đều cần
+  số chứng từ chuyển khoản cho hoá đơn từ ngưỡng.
 - **Đảo phiếu chi.** `POST accounting/entries/:id/reverse` (quyền `GL.REVERSE`, người lập không tự đảo, như trước): mọi hoá đơn
   đang ghi trả bằng chứng từ đó trở lại chưa trả; hoá đơn từ ngưỡng đã bị loại khấu trừ thì bút toán loại thuế được đảo cùng
   ngày và trạng thái thuế về "Chờ thanh toán". Trả lại bằng tiền mặt thì ghi bút toán loại thuế mới (`NCVAT:<hoá đơn>:2`).
@@ -76,6 +82,10 @@ Trả nhà cung cấp báo số đó, kế toán tích các hoá đơn đã đư
 
 Hoá đơn còn hiệu lực mà chứng từ ghi sổ đã bị đảo ở Sổ nhật ký từ trước: hiện trong danh sách với lý do, không tích được,
 không tính vào tổng hoá đơn chưa trả (`409 INVOICE_VOUCHER_REVERSED` nếu gọi API).
+
+Hoá đơn đã ghi bằng nút "Ghi chứng từ CK" trước khi nút này bị bỏ: vẫn hiện "Đã trả" kèm ngày, không có số chứng từ chi, phần
+mềm không tự gỡ. Nếu khoản tiền đó chưa từng được ghi chi thì sổ cái còn công nợ không có hoá đơn (`unbilled`); khi trả thật thì
+ghi một khoản trả không chọn hoá đơn. Chưa kiểm trên máy thật có hoá đơn nào như vậy không.
 
 ## Giới hạn
 

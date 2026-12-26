@@ -132,6 +132,11 @@ test.describe('Kế toán, thẻ Công nợ: trả nhà cung cấp theo hoá đ�
   test('hoá đơn từ 5 triệu: trả tiền mặt bị hỏi lại về thuế, chuyển khoản phải có số chứng từ', async ({ page, api }) => {
     const s = await supplier(api, 'HS', 'Hải sản thử');
     const inv = await invoice(api, s.id, '6000000', 'Hải sản tiệc cưới');
+    // Thẻ Mua vào: hoá đơn từ 5 triệu chưa trả ghi "Chờ thanh toán". Nút cũ "Ghi chứng từ CK" đã bỏ: nó ghi hoá đơn đã trả
+    // mà không cần khoản chi nào, sổ cái vẫn còn nợ. Trả hoặc ghi nhận đã trả đều làm ở thẻ Công nợ.
+    await page.goto(purchasesTab());
+    await expect(line(page, s, inv.no).getByText('Chờ thanh toán')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ghi chứng từ CK' })).toHaveCount(0);
     const box = await open(page, s.id);
     await tick(box, inv.no);
     await box.getByLabel('Hình thức').selectOption('CASH');

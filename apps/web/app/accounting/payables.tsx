@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { vnd, type Aging, type LedgerAccountRow, type PartnerBalances, type PartnerLedger, type Property, type PurchaseInvoiceRow, type Supplier } from '@/lib/api';
 import { api } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
-import { CancelInvoiceButton, NonCashRefButton, PurchaseInvoiceForm, SupplierForm } from './payables-client';
+import { CancelInvoiceButton, PurchaseInvoiceForm, SupplierForm } from './payables-client';
 import { SettlementForm } from './supplier-payment';
 import { ExportButtons } from '@/components/pms/export-buttons';
 import { AddSheet } from '@/components/pms/add-sheet';
@@ -163,7 +163,7 @@ export async function Purchases(p: { from: string; to: string; pid: string; prop
                     <>{dmy(i.dueDate)}{i.status === 'POSTED' && <div className={cn(i.dueDate.slice(0, 10) < todayVn ? 'font-medium text-destructive' : 'text-muted-foreground')}>{i.dueDate.slice(0, 10) < todayVn ? 'Chưa trả, quá hạn' : 'Chưa trả'}</div>}</>
                   )}
                   {/* hoá đơn đã huỷ không còn chờ thanh toán: không hiện "Chờ thanh toán" cạnh "Đã huỷ" */}
-                  {i.taxDeductibility && i.taxDeductibility !== 'NOT_REQUIRED' && !(i.status === 'CANCELLED' && i.taxDeductibility === 'PENDING_PAYMENT') && <div className={cn(i.taxDeductibility === 'NON_DEDUCTIBLE_TAX_ADJUSTMENT' ? 'text-destructive' : i.taxDeductibility === 'PENDING_PAYMENT' ? 'text-warning' : 'text-muted-foreground')}>{DEDUCTIBILITY_LABEL[i.taxDeductibility]}{i.nonCashPaymentRef ? ` (${i.nonCashPaymentRef})` : ''}</div>}{i.status === 'POSTED' && i.taxDeductibility === 'PENDING_PAYMENT' && <NonCashRefButton id={i.id} />}
+                  {i.taxDeductibility && i.taxDeductibility !== 'NOT_REQUIRED' && !(i.status === 'CANCELLED' && i.taxDeductibility === 'PENDING_PAYMENT') && <div className={cn(i.taxDeductibility === 'NON_DEDUCTIBLE_TAX_ADJUSTMENT' ? 'text-destructive' : i.taxDeductibility === 'PENDING_PAYMENT' ? 'text-warning' : 'text-muted-foreground')}>{DEDUCTIBILITY_LABEL[i.taxDeductibility]}{i.nonCashPaymentRef ? ` (${i.nonCashPaymentRef})` : ''}</div>}
                 </td>
                 <td className="pr-3 text-right">{i.status === 'POSTED' ? <CancelInvoiceButton id={i.id} /> : <span className="text-xs no-underline">Đã huỷ</span>}</td>
               </tr>

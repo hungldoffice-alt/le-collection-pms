@@ -146,11 +146,6 @@ export class SupplierPayablesQuery {
   @IsOptional() @IsString() propertyId?: string;
 }
 
-export class NonCashRefDto {
-  @IsString() @MinLength(4) @MaxLength(80) ref: string;
-  @Matches(DATE) paidAt: string;
-}
-
 export class PartnerQuery {
   /** csv (nhập phần mềm khác) hoặc xlsx (Excel chuẩn có tiêu đề) */
   @IsOptional() @IsIn(['csv', 'xlsx']) format?: 'csv' | 'xlsx';
