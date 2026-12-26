@@ -36,6 +36,17 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     ],
   },
   {
+    id: '2026-12-26-126',
+    date: '2026-12-26',
+    title: 'Cơ sở đang chọn không còn tự đổi',
+    prs: '[126]',
+    items: [
+      { kind: 'Thay đổi', text: 'Trước đây, tài khoản làm việc ở nhiều cơ sở có lúc bị chuyển sang cơ sở khác dù không bấm gì, nhất là sau khi mở trang chủ. Nay cơ sở đang chọn chỉ đổi khi anh chị tự chọn ở thanh trên, bấm vào thẻ hoặc liên kết của cơ sở khác, hoặc mở một liên kết đến cơ sở mình được phân.' },
+      { kind: 'Mới', text: 'Mở nhiều tab: mỗi trang làm việc đúng cơ sở ghi trên địa chỉ của nó, tải lại trang không làm đổi cơ sở. Nếu tab khác đã chuyển sang cơ sở khác, trang hiện một dải nhắc để anh chị chọn tiếp tục ở cơ sở cũ hay chuyển theo.' },
+      { kind: 'Lưu ý', text: 'Trước khi ghi tiền hoặc nhận, trả phòng, vẫn nên nhìn tên cơ sở ở thanh trên.', roles: [FO, AC, MG, FNB, SPA, HK] },
+    ],
+  },
+  {
     id: '2026-12-26-125',
     date: '2026-12-26',
     title: 'Che số thẻ: không còn bỏ sót, không còn che nhầm số điện thoại, số tài khoản',
