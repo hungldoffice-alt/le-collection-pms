@@ -489,3 +489,62 @@ test.describe('Tên cơ sở thay cho mã cơ sở (27/12)', () => {
     await expect.soft(page.locator('main')).not.toContainText(CODE);
   });
 });
+
+/**
+ * Kiểm toán giao diện 27/12: menu thả ở thanh trên (chọn cơ sở, Tạo mới, tài khoản). Trên màn hình cảm ứng mục trong menu chỉ cao 34px
+ * (quy tắc 44px bỏ sót thẻ a, div có role menuitem); điện thoại xoay ngang thì menu cao hơn màn hình, mục cuối bị che và không cuộn tới được;
+ * trên máy 320px menu rộng hơn màn hình. Nay mục cao 44px, menu không vượt màn hình và cuộn được bên trong.
+ */
+test.describe('Menu thả trên màn hình cảm ứng (27/12)', () => {
+  const MENUS = ['Chọn cơ sở làm việc', 'Tạo mới', 'Tài khoản'];
+  const open = async (page: import('@playwright/test').Page, name: string) => {
+    await page.getByRole('banner').getByRole('button', { name, exact: true }).click();
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    return menu;
+  };
+  const close = async (page: import('@playwright/test').Page) => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+  };
+
+  test.describe('điện thoại 390px', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    test('mọi mục trong menu cao đủ 44px để chạm', async ({ page }) => {
+      await page.goto('/dashboard', { waitUntil: 'networkidle' });
+      for (const name of MENUS) {
+        const menu = await open(page, name);
+        // Menu mở có hiệu ứng phóng nhẹ: đo lại tới khi đứng yên
+        await expect.poll(() => menu.locator('[role^="menuitem"]').evaluateAll((els) => Math.min(...els.map((e) => Math.round(e.getBoundingClientRect().height)))), { message: `${name}: mục thấp nhất` }).toBeGreaterThanOrEqual(44);
+        await close(page);
+      }
+    });
+  });
+
+  test.describe('điện thoại xoay ngang 844×390', () => {
+    test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    test('menu dài hơn màn hình: nằm trọn trong màn hình, cuộn tới được mục cuối', async ({ page }) => {
+      await page.goto('/dashboard', { waitUntil: 'networkidle' });
+      for (const name of ['Tạo mới', 'Tài khoản']) {
+        const menu = await open(page, name);
+        await expect.poll(() => menu.evaluate((m) => Math.round(m.getBoundingClientRect().bottom) <= window.innerHeight), { message: `${name}: đáy menu trong màn hình` }).toBe(true);
+        const last = menu.locator('[role^="menuitem"]').last();
+        await last.scrollIntoViewIfNeeded();
+        await expect(last, `${name}: mục cuối`).toBeInViewport({ ratio: 0.99 });
+        await close(page);
+      }
+    });
+  });
+
+  test.describe('điện thoại nhỏ 320px', () => {
+    test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+    test('menu không rộng hơn màn hình', async ({ page }) => {
+      await page.goto('/dashboard', { waitUntil: 'networkidle' });
+      for (const name of MENUS) {
+        const menu = await open(page, name);
+        await expect.poll(() => menu.evaluate((m) => { const r = m.getBoundingClientRect(); return r.left >= -0.5 && r.right <= window.innerWidth + 0.5; }), { message: `${name}: hai mép menu trong màn hình` }).toBe(true);
+        await close(page);
+      }
+    });
+  });
+});

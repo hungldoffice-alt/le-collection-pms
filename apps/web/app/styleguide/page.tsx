@@ -68,9 +68,11 @@ export default function StyleGuide() {
       />
 
       <Section title="Logo" description="Quy chuẩn 2.0: logo công ty ba sắc (vòng Teal, cánh trái Xanh rừng, cánh phải San hô; trên nền Teal đổi sang Ngà, Vàng sáng, San hô sáng). Mỗi cơ sở có logo riêng, bản đứng cho thẻ, trang khách và tiêu đề bản in (bản trong suốt trên giấy trắng); bản ngang cho dải hẹp. Không đổi tỉ lệ, không thêm hiệu ứng.">
-        <div className="flex flex-wrap items-center gap-4 rounded-xl border bg-card p-4">
+        {/* Các bản logo cho nền sáng đặt trên ô giấy trắng (lc-light) để xem đúng cả khi giao diện đang tối */}
+        <div className="lc-light flex flex-wrap items-center gap-4 rounded-xl border bg-card p-4">
           <BrandMark tone="tri" className="h-14" />
           <BrandMark tone="tri" depth className="h-14" title="Le Collection, bản nổi khối cho thanh trên của PMS" />
+          <span className="grid place-items-center rounded-lg bg-[#111919] p-2"><BrandMark tone="tri-dark" depth className="h-12" title="Le Collection, bản nổi khối cho thanh trên khi giao diện tối" /></span>
           <BrandMark className="h-14" />
           <BrandLogo variant="light" className="h-20 w-auto rounded-none" />
           <BrandLogo className="h-24 w-auto" />
@@ -86,7 +88,7 @@ export default function StyleGuide() {
         </ul>
       </Section>
 
-      <Section title="Màu nền tảng" description="Quy chuẩn thương hiệu Le Collection (giữ nguyên ở 2.0): Teal 60, Ngà 25, Vàng 10, Mực 5. Vàng chỉ điểm xuyết, không làm nền lớn; chữ vàng trên teal chỉ dùng cho chữ lớn.">
+      <Section title="Màu nền tảng" description="Quy chuẩn thương hiệu Le Collection (giữ nguyên ở 2.0): Teal 60, Ngà 25, Vàng 10, Mực 5. Vàng chỉ điểm xuyết, không làm nền lớn; chữ vàng trên teal chỉ dùng cho chữ lớn. Mã màu ghi ở đây là của giao diện sáng (06:00 đến 18:00 giờ Việt Nam); buổi tối các token tự đổi sang bộ tối, xem docs/DESIGN.md mục Giao diện sáng và tối.">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {CORE.map(([name, token, use, cls]) => (
             <div key={token} className="overflow-hidden rounded-xl border bg-card">

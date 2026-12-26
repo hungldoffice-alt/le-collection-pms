@@ -13,7 +13,7 @@ export const badgeVariants = cva('inline-flex items-center gap-1 whitespace-nowr
       warning: 'bg-warning/10 text-warning ring-1 ring-inset ring-warning/25',
       destructive: 'bg-destructive/10 text-destructive ring-1 ring-inset ring-destructive/25',
       info: 'bg-info/10 text-info ring-1 ring-inset ring-info/25',
-      gold: 'bg-gold-soft text-[#7A5A14]',
+      gold: 'bg-gold-soft text-[#7A5A14] dark:text-gold-deep',
     },
   },
   defaultVariants: { variant: 'secondary' },

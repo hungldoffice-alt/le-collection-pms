@@ -11,7 +11,7 @@ Nguyên tắc chung:
 ## Kỹ thuật
 
 - Next.js 15 App Router, Tailwind 3.4, shadcn/ui (Radix + `class-variance-authority`), icon `lucide-react`.
-- Token màu là biến CSS HSL trong `apps/web/app/globals.css` (sáng và tối). Tailwind đọc qua `tailwind.config.ts`.
+- Token màu là biến CSS trong `apps/web/app/globals.css` (bộ sáng và bộ tối, xem mục "Giao diện sáng và tối theo giờ Việt Nam"). Tailwind đọc qua `tailwind.config.ts`.
 - Component gốc: `apps/web/components/ui/*`. Component nghiệp vụ: `apps/web/components/pms/*`.
 - Lớp dùng chung cho form cũ: `lib/ui.ts` (`ui.input`, `ui.primary`, `ui.ghost`, `ui.danger`, `ui.small`). Màn hình mới dùng component.
 - Định dạng: `lib/format.ts` (`money`, `dmy`, `dm`, `weekday`). Tiền luôn là số nguyên VND.
@@ -30,6 +30,26 @@ Nguyên tắc chung:
 | `success` / `warning` / `destructive` / `info` | | Trạng thái. Không dùng `red-*`, `emerald-*`, `sky-*`… trực tiếp. |
 
 Bảng màu đầy đủ: `lagoon-50…900` (700 = Teal), `sand-50…500` (200 = Ngà), `gold` / `gold-soft` / `gold-deep`, `ivory`, `ink`, `bougainvillea`.
+
+### Giao diện sáng và tối theo giờ Việt Nam (27/12/2026)
+
+PMS tự đổi giao diện theo giờ Việt Nam (UTC+7, không có giờ mùa hè), **không** theo cài đặt sáng, tối của từng máy: **sáng từ 06:00, tối từ 18:00**. Hai mốc là hằng số `THEME_LIGHT_FROM_MIN`, `THEME_DARK_FROM_MIN` trong `packages/shared/src/theme.ts`; đổi giờ thì sửa ở đó (giao diện, câu ghi trong menu và bài kiểm thử đều đọc từ đây).
+
+- **Cách chạy.** Máy chủ tính theo giờ của máy chủ và gắn sẵn lớp `dark` lên `<html>` khi dựng trang (`app/layout.tsx`), nên trang không chớp sáng rồi mới tối. `components/pms/theme-clock.tsx` giữ cho trang đang mở đổi đúng mốc mà không cần tải lại; nó tính theo độ lệch với giờ máy chủ nên máy đặt sai giờ, sai múi giờ vẫn đổi đúng lúc. Next dựng lại thẻ `meta theme-color` (màu thanh trình duyệt) mỗi lần trang nhận dữ liệu mới từ máy chủ; thành phần này đặt lại thẻ theo chế độ đang hiện, nên đừng tự sửa thẻ đó ở nơi khác.
+- **Ghim trên từng máy.** Menu tài khoản có mục "Giao diện trên máy này": Tự động theo giờ (mặc định), Luôn sáng, Luôn tối. Lựa chọn lưu ở cookie `lc_theme` của máy đó, không lưu theo tài khoản.
+- **Luôn sáng:** bản in (bộ tối chỉ nằm trong `@media screen`), tờ giấy của bản in xem trên màn hình (`PrintDocument` mang lớp `lc-light`), cửa sổ xem trước bản in, mọi trang gửi khách (`/stay`, `/checkin`, `/survey`, `/upgrade`, `/invoice`, `/pay`, `/book`) và trang ghép loa `/loa`.
+- **Bảng màu tối** lấy từ quy chuẩn thương hiệu: nền từ Mực (`background` #111919, `card` #1A2424), chữ Ngà sáng #F2EDE1, màu chính Teal sáng #56BDB2, nhấn Vàng sáng #E2BE6A; logo thanh trên dùng bộ màu logo cho nền tối của quy chuẩn 2.0 (vòng Ngà, cánh Vàng sáng và San hô sáng). Màu cơ sở và màu trạng thái phòng có bản sáng hơn cho nền tối (Xanh rừng #163626 chìm vào nền tối nên thành #6DBE96).
+
+Quy tắc khi viết màn hình:
+
+- **Chỉ dùng token** (`bg-card`, `bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-primary text-primary-foreground`, `text-destructive`…). Không viết `bg-white`, `text-white`, `text-black`, mã màu `#…` hay `bg-[#…]` cho bề mặt và chữ của ứng dụng: chúng không đổi theo sáng, tối. Chữ trên nền màu trạng thái dùng cặp `bg-destructive text-destructive-foreground` (tương tự `success`, `warning`, `info`, `primary`).
+- Chữ trên **nền đặc màu cơ sở** dùng `text-property-fg` (trắng ở bản sáng, sẫm ở bản tối), có sẵn trong `propertyStyle(id).solid`.
+- Thanh kính (thanh trên, thanh đáy, thanh hành động) dùng `bg-card/80 backdrop-blur-md`; lớp phủ sau hộp thoại và sau bảng chọn phân hệ trên điện thoại dùng `bg-white/80 dark:bg-background/80` (bản sáng giữ lớp phủ trắng như trước).
+- Vùng phải luôn là "giấy trắng" trong trang tối (bản in xem trên màn hình): thêm lớp `lc-light` lên khung ngoài; mọi token bên trong trở về bộ sáng.
+- Ngoại lệ được giữ màu cố định: ảnh mã QR và ô ký tên (nền trắng), lớp phủ trên ảnh và video (đen), mảng Teal thương hiệu ở trang đăng nhập và đầu trang khách.
+- Cần khác hẳn giữa hai chế độ thì dùng biến thể `dark:` (ví dụ `dark:bg-muted`). Biến thể này chỉ chạy trên màn hình và không chạy trong vùng `lc-light`.
+- Thêm token màu mới: khai cả hai bộ trong `globals.css` (`:root, .lc-light` và `.dark`). `node scripts/check-theme-tokens.mjs` (chạy trong CI) báo lỗi khi thiếu bản tối hoặc khi một cặp chữ và nền không đạt 4,5 : 1.
+- Dòng "đang tắt", "ngừng dùng": không làm mờ cả dòng bằng `opacity-*` (chữ rơi xuống dưới 4,5 : 1); dùng `text-muted-foreground` kèm `bg-muted/40` hoặc viền đứt.
 
 ### Màu cơ sở
 
@@ -74,11 +94,13 @@ Trạng thái đặt phòng, folio, chứng từ: `<StatusBadge status="CHECKED_
 | Badge | `ui/badge.tsx` | `success`, `warning`, `destructive`, `info`, `gold`… |
 | Card | `ui/card.tsx` | Header, Title, Description, Content, Footer |
 | Input, MoneyInput, Textarea, NativeSelect | `ui/input.tsx` | MoneyInput tự chấm phân cách nghìn |
+| DateInput, MonthInput | `pms/date-input.tsx`, `pms/month-input.tsx` | Gõ dd/mm/yyyy hoặc bấm nút lịch. Ô đặt bề rộng cố định (`w-32`, `w-36`) không hẹp hơn 9rem, trên màn hình cảm ứng 9,5rem, để hiện trọn ngày (`globals.css`). Trong cột hẹp dùng `w-full`: ô tự ẩn nút lịch khi không đủ chỗ. Ô `w-full` đặt trong nhãn của một hàng `flex flex-wrap` thì đặt bề rộng cho nhãn (`w-36`), nếu không ô chỉ rộng mức tối thiểu 6rem. Trên màn hình cảm ứng nút lịch rộng 44px khi ô từ 160px |
 | Field, Label | `ui/label.tsx` | Nhãn + gợi ý + lỗi |
 | Table | `ui/table.tsx` | Bọc trong `.scroll-table` để cột đầu dính khi cuộn ngang |
 | Tabs, LinkTabs | `ui/tabs.tsx`, `ui/link-tabs.tsx` | LinkTabs giữ tab trên URL |
 | Dialog | `ui/dialog.tsx` | Điện thoại: bottom sheet. Máy tính: giữa màn hình |
-| DropdownMenu, Tooltip, Separator, Skeleton, Alert | `ui/*` | |
+| DropdownMenu | `ui/dropdown-menu.tsx` | Mục cao 44px trên màn hình cảm ứng (quy tắc `[role^='menuitem']` trong khối `pointer: coarse` của `globals.css`). Khung menu không vượt màn hình: cao hơn chỗ còn trống thì cuộn trong menu, rộng hơn màn hình thì chữ xuống dòng; không đặt `overflow-hidden` hay chiều cao cố định cho khung. Nhóm chọn một dùng `DropdownMenuRadioGroup` + `DropdownMenuRadioItem` (dấu tích bên phải, chọn xong menu vẫn mở) |
+| Tooltip, Separator, Skeleton, Alert | `ui/*` | |
 | PageHeader, ActionBar, Stat, EmptyState, Money | `pms/layout.tsx` | |
 | PropertyTag, PropertyChips | `pms/property.tsx` | |
 | RoomStatusBadge, StatusBadge | `pms/status.tsx` | |
@@ -137,6 +159,7 @@ Chuyển động chỉ để trả lời thao tác hoặc cho biết trang đang
 
 - Không còn màu Tailwind gốc (`red-*`, `emerald-*`, `sky-*`, `slate-*`…) trong `app/` và `components/`: `grep -rnE "(bg|text|border)-(red|emerald|sky|slate|amber)-[0-9]" apps/web/app apps/web/components`.
 - Chụp màn hình iPhone 14 (Playwright `devices['iPhone 14']`) cho màn hình đã sửa: nút chính phải nằm trong nửa dưới màn hình.
+- Xem màn hình đã sửa ở **cả hai chế độ** (menu tài khoản → Giao diện trên máy này → Luôn sáng / Luôn tối): không còn mảng nền trắng, chữ sẫm trên nền tối hay hình vẽ chìm vào nền. Không còn màu gõ cứng: `grep -rnE "(bg|text|border|ring)-(white|black)\b|\[#[0-9A-Fa-f]{3,8}\]" apps/web/app apps/web/components` chỉ còn các ngoại lệ đã ghi ở mục Màu.
 
 ## Bộ token 2026-12-11
 

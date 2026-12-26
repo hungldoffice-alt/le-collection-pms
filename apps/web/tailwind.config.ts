@@ -5,8 +5,12 @@ import animate from 'tailwindcss-animate';
  * Le Collection PMS · Tropical Boutique Hospitality × Modern SaaS.
  * Mọi màu đi qua biến CSS trong app/globals.css (sáng/tối). Quy chuẩn đầy đủ: docs/DESIGN.md, trang mẫu /styleguide.
  */
+/** Màu đổi theo sáng, tối: biến CSS giữ ba kênh R G B (globals.css) để lớp có độ trong suốt như bg-room-ooo/20 vẫn chạy */
+const ch = (name: string) => `rgb(var(${name}) / <alpha-value>)`;
+
 export default {
-  darkMode: ['class'],
+  // Biến thể dark: đi cùng bộ token tối trong globals.css: chỉ trên màn hình (bản in luôn sáng) và không áp trong vùng giấy .lc-light
+  darkMode: ['variant', '@media screen { &:is(.dark *):not(:is(.lc-light, .lc-light *)) }'],
   content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}', './lib/**/*.{ts,tsx}'],
   theme: {
     container: { center: true, padding: '1.5rem', screens: { '2xl': '1440px' } },
@@ -32,7 +36,7 @@ export default {
         lagoon: { 50: '#EEF5F4', 100: '#D9EAE8', 200: '#B0D3D0', 300: '#7DB5B1', 400: '#4E9793', 500: '#2E7A77', 600: '#1A605E', 700: '#0A4C4B', 800: '#083B3A', 900: '#062B2A' },
         sand: { 50: '#FCFAF5', 100: '#F9F5EC', 200: '#F4EEDF', 300: '#E6DCC4', 400: '#CDBE9C', 500: '#A99A74' },
         // Quy chuẩn 1.0: Vàng phẳng #C9A24A (nhấn, không làm chữ nhỏ trên nền sáng), Ngà #F4EEDF, Mực #1E2A2A
-        gold: { DEFAULT: '#C9A24A', soft: '#F5ECD6', deep: '#72561A' },
+        gold: { DEFAULT: '#C9A24A', soft: ch('--gold-soft'), deep: ch('--gold-deep') },
         ivory: '#F4EEDF',
         ink: '#1E2A2A',
         bougainvillea: { DEFAULT: '#B8336A', soft: '#F6DCE7' },
@@ -44,11 +48,17 @@ export default {
         status: { available: 'var(--status-available)', occupied: 'var(--status-occupied)', dirty: 'var(--status-dirty)', error: 'var(--status-error)' },
         // Nhận diện cơ sở theo quy chuẩn 1.0 (giữ nguyên ở 2.0): Garden + Lodge Xanh rừng #163626 (phân biệt bằng tên), Boutique + Villa Jardin San hô #F2795B,
         // Harmony San hô nhấn #D9603F. Chữ nhỏ màu san hô dùng San hô trầm #A8442C (coral-deep). Dùng cho chấm màu, viền trái thẻ, chip lọc
-        property: { boutique: '#F2795B', garden: '#163626', lodge: '#163626', jardin: '#F2795B', 'jardin-text': '#A8442C', 'jardin-soft': '#FDE6DE', harmony: '#D9603F', 'coral-deep': '#A8442C', p6: '#1D5FA8', p7: '#B0640C', p8: '#0F7A86', p9: '#8E2F52', p10: '#56751A', p11: '#7A3E2C' },
+        property: {
+          boutique: ch('--property-boutique'), garden: ch('--property-garden'), lodge: ch('--property-lodge'), jardin: ch('--property-jardin'), 'jardin-text': ch('--property-jardin-text'),
+          'jardin-soft': ch('--property-jardin-soft'), harmony: ch('--property-harmony'), 'coral-deep': ch('--property-coral-deep'),
+          p6: ch('--property-p6'), p7: ch('--property-p7'), p8: ch('--property-p8'), p9: ch('--property-p9'), p10: ch('--property-p10'), p11: ch('--property-p11'),
+          // Chữ đặt trên nền đặc màu cơ sở: trắng ở giao diện sáng, sẫm ở giao diện tối (nền đặc lúc đó là bản màu đã nâng sáng)
+          fg: ch('--property-fg'),
+        },
         // Bảng màu phụ quy chuẩn 2.0 (biểu đồ, ô thông tin, tối đa 20% bề mặt): Cát, Biển, Rêu, Hoàng hôn, Đá
         accent2: { sand: '#E8DCC6', sea: '#4F8F8C', moss: '#6F7F4E', sunset: '#E59A62', stone: '#8C8578' },
-        // Trạng thái phòng (housekeeping, tape chart). Ghi mã hex, trùng --status-* trong globals.css: Tailwind 3 bỏ qua độ mờ (bg-room-ooo/20) khi màu là var(...)
-        room: { clean: '#11672F', dirty: '#924207', inspected: '#1A615C', occupied: '#1D4ED8', ooo: '#B91C1C', oos: '#57534E' },
+        // Trạng thái phòng (housekeeping, tape chart). Giá trị ở globals.css (--room-*, bản sáng trùng --status-*), bản tối sáng hơn để đọc được trên nền tối
+        room: { clean: ch('--room-clean'), dirty: ch('--room-dirty'), inspected: ch('--room-inspected'), occupied: ch('--room-occupied'), ooo: ch('--room-ooo'), oos: ch('--room-oos') },
       },
       fontFamily: {
         // Montserrat (chữ chính, đã chốt); chữ Hàn rơi về Noto Sans KR nếu máy có

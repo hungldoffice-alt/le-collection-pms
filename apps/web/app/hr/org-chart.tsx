@@ -34,7 +34,7 @@ export function OrgChart({ org }: { org: OrgStructure }) {
             <h2 className="text-lg font-semibold">{p.name}</h2>
             <Link href={`/hr?tab=staff&property=${p.id}`} className={`${ui.link} -my-2 -mr-2 tabular-nums`}>{p.total} người · danh sách</Link>
           </header>
-          <div className="rounded-xl bg-[#F3F1EC] p-3">
+          <div className="rounded-xl bg-[#F3F1EC] p-3 dark:bg-muted">
             <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Quản lý cơ sở</div>
             {p.managers.length ? <People list={p.managers} strong /> : <p className="text-sm text-warning">Chưa có quản lý cơ sở</p>}
           </div>
@@ -50,7 +50,7 @@ export function OrgChart({ org }: { org: OrgStructure }) {
 
 function DeptCard({ d, headLabel }: { d: OrgDeptNode; headLabel: string }) {
   return (
-    <div className={cn('space-y-2 rounded-xl border border-border p-3', d.total === 0 && 'opacity-60')}>
+    <div className={cn('space-y-2 rounded-xl border border-border p-3', d.total === 0 && 'border-dashed text-muted-foreground')}>
       <div className="flex items-baseline justify-between gap-2">
         <div className="font-medium">{d.name}</div>
         <span className="text-xs text-muted-foreground tabular-nums">{d.total}</span>

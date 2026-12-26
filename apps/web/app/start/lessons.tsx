@@ -43,7 +43,7 @@ export function StartLessons({ userKey, tracks, demo }: { userKey: string; track
                   const ok = done.includes(l.code);
                   return (
                     <li key={l.code} id={l.code} className="flex scroll-mt-24 gap-3 py-3 target:rounded-md target:bg-primary/5">
-                      <button type="button" onClick={() => toggle(l.code)} aria-pressed={ok} aria-label={ok ? `Bỏ đánh dấu bài ${l.code}` : `Đánh dấu đã học bài ${l.code}`} className={cn('mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-full border text-xs font-semibold', ok ? 'border-success bg-success text-white' : 'text-muted-foreground hover:bg-muted')}>
+                      <button type="button" onClick={() => toggle(l.code)} aria-pressed={ok} aria-label={ok ? `Bỏ đánh dấu bài ${l.code}` : `Đánh dấu đã học bài ${l.code}`} className={cn('mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-full border text-xs font-semibold', ok ? 'border-success bg-success text-success-foreground' : 'text-muted-foreground hover:bg-muted')}>
                         {ok ? <Check className="size-4" /> : l.code}
                       </button>
                       <div className="min-w-0 flex-1 space-y-1">

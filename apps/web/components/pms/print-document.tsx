@@ -86,7 +86,7 @@ export async function PrintDocument({
 }) {
   const data = header ?? (await loadPrintHeader(propertyId));
   return (
-    <article className={cn('lc-print-doc mx-auto max-w-4xl space-y-5 rounded-xl bg-card p-6 text-sm shadow-card print:max-w-none print:space-y-3 print:rounded-none print:p-0 print:shadow-none', className)}>
+    <article className={cn('lc-print-doc lc-light mx-auto max-w-4xl space-y-5 rounded-xl bg-card p-6 text-sm shadow-card print:max-w-none print:space-y-3 print:rounded-none print:p-0 print:shadow-none', className)}>
       <div className="flex flex-wrap justify-end gap-2 print:hidden" data-print="hide">{actions}<PrintButton /></div>
       <PrintLetterhead data={data} propertyId={propertyId} lang={lang} />
       <div className="text-center">

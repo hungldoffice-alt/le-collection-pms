@@ -4,7 +4,7 @@ import { cookies, headers } from 'next/headers';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { Suspense } from 'react';
-import { fmtDateTime, hasRooms } from '@lc/shared';
+import { fmtDateTime, hasRooms, resolveTheme, THEME_COLOR, THEME_COOKIE, themePref } from '@lc/shared';
 import { BottomNav, ModuleBar, PropertyStripe, Sidebar } from '@/components/pms/app-shell';
 import { BrandMark } from '@/components/pms/brand';
 import { CopilotButton } from '@/components/pms/copilot';
@@ -27,6 +27,7 @@ import { WhatsNew } from '@/components/pms/whats-new';
 import { MaintenanceBanner } from '@/components/pms/maintenance-banner';
 import { ShellA11y } from '@/components/pms/shell-a11y';
 import { DemoBanner, demoMode } from '@/components/pms/demo-banner';
+import { ThemeClock } from '@/components/pms/theme-clock';
 import { maintenanceStatusAction } from './shell-actions';
 import { LATEST_RELEASE, unseen } from '@/lib/release-notes';
 // Quy chuẩn thương hiệu 2.0: chỉ Montserrat (SemiBold 600 tiêu đề, Medium 500 nhãn, Regular 400 nội dung, Bold 700 số điện thoại).
@@ -37,7 +38,16 @@ import './globals.css';
 
 
 export const metadata: Metadata = { title: 'Le Collection PMS', description: 'Hệ thống quản lý chuỗi Le Collection', appleWebApp: { capable: true, title: 'Le Collection', statusBarStyle: 'default' }, icons: { icon: [{ url: '/icons/icon.svg', type: 'image/svg+xml' }], apple: '/icons/apple-touch-icon.png' } };
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#FAF9F6' };
+/**
+ * Màu thanh trình duyệt trên điện thoại đi theo nền trang: sáng ban ngày, tối buổi tối (giờ Việt Nam) hoặc theo lựa chọn ghim của máy.
+ * Trang khách và bản in xem trước luôn sáng.
+ */
+export async function generateViewport(): Promise<Viewport> {
+  const h = await headers();
+  const plain = h.get('x-lc-guest') === '1' || h.get('x-lc-embed') === '1' || h.get('x-lc-public') === '1';
+  const mode = plain ? 'light' : resolveTheme(themePref((await cookies()).get(THEME_COOKIE)?.value));
+  return { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: THEME_COLOR[mode] };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = (await cookies()).get('lc_user')?.value;
@@ -88,8 +98,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const staff = isStaffView(full);
   const nav = !!user && !staff;
   const demo = demoMode();
+  // Giao diện sáng ban ngày, tối buổi tối theo giờ Việt Nam (máy có thể ghim ở menu tài khoản). Máy chủ gắn sẵn lớp `dark` nên trang không
+  // chớp sáng rồi mới tối; ThemeClock giữ cho trang đang mở đổi đúng mốc. Trang khách và bản in xem trước (hai nhánh trên) luôn sáng.
+  const themeChoice = themePref((await cookies()).get(THEME_COOKIE)?.value);
+  const now = Date.now();
+  // Trang đặt phòng (/book) và trang thanh toán QR (/pay) là trang của khách dù dùng chung khung này: luôn sáng như các trang khách khác
+  const themed = (await headers()).get('x-lc-public') !== '1';
   return (
-    <html lang="vi">
+    <html lang="vi" className={themed && resolveTheme(themeChoice, now) === 'dark' ? 'dark' : undefined}>
       <body className="min-h-dvh" data-sidebar={nav ? (collapsed ? 'collapsed' : 'open') : undefined} data-staff={staff ? '' : undefined}>
         <TooltipProvider>
         <AccessProvider value={me}>
@@ -103,11 +119,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {/* WCAG 2.4.1: bỏ qua thanh trên và menu (trước đây phải bấm Tab hơn 30 lần mới tới nội dung) */}
           <a href="#noi-dung" className="sr-only z-[80] rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-3 print:hidden">Bỏ qua menu, tới nội dung chính</a>
           <ShellA11y />
-          <header data-lc-header className="sticky top-0 z-40 border-b border-border bg-white/80 pt-[env(safe-area-inset-top)] text-foreground backdrop-blur-md print:hidden">
+          <header data-lc-header className="sticky top-0 z-40 border-b border-border bg-card/80 pt-[env(safe-area-inset-top)] text-foreground backdrop-blur-md print:hidden">
             {demo && <DemoBanner />}
             <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-2 sm:px-4">
               <Link href="/" className="mr-1 flex shrink-0 items-center gap-2 lg:w-[13.5rem]">
-                <BrandMark tone="tri" depth className="h-9" />
+                {/* Logo ba sắc: bộ màu nền sáng ban ngày, bộ màu nền tối (Ngà, Vàng sáng, San hô sáng) của quy chuẩn 2.0 khi giao diện tối */}
+                <BrandMark tone="tri" depth className="h-9 dark:hidden" />
+                <BrandMark tone="tri-dark" depth className="hidden h-9 dark:block" />
                 {/* Biểu tượng + tên: chữ tên không đứng một mình; tên in hoa Montserrat SemiBold như logo */}
                 <span className="hidden whitespace-nowrap text-[13px] font-semibold uppercase tracking-[0.06em] text-primary sm:inline">Le Collection</span>
                 <span className="hidden text-xs text-muted-foreground sm:inline">PMS</span>
@@ -125,7 +143,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                     <CopilotButton propertyId={current?.id ?? null} />
                     <QuickCreate me={me} propertyId={current?.id ?? null} chainWide={!current && mine.length > 1} />
                     <InboxBell propertyIds={(current ? [current] : mine).map((p) => p.id)} />
-                    <UserMenu name={user} />
+                    <UserMenu name={user} theme={themeChoice} />
                   </div>
                 </>
               )}
@@ -149,6 +167,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </FeedbackProvider>
         </AccessProvider>
         </TooltipProvider>
+        {themed && <ThemeClock serverNow={now} />}
         <PwaRegister />
       </body>
     </html>

@@ -86,6 +86,7 @@ export * from './key-person';
 export * from './risk-heatmap';
 export * from './preopening';
 export * from './ops-guardrails';
+export * from './theme';
 export * from './guest-journey';
 export * from './hse';
 export * from './brand';

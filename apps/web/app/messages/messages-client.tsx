@@ -10,10 +10,18 @@ import { StatusBadge } from '@/components/pms/status';
 import { propertyShort } from '@/components/pms/property';
 import { cn } from '@/lib/utils';
 import { handleSurvey, retryMessage, runNow, saveTemplate } from './actions';
-import { CHANNEL_LABEL, KIND_LABEL, TEMPLATE_VARS, type MsgChannel, type OutboxItem, type SurveyRow, type Template } from './types';
+import { CHANNEL_LABEL, KIND_LABEL, TEMPLATE_VARS, type MsgChannel, type MsgKind, type OutboxItem, type SurveyRow, type Template } from './types';
 
 const ICON: Record<MsgChannel, typeof Mail> = { ZNS: MessageCircle, WHATSAPP: Phone, EMAIL: Mail };
 const vnTime = (iso: string) => fmtDateTime(iso);
+/**
+ * Lý do bỏ qua do máy chủ ghi kèm mã mẫu và mã kênh ("Chưa bật mẫu BOOKING_CONFIRMED cho kênh EMAIL"): hiện tên như các dòng khác trên trang.
+ * Dòng ghi trước 27/12/2026 còn lời cũ "Chưa cấu hình SMTP_URL": hiện cùng một câu với dòng mới, không sửa dữ liệu đã lưu
+ */
+const friendlyError = (e: string) =>
+  e
+    .replace(/Chưa bật mẫu ([A-Z0-9_]+) cho kênh ([A-Z]+)/, (_, k: string, c: string) => `Chưa bật mẫu "${KIND_LABEL[k as MsgKind] ?? k}" cho kênh ${CHANNEL_LABEL[c as MsgChannel] ?? c}`)
+    .replace(/^Chưa cấu hình SMTP_URL$/, 'Chưa cấu hình máy chủ gửi email (SMTP_URL)');
 const vnDate = (d: string) => d.split('-').reverse().slice(0, 2).join('/');
 
 export function RunNowButton({ propertyId }: { propertyId: string }) {
@@ -56,7 +64,7 @@ export function MessageRow({ m, canRetry }: { m: OutboxItem; canRetry: boolean }
           <p className="text-xs text-muted-foreground">
             {KIND_LABEL[m.kind]} ({vnDate(m.checkIn)}–{vnDate(m.checkOut)}) · {CHANNEL_LABEL[m.channel]} {m.recipient ?? ''} · {m.language.toUpperCase()}
           </p>
-          {m.error && <p className="mt-0.5 break-words text-xs text-destructive">{m.error}</p>}
+          {m.error && <p className="mt-0.5 break-words text-xs text-destructive">{friendlyError(m.error)}</p>}
           {error && <p role="alert" className="mt-0.5 text-xs text-destructive">{error}</p>}
         </div>
       </div>

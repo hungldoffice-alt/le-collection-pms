@@ -1,5 +1,5 @@
 import { unstable_rethrow } from 'next/navigation';
-import { hasRooms } from '@lc/shared';
+import { codeLabel, hasRooms } from '@lc/shared';
 import Link from 'next/link';
 import { CalendarRange } from 'lucide-react';
 import { OccupancyBars, OccupancyRing, RankBars } from '@/components/pms/charts';
@@ -108,7 +108,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ pro
               </CardHeader>
               <CardContent>
                 {d.sources.length ? (
-                  <RankBars fill={s.dot} rows={d.sources.slice(0, 8).map((x) => ({ key: x.source, label: x.source.replace(/^(CÔNG TY|CTY)\s+(TNHH|CỔ PHẦN|CP)(\s+MTV)?\s+/i, ''), value: x.roomNights, display: `${x.roomNights} đêm · ${x.share}%`, sub: vndShort(x.revenue) }))} />
+                  <RankBars fill={s.dot} rows={d.sources.slice(0, 8).map((x) => ({ key: x.source, label: codeLabel(x.source).replace(/^(CÔNG TY|CTY)\s+(TNHH|CỔ PHẦN|CP)(\s+MTV)?\s+/i, ''), value: x.roomNights, display: `${x.roomNights} đêm · ${x.share}%`, sub: vndShort(x.revenue) }))} />
                 ) : (
                   <p className={ui.empty}>Chưa có đặt phòng trong khoảng này.</p>
                 )}

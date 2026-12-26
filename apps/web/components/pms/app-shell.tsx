@@ -118,7 +118,7 @@ export function ModuleBar({ me }: { me: Access }) {
   const Icon = active.icon;
   const current = activeHref(path, active.items);
   return (
-    <nav aria-label={`Màn hình của phân hệ ${active.label}`} className="border-b border-border bg-white/80 backdrop-blur-md print:hidden lg:hidden">
+    <nav aria-label={`Màn hình của phân hệ ${active.label}`} className="border-b border-border bg-card/80 backdrop-blur-md print:hidden lg:hidden">
       <div className="flex items-center gap-1 overflow-x-auto px-4 sm:px-6 [scrollbar-width:none]">
         <span className={cn('mr-2 inline-flex shrink-0 items-center gap-1.5 py-2 text-xs font-semibold', accent(active.key, path).text)}>
           <Icon className="size-4" />
@@ -155,7 +155,7 @@ export function BottomNav({ me }: { me: Access }) {
     <>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Phân hệ">
-          <button className="absolute inset-0 bg-white/80 backdrop-blur-md" aria-label="Đóng" onClick={() => setOpen(false)} />
+          <button className="absolute inset-0 bg-white/80 backdrop-blur-md dark:bg-background/80" aria-label="Đóng" onClick={() => setOpen(false)} />
           <div className="absolute inset-x-0 bottom-0 max-h-[80dvh] animate-tide-in overflow-y-auto rounded-t-sheet border-t bg-card pb-[calc(4.25rem+env(safe-area-inset-bottom))] pt-2 shadow-float">
             <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-border" />
             <div className="flex gap-1.5 overflow-x-auto px-3 pb-2 [scrollbar-width:none]" role="tablist" aria-label="Chọn phân hệ">
@@ -179,7 +179,7 @@ export function BottomNav({ me }: { me: Access }) {
           </div>
         </div>
       )}
-      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-white/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden" aria-label="Điều hướng chính">
+      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden" aria-label="Điều hướng chính">
         <div className="mx-auto grid h-[3.75rem] max-w-lg grid-cols-5">
           {quick.map((n) => {
             const on = isActive(path, n.href);

@@ -1,5 +1,5 @@
 import { FilterForm } from '@/components/pms/filter-form';
-import { fmtDate } from '@lc/shared';
+import { codeLabel, fmtDate } from '@lc/shared';
 import { DateInput } from '@/components/pms/date-input';
 import { hasRooms } from '@lc/shared';
 import Link from 'next/link';
@@ -146,7 +146,7 @@ async function Contracts({ pid, canSell, canBook }: { pid: string; canSell: bool
     <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
       <div className="space-y-3">
         {contracts.map((c) => (
-          <div key={c.id} className={cn('space-y-2 rounded-lg border border-border p-3 text-sm', !c.isActive && 'opacity-60')}>
+          <div key={c.id} className={cn('space-y-2 rounded-lg border border-border p-3 text-sm', !c.isActive && 'border-dashed bg-muted/40 text-muted-foreground')}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <span className="font-medium">{c.agent.name}</span>
@@ -195,7 +195,7 @@ async function Agents({ canSell }: { canSell: boolean }) {
         <thead className="text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th className="py-2">Mã</th><th className="min-w-[12rem]">Tên</th><th>Loại</th><th>MST</th><th>Liên hệ</th><th>Hạn thanh toán</th>{exposure && <th className="min-w-36">Dư nợ / hạn mức</th>}<th>HĐ / đặt phòng</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
         <tbody>
           {agents.map((a) => (
-            <tr key={a.id} className={cn('border-b border-border', !a.isActive && 'opacity-50')}>
+            <tr key={a.id} className={cn('border-b border-border', !a.isActive && 'bg-muted/40 text-muted-foreground')}>
               <td className="py-2 font-mono text-xs">{a.code}</td>
               <td>{a.name}</td>
               <td>{KIND[a.kind]}</td>
@@ -246,6 +246,8 @@ async function ProductionTab({ pid, bd, sp }: { pid: string; bd: string; sp: { f
   const from = ok(sp.from) ? sp.from! : monthStart;
   const to = ok(sp.to) && sp.to! > from ? sp.to! : from === monthStart ? nextMonth : addDays(from, 30);
   const by = BY.some(([k]) => k === sp.by) ? sp.by! : 'source';
+  // Nguồn đặt, phân khúc lưu bằng mã (DIRECT, GROUP…): hiện tên tiếng Việt; tên đối tác, hạng phòng giữ nguyên
+  const keyLabel = (k: string) => (by === 'source' || by === 'segment' ? codeLabel(k) : k);
   const p = await api<Production>(`/properties/${pid}/production?from=${from}&to=${to}&by=${by}`).catch((e: Error) => e);
   const link = (o: Record<string, string>) => `/sales?${new URLSearchParams({ property: pid, tab: 'production', from, to, by, ...o })}`;
   const prevFrom = new Date(Date.UTC(+from.slice(0, 4), +from.slice(5, 7) - 2, 1)).toISOString().slice(0, 10);
@@ -286,7 +288,7 @@ async function ProductionTab({ pid, bd, sp }: { pid: string; bd: string; sp: { f
         <div className="grid gap-4 lg:grid-cols-[1fr_1.4fr]">
           <div className="rounded-xl border bg-card p-4">
             <h3 className="mb-3 text-sm font-medium">Doanh thu phòng theo {BY.find(([k]) => k === by)![1].toLowerCase()}</h3>
-            <RankBars fill={ps.dot} rows={p.rows.slice(0, 10).map((r) => ({ key: r.key, label: r.key, value: Number(r.revenue), display: vndShort(r.revenue), sub: `${r.share}%` }))} />
+            <RankBars fill={ps.dot} rows={p.rows.slice(0, 10).map((r) => ({ key: r.key, label: keyLabel(r.key), value: Number(r.revenue), display: vndShort(r.revenue), sub: `${r.share}%` }))} />
           </div>
           <div className="overflow-x-auto rounded-xl border bg-card">
             <table className="w-full text-sm">
@@ -296,7 +298,7 @@ async function ProductionTab({ pid, bd, sp }: { pid: string; bd: string; sp: { f
               <tbody>
                 {p.rows.map((r) => (
                   <tr key={r.key} className="border-t">
-                    <td className="max-w-48 truncate px-3 py-2">{r.key}</td>
+                    <td className="max-w-48 truncate px-3 py-2">{keyLabel(r.key)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{r.bookings}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{r.roomNights}</td>
                     <td className="px-3 py-2 text-right"><Money value={r.revenue} /></td>
@@ -325,10 +327,10 @@ async function Sources({ pid, canSell }: { pid: string; canSell: boolean }) {
             <thead className="bg-muted text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Nguồn đặt</th><th className="px-3 py-2 font-medium">Loại</th><th className="px-3 py-2 font-medium">Phân khúc mặc định</th><th className="px-3 py-2"><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {cat.sources.map((s) => (
-                <tr key={s.id} className={cn('border-t', !s.isActive && 'opacity-50')}>
-                  <td className="px-3 py-2">{s.name}</td>
+                <tr key={s.id} className={cn('border-t', !s.isActive && 'bg-muted/40 text-muted-foreground')}>
+                  <td className="px-3 py-2">{codeLabel(s.name)}</td>
                   <td className="px-3 py-2">{SRC_KIND[s.kind]}</td>
-                  <td className="px-3 py-2">{s.defaultSegment ?? '–'}</td>
+                  <td className="px-3 py-2">{s.defaultSegment ? codeLabel(s.defaultSegment) : '–'}</td>
                   <td className="px-3 py-2 text-right">{canSell && <SourceToggle propertyId={pid} name={s.name} active={s.isActive} />}</td>
                 </tr>
               ))}
@@ -336,7 +338,7 @@ async function Sources({ pid, canSell }: { pid: string; canSell: boolean }) {
           </table>
         </div>
         <div className="flex flex-wrap gap-2 text-sm">
-          {cat.segments.map((s) => <span key={s.id} className={cn('rounded-full border px-3 py-1', !s.isActive && 'opacity-50')}>{s.name}</span>)}
+          {cat.segments.map((s) => <span key={s.id} className={cn('rounded-full border px-3 py-1', !s.isActive && 'border-dashed text-muted-foreground')}>{codeLabel(s.name)}{!s.isActive && ' (ngừng dùng)'}</span>)}
         </div>
       </div>
       {canSell && (

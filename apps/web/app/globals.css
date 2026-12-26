@@ -10,10 +10,31 @@
   :root {
     /* Chiều cao thanh điều hướng đáy trên điện thoại; giao diện nhân viên không có thanh đáy */
     --lc-bottom-nav: 3.75rem;
-    /* Quy chuẩn thương hiệu 1.0 (12/2026): Teal #0A4C4B, Vàng #C9A24A, Ngà #F4EEDF, Mực #1E2A2A. Tỉ lệ Teal 60 · Ngà 25 · Vàng 10 · Mực 5.
-       Vàng chỉ để nhấn (viền, biểu tượng), không làm nền lớn, không làm chữ nhỏ trên nền sáng. Xem docs/BRAND_GUIDELINE.md. */
     /* Phông đóng gói sẵn (@fontsource-variable, nhập ở app/layout.tsx) */
     --font-sans: 'Montserrat Variable';
+    --space-xs: 4px;
+    --space-sm: 8px;
+    --space-md: 16px;
+    --space-lg: 24px;
+    --touch-target-min: 44px;
+    --input-height: 48px;
+    --drawer-width-desktop: 520px;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-sheet: 24px;
+    --radius-pill: 9999px;
+    --radius: 0.75rem;                /* radius-md 12px */
+  }
+
+  /*
+   * GIAO DIỆN SÁNG (mặc định, ban ngày). Lớp .lc-light đặt lại đúng bộ màu này cho một vùng nằm trong trang đang tối: tờ giấy của bản in
+   * xem trên màn hình (PrintDocument) luôn là giấy trắng chữ sẫm, giống bản in ra.
+   */
+  :root, .lc-light {
+    color-scheme: light;
+    /* Quy chuẩn thương hiệu 1.0 (12/2026): Teal #0A4C4B, Vàng #C9A24A, Ngà #F4EEDF, Mực #1E2A2A. Tỉ lệ Teal 60 · Ngà 25 · Vàng 10 · Mực 5.
+       Vàng chỉ để nhấn (viền, biểu tượng), không làm nền lớn, không làm chữ nhỏ trên nền sáng. Xem docs/BRAND_GUIDELINE.md. */
     --color-brand-primary: #0A4C4B;
     --color-brand-primary-hover: #073B3A;
     --color-brand-primary-soft: #E8F1F0;
@@ -48,18 +69,6 @@
     --status-occupied: #1D4ED8;
     --status-dirty: #924207;
     --status-error: #B91C1C;
-    --space-xs: 4px;
-    --space-sm: 8px;
-    --space-md: 16px;
-    --space-lg: 24px;
-    --touch-target-min: 44px;
-    --input-height: 48px;
-    --drawer-width-desktop: 520px;
-    --radius-sm: 8px;
-    --radius-md: 12px;
-    --radius-lg: 16px;
-    --radius-sheet: 24px;
-    --radius-pill: 9999px;
     --shadow-card: 0 2px 8px -2px rgba(30, 42, 42, 0.07);
     --shadow-sticky: 0 -4px 16px rgba(30, 42, 42, 0.06);
     --shadow-sheet: 0 -10px 30px -5px rgba(30, 42, 42, 0.15);
@@ -93,44 +102,136 @@
     --border: 42 33% 84%;             /* #E4DCC9 */
     --input: 43 23% 74%;              /* #CBC2AC: viền ô nhập đậm hơn một bậc để thấy rõ trên nền ngà */
     --ring: 179 77% 17%;              /* Teal */
-    --radius: 0.75rem;                /* radius-md 12px */
-  }
 
-  .dark {
-    /* Nền tối lấy từ Mực #1E2A2A, chữ Ngà, nhấn Vàng */
-    --background: 180 18% 9%;
-    --foreground: 43 40% 92%;
-    --card: 180 17% 13%;
-    --card-foreground: 43 40% 92%;
-    --popover: 180 17% 13%;
-    --popover-foreground: 43 40% 92%;
-    --primary: 174 40% 51%;
-    --primary-foreground: 178 45% 10%;
-    --secondary: 36 14% 20%;
-    --secondary-foreground: 40 34% 89%;
-    --accent: 176 30% 17%;
-    --accent-foreground: 165 39% 88%;
-    --muted: 178 22% 15%;
-    --muted-foreground: 160 8% 65%;
-    --destructive: 8 62% 55%;
-    --destructive-foreground: 0 0% 100%;
-    --success: 145 40% 45%;
-    --success-foreground: 178 45% 8%;
-    --warning: 38 70% 55%;
-    --warning-foreground: 178 45% 8%;
-    --info: 207 65% 58%;
-    --info-foreground: 178 45% 8%;
-    --border: 178 18% 20%;
-    --input: 178 18% 26%;
-    --ring: 174 40% 51%;
-    --primary-hover: 174 40% 45%;
-    --brand-secondary: 42 54% 54%;    /* Vàng #C9A24A trên nền tối */
-    --faint: 160 6% 50%;
+    /* Màu trạng thái phòng, màu cơ sở, vàng nhạt / vàng trầm: ba kênh R G B để Tailwind ghép độ trong suốt (bg-room-ooo/20) và đổi theo sáng, tối */
+    --room-clean: 17 103 47;          /* #11672F */
+    --room-dirty: 146 66 7;           /* #924207 */
+    --room-inspected: 26 97 92;       /* #1A615C */
+    --room-occupied: 29 78 216;       /* #1D4ED8 */
+    --room-ooo: 185 28 28;            /* #B91C1C */
+    --room-oos: 87 83 78;             /* #57534E */
+    --property-boutique: 242 121 91;  /* San hô #F2795B */
+    --property-garden: 22 54 38;      /* Xanh rừng #163626 */
+    --property-lodge: 22 54 38;
+    --property-jardin: 242 121 91;
+    --property-jardin-text: 168 68 44;   /* San hô trầm #A8442C */
+    --property-jardin-soft: 253 230 222; /* #FDE6DE */
+    --property-harmony: 217 96 63;    /* San hô nhấn #D9603F */
+    --property-coral-deep: 168 68 44;
+    --property-p6: 29 95 168;         /* #1D5FA8 */
+    --property-p7: 173 98 12;         /* #AD620C */
+    --property-p8: 15 122 134;        /* #0F7A86 */
+    --property-p9: 142 47 82;         /* #8E2F52 */
+    --property-p10: 86 117 26;        /* #56751A */
+    --property-p11: 122 62 44;        /* #7A3E2C */
+    --property-fg: 255 255 255;       /* chữ trên nền đặc màu cơ sở */
+    --gold-soft: 245 236 214;         /* #F5ECD6 */
+    --gold-deep: 114 86 26;           /* #72561A */
+  }
+  .lc-light { color: hsl(var(--foreground)); }
+
+  /*
+   * GIAO DIỆN TỐI (buổi tối, theo giờ Việt Nam; xem packages/shared/src/theme.ts và components/pms/theme-clock.tsx). Nền lấy từ Mực #1E2A2A,
+   * chữ Ngà, màu chính là Teal sáng, nhấn Vàng sáng #E2BE6A (bộ màu logo cho nền tối của quy chuẩn 2.0). Mọi cặp chữ và nền đạt 4,5 : 1.
+   * Chỉ áp trên màn hình: khi in, trang luôn dùng bộ màu sáng ở trên dù lớp .dark đang bật.
+   */
+  @media screen {
+    .dark {
+      color-scheme: dark;
+      --color-brand-primary: #56BDB2;
+      --color-brand-primary-hover: #6CCBC0;
+      --color-brand-primary-soft: #1F3A38;
+      --color-brand-secondary: #E2BE6A;
+      --color-module-hotel: #56BDB2;
+      --color-module-fnb: #EDAA78;
+      --color-module-spa: #A9BA83;
+      --color-module-hk: #7CBDB8;
+      --color-module-hotel-soft: #1F3A38;
+      --color-module-fnb-soft: #3A2A1D;
+      --color-module-spa-soft: #2B3220;
+      --color-module-hk-soft: #1D3534;
+      --surface-canvas: #111919;
+      --surface-card: #1A2424;
+      --surface-subtle: #212E2E;
+      --surface-glass: rgba(26, 36, 36, 0.82);
+      --border-default: #304241;
+      --border-focus: #56BDB2;
+      --text-primary: #F2EDE1;
+      --text-secondary: #C3CCC8;
+      --text-muted: #A9B6B2;
+      --status-available: #5CC98C;
+      --status-occupied: #82AAFF;
+      --status-dirty: #E3AE4F;
+      --status-error: #F38D86;
+      --shadow-card: 0 2px 8px -2px rgba(0, 0, 0, 0.4);
+      --shadow-sticky: 0 -4px 16px rgba(0, 0, 0, 0.35);
+      --shadow-sheet: 0 -10px 30px -5px rgba(0, 0, 0, 0.55);
+
+      --background: 180 19% 8%;         /* #111919 */
+      --foreground: 42 40% 92%;         /* Ngà sáng #F2EDE1 (15 : 1 trên nền) */
+      --card: 180 16% 12%;              /* #1A2424 */
+      --card-foreground: 42 40% 92%;
+      --popover: 180 17% 14%;           /* Mực #1E2A2A: lớp nổi sáng hơn thẻ một bậc */
+      --popover-foreground: 42 40% 92%;
+      --primary: 174 44% 54%;           /* Teal sáng #56BDB2 (7 : 1 trên thẻ) */
+      --primary-hover: 173 48% 61%;     /* #6CCBC0 */
+      --primary-foreground: 177 48% 8%; /* #0B1F1E */
+      --secondary: 180 13% 19%;         /* #2A3737: nền ô nhập, nút phụ */
+      --secondary-foreground: 42 40% 92%;
+      --brand-secondary: 42 67% 65%;    /* Vàng sáng #E2BE6A */
+      --accent: 176 30% 17%;            /* #1F3A38 */
+      --accent-foreground: 170 45% 87%; /* #CFEDE8 */
+      --muted: 180 16% 15%;             /* #212E2E */
+      --muted-foreground: 162 8% 69%;   /* #A9B6B2 (7,6 : 1 trên thẻ) */
+      --faint: 163 8% 62%;              /* #96A6A1 (6,3 : 1 trên thẻ, 4,9 : 1 trên nền ô nhập) */
+      --destructive: 4 82% 74%;         /* #F38D86 */
+      --destructive-foreground: 3 69% 10%;
+      --success: 146 50% 57%;           /* #5CC98C */
+      --success-foreground: 138 65% 8%;
+      --warning: 39 73% 60%;            /* #E3AE4F */
+      --warning-foreground: 36 91% 9%;
+      --info: 212 73% 69%;              /* #78AEEA */
+      --info-foreground: 211 74% 10%;
+      --border: 177 16% 22%;            /* #304241 */
+      --input: 175 14% 34%;             /* #4A6361 */
+      --ring: 174 44% 54%;
+
+      --room-clean: 92 201 140;         /* #5CC98C */
+      --room-dirty: 227 174 79;         /* #E3AE4F */
+      --room-inspected: 95 196 186;     /* #5FC4BA */
+      --room-occupied: 130 170 255;     /* #82AAFF */
+      --room-ooo: 243 141 134;          /* #F38D86 */
+      --room-oos: 181 175 169;          /* #B5AFA9 */
+      --property-boutique: 242 121 91;  /* San hô giữ nguyên: đủ nổi trên nền tối */
+      --property-garden: 109 190 150;   /* Xanh rừng nâng sáng #6DBE96 (bản gốc #163626 chìm vào nền tối) */
+      --property-lodge: 109 190 150;
+      --property-jardin: 242 121 91;
+      --property-jardin-text: 246 160 138; /* #F6A08A */
+      --property-jardin-soft: 60 34 27;    /* #3C221B */
+      --property-harmony: 232 112 79;   /* #E8704F */
+      --property-coral-deep: 246 160 138;
+      --property-p6: 127 178 238;       /* #7FB2EE */
+      --property-p7: 232 166 90;        /* #E8A65A */
+      --property-p8: 92 195 207;        /* #5CC3CF */
+      --property-p9: 229 138 174;       /* #E58AAE */
+      --property-p10: 169 204 106;      /* #A9CC6A */
+      --property-p11: 217 154 133;      /* #D99A85 */
+      --property-fg: 17 25 25;          /* nền đặc màu cơ sở đã sáng lên nên chữ trên đó là chữ sẫm */
+      --gold-soft: 58 50 32;            /* #3A3220 */
+      --gold-deep: 226 190 106;         /* #E2BE6A */
+    }
   }
 
   * { @apply border-border; }
   html { -webkit-text-size-adjust: 100%; }
   body { @apply bg-background font-sans text-foreground antialiased; font-feature-settings: 'tnum' 1; }
+  /*
+   * Ô nhập chữ, ô chọn chưa đặt nền riêng lấy nền thẻ (bản sáng là trắng, đúng như mặc định của trình duyệt; bản tối là nền thẻ tối thay
+   * cho màu xám mặc định của trình duyệt). :where() không có độ ưu tiên nên mọi lớp nền (bg-secondary, bg-transparent…) vẫn thắng.
+   */
+  :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='image'], [type='button'], [type='submit'], [type='reset'], [type='hidden']), select, textarea) { background-color: hsl(var(--card)); }
+  /* Chữ gợi ý trong ô nhập chưa đặt màu riêng: mặc định của Tailwind (#9CA3AF) chỉ đạt 2,5 : 1 trên trắng; dùng --faint (4,5 : 1 trở lên ở cả hai chế độ) */
+  input::placeholder, textarea::placeholder { color: hsl(var(--faint)); }
   h1, h2, h3 { text-wrap: balance; }
   /* Quy chuẩn 2.0: chỉ dùng Montserrat cho mọi chữ (SemiBold tiêu đề, Medium nhãn, Regular nội dung). */
   .font-display { letter-spacing: -0.01em; }
@@ -170,6 +271,8 @@
  */
 @media (pointer: coarse) {
   button, [role='button'], select, input:not([type='checkbox']):not([type='radio']):not([type='hidden']), summary { min-height: 44px; }
+  /* Kiểm toán giao diện 27/12: mục trong menu thả (chọn cơ sở, tạo nhanh, tài khoản, thao tác đặt phòng) là thẻ a hoặc div nên lọt quy tắc trên, chỉ cao 33px */
+  [role^='menuitem'] { min-height: 44px; }
   input, select, textarea { font-size: 16px !important; }
   input[type='checkbox'], input[type='radio'] { width: 1.25rem; height: 1.25rem; }
   /* Rà giao diện 26/12 (vùng chạm còn lại): link nằm trong dòng danh sách, dòng thông tin (ui.rowLink) cao 44px trên màn hình cảm ứng */
@@ -299,11 +402,34 @@ input[data-busy]::after { content: none; }
 [data-lc-invalid] { border-color: hsl(var(--destructive)) !important; box-shadow: 0 0 0 2px hsl(var(--destructive) / 0.2); }
 .lc-field-error { margin-top: 0.25rem; font-size: 0.8125rem; line-height: 1.25rem; color: hsl(var(--destructive)); font-weight: 500; }
 
-/* Ô ngày (components/pms/date-input.tsx) trong cột hẹp: ẩn nút lịch để đủ chỗ hiện trọn dd/mm/yyyy */
-.lc-date { container-type: inline-size; }
+/*
+ * Ô ngày (components/pms/date-input.tsx) trong cột hẹp: ẩn nút lịch để đủ chỗ hiện trọn dd/mm/yyyy.
+ * contain-intrinsic-inline-size: khung có container-type thì bề rộng tự nhiên bằng 0, nên ô ngày w-full đặt trong nhãn của một hàng flex
+ * bị bóp bằng bề rộng chữ nhãn (Từ ngày: còn "01/12"). 6rem là mức tối thiểu hiện trọn ngày ở cỡ chữ 13px khi đã ẩn nút lịch.
+ */
+.lc-date { container-type: inline-size; contain-intrinsic-inline-size: 6rem; }
 @container (max-width: 8.75rem) {
   .lc-date-btn { display: none; }
   .lc-date-input { padding-right: 0.375rem !important; padding-left: 0.375rem !important; font-size: 13px !important; }
+}
+/*
+ * Ô ngày đặt bề rộng cố định (w-32, w-36…): không hẹp hơn mức hiện trọn dd/mm/yyyy cạnh nút lịch (w-32 trước đây cắt mất năm).
+ * Bọc trong :where để lớp min-w-* đặt ở màn hình vẫn thắng; ô w-full (khung .lc-date) co theo cột nên không áp.
+ * Chỉ áp cho ô nhập ngày (input): ô chọn tháng (select trong month-input.tsx) cũng mang lớp lc-date-input.
+ */
+:where(:not(.lc-date) > input.lc-date-input) { min-width: 9rem; }
+/*
+ * Màn hình cảm ứng: chữ ô nhập 16px nên dd/mm/yyyy rộng khoảng 100px. Nút lịch và khoảng đệm phải tính theo bề rộng ô
+ * (100% = khung bọc ô): ô từ 160px nút rộng đủ 44px để chạm, ô hẹp hơn nút thu dần về 36px như trước, đệm phải về 32px, để ngày vẫn hiện trọn.
+ */
+@media (pointer: coarse) {
+  .lc-date-btn { width: clamp(2.25rem, calc(100% - 7.25rem), 2.75rem); }
+  input.lc-date-input { padding-right: clamp(2rem, calc(100% - 7.25rem), 2.75rem); }
+  :where(:not(.lc-date) > input.lc-date-input) { min-width: 9.5rem; }
+  /* Ô w-full trong cột từ 8,75rem tới 9,5rem: thu đệm trái còn 8px để ngày hiện trọn cạnh nút 36px */
+  @container (max-width: 9.5rem) {
+    input.lc-date-input { padding-left: 0.5rem; }
+  }
 }
 /* Giao diện nhân viên (14/12): không có thanh đáy, thanh hành động trên điện thoại sát đáy màn hình */
 body[data-staff] { --lc-bottom-nav: 0px; }

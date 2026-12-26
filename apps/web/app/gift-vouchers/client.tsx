@@ -117,7 +117,7 @@ export function VoidButton({ propertyId, id, code }: { propertyId: string; id: s
     <div className="flex min-w-64 flex-col items-end gap-1">
       <input autoFocus className="w-full rounded border border-border px-2 py-1 text-xs" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={`Lý do huỷ ${code} (hoàn tiền cho khách)`} />
       <div className="flex gap-2">
-        <GuardButton className="rounded bg-destructive px-2 py-0.5 text-xs text-white disabled:opacity-50" disabled={pending} missing={[reason.trim().length < 3 && 'lý do (ít nhất 3 ký tự)']} onClick={() => start(async () => { const r = await voidVoucher(propertyId, id, reason.trim()); if (r.error) setErr(r.error); else setOpen(false); })}>Huỷ và hoàn tiền</GuardButton>
+        <GuardButton className="rounded bg-destructive px-2 py-0.5 text-xs text-destructive-foreground disabled:opacity-50" disabled={pending} missing={[reason.trim().length < 3 && 'lý do (ít nhất 3 ký tự)']} onClick={() => start(async () => { const r = await voidVoucher(propertyId, id, reason.trim()); if (r.error) setErr(r.error); else setOpen(false); })}>Huỷ và hoàn tiền</GuardButton>
         <button className="text-xs" onClick={() => setOpen(false)}>Thôi</button>
       </div>
       {err && <p className="text-xs text-destructive">{err}</p>}

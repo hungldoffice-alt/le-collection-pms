@@ -59,7 +59,7 @@ export function RoomMap({ floors, propertyId, businessDate, access }: { floors: 
 }
 
 /** Cờ trên ô phòng (rà giao diện 13/12): VIP, còn nợ, thiếu khai báo lưu trú */
-const FLAG_TONE: Record<RoomFlag, string> = { VIP: 'bg-gold-soft text-[#7A5A14]', BALANCE: 'bg-warning/10 text-warning ring-1 ring-inset ring-warning/25', RESIDENCE: 'bg-destructive/10 text-destructive ring-1 ring-inset ring-destructive/25' };
+const FLAG_TONE: Record<RoomFlag, string> = { VIP: 'bg-gold-soft text-[#7A5A14] dark:text-gold-deep', BALANCE: 'bg-warning/10 text-warning ring-1 ring-inset ring-warning/25', RESIDENCE: 'bg-destructive/10 text-destructive ring-1 ring-inset ring-destructive/25' };
 
 function Tile({ r, onOpen }: { r: HotelStatusRoom; onOpen: () => void }) {
   const arriving = r.frontStatus === 'ARRIVAL' || r.frontStatus === 'DUE_OUT_ARRIVAL';
