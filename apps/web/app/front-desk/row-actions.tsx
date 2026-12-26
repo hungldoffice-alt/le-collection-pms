@@ -1,12 +1,11 @@
 'use client';
 import { useCan } from '@/components/pms/access';
-import { useConfirm } from '@/components/pms/confirm';
 import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { checkOut } from '../reservations/actions';
+import { CheckOutDialog } from '@/components/pms/checkout-form';
 import { requestInspection, requestRushClean } from './actions';
 import { useCheckIn, type ArrivalRoom } from '@/components/pms/check-in';
 
@@ -15,12 +14,12 @@ const WAITING = ['DIRTY', 'CLEANING'];
 /**
  * Nút thao tác trên từng dòng (ô thứ ba của lưới dòng khách). Điện thoại: một nút nằm cạnh tên khách, từ hai nút thì xuống hàng riêng.
  * Phòng chưa sạch thì có việc để làm (báo dọn gấp, đổi phòng) thay cho nút bị khoá.
- * Trả phòng còn nợ thì API báo số dư: mở chi tiết để thu tiền.
+ * Trả phòng mở hộp "Thu tiền và trả phòng" dùng chung: thấy số còn nợ trước, thu và trả trong một bước.
  */
 export function RowActions({ id, code, status, tab, rooms = [], inspect }: { id: string; code: string; status: string; tab: string; rooms?: (ArrivalRoom & { rushRequestedAt?: string | null })[]; inspect?: { unchecked: string[]; requested: boolean } }) {
   const [err, setErr] = useState('');
   const [pending, start] = useTransition();
-  const ask = useConfirm();
+  const [out, setOut] = useState<string | null>(null);
   const can = useCan();
   const ci = useCheckIn();
   const st = ci.state(rooms);
@@ -48,7 +47,7 @@ export function RowActions({ id, code, status, tab, rooms = [], inspect }: { id:
   }
   if (tab === 'departures' && status === 'CHECKED_IN' && can('FO.CHECKOUT')) {
     if (inspect && inspect.unchecked.length > 0 && !inspect.requested) buttons.push(<button key="inspect" className={side} disabled={pending} onClick={() => go(() => requestInspection(id))} aria-label={`Gọi buồng phòng kiểm phòng ${code}`}>Gọi kiểm phòng</button>);
-    buttons.push(<button key="out" className={main} disabled={pending} onClick={async () => { if (await ask({ action: 'fo.checkout', subject: `Đặt phòng ${code}`, details: ['Folio phải đã thanh toán đủ, nếu còn nợ hệ thống sẽ báo số dư.'] })) go(() => checkOut(id)); }} aria-label={`Trả phòng ${code}`}>{spin}Trả phòng</button>);
+    buttons.push(<button key="out" className={main} disabled={pending} onClick={() => setOut(id)} aria-label={`Trả phòng ${code}`}>{spin}Trả phòng</button>);
   }
 
   return (
@@ -56,6 +55,7 @@ export function RowActions({ id, code, status, tab, rooms = [], inspect }: { id:
       {buttons.length > 0 && (
         <div className={cn('relative z-10 flex gap-2 sm:col-span-1 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:self-center', buttons.length === 1 ? 'col-start-3 row-start-1 self-start' : 'col-span-full max-sm:mt-1.5')}>{buttons}</div>
       )}
+      <CheckOutDialog id={out} onClose={() => setOut(null)} />
       {err && (
         <p role="alert" className="relative z-10 col-span-full text-right text-xs text-destructive">
           {err}. <Link className="underline" href={`/reservations/${id}`}>Mở chi tiết</Link>

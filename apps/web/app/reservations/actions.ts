@@ -1,6 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import type { Availability, FolioDetail, FolioPrints, PaymentRequest } from '@/lib/api';
+import type { Availability, FolioDetail, FolioPrints, PaymentRequest, ReservationOverview } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { dayOf, methodVi, timeOf, vnd, type Notice } from '@/lib/notice';
 
@@ -75,6 +75,16 @@ export const updateReservation = async (id: string, body: Record<string, unknown
 export const folioVietQr = async (folioId: string) => run(() => send<PaymentRequest>(`/folios/${folioId}/payment-requests`, 'POST'), [], (d) => ({ text: `Đã tạo mã VietQR ${vnd(d.amount)}`, detail: `Mã thanh toán ${d.paymentRef}. Đưa khách quét, tiền về thì folio tự ghi.` }));
 export const checkIn = async (id: string, dirtyReason?: string, idReason?: string) => run(() => send(`/reservations/${id}/check-in`, 'POST', dirtyReason || idReason ? { dirtyReason, idReason } : undefined), [`/reservations/${id}`], async () => { const w = await who(id); return { text: `Đã nhận ${w.rooms}${w.guest ? ` cho khách ${w.guest}` : ''}`, detail: `Đặt phòng ${w.code}` }; });
 export const checkOut = async (id: string, payments: { folioId: string; method: string; amount: string; reference?: string }[] = [], ackOpenIncidents = false, waiveRoomNightReason?: string) => run(() => send(`/reservations/${id}/check-out`, 'POST', { payments, ...(ackOpenIncidents ? { ackOpenIncidents: true } : {}), ...(waiveRoomNightReason ? { waiveRoomNightReason } : {}) }), [`/reservations/${id}`], async () => { const w = await who(id); return { text: `Đã trả ${w.rooms}${w.guest ? `, khách ${w.guest}` : ''}`, detail: `${payments.length ? `Đã thu ${payments.map((p) => `${vnd(p.amount)} ${methodVi(p.method)}`).join(', ')}. ` : ''}Đặt phòng ${w.code}. Phòng chuyển sang Bẩn để buồng phòng dọn.`, undo: { key: 'undoCheckOut', args: [id], perm: 'FO.CHECKOUT.UNDO' } }; });
+/** Dữ liệu cho hộp "Thu tiền và trả phòng" mở từ Quầy lễ tân và ô tìm kiếm: folio, đêm chưa ghi tiền, số sự cố còn mở. Chỉ đọc. */
+export const checkoutContext = async (id: string): Promise<Result<{ r: ReservationOverview; openIncidents: number }>> => {
+  try {
+    const [r, incidents] = await Promise.all([api<ReservationOverview>(`/reservations/${id}/overview`), api<{ status: string }[]>(`/reservations/${id}/incidents`).catch(() => null)]);
+    return { data: { r, openIncidents: r.status === 'CHECKED_IN' ? incidents?.filter((i) => i.status !== 'RESOLVED').length ?? 0 : 0 } };
+  } catch (e) {
+    if (e instanceof ApiError) return { error: Array.isArray(e.message) ? e.message.join(', ') : e.message };
+    throw e;
+  }
+};
 /** Ghi tiền phòng các đêm chưa ghi (khách đi trước kiểm toán đêm): đủ, hoặc một phần kèm lý do */
 export const chargeRoomNights = async (id: string, body: { mode: 'FULL' | 'PARTIAL'; amount?: string; reason?: string }) => run(() => send<{ charged: string }>(`/reservations/${id}/room-night-charge`, 'POST', body), [`/reservations/${id}`], async (d) => { const w = await who(id); return { text: `Đã ghi ${vnd(d.charged)} tiền phòng vào folio`, detail: `${cap(w.full)}. Thu tiền rồi trả phòng.` }; });
 export const undoCheckOut = async (id: string, reason?: string) => run(() => send(`/reservations/${id}/undo-check-out`, 'POST', reason ? { reason } : undefined), [`/reservations/${id}`], async () => { const w = await who(id); return { text: `Đã huỷ trả phòng, ${w.rooms} trở lại đang ở`, detail: cap(w.full) }; });
