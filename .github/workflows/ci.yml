@@ -60,7 +60,7 @@ jobs:
         run: node scripts/check-print-i18n.mjs
       - name: Tên menu = tiêu đề trang, tối đa 24 ký tự, không trùng (sơ đồ menu 21/12)
         run: node scripts/check-nav-titles.mjs
-      - name: Token màu có đủ bản sáng và tối, chữ trên nền đạt 4,5 : 1 (giao diện sáng, tối 27/12)
+      - name: Token màu có đủ bản sáng và tối, chữ trên nền đạt tương phản 4,5 trên 1 (giao diện sáng, tối 27/12)
         run: node scripts/check-theme-tokens.mjs
       - name: Phụ thuộc khai báo nhưng không dùng (Phase 72)
         run: node scripts/check-unused-deps.mjs
