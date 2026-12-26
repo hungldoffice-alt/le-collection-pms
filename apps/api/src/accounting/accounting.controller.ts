@@ -4,7 +4,7 @@ import type { Response } from 'express';
 import { ExportService } from '../common/export.service';
 import type { AuthUser } from '../auth/auth.types';
 import { Allow, CurrentUser, Perm } from '../auth/decorators';
-import { AccountingService, BOOK_ROLES } from './accounting.service';
+import { AccountingService, BOOK_ROLES, JOURNAL_SCREEN_ROWS } from './accounting.service';
 import { CreateAccountDto, JournalQuery, LedgerQuery, ManualEntryDto, RangeQuery, ReopenDto, ReverseDto } from './dto';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -54,16 +54,26 @@ export class AccountingController {
 
   @Allow(BOOK_ROLES, 'any')
   @Get('journal')
-  journal(@Query() q: JournalQuery, @CurrentUser() u: AuthUser) {
+  async journal(@Query() q: JournalQuery, @CurrentUser() u: AuthUser, @Res({ passthrough: true }) res: Response) {
     this.acc.assertScope(u, q.propertyId);
-    return this.acc.journal(q.from, q.to, q.propertyId, q.type);
+    // Màn hình nhận tối đa 2.000 chứng từ đầu; tổng số chứng từ của kỳ đi kèm ở tiêu đề để màn hình báo khi còn thiếu.
+    const [list, total] = await Promise.all([this.acc.journal(q.from, q.to, q.propertyId, q.type), this.acc.journalCount(q.from, q.to, q.propertyId, q.type)]);
+    res.setHeader('X-Total-Count', String(total));
+    return list;
+  }
+
+  @Allow(BOOK_ROLES, 'any')
+  @Get('journal/count')
+  async journalCount(@Query() q: JournalQuery, @CurrentUser() u: AuthUser) {
+    this.acc.assertScope(u, q.propertyId);
+    return { total: await this.acc.journalCount(q.from, q.to, q.propertyId, q.type), screen: JOURNAL_SCREEN_ROWS };
   }
 
   @Allow(BOOK_ROLES, 'any')
   @Get('journal.csv')
   async journalCsv(@Query() q: JournalQuery, @CurrentUser() u: AuthUser, @Res() res: Response) {
     this.acc.assertScope(u, q.propertyId);
-    const list = await this.acc.journal(q.from, q.to, q.propertyId, q.type);
+    const list = await this.acc.journal(q.from, q.to, q.propertyId, q.type, { all: true });
     const rows: unknown[][] = [['Ngày ghi sổ', 'Số chứng từ', 'Ngày chứng từ', 'Diễn giải', 'Tài khoản', 'Tên tài khoản', 'Nợ', 'Có', 'Cơ sở']];
     for (const e of list) for (const l of e.lines) rows.push([e.postingDate.toISOString().slice(0, 10), e.voucherNo, e.docDate.toISOString().slice(0, 10), l.description ?? e.description, l.accountCode, l.account.name, l.debit, l.credit, l.propertyId ?? '']);
     return this.ex.send(res, u, q.format, { module: 'SO_NHAT_KY_CHUNG', propertyId: q.propertyId, title: 'Sổ nhật ký chung', subtitle: `Từ ${fmtDate(q.from)} đến ${fmtDate(q.to)}`, date: q.to, grid: rows, csvName: `SO_NHAT_KY_CHUNG_${q.from}_${q.to}.csv` });
@@ -98,7 +108,7 @@ export class AccountingController {
   @Get('ledger.csv')
   async ledgerCsv(@Query() q: LedgerQuery, @CurrentUser() u: AuthUser, @Res() res: Response) {
     this.acc.assertScope(u, q.propertyId);
-    const b = await this.acc.ledgerBook(q.account, q.from, q.to, q.propertyId);
+    const b = await this.acc.ledgerBook(q.account, q.from, q.to, q.propertyId, { all: true });
     const rows: unknown[][] = [[`Sổ cái TK ${b.account.code} - ${b.account.name}`], ['Ngày ghi sổ', 'Số chứng từ', 'Diễn giải', 'TK', 'TK đối ứng', 'Nợ', 'Có', 'Số dư'], ['', '', 'Số dư đầu kỳ', '', '', '', '', b.opening]];
     for (const r of b.rows) rows.push([r.date, r.voucherNo, r.description, r.account, r.contra.join(' '), r.debit, r.credit, r.balance]);
     rows.push(['', '', 'Cộng phát sinh', '', '', b.totals.debit, b.totals.credit, ''], ['', '', 'Số dư cuối kỳ', '', '', '', '', b.closing]);
