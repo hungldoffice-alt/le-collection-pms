@@ -38,7 +38,10 @@ function route(req: NextRequest) {
 
 /**
  * Cơ sở làm việc chung cho mọi trang (như chọn khách sạn trên Opera): mở trang theo cơ sở mà URL chưa có tham số thì gắn cơ sở đang chọn;
- * URL đã có tham số thì nhớ lại làm cơ sở đang chọn. Header x-lc-property cho layout biết cơ sở của chính yêu cầu này.
+ * URL đã có tham số thì trang làm việc ở đúng cơ sở đó: header x-lc-property cho layout biết cơ sở của chính yêu cầu này.
+ * Middleware KHÔNG ghi nhớ cơ sở (cookie): Next tự tải trước mọi liên kết trên trang, kể cả thẻ của cơ sở khác, nên ghi nhớ ở đây làm cơ sở
+ * đang chọn tự đổi khi người dùng không bấm gì (kiểm toán UX 26/12/2026). Việc ghi nhớ nằm ở components/pms/property-remember.tsx,
+ * chỉ chạy khi trang thật sự được mở, và chỉ ghi cơ sở nằm trong danh sách máy chủ trả cho tài khoản.
  */
 function withProperty(req: NextRequest) {
   const param = propertyParam(req.nextUrl.pathname);
@@ -63,9 +66,7 @@ function withProperty(req: NextRequest) {
   const headers = new Headers(req.headers);
   headers.set('x-lc-property', value);
   if (embed) headers.set('x-lc-embed', '1');
-  const res = NextResponse.next({ request: { headers } });
-  if (value && value !== saved && /^[A-Z0-9_]{2,40}$/.test(value)) res.cookies.set(PROPERTY_COOKIE, value, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' });
-  return res;
+  return NextResponse.next({ request: { headers } });
 }
 
 // Tệp PWA (manifest, service worker, trang mất mạng, biểu tượng) và bộ đọc giấy tờ (scan/: mã QR, chữ MRZ, dùng cả ở trang khách tự nhận phòng) mở không cần đăng nhập
