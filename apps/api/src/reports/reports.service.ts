@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { ArInvoiceStatus, ReservationStatus, Role, RoomNightKind } from '@lc/db';
+import { ArInvoiceStatus, PaymentMethod, ReservationStatus, Role, RoomNightKind } from '@lc/db';
 import { addDays, fromDbDate, NON_REVENUE_DEPARTMENTS, toDbDate, type IsoDate } from '@lc/shared';
 import { AuthUser, can } from '../auth/auth.types';
 import type { ReportColumn, TableData } from '../common/xlsx';
@@ -68,6 +68,7 @@ export class ReportsService {
       { key: 'no-show-fees', group: 'Lễ tân', title: 'Không đến: phí đã thu và chưa thu', description: 'Đặt phòng không đến có ngày đến trong kỳ: ai đánh, đánh từng đặt phòng hay khi chốt ngày, tiền cọc đang giữ, phí không đến đã ghi. Xem mỗi sáng để quyết có thu phí các đặt phòng chốt ngày không thu (không có cọc).', roles: FRONT, params: ['property', 'range'], needsProperty: true, run: (c) => this.noShowFees(c) },
       { key: 'daily-revenue', group: 'Doanh thu', title: 'Doanh thu theo ngày và bộ phận', description: 'Phát sinh trên folio theo ngày kinh doanh: doanh thu thuần, phí phục vụ, thuế TTĐB, phí thu hộ, VAT.', roles: FIN, params: ['property', 'range'], needsProperty: true, run: (c) => this.revenue(c) },
       { key: 'payments', group: 'Thu ngân', title: 'Thu tiền theo hình thức và người thu', description: 'Tổng thu (và hoàn) theo ngày, hình thức thanh toán, người thu.', roles: CASH, params: ['property', 'range'], needsProperty: true, run: (c) => this.payments(c) },
+      { key: 'cash-outside-shift', group: 'Thu ngân', title: 'Tiền mặt thu ngoài ca', description: 'Khoản tiền mặt thu hoặc hoàn khi người thu chưa mở ca thu ngân tại cơ sở, theo ngày kinh doanh. Các khoản này không nằm trong số đếm tiền cuối ca nào nên cần người xem lại.', roles: CASH, params: ['property', 'range'], needsProperty: true, run: (c) => this.cashOutsideShift(c) },
       { key: 'ar-aging', group: 'Công nợ', title: 'Tuổi nợ phải thu theo đối tác', description: 'Hoá đơn công nợ còn mở theo số ngày quá hạn.', roles: FIN, params: ['property', 'asOf'], needsProperty: false, run: (c) => this.aging(c) },
       { key: 'ar-invoices', group: 'Công nợ', title: 'Hoá đơn công nợ trong kỳ', description: 'Các lần chuyển công nợ sang đối tác, đã thu, còn lại.', roles: [...FIN, Role.SALES], params: ['property', 'range'], needsProperty: false, run: (c) => this.arInvoices(c) },
       { key: 'rate-history', group: 'Giá phòng', title: 'Lịch sử thay đổi giá', description: 'Ai đổi giá theo ngày, giới hạn bán, bảng giá, giá cơ bản hạng phòng; giá trước và sau, theo thời điểm thao tác.', roles: [Role.MANAGER, Role.SALES, Role.ACCOUNTANT], params: ['property', 'range'], needsProperty: true, run: (c) => rateHistory(this.prisma, c.pid!, c.from, c.to) },
@@ -294,6 +295,40 @@ export class ReportsService {
       departed: { count: departed.length, balance: departedBal, owing: sum(departed.filter((x) => x.balance > 0n), (x) => x.balance), refund: -sum(departed.filter((x) => x.balance < 0n), (x) => x.balance) },
       ar,
       ledger: { ...led, other: led.closing - (inHouse + departedBal - depositHeld) },
+    };
+  }
+
+  /**
+   * Tiền mặt thu ngoài ca (chủ dự án duyệt 26/12/2026: bước 1 chỉ nhắc và báo cáo, chưa chặn).
+   * Ca thu ngân gom khoản thu theo người thu và khoảng thời gian mở ca, nên khoản tiền mặt ghi lúc người thu không có ca nào đang mở
+   * sẽ không vào số đếm cuối ca của ai. Báo cáo chỉ đọc.
+   */
+  private async cashOutsideShift(c: Ctx) {
+    const all = await this.prisma.payment.findMany({
+      where: { propertyId: c.pid!, method: PaymentMethod.CASH, businessDate: { gte: toDbDate(c.from), lte: toDbDate(c.to) }, createdBy: { not: null } },
+      select: { id: true, businessDate: true, createdAt: true, createdBy: true, amount: true, reference: true, isDeposit: true, reversalOfId: true, folio: { select: { label: true, reservation: { select: { code: true } } } } },
+      orderBy: { createdAt: 'asc' },
+    });
+    // Chỉ xét người thu là tài khoản nhân viên: khoản do hệ thống hoặc đợt nhập dữ liệu ghi không thuộc ca nào
+    const staff = new Set((await this.prisma.user.findMany({ where: { username: { in: [...new Set(all.map((p) => p.createdBy!))] } }, select: { username: true } })).map((x) => x.username));
+    const pays = all.filter((p) => staff.has(p.createdBy!));
+    const first = pays[0]?.createdAt;
+    const shifts = first ? await this.prisma.cashierShift.findMany({ where: { propertyId: c.pid!, OR: [{ closedAt: null }, { closedAt: { gte: first } }] }, select: { username: true, openedAt: true, closedAt: true } }) : [];
+    const inShift = (by: string, at: Date) => shifts.some((s) => s.username === by && s.openedAt <= at && (!s.closedAt || at < s.closedAt));
+    const hm = (d: Date) => new Date(d.getTime() + 7 * 3600_000).toISOString().slice(11, 16);
+    const rows = pays.filter((p) => !inShift(p.createdBy!, p.createdAt)).map((p) => ({
+      date: fromDbDate(p.businessDate), time: hm(p.createdAt), user: p.createdBy!, code: p.folio.reservation?.code ?? '', folio: p.folio.label,
+      kind: p.reversalOfId ? 'Huỷ thu' : p.amount < 0n ? 'Hoàn tiền' : p.isDeposit ? 'Nhận cọc' : 'Thu', amount: p.amount, reference: p.reference ?? '',
+    }));
+    const users = new Set(rows.map((r) => r.user));
+    return {
+      columns: [
+        { key: 'date', label: 'Ngày kinh doanh', type: 'date' as const }, { key: 'time', label: 'Giờ ghi' }, { key: 'user', label: 'Người thu' }, { key: 'code', label: 'Mã đặt phòng' },
+        { key: 'folio', label: 'Folio' }, { key: 'kind', label: 'Loại' }, { key: 'amount', label: 'Số tiền', type: 'money' as const }, { key: 'reference', label: 'Ghi chú' },
+      ],
+      rows,
+      totals: { date: `${rows.length} khoản`, user: `${users.size} người thu`, amount: sum(rows, (r) => r.amount) },
+      subtitle: `${rows.length} trên ${pays.length} khoản tiền mặt trong kỳ được ghi khi người thu chưa mở ca`,
     };
   }
 

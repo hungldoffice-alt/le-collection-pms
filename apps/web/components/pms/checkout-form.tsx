@@ -9,6 +9,7 @@ import { useConfirm } from '@/components/pms/confirm';
 import { ui } from '@/lib/ui';
 import { cn, groupDigits } from '@/lib/utils';
 import { chargeRoomNights, checkOut, checkoutContext } from '@/app/reservations/actions';
+import { CashShiftHint } from './cash-shift-hint';
 
 /**
  * Hộp "Thu tiền và trả phòng" dùng chung cho mọi lối vào (trang đặt phòng, Quầy lễ tân, ô tìm kiếm).
@@ -126,6 +127,7 @@ export function CheckOutForm({ r, pending, onSave, onCharge, onOpenFolio, openIn
           </div>
         ))}
       </div>
+      <CashShiftHint cash={rows.some((x) => x.method === 'CASH')} reservationId={r.id} />
       <DialogFooter><GuardButton className={ui.primary} disabled={pending || !nightsOk || (openIncidents > 0 && !ack)} missing={[!ok]} onClick={() => onSave(rows.map(({ reference, ...x }) => (reference ? { ...x, reference } : x)), openIncidents > 0 && ack, nights.length > 0 ? reason.trim() : undefined)}>{rows.length ? 'Thu tiền và trả phòng' : 'Trả phòng'}</GuardButton></DialogFooter>
     </>
   );

@@ -26,6 +26,17 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-135',
+    date: '2026-12-26',
+    title: 'Nhắc mở ca khi thu tiền mặt, báo cáo tiền mặt thu ngoài ca',
+    prs: '[135]',
+    items: [
+      { kind: 'Mới', text: 'Khi chọn thu tiền mặt mà bạn chưa mở ca thu ngân, màn hình hiện lời nhắc ngay cạnh chỗ thu tiền (folio, hộp trả phòng, bill nhà hàng, bán phiếu quà tặng). Đây chỉ là lời nhắc: vẫn thu được như thường.', roles: [FO, MG, AC, 'FNB', 'SPA'] },
+      { kind: 'Mới', text: 'Lịch spa có thanh ca thu ngân: người thu tiền ở spa mở ca, xem số đã thu và đóng ca ngay tại đây.', roles: ['SPA', MG] },
+      { kind: 'Mới', text: 'Báo cáo mới ở Báo cáo, nhóm Thu ngân: "Tiền mặt thu ngoài ca". Liệt kê từng khoản tiền mặt được ghi khi người thu chưa mở ca: ngày, giờ, người thu, đặt phòng, số tiền. Các khoản này không nằm trong số đếm cuối ca nào nên kế toán và quản lý cần xem lại.', roles: [MG, AC] },
+    ],
+  },
+  {
     id: '2026-12-26-134',
     date: '2026-12-26',
     title: 'Dễ bấm hơn trên điện thoại, trang trống có nút làm việc tiếp theo',

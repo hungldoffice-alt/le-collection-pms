@@ -9,6 +9,7 @@ import { ui } from '@/lib/ui';
 import { EmptyState, PageHeader } from '@/components/pms/layout';
 import { CheckPanel, ClosedChecks, MenuPad, Seated, TableButton, WalkInButton } from './pos-client';
 import { ShiftBar } from './shift-client';
+import { CashShiftHint } from '@/components/pms/cash-shift-hint';
 
 /** Nhà hàng, bar: chưa chọn bàn thì sơ đồ bàn chiếm cả màn hình; chọn bàn thì thực đơn bên trái, bill bên phải. */
 export default async function FnbPage(
@@ -58,6 +59,8 @@ export default async function FnbPage(
           </nav>
         </div>
         {check.status === 'MERGED' && check.mergedIntoId && <p className="text-sm text-muted-foreground">Bill {check.number} đã gộp vào <Link className="underline" href={`${base}&check=${check.mergedIntoId}`}>bill khác</Link>.</p>}
+        {/* Bill còn thu tiền được mà người thu chưa mở ca: nhắc ngay trên màn hình bill */}
+        <CashShiftHint cash={!shift && (check.status === 'OPEN' || folioOpen)} propertyId={pid} />
         <div className={cn('grid gap-4', check.status === 'OPEN' ? 'md:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]' : 'max-w-lg')}>
           {check.status === 'OPEN' ? (
             <section className="space-y-3">

@@ -17,6 +17,7 @@ import { arAgents } from '@/app/fnb/actions';
 import { addAdjustment, addCharge, addPayment, closeAdjustment, folioDetail, folioLoyalty, folioVietQr, fxAdjust, transferItems, voidLine, voidPayment, type FolioLoyalty } from '../actions';
 import { useDiscardGuard, useUnsavedChanges } from '@/components/pms/unsaved';
 import { PrintPreviewDialog, type PrintDoc } from '@/components/pms/print-preview';
+import { CashShiftHint } from '@/components/pms/cash-shift-hint';
 const FX = ['USD', 'EUR', 'AUD', 'KRW', 'JPY', 'CNY'];
 const FX_METHODS = ['CASH', 'CARD', 'BANK_TRANSFER'];
 
@@ -228,6 +229,7 @@ export function FolioPanel({ folioId, resId, label, adjustment = null, open: isO
                         <p className="text-2xs text-muted-foreground">Quy đổi theo tỷ giá kế toán nhập gần nhất (trong 7 ngày). Thẻ, chuyển khoản: nhập số VND ngân hàng thực ghi có để folio khớp sao kê. Chưa có tỷ giá thì hệ thống báo lỗi.</p>
                       </>
                     )}
+                    <CashShiftHint cash={pay.method === 'CASH'} reservationId={resId} />
                     {pay.method === 'LOYALTY' && (
                       <p className="text-xs text-muted-foreground">
                         {!wallet ? 'Đang tải ví điểm…' : 'error' in wallet ? <span className="text-destructive">{wallet.error}</span> : !wallet.enabled ? 'Điểm thưởng đang tắt.' : !wallet.member.guestId ? 'Folio chưa gắn khách thành viên.' : <>Ví của {wallet.member.fullName} ({wallet.member.phone}): {Number(wallet.member.points).toLocaleString('vi-VN')} điểm = {vnd(wallet.member.value)} ₫. Số tiền phải là bội số của {vnd(wallet.pointValue)} ₫.</>}
