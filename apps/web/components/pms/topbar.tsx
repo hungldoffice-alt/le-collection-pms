@@ -10,7 +10,8 @@ import { UnitMark } from '@/components/pms/brand';
 import { StatusBadge } from '@/components/pms/status';
 import { useCan } from '@/components/pms/access';
 import { useConfirm } from '@/components/pms/confirm';
-import { checkIn, checkOut } from '@/app/reservations/actions';
+import { checkIn } from '@/app/reservations/actions';
+import { CheckOutDialog } from '@/components/pms/checkout-form';
 import type { InboxItem, Me } from '@/lib/api';
 import { canSee, QUICK_CREATE, visibleModules, type MenuAccess } from '@/lib/modules';
 import { propertyParam, shownProperty } from '@/lib/property-pages';
@@ -348,6 +349,7 @@ export function CommandPalette({ me, propertyId, searchIn }: { me: Access; prope
   const [recent, setRecent] = useState<Cmd[]>([]);
   const [sel, setSel] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [outId, setOutId] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const scopeKey = searchIn.map((p) => p.id).join(',');
@@ -469,16 +471,11 @@ export function CommandPalette({ me, propertyId, searchIn }: { me: Access; prope
     const r = await checkIn(h.id).finally(() => setBusy(false));
     if (!r?.error) router.push(h.href);
   };
-  const quickCheckOut = async (c: Cmd) => {
-    const h = c.hit!;
-    // Còn số dư thì mở folio để thu tiền trước; hết số dư thì trả phòng ngay sau khi hỏi lại
-    if (Number(h.balance ?? 0) !== 0) return go(c, `${h.href}#folio`);
+  // Mở hộp "Thu tiền và trả phòng" dùng chung, dù folio còn nợ hay đã về 0: thấy số nợ, thu và trả ngay tại đây
+  const quickCheckOut = (c: Cmd) => {
     pushRecent(c);
     setOpen(false);
-    if (!(await ask({ action: 'fo.checkout', subject: `${h.code} · ${h.guest}${h.rooms?.length ? ` · phòng ${h.rooms.join(', ')}` : ''}`, details: ['Folio đã về 0.'] }))) return;
-    setBusy(true);
-    const r = await checkOut(h.id).finally(() => setBusy(false));
-    if (!r?.error) router.refresh();
+    setOutId(c.hit!.id);
   };
 
   const actionBtn = 'inline-flex h-11 items-center rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted disabled:opacity-50';
@@ -646,6 +643,7 @@ export function CommandPalette({ me, propertyId, searchIn }: { me: Access; prope
           </div>
         </DialogContent>
       </Dialog>
+      <CheckOutDialog id={outId} onClose={() => setOutId(null)} />
     </>
   );
 }

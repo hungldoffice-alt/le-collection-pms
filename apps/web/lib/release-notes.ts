@@ -26,6 +26,17 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-131',
+    date: '2026-12-26',
+    title: 'Trả phòng ở Quầy lễ tân: thấy số nợ trước, thu và trả trong một bước',
+    prs: '[131]',
+    items: [
+      { kind: 'Thay đổi', text: 'Nút Trả phòng ở Quầy lễ tân nay mở hộp "Thu tiền và trả phòng" giống ở trang đặt phòng: thấy ngay khách còn nợ bao nhiêu trên từng folio, chọn hình thức thanh toán (chia nhiều hình thức được), rồi thu và trả phòng trong một lần. Trước đây, khách còn nợ thì bấm xác nhận xong mới báo lỗi và phải mở trang đặt phòng để thu.', roles: [FO, MG] },
+      { kind: 'Thay đổi', text: 'Nút Trả phòng trong ô tìm kiếm ở thanh trên cũng mở đúng hộp này, kể cả khi khách còn nợ, không còn đưa sang trang khác.', roles: [FO, MG] },
+      { kind: 'Lưu ý', text: 'Hộp vẫn hỏi cách thu tiền phòng của đêm chưa chạy kiểm toán đêm, và vẫn nhắc khi khách còn sự cố chưa xử lý, như ở trang đặt phòng. Thu chưa đủ thì nút nói rõ còn thiếu bao nhiêu.', roles: [FO, MG] },
+    ],
+  },
+  {
     id: '2026-12-26-130',
     date: '2026-12-26',
     title: 'Huỷ muộn, không đến: không còn bỏ sót phí khi quên nhập',
