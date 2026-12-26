@@ -32,9 +32,11 @@ export function useAct() {
 }
 
 type PosInput = { positionId: string; propertyId: string | null };
+/** Những gì người đang đăng nhập cấp được: chain = quản trị toàn hệ thống */
+export type Grant = { chain: boolean; positions: PositionRow[]; props: Property[] };
 
 /** Danh sách chức danh theo cơ sở; kiêm nhiệm = nhiều dòng */
-function PositionRows({ rows, setRows, positions, props }: { rows: PosInput[]; setRows: (r: PosInput[]) => void; positions: PositionRow[]; props: Property[] }) {
+function PositionRows({ rows, setRows, grant: { chain, positions, props } }: { rows: PosInput[]; setRows: (r: PosInput[]) => void; grant: Grant }) {
   const active = positions.filter((p) => p.isActive);
   const depts = [...new Set(active.map((p) => p.department))];
   return (
@@ -50,7 +52,7 @@ function PositionRows({ rows, setRows, positions, props }: { rows: PosInput[]; s
             ))}
           </select>
           <select aria-label="Cơ sở" className={cn(ui.input, 'col-start-1 sm:col-start-auto')} value={r.propertyId ?? ''} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, propertyId: e.target.value || null } : x)))}>
-            <option value="">Toàn chuỗi</option>
+            {chain && <option value="">Toàn chuỗi</option>}
             {props.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           <button type="button" aria-label="Bỏ dòng" className={cn(ui.small, 'row-start-1 col-start-2 sm:row-auto sm:col-auto')} onClick={() => setRows(rows.filter((_, j) => j !== i))}><Trash2 className="size-4" /></button>
@@ -62,7 +64,8 @@ function PositionRows({ rows, setRows, positions, props }: { rows: PosInput[]; s
 }
 
 /** Cấp tài khoản mới theo chức danh (quy định: tên đăng nhập viết tắt, không trùng; mật khẩu từ 8 ký tự) */
-export function NewUserDialog({ positions, props }: { positions: PositionRow[]; props: Property[] }) {
+export function NewUserDialog({ grant }: { grant: Grant }) {
+  const { props } = grant;
   const [open, setOpen] = useState(false);
   const blank = { username: '', fullName: '', password: '' };
   const [f, setF] = useState(blank);
@@ -85,7 +88,7 @@ export function NewUserDialog({ positions, props }: { positions: PositionRow[]; 
         </div>
         <div className="space-y-1 text-sm">
           <div className="font-medium">Chức danh</div>
-          <PositionRows rows={rows} setRows={setRows} positions={positions} props={props} />
+          <PositionRows rows={rows} setRows={setRows} grant={grant} />
         </div>
         {note}
         <DialogFooter><GuardButton className={ui.primary} disabled={pending} missing={[!ok]} onClick={() => go(() => createUser({ ...f, fullName: f.fullName.trim(), positions: valid }), () => { setOpen(false); setF(blank); })}>Tạo tài khoản</GuardButton></DialogFooter>
@@ -95,7 +98,9 @@ export function NewUserDialog({ positions, props }: { positions: PositionRow[]; 
 }
 
 /** Sửa chức danh, họ tên, đặt lại mật khẩu, khoá / mở khoá */
-export function UserDialog({ user, positions, props, employees = [] }: { user: UserRow; positions: PositionRow[]; props: Property[]; employees?: LinkableEmployee[] }) {
+export function UserDialog({ user, grant, self = false, employees = [] }: { user: UserRow; grant: Grant; self?: boolean; employees?: LinkableEmployee[] }) {
+  const { props } = grant;
+  const editable = !user.lockedFor;
   const [open, setOpen] = useState(false);
   const init = () => user.positions.map((p) => ({ positionId: p.position.id, propertyId: p.propertyId }));
   const [rows, setRows] = useState<PosInput[]>(init);
@@ -123,27 +128,28 @@ export function UserDialog({ user, positions, props, employees = [] }: { user: U
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger className={ui.small}>Sửa</DialogTrigger>
+      <DialogTrigger className={ui.small}>{editable || self ? 'Sửa' : 'Xem'}</DialogTrigger>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{user.username}: {user.fullName}</DialogTitle>
           <DialogDescription>{user.isActive ? 'Đang hoạt động' : `Đang khoá: ${user.lockReason ?? ''}`}{user.employee ? `. Hồ sơ nhân viên ${user.employee.code}` : ''}</DialogDescription>
         </DialogHeader>
         <div className="max-h-[60vh] space-y-4 overflow-y-auto text-sm">
-          <section className="space-y-1">
+          {user.lockedFor && <Alert className="text-sm">{self ? 'Đây là tài khoản của bạn: ở đây chỉ sửa được họ tên. Đổi mật khẩu ở trang Tài khoản của tôi; đổi chức danh nhờ quản trị toàn hệ thống.' : user.lockedFor}</Alert>}
+          {editable && <section className="space-y-1">
             <div className="font-medium">Chức danh</div>
-            <PositionRows rows={rows} setRows={setRows} positions={positions} props={props} />
+            <PositionRows rows={rows} setRows={setRows} grant={grant} />
             {user.roles.length > 0 && <p className="text-xs text-muted-foreground">Vai trò gán trực tiếp (cách cũ): {user.roles.map((r) => `${ROLE_VI[r.role] ?? r.role}${r.propertyId ? ` @${r.propertyId}` : ''}`).join(', ')}</p>}
             <button className={ui.primary} disabled={pending} onClick={() => go(() => setPositions(user.id, valid), () => setMsg('Đã lưu chức danh.'))}>Lưu chức danh</button>
-          </section>
-          <EmployeeLink user={user} employees={employees} props={props} empId={empId} setEmpId={setEmpId} pending={pending} save={(id, label) => go(() => linkEmployee(user.id, id, label), () => setMsg(id ? `Đã gắn với nhân viên ${label}.` : 'Đã bỏ gắn nhân viên.'))} />
-          <section className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+          </section>}
+          {editable && <EmployeeLink user={user} employees={employees} props={props} empId={empId} setEmpId={setEmpId} pending={pending} save={(id, label) => go(() => linkEmployee(user.id, id, label), () => setMsg(id ? `Đã gắn với nhân viên ${label}.` : 'Đã bỏ gắn nhân viên.'))} />}
+          {(editable || self) && <section className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
             <label className="space-y-1">Họ tên<input className={ui.input} value={fullName} onChange={(e) => setFullName(e.target.value)} /></label>
             <GuardButton className={ui.ghost} disabled={pending} missing={[fullName.trim().length < 2 && 'họ tên (ít nhất 2 ký tự)']} onClick={() => go(() => updateUser(user.id, { fullName: fullName.trim() }), () => setMsg('Đã đổi họ tên.'))}>Lưu họ tên</GuardButton>
-            <label className="space-y-1">Đặt lại mật khẩu<input type="password" className={ui.input} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" placeholder="Từ 8 ký tự" /></label>
-            <GuardButton className={ui.ghost} disabled={pending} missing={[password.length < 8 && 'mật khẩu (ít nhất 8 ký tự)']} onClick={() => go(() => updateUser(user.id, { password }), () => { setPassword(''); setMsg('Đã đặt lại mật khẩu. Bàn giao trực tiếp cho người dùng.'); })}>Đặt lại</GuardButton>
-          </section>
-          <section className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+            {editable && <><label className="space-y-1">Đặt lại mật khẩu<input type="password" className={ui.input} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" placeholder="Từ 8 ký tự" /></label>
+            <GuardButton className={ui.ghost} disabled={pending} missing={[password.length < 8 && 'mật khẩu (ít nhất 8 ký tự)']} onClick={() => go(() => updateUser(user.id, { password }), () => { setPassword(''); setMsg('Đã đặt lại mật khẩu. Bàn giao trực tiếp cho người dùng.'); })}>Đặt lại</GuardButton></>}
+          </section>}
+          {editable && <section className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
             {user.isActive ? (
               <>
                 <p className="text-muted-foreground">Khoá tạm thời khi rà soát hoặc nhân viên nghỉ phép dài. Hệ thống hỏi lý do trước khi khoá.</p>
@@ -157,7 +163,7 @@ export function UserDialog({ user, positions, props, employees = [] }: { user: U
                 <button className={ui.ghost} disabled={pending} onClick={unlock}>Mở khoá</button>
               </>
             )}
-          </section>
+          </section>}
           <section className="space-y-2">
             <button className={ui.small} disabled={pending} onClick={() => go(() => userAccess(user.id), (d) => setAccess(d))}>Xem quyền hiệu lực theo cơ sở</button>
             {access && (

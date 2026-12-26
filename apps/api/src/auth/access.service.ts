@@ -2,12 +2,13 @@ import { revokeAllSessionsTx } from './session-store';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { hashPassword, Role } from '@lc/db';
-import { expandPerms, MODULES, PERM_CODES, PERMISSIONS, POSITION_TEMPLATES, ROLE_LABELS, TEMPLATE_SETS, type TemplateSet, LEAN_POSITION_TEMPLATES, roleDefaultPerms, type RoleCode } from '@lc/shared';
+import { expandPerms, MODULES, PERM_CODES, PERMISSIONS, PRIVILEGE_GROUP_LABELS, privilegeGroups, POSITION_TEMPLATES, ROLE_LABELS, TEMPLATE_SETS, type TemplateSet, LEAN_POSITION_TEMPLATES, roleDefaultPerms, type RoleCode } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
 import { RedisService } from '../redis/redis.service';
 import { isUniqueViolation, PrismaService } from '../prisma/prisma.service';
 import { actingInclude, toAuthUser } from './auth.guard';
 import { type AuthUser, rolesAt } from './auth.types';
+import { assertCanGrant, heldInclude, isChainAdmin as isAdmin, managesAt, positionAssignment, roleAssignment, whyNotManage } from './account-guard';
 
 const USER_SELECT = {
   id: true,
@@ -22,8 +23,6 @@ const USER_SELECT = {
   roles: { select: { role: true, propertyId: true } },
   positions: { select: { id: true, propertyId: true, position: { select: { id: true, code: true, name: true, department: true } } } },
 } as const;
-
-const isAdmin = (u: AuthUser) => u.roles.some((r) => r.role === Role.ADMIN && r.propertyId === null);
 
 /**
  * Tài khoản và chức danh theo quy định phân quyền Smile:
@@ -60,11 +59,12 @@ export class AccessService implements OnModuleInit {
 
   async positions() {
     const rows = await this.prisma.position.findMany({ orderBy: [{ department: 'asc' }, { name: 'asc' }], include: { _count: { select: { users: true } } } });
-    return rows.map(({ _count, ...p }) => ({ ...p, userCount: _count.users }));
+    return rows.map(({ _count, ...p }) => ({ ...p, userCount: _count.users, privileged: privilegeGroups(p.roles, p.perms).map((g) => PRIVILEGE_GROUP_LABELS[g]) }));
   }
 
   /** Nạp các chức danh mẫu còn thiếu (theo mã) của một bộ (Smile đầy đủ hoặc bộ gọn kiêm nhiệm); không ghi đè chức danh đã có */
   async loadTemplates(u: AuthUser | null, set: TemplateSet | 'all' = 'smile') {
+    if (u) this.checkSharedPositions(u);
     const existing = new Set((await this.prisma.position.findMany({ select: { code: true } })).map((p) => p.code));
     const pool = set === 'all' ? [...TEMPLATE_SETS.smile, ...TEMPLATE_SETS.lean] : TEMPLATE_SETS[set];
     const todo = pool.filter((t) => !existing.has(t.code));
@@ -76,7 +76,7 @@ export class AccessService implements OnModuleInit {
   }
 
   async createPosition(d: { code: string; name: string; department: string; roles: Role[]; perms: string[]; isActive?: boolean; note?: string }, u: AuthUser) {
-    this.checkGrant(u, d.roles);
+    this.checkSharedPositions(u);
     const perms = this.cleanPerms(d.perms);
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -91,11 +91,9 @@ export class AccessService implements OnModuleInit {
   }
 
   async updatePosition(id: string, d: { name?: string; department?: string; roles?: Role[]; perms?: string[]; isActive?: boolean; note?: string }, u: AuthUser) {
+    this.checkSharedPositions(u);
     const before = await this.prisma.position.findUnique({ where: { id } });
     if (!before) throw new NotFoundException('Không có chức danh');
-    this.checkGrant(u, before.roles);
-    if (d.roles) this.checkGrant(u, d.roles);
-    await this.checkNotOwnPosition(u, id);
     return this.prisma.$transaction(async (tx) => {
       const p = await tx.position.update({ where: { id }, data: { name: d.name?.trim(), department: d.department?.trim(), roles: d.roles, perms: d.perms ? this.cleanPerms(d.perms) : undefined, isActive: d.isActive, note: d.note, updatedBy: u.username } });
       const added = p.perms.filter((c) => !before.perms.includes(c));
@@ -107,12 +105,19 @@ export class AccessService implements OnModuleInit {
 
   // ------------------------------------------------------------ tài khoản
 
-  async users() {
-    const [users, emps] = await Promise.all([
+  async users(actor: AuthUser) {
+    const [users, emps, held] = await Promise.all([
       this.prisma.user.findMany({ orderBy: { username: 'asc' }, select: USER_SELECT }),
       this.prisma.employee.findMany({ where: { userId: { not: null } }, select: { id: true, userId: true, code: true, fullName: true, propertyId: true, status: true } }),
+      isAdmin(actor) ? [] : this.prisma.user.findMany({ include: heldInclude() }),
     ]);
-    return users.map((x) => ({ ...x, employee: emps.find((e) => e.userId === x.id) ?? null }));
+    const heldBy = new Map(held.map((h) => [h.id, h]));
+    // lockedFor: vì sao người đang xem không sửa được tài khoản này (null = sửa được)
+    return users.map((x) => {
+      const employee = emps.find((e) => e.userId === x.id) ?? null;
+      const h = heldBy.get(x.id);
+      return { ...x, employee, lockedFor: h ? whyNotManage(actor, h, employee?.propertyId) : null };
+    });
   }
 
   /** Quyền hiệu lực của một tài khoản theo từng cơ sở (để kiểm tra trước khi bàn giao) */
@@ -134,8 +139,8 @@ export class AccessService implements OnModuleInit {
     const positions = d.positions ?? [];
     if (!roles.length && !positions.length) throw new BadRequestException('Cần ít nhất một chức danh hoặc một vai trò');
     await this.checkProps([...roles, ...positions].map((r) => r.propertyId ?? null));
-    this.checkGrant(actor, roles.map((r) => r.role));
-    await this.checkPositions(actor, positions.map((p) => p.positionId));
+    assertCanGrant(actor, roles.map(roleAssignment));
+    await this.checkPositions(actor, positions);
     try {
       return await this.prisma.$transaction(async (tx) => {
         const u = await tx.user.create({
@@ -160,12 +165,14 @@ export class AccessService implements OnModuleInit {
   async updateUser(actor: AuthUser, id: string, d: { fullName?: string; isActive?: boolean; password?: string; roles?: { role: Role; propertyId?: string | null }[] }) {
     const before = await this.prisma.user.findUnique({ where: { id }, include: { roles: true } });
     if (!before) throw new NotFoundException('Không có tài khoản');
-    this.checkTarget(actor, before.roles);
     if (id === actor.id && d.isActive === false) throw new BadRequestException('Không tự khoá tài khoản của mình');
     if (d.roles) this.checkNotSelf(actor, id);
+    // tự sửa họ tên của mình vẫn được; mật khẩu của mình đổi ở trang Tài khoản của tôi (phải nhập mật khẩu cũ)
+    const ownName = id === actor.id && !d.roles && d.password === undefined && d.isActive === undefined;
+    if (!ownName) await this.checkTarget(actor, id);
     if (d.roles) {
       await this.checkProps(d.roles.map((r) => r.propertyId ?? null));
-      this.checkGrant(actor, d.roles.map((r) => r.role));
+      assertCanGrant(actor, d.roles.map(roleAssignment));
     }
     return this.prisma.$transaction(async (tx) => {
       if (d.roles) {
@@ -184,10 +191,10 @@ export class AccessService implements OnModuleInit {
   async setPositions(actor: AuthUser, id: string, positions: { positionId: string; propertyId?: string | null }[]) {
     const before = await this.prisma.user.findUnique({ where: { id }, include: { roles: true, positions: { include: { position: true } } } });
     if (!before) throw new NotFoundException('Không có tài khoản');
-    this.checkTarget(actor, before.roles);
     this.checkNotSelf(actor, id);
+    await this.checkTarget(actor, id);
     await this.checkProps(positions.map((p) => p.propertyId ?? null));
-    await this.checkPositions(actor, positions.map((p) => p.positionId));
+    await this.checkPositions(actor, positions);
     const key = (p: { positionId: string; propertyId?: string | null }) => `${p.positionId}|${p.propertyId ?? ''}`;
     const uniq = [...new Map(positions.map((p) => [key(p), p])).values()];
     return this.prisma.$transaction(async (tx) => {
@@ -210,7 +217,7 @@ export class AccessService implements OnModuleInit {
   async lock(actor: AuthUser, id: string, reason: string) {
     const u = await this.prisma.user.findUnique({ where: { id }, include: { roles: true } });
     if (!u) throw new NotFoundException('Không có tài khoản');
-    this.checkTarget(actor, u.roles);
+    await this.checkTarget(actor, id);
     if (id === actor.id) throw new BadRequestException('Không tự khoá tài khoản của mình');
     if (!u.isActive) throw new ConflictException('Tài khoản đã bị khoá');
     const r = await this.prisma.$transaction(async (tx) => {
@@ -224,12 +231,13 @@ export class AccessService implements OnModuleInit {
   }
 
   /** Nhân viên để gắn với tài khoản (ô chọn trong hộp sửa tài khoản): còn làm việc hoặc đã gắn sẵn */
-  linkableEmployees() {
-    return this.prisma.employee.findMany({
+  async linkableEmployees(actor: AuthUser) {
+    const rows = await this.prisma.employee.findMany({
       where: { status: { not: 'TERMINATED' } },
       orderBy: [{ propertyId: 'asc' }, { code: 'asc' }],
       select: { id: true, code: true, fullName: true, propertyId: true, position: true, status: true, userId: true },
     });
+    return rows.filter((e) => managesAt(actor, e.propertyId));
   }
 
   /**
@@ -239,13 +247,14 @@ export class AccessService implements OnModuleInit {
   async linkEmployee(actor: AuthUser, id: string, employeeId: string | null) {
     const u = await this.prisma.user.findUnique({ where: { id }, include: { roles: true } });
     if (!u) throw new NotFoundException('Không có tài khoản');
-    this.checkTarget(actor, u.roles);
+    await this.checkTarget(actor, id);
     return this.prisma.$transaction(async (tx) => {
       const before = await tx.employee.findFirst({ where: { userId: id }, select: { id: true, code: true } });
       let after: { id: string; code: string; fullName: string } | null = null;
       if (employeeId) {
-        const e = await tx.employee.findUnique({ where: { id: employeeId }, select: { id: true, code: true, fullName: true, status: true, userId: true } });
+        const e = await tx.employee.findUnique({ where: { id: employeeId }, select: { id: true, code: true, fullName: true, status: true, userId: true, propertyId: true } });
         if (!e) throw new NotFoundException('Không có nhân viên');
+        if (!managesAt(actor, e.propertyId)) throw new ForbiddenException('Nhân viên này thuộc cơ sở bạn không quản lý: nhờ quản trị toàn hệ thống');
         if (e.status === 'TERMINATED') throw new ConflictException(`Nhân viên ${e.code} đã nghỉ việc, không gắn tài khoản được`);
         if (e.userId && e.userId !== id) throw new ConflictException(`Nhân viên ${e.code} đã gắn với tài khoản khác. Bỏ gắn ở tài khoản đó trước`);
         after = e;
@@ -261,7 +270,7 @@ export class AccessService implements OnModuleInit {
   async unlock(actor: AuthUser, id: string) {
     const u = await this.prisma.user.findUnique({ where: { id }, include: { roles: true } });
     if (!u) throw new NotFoundException('Không có tài khoản');
-    this.checkTarget(actor, u.roles);
+    await this.checkTarget(actor, id);
     if (u.isActive) {
       // tài khoản không bị khoá nhưng đang bị chặn tạm do đăng nhập sai nhiều lần: xoá bộ đếm
       const { count } = await this.redis.peek(`login:user:${u.username}`).catch(() => ({ count: 0, ttl: 0 }));
@@ -285,33 +294,29 @@ export class AccessService implements OnModuleInit {
 
   // ------------------------------------------------------------ chốt chặn leo thang quyền
 
-  /** Người không phải quản trị toàn chuỗi không được cấp vai trò quản trị */
-  private checkGrant(actor: AuthUser, roles: Role[]) {
-    if (roles.includes(Role.ADMIN) && !isAdmin(actor)) throw new ForbiddenException('Chỉ quản trị toàn chuỗi được cấp vai trò quản trị');
-  }
-  /** ... và không được sửa tài khoản quản trị */
-  private checkTarget(actor: AuthUser, targetRoles: { role: Role }[]) {
-    if (targetRoles.some((r) => r.role === Role.ADMIN) && !isAdmin(actor)) throw new ForbiddenException('Chỉ quản trị toàn chuỗi được sửa tài khoản quản trị');
-  }
-  /**
-   * Kiểm toán 14/12/2026: người giữ quyền SYS.USER mà không phải quản trị toàn chuỗi (vd Trưởng CNTT) không tự đổi vai trò /
-   * chức danh của chính mình, cũng không sửa quyền của chức danh mình đang giữ: tránh tự cấp thêm quyền tài chính, lương, giấy tờ khách.
-   */
-  private checkNotSelf(actor: AuthUser, targetId: string) {
-    if (targetId === actor.id && !isAdmin(actor)) throw new ForbiddenException('Không tự đổi vai trò / chức danh của chính mình: nhờ quản trị toàn chuỗi');
-  }
-  private async checkNotOwnPosition(actor: AuthUser, positionId: string) {
+  /** Không sửa tài khoản đặc quyền, tài khoản toàn chuỗi hay tài khoản ở cơ sở mình không quản lý (xem account-guard.ts) */
+  private async checkTarget(actor: AuthUser, id: string) {
     if (isAdmin(actor)) return;
-    const own = await this.prisma.userPosition.count({ where: { userId: actor.id, positionId } });
-    if (own) throw new ForbiddenException('Không sửa chức danh mình đang giữ: nhờ quản trị toàn chuỗi');
+    const [t, emp] = await Promise.all([this.prisma.user.findUniqueOrThrow({ where: { id }, include: heldInclude() }), this.prisma.employee.findFirst({ where: { userId: id }, select: { propertyId: true } })]);
+    const why = whyNotManage(actor, t, emp?.propertyId);
+    if (why) throw new ForbiddenException(why);
   }
-  private async checkPositions(actor: AuthUser, ids: string[]) {
-    if (!ids.length) return;
-    const ps = await this.prisma.position.findMany({ where: { id: { in: ids } } });
-    if (ps.length !== new Set(ids).size) throw new BadRequestException('Có chức danh không tồn tại');
-    const off = ps.filter((p) => !p.isActive);
+  /** Kiểm toán 14/12/2026: người giữ SYS.USER không tự đổi vai trò / chức danh của chính mình */
+  private checkNotSelf(actor: AuthUser, targetId: string) {
+    if (targetId === actor.id && !isAdmin(actor)) throw new ForbiddenException('Không tự đổi vai trò / chức danh của chính mình: nhờ quản trị toàn hệ thống');
+  }
+  /** Chức danh dùng chung mọi cơ sở: sửa một chức danh là đổi quyền của mọi người đang giữ, nên chỉ quản trị toàn hệ thống */
+  private checkSharedPositions(actor: AuthUser) {
+    if (!isAdmin(actor)) throw new ForbiddenException('Chức danh dùng chung cho mọi cơ sở: chỉ quản trị toàn hệ thống được thêm hoặc sửa');
+  }
+  private async checkPositions(actor: AuthUser, list: { positionId: string; propertyId?: string | null }[]) {
+    if (!list.length) return;
+    const ids = list.map((p) => p.positionId);
+    const ps = new Map((await this.prisma.position.findMany({ where: { id: { in: ids } } })).map((p) => [p.id, p]));
+    if (ps.size !== new Set(ids).size) throw new BadRequestException('Có chức danh không tồn tại');
+    const off = [...ps.values()].filter((p) => !p.isActive);
     if (off.length) throw new BadRequestException(`Chức danh đã ngừng dùng: ${off.map((p) => p.code).join(', ')}`);
-    for (const p of ps) this.checkGrant(actor, p.roles);
+    assertCanGrant(actor, list.map((x) => positionAssignment(ps.get(x.positionId)!, x.propertyId)));
   }
   private async checkProps(ids: (string | null)[]) {
     const props = new Set((await this.prisma.property.findMany({ select: { id: true } })).map((p) => p.id));

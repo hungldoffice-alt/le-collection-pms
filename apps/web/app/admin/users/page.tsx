@@ -1,6 +1,6 @@
 import { fmtDateTime } from '@lc/shared';
 import Link from 'next/link';
-import type { LinkableEmployee, PositionRow, Property, UserRow } from '@/lib/api';
+import type { LinkableEmployee, Me, PositionRow, Property, UserRow } from '@/lib/api';
 import { api, ApiError } from '@/lib/server-api';
 import { EmptyState, PageHeader, Stat } from '@/components/pms/layout';
 import { Badge } from '@/components/ui/badge';
@@ -23,7 +23,11 @@ export default async function UsersPage(props0: { searchParams: Promise<SP> }) {
     if (e instanceof ApiError && e.status === 403) return <EmptyState title="Bạn chưa được cấp quyền quản lý tài khoản" description="Liên hệ bộ phận CNTT hoặc quản trị hệ thống." action={<Link className={ui.ghost} href="/">Về trang chủ</Link>} />;
     throw e;
   }
-  const [positions, props, employees] = await Promise.all([api<PositionRow[]>('/positions'), api<Property[]>('/properties'), api<LinkableEmployee[]>('/users/linkable-employees').catch(() => [] as LinkableEmployee[])]);
+  const [me, allPositions, props, employees] = await Promise.all([api<Me>('/auth/me'), api<PositionRow[]>('/positions'), api<Property[]>('/properties'), api<LinkableEmployee[]>('/users/linkable-employees').catch(() => [] as LinkableEmployee[])]);
+  // Chỉ quản trị toàn hệ thống cấp được chức danh đặc quyền và phạm vi toàn chuỗi (máy chủ kiểm lại); người khác chỉ thấy lựa chọn dùng được
+  const chain = me.roles.some((r) => r.role === 'ADMIN' && r.propertyId === null);
+  const mine = (pid: string) => chain || me.roles.some((r) => r.role === 'ADMIN' && r.propertyId === pid) || !!me.perms?.some((p) => (p.propertyId === null || p.propertyId === pid) && p.codes.includes('SYS.USER'));
+  const grant = { chain, positions: chain ? allPositions : allPositions.filter((p) => !p.privileged.length), props: props.filter((p) => mine(p.id)) };
   const pname = new Map(props.map((p) => [p.id, p.name]));
   const status = sp.status === 'locked' || sp.status === 'active' ? sp.status : 'all';
   const q = (sp.q ?? '').trim().toLowerCase();
@@ -38,8 +42,9 @@ export default async function UsersPage(props0: { searchParams: Promise<SP> }) {
       <PageHeader
         title="Tài khoản"
         description="Mỗi tài khoản được cấp quyền theo chức danh tại từng cơ sở. Kiêm nhiệm thì cộng gộp quyền. Nhân viên nghỉ việc bị khoá tài khoản tự động."
-        actions={<NewUserDialog positions={positions} props={props} />}
+        actions={<NewUserDialog grant={grant} />}
       />
+      {!chain && <p className="text-sm text-muted-foreground">Bạn cấp và sửa được tài khoản nhân viên thông thường ở cơ sở mình quản lý. Tài khoản quản lý, kế toán, nhân sự, kiểm toán, quản trị hoặc phạm vi toàn chuỗi do quản trị toàn hệ thống cấp.</p>}
       <div className="grid grid-cols-3 gap-3">
         <Stat label="Tổng tài khoản" value={users.length} />
         <Stat label="Đang hoạt động" value={users.filter((u) => u.isActive).length} />
@@ -97,7 +102,7 @@ export default async function UsersPage(props0: { searchParams: Promise<SP> }) {
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-right">
                   <Link href={`/admin/users/${u.id}/sessions`} className={`${ui.small} mr-1`}>Thiết bị</Link>
-                  <UserDialog user={u} positions={positions} props={props} employees={employees} />
+                  <UserDialog user={u} grant={grant} self={u.id === me.id} employees={employees} />
                 </TableCell>
               </TableRow>
             ))}

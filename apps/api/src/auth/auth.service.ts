@@ -1,5 +1,5 @@
 import { LockdownState } from '../common/lockdown-state';
-import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger, Optional, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, Logger, Optional, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { hashPassword, verifyPassword } from '@lc/db';
 import { isNewerRelease } from '@lc/shared';
@@ -7,6 +7,7 @@ import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import type { AuthUser } from './auth.types';
+import { heldInclude, isChainAdmin, whyNotManage } from './account-guard';
 import { revokeAllSessionsTx, SessionService, type DeviceInfo } from './session.service';
 import { hashRecovery, mfaEnforcedRoles, newRecoveryCodes, newSecret, openSecret, otpauthUri, sealSecret, verifyTotp } from './totp';
 
@@ -188,8 +189,19 @@ export class AuthService {
     return { ok: true, accessToken: await this.jwt.signAsync({ sub: u.id, username: u.username, tv: n.tokenVersion, ...(user.sessionId ? { sid: user.sessionId } : {}) }) };
   }
 
+  /** Quản trị của riêng một cơ sở không gỡ 2 lớp / giới hạn mạng của tài khoản đặc quyền hay tài khoản cơ sở khác */
+  private async assertManages(admin: AuthUser, userId: string) {
+    if (isChainAdmin(admin)) return;
+    const t = await this.prisma.user.findUnique({ where: { id: userId }, include: heldInclude() });
+    if (!t) throw new BadRequestException('Không có tài khoản');
+    const emp = await this.prisma.employee.findFirst({ where: { userId }, select: { propertyId: true } });
+    const why = whyNotManage(admin, t, emp?.propertyId);
+    if (why) throw new ForbiddenException(why);
+  }
+
   /** Quản trị đặt lại 2 lớp khi nhân viên mất điện thoại (có lý do, nhật ký nhạy cảm) */
   async mfaReset(userId: string, reason: string, admin: AuthUser) {
+    await this.assertManages(admin, userId);
     return this.prisma.$transaction(async (tx) => {
       const u = await tx.user.findUnique({ where: { id: userId } });
       if (!u) throw new BadRequestException('Không có tài khoản');
@@ -202,6 +214,7 @@ export class AuthService {
 
   /** Miễn giới hạn mạng nội bộ cho một tài khoản (ví dụ trưởng ca làm từ xa có duyệt) */
   async setIpExempt(userId: string, exempt: boolean, reason: string, admin: AuthUser) {
+    await this.assertManages(admin, userId);
     return this.prisma.$transaction(async (tx) => {
       const u = await tx.user.update({ where: { id: userId }, data: { ipExempt: exempt } });
       await this.audit.log(tx, { actor: admin.username, action: 'auth.ip_exempt', entity: 'user', entityId: userId, after: { username: u.username, exempt, reason }, sensitive: true });

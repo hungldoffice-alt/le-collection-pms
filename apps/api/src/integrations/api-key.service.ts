@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { heldInclude, holdsAdmin } from '../auth/account-guard';
 import type { AuthUser } from '../auth/auth.types';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -23,9 +24,9 @@ export class ApiKeyService {
   }
 
   async create(dto: { name: string; username: string }, u: AuthUser) {
-    const svc = await this.prisma.user.findUnique({ where: { username: dto.username }, include: { roles: true } });
+    const svc = await this.prisma.user.findUnique({ where: { username: dto.username }, include: heldInclude() });
     if (!svc || !svc.isActive) throw new NotFoundException('Không có tài khoản dịch vụ đang hoạt động');
-    if (svc.roles.some((r) => r.role === 'ADMIN')) throw new BadRequestException('Không gắn khoá API vào tài khoản quản trị: tạo tài khoản dịch vụ riêng với quyền vừa đủ');
+    if (holdsAdmin(svc)) throw new BadRequestException('Không gắn khoá API vào tài khoản quản trị: tạo tài khoản dịch vụ riêng với quyền vừa đủ');
     const k = newApiKey();
     return this.prisma.$transaction(async (tx) => {
       const row = await tx.apiKey.create({ data: { name: dto.name.trim(), userId: svc.id, prefix: k.prefix, primaryHash: k.hash, createdBy: u.username } });
