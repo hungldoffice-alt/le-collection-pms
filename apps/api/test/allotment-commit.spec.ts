@@ -1,4 +1,5 @@
 import { addDays, type IsoDate } from '@lc/shared';
+import { defaultVatBpOn } from '../src/common/vat-default';
 import { client, login, makeApp, room } from './helpers';
 
 process.env.ECONTRACT_GUARD = 'off';
@@ -82,6 +83,8 @@ describe('Quỹ phòng: allotment, mua đứt, cam kết', () => {
     expect((await acc.get(`/api/properties/${P}/allotment-performance?from=${m2}&to=${addDays(m2, 5)}`).expect(200)).body.due).toMatchObject([{ code: 'QP-COMMIT', period, amount: String(amount) }]);
     await sales.post(url).send({ period, expectedAmount: String(amount) }).expect(403);
     await acc.post(url).send({ period, expectedAmount: '1' }).expect(409).expect((r) => expect(r.body.code).toBe('ALLOTMENT_AMOUNT_CHANGED'));
+    await acc.post(url).send({ period, expectedAmount: String(amount) }).expect(409).expect((r) => expect(r.body.code).toBe('ALLOTMENT_BUYER_INFO'));
+    await sales.patch(`/api/sales/agents/${agent}`).send({ taxCode: '0312345678', address: '1 Lê Lợi, TP.HCM' }).expect(200);
     const s = (await acc.post(url).send({ period, expectedAmount: String(amount) }).expect(201)).body;
     expect(s).toMatchObject({ contractedNights: contracted, guaranteedNights: guaranteed, pickedNights: used, amount: String(amount) });
     await acc.post(url).send({ period, expectedAmount: String(amount) }).expect(409).expect((r) => expect(r.body.code).toBe('ALLOTMENT_SETTLED'));
@@ -89,8 +92,14 @@ describe('Quỹ phòng: allotment, mua đứt, cam kết', () => {
     const inv = await ctx.prisma.arInvoice.findFirstOrThrow({ where: { invoiceNo: s.arInvoiceNo } });
     expect(inv).toMatchObject({ agentId: agent, amount: BigInt(amount), status: 'OPEN' });
     const line = await ctx.prisma.folioLine.findFirstOrThrow({ where: { folioId: s.folioId } });
-    expect(line).toMatchObject({ department: 'CANCEL_FEE', revenueAccount: '711', gross: BigInt(amount), vat: 0n });
-    expect(await ctx.prisma.folio.findUniqueOrThrow({ where: { id: s.folioId } })).toMatchObject({ status: 'CLOSED', closedAt: null }); // không tự xuất hoá đơn điện tử
+    expect(line).toMatchObject({ department: 'ROOM_UNUSED', revenueAccount: '5113', gross: BigInt(amount), serviceCharge: 0n, quantity: guaranteed - used });
+    // Thuế suất theo ngày cuối kỳ, không theo ngày bấm chốt
+    const vatBp = defaultVatBpOn((await ctx.prisma.property.findUniqueOrThrow({ where: { id: P } })).defaultVatBp, new Date(`${addDays(m2, -1)}T00:00:00Z`));
+    expect(line.vatBp).toBe(vatBp);
+    expect(line.net + line.vat).toBe(BigInt(amount));
+    expect(line.vat).toBe(BigInt(Math.round((amount * vatBp) / (10000 + vatBp))));
+    expect(await ctx.prisma.folio.findUniqueOrThrow({ where: { id: s.folioId } })).toMatchObject({ status: 'CLOSED', closedAt: expect.any(Date) }); // vào danh sách chờ xuất hoá đơn điện tử
+    expect((await acc.get(`/api/folios/${s.folioId}/einvoice-preview`).expect(200)).body).toMatchObject({ total: String(amount), excluded: '0', suggestedBuyer: { buyerType: 'BUSINESS', buyerTaxCode: '0312345678' } });
 
     // Điều khoản khoá sau khi chốt; biên bản không sửa, không xoá được
     await mgr.patch(`/api/contracts/${commit}`).send({ commitPct: 50, reason: 'Đối tác xin giảm cam kết' }).expect(409);
@@ -108,6 +117,17 @@ describe('Quỹ phòng: allotment, mua đứt, cam kết', () => {
     const view = (await acc.get(url).expect(200)).body;
     expect(view.periods.find((p: { period: string }) => p.period === period)).toMatchObject({ state: 'SETTLED', settled: { id: again.id } });
     expect(view.voided).toHaveLength(1);
+
+    // Đã xuất hoá đơn điện tử: điều chỉnh giảm về 0 trước rồi mới huỷ chốt được
+    await ctx.prisma.companyProfile.upsert({ where: { id: 'company' }, create: { id: 'company', name: 'CÔNG TY THỬ', taxCode: '1702345678', address: 'Phú Quốc' }, update: {} });
+    await ctx.prisma.eInvoiceSeries.upsert({ where: { propertyId: P }, create: { propertyId: P, suffix: 'GD', provider: 'DEMO' }, update: { provider: 'DEMO', isActive: true } });
+    const { suggestedBuyer } = (await acc.get(`/api/folios/${again.folioId}/einvoice-preview`).expect(200)).body;
+    const ei = (await acc.post(`/api/folios/${again.folioId}/einvoice`).send(suggestedBuyer).expect(201)).body;
+    expect(ei).toMatchObject({ status: 'ISSUED', buyerTaxCode: '0312345678', total: String(amount) });
+    expect((await acc.get(url).expect(200)).body.periods.find((p: { period: string }) => p.period === period).einvoice).toMatchObject({ status: 'ISSUED', number: ei.number });
+    await acc.post(`${url}/${again.id}/void`).send({ reason: 'Đối tác bổ sung danh sách khách' }).expect(409).expect((r) => expect(r.body.code).toBe('ALLOTMENT_INVOICED'));
+    await acc.post(`/api/einvoices/${ei.id}/adjust`).send({ reason: 'Huỷ quyết toán quỹ phòng', lines: [{ name: 'Điều chỉnh giảm', unitPrice: String(1n - line.net), quantity: 1, vatBp }] }).expect(201);
+    await acc.post(`${url}/${again.id}/void`).send({ reason: 'Đối tác bổ sung danh sách khách' }).expect(200);
   });
 
   it('mua đứt: bảng kê theo giá mùa; ngừng hợp đồng chỉ quản lý, đêm sau ngày ngừng không tính tiền', async () => {

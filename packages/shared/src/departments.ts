@@ -20,6 +20,11 @@ export const DEPARTMENTS = {
   LATE_CHECKOUT: { name: 'Trả phòng muộn', usali: 'ROOMS', revenueAccount: '5113' },
   /** Phase 55: phụ thu nâng hạng phòng khách nhận qua lời mời; chỉ hệ thống ghi khi khách / lễ tân nhận */
   ROOM_UPGRADE: { name: 'Nâng hạng phòng', usali: 'ROOMS', revenueAccount: '5113' },
+  /**
+   * Phòng giữ cho đại lý không dùng (mua đứt) hoặc thiếu cam kết: quyết toán theo hợp đồng cuối kỳ, có VAT và hoá đơn (anh HungLD chốt 26/12).
+   * Không tách phí phục vụ vì không có khách ở. Tách khỏi ROOM để không lẫn vào giá phòng bình quân. Chỉ hệ thống ghi khi chốt kỳ.
+   */
+  ROOM_UNUSED: { name: 'Phòng giữ theo hợp đồng không sử dụng', usali: 'ROOMS', revenueAccount: '5113', serviceCharge: false },
   FB_FOOD: { name: 'Đồ ăn', usali: 'FB', revenueAccount: '5113' },
   FB_BEVERAGE: { name: 'Đồ uống', usali: 'FB', revenueAccount: '5113' },
   FB_ALCOHOL: { name: 'Đồ uống có cồn', usali: 'FB', revenueAccount: '5113', vatBp: 1000 },
@@ -55,7 +60,7 @@ export const isDepartment = (c: string): c is DepartmentCode => Object.prototype
 export const NON_REVENUE_DEPARTMENTS: readonly string[] = ['GIFT_VOUCHER', 'FX_GAIN_LOSS'];
 
 /** Bộ phận chỉ hệ thống ghi (không chọn khi ghi phát sinh tay, gói, dịch vụ) */
-export const SYSTEM_DEPARTMENTS: readonly string[] = ['FX_GAIN_LOSS', 'ROOM_UPGRADE'];
+export const SYSTEM_DEPARTMENTS: readonly string[] = ['FX_GAIN_LOSS', 'ROOM_UPGRADE', 'ROOM_UNUSED'];
 export const POSTABLE_DEPARTMENTS: string[] = Object.keys(DEPARTMENTS).filter((c) => !SYSTEM_DEPARTMENTS.includes(c));
 
 /** Tài khoản của dòng chênh lệch tỷ giá theo dấu: lãi 515, lỗ 635 */

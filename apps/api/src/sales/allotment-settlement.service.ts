@@ -10,7 +10,7 @@ import { allotmentCells } from '../room-holds/allotment';
 import type { SettleAllotmentDto } from './dto';
 
 const contractInclude = {
-  agent: { select: { id: true, code: true, name: true, taxCode: true } },
+  agent: { select: { id: true, code: true, name: true, taxCode: true, address: true, isForeign: true } },
   rates: { select: { roomTypeId: true, rate: true, roomType: { select: { code: true, name: true } } } },
   seasons: { select: { roomTypeId: true, startDate: true, endDate: true, rate: true } },
 } satisfies Prisma.SalesContractInclude;
@@ -21,8 +21,10 @@ const periodLabel = (p: string) => (p === 'CONTRACT' ? 'cả hợp đồng' : `t
 /**
  * Theo dõi và chốt quỹ phòng của hợp đồng mua đứt (HARD) / cam kết (COMMIT).
  * Chốt một kỳ: tính phòng-đêm không dùng / thiếu cam kết theo giá từng đêm (đã theo mùa), ghi phí vào một folio riêng,
- * bộ phận Phí huỷ / không đến (711, không VAT, như phạt hụt phòng của đoàn), rồi chuyển hết sang công nợ đối tác
- * (hoá đơn công nợ, hạn thanh toán theo đối tác). Folio không tự xuất hoá đơn điện tử: kế toán quyết định theo hợp đồng.
+ * bộ phận Phòng giữ theo hợp đồng không sử dụng (5113, giá đã gồm VAT, thuế suất của ngày cuối kỳ), rồi chuyển hết sang
+ * công nợ đối tác (hoá đơn công nợ, hạn thanh toán theo đối tác). Folio đóng như trả phòng nên hoá đơn điện tử lập cho đối tác
+ * theo MST: kế toán bấm xuất ở màn Hoá đơn điện tử, hoặc hệ thống tự xuất sau EINVOICE_AUTO_DELAY_MIN phút.
+ * Đối tác nước ngoài không có MST Việt Nam: không tự xuất, kế toán lập hoá đơn riêng.
  */
 @Injectable()
 export class AllotmentSettlementService {
@@ -92,12 +94,14 @@ export class AllotmentSettlementService {
       list.length ? allotmentCells(this.prisma, c.propertyId, list[0].from, addDays(list[list.length - 1].to, 1), contractId) : Promise.resolve([]),
     ]);
     const cells = this.priced(c, all);
+    const folioIds = settlements.flatMap((s) => (s.folioId && !s.voidedAt ? [s.folioId] : []));
+    const invoices = folioIds.length ? await this.prisma.eInvoice.findMany({ where: { folioId: { in: folioIds }, kind: { not: 'ADJUSTMENT' }, status: { not: 'REPLACED' } }, orderBy: { createdAt: 'desc' }, select: { folioId: true, status: true, symbol: true, number: true } }) : [];
     const terms = { kind: c.allotmentKind, commitBp: c.commitBp, penaltyBp: c.penaltyBp };
     const rows = list.map((p) => {
       const { lines, ...r } = commitCalc(terms, cells.filter((x) => x.night >= p.from && x.night <= p.to));
       const settled = settlements.find((s) => s.period === p.period && !s.voidedAt) ?? null;
       const state = settled ? 'SETTLED' : !r.contracted ? 'EMPTY' : p.to < bd ? 'DUE' : p.from <= bd ? 'RUNNING' : 'FUTURE';
-      return { ...p, ...r, lines: lines.filter((l) => l.unused > 0).map((l) => ({ ...l, roomType: this.typeName(c, l.roomTypeId) })), state, settled };
+      return { ...p, ...r, lines: lines.filter((l) => l.unused > 0).map((l) => ({ ...l, roomType: this.typeName(c, l.roomTypeId) })), state, settled, einvoice: invoices.find((i) => i.folioId === settled?.folioId) ?? null };
     });
     return {
       contract: {
@@ -125,6 +129,9 @@ export class AllotmentSettlementService {
       if (!r.contracted) throw new BadRequestException(`Kỳ ${periodLabel(p.period)} không có quỹ phòng`);
       if (r.amount !== BigInt(dto.expectedAmount)) throw new ConflictException({ statusCode: 409, code: 'ALLOTMENT_AMOUNT_CHANGED', message: `Số liệu vừa thay đổi: số phải thu tính lại là ${r.amount.toLocaleString('vi-VN')} ₫. Tải lại trang, xem lại rồi chốt` });
 
+      if (r.amount > 0n && !c.agent.isForeign && (!c.agent.taxCode || !c.agent.address?.trim()))
+        throw new ConflictException({ statusCode: 409, code: 'ALLOTMENT_BUYER_INFO', message: `Đối tác ${c.agent.name} chưa có ${[!c.agent.taxCode && 'mã số thuế', !c.agent.address?.trim() && 'địa chỉ'].filter(Boolean).join(' và ')}: nhập thông tin xuất hoá đơn trước khi chốt` });
+
       let folioId: string | null = null;
       let arInvoiceNo: string | null = null;
       if (r.amount > 0n) {
@@ -134,9 +141,9 @@ export class AllotmentSettlementService {
           c.allotmentKind === AllotmentKind.HARD
             ? `mua ${r.contracted} phòng-đêm, dùng ${r.contracted - r.shortfall}, không dùng ${r.shortfall}`
             : `quỹ ${r.contracted} phòng-đêm, cam kết ${(c.commitBp ?? 0) / 100}% là ${r.guaranteed}, dùng ${r.picked}, thiếu ${r.shortfall} × ${r.avgRate.toLocaleString('vi-VN')} ₫`;
-        await this.folio.chargeTx(tx, { folioId: f.id, property, department: 'CANCEL_FEE', gross: r.amount, description: `${title}: ${detail}${c.penaltyBp < 10000 ? `, tính ${c.penaltyBp / 100}% giá` : ''}`.slice(0, 500), actor: u.username });
+        await this.folio.chargeTx(tx, { folioId: f.id, property, department: 'ROOM_UNUSED', gross: r.amount, quantity: r.shortfall, taxDate: toDbDate(p.to), description: `${title}: ${detail}${c.penaltyBp < 10000 ? `, tính ${c.penaltyBp / 100}% giá` : ''}`.slice(0, 500), actor: u.username });
         const pay = await this.folio.payTx(tx, { folioId: f.id, method: PaymentMethod.CITY_LEDGER, amount: r.amount, agentId: c.agentId, reference: `Chốt quỹ phòng ${c.code} ${p.period}`, actor: u.username });
-        await tx.folio.update({ where: { id: f.id }, data: { status: FolioStatus.CLOSED } });
+        await tx.folio.update({ where: { id: f.id }, data: { status: FolioStatus.CLOSED, closedAt: c.agent.isForeign ? null : new Date() } });
         folioId = f.id;
         arInvoiceNo = (await tx.arInvoice.findUnique({ where: { paymentId: pay.id }, select: { invoiceNo: true } }))?.invoiceNo ?? null;
       }
@@ -153,7 +160,7 @@ export class AllotmentSettlementService {
     });
   }
 
-  /** Huỷ biên bản: đảo chuyển công nợ và phí ở ngày kinh doanh hiện tại. Hoá đơn công nợ đã cấn trừ phiếu thu thì phải bỏ cấn trừ trước. */
+  /** Huỷ biên bản: đảo chuyển công nợ và phí ở ngày kinh doanh hiện tại. Đã xuất hoá đơn điện tử thì phải điều chỉnh giảm về 0 trước. Hoá đơn công nợ đã cấn trừ phiếu thu thì phải bỏ cấn trừ trước. */
   async void(contractId: string, id: string, reason: string, u: AuthUser) {
     const why = reason.trim();
     if (why.length < 10) throw new BadRequestException('Lý do tối thiểu 10 ký tự');
@@ -163,11 +170,17 @@ export class AllotmentSettlementService {
       if (!s || s.contractId !== contractId) throw new NotFoundException('Không có biên bản này');
       if (s.voidedAt) throw new ConflictException('Biên bản đã huỷ');
       if (s.folioId) {
+        // Khoá folio để hoá đơn đang lập dở (khoá ngoại tới folio) xong trước khi kiểm
+        await tx.$queryRaw`SELECT id FROM folios WHERE id = ${s.folioId}::uuid FOR UPDATE`;
+        // Còn lại tối đa 2 đồng do làm tròn VAT của hoá đơn điều chỉnh thì coi như đã về 0
+        const invs = await tx.eInvoice.findMany({ where: { folioId: s.folioId, status: { not: 'REPLACED' } }, select: { status: true, total: true } });
+        if (invs.some((i) => i.status !== 'ISSUED') || invs.reduce((a, i) => a + i.total, 0n) > 2n)
+          throw new ConflictException({ statusCode: 409, code: 'ALLOTMENT_INVOICED', message: 'Kỳ này đã lập hoá đơn điện tử: vào Hoá đơn điện tử lập hoá đơn điều chỉnh giảm về 0 trước, rồi huỷ chốt' });
         const f = await tx.folio.findUniqueOrThrow({ where: { id: s.folioId }, include: { lines: { where: { type: 'CHARGE' } }, payments: { where: { method: PaymentMethod.CITY_LEDGER, reversalOfId: null } } } });
         await tx.folio.update({ where: { id: f.id }, data: { status: FolioStatus.OPEN } });
         for (const p of f.payments) await this.folio.payTx(tx, { folioId: f.id, method: p.method, amount: -p.amount, agentId: p.agentId ?? undefined, reversalOfId: p.id, reference: `Huỷ chốt quỹ phòng: ${why}`, actor: u.username, reason: why });
         for (const l of f.lines) await this.folio.rebateTx(tx, l.id, `huỷ chốt quỹ phòng: ${why}`, undefined, u.username);
-        await tx.folio.update({ where: { id: f.id }, data: { status: FolioStatus.CLOSED } });
+        await tx.folio.update({ where: { id: f.id }, data: { status: FolioStatus.CLOSED, closedAt: null } });
       }
       const out = await tx.allotmentSettlement.update({ where: { id }, data: { voidedAt: new Date(), voidedBy: u.username, voidReason: why } });
       await this.audit.log(tx, { actor: u.username, propertyId: s.propertyId, action: 'sales.allotment.settle_void', entity: 'sales_contract', entityId: contractId, before: { settlementId: id, period: s.period, amount: s.amount.toString(), arInvoiceNo: s.arInvoiceNo }, after: { reason: why }, sensitive: true });

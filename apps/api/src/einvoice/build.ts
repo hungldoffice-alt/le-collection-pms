@@ -47,7 +47,7 @@ export interface Built {
  */
 // Phase 111: chỉ doanh thu bán hàng (511x) lên hoá đơn; chi hộ / thu hộ (1388, 3388…) cũng ngoài hoá đơn
 const outOfScope = (l: SrcLine) => !l.revenueAccount.startsWith('511');
-const unitOf = (dept: string) => (dept === 'ROOM' || dept === 'EXTRA_BED' ? 'Đêm' : 'Lần');
+const unitOf = (dept: string) => (dept === 'ROOM' || dept === 'EXTRA_BED' || dept === 'ROOM_UNUSED' ? 'Đêm' : 'Lần');
 const round = (n: bigint, bp: number) => (n * BigInt(bp) + 5000n) / 10000n;
 
 /**
