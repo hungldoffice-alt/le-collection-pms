@@ -114,13 +114,29 @@ export class AccountingService {
   }
 
   /** Sổ nhật ký chung */
-  async journal(from: string, to: string, propertyId: string | undefined, type?: VoucherType) {
-    return this.prisma.glEntry.findMany({
-      where: { postingDate: { gte: toDbDate(from), lte: toDbDate(to) }, propertyId, voucherType: type },
-      include: { lines: { orderBy: { lineNo: 'asc' }, include: { account: { select: { name: true } } } }, reversedBy: { select: { voucherNo: true } } },
-      orderBy: [{ postingDate: 'asc' }, { voucherNo: 'asc' }],
-      take: 2000,
-    });
+  async journal(from: string, to: string, propertyId: string | undefined, type?: VoucherType, opts: { all?: boolean } = {}) {
+    const where = { postingDate: { gte: toDbDate(from), lte: toDbDate(to) }, propertyId, voucherType: type };
+    const page = (skip: number, take: number) =>
+      this.prisma.glEntry.findMany({
+        where,
+        include: { lines: { orderBy: { lineNo: 'asc' as const }, include: { account: { select: { name: true } } } }, reversedBy: { select: { voucherNo: true } } },
+        orderBy: [{ postingDate: 'asc' }, { voucherNo: 'asc' }, { id: 'asc' }],
+        skip,
+        take,
+      });
+    // Màn hình chỉ nhận JOURNAL_SCREEN_ROWS chứng từ đầu (kèm tổng số qua journalCount); bản xuất file lấy đủ, đọc từng lô.
+    if (!opts.all) return page(0, JOURNAL_SCREEN_ROWS);
+    const out: Awaited<ReturnType<typeof page>> = [];
+    for (;;) {
+      const lot = await page(out.length, BOOK_BATCH);
+      out.push(...lot);
+      if (lot.length < BOOK_BATCH) return out;
+    }
+  }
+
+  /** Tổng số chứng từ của kỳ, để màn hình báo rõ khi chỉ hiển thị một phần. */
+  journalCount(from: string, to: string, propertyId: string | undefined, type?: VoucherType) {
+    return this.prisma.glEntry.count({ where: { postingDate: { gte: toDbDate(from), lte: toDbDate(to) }, propertyId, voucherType: type } });
   }
 
   // ------------------------------------------------------------ sổ sách
@@ -165,35 +181,11 @@ export class AccountingService {
   }
 
   /** Sổ cái / sổ chi tiết một tài khoản (gồm tài khoản con), có tài khoản đối ứng và số dư lũy kế. Sổ quỹ tiền mặt = TK 111. */
-  async ledgerBook(account: string, from: string, to: string, propertyId?: string) {
+  async ledgerBook(account: string, from: string, to: string, propertyId?: string, opts: { all?: boolean } = {}) {
     const acct = await this.prisma.ledgerAccount.findUnique({ where: { code: account } });
     if (!acct) throw new NotFoundException('Không có tài khoản');
-    const where = { accountCode: { startsWith: account }, propertyId };
-    const ob = await this.prisma.glLine.aggregate({ where: { ...where, postingDate: { lt: toDbDate(from) } }, _sum: { debit: true, credit: true } });
-    const lines = await this.prisma.glLine.findMany({
-      where: { ...where, postingDate: { gte: toDbDate(from), lte: toDbDate(to) } },
-      include: { entry: { select: { id: true, voucherNo: true, docDate: true, description: true, lines: { select: { accountCode: true, debit: true, credit: true } } } } },
-      orderBy: [{ postingDate: 'asc' }, { entry: { voucherNo: 'asc' } }, { lineNo: 'asc' }],
-      take: 5000,
-    });
-    const sign = acct.normalSide === NormalSide.DEBIT ? 1n : -1n;
-    let bal = ((ob._sum.debit ?? 0n) - (ob._sum.credit ?? 0n)) * sign;
-    const opening = bal;
-    const rows = lines.map((l) => {
-      bal += (l.debit - l.credit) * sign;
-      const mine = l.debit > 0n ? 'debit' : 'credit';
-      const contra = [...new Set(l.entry.lines.filter((x) => !x.accountCode.startsWith(account) && x[mine === 'debit' ? 'credit' : 'debit'] > 0n).map((x) => x.accountCode))];
-      return { date: fromDbDate(l.postingDate), voucherNo: l.entry.voucherNo, entryId: l.entry.id, docDate: fromDbDate(l.entry.docDate), description: l.description ?? l.entry.description, account: l.accountCode, contra, debit: l.debit, credit: l.credit, balance: bal };
-    });
-    return {
-      account: { code: acct.code, name: acct.name, normalSide: acct.normalSide },
-      from,
-      to,
-      opening,
-      rows,
-      totals: { debit: rows.reduce((a, r) => a + r.debit, 0n), credit: rows.reduce((a, r) => a + r.credit, 0n) },
-      closing: bal,
-    };
+    const book = await readBook(this.prisma, { accountCode: { startsWith: account }, propertyId }, account, from, to, acct.normalSide, opts.all);
+    return { account: { code: acct.code, name: acct.name, normalSide: acct.normalSide }, from, to, ...book };
   }
 
   // ------------------------------------------------------------ kỳ kế toán
@@ -327,4 +319,46 @@ export async function postNightAuditTx(
       { account: p.creditAccount, credit: p.amount, description: p.description, usaliDept: p.usaliDept },
     ] as PostLine[]).concat(clLines),
   });
+}
+
+/** Số dòng sổ chi tiết và số chứng từ nhật ký tối đa trả cho màn hình. Bản xuất file luôn lấy đủ. */
+export const BOOK_SCREEN_ROWS = 5000;
+export const JOURNAL_SCREEN_ROWS = 2000;
+const BOOK_BATCH = 2000;
+
+/**
+ * Đọc sổ chi tiết theo một điều kiện lọc dòng sổ cái.
+ * Cộng phát sinh và số dư cuối kỳ LUÔN tính trên toàn bộ dòng của kỳ (CSDL cộng), không phụ thuộc số dòng trả về:
+ * trước 26/12/2026 hàm lấy 5.000 dòng đầu rồi cộng trên đó, kỳ nhiều dòng hơn thì số dư cuối kỳ sai mà không ai được báo.
+ * `all` = lấy đủ dòng (xuất file); không thì trả tối đa BOOK_SCREEN_ROWS dòng đầu, kèm `total` và `truncated`.
+ */
+export async function readBook(prisma: PrismaService, where: Prisma.GlLineWhereInput, account: string, from: string, to: string, normalSide: NormalSide, all = false) {
+  const inPeriod: Prisma.GlLineWhereInput = { ...where, postingDate: { gte: toDbDate(from), lte: toDbDate(to) } };
+  const [ob, sum] = await Promise.all([
+    prisma.glLine.aggregate({ where: { ...where, postingDate: { lt: toDbDate(from) } }, _sum: { debit: true, credit: true } }),
+    prisma.glLine.aggregate({ where: inPeriod, _sum: { debit: true, credit: true }, _count: { _all: true } }),
+  ]);
+  const page = (skip: number, take: number) =>
+    prisma.glLine.findMany({
+      where: inPeriod,
+      include: { entry: { select: { id: true, voucherNo: true, docDate: true, description: true, lines: { select: { accountCode: true, debit: true, credit: true } } } } },
+      orderBy: [{ postingDate: 'asc' }, { entry: { voucherNo: 'asc' } }, { lineNo: 'asc' }, { id: 'asc' }],
+      skip,
+      take,
+    });
+  let lines = await page(0, all ? BOOK_BATCH : BOOK_SCREEN_ROWS);
+  if (all) for (let lot = lines; lot.length === BOOK_BATCH; ) lines = lines.concat((lot = await page(lines.length, BOOK_BATCH)));
+  const sign = normalSide === NormalSide.DEBIT ? 1n : -1n;
+  const opening = ((ob._sum.debit ?? 0n) - (ob._sum.credit ?? 0n)) * sign;
+  const debit = sum._sum.debit ?? 0n;
+  const credit = sum._sum.credit ?? 0n;
+  let bal = opening;
+  const rows = lines.map((l) => {
+    bal += (l.debit - l.credit) * sign;
+    const mine = l.debit > 0n ? 'debit' : 'credit';
+    const contra = [...new Set(l.entry.lines.filter((x) => !x.accountCode.startsWith(account) && x[mine === 'debit' ? 'credit' : 'debit'] > 0n).map((x) => x.accountCode))];
+    return { date: fromDbDate(l.postingDate), voucherNo: l.entry.voucherNo, entryId: l.entry.id, docDate: fromDbDate(l.entry.docDate), description: l.description ?? l.entry.description, account: l.accountCode, contra, debit: l.debit, credit: l.credit, balance: bal };
+  });
+  const total = sum._count._all;
+  return { opening, rows, total, truncated: rows.length < total, totals: { debit, credit }, closing: opening + (debit - credit) * sign };
 }

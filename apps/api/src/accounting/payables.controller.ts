@@ -130,7 +130,7 @@ export class PayablesController {
   @Get('partner-ledger.csv')
   async partnerLedgerCsv(@Query() q: PartnerLedgerQuery, @CurrentUser() u: AuthUser, @Res() res: Response) {
     this.acc.assertScope(u, q.propertyId);
-    const b = await this.pay.partnerLedger(q.account, q.from, q.to, q.partnerType, q.partnerId, q.propertyId);
+    const b = await this.pay.partnerLedger(q.account, q.from, q.to, q.partnerType, q.partnerId, q.propertyId, { all: true });
     const rows: unknown[][] = [[`Sổ chi tiết công nợ TK ${b.account.code}: ${b.partner.name}`], ['Ngày ghi sổ', 'Số chứng từ', 'Diễn giải', 'TK đối ứng', 'Nợ', 'Có', 'Số dư'], ['', '', 'Số dư đầu kỳ', '', '', '', b.opening]];
     for (const r of b.rows) rows.push([r.date, r.voucherNo, r.description, r.contra.join(' '), r.debit, r.credit, r.balance]);
     rows.push(['', '', 'Cộng phát sinh', '', b.totals.debit, b.totals.credit, ''], ['', '', 'Số dư cuối kỳ', '', '', '', b.closing]);

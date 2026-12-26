@@ -46,6 +46,7 @@ export async function Partners(p: { from: string; to: string; pid: string; accou
                   <td className="text-right tabular-nums">{n(r.debit)}</td><td className="text-right tabular-nums">{n(r.credit)}</td><td className="px-3 text-right tabular-nums">{vnd(r.balance)}</td>
                 </tr>
               ))}
+              {b.truncated && <tr className="border-t border-border bg-warning/10"><td className="px-3 py-2 text-sm" colSpan={7} data-testid="book-truncated">Kỳ này có {(b.total ?? 0).toLocaleString('vi-VN')} dòng, màn hình hiện {b.rows.length.toLocaleString('vi-VN')} dòng đầu. Cộng phát sinh và số dư cuối kỳ bên dưới đã tính trên toàn bộ dòng. Bấm tải file để có đủ từng dòng, hoặc thu hẹp khoảng ngày.</td></tr>}
               <tr className="border-t-2 border-border font-medium"><td className="px-3 py-1.5" colSpan={4}>Cộng phát sinh</td><td className="text-right tabular-nums">{vnd(b.totals.debit)}</td><td className="text-right tabular-nums">{vnd(b.totals.credit)}</td><td /></tr>
               <tr className="font-semibold"><td className="px-3 py-1.5" colSpan={6}>Số dư cuối kỳ ({b.account.normalSide === 'DEBIT' ? 'dư Nợ' : 'dư Có'})</td><td className="px-3 text-right tabular-nums">{vnd(b.closing)}</td></tr>
             </tbody>

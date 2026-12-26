@@ -81,7 +81,9 @@ export default async function AccountingPage(
 }
 
 async function Journal({ qs, csv, props, names, find, chainWide, defaultProperty, page: rawPage, pageHref }: { qs: string; csv: string; props: Property[]; names: Record<string, string>; find: string; chainWide: boolean; defaultProperty: string; page?: string; pageHref: (n: number) => string }) {
-  const [every, accounts] = await Promise.all([api<GlEntryRow[]>(`/accounting/journal?${qs}`), api<LedgerAccountRow[]>('/accounting/accounts')]);
+  const [every, accounts, count] = await Promise.all([api<GlEntryRow[]>(`/accounting/journal?${qs}`), api<LedgerAccountRow[]>('/accounting/accounts'), api<{ total: number }>(`/accounting/journal/count?${qs}`).catch(() => null)]);
+  // Máy chủ trả tối đa 2.000 chứng từ đầu của kỳ cho màn hình. Khi kỳ có nhiều hơn thì nói rõ, không để người xem tưởng đã đủ.
+  const missing = count && count.total > every.length ? count.total : 0;
   // Rà giao diện 26/12: mỗi chứng từ một dòng, mỗi trang 25 chứng từ, tìm theo số chứng từ hoặc diễn giải. Tải CSV vẫn đủ cả khoảng ngày.
   const key = foldText(find.trim());
   const all = key ? every.filter((e) => foldText(`${e.voucherNo} ${e.description} ${e.counterparty ?? ''}`).includes(key)) : every;
@@ -93,6 +95,7 @@ async function Journal({ qs, csv, props, names, find, chainWide, defaultProperty
         <span className="text-muted-foreground">{key ? `${all.length} trên ${every.length} chứng từ khớp "${find.trim()}"` : `${all.length} chứng từ`}</span>
         <span className="flex flex-wrap items-center gap-2"><ExportButtons href={csv} csv csvLabel="CSV (MISA)" /><EntrySheet accounts={accounts.filter((a) => a.isPostable && a.isActive)} props={props} chainWide={chainWide} defaultProperty={defaultProperty} /></span>
       </div>
+      {missing > 0 && <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm" data-testid="journal-truncated">Kỳ này có {missing.toLocaleString('vi-VN')} chứng từ, màn hình chỉ tải {every.length.toLocaleString('vi-VN')} chứng từ đầu nên ô tìm cũng chỉ tìm trong phần đó. Thu hẹp khoảng ngày để xem phần còn lại, hoặc tải file để có đủ.</p>}
       <JournalList entries={entries} names={names} showProp={!defaultProperty} />
       <PageNav total={all.length} page={page} size={JOURNAL_PAGE} href={pageHref} unit="chứng từ" />
     </div>
@@ -121,6 +124,7 @@ async function Ledger({ qs, account, link, csv }: { qs: string; account: string;
                 <td className="text-right tabular-nums">{n(r.debit)}</td><td className="text-right tabular-nums">{n(r.credit)}</td><td className="px-3 text-right tabular-nums">{vnd(r.balance)}</td>
               </tr>
             ))}
+            {b.truncated && <tr className="border-t border-border bg-warning/10"><td className="px-3 py-2 text-sm" colSpan={8} data-testid="book-truncated">Kỳ này có {(b.total ?? 0).toLocaleString('vi-VN')} dòng, màn hình hiện {b.rows.length.toLocaleString('vi-VN')} dòng đầu. Cộng phát sinh và số dư cuối kỳ bên dưới đã tính trên toàn bộ dòng. Bấm tải file để có đủ từng dòng, hoặc thu hẹp khoảng ngày.</td></tr>}
             <tr className="border-t-2 border-border font-medium"><td className="px-3 py-1.5" colSpan={5}>Cộng phát sinh</td><td className="text-right tabular-nums">{vnd(b.totals.debit)}</td><td className="text-right tabular-nums">{vnd(b.totals.credit)}</td><td /></tr>
             <tr className="font-semibold"><td className="px-3 py-1.5" colSpan={7}>Số dư cuối kỳ ({b.account.normalSide === 'DEBIT' ? 'dư Nợ' : 'dư Có'})</td><td className="px-3 text-right tabular-nums">{vnd(b.closing)}</td></tr>
           </tbody>
