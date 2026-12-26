@@ -71,13 +71,15 @@ export class FolioService {
   /**
    * Ghi một dòng phát sinh trong transaction có sẵn (dùng chung cho lễ tân và Night Audit).
    * Người gọi phải đã khoá cơ sở. sourceKey chống ghi trùng khi chạy lại.
+   * taxDate: ngày hoàn thành dịch vụ để lấy thuế suất, khi khác ngày ghi sổ (quyết toán quỹ phòng tháng trước).
    */
-  async chargeTx(tx: Tx, a: { folioId: string; property: Property; department: DepartmentCode; gross: bigint; description: string; quantity?: number; sourceKey?: string; actor?: string }) {
+  async chargeTx(tx: Tx, a: { folioId: string; property: Property; department: DepartmentCode; gross: bigint; description: string; quantity?: number; sourceKey?: string; actor?: string; taxDate?: Date }) {
     const dep: DepartmentDef = DEPARTMENTS[a.department];
+    const taxDate = a.taxDate ?? a.property.businessDate;
     // Phase 111: quy tắc thuế của bộ phận (cơ sở trước, rồi mặc định chuỗi) theo ngày kinh doanh; không có thì cách tính cũ
-    const rule = await resolveTaxRuleTx(tx, a.property.id, a.department, a.property.businessDate);
+    const rule = await resolveTaxRuleTx(tx, a.property.id, a.department, taxDate);
     // 8% chỉ đến hết 31/12/2026 (NQ 204/2025): sau đó mức mặc định 8% của cơ sở tự về 10%
-    const s = splitByRule(a.gross, a.quantity ?? 1, rule, { propertyScBp: a.property.serviceChargeBp, defaultVatBp: defaultVatBpOn(a.property.defaultVatBp, a.property.businessDate), department: dep });
+    const s = splitByRule(a.gross, a.quantity ?? 1, rule, { propertyScBp: a.property.serviceChargeBp, defaultVatBp: defaultVatBpOn(a.property.defaultVatBp, taxDate), department: dep });
     return tx.folioLine.create({
       data: {
         folioId: a.folioId,

@@ -314,7 +314,7 @@ export function PendingList({ items, canIssue, now }: { items: PendingFolio[]; c
                     {p.guest ?? p.label}{p.reservationCode && <span className="font-normal text-muted-foreground">, {p.reservationCode}</span>}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Thanh toán {vnTime(p.closedAt)}, {p.problem ? <span className="text-destructive">{p.problem}</span> : m <= 0 ? 'đến giờ tự xuất cho người tiêu dùng' : m <= 10 ? <span className="font-medium text-warning-foreground">còn {m} phút nữa tự xuất cho người tiêu dùng</span> : `tự xuất cho người tiêu dùng lúc ${vnTime(p.autoAt)}`}
+                    Thanh toán {vnTime(p.closedAt)}, {p.problem ? <span className="text-destructive">{p.problem}</span> : m <= 0 ? 'đến giờ tự xuất cho người tiêu dùng' : m <= 10 ? <span className="font-medium text-warning-foreground">còn {m} phút nữa tự xuất cho người tiêu dùng</span> : `tự xuất lúc ${vnTime(p.autoAt)}`}
                   </p>
                   {fails[p.folioId] && <p role="alert" className="text-xs text-destructive">Chưa xuất được: {fails[p.folioId]}</p>}
                 </div>

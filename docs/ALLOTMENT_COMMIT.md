@@ -27,8 +27,13 @@ Tạo đặt phòng làm số phòng trống nhỏ hơn số đang giữ cho đ�
 ## Chốt kỳ sang công nợ
 
 - Quyền `AR.ALLOTMENT` (kế toán, quản lý). Chốt được khi mọi đêm của kỳ đã qua.
-- Ghi một folio riêng: dòng Phí huỷ, không đến (TK 711, không VAT), thanh toán bằng công nợ đối tác, sinh hoá đơn công nợ. Hệ thống KHÔNG tự xuất hoá đơn điện tử.
+- Quyết toán theo hợp đồng cuối kỳ, có VAT và hoá đơn (anh HungLD chốt 26/12/2026).
+- Ghi một folio riêng: bộ phận `ROOM_UNUSED` (TK 5113, giá hợp đồng đã gồm VAT, không tách phí phục vụ), thanh toán bằng công nợ đối tác, sinh hoá đơn công nợ.
+- Thuế suất theo ngày cuối kỳ (`taxDate`), không theo ngày bấm chốt: kỳ tháng 12/2026 chốt đầu tháng 01/2027 vẫn 8%.
+- Folio đóng có `closedAt` nên vào danh sách chờ của màn Hoá đơn điện tử, người mua là đối tác theo MST; không bấm thì hệ thống tự xuất sau `EINVOICE_AUTO_DELAY_MIN` phút.
+- Đối tác phải có MST và địa chỉ. Đối tác nước ngoài (`isForeign`): không bắt buộc, không tự xuất, kế toán lập hoá đơn riêng.
 - Biên bản không sửa, không xoá. Huỷ (lý do từ 10 ký tự) đảo cả phí và công nợ vào ngày kinh doanh hiện tại, sau đó chốt lại được.
+- Đã xuất hoá đơn điện tử: lập hoá đơn điều chỉnh giảm về 0 trước, rồi mới huỷ chốt được.
 - Có biên bản còn hiệu lực thì khoá điều khoản của hợp đồng.
 
 | Mã lỗi | Khi nào |
@@ -36,6 +41,8 @@ Tạo đặt phòng làm số phòng trống nhỏ hơn số đang giữ cho đ�
 | `ALLOTMENT_PERIOD_OPEN` | kỳ chưa hết |
 | `ALLOTMENT_SETTLED` | kỳ đã chốt |
 | `ALLOTMENT_AMOUNT_CHANGED` | số tiền tính lại khác số người dùng đang xem |
+| `ALLOTMENT_BUYER_INFO` | đối tác chưa có MST hoặc địa chỉ |
+| `ALLOTMENT_INVOICED` | huỷ chốt khi đã lập hoá đơn điện tử |
 | `ALLOTMENT_TERMS_LOCKED` | đổi điều khoản khi đã có biên bản chốt |
 
 ## Giới hạn hiện tại
@@ -44,4 +51,3 @@ Tạo đặt phòng làm số phòng trống nhỏ hơn số đang giữ cho đ�
 - Khách đối tác huỷ hoặc không đến tính là không dùng: kiểm tra để không thu trùng với phí không đến.
 - Khách được chuyển sang hạng khác thì tính vào hạng thực ở.
 - Đối tác bị khoá tín dụng hoặc vượt hạn mức thì chưa chốt được cho tới khi xử lý xong.
-- Cách tính VAT và hoá đơn cho khoản mua đứt / cam kết cần kế toán trưởng xác nhận.
