@@ -50,7 +50,7 @@ export default async function CompanyPage() {
                   <td className="px-3 py-2"><div className="font-medium">{p.name}</div><div className="text-xs text-muted-foreground">{p.address ?? 'Chưa có địa chỉ'}</div></td>
                   <td className="px-3 py-2">{KIND_VI[p.kind] ?? p.kind}<div><span className={cn('mt-1 inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-2xs font-medium', STATUS_TONE[p.status])}>{PROPERTY_STATUS[p.status] ?? p.status}</span></div></td>
                   <td className="px-3 py-2 text-right tabular-nums">{p.serviceChargeBp / 100}%</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{p.defaultVatBp / 100}%</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{p.effectiveVatBp / 100}%{p.effectiveVatBp !== p.defaultVatBp && <div className="text-2xs text-muted-foreground">Hết hạn giảm thuế</div>}</td>
                   <td className="px-3 py-2 tabular-nums">{p.businessDate.slice(0, 10).split('-').reverse().join('/')}</td>
                   <td className="px-3 py-2 text-right"><span className="inline-flex flex-wrap justify-end gap-1">{p.status !== 'CLOSED' && hasPermAt(me, 'SYS.CONFIG.COMPANY', p.id) && <PropertyDialog p={p} />}{chainAdmin && p.status === 'SETUP' && <ApplyBlueprintDialog p={p} templates={props} />}{chainAdmin && <PropertyStatusActions p={p} />}</span></td>
                 </tr>

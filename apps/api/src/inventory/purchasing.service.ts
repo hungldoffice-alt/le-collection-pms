@@ -348,7 +348,7 @@ export class PurchasingService {
                 invoiceSerial: dto.invoiceSerial,
                 invoiceNo: dto.invoiceNo,
                 invoiceDate: dto.invoiceDate,
-                vatRateBp: dto.invoiceNo ? (o.vatRateBp ?? undefined) : undefined,
+                vatRateBp: dto.invoiceNo ? (dto.vatRateBp ?? o.vatRateBp ?? undefined) : undefined,
                 vat: dto.invoiceNo ? dto.vat : undefined,
                 purchaseOrderId: id,
                 lines: accepted.map((r) => ({ itemId: byLine.get(r.poLineId)!.itemId, qty: r.qty, unitPrice: r.unitPrice ?? String(byLine.get(r.poLineId)!.unitPrice), poLineId: r.poLineId, lotNo: r.lotNo, expiryDate: r.expiryDate })),

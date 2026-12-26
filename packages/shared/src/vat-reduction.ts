@@ -22,3 +22,11 @@ export function effectiveDefaultVatBp(defaultVatBp: number, businessDate: Date |
   const day = typeof businessDate === 'string' ? businessDate.slice(0, 10) : businessDate.toISOString().slice(0, 10);
   return day > until ? VAT_REDUCTION.standardBp : defaultVatBp;
 }
+
+/**
+ * Thuế suất chọn sẵn trên các ô nhập hoá đơn cho một ngày: 8% khi còn giảm thuế, sau đó 10%. Người nhập vẫn đổi được
+ * theo hoá đơn thật. Khi người dùng đổi ngày, `followVatDate` chỉ đổi thuế suất nếu ô đang để mức chọn sẵn của ngày cũ.
+ */
+export const suggestedVatBp = (day: string): number => effectiveDefaultVatBp(VAT_REDUCTION.reducedBp, day);
+export const followVatDate = (current: string, oldDay: string, newDay: string): string =>
+  newDay && current === String(suggestedVatBp(oldDay)) ? String(suggestedVatBp(newDay)) : current;

@@ -238,6 +238,7 @@ describe('Đồng bộ kiến trúc (20/12/2026)', () => {
   });
   // ------------------------------------------------------------------ VAT 8% hết hạn (NQ 204/2025/QH15)
   it('VAT: 8% đến hết 31/12/2026, từ 01/01/2027 về 10%; rượu vẫn 10%, bồi thường 0%', async () => {
+    delete process.env.VAT_REDUCTION_UNTIL; // dùng ngày hết hạn thật
     const p = await ctx.prisma.property.findUniqueOrThrow({ where: { id: 'LE_GARDEN' } });
     expect(p.defaultVatBp).toBe(800);
     const pv = async (department: string, on: string) =>

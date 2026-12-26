@@ -46,6 +46,22 @@ export async function lockFoliosTx(tx: Tx, ids: string[]): Promise<Map<string, F
   return new Map(rows.map((r) => [r.id, r.status]));
 }
 
+/**
+ * Ngày tính thuế của dòng điều chỉnh sau trả phòng: ngày khách dùng dịch vụ nếu người ghi chọn, không thì đêm cuối của kỳ ở.
+ * Phải nằm trong kỳ ở và không sau ngày kinh doanh.
+ */
+function adjustmentTaxDate(stay: { checkIn: Date; checkOut: Date } | null, businessDate: Date, serviceDate?: string): Date {
+  if (!stay) return businessDate;
+  if (serviceDate) {
+    const day = toDbDate(serviceDate.slice(0, 10));
+    if (day < stay.checkIn || day > stay.checkOut || day > businessDate) throw new BadRequestException('Ngày dịch vụ phải nằm trong kỳ khách ở');
+    return day;
+  }
+  const lastNight = toDbDate(addDays(fromDbDate(stay.checkOut), -1));
+  const day = lastNight < stay.checkIn ? stay.checkIn : lastNight;
+  return day > businessDate ? businessDate : day;
+}
+
 @Injectable()
 export class FolioService {
   constructor(
@@ -329,22 +345,27 @@ export class FolioService {
     });
   }
 
-  /** Dòng trên folio điều chỉnh: dương = thu thêm, âm = giảm (loại ADJUSTMENT). Chia phí, thuế theo quy tắc của bộ phận. */
-  async adjustmentCharge(folioId: string, input: { department: string; gross: string; description: string }, actor?: string) {
+  /**
+   * Dòng trên folio điều chỉnh: dương = thu thêm, âm = giảm (loại ADJUSTMENT). Chia phí, thuế theo quy tắc của bộ phận.
+   * Thuế suất theo ngày khách dùng dịch vụ (kỳ ở tháng 12/2026 vẫn 8% dù ghi trong tháng 1/2027), doanh thu vẫn ghi vào
+   * ngày kinh doanh hiện tại vì các ngày cũ đã chốt sổ.
+   */
+  async adjustmentCharge(folioId: string, input: { department: string; gross: string; description: string; serviceDate?: string }, actor?: string) {
     if (!isDepartment(input.department) || SYSTEM_DEPARTMENTS.includes(input.department)) throw new BadRequestException('Bộ phận không hợp lệ');
     const gross = BigInt(input.gross);
     if (gross === 0n) throw new BadRequestException('Số tiền phải khác 0');
     return this.prisma.$transaction(async (tx) => {
-      const folio = await tx.folio.findUnique({ where: { id: folioId } });
+      const folio = await tx.folio.findUnique({ where: { id: folioId }, include: { reservation: { select: { checkIn: true, checkOut: true } } } });
       if (!folio) throw new NotFoundException('Không có folio');
       const property = await lockPropertyShared(tx, folio.propertyId);
       if (!folio.adjustmentReason) throw new ConflictException('Chỉ ghi dòng điều chỉnh vào folio điều chỉnh sau trả phòng');
       if ((await lockFoliosTx(tx, [folioId])).get(folioId) === FolioStatus.CLOSED) throw new ConflictException('Folio đã đóng');
       const department = input.department as DepartmentCode;
       const dep: DepartmentDef = DEPARTMENTS[department];
-      const rule = await resolveTaxRuleTx(tx, property.id, department, property.businessDate);
+      const taxDate = adjustmentTaxDate(folio.reservation, property.businessDate, input.serviceDate);
+      const rule = await resolveTaxRuleTx(tx, property.id, department, taxDate);
       const abs = gross < 0n ? -gross : gross;
-      const s = splitByRule(abs, 1, rule, { propertyScBp: property.serviceChargeBp, defaultVatBp: defaultVatBpOn(property.defaultVatBp, property.businessDate), department: dep });
+      const s = splitByRule(abs, 1, rule, { propertyScBp: property.serviceChargeBp, defaultVatBp: defaultVatBpOn(property.defaultVatBp, taxDate), department: dep });
       const sign = gross < 0n ? -1n : 1n;
       const line = await tx.folioLine.create({
         data: {
@@ -357,7 +378,7 @@ export class FolioService {
           vatOnServiceCharge: s.vatOnServiceCharge, taxRuleId: rule?.id ?? null, createdBy: actor,
         },
       });
-      await this.audit.log(tx, { actor, propertyId: property.id, action: 'folio.adjustment_line', entity: 'folio_line', entityId: line.id, after: { folioId, gross: line.gross, description: line.description, reason: folio.adjustmentReason }, sensitive: true });
+      await this.audit.log(tx, { actor, propertyId: property.id, action: 'folio.adjustment_line', entity: 'folio_line', entityId: line.id, after: { folioId, gross: line.gross, description: line.description, reason: folio.adjustmentReason, serviceDate: fromDbDate(taxDate), vatBp: line.vatBp }, sensitive: true });
       return line;
     });
   }

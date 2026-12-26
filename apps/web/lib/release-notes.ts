@@ -26,6 +26,18 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-142',
+    date: '2026-12-26',
+    title: 'Thuế GTGT 10% từ 01/01/2027',
+    prs: '[142]',
+    items: [
+      { kind: 'Lưu ý', text: 'Từ ngày kinh doanh 01/01/2027, phần mềm tự tính thuế GTGT 10% cho tiền phòng, ăn uống, spa và dịch vụ. Đêm 31/12/2026 trở về trước vẫn 8%. Giá bán đã gồm thuế nên số tiền khách trả không đổi, không phải sửa giá hay bấm gì.', roles: [FO, MG, AC, FNB, SPA, SA] },
+      { kind: 'Mới', text: 'Folio điều chỉnh sau trả phòng có thêm ô Ngày khách dùng dịch vụ để lấy đúng thuế suất: khách ở tháng 12/2026 mà ghi điều chỉnh trong tháng 1/2027 thì vẫn tính 8%. Để trống thì phần mềm lấy đêm cuối của kỳ ở.', roles: [FO, MG, AC] },
+      { kind: 'Thay đổi', text: 'Đơn mua, hoá đơn mua vào và hoá đơn điều chỉnh chọn sẵn thuế suất theo ngày: 8% đến hết 31/12/2026, 10% từ 01/01/2027. Vẫn đổi được theo hoá đơn thật.', roles: [AC, MG, ST] },
+      { kind: 'Mới', text: 'Nhận hàng theo đơn có thêm ô Thuế suất HĐ. Đơn lập lúc còn 8% mà nhà cung cấp giao hoá đơn 10% thì nhận được ngay, không phải lập lại đơn.', roles: [AC, MG, ST] },
+    ],
+  },
+  {
     id: '2026-12-26-141',
     date: '2026-12-26',
     title: 'Bỏ nút Ghi chứng từ CK ở thẻ Mua vào',

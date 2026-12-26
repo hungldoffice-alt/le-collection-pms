@@ -1,6 +1,7 @@
 'use client';
 import { GuardButton } from '@/components/pms/guard-button';
 import { DateInput } from '@/components/pms/date-input';
+import { effectiveDefaultVatBp, followVatDate, suggestedVatBp } from '@lc/shared';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
@@ -14,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { DEPTS, DOC_VI, GROUP_VI } from './labels';
 import { cancelDoc, cancelOrder, cancelRequest, createDoc, createItem, createOrder, createRequest, createWarehouse, decideRequest, receiveOrder, updateItem } from './actions';
 
+const vnToday = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 const VAT_OPTS: [string, string][] = [['', 'Không có hoá đơn GTGT'], ['0', '0%'], ['500', '5%'], ['800', '8%'], ['1000', '10%']];
 const digits = (v: string) => v.replace(/\D/g, '');
 const decimal = (v: string) => v.replace(/[^\d.]/g, '').replace(/^(\d*\.\d{0,4}).*$/, '$1');
@@ -331,7 +333,7 @@ export function OrderDialog({ warehouses, suppliers, items, request, label = 'L�
   const whs = request ? warehouses.filter((w) => w.propertyId === request.propertyId) : warehouses;
   const quotes = request?.quotes ?? [];
   const cheapest = quotes.length ? quotes.reduce((a, q) => (BigInt(q.total) < BigInt(a.total) ? q : a)) : null;
-  const [f, setF] = useState({ supplierId: cheapest?.supplierId ?? '', warehouseId: whs[0]?.id ?? '', expectedDate: '', vatRateBp: '800', note: '', soleSourceExceptionId: '', rfqJustification: '', budgetOverrideReason: '' });
+  const [f, setF] = useState({ supplierId: cheapest?.supplierId ?? '', warehouseId: whs[0]?.id ?? '', expectedDate: '', vatRateBp: String(suggestedVatBp(vnToday())), note: '', soleSourceExceptionId: '', rfqJustification: '', budgetOverrideReason: '' });
   const [rows, setRows] = useState<Row[]>(request ? request.lines.map((l) => ({ itemId: l.itemId, qty: String(Number(l.qty)), unitPrice: l.estPrice ?? '' })) : [{ itemId: '', qty: '', unitPrice: '' }]);
   const { go, pending, note } = useAct();
   const total = rows.reduce((a, r) => a + lineAmount(r.qty, r.unitPrice), 0n);
@@ -349,7 +351,7 @@ export function OrderDialog({ warehouses, suppliers, items, request, label = 'L�
         <div className="grid gap-3 text-sm sm:grid-cols-2">
           <label className="space-y-1">Nhà cung cấp<select className={ui.input} value={f.supplierId} onChange={(e) => setF({ ...f, supplierId: e.target.value })}><option value="">Chọn nhà cung cấp</option>{suppliers.filter((s) => s.isActive).map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}</select></label>
           <label className="space-y-1">Kho nhận<select className={ui.input} value={f.warehouseId} onChange={(e) => setF({ ...f, warehouseId: e.target.value })}>{whs.map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}</select></label>
-          <label className="space-y-1">Ngày giao dự kiến<DateInput className={ui.input} value={f.expectedDate} onChange={(e) => setF({ ...f, expectedDate: e.target.value })} /></label>
+          <label className="space-y-1">Ngày giao dự kiến<DateInput className={ui.input} value={f.expectedDate} onChange={(e) => setF({ ...f, expectedDate: e.target.value, vatRateBp: followVatDate(f.vatRateBp, f.expectedDate || vnToday(), e.target.value) })} /></label>
           <label className="space-y-1">Thuế suất hoá đơn<select className={ui.input} value={f.vatRateBp} onChange={(e) => setF({ ...f, vatRateBp: e.target.value })}>{VAT_OPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
         </div>
         <LinesEditor rows={rows} setRows={setRows} items={items} price="required" />
@@ -398,7 +400,10 @@ export function ReceiveDialog({ order, items }: { order: PurchaseOrderRow; items
   const left = (l: PurchaseOrderRow['lines'][number]) => Number(l.qty) - Number(l.receivedQty);
   const init = () => Object.fromEntries(order.lines.map((l) => [l.id, { qty: left(l) > 0 ? String(+left(l).toFixed(4)) : '', price: l.unitPrice, lotNo: '', expiryDate: '', rejected: '', rejectNote: '' }]));
   const [q, setQ] = useState<Record<string, { qty: string; price: string; lotNo: string; expiryDate: string; rejected: string; rejectNote: string }>>(init);
-  const [inv, setInv] = useState({ invoiceSerial: '', invoiceNo: '', invoiceDate: '', docDate: '' });
+  const [inv, setInv] = useState({ invoiceSerial: '', invoiceNo: '', invoiceDate: '', docDate: '', rate: '' });
+  // Đơn lập khi còn 8% mà hoá đơn ghi ngày đã hết giảm thuế: chọn sẵn 10%, người nhập đổi được theo hoá đơn thật
+  const orderRate = order.vatRateBp === null ? '' : String(effectiveDefaultVatBp(order.vatRateBp, inv.invoiceDate || vnToday()));
+  const rate = inv.rate || orderRate;
   const { go, pending, note } = useAct();
   const lines = order.lines.filter((l) => q[l.id]?.qty && Number(q[l.id].qty) > 0);
   // Phase 115: dòng chỉ trả lại hàng lỗi (không nhận) vẫn gửi để ghi kết quả kiểm hàng
@@ -436,13 +441,14 @@ export function ReceiveDialog({ order, items }: { order: PurchaseOrderRow; items
               </div>
             );
           })}
-          <div className="grid gap-2 sm:grid-cols-4">
+          <div className="grid gap-2 sm:grid-cols-5">
             <label className="text-xs text-muted-foreground">Ký hiệu HĐ<input className={ui.input} value={inv.invoiceSerial} onChange={(e) => setInv({ ...inv, invoiceSerial: e.target.value })} /></label>
             <label className="text-xs text-muted-foreground">Số HĐ<input className={ui.input} inputMode="numeric" value={inv.invoiceNo} onChange={(e) => setInv({ ...inv, invoiceNo: digits(e.target.value) })} /></label>
             <label className="text-xs text-muted-foreground">Ngày HĐ<DateInput className={ui.input} value={inv.invoiceDate} onChange={(e) => setInv({ ...inv, invoiceDate: e.target.value })} /></label>
+            <label className="text-xs text-muted-foreground">Thuế suất HĐ<select className={ui.input} value={rate} disabled={!inv.invoiceNo} onChange={(e) => setInv({ ...inv, rate: e.target.value })}>{!orderRate && <option value="">Không thuế</option>}{VAT_OPTS.filter(([v]) => v).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
             <label className="text-xs text-muted-foreground">Ngày nhập<DateInput className={ui.input} value={inv.docDate} onChange={(e) => setInv({ ...inv, docDate: e.target.value })} /></label>
           </div>
-          {net > 0n && <p>Tiền hàng <b className="tabular-nums">{money(net)}</b> đ{inv.invoiceNo && order.vatRateBp ? ` + thuế ${order.vatRateBp / 100}%` : ''}</p>}
+          {net > 0n && <p>Tiền hàng <b className="tabular-nums">{money(net)}</b> đ{inv.invoiceNo && Number(rate) ? ` + thuế ${Number(rate) / 100}%` : ''}</p>}
         </div>
         {note}
         <DialogFooter>
@@ -453,7 +459,7 @@ export function ReceiveDialog({ order, items }: { order: PurchaseOrderRow; items
               go(
                 () =>
                   receiveOrder(order.id, {
-                    ...(inv.docDate ? { docDate: inv.docDate } : {}), ...(inv.invoiceNo ? { invoiceSerial: inv.invoiceSerial, invoiceNo: inv.invoiceNo, invoiceDate: inv.invoiceDate } : {}),
+                    ...(inv.docDate ? { docDate: inv.docDate } : {}), ...(inv.invoiceNo ? { invoiceSerial: inv.invoiceSerial, invoiceNo: inv.invoiceNo, invoiceDate: inv.invoiceDate, ...(rate ? { vatRateBp: Number(rate) } : {}) } : {}),
                     lines: sendLines.map((l) => ({
                       poLineId: l.id, qty: lines.includes(l) ? q[l.id].qty : '0', ...(q[l.id].price !== l.unitPrice ? { unitPrice: q[l.id].price } : {}), ...(q[l.id].expiryDate ? { expiryDate: q[l.id].expiryDate } : {}), ...(q[l.id].lotNo ? { lotNo: q[l.id].lotNo.trim() } : {}),
                       ...(rejects.includes(l) ? { rejectedQty: q[l.id].rejected, rejectNote: q[l.id].rejectNote.trim() } : {}),

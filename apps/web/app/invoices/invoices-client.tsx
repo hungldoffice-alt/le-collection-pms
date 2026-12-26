@@ -1,6 +1,6 @@
 'use client';
 import { GuardButton } from '@/components/pms/guard-button';
-import { fmtDateTime, TAX_CATEGORY_LABEL, vatByRate, type EInvoiceTaxCategory } from '@lc/shared';
+import { fmtDateTime, suggestedVatBp, TAX_CATEGORY_LABEL, vatByRate, type EInvoiceTaxCategory } from '@lc/shared';
 import { useConfirm } from '@/components/pms/confirm';
 import { useMemo, useState, useTransition } from 'react';
 import { ExternalLink, FilePlus2, Mail, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
@@ -196,7 +196,9 @@ function ReplaceDialog({ r }: { r: InvoiceRow }) {
 type AdjLine = { name: string; quantity: string; unitPrice: string; vatBp: string; sign: '-' | '+' };
 function AdjustDialog({ r }: { r: InvoiceRow }) {
   const [open, setOpen] = useState(false);
-  const [lines, setLines] = useState<AdjLine[]>([{ name: '', quantity: '1', unitPrice: '', vatBp: '800', sign: '-' }]);
+  // Điều chỉnh theo thuế suất lúc xuất hoá đơn gốc: hoá đơn tháng 12/2026 vẫn 8% dù điều chỉnh trong năm 2027
+  const vatBp = String(suggestedVatBp(new Date(new Date(r.issuedAt ?? r.createdAt).getTime() + 7 * 3600_000).toISOString()));
+  const [lines, setLines] = useState<AdjLine[]>([{ name: '', quantity: '1', unitPrice: '', vatBp, sign: '-' }]);
   const [reason, setReason] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -210,7 +212,7 @@ function AdjustDialog({ r }: { r: InvoiceRow }) {
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Lập hoá đơn điều chỉnh cho số {r.number}</DialogTitle>
-          <DialogDescription>Dùng khi sai số tiền, giảm giá sau khi đã xuất. Đơn giá là giá chưa thuế.</DialogDescription>
+          <DialogDescription>Dùng khi sai số tiền, giảm giá sau khi đã xuất. Đơn giá là giá chưa thuế. Thuế suất chọn sẵn theo ngày xuất hoá đơn gốc, kiểm lại nếu dòng gốc có thuế suất khác.</DialogDescription>
         </DialogHeader>
         <ul className="space-y-2">
           {lines.map((l, i) => (
@@ -225,7 +227,7 @@ function AdjustDialog({ r }: { r: InvoiceRow }) {
           ))}
         </ul>
         <div className="flex items-center justify-between">
-          <Button variant="outline" size="sm" onClick={() => setLines([...lines, { name: '', quantity: '1', unitPrice: '', vatBp: '800', sign: '-' }])}><Plus /> Thêm dòng</Button>
+          <Button variant="outline" size="sm" onClick={() => setLines([...lines, { name: '', quantity: '1', unitPrice: '', vatBp, sign: '-' }])}><Plus /> Thêm dòng</Button>
           <p className="text-sm">Chênh lệch khoảng <span className="font-semibold tabular-nums">{vnd(Math.round(total))} ₫</span></p>
         </div>
         <Field label="Lý do điều chỉnh" htmlFor="adj-reason"><Textarea id="adj-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
