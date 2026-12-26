@@ -26,6 +26,16 @@ const FO: NoteRole = 'FRONT_OFFICE', MG: NoteRole = 'MANAGER', AC: NoteRole = 'A
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26-127',
+    date: '2026-12-26',
+    title: 'Sổ kiểm thực: không còn tích sẵn "đạt", người kiểm bấm từng mục',
+    prs: '[127]',
+    items: [
+      { kind: 'Thay đổi', text: 'Sổ kiểm thực 3 bước: khi mở một bước để ghi, không mục nào được chọn sẵn. Kiểm xong mục nào thì bấm Đạt hoặc Không đạt cho mục đó. Chưa bấm đủ các mục thì chưa lưu được, màn hình khoanh đỏ mục còn thiếu. Trước đây mọi mục đã tích sẵn "đạt", bấm Lưu ngay là sổ ghi đạt hết.', roles: [FNB, MG] },
+      { kind: 'Lưu ý', text: 'Mục Không đạt vẫn phải ghi cách xử lý như trước. Lưu xong, mở lại bước đó để ghi lần kiểm khác thì form trống trở lại.', roles: [FNB, MG] },
+    ],
+  },
+  {
     id: '2026-12-26-126',
     date: '2026-12-26',
     title: 'Cơ sở đang chọn không còn tự đổi',

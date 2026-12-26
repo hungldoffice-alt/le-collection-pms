@@ -1,6 +1,6 @@
 'use client';
 import { GuardButton } from '@/components/pms/guard-button';
-import { useState, useTransition } from 'react';
+import { useId, useState, useTransition } from 'react';
 import { ui } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { ackAlert, addSample, discardSample, recordStep } from './actions';
@@ -21,29 +21,55 @@ const CHECKLIST: Record<string, string[]> = {
   SERVING: ['Cảm quan món trước khi chia', 'Dụng cụ chia, khay sạch', 'Món nóng giữ nóng, món lạnh giữ lạnh', 'Đã che đậy chống côn trùng, bụi'],
 };
 
+type CheckItem = { item: string; ok: boolean | null; note: string };
+/** Không mục nào được chọn sẵn: người kiểm tự bấm Đạt hoặc Không đạt cho từng mục, vì sổ đã lưu không sửa được */
+const blank = (step: string): CheckItem[] => CHECKLIST[step].map((item) => ({ item, ok: null, note: '' }));
+
 export function StepForm({ pid, date, meal, step, label, outletId }: { pid: string; date: string; meal: string; step: string; label: string; outletId?: string }) {
   const { busy, go, node } = useRun();
+  const uid = useId();
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState(CHECKLIST[step].map((item) => ({ item, ok: true, note: '' })));
+  const [items, setItems] = useState<CheckItem[]>(() => blank(step));
+  const [tried, setTried] = useState(false);
   const [temp, setTemp] = useState('');
   const [notes, setNotes] = useState('');
   if (!open) return <button className={ui.small} onClick={() => setOpen(true)}>Ghi {label.split(':')[0].toLowerCase()}</button>;
-  const bad = items.filter((i) => !i.ok);
+  const set = (k: number, patch: Partial<CheckItem>) => setItems((xs) => xs.map((x, j) => (j === k ? { ...x, ...patch } : x)));
+  const bad = items.filter((i) => i.ok === false);
+  const left = items.filter((i) => i.ok === null).length;
+  const firstLeft = items.findIndex((i) => i.ok === null);
+  const firstNoNote = items.findIndex((i) => i.ok === false && !i.note.trim());
+  // lưu xong thì trả form về trống: lần kiểm sau (ghi thêm khi ghi sai) cũng phải chọn lại từng mục
+  const done = () => { setItems(blank(step)); setTried(false); setTemp(''); setNotes(''); setOpen(false); };
   return (
     <div className="space-y-2 rounded-lg border p-2 text-sm">
       <p className="font-medium">{label}</p>
+      <p className="text-xs text-muted-foreground">Kiểm xong mục nào thì bấm Đạt hoặc Không đạt cho mục đó.</p>
       {items.map((it, k) => (
         <div key={k} className="space-y-1">
-          <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={it.ok} onChange={(e) => setItems((xs) => xs.map((x, j) => (j === k ? { ...x, ok: e.target.checked } : x)))} /><span>{it.item}</span></label>
-          {!it.ok && <input className={cn(ui.input, 'ml-6 w-[calc(100%-1.5rem)]')} placeholder="Không đạt: đã xử lý thế nào (loại bỏ, trả hàng, nấu lại…)" value={it.note} onChange={(e) => setItems((xs) => xs.map((x, j) => (j === k ? { ...x, note: e.target.value } : x)))} aria-label={`Xử lý: ${it.item}`} />}
+          <p id={`${uid}-${k}`}>{it.item}</p>
+          <div role="radiogroup" aria-labelledby={`${uid}-${k}`} className={cn(ui.seg, tried && it.ok === null && 'ring-2 ring-destructive')}>
+            <button type="button" role="radio" id={`${uid}-${k}-ok`} aria-checked={it.ok === true} className={cn(ui.segItem, 'min-h-11')} onClick={() => set(k, { ok: true })}>Đạt</button>
+            <button type="button" role="radio" aria-checked={it.ok === false} className={cn(ui.segItem, 'min-h-11 aria-checked:text-destructive')} onClick={() => set(k, { ok: false })}>Không đạt</button>
+          </div>
+          {it.ok === false && <input id={`${uid}-${k}-note`} className={ui.input} placeholder="Không đạt: đã xử lý thế nào (loại bỏ, trả hàng, nấu lại…)" value={it.note} onChange={(e) => set(k, { note: e.target.value })} aria-label={`Xử lý: ${it.item}`} />}
         </div>
       ))}
       <div className="flex flex-wrap gap-2">
-        <input className={cn(ui.input, 'w-28')} inputMode="decimal" placeholder="Nhiệt độ °C" value={temp} onChange={(e) => setTemp(e.target.value.replace(/[^\d.-]/g, ''))} aria-label="Nhiệt độ" />
+        <input className={cn(ui.input, 'w-32')} inputMode="decimal" placeholder="Nhiệt độ °C" value={temp} onChange={(e) => setTemp(e.target.value.replace(/[^\d.-]/g, ''))} aria-label="Nhiệt độ" />
         <input className={cn(ui.input, 'flex-1')} placeholder="Ghi chú" value={notes} onChange={(e) => setNotes(e.target.value)} aria-label="Ghi chú" />
       </div>
-      <div className="flex gap-2">
-        <button className={ui.primary} disabled={busy || bad.some((i) => !i.note.trim())} onClick={() => go(() => recordStep(pid, { logDate: date, meal, step, outletId, items: items.map((i) => ({ item: i.item, ok: i.ok, note: i.note || undefined })), tempC: temp === '' ? undefined : Number(temp), notes: notes || undefined }), bad.length ? 'Đã ghi (có mục không đạt, đã báo quản lý)' : 'Đã ghi', () => setOpen(false))}>Lưu (không sửa được sau khi lưu)</button>
+      <div className="flex flex-wrap gap-2">
+        <GuardButton
+          className={ui.primary}
+          disabled={busy}
+          onClickCapture={() => setTried(true)}
+          missing={[left > 0 && `kết quả của ${left} mục chưa chọn (bấm Đạt hoặc Không đạt)`, firstNoNote >= 0 && 'cách xử lý của mục không đạt']}
+          focusId={firstLeft >= 0 ? `${uid}-${firstLeft}-ok` : firstNoNote >= 0 ? `${uid}-${firstNoNote}-note` : undefined}
+          onClick={() => go(() => recordStep(pid, { logDate: date, meal, step, outletId, items: items.map((i) => ({ item: i.item, ok: i.ok === true, note: i.note || undefined })), tempC: temp === '' ? undefined : Number(temp), notes: notes || undefined }), bad.length ? 'Đã ghi (có mục không đạt, đã báo quản lý)' : 'Đã ghi', done)}
+        >
+          Lưu (không sửa được sau khi lưu)
+        </GuardButton>
         <button className={ui.ghost} onClick={() => setOpen(false)}>Đóng</button>
       </div>
       {node}
