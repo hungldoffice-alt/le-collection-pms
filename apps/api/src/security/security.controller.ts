@@ -18,6 +18,13 @@ import { PanScanService } from './pan-scan.service';
 import { isAiAgent } from './ai-gate';
 import { LockdownService } from './lockdown.service';
 
+class RefundAlertDto {
+  /** Bỏ trống hoặc null = tắt mức đó */
+  @IsOptional() @Matches(/^[1-9]\d{0,14}$/, { message: 'Mức cảnh báo là số tiền VND lớn hơn 0' }) singleLimit?: string | null;
+  @IsOptional() @Matches(/^[1-9]\d{0,14}$/, { message: 'Mức cảnh báo là số tiền VND lớn hơn 0' }) shiftLimit?: string | null;
+  @IsString() @Length(10, 300) reason!: string;
+}
+
 class LockdownDto {
   @IsString() @Length(10, 500) reason!: string;
 }
@@ -59,6 +66,30 @@ export class SecurityController {
       const p = await tx.property.update({ where: { id }, data: { allowedIpCidrs: dto.allowedIpCidrs }, select: { id: true, allowedIpCidrs: true } });
       await this.audit.log(tx, { actor: u.username, propertyId: id, action: 'security.network_set', entity: 'property', entityId: id, before, after: { allowedIpCidrs: dto.allowedIpCidrs, reason: dto.reason }, sensitive: true });
       return p;
+    });
+  }
+
+  /** Mức cảnh báo hoàn tiền từng cơ sở (chưa đặt = tắt) */
+  @Allow([Role.MANAGER], 'any')
+  @Perm('SYS.SECURITY')
+  @Get('security/refund-alert')
+  async refundAlert() {
+    const ps = await this.prisma.property.findMany({ select: { id: true, name: true, refundAlert: { select: { singleLimit: true, shiftLimit: true } } }, orderBy: { id: 'asc' } });
+    return ps.map((p) => ({ id: p.id, name: p.name, singleLimit: p.refundAlert?.singleLimit?.toString() ?? null, shiftLimit: p.refundAlert?.shiftLimit?.toString() ?? null }));
+  }
+
+  /** Chỉ quản trị chuỗi (không khai @Allow). Con số do chủ dự án và kế toán trưởng chốt; máy chủ không tự đặt mức nào. */
+  @HttpCode(200)
+  @Put('config/properties/:id/refund-alert')
+  async setRefundAlert(@Param('id') id: string, @Body() dto: RefundAlertDto, @CurrentUser() u: AuthUser) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.property.findUniqueOrThrow({ where: { id }, select: { id: true } });
+      const before = await tx.refundAlertSetting.findUnique({ where: { propertyId: id }, select: { singleLimit: true, shiftLimit: true } });
+      const data = { singleLimit: dto.singleLimit ? BigInt(dto.singleLimit) : null, shiftLimit: dto.shiftLimit ? BigInt(dto.shiftLimit) : null, updatedBy: u.username };
+      await tx.refundAlertSetting.upsert({ where: { propertyId: id }, create: { propertyId: id, ...data }, update: data });
+      const show = (x: { singleLimit: bigint | null; shiftLimit: bigint | null } | null) => ({ singleLimit: x?.singleLimit?.toString() ?? null, shiftLimit: x?.shiftLimit?.toString() ?? null });
+      await this.audit.log(tx, { actor: u.username, propertyId: id, action: 'security.refund_alert_set', entity: 'property', entityId: id, before: show(before), after: { ...show(data), reason: dto.reason }, sensitive: true });
+      return { id, ...show(data) };
     });
   }
 

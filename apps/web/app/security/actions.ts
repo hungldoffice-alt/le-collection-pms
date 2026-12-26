@@ -36,6 +36,18 @@ export async function setNetwork(propertyId: string, cidrs: string[], reason: st
   }
 }
 
+export type RefundAlert = { id: string; name: string; singleLimit: string | null; shiftLimit: string | null };
+export async function setRefundAlert(propertyId: string, singleLimit: string | null, shiftLimit: string | null, reason: string): Promise<{ error?: string; notice?: Notice }> {
+  try {
+    await api(`/config/properties/${propertyId}/refund-alert`, { method: 'PUT', body: JSON.stringify({ singleLimit, shiftLimit, reason }) });
+    revalidatePath('/security');
+    return { notice: { text: singleLimit || shiftLimit ? 'Đã lưu mức cảnh báo hoàn tiền' : 'Đã tắt cảnh báo hoàn tiền của cơ sở', detail: noticeDetail(`Lý do: ${reason}`) } };
+  } catch (e) {
+    if (e instanceof ApiError) return { error: Array.isArray(e.message) ? e.message.join(', ') : e.message };
+    throw e;
+  }
+}
+
 /** Phase 76: khoá khẩn cấp (chỉ ADMIN) */
 export type Lockdown = { id: string; reason: string; startedBy: string; startedAt: string; endedAt: string | null; endedBy: string | null; endNote: string | null };
 export async function startLockdown(reason: string): Promise<{ error?: string; notice?: Notice; data?: { usersLoggedOut: number; sessionsRevoked: number } }> {

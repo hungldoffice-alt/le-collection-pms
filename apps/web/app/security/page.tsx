@@ -4,7 +4,8 @@ import { api, ApiError } from '@/lib/server-api';
 import { AckButton } from './ack-button';
 import { NetworkRow, PanScanCard } from './pci-client';
 import { LockdownCard } from './lockdown-client';
-import type { Lockdown } from './actions';
+import type { Lockdown, RefundAlert } from './actions';
+import { RefundAlertRow } from './refund-alert-client';
 import type { Me } from '@/lib/api';
 import { ui } from '@/lib/ui';
 
@@ -13,6 +14,8 @@ const KIND: Record<string, string> = {
   LOGIN_NEW_DEVICE: 'Đăng nhập từ thiết bị lạ',
   VOID_REFUND_BURST: 'Huỷ, hoàn, giảm giá dồn dập',
   OFF_HOURS_SENSITIVE: 'Thao tác nhạy cảm ngoài giờ',
+  REFUND_AMOUNT: 'Hoàn một khoản lớn',
+  REFUND_SHIFT_TOTAL: 'Tổng hoàn trong ca lớn',
 };
 const fmt = (s: string) => fmtDateTime(s);
 
@@ -28,7 +31,7 @@ export default async function SecurityPage(props: { searchParams: Promise<{ all?
     if (e instanceof ApiError && e.status === 403) return <div className="max-w-5xl space-y-4">{chain && <ChainCard c={chain} />}<p>Chỉ quản lý có quyền xem cảnh báo bất thường.</p></div>;
     throw e;
   }
-  const [me, network] = await Promise.all([api<Me>('/auth/me'), api<{ id: string; name: string; allowedIpCidrs: string[] }[]>('/security/network').catch(() => [])]);
+  const [me, refunds, network] = await Promise.all([api<Me>('/auth/me'), api<RefundAlert[]>('/security/refund-alert').catch(() => [] as RefundAlert[]), api<{ id: string; name: string; allowedIpCidrs: string[] }[]>('/security/network').catch(() => [])]);
   const admin = me.roles.some((r) => r.role === 'ADMIN');
   const lock = admin ? await api<{ active: Lockdown | null; history: Lockdown[] }>('/security/lockdown').catch(() => null) : null;
   return (
@@ -41,6 +44,13 @@ export default async function SecurityPage(props: { searchParams: Promise<{ all?
           <h2 className="font-medium">Mạng nội bộ cho thu chi</h2>
           <p className="text-xs text-muted-foreground">Cơ sở có khai dải mạng: lễ tân, thu ngân nhà hàng, spa chỉ thu tiền, huỷ, chuyển folio, tải file Excel / CSV khi máy ở trong mạng của cơ sở. Quản lý không bị giới hạn. Máy chủ cần TRUST_PROXY=1 để thấy đúng IP.</p>
           <ul className="divide-y divide-border">{network.map((p) => <NetworkRow key={p.id} p={p} admin={admin} />)}</ul>
+        </section>
+      )}
+      {refunds.length > 0 && (
+        <section className="space-y-1 rounded-lg border border-border p-3 text-sm">
+          <h2 className="font-medium">Cảnh báo hoàn tiền theo số tiền</h2>
+          <p className="text-xs text-muted-foreground">Chỉ báo ở danh sách bên dưới sau khi đã hoàn, không chặn. Chưa đặt mức thì cơ sở đó không có cảnh báo này. Không tính huỷ phiếu thu ghi nhầm, công nợ, phiếu quà tặng và điểm.{admin ? '' : ' Quản trị hệ thống đặt mức.'}</p>
+          <ul className="divide-y divide-border">{refunds.map((p) => <RefundAlertRow key={`${p.id}:${p.singleLimit}:${p.shiftLimit}`} p={p} admin={admin} />)}</ul>
         </section>
       )}
       <div>

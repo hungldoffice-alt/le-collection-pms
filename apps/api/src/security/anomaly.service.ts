@@ -6,6 +6,7 @@ import { promoConcentration } from '@lc/shared';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { NON_CASH_SETTLEMENTS } from '../folio/folio.service';
 
 /** Thao tác làm giảm doanh thu / tiền đã thu: đếm theo người trong một ca thu ngân */
 export const MONEY_REDUCING_ACTIONS = ['folio.refund', 'folio.rebate', 'folio.adjustment', 'folio.payment_reversal', 'fnb.check.void', 'fnb.item.void', 'fnb.check.discount', 'voucher.void', 'sales.commission.void'];
@@ -129,6 +130,8 @@ export class AnomalyService implements OnModuleInit, OnModuleDestroy {
         out.push({ ...base, kind: 'VOID_REFUND_BURST', severity: 'HIGH', title: `${r.actor} đã huỷ / hoàn / giảm giá ${n} lần ${shift ? 'trong ca' : 'trong 12 giờ'}`, detail: { count: n, threshold: cfg.moneyActionMax, shiftId: shift?.id ?? null, lastAction: r.action }, dedupeKey: `money:${r.actor}:${scope}` });
       }
     }
+    // 2b. Hoàn tiền theo số tiền: chỉ chạy khi cơ sở đã đặt mức (mặc định tắt). Hoàn cọc ghi nhật ký là folio.deposit số âm
+    if ((r.action === 'folio.refund' || r.action === 'folio.deposit') && r.actor && r.propertyId && r.entityId) out.push(...(await this.refundAmount({ ...r, actor: r.actor, propertyId: r.propertyId, entityId: r.entityId }, base)));
     // 3. Xuất dữ liệu cá nhân / khai báo lưu trú, cho ở nội bộ ngoài giờ
     if (OFF_HOURS_ACTIONS.includes(r.action) && isQuietHour(r.at, cfg.quiet)) {
       out.push({ ...base, kind: 'OFF_HOURS_SENSITIVE', severity: r.action === 'reservation.house_use' ? 'MEDIUM' : 'HIGH', title: `${r.actor ?? '?'} thực hiện ${LABEL[r.action] ?? r.action} lúc ${String(vnHour(r.at)).padStart(2, '0')}h (ngoài giờ)`, detail: { action: r.action, entity: r.entity, entityId: r.entityId }, dedupeKey: `offhours:${r.id}` });
@@ -155,6 +158,34 @@ export class AnomalyService implements OnModuleInit, OnModuleDestroy {
     if (r.action === 'promo.identity_flag') {
       const a = (r.after ?? {}) as { code?: string; flags?: { code: string; reason: string }[] };
       out.push({ ...base, kind: 'PROMO_IDENTITY_DUPLICATE', severity: 'MEDIUM', title: `Đặt phòng ${a.code ?? ''}: ${(a.flags ?? []).map((f) => `${f.code}: ${f.reason}`).join('; ')}`.slice(0, 300), detail: { reservationId: r.entityId, flags: a.flags ?? [] }, dedupeKey: `promo_ident:${r.id}` });
+    }
+    return out;
+  }
+
+  /**
+   * Cảnh báo theo số tiền hoàn: một khoản, hoặc tổng của một người trong ca (không mở ca thì 12 giờ gần nhất), chạm mức cơ sở đặt.
+   * Chỉ báo sau khi đã hoàn, không chặn. Không tính huỷ phiếu thu ghi nhầm và khoản không phải tiền thật (công nợ, phiếu quà, điểm).
+   */
+  private async refundAmount(r: Log & { actor: string; propertyId: string; entityId: string }, base: Pick<NewAlert, 'actor' | 'propertyId' | 'auditLogId'>): Promise<NewAlert[]> {
+    const set = await this.prisma.refundAlertSetting.findUnique({ where: { propertyId: r.propertyId } });
+    if (!set || (set.singleLimit === null && set.shiftLimit === null)) return [];
+    const real = { amount: { lt: 0n }, reversalOfId: null, method: { notIn: NON_CASH_SETTLEMENTS } };
+    const p = await this.prisma.payment.findFirst({ where: { id: r.entityId, ...real }, select: { id: true, amount: true, method: true, createdAt: true, folioId: true } });
+    if (!p) return [];
+    const out: NewAlert[] = [];
+    const vnd = (v: bigint) => `${v.toLocaleString('vi-VN')} ₫`;
+    const amount = -p.amount;
+    if (set.singleLimit !== null && amount >= set.singleLimit) {
+      out.push({ ...base, kind: 'REFUND_AMOUNT', severity: 'HIGH', title: `${r.actor} hoàn một khoản ${vnd(amount)} (mức báo ${vnd(set.singleLimit)})`, detail: { paymentId: p.id, folioId: p.folioId, method: p.method, amount: amount.toString(), limit: set.singleLimit.toString() }, dedupeKey: `refund_one:${p.id}` });
+    }
+    if (set.shiftLimit !== null) {
+      const shift = await this.prisma.cashierShift.findFirst({ where: { username: r.actor, propertyId: r.propertyId, openedAt: { lte: p.createdAt }, OR: [{ closedAt: null }, { closedAt: { gt: p.createdAt } }] }, orderBy: { openedAt: 'desc' }, select: { id: true, openedAt: true } });
+      const since = shift?.openedAt ?? new Date(p.createdAt.getTime() - 12 * 3600_000);
+      const total = -((await this.prisma.payment.aggregate({ where: { ...real, propertyId: r.propertyId, createdBy: r.actor, createdAt: { gte: since, lte: p.createdAt } }, _sum: { amount: true } }))._sum.amount ?? 0n);
+      if (total >= set.shiftLimit) {
+        const scope = shift ? `shift:${shift.id}` : `12h:${Math.floor(p.createdAt.getTime() / (12 * 3600_000))}`;
+        out.push({ ...base, kind: 'REFUND_SHIFT_TOTAL', severity: 'HIGH', title: `${r.actor} đã hoàn tổng ${vnd(total)} ${shift ? 'trong ca' : 'trong 12 giờ'} (mức báo ${vnd(set.shiftLimit)})`, detail: { shiftId: shift?.id ?? null, total: total.toString(), limit: set.shiftLimit.toString(), lastPaymentId: p.id }, dedupeKey: `refund_sum:${r.propertyId}:${r.actor}:${scope}` });
+      }
     }
     return out;
   }

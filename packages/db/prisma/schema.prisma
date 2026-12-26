@@ -45,6 +45,7 @@ model Property {
   minCashReserve       BigInt?               @map("min_cash_reserve")
   /// Phase 64: dải mạng nội bộ (CIDR) của cơ sở; lễ tân, thu ngân chỉ thu chi / tải file khi ở trong dải này. Rỗng = không giới hạn
   allowedIpCidrs       String[]              @default([]) @map("allowed_ip_cidrs")
+  refundAlert          RefundAlertSetting?
   /// Phase 118: cụm địa lý (vd PHU_QUOC); chỉ chuyển khách bán vượt sang cơ sở chị em cùng cụm
   cluster              String?
   statementLines       BankStatementLine[]
@@ -9161,6 +9162,19 @@ enum HkPrecleanMode {
   OPTIONAL
   /// bắt buộc với phòng khách vừa trả (turnover) trước khi bấm Bắt đầu dọn
   REQUIRED
+}
+
+/// Mức cảnh báo hoàn tiền của từng cơ sở (chủ dự án duyệt 26/12/2026). Trống = tắt; không có mức mặc định.
+/// Bảng riêng, không đặt trên Property, để API cơ sở không trả mức này cho nhân viên thu ngân.
+model RefundAlertSetting {
+  propertyId  String   @id @map("property_id")
+  singleLimit BigInt?  @map("single_limit") // một khoản hoàn từ mức này trở lên
+  shiftLimit  BigInt?  @map("shift_limit") // tổng hoàn của một người trong ca từ mức này trở lên
+  updatedBy   String?  @map("updated_by")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  property    Property @relation(fields: [propertyId], references: [id])
+
+  @@map("refund_alert_settings")
 }
 
 /// Cài đặt buồng phòng theo cơ sở: kiểm tra trước khi dọn, số ngày giữ video
